@@ -83,7 +83,8 @@ public class TabGridView extends SelectableItemViewBase<TabListEditorItemSelecti
     private @Nullable QuickDeleteAnimationGradientDrawable mQuickDeleteAnimationDrawable;
     private ImageView mActionButton;
     private @Nullable ColorStateList mActionButtonTint;
-    private boolean mActorUiVisible;
+    private boolean mActorIndicatorVisible;
+    private boolean mActorGlowVisible;
     private boolean mIsAttachedToWindow;
 
     public TabGridView(Context context, AttributeSet attrs) {
@@ -387,22 +388,33 @@ public class TabGridView extends SelectableItemViewBase<TabListEditorItemSelecti
     }
 
     /**
-     * Sets the visibility of the actor-specific tab UI elements. Injects the view programmatically
-     * if it doesn't exist yet.
+     * Sets the visibility of the actor indicator icon and thumbnail glow overlay. Injects the view
+     * programmatically if it doesn't exist yet.
      *
-     * @param visible Whether the actor active UI should be shown.
+     * <p>Valid {@code (indicatorVisible, glowVisible)} combinations are {@code (false, false)},
+     * {@code (true, false)}, and {@code (true, true)}. Showing the glow without the indicator is
+     * invalid.
+     *
+     * @param indicatorVisible Whether the actor indicator icon should be shown.
+     * @param glowVisible Whether the actor thumbnail glow overlay should be shown.
      */
-    public void setActorActiveUiVisible(boolean visible) {
-        mActorUiVisible = visible;
+    public void setActorUiVisibility(boolean indicatorVisible, boolean glowVisible) {
+        assert !glowVisible || indicatorVisible : "Actor glow requires indicator to be visible.";
+        mActorIndicatorVisible = indicatorVisible;
+        mActorGlowVisible = glowVisible;
+        updateActorUiVisibility();
+    }
+
+    private void updateActorUiVisibility() {
         if (!mIsAttachedToWindow) return;
 
-        View actorContainer = getActorUi(visible);
+        View actorContainer = getActorUi(mActorIndicatorVisible);
         if (actorContainer == null) return;
 
-        if (visible) {
-            actorContainer.setVisibility(View.VISIBLE);
-        } else {
-            actorContainer.setVisibility(View.GONE);
+        actorContainer.setVisibility(mActorIndicatorVisible ? View.VISIBLE : View.GONE);
+        View thumbnailOverlay = actorContainer.findViewById(R.id.actor_thumbnail_overlay);
+        if (thumbnailOverlay != null) {
+            thumbnailOverlay.setVisibility(mActorGlowVisible ? View.VISIBLE : View.GONE);
         }
     }
 
@@ -410,7 +422,7 @@ public class TabGridView extends SelectableItemViewBase<TabListEditorItemSelecti
     protected void onAttachedToWindow() {
         super.onAttachedToWindow();
         mIsAttachedToWindow = true;
-        setActorActiveUiVisible(mActorUiVisible);
+        updateActorUiVisibility();
     }
 
     @Override

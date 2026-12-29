@@ -243,7 +243,15 @@ public class TabListViewBinderUtils {
 
     /** Returns whether an actor indicator is active for the given UI state. */
     public static boolean isActorActive(@Nullable UiTabState state) {
-        return state != null && state.tabIndicator != TabIndicatorStatus.NONE;
+        return state != null && (state.tabIndicator != TabIndicatorStatus.NONE || state.isPaused);
+    }
+
+    /** Returns whether the actor border glow should be visible for the given UI state. */
+    public static boolean isActorGlowVisible(@Nullable UiTabState state) {
+        return state != null
+                && !state.isPaused
+                && state.tabIndicator == TabIndicatorStatus.DYNAMIC
+                && state.borderGlowVisible;
     }
 
     /**
@@ -262,9 +270,10 @@ public class TabListViewBinderUtils {
 
     private static void updateIndicatorAccessibilityDescription(PropertyModel model, View view) {
         @Nullable UiTabState actorState = model.get(TabProperties.ACTOR_UI_STATE);
-        boolean isActorActive = isActorActive(actorState);
+        boolean isActivelyWorking =
+                actorState != null && isActorActive(actorState) && !actorState.isPaused;
 
-        if (isActorActive) {
+        if (isActivelyWorking) {
             String title = model.get(TabProperties.TITLE);
             String accessibilityDesc =
                     view.getResources().getString(R.string.tab_ax_label_actor_accessing, title);

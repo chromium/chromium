@@ -24,6 +24,7 @@ import static org.mockito.Mockito.when;
 
 import static org.chromium.ui.test.util.MockitoHelper.doCallback;
 
+import android.app.Activity;
 import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.Bitmap.Config;
@@ -54,6 +55,7 @@ import org.mockito.Captor;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.robolectric.Robolectric;
 import org.robolectric.RuntimeEnvironment;
 import org.robolectric.Shadows;
 
@@ -62,6 +64,8 @@ import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.RobolectricUtil;
 import org.chromium.base.test.util.Features.DisableFeatures;
 import org.chromium.base.test.util.Features.EnableFeatures;
+import org.chromium.chrome.browser.actor.ui.ActorUiTabController.UiTabState;
+import org.chromium.chrome.browser.actor.ui.TabIndicatorStatus;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.tab.state.ShoppingPersistedTabData;
 import org.chromium.chrome.browser.tab.state.ShoppingPersistedTabData.PriceDrop;
@@ -458,10 +462,7 @@ public final class TabGridViewBinderUnitTest {
     }
 
     @Test
-    @DisableFeatures({
-        ChromeFeatureList.DATA_SHARING,
-        ChromeFeatureList.DATA_SHARING_JOIN_ONLY
-    })
+    @DisableFeatures({ChromeFeatureList.DATA_SHARING, ChromeFeatureList.DATA_SHARING_JOIN_ONLY})
     public void testPriceDrop_PriceCardView() {
         mModel.set(
                 TabProperties.SHOPPING_PERSISTED_TAB_DATA_FETCHER,
@@ -939,5 +940,111 @@ public final class TabGridViewBinderUnitTest {
         mModel.set(TabProperties.SHOW_THUMBNAIL_SPINNER, false);
         TabGridViewBinder.bindTab(mModel, mViewGroup, TabProperties.SHOW_THUMBNAIL_SPINNER);
         assertEquals(View.GONE, spinner.getVisibility());
+    }
+
+    @Test
+    public void bindActorUiState_dynamicWithGlow_showsIndicatorAndGlow() {
+        TabGridView tabGridView = createAttachedTabGridView(mModel);
+        mModel.set(
+                TabProperties.ACTOR_UI_STATE,
+                new UiTabState(1, null, null, TabIndicatorStatus.DYNAMIC, true, false));
+
+        TabGridViewBinder.bindTab(mModel, tabGridView, TabProperties.ACTOR_UI_STATE);
+
+        assertActorUiVisibility(tabGridView, View.VISIBLE, View.VISIBLE, View.VISIBLE);
+    }
+
+    @Test
+    public void bindActorUiState_staticWithGlowFlag_showsIndicatorOnly() {
+        TabGridView tabGridView = createAttachedTabGridView(mModel);
+        mModel.set(
+                TabProperties.ACTOR_UI_STATE,
+                new UiTabState(1, null, null, TabIndicatorStatus.STATIC, true, false));
+
+        TabGridViewBinder.bindTab(mModel, tabGridView, TabProperties.ACTOR_UI_STATE);
+
+        assertActorUiVisibility(tabGridView, View.VISIBLE, View.VISIBLE, View.GONE);
+    }
+
+    @Test
+    public void bindActorUiState_dynamicWithoutGlow_showsIndicatorOnly() {
+        TabGridView tabGridView = createAttachedTabGridView(mModel);
+        mModel.set(
+                TabProperties.ACTOR_UI_STATE,
+                new UiTabState(1, null, null, TabIndicatorStatus.DYNAMIC, false, false));
+
+        TabGridViewBinder.bindTab(mModel, tabGridView, TabProperties.ACTOR_UI_STATE);
+
+        assertActorUiVisibility(tabGridView, View.VISIBLE, View.VISIBLE, View.GONE);
+    }
+
+    @Test
+    public void bindActorUiState_pausedWithoutIndicator_showsIndicatorOnly() {
+        TabGridView tabGridView = createAttachedTabGridView(mModel);
+        mModel.set(
+                TabProperties.ACTOR_UI_STATE,
+                new UiTabState(1, null, null, TabIndicatorStatus.NONE, false, true));
+
+        TabGridViewBinder.bindTab(mModel, tabGridView, TabProperties.ACTOR_UI_STATE);
+
+        assertActorUiVisibility(tabGridView, View.VISIBLE, View.VISIBLE, View.GONE);
+        assertEquals("Tab", tabGridView.getContentDescription());
+    }
+
+    @Test
+    public void bindActorUiState_pausedWithDynamicAndGlow_showsIndicatorWithoutGlow() {
+        TabGridView tabGridView = createAttachedTabGridView(mModel);
+        mModel.set(
+                TabProperties.ACTOR_UI_STATE,
+                new UiTabState(1, null, null, TabIndicatorStatus.DYNAMIC, true, true));
+
+        TabGridViewBinder.bindTab(mModel, tabGridView, TabProperties.ACTOR_UI_STATE);
+
+        assertActorUiVisibility(tabGridView, View.VISIBLE, View.VISIBLE, View.GONE);
+        assertEquals("Tab", tabGridView.getContentDescription());
+    }
+
+    @Test
+    public void bindActorUiState_clearedToNull_hidesContainerAndChildren() {
+        TabGridView tabGridView = createAttachedTabGridView(mModel);
+        mModel.set(
+                TabProperties.ACTOR_UI_STATE,
+                new UiTabState(1, null, null, TabIndicatorStatus.DYNAMIC, true, false));
+        TabGridViewBinder.bindTab(mModel, tabGridView, TabProperties.ACTOR_UI_STATE);
+
+        assertActorUiVisibility(tabGridView, View.VISIBLE, View.VISIBLE, View.VISIBLE);
+
+        mModel.set(TabProperties.ACTOR_UI_STATE, null);
+        TabGridViewBinder.bindTab(mModel, tabGridView, TabProperties.ACTOR_UI_STATE);
+
+        assertActorUiVisibility(tabGridView, View.GONE, View.VISIBLE, View.GONE);
+        assertFalse(tabGridView.findViewById(R.id.actor_indicator_icon).isShown());
+    }
+
+    private TabGridView createAttachedTabGridView(PropertyModel model) {
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        activity.setTheme(R.style.Theme_BrowserUI_DayNight);
+        TabGridView tabGridView =
+                (TabGridView)
+                        LayoutInflater.from(activity).inflate(R.layout.tab_grid_card_item, null);
+        activity.setContentView(tabGridView);
+        model.set(TabProperties.TITLE, "Tab");
+        return tabGridView;
+    }
+
+    private void assertActorUiVisibility(
+            TabGridView tabGridView,
+            int containerVisibility,
+            int indicatorVisibility,
+            int glowVisibility) {
+        View container = tabGridView.findViewById(R.id.actor_ui_container);
+        assertNotNull(container);
+        assertEquals(containerVisibility, container.getVisibility());
+        assertEquals(
+                indicatorVisibility,
+                container.findViewById(R.id.actor_indicator_icon).getVisibility());
+        assertEquals(
+                glowVisibility,
+                container.findViewById(R.id.actor_thumbnail_overlay).getVisibility());
     }
 }

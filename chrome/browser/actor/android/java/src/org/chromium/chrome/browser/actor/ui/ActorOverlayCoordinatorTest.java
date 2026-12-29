@@ -285,7 +285,8 @@ public class ActorOverlayCoordinatorTest {
                         /* handoffButton= */ new HandoffButtonState(
                                 /* isActive= */ false, /* controller= */ 0),
                         /* tabIndicator= */ 0,
-                        /* borderGlowVisible= */ false));
+                        /* borderGlowVisible= */ false,
+                        false));
 
         mediator.setOverlayVisible(true);
         assertOverlayVisibility(View.VISIBLE);
@@ -316,6 +317,7 @@ public class ActorOverlayCoordinatorTest {
                         new ActorOverlayState(true, false, false),
                         new HandoffButtonState(false, 0),
                         0,
+                        false,
                         false);
         mTabController.onUiTabStateChange(tabState);
         mCoordinator.getModelForTesting().set(ActorOverlayProperties.VISIBLE, false);
@@ -410,7 +412,8 @@ public class ActorOverlayCoordinatorTest {
                         /* handoffButton= */ new HandoffButtonState(
                                 /* isActive= */ false, /* controller= */ 0),
                         /* tabIndicator= */ 0,
-                        /* borderGlowVisible= */ false));
+                        /* borderGlowVisible= */ false,
+                        false));
 
         mediator.setOverlayVisible(true);
         assertOverlayVisibility(View.VISIBLE);
@@ -434,7 +437,8 @@ public class ActorOverlayCoordinatorTest {
                         /* handoffButton= */ new HandoffButtonState(
                                 /* isActive= */ false, /* controller= */ 0),
                         /* tabIndicator= */ 0,
-                        /* borderGlowVisible= */ false));
+                        /* borderGlowVisible= */ false,
+                        false));
 
         // Restore layout to BROWSING before onShown
         Mockito.when(mLayoutManager.getActiveLayoutType()).thenReturn(LayoutType.BROWSING);
@@ -469,7 +473,8 @@ public class ActorOverlayCoordinatorTest {
                         /* handoffButton= */ new HandoffButtonState(
                                 /* isActive= */ false, /* controller= */ 0),
                         /* tabIndicator= */ 0,
-                        /* borderGlowVisible= */ false);
+                        /* borderGlowVisible= */ false,
+                        false);
 
         tabController.onUiTabStateChange(state);
 
@@ -521,7 +526,8 @@ public class ActorOverlayCoordinatorTest {
                         /* handoffButton= */ new HandoffButtonState(
                                 /* isActive= */ true, /* controller= */ 0),
                         /* tabIndicator= */ 0,
-                        /* borderGlowVisible= */ false));
+                        /* borderGlowVisible= */ false,
+                        false));
 
         // Tab starts on a native page (e.g. NTP). Overlay and handoff button should be hidden.
         Mockito.when(mTab.isNativePage()).thenReturn(true);
@@ -643,7 +649,8 @@ public class ActorOverlayCoordinatorTest {
                         /* handoffButton= */ new HandoffButtonState(
                                 /* isActive= */ false, /* controller= */ 0),
                         /* tabIndicator= */ 0,
-                        /* borderGlowVisible= */ false);
+                        /* borderGlowVisible= */ false,
+                        false);
 
         // Set initial state on the tab controller before it's observed.
         tabController.onUiTabStateChange(state);
@@ -689,7 +696,8 @@ public class ActorOverlayCoordinatorTest {
                         /* handoffButton= */ new HandoffButtonState(
                                 /* isActive= */ false, /* controller= */ 0),
                         /* tabIndicator= */ 0,
-                        /* borderGlowVisible= */ false);
+                        /* borderGlowVisible= */ false,
+                        false);
 
         // Use the package-private testing method.
         tabController.onUiTabStateChange(state);
@@ -707,7 +715,8 @@ public class ActorOverlayCoordinatorTest {
                         /* handoffButton= */ new HandoffButtonState(
                                 /* isActive= */ false, /* controller= */ 0),
                         /* tabIndicator= */ 0,
-                        /* borderGlowVisible= */ false);
+                        /* borderGlowVisible= */ false,
+                        false);
 
         tabController.onUiTabStateChange(state2);
 
@@ -739,7 +748,8 @@ public class ActorOverlayCoordinatorTest {
                         /* handoffButton= */ new HandoffButtonState(
                                 /* isActive= */ false, /* controller= */ 0),
                         /* tabIndicator= */ 0,
-                        /* borderGlowVisible= */ false);
+                        /* borderGlowVisible= */ false,
+                        false);
 
         tabController1.onUiTabStateChange(state);
 
@@ -799,6 +809,7 @@ public class ActorOverlayCoordinatorTest {
                         new ActorOverlayState(true, false, false),
                         new HandoffButtonState(true, 0),
                         0,
+                        false,
                         false);
         mTabController.onUiTabStateChange(stateWithActiveHandoff);
 
@@ -818,6 +829,7 @@ public class ActorOverlayCoordinatorTest {
                         new ActorOverlayState(true, false, false),
                         new HandoffButtonState(false, 0),
                         0,
+                        false,
                         false);
         mTabController.onUiTabStateChange(stateWithInactiveHandoff);
 
@@ -839,6 +851,7 @@ public class ActorOverlayCoordinatorTest {
                         new ActorOverlayState(true, false, false),
                         new HandoffButtonState(true, 0),
                         0,
+                        false,
                         false);
         mTabController.onUiTabStateChange(activeState);
 
@@ -892,6 +905,7 @@ public class ActorOverlayCoordinatorTest {
                         new ActorOverlayState(/* isActive= */ false, false, false),
                         new HandoffButtonState(/* isActive= */ true, 0),
                         0,
+                        false,
                         false);
         mTabController.onUiTabStateChange(stateWithButtonOnly);
 
@@ -911,6 +925,7 @@ public class ActorOverlayCoordinatorTest {
                         new ActorOverlayState(/* isActive= */ true, false, false),
                         new HandoffButtonState(/* isActive= */ true, 0),
                         0,
+                        false,
                         false);
         mTabController.onUiTabStateChange(stateWithBothActive);
 

@@ -155,6 +155,31 @@ source_set("android") {
   ]
 }
 
+source_set("unit_tests") {
+  testonly = true
+  sources = [ "ui/actor_ui_tab_controller_android_unittest.cc" ]
+  deps = [
+    ":android",
+    "//base",
+    "//base/test:test_support",
+    "//chrome/browser/actor",
+    "//chrome/browser/actor:test_support",
+    "//chrome/browser/actor/ui",
+    "//chrome/common",
+    "//chrome/test:test_support",
+    "//chrome/test/base:chrome_render_view_host_test_harness",
+    "//components/actor/core:actor_surface",
+    "//components/actor/core:task_id",
+    "//components/tabs:public",
+    "//components/tabs:test_support",
+    "//content/public/browser",
+    "//content/test:test_support",
+    "//testing/gmock",
+    "//testing/gtest",
+    "//ui/base/unowned_user_data",
+  ]
+}
+
 android_resources("java_resources") {
   sources = [
     "java/res/drawable/actor_gts_tab_indicator_background.xml",

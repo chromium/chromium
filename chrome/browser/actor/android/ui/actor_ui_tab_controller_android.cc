@@ -47,7 +47,24 @@ ActorUiTabControllerAndroid::~ActorUiTabControllerAndroid() = default;
 void ActorUiTabControllerAndroid::OnUiTabStateChange(
     const UiTabState& ui_tab_state,
     UiResultCallback callback) {
-  if (current_ui_tab_state_ == ui_tab_state) {
+  ActorTask* task = actor_keyed_service_
+                        ? actor_keyed_service_->GetTaskFromActorSurface(
+                              ActorSurfaceHandle::From(tab_->GetHandle()))
+                        : nullptr;
+  const bool is_paused = task != nullptr && task->IsUnderUserControl();
+  const bool is_active_ui_state =
+      ui_tab_state.actor_overlay.is_active ||
+      ui_tab_state.handoff_button.is_active ||
+      ui_tab_state.tab_indicator != TabIndicatorStatus::kNone ||
+      ui_tab_state.border_glow_visible;
+  // Ignore stale active UI updates (e.g. queued async OnUiEvent tasks from
+  // before pause) when the task is under user control.
+  if (is_paused && is_active_ui_state) {
+    task_runner_->PostTask(FROM_HERE,
+                           base::BindOnce(std::move(callback), true));
+    return;
+  }
+  if (current_ui_tab_state_ == ui_tab_state && is_paused_ == is_paused) {
     task_runner_->PostTask(FROM_HERE,
                            base::BindOnce(std::move(callback), true));
     return;
@@ -56,20 +73,12 @@ void ActorUiTabControllerAndroid::OnUiTabStateChange(
           << "ui_tab_state: " << current_ui_tab_state_ << " -> " << ui_tab_state
           << "\n";
 
-  bool indicator_changed =
-      current_ui_tab_state_.tab_indicator != ui_tab_state.tab_indicator;
-  current_ui_tab_state_ = ui_tab_state;
-
-  if (indicator_changed) {
-    // Notify TabAlertController. TabAndroid observes TabAlertController and
-    // propagates alert state changes to the Java tab strip.
-    NotifyActorTabIndicatorStateChanged(ui_tab_state.tab_indicator);
-  }
-
   CHECK(tab_->GetContents(), base::NotFatalUntil::M161);
-  TabAndroid* tab_android = TabAndroid::FromWebContents(tab_->GetContents());
   bool success = false;
-  if (tab_android) {
+  if (dispatch_callback_for_testing_) {
+    success = dispatch_callback_for_testing_.Run(ui_tab_state, is_paused);
+  } else if (TabAndroid* tab_android =
+                 TabAndroid::FromWebContents(tab_->GetContents())) {
     JNIEnv* env = jni_zero::AttachCurrentThread();
     success = ActorUiTabControllerJni::onUiTabStateChange(
         env, tab_android, ui_tab_state.actor_overlay.is_active,
@@ -78,7 +87,20 @@ void ActorUiTabControllerAndroid::OnUiTabStateChange(
         ui_tab_state.handoff_button.is_active,
         static_cast<int>(ui_tab_state.handoff_button.controller),
         static_cast<int>(ui_tab_state.tab_indicator),
-        ui_tab_state.border_glow_visible);
+        ui_tab_state.border_glow_visible, is_paused);
+  }
+
+  if (success) {
+    bool indicator_changed =
+        current_ui_tab_state_.tab_indicator != ui_tab_state.tab_indicator;
+    current_ui_tab_state_ = ui_tab_state;
+    is_paused_ = is_paused;
+
+    if (indicator_changed) {
+      // Notify TabAlertController. TabAndroid observes TabAlertController and
+      // propagates alert state changes to the Java tab strip.
+      NotifyActorTabIndicatorStateChanged(ui_tab_state.tab_indicator);
+    }
   }
 
   task_runner_->PostTask(FROM_HERE,

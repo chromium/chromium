@@ -142,7 +142,8 @@ public class ActorUiTabControllerTest {
         // Set Actor active.
         ActorOverlayState activeOverlayState = new ActorOverlayState(true, false, false);
         HandoffButtonState handoffState = new HandoffButtonState(false, 0);
-        UiTabState activeState = new UiTabState(1, activeOverlayState, handoffState, 0, false);
+        UiTabState activeState =
+                new UiTabState(1, activeOverlayState, handoffState, 0, false, false);
         mController.onUiTabStateChange(activeState);
 
         assertTrue(mController.showTaskAbortConfirmationDialog(mCallback));
@@ -172,7 +173,8 @@ public class ActorUiTabControllerTest {
         // Set Actor active.
         ActorOverlayState activeOverlayState = new ActorOverlayState(true, false, false);
         HandoffButtonState handoffState = new HandoffButtonState(false, 0);
-        UiTabState activeState = new UiTabState(1, activeOverlayState, handoffState, 0, false);
+        UiTabState activeState =
+                new UiTabState(1, activeOverlayState, handoffState, 0, false, false);
         mController.onUiTabStateChange(activeState);
 
         assertTrue(mController.showTaskAbortConfirmationDialog(mCallback));
@@ -229,5 +231,38 @@ public class ActorUiTabControllerTest {
         mController.stopActorTask();
 
         verify(mActorKeyedService).stopTask(taskId, StoppedReason.USER_NAVIGATED_AWAY);
+    }
+
+    @Test
+    public void testOnUiTabStateChange_isPaused() {
+        ActorUiTabController.Observer observer = mock(ActorUiTabController.Observer.class);
+        mController.addObserver(observer);
+
+        UiTabState pausedState =
+                new UiTabState(
+                        1,
+                        new ActorOverlayState(false, false, false),
+                        new HandoffButtonState(false, 0),
+                        TabIndicatorStatus.NONE,
+                        false,
+                        true);
+        mController.onUiTabStateChange(pausedState);
+
+        assertNotNull(mController.getUiTabState());
+        assertTrue(mController.getUiTabState().isPaused);
+        verify(observer).onUiTabStateChanged(pausedState);
+
+        UiTabState resumedState =
+                new UiTabState(
+                        1,
+                        new ActorOverlayState(true, true, false),
+                        new HandoffButtonState(true, ControlOwnership.ACTOR),
+                        TabIndicatorStatus.DYNAMIC,
+                        true,
+                        false);
+        mController.onUiTabStateChange(resumedState);
+
+        assertFalse(mController.getUiTabState().isPaused);
+        verify(observer).onUiTabStateChanged(resumedState);
     }
 }

@@ -432,15 +432,57 @@ public class TabListMediator implements TabListNotificationHandler {
     // TabListDataProvider. Consumed by onProviderDataReset.
     private boolean mPendingQuickMode;
 
+    /**
+     * Bitmask of actor visual properties used to detect state transitions that require rebinding or
+     * re-fetching tab thumbnails.
+     */
+    @IntDef(
+            flag = true,
+            value = {
+                ActorVisualStateFlag.NONE,
+                ActorVisualStateFlag.ACTIVE,
+                ActorVisualStateFlag.GLOW_VISIBLE,
+                ActorVisualStateFlag.PAUSED,
+                ActorVisualStateFlag.INDICATOR_VISIBLE,
+            })
+    @Retention(RetentionPolicy.SOURCE)
+    private @interface ActorVisualStateFlag {
+        /** No actor visual state is active on the tab. */
+        int NONE = 0;
+
+        /** The tab has an active actor visual state. */
+        int ACTIVE = 1 << 0;
+
+        /** The actor border glow is visible on the tab card. */
+        int GLOW_VISIBLE = 1 << 1;
+
+        /** The actor task associated with the tab is paused. */
+        int PAUSED = 1 << 2;
+
+        /** The actor tab indicator icon is visible. */
+        int INDICATOR_VISIBLE = 1 << 3;
+    }
+
+    private final SparseIntArray mActorVisualStates = new SparseIntArray();
+
     private final ActorUiTabController.Observer mActorObserver =
             new ActorUiTabController.Observer() {
                 @Override
                 public void onUiTabStateChanged(UiTabState state) {
                     if (!mTrackingTabs) return;
                     Tab tab = getTabById(state.tabId);
-                    if (tab != null) {
-                        mTabListLayoutDelegate.onUiTabStateChanged(tab);
-                    }
+                    if (tab == null) return;
+
+                    @ActorVisualStateFlag
+                    int nextVisualState =
+                            tab.isNativePage()
+                                    ? ActorVisualStateFlag.NONE
+                                    : getActorVisualStateKey(state);
+                    int prevVisualState = mActorVisualStates.get(state.tabId, -1);
+                    if (prevVisualState == nextVisualState) return;
+
+                    mActorVisualStates.put(state.tabId, nextVisualState);
+                    mTabListLayoutDelegate.onUiTabStateChanged(tab);
                 }
             };
 
@@ -1626,15 +1668,44 @@ public class TabListMediator implements TabListNotificationHandler {
     }
 
     void updateActorUiState(PropertyModel model, Tab tab) {
-        if (TabProperties.isTabGroupHeader(model) || tab.isNativePage()) {
-            model.set(TabProperties.ACTOR_UI_STATE, null);
+        if (TabProperties.isTabGroupHeader(model) || tab.isIncognito()) {
+            if (model.get(TabProperties.ACTOR_UI_STATE) != null) {
+                model.set(TabProperties.ACTOR_UI_STATE, null);
+            }
             return;
         }
-        ActorUiTabController controller = ActorUiTabController.from(tab);
-        UiTabState state = controller == null ? null : controller.getUiTabState();
-        model.set(
-                TabProperties.ACTOR_UI_STATE,
-                (state == null || state.tabIndicator == TabIndicatorStatus.NONE) ? null : state);
+        UiTabState nextState = null;
+        if (!tab.isNativePage()) {
+            ActorUiTabController controller = ActorUiTabController.from(tab);
+            UiTabState state = controller == null ? null : controller.getUiTabState();
+            if (TabListViewBinderUtils.isActorActive(state)) {
+                nextState = state;
+            }
+        }
+        @ActorVisualStateFlag int nextVisualState = getActorVisualStateKey(nextState);
+        mActorVisualStates.put(tab.getId(), nextVisualState);
+        UiTabState prevState = model.get(TabProperties.ACTOR_UI_STATE);
+        if (getActorVisualStateKey(prevState) == nextVisualState) {
+            return;
+        }
+        model.set(TabProperties.ACTOR_UI_STATE, nextState);
+    }
+
+    private static @ActorVisualStateFlag int getActorVisualStateKey(@Nullable UiTabState state) {
+        if (!TabListViewBinderUtils.isActorActive(state)) {
+            return ActorVisualStateFlag.NONE;
+        }
+        @ActorVisualStateFlag int key = ActorVisualStateFlag.ACTIVE;
+        if (TabListViewBinderUtils.isActorGlowVisible(state)) {
+            key |= ActorVisualStateFlag.GLOW_VISIBLE;
+        }
+        if (state != null && state.isPaused) {
+            key |= ActorVisualStateFlag.PAUSED;
+        }
+        if (state != null && state.tabIndicator != TabIndicatorStatus.NONE) {
+            key |= ActorVisualStateFlag.INDICATOR_VISIBLE;
+        }
+        return key;
     }
 
     /** Returns whether {@code tab} is in a tab group, whichever TabModel holds it. */
@@ -2983,14 +3054,16 @@ public class TabListMediator implements TabListNotificationHandler {
     void addObserversForTab(Tab tab) {
         mObserverManager.addTabObserver(tab);
 
-        ActorUiTabController controller = ActorUiTabController.from(tab);
-        if (controller != null) {
-            controller.addObserver(mActorObserver);
+        if (!tab.isIncognito()) {
+            ActorUiTabController controller = ActorUiTabController.from(tab);
+            if (controller != null) {
+                controller.addObserver(mActorObserver);
 
-            if (!mInBatchReset) {
-                PropertyModel model = getModelFromTabId(tab.getId());
-                if (model != null) {
-                    updateActorUiState(model, tab);
+                if (!mInBatchReset) {
+                    PropertyModel model = getModelFromTabId(tab.getId());
+                    if (model != null) {
+                        updateActorUiState(model, tab);
+                    }
                 }
             }
         }
@@ -3003,6 +3076,7 @@ public class TabListMediator implements TabListNotificationHandler {
     void removeObserversForTab(Tab tab) {
         mObserverManager.removeTabObserver(tab);
 
+        mActorVisualStates.delete(tab.getId());
         ActorUiTabController controller = ActorUiTabController.from(tab);
         if (controller != null) controller.removeObserver(mActorObserver);
 
@@ -3839,12 +3913,17 @@ public class TabListMediator implements TabListNotificationHandler {
                 List<Integer> actingTabIds = new ArrayList<>();
                 // Group headers display active indicators for all member tabs.
                 for (Tab groupTab : groupTabs) {
-                    if (groupTab.isClosing() || groupTab.isDestroyed() || groupTab.isNativePage()) {
+                    if (groupTab.isClosing() || groupTab.isDestroyed()) {
+                        continue;
+                    }
+                    if (groupTab.isNativePage()) {
+                        mActorVisualStates.put(groupTab.getId(), ActorVisualStateFlag.NONE);
                         continue;
                     }
                     ActorUiTabController controller = ActorUiTabController.from(groupTab);
                     if (controller != null) {
                         UiTabState state = controller.getUiTabState();
+                        mActorVisualStates.put(groupTab.getId(), getActorVisualStateKey(state));
                         if (state != null && state.tabIndicator != TabIndicatorStatus.NONE) {
                             actingTabIds.add(groupTab.getId());
                         }

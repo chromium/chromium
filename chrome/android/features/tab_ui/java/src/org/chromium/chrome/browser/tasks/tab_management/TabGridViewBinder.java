@@ -226,7 +226,10 @@ public class TabGridViewBinder {
                     model.get(TabProperties.TAB_CONTEXT_CLICK_LISTENER), view, model);
         } else if (TabProperties.ACTOR_UI_STATE == propertyKey) {
             boolean shouldBeVisible = TabListViewBinderUtils.setupActorIndicator(model, view);
-            ((TabGridView) view).setActorActiveUiVisible(shouldBeVisible);
+            boolean showGlow =
+                    TabListViewBinderUtils.isActorGlowVisible(
+                            model.get(TabProperties.ACTOR_UI_STATE));
+            ((TabGridView) view).setActorUiVisibility(shouldBeVisible, showGlow);
         }
     }
 

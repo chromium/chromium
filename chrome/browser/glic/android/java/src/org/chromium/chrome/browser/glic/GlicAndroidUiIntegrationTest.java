@@ -384,7 +384,8 @@ public class GlicAndroidUiIntegrationTest {
                                     new HandoffButtonState(
                                             /* isActive= */ true, ControlOwnership.ACTOR),
                                     TabIndicatorStatus.STATIC,
-                                    /* borderGlowVisible= */ true));
+                                    /* borderGlowVisible= */ true,
+                                    /* isPaused= */ false));
                 });
 
         // 2. Verify overlay view is displayed.

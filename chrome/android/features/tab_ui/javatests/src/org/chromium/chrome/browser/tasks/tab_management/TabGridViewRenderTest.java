@@ -184,7 +184,8 @@ public class TabGridViewRenderTest {
                                     /* actorOverlay= */ null,
                                     /* handoffButton= */ null,
                                     TabIndicatorStatus.STATIC,
-                                    /* borderGlowVisible= */ false);
+                                    /* borderGlowVisible= */ false,
+                                    /* isPaused= */ false);
                     mModel.set(TabProperties.ACTOR_UI_STATE, state);
                     PropertyModelChangeProcessor.create(
                             mModel, mTabGridView, TabGridViewBinder::bindTab);

@@ -584,7 +584,8 @@ public class GroupedLayoutDelegateUnitTest {
         when(mMediator.isTabInTabGroup(mTab2)).thenReturn(true);
         PropertyModel groupModel = createAndAddPropertyModel(TAB1_ID);
         when(mMediator.getIndexForTabIdWithRelatedTabs(TAB2_ID)).thenReturn(0);
-        UiTabState state = new UiTabState(TAB2_ID, null, null, TabIndicatorStatus.DYNAMIC, false);
+        UiTabState state =
+                new UiTabState(TAB2_ID, null, null, TabIndicatorStatus.DYNAMIC, false, false);
 
         mDelegate.onUiTabStateChanged(mTab2);
         verify(mMediator).updateThumbnailFetcher(groupModel, TAB2_ID);
@@ -597,7 +598,8 @@ public class GroupedLayoutDelegateUnitTest {
         when(mMediator.getTabById(TAB2_ID)).thenReturn(mTab2);
         when(mTab2.getTabGroupId()).thenReturn(TAB_GROUP_ID);
         PropertyModel groupModel = createAndAddGroupCardModel(TAB_GROUP_ID, TAB1_ID);
-        UiTabState state = new UiTabState(TAB2_ID, null, null, TabIndicatorStatus.DYNAMIC, false);
+        UiTabState state =
+                new UiTabState(TAB2_ID, null, null, TabIndicatorStatus.DYNAMIC, false, false);
 
         mDelegate.onUiTabStateChanged(mTab2);
         verify(mMediator).updateThumbnailFetcher(groupModel, TAB2_ID);
@@ -608,7 +610,8 @@ public class GroupedLayoutDelegateUnitTest {
     public void testOnUiTabStateChanged_NotInTabGroup() {
         when(mMediator.isTabInTabGroup(mTab1)).thenReturn(false);
         PropertyModel tabModel = createAndAddPropertyModel(TAB1_ID);
-        UiTabState state = new UiTabState(TAB1_ID, null, null, TabIndicatorStatus.DYNAMIC, false);
+        UiTabState state =
+                new UiTabState(TAB1_ID, null, null, TabIndicatorStatus.DYNAMIC, false, false);
 
         mDelegate.onUiTabStateChanged(mTab1);
         verify(mMediator).updateActorUiState(tabModel, mTab1);

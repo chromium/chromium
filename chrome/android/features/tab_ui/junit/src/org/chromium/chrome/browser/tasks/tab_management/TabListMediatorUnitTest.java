@@ -4331,6 +4331,8 @@ public class TabListMediatorUnitTest {
         GlicEnabling.setEnabledForTesting(true);
         ActorUiTabController controller1 = Mockito.mock(ActorUiTabController.class);
         ActorUiTabController controller2 = Mockito.mock(ActorUiTabController.class);
+        when(mTab1.isIncognito()).thenReturn(false);
+        when(mTab2.isIncognito()).thenReturn(false);
         mTab1.getUserDataHost().setUserData(ActorUiTabController.class, controller1);
         mTab2.getUserDataHost().setUserData(ActorUiTabController.class, controller2);
 
@@ -4343,6 +4345,7 @@ public class TabListMediatorUnitTest {
                         mActorOverlayState,
                         mHandoffButtonState,
                         TabIndicatorStatus.DYNAMIC,
+                        false,
                         false);
         UiTabState state2 =
                 new UiTabState(
@@ -4350,6 +4353,7 @@ public class TabListMediatorUnitTest {
                         mActorOverlayState,
                         mHandoffButtonState,
                         TabIndicatorStatus.STATIC,
+                        false,
                         false);
         when(controller1.getUiTabState()).thenReturn(state1);
         when(controller2.getUiTabState()).thenReturn(state2);
@@ -7163,7 +7167,7 @@ public class TabListMediatorUnitTest {
 
         setUpActorState(mTab1, TabIndicatorStatus.DYNAMIC);
         UiTabState newState =
-                new UiTabState(TAB1_ID, null, null, TabIndicatorStatus.DYNAMIC, false);
+                new UiTabState(TAB1_ID, null, null, TabIndicatorStatus.DYNAMIC, false, false);
         observerCaptor.getValue().onUiTabStateChanged(newState);
         assertEquals(
                 TabIndicatorStatus.DYNAMIC, model.get(TabProperties.ACTOR_UI_STATE).tabIndicator);
@@ -7232,6 +7236,7 @@ public class TabListMediatorUnitTest {
                         mActorOverlayState,
                         mHandoffButtonState,
                         TabIndicatorStatus.NONE,
+                        false,
                         false);
         observerCaptor.getValue().onUiTabStateChanged(finishedState);
         assertNull(model.get(TabProperties.ACTOR_UI_STATE));
@@ -7243,14 +7248,7 @@ public class TabListMediatorUnitTest {
         // Create a tab group with Tab 1 and Tab 2.
         List<Tab> groupTabs = List.of(mTab1, mTab2);
         TabGroupId tabGroupId = TabGroupId.generateNew();
-        when(mTab1.getTabGroupId()).thenReturn(tabGroupId);
-        when(mTab2.getTabGroupId()).thenReturn(tabGroupId);
-        when(mTabModel.getRelatedTabList(TAB1_ID)).thenReturn(groupTabs);
-        when(mTabModel.getRelatedTabList(TAB2_ID)).thenReturn(groupTabs);
-        when(mTabModel.isTabInTabGroup(mTab1)).thenReturn(true);
-        when(mTabModel.isTabInTabGroup(mTab2)).thenReturn(true);
-        when(mTabModel.containsTabGroup(tabGroupId)).thenReturn(true);
-        when(mTabModel.getTabsInGroup(tabGroupId)).thenReturn(groupTabs);
+        createTabGroup(groupTabs, tabGroupId);
 
         setUpActorState(mTab1, TabIndicatorStatus.DYNAMIC);
         setUpActorState(mTab2, TabIndicatorStatus.NONE);
@@ -7269,7 +7267,7 @@ public class TabListMediatorUnitTest {
         // Set actor state on Tab 2 (hidden tab).
         setUpActorState(mTab2, TabIndicatorStatus.DYNAMIC);
         UiTabState newState2 =
-                new UiTabState(TAB2_ID, null, null, TabIndicatorStatus.DYNAMIC, false);
+                new UiTabState(TAB2_ID, null, null, TabIndicatorStatus.DYNAMIC, false, false);
         actorObserver.onUiTabStateChanged(newState2);
 
         assertNull(groupModel.get(TabProperties.ACTOR_UI_STATE));
@@ -7280,10 +7278,75 @@ public class TabListMediatorUnitTest {
         // Set actor state on Tab 1 (representative tab).
         setUpActorState(mTab1, TabIndicatorStatus.DYNAMIC);
         UiTabState newState1 =
-                new UiTabState(TAB1_ID, null, null, TabIndicatorStatus.DYNAMIC, false);
+                new UiTabState(TAB1_ID, null, null, TabIndicatorStatus.DYNAMIC, false, false);
         actorObserver.onUiTabStateChanged(newState1);
 
         assertNull(groupModel.get(TabProperties.ACTOR_UI_STATE));
+    }
+
+    @EnableFeatures(ChromeFeatureList.GLIC)
+    @Test
+    public void testActorUiState_PausedTask_ShowsIndicatorWithoutGlow() {
+        GlicEnabling.setEnabledForTesting(true);
+        when(mTab1.isIncognito()).thenReturn(false);
+        UiTabState pausedState =
+                new UiTabState(
+                        TAB1_ID,
+                        mActorOverlayState,
+                        mHandoffButtonState,
+                        TabIndicatorStatus.NONE,
+                        /* borderGlowVisible= */ false,
+                        /* isPaused= */ true);
+        when(mActorUiTabController.getUiTabState()).thenReturn(pausedState);
+        mTab1.getUserDataHost().setUserData(ActorUiTabController.class, mActorUiTabController);
+
+        mMediator.resetWithListOfTabs(List.of(mTab1), null, false);
+
+        UiTabState state = mModelList.get(0).model.get(TabProperties.ACTOR_UI_STATE);
+        assertNotNull(state);
+        assertTrue(state.isPaused);
+        assertTrue(TabListViewBinderUtils.isActorActive(state));
+        assertFalse(TabListViewBinderUtils.isActorGlowVisible(state));
+    }
+
+    @EnableFeatures(ChromeFeatureList.GLIC)
+    @Test
+    public void testActorUiState_ObserverPausedToStopped_ClearsState() {
+        GlicEnabling.setEnabledForTesting(true);
+        when(mTab1.isIncognito()).thenReturn(false);
+        UiTabState pausedState =
+                new UiTabState(
+                        TAB1_ID,
+                        mActorOverlayState,
+                        mHandoffButtonState,
+                        TabIndicatorStatus.NONE,
+                        /* borderGlowVisible= */ false,
+                        /* isPaused= */ true);
+        when(mActorUiTabController.getUiTabState()).thenReturn(pausedState);
+        mTab1.getUserDataHost().setUserData(ActorUiTabController.class, mActorUiTabController);
+
+        mMediator.resetWithListOfTabs(List.of(mTab1), null, false);
+
+        PropertyModel model = mModelList.get(0).model;
+        assertNotNull(model.get(TabProperties.ACTOR_UI_STATE));
+        assertTrue(model.get(TabProperties.ACTOR_UI_STATE).isPaused);
+
+        ArgumentCaptor<ActorUiTabController.Observer> observerCaptor =
+                ArgumentCaptor.forClass(ActorUiTabController.Observer.class);
+        verify(mActorUiTabController).addObserver(observerCaptor.capture());
+
+        UiTabState stoppedState =
+                new UiTabState(
+                        TAB1_ID,
+                        mActorOverlayState,
+                        mHandoffButtonState,
+                        TabIndicatorStatus.NONE,
+                        /* borderGlowVisible= */ false,
+                        /* isPaused= */ false);
+        when(mActorUiTabController.getUiTabState()).thenReturn(stoppedState);
+        observerCaptor.getValue().onUiTabStateChanged(stoppedState);
+
+        assertNull(model.get(TabProperties.ACTOR_UI_STATE));
     }
 
     @EnableFeatures(ChromeFeatureList.GLIC)
@@ -7311,7 +7374,7 @@ public class TabListMediatorUnitTest {
         // Set actor state on Tab 1 (child tab).
         setUpActorState(mTab1, TabIndicatorStatus.DYNAMIC);
         UiTabState newState1 =
-                new UiTabState(TAB1_ID, null, null, TabIndicatorStatus.DYNAMIC, false);
+                new UiTabState(TAB1_ID, null, null, TabIndicatorStatus.DYNAMIC, false, false);
         actorObserver.onUiTabStateChanged(newState1);
 
         assertNotNull(child1Model.get(TabProperties.ACTOR_UI_STATE));
@@ -7379,7 +7442,7 @@ public class TabListMediatorUnitTest {
 
         // Observer updates while still on a native page should remain suppressed.
         UiTabState dynamicState =
-                new UiTabState(TAB1_ID, null, null, TabIndicatorStatus.DYNAMIC, false);
+                new UiTabState(TAB1_ID, null, null, TabIndicatorStatus.DYNAMIC, false, false);
         observerCaptor.getValue().onUiTabStateChanged(dynamicState);
         assertNull(model.get(TabProperties.ACTOR_UI_STATE));
 
@@ -7401,14 +7464,7 @@ public class TabListMediatorUnitTest {
     public void testActorUiState_GroupedLayout_SuppressedOnNativePage() {
         List<Tab> groupTabs = List.of(mTab1, mTab2);
         TabGroupId tabGroupId = TabGroupId.generateNew();
-        when(mTab1.getTabGroupId()).thenReturn(tabGroupId);
-        when(mTab2.getTabGroupId()).thenReturn(tabGroupId);
-        when(mTabModel.getRelatedTabList(TAB1_ID)).thenReturn(groupTabs);
-        when(mTabModel.getRelatedTabList(TAB2_ID)).thenReturn(groupTabs);
-        when(mTabModel.isTabInTabGroup(mTab1)).thenReturn(true);
-        when(mTabModel.isTabInTabGroup(mTab2)).thenReturn(true);
-        when(mTabModel.containsTabGroup(tabGroupId)).thenReturn(true);
-        when(mTabModel.getTabsInGroup(tabGroupId)).thenReturn(groupTabs);
+        createTabGroup(groupTabs, tabGroupId);
 
         when(mTab1.isNativePage()).thenReturn(true);
         when(mTab2.isNativePage()).thenReturn(false);
@@ -7440,6 +7496,89 @@ public class TabListMediatorUnitTest {
         verify(mThumbnailProvider, atLeastOnce())
                 .getTabThumbnailWithCallback(metadataCaptor.capture(), any(), anyBoolean(), any());
         assertEquals(List.of(TAB1_ID, TAB2_ID), metadataCaptor.getValue().actingTabIds);
+    }
+
+    @EnableFeatures(ChromeFeatureList.GLIC)
+    @Test
+    public void testActorUiState_NotObservedInIncognito() {
+        setUpActorState(mTab1, TabIndicatorStatus.DYNAMIC);
+        when(mTab1.isIncognito()).thenReturn(true);
+
+        mMediator.resetWithListOfTabs(List.of(mTab1), null, false);
+
+        verify(mActorUiTabController, never()).addObserver(any());
+        assertNull(mModelList.get(0).model.get(TabProperties.ACTOR_UI_STATE));
+    }
+
+    @EnableFeatures(ChromeFeatureList.GLIC)
+    @Test
+    public void testActorUiState_NoOpWhenVisualStateUnchanged() {
+        GlicEnabling.setEnabledForTesting(true);
+        when(mTab1.isIncognito()).thenReturn(false);
+        UiTabState initialState =
+                new UiTabState(TAB1_ID, null, null, TabIndicatorStatus.DYNAMIC, true, false);
+        when(mActorUiTabController.getUiTabState()).thenReturn(initialState);
+        mTab1.getUserDataHost().setUserData(ActorUiTabController.class, mActorUiTabController);
+        mMediator.resetWithListOfTabs(List.of(mTab1), null, false);
+
+        PropertyModel model = mModelList.get(0).model;
+        assertSame(initialState, model.get(TabProperties.ACTOR_UI_STATE));
+
+        ArgumentCaptor<ActorUiTabController.Observer> observerCaptor =
+                ArgumentCaptor.forClass(ActorUiTabController.Observer.class);
+        verify(mActorUiTabController).addObserver(observerCaptor.capture());
+
+        UiTabState sameVisualState =
+                new UiTabState(
+                        TAB1_ID,
+                        mActorOverlayState,
+                        mHandoffButtonState,
+                        TabIndicatorStatus.DYNAMIC,
+                        true,
+                        false);
+        when(mActorUiTabController.getUiTabState()).thenReturn(sameVisualState);
+        observerCaptor.getValue().onUiTabStateChanged(sameVisualState);
+
+        assertSame(initialState, model.get(TabProperties.ACTOR_UI_STATE));
+    }
+
+    @EnableFeatures(ChromeFeatureList.GLIC)
+    @Test
+    public void testActorUiState_GroupedLayout_NoOpWhenVisualStateUnchanged() {
+        GlicEnabling.setEnabledForTesting(true);
+        when(mTab1.isIncognito()).thenReturn(false);
+        when(mTab2.isIncognito()).thenReturn(false);
+        List<Tab> groupTabs = List.of(mTab1, mTab2);
+        TabGroupId tabGroupId = TabGroupId.generateNew();
+        createTabGroup(groupTabs, tabGroupId);
+
+        UiTabState initialState =
+                new UiTabState(TAB1_ID, null, null, TabIndicatorStatus.DYNAMIC, true, false);
+        when(mActorUiTabController.getUiTabState()).thenReturn(initialState);
+        mTab1.getUserDataHost().setUserData(ActorUiTabController.class, mActorUiTabController);
+        mMediator.resetWithListOfTabs(List.of(mTab1), null, false);
+
+        PropertyModel groupModel = mModelList.get(0).model;
+        ThumbnailFetcher initialFetcher = groupModel.get(TabProperties.THUMBNAIL_FETCHER);
+        assertNotNull(initialFetcher);
+        initialFetcher.fetch(new Size(100, 100), false, d -> {});
+
+        ArgumentCaptor<ActorUiTabController.Observer> observerCaptor =
+                ArgumentCaptor.forClass(ActorUiTabController.Observer.class);
+        verify(mActorUiTabController).addObserver(observerCaptor.capture());
+
+        UiTabState sameVisualState =
+                new UiTabState(
+                        TAB1_ID,
+                        mActorOverlayState,
+                        mHandoffButtonState,
+                        TabIndicatorStatus.DYNAMIC,
+                        true,
+                        false);
+        when(mActorUiTabController.getUiTabState()).thenReturn(sameVisualState);
+        observerCaptor.getValue().onUiTabStateChanged(sameVisualState);
+
+        assertSame(initialFetcher, groupModel.get(TabProperties.THUMBNAIL_FETCHER));
     }
 
     @Test
@@ -8259,13 +8398,15 @@ public class TabListMediatorUnitTest {
 
     private void setUpActorState(Tab tab, @TabIndicatorStatus int status) {
         GlicEnabling.setEnabledForTesting(true);
+        when(tab.isIncognito()).thenReturn(false);
         UiTabState state =
                 new UiTabState(
                         tab.getId(),
                         mActorOverlayState,
                         mHandoffButtonState,
                         status,
-                        tab.isIncognito());
+                        tab.isIncognito(),
+                        false);
 
         when(mActorUiTabController.getUiTabState()).thenReturn(state);
         tab.getUserDataHost().setUserData(ActorUiTabController.class, mActorUiTabController);
@@ -8828,6 +8969,8 @@ public class TabListMediatorUnitTest {
     @EnableFeatures(ChromeFeatureList.GLIC)
     public void testDataProvider_OnDataReset_SkipsRedundantActorUiUpdateInAddObservers() {
         GlicEnabling.setEnabledForTesting(true);
+        when(mTab1.isIncognito()).thenReturn(false);
+        when(mTab2.isIncognito()).thenReturn(false);
         setUpProviderMediator(TabListLayoutType.GROUPED, /* supportsModifierMultiSelect= */ false);
         ActorUiTabController controller1 = Mockito.mock(ActorUiTabController.class);
         ActorUiTabController controller2 = Mockito.mock(ActorUiTabController.class);
@@ -8842,14 +8985,16 @@ public class TabListMediatorUnitTest {
                         mActorOverlayState,
                         mHandoffButtonState,
                         TabIndicatorStatus.DYNAMIC,
-                        /* borderGlowVisible= */ false);
+                        /* borderGlowVisible= */ false,
+                        false);
         UiTabState state2 =
                 new UiTabState(
                         TAB2_ID,
                         mActorOverlayState,
                         mHandoffButtonState,
                         TabIndicatorStatus.STATIC,
-                        /* borderGlowVisible= */ false);
+                        /* borderGlowVisible= */ false,
+                        false);
         when(controller1.getUiTabState()).thenReturn(state1);
         when(controller2.getUiTabState()).thenReturn(state2);
         clearInvocations(controller1, controller2);

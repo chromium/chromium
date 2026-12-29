@@ -44,14 +44,24 @@ class ActorUiTabControllerAndroid : public ActorUiTabControllerInterface {
                             const GURL& url,
                             NavigationConfirmedCallback callback) override;
 
+  using UiTabStateDispatchCallbackForTesting =
+      base::RepeatingCallback<bool(const UiTabState&, bool)>;
+
   // Test hook to skip the navigation confirmation dialog.
   static void SetSuppressNavigationDialogsForTesting(bool suppress);
   static bool ShouldSuppressNavigationDialogsForTesting();
+  void SetUiTabStateDispatchCallbackForTesting(
+      UiTabStateDispatchCallbackForTesting callback) {
+    dispatch_callback_for_testing_ = std::move(callback);
+  }
+  bool is_paused_for_testing() const { return is_paused_; }
 
  private:
   const raw_ref<tabs::TabInterface> tab_;
   const raw_ptr<ActorKeyedService> actor_keyed_service_;
   UiTabState current_ui_tab_state_;
+  bool is_paused_ = false;
+  UiTabStateDispatchCallbackForTesting dispatch_callback_for_testing_;
   scoped_refptr<base::SingleThreadTaskRunner> task_runner_;
 
   base::WeakPtrFactory<ActorUiTabControllerAndroid> weak_factory_{this};

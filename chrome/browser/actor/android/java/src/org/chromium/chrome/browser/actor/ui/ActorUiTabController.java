@@ -49,6 +49,7 @@ public class ActorUiTabController implements UserData {
         public final HandoffButtonState handoffButton;
         public final @TabIndicatorStatus int tabIndicator;
         public final boolean borderGlowVisible;
+        public final boolean isPaused;
 
         /**
          * Constructor for UiTabState.
@@ -58,6 +59,7 @@ public class ActorUiTabController implements UserData {
          * @param handoffButton The handoff button configuration.
          * @param tabIndicator The current {@link TabIndicatorStatus}.
          * @param borderGlowVisible Whether the glow effect is active.
+         * @param isPaused Whether an active actor task on this tab is paused or waiting on user.
          */
         @VisibleForTesting
         public UiTabState(
@@ -65,12 +67,14 @@ public class ActorUiTabController implements UserData {
                 ActorOverlayState actorOverlay,
                 HandoffButtonState handoffButton,
                 @TabIndicatorStatus int tabIndicator,
-                boolean borderGlowVisible) {
+                boolean borderGlowVisible,
+                boolean isPaused) {
             this.tabId = tabId;
             this.actorOverlay = actorOverlay;
             this.handoffButton = handoffButton;
             this.tabIndicator = tabIndicator;
             this.borderGlowVisible = borderGlowVisible;
+            this.isPaused = isPaused;
         }
     }
 
@@ -189,7 +193,8 @@ public class ActorUiTabController implements UserData {
             boolean handoffActive,
             @ControlOwnership int handoffOwner,
             @TabIndicatorStatus int indicator,
-            boolean borderGlow) {
+            boolean borderGlow,
+            boolean isPaused) {
         ActorUiTabController controller = from(tab);
         if (controller == null) {
             return false;
@@ -201,7 +206,8 @@ public class ActorUiTabController implements UserData {
                         new ActorOverlayState(overlayActive, overlayGlow, overlayClick),
                         new HandoffButtonState(handoffActive, handoffOwner),
                         indicator,
-                        borderGlow));
+                        borderGlow,
+                        isPaused));
         return true;
     }
 
