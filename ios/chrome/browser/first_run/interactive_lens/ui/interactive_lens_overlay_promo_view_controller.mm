@@ -32,9 +32,8 @@ const CGFloat kLensImagePaddingMultiplier = 0.14;
 // Margins for the Lens view.
 const CGFloat kLensViewTopMargin = 40.0;
 const CGFloat kLensViewHorizontalMargin = 20.0;
-// Height multipliers for the Lens view.
+// Minimum height multiplier for the Lens view.
 const CGFloat kLensViewMinHeightMultiplier = 0.4;
-const CGFloat kLensViewMaxHeightMultiplier = 1.45;
 // Top margin for tip bubble.
 const CGFloat kBubbleViewTopMargin = 10.0;
 // Top margin for scroll view.
@@ -179,6 +178,9 @@ UIContentSizeCategory MaxContentSizeCategory() {
   [_fakeWebpageContainerView.heightAnchor constraintEqualToConstant:0].active =
       YES;
   _lensViewHeightConstraint.active = NO;
+  // The presenter positions the image and the results page based on the lens
+  // view's height, so it needs to be up to date.
+  [self.view layoutIfNeeded];
 }
 
 - (void)lensInteractivePromoResultsPagePresenterDidDismissResults:
@@ -332,9 +334,6 @@ UIContentSizeCategory MaxContentSizeCategory() {
     [_lensContainerView.heightAnchor
         constraintGreaterThanOrEqualToAnchor:view.heightAnchor
                                   multiplier:kLensViewMinHeightMultiplier],
-    [_lensContainerView.heightAnchor
-        constraintLessThanOrEqualToAnchor:_lensContainerView.widthAnchor
-                               multiplier:kLensViewMaxHeightMultiplier],
     [_lensContainerView.leadingAnchor
         constraintEqualToAnchor:widthLayoutGuide.leadingAnchor
                        constant:kLensViewHorizontalMargin],
