@@ -8,8 +8,9 @@
 //! TODO(crbug.com/597012545): Used by USAC config parsing for
 //! AudioToolboxAudioDecoder, MediaFoundationAudioDecoder, and
 //! MediaCodecAudioDecoder (see also crbug.com/594096100, crbug.com/594098355,
-//! crbug.com/593622758, crbug.com/595797848, crbug.com/600519311, and
-//! crbug.com/600683143); remove if those workarounds are no longer needed.
+//! crbug.com/593622758, crbug.com/595797848, crbug.com/600519311,
+//! crbug.com/600683143, and crbug.com/601565382); remove if those workarounds
+//! are no longer needed.
 
 #![forbid(unsafe_code)]
 
@@ -23,6 +24,9 @@ const DUCK_SELF_EFFECT_MASK: u16 = 0x0800;
 const DUCKING_EFFECT_MASK: u16 = DUCK_OTHER_EFFECT_MASK | DUCK_SELF_EFFECT_MASK;
 const GAIN_CODING_PROFILE_CONSTANT: u8 = 3;
 const MAX_TIME_DOMAIN_BANDS: u8 = 4;
+const MAX_DOWNMIX_INSTRUCTIONS: usize = 6;
+const MAX_DRC_COEFFICIENTS: usize = 2;
+const MAX_DRC_INSTRUCTIONS: usize = 12;
 const MAX_DRC_GAIN_ELEMENTS: usize = 12;
 const MAX_DRC_GAIN_SETS: usize = 12;
 const DOWNMIX_ID_ANY: u8 = 0x7f;
@@ -88,9 +92,15 @@ impl UniDrcState {
     // Reject duplicates across both V0 and V1 so first-match and last-match
     // platform decoders (e.g. FDK-AAC vs Apple AudioToolbox) cannot resolve
     // different downmixes, coefficient blocks, or DRC instruction sets for the
-    // same identifier (crbug.com/600683143).
+    // same identifier (crbug.com/600683143). Also cap combined V0 + V1 counts
+    // to FDK-AAC's fixed storage limits (6 downmixes, 2 coefficient blocks, 12
+    // instructions), since excess entries are silently dropped or truncate V1
+    // instruction parsing and can desync subsequent reads
+    // (crbug.com/601565382).
     fn add_downmix_instruction(&mut self, downmix: DownmixInfo) -> Option<()> {
-        if self.downmix_instructions.iter().any(|d| d.downmix_id == downmix.downmix_id) {
+        if self.downmix_instructions.len() >= MAX_DOWNMIX_INSTRUCTIONS
+            || self.downmix_instructions.iter().any(|d| d.downmix_id == downmix.downmix_id)
+        {
             return None;
         }
         self.downmix_instructions.push(downmix);
@@ -98,7 +108,9 @@ impl UniDrcState {
     }
 
     fn add_coefficients(&mut self, coef: DrcCoefficients) -> Option<()> {
-        if self.coefficients.iter().any(|c| c.drc_location == coef.drc_location) {
+        if self.coefficients.len() >= MAX_DRC_COEFFICIENTS
+            || self.coefficients.iter().any(|c| c.drc_location == coef.drc_location)
+        {
             return None;
         }
         self.coefficients.push(coef);
@@ -106,7 +118,9 @@ impl UniDrcState {
     }
 
     fn add_instruction(&mut self, inst: DrcInstructionInfo) -> Option<()> {
-        if self.instructions.iter().any(|existing| existing.drc_set_id == inst.drc_set_id) {
+        if self.instructions.len() >= MAX_DRC_INSTRUCTIONS
+            || self.instructions.iter().any(|existing| existing.drc_set_id == inst.drc_set_id)
+        {
             return None;
         }
         self.instructions.push(inst);
@@ -398,6 +412,10 @@ fn parse_drc_coefficients(
     };
 
     let gain_set_count = read_u8(reader, 6)?;
+    if usize::from(gain_set_count) > MAX_DRC_GAIN_SETS {
+        // Match FDK-AAC's 12-entry `gainSet` array (crbug.com/601565382).
+        return None;
+    }
     let mut gain_sets = Vec::with_capacity(usize::from(gain_set_count));
     let mut gain_sequence_index: i16 = -1;
     for _ in 0..gain_set_count {

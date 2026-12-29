@@ -1695,9 +1695,9 @@ fn test_rejects_excess_combined_gain_elements_and_active_sets() {
 
 #[gtest(UniDrcConfigTest, RejectsGainSetIndexAboveLimitAndMissingCoefficients)]
 fn test_rejects_gain_set_index_above_limit_and_missing_coefficients() {
-    // 13 gain sets declared: bsGainSetIndex = 12 (index 11) is valid, while
+    // 12 gain sets declared: bsGainSetIndex = 12 (index 11) is valid, while
     // bsGainSetIndex = 13 (index 12) exceeds the 12-entry gain set limit.
-    let build_13_gain_sets = |bs_gain_set_idx: u32| {
+    let build_12_gain_sets = |bs_gain_set_idx: u32| {
         let mut b = TestBitBuilder::new();
         b.write(0, 1); // sampleRatePresent = 0
         b.write(0, 7); // downmixInstructionsCountV0 = 0
@@ -1708,16 +1708,16 @@ fn test_rejects_gain_set_index_above_limit_and_missing_coefficients() {
         b.write(0, 1); // layoutSignalingPresent = 0
         b.write(1, 4); // drcLocation = 1
         b.write(0, 1); // drcFrameSizePresent = 0
-        b.write(13, 6); // gainSetCount = 13
-        for _ in 0..13 {
+        b.write(12, 6); // gainSetCount = 12
+        for _ in 0..12 {
             write_v0_gain_set(&mut b, 1);
         }
         write_v0_instruction(&mut b, 1, 0x0001, None, &[bs_gain_set_idx]);
         b.write(0, 1); // uniDrcConfigExtPresent = 0
         b.finish()
     };
-    expect_true!(validate_uni_drc_config(&build_13_gain_sets(12), true, 2048));
-    expect_false!(validate_uni_drc_config(&build_13_gain_sets(13), true, 2048));
+    expect_true!(validate_uni_drc_config(&build_12_gain_sets(12), true, 2048));
+    expect_false!(validate_uni_drc_config(&build_12_gain_sets(13), true, 2048));
 
     // V0 instruction referencing a gain set when no matching coefficients
     // block exists is rejected, while a no-op instruction (bsGainSetIndex = 0)
@@ -1870,4 +1870,205 @@ fn test_rejects_time_delta_min_exceeding_frame_size() {
     };
     expect_true!(validate_uni_drc_config(&build_v1(1023), false, 1024));
     expect_false!(validate_uni_drc_config(&build_v1(1024), false, 1024));
+}
+
+#[gtest(UniDrcConfigTest, RejectsExcessConfigTableCounts)]
+fn test_rejects_excess_config_table_counts() {
+    let write_empty_v0_coef = |b: &mut TestBitBuilder, location: u32| {
+        b.write(location, 4); // drcLocation
+        b.write(0, 1); // drcFrameSizePresent = 0
+        b.write(0, 6); // gainSetCount = 0
+    };
+    let write_empty_v1_coef = |b: &mut TestBitBuilder, location: u32| {
+        b.write(location, 4); // drcLocation
+        b.write(0, 1); // drcFrameSizePresent = 0
+        b.write(0, 1); // leftPresent = 0
+        b.write(0, 1); // rightPresent = 0
+        b.write(0, 1); // shapeFiltersPresent = 0
+        b.write(0, 6); // gainSequenceCount = 0
+        b.write(0, 6); // gainSetCount = 0
+    };
+    let write_downmix = |b: &mut TestBitBuilder, id: u32| {
+        b.write(id, 7); // downmixId
+        b.write(1, 7); // targetChannelCount = 1
+        b.write(0, 8); // targetLayout = 0
+        b.write(0, 1); // downmixCoefficientsPresent = 0
+    };
+
+    // drcCoefficientsUniDrc is capped at 2 across V0 + V1
+    // (crbug.com/601565382).
+    let build_coefs = |v0_count: u32, v1_count: u32| {
+        let mut b = TestBitBuilder::new();
+        b.write(0, 1); // sampleRatePresent = 0
+        b.write(0, 7); // downmixInstructionsCountV0 = 0
+        b.write(0, 1); // drcDescriptionBasicPresent = 0
+        b.write(v0_count, 3);
+        b.write(0, 6); // drcInstructionsUniDrcCountV0 = 0
+        b.write(1, 7); // baseChannelCount = 1
+        b.write(0, 1); // layoutSignalingPresent = 0
+        for i in 0..v0_count {
+            write_empty_v0_coef(&mut b, i + 1);
+        }
+        b.write(u32::from(v1_count > 0), 1);
+        if v1_count > 0 {
+            let mut v1 = TestBitBuilder::new();
+            v1.write(0, 1); // downmixInstructionsV1Present = 0
+            v1.write(1, 1); // drcCoeffsAndInstructionsUniDrcV1Present = 1
+            v1.write(v1_count, 3);
+            for i in 0..v1_count {
+                write_empty_v1_coef(&mut v1, v0_count + i + 1);
+            }
+            v1.write(0, 6); // drcInstructionsUniDrcCountV1 = 0
+            v1.write(0, 1); // loudEqInstructionsPresent = 0
+            v1.write(0, 1); // eqPresent = 0
+            write_config_extension(&mut b, 2, &v1);
+            b.write(0, 4); // UNIDRCCONFEXT_TERM
+        }
+        b.finish()
+    };
+    expect_true!(validate_uni_drc_config(&build_coefs(2, 0), false, 1024));
+    expect_false!(validate_uni_drc_config(&build_coefs(3, 0), false, 1024));
+    expect_true!(validate_uni_drc_config(&build_coefs(1, 1), false, 1024));
+    expect_false!(validate_uni_drc_config(&build_coefs(2, 1), false, 1024));
+    expect_true!(validate_uni_drc_config(&build_coefs(0, 2), false, 1024));
+    expect_false!(validate_uni_drc_config(&build_coefs(0, 3), false, 1024));
+
+    // downmixInstructions is capped at 6 across V0 + V1.
+    let build_downmixes = |v0_count: u32, v1_count: u32| {
+        let mut b = TestBitBuilder::new();
+        b.write(0, 1); // sampleRatePresent = 0
+        b.write(v0_count, 7);
+        b.write(0, 1); // drcDescriptionBasicPresent = 0
+        b.write(0, 3); // drcCoefficientsUniDrcCountV0 = 0
+        b.write(0, 6); // drcInstructionsUniDrcCountV0 = 0
+        b.write(1, 7); // baseChannelCount = 1
+        b.write(0, 1); // layoutSignalingPresent = 0
+        for i in 0..v0_count {
+            write_downmix(&mut b, i + 1);
+        }
+        b.write(u32::from(v1_count > 0), 1);
+        if v1_count > 0 {
+            let mut v1 = TestBitBuilder::new();
+            v1.write(1, 1); // downmixInstructionsV1Present = 1
+            v1.write(v1_count, 7);
+            for i in 0..v1_count {
+                write_downmix(&mut v1, v0_count + i + 1);
+            }
+            v1.write(0, 1); // drcCoeffsAndInstructionsUniDrcV1Present = 0
+            v1.write(0, 1); // loudEqInstructionsPresent = 0
+            v1.write(0, 1); // eqPresent = 0
+            write_config_extension(&mut b, 2, &v1);
+            b.write(0, 4); // UNIDRCCONFEXT_TERM
+        }
+        b.finish()
+    };
+    expect_true!(validate_uni_drc_config(&build_downmixes(6, 0), false, 1024));
+    expect_false!(validate_uni_drc_config(&build_downmixes(7, 0), false, 1024));
+    expect_true!(validate_uni_drc_config(&build_downmixes(4, 2), false, 1024));
+    expect_false!(validate_uni_drc_config(&build_downmixes(4, 3), false, 1024));
+    expect_true!(validate_uni_drc_config(&build_downmixes(0, 6), false, 1024));
+    expect_false!(validate_uni_drc_config(&build_downmixes(0, 7), false, 1024));
+
+    // drcInstructionsUniDrc is capped at 12 (both V0 and V1).
+    let build_v0_insts = |count: u32| {
+        let mut b = TestBitBuilder::new();
+        b.write(0, 1); // sampleRatePresent = 0
+        b.write(0, 7); // downmixInstructionsCountV0 = 0
+        b.write(0, 1); // drcDescriptionBasicPresent = 0
+        b.write(0, 3); // drcCoefficientsUniDrcCountV0 = 0
+        b.write(count, 6);
+        b.write(1, 7); // baseChannelCount = 1
+        b.write(0, 1); // layoutSignalingPresent = 0
+        for i in 0..count {
+            write_v0_instruction(&mut b, i + 1, 0x0001, None, &[0]);
+        }
+        b.write(0, 1); // uniDrcConfigExtPresent = 0
+        b.finish()
+    };
+    expect_true!(validate_uni_drc_config(&build_v0_insts(12), false, 1024));
+    expect_false!(validate_uni_drc_config(&build_v0_insts(13), false, 1024));
+
+    let build_v1_insts = |count: u32| {
+        let mut v1 = TestBitBuilder::new();
+        v1.write(0, 1); // downmixInstructionsV1Present = 0
+        v1.write(1, 1); // drcCoeffsAndInstructionsUniDrcV1Present = 1
+        v1.write(0, 3); // drcCoefficientsUniDrcCountV1 = 0
+        v1.write(count, 6);
+        for i in 0..count {
+            v1.write(i + 1, 6); // drcSetId
+            v1.write(1, 4); // drcSetComplexityLevel
+            v1.write(1, 4); // drcLocation
+            v1.write(0, 1); // downmixIdPresent = 0
+            v1.write(0x0001, 16); // drcSetEffect = night
+            v1.write(0, 1); // limiterPeakTargetPresent = 0
+            v1.write(0, 1); // targetLoudnessPresent = 0
+            v1.write(0, 1); // dependsOnDrcSetPresent = 0
+            v1.write(0, 1); // noIndependentUse = 0
+            v1.write(0, 1); // requiresEq = 0
+            v1.write(0, 6); // ch0 bsGainSetIndex = 0 (no gain set)
+            v1.write(0, 1); // repeat = 0
+        }
+        v1.write(0, 1); // loudEqInstructionsPresent = 0
+        v1.write(0, 1); // eqPresent = 0
+
+        let mut b = TestBitBuilder::new();
+        write_empty_v0_header(&mut b, 1, true);
+        write_config_extension(&mut b, 2, &v1);
+        b.write(0, 4); // UNIDRCCONFEXT_TERM
+        b.finish()
+    };
+    expect_true!(validate_uni_drc_config(&build_v1_insts(12), false, 1024));
+    expect_false!(validate_uni_drc_config(&build_v1_insts(13), false, 1024));
+
+    // gainSetCount per drcCoefficientsUniDrc is capped at 12 (both V0 and V1).
+    let build_v0_gain_sets = |count: u32| {
+        let mut b = TestBitBuilder::new();
+        b.write(0, 1); // sampleRatePresent = 0
+        b.write(0, 7); // downmixInstructionsCountV0 = 0
+        b.write(0, 1); // drcDescriptionBasicPresent = 0
+        b.write(1, 3); // drcCoefficientsUniDrcCountV0 = 1
+        b.write(0, 6); // drcInstructionsUniDrcCountV0 = 0
+        b.write(1, 7); // baseChannelCount = 1
+        b.write(0, 1); // layoutSignalingPresent = 0
+        b.write(1, 4); // drcLocation = 1
+        b.write(0, 1); // drcFrameSizePresent = 0
+        b.write(count, 6);
+        for _ in 0..count {
+            write_v0_gain_set(&mut b, 1);
+        }
+        b.write(0, 1); // uniDrcConfigExtPresent = 0
+        b.finish()
+    };
+    expect_true!(validate_uni_drc_config(&build_v0_gain_sets(12), false, 1024));
+    expect_false!(validate_uni_drc_config(&build_v0_gain_sets(13), false, 1024));
+
+    let build_v1_gain_sets = |count: u32| {
+        let mut v1 = TestBitBuilder::new();
+        v1.write(0, 1); // downmixInstructionsV1Present = 0
+        v1.write(1, 1); // drcCoeffsAndInstructionsUniDrcV1Present = 1
+        v1.write(1, 3); // drcCoefficientsUniDrcCountV1 = 1
+        v1.write(1, 4); // drcLocation = 1
+        v1.write(0, 1); // drcFrameSizePresent = 0
+        v1.write(0, 1); // leftPresent = 0
+        v1.write(0, 1); // rightPresent = 0
+        v1.write(0, 1); // shapeFiltersPresent = 0
+        v1.write(count, 6); // gainSequenceCount
+        v1.write(count, 6); // gainSetCount
+        for _ in 0..count {
+            v1.write(3, 2); // gainCodingProfile = constant
+            v1.write(0, 3); // interpolation, fullFrame, timeAlignment
+            v1.write(0, 1); // timeDeltaMinPresent = 0
+        }
+        v1.write(0, 6); // drcInstructionsUniDrcCountV1 = 0
+        v1.write(0, 1); // loudEqInstructionsPresent = 0
+        v1.write(0, 1); // eqPresent = 0
+
+        let mut b = TestBitBuilder::new();
+        write_empty_v0_header(&mut b, 1, true);
+        write_config_extension(&mut b, 2, &v1);
+        b.write(0, 4); // UNIDRCCONFEXT_TERM
+        b.finish()
+    };
+    expect_true!(validate_uni_drc_config(&build_v1_gain_sets(12), false, 1024));
+    expect_false!(validate_uni_drc_config(&build_v1_gain_sets(13), false, 1024));
 }
