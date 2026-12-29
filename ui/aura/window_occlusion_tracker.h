@@ -200,7 +200,8 @@ class AURA_EXPORT WindowOcclusionTracker : public ui::LayerAnimationObserver,
   bool IsTracking(Window* window) const;
 
   // Force a synchronous occlusion computation. This computes occlusion even if
-  // the tracker is paused.
+  // the tracker is paused. In that case, windows are not notified until the
+  // tracker is unpaused; use `GetComputedOcclusionState()` to read the result.
   void ForceComputeOcclusion();
 
   // Compute the occlusion state and occluded region that |window| will have
@@ -251,6 +252,12 @@ class AURA_EXPORT WindowOcclusionTracker : public ui::LayerAnimationObserver,
   // Recomputes the occlusion state of tracked windows under roots marked as
   // dirty in |root_windows_| if there are no active ScopedPause instance.
   void MaybeComputeOcclusion();
+
+  // Computes the occlusion state of windows in dirty roots and stores it in
+  // `tracked_windows_`, without notifying the windows. Returns false if there
+  // was no dirty root.
+  bool ComputeOcclusionForDirtyRoots(
+      bool exceeded_max_num_times_occlusion_recomputed);
 
   // Notifies occlusion states on the tracking windows.
   void NotifyOcclusionState(
@@ -478,6 +485,10 @@ class AURA_EXPORT WindowOcclusionTracker : public ui::LayerAnimationObserver,
 
   // Counter of the current occlusion tracking pause.
   int num_pause_occlusion_tracking_ = 0;
+
+  // True if occlusion was computed by `ForceComputeOcclusion()` while paused,
+  // and windows have not been notified of the result.
+  bool has_pending_notification_ = false;
 
   // Tracks the observed windows.
   base::ScopedMultiSourceObservation<Window, WindowObserver>

@@ -53,6 +53,7 @@
 #include "chromeos/constants/chromeos_features.h"
 #include "chromeos/utils/haptics_util.h"
 #include "third_party/abseil-cpp/absl/cleanup/cleanup.h"
+#include "ui/aura/window_occlusion_tracker.h"
 #include "ui/base/cursor/mojom/cursor_type.mojom-shared.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/base/metadata/metadata_impl_macros.h"
@@ -1491,6 +1492,10 @@ void DeskBarViewBase::FinalizeDragDesk() {
 }
 
 void DeskBarViewBase::OnDeskAdded(const Desk* desk, bool from_undo) {
+  // Adding a mini view may make windows of `desk` visible. Occlusion observers
+  // may then end overview, which deletes `this`, so notify them at the end.
+  aura::WindowOcclusionTracker::ScopedPause pause;
+
   DeskNameView::CommitChanges(GetWidget());
 
   // If a desk is added while overview mode is exiting, then the overview grid
@@ -1588,6 +1593,11 @@ void DeskBarViewBase::OnDeskNameChanged(const Desk* desk,
 void DeskBarViewBase::UpdateNewMiniViews(bool initializing_bar_view,
                                          bool expanding_bar_view) {
   TRACE_EVENT0("ui", "DeskBarViewBase::UpdateNewMiniViews");
+
+  // Occlusion observers may end overview, which deletes `this`. Do not notify
+  // them until the new mini views are added.
+  aura::WindowOcclusionTracker::ScopedPause pause;
+
   const absl::Cleanup scrolling_check = [this] { InitScrollingIfRequired(); };
   const auto& desks = DesksController::Get()->desks();
   if (initializing_bar_view) {

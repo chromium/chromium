@@ -318,8 +318,21 @@ bool WindowOcclusionTracker::IsTracking(Window* window) const {
 }
 
 void WindowOcclusionTracker::ForceComputeOcclusion() {
-  base::AutoReset<int> auto_reset(&num_pause_occlusion_tracking_, 0);
-  MaybeComputeOcclusion();
+  if (!IsPaused()) {
+    MaybeComputeOcclusion();
+    return;
+  }
+
+  // Occlusion is already being computed.
+  if (num_times_occlusion_recomputed_in_current_step_ != 0) {
+    return;
+  }
+
+  if (ComputeOcclusionForDirtyRoots(
+          /*exceeded_max_num_times_occlusion_recomputed=*/false)) {
+    ++num_times_occlusion_recomputed_;
+    has_pending_notification_ = true;
+  }
 }
 
 WindowOcclusionTracker::OcclusionData
@@ -393,42 +406,11 @@ void WindowOcclusionTracker::MaybeComputeOcclusion() {
     const bool exceeded_max_num_times_occlusion_recomputed =
         num_times_occlusion_recomputed_in_current_step_ ==
         kMaxRecomputeOcclusion;
-    bool found_dirty_root = false;
-
-    // Compute occlusion states and store them in |tracked_windows_|. Do not
-    // call Window::SetOcclusionInfo() in this phase to prevent changes to the
-    // window tree while it is being traversed.
-    for (auto& root_window_pair : root_windows_) {
-      if (root_window_pair.second.dirty) {
-        found_dirty_root = true;
-        root_window_pair.second.dirty = false;
-        if (!exceeded_max_num_times_occlusion_recomputed) {
-          Window* root_window = root_window_pair.first;
-          if (root_window_pair.second.occlusion_state ==
-              Window::OcclusionState::OCCLUDED) {
-            SetWindowAndDescendantsAreOccluded(
-                root_window, /* is_occluded */ true, root_window->IsVisible());
-// TODO(crbug.com/40262710): Enable for other platforms in a separate CL.
-#if BUILDFLAG(IS_CHROMEOS)
-          } else if (root_window_pair.second.occlusion_state ==
-                     Window::OcclusionState::HIDDEN) {
-            SetWindowAndDescendantsAreOccluded(root_window,
-                                               /* is_occluded */ false,
-                                               /* is_parent_visible */ false);
-#endif
-          } else {
-            SkRegion occluded_region = root_window_pair.second.occluded_region;
-            SkIRect root_window_clip =
-                gfx::RectToSkIRect(root_window->bounds());
-            RecomputeOcclusionImpl(root_window, gfx::Transform(),
-                                   &root_window_clip, &occluded_region);
-          }
-        }
-      }
-    }
-
-    if (!found_dirty_root)
+    if (!ComputeOcclusionForDirtyRoots(
+            exceeded_max_num_times_occlusion_recomputed) &&
+        !has_pending_notification_) {
       break;
+    }
 
     ++num_times_occlusion_recomputed_;
     ++num_times_occlusion_recomputed_in_current_step_;
@@ -442,8 +424,46 @@ void WindowOcclusionTracker::MaybeComputeOcclusion() {
   CHECK(OcclusionStatesMatch(tracked_windows_), base::NotFatalUntil::M163);
 }
 
+bool WindowOcclusionTracker::ComputeOcclusionForDirtyRoots(
+    bool exceeded_max_num_times_occlusion_recomputed) {
+  bool found_dirty_root = false;
+
+  // Compute occlusion states and store them in |tracked_windows_|. Do not
+  // call Window::SetOcclusionInfo() in this phase to prevent changes to the
+  // window tree while it is being traversed.
+  for (auto& root_window_pair : root_windows_) {
+    if (root_window_pair.second.dirty) {
+      found_dirty_root = true;
+      root_window_pair.second.dirty = false;
+      if (!exceeded_max_num_times_occlusion_recomputed) {
+        Window* root_window = root_window_pair.first;
+        if (root_window_pair.second.occlusion_state ==
+            Window::OcclusionState::OCCLUDED) {
+          SetWindowAndDescendantsAreOccluded(
+              root_window, /* is_occluded */ true, root_window->IsVisible());
+// TODO(crbug.com/40262710): Enable for other platforms in a separate CL.
+#if BUILDFLAG(IS_CHROMEOS)
+        } else if (root_window_pair.second.occlusion_state ==
+                   Window::OcclusionState::HIDDEN) {
+          SetWindowAndDescendantsAreOccluded(root_window,
+                                             /* is_occluded */ false,
+                                             /* is_parent_visible */ false);
+#endif
+        } else {
+          SkRegion occluded_region = root_window_pair.second.occluded_region;
+          SkIRect root_window_clip = gfx::RectToSkIRect(root_window->bounds());
+          RecomputeOcclusionImpl(root_window, gfx::Transform(),
+                                 &root_window_clip, &occluded_region);
+        }
+      }
+    }
+  }
+  return found_dirty_root;
+}
+
 void WindowOcclusionTracker::NotifyOcclusionState(
     std::optional<bool> exceeded_max_num_times_occlusion_recomputed) {
+  has_pending_notification_ = false;
   std::unique_ptr<WindowOcclusionChangeBuilder> change_builder =
       WindowOcclusionChangeBuilder::Create();
 
@@ -971,8 +991,10 @@ void WindowOcclusionTracker::Lock(Window* window, bool lock) {
   if (lock) {
     CHECK_NE(occlusion_data.lock_state, LockState::kLocked);
     if (occlusion_data.lock_state == LockState::kUnlocked) {
-      occlusion_data.locked_occlusion_state = occlusion_data.occlusion_state;
-      occlusion_data.locked_occluded_region = occlusion_data.occluded_region;
+      // Use the state of `window`, because `occlusion_data` may have a newer
+      // state that `window` has not been notified of.
+      occlusion_data.locked_occlusion_state = window->GetOcclusionState();
+      occlusion_data.locked_occluded_region = window->GetOccludedRegionInRoot();
     }
     occlusion_data.lock_state = LockState::kLocked;
   } else {

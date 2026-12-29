@@ -36,6 +36,7 @@
 #include "chromeos/constants/chromeos_features.h"
 #include "third_party/skia/include/core/SkRRect.h"
 #include "ui/accessibility/ax_node_data.h"
+#include "ui/aura/window_occlusion_tracker.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/base/metadata/metadata_impl_macros.h"
 #include "ui/base/mojom/menu_source_type.mojom.h"
@@ -460,6 +461,11 @@ void DeskPreviewView::SetHighlightOverlayVisibility(bool visible) {
 
 void DeskPreviewView::RecreateDeskContentsMirrorLayers() {
   TRACE_EVENT0("ui", "DeskPreviewView::RecreateDeskContentsMirrorLayers");
+
+  // Occlusion observers may end overview, which deletes `this`. Do not notify
+  // them until the update is complete.
+  aura::WindowOcclusionTracker::ScopedPause pause;
+
   if (!mini_view_->desk()) {
     DVLOG(4) << "Desk has already been deleted. Skipping " << __func__
              << " since this view will be deleted soon anyways.";

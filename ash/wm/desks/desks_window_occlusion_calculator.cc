@@ -11,6 +11,7 @@
 #include "base/functional/function_ref.h"
 #include "components/viz/client/frame_eviction_manager.h"
 #include "ui/aura/env.h"
+#include "ui/aura/window_occlusion_tracker.h"
 
 namespace ash {
 
@@ -60,6 +61,10 @@ void DesksWindowOcclusionCalculator::SnapshotOcclusionStateForWindows(
   }
 
   Reset();
+
+  // Observers may end overview, which deletes `this`. Do not notify them until
+  // the snapshot is complete.
+  aura::WindowOcclusionTracker::ScopedPause pause;
 
   auto* tracker = aura::Env::GetInstance()->GetWindowOcclusionTracker();
 

@@ -12,6 +12,7 @@
 #include "ash/wm/desks/desk_mini_view.h"
 #include "ash/wm/desks/desk_preview_view.h"
 #include "ash/wm/desks/desks_controller.h"
+#include "ui/aura/window_occlusion_tracker.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/chromeos/styles/cros_tokens_color_mappings.h"
 #include "ui/gfx/canvas.h"
@@ -75,6 +76,10 @@ gfx::Size DefaultDeskButton::CalculatePreferredSize(
 }
 
 void DefaultDeskButton::OnButtonPressed() {
+  // Occlusion observers may end overview, which deletes `bar_view_` and `this`.
+  // Do not notify them until the end.
+  aura::WindowOcclusionTracker::ScopedPause pause;
+
   bar_view_->UpdateNewMiniViews(/*initializing_bar_view=*/false,
                                 /*expanding_bar_view=*/true);
   bar_view_->NudgeDeskName(/*desk_index=*/0);

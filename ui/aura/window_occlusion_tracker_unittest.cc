@@ -4,6 +4,8 @@
 
 #include "ui/aura/window_occlusion_tracker.h"
 
+#include <memory>
+
 #include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ptr.h"
 #include "base/run_loop.h"
@@ -540,6 +542,64 @@ TEST_F(WindowOcclusionTrackerTest, LockStateWithScopedPauseAndForceCompute) {
   EXPECT_FALSE(delegate_b->is_expecting_call());
   EXPECT_EQ(window_a->GetOcclusionState(), Window::OcclusionState::OCCLUDED);
 }
+
+// While paused, `ForceComputeOcclusion()` updates the computed state, but the
+// window is only notified when the tracker is unpaused.
+TEST_F(WindowOcclusionTrackerTest, ForceComputeWhilePausedDoesNotNotify) {
+  MockWindowDelegate* delegate = new MockWindowDelegate();
+  delegate->set_expectation(Window::OcclusionState::VISIBLE);
+  Window* window = CreateTrackedWindow(delegate, gfx::Rect(0, 0, 10, 10));
+  EXPECT_FALSE(delegate->is_expecting_call());
+
+  auto* tracker = Env::GetInstance()->GetWindowOcclusionTracker();
+  {
+    WindowOcclusionTracker::ScopedPause pause;
+    window->Hide();
+    tracker->ForceComputeOcclusion();
+    EXPECT_EQ(tracker->GetComputedOcclusionState(window),
+              Window::OcclusionState::HIDDEN);
+    EXPECT_EQ(window->GetOcclusionState(), Window::OcclusionState::VISIBLE);
+    delegate->set_expectation(Window::OcclusionState::HIDDEN);
+  }
+  EXPECT_FALSE(delegate->is_expecting_call());
+}
+
+// The window must still be notified if it is removed from its root window
+// before the tracker is unpaused.
+TEST_F(WindowOcclusionTrackerTest, RemoveFromRootAfterForceComputeWhilePaused) {
+  MockWindowDelegate* delegate = new MockWindowDelegate();
+  delegate->set_expectation(Window::OcclusionState::VISIBLE);
+  std::unique_ptr<Window> window(
+      CreateTrackedWindow(delegate, gfx::Rect(0, 0, 10, 10)));
+  {
+    WindowOcclusionTracker::ScopedPause pause;
+    window->Hide();
+    Env::GetInstance()->GetWindowOcclusionTracker()->ForceComputeOcclusion();
+    root_window()->RemoveChild(window.get());
+    delegate->set_expectation(Window::OcclusionState::HIDDEN);
+  }
+  EXPECT_FALSE(delegate->is_expecting_call());
+}
+
+// A lock must keep the state that the window was last notified of, not the
+// state computed while paused.
+TEST_F(WindowOcclusionTrackerTest, LockAfterForceComputeWhilePaused) {
+  MockWindowDelegate* delegate = new MockWindowDelegate();
+  delegate->set_expectation(Window::OcclusionState::VISIBLE);
+  Window* window = CreateTrackedWindow(delegate, gfx::Rect(0, 0, 10, 10));
+
+  auto pause = std::make_unique<WindowOcclusionTracker::ScopedPause>();
+  window->Hide();
+  Env::GetInstance()->GetWindowOcclusionTracker()->ForceComputeOcclusion();
+  {
+    WindowOcclusionTracker::ScopedLockState lock(window);
+    pause.reset();
+    EXPECT_EQ(window->GetOcclusionState(), Window::OcclusionState::VISIBLE);
+    delegate->set_expectation(Window::OcclusionState::HIDDEN);
+  }
+  EXPECT_FALSE(delegate->is_expecting_call());
+}
+
 #if defined(GTEST_HAS_DEATH_TEST)
 using WindowOcclusionTrackerDeathTest = WindowOcclusionTrackerTest;
 
