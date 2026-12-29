@@ -10,7 +10,7 @@
 namespace ui {
 
 TEST(MenuLabelAcceleratorTest, GetMnemonic) {
-  static const struct {
+  const struct {
     const std::u16string label;
     const char16_t mneumonic;
   } cases[] = {

@@ -43,7 +43,7 @@ TEST(TemplateExpressionsTest,
 }
 
 TEST(TemplateExpressionsTest, ReplaceTemplateExpressionsEscaping) {
-  static TemplateReplacements substitutions;
+  TemplateReplacements substitutions;
   substitutions["punctuationSample"] = "a\"b'c<d>e&f";
   substitutions["htmlSample"] = "<div>hello</div>";
   EXPECT_EQ(
@@ -59,14 +59,14 @@ TEST(TemplateExpressionsTest, ReplaceTemplateExpressionsEscaping) {
 }
 
 TEST(TemplateExpressionsTest, ReplaceTemplateExpressionsRaw) {
-  static TemplateReplacements substitutions;
+  TemplateReplacements substitutions;
   substitutions["rawSample"] = "<a href=\"example.com\">hello</a>";
   EXPECT_EQ("<a href=\"example.com\">hello</a>",
             ReplaceTemplateExpressions("$i18nRaw{rawSample}", substitutions));
 }
 
 TEST(TemplateExpressionsTest, ReplaceTemplateExpressionsSkipPlaceholderCheck) {
-  static TemplateReplacements substitutions;
+  TemplateReplacements substitutions;
   substitutions["rawSample"] = "$1";
   // Skips DCHECK if |skip_unexpected_placeholder_check| is true.
   ReplaceTemplateExpressions("$i18nRaw{rawSample}", substitutions,
@@ -80,7 +80,7 @@ TEST(TemplateExpressionsTest, ReplaceTemplateExpressionsSkipPlaceholderCheck) {
 }
 
 TEST(TemplateExpressionsTest, ReplaceTemplateExpressionsPolymerQuoting) {
-  static TemplateReplacements substitutions;
+  TemplateReplacements substitutions;
   substitutions["singleSample"] = "don't do it";
   substitutions["doubleSample"] = "\"moo\" said the cow";
   // This resolves |Call('don\'t do it')| to Polymer, which is presented as
@@ -96,7 +96,7 @@ TEST(TemplateExpressionsTest, ReplaceTemplateExpressionsPolymerQuoting) {
 }
 
 TEST(TemplateExpressionsTest, ReplaceTemplateExpressionsPolymerMixed) {
-  static TemplateReplacements substitutions;
+  TemplateReplacements substitutions;
   substitutions["punctuationSample"] = R"(a"b'c<d>e&f,g)";
   substitutions["htmlSample"] = "<div>hello</div>";
   EXPECT_EQ(R"(a&quot;b\'c<d>e&f\,g)",
@@ -728,7 +728,7 @@ TEST(TemplateExpressionsTest, JSMultipleTemplates) {
 }
 
 TEST(TemplateExpressionsTest, ReplaceTemplateExpressionsPolymerQuotingJS) {
-  static TemplateReplacements substitutions;
+  TemplateReplacements substitutions;
   substitutions["quotesAndCommas"] = R"(don't "moo", they said)";
   substitutions["backslashes"] = R"(\ \\ \n \r \t \b \f \0)";
   substitutions["backticks"] = R"(say `hello` and \`world\`)";

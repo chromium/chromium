@@ -13,7 +13,7 @@
 
 TEST(PlatformAcceleratorCocoaTest,
      GetKeyEquivalentAndModifierMaskFromAccelerator) {
-  static const struct {
+  const struct {
     ui::Accelerator accelerator;
     NSString* expected_key_equivalent;
     NSUInteger expected_modifier_mask;

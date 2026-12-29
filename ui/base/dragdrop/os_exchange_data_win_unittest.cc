@@ -10,6 +10,7 @@
 #include <wrl/implements.h>
 
 #include <algorithm>
+#include <array>
 #include <memory>
 #include <optional>
 #include <string>
@@ -57,7 +58,7 @@ STGMEDIUM CreateHGlobalMedium() {
   return stgm;
 }
 
-const std::vector<DWORD> kStorageMediaTypesForVirtualFiles = {
+constexpr std::array<DWORD, 3> kStorageMediaTypesForVirtualFiles = {
     TYMED_ISTORAGE,
     TYMED_ISTREAM,
     TYMED_HGLOBAL,
@@ -1225,61 +1226,64 @@ struct URLShortcutFilenameTestCase {
   std::wstring expected_filename = L"_" + base::UTF16ToWide(title) + L".url";
 };
 
-const URLShortcutFilenameTestCase kURLShortcutFilenameTestCases[] = {
-    {"CON", u"CON"},
-    {"prn", u"prn"},
-    {"AUX", u"AUX"},
-    {"NUL", u"NUL"},
-    {"COM1", u"COM1"},
-    {"COM2", u"COM2"},
-    {"COM3", u"COM3"},
-    {"COM4", u"COM4"},
-    {"COM5", u"COM5"},
-    {"COM6", u"COM6"},
-    {"COM7", u"COM7"},
-    {"COM8", u"COM8"},
-    {"COM9", u"COM9"},
-    {"LPT1", u"LPT1"},
-    {"LPT2", u"LPT2"},
-    {"LPT3", u"LPT3"},
-    {"LPT4", u"LPT4"},
-    {"LPT5", u"LPT5"},
-    {"LPT6", u"LPT6"},
-    {"LPT7", u"LPT7"},
-    {"LPT8", u"LPT8"},
-    {"LPT9", u"LPT9"},
-    {"MixedCaseCOM1", u"cOm1"},
-    {"COM1WithExtension", u"COM1.txt"},
-    {"NULWithExtensions", u"NUL.tar.gz"},
-    {"Clock", u"clock$"},
-    // Windows also recognizes superscript 1, 2, and 3 as device digits.
-    {"COMSuperscript1", u"COM\u00b9"},
-    {"COMSuperscript2", u"COM\u00b2"},
-    {"COMSuperscript3", u"COM\u00b3"},
-    {"LPTSuperscript1", u"LPT\u00b9"},
-    {"LPTSuperscript2", u"LPT\u00b2"},
-    {"LPTSuperscript3", u"LPT\u00b3"},
-    {"COM1WithSpace", u"COM1 .x"},
-    {"COM1WithSpaces", u"COM1  .x"},
-    {"NULWithSpace", u"NUL .tar.gz"},
-    {"COMSuperscript1WithSpace", u"COM\u00b9 .x"},
-    {"TruncatedCOM1", u"COM1" + std::u16string(MAX_PATH, u' ') + u"x",
-     L"_COM1" +
-         std::wstring(MAX_PATH / 2 - std::wstring(L"_COM1.url").size(), L' ') +
-         L".url"},
-    // Reserve 10 characters for "_", "COM1.", and ".url".
-    {"ReservedFilenameAtLimit",
-     u"COM1." + std::u16string(MAX_PATH / 2 - 10, u'a')},
-    // Reserve four characters for ".url".
-    {"OrdinaryFilenameAtLimit", std::u16string(MAX_PATH / 2 - 4, u'a'),
-     std::wstring(MAX_PATH / 2 - 4, L'a') + L".url"},
-    // Reserve 3 characters so 4-character ".url" extension forces truncation.
-    {"TruncatedOrdinaryFilename", std::u16string(MAX_PATH / 2 - 3, u'a'),
-     std::wstring(MAX_PATH / 2 - 4, L'a') + L".url"},
-    {"OrdinaryFilename", u"example", L"example.url"},
-    {"COM1WithSuffix", u"COM1 x", L"COM1 x.url"},
-    {"COM10WithSpace", u"COM10 .x", L"COM10 .x.url"},
-};
+std::vector<URLShortcutFilenameTestCase> GetURLShortcutFilenameTestCases() {
+  return {
+      {"CON", u"CON"},
+      {"prn", u"prn"},
+      {"AUX", u"AUX"},
+      {"NUL", u"NUL"},
+      {"COM1", u"COM1"},
+      {"COM2", u"COM2"},
+      {"COM3", u"COM3"},
+      {"COM4", u"COM4"},
+      {"COM5", u"COM5"},
+      {"COM6", u"COM6"},
+      {"COM7", u"COM7"},
+      {"COM8", u"COM8"},
+      {"COM9", u"COM9"},
+      {"LPT1", u"LPT1"},
+      {"LPT2", u"LPT2"},
+      {"LPT3", u"LPT3"},
+      {"LPT4", u"LPT4"},
+      {"LPT5", u"LPT5"},
+      {"LPT6", u"LPT6"},
+      {"LPT7", u"LPT7"},
+      {"LPT8", u"LPT8"},
+      {"LPT9", u"LPT9"},
+      {"MixedCaseCOM1", u"cOm1"},
+      {"COM1WithExtension", u"COM1.txt"},
+      {"NULWithExtensions", u"NUL.tar.gz"},
+      {"Clock", u"clock$"},
+      // Windows also recognizes superscript 1, 2, and 3 as device digits.
+      {"COMSuperscript1", u"COM\u00b9"},
+      {"COMSuperscript2", u"COM\u00b2"},
+      {"COMSuperscript3", u"COM\u00b3"},
+      {"LPTSuperscript1", u"LPT\u00b9"},
+      {"LPTSuperscript2", u"LPT\u00b2"},
+      {"LPTSuperscript3", u"LPT\u00b3"},
+      {"COM1WithSpace", u"COM1 .x"},
+      {"COM1WithSpaces", u"COM1  .x"},
+      {"NULWithSpace", u"NUL .tar.gz"},
+      {"COMSuperscript1WithSpace", u"COM\u00b9 .x"},
+      {"TruncatedCOM1", u"COM1" + std::u16string(MAX_PATH, u' ') + u"x",
+       L"_COM1" +
+           std::wstring(MAX_PATH / 2 - std::wstring(L"_COM1.url").size(),
+                        L' ') +
+           L".url"},
+      // Reserve 10 characters for "_", "COM1.", and ".url".
+      {"ReservedFilenameAtLimit",
+       u"COM1." + std::u16string(MAX_PATH / 2 - 10, u'a')},
+      // Reserve four characters for ".url".
+      {"OrdinaryFilenameAtLimit", std::u16string(MAX_PATH / 2 - 4, u'a'),
+       std::wstring(MAX_PATH / 2 - 4, L'a') + L".url"},
+      // Reserve 3 characters so 4-character ".url" extension forces truncation.
+      {"TruncatedOrdinaryFilename", std::u16string(MAX_PATH / 2 - 3, u'a'),
+       std::wstring(MAX_PATH / 2 - 4, L'a') + L".url"},
+      {"OrdinaryFilename", u"example", L"example.url"},
+      {"COM1WithSuffix", u"COM1 x", L"COM1 x.url"},
+      {"COM10WithSpace", u"COM10 .x", L"COM10 .x.url"},
+  };
+}
 
 }  // namespace
 
@@ -1309,7 +1313,7 @@ TEST_P(OSExchangeDataWinURLShortcutTest, Filename) {
 INSTANTIATE_TEST_SUITE_P(
     All,
     OSExchangeDataWinURLShortcutTest,
-    testing::ValuesIn(kURLShortcutFilenameTestCases),
+    testing::ValuesIn(GetURLShortcutFilenameTestCases()),
     [](const testing::TestParamInfo<URLShortcutFilenameTestCase>& info) {
       return info.param.name;
     });
