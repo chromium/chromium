@@ -9,7 +9,6 @@ import android.content.res.Resources;
 import android.graphics.Color;
 
 import org.chromium.build.annotations.NullMarked;
-import org.chromium.cc.input.OffsetTag;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.ui.modelutil.PropertyKey;
 import org.chromium.ui.modelutil.PropertyModel;
@@ -18,6 +17,8 @@ import org.chromium.ui.modelutil.PropertyModel;
  * {@link LayoutTab} is used to keep track of a thumbnail's bitmap and position and to draw itself
  * onto the GL canvas at the desired Y Offset.
  */
+// TODO(crbug.com/601343840): Convert LayoutTab to a plain class with fields, without PropertyModel
+// and its keys.
 @NullMarked
 public class LayoutTab extends PropertyModel {
     public static float sDpToPx;
@@ -62,25 +63,6 @@ public class LayoutTab extends PropertyModel {
 
     // End section --------------
 
-    /**
-     * The x-offset for the content layer. Primarily used to offset in response to side-anchored UI.
-     */
-    public static final PropertyModel.WritableFloatPropertyKey CONTENT_OFFSET_X =
-            new PropertyModel.WritableFloatPropertyKey();
-
-    /**
-     * The y-offset for the content layer. Primarily used to offset in response to the top controls.
-     */
-    public static final PropertyModel.WritableFloatPropertyKey CONTENT_OFFSET_Y =
-            new PropertyModel.WritableFloatPropertyKey();
-
-    public static final PropertyModel.WritableBooleanPropertyKey IS_ACTIVE_LAYOUT =
-            new WritableBooleanPropertyKey();
-
-    /** The tag indicating that this layer should be moved by viz. */
-    public static final PropertyModel.WritableObjectPropertyKey<OffsetTag> CONTENT_OFFSET_TAG =
-            new WritableObjectPropertyKey<>();
-
     public static final PropertyKey[] ALL_KEYS =
             new PropertyKey[] {
                 TAB_ID,
@@ -94,11 +76,7 @@ public class LayoutTab extends PropertyModel {
                 MAX_CONTENT_HEIGHT,
                 CAN_USE_LIVE_TEXTURE,
                 INIT_FROM_HOST_CALLED,
-                BACKGROUND_COLOR,
-                CONTENT_OFFSET_X,
-                CONTENT_OFFSET_Y,
-                IS_ACTIVE_LAYOUT,
-                CONTENT_OFFSET_TAG
+                BACKGROUND_COLOR
             };
 
     /**

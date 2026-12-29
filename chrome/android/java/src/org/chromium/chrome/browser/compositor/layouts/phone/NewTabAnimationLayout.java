@@ -42,6 +42,8 @@ import org.chromium.chrome.browser.compositor.layouts.LayoutUpdateHost;
 import org.chromium.chrome.browser.compositor.layouts.components.LayoutTab;
 import org.chromium.chrome.browser.compositor.layouts.eventfilter.BlackHoleEventFilter;
 import org.chromium.chrome.browser.compositor.layouts.phone.NewBackgroundTabAnimationHostView.AnimationType;
+import org.chromium.chrome.browser.compositor.scene_layer.StaticTabContent;
+import org.chromium.chrome.browser.compositor.scene_layer.StaticTabPane;
 import org.chromium.chrome.browser.compositor.scene_layer.StaticTabSceneLayer;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.fullscreen.BrowserControlsManager;
@@ -409,9 +411,19 @@ public class NewTabAnimationLayout extends Layout {
         if (!hasLayoutTab()) return;
 
         LayoutTab layoutTab = getLayoutTab();
-        layoutTab.set(LayoutTab.IS_ACTIVE_LAYOUT, isActive());
-        layoutTab.set(LayoutTab.CONTENT_OFFSET_Y, browserControls.getContentOffset() + mTopPadding);
-        mSceneLayer.update(layoutTab);
+        float x = layoutTab.getRenderX() * LayoutTab.sDpToPx;
+        float y =
+                browserControls.getContentOffset()
+                        + mTopPadding
+                        + layoutTab.getRenderY() * LayoutTab.sDpToPx;
+        mSceneLayer.update(
+                isActive(),
+                x,
+                y,
+                layoutTab.getBackgroundColor(),
+                /* contentOffsetTag= */ null,
+                Collections.singletonList(
+                        StaticTabPane.unbounded(StaticTabContent.fromLayoutTab(layoutTab))));
     }
 
     /**

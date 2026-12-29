@@ -13,9 +13,12 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
+import static org.mockito.ArgumentMatchers.anyFloat;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
+import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
@@ -28,6 +31,7 @@ import static org.mockito.Mockito.when;
 import static org.chromium.ui.test.util.MockitoHelper.doCallback;
 
 import android.app.Activity;
+import android.graphics.Color;
 import android.graphics.Point;
 import android.graphics.Rect;
 import android.os.Build;
@@ -469,12 +473,50 @@ public class NewTabAnimationLayoutUnitTest {
 
         mNewTabAnimationLayout.updateSceneLayer(null, null, null, null, mBrowserControlsManager);
 
-        LayoutTab layoutTab = mNewTabAnimationLayout.getLayoutTabsToRender()[0];
         assertEquals(
-                "Top padding should be applied.",
-                150,
-                layoutTab.get(LayoutTab.CONTENT_OFFSET_Y),
-                MathUtils.EPSILON);
+                "Top padding should be applied.", 150, getLastContentOffsetY(), MathUtils.EPSILON);
+    }
+
+    @Test
+    @Config(qualifiers = "xhdpi")
+    public void testUpdateSceneLayer_AddsRenderPosition() {
+        // Arrange: a tab is created in the foreground, and the LayoutTab has a render position.
+        // The render position is scaled with the density of the display.
+        LayoutTab.resetDimensionConstants(mActivity);
+        when(mBrowserControlsManager.getContentOffset()).thenReturn(50);
+        mNewTabAnimationLayout.onTabCreated(
+                FAKE_TIME,
+                NEW_TAB_ID,
+                /* index= */ 1,
+                CURRENT_TAB_ID,
+                /* newIsIncognito= */ false,
+                /* background= */ false,
+                /* originX= */ 0f,
+                /* originY= */ 0f);
+        LayoutTab layoutTab = mNewTabAnimationLayout.getLayoutTabsToRender()[0];
+        layoutTab.set(LayoutTab.RENDER_X, 5);
+        layoutTab.set(LayoutTab.RENDER_Y, 7);
+
+        // Act: update the scene layer.
+        mNewTabAnimationLayout.updateSceneLayer(
+                /* viewport= */ null,
+                /* contentViewport= */ null,
+                /* tabContentManager= */ null,
+                /* resourceManager= */ null,
+                mBrowserControlsManager);
+
+        // Assert: the live texture state and the background color of the layout tab are used for
+        // the tab. The render position is added to the offsets of the tab.
+        float dpToPx = mActivity.getResources().getDisplayMetrics().density;
+        verify(mStaticTabSceneLayerJni)
+                .updateTabLayer(
+                        /* self= */ any(),
+                        /* id= */ anyInt(),
+                        /* canUseLiveLayer= */ eq(true),
+                        /* backgroundColor= */ eq(Color.WHITE),
+                        /* x= */ eq(5 * dpToPx),
+                        /* y= */ eq(50 + 7 * dpToPx),
+                        /* contentLayerOffsetToken= */ isNull());
     }
 
     @Test
@@ -894,11 +936,10 @@ public class NewTabAnimationLayoutUnitTest {
                 /* originY= */ 0f);
         layout.updateSceneLayer(null, null, null, null, mBrowserControlsManager);
 
-        LayoutTab layoutTab = layout.getLayoutTabsToRender()[0];
         assertEquals(
                 "Updated top inset (64) should be added to content offset (50).",
                 114,
-                layoutTab.get(LayoutTab.CONTENT_OFFSET_Y),
+                getLastContentOffsetY(),
                 MathUtils.EPSILON);
 
         RobolectricUtil.runAllBackgroundAndUi();
@@ -916,11 +957,10 @@ public class NewTabAnimationLayoutUnitTest {
                 /* originY= */ 0f);
         layout.updateSceneLayer(null, null, null, null, mBrowserControlsManager);
 
-        layoutTab = layout.getLayoutTabsToRender()[0];
         assertEquals(
                 "Zero top inset should leave content offset unchanged.",
                 50,
-                layoutTab.get(LayoutTab.CONTENT_OFFSET_Y),
+                getLastContentOffsetY(),
                 MathUtils.EPSILON);
 
         RobolectricUtil.runAllBackgroundAndUi();
@@ -1001,11 +1041,10 @@ public class NewTabAnimationLayoutUnitTest {
                 /* originY= */ 0f);
         layout.updateSceneLayer(null, null, null, null, mBrowserControlsManager);
 
-        LayoutTab layoutTab = layout.getLayoutTabsToRender()[0];
         assertEquals(
                 "No top padding should be applied before provider/controller is available.",
                 50,
-                layoutTab.get(LayoutTab.CONTENT_OFFSET_Y),
+                getLastContentOffsetY(),
                 MathUtils.EPSILON);
 
         RobolectricUtil.runAllBackgroundAndUi();
@@ -1024,11 +1063,10 @@ public class NewTabAnimationLayoutUnitTest {
                 /* originY= */ 0f);
         layout.updateSceneLayer(null, null, null, null, mBrowserControlsManager);
 
-        layoutTab = layout.getLayoutTabsToRender()[0];
         assertEquals(
                 "Initial system top inset (100) should sync once supplier/provider is populated.",
                 150,
-                layoutTab.get(LayoutTab.CONTENT_OFFSET_Y),
+                getLastContentOffsetY(),
                 MathUtils.EPSILON);
 
         RobolectricUtil.runAllBackgroundAndUi();
@@ -1066,6 +1104,21 @@ public class NewTabAnimationLayoutUnitTest {
         mNewTabAnimationLayout.onFinishNativeInitialization();
         mNewTabAnimationLayout.setRunOnNextLayoutImmediatelyForTesting(true);
         return mNewTabAnimationLayout;
+    }
+
+    /** Returns the y-offset in px that the layout last passed to the native scene layer. */
+    private float getLastContentOffsetY() {
+        ArgumentCaptor<Float> yCaptor = ArgumentCaptor.forClass(Float.class);
+        verify(mStaticTabSceneLayerJni, atLeastOnce())
+                .updateTabLayer(
+                        any(),
+                        anyInt(),
+                        anyBoolean(),
+                        anyInt(),
+                        anyFloat(),
+                        yCaptor.capture(),
+                        any());
+        return yCaptor.getValue();
     }
 
     private void notifyTopInsetChange(int newInset, boolean isDrawingToEdge) {

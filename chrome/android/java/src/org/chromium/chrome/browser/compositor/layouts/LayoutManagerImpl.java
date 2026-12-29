@@ -871,7 +871,9 @@ public class LayoutManagerImpl
         }
     }
 
-    /** Sets the {@link LayoutTab#CONTENT_OFFSET_X} for the static layout. */
+    /**
+     * Sets the content offset X for the static layout. See {@link StaticLayout#setContentOffsetX}.
+     */
     public void setContentOffsetX(@Px int contentOffsetX) {
         mStaticLayout.setContentOffsetX(contentOffsetX);
     }

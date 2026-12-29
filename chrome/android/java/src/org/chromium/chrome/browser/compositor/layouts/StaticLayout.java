@@ -21,8 +21,10 @@ import org.chromium.chrome.browser.browser_controls.BrowserControlsOffsetTagsInf
 import org.chromium.chrome.browser.browser_controls.BrowserControlsStateProvider;
 import org.chromium.chrome.browser.browser_controls.BrowserControlsStateProvider.ControlsPosition;
 import org.chromium.chrome.browser.browser_controls.BrowserControlsUtils;
-import org.chromium.chrome.browser.compositor.layouts.components.LayoutTab;
+import org.chromium.chrome.browser.compositor.scene_layer.StaticTabContent;
+import org.chromium.chrome.browser.compositor.scene_layer.StaticTabPane;
 import org.chromium.chrome.browser.compositor.scene_layer.StaticTabSceneLayer;
+import org.chromium.chrome.browser.compositor.scene_layer.StaticTabSceneProperties;
 import org.chromium.chrome.browser.layouts.CompositorModelChangeProcessor;
 import org.chromium.chrome.browser.layouts.EventFilter;
 import org.chromium.chrome.browser.layouts.LayoutType;
@@ -41,7 +43,9 @@ import org.chromium.content_public.browser.WebContents;
 import org.chromium.ui.modelutil.PropertyModel;
 import org.chromium.url.GURL;
 
+import java.util.ArrayList;
 import java.util.Collections;
+import java.util.List;
 
 // TODO(meiliang): Rename to StaticLayoutMediator.
 /**
@@ -60,7 +64,9 @@ public class StaticLayout extends Layout {
     private final NonNullObservableSupplier<Long> mFrameRequestSupplier;
     private final Runnable mRequestFrameRunnable;
 
+    // PropertyModel backing mSceneLayer. It must include StaticTabSceneProperties.ALL_KEYS.
     private final PropertyModel mModel;
+
     private CompositorModelChangeProcessor mMcp;
 
     private StaticTabSceneLayer mSceneLayer;
@@ -137,16 +143,16 @@ public class StaticLayout extends Layout {
         setTabModelSelector(tabModelSelector);
 
         mModel =
-                new PropertyModel.Builder(LayoutTab.ALL_KEYS)
-                        .with(LayoutTab.TAB_ID, Tab.INVALID_TAB_ID)
-                        .with(LayoutTab.BACKGROUND_COLOR, Color.TRANSPARENT)
-                        .with(LayoutTab.RENDER_X, 0.0f)
-                        .with(LayoutTab.RENDER_Y, 0.0f)
-                        .with(LayoutTab.IS_ACTIVE_LAYOUT, false)
+                new PropertyModel.Builder(StaticTabSceneProperties.ALL_KEYS)
+                        .with(StaticTabSceneProperties.IS_ACTIVE_LAYOUT, false)
+                        .with(StaticTabSceneProperties.BACKGROUND_COLOR, Color.TRANSPARENT)
+                        .with(StaticTabSceneProperties.PANES, Collections.emptyList())
                         .build();
 
         mBrowserControlsStateProvider = browserControlsStateProvider;
-        mModel.set(LayoutTab.CONTENT_OFFSET_Y, mBrowserControlsStateProvider.getContentOffset());
+        mModel.set(
+                StaticTabSceneProperties.CONTENT_OFFSET_Y,
+                mBrowserControlsStateProvider.getContentOffset());
 
         mUpdateOffsetTagsCallback = (ignored) -> updateOffsetTag();
         mNeedsOffsetTag.addSyncObserverAndPostIfNonNull(mUpdateOffsetTagsCallback);
@@ -164,7 +170,7 @@ public class StaticLayout extends Layout {
 
                         if (shouldUpdateOffsets) {
                             mModel.set(
-                                    LayoutTab.CONTENT_OFFSET_Y,
+                                    StaticTabSceneProperties.CONTENT_OFFSET_Y,
                                     mBrowserControlsStateProvider.getContentOffset());
                         }
                     }
@@ -191,13 +197,13 @@ public class StaticLayout extends Layout {
                                                         .isBrowserPositioningControls());
                         if (browserOwnsContentOffset) {
                             int contentOffset = mBrowserControlsStateProvider.getContentOffset();
-                            mModel.set(LayoutTab.CONTENT_OFFSET_Y, contentOffset);
+                            mModel.set(StaticTabSceneProperties.CONTENT_OFFSET_Y, contentOffset);
                         } else {
                             // We need to set the height, as it would have changed if this is the
                             // first frame of an animation. Any existing offsets from scrolling and
                             // animations will be applied by OffsetTags.
                             int height = mBrowserControlsStateProvider.getTopControlsHeight();
-                            mModel.set(LayoutTab.CONTENT_OFFSET_Y, height);
+                            mModel.set(StaticTabSceneProperties.CONTENT_OFFSET_Y, height);
                         }
                     }
 
@@ -216,7 +222,7 @@ public class StaticLayout extends Layout {
                                         .shouldAnimateBrowserControlsHeightChanges()
                                 && !mBrowserControlsStateProvider.isVisibilityForced()) {
                             mModel.set(
-                                    LayoutTab.CONTENT_OFFSET_Y,
+                                    StaticTabSceneProperties.CONTENT_OFFSET_Y,
                                     mBrowserControlsStateProvider.getTopControlsHeight());
                         }
                     }
@@ -267,18 +273,12 @@ public class StaticLayout extends Layout {
 
                     @Override
                     public void onDestroyed(Tab tab) {
-                        if (mModel.get(LayoutTab.TAB_ID) != tab.getId()) return;
-
-                        mModel.set(LayoutTab.TAB_ID, Tab.INVALID_TAB_ID);
-                        mModel.set(LayoutTab.BACKGROUND_COLOR, Color.TRANSPARENT);
+                        removeStaticTab(tab.getId());
                     }
 
                     @Override
                     public void onTabUnregistered(Tab tab) {
-                        if (mModel.get(LayoutTab.TAB_ID) != tab.getId()) return;
-
-                        mModel.set(LayoutTab.TAB_ID, Tab.INVALID_TAB_ID);
-                        mModel.set(LayoutTab.BACKGROUND_COLOR, Color.TRANSPARENT);
+                        removeStaticTab(tab.getId());
                     }
 
                     @Override
@@ -288,9 +288,11 @@ public class StaticLayout extends Layout {
 
                     @Override
                     public void onUrlUpdated(Tab tab) {
-                        if (mModel.get(LayoutTab.TAB_ID) == tab.getId()
-                                && canUseLiveTexture(tab)
-                                        != mModel.get(LayoutTab.CAN_USE_LIVE_TEXTURE)) {
+                        int paneIndex = findPaneIndex(tab.getId());
+                        if (paneIndex == -1) return;
+
+                        StaticTabPane pane = getPanes().get(paneIndex);
+                        if (canUseLiveTexture(tab) != pane.content.canUseLiveTexture) {
                             updateStaticTab(tab);
                         }
                     }
@@ -332,8 +334,7 @@ public class StaticLayout extends Layout {
     @Override
     public void doneHiding() {
         mIsShowing = false;
-        mModel.set(LayoutTab.TAB_ID, Tab.INVALID_TAB_ID);
-        mModel.set(LayoutTab.BACKGROUND_COLOR, Color.TRANSPARENT);
+        clearPanes();
 
         // Call super last because it might re-show this layout. If we do any work after
         // super.doneHiding() the layout might become unexpectedly inactive or have an
@@ -341,35 +342,88 @@ public class StaticLayout extends Layout {
         super.doneHiding();
     }
 
-    private void updateVisibleIds(@TabId int tabId, boolean canUseLiveTexture) {
+    private List<StaticTabPane> getPanes() {
+        return mModel.get(StaticTabSceneProperties.PANES);
+    }
+
+    /** Returns the index of the pane that draws the tab with the id {@code tabId}, or -1. */
+    private int findPaneIndex(@TabId int tabId) {
+        List<StaticTabPane> panes = getPanes();
+        for (int i = 0; i < panes.size(); i++) {
+            if (panes.get(i).content.tabId == tabId) return i;
+        }
+        return -1;
+    }
+
+    private void updateVisibleIds() {
         // May be called when inactive. Prevent this from updating until the layout is shown.
         if (!isActive()) return;
 
+        List<StaticTabPane> panes = getPanes();
+        if (panes.isEmpty()) return;
+
         // Check if we can use the live texture as frozen or native pages don't support live layer.
-        if (canUseLiveTexture) {
-            updateCacheVisibleIdsAndPrimary(Collections.emptyList(), tabId);
-        } else {
-            updateCacheVisibleIdsAndPrimary(Collections.singletonList(tabId), tabId);
+        List<Integer> visibleIds = new ArrayList<>();
+        for (StaticTabPane pane : panes) {
+            if (!pane.content.canUseLiveTexture) visibleIds.add(pane.content.tabId);
         }
+        // TODO(crbug.com/590252740): When two panes are shown, the primary tab is the current tab.
+        updateCacheVisibleIdsAndPrimary(visibleIds, panes.get(0).content.tabId);
     }
 
+    private static StaticTabContent createStaticTabContent(Tab tab) {
+        return new StaticTabContent(
+                tab.getId(), ThemeUtils.getBackgroundColor(tab), canUseLiveTexture(tab));
+    }
+
+    /** Shows {@code tab} alone, in one pane without bounds. */
     private void setStaticTab(Tab tab) {
         assert tab != null;
 
-        mModel.set(LayoutTab.TAB_ID, tab.getId());
-        updateStaticTab(tab);
+        StaticTabContent content = createStaticTabContent(tab);
+        mModel.set(
+                StaticTabSceneProperties.PANES,
+                Collections.singletonList(StaticTabPane.unbounded(content)));
+        mModel.set(StaticTabSceneProperties.BACKGROUND_COLOR, content.backgroundColor);
+        updateVisibleIds();
     }
 
+    /** Updates the content of the pane that draws {@code tab}, if there is one. */
     private void updateStaticTab(Tab tab) {
-        if (mModel.get(LayoutTab.TAB_ID) != tab.getId()) return;
+        int paneIndex = findPaneIndex(tab.getId());
+        if (paneIndex == -1) return;
 
-        boolean canUseLiveTexture = canUseLiveTexture(tab);
-        updateVisibleIds(tab.getId(), canUseLiveTexture);
-        mModel.set(LayoutTab.BACKGROUND_COLOR, ThemeUtils.getBackgroundColor(tab));
-        mModel.set(LayoutTab.CAN_USE_LIVE_TEXTURE, canUseLiveTexture);
+        StaticTabContent content = createStaticTabContent(tab);
+        List<StaticTabPane> panes = new ArrayList<>(getPanes());
+        panes.set(paneIndex, panes.get(paneIndex).withContent(content));
+        mModel.set(StaticTabSceneProperties.PANES, Collections.unmodifiableList(panes));
+        // TODO(crbug.com/590252740): When two panes are shown, the background of the scene is the
+        // color around the panes.
+        mModel.set(StaticTabSceneProperties.BACKGROUND_COLOR, content.backgroundColor);
+        updateVisibleIds();
     }
 
-    private boolean canUseLiveTexture(Tab tab) {
+    /** Removes the pane that draws the tab with the id {@code tabId}, if there is one. */
+    private void removeStaticTab(@TabId int tabId) {
+        int paneIndex = findPaneIndex(tabId);
+        if (paneIndex == -1) return;
+
+        List<StaticTabPane> panes = new ArrayList<>(getPanes());
+        panes.remove(paneIndex);
+        if (panes.isEmpty()) {
+            clearPanes();
+        } else {
+            mModel.set(StaticTabSceneProperties.PANES, Collections.unmodifiableList(panes));
+            updateVisibleIds();
+        }
+    }
+
+    private void clearPanes() {
+        mModel.set(StaticTabSceneProperties.PANES, Collections.emptyList());
+        mModel.set(StaticTabSceneProperties.BACKGROUND_COLOR, Color.TRANSPARENT);
+    }
+
+    private static boolean canUseLiveTexture(Tab tab) {
         final WebContents webContents = tab.getWebContents();
         if (webContents == null) return false;
 
@@ -388,9 +442,9 @@ public class StaticLayout extends Layout {
                         ? mOffsetTagsInfo.getContentOffsetTag()
                         : null;
 
-        if (offsetTag == mModel.get(LayoutTab.CONTENT_OFFSET_TAG)) return;
+        if (offsetTag == mModel.get(StaticTabSceneProperties.CONTENT_OFFSET_TAG)) return;
 
-        mModel.set(LayoutTab.CONTENT_OFFSET_TAG, offsetTag);
+        mModel.set(StaticTabSceneProperties.CONTENT_OFFSET_TAG, offsetTag);
 
         // When static layout has an offset tag update, we need to update the render immediately.
         // This is needed when tab strip hand-off the offset tag, the static layout has to remove
@@ -424,12 +478,12 @@ public class StaticLayout extends Layout {
     @Override
     protected void setIsActive(boolean active) {
         super.setIsActive(active);
-        mModel.set(LayoutTab.IS_ACTIVE_LAYOUT, active);
+        mModel.set(StaticTabSceneProperties.IS_ACTIVE_LAYOUT, active);
     }
 
-    /** Sets the {@link LayoutTab#CONTENT_OFFSET_X} for this layout. */
+    /** Sets the {@link StaticTabSceneProperties#CONTENT_OFFSET_X} for this layout. */
     protected void setContentOffsetX(@Px int contentOffsetX) {
-        mModel.set(LayoutTab.CONTENT_OFFSET_X, contentOffsetX);
+        mModel.set(StaticTabSceneProperties.CONTENT_OFFSET_X, contentOffsetX);
     }
 
     @Override
@@ -472,6 +526,7 @@ public class StaticLayout extends Layout {
     }
 
     public int getCurrentTabIdForTesting() {
-        return mModel.get(LayoutTab.TAB_ID);
+        List<StaticTabPane> panes = getPanes();
+        return panes.isEmpty() ? Tab.INVALID_TAB_ID : panes.get(0).content.tabId;
     }
 }

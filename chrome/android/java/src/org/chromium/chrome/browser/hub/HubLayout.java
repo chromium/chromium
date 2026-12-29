@@ -52,6 +52,8 @@ import org.chromium.chrome.browser.compositor.layouts.LayoutRenderHost;
 import org.chromium.chrome.browser.compositor.layouts.LayoutUpdateHost;
 import org.chromium.chrome.browser.compositor.layouts.components.LayoutTab;
 import org.chromium.chrome.browser.compositor.scene_layer.SolidColorSceneLayer;
+import org.chromium.chrome.browser.compositor.scene_layer.StaticTabContent;
+import org.chromium.chrome.browser.compositor.scene_layer.StaticTabPane;
 import org.chromium.chrome.browser.compositor.scene_layer.StaticTabSceneLayer;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.hub.NewTabAnimationUtils.RectStart;
@@ -698,10 +700,16 @@ public class HubLayout extends Layout implements HubLayoutController, AppHeaderO
         if (mCurrentSceneLayer != mTabSceneLayer) return;
 
         LayoutTab layoutTab = getLayoutTab();
-        layoutTab.set(LayoutTab.IS_ACTIVE_LAYOUT, isActive());
-        layoutTab.set(LayoutTab.CONTENT_OFFSET_X, mContentOffsetX);
-        layoutTab.set(LayoutTab.CONTENT_OFFSET_Y, browserControls.getContentOffset());
-        mTabSceneLayer.update(layoutTab);
+        float x = mContentOffsetX + layoutTab.getRenderX() * LayoutTab.sDpToPx;
+        float y = browserControls.getContentOffset() + layoutTab.getRenderY() * LayoutTab.sDpToPx;
+        mTabSceneLayer.update(
+                isActive(),
+                x,
+                y,
+                layoutTab.getBackgroundColor(),
+                /* contentOffsetTag= */ null,
+                Collections.singletonList(
+                        StaticTabPane.unbounded(StaticTabContent.fromLayoutTab(layoutTab))));
     }
 
     @Override
@@ -854,17 +862,16 @@ public class HubLayout extends Layout implements HubLayoutController, AppHeaderO
         return mLayoutTabs[0];
     }
 
-    /** Sets the {@link LayoutTab#CONTENT_OFFSET_X} for this layout. */
+    /**
+     * Sets the x-offset in px for the tab that this layout draws. Primarily used to offset in
+     * response to side-anchored UI.
+     */
     public void setContentOffsetX(@Px int contentOffsetX) {
         mContentOffsetX = contentOffsetX;
-        if (hasLayoutTab()) {
-            getLayoutTab().set(LayoutTab.CONTENT_OFFSET_X, contentOffsetX);
-        }
     }
 
     private void createLayoutTabForTabId(@TabId int tabId) {
         LayoutTab layoutTab = createLayoutTab(tabId);
-        layoutTab.set(LayoutTab.CONTENT_OFFSET_X, mContentOffsetX);
         mLayoutTabs = new LayoutTab[] {layoutTab};
         updateCacheVisibleIds(Collections.singletonList(tabId));
     }

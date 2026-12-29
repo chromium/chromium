@@ -377,6 +377,7 @@ public class HubLayoutUnitTest {
     }
 
     @Test
+    @Config(qualifiers = "xhdpi")
     public void testUpdateSceneLayerAndLayoutTabsDuringShow() {
         setupHubLayoutAnimatorAndProvider(HubLayoutAnimationType.FADE_IN);
         animateCheckingSceneLayerAndLayoutTabs(
@@ -386,6 +387,7 @@ public class HubLayoutUnitTest {
     }
 
     @Test
+    @Config(qualifiers = "xhdpi")
     public void testUpdateSceneLayerAndLayoutTabsDuringHide() {
         setupHubLayoutAnimatorAndProvider(HubLayoutAnimationType.FADE_OUT);
         animateCheckingSceneLayerAndLayoutTabs(
@@ -927,6 +929,9 @@ public class HubLayoutUnitTest {
 
     private void animateCheckingSceneLayerAndLayoutTabs(
             Runnable startAnimationRunnable, @TabId int tabId) {
+        // The render position of a LayoutTab is scaled with this density.
+        LayoutTab.resetDimensionConstants(mActivity);
+
         assertThat(mHubLayout.getSceneLayer()).isInstanceOf(SolidColorSceneLayer.class);
         LayoutTab[] layoutTabs = mHubLayout.getLayoutTabsToRender();
         assertNull(layoutTabs);
@@ -945,25 +950,65 @@ public class HubLayoutUnitTest {
         verify(mTabContentManager)
                 .updateVisibleIds(eq(Collections.singletonList(tabId)), eq(Tab.INVALID_TAB_ID));
 
-        assertEquals(50f, layoutTabs[0].get(LayoutTab.CONTENT_OFFSET_X), FLOAT_ERROR);
-        assertEquals(0f, layoutTabs[0].get(LayoutTab.CONTENT_OFFSET_Y), FLOAT_ERROR);
-
-        float contentOffset = 100f;
-        when(mBrowserControlsStateProvider.getContentOffset())
-                .thenReturn(Math.round(contentOffset));
-        mHubLayout.setContentOffsetX(80);
-        assertEquals(80f, layoutTabs[0].get(LayoutTab.CONTENT_OFFSET_X), FLOAT_ERROR);
+        // The live texture state and the background color of the layout tab are used for the tab.
+        // So is the content offset X that was set before the animation started.
         mHubLayout.updateSceneLayer(
                 new RectF(),
                 new RectF(),
                 mTabContentManager,
                 mResourceManager,
                 mBrowserControlsStateProvider);
-        assertEquals(80f, layoutTabs[0].get(LayoutTab.CONTENT_OFFSET_X), FLOAT_ERROR);
-        assertEquals(contentOffset, layoutTabs[0].get(LayoutTab.CONTENT_OFFSET_Y), FLOAT_ERROR);
+        verify(mStaticTabSceneLayerJni)
+                .updateTabLayer(
+                        /* self= */ any(),
+                        /* id= */ anyInt(),
+                        /* canUseLiveLayer= */ eq(true),
+                        /* backgroundColor= */ eq(Color.WHITE),
+                        /* x= */ eq(50f),
+                        /* y= */ eq(0f),
+                        /* contentLayerOffsetToken= */ isNull());
 
-        // Change this so updateSnap() returns true.
+        float contentOffset = 100f;
+        when(mBrowserControlsStateProvider.getContentOffset())
+                .thenReturn(Math.round(contentOffset));
+        mHubLayout.setContentOffsetX(80);
+        mHubLayout.updateSceneLayer(
+                new RectF(),
+                new RectF(),
+                mTabContentManager,
+                mResourceManager,
+                mBrowserControlsStateProvider);
+        verify(mStaticTabSceneLayerJni)
+                .updateTabLayer(
+                        /* self= */ any(),
+                        /* id= */ anyInt(),
+                        /* canUseLiveLayer= */ eq(true),
+                        /* backgroundColor= */ eq(Color.WHITE),
+                        /* x= */ eq(80f),
+                        /* y= */ eq(contentOffset),
+                        /* contentLayerOffsetToken= */ isNull());
+
+        // Change the render position. It is added to the offsets of the tab.
         layoutTabs[0].set(LayoutTab.RENDER_X, 5);
+        layoutTabs[0].set(LayoutTab.RENDER_Y, 7);
+        mHubLayout.updateSceneLayer(
+                new RectF(),
+                new RectF(),
+                mTabContentManager,
+                mResourceManager,
+                mBrowserControlsStateProvider);
+        float dpToPx = mActivity.getResources().getDisplayMetrics().density;
+        verify(mStaticTabSceneLayerJni)
+                .updateTabLayer(
+                        /* self= */ any(),
+                        /* id= */ anyInt(),
+                        /* canUseLiveLayer= */ eq(true),
+                        /* backgroundColor= */ eq(Color.WHITE),
+                        /* x= */ eq(80f + 5 * dpToPx),
+                        /* y= */ eq(contentOffset + 7 * dpToPx),
+                        /* contentLayerOffsetToken= */ isNull());
+
+        // The changed render position also makes updateSnap() return true.
         mHubLayout.updateLayout(FAKE_TIME, FAKE_TIME);
         verify(mUpdateHost).requestUpdate();
 
