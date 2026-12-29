@@ -4,8 +4,8 @@
 
 #include "ui/android/display_android_manager.h"
 
-#include <string>
-#include <vector>
+#include <array>
+#include <string_view>
 
 #include "base/android/jni_array.h"
 #include "base/android/jni_string.h"
@@ -25,9 +25,9 @@ namespace ui {
 namespace {
 struct DisplayParams {
   int32_t sdk_display_id;
-  std::string label;
-  std::vector<int32_t> bounds;     // {left, top, right, bottom} in dip
-  std::vector<int32_t> work_area;  // {left, top, right, bottom} in dip
+  std::string_view label;
+  std::array<int32_t, 4> bounds;     // {left, top, right, bottom} in dip
+  std::array<int32_t, 4> work_area;  // {left, top, right, bottom} in dip
   gfx::Size size_in_pixels;
   float dip_scale;
   float pixels_per_inch_x;
@@ -38,31 +38,32 @@ struct DisplayParams {
   bool is_internal;
 };
 
-const DisplayParams kPrimaryDisplayParams{.sdk_display_id = 0,
-                                          .label = "primary",
-                                          .bounds = {0, 0, 1536, 864},
-                                          .work_area = {8, 16, 1504, 816},
-                                          .size_in_pixels = {1920, 1080},
-                                          .dip_scale = 1.25,
-                                          .pixels_per_inch_x = 160,
-                                          .pixels_per_inch_y = 160,
-                                          .rotation_degrees = 0,
-                                          .bits_per_pixel = 24,
-                                          .bits_per_component = 8,
-                                          .is_internal = true};
-const DisplayParams kExternalDisplayParams{.sdk_display_id = 1,
-                                           .label = "external",
-                                           .bounds = {0, -1440, 900, 0},
-                                           .work_area = {1, -1438, 896, 1434},
-                                           .size_in_pixels = {1440, 900},
-                                           .dip_scale = 1,
-                                           .pixels_per_inch_x = 160,
-                                           .pixels_per_inch_y = 160,
-                                           .rotation_degrees = 90,
-                                           .bits_per_pixel = 12,
-                                           .bits_per_component = 0,
-                                           .is_internal = false};
-const DisplayParams kSecondExternalDisplayParams{
+constexpr DisplayParams kPrimaryDisplayParams{.sdk_display_id = 0,
+                                              .label = "primary",
+                                              .bounds = {0, 0, 1536, 864},
+                                              .work_area = {8, 16, 1504, 816},
+                                              .size_in_pixels = {1920, 1080},
+                                              .dip_scale = 1.25,
+                                              .pixels_per_inch_x = 160,
+                                              .pixels_per_inch_y = 160,
+                                              .rotation_degrees = 0,
+                                              .bits_per_pixel = 24,
+                                              .bits_per_component = 8,
+                                              .is_internal = true};
+constexpr DisplayParams kExternalDisplayParams{
+    .sdk_display_id = 1,
+    .label = "external",
+    .bounds = {0, -1440, 900, 0},
+    .work_area = {1, -1438, 896, 1434},
+    .size_in_pixels = {1440, 900},
+    .dip_scale = 1,
+    .pixels_per_inch_x = 160,
+    .pixels_per_inch_y = 160,
+    .rotation_degrees = 90,
+    .bits_per_pixel = 12,
+    .bits_per_component = 0,
+    .is_internal = false};
+constexpr DisplayParams kSecondExternalDisplayParams{
     .sdk_display_id = 2,
     .label = "second_external",
     .bounds = {-720, 192, 0, 672},

@@ -1039,10 +1039,6 @@ test("ui_android_unittests") {
     "//ui/native_theme",
     "//ui/resources:ui_test_pak",
   ]
-
-  # TODO(crbug.com/40031409): Fix code that adds exit-time destructors and
-  # enable the diagnostic by removing this line.
-  configs += [ "//build/config/compiler:no_exit_time_destructors" ]
 }
 
 android_library("clipboard_java_test_support") {
