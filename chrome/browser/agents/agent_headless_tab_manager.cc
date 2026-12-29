@@ -17,9 +17,13 @@
 #include "base/check.h"
 #include "base/check_op.h"
 #include "base/containers/map_util.h"
+#include "base/functional/bind.h"
+#include "base/location.h"
 #include "base/memory/raw_ref.h"
 #include "base/memory/scoped_refptr.h"
+#include "base/memory/weak_ptr.h"
 #include "base/sequence_checker.h"
+#include "base/task/sequenced_task_runner.h"
 #include "base/types/expected.h"
 #include "chrome/browser/agents/agent_tab_utils.h"
 #include "chrome/browser/media/webrtc/media_capture_devices_dispatcher.h"
@@ -44,12 +48,14 @@
 #include "content/public/browser/navigation_controller.h"
 #include "content/public/browser/navigation_entry.h"
 #include "content/public/browser/navigation_handle.h"
+#include "content/public/browser/page_navigator.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_contents_delegate.h"
 #include "content/public/browser/web_contents_observer.h"
 #include "third_party/blink/public/mojom/favicon/favicon_url.mojom.h"
 #include "third_party/blink/public/mojom/mediastream/media_stream.mojom.h"
+#include "ui/base/mojom/window_open_disposition.mojom.h"
 #include "ui/base/page_transition_types.h"
 #include "ui/gfx/geometry/rect.h"
 #include "url/gurl.h"
@@ -95,6 +101,19 @@ std::string GetNavigableIdForContents(content::WebContents* web_contents) {
   content::RenderFrameHost* main_frame = web_contents->GetPrimaryMainFrame();
   CHECK(main_frame);
   return main_frame->GetDevToolsFrameToken().ToString();
+}
+
+bool IsAllowedNewHeadlessTabDisposition(
+    ui::mojom::WindowOpenDisposition disposition) {
+  switch (disposition) {
+    case ui::mojom::WindowOpenDisposition::kNewForegroundTab:
+    case ui::mojom::WindowOpenDisposition::kNewBackgroundTab:
+    case ui::mojom::WindowOpenDisposition::kNewPopup:
+    case ui::mojom::WindowOpenDisposition::kNewWindow:
+      return true;
+    default:
+      return false;
+  }
 }
 
 }  // namespace
@@ -161,6 +180,79 @@ class AgentHeadlessTabManager::HeadlessTabHost
   }
 
   // content::WebContentsDelegate:
+  content::WebContents* OpenURLFromTab(
+      content::WebContents* source,
+      const content::OpenURLParams& params,
+      base::OnceCallback<void(content::NavigationHandle&)>
+          navigation_handle_callback) override {
+    if (!source || source != web_contents() || !params.url.is_valid()) {
+      return nullptr;
+    }
+    if (params.disposition == ui::mojom::WindowOpenDisposition::kCurrentTab) {
+      content::NavigationController::LoadURLParams load_params(params);
+      base::WeakPtr<content::NavigationHandle> handle =
+          source->GetController().LoadURLWithParams(load_params);
+      if (navigation_handle_callback && handle) {
+        std::move(navigation_handle_callback).Run(*handle);
+      }
+      return source;
+    }
+    if (params.user_gesture &&
+        IsAllowedNewHeadlessTabDisposition(params.disposition)) {
+      return manager_->HandleOpenURLInNewTab(
+          tab_id_, params, std::move(navigation_handle_callback));
+    }
+    return nullptr;
+  }
+
+  bool IsWebContentsCreationOverridden(
+      content::RenderFrameHost* opener,
+      content::SiteInstance* source_site_instance,
+      content::mojom::WindowContainerType window_container_type,
+      const GURL& opener_url,
+      const std::string& frame_name,
+      const GURL& target_url) override {
+    // Reject creation before `WebContentsImpl::CreateNewWindow()` allocates a
+    // `WebContents` / `RenderWidgetHostView`; the base
+    // `CreateCustomWebContents()` returns nullptr.
+    return !manager_->CanAcceptNewContents(tab_id_);
+  }
+
+  bool ShouldResumeRequestsForCreatedWindow() override {
+    // Defer resuming until after `AddNewContents()` attaches the delegate,
+    // mutes, hides, and registers the headless tab (and avoids
+    // `WebContentsImpl::CreateNewWindow()` calling `Focus()` when
+    // `opener_suppressed` is true).
+    return false;
+  }
+
+  content::WebContents* AddNewContents(
+      content::WebContents* source,
+      std::unique_ptr<content::WebContents> new_contents,
+      const GURL& target_url,
+      ui::mojom::WindowOpenDisposition disposition,
+      const blink::mojom::WindowFeatures& window_features,
+      bool user_gesture,
+      bool* was_blocked) override {
+    // Headless tabs have no `PopupBlockerTabHelper`, so require a user gesture
+    // (matching `AgentSidePanelCoordinator`) and restrict to tab/window/popup
+    // dispositions.
+    // TODO(crbug.com/593046030): Block non-user-gestured `window.open()`
+    // earlier in `ChromeContentBrowserClient::CanCreateWindow()` (once
+    // `AgentHeadlessTabManager` is reachable via `AgentService`) so
+    // `window.open()` returns null like a normal tab's popup blocker instead of
+    // returning a window handle whose `WebContents` is dropped here.
+    if (!user_gesture || !source || source != web_contents() ||
+        !IsAllowedNewHeadlessTabDisposition(disposition)) {
+      if (was_blocked) {
+        *was_blocked = true;
+      }
+      return nullptr;
+    }
+    return manager_->HandleAddNewContents(tab_id_, std::move(new_contents),
+                                          was_blocked);
+  }
+
   void CloseContents(content::WebContents* source) override {
     manager_->HandleCloseRequested(tab_id_);
   }
@@ -391,11 +483,10 @@ AgentHeadlessTabManager::AdoptFromTab(const extensions::ExtensionId& agent_id,
         web_modal::WebContentsModalDialogManager::UserDataKey());
   }
 
-  base::expected<AgentHeadlessTabInfo, std::string> adopted =
+  AgentHeadlessTabInfo adopted =
       AdoptWebContentsInternal(agent_id, task_id_copy, std::move(detached));
-  if (adopted.has_value() && did_adopt_tab_callback_) {
-    did_adopt_tab_callback_.Run(adopted->agent_id, adopted->task_id,
-                                source_tab);
+  if (did_adopt_tab_callback_) {
+    did_adopt_tab_callback_.Run(adopted.agent_id, adopted.task_id, source_tab);
   }
   return adopted;
 }
@@ -613,8 +704,7 @@ AgentHeadlessTabInfo AgentHeadlessTabManager::BuildInfo(
   return info;
 }
 
-base::expected<AgentHeadlessTabInfo, std::string>
-AgentHeadlessTabManager::AdoptWebContentsInternal(
+AgentHeadlessTabInfo AgentHeadlessTabManager::AdoptWebContentsInternal(
     const extensions::ExtensionId& agent_id,
     std::string_view task_id,
     std::unique_ptr<content::WebContents> web_contents) {
@@ -649,6 +739,69 @@ AgentHeadlessTabManager::AdoptWebContentsInternal(
 
   observers_.Notify(&Observer::OnHeadlessTabCreated, info);
   return info;
+}
+
+bool AgentHeadlessTabManager::CanAcceptNewContents(int source_tab_id) const {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  const Entry* source = base::FindPtrOrNull(tabs_, source_tab_id);
+  return source &&
+         active_task_validator_.Run(source->agent_id, source->task_id) &&
+         CheckCapacity(source->agent_id, source->task_id).has_value();
+}
+
+content::WebContents* AgentHeadlessTabManager::HandleAddNewContents(
+    int source_tab_id,
+    std::unique_ptr<content::WebContents> new_contents,
+    bool* was_blocked) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  if (!new_contents || !CanAcceptNewContents(source_tab_id)) {
+    if (was_blocked) {
+      *was_blocked = true;
+    }
+    return nullptr;
+  }
+  const Entry* source = base::FindPtrOrNull(tabs_, source_tab_id);
+  CHECK(source);
+  content::WebContents* raw_contents = new_contents.get();
+  AdoptWebContentsInternal(source->agent_id, source->task_id,
+                           std::move(new_contents));
+  // Resume asynchronously after `AddNewContents()` returns: for
+  // `!opener_suppressed` windows `ShowCreatedWindow()` has already set
+  // `is_resume_pending_`, while for `opener_suppressed` windows
+  // `WebContentsImpl::CreateNewWindow()` populates `delayed_load_url_params_`
+  // (and skips calling `Focus()`) only after `AddNewContents()` returns.
+  base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+      FROM_HERE,
+      base::BindOnce(&content::WebContents::ResumeLoadingCreatedWebContents,
+                     raw_contents->GetWeakPtr()));
+  return raw_contents;
+}
+
+content::WebContents* AgentHeadlessTabManager::HandleOpenURLInNewTab(
+    int source_tab_id,
+    const content::OpenURLParams& params,
+    base::OnceCallback<void(content::NavigationHandle&)>
+        navigation_handle_callback) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  if (!CanAcceptNewContents(source_tab_id)) {
+    return nullptr;
+  }
+  const Entry* source = base::FindPtrOrNull(tabs_, source_tab_id);
+  CHECK(source);
+  content::WebContents::CreateParams create_params(profile_);
+  create_params.initially_hidden = true;
+  std::unique_ptr<content::WebContents> web_contents =
+      content::WebContents::Create(create_params);
+  content::WebContents* raw_contents = web_contents.get();
+  AdoptWebContentsInternal(source->agent_id, source->task_id,
+                           std::move(web_contents));
+  content::NavigationController::LoadURLParams load_params(params);
+  base::WeakPtr<content::NavigationHandle> handle =
+      raw_contents->GetController().LoadURLWithParams(load_params);
+  if (navigation_handle_callback && handle) {
+    std::move(navigation_handle_callback).Run(*handle);
+  }
+  return raw_contents;
 }
 
 void AgentHeadlessTabManager::HandleCloseRequested(int headless_tab_id) {

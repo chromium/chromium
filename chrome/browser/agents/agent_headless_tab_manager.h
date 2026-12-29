@@ -30,6 +30,8 @@ class BrowserWindowInterface;
 class Profile;
 
 namespace content {
+class NavigationHandle;
+struct OpenURLParams;
 class WebContents;
 }  // namespace content
 
@@ -236,10 +238,20 @@ class AgentHeadlessTabManager : public ProfileObserver {
       const extensions::ExtensionId& agent_id,
       std::string_view task_id) const;
   AgentHeadlessTabInfo BuildInfo(const Entry& entry) const;
-  base::expected<AgentHeadlessTabInfo, std::string> AdoptWebContentsInternal(
+  AgentHeadlessTabInfo AdoptWebContentsInternal(
       const extensions::ExtensionId& agent_id,
       std::string_view task_id,
       std::unique_ptr<content::WebContents> web_contents);
+  bool CanAcceptNewContents(int source_tab_id) const;
+  content::WebContents* HandleAddNewContents(
+      int source_tab_id,
+      std::unique_ptr<content::WebContents> new_contents,
+      bool* was_blocked);
+  content::WebContents* HandleOpenURLInNewTab(
+      int source_tab_id,
+      const content::OpenURLParams& params,
+      base::OnceCallback<void(content::NavigationHandle&)>
+          navigation_handle_callback);
   void HandleCloseRequested(int headless_tab_id);
   void HandleTabUpdated(int headless_tab_id, std::optional<GURL> fav_icon_url);
   void DestroyEntry(int headless_tab_id);

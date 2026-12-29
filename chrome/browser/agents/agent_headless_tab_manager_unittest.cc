@@ -41,11 +41,14 @@
 #include "content/public/browser/file_select_listener.h"
 #include "content/public/browser/media_stream_request.h"
 #include "content/public/browser/navigation_controller.h"
+#include "content/public/browser/navigation_handle.h"
+#include "content/public/browser/page_navigator.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/render_process_host.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_contents_delegate.h"
 #include "content/public/common/referrer.h"
+#include "content/public/common/window_container_type.mojom.h"
 #include "content/public/test/browser_task_environment.h"
 #include "content/public/test/test_renderer_host.h"
 #include "content/public/test/web_contents_tester.h"
@@ -55,6 +58,8 @@
 #include "third_party/blink/public/mojom/choosers/file_chooser.mojom.h"
 #include "third_party/blink/public/mojom/favicon/favicon_url.mojom.h"
 #include "third_party/blink/public/mojom/mediastream/media_stream.mojom.h"
+#include "third_party/blink/public/mojom/window_features/window_features.mojom.h"
+#include "ui/base/mojom/window_open_disposition.mojom.h"
 #include "ui/base/page_transition_types.h"
 #include "url/gurl.h"
 #include "url/origin.h"
@@ -744,6 +749,119 @@ TEST_F(AgentHeadlessTabManagerTest,
   EXPECT_FALSE(promoted_gesture->tab.Get()->GetContents()->IsAudioMuted());
   EXPECT_FALSE(manager_.Get(kAgentA, original_id).has_value());
   EXPECT_EQ(2, did_promote_count_);
+}
+
+TEST_F(AgentHeadlessTabManagerTest, WindowOpenSpawnsSiblingAndUnloadClosesAll) {
+  active_tasks_.insert({kAgentA, "t1"});
+  auto parent = manager_.Create(kAgentA, "t1");
+  ASSERT_TRUE(parent.has_value());
+
+  // window.open() defers resuming requests until after adoption and spawns a
+  // sibling headless tab under the same task when user-gestured.
+  content::WebContents* parent_wc = manager_.GetWebContents(parent->id);
+  ASSERT_NE(nullptr, parent_wc);
+  content::WebContentsDelegate* delegate = parent_wc->GetDelegate();
+  ASSERT_NE(nullptr, delegate);
+  EXPECT_FALSE(delegate->ShouldResumeRequestsForCreatedWindow());
+  EXPECT_FALSE(delegate->IsWebContentsCreationOverridden(
+      nullptr, nullptr, content::mojom::WindowContainerType::NORMAL, GURL(), "",
+      GURL("https://popup.example/")));
+
+  // Non-gestured popups and unsupported dispositions (e.g. PiP) are blocked.
+  {
+    bool blocked = false;
+    EXPECT_EQ(nullptr, delegate->AddNewContents(
+                           parent_wc,
+                           content::WebContentsTester::CreateTestWebContents(
+                               &profile_, nullptr),
+                           GURL("https://popup.example/"),
+                           ui::mojom::WindowOpenDisposition::kNewForegroundTab,
+                           blink::mojom::WindowFeatures(),
+                           /*user_gesture=*/false, &blocked));
+    EXPECT_TRUE(blocked);
+  }
+  {
+    bool blocked = false;
+    EXPECT_EQ(
+        nullptr,
+        delegate->AddNewContents(
+            parent_wc,
+            content::WebContentsTester::CreateTestWebContents(&profile_,
+                                                              nullptr),
+            GURL("https://popup.example/"),
+            ui::mojom::WindowOpenDisposition::kNewPictureInPicture,
+            blink::mojom::WindowFeatures(), /*user_gesture=*/true, &blocked));
+    EXPECT_TRUE(blocked);
+  }
+
+  std::unique_ptr<content::WebContents> popup_wc =
+      content::WebContentsTester::CreateTestWebContents(&profile_, nullptr);
+  bool was_blocked = false;
+  content::WebContents* adopted_popup = delegate->AddNewContents(
+      parent_wc, std::move(popup_wc), GURL("https://popup.example/"),
+      ui::mojom::WindowOpenDisposition::kNewForegroundTab,
+      blink::mojom::WindowFeatures(), /*user_gesture=*/true, &was_blocked);
+  EXPECT_FALSE(was_blocked);
+  EXPECT_NE(nullptr, adopted_popup);
+  EXPECT_EQ(2u, manager_.Query(kAgentA, "t1").size());
+
+  // OpenURLFromTab handles kCurrentTab and user-gestured new-tab dispositions,
+  // rejecting ungestured new-tab opens.
+  const url::Origin initiator_origin =
+      url::Origin::Create(GURL("https://parent.example/"));
+  bool nav_cb_called = false;
+  content::OpenURLParams same_tab_params(
+      GURL("https://same.example/"), content::Referrer(),
+      ui::mojom::WindowOpenDisposition::kCurrentTab, ui::PAGE_TRANSITION_LINK,
+      /*is_renderer_initiated=*/true);
+  same_tab_params.initiator_origin = initiator_origin;
+  EXPECT_EQ(
+      parent_wc,
+      delegate->OpenURLFromTab(
+          parent_wc, same_tab_params,
+          base::BindOnce(
+              [](bool* called, content::NavigationHandle&) { *called = true; },
+              &nav_cb_called)));
+  EXPECT_TRUE(nav_cb_called);
+  content::OpenURLParams blocked_params(
+      GURL("https://blocked.example/"), content::Referrer(),
+      ui::mojom::WindowOpenDisposition::kNewForegroundTab,
+      ui::PAGE_TRANSITION_LINK, /*is_renderer_initiated=*/true);
+  blocked_params.initiator_origin = initiator_origin;
+  EXPECT_EQ(nullptr, delegate->OpenURLFromTab(parent_wc, blocked_params,
+                                              base::NullCallback()));
+  content::OpenURLParams new_tab_params(
+      GURL("https://sibling.example/"), content::Referrer(),
+      ui::mojom::WindowOpenDisposition::kNewForegroundTab,
+      ui::PAGE_TRANSITION_LINK, /*is_renderer_initiated=*/true);
+  new_tab_params.initiator_origin = initiator_origin;
+  new_tab_params.user_gesture = true;
+  EXPECT_NE(nullptr, delegate->OpenURLFromTab(parent_wc, new_tab_params,
+                                              base::NullCallback()));
+  EXPECT_EQ(3u, manager_.Query(kAgentA, "t1").size());
+
+  // All headless tabs (both adopted and agent-created) are closed on unload.
+  tabs::TabHandle keep_tab = AddNormalTab(GURL("https://keep.example/"));
+  tabs::TabHandle adopt_tab = AddNormalTab(GURL("https://adopt.example/"));
+  (void)keep_tab;
+  write_tabs_.insert({kAgentA, "t1", adopt_tab});
+  ASSERT_TRUE(manager_.AdoptFromTab(kAgentA, "t1", adopt_tab).has_value());
+  EXPECT_EQ(1, will_adopt_count_);
+  EXPECT_EQ(1, did_adopt_count_);
+  ASSERT_EQ(1, tab_strip_model_.count());
+
+  // Reaching the per-task cap (10) causes IsWebContentsCreationOverridden() to
+  // reject creation up front.
+  while (manager_.Query(kAgentA, "t1").size() < 10u) {
+    ASSERT_TRUE(manager_.Create(kAgentA, "t1").has_value());
+  }
+  EXPECT_TRUE(delegate->IsWebContentsCreationOverridden(
+      nullptr, nullptr, content::mojom::WindowContainerType::NORMAL, GURL(), "",
+      GURL("https://over-cap.example/")));
+
+  manager_.HandleAgentUnloaded(kAgentA);
+  EXPECT_FALSE(manager_.HasHeadlessTabsForAgent(kAgentA));
+  EXPECT_EQ(1, tab_strip_model_.count());
 }
 
 }  // namespace agents
