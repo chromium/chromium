@@ -103,6 +103,11 @@ class WidgetModalVisibilityObserver : public views::WidgetObserver {
 @interface TestStopAnimationWaiter : NSObject
 @end
 
+// Donates an implementation of -[NSAnimation startAnimation] which does
+// nothing, so that the animation never advances.
+@interface TestStalledAnimation : NSObject
+@end
+
 @interface ConstrainedWindowAnimationBase (TestingAPI)
 - (void)setWindowStateForEnd;
 @end
@@ -2891,9 +2896,23 @@ Widget* ShowWindowModalWidget(NSWindow* native_parent) {
 
 }  // namespace
 
+// Runs with `kMacCloseTabModalsOnTimer` both enabled and disabled.
+class NativeWidgetMacModalCloseTest
+    : public NativeWidgetMacTest,
+      public ::testing::WithParamInterface<bool> {
+ public:
+  NativeWidgetMacModalCloseTest() {
+    feature_list_.InitWithFeatureState(
+        remote_cocoa::features::kMacCloseTabModalsOnTimer, GetParam());
+  }
+
+ private:
+  base::test::ScopedFeatureList feature_list_;
+};
+
 // Tests object lifetime for the show/hide animations used for child-modal
 // windows.
-TEST_F(NativeWidgetMacTest, NativeWindowChildModalShowHide) {
+TEST_P(NativeWidgetMacModalCloseTest, NativeWindowChildModalShowHide) {
   NSWindow* native_parent = MakeBorderlessNativeParent();
   {
     Widget* modal_dialog_widget = ShowChildModalWidgetAndWait(native_parent);
@@ -2914,8 +2933,9 @@ TEST_F(NativeWidgetMacTest, NativeWindowChildModalShowHide) {
     hide_waiter.WaitForMethod();
     EXPECT_TRUE(hide_waiter.method_called());
 
-    // The animation finishing should also mean it has closed the window.
-    EXPECT_TRUE(widget_observer.widget_closed());
+    // The window should close along with the animation.
+    EXPECT_TRUE(
+        base::test::RunUntil([&] { return widget_observer.widget_closed(); }));
   }
 
   {
@@ -2942,6 +2962,30 @@ TEST_F(NativeWidgetMacTest, NativeWindowChildModalShowHide) {
     hide_waiter.WaitForMethod();
     EXPECT_TRUE(hide_waiter.method_called());
   }
+}
+
+INSTANTIATE_TEST_SUITE_P(, NativeWidgetMacModalCloseTest, ::testing::Bool());
+
+// Tests that a child-modal window closes, and detaches from its parent, even if
+// its hide animation never advances. That happens while the display is asleep.
+TEST_F(NativeWidgetMacTest, NativeWindowChildModalClosesIfAnimationStalls) {
+  NSWindow* native_parent = MakeBorderlessNativeParent();
+  Widget* modal_dialog_widget = ShowChildModalWidgetAndWait(native_parent);
+  NSWindow* modal_window =
+      modal_dialog_widget->GetNativeWindow().GetNativeNSWindow();
+  TestWidgetObserver widget_observer(modal_dialog_widget);
+  EXPECT_TRUE([native_parent.childWindows containsObject:modal_window]);
+
+  base::apple::ScopedObjCClassSwizzler stall_animation(
+      [ConstrainedWindowAnimationHide class], [TestStalledAnimation class],
+      @selector(startAnimation));
+  modal_dialog_widget->Close();
+
+  EXPECT_TRUE(
+      base::test::RunUntil([&] { return widget_observer.widget_closed(); }));
+  EXPECT_FALSE([native_parent.childWindows containsObject:modal_window]);
+
+  [native_parent close];
 }
 
 // Verifies that the window wants mouse emulation for touchscreen touches where
@@ -4740,6 +4784,11 @@ TEST_F(NativeWidgetMacTest, SetAspectRatioResetsWhenEmpty) {
 @implementation TestStopAnimationWaiter
 - (void)setWindowStateForEnd {
   views::test::ScopedSwizzleWaiter::OriginalSetWindowStateForEnd(self, _cmd);
+}
+@end
+
+@implementation TestStalledAnimation
+- (void)startAnimation {
 }
 @end
 

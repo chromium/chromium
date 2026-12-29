@@ -851,7 +851,26 @@ void NativeWidgetNSWindowBridge::CloseWindow() {
   // For other modal types, animate the close.
   if (ShouldRunCustomAnimationFor(VisibilityTransition::kHide) &&
       [ns_window() isVisible]) {
-    [ViewsNSWindowCloseAnimator closeWindowWithAnimation:window];
+    if (!base::FeatureList::IsEnabled(features::kMacCloseTabModalsOnTimer)) {
+      [ViewsNSWindowCloseAnimator closeWindowWithAnimation:window];
+      return;
+    }
+
+    // Close the window on a timer rather than when the animation ends: an
+    // NSAnimation doesn't advance while the display is asleep, which would
+    // leave the window attached to its parent until the display wakes.
+    NSAnimation* animation =
+        [[ConstrainedWindowAnimationHide alloc] initWithWindow:window];
+    animation.animationBlockingMode = NSAnimationNonblocking;
+    [animation startAnimation];
+    base::SingleThreadTaskRunner::GetCurrentDefault()->PostDelayedTask(
+        FROM_HERE, base::BindOnce(^{
+          if (animation.animating) {
+            [animation stopAnimation];
+          }
+          [window close];
+        }),
+        base::Seconds(animation.duration));
     return;
   }
 

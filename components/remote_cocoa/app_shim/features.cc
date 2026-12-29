@@ -70,4 +70,10 @@ BASE_FEATURE(kMacCursorUpdatesUnderKeyChildWindow,
 // immersive fullscreen. Kill switch for b/592703950.
 BASE_FEATURE(kKeepToolbarFullScreenWindowAttachedOnReorder,
              base::FEATURE_ENABLED_BY_DEFAULT);
+
+// When enabled, causes tab-modal windows to close on a timer set to match the
+// length of the close animation instead of when the animation reports that it
+// finished. This is needed because animations don't advance when the display is
+// asleep. Killswitch for https://crbug.com/587347523.
+BASE_FEATURE(kMacCloseTabModalsOnTimer, base::FEATURE_ENABLED_BY_DEFAULT);
 }  // namespace remote_cocoa::features
