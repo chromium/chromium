@@ -25,6 +25,7 @@
 #include "components/trusted_vault/standalone_trusted_vault_backend.h"
 #include "components/trusted_vault/trusted_vault_access_token_fetcher_frontend.h"
 #include "components/trusted_vault/trusted_vault_client.h"
+#include "components/trusted_vault/trusted_vault_gpm_pin_client.h"
 #include "components/trusted_vault/trusted_vault_histograms.h"
 #include "components/trusted_vault/trusted_vault_server_constants.h"
 
@@ -115,6 +116,12 @@ class StandaloneTrustedVaultFrontend
               base::OnceCallback<void(const std::vector<uint8_t>&, int)> cb);
   void ClearLocalDataForAccount(const CoreAccountInfo& account_info,
                                 SecurityDomainId security_domain);
+
+  // Account-scoped UI-thread methods that post to the backend sequence.
+  void GetCachedGpmPinState(
+      const CoreAccountInfo& account_info,
+      base::OnceCallback<
+          void(TrustedVaultGpmPinClient::GetCachedPinStateResult)> cb);
 
   // Testing methods.
   void InitializeBackendForTesting(

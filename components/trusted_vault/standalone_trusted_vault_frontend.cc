@@ -11,6 +11,7 @@
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
+#include "base/location.h"
 #include "base/memory/raw_ptr.h"
 #include "base/scoped_observation.h"
 #include "base/task/bind_post_task.h"
@@ -588,6 +589,25 @@ void StandaloneTrustedVaultFrontend::ClearLocalDataForAccount(
       base::BindOnce(&StandaloneTrustedVaultBackend::ClearLocalDataForAccount,
                      base::Unretained(backend_.get()), account_info,
                      security_domain));
+}
+
+void StandaloneTrustedVaultFrontend::GetCachedGpmPinState(
+    const CoreAccountInfo& account_info,
+    base::OnceCallback<void(TrustedVaultGpmPinClient::GetCachedPinStateResult)>
+        cb) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  CHECK(cb);
+  if (!backend_) {
+    pending_tasks_after_backend_initialization_.push_back(
+        base::BindOnce(&StandaloneTrustedVaultFrontend::GetCachedGpmPinState,
+                       base::Unretained(this), account_info, std::move(cb)));
+    return;
+  }
+  backend_task_runner_->PostTaskAndReplyWithResult(
+      FROM_HERE,
+      base::BindOnce(&StandaloneTrustedVaultBackend::GetCachedGpmPinState,
+                     base::Unretained(backend_.get()), account_info),
+      std::move(cb));
 }
 
 void StandaloneTrustedVaultFrontend::InitializeBackendForTesting(

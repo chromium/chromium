@@ -8,6 +8,7 @@
 #include <optional>
 
 #include "base/functional/callback_forward.h"
+#include "components/trusted_vault/standalone_trusted_vault_storage.h"
 
 namespace trusted_vault {
 
@@ -49,6 +50,12 @@ class GpmPinRecoveryFactor {
   GpmPinRecoveryFactor(const GpmPinRecoveryFactor&) = delete;
   GpmPinRecoveryFactor& operator=(const GpmPinRecoveryFactor&) = delete;
   virtual ~GpmPinRecoveryFactor() = default;
+
+  // Returns the primary account's cached PIN state without contacting SDS,
+  // `std::nullopt` if storage is available and there is no valid cached PIN, or
+  // `GpmPinStorage::Error::kStorageUnavailable` if local GPM PIN storage is
+  // unavailable.
+  virtual GpmPinStorage::ReadResult GetCachedPinState() const = 0;
 
   // Fetches the latest GPM PIN member from SDS, unwraps it with the `kPasskeys`
   // domain secret, updates local storage (preserving `failed_attempts` if the

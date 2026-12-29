@@ -17,15 +17,18 @@
 #include "base/functional/callback_helpers.h"
 #include "base/memory/ptr_util.h"
 #include "base/metrics/histogram_functions.h"
+#include "base/notreached.h"
 #include "base/sequence_checker.h"
 #include "base/stl_util.h"
 #include "base/strings/strcat.h"
+#include "base/types/expected.h"
 #include "components/signin/public/identity_manager/account_info.h"
 #include "components/signin/public/identity_manager/accounts_in_cookie_jar_info.h"
 #include "components/trusted_vault/chrome_sync_enrollment_handler.h"
 #include "components/trusted_vault/domain_state_handler_impl.h"
 #include "components/trusted_vault/enrollment_handler.h"
 #include "components/trusted_vault/features.h"
+#include "components/trusted_vault/gpm_pin_recovery_factor_impl.h"
 #include "components/trusted_vault/local_recovery_factor.h"
 #include "components/trusted_vault/physical_device_recovery_factor.h"
 #include "components/trusted_vault/proto/local_trusted_vault.pb.h"
@@ -36,6 +39,7 @@
 #include "components/trusted_vault/standalone_trusted_vault_storage.h"
 #include "components/trusted_vault/trusted_vault_client.h"
 #include "components/trusted_vault/trusted_vault_connection.h"
+#include "components/trusted_vault/trusted_vault_gpm_pin_client.h"
 #include "components/trusted_vault/trusted_vault_histograms.h"
 #include "components/trusted_vault/trusted_vault_key_and_version.h"
 #include "components/trusted_vault/trusted_vault_server_constants.h"
@@ -530,6 +534,7 @@ void StandaloneTrustedVaultBackend::SetPrimaryAccount(
   ongoing_add_recovery_method_requests_.clear();
   // This aborts all ongoing recoveries / registrations.
   local_recovery_factors_.clear();
+  gpm_pin_recovery_factor_.reset();
   ongoing_registration_attempts_.clear();
   enrollment_handlers_.clear();
   RemoveNonPrimaryAccountKeysIfMarkedForDeletion();
@@ -543,11 +548,15 @@ void StandaloneTrustedVaultBackend::SetPrimaryAccount(
   }
 
   if (connection_) {
-    // |storage_| and |connection_| outlive |local_recovery_factors_|, so
-    // passing raw pointers is ok.
+    // |storage_| and |connection_| outlive |local_recovery_factors_| and
+    // |gpm_pin_recovery_factor_|, so passing raw pointers is ok.
     local_recovery_factors_ =
         local_recovery_factors_factory_->CreateLocalRecoveryFactors(
             storage_.get(), connection_.get(), *primary_account_);
+    gpm_pin_recovery_factor_ = std::make_unique<GpmPinRecoveryFactorImpl>(
+        *primary_account_, /*pin_storage=*/storage_.get(),
+        /*key_storage=*/storage_.get(), connection_.get(),
+        /*recovery_key_store_connection=*/nullptr);
 
     for (SecurityDomainId domain : GetSupportedSecurityDomainIdValues()) {
       domain_state_handlers_[domain] = std::make_unique<DomainStateHandlerImpl>(
@@ -857,6 +866,29 @@ void StandaloneTrustedVaultBackend::ClearLocalDataForAccount(
     MaybeRegisterLocalRecoveryFactors(security_domain);
   }
   NotifyIdleForTestingIfNecessary();
+}
+
+TrustedVaultGpmPinClient::GetCachedPinStateResult
+StandaloneTrustedVaultBackend::GetCachedGpmPinState(
+    const CoreAccountInfo& account_info) const {
+  if (account_info.gaia.empty() || !primary_account_.has_value() ||
+      primary_account_->gaia != account_info.gaia) {
+    return base::unexpected(
+        TrustedVaultGpmPinClient::CachedPinStateError::kNotPrimaryAccount);
+  }
+  if (!gpm_pin_recovery_factor_) {
+    return base::unexpected(
+        TrustedVaultGpmPinClient::CachedPinStateError::kStorageUnavailable);
+  }
+  return gpm_pin_recovery_factor_->GetCachedPinState().transform_error(
+      [](GpmPinStorage::Error error) {
+        switch (error) {
+          case GpmPinStorage::Error::kStorageUnavailable:
+            return TrustedVaultGpmPinClient::CachedPinStateError::
+                kStorageUnavailable;
+        }
+        NOTREACHED();
+      });
 }
 
 void StandaloneTrustedVaultBackend::CancelOngoingRegistrations(

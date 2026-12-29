@@ -8,25 +8,33 @@
 #include <utility>
 
 #include "base/check.h"
+#include "base/check_deref.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
 #include "base/task/bind_post_task.h"
 #include "components/signin/public/identity_manager/account_info.h"
 #include "components/trusted_vault/gpm_pin_state.h"
+#include "components/trusted_vault/standalone_trusted_vault_storage.h"
 
 namespace trusted_vault {
 
 GpmPinRecoveryFactorImpl::GpmPinRecoveryFactorImpl(
     const CoreAccountInfo& primary_account,
+    GpmPinStorage* pin_storage,
     KeyStorage* key_storage,
     TrustedVaultConnection* connection,
-    RecoveryKeyStoreConnection* recovery_key_store_connection) {
+    RecoveryKeyStoreConnection* recovery_key_store_connection)
+    : gaia_id_(primary_account.gaia), pin_storage_(CHECK_DEREF(pin_storage)) {
   CHECK(key_storage);
-  // TODO(crbug.com/570170982): Store dependencies once backing storage and
-  // network operations are implemented.
+  // TODO(crbug.com/570170982): Store the key storage and connections when
+  // implementing PIN fetches and uploads.
 }
 
 GpmPinRecoveryFactorImpl::~GpmPinRecoveryFactorImpl() = default;
+
+GpmPinStorage::ReadResult GpmPinRecoveryFactorImpl::GetCachedPinState() const {
+  return pin_storage_->GetGpmPinState(gaia_id_);
+}
 
 void GpmPinRecoveryFactorImpl::FetchPinState(FetchPinStateCallback callback) {
   // TODO(crbug.com/570170982): Fetch GPM PIN state from SDS with local storage

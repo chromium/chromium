@@ -75,6 +75,7 @@ Background Sequence (MayBlock)                       v
 |   +-- LocalRecoveryFactors                                            |
 |   |     +-- PhysicalDeviceRecoveryFactor (shared device key pair)     |
 |   |     +-- ICloudKeychainRecoveryFactor (macOS)                      |
+|   +-- GpmPinRecoveryFactor (account-scoped GPM PIN state)             |
 |   +-- TrustedVaultThrottlingConnectionImpl -> TrustedVaultConnection  |
 |   +-- EnrollmentHandler (per domain)                                  |
 |   |     +-- ChromeSyncEnrollmentHandler (kChromeSync)                 |
@@ -125,6 +126,9 @@ Background Sequence (MayBlock)                       v
     Manages per-domain server-side state, including periodically polling SDS to
     check whether the user's security domain recoverability is degraded and
     persisting the state via `DegradedRecoverabilityStorage`.
+*   **`GpmPinRecoveryFactor`** (`gpm_pin_recovery_factor.h`):
+    Manages the primary account's cached Google Password Manager (GPM) PIN
+    state on the backend sequence via `GpmPinStorage`.
 
 ## Storage (`LocalDomainsStorage`)
 

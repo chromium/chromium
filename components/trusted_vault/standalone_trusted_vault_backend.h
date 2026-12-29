@@ -18,10 +18,12 @@
 #include "build/build_config.h"
 #include "components/signin/public/identity_manager/account_info.h"
 #include "components/trusted_vault/domain_state_handler.h"
+#include "components/trusted_vault/gpm_pin_recovery_factor.h"
 #include "components/trusted_vault/local_recovery_factor.h"
 #include "components/trusted_vault/proto/local_trusted_vault.pb.h"
 #include "components/trusted_vault/standalone_trusted_vault_storage.h"
 #include "components/trusted_vault/trusted_vault_client.h"
+#include "components/trusted_vault/trusted_vault_gpm_pin_client.h"
 #include "components/trusted_vault/trusted_vault_histograms.h"
 #include "components/trusted_vault/trusted_vault_server_constants.h"
 #include "components/trusted_vault/trusted_vault_throttling_connection.h"
@@ -205,6 +207,13 @@ class StandaloneTrustedVaultBackend : public DomainStateHandler::Delegate {
   void ClearLocalDataForAccount(const CoreAccountInfo& account_info,
                                 SecurityDomainId security_domain);
 
+  // Returns the locally cached GPM PIN state for `account_info`, `std::nullopt`
+  // if storage is available and no valid cached PIN state is stored locally, or
+  // `TrustedVaultGpmPinClient::CachedPinStateError` if `account_info` is empty
+  // / not the current primary account or storage is unavailable.
+  TrustedVaultGpmPinClient::GetCachedPinStateResult GetCachedGpmPinState(
+      const CoreAccountInfo& account_info) const;
+
   std::optional<CoreAccountInfo> GetPrimaryAccountForTesting() const;
 
   std::vector<uint8_t> GetLastAddedRecoveryMethodPublicKeyForTesting() const;
@@ -361,6 +370,12 @@ class StandaloneTrustedVaultBackend : public DomainStateHandler::Delegate {
   // Only current |primary_account_| can be used for communication with trusted
   // vault server.
   std::optional<CoreAccountInfo> primary_account_;
+
+  // Created alongside `local_recovery_factors_` when `primary_account_` and
+  // `connection_` are set.
+  // Note: depends on `storage_` and `connection_`, so it must be destroyed
+  // before them (field declaration order matters).
+  std::unique_ptr<GpmPinRecoveryFactor> gpm_pin_recovery_factor_;
 
   // Factory to create |local_recovery_factors_|. Can be overwritten in tests.
   const std::unique_ptr<LocalRecoveryFactorsFactory>

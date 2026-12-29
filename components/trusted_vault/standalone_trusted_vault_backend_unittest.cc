@@ -9,6 +9,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <variant>
 #include <vector>
@@ -29,22 +30,29 @@
 #include "base/test/task_environment.h"
 #include "base/test/test_future.h"
 #include "base/time/time.h"
+#include "base/types/expected.h"
 #include "components/signin/public/identity_manager/account_info.h"
 #include "components/signin/public/identity_manager/accounts_in_cookie_jar_info.h"
 #include "components/trusted_vault/enrollment_handler.h"
 #include "components/trusted_vault/features.h"
+#include "components/trusted_vault/gpm_pin_state.h"
+#include "components/trusted_vault/legacy_standalone_trusted_vault_storage.h"
+#include "components/trusted_vault/legacy_standalone_trusted_vault_storage_adapter.h"
 #include "components/trusted_vault/local_domains_storage.h"
 #include "components/trusted_vault/local_recovery_factor.h"
+#include "components/trusted_vault/proto/local_domains_data.pb.h"
 #include "components/trusted_vault/proto/local_trusted_vault.pb.h"
 #include "components/trusted_vault/proto_string_bytes_conversion.h"
 #include "components/trusted_vault/securebox.h"
 #include "components/trusted_vault/standalone_trusted_vault_server_constants.h"
 #include "components/trusted_vault/standalone_trusted_vault_storage.h"
 #include "components/trusted_vault/test/fake_local_domains_storage_file_access.h"
+#include "components/trusted_vault/test/legacy_fake_file_access.h"
 #include "components/trusted_vault/test/mock_trusted_vault_throttling_connection.h"
 #include "components/trusted_vault/trusted_vault_client.h"
 #include "components/trusted_vault/trusted_vault_connection.h"
 #include "components/trusted_vault/trusted_vault_crypto.h"
+#include "components/trusted_vault/trusted_vault_gpm_pin_client.h"
 #include "components/trusted_vault/trusted_vault_histograms.h"
 #include "components/trusted_vault/trusted_vault_key_and_version.h"
 #include "components/trusted_vault/trusted_vault_server_constants.h"
@@ -105,6 +113,20 @@ CoreAccountInfo MakeAccountInfoWithGaiaId(const std::string& gaia_id) {
   CoreAccountInfo account_info;
   account_info.gaia = GaiaId(gaia_id);
   return account_info;
+}
+
+trusted_vault_pb::LocalDomainsData MakeLocalDataWithCachedGpmPin(
+    const CoreAccountInfo& account) {
+  trusted_vault_pb::LocalDomainsData data;
+  auto* user = data.add_user();
+  user->set_gaia_id(account.gaia.ToString());
+  auto* pin = user->mutable_gpm_pin_data();
+  pin->set_scrypt_hash(std::string(HashedGpmPin::kScryptHashSize, 'p'));
+  pin->set_hash_salt("pin_salt");
+  pin->set_hash_difficulty(16384);
+  pin->set_pin_form(trusted_vault_pb::GpmPinData::SIX_DIGITS);
+  pin->set_failed_attempts(1);
+  return data;
 }
 
 class MockDelegate : public StandaloneTrustedVaultBackend::Delegate {
@@ -2912,6 +2934,153 @@ TEST_F(StandaloneTrustedVaultBackendTest,
                                       SecurityDomainId::kChromeSync),
               IsEmpty());
   histogram_tester.ExpectTotalCount("TrustedVault.EnrollOutcome.ChromeSync", 0);
+}
+
+TEST_F(StandaloneTrustedVaultBackendTest,
+       ShouldReturnStorageUnavailableWithoutConnection) {
+  const CoreAccountInfo account = MakeAccountInfoWithGaiaId("user");
+  file_access()->SetStoredLocalDomainsData(
+      MakeLocalDataWithCachedGpmPin(account));
+  ResetBackend(/*connection=*/nullptr);
+  SetPrimaryAccountWithUnknownAuthError(account);
+
+  EXPECT_EQ(
+      backend()->GetCachedGpmPinState(account),
+      base::unexpected(
+          TrustedVaultGpmPinClient::CachedPinStateError::kStorageUnavailable));
+}
+
+TEST_F(StandaloneTrustedVaultBackendTest,
+       ShouldReturnNotPrimaryAccountWhenNoPrimaryAccountSet) {
+  const CoreAccountInfo account = MakeAccountInfoWithGaiaId("user1");
+  file_access()->SetStoredLocalDomainsData(
+      MakeLocalDataWithCachedGpmPin(account));
+  backend()->ReadDataFromDisk();
+
+  EXPECT_EQ(
+      backend()->GetCachedGpmPinState(account),
+      base::unexpected(
+          TrustedVaultGpmPinClient::CachedPinStateError::kNotPrimaryAccount));
+}
+
+TEST_F(StandaloneTrustedVaultBackendTest,
+       ShouldReturnNotPrimaryAccountForEmptyAccount) {
+  const CoreAccountInfo account = MakeAccountInfoWithGaiaId("user1");
+  SetPrimaryAccountWithUnknownAuthError(account);
+
+  EXPECT_EQ(
+      backend()->GetCachedGpmPinState(CoreAccountInfo()),
+      base::unexpected(
+          TrustedVaultGpmPinClient::CachedPinStateError::kNotPrimaryAccount));
+}
+
+TEST_F(StandaloneTrustedVaultBackendTest,
+       ShouldReturnNulloptForPrimaryAccountWithoutCachedGpmPin) {
+  const CoreAccountInfo account = MakeAccountInfoWithGaiaId("user1");
+  backend()->ReadDataFromDisk();
+  SetPrimaryAccountWithUnknownAuthError(account);
+
+  TrustedVaultGpmPinClient::GetCachedPinStateResult result =
+      backend()->GetCachedGpmPinState(account);
+
+  ASSERT_TRUE(result.has_value());
+  EXPECT_FALSE(result->has_value());
+}
+
+TEST_F(StandaloneTrustedVaultBackendTest,
+       ShouldReturnNotPrimaryAccountForNonPrimaryAccount) {
+  const CoreAccountInfo kPrimary = MakeAccountInfoWithGaiaId("user1");
+  const CoreAccountInfo kOther = MakeAccountInfoWithGaiaId("user2");
+  file_access()->SetStoredLocalDomainsData(
+      MakeLocalDataWithCachedGpmPin(kOther));
+  backend()->ReadDataFromDisk();
+  SetPrimaryAccountWithUnknownAuthError(kPrimary);
+
+  EXPECT_EQ(
+      backend()->GetCachedGpmPinState(kOther),
+      base::unexpected(
+          TrustedVaultGpmPinClient::CachedPinStateError::kNotPrimaryAccount));
+}
+
+TEST_F(StandaloneTrustedVaultBackendTest,
+       ShouldReturnCachedGpmPinStateForPrimaryAccount) {
+  const CoreAccountInfo account = MakeAccountInfoWithGaiaId("user1");
+  file_access()->SetStoredLocalDomainsData(
+      MakeLocalDataWithCachedGpmPin(account));
+  backend()->ReadDataFromDisk();
+  SetPrimaryAccountWithUnknownAuthError(account);
+
+  TrustedVaultGpmPinClient::GetCachedPinStateResult result =
+      backend()->GetCachedGpmPinState(account);
+
+  ASSERT_TRUE(result.has_value());
+  ASSERT_TRUE(result->has_value());
+  EXPECT_EQ(std::string_view((*result)->hashed_pin.scrypt_hash.secure_value()),
+            std::string(HashedGpmPin::kScryptHashSize, 'p'));
+  EXPECT_EQ((*result)->hashed_pin.hash_difficulty, 16384);
+  EXPECT_EQ((*result)->hashed_pin.pin_form, GpmPinForm::kSixDigits);
+  EXPECT_EQ((*result)->failed_attempts, 1);
+}
+
+TEST_F(StandaloneTrustedVaultBackendTest,
+       ShouldReturnNotPrimaryAccountAfterPrimaryAccountCleared) {
+  const CoreAccountInfo account = MakeAccountInfoWithGaiaId("user1");
+  file_access()->SetStoredLocalDomainsData(
+      MakeLocalDataWithCachedGpmPin(account));
+  backend()->ReadDataFromDisk();
+  SetPrimaryAccountWithUnknownAuthError(account);
+
+  SetPrimaryAccountWithUnknownAuthError(std::nullopt);
+
+  EXPECT_EQ(
+      backend()->GetCachedGpmPinState(account),
+      base::unexpected(
+          TrustedVaultGpmPinClient::CachedPinStateError::kNotPrimaryAccount));
+}
+
+TEST_F(StandaloneTrustedVaultBackendTest,
+       ShouldReturnNulloptAfterSwitchingPrimaryAccountToAccountWithoutPin) {
+  const CoreAccountInfo account_a = MakeAccountInfoWithGaiaId("user1");
+  const CoreAccountInfo account_b = MakeAccountInfoWithGaiaId("user2");
+  file_access()->SetStoredLocalDomainsData(
+      MakeLocalDataWithCachedGpmPin(account_a));
+  backend()->ReadDataFromDisk();
+  SetPrimaryAccountWithUnknownAuthError(account_a);
+  {
+    TrustedVaultGpmPinClient::GetCachedPinStateResult result =
+        backend()->GetCachedGpmPinState(account_a);
+    ASSERT_TRUE(result.has_value());
+    ASSERT_TRUE(result->has_value());
+  }
+
+  SetPrimaryAccountWithUnknownAuthError(account_b);
+
+  TrustedVaultGpmPinClient::GetCachedPinStateResult result =
+      backend()->GetCachedGpmPinState(account_b);
+  ASSERT_TRUE(result.has_value());
+  EXPECT_FALSE(result->has_value());
+}
+
+TEST_F(StandaloneTrustedVaultBackendTest,
+       ShouldReturnStorageUnavailableWhenUsingLegacyStorage) {
+  const CoreAccountInfo account = MakeAccountInfoWithGaiaId("user1");
+  auto legacy_backend = StandaloneTrustedVaultBackend::CreateForTesting(
+      std::make_unique<LegacyStandaloneTrustedVaultStorageAdapter>(
+          LegacyStandaloneTrustedVaultStorage::CreateForTesting(
+              std::make_unique<LegacyFakeFileAccess>())),
+      std::make_unique<testing::NiceMock<MockDelegate>>(),
+      std::make_unique<
+          testing::NiceMock<MockTrustedVaultThrottlingConnection>>(),
+      std::make_unique<TestLocalRecoveryFactorsFactory>(1),
+      std::make_unique<TestEnrollmentHandlerFactory>());
+  legacy_backend->ReadDataFromDisk();
+  legacy_backend->SetPrimaryAccount(
+      account, StandaloneTrustedVaultBackend::RefreshTokenErrorState::kUnknown);
+
+  EXPECT_EQ(
+      legacy_backend->GetCachedGpmPinState(account),
+      base::unexpected(
+          TrustedVaultGpmPinClient::CachedPinStateError::kStorageUnavailable));
 }
 
 }  // namespace
