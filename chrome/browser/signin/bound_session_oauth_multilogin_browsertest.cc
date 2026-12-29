@@ -24,6 +24,7 @@
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/common/renderer_configuration.mojom-forward.h"
 #include "chrome/test/base/fake_gaia_mixin.h"
+#include "components/signin/core/browser/account_reconcilor.h"
 #include "components/signin/core/browser/test_account_reconcilor_observer.h"
 #include "components/signin/public/base/session_binding_test_utils.h"
 #include "components/signin/public/base/signin_switches.h"
@@ -202,6 +203,23 @@ class BoundSessionOAuthMultiloginBaseTest
   void SetUpOnMainThread() override {
     fake_gaia_mixin().set_initialize_configuration(false);
     MixinBasedInProcessBrowserTest::SetUpOnMainThread();
+
+    // Wait for the initial empty-state startup reconciliation to finish so no
+    // in-flight `/ListAccounts` outlives `SetUpOnMainThread()` and
+    // `first_execution_` is deterministically `false`.
+    if (account_reconcilor().GetState() !=
+        signin_metrics::AccountReconcilorState::kOk) {
+      TestAccountReconcilorObserver reconcilor_observer(
+          &account_reconcilor(), signin_metrics::AccountReconcilorState::kOk);
+      reconcilor_observer.WaitForStateChange();
+    }
+    ASSERT_TRUE(identity_manager().GetAccountsInCookieJar().AreAccountsFresh());
+
+    // Pause reconciliation during test setup so adding accounts and configuring
+    // `FakeGaia` happen atomically before OAML runs. Tests that want to trigger
+    // reconciliation call `StartReconciliation()`.
+    reconcilor_lock_ =
+        std::make_unique<AccountReconcilor::Lock>(&account_reconcilor());
   }
 
   void TearDownOnMainThread() override {
@@ -219,6 +237,11 @@ class BoundSessionOAuthMultiloginBaseTest
   FakeGaia& fake_gaia() { return CHECK_DEREF(fake_gaia_.fake_gaia()); }
 
   FakeGaiaMixin& fake_gaia_mixin() { return fake_gaia_; }
+
+  AccountReconcilor& account_reconcilor() {
+    return CHECK_DEREF(
+        AccountReconcilorFactory::GetForProfile(browser()->GetProfile()));
+  }
 
   signin::IdentityManager& identity_manager() {
     return CHECK_DEREF(
@@ -263,6 +286,35 @@ class BoundSessionOAuthMultiloginBaseTest
     return *wrapped_key;
   }
 
+  // Marks cached Gaia cookie accounts stale and releases `reconcilor_lock_` so
+  // `AccountReconcilor` starts a fresh `/ListAccounts` -> OAML cycle.
+  // Requires that a reconciliation trigger occurred while the lock was held
+  // (e.g. via `signin::MakeAccountAvailable()`).
+  [[nodiscard]] testing::AssertionResult StartReconciliation() {
+    if (!reconcilor_lock_) {
+      return testing::AssertionFailure()
+             << "AccountReconcilor lock is already released";
+    }
+    if (account_reconcilor().GetState() !=
+        signin_metrics::AccountReconcilorState::kScheduled) {
+      return testing::AssertionFailure()
+             << "Expected AccountReconcilor to be scheduled before unblocking, "
+                "got state "
+             << static_cast<int>(account_reconcilor().GetState());
+    }
+    signin::SetFreshnessOfAccountsInGaiaCookie(&identity_manager(),
+                                               /*accounts_are_fresh=*/false);
+    reconcilor_lock_.reset();
+    if (account_reconcilor().GetState() !=
+        signin_metrics::AccountReconcilorState::kRunning) {
+      return testing::AssertionFailure()
+             << "Expected AccountReconcilor to be running after unblocking, "
+                "got state "
+             << static_cast<int>(account_reconcilor().GetState());
+    }
+    return testing::AssertionSuccess();
+  }
+
   void UpdateFakeGaiaConfigOnSetOnAccountsInCookieUpdated(
       const FakeGaia::Configuration& config) {
     if (!test_identity_manager_observer_) {
@@ -288,6 +340,8 @@ class BoundSessionOAuthMultiloginBaseTest
 
   std::unique_ptr<signin::TestIdentityManagerObserver>
       test_identity_manager_observer_;
+  // Held from `SetUpOnMainThread()` until `StartReconciliation()` is called.
+  std::unique_ptr<AccountReconcilor::Lock> reconcilor_lock_;
 };
 
 class BoundSessionOAuthMultiloginPrototypeTest
@@ -372,12 +426,10 @@ IN_PROC_BROWSER_TEST_F(BoundSessionOAuthMultiloginPrototypeTest,
   UpdateFakeGaiaConfigOnSetOnAccountsInCookieUpdated(config);
 
   TestAccountReconcilorObserver account_reconcilor_observer(
-      AccountReconcilorFactory::GetForProfile(browser()->GetProfile()),
+      &account_reconcilor(),
       /*wait_state=*/signin_metrics::AccountReconcilorState::kOk);
 
-  // Enforce initial `/ListAccounts`.
-  signin::SetFreshnessOfAccountsInGaiaCookie(&identity_manager(),
-                                             /*accounts_are_fresh=*/false);
+  ASSERT_TRUE(StartReconciliation());
 
   // Wait until the reconcilor reaches the
   // `signin_metrics::AccountReconcilorState::kOk` state.
@@ -456,9 +508,7 @@ IN_PROC_BROWSER_TEST_P(BoundSessionOAuthMultiloginPrototypeNewSessionTest,
   base::RunLoop run_loop;
   SetBoundSessionParamsUpdatedCallback(run_loop.QuitClosure());
 
-  // Enforce initial `/ListAccounts`.
-  signin::SetFreshnessOfAccountsInGaiaCookie(&identity_manager(),
-                                             /*accounts_are_fresh=*/false);
+  ASSERT_TRUE(StartReconciliation());
 
   run_loop.Run();
 
@@ -536,9 +586,7 @@ IN_PROC_BROWSER_TEST_P(BoundSessionOAuthMultiloginPrototypeNewSessionTest,
   base::RunLoop run_loop;
   SetBoundSessionParamsUpdatedCallback(run_loop.QuitClosure());
 
-  // Enforce initial `/ListAccounts`.
-  signin::SetFreshnessOfAccountsInGaiaCookie(&identity_manager(),
-                                             /*accounts_are_fresh=*/false);
+  ASSERT_TRUE(StartReconciliation());
 
   run_loop.Run();
 
@@ -630,12 +678,10 @@ IN_PROC_BROWSER_TEST_P(BoundSessionOAuthMultiloginPrototypeNewSessionTest,
   UpdateFakeGaiaConfigOnSetOnAccountsInCookieUpdated(config);
 
   TestAccountReconcilorObserver account_reconcilor_observer(
-      AccountReconcilorFactory::GetForProfile(browser()->GetProfile()),
+      &account_reconcilor(),
       /*wait_state=*/signin_metrics::AccountReconcilorState::kOk);
 
-  // Enforce initial `/ListAccounts`.
-  signin::SetFreshnessOfAccountsInGaiaCookie(&identity_manager(),
-                                             /*accounts_are_fresh=*/false);
+  ASSERT_TRUE(StartReconciliation());
 
   // Wait until the reconcilor reaches the
   // `signin_metrics::AccountReconcilorState::kOk` state.
@@ -693,25 +739,18 @@ IN_PROC_BROWSER_TEST_F(BoundSessionOAuthMultiloginSecondaryPartitionTest,
   const UnexportableSigningKeyId key_id = GenerateNewSigningKey();
   const std::vector<uint8_t> wrapped_key = GetWrappedKey(key_id);
 
-  // Setup FakeGaia to return the account in /ListAccounts.
-  // This prevents the AccountReconcilor (which runs automatically for the
-  // default partition) from seeing a cookie mismatch and triggering its own
-  // background multilogin calls. This allows us to strictly assert that only
-  // 2 multilogin calls happen for our manual flow on the secondary partition.
+  // `BoundSessionOAuthMultiloginBaseTest` keeps `AccountReconcilor` locked, so
+  // the default partition won't issue background multilogin calls. This allows
+  // strictly asserting that only 2 multilogin calls happen for our manual flow
+  // on the secondary partition.
   fake_gaia_mixin().SetupFakeGaiaForLoginWithDefaults();
   FakeGaia::Configuration config;
-  config.emails = {FakeGaiaMixin::kFakeUserEmail};
   config.spec_compliant_device_bound_session = true;
   config.session_sid_cookie = "fake_sid";
   config.session_lsid_cookie = "fake_lsid";
   config.session_1p_sidts_cookie = "fake_1p_sidts";
   config.session_3p_sidts_cookie = "fake_3p_sidts";
   fake_gaia().SetConfiguration(config);
-
-  // Create observer to wait for reconcilor to settle.
-  TestAccountReconcilorObserver reconcilor_observer(
-      AccountReconcilorFactory::GetForProfile(browser()->GetProfile()),
-      signin_metrics::AccountReconcilorState::kOk);
 
   signin::MakeAccountAvailable(
       &identity_manager(),
@@ -722,8 +761,6 @@ IN_PROC_BROWSER_TEST_F(BoundSessionOAuthMultiloginSecondaryPartitionTest,
           .WithRefreshTokenBindingInfo(signin::TokenBindingInfo(
               wrapped_key, /*mtls_token_binding=*/false))
           .Build(FakeGaiaMixin::kFakeUserEmail));
-
-  reconcilor_observer.WaitForStateChange();
 
   ASSERT_TRUE(
       identity_manager().HasPrimaryAccount(signin::ConsentLevel::kSignin));
@@ -879,12 +916,10 @@ IN_PROC_BROWSER_TEST_P(BoundSessionOAuthMultiloginPersistentErrorTest,
       &identity_manager());
 
   TestAccountReconcilorObserver account_reconcilor_observer(
-      AccountReconcilorFactory::GetForProfile(browser()->GetProfile()),
+      &account_reconcilor(),
       /*wait_state=*/signin_metrics::AccountReconcilorState::kOk);
 
-  // Enforce initial `/ListAccounts`.
-  signin::SetFreshnessOfAccountsInGaiaCookie(&identity_manager(),
-                                             /*accounts_are_fresh=*/false);
+  ASSERT_TRUE(StartReconciliation());
 
   // Wait until the reconcilor recovers and reaches the
   // `signin_metrics::AccountReconcilorState::kOk` state.
@@ -960,12 +995,10 @@ IN_PROC_BROWSER_TEST_P(BoundSessionOAuthMultiloginPersistentErrorTest,
   fake_gaia().SetConfiguration(config);
 
   TestAccountReconcilorObserver observer(
-      AccountReconcilorFactory::GetForProfile(browser()->GetProfile()),
+      &account_reconcilor(),
       /*wait_state=*/signin_metrics::AccountReconcilorState::kError);
 
-  // Enforce initial `/ListAccounts`.
-  signin::SetFreshnessOfAccountsInGaiaCookie(&identity_manager(),
-                                             /*accounts_are_fresh=*/false);
+  ASSERT_TRUE(StartReconciliation());
 
   // Wait until the reconcilor reaches the
   // `signin_metrics::AccountReconcilorState::kError` state (it can't recover
@@ -1076,9 +1109,7 @@ IN_PROC_BROWSER_TEST_F(BoundSessionOAuthMultiloginStandardTest,
       base::IgnoreArgs<const net::device_bound_sessions::SessionAccess&>(
           run_loop.QuitClosure()));
 
-  // Enforce initial `/ListAccounts`.
-  signin::SetFreshnessOfAccountsInGaiaCookie(&identity_manager(),
-                                             /*accounts_are_fresh=*/false);
+  ASSERT_TRUE(StartReconciliation());
 
   // Wait until the observer receives the notification about the new session.
   run_loop.Run();
@@ -1174,9 +1205,7 @@ IN_PROC_BROWSER_TEST_F(BoundSessionOAuthMultiloginStandardTest,
       base::IgnoreArgs<const net::device_bound_sessions::SessionAccess&>(
           run_loop.QuitClosure()));
 
-  // Enforce initial `/ListAccounts`.
-  signin::SetFreshnessOfAccountsInGaiaCookie(&identity_manager(),
-                                             /*accounts_are_fresh=*/false);
+  ASSERT_TRUE(StartReconciliation());
 
   // Wait until the observer receives the notification about the new session.
   run_loop.Run();
@@ -1321,12 +1350,10 @@ IN_PROC_BROWSER_TEST_F(BoundSessionOAuthMultiloginStandardTest,
       }));
 
   TestAccountReconcilorObserver account_reconcilor_observer(
-      AccountReconcilorFactory::GetForProfile(browser()->GetProfile()),
+      &account_reconcilor(),
       /*wait_state=*/signin_metrics::AccountReconcilorState::kOk);
 
-  // Enforce initial `/ListAccounts`.
-  signin::SetFreshnessOfAccountsInGaiaCookie(&identity_manager(),
-                                             /*accounts_are_fresh=*/false);
+  ASSERT_TRUE(StartReconciliation());
 
   // Wait until the reconcilor reaches the
   // `signin_metrics::AccountReconcilorState::kOk` state.
@@ -1429,9 +1456,7 @@ IN_PROC_BROWSER_TEST_F(BoundSessionOAuthMultiloginStandardTest,
         }
       }));
 
-  // Enforce initial `/ListAccounts`.
-  signin::SetFreshnessOfAccountsInGaiaCookie(&identity_manager(),
-                                             /*accounts_are_fresh=*/false);
+  ASSERT_TRUE(StartReconciliation());
 
   // Wait until the observer receives the notification about the new session.
   run_loop.Run();
@@ -1534,9 +1559,7 @@ IN_PROC_BROWSER_TEST_F(
   base::RunLoop run_loop;
   SetBoundSessionParamsUpdatedCallback(run_loop.QuitClosure());
 
-  // Enforce initial `/ListAccounts`.
-  signin::SetFreshnessOfAccountsInGaiaCookie(&identity_manager(),
-                                             /*accounts_are_fresh=*/false);
+  ASSERT_TRUE(StartReconciliation());
 
   run_loop.Run();
 
