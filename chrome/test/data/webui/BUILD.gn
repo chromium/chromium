@@ -193,6 +193,7 @@ source_set("browser_tests") {
       "//chrome/browser/subscription_eligibility",
       "//chrome/browser/ui/tabs/organizer",
       "//chrome/browser/ui/webui/settings",
+      "//chrome/browser/ui/webui/settings/search",
       "//third_party/blink/public:buildflags",
     ]
 

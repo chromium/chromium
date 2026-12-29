@@ -207,7 +207,6 @@ export function getHtml(this: SettingsSecurityPageElement) {
   ` : ''}
 </if>
   <cr-link-row id="javascriptOptimizerSettingLink" class="hr"
-      data-setting-id="${SettingId.kSiteSettingsJavascriptOptimizer}"
       @click="${this.onJavascriptOptimizerSettingsClick_}"
       label="$i18n{securityJavascriptOptimizerLinkTitle}"
       sub-label="${this.javascriptOptimizerSubLabel_}"

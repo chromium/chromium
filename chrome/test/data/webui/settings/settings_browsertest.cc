@@ -2,7 +2,13 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include <string>
+
+#include "base/command_line.h"
+#include "base/json/json_writer.h"
+#include "base/strings/strcat.h"
 #include "base/test/scoped_feature_list.h"
+#include "base/values.h"
 #include "build/branding_buildflags.h"
 #include "build/build_config.h"
 #include "build/config/coverage/buildflags.h"
@@ -15,12 +21,17 @@
 #include "chrome/browser/glic/public/glic_keyed_service.h"
 #include "chrome/browser/glic/test_support/glic_test_environment.h"
 #include "chrome/browser/glic/test_support/glic_test_util.h"
+#include "chrome/browser/performance_manager/public/user_tuning/battery_saver_mode_manager.h"
 #include "chrome/browser/policy/profile_policy_connector.h"
 #include "chrome/browser/preloading/preloading_features.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/signin/identity_manager_factory.h"
 #include "chrome/browser/subscription_eligibility/subscription_eligibility_service_factory.h"
 #include "chrome/browser/ui/ui_features.h"
+#include "chrome/browser/ui/webui/settings/search/settings_search_item.h"
+#include "chrome/browser/ui/webui/settings/search/settings_search_registry.h"
+#include "chrome/browser/ui/webui/settings/search/settings_section.h"
+#include "chrome/browser/ui/webui/settings/search/settings_sections.h"
 #include "chrome/common/chrome_features.h"
 #include "chrome/common/chrome_switches.h"
 #include "chrome/common/webui_url_constants.h"
@@ -1843,6 +1854,52 @@ IN_PROC_BROWSER_TEST_F(SettingsSafetyHubTest, UnusedSitePermissionsModule) {
 
 IN_PROC_BROWSER_TEST_F(SettingsSafetyHubTest, SafetyHubExtensions) {
   RunTest("settings/safety_hub_extensions_module_test.js", "mocha.run()");
+}
+
+// Inherits directly from WebUIMochaBrowserTest (not SettingsBrowserTest) to
+// avoid GlicTestEnvironment and feature overrides, keeping default profile
+// state aside from the Settings Refresh/Search 2026 flags.
+class SettingsSearchDomCoverageTest : public WebUIMochaBrowserTest {
+ protected:
+  SettingsSearchDomCoverageTest() {
+    set_test_loader_host(chrome::kChromeUISettingsHost);
+  }
+
+  void SetUpCommandLine(base::CommandLine* command_line) override {
+    WebUIMochaBrowserTest::SetUpCommandLine(command_line);
+    // Forces DeviceHasBattery() to true synchronously so PerformanceSection
+    // and <settings-battery-page> agree without async battery-sampling races.
+    command_line->AppendSwitch(
+        performance_manager::user_tuning::BatterySaverModeManager::
+            kForceDeviceHasBatterySwitch);
+  }
+
+  std::string GetRegisteredSettingIdsJson() {
+    settings_search::SettingsSearchRegistry registry;
+    auto sections =
+        settings_search::CreateSettingsSections(&registry, GetProfile());
+
+    base::DictValue by_route;
+    for (const settings_search::SettingsSearchItem* item :
+         registry.GetItems()) {
+      by_route.EnsureList(item->route_path())
+          ->Append(static_cast<int>(item->id()));
+    }
+    return base::WriteJson(by_route).value();
+  }
+
+ private:
+  base::test::ScopedFeatureList scoped_feature_list_{
+      {features::kSettingsRefresh2026, features::kSettingsSearch2026},
+      {}};
+};
+
+// Verifies bidirectional alignment between C++ SettingsSearchRegistry items and
+// visible [data-setting-id] elements in chrome://settings DOM.
+IN_PROC_BROWSER_TEST_F(SettingsSearchDomCoverageTest, All) {
+  RunTest("settings/settings_search_dom_coverage_test.js",
+          base::StrCat({"setRegisteredSettingIds(",
+                        GetRegisteredSettingIdsJson(), "); mocha.run();"}));
 }
 
 using SettingsSecurityPageTest = SettingsBrowserTest;
