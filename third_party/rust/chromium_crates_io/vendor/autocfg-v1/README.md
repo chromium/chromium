@@ -43,6 +43,10 @@ should only be used when the compiler supports it.
 
 ## Release Notes
 
+- 1.5.2 (2026-12-13)
+
+  - Fix the `rustflags` test for Cargo 1.100's new build layout.
+
 - 1.5.1 (2026-05-22)
 
   - Refactor the `test_wrappers` test without any shell script.
