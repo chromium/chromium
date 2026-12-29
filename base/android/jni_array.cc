@@ -87,13 +87,6 @@ jni_zero::ScopedJavaLocalRef<JArray<jobject>> ToJavaArrayOfObjects(
                                                                          v);
 }
 
-jni_zero::ScopedJavaLocalRef<JArray<jobject>> ToTypedJavaArrayOfObjects(
-    JNIEnv* env,
-    base::span<const jni_zero::ScopedJavaLocalRef<jobject>> v,
-    jclass type) {
-  return jni_zero::NewArray<jobject>(env, v, type);
-}
-
 jni_zero::ScopedJavaLocalRef<JArray<JArray<int8_t>>> ToJavaArrayOfByteArray(
     JNIEnv* env,
     base::span<const std::string> v) {

@@ -76,12 +76,6 @@ BASE_EXPORT jni_zero::ScopedJavaLocalRef<JArray<jobject>> ToJavaArrayOfObjects(
     JNIEnv* env,
     span<const jni_zero::ScopedJavaLocalRef<jobject>> v);
 
-// Returns a new Type[] with the content of |v|.
-BASE_EXPORT jni_zero::ScopedJavaLocalRef<JArray<jobject>>
-ToTypedJavaArrayOfObjects(JNIEnv* env,
-                          span<const jni_zero::ScopedJavaLocalRef<jobject>> v,
-                          jclass type);
-
 // Returns a array of Java byte array converted from |v|.
 BASE_EXPORT jni_zero::ScopedJavaLocalRef<JArray<JArray<int8_t>>>
 ToJavaArrayOfByteArray(JNIEnv* env, span<const std::string> v);
