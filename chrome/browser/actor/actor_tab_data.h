@@ -9,6 +9,7 @@
 #include <optional>
 #include <string>
 
+#include "base/supports_user_data.h"
 #include "components/actor/core/actor_surface_handle.h"
 #include "components/optimization_guide/content/browser/page_content_proto_provider.h"
 #include "components/optimization_guide/proto/features/actions_data.pb.h"
@@ -24,15 +25,16 @@ class DomNodeGeometry;
 }
 
 // Represents data that the actor service stores for an ActorSurface (tab or
-// headless surface). Owned by the surface, so it is kept intact when the
-// surface is promoted to a tab or demoted back to headless.
-class ActorTabData {
+// headless surface). Attached to the surface as user data, created on first
+// use, so it is kept intact when the surface is promoted to a tab or demoted
+// back to headless.
+class ActorTabData : public base::SupportsUserData::Data {
  public:
   ActorTabData();
-  ~ActorTabData();
+  ~ActorTabData() override;
 
-  // Returns the data of the surface identified by `actor_surface_handle`, or
-  // nullptr if that surface no longer exists.
+  // Returns the data of the surface identified by `actor_surface_handle`,
+  // creating it if needed, or nullptr if that surface no longer exists.
   static ActorTabData* From(ActorSurfaceHandle actor_surface_handle);
 
   // Stores `result`'s page content, along with the internal IDs of the script

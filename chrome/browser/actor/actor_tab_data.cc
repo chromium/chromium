@@ -5,6 +5,7 @@
 #include "chrome/browser/actor/actor_tab_data.h"
 
 #include <algorithm>
+#include <memory>
 #include <optional>
 #include <utility>
 
@@ -19,6 +20,8 @@
 namespace actor {
 
 namespace {
+
+const void* const kActorTabDataKey = &kActorTabDataKey;
 
 double ShouldRecordApcComparison() {
   if (!base::FeatureList::IsEnabled(features::kGlicActorApcComparison)) {
@@ -39,7 +42,17 @@ ActorTabData::~ActorTabData() = default;
 // static
 ActorTabData* ActorTabData::From(ActorSurfaceHandle actor_surface_handle) {
   ActorSurface* actor_surface = actor_surface_handle.Get();
-  return actor_surface ? actor_surface->GetActorTabData() : nullptr;
+  if (!actor_surface) {
+    return nullptr;
+  }
+  auto* data =
+      static_cast<ActorTabData*>(actor_surface->GetUserData(kActorTabDataKey));
+  if (!data) {
+    auto new_data = std::make_unique<ActorTabData>();
+    data = new_data.get();
+    actor_surface->SetUserData(kActorTabDataKey, std::move(new_data));
+  }
+  return data;
 }
 
 void ActorTabData::DidObserveContent(

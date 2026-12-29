@@ -21,7 +21,7 @@ class WebContents;
 
 namespace actor {
 
-class ActorSurfaceRegistry;
+class ChromeActorSurfaceRegistryDelegate;
 class HeadlessPageHost;
 
 // Central class responsible for creating and owning headless WebContents, i.e.
@@ -42,16 +42,17 @@ class HeadlessWebContentsManager : public content::WebContentsDelegate {
   static constexpr gfx::Size kViewportSize = {1280, 800};
 
   // Creates a headless WebContents owned by this manager. Only the registry
-  // calls this, so every headless page has a surface and can be destroyed
-  // through Destroy(). The returned pointer stays valid until Destroy() or
-  // TakeContents() is called for it.
-  content::WebContents* Create(base::PassKey<ActorSurfaceRegistry>);
+  // calls this, through its delegate, so every headless page has a surface and
+  // can be destroyed through Destroy(). The returned pointer stays valid until
+  // Destroy() or TakeContents() is called for it.
+  content::WebContents* Create(
+      base::PassKey<ChromeActorSurfaceRegistryDelegate>);
 
   // Destroys `contents`, which must be owned by this manager. Only the registry
-  // calls this, after it has dropped the surface backed by `contents`, so a
-  // surface never outlives its page.
+  // calls this, through its delegate, after it has dropped the surface backed
+  // by `contents`, so a surface never outlives its page.
   void Destroy(content::WebContents* contents,
-               base::PassKey<ActorSurfaceRegistry>);
+               base::PassKey<ChromeActorSurfaceRegistryDelegate>);
 
   // Hands ownership of `contents` to the caller without destroying it, e.g. to
   // insert it into a tab. This manager stops being its delegate. `contents`

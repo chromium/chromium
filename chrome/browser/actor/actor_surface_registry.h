@@ -25,7 +25,6 @@ namespace actor {
 
 class ActorKeyedService;
 class ActorSurfaceImpl;
-class HeadlessWebContentsManager;
 
 // Owns every ActorSurface for a profile, both tab-backed and headless.
 //
@@ -37,6 +36,26 @@ class HeadlessWebContentsManager;
 // chrome/browser/actor/README.md.
 class ActorSurfaceRegistry {
  public:
+  // Embedder hooks for what the registry can't do in //components: profile
+  // checks, and creating and destroying the pages behind headless surfaces.
+  class Delegate {
+   public:
+    virtual ~Delegate() = default;
+
+    // Whether `tab` belongs to the profile this registry serves.
+    virtual bool IsTabInProfile(const tabs::TabInterface& tab) const = 0;
+
+    // Creates a headless WebContents for a new headless surface, with the
+    // embedder's helpers (e.g. autofill, password manager) attached before its
+    // first navigation. The returned pointer stays valid until
+    // DestroyHeadlessWebContents() is called for it.
+    virtual content::WebContents* CreateHeadlessWebContents() = 0;
+
+    // Destroys `contents`, which was returned by CreateHeadlessWebContents().
+    // The registry has already dropped the surface backed by `contents`.
+    virtual void DestroyHeadlessWebContents(content::WebContents* contents) = 0;
+  };
+
   class Observer : public base::CheckedObserver {
    public:
     // Called right after the registry removes a tab or headless surface, so
@@ -51,8 +70,8 @@ class ActorSurfaceRegistry {
         ActorSurfaceHandle actor_surface_handle) {}
   };
 
-  // `headless_manager` must outlive this registry.
-  explicit ActorSurfaceRegistry(HeadlessWebContentsManager* headless_manager);
+  // `delegate` must be non-null.
+  explicit ActorSurfaceRegistry(std::unique_ptr<Delegate> delegate);
   ActorSurfaceRegistry(const ActorSurfaceRegistry&) = delete;
   ActorSurfaceRegistry& operator=(const ActorSurfaceRegistry&) = delete;
   ~ActorSurfaceRegistry();
@@ -71,18 +90,16 @@ class ActorSurfaceRegistry {
   void OnTabCreated(tabs::TabInterface& tab);
   void OnTabWillBeDestroyed(tabs::TabHandle tab);
 
-  // Creates a headless WebContents owned by the headless manager and returns
-  // its surface. Features use ActorKeyedService::CreateHeadlessActorSurface().
+  // Creates a headless WebContents through the delegate and returns its
+  // surface. Features use ActorKeyedService::CreateHeadlessActorSurface().
   ActorSurface* CreateHeadlessActorSurface(base::PassKey<ActorKeyedService>);
 
   // Reconciles registry state when a surface's backing changes; the surface
-  // keeps its ActorSurfaceHandle. Promotion and demotion move the same
-  // WebContents in and out of a tab, so the new backing is derived from the
-  // surface itself.
+  // keeps its ActorSurfaceHandle. Demotion moves the same WebContents out of a
+  // tab, so the new backing is derived from the surface itself. Promotion is
+  // handled by OnTabCreated().
   //
-  // Both must be called while the tab exists: after the WebContents is inserted
-  // into a tab, and before the tab is destroyed.
-  void OnSurfacePromoted(ActorSurfaceHandle actor_surface_handle);
+  // Must be called while the tab exists, before the tab is destroyed.
   void OnSurfaceWillBeDemoted(ActorSurfaceHandle actor_surface_handle);
 
   // Called to destroy the headless surface represented by
@@ -92,8 +109,13 @@ class ActorSurfaceRegistry {
   void DestroyHeadlessActorSurface(ActorSurfaceHandle actor_surface_handle,
                                    base::PassKey<ActorKeyedService>);
 
-  // Lets tests call the HeadlessWebContentsManager methods reserved for this
-  // class.
+  // Same as the above, for tests that can't get a
+  // base::PassKey<ActorKeyedService>, e.g. in //components.
+  ActorSurface* CreateHeadlessActorSurfaceForTesting();
+  void DestroyHeadlessActorSurfaceForTesting(
+      ActorSurfaceHandle actor_surface_handle);
+
+  // Lets tests create headless ActorSurfaceImpls directly.
   static base::PassKey<ActorSurfaceRegistry> GetPassKeyForTesting() {
     return base::PassKey<ActorSurfaceRegistry>();
   }
@@ -105,8 +127,12 @@ class ActorSurfaceRegistry {
  private:
   ActorSurfaceImpl* GetImpl(ActorSurfaceHandle actor_surface_handle) const;
 
+  ActorSurface* CreateHeadlessActorSurfaceInternal();
+  void DestroyHeadlessActorSurfaceInternal(
+      ActorSurfaceHandle actor_surface_handle);
+
   // Creates and destroys the WebContents backing headless surfaces.
-  const raw_ptr<HeadlessWebContentsManager> headless_manager_;
+  const std::unique_ptr<Delegate> delegate_;
 
   // All surfaces owned by this profile's registry, keyed by handle.
   std::map<ActorSurfaceHandle, std::unique_ptr<ActorSurfaceImpl>>

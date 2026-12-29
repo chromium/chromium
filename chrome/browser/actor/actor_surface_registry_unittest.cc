@@ -4,26 +4,22 @@
 
 #include "chrome/browser/actor/actor_surface_registry.h"
 
+#include <algorithm>
 #include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
+#include "base/containers/flat_set.h"
+#include "base/memory/raw_ptr.h"
 #include "base/run_loop.h"
 #include "base/scoped_observation.h"
+#include "base/supports_user_data.h"
 #include "base/test/scoped_feature_list.h"
-#include "base/types/pass_key.h"
 #include "build/build_config.h"
-#include "chrome/browser/actor/actor_keyed_service.h"
-#include "chrome/browser/actor/actor_metrics.h"
-#include "chrome/browser/actor/actor_tab_data.h"
-#include "chrome/browser/actor/headless_web_contents_manager.h"
-#include "chrome/browser/password_manager/chrome_password_manager_client.h"
 #include "chrome/test/base/testing_profile.h"
 #include "components/actor/core/actor_features.h"
 #include "components/actor/core/actor_surface.h"
-#include "components/autofill/content/browser/content_autofill_client.h"
-#include "components/optimization_guide/proto/features/common_quality_data.pb.h"
-#include "components/password_manager/content/browser/content_password_manager_driver_factory.h"
 #include "components/tabs/public/mock_tab_interface.h"
 #include "components/tabs/public/tab_interface.h"
 #include "content/public/browser/web_contents.h"
@@ -40,9 +36,44 @@ namespace {
 using ::testing::ElementsAre;
 using ::testing::Return;
 
-base::PassKey<ActorKeyedService> TestPassKey() {
-  return ActorKeyedService::GetPassKeyForTesting();
-}
+// Stands in for the embedder. Tabs are in the registry's profile unless marked
+// otherwise. Headless pages are test WebContents owned by this delegate.
+class FakeDelegate : public ActorSurfaceRegistry::Delegate {
+ public:
+  explicit FakeDelegate(content::BrowserContext* browser_context)
+      : browser_context_(browser_context) {}
+  ~FakeDelegate() override = default;
+
+  void SetTabInOtherProfile(tabs::TabHandle tab) {
+    other_profile_tabs_.insert(tab);
+  }
+
+  // ActorSurfaceRegistry::Delegate:
+  bool IsTabInProfile(const tabs::TabInterface& tab) const override {
+    return !other_profile_tabs_.contains(tab.GetHandle());
+  }
+  content::WebContents* CreateHeadlessWebContents() override {
+    pages_.push_back(content::WebContentsTester::CreateTestWebContents(
+        browser_context_, nullptr));
+    return pages_.back().get();
+  }
+  void DestroyHeadlessWebContents(content::WebContents* contents) override {
+    auto it = std::ranges::find(pages_, contents,
+                                &std::unique_ptr<content::WebContents>::get);
+    CHECK(it != pages_.end());
+    pages_.erase(it);
+  }
+
+  bool OwnsPage(const content::WebContents* contents) const {
+    return std::ranges::contains(pages_, contents,
+                                 &std::unique_ptr<content::WebContents>::get);
+  }
+
+ private:
+  base::flat_set<tabs::TabHandle> other_profile_tabs_;
+  raw_ptr<content::BrowserContext> browser_context_;
+  std::vector<std::unique_ptr<content::WebContents>> pages_;
+};
 
 // Records destroyed surfaces and checks each handle is already null.
 class DestroyedSurfaceRecorder : public ActorSurfaceRegistry::Observer {
@@ -57,10 +88,18 @@ class DestroyedSurfaceRecorder : public ActorSurfaceRegistry::Observer {
   std::vector<ActorSurfaceHandle> destroyed;
 };
 
-void ObserveContentWithTitle(ActorTabData& tab_data, const std::string& title) {
-  optimization_guide::proto::AnnotatedPageContent content;
-  content.mutable_main_frame_data()->set_title(title);
-  tab_data.DidObserveContent(content, ApcSource::kActor);
+const void* const kTestUserDataKey = &kTestUserDataKey;
+
+// Stands in for embedder per-surface data, e.g. Chrome's ActorTabData.
+struct TestUserData : public base::SupportsUserData::Data {
+  explicit TestUserData(std::string value) : value(std::move(value)) {}
+  std::string value;
+};
+
+std::string GetTestUserData(ActorSurface& surface) {
+  auto* data =
+      static_cast<TestUserData*>(surface.GetUserData(kTestUserDataKey));
+  return data ? data->value : std::string();
 }
 
 class ActorSurfaceRegistryTest : public testing::Test {
@@ -68,8 +107,9 @@ class ActorSurfaceRegistryTest : public testing::Test {
   void SetUp() override {
     web_contents1_ =
         content::WebContentsTester::CreateTestWebContents(&profile_, nullptr);
-    headless_manager_ = std::make_unique<HeadlessWebContentsManager>(&profile_);
-    registry_ = std::make_unique<ActorSurfaceRegistry>(headless_manager_.get());
+    auto delegate = std::make_unique<FakeDelegate>(&profile_);
+    delegate_ = delegate.get();
+    registry_ = std::make_unique<ActorSurfaceRegistry>(std::move(delegate));
     ON_CALL(mock_tab1_, GetContents())
         .WillByDefault(Return(web_contents1_.get()));
     ON_CALL(mock_tab2_, GetContents())
@@ -77,8 +117,8 @@ class ActorSurfaceRegistryTest : public testing::Test {
   }
 
   void TearDown() override {
+    delegate_ = nullptr;
     registry_.reset();
-    headless_manager_.reset();
     web_contents1_.reset();
   }
 
@@ -89,46 +129,31 @@ class ActorSurfaceRegistryTest : public testing::Test {
   content::RenderViewHostTestEnabler rvh_test_enabler_;
   TestingProfile profile_;
   std::unique_ptr<content::WebContents> web_contents1_;
-  std::unique_ptr<HeadlessWebContentsManager> headless_manager_;
+  // Owned by `registry_`.
+  raw_ptr<FakeDelegate> delegate_ = nullptr;
   std::unique_ptr<ActorSurfaceRegistry> registry_;
   tabs::MockTabInterface mock_tab1_;
   tabs::MockTabInterface mock_tab2_;
 };
 
 TEST_F(ActorSurfaceRegistryTest,
-       CreateHeadlessActorSurfaceUsesManagerOwnedContents) {
-  ActorSurface* surface = registry_->CreateHeadlessActorSurface(TestPassKey());
+       CreateHeadlessActorSurfaceUsesDelegateContents) {
+  ActorSurface* surface = registry_->CreateHeadlessActorSurfaceForTesting();
   ASSERT_TRUE(surface);
   EXPECT_FALSE(surface->IsTab());
   EXPECT_EQ(surface->GetHandle().Get(), surface);
-  EXPECT_EQ(surface->GetWebContents()->GetDelegate(), headless_manager_.get());
+  EXPECT_TRUE(delegate_->OwnsPage(surface->GetWebContents()));
   EXPECT_EQ(registry_->GetForHeadless(surface->GetWebContents()), surface);
   EXPECT_EQ(registry_->GetForTab(tab_handle()), nullptr);
   EXPECT_EQ(registry_->size(), 1u);
 }
 
-// Actor tools such as ChangePasswordTool, AttemptLoginTool and
-// AttemptFormFillingTool need the autofill and password manager clients. A tab
-// gets them from TabFeatures; a headless page gets them from the registry.
-TEST_F(ActorSurfaceRegistryTest,
-       CreateHeadlessActorSurfaceAttachesToolHelpers) {
-  ActorSurface* surface = registry_->CreateHeadlessActorSurface(TestPassKey());
-  ASSERT_TRUE(surface);
-  content::WebContents* contents = surface->GetWebContents();
-
-  EXPECT_TRUE(autofill::ContentAutofillClient::FromWebContents(contents));
-  EXPECT_TRUE(ChromePasswordManagerClient::FromWebContents(contents));
-  EXPECT_TRUE(
-      password_manager::ContentPasswordManagerDriverFactory::FromWebContents(
-          contents));
-}
-
 TEST_F(ActorSurfaceRegistryTest, DestroyHeadlessSurfaceDestroysContents) {
-  ActorSurface* surface = registry_->CreateHeadlessActorSurface(TestPassKey());
+  ActorSurface* surface = registry_->CreateHeadlessActorSurfaceForTesting();
   const ActorSurfaceHandle actor_surface_handle = surface->GetHandle();
   content::WebContentsDestroyedWatcher watcher(surface->GetWebContents());
 
-  registry_->DestroyHeadlessActorSurface(actor_surface_handle, TestPassKey());
+  registry_->DestroyHeadlessActorSurfaceForTesting(actor_surface_handle);
 
   EXPECT_EQ(actor_surface_handle.Get(), nullptr);
   EXPECT_EQ(registry_->Get(actor_surface_handle), nullptr);
@@ -136,37 +161,18 @@ TEST_F(ActorSurfaceRegistryTest, DestroyHeadlessSurfaceDestroysContents) {
   EXPECT_TRUE(watcher.IsDestroyed());
 
   // Destroying it again is a no-op.
-  registry_->DestroyHeadlessActorSurface(actor_surface_handle, TestPassKey());
-}
-
-// A headless page can't close itself: its surface and WebContents stay until
-// DestroyHeadlessActorSurface().
-TEST_F(ActorSurfaceRegistryTest, HeadlessPageClosingItselfKeepsSurface) {
-  ActorSurface* surface = registry_->CreateHeadlessActorSurface(TestPassKey());
-  const ActorSurfaceHandle actor_surface_handle = surface->GetHandle();
-  content::WebContents* contents = surface->GetWebContents();
-  content::WebContentsDestroyedWatcher watcher(contents);
-
-  // The page closing itself, e.g. through window.close().
-  contents->Close();
-
-  EXPECT_FALSE(watcher.IsDestroyed());
-  EXPECT_EQ(registry_->Get(actor_surface_handle), surface);
-  EXPECT_EQ(surface->GetWebContents(), contents);
-
-  registry_->DestroyHeadlessActorSurface(actor_surface_handle, TestPassKey());
-  EXPECT_TRUE(watcher.IsDestroyed());
+  registry_->DestroyHeadlessActorSurfaceForTesting(actor_surface_handle);
 }
 
 TEST_F(ActorSurfaceRegistryTest, PromotionKeepsHandleAndRetargetsLookups) {
-  ActorSurface* surface = registry_->CreateHeadlessActorSurface(TestPassKey());
+  ActorSurface* surface = registry_->CreateHeadlessActorSurfaceForTesting();
   content::WebContents* contents = surface->GetWebContents();
   const ActorSurfaceHandle actor_surface_handle = surface->GetHandle();
 
   // Promotion parents the same WebContents into a tab.
   ON_CALL(mock_tab1_, GetContents()).WillByDefault(Return(contents));
   tabs::TabLookupFromWebContents::CreateForWebContents(contents, &mock_tab1_);
-  registry_->OnSurfacePromoted(actor_surface_handle);
+  registry_->OnTabCreated(mock_tab1_);
 
   EXPECT_EQ(surface->GetHandle(), actor_surface_handle);
   EXPECT_EQ(actor_surface_handle.Get(), surface);
@@ -180,24 +186,20 @@ TEST_F(ActorSurfaceRegistryTest, PromotionKeepsHandleAndRetargetsLookups) {
   EXPECT_EQ(registry_->GetForHeadless(contents), nullptr);
 }
 
-// The last observation is kept across promotion: it is the same WebContents,
-// so it still describes the page the model last saw.
-TEST_F(ActorSurfaceRegistryTest, PromotionKeepsActorTabData) {
-  ActorSurface* surface = registry_->CreateHeadlessActorSurface(TestPassKey());
+// Embedder data is kept across promotion: it is the same WebContents, so e.g.
+// Chrome's last observation still describes the page the model last saw.
+TEST_F(ActorSurfaceRegistryTest, PromotionKeepsUserData) {
+  ActorSurface* surface = registry_->CreateHeadlessActorSurfaceForTesting();
   content::WebContents* contents = surface->GetWebContents();
-  ActorTabData* tab_data = surface->GetActorTabData();
-  ObserveContentWithTitle(*tab_data, "headless");
+  surface->SetUserData(kTestUserDataKey,
+                       std::make_unique<TestUserData>("headless"));
 
   ON_CALL(mock_tab1_, GetContents()).WillByDefault(Return(contents));
   tabs::TabLookupFromWebContents::CreateForWebContents(contents, &mock_tab1_);
-  registry_->OnSurfacePromoted(surface->GetHandle());
+  registry_->OnTabCreated(mock_tab1_);
 
   ASSERT_TRUE(surface->IsTab());
-  EXPECT_EQ(surface->GetActorTabData(), tab_data);
-  const optimization_guide::proto::AnnotatedPageContent* observed =
-      surface->GetActorTabData()->GetLastObservedPageContent();
-  ASSERT_TRUE(observed);
-  EXPECT_EQ(observed->main_frame_data().title(), "headless");
+  EXPECT_EQ(GetTestUserData(*surface), "headless");
 }
 
 TEST_F(ActorSurfaceRegistryTest, DemotionKeepsHandleAndRetargetsLookups) {
@@ -217,21 +219,16 @@ TEST_F(ActorSurfaceRegistryTest, DemotionKeepsHandleAndRetargetsLookups) {
   EXPECT_EQ(registry_->GetForTab(tab_handle()), nullptr);
 }
 
-TEST_F(ActorSurfaceRegistryTest, DemotionKeepsActorTabData) {
+TEST_F(ActorSurfaceRegistryTest, DemotionKeepsUserData) {
   registry_->OnTabCreated(mock_tab1_);
   ActorSurface* surface = registry_->GetForTab(tab_handle());
   ASSERT_TRUE(surface);
-  ActorTabData* tab_data = surface->GetActorTabData();
-  ObserveContentWithTitle(*tab_data, "tab");
+  surface->SetUserData(kTestUserDataKey, std::make_unique<TestUserData>("tab"));
 
   registry_->OnSurfaceWillBeDemoted(surface->GetHandle());
 
   ASSERT_FALSE(surface->IsTab());
-  EXPECT_EQ(surface->GetActorTabData(), tab_data);
-  const optimization_guide::proto::AnnotatedPageContent* observed =
-      surface->GetActorTabData()->GetLastObservedPageContent();
-  ASSERT_TRUE(observed);
-  EXPECT_EQ(observed->main_frame_data().title(), "tab");
+  EXPECT_EQ(GetTestUserData(*surface), "tab");
 }
 
 TEST_F(ActorSurfaceRegistryTest, TabSurfaceHandleIsTabHandleValue) {
@@ -252,9 +249,9 @@ TEST_F(ActorSurfaceRegistryTest, TabSurfaceHandleIsTabHandleValue) {
 TEST_F(ActorSurfaceRegistryTest, HeadlessHandlesAreNegativeAndDistinct) {
   base::test::ScopedFeatureList feature_list(kUseTabHandleAsSurfaceHandle);
   const ActorSurfaceHandle first =
-      registry_->CreateHeadlessActorSurface(TestPassKey())->GetHandle();
+      registry_->CreateHeadlessActorSurfaceForTesting()->GetHandle();
   const ActorSurfaceHandle second =
-      registry_->CreateHeadlessActorSurface(TestPassKey())->GetHandle();
+      registry_->CreateHeadlessActorSurfaceForTesting()->GetHandle();
 
   EXPECT_LT(first.raw_value(), 0);
   EXPECT_EQ(second.raw_value(), first.raw_value() - 1);
@@ -268,7 +265,7 @@ TEST_F(ActorSurfaceRegistryTest, IndependentHandlesShareOneCounter) {
   const ActorSurfaceHandle first =
       registry_->GetForTab(tab_handle())->GetHandle();
   const ActorSurfaceHandle second =
-      registry_->CreateHeadlessActorSurface(TestPassKey())->GetHandle();
+      registry_->CreateHeadlessActorSurfaceForTesting()->GetHandle();
 
   EXPECT_GT(first.raw_value(), 0);
   EXPECT_EQ(second.raw_value(), first.raw_value() + 1);
@@ -276,13 +273,12 @@ TEST_F(ActorSurfaceRegistryTest, IndependentHandlesShareOneCounter) {
 
 TEST_F(ActorSurfaceRegistryTest,
        CrossProfileHandleGetIsGlobalAndRegistryGetIsProfileScoped) {
-  TestingProfile other_profile;
-  HeadlessWebContentsManager other_headless_manager(&other_profile);
-  ActorSurfaceRegistry other_registry(&other_headless_manager);
+  ActorSurfaceRegistry other_registry(
+      std::make_unique<FakeDelegate>(&profile_));
 
-  ActorSurface* surface1 = registry_->CreateHeadlessActorSurface(TestPassKey());
+  ActorSurface* surface1 = registry_->CreateHeadlessActorSurfaceForTesting();
   ActorSurface* surface2 =
-      other_registry.CreateHeadlessActorSurface(TestPassKey());
+      other_registry.CreateHeadlessActorSurfaceForTesting();
   ASSERT_TRUE(surface1);
   ASSERT_TRUE(surface2);
 
@@ -316,12 +312,8 @@ TEST_F(ActorSurfaceRegistryTest, OnTabCreatedIsIdempotent) {
 }
 
 TEST_F(ActorSurfaceRegistryTest, OnTabCreatedForCrossProfileTabDoesNothing) {
-  TestingProfile other_profile;
-  std::unique_ptr<content::WebContents> other_contents =
-      content::WebContentsTester::CreateTestWebContents(&other_profile,
-                                                        nullptr);
   tabs::MockTabInterface other_tab;
-  ON_CALL(other_tab, GetContents()).WillByDefault(Return(other_contents.get()));
+  delegate_->SetTabInOtherProfile(other_tab.GetHandle());
 
   registry_->OnTabCreated(other_tab);
   EXPECT_EQ(registry_->GetForTab(other_tab.GetHandle()), nullptr);
@@ -329,7 +321,7 @@ TEST_F(ActorSurfaceRegistryTest, OnTabCreatedForCrossProfileTabDoesNothing) {
 }
 
 TEST_F(ActorSurfaceRegistryTest, OnTabCreatedPromotesExistingHeadlessSurface) {
-  ActorSurface* surface = registry_->CreateHeadlessActorSurface(TestPassKey());
+  ActorSurface* surface = registry_->CreateHeadlessActorSurfaceForTesting();
   content::WebContents* contents = surface->GetWebContents();
   const ActorSurfaceHandle actor_surface_handle = surface->GetHandle();
 
@@ -344,11 +336,6 @@ TEST_F(ActorSurfaceRegistryTest, OnTabCreatedPromotesExistingHeadlessSurface) {
   EXPECT_EQ(surface->GetTabHandle(), tab_handle());
   EXPECT_EQ(registry_->GetForTab(tab_handle()), surface);
   EXPECT_EQ(registry_->GetForHeadless(contents), nullptr);
-  EXPECT_EQ(registry_->size(), 1u);
-
-  // Subsequent OnSurfacePromoted() call is a safe no-op.
-  registry_->OnSurfacePromoted(actor_surface_handle);
-  EXPECT_EQ(registry_->GetForTab(tab_handle()), surface);
   EXPECT_EQ(registry_->size(), 1u);
 }
 
@@ -411,15 +398,15 @@ TEST_F(ActorSurfaceRegistryTest, NotifiesObserversWhenTabSurfaceIsDestroyed) {
 TEST_F(ActorSurfaceRegistryTest,
        NotifiesObserversWhenHeadlessSurfaceIsDestroyed) {
   const ActorSurfaceHandle actor_surface_handle =
-      registry_->CreateHeadlessActorSurface(TestPassKey())->GetHandle();
+      registry_->CreateHeadlessActorSurfaceForTesting()->GetHandle();
   DestroyedSurfaceRecorder recorder;
   base::ScopedObservation<ActorSurfaceRegistry, ActorSurfaceRegistry::Observer>
       observation(&recorder);
   observation.Observe(registry_.get());
 
-  registry_->DestroyHeadlessActorSurface(actor_surface_handle, TestPassKey());
+  registry_->DestroyHeadlessActorSurfaceForTesting(actor_surface_handle);
   // Destroying it again is a no-op.
-  registry_->DestroyHeadlessActorSurface(actor_surface_handle, TestPassKey());
+  registry_->DestroyHeadlessActorSurfaceForTesting(actor_surface_handle);
 
   EXPECT_THAT(recorder.destroyed, ElementsAre(actor_surface_handle));
 }
@@ -451,7 +438,7 @@ TEST_F(ActorSurfaceRegistryTest, MAYBE_FromTabWithIndependentHandles) {
   feature_list.InitAndDisableFeature(kUseTabHandleAsSurfaceHandle);
 
   // Mint a handle first so tab and surface raw values diverge.
-  registry_->CreateHeadlessActorSurface(TestPassKey());
+  ActorSurfaceHandle::CreateForTesting();
   registry_->OnTabCreated(mock_tab1_);
   ActorSurface* surface = registry_->GetForTab(tab_handle());
   ASSERT_TRUE(surface);
@@ -517,7 +504,7 @@ TEST_F(ActorSurfaceRegistryTest, FromWebContentsReturnsTabSurfaceHandle) {
 }
 
 TEST_F(ActorSurfaceRegistryTest, FromWebContentsReturnsHeadlessSurfaceHandle) {
-  ActorSurface* surface = registry_->CreateHeadlessActorSurface(TestPassKey());
+  ActorSurface* surface = registry_->CreateHeadlessActorSurfaceForTesting();
   ASSERT_TRUE(surface);
 
   EXPECT_EQ(ActorSurfaceHandle::From(surface->GetWebContents()),

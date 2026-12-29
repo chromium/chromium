@@ -268,9 +268,9 @@ void ToolController::Invoke(
       last_observed_page_content = nullptr;
 
   // Not all tools operate on a surface.
-  if (ActorSurface* actor_surface = target_actor_surface_handle.Get()) {
-    last_observed_page_content =
-        actor_surface->GetActorTabData()->GetLastObservedPageContent();
+  if (ActorTabData* tab_data =
+          ActorTabData::From(target_actor_surface_handle)) {
+    last_observed_page_content = tab_data->GetLastObservedPageContent();
   }
 
   mojom::ActionResultPtr toctou_result =

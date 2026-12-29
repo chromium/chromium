@@ -41,7 +41,7 @@ HeadlessWebContentsManager::~HeadlessWebContentsManager() {
 }
 
 content::WebContents* HeadlessWebContentsManager::Create(
-    base::PassKey<ActorSurfaceRegistry>) {
+    base::PassKey<ChromeActorSurfaceRegistryDelegate>) {
   content::WebContents::CreateParams params(browser_context_);
   params.initially_hidden = true;
   std::unique_ptr<content::WebContents> contents =
@@ -50,8 +50,9 @@ content::WebContents* HeadlessWebContentsManager::Create(
   return pages_.emplace_back(std::move(contents)).contents.get();
 }
 
-void HeadlessWebContentsManager::Destroy(content::WebContents* contents,
-                                         base::PassKey<ActorSurfaceRegistry>) {
+void HeadlessWebContentsManager::Destroy(
+    content::WebContents* contents,
+    base::PassKey<ChromeActorSurfaceRegistryDelegate>) {
   auto it = FindPage(contents);
   CHECK(it != pages_.end());
 

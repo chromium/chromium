@@ -16,6 +16,7 @@
 #include "base/observer_list.h"
 #include "base/time/time.h"
 #include "chrome/browser/actor/actor_surface_registry.h"
+#include "chrome/browser/actor/chrome_actor_surface_registry_delegate.h"
 #include "chrome/browser/actor/headless_web_contents_manager.h"
 #include "chrome/browser/actor/task_ui/actor_task_ui_model.h"
 #include "chrome/browser/actor/task_ui/test/fake_actor_task_ui_model.h"
@@ -96,8 +97,9 @@ class ActorTaskSidePanelTaskSelectorTest
     tab_list_ = std::make_unique<FakeTabList>(&browser_window_);
     headless_manager_ =
         std::make_unique<actor::HeadlessWebContentsManager>(profile());
-    surface_registry_ =
-        std::make_unique<actor::ActorSurfaceRegistry>(headless_manager_.get());
+    surface_registry_ = std::make_unique<actor::ActorSurfaceRegistry>(
+        std::make_unique<actor::ChromeActorSurfaceRegistryDelegate>(
+            *headless_manager_));
 
     panel_contents_ = content::WebContents::Create(
         content::WebContents::CreateParams(profile()));

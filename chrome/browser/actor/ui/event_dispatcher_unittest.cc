@@ -138,8 +138,8 @@ TEST_F(EventDispatcherTest, SingleMouseMove_PointWithObservedPageContent) {
   observed_content.proto.mutable_main_frame_data()
       ->mutable_document_identifier()
       ->set_serialized_token("doc");
-  actor_surface.GetActorTabData()->DidObserveContent(observed_content,
-                                                     ApcSource::kActor);
+  ActorTabData::From(actor_surface.GetHandle())
+      ->DidObserveContent(observed_content, ApcSource::kActor);
   EXPECT_CALL(
       *mock_state_manager_,
       OnUiEvent(
@@ -157,7 +157,8 @@ TEST_F(EventDispatcherTest, SingleMouseMove_PointWithObservedPageContent) {
   TestFuture<ActionResultPtr> result;
   dispatcher_->OnPreTool(tr, result.GetCallback());
   EXPECT_TRUE(IsOk(*result.Get()));
-  EXPECT_NE(actor_surface.GetActorTabData()->GetLastObservedDomNodeGeometry(),
+  EXPECT_NE(ActorTabData::From(actor_surface.GetHandle())
+                ->GetLastObservedDomNodeGeometry(),
             nullptr);
   histograms_.ExpectBucketCount(kModelPageTargetTypeHistogram,
                                 ModelPageTargetType::kDomNode, 0);
@@ -602,8 +603,8 @@ TEST_F(EventDispatcherRendererResolvedTest, TargetSuccess_PriorityOverDomNode) {
   ::actor::TestTabState tab_state;
   ActorSurfaceImpl actor_surface(ActorSurfaceHandle::CreateForTesting(),
                                  tab_state.tab.GetHandle());
-  actor_surface.GetActorTabData()->SetLastRendererResolvedTarget(
-      gfx::Point(55, 66));
+  ActorTabData::From(actor_surface.GetHandle())
+      ->SetLastRendererResolvedTarget(gfx::Point(55, 66));
 
   EXPECT_CALL(
       *mock_state_manager_,
@@ -635,8 +636,8 @@ TEST_F(EventDispatcherRendererResolvedTest, TargetSuccess_PriorityOverPoint) {
   ::actor::TestTabState tab_state;
   ActorSurfaceImpl actor_surface(ActorSurfaceHandle::CreateForTesting(),
                                  tab_state.tab.GetHandle());
-  actor_surface.GetActorTabData()->SetLastRendererResolvedTarget(
-      gfx::Point(55, 66));
+  ActorTabData::From(actor_surface.GetHandle())
+      ->SetLastRendererResolvedTarget(gfx::Point(55, 66));
 
   EXPECT_CALL(
       *mock_state_manager_,

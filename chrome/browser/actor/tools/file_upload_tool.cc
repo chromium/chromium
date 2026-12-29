@@ -139,7 +139,7 @@ std::string DisplayNameForSource(const FileUploadSource& source) {
 
 const optimization_guide::proto::AnnotatedPageContent* GetLastObservation(
     ActorSurface& surface) {
-  ActorTabData* tab_data = surface.GetActorTabData();
+  ActorTabData* tab_data = ActorTabData::From(surface.GetHandle());
   return tab_data ? tab_data->GetLastObservedPageContent() : nullptr;
 }
 

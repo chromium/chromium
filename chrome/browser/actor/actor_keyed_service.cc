@@ -35,6 +35,7 @@
 #include "chrome/browser/actor/actor_surface_registry.h"
 #include "chrome/browser/actor/actor_tab_data.h"
 #include "chrome/browser/actor/actor_task.h"
+#include "chrome/browser/actor/chrome_actor_surface_registry_delegate.h"
 #include "chrome/browser/actor/tools/file_picker_interceptor.h"
 #include "components/actor/core/actor_surface.h"
 #include "components/sessions/core/session_id.h"
@@ -224,7 +225,8 @@ ActorKeyedService::ActorKeyedService(Profile* profile) : profile_(profile) {
   headless_web_contents_manager_ =
       std::make_unique<HeadlessWebContentsManager>(profile_);
   surface_registry_ = std::make_unique<ActorSurfaceRegistry>(
-      headless_web_contents_manager_.get());
+      std::make_unique<ChromeActorSurfaceRegistryDelegate>(
+          *headless_web_contents_manager_));
   actor_task_ui_model_ = std::make_unique<ActorTaskUiModelImpl>(*this);
   profile_observation_.Observe(profile_);
   actor::InitActionBlocklist(profile_);
@@ -1135,8 +1137,9 @@ void ActorKeyedService::RequestActorSurfaceObservation(
                     base::as_byte_span(data), iframe_data);
               }
 
-              if (ActorSurface* actor_surface = actor_surface_handle.Get()) {
-                actor_surface->GetActorTabData()->DidObserveContent(
+              if (ActorTabData* tab_data =
+                      ActorTabData::From(actor_surface_handle)) {
+                tab_data->DidObserveContent(
                     *fetch_result.annotated_page_content_result,
                     actor::ApcSource::kActor);
               }

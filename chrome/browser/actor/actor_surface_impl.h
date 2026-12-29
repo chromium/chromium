@@ -5,10 +5,10 @@
 #ifndef CHROME_BROWSER_ACTOR_ACTOR_SURFACE_IMPL_H_
 #define CHROME_BROWSER_ACTOR_ACTOR_SURFACE_IMPL_H_
 
-#include <memory>
 #include <optional>
 
 #include "base/memory/raw_ptr.h"
+#include "base/types/pass_key.h"
 #include "components/actor/core/actor_surface.h"
 #include "components/tabs/public/tab_interface.h"
 
@@ -18,7 +18,7 @@ class WebContents;
 
 namespace actor {
 
-class ActorTabData;
+class ActorSurfaceRegistry;
 
 // Holds either a tab handle or a headless WebContents, never both. Created,
 // owned, and mutated per-profile by ActorSurfaceRegistry. Registers its
@@ -29,7 +29,10 @@ class ActorSurfaceImpl final : public ActorSurface {
  public:
   ActorSurfaceImpl(ActorSurfaceHandle actor_surface_handle,
                    tabs::TabHandle tab);
-  ActorSurfaceImpl(ActorSurfaceHandle actor_surface_handle,
+  // `headless_contents` must be non-null and must outlive this surface while
+  // it is headless. Only ActorSurfaceRegistry creates headless surfaces.
+  ActorSurfaceImpl(base::PassKey<ActorSurfaceRegistry>,
+                   ActorSurfaceHandle actor_surface_handle,
                    content::WebContents* headless_contents);
 
   // Disallow copy/assign.
@@ -43,13 +46,12 @@ class ActorSurfaceImpl final : public ActorSurface {
   bool IsTab() const override;
   content::WebContents* GetWebContents() const override;
   std::optional<tabs::TabHandle> GetTabHandle() const override;
-  ActorTabData* GetActorTabData() const override;
 
  private:
   friend class ActorSurfaceRegistry;
 
-  // Transitions keep the same WebContents and `actor_tab_data_`; only the
-  // backing changes.
+  // Transitions keep the same WebContents and user data; only the backing
+  // changes.
   void SetTab(tabs::TabHandle tab);
   void SetHeadless();
 
@@ -63,10 +65,6 @@ class ActorSurfaceImpl final : public ActorSurface {
   // Set when this surface is backed by a headless WebContents; mutually
   // exclusive with `tab_`.
   raw_ptr<content::WebContents> headless_contents_ = nullptr;
-
-  // Never null. Kept for the surface's lifetime, whether it is backed by a tab
-  // or headless.
-  const std::unique_ptr<ActorTabData> actor_tab_data_;
 };
 
 }  // namespace actor

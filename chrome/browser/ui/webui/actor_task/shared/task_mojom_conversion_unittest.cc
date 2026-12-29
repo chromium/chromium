@@ -14,6 +14,7 @@
 #include "chrome/browser/actor/actor_keyed_service.h"
 #include "chrome/browser/actor/actor_surface_registry.h"
 #include "chrome/browser/actor/actor_user_request.h"
+#include "chrome/browser/actor/chrome_actor_surface_registry_delegate.h"
 #include "chrome/browser/actor/headless_web_contents_manager.h"
 #include "chrome/browser/actor/task_ui/actor_task_ui_model.h"
 #include "chrome/browser/ui/webui/actor_task/shared/actor_task.mojom.h"
@@ -271,7 +272,9 @@ class TaskMojomConversionSurfaceTest : public testing::Test {
   // their backing TabInterface.
   tabs::MockTabInterface tab_;
   actor::HeadlessWebContentsManager headless_manager_{&profile_};
-  actor::ActorSurfaceRegistry surface_registry_{&headless_manager_};
+  actor::ActorSurfaceRegistry surface_registry_{
+      std::make_unique<actor::ChromeActorSurfaceRegistryDelegate>(
+          headless_manager_)};
 };
 
 TEST_F(TaskMojomConversionSurfaceTest, MapsTabAndDestroyedTabSurfaceType) {
@@ -323,7 +326,7 @@ TEST_F(TaskMojomConversionSurfaceTest,
 
   ON_CALL(tab_, GetContents()).WillByDefault(testing::Return(contents));
   tabs::TabLookupFromWebContents::CreateForWebContents(contents, &tab_);
-  surface_registry_.OnSurfacePromoted(handle);
+  surface_registry_.OnTabCreated(tab_);
   EXPECT_EQ(ToMojom(task)->surface_type, mojom::SurfaceType::kTab);
 
   surface_registry_.OnSurfaceWillBeDemoted(handle);

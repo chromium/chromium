@@ -336,7 +336,7 @@ IN_PROC_BROWSER_TEST_F(ActorKeyedServiceBrowserTest,
   ASSERT_TRUE(surface);
   optimization_guide::AIPageContentResult observation;
   observation.proto.mutable_main_frame_data()->set_title("observed");
-  surface->GetActorTabData()->DidObserveContent(observation, ApcSource::kActor);
+  ActorTabData::From(handle)->DidObserveContent(observation, ApcSource::kActor);
   const int tab_count = browser()->tab_strip_model()->count();
   HeadlessWebContentsManager& headless_manager =
       actor_keyed_service()->GetHeadlessWebContentsManagerForTesting();
@@ -361,7 +361,7 @@ IN_PROC_BROWSER_TEST_F(ActorKeyedServiceBrowserTest,
   EXPECT_EQ(registry.GetForHeadless(contents), surface);
   EXPECT_EQ(content::EvalJs(contents, "window.demotionMarker"), "kept");
   const optimization_guide::proto::AnnotatedPageContent* observed =
-      surface->GetActorTabData()->GetLastObservedPageContent();
+      ActorTabData::From(handle)->GetLastObservedPageContent();
   ASSERT_TRUE(observed);
   EXPECT_EQ(observed->main_frame_data().title(), "observed");
 

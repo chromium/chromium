@@ -43,7 +43,7 @@ IN_PROC_BROWSER_TEST_F(ActorSurfaceTabHelperBrowserTest,
   EXPECT_EQ(first_surface->GetTabHandle(), first_tab->GetHandle());
   EXPECT_EQ(first_surface->GetWebContents(), first_tab->GetContents());
   EXPECT_EQ(
-      first_surface->GetActorTabData(),
+      ActorTabData::From(first_surface->GetHandle()),
       ActorTabData::From(ActorSurfaceHandle::From(first_tab->GetHandle())));
   EXPECT_EQ(ActorSurfaceHandle::From(first_tab->GetHandle()).Get(),
             first_surface);

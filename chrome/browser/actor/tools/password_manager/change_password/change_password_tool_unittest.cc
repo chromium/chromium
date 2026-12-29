@@ -1318,8 +1318,8 @@ TEST_F(ChangePasswordToolTest,
   std::string doc_token = GetMainFrameDocToken();
   AnnotatedPageContent initial_observation =
       CreateObservationWithFieldIds(doc_token, {20, 30});
-  actor_surface().GetActorTabData()->DidObserveContent(initial_observation,
-                                                       ApcSource::kActor);
+  ActorTabData::From(actor_surface().GetHandle())
+      ->DidObserveContent(initial_observation, ApcSource::kActor);
 
   EXPECT_CALL(delegate(), EnqueueFollowupAction).Times(0);
   ChangePasswordTool tool(
@@ -1337,8 +1337,8 @@ TEST_F(ChangePasswordToolTest,
       CreateObservationWithFieldIds(doc_token, {20});
   fake_password_agent().set_on_fill(base::BindOnce(
       [](ActorSurface* surface, AnnotatedPageContent updated) {
-        surface->GetActorTabData()->DidObserveContent(updated,
-                                                      ApcSource::kActor);
+        ActorTabData::From(surface->GetHandle())
+            ->DidObserveContent(updated, ApcSource::kActor);
       },
       &actor_surface(), std::move(updated_observation)));
 
@@ -1367,8 +1367,8 @@ TEST_F(ChangePasswordToolTest,
   std::string doc_token = GetMainFrameDocToken();
   AnnotatedPageContent observation =
       CreateObservationWithFieldIds(doc_token, {20, 30});
-  actor_surface().GetActorTabData()->DidObserveContent(observation,
-                                                       ApcSource::kActor);
+  ActorTabData::From(actor_surface().GetHandle())
+      ->DidObserveContent(observation, ApcSource::kActor);
 
   EXPECT_CALL(delegate(), EnqueueFollowupAction).Times(0);
   ChangePasswordTool tool(
@@ -1413,8 +1413,8 @@ TEST_F(ChangePasswordToolTest,
   std::string doc_token = GetMainFrameDocToken();
   AnnotatedPageContent observation =
       CreateObservationWithFieldIds(doc_token, {20, 30});
-  actor_surface().GetActorTabData()->DidObserveContent(observation,
-                                                       ApcSource::kActor);
+  ActorTabData::From(actor_surface().GetHandle())
+      ->DidObserveContent(observation, ApcSource::kActor);
 
   EXPECT_CALL(delegate(), EnqueueFollowupAction).Times(0);
   ChangePasswordTool tool(

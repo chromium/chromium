@@ -9,11 +9,15 @@
 
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
+#include "base/test/task_environment.h"
 #include "base/unguessable_token.h"
 #include "chrome/browser/actor/actor_metrics.h"
+#include "chrome/browser/actor/actor_surface_impl.h"
 #include "chrome/common/chrome_features.h"
+#include "components/actor/core/actor_surface_handle.h"
 #include "components/optimization_guide/content/browser/page_content_proto_provider.h"
 #include "components/optimization_guide/proto/features/common_quality_data.pb.h"
+#include "components/tabs/public/mock_tab_interface.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
 namespace actor {
@@ -120,6 +124,47 @@ TEST_F(ActorTabDataTest, LastObservedScriptToolIds) {
   tab_data->DidObserveContent(result.proto, ApcSource::kActor);
   EXPECT_EQ(tab_data->GetLastObservedScriptToolId(document_id, "tool"),
             std::nullopt);
+}
+
+// ActorTabData is attached to its surface: created on first use, and gone with
+// the surface.
+class ActorTabDataSurfaceTest : public testing::Test {
+ protected:
+  base::test::TaskEnvironment task_environment_;
+  tabs::MockTabInterface mock_tab_;
+};
+
+TEST_F(ActorTabDataSurfaceTest, LivesAsLongAsSurface) {
+  const ActorSurfaceHandle actor_surface_handle =
+      ActorSurfaceHandle::CreateForTesting();
+  EXPECT_EQ(ActorTabData::From(actor_surface_handle), nullptr);
+
+  auto surface = std::make_unique<ActorSurfaceImpl>(actor_surface_handle,
+                                                    mock_tab_.GetHandle());
+  ActorTabData* tab_data = ActorTabData::From(actor_surface_handle);
+  ASSERT_TRUE(tab_data);
+  EXPECT_EQ(ActorTabData::From(actor_surface_handle), tab_data);
+
+  surface.reset();
+  EXPECT_EQ(ActorTabData::From(actor_surface_handle), nullptr);
+}
+
+TEST_F(ActorTabDataSurfaceTest, KeepsObservedContent) {
+  const ActorSurfaceHandle actor_surface_handle =
+      ActorSurfaceHandle::CreateForTesting();
+  ActorSurfaceImpl surface(actor_surface_handle, mock_tab_.GetHandle());
+
+  ActorTabData* tab_data = ActorTabData::From(actor_surface_handle);
+  EXPECT_EQ(tab_data->GetLastObservedPageContent(), nullptr);
+
+  optimization_guide::proto::AnnotatedPageContent content;
+  content.mutable_main_frame_data()->set_title("title");
+  tab_data->DidObserveContent(content, ApcSource::kActor);
+
+  const optimization_guide::proto::AnnotatedPageContent* observed =
+      ActorTabData::From(actor_surface_handle)->GetLastObservedPageContent();
+  ASSERT_TRUE(observed);
+  EXPECT_EQ(observed->main_frame_data().title(), "title");
 }
 
 }  // namespace

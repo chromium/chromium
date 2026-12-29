@@ -5,34 +5,18 @@
 #include "chrome/browser/actor/actor_surface_registry.h"
 
 #include <memory>
+#include <utility>
 
 #include "base/check.h"
 #include "base/feature_list.h"
 #include "chrome/browser/actor/actor_surface_impl.h"
-#include "chrome/browser/actor/headless_web_contents_manager.h"
-#include "chrome/browser/profiles/profile.h"
 #include "components/actor/core/actor_features.h"
-#include "content/public/browser/web_contents.h"
 
 namespace actor {
-namespace {
 
-content::BrowserContext* GetBrowserContextForTab(tabs::TabInterface* tab) {
-  if (!tab) {
-    return nullptr;
-  }
-  if (tab->GetProfile()) {
-    return tab->GetProfile();
-  }
-  return tab->GetContents() ? tab->GetContents()->GetBrowserContext() : nullptr;
-}
-
-}  // namespace
-
-ActorSurfaceRegistry::ActorSurfaceRegistry(
-    HeadlessWebContentsManager* headless_manager)
-    : headless_manager_(headless_manager) {
-  CHECK(headless_manager_);
+ActorSurfaceRegistry::ActorSurfaceRegistry(std::unique_ptr<Delegate> delegate)
+    : delegate_(std::move(delegate)) {
+  CHECK(delegate_);
 }
 
 ActorSurfaceRegistry::~ActorSurfaceRegistry() = default;
@@ -70,7 +54,7 @@ ActorSurface* ActorSurfaceRegistry::GetForHeadless(
 }
 
 void ActorSurfaceRegistry::OnTabCreated(tabs::TabInterface& tab) {
-  if (GetBrowserContextForTab(&tab) != headless_manager_->browser_context()) {
+  if (!delegate_->IsTabInProfile(tab)) {
     return;
   }
   const tabs::TabHandle tab_handle = tab.GetHandle();
@@ -113,34 +97,22 @@ void ActorSurfaceRegistry::OnTabWillBeDestroyed(tabs::TabHandle tab) {
 
 ActorSurface* ActorSurfaceRegistry::CreateHeadlessActorSurface(
     base::PassKey<ActorKeyedService>) {
-  content::WebContents* contents =
-      headless_manager_->Create(base::PassKey<ActorSurfaceRegistry>());
+  return CreateHeadlessActorSurfaceInternal();
+}
+
+ActorSurface* ActorSurfaceRegistry::CreateHeadlessActorSurfaceForTesting() {
+  return CreateHeadlessActorSurfaceInternal();
+}
+
+ActorSurface* ActorSurfaceRegistry::CreateHeadlessActorSurfaceInternal() {
+  content::WebContents* contents = delegate_->CreateHeadlessWebContents();
   ActorSurfaceHandle actor_surface_handle = ActorSurfaceHandle::NextHandle();
   CHECK(!owned_surfaces_.contains(actor_surface_handle));
   owned_surfaces_.emplace(
       actor_surface_handle,
-      std::make_unique<ActorSurfaceImpl>(actor_surface_handle, contents));
+      std::make_unique<ActorSurfaceImpl>(base::PassKey<ActorSurfaceRegistry>(),
+                                         actor_surface_handle, contents));
   return Get(actor_surface_handle);
-}
-
-void ActorSurfaceRegistry::OnSurfacePromoted(
-    ActorSurfaceHandle actor_surface_handle) {
-  ActorSurfaceImpl* surface = GetImpl(actor_surface_handle);
-  CHECK(surface);
-
-  // Promotion parents the surface's existing WebContents into a tab.
-  tabs::TabInterface* tab =
-      tabs::TabInterface::MaybeGetFromContents(surface->GetWebContents());
-  CHECK(tab);
-
-  if (surface->IsTab()) {
-    CHECK(*surface->GetTabHandle() == tab->GetHandle());
-    return;
-  }
-
-  surface->SetTab(tab->GetHandle());
-  CHECK(!tab_to_surface_.contains(tab->GetHandle()));
-  tab_to_surface_[tab->GetHandle()] = actor_surface_handle;
 }
 
 void ActorSurfaceRegistry::OnSurfaceWillBeDemoted(
@@ -158,6 +130,16 @@ void ActorSurfaceRegistry::OnSurfaceWillBeDemoted(
 void ActorSurfaceRegistry::DestroyHeadlessActorSurface(
     ActorSurfaceHandle actor_surface_handle,
     base::PassKey<ActorKeyedService>) {
+  DestroyHeadlessActorSurfaceInternal(actor_surface_handle);
+}
+
+void ActorSurfaceRegistry::DestroyHeadlessActorSurfaceForTesting(
+    ActorSurfaceHandle actor_surface_handle) {
+  DestroyHeadlessActorSurfaceInternal(actor_surface_handle);
+}
+
+void ActorSurfaceRegistry::DestroyHeadlessActorSurfaceInternal(
+    ActorSurfaceHandle actor_surface_handle) {
   ActorSurfaceImpl* surface = GetImpl(actor_surface_handle);
   if (!surface) {
     return;
@@ -166,7 +148,7 @@ void ActorSurfaceRegistry::DestroyHeadlessActorSurface(
   content::WebContents* contents = surface->GetWebContents();
   // Destroy the surface before its WebContents, so it never outlives it.
   owned_surfaces_.erase(actor_surface_handle);
-  headless_manager_->Destroy(contents, base::PassKey<ActorSurfaceRegistry>());
+  delegate_->DestroyHeadlessWebContents(contents);
   observers_.Notify(&Observer::OnActorSurfaceDestroyed, actor_surface_handle);
 }
 

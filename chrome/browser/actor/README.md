@@ -56,7 +56,10 @@ page (a `WebContents` with no tab and no window).
 * `ActorKeyedService` (1 per profile) is the only API features use to create
   and destroy headless surfaces.
 * `HeadlessWebContentsManager` (1 per profile, owned by `ActorKeyedService`)
-  owns the headless `WebContents`.
+  owns the headless `WebContents`. The registry creates and destroys headless
+  pages through its `ActorSurfaceRegistry::Delegate`, which it owns. Chrome's
+  delegate uses the manager and attaches the autofill and password manager
+  helpers.
 * `ActorSurfaceRegistry` (1 per profile, owned by `ActorKeyedService`) owns
   every `ActorSurface`, tab-backed and headless. Its headless create and
   destroy methods take a `base::PassKey<ActorKeyedService>`. Observers get
@@ -92,7 +95,8 @@ itself: `window.close()` is ignored, and the surface and its `WebContents`
 stay alive until their owner destroys them.
 
 **Moving between a tab and headless.** A surface keeps its handle and its
-`ActorTabData` when its page moves, and ownership of the page moves with it:
+`ActorTabData` (surface user data) when its page moves, and ownership of the
+page moves with it:
 * `ActorKeyedService::PromoteHeadlessActorSurface()` takes the page from its
   `ScopedHeadlessActorSurface` and puts it into a new tab; the tab strip owns it
   from then on. Each task using the surface is then told through
@@ -115,7 +119,8 @@ ScopedHeadlessActorSurface destroyed
  └─► ActorKeyedService::DestroyHeadlessActorSurface()
       ├─► for each task using the surface: ActorTask::OnActorSurfaceWillDetach()
       └─► ActorSurfaceRegistry::DestroyHeadlessActorSurface()
-           ├─► HeadlessWebContentsManager::Destroy()
+           ├─► ChromeActorSurfaceRegistryDelegate::DestroyHeadlessWebContents()
+           │    └─► HeadlessWebContentsManager::Destroy()
            └─► ActorSurfaceRegistry::Observer::OnActorSurfaceDestroyed()
 ```
 
