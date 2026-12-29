@@ -166,14 +166,14 @@ void DialogOverlayImpl::Destroy() {
   GetUIThreadTaskRunner({})->DeleteSoon(FROM_HERE, this);
 }
 
-void DialogOverlayImpl::GetCompositorOffset(
-    JNIEnv* env,
-    JavaRef<::JNI::org::chromium::gfx::mojom::JRect> rect) {
+int64_t DialogOverlayImpl::GetCompositorOffset() {
   gfx::Point point =
       web_contents()->GetNativeView()->GetLocationOfContainerViewInWindow();
-
-  DialogOverlayImplJni::receiveCompositorOffset(env, rect, point.x(),
-                                                point.y());
+  // Pack x and y into a single int64_t to avoid an allocation, a second JNI
+  // call, and passing `org.chromium.gfx.mojom.Rect` across JNI (whose `JRect`
+  // alias collides with `android.graphics.Rect`).
+  return static_cast<int64_t>((static_cast<uint64_t>(point.x()) << 32) |
+                              static_cast<uint32_t>(point.y()));
 }
 
 void DialogOverlayImpl::UnregisterCallbacksIfNeeded() {

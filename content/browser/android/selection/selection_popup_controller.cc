@@ -144,8 +144,8 @@ void SelectionPopupController::SetTextHandlesTemporarilyHidden(bool hidden) {
   }
 }
 
-ScopedJavaLocalRef<JArray<::JNI::android::graphics::JRect>>
-SelectionPopupController::GetTouchHandleRects(JNIEnv* env) {
+ScopedJavaLocalRef<JArray<JRect>> SelectionPopupController::GetTouchHandleRects(
+    JNIEnv* env) {
   if (!rwhva_ || !rwhva_->touch_selection_controller()) {
     return nullptr;
   }

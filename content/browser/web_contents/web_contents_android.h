@@ -174,9 +174,7 @@ class CONTENT_EXPORT WebContentsAndroid {
   bool HasActiveEffectivelyFullscreenVideo();
   bool IsPictureInPictureAllowedForFullscreenVideo();
 
-  // Qualified to avoid colliding with org.chromium.gfx.mojom.Rect.
-  jni_zero::ScopedJavaLocalRef<::JNI::android::graphics::JRect>
-  GetFullscreenVideoSize(JNIEnv* env);
+  jni_zero::ScopedJavaLocalRef<JRect> GetFullscreenVideoSize(JNIEnv* env);
   void SetSize(int32_t width, int32_t height);
   int GetWidth();
   int GetHeight();

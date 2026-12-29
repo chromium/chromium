@@ -5,6 +5,8 @@
 #ifndef CONTENT_BROWSER_ANDROID_DIALOG_OVERLAY_IMPL_H_
 #define CONTENT_BROWSER_ANDROID_DIALOG_OVERLAY_IMPL_H_
 
+#include <stdint.h>
+
 #include "base/memory/raw_ptr.h"
 #include "base/unguessable_token.h"
 #include "content/public/android/content_jni_headers/DialogOverlayImpl_shared_jni.h"
@@ -44,11 +46,9 @@ class DialogOverlayImpl : public ui::ViewAndroidObserver,
   // Clean up and post to delete |this| later.
   void Destroy();
 
-  // Calls ReceiveCompositorOffset() (java) with the compositor screen offset
-  // before returning, in physical pixels.  We send |rect| as a convenience.
-  void GetCompositorOffset(
-      JNIEnv* env,
-      jni_zero::JavaRef<::JNI::org::chromium::gfx::mojom::JRect> rect);
+  // Returns the compositor offset in physical pixels, packed with x in the
+  // high 32 bits and y in the low 32 bits.
+  int64_t GetCompositorOffset();
 
   // ui::ViewAndroidObserver
   void OnAttachedToWindow() override;

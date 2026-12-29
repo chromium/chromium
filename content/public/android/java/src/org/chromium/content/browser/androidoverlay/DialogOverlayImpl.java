@@ -111,7 +111,7 @@ public class DialogOverlayImpl
             return;
         }
 
-        DialogOverlayImplJni.get().getCompositorOffset(mNativeHandle, config.rect);
+        applyCompositorOffset(mNativeHandle, config.rect);
         DialogOverlayImplJni.get().completeInit(mNativeHandle);
     }
 
@@ -162,15 +162,16 @@ public class DialogOverlayImpl
         if (mDialogCore == null || mNativeHandle == null) return;
 
         // |rect| is relative to the compositor surface.  Convert it to be relative to the screen.
-        DialogOverlayImplJni.get().getCompositorOffset(mNativeHandle, rect);
+        applyCompositorOffset(mNativeHandle, rect);
         mDialogCore.layoutSurface(rect);
     }
 
-    // Receive the compositor offset, as part of scheduleLayout.  Adjust the layout position.
-    @CalledByNative
-    private static void receiveCompositorOffset(Rect rect, int x, int y) {
-        rect.x += x;
-        rect.y += y;
+    // Adjusts `rect` by the compositor offset in physical pixels.
+    private static void applyCompositorOffset(
+            JniPtr<NativeDialogOverlayImpl> nativeHandle, Rect rect) {
+        long offset = DialogOverlayImplJni.get().getCompositorOffset(nativeHandle);
+        rect.x += (int) (offset >> 32);
+        rect.y += (int) offset;
     }
 
     // DialogOverlayCore.Host impl.
@@ -380,11 +381,10 @@ public class DialogOverlayImpl
         void destroy(JniPtr<NativeDialogOverlayImpl> self);
 
         /**
-         * Calls back ReceiveCompositorOffset with the screen location (in the
-         * View.getLocationOnScreen sense) of the compositor for our WebContents. Sends |rect| along
-         * verbatim.
+         * Returns the compositor offset (in physical pixels) for our WebContents, packed with x in
+         * the high 32 bits and y in the low 32 bits.
          */
-        void getCompositorOffset(JniPtr<NativeDialogOverlayImpl> self, Rect rect);
+        long getCompositorOffset(JniPtr<NativeDialogOverlayImpl> self);
 
         /**
          * Register a surface and return the surface id for it.
