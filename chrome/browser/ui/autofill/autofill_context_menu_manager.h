@@ -103,10 +103,6 @@ class AutofillContextMenuManager : public RenderViewContextMenuObserver {
   // opened on.
   void ExecuteFallbackForSelectPasswordCommand(AutofillDriver& driver);
 
-  // Marks the last added menu item as a new feature, depending on the response
-  // from the `UserEducationService`.
-  void MaybeMarkLastItemAsNewFeature(const base::Feature& feature);
-
   const raw_ptr<ui::SimpleMenuModel> menu_model_;
   const raw_ptr<RenderViewContextMenuBase> delegate_;
   content::ContextMenuParams params_;

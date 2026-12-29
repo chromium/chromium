@@ -26,7 +26,6 @@
 #include "chrome/browser/ui/passwords/ui_utils.h"
 #include "chrome/browser/ui/ui_features.h"
 #include "chrome/browser/ui/webauthn/context_menu_helper.h"
-#include "chrome/browser/user_education/user_education_service.h"
 #include "chrome/grit/generated_resources.h"
 #include "components/autofill/content/browser/content_autofill_client.h"
 #include "components/autofill/content/browser/content_autofill_driver.h"
@@ -364,13 +363,6 @@ void AutofillContextMenuManager::ExecuteFallbackForSelectPasswordCommand(
       AutofillSuggestionTriggerSource::kManualFallbackPasswords);
 
   LogSelectPasswordManualFallbackContextMenuEntryAccepted();
-}
-
-void AutofillContextMenuManager::MaybeMarkLastItemAsNewFeature(
-    const base::Feature& feature) {
-  menu_model_->SetIsNewFeatureAt(menu_model_->GetItemCount() - 1,
-                                 UserEducationService::MaybeShowNewBadge(
-                                     delegate_->GetBrowserContext(), feature));
 }
 
 }  // namespace autofill
