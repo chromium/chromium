@@ -58,7 +58,7 @@ public class FindToolbarTablet extends FindToolbar implements SideUiObserver {
     }
 
     @Override
-    public void onFinishInflate() {
+    protected void onFinishInflate() {
         super.onFinishInflate();
 
         setVisibility(View.GONE);
@@ -124,7 +124,7 @@ public class FindToolbarTablet extends FindToolbar implements SideUiObserver {
     }
 
     @Override
-    public void findResultSelected(Rect rect) {
+    protected void findResultSelected(Rect rect) {
         super.findResultSelected(rect);
 
         boolean makeRoom = false;

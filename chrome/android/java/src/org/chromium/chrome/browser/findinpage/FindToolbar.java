@@ -282,7 +282,7 @@ public class FindToolbar extends LinearLayout implements BackPressHandler {
     }
 
     @Override
-    public void onFinishInflate() {
+    protected void onFinishInflate() {
         super.onFinishInflate();
 
         setOrientation(HORIZONTAL);
