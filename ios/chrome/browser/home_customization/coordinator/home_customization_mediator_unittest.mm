@@ -6,10 +6,12 @@
 
 #import "base/memory/raw_ptr.h"
 #import "base/strings/sys_string_conversions.h"
+#import "base/test/metrics/histogram_tester.h"
 #import "base/test/scoped_feature_list.h"
 #import "components/ntp_tiles/pref_names.h"
 #import "components/prefs/pref_service.h"
 #import "ios/chrome/browser/discover_feed/model/discover_feed_visibility_browser_agent.h"
+#import "ios/chrome/browser/discover_feed/model/discover_feed_visibility_metrics.h"
 #import "ios/chrome/browser/home_customization/ui/home_customization_main_consumer.h"
 #import "ios/chrome/browser/home_customization/utils/home_customization_constants.h"
 #import "ios/chrome/browser/promos_manager/model/constants.h"
@@ -125,4 +127,33 @@ TEST_F(HomeCustomizationMediatorUnitTest, PromoWasDismissedSkipsOtherPromo) {
   EXPECT_CALL(promos_manager_, PromoWasDismissed()).Times(0);
 
   [mediator_ promoWasDismissed];
+}
+
+// Tests that toggling the Discover feed in Home Customization records the
+// corresponding Discover toggle histogram buckets and that other toggles do
+// not.
+TEST_F(HomeCustomizationMediatorUnitTest, ToggleDiscoverLogsMetric) {
+  base::HistogramTester histogram_tester;
+
+  // Toggling a non-Discover module should not emit the Discover toggle metric.
+  [mediator_ toggleModuleVisibilityForType:CustomizationToggleType::kMostVisited
+                                   enabled:NO];
+  histogram_tester.ExpectTotalCount(kDiscoverToggleActionHistogram, 0);
+
+  // Toggle Discover OFF.
+  [mediator_ toggleModuleVisibilityForType:CustomizationToggleType::kDiscover
+                                   enabled:NO];
+  EXPECT_FALSE(discover_feed_visibility_browser_agent_->IsEnabled());
+  histogram_tester.ExpectBucketCount(
+      kDiscoverToggleActionHistogram,
+      IOSDiscoverToggleAction::kHomeCustomizationDisabled, 1);
+
+  // Toggle Discover ON.
+  [mediator_ toggleModuleVisibilityForType:CustomizationToggleType::kDiscover
+                                   enabled:YES];
+  EXPECT_TRUE(discover_feed_visibility_browser_agent_->IsEnabled());
+  histogram_tester.ExpectBucketCount(
+      kDiscoverToggleActionHistogram,
+      IOSDiscoverToggleAction::kHomeCustomizationEnabled, 1);
+  histogram_tester.ExpectTotalCount(kDiscoverToggleActionHistogram, 2);
 }

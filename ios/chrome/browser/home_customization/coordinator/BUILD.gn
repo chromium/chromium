@@ -127,6 +127,7 @@ source_set("unit_tests") {
     "//components/themes",
     "//components/themes:prefs",
     "//ios/chrome/browser/discover_feed/model:discover_feed_visibility_browser_agent",
+    "//ios/chrome/browser/discover_feed/model:discover_feed_visibility_metrics",
     "//ios/chrome/browser/feature_engagement/model",
     "//ios/chrome/browser/home_customization/model",
     "//ios/chrome/browser/home_customization/model:seed_colors",

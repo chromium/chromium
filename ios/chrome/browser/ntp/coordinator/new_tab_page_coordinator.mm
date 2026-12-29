@@ -82,6 +82,7 @@
 #import "ios/chrome/browser/discover_feed/model/discover_feed_service.h"
 #import "ios/chrome/browser/discover_feed/model/discover_feed_service_factory.h"
 #import "ios/chrome/browser/discover_feed/model/discover_feed_visibility_browser_agent.h"
+#import "ios/chrome/browser/discover_feed/model/discover_feed_visibility_metrics.h"
 #import "ios/chrome/browser/discover_feed/model/discover_feed_visibility_observer.h"
 #import "ios/chrome/browser/discover_feed/model/feed_constants.h"
 #import "ios/chrome/browser/favicon/model/ios_chrome_large_icon_cache_factory.h"
@@ -2276,6 +2277,12 @@
           recordMagicStackCustomizationStateWithSafetyCheck:safetyCheckEnabled
                                               tabResumption:tabResumptionEnabled
                                                        tips:tipsEnabled];
+
+      if (DiscoverFeedVisibilityBrowserAgent* visibilityAgent =
+              DiscoverFeedVisibilityBrowserAgent::FromBrowser(self.browser)) {
+        RecordDiscoverVisibilityOnNTPOpen(visibilityAgent->GetEligibility(),
+                                          visibilityAgent->IsEnabled());
+      }
 
       // TODO(crbug.com/350990359): Deprecate IOS.NTP.Impression when Home
       // Customization launches.

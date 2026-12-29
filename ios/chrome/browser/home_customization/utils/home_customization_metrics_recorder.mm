@@ -7,6 +7,7 @@
 #import "base/metrics/user_metrics.h"
 #import "base/metrics/user_metrics_action.h"
 #import "components/commerce/core/commerce_feature_list.h"
+#import "ios/chrome/browser/discover_feed/model/discover_feed_visibility_metrics.h"
 
 namespace {
 
@@ -32,7 +33,8 @@ const char kShopCardPriceTrackingAction[] =
 
 @implementation HomeCustomizationMetricsRecorder
 
-+ (void)recordCellToggled:(CustomizationToggleType)toggleType {
++ (void)recordCellToggled:(CustomizationToggleType)toggleType
+                  enabled:(BOOL)enabled {
   switch (toggleType) {
       // Main page toggles.
     case CustomizationToggleType::kMostVisited:
@@ -43,6 +45,9 @@ const char kShopCardPriceTrackingAction[] =
       return;
     case CustomizationToggleType::kDiscover:
       base::RecordAction(base::UserMetricsAction(kFeedToggledAction));
+      RecordDiscoverToggleAction(
+          enabled ? IOSDiscoverToggleAction::kHomeCustomizationEnabled
+                  : IOSDiscoverToggleAction::kHomeCustomizationDisabled);
       return;
 
       // Magic Stack toggles.

@@ -35,6 +35,7 @@
 #import "ios/chrome/browser/authentication/ui_bundled/cells/table_view_account_item.h"
 #import "ios/chrome/browser/default_browser/model/features.h"
 #import "ios/chrome/browser/discover_feed/model/discover_feed_visibility_browser_agent.h"
+#import "ios/chrome/browser/discover_feed/model/discover_feed_visibility_metrics.h"
 #import "ios/chrome/browser/feature_engagement/model/tracker_factory.h"
 #import "ios/chrome/browser/passwords/model/ios_chrome_profile_password_store_factory.h"
 #import "ios/chrome/browser/photos/model/photos_service_factory.h"
@@ -102,6 +103,7 @@ void CountDumpWithoutCrashing() {
 @interface SettingsTableViewController ()
 - (BOOL)triggerPassivePromoIfNeeded:(const base::Feature&)feature;
 - (void)didTapDefaultBrowserPromoCardCloseButton:(UIButton*)sender;
+- (void)articlesForYouSwitchToggled:(UISwitch*)sender;
 @end
 
 class SettingsTableViewControllerTest
@@ -1247,4 +1249,35 @@ TEST_F(SettingsTableViewControllerTest,
       settingsWillBeDismissed];
   EXPECT_FALSE(about_controller.mutator);
   EXPECT_FALSE(about_controller.presentationDelegate);
+}
+
+// Tests that toggling the Discover feed switch in Settings records the
+// corresponding Discover toggle histogram buckets.
+TEST_F(SettingsTableViewControllerTest, DiscoverFeedSwitchToggledLogsMetric) {
+  base::HistogramTester histogram_tester;
+  CreateController();
+  CheckController();
+
+  SettingsTableViewController* settings_controller =
+      base::apple::ObjCCastStrict<SettingsTableViewController>(controller());
+  UISwitch* feed_switch = [[UISwitch alloc] init];
+
+  // Toggle Discover OFF.
+  feed_switch.on = NO;
+  [settings_controller articlesForYouSwitchToggled:feed_switch];
+  EXPECT_FALSE(DiscoverFeedVisibilityBrowserAgent::FromBrowser(browser_.get())
+                   ->IsEnabled());
+  histogram_tester.ExpectBucketCount(kDiscoverToggleActionHistogram,
+                                     IOSDiscoverToggleAction::kSettingsDisabled,
+                                     1);
+
+  // Toggle Discover ON.
+  feed_switch.on = YES;
+  [settings_controller articlesForYouSwitchToggled:feed_switch];
+  EXPECT_TRUE(DiscoverFeedVisibilityBrowserAgent::FromBrowser(browser_.get())
+                  ->IsEnabled());
+  histogram_tester.ExpectBucketCount(kDiscoverToggleActionHistogram,
+                                     IOSDiscoverToggleAction::kSettingsEnabled,
+                                     1);
+  histogram_tester.ExpectTotalCount(kDiscoverToggleActionHistogram, 2);
 }

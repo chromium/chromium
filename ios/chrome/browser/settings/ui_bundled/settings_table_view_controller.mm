@@ -66,6 +66,7 @@
 #import "ios/chrome/browser/default_browser/model/utils.h"
 #import "ios/chrome/browser/default_browser/promo/ui/default_browser_passive_promo_card_item.h"
 #import "ios/chrome/browser/discover_feed/model/discover_feed_visibility_browser_agent.h"
+#import "ios/chrome/browser/discover_feed/model/discover_feed_visibility_metrics.h"
 #import "ios/chrome/browser/discover_feed/model/discover_feed_visibility_observer.h"
 #import "ios/chrome/browser/discover_feed/model/feed_constants.h"
 #import "ios/chrome/browser/feature_engagement/model/tracker_factory.h"
@@ -1833,6 +1834,9 @@ enum class IOSDefaultBrowserSettingsPassivePromoAction {
           [self.tableViewModel itemAtIndexPath:switchPath]);
 
   BOOL newSwitchValue = sender.isOn;
+  RecordDiscoverToggleAction(newSwitchValue
+                                 ? IOSDiscoverToggleAction::kSettingsEnabled
+                                 : IOSDiscoverToggleAction::kSettingsDisabled);
   switchItem.on = newSwitchValue;
   _discoverFeedVisibilityBrowserAgent->SetEnabled(newSwitchValue);
 }

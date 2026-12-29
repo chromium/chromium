@@ -742,6 +742,28 @@ chromium-metrics-reviews@google.com.
 
 <!-- LINT.ThenChange(//ios/chrome/browser/intelligence/actor/util/actor_dialog_utils.h:IOSDialogDuringActuation) -->
 
+<!-- LINT.IfChange(IOSDiscoverToggleAction) -->
+
+<enum name="IOSDiscoverToggleAction">
+  <int value="0" label="Settings: Turned on"/>
+  <int value="1" label="Settings: Turned off"/>
+  <int value="2" label="Home Customization: Turned on"/>
+  <int value="3" label="Home Customization: Turned off"/>
+</enum>
+
+<!-- LINT.ThenChange(//ios/chrome/browser/discover_feed/model/discover_feed_visibility_metrics.h:IOSDiscoverToggleAction) -->
+
+<!-- LINT.IfChange(IOSDiscoverVisibilityOnNTPOpen) -->
+
+<enum name="IOSDiscoverVisibilityOnNTPOpen">
+  <int value="0" label="Other ineligible"/>
+  <int value="1" label="Eligible and enabled"/>
+  <int value="2" label="Eligible and turned off by user"/>
+  <int value="3" label="Blocked by enterprise policy"/>
+</enum>
+
+<!-- LINT.ThenChange(//ios/chrome/browser/discover_feed/model/discover_feed_visibility_metrics.h:IOSDiscoverVisibilityOnNTPOpen) -->
+
 <enum name="IOSDockingPromoAction">
   <int value="0" label="Toggle appearance (deprecated)"/>
   <int value="1" label="Primary Action Button (Got It)"/>

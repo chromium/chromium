@@ -176,7 +176,7 @@
 
 - (void)toggleModuleVisibilityForType:(CustomizationToggleType)type
                               enabled:(BOOL)enabled {
-  [HomeCustomizationMetricsRecorder recordCellToggled:type];
+  [HomeCustomizationMetricsRecorder recordCellToggled:type enabled:enabled];
   if (_tipsManager) {
     _tipsManager->NotifySignal(
         segmentation_platform::tips_manager::signals::kNTPCustomized);

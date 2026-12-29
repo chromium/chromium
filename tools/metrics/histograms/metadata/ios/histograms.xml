@@ -2450,6 +2450,28 @@ chromium-metrics-reviews@google.com.
   </summary>
 </histogram>
 
+<histogram name="IOS.Discover.ToggleAction" enum="IOSDiscoverToggleAction"
+    expires_after="2027-12-01">
+  <owner>shubhambairagi@google.com</owner>
+  <owner>discover-ios-blr@google.com</owner>
+  <summary>
+    Records the entry point and resulting enabled state whenever the user
+    toggles the Discover feed on or off from Settings or Home Customization.
+  </summary>
+</histogram>
+
+<histogram name="IOS.Discover.VisibilityOnNTPOpen"
+    enum="IOSDiscoverVisibilityOnNTPOpen" expires_after="2027-12-01">
+  <owner>shubhambairagi@google.com</owner>
+  <owner>discover-ios-blr@google.com</owner>
+  <summary>
+    Records the Discover feed eligibility and user-enabled state whenever a
+    non-incognito New Tab Page or Start surface becomes visible. Eligibility is
+    evaluated before the user preference so policy blocks and other ineligible
+    states are reported separately from user opt-outs.
+  </summary>
+</histogram>
+
 <histogram name="IOS.DistantTab.TimeSinceLastUse" units="ms"
     expires_after="2027-06-01">
   <owner>thegreenfrog@chromium.org</owner>

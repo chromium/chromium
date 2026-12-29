@@ -14,9 +14,11 @@ source_set("utils") {
     "theme_ios_specifics_utils.h",
   ]
   deps = [
+    "//base",
     "//components/commerce/core:feature_list",
     "//components/sync/protocol",
     "//ios/chrome/app/strings",
+    "//ios/chrome/browser/discover_feed/model:discover_feed_visibility_metrics",
     "//ios/chrome/browser/shared/ui/symbols",
     "//ui/base",
   ]

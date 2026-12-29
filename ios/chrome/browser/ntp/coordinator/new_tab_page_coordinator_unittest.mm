@@ -30,7 +30,9 @@
 #import "ios/chrome/browser/content_suggestions/ui/content_suggestions_view_controller.h"
 #import "ios/chrome/browser/discover_feed/model/discover_feed_service_factory.h"
 #import "ios/chrome/browser/discover_feed/model/discover_feed_visibility_browser_agent.h"
+#import "ios/chrome/browser/discover_feed/model/discover_feed_visibility_metrics.h"
 #import "ios/chrome/browser/discover_feed/model/discover_feed_visibility_observer.h"
+#import "ios/chrome/browser/discover_feed/model/feed_constants.h"
 #import "ios/chrome/browser/favicon/model/ios_chrome_large_icon_service_factory.h"
 #import "ios/chrome/browser/fullscreen/model/fullscreen_browser_agent.h"
 #import "ios/chrome/browser/history/model/history_service_factory.h"
@@ -1255,5 +1257,89 @@ TEST_F(NewTabPageCoordinatorTest,
 
   EXPECT_OCMOCK_VERIFY(promo_handler_mock);
   [browser_->GetCommandDispatcher() stopDispatchingToTarget:promo_handler_mock];
+  [coordinator_ stop];
+}
+
+// Tests that opening a regular NTP records the Discover feed visibility state
+// for all eligibility and enabled combinations, checking eligibility before
+// the user-enabled flag.
+TEST_F(NewTabPageCoordinatorTest, DiscoverVisibilityOnNTPOpenAllStates) {
+  CreateCoordinator(/*off_the_record=*/false);
+  SetupCommandHandlerMocks();
+  [coordinator_ start];
+
+  // Eligible and enabled.
+  [eligibility_handler_ setEligibility:DiscoverFeedEligibility::kEligible];
+  eligibility_handler_.enabled = YES;
+  [coordinator_ didNavigateToNTPInWebState:active_web_state()];
+  histogram_tester_->ExpectBucketCount(
+      kDiscoverVisibilityOnNTPOpenHistogram,
+      IOSDiscoverVisibilityOnNTPOpen::kEligibleAndEnabled, 1);
+
+  // Eligible and turned off by user.
+  [coordinator_ didNavigateAwayFromNTP];
+  eligibility_handler_.enabled = NO;
+  [coordinator_ didNavigateToNTPInWebState:active_web_state()];
+  histogram_tester_->ExpectBucketCount(
+      kDiscoverVisibilityOnNTPOpenHistogram,
+      IOSDiscoverVisibilityOnNTPOpen::kEligibleAndDisabledByUser, 1);
+
+  // Blocked by enterprise policy (takes precedence over disabled flag).
+  [coordinator_ didNavigateAwayFromNTP];
+  [eligibility_handler_
+      setEligibility:DiscoverFeedEligibility::kDisabledByEnterprisePolicy];
+  eligibility_handler_.enabled = NO;
+  [coordinator_ didNavigateToNTPInWebState:active_web_state()];
+  histogram_tester_->ExpectBucketCount(
+      kDiscoverVisibilityOnNTPOpenHistogram,
+      IOSDiscoverVisibilityOnNTPOpen::kDisabledByEnterprisePolicy, 1);
+
+  // Other ineligible (e.g. ablation) with feed disabled must land in
+  // `kOtherIneligible`, not `kEligibleAndDisabledByUser`.
+  [coordinator_ didNavigateAwayFromNTP];
+  [eligibility_handler_
+      setEligibility:DiscoverFeedEligibility::kIneligibleReasonUnknown];
+  eligibility_handler_.enabled = NO;
+  [coordinator_ didNavigateToNTPInWebState:active_web_state()];
+  histogram_tester_->ExpectBucketCount(
+      kDiscoverVisibilityOnNTPOpenHistogram,
+      IOSDiscoverVisibilityOnNTPOpen::kOtherIneligible, 1);
+  histogram_tester_->ExpectBucketCount(
+      kDiscoverVisibilityOnNTPOpenHistogram,
+      IOSDiscoverVisibilityOnNTPOpen::kEligibleAndDisabledByUser, 1);
+  histogram_tester_->ExpectTotalCount(kDiscoverVisibilityOnNTPOpenHistogram, 4);
+
+  [coordinator_ stop];
+}
+
+// Tests that opening the Start surface records the Discover feed visibility
+// state.
+TEST_F(NewTabPageCoordinatorTest, DiscoverVisibilityOnNTPOpenStartSurface) {
+  CreateCoordinator(/*off_the_record=*/false);
+  SetupCommandHandlerMocks();
+  NewTabPageTabHelper::FromWebState(active_web_state())
+      ->SetShowStartSurface(true);
+  [coordinator_ start];
+
+  [coordinator_ didNavigateToNTPInWebState:active_web_state()];
+
+  histogram_tester_->ExpectTotalCount(kStartImpressionHistogram, 1);
+  histogram_tester_->ExpectUniqueSample(
+      kDiscoverVisibilityOnNTPOpenHistogram,
+      IOSDiscoverVisibilityOnNTPOpen::kEligibleAndEnabled, 1);
+
+  [coordinator_ stop];
+}
+
+// Tests that opening an Incognito NTP does not record the Discover feed
+// visibility state histogram.
+TEST_F(NewTabPageCoordinatorTest, DiscoverVisibilityOnNTPOpenSkipsIncognito) {
+  CreateCoordinator(/*off_the_record=*/true);
+  [coordinator_ start];
+
+  [coordinator_ didNavigateToNTPInWebState:active_web_state()];
+
+  histogram_tester_->ExpectTotalCount(kDiscoverVisibilityOnNTPOpenHistogram, 0);
+
   [coordinator_ stop];
 }

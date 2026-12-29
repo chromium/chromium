@@ -129,3 +129,25 @@ source_set("discover_feed_visibility_browser_agent") {
     "//ios/public/provider/chrome/browser/discover_feed:discover_feed_api",
   ]
 }
+
+source_set("discover_feed_visibility_metrics") {
+  sources = [
+    "discover_feed_visibility_metrics.h",
+    "discover_feed_visibility_metrics.mm",
+  ]
+  deps = [
+    ":constants",
+    "//base",
+  ]
+}
+
+source_set("unit_tests") {
+  testonly = true
+  sources = [ "discover_feed_visibility_metrics_unittest.mm" ]
+  deps = [
+    ":constants",
+    ":discover_feed_visibility_metrics",
+    "//base/test:test_support",
+    "//testing/gtest",
+  ]
+}

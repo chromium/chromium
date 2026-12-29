@@ -12,8 +12,9 @@
 // Metrics recorder for the Home Customization menu.
 @interface HomeCustomizationMetricsRecorder : NSObject
 
-// Records the switch of a customization cell being toggled.
-+ (void)recordCellToggled:(CustomizationToggleType)toggleType;
+// Records the switch of a customization cell being toggled to `enabled`.
++ (void)recordCellToggled:(CustomizationToggleType)toggleType
+                  enabled:(BOOL)enabled;
 
 @end
 

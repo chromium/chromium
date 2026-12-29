@@ -382,6 +382,7 @@ test("ios_chrome_unittests") {
     "//ios/chrome/browser/device_sharing/model:unit_tests",
     "//ios/chrome/browser/dialogs/ui_bundled:unit_tests",
     "//ios/chrome/browser/dialogs/ui_bundled:unit_tests_internal",
+    "//ios/chrome/browser/discover_feed/model:unit_tests",
     "//ios/chrome/browser/download/coordinator:unit_tests",
     "//ios/chrome/browser/download/coordinator/auto_deletion:unit_tests",
     "//ios/chrome/browser/download/model:unit_tests",
