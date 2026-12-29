@@ -238,8 +238,8 @@ void ContextualSearchSceneLayer::OnFetchComplete(const GURL& url,
                                                  const SkBitmap* bitmap) {
   bool success = bitmap && !bitmap->drawsNothing();
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  // `ScopedJavaGlobalWeakRef` is untyped; the constructor only accepts a
-  // `ContextualSearchSceneLayer`.
+  // `SceneLayer::weak_java_scene_layer_` is typed as `JSceneLayer`; the
+  // constructor only accepts a `ContextualSearchSceneLayer`.
   ScopedJavaLocalRef<JContextualSearchSceneLayer> jobj =
       weak_java_scene_layer_.get(env).As<JContextualSearchSceneLayer>();
   if (jobj) {

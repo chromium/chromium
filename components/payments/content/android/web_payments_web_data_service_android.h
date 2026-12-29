@@ -93,7 +93,7 @@ class WebPaymentsWebDataServiceAndroid {
   base::WeakPtr<content::WebContents> web_contents_;
 
   // Pointer to the java counterpart.
-  jni_zero::ScopedJavaGlobalWeakRef weak_java_obj_;
+  jni_zero::ScopedJavaGlobalWeakRef<JWebPaymentsWebDataService> weak_java_obj_;
 
   base::WeakPtrFactory<WebPaymentsWebDataServiceAndroid> weak_ptr_factory_{
       this};

@@ -91,7 +91,7 @@ bool GinJavaMethodInvocationHelper::AppendObjectRef(
   if (value->GetAsObjectID(&object_id)) {
     ObjectRefs::iterator iter = object_refs_.find(object_id);
     if (iter == object_refs_.end()) {
-      jni_zero::ScopedJavaGlobalWeakRef object_ref(
+      jni_zero::ScopedJavaGlobalWeakRef<jobject> object_ref(
           dispatcher->GetObjectWeakRef(object_id));
       if (!object_ref.is_uninitialized()) {
         object_refs_.insert(std::make_pair(object_id, object_ref));

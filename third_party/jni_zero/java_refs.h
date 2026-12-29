@@ -1085,37 +1085,61 @@ class JNI_ZERO_TRIVIAL_ABI JNI_ZERO_GSL_OWNER ScopedJavaGlobalRef
   }
 };
 
+namespace internal {
+// Out-of-line helpers shared by all ScopedJavaGlobalWeakRef<T> instantiations
+// to avoid duplicating JNI weak-ref calls per Java type.
+jweak NewWeakGlobalRef(JNIEnv* env, jobject obj);
+void ReleaseWeakGlobalRef(jweak obj) noexcept;
+jobject NewLocalRefFromWeak(JNIEnv* env, jweak obj);
+void AssignWeakGlobalRef(jweak& dst, jweak src);
+}  // namespace internal
+
 // Wrapper for working with weak references.
 //
 // Weak global references have their own table, which Android also limits to
 // 51,200 entries per process. See ScopedJavaGlobalRef for guidance on classes
 // with many live instances.
+template <typename T = jobject>
+  requires internal::IsJobject<T>
 class ScopedJavaGlobalWeakRef {
  public:
   ScopedJavaGlobalWeakRef() = default;
-  ScopedJavaGlobalWeakRef(const ScopedJavaGlobalWeakRef& orig);
-  ScopedJavaGlobalWeakRef(ScopedJavaGlobalWeakRef&& orig) : obj_(orig.obj_) {
-    orig.obj_ = nullptr;
+  ScopedJavaGlobalWeakRef(const ScopedJavaGlobalWeakRef& orig) {
+    internal::AssignWeakGlobalRef(obj_, orig.obj_);
   }
-  ScopedJavaGlobalWeakRef(JNIEnv* env, JavaRef<jobject> obj);
+  ScopedJavaGlobalWeakRef(ScopedJavaGlobalWeakRef&& orig) noexcept
+      : obj_(std::exchange(orig.obj_, nullptr)) {}
+  ScopedJavaGlobalWeakRef(JNIEnv* env, JavaRef<T> obj) {
+    internal::AssumeThreadEnv(env);
+    obj_ = internal::NewWeakGlobalRef(env, obj.obj());
+  }
   ~ScopedJavaGlobalWeakRef() { reset(); }
 
-  void operator=(const ScopedJavaGlobalWeakRef& rhs) { Assign(rhs); }
-  void operator=(ScopedJavaGlobalWeakRef&& rhs) { std::swap(obj_, rhs.obj_); }
+  ScopedJavaGlobalWeakRef& operator=(const ScopedJavaGlobalWeakRef& rhs) {
+    internal::AssignWeakGlobalRef(obj_, rhs.obj_);
+    return *this;
+  }
+  ScopedJavaGlobalWeakRef& operator=(ScopedJavaGlobalWeakRef&& rhs) noexcept {
+    std::swap(obj_, rhs.obj_);
+    return *this;
+  }
 
-  ScopedJavaLocalRef<jobject> get(JNIEnv* env) const;
+  ScopedJavaLocalRef<T> get(JNIEnv* env) const {
+    return jni_zero::AdoptRef(
+        env, static_cast<T>(internal::NewLocalRefFromWeak(env, obj_)));
+  }
 
   // Returns true if the weak reference has not been initialized to point at
-  // an object (or ḣas had reset() called).
+  // an object (or has had reset() called).
   // Do not call this to test if the object referred to still exists! The weak
   // reference remains initialized even if the target object has been collected.
   bool is_uninitialized() const { return obj_ == nullptr; }
 
-  void reset();
+  void reset() noexcept {
+    internal::ReleaseWeakGlobalRef(std::exchange(obj_, nullptr));
+  }
 
  private:
-  void Assign(const ScopedJavaGlobalWeakRef& rhs);
-
   jweak obj_ = nullptr;
 };
 

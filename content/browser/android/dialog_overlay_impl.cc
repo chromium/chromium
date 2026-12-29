@@ -98,7 +98,7 @@ DialogOverlayImpl::DialogOverlayImpl(JavaRef<JDialogOverlayImpl> obj,
   CHECK(rfhi_, base::NotFatalUntil::M159);
 
   JNIEnv* env = AttachCurrentThread();
-  obj_ = jni_zero::ScopedJavaGlobalWeakRef(env, obj);
+  obj_ = jni_zero::ScopedJavaGlobalWeakRef<JDialogOverlayImpl>(env, obj);
 
   // Make sure RenderFrameDeleted will be called on RFH and thus we will clean
   // up.

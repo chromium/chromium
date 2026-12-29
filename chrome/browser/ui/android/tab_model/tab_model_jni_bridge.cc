@@ -122,11 +122,11 @@ ui::WindowAndroid* GetWindowAndroid(SessionID session_id,
   return nullptr;
 }
 
-// `ScopedJavaGlobalWeakRef` is untyped; `TabModelJniBridge::java_object_`
-// always holds a `TabModelJniBridge`.
+// `TabModelJniBridge::java_object_` is typed as `JTabModel` to avoid exposing
+// `chrome_jni_headers` in the header, and always holds a `TabModelJniBridge`.
 ScopedJavaLocalRef<JTabModelJniBridge> GetJavaBridge(
     JNIEnv* env,
-    const jni_zero::ScopedJavaGlobalWeakRef& java_object) {
+    const jni_zero::ScopedJavaGlobalWeakRef<JTabModel>& java_object) {
   return java_object.get(env).As<JTabModelJniBridge>();
 }
 

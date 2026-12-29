@@ -47,7 +47,7 @@ ScopedJavaLocalRef<JFormData> FormDataAndroidBridgeImpl::GetOrCreateJavaPeer(
       env, session_id.value(), form.name(),
       /*origin=*/
       form.url().DeprecatedGetOriginAsURL().spec(), android_objects);
-  java_ref_ = jni_zero::ScopedJavaGlobalWeakRef(env, obj);
+  java_ref_ = jni_zero::ScopedJavaGlobalWeakRef<JFormData>(env, obj);
   return obj;
 }
 

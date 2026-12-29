@@ -116,4 +116,11 @@ void ToJniTypeObjectArrayRequiresClass(
   (void)ToJniType<JArray<JCustomElement>>(custom);  // expected-error@*:* {{ToJniType<JArray<T>> requires an explicit element jclass argument}}
 }
 
+void WeakGlobalRefTypeSafety(JNIEnv* env, JavaRef<jstring> str) {
+  [[maybe_unused]] ScopedJavaGlobalWeakRef<int> non_jobject;  // expected-error {{constraints not satisfied for class template 'ScopedJavaGlobalWeakRef'}}
+  [[maybe_unused]] ScopedJavaGlobalWeakRef<JCustomElement> wrong_ctor(env, str);  // expected-error {{no matching constructor for initialization of 'ScopedJavaGlobalWeakRef<JCustomElement>'}}
+  ScopedJavaGlobalWeakRef<JCustomElement> weak;
+  [[maybe_unused]] ScopedJavaLocalRef<jstring> wrong_get = weak.get(env);  // expected-error {{no viable conversion from 'ScopedJavaLocalRef<jni_zero::_JCustomElement *>' to 'ScopedJavaLocalRef<jstring>'}}
+}
+
 }  // namespace jni_zero

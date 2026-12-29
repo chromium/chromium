@@ -180,8 +180,8 @@ inline constexpr bool kHoldsLocalRef<JavaRef<T>> = true;
 template <typename T>
 inline constexpr bool kHoldsLocalRef<ScopedJavaGlobalRef<T>> = false;
 
-template <>
-inline constexpr bool kHoldsLocalRef<ScopedJavaGlobalWeakRef> = false;
+template <typename T>
+inline constexpr bool kHoldsLocalRef<ScopedJavaGlobalWeakRef<T>> = false;
 
 // Allow null literal conversions to any jobject subclass.
 template <typename JType>

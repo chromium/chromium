@@ -147,9 +147,7 @@ void LayerTitleCache::UpdateTabBubble(int32_t tab_id, bool show_bubble) {
 DecorationTabTitle* LayerTitleCache::GetTitleLayer(int tab_id) {
   if (!layer_cache_.Lookup(tab_id)) {
     JNIEnv* env = jni_zero::AttachCurrentThread();
-    // `ScopedJavaGlobalWeakRef` is untyped.
-    weak_java_title_cache_.get(env).As<JLayerTitleCache>()->buildUpdatedTitle(
-        env, tab_id);
+    weak_java_title_cache_.get(env)->buildUpdatedTitle(env, tab_id);
   }
 
   return layer_cache_.Lookup(tab_id);
@@ -164,10 +162,8 @@ DecorationIconTitle* LayerTitleCache::GetGroupTitleLayer(
   }
 
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  // `ScopedJavaGlobalWeakRef` is untyped.
-  weak_java_title_cache_.get(env)
-      .As<JLayerTitleCache>()
-      ->buildUpdatedGroupTitle(env, group_id, incognito);
+  weak_java_title_cache_.get(env)->buildUpdatedGroupTitle(env, group_id,
+                                                          incognito);
 
   // Retry the find.
   it = group_layer_cache_.find(group_id);

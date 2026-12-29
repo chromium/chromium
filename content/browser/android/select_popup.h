@@ -9,6 +9,7 @@
 #include <stdint.h>
 
 #include "base/memory/raw_ptr.h"
+#include "content/public/android/content_jni_headers/SelectPopup_shared_jni.h"
 #include "mojo/public/cpp/bindings/pending_remote.h"
 #include "mojo/public/cpp/bindings/remote.h"
 #include "third_party/blink/public/mojom/choosers/popup_menu.mojom.h"
@@ -51,7 +52,7 @@ class SelectPopup {
 
  private:
   raw_ptr<WebContentsImpl> web_contents_;
-  jni_zero::ScopedJavaGlobalWeakRef java_obj_;
+  jni_zero::ScopedJavaGlobalWeakRef<JSelectPopup> java_obj_;
 
   // Select popup view
   ui::ViewAndroid::ScopedAnchorView popup_view_;

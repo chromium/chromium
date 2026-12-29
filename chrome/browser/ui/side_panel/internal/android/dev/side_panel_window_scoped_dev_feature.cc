@@ -90,9 +90,8 @@ SidePanelNativeView SidePanelWindowScopedDevFeature::GetOrCreateView(
 ScopedJavaLocalRef<JSidePanelWindowScopedDevFeatureImpl>
 SidePanelWindowScopedDevFeature::java_dev_feature() const {
   JNIEnv* env = AttachCurrentThread();
-  // `ScopedJavaGlobalWeakRef` is untyped.
   ScopedJavaLocalRef<JSidePanelWindowScopedDevFeatureImpl> local_ref =
-      java_dev_feature_.get(env).As<JSidePanelWindowScopedDevFeatureImpl>();
+      java_dev_feature_.get(env);
   CHECK(local_ref);
   return local_ref;
 }

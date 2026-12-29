@@ -98,7 +98,7 @@ TabModalDialogViewAndroid::TabModalDialogViewAndroid(
   DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
 
   JNIEnv* env = AttachCurrentThread();
-  jwindow_weak_ref_ = jni_zero::ScopedJavaGlobalWeakRef(
+  jwindow_weak_ref_ = jni_zero::ScopedJavaGlobalWeakRef<JWindowAndroid>(
       env, parent_web_contents->GetTopLevelNativeWindow()->GetJavaObject());
 
   ScopedJavaLocalRef<JJavascriptTabModalDialog> dialog_object;

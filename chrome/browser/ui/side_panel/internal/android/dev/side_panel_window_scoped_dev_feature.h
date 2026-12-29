@@ -38,7 +38,8 @@ class SidePanelWindowScopedDevFeature {
   jni_zero::ScopedJavaLocalRef<JSidePanelWindowScopedDevFeatureImpl>
   java_dev_feature() const;
 
-  const jni_zero::ScopedJavaGlobalWeakRef java_dev_feature_;
+  const jni_zero::ScopedJavaGlobalWeakRef<JSidePanelWindowScopedDevFeatureImpl>
+      java_dev_feature_;
   const raw_ptr<BrowserWindowInterface> browser_window_;
 };
 

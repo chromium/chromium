@@ -76,7 +76,7 @@ class CONTENT_EXPORT GinJavaBridgeDispatcherHost
   void PrimaryMainDocumentElementAvailable() override;
 
   // GinJavaMethodInvocationHelper::DispatcherDelegate
-  jni_zero::ScopedJavaGlobalWeakRef GetObjectWeakRef(
+  jni_zero::ScopedJavaGlobalWeakRef<jobject> GetObjectWeakRef(
       GinJavaBoundObject::ObjectID object_id) override;
 
   // mojom::GinJavaBridgeHost overrides:
@@ -211,7 +211,7 @@ class CONTENT_EXPORT GinJavaBridgeDispatcherHost
                                     jni_zero::JavaRef<jobject> object)
       EXCLUSIVE_LOCKS_REQUIRED(objects_lock_);
   void RemoveFromRetainedObjectSetLocked(
-      const jni_zero::ScopedJavaGlobalWeakRef& ref)
+      const jni_zero::ScopedJavaGlobalWeakRef<jobject>& ref)
       EXCLUSIVE_LOCKS_REQUIRED(objects_lock_);
   void DeleteObjectForDocumentLocked(const blink::DocumentToken& document_token,
                                      GinJavaBoundObject::ObjectID object_id)
@@ -251,7 +251,7 @@ class CONTENT_EXPORT GinJavaBridgeDispatcherHost
   // roots that would prevent WebContents from being garbage collected.
   // While retained_object_set_ is alive, it contains the exact set of Java
   // objects present in objects_.
-  jni_zero::ScopedJavaGlobalWeakRef retained_object_set_
+  jni_zero::ScopedJavaGlobalWeakRef<jobject> retained_object_set_
       GUARDED_BY(objects_lock_);
   ObjectMap objects_ GUARDED_BY(objects_lock_);
   base::Lock objects_lock_;

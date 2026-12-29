@@ -124,7 +124,7 @@ class OverlayWindowAndroid : public content::VideoOverlayWindow,
 
   base::UnguessableToken token_{base::UnguessableToken::Create()};
 
-  jni_zero::ScopedJavaGlobalWeakRef java_ref_;
+  jni_zero::ScopedJavaGlobalWeakRef<JVideoOverlayActivity> java_ref_;
   raw_ptr<ui::WindowAndroid> window_android_;
   raw_ptr<thin_webview::android::CompositorView> compositor_view_;
   scoped_refptr<cc::slim::SurfaceLayer> surface_layer_;

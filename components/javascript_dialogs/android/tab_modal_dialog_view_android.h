@@ -61,7 +61,7 @@ class TabModalDialogViewAndroid : public TabModalDialogView {
 
   std::unique_ptr<TabModalDialogViewAndroid> dialog_;
   jni_zero::ScopedJavaGlobalRef<JJavascriptTabModalDialog> dialog_jobject_;
-  jni_zero::ScopedJavaGlobalWeakRef jwindow_weak_ref_;
+  jni_zero::ScopedJavaGlobalWeakRef<JWindowAndroid> jwindow_weak_ref_;
 
   content::JavaScriptDialogManager::DialogClosedCallback
       callback_on_button_clicked_;

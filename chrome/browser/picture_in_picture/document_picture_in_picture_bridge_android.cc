@@ -33,16 +33,16 @@ class DocumentPictureInPictureActivityObserver
   void SetActivity(
       jni_zero::JavaRef<JDocumentPictureInPictureActivity> java_activity) {
     JNIEnv* env = jni_zero::AttachCurrentThread();
-    java_activity_ = jni_zero::ScopedJavaGlobalWeakRef(env, java_activity);
+    java_activity_ =
+        jni_zero::ScopedJavaGlobalWeakRef<JDocumentPictureInPictureActivity>(
+            env, java_activity);
   }
 
   // PictureInPictureWindowManager::Observer:
   void OnExitPictureInPicture() override {
     JNIEnv* env = jni_zero::AttachCurrentThread();
-    // `ScopedJavaGlobalWeakRef` is untyped.
     jni_zero::ScopedJavaLocalRef<JDocumentPictureInPictureActivity>
-        local_activity =
-            java_activity_.get(env).As<JDocumentPictureInPictureActivity>();
+        local_activity = java_activity_.get(env);
     if (!local_activity.is_null()) {
       local_activity->closeActivity(env);
     }
@@ -51,7 +51,8 @@ class DocumentPictureInPictureActivityObserver
   }
 
  private:
-  jni_zero::ScopedJavaGlobalWeakRef java_activity_;
+  jni_zero::ScopedJavaGlobalWeakRef<JDocumentPictureInPictureActivity>
+      java_activity_;
 };
 
 }  // namespace

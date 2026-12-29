@@ -555,8 +555,8 @@ GinJavaBoundObject::ObjectID GinJavaBridgeDispatcherHost::FindOrAddNamedObject(
 
   scoped_refptr<GinJavaBoundObject> new_object =
       GinJavaBoundObject::CreateNamed(
-          jni_zero::ScopedJavaGlobalWeakRef(env, object), safe_annotation_clazz,
-          std::move(matcher));
+          jni_zero::ScopedJavaGlobalWeakRef<jobject>(env, object),
+          safe_annotation_clazz, std::move(matcher));
   GinJavaBoundObject::ObjectID object_id = next_object_id_++;
   objects_.emplace(object_id, std::move(new_object));
   AddObjectToRetainedSetLocked(env, object);
@@ -580,8 +580,8 @@ GinJavaBridgeDispatcherHost::FindOrAddTransientObject(
 
   scoped_refptr<GinJavaBoundObject> new_object =
       GinJavaBoundObject::CreateTransient(
-          jni_zero::ScopedJavaGlobalWeakRef(env, object), safe_annotation_clazz,
-          holder, origin);
+          jni_zero::ScopedJavaGlobalWeakRef<jobject>(env, object),
+          safe_annotation_clazz, holder, origin);
   GinJavaBoundObject::ObjectID object_id = next_object_id_++;
   objects_.emplace(object_id, std::move(new_object));
   AddObjectToRetainedSetLocked(env, object);
@@ -601,12 +601,13 @@ GinJavaBridgeDispatcherHost::FindObjectLocked(
   return objects_.end();
 }
 
-jni_zero::ScopedJavaGlobalWeakRef GinJavaBridgeDispatcherHost::GetObjectWeakRef(
+jni_zero::ScopedJavaGlobalWeakRef<jobject>
+GinJavaBridgeDispatcherHost::GetObjectWeakRef(
     GinJavaBoundObject::ObjectID object_id) {
   base::AutoLock locker(objects_lock_);
   scoped_refptr<GinJavaBoundObject> object = FindObjectLocked(object_id);
   if (!object) {
-    return jni_zero::ScopedJavaGlobalWeakRef();
+    return jni_zero::ScopedJavaGlobalWeakRef<jobject>();
   }
   if (current_invocation_origin_ &&
       !object->IsAllowedForOrigin(*current_invocation_origin_,
@@ -615,13 +616,13 @@ jni_zero::ScopedJavaGlobalWeakRef GinJavaBridgeDispatcherHost::GetObjectWeakRef(
     // message arrives after a navigation. We only want to mark the message as
     // bad if the renderer never had access to the object.
     current_invocation_had_unauthorized_arg_ = true;
-    return jni_zero::ScopedJavaGlobalWeakRef();
+    return jni_zero::ScopedJavaGlobalWeakRef<jobject>();
   }
   return object->GetWeakRef();
 }
 
 void GinJavaBridgeDispatcherHost::RemoveFromRetainedObjectSetLocked(
-    const jni_zero::ScopedJavaGlobalWeakRef& ref) {
+    const jni_zero::ScopedJavaGlobalWeakRef<jobject>& ref) {
   objects_lock_.AssertAcquired();
   JNIEnv* env = jni_zero::AttachCurrentThread();
   jni_zero::ScopedJavaLocalRef<jobject> retained_object_set =

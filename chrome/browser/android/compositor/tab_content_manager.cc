@@ -344,10 +344,7 @@ scoped_refptr<cc::slim::Layer> TabContentManager::GetLiveLayer(int tab_id) {
 TabAndroid* TabContentManager::GetTab(int tab_id) {
   CHECK_NE(tab_id, TabAndroid::kInvalidTabId);
   JNIEnv* env = AttachCurrentThread();
-  // `ScopedJavaGlobalWeakRef` is untyped.
-  return weak_java_tab_content_manager_.get(env)
-      .As<JTabContentManager>()
-      ->getTabById(env, tab_id);
+  return weak_java_tab_content_manager_.get(env)->getTabById(env, tab_id);
 }
 
 ThumbnailLayer* TabContentManager::GetStaticLayer(int tab_id) {
@@ -585,10 +582,8 @@ void TabContentManager::OnThumbnailAddedToCache(int tab_id) {
 
 void TabContentManager::OnFinishedThumbnailRead(int tab_id) {
   JNIEnv* env = AttachCurrentThread();
-  // `ScopedJavaGlobalWeakRef` is untyped.
-  weak_java_tab_content_manager_.get(env)
-      .As<JTabContentManager>()
-      ->notifyListenersOfThumbnailChange(env, tab_id);
+  weak_java_tab_content_manager_.get(env)->notifyListenersOfThumbnailChange(
+      env, tab_id);
 }
 
 void TabContentManager::OnTabReadback(int tab_id,

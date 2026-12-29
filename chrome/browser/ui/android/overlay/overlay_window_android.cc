@@ -62,7 +62,8 @@ void OverlayWindowAndroid::Initialize(
     JNIEnv* env,
     jni_zero::JavaRef<JVideoOverlayActivity> self,
     ui::WindowAndroid* window_android) {
-  java_ref_ = jni_zero::ScopedJavaGlobalWeakRef(env, self);
+  java_ref_ =
+      jni_zero::ScopedJavaGlobalWeakRef<JVideoOverlayActivity>(env, self);
   window_android_ = window_android;
   window_android_->AddObserver(this);
 

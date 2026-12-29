@@ -98,7 +98,7 @@ class CONTENT_EXPORT AppWebMessagePort : public mojo::MessageReceiver {
   scoped_refptr<base::SingleThreadTaskRunner> runner_;
 
   blink::MessagePortDescriptor descriptor_;
-  jni_zero::ScopedJavaGlobalWeakRef j_obj_;
+  jni_zero::ScopedJavaGlobalWeakRef<JAppWebMessagePort> j_obj_;
 
   // Set when this port is receiving messages. Port should be kept alive
   // as long as it can still receive messages.

@@ -33,7 +33,7 @@ class CONTENT_EXPORT GinJavaMethodInvocationHelper
     DispatcherDelegate& operator=(const DispatcherDelegate&) = delete;
 
     virtual ~DispatcherDelegate() {}
-    virtual jni_zero::ScopedJavaGlobalWeakRef GetObjectWeakRef(
+    virtual jni_zero::ScopedJavaGlobalWeakRef<jobject> GetObjectWeakRef(
         GinJavaBoundObject::ObjectID object_id) = 0;
   };
 
@@ -95,7 +95,7 @@ class CONTENT_EXPORT GinJavaMethodInvocationHelper
                        jni_zero::JavaRef<jclass> safe_annotation_clazz);
 
   typedef std::map<GinJavaBoundObject::ObjectID,
-                   jni_zero::ScopedJavaGlobalWeakRef>
+                   jni_zero::ScopedJavaGlobalWeakRef<jobject>>
       ObjectRefs;
 
   std::unique_ptr<ObjectDelegate> object_;

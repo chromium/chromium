@@ -61,7 +61,7 @@ class AwPdfExporter {
 #endif
   void DidExportPdf(int page_count);
 
-  jni_zero::ScopedJavaGlobalWeakRef java_ref_;
+  jni_zero::ScopedJavaGlobalWeakRef<JAwPdfExporter> java_ref_;
   raw_ptr<content::WebContents> web_contents_;
 };
 

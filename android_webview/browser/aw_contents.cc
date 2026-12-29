@@ -413,7 +413,7 @@ void AwContents::SetJavaPeers(
   DCHECK_CURRENTLY_ON(BrowserThread::UI);
   // The |aw_content| param is technically spurious as it duplicates |obj| but
   // is passed over anyway to make the binding more explicit.
-  java_ref_ = jni_zero::ScopedJavaGlobalWeakRef(env, aw_contents);
+  java_ref_ = jni_zero::ScopedJavaGlobalWeakRef<JAwContents>(env, aw_contents);
 
   web_contents_delegate_ =
       std::make_unique<AwWebContentsDelegate>(env, web_contents_delegate);
@@ -785,7 +785,7 @@ void AwContents::AddVisitedLinks(
 namespace {
 
 void ShowGeolocationPromptHelperTask(
-    const jni_zero::ScopedJavaGlobalWeakRef& java_ref,
+    const jni_zero::ScopedJavaGlobalWeakRef<JAwContents>& java_ref,
     const GURL& origin) {
   JNIEnv* env = AttachCurrentThread();
   ScopedJavaLocalRef<JAwContents> j_ref = java_ref.get(env);
@@ -797,7 +797,7 @@ void ShowGeolocationPromptHelperTask(
 }
 
 void ShowGeolocationPromptHelper(
-    const jni_zero::ScopedJavaGlobalWeakRef& java_ref,
+    const jni_zero::ScopedJavaGlobalWeakRef<JAwContents>& java_ref,
     const GURL& origin) {
   JNIEnv* env = AttachCurrentThread();
   if (java_ref.get(env).obj()) {
@@ -1522,7 +1522,7 @@ void AwContents::EnableOnNewPicture(bool enabled) {
 
 namespace {
 void InvokeVisualStateCallback(
-    const jni_zero::ScopedJavaGlobalWeakRef& java_ref,
+    const jni_zero::ScopedJavaGlobalWeakRef<JAwContents>& java_ref,
     int64_t request_id,
     JavaRef<JAwContents_VisualStateCallback> callback,
     bool result) {

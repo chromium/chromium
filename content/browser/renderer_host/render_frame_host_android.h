@@ -125,7 +125,7 @@ class RenderFrameHostAndroid : public base::SupportsUserData::Data {
 
  private:
   const raw_ptr<RenderFrameHostImpl> render_frame_host_;
-  jni_zero::ScopedJavaGlobalWeakRef obj_;
+  jni_zero::ScopedJavaGlobalWeakRef<JRenderFrameHostImpl> obj_;
 };
 
 }  // namespace content

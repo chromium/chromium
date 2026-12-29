@@ -74,7 +74,7 @@ class AwPermissionRequest {
   void DeleteThis();
 
   std::unique_ptr<AwPermissionRequestDelegate> delegate_;
-  jni_zero::ScopedJavaGlobalWeakRef java_ref_;
+  jni_zero::ScopedJavaGlobalWeakRef<JAwPermissionRequest> java_ref_;
 
   bool processed_;
   base::WeakPtrFactory<AwPermissionRequest> weak_factory_{this};

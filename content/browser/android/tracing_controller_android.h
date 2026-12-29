@@ -62,7 +62,8 @@ class TracingControllerAndroid {
       float percent_full,
       size_t approximate_event_count);
 
-  jni_zero::ScopedJavaGlobalWeakRef weak_java_object_;
+  jni_zero::ScopedJavaGlobalWeakRef<JTracingControllerAndroidImpl>
+      weak_java_object_;
   base::WeakPtrFactory<TracingControllerAndroid> weak_factory_{this};
 };
 

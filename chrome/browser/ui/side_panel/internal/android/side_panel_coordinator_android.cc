@@ -1007,10 +1007,8 @@ void SidePanelCoordinatorAndroid::ClearCachedEntryViews(
 
 ScopedJavaLocalRef<JSidePanelCoordinatorAndroidBridge>
 SidePanelCoordinatorAndroid::java_coordinator() const {
-  // `ScopedJavaGlobalWeakRef` is untyped.
   ScopedJavaLocalRef<JSidePanelCoordinatorAndroidBridge> local_ref =
-      java_coordinator_.get(AttachCurrentThread())
-          .As<JSidePanelCoordinatorAndroidBridge>();
+      java_coordinator_.get(AttachCurrentThread());
 
   CHECK(local_ref) << "Java SidePanelCoordinatorAndroid is the sole owner of "
                       "C++ SidePanelCoordinatorAndroid, so the Java object "

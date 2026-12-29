@@ -10,10 +10,13 @@ namespace jni_zero {
 
 static_assert(sizeof(ScopedJavaLocalRef<jobject>) == sizeof(jobject));
 static_assert(sizeof(ScopedJavaGlobalRef<jobject>) == sizeof(jobject));
+static_assert(sizeof(ScopedJavaGlobalWeakRef<jobject>) == sizeof(jweak));
 static_assert(
     std::is_nothrow_move_constructible_v<ScopedJavaLocalRef<jobject>>);
 static_assert(
     std::is_nothrow_move_constructible_v<ScopedJavaGlobalRef<jobject>>);
+static_assert(
+    std::is_nothrow_move_constructible_v<ScopedJavaGlobalWeakRef<jobject>>);
 
 namespace {
 // LINT.IfChange(kDefaultLocalFrameCapacity)
@@ -110,38 +113,34 @@ void internal::JavaRefBase<jobject>::SetNewGlobalRef(JNIEnv* env, jobject obj) {
   obj_ = obj;
 }
 
-ScopedJavaGlobalWeakRef::ScopedJavaGlobalWeakRef(
-    const ScopedJavaGlobalWeakRef& orig) {
-  Assign(orig);
+jweak internal::NewWeakGlobalRef(JNIEnv* env, jobject obj) {
+  return obj ? env->NewWeakGlobalRef(obj) : nullptr;
 }
 
-ScopedJavaGlobalWeakRef::ScopedJavaGlobalWeakRef(JNIEnv* env,
-                                                 JavaRef<jobject> obj)
-    : obj_(env->NewWeakGlobalRef(obj.obj())) {}
-
-void ScopedJavaGlobalWeakRef::reset() {
-  if (obj_) {
-    internal::GetThreadEnv()->DeleteWeakGlobalRef(obj_);
-    obj_ = nullptr;
+void internal::ReleaseWeakGlobalRef(jweak obj) noexcept {
+  if (obj) {
+    GetThreadEnv()->DeleteWeakGlobalRef(obj);
   }
 }
 
-ScopedJavaLocalRef<jobject> ScopedJavaGlobalWeakRef::get(JNIEnv* env) const {
-  jobject real = obj_ ? real = env->NewLocalRef(obj_) : nullptr;
-  return jni_zero::AdoptRef(env, real);
+jobject internal::NewLocalRefFromWeak(JNIEnv* env, jweak obj) {
+  return obj ? env->NewLocalRef(obj) : nullptr;
 }
 
-void ScopedJavaGlobalWeakRef::Assign(const ScopedJavaGlobalWeakRef& other) {
-  if (&other == this) {
+void internal::AssignWeakGlobalRef(jweak& dst, jweak src) {
+  // Handles both self-assignment (each live instance uniquely owns its jweak)
+  // and empty-to-empty copies without calling GetThreadEnv() when no JVM is
+  // initialized.
+  if (dst == src) {
     return;
   }
 
-  JNIEnv* env = internal::GetThreadEnv();
-  if (obj_) {
-    env->DeleteWeakGlobalRef(obj_);
+  JNIEnv* env = GetThreadEnv();
+  jweak new_ref = src ? env->NewWeakGlobalRef(src) : nullptr;
+  if (dst) {
+    env->DeleteWeakGlobalRef(dst);
   }
-
-  obj_ = other.obj_ ? env->NewWeakGlobalRef(other.obj_) : nullptr;
+  dst = new_ref;
 }
 
 }  // namespace jni_zero

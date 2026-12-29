@@ -35,7 +35,8 @@ jni_zero::ScopedJavaLocalRef<JAwPermissionRequest> AwPermissionRequest::Create(
       AwPermissionRequestJni::create(
           env, jni_zero::MakeUnique(std::move(permission_request)), origin,
           resources);
-  raw_request->java_ref_ = jni_zero::ScopedJavaGlobalWeakRef(env, java_peer);
+  raw_request->java_ref_ =
+      jni_zero::ScopedJavaGlobalWeakRef<JAwPermissionRequest>(env, java_peer);
   return java_peer;
 }
 

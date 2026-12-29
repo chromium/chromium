@@ -155,7 +155,7 @@ class AwContentsClientBridge {
   void TakeSafeBrowsingAction(int action, bool reporting, int request_id);
 
  private:
-  jni_zero::ScopedJavaGlobalWeakRef java_ref_;
+  jni_zero::ScopedJavaGlobalWeakRef<JAwContentsClientBridge> java_ref_;
 
   base::IDMap<std::unique_ptr<CertErrorCallback>> pending_cert_error_callbacks_;
   base::IDMap<std::unique_ptr<SafeBrowsingActionCallback>>

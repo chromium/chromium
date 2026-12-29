@@ -19,7 +19,7 @@ namespace content {
 
 // static
 GinJavaBoundObject* GinJavaBoundObject::CreateNamed(
-    const jni_zero::ScopedJavaGlobalWeakRef& ref,
+    const jni_zero::ScopedJavaGlobalWeakRef<jobject>& ref,
     jni_zero::JavaRef<jclass> safe_annotation_clazz,
     OriginMatcherRef matcher) {
   return new GinJavaBoundObject(ref, safe_annotation_clazz, std::move(matcher));
@@ -27,7 +27,7 @@ GinJavaBoundObject* GinJavaBoundObject::CreateNamed(
 
 // static
 GinJavaBoundObject* GinJavaBoundObject::CreateTransient(
-    const jni_zero::ScopedJavaGlobalWeakRef& ref,
+    const jni_zero::ScopedJavaGlobalWeakRef<jobject>& ref,
     jni_zero::JavaRef<jclass> safe_annotation_clazz,
     const blink::DocumentToken& holder,
     url::Origin origin) {
@@ -38,7 +38,7 @@ GinJavaBoundObject* GinJavaBoundObject::CreateTransient(
 }
 
 GinJavaBoundObject::GinJavaBoundObject(
-    const jni_zero::ScopedJavaGlobalWeakRef& ref,
+    const jni_zero::ScopedJavaGlobalWeakRef<jobject>& ref,
     jni_zero::JavaRef<jclass> safe_annotation_clazz,
     OriginMatcherRef matcher)
     : ref_(ref),
@@ -49,7 +49,7 @@ GinJavaBoundObject::GinJavaBoundObject(
 }
 
 GinJavaBoundObject::GinJavaBoundObject(
-    const jni_zero::ScopedJavaGlobalWeakRef& ref,
+    const jni_zero::ScopedJavaGlobalWeakRef<jobject>& ref,
     jni_zero::JavaRef<jclass> safe_annotation_clazz,
     const std::set<blink::DocumentToken>& holders,
     url::Origin transient_origin)

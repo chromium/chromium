@@ -93,7 +93,7 @@ class TextSuggestionHostAndroid
   // TextSuggestionPopupController holds the strong reference and releases our
   // JniRawPtr in destroy(); holding it strongly from native would keep WebView
   // from being garbage collected.
-  jni_zero::ScopedJavaGlobalWeakRef java_host_;
+  jni_zero::ScopedJavaGlobalWeakRef<JTextSuggestionHost> java_host_;
   mojo::Remote<blink::mojom::TextSuggestionBackend> text_suggestion_backend_;
   std::unique_ptr<TextSuggestionHostMojoImplAndroid> text_suggestion_impl_;
   input::TimeoutMonitor suggestion_menu_timeout_;

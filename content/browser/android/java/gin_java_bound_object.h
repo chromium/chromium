@@ -34,18 +34,18 @@ class CONTENT_EXPORT GinJavaBoundObject
 
   // Create a bound object for an object injected as a bound global variable.
   static GinJavaBoundObject* CreateNamed(
-      const jni_zero::ScopedJavaGlobalWeakRef& ref,
+      const jni_zero::ScopedJavaGlobalWeakRef<jobject>& ref,
       jni_zero::JavaRef<jclass> safe_annotation_clazz,
       OriginMatcherRef matcher);
   // Create a bound object for a function return value.
   static GinJavaBoundObject* CreateTransient(
-      const jni_zero::ScopedJavaGlobalWeakRef& ref,
+      const jni_zero::ScopedJavaGlobalWeakRef<jobject>& ref,
       jni_zero::JavaRef<jclass> safe_annotation_clazz,
       const blink::DocumentToken& holder,
       url::Origin origin);
 
   // The following methods can be called on any thread.
-  jni_zero::ScopedJavaGlobalWeakRef& GetWeakRef() { return ref_; }
+  jni_zero::ScopedJavaGlobalWeakRef<jobject>& GetWeakRef() { return ref_; }
   jni_zero::ScopedJavaLocalRef<jobject> GetLocalRef(JNIEnv* env) const {
     return ref_.get(env);
   }
@@ -92,10 +92,10 @@ class CONTENT_EXPORT GinJavaBoundObject
  private:
   friend class base::RefCountedThreadSafe<GinJavaBoundObject>;
 
-  GinJavaBoundObject(const jni_zero::ScopedJavaGlobalWeakRef& ref,
+  GinJavaBoundObject(const jni_zero::ScopedJavaGlobalWeakRef<jobject>& ref,
                      jni_zero::JavaRef<jclass> safe_annotation_clazz,
                      OriginMatcherRef matcher);
-  GinJavaBoundObject(const jni_zero::ScopedJavaGlobalWeakRef& ref,
+  GinJavaBoundObject(const jni_zero::ScopedJavaGlobalWeakRef<jobject>& ref,
                      jni_zero::JavaRef<jclass> safe_annotation_clazz,
                      const std::set<blink::DocumentToken>& holders,
                      url::Origin transient_origin);
@@ -104,7 +104,7 @@ class CONTENT_EXPORT GinJavaBoundObject
   // The following methods are called on the background thread.
   void EnsureMethodsAreSetUp();
 
-  jni_zero::ScopedJavaGlobalWeakRef ref_;
+  jni_zero::ScopedJavaGlobalWeakRef<jobject> ref_;
 
   // An object must be kept in retained_object_set_ either if it has
   // names (`!named_matchers_.empty()`) or if it has a non-empty `holders_` set.

@@ -83,7 +83,7 @@ class DialogOverlayImpl : public ui::ViewAndroidObserver,
   void ObserveContainerViewIfNeeded(jni_zero::JavaRef<JView> container_view);
 
   // Java object that owns us.
-  jni_zero::ScopedJavaGlobalWeakRef obj_;
+  jni_zero::ScopedJavaGlobalWeakRef<JDialogOverlayImpl> obj_;
 
   // RenderFrameHostImpl* associated with the given overlay routing token.
   raw_ptr<RenderFrameHostImpl> rfhi_;

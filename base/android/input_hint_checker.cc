@@ -89,7 +89,7 @@ void InputHintChecker::SetView(JNIEnv* env,
   if (state == InitState::kFailedToInitialize) {
     return;
   }
-  view_ = jni_zero::ScopedJavaGlobalWeakRef(env, root_view);
+  view_ = jni_zero::ScopedJavaGlobalWeakRef<jobject>(env, root_view);
   if (!root_view) {
     return;
   }

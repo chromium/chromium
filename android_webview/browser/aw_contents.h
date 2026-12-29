@@ -423,7 +423,7 @@ class AwContents : public FindHelper::Listener,
   // The height that the page is laid out for in a view of `view_height`.
   int GetLayoutHeight(int view_height) const;
 
-  jni_zero::ScopedJavaGlobalWeakRef java_ref_;
+  jni_zero::ScopedJavaGlobalWeakRef<JAwContents> java_ref_;
   BrowserViewRenderer browser_view_renderer_;  // Must outlive |web_contents_|.
   std::unique_ptr<content::WebContents> web_contents_;
   std::unique_ptr<AwWebContentsDelegate> web_contents_delegate_;

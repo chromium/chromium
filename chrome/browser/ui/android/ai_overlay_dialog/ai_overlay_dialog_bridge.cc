@@ -52,9 +52,8 @@ AiOverlayDialogBridge::AiOverlayDialogBridge(
 
 AiOverlayDialogBridge::~AiOverlayDialogBridge() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  // `ScopedJavaGlobalWeakRef` is untyped.
   jni_zero::ScopedJavaLocalRef<JAiOverlayDialogBridge> java_bridge =
-      java_bridge_.get(env).As<JAiOverlayDialogBridge>();
+      java_bridge_.get(env);
   if (java_bridge) {
     java_bridge->clearNativePtr(env);
   }

@@ -205,7 +205,7 @@ class TabModelJniBridge : public TabModel {
   static TabModel* FromJavaObject(jni_zero::JavaRef<JTabModel> obj);
 
  private:
-  jni_zero::ScopedJavaGlobalWeakRef java_object_;
+  jni_zero::ScopedJavaGlobalWeakRef<JTabModel> java_object_;
 
   // The observer bridge. This exists as long as there are registered observers.
   // It corresponds to a Java observer that is registered with the corresponding

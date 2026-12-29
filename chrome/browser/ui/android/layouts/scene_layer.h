@@ -56,7 +56,7 @@ class SceneLayer {
   virtual SkColor GetBackgroundColor();
 
  protected:
-  jni_zero::ScopedJavaGlobalWeakRef weak_java_scene_layer_;
+  jni_zero::ScopedJavaGlobalWeakRef<JSceneLayer> weak_java_scene_layer_;
   scoped_refptr<cc::slim::Layer> layer_;
 };
 

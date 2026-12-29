@@ -39,7 +39,8 @@ class WindowScopedSidePanelRegistryBridge final {
   jni_zero::ScopedJavaLocalRef<JWindowScopedSidePanelRegistryBridge>
   java_bridge() const;
 
-  jni_zero::ScopedJavaGlobalWeakRef java_bridge_;
+  jni_zero::ScopedJavaGlobalWeakRef<JWindowScopedSidePanelRegistryBridge>
+      java_bridge_;
   std::unique_ptr<SidePanelRegistry> side_panel_registry_;
 };
 

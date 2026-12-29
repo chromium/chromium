@@ -34,7 +34,8 @@ class ExtensionBrowserWindowHelperBridge final {
   void Destroy();
 
  private:
-  jni_zero::ScopedJavaGlobalWeakRef java_bridge_;
+  jni_zero::ScopedJavaGlobalWeakRef<JExtensionBrowserWindowHelperBridgeImpl>
+      java_bridge_;
 
   extensions::ExtensionBrowserWindowHelper extension_browser_window_helper_;
 };

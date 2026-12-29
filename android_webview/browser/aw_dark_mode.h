@@ -45,7 +45,7 @@ class AwDarkMode : public content::WebContentsObserver,
   bool is_force_dark_applied_ = false;
   bool prefers_dark_from_theme_ = false;
 
-  jni_zero::ScopedJavaGlobalWeakRef jobj_;
+  jni_zero::ScopedJavaGlobalWeakRef<JAwDarkMode> jobj_;
 };
 
 }  // namespace android_webview

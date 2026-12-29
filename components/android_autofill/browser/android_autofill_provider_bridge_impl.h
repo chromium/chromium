@@ -99,7 +99,7 @@ class AndroidAutofillProviderBridgeImpl : public AndroidAutofillProviderBridge {
   raw_ref<Delegate> delegate_;
 
   // The Java counterpart of `this`.
-  jni_zero::ScopedJavaGlobalWeakRef java_ref_;
+  jni_zero::ScopedJavaGlobalWeakRef<JAutofillProvider> java_ref_;
 };
 
 }  // namespace autofill

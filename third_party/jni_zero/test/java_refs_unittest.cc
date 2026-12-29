@@ -2,6 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include <concepts>
 #include <utility>
 
 #include "testing/gtest/include/gtest/gtest.h"
@@ -51,6 +52,20 @@ TEST(JavaRefsTest, NullRefsWithoutJvm) {
   upcast_global.Reset(empty_global);
   upcast_global.Reset();
   EXPECT_FALSE(upcast_global);
+
+  static_assert(!IsJavaRef<ScopedJavaGlobalWeakRef<jstring>>);
+  static_assert(std::same_as<ScopedJavaGlobalWeakRef<>,
+                             ScopedJavaGlobalWeakRef<jobject>>);
+  ScopedJavaGlobalWeakRef<jstring> empty_weak;
+  static_assert(std::same_as<decltype(empty_weak.get(nullptr)),
+                             ScopedJavaLocalRef<jstring>>);
+  ScopedJavaGlobalWeakRef<jstring> copied_weak(empty_weak);
+  copied_weak = empty_weak;
+  ScopedJavaGlobalWeakRef<jstring> moved_weak(std::move(copied_weak));
+  copied_weak = std::move(moved_weak);
+  copied_weak.reset();
+  EXPECT_TRUE(empty_weak.is_uninitialized());
+  EXPECT_TRUE(copied_weak.is_uninitialized());
 }
 
 TEST(JavaRefsTest, AdoptMoveReleaseAndDeleteLocalRef) {
@@ -72,6 +87,9 @@ TEST(JavaRefsTest, AdoptMoveReleaseAndDeleteLocalRef) {
   env_empty_global.Reset(env, empty_global);
   EXPECT_FALSE(env_empty_local);
   EXPECT_FALSE(env_empty_global);
+  ScopedJavaGlobalWeakRef<jstring> env_empty_weak(env, empty_local);
+  EXPECT_TRUE(env_empty_weak.is_uninitialized());
+  EXPECT_FALSE(env_empty_weak.get(env));
 
   _jobject fake_storage;
   jobject fake_obj = &fake_storage;

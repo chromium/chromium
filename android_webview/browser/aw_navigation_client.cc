@@ -22,6 +22,8 @@ AwNavigationClient::AwNavigationClient(
     jni_zero::JavaRef<JAwNavigationClient> obj)
     : java_ref_(env, obj) {}
 
+AwNavigationClient::~AwNavigationClient() = default;
+
 void AwNavigationClient::OnFirstContentfulPaint(
     content::Page& page,
     const base::TimeDelta& duration) {

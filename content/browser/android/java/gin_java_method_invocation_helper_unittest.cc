@@ -67,9 +67,9 @@ class NullDispatcherDelegate
 
   ~NullDispatcherDelegate() override = default;
 
-  jni_zero::ScopedJavaGlobalWeakRef GetObjectWeakRef(
+  jni_zero::ScopedJavaGlobalWeakRef<jobject> GetObjectWeakRef(
       GinJavaBoundObject::ObjectID object_id) override {
-    return jni_zero::ScopedJavaGlobalWeakRef();
+    return jni_zero::ScopedJavaGlobalWeakRef<jobject>();
   }
 };
 
@@ -93,10 +93,10 @@ class CountingDispatcherDelegate
 
   ~CountingDispatcherDelegate() override = default;
 
-  jni_zero::ScopedJavaGlobalWeakRef GetObjectWeakRef(
+  jni_zero::ScopedJavaGlobalWeakRef<jobject> GetObjectWeakRef(
       GinJavaBoundObject::ObjectID object_id) override {
     counters_[object_id]++;
-    return jni_zero::ScopedJavaGlobalWeakRef();
+    return jni_zero::ScopedJavaGlobalWeakRef<jobject>();
   }
 
   void AssertInvocationsCount(GinJavaBoundObject::ObjectID begin_object_id,

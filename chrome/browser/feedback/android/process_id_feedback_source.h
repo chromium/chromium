@@ -39,7 +39,7 @@ class ProcessIdFeedbackSource
   ~ProcessIdFeedbackSource();
 
   std::map<int, std::vector<base::ProcessHandle>> process_ids_;
-  jni_zero::ScopedJavaGlobalWeakRef java_ref_;
+  jni_zero::ScopedJavaGlobalWeakRef<JProcessIdFeedbackSource> java_ref_;
 };
 
 }  // namespace android

@@ -283,7 +283,8 @@ class SidePanelCoordinatorAndroid : public SidePanelUIBase {
 
   // A weak reference to the Java `SidePanelCoordinatorAndroid`, which is
   // the sole owner of the C++ `SidePanelCoordinatorAndroid`.
-  jni_zero::ScopedJavaGlobalWeakRef java_coordinator_;
+  jni_zero::ScopedJavaGlobalWeakRef<JSidePanelCoordinatorAndroidBridge>
+      java_coordinator_;
 
   SidePanelDeferredEntryTracker deferred_entry_tracker_{browser()};
 

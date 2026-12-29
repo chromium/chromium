@@ -472,8 +472,7 @@ void ReadAloudBridge::Destroy(JNIEnv* env) {
 
 ScopedJavaLocalRef<JReadAloudNativeBridge> ReadAloudBridge::GetJavaBridge(
     JNIEnv* env) const {
-  // `ScopedJavaGlobalWeakRef` is untyped.
-  return weak_java_native_bridge_.get(env).As<JReadAloudNativeBridge>();
+  return weak_java_native_bridge_.get(env);
 }
 
 }  // namespace readaloud

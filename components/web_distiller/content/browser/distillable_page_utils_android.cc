@@ -36,8 +36,8 @@ class JniDistillabilityObserverWrapper
   void SetDelegate(
       JNIEnv* env,
       JavaRef<JDistillablePageUtils_PageDistillableDelegate> delegate) {
-    delegate_ = delegate ? jni_zero::ScopedJavaGlobalWeakRef(env, delegate)
-                         : jni_zero::ScopedJavaGlobalWeakRef();
+    delegate_ = jni_zero::ScopedJavaGlobalWeakRef<
+        JDistillablePageUtils_PageDistillableDelegate>(env, delegate);
   }
 
   void OnResult(const DistillabilityResult& result) override {
@@ -58,7 +58,9 @@ class JniDistillabilityObserverWrapper
             *contents) {}
   friend class content::WebContentsUserData<JniDistillabilityObserverWrapper>;
 
-  jni_zero::ScopedJavaGlobalWeakRef delegate_;
+  jni_zero::ScopedJavaGlobalWeakRef<
+      JDistillablePageUtils_PageDistillableDelegate>
+      delegate_;
   WEB_CONTENTS_USER_DATA_KEY_DECL();
 };
 

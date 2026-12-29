@@ -125,9 +125,11 @@ void AwMediaCaptureController::SetJavaPeer(
     JNIEnv* env,
     jni_zero::JavaRef<JAwMediaCaptureController> java_peer) {
   DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
-  auto weak_peer = jni_zero::ScopedJavaGlobalWeakRef(env, java_peer);
+  auto weak_peer = jni_zero::ScopedJavaGlobalWeakRef<JAwMediaCaptureController>(
+      env, java_peer);
   SetStateChangedCallback(base::BindRepeating(
-      [](const jni_zero::ScopedJavaGlobalWeakRef& weak_peer,
+      [](const jni_zero::ScopedJavaGlobalWeakRef<JAwMediaCaptureController>&
+             weak_peer,
          const std::string& page_url, int media_types) {
         JNIEnv* env = jni_zero::AttachCurrentThread();
         if (jni_zero::ScopedJavaLocalRef<JAwMediaCaptureController> obj =

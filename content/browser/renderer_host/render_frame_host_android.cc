@@ -126,7 +126,8 @@ RenderFrameHostAndroid::GetJavaObject() {
                 .As<JRenderFrameHostDelegate>(),
             is_incognito, rfh_id.child_id.GetUnsafeValue(),
             rfh_id.frame_routing_id);
-    obj_ = jni_zero::ScopedJavaGlobalWeakRef(env, local_ref);
+    obj_ =
+        jni_zero::ScopedJavaGlobalWeakRef<JRenderFrameHostImpl>(env, local_ref);
     return local_ref;
   }
   return obj_.get(env);

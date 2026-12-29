@@ -106,7 +106,7 @@ class LayerTitleCache {
                      tab_groups::TabGroupIdHash>
       group_layer_cache_;
 
-  jni_zero::ScopedJavaGlobalWeakRef weak_java_title_cache_;
+  jni_zero::ScopedJavaGlobalWeakRef<JLayerTitleCache> weak_java_title_cache_;
   int fade_width_;
   int icon_start_padding_;
   int icon_end_padding_;

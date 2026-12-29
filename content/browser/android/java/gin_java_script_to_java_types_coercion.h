@@ -17,7 +17,7 @@
 namespace content {
 
 typedef std::map<GinJavaBoundObject::ObjectID,
-                 jni_zero::ScopedJavaGlobalWeakRef>
+                 jni_zero::ScopedJavaGlobalWeakRef<jobject>>
     ObjectRefs;
 
 CONTENT_EXPORT jvalue CoerceJavaScriptValueToJavaValue(JNIEnv* env,

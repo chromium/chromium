@@ -49,9 +49,8 @@ WindowScopedSidePanelRegistryBridge::GetSidePanelRegistryForTesting() const {
 ScopedJavaLocalRef<JWindowScopedSidePanelRegistryBridge>
 WindowScopedSidePanelRegistryBridge::java_bridge() const {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  // `ScopedJavaGlobalWeakRef` is untyped.
   ScopedJavaLocalRef<JWindowScopedSidePanelRegistryBridge> local_ref =
-      java_bridge_.get(env).As<JWindowScopedSidePanelRegistryBridge>();
+      java_bridge_.get(env);
 
   CHECK(local_ref) << "Java WindowScopedSidePanelRegistryBridge is the sole "
                       "owner of its C++ counterpart, so the Java object "

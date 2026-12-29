@@ -33,7 +33,7 @@ class PopupTouchHandleDrawable : public ui::TouchHandleDrawable {
   float GetDrawableHorizontalPaddingRatio() const override;
 
  private:
-  jni_zero::ScopedJavaGlobalWeakRef java_ref_;
+  jni_zero::ScopedJavaGlobalWeakRef<JPopupTouchHandleDrawable> java_ref_;
 
   const float drawable_horizontal_padding_ratio_;
 };

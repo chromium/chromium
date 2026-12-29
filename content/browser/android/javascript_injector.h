@@ -44,7 +44,7 @@ class JavascriptInjector : public WebContentsUserData<JavascriptInjector> {
   WebContentsImpl& GetWebContentsImpl();
 
   // A weak reference to the Java JavascriptInjectorImpl object.
-  jni_zero::ScopedJavaGlobalWeakRef java_ref_;
+  jni_zero::ScopedJavaGlobalWeakRef<JJavascriptInjectorImpl> java_ref_;
 
   // Manages injecting Java objects.
   scoped_refptr<GinJavaBridgeDispatcherHost> java_bridge_dispatcher_host_;

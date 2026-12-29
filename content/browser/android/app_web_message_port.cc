@@ -68,7 +68,7 @@ jni_zero::ScopedJavaLocalRef<JAppWebMessagePort> AppWebMessagePort::Create(
   auto j_obj = AppWebMessagePortJni::New(
       env, reinterpret_cast<intptr_t>(app_web_message_port.release()));
   app_web_messge_port_ptr->j_obj_ =
-      jni_zero::ScopedJavaGlobalWeakRef(env, j_obj);
+      jni_zero::ScopedJavaGlobalWeakRef<JAppWebMessagePort>(env, j_obj);
   return j_obj;
 }
 

@@ -104,7 +104,8 @@ class ReadAloudBridge : public ReadAloudService::Delegate {
 
   // Weak global reference to Java ReadAloudNativeBridge to prevent Activity
   // leaks.
-  jni_zero::ScopedJavaGlobalWeakRef weak_java_native_bridge_;
+  jni_zero::ScopedJavaGlobalWeakRef<JReadAloudNativeBridge>
+      weak_java_native_bridge_;
   // ReadAloudService pointer (for handling Java -> native calls).
   raw_ptr<ReadAloudService> service_;
 };

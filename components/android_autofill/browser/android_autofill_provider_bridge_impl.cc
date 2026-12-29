@@ -54,7 +54,8 @@ void AndroidAutofillProviderBridgeImpl::AttachToJavaAutofillProvider(
     JNIEnv* env,
     JavaRef<JAutofillProvider> jcaller) {
   DCHECK(java_ref_.get(env).is_null());
-  java_ref_ = jni_zero::ScopedJavaGlobalWeakRef(env, jcaller);
+  java_ref_ =
+      jni_zero::ScopedJavaGlobalWeakRef<JAutofillProvider>(env, jcaller);
 
   ScopedJavaLocalRef<JAutofillProvider> obj = java_ref_.get(env);
   if (obj.is_null()) {

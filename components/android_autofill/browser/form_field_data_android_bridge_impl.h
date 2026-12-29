@@ -35,7 +35,7 @@ class FormFieldDataAndroidBridgeImpl : public FormFieldDataAndroidBridge {
 
  private:
   // A weak reference to the java object.
-  jni_zero::ScopedJavaGlobalWeakRef java_ref_;
+  jni_zero::ScopedJavaGlobalWeakRef<JFormFieldData> java_ref_;
 };
 
 }  // namespace autofill

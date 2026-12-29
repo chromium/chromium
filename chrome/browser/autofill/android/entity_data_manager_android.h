@@ -261,7 +261,7 @@ class EntityDataManagerAndroid : public EntityDataManager::Observer {
       entity_data_manager_observer_{this};
 
   // Pointer to the java counterpart.
-  jni_zero::ScopedJavaGlobalWeakRef weak_java_obj_;
+  jni_zero::ScopedJavaGlobalWeakRef<JEntityDataManager> weak_java_obj_;
 
   const raw_ptr<const GoogleGroupsManager> google_groups_manager_;
   const raw_ptr<PrefService> prefs_;

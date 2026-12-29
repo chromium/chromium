@@ -168,7 +168,7 @@ class AwSettings : public content::WebContentsObserver {
   bool back_forward_cache_keep_forward_entries_{true};
   bool geolocation_enabled_{false};
 
-  jni_zero::ScopedJavaGlobalWeakRef aw_settings_;
+  jni_zero::ScopedJavaGlobalWeakRef<JAwSettings> aw_settings_;
 
   bool in_update_everything_locked_{false};
 };

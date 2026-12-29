@@ -49,7 +49,7 @@ class AppModalDialogViewAndroid : public AppModalDialogView {
  private:
   std::unique_ptr<AppModalDialogController> controller_;
   jni_zero::ScopedJavaGlobalRef<JJavascriptAppModalDialog> dialog_jobject_;
-  jni_zero::ScopedJavaGlobalWeakRef parent_jobject_weak_ref_;
+  jni_zero::ScopedJavaGlobalWeakRef<JWindowAndroid> parent_jobject_weak_ref_;
 };
 
 }  // namespace javascript_dialogs

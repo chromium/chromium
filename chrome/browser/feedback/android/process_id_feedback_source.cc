@@ -69,9 +69,7 @@ void ProcessIdFeedbackSource::PrepareProcessIds() {
   }
 
   JNIEnv* env = AttachCurrentThread();
-  // `ScopedJavaGlobalWeakRef` is untyped.
-  ScopedJavaLocalRef<JProcessIdFeedbackSource> obj =
-      java_ref_.get(env).As<JProcessIdFeedbackSource>();
+  ScopedJavaLocalRef<JProcessIdFeedbackSource> obj = java_ref_.get(env);
   CHECK(!obj.is_null(), base::NotFatalUntil::M161);
   obj->prepareCompleted(env, reinterpret_cast<intptr_t>(this));
 }

@@ -164,7 +164,8 @@ class TabContentManager : public thumbnail::ThumbnailCacheObserver {
   TabReadbackRequestMap pending_tab_readbacks_;
   CopyFromSurfaceCallback copy_from_surface_for_testing_;
 
-  jni_zero::ScopedJavaGlobalWeakRef weak_java_tab_content_manager_;
+  jni_zero::ScopedJavaGlobalWeakRef<JTabContentManager>
+      weak_java_tab_content_manager_;
   base::WeakPtrFactory<TabContentManager> weak_factory_{this};
 };
 

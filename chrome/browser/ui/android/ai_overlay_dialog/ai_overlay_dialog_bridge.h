@@ -42,7 +42,7 @@ class AiOverlayDialogBridge final {
   void Destroy();
 
  private:
-  jni_zero::ScopedJavaGlobalWeakRef java_bridge_;
+  jni_zero::ScopedJavaGlobalWeakRef<JAiOverlayDialogBridge> java_bridge_;
 #if BUILDFLAG(IS_DESKTOP_ANDROID)
   std::unique_ptr<AiOverlayDialogControllerAndroid> controller_;
 #endif  // BUILDFLAG(IS_DESKTOP_ANDROID)

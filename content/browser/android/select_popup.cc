@@ -44,7 +44,7 @@ enum PopupItemType {
 SelectPopup::SelectPopup(WebContentsImpl* web_contents)
     : web_contents_(web_contents) {
   JNIEnv* env = AttachCurrentThread();
-  java_obj_ = jni_zero::ScopedJavaGlobalWeakRef(
+  java_obj_ = jni_zero::ScopedJavaGlobalWeakRef<JSelectPopup>(
       env, SelectPopupJni::create(env, web_contents_->GetJavaWebContents(),
                                   reinterpret_cast<intptr_t>(this)));
 }

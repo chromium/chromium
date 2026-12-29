@@ -280,7 +280,7 @@ class PersonalDataManagerAndroid : public PersonalDataManagerObserver {
   }
 
   // Pointer to the java counterpart.
-  jni_zero::ScopedJavaGlobalWeakRef weak_java_obj_;
+  jni_zero::ScopedJavaGlobalWeakRef<JPersonalDataManager> weak_java_obj_;
 
   base::ScopedObservation<PersonalDataManager, PersonalDataManagerObserver>
       pdm_observation_{this};

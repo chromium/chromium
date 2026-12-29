@@ -77,7 +77,8 @@ TextSuggestionHostAndroid::EnsureJavaHost(JNIEnv* env,
     host = TextSuggestionPopupControllerJni::createTextSuggestionHost(
         env, jweb_contents, jni_zero::MakeRaw(this));
     if (host) {
-      java_host_ = jni_zero::ScopedJavaGlobalWeakRef(env, host);
+      java_host_ =
+          jni_zero::ScopedJavaGlobalWeakRef<JTextSuggestionHost>(env, host);
     }
   }
   return host;

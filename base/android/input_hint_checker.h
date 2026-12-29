@@ -120,7 +120,7 @@ class BASE_EXPORT InputHintChecker {
 
   // The android.view.View object reference used to fetch the hint in
   // HasInput().
-  jni_zero::ScopedJavaGlobalWeakRef view_;
+  jni_zero::ScopedJavaGlobalWeakRef<jobject> view_;
 
   // Represents a reference to android.view.View.class. Used during
   // initialization.

@@ -19,7 +19,7 @@ namespace android_webview {
 class AwNavigationClient {
  public:
   AwNavigationClient(JNIEnv* env, jni_zero::JavaRef<JAwNavigationClient> obj);
-  ~AwNavigationClient() = default;
+  ~AwNavigationClient();
 
   void OnFirstContentfulPaint(content::Page& page,
                               const base::TimeDelta& duration);
@@ -30,7 +30,7 @@ class AwNavigationClient {
                          const base::TimeDelta& mark_time);
 
  private:
-  jni_zero::ScopedJavaGlobalWeakRef java_ref_;
+  jni_zero::ScopedJavaGlobalWeakRef<JAwNavigationClient> java_ref_;
 };
 }  // namespace android_webview
 

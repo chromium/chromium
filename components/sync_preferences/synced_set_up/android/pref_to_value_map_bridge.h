@@ -30,7 +30,7 @@ class PrefToValueMapBridge {
   jni_zero::ScopedJavaLocalRef<JPrefToValueMapBridge> GetJavaObject(
       JNIEnv* env) const;
 
-  jni_zero::ScopedJavaGlobalWeakRef jobj_;
+  jni_zero::ScopedJavaGlobalWeakRef<JPrefToValueMapBridge> jobj_;
 };
 
 }  // namespace sync_preferences::synced_set_up
