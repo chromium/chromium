@@ -4,9 +4,6 @@
 
 package org.chromium.chrome.browser.app.tabmodel;
 
-import android.content.Context;
-
-import org.chromium.base.ContextUtils;
 import org.chromium.base.FileUtils;
 import org.chromium.base.Log;
 import org.chromium.base.shared_preferences.SharedPreferencesManager;
@@ -19,12 +16,12 @@ import java.io.File;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
- * Encapsulates the directory, {@link SharedPreferencesManager}, {@link SequencedTaskRunner}, and
- * clear counter for a specific storage partition scope defined by an arbitrary string tag.
+ * Encapsulates the cache directory, {@link SharedPreferencesManager}, {@link SequencedTaskRunner},
+ * and clear counter for a storage partition scope.
  *
- * <p>Each directory scope represents an isolated storage partition on disk (e.g. "active_tabs",
- * "actor_tabs_xyz") and manages serialized background file I/O operations without depending on
- * native Profile lifecycles.
+ * <p>Each directory scope represents an isolated storage partition on disk (e.g. "app_active_tabs",
+ * "app_chrome/Profile 2/active_tabs", "app_actor_tabs_xyz") and manages serialized background file
+ * I/O operations without depending on native Profile lifecycles.
  */
 @NullMarked
 /* package */ class TabCacheDirScope {
@@ -37,12 +34,15 @@ import java.util.concurrent.atomic.AtomicInteger;
     private final AtomicInteger mClearCounter = new AtomicInteger(0);
 
     /**
-     * @param tag The arbitrary tag used as the cache directory and SharedPreferences name.
+     * @param tag The base tag for this cache scope.
+     * @param cacheDirectory The cache directory on disk for this scope.
+     * @param sharedPreferences The {@link SharedPreferencesManager} side store for this scope.
      */
-    /* package */ TabCacheDirScope(String tag) {
+    /* package */ TabCacheDirScope(
+            String tag, File cacheDirectory, SharedPreferencesManager sharedPreferences) {
         mTag = tag;
-        mCacheDirectory = ContextUtils.getApplicationContext().getDir(tag, Context.MODE_PRIVATE);
-        mSharedPreferences = SharedPreferencesManager.getSideStore(tag);
+        mCacheDirectory = cacheDirectory;
+        mSharedPreferences = sharedPreferences;
         mTaskRunner = PostTask.createSequencedTaskRunner(TaskTraits.USER_VISIBLE_MAY_BLOCK);
     }
 

@@ -14,6 +14,7 @@ import org.chromium.base.StrictModeContext;
 import org.chromium.base.shared_preferences.KeyPrefix;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
+import org.chromium.chrome.browser.profiles.proto.ProfileTokenProtos.ProfileToken;
 import org.chromium.chrome.browser.session_crypto.SessionStateCryptor;
 import org.chromium.chrome.browser.tab.StorageLoadedData.LoadedTabState;
 import org.chromium.chrome.browser.tab.Tab;
@@ -34,7 +35,7 @@ import java.util.concurrent.FutureTask;
  * zero-copy mmap deserialization, SessionStateCryptor incognito encryption, and multi-key
  * preloading. Has zero dependency on TabModelSelector or UI observables.
  *
- * <p>Storage is logically partitioned per arbitrary string tag (managed by {@link
+ * <p>Storage is partitioned per tag or regular {@link ProfileToken} and base tag (managed by {@link
  * TabCacheDirScope}) and regular/incognito state via {@link TabCacheKey} and {@link
  * SessionStateCryptor}.
  */
@@ -50,7 +51,8 @@ public class TabCache {
 
     /**
      * Package-private constructor. Use {@link TabCacheManager#create(String, SessionStateCryptor)}
-     * to instantiate.
+     * or {@link TabCacheManager#createForProfile(ProfileToken, String, SessionStateCryptor)} to
+     * instantiate.
      *
      * @param dirScope The directory scope managing storage and tasks for this cache.
      * @param sessionStateCryptor The {@link SessionStateCryptor} used to encrypt incognito tab
@@ -192,7 +194,7 @@ public class TabCache {
         assert !incognito || mSessionStateCryptor != null;
 
         String fileName = key.getFileName();
-        File file = new File(mDirScope.getOrCreateCacheDirectory(), fileName);
+        File file = new File(mDirScope.getCacheDirectory(), fileName);
         if (!file.exists()) return null;
 
         @TabId int tabId = mDirScope.getSharedPreferences().readInt(fileName, INVALID_TAB_ID);
@@ -259,5 +261,29 @@ public class TabCache {
     public static void clearGlobalState(String tag) {
         assertOnUiThread();
         TabCacheManager.getOrCreateDirScope(tag).clearAll();
+    }
+
+    /**
+     * Cleans up the cached tab state for a specific profile and cache key.
+     *
+     * @param profileToken The token of the regular profile.
+     * @param tag The base tag for the cache directory and side-store name.
+     * @param key The cache key to clean up.
+     */
+    public static void cleanupForProfile(ProfileToken profileToken, String tag, TabCacheKey key) {
+        assertOnUiThread();
+        TabCacheManager.getOrCreateDirScopeForProfile(profileToken, tag)
+                .deleteFileAndPref(key.getFileName());
+    }
+
+    /**
+     * Clears all tab cache state for the given profile and tag.
+     *
+     * @param profileToken The token of the regular profile.
+     * @param tag The base tag for the cache directory and side-store name.
+     */
+    public static void clearGlobalStateForProfile(ProfileToken profileToken, String tag) {
+        assertOnUiThread();
+        TabCacheManager.getOrCreateDirScopeForProfile(profileToken, tag).clearAll();
     }
 }

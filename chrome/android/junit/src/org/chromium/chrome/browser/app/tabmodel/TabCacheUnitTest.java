@@ -9,6 +9,8 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertSame;
+import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -23,8 +25,14 @@ import org.junit.runner.RunWith;
 import org.robolectric.android.util.concurrent.PausedExecutorService;
 
 import org.chromium.base.ContextUtils;
+import org.chromium.base.PathUtils;
 import org.chromium.base.task.PostTask;
 import org.chromium.base.test.BaseRobolectricTestRunner;
+import org.chromium.base.test.util.Features.DisableFeatures;
+import org.chromium.base.test.util.Features.EnableFeatures;
+import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.profiles.ProfileTokenProvider;
+import org.chromium.chrome.browser.profiles.proto.ProfileTokenProtos.ProfileToken;
 import org.chromium.chrome.browser.session_crypto.SessionStateCryptor;
 import org.chromium.chrome.browser.tab.StorageLoadedData.LoadedTabState;
 import org.chromium.chrome.browser.tab.Tab;
@@ -38,8 +46,12 @@ import java.util.Set;
 
 /** Unit tests for {@link TabCache}, {@link TabCacheManager}, and {@link TabCacheKey}. */
 @RunWith(BaseRobolectricTestRunner.class)
+@EnableFeatures(ChromeFeatureList.ANDROID_MULTIPROFILE)
 public class TabCacheUnitTest {
     private static final String CACHE_DIR_NAME = ActiveTabCache.CACHE_TAG;
+    private static final String SECONDARY_PROFILE_DIR = "Profile 2";
+    private static final ProfileToken SECONDARY_PROFILE_TOKEN =
+            ProfileToken.newBuilder().setRelativePath(SECONDARY_PROFILE_DIR).build();
     private static final String CUSTOM_DIR_A = "custom_dir_a";
     private static final String CUSTOM_DIR_B = "custom_dir_b";
 
@@ -50,20 +62,18 @@ public class TabCacheUnitTest {
     @Before
     public void setUp() {
         PostTask.setPrenativeThreadPoolExecutorForTesting(mExecutor);
+        PathUtils.setPrivateDataDirectorySuffix("chrome");
         TabCacheManager.resetForTesting();
-        TabCache.clearGlobalState(CACHE_DIR_NAME);
-        TabCache.clearGlobalState(CUSTOM_DIR_A);
-        TabCache.clearGlobalState(CUSTOM_DIR_B);
+        clearAllTestScopes();
+        TabCacheManager.resetForTesting();
         mExecutor.runAll();
         mSessionStateCryptor = new SessionStateCryptor();
     }
 
     @After
     public void tearDown() {
+        clearAllTestScopes();
         TabCacheManager.resetForTesting();
-        TabCache.clearGlobalState(CACHE_DIR_NAME);
-        TabCache.clearGlobalState(CUSTOM_DIR_A);
-        TabCache.clearGlobalState(CUSTOM_DIR_B);
         mExecutor.runAll();
         TabStateExtractor.resetTabStatesForTesting();
     }
@@ -455,10 +465,211 @@ public class TabCacheUnitTest {
         assertEquals(21, loaded.tabId);
     }
 
+    @Test
+    public void testCreateForProfile_DefaultProfileSharesLegacyScope() {
+        TabCache legacyCache =
+                TabCacheManager.create(CACHE_DIR_NAME, /* sessionStateCryptor= */ null);
+        TabCache defaultProfileCache =
+                TabCacheManager.createForProfile(
+                        ProfileTokenProvider.DEFAULT_PROFILE_TOKEN,
+                        CACHE_DIR_NAME,
+                        /* sessionStateCryptor= */ null);
+
+        assertEquals(CACHE_DIR_NAME, defaultProfileCache.getTag());
+        assertSame(legacyCache.getDirScope(), defaultProfileCache.getDirScope());
+    }
+
+    @Test
+    public void testMultiProfile_IsolatesStoragePerProfile() {
+        TabCache defaultCache =
+                TabCacheManager.createForProfile(
+                        ProfileTokenProvider.DEFAULT_PROFILE_TOKEN,
+                        CACHE_DIR_NAME,
+                        /* sessionStateCryptor= */ null);
+        TabCache secondaryCache =
+                TabCacheManager.createForProfile(
+                        SECONDARY_PROFILE_TOKEN, CACHE_DIR_NAME, /* sessionStateCryptor= */ null);
+
+        assertEquals(CACHE_DIR_NAME, defaultCache.getTag());
+        assertEquals(CACHE_DIR_NAME, secondaryCache.getTag());
+        assertNotEquals(defaultCache.getDirScope(), secondaryCache.getDirScope());
+        assertEquals(getLegacyCacheDir(), defaultCache.getDirScope().getCacheDirectory());
+        assertEquals(getSecondaryCacheDir(), secondaryCache.getDirScope().getCacheDirectory());
+
+        Tab tab1 = createMockRegularTab(10);
+        Tab tab2 = createMockRegularTab(20);
+        TabCacheKey key = new TabCacheKey("shared_key", /* isIncognito= */ false);
+
+        defaultCache.saveTab(key, tab1);
+        secondaryCache.saveTab(key, tab2);
+        mExecutor.runAll();
+
+        assertTrue(getLegacyCacheFile(key.getFileName()).exists());
+        assertTrue(getSecondaryCacheFile(key.getFileName()).exists());
+        assertEquals(Set.of(10), defaultCache.getAllTabIds());
+        assertEquals(Set.of(20), secondaryCache.getAllTabIds());
+
+        LoadedTabState defaultLoaded = defaultCache.getPreLoadedTabOrLoad(key);
+        LoadedTabState secondaryLoaded = secondaryCache.getPreLoadedTabOrLoad(key);
+        assertNotNull(defaultLoaded);
+        assertNotNull(secondaryLoaded);
+        assertEquals(10, defaultLoaded.tabId);
+        assertEquals(20, secondaryLoaded.tabId);
+    }
+
+    @Test
+    public void testCleanupForProfile_DeletesOnlyTargetProfileAndKey() {
+        TabCache defaultCache =
+                TabCacheManager.createForProfile(
+                        ProfileTokenProvider.DEFAULT_PROFILE_TOKEN,
+                        CACHE_DIR_NAME,
+                        /* sessionStateCryptor= */ null);
+        TabCache secondaryCache =
+                TabCacheManager.createForProfile(
+                        SECONDARY_PROFILE_TOKEN, CACHE_DIR_NAME, /* sessionStateCryptor= */ null);
+
+        TabCacheKey key1 = new TabCacheKey("key_1", /* isIncognito= */ false);
+        TabCacheKey key2 = new TabCacheKey("key_2", /* isIncognito= */ false);
+        defaultCache.saveTab(key1, createMockRegularTab(10));
+        secondaryCache.saveTab(key1, createMockRegularTab(20));
+        secondaryCache.saveTab(key2, createMockRegularTab(21));
+        mExecutor.runAll();
+
+        TabCache.cleanupForProfile(SECONDARY_PROFILE_TOKEN, CACHE_DIR_NAME, key1);
+        mExecutor.runAll();
+
+        assertTrue(getLegacyCacheFile(key1.getFileName()).exists());
+        assertFalse(getSecondaryCacheFile(key1.getFileName()).exists());
+        assertTrue(getSecondaryCacheFile(key2.getFileName()).exists());
+        assertEquals(Set.of(10), defaultCache.getAllTabIds());
+        assertEquals(Set.of(21), secondaryCache.getAllTabIds());
+        LoadedTabState survivingLoaded = secondaryCache.getPreLoadedTabOrLoad(key2);
+        assertNotNull(survivingLoaded);
+        assertEquals(21, survivingLoaded.tabId);
+    }
+
+    @Test
+    public void testClearGlobalStateForProfile_ClearsOnlyTargetProfile() {
+        TabCache defaultCache =
+                TabCacheManager.createForProfile(
+                        ProfileTokenProvider.DEFAULT_PROFILE_TOKEN,
+                        CACHE_DIR_NAME,
+                        /* sessionStateCryptor= */ null);
+        TabCache secondaryCache =
+                TabCacheManager.createForProfile(
+                        SECONDARY_PROFILE_TOKEN, CACHE_DIR_NAME, /* sessionStateCryptor= */ null);
+
+        TabCacheKey key1 = new TabCacheKey("key_1", /* isIncognito= */ false);
+        TabCacheKey key2 = new TabCacheKey("key_2", /* isIncognito= */ false);
+        defaultCache.saveTab(key1, createMockRegularTab(10));
+        secondaryCache.saveTab(key1, createMockRegularTab(20));
+        secondaryCache.saveTab(key2, createMockRegularTab(21));
+        mExecutor.runAll();
+
+        TabCache.clearGlobalStateForProfile(SECONDARY_PROFILE_TOKEN, CACHE_DIR_NAME);
+        mExecutor.runAll();
+
+        assertTrue(getLegacyCacheFile(key1.getFileName()).exists());
+        assertFalse(getSecondaryCacheFile(key1.getFileName()).exists());
+        assertFalse(getSecondaryCacheFile(key2.getFileName()).exists());
+        assertEquals(Set.of(10), defaultCache.getAllTabIds());
+        assertTrue(secondaryCache.getAllTabIds().isEmpty());
+    }
+
+    @Test
+    public void testGetPreLoadedTabOrLoad_ReadMissDoesNotCreateSecondaryDirectory() {
+        TabCache secondaryCache =
+                TabCacheManager.createForProfile(
+                        SECONDARY_PROFILE_TOKEN, CACHE_DIR_NAME, /* sessionStateCryptor= */ null);
+        TabCacheKey key = new TabCacheKey("missing_key", /* isIncognito= */ false);
+
+        assertNull(secondaryCache.getPreLoadedTabOrLoad(key));
+        assertFalse(getSecondaryCacheDir().exists());
+    }
+
+    @Test
+    @DisableFeatures(ChromeFeatureList.ANDROID_MULTIPROFILE)
+    public void testMultiProfileDisabled_CollapsesSecondaryProfileToLegacyScope() {
+        TabCache defaultCache =
+                TabCacheManager.createForProfile(
+                        ProfileTokenProvider.DEFAULT_PROFILE_TOKEN,
+                        CACHE_DIR_NAME,
+                        /* sessionStateCryptor= */ null);
+        TabCache secondaryCache =
+                TabCacheManager.createForProfile(
+                        SECONDARY_PROFILE_TOKEN, CACHE_DIR_NAME, /* sessionStateCryptor= */ null);
+
+        assertEquals(CACHE_DIR_NAME, secondaryCache.getTag());
+        assertSame(defaultCache.getDirScope(), secondaryCache.getDirScope());
+
+        Tab tab = createMockRegularTab(33);
+        TabCacheKey key = new TabCacheKey("collapsed_key", /* isIncognito= */ false);
+        secondaryCache.saveTab(key, tab);
+        mExecutor.runAll();
+
+        assertTrue(getLegacyCacheFile(key.getFileName()).exists());
+        assertFalse(getSecondaryCacheFile(key.getFileName()).exists());
+        LoadedTabState loaded = defaultCache.getPreLoadedTabOrLoad(key);
+        assertNotNull(loaded);
+        assertEquals(33, loaded.tabId);
+    }
+
+    @Test
+    public void testRejectsInvalidProfileTokensAndTags() {
+        ProfileToken otrToken =
+                ProfileToken.newBuilder()
+                        .setRelativePath(SECONDARY_PROFILE_DIR)
+                        .setOtrProfileId("Incognito::1")
+                        .build();
+        ProfileToken emptyPathToken = ProfileToken.newBuilder().setRelativePath("").build();
+        ProfileToken traversalToken = ProfileToken.newBuilder().setRelativePath("..").build();
+        ProfileToken slashToken = ProfileToken.newBuilder().setRelativePath("a/b").build();
+        TabCacheKey key = new TabCacheKey("0", /* isIncognito= */ false);
+
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> TabCacheManager.createForProfile(otrToken, CACHE_DIR_NAME, null));
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> TabCacheManager.createForProfile(emptyPathToken, CACHE_DIR_NAME, null));
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> TabCacheManager.createForProfile(traversalToken, CACHE_DIR_NAME, null));
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> TabCacheManager.createForProfile(slashToken, CACHE_DIR_NAME, null));
+        assertThrows(
+                IllegalArgumentException.class,
+                () ->
+                        TabCacheManager.createForProfile(
+                                ProfileTokenProvider.DEFAULT_PROFILE_TOKEN, "", null));
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> TabCache.cleanupForProfile(otrToken, CACHE_DIR_NAME, key));
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> TabCache.clearGlobalStateForProfile(traversalToken, CACHE_DIR_NAME));
+    }
+
     private void initTabCache(boolean hasSessionStateCryptor) {
         mTabCache =
                 TabCacheManager.create(
                         CACHE_DIR_NAME, hasSessionStateCryptor ? mSessionStateCryptor : null);
+    }
+
+    private void clearAllTestScopes() {
+        TabCache.clearGlobalState(CACHE_DIR_NAME);
+        TabCache.clearGlobalStateForProfile(SECONDARY_PROFILE_TOKEN, CACHE_DIR_NAME);
+        TabCache.clearGlobalState(CUSTOM_DIR_A);
+        TabCache.clearGlobalState(CUSTOM_DIR_B);
+    }
+
+    private Tab createMockRegularTab(int tabId) {
+        Tab tab = mock(Tab.class);
+        when(tab.getId()).thenReturn(tabId);
+        when(tab.isOffTheRecord()).thenReturn(false);
+        TabStateExtractor.setTabStateForTesting(tabId, createMockTabState());
+        return tab;
     }
 
     private TabState createMockTabState() {
@@ -471,8 +682,23 @@ public class TabCacheUnitTest {
     }
 
     private File getCacheFile(String fileName) {
-        File dir =
-                ContextUtils.getApplicationContext().getDir(CACHE_DIR_NAME, Context.MODE_PRIVATE);
-        return new File(dir, fileName);
+        return getLegacyCacheFile(fileName);
+    }
+
+    private File getLegacyCacheDir() {
+        return ContextUtils.getApplicationContext().getDir(CACHE_DIR_NAME, Context.MODE_PRIVATE);
+    }
+
+    private File getSecondaryCacheDir() {
+        return new File(
+                new File(PathUtils.getDataDirectory(), SECONDARY_PROFILE_DIR), CACHE_DIR_NAME);
+    }
+
+    private File getLegacyCacheFile(String fileName) {
+        return new File(getLegacyCacheDir(), fileName);
+    }
+
+    private File getSecondaryCacheFile(String fileName) {
+        return new File(getSecondaryCacheDir(), fileName);
     }
 }
