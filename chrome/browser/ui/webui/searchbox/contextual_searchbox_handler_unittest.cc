@@ -254,7 +254,6 @@ class FakeContextualTasksUIInterface
       override {}
   const GURL& GetInnerFrameUrl() const override { return GURL::EmptyGURL(); }
   content::WebContents* GetInnerWebContents() const override { return nullptr; }
-  bool IsContextualTasksEligibleOnInit() const override { return false; }
   bool IsInitComplete() override { return false; }
   void OnInitComplete() override {}
   void AddObserver(Observer* observer) override {}

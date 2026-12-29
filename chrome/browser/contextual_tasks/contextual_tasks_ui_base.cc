@@ -513,8 +513,6 @@ ContextualTasksUIBase::ContextualTasksUIBase(content::WebUI* web_ui)
       contextual_tasks::IsContextualTasksSidePanelRearchitectureEnabled()) {
     cookie_jar_observer_ = std::make_unique<CookieJarObserver>(*this, profile);
   }
-  is_contextual_tasks_eligible_on_init_ =
-      contextual_tasks::EntryPointEligibilityManager::IsEligible(profile);
 #if !BUILDFLAG(IS_ANDROID)
   can_pin_or_unpin_ =
       contextual_tasks::EntryPointEligibilityManager::CanPinOrUnpin(profile);

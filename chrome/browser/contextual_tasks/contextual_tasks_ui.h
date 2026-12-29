@@ -212,7 +212,6 @@ class ContextualTasksUI
   contextual_search::ContextualSearchSessionHandle*
   GetOrCreateContextualSessionHandle() override;
   GURL GetWebUiUrl() override;
-  bool IsContextualTasksEligibleOnInit() const override;
   bool IsInitComplete() override;
   void OnInitComplete() override;
   void AddObserver(contextual_tasks::ContextualTasksUIInterface::Observer*
@@ -418,7 +417,6 @@ class ContextualTasksUI
   bool was_ai_page_ = false;
   bool is_lens_overlay_showing_ = false;
   bool are_tab_inputs_supported_on_init_ = false;
-  bool is_contextual_tasks_eligible_on_init_ = false;
   bool is_signed_in_on_page_load_ = false;
   bool is_history_thread_loading_ = false;
 

@@ -406,11 +406,6 @@ ContextualTasksUI::ContextualTasksUI(content::WebUI* web_ui)
   are_tab_inputs_supported_on_init_ =
       contextual_tasks::IsTabSharingEligible(profile);
 
-  // Determine and cache contextual tasks eligibility on initialization. This
-  // prevents the expand button from dynamically appearing or changing state
-  // mid-session, avoiding a jarring user experience.
-  is_contextual_tasks_eligible_on_init_ =
-      contextual_tasks::EntryPointEligibilityManager::IsEligible(profile);
   is_signed_in_on_page_load_ =
       ui_service_ && ui_service_->IsSignedInToBrowserWithValidCredentials();
 
@@ -1121,10 +1116,6 @@ ContextualTasksUI::GetOrCreateContextualSessionHandle() {
 
 GURL ContextualTasksUI::GetWebUiUrl() {
   return web_ui()->GetWebContents()->GetLastCommittedURL();
-}
-
-bool ContextualTasksUI::IsContextualTasksEligibleOnInit() const {
-  return is_contextual_tasks_eligible_on_init_;
 }
 
 // Empty implementation, does not need to be cleared in contextual tasks. Only

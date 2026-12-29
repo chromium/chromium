@@ -788,8 +788,6 @@ void AddChromeColorMixer(ui::ColorProvider* provider,
       ui::kColorSysBaseContainerElevated};
   mixer[kColorAppMenuZoomButtonHover] = {ui::kColorSysStateHoverOnSubtle};
   mixer[kColorAppMenuZoomSeparator] = {ui::kColorSysNeutralOutline};
-  mixer[kColorToolbarCloseButtonBackgroundDefault] = {
-      ui::kColorSysBaseContainer};
   mixer[kColorToolbarExtensionSeparatorEnabled] = {
       kColorTabBackgroundInactiveFrameActive};
   mixer[kColorToolbarExtensionSeparatorDisabled] = {
