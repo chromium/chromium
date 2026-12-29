@@ -218,7 +218,10 @@ source_set("internal") {
     }
 
     if (is_win) {
-      deps += [ "//chrome/browser/ui/views/frame:windows_taskbar_icon_updater" ]
+      deps += [
+        "//chrome/browser/ui/views/frame:windows_taskbar_icon_updater",
+        "//chrome/credential_provider/common:common_constants",
+      ]
     }
 
     if (enable_extensions_core) {

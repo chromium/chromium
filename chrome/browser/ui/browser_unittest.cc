@@ -28,6 +28,12 @@
 #include "components/user_manager/scoped_user_manager.h"
 #endif
 
+#if BUILDFLAG(IS_WIN)
+#include "base/command_line.h"
+#include "base/test/scoped_command_line.h"
+#include "chrome/credential_provider/common/gcp_strings.h"
+#endif
+
 class BrowserUnitTest : public testing::Test {
  public:
   BrowserUnitTest() = default;
@@ -195,3 +201,47 @@ TEST_F(BrowserUnitTest, CreateBrowserDuringKioskSplashScreen) {
             GetBrowserWindowCreationStatusForProfile(kiosk_profile));
 }
 #endif
+
+#if BUILDFLAG(IS_WIN)
+// Tests that no browser window can be created in GCPW sign-in mode.
+TEST_F(BrowserUnitTest, CreateBrowserFailsWithGcpwSigninSwitch) {
+  Profile* otr_profile =
+      profile_.GetPrimaryOTRProfile(/*create_if_needed=*/true);
+  ASSERT_EQ(BrowserWindowInterface::CreationStatus::kOk,
+            GetBrowserWindowCreationStatusForProfile(profile_));
+  ASSERT_EQ(BrowserWindowInterface::CreationStatus::kOk,
+            GetBrowserWindowCreationStatusForProfile(*otr_profile));
+
+  {
+    base::test::ScopedCommandLine scoped_command_line;
+    scoped_command_line.GetProcessCommandLine()->AppendSwitch(
+        credential_provider::kGcpwSigninSwitch);
+
+    EXPECT_EQ(BrowserWindowInterface::CreationStatus::kErrorProfileUnsuitable,
+              GetBrowserWindowCreationStatusForProfile(profile_));
+    EXPECT_EQ(BrowserWindowInterface::CreationStatus::kErrorProfileUnsuitable,
+              GetBrowserWindowCreationStatusForProfile(*otr_profile));
+
+    // Even when Incognito mode is forced by policy, GCPW sign-in mode must not
+    // allow browser windows.
+    IncognitoModePrefs::SetAvailability(
+        profile_.GetPrefs(), policy::IncognitoModeAvailability::kForced);
+    EXPECT_EQ(BrowserWindowInterface::CreationStatus::kErrorProfileUnsuitable,
+              GetBrowserWindowCreationStatusForProfile(*otr_profile));
+    IncognitoModePrefs::SetAvailability(
+        profile_.GetPrefs(), policy::IncognitoModeAvailability::kEnabled);
+
+    // Shutdown status takes precedence over the GCPW sign-in check.
+    TestingBrowserProcess::GetGlobal()->SetShuttingDown(true);
+    EXPECT_EQ(BrowserWindowInterface::CreationStatus::kErrorShuttingDown,
+              GetBrowserWindowCreationStatusForProfile(*otr_profile));
+    TestingBrowserProcess::GetGlobal()->SetShuttingDown(false);
+  }
+
+  // Without the switch, browser window creation is allowed again.
+  EXPECT_EQ(BrowserWindowInterface::CreationStatus::kOk,
+            GetBrowserWindowCreationStatusForProfile(profile_));
+  EXPECT_EQ(BrowserWindowInterface::CreationStatus::kOk,
+            GetBrowserWindowCreationStatusForProfile(*otr_profile));
+}
+#endif  // BUILDFLAG(IS_WIN)

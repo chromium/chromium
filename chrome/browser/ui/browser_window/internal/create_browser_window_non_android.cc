@@ -21,6 +21,11 @@
 #include "components/user_manager/user_manager.h"
 #endif
 
+#if BUILDFLAG(IS_WIN)
+#include "base/command_line.h"
+#include "chrome/credential_provider/common/gcp_strings.h"
+#endif
+
 BrowserWindowCreateParams BrowserWindowCreateParams::Clone() const {
   BrowserWindowCreateParams clone(type, *profile, from_user_gesture);
   clone.initial_bounds = initial_bounds;
@@ -186,6 +191,15 @@ BrowserWindowInterface::CreationStatus GetBrowserWindowCreationStatusForProfile(
   if (!g_browser_process || g_browser_process->IsShuttingDown()) {
     return BrowserWindowInterface::CreationStatus::kErrorShuttingDown;
   }
+
+#if BUILDFLAG(IS_WIN)
+  // GCPW sign-in runs on the Windows logon screen and must only ever show its
+  // own sign-in dialog, never a browser window.
+  if (base::CommandLine::ForCurrentProcess()->HasSwitch(
+          credential_provider::kGcpwSigninSwitch)) {
+    return BrowserWindowInterface::CreationStatus::kErrorProfileUnsuitable;
+  }
+#endif
 
   if (!IncognitoModePrefs::CanOpenBrowser(&profile) ||
       !profile.AllowsBrowserWindows() ||

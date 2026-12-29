@@ -2103,6 +2103,10 @@ source_set("unit_tests") {
     deps += [ "//chrome/browser:global_keyboard_shortcuts_mac" ]
   }
 
+  if (is_win) {
+    deps += [ "//chrome/credential_provider/common:common_constants" ]
+  }
+
   if (is_chromeos) {
     deps += [
       "//chrome/browser/apps/link_capturing",
