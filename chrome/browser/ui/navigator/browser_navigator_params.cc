@@ -6,19 +6,19 @@
 
 #include <utility>
 
+#include "base/check.h"
+#include "base/dcheck_is_on.h"
+#include "base/not_fatal_until.h"
 #include "build/build_config.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/renderer_host/chrome_navigation_ui_data.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
-#include "content/public/browser/navigation_controller.h"
 #include "content/public/browser/page_navigator.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/web_contents.h"
 #include "ui/base/mojom/window_open_disposition.mojom.h"
 #include "ui/base/page_transition_types.h"
 
-using content::GlobalRequestID;
-using content::NavigationController;
 using content::WebContents;
 
 #if BUILDFLAG(IS_ANDROID)

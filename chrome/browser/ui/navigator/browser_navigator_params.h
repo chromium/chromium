@@ -10,7 +10,6 @@
 #include <string>
 #include <vector>
 
-#include "base/functional/callback.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/time/time.h"
@@ -20,10 +19,9 @@
 #include "components/captive_portal/core/captive_portal_types.h"
 #include "components/webapps/browser/navigation_data.h"
 #include "content/public/browser/child_process_host.h"
-#include "content/public/browser/global_request_id.h"
+#include "content/public/browser/frame_tree_node_id.h"
 #include "content/public/browser/initiator_navigation_state.h"
 #include "content/public/browser/reload_type.h"
-#include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/site_instance.h"
 #include "content/public/common/referrer.h"
 #include "services/network/public/cpp/resource_request_body.h"
@@ -34,9 +32,14 @@
 #include "ui/base/mojom/window_open_disposition.mojom.h"
 #include "ui/base/page_transition_types.h"
 #include "url/gurl.h"
+#include "url/origin.h"
 
 #if !BUILDFLAG(IS_ANDROID)
 #include "components/tab_groups/tab_group_id.h"
+#endif
+
+#if BUILDFLAG(IS_ANDROID)
+#include "base/functional/callback.h"
 #endif
 
 class BrowserWindowInterface;

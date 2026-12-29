@@ -5,6 +5,7 @@
 #include "chrome/browser/ui/navigator/browser_navigator.h"
 
 #include "base/feature_list.h"
+#include "base/functional/callback.h"
 #include "base/memory/ref_counted.h"
 #include "base/notimplemented.h"
 #include "base/task/single_thread_task_runner.h"

@@ -14,6 +14,7 @@
 #include "base/android/callback_android.h"
 #include "base/android/jni_string.h"
 #include "base/check_is_test.h"
+#include "base/functional/callback.h"
 #include "base/memory/ptr_util.h"
 #include "base/memory/raw_ptr.h"
 #include "base/metrics/user_metrics.h"
