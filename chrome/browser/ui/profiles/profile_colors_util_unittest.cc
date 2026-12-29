@@ -5,9 +5,9 @@
 #include "chrome/browser/ui/profiles/profile_colors_util.h"
 
 #include "base/format_macros.h"
+#include "base/functional/bind.h"
 #include "base/strings/stringprintf.h"
 #include "base/strings/utf_string_conversions.h"
-#include "base/test/bind.h"
 #include "base/test/task_environment.h"
 #include "chrome/browser/new_tab_page/chrome_colors/generated_colors_info.h"
 #include "chrome/browser/profiles/profile_attributes_entry.h"
@@ -18,7 +18,6 @@
 #include "chrome/browser/themes/custom_theme_supplier.h"
 #include "chrome/test/base/testing_browser_process.h"
 #include "chrome/test/base/testing_profile_manager.h"
-#include "components/account_id/account_id.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/gfx/color_utils.h"
 #include "ui/native_theme/mock_os_settings_provider.h"

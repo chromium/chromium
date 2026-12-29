@@ -7,7 +7,6 @@
 
 #include <array>
 
-#include "chrome/browser/ui/color/chrome_color_id.h"
 #include "chrome/browser/ui/profiles/avatar_badge_types.h"
 #include "ui/color/color_id.h"
 

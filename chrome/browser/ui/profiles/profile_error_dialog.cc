@@ -4,18 +4,26 @@
 
 #include "chrome/browser/ui/profiles/profile_error_dialog.h"
 
-#include "base/base_switches.h"
-#include "base/command_line.h"
-#include "base/functional/bind.h"
-#include "base/functional/callback.h"
-#include "base/metrics/histogram_functions.h"
-#include "base/notimplemented.h"
 #include "build/branding_buildflags.h"
 #include "build/build_config.h"
-#include "chrome/browser/feedback/show_feedback_page.h"
+
+#if BUILDFLAG(IS_ANDROID)
+#include "base/notimplemented.h"
+#endif
+
+#if !BUILDFLAG(IS_ANDROID)
+#include "base/base_switches.h"
+#include "base/command_line.h"
+#include "base/metrics/histogram_functions.h"
 #include "chrome/browser/ui/simple_message_box.h"
 #include "chrome/grit/generated_resources.h"
 #include "ui/base/l10n/l10n_util.h"
+#endif
+
+#if !BUILDFLAG(IS_ANDROID) && BUILDFLAG(GOOGLE_CHROME_BRANDING)
+#include "base/functional/bind.h"
+#include "chrome/browser/feedback/show_feedback_page.h"
+#endif
 
 namespace {
 

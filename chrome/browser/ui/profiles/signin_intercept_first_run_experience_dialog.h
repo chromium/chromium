@@ -18,6 +18,7 @@
 #include "google_apis/gaia/core_account_id.h"
 
 class BrowserWindowInterface;
+class ThemeService;
 
 // First run experience modal dialog shown after the user created a new profile
 // through the signin interception.

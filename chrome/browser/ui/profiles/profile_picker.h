@@ -6,16 +6,14 @@
 #define CHROME_BROWSER_UI_PROFILES_PROFILE_PICKER_H_
 
 #include <optional>
+#include <string>
 #include <variant>
 
 #include "base/files/file_path.h"
 #include "base/functional/callback.h"
-#include "build/buildflag.h"
-#include "components/signin/public/base/signin_buildflags.h"
 #include "third_party/skia/include/core/SkColor.h"
 #include "url/gurl.h"
 
-class GURL;
 class Profile;
 
 namespace views {

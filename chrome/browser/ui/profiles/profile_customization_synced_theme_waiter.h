@@ -6,15 +6,19 @@
 #define CHROME_BROWSER_UI_PROFILES_PROFILE_CUSTOMIZATION_SYNCED_THEME_WAITER_H_
 
 #include "base/dcheck_is_on.h"
-#include "base/functional/callback_forward.h"
+#include "base/functional/callback.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
 #include "base/scoped_observation.h"
-#include "chrome/browser/themes/theme_service.h"
 #include "chrome/browser/themes/theme_service_observer.h"
 #include "chrome/browser/themes/theme_syncable_service.h"
-#include "components/sync/service/sync_service.h"
 #include "components/sync/service/sync_service_observer.h"
+
+class ThemeService;
+
+namespace syncer {
+class SyncService;
+}  // namespace syncer
 
 // Helper class to delay showing the profile customization until the synced
 // theme is applied.

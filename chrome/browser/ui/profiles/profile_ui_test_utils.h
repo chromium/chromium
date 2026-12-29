@@ -5,8 +5,6 @@
 #ifndef CHROME_BROWSER_UI_PROFILES_PROFILE_UI_TEST_UTILS_H_
 #define CHROME_BROWSER_UI_PROFILES_PROFILE_UI_TEST_UTILS_H_
 
-#include "base/files/file_path.h"
-#include "build/build_config.h"
 #include "chrome/browser/ui/webui/signin/managed_user_profile_notice_ui.h"
 #include "url/gurl.h"
 
