@@ -21,15 +21,12 @@
 #include "cc/paint/paint_flags.h"
 #include "chrome/browser/agents/agent.h"
 #include "chrome/browser/agents/agent_prefs.h"
-#include "chrome/browser/agents/agent_service.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/color/chrome_color_id.h"
-#include "chrome/browser/ui/side_panel/side_panel_ui.h"
+#include "chrome/browser/ui/views/agents/agent_button_click_handler.h"
 #include "chrome/browser/ui/views/agents/agent_toolbar_buttons_container.h"
 #include "chrome/grit/generated_resources.h"
-#include "components/sessions/content/session_tab_helper.h"
-#include "components/tabs/public/tab_interface.h"
 #include "third_party/skia/include/core/SkPath.h"
 #include "third_party/skia/include/core/SkPathBuilder.h"
 #include "third_party/skia/include/core/SkRect.h"
@@ -549,71 +546,14 @@ void AgentButtonBase::HandleButtonPressed(const ui::Event& event) {
   const bool suppress_toggle =
       std::exchange(suppress_next_flyout_toggle_, false);
   show_flyout_timer_.Stop();
-  if (is_side_panel_active()) {
-    container_->CloseFlyout();
-    container_->MarkConversationsSeen(extension_id_);
-    if (SidePanelUI* side_panel_ui = SidePanelUI::From(browser_)) {
-      side_panel_ui->Close();
-      return;
-    }
-  }
-  switch (prefs::GetLeftClickAction(GetPrefs())) {
-    case prefs::LeftClickAction::kOpenFlyout:
-      if (suppress_toggle && (event.IsMouseEvent() || event.IsGestureEvent())) {
-        container_->CloseFlyout();
-        return;
-      }
-      if (flyout_disabled_) {
-        container_->CloseFlyout();
-        if (browser_ && browser_->GetSessionID().is_valid()) {
-          container_->NotifyEntryPointAction(
-              extension_id_,
-              {.type = AgentService::EntryPointAction::Type::kClick,
-               .window_id = browser_->GetSessionID().id()});
-        }
-        return;
-      }
-      container_->ToggleFlyout(this);
-      return;
-    case prefs::LeftClickAction::kNewFullScreenChat:
-      container_->CloseFlyout();
-      container_->MarkConversationsSeen(extension_id_);
-      container_->NotifyFlyoutAction(
-          extension_id_,
-          {.type = AgentService::FlyoutAction::Type::kNewConversation});
-      if (browser_ && browser_->GetSessionID().is_valid()) {
-        container_->NotifyEntryPointAction(
-            extension_id_,
-            {.type = AgentService::EntryPointAction::Type::kNewConversation,
-             .window_id = browser_->GetSessionID().id()});
-      }
-      return;
-    case prefs::LeftClickAction::kChatAboutCurrentTab: {
-      container_->CloseFlyout();
-      container_->MarkConversationsSeen(extension_id_);
-      std::optional<int> tab_id;
-      if (tabs::TabInterface* tab =
-              browser_ ? browser_->GetActiveTabInterface() : nullptr) {
-        const SessionID session_id =
-            sessions::SessionTabHelper::IdForTab(tab->GetContents());
-        if (session_id.is_valid()) {
-          tab_id = session_id.id();
-        }
-      }
-      container_->NotifyFlyoutAction(
-          extension_id_,
-          {.type = AgentService::FlyoutAction::Type::kChatAboutTab,
-           .tab_id = tab_id});
-      if (browser_ && browser_->GetSessionID().is_valid()) {
-        container_->NotifyEntryPointAction(
-            extension_id_,
-            {.type = AgentService::EntryPointAction::Type::kChatAboutTab,
-             .window_id = browser_->GetSessionID().id(),
-             .tab_id = tab_id});
-      }
-      return;
-    }
-  }
+  DispatchAgentButtonClick(
+      browser_, container_->agent_service(), extension_id_,
+      {.is_side_panel_active = is_side_panel_active(),
+       .suppress_flyout_toggle =
+           suppress_toggle && (event.IsMouseEvent() || event.IsGestureEvent()),
+       .flyout_disabled = flyout_disabled_},
+      [this] { container_->CloseFlyout(); },
+      [this] { container_->ToggleFlyout(this); });
 }
 
 const PrefService* AgentButtonBase::GetPrefs() const {

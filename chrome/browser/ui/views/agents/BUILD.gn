@@ -74,6 +74,8 @@ source_set("agents") {
   sources = [
     "agent_button_base.cc",
     "agent_button_base.h",
+    "agent_button_click_handler.cc",
+    "agent_button_click_handler.h",
     "agent_buttons_container_interface.h",
     "agent_conversation_summary.cc",
     "agent_conversation_summary.h",
@@ -270,6 +272,7 @@ source_set("unit_tests") {
   testonly = true
   sources = [
     "agent_actuation_overlay_view_unittest.cc",
+    "agent_button_click_handler_unittest.cc",
     "agent_conversation_summary_unittest.cc",
     "agent_install_dialog_unittest.cc",
     "agent_notification_center_button_unittest.cc",

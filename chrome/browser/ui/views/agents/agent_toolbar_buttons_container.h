@@ -99,6 +99,8 @@ class AgentToolbarButtonsContainer : public views::View,
   bool IsPersistentFlyoutShowingOrRecentlyDismissed(
       const extensions::ExtensionId& extension_id) const;
 
+  AgentService& agent_service() { return *agent_service_; }
+
   // Forwards a flyout action (such as starting a new conversation or chatting
   // about the active tab) to the agent's extension.
   void NotifyFlyoutAction(const extensions::ExtensionId& extension_id,
