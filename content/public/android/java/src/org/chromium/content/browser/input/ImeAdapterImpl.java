@@ -705,12 +705,12 @@ public class ImeAdapterImpl
     }
 
     /** Retrieves the supported MIME types of the current input field. */
-    public String[] getSupportedMimeTypes() {
+    String[] getSupportedMimeTypes() {
         return mSupportedMimeTypes;
     }
 
     /** Retrieves the focused frame's GlobalRenderFrameHostId, or null if none is focused. */
-    public @Nullable GlobalRenderFrameHostId getFocusedFrameId() {
+    @Nullable GlobalRenderFrameHostId getFocusedFrameId() {
         ImeUtils.checkOnUiThread();
         RenderFrameHost rfh = mWebContents != null ? mWebContents.getFocusedFrame() : null;
         return rfh != null ? rfh.getGlobalRenderFrameHostId() : null;
