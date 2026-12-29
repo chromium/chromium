@@ -475,6 +475,8 @@ TEST_F(InputStateModelTest, GetAllowedTools) {
   config.add_tool_configs()->set_tool_key(
       omnibox::ToolMode::TOOL_MODE_IMAGE_GEN);
   config.add_tool_configs()->set_tool_key(
+      omnibox::ToolMode::TOOL_MODE_GEMINI_PRO);
+  config.add_tool_configs()->set_tool_key(
       omnibox::ToolMode::TOOL_MODE_IMAGE_GEN_UPLOAD);
   auto* hidden_config = config.add_tool_configs();
   hidden_config->set_tool_key(omnibox::ToolMode::TOOL_MODE_CANVAS);
@@ -484,13 +486,15 @@ TEST_F(InputStateModelTest, GetAllowedTools) {
   EXPECT_THAT(
       InputStateModel::GetAllowedTools(config, /*is_off_the_record=*/false),
       testing::ElementsAre(omnibox::ToolMode::TOOL_MODE_DEEP_SEARCH,
-                           omnibox::ToolMode::TOOL_MODE_IMAGE_GEN));
-  // `TOOL_MODE_IMAGE_GEN` is not allowed off the record.
+                           omnibox::ToolMode::TOOL_MODE_IMAGE_GEN,
+                           omnibox::ToolMode::TOOL_MODE_GEMINI_PRO));
+  // `TOOL_MODE_IMAGE_GEN` and `TOOL_MODE_GEMINI_PRO` are not allowed off the
+  // record.
   EXPECT_THAT(
       InputStateModel::GetAllowedTools(config, /*is_off_the_record=*/true),
       testing::ElementsAre(omnibox::ToolMode::TOOL_MODE_DEEP_SEARCH));
 
-  // Matches the allowed tools of a model built from the same config.
+  // Matches the allowed tools of models built from the same config.
   input_state_model_ = std::make_unique<InputStateModel>(
       session_handle_, config, active_url_, /*is_off_the_record=*/false,
       /*is_signed_in=*/true,
@@ -498,6 +502,14 @@ TEST_F(InputStateModelTest, GetAllowedTools) {
   EXPECT_EQ(
       input_state_model_->get_state_for_testing().allowed_tools,
       InputStateModel::GetAllowedTools(config, /*is_off_the_record=*/false));
+
+  input_state_model_ = std::make_unique<InputStateModel>(
+      session_handle_, config, active_url_, /*is_off_the_record=*/true,
+      /*is_signed_in=*/false,
+      /*browser_identity_matches_aim_identity=*/false);
+  EXPECT_EQ(
+      input_state_model_->get_state_for_testing().allowed_tools,
+      InputStateModel::GetAllowedTools(config, /*is_off_the_record=*/true));
 }
 
 // Tests that the model reads the numeric keys, which are all the server sends

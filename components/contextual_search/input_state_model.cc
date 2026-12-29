@@ -486,8 +486,11 @@ std::vector<ToolKey> InputStateModel::GetAllowedTools(
         omnibox::ToolMode::TOOL_MODE_IMAGE_GEN_UPLOAD) {
       continue;
     }
+    // TODO(crbug.com/587400824): Remove the `TOOL_MODE_GEMINI_PRO` check once
+    // off-the-record AIM eligibility pref isolation sticks.
     if (is_off_the_record &&
-        tool_config.tool_key() == omnibox::ToolMode::TOOL_MODE_IMAGE_GEN) {
+        (tool_config.tool_key() == omnibox::ToolMode::TOOL_MODE_IMAGE_GEN ||
+         tool_config.tool_key() == omnibox::ToolMode::TOOL_MODE_GEMINI_PRO)) {
       continue;
     }
     allowed_tools.push_back(tool_config.tool_key());
