@@ -4954,8 +4954,9 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="PageLoad.CommittedPageIsDseSerp" enum="Boolean"
-    expires_after="2027-02-07">
+    expires_after="2028-02-07">
   <owner>anunoy@chromium.org</owner>
+  <owner>chrome-counter-abuse-alerts@google.com</owner>
   <summary>
     For each page load, records whether the page is a search results page from
     the default search engine. Recorded at the time of commit.
