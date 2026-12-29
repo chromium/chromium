@@ -29,6 +29,8 @@ class SingleThreadTaskRunner;
 namespace blink {
 
 PLATFORM_EXPORT BASE_DECLARE_FEATURE(kDeferMediaAcceptEncodingInjection);
+PLATFORM_EXPORT BASE_DECLARE_FEATURE(
+    kDisallowRedirectedOpaqueServiceWorkerMediaRanges);
 
 class WebAssociatedURLLoader;
 
@@ -57,6 +59,11 @@ class PLATFORM_EXPORT ResourceMultiBufferDataProvider
     // True if any redirect hop in the current request was served by a Service
     // Worker when `media::kDisallowMixedOpaqueMediaResponses` is enabled.
     bool had_service_worker_redirect = false;
+
+    // True if any redirect hop in the current request was not served by a
+    // Service Worker when `media::kDisallowMixedOpaqueMediaResponses` is
+    // enabled.
+    bool had_non_service_worker_redirect = false;
 
     // Service worker bypass mode for retargeted follow-up range requests.
     // Matching `blink::ResourceLoader::WillFollowRedirect`, any redirect hop

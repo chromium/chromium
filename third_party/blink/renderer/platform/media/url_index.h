@@ -239,9 +239,9 @@ class PLATFORM_EXPORT UrlData : public RefCounted<UrlData> {
 
   // True if this UrlData received an opaque service worker response whose
   // underlying request parameters could not be verified as an unmodified
-  // privileged-Range passthrough (e.g. `HasRangeRequested()` was false due to
-  // a tampered `RequestInit`/method/body/headers, or the response came from
-  // `CacheStorage`).
+  // non-redirected privileged-Range passthrough (e.g. `HasRangeRequested()` was
+  // false due to a tampered `RequestInit`/method/body/headers, the response
+  // came from `CacheStorage`, or it followed a hidden redirect).
   bool HasUnverifiedOpaqueServiceWorkerResponse() const {
     return has_unverified_opaque_service_worker_response_;
   }
@@ -268,7 +268,8 @@ class PLATFORM_EXPORT UrlData : public RefCounted<UrlData> {
     // service worker.
     bool was_fetched_via_service_worker = false;
     // True if an opaque service worker response could not be verified as an
-    // unmodified privileged-Range network/HTTP-cache passthrough.
+    // unmodified non-redirected privileged-Range network/HTTP-cache
+    // passthrough.
     bool is_unverified_opaque_service_worker_response = false;
     // Whether the underlying request included credentials.
     bool request_include_credentials = true;
@@ -446,8 +447,9 @@ class PLATFORM_EXPORT UrlData : public RefCounted<UrlData> {
   bool has_opaque_service_worker_substitution_ = false;
 
   // True if any response establishing this UrlData was an opaque service worker
-  // response without an unmodified privileged-Range network/HTTP-cache fetch
-  // (e.g. `!HasRangeRequested()` or `FetchResponseSource::kCacheStorage`).
+  // response without an unmodified non-redirected privileged-Range
+  // network/HTTP-cache fetch (e.g. `!HasRangeRequested()`,
+  // `FetchResponseSource::kCacheStorage`, or a hidden redirect).
   bool has_unverified_opaque_service_worker_response_ = false;
 
   // For opaque responses, records whether the request included credentials

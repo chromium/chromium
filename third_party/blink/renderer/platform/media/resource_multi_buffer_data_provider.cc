@@ -33,6 +33,7 @@
 #include "third_party/blink/public/platform/web_url_error.h"
 #include "third_party/blink/public/platform/web_url_response.h"
 #include "third_party/blink/public/web/web_associated_url_loader.h"
+#include "third_party/blink/renderer/platform/loader/fetch/resource_response.h"
 #include "third_party/blink/renderer/platform/media/cache_util.h"
 #include "third_party/blink/renderer/platform/media/resource_fetch_context.h"
 #include "third_party/blink/renderer/platform/media/url_index.h"
@@ -126,18 +127,49 @@ bool IsSameOriginOrHttpsUpgradeToFrame(const KURL& url,
 // persist `HasRangeRequested() == true` from an earlier load, so they are
 // always treated as unverified because they cannot be verified to match the
 // live request's parameters.
-bool IsUnverifiedOpaqueServiceWorkerResponse(const WebURLResponse& response,
-                                             bool is_cors_cross_origin) {
-  if (!is_cors_cross_origin || !response.WasFetchedViaServiceWorker()) {
+//
+// Likewise, an opaque response involving a service worker that followed a
+// redirect outside the service worker's synthetic redirect (either a
+// server-side redirect inside `fetch(event.request)` where the service worker
+// URL list has more than one entry, or a non-service-worker HTTP redirect
+// following a service worker `Response.redirect()`) pins a hidden post-redirect
+// URL in `UrlData::data_origin_`. Treat it as unverified (single-stream-only)
+// while `kDisallowRedirectedOpaqueServiceWorkerMediaRanges` (and
+// `media::kDisallowMixedOpaqueMediaResponses`) are enabled so a service worker
+// cannot use `UrlData::CanAcceptDataFrom()`'s exact-URL comparison as an
+// equality oracle on the hidden redirect target (crbug.com/600680942).
+bool IsUnverifiedOpaqueServiceWorkerResponse(
+    const WebURLResponse& response,
+    bool is_cors_cross_origin,
+    const ResourceMultiBufferDataProvider::RedirectState& redirect_state) {
+  if (!is_cors_cross_origin) {
     return false;
   }
-  if (response.HasRangeRequested() &&
-      response.GetServiceWorkerResponseSource() !=
-          network::mojom::FetchResponseSource::kCacheStorage) {
+  const bool was_fetched_via_service_worker =
+      response.WasFetchedViaServiceWorker();
+  if (!was_fetched_via_service_worker &&
+      !redirect_state.had_service_worker_redirect) {
+    return false;
+  }
+  if (was_fetched_via_service_worker &&
+      (!response.HasRangeRequested() ||
+       response.GetServiceWorkerResponseSource() ==
+           network::mojom::FetchResponseSource::kCacheStorage)) {
+    return base::FeatureList::IsEnabled(
+        media::kDisallowMixedOpaqueMediaResponses);
+  }
+  const bool followed_hidden_redirect =
+      (was_fetched_via_service_worker &&
+       response.ToResourceResponse().UrlListViaServiceWorker().size() > 1) ||
+      (redirect_state.had_service_worker_redirect &&
+       redirect_state.had_non_service_worker_redirect);
+  if (!followed_hidden_redirect) {
     return false;
   }
   return base::FeatureList::IsEnabled(
-      media::kDisallowMixedOpaqueMediaResponses);
+             kDisallowRedirectedOpaqueServiceWorkerMediaRanges) &&
+         base::FeatureList::IsEnabled(
+             media::kDisallowMixedOpaqueMediaResponses);
 }
 
 // Unverified opaque service worker responses are only allowed as a single
@@ -170,6 +202,14 @@ bool IsDisallowedOpaqueServiceWorkerFollowUp(
 // TODO(crbug.com/510987448): Remove this kill switch after the new behavior has
 // shipped to stable without regressions.
 BASE_FEATURE(kDeferMediaAcceptEncodingInjection,
+             base::FEATURE_ENABLED_BY_DEFAULT);
+
+// Requires single-stream loading (disallowing follow-up range requests) for
+// opaque cross-origin media responses involving a Service Worker that followed
+// a hidden redirect (crbug.com/600680942).
+// TODO(crbug.com/600680942): Remove this kill switch after the new behavior has
+// shipped to stable without regressions.
+BASE_FEATURE(kDisallowRedirectedOpaqueServiceWorkerMediaRanges,
              base::FEATURE_ENABLED_BY_DEFAULT);
 
 // The number of milliseconds to wait before retrying a failed load.
@@ -361,6 +401,34 @@ bool ResourceMultiBufferDataProvider::WillFollowRedirect(
     return false;  // "this" may be deleted now.
   }
 
+  // An unverified opaque service worker response is only allowed as a single
+  // initial stream from byte 0. Reject any follow-up redirect on an already
+  // unverified `url_data_`, as well as any follow-up redirect on an opaque
+  // `url_data_` that combines a service worker redirect with a
+  // non-service-worker redirect, before inspecting
+  // `has_cross_origin_redirect()` or issuing a request to `new_url`.
+  const bool has_buffered_data = HasBufferedData();
+  const bool is_follow_up = byte_pos() > 0 || has_buffered_data ||
+                            url_data_->data_origin().has_value();
+  if (is_follow_up) {
+    const bool will_have_mixed_service_worker_redirect =
+        redirect_response.WasFetchedViaServiceWorker()
+            ? redirect_state_.had_non_service_worker_redirect
+            : redirect_state_.had_service_worker_redirect;
+    const bool is_disallowed_mixed_redirect =
+        !url_data_->HasUnverifiedOpaqueServiceWorkerResponse() &&
+        url_data_->is_cors_cross_origin() &&
+        will_have_mixed_service_worker_redirect &&
+        base::FeatureList::IsEnabled(
+            kDisallowRedirectedOpaqueServiceWorkerMediaRanges);
+    if (IsDisallowedOpaqueServiceWorkerFollowUp(
+            *url_data_, *url_data_, is_disallowed_mixed_redirect, byte_pos(),
+            has_buffered_data)) {
+      FailForInvalidResponse(/*cross_origin_failure=*/true);
+      return false;  // "this" may be deleted now.
+    }
+  }
+
   // Note: Initial `data:` media loads bypass MultiBuffer (handled directly by
   // `media::MemoryDataSource` and `media::HlsDataSourceProviderImpl`), and
   // `//net` blocks network HTTP redirects to `data:` URLs in
@@ -415,6 +483,7 @@ bool ResourceMultiBufferDataProvider::WillFollowRedirect(
     if (redirect_response.WasFetchedViaServiceWorker()) {
       redirect_state_.had_service_worker_redirect = true;
     } else {
+      redirect_state_.had_non_service_worker_redirect = true;
       redirect_state_.service_worker_mode = UrlData::ServiceWorkerMode::kSkip;
     }
   }
@@ -625,7 +694,8 @@ void ResourceMultiBufferDataProvider::DidReceiveResponse(
       is_opaque_response || (cors_mode_ == UrlData::CORS_UNSPECIFIED &&
                              request_has_unindexed_cross_origin_redirect);
   const bool is_unverified_opaque_service_worker_response =
-      IsUnverifiedOpaqueServiceWorkerResponse(response, is_cors_cross_origin);
+      IsUnverifiedOpaqueServiceWorkerResponse(response, is_cors_cross_origin,
+                                              redirect_state_);
   const UrlData::DataOriginInfo response_origin_info{
       .origin = response_url,
       .is_cors_cross_origin = is_cors_cross_origin,
