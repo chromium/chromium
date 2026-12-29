@@ -93,10 +93,6 @@ BASE_FEATURE_PARAM(bool,
                    true);
 
 BASE_FEATURE_PARAM(bool, kMigratedPdf, &kCentralizedInfoBarFramework, true);
-BASE_FEATURE_PARAM(bool,
-                   kMigratedObsoleteSystem,
-                   &kCentralizedInfoBarFramework,
-                   true);
 
 BASE_FEATURE_PARAM(bool,
                    kMigratedOSCryptAsyncAvailability,
@@ -195,8 +191,6 @@ const base::FeatureParam<bool>* GetInfoBarMigrationParam(
       return &kMigratedPdf;
     case InfoBarDelegate::CHROME_FOR_TESTING_INFOBAR_DELEGATE:
       return &kMigratedChromeForTesting;
-    case InfoBarDelegate::OBSOLETE_SYSTEM_INFOBAR_DELEGATE:
-      return &kMigratedObsoleteSystem;
     case InfoBarDelegate::OSCRYPTASYNC_AVAILABILITY_INFOBAR_DELEGATE:
       return &kMigratedOSCryptAsyncAvailability;
     case InfoBarDelegate::PIN_INFOBAR_DELEGATE:

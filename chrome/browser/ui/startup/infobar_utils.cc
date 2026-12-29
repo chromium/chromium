@@ -25,7 +25,6 @@
 #include "chrome/browser/ui/session_crashed_bubble.h"
 #include "chrome/browser/ui/startup/automation_infobar_delegate.h"
 #include "chrome/browser/ui/startup/bad_flags_prompt.h"
-#include "chrome/browser/ui/startup/obsolete_system_infobar_delegate.h"
 #include "chrome/browser/ui/startup/oscryptasync_availability_infobar_delegate.h"
 #include "chrome/browser/ui/startup/startup_browser_creator.h"
 #include "chrome/browser/ui/startup/startup_types.h"
@@ -250,9 +249,6 @@ void AddInfoBarsIfNecessary(BrowserWindowInterface* browser,
     ShowBadFlagsPrompt(web_contents);
   }
 
-  infobars::ContentInfoBarManager* infobar_manager =
-      infobars::ContentInfoBarManager::FromWebContents(web_contents);
-
   if (!google_apis::HasAPIKeyConfigured()) {
     if (auto* manager =
             infobars::BrowserInfoBarManager::From(g_browser_process)) {
@@ -266,16 +262,11 @@ void AddInfoBarsIfNecessary(BrowserWindowInterface* browser,
     PrefService* local_state = g_browser_process->local_state();
     if (!local_state ||
         !local_state->GetBoolean(prefs::kSuppressUnsupportedOSWarning)) {
-      if (infobars::IsInfoBarMigrated(
-              infobars::InfoBarDelegate::OBSOLETE_SYSTEM_INFOBAR_DELEGATE)) {
-        if (auto* manager =
-                infobars::BrowserInfoBarManager::From(g_browser_process)) {
-          manager->Show(
-              tabs::TabInterface::GetFromContents(web_contents),
-              infobars::InfoBarDelegate::OBSOLETE_SYSTEM_INFOBAR_DELEGATE);
-        }
-      } else {
-        ObsoleteSystemInfoBarDelegate::Create(infobar_manager);
+      if (auto* manager =
+              infobars::BrowserInfoBarManager::From(g_browser_process)) {
+        manager->Show(
+            tabs::TabInterface::GetFromContents(web_contents),
+            infobars::InfoBarDelegate::OBSOLETE_SYSTEM_INFOBAR_DELEGATE);
       }
     }
   }

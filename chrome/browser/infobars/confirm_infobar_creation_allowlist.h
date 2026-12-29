@@ -80,7 +80,6 @@ class ConfirmInfoBarCreationAllowlist {
   friend class KeystonePromotionInfoBarDelegate;
   friend void MaybeShowKnownInterceptionDisclosureDialog(content::WebContents*,
                                                          net::CertStatus);
-  friend class ObsoleteSystemInfoBarDelegate;
   friend class OSCryptAsyncAvailabilityInfoBarDelegate;
   friend class PageInfoInfoBarDelegate;
   friend class StartupLaunchInfoBarManagerImpl;

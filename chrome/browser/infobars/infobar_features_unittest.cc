@@ -38,7 +38,6 @@ TEST_F(InfoBarFeaturesDefaultsTest, LaunchedInfoBarsAreMigratedByDefault) {
       InfoBarDelegate::PDF_INFOBAR_DELEGATE,
       InfoBarDelegate::CHROME_FOR_TESTING_INFOBAR_DELEGATE,
       InfoBarDelegate::KNOWN_INTERCEPTION_DISCLOSURE_INFOBAR_DELEGATE,
-      InfoBarDelegate::OBSOLETE_SYSTEM_INFOBAR_DELEGATE,
       InfoBarDelegate::PIN_INFOBAR_DELEGATE,
       InfoBarDelegate::ALTERNATE_NAV_INFOBAR_DELEGATE,
       InfoBarDelegate::AUTOMATION_INFOBAR_DELEGATE,

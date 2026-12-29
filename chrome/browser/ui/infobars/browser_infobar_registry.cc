@@ -536,7 +536,7 @@ void RegisterPreProfileInitInfoBars() {
     browser_infobar_manager->Register(std::move(spec));
   }
 
-  if (IsInfoBarMigrated(InfoBarDelegate::OBSOLETE_SYSTEM_INFOBAR_DELEGATE)) {
+  {
     auto spec =
         InfoBarSpec::Builder(InfoBarDelegate::OBSOLETE_SYSTEM_INFOBAR_DELEGATE)
             .SetMessageText(ObsoleteSystem::LocalizedObsoleteString())

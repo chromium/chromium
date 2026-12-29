@@ -39,7 +39,6 @@
 #include "chrome/browser/ui/select_file_policy/chrome_select_file_policy.h"
 #include "chrome/browser/ui/startup/automation_infobar_delegate.h"
 #include "chrome/browser/ui/startup/bad_flags_prompt.h"
-#include "chrome/browser/ui/startup/obsolete_system_infobar_delegate.h"
 #include "chrome/browser/ui/startup/oscryptasync_availability_infobar_delegate.h"
 #include "chrome/browser/ui/tab_sharing/mock_tab_sharing_ui.h"
 #include "chrome/browser/ui/tab_sharing/tab_sharing_infobar_delegate.h"
@@ -181,7 +180,6 @@ class InfoBarUiTest : public TestInfoBar,
            {"MigratedFileAccessDisabled", "true"},
            {"MigratedPageInfo", "true"},
            {"MigratedKeystonePromotion", "true"},
-           {"MigratedObsoleteSystem", "true"},
            {"MigratedThemeInstalled", "true"},
            {"MigratedExtensionDevTools", "true"},
            {"MigratedAutomation", "true"},
@@ -415,16 +413,11 @@ void InfoBarUiTest::ShowUi(const std::string& name) {
       break;
 
     case IBD::OBSOLETE_SYSTEM_INFOBAR_DELEGATE:
-      if (infobars::IsInfoBarMigrated(
-              infobars::InfoBarDelegate::OBSOLETE_SYSTEM_INFOBAR_DELEGATE)) {
-        if (auto* browser_infobar_manager =
-                infobars::BrowserInfoBarManager::From(g_browser_process)) {
-          browser_infobar_manager->Show(
-              GetTab(),
-              infobars::InfoBarDelegate::OBSOLETE_SYSTEM_INFOBAR_DELEGATE);
-        }
-      } else {
-        ObsoleteSystemInfoBarDelegate::Create(GetInfoBarManager());
+      if (auto* browser_infobar_manager =
+              infobars::BrowserInfoBarManager::From(g_browser_process)) {
+        browser_infobar_manager->Show(
+            GetTab(),
+            infobars::InfoBarDelegate::OBSOLETE_SYSTEM_INFOBAR_DELEGATE);
       }
       break;
 

@@ -41,7 +41,6 @@
 #include "chrome/browser/ui/select_file_policy/chrome_select_file_policy.h"
 #include "chrome/browser/ui/startup/automation_infobar_delegate.h"
 #include "chrome/browser/ui/startup/bad_flags_prompt.h"
-#include "chrome/browser/ui/startup/obsolete_system_infobar_delegate.h"
 #include "chrome/browser/ui/startup/oscryptasync_availability_infobar_delegate.h"
 #include "chrome/browser/ui/tab_sharing/tab_sharing_infobar_delegate.h"
 #include "chrome/browser/ui/tab_sharing/tab_sharing_ui.h"
@@ -897,22 +896,12 @@ bool InfoBarInternalsHandler::PerformInfoBarActionInternal(
       return true;
     }
     case InfoBarType::kObsoleteSystem: {
-      if (infobars::IsInfoBarMigrated(
-              infobars::InfoBarDelegate::OBSOLETE_SYSTEM_INFOBAR_DELEGATE)) {
-        if (!browser_infobar_manager) {
-          return false;
-        }
-        browser_infobar_manager->Show(
-            active_tab,
-            infobars::InfoBarDelegate::OBSOLETE_SYSTEM_INFOBAR_DELEGATE);
-      } else {
-        infobars::ContentInfoBarManager* infobar_manager =
-            infobars::ContentInfoBarManager::FromWebContents(web_contents);
-        if (!infobar_manager) {
-          return false;
-        }
-        ObsoleteSystemInfoBarDelegate::Create(infobar_manager);
+      if (!browser_infobar_manager) {
+        return false;
       }
+      browser_infobar_manager->Show(
+          active_tab,
+          infobars::InfoBarDelegate::OBSOLETE_SYSTEM_INFOBAR_DELEGATE);
       return true;
     }
     case InfoBarType::kOSCryptAsyncAvailability: {
