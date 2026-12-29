@@ -3326,7 +3326,7 @@ public class TabbedRootUiCoordinator extends RootUiCoordinator {
 
     @Override
     protected boolean isBottomSheetAsBrowserControlsEnabled() {
-        return ChromeFeatureList.sBottomSheetAsBrowserControls.isEnabled();
+        return ChromeFeatures.BottomSheetAsBrowserControls.isEnabled();
     }
 
     public @Nullable StatusIndicatorCoordinator getStatusIndicatorCoordinatorForTesting() {

@@ -1044,8 +1044,6 @@ public abstract class ChromeFeatureList {
                     BOTTOM_CONTROLS_JANK_IMPROVEMENT,
                     /* defaultValue= */ false,
                     /* defaultValueInTests= */ true);
-    public static final CachedFlag sBottomSheetAsBrowserControls =
-            newCachedFlag(BOTTOM_SHEET_AS_BROWSER_CONTROLS, true);
     public static final CachedFlag sBottomSheetOnDesktopWindowing =
             newCachedFlag(BOTTOM_SHEET_ON_DESKTOP_WINDOWING, /* defaultValue= */ true);
     public static final CachedFlag sBrowserControlsHidingToken =
@@ -1076,8 +1074,6 @@ public abstract class ChromeFeatureList {
             newCachedFlag(CCT_PAGE_CONTENT_REQUEST_ALLOWED, true);
     public static final CachedFlag sCctPageContentRequestEnabled =
             newCachedFlag(CCT_PAGE_CONTENT_REQUEST_ENABLED, false);
-    public static final CachedFlag sCctResetTimeoutAllowed =
-            newCachedFlag(CCT_RESET_TIMEOUT_ALLOWED, true);
     public static final CachedFlag sCctResetTimeoutSkipConfigurationChanges =
             newCachedFlag(
                     CCT_RESET_TIMEOUT_SKIP_CONFIGURATION_CHANGES,
@@ -1100,8 +1096,6 @@ public abstract class ChromeFeatureList {
             newCachedFlag(CLEAR_INTENT_WHEN_RECREATED, /* defaultValue= */ false);
     public static final CachedFlag sCommandLineOnNonRooted =
             newCachedFlag(COMMAND_LINE_ON_NON_ROOTED, false);
-    public static final CachedFlag sCompositorViewRemeasureFix =
-            newCachedFlag(COMPOSITOR_VIEW_REMEASURE_FIX, true);
     public static final CachedFlag sContextualPanelCloseButton =
             newCachedFlag(CONTEXTUAL_PANEL_CLOSE_BUTTON, true);
     public static final CachedFlag sContextualTasks = newCachedFlag(CONTEXTUAL_TASKS, false);
@@ -1114,8 +1108,6 @@ public abstract class ChromeFeatureList {
                     /* defaultValueInTests= */ true);
     public static final CachedFlag sDensityChangeRecreationRaceFix =
             newCachedFlag(DENSITY_CHANGE_RECREATION_RACE_FIX, /* defaultValue= */ true);
-    public static final CachedFlag sDesktopAndroidLinkCapturing =
-            newCachedFlag(DESKTOP_ANDROID_LINK_CAPTURING, true);
     public static final CachedFlag sDesktopAndroidTWADeleteBrowserData =
             newCachedFlag(DESKTOP_ANDROID_TWA_DELETE_BROWSER_DATA, false);
     public static final CachedFlag sDesktopAndroidTWADisclosures =
@@ -1145,25 +1137,6 @@ public abstract class ChromeFeatureList {
             newCachedFlag(EDGE_TO_EDGE_TOP_PAGE_COLOR_SAMPLING, /* defaultValue= */ false);
     public static final CachedFlag sEdgeToEdgeUseBackupNavbarInsets =
             newCachedFlag(EDGE_TO_EDGE_USE_BACKUP_NAVBAR_INSETS, true);
-    public static final CachedFlag sEnableAndroidSidePanel =
-            newCachedFlag(
-                    ENABLE_ANDROID_SIDE_PANEL,
-                    /* defaultValue= */ BuildConfig.IS_DESKTOP_ANDROID,
-                    // In http://crrev.com/c/7689838, "defaultValueInTests" was set to
-                    // true for testing purposes. Detailed reasons are in that CL's commit message.
-                    //
-                    // However, it caused the flag to be also enabled in non-official or
-                    // non-Chrome-branded browser app APKs on _mobile_ Android where there should be
-                    // no side panel (see CachedFlag.java for details).
-                    //
-                    // To avoid affecting non-official or non-Chrome-branded _mobile_ Android in
-                    // non-testing environments, we use BuildConfig.IS_FOR_TEST to truly limit the
-                    // "true" value in tests.
-                    //
-                    // In the long-term, this flag will be enabled for all form factors, and the
-                    // code behind it should decide whether the side panel UI should appear, based
-                    // on factors like window size.
-                    /* defaultValueInTests= */ BuildConfig.IS_FOR_TEST);
     public static final CachedFlag sEnableAndroidSidePanelDevFeature =
             newCachedFlag(ENABLE_ANDROID_SIDE_PANEL_DEV_FEATURE, false);
     public static final CachedFlag sEnableAndroidSidePanelLogs =
@@ -1188,15 +1161,11 @@ public abstract class ChromeFeatureList {
                     /* defaultValueInTests= */ true);
     public static final CachedFlag sFixToolbarHairlineRegression =
             newCachedFlag(FIX_TOOLBAR_HAIRLINE_REGRESSION, /* defaultValue= */ true);
-    public static final CachedFlag sFullscreenVideoPictureInPicture =
-            newCachedFlag(FULLSCREEN_VIDEO_PICTURE_IN_PICTURE, true);
     public static final CachedFlag sGestureUserEducationBackSwipe =
             newCachedFlag(
                     GESTURE_USER_EDUCATION_BACK_SWIPE,
                     /* defaultValue= */ false,
                     /* defaultValueInTests= */ true);
-    public static final CachedFlag sGlic =
-            newCachedFlag(GLIC, true, /* defaultValueInTests= */ true);
     public static final CachedFlag sGlicAndroidTablet = newCachedFlag(GLIC_ANDROID_TABLET, false);
     public static final CachedFlag sGlicBackgroundActuation =
             newCachedFlag(GLIC_BACKGROUND_ACTUATION, true);
@@ -1229,10 +1198,6 @@ public abstract class ChromeFeatureList {
                     MIGRATE_MANAGEMENT_TO_WEBUI_ON_MOBILE,
                     /* defaultValue= */ true,
                     /* defaultValueInTests= */ true);
-    public static final CachedFlag sNewTabPageCustomizationThemeSync =
-            newCachedFlag(NEW_TAB_PAGE_CUSTOMIZATION_THEME_SYNC, /* defaultValue= */ false);
-    public static final CachedFlag sNotificationTrampolineNoNewTask =
-            newCachedFlag(NOTIFICATION_TRAMPOLINE_NO_NEW_TASK, true);
     public static final CachedFlag sOffloadStartupSettingsObservers =
             newCachedFlag(
                     OFFLOAD_STARTUP_SETTINGS_OBSERVERS,
@@ -1248,8 +1213,6 @@ public abstract class ChromeFeatureList {
     public static final CachedFlag sPdfReuseFragment =
             newCachedFlag(
                     PDF_REUSE_FRAGMENT, /* defaultValue= */ false, /* defaultValueInTests= */ true);
-    public static final CachedFlag sPersistAcrossRebootsDebugLogs =
-            newCachedFlag(PERSIST_ACROSS_REBOOTS_DEBUG_LOGS, false);
     public static final CachedFlag sPictureInPictureMovesToolbarAndroid =
             newCachedFlag(PICTURE_IN_PICTURE_MOVES_TOOLBAR_ANDROID, true);
     public static final CachedFlag sQueuedCompositorWebContentsUpdates =
@@ -1378,7 +1341,6 @@ public abstract class ChromeFeatureList {
                     sBackgroundThreadPoolFieldTrial,
                     sBookmarkWidgetV2,
                     sBottomControlsJankImprovement,
-                    sBottomSheetAsBrowserControls,
                     sBottomSheetOnDesktopWindowing,
                     sBrowserControlsHidingToken,
                     sBrowserControlsLockoutDuration,
@@ -1390,7 +1352,6 @@ public abstract class ChromeFeatureList {
                     sCctNavigationInfoScreenshot,
                     sCctPageContentRequestAllowed,
                     sCctPageContentRequestEnabled,
-                    sCctResetTimeoutAllowed,
                     sCctResetTimeoutSkipConfigurationChanges,
                     sCctTabResumption,
                     sCctVerifySessionCallerUid,
@@ -1400,13 +1361,11 @@ public abstract class ChromeFeatureList {
                     sClankStartupTabOptimizations,
                     sClearIntentWhenRecreated,
                     sCommandLineOnNonRooted,
-                    sCompositorViewRemeasureFix,
                     sContextualPanelCloseButton,
                     sContextualTasks,
                     sContextualTasksSidePanel,
                     sDeferArchivedTabModelCreation,
                     sDensityChangeRecreationRaceFix,
-                    sDesktopAndroidLinkCapturing,
                     sDesktopAndroidTWADeleteBrowserData,
                     sDesktopAndroidTWADisclosures,
                     sDesktopAndroidTWADisclosuresHelpLink,
@@ -1420,7 +1379,6 @@ public abstract class ChromeFeatureList {
                     sEdgeToEdgeTopInset,
                     sEdgeToEdgeTopPageColorSampling,
                     sEdgeToEdgeUseBackupNavbarInsets,
-                    sEnableAndroidSidePanel,
                     sEnableAndroidSidePanelDevFeature,
                     sEnableAndroidSidePanelLogs,
                     sEnableAndroidSidePanelManualResizing,
@@ -1429,9 +1387,7 @@ public abstract class ChromeFeatureList {
                     sEnableXAxisActivityTransition,
                     sEnforceIncognitoIsolation,
                     sFixToolbarHairlineRegression,
-                    sFullscreenVideoPictureInPicture,
                     sGestureUserEducationBackSwipe,
-                    sGlic,
                     sGlicAndroidTablet,
                     sGlicBackgroundActuation,
                     sGlicBackgroundActuationTabGroupSync,
@@ -1442,13 +1398,10 @@ public abstract class ChromeFeatureList {
                     sLensSendRawFileMediaTypes,
                     sMatchSideNavbarToBrowserControls,
                     sMigrateManagementToWebUIOnMobile,
-                    sNewTabPageCustomizationThemeSync,
-                    sNotificationTrampolineNoNewTask,
                     sOffloadStartupSettingsObservers,
                     sOnStartupSettingsUiDesktop,
                     sOneStepAimAccess,
                     sPdfReuseFragment,
-                    sPersistAcrossRebootsDebugLogs,
                     sPictureInPictureMovesToolbarAndroid,
                     sQueuedCompositorWebContentsUpdates,
                     sSessionRestoreAfterCrash,
@@ -1869,18 +1822,6 @@ public abstract class ChromeFeatureList {
                     /* defaultValue= */ true);
 
     /**
-     * A cached parameter representing the timeout minutes for CustomTabs. If set to a positive
-     * value, this value will be used as the timeout minutes instead of the embedder value. Used for
-     * override/testing purposes.
-     */
-    public static final IntCachedFeatureParam sCctResetTimeoutMinutesOverride =
-            newIntCachedFeatureParam(CCT_RESET_TIMEOUT_ALLOWED, "reset_timeout_mins_override", 0);
-
-    public static final IntCachedFeatureParam sCctResetMinimumTimeoutMinutesAllowed =
-            newIntCachedFeatureParam(
-                    CCT_RESET_TIMEOUT_ALLOWED, "minimum_reset_timeout_mins_allowed", 30);
-
-    /**
      * Arm selector for {@link #CLANK_OMNIBOX_MINIMIZATION}: "hide_on_same_origin_nav" or
      * "minimize_omnibox".
      */
@@ -1949,15 +1890,9 @@ public abstract class ChromeFeatureList {
             newBooleanCachedFeatureParam(
                     EDGE_TO_EDGE_USE_BACKUP_NAVBAR_INSETS, "use_gesture_insets", false);
 
-    public static final BooleanCachedFeatureParam sEnableAndroidSidePanelDisableAnimations =
-            newBooleanCachedFeatureParam(ENABLE_ANDROID_SIDE_PANEL, "disable_animations", false);
-
     public static final IntCachedFeatureParam sGestureUserEducationPageDelay =
             newIntCachedFeatureParam(
                     GESTURE_USER_EDUCATION_BACK_SWIPE, "gesture-user-education-page-delay", 4000);
-
-    public static final BooleanCachedFeatureParam sGlicShowTaskInProgressSnackbar =
-            newBooleanCachedFeatureParam(GLIC, "show_task_in_progress_snackbar", true);
 
     public static final BooleanCachedFeatureParam sGlicBackgroundActuationRequireNotifications =
             newBooleanCachedFeatureParam(
@@ -2069,8 +2004,6 @@ public abstract class ChromeFeatureList {
                     sBrowserControlsLockoutFullscreenLoadDelayMs,
                     sBrowserControlsLockoutMinimumShowDurationMs,
                     sCctMinimizedEnabledByDefaultManufacturerExcludeList,
-                    sCctResetMinimumTimeoutMinutesAllowed,
-                    sCctResetTimeoutMinutesOverride,
                     sClankOmniboxMinimizationArm,
                     sClankOmniboxMinimizationFallbackShowAfterMs,
                     sClankOmniboxMinimizationMiniToolbarHeightDp,
@@ -2081,10 +2014,8 @@ public abstract class ChromeFeatureList {
                     sEdgeToEdgeUseBackupNavbarInsetsOemList,
                     sEdgeToEdgeUseBackupNavbarInsetsOemMinVersions,
                     sEdgeToEdgeUseBackupNavbarInsetsUseGestures,
-                    sEnableAndroidSidePanelDisableAnimations,
                     sGestureUserEducationPageDelay,
                     sGlicBackgroundActuationRequireNotifications,
-                    sGlicShowTaskInProgressSnackbar,
                     sHomeButtonRemovalApplyToAllCountries,
                     sHomeButtonRemovalEverywhere,
                     sHomeButtonRemovalKeepOnNtp,

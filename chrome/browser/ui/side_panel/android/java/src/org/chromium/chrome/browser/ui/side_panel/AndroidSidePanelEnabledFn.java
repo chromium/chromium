@@ -8,6 +8,7 @@ import org.jni_zero.CalledByNative;
 
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.flags.ChromeFeatures;
 
 /**
  * Checks all conditions for whether to enable the Android Side Panel.
@@ -21,8 +22,7 @@ public final class AndroidSidePanelEnabledFn {
     /** Returns true if the Android Side Panel should be enabled. */
     @CalledByNative
     public static boolean isEnabled() {
-        // TODO(crbug.com/497862593): See if the cached flag can be instantiated inside this class.
-        return ChromeFeatureList.sEnableAndroidSidePanel.isEnabled();
+        return ChromeFeatures.EnableAndroidSidePanel.isEnabled();
     }
 
     /** Whether the window-scoped dev feature is enabled. */
@@ -50,7 +50,6 @@ public final class AndroidSidePanelEnabledFn {
     }
 
     private static boolean isDevFeatureEnabled() {
-        return ChromeFeatureList.sEnableAndroidSidePanel.isEnabled()
-                && ChromeFeatureList.sEnableAndroidSidePanelDevFeature.isEnabled();
+        return isEnabled() && ChromeFeatureList.sEnableAndroidSidePanelDevFeature.isEnabled();
     }
 }

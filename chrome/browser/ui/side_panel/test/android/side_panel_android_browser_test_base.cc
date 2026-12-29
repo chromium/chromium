@@ -49,27 +49,6 @@ SidePanelAndroidBrowserTestBase::CreateBrowserWindowAsync(Profile* profile) {
 }
 
 SidePanelAndroidBrowserTestBase::SidePanelAndroidBrowserTestBase() {
-  // Note:
-  //
-  // Java code reads the cached `kEnableAndroidSidePanel` flag because we
-  // use this flag to decide whether to inflate the main layout that contains
-  // the side panel container, which happens _before_ the native library is
-  // loaded.
-  //
-  // As of Mar 25, 2026, there was no way to override a cached flag in native
-  // browser tests, so http://crrev.com/c/7689838 made the default value of
-  // the cached flag `true` in tests.
-  //
-  // However, we still need to explicitly enable the flag here:
-  //
-  // On a newly installed ChromeBrowserTests APK, the `SharedPreferences`
-  // backing the cached flag is empty so http://crrev.com/c/7689838 makes the
-  // test pass the 1st run.
-  //
-  // After the 1st run, the `SharedPreferences` will contain the key for the
-  // cached flag, but the default value of the cached flag won't be persisted.
-  // If we don't explicitly enable the flag here, the cached flag value will
-  // be `false` on subsequent runs and the tests will fail.
   feature_list_.InitAndEnableFeature(chrome::android::kEnableAndroidSidePanel);
 }
 
@@ -82,13 +61,7 @@ void SidePanelAndroidBrowserTestBase::SetUp() {
                     "on others.";
   }
 
-  // Despite the flag setup in the constructor, not all bots can see the
-  // flag's "default value in tests". For example, bots with
-  // "is_chrome_branded=true" don't read the "default value in tests". For
-  // more details, please see `CachedFlag.java`.
-  //
-  // Here we'll do a final check of the flag and skip all tests if the flag
-  // isn't enabled in tests.
+  // Skip all tests if Java doesn't see the side panel as enabled.
   if (!AndroidSidePanelEnabledFn::IsEnabled()) {
     GTEST_SKIP() << "Android Side Panel is disabled";
   }

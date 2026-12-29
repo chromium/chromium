@@ -400,6 +400,7 @@ BASE_DECLARE_FEATURE(kXplatSyncedSetupThemes);
 // go/keep-sorted start
 BASE_DECLARE_FEATURE_PARAM(bool, kAndroidDeviceSignalsDisclaimerClearConsent);
 BASE_DECLARE_FEATURE_PARAM(bool, kAndroidThemeResourceProviderForceLight);
+BASE_DECLARE_FEATURE_PARAM(bool, kEnableAndroidSidePanelDisableAnimations);
 BASE_DECLARE_FEATURE_PARAM(bool, kFREStringChangesPersonalized);
 BASE_DECLARE_FEATURE_PARAM(bool, kFREStringChangesSafety);
 BASE_DECLARE_FEATURE_PARAM(bool, kFREStringChangesSeamlessness);
@@ -422,6 +423,8 @@ BASE_DECLARE_FEATURE_PARAM(
     kCCTGoogleBottomBarVariantLayoutsGoogleDseCheckEnabled);
 BASE_DECLARE_FEATURE_PARAM(int, kCCTGoogleBottomBarNoVariantHeightDp);
 BASE_DECLARE_FEATURE_PARAM(int, kCCTGoogleBottomBarVariantLayoutsVariantLayout);
+BASE_DECLARE_FEATURE_PARAM(int, kCCTResetMinimumTimeoutMinutesAllowed);
+BASE_DECLARE_FEATURE_PARAM(int, kCCTResetTimeoutMinutesOverride);
 BASE_DECLARE_FEATURE_PARAM(int, kClampAutomotiveScalingMaxScalingPercentage);
 BASE_DECLARE_FEATURE_PARAM(int, kClankStartupLatencyInjectionAmountMs);
 BASE_DECLARE_FEATURE_PARAM(int, kNotificationTrampolineImmediateJobDurationMs);
@@ -498,11 +501,6 @@ inline constexpr base::FeatureParam<bool> kCCTNavigationalPrefetchHoldback(
     &kCCTNavigationalPrefetch,
     "holdback",
     false);
-
-inline constexpr base::FeatureParam<bool>
-    kEnableAndroidSidePanelDisableAnimations(&kEnableAndroidSidePanel,
-                                             "disable_animations",
-                                             false);
 
 inline constexpr base::FeatureParam<int> kGestureUserEducationPageDelay(
     &kGestureUserEducationBackSwipe,

@@ -14,7 +14,7 @@ import org.chromium.base.ServiceLoaderUtil;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.activity.GlicTaskSnackbarDelegate;
-import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.flags.ChromeFeatures;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.ui.messages.snackbar.SnackbarManager;
 import org.chromium.chrome.browser.ui.messages.snackbar.SnackbarManager.ParentOverrideSlot;
@@ -45,7 +45,7 @@ public abstract class SnackbarActivity extends SynchronousInitializationActivity
     @Override
     protected void onStart() {
         super.onStart();
-        if (!ChromeFeatureList.sGlicShowTaskInProgressSnackbar.getValue()) return;
+        if (!ChromeFeatures.GlicShowTaskInProgressSnackbar.getValue()) return;
         GlicTaskSnackbarDelegate delegate =
                 ServiceLoaderUtil.maybeCreate(GlicTaskSnackbarDelegate.class);
         if (delegate == null) return;

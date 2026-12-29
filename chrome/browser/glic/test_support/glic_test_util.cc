@@ -231,10 +231,8 @@ bool IsSidePanelEnabled() {
   // (1) GLiC tests only enable `kEnableAndroidSidePanel` on desktop Android.
   // See the constructor of `GlicBrowserTestMixin`.
   //
-  // (2) The side panel flag is a cached flag in Java, so we need to call into
-  // Java to check the flag value. This is the same as
-  // `SidePanelAndroidBrowserTestBase` so please see the detailed explanations
-  // there.
+  // (2) Check the flag through Java, the same as
+  // `SidePanelAndroidBrowserTestBase`.
   return AndroidSidePanelEnabledFn::IsEnabled();
 #else
   return false;

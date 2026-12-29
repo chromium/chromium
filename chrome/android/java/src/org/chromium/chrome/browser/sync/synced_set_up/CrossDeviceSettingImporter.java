@@ -35,6 +35,7 @@ import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.R;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.flags.ChromeFeatures;
 import org.chromium.chrome.browser.lifecycle.ActivityLifecycleDispatcher;
 import org.chromium.chrome.browser.lifecycle.TopResumedActivityChangedObserver;
 import org.chromium.chrome.browser.magic_stack.HomeModulesConfigManager;
@@ -1402,7 +1403,7 @@ public class CrossDeviceSettingImporter implements TopResumedActivityChangedObse
     @VisibleForTesting
     boolean isThemeFeatureEnabled() {
         return ChromeFeatureList.sXplatSyncedSetupThemes.isEnabled()
-                && ChromeFeatureList.sNewTabPageCustomizationThemeSync.isEnabled()
+                && ChromeFeatures.NewTabPageCustomizationThemeSync.isEnabled()
                 && NtpCustomizationUtils.isNtpThemeEditableByUser();
     }
 

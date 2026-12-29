@@ -53,6 +53,7 @@ import org.chromium.chrome.browser.browserservices.intents.WebappConstants;
 import org.chromium.chrome.browser.commerce.ShoppingServiceFactory;
 import org.chromium.chrome.browser.commerce.ShoppingServiceFactoryJni;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.flags.ChromeFeatures;
 import org.chromium.chrome.browser.init.ChromeBrowserInitializer;
 import org.chromium.chrome.browser.notifications.NotificationUmaTracker.SystemNotificationType;
 import org.chromium.chrome.browser.notifications.channels.ChromeChannelDefinitions;
@@ -156,7 +157,7 @@ public class PriceDropNotificationManagerUnitTest {
         assertTrue(ProfileTokenUtils.hasProfileToken(intent));
         verifyNotificationTag(intent);
         int expectedFlags = Intent.FLAG_ACTIVITY_NEW_TASK;
-        if (!ChromeFeatureList.sNotificationTrampolineNoNewTask.isEnabled()) {
+        if (!ChromeFeatures.NotificationTrampolineNoNewTask.isEnabled()) {
             expectedFlags |= Intent.FLAG_ACTIVITY_NEW_DOCUMENT | Intent.FLAG_ACTIVITY_MULTIPLE_TASK;
         }
         assertEquals(expectedFlags, intent.getFlags());

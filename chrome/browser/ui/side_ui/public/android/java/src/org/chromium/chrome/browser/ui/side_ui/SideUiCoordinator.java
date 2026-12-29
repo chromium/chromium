@@ -194,7 +194,7 @@ public interface SideUiCoordinator extends SideUiStateProvider {
         // TODO(crbug.com/573737596): SideUiCoordinatorImpl should update this to reflect whether
         //  the update is actually animated. Currently, an update can still be static when this is
         //  false, e.g. when animations are disabled via
-        //  ChromeFeatureList.sEnableAndroidSidePanelDisableAnimations, or when both the width and
+        //  ChromeFeatures.EnableAndroidSidePanelDisableAnimations, or when both the width and
         //  height of a side UI change.
         public final boolean mSuppressAnimations;
 

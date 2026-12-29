@@ -8527,7 +8527,7 @@ def CheckNoMainLayoutSwitcher(input_api, output_api):
 
 def CheckNoDirectRefToAndroidSidePanelCachedFlag(input_api, output_api):
     """
-    Bans direct references to the cached flag 'sEnableAndroidSidePanel'
+    Bans direct references to 'ChromeFeatures.EnableAndroidSidePanel'
     except in AndroidSidePanelEnabledFn.java.
     """
     if not (_HasJavaFiles(input_api) or _HasKotlinFiles(input_api)):
@@ -8545,7 +8545,7 @@ def CheckNoDirectRefToAndroidSidePanelCachedFlag(input_api, output_api):
         return []
 
     results = []
-    pattern = input_api.re.compile(r'sEnableAndroidSidePanel\b')
+    pattern = input_api.re.compile(r'ChromeFeatures\.EnableAndroidSidePanel\b')
     is_java_or_kotlin = lambda f: (  # noqa: E731
         f.LocalPath().lower().endswith(('.java', '.kt', '.kts'))
     )
@@ -8557,15 +8557,14 @@ def CheckNoDirectRefToAndroidSidePanelCachedFlag(input_api, output_api):
         if basename in (
             'AndroidSidePanelEnabledFn.java',
             'AndroidSidePanelEnabledFn.kt',
-            'ChromeFeatureList.java',
-            'ChromeFeatureList.kt',
         ):
             continue
         for line_num, line in f.ChangedContents():
             if pattern.search(line):
                 results.append(
                     output_api.PresubmitError(
-                        '%s:%d: sEnableAndroidSidePanel should not be referenced directly. '
+                        '%s:%d: ChromeFeatures.EnableAndroidSidePanel should not be '
+                        'referenced directly. '
                         'Use AndroidSidePanelEnabledFn.isEnabled() instead. '
                         'If this is a false alarm, add '
                         '"No-Direct-Ref-To-Android-Side-Panel-Cached-Flag-False-Alarm: true" '

@@ -84,7 +84,6 @@ import org.chromium.base.task.BackgroundOnlyAsyncTask;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.composeplate.ComposeplateUtils;
-import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.flags.ChromeFeatures;
 import org.chromium.chrome.browser.ntp.NewTabPageUtils;
 import org.chromium.chrome.browser.ntp_customization.policy.NtpCustomizationPolicyManager;
@@ -2299,7 +2298,7 @@ public class NtpCustomizationUtils {
      * boolean)} so policy, form factor, and window eligibility are also checked.
      */
     public static boolean isNTPCustomizationSyncEnabled() {
-        return ChromeFeatureList.sNewTabPageCustomizationThemeSync.isEnabled();
+        return ChromeFeatures.NewTabPageCustomizationThemeSync.isEnabled();
     }
 
     /**

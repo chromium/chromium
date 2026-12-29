@@ -673,11 +673,13 @@ const base::FeatureParam<bool>* const kBooleanParamsExposedToJava[] = {
     &features::kAndroidApbJumpToCompletionNoFade,
     &features::kAndroidApbJumpToCompletionWithFade,
     &features::kGlicNativeFreAndroidUseTrainEnterpriseCopy,
+    &features::kGlicShowTaskInProgressSnackbar,
     &kAndroidAppIntegrationMultiDataSourceSkipDeviceCheck,
     &kAndroidAppIntegrationMultiDataSourceSkipSchemaCheck,
     &kAndroidDeviceSignalsDisclaimerClearConsent,
     &kAndroidThemeResourceProviderForceLight,
     &kCCTGoogleBottomBarVariantLayoutsGoogleDseCheckEnabled,
+    &kEnableAndroidSidePanelDisableAnimations,
     &kFREStringChangesPersonalized,
     &kFREStringChangesSafety,
     &kFREStringChangesSeamlessness,
@@ -702,6 +704,8 @@ const base::FeatureParam<int>* const kIntParamsExposedToJava[] = {
     &kCCTGoogleBottomBarNoVariantHeightDp,
     &kCCTGoogleBottomBarVariantLayoutsSingleDeckerHeightDp,
     &kCCTGoogleBottomBarVariantLayoutsVariantLayout,
+    &kCCTResetMinimumTimeoutMinutesAllowed,
+    &kCCTResetTimeoutMinutesOverride,
     &kClampAutomotiveScalingMaxScalingPercentage,
     &kClankStartupLatencyInjectionAmountMs,
     &kNotificationTrampolineImmediateJobDurationMs,
@@ -952,7 +956,7 @@ BASE_FEATURE(kEdgeToEdgeMonitorConfigurations, base::FEATURE_ENABLED_BY_DEFAULT)
 BASE_FEATURE(kEdgeToEdgeTopInset, base::FEATURE_DISABLED_BY_DEFAULT);
 BASE_FEATURE(kEdgeToEdgeTopPageColorSampling, base::FEATURE_DISABLED_BY_DEFAULT);
 BASE_FEATURE(kEdgeToEdgeUseBackupNavbarInsets, base::FEATURE_ENABLED_BY_DEFAULT);
-BASE_FEATURE(kEnableAndroidSidePanel, base::FEATURE_DISABLED_BY_DEFAULT);
+BASE_FEATURE(kEnableAndroidSidePanel, BUILDFLAG(IS_DESKTOP_ANDROID) ? base::FEATURE_ENABLED_BY_DEFAULT : base::FEATURE_DISABLED_BY_DEFAULT);
 BASE_FEATURE(kEnableAndroidSidePanelDevFeature, base::FEATURE_DISABLED_BY_DEFAULT);
 BASE_FEATURE(kEnableAndroidSidePanelLogs, base::FEATURE_DISABLED_BY_DEFAULT);
 BASE_FEATURE(kEnableAndroidSidePanelManualResizing, base::FEATURE_ENABLED_BY_DEFAULT);
@@ -1170,6 +1174,12 @@ BASE_FEATURE_PARAM(bool,
                    &kCCTGoogleBottomBarVariantLayouts,
                    "google_bottom_bar_variant_is_google_default_search_engine_check_enabled",
                    false);
+// Whether to disable the animations of the side panel.
+BASE_FEATURE_PARAM(bool,
+                   kEnableAndroidSidePanelDisableAnimations,
+                   &kEnableAndroidSidePanel,
+                   "disable_animations",
+                   false);
 BASE_FEATURE_PARAM(bool,
                    kFREStringChangesPersonalized,
                    &kFREStringChanges,
@@ -1246,6 +1256,20 @@ BASE_FEATURE_PARAM(int,
                    &kCCTGoogleBottomBarVariantLayouts,
                    "google_bottom_bar_variant_layout",
                    1);
+// The minimum timeout in minutes that a Custom Tab can request for resetting
+// itself.
+BASE_FEATURE_PARAM(int,
+                   kCCTResetMinimumTimeoutMinutesAllowed,
+                   &kCCTResetTimeoutAllowed,
+                   "minimum_reset_timeout_mins_allowed",
+                   30);
+// If positive, the timeout in minutes used for resetting Custom Tabs instead
+// of the one requested by the embedder. Only for overrides and testing.
+BASE_FEATURE_PARAM(int,
+                   kCCTResetTimeoutMinutesOverride,
+                   &kCCTResetTimeoutAllowed,
+                   "reset_timeout_mins_override",
+                   0);
 BASE_FEATURE_PARAM(int,
                    kClampAutomotiveScalingMaxScalingPercentage,
                    &kClampAutomotiveScaling,

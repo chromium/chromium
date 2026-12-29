@@ -26,6 +26,7 @@ import org.chromium.chrome.browser.browser_controls.BrowserControlsUtils;
 import org.chromium.chrome.browser.compositor.overlay_panel.OverlayPanelStateProvider;
 import org.chromium.chrome.browser.contextualsearch.ContextualSearchManager;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.flags.ChromeFeatures;
 import org.chromium.chrome.browser.keyboard_accessory.AccessorySheetVisualStateProvider;
 import org.chromium.chrome.browser.keyboard_accessory.KeyboardAccessoryVisualStateProvider;
 import org.chromium.chrome.browser.keyboard_accessory.ManualFillingComponent;
@@ -410,8 +411,7 @@ public class BottomAttachedUiObserver
         if (!mBottomSheetVisible) return false;
 
         if (BottomSheetUtils.isContentActingAsBrowserControls(
-                mBottomSheetController,
-                ChromeFeatureList.sBottomSheetAsBrowserControls.isEnabled())) {
+                mBottomSheetController, ChromeFeatures.BottomSheetAsBrowserControls.isEnabled())) {
             return false;
         }
 

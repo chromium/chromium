@@ -24,7 +24,7 @@ import org.chromium.base.ObserverList;
 import org.chromium.base.ResettersForTesting;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
-import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.flags.ChromeFeatures;
 import org.chromium.chrome.browser.ntp_customization.BottomSheetDelegate;
 import org.chromium.chrome.browser.ntp_customization.BottomSheetViewBinder;
 import org.chromium.chrome.browser.ntp_customization.NtpCustomizationConfigManager;
@@ -85,7 +85,7 @@ public class NtpThemeCoordinator {
                                         null,
                                         false);
 
-        mIsNtpThemeSyncEnabled = ChromeFeatureList.sNewTabPageCustomizationThemeSync.isEnabled();
+        mIsNtpThemeSyncEnabled = ChromeFeatures.NewTabPageCustomizationThemeSync.isEnabled();
         delegate.registerBottomSheetLayout(THEME, mNtpThemeBottomSheetView);
 
         // The bottomSheetPropertyModel is responsible for managing the back press handler of the

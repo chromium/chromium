@@ -19,7 +19,7 @@ import org.chromium.base.supplier.OneshotSupplierImpl;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.ActivityTabProvider;
-import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.flags.ChromeFeatures;
 import org.chromium.chrome.browser.layouts.LayoutManager;
 import org.chromium.chrome.browser.layouts.LayoutStateProvider.LayoutStateObserver;
 import org.chromium.chrome.browser.layouts.LayoutType;
@@ -221,7 +221,7 @@ public class ActivityRecreationController {
         boolean isTabSwitcherShown = outPersistentState.getBoolean(IS_TAB_SWITCHER_SHOWN, false);
         if (isTabSwitcherShown) {
             restoreTabSwitcherState(true, assertNonNull(mLayoutManagerSupplier.get()));
-            if (ChromeFeatureList.sPersistAcrossRebootsDebugLogs.isEnabled()) {
+            if (ChromeFeatures.PersistAcrossRebootsDebugLogs.isEnabled()) {
                 Log.i(TAG_PERSIST_ACROSS_REBOOTS, "Restored persistent tab switcher state");
             }
         }
@@ -235,7 +235,7 @@ public class ActivityRecreationController {
                     layoutManager,
                     mLayoutStateHandler,
                     urlBarEditText);
-            if (ChromeFeatureList.sPersistAcrossRebootsDebugLogs.isEnabled()) {
+            if (ChromeFeatures.PersistAcrossRebootsDebugLogs.isEnabled()) {
                 Log.i(TAG_PERSIST_ACROSS_REBOOTS, "Restored persistent url text.");
             }
         }

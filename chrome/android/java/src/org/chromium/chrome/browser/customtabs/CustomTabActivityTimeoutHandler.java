@@ -24,6 +24,7 @@ import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.browserservices.intents.BrowserServicesIntentDataProvider;
 import org.chromium.chrome.browser.customtabs.CustomTabsTimeoutOutcome.CustomTabsResetTimeoutOutcome;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.flags.ChromeFeatures;
 
 import java.util.concurrent.TimeUnit;
 
@@ -238,7 +239,7 @@ class CustomTabActivityTimeoutHandler {
 
     private boolean isTimeoutEnabled(BrowserServicesIntentDataProvider intentDataProvider) {
         return intentDataProvider.getTimeoutMinutes() != null
-                && ChromeFeatureList.sCctResetTimeoutAllowed.isEnabled();
+                && ChromeFeatures.CCTResetTimeoutAllowed.isEnabled();
     }
 
     private int getTimeoutMinutes(BrowserServicesIntentDataProvider intentDataProvider) {
@@ -248,17 +249,17 @@ class CustomTabActivityTimeoutHandler {
 
         // If the override timeout is set to a positive value, use that instead of the embedder
         // value.
-        // sCctResetTimeoutMinutesOverride should only be set to a positive value in Chrome for
+        // CCTResetTimeoutMinutesOverride should only be set to a positive value in Chrome for
         // override/testing purposes.
-        if (ChromeFeatureList.sCctResetTimeoutMinutesOverride.getValue() > 0) {
-            return ChromeFeatureList.sCctResetTimeoutMinutesOverride.getValue();
+        if (ChromeFeatures.CCTResetTimeoutMinutesOverride.getValue() > 0) {
+            return ChromeFeatures.CCTResetTimeoutMinutesOverride.getValue();
         }
 
         // Otherwise, use the embedder value if it is set. The minimum timeout allowed for Chrome is
         // 30 minutes.
         return Math.max(
                 assumeNonNull(intentDataProvider.getTimeoutMinutes()),
-                ChromeFeatureList.sCctResetMinimumTimeoutMinutesAllowed.getValue());
+                ChromeFeatures.CCTResetMinimumTimeoutMinutesAllowed.getValue());
     }
 
     private @Nullable PendingIntent getEmbedderClosingIntent(

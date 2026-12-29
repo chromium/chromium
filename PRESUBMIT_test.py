@@ -7853,7 +7853,7 @@ class CheckNoDirectRefToAndroidSidePanelCachedFlagTest(unittest.TestCase):
         mock_input_api.files = [
             MockAffectedFile(
                 'some/other/File.java',
-                ['ChromeFeatureList.sEnableAndroidSidePanel.isEnabled()']),
+                ['ChromeFeatures.EnableAndroidSidePanel.isEnabled()']),
         ]
         results = PRESUBMIT.CheckNoDirectRefToAndroidSidePanelCachedFlag(mock_input_api, MockOutputApi())
         self.assertEqual(1, len(results))
@@ -7863,20 +7863,13 @@ class CheckNoDirectRefToAndroidSidePanelCachedFlagTest(unittest.TestCase):
         mock_input_api.files = [
             MockAffectedFile(
                 'chrome/browser/ui/side_panel/android/java/src/org/chromium/chrome/browser/ui/side_panel/AndroidSidePanelEnabledFn.java',
-                ['ChromeFeatureList.sEnableAndroidSidePanel.isEnabled()']),
+                ['ChromeFeatures.EnableAndroidSidePanel.isEnabled()']),
             MockAffectedFile(
                 ('chrome/browser/ui/side_panel/android/java/src/org/chromium/'
                  'chrome/browser/ui/side_panel/AndroidSidePanelEnabledFn.kt'),
-                ['ChromeFeatureList.sEnableAndroidSidePanel.isEnabled()']),
-            MockAffectedFile(
-                'chrome/browser/flags/android/java/src/org/chromium/chrome/browser/flags/ChromeFeatureList.java',
-                ['sEnableAndroidSidePanel']),
-            MockAffectedFile(
-                ('chrome/browser/flags/android/java/src/org/chromium/chrome/'
-                 'browser/flags/ChromeFeatureList.kt'),
-                ['sEnableAndroidSidePanel']),
-            MockAffectedFile('PRESUBMIT.py', ['sEnableAndroidSidePanel']),
-            MockAffectedFile('PRESUBMIT_test.py', ['sEnableAndroidSidePanel']),
+                ['ChromeFeatures.EnableAndroidSidePanel.isEnabled()']),
+            MockAffectedFile('PRESUBMIT.py', ['ChromeFeatures.EnableAndroidSidePanel']),
+            MockAffectedFile('PRESUBMIT_test.py', ['ChromeFeatures.EnableAndroidSidePanel']),
         ]
         results = PRESUBMIT.CheckNoDirectRefToAndroidSidePanelCachedFlag(mock_input_api, MockOutputApi())
         self.assertEqual(0, len(results))
@@ -7886,7 +7879,7 @@ class CheckNoDirectRefToAndroidSidePanelCachedFlagTest(unittest.TestCase):
         mock_input_api.files = [
             MockAffectedFile(
                 'some/other/File.java',
-                ['ChromeFeatureList.sEnableAndroidSidePanelDevFeature.isEnabled()']),
+                ['ChromeFeatures.EnableAndroidSidePanelDevFeature.isEnabled()']),
         ]
         results = PRESUBMIT.CheckNoDirectRefToAndroidSidePanelCachedFlag(mock_input_api, MockOutputApi())
         self.assertEqual(0, len(results))
@@ -7902,7 +7895,7 @@ class CheckNoDirectRefToAndroidSidePanelCachedFlagTest(unittest.TestCase):
     def testBypassTagTrue(self):
         mock_input_api = MockInputApi()
         mock_input_api.files = [
-            MockAffectedFile('some/other/File.java', ['ChromeFeatureList.sEnableAndroidSidePanel']),
+            MockAffectedFile('some/other/File.java', ['ChromeFeatures.EnableAndroidSidePanel']),
         ]
         mock_input_api.change.footers = {
             'No-Direct-Ref-To-Android-Side-Panel-Cached-Flag-False-Alarm': ['true']
@@ -7913,7 +7906,7 @@ class CheckNoDirectRefToAndroidSidePanelCachedFlagTest(unittest.TestCase):
     def testBypassTagFalse(self):
         mock_input_api = MockInputApi()
         mock_input_api.files = [
-            MockAffectedFile('some/other/File.java', ['ChromeFeatureList.sEnableAndroidSidePanel']),
+            MockAffectedFile('some/other/File.java', ['ChromeFeatures.EnableAndroidSidePanel']),
         ]
         mock_input_api.change.footers = {
             'No-Direct-Ref-To-Android-Side-Panel-Cached-Flag-False-Alarm': ['false']
@@ -7926,12 +7919,12 @@ class CheckNoDirectRefToAndroidSidePanelCachedFlagTest(unittest.TestCase):
         mock_input_api = MockInputApi()
         mock_file = MockFile(
             'chrome/android/java/src/org/chromium/Panel.kt',
-            ['ChromeFeatureList.sEnableAndroidSidePanel.isEnabled()'])
+            ['ChromeFeatures.EnableAndroidSidePanel.isEnabled()'])
         mock_input_api.files = [mock_file]
         res = PRESUBMIT.CheckNoDirectRefToAndroidSidePanelCachedFlag(
             mock_input_api, mock_output_api)
         self.assertEqual(len(res), 1)
-        self.assertIn('sEnableAndroidSidePanel', res[0].message)
+        self.assertIn('ChromeFeatures.EnableAndroidSidePanel', res[0].message)
 
 
 class CheckUnwantedDependenciesTest(unittest.TestCase):

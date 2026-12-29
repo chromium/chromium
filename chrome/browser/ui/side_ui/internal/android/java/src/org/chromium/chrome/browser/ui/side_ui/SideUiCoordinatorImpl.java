@@ -39,6 +39,7 @@ import org.chromium.chrome.browser.browser_controls.BrowserStateBrowserControlsV
 import org.chromium.chrome.browser.browser_controls.TopControlsStacker;
 import org.chromium.chrome.browser.browser_controls.TopControlsStacker.TopControlType;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.flags.ChromeFeatures;
 import org.chromium.chrome.browser.fullscreen.FullscreenManager;
 import org.chromium.chrome.browser.fullscreen.FullscreenOptions;
 import org.chromium.chrome.browser.layouts.LayoutStateProvider;
@@ -646,7 +647,7 @@ final class SideUiCoordinatorImpl
         // 2. Check if animations should be disabled entirely.
         boolean suppressAnimations =
                 request.mSuppressAnimations
-                        || ChromeFeatureList.sEnableAndroidSidePanelDisableAnimations.getValue();
+                        || ChromeFeatures.EnableAndroidSidePanelDisableAnimations.getValue();
 
         // 3. Determine the new SideUiShowability, SideUiSpecs, and AnchorContainerTopMargins.
         @Px int windowWidth = getWindowWidth();

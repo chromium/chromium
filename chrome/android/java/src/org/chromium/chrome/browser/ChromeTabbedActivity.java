@@ -3632,7 +3632,7 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
                 if (isFromUpdate(persistentState)) {
                     hadCipherData =
                             sessionStateCryptor.restoreFromPersistableBundle(persistentState);
-                    if (ChromeFeatureList.sPersistAcrossRebootsDebugLogs.isEnabled()) {
+                    if (ChromeFeatures.PersistAcrossRebootsDebugLogs.isEnabled()) {
                         Log.i(TAG_PERSIST_ACROSS_REBOOTS, "Restored persistent incognito cipher.");
                     }
                 } else {
@@ -3641,7 +3641,7 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
                     sessionStateCryptor.clearPersistentIncognitoState(persistentState);
                     persistentState.remove(KEY_IS_INCOGNITO_REAUTH_PENDING);
                     persistentState.remove(IS_INCOGNITO_SELECTED);
-                    if (ChromeFeatureList.sPersistAcrossRebootsDebugLogs.isEnabled()) {
+                    if (ChromeFeatures.PersistAcrossRebootsDebugLogs.isEnabled()) {
                         Log.i(TAG_PERSIST_ACROSS_REBOOTS, "Cleared persistent incognito cipher.");
                     }
                 }
@@ -5795,7 +5795,7 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
 
     @Override
     public void onSaveInstanceState(Bundle outState, PersistableBundle outPersistentState) {
-        if (ChromeFeatureList.sPersistAcrossRebootsDebugLogs.isEnabled()) {
+        if (ChromeFeatures.PersistAcrossRebootsDebugLogs.isEnabled()) {
             Log.i(TAG_PERSIST_ACROSS_REBOOTS, "onSaveInstanceState()");
         }
         super.onSaveInstanceState(outState, outPersistentState);

@@ -55,6 +55,7 @@ import org.chromium.chrome.browser.browser_controls.BrowserStateBrowserControlsV
 import org.chromium.chrome.browser.feedback.HelpAndFeedbackLauncher;
 import org.chromium.chrome.browser.feedback.HelpAndFeedbackLauncherFactory;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.flags.ChromeFeatures;
 import org.chromium.chrome.browser.glic.GlicHelper;
 import org.chromium.chrome.browser.init.ActivityLifecycleDispatcherImpl;
 import org.chromium.chrome.browser.init.ChromeBrowserInitializer;
@@ -608,7 +609,7 @@ public class SettingsActivity extends ChromeBaseAppCompatActivity
     @Override
     protected void onStart() {
         super.onStart();
-        if (ChromeFeatureList.sGlicShowTaskInProgressSnackbar.getValue()) {
+        if (ChromeFeatures.GlicShowTaskInProgressSnackbar.getValue()) {
             GlicHelper.maybeShowGlicTaskInProgressSnackbar(
                     this, mProfile, this, GlicHelper.Caller.SETTINGS_ACTIVITY);
         }

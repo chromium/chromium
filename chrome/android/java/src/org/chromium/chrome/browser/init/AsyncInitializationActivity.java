@@ -46,6 +46,7 @@ import org.chromium.chrome.browser.WarmupManager;
 import org.chromium.chrome.browser.base.ColdStartTracker;
 import org.chromium.chrome.browser.firstrun.FirstRunFlowSequencer;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.flags.ChromeFeatures;
 import org.chromium.chrome.browser.incognito.IncognitoUtils;
 import org.chromium.chrome.browser.lifecycle.ActivityLifecycleDispatcher;
 import org.chromium.chrome.browser.lifecycle.ActivityLifecycleDispatcherProvider;
@@ -375,12 +376,12 @@ public abstract class AsyncInitializationActivity extends ChromeBaseAppCompatAct
     @Override
     public void onCreate(
             @Nullable Bundle savedInstanceState, @Nullable PersistableBundle outPersistentState) {
-        if (ChromeFeatureList.sPersistAcrossRebootsDebugLogs.isEnabled()) {
+        if (ChromeFeatures.PersistAcrossRebootsDebugLogs.isEnabled()) {
             Log.i(TAG_PERSIST_ACROSS_REBOOTS, "onCreate()");
         }
         if (shouldPersistAcrossReboots()) {
             mReceivedPersistentState = outPersistentState != null;
-            if (ChromeFeatureList.sPersistAcrossRebootsDebugLogs.isEnabled()) {
+            if (ChromeFeatures.PersistAcrossRebootsDebugLogs.isEnabled()) {
                 Log.i(
                         TAG_PERSIST_ACROSS_REBOOTS,
                         mReceivedPersistentState ? "Has persistent state" : "No persistent state");

@@ -49,6 +49,7 @@ import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.browserservices.intents.BrowserServicesIntentDataProvider;
 import org.chromium.chrome.browser.customtabs.CustomTabsTimeoutOutcome.CustomTabsResetTimeoutOutcome;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.flags.ChromeFeatures;
 
 import java.util.concurrent.TimeUnit;
 
@@ -91,8 +92,8 @@ public class CustomTabActivityTimeoutHandlerUnitTest {
     public void setUp() {
         mContext = ApplicationProvider.getApplicationContext();
         mActivity = Robolectric.buildActivity(Activity.class).get();
-        ChromeFeatureList.sCctResetMinimumTimeoutMinutesAllowed.setForTesting(1);
-        ChromeFeatureList.sCctResetTimeoutMinutesOverride.setForTesting(0);
+        ChromeFeatures.CCTResetMinimumTimeoutMinutesAllowed.setValueForTesting(1);
+        ChromeFeatures.CCTResetTimeoutMinutesOverride.setValueForTesting(0);
         mIntentDataProvider = createIntentDataProvider(TIMEOUT_MINUTES, null);
 
         mTimeoutHandler =
@@ -194,7 +195,7 @@ public class CustomTabActivityTimeoutHandlerUnitTest {
     @Test
     public void onResume_specifiedTimeoutLessThanMinimumTimeout_minimumTimeoutUsed() {
         int minimumTimeoutMinutes = 10;
-        ChromeFeatureList.sCctResetMinimumTimeoutMinutesAllowed.setForTesting(
+        ChromeFeatures.CCTResetMinimumTimeoutMinutesAllowed.setValueForTesting(
                 minimumTimeoutMinutes);
         mTimeoutHandler =
                 new CustomTabActivityTimeoutHandler(mContext, mFinishRunnable, mIntentDataProvider);
@@ -213,7 +214,7 @@ public class CustomTabActivityTimeoutHandlerUnitTest {
 
     @Test
     public void onResume_overrideTimeoutSet_overrideTimeoutUsed() {
-        ChromeFeatureList.sCctResetTimeoutMinutesOverride.setForTesting(2);
+        ChromeFeatures.CCTResetTimeoutMinutesOverride.setValueForTesting(2);
         mTimeoutHandler =
                 new CustomTabActivityTimeoutHandler(mContext, mFinishRunnable, mIntentDataProvider);
 

@@ -611,6 +611,14 @@ const base::FeatureParam<bool> kGlicAdaptiveToolbarAutoPin{
 const base::FeatureParam<bool> kGlicBottomSheetPromo{
     &kGlic, "glic-bottom-sheet-promo", false};
 
+// Whether to show a snackbar about a Glic task in progress when an activity,
+// e.g. the settings, starts.
+BASE_FEATURE_PARAM(bool,
+                   kGlicShowTaskInProgressSnackbar,
+                   &kGlic,
+                   "show_task_in_progress_snackbar",
+                   true);
+
 // Controls whether the Glic feature uses multiple instances or not.
 BASE_FEATURE(kGlicMultiInstance, base::FEATURE_ENABLED_BY_DEFAULT);
 

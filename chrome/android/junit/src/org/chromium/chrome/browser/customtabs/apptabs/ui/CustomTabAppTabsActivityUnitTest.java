@@ -48,7 +48,7 @@ import org.chromium.chrome.R;
 import org.chromium.chrome.browser.ChromeRobolectricTestRunner;
 import org.chromium.chrome.browser.app.tabmodel.CustomTabAppTabModel;
 import org.chromium.chrome.browser.app.tabmodel.CustomTabAppTabModelOrchestrator;
-import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.flags.ChromeFeatures;
 import org.chromium.chrome.browser.init.ChromeBrowserInitializer;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.profiles.ProfileManager;
@@ -107,7 +107,7 @@ public class CustomTabAppTabsActivityUnitTest {
     @Before
     public void setUp() {
         // SnackbarActivity#onStart() would otherwise query native Glic services.
-        ChromeFeatureList.sGlicShowTaskInProgressSnackbar.setForTesting(false);
+        ChromeFeatures.GlicShowTaskInProgressSnackbar.setValueForTesting(false);
         ChromeBrowserInitializer.setForTesting(mBrowserInitializer);
         ProfileManager.setLastUsedProfileForTesting(mProfile);
         when(mProfile.getOriginalProfile()).thenReturn(mProfile);

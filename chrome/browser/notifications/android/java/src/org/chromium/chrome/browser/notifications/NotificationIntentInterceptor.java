@@ -30,7 +30,6 @@ import org.chromium.base.metrics.RecordHistogram;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.base.SplitCompatIntentService;
-import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.flags.ChromeFeatures;
 import org.chromium.components.browser_ui.notifications.NotificationMetadata;
 import org.chromium.components.browser_ui.notifications.PendingIntentProvider;
@@ -292,7 +291,7 @@ public class NotificationIntentInterceptor {
                         || actionType == NotificationUmaTracker.ActionType.DOWNLOAD_PAGE_RESUME
                         || actionType == NotificationUmaTracker.ActionType.DOWNLOAD_PAGE_CANCEL;
 
-        if (isDownloadAction && ChromeFeatureList.sNotificationTrampolineNoNewTask.isEnabled()) {
+        if (isDownloadAction && ChromeFeatures.NotificationTrampolineNoNewTask.isEnabled()) {
             shouldUseBroadcast = true;
         }
 
@@ -328,8 +327,7 @@ public class NotificationIntentInterceptor {
         // FLAG_ACTIVITY_MULTIPLE_TASK are added to replicate the previous
         // documentLaunchMode="always" behavior.
         // TODO(crbug.com/445326737): remove once the experiment is fully rolled out.
-        if (!shouldUseBroadcast
-                && !ChromeFeatureList.sNotificationTrampolineNoNewTask.isEnabled()) {
+        if (!shouldUseBroadcast && !ChromeFeatures.NotificationTrampolineNoNewTask.isEnabled()) {
             intent.addFlags(Intent.FLAG_ACTIVITY_NEW_DOCUMENT | Intent.FLAG_ACTIVITY_MULTIPLE_TASK);
         }
 

@@ -1539,7 +1539,7 @@ public abstract class ChromeActivity extends AsyncInitializationActivity
 
     protected @Nullable FullscreenVideoPictureInPictureController
             ensureFullscreenVideoPictureInPictureController() {
-        if (!ChromeFeatureList.sFullscreenVideoPictureInPicture.isEnabled()) {
+        if (!ChromeFeatures.FullscreenVideoPictureInPicture.isEnabled()) {
             return null;
         }
         if (mFullscreenVideoPictureInPictureController == null) {

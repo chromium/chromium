@@ -53,6 +53,7 @@ import org.chromium.chrome.browser.compositor.resources.StaticResourcePreloads;
 import org.chromium.chrome.browser.compositor.resources.SystemResourcePreloads;
 import org.chromium.chrome.browser.externalnav.IntentWithRequestMetadataHandler;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.flags.ChromeFeatures;
 import org.chromium.chrome.browser.layouts.scene_layer.SceneLayer;
 import org.chromium.chrome.browser.multiwindow.MultiWindowUtils;
 import org.chromium.chrome.browser.tab_ui.TabContentManager;
@@ -264,7 +265,7 @@ public class CompositorView extends FrameLayout
             boolean systemInsetsChanged =
                     mCachedWindowInsets == null || !mCachedWindowInsets.equals(latestSystemInsets);
             mCachedWindowInsets = latestSystemInsets;
-            if (ChromeFeatureList.sCompositorViewRemeasureFix.isEnabled()) {
+            if (ChromeFeatures.CompositorViewRemeasureFix.isEnabled()) {
                 topChanged |= systemInsetsChanged;
             }
 

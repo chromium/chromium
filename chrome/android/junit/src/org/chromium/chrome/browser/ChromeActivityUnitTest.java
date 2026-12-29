@@ -89,6 +89,7 @@ import org.chromium.chrome.browser.compositor.layouts.LayoutManagerImpl;
 import org.chromium.chrome.browser.feature_engagement.TrackerFactory;
 import org.chromium.chrome.browser.flags.ActivityType;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.flags.ChromeFeatures;
 import org.chromium.chrome.browser.fullscreen.FullscreenManager;
 import org.chromium.chrome.browser.layouts.LayoutType;
 import org.chromium.chrome.browser.media.FullscreenVideoPictureInPictureController;
@@ -297,7 +298,7 @@ public class ChromeActivityUnitTest {
         @Override
         protected @Nullable FullscreenVideoPictureInPictureController
                 ensureFullscreenVideoPictureInPictureController() {
-            if (!ChromeFeatureList.sFullscreenVideoPictureInPicture.isEnabled()) {
+            if (!ChromeFeatures.FullscreenVideoPictureInPicture.isEnabled()) {
                 return null;
             }
             return mFullscreenVideoPictureInPictureController;
