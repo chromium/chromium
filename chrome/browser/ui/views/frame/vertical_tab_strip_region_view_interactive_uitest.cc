@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "base/i18n/base_i18n_switches.h"
+#include "base/notreached.h"
 #include "base/test/bind.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/metrics/user_action_tester.h"
@@ -40,6 +41,7 @@
 #include "chrome/browser/ui/views/test/vertical_tabs_interactive_test_mixin.h"
 #include "chrome/browser/ui/views/toolbar/webui_test_utils.h"
 #include "chrome/browser/ui/views/toolbar/webui_toolbar_web_view.h"
+#include "chrome/common/chrome_features.h"
 #include "chrome/common/webui_url_constants.h"
 #include "chrome/test/base/interactive_test_utils.h"
 #include "chrome/test/base/ui_test_utils.h"
@@ -57,18 +59,38 @@ namespace {
 
 DEFINE_LOCAL_ELEMENT_IDENTIFIER_VALUE(kOmniboxPopupWebView);
 
+enum class OmniboxType {
+  kClassic,
+  // The Full WebUI omnibox with its popup in a popup widget.
+  kFullWebUIPopupWidget,
+  // The Full WebUI omnibox with its popup hosted in the location bar (see
+  // `OmniboxPopupLocationBarHost`).
+  kFullWebUIHostUnboundedInLocationBar,
+};
+
 // Names each test param after the omnibox it runs with.
-std::string OmniboxTypeName(const testing::TestParamInfo<bool>& info) {
-  return info.param ? "FullWebUI" : "Classic";
+std::string OmniboxTypeName(const testing::TestParamInfo<OmniboxType>& info) {
+  switch (info.param) {
+    case OmniboxType::kClassic:
+      return "Classic";
+    case OmniboxType::kFullWebUIPopupWidget:
+      // Keeps the name tests had before the location bar variant was added.
+      return "FullWebUI";
+    case OmniboxType::kFullWebUIHostUnboundedInLocationBar:
+      return "FullWebUI_HostUnboundedInLocationBar";
+  }
+  NOTREACHED();
 }
 
 auto OmniboxTestParams() {
 #if BUILDFLAG(IS_WIN)
   // TODO(crbug.com/581549456, crbug.com/581993586): FullWebUI variants time out
   // in BringBrowserWindowToFront() during test setup on Windows.
-  return testing::Values(false);
+  return testing::Values(OmniboxType::kClassic);
 #else
-  return testing::Bool();
+  return testing::Values(OmniboxType::kClassic,
+                         OmniboxType::kFullWebUIPopupWidget,
+                         OmniboxType::kFullWebUIHostUnboundedInLocationBar);
 #endif
 }
 
@@ -302,10 +324,11 @@ IN_PROC_BROWSER_TEST_F(VerticalTabStripRegionViewInteractiveUiTest,
                         false));
 }
 
-// Runs each test with the Full WebUI omnibox enabled and disabled.
+// Runs each test with the Full WebUI omnibox enabled, with its popup in a popup
+// widget or in the location bar, and disabled.
 class VerticalTabStripExpandOnHoverInteractiveUiTest
     : public VerticalTabStripRegionViewInteractiveUiTest,
-      public testing::WithParamInterface<bool> {
+      public testing::WithParamInterface<OmniboxType> {
  public:
   VerticalTabStripExpandOnHoverInteractiveUiTest() = default;
 
@@ -313,7 +336,10 @@ class VerticalTabStripExpandOnHoverInteractiveUiTest
       override {
     auto features =
         VerticalTabStripRegionViewInteractiveUiTest::GetEnabledFeatures();
-    if (IsFullWebUIOmnibox()) {
+    if (GetParam() == OmniboxType::kFullWebUIHostUnboundedInLocationBar) {
+      features.push_back({omnibox::internal::kWebUIOmniboxFullPopup,
+                          {{"Omnibox_HostUnboundedInLocationBar", "true"}}});
+    } else if (IsFullWebUIOmnibox()) {
       features.push_back({omnibox::internal::kWebUIOmniboxFullPopup, {}});
     }
     return features;
@@ -325,10 +351,25 @@ class VerticalTabStripExpandOnHoverInteractiveUiTest
     if (!IsFullWebUIOmnibox()) {
       features.push_back(omnibox::internal::kWebUIOmniboxFullPopup);
     }
+    if (GetParam() == OmniboxType::kFullWebUIHostUnboundedInLocationBar) {
+      // The unbounded omnibox needs the Views location bar, see
+      // `omnibox::ShouldHostUnboundedOmniboxInLocationBar()`.
+      features.push_back(features::kWebUIToolbar);
+      features.push_back(features::kWebUILocationBar);
+    }
     return features;
   }
 
-  bool IsFullWebUIOmnibox() const { return GetParam(); }
+  void SetUpOnMainThread() override {
+    VerticalTabStripRegionViewInteractiveUiTest::SetUpOnMainThread();
+    // Make sure the variant tests the host it's named for.
+    ASSERT_EQ(omnibox::ShouldHostUnboundedOmniboxInLocationBar(),
+              GetParam() == OmniboxType::kFullWebUIHostUnboundedInLocationBar);
+  }
+
+  bool IsFullWebUIOmnibox() const {
+    return GetParam() != OmniboxType::kClassic;
+  }
 
   BrowserView* browser_view() {
     return BrowserView::GetBrowserViewForBrowser(browser());
@@ -515,7 +556,10 @@ class VerticalTabStripExpandOnHoverInteractiveUiTest
   }
 
   // Waits until the omnibox popup, if shown, paints everything except the part
-  // the strip covers.
+  // the strip covers. The unbounded popup in the location bar has no popup
+  // widget to clip: its content is in `BrowserView`'s view and layer tree, so
+  // `VerifyRegionViewHasHighestZOrder()` already checks that the strip stacks
+  // above it.
   auto WaitForOmniboxPopupClippedToStrip() {
     return PollUntil(
         [this]() {
@@ -844,8 +888,8 @@ IN_PROC_BROWSER_TEST_P(VerticalTabStripExpandOnHoverRtlInteractiveUiTest,
 #if BUILDFLAG(IS_MAC)
   // TODO(crbug.com/579015393): In partial RTL on Mac, the strip starts at y = 0
   // and overlaps the Full popup's child NSWindow, which is only clipped on
-  // Aura.
-  if (IsFullWebUIOmnibox()) {
+  // Aura. The unbounded popup in the location bar has no child NSWindow.
+  if (GetParam() == OmniboxType::kFullWebUIPopupWidget) {
     GTEST_SKIP();
   }
 #endif
