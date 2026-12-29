@@ -474,6 +474,154 @@ TEST_F(AudioRendererMixerInputTest, GODIADuringSwitchOutputDeviceWhichFails) {
   mixer_input_->Stop();
 }
 
+// Test that a second GetOutputDeviceInfoAsync() after Stop() waits for the
+// in-flight GetOutputDeviceInfoAsync() to complete rather than dropping and
+// recreating `sink_`.
+TEST_F(AudioRendererMixerInputTest, StopDuringGODIA) {
+  mixer_input_->Initialize(audio_parameters_, fake_callback_.get());
+  mixer_input_->Start();
+  mixer_input_->Stop();
+  mixers_[0].reset();
+
+  mixer_input_->GetOutputDeviceInfoAsync(BindOnce(
+      &AudioRendererMixerInputTest::OnDeviceInfoReceived, Unretained(this)));
+  auto first_sink = last_created_sink_;
+  ASSERT_TRUE(first_sink);
+
+  // Stop() followed by new GetOutputDeviceInfoAsync() calls before the first
+  // request completes must wait on the existing sink rather than overwriting
+  // it.
+  mixer_input_->Stop();
+  mixer_input_->GetOutputDeviceInfoAsync(BindOnce(
+      &AudioRendererMixerInputTest::OnDeviceInfoReceived, Unretained(this)));
+  mixer_input_->Stop();
+  mixer_input_->GetOutputDeviceInfoAsync(BindOnce(
+      &AudioRendererMixerInputTest::OnDeviceInfoReceived, Unretained(this)));
+  EXPECT_EQ(first_sink, last_created_sink_);
+
+  media::OutputDeviceInfo first_info;
+  media::OutputDeviceInfo second_info;
+  media::OutputDeviceInfo third_info;
+  base::RunLoop run_loop;
+  {
+    testing::InSequence sequence_required;
+    EXPECT_CALL(*this, OnDeviceInfoReceived(_))
+        .WillOnce(testing::SaveArg<0>(&first_info));
+    EXPECT_CALL(*this, OnDeviceInfoReceived(_))
+        .WillOnce(testing::SaveArg<0>(&second_info));
+    EXPECT_CALL(*this, OnDeviceInfoReceived(_))
+        .WillOnce([&](media::OutputDeviceInfo info) {
+          third_info = std::move(info);
+          run_loop.Quit();
+        });
+    run_loop.Run();
+  }
+  EXPECT_EQ(media::OUTPUT_DEVICE_STATUS_OK, first_info.device_status());
+  EXPECT_EQ(kDefaultDeviceId, first_info.device_id());
+  EXPECT_EQ(media::OUTPUT_DEVICE_STATUS_OK, second_info.device_status());
+  EXPECT_EQ(kDefaultDeviceId, second_info.device_id());
+  EXPECT_EQ(media::OUTPUT_DEVICE_STATUS_OK, third_info.device_status());
+  EXPECT_EQ(kDefaultDeviceId, third_info.device_id());
+
+  mixer_input_->Initialize(audio_parameters_, fake_callback_.get());
+  mixer_input_->Start();
+  mixer_input_->Stop();
+}
+
+// Test that a pending SwitchOutputDevice() still completes cleanly after
+// GetOutputDeviceInfoAsync() finishes when Stop() and a second
+// GetOutputDeviceInfoAsync() occur mid-authorization.
+TEST_F(AudioRendererMixerInputTest,
+       StopDuringGODIAWithPendingSwitchOutputDevice) {
+  mixer_input_->Stop();
+  mixer_input_ = base::MakeRefCounted<AudioRendererMixerInput>(
+      this, LocalFrameToken(), FrameToken(), kDefaultDeviceId,
+      media::AudioLatency::Type::kPlayback);
+
+  mixer_input_->GetOutputDeviceInfoAsync(BindOnce(
+      &AudioRendererMixerInputTest::OnDeviceInfoReceived, Unretained(this)));
+  auto first_sink = last_created_sink_;
+  ASSERT_TRUE(first_sink);
+
+  mixer_input_->SwitchOutputDevice(
+      kAnotherDeviceId,
+      BindOnce(&AudioRendererMixerInputTest::SwitchCallbackCalled,
+               Unretained(this)));
+
+  mixer_input_->Stop();
+  mixer_input_->GetOutputDeviceInfoAsync(BindOnce(
+      &AudioRendererMixerInputTest::OnDeviceInfoReceived, Unretained(this)));
+  EXPECT_EQ(first_sink, last_created_sink_);
+
+  media::OutputDeviceInfo first_info;
+  media::OutputDeviceInfo second_info;
+  base::RunLoop run_loop;
+  {
+    testing::InSequence sequence_required;
+    EXPECT_CALL(*this, OnDeviceInfoReceived(_))
+        .WillOnce(testing::SaveArg<0>(&first_info));
+    EXPECT_CALL(*this, OnDeviceInfoReceived(_))
+        .WillOnce(testing::SaveArg<0>(&second_info));
+    EXPECT_CALL(*this, SwitchCallbackCalled(media::OUTPUT_DEVICE_STATUS_OK))
+        .WillOnce([&](media::OutputDeviceStatus) { run_loop.Quit(); });
+    run_loop.Run();
+  }
+  EXPECT_EQ(media::OUTPUT_DEVICE_STATUS_OK, first_info.device_status());
+  EXPECT_EQ(kDefaultDeviceId, first_info.device_id());
+  EXPECT_EQ(media::OUTPUT_DEVICE_STATUS_OK, second_info.device_status());
+  EXPECT_EQ(kDefaultDeviceId, second_info.device_id());
+
+  mixer_input_->Stop();
+}
+
+// Test that SwitchOutputDevice() -> GetOutputDeviceInfoAsync() -> Stop() ->
+// GetOutputDeviceInfoAsync() aborts the switch and resolves both device info
+// callbacks via the single post-Stop() authorization.
+TEST_F(AudioRendererMixerInputTest, StopAndGODIADuringSwitchOutputDevice) {
+  mixer_input_->Stop();
+  mixer_input_ = base::MakeRefCounted<AudioRendererMixerInput>(
+      this, LocalFrameToken(), FrameToken(), kDefaultDeviceId,
+      media::AudioLatency::Type::kPlayback);
+
+  mixer_input_->SwitchOutputDevice(
+      kAnotherDeviceId,
+      BindOnce(&AudioRendererMixerInputTest::SwitchCallbackCalled,
+               Unretained(this)));
+  mixer_input_->GetOutputDeviceInfoAsync(BindOnce(
+      &AudioRendererMixerInputTest::OnDeviceInfoReceived, Unretained(this)));
+
+  mixer_input_->Stop();
+
+  mixer_input_->GetOutputDeviceInfoAsync(BindOnce(
+      &AudioRendererMixerInputTest::OnDeviceInfoReceived, Unretained(this)));
+  auto second_godia_sink = last_created_sink_;
+  ASSERT_TRUE(second_godia_sink);
+
+  media::OutputDeviceInfo first_info;
+  media::OutputDeviceInfo second_info;
+  base::RunLoop run_loop;
+  {
+    testing::InSequence sequence_required;
+    EXPECT_CALL(*this, SwitchCallbackCalled(
+                           media::OUTPUT_DEVICE_STATUS_ERROR_INTERNAL));
+    EXPECT_CALL(*this, OnDeviceInfoReceived(_))
+        .WillOnce(testing::SaveArg<0>(&first_info));
+    EXPECT_CALL(*this, OnDeviceInfoReceived(_))
+        .WillOnce([&](media::OutputDeviceInfo info) {
+          second_info = std::move(info);
+          run_loop.Quit();
+        });
+    run_loop.Run();
+  }
+  EXPECT_EQ(second_godia_sink, last_created_sink_);
+  EXPECT_EQ(media::OUTPUT_DEVICE_STATUS_OK, first_info.device_status());
+  EXPECT_EQ(kDefaultDeviceId, first_info.device_id());
+  EXPECT_EQ(media::OUTPUT_DEVICE_STATUS_OK, second_info.device_status());
+  EXPECT_EQ(kDefaultDeviceId, second_info.device_id());
+
+  mixer_input_->Stop();
+}
+
 // Test that calling SwitchOutputDevice() with an empty device id does nothing
 // when we're already on the default device.
 TEST_F(AudioRendererMixerInputTest, SwitchOutputDeviceEmptyDeviceId) {

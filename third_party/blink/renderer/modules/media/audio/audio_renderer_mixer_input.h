@@ -28,6 +28,7 @@
 #include "media/base/audio_renderer_sink.h"
 #include "third_party/blink/public/common/tokens/tokens.h"
 #include "third_party/blink/public/platform/web_common.h"
+#include "third_party/blink/renderer/platform/wtf/vector.h"
 
 namespace blink {
 
@@ -105,8 +106,8 @@ class BLINK_MODULES_EXPORT AudioRendererMixerInput
                       uint32_t frames_delayed,
                       const media::AudioGlitchInfo& glitch_info) override;
 
-  void OnDeviceInfoReceived(OutputDeviceInfoCB info_cb,
-                            media::OutputDeviceInfo device_info);
+  void ProcessPendingDeviceInfoRequests();
+  void OnDeviceInfoReceived(media::OutputDeviceInfo device_info);
 
   // Method to help handle device changes. Must be static to ensure we can still
   // execute the `switch_cb` even if the pipeline is destructed. Restarts (if
@@ -151,10 +152,9 @@ class BLINK_MODULES_EXPORT AudioRendererMixerInput
   bool switch_output_device_in_progress_ GUARDED_BY(device_change_lock_) =
       false;
 
-  // Set by GetOutputDeviceInfoAsync() if a SwitchOutputDevice() call is in
-  // progress. GetOutputDeviceInfoAsync() will be invoked again with this value
-  // once OnDeviceSwitchReady() from the SwitchOutputDevice() call completes.
-  OutputDeviceInfoCB pending_device_info_cb_;
+  // Queued by GetOutputDeviceInfoAsync() until the active request or device
+  // switch completes. All callbacks receive the same OutputDeviceInfo.
+  Vector<OutputDeviceInfoCB> pending_device_info_cbs_;
 
   // Set by SwitchOutputDevice() if a GetOutputDeviceInfoAsync() call is in
   // progress. SwitchOutputDevice() will be invoked again with these values once

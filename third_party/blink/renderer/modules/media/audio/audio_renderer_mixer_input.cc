@@ -49,7 +49,7 @@ AudioRendererMixerInput::~AudioRendererMixerInput() {
 
   // Because GetOutputDeviceInfoAsync() and SwitchOutputDevice() both use
   // base::RetainedRef, it should be impossible to get here with these set.
-  DCHECK(!pending_device_info_cb_);
+  DCHECK(pending_device_info_cbs_.empty());
   DCHECK(!pending_switch_cb_);
 }
 
@@ -165,20 +165,48 @@ void AudioRendererMixerInput::GetOutputDeviceInfoAsync(
     return;
   }
 
+  pending_device_info_cbs_.push_back(std::move(info_cb));
+  ProcessPendingDeviceInfoRequests();
+}
+
+void AudioRendererMixerInput::ProcessPendingDeviceInfoRequests() {
+  if (pending_device_info_cbs_.empty()) {
+    return;
+  }
+
   {
     base::AutoLock auto_lock(device_change_lock_);
     if (switch_output_device_in_progress_) {
       DCHECK(!godia_in_progress_);
-      pending_device_info_cb_ = std::move(info_cb);
       return;
     }
   }
 
+  // If a GetOutputDeviceInfoAsync() call is already in progress (e.g., a
+  // previous consumer called Stop() before the request completed), wait for
+  // it to return rather than dropping and recreating `sink_`.
+  if (godia_in_progress_) {
+    return;
+  }
+
+  // If a device switch already populated `device_info_` and a sink or mixer,
+  // respond to all queued callbacks directly.
+  if (device_info_.has_value() && (sink_ || mixer_)) {
+    const auto info = *device_info_;
+    Vector<OutputDeviceInfoCB> pending_cbs;
+    pending_cbs.swap(pending_device_info_cbs_);
+    for (auto& cb : pending_cbs) {
+      std::move(cb).Run(info);
+    }
+    return;
+  }
+
+  CHECK(!sink_);
   godia_in_progress_ = true;
 
-  // We may have `device_info_`, but a Stop() has been called since if we don't
-  // have a `sink_` or a `mixer_`, so request the information again in case it
-  // has changed (which may occur due to browser side device changes).
+  // Without a `sink_` or `mixer_`, any cached `device_info_` is stale after a
+  // Stop(); clear it and re-query in case the browser-side output device has
+  // changed.
   device_info_.reset();
 
   // If we don't have a sink yet start the process of getting one.
@@ -190,7 +218,7 @@ void AudioRendererMixerInput::GetOutputDeviceInfoAsync(
   // threading issues.
   sink_->GetOutputDeviceInfoAsync(
       blink::BindOnce(&AudioRendererMixerInput::OnDeviceInfoReceived,
-                      blink::RetainedRef(this), std::move(info_cb)));
+                      blink::RetainedRef(this)));
 }
 
 bool AudioRendererMixerInput::IsOptimizedForHardwareParameters() {
@@ -311,13 +339,19 @@ void AudioRendererMixerInput::OnRenderError() {
 }
 
 void AudioRendererMixerInput::OnDeviceInfoReceived(
-    OutputDeviceInfoCB info_cb,
     media::OutputDeviceInfo device_info) {
   DCHECK(godia_in_progress_);
   godia_in_progress_ = false;
 
   device_info_ = device_info;
-  std::move(info_cb).Run(*device_info_);
+
+  // Move queued callbacks before invoking them, since a callback could
+  // re-entrantly call Stop() and start a new request.
+  Vector<OutputDeviceInfoCB> pending_cbs;
+  pending_cbs.swap(pending_device_info_cbs_);
+  for (auto& cb : pending_cbs) {
+    std::move(cb).Run(device_info);
+  }
 
   // Complete any pending SwitchOutputDevice() if needed. We don't post this to
   // ensure we don't reorder calls relative to what the page is expecting. I.e.,
@@ -376,10 +410,8 @@ void AudioRendererMixerInput::OnDeviceSwitchReady(
 
   std::move(switch_cb).Run(return_status);
 
-  // Start any pending device info request.
-  if (pending_device_info_cb_) {
-    GetOutputDeviceInfoAsync(std::move(pending_device_info_cb_));
-  }
+  // Resolve or start any pending device info requests.
+  ProcessPendingDeviceInfoRequests();
 }
 
 }  // namespace blink
