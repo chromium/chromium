@@ -11,9 +11,9 @@ import static org.junit.Assert.assertTrue;
 
 import static org.chromium.base.ThreadUtils.runOnUiThreadBlocking;
 import static org.chromium.chrome.browser.app.tabmodel.PersistentStoreMigrationManagerImpl.MANAGER_VERSION;
-import static org.chromium.chrome.browser.preferences.ChromePreferenceKeys.TAB_PERSISTENCE_CURRENT_AUTHORITATIVE_STORE;
-import static org.chromium.chrome.browser.preferences.ChromePreferenceKeys.TAB_PERSISTENCE_SHADOW_WRITTEN_STORE;
-import static org.chromium.chrome.browser.preferences.ChromePreferenceKeys.TAB_PERSISTENCE_STORE_MANAGER_VERSION;
+import static org.chromium.chrome.browser.preferences.ProfilePreferenceKeys.TAB_PERSISTENCE_CURRENT_AUTHORITATIVE_STORE;
+import static org.chromium.chrome.browser.preferences.ProfilePreferenceKeys.TAB_PERSISTENCE_SHADOW_WRITTEN_STORE;
+import static org.chromium.chrome.browser.preferences.ProfilePreferenceKeys.TAB_PERSISTENCE_STORE_MANAGER_VERSION;
 
 import androidx.test.filters.MediumTest;
 import androidx.test.runner.lifecycle.Stage;
@@ -26,6 +26,7 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 
 import org.chromium.base.Holder;
+import org.chromium.base.shared_preferences.SharedPreferencesManager;
 import org.chromium.base.test.util.ApplicationTestUtils;
 import org.chromium.base.test.util.CallbackHelper;
 import org.chromium.base.test.util.Criteria;
@@ -36,8 +37,8 @@ import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.chrome.R;
 import org.chromium.chrome.browser.ChromeTabbedActivity;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
-import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
 import org.chromium.chrome.browser.profiles.Profile;
+import org.chromium.chrome.browser.profiles.ProfileSharedPreferences;
 import org.chromium.chrome.browser.profiles.ProfileTokenProvider;
 import org.chromium.chrome.browser.tab.StorageLoadedData;
 import org.chromium.chrome.browser.tab.Tab;
@@ -962,16 +963,15 @@ public class TabbedModeTabModelStoreTest {
                                 .saveState());
         waitForTabInStorage(initialTabId, 1);
 
-        ChromeSharedPreferences.getInstance()
-                .writeIntSync(TAB_PERSISTENCE_STORE_MANAGER_VERSION, MANAGER_VERSION);
-        ChromeSharedPreferences.getInstance()
-                .writeIntSync(
-                        TAB_PERSISTENCE_CURRENT_AUTHORITATIVE_STORE.createKey(WINDOW_TAG),
-                        authoritativeStoreType);
-        ChromeSharedPreferences.getInstance()
-                .writeIntSync(
-                        TAB_PERSISTENCE_SHADOW_WRITTEN_STORE.createKey(WINDOW_TAG),
-                        StoreType.UNKNOWN);
+        SharedPreferencesManager prefs =
+                ProfileSharedPreferences.getForProfileToken(
+                        ProfileTokenProvider.DEFAULT_PROFILE_TOKEN);
+        prefs.writeIntSync(TAB_PERSISTENCE_STORE_MANAGER_VERSION, MANAGER_VERSION);
+        prefs.writeIntSync(
+                TAB_PERSISTENCE_CURRENT_AUTHORITATIVE_STORE.createKey(WINDOW_TAG),
+                authoritativeStoreType);
+        prefs.writeIntSync(
+                TAB_PERSISTENCE_SHADOW_WRITTEN_STORE.createKey(WINDOW_TAG), StoreType.UNKNOWN);
 
         recreateActivityAndWait();
 

@@ -45,6 +45,18 @@ public final class ProfilePreferenceKeys {
     public static final String TAB_PERSISTENCE_ACTIVE_TAB_CACHE_VERSION =
             "Chrome.TabPersistence.ActiveTabCacheVersion";
 
+    /** Represents the current authoritative store type for a given window. */
+    public static final KeyPrefix TAB_PERSISTENCE_CURRENT_AUTHORITATIVE_STORE =
+            new KeyPrefix("Chrome.TabPersistence.CurrentAuthoritativeStore.*");
+
+    /** Represents a persistent store that has fully written all tab state for a given window. */
+    public static final KeyPrefix TAB_PERSISTENCE_SHADOW_WRITTEN_STORE =
+            new KeyPrefix("Chrome.TabPersistence.ShadowWrittenStore.*");
+
+    /** The version of the PersistentStoreManager. */
+    public static final String TAB_PERSISTENCE_STORE_MANAGER_VERSION =
+            "Chrome.TabPersistence.StoreManagerVersion";
+
     /** KeyPrefix for tab store metrics stored in SharedPreferences. */
     public static final KeyPrefix TAB_STORE_METRICS =
             new KeyPrefix("Chrome.TabModel.TabStoreMetrics.*");
@@ -71,6 +83,9 @@ public final class ProfilePreferenceKeys {
                 BOTTOM_BAR_DEFAULT_PIN_STATE,
                 BOTTOM_BAR_ENABLED,
                 TAB_PERSISTENCE_ACTIVE_TAB_CACHE_VERSION,
+                TAB_PERSISTENCE_CURRENT_AUTHORITATIVE_STORE.pattern(),
+                TAB_PERSISTENCE_SHADOW_WRITTEN_STORE.pattern(),
+                TAB_PERSISTENCE_STORE_MANAGER_VERSION,
                 TAB_STORE_METRICS.pattern(),
                 VERTICAL_TABS_ENABLED);
     }

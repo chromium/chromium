@@ -465,18 +465,6 @@ public final class ChromePreferenceKeys {
     /** The accounts Password Protection should protect. */
     public static final String PASSWORD_PROTECTION_ACCOUNTS = "Chrome.PasswordProtection.Accounts";
 
-    /** Represents the current authoritative store type for a given window. */
-    public static final KeyPrefix TAB_PERSISTENCE_CURRENT_AUTHORITATIVE_STORE =
-            new KeyPrefix("Chrome.TabPersistence.CurrentAuthoritativeStore.*");
-
-    /** Represents a persistent store that has fully written all tab state for a given window. */
-    public static final KeyPrefix TAB_PERSISTENCE_SHADOW_WRITTEN_STORE =
-            new KeyPrefix("Chrome.TabPersistence.ShadowWrittenStore.*");
-
-    /** The version of the PersistentStoreManager. */
-    public static final String TAB_PERSISTENCE_STORE_MANAGER_VERSION =
-            "Chrome.TabPersistence.StoreManagerVersion";
-
     /**
      * Indicates whether or not there is any persistent (i.e. non-transient) content in chrome that
      * can be viewed offline.
@@ -992,9 +980,6 @@ public final class ChromePreferenceKeys {
                 TAB_DECLUTTER_DIALOG_IPH_DISMISS_COUNT,
                 TAB_OR_GROUP_TEARING_MAX_INSTANCES_FAILURE_START_TIME_MS,
                 TAB_OR_GROUP_TEARING_MAX_INSTANCES_FAILURE_COUNT,
-                TAB_PERSISTENCE_CURRENT_AUTHORITATIVE_STORE.pattern(),
-                TAB_PERSISTENCE_SHADOW_WRITTEN_STORE.pattern(),
-                TAB_PERSISTENCE_STORE_MANAGER_VERSION,
                 TIPS_NOTIFICATIONS_OPT_IN_ELIGIBLE,
                 TIPS_NOTIFICATIONS_OPT_IN_PROMO_ACCEPTED,
                 TIPS_NOTIFICATIONS_OPT_IN_PROMO_SHOW_COUNT,

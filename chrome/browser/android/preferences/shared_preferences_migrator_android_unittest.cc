@@ -33,7 +33,7 @@ constexpr char kSharedPreferenceKey[] =
 
 // A registered KeyPrefix, without the trailing '*'.
 constexpr char kSharedPreferencePrefix[] =
-    "Chrome.TabPersistence.CurrentAuthoritativeStore.";
+    "Chrome.OptimizationGuide.PushNotificationCache.";
 
 constexpr char kBooleanPref[] = "test.boolean";
 constexpr char kIntPref[] = "test.int";

@@ -3,9 +3,9 @@
 // found in the LICENSE file.
 package org.chromium.chrome.browser.app.tabmodel;
 
-import static org.chromium.chrome.browser.preferences.ChromePreferenceKeys.TAB_PERSISTENCE_CURRENT_AUTHORITATIVE_STORE;
-import static org.chromium.chrome.browser.preferences.ChromePreferenceKeys.TAB_PERSISTENCE_SHADOW_WRITTEN_STORE;
-import static org.chromium.chrome.browser.preferences.ChromePreferenceKeys.TAB_PERSISTENCE_STORE_MANAGER_VERSION;
+import static org.chromium.chrome.browser.preferences.ProfilePreferenceKeys.TAB_PERSISTENCE_CURRENT_AUTHORITATIVE_STORE;
+import static org.chromium.chrome.browser.preferences.ProfilePreferenceKeys.TAB_PERSISTENCE_SHADOW_WRITTEN_STORE;
+import static org.chromium.chrome.browser.preferences.ProfilePreferenceKeys.TAB_PERSISTENCE_STORE_MANAGER_VERSION;
 import static org.chromium.chrome.browser.tab.TabStateStorageFlagHelper.allowFullMigration;
 import static org.chromium.chrome.browser.tab.TabStateStorageFlagHelper.fullRollback;
 import static org.chromium.chrome.browser.tab.TabStateStorageFlagHelper.isStorageAuthoritative;
@@ -15,7 +15,7 @@ import org.chromium.base.metrics.RecordHistogram;
 import org.chromium.base.shared_preferences.KeyPrefix;
 import org.chromium.base.shared_preferences.SharedPreferencesManager;
 import org.chromium.build.annotations.NullMarked;
-import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
+import org.chromium.chrome.browser.profiles.ProfileSharedPreferences;
 import org.chromium.chrome.browser.profiles.proto.ProfileTokenProtos.ProfileToken;
 import org.chromium.chrome.browser.tabmodel.PersistentStoreMigrationManager;
 
@@ -34,6 +34,7 @@ public class PersistentStoreMigrationManagerImpl implements PersistentStoreMigra
 
     // LINT.ThenChange(//chrome/browser/android/tab_state_storage_service_factory.cc:PersistentStoreManagerVersion)
 
+    private final SharedPreferencesManager mSharedPreferences;
     private final String mCurrentAuthoritativeStoreKey;
     private final String mShadowWrittenStoreKey;
     private @StoreType int mShadowStoreType = StoreType.INVALID;
@@ -43,6 +44,7 @@ public class PersistentStoreMigrationManagerImpl implements PersistentStoreMigra
      * @param windowTag The tag of the window to manage state for.
      */
     public PersistentStoreMigrationManagerImpl(ProfileToken profileToken, String windowTag) {
+        mSharedPreferences = ProfileSharedPreferences.getForProfileToken(profileToken);
         mCurrentAuthoritativeStoreKey =
                 TAB_PERSISTENCE_CURRENT_AUTHORITATIVE_STORE.createKey(windowTag);
         mShadowWrittenStoreKey = TAB_PERSISTENCE_SHADOW_WRITTEN_STORE.createKey(windowTag);
@@ -59,7 +61,7 @@ public class PersistentStoreMigrationManagerImpl implements PersistentStoreMigra
         }
         @StoreType
         int currentAuthoritativeStore =
-                getPrefs().readInt(mCurrentAuthoritativeStoreKey, StoreType.INVALID);
+                mSharedPreferences.readInt(mCurrentAuthoritativeStoreKey, StoreType.INVALID);
         if (currentAuthoritativeStore == StoreType.INVALID) {
             return StoreType.LEGACY;
         } else if (currentAuthoritativeStore != StoreType.UNKNOWN) {
@@ -107,7 +109,7 @@ public class PersistentStoreMigrationManagerImpl implements PersistentStoreMigra
         // Sync mCurrentAuthoritativeStoreKey if it still holds a pre-rollback StoreType
         // matching the new shadow store so subsequent launches stay on LEGACY once
         // mShadowWrittenStoreKey leaves LEGACY.
-        if (getPrefs().readInt(mCurrentAuthoritativeStoreKey, StoreType.INVALID)
+        if (mSharedPreferences.readInt(mCurrentAuthoritativeStoreKey, StoreType.INVALID)
                 == mShadowStoreType) {
             setCurrentAuthoritativeStore(currentAuthoritativeStoreType);
         }
@@ -130,12 +132,12 @@ public class PersistentStoreMigrationManagerImpl implements PersistentStoreMigra
     @Override
     public boolean shouldRazeStoreForWindow(boolean isAuthoritative) {
         String key = isAuthoritative ? mCurrentAuthoritativeStoreKey : mShadowWrittenStoreKey;
-        return getPrefs().readInt(key, StoreType.INVALID) == StoreType.UNKNOWN;
+        return mSharedPreferences.readInt(key, StoreType.INVALID) == StoreType.UNKNOWN;
     }
 
     @Override
     public void onShadowStoreRazed() {
-        getPrefs().writeInt(mShadowWrittenStoreKey, StoreType.UNKNOWN);
+        mSharedPreferences.writeInt(mShadowWrittenStoreKey, StoreType.UNKNOWN);
     }
 
     @Override
@@ -146,17 +148,16 @@ public class PersistentStoreMigrationManagerImpl implements PersistentStoreMigra
 
     @Override
     public void onWindowCleared() {
-        getPrefs().writeInt(mCurrentAuthoritativeStoreKey, StoreType.UNKNOWN);
-        getPrefs().writeInt(mShadowWrittenStoreKey, StoreType.UNKNOWN);
+        mSharedPreferences.writeInt(mCurrentAuthoritativeStoreKey, StoreType.UNKNOWN);
+        mSharedPreferences.writeInt(mShadowWrittenStoreKey, StoreType.UNKNOWN);
     }
 
     @Override
     public void onTabStateStorageRazed(boolean isAuthoritative) {
-        SharedPreferencesManager prefs = getPrefs();
         if (!isAuthoritative
-                && prefs.readInt(mCurrentAuthoritativeStoreKey, StoreType.INVALID)
+                && mSharedPreferences.readInt(mCurrentAuthoritativeStoreKey, StoreType.INVALID)
                         == StoreType.TAB_STATE_STORE) {
-            prefs.writeInt(mCurrentAuthoritativeStoreKey, StoreType.LEGACY);
+            mSharedPreferences.writeInt(mCurrentAuthoritativeStoreKey, StoreType.LEGACY);
         }
         clearShadowCaughtUpForNonAuthoritativeWindows();
     }
@@ -179,53 +180,48 @@ public class PersistentStoreMigrationManagerImpl implements PersistentStoreMigra
     }
 
     private void setCurrentAuthoritativeStore(@StoreType int storeType) {
-        getPrefs().writeInt(mCurrentAuthoritativeStoreKey, storeType);
+        mSharedPreferences.writeInt(mCurrentAuthoritativeStoreKey, storeType);
     }
 
     private @StoreType int getShadowWrittenStore() {
-        return getPrefs().readInt(mShadowWrittenStoreKey, StoreType.UNKNOWN);
+        return mSharedPreferences.readInt(mShadowWrittenStoreKey, StoreType.UNKNOWN);
     }
 
     private void setShadowWrittenStore(@StoreType int storeType) {
-        getPrefs().writeInt(mShadowWrittenStoreKey, storeType);
-    }
-
-    private static SharedPreferencesManager getPrefs() {
-        return ChromeSharedPreferences.getInstance();
+        mSharedPreferences.writeInt(mShadowWrittenStoreKey, storeType);
     }
 
     private void markAllKeysUnknownForPrefix(KeyPrefix prefix) {
-        SharedPreferencesManager prefs = getPrefs();
-        Map<String, Integer> authoritativeStores = prefs.readIntsWithPrefix(prefix);
+        Map<String, Integer> authoritativeStores = mSharedPreferences.readIntsWithPrefix(prefix);
         for (Map.Entry<String, Integer> entry : authoritativeStores.entrySet()) {
-            prefs.writeInt(entry.getKey(), StoreType.UNKNOWN);
+            mSharedPreferences.writeInt(entry.getKey(), StoreType.UNKNOWN);
         }
     }
 
     private void clearShadowCaughtUpForNonAuthoritativeWindows() {
-        SharedPreferencesManager prefs = getPrefs();
         String shadowPrefix = TAB_PERSISTENCE_SHADOW_WRITTEN_STORE.createKey("");
         Map<String, Integer> shadowStores =
-                prefs.readIntsWithPrefix(TAB_PERSISTENCE_SHADOW_WRITTEN_STORE);
+                mSharedPreferences.readIntsWithPrefix(TAB_PERSISTENCE_SHADOW_WRITTEN_STORE);
         boolean storageAuthoritative = isStorageAuthoritative();
         for (Map.Entry<String, Integer> entry : shadowStores.entrySet()) {
             String windowTag = entry.getKey().substring(shadowPrefix.length());
             String authKey = TAB_PERSISTENCE_CURRENT_AUTHORITATIVE_STORE.createKey(windowTag);
-            if (prefs.readInt(authKey, StoreType.INVALID) != StoreType.TAB_STATE_STORE) {
-                prefs.writeInt(entry.getKey(), StoreType.UNKNOWN);
+            if (mSharedPreferences.readInt(authKey, StoreType.INVALID)
+                    != StoreType.TAB_STATE_STORE) {
+                mSharedPreferences.writeInt(entry.getKey(), StoreType.UNKNOWN);
             } else if (!storageAuthoritative && entry.getValue() == StoreType.LEGACY) {
-                prefs.writeInt(authKey, StoreType.LEGACY);
-                prefs.writeInt(entry.getKey(), StoreType.UNKNOWN);
+                mSharedPreferences.writeInt(authKey, StoreType.LEGACY);
+                mSharedPreferences.writeInt(entry.getKey(), StoreType.UNKNOWN);
             }
         }
     }
 
     private void clearPrefsIfVersionChanged() {
-        SharedPreferencesManager prefs = getPrefs();
-        if (MANAGER_VERSION != prefs.readInt(TAB_PERSISTENCE_STORE_MANAGER_VERSION, 0)) {
-            prefs.removeKeysWithPrefix(TAB_PERSISTENCE_CURRENT_AUTHORITATIVE_STORE);
-            prefs.removeKeysWithPrefix(TAB_PERSISTENCE_SHADOW_WRITTEN_STORE);
-            prefs.writeInt(TAB_PERSISTENCE_STORE_MANAGER_VERSION, MANAGER_VERSION);
+        if (MANAGER_VERSION
+                != mSharedPreferences.readInt(TAB_PERSISTENCE_STORE_MANAGER_VERSION, 0)) {
+            mSharedPreferences.removeKeysWithPrefix(TAB_PERSISTENCE_CURRENT_AUTHORITATIVE_STORE);
+            mSharedPreferences.removeKeysWithPrefix(TAB_PERSISTENCE_SHADOW_WRITTEN_STORE);
+            mSharedPreferences.writeInt(TAB_PERSISTENCE_STORE_MANAGER_VERSION, MANAGER_VERSION);
         }
     }
 }
