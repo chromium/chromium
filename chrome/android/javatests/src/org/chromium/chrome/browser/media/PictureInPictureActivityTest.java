@@ -44,6 +44,7 @@ import org.chromium.base.UnguessableToken;
 import org.chromium.base.test.util.Batch;
 import org.chromium.base.test.util.Criteria;
 import org.chromium.base.test.util.CriteriaHelper;
+import org.chromium.base.test.util.DisableLeakChecks;
 import org.chromium.base.test.util.DisabledTest;
 import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.base.test.util.HistogramWatcher;
@@ -70,6 +71,11 @@ import java.util.concurrent.TimeoutException;
 @RunWith(ChromeJUnit4ClassRunner.class)
 @Batch(Batch.PER_CLASS)
 @Restriction(DeviceRestriction.RESTRICTION_TYPE_NON_AUTO)
+// On Android 17 (API 37), HardwareRenderer's native CornerRadiiCallback holds ViewRootImpl$2
+// past LeakCanaryChecker's 2000ms GC poll timeout even after mView is null and Activity finishes.
+// TODO(crbug.com/600165489): Re-enable leak checks once the Android 17 HardwareRenderer
+// leak is fixed.
+@DisableLeakChecks("crbug.com/600165489")
 public class PictureInPictureActivityTest {
     @Rule public final MockitoRule mMockitoRule = MockitoJUnit.rule();
 
@@ -633,21 +639,16 @@ public class PictureInPictureActivityTest {
         verify(mNativeMock, timeout(500).times(1))
                 .onActivityStart(eq(mNativeWindowToken), eq(activity), any());
 
-        CriteriaHelper.pollUiThread(
-                () -> {
-                    Criteria.checkThat(activity.isInPictureInPictureMode(), Matchers.is(true));
-                },
-                PIP_TIMEOUT_MILLISECONDS,
-                CriteriaHelper.DEFAULT_POLLING_INTERVAL);
-
-        // The compositor view is created in finishNativeInitialization(), which runs
-        // asynchronously and can complete after the activity has already entered PiP mode.
+        // Wait for PiP mode, compositor view creation, and WindowManager's OPEN and PIP
+        // transitions to complete before returning so closing the PiP activity cannot disrupt
+        // the initiator activity's task.
         CriteriaHelper.pollUiThread(
                 () -> {
                     Criteria.checkThat(
-                            "Compositor view was never created",
-                            activity.getViewForTesting(),
-                            Matchers.notNullValue());
+                            "PiP transition did not complete",
+                            activity.isPipTransitionCompleteForTesting(
+                                    mActivityTestRule.getActivity()),
+                            Matchers.is(true));
                 },
                 PIP_TIMEOUT_MILLISECONDS,
                 CriteriaHelper.DEFAULT_POLLING_INTERVAL);
