@@ -185,6 +185,13 @@ class WaylandFrameManager {
   // [1] https://gitlab.gnome.org/GNOME/mutter/-/issues/3663
   void EvaluateShouldSkipFrameCallbacks();
 
+  // Returns whether presentation feedback should be synthesized while frame
+  // callbacks are frozen under --disable-backgrounding-occluded-windows.
+  // Surfaces that never receive xdg_toplevel::suspended (e.g. wl_subsurface
+  // bubbles, xdg_popups, or windows on xdg_wm_base < v6) otherwise stall
+  // wp_presentation_feedback indefinitely while occluded.
+  bool ShouldFakePresentationOnFrameCallbackFreeze() const;
+
   // Configures |surface| but does not commit wl_surface states yet.
   // Returns whether or not changes require a commit to the wl_surface, or
   // std::nullopt if there was a failure in configuring the surface.

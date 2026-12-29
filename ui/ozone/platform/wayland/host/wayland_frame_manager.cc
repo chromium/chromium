@@ -462,6 +462,11 @@ void WaylandFrameManager::PlayBackFrame(std::unique_ptr<WaylandFrame> frame) {
 
   CHECK(fatal_error_message_.empty(), base::NotFatalUntil::M163);
 
+  if (!empty_frame && ShouldFakePresentationOnFrameCallbackFreeze() &&
+      !frame->feedback.has_value()) {
+    SetFakeFeedback(frame.get(), base::TimeDelta());
+  }
+
   CHECK(empty_frame || !connection_->presentation() ||
             frame->pending_feedback || frame->feedback.has_value(),
         base::NotFatalUntil::M163);
@@ -620,7 +625,8 @@ std::optional<bool> WaylandFrameManager::ApplySurfaceConfigure(
     }
   }
 
-  if (connection_->presentation() && !frame->pending_feedback) {
+  if (connection_->presentation() && !frame->pending_feedback &&
+      !ShouldFakePresentationOnFrameCallbackFreeze()) {
     static constexpr wp_presentation_feedback_listener
         kPresentationFeedbackListener = {.sync_output = &OnSyncOutput,
                                          .presented = &OnPresented,
@@ -1320,6 +1326,8 @@ void WaylandFrameManager::EvaluateShouldAckSwapWithoutCommit() {
   }
   if (!prev_should_ack_swap_without_commit && should_ack_swap_without_commit_) {
     ResetFrameCallback();
+    frame_callback_freeze_detected_ = false;
+    should_skip_frame_callbacks_ = false;
     // Clear all submitted frames to be safe from blocked callbacks or buffers
     // for any of them.
     // For instance, even when kwin sends the suspended state it still blocks a
@@ -1371,10 +1379,26 @@ void WaylandFrameManager::EvaluateShouldSkipFrameCallbacks() {
   if (!prev_skip_frame_callbacks && should_skip_frame_callbacks_) {
     DVLOG(1) << "surface=" << window_->root_surface()->get_surface_id()
              << " will skip wait for frame callbacks";
+    if (ShouldFakePresentationOnFrameCallbackFreeze()) {
+      // Occluded surfaces that never receive xdg_toplevel::suspended (such as
+      // wl_subsurface bubbles, xdg_popups, or windows on xdg_wm_base < v6) also
+      // stop receiving wp_presentation_feedback. Leave pending_feedback intact
+      // so real feedback still wins if it arrives before the flush timer fires.
+      for (auto& frame : submitted_frames_) {
+        if (!frame->feedback.has_value()) {
+          SetFakeFeedback(frame.get(), base::TimeDelta());
+        }
+      }
+      MaybeProcessSubmittedFrames();
+    }
     // Now we need to ensure pending frames are processed again.
     // It should be safe to do so as after this point frame callbacks will no
     // longer be waited on.
+    auto weak_this = weak_factory_.GetWeakPtr();
     MaybeProcessPendingFrame();
+    if (!weak_this) {
+      return;
+    }
 
     if (begin_frame_source_) {
       begin_frame_source_->OnFrameCallbackUnavailable();
@@ -1385,12 +1409,19 @@ void WaylandFrameManager::EvaluateShouldSkipFrameCallbacks() {
       << " wait for frame callbacks again";
 }
 
+bool WaylandFrameManager::ShouldFakePresentationOnFrameCallbackFreeze() const {
+  return connection_->presentation() && should_skip_frame_callbacks_ &&
+         IsBackgroundingOccludedWindowsDisabled();
+}
+
 void WaylandFrameManager::ClearStates() {
   // Clear the previous fatal error message as it might have been set during
   // a playback.
   fatal_error_message_.clear();
 
   ResetFrameCallback();
+  frame_callback_freeze_detected_ = false;
+  should_skip_frame_callbacks_ = false;
 
   for (auto& frame : submitted_frames_) {
     for (auto& submitted : frame->submitted_buffers)

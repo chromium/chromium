@@ -1767,4 +1767,162 @@ TEST_F(WaylandFrameManagerTest, ZeroPresentationRefreshUsesOutputMode) {
   PostToServerAndWait([] {});
 }
 
+class WaylandFrameManagerBubbleFreezeTest : public WaylandFrameManagerTest {
+ public:
+  void SetUp() override {
+    scoped_command_line_.GetProcessCommandLine()->AppendSwitch(
+        switches::kDisableBackgroundingOccludedWindowsForTesting);
+    WaylandFrameManagerTest::SetUp();
+    PostToServerAndWait([](wl::TestWaylandServerThread* server) {
+      ASSERT_TRUE(server->EnsureAndGetWpPresentation());
+    });
+    InitBufferManager();
+    ASSERT_TRUE(connection_->presentation());
+
+    bubble_delegate_ = std::make_unique<
+        ::testing::NiceMock<MockWaylandPlatformWindowDelegate>>(
+        connection_.get());
+    PlatformWindowInitProperties properties;
+    properties.bounds = gfx::Rect(0, 0, kWidth, kHeight);
+    properties.type = PlatformWindowType::kBubble;
+    properties.parent_widget = window_->GetWidget();
+    bubble_ = bubble_delegate_->CreateWaylandWindow(connection_.get(),
+                                                    std::move(properties));
+    ASSERT_TRUE(bubble_);
+    bubble_->Show(/*inactive=*/true);
+
+    surface_id_ = bubble_->root_surface()->get_surface_id();
+    PostToServerAndWait(
+        [id = surface_id_](wl::TestWaylandServerThread* server) {
+          server->GetObject<wl::MockSurface>(id)->AllowResettingFrameCallback();
+        });
+    mock_surface_gpu_ = std::make_unique<MockSurfaceGpu>(
+        buffer_manager_gpu_.get(), bubble_->GetWidget());
+    PostToServerAndWait([] {});
+  }
+
+  void TearDown() override {
+    mock_surface_gpu_.reset();
+    PostToServerAndWait([] {});
+    bubble_.reset();
+    bubble_delegate_.reset();
+    WaylandFrameManagerTest::TearDown();
+  }
+
+ protected:
+  void CommitAndWaitForSubmission(uint32_t id, bool expect_presentation) {
+    constexpr gfx::Rect kBounds(0, 0, kWidth, kHeight);
+    base::RunLoop loop;
+    if (expect_presentation) {
+      EXPECT_CALL(*mock_surface_gpu_,
+                  OnSubmission(id, gfx::SwapResult::SWAP_ACK, _));
+      EXPECT_CALL(*mock_surface_gpu_,
+                  OnPresentation(
+                      id, Property(&gfx::PresentationFeedback::failed, false)))
+          .WillOnce(InvokeWithoutArgs(&loop, &base::RunLoop::Quit));
+    } else {
+      EXPECT_CALL(*mock_surface_gpu_,
+                  OnSubmission(id, gfx::SwapResult::SWAP_ACK, _))
+          .WillOnce(InvokeWithoutArgs(&loop, &base::RunLoop::Quit));
+      EXPECT_CALL(*mock_surface_gpu_, OnPresentation(id, _)).Times(0);
+    }
+    buffer_manager_gpu_->CreateShmBasedBuffer(MakeFD(), kLength, kBufferSize,
+                                              id);
+    buffer_manager_gpu_->CommitBuffer(
+        bubble_->GetWidget(), /*frame_id=*/id, /*buffer_id=*/id,
+        gfx::FrameData(), kBounds, /*enable_blend=*/true,
+        gfx::RoundedCornersF(), /*surface_scale_factor=*/1.0f, kBounds);
+    loop.Run();
+    Mock::VerifyAndClearExpectations(mock_surface_gpu_.get());
+  }
+
+  template <typename Trigger>
+  void WaitForPresentation(uint32_t id, Trigger&& trigger) {
+    base::RunLoop loop;
+    EXPECT_CALL(
+        *mock_surface_gpu_,
+        OnPresentation(id, Property(&gfx::PresentationFeedback::failed, false)))
+        .WillOnce(InvokeWithoutArgs(&loop, &base::RunLoop::Quit));
+    trigger();
+    loop.Run();
+    Mock::VerifyAndClearExpectations(mock_surface_gpu_.get());
+  }
+
+  void TriggerFreezeAndFlush() {
+    task_environment_.FastForwardBy(
+        base::Milliseconds(50) +
+        WaylandFrameManager::GetPresentationFlushTimerDurationForTesting());
+  }
+
+  base::test::ScopedCommandLine scoped_command_line_;
+  std::unique_ptr<::testing::NiceMock<MockWaylandPlatformWindowDelegate>>
+      bubble_delegate_;
+  std::unique_ptr<WaylandWindow> bubble_;
+  std::unique_ptr<MockSurfaceGpu> mock_surface_gpu_;
+  uint32_t surface_id_ = 0;
+};
+
+// Under --disable-backgrounding-occluded-windows, an occluded bubble whose
+// frame callback freezes synthesizes presentation feedback instead of waiting
+// indefinitely for wp_presentation_feedback, avoids queuing extra server
+// feedback while frozen, and recovers once the frame callback fires.
+TEST_F(WaylandFrameManagerBubbleFreezeTest,
+       FakesPresentationOnFreezeAndRecovers) {
+  CommitAndWaitForSubmission(1u, /*expect_presentation=*/false);
+  PostToServerAndWait([id = surface_id_](wl::TestWaylandServerThread* server) {
+    auto* surface = server->GetObject<wl::MockSurface>(id);
+    surface->ReleaseBuffer(surface->attached_buffer());
+  });
+  WaitForPresentation(1u, [&] { TriggerFreezeAndFlush(); });
+
+  // Frame 2 while frozen synthesizes feedback without queuing a second server
+  // wp_presentation_feedback.
+  CommitAndWaitForSubmission(2u, /*expect_presentation=*/true);
+  PostToServerAndWait([id = surface_id_](wl::TestWaylandServerThread* server) {
+    auto* surface = server->GetObject<wl::MockSurface>(id);
+    surface->ReleaseBuffer(surface->attached_buffer());
+    auto* presentation = server->EnsureAndGetWpPresentation();
+    EXPECT_EQ(1u, presentation->num_of_presentation_callbacks());
+    presentation->DropPresentationCallback();
+    surface->SendFrameCallback();
+  });
+
+  // Frame 3 after recovery waits for real compositor presentation feedback.
+  CommitAndWaitForSubmission(3u, /*expect_presentation=*/false);
+  WaitForPresentation(3u, [&] {
+    PostToServerAndWait(
+        [id = surface_id_](wl::TestWaylandServerThread* server) {
+          server->GetObject<wl::MockSurface>(id)->SendFrameCallback();
+          auto* presentation = server->EnsureAndGetWpPresentation();
+          ASSERT_EQ(1u, presentation->num_of_presentation_callbacks());
+          presentation->SendPresentationCallback();
+        });
+  });
+}
+
+// Hiding a frozen bubble clears freeze state so the next Show() waits for real
+// presentation feedback instead of faking immediately.
+TEST_F(WaylandFrameManagerBubbleFreezeTest, HideResetsFreezeState) {
+  CommitAndWaitForSubmission(1u, /*expect_presentation=*/false);
+  WaitForPresentation(1u, [&] { TriggerFreezeAndFlush(); });
+
+  bubble_->Hide();
+  PostToServerAndWait([](wl::TestWaylandServerThread* server) {
+    auto* presentation = server->EnsureAndGetWpPresentation();
+    while (presentation->num_of_presentation_callbacks() > 0) {
+      presentation->DropPresentationCallback();
+    }
+  });
+  bubble_->Show(/*inactive=*/true);
+
+  CommitAndWaitForSubmission(2u, /*expect_presentation=*/false);
+  WaitForPresentation(2u, [&] {
+    PostToServerAndWait([](wl::TestWaylandServerThread* server) {
+      auto* presentation = server->EnsureAndGetWpPresentation();
+      ASSERT_EQ(1u, presentation->num_of_presentation_callbacks());
+      presentation->SendPresentationCallback();
+    });
+  });
+}
+
 }  // namespace ui
