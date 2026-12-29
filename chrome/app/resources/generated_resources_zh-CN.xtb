@@ -202,7 +202,7 @@
 <translation id="11901918071949011">{NUM_FILES,plural, =1{可访问您计算机上存储的 1 个文件}other{可访问您计算机上存储的 # 个文件}}</translation>
 <translation id="1190706173655543975">Microsoft 应用政策</translation>
 <translation id="1191683799345917508">将顶部网站静音</translation>
-<translation id="119330003005586565">您已读过的页面</translation>
+<translation id="119330003005586565">您看过的网页</translation>
 <translation id="1193927020065025187">此网站可能正试图诱骗您允许显示侵扰性通知</translation>
 <translation id="11947597112837849">邮箱</translation>
 <translation id="1195210374336998651">转到应用设置</translation>
@@ -3947,7 +3947,7 @@
 <translation id="5232607425694431024">询问有关文件或图片的问题</translation>
 <translation id="5232714764496316200">借助 Google 智能镜头获取作业辅导</translation>
 <translation id="5233231016133573565">进程 ID</translation>
-<translation id="5233638681132016545">打开新的标签页</translation>
+<translation id="5233638681132016545">打开新标签页</translation>
 <translation id="5233736638227740678">粘贴(&amp;P)</translation>
 <translation id="5234764350956374838">关闭</translation>
 <translation id="5235050375939235066">要卸载该应用吗？</translation>
@@ -7216,7 +7216,7 @@
 <translation id="879230900046110068"><ph name="WINDOW_TITLE" />（隔离）</translation>
 <translation id="8793390639824829328">网站使用此功能来滚动和缩放分享的标签页</translation>
 <translation id="8793895150509408038">查看“<ph name="SECTION_HEADER" />”列表中 <ph name="SITE" /> 的网站详情</translation>
-<translation id="8795916974678578410">打开新的窗口</translation>
+<translation id="8795916974678578410">打开新窗口</translation>
 <translation id="8797459392481275117">一律不翻译此网站</translation>
 <translation id="8798099450830957504">默认</translation>
 <translation id="8800034312320686233">网站无法正常运行？</translation>

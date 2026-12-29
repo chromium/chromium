@@ -53,7 +53,7 @@
 <translation id="1830634592642484976">這個地址目前儲存在 Chrome 中。如要在各項 Google 產品中使用這項資訊，請儲存到你的 Google 帳戶 (<ph name="USER_EMAIL" />)。</translation>
 <translation id="1891812034154776216">離開 Chrome 時隱藏開啟的無痕分頁</translation>
 <translation id="1894434821386148799">這裡會顯示 Chrome　設定和其他項目</translation>
-<translation id="1917964099031477364">這個帳戶和所有未儲存的資料會從 Chrome 以及這部裝置上的其他 Google 應用程式移除。</translation>
+<translation id="1917964099031477364">這個帳戶和所有未儲存的資料，會從這部裝置的 Chrome 與其他 Google 應用程式移除。</translation>
 <translation id="1919130412786645364">允許登入 Chrome</translation>
 <translation id="1965935827552890526">請完成你在其他已開啟的 Chrome 視窗中正在執行的動作。</translation>
 <translation id="1966638102563776885">Chrome 提示：在任何應用程式中使用儲存的密碼</translation>
@@ -153,7 +153,7 @@
 <translation id="4315292299997584267">登入這個網站和 Chrome，即可存取<ph name="DEVICE_TYPE" />中的資訊和其他內容</translation>
 <translation id="4409545895715116037">以下密碼不符合規定，因此未匯入 Google 密碼管理工具。</translation>
 <translation id="4430797724889237570">使用 Chrome 開啟 Gmail、Google 地圖、YouTube 和其他應用程式的連結</translation>
-<translation id="447252321002412580">協助改善 Chrome 的功能與效能</translation>
+<translation id="447252321002412580">協助提升 Chrome 的功能與效能</translation>
 <translation id="4523886039239821078">部分外掛程式造成 Chrome 當機，請解除安裝這些外掛程式：</translation>
 <translation id="4568024439284012497">從 iPhone 主畫面更快存取 Chrome。</translation>
 <translation id="4574806550936185355">開啟「關閉 Chrome 時鎖定無痕分頁」</translation>
@@ -375,7 +375,7 @@
 <translation id="8610372330814566250">在 Chrome 中使用你的 Safari 密碼、歷史記錄、書籤和信用卡</translation>
 <translation id="8630122478628016441">開啟「關閉 Chrome 時鎖定無痕分頁」。</translation>
 <translation id="8673726683583791503">透過 Google 智慧鏡頭購物</translation>
-<translation id="8765470054473112089">在網址列或搜尋框中輸入時，Chrome 會將你輸入的內容傳送給預設搜尋引擎，提供更符合需求的搜尋建議。這項功能在無痕模式中為關閉狀態。</translation>
+<translation id="8765470054473112089">在網址列或搜尋框輸入時，Chrome 會將內容傳送給預設搜尋引擎，提供更符合需求的搜尋建議。這項功能在無痕模式為關閉狀態。</translation>
 <translation id="8772179140489533211">顯示登入 Chrome 的提示。</translation>
 <translation id="8788269841521769222">你不需要記住這組密碼，系統會將密碼儲存至 <ph name="EMAIL" /> 的 Google 密碼管理工具中</translation>
 <translation id="8796490717897731471"><ph name="EMAIL" />。Chrome 目前由貴機構管理。</translation>

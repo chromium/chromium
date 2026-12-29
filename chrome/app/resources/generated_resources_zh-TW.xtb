@@ -933,7 +933,7 @@
 <translation id="1991370806334788445">建議允許使用第三方 Cookie。雖然瀏覽防護程度會因此降低，但可增加網站功能正常運作的機率。</translation>
 <translation id="1992397118740194946">尚未設定</translation>
 <translation id="1994173015038366702">網站網址</translation>
-<translation id="1995916364271252349">控管網站可以使用和顯示的資訊 (位置資訊、攝影機和彈出式視窗等等)</translation>
+<translation id="1995916364271252349">控管網站可以使用和顯示的資訊 (位置資訊、攝影機和彈出式視窗等)</translation>
 <translation id="199610894463449797">{0,plural, =1{關閉這個設定檔}other{關閉這個設定檔 (# 個視窗)}}</translation>
 <translation id="1997433994358798851">Chrome 需要權限才能使用藍牙連線至你的裝置</translation>
 <translation id="1997616988432401742">您的憑證</translation>
@@ -1269,7 +1269,7 @@
 <translation id="237828693408258535">要翻譯這個網頁嗎？</translation>
 <translation id="2378602615417849384">{NUM_EXTENSIONS,plural, =1{系統可能會在近期內停止支援這項擴充功能}other{系統可能會在近期內停止支援這些擴充功能}}</translation>
 <translation id="2378982052244864789">選取擴充功能目錄。</translation>
-<translation id="2379111564446699251">拖曳工具列上的按鈕即可重新排列位置</translation>
+<translation id="2379111564446699251">拖曳工具列上的按鈕，即可重新排列位置</translation>
 <translation id="2379281330731083556">使用系統對話方塊進行列印... <ph name="SHORTCUT_KEY" /></translation>
 <translation id="2381499968174336913">共用分頁的預覽畫面</translation>
 <translation id="2391419135980381625">標準字型</translation>
@@ -2945,7 +2945,7 @@
 <translation id="4137923333452716643">請標示你想在閱讀模式中開啟的文字內容</translation>
 <translation id="413915106327509564"><ph name="WINDOW_TITLE" /> - 已連線至 HID 裝置</translation>
 <translation id="4142827529465076053">已保留「<ph name="PRESET_NAME" />」</translation>
-<translation id="4146026355784316281">一律使用系統檢視器開啟</translation>
+<translation id="4146026355784316281">一律使用 System Viewer 開啟</translation>
 <translation id="4148957013307229264">正在安裝...</translation>
 <translation id="4150201353443180367">顯示設定</translation>
 <translation id="4152011295694446843">這裡會顯示你的書籤</translation>
@@ -2978,7 +2978,7 @@
 <translation id="4184803915913850597">HID 裝置 (<ph name="VENDOR_ID" />：<ph name="PRODUCT_ID" />)</translation>
 <translation id="418527077671811642"><ph name="WEBSITE" /> 將知道安全金鑰的製造商和型號</translation>
 <translation id="4193575319002689239">顯示資訊卡</translation>
-<translation id="4195643157523330669">在新分頁中開啟</translation>
+<translation id="4195643157523330669">在新分頁開啟</translation>
 <translation id="4195814663415092787">繼續先前進度</translation>
 <translation id="4196632390211257612">您與 Gemini 的對話和 <ph name="BEGIN_LINK_WORKSPACE_DATA_PRIVACY" />Google Workspace 資料<ph name="END_LINK_WORKSPACE_DATA_PRIVACY" />都不會受到審查，也不會用於訓練生成式 AI 模型。Gemini 是 AI，有時可能會出錯。部分內容可能不適合所有人。</translation>
 <translation id="4198268995694216131">其他網站</translation>
@@ -3243,7 +3243,7 @@
 <translation id="4469762931504673593"><ph name="ORIGIN" /> 可以編輯「<ph name="FOLDERNAME" />」中的檔案</translation>
 <translation id="4471250205822310967">Gemini 選取疊加層</translation>
 <translation id="4471354919263203780">正在下載語音辨識檔案...<ph name="PERCENT" />%</translation>
-<translation id="447252321002412580">協助改善 Chrome 的功能與效能</translation>
+<translation id="447252321002412580">協助提升 Chrome 的功能與效能</translation>
 <translation id="4472533928615930332">AI 生成的<ph name="SUBJECT" />圖片 <ph name="INDEX" />，風格為<ph name="STYLE" /></translation>
 <translation id="4472575034687746823">開始使用</translation>
 <translation id="4474155171896946103">將所有分頁加入書籤...</translation>
@@ -3373,7 +3373,7 @@
 <translation id="4617001782309103936">太短</translation>
 <translation id="4617270414136722281">擴充功能選項</translation>
 <translation id="4619564267100705184">驗證身分</translation>
-<translation id="4619615317237390068">在其他裝置上開啟的分頁</translation>
+<translation id="4619615317237390068">其他裝置上的分頁</translation>
 <translation id="4619910360235236556">列印所選文字(&amp;P)...</translation>
 <translation id="4620809267248568679">這項設定是由擴充功能執行。</translation>
 <translation id="4623894491222334521">身分證明文件</translation>
@@ -3571,7 +3571,7 @@
 <translation id="4825863060583917820">使用 Ctrl + Tab 鍵切換最近使用的兩個分頁</translation>
 <translation id="4827134188176577524">Chrome Root Store 內含 Chrome Root Program 信任的憑證授權單位所核發的憑證，且會持續接受審查。</translation>
 <translation id="4827283332383516812">刪除卡片</translation>
-<translation id="4827904420700932487">為這張圖片建立 QR 圖碼</translation>
+<translation id="4827904420700932487">為這張圖片建立 QR code</translation>
 <translation id="4827970183019354123">網址檢查工具</translation>
 <translation id="4828567746430452681">已不再支援「<ph name="EXTENSION_NAME" />」</translation>
 <translation id="482952334869563894">來自供應商 <ph name="VENDOR_ID" /> 的 USB 裝置</translation>
@@ -3814,7 +3814,7 @@
 <translation id="5086082738160935172">HID</translation>
 <translation id="508645147179720015">附註內容超過 1000 個半形字元</translation>
 <translation id="5087249366037322692">由第三方新增</translation>
-<translation id="5087580092889165836">新增信用卡</translation>
+<translation id="5087580092889165836">新增卡片</translation>
 <translation id="5088347662971855383">固定 Gemini</translation>
 <translation id="5090637338841444533">不得追蹤攝影機位置</translation>
 <translation id="5091636240353511739">顯示 PIN 碼</translation>
@@ -4025,7 +4025,7 @@
 <translation id="5317780077021120954">儲存</translation>
 <translation id="5317781812114905957">指令</translation>
 <translation id="532247166573571973">無法連上伺服器，請稍後再試。</translation>
-<translation id="5327248766486351172">姓名</translation>
+<translation id="5327248766486351172">名稱</translation>
 <translation id="5327912693242073631">需要傳送通知的功能將無法運作</translation>
 <translation id="5328551442597731838">查看其他裝置的分頁</translation>
 <translation id="5329858601952122676">刪除(&amp;D)</translation>
@@ -4611,7 +4611,7 @@
 <translation id="6007240208646052708">無法使用你的語言進行語音搜尋。</translation>
 <translation id="6007858579659393165">分頁換上全新透明外觀</translation>
 <translation id="6010651352520077187">開啟之後，Google 翻譯會顯示語言選項，並根據你的偏好語言翻譯網站內容。此外，這項服務也可以自動翻譯網站內容。</translation>
-<translation id="6011308810877101166">改善搜尋建議</translation>
+<translation id="6011308810877101166">改良搜尋建議</translation>
 <translation id="6011908034087870826">正在將連結傳送至「<ph name="DEVICE_NAME" />」</translation>
 <translation id="6014293228235665243">未閱讀</translation>
 <translation id="6015776718598175635">星星</translation>
@@ -4780,7 +4780,7 @@
 <translation id="6192413564913825901">移至「所有書籤」</translation>
 <translation id="6195005504600220730">讀取瀏覽器、OS 和裝置相關資訊</translation>
 <translation id="6196640612572343990">封鎖第三方 Cookie</translation>
-<translation id="6197128521826316819">為這個頁面建立 QR 圖碼</translation>
+<translation id="6197128521826316819">為這個頁面建立 QR code</translation>
 <translation id="6198223452299275399">滑動瀏覽頁面</translation>
 <translation id="6198252989419008588">變更 PIN 碼</translation>
 <translation id="6200047250927636406">捨棄檔案</translation>
@@ -4855,7 +4855,7 @@
 <translation id="6269392226729599142">還原分割畫面</translation>
 <translation id="6270391203985052864">網站可以要求傳送通知給你</translation>
 <translation id="6270770586500173387">傳送<ph name="BEGIN_LINK1" />系統和應用程式資訊<ph name="END_LINK1" />，以及<ph name="BEGIN_LINK2" />指標<ph name="END_LINK2" />資訊</translation>
-<translation id="6271824294945464304">即將分享密碼</translation>
+<translation id="6271824294945464304">正在分享密碼</translation>
 <translation id="6273677812470008672">品質</translation>
 <translation id="6276246115230302286">如要使用各裝置上的書籤快速前往常用網站，請以「<ph name="EMAIL" />」身分登入</translation>
 <translation id="6277105963844135994">網路逾時</translation>
@@ -4992,7 +4992,7 @@
 <translation id="6431970976661940755">如要存取「<ph name="DEVICE" />」的分頁，請登入並同步歷史記錄。這樣一來，閱讀清單和其他資料也能同步到所有裝置。你隨時可以前往設定停止同步。Google 可能會根據你的歷史記錄，在 Google 搜尋和其他服務提供個人化體驗。</translation>
 <translation id="6434309073475700221">捨棄</translation>
 <translation id="6434755719322447931">混亂</translation>
-<translation id="6435307030888827407">保持登出狀態</translation>
+<translation id="6435307030888827407">保持登出</translation>
 <translation id="6435339218366409950">請選擇字幕的譯文語言</translation>
 <translation id="6436164536244065364">在線上應用程式商店中查看</translation>
 <translation id="6436778875248895551">系統管理員已封鎖「<ph name="EXTENSION_NAME" />」擴充功能</translation>
@@ -5711,7 +5711,7 @@
 <translation id="718512729823942418">沒有可用的麥克風</translation>
 <translation id="7186303001964993981"><ph name="ORIGIN" /> 無法開啟這個資料夾，因為資料夾中包含系統檔案</translation>
 <translation id="7186467208993616698">向前捲動分頁標籤</translation>
-<translation id="7186568385131859684">控管在各項 Google 服務中將瀏覽記錄和其他資料搭配使用的方式</translation>
+<translation id="7186568385131859684">控管各項 Google 服務搭配使用瀏覽記錄和其他資料的方式</translation>
 <translation id="7186903260115204164">使用全新繪圖工具，新增手繪圖、簽名及劃重點</translation>
 <translation id="7186935534137027449">應用程式指令</translation>
 <translation id="7188508872042490670">網站在裝置端的資料</translation>
@@ -6252,7 +6252,7 @@
 <translation id="7769748505895274502">收合最近關閉的分頁</translation>
 <translation id="7770247511810814330">移除權限</translation>
 <translation id="7770612696274572992">從其他裝置複製的圖片</translation>
-<translation id="7771452384635174008">配置</translation>
+<translation id="7771452384635174008">版面配置</translation>
 <translation id="7771955436058544691">鹽灘</translation>
 <translation id="7772032839648071052">確認通關密語</translation>
 <translation id="7772127298218883077">關於 <ph name="PRODUCT_NAME" /></translation>
@@ -6867,7 +6867,7 @@
 <translation id="8435951291982398331">{NUM_TABS,plural, =1{修正這個分頁}other{修正這些分頁}}</translation>
 <translation id="8436800506934625875">設定 Google 密碼管理工具的英數字元備援 PIN 碼</translation>
 <translation id="8438518537545182071">家長監護設定現在會進一步守護你的上網安全</translation>
-<translation id="8438566539970814960">改善搜尋和瀏覽體驗</translation>
+<translation id="8438566539970814960">改進搜尋和瀏覽體驗</translation>
 <translation id="8439351243086395033">使用低功耗與藍牙裝置互傳訊息。</translation>
 <translation id="8440004142066757254">開始將影片檔案從裝置投放到其他螢幕</translation>
 <translation id="844059392176531372">共用「<ph name="GROUP_NAME" />」分頁群組</translation>
@@ -7100,7 +7100,7 @@
 <translation id="8677212948402625567">全部收合...</translation>
 <translation id="8678192320753081984">為容易遭受針對性攻擊的使用者提供 Google 最強大的帳戶安全防護功能</translation>
 <translation id="8678933587484842200">你希望如何啟動這個應用程式？</translation>
-<translation id="8681886425883659911">已在網站上封鎖已知的侵入式廣告或誤導性廣告</translation>
+<translation id="8681886425883659911">已在網站上封鎖已知的侵入式或誤導性廣告</translation>
 <translation id="8683720831806477407">更新工具範圍</translation>
 <translation id="8685540043423825702">你的 Chrome 設定檔</translation>
 <translation id="8685882652128627032">點選即可開啟「新增網站搜尋引擎」對話方塊</translation>

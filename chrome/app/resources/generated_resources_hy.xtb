@@ -633,7 +633,7 @@
 <translation id="1677306805708094828"><ph name="EXTENSION_TYPE_PARAMETER" />ը չի կարող ավելացվել</translation>
 <translation id="1678849866171627536">Չհաջողվեց սկանավորել։ Այս ֆայլը կարող է վիրուս կամ վնասագիր լինել։</translation>
 <translation id="1679068421605151609">Ծրագրավորողի գործիքներ</translation>
-<translation id="1680276953419215057">Ստեղծեք պրոֆիլ հաշվի համար ձեր մյուս համակարգչում</translation>
+<translation id="1680276953419215057">Ստեղծեք պրոֆիլ ձեր մյուս համակարգչում օգտագործվող հաշվի համար</translation>
 <translation id="1682195225331129001">Փորձել</translation>
 <translation id="1682548588986054654">New Incognito Window</translation>
 <translation id="1682867089915960590">Միացնե՞լ ստեղնային դիտարկումը</translation>
@@ -7314,7 +7314,7 @@
 <translation id="8904787158537906492">Հղումը պատճենվեց սեղմատախտակին</translation>
 <translation id="890518297681039136">Գործողությունը չի կատարվել անհայտ սխալի պատճառով։</translation>
 <translation id="8905253417215700291">«<ph name="GOOGLE_PASSWORD_MANAGER" />» ծառայությունը հուսալի գաղտնաբառ է ստեղծել այս կայքի համար</translation>
-<translation id="8905373190779815968">Կարծիք հայտնեք սարքում տեղադրված ԱԲ-ի մասին</translation>
+<translation id="8905373190779815968">Կարծիք հայտնեք սարքում աշխատող ԱԲ-ի մասին</translation>
 <translation id="890616557918890486">Փոխել աղբյուրը</translation>
 <translation id="8909833622202089127">Կայքին հայտնի է ձեր գտնվելու վայրը</translation>
 <translation id="8911478306361447917">Ձեր գործառույթների և ընդլայնումների դյուրանցումները</translation>
