@@ -132,17 +132,7 @@ class URLLoaderPostInterceptor {
       const net::test_server::HttpRequest& request);
 
   struct ExpectationResponse {
-    ExpectationResponse() = delete;
-    ExpectationResponse(
-        net::HttpStatusCode code,
-        const std::string& body,
-        const base::flat_map<std::string, std::string>& extra_headers);
-    ExpectationResponse(const ExpectationResponse&);
-    ExpectationResponse& operator=(const ExpectationResponse&);
-
-    ~ExpectationResponse();
-
-    net::HttpStatusCode response_code;
+    net::HttpStatusCode response_code = net::HTTP_OK;
     std::string response_body;
     base::flat_map<std::string, std::string> extra_headers;
   };

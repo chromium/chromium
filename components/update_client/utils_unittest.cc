@@ -400,15 +400,15 @@ INSTANTIATE_TEST_SUITE_P(
     UpdateClientUtilsUTF8StringTypeTestCases,
     UpdateClientUtilsUTF8StringTypeTest,
     ::testing::ValuesIn(std::vector<UpdateClientUtilsUTF8StringTypeTestCase>{
-        {FILE_PATH_LITERAL("foo.txt"), "foo.txt"},
+        {.stringtype = FILE_PATH_LITERAL("foo.txt"), .utf8 = "foo.txt"},
 
         // "aeo" with accents. Use http://0xcc.net/jsescape/ to decode them.
-        {FILE_PATH_LITERAL("\u00E0\u00E8\u00F2.txt"),
-         "\xC3\xA0\xC3\xA8\xC3\xB2.txt"},
+        {.stringtype = FILE_PATH_LITERAL("\u00E0\u00E8\u00F2.txt"),
+         .utf8 = "\xC3\xA0\xC3\xA8\xC3\xB2.txt"},
 
         // Full-width "ABC".
-        {FILE_PATH_LITERAL("\uFF21\uFF22\uFF23.txt"),
-         "\xEF\xBC\xA1\xEF\xBC\xA2\xEF\xBC\xA3.txt"},
+        {.stringtype = FILE_PATH_LITERAL("\uFF21\uFF22\uFF23.txt"),
+         .utf8 = "\xEF\xBC\xA1\xEF\xBC\xA2\xEF\xBC\xA3.txt"},
     }));
 
 TEST_P(UpdateClientUtilsUTF8StringTypeTest, UTF8ToStringType) {

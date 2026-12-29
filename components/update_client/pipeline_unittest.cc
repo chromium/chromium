@@ -302,24 +302,25 @@ class CountingFactoryConfigurator final : public TestConfigurator {
 
 ProtocolParser::Pipeline MakeAllOpsPipeline(const std::string& pipeline_id,
                                             const std::string& crx_hash) {
-  ProtocolParser::Pipeline pipeline;
-  pipeline.pipeline_id = pipeline_id;
-  pipeline.operations = {
-      {.type = "download",
-       .sha256_out = std::string(64, 'a'),
-       .size = 10,
-       .urls = {GURL("http://localhost/download/file.crx")}},
-      {.type = "puff",
-       .sha256_out = std::string(64, 'b'),
-       .sha256_previous = std::string(64, '0')},
-      {.type = "xz"},
-      {.type = "zucc",
-       .sha256_out = std::string(64, 'c'),
-       .sha256_previous = std::string(64, '0')},
-      {.type = "crx3", .sha256_in = crx_hash},
-      {.type = "run", .path = "action"},
+  return {
+      .pipeline_id = pipeline_id,
+      .operations =
+          {
+              {.type = "download",
+               .sha256_out = std::string(64, 'a'),
+               .size = 10,
+               .urls = {GURL("http://localhost/download/file.crx")}},
+              {.type = "puff",
+               .sha256_out = std::string(64, 'b'),
+               .sha256_previous = std::string(64, '0')},
+              {.type = "xz"},
+              {.type = "zucc",
+               .sha256_out = std::string(64, 'c'),
+               .sha256_previous = std::string(64, '0')},
+              {.type = "crx3", .sha256_in = crx_hash},
+              {.type = "run", .path = "action"},
+          },
   };
-  return pipeline;
 }
 
 class FileServingDownloader : public CrxDownloader {
@@ -509,19 +510,21 @@ class PipelineTest : public testing::Test {
 
   CancelCallback StartPipeline(
       base::OnceCallback<void(const CategorizedError&)> done_callback) {
-    ProtocolParser::Pipeline pipeline_def;
-    pipeline_def.pipeline_id = "p1";
-    pipeline_def.operations = {
-        {.type = "run", .path = "action"},
-        {.type = "download",
-         .sha256_out = std::string(64, 'a'),
-         .size = 10,
-         .urls = {GURL("http://localhost/download/file.crx")}},
-        {.type = "crx3", .sha256_in = std::string(64, 'a')},
+    const ProtocolParser::App app = {
+        .status = "ok",
+        .pipelines = {{
+            .pipeline_id = "p1",
+            .operations =
+                {
+                    {.type = "run", .path = "action"},
+                    {.type = "download",
+                     .sha256_out = std::string(64, 'a'),
+                     .size = 10,
+                     .urls = {GURL("http://localhost/download/file.crx")}},
+                    {.type = "crx3", .sha256_in = std::string(64, 'a')},
+                },
+        }},
     };
-    ProtocolParser::App app;
-    app.status = "ok";
-    app.pipelines = {std::move(pipeline_def)};
 
     auto start_callback = BuildPipeline(
         config_, base::MakeRefCounted<CrxCache>(std::nullopt), app,
@@ -558,9 +561,8 @@ class PipelineTest : public testing::Test {
       scoped_refptr<CrxCache> cache,
       scoped_refptr<TestInstaller> installer,
       std::vector<ProtocolParser::Pipeline> pipelines) {
-    ProtocolParser::App app;
-    app.status = "ok";
-    app.pipelines = std::move(pipelines);
+    const ProtocolParser::App app = {.status = "ok",
+                                     .pipelines = std::move(pipelines)};
 
     base::test::TestFuture<
         base::expected<PipelineStartCallback, CategorizedError>>
@@ -642,10 +644,11 @@ TEST_F(PipelineTest, MakePipelineDoesNotQueryOperationFactories) {
   auto counting_config =
       base::MakeRefCounted<CountingFactoryConfigurator>(pref_.get());
 
-  ProtocolParser::App app;
-  app.status = "ok";
-  app.pipelines = {MakeAllOpsPipeline("primary", std::string(64, 'c')),
-                   MakeAllOpsPipeline("fallback", std::string(64, 'd'))};
+  const ProtocolParser::App app = {
+      .status = "ok",
+      .pipelines = {MakeAllOpsPipeline("primary", std::string(64, 'c')),
+                    MakeAllOpsPipeline("fallback", std::string(64, 'd'))},
+  };
 
   auto start_callback = BuildPipeline(
       counting_config, base::MakeRefCounted<CrxCache>(std::nullopt), app);
@@ -659,14 +662,15 @@ TEST_F(PipelineTest, UnusedFallbackPipelineDoesNotQueryOperationFactories) {
   auto counting_config =
       base::MakeRefCounted<CountingFactoryConfigurator>(pref_.get());
 
-  ProtocolParser::Pipeline primary;
-  primary.pipeline_id = "primary";
-  primary.operations = {{.type = "run", .path = "action"}};
-
-  ProtocolParser::App app;
-  app.status = "ok";
-  app.pipelines = {std::move(primary),
-                   MakeAllOpsPipeline("fallback", std::string(64, 'c'))};
+  const ProtocolParser::App app = {
+      .status = "ok",
+      .pipelines =
+          {
+              {.pipeline_id = "primary",
+               .operations = {{.type = "run", .path = "action"}}},
+              MakeAllOpsPipeline("fallback", std::string(64, 'c')),
+          },
+  };
 
   auto start_callback = BuildPipeline(
       counting_config, base::MakeRefCounted<CrxCache>(std::nullopt), app);
@@ -699,9 +703,10 @@ TEST_F(PipelineTest, CachedOperationsDoNotQueryOperationFactories) {
 
   auto counting_config =
       base::MakeRefCounted<CountingFactoryConfigurator>(pref_.get());
-  ProtocolParser::App app;
-  app.status = "ok";
-  app.pipelines = {MakeAllOpsPipeline("primary", crx_hash)};
+  const ProtocolParser::App app = {
+      .status = "ok",
+      .pipelines = {MakeAllOpsPipeline("primary", crx_hash)},
+  };
 
   auto start_callback = BuildPipeline(counting_config, crx_cache, app);
   ASSERT_TRUE(start_callback.has_value());
@@ -727,18 +732,20 @@ TEST_F(PipelineTest, RunningOperationsQueryDeferredFactories) {
       base::MakeRefCounted<FixedFileDownloaderFactory>(temp_dir_.GetPath()));
 
   auto run_with_op = [&](ProtocolParser::Operation op) {
-    ProtocolParser::Pipeline pipeline;
-    pipeline.pipeline_id = "p1";
-    pipeline.operations = {
-        {.type = "download",
-         .sha256_out = kDummyPayloadSha256,
-         .size = static_cast<int64_t>(kDummyPayload.size()),
-         .urls = {GURL("http://localhost/download/file.crx")}},
-        std::move(op),
+    const ProtocolParser::App app = {
+        .status = "ok",
+        .pipelines = {{
+            .pipeline_id = "p1",
+            .operations =
+                {
+                    {.type = "download",
+                     .sha256_out = kDummyPayloadSha256,
+                     .size = static_cast<int64_t>(kDummyPayload.size()),
+                     .urls = {GURL("http://localhost/download/file.crx")}},
+                    std::move(op),
+                },
+        }},
     };
-    ProtocolParser::App app;
-    app.status = "ok";
-    app.pipelines = {std::move(pipeline)};
 
     auto start_callback = BuildPipeline(
         counting_config, base::MakeRefCounted<CrxCache>(std::nullopt), app);
@@ -796,18 +803,22 @@ TEST_F(PipelineTest, SpaceCheckUsesConfiguredDownloadCacheRoot) {
       base::Time::Now() - kPartialDownloadTtl - base::Hours(1);
   ASSERT_TRUE(base::TouchFile(expired_partial, expired_time, expired_time));
 
-  ProtocolParser::Pipeline pipeline;
-  pipeline.pipeline_id = "p1";
-  pipeline.operations = {
-      {.type = "download",
-       .sha256_out = kDummyPayloadSha256,
-       .size = 5000,
-       .urls = {GURL("http://localhost/download/file.crx")}},
-      {.type = "crx3", .sha256_in = kDummyPayloadSha256, .size = 5000},
+  const ProtocolParser::App app = {
+      .status = "ok",
+      .pipelines = {{
+          .pipeline_id = "p1",
+          .operations =
+              {
+                  {.type = "download",
+                   .sha256_out = kDummyPayloadSha256,
+                   .size = 5000,
+                   .urls = {GURL("http://localhost/download/file.crx")}},
+                  {.type = "crx3",
+                   .sha256_in = kDummyPayloadSha256,
+                   .size = 5000},
+              },
+      }},
   };
-  ProtocolParser::App app;
-  app.status = "ok";
-  app.pipelines = {std::move(pipeline)};
 
   auto get_available_space = base::BindLambdaForTesting(
       [expired_partial](const base::FilePath&) -> int64_t {
@@ -854,34 +865,47 @@ TEST_F(PipelineTest, DiffPipelineSpaceCheckPreservesFullFallbackPartial) {
   ASSERT_TRUE(base::WriteFile(full_partial, std::string(3000, 'f')));
 
   const std::string diff_hash(64, 'b');
-  ProtocolParser::Pipeline diff_pipeline;
-  diff_pipeline.pipeline_id = "diff";
-  diff_pipeline.operations = {
-      {.type = "download",
-       .sha256_out = diff_hash,
-       .size = 1000,
-       .urls = {GURL("http://localhost/download/diff.crx")}},
-      {.type = "puff",
-       .sha256_out = kDummyPayloadSha256,
-       .sha256_previous = kDummyPayloadSha256},
-      {.type = "crx3", .sha256_in = kDummyPayloadSha256, .size = 5000},
+  const ProtocolParser::App app = {
+      .status = "ok",
+      .pipelines =
+          {
+              {
+                  .pipeline_id = "diff",
+                  .operations =
+                      {
+                          {.type = "download",
+                           .sha256_out = diff_hash,
+                           .size = 1000,
+                           .urls = {GURL(
+                               "http://localhost/download/diff.crx")}},
+                          {.type = "puff",
+                           .sha256_out = kDummyPayloadSha256,
+                           .sha256_previous = kDummyPayloadSha256},
+                          {.type = "crx3",
+                           .sha256_in = kDummyPayloadSha256,
+                           .size = 5000},
+                      },
+              },
+              {
+                  .pipeline_id = "full",
+                  .operations =
+                      {
+                          {.type = "download",
+                           .sha256_out = kDummyPayloadSha256,
+                           .size = 5000,
+                           .urls = {GURL(
+                               "http://localhost/download/full.crx")}},
+                          {.type = "crx3",
+                           .sha256_in = kDummyPayloadSha256,
+                           .size = 5000},
+                      },
+              },
+          },
   };
-  ProtocolParser::Pipeline full_pipeline;
-  full_pipeline.pipeline_id = "full";
-  full_pipeline.operations = {
-      {.type = "download",
-       .sha256_out = kDummyPayloadSha256,
-       .size = 5000,
-       .urls = {GURL("http://localhost/download/full.crx")}},
-      {.type = "crx3", .sha256_in = kDummyPayloadSha256, .size = 5000},
-  };
-  ProtocolParser::App app;
-  app.status = "ok";
-  app.pipelines = {std::move(diff_pipeline), std::move(full_pipeline)};
 
-  // Available is 9000: `diff_pipeline` needs 11000 and fails space check,
+  // Available is 9000: the "diff" pipeline needs 11000 and fails space check,
   // preserving `full_partial` (3000 bytes) even though deleting it would close
-  // the 2000-byte gap. `full_pipeline` then falls back and credits it
+  // the 2000-byte gap. The "full" pipeline then falls back and credits it
   // (10000 - 3000 = 7000 <= 9000).
   auto get_available_space = base::BindRepeating(
       [](const base::FilePath&) -> int64_t { return 9000; });
@@ -925,30 +949,43 @@ TEST_F(PipelineTest, FullFallbackSpaceCheckReclaimsFailedDiffPartial) {
   ASSERT_TRUE(base::CreateDirectory(diff_partial.DirName()));
   ASSERT_TRUE(base::WriteFile(diff_partial, std::string(3000, 'b')));
 
-  ProtocolParser::Pipeline diff_pipeline;
-  diff_pipeline.pipeline_id = "diff";
-  diff_pipeline.operations = {
-      {.type = "download",
-       .sha256_out = diff_hash,
-       .size = 4000,
-       .urls = {GURL("http://localhost/download/diff.crx")}},
-      {.type = "puff",
-       .sha256_out = kDummyPayloadSha256,
-       .sha256_previous = kDummyPayloadSha256},
-      {.type = "crx3", .sha256_in = kDummyPayloadSha256, .size = 5000},
+  const ProtocolParser::App app = {
+      .status = "ok",
+      .pipelines =
+          {
+              {
+                  .pipeline_id = "diff",
+                  .operations =
+                      {
+                          {.type = "download",
+                           .sha256_out = diff_hash,
+                           .size = 4000,
+                           .urls = {GURL(
+                               "http://localhost/download/diff.crx")}},
+                          {.type = "puff",
+                           .sha256_out = kDummyPayloadSha256,
+                           .sha256_previous = kDummyPayloadSha256},
+                          {.type = "crx3",
+                           .sha256_in = kDummyPayloadSha256,
+                           .size = 5000},
+                      },
+              },
+              {
+                  .pipeline_id = "full",
+                  .operations =
+                      {
+                          {.type = "download",
+                           .sha256_out = kDummyPayloadSha256,
+                           .size = 5000,
+                           .urls = {GURL(
+                               "http://localhost/download/full.crx")}},
+                          {.type = "crx3",
+                           .sha256_in = kDummyPayloadSha256,
+                           .size = 5000},
+                      },
+              },
+          },
   };
-  ProtocolParser::Pipeline full_pipeline;
-  full_pipeline.pipeline_id = "full";
-  full_pipeline.operations = {
-      {.type = "download",
-       .sha256_out = kDummyPayloadSha256,
-       .size = 5000,
-       .urls = {GURL("http://localhost/download/full.crx")}},
-      {.type = "crx3", .sha256_in = kDummyPayloadSha256, .size = 5000},
-  };
-  ProtocolParser::App app;
-  app.status = "ok";
-  app.pipelines = {std::move(diff_pipeline), std::move(full_pipeline)};
 
   auto get_available_space = base::BindLambdaForTesting(
       [diff_partial](const base::FilePath&) -> int64_t {
@@ -996,30 +1033,35 @@ TEST_F(PipelineTest, FallbackToFullSucceedsWhenCrx3HashMismatches) {
 
   // First pipeline produces v1 while `crx3` requires v2's hash. Fallback
   // pipeline downloads and installs v2.
-  ProtocolParser::Pipeline bad_pipeline;
-  bad_pipeline.pipeline_id = "bad";
-  bad_pipeline.operations = {
-      {.type = "download",
-       .sha256_out = kIhfoV1CrxHash,
-       .size = kIhfoV1CrxSize,
-       .urls = {bad_url}},
-      {.type = "crx3", .sha256_in = kIhfoV2CrxHash},
-  };
-  ProtocolParser::Pipeline full_pipeline;
-  full_pipeline.pipeline_id = "full";
-  full_pipeline.operations = {
-      {.type = "download",
-       .sha256_out = kIhfoV2CrxHash,
-       .size = kIhfoV2CrxSize,
-       .urls = {full_url}},
-      {.type = "crx3", .sha256_in = kIhfoV2CrxHash},
-  };
-
   auto cache = base::MakeRefCounted<CrxCache>(
       temp_dir_.GetPath().Append(FILE_PATH_LITERAL("cache")));
   auto installer = base::MakeRefCounted<TestInstaller>();
   const CategorizedError error = RunIhfoPipelines(
-      cache, installer, {std::move(bad_pipeline), std::move(full_pipeline)});
+      cache, installer,
+      {
+          {
+              .pipeline_id = "bad",
+              .operations =
+                  {
+                      {.type = "download",
+                       .sha256_out = kIhfoV1CrxHash,
+                       .size = kIhfoV1CrxSize,
+                       .urls = {bad_url}},
+                      {.type = "crx3", .sha256_in = kIhfoV2CrxHash},
+                  },
+          },
+          {
+              .pipeline_id = "full",
+              .operations =
+                  {
+                      {.type = "download",
+                       .sha256_out = kIhfoV2CrxHash,
+                       .size = kIhfoV2CrxSize,
+                       .urls = {full_url}},
+                      {.type = "crx3", .sha256_in = kIhfoV2CrxHash},
+                  },
+          },
+      });
 
   EXPECT_EQ(error.category, ErrorCategory::kNone);
   EXPECT_EQ(installer->install_count(), 1);
@@ -1051,31 +1093,36 @@ TEST_F(PipelineTest, FallbackToFullSucceedsWhenXzCrx3HashMismatches) {
 
   // First pipeline downloads an `xz` payload whose decoded CRX is v1 while
   // `crx3` requires v2's hash. Fallback pipeline downloads and installs v2.
-  ProtocolParser::Pipeline xz_pipeline;
-  xz_pipeline.pipeline_id = "xz";
-  xz_pipeline.operations = {
-      {.type = "download",
-       .sha256_out = kIhfoV1CrxHash,
-       .size = kIhfoV1CrxSize,
-       .urls = {xz_url}},
-      {.type = "xz"},
-      {.type = "crx3", .sha256_in = kIhfoV2CrxHash},
-  };
-  ProtocolParser::Pipeline full_pipeline;
-  full_pipeline.pipeline_id = "full";
-  full_pipeline.operations = {
-      {.type = "download",
-       .sha256_out = kIhfoV2CrxHash,
-       .size = kIhfoV2CrxSize,
-       .urls = {full_url}},
-      {.type = "crx3", .sha256_in = kIhfoV2CrxHash},
-  };
-
   auto cache = base::MakeRefCounted<CrxCache>(
       temp_dir_.GetPath().Append(FILE_PATH_LITERAL("cache")));
   auto installer = base::MakeRefCounted<TestInstaller>();
   const CategorizedError error = RunIhfoPipelines(
-      cache, installer, {std::move(xz_pipeline), std::move(full_pipeline)});
+      cache, installer,
+      {
+          {
+              .pipeline_id = "xz",
+              .operations =
+                  {
+                      {.type = "download",
+                       .sha256_out = kIhfoV1CrxHash,
+                       .size = kIhfoV1CrxSize,
+                       .urls = {xz_url}},
+                      {.type = "xz"},
+                      {.type = "crx3", .sha256_in = kIhfoV2CrxHash},
+                  },
+          },
+          {
+              .pipeline_id = "full",
+              .operations =
+                  {
+                      {.type = "download",
+                       .sha256_out = kIhfoV2CrxHash,
+                       .size = kIhfoV2CrxSize,
+                       .urls = {full_url}},
+                      {.type = "crx3", .sha256_in = kIhfoV2CrxHash},
+                  },
+          },
+      });
 
   EXPECT_EQ(error.category, ErrorCategory::kNone);
   EXPECT_EQ(installer->install_count(), 1);
@@ -1142,28 +1189,33 @@ TEST_F(PipelineTest, CorruptedCachedFileEvictedAndFallsBackToFull) {
     ASSERT_TRUE(put_future.Take().has_value());
   }
 
-  ProtocolParser::Pipeline first_pipeline;
-  first_pipeline.pipeline_id = "first";
-  first_pipeline.operations = {
-      {.type = "download",
-       .sha256_out = kIhfoV2CrxHash,
-       .size = kIhfoV2CrxSize,
-       .urls = {first_url}},
-      {.type = "crx3", .sha256_in = kIhfoV2CrxHash},
-  };
-  ProtocolParser::Pipeline full_pipeline;
-  full_pipeline.pipeline_id = "full";
-  full_pipeline.operations = {
-      {.type = "download",
-       .sha256_out = kIhfoV2CrxHash,
-       .size = kIhfoV2CrxSize,
-       .urls = {full_url}},
-      {.type = "crx3", .sha256_in = kIhfoV2CrxHash},
-  };
-
   auto installer = base::MakeRefCounted<TestInstaller>();
   const CategorizedError error = RunIhfoPipelines(
-      cache, installer, {std::move(first_pipeline), std::move(full_pipeline)});
+      cache, installer,
+      {
+          {
+              .pipeline_id = "first",
+              .operations =
+                  {
+                      {.type = "download",
+                       .sha256_out = kIhfoV2CrxHash,
+                       .size = kIhfoV2CrxSize,
+                       .urls = {first_url}},
+                      {.type = "crx3", .sha256_in = kIhfoV2CrxHash},
+                  },
+          },
+          {
+              .pipeline_id = "full",
+              .operations =
+                  {
+                      {.type = "download",
+                       .sha256_out = kIhfoV2CrxHash,
+                       .size = kIhfoV2CrxSize,
+                       .urls = {full_url}},
+                      {.type = "crx3", .sha256_in = kIhfoV2CrxHash},
+                  },
+          },
+      });
 
   EXPECT_EQ(error.category, ErrorCategory::kNone);
   EXPECT_EQ(installer->install_count(), 1);
@@ -1189,18 +1241,20 @@ TEST_F(PipelineTest, ForwardsAllowUpdatesOnMeteredConnection) {
               recorded_allow_metered = allow;
             })));
 
-    ProtocolParser::Pipeline pipeline;
-    pipeline.pipeline_id = "p1";
-    pipeline.operations = {
-        {.type = "download",
-         .sha256_out = kDummyPayloadSha256,
-         .size = 10,
-         .urls = {GURL("http://localhost/download/file.crx")}},
-        {.type = "crx3", .sha256_in = kDummyPayloadSha256},
+    const ProtocolParser::App app = {
+        .status = "ok",
+        .pipelines = {{
+            .pipeline_id = "p1",
+            .operations =
+                {
+                    {.type = "download",
+                     .sha256_out = kDummyPayloadSha256,
+                     .size = 10,
+                     .urls = {GURL("http://localhost/download/file.crx")}},
+                    {.type = "crx3", .sha256_in = kDummyPayloadSha256},
+                },
+        }},
     };
-    ProtocolParser::App app;
-    app.status = "ok";
-    app.pipelines = {std::move(pipeline)};
 
     auto start_callback =
         BuildPipeline(config_, base::MakeRefCounted<CrxCache>(std::nullopt),
@@ -1228,27 +1282,34 @@ TEST_F(PipelineTest, DownloaderInitiatedCancelSkipsFallback) {
             downloaded_urls_.push_back(url);
           })));
 
-  ProtocolParser::Pipeline first_pipeline;
-  first_pipeline.pipeline_id = "delta";
-  first_pipeline.operations = {
-      {.type = "download",
-       .sha256_out = kDummyPayloadSha256,
-       .size = 10,
-       .urls = {first_url}},
-      {.type = "crx3", .sha256_in = kDummyPayloadSha256},
+  const ProtocolParser::App app = {
+      .status = "ok",
+      .pipelines =
+          {
+              {
+                  .pipeline_id = "delta",
+                  .operations =
+                      {
+                          {.type = "download",
+                           .sha256_out = kDummyPayloadSha256,
+                           .size = 10,
+                           .urls = {first_url}},
+                          {.type = "crx3", .sha256_in = kDummyPayloadSha256},
+                      },
+              },
+              {
+                  .pipeline_id = "full",
+                  .operations =
+                      {
+                          {.type = "download",
+                           .sha256_out = kDummyPayloadSha256,
+                           .size = 10,
+                           .urls = {fallback_url}},
+                          {.type = "crx3", .sha256_in = kDummyPayloadSha256},
+                      },
+              },
+          },
   };
-  ProtocolParser::Pipeline fallback_pipeline;
-  fallback_pipeline.pipeline_id = "full";
-  fallback_pipeline.operations = {
-      {.type = "download",
-       .sha256_out = kDummyPayloadSha256,
-       .size = 10,
-       .urls = {fallback_url}},
-      {.type = "crx3", .sha256_in = kDummyPayloadSha256},
-  };
-  ProtocolParser::App app;
-  app.status = "ok";
-  app.pipelines = {std::move(first_pipeline), std::move(fallback_pipeline)};
 
   auto start_callback = BuildPipeline(
       config_, base::MakeRefCounted<CrxCache>(std::nullopt), app,
@@ -1281,27 +1342,34 @@ TEST_F(PipelineTest,
           base::BindLambdaForTesting(
               [this](const GURL& url) { downloaded_urls_.push_back(url); })));
 
-  ProtocolParser::Pipeline delta_pipeline;
-  delta_pipeline.pipeline_id = "delta";
-  delta_pipeline.operations = {
-      {.type = "download",
-       .sha256_out = kDummyPayloadSha256,
-       .size = 10,
-       .urls = {delta_url}},
-      {.type = "crx3", .sha256_in = kDummyPayloadSha256},
+  const ProtocolParser::App app = {
+      .status = "ok",
+      .pipelines =
+          {
+              {
+                  .pipeline_id = "delta",
+                  .operations =
+                      {
+                          {.type = "download",
+                           .sha256_out = kDummyPayloadSha256,
+                           .size = 10,
+                           .urls = {delta_url}},
+                          {.type = "crx3", .sha256_in = kDummyPayloadSha256},
+                      },
+              },
+              {
+                  .pipeline_id = "full",
+                  .operations =
+                      {
+                          {.type = "download",
+                           .sha256_out = kDummyPayloadSha256,
+                           .size = 10,
+                           .urls = {full_url}},
+                          {.type = "crx3", .sha256_in = kDummyPayloadSha256},
+                      },
+              },
+          },
   };
-  ProtocolParser::Pipeline full_pipeline;
-  full_pipeline.pipeline_id = "full";
-  full_pipeline.operations = {
-      {.type = "download",
-       .sha256_out = kDummyPayloadSha256,
-       .size = 10,
-       .urls = {full_url}},
-      {.type = "crx3", .sha256_in = kDummyPayloadSha256},
-  };
-  ProtocolParser::App app;
-  app.status = "ok";
-  app.pipelines = {std::move(delta_pipeline), std::move(full_pipeline)};
 
   std::atomic<int> space_check_calls = 0;
   base::RunLoop space_check_started_loop;
@@ -1366,30 +1434,37 @@ TEST_F(PipelineTest,
           base::BindLambdaForTesting(
               [this](const GURL& url) { downloaded_urls_.push_back(url); })));
 
-  ProtocolParser::Pipeline delta_pipeline;
-  delta_pipeline.pipeline_id = "delta";
-  delta_pipeline.operations = {
-      {.type = "download",
-       .sha256_out = kIhfoV1CrxHash,
-       .size = kIhfoV1CrxSize,
-       .urls = {delta_url}},
-      {.type = "puff",
-       .sha256_out = kIhfoV2CrxHash,
-       .sha256_previous = kIhfoV1CrxHash},
-      {.type = "crx3", .sha256_in = kIhfoV2CrxHash},
+  const ProtocolParser::App app = {
+      .status = "ok",
+      .pipelines =
+          {
+              {
+                  .pipeline_id = "delta",
+                  .operations =
+                      {
+                          {.type = "download",
+                           .sha256_out = kIhfoV1CrxHash,
+                           .size = kIhfoV1CrxSize,
+                           .urls = {delta_url}},
+                          {.type = "puff",
+                           .sha256_out = kIhfoV2CrxHash,
+                           .sha256_previous = kIhfoV1CrxHash},
+                          {.type = "crx3", .sha256_in = kIhfoV2CrxHash},
+                      },
+              },
+              {
+                  .pipeline_id = "full",
+                  .operations =
+                      {
+                          {.type = "download",
+                           .sha256_out = kIhfoV2CrxHash,
+                           .size = kIhfoV2CrxSize,
+                           .urls = {full_url}},
+                          {.type = "crx3", .sha256_in = kIhfoV2CrxHash},
+                      },
+              },
+          },
   };
-  ProtocolParser::Pipeline full_pipeline;
-  full_pipeline.pipeline_id = "full";
-  full_pipeline.operations = {
-      {.type = "download",
-       .sha256_out = kIhfoV2CrxHash,
-       .size = kIhfoV2CrxSize,
-       .urls = {full_url}},
-      {.type = "crx3", .sha256_in = kIhfoV2CrxHash},
-  };
-  ProtocolParser::App app;
-  app.status = "ok";
-  app.pipelines = {std::move(delta_pipeline), std::move(full_pipeline)};
 
   base::test::TestFuture<
       base::expected<PipelineStartCallback, CategorizedError>>

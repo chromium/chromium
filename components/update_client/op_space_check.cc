@@ -164,7 +164,9 @@ void ClassifyAppPartialEntry(
       }
     } else if (!protected_hashes.contains(entry_name) && info.size > 0) {
       summary.other_fresh_entries.push_back(
-          {entry, info.size, info.last_modified});
+          {.path = entry,
+           .bytes = info.size,
+           .last_modified = info.last_modified});
       summary.other_fresh_bytes =
           base::ClampAdd(summary.other_fresh_bytes, info.size);
     }
@@ -286,8 +288,11 @@ std::optional<ReclaimContext> ResolveReclaimContext(
       !base::DirectoryExists(app_dir)) {
     return std::nullopt;
   }
-  return ReclaimContext{partial_root, app_dir, cache_available_bytes,
-                        are_same_volume.Run(temp_dir, partial_root)};
+  return ReclaimContext{
+      .partial_root = partial_root,
+      .app_dir = app_dir,
+      .cache_available_bytes = cache_available_bytes,
+      .same_volume = are_same_volume.Run(temp_dir, partial_root)};
 }
 
 // Deletes oldest unprotected other-hash entries when doing so can cover the
@@ -307,8 +312,8 @@ SpaceCheckResult ReclaimOtherHashEntries(
   // directories are on the same volume.
   const bool temp_short = available_bytes < effective_required_bytes;
   if (temp_short && !same_volume.value_or(false)) {
-    return {std::min(available_bytes, cache_available_bytes),
-            effective_required_bytes};
+    return {.available_bytes = std::min(available_bytes, cache_available_bytes),
+            .required_bytes = effective_required_bytes};
   }
   const int64_t remaining_gap =
       effective_required_bytes -
@@ -327,14 +332,16 @@ SpaceCheckResult ReclaimOtherHashEntries(
       std::optional<std::pair<int64_t, int64_t>> post = DeleteAndRemeasure(
           entries_to_delete, get_available_space, temp_dir, partial_root);
       if (!post) {
-        return {-1, effective_required_bytes};
+        return {.available_bytes = -1,
+                .required_bytes = effective_required_bytes};
       }
       const auto [post_temp, post_cache] = *post;
-      return {std::min(post_temp, post_cache), effective_required_bytes};
+      return {.available_bytes = std::min(post_temp, post_cache),
+              .required_bytes = effective_required_bytes};
     }
   }
-  return {std::min(available_bytes, cache_available_bytes),
-          effective_required_bytes};
+  return {.available_bytes = std::min(available_bytes, cache_available_bytes),
+          .required_bytes = effective_required_bytes};
 }
 
 // Deletes expired or invalid entries for `id` first, then falls back to
@@ -361,12 +368,14 @@ SpaceCheckResult ReclaimAppPartialSpace(
         DeleteAndRemeasure(summary.expired_or_invalid_entries,
                            get_available_space, temp_dir, context.partial_root);
     if (!post) {
-      return {-1, effective_required_bytes};
+      return {.available_bytes = -1,
+              .required_bytes = effective_required_bytes};
     }
     const auto [post_temp, post_cache] = *post;
     if (post_temp >= effective_required_bytes &&
         post_cache >= effective_required_bytes) {
-      return {std::min(post_temp, post_cache), effective_required_bytes};
+      return {.available_bytes = std::min(post_temp, post_cache),
+              .required_bytes = effective_required_bytes};
     }
     if (post_cache > cache_available_bytes && post_temp <= available_bytes) {
       same_volume = false;
@@ -398,7 +407,7 @@ SpaceCheckResult CheckAndReclaimDiskSpace(
     const std::string& id) {
   std::optional<base::FilePath> temp_dir = GetTempDirectory();
   if (!temp_dir) {
-    return {0, required_bytes};
+    return {.available_bytes = 0, .required_bytes = required_bytes};
   }
   const int64_t available_bytes = get_available_space.Run(*temp_dir);
   // TODO(crbug.com/584520346): Check and reclaim on `download_cache_root` when
@@ -406,14 +415,16 @@ SpaceCheckResult CheckAndReclaimDiskSpace(
   // while `temp_dir` has enough space.
   if (available_bytes < 0 || available_bytes >= required_bytes ||
       !download_cache_root || download_cache_root->empty() || id.empty()) {
-    return {available_bytes, required_bytes};
+    return {.available_bytes = available_bytes,
+            .required_bytes = required_bytes};
   }
 
   const std::optional<ReclaimContext> context =
       ResolveReclaimContext(get_available_space, are_same_volume, *temp_dir,
                             *download_cache_root, id);
   if (!context) {
-    return {available_bytes, required_bytes};
+    return {.available_bytes = available_bytes,
+            .required_bytes = required_bytes};
   }
 
   const base::flat_set<base::FilePath::StringType> protected_hashes =
@@ -427,7 +438,8 @@ SpaceCheckResult CheckAndReclaimDiskSpace(
   // Deleting cache entries can't help if the cache volume already has room:
   // either both volumes fit, or the temp volume is short on its own.
   if (context->cache_available_bytes >= effective_required_bytes) {
-    return {available_bytes, effective_required_bytes};
+    return {.available_bytes = available_bytes,
+            .required_bytes = effective_required_bytes};
   }
 
   return ReclaimAppPartialSpace(get_available_space, *temp_dir, *context, id,

@@ -684,20 +684,21 @@ TEST(DeliveryOptimizationDownloaderHelpersTest, GetHttpStatusFromHresult) {
 
 TEST(DeliveryOptimizationDownloaderHelpersTest, GetDownloadError) {
   using Downloader = DeliveryOptimizationDownloader;
-  DO_DOWNLOAD_STATUS status = {};
-  EXPECT_EQ(Downloader::GetDownloadError(status), S_OK);
-
-  status.ExtendedError = HTTP_E_STATUS_SERVER_ERROR;
-  EXPECT_EQ(Downloader::GetDownloadError(status), HTTP_E_STATUS_SERVER_ERROR);
+  EXPECT_EQ(Downloader::GetDownloadError({}), S_OK);
+  EXPECT_EQ(Downloader::GetDownloadError(
+                {.ExtendedError = HTTP_E_STATUS_SERVER_ERROR}),
+            HTTP_E_STATUS_SERVER_ERROR);
 
   // |Error| takes precedence over |ExtendedError|.
-  status.Error = E_ABORT;
-  EXPECT_EQ(Downloader::GetDownloadError(status), E_ABORT);
+  EXPECT_EQ(
+      Downloader::GetDownloadError(
+          {.Error = E_ABORT, .ExtendedError = HTTP_E_STATUS_SERVER_ERROR}),
+      E_ABORT);
 
   // Success codes are not errors.
-  status.Error = S_FALSE;
-  status.ExtendedError = S_FALSE;
-  EXPECT_EQ(Downloader::GetDownloadError(status), S_OK);
+  EXPECT_EQ(Downloader::GetDownloadError(
+                {.Error = S_FALSE, .ExtendedError = S_FALSE}),
+            S_OK);
 }
 
 TEST(DeliveryOptimizationDownloaderHelpersTest, GetDownloadByteCount) {
@@ -706,21 +707,20 @@ TEST(DeliveryOptimizationDownloaderHelpersTest, GetDownloadByteCount) {
   int64_t total_bytes = 0;
 
   // A total of zero means the size is not known yet.
-  DO_DOWNLOAD_STATUS status = {};
-  Downloader::GetDownloadByteCount(status, &downloaded_bytes, &total_bytes);
+  Downloader::GetDownloadByteCount({}, &downloaded_bytes, &total_bytes);
   EXPECT_EQ(downloaded_bytes, 0);
   EXPECT_EQ(total_bytes, -1);
 
-  status.BytesTransferred = 10;
-  status.BytesTotal = 100;
-  Downloader::GetDownloadByteCount(status, &downloaded_bytes, &total_bytes);
+  Downloader::GetDownloadByteCount({.BytesTotal = 100, .BytesTransferred = 10},
+                                   &downloaded_bytes, &total_bytes);
   EXPECT_EQ(downloaded_bytes, 10);
   EXPECT_EQ(total_bytes, 100);
 
   // Values which do not fit in an int64_t are reported as unknown.
-  status.BytesTransferred = std::numeric_limits<uint64_t>::max();
-  status.BytesTotal = std::numeric_limits<uint64_t>::max();
-  Downloader::GetDownloadByteCount(status, &downloaded_bytes, &total_bytes);
+  Downloader::GetDownloadByteCount(
+      {.BytesTotal = std::numeric_limits<uint64_t>::max(),
+       .BytesTransferred = std::numeric_limits<uint64_t>::max()},
+      &downloaded_bytes, &total_bytes);
   EXPECT_EQ(downloaded_bytes, -1);
   EXPECT_EQ(total_bytes, -1);
 }

@@ -219,9 +219,9 @@ NetworkFetcher::ResumableDownloadResult ResumableFileWriter::FlushAndClose(
     if (!delete_empty && error_outcome_.net_error == net::OK &&
         !file_.Flush()) {
       const int net_err = FileErrorToNetError(base::File::GetLastFileError());
-      error_outcome_.net_error = net_err;
-      error_outcome_.invalidate_partial_file = true;
-      error_outcome_.is_disk_full = net_err == net::ERR_FILE_NO_SPACE;
+      error_outcome_ = {.net_error = net_err,
+                        .invalidate_partial_file = true,
+                        .is_disk_full = net_err == net::ERR_FILE_NO_SPACE};
     }
     file_.Close();
   }

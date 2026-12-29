@@ -14,6 +14,7 @@
 
 #include "base/check_op.h"
 #include "base/containers/flat_map.h"
+#include "base/containers/queue.h"
 #include "base/files/file_path.h"
 #include "base/files/file_util.h"
 #include "base/functional/bind.h"
@@ -74,7 +75,8 @@ bool URLLoaderPostInterceptor::ExpectRequest(
     net::HttpStatusCode response_code,
     const base::flat_map<std::string, std::string>& extra_headers) {
   expectations_.emplace(std::move(request_matcher),
-                        ExpectationResponse(response_code, "", extra_headers));
+                        ExpectationResponse{.response_code = response_code,
+                                            .extra_headers = extra_headers});
   return true;
 }
 
@@ -88,7 +90,8 @@ bool URLLoaderPostInterceptor::ExpectRequest(
   }
   expectations_.emplace(
       std::move(request_matcher),
-      ExpectationResponse(net::HTTP_OK, response, extra_headers));
+      ExpectationResponse{.response_body = std::move(response),
+                          .extra_headers = extra_headers});
   return true;
 }
 
@@ -274,21 +277,6 @@ URLLoaderPostInterceptor::RequestHandler(
 
   return nullptr;
 }
-
-URLLoaderPostInterceptor::ExpectationResponse::ExpectationResponse(
-    net::HttpStatusCode code,
-    const std::string& body,
-    const base::flat_map<std::string, std::string>& extra_headers)
-    : response_code(code), response_body(body), extra_headers(extra_headers) {}
-
-URLLoaderPostInterceptor::ExpectationResponse::ExpectationResponse(
-    const ExpectationResponse&) = default;
-
-URLLoaderPostInterceptor::ExpectationResponse&
-URLLoaderPostInterceptor::ExpectationResponse::operator=(
-    const ExpectationResponse&) = default;
-
-URLLoaderPostInterceptor::ExpectationResponse::~ExpectationResponse() = default;
 
 bool PartialMatch::Match(const std::string& actual) const {
   return actual.find(expected_) != std::string::npos;

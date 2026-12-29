@@ -591,8 +591,8 @@ class MockPingManagerImpl : public PingManager {
     ErrorCategory error_category = ErrorCategory::kNone;
     int error_code = 0;
     int extra_code1 = 0;
-    int event_type;
-    int event_result;
+    int event_type = 0;
+    int event_result = 0;
     std::string pipeline_id;
   };
 
@@ -629,38 +629,25 @@ void MockPingManagerImpl::SendPing(const std::string& session_id,
                                    std::vector<base::DictValue> events,
                                    base::OnceClosure callback) {
   auto event_to_ping_data = [&](const base::DictValue& event) {
-    PingData ping_data;
-    ping_data.id = component.app_id;
-    int event_type = event.FindInt("eventtype").value_or(0);
     const std::string* previous_version = event.FindString("previousversion");
-    if (previous_version) {
-      ping_data.previous_version = base::Version(*previous_version);
-    }
-    ping_data.event_result = event.FindInt("eventresult").value_or(0);
     const std::string* next_version = event.FindString("nextversion");
-    if (next_version) {
-      ping_data.next_version = base::Version(*next_version);
-    }
-    std::optional<int> error_category = event.FindInt("errorcat");
-    if (error_category) {
-      ping_data.error_category = static_cast<ErrorCategory>(*error_category);
-    }
-    std::optional<int> error_code = event.FindInt("errorcode");
-    if (error_code) {
-      ping_data.error_code = *error_code;
-    }
-    std::optional<int> extra_code1 = event.FindInt("extracode1");
-    if (extra_code1) {
-      ping_data.extra_code1 = *extra_code1;
-    }
+    const std::optional<int> error_category = event.FindInt("errorcat");
     const std::string* pipeline_id = event.FindString("pipeline_id");
-    if (pipeline_id) {
-      ping_data.pipeline_id = *pipeline_id;
-    }
-    if (event_type != 0) {
-      ping_data.event_type = event_type;
-    }
-    return ping_data;
+    return PingData{
+        .id = component.app_id,
+        .previous_version = previous_version ? base::Version(*previous_version)
+                                             : base::Version(),
+        .next_version =
+            next_version ? base::Version(*next_version) : base::Version(),
+        .error_category = error_category
+                              ? static_cast<ErrorCategory>(*error_category)
+                              : ErrorCategory::kNone,
+        .error_code = event.FindInt("errorcode").value_or(0),
+        .extra_code1 = event.FindInt("extracode1").value_or(0),
+        .event_type = event.FindInt("eventtype").value_or(0),
+        .event_result = event.FindInt("eventresult").value_or(0),
+        .pipeline_id = pipeline_id ? *pipeline_id : std::string(),
+    };
   };
 
   ping_data_ = base::ToVector(events, event_to_ping_data);
@@ -3285,7 +3272,7 @@ class CallbackUpdateChecker : public UpdateChecker {
     const std::vector<std::string>& ids =
         context->components_to_check_for_updates;
     ASSERT_FALSE(ids.empty());
-    records_->push_back({ids, context->is_foreground});
+    records_->push_back({.ids = ids, .is_foreground = context->is_foreground});
     if (on_check_ && on_check_.Run(records_->back(), update_check_callback)) {
       return;
     }

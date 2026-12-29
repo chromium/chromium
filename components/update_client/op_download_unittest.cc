@@ -161,7 +161,7 @@ class OpDownloadTest : public testing::Test {
       base::expected<std::string, int> result,
       const CrxDownloader::DownloadMetrics& metrics,
       bool expected_allow_updates_on_metered_connection = true) {
-    return MakeConfigurator({{result, metrics}},
+    return MakeConfigurator({{.result = std::move(result), .metrics = metrics}},
                             expected_allow_updates_on_metered_connection);
   }
 

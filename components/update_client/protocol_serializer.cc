@@ -5,7 +5,9 @@
 #include "components/update_client/protocol_serializer.h"
 
 #include <stddef.h>
+#include <stdint.h>
 
+#include <map>
 #include <optional>
 #include <string>
 #include <utility>
@@ -16,6 +18,7 @@
 #include "base/containers/flat_map.h"
 #include "base/containers/span.h"
 #include "base/containers/to_vector.h"
+#include "base/numerics/safe_conversions.h"
 #include "base/strings/strcat.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/string_util.h"
@@ -44,9 +47,25 @@ namespace update_client {
 namespace {
 
 // Returns the amount of physical memory in GB, rounded to the nearest GB.
-int GetPhysicalMemoryGB() {
-  return base::ClampRound(
-      base::SysInfo::AmountOfTotalPhysicalMemory().InGiBF());
+uint32_t GetPhysicalMemoryGB() {
+  return base::saturated_cast<uint32_t>(
+      base::ClampRound(base::SysInfo::AmountOfTotalPhysicalMemory().InGiBF()));
+}
+
+protocol_request::HW MakeProtocolHW() {
+#if defined(ARCH_CPU_X86_FAMILY)
+  const base::CPU cpu;
+  return {.physmemory = GetPhysicalMemoryGB(),
+          .sse = cpu.has_sse(),
+          .sse2 = cpu.has_sse2(),
+          .sse3 = cpu.has_sse3(),
+          .sse41 = cpu.has_sse41(),
+          .sse42 = cpu.has_sse42(),
+          .ssse3 = cpu.has_ssse3(),
+          .avx = cpu.has_avx()};
+#else
+  return {.physmemory = GetPhysicalMemoryGB()};
+#endif
 }
 
 std::string GetOSVersion() {
@@ -132,9 +151,13 @@ protocol_request::Request MakeProtocolRequest(
       .prodchannel = channel,
       .operating_system = std::string(UpdateQueryParams::GetOS()),
       .arch = std::string(UpdateQueryParams::GetArch()),
+#if BUILDFLAG(IS_WIN)
+      .is_wow64 = base::win::OSInfo::GetInstance()->IsWowX86OnAMD64(),
+#endif
       .dlpref = download_preference,
       .domain_joined = domain_joined,
       .additional_attributes = additional_attributes,
+      .hw = MakeProtocolHW(),
       // OS version and platform information.
       .os = {.platform = os_long_name,
              .version = GetOSVersion(),
@@ -142,25 +165,6 @@ protocol_request::Request MakeProtocolRequest(
              .arch = GetArchitecture(),
              .device_form_factor = device_form_factor},
       .apps = std::move(apps)};
-
-#if BUILDFLAG(IS_WIN)
-  if (base::win::OSInfo::GetInstance()->IsWowX86OnAMD64()) {
-    request.is_wow64 = true;
-  }
-#endif
-
-  // HW platform information.
-  request.hw.physmemory = GetPhysicalMemoryGB();
-#if defined(ARCH_CPU_X86_FAMILY)
-  base::CPU cpu;
-  request.hw.sse = cpu.has_sse();
-  request.hw.sse2 = cpu.has_sse2();
-  request.hw.sse3 = cpu.has_sse3();
-  request.hw.ssse3 = cpu.has_ssse3();
-  request.hw.sse41 = cpu.has_sse41();
-  request.hw.sse42 = cpu.has_sse42();
-  request.hw.avx = cpu.has_avx();
-#endif
 
   if (!updater_state_attributes.empty()) {
     request.updater = std::make_optional<protocol_request::Updater>();

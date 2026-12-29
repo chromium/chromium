@@ -116,8 +116,9 @@ class InstallOperationTest : public testing::Test {
         /*progress_callback=*/base::DoNothing(),
         installer_result_future.GetCallback<const CrxInstaller::Result&>(),
         crx_file, op_future.GetCallback());
-    return {op_future.Take(), installer_result_future.Take(),
-            installer_->install_count()};
+    return {.op_result = op_future.Take(),
+            .installer_result = installer_result_future.Take(),
+            .install_count = installer_->install_count()};
   }
 
   // `temp_dir_` must outlive `env_` so ThreadPool cache teardown finishes

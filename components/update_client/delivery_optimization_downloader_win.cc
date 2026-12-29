@@ -37,6 +37,7 @@
 #include "base/functional/callback.h"
 #include "base/location.h"
 #include "base/logging.h"
+#include "base/memory/ptr_util.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/no_destructor.h"
@@ -666,10 +667,10 @@ DeliveryOptimizationDownloader::~DeliveryOptimizationDownloader() {
     // them via `DeleteSoon()` if the thread pool has already shut down) rather
     // than calling `IUnknown::Release()` on a non-MTA thread or after COM
     // teardown.
-    auto com_objects = std::make_unique<ComObjects>();
-    com_objects->do_manager = std::move(do_manager_);
-    com_objects->download = std::move(download_);
-    com_task_runner_->DeleteSoon(FROM_HERE, std::move(com_objects));
+    com_task_runner_->DeleteSoon(
+        FROM_HERE,
+        base::WrapUnique(new ComObjects{.do_manager = std::move(do_manager_),
+                                        .download = std::move(download_)}));
   }
 }
 

@@ -34,6 +34,7 @@
 #include "base/functional/function_ref.h"
 #include "base/location.h"
 #include "base/logging.h"
+#include "base/memory/ptr_util.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/path_service.h"
 #include "base/sequence_checker.h"
@@ -494,10 +495,10 @@ BackgroundDownloader::~BackgroundDownloader() {
   DETACH_FROM_SEQUENCE(com_sequence_checker_);
   if (job_ || bits_manager_) {
     // Release COM proxies on `com_task_runner_` (or leak at shutdown).
-    auto com_objects = std::make_unique<BitsComObjects>();
-    com_objects->bits_manager = std::move(bits_manager_);
-    com_objects->job = std::move(job_);
-    com_task_runner_->DeleteSoon(FROM_HERE, std::move(com_objects));
+    com_task_runner_->DeleteSoon(
+        FROM_HERE,
+        base::WrapUnique(new BitsComObjects{
+            .bits_manager = std::move(bits_manager_), .job = std::move(job_)}));
   }
 }
 

@@ -132,7 +132,7 @@ class ControlledDownloader : public CrxDownloader {
   }
 
   void CancelAttempt(int attempt, CancelMode mode) {
-    cancelled_attempts_.push_back({attempt, mode});
+    cancelled_attempts_.push_back({.attempt = attempt, .mode = mode});
     if (!completes_on_cancel_) {
       return;
     }
@@ -652,7 +652,7 @@ TEST_F(CrxDownloaderTest, CancelInterruptsUrlRetry) {
 
   EXPECT_THAT(downloader->cancelled_attempts(),
               ElementsAre(ControlledDownloader::CancelledAttempt{
-                  1, CancelMode::kDeletePartialDownload}));
+                  .attempt = 1, .mode = CancelMode::kDeletePartialDownload}));
   EXPECT_EQ(1, recorder.num_completions());
   EXPECT_EQ(std::to_underlying(CrxDownloaderError::CANCELLED),
             recorder.result().error);
@@ -690,7 +690,7 @@ TEST_F(CrxDownloaderTest, CancelInterruptsSuccessor) {
   EXPECT_THAT(downloader->cancelled_attempts(), IsEmpty());
   EXPECT_THAT(successor->cancelled_attempts(),
               ElementsAre(ControlledDownloader::CancelledAttempt{
-                  0, CancelMode::kKeepPartialDownload}));
+                  .attempt = 0, .mode = CancelMode::kKeepPartialDownload}));
   EXPECT_EQ(1, recorder.num_completions());
   EXPECT_EQ(std::to_underlying(CrxDownloaderError::CANCELLED),
             recorder.result().error);
@@ -726,7 +726,7 @@ TEST_F(CrxDownloaderTest, CancelPreventsRetryAfterUninterruptibleFailure) {
   std::move(cancel).Run(CancelMode::kKeepPartialDownload);
   EXPECT_THAT(downloader->cancelled_attempts(),
               ElementsAre(ControlledDownloader::CancelledAttempt{
-                  0, CancelMode::kKeepPartialDownload}));
+                  .attempt = 0, .mode = CancelMode::kKeepPartialDownload}));
 
   downloader->FailAttempt(net::ERR_ABORTED);
   recorder.Wait();
@@ -854,7 +854,7 @@ TEST_F(CrxDownloaderTest, CancelUninterruptibleSuccessorPreventsFallback) {
   std::move(cancel).Run(CancelMode::kDeletePartialDownload);
   EXPECT_THAT(successor->cancelled_attempts(),
               ElementsAre(ControlledDownloader::CancelledAttempt{
-                  0, CancelMode::kDeletePartialDownload}));
+                  .attempt = 0, .mode = CancelMode::kDeletePartialDownload}));
 
   successor->FailAttempt(net::ERR_ABORTED);
   recorder.Wait();
