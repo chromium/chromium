@@ -449,20 +449,49 @@ BuilderT&& SetLayoutManager(std::unique_ptr<LayoutManager> layout_manager) && {
   return std::move(this->SetLayoutManager(std::move(layout_manager)));
 }
 
-VIEW_BUILDER_OVERLOAD_METHOD(SetAccessibleName, const std::u16string&)
-VIEW_BUILDER_OVERLOAD_METHOD(SetAccessibleName, View*)
-VIEW_BUILDER_OVERLOAD_METHOD(SetAccessibleName,
-                             std::u16string,
-                             ax::mojom::NameFrom)
-VIEW_BUILDER_OVERLOAD_METHOD(SetAccessibleDescription, const std::u16string&)
-VIEW_BUILDER_OVERLOAD_METHOD(SetAccessibleDescription, View*)
-VIEW_BUILDER_OVERLOAD_METHOD(SetAccessibleDescription,
-                             const std::u16string&,
-                             ax::mojom::DescriptionFrom)
-VIEW_BUILDER_OVERLOAD_METHOD(SetAccessibleRole, ax::mojom::Role)
-VIEW_BUILDER_OVERLOAD_METHOD(SetAccessibleRole,
-                             ax::mojom::Role,
-                             const std::u16string&)
+BuilderT& SetAccessibleName(std::u16string name) & {
+  ::views::internal::ViewBuilderCore::AddPropertySetter(
+      ::views::internal::MakeAccessibleNameSetter(std::move(name)));
+  return *static_cast<BuilderT*>(this);
+}
+BuilderT&& SetAccessibleName(std::u16string name) && {
+  return std::move(this->SetAccessibleName(std::move(name)));
+}
+BuilderT& SetAccessibleName(View* naming_view) & {
+  ::views::internal::ViewBuilderCore::AddPropertySetter(
+      ::views::internal::MakeAccessibleNameSetter(naming_view));
+  return *static_cast<BuilderT*>(this);
+}
+BuilderT&& SetAccessibleName(View* naming_view) && {
+  return std::move(this->SetAccessibleName(naming_view));
+}
+BuilderT& SetAccessibleName(std::u16string name,
+                            ax::mojom::NameFrom name_from) & {
+  ::views::internal::ViewBuilderCore::AddPropertySetter(
+      ::views::internal::MakeAccessibleNameSetter(std::move(name), name_from));
+  return *static_cast<BuilderT*>(this);
+}
+BuilderT&& SetAccessibleName(std::u16string name,
+                             ax::mojom::NameFrom name_from) && {
+  return std::move(this->SetAccessibleName(std::move(name), name_from));
+}
+BuilderT& SetAccessibleDescription(std::u16string description) & {
+  ::views::internal::ViewBuilderCore::AddPropertySetter(
+      ::views::internal::MakeAccessibleDescriptionSetter(
+          std::move(description)));
+  return *static_cast<BuilderT*>(this);
+}
+BuilderT&& SetAccessibleDescription(std::u16string description) && {
+  return std::move(this->SetAccessibleDescription(std::move(description)));
+}
+BuilderT& SetAccessibleRole(ax::mojom::Role role) & {
+  ::views::internal::ViewBuilderCore::AddPropertySetter(
+      ::views::internal::MakeAccessibleRoleSetter(role));
+  return *static_cast<BuilderT*>(this);
+}
+BuilderT&& SetAccessibleRole(ax::mojom::Role role) && {
+  return std::move(this->SetAccessibleRole(role));
+}
 VIEW_BUILDER_PROPERTY(std::unique_ptr<Background>, Background)
 VIEW_BUILDER_PROPERTY(std::unique_ptr<Border>, Border)
 VIEW_BUILDER_PROPERTY(gfx::Rect, BoundsRect)

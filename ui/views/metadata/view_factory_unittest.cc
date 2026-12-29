@@ -4,6 +4,7 @@
 
 #include "ui/views/metadata/view_factory.h"
 
+#include <memory>
 #include <utility>
 
 #include "base/functional/bind.h"
@@ -210,6 +211,76 @@ TEST_F(ViewFactoryTest, TestViewBuilderCustomConfigure) {
   view->GetViewAccessibility().GetAccessibleNodeData(&node_data);
   EXPECT_EQ(node_data.GetIntAttribute(ax::mojom::IntAttribute::kPosInSet), 5);
   EXPECT_EQ(node_data.GetIntAttribute(ax::mojom::IntAttribute::kSetSize), 10);
+}
+
+TEST_F(ViewFactoryTest, TestViewBuilderAccessibleName) {
+  std::unique_ptr<views::View> view =
+      views::Builder<views::View>()
+          .SetAccessibleRole(ax::mojom::Role::kButton)
+          .SetAccessibleName(u"Name")
+          .Build();
+  EXPECT_EQ(view->GetViewAccessibility().GetCachedName(), u"Name");
+
+  view = views::Builder<views::View>()
+             .SetAccessibleRole(ax::mojom::Role::kButton)
+             .SetAccessibleName(u"Name", ax::mojom::NameFrom::kContents)
+             .Build();
+  EXPECT_EQ(view->GetViewAccessibility().GetCachedName(), u"Name");
+  EXPECT_EQ(view->GetViewAccessibility().GetCachedNameFrom(),
+            ax::mojom::NameFrom::kContents);
+
+  std::unique_ptr<views::View> naming_view =
+      views::Builder<views::View>()
+          .SetAccessibleRole(ax::mojom::Role::kButton)
+          .SetAccessibleName(u"Label")
+          .Build();
+  view = views::Builder<views::View>()
+             .SetAccessibleRole(ax::mojom::Role::kButton)
+             .SetAccessibleName(naming_view.get())
+             .Build();
+  EXPECT_EQ(view->GetViewAccessibility().GetCachedName(), u"Label");
+  EXPECT_EQ(view->GetViewAccessibility().GetCachedNameFrom(),
+            ax::mojom::NameFrom::kRelatedElement);
+
+  // Setters are applied in the order they are called.
+  view = views::Builder<views::View>()
+             .SetAccessibleRole(ax::mojom::Role::kButton)
+             .SetAccessibleName(u"First")
+             .SetAccessibleName(u"Second")
+             .Build();
+  EXPECT_EQ(view->GetViewAccessibility().GetCachedName(), u"Second");
+
+  // LabelButton::SetText() also sets the accessible name, so the setter that
+  // is called last wins.
+  view = views::Builder<views::LabelButton>()
+             .SetAccessibleName(u"Custom")
+             .SetText(u"Button")
+             .Build();
+  EXPECT_EQ(view->GetViewAccessibility().GetCachedName(), u"Button");
+  view = views::Builder<views::LabelButton>()
+             .SetText(u"Button")
+             .SetAccessibleName(u"Custom")
+             .Build();
+  EXPECT_EQ(view->GetViewAccessibility().GetCachedName(), u"Custom");
+}
+
+TEST_F(ViewFactoryTest, TestViewBuilderAccessibleDescription) {
+  std::unique_ptr<views::View> view =
+      views::Builder<views::View>()
+          .SetAccessibleRole(ax::mojom::Role::kButton)
+          .SetAccessibleDescription(u"Description")
+          .Build();
+  EXPECT_EQ(view->GetViewAccessibility().GetCachedDescription(),
+            u"Description");
+}
+
+TEST_F(ViewFactoryTest, TestViewBuilderAccessibleRole) {
+  std::unique_ptr<views::View> view =
+      views::Builder<views::View>()
+          .SetAccessibleRole(ax::mojom::Role::kButton)
+          .Build();
+  EXPECT_EQ(view->GetViewAccessibility().GetCachedRole(),
+            ax::mojom::Role::kButton);
 }
 
 TEST_F(ViewFactoryTest, TestViewBuilderAddChildAtIndex) {

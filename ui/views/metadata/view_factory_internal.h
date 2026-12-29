@@ -10,6 +10,7 @@
 #include <map>
 #include <memory>
 #include <optional>
+#include <string>
 #include <tuple>
 #include <utility>
 #include <vector>
@@ -17,6 +18,7 @@
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
 #include "base/memory/raw_ptr.h"
+#include "ui/accessibility/ax_enums.mojom-forward.h"
 #include "ui/base/class_property.h"
 #include "ui/base/metadata/base_type_conversion.h"
 #include "ui/views/view.h"
@@ -146,6 +148,21 @@ class ClassMethodCaller : public PropertySetterBase {
   using Parameters = std::tuple<typename std::remove_reference<Args>::type...>;
   Parameters args_;
 };
+
+// Factories for the property setters behind `Builder<View>`'s accessibility
+// setters. They are defined out of line to keep view_accessibility.h out of
+// view_factory.h and to avoid instantiating the setters in every caller.
+VIEWS_EXPORT std::unique_ptr<PropertySetterBase> MakeAccessibleNameSetter(
+    std::u16string name);
+VIEWS_EXPORT std::unique_ptr<PropertySetterBase> MakeAccessibleNameSetter(
+    std::u16string name,
+    ax::mojom::NameFrom name_from);
+VIEWS_EXPORT std::unique_ptr<PropertySetterBase> MakeAccessibleNameSetter(
+    View* naming_view);
+VIEWS_EXPORT std::unique_ptr<PropertySetterBase>
+MakeAccessibleDescriptionSetter(std::u16string description);
+VIEWS_EXPORT std::unique_ptr<PropertySetterBase> MakeAccessibleRoleSetter(
+    ax::mojom::Role role);
 
 class VIEWS_EXPORT ViewBuilderCore {
  public:
