@@ -25,7 +25,7 @@ cargo_crate("lib") {
   cargo_pkg_name = "hmac-sha256"
   cargo_pkg_description = "SHA256 hashing, HMAC-SHA256 authentication, and HKDF-SHA256 key derivation in pure Rust, with no_std support"
   cargo_pkg_repository = "https://github.com/jedisct1/rust-hmac-sha256"
-  cargo_pkg_version = "1.1.15"
+  cargo_pkg_version = "1.1.16"
 
   allow_unsafe = true
 

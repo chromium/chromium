@@ -12,16 +12,20 @@
 [package]
 edition = "2021"
 name = "hmac-sha256"
-version = "1.1.15"
+version = "1.1.16"
 authors = ["Frank Denis <github@pureftpd.org>"]
 build = false
+include = [
+    "/src/**/*.rs",
+    "/README.md",
+    "/LICENSE",
+]
 autolib = false
 autobins = false
 autoexamples = false
 autotests = false
 autobenches = false
 description = "SHA256 hashing, HMAC-SHA256 authentication, and HKDF-SHA256 key derivation in pure Rust, with no_std support"
-homepage = "https://github.com/jedisct1/rust-hmac-sha256"
 readme = "README.md"
 keywords = [
     "sha256",
@@ -53,11 +57,6 @@ traits09 = ["digest09"]
 [lib]
 name = "hmac_sha256"
 path = "src/lib.rs"
-
-[[test]]
-name = "test_digest011"
-path = "tests/test_digest011.rs"
-required-features = ["traits011"]
 
 [dependencies.digest010]
 version = "0.10.7"
