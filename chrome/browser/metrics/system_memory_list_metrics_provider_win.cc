@@ -232,12 +232,13 @@ void SystemMemoryListMetricsProvider::ExhaustedIntervalThreadDelegate::Run() {
       }
 
       // Record the number of zero pages in SSM metadata.
-      zero_page_sample_metadata.Set(memory_list_information.ZeroPageCount);
+      zero_page_sample_metadata.Set(
+          base::saturated_cast<int64_t>(memory_list_information.ZeroPageCount));
       // Record the number of pages accessible in all "available" pages
       // (according to the Windows Research Kernel) in SSM metadata.
-      available_page_sample_metadata.Set(memory_list_information.ZeroPageCount +
-                                         memory_list_information.FreePageCount +
-                                         total_standby_pages);
+      available_page_sample_metadata.Set(base::saturated_cast<int64_t>(
+          memory_list_information.ZeroPageCount +
+          memory_list_information.FreePageCount + total_standby_pages));
 
       // Exhausted Intervals:
       // All lists:
@@ -421,11 +422,11 @@ void SystemMemoryListMetricsProvider::ExhaustedIntervalThreadDelegate::Run() {
               base::StrCat(
                   {"Memory.SystemMemoryLists.StandbyPageCountByPriority.",
                    base::NumberToString(priority_number++)}),
-              standby_page_count, 1, 500000000, 75);
+              base::saturated_cast<int>(standby_page_count), 1, 500000000, 75);
         }
         base::UmaHistogramCustomCounts(
-            "Memory.SystemMemoryLists.StandbyPageCount", total_standby_pages, 1,
-            500000000, 75);
+            "Memory.SystemMemoryLists.StandbyPageCount",
+            base::saturated_cast<int>(total_standby_pages), 1, 500000000, 75);
 
         free_list_exhausted_interval_count = 0;
         zero_list_exhausted_interval_count = 0;

@@ -8,6 +8,7 @@
 
 #include <ntstatus.h>
 
+#include <limits>
 #include <utility>
 #include <vector>
 
@@ -660,4 +661,38 @@ TEST_F(WinSystemMemoryListMetricsProviderTest,
       kPerRecordMinAvailableMemoryPercentHistogramName, 0);
   histogram_tester_.ExpectTotalCount(
       kPerRecordMaxAvailableMemoryAfterMinPercentHistogramName, 0);
+}
+
+// Regression test for https://crbug.com/592201416: verifies that large standby
+// page counts saturate instead of wrapping negative when cast to int for
+// histogram recording.
+TEST_F(WinSystemMemoryListMetricsProviderTest, SaturatedStandbyCounts) {
+  constexpr uintptr_t kOverflowIntPages =
+      static_cast<uintptr_t>(std::numeric_limits<int>::max()) + 100;
+
+  EXPECT_CALL(getter_, Get(testing::_))
+      .WillOnce([](SYSTEM_MEMORY_LIST_INFORMATION& info) -> NTSTATUS {
+        info = SYSTEM_MEMORY_LIST_INFORMATION{0};
+        info.PageCountByPriority[0] = kOverflowIntPages;
+        return STATUS_SUCCESS;
+      })
+      .WillOnce([quit_closure = run_loop_.QuitClosure()](
+                    SYSTEM_MEMORY_LIST_INFORMATION& info) -> NTSTATUS {
+        quit_closure.Run();
+        return STATUS_ACCESS_DENIED;
+      })
+      .WillRepeatedly(testing::Return(STATUS_ACCESS_DENIED));
+
+  TestSystemMemoryListMetricsProvider sampler(base::Milliseconds(100),
+                                              base::Milliseconds(50), getter_);
+  sampler.OnRecordingEnabled();
+  run_loop_.Run();
+  sampler.OnRecordingDisabled();
+
+  // Saturated to INT_MAX -> recorded in the overflow bucket (500000000), not
+  // wrapped negative into bucket 0.
+  histogram_tester_.ExpectUniqueSample(
+      base::StrCat({kStandbyListByPriorityCatString, "1"}), 500000000, 1);
+  histogram_tester_.ExpectUniqueSample(kStandbyListCountHistogramName,
+                                       500000000, 1);
 }
