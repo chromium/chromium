@@ -24,24 +24,24 @@
 
 namespace webauthn {
 
+using trusted_vault::HashedGpmPin;
+
 namespace {
 
-constexpr size_t kScryptHashSize = 32;
 constexpr size_t kScryptSaltSize = 16;
 // Matches the desktop enclave scrypt default (N=16384, r=8, p=1);
 // `VerifyGpmPinSlowly()` also accepts other valid powers of two such as
 // Android's N=4096.
 constexpr int kDefaultScryptDifficulty = 16384;
 // Matches `MakeClaimedPINSlowly()`'s 256 MiB memory cap. With r=8 and p=1,
-// each scrypt block is 1024 bytes, so 2^17 (131072) is the largest
-// power-of-two cost parameter guaranteed to fit within 256 MiB in BoringSSL's
-// `EVP_PBE_scrypt()`.
+// each scrypt block is 1024 bytes, so `HashedGpmPin::kMaxScryptDifficulty`
+// (2^17 = 131072) is the largest power-of-two cost parameter guaranteed to fit
+// within 256 MiB in BoringSSL's `EVP_PBE_scrypt()`.
 constexpr uint64_t kScryptMaxMemoryBytes = uint64_t{1} << 28;
-constexpr int kMaxScryptDifficulty = 1 << 17;
 
 }  // namespace
 
-trusted_vault::HashedGpmPin HashGpmPinSlowly(const GpmPin& pin) {
+HashedGpmPin HashGpmPinSlowly(const GpmPin& pin) {
   base::AssertLongCPUWorkAllowed();
   CHECK(!pin->empty());
   std::vector<uint8_t> salt = crypto::RandBytesAsVector(kScryptSaltSize);
@@ -52,7 +52,7 @@ trusted_vault::HashedGpmPin HashGpmPinSlowly(const GpmPin& pin) {
                                return c >= '0' && c <= '9';
                              });
 
-  std::string hash_bytes(kScryptHashSize, '\0');
+  std::string hash_bytes(HashedGpmPin::kScryptHashSize, '\0');
   crypto::kdf::Scrypt({.cost = static_cast<uint64_t>(kDefaultScryptDifficulty),
                        .block_size = 8,
                        .parallelization = 1,
@@ -64,26 +64,26 @@ trusted_vault::HashedGpmPin HashGpmPinSlowly(const GpmPin& pin) {
   crypto::ProcessBoundString bound_hash(hash_bytes);
   crypto::SecureZeroBuffer(base::as_writable_byte_span(hash_bytes));
 
-  return trusted_vault::HashedGpmPin(
-      std::move(bound_hash), std::move(salt), kDefaultScryptDifficulty,
-      is_six_digits ? trusted_vault::GpmPinForm::kSixDigits
-                    : trusted_vault::GpmPinForm::kArbitrary);
+  return HashedGpmPin(std::move(bound_hash), std::move(salt),
+                      kDefaultScryptDifficulty,
+                      is_six_digits ? trusted_vault::GpmPinForm::kSixDigits
+                                    : trusted_vault::GpmPinForm::kArbitrary);
 }
 
-GpmPinVerificationResult VerifyGpmPinSlowly(
-    const GpmPin& pin,
-    const trusted_vault::HashedGpmPin& expected) {
+GpmPinVerificationResult VerifyGpmPinSlowly(const GpmPin& pin,
+                                            const HashedGpmPin& expected) {
   base::AssertLongCPUWorkAllowed();
   CHECK(!pin->empty());
-  if (expected.scrypt_hash.size() != kScryptHashSize ||
-      expected.hash_salt.empty() || expected.hash_difficulty < 2 ||
-      expected.hash_difficulty > kMaxScryptDifficulty ||
+  if (expected.scrypt_hash.size() != HashedGpmPin::kScryptHashSize ||
+      expected.hash_salt.empty() ||
+      expected.hash_difficulty < HashedGpmPin::kMinScryptDifficulty ||
+      expected.hash_difficulty > HashedGpmPin::kMaxScryptDifficulty ||
       !std::has_single_bit(static_cast<uint64_t>(expected.hash_difficulty))) {
     return GpmPinVerificationResult::kInvalidParameters;
   }
 
   crypto::SecureString decrypted_pin = pin->secure_value();
-  std::array<uint8_t, kScryptHashSize> computed_hash;
+  std::array<uint8_t, HashedGpmPin::kScryptHashSize> computed_hash;
   crypto::kdf::Scrypt({.cost = static_cast<uint64_t>(expected.hash_difficulty),
                        .block_size = 8,
                        .parallelization = 1,
