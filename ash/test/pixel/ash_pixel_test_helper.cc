@@ -4,6 +4,8 @@
 
 #include "ash/test/pixel/ash_pixel_test_helper.h"
 
+#include <string>
+
 #include "ash/display/screen_orientation_controller_test_api.h"
 #include "ash/public/cpp/shelf_prefs.h"
 #include "ash/root_window_controller.h"

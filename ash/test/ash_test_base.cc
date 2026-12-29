@@ -290,11 +290,6 @@ std::optional<pixel_test::InitParams> AshTestBase::CreatePixelTestInitParams()
   return std::nullopt;
 }
 
-std::string AshTestBase::GenerateScreenshotName(const std::string& title) {
-  CHECK(CreatePixelTestInitParams());
-  return pixel_test_helper()->GenerateScreenshotName(title);
-}
-
 void AshTestBase::SetUpInitParams(AshTestHelper::InitParams& init_params) {}
 
 TestingPrefServiceSimple* AshTestBase::local_state() {

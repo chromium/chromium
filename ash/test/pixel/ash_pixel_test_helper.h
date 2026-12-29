@@ -5,8 +5,6 @@
 #ifndef ASH_TEST_PIXEL_ASH_PIXEL_TEST_HELPER_H_
 #define ASH_TEST_PIXEL_ASH_PIXEL_TEST_HELPER_H_
 
-#include <string>
-
 #include "ash/public/cpp/wallpaper/wallpaper_controller_observer.h"
 #include "ash/test/pixel/ash_pixel_test_init_params.h"
 #include "base/functional/callback.h"
@@ -47,18 +45,6 @@ class AshPixelTestHelper : public WallpaperControllerObserver {
   }
 
   const pixel_test::InitParams& params() const { return params_; }
-
-  // TODO(b/596132308): Deprecate once existing pixel tests migrate to uniform
-  // `TEST_P` param names via `pixel_test::ParamNameGenerator`.
-  std::string GenerateScreenshotName(const std::string& prefix) const {
-    std::string name(prefix);
-    if (params_.system_blur_enabled) {
-      name += (IsSystemBlurEnabled() ? "_with_system_blur"
-                                     : "_without_system_blur");
-    }
-
-    return name;
-  }
 
  private:
   // Applies `params_.display_spec` via `DisplayManagerTestApi::UpdateDisplay()`

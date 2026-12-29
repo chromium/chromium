@@ -88,7 +88,6 @@ TEST_F(DefaultPixelParamsTest, AppliesExpectedDefaults) {
   EXPECT_FALSE(base::i18n::IsRTL());
   EXPECT_FALSE(display::Screen::Get()->InTabletMode());
   EXPECT_EQ(ShelfAlignment::kBottom, GetPrimaryShelf()->alignment());
-  EXPECT_EQ("sample", GenerateScreenshotName("sample"));
 }
 
 class LightModePixelParamsTest : public ConfigurablePixelTestBase {
@@ -151,7 +150,6 @@ TEST_F(DisabledBlurAndRtlPixelParamsTest, AppliesNoBlurAndRtl) {
   EXPECT_TRUE(pixel_test_helper()->IsRtlEnabled());
   EXPECT_FALSE(chromeos::features::IsSystemBlurEnabled());
   EXPECT_TRUE(base::i18n::IsRTL());
-  EXPECT_EQ("sample_without_system_blur", GenerateScreenshotName("sample"));
 }
 
 class ExplicitLtrAndBlurPixelParamsTest : public ConfigurablePixelTestBase {
@@ -166,7 +164,6 @@ TEST_F(ExplicitLtrAndBlurPixelParamsTest, ExplicitFalseRtlStaysLtr) {
   EXPECT_FALSE(base::i18n::IsRTL());
   EXPECT_TRUE(pixel_test_helper()->IsSystemBlurEnabled());
   EXPECT_TRUE(chromeos::features::IsSystemBlurEnabled());
-  EXPECT_EQ("sample_with_system_blur", GenerateScreenshotName("sample"));
 }
 
 class DisplayAndShelfPixelParamsTest : public ConfigurablePixelTestBase {

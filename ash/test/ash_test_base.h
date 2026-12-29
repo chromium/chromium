@@ -257,7 +257,6 @@ class AshTestBase : public testing::Test {
   // pixel tests.
   virtual std::optional<pixel_test::InitParams> CreatePixelTestInitParams()
       const;
-  virtual std::string GenerateScreenshotName(const std::string& title);
 
   // Configures `init_params` passed to `AshTestHelper::SetUp()`.
   // Called inside `AshTestBase::SetUp()` right before `AshTestHelper` is

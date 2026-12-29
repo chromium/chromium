@@ -126,22 +126,31 @@ Therefore, the full name of the benchmark image added by the sample code is
 `DemoAshPixelDiffTest.VerifyTopLevelWidgets.check_widgets.rev_0.ash`.
 
 In a parameterized test, “/” used by the TEST_P macro is replaced by “.” since a
-backlash leads to an illegal file path. Take the following code as an example:
+slash leads to an illegal file path. Use `INSTANTIATE_ASH_PIXEL_TEST_SUITE_P`
+(or `INSTANTIATE_ASH_PIXEL_TEST_SUITE_WITH_PARAMS_P` for suites with extra
+feature parameters) so that variants are encoded in readable, index-free
+parameter names via `pixel_test::ParamNameGenerator()` rather than numeric
+indices or screenshot suffixes. Take the following code as an example:
 
 ~~~c++
-INSTANTIATE_TEST_SUITE_P(RTL, AppListViewPixelRTLTest, testing::Bool());
+using ComboboxPixelTest = AshPixelTestBase;
 
-TEST_P(AppListViewPixelRTLTest, Basics) {
+INSTANTIATE_ASH_PIXEL_TEST_SUITE_P(ComboboxPixelTest,
+                                   pixel_test::DefaultUiVariants());
+
+TEST_P(ComboboxPixelTest, DropDownMenu) {
   // … unrelated code
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
-    "bubble_launcher_basics", /*revision_number=*/0, …);
+      "combobox_dropdown_menu", /*revision_number=*/0, …));
 }
 ~~~
 
 The names of the committed screenshots are:
 
-- RTL.AppListViewPixelRTLTest.Basics.0.bubble_launcher_basics.rev_0.ash
-- RTL.AppListViewPixelRTLTest.Basics.1.bubble_launcher_basics.rev_0.ash
+- `All.ComboboxPixelTest.DropDownMenu.Dark_Blur.combobox_dropdown_menu.rev_0.ash`
+- `All.ComboboxPixelTest.DropDownMenu.Dark_NoBlur.combobox_dropdown_menu.rev_0.ash`
+- `All.ComboboxPixelTest.DropDownMenu.Light_Blur.combobox_dropdown_menu.rev_0.ash`
+- `All.ComboboxPixelTest.DropDownMenu.Light_NoBlur.combobox_dropdown_menu.rev_0.ash`
 
 ## 3. More Use Cases
 
@@ -181,10 +190,91 @@ still be previewed following the procedure in [Section 4.2][6].
 
 Read [Ash pixel test failure triage][9] for more information.
 
-### 3.2 Customize Test Setup
+### 3.2 Customize Test Setup and Multi-Variant Testing
 
-You can customize the `pixel_test::InitParams` structure. For example, you can
-create a pixel test to verify the right-to-left UI layout in the code below:
+You can customize `pixel_test::InitParams` to configure color mode
+(`color_mode`), system background blur (`system_blur_enabled`), RTL layout
+(`under_rtl`), tablet mode (`tablet_mode_enabled`), display configuration
+(`display_spec`), shelf alignment (`shelf_alignment`), and wallpaper type
+(`wallpaper_init_type`). Omitted fields keep Ash pixel-test defaults (Dark
+mode, system blur enabled, LTR, clamshell mode, 800x600@1x display, bottom
+shelf, and regular wallpaper).
+
+For multi-variant pixel tests parameterized solely by `pixel_test::InitParams`,
+alias (or subclass, if custom setup is needed) `AshPixelTestBase` and use
+`INSTANTIATE_ASH_PIXEL_TEST_SUITE_P` with `pixel_test::DefaultUiVariants()`
+(the 4-variant `{Dark, Light} x {Blur, NoBlur}` matrix) or
+`pixel_test::VariantBuilder`:
+
+~~~c++
+using MyFeaturePixelTest = AshPixelTestBase;
+
+INSTANTIATE_ASH_PIXEL_TEST_SUITE_P(
+    MyFeaturePixelTest,
+    pixel_test::VariantBuilder::DefaultUiVariants()  // 4 base variants
+        .AddVariant({.color_mode = pixel_test::ColorMode::kDark,
+                     .system_blur_enabled = true,
+                     .under_rtl = true})
+        .AddVariant({.color_mode = pixel_test::ColorMode::kDark,
+                     .system_blur_enabled = true,
+                     .display_spec = "800x600*2"})
+        .Build());
+~~~
+
+Prefer selective `AddVariant()` slices over full Cartesian expansion across many
+axes to avoid combinatorial runtime explosion. Unset optional fields emit no
+token in `ToParamName()`, so adding selective slices later does not rename
+existing baselines.
+
+If your test fixture also parameterizes on a feature-specific parameter
+(`std::tuple<pixel_test::InitParams, ExtraParam>`), alias (or subclass)
+`AshPixelTestWithParamsBase<ExtraParam>` (or
+`AshPixelTestBaseT<CustomBase, ExtraParam>` when inheriting from a custom
+`AshTestBase` subclass) and use `INSTANTIATE_ASH_PIXEL_TEST_SUITE_WITH_PARAMS_P`
+together with `pixel_test::CombineVariants(...)`. The fixture automatically
+implements `CreatePixelTestInitParams()` and exposes `GetExtraParam()`; the
+trailing callable receives the extra parameter directly and
+`pixel_test::ParamNameGenerator(...)` automatically prepends
+`pixel_test::ToParamName(init_params)`.
+
+When a suite needs multiple feature-specific axes, bundle them into a named
+`struct` and build combinations with `pixel_test::ParamBuilder<T>` for type
+safety:
+
+~~~c++
+struct MyFeatureParams {
+  bool has_icon = false;
+  bool has_settings_button = false;
+};
+
+using MyFeaturePixelTest = AshPixelTestWithParamsBase<MyFeatureParams>;
+
+INSTANTIATE_ASH_PIXEL_TEST_SUITE_WITH_PARAMS_P(
+    MyFeaturePixelTest,
+    pixel_test::CombineVariants(
+        pixel_test::VariantBuilder().WithSystemBlur().Build(),
+        pixel_test::ParamBuilder<MyFeatureParams>()
+            .WithBool(&MyFeatureParams::has_icon)
+            .WithBool(&MyFeatureParams::has_settings_button)
+            .Build()),
+    [](const MyFeatureParams& params) {
+      return base::StrCat({
+          params.has_icon ? "Icon" : "NoIcon",
+          params.has_settings_button ? "_SettingsButton" : "_NoSettingsButton",
+      });
+    });
+
+TEST_P(MyFeaturePixelTest, Basics) {
+  const MyFeatureParams& params = GetExtraParam();
+  // …
+}
+~~~
+
+Always pass plain screenshot titles (without manual variant suffixes) to
+`GetPixelDiffer()->CompareUiComponents*()`.
+
+For a single non-parameterized test that only needs one fixed configuration,
+override `CreatePixelTestInitParams()` directly:
 
 ~~~c++
 class DemoRTLTest : public AshTestBase {
@@ -192,9 +282,7 @@ class DemoRTLTest : public AshTestBase {
   // AshTestBase:
   std::optional<pixel_test::InitParams> CreatePixelTestInitParams()
       const override {
-    pixel_test::InitParams init_params;
-    init_params.under_rtl = true;
-    return init_params;
+    return pixel_test::InitParams{.under_rtl = true};
   }
   // … unrelated code
 };
