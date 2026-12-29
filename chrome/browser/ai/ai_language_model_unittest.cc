@@ -5137,6 +5137,18 @@ class AILanguageModelThinkingModeTest : public AILanguageModelTest {
     SetSolutionConfig(std::move(solution));
   }
 
+  // Creates a thinking session whose 20 token context is filled by the next
+  // "foo" prompt ("UfooEM", 6 tokens).
+  mojo::Remote<blink::mojom::AILanguageModel> CreateSessionNearContextLimit() {
+    SetTokenLimits(/*max_context_tokens=*/20, /*max_output_tokens=*/4096);
+    // The default fake response echoes the whole context and would not fit.
+    fake_broker_->settings().set_execute_result({"hi"});
+    auto session = CreateSession(
+        MakeThinkingOptions(ThinkingEffort::kHigh, /*include_thoughts=*/true));
+    Append(*session, MakeInput(std::string(12, 'a')));  // 14 tokens.
+    return session;
+  }
+
   // Prompts `model` with "foo" and returns the streamed thoughts.
   std::vector<std::string> PromptAndGetThoughts(
       blink::mojom::AILanguageModel& model,
@@ -5356,14 +5368,38 @@ TEST_F(AILanguageModelThinkingModeTest, SmallOutputLimitClampsBudget) {
 
 TEST_F(AILanguageModelThinkingModeTest, SmallContextClampsBudget) {
   SetTokenLimits(/*max_context_tokens=*/1030, /*max_output_tokens=*/4096);
-  // The prompt ("UfooEM", 6 tokens) leaves 1024 context tokens, fewer than
-  // the 1123 output tokens (1023 plus the output buffer of 100), so the
-  // context clamps the high budget, 2048, to leave 256 answer tokens
-  // (1024 - 256 = 768).
+  // The prompt ("UfooEM", 6 tokens) leaves 1024 context tokens, so the output
+  // limit is 1123 (1024 + 100 buffer - 1), clamping the 2048 high budget to
+  // 867 (1123 - 256 reserved for the answer).
   auto session = CreateSession(
       MakeThinkingOptions(ThinkingEffort::kHigh, /*include_thoughts=*/true));
   EXPECT_THAT(PromptAndGetThoughts(*session),
-              ElementsAre("Thinking (budget=768)"));
+              ElementsAre("Thinking (budget=867)"));
+}
+
+TEST_F(AILanguageModelThinkingModeTest, FullContextKeepsThinkingOn) {
+  // Only the output buffer of 100 is left, so the output limit is 99 (100 - 1);
+  // half is kept for the answer (99 - 49 = 50).
+  auto session = CreateSessionNearContextLimit();
+  EXPECT_THAT(PromptAndGetThoughts(*session),
+              ElementsAre("Thinking (budget=50)"));
+}
+
+TEST_F(AILanguageModelThinkingModeTest, FullContextWithoutBufferFails) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndEnableFeatureWithParameters(
+      features::kAILanguageModelOverrideConfiguration,
+      {{"ai_language_model_output_buffer", "0"}});
+  // The output limit is 1, so any response reaches it and fails.
+  auto session = CreateSessionNearContextLimit();
+  AITestUtils::TestStreamingResponder responder;
+  session->Prompt(MakeInput("foo"), /*constraint=*/nullptr,
+                  /*thinking_effort=*/std::nullopt, responder.BindRemote());
+  EXPECT_FALSE(responder.WaitForCompletion());
+  EXPECT_THAT(responder.thoughts(), ElementsAre("Thinking (budget=1)"));
+  EXPECT_EQ(responder.error_status(),
+            blink::mojom::ModelStreamingResponseStatus::
+                kErrorResponseExceedsMaxTokens);
 }
 
 TEST_F(AILanguageModelThinkingModeTest, PromptOverridesThinkingEffort) {

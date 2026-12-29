@@ -234,13 +234,13 @@ optimization_guide::proto::PromptApiThinkingEffort ToProtoThinkingEffort(
 
 // Returns the thinking token budget for `effort` from `model_client`'s manifest
 // metadata (falling back to feature parameter defaults), clamped to leave
-// answer tokens in `available_tokens`. Returns 0 if thinking is off.
+// answer tokens in `max_output_tokens`. Returns 0 if thinking is off.
 //
 // The defaults are tuned on Gemma 4 E2B, at 1, 2 and 4 times its 512 token
 // sliding attention window.
 uint32_t ResolveThinkingBudget(
     blink::mojom::AILanguageModelThinkingEffort effort,
-    uint32_t available_tokens,
+    uint32_t max_output_tokens,
     const optimization_guide::ModelClient* model_client) {
   static constexpr uint32_t kReservedAnswerTokens = 256;
   // Keep `const` (not `constexpr`): `kAIPromptAPIThinkingMode` is `dllimport`
@@ -300,11 +300,11 @@ uint32_t ResolveThinkingBudget(
   }
 
   // Keep room for the answer: `kReservedAnswerTokens`, or half of
-  // `available_tokens` if that is smaller.
+  // `max_output_tokens` if that is smaller.
   uint32_t reserved_answer_tokens =
-      std::min(kReservedAnswerTokens, available_tokens / 2);
+      std::min(kReservedAnswerTokens, max_output_tokens / 2);
   return std::min(base::saturated_cast<uint32_t>(budget),
-                  available_tokens - reserved_answer_tokens);
+                  max_output_tokens - reserved_answer_tokens);
 }
 
 on_device_model::mojom::InputPtr ConvertToInputForExecute(
@@ -565,12 +565,14 @@ class AILanguageModel::PromptState
       base::OnceClosure callback) {
     telemetry_logger_->StartTelemetryTimer();
     callback_ = std::move(callback);
-    // Subtract 1 to make sure the model's max tokens is never actually reached.
-    max_output_tokens_ =
-        available_context_tokens - 1 +
+    const uint32_t available_tokens =
+        available_context_tokens +
         features::kAILanguageModelOverrideConfigurationOutputBuffer.Get();
-    // Clamp max_output_tokens_ to the remaining available context and any
-    // config-specific maximum per-response limit.
+    // Subtract 1 to make sure the model's max tokens is never actually reached.
+    // Keep at least 1, since 0 means no limit in `GenerateOptions`.
+    max_output_tokens_ = std::max(available_tokens, 2u) - 1;
+    // Clamp max_output_tokens_ to any config-specific maximum per-response
+    // limit.
     if (model_client) {
       uint32_t configured_max_output_tokens =
           model_client->token_limits().max_output_tokens;
@@ -602,16 +604,10 @@ class AILanguageModel::PromptState
     if (mode_ == Mode::kAppendAndGenerate) {
       base::UmaHistogramEnumeration("AI.Session.LanguageModel.ThinkingEffort",
                                     thinking_effort_);
-      // `Context::ReserveSpace()` only evicts enough oldest turns to fit the
-      // incoming prompt, not the thinking budget. Once a long session hovers
-      // near its context limit, `available_context_tokens` can stay small and
-      // clamp thinking down (potentially to 0) on subsequent turns.
-      // TODO(crbug.com/546151578): Consider clamping against
-      // `max_output_tokens_` alone (which includes the output buffer) if
-      // steady-state clamping near overflow proves too aggressive.
+      // `max_output_tokens_` includes the output buffer, so sessions near their
+      // context limit can still think.
       const uint32_t thinking_token_budget = ResolveThinkingBudget(
-          thinking_effort_,
-          std::min(available_context_tokens, max_output_tokens_), model_client);
+          thinking_effort_, max_output_tokens_, model_client);
       auto generate_options = on_device_model::mojom::GenerateOptions::New();
       generate_options->constraint = std::move(constraint_);
       generate_options->max_output_tokens = max_output_tokens_;
