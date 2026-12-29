@@ -2,6 +2,7 @@
 # Use of this source code is governed by a BSD-style license that can be
 # found in the LICENSE file.
 
+import("//build/config/apple/mobile_config.gni")
 import("//build/config/apple/swift_source_set.gni")
 
 swift_source_set("live_activity_swift") {
@@ -11,6 +12,9 @@ swift_source_set("live_activity_swift") {
     "first_run_live_activity_controller_delegate.swift",
   ]
   frameworks = [ "Foundation.framework" ]
+  if (target_environment != "catalyst") {
+    sources += [ "first_run_live_activity_controller_impl.swift" ]
+  }
 }
 
 source_set("unit_tests") {

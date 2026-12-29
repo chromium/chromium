@@ -8,6 +8,7 @@
 #import <utility>
 
 #import "base/test/scoped_feature_list.h"
+#import "build/build_config.h"
 #import "ios/chrome/browser/first_run/live_activity/public/features.h"
 #import "ios/chrome/browser/live_activity/public/features.h"
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_ios.h"
@@ -85,10 +86,16 @@ TEST_F(FirstRunLiveActivityServiceFactoryTest,
       {kIOSLiveActivityManager, kFreLiveActivity}, {});
 
   std::unique_ptr<TestProfileIOS> profile = BuildProfile();
+#if BUILDFLAG(IS_IOS_MACCATALYST)
+  // ActivityKit isn't available on Mac Catalyst.
+  EXPECT_EQ(FirstRunLiveActivityServiceFactory::GetForProfile(*profile),
+            nullptr);
+#else
   EXPECT_NE(FirstRunLiveActivityServiceFactory::GetForProfileIfExists(*profile),
             nullptr);
   EXPECT_NE(FirstRunLiveActivityServiceFactory::GetForProfile(*profile),
             nullptr);
+#endif  // BUILDFLAG(IS_IOS_MACCATALYST)
 
   TestProfileIOS* otr_profile =
       profile->CreateOffTheRecordProfileWithTestingFactories(
