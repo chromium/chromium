@@ -25,8 +25,10 @@ struct CONTENT_EXPORT LoadCommittedDetails {
   // The committed entry. This will be the active entry in the controller.
   raw_ptr<NavigationEntry> entry = nullptr;
 
-  // The index of the previously committed navigation entry. This will be -1
-  // if there are no previous entries.
+  // The index of the previously committed navigation entry. Once initialized,
+  // `NavigationController` starts with an initial `NavigationEntry` at index 0,
+  // so this is non-negative when delivered to `NavigationEntryCommitted()`
+  // (and 0 when replacing the initial entry).
   int previous_entry_index = -1;
 
   // The previous main frame URL that the user was on. This may be empty if
