@@ -3005,44 +3005,6 @@ TEST_F(ContextualTasksSidePanelCoordinatorTest,
 }
 
 TEST_F(ContextualTasksSidePanelCoordinatorTest,
-       SessionDuration_RecordedOnDetachWebContentsForTask) {
-  base::HistogramTester histogram_tester;
-
-  ContextualTask task(base::Uuid::GenerateRandomV4());
-  ON_CALL(*mock_controller_, GetContextualTaskForTab(_))
-      .WillByDefault(Return(task));
-
-  coordinator_->Show(
-      /*transition_from_tab=*/false,
-      omnibox::ChromeAimEntryPoint::
-          DESKTOP_CHROME_PAGE_CONTEXT_MENU_ASK_GOOGLE);
-  coordinator_->OnLinkClicked();
-  task_environment_.FastForwardBy(base::Seconds(8));
-
-  std::unique_ptr<content::WebContents> detached_wc =
-      coordinator_->DetachWebContentsForTask(task.GetTaskId());
-  ASSERT_TRUE(detached_wc);
-
-  histogram_tester.ExpectUniqueTimeSample("ContextualTasks.Session.Duration",
-                                          base::Seconds(8), 1);
-  histogram_tester.ExpectUniqueTimeSample(
-      "ContextualTasks.Session.Duration.AskGoogle", base::Seconds(8), 1);
-  histogram_tester.ExpectUniqueSample("ContextualTasks.Session.LinkClickCount",
-                                      1, 1);
-
-  // A follow-up Close() after detaching must not double-record.
-  task_environment_.FastForwardBy(base::Seconds(5));
-  coordinator_->Close();
-
-  histogram_tester.ExpectUniqueTimeSample("ContextualTasks.Session.Duration",
-                                          base::Seconds(8), 1);
-  histogram_tester.ExpectUniqueTimeSample(
-      "ContextualTasks.Session.Duration.AskGoogle", base::Seconds(8), 1);
-  histogram_tester.ExpectUniqueSample("ContextualTasks.Session.LinkClickCount",
-                                      1, 1);
-}
-
-TEST_F(ContextualTasksSidePanelCoordinatorTest,
        SessionDuration_RecordedWhenSuppressedOnActiveTabChanged) {
   base::test::ScopedFeatureList local_feature_list;
   local_feature_list.InitWithFeatures({kContextualTasksSidePanel},
@@ -3466,7 +3428,7 @@ TEST_F(ContextualTasksSidePanelCoordinatorTest,
 }
 
 TEST_F(ContextualTasksSidePanelCoordinatorTest,
-       PanelThreadObserver_AttachedAndRemovedOnDetach_WithRearchitectureFlag) {
+       PanelThreadObserver_AttachedOnShow_WithRearchitectureFlag) {
   base::test::ScopedFeatureList local_feature_list;
   local_feature_list.InitAndEnableFeature(
       kContextualTasksSidePanelRearchitecture);
@@ -3488,13 +3450,6 @@ TEST_F(ContextualTasksSidePanelCoordinatorTest,
       GetWebContentsForTaskForTesting(task.GetTaskId());
   ASSERT_TRUE(cached_wc);
   EXPECT_TRUE(ContextualTasksPanelThreadObserver::FromWebContents(cached_wc));
-
-  // Moving the `WebContents` to a tab removes the observer.
-  std::unique_ptr<content::WebContents> detached_wc =
-      coordinator_->DetachWebContentsForTask(task.GetTaskId());
-  ASSERT_EQ(detached_wc.get(), cached_wc);
-  EXPECT_FALSE(
-      ContextualTasksPanelThreadObserver::FromWebContents(detached_wc.get()));
 }
 
 // Post-rearchitecture, a panel `WebContents` reporting its own task change
@@ -8525,44 +8480,6 @@ TEST_F(
   EXPECT_EQ(chip_controller->active_permission_request_manager(), rebuilt_prm);
 
   coordinator_->Close();
-}
-
-TEST_F(ContextualTasksSidePanelCoordinatorPermissionTest,
-       DetachWebContentsForTaskPreservesActiveMediaCapture) {
-  tabs::TabInterface* tab1 = CreateMockTab();
-  const SessionID tab1_id =
-      sessions::SessionTabHelper::IdForTab(tab1->GetContents());
-
-  ContextualTask task1(base::Uuid::GenerateRandomV4());
-  ON_CALL(*mock_controller_, GetContextualTaskForTab(tab1_id))
-      .WillByDefault(Return(task1));
-  ON_CALL(*mock_controller_, GetTabsAssociatedWithTask(task1.GetTaskId()))
-      .WillByDefault(Return(std::vector<SessionID>{tab1_id}));
-
-  CreateCachedWebContentsForTesting(task1.GetTaskId(), /*is_open=*/true);
-  content::WebContents* panel_wc =
-      GetWebContentsForTaskForTesting(task1.GetTaskId());
-  ASSERT_NE(panel_wc, nullptr);
-
-  ON_CALL(*mock_panel_host_, IsPanelOpenForContextualTask())
-      .WillByDefault(Return(true));
-  SetActiveTab(tab1);
-  coordinator_->OnActiveTabChanged(*tab_list_, tab1);
-
-  std::unique_ptr<content::WebContents> detached;
-  bool audio_stopped = false;
-  std::unique_ptr<content::MediaStreamUI> audio_ui =
-      StartAudioCapture(panel_wc, &audio_stopped);
-
-  detached = coordinator_->DetachWebContentsForTask(task1.GetTaskId());
-  ASSERT_EQ(detached.get(), panel_wc);
-  EXPECT_EQ(mock_panel_host_->GetWebContents(), nullptr);
-  EXPECT_FALSE(audio_stopped);
-
-  coordinator_->Close();
-  EXPECT_FALSE(audio_stopped);
-
-  audio_ui.reset();
 }
 
 TEST_F(ContextualTasksSidePanelCoordinatorPermissionTest,

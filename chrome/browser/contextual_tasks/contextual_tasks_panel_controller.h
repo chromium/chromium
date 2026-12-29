@@ -215,9 +215,6 @@ class ContextualTasksPanelController {
   // Cleans up any WebContents that are no longer associated with active tabs or
   // have expired from the cache.
   virtual void CleanUpUnusedWebContents() = 0;
-  // Detaches the WebContents for the given task and returns it.
-  virtual std::unique_ptr<content::WebContents> DetachWebContentsForTask(
-      const base::Uuid& task_id) = 0;
   // Helper method to get the session handle from the side panel's WebUI.
   virtual contextual_search::ContextualSearchSessionHandle*
   GetContextualSearchSessionHandleForPanel() = 0;

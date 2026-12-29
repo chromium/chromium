@@ -158,11 +158,6 @@
 #include "chrome/browser/extensions/tab_helper.h"
 #endif  // BUILDFLAG(ENABLE_EXTENSIONS_CORE)
 
-#if BUILDFLAG(ENABLE_EXTENSIONS)
-#include "extensions/browser/view_type_utils.h"
-#include "extensions/common/mojom/view_type.mojom-shared.h"
-#endif  // BUILDFLAG(ENABLE_EXTENSIONS)
-
 namespace {
 
 #if !BUILDFLAG(IS_ANDROID)
@@ -1750,45 +1745,6 @@ ContextualTasksSidePanelCoordinator::GetActiveWebContents() const {
 content::WebContents*
 ContextualTasksSidePanelCoordinator::GetToolbarWebContents() const {
   return contextual_tasks_panel_host_->GetToolbarWebContents();
-}
-
-std::unique_ptr<content::WebContents>
-ContextualTasksSidePanelCoordinator::DetachWebContentsForTask(
-    const base::Uuid& task_id) {
-  auto it = task_id_to_web_contents_cache_.find(task_id);
-  if (it != task_id_to_web_contents_cache_.end()) {
-    std::unique_ptr<content::WebContents> web_contents =
-        std::move(it->second->web_contents);
-    // Unregister before detaching so `MaybeDetachWebContents()` clears the
-    // panel host without deactivating a `WebContents` moving to a tab.
-    if (permission_controller_) {
-      permission_controller_->UnregisterWebContents(web_contents.get());
-    }
-    MaybeDetachWebContents(web_contents.get());
-    MaybeRemoveImplicitTabContext(web_contents.get());
-    // The tab's `ContextualTasksTabNavigationObserver` takes over syncing its
-    // task with its AI Mode thread.
-    web_contents->RemoveUserData(
-        ContextualTasksPanelThreadObserver::UserDataKey());
-    // Reset the association with the BrowserWindow since the WebContents will
-    // soon be associated with a tab.
-    webui::SetBrowserWindowInterface(web_contents.get(),
-                                     /*browser_window_interface=*/nullptr);
-#if BUILDFLAG(ENABLE_EXTENSIONS)
-    // Set ViewType to kTabContents so `ChromeSpeechRecognitionManagerDelegate`
-    // allows speech recognition in `CheckRenderFrameType()`.
-    extensions::SetViewType(web_contents.get(),
-                            extensions::mojom::ViewType::kTabContents);
-#endif
-    // Clear the WebContents delegate since `ContextualTasksWebView` will no
-    // longer be a valid delegate when WebContents is moved to a tab.
-    web_contents->SetDelegate(nullptr);
-    RecordCacheItemSessionEndMetrics(*it->second);
-    task_id_to_web_contents_cache_.erase(it);
-    return web_contents;
-  }
-
-  return nullptr;
 }
 
 void ContextualTasksSidePanelCoordinator::OnTaskChanged(

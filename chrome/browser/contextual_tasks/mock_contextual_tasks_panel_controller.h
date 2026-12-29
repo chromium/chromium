@@ -107,10 +107,6 @@ class MockContextualTasksPanelController
               (),
               (const, override));
   MOCK_METHOD(void, CleanUpUnusedWebContents, (), (override));
-  MOCK_METHOD(std::unique_ptr<content::WebContents>,
-              DetachWebContentsForTask,
-              (const base::Uuid&),
-              (override));
   MOCK_METHOD(contextual_search::ContextualSearchSessionHandle*,
               GetContextualSearchSessionHandleForPanel,
               (),

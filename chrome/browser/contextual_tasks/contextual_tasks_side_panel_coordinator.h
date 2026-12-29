@@ -230,8 +230,6 @@ class ContextualTasksSidePanelCoordinator
   content::WebContents* GetActiveWebContents() const override;
   content::WebContents* GetToolbarWebContents() const override;
   std::vector<content::WebContents*> GetPanelWebContentsList() const override;
-  std::unique_ptr<content::WebContents> DetachWebContentsForTask(
-      const base::Uuid& task_id) override;
   contextual_search::ContextualSearchSessionHandle*
   GetContextualSearchSessionHandleForPanel() override;
   void TransferWebContentsFromTab(

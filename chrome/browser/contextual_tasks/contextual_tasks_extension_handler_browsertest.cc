@@ -370,8 +370,12 @@ class ContextualTasksExtensionHandlerBrowserTestBase
     panel_web_contents_ = nullptr;
     mock_session_handle_ = nullptr;
     if (side_panel_task_id_.has_value()) {
-      ContextualTasksPanelController::From(browser())->DetachWebContentsForTask(
-          *side_panel_task_id_);
+      if (auto* tasks_service = ContextualTasksServiceFactory::GetForProfile(
+              browser()->GetProfile())) {
+        tasks_service->DisassociateAllTabsFromTask(*side_panel_task_id_);
+      }
+      ContextualTasksPanelController::From(browser())
+          ->CleanUpUnusedWebContents();
       side_panel_task_id_.reset();
     }
     // Don't reset `mock_controller_` here. The mock session handle stays on
@@ -8184,9 +8188,8 @@ IN_PROC_BROWSER_TEST_F(
   EXPECT_EQ(panel_controller->GetAutoSuggestedTabHandle(), tab1_handle);
 }
 
-IN_PROC_BROWSER_TEST_F(
-    ContextualTasksExtensionHandlerBrowserTest,
-    OnPageChanged_ZeroStateTabSwitchesManualTabsCloseAndDetach) {
+IN_PROC_BROWSER_TEST_F(ContextualTasksExtensionHandlerBrowserTest,
+                       OnPageChanged_ZeroStateTabSwitchesManualTabsAndClose) {
   GURL url1;
   GURL url2;
   auto* panel_controller = ContextualTasksPanelController::From(browser());
@@ -8248,23 +8251,9 @@ IN_PROC_BROWSER_TEST_F(
 
   browser()->tab_strip_model()->ActivateTabAt(1);
   EXPECT_TRUE(panel_controller->IsPanelOpenForContextualTask());
-  EXPECT_EQ(user_data->GetSelectedTabs().size(), 2u);
-  EXPECT_EQ(panel_controller->GetAutoSuggestedTabHandle(), tab2_handle);
-
-  // Detach and re-transfer remove and restore implicit context cleanly.
-  const base::Uuid task_id = *side_panel_task_id_;
-  side_panel_task_id_.reset();
-  std::unique_ptr<content::WebContents> detached_contents =
-      panel_controller->DetachWebContentsForTask(task_id);
-  ASSERT_NE(detached_contents, nullptr);
-  ASSERT_EQ(user_data->GetSelectedTabs().size(), 1u);
-  EXPECT_EQ(user_data->GetSelectedTabs()[0].url, url1);
-  EXPECT_FALSE(panel_controller->GetAutoSuggestedTabHandle().has_value());
-
-  panel_controller->TransferWebContentsFromTab(task_id,
-                                               std::move(detached_contents));
   ASSERT_EQ(user_data->GetSelectedTabs().size(), 2u);
   EXPECT_EQ(panel_controller->GetAutoSuggestedTabHandle(), tab2_handle);
+
   base::UnguessableToken manual_tab1_token;
   for (const contextual_search::TabInfo& tab : user_data->GetSelectedTabs()) {
     if (tab.url == url1) {
