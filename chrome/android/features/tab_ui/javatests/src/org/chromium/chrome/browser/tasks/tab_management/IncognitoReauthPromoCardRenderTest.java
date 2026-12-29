@@ -4,18 +4,18 @@
 
 package org.chromium.chrome.browser.tasks.tab_management;
 
-import static androidx.test.espresso.Espresso.onView;
-import static androidx.test.espresso.action.ViewActions.click;
-import static androidx.test.espresso.assertion.ViewAssertions.matches;
-import static androidx.test.espresso.matcher.ViewMatchers.isDisplayed;
+import static androidx.test.espresso.matcher.ViewMatchers.hasDescendant;
 import static androidx.test.espresso.matcher.ViewMatchers.withId;
 import static androidx.test.espresso.matcher.ViewMatchers.withText;
 
-import static org.chromium.chrome.browser.tasks.tab_management.TabUiTestHelper.createTabs;
-import static org.chromium.chrome.browser.tasks.tab_management.TabUiTestHelper.enterTabSwitcher;
+import static org.hamcrest.CoreMatchers.allOf;
+
+import static org.chromium.base.test.transit.ViewFinder.waitForView;
 
 import android.content.res.Configuration;
+import android.view.View;
 
+import androidx.test.espresso.contrib.RecyclerViewActions;
 import androidx.test.filters.MediumTest;
 
 import org.junit.After;
@@ -24,17 +24,19 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
-import org.chromium.base.test.util.Batch;
-import org.chromium.base.test.util.CriteriaHelper;
-import org.chromium.base.test.util.DisabledTest;
+import org.chromium.base.ThreadUtils;
+import org.chromium.base.test.transit.Condition;
+import org.chromium.base.test.transit.SimpleConditions;
+import org.chromium.base.test.util.DoNotBatch;
 import org.chromium.base.test.util.Feature;
 import org.chromium.base.test.util.Restriction;
 import org.chromium.chrome.R;
-import org.chromium.chrome.browser.ChromeTabbedActivity;
 import org.chromium.chrome.browser.incognito.reauth.IncognitoReauthManager;
+import org.chromium.chrome.browser.ui.messages.snackbar.SnackbarManager;
 import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
-import org.chromium.chrome.test.transit.AutoResetCtaTransitTestRule;
 import org.chromium.chrome.test.transit.ChromeTransitTestRules;
+import org.chromium.chrome.test.transit.FreshCtaTransitTestRule;
+import org.chromium.chrome.test.transit.hub.IncognitoTabSwitcherStation;
 import org.chromium.chrome.test.transit.page.WebPageStation;
 import org.chromium.chrome.test.util.ActivityTestUtils;
 import org.chromium.chrome.test.util.ChromeRenderTestRule;
@@ -45,11 +47,11 @@ import java.io.IOException;
 /** Render tests for incognito re-auth promo message card. */
 @RunWith(ChromeJUnit4ClassRunner.class)
 @Restriction(DeviceFormFactor.PHONE)
-@Batch(Batch.PER_CLASS)
+@DoNotBatch(reason = "Batching can cause message state to leak between tests.")
 public class IncognitoReauthPromoCardRenderTest {
     @Rule
-    public AutoResetCtaTransitTestRule mActivityTestRule =
-            ChromeTransitTestRules.fastAutoResetCtaActivityRule();
+    public FreshCtaTransitTestRule mActivityTestRule =
+            ChromeTransitTestRules.freshChromeTabbedActivityRule();
 
     @Rule
     public ChromeRenderTestRule mRenderTestRule =
@@ -65,62 +67,74 @@ public class IncognitoReauthPromoCardRenderTest {
         IncognitoReauthPromoMessageService.setIsPromoEnabledForTesting(true);
         IncognitoReauthPromoMessageService.setTriggerReviewActionWithoutReauthForTesting(true);
         mInitialPage = mActivityTestRule.startOnBlankPage();
-
-        CriteriaHelper.pollUiThread(
-                mActivityTestRule.getActivity().getTabModelSelector()::isTabStateInitialized);
     }
 
     @After
     public void tearDown() {
         ActivityTestUtils.clearActivityOrientation(mActivityTestRule.getActivity());
+        ThreadUtils.runOnUiThreadBlocking(
+                TabSwitcherMessageManager::resetHasAppendedMessagesForTesting);
     }
 
     @Test
     @MediumTest
     @Feature({"RenderTest"})
-    @DisabledTest(message = "https://crbug.com/40873492")
     public void testRenderReauthPromoMessageCard_Portrait() throws IOException {
-        final ChromeTabbedActivity cta = mActivityTestRule.getActivity();
-
-        createTabs(cta, true, 1);
-        enterTabSwitcher(cta);
-        CriteriaHelper.pollUiThread(TabSwitcherMessageManager::hasAppendedMessagesForTesting);
-        onView(withId(R.id.large_message_card_item)).check(matches(isDisplayed()));
-        mRenderTestRule.render(
-                cta.findViewById(R.id.large_message_card_item), "incognito_reauth_promo_portrait");
+        IncognitoTabSwitcherStation tabSwitcher = enterIncognitoTabSwitcher();
+        View cardView = scrollToPromoCard(tabSwitcher);
+        ChromeRenderTestRule.sanitize(cardView);
+        mRenderTestRule.render(cardView, "incognito_reauth_promo_portrait");
     }
 
     @Test
     @MediumTest
     @Feature({"RenderTest"})
-    @DisabledTest(message = "https://crbug.com/40873492")
     public void testRenderReauthPromoMessageCard_Landscape() throws IOException {
-        final ChromeTabbedActivity cta = mActivityTestRule.getActivity();
-
-        createTabs(cta, true, 1);
-        ActivityTestUtils.rotateActivityToOrientation(cta, Configuration.ORIENTATION_LANDSCAPE);
-
-        enterTabSwitcher(cta);
-        CriteriaHelper.pollUiThread(TabSwitcherMessageManager::hasAppendedMessagesForTesting);
-        onView(withId(R.id.large_message_card_item)).check(matches(isDisplayed()));
-        mRenderTestRule.render(
-                cta.findViewById(R.id.large_message_card_item), "incognito_reauth_promo_landscape");
+        IncognitoTabSwitcherStation tabSwitcher = enterIncognitoTabSwitcher();
+        tabSwitcher.rotateTo(Configuration.ORIENTATION_LANDSCAPE);
+        View cardView = scrollToPromoCard(tabSwitcher);
+        ChromeRenderTestRule.sanitize(cardView);
+        mRenderTestRule.render(cardView, "incognito_reauth_promo_landscape");
     }
 
     @Test
     @MediumTest
     @Feature({"RenderTest"})
-    @DisabledTest(message = "https://crbug.com/40873492")
     public void testRenderReauthPromoMessageCard_Snackbar() throws IOException {
-        final ChromeTabbedActivity cta = mActivityTestRule.getActivity();
+        IncognitoTabSwitcherStation tabSwitcher = enterIncognitoTabSwitcher();
+        scrollToPromoCard(tabSwitcher);
+        ThreadUtils.runOnUiThreadBlocking(() -> SnackbarManager.setDurationForTesting(10000));
+        waitForView(tabSwitcher.getActivity(), withText(R.string.incognito_reauth_lock_action_text))
+                .click();
+        View snackbar =
+                waitForView(
+                                tabSwitcher.getActivity(),
+                                allOf(
+                                        withId(R.id.snackbar),
+                                        hasDescendant(
+                                                withText(R.string.incognito_reauth_snackbar_text))))
+                        .getView();
+        ChromeRenderTestRule.sanitize(snackbar);
+        mRenderTestRule.render(snackbar, "incognito_reauth_promo_snackbar");
+    }
 
-        createTabs(cta, true, 1);
-        enterTabSwitcher(cta);
-        CriteriaHelper.pollUiThread(TabSwitcherMessageManager::hasAppendedMessagesForTesting);
-        onView(withId(R.id.large_message_card_item)).check(matches(isDisplayed()));
-        onView(withText(R.string.incognito_reauth_lock_action_text)).perform(click());
-        onView(withId(R.id.snackbar)).check(matches(isDisplayed()));
-        onView(withText(R.string.incognito_reauth_snackbar_text)).check(matches(isDisplayed()));
-        mRenderTestRule.render(cta.findViewById(R.id.snackbar), "incognito_reauth_promo_snackbar");
+    private IncognitoTabSwitcherStation enterIncognitoTabSwitcher() {
+        return mInitialPage.openNewIncognitoTabFast().openIncognitoTabSwitcher();
+    }
+
+    private View scrollToPromoCard(IncognitoTabSwitcherStation tabSwitcher) {
+        tabSwitcher
+                .noopTo()
+                .waitFor(
+                        SimpleConditions.uiThreadCondition(
+                                "Tab switcher messages appended",
+                                () ->
+                                        Condition.whether(
+                                                TabSwitcherMessageManager
+                                                        .hasAppendedMessagesForTesting())));
+        tabSwitcher.recyclerViewElement.performViewAction(
+                RecyclerViewActions.scrollTo(withId(R.id.large_message_card_item)));
+        return waitForView(tabSwitcher.getActivity(), withId(R.id.large_message_card_item))
+                .getView();
     }
 }
