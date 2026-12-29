@@ -91,6 +91,7 @@
 #include "components/sync/service/sync_user_settings.h"
 #include "components/sync/test/mock_commit_queue.h"
 #include "components/sync_sessions/open_tabs_ui_delegate.h"
+#include "components/sync_sessions/session_sync_prefs.h"
 #include "components/sync_sessions/session_sync_service.h"
 #include "components/zoom/zoom_controller.h"
 #include "content/public/browser/browser_thread.h"
@@ -215,6 +216,8 @@ void AppMenuBrowserTest::ShowUi(const std::string& name) {
       {"other_device_tabs_with_devices",
        AppMenuModel::kOtherDeviceTabsMenuPlaceholder},
       {"other_device_tabs_no_devices",
+       AppMenuModel::kOtherDeviceTabsMenuPlaceholder},
+      {"other_device_tabs_all_hidden",
        AppMenuModel::kOtherDeviceTabsMenuPlaceholder},
   });
   const auto id_entry = kSubmenus.find(name);
@@ -1143,6 +1146,24 @@ IN_PROC_BROWSER_TEST_F(AppMenuOtherDeviceTabsVisibilityBrowserTest,
   std::unique_ptr<syncer::DataTypeProcessor> sync_processor =
       StartSessionSync();
   RecentTabsBuilderTestHelper().ExportToSessionSync(sync_processor.get());
+  ShowAndVerifyUi();
+}
+
+IN_PROC_BROWSER_TEST_F(AppMenuOtherDeviceTabsVisibilityBrowserTest,
+                       InvokeUi_other_device_tabs_all_hidden) {
+  std::unique_ptr<syncer::DataTypeProcessor> sync_processor =
+      StartSessionSync();
+  const base::Time now = base::Time::Now();
+  RecentTabsBuilderTestHelper helper;
+  helper.AddSession();
+  helper.SetSessionName(0, "Laptop");
+  helper.AddWindow(0);
+  helper.AddTabWithInfo(0, 0, now - base::Minutes(1), u"Tab 1");
+  helper.ExportToSessionSync(sync_processor.get());
+  sync_sessions::SessionSyncPrefs(browser()->GetProfile()->GetPrefs())
+      .SetSessionVisibility(
+          "session_tag" + base::NumberToString(helper.GetSessionID(0).id()),
+          sync_sessions::SessionVisibility::kHidden);
   ShowAndVerifyUi();
 }
 

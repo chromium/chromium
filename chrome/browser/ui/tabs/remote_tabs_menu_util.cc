@@ -368,13 +368,13 @@ OtherDeviceTabsMenuState GetOtherDeviceTabsMenuState(Profile* profile) {
       GetBaseOtherDeviceTabsMenuState(profile);
   if (state == OtherDeviceTabsMenuState::kShowingTabs &&
       AreAllRemoteDevicesHidden(profile)) {
-    return OtherDeviceTabsMenuState::kHidden;
+    return OtherDeviceTabsMenuState::kAllDevicesHidden;
   }
   return state;
 }
 
 bool ShouldShowOtherDeviceTabsMenuItem(Profile* profile) {
-  return GetOtherDeviceTabsMenuState(profile) !=
+  return GetBaseOtherDeviceTabsMenuState(profile) !=
          OtherDeviceTabsMenuState::kHidden;
 }
 

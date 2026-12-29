@@ -86,11 +86,13 @@ class RemoteTabsMenuUtilTest : public testing::Test {
   }
 
   void InitWithNamingTrial(bool base_feature_enabled = true,
-                           bool naming_feature_enabled = true) {
+                           bool naming_feature_enabled = true,
+                           bool visibility_settings_enabled = false) {
     // Scope `CreateFieldTrial()` to this test before `InitFromCommandLine()`
     // binds the naming feature to it (including when disabled).
-    trial_list_guard_.InitWithFeatureState(syncer::kCrossDeviceTabsInAppMenu,
-                                           base_feature_enabled);
+    trial_list_guard_.InitWithFeatureStates(
+        {{syncer::kCrossDeviceTabsInAppMenu, base_feature_enabled},
+         {syncer::kDeviceTabVisibilitySettings, visibility_settings_enabled}});
     ASSERT_NE(base::FieldTrialList::CreateFieldTrial(kNamingTrialName, "Group"),
               nullptr);
     const std::string naming_entry =
@@ -327,6 +329,94 @@ TEST_F(RemoteTabsMenuUtilTest,
   ASSERT_TRUE(result.has_value());
   EXPECT_EQ(result->text,
             l10n_util::GetStringUTF16(IDS_OTHER_DEVICE_TABS_MENU_PHONE));
+}
+
+TEST_F(RemoteTabsMenuUtilTest, IneligibleWhenAllRemoteDevicesHidden) {
+  InitWithNamingTrial(/*base_feature_enabled=*/true,
+                      /*naming_feature_enabled=*/true,
+                      /*visibility_settings_enabled=*/true);
+  AddSession("hidden_phone", DeviceInfo::FormFactor::kPhone);
+  AddDeviceInfo("hidden_phone", DeviceInfo::OsType::kAndroid,
+                DeviceInfo::FormFactor::kPhone, "Pixel 9");
+  sync_sessions::SessionSyncPrefs prefs(profile()->GetPrefs());
+  prefs.SetSessionVisibility("hidden_phone",
+                             sync_sessions::SessionVisibility::kHidden);
+  EXPECT_EQ(GetOtherDeviceTabsMenuState(profile()),
+            OtherDeviceTabsMenuState::kAllDevicesHidden);
+  EXPECT_TRUE(ShouldShowOtherDeviceTabsMenuItem(profile()));
+  ExpectIneligible(profile());
+
+  AddDeviceInfo("hidden_off", DeviceInfo::OsType::kAndroid,
+                DeviceInfo::FormFactor::kTablet, "Pixel Tablet",
+                {syncer::BOOKMARKS});
+  prefs.SetSessionVisibility("hidden_off",
+                             sync_sessions::SessionVisibility::kHidden);
+  EXPECT_EQ(GetOtherDeviceTabsMenuState(profile()),
+            OtherDeviceTabsMenuState::kAllDevicesHidden);
+  EXPECT_TRUE(ShouldShowOtherDeviceTabsMenuItem(profile()));
+  ExpectIneligible(profile());
+
+  // A sole hidden history-sync-off device also yields `kAllDevicesHidden`.
+  open_tabs()->DeleteForeignSession("hidden_phone");
+  RemoveDeviceInfo("hidden_phone");
+  EXPECT_EQ(GetOtherDeviceTabsMenuState(profile()),
+            OtherDeviceTabsMenuState::kAllDevicesHidden);
+  EXPECT_TRUE(ShouldShowOtherDeviceTabsMenuItem(profile()));
+  ExpectIneligible(profile());
+}
+
+TEST_F(RemoteTabsMenuUtilTest,
+       BaseMenuStateTakesPrecedenceOverAllDevicesHidden) {
+  Init({syncer::kCrossDeviceTabsInAppMenu,
+        syncer::kDeviceTabVisibilitySettings});
+  AddSession("hidden_phone", DeviceInfo::FormFactor::kPhone);
+  sync_sessions::SessionSyncPrefs(profile()->GetPrefs())
+      .SetSessionVisibility("hidden_phone",
+                            sync_sessions::SessionVisibility::kHidden);
+  ASSERT_EQ(GetOtherDeviceTabsMenuState(profile()),
+            OtherDeviceTabsMenuState::kAllDevicesHidden);
+
+  sync_service()->GetUserSettings()->SetSelectedType(
+      syncer::UserSelectableType::kTabs, false);
+  sync_service()->GetUserSettings()->SetSelectedType(
+      syncer::UserSelectableType::kHistory, false);
+  EXPECT_EQ(GetOtherDeviceTabsMenuState(profile()),
+            BUILDFLAG(ENABLE_DICE_SUPPORT)
+                ? OtherDeviceTabsMenuState::kHistorySyncOff
+                : OtherDeviceTabsMenuState::kHidden);
+  EXPECT_EQ(ShouldShowOtherDeviceTabsMenuItem(profile()),
+            BUILDFLAG(ENABLE_DICE_SUPPORT));
+
+  sync_service()->GetUserSettings()->SetSelectedType(
+      syncer::UserSelectableType::kTabs, true);
+  sync_service()->GetUserSettings()->SetSelectedType(
+      syncer::UserSelectableType::kHistory, true);
+  ASSERT_EQ(GetOtherDeviceTabsMenuState(profile()),
+            OtherDeviceTabsMenuState::kAllDevicesHidden);
+
+  sync_service()->SetPassphraseRequired();
+  EXPECT_EQ(GetOtherDeviceTabsMenuState(profile()),
+            OtherDeviceTabsMenuState::kHidden);
+  EXPECT_FALSE(ShouldShowOtherDeviceTabsMenuItem(profile()));
+}
+
+TEST_F(RemoteTabsMenuUtilTest, NotAllDevicesHiddenWhenOpenTabsDelegateNull) {
+  Init({syncer::kCrossDeviceTabsInAppMenu,
+        syncer::kDeviceTabVisibilitySettings});
+  AddDeviceInfo("hidden_off", DeviceInfo::OsType::kAndroid,
+                DeviceInfo::FormFactor::kTablet, "Pixel Tablet",
+                {syncer::BOOKMARKS});
+  sync_sessions::SessionSyncPrefs(profile()->GetPrefs())
+      .SetSessionVisibility("hidden_off",
+                            sync_sessions::SessionVisibility::kHidden);
+  ASSERT_EQ(GetOtherDeviceTabsMenuState(profile()),
+            OtherDeviceTabsMenuState::kAllDevicesHidden);
+
+  // While foreign sessions are unavailable during loading, a hidden
+  // history-sync-off device must not trigger `kAllDevicesHidden`.
+  session_sync_service()->SetOpenTabsUIDelegateEnabled(false);
+  EXPECT_EQ(GetOtherDeviceTabsMenuState(profile()),
+            OtherDeviceTabsMenuState::kShowingTabs);
 }
 
 TEST_F(RemoteTabsMenuUtilTest, EligibleWhenSoleZeroTabSession) {

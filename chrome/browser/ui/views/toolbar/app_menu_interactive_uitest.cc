@@ -93,6 +93,7 @@
 #include "components/sync_device_info/test_device_info_builder.h"
 #include "components/sync_sessions/open_tabs_ui_delegate.h"
 #include "components/sync_sessions/session_store.h"
+#include "components/sync_sessions/session_sync_prefs.h"
 #include "components/sync_sessions/session_sync_service.h"
 #include "components/user_education/common/user_education_data.h"
 #include "components/user_education/common/user_education_storage_service.h"
@@ -1705,6 +1706,52 @@ IN_PROC_BROWSER_TEST_F(AppMenuOtherDeviceTabsGlowUpVisibilityInteractiveTest,
                               kSkipPixelTestsReason),
       ScreenshotSurface(kSignInOnPhoneRow, "other_device_tabs_menu",
                         kDeviceTabVisibilityBaselineCl));
+}
+
+IN_PROC_BROWSER_TEST_F(AppMenuOtherDeviceTabsGlowUpVisibilityInteractiveTest,
+                       ShowSubmenuAllDevicesHidden) {
+  SignInAndStartSessionSync();
+  const base::Time now = base::Time::Now();
+  RecentTabsBuilderTestHelper helper;
+  helper.AddSession();
+  helper.SetSessionName(0, "Laptop");
+  helper.SetSessionFormFactor(0, syncer::DeviceInfo::FormFactor::kDesktop);
+  helper.AddWindow(0);
+  helper.AddTabWithInfo(0, 0, now - base::Minutes(1), u"Tab 0");
+  helper.ExportToSessionSync(sync_processor());
+  sync_sessions::SessionSyncPrefs(browser()->GetProfile()->GetPrefs())
+      .SetSessionVisibility(
+          "session_tag" + base::NumberToString(helper.GetSessionID(0).id()),
+          sync_sessions::SessionVisibility::kHidden);
+
+  static constexpr char kHeaderRow[] = "all_devices_hidden_header_row";
+  static constexpr char kAllDevicesHiddenBaselineCl[] = "9054619";
+  RunTestSequence(
+      // Keeps a cursor left over by an earlier test from hovering the menus.
+      MoveMouseTo(kToolbarAppMenuButtonElementId),
+      PressButton(kToolbarAppMenuButtonElementId),
+      SelectMenuItem(AppMenuModel::kOtherDeviceTabsMenuItem, kMouse),
+      NameMenuItemWithTitle(
+          kHeaderRow,
+          l10n_util::GetStringUTF16(IDS_OTHER_DEVICE_TABS_NO_DEVICES_LISTED)),
+      CheckView(kHeaderRow,
+                [](views::MenuItemView* item) {
+                  return item->GetType() == views::MenuItemView::Type::kTitle &&
+                         !item->GetEnabled();
+                }),
+      NameMenuItemWithTitle(
+          kManageVisibilityRow,
+          l10n_util::GetStringUTF16(IDS_OTHER_DEVICE_TABS_MANAGE_VISIBILITY)),
+      CheckView(kManageVisibilityRow,
+                [](views::MenuItemView* item) {
+                  const auto& children = item->parent()->children();
+                  return item->GetEnabled() && children.size() == 2u &&
+                         children[1] == item;
+                }),
+      SetOnIncompatibleAction(OnIncompatibleAction::kIgnoreAndContinue,
+                              kSkipPixelTestsReason),
+      ScreenshotSurface(kManageVisibilityRow, "other_device_tabs_menu",
+                        kAllDevicesHiddenBaselineCl));
 }
 
 namespace {

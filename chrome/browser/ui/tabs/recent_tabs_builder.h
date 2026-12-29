@@ -124,10 +124,12 @@ class RecentTabsBuilder {
   // `kHeader` rows for remote devices with history sync off ordered by recency
   // and an optional footer command (`kCommand`) to manage device tab visibility
   // (with `kDivider` separators between sections). Returns an empty vector if
-  // the menu entry is hidden (`kHidden`). Returns early, without the footer,
-  // with:
+  // the menu entry is hidden (`kHidden`). Returns early, without the trailing
+  // divider and footer, with:
   // - a `kHeader` + `kCommand` prompt if local history or tab sync is off;
   // - a "Loading..." `kHeader` until session data is available;
+  // - a "No devices listed" `kHeader` + manage-visibility `kCommand` (without a
+  //   leading divider) if all remote devices are hidden;
   // - a "No other device found" `kHeader` if there are no other devices, plus a
   //   sign-in `kCommand` if the cross-device sign-in promo is enabled.
   static std::vector<RecentTabItem> BuildOtherDeviceTabs(Profile* profile);
