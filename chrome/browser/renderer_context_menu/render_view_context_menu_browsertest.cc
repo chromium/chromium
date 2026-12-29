@@ -26,6 +26,7 @@
 #include "base/i18n/test/scoped_rtl_for_testing.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/ref_counted.h"
+#include "base/memory/weak_ptr.h"
 #include "base/metrics/statistics_recorder.h"
 #include "base/notreached.h"
 #include "base/run_loop.h"
@@ -267,6 +268,8 @@
 #include "chrome/browser/ui/lens/lens_overlay_controller.h"
 #include "components/lens/lens_overlay_permission_utils.h"
 #include "ui/events/test/event_generator.h"
+#include "ui/views/widget/any_widget_observer.h"
+#include "ui/views/widget/widget.h"
 #endif
 
 using content::WebContents;
@@ -4051,6 +4054,79 @@ IN_PROC_BROWSER_TEST_F(LensBrowserBaseTest, LensRegionSearchNonGoogleDSE) {
   // Match strings up to the query.
   EXPECT_THAT(new_tab_content, expected_content);
   ExpectThatRequestContainsImageData(new_tab);
+}
+
+// Regression test verifying that `ExecRegionSearch()` does not use-after-free
+// `this` if showing the region search instructions bubble synchronously
+// destroys the context menu (e.g., via an activation change closing its tab).
+IN_PROC_BROWSER_TEST_F(LensBrowserBaseTest,
+                       LensRegionSearchMenuDestroyedDuringStart) {
+  SetupAndLoadPage("/empty.html");
+  content::WebContents* web_contents =
+      browser()->GetTabStripModel()->GetActiveWebContents();
+
+  auto menu = TestRenderViewContextMenu::Create(
+      web_contents, web_contents->GetLastCommittedURL());
+
+  bool menu_destroyed = false;
+  views::AnyWidgetObserver observer(views::test::AnyWidgetTestPasskey{});
+  observer.set_shown_callback(
+      base::BindLambdaForTesting([&](views::Widget* widget) {
+        if (widget->GetName() == "LensRegionSearchInstructionsView" && menu) {
+          menu.reset();
+          menu_destroyed = true;
+        }
+      }));
+
+  menu->ExecuteCommand(IDC_CONTENT_CONTEXT_LENS_REGION_SEARCH,
+                       ui::EF_MOUSE_BUTTON);
+
+  EXPECT_TRUE(menu_destroyed);
+  EXPECT_EQ(menu, nullptr);
+  lens::LensRegionSearchController::From(browser())->Close();
+}
+
+// Regression test verifying that neither `ExecRegionSearch()` nor
+// `LensRegionSearchController::StartCaptureInternal()` dereferences freed or
+// reset state if showing the instructions bubble synchronously destroys the
+// context menu and closes the active tab.
+IN_PROC_BROWSER_TEST_F(LensBrowserBaseTest,
+                       LensRegionSearchActiveTabClosedDuringBubbleShow) {
+  SetupAndLoadPage("/empty.html");
+  ASSERT_TRUE(ui_test_utils::NavigateToURLWithDisposition(
+      browser(), embedded_test_server()->GetURL("/empty.html"),
+      ui::mojom::WindowOpenDisposition::kNewForegroundTab,
+      ui_test_utils::BROWSER_TEST_WAIT_FOR_LOAD_STOP));
+  content::WebContents* web_contents =
+      browser()->GetTabStripModel()->GetActiveWebContents();
+  base::WeakPtr<content::WebContents> weak_contents =
+      web_contents->GetWeakPtr();
+
+  auto menu = TestRenderViewContextMenu::Create(
+      web_contents, web_contents->GetLastCommittedURL());
+
+  bool tab_closed = false;
+  views::AnyWidgetObserver observer(views::test::AnyWidgetTestPasskey{});
+  observer.set_shown_callback(
+      base::BindLambdaForTesting([&](views::Widget* widget) {
+        if (widget->GetName() == "LensRegionSearchInstructionsView" && menu) {
+          menu.reset();
+          browser()->GetTabStripModel()->CloseWebContentsAt(
+              browser()->GetTabStripModel()->active_index(),
+              TabCloseTypes::CLOSE_NONE);
+          tab_closed = true;
+        }
+      }));
+
+  menu->ExecuteCommand(IDC_CONTENT_CONTEXT_LENS_REGION_SEARCH,
+                       ui::EF_MOUSE_BUTTON);
+
+  EXPECT_TRUE(tab_closed);
+  EXPECT_EQ(menu, nullptr);
+  EXPECT_FALSE(weak_contents);
+  EXPECT_EQ(browser()->GetTabStripModel()->count(), 1);
+  EXPECT_FALSE(lens::LensRegionSearchController::From(browser())
+                   ->IsCaptureModeActiveForTesting());
 }
 
 IN_PROC_BROWSER_TEST_F(LensBrowserBaseTest, LensImageSearch) {

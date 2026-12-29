@@ -7,6 +7,7 @@
 #include <utility>
 
 #include "base/functional/bind.h"
+#include "base/memory/weak_ptr.h"
 #include "base/metrics/histogram_macros.h"
 #include "chrome/browser/image_editor/screenshot_flow.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
@@ -137,13 +138,20 @@ void LensRegionSearchController::StartForRegionSelection(
 #if BUILDFLAG(ENABLE_LENS_DESKTOP_GOOGLE_BRANDED_FEATURES)
   // Create user education bubble anchored to the toolbar container.
   bubble_widget_ = OpenLensRegionSearchInstructions(
-      browser,
-      base::BindOnce(&LensRegionSearchController::Close,
-                     base::Unretained(this)),
-      base::BindOnce(&LensRegionSearchController::Escape,
-                     base::Unretained(this)),
+      browser, base::BindOnce(&LensRegionSearchController::Close, weak_this_),
+      base::BindOnce(&LensRegionSearchController::Escape, weak_this_),
       IDS_CAPTURE_REGION_BUBBLE_TEXT);
+  base::WeakPtr<LensRegionSearchController> weak_this = weak_this_;
   bubble_widget_->Show();
+  // `Show()` may synchronously close the observed WebContents or browser,
+  // destroying `this` or cancelling capture and resetting `screenshot_flow_`.
+  if (!weak_this) {
+    return;
+  }
+  if (!in_capture_mode_ || !screenshot_flow_) {
+    HandleCaptureFailure();
+    return;
+  }
 #endif
   screenshot_flow_->StartForRegionSelection(base::BindOnce(
       &LensRegionSearchController::OnRegionSelectionCompleted, weak_this_));
@@ -189,13 +197,16 @@ void LensRegionSearchController::StartCaptureInternal(
     // Create user education bubble anchored to the toolbar container.
     // This is only done for non-fulllscreen capture.
     bubble_widget_ = OpenLensRegionSearchInstructions(
-        browser,
-        base::BindOnce(&LensRegionSearchController::Close,
-                       base::Unretained(this)),
-        base::BindOnce(&LensRegionSearchController::Escape,
-                       base::Unretained(this)),
+        browser, base::BindOnce(&LensRegionSearchController::Close, weak_this_),
+        base::BindOnce(&LensRegionSearchController::Escape, weak_this_),
         IDS_LENS_REGION_SEARCH_BUBBLE_TEXT);
+    base::WeakPtr<LensRegionSearchController> weak_this = weak_this_;
     bubble_widget_->Show();
+    // `Show()` may synchronously close the observed WebContents or browser,
+    // destroying `this` or cancelling capture and resetting `screenshot_flow_`.
+    if (!weak_this || !in_capture_mode_ || !screenshot_flow_) {
+      return;
+    }
 #endif
     screenshot_flow_->Start(std::move(callback));
   }
