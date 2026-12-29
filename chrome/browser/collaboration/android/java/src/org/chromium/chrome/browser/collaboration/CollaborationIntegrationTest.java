@@ -263,30 +263,42 @@ public class CollaborationIntegrationTest {
         // about the mapping. Once both of these happen, we're safe to continue, but the order of
         // these is not deterministic and we must wait for both.
         int startingAddedCount =
-                ThreadUtils.runOnUiThreadBlocking(() -> mCountingShareObserver.groupChangedCount);
+                ThreadUtils.runOnUiThreadBlocking(() -> mCountingShareObserver.groupAddedCount);
         int startingNonNullSyncCount =
                 ThreadUtils.runOnUiThreadBlocking(
                         () -> mCountingSyncObserver.nonNullTabGroupLocalIdChangedCount);
         mCollaborationTestUtils.prepareToShareGroup(localTabGroupId, collaborationId);
         CriteriaHelper.pollUiThread(
-                () -> mCountingShareObserver.groupAddedCount > startingAddedCount);
+                () -> mCountingShareObserver.groupAddedCount > startingAddedCount,
+                "Timed out waiting for groupAddedCount to increment.",
+                SyncTestUtil.TIMEOUT_MS,
+                CriteriaHelper.DEFAULT_POLLING_INTERVAL);
         CriteriaHelper.pollUiThread(
                 () ->
                         mCountingSyncObserver.nonNullTabGroupLocalIdChangedCount
-                                > startingNonNullSyncCount);
+                                > startingNonNullSyncCount,
+                "Timed out waiting for nonNullTabGroupLocalIdChangedCount to increment.",
+                SyncTestUtil.TIMEOUT_MS,
+                CriteriaHelper.DEFAULT_POLLING_INTERVAL);
     }
 
     private void memberJoinsSharedGroup(String collaborationId, AccountInfo accountInfo) {
-        mDataSharingSDKDelegate.addMembers(
-                collaborationId, accountInfoToGroupMember(accountInfo, MemberRole.MEMBER));
+        int startingChangedCount =
+                ThreadUtils.runOnUiThreadBlocking(
+                        () -> {
+                            mDataSharingSDKDelegate.addMembers(
+                                    collaborationId,
+                                    accountInfoToGroupMember(accountInfo, MemberRole.MEMBER));
+                            return mCountingShareObserver.groupChangedCount;
+                        });
         // Will override the previous specifics with a different consistency_token.
         mSyncTestRule.getFakeServerHelper().addCollaborationGroupToFakeServer(collaborationId);
-
-        int startingChangedCount =
-                ThreadUtils.runOnUiThreadBlocking(() -> mCountingShareObserver.groupChangedCount);
         SyncTestUtil.triggerSync(mProfile);
         CriteriaHelper.pollUiThread(
-                () -> mCountingShareObserver.groupChangedCount > startingChangedCount);
+                () -> mCountingShareObserver.groupChangedCount > startingChangedCount,
+                "Timed out waiting for member join group change notification.",
+                SyncTestUtil.TIMEOUT_MS,
+                CriteriaHelper.DEFAULT_POLLING_INTERVAL);
     }
 
     @Test
