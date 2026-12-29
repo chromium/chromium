@@ -4,6 +4,7 @@
 
 #include "chrome/updater/win/ui/webview2_progress_model.h"
 
+#include <algorithm>
 #include <optional>
 #include <string>
 #include <utility>
@@ -43,6 +44,7 @@ WebView2Presentation WebView2ProgressModel::GetPresentation() const {
   // Use "\n" line breaks in every status, including success and error
   // summaries.
   base::ReplaceSubstringsAfterOffset(&status_text, 0, "\r\n", "\n");
+  std::ranges::replace(status_text, '\r', '\n');
   return {
       .status_text = std::move(status_text),
       .title =

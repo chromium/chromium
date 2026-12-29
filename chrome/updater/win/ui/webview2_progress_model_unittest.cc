@@ -152,12 +152,13 @@ TEST_F(WebView2ProgressModelTest, CompletionShowsNormalizedText) {
 
   ObserverCompletionInfo info;
   info.completion_code = CompletionCodes::COMPLETION_CODE_SUCCESS;
-  info.completion_text = u"Line one\r\nLine two";
+  info.completion_text = u"Line one\r\nLine two\rLine three\r\r\nLine four";
   model.OnComplete(info);
 
   EXPECT_TRUE(model.is_complete());
   const WebView2Presentation presentation = model.GetPresentation();
-  EXPECT_EQ(presentation.status_text, "Line one\nLine two");
+  EXPECT_EQ(presentation.status_text,
+            "Line one\nLine two\nLine three\n\nLine four");
   EXPECT_EQ(presentation.progress, 100);
   EXPECT_FALSE(presentation.is_marquee);
   EXPECT_TRUE(presentation.is_complete);

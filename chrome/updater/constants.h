@@ -5,7 +5,6 @@
 #ifndef CHROME_UPDATER_CONSTANTS_H_
 #define CHROME_UPDATER_CONSTANTS_H_
 
-#include <optional>
 #include <utility>
 
 #include "base/time/time.h"
