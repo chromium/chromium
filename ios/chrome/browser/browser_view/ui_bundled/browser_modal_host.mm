@@ -2306,8 +2306,6 @@ const char kOpenDownloadsPerProfileTypeHistogram[] =
       [[DefaultBrowserGenericPromoCoordinator alloc]
           initWithBaseViewController:_baseViewController
                              browser:_browser];
-  // TODO(crbug.com/557067296): Do not pass self as handler here.
-  _defaultBrowserGenericPromoCoordinator.handler = self;
 
   if (IsDefaultBrowserOffCyclePromoEnabled()) {
     _defaultBrowserGenericPromoCoordinator.promoWasFromOffCycleTrigger = YES;

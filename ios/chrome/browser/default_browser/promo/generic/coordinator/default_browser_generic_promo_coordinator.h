@@ -8,13 +8,9 @@
 #import <UIKit/UIKit.h>
 
 #import "ios/chrome/browser/default_browser/promo/generic/coordinator/default_browser_generic_promo_mediator.h"
-#import "ios/chrome/browser/default_browser/promo/generic/public/default_browser_generic_promo_commands.h"
 #import "ios/chrome/browser/shared/coordinator/chrome_coordinator/chrome_coordinator.h"
 
 @interface DefaultBrowserGenericPromoCoordinator : ChromeCoordinator
-
-// Handler for all actions of this coordinator.
-@property(nonatomic, weak) id<DefaultBrowserGenericPromoCommands> handler;
 
 // Whether or not this showing is from the off-cycle promo. If so, the promo
 // will use the Default Apps iOS Settings page, if available (iOS 18.3+).

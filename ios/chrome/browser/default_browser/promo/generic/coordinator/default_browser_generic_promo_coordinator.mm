@@ -32,8 +32,6 @@ using base::UserMetricsAction;
 @implementation DefaultBrowserGenericPromoCoordinator {
   // Main view controller for this coordinator.
   DefaultBrowserInstructionsViewController* _viewController;
-  // Default browser promo command handler.
-  id<DefaultBrowserGenericPromoCommands> _defaultBrowserPromoHandler;
 }
 
 #pragma mark - ChromeCoordinator
@@ -71,9 +69,9 @@ using base::UserMetricsAction;
       "IOS.DefaultBrowserVideoPromo.Fullscreen.OpenSettingsTapped"));
 
   if (IsDefaultAppsDestinationAvailable()) {
-    [_handler hidePromo];
     id<PictureInPictureCommands> PIPHandler = HandlerForProtocol(
         self.browser->GetCommandDispatcher(), PictureInPictureCommands);
+    [self hidePromo];
     OpenIOSDefaultBrowserSettingsPage(/*force_default_apps_if_available=*/true,
                                       /*ui_application_to_use=*/nil,
                                       PIPHandler);
@@ -82,7 +80,7 @@ using base::UserMetricsAction;
 
   [_mediator didTapPrimaryActionButton:
                  /*useDefaultAppsDestination=*/_promoWasFromOffCycleTrigger];
-  [_handler hidePromo];
+  [self hidePromo];
 }
 
 - (void)didTapSecondaryActionButton {
@@ -92,7 +90,7 @@ using base::UserMetricsAction;
       IOSDefaultBrowserVideoPromoAction::kSecondaryActionTapped);
   RecordAction(
       UserMetricsAction("IOS.DefaultBrowserVideoPromo.Fullscreen.Dismiss"));
-  [_handler hidePromo];
+  [self hidePromo];
 }
 
 - (void)didTapTertiaryActionButton {
@@ -114,19 +112,17 @@ using base::UserMetricsAction;
         IOSDefaultBrowserVideoPromoAction::kSwipeDown);
     RecordAction(
         UserMetricsAction("IOS.DefaultBrowserVideoPromo.Fullscreen.Dismiss"));
-    [_handler hidePromo];
-}
-
-#pragma mark - Public
-
-- (id<DefaultBrowserGenericPromoCommands>)defaultBrowserPromoHandler {
-  id<DefaultBrowserGenericPromoCommands> handler = HandlerForProtocol(
-      self.browser->GetCommandDispatcher(), DefaultBrowserGenericPromoCommands);
-
-  return handler;
+    [self hidePromo];
 }
 
 #pragma mark - Private
+
+// Hides the promo via the command dispatcher.
+- (void)hidePromo {
+  id<DefaultBrowserGenericPromoCommands> handler = HandlerForProtocol(
+      self.browser->GetCommandDispatcher(), DefaultBrowserGenericPromoCommands);
+  [handler hidePromo];
+}
 
 - (void)showPromo {
   _viewController = [[DefaultBrowserInstructionsViewController alloc]

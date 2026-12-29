@@ -73,7 +73,9 @@ class DefaultBrowserGenericPromoCoordinatorTest : public PlatformTest {
                            browser:browser_.get()];
     default_browser_generic_promo_handler_ =
         OCMStrictProtocolMock(@protocol(DefaultBrowserGenericPromoCommands));
-    coordinator_.handler = default_browser_generic_promo_handler_;
+    [browser_->GetCommandDispatcher()
+        startDispatchingToTarget:default_browser_generic_promo_handler_
+                     forProtocol:@protocol(DefaultBrowserGenericPromoCommands)];
   }
 
   void TearDown() override {

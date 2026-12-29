@@ -1539,9 +1539,6 @@ TEST_F(BrowserModalHostTest, HidesDefaultBrowserPromo) {
                 initWithBaseViewController:base_view_controller_
                                    browser:browser_.get()])
       .andReturn(mockCoordinator);
-  OCMExpect([mockCoordinator
-      setHandler:static_cast<id<DefaultBrowserGenericPromoCommands>>(
-                     modal_host_)]);
   OCMExpect([mockCoordinator start]);
 
   [promosHandler showDefaultBrowserPromo];
