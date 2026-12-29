@@ -1,0 +1,52 @@
+Tests that evaluation in console that throws works fine when script is paused.
+
+Evaluating: injectedFunction()
+Result: object/error Error
+Exception text: Uncaught
+Error.stack:
+Error: injectedObj.func
+    at Object.func (injected.js:4:15)
+    at injectedFunction (injected.js:7:24)
+    at eval (eval at testFunction (:14:7), <anonymous>:1:1)
+    at testFunction (test.js:14:7)
+StackTrace:
+    func (injected.js:4:15)
+    injectedFunction (injected.js:7:24)
+    eval (<eval>:1:1)
+    testFunction (test.js:14:7)
+  [setTimeout]
+    scheduleTestFunction (test.js:18:7)
+    (anonymous) (<eval>:1:1)
+
+Evaluating: localObj.func()
+Result: object/error Error
+Exception text: Uncaught
+Error.stack:
+Error: localObj.func
+    at Object.func (test.js:11:17)
+    at eval (eval at testFunction (:14:7), <anonymous>:1:10)
+    at testFunction (test.js:14:7)
+StackTrace:
+    func (test.js:11:17)
+    eval (<eval>:1:10)
+    testFunction (test.js:14:7)
+  [setTimeout]
+    scheduleTestFunction (test.js:18:7)
+    (anonymous) (<eval>:1:1)
+
+Evaluating: globalObj.func()
+Result: object/error Error
+Exception text: Uncaught
+Error.stack:
+Error: globalObj.func
+    at Object.func (test.js:4:15)
+    at eval (eval at testFunction (:14:7), <anonymous>:1:11)
+    at testFunction (test.js:14:7)
+StackTrace:
+    func (test.js:4:15)
+    eval (<eval>:1:11)
+    testFunction (test.js:14:7)
+  [setTimeout]
+    scheduleTestFunction (test.js:18:7)
+    (anonymous) (<eval>:1:1)
+
