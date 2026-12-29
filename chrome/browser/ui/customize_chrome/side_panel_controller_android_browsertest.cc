@@ -982,8 +982,21 @@ class CustomizeChromeRefreshAndroidBrowserTest
       public testing::WithParamInterface<bool> {
  protected:
   CustomizeChromeRefreshAndroidBrowserTest() {
-    refresh_feature_list_.InitWithFeatureState(
-        ntp_features::kCustomizeChromeRefresh, refresh_enabled());
+    refresh_feature_list_.InitWithFeatureStates(
+        {{ntp_features::kCustomizeChromeRefresh, refresh_enabled()},
+         // Shows the Cards section without a signed-in account (and not
+         // replaced by widgets) so that its toggle row is covered.
+         {ntp_features::kNtpTabGroupsModule, true},
+         {ntp_features::kNtpModuleSignInRequirement, true},
+         {ntp_features::kNtpWidgetPlatform, false}});
+  }
+
+  void SetUpOnMainThread() override {
+    CustomizeChromeSidePanelAndroidBrowserTest::SetUpOnMainThread();
+    // Pins the font scale instead of following the device's, so that the 1x
+    // typography checks hold on every device.
+    browser_->GetProfile()->GetPrefs()->SetDouble(
+        browser_ui::prefs::kWebKitFontScaleFactor, 1.0);
   }
 
   bool refresh_enabled() const { return GetParam(); }
@@ -995,7 +1008,8 @@ class CustomizeChromeRefreshAndroidBrowserTest
 // With the refresh, the page has the colors of the AL spec in light and dark
 // mode. In dark mode, they differ from the native side panel container
 // (side_panel_container_bg_color.xml). Without it, the page keeps the side
-// panel's content and card colors and the separators.
+// panel's content and card colors and the separators. Toggle rows also follow
+// the AL refresh typography when enabled.
 IN_PROC_BROWSER_TEST_P(CustomizeChromeRefreshAndroidBrowserTest,
                        Colors_FollowRefreshSpec) {
   tabs::TabInterface* tab = OpenTabWithCustomizeChromeEntry();
@@ -1155,6 +1169,54 @@ IN_PROC_BROWSER_TEST_P(CustomizeChromeRefreshAndroidBrowserTest,
               base::DictValue()
                   .Set("top", "block")
                   .Set("bottom", refresh_enabled() ? "none" : "block")));
+    }
+
+    if (!dark_mode) {
+      // With the refresh, toggle row titles use Clank's TextLarge and the
+      // Cards row's description uses TextMedium; without it, they keep default
+      // styles. cards_test.ts covers the Cards item labels on desktop.
+      SCOPED_TRACE("toggle_rows");
+      const std::string title =
+          refresh_enabled() ? "16px 400 24px" : "12px 500 16px";
+      const std::string themes_title =
+          refresh_enabled() ? "16px 400 24px" : "12px 400 16px";
+      const std::string cards_description =
+          refresh_enabled() ? "14px 400 20px" : "12px 400 16px";
+      EXPECT_THAT(EvalJsValue(contents, R"(
+              (async () => {
+                const root =
+                    document.querySelector('customize-chrome-app').shadowRoot;
+                const font = (el) => {
+                  const s = getComputedStyle(el);
+                  return `${s.fontSize} ${s.fontWeight} ${s.lineHeight}`;
+                };
+                const cards = root.querySelector('customize-chrome-cards');
+                await cards.updateComplete;
+                const cardsLabel =
+                    cards.shadowRoot.querySelector('#showToggleTitle');
+                await cardsLabel.updateComplete;
+                return {
+                  appearance: font(
+                      root.querySelector('customize-chrome-appearance')
+                          .shadowRoot.querySelector('#followThemeToggleTitle')),
+                  shortcuts: font(
+                      root.querySelector('customize-chrome-shortcuts')
+                          .shadowRoot.querySelector('#showTitle')),
+                  cardsTitle: font(
+                      cardsLabel.shadowRoot.querySelector('#label')),
+                  cardsDescription: font(
+                      cardsLabel.shadowRoot.querySelector('#labelDescription')),
+                  themes: font(root.querySelector('#themesPage')
+                      .shadowRoot.querySelector('#refreshDailyToggleTitle')),
+                };
+              })())"),
+                  base::test::DictionaryHasValues(
+                      base::DictValue()
+                          .Set("appearance", title)
+                          .Set("shortcuts", title)
+                          .Set("cardsTitle", title)
+                          .Set("cardsDescription", cards_description)
+                          .Set("themes", themes_title)));
     }
 
     // Closes Customize Chrome, so that it opens again in the next color mode.
@@ -1333,6 +1395,14 @@ IN_PROC_BROWSER_TEST_F(CustomizeChromeRefreshFontScaleAndroidBrowserTest,
                     contents,
                     {"customize-chrome-appearance", "#followThemeToggleTitle"},
                     "#followThemeToggle"),
+                base::test::DictionaryHasValues(wraps_next_to_toggle.Clone()));
+  }
+
+  {
+    SCOPED_TRACE("shortcuts_toggle_2x");
+    EXPECT_THAT(GetLongTitleLayout(contents,
+                                   {"customize-chrome-shortcuts", "#showTitle"},
+                                   "#showToggleContainer"),
                 base::test::DictionaryHasValues(wraps_next_to_toggle.Clone()));
   }
 

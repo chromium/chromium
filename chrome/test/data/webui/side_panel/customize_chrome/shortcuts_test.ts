@@ -17,7 +17,7 @@ import {fakeMetricsPrivate} from 'chrome://webui-test/metrics_test_support.js';
 import type {TestMock} from 'chrome://webui-test/test_mock.js';
 import {microtasksFinished} from 'chrome://webui-test/test_util.js';
 
-import {installMock} from './test_support.js';
+import {assertStyle, installMock} from './test_support.js';
 
 suite('ShortcutsTest', () => {
   let customizeShortcutsElement: ShortcutsElement;
@@ -138,6 +138,29 @@ suite('ShortcutsTest', () => {
         undefined, customizeShortcutsElement.$.radioSelection.selected);
     assertShown(true);
   }
+
+  test(
+      'show shortcuts title keeps desktop typography with refresh',
+      async () => {
+        await setInitialSettings(
+            /* shortcutsTypes= */[TileType.kCustomLinks],
+            /* shortcutsVisible= */ true, /* shortcutsPersonalVisible= */ true,
+            /* disabledShortcuts= */[TileType.kEnterpriseShortcuts]);
+        // Stands in for .sp-card in app.css, which the text inherits from.
+        customizeShortcutsElement.style.fontSize = '12px';
+        customizeShortcutsElement.style.fontWeight = '500';
+        customizeShortcutsElement.style.lineHeight = '16px';
+        document.documentElement.setAttribute('customize-chrome-refresh', '');
+        try {
+          const title =
+              customizeShortcutsElement.shadowRoot.querySelector('#showTitle')!;
+          assertStyle(title, 'font-size', '12px');
+          assertStyle(title, 'font-weight', '500');
+          assertStyle(title, 'line-height', '16px');
+        } finally {
+          document.documentElement.removeAttribute('customize-chrome-refresh');
+        }
+      });
 
   test('selections are mutually exclusive', async () => {
     await setInitialSettings(

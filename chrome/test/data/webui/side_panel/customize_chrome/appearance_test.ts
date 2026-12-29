@@ -103,6 +103,24 @@ suite('AppearanceTest', () => {
     }
   });
 
+  test(
+      'follow device colors title keeps desktop typography with refresh',
+      () => {
+        // Stands in for .sp-card in app.css, which the text inherits from.
+        appearanceElement.style.fontSize = '12px';
+        appearanceElement.style.fontWeight = '500';
+        appearanceElement.style.lineHeight = '16px';
+        document.documentElement.setAttribute('customize-chrome-refresh', '');
+        try {
+          const title = $$(appearanceElement, '#followThemeToggleTitle')!;
+          assertStyle(title, 'font-size', '12px');
+          assertStyle(title, 'font-weight', '500');
+          assertStyle(title, 'line-height', '16px');
+        } finally {
+          document.documentElement.removeAttribute('customize-chrome-refresh');
+        }
+      });
+
   test('appearance edit button creates event', async () => {
     const eventPromise = eventToPromise('edit-theme-click', appearanceElement);
     appearanceElement.$.editThemeButton.click();

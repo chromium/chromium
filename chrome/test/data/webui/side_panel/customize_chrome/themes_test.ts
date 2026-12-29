@@ -18,7 +18,7 @@ import {fakeMetricsPrivate} from 'chrome://webui-test/metrics_test_support.js';
 import type {TestMock} from 'chrome://webui-test/test_mock.js';
 import {eventToPromise, isVisible, microtasksFinished} from 'chrome://webui-test/test_util.js';
 
-import {$$, createBackgroundImage, createTheme, installMock} from './test_support.js';
+import {$$, assertStyle, createBackgroundImage, createTheme, installMock} from './test_support.js';
 
 function createTestCollection(name: string): BackgroundCollection {
   const testCollection: BackgroundCollection = {
@@ -75,6 +75,17 @@ suite('ThemesTest', () => {
     themesElement = document.createElement('customize-chrome-themes');
     document.body.appendChild(themesElement);
     metrics = fakeMetricsPrivate();
+  });
+
+  test('refresh daily title keeps desktop typography with refresh', () => {
+    document.documentElement.setAttribute('customize-chrome-refresh', '');
+    try {
+      const title = $$(themesElement, '#refreshDailyToggleTitle')!;
+      assertStyle(title, 'font-size', '12px');
+      assertStyle(title, 'line-height', '16px');
+    } finally {
+      document.documentElement.removeAttribute('customize-chrome-refresh');
+    }
   });
 
   test('themes buttons create events', async () => {

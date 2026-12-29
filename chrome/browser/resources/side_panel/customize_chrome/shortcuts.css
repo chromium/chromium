@@ -81,10 +81,27 @@ cr-checkbox {
 }
 
 <if expr="is_android">
-/* Clank list item: options align with the card padding, the trailing control
- * is vertically centered, and the label uses Clank's TextLarge with a
- * TextMedium description. */
+/* Clank list item: toggle title and option labels use Clank's TextLarge
+ * (option descriptions use TextMedium), options align with the card padding,
+ * and the trailing control is vertically centered. */
 :host-context([customize-chrome-refresh]) {
+  /* Long or scaled titles wrap inside the row, 16px away from the toggle. */
+  #showToggleContainer {
+    gap: 16px;
+  }
+
+  #showTitle {
+    font-size: 16px;
+    font-weight: 400;
+    line-height: 24px;
+    min-width: 0;
+    overflow-wrap: break-word;
+  }
+
+  #showToggle {
+    flex-shrink: 0;
+  }
+
   .option {
     align-items: center;
     padding-block: 12px;

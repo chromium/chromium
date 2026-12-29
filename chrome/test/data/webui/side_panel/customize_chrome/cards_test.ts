@@ -482,6 +482,41 @@ suite('CardsTest', () => {
     assertFalse(getToggleElement().hasAttribute('aria-description'));
   });
 
+  test(
+      'cards toggle and item labels keep desktop typography with refresh',
+      async () => {
+        await setupTest(
+            [{
+              id: 'foo',
+              name: 'foo name',
+              description: 'foo description',
+              enabled: true,
+              visible: true,
+            }],
+            /*modulesManaged=*/ false,
+            /*modulesVisible=*/ true);
+        // Stands in for .sp-card in app.css, which the text inherits from.
+        customizeCards.style.fontSize = '12px';
+        customizeCards.style.fontWeight = '500';
+        customizeCards.style.lineHeight = '16px';
+        document.documentElement.setAttribute('customize-chrome-refresh', '');
+        try {
+          for (const labelEl
+                   of [customizeCards.$.showToggleTitle,
+                       customizeCards.shadowRoot.querySelector<
+                           ButtonLabelElement>('.card .card-label')!,
+          ]) {
+            assertStyle(labelEl.$.label, 'font-size', '12px');
+            assertStyle(labelEl.$.label, 'font-weight', '500');
+            assertStyle(labelEl.$.label, 'line-height', '16px');
+            assertStyle(labelEl.$.labelDescription, 'font-size', '12px');
+            assertStyle(labelEl.$.labelDescription, 'line-height', '16px');
+          }
+        } finally {
+          document.documentElement.removeAttribute('customize-chrome-refresh');
+        }
+      });
+
   suite('Metrics', () => {
     setup(async () => {
       await setupTest([], /*modulesManaged=*/ false, /*modulesVisible=*/ true);

@@ -54,3 +54,26 @@ cr-toggle {
   flex-shrink: 0;
   margin-inline-start: 16px;
 }
+
+<if expr="is_android">
+/* Clank's TextLarge label over a TextMedium description for the Cards toggle
+ * row and each card item. #showToggleTitle is listed so it overrides
+ * toggle_container_shared.css's ID selector. */
+:host-context([customize-chrome-refresh]) {
+  #showToggleTitle,
+  .card-checkbox::part(label-container) {
+    min-width: 0;
+    overflow-wrap: break-word;
+  }
+
+  #showToggleTitle,
+  customize-chrome-button-label {
+    --customize-chrome-button-label-description-font-size: 14px;
+    --customize-chrome-button-label-description-line-height: 20px;
+    --customize-chrome-button-label-description-margin-block-start: 0;
+    font-size: 16px;
+    font-weight: 400;
+    line-height: 24px;
+  }
+}
+</if>
