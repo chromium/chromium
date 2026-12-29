@@ -428,10 +428,12 @@ bool H264Parser::FindStartCodeInClearRanges(
 
     // Construct a Ranges object that represents the region occupied
     // by the start code and the 1 byte needed to read the NAL unit type.
-    auto start_code = data.subspan(offset_temp + *offset, *start_code_size);
+    // That byte doesn't exist if the start code is at the end of `data`.
+    auto remaining = data.subspan(offset_temp + *offset);
+    auto region =
+        remaining.first(std::min(*start_code_size + 1, remaining.size()));
     Ranges<const uint8_t*> start_code_range;
-    start_code_range.Add(start_code.data(),
-                         UNSAFE_TODO(base::to_address(start_code.end()) + 1));
+    start_code_range.Add(region.data(), base::to_address(region.end()));
 
     if (encrypted_ranges.IntersectionWith(start_code_range).size() > 0) {
       // The start code is inside an encrypted section so we need to scan

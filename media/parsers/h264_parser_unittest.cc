@@ -326,6 +326,60 @@ TEST(H264ParserTest, GetCurrentSubsamplesClearBytesExceedStream) {
   EXPECT_EQ(0u, nalu_subsamples[0].cypher_bytes);
 }
 
+// Verify that a start code at the very end of the stream, where no NALU header
+// follows it, ends the current NALU unless it is encrypted.
+TEST(H264ParserTest, EncryptedStreamEndsWithStartCode) {
+  constexpr auto kStream = std::to_array<uint8_t>(
+      {0x00, 0x00, 0x01, 0x65,  // Start code and IDR slice NALU header.
+       0x10, 0x11, 0x12, 0x13,  // Bogus encrypted data.
+       0x00, 0x00, 0x01});      // Start code at the end, no NALU header.
+  H264Parser parser;
+  H264NALU nalu;
+
+  // The last start code is clear.
+  std::vector<SubsampleEntry> subsamples = {{4u, 4u}, {3u, 0u}};
+  parser.SetEncryptedStream(kStream, subsamples);
+  ASSERT_EQ(H264Parser::kOk, parser.AdvanceToNextNALU(&nalu));
+  auto nalu_subsamples = parser.GetCurrentSubsamples();
+  ASSERT_EQ(1u, nalu_subsamples.size());
+  EXPECT_EQ(1u, nalu_subsamples[0].clear_bytes);
+  EXPECT_EQ(4u, nalu_subsamples[0].cypher_bytes);
+  EXPECT_EQ(H264Parser::kEOStream, parser.AdvanceToNextNALU(&nalu));
+
+  // The last start code is encrypted, so it is part of the NALU.
+  subsamples = {{4u, 7u}};
+  parser.SetEncryptedStream(kStream, subsamples);
+  ASSERT_EQ(H264Parser::kOk, parser.AdvanceToNextNALU(&nalu));
+  nalu_subsamples = parser.GetCurrentSubsamples();
+  ASSERT_EQ(1u, nalu_subsamples.size());
+  EXPECT_EQ(1u, nalu_subsamples[0].clear_bytes);
+  EXPECT_EQ(7u, nalu_subsamples[0].cypher_bytes);
+  EXPECT_EQ(H264Parser::kEOStream, parser.AdvanceToNextNALU(&nalu));
+}
+
+// Verify that a clear start code is skipped if the byte after it, where the
+// NALU header would be, is encrypted.
+TEST(H264ParserTest, StartCodeBeforeEncryptedByteIsSkipped) {
+  constexpr auto kStream = std::to_array<uint8_t>(
+      {0x00, 0x00, 0x01, 0x65,  // Start code and IDR slice NALU header.
+       0x10, 0x11,              // Bogus encrypted data.
+       0x00, 0x00, 0x01,        // Clear start code.
+       0x06, 0x12});            // Encrypted data in place of a NALU header.
+  std::vector<SubsampleEntry> subsamples = {{4u, 2u}, {3u, 2u}};
+  H264Parser parser;
+  parser.SetEncryptedStream(kStream, subsamples);
+
+  H264NALU nalu;
+  ASSERT_EQ(H264Parser::kOk, parser.AdvanceToNextNALU(&nalu));
+  auto nalu_subsamples = parser.GetCurrentSubsamples();
+  ASSERT_EQ(2u, nalu_subsamples.size());
+  EXPECT_EQ(1u, nalu_subsamples[0].clear_bytes);
+  EXPECT_EQ(2u, nalu_subsamples[0].cypher_bytes);
+  EXPECT_EQ(3u, nalu_subsamples[1].clear_bytes);
+  EXPECT_EQ(2u, nalu_subsamples[1].cypher_bytes);
+  EXPECT_EQ(H264Parser::kEOStream, parser.AdvanceToNextNALU(&nalu));
+}
+
 // Verify recovery point SEI is correctly parsed.
 TEST(H264ParserTest, RecoveryPointSEIParsing) {
   constexpr auto kStream = std::to_array<uint8_t>({
