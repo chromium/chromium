@@ -8,10 +8,8 @@
 #include <string_view>
 
 #include "base/base_paths.h"
-#include "base/json/string_escape.h"
 #include "base/path_service.h"
 #include "base/strings/escape.h"
-#include "base/strings/strcat.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/time/time.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
@@ -50,8 +48,8 @@ class JsInProcessFuzzer : public InProcessFuzzer {
   int Fuzz(const uint8_t* data, size_t size) override;
 
  private:
-  // Handles running a Mojo program. Navigates to the Mojo scripts page if
-  // needed and runs the program in isolation.
+  // Runs a Mojo program on the Mojo scripts page at `page_path`, navigating to
+  // the page first if needed.
   int FuzzMojoProgram(content::WebContents* contents,
                       std::string_view page_path,
                       std::string_view js);
@@ -267,12 +265,9 @@ int JsInProcessFuzzer::FuzzMojoProgram(content::WebContents* contents,
     }
   }
 
-  // Direct `eval` in a function keeps the program's `var` and function
-  // declarations out of the global scope while returning its completion value
-  // so `ExecJs()` awaits a trailing promise.
-  std::string wrapped_js =
-      base::StrCat({"(() => eval(", base::GetQuotedJSONString(js), "))()"});
-  return RunInMainFrame(contents, wrapped_js);
+  // Generated programs are already wrapped in a function, which keeps their
+  // `var` and function declarations out of the global scope.
+  return RunInMainFrame(contents, js);
 }
 
 int JsInProcessFuzzer::RunInMainFrame(content::WebContents* contents,
