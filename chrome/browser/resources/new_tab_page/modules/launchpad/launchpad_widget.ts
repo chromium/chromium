@@ -38,9 +38,10 @@ const MAX_VISIBLE_TASKS = 3;
 // loading feedback on slow cold server misses.
 const INITIAL_LOAD_SHIMMER_DELAY_MS = 400;
 const RELATIVE_TIME_UPDATE_INTERVAL_MS = 60_000;
+const LAUNCHPAD_FULL_PAGE_URL = 'chrome://context-hub/#launchpad';
 
 // Sample tasks displayed with disabled controls when the user clicks
-// "Show sample to-dos".
+// "See sample to-dos".
 // TODO(b/585642638): Localize sample task strings once UX copy is finalized.
 const SAMPLE_TASKS: LaunchpadTask[] = [
   {
@@ -140,10 +141,10 @@ function formatRelativeTime(date: Date, nowMs: number): string {
 
 export interface LaunchpadWidgetElement {
   $: {
-    debuggingDocButton: CrButtonElement,
     emptyStateActions: HTMLElement,
     emptyStateCard: HTMLElement,
     emptyStateDescription: HTMLElement,
+    emptyStateSeeMoreButton: CrButtonElement,
     emptyStateTitle: HTMLElement,
     errorStateCard: HTMLElement,
     errorStateRefreshButton: CrButtonElement,
@@ -164,7 +165,6 @@ export interface LaunchpadWidgetElement {
     seeMore: HTMLElement,
     seeMoreLink: HTMLAnchorElement,
     seeSampleTodosLink: HTMLButtonElement,
-    showSampleTodosButton: CrButtonElement,
     taskList: LaunchpadTaskListElement,
     updatedText: HTMLElement,
   };
@@ -214,10 +214,9 @@ export class LaunchpadWidgetElement extends LaunchpadWidgetElementBase {
   private accessor showSampleTasks_: boolean = false;
   private accessor totalActiveTaskCount_: number = 0;
   private accessor visibleTasks_: LaunchpadTask[] = [];
-  protected readonly debuggingDocUrl_: string =
-      getValidatedLaunchpadHttpsUrl('launchpadDebuggingDocUrl');
   protected readonly feedbackFormUrl_: string =
       getValidatedLaunchpadHttpsUrl('launchpadFeedbackUrl');
+  protected readonly fullPageUrl_: string = LAUNCHPAD_FULL_PAGE_URL;
   protected readonly userName_: string =
       (loadTimeData.valueExists('userGivenName') ?
            loadTimeData.getString('userGivenName') :
@@ -380,13 +379,12 @@ export class LaunchpadWidgetElement extends LaunchpadWidgetElementBase {
   }
 
   protected isSeeMoreHidden_(): boolean {
-    return this.isBodyHidden_() ||
-        (this.getDisplayedTasks_().length === 0 && !this.hasError_ &&
-         !this.feedbackFormUrl_);
+    return this.isBodyHidden_();
   }
 
   protected isSeeMoreLinkHidden_(): boolean {
-    return this.getDisplayedTasks_().length === 0 ||
+    return (this.getDisplayedTasks_().length === 0 &&
+            this.isEmptyStateHidden_()) ||
         this.isShowingSampleTasks_();
   }
 
@@ -396,6 +394,17 @@ export class LaunchpadWidgetElement extends LaunchpadWidgetElementBase {
 
   protected getDisplayedTasks_(): LaunchpadTask[] {
     return this.isShowingSampleTasks_() ? SAMPLE_TASKS : this.visibleTasks_;
+  }
+
+  protected getSeeMoreLinkText_(): string {
+    return this.getDisplayedTasks_().length === 0 ? 'Open full page' :
+                                                    'See more';
+  }
+
+  protected getSeeMoreLinkAriaLabel_(): string {
+    return this.getDisplayedTasks_().length === 0 ?
+        'Open full page for Chrome Launchpad to-dos' :
+        'See more Chrome Launchpad to-dos';
   }
 
   protected getMenuItems_(): MenuItem[] {
@@ -442,10 +451,8 @@ export class LaunchpadWidgetElement extends LaunchpadWidgetElementBase {
     void this.updateComplete.then(() => {
       if (this.isConnected && epoch === this.sampleFocusEpoch_ &&
           !this.isBodyHidden_() && !this.isGenerating_() &&
-          this.getDisplayedTasks_().length === 0) {
-        const target = this.hasError_ ? this.$.seeSampleTodosLink :
-                                        this.$.showSampleTodosButton;
-        target.focus({preventScroll: true});
+          this.getDisplayedTasks_().length === 0 && this.hasError_) {
+        this.$.seeSampleTodosLink.focus({preventScroll: true});
       }
     });
   }
@@ -465,12 +472,9 @@ export class LaunchpadWidgetElement extends LaunchpadWidgetElementBase {
     });
   }
 
-  protected onDebuggingDocButtonClick_() {
-    if (!this.debuggingDocUrl_) {
-      return;
-    }
-    this.fire('usage');
-    WindowProxy.getInstance().open(this.debuggingDocUrl_);
+  protected onEmptyStateSeeMoreClick_() {
+    this.onSeeMoreLinkClick_();
+    WindowProxy.getInstance().open(this.fullPageUrl_);
   }
 
   // Fires `usage` and triggers a manual task refresh, ignoring clicks while a

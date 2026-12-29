@@ -313,6 +313,7 @@ ntp-module-header {
   flex-wrap: wrap;
   gap: 8px;
   justify-content: center;
+  margin-top: 6px;
 }
 
 #emptyStateActions cr-button {

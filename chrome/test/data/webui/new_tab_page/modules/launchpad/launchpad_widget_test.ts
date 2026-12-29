@@ -114,7 +114,6 @@ suite('NewTabPageModulesLaunchpadWidgetTest', () => {
     loadTimeData.overrideValues({
       launchpadBugReportUrl: '',
       launchpadCanActOnWeb: false,
-      launchpadDebuggingDocUrl: '',
       launchpadFeedbackUrl: '',
       userGivenName: '',
     });
@@ -211,16 +210,33 @@ suite('NewTabPageModulesLaunchpadWidgetTest', () => {
         module.$.emptyStateCard.querySelector('#emptyStateIconBackground')
             ?.getAttribute('icon'));
     assertEquals(
-        'launchpad:empty-state',
+        'cr:check',
         module.$.emptyStateCard.querySelector('#emptyStateIcon')
             ?.getAttribute('icon'));
-    assertEquals('No to-dos yet', normalizeText(module.$.emptyStateTitle));
     assertEquals(
-        'To-dos from Gmail and Chrome history will show up here once ' +
-            'they\'re ready.',
+        'You’re caught up on your top to-dos',
+        normalizeText(module.$.emptyStateTitle));
+    assertEquals(
+        'Check for more to-dos on the full page',
         normalizeText(module.$.emptyStateDescription));
+    assertTrue(isVisible(module.$.emptyStateSeeMoreButton));
+    assertEquals('See more', normalizeText(module.$.emptyStateSeeMoreButton));
+    assertTrue(isVisible(module.$.seeMore));
+    assertTrue(isVisible(module.$.seeMoreLink));
+    assertEquals('Open full page', normalizeText(module.$.seeMoreLink));
+    assertEquals(
+        'Open full page for Chrome Launchpad to-dos',
+        module.$.seeMoreLink.getAttribute('aria-label'));
+    assertEquals('chrome://context-hub/#launchpad', module.$.seeMoreLink.href);
     assertFalse(isVisible(module.$.generatingCard));
     assertFalse(isVisible(module.$.taskList));
+
+    const emptySeeMoreUsageFired = eventToPromise('usage', module);
+    module.$.emptyStateSeeMoreButton.click();
+    await emptySeeMoreUsageFired;
+    assertEquals(
+        'chrome://context-hub/#launchpad',
+        await windowProxy.whenCalled('open'));
 
     // Populated or blank userGivenName keeps greeting hidden in zero state.
     document.body.innerHTML = window.trustedTypes!.emptyHTML;
@@ -355,7 +371,10 @@ suite('NewTabPageModulesLaunchpadWidgetTest', () => {
         assertFalse(isVisible(namedModule.$.greeting));
         assertTrue(isVisible(namedModule.$.emptyStateCard));
         assertFalse(isVisible(namedModule.$.taskList));
-        assertFalse(isVisible(namedModule.$.seeMore));
+        assertTrue(isVisible(namedModule.$.seeMore));
+        assertTrue(isVisible(namedModule.$.seeMoreLink));
+        assertEquals(
+            'Open full page', normalizeText(namedModule.$.seeMoreLink));
       });
 
   test(
@@ -2967,7 +2986,7 @@ suite('NewTabPageModulesLaunchpadWidgetTest', () => {
       document.body.innerHTML = window.trustedTypes!.emptyHTML;
       loadTimeData.overrideValues({launchpadFeedbackUrl: url});
       const module = await createLaunchpadWidget();
-      assertFalse(isVisible(module.$.seeMore));
+      assertTrue(isVisible(module.$.seeMore));
       assertFalse(isVisible(module.$.feedbackLink));
     }
   });
@@ -3002,10 +3021,11 @@ suite('NewTabPageModulesLaunchpadWidgetTest', () => {
         assertFalse(isVisible(module.$.feedbackLink));
 
         // Visible in zero/empty state once generation finishes, aligned to the
-        // inline-end in the footer even though #seeMoreLink is hidden.
+        // inline-end in the footer alongside #seeMoreLink ("Open full page").
         await pushMetadata({isGenerating: false});
         assertTrue(isVisible(module.$.seeMore));
-        assertFalse(isVisible(module.$.seeMoreLink));
+        assertTrue(isVisible(module.$.seeMoreLink));
+        assertEquals('Open full page', normalizeText(module.$.seeMoreLink));
         assertTrue(isVisible(module.$.feedbackLink));
         module.style.width = '728px';
         await microtasksFinished();
@@ -3121,56 +3141,22 @@ suite('NewTabPageModulesLaunchpadWidgetTest', () => {
   });
 
   test(
-      'empty state debugging doc button respects launchpadDebuggingDocUrl',
-      async () => {
-        const moduleHidden = await createLaunchpadWidget();
-        assertTrue(isVisible(moduleHidden.$.emptyStateCard));
-        assertFalse(isVisible(moduleHidden.$.debuggingDocButton));
-
-        for (const invalidUrl
-                 of ['javascript:alert(1)',
-                     'http://docs.google.com/document/d/example',
-                     '   ',
-        ]) {
-          document.body.innerHTML = window.trustedTypes!.emptyHTML;
-          loadTimeData.overrideValues({launchpadDebuggingDocUrl: invalidUrl});
-          const moduleInvalid = await createLaunchpadWidget();
-          assertFalse(isVisible(moduleInvalid.$.debuggingDocButton));
-        }
-
-        document.body.innerHTML = window.trustedTypes!.emptyHTML;
-        loadTimeData.overrideValues({
-          launchpadDebuggingDocUrl:
-              '  https://docs.google.com/document/d/example  ',
-        });
-        const module = await createLaunchpadWidget();
-        assertTrue(isVisible(module.$.debuggingDocButton));
-        assertEquals(
-            'Debugging doc', module.$.debuggingDocButton.textContent.trim());
-        const usageFired = eventToPromise('usage', module);
-        module.$.debuggingDocButton.click();
-        await usageFired;
-        assertEquals(
-            'https://docs.google.com/document/d/example',
-            await windowProxy.whenCalled('open'));
-      });
-
-  test(
-      'empty state show sample to-dos renders disabled sample tasks',
+      'error state see sample to-dos renders disabled sample tasks',
       async () => {
         const module = await createLaunchpadWidget();
-        assertTrue(isVisible(module.$.emptyStateCard));
-        assertTrue(isVisible(module.$.showSampleTodosButton));
+        await pushMetadata({hasError: true});
+        assertTrue(isVisible(module.$.errorStateCard));
+        assertTrue(isVisible(module.$.seeSampleTodosLink));
         assertEquals(
-            'Show sample to-dos',
-            module.$.showSampleTodosButton.textContent.trim());
+            'See sample to-dos', normalizeText(module.$.seeSampleTodosLink));
         assertFalse(isVisible(module.$.taskList));
 
         const usageFired = eventToPromise('usage', module);
-        module.$.showSampleTodosButton.click();
+        module.$.seeSampleTodosLink.click();
         await usageFired;
         await microtasksFinished();
 
+        assertFalse(isVisible(module.$.errorStateCard));
         assertFalse(isVisible(module.$.emptyStateCard));
         assertTrue(isVisible(module.$.greetingRow));
         assertEquals(
@@ -3218,20 +3204,20 @@ suite('NewTabPageModulesLaunchpadWidgetTest', () => {
         assertEquals(0, windowProxy.getCallCount('open'));
         assertFalse(firstItem.$.menu.open);
 
-        // Clicking Back exits sample mode back to the empty state and restores
-        // focus to the Show sample to-dos button.
+        // Clicking Back exits sample mode back to the error state and restores
+        // focus to the See sample to-dos link.
         module.$.sampleBackLink.focus();
         module.$.sampleBackLink.click();
         await microtasksFinished();
-        assertTrue(isVisible(module.$.emptyStateCard));
+        assertTrue(isVisible(module.$.errorStateCard));
         assertFalse(isVisible(module.$.taskList));
         assertFalse(isVisible(module.$.sampleBackLink));
         assertEquals(
-            module.$.showSampleTodosButton, module.shadowRoot.activeElement);
+            module.$.seeSampleTodosLink, module.shadowRoot.activeElement);
 
         // Re-enter sample mode, then receiving real active tasks exits sample
         // mode and re-enables controls.
-        module.$.showSampleTodosButton.click();
+        module.$.seeSampleTodosLink.click();
         await microtasksFinished();
         await pushTasks([createTask({id: 'real-1'})]);
         assertTrue(isVisible(module.$.taskList));
@@ -3326,16 +3312,18 @@ suite('NewTabPageModulesLaunchpadWidgetTest', () => {
           'after real tasks',
       async () => {
         const module = await createLaunchpadWidget();
+        await pushMetadata({hasError: true});
         const announced =
             eventToPromise('cr-a11y-announcer-messages-sent', document.body);
-        module.$.showSampleTodosButton.focus();
-        module.$.showSampleTodosButton.click();
+        module.$.seeSampleTodosLink.focus();
+        module.$.seeSampleTodosLink.click();
         const event: CrA11yAnnouncerMessagesSentEvent = await announced;
         assertTrue(event.detail.messages.includes('Showing sample to-dos'));
         await microtasksFinished();
         assertEquals(module.$.sampleBackLink, module.shadowRoot.activeElement);
 
-        // Reconnecting resets sample mode back to the empty state.
+        // Reconnecting resets sample mode and transient error state back to
+        // the empty state.
         module.remove();
         document.body.append(module);
         await microtasksFinished();
@@ -3344,53 +3332,58 @@ suite('NewTabPageModulesLaunchpadWidgetTest', () => {
 
         // Real tasks clear `showSampleTasks_`, so a subsequent empty update
         // returns to the empty state instead of showing sample tasks again.
-        module.$.showSampleTodosButton.click();
+        await pushMetadata({hasError: true});
+        module.$.seeSampleTodosLink.click();
         await microtasksFinished();
         await pushTasks([createTask({id: 'real-1'})]);
         assertTrue(isVisible(module.$.taskList));
 
+        await pushMetadata({hasError: false});
         await pushTasks([]);
         assertTrue(isVisible(module.$.emptyStateCard));
         assertFalse(isVisible(module.$.taskList));
 
         // Clicking refresh while in sample mode clears sample mode so an empty
         // refresh result returns to the empty state.
-        module.$.showSampleTodosButton.click();
+        await pushMetadata({hasError: true});
+        module.$.seeSampleTodosLink.click();
         await microtasksFinished();
         assertTrue(isVisible(module.$.taskList));
         handler.setResultFor('generateTasks', Promise.resolve({success: true}));
         module.$.refreshButton.click();
         await handler.whenCalled('generateTasks');
         await pushTasks([]);
-        await pushMetadata({isGenerating: false});
+        await pushMetadata({isGenerating: false, hasError: false});
         assertTrue(isVisible(module.$.emptyStateCard));
         assertFalse(isVisible(module.$.taskList));
 
         // Exiting sample mode before `updateComplete` settles does not focus
         // `#sampleBackLink`.
-        module.$.showSampleTodosButton.click();
+        await pushMetadata({hasError: true});
+        module.$.seeSampleTodosLink.click();
         module.$.refreshButton.click();
         await handler.whenCalled('generateTasks');
-        await pushMetadata({isGenerating: false});
+        await pushMetadata({isGenerating: false, hasError: false});
         assertNotEquals(
             module.$.sampleBackLink, module.shadowRoot.activeElement);
 
         // Disconnecting before `updateComplete` settles does not focus
         // `#sampleBackLink`.
-        module.$.showSampleTodosButton.click();
+        await pushMetadata({hasError: true});
+        module.$.seeSampleTodosLink.click();
         module.remove();
         await microtasksFinished();
         assertNotEquals(
             module.$.sampleBackLink, module.shadowRoot.activeElement);
 
         // Refreshing before `onSampleBackClick_()` `updateComplete` settles
-        // does not steal focus onto `#showSampleTodosButton`.
+        // does not steal focus onto `#seeSampleTodosLink`.
         const backModule = await createLaunchpadWidget();
         await pushMetadata({
-          hasError: false,
-          lastGenerationTime: {internalValue: BigInt(1)},
+          hasError: true,
+          lastGenerationTime: createMojoTime(FIXED_NOW_MS),
         });
-        backModule.$.showSampleTodosButton.click();
+        backModule.$.seeSampleTodosLink.click();
         await microtasksFinished();
         const backRefreshGen = new PromiseResolver<{success: boolean}>();
         handler.setResultFor('generateTasks', backRefreshGen.promise);
@@ -3399,20 +3392,21 @@ suite('NewTabPageModulesLaunchpadWidgetTest', () => {
         backModule.$.refreshButton.click();
         await handler.whenCalled('generateTasks');
         assertNotEquals(
-            backModule.$.showSampleTodosButton,
+            backModule.$.seeSampleTodosLink,
             backModule.shadowRoot.activeElement);
         backRefreshGen.resolve({success: true});
         await microtasksFinished();
 
         // Disconnecting before `onSampleBackClick_()` `updateComplete` settles
-        // does not focus `#showSampleTodosButton`.
-        backModule.$.showSampleTodosButton.click();
+        // does not focus `#seeSampleTodosLink`.
+        await pushMetadata({hasError: true});
+        backModule.$.seeSampleTodosLink.click();
         await microtasksFinished();
         backModule.$.sampleBackLink.click();
         backModule.remove();
         await microtasksFinished();
         assertNotEquals(
-            backModule.$.showSampleTodosButton,
+            backModule.$.seeSampleTodosLink,
             backModule.shadowRoot.activeElement);
       });
 
@@ -4030,6 +4024,18 @@ suite('NewTabPageModulesLaunchpadWidgetTest', () => {
               LaunchpadUserAction.SHOW_MORE_CLICKED));
 
       assertEquals(7, metrics.count('NewTabPage.Launchpad.UserAction'));
+    });
+
+    test('records SHOW_MORE_CLICKED from empty state button', async () => {
+      const module = await createLaunchpadWidget();
+      module.$.emptyStateSeeMoreButton.click();
+      await microtasksFinished();
+      assertEquals(
+          1,
+          metrics.count(
+              'NewTabPage.Launchpad.UserAction',
+              LaunchpadUserAction.SHOW_MORE_CLICKED));
+      assertEquals(1, metrics.count('NewTabPage.Launchpad.UserAction'));
     });
 
     test('does not record UserAction when task controls are disabled', async () => {
