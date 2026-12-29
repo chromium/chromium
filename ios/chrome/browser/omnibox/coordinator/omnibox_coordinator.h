@@ -11,7 +11,6 @@
 #import "ios/chrome/browser/shared/coordinator/chrome_coordinator/chrome_coordinator.h"
 
 class OmniboxClientIOS;
-@class OmniboxPopupCoordinator;
 @protocol OmniboxPopupPresenterDelegate;
 @protocol TextFieldViewContaining;
 @protocol OmniboxFocusDelegate;
@@ -28,11 +27,6 @@ class OmniboxClientIOS;
 
 - (instancetype)initWithBaseViewController:(UIViewController*)viewController
                                    browser:(Browser*)browser NS_UNAVAILABLE;
-
-/// Returns a popup coordinator created by this coordinator.
-/// Created and started at `start` and stopped & destroyed at `stop`.
-@property(nonatomic, strong, readonly)
-    OmniboxPopupCoordinator* popupCoordinator;
 
 /// Positioner for the popup. Has to be configured before calling `start`.
 @property(nonatomic, weak) id<OmniboxPopupPresenterDelegate> presenterDelegate;

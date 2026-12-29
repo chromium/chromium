@@ -324,7 +324,7 @@ UIButton* CreateClearButton(OmniboxPresentationContext presentationContext) {
   [self updateLeadingConstraint];
 }
 
-- (void)setLeadingImageAlpha:(BOOL)alpha {
+- (void)setLeadingImageAlpha:(CGFloat)alpha {
   _leadingImageView.alpha = alpha;
 }
 

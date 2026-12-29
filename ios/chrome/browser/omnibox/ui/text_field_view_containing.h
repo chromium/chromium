@@ -33,7 +33,7 @@
 @property(nonatomic, assign) BOOL leadingImageHidden;
 
 // Sets the alpha value for the leading image.
-- (void)setLeadingImageAlpha:(BOOL)alpha;
+- (void)setLeadingImageAlpha:(CGFloat)alpha;
 
 // Whether to force disable the return key on the keyboard.
 - (void)forceDisableReturnKey:(BOOL)forceDisable;

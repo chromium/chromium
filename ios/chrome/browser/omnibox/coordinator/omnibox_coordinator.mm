@@ -79,7 +79,7 @@
 @property(nonatomic, strong)
     OmniboxKeyboardAccessoryView* keyboardAccessoryView;
 
-// Redefined as readwrite.
+// The popup coordinator created and managed by this coordinator.
 @property(nonatomic, strong) OmniboxPopupCoordinator* popupCoordinator;
 
 @end
