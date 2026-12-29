@@ -1196,33 +1196,6 @@ BASE_FEATURE_PARAM(base::TimeDelta,
 // Enables tracking of user edits to <select> fields that were not autofilled.
 BASE_FEATURE(kAutofillTrackSelectFieldEdits, base::FEATURE_DISABLED_BY_DEFAULT);
 
-BASE_FEATURE(kAutofillUKMExperimentalFields, base::FEATURE_DISABLED_BY_DEFAULT);
-BASE_FEATURE_PARAM(std::string,
-                   kAutofillUKMExperimentalFieldsBucket0,
-                   &kAutofillUKMExperimentalFields,
-                   "autofill_experimental_regex_bucket0",
-                   "");
-BASE_FEATURE_PARAM(std::string,
-                   kAutofillUKMExperimentalFieldsBucket1,
-                   &kAutofillUKMExperimentalFields,
-                   "autofill_experimental_regex_bucket1",
-                   "");
-BASE_FEATURE_PARAM(std::string,
-                   kAutofillUKMExperimentalFieldsBucket2,
-                   &kAutofillUKMExperimentalFields,
-                   "autofill_experimental_regex_bucket2",
-                   "");
-BASE_FEATURE_PARAM(std::string,
-                   kAutofillUKMExperimentalFieldsBucket3,
-                   &kAutofillUKMExperimentalFields,
-                   "autofill_experimental_regex_bucket3",
-                   "");
-BASE_FEATURE_PARAM(std::string,
-                   kAutofillUKMExperimentalFieldsBucket4,
-                   &kAutofillUKMExperimentalFields,
-                   "autofill_experimental_regex_bucket4",
-                   "");
-
 // Controls whether structural form signatures are uploaded for subforms and
 // whether uploads are marked with `is_subform`.
 BASE_FEATURE(kAutofillUploadPerIframeStructuralSignatures,

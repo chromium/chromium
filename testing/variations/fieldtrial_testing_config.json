@@ -3534,30 +3534,6 @@
             ]
         }
     ],
-    "AutofillUKMExperimentalFields": [
-        {
-            "platforms": [
-                "android",
-                "android_desktop",
-                "chromeos",
-                "ios",
-                "linux",
-                "mac",
-                "windows"
-            ],
-            "experiments": [
-                {
-                    "name": "Enabled",
-                    "params": {
-                        "autofill_experimental_regex_bucket1": "test1"
-                    },
-                    "enable_features": [
-                        "AutofillUKMExperimentalFields"
-                    ]
-                }
-            ]
-        }
-    ],
     "AutofillUploadPerIframeStructuralSignatures": [
         {
             "platforms": [
