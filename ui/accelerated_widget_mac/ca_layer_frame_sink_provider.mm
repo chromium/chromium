@@ -10,7 +10,8 @@
 
 namespace {
 
-using WidgetMap = std::map<gfx::AcceleratedWidget, CALayerFrameSinkProvider*>;
+using WidgetMap =
+    std::map<gfx::AcceleratedWidget, CALayerFrameSinkProvider * __weak>;
 
 WidgetMap& WidgetToSinkProviderMap() {
   static base::NoDestructor<WidgetMap> map;
@@ -36,7 +37,7 @@ WidgetMap& WidgetToSinkProviderMap() {
   if (self) {
     static uint64_t last_sequence_number = 0;
     _view_handle = ++last_sequence_number;
-    WidgetToSinkProviderMap().insert(std::make_pair(_view_handle, self));
+    WidgetToSinkProviderMap().emplace(_view_handle, self);
   }
   return self;
 }
