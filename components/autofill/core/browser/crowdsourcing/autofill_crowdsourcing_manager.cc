@@ -1202,7 +1202,7 @@ void AutofillCrowdsourcingManager::OnSimpleLoaderComplete(
   std::unique_ptr<network::SimpleURLLoader> simple_loader = std::move(*it);
   url_loaders_.erase(it);
 
-  CHECK(request_data.form_signatures.size() > 0);
+  CHECK(!request_data.form_signatures.empty());
   int response_code = -1;  // Invalid response code.
   if (simple_loader->ResponseInfo() && simple_loader->ResponseInfo()->headers) {
     response_code = simple_loader->ResponseInfo()->headers->response_code();

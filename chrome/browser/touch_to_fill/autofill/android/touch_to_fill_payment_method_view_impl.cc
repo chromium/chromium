@@ -134,7 +134,7 @@ bool TouchToFillPaymentMethodViewImpl::ShowPaymentMethods(
         CHECK_GT(suggestion.labels.size(), 0U);
         CHECK_EQ(suggestion.labels[0].size(), 1U);
         std::u16string secondary_sub_label =
-            suggestion.labels.size() > 1 && suggestion.labels[1].size() > 0 &&
+            suggestion.labels.size() > 1 && !suggestion.labels[1].empty() &&
                     !suggestion.labels[1][0].value.empty()
                 ? suggestion.labels[1][0].value
                 : u"";

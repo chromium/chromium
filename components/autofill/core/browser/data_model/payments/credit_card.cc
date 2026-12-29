@@ -596,7 +596,7 @@ void CreditCard::SetRawInfoWithVerificationStatus(FieldType type,
 
     case CREDIT_CARD_NUMBER: {
       // Don't change the real value if the input is an obfuscated string.
-      if (value.size() > 0 && value[0] != kCreditCardObfuscationSymbol) {
+      if (!value.empty() && value[0] != kCreditCardObfuscationSymbol) {
         SetNumber(std::u16string(value));
       }
       break;

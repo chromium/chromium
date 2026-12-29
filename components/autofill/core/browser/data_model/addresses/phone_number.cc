@@ -153,8 +153,9 @@ void PhoneNumber::GetMatchingTypes(std::u16string_view text,
   std::u16string candidate =
       data_util::FindPossiblePhoneCountryCode(stripped_text);
   std::u16string country_code = GetInfo(PHONE_HOME_COUNTRY_CODE, app_locale);
-  if (candidate.size() > 0 && candidate == country_code)
+  if (!candidate.empty() && candidate == country_code) {
     matching_types->insert(PHONE_HOME_COUNTRY_CODE);
+  }
 
   // The following pairs of types coincide in countries without trunk prefixes:
   // - PHONE_HOME_CITY_CODE, PHONE_HOME_CITY_CODE_WITH_TRUNK_PREFIX

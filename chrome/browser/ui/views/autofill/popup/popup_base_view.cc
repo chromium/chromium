@@ -674,7 +674,7 @@ bool PopupBaseView::DoUpdateBoundsAndRedrawPopup() {
   // At least one row of the popup should be shown in the bounds of the
   // visible content area so that the user notices the presence of the popup.
   int item_height =
-      children().size() > 0 ? children()[0]->GetPreferredSize().height() : 0;
+      !children().empty() ? children()[0]->GetPreferredSize().height() : 0;
   // That function checks whether the popup element has enough place to render
   // either to the top of the focused element or to the bottom of the focused
   // element.

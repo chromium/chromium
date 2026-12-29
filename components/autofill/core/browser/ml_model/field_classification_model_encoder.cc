@@ -232,7 +232,7 @@ FieldClassificationModelEncoder::EncodeAttribute(
 }
 
 bool FieldClassificationModelEncoder::ShouldEncodeFormLevelFeatures() const {
-  return encoding_parameters_.form_features().size() > 0;
+  return !encoding_parameters_.form_features().empty();
 }
 
 FieldClassificationModelEncoder::TokenId

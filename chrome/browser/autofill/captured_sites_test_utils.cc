@@ -1441,7 +1441,7 @@ bool TestRecipeReplayer::ReplayRecordedActions(
   while (execution_state.index < execution_state.length) {
     if (execution_state.pause_on_failure &&
         (testing::Test::HasNonfatalFailure() ||
-         testing::Test::HasFatalFailure() || validation_failures_.size() > 0)) {
+         testing::Test::HasFatalFailure() || !validation_failures_.empty())) {
       // If set to pause on a failure, move limit to current, but then reset
       // `pause_on_failure` so it can continue if the user requests.
       execution_state.limit = execution_state.index;

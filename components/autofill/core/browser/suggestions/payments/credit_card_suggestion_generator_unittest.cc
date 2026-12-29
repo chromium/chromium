@@ -270,7 +270,7 @@ Suggestion GenerateVirtualCardSuggestionFromCreditCardSuggestion(
   if (field_type == CREDIT_CARD_NUMBER) {
     virtual_card_suggestion.labels.clear();
   }
-  if (suggestion.labels.size() > 0) {
+  if (!suggestion.labels.empty()) {
     // For other field types, we will show the network and last four digits as
     // the first label.
     virtual_card_suggestion.labels.clear();

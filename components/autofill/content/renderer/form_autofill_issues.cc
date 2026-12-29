@@ -245,7 +245,7 @@ void EmitInputAssignedAutocompleteValueToIdOrNameAttributesDevtoolsIssue(
 void EmitFormControlIssues(const WebDocument& document,
                            std::vector<WebFormControlElement> elements,
                            EmitCallback emit) {
-  if (elements.size() == 0) {
+  if (elements.empty()) {
     return;
   }
 

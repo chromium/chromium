@@ -130,7 +130,7 @@ void LogStoredTokenQuality(const AutofillProfile& profile,
 // `CountObservationsByQuality()`. The score is guaranteed to have values from 0
 // to 10.
 size_t CalculateQualityScore(const std::vector<ObservationType>& observations) {
-  CHECK(observations.size() > 0);
+  CHECK(!observations.empty());
   auto [good_observations, bad_observations] =
       CountObservationsByQuality(observations);
   // If only neutral observations exist, return a neutral score.
@@ -193,7 +193,7 @@ void LogProfileTokenQualityScoreMetric(const FormStructure& form,
       }
       std::vector<ObservationType> observations =
           profile->token_quality().GetObservationTypesForFieldType(field_type);
-      if (observations.size() == 0) {
+      if (observations.empty()) {
         continue;
       }
       std::optional<int> bucket =

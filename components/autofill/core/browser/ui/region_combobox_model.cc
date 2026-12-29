@@ -72,7 +72,7 @@ void RegionComboboxModel::OnRegionDataLoaded(
   regions_.clear();
 
   // Some countries expose a state field but have no region names available.
-  if (regions.size() > 0) {
+  if (!regions.empty()) {
     failed_to_load_data_ = false;
     regions_.emplace_back("", "---");
     for (auto* const region : regions) {
