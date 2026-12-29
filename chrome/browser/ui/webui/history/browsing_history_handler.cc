@@ -478,7 +478,6 @@ history::mojom::HistoryEntryPtr HistoryEntryToMojom(
     action_mojom->tooltip = action.GetTooltip();
     action_mojom->action_type =
         static_cast<history::mojom::CriticalActionType>(action.action_type);
-    action_mojom->can_open_chat = !action.conversation_id.empty();
     // `entry.critical_actions` lists each visit's actions next to each other,
     // so a new visit starts whenever the visit ID changes.
     const bool is_first_in_visit = !previous_action_visit_id.has_value() ||

@@ -1326,7 +1326,6 @@ TEST_P(BrowsingHistoryHandlerCriticalActionsVisitTypeTest,
   EXPECT_EQ(
       results->value[0]->critical_actions[0]->action_type,
       history::mojom::CriticalActionType::kCredentialAccess);
-  EXPECT_FALSE(results->value[0]->critical_actions[0]->can_open_chat);
 
   histogram_tester.ExpectTotalCount(
       "HistoryPage.QueryHistoryTotalTime.WithCriticalActions", 1);
@@ -1572,7 +1571,7 @@ TEST_F(BrowsingHistoryHandlerCriticalActionsTest,
 }
 
 TEST_F(BrowsingHistoryHandlerCriticalActionsTest,
-       CanOpenChatReflectsNonEmptyConversationId) {
+       ChatLinkoutActionIdSkipsActionWithoutConversationId) {
   base::Time visit_time = base::Time::Now();
 
   BrowsingHistoryService::HistoryEntry actor_entry =
@@ -1594,9 +1593,7 @@ TEST_F(BrowsingHistoryHandlerCriticalActionsTest,
   ASSERT_EQ(results->value.size(), 1u);
   ASSERT_EQ(results->value[0]->critical_actions.size(), 2u);
   EXPECT_EQ(results->value[0]->critical_actions[0]->id, "action-without-conv");
-  EXPECT_FALSE(results->value[0]->critical_actions[0]->can_open_chat);
   EXPECT_EQ(results->value[0]->critical_actions[1]->id, "action-with-conv");
-  EXPECT_TRUE(results->value[0]->critical_actions[1]->can_open_chat);
   EXPECT_EQ(results->value[0]->chat_linkout_action_id, "action-with-conv");
 }
 

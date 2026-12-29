@@ -55,15 +55,14 @@ class GlicActorChatLinkoutFromHistoryBrowserTest extends ApiTestFixtureBase {
     await this.host.stopActorTask(taskId, ActorTaskStopReason.TASK_COMPLETE);
   }
 
-  // Waits until the panel is opened from a critical action row on
-  // chrome://history at `expectedTurnId`, and checks that it opens the
-  // conversation.
+  // Waits until the panel is opened from the chrome://history chat linkout at
+  // `expectedTurnId`, and checks that it opens the conversation.
   async waitForOpenFromHistory(
       panelOpenings: SequencedSubscriber<PanelOpeningData>,
       expectedTurnId: string|undefined) {
     const data = await panelOpenings.waitFor(data => {
       return data.invocationSource ===
-          InvocationSource.HISTORY_PAGE_CRITICAL_ACTION_CHAT_LINKOUT &&
+          InvocationSource.HISTORY_PAGE_CHAT_LINKOUT &&
           data.conversationInfo?.turnId === expectedTurnId;
     });
     assertEquals(CONVERSATION_ID, data.conversationInfo?.conversationId);
@@ -74,10 +73,22 @@ class GlicActorChatLinkoutFromHistoryBrowserTest extends ApiTestFixtureBase {
     await this.runEchoTool(taskId, {turnId: 'r_e2e_turn_42'});
     await this.stopTask(taskId);
 
-    // The browser clicks "Open chat" on chrome://history.
+    // The browser clicks "Go to Gemini chat" on chrome://history.
     const panelOpenings = observeSequence(this.client.panelOpenData);
     await this.advanceToNextStep({taskId});
     await this.waitForOpenFromHistory(panelOpenings, 'r_e2e_turn_42');
+  }
+
+  async testGoToGeminiChatPrefersAnchoredActionOnVisit() {
+    const taskId = await this.startTaskOnScriptToolPage();
+    await this.runEchoTool(taskId, {turnId: 'r_turn_anchored'});
+    await this.stopTask(taskId);
+
+    // The browser adds a newer unanchored action on the same visit and clicks
+    // "Go to Gemini chat" on chrome://history.
+    const panelOpenings = observeSequence(this.client.panelOpenData);
+    await this.advanceToNextStep({taskId});
+    await this.waitForOpenFromHistory(panelOpenings, 'r_turn_anchored');
   }
 
   async testOpenChatWithoutTurnId() {

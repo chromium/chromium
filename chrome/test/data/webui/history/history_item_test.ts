@@ -8,7 +8,6 @@ import type {CriticalAction, HistoryEntry, HistoryItemElement, HistoryListElemen
 import {BrowserProxyImpl, CriticalActionType} from 'chrome://history/history.js';
 import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
 import {assertDeepEquals, assertEquals, assertFalse, assertNotEquals, assertTrue} from 'chrome://webui-test/chai_assert.js';
-import {pressAndReleaseKeyOn} from 'chrome://webui-test/keyboard_mock_interactions.js';
 import {eventToPromise, hasStyle, isVisible, microtasksFinished} from 'chrome://webui-test/test_util.js';
 
 import {TestHistoryBrowserProxy} from './test_browser_proxy.js';
@@ -37,7 +36,6 @@ function createCriticalAction(overrides: Partial<CriticalAction> = {}):
     tooltip: 'Payment methods',
     serviceLinkoutUrl: 'chrome://settings/payments',
     actionType: CriticalActionType.kFormFillPayments,
-    canOpenChat: false,
     visitTime: new Date('2016-03-16T14:05:00'),
     isFirstInVisit: true,
     ...overrides,
@@ -684,7 +682,6 @@ suite('<history-item> integration test', function() {
         tooltip: 'Contact info',
         serviceLinkoutUrl: 'chrome://settings/addresses',
         actionType: CriticalActionType.kFormFill,
-        canOpenChat: false,
         visitTime: new Date(TEST_HISTORY_RESULTS[1]!.time),
         isFirstInVisit: true,
       },
@@ -694,7 +691,6 @@ suite('<history-item> integration test', function() {
         tooltip: 'Contact info',
         serviceLinkoutUrl: 'chrome://settings/addresses',
         actionType: CriticalActionType.kFormFill,
-        canOpenChat: false,
         visitTime: new Date(TEST_HISTORY_RESULTS[1]!.time),
         isFirstInVisit: false,
       },
@@ -704,7 +700,6 @@ suite('<history-item> integration test', function() {
         tooltip: 'Payment methods',
         serviceLinkoutUrl: 'chrome://settings/payments',
         actionType: CriticalActionType.kFormFill,
-        canOpenChat: false,
         visitTime: new Date(TEST_HISTORY_RESULTS[1]!.time),
         isFirstInVisit: false,
       },
@@ -891,7 +886,6 @@ suite('<history-item> integration test', function() {
             tooltip: 'Contact info',
             serviceLinkoutUrl: 'chrome://settings/addresses',
             actionType: CriticalActionType.kFormFill,
-            canOpenChat: false,
             visitTime: new Date(TEST_HISTORY_RESULTS[1]!.time),
             isFirstInVisit: true,
           },
@@ -901,7 +895,6 @@ suite('<history-item> integration test', function() {
             tooltip: 'Website actions',
             serviceLinkoutUrl: null,
             actionType: CriticalActionType.kWebMcpTool,
-            canOpenChat: false,
             visitTime: new Date(TEST_HISTORY_RESULTS[1]!.time),
             isFirstInVisit: false,
           },
@@ -980,217 +973,6 @@ suite('<history-item> integration test', function() {
                 el => el.getAttribute('focus-type')));
       });
 
-  const OPEN_CHAT_TEST_ACTIONS: CriticalAction[] = [
-    {
-      id: 'action-with-chat',
-      label: 'Contact info filled',
-      tooltip: 'Go to contact info',
-      serviceLinkoutUrl: 'chrome://settings/addresses',
-      actionType: CriticalActionType.kFormFill,
-      canOpenChat: true,
-      visitTime: new Date(TEST_HISTORY_RESULTS[1]!.time),
-      isFirstInVisit: true,
-    },
-    {
-      id: 'action-without-chat',
-      label: 'File downloaded',
-      tooltip: 'Go to downloads',
-      serviceLinkoutUrl: 'chrome://downloads',
-      actionType: CriticalActionType.kDownload,
-      canOpenChat: false,
-      visitTime: new Date(TEST_HISTORY_RESULTS[1]!.time),
-      isFirstInVisit: false,
-    },
-    {
-      id: 'webmcp-with-chat',
-      label: 'Used website tool: book_flight',
-      tooltip: 'See website actions',
-      serviceLinkoutUrl: null,
-      actionType: CriticalActionType.kWebMcpTool,
-      canOpenChat: true,
-      visitTime: new Date(TEST_HISTORY_RESULTS[1]!.time),
-      isFirstInVisit: false,
-    },
-  ];
-
-  // Enables critical actions and sets whether action-level chat linkouts are
-  // enabled. Returns a function that restores the overridden values.
-  function overrideOpenChatFlags(actionLevelChatLinkoutsEnabled: boolean): () =>
-      void {
-    const previousValues = {
-      isCriticalActionsEnabled:
-          loadTimeData.getBoolean('isCriticalActionsEnabled'),
-      isCriticalActionsActionLevelChatLinkoutsEnabled: loadTimeData.getBoolean(
-          'isCriticalActionsActionLevelChatLinkoutsEnabled'),
-    };
-    loadTimeData.overrideValues({
-      isCriticalActionsEnabled: true,
-      isCriticalActionsActionLevelChatLinkoutsEnabled:
-          actionLevelChatLinkoutsEnabled,
-    });
-    return () => loadTimeData.overrideValues(previousValues);
-  }
-
-  // Renders the second history entry as an actor visit with
-  // OPEN_CHAT_TEST_ACTIONS, expands it and returns its action rows.
-  async function renderExpandedOpenChatItem():
-      Promise<{item: HistoryItemElement, rows: HTMLElement[]}> {
-    const newResults = [...TEST_HISTORY_RESULTS];
-    newResults[1] = {
-      ...TEST_HISTORY_RESULTS[1]!,
-      isActorVisit: true,
-      criticalActions: OPEN_CHAT_TEST_ACTIONS,
-    };
-    element.addNewResults(newResults, false, true);
-    await microtasksFinished();
-
-    const item = element.shadowRoot.querySelectorAll('history-item')[1]!;
-    const expandBtn =
-        item.shadowRoot.querySelector<HTMLElement>('#expand-button');
-    assertTrue(!!expandBtn);
-    expandBtn.click();
-    await microtasksFinished();
-
-    const rows = Array.from(
-        item.shadowRoot.querySelectorAll<HTMLElement>('.critical-action-row'));
-    assertEquals(OPEN_CHAT_TEST_ACTIONS.length, rows.length);
-    return {item, rows};
-  }
-
-  test(
-      'Open chat hidden when action-level chat linkouts disabled',
-      async function() {
-        const restoreFlags = overrideOpenChatFlags(false);
-        try {
-          const {item, rows} = await renderExpandedOpenChatItem();
-          assertEquals(
-              0,
-              item.shadowRoot
-                  .querySelectorAll('.critical-action-chat-linkout-button')
-                  .length);
-          // Without Open chat, the WebMCP row has no actionable control, so
-          // its label is the focus stop.
-          assertTrue(
-              rows[2]!.querySelector('.critical-action-label')!.hasAttribute(
-                  'focus-row-control'));
-        } finally {
-          restoreFlags();
-        }
-      });
-
-  test('Open chat rendered only for canOpenChat rows', async function() {
-    const restoreFlags = overrideOpenChatFlags(true);
-    try {
-      const {item, rows} = await renderExpandedOpenChatItem();
-
-      // Row 0: both Open chat and linkout buttons.
-      const row0ChatBtn = rows[0]!.querySelector<HTMLElement>(
-          '.critical-action-chat-linkout-button');
-      assertTrue(!!row0ChatBtn);
-      assertTrue(
-          !!rows[0]!.querySelector('.critical-action-service-linkout-button'));
-      assertEquals('CR-BUTTON', row0ChatBtn.tagName);
-      assertEquals('critical-action-chat-linkout-0', row0ChatBtn.id);
-      assertEquals('Open chat', row0ChatBtn.textContent.trim());
-      assertEquals(
-          'Open chat for Contact info filled',
-          row0ChatBtn.getAttribute('aria-label'));
-      assertEquals(
-          'critical-action-chat-linkout',
-          row0ChatBtn.getAttribute('focus-type'));
-
-      // Row 1: canOpenChat=false -> only the linkout button.
-      assertEquals(
-          null, rows[1]!.querySelector('.critical-action-chat-linkout-button'));
-      assertTrue(
-          !!rows[1]!.querySelector('.critical-action-service-linkout-button'));
-
-      // Row 2 (WebMCP): canOpenChat=true, serviceLinkoutUrl=null -> only Open
-      // chat, so its label is no longer a focus stop.
-      const row2ChatBtn = rows[2]!.querySelector<HTMLElement>(
-          '.critical-action-chat-linkout-button');
-      assertTrue(!!row2ChatBtn);
-      assertEquals(
-          'Open chat for Used website tool: book_flight',
-          row2ChatBtn.getAttribute('aria-label'));
-      assertEquals(
-          null,
-          rows[2]!.querySelector('.critical-action-service-linkout-button'));
-      assertFalse(
-          rows[2]!.querySelector('.critical-action-label')!.hasAttribute(
-              'focus-row-control'));
-
-      // FocusRow places each row's Open chat button before its linkout.
-      assertDeepEquals(
-          [
-            'cr-checkbox',
-            'link',
-            'expand-button',
-            'critical-action-chat-linkout',
-            'critical-action-service-linkout',
-            'critical-action-service-linkout',
-            'critical-action-chat-linkout',
-            'cr-menu-button',
-          ],
-          item.getFocusRow().getFocusableElements().map(
-              el => el.getAttribute('focus-type')));
-    } finally {
-      restoreFlags();
-    }
-  });
-
-  test('Open chat click fires event and records metrics', async function() {
-    const restoreFlags = overrideOpenChatFlags(true);
-    try {
-      const {item, rows} = await renderExpandedOpenChatItem();
-      const chatBtn = rows[2]!.querySelector<HTMLElement>(
-          '.critical-action-chat-linkout-button');
-      assertTrue(!!chatBtn);
-
-      const whenOpenChat = eventToPromise('open-critical-action-chat', item);
-      chatBtn.click();
-      const chatEvent = await whenOpenChat;
-      assertEquals('webmcp-with-chat', chatEvent.detail.actionId);
-      assertEquals(
-          1, testProxy.actionMap['HistoryPage_CriticalActionOpenChat']);
-      assertEquals(
-          1,
-          testProxy.histogramMap['HistoryPage.CriticalAction.OpenChatClick']!
-              [CriticalActionType.kWebMcpTool]);
-      // Open chat doesn't record the linkout click histogram.
-      assertEquals(
-          undefined,
-          testProxy.histogramMap['HistoryPage.CriticalAction.Click']);
-    } finally {
-      restoreFlags();
-    }
-  });
-
-  test('Open chat activates with Enter and Space', async function() {
-    const restoreFlags = overrideOpenChatFlags(true);
-    try {
-      const {item, rows} = await renderExpandedOpenChatItem();
-      const chatBtn = rows[0]!.querySelector<HTMLElement>(
-          '.critical-action-chat-linkout-button');
-      assertTrue(!!chatBtn);
-
-      let whenOpenChat = eventToPromise('open-critical-action-chat', item);
-      pressAndReleaseKeyOn(chatBtn, 13, [], 'Enter');
-      let chatEvent = await whenOpenChat;
-      assertEquals('action-with-chat', chatEvent.detail.actionId);
-
-      whenOpenChat = eventToPromise('open-critical-action-chat', item);
-      pressAndReleaseKeyOn(chatBtn, 32, [], ' ');
-      chatEvent = await whenOpenChat;
-      assertEquals('action-with-chat', chatEvent.detail.actionId);
-
-      assertEquals(
-          2, testProxy.actionMap['HistoryPage_CriticalActionOpenChat']);
-    } finally {
-      restoreFlags();
-    }
-  });
-
   test(
       'actor visit without critical actions has no expand button',
       async function() {
@@ -1251,7 +1033,6 @@ suite('<history-item> integration test', function() {
             tooltip: 'Saved passwords',
             serviceLinkoutUrl: 'chrome://password-manager',
             actionType: CriticalActionType.kCredentialAccess,
-            canOpenChat: false,
             visitTime: new Date('2016-03-16T10:00:00'),
             isFirstInVisit: true,
           },
@@ -1404,7 +1185,9 @@ suite('<history-item> integration test', function() {
             direction})`,
         async function() {
           const previousDir = document.documentElement.dir;
-          const restoreFlags = overrideOpenChatFlags(true);
+          const previousCriticalActionsEnabled =
+              loadTimeData.getBoolean('isCriticalActionsEnabled');
+          loadTimeData.overrideValues({isCriticalActionsEnabled: true});
           document.documentElement.dir = direction;
           try {
             const item = await showCriticalActions(/*isSearch=*/ false, [
@@ -1412,7 +1195,6 @@ suite('<history-item> integration test', function() {
               createCriticalAction({
                 id: 'a2',
                 label: 'A very long critical action label '.repeat(8),
-                canOpenChat: true,
                 isFirstInVisit: false,
               }),
             ]);
@@ -1440,7 +1222,9 @@ suite('<history-item> integration test', function() {
             }
           } finally {
             document.documentElement.dir = previousDir;
-            restoreFlags();
+            loadTimeData.overrideValues({
+              isCriticalActionsEnabled: previousCriticalActionsEnabled,
+            });
           }
         });
   });

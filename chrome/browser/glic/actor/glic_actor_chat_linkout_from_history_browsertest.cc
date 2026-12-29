@@ -2,6 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -13,6 +14,7 @@
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
+#include "base/time/time.h"
 #include "base/values.h"
 #include "chrome/browser/critical_actions/critical_action_factory.h"
 #include "chrome/browser/critical_actions/critical_action_ui_utils.h"
@@ -48,12 +50,14 @@ namespace {
 // Must match `CONVERSATION_ID` in the .ts file.
 constexpr char kConversationId[] = "c_chat_linkout_test";
 
-// Tests that clicking "Open chat" on a critical action row on chrome://history
-// opens Glic on the conversation at the turn where the action was taken.
+// Tests that clicking "Go to Gemini chat" in a history entry's three-dot menu
+// on chrome://history opens Glic on the conversation at the turn where a
+// critical action was taken.
 //
 // The JS side is the Glic web client: it records critical actions with
 // performActions() and checks the PanelOpeningData that Glic receives. This
-// side checks what is stored and clicks "Open chat" on chrome://history.
+// side checks what is stored and clicks "Go to Gemini chat" on
+// chrome://history.
 class GlicActorChatLinkoutFromHistoryBrowserTest
     : public GlicActorFunctionalBrowserTestBase {
  public:
@@ -108,48 +112,79 @@ class GlicActorChatLinkoutFromHistoryBrowserTest
     ASSERT_OK(WaitForGlicClose(instance));
   }
 
-  // Opens chrome://history in a new tab and clicks the control whose
-  // `aria-label` is `aria_label`, then waits until Glic shows on that tab.
-  // Closes Glic first so the click opens a closed panel and the web client gets
-  // a new notifyPanelWillOpen(). Use with ASSERT_NO_FATAL_FAILURE().
-  void OpenChatFromHistoryUi(std::string_view aria_label) {
+  // Opens chrome://history in a new tab, opens the three-dot menu of the first
+  // history entry that has critical actions, clicks "Go to Gemini chat", and
+  // waits until Glic shows on that tab. Closes Glic first so the click opens a
+  // closed panel and the web client gets a new notifyPanelWillOpen(). Use with
+  // ASSERT_NO_FATAL_FAILURE().
+  void OpenChatFromHistoryUi() {
     ASSERT_NO_FATAL_FAILURE(CloseOnlyGlicInstance());
 
     tabs::TabInterface* history_tab =
         CreateAndActivateTab(GURL(chrome::kChromeUIHistoryURL));
 
-    // Recursively walks shadow roots to find the button by aria-label without
-    // depending on chrome://history's internal DOM hierarchy.
-    const std::string click_script = content::JsReplace(
-        R"js(
-          (() => {
-            const findByAriaLabel = (root, label) => {
-              for (const el of root.querySelectorAll('*')) {
-                if (el.getAttribute('aria-label') === label) {
-                  return el;
-                }
-                if (el.shadowRoot) {
-                  const match = findByAriaLabel(el.shadowRoot, label);
-                  if (match) {
-                    return match;
-                  }
-                }
+    // Recursively walks shadow roots to open the three-dot menu of a
+    // <history-item> that has critical actions (identified by #expand-button).
+    constexpr char kOpenMenuScript[] = R"js(
+      (() => {
+        const findMenuButton = (root) => {
+          for (const el of root.querySelectorAll('*')) {
+            if (el.tagName === 'HISTORY-ITEM' && el.shadowRoot) {
+              if (el.shadowRoot.querySelector('#expand-button')) {
+                return el.shadowRoot.querySelector('#menuButton');
               }
-              return null;
-            };
-            const button = findByAriaLabel(document, $1);
-            if (!button) {
-              return false;
             }
-            button.click();
-            return true;
-          })()
-        )js",
-        aria_label);
+            if (el.shadowRoot) {
+              const match = findMenuButton(el.shadowRoot);
+              if (match) {
+                return match;
+              }
+            }
+          }
+          return null;
+        };
+        const button = findMenuButton(document);
+        if (!button) {
+          return false;
+        }
+        button.click();
+        return true;
+      })()
+    )js";
     ASSERT_TRUE(base::test::RunUntil([&] {
-      return content::EvalJs(history_tab->GetContents(), click_script) == true;
-    })) << "No \"Open chat\" button labeled \""
-        << aria_label << "\"";
+      return content::EvalJs(history_tab->GetContents(), kOpenMenuScript) ==
+             true;
+    })) << "No history item with critical actions found on chrome://history";
+
+    constexpr char kClickGoToGeminiChatScript[] = R"js(
+      (() => {
+        const findById = (root, id) => {
+          const match = root.querySelector('#' + id);
+          if (match) {
+            return match;
+          }
+          for (const el of root.querySelectorAll('*')) {
+            if (el.shadowRoot) {
+              const nested = findById(el.shadowRoot, id);
+              if (nested) {
+                return nested;
+              }
+            }
+          }
+          return null;
+        };
+        const button = findById(document, 'menuGoToGeminiChatButton');
+        if (!button || button.hidden) {
+          return false;
+        }
+        button.click();
+        return true;
+      })()
+    )js";
+    ASSERT_TRUE(base::test::RunUntil([&] {
+      return content::EvalJs(history_tab->GetContents(),
+                             kClickGoToGeminiChatScript) == true;
+    })) << "No visible \"Go to Gemini chat\" menu item on chrome://history";
 
     ASSERT_OK(WaitForGlicOpen(history_tab));
   }
@@ -171,7 +206,7 @@ class GlicActorChatLinkoutFromHistoryBrowserTest
     TestFuture<critical_actions::OpenConversationResult> result_future;
     critical_actions::OpenCriticalActionConversation(
         GetProfile(), target_tab->GetContents(), critical_action_id,
-        critical_actions::OpenConversationSource::kCriticalActionRow,
+        critical_actions::OpenConversationSource::kEntryMenu,
         result_future.GetCallback());
     ASSERT_EQ(result_future.Get(),
               critical_actions::OpenConversationResult::kSuccess);
@@ -197,24 +232,59 @@ IN_PROC_BROWSER_TEST_F(GlicActorChatLinkoutFromHistoryBrowserTest,
 
   base::HistogramTester histogram_tester;
   base::UserActionTester user_action_tester;
-  ASSERT_NO_FATAL_FAILURE(
-      OpenChatFromHistoryUi("Open chat for Used website tool: echo"));
+  ASSERT_NO_FATAL_FAILURE(OpenChatFromHistoryUi());
   EXPECT_EQ(
-      user_action_tester.GetActionCount("HistoryPage_CriticalActionOpenChat"),
+      user_action_tester.GetActionCount("HistoryPage_EntryMenuGoToGeminiChat"),
       1);
   ASSERT_TRUE(base::test::RunUntil([&] {
     return !histogram_tester
                 .GetAllSamples(
-                    "CriticalActions.OpenConversationResult.CriticalActionRow")
+                    "CriticalActions.OpenConversationResult.EntryMenu")
                 .empty();
   }));
   histogram_tester.ExpectUniqueSample(
-      "CriticalActions.OpenConversationResult.CriticalActionRow",
+      "CriticalActions.OpenConversationResult.EntryMenu",
       critical_actions::OpenConversationResult::kSuccess, 1);
   histogram_tester.ExpectUniqueSample(
       "CriticalActions.OpenConversation.HasConversationAnchor", true, 1);
 
   // The web client checks the PanelOpeningData.
+  ContinueJsTest();
+}
+
+// When a history entry has both an unanchored action (newer) and an anchored
+// action (older) with a conversation ID, "Go to Gemini chat" prefers the
+// anchored action so Glic opens at that recorded turn.
+IN_PROC_BROWSER_TEST_F(GlicActorChatLinkoutFromHistoryBrowserTest,
+                       testGoToGeminiChatPrefersAnchoredActionOnVisit) {
+  ExecuteJsTest();
+  const TaskId task_id = ExtractTaskIdFromStepData();
+
+  std::vector<critical_actions::CriticalActionEntry> entries =
+      FlushAndGetCriticalActionsForTask(task_id);
+  ASSERT_EQ(entries.size(), 1u);
+  EXPECT_NE(entries[0].visit_id, 0);
+  EXPECT_EQ(entries[0].conversation_id, kConversationId);
+  EXPECT_EQ(entries[0].conversation_anchor_id, "r_turn_anchored");
+
+  // Add a newer action on the same visit with the same conversation ID but no
+  // conversation anchor.
+  critical_actions::CriticalActionEntry newer_unanchored;
+  newer_unanchored.critical_action_id = "newer-unanchored-action";
+  newer_unanchored.visit_id = entries[0].visit_id;
+  newer_unanchored.timestamp = entries[0].timestamp + base::Seconds(1);
+  newer_unanchored.action_type = critical_actions::ActionType::kDownload;
+  newer_unanchored.action_source = critical_actions::ActionSource::kActor;
+  newer_unanchored.conversation_id = kConversationId;
+  GetCriticalActionService()->AddCriticalAction(newer_unanchored);
+
+  // Flush the write by reading back from the service.
+  TestFuture<std::optional<critical_actions::CriticalActionEntry>> read_future;
+  GetCriticalActionService()->GetCriticalAction(
+      newer_unanchored.critical_action_id, read_future.GetCallback());
+  ASSERT_TRUE(read_future.Get().has_value());
+
+  ASSERT_NO_FATAL_FAILURE(OpenChatFromHistoryUi());
   ContinueJsTest();
 }
 

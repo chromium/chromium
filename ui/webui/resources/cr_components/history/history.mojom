@@ -198,11 +198,6 @@ struct CriticalAction {
   // Category type of the critical action.
   CriticalActionType action_type;
 
-  // True iff the entry has a non-empty conversation ID. This does not reflect
-  // whether chat linkouts, action-level chat linkouts or Glic are enabled;
-  // callers must gate any UI on those separately.
-  bool can_open_chat;
-
   // TODO(crbug.com/595528329): Remove `visit_time` and `is_first_in_visit`
   // once separate visits are no longer merged into one entry.
   //
