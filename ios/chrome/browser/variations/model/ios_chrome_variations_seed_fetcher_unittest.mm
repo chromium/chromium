@@ -4,10 +4,13 @@
 
 #import "ios/chrome/browser/variations/model/ios_chrome_variations_seed_fetcher.h"
 
+#import <Foundation/Foundation.h>
+
 #import "base/run_loop.h"
 #import "base/strings/sys_string_conversions.h"
 #import "base/test/ios/wait_util.h"
 #import "base/test/metrics/histogram_tester.h"
+#import "base/test/scoped_ns_user_defaults_override_apple.h"
 #import "base/time/time.h"
 #import "build/branding_buildflags.h"
 #import "components/policy/core/common/policy_loader_ios_constants.h"
@@ -77,15 +80,7 @@ MockValueForHTTPHeaderField GetMockMethodWithHeader(
 // Tests the IOSChromeVariationsSeedFetcher.
 class IOSChromeVariationsSeedFetcherTest : public PlatformTest {
  protected:
-  void SetUp() override {
-    PlatformTest::SetUp();
-    [[NSUserDefaults standardUserDefaults]
-        removeObjectForKey:kPolicyLoaderIOSConfigurationKey];
-  }
-
   void TearDown() override {
-    [[NSUserDefaults standardUserDefaults]
-        removeObjectForKey:kPolicyLoaderIOSConfigurationKey];
     [IOSChromeVariationsSeedStore resetForTesting];
     [IOSChromeVariationsSeedFetcher resetFetchingStatusForTesting];
     PlatformTest::TearDown();
@@ -113,6 +108,8 @@ class IOSChromeVariationsSeedFetcherTest : public PlatformTest {
     [IOSChromeVariationsSeedFetcher resetFetchingStatusForTesting];
     return captured_url;
   }
+
+  base::test::ScopedNSUserDefaultsOverride user_defaults_override_;
 };
 
 // Tests that the request to the finch server would not be made when seed
@@ -282,9 +279,8 @@ TEST_F(IOSChromeVariationsSeedFetcherTest,
        TestVariationsURLWithRestrictParameter) {
   NSString* policy_key =
       base::SysUTF8ToNSString(policy::key::kVariationsRestrictParameter);
-  [[NSUserDefaults standardUserDefaults]
-      setObject:@{policy_key : @"restricted_corp"}
-         forKey:kPolicyLoaderIOSConfigurationKey];
+  user_defaults_override_.Set(kPolicyLoaderIOSConfigurationKey,
+                              @{policy_key : @"restricted_corp"});
 
   NSString* test_channel_arg = [NSString
       stringWithFormat:@"--%@=%@",
@@ -322,9 +318,8 @@ TEST_F(IOSChromeVariationsSeedFetcherTest,
        TestVariationsURLWithEscapedRestrictParameter) {
   NSString* policy_key =
       base::SysUTF8ToNSString(policy::key::kVariationsRestrictParameter);
-  [[NSUserDefaults standardUserDefaults]
-      setObject:@{policy_key : @"  corp&foo=bar baz+100%/é  "}
-         forKey:kPolicyLoaderIOSConfigurationKey];
+  user_defaults_override_.Set(kPolicyLoaderIOSConfigurationKey,
+                              @{policy_key : @"  corp&foo=bar baz+100%/é  "});
 
   NSString* fake_channel_switch =
       base::SysUTF8ToNSString(kFakeVariationsChannel);
@@ -381,7 +376,7 @@ TEST_F(IOSChromeVariationsSeedFetcherTest,
                                      version_info::GetMajorVersionNumber()),
                                  kTestChannel];
 
-  // Unset baseline (`kPolicyLoaderIOSConfigurationKey` removed in `SetUp()`).
+  // Unset baseline (`kPolicyLoaderIOSConfigurationKey` not set).
   IOSChromeVariationsSeedFetcher* baseline_fetcher =
       [[IOSChromeVariationsSeedFetcher alloc]
           initWithArguments:@[ test_channel_arg ]];
@@ -391,11 +386,9 @@ TEST_F(IOSChromeVariationsSeedFetcherTest,
   EXPECT_NSEQ(expected_unrestricted_url, baseline_url_string);
   EXPECT_FALSE([baseline_url_string containsString:@"restrict"]);
 
-  NSUserDefaults* user_defaults = [NSUserDefaults standardUserDefaults];
-
   // Empty or non-dictionary top-level managed configuration entries.
   for (id config in @[ @{}, @"not_a_dict" ]) {
-    [user_defaults setObject:config forKey:kPolicyLoaderIOSConfigurationKey];
+    user_defaults_override_.Set(kPolicyLoaderIOSConfigurationKey, config);
     IOSChromeVariationsSeedFetcher* fetcher =
         [[IOSChromeVariationsSeedFetcher alloc]
             initWithArguments:@[ test_channel_arg ]];
@@ -410,8 +403,8 @@ TEST_F(IOSChromeVariationsSeedFetcherTest,
   NSArray* invalid_values =
       @[ @"", @"   ", @42, @YES, @[ @"restricted" ], @{@"k" : @"restricted"} ];
   for (id invalid_value in invalid_values) {
-    [user_defaults setObject:@{policy_key : invalid_value}
-                      forKey:kPolicyLoaderIOSConfigurationKey];
+    user_defaults_override_.Set(kPolicyLoaderIOSConfigurationKey,
+                                @{policy_key : invalid_value});
     IOSChromeVariationsSeedFetcher* fetcher =
         [[IOSChromeVariationsSeedFetcher alloc]
             initWithArguments:@[ test_channel_arg ]];

@@ -4,8 +4,6 @@
 
 #import "ios/chrome/browser/policy/model/browser_signin_policy_handler.h"
 
-#import <Foundation/Foundation.h>
-
 #import <string>
 #import <utility>
 
@@ -13,7 +11,6 @@
 #import "base/test/metrics/histogram_tester.h"
 #import "base/values.h"
 #import "components/policy/core/browser/policy_error_map.h"
-#import "components/policy/core/common/policy_loader_ios_constants.h"
 #import "components/policy/core/common/policy_map.h"
 #import "components/policy/core/common/policy_types.h"
 #import "components/policy/core/common/schema.h"
@@ -43,18 +40,6 @@ const char kTestSchema[] = R"(
 
 class BrowserSigninPolicyHandlerTest : public PlatformTest {
  protected:
-  BrowserSigninPolicyHandlerTest() {
-    // Make sure there is no pre-existing policy present.
-    [[NSUserDefaults standardUserDefaults]
-        removeObjectForKey:kPolicyLoaderIOSConfigurationKey];
-  }
-
-  ~BrowserSigninPolicyHandlerTest() override {
-    // Cleanup any policies left from the test.
-    [[NSUserDefaults standardUserDefaults]
-        removeObjectForKey:kPolicyLoaderIOSConfigurationKey];
-  }
-
   IOSChromeScopedTestingLocalState scoped_testing_local_state_;
 };
 

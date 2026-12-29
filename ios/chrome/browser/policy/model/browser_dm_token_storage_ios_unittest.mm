@@ -13,6 +13,7 @@
 #import "base/path_service.h"
 #import "base/run_loop.h"
 #import "base/strings/sys_string_conversions.h"
+#import "base/test/scoped_ns_user_defaults_override_apple.h"
 #import "base/test/scoped_path_override.h"
 #import "base/test/task_environment.h"
 #import "components/policy/core/common/policy_loader_ios_constants.h"
@@ -33,23 +34,6 @@ const char kEnrollmentTokenPolicyName[] = "CloudManagementEnrollmentToken";
 }  // namespace
 
 class BrowserDMTokenStorageIOSTest : public PlatformTest {
- protected:
-  BrowserDMTokenStorageIOSTest() {
-    // Make sure there is no pre-existing policy present.
-    [[NSUserDefaults standardUserDefaults]
-        removeObjectForKey:kPolicyLoaderIOSConfigurationKey];
-  }
-  ~BrowserDMTokenStorageIOSTest() override {
-    // Cleanup any policies left from the test.
-    [[NSUserDefaults standardUserDefaults]
-        removeObjectForKey:kPolicyLoaderIOSConfigurationKey];
-
-    // Cleanup registerDefaults usage.
-    [[NSUserDefaults standardUserDefaults]
-        setVolatileDomain:@{}
-                  forName:NSRegistrationDomain];
-  }
-
  private:
   base::test::TaskEnvironment task_environment_;
 };
@@ -90,14 +74,12 @@ TEST_F(BrowserDMTokenStorageIOSTest, InitEnrollmentToken) {
   BrowserDMTokenStorageIOS storage;
   EXPECT_TRUE(storage.InitEnrollmentToken().empty());
 
-  NSUserDefaults* defaults = [NSUserDefaults standardUserDefaults];
   NSDictionary* testing_policies = @{
     base::SysUTF8ToNSString(kEnrollmentTokenPolicyName) :
         base::SysUTF8ToNSString(kEnrollmentToken)
   };
-  NSDictionary* registration_defaults =
-      @{kPolicyLoaderIOSConfigurationKey : testing_policies};
-  [defaults registerDefaults:registration_defaults];
+  base::test::ScopedNSUserDefaultsOverride user_defaults_override(
+      kPolicyLoaderIOSConfigurationKey, testing_policies);
 
   EXPECT_EQ(kEnrollmentToken, storage.InitEnrollmentToken());
 }

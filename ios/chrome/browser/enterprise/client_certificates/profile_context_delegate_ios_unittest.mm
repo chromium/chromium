@@ -11,6 +11,7 @@
 #import "base/memory/scoped_refptr.h"
 #import "base/test/metrics/histogram_tester.h"
 #import "base/test/scoped_feature_list.h"
+#import "base/test/scoped_ns_user_defaults_override_apple.h"
 #import "base/time/time.h"
 #import "base/values.h"
 #import "components/device_signals/core/browser/mock_user_permission_service.h"
@@ -35,17 +36,6 @@ namespace {
 
 constexpr char kFakeProfileId[] = "fake-ios-profile-id";
 
-void SetManagedAppConfiguration(NSDictionary* app_config) {
-  [[NSUserDefaults standardUserDefaults]
-      setObject:app_config
-         forKey:kPolicyLoaderIOSConfigurationKey];
-}
-
-void ClearManagedAppConfiguration() {
-  [[NSUserDefaults standardUserDefaults]
-      removeObjectForKey:kPolicyLoaderIOSConfigurationKey];
-}
-
 scoped_refptr<net::X509Certificate> CreateCert(const std::string& common_name,
                                                base::Time not_before,
                                                base::Time not_after) {
@@ -61,17 +51,14 @@ class ProfileContextDelegateIOSTest : public PlatformTest {
  protected:
   void SetUp() override {
     PlatformTest::SetUp();
-    ClearManagedAppConfiguration();
     RegisterProfilePrefs(profile_prefs_.registry());
     ON_CALL(mock_user_permission_service_, CanCollectUserScopedSignals())
         .WillByDefault(
             testing::Return(device_signals::UserPermission::kGranted));
   }
 
-  void TearDown() override {
-    // `NSUserDefaults` persists across tests in the same process, so clean up.
-    ClearManagedAppConfiguration();
-    PlatformTest::TearDown();
+  void SetManagedAppConfiguration(NSDictionary* app_config) {
+    user_defaults_override_.Set(kPolicyLoaderIOSConfigurationKey, app_config);
   }
 
   ProfileContextDelegateIOS CreateDelegate() {
@@ -79,6 +66,7 @@ class ProfileContextDelegateIOSTest : public PlatformTest {
                                      &mock_user_permission_service_);
   }
 
+  base::test::ScopedNSUserDefaultsOverride user_defaults_override_;
   base::test::ScopedFeatureList scoped_feature_list_{
       features::kClientCertCommonNameAttribute};
   TestingPrefServiceSimple profile_prefs_;

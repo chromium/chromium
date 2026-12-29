@@ -11,6 +11,7 @@
 #import "base/memory/scoped_refptr.h"
 #import "base/test/metrics/histogram_tester.h"
 #import "base/test/scoped_feature_list.h"
+#import "base/test/scoped_ns_user_defaults_override_apple.h"
 #import "base/time/time.h"
 #import "base/values.h"
 #import "components/enterprise/browser/controller/fake_browser_dm_token_storage.h"
@@ -32,17 +33,6 @@ namespace {
 
 constexpr char kTestClientId[] = "test-ios-client-id";
 
-void SetManagedAppConfiguration(NSDictionary* app_config) {
-  [[NSUserDefaults standardUserDefaults]
-      setObject:app_config
-         forKey:kPolicyLoaderIOSConfigurationKey];
-}
-
-void ClearManagedAppConfiguration() {
-  [[NSUserDefaults standardUserDefaults]
-      removeObjectForKey:kPolicyLoaderIOSConfigurationKey];
-}
-
 scoped_refptr<net::X509Certificate> CreateCert(const std::string& common_name,
                                                base::Time not_before,
                                                base::Time not_after) {
@@ -58,21 +48,19 @@ class BrowserContextDelegateIOSTest : public PlatformTest {
  protected:
   void SetUp() override {
     PlatformTest::SetUp();
-    ClearManagedAppConfiguration();
     RegisterLocalStatePrefs(local_state_.registry());
     fake_dm_token_storage_.SetClientId(kTestClientId);
   }
 
-  void TearDown() override {
-    // `NSUserDefaults` persists across tests in the same process, so clean up.
-    ClearManagedAppConfiguration();
-    PlatformTest::TearDown();
+  void SetManagedAppConfiguration(NSDictionary* app_config) {
+    user_defaults_override_.Set(kPolicyLoaderIOSConfigurationKey, app_config);
   }
 
   BrowserContextDelegateIOS CreateDelegate() {
     return BrowserContextDelegateIOS(&local_state_);
   }
 
+  base::test::ScopedNSUserDefaultsOverride user_defaults_override_;
   base::test::ScopedFeatureList scoped_feature_list_{
       features::kClientCertCommonNameAttribute};
   TestingPrefServiceSimple local_state_;

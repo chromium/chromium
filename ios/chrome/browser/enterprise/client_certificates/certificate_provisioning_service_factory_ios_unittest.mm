@@ -13,6 +13,7 @@
 #import "base/memory/raw_ptr.h"
 #import "base/test/metrics/histogram_tester.h"
 #import "base/test/scoped_feature_list.h"
+#import "base/test/scoped_ns_user_defaults_override_apple.h"
 #import "base/values.h"
 #import "components/device_signals/core/browser/mock_user_permission_service.h"
 #import "components/device_signals/core/browser/user_permission_service.h"
@@ -47,24 +48,12 @@ namespace {
 
 constexpr char kTestProfileId[] = "test-ios-profile-id";
 
-void SetManagedAppConfiguration(NSDictionary* app_config) {
-  [[NSUserDefaults standardUserDefaults]
-      setObject:app_config
-         forKey:kPolicyLoaderIOSConfigurationKey];
-}
-
-void ClearManagedAppConfiguration() {
-  [[NSUserDefaults standardUserDefaults]
-      removeObjectForKey:kPolicyLoaderIOSConfigurationKey];
-}
-
 }  // namespace
 
 class CertificateProvisioningServiceFactoryIOSTest : public PlatformTest {
  protected:
   void SetUp() override {
     PlatformTest::SetUp();
-    ClearManagedAppConfiguration();
 
     TestingApplicationContext* application_context =
         TestingApplicationContext::GetGlobal();
@@ -103,8 +92,6 @@ class CertificateProvisioningServiceFactoryIOSTest : public PlatformTest {
     TestingApplicationContext::GetGlobal()
         ->GetBrowserPolicyConnector()
         ->Shutdown();
-    // `NSUserDefaults` persists across tests in the same process, so clean up.
-    ClearManagedAppConfiguration();
     PlatformTest::TearDown();
   }
 
@@ -182,7 +169,8 @@ TEST_F(CertificateProvisioningServiceFactoryIOSTest,
   testing::Mock::VerifyAndClearExpectations(mock_user_permission_service_);
   testing::Mock::VerifyAndClearExpectations(mock_certificate_store_);
 
-  SetManagedAppConfiguration(
+  base::test::ScopedNSUserDefaultsOverride user_defaults_override(
+      kPolicyLoaderIOSConfigurationKey,
       @{kPolicyLoaderIOSDeviceNameKey : @"Work iPad 01"});
 
   base::HistogramTester histogram_tester;
