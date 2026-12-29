@@ -10,6 +10,8 @@
 #include <atomic>
 #include <memory>
 
+#include "third_party/jni_zero/jni_export.h"
+
 #ifndef JNI_ZERO_IS_ROBOLECTRIC
 #include <android/log.h>
 #include <android/set_abort_message.h>
@@ -79,6 +81,17 @@ void LogMessage(LogLev level,
   if (level >= kLogFatal) {
     JNI_ZERO_IMMEDIATE_CRASH();
   }
+}
+
+JNI_ZERO_NEVER_INLINE void CheckFailed(const char* fname,
+                                       int line,
+                                       const char* expr) {
+  // SAFETY: JNI_ZERO_CHECK passes NUL-terminated string literals (and callers
+  // of CheckFailed pass a NUL-terminated C string).
+  JNI_ZERO_UNSAFE_BUFFERS(
+      LogMessage(kLogFatal, fname, line, "JNI_ZERO_CHECK(%s)", expr));
+  // Crash even if a custom LogMessageCallback returns.
+  JNI_ZERO_IMMEDIATE_CRASH();
 }
 
 }  // namespace jni_zero

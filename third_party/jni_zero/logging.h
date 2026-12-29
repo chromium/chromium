@@ -23,25 +23,6 @@
 // implementation.
 namespace jni_zero {
 
-// Constexpr functions to extract basename(__FILE__), e.g.: ../foo/f.c -> f.c .
-constexpr const char* StrEnd(const char* s) {
-  return *s ? StrEnd(JNI_ZERO_UNSAFE_BUFFERS(s + 1)) : s;
-}
-
-constexpr const char* BasenameRecursive(const char* s,
-                                        const char* begin,
-                                        const char* end) {
-  return (*s == '/' && s < end)
-             ? (JNI_ZERO_UNSAFE_BUFFERS(s + 1))
-             : ((s > begin) ? BasenameRecursive(JNI_ZERO_UNSAFE_BUFFERS(s - 1),
-                                                begin, end)
-                            : s);
-}
-
-constexpr const char* Basename(const char* str) {
-  return BasenameRecursive(StrEnd(str), str, StrEnd(str));
-}
-
 enum LogLev { kLogInfo = 0, kLogError, kLogFatal };
 
 struct LogMessageCallbackArgs {
@@ -54,11 +35,19 @@ struct LogMessageCallbackArgs {
 using LogMessageCallback = void (*)(LogMessageCallbackArgs);
 
 // This is not thread safe and must be called before using tracing from other
-// threads.
+// threads. If the callback returns on kLogFatal, JNI_ZERO_CHECK still crashes
+// whereas JNI_ZERO_FLOG returns.
 void SetLogMessageCallback(LogMessageCallback callback);
 
 void LogMessage(LogLev, const char* fname, int line, const char* fmt, ...)
     __attribute__((__format__(__printf__, 4, 5)));
+
+// Logs a fatal JNI_ZERO_CHECK(expr) failure and terminates, even if a custom
+// LogMessageCallback returns. Marked noreturn and cold so failed checks do not
+// force callers to preserve registers or keep redundant dominated checks.
+[[noreturn, gnu::cold]] void CheckFailed(const char* fname,
+                                         int line,
+                                         const char* expr);
 
 #if defined(JNI_ZERO_BUILD_WITH_CHROMIUM)
 #define JNI_ZERO_IMMEDIATE_CRASH() base::ImmediateCrash()
@@ -71,7 +60,7 @@ void LogMessage(LogLev, const char* fname, int line, const char* fmt, ...)
 #endif
 #define JNI_ZERO_XLOG(level, fmt, ...)            \
   JNI_ZERO_UNSAFE_BUFFERS(::jni_zero::LogMessage( \
-      level, ::jni_zero::Basename(__FILE__), __LINE__, fmt, ##__VA_ARGS__))
+      level, __FILE_NAME__, __LINE__, fmt, ##__VA_ARGS__))
 #define JNI_ZERO_ILOG(fmt, ...) \
   JNI_ZERO_XLOG(::jni_zero::kLogInfo, fmt, ##__VA_ARGS__)
 #define JNI_ZERO_ELOG(fmt, ...) \
@@ -79,11 +68,11 @@ void LogMessage(LogLev, const char* fname, int line, const char* fmt, ...)
 #define JNI_ZERO_FLOG(fmt, ...) \
   JNI_ZERO_XLOG(::jni_zero::kLogFatal, fmt, ##__VA_ARGS__)
 
-#define JNI_ZERO_CHECK(x)                            \
-  do {                                               \
-    if (__builtin_expect(!(x), 0)) {                 \
-      JNI_ZERO_FLOG("%s", "JNI_ZERO_CHECK(" #x ")"); \
-    }                                                \
+#define JNI_ZERO_CHECK(x)                                   \
+  do {                                                      \
+    if (__builtin_expect(!(x), 0)) {                        \
+      ::jni_zero::CheckFailed(__FILE_NAME__, __LINE__, #x); \
+    }                                                       \
   } while (0)
 #if JNI_ZERO_DCHECK_IS_ON()
 #define JNI_ZERO_DCHECK(x) JNI_ZERO_CHECK(x)
