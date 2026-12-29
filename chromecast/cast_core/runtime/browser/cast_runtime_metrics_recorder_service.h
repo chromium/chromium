@@ -5,6 +5,8 @@
 #ifndef CHROMECAST_CAST_CORE_RUNTIME_BROWSER_CAST_RUNTIME_METRICS_RECORDER_SERVICE_H_
 #define CHROMECAST_CAST_CORE_RUNTIME_BROWSER_CAST_RUNTIME_METRICS_RECORDER_SERVICE_H_
 
+#include <vector>
+
 #include "base/functional/callback.h"
 #include "base/sequence_checker.h"
 #include "base/time/time.h"
@@ -37,7 +39,16 @@ class CastRuntimeMetricsRecorderService {
 
   void OnCloseSoon(base::OnceClosure complete_callback);
 
+  // Stops periodic reporting and synchronously dispatches all remaining
+  // buffered and newly collected metrics batches without waiting for per-batch
+  // ACKs. Intended for synchronous teardown paths (e.g., RuntimeServiceImpl::
+  // Stop() or an interrupted stop) where the service will be destroyed
+  // immediately afterwards.
+  void FlushImmediately();
+
  private:
+  void CollectEvents();
+  cast::metrics::RecordRequest TakeNextBatch();
   void Report();
   void DrainBuffer();
   void OnMetricsRecorded();

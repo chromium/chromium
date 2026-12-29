@@ -4,6 +4,9 @@
 
 #include "chromecast/cast_core/runtime/browser/runtime_service_impl.h"
 
+#include <string_view>
+#include <utility>
+
 #include "base/check.h"
 #include "base/command_line.h"
 #include "base/functional/bind.h"
@@ -29,13 +32,12 @@ namespace {
 constexpr base::TimeDelta kDefaultMetricsReportInterval = base::Seconds(60);
 // Bounded below Cast Core's RPC deadlines (5 s for StopMetricsRecorder,
 // 10 s for StopApplication) so a slow flush never trips a gRPC timeout.
-constexpr base::TimeDelta kFlushPersistentStateTimeout =
-    base::Milliseconds(1500);
+constexpr base::TimeDelta kStopFlushTimeout = base::Milliseconds(1500);
 
 class OnceClosureGate : public base::RefCounted<OnceClosureGate> {
  public:
-  explicit OnceClosureGate(base::OnceClosure callback)
-      : callback_(std::move(callback)) {}
+  OnceClosureGate(base::OnceClosure callback, std::string_view flush_name)
+      : callback_(std::move(callback)), flush_name_(flush_name) {}
 
   void Run() {
     if (callback_) {
@@ -45,9 +47,8 @@ class OnceClosureGate : public base::RefCounted<OnceClosureGate> {
 
   void OnTimeout() {
     if (callback_) {
-      LOG(WARNING) << "Timed out after "
-                   << kFlushPersistentStateTimeout.InMilliseconds()
-                   << " ms waiting for persistent state flush";
+      LOG(WARNING) << "Timed out after " << kStopFlushTimeout.InMilliseconds()
+                   << " ms waiting for " << flush_name_;
       std::move(callback_).Run();
     }
   }
@@ -57,9 +58,26 @@ class OnceClosureGate : public base::RefCounted<OnceClosureGate> {
   ~OnceClosureGate() = default;
 
   base::OnceClosure callback_;
+  std::string_view flush_name_;
 };
 
 }  // namespace
+
+RuntimeServiceImpl::PendingMetricsStop::PendingMetricsStop() = default;
+RuntimeServiceImpl::PendingMetricsStop::~PendingMetricsStop() = default;
+RuntimeServiceImpl::PendingMetricsStop::PendingMetricsStop(
+    PendingMetricsStop&&) noexcept = default;
+RuntimeServiceImpl::PendingMetricsStop&
+RuntimeServiceImpl::PendingMetricsStop::operator=(
+    PendingMetricsStop&&) noexcept = default;
+
+RuntimeServiceImpl::SupersededMetricsStop::SupersededMetricsStop() = default;
+RuntimeServiceImpl::SupersededMetricsStop::~SupersededMetricsStop() = default;
+RuntimeServiceImpl::SupersededMetricsStop::SupersededMetricsStop(
+    SupersededMetricsStop&&) noexcept = default;
+RuntimeServiceImpl::SupersededMetricsStop&
+RuntimeServiceImpl::SupersededMetricsStop::operator=(
+    SupersededMetricsStop&&) noexcept = default;
 
 RuntimeServiceImpl::RuntimeServiceImpl(
     cast_receiver::ContentBrowserClientMixins& browser_mixins,
@@ -167,12 +185,12 @@ cast_receiver::Status RuntimeServiceImpl::Start(
               task_runner_, base::BindRepeating(
                                 &RuntimeServiceImpl::HandleStartMetricsRecorder,
                                 weak_factory_.GetWeakPtr())));
-  grpc_server_
-      ->SetHandler<cast::runtime::RuntimeServiceHandler::StopMetricsRecorder>(
-          base::BindPostTask(task_runner_,
-                             base::BindRepeating(
-                                 &RuntimeServiceImpl::HandleStopMetricsRecorder,
-                                 weak_factory_.GetWeakPtr())));
+  grpc_server_->SetThreadSafeHandler<
+      cast::runtime::RuntimeServiceHandler::StopMetricsRecorder>(
+      base::BindPostTask(
+          task_runner_,
+          base::BindRepeating(&RuntimeServiceImpl::HandleStopMetricsRecorder,
+                              weak_factory_.GetWeakPtr())));
 
   auto status = grpc_server_->Start(std::string(runtime_service_endpoint));
   // Browser runtime must crash if the runtime service failed to start to
@@ -215,12 +233,33 @@ void RuntimeServiceImpl::ResetGrpcServices() {
 cast_receiver::Status RuntimeServiceImpl::Stop() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
 
-  ResetGrpcServices();
-
   if (metrics_recorder_service_) {
-    metrics_recorder_service_->OnCloseSoon(base::DoNothing());
+    if (metrics_recorder_stub_) {
+      metrics_recorder_service_->FlushImmediately();
+    }
     metrics_recorder_service_.reset();
   }
+
+  if (pending_metrics_stop_) {
+    auto pending = std::move(*pending_metrics_stop_);
+    pending_metrics_stop_.reset();
+    for (auto& reactor : pending.reactors) {
+      reactor->Write(
+          grpc::Status(grpc::StatusCode::ABORTED, "Runtime service stopped"));
+    }
+  }
+
+  if (!superseded_metrics_stops_.empty()) {
+    auto superseded_stops = std::exchange(superseded_metrics_stops_, {});
+    for (auto& [generation, superseded] : superseded_stops) {
+      for (auto& reactor : superseded.reactors) {
+        reactor->Write(
+            grpc::Status(grpc::StatusCode::ABORTED, "Runtime service stopped"));
+      }
+    }
+  }
+
+  ResetGrpcServices();
 
   if (grpc_server_) {
     grpc_server_->Stop();
@@ -421,37 +460,98 @@ void RuntimeServiceImpl::HandleStartMetricsRecorder(
 
   DLOG(INFO) << "Started recording metrics: endpoint="
              << request.metrics_recorder_service_info().grpc_endpoint();
+  if (pending_metrics_stop_) {
+    auto pending = std::move(*pending_metrics_stop_);
+    pending_metrics_stop_.reset();
+    const bool metrics_flush_interrupted = !pending.metrics_flushed;
+    if (metrics_flush_interrupted) {
+      LOG(WARNING) << "StartMetricsRecorder arrived while metrics flush was in "
+                      "flight; dispatching remaining batches immediately and "
+                      "aborting superseded stop";
+      if (metrics_recorder_service_ && metrics_recorder_stub_) {
+        metrics_recorder_service_->FlushImmediately();
+      }
+    }
+    metrics_recorder_service_.reset();
+
+    if (!pending.persistent_state_flushed) {
+      // Keep superseded stop reactors pending until their own bounded
+      // persistent-state flush completes so we do not reply before cookies,
+      // DOM storage, and prefs are flushed.
+      SupersededMetricsStop superseded;
+      superseded.reactors = std::move(pending.reactors);
+      superseded.metrics_flush_interrupted = metrics_flush_interrupted;
+      superseded_metrics_stops_.emplace(pending.generation,
+                                        std::move(superseded));
+    } else {
+      FinishStopMetricsReactors(std::move(pending.reactors),
+                                metrics_flush_interrupted);
+    }
+  }
   metrics_recorder_stub_.emplace(
       request.metrics_recorder_service_info().grpc_endpoint());
+  if (!metrics_recorder_service_) {
+    metrics_recorder_service_.emplace(
+        &metrics_recorder_, &action_recorder_,
+        base::BindRepeating(&RuntimeServiceImpl::RecordMetrics,
+                            weak_factory_.GetWeakPtr()),
+        kDefaultMetricsReportInterval);
+  }
   reactor->Write(cast::runtime::StartMetricsRecorderResponse());
 }
 
 void RuntimeServiceImpl::HandleStopMetricsRecorder(
     cast::runtime::StopMetricsRecorderRequest request,
-    cast::runtime::RuntimeServiceHandler::StopMetricsRecorder::Reactor*
-        reactor) {
+    StopMetricsReactorHandle reactor) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   if (!grpc_server_) {
     // gRPC server has been shut down and all reactors have been cancelled.
     return;
   }
 
+  if (pending_metrics_stop_) {
+    DVLOG(1) << "Metrics stop already in progress; coalescing stop request";
+    pending_metrics_stop_->reactors.push_back(std::move(reactor));
+    return;
+  }
+
   if (!metrics_recorder_service_) {
-    LOG(ERROR) << "Droping metrics recorging stop request as service is not "
+    LOG(ERROR) << "Dropping metrics recording stop request as service is not "
                   "available anymore";
     reactor->Write(grpc::Status(grpc::StatusCode::UNAVAILABLE,
                                 "Metrics recording service is not available"));
     return;
   }
 
-  LOG(INFO) << "Stopped recording metrics";
-  // Reset the stub, then flush persistent browser state before replying because
-  // the host may terminate this process upon receiving the response. Runtimes
-  // that skip StopMetricsRecorder do not get this pre-termination fence.
-  metrics_recorder_stub_.reset();
+  const uint64_t generation = next_metrics_stop_generation_++;
+  pending_metrics_stop_.emplace();
+  pending_metrics_stop_->generation = generation;
+  pending_metrics_stop_->reactors.push_back(std::move(reactor));
+
+  if (metrics_recorder_stub_) {
+    DVLOG(1) << "Stopping metrics recorder and flushing buffered metrics";
+    auto gate = base::MakeRefCounted<OnceClosureGate>(
+        base::BindOnce(&RuntimeServiceImpl::OnMetricsFlushedForStop,
+                       weak_factory_.GetWeakPtr(), generation),
+        "metrics flush");
+    task_runner_->PostDelayedTask(
+        FROM_HERE, base::BindOnce(&OnceClosureGate::OnTimeout, gate),
+        kStopFlushTimeout);
+    metrics_recorder_service_->OnCloseSoon(base::BindPostTask(
+        task_runner_, base::BindOnce(&OnceClosureGate::Run, gate)));
+  } else {
+    DVLOG(1) << "Metrics recorder stub is not set; stopping without metrics "
+                "flush";
+    metrics_recorder_service_.reset();
+    pending_metrics_stop_->metrics_flushed = true;
+  }
+
+  // Flush persistent browser state in parallel before replying because the host
+  // may terminate this process upon receiving the response. Runtimes that skip
+  // StopMetricsRecorder do not get this pre-termination fence.
   FlushPersistentState(
-      base::BindOnce(&RuntimeServiceImpl::OnStopMetricsRecorderFlushed,
-                     weak_factory_.GetWeakPtr(), reactor));
+      base::BindOnce(&RuntimeServiceImpl::OnPersistentStateFlushedForStop,
+                     weak_factory_.GetWeakPtr(), generation));
 }
 
 void RuntimeServiceImpl::OnApplicationLoaded(
@@ -547,15 +647,72 @@ void RuntimeServiceImpl::OnApplicationStopFlushed(
   reactor->Write(std::move(response));
 }
 
-void RuntimeServiceImpl::OnStopMetricsRecorderFlushed(
-    cast::runtime::RuntimeServiceHandler::StopMetricsRecorder::Reactor*
-        reactor) {
+void RuntimeServiceImpl::OnMetricsFlushedForStop(uint64_t generation) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  if (!grpc_server_) {
+  if (!pending_metrics_stop_ ||
+      pending_metrics_stop_->generation != generation) {
     return;
   }
 
-  reactor->Write(cast::runtime::StopMetricsRecorderResponse());
+  metrics_recorder_service_.reset();
+  metrics_recorder_stub_.reset();
+  pending_metrics_stop_->metrics_flushed = true;
+  MaybeFinishStopMetricsRecorder();
+}
+
+void RuntimeServiceImpl::OnPersistentStateFlushedForStop(uint64_t generation) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  if (auto it = superseded_metrics_stops_.find(generation);
+      it != superseded_metrics_stops_.end()) {
+    auto superseded = std::move(it->second);
+    superseded_metrics_stops_.erase(it);
+    if (!grpc_server_) {
+      return;
+    }
+    FinishStopMetricsReactors(std::move(superseded.reactors),
+                              superseded.metrics_flush_interrupted);
+    return;
+  }
+
+  if (!pending_metrics_stop_ ||
+      pending_metrics_stop_->generation != generation) {
+    return;
+  }
+
+  pending_metrics_stop_->persistent_state_flushed = true;
+  MaybeFinishStopMetricsRecorder();
+}
+
+void RuntimeServiceImpl::MaybeFinishStopMetricsRecorder() {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  if (!pending_metrics_stop_ || !pending_metrics_stop_->metrics_flushed ||
+      !pending_metrics_stop_->persistent_state_flushed) {
+    return;
+  }
+
+  LOG(INFO) << "Stopped recording metrics";
+  auto pending = std::move(*pending_metrics_stop_);
+  pending_metrics_stop_.reset();
+  if (!grpc_server_) {
+    return;
+  }
+  FinishStopMetricsReactors(std::move(pending.reactors),
+                            /*metrics_flush_interrupted=*/false);
+}
+
+void RuntimeServiceImpl::FinishStopMetricsReactors(
+    std::vector<StopMetricsReactorHandle> reactors,
+    bool metrics_flush_interrupted) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  for (auto& reactor : reactors) {
+    if (metrics_flush_interrupted) {
+      reactor->Write(
+          grpc::Status(grpc::StatusCode::ABORTED,
+                       "Metrics stop superseded by StartMetricsRecorder"));
+    } else {
+      reactor->Write(cast::runtime::StopMetricsRecorderResponse());
+    }
+  }
 }
 
 void RuntimeServiceImpl::FlushPersistentState(base::OnceClosure on_flushed) {
@@ -565,10 +722,11 @@ void RuntimeServiceImpl::FlushPersistentState(base::OnceClosure on_flushed) {
     return;
   }
 
-  auto gate = base::MakeRefCounted<OnceClosureGate>(std::move(on_flushed));
+  auto gate = base::MakeRefCounted<OnceClosureGate>(std::move(on_flushed),
+                                                    "persistent state flush");
   task_runner_->PostDelayedTask(
       FROM_HERE, base::BindOnce(&OnceClosureGate::OnTimeout, gate),
-      kFlushPersistentStateTimeout);
+      kStopFlushTimeout);
   delegate_->FlushPersistentState(base::BindPostTask(
       task_runner_, base::BindOnce(&OnceClosureGate::Run, gate)));
 }
@@ -668,7 +826,7 @@ void RuntimeServiceImpl::RecordMetrics(
         record_complete_callback) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   if (!metrics_recorder_stub_) {
-    std::move(record_complete_callback).Run();
+    task_runner_->PostTask(FROM_HERE, std::move(record_complete_callback));
     return;
   }
 
@@ -692,16 +850,6 @@ void RuntimeServiceImpl::OnMetricsRecorded(
   }
 
   std::move(record_complete_callback).Run();
-}
-
-void RuntimeServiceImpl::OnMetricsRecorderServiceStopped(
-    cast::runtime::RuntimeServiceHandler::StopMetricsRecorder::Reactor*
-        reactor) {
-  DVLOG(2) << "MetricsRecorderService stopped";
-  metrics_recorder_service_.reset();
-  metrics_recorder_stub_.reset();
-
-  reactor->Write(cast::runtime::StopMetricsRecorderResponse());
 }
 
 }  // namespace chromecast

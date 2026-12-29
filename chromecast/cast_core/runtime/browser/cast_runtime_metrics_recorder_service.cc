@@ -4,6 +4,12 @@
 
 #include "chromecast/cast_core/runtime/browser/cast_runtime_metrics_recorder_service.h"
 
+#include <algorithm>
+#include <iterator>
+#include <utility>
+#include <vector>
+
+#include "base/functional/callback_helpers.h"
 #include "base/logging.h"
 #include "chromecast/cast_core/runtime/browser/cast_runtime_action_recorder.h"
 #include "chromecast/cast_core/runtime/browser/cast_runtime_histogram_flattener.h"
@@ -46,7 +52,18 @@ void CastRuntimeMetricsRecorderService::OnCloseSoon(
   Report();
 }
 
-void CastRuntimeMetricsRecorderService::Report() {
+void CastRuntimeMetricsRecorderService::FlushImmediately() {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  report_timer_.Stop();
+  flush_complete_callback_.Reset();
+  CollectEvents();
+  while (!send_buffer_.empty()) {
+    DVLOG(2) << "Sending metrics immediately";
+    record_metrics_callback_.Run(TakeNextBatch(), base::DoNothing());
+  }
+}
+
+void CastRuntimeMetricsRecorderService::CollectEvents() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   std::vector<cast::metrics::Event> events = metrics_recorder_->TakeEvents();
   for (auto& histogram : GetHistogramDeltas()) {
@@ -62,7 +79,25 @@ void CastRuntimeMetricsRecorderService::Report() {
   }
 
   std::move(events.begin(), events.end(), std::back_inserter(send_buffer_));
+}
 
+cast::metrics::RecordRequest
+CastRuntimeMetricsRecorderService::TakeNextBatch() {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  // NOTE: Ordering doesn't matter, so we can more efficiently tear off the end
+  // of the vector each time.
+  size_t start_index =
+      send_buffer_.size() - std::min(send_buffer_.size(), kMaxBatchSize);
+  cast::metrics::RecordRequest request;
+  *request.mutable_event() = {send_buffer_.begin() + start_index,
+                              send_buffer_.end()};
+  send_buffer_.resize(start_index);
+  return request;
+}
+
+void CastRuntimeMetricsRecorderService::Report() {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  CollectEvents();
   DrainBuffer();
 }
 
@@ -84,19 +119,11 @@ void CastRuntimeMetricsRecorderService::DrainBuffer() {
     }
     return;
   }
-  // NOTE: Ordering doesn't matter, so we can more efficiently tear off the end
-  // of the vector each time.
-  size_t start_index =
-      send_buffer_.size() - std::min(send_buffer_.size(), kMaxBatchSize);
-  cast::metrics::RecordRequest request;
-  *request.mutable_event() = {send_buffer_.begin() + start_index,
-                              send_buffer_.end()};
-  send_buffer_.resize(start_index);
 
   DVLOG(2) << "Sending metrics";
   ack_pending_ = true;
   record_metrics_callback_.Run(
-      std::move(request),
+      TakeNextBatch(),
       base::BindOnce(&CastRuntimeMetricsRecorderService::OnMetricsRecorded,
                      weak_factory_.GetWeakPtr()));
 }

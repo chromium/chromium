@@ -5,10 +5,13 @@
 #ifndef CHROMECAST_CAST_CORE_RUNTIME_BROWSER_RUNTIME_SERVICE_IMPL_H_
 #define CHROMECAST_CAST_CORE_RUNTIME_BROWSER_RUNTIME_SERVICE_IMPL_H_
 
+#include <cstdint>
 #include <memory>
 #include <optional>
 #include <string_view>
+#include <vector>
 
+#include "base/containers/flat_map.h"
 #include "base/functional/callback.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
@@ -71,6 +74,10 @@ class RuntimeServiceImpl final
   std::unique_ptr<CastEventBuilder> CreateEventBuilder() override;
 
  private:
+  using StopMetricsReactorHandle =
+      scoped_refptr<cast::utils::ThreadSafeReactorHandle<
+          cast::runtime::RuntimeServiceHandler::StopMetricsRecorder::Reactor>>;
+
   // RuntimeService gRPC handlers:
   void HandleLoadApplication(
       cast::runtime::LoadApplicationRequest request,
@@ -92,8 +99,7 @@ class RuntimeServiceImpl final
           reactor);
   void HandleStopMetricsRecorder(
       cast::runtime::StopMetricsRecorderRequest request,
-      cast::runtime::RuntimeServiceHandler::StopMetricsRecorder::Reactor*
-          reactor);
+      StopMetricsReactorHandle reactor);
 
   // Helper methods.
   void OnApplicationLoaded(
@@ -112,9 +118,11 @@ class RuntimeServiceImpl final
       std::string session_id,
       std::string app_id,
       cast::runtime::RuntimeServiceHandler::StopApplication::Reactor* reactor);
-  void OnStopMetricsRecorderFlushed(
-      cast::runtime::RuntimeServiceHandler::StopMetricsRecorder::Reactor*
-          reactor);
+  void OnMetricsFlushedForStop(uint64_t generation);
+  void OnPersistentStateFlushedForStop(uint64_t generation);
+  void MaybeFinishStopMetricsRecorder();
+  void FinishStopMetricsReactors(std::vector<StopMetricsReactorHandle> reactors,
+                                 bool metrics_flush_interrupted);
   void FlushPersistentState(base::OnceClosure on_flushed);
   void SendHeartbeat();
   void OnHeartbeatSent(
@@ -127,9 +135,6 @@ class RuntimeServiceImpl final
       CastRuntimeMetricsRecorderService::RecordCompleteCallback
           record_complete_callback,
       cast::utils::GrpcStatusOr<cast::metrics::RecordResponse> response_or);
-  void OnMetricsRecorderServiceStopped(
-      cast::runtime::RuntimeServiceHandler::StopMetricsRecorder::Reactor*
-          reactor);
   void MaybeAuthenticateRuntime(bool enable_grpc_over_tcpip,
                                 const std::string& runtime_id,
                                 const std::string& cast_core_service_endpoint,
@@ -139,6 +144,30 @@ class RuntimeServiceImpl final
           response_or);
 
   void ResetGrpcServices();
+
+  friend class RuntimeServiceImplMetricsTest;
+
+  struct PendingMetricsStop {
+    PendingMetricsStop();
+    ~PendingMetricsStop();
+    PendingMetricsStop(PendingMetricsStop&&) noexcept;
+    PendingMetricsStop& operator=(PendingMetricsStop&&) noexcept;
+
+    uint64_t generation = 0;
+    std::vector<StopMetricsReactorHandle> reactors;
+    bool metrics_flushed = false;
+    bool persistent_state_flushed = false;
+  };
+
+  struct SupersededMetricsStop {
+    SupersededMetricsStop();
+    ~SupersededMetricsStop();
+    SupersededMetricsStop(SupersededMetricsStop&&) noexcept;
+    SupersededMetricsStop& operator=(SupersededMetricsStop&&) noexcept;
+
+    std::vector<StopMetricsReactorHandle> reactors;
+    bool metrics_flush_interrupted = false;
+  };
 
   SEQUENCE_CHECKER(sequence_checker_);
 
@@ -172,6 +201,16 @@ class RuntimeServiceImpl final
   scoped_refptr<cast::utils::ThreadSafeReactorHandle<
       cast::runtime::RuntimeServiceHandler::Heartbeat::Reactor>>
       heartbeat_reactor_;
+
+  // Monotonic generation counter and state for an in-flight
+  // StopMetricsRecorder flush (metrics + persistent state).
+  uint64_t next_metrics_stop_generation_ = 1;
+  std::optional<PendingMetricsStop> pending_metrics_stop_;
+
+  // StopMetricsRecorder reactors superseded by StartMetricsRecorder while
+  // their bounded persistent-state flush is still in flight, keyed by
+  // generation so each completes only when its own flush finishes.
+  base::flat_map<uint64_t, SupersededMetricsStop> superseded_metrics_stops_;
 
   base::WeakPtrFactory<RuntimeServiceImpl> weak_factory_{this};
 };
