@@ -4,9 +4,12 @@
 
 #import "ios/chrome/browser/ntp/feed_top_section/coordinator/feed_top_section_mediator.h"
 
+#import <Foundation/Foundation.h>
+
 #import "base/memory/raw_ptr.h"
 #import "base/test/metrics/histogram_tester.h"
 #import "base/test/scoped_feature_list.h"
+#import "base/test/scoped_ns_user_defaults_override_apple.h"
 #import "components/prefs/pref_service.h"
 #import "components/sync/test/test_sync_service.h"
 #import "ios/chrome/browser/authentication/ui_bundled/cells/signin_promo_view_configurator.h"
@@ -91,8 +94,8 @@ class FeedTopSectionMediatorTest : public PlatformTest {
 
 TEST_F(FeedTopSectionMediatorTest, TestPromoForEngagedUser) {
   base::HistogramTester histogram_tester;
-  NSUserDefaults* defaults = [NSUserDefaults standardUserDefaults];
-  [defaults setBool:YES forKey:kEngagedWithFeedKey];
+  base::test::ScopedNSUserDefaultsOverride user_defaults_override(
+      kEngagedWithFeedKey, @YES);
   feed_top_section_mediator_.isSignInPromoEnabled = YES;
   [feed_top_section_mediator_ setUp];
   histogram_tester.ExpectUniqueSample(
@@ -176,8 +179,8 @@ TEST_F(FeedTopSectionMediatorTest, TestVisibilityUpdatesDelegate) {
   EXPECT_FALSE(feed_top_section_mediator_.feedTopSectionVisible);
 
   // Setup user engagement and signin promo enabled.
-  NSUserDefaults* defaults = [NSUserDefaults standardUserDefaults];
-  [defaults setBool:YES forKey:kEngagedWithFeedKey];
+  base::test::ScopedNSUserDefaultsOverride user_defaults_override(
+      kEngagedWithFeedKey, @YES);
   feed_top_section_mediator_.isSignInPromoEnabled = YES;
 
   OCMExpect([delegate_mock feedTopSectionMediator:feed_top_section_mediator_

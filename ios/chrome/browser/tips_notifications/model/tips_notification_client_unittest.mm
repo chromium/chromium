@@ -4,6 +4,7 @@
 
 #import "ios/chrome/browser/tips_notifications/model/tips_notification_client.h"
 
+#import <Foundation/Foundation.h>
 #import <UserNotifications/UserNotifications.h>
 
 #import "base/functional/callback_helpers.h"
@@ -11,6 +12,7 @@
 #import "base/test/metrics/histogram_tester.h"
 #import "base/test/scoped_feature_list.h"
 #import "base/test/scoped_mock_clock_override.h"
+#import "base/test/scoped_ns_user_defaults_override_apple.h"
 #import "base/test/test_future.h"
 #import "base/threading/thread_restrictions.h"
 #import "base/values.h"
@@ -63,8 +65,6 @@ using startup_metric_utils::FirstRunSentinelCreationResult;
 class TipsNotificationClientTest : public PlatformTest {
  protected:
   TipsNotificationClientTest() {
-    [[NSUserDefaults standardUserDefaults]
-        removeObjectForKey:@"TipsNotificationTrigger"];
     SetupMockNotificationCenter();
     TestProfileIOS::Builder builder;
     builder.AddTestingFactory(
@@ -647,13 +647,13 @@ TEST_F(TipsNotificationClientTest, TestTriggerTimeDeltas) {
             base::Minutes(5));
 
   // Verify that the experimental settings can override the trigger time.
-  [[NSUserDefaults standardUserDefaults] setInteger:111
-                                             forKey:@"TipsNotificationTrigger"];
-  EXPECT_EQ(
-      TipsNotificationTriggerDelta(false, TipsNotificationUserType::kUnknown),
-      base::Seconds(111));
-  [[NSUserDefaults standardUserDefaults]
-      removeObjectForKey:@"TipsNotificationTrigger"];
+  {
+    base::test::ScopedNSUserDefaultsOverride trigger_override(
+        @"TipsNotificationTrigger", @111);
+    EXPECT_EQ(
+        TipsNotificationTriggerDelta(false, TipsNotificationUserType::kUnknown),
+        base::Seconds(111));
+  }
 
   // Verify that the Reactivation feature param can set the trigger delta.
   base::test::ScopedFeatureList feature_list;

@@ -14,6 +14,7 @@
 #import "base/metrics/field_trial.h"
 #import "base/test/metrics/histogram_tester.h"
 #import "base/test/scoped_feature_list.h"
+#import "base/test/scoped_ns_user_defaults_override_apple.h"
 #import "base/values.h"
 #import "components/feature_engagement/public/feature_constants.h"
 #import "components/feature_engagement/test/mock_tracker.h"
@@ -123,8 +124,6 @@ class PromosManagerCoordinatorTest : public PlatformTest {
     mock_credential_provider_promo_handler_ = nil;
     scene_state_ = nil;
     profile_state_ = nil;
-    [[NSUserDefaults standardUserDefaults]
-        removeObjectForKey:@"NextPromoForDisplayOverride"];
     PlatformTest::TearDown();
   }
 
@@ -172,9 +171,8 @@ class PromosManagerCoordinatorTest : public PlatformTest {
 
   // Forces the test promo for display.
   void ForceTestPromo() {
-    [[NSUserDefaults standardUserDefaults]
-        setObject:@"promos_manager::Promo::Test"
-           forKey:@"NextPromoForDisplayOverride"];
+    user_defaults_override_.Set(@"NextPromoForDisplayOverride",
+                                @"promos_manager::Promo::Test");
   }
 
   // Sets up the UI to be ready for promo display.
@@ -210,6 +208,7 @@ class PromosManagerCoordinatorTest : public PlatformTest {
   }
 
  protected:
+  base::test::ScopedNSUserDefaultsOverride user_defaults_override_;
   IOSChromeScopedTestingLocalState scoped_testing_local_state_;
   PromosManagerCoordinator* coordinator_;
   web::WebTaskEnvironment task_environment_;

@@ -927,10 +927,7 @@ TEST_F(NonModalDefaultBrowserPromoSchedulerSceneAgentTest,
       "IOS.DefaultBrowserPromo.NonModal.VisitPastedLink",
       NonModalPromoAction::kBackgroundCancel, 0);
 
-  // Disable the promo by creating a fake cool down.
-  NSUserDefaults* standardDefaults = [NSUserDefaults standardUserDefaults];
-  [standardDefaults setObject:[NSDate date]
-                       forKey:@"lastTimeUserInteractedWithFullscreenPromo"];
+  // Disable the promo.
   SetTrackerAllowsPromo(
       feature_engagement::kIPHiOSPromoNonModalUrlPasteDefaultBrowserFeature,
       false);

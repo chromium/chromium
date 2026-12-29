@@ -4,8 +4,11 @@
 
 #import "ios/chrome/browser/start_surface/ui_bundled/start_surface_scene_agent.h"
 
+#import <Foundation/Foundation.h>
+
 #import "base/test/metrics/histogram_tester.h"
 #import "base/test/scoped_feature_list.h"
+#import "base/test/scoped_ns_user_defaults_override_apple.h"
 #import "components/favicon/ios/web_favicon_driver.h"
 #import "components/prefs/pref_service.h"
 #import "components/tab_groups/tab_group_id.h"
@@ -84,14 +87,9 @@ class StartSurfaceSceneAgentTest : public PlatformTest {
     StartSurfaceRecentTabBrowserAgent::CreateForBrowser(browser);
     TabInsertionBrowserAgent::CreateForBrowser(browser);
     application_handler_ = OCMProtocolMock(@protocol(SceneCommands));
-    [[NSUserDefaults standardUserDefaults] setObject:@14400
-                                              forKey:@"HomeSurfaceDuration"];
   }
 
   void TearDown() override {
-    // Make sure background duration time is reset back to 4 hour default value.
-    [[NSUserDefaults standardUserDefaults] setObject:@14400
-                                              forKey:@"HomeSurfaceDuration"];
     // Close all WebState to make sure no Objective-C object reference the
     // ProfileIOS after its destruction (as the SceneState destruction may
     // be delayed).
@@ -377,8 +375,8 @@ TEST_F(StartSurfaceSceneAgentTest,
 // Tests that IOS.StartSurfaceShown is correctly logged for a valid warm start
 // open.
 TEST_F(StartSurfaceSceneAgentTest, LogCorrectWarmStartHistogram) {
-  [[NSUserDefaults standardUserDefaults] setObject:@1
-                                            forKey:@"HomeSurfaceDuration"];
+  base::test::ScopedNSUserDefaultsOverride home_surface_duration_override(
+      @"HomeSurfaceDuration", @1);
   base::Time time_last_background = base::Time::Now() - base::Seconds(2);
   test::SetStartSurfaceSessionObjectForSceneStateForTesting(
       scene_state_, time_last_background);
@@ -399,8 +397,8 @@ TEST_F(StartSurfaceSceneAgentTest, LogCorrectWarmStartHistogram) {
 // Tests that IOS.StartSurfaceShown is correctly logged for a valid cold start
 // open.
 TEST_F(StartSurfaceSceneAgentTest, LogCorrectColdStartHistogram) {
-  [[NSUserDefaults standardUserDefaults] setObject:@1
-                                            forKey:@"HomeSurfaceDuration"];
+  base::test::ScopedNSUserDefaultsOverride home_surface_duration_override(
+      @"HomeSurfaceDuration", @1);
   base::Time time_last_background = base::Time::Now() - base::Seconds(2);
   test::SetStartSurfaceSessionObjectForSceneStateForTesting(
       scene_state_, time_last_background);

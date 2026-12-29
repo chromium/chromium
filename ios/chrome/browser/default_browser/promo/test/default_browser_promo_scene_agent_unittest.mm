@@ -4,6 +4,8 @@
 
 #import "ios/chrome/browser/default_browser/promo/model/default_browser_promo_scene_agent.h"
 
+#import <Foundation/Foundation.h>
+
 #import <memory>
 #import <set>
 #import <string>
@@ -13,6 +15,7 @@
 #import "base/memory/raw_ptr.h"
 #import "base/memory/scoped_refptr.h"
 #import "base/test/scoped_feature_list.h"
+#import "base/test/scoped_ns_user_defaults_override_apple.h"
 #import "base/time/time.h"
 #import "base/time/time_override.h"
 #import "base/values.h"
@@ -139,9 +142,6 @@ class DefaultBrowserPromoSceneAgentTest : public PlatformTest {
   }
 
   void TearDown() override {
-    [[NSUserDefaults standardUserDefaults]
-        setBool:NO
-         forKey:@"SimulatePostDeviceRestore"];
     [scene_state_ shutdown];
     scene_state_ = nil;
     profile_state_ = nil;
@@ -168,9 +168,8 @@ class DefaultBrowserPromoSceneAgentTest : public PlatformTest {
   }
 
   void SimulatePostDeviceRestore() {
-    [[NSUserDefaults standardUserDefaults]
-        setBool:YES
-         forKey:@"SimulatePostDeviceRestore"];
+    simulate_post_device_restore_override_.Set(@"SimulatePostDeviceRestore",
+                                               @YES);
 
     ResetDeviceRestoreDataForTesting();
   }
@@ -251,6 +250,8 @@ class DefaultBrowserPromoSceneAgentTest : public PlatformTest {
                         app_group::kChromeLikelyDefaultBrowserUpdateTimestamp];
   }
 
+  base::test::ScopedNSUserDefaultsOverride
+      simulate_post_device_restore_override_;
   web::WebTaskEnvironment task_environment_;
   base::test::ScopedFeatureList scoped_feature_list_;
   IOSChromeScopedTestingLocalState scoped_testing_local_state_;
