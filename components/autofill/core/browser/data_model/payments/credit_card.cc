@@ -407,9 +407,8 @@ bool CreditCard::IsNicknameValid(const std::u16string& nickname) {
   }
 
   // Must not contain newlines, tabs, or carriage returns.
-  if (nickname.find('\n') != std::u16string::npos ||
-      nickname.find('\r') != std::u16string::npos ||
-      nickname.find('\t') != std::u16string::npos) {
+  if (nickname.contains('\n') || nickname.contains('\r') ||
+      nickname.contains('\t')) {
     return false;
   }
 

@@ -43,9 +43,9 @@ bool FieldDataManager::FindMatchedValue(const std::u16string& value) const {
     if (typed_from_key.empty())
       continue;
     if (typed_from_key.size() >= kMinMatchSize &&
-        lowercase.find(base::i18n::ToLower(typed_from_key)) !=
-            std::u16string::npos)
+        lowercase.contains(base::i18n::ToLower(typed_from_key))) {
       return true;
+    }
   }
   return false;
 }

@@ -346,7 +346,7 @@ bool CreditCardFieldParser::LikelyCardYearSelectField(
     }
     auto is_substring = [](std::u16string_view option,
                            std::u16string_view year_needle) {
-      return option.find(year_needle) != std::u16string_view::npos;
+      return option.contains(year_needle);
     };
     return std::ranges::search(field.options(), year_needles, is_substring,
                                option_projection)
@@ -636,7 +636,7 @@ FieldType CreditCardFieldParser::DetermineExpirationYearType(
       return false;
     }
     auto is_substring = [&year_needle](std::u16string_view option) {
-      return option.find(year_needle) != std::u16string_view::npos;
+      return option.contains(year_needle);
     };
     return std::ranges::any_of(field.options(), is_substring,
                                option_projection);

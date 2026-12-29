@@ -1298,7 +1298,7 @@ class AutofillServerCommunicationTest
   // Helper to extract the value passed to a lookup in the URL. Returns "*** not
   // found ***" if the the data cannot be decoded.
   std::string GetLookupContent(const std::string& query_path) {
-    if (query_path.find("/v1/pages/") == std::string::npos) {
+    if (!query_path.contains("/v1/pages/")) {
       return "*** not found ***";
     }
     std::string payload = query_path.substr(strlen("/v1/pages/"));
@@ -2233,12 +2233,11 @@ TEST_F(AutofillCrowdsourcingManagerTest, RequestsInLastMinute) {
   base::HistogramTester histogram;
   url_loader_factory().SetInterceptor(
       base::BindLambdaForTesting([&](const network::ResourceRequest& request) {
-        if (request.url.GetPath().find("/v1/pages") != std::string::npos) {
+        if (request.url.GetPath().contains("/v1/pages")) {
           url_loader_factory().AddResponse(
               request.url.spec(),
               "<autofillqueryresponse></autofillqueryresponse>");
-        } else if (request.url.GetPath().find("/v1/forms:vote") !=
-                   std::string::npos) {
+        } else if (request.url.GetPath().contains("/v1/forms:vote")) {
           url_loader_factory().AddResponse(
               request.url.spec(),
               "<autofillqueryresponse></autofillqueryresponse>");

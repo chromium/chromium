@@ -23,7 +23,7 @@ const char kTestString[] = "Message";  // Corresponds to STRING_MESSAGE.
 class TestLogger : public SavePasswordProgressLogger {
  public:
   bool LogsContainSubstring(const std::string& substring) {
-    return accumulated_log_.find(substring) != std::string::npos;
+    return accumulated_log_.contains(substring);
   }
 
   std::string accumulated_log() { return accumulated_log_; }

@@ -318,7 +318,7 @@ bool IsAutocompleteTypeWrongButWellIntended(
   }
 
   auto contains_field_type_token = [&](std::string_view s) {
-    return std::string_view(field_type_token).find(s) != std::string::npos;
+    return std::string_view(field_type_token).contains(s);
   };
   bool token_is_wrong_but_has_well_intended_usage_keyword = std::ranges::any_of(
       kWellIntendedAutocompleteValuesKeywords, contains_field_type_token);

@@ -265,7 +265,7 @@ bool IsValidAddressSuggestionForFieldContents(
   // Phones should do a substring match because they can be trimmed to remove
   // the first parts (e.g. country code or prefix).
   if (GroupTypeOfFieldType(trigger_field_type) == FieldTypeGroup::kPhone &&
-      suggestion_canon.find(field_contents_canon) != std::u16string::npos) {
+      suggestion_canon.contains(field_contents_canon)) {
     return true;
   }
   return suggestion_canon.starts_with(field_contents_canon);

@@ -141,8 +141,8 @@ bool StreetAddressNode::HasNewerValuePrecedenceInMerging(
   // If the verification statuses are the same, do not use the newer component
   // if the older one has new lines but the newer one doesn't.
   if (GetVerificationStatus() == newer_component.GetVerificationStatus()) {
-    if (GetValue().find('\n') != std::u16string::npos &&
-        newer_component.GetValue().find('\n') == std::u16string::npos) {
+    if (GetValue().contains('\n') &&
+        !newer_component.GetValue().contains('\n')) {
       return false;
     }
     const int old_length = GetValue().size();

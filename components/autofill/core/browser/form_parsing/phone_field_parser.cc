@@ -337,9 +337,8 @@ void PhoneFieldParser::AddClassifications(
                       HeuristicParser::kPhone, field_candidates);
   } else {
     const FormFieldData& field = *parsed_phone_fields_[FIELD_PHONE]->field;
-    if (field.label().find(u"+") != std::u16string::npos ||
-        field.placeholder().find(u"+") != std::u16string::npos ||
-        field.aria_description().find(u"+") != std::u16string::npos) {
+    if (field.label().contains(u"+") || field.placeholder().contains(u"+") ||
+        field.aria_description().contains(u"+")) {
       AddClassification(parsed_phone_fields_[FIELD_PHONE],
                         PHONE_HOME_WHOLE_NUMBER, HeuristicParser::kPhone,
                         field_candidates);

@@ -250,14 +250,10 @@ bool ShouldUploadUkm(const FormStructure& form, bool require_classified_field) {
                                    require_classified_field
                                        ? is_focusable_predicted_text_field
                                        : is_focusable_text_field);
-    if (base::ToLowerASCII((*it)->placeholder()).find(u"search") !=
-            std::string::npos ||
-        base::ToLowerASCII((*it)->name()).find(u"search") !=
-            std::string::npos ||
-        base::ToLowerASCII((*it)->label()).find(u"search") !=
-            std::string::npos ||
-        base::ToLowerASCII((*it)->aria_label()).find(u"search") !=
-            std::string::npos) {
+    if (base::ToLowerASCII((*it)->placeholder()).contains(u"search") ||
+        base::ToLowerASCII((*it)->name()).contains(u"search") ||
+        base::ToLowerASCII((*it)->label()).contains(u"search") ||
+        base::ToLowerASCII((*it)->aria_label()).contains(u"search")) {
       return false;
     }
   }

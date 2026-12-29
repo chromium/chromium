@@ -1816,7 +1816,7 @@ bool IsScriptModifiedValueAcceptable(
     return true;
   }
   if (typed_lowercase.size() >= kMinMatchSize &&
-      lowercase.find(typed_lowercase) != std::u16string::npos) {
+      lowercase.contains(typed_lowercase)) {
     return true;
   }
 

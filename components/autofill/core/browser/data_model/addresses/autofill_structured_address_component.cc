@@ -982,10 +982,8 @@ bool AddressComponent::IsMergeableWithComponent(
       CompareSortedTokens(older_comparison_value, newer_comparison_value);
 
   bool comparison_values_are_substrings_of_each_other =
-      (older_comparison_value.find(newer_comparison_value) !=
-           std::u16string::npos ||
-       newer_comparison_value.find(older_comparison_value) !=
-           std::u16string::npos);
+      (older_comparison_value.contains(newer_comparison_value) ||
+       newer_comparison_value.contains(older_comparison_value));
 
   if (merge_mode_ & kMergeBasedOnCanonicalizedValues) {
     std::optional<std::u16string> older_canonical_value =
@@ -1140,8 +1138,7 @@ bool AddressComponent::MergeWithComponent(
   // If the one value is a substring of the other, use the substring of the
   // corresponding mode is active.
   if ((merge_mode_ & kUseMostRecentSubstring) &&
-      (value.find(value_newer) != std::u16string::npos ||
-       value_newer.find(value) != std::u16string::npos)) {
+      (value.contains(value_newer) || value_newer.contains(value))) {
     if (newer_was_more_recently_used &&
         newer_component_has_better_or_equal_status) {
       CopyFrom(newer_component);
@@ -1150,8 +1147,7 @@ bool AddressComponent::MergeWithComponent(
   }
 
   bool comparison_values_are_substrings_of_each_other =
-      (value.find(value_newer) != std::u16string::npos ||
-       value_newer.find(value) != std::u16string::npos);
+      (value.contains(value_newer) || value_newer.contains(value));
 
   if (merge_mode_ & kMergeBasedOnCanonicalizedValues) {
     std::optional<std::u16string> canonical_value = GetCanonicalizedValue();
