@@ -4,6 +4,7 @@
 
 #import "ios/chrome/test/earl_grey/chrome_egtest_bundle_main.h"
 
+#import <Foundation/Foundation.h>
 #import <UIKit/UIKit.h>
 #import <XCTest/XCTest.h>
 #import <grpc/grpc.h>
@@ -11,6 +12,7 @@
 #import <objc/runtime.h>
 
 #import <memory>
+#import <optional>
 
 #import "base/apple/bundle_locations.h"
 #import "base/at_exit.h"
@@ -19,6 +21,7 @@
 #import "base/debug/stack_trace.h"
 #import "base/i18n/icu_util.h"
 #import "base/strings/sys_string_conversions.h"
+#import "base/test/scoped_ns_user_defaults_override_apple.h"
 #import "base/types/fixed_array.h"
 #import "ios/chrome/test/earl_grey/chrome_egtest_plugin_client.h"
 #import "ios/testing/test_expectations.h"
@@ -101,6 +104,8 @@ class TestMain {
 @interface ChromeEGTestBundleMain () <XCTestObservation> {
   std::unique_ptr<TestMain> _testMain;
   std::unique_ptr<TestPluginClient> _testPluginClient;
+  std::optional<base::test::ScopedNSUserDefaultsOverride>
+      _disableAggressiveSymbolicationOverride;
 }
 
 @property BOOL pluginsEnabled;
@@ -184,9 +189,8 @@ class TestMain {
   if (symbolicationService != nil) {
     [symbolicationService setSharedService:nil];
   }
-  [[NSUserDefaults standardUserDefaults]
-      setBool:YES
-       forKey:@"XCTDisableAggressiveSymbolication"];
+  _disableAggressiveSymbolicationOverride.emplace(
+      @"XCTDisableAggressiveSymbolication", @YES);
 
   // Disable long wait for idle messages.
   [self disableWaitForIdle];
@@ -203,6 +207,7 @@ class TestMain {
   [[XCTestObservationCenter sharedTestObservationCenter]
       removeTestObserver:self];
 
+  _disableAggressiveSymbolicationOverride.reset();
   _testMain.reset();
 }
 

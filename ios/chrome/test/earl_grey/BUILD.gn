@@ -536,6 +536,7 @@ source_set("chrome_egtest_bundle_main+eg2") {
     ":chrome_egtest_plugin_client",
     "//base",
     "//base:i18n",
+    "//base/test:test_support",
     "//ios/testing:test_expectations",
     "//third_party/grpc:grpc++",
     "//ui/base",
