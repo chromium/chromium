@@ -20,6 +20,7 @@ namespace remoting {
 namespace protocol {
 class InputStub;
 class KeyEvent;
+class TextEvent;
 }  // namespace protocol
 
 // Bounds the size and rate of remote input events before they reach the input
@@ -27,27 +28,37 @@ class KeyEvent;
 // queued for the injector small and keeps input events from being used as a
 // high-volume data channel.
 //
-// Key events are metered by a token bucket. Every forwarded event consumes
-// tokens. Events are dropped when not enough tokens remain (including repeated
-// presses of a held key once only the new-key reserve remains, and unmatched
-// key releases). Releases of keys that this filter previously forwarded as
-// pressed are always forwarded, so dropping an event never leaves a key held
-// down.
+// Key and text events are metered by a token bucket. Every forwarded event
+// consumes tokens. Events are dropped when not enough tokens remain (including
+// text events whose cost exceeds the tokens available above the new-key
+// reserve, repeated presses of a held key once only the new-key reserve
+// remains, and unmatched key releases). Releases of keys that this filter
+// previously forwarded as pressed are always forwarded, so dropping an event
+// never leaves a key held down.
 //
 // The limits below are defaults chosen from estimates of legitimate input.
 // They have not been measured against every client, so each one records the
 // estimate it is based on.
 class InputRateLimitFilter : public protocol::InputFilter {
  public:
-  // Key bucket. A key press or release costs one token. Estimates: fast typing
-  // is 10 to 15 keystrokes per second (20 to 30 tokens), and key auto-repeat is
-  // about 30 presses per second. The burst capacity absorbs short bursts above
-  // the refill rate (such as automated keystroke input).
-  static constexpr int kKeyBurstCapacity = 1024;
-  static constexpr int kKeyRefillPerSecond = 50;
+  // Maximum length of TextEvent::text() in UTF-16 code units. Text events
+  // carry IME commits, on-screen keyboard input, gesture typing, and
+  // dictation, which are estimated to arrive a word to a paragraph at a time.
+  static constexpr size_t kMaxTextEventLength = 512;
 
-  // Tokens reserved in the key bucket so that repeated presses of an
-  // already-held key cannot starve new key presses (such as modifiers).
+  // Key and text bucket. A key press or release costs one token and a text
+  // event costs one token per UTF-16 code unit. Estimates: fast typing is 10
+  // to 15 keystrokes per second (20 to 30 tokens), and key auto-repeat is
+  // about 30 presses per second. The burst capacity absorbs short bursts above
+  // the refill rate (such as automated keystroke input or back-to-back text
+  // commits). Text events are forwarded all-or-nothing and must fit within the
+  // tokens available above `kNewKeyTokenReserve`.
+  static constexpr int kKeyAndTextBurstCapacity = 1024;
+  static constexpr int kKeyAndTextRefillPerSecond = 50;
+
+  // Tokens reserved in the key and text bucket so that repeated presses of an
+  // already-held key or large text events cannot starve new key presses (such
+  // as modifiers, Enter, or Backspace).
   static constexpr int kNewKeyTokenReserve = 32;
 
   // Maximum number of distinct keys tracked as held. This is larger than the
@@ -75,9 +86,10 @@ class InputRateLimitFilter : public protocol::InputFilter {
 
   // protocol::InputStub overrides.
   void InjectKeyEvent(const protocol::KeyEvent& event) override;
+  void InjectTextEvent(const protocol::TextEvent& event) override;
 
  private:
-  enum class EventKind { kKey, kMaxValue = kKey };
+  enum class EventKind { kKey, kText, kMaxValue = kText };
   static constexpr size_t kEventKindCount =
       static_cast<size_t>(EventKind::kMaxValue) + 1;
 
@@ -115,7 +127,8 @@ class InputRateLimitFilter : public protocol::InputFilter {
 
   SEQUENCE_CHECKER(sequence_checker_);
 
-  TokenBucket key_bucket_{kKeyBurstCapacity, kKeyRefillPerSecond};
+  TokenBucket key_and_text_bucket_{kKeyAndTextBurstCapacity,
+                                   kKeyAndTextRefillPerSecond};
 
   // Keys that have been forwarded as pressed and not yet released.
   base::flat_set<uint32_t> pressed_keys_;
