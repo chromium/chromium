@@ -28,11 +28,11 @@ enum class ContextValues {
 
 namespace {
 
-const std::u16string kActionText = u"Test Action";
-const std::u16string kChild1Text = u"Child Action 1";
-const std::u16string kChild2Text = u"Child Action 2";
-const std::u16string kActionAccessibleText = u"Accessible Action Text";
-const std::u16string kActionTooltipText = u"Tooltip text";
+constexpr char16_t kActionText[] = u"Test Action";
+constexpr char16_t kChild1Text[] = u"Child Action 1";
+constexpr char16_t kChild2Text[] = u"Child Action 2";
+constexpr char16_t kActionAccessibleText[] = u"Accessible Action Text";
+constexpr char16_t kActionTooltipText[] = u"Tooltip text";
 
 #define TEST_ACTION_IDS                              \
   E(kActionTest1, , kActionTestStart, TestActionIds) \
