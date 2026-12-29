@@ -13,6 +13,7 @@ namespace content {
 class NavigationHandle;
 }
 
+class BrowserWindowInterface;
 struct NavigateParams;
 
 // Navigates according to the configuration specified in |params|.
@@ -34,6 +35,12 @@ void Navigate(NavigateParams* params,
                   callback);
 
 #if BUILDFLAG(IS_CHROMEOS)
+// Returns true if `browser` is currently in a locked state that disallows
+// browser navigation (for example extension locked fullscreen, while excluding
+// OnTask locked sessions). `browser` may be null, in which case this returns
+// false.
+bool IsBrowserNavigationBlockedByLockedState(BrowserWindowInterface* browser);
+
 // Returns true if any open browser window is currently in a locked state that
 // disallows browser navigation (for example extension locked fullscreen, while
 // excluding OnTask locked sessions).

@@ -1092,6 +1092,21 @@ content::KeyboardEventProcessingResult GuestViewBase::PreHandleKeyboardEvent(
       embedder_web_contents(), event);
 }
 
+bool GuestViewBase::PreHandleMouseEvent(WebContents* source,
+                                        const blink::WebMouseEvent& event) {
+  CHECK(!base::FeatureList::IsEnabled(features::kGuestViewMPArch));
+
+  if (!attached() || !embedder_web_contents()->GetDelegate()) {
+    return false;
+  }
+
+  // Forward mouse events to the embedder so it can intercept them before
+  // `WebContentsImpl::HandleMouseEvent()` navigates the outermost
+  // `WebContents`.
+  return embedder_web_contents()->GetDelegate()->PreHandleMouseEvent(
+      embedder_web_contents(), event);
+}
+
 bool GuestViewBase::HandleKeyboardEvent(
     WebContents* source,
     const input::NativeWebKeyboardEvent& event) {

@@ -121,6 +121,9 @@
 #if BUILDFLAG(IS_CHROMEOS)
 #include "chrome/browser/platform_util.h"
 #include "chrome/browser/ui/settings_window_manager_chromeos.h"
+#include "third_party/blink/public/common/input/web_input_event.h"
+#include "third_party/blink/public/common/input/web_mouse_event.h"
+#include "third_party/blink/public/common/input/web_pointer_properties.h"
 #endif  // BUILDFLAG(IS_CHROMEOS)
 
 #if BUILDFLAG(IS_MAC)
@@ -398,6 +401,40 @@ BrowserWebContentsDelegate::PreHandleKeyboardEvent(
   }
 
   return window_->PreHandleKeyboardEvent(event);
+}
+
+bool BrowserWebContentsDelegate::PreHandleMouseEvent(
+    content::WebContents* source,
+    const blink::WebMouseEvent& event) {
+#if BUILDFLAG(IS_CHROMEOS)
+  // Consume back/forward `kMouseDown` and `kMouseUp` before renderer dispatch
+  // while locked so `kMouseDown` does not trigger `BackNavigationLikely()` and
+  // `kMouseUp` cannot reach `WebContentsImpl::HandleMouseEvent()`. Track
+  // suppressed `kMouseDown` presses so a `kMouseUp` after exiting locked
+  // fullscreen is also consumed instead of navigating; entering locked
+  // fullscreen mid-press consumes `kMouseUp` and drops the release from the
+  // renderer.
+  bool* suppressed_down = nullptr;
+  if (event.button == blink::WebPointerProperties::Button::kBack) {
+    suppressed_down = &suppressed_back_mouse_down_;
+  } else if (event.button == blink::WebPointerProperties::Button::kForward) {
+    suppressed_down = &suppressed_forward_mouse_down_;
+  } else {
+    return false;
+  }
+
+  const bool blocked = IsBrowserNavigationBlockedByLockedState(&*browser_);
+  if (event.GetType() == blink::WebInputEvent::Type::kMouseDown) {
+    *suppressed_down = blocked;
+    return blocked;
+  }
+  if (event.GetType() == blink::WebInputEvent::Type::kMouseUp) {
+    const bool suppress = blocked || *suppressed_down;
+    *suppressed_down = false;
+    return suppress;
+  }
+#endif  // BUILDFLAG(IS_CHROMEOS)
+  return false;
 }
 
 bool BrowserWebContentsDelegate::HandleKeyboardEvent(

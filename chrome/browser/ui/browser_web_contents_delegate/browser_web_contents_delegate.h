@@ -7,6 +7,7 @@
 
 #include "base/memory/raw_ref.h"
 #include "base/timer/elapsed_timer.h"
+#include "build/build_config.h"
 #include "content/public/browser/file_select_listener.h"
 #include "content/public/browser/web_contents_delegate.h"
 #include "ui/base/mojom/window_open_disposition.mojom-forward.h"
@@ -58,6 +59,8 @@ class BrowserWebContentsDelegate : public content::WebContentsDelegate {
   content::KeyboardEventProcessingResult PreHandleKeyboardEvent(
       content::WebContents* source,
       const input::NativeWebKeyboardEvent& event) override;
+  bool PreHandleMouseEvent(content::WebContents* source,
+                           const blink::WebMouseEvent& event) override;
   bool HandleKeyboardEvent(content::WebContents* source,
                            const input::NativeWebKeyboardEvent& event) override;
   void RequestPointerLock(content::WebContents* web_contents,
@@ -266,6 +269,13 @@ class BrowserWebContentsDelegate : public content::WebContentsDelegate {
   const raw_ref<DesktopBrowserWindowCapabilities> capabilities_;
   const raw_ref<BrowserUiController> browser_ui_controller_;
   const raw_ref<BrowserWindowInterface> browser_;
+#if BUILDFLAG(IS_CHROMEOS)
+  // Tracks back/forward `kMouseDown` events consumed while navigation was
+  // blocked so a matching `kMouseUp` after exiting locked fullscreen is also
+  // consumed instead of triggering history navigation.
+  bool suppressed_back_mouse_down_ = false;
+  bool suppressed_forward_mouse_down_ = false;
+#endif  // BUILDFLAG(IS_CHROMEOS)
   ui::ScopedUnownedUserData<BrowserWebContentsDelegate> scoped_data_holder_;
 };
 

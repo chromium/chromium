@@ -136,23 +136,37 @@
 #include "chrome/browser/ttc/core/test_utils.h"
 #include "chrome/browser/ttc/core/ttc_keyed_service.h"
 #include "chrome/browser/ttc/core/ttc_keyed_service_factory.h"
+#include "chrome/browser/ui/browser_web_contents_delegate/browser_web_contents_delegate.h"
 #include "chrome/browser/ui/chromeos/locked_state/locked_state_controller.h"
 #include "chrome/test/base/mixin_based_in_process_browser_test.h"
 #include "components/keyed_service/core/keyed_service.h"
 #include "components/lens/lens_metrics.h"
 #include "content/public/browser/browser_context.h"
+#include "content/public/browser/render_frame_host.h"
+#include "content/public/browser/render_widget_host.h"
+#include "content/public/browser/render_widget_host_view.h"
+#include "content/public/browser/web_contents.h"
+#include "content/public/browser/web_contents_delegate.h"
+#include "content/public/test/hit_test_region_observer.h"
+#include "content/public/test/mock_web_contents_observer.h"
 #include "testing/gmock/include/gmock/gmock.h"
+#include "third_party/blink/public/common/input/web_input_event.h"
+#include "third_party/blink/public/common/input/web_mouse_event.h"
+#include "third_party/blink/public/common/input/web_pointer_properties.h"
 #include "ui/aura/window.h"
 #endif
 
-#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_WIN)
+#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_WIN) || \
+    BUILDFLAG(IS_CHROMEOS)
 #include "extensions/buildflags/buildflags.h"
 #if BUILDFLAG(ENABLE_EXTENSIONS)
+#include "base/memory/scoped_refptr.h"
 #include "chrome/browser/extensions/chrome_test_extension_loader.h"
 #include "extensions/common/extension.h"
 #include "extensions/test/test_extension_dir.h"
 #endif  // BUILDFLAG(ENABLE_EXTENSIONS)
-#endif  // BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_WIN)
+#endif  // BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_WIN) ||
+        // BUILDFLAG(IS_CHROMEOS)
 
 namespace chrome {
 
@@ -169,6 +183,68 @@ struct FullscreenCommandExpectation {
   // Whether the keyboard shortcut is reserved in fullscreen mode.
   bool reserved_in_fullscreen;
 };
+
+#if BUILDFLAG(IS_CHROMEOS)
+blink::WebMouseEvent MakeMouseEvent(
+    blink::WebInputEvent::Type type,
+    blink::WebPointerProperties::Button button) {
+  blink::WebMouseEvent event(
+      type, blink::WebInputEvent::kNoModifiers,
+      blink::WebInputEvent::GetStaticTimeStampForTests());
+  event.button = button;
+  event.click_count = 1;
+  event.SetPositionInWidget(10, 10);
+  event.SetPositionInScreen(10, 10);
+  return event;
+}
+
+void ExpectBackForwardPreHandle(content::WebContentsDelegate* delegate,
+                                content::WebContents* contents,
+                                bool expected_consumed) {
+  for (blink::WebPointerProperties::Button button :
+       {blink::WebPointerProperties::Button::kBack,
+        blink::WebPointerProperties::Button::kForward}) {
+    EXPECT_EQ(
+        delegate->PreHandleMouseEvent(
+            contents,
+            MakeMouseEvent(blink::WebInputEvent::Type::kMouseDown, button)),
+        expected_consumed);
+    EXPECT_EQ(delegate->PreHandleMouseEvent(
+                  contents,
+                  MakeMouseEvent(blink::WebInputEvent::Type::kMouseUp, button)),
+              expected_consumed);
+  }
+}
+
+void ExpectMouseClickBlocked(content::WebContents* web_contents,
+                             content::RenderWidgetHost* rwh,
+                             blink::WebPointerProperties::Button button,
+                             const GURL& expected_url) {
+  testing::NiceMock<content::MockWebContentsObserver> observer(web_contents);
+  EXPECT_CALL(observer, DidStartNavigation(testing::_)).Times(0);
+
+  rwh->ForwardMouseEvent(
+      MakeMouseEvent(blink::WebInputEvent::Type::kMouseDown, button));
+  rwh->ForwardMouseEvent(
+      MakeMouseEvent(blink::WebInputEvent::Type::kMouseUp, button));
+  content::RunUntilInputProcessed(rwh);
+  EXPECT_EQ(web_contents->GetController().GetPendingEntry(), nullptr);
+  EXPECT_EQ(web_contents->GetLastCommittedURL(), expected_url);
+}
+
+void ExpectMouseNavigatesTo(content::WebContents* web_contents,
+                            content::RenderWidgetHost* rwh,
+                            blink::WebPointerProperties::Button button,
+                            const GURL& expected_url) {
+  content::TestNavigationObserver nav_observer(web_contents);
+  rwh->ForwardMouseEvent(
+      MakeMouseEvent(blink::WebInputEvent::Type::kMouseDown, button));
+  rwh->ForwardMouseEvent(
+      MakeMouseEvent(blink::WebInputEvent::Type::kMouseUp, button));
+  nav_observer.Wait();
+  EXPECT_EQ(web_contents->GetLastCommittedURL(), expected_url);
+}
+#endif  // BUILDFLAG(IS_CHROMEOS)
 
 // TODO(crbug.com/549506876): Fix test on MacOS.
 void VerifyFullscreenCommandStates(BrowserWindowInterface* browser) {
@@ -1223,6 +1299,204 @@ IN_PROC_BROWSER_TEST_P(BrowserCommandControllerBrowserTestLockedFullscreen,
   EXPECT_TRUE(controller->IsCaptureModeActiveForTesting());
   controller->CloseWithReason(views::Widget::ClosedReason::kLostFocus);
 }
+
+// Verifies that back and forward mouse buttons are blocked in extension locked
+// fullscreen while remaining allowed in OnTask locked sessions and after
+// exiting locked fullscreen. Assumes the initial tab already has
+// `chrome://new-tab-page/` in its back history.
+IN_PROC_BROWSER_TEST_P(BrowserCommandControllerBrowserTestLockedFullscreen,
+                       MouseBackForwardButtonsBlockedInLockedFullscreen) {
+  content::WebContents* const web_contents =
+      browser()->GetTabStripModel()->GetActiveWebContents();
+  ASSERT_TRUE(web_contents);
+  BrowserWebContentsDelegate* const delegate =
+      BrowserWebContentsDelegate::From(browser());
+  ASSERT_TRUE(delegate);
+  const GURL locked_url = web_contents->GetLastCommittedURL();
+
+  // Extension locked fullscreen blocks back/forward mouse buttons without
+  // blocking normal clicks.
+  SetLockedForOnTask(false);
+  EnterLockedFullscreen();
+  ExpectBackForwardPreHandle(delegate, web_contents,
+                             /*expected_consumed=*/true);
+  EXPECT_FALSE(delegate->PreHandleMouseEvent(
+      web_contents,
+      MakeMouseEvent(blink::WebInputEvent::Type::kMouseDown,
+                     blink::WebPointerProperties::Button::kLeft)));
+
+  content::RenderWidgetHost* rwh =
+      web_contents->GetPrimaryMainFrame()->GetRenderWidgetHost();
+  ExpectMouseClickBlocked(web_contents, rwh,
+                          blink::WebPointerProperties::Button::kBack,
+                          locked_url);
+  ExpectMouseClickBlocked(web_contents, rwh,
+                          blink::WebPointerProperties::Button::kForward,
+                          locked_url);
+  ExitLockedFullscreen();
+
+  // OnTask locked fullscreen allows browser navigation.
+  SetLockedForOnTask(true);
+  EnterLockedFullscreen();
+  ExpectBackForwardPreHandle(delegate, web_contents,
+                             /*expected_consumed=*/false);
+  ExpectMouseNavigatesTo(
+      web_contents, web_contents->GetPrimaryMainFrame()->GetRenderWidgetHost(),
+      blink::WebPointerProperties::Button::kBack,
+      GURL("chrome://new-tab-page/"));
+  ExpectMouseNavigatesTo(
+      web_contents, web_contents->GetPrimaryMainFrame()->GetRenderWidgetHost(),
+      blink::WebPointerProperties::Button::kForward, locked_url);
+
+  // Exiting locked fullscreen restores normal back/forward mouse navigation.
+  ExitLockedFullscreen();
+  SetLockedForOnTask(false);
+  ExpectBackForwardPreHandle(delegate, web_contents,
+                             /*expected_consumed=*/false);
+  ExpectMouseNavigatesTo(
+      web_contents, web_contents->GetPrimaryMainFrame()->GetRenderWidgetHost(),
+      blink::WebPointerProperties::Button::kBack,
+      GURL("chrome://new-tab-page/"));
+  ExpectMouseNavigatesTo(
+      web_contents, web_contents->GetPrimaryMainFrame()->GetRenderWidgetHost(),
+      blink::WebPointerProperties::Button::kForward, locked_url);
+}
+
+// Verifies that back/forward mouse presses stay safely suppressed across both
+// lock -> unlock and unlock -> lock mid-press transitions.
+IN_PROC_BROWSER_TEST_P(BrowserCommandControllerBrowserTestLockedFullscreen,
+                       MouseBackForwardButtonsMidPressLockTransitions) {
+  content::WebContents* const web_contents =
+      browser()->GetTabStripModel()->GetActiveWebContents();
+  ASSERT_TRUE(web_contents);
+  BrowserWebContentsDelegate* const delegate =
+      BrowserWebContentsDelegate::From(browser());
+  ASSERT_TRUE(delegate);
+  const GURL locked_url = web_contents->GetLastCommittedURL();
+  content::RenderWidgetHost* const rwh =
+      web_contents->GetPrimaryMainFrame()->GetRenderWidgetHost();
+
+  const blink::WebMouseEvent back_down =
+      MakeMouseEvent(blink::WebInputEvent::Type::kMouseDown,
+                     blink::WebPointerProperties::Button::kBack);
+  const blink::WebMouseEvent back_up =
+      MakeMouseEvent(blink::WebInputEvent::Type::kMouseUp,
+                     blink::WebPointerProperties::Button::kBack);
+  const blink::WebMouseEvent forward_down =
+      MakeMouseEvent(blink::WebInputEvent::Type::kMouseDown,
+                     blink::WebPointerProperties::Button::kForward);
+  const blink::WebMouseEvent forward_up =
+      MakeMouseEvent(blink::WebInputEvent::Type::kMouseUp,
+                     blink::WebPointerProperties::Button::kForward);
+
+  // Lock -> unlock mid-press: a `kMouseDown` suppressed while locked consumes
+  // the matching `kMouseUp` after exiting locked fullscreen.
+  SetLockedForOnTask(false);
+  EnterLockedFullscreen();
+  {
+    testing::NiceMock<content::MockWebContentsObserver> observer(web_contents);
+    EXPECT_CALL(observer, DidStartNavigation(testing::_)).Times(0);
+
+    rwh->ForwardMouseEvent(back_down);
+    EXPECT_TRUE(delegate->PreHandleMouseEvent(web_contents, forward_down));
+    ExitLockedFullscreen();
+
+    rwh->ForwardMouseEvent(back_up);
+    content::RunUntilInputProcessed(rwh);
+    EXPECT_EQ(web_contents->GetController().GetPendingEntry(), nullptr);
+    EXPECT_EQ(web_contents->GetLastCommittedURL(), locked_url);
+    EXPECT_TRUE(delegate->PreHandleMouseEvent(web_contents, forward_up));
+    EXPECT_FALSE(delegate->PreHandleMouseEvent(web_contents, forward_up));
+  }
+
+  // Unlock -> lock mid-press: locking before release consumes `kMouseUp`.
+  {
+    testing::NiceMock<content::MockWebContentsObserver> observer(web_contents);
+    EXPECT_CALL(observer, DidStartNavigation(testing::_)).Times(0);
+
+    rwh->ForwardMouseEvent(back_down);
+    content::RunUntilInputProcessed(rwh);
+    EXPECT_FALSE(delegate->PreHandleMouseEvent(web_contents, forward_down));
+    EnterLockedFullscreen();
+
+    rwh->ForwardMouseEvent(back_up);
+    content::RunUntilInputProcessed(rwh);
+    EXPECT_EQ(web_contents->GetController().GetPendingEntry(), nullptr);
+    EXPECT_EQ(web_contents->GetLastCommittedURL(), locked_url);
+    EXPECT_TRUE(delegate->PreHandleMouseEvent(web_contents, forward_up));
+  }
+  ExitLockedFullscreen();
+}
+
+#if BUILDFLAG(ENABLE_EXTENSIONS)
+// Verifies that back and forward mouse clicks directed at an inner
+// `GuestViewBase` `WebContents` are forwarded to `BrowserWebContentsDelegate`
+// and blocked while extension locked fullscreen is active.
+IN_PROC_BROWSER_TEST_P(
+    BrowserCommandControllerBrowserTestLockedFullscreen,
+    MouseBackForwardButtonsBlockedInInnerGuestViewInLockedFullscreen) {
+  extensions::TestExtensionDir test_dir;
+  test_dir.WriteManifest(R"({
+    "name": "Options Guest Test",
+    "version": "1.0",
+    "manifest_version": 3,
+    "options_ui": {"page": "options.html", "open_in_tab": false}
+  })");
+  test_dir.WriteFile(
+      FILE_PATH_LITERAL("options.html"),
+      "<!doctype html><html><body style='width:200px;height:200px;'>"
+      "Options</body></html>");
+  extensions::ChromeTestExtensionLoader loader(browser()->GetProfile());
+  const scoped_refptr<const extensions::Extension> extension =
+      loader.LoadExtension(test_dir.UnpackedPath());
+  ASSERT_TRUE(extension);
+
+  content::WebContents* const web_contents =
+      browser()->GetTabStripModel()->GetActiveWebContents();
+  ASSERT_TRUE(web_contents);
+  const GURL previous_url = web_contents->GetLastCommittedURL();
+  const GURL options_url("chrome://extensions/?options=" + extension->id());
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), options_url));
+  ASSERT_TRUE(chrome::CanGoBack(browser()));
+
+  ASSERT_TRUE(base::test::RunUntil(
+      [&] { return !web_contents->GetInnerWebContents().empty(); }));
+  content::WebContents* const inner_contents =
+      web_contents->GetInnerWebContents().front();
+  ASSERT_TRUE(inner_contents);
+  ASSERT_TRUE(content::WaitForLoadStop(inner_contents));
+  content::WebContentsDelegate* const inner_delegate =
+      inner_contents->GetDelegate();
+  ASSERT_TRUE(inner_delegate);
+  EXPECT_NE(inner_delegate, BrowserWebContentsDelegate::From(browser()));
+  content::RenderWidgetHost* const inner_rwh =
+      inner_contents->GetPrimaryMainFrame()->GetRenderWidgetHost();
+  ASSERT_TRUE(base::test::RunUntil([&] {
+    return inner_rwh->GetView() && inner_rwh->GetView()->IsShowing();
+  }));
+  content::WaitForHitTestData(inner_contents);
+
+  SetLockedForOnTask(false);
+  EnterLockedFullscreen();
+  ExpectBackForwardPreHandle(inner_delegate, inner_contents,
+                             /*expected_consumed=*/true);
+  EXPECT_FALSE(inner_delegate->PreHandleMouseEvent(
+      inner_contents,
+      MakeMouseEvent(blink::WebInputEvent::Type::kMouseDown,
+                     blink::WebPointerProperties::Button::kLeft)));
+  ExpectMouseClickBlocked(web_contents, inner_rwh,
+                          blink::WebPointerProperties::Button::kBack,
+                          options_url);
+
+  // Exiting locked fullscreen lets inner guest back clicks navigate again.
+  ExitLockedFullscreen();
+  ExpectBackForwardPreHandle(inner_delegate, inner_contents,
+                             /*expected_consumed=*/false);
+  ExpectMouseNavigatesTo(web_contents, inner_rwh,
+                         blink::WebPointerProperties::Button::kBack,
+                         previous_url);
+}
+#endif  // BUILDFLAG(ENABLE_EXTENSIONS)
 
 INSTANTIATE_TEST_SUITE_P(All,
                          BrowserCommandControllerBrowserTestLockedFullscreen,

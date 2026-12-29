@@ -7,16 +7,23 @@
 #include <memory>
 #include <utility>
 
+#include "base/functional/callback_helpers.h"
+#include "base/memory/raw_ptr.h"
 #include "base/test/scoped_feature_list.h"
 #include "components/guest_view/browser/guest_view.h"
 #include "components/guest_view/browser/guest_view_manager_delegate.h"
 #include "components/guest_view/browser/test_guest_view_manager.h"
 #include "content/public/browser/guest_page_holder.h"
 #include "content/public/browser/site_instance.h"
+#include "content/public/browser/web_contents_delegate.h"
 #include "content/public/common/content_features.h"
 #include "content/public/test/test_renderer_host.h"
 #include "content/public/test/web_contents_tester.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/blink/public/common/input/web_input_event.h"
+#include "third_party/blink/public/common/input/web_mouse_event.h"
+#include "third_party/blink/public/common/input/web_pointer_properties.h"
+#include "url/gurl.h"
 
 using content::WebContents;
 using content::WebContentsTester;
@@ -93,6 +100,34 @@ class StubGuestView : public GuestView<StubGuestView> {
       const content::ContextMenuParams& params) override {
     return false;
   }
+
+  void InitForAttachment(std::unique_ptr<WebContents> guest_web_contents) {
+    WebContents* raw_guest_contents = guest_web_contents.get();
+    TakeGuestContentsOwnership(std::move(guest_web_contents));
+    InitWithWebContents(base::DictValue(), raw_guest_contents);
+  }
+};
+
+class RecordingWebContentsDelegate : public content::WebContentsDelegate {
+ public:
+  // content::WebContentsDelegate:
+  bool PreHandleMouseEvent(WebContents* source,
+                           const blink::WebMouseEvent& event) override {
+    ++pre_handle_mouse_event_count_;
+    last_source_ = source;
+    return return_value_;
+  }
+
+  void set_return_value(bool value) { return_value_ = value; }
+  int pre_handle_mouse_event_count() const {
+    return pre_handle_mouse_event_count_;
+  }
+  const WebContents* last_source() const { return last_source_; }
+
+ private:
+  bool return_value_ = false;
+  int pre_handle_mouse_event_count_ = 0;
+  raw_ptr<WebContents> last_source_ = nullptr;
 };
 
 const char StubGuestView::Type[] = "stubguestview";
@@ -248,6 +283,67 @@ TEST_P(GuestViewManagerTest, ReuseIdForRecreatedGuestPage) {
   EXPECT_EQ(0U, manager->GetCurrentGuestCount());
   EXPECT_EQ(1, manager->last_instance_id_removed());
   ASSERT_FALSE(manager->CanUseGuestInstanceID(1));
+}
+
+TEST_P(GuestViewManagerTest, PreHandleMouseEventForwardsToEmbedderDelegate) {
+  if (GetParam()) {
+    // Under `kGuestViewMPArch`, `GuestViewBase` is not a `WebContentsDelegate`.
+    GTEST_SKIP();
+  }
+
+  TestGuestViewManager* manager = CreateManager();
+  NavigateAndCommit(GURL("https://example.com/"));
+  RecordingWebContentsDelegate embedder_delegate;
+  web_contents()->SetDelegate(&embedder_delegate);
+
+  auto guest = std::make_unique<StubGuestView>(main_rfh());
+  GuestViewBase* raw_guest = guest.get();
+  guest->InitForAttachment(CreateWebContents());
+
+  blink::WebMouseEvent event(
+      blink::WebInputEvent::Type::kMouseDown,
+      blink::WebInputEvent::kNoModifiers,
+      blink::WebInputEvent::GetStaticTimeStampForTests());
+  event.button = blink::WebPointerProperties::Button::kBack;
+  content::WebContentsDelegate* guest_delegate = raw_guest;
+
+  // Unattached guests must not forward mouse events to the embedder delegate.
+  embedder_delegate.set_return_value(true);
+  EXPECT_FALSE(
+      guest_delegate->PreHandleMouseEvent(raw_guest->web_contents(), event));
+  EXPECT_EQ(embedder_delegate.pre_handle_mouse_event_count(), 0);
+
+  content::RenderFrameHost* outer_contents_frame =
+      content::RenderFrameHostTester::For(main_rfh())
+          ->AppendChild("outer_contents_frame");
+  ASSERT_TRUE(outer_contents_frame);
+  raw_guest->AttachToOuterWebContentsFrame(
+      std::move(guest), outer_contents_frame, /*element_instance_id=*/1,
+      /*is_full_page_plugin=*/false, base::NullCallback());
+  ASSERT_TRUE(raw_guest->attached());
+
+  // Attached guests with no embedder delegate return false.
+  web_contents()->SetDelegate(nullptr);
+  EXPECT_FALSE(
+      guest_delegate->PreHandleMouseEvent(raw_guest->web_contents(), event));
+
+  // Attached guests forward to the embedder delegate with the embedder's
+  // `WebContents` and propagate its return value.
+  web_contents()->SetDelegate(&embedder_delegate);
+  embedder_delegate.set_return_value(true);
+  EXPECT_TRUE(
+      guest_delegate->PreHandleMouseEvent(raw_guest->web_contents(), event));
+  EXPECT_EQ(embedder_delegate.pre_handle_mouse_event_count(), 1);
+  EXPECT_EQ(embedder_delegate.last_source(), web_contents());
+
+  embedder_delegate.set_return_value(false);
+  EXPECT_FALSE(
+      guest_delegate->PreHandleMouseEvent(raw_guest->web_contents(), event));
+  EXPECT_EQ(embedder_delegate.pre_handle_mouse_event_count(), 2);
+
+  // Clear delegate before `embedder_delegate` goes out of scope.
+  web_contents()->SetDelegate(nullptr);
+  EXPECT_EQ(manager->GetCurrentGuestCount(), 1U);
 }
 
 }  // namespace guest_view

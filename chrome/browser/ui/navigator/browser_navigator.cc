@@ -153,23 +153,6 @@ bool WindowCanOpenTabs(const NavigateParams& params) {
 }
 
 #if BUILDFLAG(IS_CHROMEOS)
-bool IsBrowserNavigationBlockedByLockedState(BrowserWindowInterface* browser) {
-  if (!browser || browser->IsDeleteScheduled()) {
-    return false;
-  }
-  if (features::IsUseUnifiedLockedStateControllerEnabled()) {
-    auto* locked_state_controller =
-        chromeos::LockedStateController::From(browser);
-    return locked_state_controller &&
-           !locked_state_controller->GetCapabilities().allow_browser_navigation;
-  }
-  if (!platform_util::IsBrowserLockedFullscreen(browser)) {
-    return false;
-  }
-  auto* on_task_controller = ash::boca::OnTaskLockedController::From(browser);
-  return !on_task_controller || !on_task_controller->is_locked_for_on_task();
-}
-
 bool IsNewWindowDisposition(ui::mojom::WindowOpenDisposition disposition) {
   switch (disposition) {
     case ui::mojom::WindowOpenDisposition::kNewPopup:
@@ -1408,6 +1391,23 @@ void Navigate(NavigateParams* params,
 }
 
 #if BUILDFLAG(IS_CHROMEOS)
+bool IsBrowserNavigationBlockedByLockedState(BrowserWindowInterface* browser) {
+  if (!browser || browser->IsDeleteScheduled()) {
+    return false;
+  }
+  if (features::IsUseUnifiedLockedStateControllerEnabled()) {
+    auto* locked_state_controller =
+        chromeos::LockedStateController::From(browser);
+    return locked_state_controller &&
+           !locked_state_controller->GetCapabilities().allow_browser_navigation;
+  }
+  if (!platform_util::IsBrowserLockedFullscreen(browser)) {
+    return false;
+  }
+  auto* on_task_controller = ash::boca::OnTaskLockedController::From(browser);
+  return !on_task_controller || !on_task_controller->is_locked_for_on_task();
+}
+
 bool IsAnyBrowserNavigationBlockedByLockedState() {
   bool blocked = false;
   GlobalBrowserCollection::GetInstance()->ForEach(

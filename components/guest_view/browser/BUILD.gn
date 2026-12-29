@@ -63,5 +63,7 @@ source_set("unit_tests") {
   deps = [
     ":test_support",
     "//testing/gtest",
+    "//third_party/blink/public/common:headers",
+    "//url",
   ]
 }

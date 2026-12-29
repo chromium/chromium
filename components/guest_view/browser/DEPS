@@ -22,5 +22,7 @@ include_rules = [
 specific_include_rules = {
   "^(test_|.*_(unit|pixel|perf)?test).*\\.(cc|h)": [
     "+content/public/test",
+    "+third_party/blink/public/common/input/web_mouse_event.h",
+    "+third_party/blink/public/common/input/web_pointer_properties.h",
   ],
 }
