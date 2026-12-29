@@ -697,7 +697,7 @@ BASE_FEATURE(kFloatingSso, base::FEATURE_ENABLED_BY_DEFAULT);
 // If enabled, makes the Projector app use server side speech
 // recognition instead of on-device speech recognition.
 BASE_FEATURE(kForceEnableServerSideSpeechRecognition,
-             base::FEATURE_DISABLED_BY_DEFAULT);
+             base::FEATURE_ENABLED_BY_DEFAULT);
 
 // Force enables on-device apps controls regardless of the device region.
 // Used for development and testing only. Should remain disabled by default.
