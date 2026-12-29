@@ -9129,3 +9129,4 @@ crbug.com/597114595 http/tests/inspector-protocol/sxg/sxg-disable-cache.js [ Fai
 crbug.com/595725368 http/tests/inspector-protocol/fetch/service-worker-interception-is-not-persistent.js [ Failure Pass ]
 crbug.com/601428190 http/tests/media/autoplay/document-user-activation-feature-policy-iframe-no-gesture.html [ Failure Pass ]
 crbug.com/601435037 http/tests/inspector-protocol/fetch/service-worker-interception.js [ Failure Pass ]
+crbug.com/601450078 [ Debug Mac26-arm64 ] external/wpt/html/semantics/embedded-content/the-video-element/resize-during-playback.html [ Failure Pass Timeout ]
