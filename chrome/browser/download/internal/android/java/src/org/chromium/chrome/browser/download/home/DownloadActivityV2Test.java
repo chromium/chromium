@@ -73,6 +73,8 @@ import org.chromium.base.supplier.SettableMonotonicObservableSupplier;
 import org.chromium.base.task.PostTask;
 import org.chromium.base.task.TaskTraits;
 import org.chromium.base.test.BaseActivityTestRule;
+import org.chromium.base.test.transit.RootSpec;
+import org.chromium.base.test.transit.ViewElement;
 import org.chromium.base.test.transit.ViewFinder;
 import org.chromium.base.test.util.Batch;
 import org.chromium.base.test.util.CriteriaHelper;
@@ -326,6 +328,13 @@ public class DownloadActivityV2Test {
         return dangerousItem.id;
     }
 
+    private void setUpDangerousItemAndWait() {
+        setUpDangerousItem();
+        ViewFinder.waitForView(sActivity, withText("dangerous"));
+        RecyclerViewTestUtils.waitForStableRecyclerView(
+                (RecyclerView) mDownloadCoordinator.getListViewForTesting());
+    }
+
     @Test
     @MediumTest
     @DisabledTest(message = "crbug.com/372835715")
@@ -518,11 +527,8 @@ public class DownloadActivityV2Test {
     public void testDeleteDangerousUsingMenu() throws Exception {
         ThreadUtils.runOnUiThreadBlocking(() -> setUpUi());
 
-        // Add a dangerous item.
-        setUpDangerousItem();
-        ViewFinder.waitForView(withText("dangerous"));
-        RecyclerViewTestUtils.waitForStableRecyclerView(
-                (RecyclerView) mDownloadCoordinator.getListViewForTesting());
+        // Add a dangerous item and wait for the list item insertion to settle.
+        setUpDangerousItemAndWait();
 
         // Delete a dangerous item using three dot menu. The item should be removed from the list.
         ViewFinder.waitForView(allOf(withId(R.id.more), hasSibling(withText("dangerous")))).click();
@@ -536,11 +542,8 @@ public class DownloadActivityV2Test {
     public void testDeleteDangerousUsingSelection() throws Exception {
         ThreadUtils.runOnUiThreadBlocking(() -> setUpUi());
 
-        // Add a dangerous item.
-        setUpDangerousItem();
-        ViewFinder.waitForView(sActivity, withText("dangerous"));
-        RecyclerViewTestUtils.waitForStableRecyclerView(
-                (RecyclerView) mDownloadCoordinator.getListViewForTesting());
+        // Add a dangerous item and wait for the list item insertion to settle.
+        setUpDangerousItemAndWait();
 
         // Long-press the dangerous item to select it.
         ViewFinder.waitForView(sActivity, withText("dangerous")).longPress();
@@ -585,23 +588,20 @@ public class DownloadActivityV2Test {
 
     @Test
     @MediumTest
-    @DisabledTest(message = "crbug.com/423066352")
     public void testWarningBypassDialogLearnMore() throws Exception {
         ThreadUtils.runOnUiThreadBlocking(() -> setUpUi());
 
-        // Add a dangerous item.
-        setUpDangerousItem();
-        onView(withText("dangerous")).check(matches(isDisplayed()));
+        // Add a dangerous item and wait for the list item insertion to settle.
+        setUpDangerousItemAndWait();
         // Open bypass dialog by clicking on the item.
-        onView(withText(containsString("Dangerous download blocked")))
-                .check(matches(isDisplayed()))
-                .perform(ViewActions.click());
+        ViewFinder.waitForView(sActivity, withText(containsString("Dangerous download blocked")))
+                .click();
 
         // Click the Learn more button.
-        onView(allOf(withId(R.id.positive_button), withText("Learn more")))
-                .inRoot(isDialog())
-                .check(matches(isDisplayed()))
-                .perform(ViewActions.click());
+        ViewFinder.waitForView(
+                        allOf(withId(R.id.positive_button), withText("Learn more")),
+                        ViewElement.rootSpecOption(RootSpec.dialogRoot()))
+                .click();
 
         Mockito.verify(mHelpPageLauncher).openUrl(eq(sActivity), anyString());
     }
