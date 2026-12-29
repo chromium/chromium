@@ -14,6 +14,7 @@ import androidx.test.filters.LargeTest;
 import androidx.test.filters.MediumTest;
 import androidx.test.platform.app.InstrumentationRegistry;
 
+import org.hamcrest.Matchers;
 import org.junit.Assert;
 import org.junit.Before;
 import org.junit.Rule;
@@ -25,7 +26,9 @@ import org.chromium.base.task.PostTask;
 import org.chromium.base.task.TaskTraits;
 import org.chromium.base.test.transit.Triggers;
 import org.chromium.base.test.util.Batch;
+import org.chromium.base.test.util.Criteria;
 import org.chromium.base.test.util.CriteriaHelper;
+import org.chromium.base.test.util.CriteriaNotSatisfiedException;
 import org.chromium.base.test.util.DisableIf;
 import org.chromium.base.test.util.DisabledTest;
 import org.chromium.base.test.util.Feature;
@@ -35,6 +38,7 @@ import org.chromium.base.test.util.Restriction;
 import org.chromium.base.test.util.UrlUtils;
 import org.chromium.chrome.R;
 import org.chromium.chrome.browser.ChromeTabbedActivity;
+import org.chromium.chrome.browser.ViewportTestUtils;
 import org.chromium.chrome.browser.back_press.BackPressManager;
 import org.chromium.chrome.browser.browser_controls.BrowserControlsUtils;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
@@ -56,6 +60,7 @@ import org.chromium.chrome.test.transit.page.WebPageStation;
 import org.chromium.chrome.test.transit.tabmodel.TabSelectedCondition;
 import org.chromium.chrome.test.util.FullscreenTestUtils;
 import org.chromium.components.browser_ui.widget.gesture.BackPressHandler;
+import org.chromium.content_public.browser.GestureListenerManager;
 import org.chromium.content_public.browser.WebContents;
 import org.chromium.content_public.browser.selection.SelectionPopupController;
 import org.chromium.content_public.browser.test.util.JavaScriptUtils;
@@ -72,6 +77,9 @@ import java.util.concurrent.TimeoutException;
 @Batch(Batch.PER_CLASS)
 @DisableIf.Device(DeviceFormFactor.DESKTOP) // https://crbug.com/481445076
 public class FullscreenManagerTest {
+
+    private static final long VIEWPORT_SYNC_TIMEOUT_MS = 10000;
+
     @Rule
     public FreshCtaTransitTestRule mActivityTestRule =
             ChromeTransitTestRules.freshChromeTabbedActivityRule();
@@ -581,7 +589,6 @@ public class FullscreenManagerTest {
 
     @Test
     @LargeTest
-    @DisabledTest(message = "crbug.com/485245305")
     @DisableFeatures({
         ChromeFeatureList.FULLSCREEN_INSETS_API_MIGRATION,
         // TODO(crbug.com/473893732): Update the test for lock top control or use restriction.
@@ -590,95 +597,130 @@ public class FullscreenManagerTest {
         ChromeFeatureList.BROWSER_CONTROLS_SCROLL_SNAP_ANIMATION
     })
     // TODO(crbug.com/486204777): Add test accounting for the E2E bottom chin / browser controls.
-    public void testHidingBrowserControlsPreservesScrollOffsetLegacy() throws TimeoutException {
-        FullscreenManagerTestUtils.disableBrowserOverrides();
-        WebPageStation page = mActivityTestRule.startOnUrl(SCROLL_OFFSET_TEST_PAGE);
-
-        ChromeTabbedActivity activity = page.getActivity();
-        WebContents webContents = page.webContentsElement.value();
-
-        // Browser startup generates resize events as part of compositor initialization. Depending
-        // on the relative timing of that initialization and the initial navigation, the test page
-        // may receive these onResize events. To ensure that the test page's onResize handler
-        // triggers only for the fling we initiate below, we tell the test page to start listening
-        // for onResize only now that browser startup has fully completed (note that
-        // startOnUrl() waits for full browser initialization before returning, and
-        // hence the renderer's processing of the earlier resize events will be ordered before its
-        // reception of the message sent below).
-        JavaScriptUtils.runJavascriptWithAsyncResult(
-                webContents, "domAutomationController.send(start_listening_for_on_resize());");
-
-        BrowserControlsManager browserControlsManager = activity.getBrowserControlsManager();
-        CriteriaHelper.pollUiThread(
-                () -> {
-                    return browserControlsManager.getTopControlOffset() == 0f;
-                });
-
-        Point displaySize = new Point();
-        activity.getWindowManager().getDefaultDisplay().getSize(displaySize);
-
-        FullscreenManagerTestUtils.waitForPageToBeScrollable(page.getTab());
-
-        JavaScriptUtils.runJavascriptWithAsyncResult(
-                webContents, "load_promise.then(() => { domAutomationController.send(true); });");
-
-        FullscreenManagerTestUtils.fling(activity, 0, -displaySize.y * 20);
-        Assert.assertEquals(
-                "true",
-                JavaScriptUtils.runJavascriptWithAsyncResult(
-                        webContents,
-                        "resize_promise.then(() => {"
-                                + "  domAutomationController.send(reached_bottom());"
-                                + "});"));
+    public void testHidingBrowserControlsPreservesScrollOffsetLegacy() throws Throwable {
+        verifyHidingBrowserControlsPreservesScrollOffset();
     }
 
     @Test
     @LargeTest
     @EnableFeatures(ChromeFeatureList.FULLSCREEN_INSETS_API_MIGRATION)
-    @DisabledTest(message = "Flaky: crbug.com/475145490")
-    // TODO(crbug.com/489060623): Update the test for snap animation.
-    @DisableFeatures(ChromeFeatureList.BROWSER_CONTROLS_SCROLL_SNAP_ANIMATION)
+    @DisableFeatures({
+        // TODO(crbug.com/473893732): Update the test for lock top control or use restriction.
+        ChromeFeatureList.LOCK_TOP_CONTROLS_ON_LARGE_TABLETS_V2,
+        // TODO(crbug.com/489060623): Update the test for snap animation.
+        ChromeFeatureList.BROWSER_CONTROLS_SCROLL_SNAP_ANIMATION
+    })
     // TODO(crbug.com/486204777): Add test accounting for the E2E bottom chin / browser controls.
-    public void testHidingBrowserControlsPreservesScrollOffset() throws TimeoutException {
+    public void testHidingBrowserControlsPreservesScrollOffset() throws Throwable {
+        verifyHidingBrowserControlsPreservesScrollOffset();
+    }
+
+    private void verifyHidingBrowserControlsPreservesScrollOffset() throws Throwable {
         FullscreenManagerTestUtils.disableBrowserOverrides();
         WebPageStation page = mActivityTestRule.startOnUrl(SCROLL_OFFSET_TEST_PAGE);
 
         ChromeTabbedActivity activity = page.getActivity();
         WebContents webContents = page.webContentsElement.value();
-
-        // Browser startup generates resize events as part of compositor initialization. Depending
-        // on the relative timing of that initialization and the initial navigation, the test page
-        // may receive these onResize events. To ensure that the test page's onResize handler
-        // triggers only for the fling we initiate below, we tell the test page to start listening
-        // for onResize only now that browser startup has fully completed (note that
-        // startOnUrl() waits for full browser initialization before returning, and
-        // hence the renderer's processing of the earlier resize events will be ordered before its
-        // reception of the message sent below).
-        JavaScriptUtils.runJavascriptWithAsyncResult(
-                webContents, "domAutomationController.send(start_listening_for_on_resize());");
-
         BrowserControlsManager browserControlsManager = activity.getBrowserControlsManager();
-        CriteriaHelper.pollUiThread(
-                () -> {
-                    return browserControlsManager.getTopControlOffset() == 0f;
-                });
-
-        Point displaySize = new Point();
-        activity.getWindowManager().getDefaultDisplay().getSize(displaySize);
-
-        FullscreenManagerTestUtils.waitForPageToBeScrollable(page.getTab());
 
         JavaScriptUtils.runJavascriptWithAsyncResult(
                 webContents, "load_promise.then(() => { domAutomationController.send(true); });");
+        FullscreenManagerTestUtils.waitForScrollableBrowserControlsSettled(activity);
+        FullscreenManagerTestUtils.waitForBrowserControlsToBeMoveable(activity);
+        FullscreenManagerTestUtils.waitForScrollableBrowserControlsSettled(activity);
 
-        FullscreenManagerTestUtils.fling(activity, 0, -displaySize.y * 20);
-        Assert.assertEquals(
-                "true",
-                JavaScriptUtils.runJavascriptWithAsyncResult(
-                        webContents,
-                        "resize_promise.then(() => {"
-                                + "  domAutomationController.send(reached_bottom());"
-                                + "});"));
+        // Wait for Blink to apply the controls-shown viewport and drain any startup/chin/probe
+        // resize events before attaching the fling onResize listener.
+        new ViewportTestUtils(mActivityTestRule).waitForFramePresented();
+        waitForViewportHeightSyncedWithWebContents(webContents);
+        JavaScriptUtils.runJavascriptWithAsyncResult(
+                webContents,
+                "requestAnimationFrame(() => requestAnimationFrame(() => {"
+                        + "  start_listening_for_on_resize();"
+                        + "  window.__resize_resolved = false;"
+                        + "  resize_promise.then(() => { window.__resize_resolved = true; });"
+                        + "  domAutomationController.send(true);"
+                        + "}));");
+
+        Point displaySize = new Point();
+        activity.getWindowManager().getDefaultDisplay().getSize(displaySize);
+        FullscreenManagerTestUtils.fling(activity, 0, -displaySize.y * 12);
+        waitForControlsHiddenAndScrollBottom(webContents, browserControlsManager);
+    }
+
+    private static void waitForViewportHeightSyncedWithWebContents(WebContents webContents) {
+        CriteriaHelper.pollInstrumentationThread(
+                () -> {
+                    try {
+                        int webContentsHeightDip =
+                                ThreadUtils.runOnUiThreadBlocking(webContents::getHeight);
+                        double visualViewportHeightDip =
+                                Double.parseDouble(
+                                        JavaScriptUtils.executeJavaScriptAndWaitForResult(
+                                                webContents,
+                                                "window.visualViewport.height *"
+                                                        + " window.visualViewport.scale"));
+                        Criteria.checkThat(
+                                "Blink visualViewport height should match WebContents height",
+                                visualViewportHeightDip,
+                                Matchers.closeTo(webContentsHeightDip, 2.0));
+                    } catch (TimeoutException e) {
+                        throw new CriteriaNotSatisfiedException(e);
+                    }
+                },
+                VIEWPORT_SYNC_TIMEOUT_MS,
+                CriteriaHelper.DEFAULT_POLLING_INTERVAL);
+    }
+
+    private static void waitForControlsHiddenAndScrollBottom(
+            WebContents webContents, BrowserControlsManager browserControlsManager) {
+        CriteriaHelper.pollUiThread(
+                () -> {
+                    Criteria.checkThat(
+                            "Top browser controls should be hidden to min-height",
+                            browserControlsManager.getContentOffset(),
+                            Matchers.is(browserControlsManager.getTopControlsMinHeight()));
+                    Criteria.checkThat(
+                            "Bottom browser controls should be hidden to min-height",
+                            BrowserControlsUtils.getBottomContentOffset(browserControlsManager),
+                            Matchers.is(browserControlsManager.getBottomControlsMinHeight()));
+                },
+                VIEWPORT_SYNC_TIMEOUT_MS,
+                CriteriaHelper.DEFAULT_POLLING_INTERVAL);
+        CriteriaHelper.pollInstrumentationThread(
+                () -> {
+                    try {
+                        boolean scrollOrFlingInProgress =
+                                ThreadUtils.runOnUiThreadBlocking(
+                                        () -> {
+                                            var gestureListenerManager =
+                                                    GestureListenerManager.fromWebContents(
+                                                            webContents);
+                                            return gestureListenerManager != null
+                                                    && (gestureListenerManager.isScrollInProgress()
+                                                            || gestureListenerManager
+                                                                    .hasActiveFlingScroll());
+                                        });
+                        Criteria.checkThat(
+                                "Fling scroll should have ended",
+                                scrollOrFlingInProgress,
+                                Matchers.is(false));
+                        Criteria.checkThat(
+                                "window.onresize should have fired after browser controls hid",
+                                JavaScriptUtils.executeJavaScriptAndWaitForResult(
+                                        webContents, "Boolean(window.__resize_resolved)"),
+                                Matchers.is("true"));
+                        Criteria.checkThat(
+                                "Page should have reached bottom after hiding browser controls",
+                                JavaScriptUtils.executeJavaScriptAndWaitForResult(
+                                        webContents, "reached_bottom()"),
+                                Matchers.is("true"));
+                    } catch (TimeoutException e) {
+                        throw new CriteriaNotSatisfiedException(e);
+                    }
+                },
+                VIEWPORT_SYNC_TIMEOUT_MS,
+                CriteriaHelper.DEFAULT_POLLING_INTERVAL);
     }
 
     @Test

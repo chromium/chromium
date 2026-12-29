@@ -17,11 +17,15 @@ import org.chromium.base.task.TaskTraits;
 import org.chromium.base.test.util.CallbackHelper;
 import org.chromium.base.test.util.Criteria;
 import org.chromium.base.test.util.CriteriaHelper;
+import org.chromium.cc.input.BrowserControlsState;
 import org.chromium.chrome.browser.app.ChromeActivity;
 import org.chromium.chrome.browser.browser_controls.BrowserControlsStateProvider;
+import org.chromium.chrome.browser.browser_controls.BrowserControlsUtils;
 import org.chromium.chrome.browser.browser_controls.BrowserStateBrowserControlsVisibilityDelegate;
 import org.chromium.chrome.browser.compositor.CompositorViewHolder;
 import org.chromium.chrome.browser.tab.Tab;
+import org.chromium.chrome.browser.tab.TabBrowserControlsConstraintsHelper;
+import org.chromium.content_public.browser.GestureListenerManager;
 import org.chromium.content_public.browser.RenderCoordinates;
 import org.chromium.content_public.browser.test.util.TouchCommon;
 
@@ -37,6 +41,19 @@ public class FullscreenManagerTestUtils {
     // browser controls animate to their target position.
     private static final long WAIT_FOR_POSITION_TIMEOUT_MS = 5000L;
 
+    private static RectF getVisibleViewportScreenBounds(ChromeActivity activity) {
+        CompositorViewHolder compositorViewHolder = activity.getCompositorViewHolderForTesting();
+        RectF visibleViewport = new RectF();
+        int[] location = new int[2];
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> {
+                    compositorViewHolder.getVisibleViewport(visibleViewport);
+                    compositorViewHolder.getLocationOnScreen(location);
+                });
+        visibleViewport.offset(location[0], location[1]);
+        return visibleViewport;
+    }
+
     /**
      * Performs a vertical wall-clock drag inside the visible web-content viewport.
      *
@@ -48,18 +65,11 @@ public class FullscreenManagerTestUtils {
      * @param dragDown True to drag downward (top to bottom); false to drag upward (bottom to top).
      */
     public static void dragVerticallyInVisibleViewport(ChromeActivity activity, boolean dragDown) {
-        CompositorViewHolder compositorViewHolder = activity.getCompositorViewHolderForTesting();
-        RectF visibleViewport = new RectF();
-        int[] location = new int[2];
-        ThreadUtils.runOnUiThreadBlocking(
-                () -> {
-                    compositorViewHolder.getVisibleViewport(visibleViewport);
-                    compositorViewHolder.getLocationOnScreen(location);
-                });
-        float x = location[0] + visibleViewport.centerX();
+        RectF visibleViewport = getVisibleViewportScreenBounds(activity);
+        float x = visibleViewport.centerX();
         float margin = visibleViewport.height() * 0.1f;
-        float topY = location[1] + visibleViewport.top + margin;
-        float bottomY = location[1] + visibleViewport.bottom - margin;
+        float topY = visibleViewport.top + margin;
+        float bottomY = visibleViewport.bottom - margin;
         float fromY = dragDown ? topY : bottomY;
         float toY = dragDown ? bottomY : topY;
         // Drag in real wall-clock time so renderer scroll resampling and DidOverscroll callbacks
@@ -84,17 +94,24 @@ public class FullscreenManagerTestUtils {
     public static void scrollBrowserControls(ChromeActivity activity, boolean show) {
         BrowserControlsStateProvider browserControlsStateProvider =
                 activity.getBrowserControlsManager();
-        int browserControlsHeight = browserControlsStateProvider.getTopControlsHeight();
+        int browserControlsHeight =
+                ThreadUtils.runOnUiThreadBlocking(
+                        browserControlsStateProvider::getTopControlsHeight);
 
         waitForPageToBeScrollable(
                 ThreadUtils.runOnUiThreadBlocking(() -> activity.getActivityTab()));
 
-        float dragX = 50f;
+        RectF visibleViewport = getVisibleViewportScreenBounds(activity);
+        float margin = Math.min(50f, visibleViewport.height() * 0.1f);
+        float safeTopY = visibleViewport.top + margin;
+        float safeBottomY = visibleViewport.bottom - margin;
+        float dragX = visibleViewport.centerX();
+        float dragDistance = Math.min(safeBottomY - safeTopY, browserControlsHeight * 2f);
+        float midY = (safeTopY + safeBottomY) / 2f;
         // Use a larger scroll range than the height of the browser controls to ensure we overcome
-        // the delay in a scroll start being sent, and keep the start coordinate below the status
-        // bar / cutout region when scrolling controls back into view.
-        float dragStartY = browserControlsHeight * 3.5f;
-        float dragEndY = browserControlsHeight * 1.5f;
+        // the delay in a scroll start being sent, and keep the drag within the visible viewport.
+        float dragStartY = midY + dragDistance / 2f;
+        float dragEndY = midY - dragDistance / 2f;
         int expectedPosition = -browserControlsHeight;
 
         // The top back button toolbar will still be shown on automotive, even in fullscreen mode.
@@ -127,16 +144,15 @@ public class FullscreenManagerTestUtils {
      * @param position The desired top controls offset.
      */
     public static void waitForBrowserControlsPosition(ChromeActivity activity, int position) {
-        final BrowserControlsStateProvider browserControlsStateProvider =
-                activity.getBrowserControlsManager();
         CriteriaHelper.pollUiThread(
-                () -> {
-                    Criteria.checkThat(
-                            browserControlsStateProvider.getTopControlOffset(),
-                            Matchers.is(position));
-                },
+                () -> checkBrowserControlsPosition(activity, position),
                 WAIT_FOR_POSITION_TIMEOUT_MS,
                 CriteriaHelper.DEFAULT_POLLING_INTERVAL);
+    }
+
+    private static void checkBrowserControlsPosition(ChromeActivity activity, int position) {
+        Criteria.checkThat(
+                activity.getBrowserControlsManager().getTopControlOffset(), Matchers.is(position));
     }
 
     /**
@@ -146,14 +162,14 @@ public class FullscreenManagerTestUtils {
      * @param activity The ChromeActivity.
      */
     public static void waitForBottomControlsMinHeightOffset(ChromeActivity activity) {
-        final BrowserControlsStateProvider browserControlsStateProvider =
-                activity.getBrowserControlsManager();
-        CriteriaHelper.pollUiThread(
-                () -> {
-                    Criteria.checkThat(
-                            browserControlsStateProvider.getBottomControlsMinHeightOffset(),
-                            Matchers.is(browserControlsStateProvider.getBottomControlsMinHeight()));
-                });
+        CriteriaHelper.pollUiThread(() -> checkBottomControlsMinHeightOffset(activity));
+    }
+
+    private static void checkBottomControlsMinHeightOffset(ChromeActivity activity) {
+        BrowserControlsStateProvider controls = activity.getBrowserControlsManager();
+        Criteria.checkThat(
+                controls.getBottomControlsMinHeightOffset(),
+                Matchers.is(controls.getBottomControlsMinHeight()));
     }
 
     /**
@@ -162,13 +178,80 @@ public class FullscreenManagerTestUtils {
      * @param tab The current activity tab.
      */
     public static void waitForPageToBeScrollable(final Tab tab) {
+        CriteriaHelper.pollUiThread(() -> checkPageToBeScrollable(tab));
+    }
+
+    private static void checkPageToBeScrollable(final Tab tab) {
+        var webContents = tab.getWebContents();
+        var contentView = tab.getContentView();
+        Criteria.checkThat("WebContents should exist", webContents, Matchers.notNullValue());
+        Criteria.checkThat("ContentView should exist", contentView, Matchers.notNullValue());
+        Criteria.checkThat(
+                "ContentView height should be positive",
+                contentView.getHeight(),
+                Matchers.greaterThan(0));
+        Criteria.checkThat(
+                "Page content height should exceed ContentView height",
+                RenderCoordinates.fromWebContents(webContents).getContentHeightPixInt(),
+                Matchers.greaterThan(contentView.getHeight()));
+    }
+
+    /**
+     * Waits until browser controls allow hiding, can shrink the viewport, are idle at offset 0 with
+     * no active scroll gesture, and the active tab is scrollable.
+     *
+     * @param activity The ChromeActivity.
+     */
+    public static void waitForScrollableBrowserControlsSettled(ChromeActivity activity) {
         CriteriaHelper.pollUiThread(
                 () -> {
+                    Tab tab = activity.getActivityTab();
+                    Criteria.checkThat("Activity tab should exist", tab, Matchers.notNullValue());
+                    checkBrowserControlsPosition(activity, 0);
+                    checkBottomControlsMinHeightOffset(activity);
+                    checkPageToBeScrollable(tab);
+
+                    BrowserControlsStateProvider controls = activity.getBrowserControlsManager();
                     Criteria.checkThat(
-                            RenderCoordinates.fromWebContents(tab.getWebContents())
-                                    .getContentHeightPixInt(),
-                            Matchers.greaterThan(tab.getContentView().getHeight()));
-                });
+                            "Browser controls constraints should allow hiding",
+                            TabBrowserControlsConstraintsHelper.getConstraints(tab),
+                            Matchers.is(BrowserControlsState.BOTH));
+                    Criteria.checkThat(
+                            "Browser controls should shrink viewport when shown",
+                            controls.getTopControlsHeight() > controls.getTopControlsMinHeight()
+                                    || controls.getBottomControlsHeight()
+                                            > controls.getBottomControlsMinHeight(),
+                            Matchers.is(true));
+                    Criteria.checkThat(
+                            "Bottom control offset should be settled at 0",
+                            controls.getBottomControlOffset(),
+                            Matchers.is(0));
+                    Criteria.checkThat(
+                            "Browser controls should be idle",
+                            BrowserControlsUtils.areBrowserControlsIdle(controls),
+                            Matchers.is(true));
+                    var compositorViewHolder = activity.getCompositorViewHolderForTesting();
+                    Criteria.checkThat(
+                            "CompositorViewHolder should exist",
+                            compositorViewHolder,
+                            Matchers.notNullValue());
+                    Criteria.checkThat(
+                            "CompositorViewHolder.controlsResizeView should be true",
+                            compositorViewHolder.controlsResizeView(),
+                            Matchers.is(true));
+                    var gestureManager =
+                            GestureListenerManager.fromWebContents(tab.getWebContents());
+                    Criteria.checkThat(
+                            "GestureListenerManager should exist",
+                            gestureManager,
+                            Matchers.notNullValue());
+                    Criteria.checkThat(
+                            "No scroll gesture should be in progress",
+                            gestureManager.isScrollInProgress(),
+                            Matchers.is(false));
+                },
+                10000L,
+                CriteriaHelper.DEFAULT_POLLING_INTERVAL);
     }
 
     /**
@@ -188,7 +271,7 @@ public class FullscreenManagerTestUtils {
      * Waits for the browser controls to be moveable by user gesture.
      *
      * <p>This function requires the browser controls to start fully visible. Then it ensures that
-     * at some point the controls can be moved by user gesture. If @param showControls is true, it
+     * at some point the controls can be moved by user gesture. If {@code showControls} is true, it
      * will restore the controls to show fully.
      *
      * @param activity The ChromeActivity.
@@ -196,72 +279,102 @@ public class FullscreenManagerTestUtils {
      */
     public static void waitForBrowserControlsToBeMoveable(
             ChromeActivity activity, boolean showControls) {
-        waitForBrowserControlsPosition(activity, 0);
-        waitForPageToBeScrollable(
-                ThreadUtils.runOnUiThreadBlocking(() -> activity.getActivityTab()));
-
-        final CallbackHelper contentMovedCallback = new CallbackHelper();
         final BrowserControlsStateProvider browserControlsStateProvider =
                 activity.getBrowserControlsManager();
-        final float initialVisibleContentOffset =
-                browserControlsStateProvider.getTopVisibleContentOffset();
-
-        ThreadUtils.runOnUiThreadBlocking(
+        CriteriaHelper.pollUiThread(
                 () -> {
-                    browserControlsStateProvider.addObserver(
-                            new BrowserControlsStateProvider.Observer() {
-                                @Override
-                                public void onControlsOffsetChanged(
-                                        int topOffset,
-                                        int topControlsMinHeightOffset,
-                                        boolean topControlsMinHeightChanged,
-                                        int bottomOffset,
-                                        int bottomControlsMinHeightOffset,
-                                        boolean bottomControlsMinHeightChanged,
-                                        boolean requestNewFrame,
-                                        boolean isVisibilityForced) {
-                                    if (browserControlsStateProvider.getTopVisibleContentOffset()
-                                            != initialVisibleContentOffset) {
-                                        contentMovedCallback.notifyCalled();
-                                        browserControlsStateProvider.removeObserver(this);
-                                    }
-                                }
-                            });
-                });
+                    Tab tab = activity.getActivityTab();
+                    Criteria.checkThat("Activity tab should exist", tab, Matchers.notNullValue());
+                    checkBrowserControlsPosition(activity, 0);
+                    Criteria.checkThat(
+                            "Bottom control offset should be settled at 0",
+                            browserControlsStateProvider.getBottomControlOffset(),
+                            Matchers.is(0));
+                    checkPageToBeScrollable(tab);
+                },
+                WAIT_FOR_POSITION_TIMEOUT_MS,
+                CriteriaHelper.DEFAULT_POLLING_INTERVAL);
 
-        float dragX = 50f;
-        int bottomControlsHeight = browserControlsStateProvider.getBottomControlsHeight();
-        float dragStartY =
-                ThreadUtils.runOnUiThreadBlocking(() -> activity.getActivityTab())
-                                .getView()
-                                .getHeight()
-                        - bottomControlsHeight
-                        - 50f;
+        final CallbackHelper contentMovedCallback = new CallbackHelper();
+        RectF visibleViewport = getVisibleViewportScreenBounds(activity);
+        float margin = Math.min(50f, visibleViewport.height() * 0.1f);
+        float safeTopY = visibleViewport.top + margin;
+        float safeBottomY = visibleViewport.bottom - margin;
+        Assert.assertTrue(
+                "No scrollable content area between top and bottom controls",
+                safeBottomY > safeTopY);
+        float dragX = visibleViewport.centerX();
 
-        for (int i = 0; i < 10; i++) {
-            float dragEndY = dragStartY - browserControlsStateProvider.getTopControlsHeight();
+        float[] offsetsAndDelta =
+                ThreadUtils.runOnUiThreadBlocking(
+                        () -> {
+                            int controlsDelta =
+                                    Math.max(
+                                            browserControlsStateProvider.getTopControlsHeight(),
+                                            browserControlsStateProvider.getBottomControlsHeight());
+                            return new float[] {
+                                controlsDelta,
+                                browserControlsStateProvider.getTopVisibleContentOffset(),
+                                browserControlsStateProvider.getBottomControlOffset()
+                            };
+                        });
+        float controlsDelta = offsetsAndDelta[0];
+        float initialTopVisibleContentOffset = offsetsAndDelta[1];
+        float initialBottomOffset = offsetsAndDelta[2];
+        float probeDelta = Math.min(safeBottomY - safeTopY, controlsDelta * 1.5f);
 
-            // Avoid fling so that the next drag has the chance to start with a non-moving content.
-            TouchCommon.performWallClockDrag(
-                    activity,
-                    dragX,
-                    dragX,
-                    dragStartY,
-                    dragEndY,
-                    DRAG_DURATION_MS,
-                    DRAG_DISPATCH_INTERVAL_MS,
-                    /* preventFling= */ true);
+        BrowserControlsStateProvider.Observer observer =
+                new BrowserControlsStateProvider.Observer() {
+                    @Override
+                    public void onControlsOffsetChanged(
+                            int topOffset,
+                            int topControlsMinHeightOffset,
+                            boolean topControlsMinHeightChanged,
+                            int bottomOffset,
+                            int bottomControlsMinHeightOffset,
+                            boolean bottomControlsMinHeightChanged,
+                            boolean requestNewFrame,
+                            boolean isVisibilityForced) {
+                        if (browserControlsStateProvider.getTopVisibleContentOffset()
+                                        != initialTopVisibleContentOffset
+                                || browserControlsStateProvider.getBottomControlOffset()
+                                        != initialBottomOffset) {
+                            contentMovedCallback.notifyCalled();
+                        }
+                    }
+                };
+        ThreadUtils.runOnUiThreadBlocking(() -> browserControlsStateProvider.addObserver(observer));
 
-            try {
-                contentMovedCallback.waitForCallback(0, 1, 500, TimeUnit.MILLISECONDS);
-                scrollBrowserControls(activity, false);
-                if (showControls) {
-                    scrollBrowserControls(activity, true);
+        float dragStartY = safeBottomY;
+        float dragEndY = safeBottomY - probeDelta;
+        try {
+            for (int i = 0; i < 10; i++) {
+                // Avoid fling so that the next drag has the chance to start with non-moving
+                // content.
+                TouchCommon.performWallClockDrag(
+                        activity,
+                        dragX,
+                        dragX,
+                        dragStartY,
+                        dragEndY,
+                        DRAG_DURATION_MS,
+                        DRAG_DISPATCH_INTERVAL_MS,
+                        /* preventFling= */ true);
+
+                try {
+                    contentMovedCallback.waitForCallback(0, 1, 500, TimeUnit.MILLISECONDS);
+                    scrollBrowserControls(activity, false);
+                    if (showControls) {
+                        scrollBrowserControls(activity, true);
+                    }
+                    return;
+                } catch (TimeoutException e) {
+                    // Renderer may not have processed BrowserControlsState.BOTH yet.
                 }
-                return;
-            } catch (TimeoutException e) {
-                // Ignore and retry
             }
+        } finally {
+            ThreadUtils.runOnUiThreadBlocking(
+                    () -> browserControlsStateProvider.removeObserver(observer));
         }
 
         Assert.fail("Visible content never moved as expected.");
