@@ -9,36 +9,6 @@
  * #include=cr-nav-menu-item-style-lit
  * #css_wrapper_metadata_end */
 
-:host-context(html:not([webui-refresh-2026])) {
-  .cr-nav-menu-item {
-    display: flex;
-    padding-bottom: 14px;
-    padding-inline-end: 16px;
-    padding-inline-start: 24px;
-    padding-top: 14px;
-  }
-
-  /* Light Mode - Soft pastel background, colored text */
-  .cr-nav-menu-item[selected] {
-    background-color: var(--color-sys-primary-container);
-    color: var(--color-sys-primary);
-    --iron-icon-fill-color: var(--color-sys-primary);
-  }
-
-  /* Dark Mode - Light pastel background, dark text */
-  @media (prefers-color-scheme: dark) {
-    .cr-nav-menu-item[selected] {
-      background-color: var(--color-sys-primary);
-      color: var(--color-sys-on-primary);
-      --iron-icon-fill-color: var(--color-sys-on-primary);
-    }
-  }
-
-  .cr-nav-menu-item:not([selected]):hover {
-    background-color: var(--color-sys-state-hover-on-subtle);
-  }
-}
-
 .separator {
   border-top: 1px solid var(--cr-separator-color);
   margin-bottom: 16px;
@@ -54,24 +24,10 @@
 }
 
 .branding {
-  /* Hardcoded color for branding */
-  color: #0957D0;
-  font-weight: 500;
+  color: var(--color-sys-primary);
   font-size: 12px;
+  font-weight: 500;
   letter-spacing: -0.2px;
-}
-
-/* Dark mode */
-@media (prefers-color-scheme: dark) {
-  .branding {
-    color: #A8C7FA;
-  }
-}
-
-:host-context([webui-refresh-2026]) {
-  .branding {
-    color: var(--color-sys-primary);
-  }
 }
 
 /* HCM */

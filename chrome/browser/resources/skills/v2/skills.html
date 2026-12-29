@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html dir="$i18n{textdirection}" lang="$i18n{language}" $i18n{webuiRefresh2026}>
+<html dir="$i18n{textdirection}" lang="$i18n{language}">
 <head>
   <meta charset="utf-8">
   <meta name="color-scheme" content="light dark">
@@ -35,19 +35,7 @@
       display: none;
     }
 
-    @media (prefers-color-scheme: dark) {
-      html {
-        background: var(--md-background-color);
-      }
-    }
-
-    html:not([webui-refresh-2026]) {
-      body {
-        background-color: var(--color-sys-base);
-      }
-    }
-
-    html[webui-refresh-2026] {
+    html {
       background: var(--color-webui-page-background);
     }
   </style>

@@ -21,7 +21,6 @@
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/signin/identity_manager_factory.h"
 #include "chrome/browser/skills/skills_service_factory.h"
-#include "chrome/browser/ui/ui_features.h"
 #include "chrome/browser/ui/webui/sanitized_image/sanitized_image_source.h"
 #include "chrome/browser/ui/webui/skills/skills_dialog_handler.h"
 #include "chrome/browser/ui/webui/skills/skills_page_handler.h"
@@ -170,9 +169,6 @@ SkillsUI::SkillsUI(content::WebUI* web_ui)
                                 IDR_SKILLS_SKILLS_HTML);
     AddSkillsV1Resources(source, profile);
   }
-  source->AddString("webuiRefresh2026", features::IsWebuiRefresh2026Enabled()
-                                            ? "webui-refresh-2026"
-                                            : "");
   source->AddBoolean(
       "isSkillsWebViewV2Enabled",
       base::FeatureList::IsEnabled(features::kSkillsWebViewV2Enabled));

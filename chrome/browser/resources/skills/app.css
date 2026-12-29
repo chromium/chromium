@@ -21,10 +21,6 @@
   --cr-toolbar-search-field-prompt-color: var(--color-sys-on-surface-subtle);
 }
 
-:host-context(html:not([webui-refresh-2026])) {
-  --cr-toolbar-search-field-background: var(--color-sys-surface4);
-}
-
 #content {
   display: flex;
   flex: 1;
