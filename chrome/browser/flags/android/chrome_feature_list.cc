@@ -680,6 +680,8 @@ const base::FeatureParam<bool>* const kBooleanParamsExposedToJava[] = {
     &kAndroidDeviceSignalsDisclaimerClearConsent,
     &kAndroidThemeResourceProviderForceLight,
     &kCCTGoogleBottomBarVariantLayoutsGoogleDseCheckEnabled,
+    &kDisablePartnerHomepageAndroidApplyToAllCountries,
+    &kDisablePartnerHomepageAndroidForZeroTabs,
     &kEnableAndroidSidePanelDisableAnimations,
     &kFREStringChangesPersonalized,
     &kFREStringChangesSafety,
@@ -709,6 +711,7 @@ const base::FeatureParam<int>* const kIntParamsExposedToJava[] = {
     &kCCTResetTimeoutMinutesOverride,
     &kClampAutomotiveScalingMaxScalingPercentage,
     &kClankStartupLatencyInjectionAmountMs,
+    &kGestureUserEducationPageDelay,
     &kNotificationTrampolineImmediateJobDurationMs,
     &kNotificationTrampolineLongJobDurationMs,
     &kNotificationTrampolineNormalJobDurationMs,
@@ -1182,6 +1185,20 @@ BASE_FEATURE_PARAM(bool,
                    &kCCTGoogleBottomBarVariantLayouts,
                    "google_bottom_bar_variant_is_google_default_search_engine_check_enabled",
                    false);
+// Whether to disable the partner homepage in all countries, instead of only
+// in the US.
+BASE_FEATURE_PARAM(bool,
+                   kDisablePartnerHomepageAndroidApplyToAllCountries,
+                   &kDisablePartnerHomepageAndroid,
+                   "apply_to_all_countries",
+                   false);
+// Whether to also disable the partner homepage when deciding what to do when
+// there are no tabs left.
+BASE_FEATURE_PARAM(bool,
+                   kDisablePartnerHomepageAndroidForZeroTabs,
+                   &kDisablePartnerHomepageAndroid,
+                   "disable_partner_homepage_android_for_zero_tabs",
+                   true);
 // Whether to disable the animations of the side panel.
 BASE_FEATURE_PARAM(bool,
                    kEnableAndroidSidePanelDisableAnimations,
@@ -1289,6 +1306,13 @@ BASE_FEATURE_PARAM(int,
                    &kClankStartupLatencyInjection,
                    "latency_injection_amount_millis",
                    0);
+// The delay in milliseconds after a page finishes loading before showing the
+// in-product help for the back gesture.
+BASE_FEATURE_PARAM(int,
+                   kGestureUserEducationPageDelay,
+                   &kGestureUserEducationBackSwipe,
+                   "gesture-user-education-page-delay",
+                   4000);
 BASE_FEATURE_PARAM(int,
                    kNotificationTrampolineImmediateJobDurationMs,
                    &kNotificationTrampoline,

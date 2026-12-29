@@ -401,6 +401,7 @@ BASE_DECLARE_FEATURE(kXplatSyncedSetupThemes);
 BASE_DECLARE_FEATURE_PARAM(bool, kAndroidAppRatingPromptBypassChecks);
 BASE_DECLARE_FEATURE_PARAM(bool, kAndroidDeviceSignalsDisclaimerClearConsent);
 BASE_DECLARE_FEATURE_PARAM(bool, kAndroidThemeResourceProviderForceLight);
+BASE_DECLARE_FEATURE_PARAM(bool, kDisablePartnerHomepageAndroidForZeroTabs);
 BASE_DECLARE_FEATURE_PARAM(bool, kEnableAndroidSidePanelDisableAnimations);
 BASE_DECLARE_FEATURE_PARAM(bool, kFREStringChangesPersonalized);
 BASE_DECLARE_FEATURE_PARAM(bool, kFREStringChangesSafety);
@@ -422,12 +423,15 @@ BASE_DECLARE_FEATURE_PARAM(
 BASE_DECLARE_FEATURE_PARAM(
     bool,
     kCCTGoogleBottomBarVariantLayoutsGoogleDseCheckEnabled);
+BASE_DECLARE_FEATURE_PARAM(bool,
+                           kDisablePartnerHomepageAndroidApplyToAllCountries);
 BASE_DECLARE_FEATURE_PARAM(int, kCCTGoogleBottomBarNoVariantHeightDp);
 BASE_DECLARE_FEATURE_PARAM(int, kCCTGoogleBottomBarVariantLayoutsVariantLayout);
 BASE_DECLARE_FEATURE_PARAM(int, kCCTResetMinimumTimeoutMinutesAllowed);
 BASE_DECLARE_FEATURE_PARAM(int, kCCTResetTimeoutMinutesOverride);
 BASE_DECLARE_FEATURE_PARAM(int, kClampAutomotiveScalingMaxScalingPercentage);
 BASE_DECLARE_FEATURE_PARAM(int, kClankStartupLatencyInjectionAmountMs);
+BASE_DECLARE_FEATURE_PARAM(int, kGestureUserEducationPageDelay);
 BASE_DECLARE_FEATURE_PARAM(int, kNotificationTrampolineImmediateJobDurationMs);
 BASE_DECLARE_FEATURE_PARAM(int, kNotificationTrampolineLongJobDurationMs);
 BASE_DECLARE_FEATURE_PARAM(int, kNotificationTrampolineNormalJobDurationMs);
@@ -502,11 +506,6 @@ inline constexpr base::FeatureParam<bool> kCCTNavigationalPrefetchHoldback(
     &kCCTNavigationalPrefetch,
     "holdback",
     false);
-
-inline constexpr base::FeatureParam<int> kGestureUserEducationPageDelay(
-    &kGestureUserEducationBackSwipe,
-    "gesture-user-education-page-delay",
-    /*default_value=*/4000);
 
 // The initial fallback delay in seconds for TabContextCaptureRequest before
 // triggering page context capture if page load events do not arrive.

@@ -46,7 +46,7 @@ import org.chromium.build.annotations.Nullable;
 import org.chromium.build.annotations.RequiresNonNull;
 import org.chromium.chrome.browser.back_press.BackPressManager;
 import org.chromium.chrome.browser.feature_engagement.TrackerFactory;
-import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.flags.ChromeFeatures;
 import org.chromium.chrome.browser.omnibox.FulfillmentMode;
 import org.chromium.chrome.browser.omnibox.FuseboxSessionState;
 import org.chromium.chrome.browser.omnibox.R;
@@ -1603,7 +1603,7 @@ class FuseboxMediator implements BackPressHandler {
         beginPickerInteraction(FuseboxAttachmentButtonType.FILES);
 
         String mimeType =
-                ChromeFeatureList.sLensSendRawFileMediaTypes.isEnabled()
+                ChromeFeatures.LensSendRawFileMediaTypes.isEnabled()
                         ? MimeTypeUtils.ALL_FILE_TYPES_MIME_TYPE
                         : MimeTypeUtils.PDF_MIME_TYPE;
         var i =

@@ -565,7 +565,7 @@ public class ToolbarProgressBar extends ClipDrawableProgressBar
             if (shouldAnimateCompositedLayer()
                     && visibility == VISIBLE
                     && !mAnimatingView.isRunning()
-                    && ChromeFeatureList.sAndroidApb144Patch8.isEnabled()) {
+                    && ChromeFeatures.Apb144Patch8.isEnabled()) {
                 shouldUpdateAnimatingView = false;
             }
 

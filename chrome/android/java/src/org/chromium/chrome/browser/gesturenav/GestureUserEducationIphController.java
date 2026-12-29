@@ -30,7 +30,7 @@ import org.chromium.chrome.browser.ActivityTabProvider;
 import org.chromium.chrome.browser.ActivityTabProvider.ActivityTabTabObserver;
 import org.chromium.chrome.browser.back_press.BackPressManager;
 import org.chromium.chrome.browser.feature_engagement.TrackerFactory;
-import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.flags.ChromeFeatures;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.components.browser_ui.widget.gesture.BackPressHandler;
@@ -119,7 +119,7 @@ public class GestureUserEducationIphController {
                         PostTask.postDelayedTask(
                                 TaskTraits.UI_DEFAULT,
                                 mMaybeShowIphCancelableRunnable,
-                                ChromeFeatureList.sGestureUserEducationPageDelay.getValue());
+                                ChromeFeatures.GestureUserEducationPageDelay.getValue());
                     }
 
                     @Override

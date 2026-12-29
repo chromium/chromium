@@ -7,6 +7,7 @@ package org.chromium.chrome.browser.compositor;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.flags.ChromeFeatures;
 import org.chromium.ui.mojom.VirtualKeyboardMode;
 
 /**
@@ -88,7 +89,7 @@ final class VirtualKeyboardState {
 
             @Override
             public int clamp(int webContentsHeight, KeyboardStateProvider keyboardStateProvider) {
-                if (!ChromeFeatureList.sVirtualKeyboardTransientInnerHeightFix.isEnabled()) {
+                if (!ChromeFeatures.VirtualKeyboardTransientInnerHeightFix.isEnabled()) {
                     return webContentsHeight;
                 }
 

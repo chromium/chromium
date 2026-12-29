@@ -25,7 +25,7 @@ import org.chromium.base.task.TaskTraits;
 import org.chromium.base.version_info.VersionInfo;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
-import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.flags.ChromeFeatures;
 import org.chromium.chrome.browser.flags.ChromeSwitches;
 import org.chromium.chrome.browser.lifecycle.ActivityLifecycleDispatcher;
 import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
@@ -139,10 +139,9 @@ public class PartnerBrowserCustomizations {
      * enabled.
      */
     public static boolean isPartnerHomepageDisabled(ProfileToken profileToken) {
-        return ChromeFeatureList.sDisablePartnerHomepageAndroid.isEnabled()
+        return ChromeFeatures.DisablePartnerHomepageAndroid.isEnabled()
                 && isCountryImpacted(
-                        ChromeFeatureList.sDisablePartnerHomepageAndroidApplyToAllCountries
-                                .getValue())
+                        ChromeFeatures.DisablePartnerHomepageAndroidApplyToAllCountries.getValue())
                 && !BottomBarConfigUtils.isBottomBarEnabled(
                         ContextUtils.getApplicationContext(), profileToken);
     }
@@ -174,7 +173,7 @@ public class PartnerBrowserCustomizations {
         // Pretend this capability is not available if the partner homepage is disabled for zero
         // tabs.
         if (isPartnerHomepageDisabled(profileToken)
-                && ChromeFeatureList.sDisablePartnerHomepageAndroidForZeroTabs.getValue()) {
+                && ChromeFeatures.DisablePartnerHomepageAndroidForZeroTabs.getValue()) {
             return false;
         }
         GURL homepageUrl = getHomePageUrl();

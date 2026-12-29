@@ -16,6 +16,7 @@ import androidx.core.view.WindowInsetsCompat;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.flags.ChromeFeatures;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.content_public.browser.WebContents;
 import org.chromium.ui.KeyboardVisibilityDelegate;
@@ -283,7 +284,7 @@ final class CompositorVirtualKeyboardHandler {
     }
 
     private static boolean isLiveHeightOnceSettledEnabled() {
-        return ChromeFeatureList.sVirtualKeyboardTransientInnerHeightFix.isEnabled()
+        return ChromeFeatures.VirtualKeyboardTransientInnerHeightFix.isEnabled()
                 && ChromeFeatureList.sVirtualKeyboardLiveHeightOnceSettled.isEnabled();
     }
 
@@ -399,7 +400,7 @@ final class CompositorVirtualKeyboardHandler {
         int getEffectiveHeightInset(@Nullable ViewportInsets viewportInsets) {
             if (viewportInsets == null) return 0;
 
-            if (!ChromeFeatureList.sVirtualKeyboardTransientInnerHeightFix.isEnabled()) {
+            if (!ChromeFeatures.VirtualKeyboardTransientInnerHeightFix.isEnabled()) {
                 return viewportInsets.webContentsHeightInset;
             }
 
@@ -434,7 +435,7 @@ final class CompositorVirtualKeyboardHandler {
                 ViewportInsets viewportInsets,
                 @VirtualKeyboardMode.EnumType int virtualKeyboardMode) {
             int newHeightInset = viewportInsets.webContentsHeightInset;
-            if (!ChromeFeatureList.sVirtualKeyboardTransientInnerHeightFix.isEnabled()
+            if (!ChromeFeatures.VirtualKeyboardTransientInnerHeightFix.isEnabled()
                     || !VirtualKeyboardState.isOutsetWebContentsMode(virtualKeyboardMode)) {
                 mAppliedHeightInset = newHeightInset;
                 mDeferredHeightInset = null;
@@ -472,7 +473,7 @@ final class CompositorVirtualKeyboardHandler {
          * call. See {@link #promoteDeferredInset()}.
          */
         void updateLastViewportHeightForWebContentsSizing(@Px int viewportHeight) {
-            if (ChromeFeatureList.sVirtualKeyboardTransientInnerHeightFix.isEnabled()
+            if (ChromeFeatures.VirtualKeyboardTransientInnerHeightFix.isEnabled()
                     && mDeferredHeightInset != null
                     && mLastViewportHeightForWebContentsSizing != null
                     && viewportHeight != mLastViewportHeightForWebContentsSizing) {

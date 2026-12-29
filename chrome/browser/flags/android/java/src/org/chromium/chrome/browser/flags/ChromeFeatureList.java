@@ -954,8 +954,6 @@ public abstract class ChromeFeatureList {
                     ANDROID_ADAPTIVE_UI_TRANSITIONS,
                     /* defaultValue= */ false,
                     /* defaultValueInTests= */ true);
-    public static final CachedFlag sAndroidApb144Patch7 = newCachedFlag(APB144_PATCH7, true);
-    public static final CachedFlag sAndroidApb144Patch8 = newCachedFlag(APB144_PATCH8, true);
     public static final CachedFlag sAndroidAutoProjected =
             newCachedFlag(ANDROID_AUTO_PROJECTED, false);
     public static final CachedFlag sAndroidBottomBar =
@@ -1005,8 +1003,6 @@ public abstract class ChromeFeatureList {
                     ANDROID_VERTICAL_TABS,
                     /* defaultValue= */ BuildConfig.IS_DESKTOP_ANDROID,
                     /* defaultValueInTests= */ true);
-    public static final CachedFlag sAndroidXrImmersivePlayer =
-            newCachedFlag(ANDROID_XR_IMMERSIVE_PLAYER, false);
     public static final CachedFlag sArchivedTabsTeardown =
             newCachedFlag(ARCHIVED_TABS_TEARDOWN, /* defaultValue= */ false);
     public static final CachedFlag sAsyncFirstFrameDrawn =
@@ -1086,7 +1082,6 @@ public abstract class ChromeFeatureList {
             newCachedFlag(COMMAND_LINE_ON_NON_ROOTED, false);
     public static final CachedFlag sContextualPanelCloseButton =
             newCachedFlag(CONTEXTUAL_PANEL_CLOSE_BUTTON, true);
-    public static final CachedFlag sContextualTasks = newCachedFlag(CONTEXTUAL_TASKS, false);
     public static final CachedFlag sContextualTasksSidePanel =
             newCachedFlag(CONTEXTUAL_TASKS_SIDE_PANEL, false);
     public static final CachedFlag sDeferArchivedTabModelCreation =
@@ -1106,8 +1101,6 @@ public abstract class ChromeFeatureList {
             newCachedFlag(DESKTOP_ANDROID_WEB_APP_HEADER_APP_NAME, true);
     public static final CachedFlag sDestroyOrphanedReparentingTabs =
             newCachedFlag(DESTROY_ORPHANED_REPARENTING_TABS, /* defaultValue= */ true);
-    public static final CachedFlag sDisablePartnerHomepageAndroid =
-            newCachedFlag(DISABLE_PARTNER_HOMEPAGE_ANDROID, /* defaultValue= */ true);
     public static final CachedFlag sEdgeToEdgeAutomotive =
             newCachedFlag(EDGE_TO_EDGE_AUTOMOTIVE, /* defaultValue= */ true);
     public static final CachedFlag sEdgeToEdgeCustomTabs =
@@ -1125,8 +1118,6 @@ public abstract class ChromeFeatureList {
             newCachedFlag(EDGE_TO_EDGE_TOP_PAGE_COLOR_SAMPLING, /* defaultValue= */ false);
     public static final CachedFlag sEdgeToEdgeUseBackupNavbarInsets =
             newCachedFlag(EDGE_TO_EDGE_USE_BACKUP_NAVBAR_INSETS, true);
-    public static final CachedFlag sEnableAndroidSidePanelLogs =
-            newCachedFlag(ENABLE_ANDROID_SIDE_PANEL_LOGS, false);
     public static final CachedFlag sEnableAndroidSidePanelManualResizing =
             newCachedFlag(ENABLE_ANDROID_SIDE_PANEL_MANUAL_RESIZING, true);
     public static final CachedFlag sEnableAndroidSplitView =
@@ -1143,11 +1134,6 @@ public abstract class ChromeFeatureList {
                     /* defaultValueInTests= */ true);
     public static final CachedFlag sFixToolbarHairlineRegression =
             newCachedFlag(FIX_TOOLBAR_HAIRLINE_REGRESSION, /* defaultValue= */ true);
-    public static final CachedFlag sGestureUserEducationBackSwipe =
-            newCachedFlag(
-                    GESTURE_USER_EDUCATION_BACK_SWIPE,
-                    /* defaultValue= */ false,
-                    /* defaultValueInTests= */ true);
     public static final CachedFlag sGlicAndroidTablet = newCachedFlag(GLIC_ANDROID_TABLET, false);
     public static final CachedFlag sGlicBackgroundActuation =
             newCachedFlag(GLIC_BACKGROUND_ACTUATION, true);
@@ -1166,11 +1152,6 @@ public abstract class ChromeFeatureList {
     public static final CachedFlag sLensBypassCompressionForC2pa =
             newCachedFlag(
                     LENS_BYPASS_COMPRESSION_FOR_C2PA,
-                    /* defaultValue= */ true,
-                    /* defaultValueInTests= */ true);
-    public static final CachedFlag sLensSendRawFileMediaTypes =
-            newCachedFlag(
-                    LENS_SEND_RAW_FILE_MEDIA_TYPES,
                     /* defaultValue= */ true,
                     /* defaultValueInTests= */ true);
     public static final CachedFlag sMatchSideNavbarToBrowserControls =
@@ -1254,8 +1235,6 @@ public abstract class ChromeFeatureList {
                     /* defaultValue= */ false,
                     /* defaultValueInTests= */ false);
     public static final CachedFlag sTtc = newCachedFlag(TTC, false);
-    public static final CachedFlag sUseAppTaskForCustomTabActivation =
-            newCachedFlag(USE_APP_TASK_FOR_CUSTOM_TAB_ACTIVATION, /* defaultValue= */ true);
     public static final CachedFlag sUseWebUiBookmarksAndroid =
             newCachedFlag(USE_WEB_UI_BOOKMARKS_ANDROID, /* defaultValue= */ false);
     public static final CachedFlag sUseWebUiNtp3PDSE =
@@ -1267,8 +1246,6 @@ public abstract class ChromeFeatureList {
             newCachedFlag(USE_WEB_UI_NTP_ANDROID, BuildConfig.IS_DESKTOP_ANDROID);
     public static final CachedFlag sVirtualKeyboardLiveHeightOnceSettled =
             newCachedFlag(VIRTUAL_KEYBOARD_LIVE_HEIGHT_ONCE_SETTLED, false);
-    public static final CachedFlag sVirtualKeyboardTransientInnerHeightFix =
-            newCachedFlag(VIRTUAL_KEYBOARD_TRANSIENT_INNER_HEIGHT_FIX, true);
     public static final CachedFlag sWebAppShortEdgesCutoutMode =
             newCachedFlag(
                     WEB_APP_SHORT_EDGES_CUTOUT_MODE,
@@ -1283,8 +1260,6 @@ public abstract class ChromeFeatureList {
                     sAiOverlayDialog,
                     sAllocInstanceIdIncreasedDefaultRange,
                     sAndroidAdaptiveUiTransitions,
-                    sAndroidApb144Patch7,
-                    sAndroidApb144Patch8,
                     sAndroidAutoProjected,
                     sAndroidBottomBar,
                     sAndroidDesktopWebUiDownloads,
@@ -1302,7 +1277,6 @@ public abstract class ChromeFeatureList {
                     sAndroidTabstripStartupCaptureBugFix,
                     sAndroidToolbarCaptureOnDesktop,
                     sAndroidVerticalTabs,
-                    sAndroidXrImmersivePlayer,
                     sArchivedTabsTeardown,
                     sAsyncFirstFrameDrawn,
                     sAsyncNotificationManager,
@@ -1332,7 +1306,6 @@ public abstract class ChromeFeatureList {
                     sClearIntentWhenRecreated,
                     sCommandLineOnNonRooted,
                     sContextualPanelCloseButton,
-                    sContextualTasks,
                     sContextualTasksSidePanel,
                     sDeferArchivedTabModelCreation,
                     sDensityChangeRecreationRaceFix,
@@ -1341,7 +1314,6 @@ public abstract class ChromeFeatureList {
                     sDesktopAndroidTWADisclosuresHelpLink,
                     sDesktopAndroidWebAppHeaderAppName,
                     sDestroyOrphanedReparentingTabs,
-                    sDisablePartnerHomepageAndroid,
                     sEdgeToEdgeAutomotive,
                     sEdgeToEdgeCustomTabs,
                     sEdgeToEdgeEverywhereFullRollout,
@@ -1349,13 +1321,11 @@ public abstract class ChromeFeatureList {
                     sEdgeToEdgeTopInset,
                     sEdgeToEdgeTopPageColorSampling,
                     sEdgeToEdgeUseBackupNavbarInsets,
-                    sEnableAndroidSidePanelLogs,
                     sEnableAndroidSidePanelManualResizing,
                     sEnableAndroidSplitView,
                     sEnableXAxisActivityTransition,
                     sEnforceIncognitoIsolation,
                     sFixToolbarHairlineRegression,
-                    sGestureUserEducationBackSwipe,
                     sGlicAndroidTablet,
                     sGlicBackgroundActuation,
                     sGlicBackgroundActuationTabGroupSync,
@@ -1363,7 +1333,6 @@ public abstract class ChromeFeatureList {
                     sHomeButtonRemoval,
                     sInAppUpdateFlow,
                     sLensBypassCompressionForC2pa,
-                    sLensSendRawFileMediaTypes,
                     sMatchSideNavbarToBrowserControls,
                     sMigrateManagementToWebUIOnMobile,
                     sOffloadStartupSettingsObservers,
@@ -1389,12 +1358,10 @@ public abstract class ChromeFeatureList {
                     sToolbarCaptureFixForSPAs,
                     sToolbarProgressBarRefactor,
                     sTtc,
-                    sUseAppTaskForCustomTabActivation,
                     sUseWebUiBookmarksAndroid,
                     sUseWebUiNtp3PDSE,
                     sUseWebUiNtpAndroid,
                     sVirtualKeyboardLiveHeightOnceSettled,
-                    sVirtualKeyboardTransientInnerHeightFix,
                     sWebAppShortEdgesCutoutMode
                     // keep-sorted end
                     );
@@ -1775,17 +1742,6 @@ public abstract class ChromeFeatureList {
                             "manufacturer_exclude_list",
                             "xiaomi");
 
-    public static final BooleanCachedFeatureParam
-            sDisablePartnerHomepageAndroidApplyToAllCountries =
-                    newBooleanCachedFeatureParam(
-                            DISABLE_PARTNER_HOMEPAGE_ANDROID, "apply_to_all_countries", false);
-
-    public static final BooleanCachedFeatureParam sDisablePartnerHomepageAndroidForZeroTabs =
-            newBooleanCachedFeatureParam(
-                    DISABLE_PARTNER_HOMEPAGE_ANDROID,
-                    "disable_partner_homepage_android_for_zero_tabs",
-                    /* defaultValue= */ true);
-
     /**
      * Arm selector for {@link #CLANK_OMNIBOX_MINIMIZATION}: "hide_on_same_origin_nav" or
      * "minimize_omnibox".
@@ -1854,10 +1810,6 @@ public abstract class ChromeFeatureList {
     public static final BooleanCachedFeatureParam sEdgeToEdgeUseBackupNavbarInsetsUseGestures =
             newBooleanCachedFeatureParam(
                     EDGE_TO_EDGE_USE_BACKUP_NAVBAR_INSETS, "use_gesture_insets", false);
-
-    public static final IntCachedFeatureParam sGestureUserEducationPageDelay =
-            newIntCachedFeatureParam(
-                    GESTURE_USER_EDUCATION_BACK_SWIPE, "gesture-user-education-page-delay", 4000);
 
     public static final BooleanCachedFeatureParam sGlicBackgroundActuationRequireNotifications =
             newBooleanCachedFeatureParam(
@@ -1972,13 +1924,10 @@ public abstract class ChromeFeatureList {
                     sClankOmniboxMinimizationFallbackShowAfterMs,
                     sClankOmniboxMinimizationMiniToolbarHeightDp,
                     sClankOmniboxMinimizationSuppressPullToRefreshReveal,
-                    sDisablePartnerHomepageAndroidApplyToAllCountries,
-                    sDisablePartnerHomepageAndroidForZeroTabs,
                     sEdgeToEdgeTopInsetEnableTopEdgeToEdge,
                     sEdgeToEdgeUseBackupNavbarInsetsOemList,
                     sEdgeToEdgeUseBackupNavbarInsetsOemMinVersions,
                     sEdgeToEdgeUseBackupNavbarInsetsUseGestures,
-                    sGestureUserEducationPageDelay,
                     sGlicBackgroundActuationRequireNotifications,
                     sHomeButtonRemovalApplyToAllCountries,
                     sHomeButtonRemovalEverywhere,

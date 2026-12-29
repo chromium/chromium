@@ -2044,7 +2044,7 @@ public class TabbedRootUiCoordinator extends RootUiCoordinator {
                             profile,
                             mActivityTabProvider.asObservable(),
                             toolbarManager.getLocationBar().getContainerView());
-            if (ChromeFeatureList.sGestureUserEducationBackSwipe.isEnabled()
+            if (ChromeFeatures.GestureUserEducationBackSwipe.isEnabled()
                     && !DeviceInfo.isAutomotive()
                     && !DeviceFormFactor.isNonMultiDisplayContextOnTablet(mActivity)
                     && TrackerFactory.getTrackerForProfile(profile)

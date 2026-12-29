@@ -7,7 +7,7 @@ package org.chromium.chrome.browser.ui.side_panel;
 import org.chromium.base.Log;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
-import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.flags.ChromeFeatures;
 
 /** Utility class for Side Panel. */
 @NullMarked
@@ -22,7 +22,7 @@ public class SidePanelUtils {
      * @param args Optional arguments to include in the log, appended to the end of the log message.
      */
     public static void log(String tag, String message, @Nullable Object... args) {
-        if (!ChromeFeatureList.sEnableAndroidSidePanelLogs.isEnabled()) {
+        if (!ChromeFeatures.EnableAndroidSidePanelLogs.isEnabled()) {
             return;
         }
 

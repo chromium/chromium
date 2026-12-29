@@ -52,7 +52,7 @@ import org.chromium.chrome.browser.contextmenu.ChromeContextMenuPopulatorFactory
 import org.chromium.chrome.browser.ephemeraltab.EphemeralTabCoordinator;
 import org.chromium.chrome.browser.externalnav.ExternalNavigationDelegateImpl;
 import org.chromium.chrome.browser.flags.ActivityType;
-import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.flags.ChromeFeatures;
 import org.chromium.chrome.browser.fullscreen.BrowserControlsManager;
 import org.chromium.chrome.browser.fullscreen.FullscreenManager;
 import org.chromium.chrome.browser.init.ChromeActivityNativeDelegate;
@@ -340,7 +340,7 @@ public class CustomTabDelegateFactory implements TabDelegateFactory {
         protected void bringActivityToForeground() {
             assert mActivity != null;
 
-            if (ChromeFeatureList.sUseAppTaskForCustomTabActivation.isEnabled()) {
+            if (ChromeFeatures.UseAppTaskForCustomTabActivation.isEnabled()) {
                 if (tryBringingWebApkToForeground()) return;
                 if (tryBringingTwaToForeground()) return;
             }

@@ -24,6 +24,7 @@ import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.actor.ui.ActorUiTabController;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.flags.ChromeFeatures;
 import org.chromium.chrome.browser.homepage.settings.HomepageMetricsEnums.HomeButtonStatus;
 import org.chromium.chrome.browser.homepage.settings.HomepageMetricsEnums.HomepageLocationType;
 import org.chromium.chrome.browser.homepage.settings.HomepageSettings;
@@ -247,7 +248,7 @@ public class HomepageManager
 
     /**
      * {@link #getHomepageGurl(boolean)}, but may still return the partner homepage for zero tabs
-     * depending on {@link ChromeFeatureList#sDisablePartnerHomepageAndroidForZeroTabs}.
+     * depending on {@link ChromeFeatures.DisablePartnerHomepageAndroidForZeroTabs}.
      */
     public GURL getHomepageGurlForZeroTabs(boolean isIncognito) {
         return getHomepageGurlInternal(isIncognito, /* forZeroTabs= */ true);
@@ -281,8 +282,7 @@ public class HomepageManager
         // case, which is controlled by the `disable_partner_homepage_android_for_zero_tabs` param.
         if (PartnerBrowserCustomizations.isPartnerHomepageDisabled(mProfileToken)
                 && (!forZeroTabs
-                        || ChromeFeatureList.sDisablePartnerHomepageAndroidForZeroTabs
-                                .getValue())) {
+                        || ChromeFeatures.DisablePartnerHomepageAndroidForZeroTabs.getValue())) {
             return getNtpUrl(isIncognito);
         }
 
