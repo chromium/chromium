@@ -7,6 +7,7 @@
 #include <utility>
 
 #include "base/check.h"
+#include "base/memory/ptr_util.h"
 #include "base/memory/raw_ptr.h"
 #include "base/strings/string_util.h"
 #include "base/strings/string_util_win.h"
@@ -32,24 +33,39 @@ struct NativeMenuWin::ItemData {
   size_t model_index;
 };
 
-// Returns the NativeMenuWin for a particular HMENU.
-static NativeMenuWin* GetNativeMenuWinFromHMENU(HMENU hmenu) {
-  MENUINFO mi = {0};
-  mi.cbSize = sizeof(mi);
-  mi.fMask = MIM_MENUDATA | MIM_STYLE;
-  GetMenuInfo(hmenu, &mi);
-  return reinterpret_cast<NativeMenuWin*>(mi.dwMenuData);
-}
-
 ////////////////////////////////////////////////////////////////////////////////
 // NativeMenuWin, public:
 
 NativeMenuWin::NativeMenuWin(ui::MenuModel* model, HWND sysmenu_hwnd)
-    : model_(model->AsWeakPtr()), sysmenu_hwnd_(sysmenu_hwnd) {}
+    : model_(model->AsWeakPtr()),
+      sysmenu_hwnd_(sysmenu_hwnd),
+      is_submenu_(false) {
+  CHECK(sysmenu_hwnd_);
+}
+
+NativeMenuWin::NativeMenuWin(ui::MenuModel* model)
+    : model_(model->AsWeakPtr()), sysmenu_hwnd_(nullptr), is_submenu_(true) {}
 
 NativeMenuWin::~NativeMenuWin() {
+  if (menu_) {
+    // Destroying or resetting `menu_` destroys all attached Win32 submenus, so
+    // clear their handles before tearing down `items_`.
+    ClearAttachedSubmenuHandles();
+    if (!is_submenu_) {
+      if (IsWindow(sysmenu_hwnd_)) {
+        GetSystemMenu(sysmenu_hwnd_, TRUE);
+        // Immediately allocate a fresh modifiable copy of the system menu
+        // (matching HWNDMessageHandler::OnCreate()) so the next system menu
+        // trigger does not display the unmodified default menu before
+        // WM_INITMENUPOPUP rebuilds it.
+        GetSystemMenu(sysmenu_hwnd_, FALSE);
+      }
+    } else {
+      DestroyMenu(menu_);
+    }
+    menu_ = nullptr;
+  }
   items_.clear();
-  DestroyMenu(menu_);
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -58,6 +74,9 @@ NativeMenuWin::~NativeMenuWin() {
 void NativeMenuWin::Rebuild(MenuInsertionDelegateWin* delegate) {
   ResetNativeMenu();
   items_.clear();
+  if (!menu_ || !model_) {
+    return;
+  }
 
   first_item_index_ = delegate ? delegate->GetInsertionIndex(menu_) : size_t{0};
   for (size_t model_index = 0; model_index < model_->GetItemCount();
@@ -72,6 +91,9 @@ void NativeMenuWin::Rebuild(MenuInsertionDelegateWin* delegate) {
 }
 
 void NativeMenuWin::UpdateStates() {
+  if (!menu_ || !model_) {
+    return;
+  }
   // A depth-first walk of the menu items, updating states.
   size_t model_index = 0;
   for (const auto& item : items_) {
@@ -111,12 +133,11 @@ void NativeMenuWin::AddMenuItemAt(size_t menu_index, size_t model_index) {
   item_data->label = std::u16string();
   ui::MenuModel::ItemType type = model_->GetTypeAt(model_index);
   if (type == ui::MenuModel::TYPE_SUBMENU) {
-    item_data->submenu = std::make_unique<NativeMenuWin>(
-        model_->GetSubmenuModelAt(model_index), nullptr);
+    item_data->submenu = base::WrapUnique(
+        new NativeMenuWin(model_->GetSubmenuModelAt(model_index)));
     item_data->submenu->Rebuild(nullptr);
     mii.fMask |= MIIM_SUBMENU;
     mii.hSubMenu = item_data->submenu->menu_;
-    GetNativeMenuWinFromHMENU(mii.hSubMenu)->parent_ = this;
   } else {
     if (type == ui::MenuModel::TYPE_RADIO) {
       mii.fType |= MFT_RADIOCHECK;
@@ -130,7 +151,12 @@ void NativeMenuWin::AddMenuItemAt(size_t menu_index, size_t model_index) {
                 std::move(item_data));
   UpdateMenuItemInfoForString(&mii, model_index,
                               model_->GetLabelAt(model_index));
-  InsertMenuItem(menu_, menu_index, TRUE, &mii);
+  if (!InsertMenuItem(menu_, menu_index, TRUE, &mii) &&
+      items_[model_index]->submenu) {
+    // Win32 did not attach the submenu to `menu_`; destroy its HMENU now so
+    // ClearAttachedSubmenuHandles() won't leak it on parent teardown.
+    items_[model_index]->submenu.reset();
+  }
 }
 
 void NativeMenuWin::AddSeparatorItemAt(size_t menu_index, size_t model_index) {
@@ -208,25 +234,32 @@ void NativeMenuWin::UpdateMenuItemInfoForString(MENUITEMINFO* mii,
 }
 
 void NativeMenuWin::ResetNativeMenu() {
-  if (IsWindow(sysmenu_hwnd_)) {
+  if (!is_submenu_) {
     if (menu_) {
-      GetSystemMenu(sysmenu_hwnd_, TRUE);
+      ClearAttachedSubmenuHandles();
+      if (IsWindow(sysmenu_hwnd_)) {
+        GetSystemMenu(sysmenu_hwnd_, TRUE);
+      }
     }
-    menu_ = GetSystemMenu(sysmenu_hwnd_, FALSE);
+    menu_ =
+        IsWindow(sysmenu_hwnd_) ? GetSystemMenu(sysmenu_hwnd_, FALSE) : nullptr;
   } else {
     if (menu_) {
+      ClearAttachedSubmenuHandles();
       DestroyMenu(menu_);
     }
+    // Submenus of a native system menu intentionally omit MNS_NOTIFYBYPOS so
+    // Windows dispatches WM_SYSCOMMAND instead of WM_MENUCOMMAND.
     menu_ = CreatePopupMenu();
-    // Rather than relying on the return value of TrackPopupMenuEx, which is
-    // always a command identifier, instead we tell the menu to notify us via
-    // our host window and the WM_MENUCOMMAND message.
-    MENUINFO mi = {0};
-    mi.cbSize = sizeof(mi);
-    mi.fMask = MIM_STYLE | MIM_MENUDATA;
-    mi.dwStyle = MNS_NOTIFYBYPOS;
-    mi.dwMenuData = reinterpret_cast<ULONG_PTR>(this);
-    SetMenuInfo(menu_, &mi);
+  }
+}
+
+void NativeMenuWin::ClearAttachedSubmenuHandles() {
+  for (const auto& item : items_) {
+    if (item && item->submenu) {
+      item->submenu->ClearAttachedSubmenuHandles();
+      item->submenu->menu_ = nullptr;
+    }
   }
 }
 

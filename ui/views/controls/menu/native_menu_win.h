@@ -9,7 +9,6 @@
 #include <string>
 #include <vector>
 
-#include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
 #include "ui/gfx/native_ui_types.h"
 #include "ui/views/views_export.h"
@@ -25,9 +24,9 @@ class MenuInsertionDelegateWin;
 // A wrapper around a native Windows menu.
 class VIEWS_EXPORT NativeMenuWin {
  public:
-  // Construct a NativeMenuWin, with a model and delegate. If |sysmenu_hwnd|
-  // is non-null, the NativeMenuWin wraps the system menu for that window.
-  // The caller owns the model and the delegate.
+  // Construct a NativeMenuWin wrapping the native system menu for
+  // `sysmenu_hwnd` (which must be non-null). `model` must be non-null; it is
+  // owned by the caller and retained via WeakPtr.
   NativeMenuWin(ui::MenuModel* model, HWND sysmenu_hwnd);
 
   NativeMenuWin(const NativeMenuWin&) = delete;
@@ -39,6 +38,11 @@ class VIEWS_EXPORT NativeMenuWin {
   void UpdateStates();
 
  private:
+  friend class NativeMenuWinTest;
+
+  // Private constructor for child submenus attached to a system menu. `model`
+  // must be non-null; it is owned by the caller and retained via WeakPtr.
+  explicit NativeMenuWin(ui::MenuModel* model);
   // IMPORTANT: Note about indices.
   //            Functions in this class deal in two index spaces:
   //            1. menu_index - the index of an item within the actual Windows
@@ -81,6 +85,10 @@ class VIEWS_EXPORT NativeMenuWin {
   // creating a new empty one.
   void ResetNativeMenu();
 
+  // Clears `menu_` on all descendant submenus before destroying or resetting
+  // `menu_`, since Win32 destroys attached submenus with their parent menu.
+  void ClearAttachedSubmenuHandles();
+
   // Our attached model and delegate.
   base::WeakPtr<ui::MenuModel> model_;
 
@@ -91,15 +99,16 @@ class VIEWS_EXPORT NativeMenuWin {
   struct ItemData;
   std::vector<std::unique_ptr<ItemData>> items_;
 
-  // The HWND this menu is the system menu for, or null if the menu is not a
-  // system menu.
+  // The HWND this menu is the system menu for, or null when `is_submenu_` is
+  // true.
   HWND sysmenu_hwnd_;
+
+  // True when this instance represents a child submenu rather than the root
+  // window's native system menu.
+  const bool is_submenu_;
 
   // The index of the first item in the model in the menu.
   size_t first_item_index_ = 0;
-
-  // If we're a submenu, this is our parent.
-  raw_ptr<NativeMenuWin> parent_ = nullptr;
 };
 
 }  // namespace views
