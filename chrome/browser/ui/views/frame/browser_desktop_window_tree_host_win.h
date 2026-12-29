@@ -12,11 +12,13 @@
 #include <memory>
 #include <string>
 
+#include "base/callback_list.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
 #include "base/scoped_observation.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/win/scoped_gdi_object.h"
+#include "chrome/browser/agents/agent_service.h"
 #include "chrome/browser/profiles/profile_attributes_storage.h"
 #include "chrome/browser/ui/views/frame/browser_desktop_window_tree_host.h"
 #include "ui/base/mojom/window_show_state.mojom-forward.h"
@@ -35,7 +37,8 @@ class NativeMenuWin;
 class BrowserDesktopWindowTreeHostWin
     : public BrowserDesktopWindowTreeHost,
       public views::DesktopWindowTreeHostWin,
-      public ProfileAttributesStorage::Observer {
+      public ProfileAttributesStorage::Observer,
+      public agents::AgentService::Observer {
  public:
   BrowserDesktopWindowTreeHostWin(
       views::internal::NativeWidgetDelegate* native_widget_delegate,
@@ -67,6 +70,7 @@ class BrowserDesktopWindowTreeHostWin
   bool GetDwmFrameInsetsInPixels(gfx::Insets* insets) const override;
   void HandleCreate() override;
   void HandleDestroying() override;
+  void HandleMenuLoop(bool in_menu_loop) override;
   bool PreHandleMSG(UINT message,
                     WPARAM w_param,
                     LPARAM l_param,
@@ -83,6 +87,13 @@ class BrowserDesktopWindowTreeHostWin
   void OnProfileAdded(const base::FilePath& profile_path) override;
   void OnProfileWasRemoved(const base::FilePath& profile_path,
                            const std::u16string& profile_name) override;
+
+  // agents::AgentService::Observer:
+  void OnAgentsChanged() override;
+
+  // Invalidates the cached native system menu (deferring until any active menu
+  // loop exits so Win32 never loses a tracked HMENU).
+  void InvalidateSystemMenu();
 
   // Kicks off an asynchronous update of |workspace_|, and notifies
   // WindowTreeHost of its value.
@@ -101,12 +112,17 @@ class BrowserDesktopWindowTreeHostWin
 
   // The wrapped system menu itself.
   std::unique_ptr<views::NativeMenuWin> system_menu_;
+  bool in_system_menu_loop_ = false;
+  bool system_menu_dirty_ = false;
 
   // This is used to monitor when the window icon needs to be updated because
   // the icon badge has changed (e.g., avatar icon changed).
   base::ScopedObservation<ProfileAttributesStorage,
                           ProfileAttributesStorage::Observer>
       profile_observation_{this};
+  base::ScopedObservation<agents::AgentService, agents::AgentService::Observer>
+      agent_service_observation_{this};
+  base::CallbackListSubscription glic_enabling_subscription_;
 
   // The badged window icon, which this window created and owns. Empty while
   // the window shows the shared app icon, which must never be destroyed.

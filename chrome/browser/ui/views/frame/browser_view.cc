@@ -4006,6 +4006,9 @@ bool BrowserView::ExecuteWindowsCommand(int command_id) {
 
   // Because Windows does not go through the SystemMenuModelDelegate's
   // ExecuteCommand, we intercept the execution here.
+  if (browser_widget_->TryExecuteSystemMenuCommand(command_id)) {
+    return true;
+  }
   if (command_id == IDC_TOGGLE_VERTICAL_TABS) {
     auto* controller = tabs::VerticalTabStripStateController::From(browser_);
     if (controller) {

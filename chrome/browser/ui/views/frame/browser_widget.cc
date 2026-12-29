@@ -539,6 +539,11 @@ ui::MenuModel* BrowserWidget::GetSystemMenuModel() {
   return menu_model_builder_->menu_model();
 }
 
+bool BrowserWidget::TryExecuteSystemMenuCommand(int command_id) {
+  return menu_model_builder_ &&
+         menu_model_builder_->TryExecuteCommand(command_id);
+}
+
 gfx::Insets BrowserWidget::GetInvisibleFrameInsets(bool restored) const {
   return browser_native_widget_
              ? browser_native_widget_->GetInvisibleFrameInsets(restored)

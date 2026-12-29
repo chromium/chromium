@@ -147,6 +147,10 @@ class BrowserWidget : public views::Widget,
   // Note that in multi user mode this will upon each call create a new model.
   ui::MenuModel* GetSystemMenuModel();
 
+  // Executes a command owned directly by the system menu and returns true if
+  // `command_id` was handled.
+  bool TryExecuteSystemMenuCommand(int command_id);
+
   BrowserNativeWidget* browser_native_widget() const {
     return browser_native_widget_;
   }

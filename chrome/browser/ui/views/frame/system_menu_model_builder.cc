@@ -4,12 +4,19 @@
 
 #include "chrome/browser/ui/views/frame/system_menu_model_builder.h"
 
+#include <utility>
+#include <vector>
+
 #include "base/command_line.h"
+#include "base/containers/flat_map.h"
 #include "base/feature_list.h"
 #include "base/strings/utf_string_conversions.h"
 #include "build/build_config.h"
 #include "chrome/app/chrome_command_ids.h"
 #include "chrome/app/vector_icons/vector_icons.h"
+#include "chrome/browser/agents/agent.h"
+#include "chrome/browser/agents/agent_service.h"
+#include "chrome/browser/agents/agent_service_factory.h"
 #include "chrome/browser/glic/public/glic_enabling.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/browser_commands.h"
@@ -28,6 +35,8 @@
 #include "components/strings/grit/components_strings.h"
 #include "components/vector_icons/vector_icons.h"
 #include "ui/base/accelerators/accelerator.h"
+#include "ui/base/accelerators/menu_label_accelerator_util.h"
+#include "ui/base/l10n/l10n_util.h"
 #include "ui/menus/simple_menu_model.h"
 #include "ui/views/window/vector_icons/vector_icons.h"
 
@@ -44,7 +53,6 @@
 #include "components/account_id/account_id.h"
 #include "components/user_manager/user.h"
 #include "components/user_manager/user_manager.h"
-#include "ui/base/l10n/l10n_util.h"
 #include "ui/gfx/native_ui_types.h"
 #include "ui/views/widget/widget.h"
 #endif
@@ -92,17 +100,32 @@ DEFINE_CLASS_ELEMENT_IDENTIFIER_VALUE(SystemMenuModelBuilder,
 DEFINE_CLASS_ELEMENT_IDENTIFIER_VALUE(
     SystemMenuModelBuilder,
     kToggleVerticalTabsExpandOnHoverElementId);
+DEFINE_CLASS_ELEMENT_IDENTIFIER_VALUE(SystemMenuModelBuilder,
+                                      kPinAgentsSubmenuElementId);
+DEFINE_CLASS_ELEMENT_IDENTIFIER_VALUE(SystemMenuModelBuilder,
+                                      kPinAllAgentsElementId);
+DEFINE_CLASS_ELEMENT_IDENTIFIER_VALUE(SystemMenuModelBuilder,
+                                      kUnpinAllAgentsElementId);
 
 SystemMenuModelBuilder::SystemMenuModelBuilder(
     ui::AcceleratorProvider* provider,
     BrowserWindowInterface* browser)
     : menu_delegate_(provider, browser) {}
 
-SystemMenuModelBuilder::~SystemMenuModelBuilder() = default;
+SystemMenuModelBuilder::~SystemMenuModelBuilder() {
+  menu_delegate_.SetRootMenuModel(nullptr);
+}
 
 void SystemMenuModelBuilder::Init() {
+  // Clear `root_menu_model_` before replacing `menu_model_` so `raw_ptr` never
+  // dangles across rebuilds.
+  menu_delegate_.SetRootMenuModel(nullptr);
+  agents_pin_menu_model_.reset();
+  menu_delegate_.SetAgentsPinMenuConfig({}, /*has_agents_pin_submenu=*/false,
+                                        /*has_glic_in_agents_menu=*/false);
   ui::SimpleMenuModel* model = new ui::SimpleMenuModel(&menu_delegate_);
   menu_model_.reset(model);
+  menu_delegate_.SetRootMenuModel(model);
   BuildMenu(model);
 #if BUILDFLAG(IS_WIN)
   // On Windows we put the menu items in the system menu (not at the end). Doing
@@ -187,15 +210,7 @@ void SystemMenuModelBuilder::BuildSystemMenuForBrowserWindow(
   model->AddItemWithStringId(IDC_TAB_SEARCH_TOGGLE_PIN,
                              IDS_TAB_STRIP_PIN_TAB_SEARCH);
 
-#if BUILDFLAG(IS_WIN)
-  // On Windows we can not remove an item when showing the menu. So only add
-  // the glic toggle option if glic is enabled when building the menu.
-  if (glic::GlicEnabling::IsEnabledForProfile(browser()->GetProfile())) {
-#endif  // BUILDFLAG(IS_WIN)
-    model->AddItemWithStringId(IDC_GLIC_TOGGLE_PIN, IDS_GLIC_PIN);
-#if BUILDFLAG(IS_WIN)
-  }
-#endif  // BUILDFLAG(IS_WIN)
+  AppendAgentsPinMenu(model);
 
   if (auto* controller =
           tabs::VerticalTabStripStateController::From(browser())) {
@@ -366,6 +381,100 @@ void SystemMenuModelBuilder::BuildSystemMenuForAppOrPopupWindow(
   AppendMoveToDesksMenu(model);
 #endif
   AppendTeleportMenu(model);
+}
+
+bool SystemMenuModelBuilder::TryExecuteCommand(int command_id) {
+  return menu_delegate_.TryExecuteCommand(command_id);
+}
+
+void SystemMenuModelBuilder::AppendAgentsPinMenu(ui::SimpleMenuModel* model) {
+  Profile* profile = browser()->GetProfile();
+  const bool has_glic = glic::GlicEnabling::IsEnabledForProfile(profile);
+  const agents::AgentService* agent_service =
+      agents::AgentServiceFactory::GetForProfile(profile);
+  const std::vector<agents::Agent>* agents =
+      agent_service ? &agent_service->agents() : nullptr;
+
+  if (!agents || agents->empty()) {
+#if BUILDFLAG(IS_WIN)
+    // On Windows we can not remove an item when showing the menu. So only add
+    // the glic toggle option if glic is enabled when building the menu.
+    if (has_glic) {
+#endif  // BUILDFLAG(IS_WIN)
+      model->AddItemWithStringId(IDC_GLIC_TOGGLE_PIN, IDS_GLIC_PIN);
+#if BUILDFLAG(IS_WIN)
+    }
+#endif  // BUILDFLAG(IS_WIN)
+    return;
+  }
+
+  if (!has_glic && agents->size() == 1u) {
+    const agents::Agent& agent = agents->front();
+    menu_delegate_.SetAgentsPinMenuConfig(
+        {{IDC_AGENTS_TOGGLE_PIN_FIRST, {agent.extension_id, agent.title}}},
+        /*has_agents_pin_submenu=*/false,
+        /*has_glic_in_agents_menu=*/false);
+    model->AddItem(
+        IDC_AGENTS_TOGGLE_PIN_FIRST,
+        l10n_util::GetStringFUTF16(IDS_SYSTEM_MENU_PIN_AGENT,
+                                   ui::EscapeMenuLabelAmpersands(agent.title)));
+    return;
+  }
+
+  AppendAgentsPinSubmenu(model, has_glic, *agents);
+}
+
+void SystemMenuModelBuilder::AppendAgentsPinSubmenu(
+    ui::SimpleMenuModel* model,
+    bool has_glic,
+    const std::vector<agents::Agent>& agents) {
+  agents_pin_menu_model_ =
+      std::make_unique<ui::SimpleMenuModel>(&menu_delegate_);
+  if (has_glic) {
+    agents_pin_menu_model_->AddItemWithStringId(IDC_GLIC_TOGGLE_PIN,
+                                                IDS_GLIC_PIN);
+  }
+  std::vector<std::pair<int, SystemMenuModelDelegate::AgentPinMenuEntry>>
+      agent_pin_entries;
+  for (int command_id = IDC_AGENTS_TOGGLE_PIN_FIRST;
+       const agents::Agent& agent : agents) {
+    if (command_id > IDC_AGENTS_TOGGLE_PIN_LAST) {
+      break;
+    }
+    agent_pin_entries.emplace_back(command_id,
+                                   SystemMenuModelDelegate::AgentPinMenuEntry{
+                                       agent.extension_id, agent.title});
+    agents_pin_menu_model_->AddItem(
+        command_id,
+        l10n_util::GetStringFUTF16(IDS_SYSTEM_MENU_PIN_AGENT,
+                                   ui::EscapeMenuLabelAmpersands(agent.title)));
+    ++command_id;
+  }
+  // Configure the delegate before `AddSeparator()` so it sees the preceding
+  // agent items as visible even when Glic is disabled.
+  menu_delegate_.SetAgentsPinMenuConfig(
+      base::flat_map<int, SystemMenuModelDelegate::AgentPinMenuEntry>(
+          std::move(agent_pin_entries)),
+      /*has_agents_pin_submenu=*/true,
+      /*has_glic_in_agents_menu=*/has_glic);
+  agents_pin_menu_model_->AddSeparator(ui::NORMAL_SEPARATOR);
+  agents_pin_menu_model_->AddItemWithStringId(IDC_AGENTS_PIN_ALL,
+                                              IDS_SYSTEM_MENU_PIN_ALL_AGENTS);
+  agents_pin_menu_model_->SetElementIdentifierAt(
+      agents_pin_menu_model_->GetIndexOfCommandId(IDC_AGENTS_PIN_ALL).value(),
+      kPinAllAgentsElementId);
+  agents_pin_menu_model_->AddItemWithStringId(IDC_AGENTS_UNPIN_ALL,
+                                              IDS_SYSTEM_MENU_UNPIN_ALL_AGENTS);
+  agents_pin_menu_model_->SetElementIdentifierAt(
+      agents_pin_menu_model_->GetIndexOfCommandId(IDC_AGENTS_UNPIN_ALL).value(),
+      kUnpinAllAgentsElementId);
+
+  model->AddSubMenuWithStringId(IDC_AGENTS_PIN_SUBMENU,
+                                IDS_SYSTEM_MENU_MANAGE_AGENTS,
+                                agents_pin_menu_model_.get());
+  model->SetElementIdentifierAt(
+      model->GetIndexOfCommandId(IDC_AGENTS_PIN_SUBMENU).value(),
+      kPinAgentsSubmenuElementId);
 }
 
 #if BUILDFLAG(IS_CHROMEOS)

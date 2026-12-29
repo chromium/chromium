@@ -18,7 +18,11 @@
 #include "base/task/task_traits.h"
 #include "base/task/thread_pool.h"
 #include "base/win/windows_version.h"
+#include "chrome/browser/agents/agent_service_factory.h"
 #include "chrome/browser/browser_process.h"
+#include "chrome/browser/glic/public/glic_enabling.h"
+#include "chrome/browser/glic/public/glic_keyed_service.h"
+#include "chrome/browser/glic/public/glic_keyed_service_factory.h"
 #include "chrome/browser/lifetime/application_lifetime_desktop.h"
 #include "chrome/browser/profiles/profile_avatar_icon_util.h"
 #include "chrome/browser/profiles/profile_manager.h"
@@ -241,6 +245,23 @@ BrowserDesktopWindowTreeHostWin::BrowserDesktopWindowTreeHostWin(
       virtual_desktop_helper_(nullptr) {
   profile_observation_.Observe(
       &g_browser_process->profile_manager()->GetProfileAttributesStorage());
+  if (UsesNativeSystemMenu() && browser_view_->GetIsNormalType()) {
+    if (agents::AgentService* agent_service =
+            agents::AgentServiceFactory::GetForProfile(
+                browser_view_->browser()->GetProfile())) {
+      agent_service_observation_.Observe(agent_service);
+    }
+    if (glic::GlicEnabling::IsEnabledByGlobalCriteria()) {
+      if (auto* glic_service =
+              glic::GlicKeyedServiceFactory::GetGlicKeyedService(
+                  browser_view_->browser()->GetProfile())) {
+        glic_enabling_subscription_ =
+            glic_service->enabling().RegisterAllowedChanged(base::BindRepeating(
+                &BrowserDesktopWindowTreeHostWin::InvalidateSystemMenu,
+                base::Unretained(this)));
+      }
+    }
+  }
 
   // TODO(crbug.com/40118412) Make turning off this policy turn off
   // native window occlusion on this browser win.
@@ -255,6 +276,7 @@ BrowserDesktopWindowTreeHostWin::~BrowserDesktopWindowTreeHostWin() = default;
 views::NativeMenuWin* BrowserDesktopWindowTreeHostWin::GetSystemMenu() {
   if (!system_menu_.get()) {
     CHECK(browser_widget_);
+    system_menu_dirty_ = false;
     SystemMenuInsertionDelegateWin insertion_delegate;
     system_menu_ = std::make_unique<views::NativeMenuWin>(
         browser_widget_->GetSystemMenuModel(), GetHWND());
@@ -413,6 +435,15 @@ void BrowserDesktopWindowTreeHostWin::HandleDestroying() {
   DesktopWindowTreeHostWin::HandleDestroying();
 }
 
+void BrowserDesktopWindowTreeHostWin::HandleMenuLoop(bool in_menu_loop) {
+  DesktopWindowTreeHostWin::HandleMenuLoop(in_menu_loop);
+  in_system_menu_loop_ = in_menu_loop;
+  if (!in_menu_loop && system_menu_dirty_) {
+    system_menu_dirty_ = false;
+    system_menu_.reset();
+  }
+}
+
 bool BrowserDesktopWindowTreeHostWin::PreHandleMSG(UINT message,
                                                    WPARAM w_param,
                                                    LPARAM l_param,
@@ -548,7 +579,11 @@ bool BrowserDesktopWindowTreeHostWin::ShouldWindowContentsBeTransparent()
 }
 
 void BrowserDesktopWindowTreeHostWin::ClientDestroyedWidget() {
+  glic_enabling_subscription_ = {};
+  agent_service_observation_.Reset();
   profile_observation_.Reset();
+  in_system_menu_loop_ = false;
+  system_menu_dirty_ = false;
   system_menu_.reset();
   browser_window_property_manager_.reset();
   browser_widget_ = nullptr;
@@ -658,6 +693,18 @@ void BrowserDesktopWindowTreeHostWin::ShowViewsSystemMenuAtDefaultLocation() {
                          ->GetKeyboardContextMenuLocation();
   browser_widget_->non_client_view()->ShowContextMenu(
       point, ui::mojom::MenuSourceType::kKeyboard);
+}
+
+void BrowserDesktopWindowTreeHostWin::OnAgentsChanged() {
+  InvalidateSystemMenu();
+}
+
+void BrowserDesktopWindowTreeHostWin::InvalidateSystemMenu() {
+  if (in_system_menu_loop_) {
+    system_menu_dirty_ = true;
+    return;
+  }
+  system_menu_.reset();
 }
 
 ////////////////////////////////////////////////////////////////////////////////

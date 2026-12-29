@@ -4,11 +4,20 @@
 
 #include "chrome/browser/ui/views/frame/system_menu_model_delegate.h"
 
+#include <utility>
+
+#include "base/containers/map_util.h"
 #include "base/metrics/user_metrics.h"
 #include "build/build_config.h"
 #include "chrome/app/chrome_command_ids.h"
+#include "chrome/browser/agents/agent.h"
+#include "chrome/browser/agents/agent_prefs.h"
+#include "chrome/browser/agents/agent_service.h"
+#include "chrome/browser/agents/agent_service_factory.h"
+#include "chrome/browser/glic/browser_ui/glic_vector_icon_manager.h"
 #include "chrome/browser/glic/glic_pref_names.h"
 #include "chrome/browser/glic/public/glic_enabling.h"
+#include "chrome/browser/glic/resources/grit/glic_browser_resources.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/sessions/tab_restore_service_factory.h"
 #include "chrome/browser/ui/browser_commands.h"
@@ -25,7 +34,15 @@
 #include "chrome/grit/generated_resources.h"
 #include "components/prefs/pref_service.h"
 #include "components/sessions/core/tab_restore_service.h"
+#include "skia/ext/image_operations.h"
+#include "ui/base/accelerators/menu_label_accelerator_util.h"
 #include "ui/base/l10n/l10n_util.h"
+#include "ui/base/models/image_model.h"
+#include "ui/color/color_id.h"
+#include "ui/gfx/geometry/size.h"
+#include "ui/gfx/image/image_skia.h"
+#include "ui/gfx/image/image_skia_operations.h"
+#include "ui/menus/simple_menu_model.h"
 
 #if BUILDFLAG(IS_CHROMEOS)
 #include "chromeos/ui/frame/desks/move_to_desks_menu_delegate.h"
@@ -44,12 +61,86 @@
 #include "ui/aura/window_tree_host.h"
 #endif  // BUILDFLAG(IS_WIN)
 
+namespace {
+
+bool IsAgentTogglePinCommand(int command_id) {
+  return command_id >= IDC_AGENTS_TOGGLE_PIN_FIRST &&
+         command_id <= IDC_AGENTS_TOGGLE_PIN_LAST;
+}
+
+ui::ImageModel GetAgentMenuIcon(const agents::Agent& agent) {
+  constexpr int kIconSize = ui::SimpleMenuModel::kDefaultIconSize;
+  if (agent.icon.IsVectorIcon()) {
+    return ui::ImageModel::FromVectorIcon(
+        *agent.icon.GetVectorIcon().vector_icon(), ui::kColorMenuIcon,
+        kIconSize);
+  }
+  if (agent.icon.IsImage()) {
+    gfx::ImageSkia image = agent.icon.GetImage().AsImageSkia();
+    const gfx::Size target_size(kIconSize, kIconSize);
+    if (!image.isNull() && image.size() != target_size) {
+      image = gfx::ImageSkiaOperations::CreateResizedImage(
+          image, skia::ImageOperations::RESIZE_BEST, target_size);
+    }
+    if (!image.isNull()) {
+      return ui::ImageModel::FromImageSkia(image);
+    }
+  }
+  return ui::ImageModel();
+}
+
+}  // namespace
+
 SystemMenuModelDelegate::SystemMenuModelDelegate(
     ui::AcceleratorProvider* provider,
     BrowserWindowInterface* browser)
     : provider_(provider), browser_(browser) {}
 
 SystemMenuModelDelegate::~SystemMenuModelDelegate() = default;
+
+void SystemMenuModelDelegate::SetRootMenuModel(
+    ui::SimpleMenuModel* root_menu_model) {
+  root_menu_model_ = root_menu_model;
+}
+
+void SystemMenuModelDelegate::SetAgentsPinMenuConfig(
+    base::flat_map<int, AgentPinMenuEntry> agent_pin_commands,
+    bool has_agents_pin_submenu,
+    bool has_glic_in_agents_menu) {
+  agent_pin_commands_ = std::move(agent_pin_commands);
+  has_agents_pin_submenu_ = has_agents_pin_submenu;
+  has_glic_in_agents_menu_ = has_glic_in_agents_menu;
+}
+
+bool SystemMenuModelDelegate::TryExecuteCommand(int command_id) {
+  PrefService* prefs = browser_->GetProfile()->GetPrefs();
+  if (has_agents_pin_submenu_ && (command_id == IDC_AGENTS_PIN_ALL ||
+                                  command_id == IDC_AGENTS_UNPIN_ALL)) {
+    const bool pin = command_id == IDC_AGENTS_PIN_ALL;
+    if (has_glic_in_agents_menu_ &&
+        glic::GlicEnabling::IsEnabledForProfile(browser_->GetProfile())) {
+      prefs->SetBoolean(glic::prefs::kGlicPinnedToTabstrip, pin);
+    }
+    if (const agents::AgentService* service =
+            agents::AgentServiceFactory::GetForProfile(
+                browser_->GetProfile())) {
+      for (const agents::Agent& agent : service->agents()) {
+        agents::prefs::SetAgentPinned(prefs, agent.extension_id, pin);
+      }
+    }
+    return true;
+  }
+  if (const AgentPinMenuEntry* entry =
+          base::FindOrNull(agent_pin_commands_, command_id)) {
+    if (const agents::AgentService* service =
+            agents::AgentServiceFactory::GetForProfile(browser_->GetProfile());
+        service && service->GetAgent(entry->extension_id)) {
+      agents::prefs::ToggleAgentPinned(prefs, entry->extension_id);
+    }
+    return true;
+  }
+  return false;
+}
 
 bool SystemMenuModelDelegate::IsCommandIdChecked(int command_id) const {
 #if BUILDFLAG(IS_LINUX)
@@ -77,6 +168,20 @@ bool SystemMenuModelDelegate::IsCommandIdEnabled(int command_id) const {
   // Disable the glic toggle pin if it is showing and glic is not enabled.
   if (command_id == IDC_GLIC_TOGGLE_PIN) {
     return glic::GlicEnabling::IsEnabledForProfile(browser_->GetProfile());
+  }
+  if (command_id == IDC_AGENTS_PIN_SUBMENU) {
+    return has_agents_pin_submenu_;
+  }
+  if (command_id == IDC_AGENTS_PIN_ALL) {
+    return has_agents_pin_submenu_ &&
+           HasAnyAgentWithPinnedState(/*pinned=*/false);
+  }
+  if (command_id == IDC_AGENTS_UNPIN_ALL) {
+    return has_agents_pin_submenu_ &&
+           HasAnyAgentWithPinnedState(/*pinned=*/true);
+  }
+  if (IsAgentTogglePinCommand(command_id)) {
+    return HasAgentForCommandId(command_id);
   }
 
 #if BUILDFLAG(IS_WIN)
@@ -127,6 +232,13 @@ bool SystemMenuModelDelegate::IsCommandIdVisible(int command_id) const {
   if (command_id == IDC_GLIC_TOGGLE_PIN) {
     return glic::GlicEnabling::IsEnabledForProfile(browser_->GetProfile());
   }
+  if (command_id == IDC_AGENTS_PIN_SUBMENU ||
+      command_id == IDC_AGENTS_PIN_ALL || command_id == IDC_AGENTS_UNPIN_ALL) {
+    return has_agents_pin_submenu_;
+  }
+  if (IsAgentTogglePinCommand(command_id)) {
+    return HasAgentForCommandId(command_id);
+  }
 
   if (command_id == IDC_TAB_SCROLL_BUTTONS_TOGGLE_PIN) {
     if (base::FeatureList::IsEnabled(tabs::kTabStripUnification)) {
@@ -145,6 +257,9 @@ bool SystemMenuModelDelegate::GetAcceleratorForCommandId(
 }
 
 bool SystemMenuModelDelegate::IsItemForCommandIdDynamic(int command_id) const {
+  if (agent_pin_commands_.contains(command_id)) {
+    return true;
+  }
   return std::set{IDC_RESTORE_TAB,
                   IDC_TAB_SEARCH_TOGGLE_PIN,
                   IDC_GLIC_TOGGLE_PIN,
@@ -258,12 +373,51 @@ std::u16string SystemMenuModelDelegate::GetLabelForCommandId(
                       : IDS_TAB_SCROLL_PIN_BUTTONS_SYSTEM_MENU;
       break;
     default:
+      if (const AgentPinMenuEntry* entry =
+              base::FindOrNull(agent_pin_commands_, command_id)) {
+        const agents::AgentService* service =
+            agents::AgentServiceFactory::GetForProfile(browser_->GetProfile());
+        const agents::Agent* agent =
+            service ? service->GetAgent(entry->extension_id) : nullptr;
+        const std::u16string title =
+            ui::EscapeMenuLabelAmpersands(agent ? agent->title : entry->title);
+        const bool is_pinned = agents::prefs::IsAgentPinned(
+            browser_->GetProfile()->GetPrefs(), entry->extension_id);
+        return l10n_util::GetStringFUTF16(
+            is_pinned ? IDS_SYSTEM_MENU_UNPIN_AGENT : IDS_SYSTEM_MENU_PIN_AGENT,
+            title);
+      }
       NOTREACHED();
   }
   return l10n_util::GetStringUTF16(string_id);
 }
 
+ui::ImageModel SystemMenuModelDelegate::GetIconForCommandId(
+    int command_id) const {
+  if (!has_agents_pin_submenu_) {
+    return ui::ImageModel();
+  }
+  if (command_id == IDC_GLIC_TOGGLE_PIN) {
+    return ui::ImageModel::FromVectorIcon(
+        glic::GlicVectorIconManager::GetVectorIcon(IDR_GLIC_BUTTON_VECTOR_ICON),
+        ui::kColorMenuIcon, ui::SimpleMenuModel::kDefaultIconSize);
+  }
+  if (const AgentPinMenuEntry* entry =
+          base::FindOrNull(agent_pin_commands_, command_id)) {
+    const agents::AgentService* service =
+        agents::AgentServiceFactory::GetForProfile(browser_->GetProfile());
+    if (const agents::Agent* agent =
+            service ? service->GetAgent(entry->extension_id) : nullptr) {
+      return GetAgentMenuIcon(*agent);
+    }
+  }
+  return ui::ImageModel();
+}
+
 void SystemMenuModelDelegate::ExecuteCommand(int command_id, int event_flags) {
+  if (TryExecuteCommand(command_id)) {
+    return;
+  }
   switch (command_id) {
     case IDC_BOOKMARK_ALL_TABS:
       base::RecordAction(
@@ -327,6 +481,9 @@ void SystemMenuModelDelegate::ExecuteCommand(int command_id, int event_flags) {
 }
 
 void SystemMenuModelDelegate::OnMenuWillShow(ui::SimpleMenuModel* source) {
+  if (root_menu_model_ && source != root_menu_model_) {
+    return;
+  }
   BrowserView* browser_view = BrowserView::GetBrowserViewForBrowser(browser_);
   CHECK(browser_view);
   CHECK(browser_view->tab_strip_view());
@@ -335,5 +492,37 @@ void SystemMenuModelDelegate::OnMenuWillShow(ui::SimpleMenuModel* source) {
 }
 
 void SystemMenuModelDelegate::MenuClosed(ui::SimpleMenuModel* source) {
+  if (root_menu_model_ && source != root_menu_model_) {
+    return;
+  }
   expand_on_hover_lock_.reset();
+}
+
+bool SystemMenuModelDelegate::HasAgentForCommandId(int command_id) const {
+  const AgentPinMenuEntry* entry =
+      base::FindOrNull(agent_pin_commands_, command_id);
+  if (!entry) {
+    return false;
+  }
+  const agents::AgentService* service =
+      agents::AgentServiceFactory::GetForProfile(browser_->GetProfile());
+  return service && service->GetAgent(entry->extension_id) != nullptr;
+}
+
+bool SystemMenuModelDelegate::HasAnyAgentWithPinnedState(bool pinned) const {
+  const PrefService* prefs = browser_->GetProfile()->GetPrefs();
+  if (has_glic_in_agents_menu_ &&
+      glic::GlicEnabling::IsEnabledForProfile(browser_->GetProfile()) &&
+      prefs->GetBoolean(glic::prefs::kGlicPinnedToTabstrip) == pinned) {
+    return true;
+  }
+  if (const agents::AgentService* service =
+          agents::AgentServiceFactory::GetForProfile(browser_->GetProfile())) {
+    for (const agents::Agent& agent : service->agents()) {
+      if (agents::prefs::IsAgentPinned(prefs, agent.extension_id) == pinned) {
+        return true;
+      }
+    }
+  }
+  return false;
 }

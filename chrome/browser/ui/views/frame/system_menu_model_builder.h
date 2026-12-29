@@ -6,9 +6,14 @@
 #define CHROME_BROWSER_UI_VIEWS_FRAME_SYSTEM_MENU_MODEL_BUILDER_H_
 
 #include <memory>
+#include <vector>
 
 #include "chrome/browser/ui/views/frame/system_menu_model_delegate.h"
 #include "ui/base/interaction/element_identifier.h"
+
+namespace agents {
+struct Agent;
+}  // namespace agents
 
 #if BUILDFLAG(IS_CHROMEOS)
 namespace chromeos {
@@ -31,6 +36,9 @@ class SystemMenuModelBuilder {
   DECLARE_CLASS_ELEMENT_IDENTIFIER_VALUE(kToggleVerticalTabsCollapseElementId);
   DECLARE_CLASS_ELEMENT_IDENTIFIER_VALUE(
       kToggleVerticalTabsExpandOnHoverElementId);
+  DECLARE_CLASS_ELEMENT_IDENTIFIER_VALUE(kPinAgentsSubmenuElementId);
+  DECLARE_CLASS_ELEMENT_IDENTIFIER_VALUE(kPinAllAgentsElementId);
+  DECLARE_CLASS_ELEMENT_IDENTIFIER_VALUE(kUnpinAllAgentsElementId);
   SystemMenuModelBuilder(ui::AcceleratorProvider* provider,
                          BrowserWindowInterface* browser);
 
@@ -44,6 +52,10 @@ class SystemMenuModelBuilder {
 
   // Returns the menu model. SystemMenuModelBuilder owns the returned model.
   ui::MenuModel* menu_model() { return menu_model_.get(); }
+
+  // Executes a command owned directly by the system menu and returns true if
+  // `command_id` was handled.
+  bool TryExecuteCommand(int command_id);
 
  private:
   BrowserWindowInterface* browser() { return menu_delegate_.browser(); }
@@ -61,8 +73,17 @@ class SystemMenuModelBuilder {
   // Add the items to allow the window to visit the desktop of another user.
   void AppendTeleportMenu(ui::SimpleMenuModel* model);
 
+  // Adds the unified pin/unpin menu item or submenu for Gemini and agents.
+  void AppendAgentsPinMenu(ui::SimpleMenuModel* model);
+
+  // Populates and attaches the "Manage agents" submenu for multiple agents.
+  void AppendAgentsPinSubmenu(ui::SimpleMenuModel* model,
+                              bool has_glic,
+                              const std::vector<agents::Agent>& agents);
+
   SystemMenuModelDelegate menu_delegate_;
   std::unique_ptr<ui::MenuModel> menu_model_;
+  std::unique_ptr<ui::SimpleMenuModel> agents_pin_menu_model_;
   std::unique_ptr<ui::SimpleMenuModel> zoom_menu_contents_;
 #if BUILDFLAG(IS_CHROMEOS)
   std::unique_ptr<chromeos::MoveToDesksMenuModel> move_to_desks_model_;
