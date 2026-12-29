@@ -98,6 +98,8 @@ PRUNE_PATHS = set(
     # Supplies configuration setting for enabling or disabling field trials and
     # features in Chromium projects.
     os.path.join('components', 'variations', 'test_data', 'cipd'),
+    # ChromeOS SDK sysroots contain transient Portage build directories.
+    os.path.join('build', 'cros_cache'),
     # Used for development and test, not in the shipping product.
     os.path.join('build', 'secondary'),
     os.path.join('third_party', 'bison'),

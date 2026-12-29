@@ -179,6 +179,21 @@ class GetLicenseUrlsTest(unittest.TestCase):
         self.assertIsNone(licenses._ResolveGitLicenseUrl(non_repo_file))
 
 
+class FindThirdPartyDirsTest(unittest.TestCase):
+  def test_skips_only_the_chromeos_sdk_cache(self):
+    with tempfile.TemporaryDirectory() as root:
+      build = pathlib.Path(root) / 'build'
+      cached = build / 'cros_cache' / 'sysroot' / 'third_party' / 'lib'
+      sibling = build / 'cros_cache_extra' / 'third_party' / 'lib'
+      for dependency in (cached, sibling):
+        dependency.mkdir(parents=True)
+        (dependency / 'LICENSE').write_text('Test license')
+
+      self.assertEqual(
+        licenses.FindThirdPartyDirs(root), [str(sibling.relative_to(root))]
+      )
+
+
 class CollectTargetBuildFilesFromGnGraphTest(unittest.TestCase):
     def test_skips_build_tool_deps_in_native_and_cross_builds(self):
         # Cross-build graph where host_toolchain != default_toolchain, plus a
