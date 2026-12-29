@@ -13,6 +13,7 @@
 #include <memory>
 #include <optional>
 #include <set>
+#include <string>
 #include <string_view>
 #include <utility>
 #include <vector>
@@ -96,6 +97,7 @@
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
 #include "testing/gmock/include/gmock/gmock.h"
+#include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/common/features.h"
 #include "ui/aura/env.h"
 #include "ui/base/mojom/ui_base_types.mojom-shared.h"
@@ -108,6 +110,7 @@
 #include "ui/display/screen.h"
 #include "ui/display/screen_base.h"
 #include "ui/gfx/animation/animation_test_api.h"
+#include "ui/gfx/geometry/vector2d.h"
 #include "ui/gfx/scoped_animation_duration_scale_mode.h"
 #include "ui/views/accessibility/view_accessibility.h"
 #include "ui/views/controls/native/native_view_host.h"
@@ -5504,7 +5507,8 @@ class DetachToBrowserTabDragControllerTestWithFocusMode
     : public DetachToBrowserTabDragControllerInteractiveTest {
  public:
   DetachToBrowserTabDragControllerTestWithFocusMode() {
-    focus_mode_feature_.InitAndEnableFeature(features::kTabGroupsFocusing);
+    focus_mode_feature_.InitWithFeatures(
+        {features::kTabGroupsFocusing, features::kNonGroupFocus}, {});
   }
 
  private:
@@ -5593,6 +5597,188 @@ IN_PROC_BROWSER_TEST_P(DetachToBrowserTabDragControllerTestWithFocusMode,
         EXPECT_TRUE(model2->group_model()->ContainsTabGroup(group1));
         EXPECT_TRUE(model2->group_model()->ContainsTabGroup(group2));
       }));
+}
+
+// Dragging the sole tab of an ephemeral focused group out of the tab strip must
+// detach it as an ungrouped tab into a new window and exit focus mode without
+// leaving a stale group header in `TabDragController`.
+IN_PROC_BROWSER_TEST_P(DetachToBrowserTabDragControllerTestWithFocusMode,
+                       DetachSingleFocusedEphemeralTabToNewWindow) {
+  ASSERT_TRUE(browser()->GetTabStripModel()->SupportsTabGroups());
+
+  TabStrip* tab_strip = GetTabStripForBrowser(browser());
+  TabStripModel* model = browser()->GetTabStripModel();
+  AddTabsAndResetBrowser(browser(), 2);
+  EnsureFocusToTabStrip(tab_strip);
+  const tab_groups::TabGroupId group =
+      model->EnterFocusMode(std::vector<int>{1});
+  StopAnimating(tab_strip);
+  ASSERT_EQ(model->GetFocusedGroup(), group);
+  ASSERT_TRUE(model->IsEphemeralTabGroup(group));
+  const int tab_width = tab_strip->tab_at(1)->width();
+
+  RunTestSequence(
+      StartDragStatePollers(), PressTab(tab_strip, 1),
+      MoveTabOutUntilDetached(tab_strip, 1), WaitForBrowserCount(2u),
+      CheckDetachedTabWidth(/*source=*/browser(), tab_width), ReleaseDrag(),
+      WaitForNewBrowserActive({browser()}), CheckDragEnded(),
+      CheckTabOrder(browser(), "0 2"), Do([&]() {
+        EXPECT_EQ(model->GetFocusedGroup(), std::nullopt);
+        EXPECT_TRUE(model->group_model()->ListTabGroups().empty());
+
+        BrowserWindowInterface* const new_browser =
+            ui_test_utils::GetBrowserNotInSet({browser()});
+        ASSERT_TRUE(new_browser);
+        TabStripModel* const new_model = new_browser->GetTabStripModel();
+        EXPECT_EQ("1", IDString(new_model));
+        EXPECT_EQ(new_model->GetTabGroupForTab(0), std::nullopt);
+        EXPECT_TRUE(new_model->group_model()->ListTabGroups().empty());
+      }));
+}
+
+// Dragging when all tabs in a multi-tab ephemeral focused group are selected
+// must detach all selected tabs as ungrouped tabs and keep the dragged tab
+// active.
+IN_PROC_BROWSER_TEST_P(DetachToBrowserTabDragControllerTestWithFocusMode,
+                       DetachAllFocusedEphemeralTabsToNewWindow) {
+  ASSERT_TRUE(browser()->GetTabStripModel()->SupportsTabGroups());
+
+  TabStrip* tab_strip = GetTabStripForBrowser(browser());
+  TabStripModel* model = browser()->GetTabStripModel();
+  AddTabsAndResetBrowser(browser(), 3);
+  EnsureFocusToTabStrip(tab_strip);
+  const tab_groups::TabGroupId group =
+      model->EnterFocusMode(std::vector<int>{1, 2});
+  StopAnimating(tab_strip);
+  ASSERT_EQ(model->GetFocusedGroup(), group);
+  ASSERT_TRUE(model->IsEphemeralTabGroup(group));
+
+  ui::ListSelectionModel selection;
+  selection.AddIndexToSelection(1);
+  selection.AddIndexToSelection(2);
+  selection.set_anchor(1);
+  selection.set_active(2);
+  model->SetSelectionFromModel(selection);
+
+  RunTestSequence(
+      StartDragStatePollers(), PressTab(tab_strip, 2),
+      MoveTabOutUntilDetached(tab_strip, 2), WaitForBrowserCount(2u),
+      ReleaseDrag(), WaitForNewBrowserActive({browser()}), CheckDragEnded(),
+      CheckTabOrder(browser(), "0 3"), Do([&]() {
+        EXPECT_EQ(model->GetFocusedGroup(), std::nullopt);
+        EXPECT_TRUE(model->group_model()->ListTabGroups().empty());
+
+        BrowserWindowInterface* const new_browser =
+            ui_test_utils::GetBrowserNotInSet({browser()});
+        ASSERT_TRUE(new_browser);
+        TabStripModel* const new_model = new_browser->GetTabStripModel();
+        EXPECT_EQ("1 2", IDString(new_model));
+        EXPECT_EQ(1, new_model->active_index());
+        EXPECT_TRUE(new_model->group_model()->ListTabGroups().empty());
+      }));
+}
+
+// Dragging a pinned tab selected alongside all tabs of a focused ephemeral
+// group keeps the focused group anchored past a hidden ungrouped tab without
+// crashing.
+IN_PROC_BROWSER_TEST_P(DetachToBrowserTabDragControllerTestWithFocusMode,
+                       DragPinnedAndFocusedEphemeralTabAcrossHiddenTab) {
+  ASSERT_TRUE(browser()->GetTabStripModel()->SupportsTabGroups());
+
+  TabStrip* tab_strip = GetTabStripForBrowser(browser());
+  TabStripModel* model = browser()->GetTabStripModel();
+  AddTabsAndResetBrowser(browser(), 2);
+  EnsureFocusToTabStrip(tab_strip);
+  model->SetTabPinned(0, true);
+  const tab_groups::TabGroupId group =
+      model->EnterFocusMode(std::vector<int>{2});
+  StopAnimating(tab_strip);
+  ASSERT_EQ(model->GetFocusedGroup(), group);
+  ASSERT_TRUE(model->IsEphemeralTabGroup(group));
+
+  ui::ListSelectionModel selection;
+  selection.AddIndexToSelection(0);
+  selection.AddIndexToSelection(2);
+  selection.set_anchor(2);
+  selection.set_active(0);
+  model->SetSelectionFromModel(selection);
+
+  RunTestSequence(DragTabInStripAndRelease(tab_strip, /*from=*/2, /*to=*/0,
+                                           gfx::Vector2d(0, 0)),
+                  CheckTabOrder(browser(), "0 1 2"), Do([&]() {
+                    EXPECT_EQ(group, model->GetFocusedGroup());
+                    EXPECT_TRUE(model->IsTabPinned(0));
+                    EXPECT_EQ(group, model->GetTabGroupForTab(2));
+                  }));
+}
+
+// Canceling an in-strip drag of a pinned tab selected alongside all tabs of a
+// multi-tab focused ephemeral group must revert cleanly without crashing.
+IN_PROC_BROWSER_TEST_P(DetachToBrowserTabDragControllerTestWithFocusMode,
+                       CancelPinnedAndFocusedEphemeralTabsDragAcrossHiddenTab) {
+  ASSERT_TRUE(browser()->GetTabStripModel()->SupportsTabGroups());
+
+  TabStrip* tab_strip = GetTabStripForBrowser(browser());
+  TabStripModel* model = browser()->GetTabStripModel();
+  AddTabsAndResetBrowser(browser(), 4);
+  EnsureFocusToTabStrip(tab_strip);
+  model->SetTabPinned(0, true);
+  model->SetTabPinned(1, true);
+  const tab_groups::TabGroupId group =
+      model->EnterFocusMode(std::vector<int>{3, 4});
+  StopAnimating(tab_strip);
+  ASSERT_EQ(model->GetFocusedGroup(), group);
+  ASSERT_TRUE(model->IsEphemeralTabGroup(group));
+
+  ui::ListSelectionModel selection;
+  selection.AddIndexToSelection(1);
+  selection.AddIndexToSelection(3);
+  selection.AddIndexToSelection(4);
+  selection.set_anchor(3);
+  selection.set_active(1);
+  model->SetSelectionFromModel(selection);
+
+  RunTestSequence(StartDragStatePollers(), PressTab(tab_strip, 1),
+                  MoveToTab(tab_strip, 0),
+                  CheckTabOrder(browser(), "1 0 2 3 4"), CancelDragWithEsc(),
+                  CheckTabOrder(browser(), "0 1 2 3 4"), Do([&]() {
+                    EXPECT_FALSE(IsDragSessionActive(tab_strip));
+                    EXPECT_EQ(group, model->GetFocusedGroup());
+                    EXPECT_TRUE(model->IsTabPinned(0));
+                    EXPECT_TRUE(model->IsTabPinned(1));
+                    EXPECT_EQ(group, model->GetTabGroupForTab(3));
+                    EXPECT_EQ(group, model->GetTabGroupForTab(4));
+                  }));
+}
+
+// Canceling a detached single-tab ephemeral focus drag must return the tab
+// ungrouped to the source window without crashing on the removed group ID.
+IN_PROC_BROWSER_TEST_P(DetachToBrowserTabDragControllerTestWithFocusMode,
+                       RevertDetachedSingleFocusedEphemeralTab) {
+  ASSERT_TRUE(browser()->GetTabStripModel()->SupportsTabGroups());
+  TabStrip* tab_strip = GetTabStripForBrowser(browser());
+  if (!tab_strip->GetDragContext()->GetWidget()->IsMoveLoopSupported()) {
+    GTEST_SKIP() << "Not relevant for fallback tab dragging";
+  }
+
+  TabStripModel* model = browser()->GetTabStripModel();
+  AddTabsAndResetBrowser(browser(), 2);
+  EnsureFocusToTabStrip(tab_strip);
+  const tab_groups::TabGroupId group =
+      model->EnterFocusMode(std::vector<int>{1});
+  StopAnimating(tab_strip);
+  ASSERT_EQ(model->GetFocusedGroup(), group);
+  ASSERT_TRUE(model->IsEphemeralTabGroup(group));
+
+  RunTestSequence(StartDragStatePollers(), PressTab(tab_strip, 1),
+                  MoveTabOutUntilDetached(tab_strip, 1),
+                  WaitForBrowserCount(2u), CancelDragWithEsc(),
+                  WaitForBrowserCount(1u), CheckDragEnded(),
+                  CheckTabOrder(browser(), "0 1 2"), Do([&]() {
+                    EXPECT_EQ(model->GetFocusedGroup(), std::nullopt);
+                    EXPECT_TRUE(model->group_model()->ListTabGroups().empty());
+                    EXPECT_EQ(model->GetTabGroupForTab(1), std::nullopt);
+                  }));
 }
 
 #if BUILDFLAG(IS_CHROMEOS)

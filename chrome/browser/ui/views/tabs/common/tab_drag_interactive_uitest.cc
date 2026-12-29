@@ -3,8 +3,11 @@
 // found in the LICENSE file.
 
 #include <algorithm>
+#include <optional>
 #include <string>
+#include <string_view>
 #include <tuple>
+#include <vector>
 
 #include "base/functional/bind.h"
 #include "base/i18n/base_i18n_switches.h"
@@ -51,9 +54,13 @@
 #include "components/tab_groups/tab_group_id.h"
 #include "components/tabs/public/tab_group.h"
 #include "components/tabs/public/tab_interface.h"
+#include "content/public/browser/web_contents.h"
 #include "content/public/test/browser_test.h"
+#include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/common/features.h"
 #include "third_party/blink/public/common/manifest/manifest.h"
+#include "ui/base/interaction/element_identifier.h"
+#include "ui/base/interaction/state_observer.h"
 #include "ui/base/models/list_selection_model.h"
 #include "ui/base/ozone_buildflags.h"
 #include "ui/base/test/ui_controls.h"
@@ -63,6 +70,7 @@
 #include "ui/events/gesture_event_details.h"
 #include "ui/events/keycodes/keyboard_codes.h"
 #include "ui/events/test/event_generator.h"
+#include "ui/gfx/geometry/vector2d.h"
 #include "ui/views/controls/scroll_view.h"
 #include "ui/views/interaction/interactive_views_test.h"
 #include "ui/views/interaction/mouse/interaction_test_util_mouse.h"
@@ -1442,6 +1450,7 @@ class TabDragFocusModeTest : public TabDragTest {
       override {
     auto enabled = TabDragTest::GetEnabledFeatures();
     enabled.push_back({features::kTabGroupsFocusing, {}});
+    enabled.push_back({features::kNonGroupFocus, {}});
     return enabled;
   }
 };
@@ -1579,6 +1588,47 @@ IN_PROC_BROWSER_TEST_P(TabDragFocusModeTest,
                                : new_tab_button_x > new_tab_button_x_before;
              }))),
       ReleaseMouse(), WaitForState(kDragStatePoller, false));
+}
+
+// Dragging the sole tab of an ephemeral focused group along the strip and then
+// out of the strip detaches it ungrouped into a new window and exits focus
+// mode.
+IN_PROC_BROWSER_TEST_P(TabDragFocusModeTest,
+                       DetachSingleFocusedEphemeralTabIntoNewWindow) {
+  TabStripModel* tab_strip_model = browser()->GetTabStripModel();
+  ASSERT_NE(nullptr, tab_strip_model);
+  // Drag slightly along the strip first so the in-strip container drag handler
+  // runs before detaching into a new window.
+  const gfx::Vector2d drag_offset = is_horizontal()
+                                        ? gfx::Vector2d(is_rtl() ? -40 : 40, 0)
+                                        : gfx::Vector2d(0, 40);
+  RunTestSequence(
+      AddInstrumentedTab(kSecondTab, GURL(chrome::kChromeUIBookmarksURL), 1),
+      AddInstrumentedTab(kThirdTab, GURL(chrome::kChromeUISettingsURL), 2),
+      Do([&]() {
+        const tab_groups::TabGroupId group =
+            tab_strip_model->EnterFocusMode(std::vector<int>{1});
+        ASSERT_EQ(tab_strip_model->GetFocusedGroup(), group);
+        ASSERT_TRUE(tab_strip_model->IsEphemeralTabGroup(group));
+        views::test::RunScheduledLayout(&GetBrowserView());
+      }),
+      PollState(kBrowserCountPoller, GetBrowserCount()),
+      PollState(kDragStatePoller, GetDragActive()),
+      StartDragTabByOffset(1, drag_offset),
+      WaitForState(kDragStatePoller, true), MoveMouseOutOfTabstrip(),
+      WaitForState(kBrowserCountPoller, 2u), WaitForDetachedWindowVisible(),
+      ReleaseMouseAsync(), WaitForState(kDragStatePoller, false), Do([&]() {
+        EXPECT_EQ(2, tab_strip_model->count());
+        EXPECT_EQ(std::nullopt, tab_strip_model->GetFocusedGroup());
+        EXPECT_TRUE(tab_strip_model->group_model()->ListTabGroups().empty());
+
+        TabStripModel* const new_model = GetLatestBrowser().GetTabStripModel();
+        EXPECT_EQ(1, new_model->count());
+        EXPECT_EQ(GURL(chrome::kChromeUIBookmarksURL),
+                  new_model->GetWebContentsAt(0)->GetURL());
+        EXPECT_EQ(std::nullopt, new_model->GetTabGroupForTab(0));
+        EXPECT_TRUE(new_model->group_model()->ListTabGroups().empty());
+      }));
 }
 
 IN_PROC_BROWSER_TEST_P(TabDragTest, DragCollapsedGroupStaysCollapsed) {

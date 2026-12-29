@@ -35,6 +35,7 @@
 #include "base/metrics/user_metrics_action.h"
 #include "base/notimplemented.h"
 #include "base/notreached.h"
+#include "base/numerics/safe_conversions.h"
 #include "base/observer_list.h"
 #include "base/trace_event/common/trace_event_common.h"
 #include "base/trace_event/trace_event.h"
@@ -77,6 +78,7 @@
 #include "chrome/browser/ui/tabs/tab_strip_focus_announcer.h"
 #include "chrome/browser/ui/tabs/tab_strip_model_delegate.h"
 #include "chrome/browser/ui/tabs/tab_strip_model_observer.h"
+#include "chrome/browser/ui/tabs/tab_strip_model_selection_state.h"
 #include "chrome/browser/ui/tabs/tab_strip_user_gesture_details.h"
 #include "chrome/browser/ui/tabs/tab_utils.h"
 #include "chrome/browser/ui/tabs/vertical_tab_strip_metrics.h"
@@ -108,6 +110,7 @@
 #include "components/tabs/public/split_tab_collection.h"
 #include "components/tabs/public/split_tab_data.h"
 #include "components/tabs/public/tab_alert.h"
+#include "components/tabs/public/tab_collection.h"
 #include "components/tabs/public/tab_collection_types.h"
 #include "components/tabs/public/tab_group.h"
 #include "components/tabs/public/tab_group_tab_collection.h"
@@ -1357,10 +1360,35 @@ void TabStripModel::MoveSelectedTabsTo(
       last_pinned_index - static_cast<int>(pinned_selected_indices.size()) + 1,
       std::nullopt);
 
-  const int first_unpinned_index =
+  int first_unpinned_index =
       std::clamp(index + static_cast<int>(pinned_selected_indices.size()),
                  pinned_tab_count,
                  count() - static_cast<int>(unpinned_selected_indices.size()));
+
+  // Keep a focused group anchored relative to hidden tabs when a drag targets
+  // it alongside pinned tabs (e.g. legacy TabStrip skips focus-range clamping
+  // when the first dragged tab is pinned).
+  if (!unpinned_selected_indices.empty() && into_group.has_value() &&
+      into_group == GetFocusedGroup() && group_model_ &&
+      group_model_->ContainsTabGroup(*into_group)) {
+    const gfx::Range group_range =
+        group_model_->GetTabGroup(*into_group)->ListTabs();
+    const int group_start = base::checked_cast<int>(group_range.start());
+    const int group_end = base::checked_cast<int>(group_range.end());
+    const int moved_before_group = base::checked_cast<int>(
+        std::ranges::count_if(unpinned_selected_indices, [group_start](int i) {
+          return i < group_start;
+        }));
+    const int moved_in_group = base::checked_cast<int>(std::ranges::count_if(
+        unpinned_selected_indices, [group_start, group_end](int i) {
+          return i >= group_start && i < group_end;
+        }));
+    const int min_index = group_start - moved_before_group;
+    const int max_index =
+        min_index + (group_end - group_start) - moved_in_group;
+    first_unpinned_index =
+        std::clamp(first_unpinned_index, min_index, max_index);
+  }
 
   MoveTabsToIndexImpl(unpinned_selected_indices, first_unpinned_index,
                       into_group);
@@ -1380,14 +1408,6 @@ void TabStripModel::MoveGroupTo(const tab_groups::TabGroupId& group,
   const gfx::Range tabs_in_group = group_model_->GetTabGroup(group)->ListTabs();
   if (static_cast<int>(tabs_in_group.start()) == to_index) {
     return;
-  }
-
-  std::optional<split_tabs::SplitTabId> destination_split =
-      MoveBreaksSplitContiguity(static_cast<int>(tabs_in_group.start()),
-                                tabs_in_group.length(), to_index);
-  if (destination_split.has_value()) {
-    RemoveSplitImpl(destination_split.value(),
-                    SplitTabChange::SplitTabRemoveReason::kSplitTabRemoved);
   }
 
   MoveGroupToImpl(group, to_index);
@@ -1446,6 +1466,14 @@ void TabStripModel::MoveGroupToImpl(const tab_groups::TabGroupId& group,
   CHECK(locked_ephemeral_group_ != group);
   const gfx::Range tabs_in_group = group_model_->GetTabGroup(group)->ListTabs();
   CHECK_GT(tabs_in_group.length(), 0u);
+
+  if (std::optional<split_tabs::SplitTabId> destination_split =
+          MoveBreaksSplitContiguity(static_cast<int>(tabs_in_group.start()),
+                                    tabs_in_group.length(), to_index);
+      destination_split.has_value()) {
+    RemoveSplitImpl(destination_split.value(),
+                    SplitTabChange::SplitTabRemoveReason::kSplitTabRemoved);
+  }
 
   std::vector<int> tab_indices;
   for (size_t i = tabs_in_group.start(); i < tabs_in_group.end(); ++i) {
@@ -5985,7 +6013,7 @@ void TabStripModel::MoveTabsToIndexImpl(
     return;
   }
 
-  static constexpr tabs::TabCollection::TypeEnumSet kRetainCollectionTypes = {
+  tabs::TabCollection::TypeEnumSet retain_collection_types = {
       tabs::TabCollection::Type::SPLIT, tabs::TabCollection::Type::GROUP};
 
   const int pinned_tab_count = IndexOfFirstNonPinnedTab();
@@ -6000,12 +6028,34 @@ void TabStripModel::MoveTabsToIndexImpl(
   CHECK(all_tabs_pinned || all_tabs_unpinned);
   CHECK(std::ranges::is_sorted(tab_indices));
 
+  // Moving all tabs of `group` into `group` is a no-op at its current start
+  // index; otherwise delegate to `MoveGroupToImpl()`. Moving a strict superset
+  // of `group` into `group` drops `GROUP` retention so `MoveTabsRecursive()`
+  // does not skip `group` while searching for the destination collection.
+  if (group.has_value() && group_model_ &&
+      group_model_->ContainsTabGroup(*group)) {
+    const gfx::Range group_range =
+        group_model_->GetTabGroup(*group)->ListTabs();
+    const int group_start = base::checked_cast<int>(group_range.start());
+    const int group_end = base::checked_cast<int>(group_range.end());
+    const auto group_indices = std::views::iota(group_start, group_end);
+    if (std::ranges::equal(tab_indices, group_indices)) {
+      if (destination_index != group_start) {
+        MoveGroupToImpl(*group, destination_index);
+      }
+      return;
+    }
+    if (std::ranges::includes(tab_indices, group_indices)) {
+      retain_collection_types = {tabs::TabCollection::Type::SPLIT};
+    }
+  }
+
   // Update `contents_data`.
   MoveTabsWithNotifications(
       tab_indices, destination_index,
       base::BindOnce(&tabs::TabStripCollection::MoveTabsRecursive,
                      base::Unretained(contents_data_.get()), tab_indices,
-                     destination_index, group, pin, kRetainCollectionTypes));
+                     destination_index, group, pin, retain_collection_types));
 }
 
 void TabStripModel::TabGroupStateChanged(
@@ -6227,7 +6277,22 @@ TabStripModel::GetSelectionRangeFromAnchorToTab(tabs::TabInterface* tab) {
     end_tab = GetSplitData(split_id.value())->ListTabs().back();
   }
 
-  return GetTabRange(start_tab, end_tab);
+  std::vector<tabs::TabInterface*> tabs = GetTabRange(start_tab, end_tab);
+  // Skip hidden tabs outside the focused group when range-selecting between two
+  // tabs that keep focus mode active (e.g. a pinned tab and a focused tab).
+  if (const std::optional<tab_groups::TabGroupId> focused_group =
+          GetFocusedGroup();
+      focused_group.has_value() &&
+      tabs::TabStripModelSelectionState::IsTabValidInFocusedGroup(
+          tab, focused_group) &&
+      tabs::TabStripModelSelectionState::IsTabValidInFocusedGroup(
+          selection_model_.anchor_tab(), focused_group)) {
+    std::erase_if(tabs, [focused_group](const tabs::TabInterface* candidate) {
+      return !tabs::TabStripModelSelectionState::IsTabValidInFocusedGroup(
+          candidate, focused_group);
+    });
+  }
+  return tabs;
 }
 
 std::vector<std::pair<int, int>> TabStripModel::CalculateIncrementalTabMoves(

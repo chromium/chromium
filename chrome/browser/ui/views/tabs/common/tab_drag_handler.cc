@@ -155,6 +155,12 @@ void TabDragHandler::InitializeDrag(
     const ui::ListSelectionModel& original_selection_model,
     const ui::LocatedEvent& event) {
   ResetDragState();
+  // Do not start a drag while a focus-mode transition is animating (mirroring
+  // `TabStrip::MaybeStartDrag()`), because an exiting ephemeral group stays
+  // locked against moves and detaches until the transition ends.
+  if (root_node_->GetController()->GetFocusTransition().has_value()) {
+    return;
+  }
   drag_controller_ = std::make_unique<TabDragController>();
 
   DragInitData drag_init_data;
@@ -288,6 +294,12 @@ TabDragHandler::GetFullySelectedGroups(
   for (const auto& [group_id, dragged_tab_count] : dragged_group_tab_counts) {
     const auto* group = tab_strip_model_->group_model()->GetTabGroup(group_id);
     CHECK(group);
+    // Ephemeral groups only wrap focused ungrouped tabs and are removed on
+    // detach, so selecting all of their tabs should drag the tabs rather than
+    // the temporary group header.
+    if (tab_strip_model_->IsEphemeralTabGroup(group_id)) {
+      continue;
+    }
     if (group->tab_count() == dragged_tab_count) {
       auto* selected_node = GetNodeForTabGroup(group_id);
       CHECK(selected_node);

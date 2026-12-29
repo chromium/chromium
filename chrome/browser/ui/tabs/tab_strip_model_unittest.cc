@@ -47,6 +47,7 @@
 #include "chrome/browser/ui/tabs/tab_model.h"
 #include "chrome/browser/ui/tabs/tab_muted_utils.h"
 #include "chrome/browser/ui/tabs/tab_strip_model_observer.h"
+#include "chrome/browser/ui/tabs/tab_strip_model_selection_state.h"
 #include "chrome/browser/ui/tabs/tab_strip_model_test_utils.h"
 #include "chrome/browser/ui/tabs/tab_strip_user_gesture_details.h"
 #include "chrome/browser/ui/tabs/tab_utils.h"
@@ -6837,6 +6838,171 @@ TEST_F(TabStripModelTest, MoveTwoGroupTabs) {
   EXPECT_EQ(tabstrip()->GetTabGroupForTab(2), group_id);
   EXPECT_EQ(tabstrip()->GetTabGroupForTab(3), group_id);
   EXPECT_FALSE(tabstrip()->GetTabGroupForTab(4).has_value());
+
+  tabstrip()->CloseAllTabs();
+}
+
+// Verifies moving all tabs of a group into itself is a no-op at its current
+// start index and repositions the group cleanly when the destination differs
+// (including when a pinned tab is also selected before an ungrouped gap).
+TEST_F(TabStripModelTest, MoveSelectedTabsToWithEntireGroupIntoSameGroup) {
+  PrepareTabs(tabstrip(), 4);
+  const tab_groups::TabGroupId group_id = tabstrip()->AddToNewGroup({1});
+  ASSERT_EQ("0 1g0 2 3", GetTabStripStateString(tabstrip(), true));
+
+  tabstrip()->ActivateTabAt(1);
+  tabstrip()->MoveSelectedTabsTo(1, group_id);
+  EXPECT_EQ("0 1g0 2 3", GetTabStripStateString(tabstrip(), true));
+  EXPECT_TRUE(tabstrip()->group_model()->ContainsTabGroup(group_id));
+
+  tabstrip()->AddToExistingGroup({2}, group_id);
+  tabstrip()->ActivateTabAt(1);
+  tabstrip()->SelectTabAt(2);
+  tabstrip()->MoveSelectedTabsTo(1, group_id);
+  EXPECT_EQ("0 1g0 2g0 3", GetTabStripStateString(tabstrip(), true));
+
+  // Moving past the current start index (`destination_index > group_start`).
+  tabstrip()->MoveSelectedTabsTo(2, group_id);
+  EXPECT_EQ("0 3 1g0 2g0", GetTabStripStateString(tabstrip(), true));
+  EXPECT_TRUE(tabstrip()->group_model()->ContainsTabGroup(group_id));
+
+  // Selecting a pinned tab plus all tabs of the group across a gap moves the
+  // group earlier (`destination_index < group_start`) without crashing.
+  tabstrip()->SetTabPinned(0, true);
+  tabstrip()->ActivateTabAt(2);
+  tabstrip()->SelectTabAt(3);
+  tabstrip()->SelectTabAt(0);
+  tabstrip()->MoveSelectedTabsTo(0, group_id);
+  EXPECT_EQ("0p 1g0 2g0 3", GetTabStripStateString(tabstrip(), true));
+  EXPECT_TRUE(tabstrip()->group_model()->ContainsTabGroup(group_id));
+
+  tabstrip()->CloseAllTabs();
+}
+
+// Verifies repositioning a whole group through `MoveSelectedTabsTo()` dissolves
+// an overlapping destination split via `MoveGroupToImpl()`.
+TEST_F(TabStripModelTest, MoveSelectedTabsToWholeGroupIntoSplitRemovesSplit) {
+  PrepareTabs(tabstrip(), 5);
+  tabstrip()->ActivateTabAt(1);
+  const split_tabs::SplitTabId split_id = tabstrip()->AddToNewSplit(
+      {2}, split_tabs::SplitTabVisualData(),
+      split_tabs::SplitTabCreatedSource::kToolbarButton);
+  const tab_groups::TabGroupId group_id = tabstrip()->AddToNewGroup({3, 4});
+  ASSERT_EQ("0 1s 2s 3g0 4g0", GetTabStripStateString(tabstrip(), true));
+
+  tabstrip()->ActivateTabAt(3);
+  tabstrip()->SelectTabAt(4);
+  tabstrip()->MoveSelectedTabsTo(2, group_id);
+  EXPECT_FALSE(tabstrip()->ContainsSplit(split_id));
+  EXPECT_TRUE(tabstrip()->group_model()->ContainsTabGroup(group_id));
+  EXPECT_EQ("0 1 3g0 4g0 2", GetTabStripStateString(tabstrip(), true));
+
+  tabstrip()->CloseAllTabs();
+}
+
+// Verifies range selection (`ExtendSelectionTo` / `AddSelectionFromAnchorTo`)
+// skips hidden tabs outside the focused group when both endpoints remain valid
+// in focus mode, and keeps the full range when the target exits focus mode.
+TEST_F(TabStripModelTest, ExtendSelectionSkipsHiddenTabsInFocusMode) {
+  PrepareTabs(tabstrip(), 5);
+  tabstrip()->SetTabPinned(0, true);
+  const tab_groups::TabGroupId group_id = tabstrip()->AddToNewGroup({2, 3});
+  tabstrip()->EnterFocusMode(group_id);
+  ASSERT_EQ(group_id, tabstrip()->GetFocusedGroup());
+
+  auto selected_indices = [&]() {
+    return tabstrip()
+        ->selection_model()
+        .GetListSelectionModel()
+        .selected_indices();
+  };
+
+  // Forward Shift+click from pinned tab 0 to focused tab 2 skips hidden tab 1.
+  tabstrip()->ActivateTabAt(0);
+  tabstrip()->ExtendSelectionTo(2);
+  EXPECT_EQ(group_id, tabstrip()->GetFocusedGroup());
+  EXPECT_EQ(ui::ListSelectionModel::SelectedIndices({0, 2}),
+            selected_indices());
+
+  // Reverse Shift+click from focused tab 3 to pinned tab 0 skips hidden tab 1.
+  tabstrip()->ActivateTabAt(3);
+  tabstrip()->ExtendSelectionTo(0);
+  EXPECT_EQ(group_id, tabstrip()->GetFocusedGroup());
+  EXPECT_EQ(ui::ListSelectionModel::SelectedIndices({0, 2, 3}),
+            selected_indices());
+
+  // Ctrl/Cmd+Shift+click from pinned tab 0 to focused tab 2 also skips tab 1.
+  tabstrip()->ActivateTabAt(0);
+  tabstrip()->AddSelectionFromAnchorTo(2);
+  EXPECT_EQ(group_id, tabstrip()->GetFocusedGroup());
+  EXPECT_EQ(ui::ListSelectionModel::SelectedIndices({0, 2}),
+            selected_indices());
+
+  // Extending directly onto a tab outside the focused group exits focus mode
+  // and retains the full range including the target.
+  tabstrip()->ActivateTabAt(0);
+  tabstrip()->ExtendSelectionTo(1);
+  EXPECT_EQ(std::nullopt, tabstrip()->GetFocusedGroup());
+  EXPECT_EQ(ui::ListSelectionModel::SelectedIndices({0, 1}),
+            selected_indices());
+
+  tabstrip()->CloseAllTabs();
+}
+
+// Verifies `MoveSelectedTabsTo()` keeps a focused group anchored relative to
+// hidden tabs (for both whole-group and subset selections with pinned tabs)
+// and handles strict-superset moves into the same group without crashing.
+TEST_F(TabStripModelTest,
+       MoveSelectedTabsToFocusedGroupClampsAndHandlesSuperset) {
+  PrepareTabs(tabstrip(), 5);
+  tabstrip()->SetTabPinned(0, true);
+  const tab_groups::TabGroupId group_id = tabstrip()->AddToNewGroup({2, 3});
+  tabstrip()->EnterFocusMode(group_id);
+  ASSERT_EQ("0p 1 2g0 3g0 4", GetTabStripStateString(tabstrip(), true));
+
+  // Pinned tab + entire focused group stays anchored past hidden tab 1.
+  ui::ListSelectionModel selection;
+  selection.AddIndexToSelection(0);
+  selection.AddIndexToSelection(2);
+  selection.AddIndexToSelection(3);
+  selection.set_anchor(2);
+  selection.set_active(0);
+  tabstrip()->SetSelectionFromModel(selection);
+  tabstrip()->MoveSelectedTabsTo(0, group_id);
+  EXPECT_EQ("0p 1 2g0 3g0 4", GetTabStripStateString(tabstrip(), true));
+
+  // Pinned tab + strict subset of focused group clamps into the group range.
+  selection.Clear();
+  selection.AddIndexToSelection(0);
+  selection.AddIndexToSelection(2);
+  selection.set_anchor(2);
+  selection.set_active(0);
+  tabstrip()->SetSelectionFromModel(selection);
+  tabstrip()->MoveSelectedTabsTo(0, group_id);
+  EXPECT_EQ("0p 1 2g0 3g0 4", GetTabStripStateString(tabstrip(), true));
+
+  // Leading strict superset `{1, 2, 3}` and trailing strict superset
+  // `{1, 2, 3, 4}` move into `group_id` without skipping the destination group.
+  selection.Clear();
+  selection.AddIndexToSelection(1);
+  selection.AddIndexToSelection(2);
+  selection.AddIndexToSelection(3);
+  selection.set_anchor(1);
+  selection.set_active(2);
+  tabstrip()->SetSelectionFromModel(selection);
+  tabstrip()->MoveSelectedTabsTo(1, group_id);
+  EXPECT_EQ("0p 1g0 2g0 3g0 4", GetTabStripStateString(tabstrip(), true));
+
+  selection.Clear();
+  selection.AddIndexToSelection(1);
+  selection.AddIndexToSelection(2);
+  selection.AddIndexToSelection(3);
+  selection.AddIndexToSelection(4);
+  selection.set_anchor(1);
+  selection.set_active(2);
+  tabstrip()->SetSelectionFromModel(selection);
+  tabstrip()->MoveSelectedTabsTo(1, group_id);
+  EXPECT_EQ("0p 1g0 2g0 3g0 4g0", GetTabStripStateString(tabstrip(), true));
 
   tabstrip()->CloseAllTabs();
 }

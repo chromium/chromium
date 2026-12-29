@@ -19,6 +19,7 @@
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/metrics/user_action_tester.h"
 #include "base/test/run_until.h"
+#include "base/time/time.h"
 #include "build/build_config.h"
 #include "chrome/browser/ui/animation/browser_animation_controller.h"
 #include "chrome/browser/ui/browser_commands.h"
@@ -36,6 +37,7 @@
 #include "chrome/browser/ui/views/tabs/common/root_tab_collection_node.h"
 #include "chrome/browser/ui/views/tabs/common/tab_collection_animating_layout_manager.h"
 #include "chrome/browser/ui/views/tabs/common/tab_collection_node.h"
+#include "chrome/browser/ui/views/tabs/common/tab_drag_handler.h"
 #include "chrome/browser/ui/views/tabs/common/tab_group_header_view.h"
 #include "chrome/browser/ui/views/tabs/common/tab_group_view.h"
 #include "chrome/browser/ui/views/tabs/common/tab_view.h"
@@ -58,12 +60,18 @@
 #include "components/tabs/public/tab_group.h"
 #include "components/tabs/public/tab_interface.h"
 #include "content/public/test/browser_test.h"
+#include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/skia/include/core/SkColor.h"
 #include "ui/base/l10n/l10n_util.h"
+#include "ui/base/models/list_selection_model.h"
 #include "ui/color/color_provider.h"
 #include "ui/display/screen.h"
+#include "ui/events/event.h"
+#include "ui/events/event_constants.h"
+#include "ui/events/types/event_type.h"
 #include "ui/gfx/animation/animation_container.h"
 #include "ui/gfx/animation/animation_test_api.h"
+#include "ui/gfx/geometry/point.h"
 #include "ui/gfx/scoped_animation_duration_scale_mode.h"
 #include "ui/menus/simple_menu_model.h"
 #include "ui/views/interaction/element_tracker_views.h"
@@ -1238,6 +1246,62 @@ IN_PROC_BROWSER_TEST_F(TabStripControllerFocusTransitionBrowserTest,
   EXPECT_FALSE(IsAnyTabLayoutAnimating());
   EXPECT_FALSE(
       tab_strip_collection_controller()->GetFocusTransition().has_value());
+}
+
+// Drag initialization is ignored while a focus-mode exit transition keeps an
+// ephemeral group locked, and resumes once the transition finishes.
+IN_PROC_BROWSER_TEST_F(TabStripControllerFocusTransitionBrowserTest,
+                       IgnoresDragDuringEphemeralExitTransition) {
+  AppendTab();
+  AppendTab();
+  TabStripModel* const model = browser()->GetTabStripModel();
+  const tab_groups::TabGroupId group_id = model->EnterFocusMode({1});
+  RunScheduledLayouts();
+  ASSERT_TRUE(model->group_model()->ContainsTabGroup(group_id));
+
+  EnableRichAnimations();
+  model->ExitFocusMode();
+  RunScheduledLayouts();
+  ASSERT_TRUE(IsFocusMotionAnimating());
+  ASSERT_TRUE(model->IsEphemeralGroupRemovalLocked(group_id));
+
+  TabCollectionNode* const tab_node =
+      root_node()->GetNodeForHandle(model->GetTabAtIndex(1)->GetHandle());
+  TabCollectionNode* const group_node =
+      unpinned_collection_node()->GetChildNodeOfType(
+          TabCollectionNode::Type::GROUP);
+  ASSERT_TRUE(tab_node);
+  ASSERT_TRUE(group_node);
+
+  TabDragHandler& drag_handler =
+      tab_strip_collection_controller()->GetDragHandler();
+  const ui::ListSelectionModel selection =
+      model->selection_model().GetListSelectionModel();
+  ui::MouseEvent press_event(ui::EventType::kMousePressed, gfx::Point(),
+                             gfx::Point(), base::TimeTicks::Now(),
+                             ui::EF_LEFT_MOUSE_BUTTON,
+                             ui::EF_LEFT_MOUSE_BUTTON);
+  ui::MouseEvent drag_event(ui::EventType::kMouseDragged, gfx::Point(),
+                            gfx::Point(), base::TimeTicks::Now(),
+                            ui::EF_LEFT_MOUSE_BUTTON, 0);
+
+  drag_handler.InitializeDrag(*tab_node, selection, press_event);
+  EXPECT_FALSE(drag_handler.ContinueDrag(*tab_node->view(), drag_event));
+  drag_handler.InitializeDrag(*group_node, selection, press_event);
+  EXPECT_FALSE(drag_handler.ContinueDrag(*group_node->view(), drag_event));
+
+  FinishFocusMotion();
+  ASSERT_FALSE(model->group_model()->ContainsTabGroup(group_id));
+
+  TabCollectionNode* const ungrouped_tab_node =
+      root_node()->GetNodeForHandle(model->GetTabAtIndex(1)->GetHandle());
+  ASSERT_TRUE(ungrouped_tab_node);
+  drag_handler.InitializeDrag(*ungrouped_tab_node, selection, press_event);
+  EXPECT_TRUE(
+      drag_handler.ContinueDrag(*ungrouped_tab_node->view(), drag_event));
+  drag_handler.EndDrag(EndDragReason::kCancel);
+  EXPECT_FALSE(
+      drag_handler.ContinueDrag(*ungrouped_tab_node->view(), drag_event));
 }
 
 // Without rich animations the controller snaps the motion to its resting

@@ -1770,35 +1770,45 @@ TabDragController::Detach(ReleaseCapture release_capture) {
     }
   }
 
-  const bool detaching_ephemeral_group_header =
-      drag_data_.group_header_drag_data_.has_value() &&
-      attached_model->GetFocusedGroup() == drag_data_.group_header_id() &&
-      attached_model->IsEphemeralTabGroup(*drag_data_.group_header_id());
+  std::optional<tab_groups::TabGroupId> focused_ephemeral_group;
+  if (const std::optional<tab_groups::TabGroupId> focused_group =
+          attached_model->GetFocusedGroup();
+      focused_group.has_value() &&
+      attached_model->IsEphemeralTabGroup(*focused_group)) {
+    focused_ephemeral_group = focused_group;
+  }
 
   std::vector<std::variant<std::unique_ptr<DetachedTab>,
                            std::unique_ptr<DetachedTabCollection>>>
       owned_tabs_and_collections =
           attached_model->DetachTabsAndCollectionsForInsertion(dragged_indices);
 
-  if (detaching_ephemeral_group_header) {
+  if (focused_ephemeral_group.has_value() &&
+      !attached_model->group_model()->ContainsTabGroup(
+          *focused_ephemeral_group)) {
     // DetachTabsAndCollectionsForInsertion() removes ephemeral focused groups
     // into ungrouped tabs so they are not promoted to a permanent group in the
-    // target window. Update `drag_data_` to reflect that the group header no
-    // longer exists and the remaining drag is a normal multi-tab drag.
-    const tab_groups::TabGroupId removed_group = *drag_data_.group_header_id();
-    std::erase_if(drag_data_.tab_drag_data_, [&](const TabDragData& datum) {
-      return datum.is_group_header && datum.tab_group_data.has_value() &&
-             datum.tab_group_data->group_id == removed_group;
-    });
+    // target window. Only header-initiated drags include the group's header
+    // entry (tab-initiated drags skip ephemeral headers), so drop the header
+    // only on header drags and clear stale group data for all drags.
+    const tab_groups::TabGroupId removed_group = *focused_ephemeral_group;
+    if (drag_data_.group_header_id() == removed_group) {
+      std::erase_if(drag_data_.tab_drag_data_, [&](const TabDragData& datum) {
+        return datum.is_group_header && datum.tab_group_data.has_value() &&
+               datum.tab_group_data->group_id == removed_group;
+      });
+      drag_data_.dragging_groups.erase(removed_group);
+      drag_data_.group_header_drag_data_.reset();
+      drag_data_.source_view_index_ = 0;
+    } else {
+      CHECK(!drag_data_.dragging_groups.contains(removed_group));
+    }
     for (TabDragData& datum : drag_data_.tab_drag_data_) {
       if (datum.tab_group_data.has_value() &&
           datum.tab_group_data->group_id == removed_group) {
         datum.tab_group_data.reset();
       }
     }
-    drag_data_.dragging_groups.erase(removed_group);
-    drag_data_.group_header_drag_data_.reset();
-    drag_data_.source_view_index_ = 0;
   }
 
   // If we've removed the last Tab from the TabDragContext, hide the

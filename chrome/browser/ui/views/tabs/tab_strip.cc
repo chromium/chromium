@@ -960,6 +960,12 @@ class TabStrip::TabDragContextImpl : public TabDragContext,
     std::map<tab_groups::TabGroupId, TabGroupHeader*> fully_selected_groups =
         tab_strip_->GetGroupHeaders();
     std::erase_if(fully_selected_groups, [this](const auto& entry) {
+      // Ephemeral groups only wrap focused ungrouped tabs and are removed on
+      // detach, so selecting all of their tabs should drag the tabs rather than
+      // the temporary group header.
+      if (GetTabStripModel()->IsEphemeralTabGroup(entry.first)) {
+        return true;
+      }
       const gfx::Range tabs_in_group = tab_strip_->ListTabsInGroup(entry.first);
       for (size_t index = tabs_in_group.start(); index < tabs_in_group.end();
            index++) {
