@@ -2825,6 +2825,7 @@ Unknown properties are collapsed to zero. -->
   <int value="-1180130683" label="echo-client.exe"/>
   <int value="-1160619803" label="sodamusic.exe"/>
   <int value="-1151866815" label="secureconnection.exe"/>
+  <int value="-1136951315" label="screenrec.exe">ScreenRec</int>
   <int value="-1135788845" label="ictray64.exe"/>
   <int value="-1123545802" label="cicplugin.exe"/>
   <int value="-1117704539" label="returnbin_service.exe"/>
@@ -2902,6 +2903,7 @@ Unknown properties are collapsed to zero. -->
   <int value="-488358823" label="timechamp.exe"/>
   <int value="-472748876" label="vivaldi.exe">Vivaldi</int>
   <int value="-467117681" label="pctalker.exe"/>
+  <int value="-409614580" label="claude.exe">Anthropic Claude Desktop</int>
   <int value="-387256976" label="cherry studio.exe"/>
   <int value="-374590939" label="powerpnt.exe">Microsoft PowerPoint</int>
   <int value="-368573480" label="pc_optimizer_ui.exe"/>
@@ -2955,6 +2957,7 @@ Unknown properties are collapsed to zero. -->
   <int value="244262606" label="easycleantray.exe"/>
   <int value="251935519" label="tabxtray.exe"/>
   <int value="255593641" label="webperformerwf.exe"/>
+  <int value="255656915" label="avgui.exe">AVG AntiVirus</int>
   <int value="267564382" label="cloudshield_service.exe"/>
   <int value="272349872" label="natspeak.exe">Dragon NaturallySpeaking</int>
   <int value="272886190" label="executor.exe"/>
@@ -3106,6 +3109,7 @@ Unknown properties are collapsed to zero. -->
   <int value="1672381296" label="wukongtray.exe"/>
   <int value="1683470783" label="ccleanerbrowser.exe"/>
   <int value="1712015162" label="browser.exe"/>
+  <int value="1731785767" label="grok bot.exe">xAI Grok Bot</int>
   <int value="1771574052" label="guardianhometray.exe"/>
   <int value="1779673826" label="smartwatch.exe"/>
   <int value="1780866880" label="lfc.exe"/>
