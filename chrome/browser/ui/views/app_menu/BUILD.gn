@@ -342,6 +342,7 @@ if (toolkit_views) {
       "//components/signin/public/base",
       "//components/signin/public/identity_manager",
       "//components/signin/public/identity_manager:test_support",
+      "//components/strings:components_strings",
       "//components/sync:test_support",
       "//components/sync/base",
       "//components/sync_sessions",

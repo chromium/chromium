@@ -60,9 +60,11 @@
 #include "components/prefs/pref_service.h"
 #include "components/signin/public/base/consent_level.h"
 #include "components/signin/public/base/signin_buildflags.h"
+#include "components/signin/public/base/signin_switches.h"
 #include "components/signin/public/identity_manager/account_info.h"
 #include "components/signin/public/identity_manager/identity_manager.h"
 #include "components/signin/public/identity_manager/identity_test_utils.h"
+#include "components/strings/grit/components_strings.h"
 #include "components/sync/base/features.h"
 #include "components/sync/base/pref_names.h"
 #include "components/sync/base/user_selectable_type.h"
@@ -118,7 +120,6 @@
 
 #if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
 #include "base/test/run_until.h"
-#include "components/signin/public/base/signin_switches.h"
 #endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
 
 using ::testing::ElementsAre;
@@ -238,7 +239,8 @@ class ActionAppMenuBrowserTest : public InProcessBrowserTest {
     user_settings->SetSelectedType(syncer::UserSelectableType::kHistory, true);
   }
 
-  std::unique_ptr<syncer::DataTypeProcessor> StartSessionSync() {
+  std::unique_ptr<syncer::DataTypeProcessor> StartSessionSync(
+      bool complete_initial_sync = true) {
     SignInWithTabAndHistorySync();
     sync_sessions::SessionSyncService* session_sync_service =
         SessionSyncServiceFactory::GetForProfile(browser()->GetProfile());
@@ -262,9 +264,11 @@ class ActionAppMenuBrowserTest : public InProcessBrowserTest {
         std::move(activation_response->type_processor);
     sync_processor->ConnectSync(
         std::make_unique<testing::NiceMock<syncer::MockCommitQueue>>());
-    // Complete initial session sync with no foreign devices so
-    // `OpenTabsUIDelegate` becomes available.
-    RecentTabsBuilderTestHelper().ExportToSessionSync(sync_processor.get());
+    if (complete_initial_sync) {
+      // Complete initial session sync with no foreign devices so
+      // `OpenTabsUIDelegate` becomes available.
+      RecentTabsBuilderTestHelper().ExportToSessionSync(sync_processor.get());
+    }
     return sync_processor;
   }
 
@@ -707,11 +711,13 @@ IN_PROC_BROWSER_TEST_F(ActionAppMenuWithSearchBrowserTest,
 class ActionAppMenuWithOtherDeviceTabsBrowserTest
     : public ActionAppMenuBrowserTest {
  public:
-  ActionAppMenuWithOtherDeviceTabsBrowserTest() {
+  explicit ActionAppMenuWithOtherDeviceTabsBrowserTest(
+      bool enable_cross_device_signin = true) {
 #if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
-    feature_list_.InitWithFeatures({syncer::kCrossDeviceTabsInAppMenu,
-                                    switches::kCrossDeviceSigninFromDesktop},
-                                   {});
+    feature_list_.InitWithFeatureStates(
+        {{syncer::kCrossDeviceTabsInAppMenu, true},
+         { switches::kCrossDeviceSigninFromDesktop,
+           enable_cross_device_signin }});
 #else
     feature_list_.InitAndEnableFeature(syncer::kCrossDeviceTabsInAppMenu);
 #endif
@@ -1393,6 +1399,106 @@ IN_PROC_BROWSER_TEST_F(ActionAppMenuWithOtherDeviceTabsBrowserTest,
   }));
 }
 #endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
+
+IN_PROC_BROWSER_TEST_F(ActionAppMenuWithOtherDeviceTabsBrowserTest,
+                       OtherDeviceTabsSubmenuLoadingState) {
+  std::unique_ptr<syncer::DataTypeProcessor> sync_processor =
+      StartSessionSync(/*complete_initial_sync=*/false);
+  ASSERT_EQ(nullptr,
+            SessionSyncServiceFactory::GetForProfile(browser()->GetProfile())
+                ->GetOpenTabsUIDelegate());
+
+  AppMenuControl* menu_control = GetMenuControl();
+  ASSERT_TRUE(menu_control);
+  menu_control->ShowMenuWithFlags(views::MenuRunner::NO_FLAGS);
+
+  ActionAppMenu* action_menu = menu_control->GetActionAppMenuForTesting();
+  ASSERT_TRUE(action_menu);
+  views::MenuItemView* other_device_tabs_item =
+      action_menu->root_menu_item_for_testing()->GetMenuItemByID(
+          kActionOtherDeviceTabsSubmenu);
+  ASSERT_TRUE(other_device_tabs_item);
+  action_menu->WillShowMenu(other_device_tabs_item);
+
+  views::SubmenuView* submenu = other_device_tabs_item->GetSubmenu();
+  ASSERT_TRUE(submenu);
+  EXPECT_EQ(1u, submenu->children().size());
+  ASSERT_THAT(
+      submenu->GetMenuItems(),
+      ElementsAre(Property(&views::MenuItemView::title,
+                           l10n_util::GetStringUTF16(IDS_HISTORY_LOADING))));
+  views::MenuItemView* loading_item = submenu->GetMenuItemAt(0);
+  EXPECT_EQ(views::MenuItemView::Type::kTitle, loading_item->GetType());
+  EXPECT_FALSE(loading_item->GetEnabled());
+
+  // Once initial sync completes with no other devices, the submenu updates live
+  // from the loading placeholder to the empty state.
+  RecentTabsBuilderTestHelper().ExportToSessionSync(sync_processor.get());
+  submenu = other_device_tabs_item->GetSubmenu();
+  ASSERT_TRUE(submenu);
+  std::vector<std::u16string> expected_titles = {l10n_util::GetStringUTF16(
+      IDS_SEND_TAB_TO_SELF_NO_OTHER_DEVICE_FOUND_TITLE)};
+  if (switches::IsCrossDeviceSigninFromDesktopEnabled()) {
+    expected_titles.push_back(
+        l10n_util::GetStringUTF16(IDS_SEND_TAB_TO_SELF_SIGN_IN_ON_PHONE));
+  }
+  EXPECT_EQ(expected_titles.size(), submenu->children().size());
+  std::vector<std::u16string> actual_titles;
+  for (views::MenuItemView* item : submenu->GetMenuItems()) {
+    actual_titles.push_back(item->title());
+  }
+  EXPECT_THAT(actual_titles, testing::ElementsAreArray(expected_titles));
+
+  menu_control->CloseMenu();
+}
+
+class ActionAppMenuWithOtherDeviceTabsCrossDeviceSigninOffBrowserTest
+    : public ActionAppMenuWithOtherDeviceTabsBrowserTest {
+ public:
+  ActionAppMenuWithOtherDeviceTabsCrossDeviceSigninOffBrowserTest()
+      : ActionAppMenuWithOtherDeviceTabsBrowserTest(
+            /*enable_cross_device_signin=*/false) {
+    visibility_feature_.InitAndEnableFeature(
+        syncer::kDeviceTabVisibilitySettings);
+  }
+
+ private:
+  base::test::ScopedFeatureList visibility_feature_;
+};
+
+IN_PROC_BROWSER_TEST_F(
+    ActionAppMenuWithOtherDeviceTabsCrossDeviceSigninOffBrowserTest,
+    OtherDeviceTabsSubmenuZeroOtherDevicesWithoutSignInPrompt) {
+  ASSERT_FALSE(switches::IsCrossDeviceSigninFromDesktopEnabled());
+  std::unique_ptr<syncer::DataTypeProcessor> sync_processor =
+      StartSessionSync();
+
+  AppMenuControl* menu_control = GetMenuControl();
+  ASSERT_TRUE(menu_control);
+  menu_control->ShowMenuWithFlags(views::MenuRunner::NO_FLAGS);
+
+  ActionAppMenu* action_menu = menu_control->GetActionAppMenuForTesting();
+  ASSERT_TRUE(action_menu);
+  views::MenuItemView* other_device_tabs_item =
+      action_menu->root_menu_item_for_testing()->GetMenuItemByID(
+          kActionOtherDeviceTabsSubmenu);
+  ASSERT_TRUE(other_device_tabs_item);
+  action_menu->WillShowMenu(other_device_tabs_item);
+
+  const std::u16string expected_header = l10n_util::GetStringUTF16(
+      IDS_SEND_TAB_TO_SELF_NO_OTHER_DEVICE_FOUND_TITLE);
+  views::SubmenuView* submenu = other_device_tabs_item->GetSubmenu();
+  ASSERT_TRUE(submenu);
+  EXPECT_EQ(1u, submenu->children().size());
+  ASSERT_THAT(
+      submenu->GetMenuItems(),
+      ElementsAre(Property(&views::MenuItemView::title, expected_header)));
+  views::MenuItemView* header_item = submenu->GetMenuItemAt(0);
+  EXPECT_EQ(views::MenuItemView::Type::kTitle, header_item->GetType());
+  EXPECT_FALSE(header_item->GetEnabled());
+
+  menu_control->CloseMenu();
+}
 
 IN_PROC_BROWSER_TEST_F(ActionAppMenuWithOtherDeviceTabsBrowserTest,
                        OtherDeviceTabsNewBadgeShownAndUsedOnOpenTab) {
