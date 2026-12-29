@@ -64,6 +64,9 @@ public class CastWebContentsIntentUtilsTest {
         Assert.assertEquals(mWebContents, webContents);
         Assert.assertTrue(CastWebContentsIntentUtils.isTouchable(in));
         Assert.assertEquals(Intent.ACTION_VIEW, in.getAction());
+        Assert.assertEquals(
+                Intent.FLAG_ACTIVITY_NO_USER_ACTION,
+                in.getFlags() & Intent.FLAG_ACTIVITY_NO_USER_ACTION);
     }
 
     @Test

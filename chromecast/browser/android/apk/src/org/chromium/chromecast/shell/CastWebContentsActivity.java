@@ -126,6 +126,7 @@ public class CastWebContentsActivity extends ComponentActivity {
     private final Controller<String> mSessionIdState = new Controller<>();
     // Set this to cause the Activity to finish.
     private final Controller<String> mIsFinishingState = new Controller<>();
+    private boolean mIsFinishing;
     // Set in unittests to skip some behavior.
     private final Controller<Unit> mIsTestingState = new Controller<>();
     // Set at creation. Handles destroying SurfaceHelper.
@@ -161,7 +162,7 @@ public class CastWebContentsActivity extends ComponentActivity {
                             // process before the teardown timer in CastWebContentsSurfaceHelper
                             // fires.
                             if (!CastBrowserHelper.isBrowserInitialized()) {
-                                mIsFinishingState.set("Browser process not initialized");
+                                setFinishingState("Browser process not initialized");
                                 return;
                             }
 
@@ -178,7 +179,7 @@ public class CastWebContentsActivity extends ComponentActivity {
                                                             CastSwitches.CAST_APP_BACKGROUND_COLOR,
                                                             Color.BLACK)),
                                             (Uri uri) ->
-                                                    mIsFinishingState.set(
+                                                    setFinishingState(
                                                             "Delayed teardown for URI: " + uri),
                                             mSurfaceAvailable));
                         }));
@@ -251,6 +252,7 @@ public class CastWebContentsActivity extends ComponentActivity {
 
         Controller<Boolean> keepScreenOnIntentState = new Controller<>();
         mGotIntentState
+                .andIgnore(not(mIsFinishingState))
                 .filter(intent -> !CastWebContentsIntentUtils.isIntentFromCastCore(intent))
                 .map(CastWebContentsIntentUtils::shouldKeepScreenOn)
                 .subscribe(Observer.onOpen(keepScreenOnIntentState::set));
@@ -275,6 +277,7 @@ public class CastWebContentsActivity extends ComponentActivity {
                 });
 
         mGotIntentState
+                .andIgnore(not(mIsFinishingState))
                 .filter(intent -> !CastWebContentsIntentUtils.isIntentFromCastCore(intent))
                 .map(Intent::getExtras)
                 .map(CastWebContentsIntentUtils::getSessionId)
@@ -298,6 +301,7 @@ public class CastWebContentsActivity extends ComponentActivity {
         // Set a flag to exit sleep mode when this activity starts.
         mCreatedState
                 .ignoreAnd(mGotIntentState)
+                .andIgnore(not(mIsFinishingState))
                 // Turn the screen on only if the launching Intent asks to.
                 .filter(CastWebContentsIntentUtils::shouldTurnOnScreen)
                 .subscribe(Observer.onOpen(x -> turnScreenOn()));
@@ -362,6 +366,11 @@ public class CastWebContentsActivity extends ComponentActivity {
                             return () -> TaskRemovedMonitorService.stop();
                         });
 
+        mIsFinishingState.subscribe(
+                reason -> {
+                    mIsFinishing = true;
+                    return () -> mIsFinishing = false;
+                });
         mIsFinishingState.subscribe(
                 Observer.once(
                         Observer.onOpen(
@@ -437,6 +446,11 @@ public class CastWebContentsActivity extends ComponentActivity {
     protected void onNewIntent(Intent intent) {
         Log.d(TAG, "onNewIntent");
         super.onNewIntent(intent);
+        if (isFinishing()) {
+            setFinishingState("New intent received while finishing");
+            mGotIntentState.set(intent);
+            return;
+        }
         if (!CastWebContentsIntentUtils.isIntentFromCastCore(intent)) {
             setIntent(intent);
         }
@@ -480,15 +494,15 @@ public class CastWebContentsActivity extends ComponentActivity {
         if (isInLockTaskMode(this)) {
             CastWebContentsComponent.onComponentClosed(
                     CastWebContentsIntentUtils.getSessionId(getIntent()));
-            mIsFinishingState.set("User exit while in lock task mode");
+            setFinishingState("User exit while in lock task mode");
         } else if (isFinishing()) {
             CastWebContentsComponent.onComponentClosed(
                     CastWebContentsIntentUtils.getSessionId(getIntent()));
-            mIsFinishingState.set("User exit");
+            setFinishingState("User exit");
         } else if (mIsInPictureInPictureMode && isScreenOn) {
             CastWebContentsComponent.onComponentClosed(
                     CastWebContentsIntentUtils.getSessionId(getIntent()));
-            mIsFinishingState.set("User exit from picture-in-picture mode");
+            setFinishingState("User exit from picture-in-picture mode");
         }
         super.onStop();
     }
@@ -551,7 +565,7 @@ public class CastWebContentsActivity extends ComponentActivity {
             mSurfaceAvailable.reset();
             CastWebContentsComponent.onComponentClosed(
                     CastWebContentsIntentUtils.getSessionId(getIntent()));
-            mIsFinishingState.set("User exit while backgroundable media is not playing");
+            setFinishingState("User exit while backgroundable media is not playing");
         }
     }
 
@@ -621,8 +635,16 @@ public class CastWebContentsActivity extends ComponentActivity {
         LocalBroadcastManager.getInstance(ctx).sendBroadcastSync(intent);
     }
 
+    // Latch the first finishing reason so Controller.set() never resets mIsFinishingState and
+    // transiently re-opens not(mIsFinishingState).
+    private void setFinishingState(String reason) {
+        if (!mIsFinishing) {
+            mIsFinishingState.set(reason);
+        }
+    }
+
     public void finishForTesting() {
-        mIsFinishingState.set("Finish for testing");
+        setFinishingState("Finish for testing");
     }
 
     public void testingModeForTesting() {

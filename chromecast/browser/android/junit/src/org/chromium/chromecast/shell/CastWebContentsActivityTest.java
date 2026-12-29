@@ -1086,12 +1086,18 @@ public class CastWebContentsActivityTest {
     }
 
     private IntentFilter filterFor(String action) {
+        return filterFor(mSessionId, action);
+    }
+
+    private static IntentFilter filterFor(String sessionId, String... actions) {
         IntentFilter filter = new IntentFilter();
-        Uri instanceUri = CastWebContentsIntentUtils.getInstanceUri(mSessionId);
+        Uri instanceUri = CastWebContentsIntentUtils.getInstanceUri(sessionId);
         filter.addDataScheme(instanceUri.getScheme());
         filter.addDataAuthority(instanceUri.getAuthority(), null);
         filter.addDataPath(instanceUri.getPath(), PatternMatcher.PATTERN_LITERAL);
-        filter.addAction(action);
+        for (String action : actions) {
+            filter.addAction(action);
+        }
         return filter;
     }
 
@@ -1244,5 +1250,241 @@ public class CastWebContentsActivityTest {
         assertTrue(
                 Shadows.shadowOf(mActivity.getWindow())
                         .getFlag(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON));
+    }
+
+    @Test
+    public void testNewIntentWhileFinishingFromUserLeaveHintDoesNotCloseReplacementSession() {
+        DeviceInfo.setIsTVForTesting(true);
+        mShadowActivityManager.setLockTaskModeState(ActivityManager.LOCK_TASK_MODE_NONE);
+        Intent castCoreIntent =
+                new Intent(RuntimeEnvironment.getApplication(), CastWebContentsActivity.class);
+        castCoreIntent.putExtra(CastWebContentsIntentUtils.INTENT_EXTRA_FROM_CAST_CORE, true);
+        castCoreIntent.putExtra(
+                CastWebContentsIntentUtils.INTENT_EXTRA_SESSION_ID, "placeholder-root-session-id");
+        mActivityLifecycle =
+                Robolectric.buildActivity(CastWebContentsActivity.class, castCoreIntent);
+        mActivity = mActivityLifecycle.get();
+        mActivity.testingModeForTesting();
+        mShadowActivity = Shadows.shadowOf(mActivity);
+        mActivityLifecycle.create().start().resume();
+
+        mActivity.onUserLeaveHint();
+        assertTrue(mActivity.isFinishing());
+
+        Intent replacementIntent =
+                CastWebContentsIntentUtils.requestStartCastActivity(
+                        mWebContents, true, false, true, false, mSessionId);
+        mActivityLifecycle.newIntent(replacementIntent);
+
+        Intent started = mShadowActivity.getNextStartedActivity();
+        assertNotNull(started);
+        assertEquals(
+                CastWebContentsActivity.class.getName(), started.getComponent().getClassName());
+        assertEquals(mSessionId, CastWebContentsIntentUtils.getSessionId(started));
+        assertEquals(
+                "placeholder-root-session-id",
+                CastWebContentsIntentUtils.getSessionId(mActivity.getIntent()));
+
+        verifyBroadcastedIntent(
+                filterFor(
+                        mSessionId,
+                        CastWebContentsIntentUtils.ACTION_ACTIVITY_STOPPED,
+                        CastWebContentsIntentUtils.ACTION_ON_VISIBILITY_CHANGE),
+                () -> mActivityLifecycle.pause().stop(),
+                false);
+    }
+
+    @Test
+    public void testNewIntentWhileFinishingDoesNotStopNextAppSession() {
+        DeviceInfo.setIsTVForTesting(true);
+        mShadowActivityManager.setLockTaskModeState(ActivityManager.LOCK_TASK_MODE_NONE);
+        mActivityLifecycle.create().start().resume();
+
+        mActivity.onUserLeaveHint();
+        assertTrue(mActivity.isFinishing());
+
+        String replacementSessionId = "replacement-session-id";
+        Intent replacementIntent =
+                CastWebContentsIntentUtils.requestStartCastActivity(
+                        mWebContents, true, false, true, false, replacementSessionId);
+        mActivityLifecycle.newIntent(replacementIntent);
+
+        Intent started = mShadowActivity.getNextStartedActivity();
+        assertNotNull(started);
+        assertEquals(replacementSessionId, CastWebContentsIntentUtils.getSessionId(started));
+        assertEquals(mSessionId, CastWebContentsIntentUtils.getSessionId(mActivity.getIntent()));
+
+        verifyBroadcastedIntent(
+                filterFor(
+                        replacementSessionId,
+                        CastWebContentsIntentUtils.ACTION_ACTIVITY_STOPPED,
+                        CastWebContentsIntentUtils.ACTION_ON_VISIBILITY_CHANGE),
+                () -> mActivityLifecycle.pause().stop(),
+                false);
+        assertNull(mShadowActivity.getNextStartedActivity());
+    }
+
+    @Test
+    public void testNewIntentAfterFinishDoesNotAdoptReplacementSessionId() {
+        mShadowActivityManager.setLockTaskModeState(ActivityManager.LOCK_TASK_MODE_NONE);
+        CastWebContentsSurfaceHelper surfaceHelper = mock(CastWebContentsSurfaceHelper.class);
+        mActivity.setSurfaceHelperForTesting(surfaceHelper);
+        mActivityLifecycle.create().start().resume();
+        reset(surfaceHelper);
+
+        mActivity.finish();
+        assertTrue(mActivity.isFinishing());
+
+        ObservableWebContents replacementWebContents = mock(ObservableWebContents.class);
+        String replacementSessionId = "replacement-session-id";
+        Intent replacementIntent =
+                CastWebContentsIntentUtils.requestStartCastActivity(
+                        replacementWebContents, true, false, true, false, replacementSessionId);
+        mActivityLifecycle.newIntent(replacementIntent);
+
+        Intent started = mShadowActivity.getNextStartedActivity();
+        assertNotNull(started);
+        assertEquals(replacementSessionId, CastWebContentsIntentUtils.getSessionId(started));
+        verify(surfaceHelper, never()).onNewStartParams(any());
+        verify(replacementWebContents, never()).addObserver(any());
+        assertEquals(mSessionId, CastWebContentsIntentUtils.getSessionId(mActivity.getIntent()));
+        verifyBroadcastedIntent(
+                filterFor(
+                        replacementSessionId,
+                        CastWebContentsIntentUtils.ACTION_ACTIVITY_STOPPED,
+                        CastWebContentsIntentUtils.ACTION_ON_VISIBILITY_CHANGE),
+                () -> mActivityLifecycle.pause().stop(),
+                false);
+        assertNull(mShadowActivity.getNextStartedActivity());
+    }
+
+    @Test
+    public void testNewIntentAfterUnhandledBackPressLaunchesReplacementWithoutStoppingIt() {
+        mShadowActivityManager.setLockTaskModeState(ActivityManager.LOCK_TASK_MODE_NONE);
+        CastWebContentsSurfaceHelper surfaceHelper = mock(CastWebContentsSurfaceHelper.class);
+        mActivity.setSurfaceHelperForTesting(surfaceHelper);
+        mActivityLifecycle.create().start().resume();
+        reset(surfaceHelper);
+
+        doAnswer(
+                        invocation -> {
+                            JavaScriptCallback callback = invocation.getArgument(1);
+                            callback.handleJavaScriptResult("false");
+                            return null;
+                        })
+                .when(mWebContents)
+                .evaluateJavaScript(any(), any());
+        mActivity.getOnBackPressedDispatcher().onBackPressed();
+        assertTrue(mActivity.isFinishing());
+
+        ObservableWebContents replacementWebContents = mock(ObservableWebContents.class);
+        String replacementSessionId = "replacement-session-id";
+        Intent replacementIntent =
+                CastWebContentsIntentUtils.requestStartCastActivity(
+                        replacementWebContents, true, false, true, false, replacementSessionId);
+        mActivityLifecycle.newIntent(replacementIntent);
+
+        Intent started = mShadowActivity.getNextStartedActivity();
+        assertNotNull(started);
+        assertEquals(replacementSessionId, CastWebContentsIntentUtils.getSessionId(started));
+        verify(surfaceHelper, never()).onNewStartParams(any());
+        verify(replacementWebContents, never()).addObserver(any());
+        assertEquals(mSessionId, CastWebContentsIntentUtils.getSessionId(mActivity.getIntent()));
+        verifyBroadcastedIntent(
+                filterFor(
+                        replacementSessionId,
+                        CastWebContentsIntentUtils.ACTION_ACTIVITY_STOPPED,
+                        CastWebContentsIntentUtils.ACTION_ON_VISIBILITY_CHANGE),
+                () -> mActivityLifecycle.pause().stop(),
+                false);
+        assertNull(mShadowActivity.getNextStartedActivity());
+    }
+
+    @Test
+    public void testNewIntentAfterFinishDoesNotTurnOnScreenOrKeepScreenOn() {
+        mShadowActivityManager.setLockTaskModeState(ActivityManager.LOCK_TASK_MODE_NONE);
+        mActivityLifecycle =
+                Robolectric.buildActivity(
+                        CastWebContentsActivity.class,
+                        CastWebContentsIntentUtils.requestStartCastActivity(
+                                mWebContents,
+                                true,
+                                false,
+                                /* turnOnScreen= */ false,
+                                /* keepScreenOn= */ false,
+                                mSessionId));
+        mActivity = mActivityLifecycle.get();
+        mActivity.testingModeForTesting();
+        mShadowActivity = Shadows.shadowOf(mActivity);
+        mActivityLifecycle.create().start().resume();
+
+        // Drain initial TaskRemovedMonitorService start intent.
+        assertNotNull(
+                Shadows.shadowOf(RuntimeEnvironment.getApplication()).getNextStartedService());
+        assertFalse(mShadowActivity.getTurnScreenOn());
+        assertFalse(
+                Shadows.shadowOf(mActivity.getWindow())
+                        .getFlag(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON));
+
+        mActivity.finish();
+        assertTrue(mActivity.isFinishing());
+
+        String replacementSessionId = "replacement-session-id";
+        Intent replacementIntent =
+                CastWebContentsIntentUtils.requestStartCastActivity(
+                        mock(ObservableWebContents.class),
+                        true,
+                        false,
+                        /* turnOnScreen= */ true,
+                        /* keepScreenOn= */ true,
+                        replacementSessionId);
+        mActivityLifecycle.newIntent(replacementIntent);
+
+        Intent started = mShadowActivity.getNextStartedActivity();
+        assertNotNull(started);
+        assertEquals(replacementSessionId, CastWebContentsIntentUtils.getSessionId(started));
+        assertFalse(mShadowActivity.getTurnScreenOn());
+        assertFalse(
+                Shadows.shadowOf(mActivity.getWindow())
+                        .getFlag(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON));
+        assertNull(Shadows.shadowOf(RuntimeEnvironment.getApplication()).getNextStartedService());
+
+        // Subsequent onStop() should not transiently re-open not(mIsFinishingState) or apply the
+        // replacement intent's screen-on/service state.
+        mActivityLifecycle.pause().stop();
+        assertFalse(mShadowActivity.getTurnScreenOn());
+        assertFalse(
+                Shadows.shadowOf(mActivity.getWindow())
+                        .getFlag(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON));
+        assertNull(Shadows.shadowOf(RuntimeEnvironment.getApplication()).getNextStartedService());
+        assertNull(mShadowActivity.getNextStartedActivity());
+    }
+
+    @Test
+    public void testCastCoreNewIntentWhileFinishingDoesNotRebroadcastStart() {
+        mActivityLifecycle.create().start().resume();
+        mActivity.finishForTesting();
+
+        BroadcastReceiver mockReceiver = mock(BroadcastReceiver.class);
+        IntentFilter filter =
+                new IntentFilter(
+                        CastWebContentsIntentUtils.ACTION_ON_ACTIVITY_STARTED_BY_CAST_CORE);
+        LocalBroadcastManager.getInstance(RuntimeEnvironment.getApplication())
+                .registerReceiver(mockReceiver, filter);
+        try {
+            Intent castCoreIntent =
+                    new Intent(RuntimeEnvironment.getApplication(), CastWebContentsActivity.class);
+            castCoreIntent.putExtra(CastWebContentsIntentUtils.INTENT_EXTRA_FROM_CAST_CORE, true);
+            castCoreIntent.putExtra(
+                    CastWebContentsIntentUtils.INTENT_EXTRA_SESSION_ID, "new-root-session");
+            mActivityLifecycle.newIntent(castCoreIntent);
+            Shadows.shadowOf(getMainLooper()).idle();
+
+            verify(mockReceiver, never()).onReceive(any(Context.class), any(Intent.class));
+            assertNotNull(mShadowActivity.getNextStartedActivity());
+        } finally {
+            LocalBroadcastManager.getInstance(RuntimeEnvironment.getApplication())
+                    .unregisterReceiver(mockReceiver);
+        }
     }
 }
