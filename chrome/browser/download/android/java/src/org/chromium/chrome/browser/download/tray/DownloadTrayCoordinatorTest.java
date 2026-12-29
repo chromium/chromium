@@ -13,6 +13,7 @@ import static org.junit.Assert.assertTrue;
 import static org.mockito.Mockito.verify;
 
 import android.app.Activity;
+import android.content.pm.ApplicationInfo;
 import android.view.Gravity;
 import android.view.InputDevice;
 import android.view.MotionEvent;
@@ -33,6 +34,7 @@ import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
 import org.robolectric.Robolectric;
+import org.robolectric.android.controller.ActivityController;
 import org.robolectric.annotation.Config;
 import org.robolectric.annotation.LooperMode;
 import org.robolectric.shadows.ShadowLooper;
@@ -73,7 +75,10 @@ public class DownloadTrayCoordinatorTest {
 
     @Before
     public void setUp() {
-        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        ActivityController<Activity> activityController = Robolectric.buildActivity(Activity.class);
+        // Robolectric's synthesized ApplicationInfo omits android:supportsRtl="true".
+        activityController.get().getApplicationInfo().flags |= ApplicationInfo.FLAG_SUPPORTS_RTL;
+        Activity activity = activityController.setup().get();
         activity.setTheme(R.style.Theme_BrowserUI_DayNight);
         FrameLayout root = new FrameLayout(activity);
         mAnchor = new View(activity);
@@ -546,5 +551,45 @@ public class DownloadTrayCoordinatorTest {
         ((ViewGroup) mAnchor.getParent()).removeView(mAnchor);
         assertNull(mCoordinator.getPopupForTesting());
         closeReason.assertExpected();
+    }
+
+    @Test
+    @Config(qualifiers = "w800dp-h600dp")
+    public void testPopup_rightAlignedWithAnchorNearEndEdge() {
+        assertPopupsAlignEndEdgeWithAnchor(/* alignRight= */ true);
+    }
+
+    @Test
+    @Config(qualifiers = "ar-ldrtl-w800dp-h600dp")
+    public void testPopup_leftAlignedWithAnchorNearEndEdgeInRtl() {
+        // In RTL, Gravity.END resolves to the left edge, so both popups open rightward and align
+        // their left edge with the anchor's.
+        assertEquals(View.LAYOUT_DIRECTION_RTL, mAnchor.getLayoutDirection());
+        assertPopupsAlignEndEdgeWithAnchor(/* alignRight= */ false);
+    }
+
+    private void assertPopupsAlignEndEdgeWithAnchor(boolean alignRight) {
+        FrameLayout.LayoutParams anchorParams =
+                (FrameLayout.LayoutParams) mAnchor.getLayoutParams();
+        anchorParams.gravity = Gravity.TOP | Gravity.END;
+        anchorParams.setMarginEnd(60);
+        mAnchor.setLayoutParams(anchorParams);
+        ShadowLooper.idleMainLooper();
+
+        int[] anchorLocation = new int[2];
+        mAnchor.getLocationInWindow(anchorLocation);
+        int expectedEdge = alignRight ? anchorLocation[0] + mAnchor.getWidth() : anchorLocation[0];
+
+        completeDownload();
+        assertEquals(expectedEdge, shownPopupEdge(alignRight));
+
+        mCoordinator.toggleFullTray(/* openedByTouch= */ false);
+        assertEquals(expectedEdge, shownPopupEdge(alignRight));
+    }
+
+    private int shownPopupEdge(boolean rightEdge) {
+        WindowManager.LayoutParams params =
+                (WindowManager.LayoutParams) shownContent().getRootView().getLayoutParams();
+        return rightEdge ? params.x + params.width : params.x;
     }
 }

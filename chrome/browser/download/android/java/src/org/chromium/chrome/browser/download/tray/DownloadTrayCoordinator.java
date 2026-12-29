@@ -202,6 +202,12 @@ public class DownloadTrayCoordinator implements DownloadTrayMediator.PopupContro
                                         .getDimensionPixelSize(R.dimen.download_tray_popup_width))
                         .setPreferredVerticalOrientation(
                                 AnchoredPopupWindow.VerticalOrientation.BELOW)
+                        // Open toward whichever side has more room and overlap the anchor so the
+                        // tray's edge aligns with the toolbar button's (end edge in LTR/RTL),
+                        // matching desktop's download bubble.
+                        .setPreferredHorizontalOrientation(
+                                AnchoredPopupWindow.HorizontalOrientation.MAX_AVAILABLE_SPACE)
+                        .setHorizontalOverlapAnchor(true)
                         .setFocusable(focusable)
                         // As desktop's download bubble, taps outside close it and still reach what
                         // they're on; taps inside are the content's.
