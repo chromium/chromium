@@ -35,6 +35,7 @@ import org.chromium.chrome.browser.customtabs.TestCustomTabActivity;
 import org.chromium.chrome.browser.customtabs.features.WebappInsetsConsumer;
 import org.chromium.chrome.browser.flags.ActivityType;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.flags.ChromeFeatures;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.components.browser_ui.display_cutout.DisplayCutoutController;
 import org.chromium.ui.base.WindowAndroid;
@@ -132,7 +133,7 @@ public class DisplayCutoutTabHelperTest {
                 new DisplayCutoutTabHelper.ChromeDisplayCutoutDelegate(mTab);
 
         assertFalse(delegate.isShortEdgesCutoutModeEnabled());
-        ChromeFeatureList.sWebAppShortEdgesCutoutModeStandalone.setForTesting(true);
+        ChromeFeatures.WebAppShortEdgesCutoutModeStandalone.setValueForTesting(true);
         assertTrue(delegate.isShortEdgesCutoutModeEnabled());
     }
 
@@ -159,15 +160,15 @@ public class DisplayCutoutTabHelperTest {
 
         assertEquals(DisplayMode.FULLSCREEN, delegate.getDisplayMode());
         assertFalse(delegate.isShortEdgesCutoutModeEnabled());
-        ChromeFeatureList.sWebAppShortEdgesCutoutModeTwa.setForTesting(true);
+        ChromeFeatures.WebAppShortEdgesCutoutModeTwa.setValueForTesting(true);
         assertTrue(delegate.isShortEdgesCutoutModeEnabled());
     }
 
     @Test
     @EnableFeatures(ChromeFeatureList.WEB_APP_SHORT_EDGES_CUTOUT_MODE)
     public void testTwaStandaloneUsesShortEdgesWithParam() {
-        ChromeFeatureList.sWebAppShortEdgesCutoutModeStandalone.setForTesting(true);
-        ChromeFeatureList.sWebAppShortEdgesCutoutModeTwa.setForTesting(true);
+        ChromeFeatures.WebAppShortEdgesCutoutModeStandalone.setValueForTesting(true);
+        ChromeFeatures.WebAppShortEdgesCutoutModeTwa.setValueForTesting(true);
         when(mTab.getWindowAndroid()).thenReturn(mWindowAndroidA);
         when(mIntentDataProvider.getActivityType()).thenReturn(ActivityType.TRUSTED_WEB_ACTIVITY);
         when(mIntentDataProvider.getResolvedDisplayMode()).thenReturn(DisplayMode.STANDALONE);
@@ -181,7 +182,7 @@ public class DisplayCutoutTabHelperTest {
     @Test
     @EnableFeatures(ChromeFeatureList.WEB_APP_SHORT_EDGES_CUTOUT_MODE)
     public void testMinimalUiDoesNotUseShortEdges() {
-        ChromeFeatureList.sWebAppShortEdgesCutoutModeStandalone.setForTesting(true);
+        ChromeFeatures.WebAppShortEdgesCutoutModeStandalone.setValueForTesting(true);
         when(mTab.getWindowAndroid()).thenReturn(mWindowAndroidA);
         when(mIntentDataProvider.getActivityType()).thenReturn(ActivityType.WEBAPP);
         when(mIntentDataProvider.getResolvedDisplayMode()).thenReturn(DisplayMode.MINIMAL_UI);
@@ -194,7 +195,7 @@ public class DisplayCutoutTabHelperTest {
     @Test
     @EnableFeatures(ChromeFeatureList.WEB_APP_SHORT_EDGES_CUTOUT_MODE)
     public void testBrowserDisplayModeDoesNotUseShortEdges() {
-        ChromeFeatureList.sWebAppShortEdgesCutoutModeStandalone.setForTesting(true);
+        ChromeFeatures.WebAppShortEdgesCutoutModeStandalone.setValueForTesting(true);
         // A tab in a regular browser activity reports DisplayMode.BROWSER.
         when(mTab.getWindowAndroid()).thenReturn(mWindowAndroidNonCct);
         DisplayCutoutTabHelper.ChromeDisplayCutoutDelegate delegate =

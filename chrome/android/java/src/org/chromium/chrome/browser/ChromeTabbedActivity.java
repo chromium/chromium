@@ -6724,7 +6724,7 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
     }
 
     private boolean shouldBlockDrawForTabLayout() {
-        if (!ChromeFeatureList.sAndroidVerticalTabsBlockDrawOnColdStart.getValue()) {
+        if (!ChromeFeatures.AndroidVerticalTabsBlockDrawOnColdStart.getValue()) {
             return false;
         }
         // Block draw when vertical tabs is active. Can be extended to horizontal tabs in the

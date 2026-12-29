@@ -29,6 +29,7 @@ import org.chromium.chrome.browser.browserservices.intents.WebApkExtras;
 import org.chromium.chrome.browser.browserservices.intents.WebappExtras;
 import org.chromium.chrome.browser.flags.ActivityType;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.flags.ChromeFeatures;
 import org.chromium.chrome.browser.ui.web_app_header.WebAppHeaderUtils;
 import org.chromium.components.browser_ui.widget.TintedDrawable;
 import org.chromium.device.mojom.ScreenOrientationLockType;
@@ -79,8 +80,7 @@ public class WebappIntentDataProvider extends BrowserServicesIntentDataProvider 
             // viewport-fit; any other value overrides it via ActivityDisplayCutoutModeSupplier.
             mTwaDisplayMode =
                     new ImmersiveMode(
-                            /* isSticky= */ ChromeFeatureList.sWebAppShortEdgesCutoutMode
-                                    .isEnabled(),
+                            /* isSticky= */ ChromeFeatures.WebAppShortEdgesCutoutMode.isEnabled(),
                             LAYOUT_IN_DISPLAY_CUTOUT_MODE_DEFAULT);
         } else {
             mTwaDisplayMode = new DefaultMode();

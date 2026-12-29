@@ -679,11 +679,11 @@ public abstract class BaseCustomTabActivity extends ChromeActivity {
      */
     public static boolean isShortEdgesCutoutModeEnabledForDisplayMode(
             @DisplayMode.EnumType int displayMode) {
-        if (!ChromeFeatureList.sWebAppShortEdgesCutoutMode.isEnabled()) return false;
+        if (!ChromeFeatures.WebAppShortEdgesCutoutMode.isEnabled()) return false;
         if (!EdgeToEdgeUtils.isEdgeToEdgeEverywhereEnabled()) return false;
         if (displayMode == DisplayMode.FULLSCREEN) return true;
         return displayMode == DisplayMode.STANDALONE
-                && ChromeFeatureList.sWebAppShortEdgesCutoutModeStandalone.getValue();
+                && ChromeFeatures.WebAppShortEdgesCutoutModeStandalone.getValue();
     }
 
     /**
@@ -697,7 +697,7 @@ public abstract class BaseCustomTabActivity extends ChromeActivity {
         boolean isEnabledForAppType =
                 provider.isWebappOrWebApkActivity()
                         || (provider.isTrustedWebActivity()
-                                && ChromeFeatureList.sWebAppShortEdgesCutoutModeTwa.getValue());
+                                && ChromeFeatures.WebAppShortEdgesCutoutModeTwa.getValue());
         return isEnabledForAppType
                 && isShortEdgesCutoutModeEnabledForDisplayMode(provider.getResolvedDisplayMode());
     }

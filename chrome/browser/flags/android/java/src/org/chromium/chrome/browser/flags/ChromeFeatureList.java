@@ -994,15 +994,8 @@ public abstract class ChromeFeatureList {
                     /* defaultValueInTests= */ true);
     public static final CachedFlag sAndroidTabUiRefactor =
             newCachedFlag(ANDROID_TAB_UI_REFACTOR, true);
-    public static final CachedFlag sAndroidTabstripStartupCaptureBugFix =
-            newCachedFlag(ANDROID_TABSTRIP_STARTUP_CAPTURE_BUG_FIX, true, true);
     public static final CachedFlag sAndroidToolbarCaptureOnDesktop =
             newCachedFlag(ANDROID_TOOLBAR_CAPTURE_ON_DESKTOP, false);
-    public static final CachedFlag sAndroidVerticalTabs =
-            newCachedFlag(
-                    ANDROID_VERTICAL_TABS,
-                    /* defaultValue= */ BuildConfig.IS_DESKTOP_ANDROID,
-                    /* defaultValueInTests= */ true);
     public static final CachedFlag sArchivedTabsTeardown =
             newCachedFlag(ARCHIVED_TABS_TEARDOWN, /* defaultValue= */ false);
     public static final CachedFlag sAsyncFirstFrameDrawn =
@@ -1144,8 +1137,6 @@ public abstract class ChromeFeatureList {
                     GLIC_BACKGROUND_TRIGGERING,
                     /* defaultValue= */ false,
                     /* defaultValueInTests= */ !BuildConfig.IS_DESKTOP_ANDROID);
-    public static final CachedFlag sHomeButtonRemoval =
-            newCachedFlag(HOME_BUTTON_REMOVAL, /* defaultValue= */ false);
     public static final CachedFlag sInAppUpdateFlow =
             newCachedFlag(
                     IN_APP_UPDATE_FLOW, /* defaultValue= */ false, /* defaultValueInTests= */ true);
@@ -1224,11 +1215,6 @@ public abstract class ChromeFeatureList {
     public static final CachedFlag sTestDefaultDisabled =
             newCachedFlag(TEST_DEFAULT_DISABLED, false);
     public static final CachedFlag sTestDefaultEnabled = newCachedFlag(TEST_DEFAULT_ENABLED, true);
-    public static final CachedFlag sToolbarCaptureFixForSPAs =
-            newCachedFlag(
-                    TOOLBAR_CAPTURE_FIX_FOR_SPAS,
-                    /* defaultValue= */ false,
-                    /* defaultValueInTests= */ true);
     public static final CachedFlag sToolbarProgressBarRefactor =
             newCachedFlag(
                     TOOLBAR_PROGRESS_BAR_REFACTOR,
@@ -1242,15 +1228,8 @@ public abstract class ChromeFeatureList {
                     USE_WEB_UI_NTP_3P_DSE,
                     /* defaultValue= */ false,
                     /* defaultValueInTests= */ BuildConfig.IS_DESKTOP_ANDROID);
-    public static final CachedFlag sUseWebUiNtpAndroid =
-            newCachedFlag(USE_WEB_UI_NTP_ANDROID, BuildConfig.IS_DESKTOP_ANDROID);
     public static final CachedFlag sVirtualKeyboardLiveHeightOnceSettled =
             newCachedFlag(VIRTUAL_KEYBOARD_LIVE_HEIGHT_ONCE_SETTLED, false);
-    public static final CachedFlag sWebAppShortEdgesCutoutMode =
-            newCachedFlag(
-                    WEB_APP_SHORT_EDGES_CUTOUT_MODE,
-                    /* defaultValue= */ false,
-                    /* defaultValueInTests= */ true);
     // keep-sorted end
 
     public static final List<CachedFlag> sFlagsCachedFullBrowser =
@@ -1274,9 +1253,7 @@ public abstract class ChromeFeatureList {
                     sAndroidRestoreOnStartupPolicy,
                     sAndroidTabPersistentStoreActiveTabPrefs,
                     sAndroidTabUiRefactor,
-                    sAndroidTabstripStartupCaptureBugFix,
                     sAndroidToolbarCaptureOnDesktop,
-                    sAndroidVerticalTabs,
                     sArchivedTabsTeardown,
                     sAsyncFirstFrameDrawn,
                     sAsyncNotificationManager,
@@ -1330,7 +1307,6 @@ public abstract class ChromeFeatureList {
                     sGlicBackgroundActuation,
                     sGlicBackgroundActuationTabGroupSync,
                     sGlicBackgroundTriggering,
-                    sHomeButtonRemoval,
                     sInAppUpdateFlow,
                     sLensBypassCompressionForC2pa,
                     sMatchSideNavbarToBrowserControls,
@@ -1355,14 +1331,11 @@ public abstract class ChromeFeatureList {
                     sTabSwitcherMessagesOnDesktopWindowingKillSwitch,
                     sTabbedCctIfAllowedByEmbedder,
                     sTabbedCctIfEnabledByEmbedder,
-                    sToolbarCaptureFixForSPAs,
                     sToolbarProgressBarRefactor,
                     sTtc,
                     sUseWebUiBookmarksAndroid,
                     sUseWebUiNtp3PDSE,
-                    sUseWebUiNtpAndroid,
-                    sVirtualKeyboardLiveHeightOnceSettled,
-                    sWebAppShortEdgesCutoutMode
+                    sVirtualKeyboardLiveHeightOnceSettled
                     // keep-sorted end
                     );
 
@@ -1706,18 +1679,6 @@ public abstract class ChromeFeatureList {
             newIntCachedFeatureParam(ANDROID_BOTTOM_BAR, "bottom_bar_height_dp", 56);
     // go/keep-sorted end
 
-    public static final BooleanCachedFeatureParam sAndroidVerticalTabsBlockDrawOnColdStart =
-            newBooleanCachedFeatureParam(
-                    ANDROID_VERTICAL_TABS, "block_draw_on_cold_start", /* defaultValue= */ true);
-
-    public static final BooleanCachedFeatureParam sAndroidVerticalTabsEnableByDefault =
-            newBooleanCachedFeatureParam(
-                    ANDROID_VERTICAL_TABS, "enable_by_default", /* defaultValue= */ false);
-
-    public static final BooleanCachedFeatureParam sAndroidVerticalTabsMultiTabDrag =
-            newBooleanCachedFeatureParam(
-                    ANDROID_VERTICAL_TABS, "multi_tab_drag", /* defaultValue= */ false);
-
     public static final IntCachedFeatureParam sBackgroundThreadPoolFieldTrialConfig =
             newIntCachedFeatureParam(BACKGROUND_THREAD_POOL_FIELD_TRIAL, "config", 4);
 
@@ -1815,24 +1776,6 @@ public abstract class ChromeFeatureList {
             newBooleanCachedFeatureParam(
                     GLIC_BACKGROUND_ACTUATION, "require_notifications", /* defaultValue= */ true);
 
-    public static final BooleanCachedFeatureParam sHomeButtonRemovalApplyToAllCountries =
-            newBooleanCachedFeatureParam(HOME_BUTTON_REMOVAL, "apply_to_all_countries", false);
-
-    public static final BooleanCachedFeatureParam sHomeButtonRemovalEverywhere =
-            newBooleanCachedFeatureParam(
-                    HOME_BUTTON_REMOVAL, "remove_home_button_everywhere", false);
-
-    public static final BooleanCachedFeatureParam sHomeButtonRemovalKeepOnNtp =
-            newBooleanCachedFeatureParam(HOME_BUTTON_REMOVAL, "keep_home_button_on_ntp", false);
-
-    // This flag sets the default of "Homepage" to false in Chrome setting on android desktops.
-    public static final BooleanCachedFeatureParam
-            sHomeButtonRemovalSetDefaultToFalseOnHomepageOnDesktop =
-                    newBooleanCachedFeatureParam(
-                            HOME_BUTTON_REMOVAL,
-                            "set_default_to_false_on_homepage_on_desktop",
-                            true);
-
     public static final StringCachedFeatureParam sInAppUpdateRestartMode =
             newStringCachedFeatureParam(IN_APP_UPDATE_FLOW, "restart_mode", "snackbar");
 
@@ -1882,13 +1825,6 @@ public abstract class ChromeFeatureList {
     public static final BooleanCachedFeatureParam sTipsSelfServiceResetFeatureTipShown =
             newBooleanCachedFeatureParam(TIPS_SELF_SERVICE, "reset_feature_tip_shown", false);
 
-    public static final BooleanCachedFeatureParam sWebAppShortEdgesCutoutModeStandalone =
-            newBooleanCachedFeatureParam(
-                    WEB_APP_SHORT_EDGES_CUTOUT_MODE, "enable_standalone", false);
-
-    public static final BooleanCachedFeatureParam sWebAppShortEdgesCutoutModeTwa =
-            newBooleanCachedFeatureParam(WEB_APP_SHORT_EDGES_CUTOUT_MODE, "enable_twa", false);
-
     /** All {@link CachedFeatureParam}s of features in this FeatureList */
     public static final List<CachedFeatureParam<?>> sParamsCached =
             List.of(
@@ -1913,9 +1849,6 @@ public abstract class ChromeFeatureList {
                     sAndroidBottomBarUsePinnedDefaultUserEnabled,
                     sAndroidTipsNotificationsV2CooldownDays,
                     sAndroidTipsNotificationsV2MaxShowCount,
-                    sAndroidVerticalTabsBlockDrawOnColdStart,
-                    sAndroidVerticalTabsEnableByDefault,
-                    sAndroidVerticalTabsMultiTabDrag,
                     sBackgroundThreadPoolFieldTrialConfig,
                     sBrowserControlsLockoutFullscreenLoadDelayMs,
                     sBrowserControlsLockoutMinimumShowDurationMs,
@@ -1929,10 +1862,6 @@ public abstract class ChromeFeatureList {
                     sEdgeToEdgeUseBackupNavbarInsetsOemMinVersions,
                     sEdgeToEdgeUseBackupNavbarInsetsUseGestures,
                     sGlicBackgroundActuationRequireNotifications,
-                    sHomeButtonRemovalApplyToAllCountries,
-                    sHomeButtonRemovalEverywhere,
-                    sHomeButtonRemovalKeepOnNtp,
-                    sHomeButtonRemovalSetDefaultToFalseOnHomepageOnDesktop,
                     sInAppUpdateRestartMode,
                     sLowMemoryDeviceThresholdMb,
                     sNewTabPageCustomizationThemeDebugDailyRefreshThresholdMs,
@@ -1946,9 +1875,7 @@ public abstract class ChromeFeatureList {
                     sTabbedCctEnableSearchBar,
                     sTabbedCctShowExpiryBanner,
                     sTipsSelfServiceAlwaysShowOptInPromo,
-                    sTipsSelfServiceResetFeatureTipShown,
-                    sWebAppShortEdgesCutoutModeStandalone,
-                    sWebAppShortEdgesCutoutModeTwa
+                    sTipsSelfServiceResetFeatureTipShown
                     // keep-sorted end
                     );
 

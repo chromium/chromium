@@ -1317,7 +1317,7 @@ public class ToolbarControlContainer extends OptimizedFrameLayout
                                 CaptureReadinessResult.notReady(
                                         TopToolbarBlockCaptureReason.COMPOSITOR_IN_MOTION));
                     }
-                } else if (ChromeFeatureList.sToolbarCaptureFixForSPAs.isEnabled()
+                } else if (ChromeFeatures.ToolbarCaptureFixForSPAs.isEnabled()
                         && isDirty(super.isDirty(), /* allowInMotion= */ true)) {
                     // The controls are scrolled partially or fully off, so the compositor shows
                     // the capture, and locking would snap them back into view. Captures are

@@ -679,6 +679,8 @@ const base::FeatureParam<bool>* const kBooleanParamsExposedToJava[] = {
     &kAndroidAppRatingPromptBypassChecks,
     &kAndroidDeviceSignalsDisclaimerClearConsent,
     &kAndroidThemeResourceProviderForceLight,
+    &kAndroidVerticalTabsBlockDrawOnColdStart,
+    &kAndroidVerticalTabsEnableByDefault,
     &kCCTGoogleBottomBarVariantLayoutsGoogleDseCheckEnabled,
     &kDisablePartnerHomepageAndroidApplyToAllCountries,
     &kDisablePartnerHomepageAndroidForZeroTabs,
@@ -686,6 +688,10 @@ const base::FeatureParam<bool>* const kBooleanParamsExposedToJava[] = {
     &kFREStringChangesPersonalized,
     &kFREStringChangesSafety,
     &kFREStringChangesSeamlessness,
+    &kHomeButtonRemovalApplyToAllCountries,
+    &kHomeButtonRemovalEverywhere,
+    &kHomeButtonRemovalKeepOnNtp,
+    &kHomeButtonRemovalSetDefaultToFalseOnHomepageOnDesktop,
     &kLockTopControlsForceAdjustHeightOnStartup,
     &kMostVisitedTilesReselectLaxPath,
     &kMostVisitedTilesReselectLaxQuery,
@@ -693,6 +699,8 @@ const base::FeatureParam<bool>* const kBooleanParamsExposedToJava[] = {
     &kMostVisitedTilesReselectLaxSchemeHost,
     &kNtpAuroraChangeButtonColor,
     &kTouchToSearchCalloutIph,
+    &kWebAppShortEdgesCutoutModeStandalone,
+    &kWebAppShortEdgesCutoutModeTwa,
     &kXplatSyncedSetupThemesObservationOnly,
     &language::kCctAutoTranslateAllowAllFirstParties,
     &segmentation_platform::features::kAndroidAppIntegrationModuleShowThirdPartyCard,
@@ -834,7 +842,7 @@ BASE_FEATURE(kAndroidTabstripStartupCaptureBugFix, base::FEATURE_ENABLED_BY_DEFA
 BASE_FEATURE(kAndroidThemeResourceProvider, base::FEATURE_DISABLED_BY_DEFAULT);
 BASE_FEATURE(kAndroidToolbarCaptureOnDesktop, base::FEATURE_DISABLED_BY_DEFAULT);
 BASE_FEATURE(kAndroidToolbarScrollAblation, base::FEATURE_DISABLED_BY_DEFAULT);
-BASE_FEATURE(kAndroidVerticalTabs, base::FEATURE_DISABLED_BY_DEFAULT);
+BASE_FEATURE(kAndroidVerticalTabs, BUILDFLAG(IS_DESKTOP_ANDROID) ? base::FEATURE_ENABLED_BY_DEFAULT : base::FEATURE_DISABLED_BY_DEFAULT);
 BASE_FEATURE(kAndroidWebUiTabGroupsPane, base::FEATURE_DISABLED_BY_DEFAULT);
 BASE_FEATURE(kAndroidXRUsesSurfaceControl, base::FEATURE_ENABLED_BY_DEFAULT);
 BASE_FEATURE(kAndroidXrImmersivePlayer, base::FEATURE_DISABLED_BY_DEFAULT);
@@ -1178,6 +1186,20 @@ BASE_FEATURE_PARAM(bool,
                    &kAndroidThemeResourceProvider,
                    "force_light_theme",
                    false);
+// Whether to block drawing on cold start until the vertical tabs layout is
+// ready.
+BASE_FEATURE_PARAM(bool,
+                   kAndroidVerticalTabsBlockDrawOnColdStart,
+                   &kAndroidVerticalTabs,
+                   "block_draw_on_cold_start",
+                   true);
+// Whether vertical tabs are enabled by default for eligible users who have
+// not set a preference.
+BASE_FEATURE_PARAM(bool,
+                   kAndroidVerticalTabsEnableByDefault,
+                   &kAndroidVerticalTabs,
+                   "enable_by_default",
+                   false);
 // Whether to check that Google is Chrome's default search engine before
 // showing a Google Bottom Bar variant layout.
 BASE_FEATURE_PARAM(bool,
@@ -1220,6 +1242,32 @@ BASE_FEATURE_PARAM(bool,
                    &kFREStringChanges,
                    "seamlessness",
                    false);
+// Whether the home button removal applies to all countries, instead of only
+// to the US.
+BASE_FEATURE_PARAM(bool,
+                   kHomeButtonRemovalApplyToAllCountries,
+                   &kHomeButtonRemoval,
+                   "apply_to_all_countries",
+                   false);
+// Whether to remove the home button on all pages.
+BASE_FEATURE_PARAM(bool,
+                   kHomeButtonRemovalEverywhere,
+                   &kHomeButtonRemoval,
+                   "remove_home_button_everywhere",
+                   false);
+// Whether to remove the home button on all pages except the NTP.
+BASE_FEATURE_PARAM(bool,
+                   kHomeButtonRemovalKeepOnNtp,
+                   &kHomeButtonRemoval,
+                   "keep_home_button_on_ntp",
+                   false);
+// Whether desktop devices are exempt from the home button removal, with the
+// homepage disabled by default instead.
+BASE_FEATURE_PARAM(bool,
+                   kHomeButtonRemovalSetDefaultToFalseOnHomepageOnDesktop,
+                   &kHomeButtonRemoval,
+                   "set_default_to_false_on_homepage_on_desktop",
+                   true);
 // Whether to adjust the height of the top controls for the tab strip at
 // startup, before native is initialized.
 BASE_FEATURE_PARAM(bool,
@@ -1256,6 +1304,19 @@ BASE_FEATURE_PARAM(bool,
                    kTouchToSearchCalloutIph,
                    &kTouchToSearchCallout,
                    "iph",
+                   false);
+// Whether web apps with the standalone display mode use the short-edges
+// cutout mode.
+BASE_FEATURE_PARAM(bool,
+                   kWebAppShortEdgesCutoutModeStandalone,
+                   &kWebAppShortEdgesCutoutMode,
+                   "enable_standalone",
+                   false);
+// Whether trusted web activities use the short-edges cutout mode.
+BASE_FEATURE_PARAM(bool,
+                   kWebAppShortEdgesCutoutModeTwa,
+                   &kWebAppShortEdgesCutoutMode,
+                   "enable_twa",
                    false);
 BASE_FEATURE_PARAM(bool,
                    kXplatSyncedSetupThemesObservationOnly,

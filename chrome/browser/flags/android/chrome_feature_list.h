@@ -401,11 +401,16 @@ BASE_DECLARE_FEATURE(kXplatSyncedSetupThemes);
 BASE_DECLARE_FEATURE_PARAM(bool, kAndroidAppRatingPromptBypassChecks);
 BASE_DECLARE_FEATURE_PARAM(bool, kAndroidDeviceSignalsDisclaimerClearConsent);
 BASE_DECLARE_FEATURE_PARAM(bool, kAndroidThemeResourceProviderForceLight);
+BASE_DECLARE_FEATURE_PARAM(bool, kAndroidVerticalTabsBlockDrawOnColdStart);
+BASE_DECLARE_FEATURE_PARAM(bool, kAndroidVerticalTabsEnableByDefault);
 BASE_DECLARE_FEATURE_PARAM(bool, kDisablePartnerHomepageAndroidForZeroTabs);
 BASE_DECLARE_FEATURE_PARAM(bool, kEnableAndroidSidePanelDisableAnimations);
 BASE_DECLARE_FEATURE_PARAM(bool, kFREStringChangesPersonalized);
 BASE_DECLARE_FEATURE_PARAM(bool, kFREStringChangesSafety);
 BASE_DECLARE_FEATURE_PARAM(bool, kFREStringChangesSeamlessness);
+BASE_DECLARE_FEATURE_PARAM(bool, kHomeButtonRemovalApplyToAllCountries);
+BASE_DECLARE_FEATURE_PARAM(bool, kHomeButtonRemovalEverywhere);
+BASE_DECLARE_FEATURE_PARAM(bool, kHomeButtonRemovalKeepOnNtp);
 BASE_DECLARE_FEATURE_PARAM(bool, kLockTopControlsForceAdjustHeightOnStartup);
 BASE_DECLARE_FEATURE_PARAM(bool, kMostVisitedTilesReselectLaxPath);
 BASE_DECLARE_FEATURE_PARAM(bool, kMostVisitedTilesReselectLaxQuery);
@@ -413,6 +418,8 @@ BASE_DECLARE_FEATURE_PARAM(bool, kMostVisitedTilesReselectLaxRef);
 BASE_DECLARE_FEATURE_PARAM(bool, kMostVisitedTilesReselectLaxSchemeHost);
 BASE_DECLARE_FEATURE_PARAM(bool, kNtpAuroraChangeButtonColor);
 BASE_DECLARE_FEATURE_PARAM(bool, kTouchToSearchCalloutIph);
+BASE_DECLARE_FEATURE_PARAM(bool, kWebAppShortEdgesCutoutModeStandalone);
+BASE_DECLARE_FEATURE_PARAM(bool, kWebAppShortEdgesCutoutModeTwa);
 BASE_DECLARE_FEATURE_PARAM(bool, kXplatSyncedSetupThemesObservationOnly);
 BASE_DECLARE_FEATURE_PARAM(
     bool,
@@ -425,6 +432,9 @@ BASE_DECLARE_FEATURE_PARAM(
     kCCTGoogleBottomBarVariantLayoutsGoogleDseCheckEnabled);
 BASE_DECLARE_FEATURE_PARAM(bool,
                            kDisablePartnerHomepageAndroidApplyToAllCountries);
+BASE_DECLARE_FEATURE_PARAM(
+    bool,
+    kHomeButtonRemovalSetDefaultToFalseOnHomepageOnDesktop);
 BASE_DECLARE_FEATURE_PARAM(int, kCCTGoogleBottomBarNoVariantHeightDp);
 BASE_DECLARE_FEATURE_PARAM(int, kCCTGoogleBottomBarVariantLayoutsVariantLayout);
 BASE_DECLARE_FEATURE_PARAM(int, kCCTResetMinimumTimeoutMinutesAllowed);

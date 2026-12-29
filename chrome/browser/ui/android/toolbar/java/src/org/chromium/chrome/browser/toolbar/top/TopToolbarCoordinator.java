@@ -1252,7 +1252,7 @@ public class TopToolbarCoordinator implements Toolbar, TopControlLayer {
         int diff;
 
         int tabStripHeight = getTabStripHeight();
-        if (ChromeFeatureList.sAndroidTabstripStartupCaptureBugFix.isEnabled()
+        if (ChromeFeatures.AndroidTabstripStartupCaptureBugFix.isEnabled()
                 && !ChromeFeatures.ToolbarSnapshotRefactor.isEnabled()
                 && captureHeight == 0
                 && DeviceFormFactor.isNonMultiDisplayContextOnTablet(mToolbarLayout.getContext())) {

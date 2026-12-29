@@ -53,6 +53,7 @@ import org.chromium.chrome.browser.customtabs.content.CustomTabIntentHandler;
 import org.chromium.chrome.browser.customtabs.features.WebappInsetsConsumer;
 import org.chromium.chrome.browser.customtabs.features.toolbar.BrowserServicesThemeColorProvider;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.flags.ChromeFeatures;
 import org.chromium.components.webapk.lib.client.WebApkValidator;
 import org.chromium.components.webapk.lib.common.WebApkMetaDataKeys;
 import org.chromium.ui.edge_to_edge.EdgeToEdgeManager;
@@ -288,7 +289,7 @@ public class WebappActivityTest {
     @Test
     @Features.DisableFeatures(ChromeFeatureList.WEB_APP_SHORT_EDGES_CUTOUT_MODE)
     public void shortEdgesDisplayModeHelperRequiresFeature() {
-        ChromeFeatureList.sWebAppShortEdgesCutoutModeStandalone.setForTesting(true);
+        ChromeFeatures.WebAppShortEdgesCutoutModeStandalone.setValueForTesting(true);
 
         assertFalse(
                 BaseCustomTabActivity.isShortEdgesCutoutModeEnabledForDisplayMode(

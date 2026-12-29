@@ -7,6 +7,7 @@ package org.chromium.chrome.browser.url_constants;
 import org.chromium.base.DeviceInfo;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.flags.ChromeFeatures;
 import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
 import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
 
@@ -34,7 +35,7 @@ public class UrlOverrideUtils {
         if (!DeviceInfo.isDesktop()) {
             return false;
         }
-        if (!ChromeFeatureList.sUseWebUiNtpAndroid.isEnabled()) {
+        if (!ChromeFeatures.UseWebUiNtpAndroid.isEnabled()) {
             return false;
         }
         if (ChromeSharedPreferences.getInstance()

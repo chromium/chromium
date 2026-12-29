@@ -23,7 +23,6 @@ import org.chromium.base.shared_preferences.SharedPreferencesManager;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.actor.ui.ActorUiTabController;
-import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.flags.ChromeFeatures;
 import org.chromium.chrome.browser.homepage.settings.HomepageMetricsEnums.HomeButtonStatus;
 import org.chromium.chrome.browser.homepage.settings.HomepageMetricsEnums.HomepageLocationType;
@@ -151,9 +150,9 @@ public class HomepageManager
     /** Returns whether the home button removal everywhere is enabled. */
     private boolean isHomeButtonRemovalEverywhereEnabled() {
         return !isDesktopExceptionEnabled()
-                && ChromeFeatureList.sHomeButtonRemovalEverywhere.getValue()
+                && ChromeFeatures.HomeButtonRemovalEverywhere.getValue()
                 && PartnerBrowserCustomizations.isCountryImpacted(
-                        ChromeFeatureList.sHomeButtonRemovalApplyToAllCountries.getValue())
+                        ChromeFeatures.HomeButtonRemovalApplyToAllCountries.getValue())
                 && !BottomBarConfigUtils.isBottomBarEnabled(
                         ContextUtils.getApplicationContext(), mProfileToken);
     }
@@ -175,9 +174,9 @@ public class HomepageManager
      * Returns whether to keep the home button on the New Tab Page during the home button removal.
      */
     private boolean isHomeButtonRemovalKeepOnNtpEnabled() {
-        return ChromeFeatureList.sHomeButtonRemovalKeepOnNtp.getValue()
+        return ChromeFeatures.HomeButtonRemovalKeepOnNtp.getValue()
                 && PartnerBrowserCustomizations.isCountryImpacted(
-                        ChromeFeatureList.sHomeButtonRemovalApplyToAllCountries.getValue())
+                        ChromeFeatures.HomeButtonRemovalApplyToAllCountries.getValue())
                 && !BottomBarConfigUtils.isBottomBarEnabled(
                         ContextUtils.getApplicationContext(), mProfileToken);
     }
@@ -185,8 +184,7 @@ public class HomepageManager
     /** Returns whether desktop should be in exception. */
     private static boolean isDesktopExceptionEnabled() {
         return DeviceInfo.isDesktop()
-                && ChromeFeatureList.sHomeButtonRemovalSetDefaultToFalseOnHomepageOnDesktop
-                        .getValue();
+                && ChromeFeatures.HomeButtonRemovalSetDefaultToFalseOnHomepageOnDesktop.getValue();
     }
 
     /**

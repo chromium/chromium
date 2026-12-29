@@ -23,6 +23,7 @@ import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.R;
 import org.chromium.chrome.browser.feature_engagement.TrackerFactory;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.flags.ChromeFeatures;
 import org.chromium.chrome.browser.preferences.Pref;
 import org.chromium.chrome.browser.preferences.ProfilePreferenceKeys;
 import org.chromium.chrome.browser.profiles.Profile;
@@ -184,7 +185,7 @@ public class VerticalTabUtils {
      * explicitly set their preference.
      */
     public static boolean isVerticalTabsEnabledByDefault() {
-        return ChromeFeatureList.sAndroidVerticalTabsEnableByDefault.getValue();
+        return ChromeFeatures.AndroidVerticalTabsEnableByDefault.getValue();
     }
 
     /**
@@ -206,7 +207,7 @@ public class VerticalTabUtils {
             return sIsVerticalTabsEligibleForTesting;
         }
         return context != null
-                && ChromeFeatureList.sAndroidVerticalTabs.isEnabled()
+                && ChromeFeatures.AndroidVerticalTabs.isEnabled()
                 && DeviceFormFactor.isNonMultiDisplayContextOnTablet(context);
     }
 
