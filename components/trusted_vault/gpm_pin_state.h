@@ -12,6 +12,7 @@
 // depending on the recovery-factor implementation interface. Raw PINs never
 // enter `//components/trusted_vault`.
 
+#include <cstddef>
 #include <cstdint>
 #include <vector>
 
@@ -34,6 +35,13 @@ enum class GpmPinForm {
 // a newly set PIN. The raw PIN itself never enters
 // `//components/trusted_vault`.
 struct HashedGpmPin {
+  // Expected scrypt hash output length and supported scrypt cost (`N`) range,
+  // matching `webauthn::VerifyGpmPinSlowly()` (power-of-two cost fitting within
+  // 256 MiB for r=8, p=1).
+  static constexpr size_t kScryptHashSize = 32;
+  static constexpr int kMinScryptDifficulty = 2;
+  static constexpr int kMaxScryptDifficulty = 1 << 17;
+
   HashedGpmPin(crypto::ProcessBoundString scrypt_hash,
                std::vector<uint8_t> hash_salt,
                int hash_difficulty,

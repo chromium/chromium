@@ -15,6 +15,8 @@
 #include "base/functional/function_ref.h"
 #include "base/no_destructor.h"
 #include "base/notreached.h"
+#include "base/types/expected.h"
+#include "components/trusted_vault/gpm_pin_state.h"
 #include "components/trusted_vault/legacy_standalone_trusted_vault_storage.h"
 #include "components/trusted_vault/local_recovery_factor.h"
 #include "components/trusted_vault/product_key_and_version.h"
@@ -327,6 +329,18 @@ void LegacyStandaloneTrustedVaultStorageAdapter::SetDegradedRecoverabilityState(
   storage_->MutateUserVault(gaia_id, [&](UserVault& user_vault) {
     *user_vault.mutable_degraded_recoverability_state() = state;
   });
+}
+
+GpmPinStorage::ReadResult
+LegacyStandaloneTrustedVaultStorageAdapter::GetGpmPinState(
+    const GaiaId& gaia_id) const {
+  return base::unexpected(GpmPinStorage::Error::kStorageUnavailable);
+}
+
+void LegacyStandaloneTrustedVaultStorageAdapter::SetGpmPinState(
+    const GaiaId& gaia_id,
+    const GpmPinState& state) {
+  NOTREACHED();
 }
 
 }  // namespace trusted_vault

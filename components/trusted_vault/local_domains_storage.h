@@ -32,6 +32,7 @@ class Encryptor;
 
 namespace trusted_vault {
 
+struct GpmPinState;
 struct ProductKeyAndVersion;
 
 // Multi-domain storage engine implementing StandaloneTrustedVaultStorage backed
@@ -156,6 +157,10 @@ class LocalDomainsStorage : public StandaloneTrustedVaultStorage {
       SecurityDomainId domain,
       const trusted_vault_pb::LocalTrustedVaultDegradedRecoverabilityState&
           state) override;
+
+  // GpmPinStorage implementation:
+  ReadResult GetGpmPinState(const GaiaId& gaia_id) const override;
+  void SetGpmPinState(const GaiaId& gaia_id, const GpmPinState& state) override;
 
  private:
   struct ProductKeyEntry {

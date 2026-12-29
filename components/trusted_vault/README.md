@@ -135,7 +135,7 @@ Background Sequence (MayBlock)                       v
     *   The serialized protobuf is encrypted at rest using
         `os_crypt_async::Encryptor` and written atomically via
         `base::ImportantFileWriter`.
-    *   Implements five role-specific interfaces consumed by backend
+    *   Implements seven role-specific interfaces consumed by backend
         collaborators:
         *   `PhysicalDeviceStorage` (per-user, domain-independent): Accesses the
             physical device `SecureBox` private key shared across all domains.
@@ -143,10 +143,15 @@ Background Sequence (MayBlock)                       v
             whether each `LocalRecoveryFactorType` is registered in a domain.
         *   `KeyStorage` (per-user, per-domain): Stores domain keys, last key
             version, and staleness flags.
+        *   `ProductKeyStorage` (per-user, per-domain): Stores per-product
+            symmetric keys and versions.
         *   `ConnectionThrottlingStorage` (per-user, per-domain): Stores the
             timestamp of the last failed request for client-side throttling.
         *   `DegradedRecoverabilityStorage` (per-user, per-domain): Stores
             cached degraded recoverability state and last refresh timestamp.
+        *   `GpmPinStorage` (per-user, domain-independent): Reads and writes
+            cached Google Password Manager (GPM) PIN metadata and failed-attempt
+            state.
 *   **`LegacyStandaloneTrustedVaultStorage`**
     (`legacy_standalone_trusted_vault_storage.h`):
     Static migration helper used only when `local_domains_data.pb` does not yet

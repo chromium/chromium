@@ -10,14 +10,19 @@
 
 #include "base/containers/flat_set.h"
 #include "base/memory/raw_ptr.h"
+#include "base/test/gtest_util.h"
+#include "base/types/expected.h"
 #include "build/build_config.h"
+#include "components/trusted_vault/gpm_pin_state.h"
 #include "components/trusted_vault/local_recovery_factor.h"
 #include "components/trusted_vault/product_key_and_version.h"
 #include "components/trusted_vault/proto/local_trusted_vault.pb.h"
 #include "components/trusted_vault/proto_string_bytes_conversion.h"
 #include "components/trusted_vault/standalone_trusted_vault_server_constants.h"
+#include "components/trusted_vault/standalone_trusted_vault_storage.h"
 #include "components/trusted_vault/test/legacy_fake_file_access.h"
 #include "components/trusted_vault/trusted_vault_server_constants.h"
+#include "crypto/process_bound_string.h"
 #include "google_apis/gaia/gaia_id.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -501,6 +506,33 @@ TEST(LegacyStandaloneTrustedVaultStorageAdapterProductKeyTest,
       adapter
           .GetProductKeys(kGaiaId, SecurityDomainId::kChromeSync, "product_a")
           .empty());
+}
+
+TEST_F(LegacyStandaloneTrustedVaultStorageAdapterTest,
+       ShouldReturnStorageUnavailableForGpmPinState) {
+  const GaiaId kGaiaId("user1");
+  EXPECT_EQ(adapter()->GetGpmPinState(kGaiaId),
+            base::unexpected(GpmPinStorage::Error::kStorageUnavailable));
+
+  adapter()->SetVaultKeys(kGaiaId, SecurityDomainId::kChromeSync, {{1, 2, 3}},
+                          /*last_key_version=*/1);
+  EXPECT_EQ(adapter()->GetGpmPinState(kGaiaId),
+            base::unexpected(GpmPinStorage::Error::kStorageUnavailable));
+}
+
+using LegacyStandaloneTrustedVaultStorageAdapterDeathTest =
+    LegacyStandaloneTrustedVaultStorageAdapterTest;
+
+TEST_F(LegacyStandaloneTrustedVaultStorageAdapterDeathTest,
+       ShouldCrashOnSetGpmPinState) {
+  const GaiaId kGaiaId("user1");
+  const GpmPinState pin_state(
+      HashedGpmPin(crypto::ProcessBoundString(
+                       std::string(HashedGpmPin::kScryptHashSize, 'a')),
+                   /*hash_salt=*/{1, 2, 3, 4}, /*hash_difficulty=*/16384,
+                   GpmPinForm::kSixDigits),
+      /*failed_attempts=*/0);
+  EXPECT_NOTREACHED_DEATH(adapter()->SetGpmPinState(kGaiaId, pin_state));
 }
 
 }  // namespace

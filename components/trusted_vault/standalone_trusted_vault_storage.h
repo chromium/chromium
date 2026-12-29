@@ -13,6 +13,8 @@
 
 #include "base/containers/flat_set.h"
 #include "base/functional/function_ref.h"
+#include "base/types/expected.h"
+#include "components/trusted_vault/gpm_pin_state.h"
 #include "components/trusted_vault/proto/local_domains_data.pb.h"
 #include "components/trusted_vault/proto/local_trusted_vault.pb.h"
 #include "google_apis/gaia/gaia_id.h"
@@ -197,13 +199,50 @@ class ProductKeyStorage {
       const std::vector<ProductKeyAndVersion>& keys) = 0;
 };
 
+// Storage interface for cached Google Password Manager (GPM) PIN state.
+// Note: GPM PIN state is user-level and shared across security domains.
+class GpmPinStorage {
+ public:
+  // Reason a cached GPM PIN state read failed at the storage layer.
+  enum class Error {
+    // This storage backend does not support GPM PIN state (e.g. legacy storage
+    // is active).
+    kStorageUnavailable,
+  };
+
+  // Outcome of reading cached GPM PIN state from local storage:
+  // - `GpmPinState`: a valid cached PIN is present for the account.
+  // - `std::nullopt`: storage is available and confirmed no valid PIN is
+  //   cached.
+  // - `Error`: local GPM PIN storage is unavailable.
+  using ReadResult = base::expected<std::optional<GpmPinState>, Error>;
+
+  virtual ~GpmPinStorage() = default;
+
+  // Returns the locally cached GPM PIN state for `gaia_id`, `std::nullopt` if
+  // storage is available and no valid cached PIN state is stored for `gaia_id`,
+  // or `Error::kStorageUnavailable` if this storage backend does not support
+  // GPM PIN state.
+  virtual ReadResult GetGpmPinState(const GaiaId& gaia_id) const = 0;
+
+  // Persists `state` as the cached GPM PIN state for `gaia_id`. Creates the
+  // user vault if it does not exist, and commits changes to disk.
+  // `gaia_id` must be non-empty, `state.hashed_pin` must have valid scrypt
+  // parameters, and `state.failed_attempts` must be non-negative (clamped to
+  // `GpmPinState::kMaxFailedAttempts`). Must only be called on storage backends
+  // that support GPM PIN state.
+  virtual void SetGpmPinState(const GaiaId& gaia_id,
+                              const GpmPinState& state) = 0;
+};
+
 // Abstract interface for trusted vault local storage.
 class StandaloneTrustedVaultStorage : public RecoveryFactorRegistrationStorage,
                                       public PhysicalDeviceStorage,
                                       public KeyStorage,
                                       public ProductKeyStorage,
                                       public ConnectionThrottlingStorage,
-                                      public DegradedRecoverabilityStorage {
+                                      public DegradedRecoverabilityStorage,
+                                      public GpmPinStorage {
  public:
   ~StandaloneTrustedVaultStorage() override = default;
 

@@ -25,6 +25,8 @@
 #include "base/memory/ptr_util.h"
 #include "base/memory/scoped_refptr.h"
 #include "components/os_crypt/async/common/encryptor.h"
+#include "components/trusted_vault/gpm_pin_data_serialization.h"
+#include "components/trusted_vault/gpm_pin_state.h"
 #include "components/trusted_vault/legacy_standalone_trusted_vault_storage.h"
 #include "components/trusted_vault/local_recovery_factor.h"
 #include "components/trusted_vault/product_key_and_version.h"
@@ -946,6 +948,29 @@ void LocalDomainsStorage::SetDegradedRecoverabilityState(
                [&state](trusted_vault_pb::DomainData& domain_data) {
                  *domain_data.mutable_degraded_recoverability_state() = state;
                });
+}
+
+GpmPinStorage::ReadResult LocalDomainsStorage::GetGpmPinState(
+    const GaiaId& gaia_id) const {
+  const trusted_vault_pb::UserDomainData* user = FindUser(gaia_id);
+  if (!user || !user->has_gpm_pin_data()) {
+    return std::nullopt;
+  }
+  const auto hash_it = gpm_pin_scrypt_hashes_.find(gaia_id);
+  if (hash_it == gpm_pin_scrypt_hashes_.end()) {
+    return std::nullopt;
+  }
+  return ParseGpmPinDataFromProto(user->gpm_pin_data(), hash_it->second);
+}
+
+void LocalDomainsStorage::SetGpmPinState(const GaiaId& gaia_id,
+                                         const GpmPinState& state) {
+  trusted_vault_pb::GpmPinData pin_data = SerializeGpmPinStateToProto(state);
+  MutateUser(gaia_id, [&](trusted_vault_pb::UserDomainData& user) {
+    *user.mutable_gpm_pin_data() = std::move(pin_data);
+    gpm_pin_scrypt_hashes_.insert_or_assign(gaia_id,
+                                            state.hashed_pin.scrypt_hash);
+  });
 }
 
 }  // namespace trusted_vault

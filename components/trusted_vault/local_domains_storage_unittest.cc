@@ -4,10 +4,12 @@
 
 #include "components/trusted_vault/local_domains_storage.h"
 
+#include <array>
 #include <cstdint>
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -15,9 +17,11 @@
 #include "base/files/file_path.h"
 #include "base/files/file_util.h"
 #include "base/files/scoped_temp_dir.h"
+#include "base/test/gmock_expected_support.h"
 #include "base/test/gtest_util.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "components/os_crypt/async/browser/test_utils.h"
+#include "components/trusted_vault/gpm_pin_state.h"
 #include "components/trusted_vault/local_recovery_factor.h"
 #include "components/trusted_vault/product_key_and_version.h"
 #include "components/trusted_vault/proto/local_domains_data.pb.h"
@@ -28,6 +32,7 @@
 #include "components/trusted_vault/trusted_vault_histograms.h"
 #include "crypto/hash.h"
 #include "crypto/obsolete/md5.h"
+#include "crypto/process_bound_string.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
@@ -35,7 +40,64 @@ namespace trusted_vault {
 
 namespace {
 
+using base::test::ValueIs;
+using testing::AllOf;
+using testing::ContainerEq;
 using testing::ElementsAre;
+using testing::Eq;
+using testing::Field;
+using testing::Optional;
+
+std::string MakeValidScryptHash(char fill = 'a') {
+  return std::string(HashedGpmPin::kScryptHashSize, fill);
+}
+
+GpmPinState MakeValidGpmPinState(
+    const std::string& scrypt_hash = MakeValidScryptHash(),
+    std::vector<uint8_t> hash_salt = {'s', 'a', 'l', 't'},
+    int hash_difficulty = 16384,
+    GpmPinForm pin_form = GpmPinForm::kSixDigits,
+    int failed_attempts = 0) {
+  return GpmPinState(
+      HashedGpmPin(crypto::ProcessBoundString(scrypt_hash),
+                   std::move(hash_salt), hash_difficulty, pin_form),
+      failed_attempts);
+}
+
+trusted_vault_pb::GpmPinData MakeValidGpmPinDataProto() {
+  trusted_vault_pb::GpmPinData pin;
+  pin.set_scrypt_hash(MakeValidScryptHash('a'));
+  pin.set_hash_salt(std::string("\x00\x01\xfe\xff", 4));
+  pin.set_hash_difficulty(32768);
+  pin.set_pin_form(trusted_vault_pb::GpmPinData::SIX_DIGITS);
+  pin.set_failed_attempts(2);
+  return pin;
+}
+
+MATCHER_P(ProcessBoundStringEq, expected, "") {
+  return ExplainMatchResult(Eq(expected), std::string_view(arg.secure_value()),
+                            result_listener);
+}
+
+testing::Matcher<const GpmPinState&> MatchesGpmPinState(
+    std::string_view expected_hash,
+    const std::vector<uint8_t>& expected_salt,
+    int expected_difficulty,
+    GpmPinForm expected_form,
+    int expected_failed_attempts) {
+  return AllOf(
+      Field(
+          "hashed_pin", &GpmPinState::hashed_pin,
+          AllOf(Field("scrypt_hash", &HashedGpmPin::scrypt_hash,
+                      ProcessBoundStringEq(std::string(expected_hash))),
+                Field("hash_salt", &HashedGpmPin::hash_salt,
+                      ContainerEq(expected_salt)),
+                Field("hash_difficulty", &HashedGpmPin::hash_difficulty,
+                      Eq(expected_difficulty)),
+                Field("pin_form", &HashedGpmPin::pin_form, Eq(expected_form)))),
+      Field("failed_attempts", &GpmPinState::failed_attempts,
+            Eq(expected_failed_attempts)));
+}
 
 bool WriteLegacyTrustedVaultFile(
     const trusted_vault_pb::LocalTrustedVault& proto,
@@ -277,6 +339,14 @@ TEST_F(LocalDomainsStorageTest,
       test_gaia(), [](PhysicalDeviceRecoveryFactorData& data) {
         data.set_private_key_material("shared_private_key");
       });
+  const std::string kPinScryptHash = MakeValidScryptHash('p');
+  const std::vector<uint8_t> kPinSalt = {'p', 'i', 'n', '_',
+                                         's', 'a', 'l', 't'};
+  storage()->SetGpmPinState(
+      test_gaia(),
+      MakeValidGpmPinState(kPinScryptHash, kPinSalt,
+                           /*hash_difficulty=*/16384, GpmPinForm::kSixDigits,
+                           /*failed_attempts=*/2));
 
   storage()->SetVaultKeys(kOtherGaia, SecurityDomainId::kChromeSync,
                           kOtherSyncKeys, /*last_key_version=*/4);
@@ -286,27 +356,6 @@ TEST_F(LocalDomainsStorageTest,
 
   storage()->ClearDataForUnknownUsersOrMarkForDeletion(
       /*known_gaia_ids=*/{kOtherGaia}, /*primary_account_gaia_id=*/test_gaia());
-
-  trusted_vault_pb::LocalDomainsData stored_data =
-      file_access()->GetStoredLocalDomainsData();
-  ASSERT_EQ(stored_data.user_size(), 2);
-  trusted_vault_pb::UserDomainData* test_user_data = nullptr;
-  for (trusted_vault_pb::UserDomainData& user : *stored_data.mutable_user()) {
-    if (user.gaia_id() == test_gaia().ToString()) {
-      test_user_data = &user;
-      break;
-    }
-  }
-  ASSERT_NE(test_user_data, nullptr);
-  trusted_vault_pb::GpmPinData* seeded_gpm_pin =
-      test_user_data->mutable_gpm_pin_data();
-  seeded_gpm_pin->set_scrypt_hash("pin_scrypt_hash");
-  seeded_gpm_pin->set_hash_salt("pin_salt");
-  seeded_gpm_pin->set_hash_difficulty(16384);
-  seeded_gpm_pin->set_pin_form(trusted_vault_pb::GpmPinData::SIX_DIGITS);
-  seeded_gpm_pin->set_failed_attempts(2);
-  file_access()->SetStoredLocalDomainsData(stored_data);
-  storage()->ReadDataFromDisk();
 
   storage()->ClearDomainDataForUser(test_gaia(), SecurityDomainId::kChromeSync);
 
@@ -359,25 +408,10 @@ TEST_F(LocalDomainsStorageTest,
       kOtherGaia, SecurityDomainId::kChromeSync,
       LocalRecoveryFactorType::kPhysicalDevice));
 
-  const trusted_vault_pb::LocalDomainsData post_clear_data =
-      file_access()->GetStoredLocalDomainsData();
-  ASSERT_EQ(post_clear_data.user_size(), 2);
-  const trusted_vault_pb::UserDomainData* post_clear_test_user = nullptr;
-  for (const trusted_vault_pb::UserDomainData& user : post_clear_data.user()) {
-    if (user.gaia_id() == test_gaia().ToString()) {
-      post_clear_test_user = &user;
-      break;
-    }
-  }
-  ASSERT_NE(post_clear_test_user, nullptr);
-  const trusted_vault_pb::GpmPinData& persisted_gpm_pin =
-      post_clear_test_user->gpm_pin_data();
-  EXPECT_EQ(persisted_gpm_pin.scrypt_hash(), "pin_scrypt_hash");
-  EXPECT_EQ(persisted_gpm_pin.hash_salt(), "pin_salt");
-  EXPECT_EQ(persisted_gpm_pin.hash_difficulty(), 16384);
-  EXPECT_EQ(persisted_gpm_pin.pin_form(),
-            trusted_vault_pb::GpmPinData::SIX_DIGITS);
-  EXPECT_EQ(persisted_gpm_pin.failed_attempts(), 2);
+  EXPECT_THAT(storage()->GetGpmPinState(test_gaia()),
+              ValueIs(Optional(MatchesGpmPinState(
+                  kPinScryptHash, kPinSalt, /*expected_difficulty=*/16384,
+                  GpmPinForm::kSixDigits, /*expected_failed_attempts=*/2))));
 
   // Deferred primary-account deletion flag on the user entry is also preserved,
   // while the other user remains untouched.
@@ -389,6 +423,8 @@ TEST_F(LocalDomainsStorageTest,
   EXPECT_FALSE(storage()
                    ->GetPhysicalDeviceRecoveryFactorData(test_gaia())
                    .has_private_key_material());
+  EXPECT_THAT(storage()->GetGpmPinState(test_gaia()),
+              ValueIs(Eq(std::nullopt)));
   EXPECT_EQ(storage()->GetVaultKeys(kOtherGaia, SecurityDomainId::kChromeSync),
             kOtherSyncKeys);
 }
@@ -397,11 +433,19 @@ TEST_F(LocalDomainsStorageTest,
        ShouldClearDataForUnknownUsersOrMarkForDeletion) {
   GaiaId primary_gaia("primary_user");
   GaiaId secondary_gaia("secondary_user");
+  const std::string kPrimaryPinHash = MakeValidScryptHash('1');
+  const std::vector<uint8_t> kPinSalt = {'s', 'a', 'l', 't'};
 
   storage()->SetVaultKeys(primary_gaia, SecurityDomainId::kChromeSync, {{1, 2}},
                           1);
+  storage()->SetGpmPinState(
+      primary_gaia,
+      MakeValidGpmPinState(kPrimaryPinHash, kPinSalt, /*hash_difficulty=*/16384,
+                           GpmPinForm::kSixDigits, /*failed_attempts=*/0));
   storage()->SetVaultKeys(secondary_gaia, SecurityDomainId::kChromeSync,
                           {{3, 4}}, 1);
+  storage()->SetGpmPinState(secondary_gaia,
+                            MakeValidGpmPinState(MakeValidScryptHash('2')));
 
   // Neither user is in known_gaia_ids. Primary should be marked for deletion,
   // secondary cleared.
@@ -411,18 +455,40 @@ TEST_F(LocalDomainsStorageTest,
   EXPECT_FALSE(storage()
                    ->GetVaultKeys(primary_gaia, SecurityDomainId::kChromeSync)
                    .empty());
+  EXPECT_THAT(storage()->GetGpmPinState(primary_gaia),
+              ValueIs(Optional(MatchesGpmPinState(
+                  kPrimaryPinHash, kPinSalt, /*expected_difficulty=*/16384,
+                  GpmPinForm::kSixDigits, /*expected_failed_attempts=*/0))));
   EXPECT_TRUE(storage()
                   ->GetVaultKeys(secondary_gaia, SecurityDomainId::kChromeSync)
                   .empty());
+  EXPECT_THAT(storage()->GetGpmPinState(secondary_gaia),
+              ValueIs(Eq(std::nullopt)));
+
+  // Re-creating the removed user without setting a PIN must not resurrect the
+  // cleared GPM PIN state.
+  storage()->SetVaultKeys(secondary_gaia, SecurityDomainId::kChromeSync,
+                          {{5, 6}}, /*last_key_version=*/1);
+  EXPECT_THAT(storage()->GetGpmPinState(secondary_gaia),
+              ValueIs(Eq(std::nullopt)));
 }
 
 TEST_F(LocalDomainsStorageTest, ShouldClearDataForUsersMarkedForDeletion) {
   GaiaId user_gaia("user_to_delete");
+  GaiaId kept_gaia("kept_user");
+  const std::string kKeptPinHash = MakeValidScryptHash('k');
+  const std::vector<uint8_t> kPinSalt = {'s', 'a', 'l', 't'};
 
   storage()->SetVaultKeys(user_gaia, SecurityDomainId::kChromeSync, {{1, 2}},
                           1);
+  storage()->SetGpmPinState(user_gaia,
+                            MakeValidGpmPinState(MakeValidScryptHash('d')));
+  storage()->SetGpmPinState(
+      kept_gaia,
+      MakeValidGpmPinState(kKeptPinHash, kPinSalt, /*hash_difficulty=*/16384,
+                           GpmPinForm::kSixDigits, /*failed_attempts=*/0));
   storage()->ClearDataForUnknownUsersOrMarkForDeletion(
-      /*known_gaia_ids=*/{}, /*primary_account_gaia_id=*/user_gaia);
+      /*known_gaia_ids=*/{kept_gaia}, /*primary_account_gaia_id=*/user_gaia);
 
   // Now user_gaia is no longer the primary account.
   storage()->ClearDataForUsersMarkedForDeletion(
@@ -431,6 +497,142 @@ TEST_F(LocalDomainsStorageTest, ShouldClearDataForUsersMarkedForDeletion) {
   EXPECT_TRUE(storage()
                   ->GetVaultKeys(user_gaia, SecurityDomainId::kChromeSync)
                   .empty());
+  EXPECT_THAT(storage()->GetGpmPinState(user_gaia), ValueIs(Eq(std::nullopt)));
+  EXPECT_THAT(storage()->GetGpmPinState(kept_gaia),
+              ValueIs(Optional(MatchesGpmPinState(
+                  kKeptPinHash, kPinSalt, /*expected_difficulty=*/16384,
+                  GpmPinForm::kSixDigits, /*expected_failed_attempts=*/0))));
+}
+
+TEST_F(LocalDomainsStorageTest, ShouldStoreAndReadGpmPinState) {
+  EXPECT_THAT(storage()->GetGpmPinState(test_gaia()),
+              ValueIs(Eq(std::nullopt)));
+
+  // Existing user without GPM PIN data still returns `std::nullopt`.
+  storage()->SetVaultKeys(test_gaia(), SecurityDomainId::kChromeSync,
+                          {{1, 2, 3}}, /*last_key_version=*/1);
+  EXPECT_THAT(storage()->GetGpmPinState(test_gaia()),
+              ValueIs(Eq(std::nullopt)));
+
+  const std::string kSixDigitHash = MakeValidScryptHash('h');
+  const std::vector<uint8_t> kSixDigitSalt = {0x00, 0x01, 0xfe, 0xff};
+  storage()->SetGpmPinState(
+      test_gaia(),
+      MakeValidGpmPinState(kSixDigitHash, kSixDigitSalt,
+                           /*hash_difficulty=*/32768, GpmPinForm::kSixDigits,
+                           /*failed_attempts=*/2));
+
+  // Reading repeatedly and after reload returns the persisted state.
+  EXPECT_THAT(storage()->GetGpmPinState(test_gaia()),
+              ValueIs(Optional(MatchesGpmPinState(
+                  kSixDigitHash, kSixDigitSalt, /*expected_difficulty=*/32768,
+                  GpmPinForm::kSixDigits, /*expected_failed_attempts=*/2))));
+  storage()->ReadDataFromDisk();
+  EXPECT_THAT(storage()->GetGpmPinState(test_gaia()),
+              ValueIs(Optional(MatchesGpmPinState(
+                  kSixDigitHash, kSixDigitSalt, /*expected_difficulty=*/32768,
+                  GpmPinForm::kSixDigits, /*expected_failed_attempts=*/2))));
+
+  // Overwriting replaces the state and clamps `failed_attempts` to
+  // `GpmPinState::kMaxFailedAttempts`.
+  const std::string kArbitraryHash = MakeValidScryptHash('a');
+  const std::vector<uint8_t> kArbitrarySalt = {0x10, 0x20};
+  storage()->SetGpmPinState(
+      test_gaia(),
+      MakeValidGpmPinState(
+          kArbitraryHash, kArbitrarySalt,
+          /*hash_difficulty=*/HashedGpmPin::kMaxScryptDifficulty,
+          GpmPinForm::kArbitrary, GpmPinState::kMaxFailedAttempts + 10));
+
+  EXPECT_THAT(
+      storage()->GetGpmPinState(test_gaia()),
+      ValueIs(Optional(MatchesGpmPinState(
+          kArbitraryHash, kArbitrarySalt, HashedGpmPin::kMaxScryptDifficulty,
+          GpmPinForm::kArbitrary, GpmPinState::kMaxFailedAttempts))));
+  storage()->ReadDataFromDisk();
+  EXPECT_THAT(
+      storage()->GetGpmPinState(test_gaia()),
+      ValueIs(Optional(MatchesGpmPinState(
+          kArbitraryHash, kArbitrarySalt, HashedGpmPin::kMaxScryptDifficulty,
+          GpmPinForm::kArbitrary, GpmPinState::kMaxFailedAttempts))));
+}
+
+TEST_F(LocalDomainsStorageTest,
+       ShouldParseArbitraryFormAndClampFailedAttemptsFromProto) {
+  for (int difficulty : {HashedGpmPin::kMinScryptDifficulty,
+                         HashedGpmPin::kMaxScryptDifficulty}) {
+    SCOPED_TRACE(difficulty);
+    trusted_vault_pb::LocalDomainsData data;
+    trusted_vault_pb::UserDomainData* user = data.add_user();
+    user->set_gaia_id(test_gaia().ToString());
+    trusted_vault_pb::GpmPinData* pin = user->mutable_gpm_pin_data();
+    *pin = MakeValidGpmPinDataProto();
+    pin->set_pin_form(trusted_vault_pb::GpmPinData::ARBITRARY);
+    pin->set_hash_difficulty(difficulty);
+    pin->set_failed_attempts(GpmPinState::kMaxFailedAttempts + 10);
+    file_access()->SetStoredLocalDomainsData(data);
+    storage()->ReadDataFromDisk();
+
+    EXPECT_THAT(storage()->GetGpmPinState(test_gaia()),
+                ValueIs(Optional(MatchesGpmPinState(
+                    MakeValidScryptHash('a'),
+                    /*expected_salt=*/{0x00, 0x01, 0xfe, 0xff}, difficulty,
+                    GpmPinForm::kArbitrary, GpmPinState::kMaxFailedAttempts))));
+  }
+}
+
+TEST_F(LocalDomainsStorageTest, ShouldReturnNulloptWhenGpmPinProtoInvalid) {
+  struct InvalidProtoCase {
+    const char* name;
+    void (*mutate)(trusted_vault_pb::GpmPinData&);
+  };
+  constexpr auto kCases = std::to_array<InvalidProtoCase>({
+      {"MissingScryptHash", [](auto& p) { p.clear_scrypt_hash(); }},
+      {"EmptyScryptHash", [](auto& p) { p.set_scrypt_hash(""); }},
+      {"ShortScryptHash",
+       [](auto& p) {
+         p.set_scrypt_hash(std::string(HashedGpmPin::kScryptHashSize - 1, 'a'));
+       }},
+      {"LongScryptHash",
+       [](auto& p) {
+         p.set_scrypt_hash(std::string(HashedGpmPin::kScryptHashSize + 1, 'a'));
+       }},
+      {"MissingHashSalt", [](auto& p) { p.clear_hash_salt(); }},
+      {"EmptyHashSalt", [](auto& p) { p.set_hash_salt(""); }},
+      {"MissingHashDifficulty", [](auto& p) { p.clear_hash_difficulty(); }},
+      {"NegativeHashDifficulty",
+       [](auto& p) { p.set_hash_difficulty(-16384); }},
+      {"ZeroHashDifficulty", [](auto& p) { p.set_hash_difficulty(0); }},
+      {"OneHashDifficulty", [](auto& p) { p.set_hash_difficulty(1); }},
+      {"NonPowerOfTwoHashDifficulty",
+       [](auto& p) { p.set_hash_difficulty(12345); }},
+      {"OversizedHashDifficulty",
+       [](auto& p) {
+         p.set_hash_difficulty(HashedGpmPin::kMaxScryptDifficulty * 2);
+       }},
+      {"MissingFailedAttempts", [](auto& p) { p.clear_failed_attempts(); }},
+      {"NegativeFailedAttempts", [](auto& p) { p.set_failed_attempts(-1); }},
+      {"MissingPinForm", [](auto& p) { p.clear_pin_form(); }},
+      {"UnspecifiedPinForm",
+       [](auto& p) {
+         p.set_pin_form(trusted_vault_pb::GpmPinData::PIN_FORM_UNSPECIFIED);
+       }},
+  });
+
+  for (const InvalidProtoCase& test_case : kCases) {
+    SCOPED_TRACE(test_case.name);
+    trusted_vault_pb::LocalDomainsData data;
+    trusted_vault_pb::UserDomainData* user = data.add_user();
+    user->set_gaia_id(test_gaia().ToString());
+    trusted_vault_pb::GpmPinData* pin = user->mutable_gpm_pin_data();
+    *pin = MakeValidGpmPinDataProto();
+    test_case.mutate(*pin);
+    file_access()->SetStoredLocalDomainsData(data);
+    storage()->ReadDataFromDisk();
+
+    EXPECT_THAT(storage()->GetGpmPinState(test_gaia()),
+                ValueIs(Eq(std::nullopt)));
+  }
 }
 
 trusted_vault_pb::LocalDomainsData BuildMalformedEmptyGaiaData() {
@@ -452,6 +654,7 @@ trusted_vault_pb::LocalDomainsData BuildMalformedEmptyGaiaData() {
   registration->set_factor_type(
       static_cast<int32_t>(LocalRecoveryFactorType::kPhysicalDevice));
   registration->set_registered(true);
+  *user->mutable_gpm_pin_data() = MakeValidGpmPinDataProto();
   return data;
 }
 
@@ -463,6 +666,23 @@ TEST_F(LocalDomainsStorageDeathTest, ShouldCheckOnWriteWithEmptyGaiaId) {
   EXPECT_CHECK_DEATH(storage()->SetLastFailedRequestMillis(
       GaiaId(), SecurityDomainId::kChromeSync,
       /*last_failed_request_millis=*/123));
+}
+
+TEST_F(LocalDomainsStorageDeathTest,
+       ShouldCheckOnSetGpmPinStateWithInvalidState) {
+  EXPECT_CHECK_DEATH(storage()->SetGpmPinState(
+      test_gaia(), MakeValidGpmPinState(/*scrypt_hash=*/"short")));
+  EXPECT_CHECK_DEATH(storage()->SetGpmPinState(
+      test_gaia(),
+      MakeValidGpmPinState(MakeValidScryptHash(), /*hash_salt=*/{})));
+  EXPECT_CHECK_DEATH(storage()->SetGpmPinState(
+      test_gaia(), MakeValidGpmPinState(MakeValidScryptHash(), {'s'},
+                                        /*hash_difficulty=*/3)));
+  EXPECT_CHECK_DEATH(storage()->SetGpmPinState(
+      test_gaia(),
+      MakeValidGpmPinState(MakeValidScryptHash(), {'s'},
+                           /*hash_difficulty=*/16384, GpmPinForm::kSixDigits,
+                           /*failed_attempts=*/-1)));
 }
 
 TEST_F(LocalDomainsStorageTest, ShouldIgnoreEmptyGaiaIdOnReads) {
@@ -493,6 +713,7 @@ TEST_F(LocalDomainsStorageTest, ShouldIgnoreEmptyGaiaIdOnReads) {
   EXPECT_FALSE(storage()
                    ->GetPhysicalDeviceRecoveryFactorData(GaiaId())
                    .has_private_key_material());
+  EXPECT_THAT(storage()->GetGpmPinState(GaiaId()), ValueIs(Eq(std::nullopt)));
 
   EXPECT_EQ(
       storage()->GetVaultKeys(test_gaia(), SecurityDomainId::kChromeSync),
@@ -689,6 +910,8 @@ TEST_F(LocalDomainsStorageDiskTest,
 TEST_F(LocalDomainsStorageDiskTest, ShouldWriteAndReadLocalDomainsDataOnDisk) {
   const GaiaId kGaiaId("user1");
   const std::vector<std::vector<uint8_t>> kKeys = {{1, 2, 3}, {4, 5, 6}};
+  const std::string kPinScryptHash = MakeValidScryptHash('z');
+  const std::string kPinSalt = "unique_pin_salt_bytes";
 
   {
     auto storage = LocalDomainsStorage::Create(base_dir(), encryptor());
@@ -701,11 +924,16 @@ TEST_F(LocalDomainsStorageDiskTest, ShouldWriteAndReadLocalDomainsDataOnDisk) {
         kGaiaId, [](PhysicalDeviceRecoveryFactorData& data) {
           data.set_private_key_material("secret_device_key");
         });
+    storage->SetGpmPinState(
+        kGaiaId,
+        MakeValidGpmPinState(kPinScryptHash, ProtoStringToBytes(kPinSalt),
+                             /*hash_difficulty=*/16384, GpmPinForm::kSixDigits,
+                             /*failed_attempts=*/2));
     write_histogram_tester.ExpectUniqueSample("TrustedVault.FileWriteSuccess",
-                                              true, 2);
+                                              true, 3);
     write_histogram_tester.ExpectUniqueSample(
         "TrustedVault.FileWriteStatus",
-        TrustedVaultFileWriteStatusForUMA::kSuccess, 2);
+        TrustedVaultFileWriteStatusForUMA::kSuccess, 3);
   }
 
   ASSERT_TRUE(base::PathExists(local_domains_file_path()));
@@ -716,6 +944,8 @@ TEST_F(LocalDomainsStorageDiskTest, ShouldWriteAndReadLocalDomainsDataOnDisk) {
       base::ReadFileToString(local_domains_file_path(), &on_disk_bytes));
   EXPECT_EQ(on_disk_bytes.find("user1"), std::string::npos);
   EXPECT_EQ(on_disk_bytes.find("secret_device_key"), std::string::npos);
+  EXPECT_EQ(on_disk_bytes.find(kPinScryptHash), std::string::npos);
+  EXPECT_EQ(on_disk_bytes.find(kPinSalt), std::string::npos);
 
   auto reloaded_storage = LocalDomainsStorage::Create(base_dir(), encryptor());
   base::HistogramTester read_histogram_tester;
@@ -736,6 +966,11 @@ TEST_F(LocalDomainsStorageDiskTest, ShouldWriteAndReadLocalDomainsDataOnDisk) {
   EXPECT_EQ(reloaded_storage->GetPhysicalDeviceRecoveryFactorData(kGaiaId)
                 .private_key_material(),
             "secret_device_key");
+  EXPECT_THAT(reloaded_storage->GetGpmPinState(kGaiaId),
+              ValueIs(Optional(MatchesGpmPinState(
+                  kPinScryptHash, ProtoStringToBytes(kPinSalt),
+                  /*expected_difficulty=*/16384, GpmPinForm::kSixDigits,
+                  /*expected_failed_attempts=*/2))));
 }
 
 TEST_F(LocalDomainsStorageDiskTest, ShouldClearDataOnVersionMismatch) {
