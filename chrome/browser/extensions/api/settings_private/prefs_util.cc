@@ -379,11 +379,6 @@ const PrefsUtil::TypedPrefMap& PrefsUtil::GetAllowlistedKeys() {
        settings_api::PrefType::kBoolean},
 #endif
 
-#if BUILDFLAG(IS_MAC)
-      {::prefs::kCreatePasskeysInICloudKeychain,
-       settings_api::PrefType::kBoolean},
-#endif
-
       // Miscellaneous. TODO(stevenjb): categorize.
       {::prefs::kEnableEncryptedMedia, settings_api::PrefType::kBoolean},
       {::language::prefs::kApplicationLocale, settings_api::PrefType::kString},

@@ -1976,17 +1976,55 @@ class ChromeAuthenticatorRequestDelegatePrivateTest : public testing::Test {
 };
 
 TEST_F(ChromeAuthenticatorRequestDelegatePrivateTest, GetICloudKeychainPref) {
+  auto override = OverrideICloudKeychainConfiguredForPasskeys(false);
   TestingProfile profile;
 
+  // With `kWebAuthnStaticICloudKeychainPrefDefault` enabled by default, the
+  // registered default is static `true` regardless of iCloud Keychain state.
+  EXPECT_TRUE(
+      profile.GetPrefs()->GetBoolean(prefs::kCreatePasskeysInICloudKeychain));
+
   // We use a boolean preference as a tristate, so it's worth checking that
-  // an unset preference is recognised as such.
+  // an unset preference is recognised as such, and that explicitly setting
+  // `true` (matching the static default) still produces a set value.
   EXPECT_FALSE(ChromeAuthenticatorRequestDelegate::GetICloudKeychainPref(
                    profile.GetPrefs())
                    .has_value());
   profile.GetPrefs()->SetBoolean(prefs::kCreatePasskeysInICloudKeychain, true);
-  EXPECT_EQ(*ChromeAuthenticatorRequestDelegate::GetICloudKeychainPref(
+  EXPECT_EQ(ChromeAuthenticatorRequestDelegate::GetICloudKeychainPref(
                 profile.GetPrefs()),
-            true);
+            std::optional<bool>(true));
+  profile.GetPrefs()->SetBoolean(prefs::kCreatePasskeysInICloudKeychain, false);
+  EXPECT_EQ(ChromeAuthenticatorRequestDelegate::GetICloudKeychainPref(
+                profile.GetPrefs()),
+            std::optional<bool>(false));
+}
+
+TEST_F(ChromeAuthenticatorRequestDelegatePrivateTest,
+       GetICloudKeychainPrefHoldback) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndDisableFeature(
+      device::kWebAuthnStaticICloudKeychainPrefDefault);
+
+  {
+    auto override = OverrideICloudKeychainConfiguredForPasskeys(false);
+    TestingProfile profile;
+    EXPECT_FALSE(
+        profile.GetPrefs()->GetBoolean(prefs::kCreatePasskeysInICloudKeychain));
+    EXPECT_FALSE(ChromeAuthenticatorRequestDelegate::GetICloudKeychainPref(
+                     profile.GetPrefs())
+                     .has_value());
+  }
+
+  {
+    auto override = OverrideICloudKeychainConfiguredForPasskeys(true);
+    TestingProfile profile;
+    EXPECT_TRUE(
+        profile.GetPrefs()->GetBoolean(prefs::kCreatePasskeysInICloudKeychain));
+    EXPECT_FALSE(ChromeAuthenticatorRequestDelegate::GetICloudKeychainPref(
+                     profile.GetPrefs())
+                     .has_value());
+  }
 }
 
 TEST_F(ChromeAuthenticatorRequestDelegatePrivateTest,

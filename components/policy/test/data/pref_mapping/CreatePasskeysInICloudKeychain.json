@@ -5,7 +5,7 @@
     ],
     "simple_policy_pref_mapping_test": {
       "pref_name": "webauthn.create_in_icloud_keychain",
-      "default_value": false,
+      "default_value": true,
       "values_to_test": [
         true,
         false

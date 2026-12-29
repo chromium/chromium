@@ -51,6 +51,11 @@ BASE_FEATURE(kPasskeyUnlockIdentityErrorUi, base::FEATURE_DISABLED_BY_DEFAULT);
 #if BUILDFLAG(IS_MAC)
 // Not yet enabled by default.
 BASE_FEATURE(kPasskeyUnlockICloudRecovery, base::FEATURE_DISABLED_BY_DEFAULT);
+
+// Enabled in M162. Holdback flag to measure macOS startup latency impact;
+// remove after experiment completes.
+BASE_FEATURE(kWebAuthnStaticICloudKeychainPrefDefault,
+             base::FEATURE_ENABLED_BY_DEFAULT);
 #endif  // BUILDFLAG(IS_MAC)
 
 #if BUILDFLAG(IS_WIN)

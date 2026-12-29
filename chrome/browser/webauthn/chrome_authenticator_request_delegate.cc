@@ -428,19 +428,19 @@ void ChromeAuthenticatorRequestDelegate::RegisterProfilePrefs(
       std::string());
   // This boolean preference is used as a tristate. If unset, whether or not to
   // default to iCloud is determined based on several factors.
-  // (See `ShouldCreateInICloudKeychain`.) If set, then this preference is
-  // controlling.
-  //
-  // The default value of this preference only determines whether the toggle
-  // in settings will show as set or not when the preference hasn't been
-  // explicitly set. Since the behaviour is actually more complex than can be
-  // expressed in a boolean, this is always an approximation.
-  registry->RegisterBooleanPref(
-      prefs::kCreatePasskeysInICloudKeychain,
-      ShouldCreateInICloudKeychain(RequestSource::kWebAuthentication,
-                                   IsICloudKeychainConfiguredForPasskeys(),
-                                   /*request_is_for_google_com=*/false,
-                                   /*preference=*/std::nullopt));
+  // (See `ShouldCreateInICloudKeychain`.) If set (e.g., via enterprise policy),
+  // then this preference is controlling.
+  const bool default_value =
+      base::FeatureList::IsEnabled(
+          device::kWebAuthnStaticICloudKeychainPrefDefault)
+          ? true
+          : ShouldCreateInICloudKeychain(
+                RequestSource::kWebAuthentication,
+                IsICloudKeychainConfiguredForPasskeys(),
+                /*request_is_for_google_com=*/false,
+                /*preference=*/std::nullopt);
+  registry->RegisterBooleanPref(prefs::kCreatePasskeysInICloudKeychain,
+                                default_value);
 #endif
 }
 

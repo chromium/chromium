@@ -38,6 +38,12 @@ BASE_DECLARE_FEATURE(kPasskeyUnlockIdentityErrorUi);
 // startup.
 COMPONENT_EXPORT(FIDO_PUBLIC)
 BASE_DECLARE_FEATURE(kPasskeyUnlockICloudRecovery);
+
+// Registers the macOS iCloud Keychain passkey creation preference with a static
+// true default instead of synchronously querying iCloud Keychain configuration
+// during profile startup.
+COMPONENT_EXPORT(FIDO_PUBLIC)
+BASE_DECLARE_FEATURE(kWebAuthnStaticICloudKeychainPrefDefault);
 #endif  // BUILDFLAG(IS_MAC)
 
 #if BUILDFLAG(IS_WIN)
