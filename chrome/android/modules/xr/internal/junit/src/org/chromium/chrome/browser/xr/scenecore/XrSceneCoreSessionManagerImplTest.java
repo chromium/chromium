@@ -182,6 +182,65 @@ public class XrSceneCoreSessionManagerImplTest {
     }
 
     @Test
+    public void testRequestHomeSpaceMode_NotPaused_KeepsKeyEntity() {
+        enterFullSpaceMode();
+
+        assertTrue(mManager.requestSpaceModeChange(/* requestFullSpaceMode= */ false));
+
+        assertEquals(mScene.getMainPanelEntity(), mScene.getKeyEntity());
+    }
+
+    @Test
+    public void testRequestHomeSpaceMode_AfterPause_ClearsKeyEntityUntilModeChanges() {
+        enterFullSpaceMode();
+        pauseAndResumeActivity();
+
+        assertTrue(mManager.requestSpaceModeChange(/* requestFullSpaceMode= */ false));
+        assertNull(mScene.getKeyEntity());
+
+        ShadowLooper.idleMainLooper();
+        assertFalse(mManager.isXrFullSpaceMode());
+        assertEquals(mScene.getMainPanelEntity(), mScene.getKeyEntity());
+    }
+
+    @Test
+    public void testSetKeyEntity_DuringHomeSpaceRequest_IsNotOverwritten() {
+        XrPanelEntityHolder customPanel = mManager.createPanelEntity(mView, "custom-panel");
+        enterFullSpaceMode();
+        pauseAndResumeActivity();
+
+        assertTrue(mManager.requestSpaceModeChange(/* requestFullSpaceMode= */ false));
+        mManager.setKeyEntity(customPanel);
+        ShadowLooper.idleMainLooper();
+
+        assertEquals(customPanel.getEntity(), mScene.getKeyEntity());
+    }
+
+    @Test
+    public void testDestroy_DuringHomeSpaceRequest_DoesNotRestoreKeyEntity() {
+        enterFullSpaceMode();
+        pauseAndResumeActivity();
+        assertTrue(mManager.requestSpaceModeChange(/* requestFullSpaceMode= */ false));
+
+        mManager.destroy();
+        ShadowLooper.idleMainLooper();
+        pauseAndResumeActivity();
+
+        assertNull(mScene.getKeyEntity());
+    }
+
+    private void enterFullSpaceMode() {
+        mActivityController.windowFocusChanged(true);
+        assertTrue(mManager.requestSpaceModeChange(/* requestFullSpaceMode= */ true));
+        ShadowLooper.idleMainLooper();
+        assertTrue(mManager.isXrFullSpaceMode());
+    }
+
+    private void pauseAndResumeActivity() {
+        mActivityController.resume().pause().resume().windowFocusChanged(true);
+    }
+
+    @Test
     public void testCreateSurfaceEntity_Quad() {
         XrSurfaceEntityHolder holder = mManager.createSurfaceEntity(XrSurfaceEntityShape.QUAD);
         assertNotNull(holder);
