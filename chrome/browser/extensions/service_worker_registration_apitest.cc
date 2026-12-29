@@ -3,26 +3,34 @@
 // found in the LICENSE file.
 
 #include <memory>
+#include <optional>
 #include <string>
 
+#include "base/auto_reset.h"
 #include "base/files/file_path.h"
+#include "base/files/scoped_temp_dir.h"
 #include "base/memory/raw_ptr.h"
 #include "base/strings/stringprintf.h"
 #include "base/test/bind.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/test_future.h"
+#include "base/threading/thread_restrictions.h"
 #include "base/time/time.h"
 #include "base/values.h"
+#include "base/version.h"
 #include "build/build_config.h"
+#include "chrome/browser/chrome_content_browser_client.h"
 #include "chrome/browser/extensions/chrome_test_extension_loader.h"
 #include "chrome/browser/extensions/extension_apitest.h"
 #include "chrome/browser/extensions/extension_install_prompt.h"
 #include "chrome/browser/extensions/extension_service.h"
+#include "chrome/browser/extensions/external_provider_manager.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/common/chrome_switches.h"
 #include "chrome/common/webui_url_constants.h"
 #include "content/public/browser/service_worker_context.h"
 #include "content/public/browser/storage_partition.h"
+#include "content/public/common/content_client.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
 #include "extensions/browser/background_script_executor.h"
@@ -132,6 +140,18 @@ class ExtensionRegistrationAndUnregistrationWaiter
   base::RunLoop registration_attempt_runloop;
   base::RunLoop unregistration_attempt_runloop;
   bool registration_delayed_ = false;
+};
+
+// A browser client that does not allow deleting service worker registrations,
+// which makes unregistering a service worker fail.
+class ServiceWorkerDeletionDisallowedBrowserClient
+    : public ChromeContentBrowserClient {
+ public:
+  bool MayDeleteServiceWorkerRegistration(
+      const GURL& scope,
+      content::BrowserContext* browser_context) override {
+    return false;
+  }
 };
 
 }  // namespace
@@ -1206,6 +1226,182 @@ IN_PROC_BROWSER_TEST_F(
       /*expected_count=*/0);
 }
 #endif  // BUILDFLAG(ENABLE_EXTENSIONS)
+
+// Tests the registration of the background service worker of an extension
+// that has the install location of an extension force-installed by policy.
+class ServiceWorkerPolicyExtensionRegistrationApiTest
+    : public ServiceWorkerRegistrationApiTest {
+ protected:
+  // The ID of extensions packed with
+  // "service_worker/update/service_worker.pem".
+  static constexpr char kExtensionId[] = "hfaanndiiilofhfokeanhddpkfffchdi";
+
+  // Installs `version` of the test extension from a CRX and waits for its
+  // worker to run. The worker stores `version` in `self.currentVersion`.
+  const Extension* InstallVersion(int version) {
+    static constexpr char kManifestTemplate[] =
+        R"({
+             "name": "Policy extension SW registration test",
+             "manifest_version": 3,
+             "version": "%d",
+             "background": {"service_worker": "sw.js"}
+           })";
+    TestExtensionDir extension_dir;
+    extension_dir.WriteManifest(base::StringPrintf(kManifestTemplate, version));
+    extension_dir.WriteFile(
+        FILE_PATH_LITERAL("sw.js"),
+        base::StringPrintf("self.currentVersion = %d;", version));
+
+    base::ScopedAllowBlockingForTesting allow_blocking;
+    base::ScopedTempDir crx_dir;
+    if (!crx_dir.CreateUniqueTempDir()) {
+      ADD_FAILURE() << "Failed to create a directory for the CRX.";
+      return nullptr;
+    }
+    const base::FilePath crx_path = PackExtensionWithOptions(
+        extension_dir.UnpackedPath(),
+        crx_dir.GetPath().AppendASCII("extension.crx"),
+        test_data_dir_.AppendASCII("service_worker/update/service_worker.pem"),
+        base::FilePath());
+    return InstallExtension(crx_path, /*expected_change=*/std::nullopt,
+                            mojom::ManifestLocation::kExternalPolicyDownload);
+  }
+
+ private:
+  // No policy lists the test extension. Without this, the browser would
+  // uninstall the extension on startup, as an external extension that no
+  // provider claims.
+  base::AutoReset<bool> disable_external_updates_ =
+      ExternalProviderManager::DisableExternalUpdatesForTesting();
+};
+
+// PRE_ test: Installs version 1 of the extension, then updates it to version 2
+// while the worker of version 1 cannot be unregistered. Verifies that the
+// extension settles at version 2 with the worker of version 1.
+IN_PROC_BROWSER_TEST_F(ServiceWorkerPolicyExtensionRegistrationApiTest,
+                       PRE_StaleWorkerReplacedOnRestart) {
+  const Extension* extension = InstallVersion(1);
+  ASSERT_TRUE(extension);
+  ASSERT_EQ(kExtensionId, extension->id());
+  ASSERT_EQ(1, GetVersionFlagFromBackgroundContext(kExtensionId));
+
+  // The update must leave behind a registration that the //content layer has
+  // stored, so that the registration outlives this browser session.
+  ASSERT_TRUE(service_worker_test_utils::WaitForRegistrationRecord(*profile(),
+                                                                   *extension));
+
+  {
+    ServiceWorkerDeletionDisallowedBrowserClient browser_client;
+    content::ContentBrowserClient* original_browser_client =
+        content::SetBrowserClientForTesting(&browser_client);
+    extension = InstallVersion(2);
+    content::SetBrowserClientForTesting(original_browser_client);
+  }
+  ASSERT_TRUE(extension);
+  ASSERT_EQ("2", extension->version().GetString());
+
+  // Registering the worker of version 2 resolved with the worker of version 1,
+  // which is still registered. Nothing recorded a registration for version 2.
+  EXPECT_EQ(1, GetVersionFlagFromBackgroundContext(kExtensionId));
+  EXPECT_FALSE(ServiceWorkerTaskQueue::Get(profile())
+                   ->RetrieveRegisteredServiceWorkerVersion(kExtensionId)
+                   .IsValid());
+}
+
+// Main test: Restarts the browser with the extension at version 2 and the
+// worker of version 1 still registered, as reported for extensions that are
+// force-installed by policy. ExtensionPrefs has no record of a registration
+// for version 2, so the worker is registered again on startup. Verifies that
+// this registration replaces the worker of version 1 instead of resolving with
+// it again, which kept the extension on the old worker code version across
+// restarts, and that the new registration is recorded.
+// Regression test for crbug.com/578562493.
+IN_PROC_BROWSER_TEST_F(ServiceWorkerPolicyExtensionRegistrationApiTest,
+                       StaleWorkerReplacedOnRestart) {
+  const Extension* extension =
+      extension_registry()->enabled_extensions().GetByID(kExtensionId);
+  ASSERT_TRUE(extension);
+  ASSERT_EQ("2", extension->version().GetString());
+  ASSERT_EQ(mojom::ManifestLocation::kExternalPolicyDownload,
+            extension->location());
+
+  // Start the worker if it is not running.
+  ExtensionBackgroundPageWaiter(profile(), *extension)
+      .WaitForBackgroundInitialized();
+  EXPECT_EQ(2, GetVersionFlagFromBackgroundContext(kExtensionId));
+  EXPECT_TRUE(service_worker_test_utils::WaitForRegistrationRecord(*profile(),
+                                                                   *extension));
+}
+
+// Tests loading a component extension with new worker code after unregistering
+// its old worker failed, which leaves the registration in the //content layer
+// without a record in ExtensionPrefs. The extension version and the browser
+// version are both unchanged, so nothing else refreshes the worker. Verifies
+// that the new worker code runs instead of the leftover registration being
+// reused, and that the new registration is recorded.
+// Regression test for crbug.com/582855237.
+IN_PROC_BROWSER_TEST_F(ServiceWorkerRegistrationApiTest,
+                       ComponentExtensionReplacesLeftoverRegistration) {
+  static constexpr char kKey[] =
+      "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAjzv7dI7Ygyh67VHE1DdidudpYf8P"
+      "Ffv8iucWvzO+3xpF/Dm5xNo7aQhPNiEaNfHwJQ7lsp4gc+C+4bbaVewBFspTruoSJhZc5uEf"
+      "qxwovJwN+v1/SUFXTXQmQBv6gs0qZB4gBbl4caNQBlqrFwAMNisnu1V6UROna8rOJQ90D7Nv"
+      "7TCwoVPKBfVshpFjdDOTeBg4iLctO3S/06QYqaTDrwVceSyHkVkvzBY6tc6mnYX0RZu78J9i"
+      "L8bdqwfllOhs69cqoHHgrLdI6JdOyiuh6pBP6vxMlzSKWJ3YTNjaQTPwfOYaLMuzdl0v+Ydz"
+      "afIzV9zwe4Xiskk+5JNGt8b2rQIDAQAB";
+  static constexpr char kManifest[] =
+      R"({
+           "name": "Component extension",
+           "manifest_version": 3,
+           "version": "1",
+           "key": "%s",
+           "background": {"service_worker": "sw.js"}
+         })";
+  TestExtensionDir extension_dir;
+  extension_dir.WriteManifest(base::StringPrintf(kManifest, kKey));
+  extension_dir.WriteFile(FILE_PATH_LITERAL("sw.js"),
+                          "self.currentVersion = 1;");
+
+  scoped_refptr<const Extension> extension =
+      LoadExtension(extension_dir.UnpackedPath(), {.load_as_component = true});
+  ASSERT_TRUE(extension);
+  const ExtensionId extension_id = extension->id();
+  ExtensionBackgroundPageWaiter(profile(), *extension)
+      .WaitForBackgroundInitialized();
+  ASSERT_EQ(1, GetVersionFlagFromBackgroundContext(extension_id));
+  ASSERT_TRUE(service_worker_test_utils::WaitForRegistrationRecord(*profile(),
+                                                                   *extension));
+
+  // Unload the extension while its worker cannot be unregistered.
+  {
+    ServiceWorkerDeletionDisallowedBrowserClient browser_client;
+    content::ContentBrowserClient* original_browser_client =
+        content::SetBrowserClientForTesting(&browser_client);
+    UnloadExtension(extension_id);
+    content::SetBrowserClientForTesting(original_browser_client);
+  }
+
+  // The registration is still there, but nothing records it.
+  ASSERT_FALSE(ServiceWorkerTaskQueue::Get(profile())
+                   ->RetrieveRegisteredServiceWorkerVersion(extension_id)
+                   .IsValid());
+  ASSERT_NE(content::ServiceWorkerCapability::NO_SERVICE_WORKER,
+            GetServiceWorkerRegistrationState(*extension));
+
+  // Load the same extension version with new worker code.
+  extension_dir.WriteFile(FILE_PATH_LITERAL("sw.js"),
+                          "self.currentVersion = 2;");
+  extension =
+      LoadExtension(extension_dir.UnpackedPath(), {.load_as_component = true});
+  ASSERT_TRUE(extension);
+  ASSERT_EQ(extension_id, extension->id());
+  ExtensionBackgroundPageWaiter(profile(), *extension)
+      .WaitForBackgroundInitialized();
+
+  EXPECT_EQ(2, GetVersionFlagFromBackgroundContext(extension_id));
+  EXPECT_TRUE(service_worker_test_utils::WaitForRegistrationRecord(*profile(),
+                                                                   *extension));
+}
 
 // Registration and unregistration metrics tests.
 

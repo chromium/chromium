@@ -14,6 +14,7 @@
 #include "base/containers/map_util.h"
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
+#include "base/functional/callback_helpers.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/strings/strcat.h"
 #include "base/strings/stringprintf.h"
@@ -456,6 +457,17 @@ void ServiceWorkerTaskQueue::ActivateExtension(const Extension* extension) {
     return;
   }
 
+  // No worker is recorded for this version, but the //content layer may still
+  // hold an earlier registration. Registering again would return that worker
+  // without fetching the script, so unregister first. The //content layer
+  // runs the two jobs in order.
+  if (!pending_unregistrations_.contains(extension_id) &&
+      !browser_context_->IsOffTheRecord()) {
+    service_worker_context->UnregisterServiceWorkerImmediately(
+        extension->url(),
+        blink::StorageKey::CreateFirstParty(extension->origin()),
+        base::DoNothing());
+  }
   RegisterServiceWorker(RegistrationReason::REGISTER_ON_EXTENSION_LOAD,
                         context_id, *extension);
 }
@@ -1285,7 +1297,9 @@ void ServiceWorkerTaskQueue::DidUnregisterServiceWorker(
       success);
 
   // TODO(crbug.com/346732739): Handle this better than just logging an error
-  // message.
+  // message. If the old registration survives, registering again can resolve
+  // with the old worker, which then runs until the next browser restart,
+  // extension reload or update.
   if (!success) {
     LOG(ERROR) << "Failed to unregister service worker for extension id: "
                << extension_id

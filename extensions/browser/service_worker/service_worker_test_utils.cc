@@ -7,10 +7,13 @@
 #include <utility>
 
 #include "base/containers/map_util.h"
+#include "base/test/run_until.h"
+#include "base/version.h"
 #include "content/public/browser/browser_context.h"
 #include "content/public/browser/service_worker_context.h"
 #include "content/public/browser/storage_partition.h"
 #include "extensions/browser/event_router.h"
+#include "extensions/browser/service_worker/service_worker_task_queue.h"
 #include "extensions/common/constants.h"
 #include "extensions/common/extension.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -31,6 +34,17 @@ GetListenerRegistrationPhaseState(content::BrowserContext& browser_context,
   return EventRouter::Get(&browser_context)
       ->listener_registration_phases()
       .GetState(extension_id, browser_context);
+}
+
+bool WaitForRegistrationRecord(content::BrowserContext& browser_context,
+                               const Extension& extension) {
+  ServiceWorkerTaskQueue* task_queue =
+      ServiceWorkerTaskQueue::Get(&browser_context);
+  return base::test::RunUntil([&] {
+    const base::Version recorded =
+        task_queue->RetrieveRegisteredServiceWorkerVersion(extension.id());
+    return recorded.IsValid() && recorded == extension.version();
+  });
 }
 
 testing::AssertionResult StopServiceWorkerForScope(

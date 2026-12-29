@@ -32,6 +32,9 @@ class BrowserContext;
 }
 
 namespace extensions {
+
+class Extension;
+
 namespace service_worker_test_utils {
 
 // Get the ServiceWorkerContext for the `browser_context`.
@@ -43,6 +46,14 @@ content::ServiceWorkerContext* GetServiceWorkerContext(
 std::optional<ListenerRegistrationPhaseMap::State>
 GetListenerRegistrationPhaseState(content::BrowserContext& browser_context,
                                   const ExtensionId& extension_id);
+
+// Waits until ExtensionPrefs records a worker registration for the version of
+// `extension`. The //content layer stores a registration only after the worker
+// handles the install event, which can be after the worker's first execution of
+// its script. Returns false if the wait times out.
+[[nodiscard]] bool WaitForRegistrationRecord(
+    content::BrowserContext& browser_context,
+    const Extension& extension);
 
 // Stops the service worker running for the given `sw_scope` and
 // `sw_storage_key`. Wait until it actually stops. Returns an assertion

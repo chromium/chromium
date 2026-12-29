@@ -3395,10 +3395,8 @@ IN_PROC_BROWSER_TEST_F(ServiceWorkerBasedBackgroundTest,
   // which can happen after the tasks run, so wait for it.
   EXPECT_NE(nullptr, task_before_wipe.Get());
   EXPECT_NE(nullptr, task_after_wipe.Get());
-  EXPECT_TRUE(base::test::RunUntil([&] {
-    return task_queue->RetrieveRegisteredServiceWorkerVersion(extension->id())
-        .IsValid();
-  }));
+  EXPECT_TRUE(service_worker_test_utils::WaitForRegistrationRecord(*profile(),
+                                                                   *extension));
 }
 
 // Tests that when prefs record a registration that //content doesn't have,
