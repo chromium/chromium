@@ -252,7 +252,10 @@ class TemplateURLService final : public WebDataServiceConsumer,
   TemplateURL* FindStarterPackTemplateURL(
       template_url_starter_pack_data::StarterPackId starter_pack_id);
 
-  // Returns the `TemplateURL` associated with `extension_id`, if any.
+  // Returns the `TemplateURL` associated with `extension_id` and `type`, if
+  // any. For `TemplateURL::OMNIBOX_API_EXTENSION`, if both a non-agent and an
+  // agent entry exist for `extension_id`, returns the non-agent primary entry;
+  // otherwise returns the agent entry if present.
   TemplateURL* FindTemplateURLForExtension(const std::string& extension_id,
                                            TemplateURL::Type type);
 
@@ -282,8 +285,8 @@ class TemplateURLService final : public WebDataServiceConsumer,
   // updates do not re-add it.
   void Remove(const TemplateURL* template_url);
 
-  // Removes any TemplateURL of the specified |type| associated with
-  // |extension_id|. Unlike with Remove(), this can be called when the
+  // Removes all TemplateURLs of the specified `type` associated with
+  // `extension_id`. Unlike with Remove(), this can be called when a
   // TemplateURL in question is the current default search provider.
   void RemoveExtensionControlledTURL(const std::string& extension_id,
                                      TemplateURL::Type type);

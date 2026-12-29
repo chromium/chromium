@@ -546,6 +546,111 @@ TEST_F(TemplateURLServiceTest, AddOmniboxExtensionKeyword) {
   EXPECT_EQ(extension3, model()->GetTemplateURLForKeyword(u"keyword3"));
 }
 
+TEST_F(TemplateURLServiceTest, DualOmniboxExtensionKeywords) {
+  test_util()->VerifyLoad();
+
+  auto make_omnibox_turl = [](const std::string& extension_id,
+                              const std::u16string& keyword,
+                              bool is_agent_extension) {
+    TemplateURLData data;
+    data.SetShortName(u"extension");
+    data.SetKeyword(keyword);
+    data.SetURL("chrome-extension://" + extension_id + "/?q={searchTerms}");
+    return std::make_unique<TemplateURL>(
+        data, TemplateURL::OMNIBOX_API_EXTENSION, extension_id,
+        Time::FromSecondsSinceUnixEpoch(1),
+        /*wants_to_be_default_engine=*/false, is_agent_extension);
+  };
+
+  // Bare-first insertion: both keywords resolve and FindTemplateURLForExtension
+  // prefers the non-agent primary entry.
+  TemplateURL* bare1 = model()->Add(
+      make_omnibox_turl("ext1", u"kw1", /*is_agent_extension=*/false));
+  ASSERT_TRUE(bare1);
+  EXPECT_EQ(bare1, model()->FindTemplateURLForExtension(
+                       "ext1", TemplateURL::OMNIBOX_API_EXTENSION));
+  TemplateURL* agent1 = model()->Add(
+      make_omnibox_turl("ext1", u"@kw1", /*is_agent_extension=*/true));
+  ASSERT_TRUE(agent1);
+  const TemplateURLID bare1_id = bare1->id();
+  const TemplateURLID agent1_id = agent1->id();
+  EXPECT_NE(bare1_id, agent1_id);
+  EXPECT_EQ(bare1, model()->GetTemplateURLForId(bare1_id));
+  EXPECT_EQ(agent1, model()->GetTemplateURLForId(agent1_id));
+  EXPECT_EQ(bare1, model()->FindTemplateURLForExtension(
+                       "ext1", TemplateURL::OMNIBOX_API_EXTENSION));
+  EXPECT_EQ(bare1, model()->GetTemplateURLForKeyword(u"kw1"));
+  EXPECT_EQ(agent1, model()->GetTemplateURLForKeyword(u"@kw1"));
+  VerifyObserverCount(2);
+
+  // Agent-first insertion: FindTemplateURLForExtension returns the agent entry
+  // when alone, then prefers the non-agent entry once added.
+  TemplateURL* agent2 = model()->Add(
+      make_omnibox_turl("ext2", u"@kw2", /*is_agent_extension=*/true));
+  ASSERT_TRUE(agent2);
+  EXPECT_EQ(agent2, model()->FindTemplateURLForExtension(
+                        "ext2", TemplateURL::OMNIBOX_API_EXTENSION));
+  TemplateURL* bare2 = model()->Add(
+      make_omnibox_turl("ext2", u"kw2", /*is_agent_extension=*/false));
+  ASSERT_TRUE(bare2);
+  const TemplateURLID bare2_id = bare2->id();
+  const TemplateURLID agent2_id = agent2->id();
+  EXPECT_NE(bare2_id, agent2_id);
+  EXPECT_EQ(bare2, model()->FindTemplateURLForExtension(
+                       "ext2", TemplateURL::OMNIBOX_API_EXTENSION));
+  EXPECT_EQ(bare2, model()->GetTemplateURLForKeyword(u"kw2"));
+  EXPECT_EQ(agent2, model()->GetTemplateURLForKeyword(u"@kw2"));
+  VerifyObserverCount(2);
+
+  // Removing an extension removes both entries, clears unscoped mode, and fires
+  // a single observer notification, without disturbing other extensions or a
+  // NORMAL_CONTROLLED_BY_EXTENSION entry for the same extension.
+  TemplateURL* normal_ext2 = AddExtensionSearchEngine(
+      "normal2", "ext2", /*wants_to_be_default_engine=*/false, Time());
+  ASSERT_TRUE(normal_ext2);
+  VerifyObserverCount(1);
+  model()->AddToUnscopedModeExtensionIds("ext2");
+  ASSERT_TRUE(model()->GetUnscopedModeExtensionIds().contains("ext2"));
+
+  model()->RemoveExtensionControlledTURL("ext2",
+                                         TemplateURL::OMNIBOX_API_EXTENSION);
+  VerifyObserverCount(1);
+  EXPECT_EQ(nullptr, model()->FindTemplateURLForExtension(
+                         "ext2", TemplateURL::OMNIBOX_API_EXTENSION));
+  EXPECT_EQ(nullptr, model()->GetTemplateURLForKeyword(u"kw2"));
+  EXPECT_EQ(nullptr, model()->GetTemplateURLForKeyword(u"@kw2"));
+  EXPECT_EQ(nullptr, model()->GetTemplateURLForId(bare2_id));
+  EXPECT_EQ(nullptr, model()->GetTemplateURLForId(agent2_id));
+  EXPECT_FALSE(model()->GetUnscopedModeExtensionIds().contains("ext2"));
+  EXPECT_EQ(normal_ext2,
+            model()->FindTemplateURLForExtension(
+                "ext2", TemplateURL::NORMAL_CONTROLLED_BY_EXTENSION));
+  EXPECT_EQ(bare1, model()->GetTemplateURLForKeyword(u"kw1"));
+  EXPECT_EQ(agent1, model()->GetTemplateURLForKeyword(u"@kw1"));
+
+  // Removing the bare-first pair also clears both entries in one notification.
+  model()->RemoveExtensionControlledTURL("ext1",
+                                         TemplateURL::OMNIBOX_API_EXTENSION);
+  VerifyObserverCount(1);
+  EXPECT_EQ(nullptr, model()->FindTemplateURLForExtension(
+                         "ext1", TemplateURL::OMNIBOX_API_EXTENSION));
+  EXPECT_EQ(nullptr, model()->GetTemplateURLForKeyword(u"kw1"));
+  EXPECT_EQ(nullptr, model()->GetTemplateURLForKeyword(u"@kw1"));
+  EXPECT_EQ(nullptr, model()->GetTemplateURLForId(bare1_id));
+  EXPECT_EQ(nullptr, model()->GetTemplateURLForId(agent1_id));
+
+  // Removing an absent extension is a no-op and does not notify observers or
+  // clear unscoped mode IDs.
+  model()->AddToUnscopedModeExtensionIds("absent");
+  model()->RemoveExtensionControlledTURL("absent",
+                                         TemplateURL::OMNIBOX_API_EXTENSION);
+  VerifyObserverCount(0);
+  EXPECT_TRUE(model()->GetUnscopedModeExtensionIds().contains("absent"));
+  model()->RemoveExtensionControlledTURL("ext1",
+                                         TemplateURL::OMNIBOX_API_EXTENSION);
+  VerifyObserverCount(0);
+}
+
 TEST_F(TemplateURLServiceTest, AddSameKeywordWithOmniboxExtensionPresent) {
   test_util()->VerifyLoad();
 
