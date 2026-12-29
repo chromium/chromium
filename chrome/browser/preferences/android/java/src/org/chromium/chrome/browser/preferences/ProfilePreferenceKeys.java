@@ -41,6 +41,10 @@ public final class ProfilePreferenceKeys {
      */
     public static final String BOTTOM_BAR_ENABLED = "Chrome.BottomBar.Enabled";
 
+    /** The version of the ActiveTabCache. */
+    public static final String TAB_PERSISTENCE_ACTIVE_TAB_CACHE_VERSION =
+            "Chrome.TabPersistence.ActiveTabCacheVersion";
+
     /** KeyPrefix for tab store metrics stored in SharedPreferences. */
     public static final KeyPrefix TAB_STORE_METRICS =
             new KeyPrefix("Chrome.TabModel.TabStoreMetrics.*");
@@ -66,6 +70,7 @@ public final class ProfilePreferenceKeys {
         return List.of(
                 BOTTOM_BAR_DEFAULT_PIN_STATE,
                 BOTTOM_BAR_ENABLED,
+                TAB_PERSISTENCE_ACTIVE_TAB_CACHE_VERSION,
                 TAB_STORE_METRICS.pattern(),
                 VERTICAL_TABS_ENABLED);
     }

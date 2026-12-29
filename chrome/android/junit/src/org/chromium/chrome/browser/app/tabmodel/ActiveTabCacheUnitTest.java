@@ -8,6 +8,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -27,13 +28,18 @@ import org.mockito.quality.Strictness;
 import org.robolectric.android.util.concurrent.PausedExecutorService;
 
 import org.chromium.base.ContextUtils;
+import org.chromium.base.PathUtils;
 import org.chromium.base.supplier.ObservableSuppliers;
 import org.chromium.base.supplier.SettableNullableObservableSupplier;
 import org.chromium.base.task.PostTask;
 import org.chromium.base.test.BaseRobolectricTestRunner;
-import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
-import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
+import org.chromium.base.test.util.Features.DisableFeatures;
+import org.chromium.base.test.util.Features.EnableFeatures;
+import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.preferences.ProfilePreferenceKeys;
+import org.chromium.chrome.browser.profiles.ProfileSharedPreferences;
 import org.chromium.chrome.browser.profiles.ProfileTokenProvider;
+import org.chromium.chrome.browser.profiles.proto.ProfileTokenProtos.ProfileToken;
 import org.chromium.chrome.browser.session_crypto.SessionStateCryptor;
 import org.chromium.chrome.browser.tab.StorageLoadedData.LoadedTabState;
 import org.chromium.chrome.browser.tab.Tab;
@@ -48,12 +54,18 @@ import java.nio.ByteBuffer;
 
 /** Unit tests for {@link ActiveTabCache}. */
 @RunWith(BaseRobolectricTestRunner.class)
+@EnableFeatures(ChromeFeatureList.ANDROID_MULTIPROFILE)
 public class ActiveTabCacheUnitTest {
     @Rule
     public final MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
 
     private static final String WINDOW_TAG = "window_tag";
-    private static final String CACHE_DIR_NAME = "active_tabs";
+    private static final String WINDOW_TAG_2 = "window_tag_2";
+    private static final String CACHE_DIR_NAME = ActiveTabCache.CACHE_TAG;
+    private static final String SECONDARY_PROFILE_DIR = "Profile 2";
+    private static final String SECONDARY_PREFS_NAME = CACHE_DIR_NAME + "_" + SECONDARY_PROFILE_DIR;
+    private static final ProfileToken SECONDARY_PROFILE_TOKEN =
+            ProfileToken.newBuilder().setRelativePath(SECONDARY_PROFILE_DIR).build();
     private static final String FLATBUFFER_PREFIX = "flatbufferv1_";
     private static final String REGULAR_SUFFIX = "_regular";
     private static final String INCOGNITO_SUFFIX = "_incognito";
@@ -71,9 +83,12 @@ public class ActiveTabCacheUnitTest {
     @Before
     public void setUp() {
         PostTask.setPrenativeThreadPoolExecutorForTesting(mExecutor);
+        PathUtils.setPrivateDataDirectorySuffix("chrome");
         TabCacheManager.resetForTesting();
         // Clear global state to ensure a clean start.
         ActiveTabCache.clearGlobalState(ProfileTokenProvider.DEFAULT_PROFILE_TOKEN);
+        ActiveTabCache.clearGlobalState(SECONDARY_PROFILE_TOKEN);
+        TabCacheManager.resetForTesting();
         // Run the clear global state task.
         mExecutor.runAll();
         mSessionStateCryptor = new SessionStateCryptor();
@@ -81,8 +96,9 @@ public class ActiveTabCacheUnitTest {
 
     @After
     public void tearDown() {
-        TabCacheManager.resetForTesting();
         ActiveTabCache.clearGlobalState(ProfileTokenProvider.DEFAULT_PROFILE_TOKEN);
+        ActiveTabCache.clearGlobalState(SECONDARY_PROFILE_TOKEN);
+        TabCacheManager.resetForTesting();
         mExecutor.runAll();
         TabStateExtractor.resetTabStatesForTesting();
     }
@@ -348,16 +364,16 @@ public class ActiveTabCacheUnitTest {
 
     @Test
     public void testVersionMismatch_MissingVersion_ClearsCacheBeforePreload() {
-        ChromeSharedPreferences.getInstance()
-                .removeKey(ChromePreferenceKeys.TAB_PERSISTENCE_ACTIVE_TAB_CACHE_VERSION);
+        ProfileSharedPreferences.getForProfileToken(ProfileTokenProvider.DEFAULT_PROFILE_TOKEN)
+                .removeKey(ProfilePreferenceKeys.TAB_PERSISTENCE_ACTIVE_TAB_CACHE_VERSION);
         assertVersionMismatchClearsCache();
     }
 
     @Test
     public void testVersionMismatch_StaleVersion_ClearsCacheBeforePreload() {
-        ChromeSharedPreferences.getInstance()
+        ProfileSharedPreferences.getForProfileToken(ProfileTokenProvider.DEFAULT_PROFILE_TOKEN)
                 .writeInt(
-                        ChromePreferenceKeys.TAB_PERSISTENCE_ACTIVE_TAB_CACHE_VERSION,
+                        ProfilePreferenceKeys.TAB_PERSISTENCE_ACTIVE_TAB_CACHE_VERSION,
                         PersistentStoreMigrationManagerImpl.MANAGER_VERSION - 1);
         assertVersionMismatchClearsCache();
     }
@@ -367,13 +383,12 @@ public class ActiveTabCacheUnitTest {
         initActiveTabCache(/* hasSessionStateCryptor= */ false);
         assertEquals(
                 PersistentStoreMigrationManagerImpl.MANAGER_VERSION,
-                ChromeSharedPreferences.getInstance()
-                        .readInt(ChromePreferenceKeys.TAB_PERSISTENCE_ACTIVE_TAB_CACHE_VERSION, 0));
+                ProfileSharedPreferences.getForProfileToken(
+                                ProfileTokenProvider.DEFAULT_PROFILE_TOKEN)
+                        .readInt(
+                                ProfilePreferenceKeys.TAB_PERSISTENCE_ACTIVE_TAB_CACHE_VERSION, 0));
 
-        Tab tab = mock(Tab.class);
-        when(tab.getId()).thenReturn(7);
-        when(tab.isOffTheRecord()).thenReturn(false);
-        TabStateExtractor.setTabStateForTesting(7, createMockTabState());
+        Tab tab = createMockRegularTab(7);
 
         mActiveTabCache.saveActiveTab(tab);
         mExecutor.runAll();
@@ -400,6 +415,158 @@ public class ActiveTabCacheUnitTest {
         assertEquals(7, loaded.tabId);
     }
 
+    @Test
+    public void testMultiProfile_SavesAndRestoresIndependently() {
+        ActiveTabCache defaultCache =
+                initActiveTabCacheForProfile(ProfileTokenProvider.DEFAULT_PROFILE_TOKEN);
+        ActiveTabCache secondaryCache = initActiveTabCacheForProfile(SECONDARY_PROFILE_TOKEN);
+
+        defaultCache.saveActiveTab(createMockRegularTab(11));
+        secondaryCache.saveActiveTab(createMockRegularTab(22));
+        mExecutor.runAll();
+
+        assertTrue(getCacheFile(/* incognito= */ false).exists());
+        assertTrue(getSecondaryCacheFile(WINDOW_TAG, /* incognito= */ false).exists());
+        assertEquals(
+                11,
+                getSharedPreferencesForDir(CACHE_DIR_NAME)
+                        .getInt(getFileName(/* incognito= */ false), Tab.INVALID_TAB_ID));
+        assertEquals(
+                22,
+                getSharedPreferencesForDir(SECONDARY_PREFS_NAME)
+                        .getInt(getFileName(/* incognito= */ false), Tab.INVALID_TAB_ID));
+
+        ActiveTabCache reloadedDefault =
+                initActiveTabCacheForProfile(ProfileTokenProvider.DEFAULT_PROFILE_TOKEN);
+        ActiveTabCache reloadedSecondary = initActiveTabCacheForProfile(SECONDARY_PROFILE_TOKEN);
+
+        LoadedTabState defaultLoaded =
+                reloadedDefault.getPreLoadedActiveTabOrLoad(/* incognito= */ false);
+        LoadedTabState secondaryLoaded =
+                reloadedSecondary.getPreLoadedActiveTabOrLoad(/* incognito= */ false);
+        assertNotNull(defaultLoaded);
+        assertNotNull(secondaryLoaded);
+        assertEquals(11, defaultLoaded.tabId);
+        assertEquals(22, secondaryLoaded.tabId);
+    }
+
+    @Test
+    public void testMultiProfile_VersionMismatchIsolatedToProfile() {
+        ActiveTabCache defaultCache =
+                initActiveTabCacheForProfile(ProfileTokenProvider.DEFAULT_PROFILE_TOKEN);
+        ActiveTabCache secondaryCache = initActiveTabCacheForProfile(SECONDARY_PROFILE_TOKEN);
+        defaultCache.saveActiveTab(createMockRegularTab(11));
+        secondaryCache.saveActiveTab(createMockRegularTab(22));
+        mExecutor.runAll();
+
+        // Invalidate only the secondary profile's ActiveTabCache version.
+        ProfileSharedPreferences.getForProfileToken(SECONDARY_PROFILE_TOKEN)
+                .writeInt(
+                        ProfilePreferenceKeys.TAB_PERSISTENCE_ACTIVE_TAB_CACHE_VERSION,
+                        PersistentStoreMigrationManagerImpl.MANAGER_VERSION - 1);
+
+        ActiveTabCache reloadedDefault =
+                initActiveTabCacheForProfile(ProfileTokenProvider.DEFAULT_PROFILE_TOKEN);
+        ActiveTabCache reloadedSecondary = initActiveTabCacheForProfile(SECONDARY_PROFILE_TOKEN);
+
+        assertTrue(getCacheFile(/* incognito= */ false).exists());
+        assertFalse(getSecondaryCacheFile(WINDOW_TAG, /* incognito= */ false).exists());
+        assertEquals(
+                PersistentStoreMigrationManagerImpl.MANAGER_VERSION,
+                ProfileSharedPreferences.getForProfileToken(SECONDARY_PROFILE_TOKEN)
+                        .readInt(
+                                ProfilePreferenceKeys.TAB_PERSISTENCE_ACTIVE_TAB_CACHE_VERSION, 0));
+
+        LoadedTabState defaultLoaded =
+                reloadedDefault.getPreLoadedActiveTabOrLoad(/* incognito= */ false);
+        assertNotNull(defaultLoaded);
+        assertEquals(11, defaultLoaded.tabId);
+        assertNull(reloadedSecondary.getPreLoadedActiveTabOrLoad(/* incognito= */ false));
+    }
+
+    @Test
+    public void testMultiProfile_CleanupAndClearStateIsolated() {
+        ActiveTabCache defaultCache =
+                initActiveTabCacheForProfile(ProfileTokenProvider.DEFAULT_PROFILE_TOKEN);
+        ActiveTabCache secondaryCache = initActiveTabCacheForProfile(SECONDARY_PROFILE_TOKEN);
+        ActiveTabCache secondaryWindow2Cache =
+                initActiveTabCacheForProfile(SECONDARY_PROFILE_TOKEN, WINDOW_TAG_2);
+        defaultCache.saveActiveTab(createMockRegularTab(11));
+        secondaryCache.saveActiveTab(createMockRegularTab(22));
+        secondaryWindow2Cache.saveActiveTab(createMockRegularTab(23));
+        mExecutor.runAll();
+
+        ActiveTabCache.cleanupWindow(SECONDARY_PROFILE_TOKEN, WINDOW_TAG);
+        mExecutor.runAll();
+        assertTrue(getCacheFile(/* incognito= */ false).exists());
+        assertFalse(getSecondaryCacheFile(WINDOW_TAG, /* incognito= */ false).exists());
+        assertTrue(getSecondaryCacheFile(WINDOW_TAG_2, /* incognito= */ false).exists());
+        LoadedTabState window2Loaded =
+                initActiveTabCacheForProfile(SECONDARY_PROFILE_TOKEN, WINDOW_TAG_2)
+                        .getPreLoadedActiveTabOrLoad(/* incognito= */ false);
+        assertNotNull(window2Loaded);
+        assertEquals(23, window2Loaded.tabId);
+
+        secondaryCache.saveActiveTab(createMockRegularTab(33));
+        mExecutor.runAll();
+        assertTrue(getSecondaryCacheFile(WINDOW_TAG, /* incognito= */ false).exists());
+
+        ActiveTabCache.clearGlobalState(SECONDARY_PROFILE_TOKEN);
+        mExecutor.runAll();
+        assertTrue(getCacheFile(/* incognito= */ false).exists());
+        assertFalse(getSecondaryCacheFile(WINDOW_TAG, /* incognito= */ false).exists());
+        assertFalse(getSecondaryCacheFile(WINDOW_TAG_2, /* incognito= */ false).exists());
+    }
+
+    @Test
+    @DisableFeatures(ChromeFeatureList.ANDROID_MULTIPROFILE)
+    public void testMultiProfileDisabled_UsesLegacyDirAndPrefs() {
+        ActiveTabCache secondaryCache = initActiveTabCacheForProfile(SECONDARY_PROFILE_TOKEN);
+        secondaryCache.saveActiveTab(createMockRegularTab(44));
+        mExecutor.runAll();
+
+        assertTrue(getCacheFile(/* incognito= */ false).exists());
+        assertFalse(getSecondaryCacheFile(WINDOW_TAG, /* incognito= */ false).exists());
+        assertFalse(
+                getSharedPreferencesForDir(SECONDARY_PREFS_NAME)
+                        .contains(getFileName(/* incognito= */ false)));
+        assertEquals(
+                PersistentStoreMigrationManagerImpl.MANAGER_VERSION,
+                ProfileSharedPreferences.getForProfileToken(
+                                ProfileTokenProvider.DEFAULT_PROFILE_TOKEN)
+                        .readInt(
+                                ProfilePreferenceKeys.TAB_PERSISTENCE_ACTIVE_TAB_CACHE_VERSION, 0));
+
+        ActiveTabCache defaultCache =
+                initActiveTabCacheForProfile(ProfileTokenProvider.DEFAULT_PROFILE_TOKEN);
+        LoadedTabState loaded = defaultCache.getPreLoadedActiveTabOrLoad(/* incognito= */ false);
+        assertNotNull(loaded);
+        assertEquals(44, loaded.tabId);
+    }
+
+    @Test
+    public void testRejectsInvalidProfileTokens() {
+        ProfileToken otrToken =
+                ProfileToken.newBuilder()
+                        .setRelativePath(SECONDARY_PROFILE_DIR)
+                        .setOtrProfileId("Incognito::1")
+                        .build();
+
+        assertThrows(
+                IllegalArgumentException.class,
+                () ->
+                        new ActiveTabCache(
+                                otrToken,
+                                WINDOW_TAG,
+                                mTabModelSelector,
+                                /* sessionStateCryptor= */ null));
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> ActiveTabCache.cleanupWindow(otrToken, WINDOW_TAG));
+        assertThrows(
+                IllegalArgumentException.class, () -> ActiveTabCache.clearGlobalState(otrToken));
+    }
+
     private void initActiveTabCache(boolean hasSessionStateCryptor) {
         mActiveTabCache =
                 new ActiveTabCache(
@@ -411,22 +578,60 @@ public class ActiveTabCacheUnitTest {
         mExecutor.runAll();
     }
 
+    private ActiveTabCache initActiveTabCacheForProfile(ProfileToken profileToken) {
+        return initActiveTabCacheForProfile(profileToken, WINDOW_TAG);
+    }
+
+    private ActiveTabCache initActiveTabCacheForProfile(
+            ProfileToken profileToken, String windowTag) {
+        ActiveTabCache cache =
+                new ActiveTabCache(
+                        profileToken,
+                        windowTag,
+                        mTabModelSelector,
+                        /* sessionStateCryptor= */ null);
+        mExecutor.runAll();
+        return cache;
+    }
+
     private File getCacheFile(boolean incognito) {
-        String suffix = incognito ? INCOGNITO_SUFFIX : REGULAR_SUFFIX;
-        String fileName = FLATBUFFER_PREFIX + WINDOW_TAG + suffix;
         return new File(
                 ContextUtils.getApplicationContext().getDir(CACHE_DIR_NAME, Context.MODE_PRIVATE),
-                fileName);
+                getFileName(WINDOW_TAG, incognito));
+    }
+
+    private File getSecondaryCacheFile(String windowTag, boolean incognito) {
+        File cacheDir =
+                new File(
+                        new File(PathUtils.getDataDirectory(), SECONDARY_PROFILE_DIR),
+                        CACHE_DIR_NAME);
+        return new File(cacheDir, getFileName(windowTag, incognito));
+    }
+
+    private Tab createMockRegularTab(int tabId) {
+        Tab tab = mock(Tab.class);
+        when(tab.getId()).thenReturn(tabId);
+        when(tab.isOffTheRecord()).thenReturn(false);
+        TabStateExtractor.setTabStateForTesting(tabId, createMockTabState());
+        return tab;
     }
 
     private SharedPreferences getSharedPreferences() {
+        return getSharedPreferencesForDir(CACHE_DIR_NAME);
+    }
+
+    private SharedPreferences getSharedPreferencesForDir(String cacheDirName) {
         return ContextUtils.getApplicationContext()
-                .getSharedPreferences(CACHE_DIR_NAME, Context.MODE_PRIVATE);
+                .getSharedPreferences(cacheDirName, Context.MODE_PRIVATE);
     }
 
     private String getFileName(boolean incognito) {
+        return getFileName(WINDOW_TAG, incognito);
+    }
+
+    private String getFileName(String windowTag, boolean incognito) {
         String suffix = incognito ? INCOGNITO_SUFFIX : REGULAR_SUFFIX;
-        return FLATBUFFER_PREFIX + WINDOW_TAG + suffix;
+        return FLATBUFFER_PREFIX + windowTag + suffix;
     }
 
     private TabState createMockTabState() {
@@ -451,8 +656,10 @@ public class ActiveTabCacheUnitTest {
                         /* sessionStateCryptor= */ null);
         assertEquals(
                 PersistentStoreMigrationManagerImpl.MANAGER_VERSION,
-                ChromeSharedPreferences.getInstance()
-                        .readInt(ChromePreferenceKeys.TAB_PERSISTENCE_ACTIVE_TAB_CACHE_VERSION, 0));
+                ProfileSharedPreferences.getForProfileToken(
+                                ProfileTokenProvider.DEFAULT_PROFILE_TOKEN)
+                        .readInt(
+                                ProfilePreferenceKeys.TAB_PERSISTENCE_ACTIVE_TAB_CACHE_VERSION, 0));
 
         mExecutor.runAll();
         assertFalse(getCacheFile(false).exists());

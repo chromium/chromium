@@ -11,8 +11,8 @@ import org.chromium.base.shared_preferences.SharedPreferencesManager;
 import org.chromium.base.supplier.NullableObservableSupplier;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
-import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
-import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
+import org.chromium.chrome.browser.preferences.ProfilePreferenceKeys;
+import org.chromium.chrome.browser.profiles.ProfileSharedPreferences;
 import org.chromium.chrome.browser.profiles.proto.ProfileTokenProtos.ProfileToken;
 import org.chromium.chrome.browser.session_crypto.SessionStateCryptor;
 import org.chromium.chrome.browser.tab.StorageLoadedData.LoadedTabState;
@@ -24,10 +24,11 @@ import org.chromium.chrome.browser.tabmodel.TabModelSelector;
  * Responsible for caching the active tab's state by coordinating window active-tab tracking and
  * delegating disk/FlatBuffer persistence to {@link TabCache}.
  *
- * <p>Note: ActiveTabCache cannot be profile-scoped since it is meant to be available pre-native.
- * Instead, it is logically partitioned per window and per model type using {@link TabCacheKey}
- * (keyed by {@code windowTag} and {@code isIncognito} boolean) with {@link SessionStateCryptor}
- * providing incognito encryption. Do NOT introduce dependencies on {@code Profile}.
+ * <p>Note: ActiveTabCache cannot depend on native {@code Profile} since it is meant to be available
+ * pre-native. Instead, it is partitioned per regular {@link ProfileToken}, per window ({@code
+ * windowTag}), and per model type ({@code isIncognito} boolean) using {@link TabCacheKey} with
+ * {@link SessionStateCryptor} providing incognito encryption. Do NOT introduce dependencies on
+ * {@code Profile}.
  */
 @NullMarked
 public class ActiveTabCache {
@@ -78,14 +79,14 @@ public class ActiveTabCache {
         mSessionStateCryptor = sessionStateCryptor;
         mRegularTabCacheKey = new TabCacheKey(windowTag, /* isIncognito= */ false);
         mIncognitoTabCacheKey = new TabCacheKey(windowTag, /* isIncognito= */ true);
-        mTabCache = TabCacheManager.create(CACHE_TAG, sessionStateCryptor);
+        mTabCache = TabCacheManager.createForProfile(profileToken, CACHE_TAG, sessionStateCryptor);
 
-        SharedPreferencesManager prefs = ChromeSharedPreferences.getInstance();
-        if (prefs.readInt(ChromePreferenceKeys.TAB_PERSISTENCE_ACTIVE_TAB_CACHE_VERSION, 0)
+        SharedPreferencesManager prefs = ProfileSharedPreferences.getForProfileToken(profileToken);
+        if (prefs.readInt(ProfilePreferenceKeys.TAB_PERSISTENCE_ACTIVE_TAB_CACHE_VERSION, 0)
                 != PersistentStoreMigrationManagerImpl.MANAGER_VERSION) {
             mTabCache.clearAll();
             prefs.writeInt(
-                    ChromePreferenceKeys.TAB_PERSISTENCE_ACTIVE_TAB_CACHE_VERSION,
+                    ProfilePreferenceKeys.TAB_PERSISTENCE_ACTIVE_TAB_CACHE_VERSION,
                     PersistentStoreMigrationManagerImpl.MANAGER_VERSION);
         }
 
@@ -162,24 +163,26 @@ public class ActiveTabCache {
     }
 
     /**
-     * Cleans up the active tab cache for the given window tag.
+     * Cleans up the active tab cache for the given profile and window tag.
      *
      * @param profileToken The token of the regular profile.
      * @param windowTag The window tag to clean up.
      */
     public static void cleanupWindow(ProfileToken profileToken, String windowTag) {
-        TabCache.cleanup(CACHE_TAG, new TabCacheKey(windowTag, /* isIncognito= */ false));
-        TabCache.cleanup(CACHE_TAG, new TabCacheKey(windowTag, /* isIncognito= */ true));
+        TabCache.cleanupForProfile(
+                profileToken, CACHE_TAG, new TabCacheKey(windowTag, /* isIncognito= */ false));
+        TabCache.cleanupForProfile(
+                profileToken, CACHE_TAG, new TabCacheKey(windowTag, /* isIncognito= */ true));
     }
 
     /**
-     * Clears all active tab cache global state.
+     * Clears all active tab cache global state for the given profile.
      *
      * @param profileToken The token of the regular profile.
      */
     public static void clearGlobalState(ProfileToken profileToken) {
         assertOnUiThread();
-        TabCache.clearGlobalState(CACHE_TAG);
+        TabCache.clearGlobalStateForProfile(profileToken, CACHE_TAG);
     }
 
     private void onActiveTabChanged(boolean isModelOtr, @Nullable Tab tab) {
