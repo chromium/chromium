@@ -51,13 +51,15 @@ void FirstRunLiveActivityService::Shutdown() {
   delegate_bridge_ = nil;
   [controller_ shutdown];
   controller_ = nil;
+  can_start_live_activity_ = false;
 }
 
 #pragma mark - Public
 
 void FirstRunLiveActivityService::StageActivity(FirstRunLiveActivityStep step) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  if (!controller_ || step == FirstRunLiveActivityStep::kNone) {
+  if (!controller_ || step == FirstRunLiveActivityStep::kNone ||
+      !can_start_live_activity_) {
     return;
   }
   activity_state_ = ActivityState::kStaged;
@@ -66,12 +68,13 @@ void FirstRunLiveActivityService::StageActivity(FirstRunLiveActivityStep step) {
 
 void FirstRunLiveActivityService::StartActivity() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  if (!controller_) {
+  if (!controller_ || !can_start_live_activity_) {
     return;
   }
   switch (activity_state_) {
     case ActivityState::kNone:
     case ActivityState::kStarted:
+    case ActivityState::kStale:
       return;
     case ActivityState::kStaged:
       activity_state_ = ActivityState::kNone;
@@ -95,6 +98,21 @@ void FirstRunLiveActivityService::StartActivity() {
   [controller_ startActivityWithConfig:config];
 }
 
+bool FirstRunLiveActivityService::EndActivityForForegroundReturn() {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  if (!controller_) {
+    return false;
+  }
+  const LiveActivityEndResult end_result = [controller_ endActivityImmediately];
+  const bool ended_active = end_result == LiveActivityEndResultEndedActive &&
+                            activity_state_ != ActivityState::kStale;
+  // Reset state after ending the activity: the controller may synchronously
+  // report a dismissal that happened while suspended, which only stops future
+  // starts while the state is still `kStarted`.
+  activity_state_ = ActivityState::kNone;
+  return ended_active;
+}
+
 FirstRunLiveActivityStep
 FirstRunLiveActivityService::RestoreStepFromPreviousSession() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
@@ -111,9 +129,11 @@ FirstRunLiveActivityService::RestoreStepFromPreviousSession() {
 
 #pragma mark - FirstRunLiveActivityControllerDelegateBridgeTarget
 
-// TODO(crbug.com/590506566): Handle FRE Live Activity lifecycle callbacks.
 void FirstRunLiveActivityService::OnLiveActivityDidStart() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  if (!can_start_live_activity_) {
+    return;
+  }
   switch (activity_state_) {
     case ActivityState::kNone:
       activity_state_ = ActivityState::kStarted;
@@ -123,6 +143,9 @@ void FirstRunLiveActivityService::OnLiveActivityDidStart() {
     case ActivityState::kStaged:
       // A newer step was staged while an earlier start callback was in flight;
       // keep `kStaged` so the next `StartActivity()` does not skip it.
+      return;
+    case ActivityState::kStale:
+      // A late start callback must not revert a stale activity back to started.
       return;
   }
 }
@@ -135,6 +158,30 @@ void FirstRunLiveActivityService::OnLiveActivityDidFailToStart(
 void FirstRunLiveActivityService::OnLiveActivityDidChangeState(
     LiveActivityState state) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  switch (state) {
+    case LiveActivityState::kStale:
+      activity_state_ = ActivityState::kStale;
+      break;
+    case LiveActivityState::kDismissed:
+      switch (activity_state_) {
+        case ActivityState::kStarted:
+          can_start_live_activity_ = false;
+          break;
+        case ActivityState::kStale:
+          break;
+        case ActivityState::kStaged:
+          // Staged activities have not started in the background yet.
+          break;
+        case ActivityState::kNone:
+          break;
+      }
+      activity_state_ = ActivityState::kNone;
+      break;
+    case LiveActivityState::kDisabled:
+      can_start_live_activity_ = false;
+      activity_state_ = ActivityState::kNone;
+      break;
+  }
 }
 
 void FirstRunLiveActivityService::OnDynamicIslandDismissalDidFinish(

@@ -5,24 +5,20 @@
 #ifndef IOS_CHROME_BROWSER_LIVE_ACTIVITY_PUBLIC_CONSTANTS_H_
 #define IOS_CHROME_BROWSER_LIVE_ACTIVITY_PUBLIC_CONSTANTS_H_
 
-// Observed lifecycle states of an `ActivityKit` Live Activity. `kStale` is
-// non-terminal and can precede `kDismissed` or `kDisabled`; `kDismissed` and
-// `kDisabled` are terminal and mutually exclusive with each other. Mirrors
+// Observed lifecycle states of an `ActivityKit` Live Activity. Mirrors
 // `LiveActivityState` in
 // ios/chrome/browser/live_activity/model/first_run_live_activity_controller_delegate.swift
 // LINT.IfChange(IOSLiveActivityState)
 enum class LiveActivityState {
-  // Removed from the Lock Screen (e.g., swiped away by the user or dismissed
-  // after becoming stale) while Live Activities remain enabled. Terminal and
-  // mutually exclusive with `kDisabled`.
+  // Removed from the Lock Screen (for example, swiped away by the user or
+  // dismissed after becoming stale) while Live Activities remain enabled.
   kDismissed = 0,
-  // Reached `staleDate` while Live Activities remain enabled
-  // (`ActivityState.stale`). Non-terminal; can be followed by `kDismissed` or
+  // Dimmed after its Lock Screen duration elapsed while Live Activities remain
+  // enabled (`ActivityState.stale`). Can later transition to `kDismissed` or
   // `kDisabled`.
   kStale = 1,
-  // Dismissed because Live Activities were disabled for Chrome in iOS Settings
-  // or via the Lock Screen permission prompt. Terminal and mutually exclusive
-  // with `kDismissed`.
+  // Ended because Live Activities were disabled for Chrome in iOS Settings or
+  // from the Lock Screen permission prompt.
   kDisabled = 2,
 };
 // LINT.ThenChange(//ios/chrome/browser/live_activity/model/first_run_live_activity_controller_delegate.swift:IOSLiveActivityState)

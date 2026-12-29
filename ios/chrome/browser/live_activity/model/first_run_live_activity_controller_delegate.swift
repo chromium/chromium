@@ -4,15 +4,20 @@
 
 import Foundation
 
-// Observed lifecycle states of an `ActivityKit` Live Activity. `stale` is
-// non-terminal and can precede `dismissed` or `disabled`; `dismissed` and
-// `disabled` are terminal and mutually exclusive with each other. Mirrors
-// `LiveActivityState` in ios/chrome/browser/live_activity/public/constants.h
+// Observed lifecycle states of an `ActivityKit` Live Activity. Mirrors
+// `LiveActivityState` in ios/chrome/browser/live_activity/public/constants.h.
 // LINT.IfChange(IOSLiveActivityState)
 @objc(LiveActivityStateObjC)
 public enum LiveActivityState: Int, Sendable {
+  // Removed from the Lock Screen (for example, swiped away by the user or
+  // dismissed after becoming stale) while Live Activities remain enabled.
   case dismissed = 0
+  // Dimmed after its Lock Screen duration elapsed while Live Activities remain
+  // enabled (`ActivityState.stale`). Can later transition to `dismissed` or
+  // `disabled`.
   case stale = 1
+  // Ended because Live Activities were disabled for Chrome in iOS Settings or
+  // from the Lock Screen permission prompt.
   case disabled = 2
 }
 // LINT.ThenChange(//ios/chrome/browser/live_activity/public/constants.h:IOSLiveActivityState)
@@ -48,7 +53,9 @@ public protocol FirstRunLiveActivityControllerDelegate: AnyObject {
     didFailToStartWithErrorDescription errorDescription: String
   )
 
-  // Called when the Live Activity transitions to `state`.
+  // Called when the current Live Activity transitions to `state`. Reports
+  // `.stale` before `.dismissed` or `.disabled` if the activity dimmed while
+  // the app was suspended.
   @objc(firstRunLiveActivityController:didChangeState:)
   func firstRunLiveActivityController(
     _ controller: any FirstRunLiveActivityController,

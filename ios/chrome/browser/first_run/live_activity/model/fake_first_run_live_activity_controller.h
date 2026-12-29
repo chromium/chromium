@@ -17,6 +17,16 @@
 // `FirstRunLiveActivityStep::kNone`.
 @property(nonatomic, assign) NSInteger previousSessionStep;
 
+// Whether the simulated active Live Activity has dimmed without firing a
+// delegate callback.
+@property(nonatomic, assign, getter=isStale) BOOL stale;
+
+// Whether the simulated active Live Activity was dismissed while Chrome was
+// suspended, causing `-endActivityImmediately` to report `.dismissed` and
+// return `LiveActivityEndResultNone`.
+@property(nonatomic, assign, getter=isDismissedWhileSuspended)
+    BOOL dismissedWhileSuspended;
+
 // Raw `FirstRunLiveActivityStep` value currently staged in the foreground, or
 // `FirstRunLiveActivityStep::kNone` when nothing is staged.
 @property(nonatomic, readonly) NSInteger stagedStep;
@@ -30,6 +40,9 @@
 
 // Number of `-startActivityWithConfig:` calls received.
 @property(nonatomic, readonly) NSInteger startCount;
+
+// Number of `-endActivityImmediately` calls received.
+@property(nonatomic, readonly) NSInteger endCount;
 
 // Most recent config passed to `-startActivityWithConfig:`.
 @property(nonatomic, strong, readonly) FirstRunLiveActivityConfig* lastConfig;

@@ -41,6 +41,8 @@ bool IsValidFirstRunLiveActivityStep(NSInteger step) {
   _startedStep = IsValidFirstRunLiveActivityStep(previousSessionStep)
                      ? previousSessionStep
                      : kFirstRunStepNone;
+  _stale = NO;
+  _dismissedWhileSuspended = NO;
 }
 
 #pragma mark - FirstRunLiveActivityController
@@ -64,10 +66,33 @@ bool IsValidFirstRunLiveActivityStep(NSInteger step) {
   }
   _startedStep = _stagedStep;
   _stagedStep = kFirstRunStepNone;
+  _stale = NO;
+  _dismissedWhileSuspended = NO;
   [self.delegate firstRunLiveActivityControllerDidStart:self];
 }
 
+- (LiveActivityEndResult)endActivityImmediately {
+  _endCount++;
+  const BOOL wasActive = _startedStep != kFirstRunStepNone;
+  const BOOL wasStale = _stale;
+  const BOOL wasDismissedWhileSuspended = _dismissedWhileSuspended;
+  self.previousSessionStep = kFirstRunStepNone;
+  _stagedStep = kFirstRunStepNone;
+  if (!wasActive) {
+    return LiveActivityEndResultNone;
+  }
+  if (wasDismissedWhileSuspended) {
+    [self.delegate
+        firstRunLiveActivityController:self
+                        didChangeState:LiveActivityStateObjCDismissed];
+    return LiveActivityEndResultNone;
+  }
+  return wasStale ? LiveActivityEndResultEndedStale
+                  : LiveActivityEndResultEndedActive;
+}
+
 - (NSInteger)restoreStepFromPreviousSession {
+  _stagedStep = kFirstRunStepNone;
   return self.previousSessionStep;
 }
 
@@ -75,6 +100,8 @@ bool IsValidFirstRunLiveActivityStep(NSInteger step) {
   _shutdownCalled = YES;
   _stagedStep = kFirstRunStepNone;
   _startedStep = kFirstRunStepNone;
+  _stale = NO;
+  _dismissedWhileSuspended = NO;
 }
 
 @end

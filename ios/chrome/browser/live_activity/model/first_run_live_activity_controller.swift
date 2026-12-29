@@ -4,6 +4,18 @@
 
 import Foundation
 
+// Result of ending a Live Activity immediately via `endActivityImmediately()`.
+@objc(LiveActivityEndResult)
+public enum LiveActivityEndResult: Int, Sendable {
+  // No active Live Activity was ended.
+  case none = 0
+  // An active, non-stale Live Activity was ended.
+  case endedActive = 1
+  // A Live Activity that had already dimmed after its Lock Screen duration
+  // was ended.
+  case endedStale = 2
+}
+
 // Step value indicating no active First Run Experience Live Activity. Mirrors
 // `FirstRunLiveActivityStep::kNone` in
 // `ios/chrome/browser/first_run/live_activity/public/first_run_live_activity_constants.h`.
@@ -32,9 +44,17 @@ public protocol FirstRunLiveActivityController: AnyObject {
   @objc(startActivityWithConfig:)
   func startActivity(config: FirstRunLiveActivityConfig)
 
+  // Ends any staged or active Live Activity immediately and returns whether no
+  // active activity, an active activity, or an already-stale activity was
+  // ended.
+  @objc(endActivityImmediately)
+  @discardableResult
+  func endActivityImmediately() -> LiveActivityEndResult
+
   // Returns the raw `FirstRunLiveActivityStep` value for an active Live
   // Activity from a previous session, or `FirstRunLiveActivityStep::kNone` if
-  // none exists.
+  // none exists. Cleans up any staged or stale activity that is no longer
+  // active.
   @objc(restoreStepFromPreviousSession)
   func restoreStepFromPreviousSession() -> Int
 
@@ -72,6 +92,13 @@ public final class FirstRunLiveActivityControllerImpl: NSObject,
   public func startActivity(config: FirstRunLiveActivityConfig) {
     // TODO(crbug.com/590506566): Activate staged FRE Live Activity via
     // ActivityKit.
+  }
+
+  // Ends any staged or active FRE Live Activity immediately.
+  @discardableResult
+  public func endActivityImmediately() -> LiveActivityEndResult {
+    // TODO(crbug.com/590506566): End active FRE Live Activity via ActivityKit.
+    return .none
   }
 
   // Returns the active step from a previous session, or `kFirstRunStepNone` if

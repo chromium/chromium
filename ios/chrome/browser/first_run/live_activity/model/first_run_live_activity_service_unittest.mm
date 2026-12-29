@@ -67,6 +67,12 @@ class FirstRunLiveActivityServiceTest : public PlatformTest {
   }
 
  protected:
+  // Forwards a controller state change to the service via its delegate bridge.
+  void NotifyStateChange(LiveActivityStateObjC state) {
+    [controller_.delegate firstRunLiveActivityController:controller_
+                                          didChangeState:state];
+  }
+
   FakeFirstRunLiveActivityController* controller_;
   std::optional<FirstRunLiveActivityService> service_;
 
@@ -183,6 +189,85 @@ TEST_F(FirstRunLiveActivityServiceTest,
   EXPECT_EQ(controller_.startCount, 1);
   EXPECT_EQ(controller_.startedStep,
             std::to_underlying(FirstRunLiveActivityStep::kSignIn));
+}
+
+// Tests that `EndActivityForForegroundReturn()` returns `true` only when
+// ending an active, non-stale activity, and clears any staged step.
+TEST_F(FirstRunLiveActivityServiceTest,
+       EndActivityForForegroundReturnReturnsTrueOnlyWhenActiveAndNotStale) {
+  EXPECT_FALSE(service_->EndActivityForForegroundReturn());
+
+  service_->StageActivity(FirstRunLiveActivityStep::kSignIn);
+  EXPECT_FALSE(service_->EndActivityForForegroundReturn());
+  service_->StartActivity();
+  EXPECT_EQ(controller_.startCount, 0);
+
+  service_->StageActivity(FirstRunLiveActivityStep::kSignIn);
+  service_->StartActivity();
+  EXPECT_TRUE(service_->EndActivityForForegroundReturn());
+  EXPECT_FALSE(service_->EndActivityForForegroundReturn());
+
+  service_->StageActivity(FirstRunLiveActivityStep::kSignIn);
+  service_->StartActivity();
+  NotifyStateChange(LiveActivityStateObjCStale);
+  EXPECT_FALSE(service_->EndActivityForForegroundReturn());
+
+  service_->StageActivity(FirstRunLiveActivityStep::kSignIn);
+  service_->StartActivity();
+  controller_.stale = YES;
+  EXPECT_FALSE(service_->EndActivityForForegroundReturn());
+}
+
+// Tests that a `.dismissed` callback stops future activity starts only when the
+// activity was not already stale.
+TEST_F(FirstRunLiveActivityServiceTest,
+       DismissedStopsFutureStartsOnlyWhenNotStale) {
+  service_->StageActivity(FirstRunLiveActivityStep::kSignIn);
+  service_->StartActivity();
+  NotifyStateChange(LiveActivityStateObjCStale);
+  NotifyStateChange(LiveActivityStateObjCDismissed);
+  service_->StageActivity(FirstRunLiveActivityStep::kHistorySync);
+  service_->StartActivity();
+  EXPECT_EQ(controller_.startCount, 2);
+  EXPECT_EQ(controller_.startedStep,
+            std::to_underlying(FirstRunLiveActivityStep::kHistorySync));
+
+  NotifyStateChange(LiveActivityStateObjCDismissed);
+  EXPECT_EQ(controller_.endCount, 0);
+  service_->StageActivity(FirstRunLiveActivityStep::kDefaultBrowserPromo);
+  service_->StartActivity();
+  EXPECT_EQ(controller_.startCount, 2);
+}
+
+// Tests that a synchronous `.dismissed` callback reported during
+// `EndActivityForForegroundReturn()` returns `false` and stops future starts.
+TEST_F(FirstRunLiveActivityServiceTest,
+       SuspendedDismissalDuringEndStopsFutureStarts) {
+  service_->StageActivity(FirstRunLiveActivityStep::kSignIn);
+  service_->StartActivity();
+  controller_.dismissedWhileSuspended = YES;
+
+  EXPECT_FALSE(service_->EndActivityForForegroundReturn());
+
+  service_->StageActivity(FirstRunLiveActivityStep::kHistorySync);
+  service_->StartActivity();
+  EXPECT_EQ(controller_.startCount, 1);
+}
+
+// Tests that a `.disabled` callback stops future activity starts even after
+// `.stale` without re-entering the controller.
+TEST_F(FirstRunLiveActivityServiceTest,
+       DisabledStopsFutureStartsEvenAfterStale) {
+  service_->StageActivity(FirstRunLiveActivityStep::kSignIn);
+  service_->StartActivity();
+  NotifyStateChange(LiveActivityStateObjCStale);
+  NotifyStateChange(LiveActivityStateObjCDisabled);
+
+  service_->StageActivity(FirstRunLiveActivityStep::kHistorySync);
+  service_->StartActivity();
+  EXPECT_EQ(controller_.stageCount, 1);
+  EXPECT_EQ(controller_.startCount, 1);
+  EXPECT_EQ(controller_.endCount, 0);
 }
 
 // Initializes `scoped_feature_list` with `kIOSLiveActivityManager` and
