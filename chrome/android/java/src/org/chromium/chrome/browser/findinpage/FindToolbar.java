@@ -151,7 +151,7 @@ public class FindToolbar extends LinearLayout implements BackPressHandler {
         }
 
         @Initializer
-        void setFindToolbar(FindToolbar findToolbar) {
+        private void setFindToolbar(FindToolbar findToolbar) {
             mFindToolbar = findToolbar;
         }
 
@@ -832,7 +832,7 @@ public class FindToolbar extends LinearLayout implements BackPressHandler {
      * Requests focus for the query input field, selects any existing query text, and shows the
      * keyboard.
      */
-    public void requestQueryFocus() {
+    private void requestQueryFocus() {
         mFindQuery.requestFocus();
         // The underlying View#requestFocus() is a no-op if already focused, so selectAllOnFocus
         // won't trigger.
@@ -949,7 +949,7 @@ public class FindToolbar extends LinearLayout implements BackPressHandler {
                 : SemanticColorUtils.getDefaultTextColorSecondary(getContext());
     }
 
-    protected void setPrevNextEnabled(boolean enable) {
+    private void setPrevNextEnabled(boolean enable) {
         mFindPrevButton.setEnabled(enable);
         mFindNextButton.setEnabled(enable);
     }
@@ -978,7 +978,7 @@ public class FindToolbar extends LinearLayout implements BackPressHandler {
         updateVisualsForTabModel(isIncognito());
     }
 
-    protected boolean isIncognito() {
+    private boolean isIncognito() {
         return mTabModelSelector != null && mTabModelSelector.isIncognitoSelected();
     }
 }
