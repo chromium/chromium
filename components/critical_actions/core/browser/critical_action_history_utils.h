@@ -6,8 +6,11 @@
 #define COMPONENTS_CRITICAL_ACTIONS_CORE_BROWSER_CRITICAL_ACTION_HISTORY_UTILS_H_
 
 #include <cstdint>
+#include <optional>
+#include <string>
 #include <vector>
 
+#include "base/containers/span.h"
 #include "base/time/time.h"
 #include "components/critical_actions/core/browser/critical_action_types.h"
 #include "third_party/abseil-cpp/absl/container/flat_hash_map.h"
@@ -41,6 +44,18 @@ inline constexpr base::TimeDelta kDefaultCriticalActionDedupTolerance =
 CriticalActionsByVisitId GroupCriticalActionsByVisitId(
     const std::vector<CriticalActionEntry>& raw_actions,
     base::TimeDelta dedup_tolerance = kDefaultCriticalActionDedupTolerance);
+
+// Picks the `critical_action_id` to open a chat conversation for from
+// `actions` (ordered latest first), or `std::nullopt` if no action has a
+// non-empty `conversation_id` (and `critical_action_id`).
+//
+// When `prefer_conversation_anchor` is true, prefers the first eligible action
+// that also has a non-empty `conversation_anchor_id` so turn-ID-based linkouts
+// minimize falling back to an unanchored conversation open. Falls back to the
+// first eligible action with a `conversation_id` if none has an anchor.
+std::optional<std::string> PickChatLinkoutActionId(
+    base::span<const CriticalActionEntry> actions,
+    bool prefer_conversation_anchor);
 
 }  // namespace critical_actions
 

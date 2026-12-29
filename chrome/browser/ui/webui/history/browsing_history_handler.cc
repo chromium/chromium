@@ -57,8 +57,10 @@
 #include "chrome/common/pref_names.h"
 #include "components/bookmarks/browser/bookmark_model.h"
 #include "components/bookmarks/browser/bookmark_utils.h"
+#include "components/critical_actions/core/browser/critical_action_history_utils.h"
 #include "components/critical_actions/core/browser/critical_action_service.h"
 #include "components/critical_actions/core/browser/critical_action_types.h"
+#include "components/critical_actions/core/browser/features.h"
 #include "components/favicon/core/fallback_url_util.h"
 #include "components/favicon/core/large_icon_service.h"
 #include "components/favicon_base/favicon_url_parser.h"
@@ -489,6 +491,11 @@ history::mojom::HistoryEntryPtr HistoryEntryToMojom(
     previous_action_visit_id = action.visit_id;
     result_mojom->critical_actions.push_back(std::move(action_mojom));
   }
+  result_mojom->chat_linkout_action_id =
+      critical_actions::PickChatLinkoutActionId(
+          entry.critical_actions,
+          critical_actions::features::IsTurnIdBasedChatLinkoutsEnabled())
+          .value_or(std::string());
 
   return result_mojom;
 }

@@ -154,6 +154,12 @@ struct HistoryEntry {
 
   // List of critical actions associated with this visit.
   array<CriticalAction> critical_actions;
+
+  // ID of the critical action to pass to `OpenCriticalActionConversation()`
+  // for this entry's "Go to Gemini chat" menu item, or empty if no action on
+  // the entry has a conversation ID. When turn-ID-based chat linkouts are
+  // enabled, prefers an action with a recorded conversation anchor.
+  string chat_linkout_action_id;
 };
 
 // LINT.IfChange(CriticalActionType)

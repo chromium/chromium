@@ -628,7 +628,7 @@ export class HistoryListElement extends HistoryListElementBase {
   protected canShowGoToGeminiChat_(): boolean {
     return this.isCriticalActionsEnabled_() && this.isChatLinkoutsEnabled_() &&
         !this.isActionLevelChatLinkoutsEnabled_() &&
-        (this.actionMenuModel_?.item.criticalActions?.length ?? 0) > 0;
+        !!this.actionMenuModel_?.item.chatLinkoutActionId;
   }
 
   private async onOpenCriticalActionChat_(e: OpenCriticalActionChatEvent) {
@@ -653,13 +653,20 @@ export class HistoryListElement extends HistoryListElementBase {
     this.recordContextMenuActionsHistogram_(
         VisitContextMenuAction.GO_TO_GEMINI_CHAT_CLICKED);
 
-    const actionId = this.actionMenuModel_?.item.criticalActions?.[0]?.id;
+    const actionId = this.actionMenuModel_?.item.chatLinkoutActionId;
     this.closeMenu_();
 
     if (actionId) {
-      const {result} = await browserProxyFactory.getInstance()
-                           .handler.openCriticalActionConversation(
-                               actionId, OpenConversationSource.kEntryMenu);
+      let result: OpenConversationResult;
+      try {
+        ({result} = await browserProxyFactory.getInstance()
+                        .handler.openCriticalActionConversation(
+                            actionId, OpenConversationSource.kEntryMenu));
+      } catch {
+        // The Mojo call rejects if the handler is disconnected. Treat that like
+        // any other failure to open the conversation.
+        result = OpenConversationResult.kErrorInternal;
+      }
       if (result !== OpenConversationResult.kSuccess) {
         this.$.errorToast.show();
       }

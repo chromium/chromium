@@ -5,6 +5,7 @@
 #include "components/critical_actions/core/browser/critical_action_history_utils.h"
 
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -305,6 +306,91 @@ TEST(CriticalActionHistoryUtilsTest, MergesSameWebMcpToolWithinTolerance) {
       GroupCriticalActionsByVisitId({latest, dup, outside});
 
   EXPECT_THAT(IdsForVisit(result, 1), ElementsAre("latest", "outside"));
+}
+
+TEST(CriticalActionHistoryUtilsTest,
+     PickChatLinkoutActionIdEmptyReturnsNullopt) {
+  EXPECT_EQ(PickChatLinkoutActionId({}, /*prefer_conversation_anchor=*/false),
+            std::nullopt);
+  EXPECT_EQ(PickChatLinkoutActionId({}, /*prefer_conversation_anchor=*/true),
+            std::nullopt);
+}
+
+TEST(CriticalActionHistoryUtilsTest,
+     PickChatLinkoutActionIdRequiresConversationIdAndActionId) {
+  CriticalActionEntry no_conv =
+      CreateAction("no-conv", /*visit_id=*/1, kNow, ActionType::kFormFill);
+  no_conv.conversation_id = "";
+  no_conv.conversation_anchor_id = "r_orphan_anchor";
+
+  CriticalActionEntry no_id =
+      CreateAction("", /*visit_id=*/1, kNow, ActionType::kDownload);
+  no_id.conversation_id = "c_1";
+  no_id.conversation_anchor_id = "r_turn_1";
+
+  EXPECT_EQ(PickChatLinkoutActionId({no_conv, no_id},
+                                    /*prefer_conversation_anchor=*/true),
+            std::nullopt);
+  EXPECT_EQ(PickChatLinkoutActionId({no_conv, no_id},
+                                    /*prefer_conversation_anchor=*/false),
+            std::nullopt);
+}
+
+TEST(CriticalActionHistoryUtilsTest,
+     PickChatLinkoutActionIdPrefersAnchoredActionWhenRequested) {
+  CriticalActionEntry no_conv =
+      CreateAction("no-conv", /*visit_id=*/1, kNow, ActionType::kFormFill);
+  no_conv.conversation_id = "";
+
+  CriticalActionEntry unanchored =
+      CreateAction("unanchored", /*visit_id=*/1, kNow - base::Seconds(10),
+                   ActionType::kDownload);
+  unanchored.conversation_id = "c_1";
+  unanchored.conversation_anchor_id = "";
+
+  CriticalActionEntry anchored_first =
+      CreateAction("anchored-first", /*visit_id=*/1, kNow - base::Seconds(20),
+                   ActionType::kWebMcpTool);
+  anchored_first.conversation_id = "c_1";
+  anchored_first.conversation_anchor_id = "r_turn_2";
+
+  CriticalActionEntry anchored_second =
+      CreateAction("anchored-second", /*visit_id=*/1, kNow - base::Seconds(30),
+                   ActionType::kFormFill);
+  anchored_second.conversation_id = "c_1";
+  anchored_second.conversation_anchor_id = "r_turn_1";
+
+  const std::vector<CriticalActionEntry> actions = {
+      no_conv, unanchored, anchored_first, anchored_second};
+
+  EXPECT_EQ(
+      PickChatLinkoutActionId(actions, /*prefer_conversation_anchor=*/true),
+      "anchored-first");
+  EXPECT_EQ(
+      PickChatLinkoutActionId(actions, /*prefer_conversation_anchor=*/false),
+      "unanchored");
+}
+
+TEST(CriticalActionHistoryUtilsTest,
+     PickChatLinkoutActionIdFallsBackToUnanchoredActionWithConversation) {
+  CriticalActionEntry no_conv =
+      CreateAction("no-conv", /*visit_id=*/1, kNow, ActionType::kFormFill);
+  no_conv.conversation_id = "";
+
+  CriticalActionEntry with_conv =
+      CreateAction("with-conv", /*visit_id=*/1, kNow - base::Seconds(10),
+                   ActionType::kDownload);
+  with_conv.conversation_id = "c_1";
+  with_conv.conversation_anchor_id = "";
+
+  const std::vector<CriticalActionEntry> actions = {no_conv, with_conv};
+
+  EXPECT_EQ(
+      PickChatLinkoutActionId(actions, /*prefer_conversation_anchor=*/true),
+      "with-conv");
+  EXPECT_EQ(
+      PickChatLinkoutActionId(actions, /*prefer_conversation_anchor=*/false),
+      "with-conv");
 }
 
 }  // namespace critical_actions

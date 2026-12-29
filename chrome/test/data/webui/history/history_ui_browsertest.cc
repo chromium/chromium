@@ -313,6 +313,16 @@ IN_PROC_BROWSER_TEST_F(HistoryListTest,
 }
 
 IN_PROC_BROWSER_TEST_F(HistoryListTest,
+                       GoToGeminiChatShowsErrorToastOnRejection) {
+  RunTestCase("GoToGeminiChatShowsErrorToastOnRejection");
+}
+
+IN_PROC_BROWSER_TEST_F(HistoryListTest,
+                       GoToGeminiChatHiddenWithoutChatLinkoutActionId) {
+  RunTestCase("GoToGeminiChatHiddenWithoutChatLinkoutActionId");
+}
+
+IN_PROC_BROWSER_TEST_F(HistoryListTest,
                        GoToGeminiChatHiddenWhenChatLinkoutsDisabled) {
   RunTestCase("GoToGeminiChatHiddenWhenChatLinkoutsDisabled");
 }

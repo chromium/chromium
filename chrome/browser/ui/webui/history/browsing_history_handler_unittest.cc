@@ -1597,6 +1597,27 @@ TEST_F(BrowsingHistoryHandlerCriticalActionsTest,
   EXPECT_FALSE(results->value[0]->critical_actions[0]->can_open_chat);
   EXPECT_EQ(results->value[0]->critical_actions[1]->id, "action-with-conv");
   EXPECT_TRUE(results->value[0]->critical_actions[1]->can_open_chat);
+  EXPECT_EQ(results->value[0]->chat_linkout_action_id, "action-with-conv");
+}
+
+TEST_F(BrowsingHistoryHandlerCriticalActionsTest,
+       ChatLinkoutActionIdEmptyWhenNoActionHasConversationId) {
+  base::Time visit_time = base::Time::Now();
+  BrowsingHistoryService::HistoryEntry actor_entry =
+      CreateHistoryEntry(visit_time, 42, /*is_actor_visit=*/true);
+  actor_entry.critical_actions.push_back(
+      CreateAction("action-without-conv", visit_time, 42,
+                   critical_actions::ActionType::kFormFill,
+                   /*conversation_id=*/""));
+
+  QueryOptions options;
+  MockHistoryServiceCall(u"actor-example", options, {actor_entry},
+                         /*queried_critical_actions=*/true);
+
+  mojom::QueryResultPtr results = RunQueryHistory("actor-example");
+  ASSERT_TRUE(results);
+  ASSERT_EQ(results->value.size(), 1u);
+  EXPECT_EQ(results->value[0]->chat_linkout_action_id, "");
 }
 
 TEST_F(BrowsingHistoryHandlerCriticalActionsTest,
@@ -1885,6 +1906,32 @@ TEST_P(BrowsingHistoryHandlerChatLinkoutTest,
     histogram_tester.ExpectTotalCount(
         "CriticalActions.OpenConversation.HasConversationAnchor", 0);
   }
+}
+
+TEST_P(BrowsingHistoryHandlerChatLinkoutTest,
+       ChatLinkoutActionIdPrefersAnchoredActionWhenTurnIdEnabled) {
+  base::Time visit_time = base::Time::Now();
+  BrowsingHistoryService::HistoryEntry actor_entry =
+      CreateHistoryEntry(visit_time, 42, /*is_actor_visit=*/true);
+  actor_entry.critical_actions.push_back(
+      CreateAction("action-unanchored", visit_time + base::Seconds(1), 42,
+                   critical_actions::ActionType::kDownload, "c_conv_123"));
+  critical_actions::CriticalActionEntry anchored =
+      CreateAction("action-anchored", visit_time, 42,
+                   critical_actions::ActionType::kFormFill, "c_conv_123");
+  anchored.conversation_anchor_id = "r_turn_99";
+  actor_entry.critical_actions.push_back(std::move(anchored));
+
+  QueryOptions options;
+  MockHistoryServiceCall(u"actor-example", options, {actor_entry},
+                         /*queried_critical_actions=*/true);
+
+  mojom::QueryResultPtr results = RunQueryHistory("actor-example");
+  ASSERT_TRUE(results);
+  ASSERT_EQ(results->value.size(), 1u);
+  EXPECT_EQ(results->value[0]->chat_linkout_action_id,
+            ActionLevelChatLinkoutsEnabled() ? "action-anchored"
+                                             : "action-unanchored");
 }
 
 INSTANTIATE_TEST_SUITE_P(,

@@ -16,6 +16,7 @@
 
 #include "base/check.h"
 #include "base/containers/flat_map.h"
+#include "base/containers/span.h"
 #include "base/json/json_reader.h"
 #include "base/time/time.h"
 #include "base/values.h"
@@ -119,6 +120,30 @@ CriticalActionsByVisitId GroupCriticalActionsByVisitId(
   }
 
   return result;
+}
+
+std::optional<std::string> PickChatLinkoutActionId(
+    base::span<const CriticalActionEntry> actions,
+    bool prefer_conversation_anchor) {
+  std::optional<std::string_view> fallback_id;
+  for (const CriticalActionEntry& action : actions) {
+    if (action.critical_action_id.empty() || action.conversation_id.empty()) {
+      continue;
+    }
+    if (!prefer_conversation_anchor) {
+      return action.critical_action_id;
+    }
+    if (!action.conversation_anchor_id.empty()) {
+      return action.critical_action_id;
+    }
+    if (!fallback_id.has_value()) {
+      fallback_id = action.critical_action_id;
+    }
+  }
+  if (fallback_id.has_value()) {
+    return std::string(*fallback_id);
+  }
+  return std::nullopt;
 }
 
 }  // namespace critical_actions

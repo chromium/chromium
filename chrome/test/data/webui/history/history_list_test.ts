@@ -915,6 +915,7 @@ suite('HistoryListTest', function() {
     const historyEntry =
         createHistoryEntry('2025-08-26 10:00', 'http://www.google.com');
     historyEntry.isActorVisit = true;
+    historyEntry.chatLinkoutActionId = 'action-123';
     historyEntry.criticalActions = [
       {
         id: 'action-123',
@@ -971,6 +972,7 @@ suite('HistoryListTest', function() {
     const historyEntry =
         createHistoryEntry('2025-08-26 10:00', 'http://www.google.com');
     historyEntry.isActorVisit = true;
+    historyEntry.chatLinkoutActionId = 'action-123';
     historyEntry.criticalActions = [
       {
         id: 'action-123',
@@ -1007,6 +1009,93 @@ suite('HistoryListTest', function() {
     assertTrue(element.$.errorToast.open);
   });
 
+  test('GoToGeminiChatShowsErrorToastOnRejection', async function() {
+    loadTimeData.overrideValues({
+      isCriticalActionsEnabled: true,
+      isCriticalActionsChatLinkoutsEnabled: true,
+    });
+    testProxy.handler.setResultMapperFor(
+        'openCriticalActionConversation',
+        () => Promise.reject(new Error('handler disconnected')));
+    const historyEntry =
+        createHistoryEntry('2025-08-26 10:00', 'http://www.google.com');
+    historyEntry.isActorVisit = true;
+    historyEntry.chatLinkoutActionId = 'action-123';
+    historyEntry.criticalActions = [
+      {
+        id: 'action-123',
+        label: 'Downloaded item',
+        tooltip: 'Downloads',
+        serviceLinkoutUrl: 'chrome://downloads',
+        actionType: CriticalActionType.kDownload,
+        canOpenChat: true,
+        visitTime: new Date('2016-03-16T10:00:00'),
+        isFirstInVisit: true,
+      },
+    ];
+    await finishSetup([historyEntry]);
+
+    const item = element.shadowRoot.querySelector('history-item');
+    assertTrue(!!item);
+    item.$.menuButton.click();
+    await microtasksFinished();
+
+    element.$.sharedMenu.get();
+    const goToGeminiChatButton = element.shadowRoot.querySelector<HTMLElement>(
+        '#menuGoToGeminiChatButton');
+    assertTrue(!!goToGeminiChatButton);
+    assertFalse(goToGeminiChatButton.hidden);
+
+    assertFalse(element.$.errorToast.open);
+    goToGeminiChatButton.click();
+    await microtasksFinished();
+
+    const [actionId, source] =
+        await testProxy.handler.whenCalled('openCriticalActionConversation');
+    assertEquals('action-123', actionId);
+    assertEquals(OpenConversationSource.kEntryMenu, source);
+    assertTrue(element.$.errorToast.open);
+  });
+
+  test('GoToGeminiChatHiddenWithoutChatLinkoutActionId', async function() {
+    loadTimeData.overrideValues({
+      isCriticalActionsEnabled: true,
+      isCriticalActionsChatLinkoutsEnabled: true,
+    });
+    const historyEntry =
+        createHistoryEntry('2025-08-26 10:00', 'http://www.google.com');
+    historyEntry.isActorVisit = true;
+    historyEntry.chatLinkoutActionId = '';
+    historyEntry.criticalActions = [
+      {
+        id: 'action-without-conv',
+        label: 'Downloaded item',
+        tooltip: 'Downloads',
+        serviceLinkoutUrl: 'chrome://downloads',
+        actionType: CriticalActionType.kDownload,
+        canOpenChat: false,
+        visitTime: new Date('2016-03-16T10:00:00'),
+        isFirstInVisit: true,
+      },
+    ];
+    await finishSetup([historyEntry]);
+
+    const item = element.shadowRoot.querySelector('history-item');
+    assertTrue(!!item);
+    item.$.menuButton.click();
+    await microtasksFinished();
+
+    element.$.sharedMenu.get();
+    const goToGeminiChatButton = element.shadowRoot.querySelector<HTMLElement>(
+        '#menuGoToGeminiChatButton');
+    assertTrue(!!goToGeminiChatButton);
+    assertTrue(goToGeminiChatButton.hidden);
+
+    const hr = element.shadowRoot.querySelector<HTMLElement>('.hr');
+    assertTrue(!!hr);
+    assertTrue(hr.hidden);
+  });
+
   test('GoToGeminiChatHiddenWhenChatLinkoutsDisabled', async function() {
     loadTimeData.overrideValues({
       isCriticalActionsEnabled: true,
@@ -1017,6 +1106,7 @@ suite('HistoryListTest', function() {
     const historyEntry =
         createHistoryEntry('2025-08-26 10:00', 'http://www.google.com');
     historyEntry.isActorVisit = true;
+    historyEntry.chatLinkoutActionId = 'action-123';
     historyEntry.criticalActions = [
       {
         id: 'action-123',
@@ -1060,6 +1150,7 @@ suite('HistoryListTest', function() {
     const historyEntry =
         createHistoryEntry('2025-08-26 10:00', 'http://www.google.com');
     historyEntry.isActorVisit = false;
+    historyEntry.chatLinkoutActionId = 'action-123';
     historyEntry.criticalActions = [
       {
         id: 'action-123',
@@ -1122,6 +1213,7 @@ suite('HistoryListTest', function() {
           const historyEntry =
               createHistoryEntry('2025-08-26 10:00', 'http://www.google.com');
           historyEntry.isActorVisit = true;
+          historyEntry.chatLinkoutActionId = 'action-123';
           historyEntry.criticalActions = [
             {
               id: 'action-123',

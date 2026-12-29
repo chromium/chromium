@@ -75,6 +75,7 @@ export function createHistoryEntry(
     url: urlStr,
     isActorVisit: false,
     criticalActions: [],
+    chatLinkoutActionId: '',
   };
 }
 
