@@ -1163,6 +1163,7 @@ source_set("unit_tests") {
       "clipboard_win_unittest.cc",
       "disconnect_window_win_unittest.cc",
       "input_injector_win_unittest.cc",
+      "input_monitor/raw_input_handler_unittest.cc",
       "pairing_registry_delegate_win_unittest.cc",
       "privacy_overlay_win_unittest.cc",
       "remote_client_cert_store_unittest.cc",

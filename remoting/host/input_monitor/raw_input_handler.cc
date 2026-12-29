@@ -31,9 +31,6 @@ namespace {
 // From the HID Usage Tables specification.
 const std::uint16_t kGenericDesktopPage = 1;
 
-constexpr auto kBecameNonEmpty =
-    RawInputHandler::ObserverList::AddObserverResult::kBecameNonEmpty;
-
 constexpr auto kWasOrBecameEmpty =
     RawInputHandler::ObserverList::RemoveObserverResult::kWasOrBecameEmpty;
 }  // namespace
@@ -43,7 +40,7 @@ class RawInputHandler::Core final {
   using OnInputEventCallback =
       base::RepeatingCallback<void(const RAWINPUT& event)>;
   using OnErrorCallback =
-      base::OnceCallback<void(const base::Location& from_here)>;
+      base::RepeatingCallback<void(const base::Location& from_here)>;
 
   Core(std::uint16_t hid_usage,
        OnInputEventCallback on_input_event_callback,
@@ -99,6 +96,10 @@ RawInputHandler::Core::~Core() {
 void RawInputHandler::Core::StartListening() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
 
+  if (window_) {
+    return;
+  }
+
   window_ = std::make_unique<base::win::MessageWindow>();
   if (!window_->Create(
           base::BindRepeating(&Core::HandleMessage, base::Unretained(this)))) {
@@ -106,8 +107,9 @@ void RawInputHandler::Core::StartListening() {
     window_.reset();
 
     // If the local input cannot be monitored, then bad things can happen like
-    // the remote user taking over the session.
-    std::move(on_error_callback_).Run(FROM_HERE);
+    // the remote user taking over the session. This also covers `Register()`
+    // failures, which fail window creation in `WM_CREATE`.
+    on_error_callback_.Run(FROM_HERE);
   }
 }
 
@@ -157,12 +159,9 @@ bool RawInputHandler::Core::HandleMessage(UINT message,
 
   switch (message) {
     case WM_CREATE: {
-      if (Register()) {
-        *result = 0;
-      } else {
-        *result = -1;
-        std::move(on_error_callback_).Run(FROM_HERE);
-      }
+      // Returning -1 makes `window_->Create()` fail, so `StartListening()`
+      // reports the error.
+      *result = Register() ? 0 : -1;
       return true;
     }
 
@@ -217,8 +216,8 @@ RawInputHandler::RawInputHandler(
                          base::BindRepeating(&RawInputHandler::OnInputEvent,
                                              weak_factory_.GetWeakPtr())),
       base::BindPostTask(current_task_runner,
-                         base::BindOnce(&RawInputHandler::NotifyError,
-                                        weak_factory_.GetWeakPtr())));
+                         base::BindRepeating(&RawInputHandler::NotifyError,
+                                             weak_factory_.GetWeakPtr())));
 }
 
 RawInputHandler::~RawInputHandler() {
@@ -226,9 +225,10 @@ RawInputHandler::~RawInputHandler() {
 }
 
 void RawInputHandler::AddObserver(Observer* observer) {
-  if (observer_list_->AddObserver(observer) == kBecameNonEmpty) {
-    StartListening();
-  }
+  // Start for every observer, not just the first. If an earlier attempt failed,
+  // this retries it, so a new observer is told if input cannot be monitored.
+  observer_list_->AddObserver(observer);
+  StartListening();
 }
 
 void RawInputHandler::RemoveObserver(Observer* observer) {

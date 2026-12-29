@@ -114,7 +114,11 @@ void ScopedKeyboardInputMonitorWin::OnMouseMove(
 
 void ScopedKeyboardInputMonitorWin::OnError() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  std::move(disconnect_callback_).Run();
+  // Each failed attempt to start listening is reported to every observer, so
+  // OnError() may run more than once.
+  if (disconnect_callback_) {
+    std::move(disconnect_callback_).Run();
+  }
 }
 
 }  // namespace

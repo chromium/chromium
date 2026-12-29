@@ -33,6 +33,10 @@ class RawInputHandler {
    public:
     virtual void OnMouseMove(const webrtc::DesktopVector&, ui::EventType) = 0;
     virtual void OnKeyboardInput(std::uint32_t usb_keycode) = 0;
+    // Called when an attempt to start listening for raw input fails. Adding any
+    // observer makes a new attempt if the handler is not already listening, so
+    // this can be called more than once, including when another observer is
+    // added.
     virtual void OnError() = 0;
 
    protected:

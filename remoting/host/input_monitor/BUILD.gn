@@ -71,12 +71,12 @@ static_library("input_monitor") {
   }
 
   if (is_win) {
+    public += [ "raw_input_handler.h" ]
     sources += [
       "local_hotkey_input_monitor_win.cc",
       "local_keyboard_input_monitor_win.cc",
       "local_mouse_input_monitor_win.cc",
       "raw_input_handler.cc",
-      "raw_input_handler.h",
     ]
     deps += [ "//remoting/host/win" ]
   }
