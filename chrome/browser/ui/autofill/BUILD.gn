@@ -19,18 +19,6 @@ source_set("bubble_controller_base") {
   public_deps = [ "//base" ]
 }
 
-# TODO(crbug.com/353332589): Remove these forwarding targets after updating
-# callers.
-source_set("autofill_ai_ui_utils") {
-  public_deps =
-      [ "//chrome/browser/ui/autofill/autofill_ai:autofill_ai_ui_utils" ]
-}
-
-source_set("autofill_ai_ui_utils_impl") {
-  public_deps =
-      [ "//chrome/browser/ui/autofill/autofill_ai:autofill_ai_ui_utils_impl" ]
-}
-
 source_set("autofill") {
   sources = [
     "autofill_bubble_base.h",
@@ -53,7 +41,6 @@ source_set("autofill") {
   ]
 
   public_deps = [
-    ":autofill_ai_ui_utils",
     ":bubble_controller_base",
     "//base",
     "//base:i18n",
@@ -63,6 +50,7 @@ source_set("autofill") {
     "//chrome/browser/feature_engagement",
     "//chrome/browser/picture_in_picture",
     "//chrome/browser/profiles:profile",
+    "//chrome/browser/ui/autofill/autofill_ai:autofill_ai_ui_utils",
     "//chrome/browser/ui/autofill/payments",
     "//chrome/browser/ui/passwords",
     "//components/application_locale_storage",
@@ -151,7 +139,6 @@ source_set("impl") {
 
   deps = [
     ":autofill",
-    ":autofill_ai_ui_utils_impl",
     "//base/i18n:language_tag",
     "//chrome/browser:browser_process",
     "//chrome/browser/account_settings",
@@ -179,6 +166,7 @@ source_set("impl") {
     "//chrome/browser/sync",
     "//chrome/browser/ui:browser_element_identifiers",
     "//chrome/browser/ui:ui_features",
+    "//chrome/browser/ui/autofill/autofill_ai:autofill_ai_ui_utils_impl",
     "//chrome/browser/ui/autofill/email_verifier",
     "//chrome/browser/ui/autofill/email_verifier:impl",
     "//chrome/browser/ui/autofill/payments",

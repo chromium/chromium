@@ -14,7 +14,7 @@ source_set("autofill_ai") {
   public_deps = [
     "//base",
     "//chrome/browser/ui/autofill",
-    "//chrome/browser/ui/autofill:autofill_ai_ui_utils",
+    "//chrome/browser/ui/autofill/autofill_ai:autofill_ai_ui_utils",
     "//chrome/browser/ui/views/autofill:autofill_location_bar_bubble",
     "//ui/views",
   ]
