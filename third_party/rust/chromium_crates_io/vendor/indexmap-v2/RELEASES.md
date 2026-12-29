@@ -1,11 +1,19 @@
 # Releases
 
+## 2.15.0 (2026-12-11)
+
+- Added `IndexMap::select_nth_unstable{_by,_by_key,_keys}`.
+- Added `IndexSet::select_nth_unstable{,_by,_by_key}`.
+- Improved code generation for index assertions.
+- Improved code generation when shifting many indices.
+- Miscellaneous doc improvements.
+
 ## 2.14.2 (2026-09-04)
 
 - Fix item hygiene in map and set macros. Previously, an internal `const CAP`
   could shadow the same name in the caller's namespace.
 - Allow `const` initialization of empty `indexmap_with_default!` and
-  `indexset_with_default!`. The hasher may also be omitted if it's inferrable.
+  `indexset_with_default!`. The hasher may also be omitted if it's inferable.
 
 ## 2.14.1 (2026-08-28)
 

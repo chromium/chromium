@@ -282,3 +282,7 @@ impl core::fmt::Display for GetDisjointMutError {
 }
 
 impl core::error::Error for GetDisjointMutError {}
+
+#[doc = include_str!("../README.md")]
+#[cfg(doctest)]
+pub struct ReadmeDoctests;

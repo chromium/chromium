@@ -1,7 +1,7 @@
 [package]
 name = "indexmap"
 edition = "2024"
-version = "2.14.2"
+version = "2.15.0"
 documentation = "https://docs.rs/indexmap/"
 repository = "https://github.com/indexmap-rs/indexmap"
 license = "Apache-2.0 OR MIT"
@@ -32,7 +32,7 @@ borsh = { version = "1.2", optional = true, default-features = false }
 serde = { version = "1.0.220", default-features = false, optional = true }
 
 [dev-dependencies]
-itertools = "0.14"
+itertools = "0.15"
 fastrand = { version = "2", default-features = false }
 quickcheck = { version = "1.1", default-features = false }
 fnv = "1.0"

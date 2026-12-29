@@ -67,6 +67,14 @@ type Bucket<T> = super::Bucket<T, ()>;
 /// Internally, `IndexSet<T, S>` just holds an [`IndexMap<T, (), S>`](IndexMap). Thus the complexity
 /// of the two are the same for most methods.
 ///
+/// # Logic errors
+///
+/// It is a logic error to modify a value while it is in the set so that its
+/// `Hash` or equality behavior changes. The [`MutableValues`] trait provides
+/// mutable access to values and documents this restriction. After such a
+/// modification, lookups can fail and the set can contain duplicate logical
+/// values. The set remains memory-safe, but its logical invariants no longer hold.
+///
 /// # Examples
 ///
 /// ```
@@ -941,6 +949,94 @@ impl<T, S> IndexSet<T, S> {
         F: FnMut(&T) -> bool,
     {
         self.map.retain(move |x, &mut ()| keep(x))
+    }
+
+    /// Reorders the set such that the value at `index` is at a
+    /// sort-order position. All values before `index` will be `<=` to this value, and all
+    /// values after will be `>=` to it, according to the default ordering of the values.
+    ///
+    /// This reordering is unstable (i.e. any value that compares equal to the nth value may end
+    /// up at that position), in-place (i.e. does not allocate), and runs in *O*(*n* + *c*) time,
+    /// where *n* is the length of the set and *c* is the capacity.
+    ///
+    /// Analogous to [`slice::select_nth_unstable`].
+    ///
+    /// # Panics
+    ///
+    /// Panics when `index >= self.len()`.
+    #[track_caller]
+    pub fn select_nth_unstable(&mut self, index: usize) -> (&Slice<T>, &T, &Slice<T>)
+    where
+        T: Ord,
+    {
+        self.select_nth_unstable_by(index, |k1, k2| k1.cmp(k2))
+    }
+
+    /// Reorders the set with a comparator function such that the value at `index` is at a
+    /// sort-order position. All values before `index` will be `<=` to this value, and all
+    /// values after will be `>=` to it, according to the comparator function.
+    ///
+    /// This reordering is unstable (i.e. any value that compares equal to the nth value may end
+    /// up at that position), in-place (i.e. does not allocate), and runs in *O*(*n* + *c*) time,
+    /// where *n* is the length of the set and *c* is the capacity.
+    ///
+    /// Analogous to [`slice::select_nth_unstable_by`].
+    ///
+    /// # Panics
+    ///
+    /// Panics when `index >= self.len()`.
+    #[track_caller]
+    pub fn select_nth_unstable_by<F>(
+        &mut self,
+        index: usize,
+        mut compare: F,
+    ) -> (&Slice<T>, &T, &Slice<T>)
+    where
+        F: FnMut(&T, &T) -> Ordering,
+    {
+        let (fst, at, lst) = self
+            .map
+            .select_nth_unstable_by(index, |k1, _, k2, _| compare(k1, k2));
+
+        (
+            Slice::from_slice(&fst.entries),
+            at.0,
+            Slice::from_slice(&lst.entries),
+        )
+    }
+
+    /// Reorders the set with a sort-key extraction function such that the value at `index` is at a
+    /// sort-order position. All values before `index` will be `<=` to this value, and all
+    /// values after will be `>=` to it, according to the sort key.
+    ///
+    /// This reordering is unstable (i.e. any value that compares equal to the nth value may end
+    /// up at that position), in-place (i.e. does not allocate), and runs in *O*(*n* + *c*) time,
+    /// where *n* is the length of the set and *c* is the capacity.
+    ///
+    /// Analogous to [`slice::select_nth_unstable_by_key`].
+    ///
+    /// # Panics
+    ///
+    /// Panics when `index >= self.len()`.
+    #[track_caller]
+    pub fn select_nth_unstable_by_key<K, F>(
+        &mut self,
+        index: usize,
+        mut sort_key: F,
+    ) -> (&Slice<T>, &T, &Slice<T>)
+    where
+        K: Ord,
+        F: FnMut(&T) -> K,
+    {
+        let (fst, mid, lst) = self
+            .map
+            .select_nth_unstable_by_key(index, move |k, _| sort_key(k));
+
+        (
+            Slice::from_slice(&fst.entries),
+            mid.0,
+            Slice::from_slice(&lst.entries),
+        )
     }
 
     /// Sort the set's values by their default ordering.

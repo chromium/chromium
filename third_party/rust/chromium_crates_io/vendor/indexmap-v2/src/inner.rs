@@ -11,8 +11,8 @@ mod entry;
 mod extract;
 
 use alloc::vec::{self, Vec};
-use core::mem;
 use core::ops::RangeBounds;
+use core::{mem, slice};
 use hashbrown::hash_table;
 
 use crate::util::{assert_index_le, assert_index_lt, simplify_range};
@@ -147,10 +147,30 @@ impl<K, V> Core<K, V> {
         self.rebuild_hash_table();
     }
 
+    #[allow(clippy::type_complexity)]
+    pub(crate) fn with_entries_for_select_nth_unstable<F>(
+        &mut self,
+        f: F,
+    ) -> (&mut [Bucket<K, V>], &mut Bucket<K, V>, &mut [Bucket<K, V>])
+    where
+        F: FnOnce(
+            &mut [Bucket<K, V>],
+        ) -> (&mut [Bucket<K, V>], &mut Bucket<K, V>, &mut [Bucket<K, V>]),
+    {
+        let buckets = f(&mut self.entries);
+
+        self.indices.clear();
+        insert_bulk_no_grow(&mut self.indices, buckets.0);
+        insert_bulk_no_grow(&mut self.indices, slice::from_ref(buckets.1));
+        insert_bulk_no_grow(&mut self.indices, buckets.2);
+
+        buckets
+    }
+
     #[inline]
     pub(crate) fn len(&self) -> usize {
         debug_assert_eq!(self.entries.len(), self.indices.len());
-        self.indices.len()
+        self.entries.len()
     }
 
     #[inline]
@@ -520,6 +540,7 @@ impl<K, V> Core<K, V> {
 
     /// Insert a key-value pair in `entries` at a particular index,
     /// *without* checking whether it already exists.
+    #[track_caller]
     pub(crate) fn shift_insert_unique(
         &mut self,
         index: usize,
@@ -528,7 +549,7 @@ impl<K, V> Core<K, V> {
         value: V,
     ) -> &mut Bucket<K, V> {
         let end = self.indices.len();
-        assert!(index <= end);
+        assert_index_le(index, end);
         // Increment others first so we don't have duplicate indices.
         self.increment_indices(index, end);
         let entries = &*self.entries;
@@ -608,11 +629,9 @@ impl<K, V> Core<K, V> {
         // Use a heuristic between a full sweep vs. a `find()` for every shifted item.
         let shifted_entries = &self.entries[start..end];
         if shifted_entries.len() > self.indices.capacity() / 2 {
-            // Shift all indices in range.
+            // Shift all indices in range, without a branch that would mispredict.
             for i in &mut self.indices {
-                if start <= *i && *i < end {
-                    *i -= 1;
-                }
+                *i -= usize::from(start <= *i && *i < end);
             }
         } else {
             // Find each entry in range to shift its index.
@@ -630,11 +649,9 @@ impl<K, V> Core<K, V> {
         // Use a heuristic between a full sweep vs. a `find()` for every shifted item.
         let shifted_entries = &self.entries[start..end];
         if shifted_entries.len() > self.indices.capacity() / 2 {
-            // Shift all indices in range.
+            // Shift all indices in range, without a branch that would mispredict.
             for i in &mut self.indices {
-                if start <= *i && *i < end {
-                    *i += 1;
-                }
+                *i += usize::from(start <= *i && *i < end);
             }
         } else {
             // Find each entry in range to shift its index, updated in reverse so

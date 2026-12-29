@@ -73,6 +73,14 @@ use crate::{Bucket, Equivalent, GetDisjointMutError, HashValue, TryReserveError}
 /// index for a key, and the method `.get_index` looks up the key-value pair by
 /// index.
 ///
+/// # Logic errors
+///
+/// It is a logic error to modify a key while it is in the map so that its
+/// `Hash` or equality behavior changes. The [`MutableKeys`] trait provides
+/// mutable access to keys and documents this restriction. After such a
+/// modification, lookups can fail and the map can contain duplicate logical
+/// keys. The map remains memory-safe, but its logical invariants no longer hold.
+///
 /// # Examples
 ///
 /// ```
@@ -205,6 +213,25 @@ impl<K, V, S> IndexMap<K, V, S> {
         F: FnOnce(&mut [Bucket<K, V>]),
     {
         self.core.with_entries(f);
+    }
+
+    #[allow(clippy::type_complexity)]
+    pub(crate) fn with_entries_for_select_nth_unstable<F>(
+        &mut self,
+        f: F,
+    ) -> (&mut Slice<K, V>, (&K, &mut V), &mut Slice<K, V>)
+    where
+        F: FnOnce(
+            &mut [Bucket<K, V>],
+        ) -> (&mut [Bucket<K, V>], &mut Bucket<K, V>, &mut [Bucket<K, V>]),
+    {
+        let (fst, mid, lst) = self.core.with_entries_for_select_nth_unstable(f);
+
+        (
+            Slice::from_mut_slice(fst),
+            mid.ref_mut(),
+            Slice::from_mut_slice(lst),
+        )
     }
 
     /// Return the number of elements the map can hold without reallocating.
@@ -936,7 +963,10 @@ where
 
     /// Return the values for `N` keys.
     ///
-    /// ***Panics*** if any key is duplicated.
+    /// ***Panics*** if any two keys resolve to the same entry in the map.
+    ///
+    /// Duplicated keys that are not present in the map resolve to no entry, so
+    /// they do not panic; each occurrence yields `None`.
     ///
     /// # Examples
     ///
@@ -1168,6 +1198,95 @@ impl<K, V, S> IndexMap<K, V, S> {
         F: FnMut(&K, &mut V) -> bool,
     {
         self.core.retain_in_order(move |k, v| keep(k, v));
+    }
+
+    /// Reorders the map's key-value pairs such that the entry at `index` is at a
+    /// sort-order position. All entries before `index` will be `<=` to this value, and all
+    /// entries after will be `>=` to it, according to the default ordering of the keys.
+    ///
+    /// This reordering is unstable (i.e. any entry that compares equal to the nth entry may end
+    /// up at that position), in-place (i.e. does not allocate), and runs in *O*(*n* + *c*) time,
+    /// where *n* is the length of the map and *c* is the capacity.
+    ///
+    /// Analogous to [`slice::select_nth_unstable`].
+    ///
+    /// # Panics
+    ///
+    /// Panics when `index >= self.len()`.
+    #[allow(clippy::type_complexity)]
+    #[track_caller]
+    pub fn select_nth_unstable_keys(
+        &mut self,
+        index: usize,
+    ) -> (&mut Slice<K, V>, (&K, &mut V), &mut Slice<K, V>)
+    where
+        K: Ord,
+    {
+        self.select_nth_unstable_by(index, |k1, _, k2, _| k1.cmp(k2))
+    }
+
+    /// Reorders the map with a comparator function such that the entry at `index` is at a
+    /// sort-order position. All entries before `index` will be `<=` to this value, and all
+    /// entries after will be `>=` to it, according to the comparator function.
+    ///
+    /// This reordering is unstable (i.e. any entry that compares equal to the nth entry may end
+    /// up at that position), in-place (i.e. does not allocate), and runs in *O*(*n* + *c*) time,
+    /// where *n* is the length of the map and *c* is the capacity.
+    ///
+    /// Analogous to [`slice::select_nth_unstable_by`].
+    ///
+    /// # Panics
+    ///
+    /// Panics when `index >= self.len()`.
+    #[allow(clippy::type_complexity)]
+    #[track_caller]
+    pub fn select_nth_unstable_by<F>(
+        &mut self,
+        index: usize,
+        mut compare: F,
+    ) -> (&mut Slice<K, V>, (&K, &mut V), &mut Slice<K, V>)
+    where
+        F: FnMut(&K, &V, &K, &V) -> Ordering,
+    {
+        assert_index_lt(index, self.len());
+
+        self.with_entries_for_select_nth_unstable(move |entries| {
+            entries.select_nth_unstable_by(index, move |e1, e2| {
+                compare(&e1.key, &e1.value, &e2.key, &e2.value)
+            })
+        })
+    }
+
+    /// Reorders the map's key-value pairs using a sort-key extraction function,
+    /// such that the entry at `index` is at a
+    /// sort-order position. All entries before `index` will be `<=` to this value, and all
+    /// entries after will be `>=` to it, according to the sort key.
+    ///
+    /// This reordering is unstable (i.e. any entry that compares equal to the nth entry may end
+    /// up at that position), in-place (i.e. does not allocate), and runs in *O*(*n* + *c*) time,
+    /// where *n* is the length of the map and *c* is the capacity.
+    ///
+    /// Analogous to [`slice::select_nth_unstable_by_key`].
+    ///
+    /// # Panics
+    ///
+    /// Panics when `index >= self.len()`.
+    #[allow(clippy::type_complexity)]
+    #[track_caller]
+    pub fn select_nth_unstable_by_key<T, F>(
+        &mut self,
+        index: usize,
+        mut sort_key: F,
+    ) -> (&mut Slice<K, V>, (&K, &mut V), &mut Slice<K, V>)
+    where
+        T: Ord,
+        F: FnMut(&K, &V) -> T,
+    {
+        assert_index_lt(index, self.len());
+
+        self.with_entries_for_select_nth_unstable(move |entries| {
+            entries.select_nth_unstable_by_key(index, move |b| sort_key(&b.key, &b.value))
+        })
     }
 
     /// Sort the map's key-value pairs by the default ordering of the keys.

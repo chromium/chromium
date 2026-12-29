@@ -7,19 +7,32 @@ pub(crate) fn third<A, B, C>(t: (A, B, C)) -> C {
 #[inline]
 #[track_caller]
 pub(crate) fn assert_index_lt(index: usize, len: usize) {
-    assert!(
-        index < len,
-        "index out of bounds: the len is {len} but the index is {index}",
-    );
+    if index >= len {
+        index_out_of_bounds(index, len);
+    }
+}
+
+// Keep the panic formatting out of the inlined check.
+#[cold]
+#[inline(never)]
+#[track_caller]
+fn index_out_of_bounds(index: usize, len: usize) -> ! {
+    panic!("index out of bounds: the index {index} should be < len {len}");
 }
 
 #[inline]
 #[track_caller]
 pub(crate) fn assert_index_le(index: usize, len: usize) {
-    assert!(
-        index <= len,
-        "index out of bounds: the len is {len} but the index is {index}. Expected index <= len"
-    );
+    if index > len {
+        index_out_of_bounds_le(index, len);
+    }
+}
+
+#[cold]
+#[inline(never)]
+#[track_caller]
+fn index_out_of_bounds_le(index: usize, len: usize) -> ! {
+    panic!("index out of bounds: the index {index} should be <= len {len}");
 }
 
 #[track_caller]
