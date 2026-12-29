@@ -121,6 +121,15 @@ public class NavigationHandlerTest {
                 edge);
     }
 
+    private void navigateBackWithDispatcherTo(
+            String toUrl, BasePageStation.Builder<? extends CtaPageStation> builder) {
+        mPage =
+                mPage.runOnUiThreadTo(
+                                mActivityTestRule.getActivity().getOnBackPressedDispatcher()
+                                        ::onBackPressed)
+                        .reach(builder.withDefaultExpectedUrlSubstring(toUrl).inSameTab(mPage));
+    }
+
     /**
      * Enter or exit the tab switcher with animations and wait for the scene to change.
      *
@@ -209,7 +218,6 @@ public class NavigationHandlerTest {
     @DisableIf.Build(
             sdk_is_greater_than = Build.VERSION_CODES.Q,
             message = "crbug.com/40808869 crbug.com/40899221")
-    @DisabledTest(message = "https://crbug.com/338972492")
     public void testSwipeNavigateOnNativePage() {
         HistogramWatcher histogramWatcher =
                 HistogramWatcher.newBuilder()
@@ -245,12 +253,19 @@ public class NavigationHandlerTest {
                         .expectNoRecords(
                                 "Navigation.OnGestureStart.NavigationInProgress.3ButtonMode")
                         .build();
-        mActivityTestRule.loadUrl(getOriginalNativeNtpUrl());
-        mActivityTestRule.loadUrl(UrlConstants.RECENT_TABS_URL);
-        ThreadUtils.runOnUiThreadBlocking(
-                mActivityTestRule.getActivity().getOnBackPressedDispatcher()::onBackPressed);
-        ThreadUtils.runOnUiThreadBlocking(
-                mActivityTestRule.getActivity().getOnBackPressedDispatcher()::onBackPressed);
+        mPage =
+                mPage.loadPageProgrammatically(
+                        getOriginalNativeNtpUrl(), RegularNewTabPageStation.newNativeNtpBuilder());
+        mPage =
+                mPage.loadPageProgrammatically(
+                        UrlConstants.RECENT_TABS_URL, RecentTabsPageStation.newBuilder());
+        navigateBackWithDispatcherTo(
+                getOriginalNativeNtpUrl(), RegularNewTabPageStation.newNativeNtpBuilder());
+        // Part 1 left RECENT_TABS_URL on the tab's history stack before Part 2 loaded NTP and
+        // RECENT_TABS_URL, so this second back navigation returns to that prior RECENT_TABS_URL
+        // entry rather than TEST_PAGE.
+        navigateBackWithDispatcherTo(
+                UrlConstants.RECENT_TABS_URL, RecentTabsPageStation.newBuilder());
         histogramWatcher.assertExpected("Should not record when back is not triggered by swipe");
     }
 
