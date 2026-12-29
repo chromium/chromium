@@ -36,7 +36,6 @@
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/values.h"
-#include "build/build_config.h"
 #include "chrome/browser/autocomplete/aim_eligibility_service_factory.h"
 #include "chrome/browser/contextual_search/contextual_search_web_contents_helper.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_cookie_synchronizer.h"
@@ -592,13 +591,12 @@ INSTANTIATE_TEST_SUITE_P(
       return info.param.ToString();
     });
 
-// TODO(crbug.com/499019938): Fix and reenable.
-#if BUILDFLAG(IS_WIN)
-#define MAYBE_Screenshots DISABLED_Screenshots
-#else
-#define MAYBE_Screenshots Screenshots
-#endif
-IN_PROC_BROWSER_TEST_P(ContextualTasksAppPixelTest, MAYBE_Screenshots) {
+// This tests the following CUJ:
+//  (1) User opens the Contextual Tasks WebUI in a narrow browser window.
+//  (2) The app renders with side panel layout styling, optionally in its ghost
+//      loader state.
+//  (3) The rendered app matches the approved light or dark mode screenshot.
+IN_PROC_BROWSER_TEST_P(ContextualTasksAppPixelTest, Screenshots) {
   DEFINE_LOCAL_ELEMENT_IDENTIFIER_VALUE(kActiveTab);
   const DeepQuery kApp = {"contextual-tasks-app"};
   const DeepQuery kAiPageWebView = {"contextual-tasks-app", "webview"};
@@ -606,6 +604,18 @@ IN_PROC_BROWSER_TEST_P(ContextualTasksAppPixelTest, MAYBE_Screenshots) {
       "contextual-tasks-app", "contextual-tasks-composebox", "#composebox",
       "cr-composebox-input", "textarea"};
   const DeepQuery kGhostLoader = {"contextual-tasks-app", "ghost-loader"};
+
+  // The app resets its zero state and hides the ghost loader when the
+  // <webview> finishes its initial navigation, so wait for that before
+  // setting the state under test.
+  DEFINE_LOCAL_CUSTOM_ELEMENT_EVENT_TYPE(kThreadFrameLoadedEvent);
+  StateChange thread_frame_loaded;
+  thread_frame_loaded.type = StateChange::Type::kExistsAndConditionTrue;
+  thread_frame_loaded.where = kApp;
+  thread_frame_loaded.test_function =
+      "(el) => el.getHasFinishedTopLevelNavigationForTesting() && "
+      "!el.getIsFrameLoadingForTesting()";
+  thread_frame_loaded.event = kThreadFrameLoadedEvent;
 
   RunTestSequence(
       SetupWebUIEnvironment(kActiveTab,
@@ -616,22 +626,47 @@ IN_PROC_BROWSER_TEST_P(ContextualTasksAppPixelTest, MAYBE_Screenshots) {
             {360, 600});
       }),
       WaitForWebContentsPainted(kActiveTab),
-      ExecuteJsAt(
+      WaitForStateChange(kActiveTab, thread_frame_loaded),
+      // Detach the <webview> load listeners so later load events cannot reset
+      // the state under test.
+      CheckJsResultAt(
           kActiveTab, kApp,
-          base::StringPrintf("(el) => { "
+          base::StringPrintf("async (el) => { "
+                             "  el.removeThreadFrameListenersForTesting(); "
                              "  el.isZeroState_ = %s; "
                              "  el.isAiPage_ = %s; "
                              "  el.isGhostLoaderVisible_ = %s; "
                              "  el.requestUpdate(); "
+                             "  await el.updateComplete; "
+                             "  return true; "
                              "}",
                              GetParam().is_zero_state ? "true" : "false",
                              GetParam().is_ai_page ? "true" : "false",
                              GetParam().is_ghost_loader ? "true" : "false")),
       WaitForWebContentsPainted(kActiveTab),
+      // The composebox glow is a one-shot animation that plays on load. With
+      // CSS animations disabled it stays at full opacity, so clear it to
+      // capture the composebox at rest. Then hide the composebox for two frames
+      // to force a full repaint, which keeps the antialiasing of its outline
+      // consistent between runs.
+      CheckJsResultAt(kActiveTab, kApp, R"(async (el) => {
+        const composebox = el.$.composebox;
+        composebox.$.composebox.animationState = '';
+        await composebox.$.composebox.updateComplete;
+        composebox.style.display = 'none';
+        await new Promise(resolve => requestAnimationFrame(
+            () => requestAnimationFrame(resolve)));
+        composebox.style.display = '';
+        return true;
+      })"),
       // Give the webview a green border to make it obvious where its bounds
-      // are.
+      // are. Skip painting its contents, since the blank guest page applies its
+      // transparent background asynchronously.
       ExecuteJsAt(kActiveTab, kAiPageWebView,
-                  "(el) => { el.style.border = '1px solid green'; }"),
+                  "(el) => { "
+                  "  el.style.border = '1px solid green'; "
+                  "  el.style.contentVisibility = 'hidden'; "
+                  "}"),
       // Disable the blinking caret to reduce flakiness.
       HideCaret(kActiveTab, kComposeBoxInput),
       // Modify ghost loader animation to avoid flakiness.
@@ -639,10 +674,16 @@ IN_PROC_BROWSER_TEST_P(ContextualTasksAppPixelTest, MAYBE_Screenshots) {
           kActiveTab, kGhostLoader,
           "(el) => { el.style.setProperty('--animation-delay', '120s'); }"),
       WaitForWebContentsPainted(kActiveTab),
+      // `WaitForWebContentsPainted()` returns immediately once the page has
+      // painted, so wait for two animation frames to make sure the renderer
+      // has submitted a frame with the style changes above.
+      CheckJsResult(kActiveTab,
+                    "() => new Promise(resolve => requestAnimationFrame("
+                    "    () => requestAnimationFrame(() => resolve(true))))"),
       SetOnIncompatibleAction(OnIncompatibleAction::kIgnoreAndContinue,
                               "Screenshots not captured on this platform."),
       ScreenshotWebUi(kActiveTab, kApp, "ContextualTasksApp",
-                      /*baseline_cl=*/"7620222"));
+                      /*baseline_cl=*/"9054320"));
 }
 
 enum class TitleType { kNone, kShort, kLong };
