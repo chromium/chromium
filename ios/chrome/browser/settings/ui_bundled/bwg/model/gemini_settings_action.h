@@ -40,14 +40,6 @@ typedef void (^GeminiSettingsActionHandler)(
                      handler:(GeminiSettingsActionHandler)handler
     NS_DESIGNATED_INITIALIZER;
 
-// Convenience initializer for callers not yet migrated to the 4-argument
-// initializer (temporary cross-repo shim for `ios_internal`).
-// TODO(crbug.com/599749698): Remove once `ios_internal` migrates to the
-// 4-argument designated initializer.
-- (instancetype)initWithType:(GeminiSettingsActionType)type
-                         URL:(NSURL*)URL
-              viewController:(UIViewController*)viewController;
-
 - (instancetype)init NS_UNAVAILABLE;
 
 @end

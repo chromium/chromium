@@ -20,7 +20,8 @@ TEST_F(GeminiSettingsActionTest, CheckValidURLConfigurationIsValid) {
   GeminiSettingsAction* action =
       [[GeminiSettingsAction alloc] initWithType:GeminiSettingsActionTypeURL
                                              URL:test_url
-                                  viewController:nil];
+                                  viewController:nil
+                                         handler:nil];
 
   EXPECT_NE(nil, action);
 }
@@ -32,7 +33,8 @@ TEST_F(GeminiSettingsActionTest, CheckValidViewControllerConfigurationIsValid) {
   GeminiSettingsAction* action = [[GeminiSettingsAction alloc]
         initWithType:GeminiSettingsActionTypeViewController
                  URL:nil
-      viewController:view_controller];
+      viewController:view_controller
+             handler:nil];
   EXPECT_NE(nil, action);
 }
 
@@ -41,7 +43,8 @@ TEST_F(GeminiSettingsActionTest, CheckValidUnknownConfigurationIsValid) {
   GeminiSettingsAction* action =
       [[GeminiSettingsAction alloc] initWithType:GeminiSettingsActionTypeUnknown
                                              URL:nil
-                                  viewController:nil];
+                                  viewController:nil
+                                         handler:nil];
   EXPECT_NE(nil, action);
 }
 
@@ -52,7 +55,8 @@ TEST_F(GeminiSettingsActionTest,
   GeminiSettingsAction* action = [[GeminiSettingsAction alloc]
         initWithType:GeminiSettingsActionTypeViewController
                  URL:nil
-      viewController:nil];
+      viewController:nil
+             handler:nil];
   EXPECT_EQ(nil, action);
 }
 
@@ -66,7 +70,8 @@ TEST_F(GeminiSettingsActionTest,
   GeminiSettingsAction* action = [[GeminiSettingsAction alloc]
         initWithType:GeminiSettingsActionTypeViewController
                  URL:test_url
-      viewController:view_controller];
+      viewController:view_controller
+             handler:nil];
   EXPECT_EQ(nil, action);
 }
 
@@ -75,7 +80,8 @@ TEST_F(GeminiSettingsActionTest, CheckInvalidURLConfigurationMissingURL) {
   GeminiSettingsAction* action =
       [[GeminiSettingsAction alloc] initWithType:GeminiSettingsActionTypeURL
                                              URL:nil
-                                  viewController:nil];
+                                  viewController:nil
+                                         handler:nil];
   EXPECT_EQ(nil, action);
 }
 
@@ -89,7 +95,8 @@ TEST_F(GeminiSettingsActionTest,
   GeminiSettingsAction* action =
       [[GeminiSettingsAction alloc] initWithType:GeminiSettingsActionTypeURL
                                              URL:test_url
-                                  viewController:view_controller];
+                                  viewController:view_controller
+                                         handler:nil];
   EXPECT_EQ(nil, action);
 }
 

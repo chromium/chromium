@@ -42,13 +42,4 @@
   return self;
 }
 
-- (instancetype)initWithType:(GeminiSettingsActionType)type
-                         URL:(NSURL*)URL
-              viewController:(UIViewController*)viewController {
-  return [self initWithType:type
-                        URL:URL
-             viewController:viewController
-                    handler:nil];
-}
-
 @end
