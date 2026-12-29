@@ -7,6 +7,7 @@
 #include <utility>
 
 #include "base/base64.h"
+#include "base/check.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
 #include "base/task/bind_post_task.h"
@@ -112,11 +113,14 @@ std::optional<uint32_t> DemuxerStreamAdapter::SignalFlush(bool flushing) {
 
   // Cancels in flight data in browser process.
   pending_flush_ = flushing;
+  // Invalidate any ongoing read request on both flush start and flush end so
+  // `is_processing_read_request()` accurately reflects active reading state.
+  read_until_callback_handle_ = RpcMessenger::kInvalidHandle;
   if (flushing) {
+    if (pending_frame_) {
+      pending_frame_cancelled_ = true;
+    }
     stream_sender_->CancelInFlightData();
-  } else {
-    // Sets callback handle invalid to abort ongoing read request.
-    read_until_callback_handle_ = RpcMessenger::kInvalidHandle;
   }
   return last_count_;
 }
@@ -268,8 +272,8 @@ void DemuxerStreamAdapter::EnableBitstreamConverter() {
 
 void DemuxerStreamAdapter::RequestBuffer() {
   DCHECK(media_task_runner_->RunsTasksInCurrentSequence());
-  if (!is_processing_read_request() || pending_flush_) {
-    DEMUXER_VLOG(2) << "Skip actions since it's not in the reading state";
+  if (!is_processing_read_request() || pending_flush_ || pending_frame_) {
+    DEMUXER_VLOG(2) << "Skip actions since it's not ready to read";
     return;
   }
   demuxer_stream_->Read(
@@ -320,7 +324,11 @@ void DemuxerStreamAdapter::OnNewBuffer(DemuxerStream::Status status,
       return;
     case DemuxerStream::kOk: {
       media_status_ = status;
-      DCHECK(!pending_frame_);
+      CHECK(!pending_frame_);
+      CHECK(!was_pending_frame_written_);
+      CHECK(!was_pending_frame_read_);
+      CHECK(!was_pending_frame_enqueued_);
+      CHECK(!pending_frame_cancelled_);
       if (!data_pipe_writer_.IsPipeValid())
         return;  // Do not start sending (due to previous fatal error).
       pending_frame_ = std::move(input);
@@ -365,8 +373,9 @@ void DemuxerStreamAdapter::OnFrameWritten(bool success) {
   TryCompleteFrameWrite();
 }
 
-void DemuxerStreamAdapter::OnWrittenFrameRead() {
+void DemuxerStreamAdapter::OnWrittenFrameRead(bool enqueued) {
   was_pending_frame_read_ = true;
+  was_pending_frame_enqueued_ = enqueued;
   TryCompleteFrameWrite();
 }
 
@@ -375,26 +384,44 @@ void DemuxerStreamAdapter::TryCompleteFrameWrite() {
     return;
   }
 
-  // Resets frame buffer variables.
+  CHECK(pending_frame_);
   const bool pending_frame_is_eos = pending_frame_->end_of_stream();
-  if (!pending_frame_is_eos) {
+  const bool pending_frame_enqueued = was_pending_frame_enqueued_;
+  const bool pending_frame_cancelled = pending_frame_cancelled_;
+
+  if (!pending_frame_is_eos && !pending_frame_cancelled) {
     bytes_written_to_pipe_ += pending_frame_->size();
   }
-
-  ++last_count_;
+  if (pending_frame_enqueued) {
+    ++last_count_;
+  }
   ResetPendingFrame();
 
+  if (pending_frame_cancelled) {
+    if (!pending_flush_ && is_processing_read_request()) {
+      if (last_count_ >= read_until_count_) {
+        SendReadAck();
+      } else {
+        media_task_runner_->PostTask(
+            FROM_HERE,
+            base::BindOnce(&DemuxerStreamAdapter::RequestBuffer,
+                           request_buffer_weak_factory_.GetWeakPtr()));
+      }
+    }
+    return;
+  }
+
   // Checks if it needs to send RPC_DS_READUNTIL_CALLBACK RPC message.
-  if (read_until_count_ == last_count_ || pending_frame_is_eos) {
+  if (last_count_ >= read_until_count_ || pending_frame_is_eos) {
     SendReadAck();
     return;
   }
 
-  // Contiune to read decoder buffer until reaching |read_until_count_| or
+  // Continue to read decoder buffer until reaching |read_until_count_| or
   // end of stream.
   media_task_runner_->PostTask(
       FROM_HERE, base::BindOnce(&DemuxerStreamAdapter::RequestBuffer,
-                                weak_factory_.GetWeakPtr()));
+                                request_buffer_weak_factory_.GetWeakPtr()));
 }
 
 void DemuxerStreamAdapter::SendReadAck() {
@@ -455,6 +482,8 @@ void DemuxerStreamAdapter::ResetPendingFrame() {
   pending_frame_.reset();
   was_pending_frame_read_ = false;
   was_pending_frame_written_ = false;
+  was_pending_frame_enqueued_ = false;
+  pending_frame_cancelled_ = false;
 }
 
 void DemuxerStreamAdapter::OnFatalError(StopTrigger stop_trigger) {

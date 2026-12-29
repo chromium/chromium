@@ -199,6 +199,7 @@ void RemotingSender::SendFrame(media::mojom::DecoderBufferPtr buffer,
     return;
   }
 
+  discard_in_flight_frame_ = false;
   read_complete_cb_ = std::move(callback);
   decoder_buffer_reader_->ProvideBuffer(std::move(buffer));
 }
@@ -207,7 +208,11 @@ void RemotingSender::CancelInFlightData() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
 
   flow_restart_pending_ = true;
-  ClearCurrentFrame();
+  if (next_frame_) {
+    ClearCurrentFrame(/*enqueued=*/false);
+  } else if (read_complete_cb_) {
+    discard_in_flight_frame_ = true;
+  }
 }
 
 int RemotingSender::GetNumberOfFramesInEncoder() const {
@@ -241,7 +246,7 @@ void RemotingSender::TrySendFrame() {
       frame_factory_->CreateEncodedFrame(*next_frame_, next_frame_id_);
   if (!remoting_frame) {
     DLOG(WARNING) << "Invalid buffer received";
-    ClearCurrentFrame();
+    ClearCurrentFrame(/*enqueued=*/false);
     return;
   }
 
@@ -267,7 +272,7 @@ void RemotingSender::TrySendFrame() {
     next_frame_id_++;
     consecutive_enqueue_frame_failure_count_ = 0;
 
-    ClearCurrentFrame();
+    ClearCurrentFrame(/*enqueued=*/true);
     return;
   } else {
     DLOG(WARNING) << "Dropped a frame for reason code="
@@ -284,11 +289,11 @@ void RemotingSender::TrySendFrame() {
   // DemuxerStream::Read() function, rather than trying to "guess" here.
   if (++consecutive_enqueue_frame_failure_count_ > kMaxEnqueueFrameFailures) {
     DLOG(WARNING) << "Dropped frame due to repeated EnqueueFrame() failures.";
-    ClearCurrentFrame();
+    ClearCurrentFrame(/*enqueued=*/false);
   } else if (reason ==
              media::cast::CastStreamingFrameDropReason::kPayloadTooLarge) {
     DLOG(WARNING) << "Dropped frame with invalid formatting.";
-    ClearCurrentFrame();
+    ClearCurrentFrame(/*enqueued=*/false);
   } else {
     DVLOG(1) << "Failed to send frame " << next_frame_id_ << ". Retrying...";
   }
@@ -308,6 +313,14 @@ void RemotingSender::OnFrameRead(scoped_refptr<media::DecoderBuffer> buffer) {
   DCHECK(read_complete_cb_);
   DCHECK(decoder_buffer_reader_);
 
+  if (discard_in_flight_frame_) {
+    discard_in_flight_frame_ = false;
+    DCHECK(!decoder_buffer_reader_->is_read_pending());
+    decoder_buffer_reader_->ReadBufferAsync();
+    std::move(read_complete_cb_).Run(/*enqueued=*/false);
+    return;
+  }
+
   next_frame_ = std::move(buffer);
 
   // Legacy receivers expect the first frame to be a keyframe.
@@ -322,12 +335,14 @@ void RemotingSender::OnRemotingDataStreamError() {
   // NOTE: This method must be idemptotent as it may be called more than once.
   decoder_buffer_reader_.reset();
   stream_sender_.reset();
+  discard_in_flight_frame_ = false;
+  read_complete_cb_.Reset();
   if (!error_callback_.is_null()) {
     std::move(error_callback_).Run();
   }
 }
 
-void RemotingSender::ClearCurrentFrame() {
+void RemotingSender::ClearCurrentFrame(bool enqueued) {
   if (!next_frame_) {
     return;
   }
@@ -336,7 +351,7 @@ void RemotingSender::ClearCurrentFrame() {
   DCHECK(!decoder_buffer_reader_->is_read_pending());
   next_frame_.reset();
   decoder_buffer_reader_->ReadBufferAsync();
-  std::move(read_complete_cb_).Run();
+  std::move(read_complete_cb_).Run(enqueued);
 }
 
 }  // namespace mirroring

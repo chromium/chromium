@@ -71,7 +71,8 @@ class RedirectionRemotingSenderTest : public ::testing::Test {
   // Hands `buffer` to the sender the way the renderer does, without waiting for
   // the sender to consume it.
   void SendFrameAsync(const scoped_refptr<media::DecoderBuffer>& buffer,
-                      base::OnceClosure frame_consumed) {
+                      media::mojom::RemotingDataStreamSender::SendFrameCallback
+                          frame_consumed) {
     if (!buffer->end_of_stream()) {
       data_pipe_writer_->Write(
           base::span(*buffer),
@@ -85,9 +86,10 @@ class RedirectionRemotingSenderTest : public ::testing::Test {
   // Hands `buffer` to the sender the way the renderer does, and returns once
   // the sender has consumed it.
   void SendFrame(const scoped_refptr<media::DecoderBuffer>& buffer) {
-    base::test::TestFuture<void> frame_consumed;
+    base::test::TestFuture<bool> frame_consumed;
     SendFrameAsync(buffer, frame_consumed.GetCallback());
     ASSERT_TRUE(frame_consumed.Wait());
+    EXPECT_TRUE(frame_consumed.Get());
   }
 
   base::test::SingleThreadTaskEnvironment task_environment_;
@@ -140,7 +142,7 @@ TEST_F(RedirectionRemotingSenderTest,
   // The sink names its stream ids over RPC, so the renderer can issue
   // SendFrame() before there is anywhere to put the frames. The frame is held
   // until SetStream() requests the first read.
-  base::test::TestFuture<void> first_consumed;
+  base::test::TestFuture<bool> first_consumed;
   SendFrameAsync(
       MakeFrame({.data = "first", .timestamp_us = 1, .is_key_frame = true}),
       first_consumed.GetCallback());
@@ -150,6 +152,7 @@ TEST_F(RedirectionRemotingSenderTest,
 
   sender_->SetStream(stream_.Get());
   ASSERT_TRUE(first_consumed.Wait());
+  EXPECT_TRUE(first_consumed.Get());
 
   SendFrame(
       MakeFrame({.data = "second", .timestamp_us = 2, .is_key_frame = false}));
@@ -161,7 +164,7 @@ TEST_F(RedirectionRemotingSenderTest,
 
 TEST_F(RedirectionRemotingSenderTest,
        CancelDiscardsFrameSentBeforeTheStreamExists) {
-  base::test::TestFuture<void> frame_consumed;
+  base::test::TestFuture<bool> frame_consumed;
   SendFrameAsync(
       MakeFrame({.data = "stale", .timestamp_us = 1, .is_key_frame = true}),
       frame_consumed.GetCallback());
@@ -171,6 +174,7 @@ TEST_F(RedirectionRemotingSenderTest,
 
   sender_->SetStream(stream_.Get());
   ASSERT_TRUE(frame_consumed.Wait());
+  EXPECT_FALSE(frame_consumed.Get());
   EXPECT_TRUE(stream_->frames().empty());
 
   SendFrame(
@@ -183,7 +187,7 @@ TEST_F(RedirectionRemotingSenderTest, CancelDiscardsFrameDuringPipeRead) {
   sender_->SetStream(stream_.Get());
   const auto stale_frame =
       MakeFrame({.data = "stale", .timestamp_us = 1, .is_key_frame = true});
-  base::test::TestFuture<void> frame_consumed;
+  base::test::TestFuture<bool> frame_consumed;
   stream_sender_->SendFrame(media::mojom::DecoderBuffer::From(*stale_frame),
                             frame_consumed.GetCallback());
   stream_sender_->CancelInFlightData();
@@ -194,6 +198,7 @@ TEST_F(RedirectionRemotingSenderTest, CancelDiscardsFrameDuringPipeRead) {
       base::span(*stale_frame),
       base::BindOnce([](bool success) { EXPECT_TRUE(success); }));
   ASSERT_TRUE(frame_consumed.Wait());
+  EXPECT_FALSE(frame_consumed.Get());
   EXPECT_TRUE(stream_->frames().empty());
 
   SendFrame(
@@ -226,7 +231,7 @@ TEST_F(RedirectionRemotingSenderTest, FramesCanResumeAfterEndOfStream) {
 }
 
 TEST_F(RedirectionRemotingSenderTest, EndOfStreamSentBeforeTheStreamExists) {
-  base::test::TestFuture<void> frame_consumed;
+  base::test::TestFuture<bool> frame_consumed;
   SendFrameAsync(media::DecoderBuffer::CreateEOSBuffer(),
                  frame_consumed.GetCallback());
   stream_sender_.FlushForTesting();
@@ -234,12 +239,13 @@ TEST_F(RedirectionRemotingSenderTest, EndOfStreamSentBeforeTheStreamExists) {
 
   sender_->SetStream(stream_.Get());
   ASSERT_TRUE(frame_consumed.Wait());
+  EXPECT_TRUE(frame_consumed.Get());
 
   EXPECT_EQ(stream_->end_of_stream_count(), 1);
 }
 
 TEST_F(RedirectionRemotingSenderTest, CanceledEndOfStreamIsDiscarded) {
-  base::test::TestFuture<void> end_of_stream_consumed;
+  base::test::TestFuture<bool> end_of_stream_consumed;
   SendFrameAsync(media::DecoderBuffer::CreateEOSBuffer(),
                  end_of_stream_consumed.GetCallback());
   stream_sender_->CancelInFlightData();
@@ -247,6 +253,7 @@ TEST_F(RedirectionRemotingSenderTest, CanceledEndOfStreamIsDiscarded) {
 
   sender_->SetStream(stream_.Get());
   ASSERT_TRUE(end_of_stream_consumed.Wait());
+  EXPECT_FALSE(end_of_stream_consumed.Get());
   EXPECT_EQ(stream_->end_of_stream_count(), 0);
 
   SendFrame(
@@ -274,7 +281,7 @@ TEST_F(RedirectionRemotingSenderTest, AppendBufferFailureIsReportedAsAnError) {
   sender_->SetStream(stream_.Get());
   stream_->set_result(E_FAIL);
 
-  base::test::TestFuture<void> frame_consumed;
+  base::test::TestFuture<bool> frame_consumed;
   SendFrameAsync(
       MakeFrame({.data = "frame", .timestamp_us = 1, .is_key_frame = true}),
       frame_consumed.GetCallback());
@@ -289,7 +296,7 @@ TEST_F(RedirectionRemotingSenderTest, EndOfStreamFailureIsReportedAsAnError) {
   sender_->SetStream(stream_.Get());
   stream_->set_result(E_FAIL);
 
-  base::test::TestFuture<void> frame_consumed;
+  base::test::TestFuture<bool> frame_consumed;
   SendFrameAsync(media::DecoderBuffer::CreateEOSBuffer(),
                  frame_consumed.GetCallback());
 

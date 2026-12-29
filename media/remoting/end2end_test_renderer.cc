@@ -84,7 +84,7 @@ class TestStreamSender final : public mojom::RemotingDataStreamSender {
     DCHECK(read_complete_cb_);
     DCHECK(buffer);
 
-    std::move(read_complete_cb_).Run();
+    std::move(read_complete_cb_).Run(/*enqueued=*/true);
 
     if (send_frame_to_sink_cb_) {
       send_frame_to_sink_cb_.Run(frame_count_++, std::move(buffer), type_);

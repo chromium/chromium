@@ -7,6 +7,7 @@
 #include <stdint.h>
 
 #include <memory>
+#include <vector>
 
 #include "base/compiler_specific.h"
 #include "base/run_loop.h"
@@ -98,6 +99,27 @@ TEST(MojoDataPipeReadWriteTest, DiscardDataInPipe) {
   MojoDataPipeReadWrite pipe_read_write_(10);
   pipe_read_write_.WriteAndRead(base::as_byte_span(kData1), true);
   pipe_read_write_.WriteAndRead(base::as_byte_span(kData2));
+}
+
+TEST(MojoDataPipeReadWriteTest, CloseCancelsPendingWrite) {
+  base::test::SingleThreadTaskEnvironment task_environment;
+  MojoDataPipeReadWrite pipe_read_write(10);
+  auto buf = std::make_unique<std::vector<uint8_t>>(64, 0xAB);
+  base::MockCallback<MojoDataPipeWriter::DoneCB> mock_write_cb;
+  EXPECT_CALL(mock_write_cb, Run(testing::_)).Times(0);
+
+  pipe_read_write.writer_->Write(*buf, mock_write_cb.Get());
+  pipe_read_write.writer_->Close();
+  EXPECT_FALSE(pipe_read_write.writer_->IsPipeValid());
+
+  // Free the backing buffer before draining the data pipe; Close() must have
+  // cancelled the pipe watcher and cleared the pending span.
+  buf.reset();
+
+  base::MockCallback<MojoDataPipeReader::DoneCB> mock_read_cb;
+  EXPECT_CALL(mock_read_cb, Run(true)).Times(1);
+  pipe_read_write.reader_->Read(nullptr, 10, mock_read_cb.Get());
+  base::RunLoop().RunUntilIdle();
 }
 
 }  // namespace media
