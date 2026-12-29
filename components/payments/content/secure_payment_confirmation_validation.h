@@ -5,11 +5,13 @@
 #ifndef COMPONENTS_PAYMENTS_CONTENT_SECURE_PAYMENT_CONFIRMATION_VALIDATION_H_
 #define COMPONENTS_PAYMENTS_CONTENT_SECURE_PAYMENT_CONFIRMATION_VALIDATION_H_
 
-#include <optional>
 #include <string>
 
-#include "base/i18n/language_tag.h"
 #include "third_party/blink/public/mojom/payments/payment_request.mojom.h"
+
+namespace base::i18n {
+class LanguageTag;
+}  // namespace base::i18n
 
 namespace url {
 class Origin;
@@ -53,19 +55,22 @@ std::string SecurePaymentConfirmationRequestValidationErrorToString(
     SecurePaymentConfirmationRequestValidationError error);
 
 // Validates the renderer-supplied `request` for a secure payment confirmation.
+// `application_locale` may be null if the application locale could not be
+// parsed, in which case any non-empty `request->locales` fails to match.
 // Returns SecurePaymentConfirmationRequestValidationError::kOk if valid, or the
 // specific validation error.
 SecurePaymentConfirmationRequestValidationError
 IsValidSecurePaymentConfirmationRequest(
     const mojom::SecurePaymentConfirmationRequestPtr& request,
     const url::Origin& initiator_origin,
-    const std::optional<base::i18n::LanguageTag>& application_locale);
+    const base::i18n::LanguageTag* application_locale);
 
 // Records the PaymentRequest.SecurePaymentConfirmation.LocaleOutcome histogram
-// based on the request locales and application locale.
+// based on the request locales and application locale. `application_locale`
+// may be null if the application locale could not be parsed.
 void RecordSpcLocaleOutcome(
     const mojom::SecurePaymentConfirmationRequestPtr& request,
-    const std::optional<base::i18n::LanguageTag>& application_locale);
+    const base::i18n::LanguageTag* application_locale);
 
 }  // namespace payments
 

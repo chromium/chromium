@@ -129,11 +129,11 @@ ValidateSecurePaymentConfirmationRequest(
   }
 
   RecordSpcLocaleOutcome(method_data_entry->secure_payment_confirmation,
-                         application_locale);
+                         &application_locale);
 
   return IsValidSecurePaymentConfirmationRequest(
       method_data_entry->secure_payment_confirmation, initiator_origin,
-      application_locale);
+      &application_locale);
 }
 
 constexpr char kTimeToCheckoutInitToCompleteSuccessfullyHistogramName[] =

@@ -58,7 +58,7 @@ bool IsValidDomain(const std::string& rp_id) {
 // - At least one of the request tag or app tag does not include a region and
 // base::i18n:LanguageTagMatcher::Match returns true.
 bool MatchLanguageTags(const std::vector<std::string>& request_tags,
-                       const std::optional<base::i18n::LanguageTag>& app_tag) {
+                       const base::i18n::LanguageTag* app_tag) {
   if (request_tags.empty()) {
     return true;
   }
@@ -72,7 +72,7 @@ bool MatchLanguageTags(const std::vector<std::string>& request_tags,
 
   for (const std::string& tag_str : request_tags) {
     std::optional<base::i18n::LanguageTag> parsed_request_tag =
-        base::i18n::LanguageTagConverter::GetInstance().FromString(tag_str);
+        base::i18n::GetLanguageTagFromString(tag_str);
     if (!parsed_request_tag) {
       continue;
     }
@@ -97,7 +97,7 @@ bool MatchLanguageTags(const std::vector<std::string>& request_tags,
 // application locale.
 SecurePaymentConfirmationLocaleOutcome GetSpcLocaleOutcome(
     const mojom::SecurePaymentConfirmationRequestPtr& request,
-    const std::optional<base::i18n::LanguageTag>& application_locale) {
+    const base::i18n::LanguageTag* application_locale) {
   if (request->locales.empty()) {
     return SecurePaymentConfirmationLocaleOutcome::kLocaleNotProvided;
   }
@@ -179,7 +179,7 @@ SecurePaymentConfirmationRequestValidationError
 IsValidSecurePaymentConfirmationRequest(
     const mojom::SecurePaymentConfirmationRequestPtr& request,
     const url::Origin& initiator_origin,
-    const std::optional<base::i18n::LanguageTag>& application_locale) {
+    const base::i18n::LanguageTag* application_locale) {
   CHECK(request);
 
   if (request->credential_ids.empty()) {
@@ -302,7 +302,7 @@ IsValidSecurePaymentConfirmationRequest(
 
 void RecordSpcLocaleOutcome(
     const mojom::SecurePaymentConfirmationRequestPtr& request,
-    const std::optional<base::i18n::LanguageTag>& application_locale) {
+    const base::i18n::LanguageTag* application_locale) {
   base::UmaHistogramEnumeration(
       "PaymentRequest.SecurePaymentConfirmation.LocaleOutcome",
       GetSpcLocaleOutcome(request, application_locale));
