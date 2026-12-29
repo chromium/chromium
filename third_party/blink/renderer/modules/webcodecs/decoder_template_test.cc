@@ -15,11 +15,13 @@
 #include "third_party/blink/renderer/bindings/modules/v8/v8_video_decoder_config.h"
 #include "third_party/blink/renderer/bindings/modules/v8/v8_video_decoder_init.h"
 #include "third_party/blink/renderer/core/dom/dom_exception.h"
+#include "third_party/blink/renderer/core/frame/local_dom_window.h"
 #include "third_party/blink/renderer/core/testing/mock_function_scope.h"
 #include "third_party/blink/renderer/modules/webcodecs/audio_decoder.h"
 #include "third_party/blink/renderer/modules/webcodecs/codec_pressure_manager.h"
 #include "third_party/blink/renderer/modules/webcodecs/codec_pressure_manager_provider.h"
 #include "third_party/blink/renderer/modules/webcodecs/video_decoder.h"
+#include "third_party/blink/renderer/platform/heap/thread_state.h"
 #include "third_party/blink/renderer/platform/testing/task_environment.h"
 #include "third_party/blink/renderer/platform/testing/testing_platform_support.h"
 #include "third_party/blink/renderer/platform/testing/unit_test_helpers.h"
@@ -137,6 +139,26 @@ TYPED_TEST(DecoderTemplateTest, BasicConstruction) {
       v8_scope.GetExceptionState());
   ASSERT_TRUE(decoder);
   EXPECT_FALSE(v8_scope.GetExceptionState().HadException());
+}
+
+TYPED_TEST(DecoderTemplateTest, ContextDestroyedBeforeCreation) {
+  {
+    V8TestingScope v8_scope;
+    auto& es = v8_scope.GetExceptionState();
+    auto* script_state = v8_scope.GetScriptState();
+
+    MockFunctionScope mock_function(script_state);
+    auto* init = this->CreateInit(script_state, mock_function.ExpectNoCall(),
+                                  mock_function.ExpectNoCall());
+
+    v8_scope.GetWindow().FrameDestroyed();
+
+    auto* decoder = TypeParam::Create(script_state, init, es);
+    EXPECT_EQ(nullptr, decoder);
+    EXPECT_TRUE(es.HadException());
+    EXPECT_EQ(DOMExceptionCode::kOperationError, es.CodeAs<DOMExceptionCode>());
+  }
+  ThreadState::Current()->CollectAllGarbageForTesting();
 }
 
 TYPED_TEST(DecoderTemplateTest, ResetDuringFlush) {

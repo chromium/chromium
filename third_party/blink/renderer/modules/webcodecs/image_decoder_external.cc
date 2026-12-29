@@ -20,6 +20,7 @@
 #include "third_party/blink/renderer/core/dom/dom_exception.h"
 #include "third_party/blink/renderer/core/fetch/readable_stream_bytes_consumer.h"
 #include "third_party/blink/renderer/modules/webcodecs/array_buffer_util.h"
+#include "third_party/blink/renderer/modules/webcodecs/codec_state_helper.h"
 #include "third_party/blink/renderer/modules/webcodecs/image_track.h"
 #include "third_party/blink/renderer/modules/webcodecs/image_track_list.h"
 #include "third_party/blink/renderer/modules/webcodecs/video_frame.h"
@@ -102,6 +103,9 @@ ImageDecoderExternal* ImageDecoderExternal::Create(
     ScriptState* script_state,
     const ImageDecoderInit* init,
     ExceptionState& exception_state) {
+  if (ThrowIfContextInvalid(script_state, exception_state)) {
+    return nullptr;
+  }
   auto* result = MakeGarbageCollected<ImageDecoderExternal>(script_state, init,
                                                             exception_state);
   return exception_state.HadException() ? nullptr : result;
@@ -152,11 +156,7 @@ ImageDecoderExternal::ImageDecoderExternal(ScriptState* script_state,
       completed_property_(
           MakeGarbageCollected<CompletedProperty>(GetExecutionContext())) {
   // ImageDecoder requires an active context to operate correctly.
-  if (GetExecutionContext()->IsContextDestroyed()) {
-    exception_state.ThrowDOMException(DOMExceptionCode::kOperationError,
-                                      "Invalid context.");
-    return;
-  }
+  CHECK(!GetExecutionContext()->IsContextDestroyed());
 
   // Do not report unhandled rejections of the completed promise.
   completed_property_->MarkAsHandled();

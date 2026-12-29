@@ -742,6 +742,9 @@ String VideoEncoderTraits::ParsedConfig::ToString() {
 VideoEncoder* VideoEncoder::Create(ScriptState* script_state,
                                    const VideoEncoderInit* init,
                                    ExceptionState& exception_state) {
+  if (ThrowIfContextInvalid(script_state, exception_state)) {
+    return nullptr;
+  }
   auto* result =
       MakeGarbageCollected<VideoEncoder>(script_state, init, exception_state);
   return exception_state.HadException() ? nullptr : result;
@@ -924,9 +927,7 @@ void VideoEncoder::ContinueConfigureWithGpuFactories(
   DCHECK(active_config_);
   DCHECK_EQ(request->type, Request::Type::kConfigure);
   bool is_platform_encoder = false;
-  if (media_encoder_) {
-    callback_runner_->DeleteSoon(FROM_HERE, std::move(media_encoder_));
-  }
+  DeleteMediaEncoderSoon();
   auto encoder_or_error = CreateMediaVideoEncoder(
       *active_config_, gpu_factories, is_platform_encoder);
   if (!encoder_or_error.has_value()) {

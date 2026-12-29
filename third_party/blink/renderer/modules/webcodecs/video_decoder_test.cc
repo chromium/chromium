@@ -27,12 +27,14 @@
 #include "third_party/blink/renderer/bindings/modules/v8/v8_video_decoder_support.h"
 #include "third_party/blink/renderer/bindings/modules/v8/v8_video_frame.h"
 #include "third_party/blink/renderer/core/dom/dom_exception.h"
+#include "third_party/blink/renderer/core/page/page.h"
 #include "third_party/blink/renderer/core/testing/mock_function_scope.h"
 #include "third_party/blink/renderer/core/typed_arrays/dom_array_buffer.h"
 #include "third_party/blink/renderer/modules/webcodecs/codec_pressure_manager.h"
 #include "third_party/blink/renderer/modules/webcodecs/codec_pressure_manager_provider.h"
 #include "third_party/blink/renderer/modules/webcodecs/encoded_video_chunk.h"
 #include "third_party/blink/renderer/modules/webcodecs/video_frame.h"
+#include "third_party/blink/renderer/platform/scheduler/public/page_scheduler.h"
 #include "third_party/blink/renderer/platform/testing/task_environment.h"
 #include "third_party/blink/renderer/platform/testing/unit_test_helpers.h"
 
@@ -75,6 +77,24 @@ class MockVideoFrameOutputCallbackFunction : public ScriptFunction {
   }
 };
 
+class DestructionTrackingMockVideoDecoder : public media::MockVideoDecoder {
+ public:
+  DestructionTrackingMockVideoDecoder(bool is_platform_decoder,
+                                      base::OnceClosure on_destroyed)
+      : media::MockVideoDecoder(is_platform_decoder,
+                                /*supports_decryption=*/false,
+                                /*decoder_id=*/1),
+        on_destroyed_(std::move(on_destroyed)) {}
+  ~DestructionTrackingMockVideoDecoder() override {
+    if (on_destroyed_) {
+      std::move(on_destroyed_).Run();
+    }
+  }
+
+ private:
+  base::OnceClosure on_destroyed_;
+};
+
 class FakeVideoDecoder : public VideoDecoder {
  public:
   FakeVideoDecoder(ScriptState* script_state,
@@ -103,6 +123,13 @@ class FakeVideoDecoder : public VideoDecoder {
     SetDecoderForTesting(std::make_unique<media::MockVideoDecoder>(
         /*is_platform_decoder=*/false, /*supports_decription=*/false,
         /*decoder_id=*/2));
+  }
+
+  void SetupTrackingHardwareDecoder(base::OnceClosure on_destroyed,
+                                    base::RepeatingClosure quit_closure) {
+    SetDecoderForTesting(std::make_unique<DestructionTrackingMockVideoDecoder>(
+        /*is_platform_decoder=*/true, std::move(on_destroyed)));
+    SetupExpectations(std::move(quit_closure));
   }
 
   media::MockVideoDecoder* mock_decoder() {
@@ -896,6 +923,37 @@ TEST_F(VideoDecoderTest, ResetDuringUnsupportedConfigureFlushSuppressesError) {
   test::RunPendingTasks();
 
   EXPECT_EQ(fake_decoder->state(), V8CodecState::Enum::kUnconfigured);
+}
+
+TEST_F(VideoDecoderTest, CloseWhileFrozenDeletesDecoder) {
+  V8TestingScope v8_scope;
+  auto& es = v8_scope.GetExceptionState();
+  auto* script_state = v8_scope.GetScriptState();
+  MockFunctionScope mock_functions(script_state);
+
+  auto* decoder = CreateFakeDecoder(
+      script_state, CreateVideoDecoderInit(script_state, mock_functions), es);
+  ASSERT_FALSE(es.HadException());
+
+  base::test::TestFuture<void> destroyed;
+  base::test::TestFuture<void> init_done;
+  decoder->SetupTrackingHardwareDecoder(destroyed.GetCallback(),
+                                        init_done.GetRepeatingCallback());
+  decoder->configure(CreateVideoConfig(), es);
+  ASSERT_FALSE(es.HadException());
+  ASSERT_TRUE(init_done.Wait());
+
+  v8_scope.GetPage().GetPageScheduler()->SetPageVisible(false);
+  v8_scope.GetPage().GetPageScheduler()->SetPageFrozen(true);
+  ASSERT_TRUE(v8_scope.GetExecutionContext()->IsContextFrozenOrPaused());
+
+  decoder->close(es);
+  ASSERT_FALSE(es.HadException());
+
+  EXPECT_TRUE(destroyed.Wait());
+
+  v8_scope.GetPage().GetPageScheduler()->SetPageFrozen(false);
+  v8_scope.GetPage().GetPageScheduler()->SetPageVisible(true);
 }
 
 }  // namespace

@@ -17,6 +17,7 @@
 #include "base/metrics/histogram_functions.h"
 #include "base/no_destructor.h"
 #include "base/task/bind_post_task.h"
+#include "base/task/single_thread_task_runner.h"
 #include "base/trace_event/trace_event.h"
 #include "media/base/decoder_status.h"
 #include "media/base/media_util.h"
@@ -47,6 +48,7 @@
 #include "third_party/blink/renderer/platform/bindings/exception_state.h"
 #include "third_party/blink/renderer/platform/bindings/script_state.h"
 #include "third_party/blink/renderer/platform/heap/cross_thread_handle.h"
+#include "third_party/blink/renderer/platform/scheduler/public/thread_scheduler.h"
 #include "third_party/blink/renderer/platform/wtf/cross_thread_functional.h"
 #include "third_party/blink/renderer/platform/wtf/functional.h"
 #include "third_party/perfetto/include/perfetto/tracing/track.h"
@@ -82,7 +84,8 @@ DecoderTemplate<Traits>::DecoderTemplate(ScriptState* script_state,
   DCHECK(init->hasError());
 
   ExecutionContext* context = GetExecutionContext();
-  DCHECK(context);
+  CHECK(context);
+  CHECK(!context->IsContextDestroyed());
 
   main_thread_task_runner_ =
       context->GetTaskRunner(TaskType::kInternalMediaRealTime);
@@ -547,7 +550,8 @@ bool DecoderTemplate<Traits>::DiscardDecoderIfNeeded() {
   }
 
   ReleaseCodecPressure();
-  main_thread_task_runner_->DeleteSoon(FROM_HERE, std::move(decoder_));
+  ThreadScheduler::Current()->CleanupTaskRunner()->DeleteSoon(
+      FROM_HERE, std::move(decoder_));
   return true;
 }
 
@@ -608,7 +612,10 @@ void DecoderTemplate<Traits>::Shutdown(
   // deleting decoder_ when its callback (e.g. OnDecodeDone()) may be below us
   // in the stack.
   should_discard_decoder_ = false;
-  main_thread_task_runner_->DeleteSoon(FROM_HERE, std::move(decoder_));
+  if (decoder_) {
+    ThreadScheduler::Current()->CleanupTaskRunner()->DeleteSoon(
+        FROM_HERE, std::move(decoder_));
+  }
 
   DCHECK(!pending_request_);
 

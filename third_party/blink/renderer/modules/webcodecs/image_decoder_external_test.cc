@@ -14,6 +14,7 @@
 #include "third_party/blink/renderer/bindings/modules/v8/v8_image_decode_result.h"
 #include "third_party/blink/renderer/bindings/modules/v8/v8_image_decoder_init.h"
 #include "third_party/blink/renderer/bindings/modules/v8/v8_image_track.h"
+#include "third_party/blink/renderer/core/frame/local_dom_window.h"
 #include "third_party/blink/renderer/core/imagebitmap/image_bitmap.h"
 #include "third_party/blink/renderer/core/page/page.h"
 #include "third_party/blink/renderer/core/streams/readable_stream.h"
@@ -516,17 +517,30 @@ TEST_F(ImageDecoderTest, DecoderContextDestroyed) {
 }
 
 TEST_F(ImageDecoderTest, DecoderContextDestroyedBeforeCreation) {
-  V8TestingScope v8_scope;
-  constexpr char kImageType[] = "image/gif";
-  EXPECT_TRUE(IsTypeSupported(&v8_scope, kImageType));
+  {
+    V8TestingScope v8_scope;
+    constexpr char kImageType[] = "image/gif";
+    EXPECT_TRUE(IsTypeSupported(&v8_scope, kImageType));
 
-  // Destroying the context prior to construction should fail creation.
-  v8_scope.GetExecutionContext()->NotifyContextDestroyed();
+    auto* script_state = v8_scope.GetScriptState();
+    auto* init = MakeGarbageCollected<ImageDecoderInit>();
+    init->setType(kImageType);
+    init->setData(
+        MakeGarbageCollected<V8ImageBufferSource>(DOMArrayBuffer::Create(
+            base::as_byte_span(ReadFile("images/resources/animated.gif")))));
 
-  auto* decoder =
-      CreateDecoder(&v8_scope, "images/resources/animated.gif", kImageType);
-  ASSERT_FALSE(decoder);
-  ASSERT_TRUE(v8_scope.GetExceptionState().HadException());
+    // Destroying the frame prior to construction should fail creation and not
+    // register on the destroyed ContextLifecycleNotifier.
+    v8_scope.GetWindow().FrameDestroyed();
+
+    auto* decoder = ImageDecoderExternal::Create(script_state, init,
+                                                 v8_scope.GetExceptionState());
+    ASSERT_FALSE(decoder);
+    ASSERT_TRUE(v8_scope.GetExceptionState().HadException());
+    EXPECT_EQ(DOMExceptionCode::kOperationError,
+              v8_scope.GetExceptionState().CodeAs<DOMExceptionCode>());
+  }
+  ThreadState::Current()->CollectAllGarbageForTesting();
 }
 
 TEST_F(ImageDecoderTest, DecoderReadableStream) {

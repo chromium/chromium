@@ -128,6 +128,10 @@ class MODULES_EXPORT EncoderBase
   void QueueHandleError(DOMException* ex);
   void HandleError(DOMException* ex,
                    std::optional<uint32_t> reset_count = std::nullopt);
+  // Defers `media_encoder_` destruction onto the thread's unfreezable
+  // CleanupTaskRunner so closing/resetting/reconfiguring before freeze or
+  // BFCache does not pin it until thaw, and callbacks on the stack stay safe.
+  void DeleteMediaEncoderSoon();
   virtual void EnqueueRequest(Request* request);
   virtual void ProcessRequests();
   virtual bool ReadyToProcessNextRequest();
@@ -199,7 +203,7 @@ class MODULES_EXPORT EncoderBase
   // Used to differentiate Encoders' counters during tracing.
   int trace_counter_id_;
 
-  // A runner for callbacks and deleting objects.
+  // A runner for callbacks and CodecLogger cleanup.
   scoped_refptr<base::SingleThreadTaskRunner> callback_runner_;
 
   SEQUENCE_CHECKER(sequence_checker_);

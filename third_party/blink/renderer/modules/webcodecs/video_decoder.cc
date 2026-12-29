@@ -36,6 +36,7 @@
 #include "third_party/blink/renderer/core/dom/dom_exception.h"
 #include "third_party/blink/renderer/core/typed_arrays/dom_array_buffer.h"
 #include "third_party/blink/renderer/modules/webcodecs/array_buffer_util.h"
+#include "third_party/blink/renderer/modules/webcodecs/codec_state_helper.h"
 #include "third_party/blink/renderer/modules/webcodecs/decrypt_config_util.h"
 #include "third_party/blink/renderer/modules/webcodecs/encoded_video_chunk.h"
 #include "third_party/blink/renderer/modules/webcodecs/gpu_factories_retriever.h"
@@ -278,6 +279,9 @@ const char* VideoDecoderTraits::GetName() {
 VideoDecoder* VideoDecoder::Create(ScriptState* script_state,
                                    const VideoDecoderInit* init,
                                    ExceptionState& exception_state) {
+  if (ThrowIfContextInvalid(script_state, exception_state)) {
+    return nullptr;
+  }
   auto* result =
       MakeGarbageCollected<VideoDecoder>(script_state, init, exception_state);
   return exception_state.HadException() ? nullptr : result;

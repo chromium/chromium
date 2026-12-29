@@ -11,6 +11,12 @@
 
 namespace blink {
 
+class ScriptState;
+
+// Returns true and throws OperationError if `script_state` is invalid or its
+// ExecutionContext is null or already destroyed.
+bool ThrowIfContextInvalid(ScriptState*, ExceptionState&);
+
 // Returns true and sets the exception state if the passed CodecState is
 // kClosed. The exception message is built from the |operation| name.
 bool ThrowIfCodecStateClosed(V8CodecState, String operation, ExceptionState&);

@@ -29,6 +29,7 @@
 #include "third_party/blink/renderer/modules/webcodecs/array_buffer_util.h"
 #include "third_party/blink/renderer/modules/webcodecs/audio_data.h"
 #include "third_party/blink/renderer/modules/webcodecs/audio_decoder_broker.h"
+#include "third_party/blink/renderer/modules/webcodecs/codec_state_helper.h"
 #include "third_party/blink/renderer/modules/webcodecs/decrypt_config_util.h"
 #include "third_party/blink/renderer/modules/webcodecs/encoded_audio_chunk.h"
 #include "third_party/blink/renderer/platform/audio/audio_utilities.h"
@@ -206,6 +207,9 @@ const char* AudioDecoderTraits::GetName() {
 AudioDecoder* AudioDecoder::Create(ScriptState* script_state,
                                    const AudioDecoderInit* init,
                                    ExceptionState& exception_state) {
+  if (ThrowIfContextInvalid(script_state, exception_state)) {
+    return nullptr;
+  }
   auto* result =
       MakeGarbageCollected<AudioDecoder>(script_state, init, exception_state);
   return exception_state.HadException() ? nullptr : result;

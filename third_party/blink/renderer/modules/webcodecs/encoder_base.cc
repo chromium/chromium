@@ -13,6 +13,7 @@
 #include "base/logging.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/no_destructor.h"
+#include "base/task/single_thread_task_runner.h"
 #include "base/trace_event/common/trace_event_common.h"
 #include "base/trace_event/trace_event.h"
 #include "third_party/blink/public/platform/platform.h"
@@ -40,6 +41,7 @@
 #include "third_party/blink/renderer/platform/instrumentation/use_counter.h"
 #include "third_party/blink/renderer/platform/scheduler/public/post_cross_thread_task.h"
 #include "third_party/blink/renderer/platform/scheduler/public/thread.h"
+#include "third_party/blink/renderer/platform/scheduler/public/thread_scheduler.h"
 #include "third_party/blink/renderer/platform/wtf/cross_thread_functional.h"
 #include "third_party/perfetto/include/perfetto/tracing/track.h"
 
@@ -70,6 +72,8 @@ EncoderBase<Traits>::EncoderBase(ScriptState* script_state,
       script_state_(script_state),
       trace_counter_id_(g_sequence_num_for_counters.GetNext()) {
   auto* context = ExecutionContext::From(script_state);
+  CHECK(context);
+  CHECK(!context->IsContextDestroyed());
   callback_runner_ = context->GetTaskRunner(TaskType::kInternalMediaRealTime);
 
   logger_ = std::make_unique<CodecLogger<media::EncoderStatus>>(
@@ -88,12 +92,10 @@ EncoderBase<Traits>::EncoderBase(ScriptState* script_state,
 template <typename Traits>
 EncoderBase<Traits>::~EncoderBase() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  if (media_encoder_) {
-    // Defer deletion of `media_encoder_` just like ResetInternal(). GC sweeping
-    // can run `~EncoderBase()` synchronously inside a callback invoked by
-    // `media_encoder_`.
-    callback_runner_->DeleteSoon(FROM_HERE, std::move(media_encoder_));
-  }
+  // Defer deletion of `media_encoder_` just like ResetInternal(). GC sweeping
+  // can run `~EncoderBase()` synchronously inside a callback invoked by
+  // `media_encoder_`.
+  DeleteMediaEncoderSoon();
   base::UmaHistogramSparse(
       StrCat({"Blink.WebCodecs.", Traits::GetName(), ".FinalStatus"}).Ascii(),
       static_cast<int>(logger_->status_code()));
@@ -252,11 +254,19 @@ void EncoderBase<Traits>::ResetInternal(DOMException* ex) {
   // |media_encoder_|. If we delete it now, this thread might come back up
   // the call stack and continue executing code belonging to deleted
   // |media_encoder_|.
-  callback_runner_->DeleteSoon(FROM_HERE, std::move(media_encoder_));
+  DeleteMediaEncoderSoon();
 
   // This codec isn't holding on to any resources, and doesn't need to be
   // reclaimed.
   ReleaseCodecPressure();
+}
+
+template <typename Traits>
+void EncoderBase<Traits>::DeleteMediaEncoderSoon() {
+  if (media_encoder_) {
+    ThreadScheduler::Current()->CleanupTaskRunner()->DeleteSoon(
+        FROM_HERE, std::move(media_encoder_));
+  }
 }
 
 template <typename Traits>

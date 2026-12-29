@@ -34,6 +34,7 @@
 #include "third_party/blink/renderer/bindings/modules/v8/v8_opus_encoder_config.h"
 #include "third_party/blink/renderer/bindings/modules/v8/v8_opus_signal.h"
 #include "third_party/blink/renderer/modules/webcodecs/array_buffer_util.h"
+#include "third_party/blink/renderer/modules/webcodecs/codec_state_helper.h"
 #include "third_party/blink/renderer/modules/webcodecs/encoded_audio_chunk.h"
 #include "third_party/blink/renderer/platform/bindings/exception_state.h"
 #include "third_party/blink/renderer/platform/heap/cross_thread_handle.h"
@@ -440,6 +441,9 @@ const char* AudioEncoderTraits::GetName() {
 AudioEncoder* AudioEncoder::Create(ScriptState* script_state,
                                    const AudioEncoderInit* init,
                                    ExceptionState& exception_state) {
+  if (ThrowIfContextInvalid(script_state, exception_state)) {
+    return nullptr;
+  }
   auto* result =
       MakeGarbageCollected<AudioEncoder>(script_state, init, exception_state);
   return exception_state.HadException() ? nullptr : result;
@@ -515,9 +519,7 @@ void AudioEncoder::ContinueConfigureAfterFlush(Request* request) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   DCHECK_EQ(blocking_request_in_progress_, request);
 
-  if (media_encoder_) {
-    callback_runner_->DeleteSoon(FROM_HERE, std::move(media_encoder_));
-  }
+  DeleteMediaEncoderSoon();
   media_encoder_ = CreateMediaAudioEncoder(*active_config_);
   if (!media_encoder_) {
     QueueHandleError(MakeOperationError(

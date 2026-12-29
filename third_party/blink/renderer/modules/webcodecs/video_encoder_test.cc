@@ -5,6 +5,7 @@
 #include "third_party/blink/renderer/modules/webcodecs/video_encoder.h"
 
 #include "base/run_loop.h"
+#include "base/test/test_future.h"
 #include "media/base/mock_filters.h"
 #include "media/video/video_encoder_info.h"
 #include "testing/gmock/include/gmock/gmock.h"
@@ -22,6 +23,7 @@
 #include "third_party/blink/renderer/bindings/modules/v8/v8_video_encoder_init.h"
 #include "third_party/blink/renderer/bindings/modules/v8/v8_video_encoder_support.h"
 #include "third_party/blink/renderer/bindings/modules/v8/v8_video_frame_init.h"
+#include "third_party/blink/renderer/core/frame/local_dom_window.h"
 #include "third_party/blink/renderer/core/html/canvas/image_data.h"
 #include "third_party/blink/renderer/core/imagebitmap/image_bitmap.h"
 #include "third_party/blink/renderer/core/page/page.h"
@@ -33,6 +35,7 @@
 #include "third_party/blink/renderer/modules/webcodecs/video_encoder.h"
 #include "third_party/blink/renderer/platform/heap/garbage_collected.h"
 #include "third_party/blink/renderer/platform/heap/persistent.h"
+#include "third_party/blink/renderer/platform/heap/thread_state.h"
 #include "third_party/blink/renderer/platform/scheduler/public/page_scheduler.h"
 #include "third_party/blink/renderer/platform/testing/task_environment.h"
 #include "third_party/blink/renderer/platform/testing/unit_test_helpers.h"
@@ -1178,10 +1181,6 @@ TEST_F(VideoEncoderTest, MediaEncoderDeletedAsynchronouslyOnGC) {
   auto& es = v8_scope.GetExceptionState();
   auto* script_state = v8_scope.GetScriptState();
 
-  // Destroy the context before creating the encoder so ContextDestroyed() does
-  // not run and ActiveScriptWrappable does not keep the encoder alive.
-  v8_scope.GetExecutionContext()->NotifyContextDestroyed();
-
   base::RunLoop dtor_run_loop;
   bool media_encoder_destroyed = false;
   WeakPersistent<MockVideoEncoder> weak_encoder;
@@ -1215,6 +1214,7 @@ TEST_F(VideoEncoderTest, MediaEncoderDeletedAsynchronouslyOnGC) {
         V8HardwarePreference::Enum::kPreferSoftware);
     encoder->configure(config, es);
     ASSERT_FALSE(es.HadException());
+    EXPECT_FALSE(encoder->HasPendingActivity());
   }
 
   // Collecting the encoder must defer `media_encoder_` deletion via DeleteSoon
@@ -1294,6 +1294,72 @@ TEST_F(VideoEncoderTest, MediaEncoderDeletedAsynchronouslyOnReconfigure) {
 
   dtor_run_loop.Run();
   EXPECT_TRUE(first_destroyed);
+}
+
+TEST_F(VideoEncoderTest, ContextDestroyedBeforeCreation) {
+  {
+    V8TestingScope v8_scope;
+    auto& es = v8_scope.GetExceptionState();
+    auto* script_state = v8_scope.GetScriptState();
+
+    MockFunctionScope mock_function(script_state);
+    auto* init = CreateInit(script_state, mock_function.ExpectNoCall(),
+                            mock_function.ExpectNoCall());
+
+    v8_scope.GetWindow().FrameDestroyed();
+
+    auto* encoder = VideoEncoder::Create(script_state, init, es);
+    EXPECT_EQ(nullptr, encoder);
+    EXPECT_TRUE(es.HadException());
+    EXPECT_EQ(DOMExceptionCode::kOperationError, es.CodeAs<DOMExceptionCode>());
+  }
+  ThreadState::Current()->CollectAllGarbageForTesting();
+}
+
+TEST_F(VideoEncoderTest, CloseWhileFrozenDeletesMediaEncoder) {
+  V8TestingScope v8_scope;
+  auto& es = v8_scope.GetExceptionState();
+  auto* script_state = v8_scope.GetScriptState();
+
+  MockFunctionScope mock_function(script_state);
+  auto* init = CreateInit(script_state, mock_function.ExpectNoCall(),
+                          mock_function.ExpectNoCall());
+  auto* encoder = CreateMockEncoder(script_state, init, es);
+  ASSERT_FALSE(es.HadException());
+
+  auto media_encoder = std::make_unique<media::MockVideoEncoder>();
+  media::MockVideoEncoder* raw_encoder = media_encoder.get();
+  base::test::TestFuture<void> destroyed;
+  EXPECT_CALL(*raw_encoder, Dtor())
+      .WillOnce(
+          [cb = destroyed.GetCallback()]() mutable { std::move(cb).Run(); });
+  EXPECT_CALL(*encoder, CreateMediaVideoEncoder(_, _, _))
+      .WillOnce(Return(ByMove(
+          std::unique_ptr<media::VideoEncoder>(std::move(media_encoder)))));
+  EXPECT_CALL(*encoder, CreateVideoEncoderMetricsProvider())
+      .WillOnce(Return(
+          ByMove(std::make_unique<media::MockVideoEncoderMetricsProvider>())));
+  EXPECT_CALL(*raw_encoder, Initialize(_, _, _, _, _))
+      .WillOnce(WithArgs<4>([](media::VideoEncoder::EncoderStatusCB done_cb) {
+        scheduler::GetSequencedTaskRunnerForTesting()->PostTask(
+            FROM_HERE, blink::BindOnce(std::move(done_cb),
+                                       media::EncoderStatus::Codes::kOk));
+      }));
+  encoder->configure(CreateConfig(), es);
+  ASSERT_FALSE(es.HadException());
+  test::RunPendingTasks();
+
+  v8_scope.GetPage().GetPageScheduler()->SetPageVisible(false);
+  v8_scope.GetPage().GetPageScheduler()->SetPageFrozen(true);
+  ASSERT_TRUE(v8_scope.GetExecutionContext()->IsContextFrozenOrPaused());
+
+  encoder->close(es);
+  ASSERT_FALSE(es.HadException());
+
+  EXPECT_TRUE(destroyed.Wait());
+
+  v8_scope.GetPage().GetPageScheduler()->SetPageFrozen(false);
+  v8_scope.GetPage().GetPageScheduler()->SetPageVisible(true);
 }
 }  // namespace
 
