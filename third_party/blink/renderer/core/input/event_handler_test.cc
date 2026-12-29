@@ -1435,6 +1435,21 @@ TEST_F(EventHandlerTest, TouchAdjustmentOnEditableDisplayContents) {
   // This test passes if it doesn't crash.
 }
 
+// Tests that looking for a context menu target around a long press can handle
+// ancestors without layout objects.
+TEST_F(EventHandlerTest, TouchAdjustmentInDisplayContents) {
+  SetHtmlInnerHTML(
+      "<div style='display:contents'>"
+      "<div style='width:100px;height:100px'></div></div>");
+  LongPressEventBuilder long_press_event(gfx::PointF(50, 50));
+  long_press_event.data.long_press.width = 20;
+  long_press_event.data.long_press.height = 20;
+  GetDocument().GetFrame()->GetEventHandler().HandleGestureEvent(
+      long_press_event);
+
+  // This test passes if it doesn't crash.
+}
+
 // Tests that `EventHandler` can gracefully handle a multi-touch gesture event
 // for which the first touch pointer event was NOT sent to Blink but a latter
 // touch pointer event was sent. https://crbug.com/1409069
