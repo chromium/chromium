@@ -145,6 +145,7 @@ class TestableInputMethodAsh : public InputMethodAsh {
 
   // Change access rights for testing.
   using InputMethodAsh::ExtractCompositionText;
+  using InputMethodAsh::HasInputMethodResult;
   using InputMethodAsh::ResetContext;
 
  private:
@@ -2650,6 +2651,211 @@ TEST_F(InputMethodAshKeyEventTest,
     input_method_ash_->CancelComposition(&client);
     EXPECT_EQ(mock_ime_engine_handler_->reset_call_count(), resets_before + 1);
     input_method_ash_->SetFocusedTextInputClient(nullptr);
+  }
+}
+
+namespace {
+
+class CallbackTextInputClient : public FakeTextInputClient {
+ public:
+  CallbackTextInputClient() : FakeTextInputClient(ui::TEXT_INPUT_TYPE_TEXT) {}
+
+  void set_on_insert_char(base::RepeatingCallback<void(char16_t)> cb) {
+    on_insert_char_ = std::move(cb);
+  }
+  void set_on_insert_text(
+      base::RepeatingCallback<void(const std::u16string&)> cb) {
+    on_insert_text_ = std::move(cb);
+  }
+  void set_on_set_composition_from_existing_text(base::RepeatingClosure cb) {
+    on_set_composition_from_existing_text_ = std::move(cb);
+  }
+  void set_on_set_composition_text(base::RepeatingClosure cb) {
+    on_set_composition_text_ = std::move(cb);
+  }
+
+  void InsertChar(const ui::KeyEvent& event) override {
+    if (on_insert_char_) {
+      on_insert_char_.Run(event.GetCharacter());
+    }
+  }
+  void InsertText(const std::u16string& text,
+                  InsertTextCursorBehavior cursor_behavior) override {
+    if (on_insert_text_) {
+      on_insert_text_.Run(text);
+    }
+  }
+  bool SetCompositionFromExistingText(
+      const gfx::Range& range,
+      const std::vector<ui::ImeTextSpan>& ui_ime_text_spans) override {
+    if (on_set_composition_from_existing_text_) {
+      on_set_composition_from_existing_text_.Run();
+      return true;
+    }
+    return FakeTextInputClient::SetCompositionFromExistingText(
+        range, ui_ime_text_spans);
+  }
+  void SetCompositionText(const CompositionText& composition) override {
+    if (on_set_composition_text_) {
+      on_set_composition_text_.Run();
+      return;
+    }
+    FakeTextInputClient::SetCompositionText(composition);
+  }
+
+ private:
+  base::RepeatingCallback<void(char16_t)> on_insert_char_;
+  base::RepeatingCallback<void(const std::u16string&)> on_insert_text_;
+  base::RepeatingClosure on_set_composition_from_existing_text_;
+  base::RepeatingClosure on_set_composition_text_;
+};
+
+}  // namespace
+
+TEST_F(InputMethodAshKeyEventTest,
+       PendingCommitInsertCharHandlesReentrantClientChange) {
+  // Exceeds libc++ SSO capacity so `pending_commit_->text` is heap-allocated
+  // and ASan catches a UAF if iterated in place.
+  const std::u16string kCommitText = u"\x1b" + std::u16string(32, u'a');
+
+  for (const bool destroy_client : {false, true}) {
+    SCOPED_TRACE(destroy_client ? "destroy" : "detach_and_reattach");
+    std::u16string received_chars;
+    auto client = std::make_unique<CallbackTextInputClient>();
+    bool did_reenter = false;
+    client->set_on_insert_char(base::BindLambdaForTesting([&](char16_t ch) {
+      received_chars.push_back(ch);
+      if (did_reenter || ch != u'\x1b') {
+        return;
+      }
+      did_reenter = true;
+      input_method_ash_->DetachTextInputClient(client.get());
+      if (destroy_client) {
+        client.reset();
+      } else {
+        input_method_ash_->SetFocusedTextInputClient(client.get());
+      }
+    }));
+    input_method_ash_->SetFocusedTextInputClient(client.get());
+
+    // Hold a key in flight so CommitText() stays buffered in `pending_commit_`.
+    ui::KeyEvent in_flight_key(
+        ui::EventType::kKeyPressed, ui::VKEY_A, ui::DomCode::US_A, ui::EF_NONE,
+        ui::DomKey::FromCharacter('a'), ui::EventTimeForNow());
+    input_method_ash_->DispatchKeyEvent(&in_flight_key);
+    KeyEventCallback held_callback =
+        mock_ime_engine_handler_->last_passed_callback();
+    input_method_ash_->CommitText(
+        kCommitText,
+        TextInputClient::InsertTextCursorBehavior::kMoveCursorAfterText);
+    std::optional<bool> autocorrect_result;
+    if (destroy_client) {
+      // Queue pending autocorrect and composition state before switching to
+      // NONE so we verify none of it leaks if InsertChar() destroys `client`.
+      input_method_ash_->SetAutocorrectRange(
+          gfx::Range(0, 1), base::BindOnce([](std::optional<bool>* out,
+                                              bool result) { *out = result; },
+                                           &autocorrect_result));
+      input_method_ash_->UpdateCompositionText(CompositionText(), 0,
+                                               /*visible=*/false);
+    }
+
+    // Transition to NONE so ResetContext() returns early, then send
+    // Ctrl+Shift+U to flush `pending_commit_` via the InsertChar() loop.
+    client->set_text_input_type(ui::TEXT_INPUT_TYPE_NONE);
+    input_method_ash_->OnTextInputTypeChanged(client.get());
+    ui::KeyEvent hex_start(
+        ui::EventType::kKeyPressed, ui::VKEY_U, ui::DomCode::US_U,
+        ui::EF_CONTROL_DOWN | ui::EF_SHIFT_DOWN, ui::DomKey::FromCharacter('U'),
+        ui::EventTimeForNow());
+    input_method_ash_->DispatchKeyEvent(&hex_start);
+
+    EXPECT_EQ(received_chars, destroy_client ? u"\x1b" : kCommitText);
+    EXPECT_EQ(input_method_ash_->GetTextInputClient(), client.get());
+    EXPECT_FALSE(input_method_ash_->HasInputMethodResult());
+    if (destroy_client) {
+      EXPECT_EQ(autocorrect_result, false);
+    }
+    input_method_ash_->SetFocusedTextInputClient(nullptr);
+  }
+}
+
+TEST_F(InputMethodAshKeyEventTest,
+       PendingCommitInsertTextStopsWhenClientDestroyedMidCommit) {
+  std::vector<std::u16string> inserted_chunks;
+  auto client = std::make_unique<CallbackTextInputClient>();
+  client->set_on_insert_text(
+      base::BindLambdaForTesting([&](const std::u16string& text) {
+        inserted_chunks.push_back(text);
+        input_method_ash_->DetachTextInputClient(client.get());
+        client.reset();
+      }));
+  input_method_ash_->SetFocusedTextInputClient(client.get());
+
+  ui::KeyEvent key_event(ui::EventType::kKeyPressed, ui::VKEY_A,
+                         ui::DomCode::US_A, ui::EF_NONE,
+                         ui::DomKey::FromCharacter('a'), ui::EventTimeForNow());
+  input_method_ash_->DispatchKeyEvent(&key_event);
+  input_method_ash_->CommitText(
+      u"ab", TextInputClient::InsertTextCursorBehavior::kMoveCursorAfterText);
+  input_method_ash_->CommitText(
+      u"cd", TextInputClient::InsertTextCursorBehavior::kMoveCursorBeforeText);
+  std::optional<bool> autocorrect_result;
+  input_method_ash_->SetAutocorrectRange(
+      gfx::Range(0, 2), base::BindOnce([](std::optional<bool>* out,
+                                          bool result) { *out = result; },
+                                       &autocorrect_result));
+
+  std::move(mock_ime_engine_handler_->last_passed_callback())
+      .Run(ui::ime::KeyEventHandledState::kHandledByIME);
+
+  EXPECT_THAT(inserted_chunks, testing::ElementsAre(u"ab"));
+  EXPECT_EQ(input_method_ash_->GetTextInputClient(), nullptr);
+  EXPECT_FALSE(input_method_ash_->HasInputMethodResult());
+  EXPECT_EQ(autocorrect_result, false);
+}
+
+TEST_F(InputMethodAshKeyEventTest,
+       PendingCompositionHandlesClientDestroyedDuringFlush) {
+  for (const bool destroy_in_range : {true, false}) {
+    SCOPED_TRACE(destroy_in_range ? "set_composition_from_existing_text"
+                                  : "set_composition_text");
+    auto client = std::make_unique<CallbackTextInputClient>();
+    client->SetTextAndSelection(u"abc", gfx::Range(3, 3));
+    auto destroy_client = base::BindLambdaForTesting([&] {
+      input_method_ash_->DetachTextInputClient(client.get());
+      client.reset();
+    });
+    if (destroy_in_range) {
+      client->set_on_set_composition_from_existing_text(destroy_client);
+    } else {
+      client->set_on_set_composition_text(destroy_client);
+    }
+    input_method_ash_->SetFocusedTextInputClient(client.get());
+
+    ui::KeyEvent key_event(
+        ui::EventType::kKeyPressed, ui::VKEY_A, ui::DomCode::US_A, ui::EF_NONE,
+        ui::DomKey::FromCharacter('a'), ui::EventTimeForNow());
+    input_method_ash_->DispatchKeyEvent(&key_event);
+    if (destroy_in_range) {
+      EXPECT_TRUE(input_method_ash_->SetComposingRange(0, 3, {}));
+    }
+    CompositionText comp;
+    comp.text = u"hello";
+    input_method_ash_->UpdateCompositionText(comp, comp.text.length(),
+                                             /*visible=*/true);
+    std::optional<bool> autocorrect_result;
+    input_method_ash_->SetAutocorrectRange(
+        gfx::Range(0, 3), base::BindOnce([](std::optional<bool>* out,
+                                            bool result) { *out = result; },
+                                         &autocorrect_result));
+
+    std::move(mock_ime_engine_handler_->last_passed_callback())
+        .Run(ui::ime::KeyEventHandledState::kHandledByIME);
+
+    EXPECT_EQ(input_method_ash_->GetTextInputClient(), nullptr);
+    EXPECT_FALSE(input_method_ash_->HasInputMethodResult());
+    EXPECT_EQ(autocorrect_result, false);
   }
 }
 

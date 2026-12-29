@@ -895,8 +895,9 @@ ui::EventDispatchDetails InputMethodAsh::ProcessUnfilteredKeyPressEvent(
 
 void InputMethodAsh::MaybeProcessPendingInputMethodResult(ui::KeyEvent* event,
                                                           bool handled) {
-  TextInputClient* client = GetTextInputClient();
-  CHECK(client, base::NotFatalUntil::M163);
+  TextInputClient* raw_client = GetTextInputClient();
+  CHECK(raw_client, base::NotFatalUntil::M163);
+  const base::WeakPtr<TextInputClient> client = raw_client->AsWeakPtr();
 
   // When `pending_composition_range_` was queued before `pending_commit_` (so
   // its offsets are in pre-commit coordinates), check whether it covers any
@@ -909,46 +910,68 @@ void InputMethodAsh::MaybeProcessPendingInputMethodResult(ui::KeyEvent* event,
       pending_composition_range_->after_pending_commit ||
       CanApplyCompositionRange(*client, pending_composition_range_->range);
 
-  if (pending_commit_) {
-    if (handled && NeedInsertChar()) {
-      for (const auto& ch : pending_commit_->text) {
+  // `NeedInsertChar()` inspects `pending_commit_`, so evaluate it before moving
+  // `pending_commit_` out so re-entrant focus changes during commit cannot
+  // invalidate it.
+  const bool need_insert_char = pending_commit_ && handled && NeedInsertChar();
+  const std::optional<PendingCommit> pending_commit =
+      std::exchange(pending_commit_, std::nullopt);
+  std::unique_ptr<PendingAutocorrectRange> pending_autocorrect_range =
+      std::move(pending_autocorrect_range_);
+  if (pending_commit) {
+    size_t chars_committed = 0;
+    if (need_insert_char) {
+      for (const auto& ch : pending_commit->text) {
+        if (!IsTextInputClientValid(client)) {
+          break;
+        }
         ui::KeyEvent ch_event(ui::EventType::kKeyPressed, ui::VKEY_UNKNOWN,
                               ui::EF_NONE);
         ch_event.set_character(ch);
         ui::SetKeyboardImeFlags(&ch_event, ui::kPropertyKeyboardImeHandledFlag);
         client->InsertChar(ch_event);
+        ++chars_committed;
       }
-    } else if (pending_commit_->text.empty()) {
+    } else if (pending_commit->text.empty()) {
       client->InsertText(
           u"", TextInputClient::InsertTextCursorBehavior::kMoveCursorAfterText);
-      composing_text_ = false;
+      if (IsTextInputClientValid(client)) {
+        composing_text_ = false;
+      }
     } else {
       // Split the commit into two separate commits, one for the substring
       // before the cursor and one for the substring after.
       const std::u16string before_cursor =
-          pending_commit_->text.substr(0, pending_commit_->cursor);
+          pending_commit->text.substr(0, pending_commit->cursor);
       if (!before_cursor.empty()) {
         client->InsertText(
             before_cursor,
             TextInputClient::InsertTextCursorBehavior::kMoveCursorAfterText);
+        chars_committed += before_cursor.length();
       }
-      const std::u16string after_cursor =
-          pending_commit_->text.substr(pending_commit_->cursor);
-      if (!after_cursor.empty()) {
-        client->InsertText(
-            after_cursor,
-            TextInputClient::InsertTextCursorBehavior::kMoveCursorBeforeText);
+      if (IsTextInputClientValid(client)) {
+        const std::u16string after_cursor =
+            pending_commit->text.substr(pending_commit->cursor);
+        if (!after_cursor.empty()) {
+          client->InsertText(
+              after_cursor,
+              TextInputClient::InsertTextCursorBehavior::kMoveCursorBeforeText);
+          chars_committed += after_cursor.length();
+        }
       }
-      composing_text_ = false;
+      if (IsTextInputClientValid(client)) {
+        composing_text_ = false;
+      }
     }
-    typing_session_manager_.CommitCharacters(pending_commit_->text.length());
+    typing_session_manager_.CommitCharacters(chars_committed);
 
     // Validate `pending_composition_range_` against the post-commit selection:
     // either its offsets were in post-commit coordinates
     // (`after_pending_commit`) or `InsertChar()` / `InsertText()` above may
     // have synchronously created a new non-empty selection on `client` (e.g.
     // omnibox inline autocompletion via `OnAfterUserAction()`).
-    if (can_apply_pending_composition_range && pending_composition_range_) {
+    if (IsTextInputClientValid(client) && can_apply_pending_composition_range &&
+        pending_composition_range_) {
       can_apply_pending_composition_range =
           CanApplyCompositionRange(*client, pending_composition_range_->range);
     }
@@ -956,17 +979,21 @@ void InputMethodAsh::MaybeProcessPendingInputMethodResult(ui::KeyEvent* event,
 
   // TODO(crbug.com/40623107): Refactor this code to be clearer and less
   // error-prone.
-  if (composition_changed_ && !IsTextInputTypeNone()) {
-    if (pending_composition_range_) {
+  if (IsTextInputClientValid(client) && composition_changed_ &&
+      !IsTextInputTypeNone()) {
+    const std::optional<PendingSetCompositionRange> pending_composition_range =
+        std::exchange(pending_composition_range_, std::nullopt);
+    if (pending_composition_range) {
       if (can_apply_pending_composition_range) {
-        if (client->SetCompositionFromExistingText(
-                pending_composition_range_->range,
-                pending_composition_range_->text_spans)) {
+        const bool applied = client->SetCompositionFromExistingText(
+            pending_composition_range->range,
+            pending_composition_range->text_spans);
+        if (IsTextInputClientValid(client) && applied) {
           // `SetComposingRange()` defers updating `composing_text_` while a key
           // event is in flight; update it once the deferred range is applied so
           // subsequent `NeedInsertChar()` and `ResetContext()` checks reflect
           // whether composition is active.
-          composing_text_ = !pending_composition_range_->range.is_empty();
+          composing_text_ = !pending_composition_range->range.is_empty();
         }
       } else if (!pending_composition_ && GetEngine()) {
         // `SetComposingRange()` already returned true to the engine while the
@@ -976,27 +1003,35 @@ void InputMethodAsh::MaybeProcessPendingInputMethodResult(ui::KeyEvent* event,
         GetEngine()->Reset();
       }
     }
-    if (pending_composition_) {
-      composing_text_ = true;
-      client->SetCompositionText(*pending_composition_);
-    } else if (!pending_commit_ && !pending_composition_range_) {
-      client->ClearCompositionText();
+    if (IsTextInputClientValid(client)) {
+      if (const std::optional<CompositionText> pending_composition =
+              std::exchange(pending_composition_, std::nullopt)) {
+        composing_text_ = true;
+        client->SetCompositionText(*pending_composition);
+      } else if (!pending_commit && !pending_composition_range) {
+        client->ClearCompositionText();
+      }
     }
-
-    pending_composition_ = std::nullopt;
-    pending_composition_range_.reset();
   }
 
-  if (pending_autocorrect_range_) {
-    std::move(pending_autocorrect_range_->callback)
-        .Run(client->SetAutocorrectRange(pending_autocorrect_range_->range));
-    pending_autocorrect_range_.reset();
+  if (pending_autocorrect_range) {
+    const bool result =
+        IsTextInputClientValid(client)
+            ? client->SetAutocorrectRange(pending_autocorrect_range->range)
+            : false;
+    std::move(pending_autocorrect_range->callback).Run(result);
   }
 
   // We should not clear composition text here, as it may belong to the next
-  // composition session.
-  pending_commit_ = std::nullopt;
-  composition_changed_ = false;
+  // composition session. Avoid clobbering state queued for a newly focused
+  // editable client (whose OnDidChangeFocusedClient() already ran
+  // ResetContext()), while still clearing stale state if `client` stayed
+  // focused or ResetContext() returned early for nullptr/NONE/PASSWORD.
+  if (IsTextInputClientValid(client) || IsPasswordOrNoneInputFieldFocused()) {
+    pending_composition_ = std::nullopt;
+    pending_composition_range_.reset();
+    composition_changed_ = false;
+  }
 }
 
 bool InputMethodAsh::NeedInsertChar() const {
