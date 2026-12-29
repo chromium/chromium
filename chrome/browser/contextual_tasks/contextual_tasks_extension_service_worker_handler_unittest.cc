@@ -562,8 +562,8 @@ TEST_F(ContextualTasksExtensionServiceWorkerHandlerTest,
   const std::string document_id = GetMainFrameDocumentId();
 
   // When `CanShareTabContext()` is false (no eligibility forced or `AimService`
-  // configured), `TABS` is omitted and `LENS` and `LENS_CHIP_CORNER_CLOSE` are
-  // included.
+  // configured), `TABS` is omitted and `LENS`, `LENS_CHIP_CORNER_CLOSE`, and
+  // `LENS_CHIP_ASPECT_RATIOS` are included.
   {
     base::test::TestFuture<mojo_base::ProtoWrapper> handshake_future;
     handler_->GetHandshakeMessage(document_id, handshake_future.GetCallback());
@@ -574,11 +574,12 @@ TEST_F(ContextualTasksExtensionServiceWorkerHandlerTest,
     ASSERT_TRUE(handshake->has_handshake_ping());
     EXPECT_THAT(handshake->handshake_ping().capabilities(),
                 testing::ElementsAre(HandshakePing::LENS,
-                                     HandshakePing::LENS_CHIP_CORNER_CLOSE));
+                                     HandshakePing::LENS_CHIP_CORNER_CLOSE,
+                                     HandshakePing::LENS_CHIP_ASPECT_RATIOS));
   }
 
-  // When `CanShareTabContext()` is true, `TABS`, `LENS`, and
-  // `LENS_CHIP_CORNER_CLOSE` are included.
+  // When `CanShareTabContext()` is true, `TABS`, `LENS`,
+  // `LENS_CHIP_CORNER_CLOSE`, and `LENS_CHIP_ASPECT_RATIOS` are included.
   {
     base::test::ScopedFeatureList force_eligibility;
     force_eligibility.InitAndEnableFeature(
@@ -593,7 +594,8 @@ TEST_F(ContextualTasksExtensionServiceWorkerHandlerTest,
     ASSERT_TRUE(handshake->has_handshake_ping());
     EXPECT_THAT(handshake->handshake_ping().capabilities(),
                 testing::ElementsAre(HandshakePing::TABS, HandshakePing::LENS,
-                                     HandshakePing::LENS_CHIP_CORNER_CLOSE));
+                                     HandshakePing::LENS_CHIP_CORNER_CLOSE,
+                                     HandshakePing::LENS_CHIP_ASPECT_RATIOS));
   }
 }
 

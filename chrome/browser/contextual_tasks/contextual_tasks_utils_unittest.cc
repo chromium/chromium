@@ -561,14 +561,15 @@ TEST_F(ContextualTasksUtilsTest, GetSearchHandshakeMessageProto_Capabilities) {
       /*enabled_features=*/{kContextualTasksForceEntryPointEligibility},
       /*disabled_features=*/{kContextualTasksRearchitecture});
 
-  // Regular profile with tab sharing enabled includes `TABS`, `LENS`, and
-  // `LENS_CHIP_CORNER_CLOSE`.
+  // Regular profile with tab sharing enabled includes `TABS`, `LENS`,
+  // `LENS_CHIP_CORNER_CLOSE`, and `LENS_CHIP_ASPECT_RATIOS`.
   lens::ClientToSearchMessage regular_msg =
       GetSearchHandshakeMessageProto(profile_.get());
   ASSERT_TRUE(regular_msg.has_handshake_ping());
   EXPECT_THAT(regular_msg.handshake_ping().capabilities(),
               testing::ElementsAre(HandshakePing::TABS, HandshakePing::LENS,
-                                   HandshakePing::LENS_CHIP_CORNER_CLOSE));
+                                   HandshakePing::LENS_CHIP_CORNER_CLOSE,
+                                   HandshakePing::LENS_CHIP_ASPECT_RATIOS));
 
   // Incognito (OTR) profile omits `TABS` when rearchitecture is disabled.
   Profile* otr_profile = profile_->GetPrimaryOTRProfile(true);
@@ -577,10 +578,11 @@ TEST_F(ContextualTasksUtilsTest, GetSearchHandshakeMessageProto_Capabilities) {
   ASSERT_TRUE(otr_msg.has_handshake_ping());
   EXPECT_THAT(otr_msg.handshake_ping().capabilities(),
               testing::ElementsAre(HandshakePing::LENS,
-                                   HandshakePing::LENS_CHIP_CORNER_CLOSE));
+                                   HandshakePing::LENS_CHIP_CORNER_CLOSE,
+                                   HandshakePing::LENS_CHIP_ASPECT_RATIOS));
 
-  // Incognito (OTR) profile includes `TABS`, `LENS`, and
-  // `LENS_CHIP_CORNER_CLOSE` when rearchitecture is enabled.
+  // Incognito (OTR) profile includes `TABS`, `LENS`, `LENS_CHIP_CORNER_CLOSE`,
+  // and `LENS_CHIP_ASPECT_RATIOS` when rearchitecture is enabled.
   {
     base::test::ScopedFeatureList rearch_feature_list;
     rearch_feature_list.InitAndEnableFeature(kContextualTasksRearchitecture);
@@ -589,19 +591,22 @@ TEST_F(ContextualTasksUtilsTest, GetSearchHandshakeMessageProto_Capabilities) {
     ASSERT_TRUE(otr_rearch_msg.has_handshake_ping());
     EXPECT_THAT(otr_rearch_msg.handshake_ping().capabilities(),
                 testing::ElementsAre(HandshakePing::TABS, HandshakePing::LENS,
-                                     HandshakePing::LENS_CHIP_CORNER_CLOSE));
+                                     HandshakePing::LENS_CHIP_CORNER_CLOSE,
+                                     HandshakePing::LENS_CHIP_ASPECT_RATIOS));
   }
 
-  // Null profile omits `TABS` and includes `LENS` and `LENS_CHIP_CORNER_CLOSE`.
+  // Null profile omits `TABS` and includes `LENS`, `LENS_CHIP_CORNER_CLOSE`,
+  // and `LENS_CHIP_ASPECT_RATIOS`.
   lens::ClientToSearchMessage null_msg =
       GetSearchHandshakeMessageProto(nullptr);
   ASSERT_TRUE(null_msg.has_handshake_ping());
   EXPECT_THAT(null_msg.handshake_ping().capabilities(),
               testing::ElementsAre(HandshakePing::LENS,
-                                   HandshakePing::LENS_CHIP_CORNER_CLOSE));
+                                   HandshakePing::LENS_CHIP_CORNER_CLOSE,
+                                   HandshakePing::LENS_CHIP_ASPECT_RATIOS));
 
-  // Disabling context sharing via pref omits `TABS` and includes `LENS` and
-  // `LENS_CHIP_CORNER_CLOSE`.
+  // Disabling context sharing via pref omits `TABS` and includes `LENS`,
+  // `LENS_CHIP_CORNER_CLOSE`, and `LENS_CHIP_ASPECT_RATIOS`.
   profile_->GetPrefs()->SetInteger(
       contextual_search::kSearchContentSharingSettings,
       static_cast<int>(
@@ -611,7 +616,8 @@ TEST_F(ContextualTasksUtilsTest, GetSearchHandshakeMessageProto_Capabilities) {
   ASSERT_TRUE(disabled_pref_msg.has_handshake_ping());
   EXPECT_THAT(disabled_pref_msg.handshake_ping().capabilities(),
               testing::ElementsAre(HandshakePing::LENS,
-                                   HandshakePing::LENS_CHIP_CORNER_CLOSE));
+                                   HandshakePing::LENS_CHIP_CORNER_CLOSE,
+                                   HandshakePing::LENS_CHIP_ASPECT_RATIOS));
 }
 
 TEST_F(ContextualTasksUtilsTest, IsUrlValidForContextSharing) {
