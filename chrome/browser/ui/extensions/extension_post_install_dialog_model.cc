@@ -60,19 +60,26 @@ std::u16string MakeHowToUseText(const extensions::ActionInfo* action,
     extra = command->accelerator().GetShortcutText();
   }
 
-  // TODO(crbug.com/405148986): This returns an empty string for MV3 extensions
-  // which specify the "action" key in the manifest since
-  // ActionInfo::Type::kAction is not handled. Add the appropriate string here.
   int message_id = 0;
-  if (action && action->type == extensions::ActionInfo::Type::kBrowser) {
-    message_id =
-        extra.empty()
-            ? IDS_EXTENSION_INSTALLED_BROWSER_ACTION_INFO
-            : IDS_EXTENSION_INSTALLED_BROWSER_ACTION_INFO_WITH_SHORTCUT;
-  } else if (action && action->type == extensions::ActionInfo::Type::kPage) {
-    message_id = extra.empty()
-                     ? IDS_EXTENSION_INSTALLED_PAGE_ACTION_INFO
-                     : IDS_EXTENSION_INSTALLED_PAGE_ACTION_INFO_WITH_SHORTCUT;
+  if (action && !action->synthesized) {
+    switch (action->type) {
+      case extensions::ActionInfo::Type::kAction:
+      case extensions::ActionInfo::Type::kBrowser:
+        // TODO(devlin): Rename these strings and update their descriptions to
+        // drop "Browser Action", since they now primarily serve generic MV3
+        // actions.
+        message_id =
+            extra.empty()
+                ? IDS_EXTENSION_INSTALLED_BROWSER_ACTION_INFO
+                : IDS_EXTENSION_INSTALLED_BROWSER_ACTION_INFO_WITH_SHORTCUT;
+        break;
+      case extensions::ActionInfo::Type::kPage:
+        message_id =
+            extra.empty()
+                ? IDS_EXTENSION_INSTALLED_PAGE_ACTION_INFO
+                : IDS_EXTENSION_INSTALLED_PAGE_ACTION_INFO_WITH_SHORTCUT;
+        break;
+    }
   } else if (!keyword.empty()) {
     extra = base::UTF8ToUTF16(keyword);
     message_id = IDS_EXTENSION_INSTALLED_OMNIBOX_KEYWORD_INFO;
@@ -148,9 +155,7 @@ ExtensionPostInstallDialogModel::ExtensionPostInstallDialogModel(
 
   if (show_how_to_use_) {
     how_to_use_text_ = MakeHowToUseText(action_info, command, keyword);
-
-    // Don't show how to use if the text returned is empty.
-    show_how_to_use_ = !how_to_use_text_.empty();
+    CHECK(!how_to_use_text_.empty());
   }
 }
 

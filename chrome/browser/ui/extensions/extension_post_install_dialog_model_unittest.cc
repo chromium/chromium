@@ -57,20 +57,14 @@ class ExtensionPostInstallDialogModelTest
     builder->SetManifestKey(ManifestKeys::kOmnibox, std::move(info));
   }
 
-  void AddRegularAction(extensions::ExtensionBuilder* builder) {
-    builder->SetManifestKey(extensions::manifest_keys::kAction,
-                            base::DictValue());
-  }
-
-  void AddBrowserActionKeyBinding(extensions::ExtensionBuilder* builder,
-                                  const std::string& key) {
+  void AddActionKeyBinding(extensions::ExtensionBuilder* builder,
+                           const std::string& key) {
     builder->SetManifestKey(
         extensions::manifest_keys::kCommands,
-        base::DictValue().Set(
-            extensions::manifest_values::kBrowserActionCommandEvent,
-            base::DictValue()
-                .Set("suggested_key", key)
-                .Set("description", "Invoke the page action")));
+        base::DictValue().Set(extensions::manifest_values::kActionCommandEvent,
+                              base::DictValue()
+                                  .Set("suggested_key", key)
+                                  .Set("description", "Invoke the action")));
   }
 
   ToolbarActionsModel* toolbar_model() {
@@ -110,8 +104,6 @@ TEST_F(ExtensionPostInstallDialogModelTest, PageActionExtension) {
   EXPECT_FALSE(model.show_key_binding());
 }
 
-// TODO(crbug.com/405148986): Modify this test once the appropriate how to use
-// text is decided for extensions with actions.
 TEST_F(ExtensionPostInstallDialogModelTest, ActionExtension) {
   auto extension = extensions::ExtensionBuilder("Foo")
                        .SetAction(extensions::ActionInfo::Type::kAction)
@@ -120,18 +112,20 @@ TEST_F(ExtensionPostInstallDialogModelTest, ActionExtension) {
 
   ExtensionPostInstallDialogModel model(profile(), extension.get(), SkBitmap());
 
-  // should have how-to-manage but no how-to-use and key binding.
-  EXPECT_FALSE(model.show_how_to_use());
+  // Should have how-to-use and how-to-manage but no key binding, since it
+  // doesn't have one.
+  EXPECT_TRUE(model.show_how_to_use());
+  EXPECT_EQ(u"Use this extension by clicking on this icon.",
+            model.GetHowToUseText());
   EXPECT_TRUE(model.show_how_to_manage());
   EXPECT_FALSE(model.show_key_binding());
 }
 
 TEST_F(ExtensionPostInstallDialogModelTest, ExtensionWithKeyBinding) {
-  // An extension with a browser action and a key binding...
+  // An extension with an action and a key binding...
   auto builder = extensions::ExtensionBuilder("Foo");
-  builder.SetAction(extensions::ActionInfo::Type::kBrowser);
-  builder.SetManifestVersion(2);
-  AddBrowserActionKeyBinding(&builder, "Alt+Shift+E");
+  builder.SetAction(extensions::ActionInfo::Type::kAction);
+  AddActionKeyBinding(&builder, "Alt+Shift+E");
   auto extension = builder.Build();
 
   // Note that we have to OnExtensionInstalled() here rather than just adding it
@@ -166,6 +160,10 @@ TEST_F(ExtensionPostInstallDialogModelTest, OmniboxKeywordAndSyntheticAction) {
   // This extension has a synthesized action and an omnibox keyword – it should
   // have how-to-use text.
   EXPECT_TRUE(model.show_how_to_use());
+  EXPECT_EQ(
+      u"To use this extension, type \"fookey\", then TAB, then your command "
+      u"or search.",
+      model.GetHowToUseText());
 }
 
 TEST_F(ExtensionPostInstallDialogModelTest,
@@ -274,11 +272,10 @@ TEST_F(ExtensionPostInstallDialogModelTest,
   profile()->GetPrefs()->SetBoolean(prefs::kExtensionsPinnedByDefault, false);
 
   auto builder = extensions::ExtensionBuilder("Foo");
-  builder.SetAction(extensions::ActionInfo::Type::kBrowser);
-  builder.SetManifestVersion(2);
+  builder.SetAction(extensions::ActionInfo::Type::kAction);
   builder.AddHostPermission("<all_urls>");
   builder.AddFlags(Extension::WITHHOLD_PERMISSIONS);
-  AddBrowserActionKeyBinding(&builder, "Alt+Shift+E");
+  AddActionKeyBinding(&builder, "Alt+Shift+E");
   auto extension = builder.Build();
   registrar()->OnExtensionInstalled(extension.get(), syncer::StringOrdinal());
   toolbar_model()->SetActionVisibility(extension->id(), true);
@@ -310,7 +307,7 @@ TEST_F(ExtensionPostInstallDialogModelTest, GrantedPermissionsOnInstall) {
 
   // When permissions are granted on install ("always on all sites"), the
   // dialog text should remain unchanged.
-  EXPECT_FALSE(model.show_how_to_use());
+  EXPECT_TRUE(model.show_how_to_use());
   EXPECT_TRUE(model.show_how_to_manage());
   EXPECT_FALSE(model.show_key_binding());
 }
@@ -327,7 +324,7 @@ TEST_F(ExtensionPostInstallDialogModelTest, NoHostPermissionsOnInstall) {
 
   ExtensionPostInstallDialogModel model(profile(), extension.get(), SkBitmap());
 
-  EXPECT_FALSE(model.show_how_to_use());
+  EXPECT_TRUE(model.show_how_to_use());
   EXPECT_TRUE(model.show_how_to_manage());
   EXPECT_FALSE(model.show_key_binding());
 }
@@ -347,7 +344,7 @@ TEST_F(ExtensionPostInstallDialogModelTest,
 
   ExtensionPostInstallDialogModel model(profile(), extension.get(), SkBitmap());
 
-  EXPECT_FALSE(model.show_how_to_use());
+  EXPECT_TRUE(model.show_how_to_use());
   EXPECT_TRUE(model.show_how_to_manage());
   EXPECT_FALSE(model.show_key_binding());
 }
