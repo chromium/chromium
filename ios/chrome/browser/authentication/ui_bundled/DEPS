@@ -16,8 +16,6 @@ include_rules = [
   "+ios/chrome/browser/policy",
   "+ios/chrome/browser/push_notification",
   "+ios/chrome/browser/recent_tabs/public/recent_tabs_constants.h",
-  # TODO(crbug.com/40269518): Remove this deps.
-  "+ios/chrome/browser/scoped_ui_blocker/ui_bundled",
   "+ios/chrome/browser/screen",
   "+ios/chrome/browser/settings",
   "+ios/chrome/browser/signin/model",
