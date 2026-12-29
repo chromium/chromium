@@ -1,0 +1,38 @@
+// Copyright 2026 The Chromium Authors
+// Use of this source code is governed by a BSD-style license that can be
+// found in the LICENSE file.
+
+syntax = "proto3";
+
+package browser_actuator;
+
+option optimize_for = LITE_RUNTIME;
+
+// These mirror the internal debug task ingress protos. Do not modify without
+// updating the corresponding protos.
+
+// Feature-specific startup parameters packed inside
+// StartTaskCommand.feature_payload when StartTaskCommand.use_case is
+// TASK_USE_CASE_DEBUG. Intended for debug and developer testing only.
+//
+// Next ID: 6
+message DebugTaskPayload {
+  // Natural-language instruction prompt for the debug task.
+  string prompt = 1;
+
+  // Optional human-readable title for the debug task.
+  string title = 2;
+
+  // Optional HTTPS origins ("https://<host>" or "https://<host>/", with no
+  // port, userinfo, non-root path, query, or fragment) used to build the debug
+  // task's site allowlist rules. The backend reduces each origin host to its
+  // registrable site (eTLD+1, for example "https://shop.example.com" ->
+  // "example.com"). When empty, no site allowlist is attached.
+  repeated string allowed_origins = 3;
+
+  // Optional backend configuration override identifier for debug testing.
+  string backend_config_override = 4;
+
+  // Optional key-value experiment flag overrides for debug testing.
+  map<string, string> experiment_flag_overrides = 5;
+}

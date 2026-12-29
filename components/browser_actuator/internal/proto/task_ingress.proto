@@ -20,12 +20,15 @@ option optimize_for = LITE_RUNTIME;
 // number (and name).
 
 // Identifies the agentic task use case being initiated via Task Ingress.
-// Next ID: 2
+// Next ID: 3
 enum TaskUseCase {
   // Default value. Should not be used.
   TASK_USE_CASE_UNSPECIFIED = 0;
   // Automated Password Change (APC) task initiated from Chrome.
   TASK_USE_CASE_AUTO_PASSWORD_CHANGE = 1;
+  // Debug/testing-only custom task initiated from Chrome. Rejected by the
+  // server unless server-side debug gating is enabled.
+  TASK_USE_CASE_DEBUG = 2;
 }
 
 // Execution mode requested by the client for surfaces newly created by an

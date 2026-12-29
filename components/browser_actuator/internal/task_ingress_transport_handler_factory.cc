@@ -29,9 +29,47 @@
 #include "components/browser_actuator/internal/proto/task_ingress.to_value.h"
 #include "components/browser_actuator/public/proto/auto_password_change.pb.h"  // nogncheck
 #include "components/browser_actuator/public/proto/auto_password_change.to_value.h"
+#include "components/browser_actuator/public/proto/debug_task.pb.h"  // nogncheck
+#include "components/browser_actuator/public/proto/debug_task.to_value.h"
 #endif  // BUILDFLAG(ENABLE_STREAM_TRANSPORT_PAYLOAD_DECODING)
 
 namespace browser_actuator {
+
+#if BUILDFLAG(ENABLE_STREAM_TRANSPORT_PAYLOAD_DECODING)
+namespace {
+
+template <typename PayloadT>
+std::optional<base::DictValue> TryDecodeFeaturePayload(
+    const StartTaskCommand& start_task,
+    TaskUseCase expected_use_case) {
+  const auto& feature_payload = start_task.feature_payload();
+  PayloadT payload;
+  const bool matches =
+      feature_payload.type_url().empty()
+          ? start_task.use_case() == expected_use_case
+          : stream_transport::MatchesTypeUrl(feature_payload.type_url(),
+                                             payload.GetTypeName());
+  if (!matches || !payload.ParseFromString(feature_payload.value())) {
+    return std::nullopt;
+  }
+  return ToValue(payload).TakeDict();
+}
+
+std::optional<base::DictValue> DecodeFeaturePayloadForDiagnostics(
+    const StartTaskCommand& start_task) {
+  if (start_task.feature_payload().value().empty()) {
+    return std::nullopt;
+  }
+  if (auto decoded = TryDecodeFeaturePayload<AutoPasswordChangeTaskPayload>(
+          start_task, TASK_USE_CASE_AUTO_PASSWORD_CHANGE)) {
+    return decoded;
+  }
+  return TryDecodeFeaturePayload<DebugTaskPayload>(start_task,
+                                                   TASK_USE_CASE_DEBUG);
+}
+
+}  // namespace
+#endif  // BUILDFLAG(ENABLE_STREAM_TRANSPORT_PAYLOAD_DECODING)
 
 TaskIngressTransportHandlerFactory::TaskIngressTransportHandlerFactory() =
     default;
@@ -101,20 +139,14 @@ TaskIngressTransportHandlerFactory::DecodePayloadForDiagnostics(
       }
       base::DictValue dict = ToValue(payload).TakeDict();
       if (payload.has_start_task() &&
-          payload.start_task().has_feature_payload() &&
-          !payload.start_task().feature_payload().value().empty()) {
-        const auto& feature_payload = payload.start_task().feature_payload();
-        AutoPasswordChangeTaskPayload apc_payload;
-        const bool is_apc =
-            feature_payload.type_url().empty()
-                ? payload.start_task().use_case() ==
-                      TASK_USE_CASE_AUTO_PASSWORD_CHANGE
-                : stream_transport::MatchesTypeUrl(feature_payload.type_url(),
-                                                   apc_payload.GetTypeName());
-        if (is_apc && apc_payload.ParseFromString(feature_payload.value())) {
+          payload.start_task().has_feature_payload()) {
+        if (std::optional<base::DictValue> decoded_feature_payload =
+                DecodeFeaturePayloadForDiagnostics(payload.start_task());
+            decoded_feature_payload.has_value()) {
           if (base::DictValue* feature_payload_dict =
                   dict.FindDictByDottedPath("start_task.feature_payload")) {
-            feature_payload_dict->Set("value", ToValue(apc_payload).TakeDict());
+            feature_payload_dict->Set("value",
+                                      std::move(*decoded_feature_payload));
           }
         }
       }

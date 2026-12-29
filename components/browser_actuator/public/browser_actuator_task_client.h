@@ -17,7 +17,7 @@ namespace browser_actuator {
 // Client interface for starting and observing direct task execution.
 class BrowserActuatorTaskClient {
  public:
-  enum class UseCase { kAutoPasswordChange };
+  enum class UseCase { kAutoPasswordChange, kDebug };
   enum class CompletionStatus { kSucceeded, kFailed, kCancelled };
   // Visibility mode requested by the client for newly created task surfaces.
   // `kUnspecified` lets the server apply the use case's default mode.

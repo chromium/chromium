@@ -11,7 +11,17 @@ proto_library("auto_password_change_proto") {
   proto_in_dir = "//"
 }
 
-# base::Value serialization for AutoPasswordChangeTaskPayload, used by
+proto_library("debug_task_proto") {
+  visibility = [
+    ":*",
+    "//chrome/browser/browser_actuator/internals/*",
+    "//components/browser_actuator/*",
+  ]
+  sources = [ "debug_task.proto" ]
+  proto_in_dir = "//"
+}
+
+# base::Value serialization for task ingress feature payloads, used by
 # chrome://browser-actuator-internals to dump recorded sessions.
 # Disabled on official and 32-bit Android builds to avoid APK binary size
 # growth in the base module from generated ToValue() code.
@@ -23,6 +33,18 @@ if (enable_stream_transport_payload_decoding) {
     ]
     sources = [ "auto_password_change.proto" ]
     deps = [ ":auto_password_change_proto" ]
+    proto_in_dir = "//"
+    omit_stream_operators = true
+    omit_equality = true
+  }
+
+  proto_extras("debug_task_proto_extras") {
+    visibility = [
+      ":*",
+      "//components/browser_actuator/*",
+    ]
+    sources = [ "debug_task.proto" ]
+    deps = [ ":debug_task_proto" ]
     proto_in_dir = "//"
     omit_stream_operators = true
     omit_equality = true

@@ -27,6 +27,9 @@ BASE_DECLARE_FEATURE(kEnableBrowserActuatorForGlicExperimentalTriggering);
 // Enables Chrome-initiated task ingress sessions.
 BASE_DECLARE_FEATURE(kBrowserActuatorTaskIngress);
 
+// Enables custom debug task ingress sessions for developer testing.
+BASE_DECLARE_FEATURE(kBrowserActuatorTaskIngressDebug);
+
 // Enables recording and uploading actuation flow logs.
 BASE_DECLARE_FEATURE(kBrowserActuatorFlowLogging);
 // The OAuth2 scope used by the Browser Actuator for authentication with

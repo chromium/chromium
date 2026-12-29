@@ -11,6 +11,7 @@
 
 #include "base/check.h"
 #include "base/check_op.h"
+#include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/location.h"
 #include "base/notreached.h"
@@ -58,6 +59,8 @@ TaskUseCase ToProtoTaskUseCase(BrowserActuatorTaskClient::UseCase use_case) {
   switch (use_case) {
     case BrowserActuatorTaskClient::UseCase::kAutoPasswordChange:
       return TASK_USE_CASE_AUTO_PASSWORD_CHANGE;
+    case BrowserActuatorTaskClient::UseCase::kDebug:
+      return TASK_USE_CASE_DEBUG;
   }
   NOTREACHED();
 }
@@ -79,6 +82,7 @@ std::string_view FeaturePayloadTypeUrlPrefix(
     BrowserActuatorTaskClient::UseCase use_case) {
   switch (use_case) {
     case BrowserActuatorTaskClient::UseCase::kAutoPasswordChange:
+    case BrowserActuatorTaskClient::UseCase::kDebug:
       return stream_transport::kTypeUrlPrefix;
   }
   NOTREACHED();
@@ -188,6 +192,13 @@ void BrowserActuatorTaskClientImpl::StartTask(
     return;
   }
   CHECK_EQ(state_, State::kIdle);
+  if (use_case == UseCase::kDebug &&
+      !base::FeatureList::IsEnabled(kBrowserActuatorTaskIngressDebug)) {
+    state_ = State::kDone;
+    NotifyTaskCompleted(
+        {CompletionStatus::kFailed, "Debug task ingress is disabled"});
+    return;
+  }
   std::string client_id = device_id_provider_.Run();
   if (client_id.empty()) {
     state_ = State::kDone;

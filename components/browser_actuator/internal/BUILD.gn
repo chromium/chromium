@@ -87,6 +87,8 @@ source_set("task_ingress_transport_handler_factory_impl") {
       "//components/browser_actuator/internal/proto:task_ingress_proto_extras_to_value",
       "//components/browser_actuator/public/proto:auto_password_change_proto",
       "//components/browser_actuator/public/proto:auto_password_change_proto_extras_to_value",
+      "//components/browser_actuator/public/proto:debug_task_proto",
+      "//components/browser_actuator/public/proto:debug_task_proto_extras_to_value",
     ]
   }
 }
@@ -129,6 +131,7 @@ source_set("unit_tests") {
     "//components/browser_actuator/public",
     "//components/browser_actuator/public/proto:auto_password_change_proto",
     "//components/browser_actuator/public/proto:browser_actuator_flow_proto",
+    "//components/browser_actuator/public/proto:debug_task_proto",
     "//components/browser_actuator/public/proto:logging_service_proto",
     "//components/browser_actuator/test_support:fake_task_client",
     "//components/stream_transport/public",

@@ -25,6 +25,7 @@
 #include "base/base64.h"
 #include "base/values.h"
 #include "components/browser_actuator/public/proto/auto_password_change.pb.h"
+#include "components/browser_actuator/public/proto/debug_task.pb.h"
 #endif  // BUILDFLAG(ENABLE_STREAM_TRANSPORT_PAYLOAD_DECODING)
 
 namespace browser_actuator {
@@ -360,6 +361,85 @@ TEST_F(TaskIngressTransportHandlerFactoryTest,
       "example.org");
 }
 
+TEST_F(TaskIngressTransportHandlerFactoryTest,
+       DecodePayloadForDiagnosticsUpstreamStartTaskWithDebugTaskPayload) {
+  DebugTaskPayload debug_payload;
+  debug_payload.set_prompt("Check the status page");
+  debug_payload.set_title("Status check");
+  debug_payload.add_allowed_origins("https://example.com");
+  debug_payload.add_allowed_origins("https://status.example.com");
+  debug_payload.set_backend_config_override("staging_v2");
+  (*debug_payload.mutable_experiment_flag_overrides())["flag_a"] = "true";
+  (*debug_payload.mutable_experiment_flag_overrides())["flag_b"] = "42";
+
+  TaskIngressUpstreamPayload upstream;
+  StartTaskCommand* cmd = upstream.mutable_start_task();
+  cmd->set_use_case(TASK_USE_CASE_DEBUG);
+  cmd->set_client_id("debug-client-guid");
+  cmd->set_execution_mode(TASK_EXECUTION_MODE_HEADED);
+  cmd->mutable_feature_payload()->set_type_url(base::StrCat(
+      {stream_transport::kTypeUrlPrefix, debug_payload.GetTypeName()}));
+  cmd->mutable_feature_payload()->set_value(debug_payload.SerializeAsString());
+
+  std::optional<base::DictValue> decoded = factory_.DecodePayloadForDiagnostics(
+      stream_transport::PayloadType::kTaskIngress,
+      stream_transport::MessageDirection::kUpstream,
+      base::StrCat({stream_transport::kTypeUrlPrefix, upstream.GetTypeName()}),
+      upstream.SerializeAsString());
+  ASSERT_TRUE(decoded.has_value());
+
+  const base::DictValue* start_task = decoded->FindDict("start_task");
+  ASSERT_NE(start_task, nullptr);
+  EXPECT_EQ(start_task->FindStr("use_case"), "TASK_USE_CASE_DEBUG");
+  EXPECT_EQ(start_task->FindStr("client_id"), "debug-client-guid");
+  EXPECT_EQ(start_task->FindStr("execution_mode"),
+            "TASK_EXECUTION_MODE_HEADED");
+
+  const base::DictValue* feature_payload =
+      start_task->FindDict("feature_payload");
+  ASSERT_NE(feature_payload, nullptr);
+  EXPECT_EQ(feature_payload->FindStr("type_url"),
+            "type.googleapis.com/browser_actuator.DebugTaskPayload");
+  const base::DictValue* feature_value = feature_payload->FindDict("value");
+  ASSERT_NE(feature_value, nullptr);
+  EXPECT_EQ(feature_value->FindStr("prompt"), "Check the status page");
+  EXPECT_EQ(feature_value->FindStr("title"), "Status check");
+  const base::ListValue* allowed_origins =
+      feature_value->FindList("allowed_origins");
+  ASSERT_NE(allowed_origins, nullptr);
+  ASSERT_EQ(allowed_origins->size(), 2u);
+  EXPECT_EQ((*allowed_origins)[0].GetString(), "https://example.com");
+  EXPECT_EQ((*allowed_origins)[1].GetString(), "https://status.example.com");
+  EXPECT_EQ(feature_value->FindStr("backend_config_override"), "staging_v2");
+  const base::DictValue* flag_overrides =
+      feature_value->FindDict("experiment_flag_overrides");
+  ASSERT_NE(flag_overrides, nullptr);
+  EXPECT_EQ(flag_overrides->FindStr("flag_a"), "true");
+  EXPECT_EQ(flag_overrides->FindStr("flag_b"), "42");
+}
+
+TEST_F(TaskIngressTransportHandlerFactoryTest,
+       DecodePayloadForDiagnosticsUpstreamStartTaskWithDebugEmptyTypeUrl) {
+  DebugTaskPayload debug_payload;
+  debug_payload.set_prompt("Fallback prompt");
+
+  TaskIngressUpstreamPayload upstream;
+  StartTaskCommand* cmd = upstream.mutable_start_task();
+  cmd->set_use_case(TASK_USE_CASE_DEBUG);
+  cmd->set_client_id("debug-empty-type-url");
+  cmd->mutable_feature_payload()->set_value(debug_payload.SerializeAsString());
+
+  std::optional<base::DictValue> decoded = factory_.DecodePayloadForDiagnostics(
+      stream_transport::PayloadType::kTaskIngress,
+      stream_transport::MessageDirection::kUpstream, /*type_url=*/"",
+      upstream.SerializeAsString());
+  ASSERT_TRUE(decoded.has_value());
+
+  EXPECT_EQ(
+      decoded->FindStrByDottedPath("start_task.feature_payload.value.prompt"),
+      "Fallback prompt");
+}
+
 TEST_F(
     TaskIngressTransportHandlerFactoryTest,
     DecodePayloadForDiagnosticsUpstreamFallsBackToBase64ForUnknownOrMalformedFeaturePayload) {
@@ -403,6 +483,25 @@ TEST_F(
     ASSERT_TRUE(decoded.has_value());
     EXPECT_EQ(decoded->FindStrByDottedPath("start_task.feature_payload.value"),
               base::Base64Encode("not-a-valid-proto"));
+  }
+
+  // 2b. Malformed DebugTaskPayload bytes keep Base64 fallback.
+  {
+    TaskIngressUpstreamPayload upstream;
+    StartTaskCommand* cmd = upstream.mutable_start_task();
+    cmd->set_use_case(TASK_USE_CASE_DEBUG);
+    cmd->mutable_feature_payload()->set_type_url(
+        "type.googleapis.com/browser_actuator.DebugTaskPayload");
+    cmd->mutable_feature_payload()->set_value("not-a-valid-debug-proto");
+
+    std::optional<base::DictValue> decoded =
+        factory_.DecodePayloadForDiagnostics(
+            stream_transport::PayloadType::kTaskIngress,
+            stream_transport::MessageDirection::kUpstream, /*type_url=*/"",
+            upstream.SerializeAsString());
+    ASSERT_TRUE(decoded.has_value());
+    EXPECT_EQ(decoded->FindStrByDottedPath("start_task.feature_payload.value"),
+              base::Base64Encode("not-a-valid-debug-proto"));
   }
 
   // 3. Empty feature_payload type_url with unspecified use_case does not guess

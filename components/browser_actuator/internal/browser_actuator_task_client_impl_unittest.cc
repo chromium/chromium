@@ -20,13 +20,16 @@
 #include "base/memory/weak_ptr.h"
 #include "base/observer_list.h"
 #include "base/strings/strcat.h"
+#include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
 #include "base/time/time.h"
 #include "base/types/expected.h"
 #include "components/browser_actuator/internal/proto/task_ingress.pb.h"
 #include "components/browser_actuator/internal/task_ingress_transport_handler_factory.h"
 #include "components/browser_actuator/public/browser_actuator_task_client.h"
+#include "components/browser_actuator/public/features.h"
 #include "components/browser_actuator/public/proto/auto_password_change.pb.h"
+#include "components/browser_actuator/public/proto/debug_task.pb.h"
 #include "components/stream_transport/public/common.h"
 #include "components/stream_transport/public/transport_channel.h"
 #include "components/stream_transport/public/transport_handler.h"
@@ -41,16 +44,29 @@ namespace browser_actuator {
 namespace {
 
 using ::testing::AllOf;
+using ::testing::ElementsAre;
 using ::testing::Field;
 using ::testing::IsEmpty;
 using ::testing::Not;
+using ::testing::Pair;
 using ::testing::StrictMock;
+using ::testing::UnorderedElementsAre;
 
 AutoPasswordChangeTaskPayload MakeSamplePayload() {
   AutoPasswordChangeTaskPayload payload;
   payload.set_change_password_url(
       "https://example.com/.well-known/change-password");
   payload.set_domain("example.com");
+  return payload;
+}
+
+DebugTaskPayload MakeSampleDebugPayload() {
+  DebugTaskPayload payload;
+  payload.set_prompt("Check the status page");
+  payload.set_title("Status check");
+  payload.add_allowed_origins("https://example.com");
+  payload.set_backend_config_override("staging");
+  (*payload.mutable_experiment_flag_overrides())["flag_a"] = "true";
   return payload;
 }
 
@@ -409,6 +425,76 @@ TEST_F(BrowserActuatorTaskClientImplTest,
   ASSERT_TRUE(upstream_proto.has_start_task());
   EXPECT_EQ(upstream_proto.start_task().execution_mode(),
             TASK_EXECUTION_MODE_UNSPECIFIED);
+}
+
+TEST_F(BrowserActuatorTaskClientImplTest,
+       StartTaskDebugRejectedWhenFeatureDisabled) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(kBrowserActuatorTaskIngressDebug);
+
+  int device_id_calls = 0;
+  auto debug_client = std::make_unique<BrowserActuatorTaskClientImpl>(
+      &transport_service_, handler_factory_->GetWeakPtr(),
+      base::BindRepeating(
+          [](int* calls) {
+            ++(*calls);
+            return std::string("test-client-guid");
+          },
+          &device_id_calls));
+
+  // Completion must not run synchronously inside `StartTask()`.
+  debug_client->StartTask(BrowserActuatorTaskClient::UseCase::kDebug,
+                          MakeSampleDebugPayload(), &observer_, {});
+  EXPECT_EQ(debug_client->state(), BrowserActuatorTaskClientImpl::State::kDone);
+  EXPECT_EQ(device_id_calls, 0);
+  EXPECT_EQ(transport_service_.start_call_count(), 0);
+
+  EXPECT_CALL(observer_,
+              OnTaskCompleted(AllOf(
+                  Field(&BrowserActuatorTaskClient::Result::status,
+                        BrowserActuatorTaskClient::CompletionStatus::kFailed),
+                  Field(&BrowserActuatorTaskClient::Result::error_message,
+                        "Debug task ingress is disabled"))));
+  task_environment_.FastForwardBy(base::TimeDelta());
+}
+
+TEST_F(BrowserActuatorTaskClientImplTest,
+       StartTaskDebugSendsRequestAndAcceptsWhenFeatureEnabled) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeature(kBrowserActuatorTaskIngressDebug);
+
+  DebugTaskPayload payload = MakeSampleDebugPayload();
+  client_->StartTask(
+      BrowserActuatorTaskClient::UseCase::kDebug, payload, &observer_,
+      {.execution_mode = BrowserActuatorTaskClient::ExecutionMode::kHeaded});
+  const std::string session_id = client_->session_id();
+  EXPECT_EQ(transport_service_.start_call_count(), 1);
+
+  TaskIngressUpstreamPayload upstream_proto;
+  ASSERT_TRUE(upstream_proto.ParseFromString(
+      transport_service_.last_serialized_message()));
+  EXPECT_EQ(upstream_proto.start_task().use_case(), TASK_USE_CASE_DEBUG);
+  EXPECT_EQ(upstream_proto.start_task().client_id(), "test-client-guid");
+  EXPECT_EQ(upstream_proto.start_task().execution_mode(),
+            TASK_EXECUTION_MODE_HEADED);
+  EXPECT_EQ(upstream_proto.start_task().feature_payload().type_url(),
+            "type.googleapis.com/browser_actuator.DebugTaskPayload");
+  EXPECT_EQ(upstream_proto.start_task().feature_payload().value(),
+            payload.SerializeAsString());
+
+  DebugTaskPayload unpacked;
+  ASSERT_TRUE(unpacked.ParseFromString(
+      upstream_proto.start_task().feature_payload().value()));
+  EXPECT_EQ(unpacked.prompt(), "Check the status page");
+  EXPECT_EQ(unpacked.title(), "Status check");
+  EXPECT_THAT(unpacked.allowed_origins(), ElementsAre("https://example.com"));
+  EXPECT_EQ(unpacked.backend_config_override(), "staging");
+  EXPECT_THAT(unpacked.experiment_flag_overrides(),
+              UnorderedElementsAre(Pair("flag_a", "true")));
+
+  transport_service_.RespondSuccess(session_id);
+  EXPECT_EQ(client_->state(), BrowserActuatorTaskClientImpl::State::kAccepted);
+  EXPECT_NE(nullptr, transport_service_.GetSession(session_id));
 }
 
 TEST_F(BrowserActuatorTaskClientImplTest,
