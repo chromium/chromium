@@ -39,7 +39,7 @@ void ApplicationStatusListener::NotifyApplicationStateChange(ApplicationState st
 // In .cc
 ...
 void ApplicationStatusListener::NotifyApplicationStateChange(ApplicationState state) {
-  JApplicationStatusClass::registerThreadSafeNativeApplicationStateListener(AttachCurrentThread());
+  ApplicationStatusJni::registerThreadSafeNativeApplicationStateListener(AttachCurrentThread());
 }
 ```
 
@@ -59,7 +59,7 @@ int ContentUriGetFd(const JavaRef<jobject>& java_parcel_file_descriptor) {
 // In .cc
 ...
 int ContentUriGetFd(JavaRef<jobject> java_parcel_file_descriptor) {
-  int fd = JContentUriUtilsClass::getFd(env, java_parcel_file_descriptor);
+  int fd = ContentUriUtilsJni::getFd(env, java_parcel_file_descriptor);
 }
 ```
 

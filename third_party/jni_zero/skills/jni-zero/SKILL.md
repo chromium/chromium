@@ -125,7 +125,7 @@ Defining native entry point methods:
 - **Instance Methods**: Replace `Java_MyClass_method(env, ref, ...)` with
   `ref->method(env, ...)`.
 - **Static Methods**: Replace `Java_MyClass_method(env, ...)` with
-  `JMyClassClass::method(env, ...)`.
+  `MyClassJni::method(env, ...)`.
 - Methods taking `java.lang.Object` will take `jobject`. If you have a
   `JavaRef<jobject>`, you can pass it directly.
 
