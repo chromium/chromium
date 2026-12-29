@@ -7,12 +7,14 @@
 
 #include <optional>
 #include <string>
+#include <string_view>
 
-#include "chrome/browser/android/tab_android.h"
 #include "components/saved_tab_groups/public/types.h"
 #include "components/signin/public/base/consent_level.h"
 #include "components/tab_groups/tab_group_color.h"
 #include "google_apis/gaia/gaia_id.h"
+
+class TabAndroid;
 
 // Utilities that interface with Java to support Sync testing on Android.
 

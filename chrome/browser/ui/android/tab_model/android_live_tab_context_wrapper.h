@@ -15,7 +15,6 @@
 #include "base/memory/raw_ptr.h"
 #include "base/uuid.h"
 #include "chrome/browser/android/historical_tab_saver.h"
-#include "chrome/browser/android/tab_android.h"
 #include "chrome/browser/tab/web_contents_state.h"
 #include "chrome/browser/ui/android/tab_model/android_live_tab_context.h"
 #include "components/sessions/core/live_tab.h"
@@ -23,6 +22,7 @@
 #include "components/tab_groups/tab_group_id.h"
 #include "components/tab_groups/tab_group_visual_data.h"
 
+class TabAndroid;
 class TabModel;
 
 // Subclass for supplying tabs and group data for bulk tab closures.

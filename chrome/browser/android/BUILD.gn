@@ -891,7 +891,6 @@ if (is_android) {
       "//chrome/browser/ui/initial_webui:utils",
       "//chrome/browser/ui/tabs:page_context_eligibility_helper",
       "//chrome/browser/ui/tabs/alert:impl",
-      "//chrome/browser/ui/tabs/alert:tab_alert",
       "//chrome/browser/ui/tabs/tab_strip_api/android_tab_model_impl",
       "//chrome/browser/ui/webui/notifications_internals",
       "//chrome/browser/ui/webui/notifications_internals:impl",

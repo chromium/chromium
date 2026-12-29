@@ -38,7 +38,6 @@ source_set("web_navigation") {
     "//chrome/browser/ui/browser_window",
     "//chrome/common",
     "//chrome/common/extensions/api",
-    "//content/public/browser",
     "//content/public/common",
     "//extensions/common:common_constants",
     "//extensions/common:mojom",

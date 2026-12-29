@@ -50,11 +50,11 @@ source_set("impl") {
     "tab_model_observer_jni_bridge.h",
   ]
 
-  public_deps = [ "//chrome/browser/android:tabs_public" ]
   deps = [
     ":tab_model",
     "//chrome/android:chrome_jni_headers",
     "//chrome/browser:browser_process",
+    "//chrome/browser/android:tabs_public",
     "//chrome/browser/content_settings:content_settings_factory",
     "//chrome/browser/glic",
     "//chrome/browser/performance_manager",
@@ -98,7 +98,6 @@ source_set("test_support") {
   deps = [
     "//chrome/browser/flags:flags_android",
     "//chrome/browser/profiles:profile",
-    "//chrome/browser/ui/android/tab_model",
     "//chrome/browser/ui/browser_window",
   ]
 }
