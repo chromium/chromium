@@ -58,7 +58,22 @@ class JsInProcessFuzzer : public InProcessFuzzer {
   // programs run before it.
   int RunInMainFrame(content::WebContents* contents, std::string_view js);
 
+  // Ensures that the Mojo scripts page at `page_path` is loaded and has the
+  // isolation harness installed. Returns false if either step fails.
+  //
+  // Reuses the current page if possible. Navigates if on a different page, if
+  // cleaning up after the last program failed (e.g. the program reloaded the
+  // page), or if on an error page. An error page can arise if the
+  // `mojo-scripts-page` is invalid or if the program navigates to an
+  // unreachable URL.
+  bool EnsureIsolationHarness(content::WebContents* contents,
+                              std::string_view page_path);
+
   base::test::ScopedFeatureList scoped_feature_list_;
+
+  // Whether the isolation harness is installed in the current page and cleaned
+  // up after the last program.
+  bool isolation_harness_ready_ = false;
 };
 
 REGISTER_IN_PROCESS_FUZZER(JsInProcessFuzzer)
@@ -125,6 +140,61 @@ std::optional<std::string_view> GetMojoScriptsPagePath(std::string_view js) {
   }
   return line;
 }
+
+// Installed once per Mojo scripts page. Programs reuse the page, as loading the
+// MojoJS bindings is slow, so the Mojo handles and watchers that a program
+// leaves open would affect the programs run after it. This records them, and
+// `__isolationHarness.cleanUp()` closes them after each program.
+constexpr std::string_view kIsolationHarnessScript = R"JS(
+(() => {
+  // Handles and watchers for the active run.
+  const handles = new Set();
+  const watchers = new Set();
+
+  const track = (handle) => {
+    // Mojo calls that fail return a result without handles.
+    if (handle) {
+      handles.add(handle);
+    }
+  };
+  const wrap = (target, name, onResult) => {
+    const original = target[name];
+    target[name] = function(...args) {
+      const result = Reflect.apply(original, this, args);
+      onResult(result);
+      return result;
+    };
+  };
+  wrap(Mojo, 'createMessagePipe', (r) => {
+    track(r.handle0);
+    track(r.handle1);
+  });
+  wrap(Mojo, 'createDataPipe', (r) => {
+    track(r.producer);
+    track(r.consumer);
+  });
+  wrap(Mojo, 'createSharedBuffer', (r) => track(r.handle));
+  wrap(MojoHandle.prototype, 'readMessage', (r) => r.handles?.forEach(track));
+  wrap(MojoHandle.prototype, 'duplicateBufferHandle', (r) => track(r.handle));
+  wrap(MojoHandle.prototype, 'watch', (watcher) => watchers.add(watcher));
+
+  function cleanUp() {
+    // Closing a handle schedules the callbacks of its watchers, which would run
+    // the program's code after it has finished. Cancel the watchers to prevent
+    // this.
+    for (const watcher of watchers) {
+      watcher.cancel();
+    }
+    watchers.clear();
+    for (const handle of handles) {
+      handle.close();
+    }
+    handles.clear();
+  }
+
+  Object.defineProperty(globalThis, '__isolationHarness', {value: {cleanUp}});
+})();
+)JS";
 
 }  // namespace
 
@@ -255,21 +325,20 @@ int JsInProcessFuzzer::Fuzz(const uint8_t* data, size_t size) {
 int JsInProcessFuzzer::FuzzMojoProgram(content::WebContents* contents,
                                        std::string_view page_path,
                                        std::string_view js) {
-  // Navigate to the scripts page if not already on it, or if an earlier
-  // navigation failed and left an error page. An error page can arise if the
-  // `mojo-scripts-page` is invalid or if the program navigates to an
-  // unreachable URL.
-  if (contents->GetPrimaryMainFrame()->IsErrorDocument() ||
-      contents->GetLastCommittedURL().path() != page_path) {
-    GURL page_url = embedded_https_test_server().GetURL(kTestHost, page_path);
-    if (!content::NavigateToURL(contents, page_url)) {
-      return kIsFuzzilli ? -1 : 0;
-    }
+  if (!EnsureIsolationHarness(contents, page_path)) {
+    return kIsFuzzilli ? -1 : 0;
   }
 
   // Generated programs are already wrapped in a function, which keeps their
   // `var` and function declarations out of the global scope.
-  return RunInMainFrame(contents, js);
+  const int result = RunInMainFrame(contents, js);
+
+  // This is a separate call so that it also runs if the program threw. It fails
+  // if the program navigated, as the harness is then gone.
+  isolation_harness_ready_ =
+      content::ExecJs(contents, "__isolationHarness.cleanUp()",
+                      content::EXECUTE_SCRIPT_NO_USER_GESTURE);
+  return result;
 }
 
 int JsInProcessFuzzer::RunInMainFrame(content::WebContents* contents,
@@ -290,4 +359,23 @@ int JsInProcessFuzzer::RunInMainFrame(content::WebContents* contents,
     return -1;
   }
   return 0;
+}
+
+bool JsInProcessFuzzer::EnsureIsolationHarness(content::WebContents* contents,
+                                               std::string_view page_path) {
+  if (isolation_harness_ready_ &&
+      !contents->GetPrimaryMainFrame()->IsErrorDocument() &&
+      contents->GetLastCommittedURL().path() == page_path) {
+    return true;
+  }
+  isolation_harness_ready_ = false;
+
+  GURL page_url = embedded_https_test_server().GetURL(kTestHost, page_path);
+  if (!content::NavigateToURL(contents, page_url)) {
+    return false;
+  }
+  isolation_harness_ready_ =
+      content::ExecJs(contents, kIsolationHarnessScript,
+                      content::EXECUTE_SCRIPT_NO_USER_GESTURE);
+  return isolation_harness_ready_;
 }
