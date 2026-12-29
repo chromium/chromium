@@ -479,6 +479,7 @@ test("ios_chrome_unittests") {
     "//ios/chrome/browser/keyboard/ui_bundled:unit_tests",
     "//ios/chrome/browser/language/model:unit_tests",
     "//ios/chrome/browser/lens/model:unit_tests",
+    "//ios/chrome/browser/lens/ui_bundled:unit_tests",
     "//ios/chrome/browser/lens_overlay/coordinator:unit_tests",
     "//ios/chrome/browser/lens_overlay/model:unit_tests",
     "//ios/chrome/browser/lens_overlay/public:unit_tests",

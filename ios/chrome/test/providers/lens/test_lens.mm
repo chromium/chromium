@@ -2,6 +2,8 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#import "ios/chrome/test/providers/lens/test_lens.h"
+
 #import <UIKit/UIKit.h>
 
 #import <optional>
@@ -52,9 +54,28 @@ UIViewController<ChromeLensOverlay>* NewChromeLensOverlay(
   return [[TestLensOverlayController alloc] init];
 }
 
+namespace test {
+namespace {
+
+// Whether Lens is reported as supported in tests.
+bool g_lens_supported = false;
+
+}  // namespace
+
+ScopedLensSupported::ScopedLensSupported(bool supported)
+    : previous_supported_(g_lens_supported) {
+  g_lens_supported = supported;
+}
+
+ScopedLensSupported::~ScopedLensSupported() {
+  g_lens_supported = previous_supported_;
+}
+
+}  // namespace test
+
 bool IsLensSupported() {
-  // Lens is not supported for tests.
-  return false;
+  // Tests can control whether Lens is supported.
+  return test::g_lens_supported;
 }
 
 std::optional<std::string> GenerateLensSapisidHash(
