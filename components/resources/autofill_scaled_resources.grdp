@@ -149,11 +149,6 @@
     <structure type="chrome_scaled_image" name="IDR_AUTOFILL_METADATA_CC_CAPITALONE" file="autofill/cc-generic_old.png" />
   </if>
 
-  <if expr="not is_android and _google_chrome">
-    <structure type="chrome_scaled_image" name="IDR_AUTOFILL_MIGRATION_DIALOG_HEADER" file="google_chrome/autofill/migration_header.png" />
-    <structure type="chrome_scaled_image" name="IDR_AUTOFILL_MIGRATION_DIALOG_HEADER_DARK" file="google_chrome/autofill/migration_header_dark.png" />
-  </if>
-
   <structure type="chrome_scaled_image" name="IDR_CREDIT_CARD_CVC_HINT_BACK" file="autofill/credit_card_cvc_hint.png" />
   <structure type="chrome_scaled_image" name="IDR_CREDIT_CARD_CVC_HINT_FRONT_AMEX" file="autofill/credit_card_cvc_hint_amex.png" />
   <if expr="is_ios or is_android">
