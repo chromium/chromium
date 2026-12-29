@@ -209,10 +209,14 @@ std::vector<OpenTabInfo> GetOpenTabs(BrowserWindowInterface* browser_window) {
     if (!contents) {
       continue;
     }
+    const GURL& url = contents->GetLastCommittedURL();
+    if (!IsUrlValidForContextSharing(url)) {
+      continue;
+    }
     const SessionID session_id = sessions::SessionTabHelper::IdForTab(contents);
     if (session_id.is_valid()) {
-      open_tabs.push_back({session_id, contents->GetLastCommittedURL(),
-                           base::UTF16ToUTF8(contents->GetTitle())});
+      open_tabs.push_back(
+          {session_id, url, base::UTF16ToUTF8(contents->GetTitle())});
     }
   }
   return open_tabs;

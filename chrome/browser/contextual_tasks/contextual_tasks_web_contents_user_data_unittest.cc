@@ -1986,6 +1986,83 @@ TEST_F(
 }
 
 TEST_F(ContextualTasksWebContentsUserDataTest,
+       HandleThreadContextLibraryUpdateFromAim_FiltersInternalAndInvalidUrls) {
+  base::test::ScopedFeatureList feature_list{kContextualTasksContextLibrary};
+  base::HistogramTester histogram_tester;
+
+  ui::UnownedUserDataHost unowned_user_data_host;
+  testing::NiceMock<MockBrowserWindowInterface> mock_browser_window;
+  ON_CALL(mock_browser_window, GetUnownedUserDataHost())
+      .WillByDefault(testing::ReturnRef(unowned_user_data_host));
+  ON_CALL(mock_browser_window, GetProfile())
+      .WillByDefault(testing::Return(profile_.get()));
+  ON_CALL(testing::Const(mock_browser_window), GetProfile())
+      .WillByDefault(testing::Return(profile_.get()));
+  testing::NiceMock<MockTabListInterface> mock_tab_list;
+  ui::ScopedUnownedUserData<TabListInterface> tab_list_registration(
+      unowned_user_data_host, mock_tab_list);
+
+  const std::vector<GURL> kDisallowedUrls = {
+      GURL("chrome://settings"),
+      GURL("chrome-untrusted://print"),
+      GURL("chrome-extension://abcdefghijklmnopabcdefghijklmnop/page.html"),
+      GURL("about:blank"),
+  };
+
+  std::vector<std::unique_ptr<tabs::MockTabInterface>> mock_tabs;
+  std::vector<tabs::TabInterface*> all_tabs;
+  for (const GURL& url : kDisallowedUrls) {
+    content::WebContents* tab_contents =
+        web_contents_factory_->CreateWebContents(profile_.get());
+    sessions::SessionTabHelper::CreateForWebContents(tab_contents,
+                                                     base::NullCallback());
+    content::WebContentsTester::For(tab_contents)->SetLastCommittedURL(url);
+
+    auto mock_tab = std::make_unique<tabs::MockTabInterface>();
+    ON_CALL(*mock_tab, GetProfile())
+        .WillByDefault(testing::Return(profile_.get()));
+    ON_CALL(*mock_tab, GetContents())
+        .WillByDefault(testing::Return(tab_contents));
+    all_tabs.push_back(mock_tab.get());
+    mock_tabs.push_back(std::move(mock_tab));
+  }
+  ON_CALL(mock_tab_list, GetAllTabs()).WillByDefault(testing::Return(all_tabs));
+
+  auto session_handle = std::make_unique<testing::NiceMock<
+      contextual_search::MockContextualSearchSessionHandle>>();
+  auto* mock_handle = session_handle.get();
+  ContextualSearchWebContentsHelper::GetOrCreateForWebContents(web_contents_)
+      ->SetTaskSession(std::nullopt, std::move(session_handle),
+                       /*input_state_model=*/nullptr);
+  webui::SetBrowserWindowInterface(web_contents_, &mock_browser_window);
+
+  auto* user_data =
+      ContextualTasksWebContentsUserData::GetOrCreateForWebContents(
+          web_contents_);
+  ASSERT_NE(user_data, nullptr);
+
+  lens::SearchToClientMessage::UpdateThreadContextLibrary update;
+  int64_t next_context_id = 301;
+  for (const GURL& url : kDisallowedUrls) {
+    auto* ctx = update.add_contexts();
+    ctx->set_context_id(next_context_id++);
+    ctx->set_has_chrome_tab_data(true);
+    ctx->mutable_webpage()->set_url(url.spec());
+    ctx->mutable_webpage()->set_title("Disallowed Tab");
+  }
+
+  user_data->HandleThreadContextLibraryUpdateFromAim(update);
+
+  EXPECT_TRUE(mock_handle->GetTabContextState().restored.empty());
+  histogram_tester.ExpectUniqueSample(
+      "ContextualTasks.ThreadContextLibrary.RestoredTabCount", 0, 1);
+
+  webui::SetBrowserWindowInterface(web_contents_, nullptr);
+  web_contents_ = nullptr;
+  web_contents_factory_.reset();
+}
+
+TEST_F(ContextualTasksWebContentsUserDataTest,
        SmartTabSharing_DisabledWhenRearchitectureParamFalse) {
   base::test::ScopedFeatureList feature_list;
   feature_list.InitWithFeaturesAndParameters(

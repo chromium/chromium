@@ -5646,6 +5646,10 @@ IN_PROC_BROWSER_TEST_F(
 IN_PROC_BROWSER_TEST_F(
     ContextualTasksExtensionHandlerContextLibraryBrowserTest,
     OnWebviewMessage_UpdateThreadContextLibrary_UpdatesServiceAndClearsSubmittedTokens) {
+  ASSERT_TRUE(embedded_test_server()->Start());
+  const GURL tab_a_url = embedded_test_server()->GetURL("/title1.html");
+  const SessionID tab_a_id = OpenBackgroundTab(tab_a_url);
+
   auto* tasks_service =
       ContextualTasksServiceFactory::GetForProfile(browser()->GetProfile());
   ASSERT_NE(tasks_service, nullptr);
@@ -5659,7 +5663,7 @@ IN_PROC_BROWSER_TEST_F(
 
   contextual_search::FileInfo submitted_file;
   submitted_file.file_token = submitted_token;
-  submitted_file.tab_session_id = active_tab_id;
+  submitted_file.tab_session_id = tab_a_id;
   lens::LensOverlayRequestId req_id;
   req_id.set_context_id(101);
   submitted_file.request_id = req_id;
@@ -5670,7 +5674,7 @@ IN_PROC_BROWSER_TEST_F(
           Return(std::vector<contextual_search::FileInfo>{submitted_file}));
 
   lens::SearchToClientMessage::UpdateThreadContextLibrary library;
-  AddWebpageContext(library, 101, "https://example.com/a", "Tab A");
+  AddWebpageContext(library, 101, tab_a_url.spec(), "Tab A");
   auto* pdf_context = library.add_contexts();
   pdf_context->set_context_id(202);
   pdf_context->mutable_pdf()->set_url("https://example.com/doc.pdf");
@@ -5684,8 +5688,8 @@ IN_PROC_BROWSER_TEST_F(
   // The matching submitted FileInfo populates `tab_id` on the restored tab.
   const auto& restored = mock_session_handle_->GetTabContextState().restored;
   ASSERT_EQ(restored.size(), 1u);
-  EXPECT_EQ(restored[0].tab_id, active_tab_id);
-  EXPECT_EQ(restored[0].url, GURL("https://example.com/a"));
+  EXPECT_EQ(restored[0].tab_id, tab_a_id);
+  EXPECT_EQ(restored[0].url, tab_a_url);
   EXPECT_EQ(restored[0].title, "Tab A");
 
   // ContextualTasksService receives all committed URL resources (both tab and
@@ -5695,9 +5699,9 @@ IN_PROC_BROWSER_TEST_F(
   ASSERT_TRUE(updated_task.has_value());
   const std::vector<UrlResource> resources = updated_task->GetUrlResources();
   ASSERT_EQ(resources.size(), 2u);
-  EXPECT_EQ(resources[0].url, GURL("https://example.com/a"));
+  EXPECT_EQ(resources[0].url, tab_a_url);
   EXPECT_EQ(resources[0].title, "Tab A");
-  EXPECT_EQ(resources[0].tab_id, active_tab_id);
+  EXPECT_EQ(resources[0].tab_id, tab_a_id);
   EXPECT_TRUE(resources[0].has_chrome_tab_data);
   EXPECT_EQ(resources[1].url, GURL("https://example.com/doc.pdf"));
   EXPECT_EQ(resources[1].title, "Doc");
@@ -5840,6 +5844,10 @@ IN_PROC_BROWSER_TEST_F(
 IN_PROC_BROWSER_TEST_F(
     ContextualTasksExtensionHandlerContextLibraryBrowserTest,
     OnWebviewMessage_UpdateThreadContextLibrary_UsesHelperTaskIdAndMountsLibrary) {
+  ASSERT_TRUE(embedded_test_server()->Start());
+  const GURL tab_a_url = embedded_test_server()->GetURL("/title1.html");
+  const SessionID tab_a_id = OpenBackgroundTab(tab_a_url);
+
   auto* tasks_service =
       ContextualTasksServiceFactory::GetForProfile(browser()->GetProfile());
   ASSERT_NE(tasks_service, nullptr);
@@ -5852,11 +5860,9 @@ IN_PROC_BROWSER_TEST_F(
 
   base::UnguessableToken submitted_token = base::UnguessableToken::Create();
   mock_session_handle_->SetSubmittedContextTokens({submitted_token});
-  const SessionID active_tab_id =
-      sessions::SessionTabHelper::IdForTab(web_contents_);
   contextual_search::FileInfo submitted_file;
   submitted_file.file_token = submitted_token;
-  submitted_file.tab_session_id = active_tab_id;
+  submitted_file.tab_session_id = tab_a_id;
   lens::LensOverlayRequestId req_id;
   req_id.set_context_id(101);
   submitted_file.request_id = req_id;
@@ -5887,15 +5893,15 @@ IN_PROC_BROWSER_TEST_F(
       });
 
   lens::SearchToClientMessage::UpdateThreadContextLibrary library;
-  AddWebpageContext(library, 101, "https://example.com/a", "Tab A");
+  AddWebpageContext(library, 101, tab_a_url.spec(), "Tab A");
   SendUpdateThreadContextLibrary(library);
   mount_run_loop.Run();
   testing::Mock::VerifyAndClearExpectations(&mock_page_);
 
   const auto& restored = mock_session_handle_->GetTabContextState().restored;
   ASSERT_EQ(restored.size(), 1u);
-  EXPECT_EQ(restored[0].tab_id, active_tab_id);
-  EXPECT_EQ(restored[0].url, GURL("https://example.com/a"));
+  EXPECT_EQ(restored[0].tab_id, tab_a_id);
+  EXPECT_EQ(restored[0].url, tab_a_url);
 }
 
 IN_PROC_BROWSER_TEST_F(
