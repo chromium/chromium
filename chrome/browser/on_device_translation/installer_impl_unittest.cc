@@ -8,14 +8,17 @@
 #include <string>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 #include "base/command_line.h"
+#include "base/containers/flat_map.h"
 #include "base/files/file_path.h"
 #include "base/files/file_util.h"
 #include "base/files/scoped_temp_dir.h"
 #include "base/functional/callback_forward.h"
 #include "base/functional/callback_helpers.h"
 #include "base/logging.h"
+#include "base/memory/scoped_refptr.h"
 #include "base/metrics/field_trial_params.h"
 #include "base/native_library.h"
 #include "base/no_destructor.h"
@@ -51,6 +54,7 @@
 #include "components/prefs/pref_registry_simple.h"
 #include "components/prefs/testing_pref_service.h"
 #include "components/update_client/crx_update_item.h"
+#include "components/update_client/update_client.h"
 #include "components/update_client/update_client_errors.h"
 #include "content/public/test/browser_task_environment.h"
 #include "net/base/mock_network_change_notifier.h"
@@ -108,19 +112,34 @@ class OnDeviceTranslationInstallerTest : public ::testing::Test {
   void SetUp() override {
     auto mock_cus = std::make_unique<
         testing::NiceMock<component_updater::MockComponentUpdateService>>();
-    // We capture the installer, so its lifetime is extended from the
-    // `RegisterTranslateKitComponent` function.
+    // Retain registered installers and trigger their `Uninstall()` on
+    // `UnregisterComponent()` to match `CrxUpdateService` behavior.
     EXPECT_CALL(*mock_cus, RegisterComponent)
         .WillRepeatedly(
-            [&](const component_updater::ComponentRegistration& registration) {
-              // "Steal" the reference to keep it alive
-              captured_installer_ = registration.installer;
+            [this](
+                const component_updater::ComponentRegistration& registration) {
+              registered_installers_[registration.app_id] =
+                  registration.installer;
               return true;
             });
+    ON_CALL(*mock_cus, GetComponentIDs()).WillByDefault([this]() {
+      return RegisteredComponentIds();
+    });
     EXPECT_CALL(*mock_cus, GetOnDemandUpdater())
         .WillRepeatedly(ReturnRef(mock_ondemand_updater_));
     ON_CALL(*mock_cus, Cancel).WillByDefault(Return(false));
-    EXPECT_CALL(*mock_cus, UnregisterComponent).WillRepeatedly(Return(true));
+    EXPECT_CALL(*mock_cus, UnregisterComponent)
+        .WillRepeatedly([this](const std::string& id) {
+          auto it = registered_installers_.find(id);
+          if (it != registered_installers_.end()) {
+            scoped_refptr<update_client::CrxInstaller> installer =
+                std::move(it->second);
+            registered_installers_.erase(it);
+            installer->Uninstall();
+            return true;
+          }
+          return false;
+        });
     mock_cus_ = mock_cus.get();
     TestingBrowserProcess::GetGlobal()->SetComponentUpdater(
         std::move(mock_cus));
@@ -157,7 +176,9 @@ class OnDeviceTranslationInstallerTest : public ::testing::Test {
         net::NetworkChangeNotifier::CONNECTION_UNKNOWN);
     data_saver::ResetIsDataSaverEnabledForTesting();
     installer_.reset();
+    registered_installers_.clear();
     mock_cus_ = nullptr;
+    TestingBrowserProcess::GetGlobal()->SetComponentUpdater(nullptr);
 #if BUILDFLAG(IS_CHROMEOS)
     fake_image_loader_client_ = nullptr;
     ash::ImageLoaderClient::Shutdown();
@@ -195,6 +216,15 @@ class OnDeviceTranslationInstallerTest : public ::testing::Test {
         "min_env_version": "0.0.1"
   })"));
     }
+  }
+
+  std::vector<std::string> RegisteredComponentIds() const {
+    std::vector<std::string> ids;
+    ids.reserve(registered_installers_.size());
+    for (const auto& [id, installer] : registered_installers_) {
+      ids.push_back(id);
+    }
+    return ids;
   }
 
   component_updater::Callback StartInstallAndCaptureUpdate(
@@ -281,9 +311,10 @@ class OnDeviceTranslationInstallerTest : public ::testing::Test {
     base::test::ScopedFeatureList feature_list;
   };
 
-  // This installer is captured so its lifetime is extended and we do not end up
-  // with a dangling pointer to the policy installer.
-  scoped_refptr<update_client::CrxInstaller> captured_installer_;
+  // Retains registered installers by component ID so `UnregisterComponent()`
+  // can invoke `Uninstall()` as `CrxUpdateService` does.
+  base::flat_map<std::string, scoped_refptr<update_client::CrxInstaller>>
+      registered_installers_;
   ScopedTranslationFeatureList default_feature_list_;
   content::BrowserTaskEnvironment task_environment_;
 };
@@ -1454,7 +1485,7 @@ TEST_F(OnDeviceTranslationInstallerTest,
   // while keeping the observer list alive for late profile teardown.
   installer_->Shutdown();
 
-  captured_installer_.reset();
+  registered_installers_.clear();
   mock_cus_ = nullptr;
   TestingBrowserProcess::GetGlobal()->SetComponentUpdater(nullptr);
 

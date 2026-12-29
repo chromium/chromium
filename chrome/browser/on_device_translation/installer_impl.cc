@@ -681,11 +681,17 @@ void OnDeviceTranslationInstallerImpl::DownloadLanguagePack(
           [](base::WeakPtr<OnDeviceTranslationInstallerImpl> installer,
              LanguagePackKey language_pack,
              component_updater::TranslateKitLanguagePackComponentManager::
-                 RegistrationResult) {
+                 RegistrationResult result) {
             if (!installer) {
               return;
             }
             installer->language_pack_updates_in_progress_.Remove(language_pack);
+            if (result ==
+                component_updater::TranslateKitLanguagePackComponentManager::
+                    RegistrationResult::kCancelled) {
+              installer->notifier_->StopProgressTracking(language_pack);
+              return;
+            }
             installer->UpdateLanguagePackOnDemand(language_pack);
           },
           weak_ptr_factory_.GetWeakPtr(), language_pack),

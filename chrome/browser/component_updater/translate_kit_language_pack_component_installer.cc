@@ -7,19 +7,25 @@
 #include <algorithm>
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
 #include <vector>
 
 #include "base/check.h"
+#include "base/check_op.h"
+#include "base/containers/flat_map.h"
+#include "base/containers/map_util.h"
 #include "base/feature_list.h"
 #include "base/files/file_enumerator.h"
 #include "base/files/file_path.h"
 #include "base/files/file_util.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
+#include "base/functional/function_ref.h"
 #include "base/location.h"
+#include "base/memory/raw_ptr.h"
 #include "base/memory/ref_counted.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/memory/weak_ptr.h"
@@ -53,6 +59,8 @@ using Manager = TranslateKitLanguagePackComponentManager;
 // The manifest name prefix of the TranslateKit language pack component.
 constexpr char kTranslateKitLanguagePackManifestNamePrefix[] =
     "Chrome TranslateKit ";
+
+enum class PackPhase { kIdle, kRegistering };
 
 bool IsBrowserShuttingDown() {
   return g_browser_process && g_browser_process->IsShuttingDown();
@@ -92,6 +100,27 @@ bool VerifyLanguagePackDirectory(LanguagePackKey language_pack_key,
 }
 
 }  // namespace
+
+// Tracks per-pack registration state and any coalesced follow-up request.
+struct TranslateKitLanguagePackComponentManager::PackState {
+  // Coalesced registration arguments queued while another transition is active.
+  struct PendingRegistration {
+    raw_ptr<ComponentUpdateService> cus = nullptr;
+    raw_ptr<PrefService> pref_service = nullptr;
+    std::vector<RegisteredCallback> registered_callbacks;
+    base::RepeatingClosure on_ready_callback;
+  };
+
+  PackPhase phase = PackPhase::kIdle;
+  // Identifies the active registration; 0 means no registration is active.
+  uint64_t token = 0;
+  bool registered_with_cus = false;
+  bool uninstall_after_registration = false;
+  // Non-null only while `phase` is `PackPhase::kRegistering`.
+  raw_ptr<ComponentUpdateService> in_flight_cus = nullptr;
+  std::vector<RegisteredCallback> in_flight_registered_callbacks;
+  std::optional<PendingRegistration> pending_registration;
+};
 
 TranslateKitLanguagePackComponentInstallerPolicy::
     TranslateKitLanguagePackComponentInstallerPolicy(
@@ -145,11 +174,25 @@ TranslateKitLanguagePackComponentInstallerPolicy::OnCustomInstall(
 
 void TranslateKitLanguagePackComponentInstallerPolicy::OnCustomUninstall() {}
 
+bool TranslateKitLanguagePackComponentInstallerPolicy::IsActiveAndRegistered()
+    const {
+  if (registration_token_ != 0 &&
+      (!manager_ || !manager_->IsRegistrationActive(language_pack_key_,
+                                                    registration_token_))) {
+    return false;
+  }
+  CHECK(pref_service_);
+  return pref_service_->GetBoolean(
+      on_device_translation::GetRegisteredFlagPrefName(GetConfig()));
+}
+
 void TranslateKitLanguagePackComponentInstallerPolicy::ComponentReady(
     const base::Version& version,
     const base::FilePath& install_dir,
     base::DictValue manifest) {
-  CHECK(pref_service_);
+  if (!IsActiveAndRegistered()) {
+    return;
+  }
   const std::string path_pref =
       on_device_translation::GetComponentPathPrefName(GetConfig());
   const bool changed = pref_service_->GetFilePath(path_pref) != install_dir;
@@ -157,7 +200,7 @@ void TranslateKitLanguagePackComponentInstallerPolicy::ComponentReady(
   if (changed) {
     pref_service_->CommitPendingWrite();
   }
-  if (on_ready_callback_) {
+  if (on_ready_callback_ && IsActiveAndRegistered()) {
     on_ready_callback_.Run();
   }
 }
@@ -233,6 +276,7 @@ TranslateKitLanguagePackComponentManager::
 void TranslateKitLanguagePackComponentManager::Shutdown() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   weak_ptr_factory_.InvalidateWeakPtrs();
+  pack_states_.clear();
   is_shut_down_ = true;
 }
 
@@ -246,38 +290,65 @@ void TranslateKitLanguagePackComponentManager::Register(
   if (is_shut_down_ || IsBrowserShuttingDown()) {
     return;
   }
-  if (IsComponentRegistered(cus, key)) {
+  if (const PackState* existing = base::FindPtrOrNull(pack_states_, key);
+      (!existing || (existing->phase == PackPhase::kIdle &&
+                     existing->registered_with_cus)) &&
+      IsComponentRegistered(cus, key)) {
     if (registered_callback) {
+      const bool had_state = existing != nullptr;
+      const uint64_t token = existing ? existing->token : 0;
       base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
           FROM_HERE,
           base::BindOnce(
-              [](base::WeakPtr<Manager> manager, RegisteredCallback callback) {
+              [](base::WeakPtr<Manager> manager, LanguagePackKey key,
+                 bool had_state, uint64_t token, RegisteredCallback callback) {
                 if (!manager || IsBrowserShuttingDown()) {
                   return;
                 }
-                std::move(callback).Run(RegistrationResult::kAlreadyRegistered);
+                const PackState* state =
+                    base::FindPtrOrNull(manager->pack_states_, key);
+                const bool still_registered =
+                    (!state && !had_state) ||
+                    (state && state->phase == PackPhase::kIdle &&
+                     state->registered_with_cus && state->token == token);
+                std::move(callback).Run(
+                    still_registered ? RegistrationResult::kAlreadyRegistered
+                                     : RegistrationResult::kCancelled);
               },
-              weak_ptr_factory_.GetWeakPtr(), std::move(registered_callback)));
+              weak_ptr_factory_.GetWeakPtr(), key, had_state, token,
+              std::move(registered_callback)));
     }
     return;
   }
-
   const std::string registered_pref =
       on_device_translation::GetRegisteredFlagPrefName(
           on_device_translation::GetLanguagePackComponentConfig(key));
   if (!pref_service->GetBoolean(registered_pref)) {
+    base::WeakPtr<Manager> weak = weak_ptr_factory_.GetWeakPtr();
     pref_service->SetBoolean(registered_pref, true);
     pref_service->CommitPendingWrite();
+    if (!weak || is_shut_down_ || IsBrowserShuttingDown()) {
+      return;
+    }
   }
-  base::OnceClosure on_registered;
+  PackState& state = GetOrCreatePackState(key);
+  PackState::PendingRegistration& pending =
+      state.pending_registration ? *state.pending_registration
+                                 : state.pending_registration.emplace();
+  pending.cus = cus;
+  pending.pref_service = pref_service;
   if (registered_callback) {
-    on_registered = base::BindOnce(std::move(registered_callback),
-                                   RegistrationResult::kRegistered);
+    pending.registered_callbacks.push_back(std::move(registered_callback));
   }
-  base::MakeRefCounted<ComponentInstaller>(
-      std::make_unique<TranslateKitLanguagePackComponentInstallerPolicy>(
-          pref_service, key, std::move(on_ready_callback)))
-      ->Register(cus, std::move(on_registered));
+  if (on_ready_callback) {
+    pending.on_ready_callback =
+        pending.on_ready_callback
+            ? pending.on_ready_callback.Then(std::move(on_ready_callback))
+            : std::move(on_ready_callback);
+  }
+  if (state.phase == PackPhase::kIdle) {
+    StartRegistration(key, state);
+  }
 }
 
 void TranslateKitLanguagePackComponentManager::RegisterComponentsForUpdate(
@@ -412,21 +483,144 @@ void TranslateKitLanguagePackComponentManager::Uninstall(
       on_device_translation::GetComponentPathPrefName(*config);
   const bool changed = pref_service->HasPrefPath(registered_pref) ||
                        pref_service->HasPrefPath(path_pref);
+
+  base::WeakPtr<Manager> weak = weak_ptr_factory_.GetWeakPtr();
   pref_service->ClearPref(registered_pref);
+  if (!weak || is_shut_down_ || IsBrowserShuttingDown()) {
+    return;
+  }
+  std::vector<RegisteredCallback> cancelled_callbacks =
+      BeginUninstall(cus, key);
+  if (!weak || is_shut_down_ || IsBrowserShuttingDown()) {
+    return;
+  }
   pref_service->ClearPref(path_pref);
   if (changed) {
     pref_service->CommitPendingWrite();
   }
-  const std::string crx_id = GetPackComponentId(key);
-  if (cus) {
-    cus->Cancel(crx_id, update_client::CancelMode::kDeletePartialDownload);
+  if (!weak || is_shut_down_ || IsBrowserShuttingDown()) {
+    return;
   }
-  if (!cus || !cus->UnregisterComponent(crx_id)) {
-    base::MakeRefCounted<ComponentInstaller>(
-        std::make_unique<TranslateKitLanguagePackComponentInstallerPolicy>(
-            /*pref_service=*/nullptr, key, base::RepeatingClosure()),
-        /*action_handler=*/nullptr, base::TaskPriority::BEST_EFFORT)
+  RunCallbacks(std::move(cancelled_callbacks), RegistrationResult::kCancelled,
+               []() { return true; });
+}
+
+TranslateKitLanguagePackComponentManager::PackState&
+TranslateKitLanguagePackComponentManager::GetOrCreatePackState(
+    LanguagePackKey key) {
+  std::unique_ptr<PackState>& entry = pack_states_[key];
+  if (!entry) {
+    entry = std::make_unique<PackState>();
+  }
+  return *entry;
+}
+
+scoped_refptr<ComponentInstaller>
+TranslateKitLanguagePackComponentManager::MakeInstaller(
+    PrefService* pref_service,
+    LanguagePackKey key,
+    uint64_t token,
+    base::RepeatingClosure on_ready_callback,
+    base::TaskPriority task_priority) {
+  auto policy =
+      std::make_unique<TranslateKitLanguagePackComponentInstallerPolicy>(
+          pref_service, key, std::move(on_ready_callback));
+  policy->registration_token_ = token;
+  if (token != 0) {
+    policy->manager_ = weak_ptr_factory_.GetWeakPtr();
+  }
+  return base::MakeRefCounted<ComponentInstaller>(
+      std::move(policy), /*action_handler=*/nullptr, task_priority);
+}
+
+bool TranslateKitLanguagePackComponentManager::IsRegistrationActive(
+    LanguagePackKey key,
+    uint64_t token) const {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  const PackState* state = base::FindPtrOrNull(pack_states_, key);
+  return state && !state->uninstall_after_registration && state->token == token;
+}
+
+void TranslateKitLanguagePackComponentManager::StartRegistration(
+    LanguagePackKey key,
+    PackState& state) {
+  CHECK_EQ(state.phase, PackPhase::kIdle);
+  PackState::PendingRegistration request =
+      std::move(*state.pending_registration);
+  state.pending_registration.reset();
+  const uint64_t token = ++next_token_;
+  state = PackState{
+      .phase = PackPhase::kRegistering,
+      .token = token,
+      .in_flight_cus = request.cus,
+      .in_flight_registered_callbacks = std::move(request.registered_callbacks),
+  };
+  base::WeakPtr<Manager> weak = weak_ptr_factory_.GetWeakPtr();
+  const std::string crx_id = GetPackComponentId(key);
+  MakeInstaller(request.pref_service, key, token,
+                std::move(request.on_ready_callback))
+      ->Register(
+          base::BindOnce(
+              [](base::WeakPtr<Manager> manager, LanguagePackKey key,
+                 uint64_t token, const ComponentRegistration& registration) {
+                if (!manager || IsBrowserShuttingDown()) {
+                  return false;
+                }
+                DCHECK_CALLED_ON_VALID_SEQUENCE(manager->sequence_checker_);
+                PackState* state =
+                    base::FindPtrOrNull(manager->pack_states_, key);
+                if (!state || state->phase != PackPhase::kRegistering ||
+                    state->token != token ||
+                    state->uninstall_after_registration) {
+                  return false;
+                }
+                state->registered_with_cus =
+                    state->in_flight_cus->RegisterComponent(registration);
+                return state->registered_with_cus;
+              },
+              weak, key, token),
+          base::BindOnce(&Manager::OnRegistrationComplete, weak, key, token),
+          request.cus->GetRegisteredVersion(crx_id),
+          request.cus->GetMaxPreviousProductVersion(crx_id));
+}
+
+void TranslateKitLanguagePackComponentManager::OnRegistrationComplete(
+    LanguagePackKey key,
+    uint64_t token) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  PackState* state = base::FindPtrOrNull(pack_states_, key);
+  if (!state || state->phase != PackPhase::kRegistering ||
+      state->token != token) {
+    return;
+  }
+  state->in_flight_cus = nullptr;
+  std::vector<RegisteredCallback> callbacks =
+      std::exchange(state->in_flight_registered_callbacks, {});
+  if (IsBrowserShuttingDown()) {
+    *state = PackState{};
+    return;
+  }
+  if (std::exchange(state->uninstall_after_registration, false)) {
+    state->phase = PackPhase::kIdle;
+    state->token = 0;
+    state->registered_with_cus = false;
+    MakeInstaller(/*pref_service=*/nullptr, key, /*token=*/0,
+                  base::RepeatingClosure(), base::TaskPriority::BEST_EFFORT)
         ->Uninstall();
+    FlushPendingRegistration(key);
+    return;
+  }
+  state->phase = PackPhase::kIdle;
+  const bool registered = state->registered_with_cus;
+  if (!registered) {
+    state->token = 0;
+  }
+  const RegistrationResult result = registered ? RegistrationResult::kRegistered
+                                               : RegistrationResult::kCancelled;
+  if (RunCallbacks(std::move(callbacks), result, [this, key, token]() {
+        return IsRegistrationActive(key, token);
+      })) {
+    FlushPendingRegistration(key);
   }
 }
 
@@ -446,6 +640,115 @@ void TranslateKitLanguagePackComponentManager::OnUpdateRegistrationComplete(
       expected_path) {
     Uninstall(cus, pref_service, key);
   }
+}
+
+std::vector<TranslateKitLanguagePackComponentManager::RegisteredCallback>
+TranslateKitLanguagePackComponentManager::BeginUninstall(
+    ComponentUpdateService* cus,
+    LanguagePackKey key) {
+  std::vector<RegisteredCallback> cancelled_callbacks;
+  PackState& state = GetOrCreatePackState(key);
+  for (RegisteredCallback& cb : state.in_flight_registered_callbacks) {
+    cancelled_callbacks.push_back(std::move(cb));
+  }
+  state.in_flight_registered_callbacks.clear();
+  if (state.pending_registration) {
+    for (RegisteredCallback& cb :
+         state.pending_registration->registered_callbacks) {
+      cancelled_callbacks.push_back(std::move(cb));
+    }
+    state.pending_registration.reset();
+  }
+  if (state.phase == PackPhase::kRegistering && !state.registered_with_cus) {
+    state.uninstall_after_registration = true;
+  } else {
+    // Either `kIdle`, or re-entrantly called from `ComponentReady()` after
+    // `RegisterComponent()` succeeded during `FinishRegistration()`.
+    state = PackState{};
+    base::WeakPtr<Manager> weak = weak_ptr_factory_.GetWeakPtr();
+    const std::string crx_id = GetPackComponentId(key);
+    if (cus) {
+      cus->Cancel(crx_id, update_client::CancelMode::kDeletePartialDownload);
+      if (!weak || is_shut_down_) {
+        return {};
+      }
+    }
+    const bool unregistered = cus && cus->UnregisterComponent(crx_id);
+    if (!weak || is_shut_down_) {
+      return {};
+    }
+    if (!unregistered) {
+      MakeInstaller(/*pref_service=*/nullptr, key, /*token=*/0,
+                    base::RepeatingClosure(), base::TaskPriority::BEST_EFFORT)
+          ->Uninstall();
+    }
+  }
+  return cancelled_callbacks;
+}
+
+bool TranslateKitLanguagePackComponentManager::RunCallbacks(
+    std::vector<RegisteredCallback> callbacks,
+    RegistrationResult result,
+    base::FunctionRef<bool()> is_result_valid) {
+  if (is_shut_down_ || IsBrowserShuttingDown()) {
+    return false;
+  }
+  base::WeakPtr<Manager> weak = weak_ptr_factory_.GetWeakPtr();
+  for (RegisteredCallback& cb : callbacks) {
+    const RegistrationResult effective_result =
+        result == RegistrationResult::kCancelled || is_result_valid()
+            ? result
+            : RegistrationResult::kCancelled;
+    std::move(cb).Run(effective_result);
+    if (!weak || is_shut_down_ || IsBrowserShuttingDown()) {
+      return false;
+    }
+  }
+  return true;
+}
+
+void TranslateKitLanguagePackComponentManager::FlushPendingRegistration(
+    LanguagePackKey key) {
+  PackState* state = base::FindPtrOrNull(pack_states_, key);
+  if (!state || state->phase != PackPhase::kIdle ||
+      !state->pending_registration) {
+    return;
+  }
+  const PackState::PendingRegistration& pending = *state->pending_registration;
+  if (IsBrowserShuttingDown()) {
+    state->pending_registration.reset();
+    return;
+  }
+  const std::string registered_pref =
+      on_device_translation::GetRegisteredFlagPrefName(
+          on_device_translation::GetLanguagePackComponentConfig(key));
+  if (!pending.pref_service->GetBoolean(registered_pref)) {
+    std::vector<RegisteredCallback> callbacks =
+        std::move(state->pending_registration->registered_callbacks);
+    state->pending_registration.reset();
+    RunCallbacks(std::move(callbacks), RegistrationResult::kCancelled,
+                 []() { return true; });
+    return;
+  }
+  if (state->registered_with_cus && IsComponentRegistered(pending.cus, key)) {
+    ComponentUpdateService* cus = pending.cus;
+    PrefService* pref_service = pending.pref_service;
+    const uint64_t token = state->token;
+    std::vector<RegisteredCallback> callbacks =
+        std::move(state->pending_registration->registered_callbacks);
+    state->pending_registration.reset();
+    RunCallbacks(
+        std::move(callbacks), RegistrationResult::kAlreadyRegistered,
+        [this, cus, pref_service, &registered_pref, key, token]() {
+          const PackState* current = base::FindPtrOrNull(pack_states_, key);
+          return current && current->phase == PackPhase::kIdle &&
+                 current->registered_with_cus && current->token == token &&
+                 pref_service->GetBoolean(registered_pref) &&
+                 IsComponentRegistered(cus, key);
+        });
+    return;
+  }
+  StartRegistration(key, *state);
 }
 
 }  // namespace component_updater
