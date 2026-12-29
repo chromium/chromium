@@ -853,8 +853,8 @@ public class TabStateStore implements TabPersistentStore {
             TabStateStorageService service = TabStateStorageServiceFactory.getForProfile(profile);
             assert service != null;
             service.clearState();
-            TabCountTracker.clearGlobalState();
             ProfileToken profileToken = ProfileTokenProvider.fromProfile(profile);
+            TabCountTracker.clearGlobalState(profileToken);
             ActiveTabCache.clearGlobalState(profileToken);
         }
 
@@ -873,8 +873,8 @@ public class TabStateStore implements TabPersistentStore {
             String windowTag = Integer.toString(windowId);
 
             service.clearWindow(windowTag);
-            TabCountTracker.cleanupWindow(windowTag);
             ProfileToken profileToken = ProfileTokenProvider.fromProfile(profile);
+            TabCountTracker.cleanupWindow(profileToken, windowTag);
             ActiveTabCache.cleanupWindow(profileToken, windowTag);
         }
     }

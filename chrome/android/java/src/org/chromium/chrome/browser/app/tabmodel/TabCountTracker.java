@@ -4,19 +4,20 @@
 
 package org.chromium.chrome.browser.app.tabmodel;
 
-import android.content.Context;
 import android.content.SharedPreferences;
 
-import org.chromium.base.ContextUtils;
+import org.chromium.base.shared_preferences.SharedPreferencesManager;
 import org.chromium.build.annotations.NullMarked;
+import org.chromium.chrome.browser.profiles.ProfileSharedPreferences;
+import org.chromium.chrome.browser.profiles.proto.ProfileTokenProtos.ProfileToken;
 import org.chromium.chrome.browser.tabmodel.TabOrchestratorType;
 
 /**
  * Responsible for persisting the number of tabs in a tab model. Used to quickly determine how many
  * tabs need to be restored during startup without interacting with database task runner sequencing.
  *
- * <p>Counts are partitioned by {@code orchestratorType}, {@code windowTag}, and incognito (OTR)
- * status.
+ * <p>Counts are partitioned by regular {@link ProfileToken}, {@code orchestratorType}, {@code
+ * windowTag}, and incognito (OTR) status.
  */
 @NullMarked
 public class TabCountTracker {
@@ -31,17 +32,22 @@ public class TabCountTracker {
     private static final String TAG_ARCHIVED = "Archived";
     private static final String TAG_HEADLESS = "Headless";
 
+    private final SharedPreferencesManager mSharedPreferences;
     private final String mWindowTag;
     private final String mRegularModelNumTabsKey;
     private final String mIncognitoModelNumTabsKey;
 
     /**
+     * @param profileToken The token of the regular profile.
      * @param windowTag The tag for the window being tracked.
      * @param orchestratorType The orchestrator type representing the tab model orchestrator.
      */
-    public TabCountTracker(String windowTag, @TabOrchestratorType int orchestratorType) {
-        // Kick off async SharedPreferences loading without blocking the UI thread.
-        getSharedPreferences();
+    public TabCountTracker(
+            ProfileToken profileToken,
+            String windowTag,
+            @TabOrchestratorType int orchestratorType) {
+        // Validate the token and kick off async SharedPreferences loading without blocking UI.
+        mSharedPreferences = getSharedPreferences(profileToken);
         mWindowTag = windowTag;
         mRegularModelNumTabsKey =
                 getNumTabsKeyForModel(windowTag, orchestratorType, /* incognito= */ false);
@@ -55,8 +61,8 @@ public class TabCountTracker {
      * @param incognito Whether to get the count for the incognito model.
      */
     public int getRestoredTabCount(boolean incognito) {
-        return getVersionedSharedPreferences()
-                .getInt(incognito ? mIncognitoModelNumTabsKey : mRegularModelNumTabsKey, 0);
+        return getVersionedSharedPreferences(mSharedPreferences)
+                .readInt(incognito ? mIncognitoModelNumTabsKey : mRegularModelNumTabsKey, 0);
     }
 
     /**
@@ -66,10 +72,8 @@ public class TabCountTracker {
      * @param count The current number of tabs in the model.
      */
     public void updateTabCount(boolean incognito, int count) {
-        getVersionedSharedPreferences()
-                .edit()
-                .putInt(incognito ? mIncognitoModelNumTabsKey : mRegularModelNumTabsKey, count)
-                .apply();
+        getVersionedSharedPreferences(mSharedPreferences)
+                .writeInt(incognito ? mIncognitoModelNumTabsKey : mRegularModelNumTabsKey, count);
     }
 
     /**
@@ -78,10 +82,8 @@ public class TabCountTracker {
      * @param incognito Whether to clear the incognito model count.
      */
     public void clearTabCount(boolean incognito) {
-        getVersionedSharedPreferences()
-                .edit()
-                .remove(incognito ? mIncognitoModelNumTabsKey : mRegularModelNumTabsKey)
-                .apply();
+        getVersionedSharedPreferences(mSharedPreferences)
+                .removeKey(incognito ? mIncognitoModelNumTabsKey : mRegularModelNumTabsKey);
     }
 
     /**
@@ -89,17 +91,31 @@ public class TabCountTracker {
      * types. Called when a window is closed or destroyed.
      */
     public void clearCurrentWindow() {
-        cleanupWindow(mWindowTag);
+        cleanupWindow(mSharedPreferences, mWindowTag);
     }
 
     /**
-     * Cleans up all tab count preferences associated with a specific window across all orchestrator
-     * types. Typically called when a window is closed or destroyed.
+     * Cleans up all tab count preferences associated with a specific profile and window across all
+     * orchestrator types. Typically called when a window is closed or destroyed.
      *
+     * @param profileToken The token of the regular profile.
      * @param windowTag The tag for the window to clean up.
      */
-    public static void cleanupWindow(String windowTag) {
-        SharedPreferences.Editor editor = getVersionedSharedPreferences().edit();
+    public static void cleanupWindow(ProfileToken profileToken, String windowTag) {
+        cleanupWindow(getSharedPreferences(profileToken), windowTag);
+    }
+
+    /**
+     * Clears all tab count data for the given profile.
+     *
+     * @param profileToken The token of the regular profile.
+     */
+    public static void clearGlobalState(ProfileToken profileToken) {
+        clearAndStampVersion(getSharedPreferences(profileToken));
+    }
+
+    private static void cleanupWindow(SharedPreferencesManager prefs, String windowTag) {
+        SharedPreferences.Editor editor = getVersionedSharedPreferences(prefs).getEditor();
         for (@TabOrchestratorType int type = 0; type < TabOrchestratorType.NUM_ENTRIES; type++) {
             editor.remove(getNumTabsKeyForModel(windowTag, type, /* incognito= */ false));
             editor.remove(getNumTabsKeyForModel(windowTag, type, /* incognito= */ true));
@@ -107,29 +123,23 @@ public class TabCountTracker {
         editor.apply();
     }
 
-    /** Clears all tab count data for all windows. */
-    public static void clearGlobalState() {
-        clearAndStampVersion(getSharedPreferences());
-    }
-
-    private static void clearAndStampVersion(SharedPreferences prefs) {
-        prefs.edit()
+    private static void clearAndStampVersion(SharedPreferencesManager prefs) {
+        prefs.getEditor()
                 .clear()
                 .putInt(VERSION_KEY, PersistentStoreMigrationManagerImpl.MANAGER_VERSION)
                 .apply();
     }
 
-    private static SharedPreferences getVersionedSharedPreferences() {
-        SharedPreferences prefs = getSharedPreferences();
-        if (prefs.getInt(VERSION_KEY, 0) != PersistentStoreMigrationManagerImpl.MANAGER_VERSION) {
+    private static SharedPreferencesManager getVersionedSharedPreferences(
+            SharedPreferencesManager prefs) {
+        if (prefs.readInt(VERSION_KEY, 0) != PersistentStoreMigrationManagerImpl.MANAGER_VERSION) {
             clearAndStampVersion(prefs);
         }
         return prefs;
     }
 
-    private static SharedPreferences getSharedPreferences() {
-        return ContextUtils.getApplicationContext()
-                .getSharedPreferences(FILE_NAME, Context.MODE_PRIVATE);
+    private static SharedPreferencesManager getSharedPreferences(ProfileToken profileToken) {
+        return ProfileSharedPreferences.getSideStoreForProfileToken(profileToken, FILE_NAME);
     }
 
     private static String getNumTabsKeyForModel(
