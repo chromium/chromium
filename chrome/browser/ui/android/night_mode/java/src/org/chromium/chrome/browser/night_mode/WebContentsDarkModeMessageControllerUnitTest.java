@@ -26,7 +26,6 @@ import org.mockito.Mockito;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
 import org.robolectric.Robolectric;
-import org.robolectric.annotation.Config;
 
 import org.chromium.base.Callback;
 import org.chromium.base.FeatureOverrides;
@@ -53,7 +52,6 @@ import org.chromium.ui.modaldialog.ModalDialogManager;
 import org.chromium.ui.modaldialog.ModalDialogProperties;
 import org.chromium.ui.modaldialog.ModalDialogProperties.ButtonType;
 import org.chromium.ui.modelutil.PropertyModel;
-import org.chromium.ui.shadows.ShadowAppCompatResources;
 
 /**
  * Unit tests for {@link WebContentsDarkModeMessageController}.
@@ -62,7 +60,6 @@ import org.chromium.ui.shadows.ShadowAppCompatResources;
  * engagement system.
  */
 @RunWith(BaseRobolectricTestRunner.class)
-@Config(shadows = {ShadowAppCompatResources.class})
 public class WebContentsDarkModeMessageControllerUnitTest {
     private boolean mIsFeatureEnabled;
 

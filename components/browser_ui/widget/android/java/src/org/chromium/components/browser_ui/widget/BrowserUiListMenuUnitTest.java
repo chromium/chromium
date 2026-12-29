@@ -36,7 +36,6 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.Robolectric;
 import org.robolectric.Shadows;
-import org.robolectric.annotation.Config;
 import org.robolectric.shadows.ShadowListView;
 
 import org.chromium.base.test.BaseActivityTestRule;
@@ -49,7 +48,6 @@ import org.chromium.ui.listmenu.ListMenuUtils;
 import org.chromium.ui.modelutil.MVCListAdapter.ListItem;
 import org.chromium.ui.modelutil.MVCListAdapter.ModelList;
 import org.chromium.ui.modelutil.PropertyModel;
-import org.chromium.ui.shadows.ShadowAppCompatResources;
 import org.chromium.ui.test.util.BlankUiTestActivity;
 
 import java.util.ArrayList;
@@ -58,7 +56,6 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 /** Unit test for {@link BrowserUiListMenuUtils}. */
 @RunWith(BaseRobolectricTestRunner.class)
-@Config(shadows = {ShadowAppCompatResources.class})
 public class BrowserUiListMenuUnitTest {
 
     @Rule

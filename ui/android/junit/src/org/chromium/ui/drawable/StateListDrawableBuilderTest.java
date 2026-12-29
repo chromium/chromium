@@ -14,18 +14,16 @@ import android.graphics.drawable.StateListDrawable;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.RuntimeEnvironment;
-import org.robolectric.annotation.Config;
 
 import org.chromium.base.test.BaseRobolectricTestRunner;
-import org.chromium.ui.shadows.ShadowAppCompatResources;
+import org.chromium.ui.R;
 
 @RunWith(BaseRobolectricTestRunner.class)
-@Config(shadows = {ShadowAppCompatResources.class})
 public class StateListDrawableBuilderTest {
     private static final int[] CHECKED_STATE = new int[] {android.R.attr.state_checked};
     private static final int[] WILDCARD_STATE = new int[0];
-    private static final int CHECKED_DRAWABLE = 34567;
-    private static final int DEFAULT_DRAWABLE = 45678;
+    private static final int CHECKED_DRAWABLE = R.drawable.btn_radio_on;
+    private static final int DEFAULT_DRAWABLE = R.drawable.btn_radio_off;
 
     @Test
     public void testBuild() {

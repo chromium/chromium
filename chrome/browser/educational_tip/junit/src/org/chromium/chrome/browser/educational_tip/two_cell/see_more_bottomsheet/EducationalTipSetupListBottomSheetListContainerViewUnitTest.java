@@ -21,20 +21,17 @@ import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
 import org.mockito.quality.Strictness;
-import org.robolectric.annotation.Config;
 
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.chrome.browser.educational_tip.EducationalTipCardProvider;
 import org.chromium.chrome.browser.magic_stack.ModuleDelegate;
 import org.chromium.chrome.browser.setup_list.SetupListModuleUtils;
-import org.chromium.ui.shadows.ShadowAppCompatResources;
 
 import java.util.ArrayList;
 import java.util.List;
 
 /** Unit tests for {@link EducationalTipSetupListBottomSheetListContainerView} */
 @RunWith(BaseRobolectricTestRunner.class)
-@Config(shadows = {ShadowAppCompatResources.class})
 public class EducationalTipSetupListBottomSheetListContainerViewUnitTest {
     private static final int EDUCATIONAL_TIP_MODULES_SIZE = 5;
 

@@ -716,15 +716,10 @@ java_group("ui_full_java") {
 }
 
 robolectric_library("ui_junit_test_support") {
-  sources = [
-    "junit/src/org/chromium/ui/resources/dynamics/DynamicResourceTestUtils.java",
-    "junit/src/org/chromium/ui/shadows/ShadowAppCompatResources.java",
-  ]
+  sources = [ "junit/src/org/chromium/ui/resources/dynamics/DynamicResourceTestUtils.java" ]
   deps = [
     ":ui_java",
     "//base:base_java",
-    "//third_party/androidx:androidx_annotation_annotation_java",
-    "//third_party/androidx:androidx_appcompat_appcompat_resources_java",
     "//third_party/junit",
   ]
 }
@@ -912,7 +907,6 @@ robolectric_library("ui_android_junit_tests") {
     "junit/src/org/chromium/ui/recyclerview/widget/ItemTouchHelper2UnitTest.java",
     "junit/src/org/chromium/ui/resources/dynamics/BitmapDynamicResourceTest.java",
     "junit/src/org/chromium/ui/resources/dynamics/ViewResourceAdapterTest.java",
-    "junit/src/org/chromium/ui/shadows/ShadowAppCompatResourcesTest.java",
     "junit/src/org/chromium/ui/test/util/WindowInsetsTestUtilsUnitTest.java",
     "junit/src/org/chromium/ui/test/util/multidisplay/DisplaySpecTest.java",
     "junit/src/org/chromium/ui/test/util/multidisplay/SimulatedDisplayRuleTest.java",
