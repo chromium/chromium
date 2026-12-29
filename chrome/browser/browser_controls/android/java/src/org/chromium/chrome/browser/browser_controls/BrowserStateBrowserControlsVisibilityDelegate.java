@@ -17,6 +17,7 @@ import org.chromium.base.supplier.NonNullObservableSupplier;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.cc.input.BrowserControlsState;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.flags.ChromeFeatures;
 import org.chromium.chrome.browser.flags.ChromeSwitches;
 import org.chromium.components.browser_ui.util.BrowserControlsVisibilityDelegate;
 import org.chromium.ui.util.TokenHolder;
@@ -129,7 +130,7 @@ public class BrowserStateBrowserControlsVisibilityDelegate extends BrowserContro
     private @BrowserControlsState int calculateVisibilityConstraints() {
         if (mPersistentFullscreenMode.get()) {
             return BrowserControlsState.HIDDEN;
-        } else if (ChromeFeatureList.sToolbarScrollAblation.isEnabled()
+        } else if (ChromeFeatures.AndroidToolbarScrollAblation.isEnabled()
                 || (mTokenHolder.hasTokens() && !sDisableOverridesForTesting)) {
             return BrowserControlsState.SHOWN;
         }

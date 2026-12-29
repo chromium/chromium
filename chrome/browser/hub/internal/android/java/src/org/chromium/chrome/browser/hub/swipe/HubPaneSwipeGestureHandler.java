@@ -14,7 +14,7 @@ import android.view.ViewParent;
 import org.chromium.base.MathUtils;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
-import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.flags.ChromeFeatures;
 import org.chromium.chrome.browser.hub.R;
 
 /**
@@ -92,7 +92,7 @@ public class HubPaneSwipeGestureHandler {
      * @return Whether the gesture handler intercepts the touch event.
      */
     public boolean onInterceptTouchEvent(MotionEvent motionEvent, @Nullable ViewParent parent) {
-        if (!ChromeFeatureList.sEnableSwipeToSwitchPane.isEnabled()) {
+        if (!ChromeFeatures.EnableSwipeToSwitchPane.isEnabled()) {
             return false;
         }
 
@@ -155,7 +155,7 @@ public class HubPaneSwipeGestureHandler {
      * @return Whether the event was handled.
      */
     public boolean onTouchEvent(MotionEvent event) {
-        if (!ChromeFeatureList.sEnableSwipeToSwitchPane.isEnabled()) {
+        if (!ChromeFeatures.EnableSwipeToSwitchPane.isEnabled()) {
             return false;
         }
 

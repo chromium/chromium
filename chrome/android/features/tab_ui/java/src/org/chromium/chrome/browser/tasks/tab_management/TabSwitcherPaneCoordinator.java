@@ -61,6 +61,7 @@ import org.chromium.chrome.browser.browser_controls.BrowserControlsStateProvider
 import org.chromium.chrome.browser.collaboration.CollaborationServiceFactory;
 import org.chromium.chrome.browser.data_sharing.DataSharingTabManager;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.flags.ChromeFeatures;
 import org.chromium.chrome.browser.hub.DirectionalScrollListener;
 import org.chromium.chrome.browser.hub.HubUtils;
 import org.chromium.chrome.browser.profiles.Profile;
@@ -690,7 +691,7 @@ public class TabSwitcherPaneCoordinator implements BackPressHandler {
                     mOnContextMenuFocusableChanged);
             tabListCoordinator.addDragObserver(mDragObserver);
 
-            if (ChromeFeatureList.sTabSwitcherGroupSuggestionsAndroid.isEnabled()) {
+            if (ChromeFeatures.TabSwitcherGroupSuggestionsAndroid.isEnabled()) {
                 if (ChromeFeatureList.isEnabled(GROUP_SUGGESTION_SERVICE)) {
                     mTabSwitcherGroupSuggestionService =
                             TabSwitcherGroupSuggestionServiceFactory.build(
@@ -1063,7 +1064,7 @@ public class TabSwitcherPaneCoordinator implements BackPressHandler {
     }
 
     private void onTabSwitcherShown() {
-        if (ChromeFeatureList.sTabSwitcherGroupSuggestionsAndroid.isEnabled()
+        if (ChromeFeatures.TabSwitcherGroupSuggestionsAndroid.isEnabled()
                 && mTabSwitcherGroupSuggestionService != null) {
             recordGroupSuggestionHistogram(SuggestionUiEvent.TAB_SWITCHER_OPENED);
             mIsAnimatingSupplier.removeObserver(mShowGroupSuggestionsObserver);
@@ -1078,7 +1079,7 @@ public class TabSwitcherPaneCoordinator implements BackPressHandler {
 
         mIsAnimatingSupplier.removeObserver(mShowGroupSuggestionsObserver);
         assert mTabSwitcherGroupSuggestionService != null;
-        if (ChromeFeatureList.sTabSwitcherGroupSuggestionsTestModeAndroid.isEnabled()) {
+        if (ChromeFeatures.TabSwitcherGroupSuggestionsTestModeAndroid.isEnabled()) {
             mTabSwitcherGroupSuggestionService.forceTabGroupSuggestion();
         } else {
             mTabSwitcherGroupSuggestionService.maybeShowSuggestions();

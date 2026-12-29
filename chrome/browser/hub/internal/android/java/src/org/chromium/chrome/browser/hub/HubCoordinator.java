@@ -29,7 +29,7 @@ import org.chromium.base.supplier.SettableNullableObservableSupplier;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.feature_engagement.TrackerFactory;
-import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.flags.ChromeFeatures;
 import org.chromium.chrome.browser.hub.HubColorMixer.ColorBlendProgress;
 import org.chromium.chrome.browser.hub.HubPaneHostView.PaneViewProvider;
 import org.chromium.chrome.browser.profiles.Profile;
@@ -121,8 +121,8 @@ public class HubCoordinator implements PaneHubController, BackPressHandler, Pane
         mBackPressStateChangeCallback = (ignored) -> updateHandleBackPressSupplier();
         mPaneManager = paneManager;
         mShouldAnimateSearchBox =
-                ChromeFeatureList.sEnableSwipeToSwitchPane.isEnabled()
-                        && ChromeFeatureList.sSwipeToSwitchPaneAnimateSearchBox.getValue();
+                ChromeFeatures.EnableSwipeToSwitchPane.isEnabled()
+                        && ChromeFeatures.SwipeToSwitchPaneAnimateSearchBox.getValue();
         mFocusedPaneHandleBackPressSupplier =
                 paneManager
                         .getFocusedPaneSupplier()

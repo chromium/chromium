@@ -28,6 +28,7 @@ import org.chromium.chrome.browser.back_press.BackPressManager;
 import org.chromium.chrome.browser.browser_controls.BrowserControlsStateProvider;
 import org.chromium.chrome.browser.feature_engagement.TrackerFactory;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.flags.ChromeFeatures;
 import org.chromium.chrome.browser.hub.PaneManager;
 import org.chromium.chrome.browser.incognito.reauth.IncognitoReauthManager;
 import org.chromium.chrome.browser.layouts.LayoutStateProvider;
@@ -375,7 +376,7 @@ public class TabSwitcherMessageManager {
                             mLifecycleDispatcher);
             mMessageCardProvider.subscribeMessageService(mIncognitoReauthPromoMessageService);
         }
-        if (ChromeFeatureList.sTabSwitcherGroupSuggestionsAndroid.isEnabled()) {
+        if (ChromeFeatures.TabSwitcherGroupSuggestionsAndroid.isEnabled()) {
             mTabGroupSuggestionMessageService =
                     new TabGroupSuggestionMessageService(
                             mActivity,

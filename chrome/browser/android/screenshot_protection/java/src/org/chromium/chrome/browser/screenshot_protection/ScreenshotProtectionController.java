@@ -22,7 +22,7 @@ import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.enterprise.util.DataProtectionBridge;
 import org.chromium.chrome.browser.enterprise.util.ManagedBrowserUtils;
-import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.flags.ChromeFeatures;
 import org.chromium.chrome.browser.layouts.LayoutStateProvider;
 import org.chromium.chrome.browser.layouts.LayoutStateProvider.LayoutStateObserver;
 import org.chromium.chrome.browser.layouts.LayoutType;
@@ -166,7 +166,7 @@ public class ScreenshotProtectionController
     }
 
     private static boolean shouldBlockIncognito(boolean isIncognito) {
-        return isIncognito && !ChromeFeatureList.sIncognitoScreenshot.isEnabled();
+        return isIncognito && !ChromeFeatures.IncognitoScreenshot.isEnabled();
     }
 
     private boolean shouldBlockByLayout() {

@@ -19,6 +19,7 @@ import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.context_sharing.R;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.flags.ChromeFeatures;
 import org.chromium.ui.base.WindowAndroid;
 
 /** Utility methods used by the Tab Bottom Sheet components. */
@@ -42,7 +43,7 @@ public final class TabBottomSheetUtils {
     private TabBottomSheetUtils() {}
 
     public static boolean isTabBottomSheetEnabled() {
-        return ChromeFeatureList.sTabBottomSheet.isEnabled();
+        return ChromeFeatures.TabBottomSheet.isEnabled();
     }
 
     public static boolean canResizeWebView() {

@@ -661,6 +661,7 @@ public class HubCoordinatorUnitTest {
     }
 
     @Test
+    @EnableFeatures(ChromeFeatureList.ENABLE_SWIPE_TO_SWITCH_PANE + ":animate_search_box/false")
     public void testOnSwipeDragProgress_searchBoxAnimationDisabled_noPaneTransition() {
         mHubCoordinator.onSwipeDragProgress(0.5f, true);
 
@@ -729,6 +730,7 @@ public class HubCoordinatorUnitTest {
     }
 
     @Test
+    @EnableFeatures(ChromeFeatureList.ENABLE_SWIPE_TO_SWITCH_PANE + ":animate_search_box/false")
     public void testOnSlideTransitionProgress_searchBoxAnimationDisabled_noPaneTransition() {
         mHubCoordinator.onSlideTransitionProgress(
                 PaneId.TAB_SWITCHER, PaneId.INCOGNITO_TAB_SWITCHER, 0.5f, true);

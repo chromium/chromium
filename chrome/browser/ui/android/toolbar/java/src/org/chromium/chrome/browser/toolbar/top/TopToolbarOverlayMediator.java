@@ -26,7 +26,6 @@ import org.chromium.chrome.browser.browser_controls.BrowserControlsStateProvider
 import org.chromium.chrome.browser.browser_controls.BrowserControlsStateProvider.ControlsPosition;
 import org.chromium.chrome.browser.browser_controls.BrowserControlsUtils;
 import org.chromium.chrome.browser.browser_controls.BrowserControlsVisibilityManager;
-import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.flags.ChromeFeatures;
 import org.chromium.chrome.browser.layouts.LayoutStateProvider;
 import org.chromium.chrome.browser.layouts.LayoutStateProvider.LayoutStateObserver;
@@ -294,7 +293,7 @@ public class TopToolbarOverlayMediator implements ThemeColorObserver {
 
                         // TODO(peilinwang) Clean up this flag and remove the updateVisibility call
                         // when stable experiment is finished.
-                        if (!ChromeFeatureList.sAlwaysDrawCompositedToolbarHairline.isEnabled()) {
+                        if (!ChromeFeatures.AlwaysDrawCompositedToolbarHairline.isEnabled()) {
                             updateShadowState();
                             updateVisibility();
                         }
@@ -496,7 +495,7 @@ public class TopToolbarOverlayMediator implements ThemeColorObserver {
             return;
         }
 
-        if (ChromeFeatureList.sAlwaysDrawCompositedToolbarHairline.isEnabled()) {
+        if (ChromeFeatures.AlwaysDrawCompositedToolbarHairline.isEnabled()) {
             // With BCIV enabled, the hairline on the composited toolbar is shown by default.
             // During normal browser scrolling and view transitions, SHOW_SHADOW is already true so
             // setting it here is a no-op (avoiding extra compositor frames). However, when exiting

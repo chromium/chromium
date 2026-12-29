@@ -995,7 +995,7 @@ public class ToolbarPositionController implements OnSharedPreferenceChangeListen
         // is in a HALF or FULL state, hide the Android UI toolbar and the composited toolbar.
         @LayerVisibility int targetVisibility;
         boolean changed;
-        if (ChromeFeatureList.sTabBottomSheetSuppressBottomToolbarWhileOpen.getValue()
+        if (ChromeFeatures.TabBottomSheetSuppressBottomToolbarWhileOpen.getValue()
                 && isBottomToolbar
                 && bottomSheetContent != null
                 && bottomSheetContent.actsAsBrowserControls()

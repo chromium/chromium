@@ -37,6 +37,7 @@ import org.chromium.chrome.browser.browser_controls.BrowserControlsStateProvider
 import org.chromium.chrome.browser.browser_controls.BrowserControlsStateProviderSupplier;
 import org.chromium.chrome.browser.feature_engagement.TrackerFactory;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.flags.ChromeFeatures;
 import org.chromium.chrome.browser.notifications.channels.ChromeChannelDefinitions;
 import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
 import org.chromium.chrome.browser.profiles.Profile;
@@ -391,7 +392,7 @@ public class TipsUtils {
 
     /** Returns whether tips notifications are enabled and supported on this device. */
     private static boolean isTipsNotificationsFeatureAvailable() {
-        return ChromeFeatureList.sAndroidTipsNotifications.isEnabled() && isSupportedDeviceType();
+        return ChromeFeatures.AndroidTipsNotifications.isEnabled() && isSupportedDeviceType();
     }
 
     private static void maybeScheduleTipsNotification(
@@ -805,7 +806,7 @@ public class TipsUtils {
             long timeSinceLastBackgroundedMs,
             boolean isColdStart,
             Callback<TipsOptInCoordinator> onShowCallback) {
-        if (!ChromeFeatureList.sAndroidTipsNotifications.isEnabled()) {
+        if (!ChromeFeatures.AndroidTipsNotifications.isEnabled()) {
             recordTipsOptInPromoTriggerOutcome(
                     TipsOptInPromoTriggerOutcome.SKIPPED_FEATURE_DISABLED, isColdStart);
             return;

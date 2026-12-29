@@ -55,7 +55,7 @@ import org.chromium.chrome.browser.compositor.scene_layer.SolidColorSceneLayer;
 import org.chromium.chrome.browser.compositor.scene_layer.StaticTabContent;
 import org.chromium.chrome.browser.compositor.scene_layer.StaticTabPane;
 import org.chromium.chrome.browser.compositor.scene_layer.StaticTabSceneLayer;
-import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.flags.ChromeFeatures;
 import org.chromium.chrome.browser.hub.NewTabAnimationUtils.RectStart;
 import org.chromium.chrome.browser.layouts.EventFilter;
 import org.chromium.chrome.browser.layouts.LayoutManager;
@@ -331,7 +331,7 @@ public class HubLayout extends Layout implements HubLayoutController, AppHeaderO
         }
         final boolean isXrFullSpaceMode = mXrFullSpaceModeSupplier.get();
         if (isStartingToShow()) return;
-        if (isXrFullSpaceMode && animate && !ChromeFeatureList.sShowTabListAnimations.isEnabled()) {
+        if (isXrFullSpaceMode && animate && !ChromeFeatures.ShowTabListAnimations.isEnabled()) {
             animate = false;
         }
 

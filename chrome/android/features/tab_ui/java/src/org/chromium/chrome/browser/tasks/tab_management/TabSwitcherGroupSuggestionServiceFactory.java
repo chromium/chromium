@@ -11,7 +11,7 @@ import android.app.Activity;
 import org.chromium.base.CallbackUtils;
 import org.chromium.base.supplier.MonotonicObservableSupplier;
 import org.chromium.build.annotations.NullMarked;
-import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.flags.ChromeFeatures;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.tab.TabId;
 import org.chromium.chrome.browser.tab_ui.SuggestionLifecycleObserverHandler;
@@ -46,7 +46,7 @@ public class TabSwitcherGroupSuggestionServiceFactory {
             TabListCoordinator tabListCoordinator,
             TabGroupSuggestionMessageService messageService,
             TabWindowManager tabWindowManager) {
-        assert ChromeFeatureList.sTabSwitcherGroupSuggestionsAndroid.isEnabled();
+        assert ChromeFeatures.TabSwitcherGroupSuggestionsAndroid.isEnabled();
         assert !profile.isOffTheRecord();
 
         @WindowId int windowId = tabWindowManager.getIdForWindow(activity);

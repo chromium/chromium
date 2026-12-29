@@ -699,6 +699,8 @@ const base::FeatureParam<bool>* const kBooleanParamsExposedToJava[] = {
     &kMostVisitedTilesReselectLaxSchemeHost,
     &kNtpAuroraChangeButtonColor,
     &kShouldConsiderLanguageInOverviewReadability,
+    &kSwipeToSwitchPaneAnimateSearchBox,
+    &kTabBottomSheetSuppressBottomToolbarWhileOpen,
     &kTouchToSearchCalloutIph,
     &kWebAppShortEdgesCutoutModeStandalone,
     &kWebAppShortEdgesCutoutModeTwa,
@@ -1313,6 +1315,18 @@ BASE_FEATURE_PARAM(bool,
                    &kReadAloudAudioOverviews,
                    "read_aloud_audio_overviews_should_consider_language_in_overview_readability",
                    true);
+// Whether to animate the search box when swiping between panes of the hub.
+BASE_FEATURE_PARAM(bool,
+                   kSwipeToSwitchPaneAnimateSearchBox,
+                   &kEnableSwipeToSwitchPane,
+                   "animate_search_box",
+                   false);
+// Whether to suppress the bottom toolbar while the tab bottom sheet is open.
+BASE_FEATURE_PARAM(bool,
+                   kTabBottomSheetSuppressBottomToolbarWhileOpen,
+                   &kTabBottomSheet,
+                   "suppress_bottom_toolbar_while_open",
+                   false);
 BASE_FEATURE_PARAM(bool,
                    kTouchToSearchCalloutIph,
                    &kTouchToSearchCallout,

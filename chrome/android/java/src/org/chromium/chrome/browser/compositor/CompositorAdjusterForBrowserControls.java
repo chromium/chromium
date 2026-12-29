@@ -20,7 +20,7 @@ import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.R;
 import org.chromium.chrome.browser.browser_controls.BrowserControlsStateProvider;
 import org.chromium.chrome.browser.browser_controls.BrowserControlsUtils;
-import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.flags.ChromeFeatures;
 import org.chromium.chrome.browser.fullscreen.BrowserControlsManager;
 import org.chromium.chrome.browser.fullscreen.FullscreenManager;
 import org.chromium.content_public.browser.WebContents;
@@ -179,7 +179,7 @@ final class CompositorAdjusterForBrowserControls {
     void prepareForShowingBrowserControls(boolean viewTransitionOptIn) {
         // TODO(bokan): Flag guarding potential new behavior
         // https://crbug.com/332331777.
-        if (!viewTransitionOptIn && !ChromeFeatureList.sBrowserControlsEarlyResize.isEnabled()) {
+        if (!viewTransitionOptIn && !ChromeFeatures.BrowserControlsEarlyResize.isEnabled()) {
             return;
         }
 

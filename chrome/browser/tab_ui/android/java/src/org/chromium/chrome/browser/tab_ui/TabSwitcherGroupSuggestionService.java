@@ -17,7 +17,7 @@ import org.chromium.base.metrics.RecordHistogram;
 import org.chromium.base.supplier.MonotonicObservableSupplier;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
-import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.flags.ChromeFeatures;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tab.TabId;
@@ -399,7 +399,7 @@ public class TabSwitcherGroupSuggestionService {
 
     /** Forces a tab group suggestion for testing purposes. */
     public void forceTabGroupSuggestion() {
-        assert ChromeFeatureList.sTabSwitcherGroupSuggestionsTestModeAndroid.isEnabled()
+        assert ChromeFeatures.TabSwitcherGroupSuggestionsTestModeAndroid.isEnabled()
                 : "Forcing suggestions is only allowed in test mode.";
 
         TabModel tabModel = mCurrentTabModelSupplier.get();

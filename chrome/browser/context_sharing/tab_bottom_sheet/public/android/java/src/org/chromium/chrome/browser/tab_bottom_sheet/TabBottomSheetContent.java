@@ -17,6 +17,7 @@ import org.chromium.build.NullUtil;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.flags.ChromeFeatures;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetContent;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetContent.GlowSpec;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetContent.HeightMode;
@@ -176,7 +177,7 @@ public abstract class TabBottomSheetContent implements BottomSheetContent {
     @Override
     public float getHalfHeightRatio() {
         // TODO(crbug.com/502611927): Update this for AIM.
-        return (ChromeFeatureList.sTabBottomSheet.isEnabled()
+        return (ChromeFeatures.TabBottomSheet.isEnabled()
                         && ChromeFeatureList.sTabBottomSheetResizeWebview.isEnabled())
                 ? mDefaultHeightRatio
                 : HeightMode.DISABLED;
@@ -185,7 +186,7 @@ public abstract class TabBottomSheetContent implements BottomSheetContent {
     @Override
     public float getFullHeightRatio() {
         // TODO(crbug.com/502611927): Update this for AIM.
-        return (ChromeFeatureList.sTabBottomSheet.isEnabled()
+        return (ChromeFeatures.TabBottomSheet.isEnabled()
                         && ChromeFeatureList.sTabBottomSheetResizeWebview.isEnabled())
                 ? HeightMode.RESIZE_CONTENT
                 : HeightMode.WRAP_CONTENT;
@@ -237,7 +238,7 @@ public abstract class TabBottomSheetContent implements BottomSheetContent {
 
     @Override
     public boolean coversBottomControls() {
-        return ChromeFeatureList.sTabBottomSheet.isEnabled()
+        return ChromeFeatures.TabBottomSheet.isEnabled()
                 && ChromeFeatureList.sTabBottomSheetEdgeToEdge.isEnabled()
                 && mCanCoverBottomControlsSupplier.getAsBoolean();
     }
