@@ -22,7 +22,6 @@ import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.flags.ChromeFeatureMap;
 import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
 import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
-import org.chromium.components.browser_ui.media.MediaFeatureList;
 import org.chromium.components.browser_ui.media.MediaFeatureMap;
 import org.chromium.components.browser_ui.modaldialog.ModalDialogFeatureMap;
 import org.chromium.components.browser_ui.notifications.NotificationFeatureMap;
@@ -73,7 +72,6 @@ public class ChromeCachedFlags {
                     ModalDialogFeatureMap.sCachedFlags,
                     UiAndroidFeatureList.sFlagsCachedUiAndroid,
                     SigninFeatureMap.sCachedFlags,
-                    MediaFeatureList.getAllCachedFlags(),
                     NotificationFeatureMap.sCachedFlags);
     static final List<List<CachedFlag>> LISTS_OF_CACHED_FLAGS_MINIMAL_BROWSER =
             List.of(ChromeFeatureList.sFlagsCachedInMinimalBrowser);
@@ -88,7 +86,6 @@ public class ChromeCachedFlags {
                     ChromeFeatureList.sFlagsCachedInMinimalBrowser,
                     UiAndroidFeatureList.sFlagsCachedUiAndroid,
                     SigninFeatureMap.sCachedFlags,
-                    MediaFeatureList.getAllCachedFlags(),
                     NotificationFeatureMap.sCachedFlags);
 
     // The list of feature params should be derived from the list of feature maps above.

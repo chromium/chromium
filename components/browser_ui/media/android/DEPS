@@ -1,6 +1,5 @@
 include_rules = [
   "+components/favicon/android",
-  "+components/cached_flags",
   "+content/public/android",
   "+services/media_session/public/cpp/android",
   "+media/base",
