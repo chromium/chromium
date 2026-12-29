@@ -66,6 +66,7 @@ source_set("autofill") {
     "//ui/actions:actions_headers",
     "//ui/gfx",
     "//ui/gfx/geometry",
+    "//url",
   ]
 
   if (!is_android) {
@@ -89,8 +90,6 @@ source_set("autofill") {
       "update_address_bubble_controller.h",
     ]
     public_deps += [
-      "//chrome/browser/ui/autofill/autofill_ai",
-      "//components/autofill/core/browser",
       "//components/password_manager/core/browser",
       "//components/password_manager/core/browser:password_form",
       "//components/renderer_context_menu",
@@ -141,7 +140,6 @@ source_set("impl") {
     "//chrome/browser/actor",
     "//chrome/browser/affiliations",
     "//chrome/browser/autofill",
-    "//chrome/browser/autofill/actor",
     "//chrome/browser/consent_auditor",
     "//chrome/browser/critical_actions",
     "//chrome/browser/device_reauth",
@@ -170,9 +168,13 @@ source_set("impl") {
     "//chrome/browser/ui/page_info",
     "//chrome/browser/ui/passwords",
     "//chrome/browser/webdata_services",
+    "//chrome/common:chrome_features",
     "//components/account_settings",
     "//components/autofill/content/browser",
     "//components/autofill/content/browser:risk_proto",
+    "//components/autofill/core/browser",
+    "//components/autofill/core/browser/actor",
+    "//components/autofill/core/common",
     "//components/compose/core/browser",
     "//components/compose/core/browser:features",
     "//components/device_reauth",
@@ -181,6 +183,7 @@ source_set("impl") {
     "//components/infobars/content",
     "//components/infobars/core",
     "//components/language/core/browser",
+    "//components/one_time_tokens/core/common:features",
     "//components/optimization_guide/content/browser",
     "//components/password_manager/content/browser",
     "//components/password_manager/content/browser:password_form_classification_util",
@@ -201,6 +204,7 @@ source_set("impl") {
     "//components/unified_consent",
     "//components/variations/service",
     "//components/vector_icons",
+    "//url",
   ]
 
   if (safe_browsing_mode != 0) {
@@ -247,8 +251,8 @@ source_set("impl") {
       "//chrome/browser/ui:chrome_pages",
       "//chrome/browser/ui:singleton_tabs",
       "//chrome/browser/ui/actions:actions_headers",
+      "//chrome/browser/ui/autofill/autofill_ai",
       "//chrome/browser/ui/autofill/autofill_ai:impl",
-      "//chrome/browser/ui/browser_window",
       "//chrome/browser/ui/desktop_to_mobile_promos:utils",
       "//chrome/browser/ui/page_action",
       "//chrome/browser/ui/toasts",
@@ -258,11 +262,9 @@ source_set("impl") {
       "//chrome/browser/ui/views/autofill/autofill_ai",
       "//chrome/browser/ui/views/autofill/one_time_tokens",
       "//chrome/browser/ui/views/autofill/popup:popup_view_views",
-      "//chrome/browser/ui/views/autofill/popup/email_verifier",
       "//chrome/browser/ui/views/frame:toolbar_button_provider",
       "//chrome/browser/ui/views/location_bar",
       "//chrome/browser/ui/webauthn",
-      "//components/autofill/core/browser",
       "//components/desktop_to_mobile_promos",
       "//components/sync/base",
       "//components/sync/service",

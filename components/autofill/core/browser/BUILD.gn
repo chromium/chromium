@@ -516,7 +516,6 @@ source_set("country_names_impl") {
     ":generate_country_native_names",
     "//base",
     "//base:i18n",
-    "//components/autofill/core/common",
     "//third_party/icu",
   ]
 }
@@ -1560,7 +1559,6 @@ static_library("browser") {
     "//components/password_manager/core/browser/features:password_features",
     "//components/payments/core:currency_formatter",
     "//components/personal_context/core",
-    "//components/personal_context/first_run",
     "//components/policy:generated",
     "//components/policy/core/browser",
     "//components/policy/core/common",
@@ -1571,7 +1569,6 @@ static_library("browser") {
     "//components/signin/public/base",
     "//components/signin/public/identity_manager",
     "//components/strings",
-    "//components/subscription_eligibility",
     "//components/sync",
     "//components/sync_device_info",
     "//components/translate/core/common",
@@ -1585,7 +1582,6 @@ static_library("browser") {
     "//google_apis",
     "//google_apis/common:request_util",
     "//net",
-    "//services/data_decoder/public/cpp",
     "//services/metrics/public/cpp:metrics_cpp",
     "//services/metrics/public/cpp:ukm_builders",
     "//services/network/public/cpp",
@@ -1663,9 +1659,7 @@ source_set("payments_sync_utils") {
   ]
   deps = [
     "//base",
-    "//components/sync/base",
     "//components/sync/protocol",
-    "//components/sync/protocol:util",
   ]
 }
 

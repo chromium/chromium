@@ -46,7 +46,6 @@ source_set("factories") {
     "//chrome/browser/webid",
     "//chrome/common",
     "//components/affiliations/core/browser:affiliations",
-    "//components/autofill/core/browser",
     "//components/keyed_service/content",
     "//components/keyed_service/core",
     "//components/password_manager/core/browser",

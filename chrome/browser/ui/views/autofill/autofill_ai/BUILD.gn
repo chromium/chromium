@@ -14,7 +14,7 @@ source_set("autofill_ai") {
   public_deps = [
     "//base",
     "//chrome/browser/ui/autofill",
-    "//chrome/browser/ui/autofill/autofill_ai:autofill_ai_ui_utils",
+    "//chrome/browser/ui/autofill/autofill_ai",
     "//chrome/browser/ui/views/autofill:autofill_location_bar_bubble",
     "//ui/views",
   ]
@@ -31,6 +31,7 @@ source_set("impl") {
   deps = [
     "//build:branding_buildflags",
     "//chrome/app:generated_resources",
+    "//chrome/browser/ui/autofill/autofill_ai:autofill_ai_ui_utils",
     "//chrome/browser/ui/dialogs:browser_dialogs",
     "//chrome/browser/ui/views:layout_provider",
     "//chrome/browser/ui/views/autofill:autofill_bubble_utils",

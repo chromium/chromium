@@ -51,22 +51,16 @@ static_library("browser") {
     "//base:i18n",
     "//base/i18n:language_tag",
     "//components/autofill/core/browser/integrators/password_manager",
-    "//components/credential_management:browser",
     "//components/page_load_metrics/browser",
     "//components/prefs",
-    "//components/profile_metrics",
     "//components/resources",
     "//components/strings",
     "//components/user_prefs",
-    "//components/version_info",
-    "//components/webauthn/core/browser",
     "//content/public/browser",
     "//content/public/common:buildflags",
     "//gpu/config",
     "//mojo/public/cpp/system",
     "//net",
-    "//services/device/public/cpp/geolocation",
-    "//services/device/public/mojom",
     "//services/service_manager/public/cpp",
     "//sql",
     "//ui/base",
@@ -75,10 +69,6 @@ static_library("browser") {
     "//ui/gfx/geometry",
     "//url",
   ]
-
-  if (!is_android) {
-    deps += [ "//components/webauthn/content/browser" ]
-  }
 }
 
 proto_library("risk_proto") {

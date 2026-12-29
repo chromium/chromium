@@ -88,6 +88,7 @@ source_set("autofill") {
     "//chrome/android/features/keyboard_accessory:jni_headers",
     "//chrome/browser/autofill/android:jni_headers",
     "//chrome/browser/ui/android/autofill/internal:jni_headers",
+    "//chrome/browser/ui/autofill/payments",
   ]
   deps = [
     "//base",
@@ -104,7 +105,6 @@ source_set("autofill") {
     "//chrome/browser/profiles",
     "//chrome/browser/profiles:profile",
     "//chrome/browser/signin",
-    "//chrome/browser/touch_to_fill/autofill/android",
     "//chrome/browser/ui/android/tab_model",
     "//chrome/browser/ui/autofill",
     "//chrome/browser/ui/autofill/autofill_ai:autofill_ai_ui_utils",

@@ -126,7 +126,6 @@ source_set("impl") {
       "//chrome/browser/ui:ui_features",
       "//chrome/browser/ui:view_ids",
       "//chrome/browser/ui/actions",
-      "//chrome/browser/ui/autofill/payments",
       "//chrome/browser/ui/browser_window",
       "//chrome/browser/ui/call_to_action",
       "//chrome/browser/ui/color:color_headers",
