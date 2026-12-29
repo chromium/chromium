@@ -2,12 +2,18 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include <memory>
+#include <optional>
+#include <string>
+#include <string_view>
+
 #include "base/command_line.h"
 #include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ptr.h"
 #include "base/strings/stringprintf.h"
 #include "base/test/bind.h"
 #include "base/test/test_future.h"
+#include "base/values.h"
 #include "build/build_config.h"
 #include "chrome/browser/extensions/extension_apitest.h"
 #include "chrome/browser/extensions/extension_management_test_util.h"
@@ -28,6 +34,8 @@
 #include "extensions/browser/extension_registry_observer.h"
 #include "extensions/browser/process_manager.h"
 #include "extensions/buildflags/buildflags.h"
+#include "extensions/common/extension.h"
+#include "extensions/common/mojom/manifest.mojom-shared.h"
 #include "extensions/test/extension_test_message_listener.h"
 #include "extensions/test/test_extension_dir.h"
 #include "mojo/public/cpp/bindings/remote.h"
@@ -37,6 +45,8 @@
 #include "net/test/embedded_test_server/default_handlers.h"
 #include "services/network/public/mojom/cookie_manager.mojom.h"
 #include "services/network/public/mojom/network_context.mojom.h"
+#include "testing/gtest/include/gtest/gtest.h"
+#include "url/gurl.h"
 
 static_assert(BUILDFLAG(ENABLE_EXTENSIONS_CORE));
 
@@ -529,6 +539,62 @@ IN_PROC_BROWSER_TEST_F(CookiesCrashApiTest, CookiesRemoveNetworkServiceCrash) {
   )");
 }
 
+namespace {
+
+[[nodiscard]] testing::AssertionResult SetCookie(Profile* profile,
+                                                 const GURL& url) {
+  const char* cookie_line = url.SchemeIsCryptographic()
+                                ? "sid=secret; Path=/; Secure; HttpOnly"
+                                : "http_sid=secret; Path=/; HttpOnly";
+  std::unique_ptr<net::CanonicalCookie> cookie = net::CanonicalCookie::Create(
+      url, cookie_line, base::Time::Now(),
+      /*server_time=*/std::nullopt, /*cookie_partition_key=*/std::nullopt,
+      net::CookieSourceType::kOther, /*status=*/nullptr);
+  if (!cookie) {
+    return testing::AssertionFailure() << "Failed to create cookie for " << url;
+  }
+  base::test::TestFuture<net::CookieAccessResult> future;
+  profile->GetDefaultStoragePartition()
+      ->GetCookieManagerForBrowserProcess()
+      ->SetCanonicalCookie(*cookie, url, net::CookieOptions::MakeAllInclusive(),
+                           future.GetCallback());
+  net::CookieAccessResult result = future.Take();
+  if (!result.status.IsInclude()) {
+    return testing::AssertionFailure()
+           << "Failed to set cookie for " << url << ": "
+           << result.status.GetDebugString();
+  }
+  return testing::AssertionSuccess();
+}
+
+void WriteCookiesListenerExtension(TestExtensionDir& dir,
+                                   std::string_view key = {}) {
+  static constexpr char kBackgroundJs[] = R"(
+    chrome.cookies.onChanged.addListener((changeInfo) => {
+      chrome.test.sendMessage('changed:' + changeInfo.cookie.domain);
+    });
+    chrome.test.sendMessage('ready');
+  )";
+
+  base::DictValue manifest =
+      base::DictValue()
+          .Set("name", "Cookies listener test")
+          .Set("version", "1.0")
+          .Set("manifest_version", 3)
+          .Set("permissions", base::ListValue().Append("cookies"))
+          .Set("host_permissions", base::ListValue().Append("<all_urls>"))
+          .Set("background",
+               base::DictValue().Set("service_worker", "background.js"));
+  if (!key.empty()) {
+    manifest.Set("key", key);
+  }
+
+  dir.WriteManifest(manifest);
+  dir.WriteFile(FILE_PATH_LITERAL("background.js"), kBackgroundJs);
+}
+
+}  // namespace
+
 using CookiesPolicyApiTest = ExtensionApiTestWithManagementPolicy;
 
 // Tests that cookies.onChanged is not dispatched for hosts blocked by the
@@ -541,24 +607,8 @@ IN_PROC_BROWSER_TEST_F(CookiesPolicyApiTest,
     pref.AddPolicyBlockedHost("*", "*://blocked.example");
   }
 
-  static constexpr char kManifest[] = R"({
-    "name": "Cookies policy test",
-    "version": "1.0",
-    "manifest_version": 3,
-    "permissions": ["cookies"],
-    "host_permissions": ["<all_urls>"],
-    "background": {"service_worker": "background.js"}
-  })";
-  static constexpr char kBackgroundJs[] = R"(
-    chrome.cookies.onChanged.addListener((changeInfo) => {
-      chrome.test.sendMessage('changed:' + changeInfo.cookie.domain);
-    });
-    chrome.test.sendMessage('ready');
-  )";
-
   TestExtensionDir test_dir;
-  test_dir.WriteManifest(kManifest);
-  test_dir.WriteFile(FILE_PATH_LITERAL("background.js"), kBackgroundJs);
+  WriteCookiesListenerExtension(test_dir);
 
   ExtensionTestMessageListener ready_listener("ready");
   ASSERT_TRUE(LoadExtension(test_dir.UnpackedPath()));
@@ -567,30 +617,107 @@ IN_PROC_BROWSER_TEST_F(CookiesPolicyApiTest,
   ExtensionTestMessageListener blocked_listener("changed:blocked.example");
   ExtensionTestMessageListener allowed_listener("changed:allowed.example");
 
-  auto set_cookie = [this](const GURL& url) {
-    std::unique_ptr<net::CanonicalCookie> cookie = net::CanonicalCookie::Create(
-        url, "sid=secret; Path=/; HttpOnly", base::Time::Now(),
-        /*server_time=*/std::nullopt, /*cookie_partition_key=*/std::nullopt,
-        net::CookieSourceType::kOther, /*status=*/nullptr);
-    ASSERT_TRUE(cookie);
-    base::test::TestFuture<net::CookieAccessResult> future;
-    profile()
-        ->GetDefaultStoragePartition()
-        ->GetCookieManagerForBrowserProcess()
-        ->SetCanonicalCookie(*cookie, url,
-                             net::CookieOptions::MakeAllInclusive(),
-                             future.GetCallback());
-    EXPECT_TRUE(future.Take().status.IsInclude());
-  };
-
   // Cookie changes reach the extension in the order they happen, so once the
   // event for the allowed host has arrived, the event for the blocked host
   // would have arrived too if it had leaked.
-  set_cookie(GURL("http://blocked.example/"));
-  set_cookie(GURL("http://allowed.example/"));
+  ASSERT_TRUE(SetCookie(profile(), GURL("http://blocked.example/")));
+  ASSERT_TRUE(SetCookie(profile(), GURL("http://allowed.example/")));
 
   EXPECT_TRUE(allowed_listener.WaitUntilSatisfied());
   EXPECT_FALSE(blocked_listener.was_satisfied());
+}
+
+class CookiesRestrictedUrlApiTest : public ExtensionApiTest {
+ protected:
+  [[nodiscard]] testing::AssertionResult SetCookie(const GURL& url) {
+    return extensions::SetCookie(profile(), url);
+  }
+};
+
+// Tests that cookies.onChanged is not dispatched to ordinary extensions for
+// restricted URLs such as Chrome Web Store domains. Regression test for
+// https://crbug.com/594993770.
+IN_PROC_BROWSER_TEST_F(CookiesRestrictedUrlApiTest,
+                       OnChangedBlockedForRestrictedUrls) {
+  TestExtensionDir test_dir;
+  WriteCookiesListenerExtension(test_dir);
+
+  ExtensionTestMessageListener ready_listener("ready");
+  ASSERT_TRUE(LoadExtension(test_dir.UnpackedPath()));
+  {
+    SCOPED_TRACE("Waiting for extension to become ready");
+    ASSERT_TRUE(ready_listener.WaitUntilSatisfied());
+  }
+
+  ExtensionTestMessageListener webstore_listener(
+      "changed:chromewebstore.google.com");
+  ExtensionTestMessageListener legacy_webstore_listener(
+      "changed:chrome.google.com");
+  ExtensionTestMessageListener subdomain_listener(
+      "changed:sub.chrome.google.com");
+  ExtensionTestMessageListener http_webstore_listener(
+      "changed:sub.chromewebstore.google.com");
+  ExtensionTestMessageListener allowed_listener("changed:allowed.example");
+
+  // Cookie changes reach the extension in the order they happen, so once the
+  // event for the allowed host has arrived, any leaked restricted-URL event
+  // would have arrived too.
+  ASSERT_TRUE(SetCookie(GURL("https://chromewebstore.google.com/")));
+  ASSERT_TRUE(SetCookie(GURL("https://chrome.google.com/")));
+  ASSERT_TRUE(SetCookie(GURL("https://sub.chrome.google.com/")));
+  ASSERT_TRUE(SetCookie(GURL("http://sub.chromewebstore.google.com/")));
+  ASSERT_TRUE(SetCookie(GURL("https://allowed.example/")));
+
+  // Wait for the allowed host event first so any earlier leaked events have had
+  // a chance to arrive before asserting they were not received.
+  {
+    SCOPED_TRACE("Waiting for allowed.example cookie change event");
+    EXPECT_TRUE(allowed_listener.WaitUntilSatisfied());
+  }
+  EXPECT_FALSE(webstore_listener.was_satisfied());
+  EXPECT_FALSE(legacy_webstore_listener.was_satisfied());
+  EXPECT_FALSE(subdomain_listener.was_satisfied());
+  EXPECT_FALSE(http_webstore_listener.was_satisfied());
+}
+
+// Tests that component extensions continue to receive cookies.onChanged for
+// restricted webstore domains.
+IN_PROC_BROWSER_TEST_F(CookiesRestrictedUrlApiTest,
+                       OnChangedAllowedForComponentExtension) {
+  // ComponentLoader::Add() requires a non-empty extension ID derived from a
+  // manifest "key".
+  std::string key;
+  ASSERT_TRUE(Extension::ProducePEM("cookies_component_extension", &key));
+
+  TestExtensionDir test_dir;
+  WriteCookiesListenerExtension(test_dir, key);
+
+  ExtensionTestMessageListener ready_listener("ready");
+  const Extension* extension =
+      LoadExtensionAsComponent(test_dir.UnpackedPath());
+  ASSERT_TRUE(extension);
+  EXPECT_EQ(mojom::ManifestLocation::kComponent, extension->location());
+  {
+    SCOPED_TRACE("Waiting for component extension to become ready");
+    ASSERT_TRUE(ready_listener.WaitUntilSatisfied());
+  }
+
+  ExtensionTestMessageListener webstore_listener(
+      "changed:chromewebstore.google.com");
+  ExtensionTestMessageListener legacy_webstore_listener(
+      "changed:chrome.google.com");
+
+  ASSERT_TRUE(SetCookie(GURL("https://chromewebstore.google.com/")));
+  ASSERT_TRUE(SetCookie(GURL("https://chrome.google.com/")));
+
+  {
+    SCOPED_TRACE("Waiting for chromewebstore.google.com cookie change event");
+    EXPECT_TRUE(webstore_listener.WaitUntilSatisfied());
+  }
+  {
+    SCOPED_TRACE("Waiting for chrome.google.com cookie change event");
+    EXPECT_TRUE(legacy_webstore_listener.WaitUntilSatisfied());
+  }
 }
 
 }  // namespace extensions

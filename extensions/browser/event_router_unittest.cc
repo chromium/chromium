@@ -40,10 +40,13 @@
 #include "extensions/common/extension_builder.h"
 #include "extensions/common/extension_features.h"
 #include "extensions/common/extension_id.h"
+#include "extensions/common/extensions_client.h"
 #include "extensions/common/features/feature_provider.h"
 #include "extensions/common/features/simple_feature.h"
 #include "extensions/common/mojom/context_type.mojom.h"
 #include "extensions/common/mojom/event_dispatcher.mojom.h"
+#include "extensions/common/mojom/manifest.mojom-shared.h"
+#include "extensions/common/permissions/permission_set.h"
 #include "extensions/common/permissions/permissions_data.h"
 #include "extensions/common/url_pattern.h"
 #include "extensions/common/url_pattern_set.h"
@@ -2059,6 +2062,191 @@ TEST_F(EventRouterDispatchTest, EventURLRespectsPolicyBlockedHosts) {
 
   event_router()->BroadcastEvent(create_event("http://allowed.example/"));
   EXPECT_EQ(1u, observer.dispatched_events().size());
+}
+
+namespace {
+
+class ScopedRestrictedUrlPolicyDelegate
+    : public PermissionsData::PolicyDelegate {
+ public:
+  explicit ScopedRestrictedUrlPolicyDelegate(GURL restricted_url)
+      : restricted_url_(std::move(restricted_url)) {
+    PermissionsData::SetPolicyDelegate(this);
+  }
+  ScopedRestrictedUrlPolicyDelegate(const ScopedRestrictedUrlPolicyDelegate&) =
+      delete;
+  ScopedRestrictedUrlPolicyDelegate& operator=(
+      const ScopedRestrictedUrlPolicyDelegate&) = delete;
+  ~ScopedRestrictedUrlPolicyDelegate() override {
+    PermissionsData::SetPolicyDelegate(nullptr);
+  }
+
+  bool IsRestrictedUrl(const GURL& document_url, std::string* error) override {
+    return document_url == restricted_url_;
+  }
+
+ private:
+  GURL restricted_url_;
+};
+
+class ScopedScriptingAllowlist {
+ public:
+  explicit ScopedScriptingAllowlist(
+      ExtensionsClient::ScriptingAllowlist allowlist)
+      : previous_allowlist_(ExtensionsClient::Get()->GetScriptingAllowlist()) {
+    ExtensionsClient::Get()->SetScriptingAllowlist(allowlist);
+  }
+  ScopedScriptingAllowlist(const ScopedScriptingAllowlist&) = delete;
+  ScopedScriptingAllowlist& operator=(const ScopedScriptingAllowlist&) = delete;
+  ~ScopedScriptingAllowlist() {
+    ExtensionsClient::Get()->SetScriptingAllowlist(previous_allowlist_);
+  }
+
+ private:
+  ExtensionsClient::ScriptingAllowlist previous_allowlist_;
+};
+
+void GrantAllSchemeHostPermissions(const Extension& extension) {
+  URLPatternSet all_schemes;
+  all_schemes.AddPattern(
+      URLPattern(URLPattern::SCHEME_ALL, URLPattern::kAllUrlsPattern));
+  extension.permissions_data()->SetPermissions(
+      std::make_unique<PermissionSet>(APIPermissionSet(),
+                                      ManifestPermissionSet(),
+                                      std::move(all_schemes), URLPatternSet()),
+      std::make_unique<PermissionSet>());
+}
+
+}  // namespace
+
+// Tests that events scoped to restricted URLs (chrome://, another extension's
+// chrome-extension://, or PolicyDelegate-restricted https:// URLs) are blocked
+// for ordinary extensions even when host permissions match all schemes, while
+// remaining allowed for the extension's own URL, ordinary URLs, component
+// extensions, and scripting-allowlisted extensions (with allowlisted
+// non-component extensions still subject to enterprise policy host blocks).
+TEST_F(EventRouterDispatchTest, EventURLRespectsRestrictedURLs) {
+  const ExtensionId ordinary_id = "ordinary";
+  const ExtensionId component_id = "component";
+  const ExtensionId allowlisted_id = "allowlisted";
+  const GURL kRestrictedWebUrl("https://chromewebstore.google.com/");
+  RegisterTestApiFeature(StaticFeatureData(kTestEventFeatureData));
+
+  ScopedRestrictedUrlPolicyDelegate policy_delegate(kRestrictedWebUrl);
+  ScopedScriptingAllowlist scoped_allowlist({allowlisted_id});
+
+  scoped_refptr<const Extension> ordinary =
+      ExtensionBuilder("ordinary extension").SetID(ordinary_id).Build();
+  scoped_refptr<const Extension> component =
+      ExtensionBuilder("component extension")
+          .SetID(component_id)
+          .SetLocation(mojom::ManifestLocation::kComponent)
+          .Build();
+  scoped_refptr<const Extension> allowlisted =
+      ExtensionBuilder("allowlisted extension").SetID(allowlisted_id).Build();
+
+  for (const auto& extension : {ordinary, component, allowlisted}) {
+    GrantAllSchemeHostPermissions(*extension);
+    ExtensionRegistry::Get(browser_context())->AddEnabled(extension);
+    event_router()->AddEventListenerForTesting(kTestEventName, process(),
+                                               extension->id());
+  }
+
+  // Ensure effective host permissions cover restricted URLs so blocking is
+  // enforced by PermissionsData::IsRestrictedUrl().
+  for (const GURL& url :
+       {GURL("chrome://settings/"), GURL("chrome-extension://other/"),
+        kRestrictedWebUrl}) {
+    ASSERT_TRUE(ordinary->permissions_data()
+                    ->active_permissions()
+                    .HasEffectiveAccessToURL(url))
+        << url;
+  }
+
+  auto broadcast_for_url = [&](const GURL& url) {
+    std::set<ExtensionId> dispatched;
+    auto event = std::make_unique<Event>(events::FOR_TEST, kTestEventName,
+                                         nullptr, browser_context());
+    event->event_url = url;
+    event->did_dispatch_callback =
+        base::BindLambdaForTesting([&](const EventTarget& target) {
+          dispatched.insert(target.extension_id);
+        });
+    event_router()->BroadcastEvent(std::move(event));
+    return dispatched;
+  };
+
+  const std::set<ExtensionId> all_extensions = {ordinary_id, component_id,
+                                                allowlisted_id};
+  const std::set<ExtensionId> privileged_extensions = {component_id,
+                                                       allowlisted_id};
+
+  EXPECT_EQ(privileged_extensions,
+            broadcast_for_url(GURL("chrome://settings/")));
+  EXPECT_EQ(privileged_extensions,
+            broadcast_for_url(GURL("chrome-extension://other/")));
+  EXPECT_EQ(privileged_extensions, broadcast_for_url(kRestrictedWebUrl));
+  EXPECT_EQ(all_extensions,
+            broadcast_for_url(GURL("chrome-extension://" + ordinary_id + "/")));
+  EXPECT_EQ(all_extensions,
+            broadcast_for_url(GURL("https://allowed.example/")));
+
+  // Enterprise policy host restrictions still apply to scripting-allowlisted
+  // non-component extensions, while component extensions bypass them.
+  URLPatternSet policy_blocked_hosts;
+  policy_blocked_hosts.AddPattern(
+      URLPattern(URLPattern::SCHEME_ALL, "*://chromewebstore.google.com/*"));
+  allowlisted->permissions_data()->SetPolicyHostRestrictions(
+      policy_blocked_hosts, /*policy_allowed_hosts=*/URLPatternSet());
+  component->permissions_data()->SetPolicyHostRestrictions(
+      policy_blocked_hosts, /*policy_allowed_hosts=*/URLPatternSet());
+
+  const std::set<ExtensionId> component_only = {component_id};
+  EXPECT_EQ(component_only, broadcast_for_url(kRestrictedWebUrl));
+}
+
+// Tests that an extension whose host access comes only from content script
+// patterns (`scriptable_hosts`) still receives events for allowed URLs via
+// GetContentScriptAccess(), while being blocked for restricted URLs.
+TEST_F(EventRouterDispatchTest,
+       EventURLContentScriptHostAccessRespectsRestrictedURLs) {
+  const ExtensionId ext_id = "content_script_only";
+  const GURL kRestrictedWebUrl("https://chromewebstore.google.com/");
+  RegisterTestApiFeature(StaticFeatureData(kTestEventFeatureData));
+
+  ScopedRestrictedUrlPolicyDelegate policy_delegate(kRestrictedWebUrl);
+
+  scoped_refptr<const Extension> extension =
+      ExtensionBuilder("content script extension").SetID(ext_id).Build();
+  URLPatternSet scriptable_hosts;
+  scriptable_hosts.AddPattern(
+      URLPattern(URLPattern::SCHEME_ALL, URLPattern::kAllUrlsPattern));
+  extension->permissions_data()->SetPermissions(
+      std::make_unique<PermissionSet>(APIPermissionSet(),
+                                      ManifestPermissionSet(), URLPatternSet(),
+                                      std::move(scriptable_hosts)),
+      std::make_unique<PermissionSet>());
+  ExtensionRegistry::Get(browser_context())->AddEnabled(extension);
+  event_router()->AddEventListenerForTesting(kTestEventName, process(), ext_id);
+
+  auto was_dispatched_for_url = [&](const GURL& url) {
+    bool dispatched = false;
+    auto event = std::make_unique<Event>(events::FOR_TEST, kTestEventName,
+                                         nullptr, browser_context());
+    event->event_url = url;
+    event->did_dispatch_callback =
+        base::BindLambdaForTesting([&](const EventTarget& target) {
+          if (target.extension_id == ext_id) {
+            dispatched = true;
+          }
+        });
+    event_router()->BroadcastEvent(std::move(event));
+    return dispatched;
+  };
+
+  EXPECT_TRUE(was_dispatched_for_url(GURL("https://allowed.example/")));
+  EXPECT_FALSE(was_dispatched_for_url(GURL("chrome://settings/")));
+  EXPECT_FALSE(was_dispatched_for_url(kRestrictedWebUrl));
 }
 
 }  // namespace extensions

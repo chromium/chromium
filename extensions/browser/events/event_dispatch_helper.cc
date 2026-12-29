@@ -17,13 +17,13 @@
 #include "extensions/browser/extensions_browser_client.h"
 #include "extensions/browser/lazy_context_id.h"
 #include "extensions/browser/process_map.h"
+#include "extensions/common/constants.h"
 #include "extensions/common/extension_api.h"
 #include "extensions/common/features/feature.h"
 #include "extensions/common/manifest_handlers/background_info.h"
 #include "extensions/common/manifest_handlers/incognito_info.h"
 #include "extensions/common/mojom/context_type.mojom.h"
 #include "extensions/common/mojom/event_dispatcher.mojom.h"
-#include "extensions/common/mojom/manifest.mojom-shared.h"
 #include "extensions/common/permissions/permissions_data.h"
 
 using content::BrowserContext;
@@ -57,24 +57,20 @@ bool CanDispatchEventToBrowserContext(BrowserContext& context,
 }
 
 // Returns whether `extension` may receive an event scoped to `url`. It needs
-// host permissions for `url`, and `url` must not be blocked by the user or by
-// enterprise policy.
+// host permissions for `url`, and `url` must not be a restricted URL or blocked
+// by the user or by enterprise policy.
 // TODO(andreaorru): This matches effective hosts, so an extension whose only
 // match for `url` is a content script pattern still receives the event, while
 // PermissionsData::GetPageAccess(), which the cookies API uses, matches
 // explicit hosts and would refuse it. Consider sharing one method.
 bool CanAccessEventURL(const Extension& extension, const GURL& url) {
   const PermissionsData& permissions_data = *extension.permissions_data();
-  if (!permissions_data.active_permissions().HasEffectiveAccessToURL(url)) {
-    return false;
-  }
-  // Component extensions ship with the browser, so neither user nor admin
-  // host restrictions apply to them, as in PermissionsData::GetPageAccess().
-  if (extension.location() == mojom::ManifestLocation::kComponent) {
-    return true;
-  }
-  return !permissions_data.IsUrlBlockedByUser(url) &&
-         !permissions_data.IsPolicyBlockedHost(url);
+  return permissions_data.GetPageAccess(url, extension_misc::kUnknownTabId,
+                                        /*error=*/nullptr) ==
+             PermissionsData::PageAccess::kAllowed ||
+         permissions_data.GetContentScriptAccess(
+             url, extension_misc::kUnknownTabId, /*error=*/nullptr) ==
+             PermissionsData::PageAccess::kAllowed;
 }
 
 // Returns true if the listener has permission to receive the given `event`.
