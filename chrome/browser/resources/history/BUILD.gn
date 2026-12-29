@@ -11,8 +11,9 @@ assert(enable_webui_history)
 build_webui("build") {
   grd_prefix = "history"
 
+  entrypoint_html_files = [ "history.html" ]
+
   static_files = [
-    "history.html",
     "images/avatar_surrounding_illustration_dark.svg",
     "images/avatar_surrounding_illustration_light.svg",
     "images/compare_sync_promo.svg",
@@ -108,10 +109,6 @@ build_webui("build") {
     "//ui/webui/resources/mojo:build_ts",
   ]
 
-  import_urls_type = "trusted"
-  optimize = optimize_webui
-  if (optimize) {
-    optimize_webui_host = "history"
-    optimize_webui_in_files = [ "history.js" ]
-  }
+  optimize_webui_host = "history"
+  optimize_webui_in_files = [ "history.js" ]
 }

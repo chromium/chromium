@@ -2,26 +2,23 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import 'chrome://history/history.js';
-
-import type {HistoryAppElement} from 'chrome://history/history.js';
-import {BrowserProxyImpl, CrRouter} from 'chrome://history/history.js';
-import type {HistoryEntry, QueryResult} from 'chrome://resources/cr_components/history/history.mojom-webui.js';
-import {PromiseResolver} from 'chrome://resources/js/promise_resolver.js';
-import {assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
-import {eventToPromise, microtasksFinished} from 'chrome://webui-test/test_util.js';
-
-import {TestHistoryBrowserProxy} from './test_browser_proxy.js';
-import {createHistoryEntry, createHistoryInfo} from './test_util.js';
-
-// <if expr="is_android">
 // clang-format off
-import type {HistoryToolbarElement} from 'chrome://history/history.js';
-import {MockTimer} from 'chrome://webui-test/mock_timer.js';
+import 'chrome/browser/resources/history/history.js';
 
-import {assertPx} from './test_util.js';
-// clang-format on
+import type {HistoryAppElement} from 'chrome/browser/resources/history/history.js';
+import {BrowserProxyImpl, CrRouter} from 'chrome/browser/resources/history/history.js';
+import {assertEquals, assertFalse, assertTrue} from 'chrome/test/data/webui/chai_assert.js';
+import {TestHistoryBrowserProxy} from 'chrome/test/data/webui/history/test_browser_proxy.js';
+import {createHistoryEntry, createHistoryInfo} from 'chrome/test/data/webui/history/test_util.js';
+import {eventToPromise, microtasksFinished} from 'chrome/test/data/webui/test_util.js';
+import type {HistoryEntry, QueryResult} from 'ui/webui/resources/cr_components/history/history.mojom-webui.js';
+import {PromiseResolver} from 'ui/webui/resources/js/promise_resolver.js';
+// <if expr="is_android">
+import type {HistoryToolbarElement} from 'chrome/browser/resources/history/history.js';
+import {assertPx} from 'chrome/test/data/webui/history/test_util.js';
+import {MockTimer} from 'chrome/test/data/webui/mock_timer.js';
 // </if>
+// clang-format on
 
 suite('history-toolbar', function() {
   let app: HistoryAppElement;

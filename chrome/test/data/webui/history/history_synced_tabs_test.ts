@@ -2,19 +2,19 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import type {ForeignSession, HistorySyncedDeviceCardElement, HistorySyncedDeviceManagerElement} from 'chrome://history/history.js';
-import {BrowserProxyImpl, foreignSessionBrowserProxyFactory, HistorySignInState, SyncState} from 'chrome://history/history.js';
-import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
-import {assertEquals, assertFalse, assertNotEquals, assertTrue} from 'chrome://webui-test/chai_assert.js';
-import {microtasksFinished} from 'chrome://webui-test/test_util.js';
-
+import type {ForeignSession, HistorySyncedDeviceCardElement, HistorySyncedDeviceManagerElement} from 'chrome/browser/resources/history/history.js';
+import {BrowserProxyImpl, foreignSessionBrowserProxyFactory, HistorySignInState, SyncState} from 'chrome/browser/resources/history/history.js';
+import {assertEquals, assertFalse, assertNotEquals, assertTrue} from 'chrome/test/data/webui/chai_assert.js';
+import {FakeForeignSessionPageHandler} from 'chrome/test/data/webui/history/fake_foreign_session_page_handler.js';
+import {TestHistoryBrowserProxy} from 'chrome/test/data/webui/history/test_browser_proxy.js';
+import {assertPx, createSession, createWindow} from 'chrome/test/data/webui/history/test_util.js';
+import {microtasksFinished} from 'chrome/test/data/webui/test_util.js';
+// clang-format off
 // <if expr="not is_chromeos">
-import {isChildVisible} from 'chrome://webui-test/test_util.js';
+import {isChildVisible} from 'chrome/test/data/webui/test_util.js';
 // </if>
-
-import {FakeForeignSessionPageHandler} from './fake_foreign_session_page_handler.js';
-import {TestHistoryBrowserProxy} from './test_browser_proxy.js';
-import {assertPx, createSession, createWindow} from './test_util.js';
+// clang-format on
+import {loadTimeData} from 'ui/webui/resources/js/load_time_data.js';
 
 function getCards(manager: HistorySyncedDeviceManagerElement):
     NodeListOf<HistorySyncedDeviceCardElement> {
@@ -650,7 +650,7 @@ suite('<history-synced-device-manager>', function() {
 });
 
 // <if expr="not is_chromeos">
-import {AccessPoint} from 'chrome://history/history.js';
+import {AccessPoint} from 'chrome/browser/resources/history/history.js';
 
 // history-sync-optin elements is not shown for ChromeOS.
 suite('<history-sync-optin>', function() {

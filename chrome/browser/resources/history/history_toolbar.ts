@@ -2,21 +2,20 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+import 'ui/webui/resources/cr_elements/cr_button/cr_button.js';
+import 'ui/webui/resources/cr_elements/cr_toolbar/cr_toolbar.js';
+import 'ui/webui/resources/cr_elements/cr_toolbar/cr_toolbar_selection_overlay.js';
 import '/strings.m.js';
-import 'chrome://resources/cr_elements/cr_button/cr_button.js';
-import 'chrome://resources/cr_elements/cr_toolbar/cr_toolbar.js';
-import 'chrome://resources/cr_elements/cr_toolbar/cr_toolbar_selection_overlay.js';
 
-import type {HistoryQuery} from 'chrome://resources/cr_components/history/history.mojom-webui.js';
-import {getInstance as getAnnouncerInstance} from 'chrome://resources/cr_elements/cr_a11y_announcer/cr_a11y_announcer.js';
-import type {CrToolbarElement} from 'chrome://resources/cr_elements/cr_toolbar/cr_toolbar.js';
-import type {CrToolbarSearchFieldElement} from 'chrome://resources/cr_elements/cr_toolbar/cr_toolbar_search_field.js';
-import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
-import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
-import type {PropertyValues} from 'chrome://resources/lit/v3_0/lit.rollup.js';
-
-import {getCss} from './history_toolbar.css.js';
-import {getHtml} from './history_toolbar.html.js';
+import {getCss} from 'chrome/browser/resources/history/history_toolbar.css.js';
+import {getHtml} from 'chrome/browser/resources/history/history_toolbar.html.js';
+import type {PropertyValues} from 'third_party/lit/v3_0/lit.rollup.js';
+import {CrLitElement} from 'third_party/lit/v3_0/lit.rollup.js';
+import type {HistoryQuery} from 'ui/webui/resources/cr_components/history/history.mojom-webui.js';
+import {getInstance as getAnnouncerInstance} from 'ui/webui/resources/cr_elements/cr_a11y_announcer/cr_a11y_announcer.js';
+import type {CrToolbarElement} from 'ui/webui/resources/cr_elements/cr_toolbar/cr_toolbar.js';
+import type {CrToolbarSearchFieldElement} from 'ui/webui/resources/cr_elements/cr_toolbar/cr_toolbar_search_field.js';
+import {loadTimeData} from 'ui/webui/resources/js/load_time_data.js';
 
 // <if expr="is_android">
 // Fixed search debounce delay on Android (ms), replacing cr-search-field's

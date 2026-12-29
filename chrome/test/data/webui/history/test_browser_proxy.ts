@@ -2,14 +2,13 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import type {BrowserProxy, HistoryIdentityState} from 'chrome://history/history.js';
-import {browserProxyFactory, HistoryPageHandlerRemote, HistorySignInState, OpenConversationResult, SyncState} from 'chrome://history/history.js';
-import type {PageRemote} from 'chrome://resources/cr_components/history/history.mojom-webui.js';
-import {assertTrue} from 'chrome://webui-test/chai_assert.js';
-import {TestBrowserProxy as BaseTestBrowserProxy} from 'chrome://webui-test/test_browser_proxy.js';
-import {TestMock} from 'chrome://webui-test/test_mock.js';
-
-import {createHistoryInfo} from './test_util.js';
+import type {BrowserProxy, HistoryIdentityState} from 'chrome/browser/resources/history/history.js';
+import {browserProxyFactory, HistoryPageHandlerRemote, HistorySignInState, OpenConversationResult, SyncState} from 'chrome/browser/resources/history/history.js';
+import {assertTrue} from 'chrome/test/data/webui/chai_assert.js';
+import {createHistoryInfo} from 'chrome/test/data/webui/history/test_util.js';
+import {TestBrowserProxy as BaseTestBrowserProxy} from 'chrome/test/data/webui/test_browser_proxy.js';
+import {TestMock} from 'chrome/test/data/webui/test_mock.js';
+import type {PageRemote} from 'ui/webui/resources/cr_components/history/history.mojom-webui.js';
 
 export class TestHistoryBrowserProxy extends BaseTestBrowserProxy implements
     BrowserProxy {

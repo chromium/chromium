@@ -2,14 +2,14 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import 'chrome://history/history.js';
+import 'chrome/browser/resources/history/history.js';
 
-import {HistoryCrossDeviceSigninPromoBrowserProxy} from 'chrome://history/history.js';
-import type {HistoryCrossDeviceSigninPromoElement} from 'chrome://history/history.js';
-import type {HistoryCrossDeviceSigninPromoHandlerRemote, HistoryCrossDeviceSigninPromoPageRemote} from 'chrome://resources/cr_components/history/history_cross_device_signin_promo.mojom-webui.js';
-import {assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
-import {TestBrowserProxy} from 'chrome://webui-test/test_browser_proxy.js';
-import {microtasksFinished} from 'chrome://webui-test/test_util.js';
+import type {HistoryCrossDeviceSigninPromoElement} from 'chrome/browser/resources/history/history.js';
+import {HistoryCrossDeviceSigninPromoBrowserProxy} from 'chrome/browser/resources/history/history.js';
+import {assertEquals, assertFalse, assertTrue} from 'chrome/test/data/webui/chai_assert.js';
+import {TestBrowserProxy} from 'chrome/test/data/webui/test_browser_proxy.js';
+import {microtasksFinished} from 'chrome/test/data/webui/test_util.js';
+import type {HistoryCrossDeviceSigninPromoHandlerRemote, HistoryCrossDeviceSigninPromoPageRemote} from 'ui/webui/resources/cr_components/history/history_cross_device_signin_promo.mojom-webui.js';
 
 class TestHistoryCrossDeviceSigninPromoBrowserProxy extends
     HistoryCrossDeviceSigninPromoBrowserProxy {

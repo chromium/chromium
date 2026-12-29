@@ -2,19 +2,18 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import 'chrome://resources/cr_elements/cr_button/cr_button.js';
-import 'chrome://resources/cr_elements/cr_icon_button/cr_icon_button.js';
-import 'chrome://resources/cr_elements/cr_shared_vars.css.js';
+import 'ui/webui/resources/cr_elements/cr_button/cr_button.js';
+import 'ui/webui/resources/cr_elements/cr_icon_button/cr_icon_button.js';
+import 'ui/webui/resources/cr_elements/cr_shared_vars.css.js';
 
-import {HistoryCrossDeviceSigninPromoPageReceiver} from 'chrome://resources/cr_components/history/history_cross_device_signin_promo.mojom-webui.js';
-import type {HistoryCrossDeviceSigninPromoPageInterface} from 'chrome://resources/cr_components/history/history_cross_device_signin_promo.mojom-webui.js';
-import type {CrButtonElement} from 'chrome://resources/cr_elements/cr_button/cr_button.js';
-import type {CrIconButtonElement} from 'chrome://resources/cr_elements/cr_icon_button/cr_icon_button.js';
-import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
-
-import {getCss} from './history_cross_device_signin_promo.css.js';
-import {getHtml} from './history_cross_device_signin_promo.html.js';
-import {HistoryCrossDeviceSigninPromoBrowserProxy} from './history_cross_device_signin_promo_browser_proxy.js';
+import {getCss} from 'chrome/browser/resources/history/history_cross_device_signin_promo.css.js';
+import {getHtml} from 'chrome/browser/resources/history/history_cross_device_signin_promo.html.js';
+import {HistoryCrossDeviceSigninPromoBrowserProxy} from 'chrome/browser/resources/history/history_cross_device_signin_promo_browser_proxy.js';
+import {CrLitElement} from 'third_party/lit/v3_0/lit.rollup.js';
+import type {HistoryCrossDeviceSigninPromoPageInterface} from 'ui/webui/resources/cr_components/history/history_cross_device_signin_promo.mojom-webui.js';
+import {HistoryCrossDeviceSigninPromoPageReceiver} from 'ui/webui/resources/cr_components/history/history_cross_device_signin_promo.mojom-webui.js';
+import type {CrButtonElement} from 'ui/webui/resources/cr_elements/cr_button/cr_button.js';
+import type {CrIconButtonElement} from 'ui/webui/resources/cr_elements/cr_icon_button/cr_icon_button.js';
 
 export interface HistoryCrossDeviceSigninPromoElement {
   $: {

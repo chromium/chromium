@@ -3,35 +3,34 @@
 // found in the LICENSE file.
 
 // <if expr="_google_chrome">
-import './internal/icons.html.js';
+import 'chrome/browser/resources/history/internal/icons.html.js';
 // </if>
-import './searched_label.js';
-import './shared_icons.html.js';
+import 'chrome/browser/resources/history/searched_label.js';
+import 'chrome/browser/resources/history/shared_icons.html.js';
+import 'ui/webui/resources/cr_elements/cr_checkbox/cr_checkbox.js';
+import 'ui/webui/resources/cr_elements/cr_collapse/cr_collapse.js';
+import 'ui/webui/resources/cr_elements/cr_icon/cr_icon.js';
+import 'ui/webui/resources/cr_elements/cr_icon_button/cr_icon_button.js';
+import 'ui/webui/resources/cr_elements/icons.html.js';
+import 'ui/webui/resources/cr_elements/policy/cr_tooltip_icon.js';
 import '/strings.m.js';
-import 'chrome://resources/cr_elements/cr_checkbox/cr_checkbox.js';
-import 'chrome://resources/cr_elements/cr_collapse/cr_collapse.js';
-import 'chrome://resources/cr_elements/cr_icon/cr_icon.js';
-import 'chrome://resources/cr_elements/cr_icon_button/cr_icon_button.js';
-import 'chrome://resources/cr_elements/icons.html.js';
-import 'chrome://resources/cr_elements/policy/cr_tooltip_icon.js';
 
-import {HistoryResultType} from 'chrome://resources/cr_components/history/constants.js';
-import {browserProxyFactory, CriticalActionType} from 'chrome://resources/cr_components/history/history.mojom-webui.js';
-import type {CriticalAction, HistoryEntry} from 'chrome://resources/cr_components/history/history.mojom-webui.js';
-import type {CrCheckboxElement} from 'chrome://resources/cr_elements/cr_checkbox/cr_checkbox.js';
-import type {CrIconButtonElement} from 'chrome://resources/cr_elements/cr_icon_button/cr_icon_button.js';
-import {FocusRowMixinLit} from 'chrome://resources/cr_elements/focus_row_mixin_lit.js';
-import {EventTracker} from 'chrome://resources/js/event_tracker.js';
-import {focusWithoutInk} from 'chrome://resources/js/focus_without_ink.js';
-import {getFaviconForPageURL} from 'chrome://resources/js/icon.js';
-import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
-import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
-import type {PropertyValues} from 'chrome://resources/lit/v3_0/lit.rollup.js';
-
-import {BrowserProxyImpl} from './browser_proxy.js';
-import {getCss} from './history_item.css.js';
-import {getHtml} from './history_item.html.js';
-import {eventToClickModifiers} from './mouse_event_util.js';
+import {BrowserProxyImpl} from 'chrome/browser/resources/history/browser_proxy.js';
+import {getCss} from 'chrome/browser/resources/history/history_item.css.js';
+import {getHtml} from 'chrome/browser/resources/history/history_item.html.js';
+import {eventToClickModifiers} from 'chrome/browser/resources/history/mouse_event_util.js';
+import type {PropertyValues} from 'third_party/lit/v3_0/lit.rollup.js';
+import {CrLitElement} from 'third_party/lit/v3_0/lit.rollup.js';
+import {HistoryResultType} from 'ui/webui/resources/cr_components/history/constants.js';
+import type {CriticalAction, HistoryEntry} from 'ui/webui/resources/cr_components/history/history.mojom-webui.js';
+import {browserProxyFactory, CriticalActionType} from 'ui/webui/resources/cr_components/history/history.mojom-webui.js';
+import type {CrCheckboxElement} from 'ui/webui/resources/cr_elements/cr_checkbox/cr_checkbox.js';
+import type {CrIconButtonElement} from 'ui/webui/resources/cr_elements/cr_icon_button/cr_icon_button.js';
+import {FocusRowMixinLit} from 'ui/webui/resources/cr_elements/focus_row_mixin_lit.js';
+import {EventTracker} from 'ui/webui/resources/js/event_tracker.js';
+import {focusWithoutInk} from 'ui/webui/resources/js/focus_without_ink.js';
+import {getFaviconForPageURL} from 'ui/webui/resources/js/icon.js';
+import {loadTimeData} from 'ui/webui/resources/js/load_time_data.js';
 
 // TODO(crbug.com/595528329): Remove the visit groups (this interface,
 // getCriticalActionGroups_() and their template and styles) once separate

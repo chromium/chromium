@@ -2,11 +2,11 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import type {ForeignSession, ForeignSessionTab, ForeignSessionWindow, HistoryAppElement} from 'chrome://history/history.js';
-import type {HistoryEntry, HistoryQuery} from 'chrome://resources/cr_components/history/history.mojom-webui.js';
-import type {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
-import {assertNear} from 'chrome://webui-test/chai_assert.js';
-import {middleOfNode} from 'chrome://webui-test/mouse_mock_interactions.js';
+import type {ForeignSession, ForeignSessionTab, ForeignSessionWindow, HistoryAppElement} from 'chrome/browser/resources/history/history.js';
+import {assertNear} from 'chrome/test/data/webui/chai_assert.js';
+import {middleOfNode} from 'chrome/test/data/webui/mouse_mock_interactions.js';
+import type {CrLitElement} from 'third_party/lit/v3_0/lit.rollup.js';
+import type {HistoryEntry, HistoryQuery} from 'ui/webui/resources/cr_components/history/history.mojom-webui.js';
 
 /**
  * Asserts a laid out length or position in CSS pixels. At fractional device

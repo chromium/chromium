@@ -2,8 +2,8 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import {HistoryCrossDeviceSigninPromoHandler} from 'chrome://resources/cr_components/history/history_cross_device_signin_promo.mojom-webui.js';
-import type {HistoryCrossDeviceSigninPromoHandlerRemote} from 'chrome://resources/cr_components/history/history_cross_device_signin_promo.mojom-webui.js';
+import type {HistoryCrossDeviceSigninPromoHandlerRemote} from 'ui/webui/resources/cr_components/history/history_cross_device_signin_promo.mojom-webui.js';
+import {HistoryCrossDeviceSigninPromoHandler} from 'ui/webui/resources/cr_components/history/history_cross_device_signin_promo.mojom-webui.js';
 
 export class HistoryCrossDeviceSigninPromoBrowserProxy {
   handler: HistoryCrossDeviceSigninPromoHandlerRemote;

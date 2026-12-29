@@ -2,17 +2,16 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import 'chrome://history/history.js';
+import 'chrome/browser/resources/history/history.js';
 
-import type {HistorySyncedDeviceManagerElement} from 'chrome://history/history.js';
-import {BrowserProxyImpl, HistorySignInState, SyncState} from 'chrome://history/history.js';
-import {getDeepActiveElement} from 'chrome://resources/js/util.js';
-import {assertEquals, assertTrue} from 'chrome://webui-test/chai_assert.js';
-import {pressAndReleaseKeyOn} from 'chrome://webui-test/keyboard_mock_interactions.js';
-import {microtasksFinished} from 'chrome://webui-test/test_util.js';
-
-import {TestHistoryBrowserProxy} from './test_browser_proxy.js';
-import {createSession, createWindow} from './test_util.js';
+import type {HistorySyncedDeviceManagerElement} from 'chrome/browser/resources/history/history.js';
+import {BrowserProxyImpl, HistorySignInState, SyncState} from 'chrome/browser/resources/history/history.js';
+import {assertEquals, assertTrue} from 'chrome/test/data/webui/chai_assert.js';
+import {TestHistoryBrowserProxy} from 'chrome/test/data/webui/history/test_browser_proxy.js';
+import {createSession, createWindow} from 'chrome/test/data/webui/history/test_util.js';
+import {pressAndReleaseKeyOn} from 'chrome/test/data/webui/keyboard_mock_interactions.js';
+import {microtasksFinished} from 'chrome/test/data/webui/test_util.js';
+import {getDeepActiveElement} from 'ui/webui/resources/js/util.js';
 
 suite('<history-synced-device-manager>', function() {
   let element: HistorySyncedDeviceManagerElement;

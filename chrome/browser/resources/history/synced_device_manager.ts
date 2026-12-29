@@ -2,36 +2,35 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import 'chrome://resources/cr_elements/cr_action_menu/cr_action_menu.js';
-import 'chrome://resources/cr_elements/cr_button/cr_button.js';
-import 'chrome://resources/cr_elements/cr_lazy_render/cr_lazy_render_lit.js';
-import './synced_device_card.js';
+import 'chrome/browser/resources/history/synced_device_card.js';
+import 'ui/webui/resources/cr_elements/cr_action_menu/cr_action_menu.js';
+import 'ui/webui/resources/cr_elements/cr_button/cr_button.js';
+import 'ui/webui/resources/cr_elements/cr_lazy_render/cr_lazy_render_lit.js';
 import '/strings.m.js';
 
-import {browserProxyFactory as foreignSessionBrowserProxyFactory} from 'chrome://resources/cr_components/history/foreign_sessions.mojom-webui.js';
-import type {ForeignSession, ForeignSessionTab, ForeignSessionWindow} from 'chrome://resources/cr_components/history/foreign_sessions.mojom-webui.js';
-import {AccessPoint, browserProxyFactory, HistorySignInState, SyncState} from 'chrome://resources/cr_components/history/history.mojom-webui.js';
-import type {HistoryIdentityState} from 'chrome://resources/cr_components/history/history.mojom-webui.js';
+import {BrowserProxyImpl} from 'chrome/browser/resources/history/browser_proxy.js';
+import {SYNCED_TABS_HISTOGRAM_NAME, SyncedTabsHistogram} from 'chrome/browser/resources/history/constants.js';
+import {eventToClickModifiers} from 'chrome/browser/resources/history/mouse_event_util.js';
+import type {HistorySyncedDeviceCardElement} from 'chrome/browser/resources/history/synced_device_card.js';
+import {getCss} from 'chrome/browser/resources/history/synced_device_manager.css.js';
+import {getHtml} from 'chrome/browser/resources/history/synced_device_manager.html.js';
+import type {PropertyValues} from 'third_party/lit/v3_0/lit.rollup.js';
+import {CrLitElement} from 'third_party/lit/v3_0/lit.rollup.js';
+import type {ForeignSession, ForeignSessionTab, ForeignSessionWindow} from 'ui/webui/resources/cr_components/history/foreign_sessions.mojom-webui.js';
+import {browserProxyFactory as foreignSessionBrowserProxyFactory} from 'ui/webui/resources/cr_components/history/foreign_sessions.mojom-webui.js';
+import type {HistoryIdentityState} from 'ui/webui/resources/cr_components/history/history.mojom-webui.js';
+import {AccessPoint, browserProxyFactory, HistorySignInState, SyncState} from 'ui/webui/resources/cr_components/history/history.mojom-webui.js';
 // clang-format off
 // <if expr="not is_chromeos">
-import type {AccountInfo} from 'chrome://resources/cr_components/history/history.mojom-webui.js';
+import type {AccountInfo} from 'ui/webui/resources/cr_components/history/history.mojom-webui.js';
 // </if>
 // clang-format on
-import type {CrActionMenuElement} from 'chrome://resources/cr_elements/cr_action_menu/cr_action_menu.js';
-import type {CrLazyRenderLitElement} from 'chrome://resources/cr_elements/cr_lazy_render/cr_lazy_render_lit.js';
-import {assert} from 'chrome://resources/js/assert.js';
-import {FocusGrid} from 'chrome://resources/js/focus_grid.js';
-import type {FocusRow} from 'chrome://resources/js/focus_row.js';
-import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
-import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
-import type {PropertyValues} from 'chrome://resources/lit/v3_0/lit.rollup.js';
-
-import {BrowserProxyImpl} from './browser_proxy.js';
-import {SYNCED_TABS_HISTOGRAM_NAME, SyncedTabsHistogram} from './constants.js';
-import {eventToClickModifiers} from './mouse_event_util.js';
-import type {HistorySyncedDeviceCardElement} from './synced_device_card.js';
-import {getCss} from './synced_device_manager.css.js';
-import {getHtml} from './synced_device_manager.html.js';
+import type {CrActionMenuElement} from 'ui/webui/resources/cr_elements/cr_action_menu/cr_action_menu.js';
+import type {CrLazyRenderLitElement} from 'ui/webui/resources/cr_elements/cr_lazy_render/cr_lazy_render_lit.js';
+import {assert} from 'ui/webui/resources/js/assert.js';
+import {FocusGrid} from 'ui/webui/resources/js/focus_grid.js';
+import type {FocusRow} from 'ui/webui/resources/js/focus_row.js';
+import {loadTimeData} from 'ui/webui/resources/js/load_time_data.js';
 
 interface ForeignDeviceInternal {
   device: string;

@@ -2,9 +2,8 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import {html} from '//resources/cr_elements/i18n_html.js';
-
-import type {HistorySyncedDeviceCardElement} from './synced_device_card.js';
+import type {HistorySyncedDeviceCardElement} from 'chrome/browser/resources/history/synced_device_card.js';
+import {html} from 'ui/webui/resources/cr_elements/i18n_html.js';
 
 export function getHtml(this: HistorySyncedDeviceCardElement) {
   return html`

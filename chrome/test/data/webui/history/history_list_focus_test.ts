@@ -2,18 +2,17 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import type {HistoryAppElement, HistoryEntry, HistoryListElement, QueryResult} from 'chrome://history/history.js';
-import {BrowserProxyImpl} from 'chrome://history/history.js';
-import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
-import {isMac} from 'chrome://resources/js/platform.js';
-import {PromiseResolver} from 'chrome://resources/js/promise_resolver.js';
-import {getDeepActiveElement} from 'chrome://resources/js/util.js';
-import {assertDeepEquals, assertEquals, assertFalse, assertNotEquals, assertTrue} from 'chrome://webui-test/chai_assert.js';
-import {pressAndReleaseKeyOn} from 'chrome://webui-test/keyboard_mock_interactions.js';
-import {eventToPromise, microtasksFinished} from 'chrome://webui-test/test_util.js';
-
-import {TestHistoryBrowserProxy} from './test_browser_proxy.js';
-import {createHistoryEntry, createHistoryInfo} from './test_util.js';
+import type {HistoryAppElement, HistoryEntry, HistoryListElement, QueryResult} from 'chrome/browser/resources/history/history.js';
+import {BrowserProxyImpl} from 'chrome/browser/resources/history/history.js';
+import {assertDeepEquals, assertEquals, assertFalse, assertNotEquals, assertTrue} from 'chrome/test/data/webui/chai_assert.js';
+import {TestHistoryBrowserProxy} from 'chrome/test/data/webui/history/test_browser_proxy.js';
+import {createHistoryEntry, createHistoryInfo} from 'chrome/test/data/webui/history/test_util.js';
+import {pressAndReleaseKeyOn} from 'chrome/test/data/webui/keyboard_mock_interactions.js';
+import {eventToPromise, microtasksFinished} from 'chrome/test/data/webui/test_util.js';
+import {loadTimeData} from 'ui/webui/resources/js/load_time_data.js';
+import {isMac} from 'ui/webui/resources/js/platform.js';
+import {PromiseResolver} from 'ui/webui/resources/js/promise_resolver.js';
+import {getDeepActiveElement} from 'ui/webui/resources/js/util.js';
 
 const TEST_HISTORY_RESULTS = [
   createHistoryEntry('2016-03-15', 'https://www.google.com'),

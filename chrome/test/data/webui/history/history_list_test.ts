@@ -2,18 +2,17 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import type {CrA11yAnnouncerMessagesSentEvent, HistoryAppElement, HistoryEntry, HistoryItemElement, HistoryListElement, HistoryToolbarElement} from 'chrome://history/history.js';
-import {BrowserProxyImpl, CriticalActionType, CrRouter, OpenConversationResult, OpenConversationSource, TimePeriodOptionId} from 'chrome://history/history.js';
-import {webUIListenerCallback} from 'chrome://resources/js/cr.js';
-import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
-import {isMac} from 'chrome://resources/js/platform.js';
-import {PromiseResolver} from 'chrome://resources/js/promise_resolver.js';
-import {assertDeepEquals, assertEquals, assertFalse, assertGT, assertNotEquals, assertTrue} from 'chrome://webui-test/chai_assert.js';
-import {pressAndReleaseKeyOn} from 'chrome://webui-test/keyboard_mock_interactions.js';
-import {eventToPromise, microtasksFinished} from 'chrome://webui-test/test_util.js';
-
-import {TestHistoryBrowserProxy} from './test_browser_proxy.js';
-import {createHistoryEntry, createHistoryInfo, createSearchEntry, shiftClick, waitForEvent} from './test_util.js';
+import type {CrA11yAnnouncerMessagesSentEvent, HistoryAppElement, HistoryEntry, HistoryItemElement, HistoryListElement, HistoryToolbarElement} from 'chrome/browser/resources/history/history.js';
+import {BrowserProxyImpl, CriticalActionType, CrRouter, OpenConversationResult, OpenConversationSource, TimePeriodOptionId} from 'chrome/browser/resources/history/history.js';
+import {assertDeepEquals, assertEquals, assertFalse, assertGT, assertNotEquals, assertTrue} from 'chrome/test/data/webui/chai_assert.js';
+import {TestHistoryBrowserProxy} from 'chrome/test/data/webui/history/test_browser_proxy.js';
+import {createHistoryEntry, createHistoryInfo, createSearchEntry, shiftClick, waitForEvent} from 'chrome/test/data/webui/history/test_util.js';
+import {pressAndReleaseKeyOn} from 'chrome/test/data/webui/keyboard_mock_interactions.js';
+import {eventToPromise, microtasksFinished} from 'chrome/test/data/webui/test_util.js';
+import {webUIListenerCallback} from 'ui/webui/resources/js/cr.js';
+import {loadTimeData} from 'ui/webui/resources/js/load_time_data.js';
+import {isMac} from 'ui/webui/resources/js/platform.js';
+import {PromiseResolver} from 'ui/webui/resources/js/promise_resolver.js';
 
 suite('HistoryListTest', function() {
   let app: HistoryAppElement;

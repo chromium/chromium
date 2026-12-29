@@ -2,28 +2,27 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import 'chrome://resources/cr_elements/cr_collapse/cr_collapse.js';
-import 'chrome://resources/cr_elements/cr_icon/cr_icon.js';
-import 'chrome://resources/cr_elements/cr_icon_button/cr_icon_button.js';
-import 'chrome://resources/cr_elements/icons.html.js';
-import './searched_label.js';
-import './shared_icons.html.js';
+import 'chrome/browser/resources/history/searched_label.js';
+import 'chrome/browser/resources/history/shared_icons.html.js';
+import 'ui/webui/resources/cr_elements/cr_collapse/cr_collapse.js';
+import 'ui/webui/resources/cr_elements/cr_icon/cr_icon.js';
+import 'ui/webui/resources/cr_elements/cr_icon_button/cr_icon_button.js';
+import 'ui/webui/resources/cr_elements/icons.html.js';
 import '/strings.m.js';
 
-import {browserProxyFactory} from 'chrome://resources/cr_components/history/foreign_sessions.mojom-webui.js';
-import type {ForeignSessionWindow} from 'chrome://resources/cr_components/history/foreign_sessions.mojom-webui.js';
-import type {CrCollapseElement} from 'chrome://resources/cr_elements/cr_collapse/cr_collapse.js';
-import {FocusRow} from 'chrome://resources/js/focus_row.js';
-import {getFaviconForPageURL} from 'chrome://resources/js/icon.js';
-import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
-import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
-import type {PropertyValues} from 'chrome://resources/lit/v3_0/lit.rollup.js';
-
-import {BrowserProxyImpl} from './browser_proxy.js';
-import {SYNCED_TABS_HISTOGRAM_NAME, SyncedTabsHistogram} from './constants.js';
-import {eventToClickModifiers} from './mouse_event_util.js';
-import {getCss} from './synced_device_card.css.js';
-import {getHtml} from './synced_device_card.html.js';
+import {BrowserProxyImpl} from 'chrome/browser/resources/history/browser_proxy.js';
+import {SYNCED_TABS_HISTOGRAM_NAME, SyncedTabsHistogram} from 'chrome/browser/resources/history/constants.js';
+import {eventToClickModifiers} from 'chrome/browser/resources/history/mouse_event_util.js';
+import {getCss} from 'chrome/browser/resources/history/synced_device_card.css.js';
+import {getHtml} from 'chrome/browser/resources/history/synced_device_card.html.js';
+import type {PropertyValues} from 'third_party/lit/v3_0/lit.rollup.js';
+import {CrLitElement} from 'third_party/lit/v3_0/lit.rollup.js';
+import type {ForeignSessionWindow} from 'ui/webui/resources/cr_components/history/foreign_sessions.mojom-webui.js';
+import {browserProxyFactory} from 'ui/webui/resources/cr_components/history/foreign_sessions.mojom-webui.js';
+import type {CrCollapseElement} from 'ui/webui/resources/cr_elements/cr_collapse/cr_collapse.js';
+import {FocusRow} from 'ui/webui/resources/js/focus_row.js';
+import {getFaviconForPageURL} from 'ui/webui/resources/js/icon.js';
+import {loadTimeData} from 'ui/webui/resources/js/load_time_data.js';
 
 export interface HistorySyncedDeviceCardElement {
   $: {

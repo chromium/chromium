@@ -2,10 +2,9 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import {html} from '//resources/cr_elements/i18n_html.js';
-import {HistorySignInState} from 'chrome://resources/cr_components/history/history.mojom-webui.js';
-
-import type {HistorySyncPromoElement} from './history_sync_promo.js';
+import type {HistorySyncPromoElement} from 'chrome/browser/resources/history/history_sync_promo.js';
+import {HistorySignInState} from 'ui/webui/resources/cr_components/history/history.mojom-webui.js';
+import {html} from 'ui/webui/resources/cr_elements/i18n_html.js';
 
 export function getHtml(this: HistorySyncPromoElement) {
   return html`

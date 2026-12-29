@@ -2,14 +2,13 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import type {QueryResult, QueryState, TimePeriodOption} from 'chrome://resources/cr_components/history/history.mojom-webui.js';
-import {browserProxyFactory, TimePeriodOptionId} from 'chrome://resources/cr_components/history/history.mojom-webui.js';
-import {EventTracker} from 'chrome://resources/js/event_tracker.js';
-import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
-import type {Time} from 'chrome://resources/mojo/mojo/public/mojom/base/time.mojom-webui.js';
-
-import {BrowserProxyImpl} from './browser_proxy.js';
-import {RESULTS_PER_PAGE} from './constants.js';
+import {BrowserProxyImpl} from 'chrome/browser/resources/history/browser_proxy.js';
+import {RESULTS_PER_PAGE} from 'chrome/browser/resources/history/constants.js';
+import type {Time} from 'mojo/public/mojom/base/time.mojom-webui.js';
+import {CrLitElement} from 'third_party/lit/v3_0/lit.rollup.js';
+import type {QueryResult, QueryState, TimePeriodOption} from 'ui/webui/resources/cr_components/history/history.mojom-webui.js';
+import {browserProxyFactory, TimePeriodOptionId} from 'ui/webui/resources/cr_components/history/history.mojom-webui.js';
+import {EventTracker} from 'ui/webui/resources/js/event_tracker.js';
 
 export type ChangeQueryEvent = CustomEvent<{
   search: string | null,

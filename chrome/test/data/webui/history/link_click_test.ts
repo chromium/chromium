@@ -2,12 +2,11 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import {BrowserProxyImpl, getTrustedHTML} from 'chrome://history/history.js';
-import {getRequiredElement} from 'chrome://resources/js/util.js';
-import {assertDeepEquals, assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
-import {eventToPromise} from 'chrome://webui-test/test_util.js';
-
-import {TestHistoryBrowserProxy} from './test_browser_proxy.js';
+import {BrowserProxyImpl, getTrustedHTML} from 'chrome/browser/resources/history/history.js';
+import {assertDeepEquals, assertEquals, assertFalse, assertTrue} from 'chrome/test/data/webui/chai_assert.js';
+import {TestHistoryBrowserProxy} from 'chrome/test/data/webui/history/test_browser_proxy.js';
+import {eventToPromise} from 'chrome/test/data/webui/test_util.js';
+import {getRequiredElement} from 'ui/webui/resources/js/util.js';
 
 const NO_MODIFIERS = {
   middleButton: false,

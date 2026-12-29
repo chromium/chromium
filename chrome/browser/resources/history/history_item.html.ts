@@ -2,9 +2,8 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import {html} from '//resources/cr_elements/i18n_html.js';
-
-import type {HistoryItemElement} from './history_item.js';
+import type {HistoryItemElement} from 'chrome/browser/resources/history/history_item.js';
+import {html} from 'ui/webui/resources/cr_elements/i18n_html.js';
 
 export function getHtml(this: HistoryItemElement) {
   return html`

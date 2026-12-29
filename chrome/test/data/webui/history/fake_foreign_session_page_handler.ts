@@ -2,9 +2,9 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import type {ForeignSession, ForeignSessionPageHandlerInterface} from 'chrome://resources/cr_components/history/foreign_sessions.mojom-webui.js';
-import type {ClickModifiers} from 'chrome://resources/mojo/ui/base/mojom/window_open_disposition.mojom-webui.js';
-import {TestBrowserProxy} from 'chrome://webui-test/test_browser_proxy.js';
+import {TestBrowserProxy} from 'chrome/test/data/webui/test_browser_proxy.js';
+import type {ClickModifiers} from 'ui/base/mojom/window_open_disposition.mojom-webui.js';
+import type {ForeignSession, ForeignSessionPageHandlerInterface} from 'ui/webui/resources/cr_components/history/foreign_sessions.mojom-webui.js';
 
 export class FakeForeignSessionPageHandler extends TestBrowserProxy implements
     ForeignSessionPageHandlerInterface {

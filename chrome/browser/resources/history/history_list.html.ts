@@ -2,12 +2,11 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import type {CrInfiniteListElement} from '//resources/cr_elements/cr_infinite_list/cr_infinite_list.js';
-import {html} from '//resources/cr_elements/i18n_html.js';
-import type {HistoryEntry} from 'chrome://resources/cr_components/history/history.mojom-webui.js';
-
-import {getHtml as getIllustrationHtml} from './empty_state_illustration.html.js';
-import type {HistoryListElement} from './history_list.js';
+import {getHtml as getIllustrationHtml} from 'chrome/browser/resources/history/empty_state_illustration.html.js';
+import type {HistoryListElement} from 'chrome/browser/resources/history/history_list.js';
+import type {HistoryEntry} from 'ui/webui/resources/cr_components/history/history.mojom-webui.js';
+import type {CrInfiniteListElement} from 'ui/webui/resources/cr_elements/cr_infinite_list/cr_infinite_list.js';
+import {html} from 'ui/webui/resources/cr_elements/i18n_html.js';
 
 export interface TemplatizedDomNodes {
   infiniteList: CrInfiniteListElement<HistoryEntry>;

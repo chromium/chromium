@@ -3,22 +3,20 @@
  * found in the LICENSE file. */
 
 // <if expr="_google_chrome">
-import './internal/icons.html.js';
+import 'chrome/browser/resources/history/internal/icons.html.js';
 // </if>
+import 'ui/webui/resources/cr_elements/cr_button/cr_button.js';
+import 'ui/webui/resources/cr_elements/cr_chip/cr_chip.js';
+import 'ui/webui/resources/cr_elements/cr_icon/cr_icon.js';
+import 'ui/webui/resources/cr_elements/icons.html.js';
 
-import 'chrome://resources/cr_elements/cr_button/cr_button.js';
-import 'chrome://resources/cr_elements/cr_chip/cr_chip.js';
-import 'chrome://resources/cr_elements/cr_icon/cr_icon.js';
-import 'chrome://resources/cr_elements/icons.html.js';
-
-import {CrLitElement} from '//resources/lit/v3_0/lit.rollup.js';
-import type {Device, TimePeriodOption} from 'chrome://resources/cr_components/history/history.mojom-webui.js';
-import {TimePeriodOptionId} from 'chrome://resources/cr_components/history/history.mojom-webui.js';
-import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
-
-import {BrowserProxyImpl} from './browser_proxy.js';
-import {getCss} from './history_filter_chips.css.js';
-import {getHtml} from './history_filter_chips.html.js';
+import {BrowserProxyImpl} from 'chrome/browser/resources/history/browser_proxy.js';
+import {getCss} from 'chrome/browser/resources/history/history_filter_chips.css.js';
+import {getHtml} from 'chrome/browser/resources/history/history_filter_chips.html.js';
+import {CrLitElement} from 'third_party/lit/v3_0/lit.rollup.js';
+import type {Device, TimePeriodOption} from 'ui/webui/resources/cr_components/history/history.mojom-webui.js';
+import {TimePeriodOptionId} from 'ui/webui/resources/cr_components/history/history.mojom-webui.js';
+import {loadTimeData} from 'ui/webui/resources/js/load_time_data.js';
 
 export class HistoryFilterChipsElement extends CrLitElement {
   static get is() {

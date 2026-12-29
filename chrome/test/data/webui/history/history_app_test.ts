@@ -3,21 +3,19 @@
 // found in the LICENSE file.
 
 // clang-format off
-import 'chrome://history/history.js';
+import 'chrome/browser/resources/history/history.js';
 
-import type {CrChipElement, HistoryAppElement, HistoryFilterChipsElement} from 'chrome://history/history.js';
-import {BrowserProxyImpl, CrRouter, historyClustersBrowserProxyFactory, PageHandlerRemote, TimePeriodOptionId} from 'chrome://history/history.js';
+import type {CrChipElement, HistoryAppElement, HistoryFilterChipsElement} from 'chrome/browser/resources/history/history.js';
+import {BrowserProxyImpl, CrRouter, historyClustersBrowserProxyFactory, PageHandlerRemote, TimePeriodOptionId} from 'chrome/browser/resources/history/history.js';
 // <if expr="not is_chromeos">
-import {AccessPoint, HistorySignInState, SyncState} from 'chrome://history/history.js';
+import {AccessPoint, HistorySignInState, SyncState} from 'chrome/browser/resources/history/history.js';
 // </if>
-import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
-import {assertDeepEquals, assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
-import {TestMock} from 'chrome://webui-test/test_mock.js';
-import {eventToPromise, isChildVisible, microtasksFinished} from 'chrome://webui-test/test_util.js';
-
-import {TestHistoryBrowserProxy} from './test_browser_proxy.js';
-import {createHistoryInfo} from './test_util.js';
-
+import {assertDeepEquals, assertEquals, assertFalse, assertTrue} from 'chrome/test/data/webui/chai_assert.js';
+import {TestHistoryBrowserProxy} from 'chrome/test/data/webui/history/test_browser_proxy.js';
+import {createHistoryInfo} from 'chrome/test/data/webui/history/test_util.js';
+import {TestMock} from 'chrome/test/data/webui/test_mock.js';
+import {eventToPromise, isChildVisible, microtasksFinished} from 'chrome/test/data/webui/test_util.js';
+import {loadTimeData} from 'ui/webui/resources/js/load_time_data.js';
 // clang-format on
 
 suite('HistoryAppTest', function() {

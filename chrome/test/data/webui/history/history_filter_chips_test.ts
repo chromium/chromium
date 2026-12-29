@@ -2,15 +2,14 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import 'chrome://history/history.js';
+import 'chrome/browser/resources/history/history.js';
 
-import {BrowserProxyImpl, TimePeriodOptionId} from 'chrome://history/history.js';
-import type {HistoryFilterChipsElement} from 'chrome://history/history.js';
-import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
-import {assertDeepEquals, assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
-import {isVisible, microtasksFinished} from 'chrome://webui-test/test_util.js';
-
-import {TestHistoryBrowserProxy} from './test_browser_proxy.js';
+import type {HistoryFilterChipsElement} from 'chrome/browser/resources/history/history.js';
+import {BrowserProxyImpl, TimePeriodOptionId} from 'chrome/browser/resources/history/history.js';
+import {assertDeepEquals, assertEquals, assertFalse, assertTrue} from 'chrome/test/data/webui/chai_assert.js';
+import {TestHistoryBrowserProxy} from 'chrome/test/data/webui/history/test_browser_proxy.js';
+import {isVisible, microtasksFinished} from 'chrome/test/data/webui/test_util.js';
+import {loadTimeData} from 'ui/webui/resources/js/load_time_data.js';
 
 suite('HistoryFilterChipsTest', function() {
   let element: HistoryFilterChipsElement;

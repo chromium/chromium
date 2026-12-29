@@ -2,16 +2,15 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import 'chrome://history/history.js';
+import 'chrome/browser/resources/history/history.js';
 
-import type {HistoryAppElement} from 'chrome://history/history.js';
-import {BrowserProxyImpl} from 'chrome://history/history.js';
-import {isMac} from 'chrome://resources/js/platform.js';
-import {assertEquals, assertFalse, assertNotEquals, assertTrue} from 'chrome://webui-test/chai_assert.js';
-import {pressAndReleaseKeyOn} from 'chrome://webui-test/keyboard_mock_interactions.js';
-import {microtasksFinished} from 'chrome://webui-test/test_util.js';
-
-import {TestHistoryBrowserProxy} from './test_browser_proxy.js';
+import type {HistoryAppElement} from 'chrome/browser/resources/history/history.js';
+import {BrowserProxyImpl} from 'chrome/browser/resources/history/history.js';
+import {assertEquals, assertFalse, assertNotEquals, assertTrue} from 'chrome/test/data/webui/chai_assert.js';
+import {TestHistoryBrowserProxy} from 'chrome/test/data/webui/history/test_browser_proxy.js';
+import {pressAndReleaseKeyOn} from 'chrome/test/data/webui/keyboard_mock_interactions.js';
+import {microtasksFinished} from 'chrome/test/data/webui/test_util.js';
+import {isMac} from 'ui/webui/resources/js/platform.js';
 
 suite('<history-toolbar>', function() {
   let app: HistoryAppElement;

@@ -2,27 +2,26 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import 'chrome://resources/cr_components/managed_footnote/managed_footnote.js';
-import 'chrome://resources/cr_elements/cr_icon/cr_icon.js';
-import 'chrome://resources/cr_elements/cr_menu_selector/cr_menu_selector.js';
-import 'chrome://resources/cr_elements/cr_ripple/cr_ripple.js';
-import 'chrome://resources/cr_elements/cr_shared_vars.css.js';
-import './shared_icons.html.js';
-import './shared_vars.css.js';
+import 'chrome/browser/resources/history/shared_icons.html.js';
+import 'chrome/browser/resources/history/shared_vars.css.js';
+import 'ui/webui/resources/cr_components/managed_footnote/managed_footnote.js';
+import 'ui/webui/resources/cr_elements/cr_icon/cr_icon.js';
+import 'ui/webui/resources/cr_elements/cr_menu_selector/cr_menu_selector.js';
+import 'ui/webui/resources/cr_elements/cr_ripple/cr_ripple.js';
+import 'ui/webui/resources/cr_elements/cr_shared_vars.css.js';
 import '/strings.m.js';
 
-import {browserProxyFactory} from 'chrome://resources/cr_components/history/history.mojom-webui.js';
-import type {CrMenuSelectorElement} from 'chrome://resources/cr_elements/cr_menu_selector/cr_menu_selector.js';
-import {I18nMixinLit} from 'chrome://resources/cr_elements/i18n_mixin_lit.js';
-import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
-import type {PropertyValues} from 'chrome://resources/lit/v3_0/lit.rollup.js';
-import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
-
-import {BrowserProxyImpl} from './browser_proxy.js';
-import {eventToClickModifiers} from './mouse_event_util.js';
-import {Page, TABBED_PAGES} from './router.js';
-import {getCss} from './side_bar.css.js';
-import {getHtml} from './side_bar.html.js';
+import {BrowserProxyImpl} from 'chrome/browser/resources/history/browser_proxy.js';
+import {eventToClickModifiers} from 'chrome/browser/resources/history/mouse_event_util.js';
+import {Page, TABBED_PAGES} from 'chrome/browser/resources/history/router.js';
+import {getCss} from 'chrome/browser/resources/history/side_bar.css.js';
+import {getHtml} from 'chrome/browser/resources/history/side_bar.html.js';
+import type {PropertyValues} from 'third_party/lit/v3_0/lit.rollup.js';
+import {CrLitElement} from 'third_party/lit/v3_0/lit.rollup.js';
+import {browserProxyFactory} from 'ui/webui/resources/cr_components/history/history.mojom-webui.js';
+import type {CrMenuSelectorElement} from 'ui/webui/resources/cr_elements/cr_menu_selector/cr_menu_selector.js';
+import {I18nMixinLit} from 'ui/webui/resources/cr_elements/i18n_mixin_lit.js';
+import {loadTimeData} from 'ui/webui/resources/js/load_time_data.js';
 
 export interface FooterInfo {
   managed: boolean;

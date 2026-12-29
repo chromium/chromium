@@ -2,9 +2,8 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import {html} from '//resources/cr_elements/i18n_html.js';
-
-import type {HistoryToolbarElement} from './history_toolbar.js';
+import type {HistoryToolbarElement} from 'chrome/browser/resources/history/history_toolbar.js';
+import {html} from 'ui/webui/resources/cr_elements/i18n_html.js';
 
 export function getHtml(this: HistoryToolbarElement) {
   return html`

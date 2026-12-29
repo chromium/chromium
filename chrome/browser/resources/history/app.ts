@@ -2,60 +2,59 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import 'chrome://resources/cr_components/history_clusters/clusters.js';
-import 'chrome://resources/cr_elements/cr_chip/cr_chip.js';
-import 'chrome://resources/cr_elements/cr_drawer/cr_drawer.js';
-import 'chrome://resources/cr_elements/cr_icon/cr_icon.js';
-import 'chrome://resources/cr_elements/cr_lazy_render/cr_lazy_render_lit.js';
-import 'chrome://resources/cr_elements/cr_page_selector/cr_page_selector.js';
-import 'chrome://resources/cr_elements/cr_tabs/cr_tabs.js';
-import 'chrome://resources/cr_elements/icons.html.js';
-// <if expr="not is_chromeos">
-import './history_sync_promo.js';
-// </if>
 // <if expr="not is_chromeos and not is_android">
-import './history_cross_device_signin_promo.js';
+import 'chrome/browser/resources/history/history_cross_device_signin_promo.js';
 // </if>
-import './history_list.js';
-import './history_toolbar.js';
-import './history_filter_chips.js';
-import './query_manager.js';
-import './router.js';
-import './shared_icons.html.js';
-import './side_bar.js';
-import './synced_device_manager.js';
+import 'chrome/browser/resources/history/history_filter_chips.js';
+import 'chrome/browser/resources/history/history_list.js';
+// <if expr="not is_chromeos">
+import 'chrome/browser/resources/history/history_sync_promo.js';
+// </if>
+import 'chrome/browser/resources/history/history_toolbar.js';
+import 'chrome/browser/resources/history/query_manager.js';
+import 'chrome/browser/resources/history/router.js';
+import 'chrome/browser/resources/history/shared_icons.html.js';
+import 'chrome/browser/resources/history/side_bar.js';
+import 'chrome/browser/resources/history/synced_device_manager.js';
+import 'ui/webui/resources/cr_components/history_clusters/clusters.js';
+import 'ui/webui/resources/cr_elements/cr_chip/cr_chip.js';
+import 'ui/webui/resources/cr_elements/cr_drawer/cr_drawer.js';
+import 'ui/webui/resources/cr_elements/cr_icon/cr_icon.js';
+import 'ui/webui/resources/cr_elements/cr_lazy_render/cr_lazy_render_lit.js';
+import 'ui/webui/resources/cr_elements/cr_page_selector/cr_page_selector.js';
+import 'ui/webui/resources/cr_elements/cr_tabs/cr_tabs.js';
+import 'ui/webui/resources/cr_elements/icons.html.js';
 import '/strings.m.js';
 
-import {ColorChangeUpdater} from 'chrome://resources/cr_components/color_change_listener/colors_css_updater.js';
-import {HelpBubbleMixinLit} from 'chrome://resources/cr_components/help_bubble/help_bubble_mixin_lit.js';
-import {HistoryResultType} from 'chrome://resources/cr_components/history/constants.js';
-import type {ForeignSession, ForeignSessionPageCallbackRouter} from 'chrome://resources/cr_components/history/foreign_sessions.mojom-webui.js';
-import {browserProxyFactory as foreignSessionBrowserProxyFactory} from 'chrome://resources/cr_components/history/foreign_sessions.mojom-webui.js';
-import type {Device, HistoryIdentityState, PageCallbackRouter, QueryResult, QueryState, TimePeriodOption} from 'chrome://resources/cr_components/history/history.mojom-webui.js';
-import {browserProxyFactory, HistorySignInState, SyncState, TimePeriodOptionId} from 'chrome://resources/cr_components/history/history.mojom-webui.js';
-import {getInstance as getAnnouncerInstance} from 'chrome://resources/cr_elements/cr_a11y_announcer/cr_a11y_announcer.js';
-import type {CrDrawerElement} from 'chrome://resources/cr_elements/cr_drawer/cr_drawer.js';
-import type {CrLazyRenderLitElement} from 'chrome://resources/cr_elements/cr_lazy_render/cr_lazy_render_lit.js';
-import type {CrPageSelectorElement} from 'chrome://resources/cr_elements/cr_page_selector/cr_page_selector.js';
-import {FindShortcutMixinLit} from 'chrome://resources/cr_elements/find_shortcut_mixin_lit.js';
-import {assert, assertNotReachedCase} from 'chrome://resources/js/assert.js';
-import {EventTracker} from 'chrome://resources/js/event_tracker.js';
-import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
-import {hasKeyModifiers} from 'chrome://resources/js/util.js';
-import type {PropertyValues} from 'chrome://resources/lit/v3_0/lit.rollup.js';
-import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
-import {browserProxyFactory as userEducationProxyFactory} from 'chrome://resources/mojo/components/user_education/webui/user_education.mojom-webui.js';
-
-import {getCss} from './app.css.js';
-import {getHtml} from './app.html.js';
-import {BrowserProxyImpl} from './browser_proxy.js';
-import {HistoryPageViewHistogram} from './constants.js';
-import type {HistoryListElement} from './history_list.js';
-import type {HistoryToolbarElement} from './history_toolbar.js';
-import {eventToClickModifiers} from './mouse_event_util.js';
-import {Page, TABBED_PAGES} from './router.js';
-import type {HistoryRouterElement} from './router.js';
-import type {FooterInfo, HistorySideBarElement} from './side_bar.js';
+import {getCss} from 'chrome/browser/resources/history/app.css.js';
+import {getHtml} from 'chrome/browser/resources/history/app.html.js';
+import {BrowserProxyImpl} from 'chrome/browser/resources/history/browser_proxy.js';
+import {HistoryPageViewHistogram} from 'chrome/browser/resources/history/constants.js';
+import type {HistoryListElement} from 'chrome/browser/resources/history/history_list.js';
+import type {HistoryToolbarElement} from 'chrome/browser/resources/history/history_toolbar.js';
+import {eventToClickModifiers} from 'chrome/browser/resources/history/mouse_event_util.js';
+import type {HistoryRouterElement} from 'chrome/browser/resources/history/router.js';
+import {Page, TABBED_PAGES} from 'chrome/browser/resources/history/router.js';
+import type {FooterInfo, HistorySideBarElement} from 'chrome/browser/resources/history/side_bar.js';
+import {browserProxyFactory as userEducationProxyFactory} from 'components/user_education/webui/user_education.mojom-webui.js';
+import type {PropertyValues} from 'third_party/lit/v3_0/lit.rollup.js';
+import {CrLitElement} from 'third_party/lit/v3_0/lit.rollup.js';
+import {ColorChangeUpdater} from 'ui/webui/resources/cr_components/color_change_listener/colors_css_updater.js';
+import {HelpBubbleMixinLit} from 'ui/webui/resources/cr_components/help_bubble/help_bubble_mixin_lit.js';
+import {HistoryResultType} from 'ui/webui/resources/cr_components/history/constants.js';
+import type {ForeignSession, ForeignSessionPageCallbackRouter} from 'ui/webui/resources/cr_components/history/foreign_sessions.mojom-webui.js';
+import {browserProxyFactory as foreignSessionBrowserProxyFactory} from 'ui/webui/resources/cr_components/history/foreign_sessions.mojom-webui.js';
+import type {Device, HistoryIdentityState, PageCallbackRouter, QueryResult, QueryState, TimePeriodOption} from 'ui/webui/resources/cr_components/history/history.mojom-webui.js';
+import {browserProxyFactory, HistorySignInState, SyncState, TimePeriodOptionId} from 'ui/webui/resources/cr_components/history/history.mojom-webui.js';
+import {getInstance as getAnnouncerInstance} from 'ui/webui/resources/cr_elements/cr_a11y_announcer/cr_a11y_announcer.js';
+import type {CrDrawerElement} from 'ui/webui/resources/cr_elements/cr_drawer/cr_drawer.js';
+import type {CrLazyRenderLitElement} from 'ui/webui/resources/cr_elements/cr_lazy_render/cr_lazy_render_lit.js';
+import type {CrPageSelectorElement} from 'ui/webui/resources/cr_elements/cr_page_selector/cr_page_selector.js';
+import {FindShortcutMixinLit} from 'ui/webui/resources/cr_elements/find_shortcut_mixin_lit.js';
+import {assert, assertNotReachedCase} from 'ui/webui/resources/js/assert.js';
+import {EventTracker} from 'ui/webui/resources/js/event_tracker.js';
+import {loadTimeData} from 'ui/webui/resources/js/load_time_data.js';
+import {hasKeyModifiers} from 'ui/webui/resources/js/util.js';
 
 // Click/auxclick listeners to intercept any link clicks. If the link points
 // to a chrome: or file: url, then calls into the browser to do the

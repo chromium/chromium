@@ -2,15 +2,14 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import 'chrome://history/history.js';
+import 'chrome/browser/resources/history/history.js';
 
-import type {HistoryAppElement, HistorySideBarElement} from 'chrome://history/history.js';
-import {BrowserProxyImpl} from 'chrome://history/history.js';
-import {assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
-import {microtasksFinished} from 'chrome://webui-test/test_util.js';
-
-import {TestHistoryBrowserProxy} from './test_browser_proxy.js';
-import {navigateTo} from './test_util.js';
+import type {HistoryAppElement, HistorySideBarElement} from 'chrome/browser/resources/history/history.js';
+import {BrowserProxyImpl} from 'chrome/browser/resources/history/history.js';
+import {assertEquals, assertFalse, assertTrue} from 'chrome/test/data/webui/chai_assert.js';
+import {TestHistoryBrowserProxy} from 'chrome/test/data/webui/history/test_browser_proxy.js';
+import {navigateTo} from 'chrome/test/data/webui/history/test_util.js';
+import {microtasksFinished} from 'chrome/test/data/webui/test_util.js';
 
 suite('drawer-test', function() {
   let app: HistoryAppElement;

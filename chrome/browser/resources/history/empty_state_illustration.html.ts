@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import {html} from '//resources/cr_elements/i18n_html.js';
+import {html} from 'ui/webui/resources/cr_elements/i18n_html.js';
 
 // The empty state illustration of the history page. The paths are the UX
 // Figma exports, with the colors replaced by --color-sys-illo-* tokens.

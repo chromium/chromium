@@ -2,16 +2,15 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import 'chrome://resources/cr_elements/icons.html.js';
-import 'chrome://resources/cr_elements/cr_icon_button/cr_icon_button.js';
-import 'chrome://resources/cr_elements/cr_button/cr_button.js';
+import 'ui/webui/resources/cr_elements/cr_button/cr_button.js';
+import 'ui/webui/resources/cr_elements/cr_icon_button/cr_icon_button.js';
+import 'ui/webui/resources/cr_elements/icons.html.js';
 
-import {AccessPoint, browserProxyFactory, HistorySignInState, SyncState} from 'chrome://resources/cr_components/history/history.mojom-webui.js';
-import type {AccountInfo, HistoryIdentityState, PageCallbackRouter} from 'chrome://resources/cr_components/history/history.mojom-webui.js';
-import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
-
-import {getCss} from './history_sync_promo.css.js';
-import {getHtml} from './history_sync_promo.html.js';
+import {getCss} from 'chrome/browser/resources/history/history_sync_promo.css.js';
+import {getHtml} from 'chrome/browser/resources/history/history_sync_promo.html.js';
+import {CrLitElement} from 'third_party/lit/v3_0/lit.rollup.js';
+import type {AccountInfo, HistoryIdentityState, PageCallbackRouter} from 'ui/webui/resources/cr_components/history/history.mojom-webui.js';
+import {AccessPoint, browserProxyFactory, HistorySignInState, SyncState} from 'ui/webui/resources/cr_components/history/history.mojom-webui.js';
 
 export class HistorySyncPromoElement extends CrLitElement {
   static get is() {

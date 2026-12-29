@@ -2,12 +2,12 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import type {QueryState} from 'chrome://resources/cr_components/history/history.mojom-webui.js';
-import {TimePeriodOptionId} from 'chrome://resources/cr_components/history/history.mojom-webui.js';
-import {CrRouter} from 'chrome://resources/js/cr_router.js';
-import {EventTracker} from 'chrome://resources/js/event_tracker.js';
-import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
-import type {PropertyValues} from 'chrome://resources/lit/v3_0/lit.rollup.js';
+import type {PropertyValues} from 'third_party/lit/v3_0/lit.rollup.js';
+import {CrLitElement} from 'third_party/lit/v3_0/lit.rollup.js';
+import type {QueryState} from 'ui/webui/resources/cr_components/history/history.mojom-webui.js';
+import {TimePeriodOptionId} from 'ui/webui/resources/cr_components/history/history.mojom-webui.js';
+import {CrRouter} from 'ui/webui/resources/js/cr_router.js';
+import {EventTracker} from 'ui/webui/resources/js/event_tracker.js';
 
 // All valid pages.
 // TODO(crbug.com/40069898): Change this to an enum and use that type for holding

@@ -2,16 +2,14 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import {html} from '//resources/cr_elements/i18n_html.js';
-// <if expr="not is_chromeos">
-import {HistorySignInState} from 'chrome://resources/cr_components/history/history.mojom-webui.js';
-
-// </if>
-
 // <if expr="is_android">
-import {getHtml as getIllustrationHtml} from './empty_state_illustration.html.js';
+import {getHtml as getIllustrationHtml} from 'chrome/browser/resources/history/empty_state_illustration.html.js';
 // </if>
-import type {HistorySyncedDeviceManagerElement} from './synced_device_manager.js';
+import type {HistorySyncedDeviceManagerElement} from 'chrome/browser/resources/history/synced_device_manager.js';
+// <if expr="not is_chromeos">
+import {HistorySignInState} from 'ui/webui/resources/cr_components/history/history.mojom-webui.js';
+// </if>
+import {html} from 'ui/webui/resources/cr_elements/i18n_html.js';
 
 export function getHtml(this: HistorySyncedDeviceManagerElement) {
   return html`

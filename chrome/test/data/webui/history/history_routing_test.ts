@@ -2,19 +2,18 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import 'chrome://history/history.js';
+import 'chrome/browser/resources/history/history.js';
 
-import type {HistoryAppElement, HistorySideBarElement} from 'chrome://history/history.js';
-import {BrowserProxyImpl, CrRouter, historyClustersBrowserProxyFactory, MetricsProxyImpl, PageHandlerRemote as HistoryClustersPageHandlerRemote} from 'chrome://history/history.js';
-import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
-import {assertEquals, assertTrue} from 'chrome://webui-test/chai_assert.js';
-import {keyDownOn} from 'chrome://webui-test/keyboard_mock_interactions.js';
-import {TestMock} from 'chrome://webui-test/test_mock.js';
-import {eventToPromise, microtasksFinished} from 'chrome://webui-test/test_util.js';
-
-import {TestMetricsProxy} from './history_clusters/utils.js';
-import {TestHistoryBrowserProxy} from './test_browser_proxy.js';
-import {navigateTo} from './test_util.js';
+import type {HistoryAppElement, HistorySideBarElement} from 'chrome/browser/resources/history/history.js';
+import {BrowserProxyImpl, CrRouter, historyClustersBrowserProxyFactory, MetricsProxyImpl, PageHandlerRemote as HistoryClustersPageHandlerRemote} from 'chrome/browser/resources/history/history.js';
+import {assertEquals, assertTrue} from 'chrome/test/data/webui/chai_assert.js';
+import {TestMetricsProxy} from 'chrome/test/data/webui/history/history_clusters/utils.js';
+import {TestHistoryBrowserProxy} from 'chrome/test/data/webui/history/test_browser_proxy.js';
+import {navigateTo} from 'chrome/test/data/webui/history/test_util.js';
+import {keyDownOn} from 'chrome/test/data/webui/keyboard_mock_interactions.js';
+import {TestMock} from 'chrome/test/data/webui/test_mock.js';
+import {eventToPromise, microtasksFinished} from 'chrome/test/data/webui/test_util.js';
+import {loadTimeData} from 'ui/webui/resources/js/load_time_data.js';
 
 [true, false].forEach(isHistoryClustersEnabled => {
   const suitSuffix = isHistoryClustersEnabled ? 'enabled' : 'disabled';
