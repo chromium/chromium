@@ -10,9 +10,12 @@
 #include "components/optimization_guide/core/feature_registry/feature_keys.h"
 #include "components/optimization_guide/core/model_execution/model_broker_client.h"
 #include "components/optimization_guide/core/model_quality/model_quality_log_entry.h"
-#include "components/optimization_guide/proto/model_quality_service.pb.h"
 #include "components/optimization_guide/public/mojom/model_broker.mojom-forward.h"
 #include "testing/gmock/include/gmock/gmock.h"
+
+namespace optimization_guide {
+class MqlsFeatureMetadata;
+}  // namespace optimization_guide
 
 // Mocks the opt guide service, to be used in unittests.
 //
@@ -90,11 +93,10 @@ class MockOptimizationGuideKeyedService : public OptimizationGuideKeyedService {
               ShouldModelExecutionBeAllowedForUser,
               (),
               (const, override));
-  MOCK_METHOD(
-      bool,
-      ShouldFeatureBeCurrentlyAllowedForFeedback,
-      (optimization_guide::proto::LogAiDataRequest::FeatureCase feature),
-      (const));
+  MOCK_METHOD(bool,
+              ShouldFeatureBeCurrentlyAllowedForFeedback,
+              (const optimization_guide::MqlsFeatureMetadata& metadata),
+              (const, override));
   MOCK_METHOD(void,
               UploadModelQualityLogs,
               (std::unique_ptr<optimization_guide::ModelQualityLogEntry>));

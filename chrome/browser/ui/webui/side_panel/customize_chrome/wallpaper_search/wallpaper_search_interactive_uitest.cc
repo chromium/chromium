@@ -36,6 +36,7 @@
 #include "chrome/test/interaction/webcontents_interaction_test_util.h"
 #include "components/keyed_service/content/browser_context_dependency_manager.h"
 #include "components/optimization_guide/core/feature_registry/feature_keys.h"
+#include "components/optimization_guide/core/feature_registry/mqls_feature_registry.h"
 #include "components/optimization_guide/core/model_execution/model_execution_features.h"
 #include "components/optimization_guide/core/optimization_guide_features.h"
 #include "components/optimization_guide/proto/model_quality_service.pb.h"
@@ -56,6 +57,10 @@
 #include "ui/base/ui_base_features.h"
 #include "ui/gfx/codec/png_codec.h"
 #include "ui/views/interaction/interaction_test_util_views.h"
+
+using optimization_guide::MqlsFeatureMetadata;
+using optimization_guide::MqlsFeatureRegistry;
+using optimization_guide::proto::LogAiDataRequest;
 
 namespace {
 using testing::Return;
@@ -631,10 +636,13 @@ IN_PROC_BROWSER_TEST_F(
 #if !BUILDFLAG(IS_CHROMEOS)
 IN_PROC_BROWSER_TEST_F(WallpaperSearchOptimizationGuideInteractiveTest,
                        FeedbackDialogShowsOnThumbsDown) {
-  EXPECT_CALL(mock_optimization_guide_keyed_service(),
-              ShouldFeatureBeCurrentlyAllowedForFeedback(
-                  optimization_guide::proto::LogAiDataRequest::FeatureCase::
-                      kWallpaperSearch))
+  const MqlsFeatureMetadata* metadata =
+      MqlsFeatureRegistry::GetInstance().GetFeature(
+          LogAiDataRequest::kWallpaperSearch);
+  ASSERT_TRUE(metadata);
+  EXPECT_CALL(
+      mock_optimization_guide_keyed_service(),
+      ShouldFeatureBeCurrentlyAllowedForFeedback(testing::Ref(*metadata)))
       .WillOnce(testing::Return(true));
 
   // Intercept Wallpaper Search descriptor fetches, and respond with data.

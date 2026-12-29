@@ -24,7 +24,6 @@
 #include "components/optimization_guide/core/model_execution/remote_model_executor.h"
 #include "components/optimization_guide/proto/hints.pb.h"
 #include "components/optimization_guide/proto/model_execution.pb.h"
-#include "components/optimization_guide/proto/model_quality_service.pb.h"
 #include "components/optimization_guide/proto/models.pb.h"
 #include "components/optimization_guide/public/mojom/model_broker.mojom.h"
 
@@ -55,6 +54,7 @@ class ModelExecutionLiveTest;
 class ModelExecutionManager;
 class ModelQualityLogsUploaderService;
 class ModelValidatorKeyedService;
+class MqlsFeatureMetadata;
 class OptimizationGuideStore;
 class OptimizationGuideKeyedServiceBrowserTest;
 class PredictionManagerBrowserTestBase;
@@ -182,10 +182,10 @@ class OptimizationGuideKeyedService
   virtual bool ShouldFeatureAllowModelExecutionForSignedInUser(
       optimization_guide::UserVisibleFeatureKey feature) const;
 
-  // Returns whether the `feature` should be currently allowed for showing the
-  // Feedback UI (and sending Feedback reports).
+  // Returns whether the feature represented by `metadata` should be currently
+  // allowed for showing the Feedback UI (and sending Feedback reports).
   virtual bool ShouldFeatureBeCurrentlyAllowedForFeedback(
-      optimization_guide::proto::LogAiDataRequest::FeatureCase feature) const;
+      const optimization_guide::MqlsFeatureMetadata& metadata) const;
 
   // Returns true if the opt-in setting should be shown for this profile for
   // given `feature`. This should only be called by settings UX.

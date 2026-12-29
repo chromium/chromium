@@ -13,6 +13,7 @@
 
 #include "base/barrier_callback.h"
 #include "base/base64.h"
+#include "base/check.h"
 #include "base/files/file_path.h"
 #include "base/files/file_util.h"
 #include "base/json/json_reader.h"
@@ -47,6 +48,7 @@
 #include "chrome/common/webui_url_constants.h"
 #include "chrome/grit/generated_resources.h"
 #include "components/image_fetcher/core/image_decoder.h"
+#include "components/optimization_guide/core/feature_registry/mqls_feature_registry.h"
 #include "components/optimization_guide/core/model_execution/optimization_guide_model_execution_error.h"
 #include "components/optimization_guide/core/model_quality/model_execution_logging_wrappers.h"
 #include "components/optimization_guide/core/model_quality/model_quality_log_entry.h"
@@ -74,6 +76,9 @@
 #include "ui/gfx/geometry/size.h"
 #include "ui/gfx/image/image.h"
 
+using optimization_guide::MqlsFeatureMetadata;
+using optimization_guide::MqlsFeatureRegistry;
+using optimization_guide::proto::LogAiDataRequest;
 using side_panel::customize_chrome::mojom::DescriptorDName;
 using side_panel::customize_chrome::mojom::DescriptorDValue;
 using side_panel::customize_chrome::mojom::UserFeedback;
@@ -598,9 +603,15 @@ void WallpaperSearchHandler::ShowFeedbackPage() {
   OptimizationGuideKeyedService* opt_guide_keyed_service =
       OptimizationGuideKeyedServiceFactory::GetForProfile(
           browser->GetProfile());
-  if (!opt_guide_keyed_service ||
-      !opt_guide_keyed_service->ShouldFeatureBeCurrentlyAllowedForFeedback(
-          optimization_guide::proto::LogAiDataRequest::kWallpaperSearch)) {
+  if (!opt_guide_keyed_service) {
+    return;
+  }
+  const MqlsFeatureMetadata* metadata =
+      MqlsFeatureRegistry::GetInstance().GetFeature(
+          LogAiDataRequest::kWallpaperSearch);
+  CHECK(metadata);
+  if (!opt_guide_keyed_service->ShouldFeatureBeCurrentlyAllowedForFeedback(
+          *metadata)) {
     return;
   }
   base::DictValue feedback_metadata;

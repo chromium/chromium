@@ -10,6 +10,7 @@
 #include <string_view>
 #include <utility>
 
+#include "base/check.h"
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
@@ -44,6 +45,7 @@
 #include "components/compose/core/browser/config.h"
 #include "components/content_extraction/content/browser/inner_text.h"
 #include "components/optimization_guide/core/feature_registry/feature_keys.h"
+#include "components/optimization_guide/core/feature_registry/mqls_feature_registry.h"
 #include "components/optimization_guide/core/model_execution/multimodal_message.h"
 #include "components/optimization_guide/core/model_execution/optimization_guide_model_execution_error.h"
 #include "components/optimization_guide/core/model_execution/remote_model_executor.h"
@@ -67,6 +69,10 @@
 #include "ui/base/mojom/window_open_disposition.mojom.h"
 #include "ui/base/page_transition_types.h"
 #include "ui/gfx/geometry/rect_f.h"
+
+using optimization_guide::MqlsFeatureMetadata;
+using optimization_guide::MqlsFeatureRegistry;
+using optimization_guide::proto::LogAiDataRequest;
 
 namespace {
 
@@ -951,13 +957,14 @@ bool ComposeSession::CanShowFeedbackPage() {
   OptimizationGuideKeyedService* opt_guide_keyed_service =
       OptimizationGuideKeyedServiceFactory::GetForProfile(
           Profile::FromBrowserContext(web_contents_->GetBrowserContext()));
-  if (!opt_guide_keyed_service ||
-      !opt_guide_keyed_service->ShouldFeatureBeCurrentlyAllowedForFeedback(
-          optimization_guide::proto::LogAiDataRequest::FeatureCase::kCompose)) {
+  if (!opt_guide_keyed_service) {
     return false;
   }
-
-  return true;
+  const MqlsFeatureMetadata* metadata =
+      MqlsFeatureRegistry::GetInstance().GetFeature(LogAiDataRequest::kCompose);
+  CHECK(metadata);
+  return opt_guide_keyed_service->ShouldFeatureBeCurrentlyAllowedForFeedback(
+      *metadata);
 }
 
 void ComposeSession::OpenFeedbackPage(std::string feedback_id) {

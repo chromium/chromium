@@ -657,17 +657,13 @@ bool OptimizationGuideKeyedService::
 }
 
 bool OptimizationGuideKeyedService::ShouldFeatureBeCurrentlyAllowedForFeedback(
-    optimization_guide::proto::LogAiDataRequest::FeatureCase feature) const {
+    const optimization_guide::MqlsFeatureMetadata& metadata) const {
   CHECK_CURRENTLY_ON(content::BrowserThread::UI, base::NotFatalUntil::M161);
 
   // If logging is enabled, feedback is always also enabled.
-  const optimization_guide::MqlsFeatureMetadata* metadata =
-      optimization_guide::MqlsFeatureRegistry::GetInstance().GetFeature(
-          feature);
-  CHECK(metadata, base::NotFatalUntil::M161);
   if (model_execution_features_controller_ &&
       model_execution_features_controller_
-          ->ShouldFeatureBeCurrentlyAllowedForLogging(metadata)) {
+          ->ShouldFeatureBeCurrentlyAllowedForLogging(&metadata)) {
     return true;
   }
 

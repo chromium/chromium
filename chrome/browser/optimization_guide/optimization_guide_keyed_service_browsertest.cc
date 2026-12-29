@@ -1558,8 +1558,11 @@ IN_PROC_BROWSER_TEST_F(OptimizationGuideKeyedServiceBrowserTest,
   SetEnterprisePolicy(policy::key::kHelpMeWriteSettings,
                       EnterprisePolicyValue::kAllow);
 
-  EXPECT_TRUE(service()->ShouldFeatureBeCurrentlyAllowedForFeedback(
-      proto::LogAiDataRequest::FeatureCase::kCompose));
+  const MqlsFeatureMetadata* metadata =
+      MqlsFeatureRegistry::GetInstance().GetFeature(
+          proto::LogAiDataRequest::FeatureCase::kCompose);
+  ASSERT_TRUE(metadata);
+  EXPECT_TRUE(service()->ShouldFeatureBeCurrentlyAllowedForFeedback(*metadata));
 }
 
 IN_PROC_BROWSER_TEST_F(OptimizationGuideKeyedServiceBrowserTest,
@@ -1570,8 +1573,12 @@ IN_PROC_BROWSER_TEST_F(OptimizationGuideKeyedServiceBrowserTest,
                       EnterprisePolicyValue::kAllowWithoutLogging);
   SetIsDogfoodClient(false);
 
-  EXPECT_FALSE(service()->ShouldFeatureBeCurrentlyAllowedForFeedback(
-      proto::LogAiDataRequest::FeatureCase::kCompose));
+  const MqlsFeatureMetadata* metadata =
+      MqlsFeatureRegistry::GetInstance().GetFeature(
+          proto::LogAiDataRequest::FeatureCase::kCompose);
+  ASSERT_TRUE(metadata);
+  EXPECT_FALSE(
+      service()->ShouldFeatureBeCurrentlyAllowedForFeedback(*metadata));
 }
 
 IN_PROC_BROWSER_TEST_F(OptimizationGuideKeyedServiceBrowserTest,
@@ -1582,8 +1589,11 @@ IN_PROC_BROWSER_TEST_F(OptimizationGuideKeyedServiceBrowserTest,
                       EnterprisePolicyValue::kAllowWithoutLogging);
   SetIsDogfoodClient(true);
 
-  EXPECT_TRUE(service()->ShouldFeatureBeCurrentlyAllowedForFeedback(
-      proto::LogAiDataRequest::FeatureCase::kCompose));
+  const MqlsFeatureMetadata* metadata =
+      MqlsFeatureRegistry::GetInstance().GetFeature(
+          proto::LogAiDataRequest::FeatureCase::kCompose);
+  ASSERT_TRUE(metadata);
+  EXPECT_TRUE(service()->ShouldFeatureBeCurrentlyAllowedForFeedback(*metadata));
 }
 
 IN_PROC_BROWSER_TEST_F(OptimizationGuideKeyedServiceBrowserTest,
