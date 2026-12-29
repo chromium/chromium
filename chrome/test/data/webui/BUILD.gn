@@ -143,7 +143,6 @@ source_set("browser_tests") {
       "iwa_dev/iwa_dev_browsertest.cc",
       "key_value_pair_viewer/key_value_pair_viewer_browsertest.cc",
       "lens/lens_overlay_webui_browsertest.cc",
-      "lens/lens_side_panel_webui_browsertest.cc",
       "management/management_browsertest.cc",
       "media/media_engagement_browsertest.cc",
       "media_internals/media_internals_browsertest.cc",

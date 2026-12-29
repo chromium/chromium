@@ -7,7 +7,6 @@
 
 #include "base/memory/raw_ptr.h"
 #include "chrome/browser/lens/core/mojom/geometry.mojom.h"
-#include "chrome/browser/lens/core/mojom/lens_side_panel.mojom.h"
 #include "chrome/browser/ui/lens/lens_overlay_query_controller_types.h"
 #include "components/lens/lens_overlay_invocation_source.h"
 #include "components/omnibox/browser/autocomplete_match_type.h"
@@ -36,9 +35,6 @@ struct InnerTextResult;
 namespace optimization_guide {
 struct AIPageContentResult;
 }  // namespace optimization_guide
-
-using GetIsContextualSearchboxCallback =
-    lens::mojom::LensSidePanelPageHandler::GetIsContextualSearchboxCallback;
 
 // Callback type alias for the when the page context eligibility is fetched.
 using LensSearchPageContextEligibilityCallback = base::OnceCallback<void(bool)>;

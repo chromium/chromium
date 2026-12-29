@@ -24,7 +24,6 @@
 #include "chrome/browser/new_tab_page/modules/v2/tab_groups/tab_groups.mojom.h"
 #include "chrome/browser/new_tab_page/new_tab_page_util.h"
 #include "chrome/browser/ui/lens/lens_overlay_untrusted_ui.h"
-#include "chrome/browser/ui/lens/lens_side_panel_untrusted_ui.h"
 #include "chrome/browser/ui/ui_features.h"
 #include "chrome/browser/ui/webui/access_code_cast/access_code_cast.mojom.h"
 #include "chrome/browser/ui/webui/access_code_cast/access_code_cast_ui.h"
@@ -220,9 +219,6 @@ void PopulateChromeWebUIFrameBindersPartsDesktop(
       map);
 
   if (lens::features::IsLensOverlayEnabled()) {
-    RegisterWebUIControllerInterfaceBinder<
-        lens::mojom::LensSidePanelPageHandlerFactory,
-        lens::LensSidePanelUntrustedUI>(map);
     RegisterWebUIControllerInterfaceBinder<lens::mojom::LensPageHandlerFactory,
                                            lens::LensOverlayUntrustedUI>(map);
   }
@@ -318,8 +314,8 @@ void PopulateChromeWebUIFrameBindersPartsDesktop(
   RegisterWebUIControllerInterfaceBinder<
       help_bubble::mojom::HelpBubbleHandlerFactory, UserEducationInternalsUI,
       ReadingListUI, NewTabPageUI, CustomizeChromeUI, PasswordManagerUI,
-      HistoryUI, lens::LensOverlayUntrustedUI, lens::LensSidePanelUntrustedUI,
-      ContextualTasksUI, contextual_tasks::ContextualTasksUIPostRearchitecture,
+      HistoryUI, lens::LensOverlayUntrustedUI, ContextualTasksUI,
+      contextual_tasks::ContextualTasksUIPostRearchitecture,
       OmniboxEverywhereUI, OmniboxPopupUI
 #if !BUILDFLAG(IS_CHROMEOS)
       ,
@@ -615,14 +611,6 @@ void PopulateChromeWebUIFrameInterfaceBrokersTrustedPartsDesktop(
 
 void PopulateChromeWebUIFrameInterfaceBrokersUntrustedPartsDesktop(
     content::WebUIBrowserInterfaceBrokerRegistry& registry) {
-  if (lens::features::IsLensOverlayEnabled()) {
-    registry.ForWebUI<lens::LensSidePanelUntrustedUI>()
-        .Add<lens::mojom::LensSidePanelPageHandlerFactory>()
-        .Add<lens::mojom::LensGhostLoaderPageHandlerFactory>()
-        .Add<searchbox::mojom::PageHandlerFactory>()
-        .Add<help_bubble::mojom::HelpBubbleHandlerFactory>()
-        .Add<plural_string::mojom::PluralStringProvider>();
-  }
   if (lens::features::IsLensOverlayEnabled()) {
     registry.ForWebUI<lens::LensOverlayUntrustedUI>()
         .Add<lens::mojom::LensPageHandlerFactory>()

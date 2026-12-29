@@ -9,7 +9,6 @@ mojom("mojo_bindings") {
     "geometry.mojom",
     "lens.mojom",
     "lens_ghost_loader.mojom",
-    "lens_side_panel.mojom",
     "overlay_object.mojom",
     "page_content_type.mojom",
     "polygon.mojom",

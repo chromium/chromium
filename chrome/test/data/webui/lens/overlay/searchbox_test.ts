@@ -5,8 +5,8 @@
 import 'chrome-untrusted://lens-overlay/lens_overlay_app.js';
 
 import {BrowserProxyImpl} from 'chrome-untrusted://lens-overlay/browser_proxy.js';
+import type {LensSearchboxElement} from 'chrome-untrusted://lens-overlay/lens/shared/searchbox/lens_searchbox.js';
 import type {LensOverlayAppElement} from 'chrome-untrusted://lens-overlay/lens_overlay_app.js';
-import type {LensSearchboxElement} from 'chrome-untrusted://lens/lens/shared/searchbox/lens_searchbox.js';
 import {SearchboxBrowserProxy} from 'chrome-untrusted://resources/cr_components/searchbox/searchbox_browser_proxy.js';
 import {loadTimeData} from 'chrome-untrusted://resources/js/load_time_data.js';
 import {getDeepActiveElement} from 'chrome-untrusted://resources/js/util.js';

@@ -144,11 +144,6 @@ bool LensSearchboxController::IsSidePanelSearchbox() const {
   return side_panel_searchbox_handler_ != nullptr;
 }
 
-void LensSearchboxController::GetIsContextualSearchbox(
-    GetIsContextualSearchboxCallback callback) {
-  std::move(callback).Run(IsContextualSearchbox());
-}
-
 base::CallbackListSubscription
 LensSearchboxController::GetLensSuggestInputsWhenReady(
     ::LensOverlaySuggestInputsCallback callback) {

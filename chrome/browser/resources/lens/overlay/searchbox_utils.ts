@@ -5,10 +5,9 @@ import type {SearchboxMixinInterface} from '//resources/cr_components/searchbox/
 import type {CrLitElement} from '//resources/lit/v3_0/lit.rollup.js';
 
 import type {LensOverlayAppElement} from './lens_overlay_app.js';
-import type {LensSidePanelAppElement} from './side_panel/side_panel_app.js';
 
 export function handleEscapeSearchbox(
-    element: LensSidePanelAppElement|LensOverlayAppElement,
+    element: LensOverlayAppElement,
     searchbox: SearchboxMixinInterface&CrLitElement, e: CustomEvent) {
   // The searchbox should only be blurred if there is no input. If there is
   // input, cr-searchbox will clear the input and keep focus in the

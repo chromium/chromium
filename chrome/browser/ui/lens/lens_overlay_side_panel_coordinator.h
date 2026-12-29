@@ -10,18 +10,14 @@
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
 #include "chrome/browser/lens/core/mojom/geometry.mojom.h"
-#include "chrome/browser/lens/core/mojom/lens_side_panel.mojom.h"
 #include "chrome/browser/ui/chrome_web_modal_dialog_manager_delegate.h"
 #include "chrome/browser/ui/lens/lens_search_controller.h"
 #include "chrome/browser/ui/side_panel/side_panel_entry.h"
 #include "chrome/browser/ui/side_panel/side_panel_entry_observer.h"
+#include "components/lens/lens_overlay_side_panel_result.h"
 #include "content/public/browser/navigation_handle.h"
 #include "content/public/browser/page_navigator.h"
 #include "content/public/browser/web_contents_observer.h"
-#include "mojo/public/cpp/bindings/pending_receiver.h"
-#include "mojo/public/cpp/bindings/pending_remote.h"
-#include "mojo/public/cpp/bindings/receiver.h"
-#include "mojo/public/cpp/bindings/remote.h"
 #include "third_party/skia/include/core/SkBitmap.h"
 #include "ui/base/models/menu_model.h"
 #include "ui/base/mojom/window_open_disposition.mojom-forward.h"
@@ -29,18 +25,12 @@
 
 class GURL;
 class LensOverlayController;
-class LensOverlaySidePanelWebView;
-class SidePanelEntryScope;
 
 enum class SidePanelEntryHideReason;
 
 namespace content {
 class WebContents;
 }  // namespace content
-
-namespace views {
-class View;
-}  // namespace views
 
 namespace lens {
 
@@ -85,7 +75,6 @@ struct SearchQuery {
 //   done synchronously.
 class LensOverlaySidePanelCoordinator
     : public SidePanelEntryObserver,
-      public lens::mojom::LensSidePanelPageHandler,
       public content::WebContentsObserver,
       public ChromeWebModalDialogManagerDelegate,
       public ui::SimpleMenuModel::Delegate {
@@ -112,9 +101,6 @@ class LensOverlaySidePanelCoordinator
                        SidePanelEntryHideReason reason) override;
   void OnEntryHidden(SidePanelEntry* entry,
                      SidePanelEntryHideReason reason) override;
-
-  // Called by the destructor of the side panel web view.
-  void WebViewClosing();
 
   content::WebContents* GetSidePanelWebContents();
 
@@ -158,23 +144,6 @@ class LensOverlaySidePanelCoordinator
   // results frame. This is used to adjust the overlay UI and
   // add the query to the history stack.
   void NotifyNewQueryLoaded(std::string query, GURL search_url);
-
-  // lens::mojom::LensSidePanelPageHandler overrides.
-  void PopAndLoadQueryFromHistory() override;
-  void GetIsContextualSearchbox(
-      GetIsContextualSearchboxCallback callback) override;
-  void OnScrollToMessage(const std::vector<std::string>& text_fragments,
-      uint32_t pdf_page_number) override;
-  void RequestSendFeedback() override;
-  void OnAimMessage(const std::vector<uint8_t>& message) override;
-  void OnImageQueryWithEmptyText() override;
-
-  // This method is used to set up communication between this instance and the
-  // side panel WebUI. This is called by the WebUIController when the WebUI is
-  // executing javascript and ready to bind.
-  void BindSidePanel(
-      mojo::PendingReceiver<lens::mojom::LensSidePanelPageHandler> receiver,
-      mojo::PendingRemote<lens::mojom::LensSidePanelPage> page);
 
   enum CommandID {
     COMMAND_MY_ACTIVITY,
@@ -257,7 +226,7 @@ class LensOverlaySidePanelCoordinator
   // done if the side panel is not already in the state provided by the
   // parameters or on its first load.
   void MaybeSetSidePanelShowErrorPage(bool should_show_error_page,
-                                      mojom::SidePanelResultStatus status);
+                                      SidePanelResultStatus status);
 
   // Set the side panel state as being offline.
   void SetSidePanelIsOffline(bool is_offline);
@@ -343,49 +312,16 @@ class LensOverlaySidePanelCoordinator
   // Opens the provided url params in the main browser as a new tab.
   void OpenURLInBrowser(const content::OpenURLParams& params);
 
-  // Registers the entry in the side panel if it doesn't already exist.
-  void RegisterEntry();
-
-  // Record the error page being hidden / shown and set the value on the WebUI.
-  void RecordAndShowSidePanelErrorPage();
-
   // Sets the URL to be used when opening the side panel in new tab.
   void SetSidePanelNewTabUrl(const GURL& url);
-
-  // Gets the URL (with param modifications) to be used when opening the side
-  // panel in new tab.
-  GURL GetSidePanelNewTabUrl();
 
   // Shows a toast in the side panel with the string provided in `message`. If
   // the side panel connection has not been established or was reset this is a
   // no-op.
   void ShowToast(std::string message);
 
-  // Called to get the URL for the "open in new tab" button.
-  GURL GetOpenInNewTabUrl();
-
-  // Called to get the lens side panel's preferred default width.
-  int GetPreferredDefaultWidth();
-
-  std::unique_ptr<views::View> CreateLensOverlayResultsView(
-      SidePanelEntryScope& scope);
-
-  // Returns the more info callback for creating the side panel entry.
-  base::RepeatingCallback<std::unique_ptr<ui::MenuModel>()>
-  GetMoreInfoCallback();
-
-  // Returns the menu model for the more info menu.
-  std::unique_ptr<ui::MenuModel> GetMoreInfoMenuModel();
-
   // Owns this.
   const raw_ptr<LensSearchController> lens_search_controller_;
-
-  // Connections to and from the side panel WebUI. Only valid when the side
-  // panel is currently open and after the WebUI has started executing JS and
-  // has bound the connection.
-  mojo::Receiver<lens::mojom::LensSidePanelPageHandler> side_panel_receiver_{
-      this};
-  mojo::Remote<lens::mojom::LensSidePanelPage> side_panel_page_;
 
   // The assembly data needed for the side panel entry to be created and shown.
   std::unique_ptr<SidePanelInitializationData> initialization_data_;
@@ -410,10 +346,9 @@ class LensOverlaySidePanelCoordinator
 
   // The status of the side panel, or whether it is currently showing an error
   // page.
-  mojom::SidePanelResultStatus side_panel_result_status_ =
-      mojom::SidePanelResultStatus::kUnknown;
+  SidePanelResultStatus side_panel_result_status_ =
+      SidePanelResultStatus::kUnknown;
 
-  raw_ptr<LensOverlaySidePanelWebView> side_panel_web_view_;
   base::WeakPtrFactory<LensOverlaySidePanelCoordinator> weak_ptr_factory_{this};
 };
 

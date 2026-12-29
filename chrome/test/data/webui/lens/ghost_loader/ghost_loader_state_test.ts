@@ -2,10 +2,10 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import 'chrome-untrusted://lens/lens/shared/searchbox_ghost_loader.js';
+import 'chrome-untrusted://lens-overlay/lens/shared/searchbox_ghost_loader.js';
 
-import type {SearchboxGhostLoaderElement} from 'chrome-untrusted://lens/lens/shared/searchbox_ghost_loader.js';
-import {BrowserProxyImpl} from 'chrome-untrusted://lens/lens/shared/searchbox_ghost_loader_browser_proxy.js';
+import type {SearchboxGhostLoaderElement} from 'chrome-untrusted://lens-overlay/lens/shared/searchbox_ghost_loader.js';
+import {BrowserProxyImpl} from 'chrome-untrusted://lens-overlay/lens/shared/searchbox_ghost_loader_browser_proxy.js';
 import {assertFalse, assertTrue} from 'chrome-untrusted://webui-test/chai_assert.js';
 import {isVisible} from 'chrome-untrusted://webui-test/test_util.js';
 

@@ -2340,16 +2340,6 @@ bool ChromeContentBrowserClient::ShouldTreatAsFirstPartyWhenTopLevel(
       top_frame_origin.scheme() == content::kChromeUIScheme) {
     return true;
   }
-  // TODO(crbug.com/483614998): Granting Lens side panel is a temporary
-  // exception to use SameSite cookies while it migrates to a <webview>
-  // approach. This should not be done for other untrusted WebUI.
-#if !BUILDFLAG(IS_ANDROID)
-  if (is_embedded_origin_secure &&
-      top_frame_origin == url::Origin::Create(GURL(
-                              chrome::kChromeUILensUntrustedSidePanelURL))) {
-    return true;
-  }
-#endif
 
 #if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
   return top_frame_origin.scheme() == extensions::kExtensionScheme;
@@ -2369,18 +2359,6 @@ bool ChromeContentBrowserClient::
   if (top_frame_origin.scheme() == content::kChromeUIScheme) {
     return true;
   }
-
-#if !BUILDFLAG(IS_ANDROID)
-  // TODO(crbug.com/483614998): Granting Lens side panel is a temporary
-  // exception to use SameSite cookies while it migrates to a <webview>
-  // approach. This should not be done for other untrusted WebUI.
-  if (top_frame_origin == url::Origin::Create(GURL(
-                              chrome::kChromeUILensUntrustedSidePanelURL)) &&
-      net::SchemefulSite::IsSameSite(current_url_chain_entry,
-                                     GURL("https://google.com"))) {
-    return true;
-  }
-#endif
 
   return false;
 }

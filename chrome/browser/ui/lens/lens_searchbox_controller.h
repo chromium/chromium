@@ -8,7 +8,6 @@
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
 #include "chrome/browser/lens/core/mojom/lens_ghost_loader.mojom.h"
-#include "chrome/browser/lens/core/mojom/lens_side_panel.mojom.h"
 #include "chrome/browser/ui/lens/lens_query_flow_router.h"
 #include "chrome/browser/ui/webui/searchbox/lens_searchbox_client.h"
 #include "chrome/browser/ui/webui/searchbox/lens_searchbox_handler.h"
@@ -19,9 +18,6 @@
 #include "url/gurl.h"
 
 class LensSearchController;
-
-using GetIsContextualSearchboxCallback =
-    lens::mojom::LensSidePanelPageHandler::GetIsContextualSearchboxCallback;
 
 namespace lens {
 
@@ -98,10 +94,6 @@ class LensSearchboxController : public LensSearchboxClient {
   // Gets whether this searchbox is currently in the side panel. False if it is
   // in the overlay.
   bool IsSidePanelSearchbox() const;
-
-  // Returns whether the searchbox is in contextual mode by passing the result
-  // of IsContextualSearchbox() to the callback.
-  void GetIsContextualSearchbox(GetIsContextualSearchboxCallback callback);
 
   // Waits for the handshake with the Lens backend to complete and then invokes
   // the callback with the LensOverlaySuggestInputs. Callback will be invoked

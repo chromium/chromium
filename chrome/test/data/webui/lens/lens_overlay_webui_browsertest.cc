@@ -256,4 +256,9 @@ IN_PROC_BROWSER_TEST_F(LensOverlayTest, ReshowOverlay) {
   RunOverlayTest("lens/overlay/reshow_overlay_test.js", "mocha.run()");
 }
 
+using LensGhostLoaderTest = LensOverlayWebUIBrowserTest;
+IN_PROC_BROWSER_TEST_F(LensGhostLoaderTest, GhostLoaderState) {
+  RunTest("lens/ghost_loader/ghost_loader_state_test.js", "mocha.run()");
+}
+
 }  // namespace

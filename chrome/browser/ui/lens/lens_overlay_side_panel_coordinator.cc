@@ -8,29 +8,22 @@
 
 #include "base/feature_list.h"
 #include "base/task/single_thread_task_runner.h"
-#include "build/branding_buildflags.h"
-#include "chrome/app/vector_icons/vector_icons.h"
 #include "chrome/browser/companion/text_finder/text_finder_manager.h"
 #include "chrome/browser/companion/text_finder/text_highlighter_manager.h"
-#include "chrome/browser/lens/core/mojom/lens_side_panel.mojom.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_features.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/lens/lens_help_menu_utils.h"
 #include "chrome/browser/ui/lens/lens_media_link_handler.h"
 #include "chrome/browser/ui/lens/lens_overlay_controller.h"
 #include "chrome/browser/ui/lens/lens_overlay_query_controller.h"
-#include "chrome/browser/ui/lens/lens_overlay_side_panel_web_view.h"
 #include "chrome/browser/ui/lens/lens_overlay_url_builder.h"
 #include "chrome/browser/ui/lens/lens_search_controller.h"
 #include "chrome/browser/ui/lens/lens_search_feature_flag_utils.h"
 #include "chrome/browser/ui/lens/lens_searchbox_controller.h"
-#include "chrome/browser/ui/lens/page_content_type_conversions.h"
-#include "chrome/browser/ui/side_panel/side_panel_content_proxy.h"
 #include "chrome/browser/ui/side_panel/side_panel_entry.h"
 #include "chrome/browser/ui/side_panel/side_panel_enums.h"
 #include "chrome/browser/ui/side_panel/side_panel_registry.h"
 #include "chrome/browser/ui/side_panel/side_panel_ui.h"
-#include "chrome/browser/ui/side_panel/side_panel_util.h"
 #include "chrome/browser/ui/tabs/public/tab_features.h"
 #include "chrome/common/webui_url_constants.h"
 #include "chrome/grit/branded_strings.h"
@@ -45,7 +38,6 @@
 #include "components/shared_highlighting/core/common/fragment_directives_utils.h"
 #include "components/strings/grit/components_strings.h"
 #include "components/tabs/public/tab_interface.h"
-#include "components/vector_icons/vector_icons.h"
 #include "content/public/browser/media_session.h"
 #include "content/public/browser/navigation_handle.h"
 #include "content/public/browser/render_frame_host.h"
@@ -59,14 +51,11 @@
 #include "third_party/lens_server_proto/lens_overlay_selection_type.pb.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/base/metadata/metadata_impl_macros.h"
-#include "ui/base/models/image_model.h"
 #include "ui/base/mojom/window_open_disposition.mojom-shared.h"
 #include "ui/base/page_transition_types.h"
-#include "ui/base/ui_base_features.h"
 #include "ui/base/window_open_disposition_utils.h"
 #include "ui/menus/simple_menu_model.h"
 #include "ui/views/vector_icons.h"
-#include "ui/views/view_class_properties.h"
 
 #if BUILDFLAG(ENABLE_PDF)
 #include "chrome/browser/pdf/pdf_extension_util.h"
@@ -80,7 +69,6 @@ namespace {
 inline constexpr char kChromeSideSearchVersionHeaderName[] =
     "X-Chrome-Side-Search-Version";
 inline constexpr char kChromeSideSearchVersionHeaderValue[] = "1";
-inline constexpr int kSidePanelPreferredDefaultWidth = 440;
 
 // Checks to see if the navigation is a same document navigation that is not in
 // the iframe. This is used to ignore navigations that are not relevant to the
@@ -156,14 +144,7 @@ LensOverlaySidePanelCoordinator::LensOverlaySidePanelCoordinator(
     LensSearchController* lens_search_controller)
     : lens_search_controller_(lens_search_controller) {}
 
-LensOverlaySidePanelCoordinator::~LensOverlaySidePanelCoordinator() {
-  // If the coordinator is destroyed before the web view, clear the reference
-  // from the web view.
-  if (side_panel_web_view_) {
-    side_panel_web_view_->ClearCoordinator();
-    side_panel_web_view_ = nullptr;
-  }
-}
+LensOverlaySidePanelCoordinator::~LensOverlaySidePanelCoordinator() = default;
 
 void LensOverlaySidePanelCoordinator::RegisterEntryAndShow() {
   if (state_ != State::kOff) {
@@ -172,25 +153,11 @@ void LensOverlaySidePanelCoordinator::RegisterEntryAndShow() {
   }
 
   state_ = State::kOpeningSidePanel;
-  RegisterEntry();
-  GetSidePanelUI(GetLensSearchController())
-      ->Show(SidePanelEntry::Id::kLensOverlayResults);
-  GetLensOverlayController()->NotifyResultsPanelOpened();
-
-  // Create the initialization data for this journey.
   initialization_data_ = std::make_unique<SidePanelInitializationData>();
 }
 
 SidePanelType LensOverlaySidePanelCoordinator::GetPanelType() const {
   return SidePanelType::kContent;
-}
-
-void LensOverlaySidePanelCoordinator::RecordAndShowSidePanelErrorPage() {
-  CHECK(side_panel_page_);
-  side_panel_page_->SetShowErrorPage(side_panel_should_show_error_page_,
-                                     side_panel_result_status_);
-  lens::RecordSidePanelResultStatus(
-      static_cast<lens::SidePanelResultStatus>(side_panel_result_status_));
 }
 
 void LensOverlaySidePanelCoordinator::SetSidePanelNewTabUrl(const GURL& url) {
@@ -215,20 +182,8 @@ void LensOverlaySidePanelCoordinator::OnEntryHidden(
   GetLensSearchController()->OnSidePanelHidden();
 }
 
-void LensOverlaySidePanelCoordinator::WebViewClosing() {
-  // This is called from the destructor of the WebView. Synchronously clear all
-  // state associated with the WebView.
-  if (side_panel_web_view_) {
-    GetLensSearchboxController()->ResetSidePanelSearchboxHandler();
-    side_panel_web_view_ = nullptr;
-  }
-}
-
 content::WebContents*
 LensOverlaySidePanelCoordinator::GetSidePanelWebContents() {
-  if (side_panel_web_view_) {
-    return side_panel_web_view_->GetWebContents();
-  }
   return nullptr;
 }
 
@@ -367,196 +322,6 @@ void LensOverlaySidePanelCoordinator::NotifyNewQueryLoaded(std::string query,
   GetLensSearchboxController()->SetSearchboxInputText(query);
 }
 
-void LensOverlaySidePanelCoordinator::PopAndLoadQueryFromHistory() {
-  if (initialization_data_->search_query_history_stack_.empty()) {
-    return;
-  }
-  base::Time query_start_time = base::Time::Now();
-
-  // Get the query that should be loaded in the results frame and then pop it
-  // from the list.
-  auto query = initialization_data_->search_query_history_stack_.back();
-  initialization_data_->search_query_history_stack_.pop_back();
-
-  // If the query history stack is now empty, hide the back arrow.
-  if (initialization_data_->search_query_history_stack_.empty()) {
-    side_panel_page_->SetBackArrowVisible(false);
-  }
-
-  // Clear any active selections on the page and then re-add selections for this
-  // query and update the selection, thumbnail and searchbox state.
-  GetLensOverlayController()->ClearAllSelections();
-
-  if (query.selected_text_.has_value()) {
-    GetLensOverlayController()->SetTextSelection(query.selected_text_->first,
-                                                 query.selected_text_->second);
-  } else if (query.selected_region_) {
-    GetLensOverlayController()->SetPostRegionSelection(
-        query.selected_region_->Clone());
-  }
-  GetLensOverlayController()->SetAdditionalSearchQueryParams(
-      query.additional_search_query_params_);
-  GetLensSearchboxController()->SetSearchboxInputText(query.search_query_text_);
-  GetLensSearchboxController()->SetSearchboxThumbnail(
-      query.selected_region_thumbnail_uri_);
-
-  const bool is_contextual_query =
-      GetLensOverlayController()->IsContextualSearchbox();
-  const bool query_has_image =
-      query.selected_region_ || !query.selected_region_bitmap_.drawsNothing();
-  const bool should_send_interaction = query_has_image || is_contextual_query;
-
-  if (should_send_interaction) {
-    // If the current query has a region or image bytes, a new interaction
-    // request needs to be sent to the server to keep the request IDs in sync
-    // with the server. If not, the server will respond with broken SRP results.
-    // Because of this, the currently loaded query should be modified so
-    // duplicates don't get added to the query history stack.
-    initialization_data_->currently_loaded_search_query_.reset();
-    if (!initialization_data_->search_query_history_stack_.empty()) {
-      auto previous_query =
-          initialization_data_->search_query_history_stack_.back();
-      initialization_data_->search_query_history_stack_.pop_back();
-      initialization_data_->currently_loaded_search_query_ = previous_query;
-    }
-  }
-
-  if (query_has_image) {
-    std::optional<SkBitmap> selected_region_bitmap =
-        query.selected_region_bitmap_.drawsNothing()
-            ? std::nullopt
-            : std::make_optional<SkBitmap>(query.selected_region_bitmap_);
-
-    // If the query also has text, we should send it as a multimodal query.
-    if (query.search_query_text_.empty()) {
-      GetLensOverlayController()->IssueLensRequest(
-          query_start_time, query.selected_region_->Clone(),
-          query.lens_selection_type_, selected_region_bitmap);
-    } else {
-      // TODO(crbug.com/404941800): It might be better to send the multimodal
-      // request directly to the query controller once the query controller is
-      // owned by the search controller.
-      GetLensOverlayController()->IssueMultimodalRequest(
-          query_start_time, query.selected_region_->Clone(),
-          query.search_query_text_, query.lens_selection_type_,
-          selected_region_bitmap);
-    }
-    return;
-  }
-
-  // The query is text only. If we are in the contextual flow, resend the
-  // contextual query.
-  if (is_contextual_query) {
-    // TODO(crbug.com/404941800): It might be better to send the contextual
-    // request directly to the query controller once the query controller is
-    // owned by the search controller.
-    GetLensOverlayController()->IssueContextualTextRequest(
-        query_start_time, query.search_query_text_, query.lens_selection_type_);
-    return;
-  }
-
-  // Load the popped query URL in the results frame if it does not need to
-  // send image bytes.
-  LoadURLInResultsFrame(query.search_query_url_);
-
-  // Set the currently loaded query to the one we just popped.
-  initialization_data_->currently_loaded_search_query_.reset();
-  initialization_data_->currently_loaded_search_query_ = query;
-}
-
-void LensOverlaySidePanelCoordinator::GetIsContextualSearchbox(
-    GetIsContextualSearchboxCallback callback) {
-  GetLensSearchboxController()->GetIsContextualSearchbox(std::move(callback));
-}
-
-void LensOverlaySidePanelCoordinator::RequestSendFeedback() {
-  FeedbackRequestedByEvent(lens_search_controller_->GetTabInterface(),
-                           ui::EF_NONE);
-}
-
-void LensOverlaySidePanelCoordinator::OnAimMessage(
-    const std::vector<uint8_t>& message) {}
-
-void LensOverlaySidePanelCoordinator::OnImageQueryWithEmptyText() {
-  // This flow is only triggered if at least one query was already issued.
-  if (!initialization_data_->currently_loaded_search_query_.has_value()) {
-    return;
-  }
-
-  // Copy the query but clear the text and URL.
-  auto query = initialization_data_->currently_loaded_search_query_.value();
-  query.search_query_text_ = std::string();
-  query.search_query_url_ = GURL();
-
-  // Update the selection type if it was previously a multimodal query.
-  // Otherwise leave it be.
-  if (query.lens_selection_type_ ==
-          lens::LensOverlaySelectionType::MULTIMODAL_SEARCH ||
-      query.lens_selection_type_ ==
-          lens::LensOverlaySelectionType::MULTIMODAL_SUGGEST_TYPEAHEAD ||
-      query.lens_selection_type_ ==
-          lens::LensOverlaySelectionType::MULTIMODAL_SUGGEST_ZERO_PREFIX ||
-      query.lens_selection_type_ ==
-          lens::LensOverlaySelectionType::MULTIMODAL_SELECTION_CLEAR) {
-    query.lens_selection_type_ =
-        lens::LensOverlaySelectionType::MULTIMODAL_SELECTION_CLEAR;
-  }
-
-  base::Time query_start_time = base::Time::Now();
-
-  // Clear any active selections on the page and then re-add selections for this
-  // query and update the selection, thumbnail and searchbox state.
-  GetLensOverlayController()->ClearAllSelections();
-
-  const bool query_has_image =
-      query.selected_region_ || !query.selected_region_bitmap_.drawsNothing();
-  CHECK(query_has_image);
-
-  std::optional<SkBitmap> selected_region_bitmap =
-      query.selected_region_bitmap_.drawsNothing()
-          ? std::nullopt
-          : std::make_optional<SkBitmap>(query.selected_region_bitmap_);
-  GetLensOverlayController()->IssueLensRequest(
-      query_start_time, query.selected_region_->Clone(),
-      query.lens_selection_type_, selected_region_bitmap);
-}
-
-void LensOverlaySidePanelCoordinator::OnScrollToMessage(
-    const std::vector<std::string>& text_fragments,
-    uint32_t pdf_page_number) {
-  if (!latest_page_url_with_response_.SchemeIsFile() ||
-      !latest_page_url_with_response_.is_valid()) {
-    return;
-  }
-
-  const auto& latest_page_url_with_viewport_params =
-      AddPDFScrollToParametersToUrl(latest_page_url_with_response_,
-                                    text_fragments, pdf_page_number);
-#if BUILDFLAG(ENABLE_PDF)
-  content::WebContents* web_contents =
-      lens_search_controller_->GetTabInterface()->GetContents();
-
-  // If a PDFDocumentHelper is found attached to the current web contents,
-  // that means that the PDF viewer is currently loaded in it.
-  auto* pdf_helper =
-      pdf::PDFDocumentHelper::MaybeGetForWebContents(*web_contents);
-  if (pdf_helper) {
-    if (ShouldHandlePDFViewportChange(latest_page_url_with_viewport_params)) {
-      pdf_extension_util::DispatchShouldUpdateViewportEvent(
-          web_contents->GetPrimaryMainFrame(),
-          latest_page_url_with_viewport_params);
-      return;
-    }
-  }
-#endif  // BUILDFLAG(ENABLE_PDF)
-
-  // Open it in a new tab if the URL is no longer on the main tab.
-  lens_search_controller_->GetTabInterface()
-      ->GetBrowserWindowInterface()
-      ->OpenGURL(latest_page_url_with_viewport_params,
-                 ui::mojom::WindowOpenDisposition::kNewForegroundTab);
-}
-
 void LensOverlaySidePanelCoordinator::ExecuteCommand(int command_id,
                                                      int event_flags) {
   switch (command_id) {
@@ -593,23 +358,18 @@ void LensOverlaySidePanelCoordinator::SetShowProtectedErrorPage(
     bool show_protected_error_page) {
   if (show_protected_error_page) {
     side_panel_should_show_error_page_ = true;
-    side_panel_result_status_ =
-        mojom::SidePanelResultStatus::kErrorPageShownProtected;
+    side_panel_result_status_ = SidePanelResultStatus::kErrorPageShownProtected;
   } else if (side_panel_result_status_ ==
-             mojom::SidePanelResultStatus::kErrorPageShownProtected) {
+             SidePanelResultStatus::kErrorPageShownProtected) {
     side_panel_should_show_error_page_ = false;
-    side_panel_result_status_ = mojom::SidePanelResultStatus::kResultShown;
-  }
-
-  if (side_panel_page_) {
-    RecordAndShowSidePanelErrorPage();
+    side_panel_result_status_ = SidePanelResultStatus::kResultShown;
   }
 }
 
 bool LensOverlaySidePanelCoordinator::IsShowingProtectedErrorPage() {
   return side_panel_should_show_error_page_ &&
          side_panel_result_status_ ==
-             mojom::SidePanelResultStatus::kErrorPageShownProtected;
+             SidePanelResultStatus::kErrorPageShownProtected;
 }
 
 void LensOverlaySidePanelCoordinator::SetLatestPageUrlWithResponse(
@@ -617,135 +377,56 @@ void LensOverlaySidePanelCoordinator::SetLatestPageUrlWithResponse(
   latest_page_url_with_response_ = url;
 }
 
-void LensOverlaySidePanelCoordinator::BindSidePanel(
-    mojo::PendingReceiver<lens::mojom::LensSidePanelPageHandler> receiver,
-    mojo::PendingRemote<lens::mojom::LensSidePanelPage> page) {
-  // Ideally, this should be a CHECK, but if the user just navigates to the
-  // WebUI link directly, then this will be called without
-  // RegisterEntryAndShow() being called. If that is the case, ignore this call.
-  // More info at crbug.com/417119042.
-  if (state_ != State::kOpeningSidePanel) {
-    return;
-  }
-
-  side_panel_receiver_.Bind(std::move(receiver));
-  side_panel_page_.Bind(std::move(page));
-
-  SetIsOverlayShowing(GetLensOverlayController()->IsOverlayShowing());
-  if (pending_side_panel_url_.has_value()) {
-    side_panel_page_->LoadResultsInFrame(*pending_side_panel_url_);
-    pending_side_panel_url_.reset();
-  }
-  // Only record and show the side panel error state if the side panel was set
-  // to do so. Otherwise, do nothing as this metric will be recorded when the
-  // first side panel navigation completes.
-  if (side_panel_should_show_error_page_) {
-    RecordAndShowSidePanelErrorPage();
-  }
-
-  // Send the document type to the side panel when it is rendered for the first
-  // time.
-  NotifyPageContentUpdated();
-}
-
 bool LensOverlaySidePanelCoordinator::IsSidePanelBound() {
-  return side_panel_page_.is_bound();
+  return false;
 }
 
 void LensOverlaySidePanelCoordinator::LoadURLInResultsFrame(const GURL& url) {
   CHECK(state_ != State::kOff) << "Side panel is not registered. You must "
                                   "first call RegisterEntryAndShow().";
-
-  if (side_panel_page_) {
-    side_panel_page_->LoadResultsInFrame(url);
-    return;
-  }
-
-  // Store the URL and open the side panel. Once the side panel is opened and
-  // communication is established, the URL will be loaded.
   pending_side_panel_url_ = std::make_optional<GURL>(url);
   RegisterEntryAndShow();
 }
 
-void LensOverlaySidePanelCoordinator::NotifyPageContentUpdated() {
-  if (!side_panel_page_) {
-    return;
-  }
-
-  auto page_content_type =
-      StringMimeTypeToMojoPageContentType(GetLensOverlayController()
-                                              ->GetTabInterface()
-                                              ->GetContents()
-                                              ->GetContentsMimeType());
-  side_panel_page_->PageContentTypeChanged(page_content_type);
-}
+void LensOverlaySidePanelCoordinator::NotifyPageContentUpdated() {}
 
 void LensOverlaySidePanelCoordinator::MaybeSetSidePanelShowErrorPage(
     bool should_show_error_page,
-    mojom::SidePanelResultStatus status) {
-  // Only show / hide the error page if the side panel is not already in that
-  // state. Return early if the state should not change unless the initial load
-  // has not been logged (`side_panel_result_status_` set to kUnknown).
+    SidePanelResultStatus status) {
   if (side_panel_should_show_error_page_ == should_show_error_page &&
-      side_panel_result_status_ != mojom::SidePanelResultStatus::kUnknown) {
+      side_panel_result_status_ != SidePanelResultStatus::kUnknown) {
     return;
   }
 
   side_panel_should_show_error_page_ = should_show_error_page;
   side_panel_result_status_ = status;
-  if (side_panel_page_) {
-    RecordAndShowSidePanelErrorPage();
-  }
 }
 
 void LensOverlaySidePanelCoordinator::SetSidePanelIsOffline(bool is_offline) {
-  // If the side panel is already showing an error page, then this should be a
-  // no-op.
   if (side_panel_result_status_ ==
-          mojom::SidePanelResultStatus::kErrorPageShownStartQueryError ||
+          SidePanelResultStatus::kErrorPageShownStartQueryError ||
       side_panel_result_status_ ==
-          mojom::SidePanelResultStatus::kErrorPageShownProtected) {
+          SidePanelResultStatus::kErrorPageShownProtected) {
     return;
   }
 
   MaybeSetSidePanelShowErrorPage(
-      is_offline, is_offline
-                      ? mojom::SidePanelResultStatus::kErrorPageShownOffline
-                      : mojom::SidePanelResultStatus::kResultShown);
+      is_offline, is_offline ? SidePanelResultStatus::kErrorPageShownOffline
+                             : SidePanelResultStatus::kResultShown);
 }
 
 void LensOverlaySidePanelCoordinator::SetSidePanelIsLoadingResults(
-    bool is_loading) {
-  if (side_panel_page_) {
-    side_panel_page_->SetIsLoadingResults(is_loading);
-  }
-}
+    bool is_loading) {}
 
-void LensOverlaySidePanelCoordinator::SetBackArrowVisible(bool visible) {
-  if (side_panel_page_) {
-    side_panel_page_->SetBackArrowVisible(visible);
-  }
-}
+void LensOverlaySidePanelCoordinator::SetBackArrowVisible(bool visible) {}
 
 void LensOverlaySidePanelCoordinator::SetPageContentUploadProgress(
-    double progress) {
-  if (side_panel_page_) {
-    side_panel_page_->SetPageContentUploadProgress(progress);
-  }
-}
+    double progress) {}
 
 void LensOverlaySidePanelCoordinator::SendClientMessageToAim(
-    const std::vector<uint8_t>& serialized_message) {
-  if (side_panel_page_) {
-    side_panel_page_->SendClientMessageToAim(serialized_message);
-  }
-}
+    const std::vector<uint8_t>& serialized_message) {}
 
-void LensOverlaySidePanelCoordinator::AimHandshakeReceived() {
-  if (side_panel_page_) {
-    side_panel_page_->AimHandshakeReceived();
-  }
-}
+void LensOverlaySidePanelCoordinator::AimHandshakeReceived() {}
 
 void LensOverlaySidePanelCoordinator::AimResultsChanged(bool on_aim) {
   // Close the overlay if the user transitions to the AIM UI.
@@ -753,38 +434,15 @@ void LensOverlaySidePanelCoordinator::AimResultsChanged(bool on_aim) {
     lens_search_controller_->HideOverlay(
         lens::LensOverlayDismissalSource::kContextualTasksSrpToAimTransition);
   }
-  if (side_panel_page_) {
-    side_panel_page_->AimResultsChanged(on_aim);
-  }
 }
 
-void LensOverlaySidePanelCoordinator::SetIsOverlayShowing(bool is_showing) {
-  if (base::FeatureList::IsEnabled(
-          lens::features::kLensSearchReinvocationAffordance) &&
-      side_panel_page_) {
-    side_panel_page_->SetIsOverlayShowing(is_showing);
-  }
-}
+void LensOverlaySidePanelCoordinator::SetIsOverlayShowing(bool is_showing) {}
 
-void LensOverlaySidePanelCoordinator::FocusResultsFrame() {
-  if (side_panel_page_) {
-    side_panel_page_->FocusResultsFrame();
-  }
-}
+void LensOverlaySidePanelCoordinator::FocusResultsFrame() {}
 
-void LensOverlaySidePanelCoordinator::SuppressGhostLoader() {
-  if (side_panel_page_) {
-    side_panel_page_->SuppressGhostLoader();
-  }
-}
+void LensOverlaySidePanelCoordinator::SuppressGhostLoader() {}
 
-void LensOverlaySidePanelCoordinator::FocusSearchbox() {
-  auto* web_contents = GetSidePanelWebContents();
-  if (web_contents && side_panel_page_) {
-    web_contents->Focus();
-    side_panel_page_->FocusSearchbox();
-  }
-}
+void LensOverlaySidePanelCoordinator::FocusSearchbox() {}
 
 LensOverlaySidePanelCoordinator::SidePanelInitializationData::
     SidePanelInitializationData() = default;
@@ -809,13 +467,11 @@ void LensOverlaySidePanelCoordinator::DeregisterEntryAndCleanup() {
       SidePanelEntry::Key(SidePanelEntry::Id::kLensOverlayResults));
 
   // Cleanup internal state.
-  side_panel_receiver_.reset();
-  side_panel_page_.reset();
   initialization_data_.reset();
   pending_side_panel_url_.reset();
   side_panel_should_show_error_page_ = false;
   side_panel_new_tab_url_ = GURL();
-  side_panel_result_status_ = mojom::SidePanelResultStatus::kUnknown;
+  side_panel_result_status_ = SidePanelResultStatus::kUnknown;
 
   state_ = State::kOff;
 }
@@ -870,9 +526,6 @@ void LensOverlaySidePanelCoordinator::DidOpenRequestedURL(
 
 void LensOverlaySidePanelCoordinator::DidStartNavigation(
     content::NavigationHandle* navigation_handle) {
-  // Focus the web contents immediately, so that hotkey presses (i.e. escape)
-  // are handled.
-  GetSidePanelWebContents()->Focus();
   SetSidePanelIsOffline(net::NetworkChangeNotifier::IsOffline());
 
   const GURL& nav_url = navigation_handle->GetURL();
@@ -1128,126 +781,6 @@ void LensOverlaySidePanelCoordinator::OpenURLInBrowser(
       ->OpenURL(params, /*navigation_handle_callback=*/{});
 }
 
-void LensOverlaySidePanelCoordinator::RegisterEntry() {
-  auto* tab_interface = lens_search_controller_->GetTabInterface();
-  auto* registry = SidePanelRegistry::From(tab_interface);
-
-  CHECK(registry);
-
-  // If the entry is already registered, don't register it again.
-  if (!registry->GetEntryForKey(
-          SidePanelEntry::Key(SidePanelEntry::Id::kLensOverlayResults))) {
-    auto entry = std::make_unique<SidePanelEntry>(
-        SidePanelEntry::Key(SidePanelEntry::Id::kLensOverlayResults),
-        base::BindRepeating(
-            &LensOverlaySidePanelCoordinator::CreateLensOverlayResultsView,
-            base::Unretained(this)),
-        base::BindRepeating(
-            &LensOverlaySidePanelCoordinator::GetOpenInNewTabUrl,
-            base::Unretained(this)),
-        GetMoreInfoCallback(),
-        base::BindRepeating(
-            &LensOverlaySidePanelCoordinator::GetPreferredDefaultWidth,
-            base::Unretained(this)));
-    entry->SetProperty(kShouldShowTitleInSidePanelHeaderKey, false);
-    registry->Register(std::move(entry));
-
-    // Observe the side panel entry.
-    auto* registered_entry = registry->GetEntryForKey(
-        SidePanelEntry::Key(SidePanelEntry::Id::kLensOverlayResults));
-    registered_entry->AddObserver(this);
-  }
-}
-
-std::unique_ptr<views::View>
-LensOverlaySidePanelCoordinator::CreateLensOverlayResultsView(
-    SidePanelEntryScope& scope) {
-  // TODO(crbug.com/328295358): Change task manager string ID in view creation
-  // when available.
-  auto view = std::make_unique<LensOverlaySidePanelWebView>(
-      lens_search_controller_->GetTabInterface()
-          ->GetContents()
-          ->GetBrowserContext(),
-      this, scope);
-  view->SetProperty(views::kElementIdentifierKey,
-                    LensOverlayController::kOverlaySidePanelWebViewId);
-  side_panel_web_view_ = view.get();
-  Observe(GetSidePanelWebContents());
-
-  view->SetVisible(true);
-  SidePanelUtil::GetSidePanelContentProxy(view.get())->SetAvailable(true);
-  return view;
-}
-
-GURL LensOverlaySidePanelCoordinator::GetSidePanelNewTabUrl() {
-  return lens::GetSidePanelNewTabUrl(
-      side_panel_new_tab_url_,
-      GetLensOverlayQueryController()->GetVsridForNewTab());
-}
-
-void LensOverlaySidePanelCoordinator::ShowToast(std::string message) {
-  if (side_panel_page_) {
-    side_panel_page_->ShowToast(message);
-  }
-}
-
-GURL LensOverlaySidePanelCoordinator::GetOpenInNewTabUrl() {
-  if (lens::features::IsLensOverlaySidePanelOpenInNewTabEnabled()) {
-    return GetSidePanelNewTabUrl();
-  } else {
-    return GURL();
-  }
-}
-
-int LensOverlaySidePanelCoordinator::GetPreferredDefaultWidth() {
-  return kSidePanelPreferredDefaultWidth;
-}
-
-base::RepeatingCallback<std::unique_ptr<ui::MenuModel>()>
-LensOverlaySidePanelCoordinator::GetMoreInfoCallback() {
-  if (lens::IsLensOverlayContextualSearchboxEnabled(
-          lens_search_controller_->GetProfile())) {
-    return base::BindRepeating(
-        &LensOverlaySidePanelCoordinator::GetMoreInfoMenuModel,
-        base::Unretained(this));
-  }
-  return base::NullCallbackAs<std::unique_ptr<ui::MenuModel>()>();
-}
-
-std::unique_ptr<ui::MenuModel>
-LensOverlaySidePanelCoordinator::GetMoreInfoMenuModel() {
-  auto menu_model = std::make_unique<ui::SimpleMenuModel>(this);
-#if BUILDFLAG(GOOGLE_CHROME_BRANDING)
-  menu_model->AddItemWithIcon(
-      COMMAND_MY_ACTIVITY,
-      l10n_util::GetStringUTF16(IDS_LENS_OVERLAY_MY_ACTIVITY),
-      ui::ImageModel::FromVectorIcon(vector_icons::kGoogleGLogoMonochromeIcon,
-                                     ui::kColorMenuIcon,
-                                     ui::SimpleMenuModel::kDefaultIconSize));
-#else
-  menu_model->AddItem(COMMAND_MY_ACTIVITY,
-                      l10n_util::GetStringUTF16(IDS_LENS_OVERLAY_MY_ACTIVITY));
-#endif
-  menu_model->AddItemWithIcon(
-      COMMAND_LEARN_MORE,
-      l10n_util::GetStringUTF16(IDS_LENS_OVERLAY_LEARN_MORE),
-      ui::ImageModel::FromVectorIcon(::features::IsRoundedIconsEnabled()
-                                         ? vector_icons::kInfoIcon
-                                         : vector_icons::kInfoOutlineOldIcon,
-                                     ui::kColorMenuIcon,
-                                     ui::SimpleMenuModel::kDefaultIconSize));
-
-  if (!lens::features::IsLensSearchSidePanelNewFeedbackEnabled()) {
-    menu_model->AddItemWithIcon(
-        COMMAND_SEND_FEEDBACK,
-        l10n_util::GetStringUTF16(IDS_LENS_SEND_FEEDBACK),
-        ui::ImageModel::FromVectorIcon(::features::IsRoundedIconsEnabled()
-                                           ? vector_icons::kFeedbackIcon
-                                           : vector_icons::kFeedbackOldIcon,
-                                       ui::kColorMenuIcon,
-                                       ui::SimpleMenuModel::kDefaultIconSize));
-  }
-  return menu_model;
-}
+void LensOverlaySidePanelCoordinator::ShowToast(std::string message) {}
 
 }  // namespace lens

@@ -29,7 +29,6 @@
 #include "build/build_config.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_utils.h"
 #include "chrome/browser/lens/core/mojom/geometry.mojom.h"
-#include "chrome/browser/lens/core/mojom/lens_side_panel.mojom.h"
 #include "chrome/browser/lens/core/mojom/overlay_object.mojom.h"
 #include "chrome/browser/lens/core/mojom/text.mojom.h"
 #include "chrome/browser/profiles/profile.h"
@@ -84,6 +83,7 @@
 #include "components/lens/lens_overlay_metrics.h"
 #include "components/lens/lens_overlay_mime_type.h"
 #include "components/lens/lens_overlay_permission_utils.h"
+#include "components/lens/lens_overlay_side_panel_result.h"
 #include "components/omnibox/browser/lens_suggest_inputs_utils.h"
 #include "components/omnibox/common/logger.h"
 #include "components/omnibox/common/omnibox_features.h"
@@ -1649,13 +1649,12 @@ void LensOverlayController::HandleStartQueryResponse(
       !side_panel_coordinator->IsShowingProtectedErrorPage()) {
     side_panel_coordinator->MaybeSetSidePanelShowErrorPage(
         is_error,
-        is_error
-            ? lens::mojom::SidePanelResultStatus::kErrorPageShownStartQueryError
-            : lens::mojom::SidePanelResultStatus::kResultShown);
+        is_error ? lens::SidePanelResultStatus::kErrorPageShownStartQueryError
+                 : lens::SidePanelResultStatus::kResultShown);
   } else if (!is_side_panel_open && is_error) {
     side_panel_coordinator->MaybeSetSidePanelShowErrorPage(
         /*should_show_error_page=*/true,
-        lens::mojom::SidePanelResultStatus::kErrorPageShownStartQueryError);
+        lens::SidePanelResultStatus::kErrorPageShownStartQueryError);
   }
 
   if (!objects.empty()) {

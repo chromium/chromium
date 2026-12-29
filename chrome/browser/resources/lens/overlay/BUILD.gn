@@ -33,9 +33,6 @@ build_webui("build_overlay") {
     "icon_clear.svg",
     "learn_more.svg",
     "lens_overlay.html",
-    "side_panel/generic-error-icon-dark.png",
-    "side_panel/generic-error-icon.png",
-    "side_panel/side_panel.html",
     "sparkles.svg",
   ]
 
@@ -48,7 +45,6 @@ build_webui("build_overlay") {
     "lens_overlay_app.ts",
     "post_selection_renderer.ts",
     "selection_overlay.ts",
-    "side_panel/side_panel_app.ts",
   ]
 
   ts_files = [
@@ -77,13 +73,6 @@ build_webui("build_overlay") {
     "selection_overlay_base_lit.ts",
     "selection_overlay_base_handler.ts",
     "selection_utils.ts",
-    "side_panel/feedback_toast.html.ts",
-    "side_panel/feedback_toast.ts",
-    "side_panel/post_message_communication.ts",
-    "side_panel/side_panel_error_page.html.ts",
-    "side_panel/side_panel_error_page.ts",
-    "side_panel/side_panel_ghost_loader.html.ts",
-    "side_panel/side_panel_ghost_loader.ts",
     "simplified_text_layer.html.ts",
     "simplified_text_layer.ts",
     "text_highlights.ts",
@@ -103,10 +92,6 @@ build_webui("build_overlay") {
     "post_selection_renderer.css",
     "region_selection.css",
     "selection_overlay.css",
-    "side_panel/feedback_toast.css",
-    "side_panel/side_panel_app.css",
-    "side_panel/side_panel_error_page.css",
-    "side_panel/side_panel_ghost_loader.css",
     "simplified_text_layer.css",
   ]
 
@@ -114,8 +99,6 @@ build_webui("build_overlay") {
   ts_deps = [
     "//chrome/browser/resources/lens/shared:build_ts",
     "//third_party/lit/v3_0:build_ts",
-    "//ui/webui/resources/cr_components/color_change_listener:build_ts",
-    "//ui/webui/resources/cr_components/help_bubble:build_ts",
     "//ui/webui/resources/cr_components/searchbox:build_ts",
     "//ui/webui/resources/cr_elements:build_ts",
     "//ui/webui/resources/js:build_ts",
@@ -134,7 +117,6 @@ build_webui("build_overlay") {
   mojo_files = [
     "$root_gen_dir/chrome/browser/lens/core/mojom/geometry.mojom-webui.ts",
     "$root_gen_dir/chrome/browser/lens/core/mojom/lens.mojom-webui.ts",
-    "$root_gen_dir/chrome/browser/lens/core/mojom/lens_side_panel.mojom-webui.ts",
     "$root_gen_dir/chrome/browser/lens/core/mojom/overlay_object.mojom-webui.ts",
     "$root_gen_dir/chrome/browser/lens/core/mojom/page_content_type.mojom-webui.ts",
     "$root_gen_dir/chrome/browser/lens/core/mojom/polygon.mojom-webui.ts",
