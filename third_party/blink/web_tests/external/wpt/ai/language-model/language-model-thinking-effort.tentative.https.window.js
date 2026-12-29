@@ -93,9 +93,9 @@ promise_test(async t => {
   await promise_rejects_dom(
       t, 'NotSupportedError',
       session.prompt('Reply with OK.', {thinkingEffort: 'none'}));
-  assert_throws_dom('NotSupportedError',
-                    () => session.promptStreaming('Reply with OK.',
-                                                  {thinkingEffort: 'none'}));
+  await promise_rejects_dom(t, 'NotSupportedError',
+                            readStream(session.promptStreaming(
+                                'Reply with OK.', {thinkingEffort: 'none'})));
   assert_equals(session.thinkingEffort, 'medium');
 
   const baselineUsage = await session.measureContextUsage(kTestPrompt);
@@ -133,10 +133,11 @@ promise_test(async t => {
           t, 'NotSupportedError',
           session.prompt(kTestPrompt, {thinkingEffort: effort}),
           `prompt() should reject enabling thinkingEffort=${effort}`);
-      assert_throws_dom(
-          'NotSupportedError',
-          () => session.promptStreaming(kTestPrompt, {thinkingEffort: effort}),
-          `promptStreaming() should throw for enabling thinkingEffort=${
+      await promise_rejects_dom(
+          t, 'NotSupportedError',
+          readStream(
+              session.promptStreaming(kTestPrompt, {thinkingEffort: effort})),
+          `promptStreaming() should error for enabling thinkingEffort=${
               effort}`);
     }
 

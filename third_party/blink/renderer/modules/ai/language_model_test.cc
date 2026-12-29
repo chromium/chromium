@@ -62,6 +62,7 @@
 #include "third_party/blink/renderer/core/inspector/protocol/audits.h"
 #include "third_party/blink/renderer/core/page/page.h"
 #include "third_party/blink/renderer/core/streams/readable_stream.h"
+#include "third_party/blink/renderer/modules/ai/ai_metrics.h"
 #include "third_party/blink/renderer/modules/ai/exception_helpers.h"
 #include "third_party/blink/renderer/modules/ai/language_model_tool_call.h"
 #include "third_party/blink/renderer/modules/ai/language_model_tool_success.h"
@@ -419,6 +420,26 @@ class ToolValidationTestingPlatform : public TestingPlatformSupport {
 
 }  // namespace
 
+template <typename IDLType>
+DOMException* GetRejectedDOMException(ScriptState* script_state,
+                                      ScriptPromise<IDLType> promise) {
+  ScriptPromiseTester tester(script_state, promise);
+  tester.WaitUntilSettled();
+  EXPECT_TRUE(tester.IsRejected());
+  auto* dom_exception = V8DOMException::ToWrappable(script_state->GetIsolate(),
+                                                    tester.Value().V8Value());
+  EXPECT_TRUE(dom_exception);
+  return dom_exception;
+}
+
+template <typename IDLType>
+DOMExceptionCode GetRejectedExceptionCode(ScriptState* script_state,
+                                          ScriptPromise<IDLType> promise) {
+  DOMException* dom_exception =
+      GetRejectedDOMException(script_state, std::move(promise));
+  return static_cast<DOMExceptionCode>(dom_exception->code());
+}
+
 class LanguageModelTest : public testing::Test {
  public:
   LanguageModel* CreateLanguageModel(
@@ -538,6 +559,28 @@ class LanguageModelTest : public testing::Test {
     }
   }
 
+  // Expects prompt() and promptStreaming() to report `expected_code` through
+  // the returned promise and stream, without throwing.
+  void ExpectPromptAndStreamingReject(ScriptState* script_state,
+                                      LanguageModel* session,
+                                      LanguageModelPromptOptions* options,
+                                      DOMExceptionCode expected_code) {
+    EXPECT_EQ(GetRejectedExceptionCode(
+                  script_state,
+                  session->prompt(script_state, CreateStringPrompt("hi"),
+                                  options, ASSERT_NO_EXCEPTION)),
+              expected_code);
+    ReadableStream* stream = session->promptStreaming(
+        script_state, CreateStringPrompt("hi"), options, ASSERT_NO_EXCEPTION);
+    ASSERT_TRUE(stream);
+    auto* reader =
+        stream->GetDefaultReaderForTesting(script_state, ASSERT_NO_EXCEPTION);
+    EXPECT_EQ(
+        GetRejectedExceptionCode(
+            script_state, reader->read(script_state, ASSERT_NO_EXCEPTION)),
+        expected_code);
+  }
+
   [[nodiscard]] static base::ScopedClosureRunner BindMockAIManager(
       V8TestingScope& scope,
       MockAIManager& mock_ai_manager) {
@@ -570,26 +613,6 @@ class LanguageModelTest : public testing::Test {
   test::TaskEnvironment task_environment_;
   std::unique_ptr<MockAILanguageModel> mock_remote_;
 };
-
-template <typename IDLType>
-DOMException* GetRejectedDOMException(ScriptState* script_state,
-                                      ScriptPromise<IDLType> promise) {
-  ScriptPromiseTester tester(script_state, promise);
-  tester.WaitUntilSettled();
-  EXPECT_TRUE(tester.IsRejected());
-  auto* dom_exception = V8DOMException::ToWrappable(script_state->GetIsolate(),
-                                                    tester.Value().V8Value());
-  EXPECT_TRUE(dom_exception);
-  return dom_exception;
-}
-
-template <typename IDLType>
-DOMExceptionCode GetRejectedExceptionCode(ScriptState* script_state,
-                                          ScriptPromise<IDLType> promise) {
-  DOMException* dom_exception =
-      GetRejectedDOMException(script_state, std::move(promise));
-  return static_cast<DOMExceptionCode>(dom_exception->code());
-}
 
 TEST_F(LanguageModelTest, EmptyInputSucceeds) {
   V8TestingScope scope;
@@ -1808,8 +1831,12 @@ TEST_F(LanguageModelTest, NonThinkingSessionRejectsEnablingThinking) {
 
   auto* low_options =
       CreatePromptOptions(V8LanguageModelThinkingEffort::Enum::kLow);
-  ExpectPromptAndStreamingThrow(scope.GetScriptState(), session, low_options,
-                                DOMExceptionCode::kNotSupportedError);
+  base::HistogramTester histograms;
+  ExpectPromptAndStreamingReject(scope.GetScriptState(), session, low_options,
+                                 DOMExceptionCode::kNotSupportedError);
+  histograms.ExpectTotalCount(AIMetrics::GetAISessionResponseStatusMetricName(
+                                  AIMetrics::AISessionType::kLanguageModel),
+                              0);
   EXPECT_FALSE(session->has_context());
   EXPECT_EQ(mock_remote_->call_count_, 0);
 
@@ -1872,8 +1899,8 @@ TEST_F(LanguageModelTest, ThinkingSessionRejectsDisablingThinking) {
 
   auto* none_options =
       CreatePromptOptions(V8LanguageModelThinkingEffort::Enum::kNone);
-  ExpectPromptAndStreamingThrow(scope.GetScriptState(), session, none_options,
-                                DOMExceptionCode::kNotSupportedError);
+  ExpectPromptAndStreamingReject(scope.GetScriptState(), session, none_options,
+                                 DOMExceptionCode::kNotSupportedError);
   EXPECT_FALSE(session->has_context());
   EXPECT_EQ(mock_remote_->call_count_, 0);
 
@@ -1944,7 +1971,7 @@ TEST_F(LanguageModelTest, CreateAvailabilityAndClonePreserveThinkingEffort) {
   ASSERT_TRUE(clone);
   EXPECT_EQ(clone->thinkingEffort(),
             V8LanguageModelThinkingEffort::Enum::kHigh);
-  ExpectPromptAndStreamingThrow(
+  ExpectPromptAndStreamingReject(
       script_state, clone,
       CreatePromptOptions(V8LanguageModelThinkingEffort::Enum::kNone),
       DOMExceptionCode::kNotSupportedError);
@@ -2062,7 +2089,7 @@ TEST_F(LanguageModelTest, WarnsOnceWhenThinkingUsesNonBalancedSampling) {
     EXPECT_TRUE(none_tester.IsFulfilled());
     EXPECT_EQ(count_thinking_warnings(), 1u);
 
-    ExpectPromptAndStreamingThrow(
+    ExpectPromptAndStreamingReject(
         script_state, session,
         CreatePromptOptions(V8LanguageModelThinkingEffort::Enum::kLow),
         DOMExceptionCode::kNotSupportedError);

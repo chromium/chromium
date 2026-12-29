@@ -24,6 +24,7 @@
 #include "third_party/blink/renderer/modules/modules_export.h"
 #include "third_party/blink/renderer/platform/heap/collection_support/heap_vector.h"
 #include "third_party/blink/renderer/platform/heap/member.h"
+#include "v8/include/v8-forward.h"
 
 namespace base {
 class SequencedTaskRunner;
@@ -86,6 +87,11 @@ ReadableStream* CreateErrorReadableStream(
     AIMetrics::AISessionType session_type,
     mojom::blink::ModelStreamingResponseStatus status,
     mojom::blink::QuotaErrorInfoPtr quota_error_info);
+
+// Creates a ReadableStream errored with `error`, without response metrics.
+MODULES_EXPORT
+ReadableStream* CreateErrorReadableStream(ScriptState* script_state,
+                                          v8::Local<v8::Value> error);
 
 // Resolves API execution promise directly with the full response on model
 // execution completion.

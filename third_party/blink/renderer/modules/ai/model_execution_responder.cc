@@ -15,16 +15,20 @@
 #include "third_party/blink/public/mojom/ai/ai_common.mojom-blink.h"
 #include "third_party/blink/public/mojom/ai/model_streaming_responder.mojom-blink.h"
 #include "third_party/blink/renderer/bindings/core/v8/script_value.h"
+#include "third_party/blink/renderer/bindings/core/v8/v8_microtasks_scope.h"
 #include "third_party/blink/renderer/bindings/modules/v8/v8_language_model_message_content.h"
 #include "third_party/blink/renderer/bindings/modules/v8/v8_language_model_tool_call.h"
 #include "third_party/blink/renderer/bindings/modules/v8/v8_union_language_model_message_value.h"
 #include "third_party/blink/renderer/core/dom/abort_signal.h"
 #include "third_party/blink/renderer/core/execution_context/execution_context.h"
+#include "third_party/blink/renderer/core/streams/miscellaneous_operations.h"
 #include "third_party/blink/renderer/core/streams/readable_stream.h"
+#include "third_party/blink/renderer/core/streams/readable_stream_default_controller.h"
 #include "third_party/blink/renderer/core/streams/readable_stream_default_controller_with_script_scope.h"
 #include "third_party/blink/renderer/core/streams/underlying_source_base.h"
 #include "third_party/blink/renderer/modules/ai/ai_utils.h"
 #include "third_party/blink/renderer/modules/ai/exception_helpers.h"
+#include "third_party/blink/renderer/platform/bindings/exception_state.h"
 #include "third_party/blink/renderer/platform/bindings/script_state.h"
 #include "third_party/blink/renderer/platform/context_lifecycle_observer.h"
 #include "third_party/blink/renderer/platform/heap/garbage_collected.h"
@@ -625,6 +629,20 @@ ReadableStream* CreateErrorReadableStream(
   ReadableStream* readable_stream = streaming_responder->CreateReadableStream();
   streaming_responder->OnError(status, std::move(quota_error_info));
   return readable_stream;
+}
+
+ReadableStream* CreateErrorReadableStream(ScriptState* script_state,
+                                          v8::Local<v8::Value> error) {
+  V8DoNotRunMicrotasksScope microtasks_scope(script_state);
+  ReadableStream* stream = ReadableStream::Create(
+      script_state, CreateTrivialStartAlgorithm(),
+      CreateTrivialStreamAlgorithm(), CreateTrivialStreamAlgorithm(),
+      /*high_water_mark=*/0, CreateDefaultSizeAlgorithm(), ASSERT_NO_EXCEPTION);
+  MakeGarbageCollected<ReadableStreamDefaultControllerWithScriptScope>(
+      script_state,
+      To<ReadableStreamDefaultController>(stream->GetController()))
+      ->Error(error);
+  return stream;
 }
 
 }  // namespace blink

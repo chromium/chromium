@@ -1740,9 +1740,9 @@ TEST_F(AISessionMetricsTest,
         AISessionFirstChunkResult::kSessionDestroyedOrServiceCrashed, 2);
   }
 
-  // 3. Synchronous ValidateAndProcessPromptInput rejections (non-first system
-  // role, unsupported responseConstraint, and thinkingEffort toggle mismatch)
-  // record kErrorInvalidRequest and consume the first-request slot.
+  // 3. ValidateAndProcessPromptInput failures (non-first system role,
+  // unsupported responseConstraint, and thinkingEffort toggle mismatch) record
+  // kErrorInvalidRequest and consume the first-request slot.
   {
     ScopedAIPromptAPIThinkingModeForTest scoped_thinking(true);
     base::HistogramTester histograms;
@@ -1768,6 +1768,13 @@ TEST_F(AISessionMetricsTest,
           await s3.prompt('hi', { thinkingEffort: 'low' });
         } catch {}
         await s3.prompt('valid second call');
+
+        const s4 = await LanguageModel.create({ thinkingEffort: 'none' });
+        try {
+          await Array.fromAsync(
+              s4.promptStreaming('hi', { thinkingEffort: 'low' }));
+        } catch {}
+        await s4.prompt('valid second call');
         return true;
       })()
     )JS");
@@ -1783,7 +1790,7 @@ TEST_F(AISessionMetricsTest,
 
     histograms.ExpectUniqueSample(
         "AI.Session.LanguageModel.FirstChunkResult.Available",
-        AISessionFirstChunkResult::kErrorInvalidRequest, 3);
+        AISessionFirstChunkResult::kErrorInvalidRequest, 4);
     histograms.ExpectTotalCount(
         "AI.Session.LanguageModel.FirstChunkTime.Available", 0);
   }

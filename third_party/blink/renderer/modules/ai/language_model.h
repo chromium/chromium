@@ -35,6 +35,8 @@
 #include "third_party/blink/renderer/modules/modules_export.h"
 #include "third_party/blink/renderer/platform/bindings/script_wrappable.h"
 #include "third_party/blink/renderer/platform/mojo/heap_mojo_remote.h"
+#include "third_party/blink/renderer/platform/wtf/allocator/allocator.h"
+#include "v8/include/v8-local-handle.h"
 
 namespace blink {
 
@@ -186,13 +188,19 @@ class MODULES_EXPORT LanguageModel final : public EventTarget,
                      AIFirstChunkRecorder* first_chunk_recorder = nullptr);
 
   struct ValidatedPromptInput {
+    STACK_ALLOCATED();
+
+   public:
     on_device_model::mojom::blink::ResponseConstraintPtr constraint;
     std::unique_ptr<AIFirstChunkRecorder> first_chunk_recorder;
+    // If set, reported through the returned promise or stream, not thrown.
+    v8::Local<v8::Value> error;
   };
 
   // Validates and processes prompt input and returns the processed constraint
-  // together with the claimed first-chunk recorder (if any). Records the
-  // matching failure bucket and returns std::nullopt on validation failure.
+  // together with the claimed first-chunk recorder (if any). On validation
+  // failure, records the matching failure bucket and either throws and returns
+  // std::nullopt, or returns an `error`.
   std::optional<ValidatedPromptInput> ValidateAndProcessPromptInput(
       ScriptState* script_state,
       const V8LanguageModelPrompt* input,

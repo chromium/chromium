@@ -26,6 +26,7 @@
 #include "third_party/blink/public/mojom/use_counter/metrics/web_feature.mojom-blink.h"
 #include "third_party/blink/renderer/bindings/core/v8/script_promise_resolver.h"
 #include "third_party/blink/renderer/bindings/core/v8/script_value.h"
+#include "third_party/blink/renderer/bindings/core/v8/v8_throw_dom_exception.h"
 #include "third_party/blink/renderer/bindings/modules/v8/v8_language_model_create_options.h"
 #include "third_party/blink/renderer/bindings/modules/v8/v8_language_model_message.h"
 #include "third_party/blink/renderer/bindings/modules/v8/v8_language_model_message_content.h"
@@ -817,8 +818,12 @@ ScriptPromise<V8LanguageModelPromptResult> LanguageModel::prompt(
   if (!validated_input.has_value()) {
     return EmptyPromise();
   }
-  auto [processed_constraint, first_chunk_recorder] =
+  auto [processed_constraint, first_chunk_recorder, error] =
       std::move(*validated_input);
+  if (!error.IsEmpty()) {
+    return ScriptPromise<V8LanguageModelPromptResult>::Reject(script_state,
+                                                              error);
+  }
 
   auto* resolver =
       MakeGarbageCollected<ScriptPromiseResolver<V8LanguageModelPromptResult>>(
@@ -894,8 +899,11 @@ ReadableStream* LanguageModel::promptStreaming(
   if (!validated_input.has_value()) {
     return nullptr;
   }
-  auto [processed_constraint, first_chunk_recorder] =
+  auto [processed_constraint, first_chunk_recorder, error] =
       std::move(*validated_input);
+  if (!error.IsEmpty()) {
+    return CreateErrorReadableStream(script_state, error);
+  }
 
   std::optional<mojom::blink::AILanguageModelThinkingEffort> thinking_effort;
   if (options->hasThinkingEffort()) {
@@ -1108,16 +1116,22 @@ LanguageModel::ValidateAndProcessPromptInput(
         first_chunk_recorder->RecordFailure(
             AISessionFirstChunkResult::kErrorInvalidRequest);
       }
-      exception_state.ThrowDOMException(
-          DOMExceptionCode::kNotSupportedError,
+      v8::Local<v8::Value> error = V8ThrowDOMException::CreateOrEmpty(
+          script_state->GetIsolate(), DOMExceptionCode::kNotSupportedError,
           is_session_thinking_enabled
               ? "Cannot disable \"thinkingEffort\" on a session created with "
                 "thinking enabled."
               : "Cannot enable \"thinkingEffort\" on a session created with "
                 "thinking disabled.");
-      return std::nullopt;
+      // The error is empty if script execution is being terminated.
+      if (error.IsEmpty()) {
+        return std::nullopt;
+      }
+      return ValidatedPromptInput{.error = error};
     }
   }
+  // TODO(crbug.com/598726691): Per spec, report these errors through the
+  // promise or stream too.
   if (!ValidateInput(input, exception_state, first_chunk_recorder.get())) {
     return std::nullopt;
   }
