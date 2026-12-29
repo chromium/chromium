@@ -15,6 +15,7 @@ class GURL;
 
 namespace web {
 
+class BrowserState;
 class WebUIIOSController;
 
 // Interface for an object that controls which URLs are considered WebUIIOS
@@ -38,6 +39,16 @@ class WebUIIOSControllerFactory {
   virtual std::unique_ptr<WebUIIOSController> CreateWebUIIOSControllerForURL(
       WebUIIOS* web_ui,
       const GURL& url) const = 0;
+
+  // Registers the URLDataSourceIOS for `url` on `browser_state` without
+  // instantiating a live WebUIIOSController, message handlers, or Mojo
+  // bindings. Returns true if the data source was registered.
+  // Controllers that register Mojo interfaces on
+  // `WebState::GetInterfaceBinderForMainFrame()` must register their data
+  // source here so they are constructed post-commit once the main-frame Mojo
+  // capability is active.
+  virtual bool RegisterDataSourceForURL(BrowserState* browser_state,
+                                        const GURL& url) const;
 };
 
 }  // namespace web

@@ -570,10 +570,7 @@ URLDataManagerIOSBackend::URLDataManagerIOSBackend() : next_request_id_(0) {
 }
 
 URLDataManagerIOSBackend::~URLDataManagerIOSBackend() {
-  for (DataSourceMap::iterator i = data_sources_.begin();
-       i != data_sources_.end(); ++i) {
-    i->second->backend_ = nullptr;
-  }
+  weak_ptr_factory_.InvalidateWeakPtrs();
   data_sources_.clear();
 }
 
@@ -589,14 +586,12 @@ URLDataManagerIOSBackend::CreateProtocolHandler(BrowserState* browser_state) {
 void URLDataManagerIOSBackend::AddDataSource(URLDataSourceIOSImpl* source) {
   DCHECK_CURRENTLY_ON(WebThread::IO);
   DataSourceMap::iterator i = data_sources_.find(source->source_name());
-  if (i != data_sources_.end()) {
-    if (!source->source()->ShouldReplaceExistingSource()) {
-      return;
-    }
-    i->second->backend_ = nullptr;
+  if (i != data_sources_.end() &&
+      !source->source()->ShouldReplaceExistingSource()) {
+    return;
   }
   data_sources_[source->source_name()] = source;
-  source->backend_ = this;
+  source->backend_ = weak_ptr_factory_.GetWeakPtr();
 }
 
 bool URLDataManagerIOSBackend::HasPendingJob(URLRequestChromeJob* job) const {

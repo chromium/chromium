@@ -8,8 +8,8 @@
 #include <memory>
 #include <string_view>
 
-#import "base/memory/raw_ptr.h"
 #include "base/memory/ref_counted.h"
+#include "base/memory/weak_ptr.h"
 #include "base/task/sequenced_task_runner_helpers.h"
 #include "ios/web/webui/url_data_manager_ios.h"
 #include "ui/base/template_expressions.h"
@@ -92,14 +92,11 @@ class URLDataSourceIOSImpl
   // specific resources like "favicon/34" getting sent to this source.
   const std::string source_name_;
 
-  // This field is set and maintained by URLDataManagerIOSBackend. It is set
-  // when the DataSource is added, and unset if the DataSource is removed. A
-  // DataSource can be removed in two ways: the URLDataManagerIOSBackend is
-  // deleted, or another DataSource is registered with the same name. backend_
-  // should only be accessed on the IO thread. This reference can't be via a
-  // scoped_refptr else there would be a cycle between the backend and data
-  // source.
-  raw_ptr<URLDataManagerIOSBackend> backend_;
+  // Set by `URLDataManagerIOSBackend` when this data source is added. Held as
+  // a `WeakPtr` rather than cleared on replacement so in-flight requests
+  // initiated against a replaced data source still complete while teardown
+  // safely invalidates the pointer. Must only be dereferenced on the IO thread.
+  base::WeakPtr<URLDataManagerIOSBackend> backend_;
 
   std::unique_ptr<URLDataSourceIOS> source_;
 };

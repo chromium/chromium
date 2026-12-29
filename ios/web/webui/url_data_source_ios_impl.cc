@@ -17,7 +17,7 @@ namespace web {
 
 URLDataSourceIOSImpl::URLDataSourceIOSImpl(std::string_view source_name,
                                            URLDataSourceIOS* source)
-    : source_name_(source_name), backend_(nullptr), source_(source) {}
+    : source_name_(source_name), source_(source) {}
 
 URLDataSourceIOSImpl::~URLDataSourceIOSImpl() {}
 

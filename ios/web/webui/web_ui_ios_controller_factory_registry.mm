@@ -37,6 +37,12 @@ void WebUIIOSControllerFactory::DeregisterFactory(
   }
 }
 
+bool WebUIIOSControllerFactory::RegisterDataSourceForURL(
+    BrowserState* browser_state,
+    const GURL& url) const {
+  return false;
+}
+
 WebUIIOSControllerFactoryRegistry*
 WebUIIOSControllerFactoryRegistry::GetInstance() {
   static base::NoDestructor<WebUIIOSControllerFactoryRegistry> instance;
@@ -66,6 +72,17 @@ WebUIIOSControllerFactoryRegistry::CreateWebUIIOSControllerForURL(
     }
   }
   return nullptr;
+}
+
+bool WebUIIOSControllerFactoryRegistry::RegisterDataSourceForURL(
+    BrowserState* browser_state,
+    const GURL& url) const {
+  for (WebUIIOSControllerFactory* factory : GetGlobalFactories()) {
+    if (factory->RegisterDataSourceForURL(browser_state, url)) {
+      return true;
+    }
+  }
+  return false;
 }
 
 WebUIIOSControllerFactoryRegistry::WebUIIOSControllerFactoryRegistry() {}

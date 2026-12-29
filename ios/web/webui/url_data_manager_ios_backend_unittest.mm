@@ -241,4 +241,56 @@ TEST_F(URLDataManagerIOSBackendTest, BrowserStateDestroyedWhileServingRequest) {
   request.reset();
 }
 
+// Tests that replacing a data source while a request is in flight against the
+// previous source does not drop the in-flight response.
+TEST_F(URLDataManagerIOSBackendTest,
+       InFlightRequestCompletesAfterDataSourceReplaced) {
+  class DeferredDataSource : public URLDataSourceIOS {
+   public:
+    explicit DeferredDataSource(GotDataCallback* captured_callback)
+        : captured_callback_(captured_callback) {}
+
+    // URLDataSourceIOS:
+    std::string GetSource() const override { return kTestSourceName; }
+    void StartDataRequest(std::string_view path,
+                          GotDataCallback callback) override {
+      *captured_callback_ = std::move(callback);
+    }
+    std::string GetMimeType(std::string_view path) const override {
+      return "text/plain";
+    }
+
+   private:
+    raw_ptr<GotDataCallback> captured_callback_;
+  };
+
+  URLDataSourceIOS::GotDataCallback pending_callback;
+  FakeBrowserState browser_state;
+  URLDataSourceIOS::Add(&browser_state,
+                        new DeferredDataSource(&pending_callback));
+
+  net::TestDelegate delegate;
+  std::unique_ptr<net::URLRequest> request =
+      CreateRequest(browser_state.GetRequestContext(), &delegate);
+  request->Start();
+  RunPendingTasks();
+  ASSERT_TRUE(pending_callback);
+  EXPECT_FALSE(delegate.response_completed());
+
+  // Replace the data source with a new instance for the same host while the
+  // request on the first instance is still in flight.
+  AddDataSource(&browser_state, /*reply=*/true);
+  RunPendingTasks();
+
+  // Completing the original data source's callback must still deliver the
+  // response rather than hanging `ERR_IO_PENDING`.
+  constexpr char kInFlightData[] = "in-flight response";
+  std::move(pending_callback)
+      .Run(base::MakeRefCounted<base::RefCountedString>(
+          std::string(kInFlightData)));
+  delegate.RunUntilComplete();
+  EXPECT_EQ(net::OK, delegate.request_status());
+  EXPECT_EQ(kInFlightData, delegate.data_received());
+}
+
 }  // namespace web

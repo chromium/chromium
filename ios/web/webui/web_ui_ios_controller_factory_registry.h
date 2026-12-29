@@ -30,6 +30,8 @@ class WebUIIOSControllerFactoryRegistry : public WebUIIOSControllerFactory {
   std::unique_ptr<WebUIIOSController> CreateWebUIIOSControllerForURL(
       WebUIIOS* web_ui,
       const GURL& url) const override;
+  bool RegisterDataSourceForURL(BrowserState* browser_state,
+                                const GURL& url) const override;
 
  private:
   friend class base::NoDestructor<WebUIIOSControllerFactoryRegistry>;
