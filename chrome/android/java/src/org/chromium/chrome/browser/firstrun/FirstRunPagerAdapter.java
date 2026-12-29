@@ -6,6 +6,8 @@ package org.chromium.chrome.browser.firstrun;
 
 import static org.chromium.build.NullUtil.assertNonNull;
 
+import android.util.SparseArray;
+
 import androidx.fragment.app.Fragment;
 import androidx.fragment.app.FragmentActivity;
 import androidx.viewpager2.adapter.FragmentStateAdapter;
@@ -13,7 +15,7 @@ import androidx.viewpager2.adapter.FragmentStateAdapter;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 
-import java.util.ArrayList;
+import java.lang.ref.WeakReference;
 import java.util.List;
 
 /** Adapter used to provide First Run pages to the FirstRunActivity ViewPager. */
@@ -21,7 +23,9 @@ import java.util.List;
 class FirstRunPagerAdapter extends FragmentStateAdapter {
     private final List<FirstRunPage> mPages;
 
-    private final List<FirstRunFragment> mFragments = new ArrayList<>();
+    // FirstRunActivity resets ViewPager2 to OFFSCREEN_PAGE_LIMIT_DEFAULT once native loads, so
+    // hold weak references to avoid retaining recycled fragments.
+    private final SparseArray<WeakReference<Fragment>> mFragments = new SparseArray<>();
 
     public FirstRunPagerAdapter(FragmentActivity activity, List<FirstRunPage> pages) {
         super(activity);
@@ -31,26 +35,22 @@ class FirstRunPagerAdapter extends FragmentStateAdapter {
     }
 
     /**
-     * Returns the FirstRunFragment at the passed-in position. Returns null if the fragment has not
-     * yet been instantiated by RecyclerView.
+     * Returns the FirstRunFragment at the passed-in position, or null if the fragment is not
+     * currently added (e.g. not yet instantiated or already recycled).
      */
     public @Nullable FirstRunFragment getFirstRunFragment(int position) {
-        return (position < mFragments.size()) ? mFragments.get(position) : null;
+        WeakReference<Fragment> ref = mFragments.get(position);
+        Fragment fragment = ref != null ? ref.get() : null;
+        // Check isAdded() because a removed fragment may not be GC'd yet, and a newly created one
+        // may not have been added yet.
+        return (fragment != null && fragment.isAdded()) ? (FirstRunFragment) fragment : null;
     }
 
     @Override
     public Fragment createFragment(int position) {
         assert position >= 0 && position < mPages.size();
         Fragment fragment = assertNonNull(mPages.get(position).instantiateFragment());
-
-        for (int i = mFragments.size(); i <= position; i++) {
-            mFragments.add(null);
-        }
-
-        // Caching fragment is OK because FirstRunActivity retains all of the fragments via
-        // ViewPager2#setOffscreenPageLimit(). See crbug.com/41329641 for details.
-        mFragments.set(position, (FirstRunFragment) fragment);
-
+        mFragments.put(position, new WeakReference<>(fragment));
         return fragment;
     }
 

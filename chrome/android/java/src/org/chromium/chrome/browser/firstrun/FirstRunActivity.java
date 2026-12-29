@@ -341,6 +341,8 @@ public class FirstRunActivity extends FirstRunActivityBase
         assumeNonNull(mFreProperties);
         mFirstRunFlowSequencer.updateFirstRunProperties(mFreProperties);
 
+        int initialPageCount = mPages.size();
+
         BooleanSupplier showSearchEnginePromo =
                 () -> mFreProperties.getBoolean(SHOW_SEARCH_ENGINE_PAGE);
 
@@ -414,7 +416,10 @@ public class FirstRunActivity extends FirstRunActivityBase
         }
 
         if (mPagerAdapter != null) {
-            mPagerAdapter.notifyDataSetChanged();
+            // Notify only for the appended pages so RecyclerView does not mark the welcome page's
+            // ViewHolder invalid and recycle its fragment if the pager advances before layout.
+            mPagerAdapter.notifyItemRangeInserted(
+                    initialPageCount, mPages.size() - initialPageCount);
         }
         mPostNativeAndPolicyPagesCreated = true;
 
