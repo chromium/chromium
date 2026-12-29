@@ -61,10 +61,6 @@ void OnFrameMessagedExtensionServiceWorker(
   }
 }
 
-// static
-const char ExtensionMessagingPriorityVoter::kPriorityReason[] =
-    "Priority inherited from messaging frame(s).";
-
 ExtensionMessagingPriorityVoter::ExtensionMessagingPriorityVoter() = default;
 ExtensionMessagingPriorityVoter::~ExtensionMessagingPriorityVoter() = default;
 

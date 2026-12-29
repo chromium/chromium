@@ -41,7 +41,8 @@ class ExtensionMessagingPriorityVoter
       public FrameNodeObserver,
       public WorkerNodeObserver {
  public:
-  static const char kPriorityReason[];
+  static constexpr char kPriorityReason[] =
+      "Priority inherited from messaging frame(s).";
 
   ExtensionMessagingPriorityVoter();
   ~ExtensionMessagingPriorityVoter() override;

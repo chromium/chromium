@@ -178,6 +178,8 @@ class ExtensionMessagingPriorityVoterBrowserTest
   extensions::TestExtensionDir test_dir_;
 };
 
+// The worker is boosted only while a tab that messaged it is visible. Hiding
+// the tab drops the boost right away, without waiting for the lease to expire.
 IN_PROC_BROWSER_TEST_F(ExtensionMessagingPriorityVoterBrowserTest,
                        FollowsMessagingTabVisibility) {
   const extensions::Extension* extension = LoadMessagingExtension();
@@ -222,6 +224,8 @@ IN_PROC_BROWSER_TEST_F(ExtensionMessagingPriorityVoterBrowserTest,
       WaitForWorkerPriority(extension->id(), Priority::kBestEffort));
 }
 
+// When a visible tab messages a stopped worker, the new worker has the tab's
+// priority from the moment its node is added to the graph.
 IN_PROC_BROWSER_TEST_F(ExtensionMessagingPriorityVoterBrowserTest,
                        ColdStartBoostsOnWorkerCreation) {
   const extensions::Extension* extension = LoadMessagingExtension();
@@ -235,11 +239,15 @@ IN_PROC_BROWSER_TEST_F(ExtensionMessagingPriorityVoterBrowserTest,
   ASSERT_NO_FATAL_FAILURE(
       WaitForFramePriority(tab_messaging_worker_rfh, Priority::kUserBlocking));
 
+  // Stop the worker so that connecting to it triggers a cold start.
   extensions::browsertest_util::StopServiceWorkerForExtensionGlobalScope(
       profile(), extension->id());
   ASSERT_TRUE(base::test::RunUntil(
       [&] { return !FindWorkerNodeFor(extension->id()); }));
 
+  // Record the priority at creation. `MessageService` notifies the voter again
+  // once the worker has started, so the final priority alone would not catch a
+  // late boost.
   WorkerAddedObserver observer(extension->id());
   ExtensionTestMessageListener connected("worker_connected");
   ASSERT_TRUE(content::ExecJs(tab_messaging_worker_rfh,
