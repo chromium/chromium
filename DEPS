@@ -3256,7 +3256,7 @@ deps = {
       ],
   },
 
-  'src/third_party/vulkan-deps': '{chromium_git}/vulkan-deps@3bd2f1ece14ffe1ba240c4a12893ba42c6bee0bf',
+  'src/third_party/vulkan-deps': '{chromium_git}/vulkan-deps@7d3b6fe30a94c4aa3a94825d2bd2c49e97bbde99',
   'src/third_party/glslang/src': '{chromium_git}/external/github.com/KhronosGroup/glslang@92c05fc8eec9fdbe7f927cf4498116c88e26c368',
   'src/third_party/spirv-headers/src': '{chromium_git}/external/github.com/KhronosGroup/SPIRV-Headers@ce4f29cd5a7b810166292fcf2bb0f7fb9918c60e',
   'src/third_party/spirv-tools/src': '{chromium_git}/external/github.com/KhronosGroup/SPIRV-Tools@4276f839c27e956aa71fe0e509b149070c3bfcfa',
@@ -3264,7 +3264,7 @@ deps = {
   'src/third_party/vulkan-loader/src': '{chromium_git}/external/github.com/KhronosGroup/Vulkan-Loader@b56f13ff99988510f25a1a902ad24b78baee49cf',
   'src/third_party/vulkan-tools/src': '{chromium_git}/external/github.com/KhronosGroup/Vulkan-Tools@4eb1dfe850835bfef494592cea78b4c2da700ef9',
   'src/third_party/vulkan-utility-libraries/src': '{chromium_git}/external/github.com/KhronosGroup/Vulkan-Utility-Libraries@eae39c3f058eca50fcb69cc7aa53e59c547d82e5',
-  'src/third_party/vulkan-validation-layers/src': '{chromium_git}/external/github.com/KhronosGroup/Vulkan-ValidationLayers@23bc9b428c6a23db3758668eee043917f0bb15b0',
+  'src/third_party/vulkan-validation-layers/src': '{chromium_git}/external/github.com/KhronosGroup/Vulkan-ValidationLayers@c34697386027f6882080c9b0dba061d9509abf55',
 
   'src/third_party/vulkan_memory_allocator':
     Var('chromium_git') + '/external/github.com/GPUOpen-LibrariesAndSDKs/VulkanMemoryAllocator.git' + '@' + '82a9d47e4f9d91f0e32d2b6acd9714fcee1933a0',
