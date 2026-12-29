@@ -119,9 +119,9 @@ public class IdentityServicesProvider {
     @NativeMethods
     public interface Natives {
         @JniType("signin::IdentityManager*")
-        IdentityManager getIdentityManager(@JniType("Profile*") Profile profile);
+        @Nullable IdentityManager getIdentityManager(@JniType("Profile*") Profile profile);
 
-        SigninManager getSigninManager(@JniType("Profile*") Profile profile);
+        @Nullable SigninManager getSigninManager(@JniType("Profile*") Profile profile);
 
         @JniType("signin::AccountPreviewDataService*")
         @Nullable AccountPreviewDataService getAccountPreviewDataService(

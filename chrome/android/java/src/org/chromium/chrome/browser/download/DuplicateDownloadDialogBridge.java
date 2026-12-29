@@ -14,6 +14,7 @@ import org.jni_zero.JniTypeToken;
 import org.jni_zero.NativeMethods;
 
 import org.chromium.build.annotations.NullMarked;
+import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.profiles.OtrProfileId;
 import org.chromium.ui.base.WindowAndroid;
 import org.chromium.ui.modaldialog.ModalDialogManagerHolder;
@@ -64,7 +65,7 @@ public class DuplicateDownloadDialogBridge {
             @JniType("std::string") String pageUrl,
             long totalBytes,
             boolean duplicateExists,
-            OtrProfileId otrProfileId,
+            @Nullable OtrProfileId otrProfileId,
             long callbackId) {
         Activity activity = windowAndroid.getActivity().get();
         if (!(activity instanceof ModalDialogManagerHolder modalDialogManagerHolder)) {

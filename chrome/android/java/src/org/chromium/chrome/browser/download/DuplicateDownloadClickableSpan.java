@@ -24,7 +24,7 @@ import java.io.File;
 @NullMarked
 public class DuplicateDownloadClickableSpan extends ClickableSpan {
     private final @Nullable Runnable mRunnable;
-    private final OtrProfileId mOtrProfileId;
+    private final @Nullable OtrProfileId mOtrProfileId;
     private final String mFilePath;
     private final @DownloadOpenSource int mSource;
 
@@ -39,7 +39,7 @@ public class DuplicateDownloadClickableSpan extends ClickableSpan {
     public DuplicateDownloadClickableSpan(
             String filePath,
             Runnable runnable,
-            OtrProfileId otrProfileId,
+            @Nullable OtrProfileId otrProfileId,
             @DownloadOpenSource int source) {
         mRunnable = runnable;
         mOtrProfileId = otrProfileId;

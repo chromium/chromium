@@ -73,14 +73,14 @@ public class AndroidPaymentAppsFragment extends ChromeBaseSettingsFragment
 
         ServiceWorkerPaymentAppBridge.getServiceWorkerPaymentAppsInfo(
                 getProfile(),
-                (Map<String, Pair<String, Bitmap>> appsInfo) ->
+                (Map<String, Pair<String, @Nullable Bitmap>> appsInfo) ->
                         addPaymentAppsPreference(
                                 AndroidPaymentAppFactory.getAndroidPaymentAppsInfo(), appsInfo));
     }
 
     private void addPaymentAppsPreference(
             Map<String, Pair<String, Drawable>> androidAppsInfo,
-            Map<String, Pair<String, Bitmap>> serviceWorkerAppsInfo) {
+            Map<String, Pair<String, @Nullable Bitmap>> serviceWorkerAppsInfo) {
         if (androidAppsInfo.isEmpty() && serviceWorkerAppsInfo.isEmpty()) return;
 
         for (Map.Entry<String, Pair<String, Drawable>> app : androidAppsInfo.entrySet()) {
@@ -89,14 +89,16 @@ public class AndroidPaymentAppsFragment extends ChromeBaseSettingsFragment
             pref.setIcon(app.getValue().second);
             getPreferenceScreen().addPreference(pref);
         }
-        for (Map.Entry<String, Pair<String, Bitmap>> app : serviceWorkerAppsInfo.entrySet()) {
+        for (Map.Entry<String, Pair<String, @Nullable Bitmap>> app :
+                serviceWorkerAppsInfo.entrySet()) {
             AndroidPaymentAppPreference pref = new AndroidPaymentAppPreference(getStyledContext());
             pref.setTitle(app.getValue().first);
             pref.setSummary(app.getKey());
+            Bitmap icon = app.getValue().second;
             pref.setIcon(
-                    app.getValue().second == null
+                    icon == null
                             ? new ColorDrawable(Color.TRANSPARENT)
-                            : new BitmapDrawable(getResources(), app.getValue().second));
+                            : new BitmapDrawable(getResources(), icon));
             getPreferenceScreen().addPreference(pref);
         }
 

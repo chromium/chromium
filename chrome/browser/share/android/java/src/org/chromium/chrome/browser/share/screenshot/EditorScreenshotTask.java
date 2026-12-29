@@ -84,7 +84,7 @@ public final class EditorScreenshotTask implements EditorScreenshotSource {
     // This will be called on the UI thread in response to
     // EditorScreenshotTaskJni.get().grabWindowSnapshotAsync.
     @CalledByNative
-    private void onBytesReceived(byte[] pngBytes) {
+    private void onBytesReceived(byte @Nullable [] pngBytes) {
         Bitmap bitmap = null;
         if (pngBytes != null) bitmap = BitmapFactory.decodeByteArray(pngBytes, 0, pngBytes.length);
         onBitmapReceived(bitmap);

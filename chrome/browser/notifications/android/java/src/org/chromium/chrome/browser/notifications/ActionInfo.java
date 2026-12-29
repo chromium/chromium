@@ -10,16 +10,17 @@ import org.jni_zero.CalledByNative;
 import org.jni_zero.JniType;
 
 import org.chromium.build.annotations.NullMarked;
+import org.chromium.build.annotations.Nullable;
 
 /** Helper class for passing notification action information over the JNI. */
 @NullMarked
 class ActionInfo {
     public final String title;
-    public final Bitmap icon;
+    public final @Nullable Bitmap icon;
     public final int type;
     public final String placeholder;
 
-    private ActionInfo(String title, Bitmap icon, int type, String placeholder) {
+    private ActionInfo(String title, @Nullable Bitmap icon, int type, String placeholder) {
         this.title = title;
         this.icon = icon;
         this.type = type;
@@ -29,7 +30,7 @@ class ActionInfo {
     @CalledByNative
     private static ActionInfo createActionInfo(
             @JniType("std::u16string") String title,
-            Bitmap icon,
+            @Nullable Bitmap icon,
             int type,
             @JniType("std::u16string") String placeholder) {
         return new ActionInfo(title, icon, type, placeholder);

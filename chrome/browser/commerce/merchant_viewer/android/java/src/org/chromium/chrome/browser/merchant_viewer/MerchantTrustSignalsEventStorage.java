@@ -56,7 +56,7 @@ public class MerchantTrustSignalsEventStorage implements Destroyable {
      * @param key The key used to identify a event.
      * @param callback A callback with loaded result.
      */
-    public void load(String key, Callback<MerchantTrustSignalsEvent> callback) {
+    public void load(String key, Callback<@Nullable MerchantTrustSignalsEvent> callback) {
         if (!nativeExists()) return;
         MerchantTrustSignalsEventStorageJni.get().load(mNativeMerchantSignalDB, key, callback);
     }
@@ -124,7 +124,7 @@ public class MerchantTrustSignalsEventStorage implements Destroyable {
         void load(
                 long nativeMerchantSignalDB,
                 @JniType("std::string") String key,
-                Callback<MerchantTrustSignalsEvent> callback);
+                Callback<@Nullable MerchantTrustSignalsEvent> callback);
 
         void loadWithPrefix(
                 long nativeMerchantSignalDB,

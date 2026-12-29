@@ -55,7 +55,7 @@ public class DuplicateDownloadDialog {
             String pageUrl,
             long totalBytes,
             boolean duplicateExists,
-            OtrProfileId otrProfileId,
+            @Nullable OtrProfileId otrProfileId,
             Callback<Boolean> callback) {
         var resources = context.getResources();
         mModalDialogManager = modalDialogManager;
@@ -154,7 +154,7 @@ public class DuplicateDownloadDialog {
             String pageUrl,
             long totalBytes,
             boolean duplicateExists,
-            OtrProfileId otrProfileId) {
+            @Nullable OtrProfileId otrProfileId) {
         if (pageUrl.isEmpty()) {
             DuplicateDownloadClickableSpan span =
                     new DuplicateDownloadClickableSpan(

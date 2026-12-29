@@ -68,9 +68,9 @@ public class NtpThemeCollectionBridge {
         NtpThemeCollectionBridgeJni.get()
                 .getBackgroundCollections(
                         assumeNonNull(mNativeNtpThemeCollectionBridge),
-                        new Callback<Object[]>() {
+                        new Callback<Object @Nullable []>() {
                             @Override
-                            public void onResult(Object[] collections) {
+                            public void onResult(Object @Nullable [] collections) {
                                 if (collections == null) {
                                     callback.onResult(null);
                                     return;
@@ -104,9 +104,9 @@ public class NtpThemeCollectionBridge {
                 .getBackgroundImages(
                         assumeNonNull(mNativeNtpThemeCollectionBridge),
                         collectionId,
-                        new Callback<Object[]>() {
+                        new Callback<Object @Nullable []>() {
                             @Override
-                            public void onResult(Object[] images) {
+                            public void onResult(Object @Nullable [] images) {
                                 if (images == null) {
                                     callback.onResult(null);
                                     return;
@@ -254,12 +254,13 @@ public class NtpThemeCollectionBridge {
                 Profile profile, NtpThemeCollectionBridge caller);
 
         void getBackgroundCollections(
-                JniPtr<NativeNtpThemeCollectionBridge> self, Callback<Object[]> callback);
+                JniPtr<NativeNtpThemeCollectionBridge> self,
+                Callback<Object @Nullable []> callback);
 
         void getBackgroundImages(
                 JniPtr<NativeNtpThemeCollectionBridge> self,
                 @JniType("std::string") String collectionId,
-                Callback<Object[]> callback);
+                Callback<Object @Nullable []> callback);
 
         void setThemeCollectionImage(
                 JniPtr<NativeNtpThemeCollectionBridge> self,

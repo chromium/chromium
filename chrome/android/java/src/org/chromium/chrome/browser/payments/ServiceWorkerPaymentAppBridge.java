@@ -45,7 +45,8 @@ public class ServiceWorkerPaymentAppBridge {
          *
          * @param appsInfo Contains all installed SW payment apps' information.
          */
-        void onGetServiceWorkerPaymentAppsInfo(Map<String, Pair<String, Bitmap>> appsInfo);
+        void onGetServiceWorkerPaymentAppsInfo(
+                Map<String, Pair<String, @Nullable Bitmap>> appsInfo);
     }
 
     /* package */ ServiceWorkerPaymentAppBridge() {}
@@ -135,13 +136,13 @@ public class ServiceWorkerPaymentAppBridge {
     }
 
     @CalledByNative
-    private static Map<String, Pair<String, Bitmap>> createPaymentAppsInfo() {
+    private static Map<String, Pair<String, @Nullable Bitmap>> createPaymentAppsInfo() {
         return new HashMap<>();
     }
 
     @CalledByNative
     private static void addPaymentAppInfo(
-            Map<String, Pair<String, Bitmap>> appsInfo,
+            Map<String, Pair<String, @Nullable Bitmap>> appsInfo,
             @JniType("std::string") String scope,
             @JniType("std::string") String name,
             @Nullable Bitmap icon) {
@@ -151,7 +152,7 @@ public class ServiceWorkerPaymentAppBridge {
     @CalledByNative
     private static void onGetServiceWorkerPaymentAppsInfo(
             GetServiceWorkerPaymentAppsInfoCallback callback,
-            Map<String, Pair<String, Bitmap>> appsInfo) {
+            Map<String, Pair<String, @Nullable Bitmap>> appsInfo) {
         ThreadUtils.assertOnUiThread();
 
         callback.onGetServiceWorkerPaymentAppsInfo(appsInfo);

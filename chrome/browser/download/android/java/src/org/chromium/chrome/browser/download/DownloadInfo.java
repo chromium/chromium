@@ -598,7 +598,7 @@ public final class DownloadInfo {
             @JniType("std::string") String mimeType,
             long bytesReceived,
             long bytesTotalSize,
-            OtrProfileId otrProfileId,
+            @Nullable OtrProfileId otrProfileId,
             int state,
             int percentCompleted,
             boolean isPaused,
