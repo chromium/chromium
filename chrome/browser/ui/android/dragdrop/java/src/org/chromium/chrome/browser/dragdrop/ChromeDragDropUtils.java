@@ -4,26 +4,33 @@
 
 package org.chromium.chrome.browser.dragdrop;
 
-import static org.chromium.build.NullUtil.assumeNonNull;
-
 import android.content.Context;
 import android.content.Intent;
 import android.text.format.DateUtils;
 
 import org.chromium.base.metrics.RecordHistogram;
+import org.chromium.base.metrics.RecordUserAction;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
+import org.chromium.chrome.browser.incognito.IncognitoUtils;
+import org.chromium.chrome.browser.multiwindow.MultiInstanceOrchestratorFactory;
 import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
 import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tabmodel.TabGroupMetadata;
+import org.chromium.chrome.browser.tabmodel.TabModel;
 import org.chromium.chrome.browser.tabmodel.TabModelSelector;
 import org.chromium.ui.dragdrop.DragDropGlobalState;
+import org.chromium.ui.dragdrop.DragDropMetricUtils;
+import org.chromium.ui.dragdrop.DragDropMetricUtils.DragDropResult;
 import org.chromium.ui.dragdrop.DragDropMetricUtils.DragDropType;
 import org.chromium.ui.dragdrop.DragDropMetricUtils.UrlIntentSource;
 import org.chromium.ui.widget.Toast;
 
+import java.util.Collections;
 import java.util.List;
+import java.util.function.IntConsumer;
+import java.util.function.IntSupplier;
 
 /** Utility class for Chrome drag and drop implementations. */
 @NullMarked
@@ -90,42 +97,158 @@ public class ChromeDragDropUtils {
     }
 
     /**
-     * Determines the destination index when a tab is dropped into a different model.
+     * Handles dropping a single dragged {@link Tab} into a destination window.
      *
-     * @param context The activity context.
-     * @param isSourceIncognito Whether the source tab is in incognito mode.
-     * @param selector The current {@link TabModelSelector} to act on.
-     * @return The index where the tab should be inserted in the destination model.
+     * @param destContext The destination activity context (used for toasts).
+     * @param tab The dragged {@link Tab}.
+     * @param isTabInGroup Whether the dragged tab belonged to a tab group in the source window.
+     * @param destTabModelSelector The destination {@link TabModelSelector}.
+     * @param destWindowId The destination window ID.
+     * @param dragDropType The {@link DragDropType} to record on success.
+     * @param sameModelDestIndexSupplier Computes the insertion index for same-model drops (not
+     *     called for cross-model drops, which append to the end of the matching model).
+     * @param onSameModelDrop Optional callback run with the destination index after a same-model
+     *     reparent (never called for cross-model drops).
+     * @return {@code true} if the drop was handled, {@code false} if rejected (for example,
+     *     cross-model drop while incognito opens as a separate window).
      */
-    public static int handleDropInDifferentModel(
-            Context context, boolean isSourceIncognito, TabModelSelector selector) {
-        assert selector != null;
-
-        // Determine the destination index for drop. If the source and destination window belong to
-        // different models, show toast place the dragged view at the end of destination model.
-        // Otherwise place it immediately after the selected tab.
-        final int destIndex;
-        if (doesBelongToCurrentModel(isSourceIncognito, selector)) {
-            Tab destTab = selector.getCurrentTab();
-            assumeNonNull(destTab);
-            destIndex = selector.getModel(destTab.isOffTheRecord()).indexOf(destTab) + 1;
-        } else {
-            destIndex = selector.getModel(isSourceIncognito).getCount();
-            Toast.makeText(context, R.string.tab_dropped_different_model, Toast.LENGTH_LONG).show();
+    public static boolean handleTabDropInWindow(
+            Context destContext,
+            Tab tab,
+            boolean isTabInGroup,
+            TabModelSelector destTabModelSelector,
+            int destWindowId,
+            @DragDropType int dragDropType,
+            IntSupplier sameModelDestIndexSupplier,
+            @Nullable IntConsumer onSameModelDrop) {
+        if (!moveToDestWindow(
+                destContext,
+                tab.isIncognitoBranded(),
+                tab.isOffTheRecord(),
+                destTabModelSelector,
+                sameModelDestIndexSupplier,
+                destIndex ->
+                        MultiInstanceOrchestratorFactory.getInstance()
+                                .moveTabsToWindowByIdChecked(
+                                        destWindowId,
+                                        Collections.singletonList(tab),
+                                        destIndex,
+                                        /* destGroupTabId= */ Tab.INVALID_TAB_ID,
+                                        /* bringToFront= */ true),
+                onSameModelDrop)) {
+            return false;
         }
-        return destIndex;
+        // Record user action when a grouped tab is re-parented out of its group.
+        if (isTabInGroup) {
+            RecordUserAction.record("MobileToolbarReorderTab.TabRemovedFromGroup");
+        }
+        DragDropMetricUtils.recordDragDropType(
+                dragDropType, /* isTabGroup= */ false, /* isMultiTab= */ false);
+        return true;
+    }
+
+    /**
+     * Handles dropping multiple dragged {@link Tab}s into a destination window.
+     *
+     * @param destContext The destination activity context (used for toasts).
+     * @param tabs The list of dragged {@link Tab}s.
+     * @param destTabModelSelector The destination {@link TabModelSelector}.
+     * @param destWindowId The destination window ID.
+     * @param dragDropType The {@link DragDropType} to record on success.
+     * @param sameModelDestIndexSupplier Computes the insertion index for same-model drops (not
+     *     called for cross-model drops, which append to the end of the matching model).
+     * @param onSameModelDrop Optional callback run with the destination index after a same-model
+     *     reparent (never called for cross-model drops).
+     * @return {@code true} if the drop was handled, {@code false} if rejected (for example,
+     *     cross-model drop while incognito opens as a separate window).
+     */
+    public static boolean handleMultiTabDropInWindow(
+            Context destContext,
+            List<Tab> tabs,
+            TabModelSelector destTabModelSelector,
+            int destWindowId,
+            @DragDropType int dragDropType,
+            IntSupplier sameModelDestIndexSupplier,
+            @Nullable IntConsumer onSameModelDrop) {
+        if (tabs.isEmpty()) return false;
+        Tab firstTab = tabs.get(0);
+        if (!moveToDestWindow(
+                destContext,
+                firstTab.isIncognitoBranded(),
+                firstTab.isOffTheRecord(),
+                destTabModelSelector,
+                sameModelDestIndexSupplier,
+                destIndex ->
+                        MultiInstanceOrchestratorFactory.getInstance()
+                                .moveTabsToWindowByIdChecked(
+                                        destWindowId,
+                                        tabs,
+                                        destIndex,
+                                        /* destGroupTabId= */ Tab.INVALID_TAB_ID,
+                                        /* bringToFront= */ true),
+                onSameModelDrop)) {
+            return false;
+        }
+        DragDropMetricUtils.recordDragDropType(
+                dragDropType, /* isTabGroup= */ false, /* isMultiTab= */ true);
+        return true;
+    }
+
+    /**
+     * Handles dropping a dragged tab group into a destination window.
+     *
+     * @param destContext The destination activity context (used for toasts).
+     * @param tabGroupMetadata Metadata describing the dragged tab group.
+     * @param destTabModelSelector The destination {@link TabModelSelector}.
+     * @param destWindowId The destination window ID.
+     * @param dragDropType The {@link DragDropType} to record on success.
+     * @param sameModelDestIndexSupplier Computes the insertion index for same-model drops (not
+     *     called for cross-model drops, which append to the end of the matching model).
+     * @return {@code true} if the drop was handled, {@code false} if rejected (for example, the
+     *     group contains an MHTML tab, or a cross-model drop while incognito opens as a window).
+     */
+    public static boolean handleGroupDropInWindow(
+            Context destContext,
+            TabGroupMetadata tabGroupMetadata,
+            TabModelSelector destTabModelSelector,
+            int destWindowId,
+            @DragDropType int dragDropType,
+            IntSupplier sameModelDestIndexSupplier) {
+        if (disallowDragWithMhtmlTab(destContext, tabGroupMetadata.mhtmlTabTitle)) {
+            return false;
+        }
+        if (!moveToDestWindow(
+                destContext,
+                tabGroupMetadata.isIncognito,
+                tabGroupMetadata.isIncognito,
+                destTabModelSelector,
+                sameModelDestIndexSupplier,
+                destIndex ->
+                        MultiInstanceOrchestratorFactory.getInstance()
+                                .moveTabGroupToWindowByIdChecked(
+                                        destWindowId,
+                                        tabGroupMetadata,
+                                        destIndex,
+                                        /* bringToFront= */ true),
+                /* onSameModelDrop= */ null)) {
+            return false;
+        }
+        DragDropMetricUtils.recordDragDropType(
+                dragDropType, /* isTabGroup= */ true, /* isMultiTab= */ false);
+        return true;
     }
 
     /**
      * @param isDraggedIncognito Whether the dragged item is in incognito mode.
-     * @param curSelector The current {@link TabModelSelector} to act on.
+     * @param destTabModelSelector The destination {@link TabModelSelector} to act on.
      * @return Whether the dragged item belongs to same model as the destination window.
      */
     public static boolean doesBelongToCurrentModel(
-            boolean isDraggedIncognito, TabModelSelector curSelector) {
-        Tab curTab = curSelector.getCurrentTab();
-        assumeNonNull(curTab);
-        return isDraggedIncognito == curTab.isIncognitoBranded();
+            boolean isDraggedIncognito, @Nullable TabModelSelector destTabModelSelector) {
+        if (destTabModelSelector == null) return false;
+        TabModel currentModel = destTabModelSelector.getCurrentModel();
+        if (currentModel == null) return false;
+        return currentModel.isIncognitoBranded() == isDraggedIncognito;
     }
 
     /**
@@ -197,5 +320,48 @@ public class ChromeDragDropUtils {
             return data.isTabInGroup;
         }
         return false;
+    }
+
+    // TODO(crbug.com/598182590): Collapse isDraggedIncognito into isDraggedOtr once
+    // doesBelongToCurrentModel() and TabGroupMetadata.isIncognito key on isOffTheRecord().
+    private static boolean moveToDestWindow(
+            Context destContext,
+            boolean isDraggedIncognito,
+            boolean isDraggedOtr,
+            TabModelSelector destTabModelSelector,
+            IntSupplier sameModelDestIndexSupplier,
+            IntConsumer moveAction,
+            @Nullable IntConsumer onSameModelDrop) {
+        boolean isSameModel = doesBelongToCurrentModel(isDraggedIncognito, destTabModelSelector);
+        // Reject cross-model drops if incognito is opened as a new window.
+        if (!isSameModel && IncognitoUtils.shouldOpenIncognitoAsWindow()) {
+            return false;
+        }
+        int destIndex =
+                isSameModel
+                        ? sameModelDestIndexSupplier.getAsInt()
+                        : destTabModelSelector.getModel(isDraggedOtr).getCount();
+        moveAction.accept(destIndex);
+        if (!isSameModel) {
+            Toast.makeText(destContext, R.string.tab_dropped_different_model, Toast.LENGTH_LONG)
+                    .show();
+        } else if (onSameModelDrop != null) {
+            onSameModelDrop.accept(destIndex);
+        }
+        return true;
+    }
+
+    /**
+     * Checks if the dragged group contains an MHTML tab (identified via a non-null tab title) and
+     * shows a toast message to inform the user that the tab cannot be moved.
+     */
+    private static boolean disallowDragWithMhtmlTab(
+            Context destContext, @Nullable String tabTitle) {
+        if (tabTitle == null) return false;
+        String text = destContext.getString(R.string.tab_cannot_be_moved, tabTitle);
+        Toast.makeText(destContext, text, Toast.LENGTH_LONG).show();
+        DragDropMetricUtils.recordDragDropResult(
+                DragDropResult.IGNORED_MHTML_TAB, /* isTabGroup= */ true, /* isMultiTab= */ false);
+        return true;
     }
 }

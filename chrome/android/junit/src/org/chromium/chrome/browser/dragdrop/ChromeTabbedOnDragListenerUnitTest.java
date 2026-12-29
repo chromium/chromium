@@ -6,6 +6,7 @@ package org.chromium.chrome.browser.dragdrop;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.clearInvocations;
@@ -20,6 +21,7 @@ import android.content.ClipDescription;
 import android.content.Context;
 import android.view.DragEvent;
 import android.view.View;
+import android.widget.TextView;
 
 import org.junit.Before;
 import org.junit.Rule;
@@ -32,6 +34,7 @@ import org.mockito.junit.MockitoRule;
 import org.mockito.quality.Strictness;
 import org.robolectric.Robolectric;
 import org.robolectric.annotation.Config;
+import org.robolectric.shadows.ShadowToast;
 
 import org.chromium.base.supplier.OneshotSupplierImpl;
 import org.chromium.base.test.BaseRobolectricTestRunner;
@@ -39,6 +42,7 @@ import org.chromium.base.test.util.Features.DisableFeatures;
 import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.base.test.util.HistogramWatcher;
 import org.chromium.base.test.util.UserActionTester;
+import org.chromium.chrome.R;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.incognito.IncognitoUtils;
 import org.chromium.chrome.browser.layouts.LayoutStateProvider;
@@ -51,10 +55,12 @@ import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tabmodel.TabGroupMetadata;
 import org.chromium.chrome.browser.tabmodel.TabModel;
 import org.chromium.chrome.browser.tabmodel.TabModelSelector;
+import org.chromium.components.tab_groups.TabGroupId;
 import org.chromium.ui.dragdrop.DragDropGlobalState;
 import org.chromium.ui.dragdrop.DragDropMetricUtils.DragDropResult;
 import org.chromium.ui.dragdrop.DragDropMetricUtils.DragDropType;
 
+import java.util.ArrayList;
 import java.util.Collections;
 
 @RunWith(BaseRobolectricTestRunner.class)
@@ -67,6 +73,7 @@ public class ChromeTabbedOnDragListenerUnitTest {
     @Mock private MultiInstanceManager mMultiInstanceManager;
     @Mock private TabModelSelector mTabModelSelector;
     @Mock private TabModel mTabModel;
+    @Mock private TabModel mIncognitoTabModel;
     @Mock private Tab mTab;
     @Mock private Tab mCurrentTab;
     @Mock private NewTabPage mOriginalNtp;
@@ -103,6 +110,7 @@ public class ChromeTabbedOnDragListenerUnitTest {
         mCompositorViewHolder = new View(mContext);
         mUserActionTest = new UserActionTester();
         lenient().when(mTabModelSelector.getCurrentTab()).thenReturn(mCurrentTab);
+        lenient().when(mTabModelSelector.getCurrentModel()).thenReturn(mTabModel);
         DragDropGlobalState.setInstanceForTesting(mDragDropGlobalState);
     }
 
@@ -397,6 +405,95 @@ public class ChromeTabbedOnDragListenerUnitTest {
         verifyActionDropSuccess(/* isGroupDrag= */ false, /* isMultiTabDrag= */ true);
     }
 
+    @Test
+    public void testOnDrag_ActionDrop_SameModel_NonIncognitoOtrTab() {
+        setGlobalStateData(/* isGroupDrag= */ false, /* isMultiTabDrag= */ false);
+        TabModel otrModel = Mockito.mock(TabModel.class);
+        when(mCurrentTab.isOffTheRecord()).thenReturn(true);
+        when(mTabModelSelector.getModel(true)).thenReturn(otrModel);
+        when(otrModel.indexOf(mCurrentTab)).thenReturn(2);
+        when(mMultiInstanceManager.getCurrentInstanceId()).thenReturn(2);
+        when(mLayoutStateProvider.isLayoutVisible(LayoutType.HUB)).thenReturn(false);
+
+        assertTrue(
+                mChromeTabbedOnDragListener.onDrag(
+                        mCompositorViewHolder,
+                        mockDragEvent(
+                                DragEvent.ACTION_DROP,
+                                /* isGroupDrag= */ false,
+                                /* isMultiTabDrag= */ false)));
+        verify(mMultiInstanceOrchestrator)
+                .moveTabsToWindowByIdChecked(
+                        2, Collections.singletonList(mTab), 3, Tab.INVALID_TAB_ID, true);
+    }
+
+    @Test
+    public void testOnDrag_ActionDrop_SameModel_NullCurrentTab() {
+        setGlobalStateData(/* isGroupDrag= */ false, /* isMultiTabDrag= */ false);
+        when(mTabModelSelector.getCurrentTab()).thenReturn(null);
+        when(mMultiInstanceManager.getCurrentInstanceId()).thenReturn(2);
+        when(mLayoutStateProvider.isLayoutVisible(LayoutType.HUB)).thenReturn(false);
+
+        assertTrue(
+                mChromeTabbedOnDragListener.onDrag(
+                        mCompositorViewHolder,
+                        mockDragEvent(
+                                DragEvent.ACTION_DROP,
+                                /* isGroupDrag= */ false,
+                                /* isMultiTabDrag= */ false)));
+        verify(mMultiInstanceOrchestrator)
+                .moveTabsToWindowByIdChecked(
+                        2, Collections.singletonList(mTab), 0, Tab.INVALID_TAB_ID, true);
+    }
+
+    @Test
+    public void testOnDrag_ActionDrop_TabGroup_MhtmlTab_Blocked() {
+        HistogramWatcher histogramWatcher =
+                HistogramWatcher.newBuilder()
+                        .expectIntRecord(
+                                "Android.DragDrop.TabGroup.FromStrip.Result",
+                                DragDropResult.IGNORED_MHTML_TAB)
+                        .expectNoRecords("Android.DragDrop.TabGroup.Type")
+                        .build();
+        String mhtmlTabTitle = "offline.mhtml";
+        TabGroupMetadata mhtmlGroupMetadata =
+                new TabGroupMetadata(
+                        /* selectedTabId= */ 0,
+                        /* sourceWindowId= */ SOURCE_INSTANCE_ID,
+                        /* tabGroupId= */ TabGroupId.generateNew(),
+                        /* tabIdsToUrls= */ new ArrayList<>(),
+                        /* tabGroupColor= */ 0,
+                        /* tabGroupTitle= */ "",
+                        mhtmlTabTitle,
+                        /* tabGroupCollapsed= */ false,
+                        /* isIncognito= */ false);
+        when(mDragDropGlobalState.getData())
+                .thenReturn(
+                        new ChromeTabGroupDropDataAndroid.Builder()
+                                .withTabGroupMetadata(mhtmlGroupMetadata)
+                                .withTabs(Collections.singletonList(mTab))
+                                .build());
+        when(mMultiInstanceManager.getCurrentInstanceId()).thenReturn(2);
+        when(mLayoutStateProvider.isLayoutVisible(LayoutType.HUB)).thenReturn(false);
+        assertFalse(
+                mChromeTabbedOnDragListener.onDrag(
+                        mCompositorViewHolder,
+                        mockDragEvent(
+                                DragEvent.ACTION_DROP,
+                                /* isGroupDrag= */ true,
+                                /* isMultiTabDrag= */ false)));
+        assertFalse(DragDropGlobalState.didChromeHandleDrop());
+        assertNotNull(ShadowToast.getLatestToast());
+        TextView toastView = (TextView) ShadowToast.getLatestToast().getView();
+        assertEquals(
+                mContext.getString(R.string.tab_cannot_be_moved, mhtmlTabTitle),
+                toastView.getText().toString());
+        verify(mMultiInstanceOrchestrator, never())
+                .moveTabGroupToWindowByIdChecked(
+                        Mockito.anyInt(), Mockito.any(), Mockito.anyInt(), Mockito.anyBoolean());
+        histogramWatcher.assertExpected();
+    }
+
     private void verifyActionDropSuccess(boolean isGroupDrag, boolean isMultiTabDrag) {
         String histogram =
                 String.format(
@@ -547,7 +644,8 @@ public class ChromeTabbedOnDragListenerUnitTest {
 
     private void verifyDropToDifferentModelSuccess(boolean isGroupDrag, boolean isMultiTabDrag) {
         // Destination tab model is incognito.
-        when(mCurrentTab.isIncognitoBranded()).thenReturn(true);
+        when(mTabModelSelector.getCurrentModel()).thenReturn(mIncognitoTabModel);
+        when(mIncognitoTabModel.isIncognitoBranded()).thenReturn(true);
 
         // Setup drag drop global state.
         setGlobalStateData(isGroupDrag, isMultiTabDrag);
@@ -561,7 +659,8 @@ public class ChromeTabbedOnDragListenerUnitTest {
         setGlobalStateData(isGroupDrag, isMultiTabDrag);
 
         // Destination tab model is incognito.
-        when(mCurrentTab.isIncognitoBranded()).thenReturn(true);
+        when(mTabModelSelector.getCurrentModel()).thenReturn(mIncognitoTabModel);
+        when(mIncognitoTabModel.isIncognitoBranded()).thenReturn(true);
 
         // Call drag start to set states.
         assertTrue(

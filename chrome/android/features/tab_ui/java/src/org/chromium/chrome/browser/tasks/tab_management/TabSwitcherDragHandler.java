@@ -21,6 +21,7 @@ import android.widget.ImageView;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.R;
+import org.chromium.chrome.browser.dragdrop.ChromeDragDropUtils;
 import org.chromium.chrome.browser.dragdrop.ChromeDropDataAndroid;
 import org.chromium.chrome.browser.multiwindow.MultiInstanceManager;
 import org.chromium.chrome.browser.tab.Tab;
@@ -374,7 +375,8 @@ public class TabSwitcherDragHandler extends TabDragHandlerBase {
             case DragEvent.ACTION_DRAG_STARTED:
                 mDropHandledInCurrentHandler = false;
                 if (isDraggingBrowserContent(dragEvent.getClipDescription())) {
-                    if (!doesBelongToCurrentModel(isDraggedItemIncognito())) {
+                    if (!ChromeDragDropUtils.doesBelongToCurrentModel(
+                            isDraggedItemIncognito(), mTabModelSelector)) {
                         return false;
                     }
                     res =
@@ -404,7 +406,8 @@ public class TabSwitcherDragHandler extends TabDragHandlerBase {
                 mDropHandledInCurrentHandler = false;
                 break;
             case DragEvent.ACTION_DRAG_ENTERED:
-                if (!doesBelongToCurrentModel(isDraggedItemIncognito())) {
+                if (!ChromeDragDropUtils.doesBelongToCurrentModel(
+                        isDraggedItemIncognito(), mTabModelSelector)) {
                     return false;
                 }
                 res = mDragHandlerDelegate.handleDragEnter(view);
@@ -413,7 +416,8 @@ public class TabSwitcherDragHandler extends TabDragHandlerBase {
                 res = mDragHandlerDelegate.handleDragExit(view);
                 break;
             case DragEvent.ACTION_DRAG_LOCATION:
-                if (!doesBelongToCurrentModel(isDraggedItemIncognito())) {
+                if (!ChromeDragDropUtils.doesBelongToCurrentModel(
+                        isDraggedItemIncognito(), mTabModelSelector)) {
                     return false;
                 }
                 res =
@@ -421,7 +425,8 @@ public class TabSwitcherDragHandler extends TabDragHandlerBase {
                                 view, dragEvent.getX(), dragEvent.getY());
                 break;
             case DragEvent.ACTION_DROP:
-                if (!doesBelongToCurrentModel(isDraggedItemIncognito())) {
+                if (!ChromeDragDropUtils.doesBelongToCurrentModel(
+                        isDraggedItemIncognito(), mTabModelSelector)) {
                     return false;
                 }
                 res = mDragHandlerDelegate.handleDrop(view, dragEvent.getX(), dragEvent.getY());

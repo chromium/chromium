@@ -32,8 +32,6 @@ import org.chromium.chrome.browser.dragdrop.ChromeTabGroupDropDataAndroid;
 import org.chromium.chrome.browser.incognito.IncognitoUtils;
 import org.chromium.chrome.browser.multiwindow.MultiInstanceManager;
 import org.chromium.chrome.browser.multiwindow.MultiInstanceManager.PersistedInstanceType;
-import org.chromium.chrome.browser.multiwindow.MultiInstanceOrchestrator;
-import org.chromium.chrome.browser.multiwindow.MultiInstanceOrchestratorFactory;
 import org.chromium.chrome.browser.multiwindow.MultiWindowUtils;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tab.TabDragStateData;
@@ -70,9 +68,8 @@ public abstract class TabDragHandlerBase
     private final SettableNonNullObservableSupplier<Boolean> mDragInProgressSupplier =
             ObservableSuppliers.createNonNull(false);
     protected final MultiInstanceManager mMultiInstanceManager;
-    protected final MultiInstanceOrchestrator mMultiInstanceOrchestrator;
     protected final DragAndDropDelegate mDragAndDropDelegate;
-    private @Nullable TabModelSelector mTabModelSelector;
+    protected @Nullable TabModelSelector mTabModelSelector;
     private @Nullable MonotonicObservableSupplier<TabModel> mCurrentTabModelSupplier;
     private @Nullable TabModelSelectorTabModelObserver mTabModelSelectorTabModelObserver;
     protected @Nullable View mDragSourceView;
@@ -94,7 +91,6 @@ public abstract class TabDragHandlerBase
             Supplier<TabWindowManager> tabWindowManagerSupplier) {
         mActivitySupplier = activitySupplier;
         mMultiInstanceManager = multiInstanceManager;
-        mMultiInstanceOrchestrator = MultiInstanceOrchestratorFactory.getInstance();
         mDragAndDropDelegate = dragAndDropDelegate;
         mTabWindowManagerSupplier = tabWindowManagerSupplier;
     }
@@ -334,19 +330,6 @@ public abstract class TabDragHandlerBase
         DragDropGlobalState globalState = getDragDropGlobalState(/* dragEvent= */ null);
         if (globalState == null) return false;
         return ChromeDragDropUtils.getTabsFromGlobalState(globalState) != null;
-    }
-
-    /**
-     * Returns whether the incognito state of a dragged item matches the current tab model.
-     *
-     * @param draggedIncognito True if the dragged item is incognito, false otherwise.
-     * @return True if the dragged item belongs to the active {@link TabModel}, false otherwise.
-     */
-    public boolean doesBelongToCurrentModel(boolean draggedIncognito) {
-        if (mTabModelSelector == null) return false;
-        TabModel currentModel = mTabModelSelector.getCurrentModel();
-        if (currentModel == null) return false;
-        return currentModel.isIncognitoBranded() == draggedIncognito;
     }
 
     private @WindowId int getWindowId() {

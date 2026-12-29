@@ -1,8 +1,10 @@
 include_rules = [
   "-chrome/android",
   "-chrome/browser",
+  "+chrome/browser/incognito",
   "+chrome/browser/preferences",
   "+chrome/browser/tab",
   "+chrome/browser/tabmodel",
   "+chrome/browser/ui/android/dragdrop",
+  "+chrome/browser/ui/android/multiwindow",
 ]

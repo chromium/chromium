@@ -10,19 +10,15 @@ import android.view.DragEvent;
 import android.view.View;
 import android.view.View.OnDragListener;
 
-import org.chromium.base.metrics.RecordUserAction;
 import org.chromium.build.annotations.Contract;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
-import org.chromium.chrome.browser.incognito.IncognitoUtils;
 import org.chromium.chrome.browser.layouts.LayoutStateProvider;
 import org.chromium.chrome.browser.layouts.LayoutType;
 import org.chromium.chrome.browser.multiwindow.MultiInstanceManager;
-import org.chromium.chrome.browser.multiwindow.MultiInstanceOrchestratorFactory;
 import org.chromium.chrome.browser.ntp.NewTabPage;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tabmodel.TabGroupMetadata;
-import org.chromium.chrome.browser.tabmodel.TabList;
 import org.chromium.chrome.browser.tabmodel.TabModelSelector;
 import org.chromium.chrome.browser.ui.native_page.NativePage;
 import org.chromium.ui.base.MimeTypeUtils;
@@ -31,7 +27,6 @@ import org.chromium.ui.dragdrop.DragDropMetricUtils;
 import org.chromium.ui.dragdrop.DragDropMetricUtils.DragDropResult;
 import org.chromium.ui.dragdrop.DragDropMetricUtils.DragDropType;
 
-import java.util.Collections;
 import java.util.List;
 import java.util.function.Supplier;
 
@@ -142,39 +137,15 @@ public class ChromeTabbedOnDragListener implements OnDragListener {
                 globalState, draggedTab, /* isTabGroup= */ false, /* isMultiTab= */ false)) {
             return false;
         }
-
-        // Reject cross-model drops if incognito is opened as a new window.
-        boolean draggedTabIncognito = draggedTab.isIncognitoBranded();
-        if (IncognitoUtils.shouldOpenIncognitoAsWindow()
-                && !ChromeDragDropUtils.doesBelongToCurrentModel(
-                        draggedTabIncognito, mTabModelSelector)) {
-            return false;
-        }
-
-        // Record user action if a grouped tab is going to be re-parented.
-        if (ChromeDragDropUtils.isTabInGroupFromGlobalState(globalState)) {
-            RecordUserAction.record("MobileToolbarReorderTab.TabRemovedFromGroup");
-        }
-
-        // Determine the destination index for dropping the tab based on whether the source and
-        // destination tab models match.
-        final int destIndex =
-                ChromeDragDropUtils.handleDropInDifferentModel(
-                        mContext, draggedTabIncognito, mTabModelSelector);
-
-        // Reparent the dragged tab to the destination window.
-        MultiInstanceOrchestratorFactory.getInstance()
-                .moveTabsToWindowByIdChecked(
-                        mMultiInstanceManager.getCurrentInstanceId(),
-                        Collections.singletonList(draggedTab),
-                        destIndex,
-                        /* destGroupTabId= */ TabList.INVALID_TAB_INDEX,
-                        /* bringToFront= */ true);
-        DragDropMetricUtils.recordDragDropType(
+        return ChromeDragDropUtils.handleTabDropInWindow(
+                mContext,
+                draggedTab,
+                ChromeDragDropUtils.isTabInGroupFromGlobalState(globalState),
+                mTabModelSelector,
+                mMultiInstanceManager.getCurrentInstanceId(),
                 DragDropType.TAB_STRIP_TO_CONTENT,
-                /* isTabGroup= */ false,
-                /* isMultiTab= */ false);
-        return true;
+                this::getSameModelDestIndex,
+                /* onSameModelDrop= */ null);
     }
 
     private boolean handleMultiTabDrop(DragEvent dragEvent) {
@@ -184,68 +155,37 @@ public class ChromeTabbedOnDragListener implements OnDragListener {
                 globalState, draggedTabs, /* isTabGroup= */ false, /* isMultiTab= */ true)) {
             return false;
         }
-
-        // Reject cross-model drops if incognito is opened as a new window.
-        boolean draggedTabsIncognito = draggedTabs.get(0).isIncognitoBranded();
-        if (IncognitoUtils.shouldOpenIncognitoAsWindow()
-                && !ChromeDragDropUtils.doesBelongToCurrentModel(
-                        draggedTabsIncognito, mTabModelSelector)) {
-            return false;
-        }
-
-        // Determine the destination index for dropping the tabs based on whether the source and
-        // destination tab models match.
-        final int destIndex =
-                ChromeDragDropUtils.handleDropInDifferentModel(
-                        mContext, draggedTabsIncognito, mTabModelSelector);
-
-        // Reparent the dragged tabs to the destination window.
-        MultiInstanceOrchestratorFactory.getInstance()
-                .moveTabsToWindowByIdChecked(
-                        mMultiInstanceManager.getCurrentInstanceId(),
-                        draggedTabs,
-                        destIndex,
-                        /* destGroupTabId= */ TabList.INVALID_TAB_INDEX,
-                        /* bringToFront= */ true);
-        DragDropMetricUtils.recordDragDropType(
-                DragDropType.TAB_STRIP_TO_CONTENT, /* isTabGroup= */ false, /* isMultiTab= */ true);
-        return true;
+        return ChromeDragDropUtils.handleMultiTabDropInWindow(
+                mContext,
+                draggedTabs,
+                mTabModelSelector,
+                mMultiInstanceManager.getCurrentInstanceId(),
+                DragDropType.TAB_STRIP_TO_CONTENT,
+                this::getSameModelDestIndex,
+                /* onSameModelDrop= */ null);
     }
 
     private boolean handleGroupDrop(DragEvent dragEvent) {
         DragDropGlobalState globalState = DragDropGlobalState.getState(dragEvent);
         TabGroupMetadata tabGroupMetadata =
                 ChromeDragDropUtils.getTabGroupMetadataFromGlobalState(globalState);
-
         if (!validDragEvent(
                 globalState, tabGroupMetadata, /* isTabGroup= */ true, /* isMultiTab= */ false)) {
             return false;
         }
+        return ChromeDragDropUtils.handleGroupDropInWindow(
+                mContext,
+                tabGroupMetadata,
+                mTabModelSelector,
+                mMultiInstanceManager.getCurrentInstanceId(),
+                DragDropType.TAB_STRIP_TO_CONTENT,
+                this::getSameModelDestIndex);
+    }
 
-        // Reject cross-model drops if incognito is opened as a new window.
-        boolean draggedTabGroupIncognito = tabGroupMetadata.isIncognito;
-        if (IncognitoUtils.shouldOpenIncognitoAsWindow()
-                && !ChromeDragDropUtils.doesBelongToCurrentModel(
-                        draggedTabGroupIncognito, mTabModelSelector)) {
-            return false;
-        }
-
-        // Determine the destination index for dropping the tab group based on whether the source
-        // and destination tab models match.
-        final int destIndex =
-                ChromeDragDropUtils.handleDropInDifferentModel(
-                        mContext, draggedTabGroupIncognito, mTabModelSelector);
-
-        // Reparent the dragged tab group to destination window.
-        MultiInstanceOrchestratorFactory.getInstance()
-                .moveTabGroupToWindowByIdChecked(
-                        mMultiInstanceManager.getCurrentInstanceId(),
-                        tabGroupMetadata,
-                        destIndex,
-                        /* bringToFront= */ true);
-        DragDropMetricUtils.recordDragDropType(
-                DragDropType.TAB_STRIP_TO_CONTENT, /* isTabGroup= */ true, /* isMultiTab= */ false);
-        return true;
+    private int getSameModelDestIndex() {
+        Tab destTab = mTabModelSelector.getCurrentTab();
+        if (destTab == null) return 0;
+        return mTabModelSelector.getModel(destTab.isOffTheRecord()).indexOf(destTab) + 1;
     }
 
     @Contract("null, _, _, _ -> false; _, null, _, _ -> false")

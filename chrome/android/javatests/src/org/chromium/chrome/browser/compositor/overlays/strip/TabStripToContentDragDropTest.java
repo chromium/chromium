@@ -448,8 +448,8 @@ public class TabStripToContentDragDropTest extends TabStripDragDropTestBase {
                 });
 
         // When dropping into a window whose active model differs from the dragged item's model,
-        // ChromeDragDropUtils#handleDropInDifferentModel returns the end of the source's matching
-        // model in the destination window (destRegularModel.getCount()).
+        // ChromeDragDropUtils places the item at the end of the source's matching model in the
+        // destination window (destRegularModel.getCount()).
         DragSession dragSession = startDragItem(sourceActivity, dragType);
 
         HistogramWatcher histogramWatcher =

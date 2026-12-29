@@ -22,7 +22,6 @@ import android.view.View.DragShadowBuilder;
 
 import org.chromium.base.DeviceInfo;
 import org.chromium.base.Log;
-import org.chromium.base.metrics.RecordUserAction;
 import org.chromium.base.supplier.MonotonicObservableSupplier;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
@@ -31,15 +30,12 @@ import org.chromium.chrome.browser.browser_controls.BrowserControlsStateProvider
 import org.chromium.chrome.browser.compositor.overlays.strip.StripLayoutHelper;
 import org.chromium.chrome.browser.dragdrop.ChromeDragDropUtils;
 import org.chromium.chrome.browser.dragdrop.ChromeDropDataAndroid;
-import org.chromium.chrome.browser.dragdrop.ChromeTabDropDataAndroid;
-import org.chromium.chrome.browser.incognito.IncognitoUtils;
 import org.chromium.chrome.browser.multiwindow.MultiInstanceManager;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tab.TabFavicon;
 import org.chromium.chrome.browser.tab_ui.MultiThumbnailCardProvider;
 import org.chromium.chrome.browser.tab_ui.TabContentManager;
 import org.chromium.chrome.browser.tabmodel.TabGroupMetadata;
-import org.chromium.chrome.browser.tabmodel.TabList;
 import org.chromium.chrome.browser.tabwindow.TabWindowManager;
 import org.chromium.chrome.browser.tasks.tab_management.TabDragHandlerBase;
 import org.chromium.components.tab_groups.TabGroupId;
@@ -49,7 +45,6 @@ import org.chromium.ui.dragdrop.DragDropGlobalState;
 import org.chromium.ui.dragdrop.DragDropMetricUtils;
 import org.chromium.ui.dragdrop.DragDropMetricUtils.DragDropResult;
 import org.chromium.ui.dragdrop.DragDropMetricUtils.DragDropType;
-import org.chromium.ui.widget.Toast;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -477,94 +472,47 @@ public class TabStripDragHandler extends TabDragHandlerBase {
         if (tabBeingDragged == null) {
             return false;
         }
-        boolean tabDraggedBelongToCurrentModel =
-                doesBelongToCurrentModel(tabBeingDragged.isIncognitoBranded());
-
-        // Record user action if a grouped tab is going to be re-parented.
-        recordTabRemovedFromGroupUserAction();
-
-        // Move tab to another window.
-        int destWindowId = mMultiInstanceManager.getCurrentInstanceId();
-        if (!tabDraggedBelongToCurrentModel) {
-            // Reject cross-model drops if incognito is opened as a new window.
-            if (IncognitoUtils.shouldOpenIncognitoAsWindow()) return false;
-
-            mMultiInstanceOrchestrator.moveTabsToWindowByIdChecked(
-                    destWindowId,
-                    Collections.singletonList(tabBeingDragged),
-                    getTabModelSelector().getModel(tabBeingDragged.isIncognito()).getCount(),
-                    /* destGroupTabId= */ TabList.INVALID_TAB_INDEX,
-                    /* bringToFront= */ true);
-            showDroppedDifferentModelToast(getActivity());
-        } else {
-            // Reparent tab at drop index and merge to group on destination if needed.
-            int tabIndex =
-                    helper.getTabIndexForTabDrop(
-                            dropEvent.getX() * mPxToDp, tabBeingDragged.getIsPinned());
-            mMultiInstanceOrchestrator.moveTabsToWindowByIdChecked(
-                    destWindowId,
-                    Collections.singletonList(tabBeingDragged),
-                    tabIndex,
-                    /* destGroupTabId= */ TabList.INVALID_TAB_INDEX,
-                    /* bringToFront= */ true);
-            helper.maybeMergeToGroupOnDrop(
-                    Collections.singletonList(tabBeingDragged.getId()),
-                    tabIndex,
-                    /* isCollapsed= */ false);
-        }
-        DragDropMetricUtils.recordDragDropType(
+        return ChromeDragDropUtils.handleTabDropInWindow(
+                getActivity(),
+                tabBeingDragged,
+                ChromeDragDropUtils.isTabInGroupFromGlobalState(globalState),
+                getTabModelSelector(),
+                mMultiInstanceManager.getCurrentInstanceId(),
                 DragDropType.TAB_STRIP_TO_TAB_STRIP,
-                /* isTabGroup= */ false,
-                /* isMultiTab= */ false);
-        return true;
+                () ->
+                        helper.getTabIndexForTabDrop(
+                                dropEvent.getX() * mPxToDp, tabBeingDragged.getIsPinned()),
+                destIndex ->
+                        helper.maybeMergeToGroupOnDrop(
+                                Collections.singletonList(tabBeingDragged.getId()),
+                                destIndex,
+                                /* isCollapsed= */ false));
     }
 
     private boolean handleMultiTabDrop(DragEvent dropEvent, StripLayoutHelper helper) {
         DragDropGlobalState globalState = getDragDropGlobalState(dropEvent);
         assertNonNull(globalState);
         List<Tab> tabsBeingDragged = ChromeDragDropUtils.getTabsFromGlobalState(globalState);
-        if (tabsBeingDragged == null || tabsBeingDragged.isEmpty()) {
+        if (tabsBeingDragged == null) {
             return false;
         }
-        boolean tabsDraggedBelongToCurrentModel =
-                doesBelongToCurrentModel(tabsBeingDragged.get(0).isIncognitoBranded());
-        // Move tabs to another window.
-        int destWindowId = mMultiInstanceManager.getCurrentInstanceId();
-        if (!tabsDraggedBelongToCurrentModel) {
-            // Reject cross-model drops if incognito is opened as a new window.
-            if (IncognitoUtils.shouldOpenIncognitoAsWindow()) return false;
-
-            mMultiInstanceOrchestrator.moveTabsToWindowByIdChecked(
-                    destWindowId,
-                    tabsBeingDragged,
-                    getTabModelSelector()
-                            .getModel(tabsBeingDragged.get(0).isIncognito())
-                            .getCount(),
-                    /* destGroupTabId= */ TabList.INVALID_TAB_INDEX,
-                    /* bringToFront= */ true);
-            showDroppedDifferentModelToast(getActivity());
-        } else {
-            // Reparent tabs at drop index.
-            int tabIndex =
-                    helper.getTabIndexForTabDrop(
-                            dropEvent.getX() * mPxToDp, isDraggingPinnedItem());
-            mMultiInstanceOrchestrator.moveTabsToWindowByIdChecked(
-                    destWindowId,
-                    tabsBeingDragged,
-                    tabIndex,
-                    /* destGroupTabId= */ TabList.INVALID_TAB_INDEX,
-                    /* bringToFront= */ true);
-            List<Integer> tabsBeingDraggedIds = new ArrayList<>();
-            for (Tab tab : tabsBeingDragged) {
-                tabsBeingDraggedIds.add(tab.getId());
-            }
-            helper.maybeMergeToGroupOnDrop(tabsBeingDraggedIds, tabIndex, /* isCollapsed= */ false);
-        }
-        DragDropMetricUtils.recordDragDropType(
+        return ChromeDragDropUtils.handleMultiTabDropInWindow(
+                getActivity(),
+                tabsBeingDragged,
+                getTabModelSelector(),
+                mMultiInstanceManager.getCurrentInstanceId(),
                 DragDropType.TAB_STRIP_TO_TAB_STRIP,
-                /* isTabGroup= */ false,
-                /* isMultiTab= */ true);
-        return true;
+                () ->
+                        helper.getTabIndexForTabDrop(
+                                dropEvent.getX() * mPxToDp, isDraggingPinnedItem()),
+                destIndex -> {
+                    List<Integer> tabsBeingDraggedIds = new ArrayList<>();
+                    for (Tab tab : tabsBeingDragged) {
+                        tabsBeingDraggedIds.add(tab.getId());
+                    }
+                    helper.maybeMergeToGroupOnDrop(
+                            tabsBeingDraggedIds, destIndex, /* isCollapsed= */ false);
+                });
     }
 
     private boolean handleGroupDrop(DragEvent dropEvent, StripLayoutHelper helper) {
@@ -575,38 +523,15 @@ public class TabStripDragHandler extends TabDragHandlerBase {
         if (tabGroupMetadata == null) {
             return false;
         }
-
-        if (disallowDragWithMhtmlTab(getActivity(), tabGroupMetadata.mhtmlTabTitle)) {
-            return false;
-        }
-
-        boolean tabGroupDraggedBelongToCurrentModel =
-                doesBelongToCurrentModel(tabGroupMetadata.isIncognito);
-
-        // Move tab group to another window.
-        int windowId = mMultiInstanceManager.getCurrentInstanceId();
-        if (!tabGroupDraggedBelongToCurrentModel) {
-            // Reject cross-model drops if incognito is opened as a new window.
-            if (IncognitoUtils.shouldOpenIncognitoAsWindow()) return false;
-
-            mMultiInstanceOrchestrator.moveTabGroupToWindowByIdChecked(
-                    windowId,
-                    tabGroupMetadata,
-                    getTabModelSelector().getModel(tabGroupMetadata.isIncognito).getCount(),
-                    /* bringToFront= */ true);
-            showDroppedDifferentModelToast(getActivity());
-        } else {
-            // Reparent tab group at drop index.
-            int tabIndex =
-                    helper.getTabIndexForTabDrop(dropEvent.getX() * mPxToDp, /* isPinned= */ false);
-            mMultiInstanceOrchestrator.moveTabGroupToWindowByIdChecked(
-                    windowId, tabGroupMetadata, tabIndex, /* bringToFront= */ true);
-        }
-        DragDropMetricUtils.recordDragDropType(
+        return ChromeDragDropUtils.handleGroupDropInWindow(
+                getActivity(),
+                tabGroupMetadata,
+                getTabModelSelector(),
+                mMultiInstanceManager.getCurrentInstanceId(),
                 DragDropType.TAB_STRIP_TO_TAB_STRIP,
-                /* isTabGroup= */ true,
-                /* isMultiTab= */ false);
-        return true;
+                () ->
+                        helper.getTabIndexForTabDrop(
+                                dropEvent.getX() * mPxToDp, /* isPinned= */ false));
     }
 
     private boolean onDragEnd(boolean dropHandled) {
@@ -661,15 +586,6 @@ public class TabStripDragHandler extends TabDragHandlerBase {
 
     private void stopReorderModeOnDragEnd() {
         mStripLayoutHelperSupplier.get().stopReorderMode(mWasCancelled);
-    }
-
-    private void recordTabRemovedFromGroupUserAction() {
-        DragDropGlobalState globalState = getDragDropGlobalState(null);
-        if (globalState != null
-                && globalState.getData() instanceof ChromeTabDropDataAndroid
-                && ((ChromeTabDropDataAndroid) globalState.getData()).isTabInGroup) {
-            RecordUserAction.record("MobileToolbarReorderTab.TabRemovedFromGroup");
-        }
     }
 
     private boolean onDragExit() {
@@ -731,32 +647,6 @@ public class TabStripDragHandler extends TabDragHandlerBase {
                 return false;
             }
         }
-        return true;
-    }
-
-    /**
-     * Shows a toast indicating that a tab is dropped into strip in a different model.
-     *
-     * @param context The context where the toast will be shown.
-     */
-    private void showDroppedDifferentModelToast(Context context) {
-        Toast.makeText(context, R.string.tab_dropped_different_model, Toast.LENGTH_LONG).show();
-    }
-
-    /**
-     * Checks if the dragged group contains an MHTML tab (identified via a non-null tab title) and
-     * shows a toast message to inform the user that the tab cannot be moved.
-     *
-     * @param context The context to use for showing the toast.
-     * @param tabTitle The title of the tab that cannot be moved. If null, no toast is shown.
-     * @return {@code true} if the toast was shown, {@code false} otherwise.
-     */
-    private boolean disallowDragWithMhtmlTab(Context context, @Nullable String tabTitle) {
-        if (tabTitle == null) return false;
-        String text = context.getString(R.string.tab_cannot_be_moved, tabTitle);
-        Toast.makeText(context, text, Toast.LENGTH_LONG).show();
-        DragDropMetricUtils.recordDragDropResult(
-                DragDropResult.IGNORED_MHTML_TAB, /* isTabGroup= */ true, /* isMultiTab= */ false);
         return true;
     }
 

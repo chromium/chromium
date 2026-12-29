@@ -504,16 +504,30 @@ public class TabSwitcherDragHandlerUnitTest {
     }
 
     @Test
-    public void testDoesBelongToCurrentModel_NullSelectorOrModel_FailsClosed() {
-        // TabModelSelector not set
-        assertFalse(mDragHandler.doesBelongToCurrentModel(false));
-        assertFalse(mDragHandler.doesBelongToCurrentModel(true));
+    public void testOnDrag_NullSelectorOrModel_FailsClosed() {
+        Tab tab = mock(Tab.class);
+        ChromeDropDataAndroid dropData =
+                new ChromeTabDropDataAndroid.Builder().withTab(tab).build();
+        Token token = DragDropGlobalState.store(1, dropData, null);
+        TabDragHandlerBase.setDragTokenForTesting(token);
 
-        // TabModelSelector set, but getCurrentModel() is null
+        View targetView = new View(ContextUtils.getApplicationContext());
+        ClipDescription clipDescription =
+                new ClipDescription("tab", new String[] {MimeTypeUtils.CHROME_MIMETYPE_TAB});
+        DragEvent dragStartEvent = mock(DragEvent.class);
+        when(dragStartEvent.getAction()).thenReturn(DragEvent.ACTION_DRAG_STARTED);
+        when(dragStartEvent.getClipDescription()).thenReturn(clipDescription);
+
+        // TabModelSelector not set.
+        assertFalse(mDragHandler.onDrag(targetView, dragStartEvent));
+
+        // TabModelSelector set, but getCurrentModel() is null.
         mDragHandler.setTabModelSelector(mTabModelSelector);
         when(mTabModelSelector.getCurrentModel()).thenReturn(null);
-        assertFalse(mDragHandler.doesBelongToCurrentModel(false));
-        assertFalse(mDragHandler.doesBelongToCurrentModel(true));
+        assertFalse(mDragHandler.onDrag(targetView, dragStartEvent));
+        verify(mDragHandlerDelegate, never()).handleDragStart(any(), anyFloat(), anyFloat());
+
+        DragDropGlobalState.clear(token);
     }
 
     @Test
