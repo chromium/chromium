@@ -22,6 +22,7 @@ FakeLocalDomainsStorageFileAccess::ReadFromDisk() {
 
 void FakeLocalDomainsStorageFileAccess::WriteToDisk(
     const trusted_vault_pb::LocalDomainsData& data) {
+  ++write_count_;
   stored_data_ = data;
 }
 

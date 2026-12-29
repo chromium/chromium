@@ -518,6 +518,11 @@ TEST_F(LegacyStandaloneTrustedVaultStorageAdapterTest,
                           /*last_key_version=*/1);
   EXPECT_EQ(adapter()->GetGpmPinState(kGaiaId),
             base::unexpected(GpmPinStorage::Error::kStorageUnavailable));
+
+  // Clearing GPM PIN state is a safe no-op that preserves vault keys.
+  adapter()->ClearGpmPinState(kGaiaId);
+  EXPECT_THAT(adapter()->GetVaultKeys(kGaiaId, SecurityDomainId::kChromeSync),
+              ElementsAre(std::vector<uint8_t>{1, 2, 3}));
 }
 
 using LegacyStandaloneTrustedVaultStorageAdapterDeathTest =

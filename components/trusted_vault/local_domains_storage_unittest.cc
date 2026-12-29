@@ -41,6 +41,7 @@ namespace trusted_vault {
 namespace {
 
 using base::test::ValueIs;
+using testing::_;
 using testing::AllOf;
 using testing::ContainerEq;
 using testing::ElementsAre;
@@ -833,6 +834,55 @@ TEST_F(LocalDomainsStorageTest,
   EXPECT_FALSE(stored.user(0).has_gpm_pin_data());
 }
 
+TEST_F(LocalDomainsStorageTest,
+       ShouldNotWriteToDiskWhenClearingGpmPinStateForMissingOrEmptyGaiaId) {
+  storage()->SetGpmPinState(test_gaia(), MakeValidGpmPinState());
+  const int writes_after_setup = file_access()->write_count();
+
+  storage()->ClearGpmPinState(GaiaId());
+  storage()->ClearGpmPinState(GaiaId("unknown_user"));
+
+  EXPECT_EQ(file_access()->write_count(), writes_after_setup);
+  EXPECT_THAT(storage()->GetGpmPinState(test_gaia()), ValueIs(Optional(_)));
+}
+
+TEST_F(LocalDomainsStorageTest, ShouldClearGpmPinStateOnlyForTargetUser) {
+  const GaiaId kOtherGaia("other_gaia_id");
+  const std::string kOtherHash = MakeValidScryptHash('b');
+  const std::vector<uint8_t> kSalt = {'s', 'a', 'l', 't'};
+  storage()->SetGpmPinState(test_gaia(), MakeValidGpmPinState());
+  storage()->SetGpmPinState(
+      kOtherGaia,
+      MakeValidGpmPinState(kOtherHash, kSalt, /*hash_difficulty=*/16384,
+                           GpmPinForm::kSixDigits, /*failed_attempts=*/0));
+  const int writes_after_setup = file_access()->write_count();
+
+  storage()->ClearGpmPinState(test_gaia());
+
+  EXPECT_EQ(file_access()->write_count(), writes_after_setup + 1);
+  EXPECT_THAT(storage()->GetGpmPinState(test_gaia()),
+              ValueIs(Eq(std::nullopt)));
+  EXPECT_THAT(storage()->GetGpmPinState(kOtherGaia),
+              ValueIs(Optional(MatchesGpmPinState(
+                  kOtherHash, kSalt, /*expected_difficulty=*/16384,
+                  GpmPinForm::kSixDigits, /*expected_failed_attempts=*/0))));
+  const trusted_vault_pb::LocalDomainsData stored =
+      file_access()->GetStoredLocalDomainsData();
+  ASSERT_EQ(stored.user_size(), 2);
+  EXPECT_FALSE(stored.user(0).has_gpm_pin_data());
+}
+
+TEST_F(LocalDomainsStorageTest,
+       ShouldNotWriteToDiskWhenClearingAlreadyClearedGpmPinState) {
+  storage()->SetGpmPinState(test_gaia(), MakeValidGpmPinState());
+  storage()->ClearGpmPinState(test_gaia());
+  const int writes_after_first_clear = file_access()->write_count();
+
+  storage()->ClearGpmPinState(test_gaia());
+
+  EXPECT_EQ(file_access()->write_count(), writes_after_first_clear);
+}
+
 class LocalDomainsStorageDiskTest : public testing::Test {
  public:
   LocalDomainsStorageDiskTest() {
@@ -848,6 +898,11 @@ class LocalDomainsStorageDiskTest : public testing::Test {
   }
   scoped_refptr<const os_crypt_async::Encryptor> encryptor() const {
     return encryptor_;
+  }
+  std::unique_ptr<LocalDomainsStorage> CreateAndLoadStorage() const {
+    auto storage = LocalDomainsStorage::Create(base_dir(), encryptor());
+    storage->ReadDataFromDisk();
+    return storage;
   }
 
  private:
@@ -971,6 +1026,33 @@ TEST_F(LocalDomainsStorageDiskTest, ShouldWriteAndReadLocalDomainsDataOnDisk) {
                   kPinScryptHash, ProtoStringToBytes(kPinSalt),
                   /*expected_difficulty=*/16384, GpmPinForm::kSixDigits,
                   /*expected_failed_attempts=*/2))));
+}
+
+TEST_F(LocalDomainsStorageDiskTest,
+       ShouldPersistClearedGpmPinStateWithoutAffectingVaultKeys) {
+  const GaiaId kGaiaId("user1");
+  const std::vector<std::vector<uint8_t>> kKeys = {{1, 2, 3}, {4, 5, 6}};
+
+  {
+    std::unique_ptr<LocalDomainsStorage> storage = CreateAndLoadStorage();
+    storage->SetVaultKeys(kGaiaId, SecurityDomainId::kPasskeys, kKeys,
+                          /*last_key_version=*/5);
+    storage->SetGpmPinState(kGaiaId, MakeValidGpmPinState());
+  }
+
+  {
+    std::unique_ptr<LocalDomainsStorage> storage = CreateAndLoadStorage();
+    ASSERT_THAT(storage->GetGpmPinState(kGaiaId), ValueIs(Optional(_)));
+    storage->ClearGpmPinState(kGaiaId);
+  }
+
+  std::unique_ptr<LocalDomainsStorage> reloaded_storage =
+      CreateAndLoadStorage();
+  EXPECT_THAT(reloaded_storage->GetGpmPinState(kGaiaId),
+              ValueIs(Eq(std::nullopt)));
+  EXPECT_EQ(
+      reloaded_storage->GetVaultKeys(kGaiaId, SecurityDomainId::kPasskeys),
+      kKeys);
 }
 
 TEST_F(LocalDomainsStorageDiskTest, ShouldClearDataOnVersionMismatch) {

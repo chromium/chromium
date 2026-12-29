@@ -250,7 +250,9 @@ class StandaloneTrustedVaultBackend : public DomainStateHandler::Delegate {
   enum class KeyUpdateOrigin {
     // Keys provided externally (e.g. via web retrieval or enrollment). When
     // `kTrustedVaultClearLocalStateOnReset` is enabled, resets per-domain
-    // recovery state on disjoint non-constant key replacement.
+    // recovery state on disjoint non-constant key replacement. For `kPasskeys`,
+    // also clears any locally cached GPM PIN state even when that flag is
+    // disabled.
     kExternal,
     // Keys obtained from a verified recovery factor during `FetchKeys()`.
     // Preserves recovery state even if the server pruned older keys.
@@ -260,9 +262,11 @@ class StandaloneTrustedVaultBackend : public DomainStateHandler::Delegate {
   // Stores `keys` (with `last_key_version`) for `gaia_id` and
   // `security_domain`, notifies observers if the keys changed, and triggers
   // local recovery factor registration. When `key_update_origin` is `kExternal`
-  // and `kTrustedVaultClearLocalStateOnReset` is enabled, clears stored domain
-  // data, cancels ongoing registrations, and resets degraded recoverability if
-  // `keys` do not overlap existing non-constant keys.
+  // and `keys` do not overlap existing non-constant keys:
+  // - If `kTrustedVaultClearLocalStateOnReset` is enabled, clears stored domain
+  //   data, cancels ongoing registrations, and resets degraded recoverability.
+  // - For `kPasskeys`, clears any locally cached GPM PIN state even when
+  //   `kTrustedVaultClearLocalStateOnReset` is disabled.
   void StoreKeysInternal(
       const GaiaId& gaia_id,
       SecurityDomainId security_domain,
@@ -273,8 +277,8 @@ class StandaloneTrustedVaultBackend : public DomainStateHandler::Delegate {
 
   // Evaluates externally provided keys against currently stored keys for
   // `security_domain`, records `TrustedVault.StoreKeysStatus.*`, and returns
-  // whether local domain state should be reset.
-  bool ShouldResetDomainStateOnExternalStoreKeys(
+  // true if the new keys are disjoint from existing non-constant keys.
+  bool IsDisjointExternalStoreKeys(
       const GaiaId& gaia_id,
       SecurityDomainId security_domain,
       const std::vector<std::vector<uint8_t>>& new_keys,

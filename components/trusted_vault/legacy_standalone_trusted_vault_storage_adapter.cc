@@ -343,4 +343,7 @@ void LegacyStandaloneTrustedVaultStorageAdapter::SetGpmPinState(
   NOTREACHED();
 }
 
+void LegacyStandaloneTrustedVaultStorageAdapter::ClearGpmPinState(
+    const GaiaId& gaia_id) {}
+
 }  // namespace trusted_vault

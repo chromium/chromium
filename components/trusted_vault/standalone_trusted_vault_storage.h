@@ -233,6 +233,10 @@ class GpmPinStorage {
   // that support GPM PIN state.
   virtual void SetGpmPinState(const GaiaId& gaia_id,
                               const GpmPinState& state) = 0;
+
+  // Clears any locally cached GPM PIN state for `gaia_id` and commits the
+  // change to disk if data was present.
+  virtual void ClearGpmPinState(const GaiaId& gaia_id) = 0;
 };
 
 // Abstract interface for trusted vault local storage.

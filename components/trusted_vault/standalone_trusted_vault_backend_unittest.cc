@@ -3083,6 +3083,107 @@ TEST_F(StandaloneTrustedVaultBackendTest,
           TrustedVaultGpmPinClient::CachedPinStateError::kStorageUnavailable));
 }
 
+class StandaloneTrustedVaultBackendGpmPinClearTest
+    : public StandaloneTrustedVaultBackendTest,
+      public testing::WithParamInterface<bool> {
+ protected:
+  StandaloneTrustedVaultBackendGpmPinClearTest() {
+    scoped_feature_list_.InitWithFeatureStates(
+        {{kTrustedVaultSharedRecoveryFactorsAndEncryption, true},
+         {kTrustedVaultClearLocalStateOnReset, GetParam()}});
+  }
+
+  CoreAccountInfo SeedAccountWithCachedGpmPinAndKeys() {
+    const CoreAccountInfo account = MakeAccountInfoWithGaiaId("user");
+    file_access()->SetStoredLocalDomainsData(
+        MakeLocalDataWithCachedGpmPin(account));
+    backend()->ReadDataFromDisk();
+    SetPrimaryAccountWithUnknownAuthError(account);
+    backend()->StoreKeys(account.gaia, SecurityDomainId::kChromeSync,
+                         {{1, 2, 3}}, /*last_key_version=*/1);
+    backend()->StoreKeys(account.gaia, SecurityDomainId::kPasskeys, {{4, 5, 6}},
+                         /*last_key_version=*/1);
+    return account;
+  }
+
+  bool HasCachedGpmPin(const CoreAccountInfo& account) {
+    TrustedVaultGpmPinClient::GetCachedPinStateResult result =
+        backend()->GetCachedGpmPinState(account);
+    EXPECT_TRUE(result.has_value());
+    return result.has_value() && result->has_value();
+  }
+
+ private:
+  base::test::ScopedFeatureList scoped_feature_list_;
+};
+
+TEST_P(StandaloneTrustedVaultBackendGpmPinClearTest,
+       ShouldPreserveCachedGpmPinStateOnOverlappingPasskeysRotation) {
+  const CoreAccountInfo kAccount = SeedAccountWithCachedGpmPinAndKeys();
+
+  backend()->StoreKeys(kAccount.gaia, SecurityDomainId::kPasskeys,
+                       {{4, 5, 6}, {7, 8, 9}}, /*last_key_version=*/2);
+
+  EXPECT_TRUE(HasCachedGpmPin(kAccount));
+}
+
+TEST_P(StandaloneTrustedVaultBackendGpmPinClearTest,
+       ShouldPreserveCachedGpmPinStateOnChromeSyncReset) {
+  const CoreAccountInfo kAccount = SeedAccountWithCachedGpmPinAndKeys();
+
+  backend()->StoreKeys(kAccount.gaia, SecurityDomainId::kChromeSync,
+                       {{7, 8, 9}}, /*last_key_version=*/1);
+
+  EXPECT_TRUE(HasCachedGpmPin(kAccount));
+}
+
+TEST_P(StandaloneTrustedVaultBackendGpmPinClearTest,
+       ShouldPreserveCachedGpmPinStateOnClearChromeSyncLocalData) {
+  const CoreAccountInfo kAccount = SeedAccountWithCachedGpmPinAndKeys();
+
+  backend()->ClearLocalDataForAccount(kAccount, SecurityDomainId::kChromeSync);
+
+  EXPECT_TRUE(HasCachedGpmPin(kAccount));
+}
+
+TEST_P(StandaloneTrustedVaultBackendGpmPinClearTest,
+       ShouldClearCachedGpmPinStateOnClearPasskeysLocalData) {
+  const CoreAccountInfo kAccount = SeedAccountWithCachedGpmPinAndKeys();
+  const int writes_before = file_access()->write_count();
+
+  backend()->ClearLocalDataForAccount(kAccount, SecurityDomainId::kPasskeys);
+
+  EXPECT_EQ(file_access()->write_count(), writes_before + 1);
+  EXPECT_FALSE(HasCachedGpmPin(kAccount));
+}
+
+TEST_P(StandaloneTrustedVaultBackendGpmPinClearTest,
+       ShouldClearCachedGpmPinStateOnDisjointPasskeysReset) {
+  const CoreAccountInfo kAccount = SeedAccountWithCachedGpmPinAndKeys();
+  ASSERT_TRUE(HasCachedGpmPin(kAccount));
+  storage()->SetRecoveryFactorRegistered(
+      kAccount.gaia, SecurityDomainId::kPasskeys,
+      LocalRecoveryFactorType::kPhysicalDevice, /*registered=*/true);
+  const int writes_before = file_access()->write_count();
+
+  backend()->StoreKeys(kAccount.gaia, SecurityDomainId::kPasskeys,
+                       {{10, 11, 12}}, /*last_key_version=*/1);
+
+  EXPECT_EQ(file_access()->write_count(), writes_before + 1);
+  EXPECT_FALSE(HasCachedGpmPin(kAccount));
+  EXPECT_EQ(storage()->IsRecoveryFactorRegistered(
+                kAccount.gaia, SecurityDomainId::kPasskeys,
+                LocalRecoveryFactorType::kPhysicalDevice),
+            !GetParam());
+}
+
+INSTANTIATE_TEST_SUITE_P(,
+                         StandaloneTrustedVaultBackendGpmPinClearTest,
+                         testing::Bool(),
+                         [](const testing::TestParamInfo<bool>& info) {
+                           return info.param ? "ClearLocalStateOnResetEnabled"
+                                             : "ClearLocalStateOnResetDisabled";
+                         });
 }  // namespace
 
 }  // namespace trusted_vault

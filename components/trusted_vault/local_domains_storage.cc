@@ -973,4 +973,18 @@ void LocalDomainsStorage::SetGpmPinState(const GaiaId& gaia_id,
   });
 }
 
+void LocalDomainsStorage::ClearGpmPinState(const GaiaId& gaia_id) {
+  CHECK(data_.has_value());
+  trusted_vault_pb::UserDomainData* user = FindUser(gaia_id);
+  const bool had_pin_data = user && user->has_gpm_pin_data();
+  const bool had_hash = gpm_pin_scrypt_hashes_.erase(gaia_id) > 0;
+  if (!had_pin_data && !had_hash) {
+    return;
+  }
+  if (had_pin_data) {
+    user->clear_gpm_pin_data();
+  }
+  WriteToDisk();
+}
+
 }  // namespace trusted_vault

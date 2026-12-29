@@ -27,9 +27,11 @@ class FakeLocalDomainsStorageFileAccess
   void SetStoredLocalDomainsData(
       const trusted_vault_pb::LocalDomainsData& data);
   trusted_vault_pb::LocalDomainsData GetStoredLocalDomainsData() const;
+  int write_count() const { return write_count_; }
 
  private:
   trusted_vault_pb::LocalDomainsData stored_data_;
+  int write_count_ = 0;
 };
 
 }  // namespace trusted_vault

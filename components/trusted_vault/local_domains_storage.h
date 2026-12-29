@@ -161,6 +161,7 @@ class LocalDomainsStorage : public StandaloneTrustedVaultStorage {
   // GpmPinStorage implementation:
   ReadResult GetGpmPinState(const GaiaId& gaia_id) const override;
   void SetGpmPinState(const GaiaId& gaia_id, const GpmPinState& state) override;
+  void ClearGpmPinState(const GaiaId& gaia_id) override;
 
  private:
   struct ProductKeyEntry {

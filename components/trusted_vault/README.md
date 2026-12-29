@@ -153,9 +153,9 @@ Background Sequence (MayBlock)                       v
             timestamp of the last failed request for client-side throttling.
         *   `DegradedRecoverabilityStorage` (per-user, per-domain): Stores
             cached degraded recoverability state and last refresh timestamp.
-        *   `GpmPinStorage` (per-user, domain-independent): Reads and writes
-            cached Google Password Manager (GPM) PIN metadata and failed-attempt
-            state.
+        *   `GpmPinStorage` (per-user, domain-independent): Reads, writes, and
+            clears cached Google Password Manager (GPM) PIN metadata and
+            failed-attempt state.
 *   **`LegacyStandaloneTrustedVaultStorage`**
     (`legacy_standalone_trusted_vault_storage.h`):
     Static migration helper used only when `local_domains_data.pb` does not yet

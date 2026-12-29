@@ -431,10 +431,15 @@ void StandaloneTrustedVaultBackend::StoreKeysInternal(
 
   const bool keys_changed =
       keys != storage_->GetVaultKeys(gaia_id, security_domain);
-  const bool reset_domain_state =
+  const bool disjoint_external_keys =
       key_update_origin == KeyUpdateOrigin::kExternal &&
-      ShouldResetDomainStateOnExternalStoreKeys(gaia_id, security_domain, keys,
-                                                last_key_version);
+      IsDisjointExternalStoreKeys(gaia_id, security_domain, keys,
+                                  last_key_version);
+  const bool reset_domain_state =
+      disjoint_external_keys &&
+      base::FeatureList::IsEnabled(kTrustedVaultClearLocalStateOnReset);
+  const bool clear_gpm_pin_state =
+      disjoint_external_keys && security_domain == SecurityDomainId::kPasskeys;
 
   storage_->BatchMutateStorage([&] {
     if (reset_domain_state) {
@@ -448,6 +453,12 @@ void StandaloneTrustedVaultBackend::StoreKeysInternal(
       // be relevant.
       storage_->SetLastRegistrationReturnedLocalDataObsolete(
           gaia_id, security_domain, false);
+    }
+    if (clear_gpm_pin_state) {
+      // GPM PIN is registered in the passkeys security domain; resetting
+      // passkeys invalidates any locally cached GPM PIN state even when
+      // `kTrustedVaultClearLocalStateOnReset` is disabled.
+      storage_->ClearGpmPinState(gaia_id);
     }
     storage_->SetVaultKeys(gaia_id, security_domain, keys, last_key_version);
     storage_->SetKeysMarkedAsStaleByConsumer(gaia_id, security_domain, false);
@@ -464,7 +475,7 @@ void StandaloneTrustedVaultBackend::StoreKeysInternal(
   MaybeRegisterLocalRecoveryFactors(security_domain);
 }
 
-bool StandaloneTrustedVaultBackend::ShouldResetDomainStateOnExternalStoreKeys(
+bool StandaloneTrustedVaultBackend::IsDisjointExternalStoreKeys(
     const GaiaId& gaia_id,
     SecurityDomainId security_domain,
     const std::vector<std::vector<uint8_t>>& new_keys,
@@ -498,7 +509,7 @@ bool StandaloneTrustedVaultBackend::ShouldResetDomainStateOnExternalStoreKeys(
 
   RecordTrustedVaultStoreKeysStatus(
       security_domain, TrustedVaultStoreKeysStatusForUMA::kDisjointKeys);
-  return base::FeatureList::IsEnabled(kTrustedVaultClearLocalStateOnReset);
+  return true;
 }
 
 void StandaloneTrustedVaultBackend::SetPrimaryAccount(
@@ -852,7 +863,12 @@ void StandaloneTrustedVaultBackend::ClearLocalDataForAccount(
     const CoreAccountInfo& account_info,
     SecurityDomainId security_domain) {
   CHECK(GetSupportedSecurityDomainIdValues().contains(security_domain));
-  storage_->ClearDomainDataForUser(account_info.gaia, security_domain);
+  storage_->BatchMutateStorage([&] {
+    storage_->ClearDomainDataForUser(account_info.gaia, security_domain);
+    if (security_domain == SecurityDomainId::kPasskeys) {
+      storage_->ClearGpmPinState(account_info.gaia);
+    }
+  });
 
   // This codepath is invoked as part of sync reset. While sync reset can cause
   // resetting the primary account, this is not the case for ChromeOS and Butter

@@ -41,6 +41,8 @@ class ErrorGpmPinStorage : public GpmPinStorage {
   void SetGpmPinState(const GaiaId& gaia_id,
                       const GpmPinState& state) override {}
 
+  void ClearGpmPinState(const GaiaId& gaia_id) override {}
+
  private:
   const Error error_;
 };
