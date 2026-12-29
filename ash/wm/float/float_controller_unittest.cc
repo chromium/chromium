@@ -63,7 +63,9 @@
 #include "chromeos/ui/frame/header_view.h"
 #include "chromeos/ui/frame/immersive/immersive_fullscreen_controller.h"
 #include "chromeos/ui/wm/constants.h"
+#include "testing/gmock/include/gmock/gmock.h"
 #include "ui/aura/client/aura_constants.h"
+#include "ui/aura/test/mock_window_observer.h"
 #include "ui/aura/test/test_window_delegate.h"
 #include "ui/aura/window_observer.h"
 #include "ui/base/hit_test.h"
@@ -113,61 +115,6 @@ bool IsVisiblyAnimating(aura::Window* window) {
   ui::LayerAnimator* animator = window->layer()->GetAnimator();
   return animator->is_animating() && animator->tween_type() != gfx::Tween::ZERO;
 }
-
-// Counts the amount of times a window's layer has be recreated. Used to ensure
-// we are not using the cross-fade animation while dragging.
-class WindowLayerRecreatedCounter : public aura::WindowObserver {
- public:
-  explicit WindowLayerRecreatedCounter(aura::Window* window) {
-    window_observation_.Observe(window);
-  }
-  WindowLayerRecreatedCounter(const WindowLayerRecreatedCounter&) = delete;
-  WindowLayerRecreatedCounter& operator=(const WindowLayerRecreatedCounter&) =
-      delete;
-  ~WindowLayerRecreatedCounter() override = default;
-
-  int recreated_count() const { return recreated_count_; }
-
-  // aura::WindowObserver:
-  void OnWindowDestroying(aura::Window* window) override {
-    window_observation_.Reset();
-  }
-  void OnWindowLayerRecreated(aura::Window* window) override {
-    ++recreated_count_;
-  }
-
- private:
-  int recreated_count_ = 0;
-
-  base::ScopedObservation<aura::Window, aura::WindowObserver>
-      window_observation_{this};
-};
-
-// Deletes the observed window when it becomes visible.
-class DeleteOnShowObserver : public aura::WindowObserver {
- public:
-  explicit DeleteOnShowObserver(aura::Window* window) {
-    window_observation_.Observe(window);
-  }
-  DeleteOnShowObserver(const DeleteOnShowObserver&) = delete;
-  DeleteOnShowObserver& operator=(const DeleteOnShowObserver&) = delete;
-  ~DeleteOnShowObserver() override = default;
-
-  // aura::WindowObserver:
-  void OnWindowVisibilityChanged(aura::Window* window, bool visible) override {
-    if (visible && window_observation_.IsObservingSource(window)) {
-      window_observation_.Reset();
-      delete window;
-    }
-  }
-  void OnWindowDestroying(aura::Window* window) override {
-    window_observation_.Reset();
-  }
-
- private:
-  base::ScopedObservation<aura::Window, aura::WindowObserver>
-      window_observation_{this};
-};
 
 }  // namespace
 
@@ -1500,37 +1447,6 @@ class TabletWindowFloatTest : public WindowFloatTest,
   std::optional<display::ScopedDisplayObserver> display_observer_;
 };
 
-// Test class used to keep track of the amount of times the tuck education nudge
-// has appeared.
-class NudgeCounter : public aura::WindowObserver {
- public:
-  NudgeCounter() {
-    window_observation_.Observe(Shell::Get()->GetPrimaryRootWindow());
-  }
-  NudgeCounter(const NudgeCounter&) = delete;
-  NudgeCounter& operator=(const NudgeCounter&) = delete;
-  ~NudgeCounter() override = default;
-
-  int nudge_count() const { return nudge_count_; }
-
-  // aura::WindowObserver:
-  void OnWindowHierarchyChanged(const HierarchyChangeParams& params) override {
-    if (params.target->GetName() == "TuckEducationNudgeWidget" &&
-        params.new_parent) {
-      nudge_count_++;
-    }
-  }
-  void OnWindowDestroying(aura::Window* window) override {
-    window_observation_.Reset();
-  }
-
- private:
-  int nudge_count_ = 0;
-
-  base::ScopedObservation<aura::Window, aura::WindowObserver>
-      window_observation_{this};
-};
-
 TEST_F(TabletWindowFloatTest, TabletClamshellTransition) {
   auto window1 = CreateFloatedWindow();
 
@@ -1884,13 +1800,13 @@ TEST_F(TabletWindowFloatTest, Dragging) {
   // point. Also verify that we do not recreate the window while dragging - this
   // would mean we are using a cross-fade animation. See b/272529481 for more
   // details.
-  WindowLayerRecreatedCounter recreated_counter(window.get());
+  aura::test::NiceMockWindowObserver observer(window.get());
+  EXPECT_CALL(observer, OnWindowLayerRecreated).Times(0);
   for (const gfx::Point& point :
        {gfx::Point(10, 10), gfx::Point(100, 10), gfx::Point(400, 400)}) {
     event_generator->MoveTouch(point);
     EXPECT_EQ(point, header_view->GetBoundsInScreen().CenterPoint());
   }
-  EXPECT_EQ(0, recreated_counter.recreated_count());
 }
 
 // Tests that there is no crash when maximizing a dragged floated window.
@@ -2088,7 +2004,12 @@ TEST_F(TabletWindowFloatDeathTest, DestroyWindowWhileUntucking) {
   ASSERT_TRUE(float_controller->IsFloatedWindowTuckedForTablet(window.get()));
   ASSERT_FALSE(window->IsVisible());
 
-  DeleteOnShowObserver observer(window.get());
+  aura::test::NiceMockWindowObserver observer(window.get());
+  ON_CALL(observer, OnWindowVisibilityChanged(window.get(), true))
+      .WillByDefault([&]() {
+        observer.Reset();
+        delete window.get();
+      });
   EXPECT_DEATH_IF_SUPPORTED(
       float_controller->MaybeUntuckFloatedWindowForTablet(window.get()), "");
 }
@@ -2096,33 +2017,6 @@ TEST_F(TabletWindowFloatDeathTest, DestroyWindowWhileUntucking) {
 // Tests that unfloating a tucked window when it becomes visible during
 // untucking leaves the window unfloated and visible.
 TEST_F(TabletWindowFloatTest, UnfloatWhileUntucking) {
-  class UnfloatOnShowObserver : public aura::WindowObserver {
-   public:
-    explicit UnfloatOnShowObserver(aura::Window* window) {
-      window_observation_.Observe(window);
-    }
-    UnfloatOnShowObserver(const UnfloatOnShowObserver&) = delete;
-    UnfloatOnShowObserver& operator=(const UnfloatOnShowObserver&) = delete;
-    ~UnfloatOnShowObserver() override = default;
-
-    // aura::WindowObserver:
-    void OnWindowVisibilityChanged(aura::Window* window,
-                                   bool visible) override {
-      if (visible && window_observation_.IsObservingSource(window)) {
-        window_observation_.Reset();
-        const WMEvent restore_event(WM_EVENT_RESTORE);
-        WindowState::Get(window)->OnWMEvent(&restore_event);
-      }
-    }
-    void OnWindowDestroying(aura::Window* window) override {
-      window_observation_.Reset();
-    }
-
-   private:
-    base::ScopedObservation<aura::Window, aura::WindowObserver>
-        window_observation_{this};
-  };
-
   Shell::Get()->tablet_mode_controller()->SetEnabledForTest(true);
   std::unique_ptr<aura::Window> window = CreateFloatedWindow();
 
@@ -2131,7 +2025,13 @@ TEST_F(TabletWindowFloatTest, UnfloatWhileUntucking) {
   ASSERT_TRUE(float_controller->IsFloatedWindowTuckedForTablet(window.get()));
   ASSERT_FALSE(window->IsVisible());
 
-  UnfloatOnShowObserver observer(window.get());
+  aura::test::NiceMockWindowObserver observer(window.get());
+  EXPECT_CALL(observer, OnWindowVisibilityChanged(window.get(), true))
+      .WillOnce([&]() {
+        observer.Reset();
+        const WMEvent restore_event(WM_EVENT_RESTORE);
+        WindowState::Get(window.get())->OnWMEvent(&restore_event);
+      });
   views::Widget* tuck_handle_widget =
       float_controller->GetTuckHandleWidget(window.get());
   ASSERT_TRUE(tuck_handle_widget);
@@ -2545,7 +2445,17 @@ TEST_F(TabletWindowFloatTest, EducationPreferences) {
   // Advance clock so we aren't at zero time.
   test_clock.Advance(base::Hours(25));
 
-  NudgeCounter nudge_counter;
+  int nudge_count = 0;
+  aura::test::NiceMockWindowObserver observer(
+      Shell::Get()->GetPrimaryRootWindow());
+  EXPECT_CALL(observer, OnWindowHierarchyChanged)
+      .WillRepeatedly(
+          [&](const aura::WindowObserver::HierarchyChangeParams& params) {
+            if (params.target->GetName() == "TuckEducationNudgeWidget" &&
+                params.new_parent) {
+              ++nudge_count;
+            }
+          });
 
   // Float the nudge three times, count should increment each time.
   for (int i = 0; i < 3; i++) {
@@ -2561,7 +2471,7 @@ TEST_F(TabletWindowFloatTest, EducationPreferences) {
     test_clock.Advance(base::Hours(25));
   }
 
-  EXPECT_EQ(3, nudge_counter.nudge_count());
+  EXPECT_EQ(3, nudge_count);
 
   // Float the window once more.
   std::unique_ptr<aura::Window> window =
@@ -2571,7 +2481,7 @@ TEST_F(TabletWindowFloatTest, EducationPreferences) {
   window.reset();
 
   // Counter should not increment as nudge was not shown.
-  EXPECT_EQ(3, nudge_counter.nudge_count());
+  EXPECT_EQ(3, nudge_count);
 
   TabletModeTuckEducation::SetOverrideClockForTesting(nullptr);
 }

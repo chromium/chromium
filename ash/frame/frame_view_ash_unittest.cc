@@ -34,7 +34,9 @@
 #include "chromeos/ui/frame/immersive/immersive_fullscreen_controller.h"
 #include "chromeos/ui/frame/immersive/immersive_fullscreen_controller_test_api.h"
 #include "chromeos/ui/vector_icons/vector_icons.h"
+#include "testing/gmock/include/gmock/gmock.h"
 #include "ui/aura/client/aura_constants.h"
+#include "ui/aura/test/mock_window_observer.h"
 #include "ui/aura/window.h"
 #include "ui/aura/window_targeter.h"
 #include "ui/base/accelerators/accelerator.h"
@@ -390,29 +392,15 @@ TEST_F(FrameViewAshTest, OpeningAppsInTabletMode) {
 
 // Regression test for https://b/331238593. See bug for more details.
 TEST_F(FrameViewAshTest, NoCrashOnTabletChangesWithinWindowDestruction) {
-  class WindowTestObserver : public aura::WindowObserver {
-   public:
-    explicit WindowTestObserver(aura::Window* window) {
-      window_observation_.Observe(window);
-    }
-    ~WindowTestObserver() override = default;
-
-    void OnWindowDestroying(aura::Window* window) override {
-      // Simulate a tablet state change from within window destruction. It's not
-      // clear how this may happen in production, but it triggers the same
-      // reported crash stack.
-      TabletModeControllerTestApi().EnterTabletMode();
-      window_observation_.Reset();
-    }
-
-   private:
-    base::ScopedObservation<aura::Window, aura::WindowObserver>
-        window_observation_{this};
-  };
-
   auto test_window =
       CreateWindowWithAppType(chromeos::AppType::NON_APP, {200, 200});
-  WindowTestObserver obs(test_window.get());
+  aura::test::NiceMockWindowObserver obs(test_window.get());
+  EXPECT_CALL(obs, OnWindowDestroying(test_window.get())).WillOnce([&]() {
+    // Simulate a tablet state change from within window destruction. It's not
+    // clear how this may happen in production, but it triggers the same
+    // reported crash stack.
+    TabletModeControllerTestApi().EnterTabletMode();
+  });
   test_window.reset();
 }
 

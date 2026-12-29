@@ -36,6 +36,7 @@
 #include "ui/aura/client/capture_client.h"
 #include "ui/aura/client/drag_drop_client_observer.h"
 #include "ui/aura/client/drag_drop_delegate.h"
+#include "ui/aura/test/mock_window_observer.h"
 #include "ui/aura/test/test_window_delegate.h"
 #include "ui/aura/window_event_dispatcher.h"
 #include "ui/aura/window_tree_host.h"
@@ -1055,24 +1056,6 @@ TEST_F(DragDropControllerTest, DragDropWithChangingIcon) {
   EXPECT_FALSE(drag_view2->drag_done_received_);
 }
 
-namespace {
-
-class DragImageWindowObserver : public aura::WindowObserver {
- public:
-  void OnWindowDestroying(aura::Window* window) override {
-    window_location_on_destroying_ = window->GetBoundsInScreen().origin();
-  }
-
-  gfx::Point window_location_on_destroying() const {
-    return window_location_on_destroying_;
-  }
-
- public:
-  gfx::Point window_location_on_destroying_;
-};
-
-}  // namespace
-
 // Verifies the drag image moves back to the position where drag is started
 // across displays when drag is cancelled.
 TEST_F(DragDropControllerTest, DragCancelAcrossDisplays) {
@@ -1091,9 +1074,14 @@ TEST_F(DragDropControllerTest, DragCancelAcrossDisplays) {
         std::move(data), window->GetRootWindow(), window, gfx::Point(5, 5),
         ui::DragDropTypes::DRAG_MOVE, ui::mojom::DragEventSource::kMouse);
 
-    DragImageWindowObserver observer;
     ASSERT_TRUE(GetDragImageWindow());
-    GetDragImageWindow()->AddObserver(&observer);
+    gfx::Point window_location_on_destroying;
+    aura::test::NiceMockWindowObserver observer(GetDragImageWindow());
+    EXPECT_CALL(observer, OnWindowDestroying(GetDragImageWindow()))
+        .WillOnce([&](aura::Window* image_window) {
+          window_location_on_destroying =
+              image_window->GetBoundsInScreen().origin();
+        });
 
     {
       ui::MouseEvent e(ui::EventType::kMouseDragged, gfx::Point(200, 0),
@@ -1113,7 +1101,7 @@ TEST_F(DragDropControllerTest, DragCancelAcrossDisplays) {
     // Make sure all pending tasks complete to finish cancellation.
     base::RunLoop().RunUntilIdle();
 
-    EXPECT_EQ("5,5", observer.window_location_on_destroying().ToString());
+    EXPECT_EQ("5,5", window_location_on_destroying.ToString());
   }
 
   {
@@ -1123,9 +1111,14 @@ TEST_F(DragDropControllerTest, DragCancelAcrossDisplays) {
     drag_drop_controller_->StartDragAndDrop(
         std::move(data), window->GetRootWindow(), window, gfx::Point(405, 405),
         ui::DragDropTypes::DRAG_MOVE, ui::mojom::DragEventSource::kMouse);
-    DragImageWindowObserver observer;
     ASSERT_TRUE(GetDragImageWindow());
-    GetDragImageWindow()->AddObserver(&observer);
+    gfx::Point window_location_on_destroying;
+    aura::test::NiceMockWindowObserver observer(GetDragImageWindow());
+    EXPECT_CALL(observer, OnWindowDestroying(GetDragImageWindow()))
+        .WillOnce([&](aura::Window* image_window) {
+          window_location_on_destroying =
+              image_window->GetBoundsInScreen().origin();
+        });
 
     {
       ui::MouseEvent e(ui::EventType::kMouseDragged, gfx::Point(600, 0),
@@ -1145,7 +1138,7 @@ TEST_F(DragDropControllerTest, DragCancelAcrossDisplays) {
     // Make sure all pending tasks complete to finish cancellation.
     base::RunLoop().RunUntilIdle();
 
-    EXPECT_EQ("405,405", observer.window_location_on_destroying().ToString());
+    EXPECT_EQ("405,405", window_location_on_destroying.ToString());
   }
   for (aura::Window::Windows::iterator iter = root_windows.begin();
        iter != root_windows.end(); ++iter) {
@@ -1631,11 +1624,16 @@ TEST_F(DragDropControllerTest, DragImageSizeAndOffsetClamped) {
             GetDragImageWindow()->GetBoundsInScreen());
   EXPECT_EQ((gfx::Size{100, 80}), GetDragImage().size());
 
-  DragImageWindowObserver observer;
-  GetDragImageWindow()->AddObserver(&observer);
+  gfx::Point window_location_on_destroying;
+  aura::test::NiceMockWindowObserver observer(GetDragImageWindow());
+  EXPECT_CALL(observer, OnWindowDestroying(GetDragImageWindow()))
+      .WillOnce([&](aura::Window* image_window) {
+        window_location_on_destroying =
+            image_window->GetBoundsInScreen().origin();
+      });
   drag_drop_controller_->DragCancel();
   CompleteCancelAnimation();
-  EXPECT_EQ(gfx::Point(200, 220), observer.window_location_on_destroying());
+  EXPECT_EQ(gfx::Point(200, 220), window_location_on_destroying);
 }
 
 TEST_F(DragDropControllerTest, ObserverNotifiedOfDestruction) {

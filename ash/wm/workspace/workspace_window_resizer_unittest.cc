@@ -35,7 +35,9 @@
 #include "base/timer/timer.h"
 #include "chromeos/ui/base/window_properties.h"
 #include "chromeos/ui/frame/caption_buttons/snap_controller.h"
+#include "testing/gmock/include/gmock/gmock.h"
 #include "ui/aura/client/aura_constants.h"
+#include "ui/aura/test/mock_window_observer.h"
 #include "ui/aura/test/test_window_delegate.h"
 #include "ui/aura/test/test_windows.h"
 #include "ui/aura/window.h"
@@ -2696,31 +2698,6 @@ TEST_F(MultiOrientationDisplayWorkspaceWindowResizerTest, Edge) {
   }
 }
 
-namespace {
-
-class DeleteResizerWindowObserver : public aura::WindowObserver {
- public:
-  explicit DeleteResizerWindowObserver(std::unique_ptr<WindowResizer>* resizer)
-      : resizer_(resizer) {}
-  DeleteResizerWindowObserver(const DeleteResizerWindowObserver&) = delete;
-  DeleteResizerWindowObserver& operator=(const DeleteResizerWindowObserver&) =
-      delete;
-  ~DeleteResizerWindowObserver() override = default;
-
-  void OnWindowPropertyChanged(aura::Window* window,
-                               const void* key,
-                               intptr_t old) override {
-    if (key == chromeos::kFrameRestoreLookKey && resizer_->get()) {
-      EXPECT_DEATH(resizer_->reset(), "");
-    }
-  }
-
- private:
-  raw_ptr<std::unique_ptr<WindowResizer>> resizer_;
-};
-
-}  // namespace
-
 using WorkspaceWindowResizerDeathTest = WorkspaceWindowResizerTest;
 
 TEST_F(WorkspaceWindowResizerDeathTest, BlockDeleteDuringUnmaximizeDrag) {
@@ -2735,14 +2712,18 @@ TEST_F(WorkspaceWindowResizerDeathTest, BlockDeleteDuringUnmaximizeDrag) {
   std::unique_ptr<WindowResizer> resizer = CreateResizerForTest(window.get());
   ASSERT_TRUE(resizer);
 
-  DeleteResizerWindowObserver observer(&resizer);
-  window->AddObserver(&observer);
+  aura::test::NiceMockWindowObserver observer(window.get());
+  EXPECT_CALL(observer, OnWindowPropertyChanged).Times(testing::AnyNumber());
+  EXPECT_CALL(observer,
+              OnWindowPropertyChanged(
+                  window.get(), chromeos::kFrameRestoreLookKey, testing::_))
+      .WillOnce([&]() { EXPECT_DEATH(resizer.reset(), ""); });
 
   // Dragging the maximized window will set kFrameRestoreLookKey property and
   // trigger CrossFadeAnimation. The ScopedDeleteBlocker will prevent deleting
   // the resizer during this.
   resizer->Drag(CalculateDragPoint(*resizer, 0, 50), 0);
-  window->RemoveObserver(&observer);
+  observer.Reset();
 
   resizer->CompleteDrag();
   EXPECT_FALSE(window_state->IsMaximized());

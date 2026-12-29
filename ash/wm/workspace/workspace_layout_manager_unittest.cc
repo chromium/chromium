@@ -82,9 +82,11 @@
 #include "chromeos/ash/components/audio/sounds.h"
 #include "chromeos/ui/base/app_types.h"
 #include "chromeos/ui/base/window_properties.h"
+#include "testing/gmock/include/gmock/gmock.h"
 #include "ui/aura/client/aura_constants.h"
 #include "ui/aura/client/focus_client.h"
 #include "ui/aura/client/window_parenting_client.h"
+#include "ui/aura/test/mock_window_observer.h"
 #include "ui/aura/test/test_window_delegate.h"
 #include "ui/aura/window.h"
 #include "ui/aura/window_observer.h"
@@ -448,56 +450,35 @@ TEST_F(WorkspaceLayoutManagerTest, FullscreenInDisplayToBeRestored) {
   EXPECT_EQ("295,0 130x40", window->GetBoundsInScreen().ToString());
 }
 
-// aura::WindowObserver implementation used by
-// DontClobberRestoreBoundsWindowObserver. This code mirrors what
-// BrowserNativeWidgetAsh does. In particular when this code sees the window was
-// maximized it changes the bounds of a secondary window. The secondary window
-// mirrors the status window.
-class DontClobberRestoreBoundsWindowObserver : public aura::WindowObserver {
- public:
-  DontClobberRestoreBoundsWindowObserver() : window_(nullptr) {}
-
-  DontClobberRestoreBoundsWindowObserver(
-      const DontClobberRestoreBoundsWindowObserver&) = delete;
-  DontClobberRestoreBoundsWindowObserver& operator=(
-      const DontClobberRestoreBoundsWindowObserver&) = delete;
-
-  void set_window(aura::Window* window) { window_ = window; }
-
-  // aura::WindowObserver:
-  void OnWindowPropertyChanged(aura::Window* window,
-                               const void* key,
-                               intptr_t old) override {
-    if (!window_)
-      return;
-
-    if (WindowState::Get(window)->IsMaximized()) {
-      aura::Window* w = window_;
-      window_ = nullptr;
-
-      gfx::Rect shelf_bounds(AshTestBase::GetPrimaryShelf()->GetIdealBounds());
-      const gfx::Rect& window_bounds(w->bounds());
-      w->SetBounds(gfx::Rect(window_bounds.x(), shelf_bounds.y() - 1,
-                             window_bounds.width(), window_bounds.height()));
-    }
-  }
-
- private:
-  raw_ptr<aura::Window> window_;
-};
-
 // Creates a window, maximized the window and from within the maximized
 // notification sets the bounds of a window to overlap the shelf. Verifies this
 // doesn't effect the restore bounds.
 TEST_F(WorkspaceLayoutManagerTest, DontClobberRestoreBounds) {
-  DontClobberRestoreBoundsWindowObserver window_observer;
   std::unique_ptr<aura::Window> window =
       std::make_unique<aura::Window>(nullptr, aura::client::WINDOW_TYPE_NORMAL);
   window->Init(ui::LAYER_TEXTURED);
   window->SetBounds(gfx::Rect(10, 20, 30, 40));
+  aura::Window* secondary_window = nullptr;
   // NOTE: for this test to exercise the failure the observer needs to be added
   // before the parent set. This mimics what BrowserNativeWidgetAsh does.
-  window->AddObserver(&window_observer);
+  aura::test::NiceMockWindowObserver window_observer(window.get());
+  EXPECT_CALL(window_observer, OnWindowPropertyChanged)
+      .WillRepeatedly([&](aura::Window* observed, const void*, intptr_t) {
+        if (!secondary_window) {
+          return;
+        }
+        if (WindowState::Get(observed)->IsMaximized()) {
+          aura::Window* w = secondary_window;
+          secondary_window = nullptr;
+
+          gfx::Rect shelf_bounds(
+              AshTestBase::GetPrimaryShelf()->GetIdealBounds());
+          const gfx::Rect& window_bounds(w->bounds());
+          w->SetBounds(gfx::Rect(window_bounds.x(), shelf_bounds.y() - 1,
+                                 window_bounds.width(),
+                                 window_bounds.height()));
+        }
+      });
   ParentWindowInPrimaryRootWindow(window.get());
   window->Show();
 
@@ -509,10 +490,10 @@ TEST_F(WorkspaceLayoutManagerTest, DontClobberRestoreBounds) {
   ::wm::AddTransientChild(window.get(), window2.get());
   window2->Show();
 
-  window_observer.set_window(window2.get());
+  secondary_window = window2.get();
   window_state->Maximize();
   EXPECT_EQ("10,20 30x40", window_state->GetRestoreBoundsInScreen().ToString());
-  window->RemoveObserver(&window_observer);
+  window_observer.Reset();
 }
 
 // Verifies when a window is maximized all descendant windows have a size.
@@ -1482,65 +1463,32 @@ TEST_F(WorkspaceLayoutManagerSoloTest,
   EXPECT_EQ(1, delegate->window_state_request_count());
 }
 
-// A aura::WindowObserver which sets the focus when the window becomes visible.
-class FocusDuringUnminimizeWindowObserver : public aura::WindowObserver {
- public:
-  FocusDuringUnminimizeWindowObserver()
-      : window_(nullptr), show_state_(ui::mojom::WindowShowState::kEnd) {}
-
-  FocusDuringUnminimizeWindowObserver(
-      const FocusDuringUnminimizeWindowObserver&) = delete;
-  FocusDuringUnminimizeWindowObserver& operator=(
-      const FocusDuringUnminimizeWindowObserver&) = delete;
-
-  ~FocusDuringUnminimizeWindowObserver() override { SetWindow(nullptr); }
-
-  void SetWindow(aura::Window* window) {
-    if (window_)
-      window_->RemoveObserver(this);
-    window_ = window;
-    if (window_)
-      window_->AddObserver(this);
-  }
-
-  // aura::WindowObserver:
-  void OnWindowVisibilityChanged(aura::Window* window, bool visible) override {
-    if (window_) {
-      if (visible)
-        aura::client::GetFocusClient(window_)->FocusWindow(window_);
-      show_state_ = window_->GetProperty(aura::client::kShowStateKey);
-    }
-  }
-
-  ui::mojom::WindowShowState GetShowStateAndReset() {
-    ui::mojom::WindowShowState ret = show_state_;
-    show_state_ = ui::mojom::WindowShowState::kEnd;
-    return ret;
-  }
-
- private:
-  raw_ptr<aura::Window> window_;
-  ui::mojom::WindowShowState show_state_;
-};
-
 // Make sure that the window's show state is correct in
 // WindowObserver::OnWindowTargetVisibilityChanged(), and setting focus in this
 // callback doesn't cause DCHECK error.  See crbug.com/168383.
 TEST_F(WorkspaceLayoutManagerSoloTest, FocusDuringUnminimize) {
-  FocusDuringUnminimizeWindowObserver observer;
   std::unique_ptr<aura::Window> window(
       CreateTestWindowInShell({.bounds = {100, 100, 100, 100}}));
-  observer.SetWindow(window.get());
+  aura::test::NiceMockWindowObserver observer(window.get());
+  EXPECT_CALL(observer, OnWindowVisibilityChanged(window.get(), false))
+      .WillOnce([](aura::Window* target, bool) {
+        EXPECT_EQ(ui::mojom::WindowShowState::kMinimized,
+                  target->GetProperty(aura::client::kShowStateKey));
+      });
   window->SetProperty(aura::client::kShowStateKey,
                       ui::mojom::WindowShowState::kMinimized);
   EXPECT_FALSE(window->IsVisible());
-  EXPECT_EQ(ui::mojom::WindowShowState::kMinimized,
-            observer.GetShowStateAndReset());
+  testing::Mock::VerifyAndClearExpectations(&observer);
+
+  EXPECT_CALL(observer, OnWindowVisibilityChanged(window.get(), true))
+      .WillOnce([](aura::Window* target, bool) {
+        aura::client::GetFocusClient(target)->FocusWindow(target);
+        EXPECT_EQ(ui::mojom::WindowShowState::kNormal,
+                  target->GetProperty(aura::client::kShowStateKey));
+      });
   window->Show();
   EXPECT_TRUE(window->IsVisible());
-  EXPECT_EQ(ui::mojom::WindowShowState::kNormal,
-            observer.GetShowStateAndReset());
-  observer.SetWindow(nullptr);
+  observer.Reset();
 }
 
 // Tests maximized window size during root window resize.

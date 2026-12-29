@@ -133,9 +133,11 @@
 #include "components/user_manager/fake_user_manager.h"
 #include "components/user_manager/scoped_user_manager.h"
 #include "components/user_manager/user.h"
+#include "testing/gmock/include/gmock/gmock.h"
 #include "ui/accessibility/ax_action_data.h"
 #include "ui/aura/client/aura_constants.h"
 #include "ui/aura/client/window_parenting_client.h"
+#include "ui/aura/test/mock_window_observer.h"
 #include "ui/aura/test/test_window_delegate.h"
 #include "ui/aura/window.h"
 #include "ui/aura/window_observer.h"
@@ -3436,38 +3438,6 @@ class TabletModeDesksTest : public DesksTest {
   }
 };
 
-// Triggers a callback when the visibility of an observed window changes for the
-// first time since creation of this observer.
-class WindowVisibilityObserver : public aura::WindowObserver {
- public:
-  WindowVisibilityObserver(aura::Window* window, base::OnceClosure callback)
-      : on_visibility_changed_callback_(std::move(callback)) {
-    DCHECK(on_visibility_changed_callback_);
-    observer_.Observe(window);
-  }
-  WindowVisibilityObserver(const WindowVisibilityObserver&) = delete;
-  WindowVisibilityObserver& operator=(const WindowVisibilityObserver&) = delete;
-  ~WindowVisibilityObserver() override = default;
-
-  // aura::WindowObserver:
-  void OnWindowVisibilityChanged(aura::Window* window, bool visible) override {
-    if (observer_.IsObservingSource(window) &&
-        on_visibility_changed_callback_) {
-      std::move(on_visibility_changed_callback_).Run();
-    }
-  }
-
-  void OnWindowDestroying(aura::Window* window) override {
-    DCHECK(observer_.IsObservingSource(window));
-    observer_.Reset();
-  }
-
- private:
-  base::ScopedObservation<aura::Window, aura::WindowObserver> observer_{this};
-
-  base::OnceClosure on_visibility_changed_callback_;
-};
-
 // Regression test for https://crbug.com/1368587.
 TEST_P(TabletModeDesksTest, CantDestroyBackdropWhileHiding) {
   auto* controller = DesksController::Get();
@@ -3493,12 +3463,13 @@ TEST_P(TabletModeDesksTest, CantDestroyBackdropWhileHiding) {
   // controller will try to destroy the backdrop. This should be prevented as
   // we don't allow `BackdropController::Hide()` to be called recursively.
   auto* app_window = window.get();
-  WindowVisibilityObserver observer{
-      backdrop_window,
-      base::BindLambdaForTesting([app_window, backdrop_window]() {
+  aura::test::NiceMockWindowObserver observer(backdrop_window);
+  EXPECT_CALL(observer, OnWindowVisibilityChanged(backdrop_window, testing::_))
+      .WillOnce([&]() {
+        observer.Reset();
         app_window->Hide();
         EXPECT_FALSE(backdrop_window->IsVisible());
-      })};
+      });
 
   // Enter overview and expect that the backdrop is still present for desk_1 but
   // hidden.

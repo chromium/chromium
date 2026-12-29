@@ -4,8 +4,6 @@
 
 #include "ash/wm/workspace/workspace_event_handler.h"
 
-#include <algorithm>
-
 #include "ash/screen_util.h"
 #include "ash/shell.h"
 #include "ash/test/ash_test_base.h"
@@ -17,12 +15,13 @@
 #include "ash/wm/wm_event.h"
 #include "ash/wm/workspace_controller.h"
 #include "ash/wm/workspace_controller_test_api.h"
-#include "base/memory/raw_ptr.h"
 #include "base/run_loop.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/test/metrics/user_action_tester.h"
 #include "chromeos/ui/base/window_pin_type.h"
+#include "testing/gmock/include/gmock/gmock.h"
 #include "ui/aura/client/aura_constants.h"
+#include "ui/aura/test/mock_window_observer.h"
 #include "ui/aura/test/test_window_delegate.h"
 #include "ui/aura/window.h"
 #include "ui/aura/window_tree_host.h"
@@ -82,33 +81,6 @@ class WorkspaceEventHandlerTest : public AshTestBase {
                             aura::client::kResizeBehaviorCanMaximize);
     return window;
   }
-};
-
-// Keeps track of the properties changed of a particular window.
-class WindowPropertyObserver : public aura::WindowObserver {
- public:
-  explicit WindowPropertyObserver(aura::Window* window) : window_(window) {
-    window->AddObserver(this);
-  }
-
-  WindowPropertyObserver(const WindowPropertyObserver&) = delete;
-  WindowPropertyObserver& operator=(const WindowPropertyObserver&) = delete;
-
-  ~WindowPropertyObserver() override { window_->RemoveObserver(this); }
-
-  bool DidPropertyChange(const void* property) const {
-    return std::ranges::contains(properties_changed_, property);
-  }
-
- private:
-  void OnWindowPropertyChanged(aura::Window* window,
-                               const void* key,
-                               intptr_t old) override {
-    properties_changed_.push_back(key);
-  }
-
-  raw_ptr<aura::Window> window_;
-  std::vector<raw_ptr<const void>> properties_changed_;
 };
 
 TEST_F(WorkspaceEventHandlerTest, DoubleClickSingleAxisResizeEdge) {
@@ -592,14 +564,18 @@ TEST_F(WorkspaceEventHandlerTest,
   aura::Window* root = Shell::GetPrimaryRootWindow();
   ui::test::EventGenerator generator(root, window.get());
 
-  WindowPropertyObserver observer(window.get());
+  aura::test::NiceMockWindowObserver observer(window.get());
+  EXPECT_CALL(observer, OnWindowPropertyChanged).Times(testing::AnyNumber());
+  EXPECT_CALL(observer,
+              OnWindowPropertyChanged(window.get(), aura::client::kShowStateKey,
+                                      testing::_))
+      .Times(0);
   ClickButtonWithFlags(&generator, ui::EF_MIDDLE_MOUSE_BUTTON, ui::EF_NONE);
   ClickButtonWithFlags(&generator, ui::EF_MIDDLE_MOUSE_BUTTON,
                        ui::EF_IS_DOUBLE_CLICK);
 
   EXPECT_FALSE(WindowState::Get(window.get())->IsMaximized());
   EXPECT_EQ("1,2 30x40", window->bounds().ToString());
-  EXPECT_FALSE(observer.DidPropertyChange(aura::client::kShowStateKey));
 }
 
 TEST_F(WorkspaceEventHandlerTest, DoubleTapCaptionTogglesMaximize) {

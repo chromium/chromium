@@ -27,10 +27,11 @@
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/metrics/user_action_tester.h"
 #include "chromeos/ui/base/chromeos_ui_constants.h"
+#include "testing/gmock/include/gmock/gmock.h"
 #include "ui/aura/client/aura_constants.h"
 #include "ui/aura/client/capture_client.h"
+#include "ui/aura/test/mock_window_observer.h"
 #include "ui/aura/test/test_window_delegate.h"
-#include "ui/aura/window_observer.h"
 #include "ui/base/class_property.h"
 #include "ui/base/hit_test.h"
 #include "ui/base/mojom/window_show_state.mojom.h"
@@ -373,40 +374,6 @@ TEST_F(MultiWindowResizeControllerTest, ModifyWindowDuringResize) {
     kDestroyOutside,
   };
 
-  class WindowChangeObserver : public aura::WindowObserver {
-   public:
-    explicit WindowChangeObserver(TestCase test_case) : test_case_(test_case) {}
-    ~WindowChangeObserver() override {
-      CHECK(fired_ || test_case_ == kLostCaptureOutside ||
-            test_case_ == kDestroyOutside);
-    }
-    void OnWindowBoundsChanged(aura::Window* window,
-                               const gfx::Rect& old_bounds,
-                               const gfx::Rect& new_bounds,
-                               ui::PropertyChangeReason reason) override {
-      if (fired_) {
-        return;
-      }
-      fired_ = true;
-      switch (test_case_) {
-        case kVisibilityChange:
-          window->Hide();
-          break;
-        case kPropertyChange:
-          window->SetProperty(aura::client::kResizeBehaviorKey, 0);
-          break;
-        case kLostCaptureInside: {
-          release_capture(window);
-        } break;
-        case kLostCaptureOutside:
-        case kDestroyOutside:
-          break;
-      }
-    }
-    bool fired_ = false;
-    const TestCase test_case_;
-  };
-
   for (auto test_case : {kVisibilityChange, kPropertyChange, kLostCaptureInside,
                          kLostCaptureOutside, kDestroyOutside}) {
     std::string_view test_name;
@@ -441,8 +408,28 @@ TEST_F(MultiWindowResizeControllerTest, ModifyWindowDuringResize) {
 
     ASSERT_FALSE(resize_controller()->is_resizing());
 
-    WindowChangeObserver obs(test_case);
-    w2->AddObserver(&obs);
+    aura::test::NiceMockWindowObserver obs(w2.get());
+    if (test_case != kLostCaptureOutside && test_case != kDestroyOutside) {
+      EXPECT_CALL(obs, OnWindowBoundsChanged)
+          .WillOnce([&](aura::Window* window, const gfx::Rect&,
+                        const gfx::Rect&, ui::PropertyChangeReason) {
+            switch (test_case) {
+              case kVisibilityChange:
+                window->Hide();
+                break;
+              case kPropertyChange:
+                window->SetProperty(aura::client::kResizeBehaviorKey, 0);
+                break;
+              case kLostCaptureInside:
+                release_capture(window);
+                break;
+              case kLostCaptureOutside:
+              case kDestroyOutside:
+                break;
+            }
+          })
+          .WillRepeatedly(testing::Return());
+    }
 
     ui::test::EventGenerator* generator = GetEventGenerator();
     generator->MoveMouseTo(w1->bounds().CenterPoint());
@@ -456,7 +443,7 @@ TEST_F(MultiWindowResizeControllerTest, ModifyWindowDuringResize) {
     if (test_case == kLostCaptureOutside) {
       release_capture(w2.get());
     } else if (test_case == kDestroyOutside) {
-      w2->RemoveObserver(&obs);
+      obs.Reset();
       w2.reset();
     } else {
       // Updating bounds triggers the cancel scenario.
@@ -469,10 +456,6 @@ TEST_F(MultiWindowResizeControllerTest, ModifyWindowDuringResize) {
     generator->ReleaseLeftButton();
     EXPECT_FALSE(resize_controller()->resize_widget_for_testing());
     EXPECT_FALSE(resize_controller()->window_resizer_for_testing());
-
-    if (test_case != kDestroyOutside) {
-      w2->RemoveObserver(&obs);
-    }
   }
 }
 

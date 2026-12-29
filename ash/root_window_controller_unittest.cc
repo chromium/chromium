@@ -5,6 +5,7 @@
 #include "ash/root_window_controller.h"
 
 #include <memory>
+#include <tuple>
 
 #include "ash/keyboard/ui/keyboard_ui.h"
 #include "ash/keyboard/ui/keyboard_ui_controller.h"
@@ -26,11 +27,13 @@
 #include "base/run_loop.h"
 #include "base/strings/stringprintf.h"
 #include "chromeos/ash/components/login/auth/auth_events_recorder.h"
+#include "testing/gmock/include/gmock/gmock.h"
 #include "ui/aura/client/event_client.h"
 #include "ui/aura/client/focus_change_observer.h"
 #include "ui/aura/client/focus_client.h"
 #include "ui/aura/client/window_parenting_client.h"
 #include "ui/aura/env.h"
+#include "ui/aura/test/mock_window_observer.h"
 #include "ui/aura/test/test_window_delegate.h"
 #include "ui/aura/test/test_windows.h"
 #include "ui/aura/window.h"
@@ -739,42 +742,6 @@ INSTANTIATE_TEST_SUITE_P(
                     kShellWindowId_FloatContainer,
                     kShellWindowId_DeskContainerA));
 
-// Tracks whether OnWindowDestroying() has been invoked.
-class DestroyedWindowObserver : public aura::WindowObserver {
- public:
-  DestroyedWindowObserver() = default;
-
-  DestroyedWindowObserver(const DestroyedWindowObserver&) = delete;
-  DestroyedWindowObserver& operator=(const DestroyedWindowObserver&) = delete;
-
-  ~DestroyedWindowObserver() override { Shutdown(); }
-
-  void SetWindow(Window* window) {
-    window_ = window;
-    window->AddObserver(this);
-  }
-
-  bool destroyed() const { return destroyed_; }
-
-  // WindowObserver overrides:
-  void OnWindowDestroying(Window* window) override {
-    destroyed_ = true;
-    Shutdown();
-  }
-
- private:
-  void Shutdown() {
-    if (!window_) {
-      return;
-    }
-    window_->RemoveObserver(this);
-    window_ = nullptr;
-  }
-
-  bool destroyed_ = false;
-  raw_ptr<Window> window_{nullptr};
-};
-
 namespace {
 
 class RootWindowControllerAfterShutdownTest : public RootWindowControllerTest {
@@ -787,20 +754,34 @@ class RootWindowControllerAfterShutdownTest : public RootWindowControllerTest {
   ~RootWindowControllerAfterShutdownTest() override = default;
 
   void TearDown() override {
+    // Shutdown must not destroy the windows. If it does, release the ownership
+    // so that the windows aren't deleted again below.
+    EXPECT_CALL(observer1_, OnWindowDestroying)
+        .Times(testing::AtMost(1))
+        .WillOnce([&]() {
+          ADD_FAILURE() << "window1_ was destroyed by shutdown";
+          std::ignore = window1_.release();
+        });
+    EXPECT_CALL(observer2_, OnWindowDestroying)
+        .Times(testing::AtMost(1))
+        .WillOnce([&]() {
+          ADD_FAILURE() << "window2_ was destroyed by shutdown";
+          std::ignore = window2_.release();
+        });
     RootWindowControllerTest::TearDown();
 
-    ASSERT_FALSE(observer1_.destroyed());
+    testing::Mock::VerifyAndClearExpectations(&observer1_);
     window1_.reset();
 
-    ASSERT_FALSE(observer2_.destroyed());
+    testing::Mock::VerifyAndClearExpectations(&observer2_);
     window2_.reset();
   }
 
  protected:
   aura::test::TestWindowDelegate delegate1_;
-  DestroyedWindowObserver observer1_;
+  aura::test::NiceMockWindowObserver observer1_;
   std::unique_ptr<aura::Window> window1_;
-  DestroyedWindowObserver observer2_;
+  aura::test::NiceMockWindowObserver observer2_;
   std::unique_ptr<aura::Window> window2_;
 };
 
@@ -812,7 +793,7 @@ TEST_F(RootWindowControllerAfterShutdownTest,
   window1_ = std::make_unique<aura::Window>(&delegate1_,
                                             aura::client::WINDOW_TYPE_CONTROL);
   window1_->set_owned_by_parent(false);
-  observer1_.SetWindow(window1_.get());
+  observer1_.Observe(window1_.get());
   window1_->Init(ui::LAYER_NOT_DRAWN);
   aura::client::ParentWindowWithContext(
       window1_.get(), Shell::GetPrimaryRootWindow(), gfx::Rect(),
@@ -820,7 +801,7 @@ TEST_F(RootWindowControllerAfterShutdownTest,
 
   window2_ = std::make_unique<aura::Window>(nullptr);
   window2_->set_owned_by_parent(false);
-  observer2_.SetWindow(window2_.get());
+  observer2_.Observe(window2_.get());
   window2_->Init(ui::LAYER_NOT_DRAWN);
   Shell::GetPrimaryRootWindow()->AddChild(window2_.get());
 }

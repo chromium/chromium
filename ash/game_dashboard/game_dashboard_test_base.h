@@ -7,9 +7,7 @@
 
 #include "ash/game_dashboard/game_dashboard_context.h"
 #include "ash/test/ash_test_base.h"
-#include "base/memory/raw_ptr.h"
 #include "base/test/scoped_feature_list.h"
-#include "ui/aura/window_observer.h"
 
 namespace ash {
 
@@ -47,30 +45,6 @@ class GameDashboardTestBase : public AshTestBase {
 
  private:
   base::test::ScopedFeatureList scoped_feature_list_;
-};
-
-// A window property observer that sets `received_on_property_change_` to true
-// when `chromeos::kIsGameKey` changes.
-class IsGameWindowPropertyObserver : public aura::WindowObserver {
- public:
-  explicit IsGameWindowPropertyObserver(aura::Window* window);
-  IsGameWindowPropertyObserver(const IsGameWindowPropertyObserver&) = delete;
-  IsGameWindowPropertyObserver& operator=(const IsGameWindowPropertyObserver&) =
-      delete;
-  ~IsGameWindowPropertyObserver() override;
-
-  bool received_on_property_change() const {
-    return received_on_property_change_;
-  }
-
-  // aura::WindowObserver:
-  void OnWindowPropertyChanged(aura::Window* window,
-                               const void* key,
-                               intptr_t old) override;
-
- private:
-  bool received_on_property_change_ = false;
-  raw_ptr<aura::Window> window_;
 };
 
 }  // namespace ash

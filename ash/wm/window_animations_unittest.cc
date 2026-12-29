@@ -23,6 +23,8 @@
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/time/time.h"
+#include "testing/gmock/include/gmock/gmock.h"
+#include "ui/aura/test/mock_window_observer.h"
 #include "ui/aura/test/test_windows.h"
 #include "ui/aura/window.h"
 #include "ui/base/mojom/window_show_state.mojom.h"
@@ -930,41 +932,6 @@ TEST_F(WindowAnimationsTest, CrossFadeThenRecreate) {
   tree->root()->GetAnimator()->StopAnimating();
 }
 
-namespace {
-
-// Defines an observer that would recreate the window's layer tree when the
-// opacity is set for the first time on it since the start of the observation.
-class WindowOpacityObserver : public aura::WindowObserver {
- public:
-  explicit WindowOpacityObserver(aura::Window* window) {
-    observation_.Observe(window);
-  }
-  WindowOpacityObserver(const WindowOpacityObserver&) = delete;
-  WindowOpacityObserver& operator=(const WindowOpacityObserver&) = delete;
-  ~WindowOpacityObserver() override = default;
-
-  // aura::WindowObserver:
-  void OnWindowOpacitySet(aura::Window* window,
-                          ui::PropertyChangeReason reason) override {
-    // In a cross-fade animation for maximizing, the window's opacity is set to
-    // 0 first, at which point we recreate the layers, and then it's set to
-    // animate to 1, at which point we destroy the old layer tree to simulate
-    // the crash in http://b/333095196.
-    if (owner_) {
-      owner_.reset();
-    } else {
-      owner_ = wm::RecreateLayers(window);
-    }
-  }
-
- private:
-  base::ScopedObservation<aura::Window, aura::WindowObserver> observation_{
-      this};
-  std::unique_ptr<ui::LayerTreeOwner> owner_;
-};
-
-}  // namespace
-
 // Regression test for http://b/333095196 where the window's layer tree is
 // recreated while in the middle of a cross fade animation.
 TEST_F(WindowAnimationsTest, RecreateLayersDuringCrossFade) {
@@ -974,7 +941,21 @@ TEST_F(WindowAnimationsTest, RecreateLayersDuringCrossFade) {
       gfx::ScopedAnimationDurationScaleMode::NORMAL_DURATION);
 
   WindowState* window_state = WindowState::Get(window.get());
-  WindowOpacityObserver observer{window.get()};
+  // In a cross-fade animation for maximizing, the window's opacity is set to
+  // 0 first, at which point we recreate the layers, and then it's set to
+  // animate to 1, at which point we destroy the old layer tree to simulate
+  // the crash in http://b/333095196.
+  std::unique_ptr<ui::LayerTreeOwner> owner;
+  aura::test::NiceMockWindowObserver observer(window.get());
+  EXPECT_CALL(observer, OnWindowOpacitySet(window.get(), testing::_))
+      .Times(testing::AtLeast(2))
+      .WillRepeatedly([&](aura::Window* target, ui::PropertyChangeReason) {
+        if (owner) {
+          owner.reset();
+        } else {
+          owner = wm::RecreateLayers(target);
+        }
+      });
   window_state->Maximize();
 }
 

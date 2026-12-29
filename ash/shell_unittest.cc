@@ -43,10 +43,11 @@
 #include "base/strings/utf_string_conversions.h"
 #include "base/test/scoped_feature_list.h"
 #include "components/account_id/account_id.h"
+#include "testing/gmock/include/gmock/gmock.h"
 #include "ui/aura/env.h"
+#include "ui/aura/test/mock_window_observer.h"
 #include "ui/aura/window.h"
 #include "ui/aura/window_event_dispatcher.h"
-#include "ui/aura/window_observer.h"
 #include "ui/base/mojom/menu_source_type.mojom.h"
 #include "ui/base/mojom/ui_base_types.mojom-shared.h"
 #include "ui/display/scoped_display_for_new_windows.h"
@@ -653,44 +654,25 @@ TEST_F(NoDuplicateShellContainerIdsTest, ValidateContainersIds) {
   ExpectAllContainers();
 }
 
-// A test fixture that host `ActivationChanger` to simulate window activation
-// change during Shell shutdown and verifies no crash will happen.
+// A test fixture to simulate window activation change during Shell shutdown and
+// verify no crash will happen.
 class ShellShutdownTest : public AshTestBase {
  protected:
-  // Helper to activate `to_activate` when `to_observe` is destroyed. The
-  // intention is to simulate active window change during Shell destruction.
-  // The activation change needs to affect `CloseAllRootWindowChildWindows()`
-  // in Shell destructor.
-  class ActivationChanger : public aura::WindowObserver {
-   public:
-    ActivationChanger(aura::Window* to_observe, aura::Window* to_activate)
-        : to_observe_(to_observe), to_activate_(to_activate) {
-      // No `RemoveObsever` because `this` outlives `Shell` and all windows.
-      to_observe_->AddObserver(this);
-    }
-
-    // aura::WindowObserver:
-    void OnWindowDestroying(aura::Window* window) override {
-      Shell::Get()->focus_controller()->ActivateWindow(to_activate_);
-
-      // Clear out references to avoid `raw_ptr` dangling pointer warnings.
-      to_observe_ = nullptr;
-      to_activate_ = nullptr;
-    }
-
-   private:
-    raw_ptr<aura::Window> to_observe_;
-    raw_ptr<aura::Window> to_activate_;
-  };
-
-  void CreateActivationChanger(aura::Window* to_observe,
-                               aura::Window* to_activate) {
-    activation_changer_ =
-        std::make_unique<ActivationChanger>(to_observe, to_activate);
+  // Activates `to_activate` when `to_observe` is destroyed. The activation
+  // change needs to affect `CloseAllRootWindowChildWindows()` in Shell
+  // destructor.
+  void ActivateOnWindowDestroying(aura::Window* to_observe,
+                                  aura::Window* to_activate) {
+    window_observer_ =
+        std::make_unique<aura::test::NiceMockWindowObserver>(to_observe);
+    EXPECT_CALL(*window_observer_, OnWindowDestroying(to_observe))
+        .WillOnce([to_activate]() {
+          Shell::Get()->focus_controller()->ActivateWindow(to_activate);
+        });
   }
 
  private:
-  std::unique_ptr<ActivationChanger> activation_changer_;
+  std::unique_ptr<aura::test::NiceMockWindowObserver> window_observer_;
 };
 
 TEST_F(ShellShutdownTest, ActivateWindow) {
@@ -711,8 +693,8 @@ TEST_F(ShellShutdownTest, ActivateWindow) {
 
   wm::ActivateWindow(to_observe);
 
-  // Creates an ActivationChanger to activate `to_activate` during shutdown.
-  CreateActivationChanger(to_observe, to_activate);
+  // Activate `to_activate` during shutdown.
+  ActivateOnWindowDestroying(to_observe, to_activate);
 }
 
 }  // namespace ash

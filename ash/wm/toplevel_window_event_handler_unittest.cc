@@ -30,16 +30,17 @@
 #include "base/functional/bind.h"
 #include "base/memory/raw_ptr.h"
 #include "base/run_loop.h"
-#include "base/scoped_observation.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/test/gtest_util.h"
 #include "base/test/scoped_feature_list.h"
 #include "chromeos/ui/base/app_types.h"
 #include "chromeos/ui/base/window_properties.h"
+#include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/aura/client/aura_constants.h"
 #include "ui/aura/client/capture_client.h"
 #include "ui/aura/test/aura_test_base.h"
+#include "ui/aura/test/mock_window_observer.h"
 #include "ui/aura/test/test_window_delegate.h"
 #include "ui/aura/test/test_windows.h"
 #include "ui/aura/window.h"
@@ -115,76 +116,6 @@ class UserBoundsChangeObserver : public aura::WindowObserver {
   raw_ptr<aura::Window> window_;
   bool in_resize_loop_ = false;
   bool in_move_loop_ = false;
-};
-
-// Transfers capture to `capture_window` the first time `window`'s bounds
-// change. This mimics TabDragController, which may transfer capture to another
-// browser window in response to the bounds change made by the unmaximize
-// CrossFadeAnimation in WorkspaceWindowResizer::Drag(). The resulting capture
-// loss completes the drag while WindowResizer::Drag() is still on the stack.
-class SetCaptureOnBoundsChangeObserver : public aura::WindowObserver {
- public:
-  SetCaptureOnBoundsChangeObserver(aura::Window* window,
-                                   aura::Window* capture_window)
-      : capture_window_(capture_window) {
-    observation_.Observe(window);
-  }
-  SetCaptureOnBoundsChangeObserver(const SetCaptureOnBoundsChangeObserver&) =
-      delete;
-  SetCaptureOnBoundsChangeObserver& operator=(
-      const SetCaptureOnBoundsChangeObserver&) = delete;
-  ~SetCaptureOnBoundsChangeObserver() override = default;
-
-  // aura::WindowObserver:
-  void OnWindowBoundsChanged(aura::Window* window,
-                             const gfx::Rect& old_bounds,
-                             const gfx::Rect& new_bounds,
-                             ui::PropertyChangeReason reason) override {
-    if (!capture_window_->HasCapture()) {
-      capture_window_->SetCapture();
-    }
-  }
-
- private:
-  raw_ptr<aura::Window> capture_window_;
-  base::ScopedObservation<aura::Window, aura::WindowObserver> observation_{
-      this};
-};
-
-// Ends the drag the first time `window`'s bounds change. This mimics
-// TabDragController ending the window move loop when the dragged tab(s) merge
-// into another browser window in response to the bounds change made by
-// TabletModeWindowResizer::Drag(), i.e. while Drag() is still on the stack.
-class EndDragOnBoundsChangeObserver : public aura::WindowObserver {
- public:
-  explicit EndDragOnBoundsChangeObserver(aura::Window* window) {
-    observation_.Observe(window);
-  }
-  EndDragOnBoundsChangeObserver(const EndDragOnBoundsChangeObserver&) = delete;
-  EndDragOnBoundsChangeObserver& operator=(
-      const EndDragOnBoundsChangeObserver&) = delete;
-  ~EndDragOnBoundsChangeObserver() override = default;
-
-  // aura::WindowObserver:
-  void OnWindowBoundsChanged(aura::Window* window,
-                             const gfx::Rect& old_bounds,
-                             const gfx::Rect& new_bounds,
-                             ui::PropertyChangeReason reason) override {
-    auto* handler = Shell::Get()->toplevel_window_event_handler();
-    if (!handler->is_drag_in_progress()) {
-      return;
-    }
-    did_end_drag_ = true;
-    handler->CompleteDragForTesting(
-        ToplevelWindowEventHandler::DragResult::SUCCESS);
-  }
-
-  bool did_end_drag() const { return did_end_drag_; }
-
- private:
-  bool did_end_drag_ = false;
-  base::ScopedObservation<aura::Window, aura::WindowObserver> observation_{
-      this};
 };
 
 // Deletes `window_to_delete` when a touch on `window` is cancelled. This
@@ -1667,7 +1598,15 @@ TEST_F(ToplevelWindowEventHandlerTest, CaptureLostDuringUnmaximizeDrag) {
   ASSERT_TRUE(window_state->IsMaximized());
   ASSERT_TRUE(window_state->HasRestoreBounds());
 
-  SetCaptureOnBoundsChangeObserver observer(window.get(), other.get());
+  // Transfers capture to `other` on `window`'s bounds change, mimicking
+  // TabDragController transferring capture during unmaximize
+  // CrossFadeAnimation.
+  aura::test::NiceMockWindowObserver observer(window.get());
+  EXPECT_CALL(observer, OnWindowBoundsChanged).WillRepeatedly([&]() {
+    if (!other->HasCapture()) {
+      other->SetCapture();
+    }
+  });
 
   auto* handler = Shell::Get()->toplevel_window_event_handler();
   ui::test::EventGenerator* generator = GetEventGenerator();
@@ -1699,7 +1638,19 @@ TEST_F(ToplevelWindowEventHandlerTest, DragEndedDuringTabletModeDrag) {
   window->SetProperty(chromeos::kAppTypeKey, chromeos::AppType::BROWSER);
   WindowState* window_state = WindowState::Get(window.get());
 
-  EndDragOnBoundsChangeObserver observer(window.get());
+  // Ends the drag on `window`'s bounds change, mimicking TabDragController
+  // ending the move loop during TabletModeWindowResizer::Drag().
+  bool did_end_drag = false;
+  aura::test::NiceMockWindowObserver observer(window.get());
+  EXPECT_CALL(observer, OnWindowBoundsChanged).WillRepeatedly([&]() {
+    auto* drag_handler = Shell::Get()->toplevel_window_event_handler();
+    if (!drag_handler->is_drag_in_progress()) {
+      return;
+    }
+    did_end_drag = true;
+    drag_handler->CompleteDragForTesting(
+        ToplevelWindowEventHandler::DragResult::SUCCESS);
+  });
 
   auto* handler = Shell::Get()->toplevel_window_event_handler();
   ui::test::EventGenerator* generator = GetEventGenerator();
@@ -1707,7 +1658,7 @@ TEST_F(ToplevelWindowEventHandlerTest, DragEndedDuringTabletModeDrag) {
   // This starts the drag and moves the window; the resulting bounds change
   // ends the drag from within Drag().
   generator->MoveTouchBy(0, 50);
-  EXPECT_TRUE(observer.did_end_drag());
+  EXPECT_TRUE(did_end_drag);
   EXPECT_FALSE(handler->is_drag_in_progress());
   EXPECT_FALSE(window_state->is_dragged());
 

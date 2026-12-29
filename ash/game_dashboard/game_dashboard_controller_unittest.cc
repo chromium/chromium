@@ -12,7 +12,9 @@
 #include "chromeos/ui/base/window_properties.h"
 #include "chromeos/ui/wm/window_util.h"
 #include "extensions/common/constants.h"
+#include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "ui/aura/test/mock_window_observer.h"
 #include "ui/aura/window.h"
 
 namespace ash {
@@ -66,9 +68,12 @@ TEST_F(GameDashboardControllerTest, IsGameWindowProperty_NonNormalWindowType) {
   auto non_normal_window = CreateTestWindowInShell(
       {.bounds = gfx::Rect(5, 5, 20, 20),
        .window_type = aura::client::WindowType::WINDOW_TYPE_MENU});
-  const auto observer =
-      std::make_unique<IsGameWindowPropertyObserver>(non_normal_window.get());
-  EXPECT_FALSE(observer->received_on_property_change());
+  aura::test::NiceMockWindowObserver observer(non_normal_window.get());
+  EXPECT_CALL(observer, OnWindowPropertyChanged).Times(testing::AnyNumber());
+  EXPECT_CALL(observer,
+              OnWindowPropertyChanged(non_normal_window.get(),
+                                      chromeos::kIsGameKey, testing::_))
+      .Times(0);
   EXPECT_FALSE(IsControllerObservingWindow(non_normal_window.get()));
   EXPECT_FALSE(GameDashboardController::IsGameWindow(non_normal_window.get()));
 }

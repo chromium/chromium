@@ -26,10 +26,12 @@
 #include "base/strings/stringprintf.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/run_until.h"
+#include "testing/gmock/include/gmock/gmock.h"
 #include "ui/aura/client/cursor_shape_client.h"
 #include "ui/aura/client/focus_change_observer.h"
 #include "ui/aura/client/focus_client.h"
 #include "ui/aura/env.h"
+#include "ui/aura/test/mock_window_observer.h"
 #include "ui/aura/window_observer.h"
 #include "ui/aura/window_tracker.h"
 #include "ui/aura/window_tree_host.h"
@@ -1824,35 +1826,6 @@ TEST_F(WindowTreeHostManagerTest, ReplaceSwappedPrimary) {
   EXPECT_EQ(333, display::Screen::Get()->GetPrimaryDisplay().id());
 }
 
-namespace {
-
-class RootWindowTestObserver : public aura::WindowObserver {
- public:
-  RootWindowTestObserver() = default;
-
-  RootWindowTestObserver(const RootWindowTestObserver&) = delete;
-  RootWindowTestObserver& operator=(const RootWindowTestObserver&) = delete;
-
-  ~RootWindowTestObserver() override = default;
-
-  void OnWindowBoundsChanged(aura::Window* window,
-                             const gfx::Rect& old_bounds,
-                             const gfx::Rect& new_bounds,
-                             ui::PropertyChangeReason reason) override {
-    shelf_display_bounds_ = screen_util::GetDisplayBoundsWithShelf(window);
-  }
-
-  // Returns the shelf display bounds, in screen coordinates.
-  const gfx::Rect& shelf_display_bounds() const {
-    return shelf_display_bounds_;
-  }
-
- private:
-  gfx::Rect shelf_display_bounds_;
-};
-
-}  // namespace
-
 // Make sure that GetDisplayBoundsWithShelf returns the correct bounds
 // when the primary display gets replaced in one of the following scenarios:
 // 1) Two displays connected: a) b)
@@ -1874,8 +1847,14 @@ TEST_F(WindowTreeHostManagerTest, ReplacePrimary) {
   aura::Window* primary_root = Shell::GetAllRootWindows()[0];
 
   int64_t new_display_id = 20;
-  RootWindowTestObserver test_observer;
-  primary_root->AddObserver(&test_observer);
+  gfx::Rect shelf_display_bounds;
+  aura::test::NiceMockWindowObserver test_observer(primary_root);
+  EXPECT_CALL(test_observer, OnWindowBoundsChanged)
+      .Times(testing::AtLeast(1))
+      .WillRepeatedly([&](aura::Window* window, const gfx::Rect&,
+                          const gfx::Rect&, ui::PropertyChangeReason) {
+        shelf_display_bounds = screen_util::GetDisplayBoundsWithShelf(window);
+      });
 
   display_info_list.clear();
   const display::ManagedDisplayInfo new_first_display_info =
@@ -1885,8 +1864,7 @@ TEST_F(WindowTreeHostManagerTest, ReplacePrimary) {
   display_info_list.push_back(new_first_display_info);
   display_manager()->OnNativeDisplaysChanged(display_info_list);
   // The shelf is now on the second display.
-  EXPECT_EQ(gfx::Rect(400, 0, 600, 500), test_observer.shelf_display_bounds());
-  primary_root->RemoveObserver(&test_observer);
+  EXPECT_EQ(gfx::Rect(400, 0, 600, 500), shelf_display_bounds);
 }
 
 // GetRootWindowForDisplayId() for removed display::Display during

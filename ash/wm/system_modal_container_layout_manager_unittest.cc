@@ -22,7 +22,9 @@
 #include "base/compiler_specific.h"
 #include "base/test/run_until.h"
 #include "components/session_manager/session_manager_types.h"
+#include "testing/gmock/include/gmock/gmock.h"
 #include "ui/aura/client/aura_constants.h"
+#include "ui/aura/test/mock_window_observer.h"
 #include "ui/aura/test/test_window_delegate.h"
 #include "ui/aura/window.h"
 #include "ui/aura/window_event_dispatcher.h"
@@ -67,24 +69,6 @@ bool AllRootWindowsHaveModalBackgrounds() {
   return AllRootWindowsHaveModalBackgroundsForContainer(
       kShellWindowId_SystemModalContainer);
 }
-
-class TransientWindowObserver : public aura::WindowObserver {
- public:
-  TransientWindowObserver() : destroyed_(false) {}
-
-  TransientWindowObserver(const TransientWindowObserver&) = delete;
-  TransientWindowObserver& operator=(const TransientWindowObserver&) = delete;
-
-  ~TransientWindowObserver() override = default;
-
-  bool destroyed() const { return destroyed_; }
-
-  // Overridden from aura::WindowObserver:
-  void OnWindowDestroyed(aura::Window* window) override { destroyed_ = true; }
-
- private:
-  bool destroyed_;
-};
 
 }  // namespace
 
@@ -195,15 +179,14 @@ class SystemModalContainerLayoutManagerTest : public AshTestBase {
 TEST_F(SystemModalContainerLayoutManagerTest, NonModalTransient) {
   std::unique_ptr<aura::Window> parent(ShowToplevelTestWindow(false));
   aura::Window* transient = ShowTestWindowWithParent(parent.get(), false);
-  TransientWindowObserver destruction_observer;
-  transient->AddObserver(&destruction_observer);
+  aura::test::NiceMockWindowObserver destruction_observer(transient);
+  EXPECT_CALL(destruction_observer, OnWindowDestroyed(transient));
 
   EXPECT_EQ(parent.get(), ::wm::GetTransientParent(transient));
   EXPECT_EQ(parent->parent(), transient->parent());
 
   // The transient should be destroyed with its parent.
   parent.reset();
-  EXPECT_TRUE(destruction_observer.destroyed());
 }
 
 TEST_F(SystemModalContainerLayoutManagerTest, ModalTransient) {
@@ -212,8 +195,8 @@ TEST_F(SystemModalContainerLayoutManagerTest, ModalTransient) {
   EXPECT_TRUE(wm::IsActiveWindow(parent.get()));
   aura::Window* t1 = ShowTestWindowWithParent(parent.get(), true);
 
-  TransientWindowObserver do1;
-  t1->AddObserver(&do1);
+  aura::test::NiceMockWindowObserver do1(t1);
+  EXPECT_CALL(do1, OnWindowDestroyed(t1));
 
   EXPECT_EQ(parent.get(), ::wm::GetTransientParent(t1));
   EXPECT_EQ(GetModalContainer(), t1->parent());
@@ -228,8 +211,8 @@ TEST_F(SystemModalContainerLayoutManagerTest, ModalTransient) {
 
   // Now open another modal transient parented to the original modal transient.
   aura::Window* t2 = ShowTestWindowWithParent(t1, true);
-  TransientWindowObserver do2;
-  t2->AddObserver(&do2);
+  aura::test::NiceMockWindowObserver do2(t2);
+  EXPECT_CALL(do2, OnWindowDestroyed(t2));
 
   EXPECT_TRUE(wm::IsActiveWindow(t2));
 
@@ -243,16 +226,14 @@ TEST_F(SystemModalContainerLayoutManagerTest, ModalTransient) {
 
   // Both transients should be destroyed with parent.
   parent.reset();
-  EXPECT_TRUE(do1.destroyed());
-  EXPECT_TRUE(do2.destroyed());
 }
 
 TEST_F(SystemModalContainerLayoutManagerTest, ModalNonTransient) {
   std::unique_ptr<aura::Window> t1(ShowToplevelTestWindow(true));
   // parent should be active.
   EXPECT_TRUE(wm::IsActiveWindow(t1.get()));
-  TransientWindowObserver do1;
-  t1->AddObserver(&do1);
+  aura::test::NiceMockWindowObserver do1(t1.get());
+  EXPECT_CALL(do1, OnWindowDestroyed(t1.get()));
 
   EXPECT_EQ(NULL, ::wm::GetTransientParent(t1.get()));
   EXPECT_EQ(GetModalContainer(), t1->parent());
@@ -268,8 +249,8 @@ TEST_F(SystemModalContainerLayoutManagerTest, ModalNonTransient) {
 
   // Now open another modal transient parented to the original modal transient.
   aura::Window* t2 = ShowTestWindowWithParent(t1.get(), true);
-  TransientWindowObserver do2;
-  t2->AddObserver(&do2);
+  aura::test::NiceMockWindowObserver do2(t2);
+  EXPECT_CALL(do2, OnWindowDestroyed(t2));
 
   EXPECT_TRUE(wm::IsActiveWindow(t2));
 
@@ -283,8 +264,6 @@ TEST_F(SystemModalContainerLayoutManagerTest, ModalNonTransient) {
 
   // Both transients should be destroyed with parent.
   t1.reset();
-  EXPECT_TRUE(do1.destroyed());
-  EXPECT_TRUE(do2.destroyed());
 }
 
 // Tests that we can activate an unrelated window after a modal window is closed

@@ -17,13 +17,12 @@
 #include "ash/wm/window_state.h"
 #include "ash/wm/wm_event.h"
 #include "base/functional/function_ref.h"
-#include "base/memory/raw_ptr.h"
-#include "base/scoped_observation.h"
 #include "base/test/scoped_feature_list.h"
+#include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/aura/client/aura_constants.h"
+#include "ui/aura/test/mock_window_observer.h"
 #include "ui/aura/window.h"
-#include "ui/aura/window_observer.h"
 #include "ui/base/ui_base_types.h"
 #include "ui/color/color_id.h"
 #include "ui/color/color_provider.h"
@@ -33,7 +32,6 @@
 #include "ui/decoration/decoration.h"
 #include "ui/decoration/highlight_border.h"
 #include "ui/decoration/shadow.h"
-#include "ui/gfx/geometry/transform.h"
 #include "ui/gfx/scoped_animation_duration_scale_mode.h"
 #include "ui/views/test/test_widget_builder.h"
 #include "ui/views/widget/widget.h"
@@ -388,46 +386,6 @@ TEST_F(WmDecorationControllerDelegateTest, HighlightBorderThemeColors) {
             border->border_color());
 }
 
-namespace {
-
-// Records whether the decoration is visible each time the target transform of
-// the window is about to change, i.e. when a transform animation starts.
-class DecorationVisibilityRecorder : public aura::WindowObserver {
- public:
-  DecorationVisibilityRecorder(aura::Window* window, ui::Decoration* decoration)
-      : decoration_(decoration) {
-    observation_.Observe(window);
-  }
-
-  // The number of times the target transform has changed.
-  int transform_change_count() const { return transform_change_count_; }
-
-  // True if the decoration was visible in any of the changes.
-  bool was_decoration_visible() const { return was_decoration_visible_; }
-
-  // aura::WindowObserver:
-  void OnWindowTargetTransformChanging(
-      aura::Window* window,
-      const gfx::Transform& new_transform) override {
-    ++transform_change_count_;
-    was_decoration_visible_ |= decoration_->layer()->GetTargetVisibility();
-  }
-  void OnWindowPropertyChanged(aura::Window* window,
-                               const void* key,
-                               intptr_t old) override {
-    was_decoration_visible_ |= decoration_->layer()->GetTargetVisibility();
-  }
-
- private:
-  const raw_ptr<ui::Decoration> decoration_;
-  int transform_change_count_ = 0;
-  bool was_decoration_visible_ = false;
-  base::ScopedObservation<aura::Window, aura::WindowObserver> observation_{
-      this};
-};
-
-}  // namespace
-
 // Tests that the decoration is hidden for the entire overview session: before
 // the enter animation starts, while in overview, and until the exit animation
 // ends.
@@ -444,15 +402,24 @@ TEST_F(WmDecorationControllerDelegateTest, HideDecorationDuringOverview) {
   gfx::ScopedAnimationDurationScaleMode test_duration_mode(
       gfx::ScopedAnimationDurationScaleMode::NON_ZERO_DURATION);
   ui::LayerAnimator* animator = window->layer()->GetAnimator();
-  DecorationVisibilityRecorder recorder(window.get(), decoration);
+  int transform_change_count = 0;
+  bool was_decoration_visible = false;
+  aura::test::NiceMockWindowObserver recorder(window.get());
+  EXPECT_CALL(recorder, OnWindowTargetTransformChanging).WillRepeatedly([&]() {
+    ++transform_change_count;
+    was_decoration_visible |= decoration->layer()->GetTargetVisibility();
+  });
+  EXPECT_CALL(recorder, OnWindowPropertyChanged).WillRepeatedly([&]() {
+    was_decoration_visible |= decoration->layer()->GetTargetVisibility();
+  });
 
   // The decoration is hidden before the enter animation starts.
   EnterOverview();
   ASSERT_TRUE(
       animator->IsAnimatingProperty(ui::LayerAnimationElement::TRANSFORM));
-  const int enter_transform_change_count = recorder.transform_change_count();
+  const int enter_transform_change_count = transform_change_count;
   EXPECT_GT(enter_transform_change_count, 0);
-  EXPECT_FALSE(recorder.was_decoration_visible());
+  EXPECT_FALSE(was_decoration_visible);
   EXPECT_FALSE(decoration->layer()->GetTargetVisibility());
   WaitForOverviewEnterAnimation();
   EXPECT_FALSE(decoration->layer()->GetTargetVisibility());
@@ -477,8 +444,8 @@ TEST_F(WmDecorationControllerDelegateTest, HideDecorationDuringOverview) {
   ExitOverview();
   ASSERT_TRUE(
       animator->IsAnimatingProperty(ui::LayerAnimationElement::TRANSFORM));
-  EXPECT_GT(recorder.transform_change_count(), enter_transform_change_count);
-  EXPECT_FALSE(recorder.was_decoration_visible());
+  EXPECT_GT(transform_change_count, enter_transform_change_count);
+  EXPECT_FALSE(was_decoration_visible);
   EXPECT_FALSE(decoration->layer()->GetTargetVisibility());
   WaitForOverviewExitAnimation();
   EXPECT_TRUE(decoration->layer()->GetTargetVisibility());
@@ -589,7 +556,15 @@ TEST_F(WmDecorationControllerDelegateTest, ReenterOverviewDuringExitAnimation) {
   EnterOverview();
   WaitForOverviewEnterAnimation();
 
-  DecorationVisibilityRecorder recorder1(window1.get(), decoration1);
+  bool was_decoration_visible = false;
+  aura::test::NiceMockWindowObserver recorder1(window1.get());
+  auto check_visibility = [&]() {
+    was_decoration_visible |= decoration1->layer()->GetTargetVisibility();
+  };
+  EXPECT_CALL(recorder1, OnWindowTargetTransformChanging)
+      .WillRepeatedly(check_visibility);
+  EXPECT_CALL(recorder1, OnWindowPropertyChanged)
+      .WillRepeatedly(check_visibility);
   ExitOverview();
   ASSERT_TRUE(window1->layer()->GetAnimator()->IsAnimatingProperty(
       ui::LayerAnimationElement::TRANSFORM));
@@ -601,7 +576,8 @@ TEST_F(WmDecorationControllerDelegateTest, ReenterOverviewDuringExitAnimation) {
   // during overview, so force an update to verify its exit hider was released.
   window2->SetProperty(kHideInOverviewKey, true);
   EnterOverview();
-  EXPECT_FALSE(recorder1.was_decoration_visible());
+  EXPECT_FALSE(was_decoration_visible);
+  recorder1.Reset();
   EXPECT_FALSE(decoration1->layer()->GetTargetVisibility());
   EXPECT_FALSE(decoration1->fading_layer_for_testing());
   decoration_controller->UpdateDecorationForWindow(window2.get());

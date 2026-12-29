@@ -11,43 +11,15 @@
 #include "ash/shell.h"
 #include "ash/test/ash_test_base.h"
 #include "ash/wm/window_properties.h"
-#include "base/scoped_observation.h"
 #include "chromeos/ui/base/app_types.h"
+#include "testing/gmock/include/gmock/gmock.h"
+#include "ui/aura/test/mock_window_observer.h"
 #include "ui/aura/window.h"
-#include "ui/aura/window_observer.h"
 #include "ui/compositor/layer.h"
 #include "ui/decoration/decoration.h"
 #include "ui/wm/core/decoration_controller.h"
 
 namespace ash {
-namespace {
-
-class DestroyingHiderResetter : public aura::WindowObserver {
- public:
-  explicit DestroyingHiderResetter(aura::Window* window) : hider_(window) {
-    observation_.Observe(window);
-  }
-
-  // aura::WindowObserver:
-  void OnWindowDestroying(aura::Window* window) override {
-    hider_.reset();
-    observation_.Reset();
-  }
-  void OnWindowPropertyChanged(aura::Window* window,
-                               const void* key,
-                               intptr_t old) override {
-    if (key == kDecorationHiderCountKey) {
-      ADD_FAILURE();
-    }
-  }
-
- private:
-  std::optional<ScopedDecorationHider> hider_;
-  base::ScopedObservation<aura::Window, aura::WindowObserver> observation_{
-      this};
-};
-
-}  // namespace
 
 using ScopedDecorationHiderTest = AshTestBase;
 
@@ -115,7 +87,16 @@ TEST_F(ScopedDecorationHiderTest, WindowDestroyedFirst) {
 
   auto window2 =
       CreateWindowWithAppType(chromeos::AppType::SYSTEM_APP, {200, 300});
-  DestroyingHiderResetter resetter(window2.get());
+  std::optional<ScopedDecorationHider> hider2(std::in_place, window2.get());
+  aura::test::NiceMockWindowObserver observer(window2.get());
+  EXPECT_CALL(observer, OnWindowPropertyChanged).Times(testing::AnyNumber());
+  EXPECT_CALL(observer,
+              OnWindowPropertyChanged(window2.get(), kDecorationHiderCountKey,
+                                      testing::_))
+      .Times(0);
+  EXPECT_CALL(observer, OnWindowDestroying(window2.get())).WillOnce([&]() {
+    hider2.reset();
+  });
   window2.reset();
 }
 

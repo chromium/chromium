@@ -12,9 +12,9 @@
 #include "ash/wm/overview/overview_item.h"
 #include "ash/wm/overview/overview_session.h"
 #include "ash/wm/window_state.h"
-#include "base/memory/raw_ptr.h"
+#include "testing/gmock/include/gmock/gmock.h"
+#include "ui/aura/test/mock_window_observer.h"
 #include "ui/aura/test/test_window_delegate.h"
-#include "ui/aura/window_observer.h"
 #include "ui/aura/window_targeter.h"
 #include "ui/gfx/geometry/insets.h"
 
@@ -113,60 +113,19 @@ TEST_F(WindowFinderTest, TopmostWindowWithOverviewActive) {
             GetTopmostWindowAtPoint(bounds1.CenterPoint(), ignore));
 }
 
-namespace {
-
-// Defines an observer that tries to get the top-most window while the window it
-// observes is being destroyed. This is to verify that the destroying window
-// cannot be found and returned as the top-most one.
-class WindowDestroyingObserver : public aura::WindowObserver {
- public:
-  WindowDestroyingObserver(const gfx::Point& screen_point, aura::Window* window)
-      : screen_point_(screen_point), window_being_observed_(window) {
-    window_being_observed_->AddObserver(this);
-  }
-
-  aura::Window* top_most_window_while_destroying() const {
-    return top_most_window_while_destroying_;
-  }
-
-  ~WindowDestroyingObserver() override { StopObserving(); }
-
-  // aura::WindowObserver:
-  void OnWindowDestroying(aura::Window* window) override {
-    StopObserving();
-    top_most_window_while_destroying_ =
-        GetTopmostWindowAtPoint(screen_point_, /*ignore=*/{});
-  }
-
- private:
-  void StopObserving() {
-    if (window_being_observed_) {
-      window_being_observed_->RemoveObserver(this);
-      window_being_observed_ = nullptr;
-    }
-  }
-
-  // The point in screen coordinates at which we'll get the top-most window when
-  // `window_being_observed_` is destroying.
-  const gfx::Point screen_point_;
-
-  raw_ptr<aura::Window> window_being_observed_;
-
-  // This is the window we find as the top-most window while
-  // `window_being_observed_` is being destroyed.
-  raw_ptr<aura::Window> top_most_window_while_destroying_ = nullptr;
-};
-
-}  // namespace
-
 TEST_F(WindowFinderTest, WindowBeingDestroyedCannotBeReturned) {
   std::unique_ptr<aura::Window> window =
       CreateWindowWithAppType(chromeos::AppType::NON_APP, {100, 100});
   auto* window_ptr = window.get();
-  WindowDestroyingObserver observer{window->GetBoundsInScreen().CenterPoint(),
-                                    window_ptr};
+  const gfx::Point screen_point = window->GetBoundsInScreen().CenterPoint();
+  aura::Window* top_most_window_while_destroying = nullptr;
+  aura::test::NiceMockWindowObserver observer(window_ptr);
+  EXPECT_CALL(observer, OnWindowDestroying(window_ptr)).WillOnce([&]() {
+    top_most_window_while_destroying =
+        GetTopmostWindowAtPoint(screen_point, /*ignore=*/{});
+  });
   window.reset();
-  EXPECT_NE(window_ptr, observer.top_most_window_while_destroying());
+  EXPECT_NE(window_ptr, top_most_window_while_destroying);
 }
 
 }  // namespace ash

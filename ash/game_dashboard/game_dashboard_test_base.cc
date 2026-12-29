@@ -13,6 +13,8 @@
 #include "chromeos/ui/base/app_types.h"
 #include "chromeos/ui/base/window_properties.h"
 #include "chromeos/ui/wm/window_util.h"
+#include "testing/gmock/include/gmock/gmock.h"
+#include "ui/aura/test/mock_window_observer.h"
 #include "ui/aura/window.h"
 
 namespace ash {
@@ -57,28 +59,13 @@ std::unique_ptr<aura::Window> GameDashboardTestBase::CreateAppWindow(
   std::unique_ptr<aura::Window> window =
       CreateWindowWithAppType(app_type, bounds_in_screen);
   EXPECT_TRUE(IsControllerObservingWindow(window.get()));
-  IsGameWindowPropertyObserver observer(window.get());
-  EXPECT_FALSE(observer.received_on_property_change());
+  aura::test::NiceMockWindowObserver observer(window.get());
+  EXPECT_CALL(observer, OnWindowPropertyChanged).Times(testing::AnyNumber());
+  EXPECT_CALL(observer, OnWindowPropertyChanged(
+                            window.get(), chromeos::kIsGameKey, testing::_))
+      .Times(testing::AtLeast(1));
   window->SetProperty(kAppIDKey, app_id);
-  EXPECT_TRUE(observer.received_on_property_change());
   return window;
-}
-
-IsGameWindowPropertyObserver::IsGameWindowPropertyObserver(aura::Window* window)
-    : window_(window) {
-  window_->AddObserver(this);
-}
-
-IsGameWindowPropertyObserver::~IsGameWindowPropertyObserver() {
-  window_->RemoveObserver(this);
-}
-
-void IsGameWindowPropertyObserver::OnWindowPropertyChanged(aura::Window* window,
-                                                           const void* key,
-                                                           intptr_t old) {
-  if (key == chromeos::kIsGameKey) {
-    received_on_property_change_ = true;
-  }
 }
 
 }  // namespace ash

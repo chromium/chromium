@@ -113,7 +113,9 @@
 #include "chromeos/ui/base/window_properties.h"
 #include "chromeos/ui/base/window_state_type.h"
 #include "chromeos/ui/frame/caption_buttons/snap_controller.h"
+#include "testing/gmock/include/gmock/gmock.h"
 #include "ui/aura/client/aura_constants.h"
+#include "ui/aura/test/mock_window_observer.h"
 #include "ui/aura/test/test_window_delegate.h"
 #include "ui/aura/window.h"
 #include "ui/aura/window_event_dispatcher.h"
@@ -3795,38 +3797,6 @@ TEST_P(OverviewSessionTest,
   EXPECT_TRUE(IsWindowInItsCorrespondingOverviewGrid(window.get()));
 }
 
-// Used to replicate the behavior of the Crostini app window, which would set
-// the window bounds to its registered display on the window's visibility
-// changed. See
-// `AppServiceAppWindowCrostiniTracker::OnWindowVisibilityChanged()` for more
-// details.
-class CrostiniWindowVisibilityObserver : public aura::WindowObserver {
- public:
-  explicit CrostiniWindowVisibilityObserver(aura::Window* window)
-      : window_(window) {
-    window->AddObserver(this);
-  }
-
-  ~CrostiniWindowVisibilityObserver() override {
-    window_->RemoveObserver(this);
-  }
-
-  // aura::WindowObserver:
-  void OnWindowVisibilityChanged(aura::Window* window, bool visible) override {
-    if (visible) {
-      auto current_display =
-          display::Screen::Get()->GetDisplayNearestWindow(window);
-      const auto dst_display = display::Screen::Get()->GetPrimaryDisplay();
-      window->SetBoundsInScreen(
-          gfx::Rect(dst_display.bounds().origin(), window->bounds().size()),
-          dst_display);
-    }
-  }
-
- private:
-  raw_ptr<aura::Window> window_;
-};
-
 // Test verifies that dragging a minimized Crostini window to an external
 // display in Overview mode and then clicking to activate it doesn't cause a
 // crash. The crash would typically occur due to the
@@ -3855,7 +3825,18 @@ TEST_P(OverviewSessionTest,
   EXPECT_FALSE(window->IsVisible());
   EXPECT_EQ(1.0f, window->layer()->GetTargetOpacity());
 
-  CrostiniWindowVisibilityObserver visibility_observer(window.get());
+  // Simulates `AppServiceAppWindowCrostiniTracker::OnWindowVisibilityChanged()`
+  // moving the window back to the primary display when it becomes visible.
+  aura::test::NiceMockWindowObserver visibility_observer(window.get());
+  EXPECT_CALL(visibility_observer, OnWindowVisibilityChanged)
+      .WillRepeatedly([](aura::Window* target, bool visible) {
+        if (visible) {
+          const auto dst_display = display::Screen::Get()->GetPrimaryDisplay();
+          target->SetBoundsInScreen(
+              gfx::Rect(dst_display.bounds().origin(), target->bounds().size()),
+              dst_display);
+        }
+      });
 
   ToggleOverview();
   WaitForOverviewEntered();
