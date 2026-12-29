@@ -1040,7 +1040,7 @@ bool AutofillDriverIOS::DetectFormSubmissionAfterFormRemoval(
       last_interacted_form_->form_data.renderer_id();
   // Check if the last interacted form was removed.
   if (last_interacted_form_id &&
-      removed_forms.find(last_interacted_form_id) != removed_forms.end()) {
+      removed_forms.contains(last_interacted_form_id)) {
     return true;
   }
 
