@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<title>Fixed table layout: a zero-width column element sets the width of its column</title>
+<link rel="help" href="https://drafts.csswg.org/css2/#fixed-table-layout">
+<link rel="help" href="https://drafts.csswg.org/css-tables-3/#distributing-width-to-columns">
+<link rel="match" href="fixed-layout-col-zero-width-ref.html">
+<style>
+table {
+  table-layout: fixed;
+  width: 100px;
+  border-spacing: 0;
+}
+td {
+  padding: 0;
+}
+.red {
+  height: 20px;
+  background: red;
+}
+.green {
+  background: green;
+}
+</style>
+<p>Test passes if there is a filled green square and <strong>no red</strong>.</p>
+
+<!-- The first-row cell spans the zero-width column. -->
+<table>
+  <col style="width: 0px">
+  <col>
+  <tr><td colspan="2"></td></tr>
+  <tr><td class="red"></td><td class="green"></td></tr>
+</table>
+
+<!-- The column element's width wins over the first-row cell's width. -->
+<table>
+  <col style="width: 0px">
+  <col>
+  <tr><td class="red" style="width: 100px"></td><td class="green"></td></tr>
+</table>
+
+<!-- No auto columns: the zero-width column stays empty and the other fixed column takes the extra width. -->
+<table>
+  <col style="width: 0px">
+  <col style="width: 50px">
+  <tr><td colspan="2"></td></tr>
+  <tr><td class="red"></td><td class="green"></td></tr>
+</table>
+
+<!-- A zero percentage width. -->
+<table>
+  <col style="width: 0%">
+  <col>
+  <tr><td colspan="2"></td></tr>
+  <tr><td class="red"></td><td class="green"></td></tr>
+</table>
+
+<!-- The width attribute. -->
+<table>
+  <col width="0">
+  <col>
+  <tr><td colspan="2"></td></tr>
+  <tr><td class="red"></td><td class="green"></td></tr>
+</table>

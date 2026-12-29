@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<title>Fixed table layout: distributing excess width to columns with no width, zero width and percentage width</title>
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/resources/check-layout-th.js"></script>
+<link rel="help" href="https://drafts.csswg.org/css-tables-3/#distributing-width-to-columns">
+<link rel="help" href="https://drafts.csswg.org/css2/#fixed-table-layout">
+<style>
+table {
+  width: 300px;
+  border-collapse: collapse;
+  table-layout: fixed;
+  height: 20px;
+}
+td {
+  padding: 0;
+  background: lime;
+  outline: 1px solid blue;
+}
+</style>
+
+<p>Excess width goes to non-zero fixed-width columns; a zero-width fixed column stays at zero.</p>
+<table>
+  <col style="width: 0px">
+  <col style="width: 20px">
+  <col style="width: 10%">
+  <tr>
+    <td data-expected-width=0></td>
+    <td data-expected-width=270></td>
+    <td data-expected-width=30></td>
+  </tr>
+</table>
+
+<p>With no non-zero fixed-width columns, excess width goes to percentage columns, proportionally to percentage.</p>
+<table>
+  <col style="width: 10%">
+  <col style="width: 20%">
+  <tr>
+    <td data-expected-width=100></td>
+    <td data-expected-width=200></td>
+  </tr>
+</table>
+
+<p>A zero-width fixed column next to a percentage column: the percentage column takes the excess.</p>
+<table>
+  <col style="width: 0px">
+  <col style="width: 10%">
+  <tr>
+    <td data-expected-width=0></td>
+    <td data-expected-width=300></td>
+  </tr>
+</table>
+
+<p>A zero percentage column next to a fixed-width column: the fixed-width column takes the excess.</p>
+<table>
+  <col style="width: 0%">
+  <col style="width: 50px">
+  <tr>
+    <td data-expected-width=0></td>
+    <td data-expected-width=300></td>
+  </tr>
+</table>
+
+<p>Only zero-sized columns: excess width is distributed equally.</p>
+<table>
+  <col style="width: 0px">
+  <col style="width: 0%">
+  <col style="width: 0px">
+  <tr>
+    <td data-expected-width=100></td>
+    <td data-expected-width=100></td>
+    <td data-expected-width=100></td>
+  </tr>
+</table>
+
+<p>A zero percentage column element wins over the first-row cell's width.</p>
+<table>
+  <col style="width: 0%">
+  <col>
+  <tr>
+    <td style="width: 200px" data-expected-width=0></td>
+    <td data-expected-width=300></td>
+  </tr>
+</table>
+
+<script>
+checkLayout('table');
+</script>

@@ -1,0 +1,9 @@
+This is a testharness.js-based test.
+[FAIL] table 4
+  assert_equals: \n<table>\n  <colgroup><col style="width: 0%">\n  <col style="width: 50px">\n  </colgroup><tbody><tr>\n    <td data-expected-width="0"></td>\n    <td data-expected-width="300"></td>\n  </tr>\n</tbody></table>\nwidth expected 0 but got 250
+[FAIL] table 5
+  assert_equals: \n<table>\n  <colgroup><col style="width: 0px">\n  <col style="width: 0%">\n  <col style="width: 0px">\n  </colgroup><tbody><tr>\n    <td data-expected-width="100"></td>\n    <td data-expected-width="100"></td>\n    <td data-expected-width="100"></td>\n  </tr>\n</tbody></table>\nwidth expected 100 but got 0
+[FAIL] table 6
+  assert_equals: \n<table>\n  <colgroup><col style="width: 0%">\n  <col>\n  </colgroup><tbody><tr>\n    <td style="width: 200px" data-expected-width="0"></td>\n    <td data-expected-width="300"></td>\n  </tr>\n</tbody></table>\nwidth expected 0 but got 200
+Harness: the test ran to completion.
+
