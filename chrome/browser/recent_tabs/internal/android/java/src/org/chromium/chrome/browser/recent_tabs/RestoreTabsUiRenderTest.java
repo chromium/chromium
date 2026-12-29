@@ -21,11 +21,13 @@ import static org.chromium.chrome.browser.recent_tabs.RestoreTabsProperties.Scre
 import android.app.Activity;
 import android.view.View;
 import android.widget.FrameLayout;
+import android.widget.ViewFlipper;
 
 import androidx.appcompat.content.res.AppCompatResources;
 import androidx.recyclerview.widget.RecyclerView;
 import androidx.test.filters.MediumTest;
 
+import org.hamcrest.Matchers;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Rule;
@@ -40,6 +42,8 @@ import org.chromium.base.test.BaseActivityTestRule;
 import org.chromium.base.test.params.ParameterAnnotations;
 import org.chromium.base.test.params.ParameterSet;
 import org.chromium.base.test.params.ParameterizedRunner;
+import org.chromium.base.test.util.Criteria;
+import org.chromium.base.test.util.CriteriaHelper;
 import org.chromium.base.test.util.DoNotBatch;
 import org.chromium.base.test.util.Feature;
 import org.chromium.chrome.browser.profiles.Profile;
@@ -48,6 +52,7 @@ import org.chromium.chrome.browser.recent_tabs.ForeignSessionHelper.ForeignSessi
 import org.chromium.chrome.browser.recent_tabs.ForeignSessionHelper.ForeignSessionTab;
 import org.chromium.chrome.browser.recent_tabs.RestoreTabsProperties.DetailItemType;
 import org.chromium.chrome.browser.recent_tabs.ui.ForeignSessionItemProperties;
+import org.chromium.chrome.browser.recent_tabs.ui.TabGroupItemProperties;
 import org.chromium.chrome.browser.recent_tabs.ui.TabItemProperties;
 import org.chromium.chrome.browser.tabmodel.TabCreatorManager;
 import org.chromium.chrome.browser.ui.favicon.FaviconHelper;
@@ -56,6 +61,7 @@ import org.chromium.chrome.test.ChromeJUnit4RunnerDelegate;
 import org.chromium.chrome.test.util.ChromeRenderTestRule;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController;
 import org.chromium.components.sync_device_info.FormFactor;
+import org.chromium.components.tab_groups.TabGroupColorId;
 import org.chromium.ui.base.LocalizationUtils;
 import org.chromium.ui.modelutil.MVCListAdapter.ListItem;
 import org.chromium.ui.modelutil.MVCListAdapter.ModelList;
@@ -68,6 +74,7 @@ import org.chromium.url.JUnitTestGURLs;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Supplier;
 
 /** Render tests for Restore Tabs UI elements */
 @RunWith(ParameterizedRunner.class)
@@ -139,7 +146,10 @@ public class RestoreTabsUiRenderTest {
     @After
     public void tearDownTest() throws Exception {
         ThreadUtils.runOnUiThreadBlocking(
-                () -> NightModeTestUtils.tearDownNightModeForBlankUiTestActivity());
+                () -> {
+                    LocalizationUtils.setRtlForTesting(false);
+                    NightModeTestUtils.tearDownNightModeForBlankUiTestActivity();
+                });
     }
 
     @Test
@@ -515,5 +525,185 @@ public class RestoreTabsUiRenderTest {
         mRenderTestRule.render(
                 mRootView,
                 "restore_tabs_detail_screen_review_tabs_filled_screen_scrolled_to_bottom");
+    }
+
+    @Test
+    @MediumTest
+    @Feature("RenderTest")
+    public void testReviewTabsScreenSheet_tabGroupsCollapsed() throws IOException {
+        showReviewTabsScreenAndWaitForRender(
+                () ->
+                        List.of(
+                                createTabGroupItem(
+                                        "Travel",
+                                        TabGroupColorId.BLUE,
+                                        /* tabCount= */ 3,
+                                        /* alreadyOpen= */ false,
+                                        /* isSelected= */ true,
+                                        /* isExpanded= */ false),
+                                createTabGroupItem(
+                                        "",
+                                        TabGroupColorId.RED,
+                                        /* tabCount= */ 2,
+                                        /* alreadyOpen= */ false,
+                                        /* isSelected= */ false,
+                                        /* isExpanded= */ false),
+                                createTabGroupItem(
+                                        "Work",
+                                        TabGroupColorId.GREEN,
+                                        /* tabCount= */ 2,
+                                        /* alreadyOpen= */ true,
+                                        /* isSelected= */ false,
+                                        /* isExpanded= */ false),
+                                createTabItem("News", /* isSelected= */ true)),
+                /* numRestorableTabs= */ 6,
+                /* numDeselectedTabs= */ 2);
+        mRenderTestRule.render(
+                mRootView, "restore_tabs_detail_screen_review_tabs_groups_collapsed");
+    }
+
+    @Test
+    @MediumTest
+    @Feature("RenderTest")
+    public void testReviewTabsScreenSheet_tabGroupExpanded() throws IOException {
+        showReviewTabsScreenAndWaitForRender(
+                () ->
+                        List.of(
+                                createTabGroupItem(
+                                        "Travel",
+                                        TabGroupColorId.BLUE,
+                                        /* tabCount= */ 2,
+                                        /* alreadyOpen= */ false,
+                                        /* isSelected= */ true,
+                                        /* isExpanded= */ true),
+                                createTabGroupChildItem("Flights"),
+                                createTabGroupChildItem("Hotels"),
+                                createTabItem("News", /* isSelected= */ true)),
+                /* numRestorableTabs= */ 3,
+                /* numDeselectedTabs= */ 0);
+        mRenderTestRule.render(mRootView, "restore_tabs_detail_screen_review_tabs_group_expanded");
+    }
+
+    @Test
+    @MediumTest
+    @Feature("RenderTest")
+    public void testReviewTabsScreenSheet_tabGroupExpandedRtl() throws IOException {
+        reinitializeCoordinatorForRtl();
+        showReviewTabsScreenAndWaitForRender(
+                () ->
+                        List.of(
+                                createTabGroupItem(
+                                        "Travel",
+                                        TabGroupColorId.BLUE,
+                                        /* tabCount= */ 2,
+                                        /* alreadyOpen= */ false,
+                                        /* isSelected= */ true,
+                                        /* isExpanded= */ true),
+                                createTabGroupChildItem("Flights"),
+                                createTabGroupChildItem("Hotels"),
+                                createTabGroupItem(
+                                        "Work",
+                                        TabGroupColorId.GREEN,
+                                        /* tabCount= */ 2,
+                                        /* alreadyOpen= */ true,
+                                        /* isSelected= */ false,
+                                        /* isExpanded= */ false)),
+                /* numRestorableTabs= */ 2,
+                /* numDeselectedTabs= */ 0);
+        mRenderTestRule.render(
+                mRootView, "restore_tabs_detail_screen_review_tabs_group_expanded_rtl");
+    }
+
+    private void reinitializeCoordinatorForRtl() {
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> {
+                    mRootView.removeView(mView);
+                    mCoordinator.destroy();
+                    Activity activity = mActivityTestRule.getActivity();
+                    LocalizationUtils.setRtlForTesting(true);
+                    mCoordinator =
+                            new RestoreTabsCoordinator(
+                                    activity, mProfile, mTabCreatorManager, mBottomSheetController);
+                    mView = mCoordinator.getContentViewForTesting();
+                    mView.setBackground(
+                            AppCompatResources.getDrawable(activity, R.drawable.menu_bg_tinted));
+                    mModel = mCoordinator.getPropertyModelForTesting();
+                    mRootView.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+                    mRootView.addView(mView);
+                });
+    }
+
+    private void showReviewTabsScreenAndWaitForRender(
+            Supplier<List<ListItem>> itemsSupplier, int numRestorableTabs, int numDeselectedTabs) {
+        int expectedItemCount =
+                ThreadUtils.runOnUiThreadBlocking(
+                        () -> {
+                            ViewFlipper viewFlipper = mCoordinator.getViewFlipperForTesting();
+                            viewFlipper.setInAnimation(null);
+                            viewFlipper.setOutAnimation(null);
+
+                            RecyclerView recyclerView =
+                                    mView.findViewById(
+                                            R.id.restore_tabs_detail_screen_recycler_view);
+                            recyclerView.setItemAnimator(null);
+
+                            List<ListItem> items = itemsSupplier.get();
+                            ModelList tabItems = mModel.get(REVIEW_TABS_MODEL_LIST);
+                            tabItems.clear();
+                            tabItems.addAll(items);
+                            mModel.set(NUM_RESTORABLE_TABS, numRestorableTabs);
+                            mModel.set(CURRENT_SCREEN, HOME_SCREEN);
+                            mView.findViewById(R.id.restore_tabs_button_review_tabs).performClick();
+                            mModel.set(NUM_TABS_DESELECTED, numDeselectedTabs);
+                            return items.size();
+                        });
+
+        CriteriaHelper.pollUiThread(
+                () -> {
+                    View detailSheet =
+                            mRootView.findViewById(R.id.restore_tabs_detail_screen_sheet);
+                    Criteria.checkThat(detailSheet, Matchers.notNullValue());
+                    Criteria.checkThat(detailSheet.isShown(), Matchers.is(true));
+                    Criteria.checkThat(mRootView.isLayoutRequested(), Matchers.is(false));
+
+                    RecyclerView recyclerView =
+                            detailSheet.findViewById(R.id.restore_tabs_detail_screen_recycler_view);
+                    Criteria.checkThat(
+                            recyclerView.getChildCount(), Matchers.is(expectedItemCount));
+                    Criteria.checkThat(recyclerView.isComputingLayout(), Matchers.is(false));
+                    Criteria.checkThat(recyclerView.isLayoutRequested(), Matchers.is(false));
+                });
+    }
+
+    private static ListItem createTabGroupItem(
+            String title,
+            @TabGroupColorId int colorId,
+            int tabCount,
+            boolean alreadyOpen,
+            boolean isSelected,
+            boolean isExpanded) {
+        PropertyModel model =
+                TabGroupItemProperties.create(
+                        title,
+                        colorId,
+                        tabCount,
+                        alreadyOpen,
+                        isSelected,
+                        (groupModel) -> {},
+                        (groupModel) -> {});
+        model.set(TabGroupItemProperties.IS_EXPANDED, isExpanded);
+        return new ListItem(DetailItemType.TAB_GROUP, model);
+    }
+
+    private static ListItem createTabItem(String title, boolean isSelected) {
+        ForeignSessionTab tab = new ForeignSessionTab(JUnitTestGURLs.URL_1, title, 32L, 32L, 0);
+        PropertyModel model = TabItemProperties.create(tab, isSelected);
+        return new ListItem(DetailItemType.TAB, model);
+    }
+
+    private static ListItem createTabGroupChildItem(String title) {
+        ForeignSessionTab tab = new ForeignSessionTab(JUnitTestGURLs.URL_1, title, 32L, 32L, 0);
+        PropertyModel model = TabItemProperties.createGroupChild(tab);
+        return new ListItem(DetailItemType.TAB_GROUP_CHILD, model);
     }
 }
