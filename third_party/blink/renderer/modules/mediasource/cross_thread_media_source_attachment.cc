@@ -47,7 +47,7 @@ CrossThreadMediaSourceAttachment::CrossThreadMediaSourceAttachment(
       have_ever_attached_(false),
       have_ever_started_closing_(false) {
   // This kind of attachment can only be constructed by the worker thread.
-  DCHECK(!IsMainThread());
+  CHECK(!IsMainThread());
   DCHECK(worker_runner_->BelongsToCurrentThread());
 
   DVLOG(1) << __func__ << " this=" << this << " media_source=" << media_source;
@@ -72,7 +72,7 @@ void CrossThreadMediaSourceAttachment::NotifyDurationChanged(
   VerifyCalledWhileContextsAliveForDebugging();
 
   // Called only by the MSE API on worker thread.
-  DCHECK(!IsMainThread());
+  CHECK(!IsMainThread());
   DCHECK(worker_runner_->BelongsToCurrentThread());
 
   // Changing the duration has side effect of potentially new values for the
@@ -96,7 +96,7 @@ base::TimeDelta CrossThreadMediaSourceAttachment::GetRecentMediaTime(
   VerifyCalledWhileContextsAliveForDebugging();
 
   // Called only by the MSE API on worker thread.
-  DCHECK(!IsMainThread());
+  CHECK(!IsMainThread());
   DCHECK(worker_runner_->BelongsToCurrentThread());
 
   DVLOG(1) << __func__ << " this=" << this << "->" << recent_element_time_;
@@ -112,7 +112,7 @@ bool CrossThreadMediaSourceAttachment::GetElementError(
   VerifyCalledWhileContextsAliveForDebugging();
 
   // Called only by the MSE API on worker thread.
-  DCHECK(!IsMainThread());
+  CHECK(!IsMainThread());
   DCHECK(worker_runner_->BelongsToCurrentThread());
 
   DVLOG(1) << __func__ << " this=" << this << "->" << element_has_error_;
@@ -185,7 +185,7 @@ void CrossThreadMediaSourceAttachment::RemoveTracksFromMediaElementInternal(
   attachment_state_lock_.AssertAcquired();
 
   // Called only by the MSE API on worker thread.
-  DCHECK(!IsMainThread());
+  CHECK(!IsMainThread());
   DCHECK(worker_runner_->BelongsToCurrentThread());
 
   DCHECK(!track_ids.empty());
@@ -232,7 +232,7 @@ void CrossThreadMediaSourceAttachment::RemoveTracksFromMediaElementOnMainThread(
   {
     base::AutoLock lock(attachment_state_lock_);
 
-    DCHECK(IsMainThread());
+    CHECK(IsMainThread());
     DCHECK(main_runner_->BelongsToCurrentThread());
 
     DVLOG(1) << __func__ << " this=" << this << ", track_type=" << track_type
@@ -327,7 +327,7 @@ void CrossThreadMediaSourceAttachment::AddTrackToMediaElementInternal(
   attachment_state_lock_.AssertAcquired();
 
   // Called only by the MSE API on worker thread.
-  DCHECK(!IsMainThread());
+  CHECK(!IsMainThread());
   DCHECK(worker_runner_->BelongsToCurrentThread());
 
   VerifyCalledWhileContextsAliveForDebugging();
@@ -354,7 +354,7 @@ void CrossThreadMediaSourceAttachment::AddTrackToMediaElementOnMainThread(
     bool enable_or_select) {
   base::AutoLock lock(attachment_state_lock_);
 
-  DCHECK(IsMainThread());
+  CHECK(IsMainThread());
   DCHECK(main_runner_->BelongsToCurrentThread());
 
   DVLOG(1) << __func__ << " this=" << this << ", track_type=" << track_type
@@ -417,7 +417,7 @@ void CrossThreadMediaSourceAttachment::OnMediaSourceContextDestroyed() {
   attachment_state_lock_.AssertAcquired();
 
   // Called only by the MSE API on worker thread.
-  DCHECK(!IsMainThread());
+  CHECK(!IsMainThread());
   DCHECK(worker_runner_->BelongsToCurrentThread());
 
   DVLOG(1) << __func__ << " this=" << this;
@@ -433,7 +433,7 @@ bool CrossThreadMediaSourceAttachment::FullyAttachedOrSameThread(
   attachment_state_lock_.AssertAcquired();
 
   // We must only be used by the MSE API on the worker thread.
-  DCHECK(!IsMainThread());
+  CHECK(!IsMainThread());
   DCHECK(worker_runner_->BelongsToCurrentThread());
 
   // We might be called while MSE worker context is being destroyed, but we must
@@ -451,7 +451,7 @@ bool CrossThreadMediaSourceAttachment::RunExclusively(
   base::AutoLock lock(attachment_state_lock_);
 
   // We must only be used by the MSE API on the worker thread.
-  DCHECK(!IsMainThread());
+  CHECK(!IsMainThread());
   DCHECK(worker_runner_->BelongsToCurrentThread());
 
   // We must never be called if the MSE API context has already destructed.
@@ -498,7 +498,7 @@ CrossThreadMediaSourceAttachment::StartAttachingToMediaElement(
   DVLOG(1) << __func__ << " this=" << this << ", element=" << element;
 
   // Called only by the media element on main thread.
-  DCHECK(IsMainThread());
+  CHECK(IsMainThread());
 
   DCHECK(element);
   DCHECK(success);
@@ -600,7 +600,7 @@ void CrossThreadMediaSourceAttachment::CompleteAttachingToMediaElement(
     base::AutoLock lock(attachment_state_lock_);
 
     // Called only by the media element on main thread.
-    DCHECK(IsMainThread());
+    CHECK(IsMainThread());
     DCHECK(main_runner_->BelongsToCurrentThread());
 
     // Media element must not call us if it has already received context
@@ -637,7 +637,7 @@ void CrossThreadMediaSourceAttachment::
   {
     base::AutoLock lock(attachment_state_lock_);
 
-    DCHECK(!IsMainThread());
+    CHECK(!IsMainThread());
     DCHECK(worker_runner_->BelongsToCurrentThread());
 
     DVLOG(1) << __func__ << " this=" << this
@@ -689,7 +689,7 @@ void CrossThreadMediaSourceAttachment::Close(MediaSourceTracer* /* tracer */) {
   // cannot make any assumption about the availability of the media element in
   // the scope of this call (nor in the posted task to the worker thread).
   // Called only by the media element on main thread.
-  DCHECK(IsMainThread());
+  CHECK(IsMainThread());
   DCHECK(main_runner_->BelongsToCurrentThread());
 
   // Should be called once at most.
@@ -718,7 +718,7 @@ void CrossThreadMediaSourceAttachment::Close(MediaSourceTracer* /* tracer */) {
 void CrossThreadMediaSourceAttachment::CloseOnWorkerThread() {
   base::AutoLock lock(attachment_state_lock_);
 
-  DCHECK(!IsMainThread());
+  CHECK(!IsMainThread());
   DCHECK(worker_runner_->BelongsToCurrentThread());
   DCHECK(have_ever_started_closing_);
   DVLOG(1) << __func__ << " this=" << this;
@@ -766,7 +766,7 @@ WebTimeRanges CrossThreadMediaSourceAttachment::BufferedInternal(
   base::AutoLock lock(attachment_state_lock_);
 
   // Called only by the media element on main thread.
-  DCHECK(IsMainThread());
+  CHECK(IsMainThread());
   DCHECK(main_runner_->BelongsToCurrentThread());
 
   // We shouldn't ever be called if the media element's context is destroyed.
@@ -806,7 +806,7 @@ WebTimeRanges CrossThreadMediaSourceAttachment::SeekableInternal(
   base::AutoLock lock(attachment_state_lock_);
 
   // Called only by the media element on main thread.
-  DCHECK(IsMainThread());
+  CHECK(IsMainThread());
   DCHECK(main_runner_->BelongsToCurrentThread());
 
   // We shouldn't ever be called if the media element's context is destroyed.
@@ -848,7 +848,7 @@ void CrossThreadMediaSourceAttachment::OnTrackChanged(
   base::AutoLock lock(attachment_state_lock_);
 
   // Called only by the media element on main thread.
-  DCHECK(IsMainThread());
+  CHECK(IsMainThread());
   DCHECK(main_runner_->BelongsToCurrentThread());
 
   // TODO(https://crbug.com/878133): Implement cross-thread behavior for this
@@ -862,7 +862,7 @@ void CrossThreadMediaSourceAttachment::OnElementTimeUpdate(double time) {
     base::AutoLock lock(attachment_state_lock_);
 
     // Called only by the media element on main thread.
-    DCHECK(IsMainThread());
+    CHECK(IsMainThread());
     DCHECK(main_runner_->BelongsToCurrentThread());
     DCHECK(!media_element_context_destroyed_);
 
@@ -884,7 +884,7 @@ void CrossThreadMediaSourceAttachment::UpdateWorkerThreadTimeCache(
     base::TimeDelta time) {
   {
     base::AutoLock lock(attachment_state_lock_);
-    DCHECK(!IsMainThread());
+    CHECK(!IsMainThread());
     DCHECK(worker_runner_->BelongsToCurrentThread());
 
     // Worker context might have destructed, and if so, we don't really need to
@@ -905,7 +905,7 @@ void CrossThreadMediaSourceAttachment::OnElementError() {
     base::AutoLock lock(attachment_state_lock_);
 
     // Called only by the media element on main thread.
-    DCHECK(IsMainThread());
+    CHECK(IsMainThread());
     DCHECK(main_runner_->BelongsToCurrentThread());
     DCHECK(!media_element_context_destroyed_);
 
@@ -919,7 +919,7 @@ void CrossThreadMediaSourceAttachment::OnElementError() {
 
 void CrossThreadMediaSourceAttachment::HandleElementErrorOnWorkerThread() {
   base::AutoLock lock(attachment_state_lock_);
-  DCHECK(!IsMainThread());
+  CHECK(!IsMainThread());
   DCHECK(worker_runner_->BelongsToCurrentThread());
 
   DCHECK(!element_has_error_)
@@ -934,7 +934,7 @@ void CrossThreadMediaSourceAttachment::OnElementContextDestroyed() {
   base::AutoLock lock(attachment_state_lock_);
 
   // Called only by the media element on main thread.
-  DCHECK(IsMainThread());
+  CHECK(IsMainThread());
   DCHECK(main_runner_->BelongsToCurrentThread());
 
   DVLOG(1) << __func__ << " this=" << this;
@@ -973,7 +973,7 @@ void CrossThreadMediaSourceAttachment::SendUpdatedInfoToMainThreadCacheInternal(
   DVLOG(1) << __func__ << " this=" << this;
 
   // Called only by the MSE API on worker thread.
-  DCHECK(!IsMainThread());
+  CHECK(!IsMainThread());
   DCHECK(worker_runner_->BelongsToCurrentThread());
 
   // TODO(https://crbug.com/878133): Consider coalescing frequent calls to this
@@ -1002,7 +1002,7 @@ void CrossThreadMediaSourceAttachment::UpdateMainThreadInfoCache(
     double new_duration) {
   base::AutoLock lock(attachment_state_lock_);
 
-  DCHECK(IsMainThread());
+  CHECK(IsMainThread());
   DCHECK(main_runner_->BelongsToCurrentThread());
 
   DVLOG(1) << __func__ << " this=" << this;

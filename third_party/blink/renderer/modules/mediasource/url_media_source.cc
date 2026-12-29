@@ -53,13 +53,12 @@ String URLMediaSource::createObjectURL(ScriptState* script_state,
   // enabled, since in that case, MediaSourceHandle is the exclusive attachment
   // mechanism for a worker-owned MediaSource.
   ExecutionContext* execution_context = ExecutionContext::From(script_state);
-  DCHECK(execution_context);
-  DCHECK(source);
+  CHECK(execution_context);
 
   UseCounter::Count(execution_context, WebFeature::kCreateObjectURLMediaSource);
 
   if (execution_context->IsDedicatedWorkerGlobalScope()) {
-    DCHECK(!IsMainThread());
+    CHECK(!IsMainThread());
 
     UseCounter::Count(execution_context,
                       WebFeature::kCreateObjectURLMediaSourceFromWorker);
@@ -73,7 +72,13 @@ String URLMediaSource::createObjectURL(ScriptState* script_state,
 
   // Other contexts outside of main window thread or conditionally a dedicated
   // worker thread are not supported (like Shared Worker and Service Worker).
-  DCHECK(IsMainThread() && execution_context->IsWindow());
+  // Enforce in release builds so non-window contexts cannot register a
+  // SameThreadMediaSourceAttachment.
+  if (!IsMainThread() || !execution_context->IsWindow()) {
+    return String();
+  }
+
+  CHECK(source);
 
   // PassKey provider usage here ensures that we are allowed to call the
   // attachment constructor.

@@ -42,7 +42,7 @@ SameThreadMediaSourceAttachment::SameThreadMediaSourceAttachment(
       element_context_destroyed_(false),
       media_source_context_destroyed_(false) {
   // This kind of attachment only operates on the main thread.
-  DCHECK(IsMainThread());
+  CHECK(IsMainThread());
 
   DVLOG(1) << __func__ << " this=" << this << " media_source=" << media_source;
 
@@ -216,7 +216,7 @@ void SameThreadMediaSourceAttachment::Unregister() {
   DVLOG(1) << __func__ << " this=" << this;
 
   // The only expected caller is a MediaSourceRegistryImpl on the main thread.
-  DCHECK(IsMainThread());
+  CHECK(IsMainThread());
 
   // Release our strong reference to the MediaSource. Note that revokeObjectURL
   // of the url associated with this attachment could commonly follow this path

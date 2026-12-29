@@ -21,6 +21,7 @@
 #include "third_party/blink/renderer/modules/mediasource/media_source_handle_impl.h"
 #include "third_party/blink/renderer/modules/mediasource/source_buffer.h"
 #include "third_party/blink/renderer/modules/mediasource/source_buffer_list.h"
+#include "third_party/blink/renderer/modules/modules_export.h"
 #include "third_party/blink/renderer/platform/bindings/exception_code.h"
 #include "third_party/blink/renderer/platform/heap/garbage_collected.h"
 #include "third_party/blink/renderer/platform/wtf/forward.h"
@@ -51,9 +52,10 @@ class WebSourceBuffer;
 // the srcObject of the media element. A MediaSourceAttachmentSupplement
 // encapsulates the linkage of that object URL or handle to a MediaSource
 // instance, and allows communication between the media element and the MSE API.
-class MediaSource final : public EventTarget,
-                          public ActiveScriptWrappable<MediaSource>,
-                          public ExecutionContextLifecycleObserver {
+class MODULES_EXPORT MediaSource final
+    : public EventTarget,
+      public ActiveScriptWrappable<MediaSource>,
+      public ExecutionContextLifecycleObserver {
   DEFINE_WRAPPERTYPEINFO();
 
  public:

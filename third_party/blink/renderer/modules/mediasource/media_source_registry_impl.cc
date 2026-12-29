@@ -42,7 +42,7 @@ namespace blink {
 
 // static
 void MediaSourceRegistryImpl::Init() {
-  DCHECK(IsMainThread());
+  CHECK(IsMainThread());
   static base::NoDestructor<MediaSourceRegistryImpl> instance;
   DVLOG(1) << __func__ << " instance=" << &*instance;
 }
@@ -50,7 +50,7 @@ void MediaSourceRegistryImpl::Init() {
 KURL MediaSourceRegistryImpl::RegisterUrl(
     const SecurityOrigin* security_origin,
     scoped_refptr<MediaSourceAttachment> attachment) {
-  DCHECK(IsMainThread());
+  CHECK(IsMainThread());
   DCHECK_EQ(&attachment->Registry(), this);
 
   const KURL url = BlobURL::CreatePublicURL(security_origin);
@@ -63,7 +63,7 @@ KURL MediaSourceRegistryImpl::RegisterUrl(
 }
 
 void MediaSourceRegistryImpl::UnregisterUrl(const KURL& url) {
-  DCHECK(IsMainThread());
+  CHECK(IsMainThread());
   DVLOG(1) << __func__ << " url=" << url << ", IsMainThread=" << IsMainThread();
   DCHECK(!url.IsEmpty());  // Caller of interface should already enforce this.
 
@@ -78,7 +78,7 @@ void MediaSourceRegistryImpl::UnregisterUrl(const KURL& url) {
 
 scoped_refptr<MediaSourceAttachment> MediaSourceRegistryImpl::LookupMediaSource(
     const String& url) {
-  DCHECK(IsMainThread());
+  CHECK(IsMainThread());
   DCHECK(!url.empty());
   auto iter = media_sources_.find(url);
   if (iter == media_sources_.end())
@@ -87,7 +87,7 @@ scoped_refptr<MediaSourceAttachment> MediaSourceRegistryImpl::LookupMediaSource(
 }
 
 MediaSourceRegistryImpl::MediaSourceRegistryImpl() {
-  DCHECK(IsMainThread());
+  CHECK(IsMainThread());
   MediaSourceAttachment::SetRegistry(this);
 }
 

@@ -159,8 +159,11 @@ MediaSource::MediaSource(ExecutionContext* context)
       live_seekable_range_start_(0.0),
       live_seekable_range_end_(0.0) {
   DVLOG(1) << __func__ << " this=" << this;
-  if (!IsMainThread()) {
-    DCHECK(GetExecutionContext()->IsDedicatedWorkerGlobalScope());
+  CHECK(context);
+  if (IsMainThread()) {
+    CHECK(context->IsWindow());
+  } else {
+    CHECK(context->IsDedicatedWorkerGlobalScope());
   }
 }
 
@@ -891,7 +894,7 @@ void MediaSource::OnTrackChanged(TrackBase* track) {
   // also require sending updated buffered and seekable information to the main
   // thread, though the CTMSA itself would best know when to do that since it is
   // this method should only be called by an attachment.
-  DCHECK(IsMainThread());
+  CHECK(IsMainThread());
 
   SourceBuffer* source_buffer =
       SourceBufferTrackBaseSupplement::sourceBuffer(*track);
@@ -1210,8 +1213,10 @@ MediaSourceHandleImpl* MediaSource::handle() {
   // TODO(crbug.com/506273): Support MediaSource srcObject attachment idiom for
   // main-thread-owned MediaSource objects (would need MSE spec updates, too,
   // and might not involve a handle regardless).
-  DCHECK(!IsMainThread() &&
-         GetExecutionContext()->IsDedicatedWorkerGlobalScope());
+  CHECK(!IsMainThread());
+  if (ExecutionContext* context = GetExecutionContext()) {
+    CHECK(context->IsDedicatedWorkerGlobalScope());
+  }
 
   // Per
   // https://www.w3.org/TR/2022/WD-media-source-2-20220921/#dom-mediasource-handle:
@@ -1352,7 +1357,7 @@ MediaSourceTracer* MediaSource::StartAttachingToMediaElement(
     HTMLMediaElement* element) {
   base::AutoLock lock(attachment_link_lock_);
 
-  DCHECK(IsMainThread());
+  CHECK(IsMainThread());
 
   if (media_source_attachment_ || attachment_tracer_ ||
       context_already_destroyed_) {
@@ -1376,7 +1381,7 @@ bool MediaSource::StartWorkerAttachingToMainThreadMediaElement(
 
   // Even in worker-owned MSE, the CrossThreadMediaSourceAttachment calls this
   // on the main thread.
-  DCHECK(IsMainThread());
+  CHECK(IsMainThread());
   DCHECK(!attachment_tracer_);  // A worker-owned MediaSource has no tracer.
 
   if (context_already_destroyed_) {
