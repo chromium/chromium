@@ -11,7 +11,6 @@ import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.ViewStub;
-import android.widget.ScrollView;
 
 import androidx.activity.OnBackPressedCallback;
 import androidx.annotation.Px;
@@ -31,6 +30,7 @@ import org.chromium.components.browser_ui.bottomsheet.BottomSheetController.Shee
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController.StateChangeReason;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetObserver;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetType;
+import org.chromium.components.browser_ui.widget.FadingEdgeScrollView;
 import org.chromium.ui.modelutil.PropertyKey;
 import org.chromium.ui.modelutil.PropertyModel;
 import org.chromium.ui.modelutil.PropertyModel.ReadableFloatPropertyKey;
@@ -63,7 +63,7 @@ final class AdaptiveUiSheetCoordinator
     private final View mContentView;
     // The sheet's own scroll view around the description, custom view and footer. Null when the
     // custom view scrolls itself: the body is then laid out without it.
-    private final @Nullable ScrollView mBodyScrollView;
+    private final @Nullable FadingEdgeScrollView mBodyScrollView;
     private final View mBody;
     private final View mButtonBar;
     private final Rect mBodyClipBounds = new Rect();

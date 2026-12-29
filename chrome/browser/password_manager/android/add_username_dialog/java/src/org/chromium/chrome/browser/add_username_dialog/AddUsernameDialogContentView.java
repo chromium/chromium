@@ -8,11 +8,10 @@ import android.content.Context;
 import android.util.AttributeSet;
 import android.widget.LinearLayout;
 
-import com.google.android.material.textfield.TextInputEditText;
-
 import org.chromium.base.Callback;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
+import org.chromium.chrome.browser.password_manager.shared_ui.TextInputEditTextNoAutofill;
 import org.chromium.components.browser_ui.widget.FadingEdgeScrollView;
 import org.chromium.ui.text.EmptyTextWatcher;
 
@@ -30,7 +29,7 @@ public class AddUsernameDialogContentView extends LinearLayout {
         FadingEdgeScrollView scrollView = findViewById(R.id.add_username_dialog_scroll_view);
         scrollView.disableScrollbarOnTablet();
 
-        TextInputEditText usernameInput = findViewById(R.id.username);
+        TextInputEditTextNoAutofill usernameInput = findViewById(R.id.username);
         usernameInput.addTextChangedListener(
                 new EmptyTextWatcher() {
                     @Override
@@ -43,7 +42,7 @@ public class AddUsernameDialogContentView extends LinearLayout {
     }
 
     void setPassword(String password) {
-        TextInputEditText passwordInput = findViewById(R.id.password);
+        TextInputEditTextNoAutofill passwordInput = findViewById(R.id.password);
         passwordInput.setText(password);
     }
 

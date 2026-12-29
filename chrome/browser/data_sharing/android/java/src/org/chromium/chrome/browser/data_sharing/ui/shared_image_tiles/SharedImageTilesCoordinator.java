@@ -19,6 +19,7 @@ import org.chromium.base.CallbackUtils;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.components.browser_ui.styles.SemanticColorUtils;
+import org.chromium.components.browser_ui.widget.RoundedCornerImageView;
 import org.chromium.components.collaboration.CollaborationService;
 import org.chromium.components.data_sharing.DataSharingService;
 import org.chromium.components.data_sharing.DataSharingUIDelegate;
@@ -162,7 +163,7 @@ public class SharedImageTilesCoordinator {
         for (int i = 0; i < mIconTilesCount; i++) {
             ViewGroup viewGroup = (ViewGroup) mView.getChildAt(i);
             assert viewGroup.getChildCount() == 1;
-            ImageView view = (ImageView) viewGroup.getChildAt(0);
+            RoundedCornerImageView view = (RoundedCornerImageView) viewGroup.getChildAt(0);
             list.add(view);
         }
         return list;

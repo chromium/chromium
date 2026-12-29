@@ -7,7 +7,6 @@ package org.chromium.chrome.browser.customtabs.features.branding;
 import android.app.Activity;
 import android.os.SystemClock;
 import android.view.LayoutInflater;
-import android.widget.TextView;
 
 import androidx.annotation.StringRes;
 import androidx.annotation.VisibleForTesting;
@@ -25,6 +24,7 @@ import org.chromium.build.annotations.MonotonicNonNull;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.R;
+import org.chromium.components.browser_ui.widget.text.TextViewWithCompoundDrawables;
 import org.chromium.components.crash.PureJavaExceptionReporter;
 import org.chromium.ui.widget.Toast;
 
@@ -242,8 +242,8 @@ public class BrandingController {
         cancelToast();
 
         String toastText = mActivity.getString(mToastTemplateId, mBrowserName);
-        TextView runInChromeTextView =
-                (TextView)
+        TextViewWithCompoundDrawables runInChromeTextView =
+                (TextViewWithCompoundDrawables)
                         LayoutInflater.from(mActivity)
                                 .inflate(R.layout.custom_tabs_toast_branding_layout, null, false);
         runInChromeTextView.setText(toastText);
