@@ -513,6 +513,7 @@ void LaunchpadService::GetAllTasks(TasksStore::GetAllTasksCallback callback) {
   switch (request_state_) {
     case RequestState::kShutDown:
       return;
+    case RequestState::kWaitingForRefreshTokens:
     case RequestState::kFetching:
       pending_fetch_callbacks_.push_back(std::move(callback));
       return;
@@ -535,12 +536,24 @@ void LaunchpadService::GetAllTasks(TasksStore::GetAllTasksCallback callback) {
     return;
   }
 
-  request_state_ = RequestState::kFetching;
   pending_fetch_callbacks_.push_back(std::move(callback));
+  if (identity_manager_->HasPrimaryAccount(signin::ConsentLevel::kSignin) &&
+      !identity_manager_->AreRefreshTokensLoaded()) {
+    // Wait for `OnRefreshTokensLoaded()` before issuing `FetchAutoTodos()` so
+    // startup reads don't fail with `kPermissionDenied`.
+    request_state_ = RequestState::kWaitingForRefreshTokens;
+    return;
+  }
 
+  request_state_ = RequestState::kFetching;
+  ExecuteFetchTasks();
+}
+
+void LaunchpadService::ExecuteFetchTasks() {
+  CHECK_EQ(request_state_, RequestState::kFetching);
   base::ScopedClosureRunner dropped_cleanup(
       base::BindOnce(&LaunchpadService::ResolvePendingFetchFromCache,
-                     fetch_weak_factory_.GetWeakPtr()));
+                     fetch_weak_factory_.GetWeakPtr(), /*mark_error=*/true));
   FetchAutoTodos(
       *personal_context_service_,
       personal_context::proto::AutoTodosRequest::FETCH_MODE_CACHE_OR_GENERATE,
@@ -707,8 +720,25 @@ void LaunchpadService::OnPrimaryAccountChanged(
 
 void LaunchpadService::OnRefreshTokensLoaded() {
   if (request_state_ == RequestState::kShutDown ||
-      !features::IsBackgroundTaskGenerationEnabled()) {
+      !base::FeatureList::IsEnabled(features::kLaunchpad)) {
     return;
+  }
+  // Resume any cold `GetAllTasks()` read that was deferred at startup while
+  // waiting for refresh tokens to load.
+  if (request_state_ == RequestState::kWaitingForRefreshTokens) {
+    base::WeakPtr<LaunchpadService> weak_this = weak_factory_.GetWeakPtr();
+    if (HasPrimaryAccountWithRefreshTokens()) {
+      request_state_ = RequestState::kFetching;
+      ExecuteFetchTasks();
+    } else {
+      // Defensive fallback: if tokens loaded without an active primary account
+      // (e.g. an unexpected sign-out race), resolve waiting callers silently
+      // from cache rather than marking an error.
+      ResolvePendingFetchFromCache(/*mark_error=*/false);
+    }
+    if (!weak_this || request_state_ == RequestState::kShutDown) {
+      return;
+    }
   }
   // Trigger generation once refresh tokens finish loading after startup to
   // ensure authenticated network requests can succeed.
@@ -911,7 +941,7 @@ void LaunchpadService::OnTasksFetched(
   std::ignore = dropped_cleanup.Release();
   std::optional<base::Time> last_generation_time;
   if (!UpdateTasksFromResult(result, &last_generation_time)) {
-    ResolvePendingFetchFromCache();
+    ResolvePendingFetchFromCache(/*mark_error=*/true);
     return;
   }
 
@@ -922,20 +952,21 @@ void LaunchpadService::OnTasksFetched(
 
 std::vector<TasksStore::GetAllTasksCallback>
 LaunchpadService::TakePendingFetchCallbacks() {
-  if (request_state_ == RequestState::kFetching) {
+  if (request_state_ == RequestState::kFetching ||
+      request_state_ == RequestState::kWaitingForRefreshTokens) {
     request_state_ = RequestState::kIdle;
   }
   fetch_weak_factory_.InvalidateWeakPtrs();
   return std::exchange(pending_fetch_callbacks_, {});
 }
 
-void LaunchpadService::ResolvePendingFetchFromCache() {
+void LaunchpadService::ResolvePendingFetchFromCache(bool mark_error) {
   base::WeakPtr<LaunchpadService> weak_this = weak_factory_.GetWeakPtr();
   std::vector<TasksStore::GetAllTasksCallback> fetch_callbacks =
       TakePendingFetchCallbacks();
   // Surface fetch failures so callers and observers can distinguish a failed
   // cold fetch from a genuinely empty task list.
-  if (!std::exchange(generation_metadata_.has_error, true) &&
+  if (mark_error && !std::exchange(generation_metadata_.has_error, true) &&
       !NotifyGenerationStateChanged(++generation_state_epoch_)) {
     return;
   }

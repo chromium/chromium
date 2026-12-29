@@ -245,6 +245,12 @@ bool IsGoogleCalendarModuleEnabled(bool is_managed_profile, Profile* profile) {
 }
 
 bool IsLaunchpadWidgetEnabled(bool is_managed_profile, Profile* profile) {
+  // TODO(crbug.com/597915613): `IsProfileSignedIn()` checks cookie-jar
+  // accounts (or short-circuits when `kNtpModuleSignInRequirement` is
+  // disabled), whereas Launchpad's `PersonalContextFetcher` requires
+  // `HasPrimaryAccount(ConsentLevel::kSignin)`. Either gate this on
+  // `HasPrimaryAccount(ConsentLevel::kSignin)` or show a dedicated Chrome
+  // sign-in state in the widget when it is false.
   if (!IsProfileSignedIn(profile)) {
     LogModuleEnablement(ntp_features::kNtpWidgetPlatformLaunchpadParam.name,
                         false, "not signed in");

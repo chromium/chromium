@@ -58,6 +58,7 @@
 #include "components/personal_context/proto/features/common_data.pb.h"
 #include "components/prefs/pref_service.h"
 #include "components/signin/public/base/consent_level.h"
+#include "components/signin/public/identity_manager/identity_manager.h"
 #include "components/signin/public/identity_manager/identity_test_environment.h"
 #include "components/signin/public/identity_manager/identity_test_utils.h"
 #include "content/public/test/browser_task_environment.h"
@@ -348,6 +349,16 @@ class LaunchpadServiceCooldownEnabledTest : public LaunchpadServiceTest {
       : LaunchpadServiceTest(
             /*enable_launchpad=*/true,
             {{features::kEnableFetchTasksCooldown.name, "true"}}) {}
+
+ protected:
+  std::unique_ptr<LaunchpadService> CreateServiceWithUnloadedRefreshTokens() {
+    identity_test_environment_.MakePrimaryAccountAvailable(
+        "user@example.com", signin::ConsentLevel::kSignin);
+    identity_test_environment_.ResetToAccountsNotYetLoadedFromDiskState();
+    return std::make_unique<LaunchpadService>(
+        &profile_, &mock_personal_context_service_,
+        identity_test_environment_.identity_manager());
+  }
 };
 
 class LaunchpadServiceCustomCooldownTest : public LaunchpadServiceTest {
@@ -1247,6 +1258,253 @@ TEST_F(LaunchpadServiceCooldownEnabledTest,
   EXPECT_THAT(GetAllTasksSync(),
               ElementsAre(Field(&LaunchpadTask::id, "task_1")));
   EXPECT_FALSE(service_.GetGenerationMetadata().has_error);
+}
+
+TEST_F(LaunchpadServiceCooldownEnabledTest,
+       GetAllTasks_DefersFetchUntilRefreshTokensLoaded) {
+  std::unique_ptr<LaunchpadService> service =
+      CreateServiceWithUnloadedRefreshTokens();
+  ASSERT_FALSE(
+      identity_test_environment_.identity_manager()->AreRefreshTokensLoaded());
+
+  personal_context::FetchContextCallback fetch_callback;
+  ExpectFetch(
+      personal_context::proto::AutoTodosRequest::FETCH_MODE_CACHE_OR_GENERATE)
+      .WillOnce(MoveArg<3>(&fetch_callback));
+
+  base::test::TestFuture<const std::vector<LaunchpadTask>&,
+                         const TasksGenerationMetadata&>
+      get_future;
+  service->GetAllTasksWithMetadata(get_future.GetCallback());
+  base::test::TestFuture<std::vector<LaunchpadTask>> coalesced_future;
+  service->GetAllTasks(coalesced_future.GetCallback());
+  EXPECT_FALSE(get_future.IsReady());
+  EXPECT_FALSE(coalesced_future.IsReady());
+  EXPECT_FALSE(fetch_callback);
+
+  identity_test_environment_.ReloadAccountsFromDisk();
+  ASSERT_TRUE(fetch_callback);
+  std::move(fetch_callback).Run(MakeTasksResult("task_loaded"));
+
+  EXPECT_THAT(get_future.Get<0>(),
+              ElementsAre(Field(&LaunchpadTask::id, "task_loaded")));
+  EXPECT_FALSE(get_future.Get<1>().has_error);
+  EXPECT_THAT(coalesced_future.Take(),
+              ElementsAre(Field(&LaunchpadTask::id, "task_loaded")));
+}
+
+TEST_F(LaunchpadServiceCooldownEnabledTest,
+       GetAllTasks_ShutdownWhileWaitingForRefreshTokensDropsCallbacks) {
+  std::unique_ptr<LaunchpadService> service =
+      CreateServiceWithUnloadedRefreshTokens();
+
+  ExpectFetch(
+      personal_context::proto::AutoTodosRequest::FETCH_MODE_CACHE_OR_GENERATE)
+      .Times(0);
+
+  bool callback_invoked = false;
+  bool callback_destroyed = false;
+  service->GetAllTasks(MakeLifetimeTrackingCallback<std::vector<LaunchpadTask>>(
+      &callback_invoked, &callback_destroyed));
+  EXPECT_FALSE(callback_invoked);
+  EXPECT_FALSE(callback_destroyed);
+
+  service->Shutdown();
+  EXPECT_TRUE(callback_destroyed);
+  EXPECT_FALSE(callback_invoked);
+
+  identity_test_environment_.ReloadAccountsFromDisk();
+}
+
+#if !BUILDFLAG(IS_CHROMEOS)
+TEST_F(LaunchpadServiceCooldownEnabledTest,
+       GetAllTasks_SignOutWhileWaitingForRefreshTokensResolvesEmpty) {
+  std::unique_ptr<LaunchpadService> service =
+      CreateServiceWithUnloadedRefreshTokens();
+
+  ExpectFetch(
+      personal_context::proto::AutoTodosRequest::FETCH_MODE_CACHE_OR_GENERATE)
+      .Times(0);
+
+  base::test::TestFuture<const std::vector<LaunchpadTask>&,
+                         const TasksGenerationMetadata&>
+      get_future;
+  service->GetAllTasksWithMetadata(get_future.GetCallback());
+  EXPECT_FALSE(get_future.IsReady());
+
+  identity_test_environment_.ClearPrimaryAccount();
+  EXPECT_TRUE(get_future.Get<0>().empty());
+  EXPECT_FALSE(get_future.Get<1>().has_error);
+
+  identity_test_environment_.ReloadAccountsFromDisk();
+}
+#endif  // !BUILDFLAG(IS_CHROMEOS)
+
+TEST_F(LaunchpadServiceCooldownEnabledTest,
+       GetAllTasks_GenerateTasksWhileWaitingForRefreshTokensSupersedes) {
+  std::unique_ptr<LaunchpadService> service =
+      CreateServiceWithUnloadedRefreshTokens();
+
+  ExpectFetch(
+      personal_context::proto::AutoTodosRequest::FETCH_MODE_CACHE_OR_GENERATE)
+      .Times(0);
+  personal_context::FetchContextCallback generate_callback;
+  ExpectFetch(
+      personal_context::proto::AutoTodosRequest::FETCH_MODE_FORCE_REGENERATE)
+      .WillOnce(MoveArg<3>(&generate_callback));
+
+  base::test::TestFuture<const std::vector<LaunchpadTask>&,
+                         const TasksGenerationMetadata&>
+      get_future;
+  service->GetAllTasksWithMetadata(get_future.GetCallback());
+  EXPECT_FALSE(get_future.IsReady());
+
+  base::test::TestFuture<const std::optional<std::vector<LaunchpadTask>>&>
+      gen_future;
+  service->GenerateTasks(gen_future.GetCallback());
+  ASSERT_TRUE(generate_callback);
+
+  std::move(generate_callback).Run(MakeTasksResult("task_generated"));
+  ASSERT_TRUE(gen_future.Get().has_value());
+  EXPECT_THAT(get_future.Get<0>(),
+              ElementsAre(Field(&LaunchpadTask::id, "task_generated")));
+  EXPECT_FALSE(get_future.Get<1>().has_error);
+
+  identity_test_environment_.ReloadAccountsFromDisk();
+}
+
+TEST_F(
+    LaunchpadServiceCooldownEnabledTest,
+    OnRefreshTokensLoaded_ServiceDestroyedDuringDeferredFetchSkipsBackground) {
+  service_.Shutdown();
+  scoped_feature_list_.Reset();
+  scoped_feature_list_.InitAndEnableFeatureWithParameters(
+      features::kLaunchpad,
+      {{features::kEnableFetchTasksCooldown.name, "true"},
+       {features::kBackgroundTaskGeneration.name, "true"}});
+
+  std::unique_ptr<LaunchpadService> service =
+      CreateServiceWithUnloadedRefreshTokens();
+
+  ExpectFetch(
+      personal_context::proto::AutoTodosRequest::FETCH_MODE_CACHE_OR_GENERATE)
+      .WillOnce(RunOnceCallback<3>(MakeErrorResult()));
+  ExpectFetch(
+      personal_context::proto::AutoTodosRequest::FETCH_MODE_FORCE_REGENERATE)
+      .Times(0);
+
+  testing::NiceMock<MockLaunchpadServiceObserver> observer;
+  base::ScopedObservation<LaunchpadService, LaunchpadService::Observer>
+      observation(&observer);
+  observation.Observe(service.get());
+  EXPECT_CALL(observer, OnTasksGenerationStateChanged(
+                            Field(&TasksGenerationMetadata::has_error, true)))
+      .WillOnce([&]() {
+        observation.Reset();
+        service.reset();
+      });
+
+  service->GetAllTasks(base::DoNothing());
+  identity_test_environment_.ReloadAccountsFromDisk();
+  EXPECT_FALSE(service);
+}
+
+TEST_F(LaunchpadServiceCooldownEnabledTest,
+       OnRefreshTokensLoaded_AsyncDeferredFetchDefersBackgroundGeneration) {
+  service_.Shutdown();
+  scoped_feature_list_.Reset();
+  scoped_feature_list_.InitAndEnableFeatureWithParameters(
+      features::kLaunchpad,
+      {{features::kEnableFetchTasksCooldown.name, "true"},
+       {features::kBackgroundTaskGeneration.name, "true"}});
+
+  std::unique_ptr<LaunchpadService> service =
+      CreateServiceWithUnloadedRefreshTokens();
+
+  personal_context::FetchContextCallback fetch_callback;
+  personal_context::FetchContextCallback background_callback;
+  ExpectFetch(
+      personal_context::proto::AutoTodosRequest::FETCH_MODE_CACHE_OR_GENERATE)
+      .WillOnce(MoveArg<3>(&fetch_callback));
+  ExpectFetch(
+      personal_context::proto::AutoTodosRequest::FETCH_MODE_FORCE_REGENERATE)
+      .WillOnce(MoveArg<3>(&background_callback));
+
+  base::test::TestFuture<std::vector<LaunchpadTask>> get_future;
+  service->GetAllTasks(get_future.GetCallback());
+  identity_test_environment_.ReloadAccountsFromDisk();
+  task_environment_.RunUntilIdle();
+
+  ASSERT_TRUE(fetch_callback);
+  EXPECT_FALSE(background_callback);
+
+  std::move(fetch_callback).Run(MakeTasksResult("task_loaded"));
+  EXPECT_THAT(get_future.Take(),
+              ElementsAre(Field(&LaunchpadTask::id, "task_loaded")));
+
+  task_environment_.RunUntilIdle();
+  ASSERT_TRUE(background_callback);
+  std::move(background_callback).Run(MakeTasksResult("task_background"));
+}
+
+TEST_F(LaunchpadServiceCooldownEnabledTest,
+       OnRefreshTokensLoaded_WithoutLoadedTokensResolvesFromCache) {
+  std::unique_ptr<LaunchpadService> service =
+      CreateServiceWithUnloadedRefreshTokens();
+
+  ExpectFetch(
+      personal_context::proto::AutoTodosRequest::FETCH_MODE_CACHE_OR_GENERATE)
+      .Times(0);
+
+  base::test::TestFuture<const std::vector<LaunchpadTask>&,
+                         const TasksGenerationMetadata&>
+      get_future;
+  service->GetAllTasksWithMetadata(get_future.GetCallback());
+  EXPECT_FALSE(get_future.IsReady());
+
+  static_cast<signin::IdentityManager::Observer*>(service.get())
+      ->OnRefreshTokensLoaded();
+  EXPECT_TRUE(get_future.Get<0>().empty());
+  EXPECT_FALSE(get_future.Get<1>().has_error);
+}
+
+TEST_F(LaunchpadServiceCooldownEnabledTest,
+       UpdateTaskStatus_RejectedWhileWaitingForRefreshTokens) {
+  std::unique_ptr<LaunchpadService> service =
+      CreateServiceWithUnloadedRefreshTokens();
+  ExpectFetch(
+      personal_context::proto::AutoTodosRequest::FETCH_MODE_CACHE_OR_GENERATE)
+      .Times(0);
+  EXPECT_CALL(mock_personal_context_service_, MutateContext(_, _, _, _))
+      .Times(0);
+
+  service->GetAllTasks(base::DoNothing());
+  base::test::TestFuture<bool> status_future;
+  service->UpdateTaskStatus("task_1", LaunchpadTask::Status::kCompleted,
+                            status_future.GetCallback());
+  EXPECT_FALSE(status_future.Get());
+
+  service->Shutdown();
+}
+
+TEST_F(LaunchpadServiceCooldownEnabledTest,
+       GetAllTasks_SignedOutWithUnloadedTokensFetchesImmediately) {
+  identity_test_environment_.ResetToAccountsNotYetLoadedFromDiskState();
+  ASSERT_FALSE(
+      identity_test_environment_.identity_manager()->AreRefreshTokensLoaded());
+
+  personal_context::FetchContextCallback fetch_callback;
+  ExpectFetch(
+      personal_context::proto::AutoTodosRequest::FETCH_MODE_CACHE_OR_GENERATE)
+      .WillOnce(MoveArg<3>(&fetch_callback));
+
+  base::test::TestFuture<std::vector<LaunchpadTask>> get_future;
+  service_.GetAllTasks(get_future.GetCallback());
+  ASSERT_TRUE(fetch_callback);
+
+  std::move(fetch_callback).Run(MakeTasksResult("task_1"));
+  EXPECT_THAT(get_future.Take(),
+              ElementsAre(Field(&LaunchpadTask::id, "task_1")));
 }
 
 TEST_F(LaunchpadServiceCooldownEnabledTest,

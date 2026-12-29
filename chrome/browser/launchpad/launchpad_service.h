@@ -191,6 +191,7 @@ class LaunchpadService : public KeyedService,
  private:
   enum class RequestState {
     kIdle,
+    kWaitingForRefreshTokens,
     kFetching,
     kGenerating,
     kBackgroundGenerating,
@@ -246,6 +247,10 @@ class LaunchpadService : public KeyedService,
   // background generation with `features::kTaskGenerationTimeout`.
   void ExecuteGenerateTasksFetch();
 
+  // Dispatches a `FetchContext(FETCH_MODE_CACHE_OR_GENERATE)` call for
+  // `GetAllTasks()`.
+  void ExecuteFetchTasks();
+
   // Returns true if tasks should be fetched from server-side storage on a read.
   bool ShouldFetchTasks() const;
 
@@ -257,15 +262,16 @@ class LaunchpadService : public KeyedService,
   void OnTasksFetched(base::ScopedClosureRunner dropped_cleanup,
                       personal_context::FetchContextResult result);
 
-  // Transitions `kFetching` back to `kIdle`, invalidates `fetch_weak_factory_`,
-  // and returns `pending_fetch_callbacks_`.
+  // Transitions `kFetching` or `kWaitingForRefreshTokens` back to `kIdle`,
+  // invalidates `fetch_weak_factory_`, and returns `pending_fetch_callbacks_`.
   std::vector<TasksStore::GetAllTasksCallback> TakePendingFetchCallbacks();
 
-  // Invalidates the active fetch guard, marks `generation_metadata_.has_error`
-  // on fetch failure, and resolves `pending_fetch_callbacks_` from
-  // `tasks_store_` (used on fetch failure, parse error, or if
-  // `FetchContext()` drops its reply callback).
-  void ResolvePendingFetchFromCache();
+  // Invalidates the active fetch guard, optionally marks
+  // `generation_metadata_.has_error` when `mark_error` is true, and resolves
+  // `pending_fetch_callbacks_` from `tasks_store_` (used on fetch failure,
+  // parse error, dropped `FetchContext()` reply callback, or defensive
+  // refresh-token fallback).
+  void ResolvePendingFetchFromCache(bool mark_error);
 
   // Parses `result`, updates `last_fetch_time_`, invalidates any in-flight
   // status mutations (queuing their callbacks in `stale_status_callbacks_`),
