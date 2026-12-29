@@ -1,4 +1,1 @@
-team_email: "glic@google.com"
-buganizer: {
-  component_id: 1676913
-}
+mixins: "//components/glic/COMMON_METADATA"
