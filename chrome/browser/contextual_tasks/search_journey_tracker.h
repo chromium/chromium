@@ -249,9 +249,9 @@ class SearchJourneyTracker : public KeyedService,
 
   // Records a copy of `copied_text` on `source_tab_id` at
   // `source_nav_entry_id`. No-op if the default search provider is not Google,
-  // `source_tab_id` is invalid, the feature is disabled, or `copied_text` is
-  // shorter than `GetABASearchJourneysMinQueryMatchLength()` after
-  // normalization.
+  // `source_tab_id` is invalid, the feature is disabled, `copied_text` exceeds
+  // the maximum tracked length (4096 UTF-16 code units), or it is shorter than
+  // `GetABASearchJourneysMinQueryMatchLength()` after normalization.
   void OnCopyRecorded(SessionID source_tab_id,
                       int source_nav_entry_id,
                       std::u16string_view copied_text);

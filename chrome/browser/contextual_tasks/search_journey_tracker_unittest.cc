@@ -250,6 +250,28 @@ TEST_F(SearchJourneyTrackerTest,
   EXPECT_EQ(tracker_.MaybeAppendCopyMatchParam(search_url), search_url);
 }
 
+TEST_F(SearchJourneyTrackerTest, SkipsOversizedCopiedText) {
+  // Matches `kMaxJourneyMatchTextLength` in `search_journey_tracker.cc`.
+  constexpr size_t kMaxLength = 4096;
+
+  tracker_.OnCopyRecorded(kSourceTab1, kNavEntryId,
+                          std::u16string(kMaxLength + 1, u'a'));
+  EXPECT_EQ(tracker_.GetRingBufferSizeForTesting(), 0u);
+
+  tracker_.OnContextMenuSearchRecorded(kSourceTab1, kNavEntryId,
+                                       std::u16string(kMaxLength + 1, u'a'));
+  EXPECT_EQ(tracker_.GetRingBufferSizeForTesting(), 0u);
+
+  // Enforced against raw input length before whitespace collapsing.
+  tracker_.OnCopyRecorded(kSourceTab1, kNavEntryId,
+                          std::u16string(kMaxLength, u' ') + u"hello");
+  EXPECT_EQ(tracker_.GetRingBufferSizeForTesting(), 0u);
+
+  tracker_.OnCopyRecorded(kSourceTab1, kNavEntryId,
+                          std::u16string(kMaxLength, u'a'));
+  EXPECT_EQ(tracker_.GetRingBufferSizeForTesting(), 1u);
+}
+
 TEST_F(SearchJourneyTrackerTest, ArmsJourneyForCrossTabSearch) {
   StartJourney(kSourceTab1, kSearchTab1, u"how do plants make food");
 

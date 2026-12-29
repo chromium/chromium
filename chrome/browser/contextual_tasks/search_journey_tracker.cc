@@ -70,7 +70,13 @@ struct CopyMatchResult {
 
 std::optional<std::u16string> NormalizeTextForJourneyMatch(
     std::u16string_view text) {
-  if (!IsABASearchJourneysEnabled()) {
+  // Upper bound on raw input length (in UTF-16 code units) normalized and
+  // hashed on the UI thread for copy-match tracking. Oversized clipboard copies
+  // (e.g., an entire page or log file) will not match a search query and are
+  // skipped before `SanitizeTextForPaste()` or hashing.
+  static constexpr size_t kMaxJourneyMatchTextLength = 4096;
+  if (!IsABASearchJourneysEnabled() ||
+      text.size() > kMaxJourneyMatchTextLength) {
     return std::nullopt;
   }
   std::u16string normalized = base::i18n::ToLower(base::CollapseWhitespace(
