@@ -6,6 +6,7 @@ package org.chromium.chrome.browser.compositor.layouts.content;
 
 import android.graphics.Bitmap;
 import android.os.Handler;
+import android.os.Looper;
 import android.util.Size;
 import android.view.PixelCopy;
 import android.view.SurfaceView;
@@ -36,6 +37,9 @@ import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
 import org.chromium.chrome.test.transit.AutoResetCtaTransitTestRule;
 import org.chromium.chrome.test.transit.ChromeTransitTestRules;
 import org.chromium.ui.test.util.RenderTestRule;
+
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
 
 /** Tests for the {@link TabContentManager}. */
 @RunWith(ChromeJUnit4ClassRunner.class)
@@ -123,7 +127,7 @@ public class TabContentManagerTest {
      */
     private Bitmap captureBitmap() throws Exception {
         CallbackHelper helper = new CallbackHelper();
-        Holder<@Nullable Bitmap> bitmapHolder = new Holder<>(null);
+        AtomicReference<@Nullable Bitmap> bitmapHolder = new AtomicReference<>();
         CompositorView compositorView =
                 ((CompositorViewHolder)
                                 mActivityTestRule
@@ -131,63 +135,102 @@ public class TabContentManagerTest {
                                         .findViewById(R.id.compositor_view_holder))
                         .getCompositorView();
         Assert.assertNotNull(compositorView);
-        // Put the compositor view in a mode that supports readback (this is used by the magnifier
-        // normally). Note that this might fail if surface control isn't supported by the GPU under
-        // test.
-        ThreadUtils.runOnUiThreadBlocking(
-                () -> {
-                    compositorView.onSelectionHandlesStateChanged(true);
-                });
-        // TODO(crbug.com/40885026): It unfortunately may take time for the SurfaceView buffer to
-        // contain anything and there is no signal to listen to.
-        Thread.sleep(1000);
-        // Capture the surface using PixelCopy repeating until it works.
-        ThreadUtils.runOnUiThreadBlocking(
-                () -> {
-                    SurfaceView surfaceView = (SurfaceView) compositorView.getActiveSurfaceView();
-                    Assert.assertNotNull(surfaceView);
-                    // Assume surface view size will be constant and only allocate the bitmap once.
-                    bitmapHolder.value =
-                            Bitmap.createBitmap(
-                                    surfaceView.getWidth(),
-                                    surfaceView.getHeight(),
-                                    Bitmap.Config.ARGB_8888);
-                    captureBitmapInner(compositorView, bitmapHolder, helper, new Handler());
-                });
-        helper.waitForOnly();
-        Assert.assertNotNull(bitmapHolder.value);
-        ThreadUtils.runOnUiThreadBlocking(
-                () -> {
-                    compositorView.onSelectionHandlesStateChanged(false);
-                });
-        return bitmapHolder.value;
+        final Handler handler = new Handler(Looper.getMainLooper());
+        final AtomicBoolean cancelled = new AtomicBoolean(false);
+        try {
+            // Put the compositor view in a mode that supports readback (this is used by the
+            // magnifier normally). Note that this might fail if surface control isn't supported by
+            // the GPU under test.
+            ThreadUtils.runOnUiThreadBlocking(
+                    () -> {
+                        compositorView.onSelectionHandlesStateChanged(true);
+                    });
+            // Wait for the SurfaceView to become active, sized, and valid before starting
+            // PixelCopy.
+            CriteriaHelper.pollUiThread(
+                    () -> {
+                        SurfaceView surfaceView =
+                                (SurfaceView) compositorView.getActiveSurfaceView();
+                        return surfaceView != null
+                                && surfaceView.getWidth() > 0
+                                && surfaceView.getHeight() > 0
+                                && surfaceView.getHolder().getSurface() != null
+                                && surfaceView.getHolder().getSurface().isValid();
+                    });
+            // Capture the surface using PixelCopy repeating until it works.
+            ThreadUtils.runOnUiThreadBlocking(
+                    () -> {
+                        captureBitmapInner(
+                                compositorView, bitmapHolder, helper, handler, cancelled);
+                    });
+            helper.waitForOnly();
+        } finally {
+            cancelled.set(true);
+            ThreadUtils.runOnUiThreadBlocking(
+                    () -> {
+                        handler.removeCallbacksAndMessages(null);
+                        compositorView.onSelectionHandlesStateChanged(false);
+                    });
+        }
+        Bitmap bitmap = bitmapHolder.get();
+        Assert.assertNotNull(bitmap);
+        return bitmap;
     }
 
     private void captureBitmapInner(
             CompositorView compositorView,
-            Holder<Bitmap> bitmapHolder,
+            AtomicReference<@Nullable Bitmap> bitmapHolder,
             CallbackHelper helper,
-            Handler handler) {
+            Handler handler,
+            AtomicBoolean cancelled) {
+        if (cancelled.get()) return;
+        Runnable scheduleRetry =
+                () ->
+                        handler.postDelayed(
+                                () -> {
+                                    captureBitmapInner(
+                                            compositorView,
+                                            bitmapHolder,
+                                            helper,
+                                            handler,
+                                            cancelled);
+                                },
+                                500);
         SurfaceView surfaceView = (SurfaceView) compositorView.getActiveSurfaceView();
-        Assert.assertNotNull(surfaceView);
+        if (surfaceView == null
+                || surfaceView.getWidth() <= 0
+                || surfaceView.getHeight() <= 0
+                || surfaceView.getHolder().getSurface() == null
+                || !surfaceView.getHolder().getSurface().isValid()) {
+            scheduleRetry.run();
+            return;
+        }
+        // Assume surface view size will be constant and only allocate the bitmap once.
+        Bitmap bitmap = bitmapHolder.get();
+        if (bitmap == null
+                || bitmap.getWidth() != surfaceView.getWidth()
+                || bitmap.getHeight() != surfaceView.getHeight()) {
+            bitmap =
+                    Bitmap.createBitmap(
+                            surfaceView.getWidth(),
+                            surfaceView.getHeight(),
+                            Bitmap.Config.ARGB_8888);
+            bitmapHolder.set(bitmap);
+        }
         PixelCopy.OnPixelCopyFinishedListener listener =
                 new PixelCopy.OnPixelCopyFinishedListener() {
                     @Override
                     public void onPixelCopyFinished(int copyResult) {
+                        if (cancelled.get()) return;
                         if (copyResult == PixelCopy.SUCCESS) {
                             helper.notifyCalled();
                             return;
                         }
                         // Backoff if the surface buffer isn't working yet. The test will time out
                         // if this takes too long.
-                        handler.postDelayed(
-                                () -> {
-                                    captureBitmapInner(
-                                            compositorView, bitmapHolder, helper, handler);
-                                },
-                                500);
+                        scheduleRetry.run();
                     }
                 };
-        PixelCopy.request(surfaceView, bitmapHolder.value, listener, handler);
+        PixelCopy.request(surfaceView, bitmap, listener, handler);
     }
 }
