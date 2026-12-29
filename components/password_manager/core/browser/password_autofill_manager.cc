@@ -431,33 +431,40 @@ void PasswordAutofillManager::DidAcceptSuggestion(
       metrics_util::LogPasswordSuggestionSelected(
           PasswordDropdownSelectedOption::kWebAuthn,
           password_client_->IsOffTheRecord());
-      password_client_
-          ->GetWebAuthnCredentialsDelegateForDriver(password_manager_driver_)
-          ->SelectPasskey(GetGuidFromSuggestion(suggestion),
-                          base::BindOnce(&PasswordAutofillManager::HidePopup,
-                                         weak_ptr_factory_.GetWeakPtr()));
-      // Disable all entries and set the `selected_suggestion` in loading state.
-      // This is used for passkey entries, and it is
-      // `WebAuthnCredentialsDelegate`s responsibility to dismiss the popup
-      // (e.g. when the passkey response is received from the enclave).
-      UpdatePopup(autofill::PrepareLoadingStateSuggestions(
-          std::move(last_popup_open_args_).suggestions, suggestion));
+      if (WebAuthnCredentialsDelegate* delegate =
+              password_client_->GetWebAuthnCredentialsDelegateForDriver(
+                  password_manager_driver_)) {
+        delegate->SelectPasskey(
+            GetGuidFromSuggestion(suggestion),
+            base::BindOnce(&PasswordAutofillManager::HidePopup,
+                           weak_ptr_factory_.GetWeakPtr()));
+        // Disable all entries and set the `selected_suggestion` in loading
+        // state. This is used for passkey entries, and it is
+        // `WebAuthnCredentialsDelegate`s responsibility to dismiss the popup
+        // (e.g. when the passkey response is received from the enclave).
+        UpdatePopup(autofill::PrepareLoadingStateSuggestions(
+            std::move(last_popup_open_args_).suggestions, suggestion));
+      }
       break;
     case autofill::SuggestionType::kWebauthnSignInWithAnotherDevice:
       metrics_util::LogPasswordSuggestionSelected(
           PasswordDropdownSelectedOption::kWebAuthnSignInWithAnotherDevice,
           password_client_->IsOffTheRecord());
-      password_client_
-          ->GetWebAuthnCredentialsDelegateForDriver(password_manager_driver_)
-          ->LaunchSecurityKeyOrHybridFlow();
+      if (WebAuthnCredentialsDelegate* delegate =
+              password_client_->GetWebAuthnCredentialsDelegateForDriver(
+                  password_manager_driver_)) {
+        delegate->LaunchSecurityKeyOrHybridFlow();
+      }
       break;
     case autofill::SuggestionType::kWebauthnPasskeyQrCode:
       metrics_util::LogPasswordSuggestionSelected(
           PasswordDropdownSelectedOption::kWebAuthnPasskeyQrCode,
           password_client_->IsOffTheRecord());
-      password_client_
-          ->GetWebAuthnCredentialsDelegateForDriver(password_manager_driver_)
-          ->LaunchSecurityKeyOrHybridFlow();
+      if (WebAuthnCredentialsDelegate* delegate =
+              password_client_->GetWebAuthnCredentialsDelegateForDriver(
+                  password_manager_driver_)) {
+        delegate->LaunchSecurityKeyOrHybridFlow();
+      }
       break;
     case autofill::SuggestionType::kPendingStateSignin:
       password_client_->TriggerSignIn(
@@ -582,10 +589,11 @@ void PasswordAutofillManager::DidAcceptSuggestion(
     }
   }
 
+  WebAuthnCredentialsDelegate* delegate =
+      password_client_->GetWebAuthnCredentialsDelegateForDriver(
+          password_manager_driver_);
   bool enter_loading_state =
-      password_client_
-          ->GetWebAuthnCredentialsDelegateForDriver(password_manager_driver_)
-          ->HasPendingPasskeySelection() ||
+      (delegate && delegate->HasPendingPasskeySelection()) ||
       suggestion.type == autofill::SuggestionType::kIdentityCredential;
   if (!enter_loading_state) {
     autofill_client_->HideSuggestions(
@@ -854,9 +862,10 @@ bool PasswordAutofillManager::ShowPopup(
         signin_metrics::AccessPoint::kAutofillDropdown);
   }
 
-  if (!password_client_
-           ->GetWebAuthnCredentialsDelegateForDriver(password_manager_driver_)
-           ->HasPendingPasskeySelection() ||
+  WebAuthnCredentialsDelegate* delegate =
+      password_client_->GetWebAuthnCredentialsDelegateForDriver(
+          password_manager_driver_);
+  if (!(delegate && delegate->HasPendingPasskeySelection()) ||
       !AreNewSuggestionsTheSame(suggestions,
                                 last_popup_open_args_.suggestions)) {
     metrics_util::LogPasswordDropdownShown(suggestions);

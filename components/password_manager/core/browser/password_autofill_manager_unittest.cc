@@ -3535,5 +3535,36 @@ TEST_F(PasswordAutofillManagerTrustedVaultTest,
 }
 #endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX) ||
         // BUILDFLAG(IS_CHROMEOS)
+
+// Tests that `ShowSuggestions` and `DidAcceptSuggestion` handle a null
+// `WebAuthnCredentialsDelegate` gracefully (e.g., on iOS when passkey shim
+// feature flags are disabled).
+TEST_F(PasswordAutofillManagerTest,
+       ShowAndAcceptSuggestionsWithNullWebAuthnCredentialsDelegate) {
+  TestPasswordManagerClient client;
+  NiceMock<MockAutofillClient> autofill_client;
+  InitializePasswordAutofillManager(&client, &autofill_client);
+  ON_CALL(client, GetWebAuthnCredentialsDelegateForDriver)
+      .WillByDefault(Return(nullptr));
+
+  AutofillClient::PopupOpenArgs open_args;
+  EXPECT_CALL(autofill_client, ShowAutofillSuggestions)
+      .WillOnce(
+          SavePopupOpenArgsAndShowSuggestions(autofill_client, open_args));
+  password_autofill_manager_->ShowSuggestions(kTriggeringField);
+
+  ASSERT_FALSE(open_args.suggestions.empty());
+  EXPECT_CALL(
+      *client.mock_driver(),
+      FillSuggestion(test_username_,
+                     PasswordString(std::u16string(test_password_)), _));
+  EXPECT_CALL(
+      autofill_client,
+      HideSuggestions(autofill::SuggestionHidingReason::kAcceptSuggestion,
+                      std::optional(FillingProduct::kPassword)));
+  password_autofill_manager_->DidAcceptSuggestion(
+      open_args.suggestions[0], SuggestionPosition{.multi_index = {0}});
+}
+
 }  // namespace
 }  // namespace password_manager
