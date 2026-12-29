@@ -22,6 +22,9 @@ enum class FirstRunLiveActivityStep : NSInteger {
   kLensInteractivePromo = 4,  // 80% progress
   kMaxValue = kLensInteractivePromo,
 };
-// LINT.ThenChange(//ios/chrome/browser/live_activity/model/first_run_live_activity_controller_impl.swift:IOSFirstRunLiveActivityStep)
+// LINT.ThenChange(
+//   //ios/chrome/browser/live_activity/model/first_run_live_activity_controller_impl.swift:IOSFirstRunLiveActivityStep,
+//   //ios/chrome/common/live_activity/first_run_activity_attributes.swift:IOSFirstRunLiveActivityStep
+// )
 
 #endif  // IOS_CHROME_BROWSER_FIRST_RUN_LIVE_ACTIVITY_PUBLIC_FIRST_RUN_LIVE_ACTIVITY_CONSTANTS_H_

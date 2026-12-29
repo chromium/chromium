@@ -5,12 +5,14 @@
 import ActivityKit
 
 // Onboarding steps (`1..4`) for the First Run Experience (FRE) Live Activity.
+// LINT.IfChange(IOSFirstRunLiveActivityStep)
 public enum FirstRunActivityStep: Int, Codable, Hashable, Sendable {
   case signIn = 1
   case historySync = 2
   case defaultBrowserPromo = 3
   case lensInteractivePromo = 4
 }
+// LINT.ThenChange(//ios/chrome/browser/first_run/live_activity/public/first_run_live_activity_constants.h:IOSFirstRunLiveActivityStep)
 
 // `ActivityAttributes` schema for the First Run Experience (FRE) Onboarding
 // Live Activity shared between the browser process and

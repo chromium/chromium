@@ -13,12 +13,26 @@ swift_source_set("live_activity_swift") {
   ]
   frameworks = [ "Foundation.framework" ]
   if (target_environment != "catalyst") {
-    sources += [ "first_run_live_activity_controller_impl.swift" ]
+    sources += [
+      "first_run_live_activity_controller_impl.swift",
+      "live_activity_background_task.swift",
+    ]
+    deps = [ "//ios/chrome/common/live_activity" ]
+    frameworks += [
+      "ActivityKit.framework",
+      "UIKit.framework",
+    ]
   }
 }
 
 source_set("unit_tests") {
   testonly = true
-  # TODO(crbug.com/590506566): Add FirstRunLiveActivityControllerImpl unit
-  # tests.
+  if (target_environment != "catalyst") {
+    sources = [ "first_run_live_activity_controller_unittest.mm" ]
+    deps = [
+      ":live_activity_swift",
+      "//testing/gtest",
+      "//third_party/ocmock",
+    ]
+  }
 }
