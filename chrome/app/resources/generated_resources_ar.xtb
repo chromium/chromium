@@ -550,7 +550,6 @@
 <translation id="1589055389569595240">إظهار التدقيق الإملائي والتدقيق النحوي</translation>
 <translation id="1590478605309955960">يتم حفظ مجموعات علامات التبويب وتعديلها تلقائيًا على جميع أجهزتك التي سجّلت الدخول عليها.</translation>
 <translation id="159359590073980872">ذاكرة التخزين المؤقت للصور</translation>
-<translation id="1593926297800505364">حفظ طريقة الدفع</translation>
 <translation id="1594703455918849716">الانتقال إلى صفحة "عمليات التحقّق من كلمات المرور"</translation>
 <translation id="1596286373007273895">متوفِّر</translation>
 <translation id="1596780725094407793">- بما في ذلك النطاقات الفرعية</translation>
@@ -1114,6 +1113,7 @@
 <translation id="2204387456724731099">تعذَّرت ترجمة هذا النص المحدد.</translation>
 <translation id="2204613850236199029">تمت إزالة المعلومات</translation>
 <translation id="2207116775853792104">إبقاء هذه الإضافة</translation>
+<translation id="2207866393056347613">يمنح هذا الخيار إذن وصول دائم إلى بياناتك على جميع المواقع الإلكترونية</translation>
 <translation id="2208283860517704341">مشاركة <ph name="CREDENTIAL_TYPE" /></translation>
 <translation id="2209841631181508629">للمتابعة، سيشارك <ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" /> <ph name="FIELDS_STRING" /> مع هذا الموقع الإلكتروني. يُرجى الاطّلاع على <ph name="BEGIN_LINK" />بنود الخدمة<ph name="END_LINK" /> لهذا الموقع الإلكتروني.</translation>
 <translation id="2211043920024403606">معلومات الملف الشخصي</translation>
@@ -2590,6 +2590,7 @@
 <translation id="3765055238058255342">هذا النوع من البطاقات</translation>
 <translation id="3765841986579723851">تم تعديله اليوم.</translation>
 <translation id="3767835232661747729">‏يمكنك في الوقت الحالي مشاركة كلمات المرور مع أفراد العائلة فقط. وبإمكانك <ph name="BEGIN_LINK" />دعوة أفراد العائلة<ph name="END_LINK" /> للانضمام إلى مجموعتك والاستفادة بشكل أكبر من المنتجات والاشتراكات الخاصة بك في جميع خدمات Google.</translation>
+<translation id="3769470010314114481">يمنح هذا الخيار إذن وصول مؤقت إلى بياناتك على الموقع الإلكتروني</translation>
 <translation id="377050016711188788">المثلجات</translation>
 <translation id="3771290962915251154">لقد تم إيقاف هذا الإعداد بسبب تفعيل "أدوات رقابة الأهل".</translation>
 <translation id="3771294271822695279">ملفات فيديو</translation>
@@ -3745,7 +3746,6 @@
 <translation id="5024511550058813796">سيظهر لك سجلّ التصفّح على جميع الأجهزة التي تتم مزامنة حسابك معها، ما يعني أنه يمكنك مواصلة التصفّح من حيث توقفت.</translation>
 <translation id="5024992827689317672">تم حذف البيانات</translation>
 <translation id="5026572062076949786">عناصر تحكّم، أدوات تحكّم، أدوات، تخصيص، خيارات شخصية، تفضيلات شخصية، إعدادات شخصية، إعدادات مفضّلة، لغة، خصوصية، إعدادات تلقائية، إعدادات متقدّمة</translation>
-<translation id="5026874946691314267">عدم إظهار هذه الإشعارات مرة أخرى</translation>
 <translation id="5027550639139316293">شهادة البريد الإلكتروني</translation>
 <translation id="5027821222544962995">تحوِّل الميزة الكلام إلى نص، مثل الترجمة والشرح</translation>
 <translation id="502811790397568978">يُرجى فتح قفل "<ph name="TOKEN_NAME" />" لاستيراد شهادة العميل من <ph name="HOST_NAME" />.</translation>
@@ -4063,6 +4063,7 @@
 <translation id="5392192690789334093">المواقع الإلكترونية التي يُسمح لها بإرسال الإشعارات</translation>
 <translation id="5393330235977997602">خيارات رقم التعريف الشخصي</translation>
 <translation id="5395353843367783642">جارٍ الحفظ في حسابك...</translation>
+<translation id="5397410123303080884">فقط عند النقر على الإضافة</translation>
 <translation id="5397656531674854099">ننصحك باستخدام مجموعات علامات التبويب على هاتفك</translation>
 <translation id="5397794290049113714">أنت</translation>
 <translation id="5397922003973770546">‫<ph name="MODEL_NAME" /> · حوالي <ph name="SIZE" /></translation>
@@ -4405,7 +4406,6 @@
 <translation id="5793317771769868848">سيتم حذف طريقة الدفع هذه من هذا الجهاز.</translation>
 <translation id="5793420564274426163">تأكيد الإقران</translation>
 <translation id="5794414402486823030">افتح دائمًا باستخدام عرض النظام</translation>
-<translation id="5794786537412027208">‏إنهاء جميع تطبيقات Chrome</translation>
 <translation id="5796485699458186843">&amp;علامة تبويب جديدة في وضع التصفّح المتخفي</translation>
 <translation id="5796656350463724">تصميم علامات التبويب</translation>
 <translation id="5796956053441619942">‏عنوان URL من الجهاز البعيد غير متوافق</translation>
@@ -6070,7 +6070,6 @@
 <translation id="7583948862126372804">العدد</translation>
 <translation id="7585106857920830898">جارٍ فحص الملف للتأكّد من توافقه مع سياسات أمان مؤسستك…</translation>
 <translation id="7585490016012953607">كلمة مرور الاسترداد: يتم حفظها مؤقتًا لمدة تصل إلى 3 أشهر</translation>
-<translation id="7586498138629385861">‏سيستمر Chrome في العمل أثناء فتح تطبيقات Chrome.</translation>
 <translation id="7587297195142686341">‏يمكن لـ Gemini تسجيل الدخول نيابةً عنك</translation>
 <translation id="7589448773774086276">إضافة علامة التبويب الحالية إلى وضع تقسيم العرض الجديد</translation>
 <translation id="7590653189062281777">‏لاستخدام "Gemini في Chrome" مرة أخرى، يمكنك النقر هنا أو الضغط على <ph name="HOTKEY" /></translation>

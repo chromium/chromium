@@ -311,6 +311,7 @@ Se a política for ativada, os usuários poderão usar o hardware de dispositivo
       Se esta política for definida como falsa, a caixa de seleção "Sempre permitir" não será exibida, e o usuário precisará confirmar sempre que um protocolo externo for invocado.</translation>
 <translation id="1181598794547737681">Ativar interface de download em balão</translation>
 <translation id="1182701225491473405">Configurações da API Controlled Frame</translation>
+<translation id="1183454578313149259">Seguir o processo de lançamento padrão do TLS 1.3 Early Data</translation>
 <translation id="1184531093651606913">Impede que extensões sejam carregadas na linha de comando</translation>
 <translation id="1184562656144537588">O Manifest v2 está ativado apenas para extensões forçadas</translation>
 <translation id="11903325225202653">Se esta política for definida como verdadeira, o modo de alto contraste permanece ativado. Se esta política for definida como falsa, o modo de alto contraste será desativado.
@@ -1836,6 +1837,27 @@ Normalmente, essa política fica desativada como defesa contra phishing.</transl
       Se a política for definida como "Desativada", não for definida ou se o modo visitante for desativado (pela <ph name="BROWSER_GUEST_MODE_ENABLED_POLICY_NAME" />), o uso de perfis novos e existentes será permitido.</translation>
 <translation id="2070744136203607632">Não realizar verificações de interceptação de DNS</translation>
 <translation id="2072613440623913880">Ativar o clique automático na tela de login</translation>
+<translation id="2073193971250475399">Essa política configura filtros para selecionar quais certificados do cliente serão incluídos nos relatórios de indicadores de segurança do <ph name="PRODUCT_NAME" />. Esses relatórios enviam informações sobre a postura de segurança do navegador e do dispositivo para o <ph name="GOOGLE_WORKSPACE_PRODUCT_NAME" />, que os admins podem usar para configurar regras do <ph name="GOOGLE_CONTEXT_AWARE_ACCESS" />.
+
+Essa política permite definir filtros com base em atributos de certificado do cliente, como os nomes distintos do ISSUER e/ou do SUBJECT. O <ph name="PRODUCT_NAME" /> só vai incluir nos relatórios de indicadores os certificados que corresponderem a pelo menos um dos filtros especificados.
+
+Cada seletor é compatível com as seções <ph name="ISSUER_STRING_VALUE" /> e <ph name="SUBJECT_STRING_VALUE" /> com valores de string <ph name="FILTER_STRING_COMMON_NAME" />, <ph name="FILTER_STRING_LOCALITY" />, <ph name="FILTER_STRING_ORGANIZATION" /> ou <ph name="FILTER_STRING_ORGANIZATIONAL_UNIT" /> não vazios. Os seletores com chaves, mas sem um valor <ph name="ISSUER_STRING_VALUE" /> ou <ph name="SUBJECT_STRING_VALUE" /> utilizável (como apenas chaves desconhecidas ou apenas valores vazios ou que não são strings), são ignorados.
+
+     Exemplos de uso da seção <ph name="SELECTOR_PLACEHOLDER" />:
+
+      * Quando <ph name="SELECTOR_PLACEHOLDER" /> for definida como <ph name="SECURITY_SIGNALS_CLIENT_CERTIFICATE_SELECTORS_FILTER_EXAMPLE" />, serão selecionados apenas os certificados do cliente emitidos por um certificado com o CommonName <ph name="ISSUER_CN_PLACEHOLDER" />.
+
+      * Quando <ph name="SELECTOR_PLACEHOLDER" /> contiver as seções <ph name="ISSUER_STRING_VALUE" /> e <ph name="SUBJECT_STRING_VALUE" /> ao mesmo tempo, serão selecionados apenas os certificados do cliente que satisfaçam ambas as condições.
+
+      * Quando <ph name="SELECTOR_PLACEHOLDER" /> contiver uma seção <ph name="SUBJECT_STRING_VALUE" /> com o valor <ph name="FILTER_STRING_ORGANIZATION" />, um certificado precisará de pelo menos uma organização que corresponda ao valor especificado para ser selecionado.
+
+      * Quando <ph name="SELECTOR_PLACEHOLDER" /> contiver uma seção <ph name="SUBJECT_STRING_VALUE" /> com um valor <ph name="FILTER_STRING_ORGANIZATIONAL_UNIT" />, um certificado precisará de pelo menos uma unidade organizacional que corresponda ao valor especificado para ser selecionado.
+
+      * Quando <ph name="SELECTOR_PLACEHOLDER" /> estiver definida como <ph name="EMPTY_DICTIONARY" />, a seleção de certificados do cliente não será restringida de nenhuma outra forma, ou seja, todos os certificados do cliente serão selecionados.
+
+      Se a política não for definida, não haverá seleção de certificados do cliente durante a geração de relatórios de indicadores. Se a política for definida como uma lista vazia, nenhum certificado do cliente será selecionado.
+
+*Importante*: esta política terá efeito somente se a política <ph name="USER_SECURITY_SIGNALS_REPORTING_POLICY_NAME" /> (que controla o recurso geral de envio de indicadores de segurança do Chrome) estiver ativada.</translation>
 <translation id="2073552873076775140">Permitir login no <ph name="PRODUCT_NAME" /></translation>
 <translation id="2075732129949889165">Playbook Crostini Ansible</translation>
 <translation id="2076158466157390917">Controlar a limpeza automática durante o login</translation>

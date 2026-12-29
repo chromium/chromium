@@ -841,7 +841,7 @@
 <translation id="4291407919474070700"><ph name="BEGIN_LINK" />在 Android 设置中开启“屏幕锁定”功能<ph name="END_LINK" /></translation>
 <translation id="4293154608148215505">您的手机</translation>
 <translation id="4295640788982898778">扩展程序已保存在您的 Google 账号中，但这些扩展程序仅保存在此设备上的任何数据都可能会被删除</translation>
-<translation id="4296252229500326964">打开新的无痕式标签页</translation>
+<translation id="4296252229500326964">打开新无痕式标签页</translation>
 <translation id="4298161202289999785"><ph name="TAB_TITLE" />，已多选的无痕式标签页</translation>
 <translation id="4298388696830689168">已关联的网站</translation>
 <translation id="4300632303535881174">前往上一页</translation>
@@ -1099,7 +1099,7 @@
 <translation id="5222676887888702881">退出账号</translation>
 <translation id="5226378907213531272">每次使用车载系统时，您都需要解锁屏幕</translation>
 <translation id="5227554086496586518">点按即可查看搜索结果</translation>
-<translation id="5233638681132016545">打开新的标签页</translation>
+<translation id="5233638681132016545">打开新标签页</translation>
 <translation id="5235196193381275927">登录期间出了点问题</translation>
 <translation id="5246093389635966745">修改工具栏快捷方式</translation>
 <translation id="5257142004843671642">调整侧边栏大小</translation>
@@ -1203,7 +1203,7 @@
 <translation id="5683916195767086779">标签页组</translation>
 <translation id="5686790454216892815">文件名过长</translation>
 <translation id="569536719314091526">通过“更多选项”按钮将此页面翻译成任何语言</translation>
-<translation id="5696597120588531049">Chrome 有助于保护您免受数据泄露、不安全网站等问题的影响</translation>
+<translation id="5696597120588531049">Chrome 可帮助您防范数据泄露、不安全网站及其他风险</translation>
 <translation id="5698878456427040674">检查所选账号是否受支持。</translation>
 <translation id="5709213329446699338"><ph name="SITE" /> 想连接到串行端口</translation>
 <translation id="5715150588940290235">要删除已保存的安全码吗？</translation>

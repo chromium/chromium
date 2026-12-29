@@ -71,6 +71,7 @@
 <translation id="1191987227666124897">Loobumistaotlus</translation>
 <translation id="1196534270480620381">Tee mulle sellest lehest lühikokkuvõte.</translation>
 <translation id="1199631150313925648">Sisestage käsitsi</translation>
+<translation id="1199677389457917587">Gemini, ülesanne on tehtud</translation>
 <translation id="1199963004393929848">Roheline teema</translation>
 <translation id="1201402288615127009">Järgmine</translation>
 <translation id="1204075260022434100">{count,plural, =1{Järjehoidja salvestati teie kontol {email} kausta „{title}“}other{{count} järjehoidjat salvestati teie kontol {email} kausta „{title}“.}}</translation>
@@ -1751,6 +1752,7 @@ Handoff peab olema lubatud seadete jaotises General ja seadmed peavad kasutama s
 <translation id="6418346271604475326">PDF-i ettevalm.</translation>
 <translation id="6420292512900923139">Probleemid teie andmete importimisega</translation>
 <translation id="6421038304268477484">Tõlgitud tekst</translation>
+<translation id="6423067242406265958">Gemini, ülesanne on pooleli</translation>
 <translation id="6429213933892582367">Avage jaotis Paroolivalikud.</translation>
 <translation id="6435236283694032571">Lugemisloendisse lisamine</translation>
 <translation id="6435307030888827407">Jää väljalogituks</translation>
@@ -1792,6 +1794,7 @@ Handoff peab olema lubatud seadete jaotises General ja seadmed peavad kasutama s
 <translation id="6527303717912515753">Jaga</translation>
 <translation id="6529706885792457023">Olete korrastanud üle 15 vahelehe</translation>
 <translation id="6532106788206463496">Salvesta muudatused</translation>
+<translation id="653537759570214460">Nimi (A–Y)</translation>
 <translation id="6536759809440150308">Ava <ph name="GROUP_TITLE" />, mis on <ph name="NUMBER_OF_TABS" /> vahelehte sisaldav grupp, <ph name="CREATION_TEXT" /></translation>
 <translation id="6537746030088321027">example.com</translation>
 <translation id="6538776393003671043">Chrome pakub järgmisel korral, kui seda kasutate, selle Google Walletisse salvestamist.</translation>
@@ -2572,6 +2575,7 @@ Saate igal ajal uuesti alustada.</translation>
 <translation id="8888595487174963247">Eemalda meeldetuletus</translation>
 <translation id="8890516388109605451">Allikad</translation>
 <translation id="8893208530912252670">Videod</translation>
+<translation id="8895196096783790958">Gemini, vaja on sisendit</translation>
 <translation id="890009681345348416">Üle 40 parooli on automaatselt täidetud</translation>
 <translation id="8900845556227858314">Brauserirakendus</translation>
 <translation id="8903042868629070803">Kui olete vähemalt 18-aastane, kasutab Google teie ajalugu ka <ph name="BEGIN_LINK" />generatiivse AI mudelite treenimiseks<ph name="END_LINK" />. Saate selle tulevaste vestluste jaoks igal ajal <ph name="BEGIN_LINK" />välja lülitada<ph name="END_LINK" />.</translation>
@@ -2673,6 +2677,7 @@ Saate igal ajal uuesti alustada.</translation>
 <translation id="9218430445555521422">Määra vaikeseadeks</translation>
 <translation id="9219103736887031265">Pildid</translation>
 <translation id="9219154867334666734">Otsimine vahelehtedelt …</translation>
+<translation id="9220705856574453961">Nimi (Y–A)</translation>
 <translation id="9223358826628549784">Krahhiaruanne on saadetud.</translation>
 <translation id="926455622548529175">Vaheta ja kustuta</translation>
 <translation id="927648083916327561"><ph name="USER_NAME" />, <ph name="EMAIL" />. <ph name="MANAGED_STATUS" />. <ph name="AI_TIER" />.</translation>

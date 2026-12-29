@@ -9870,6 +9870,9 @@ Se impostato su "read-only" o se non viene impostato, i file locali rimangono in
 Se impostato su "delete", i file locali esistenti vengono eliminati.</translation>
 <translation id="6969949359984470271">L'app web kiosk non è in grado di funzionare offline</translation>
 <translation id="6972540544240464302">Seleziona configurazione programma di pianificazione attività</translation>
+<translation id="6973944533741658436">La configurazione della policy consente di specificare il tipo di account forniti dall'app di autenticazione Android che supporta l'autenticazione <ph name="HTTP_NEGOTIATE" /> (ad esempio l'autenticazione Kerberos). Queste informazioni dovrebbero essere rese disponibili dal fornitore dell'app di autenticazione. Per tutti i dettagli, consulta The Chromium Projects ( https://www.chromium.org/developers/design-documents/http-authentication/writing-a-spnego-authenticator-for-chrome-on-android/ ).
+
+      Se la policy non viene impostata, l'autenticazione <ph name="HTTP_NEGOTIATE" /> su Android viene disattivata.</translation>
 <translation id="6975533677426693807">Apri sempre i file PDF utilizzando un visualizzatore PDF interno</translation>
 <translation id="6986172482189158664">Impostazioni del periodo di validità dei dati di navigazione</translation>
 <translation id="6988791975283483023">Disattiva Wi-Fi</translation>

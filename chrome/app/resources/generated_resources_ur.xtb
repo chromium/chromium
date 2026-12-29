@@ -550,7 +550,6 @@
 <translation id="1589055389569595240">ہجے اور گرامر کو دکھائیں</translation>
 <translation id="1590478605309955960">آپ کے ٹیب گروپس آپ کے سبھی سائن ان کردہ آلات پر خودکار طور پر محفوظ ہو جاتے ہیں ساتھ ہی اپ ڈیٹ بھی ہو جاتے ہیں۔</translation>
 <translation id="159359590073980872">تصویر کیش</translation>
-<translation id="1593926297800505364">ادائیگی کا طریقہ محفوظ کریں</translation>
 <translation id="1594703455918849716">چیک اپ کے صفحے پر جائیں</translation>
 <translation id="1596286373007273895">دستیاب</translation>
 <translation id="1596780725094407793">- ذیلی ڈومینز شامل ہیں</translation>
@@ -1114,6 +1113,7 @@
 <translation id="2204387456724731099">اس انتخاب کا ترجمہ نہیں ہو سکا</translation>
 <translation id="2204613850236199029">معلومات ہٹائی گئی</translation>
 <translation id="2207116775853792104">اس ایکسٹینشن کو برقرار رکھیں</translation>
+<translation id="2207866393056347613">تمام سائٹس پر آپ کے ڈیٹا تک مستقل رسائی فراہم کرتا ہے</translation>
 <translation id="2208283860517704341">‫<ph name="CREDENTIAL_TYPE" /> کا اشتراک کریں</translation>
 <translation id="2209841631181508629">جاری رکھنے کے لیے، <ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" /> اس سائٹ کے ساتھ آپ کے <ph name="FIELDS_STRING" /> کا اشتراک کرے گا۔ اس سائٹ کی <ph name="BEGIN_LINK" />سروس کی شرائط<ph name="END_LINK" /> دیکھیں۔</translation>
 <translation id="2211043920024403606">پروفائل کی معلومات</translation>
@@ -2587,6 +2587,7 @@
 <translation id="3765055238058255342">اس قسم کا کارڈ</translation>
 <translation id="3765841986579723851">آج ترمیم کیا گیا</translation>
 <translation id="3767835232661747729">‏ابھی کے لیے، آپ صرف فیملی ممبرز کے ساتھ پاس ورڈز کا اشتراک کر سکتے ہیں۔ <ph name="BEGIN_LINK" />فیملی ممبرز<ph name="END_LINK" /> کو اپنے گروپ میں شامل ہونے کے لیے مدعو کریں، ساتھ ہی Google پر اپنے پروڈکٹس اور سبسکرپشنز سے مزید استفادہ بھی کریں۔</translation>
+<translation id="3769470010314114481">سائٹ پر آپ کے ڈیٹا تک عارضی رسائی فراہم کرتا ہے</translation>
 <translation id="377050016711188788">آئس کریم</translation>
 <translation id="3771290962915251154">یہ ترتیب غیر فعال ہے کیونکہ پیرنٹل کنٹرولز آن ہیں</translation>
 <translation id="3771294271822695279">ویڈیو فائلیں</translation>
@@ -3744,7 +3745,6 @@
 <translation id="5024511550058813796">آپ کو اپنے سِنک کردہ سبھی آلات پر اپنی سرگزشت دکھائی دیں گی تاکہ آپ کیا کر رہے تھے اسے جاری رکھ سکیں</translation>
 <translation id="5024992827689317672">ڈیٹا حذف ہو گیا</translation>
 <translation id="5026572062076949786">کنٹرولز، حسب ضرورت، زبان، رازداری، ڈیفالٹس، اعلی درجے کی</translation>
-<translation id="5026874946691314267">اسے دوبارہ نہ دکھائیں</translation>
 <translation id="5027550639139316293">ای میل سرٹیفکیٹ</translation>
 <translation id="5027821222544962995">اسپیچ کو ٹیکسٹ میں تبدیل کرتا ہے، جیسے کیپشنز</translation>
 <translation id="502811790397568978"><ph name="HOST_NAME" /> سے کلائنٹ سرٹیفکیٹ درآمد کرنے کے لیے براہ کرم <ph name="TOKEN_NAME" /> کو غیر مقفل کریں۔</translation>
@@ -4061,6 +4061,7 @@
 <translation id="5392192690789334093">اطلاعات بھیجنے کی اجازت ہے</translation>
 <translation id="5393330235977997602">‏‫PIN کے اختیارات</translation>
 <translation id="5395353843367783642">آپ کے اکاؤنٹ میں محفوظ کیا جا رہا ہے...</translation>
+<translation id="5397410123303080884">صرف اس وقت جب آپ ایکسٹینشن پر کلک کرتے ہیں</translation>
 <translation id="5397656531674854099">اپنے فون پر اپنے ٹیب گروپس کا استعمال کریں</translation>
 <translation id="5397794290049113714">آپ</translation>
 <translation id="5397922003973770546">‫<ph name="MODEL_NAME" /> · تقریباً <ph name="SIZE" /></translation>
@@ -4403,7 +4404,6 @@
 <translation id="5793317771769868848">ادائیگی کا یہ طریقہ اس آلے سے حذف کر دیا جائے گا</translation>
 <translation id="5793420564274426163">جوڑے کی تصدیق</translation>
 <translation id="5794414402486823030">ہمیشہ سسٹم ویور کے ساتھ کھولیں</translation>
-<translation id="5794786537412027208">‏سبھی Chrome ایپس چھوڑ دیں</translation>
 <translation id="5796485699458186843">نیا پوشیدگی ٹیب</translation>
 <translation id="5796656350463724">ٹیب اسٹائلنگ</translation>
 <translation id="5796956053441619942">‏ریموٹ آلہ کا URL تعاون یافتہ نہیں ہے</translation>
@@ -6058,7 +6058,6 @@
 <translation id="7583948862126372804">تعداد</translation>
 <translation id="7585106857920830898">آپ کی تنظیم کی سکیورٹی پالیسیوں کے ساتھ چیک کیا جا رہا ہے...</translation>
 <translation id="7585490016012953607">بازیابی پاس ورڈ — عارضی طور پر 3 ماہ تک محفوظ کیا جاتا ہے</translation>
-<translation id="7586498138629385861">‏Chrome Apps کھلے ہونے پر Chrome چلتا رہے گا۔</translation>
 <translation id="7587297195142686341">‏‫Gemini آپ کے لیے سائن ان کر سکتا ہے</translation>
 <translation id="7589448773774086276">موجودہ ٹیب کے ساتھ نیا اسپلٹ ویو</translation>
 <translation id="7590653189062281777">‏‫Chrome میں Gemini کو دوبارہ استعمال کرنے کے لیے، یہاں کلک کریں یا <ph name="HOTKEY" /> دبائیں</translation>

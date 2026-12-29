@@ -71,6 +71,7 @@
 <translation id="1191987227666124897">درخواست انصراف دادن</translation>
 <translation id="1196534270480620381">خلاصه کوتاهی از این صفحه به من ارائه بده</translation>
 <translation id="1199631150313925648">وارد کردن به‌صورت دستی</translation>
+<translation id="1199677389457917587">‏‫Gemini، تکلیف انجام شد</translation>
 <translation id="1199963004393929848">زمینه سبز</translation>
 <translation id="1201402288615127009">بعدی</translation>
 <translation id="1204075260022434100">{count,plural, =1{نشانک در پوشه «{title}» در حسابتان ({email}) ذخیره شد}one{‫{count} نشانک در پوشه «{title}» در حسابتان ({email}) ذخیره شد}other{‫{count} نشانک در پوشه «{title}» در حسابتان ({email}) ذخیره شد}}</translation>
@@ -1751,6 +1752,7 @@ Handoff باید در بخش عمومی تنظیمات نیز فعال شود و
 <translation id="6418346271604475326">‏آماده‌سازی PDF</translation>
 <translation id="6420292512900923139">مشکل در وارد کردن داده‌ها</translation>
 <translation id="6421038304268477484">نوشتار ترجمه‌شده</translation>
+<translation id="6423067242406265958">‏‫Gemini، تکلیف درحال اجرا است</translation>
 <translation id="6429213933892582367">گزینه‌های «گذرواژه » را باز کنید</translation>
 <translation id="6435236283694032571">افزودن به فهرست خواندن</translation>
 <translation id="6435307030888827407">ماندن خارج از سیستم</translation>
@@ -1792,6 +1794,7 @@ Handoff باید در بخش عمومی تنظیمات نیز فعال شود و
 <translation id="6527303717912515753">هم‌رسانی</translation>
 <translation id="6529706885792457023">بیش‌از ۱۵ زبانه را سازمان‌دهی کردید</translation>
 <translation id="6532106788206463496">ذخیره تغییرات</translation>
+<translation id="653537759570214460">نام (الف-ی)</translation>
 <translation id="6536759809440150308">باز کردن «<ph name="GROUP_TITLE" />»، گروه <ph name="NUMBER_OF_TABS" />، <ph name="CREATION_TEXT" /></translation>
 <translation id="6537746030088321027">example.com</translation>
 <translation id="6538776393003671043">‏دفعه بعدی که از آن استفاده کنید، Chrome پیشنهاد می‌دهد آن را در «کیف پول Google» ذخیره کنید</translation>
@@ -2572,6 +2575,7 @@ Handoff باید در بخش عمومی تنظیمات نیز فعال شود و
 <translation id="8888595487174963247">حذف یادآور</translation>
 <translation id="8890516388109605451">منابع</translation>
 <translation id="8893208530912252670">ویدیو</translation>
+<translation id="8895196096783790958">‏‫Gemini، نیاز به ورودی است</translation>
 <translation id="890009681345348416">بیش‌از ۴۰ گذرواژه به‌طور خودکار تکمیل شدند</translation>
 <translation id="8900845556227858314">برنامه مرورگر</translation>
 <translation id="8903042868629070803">‏اگر ۱۸ سال یا بیشتر دارید، Google از سابقه شما برای <ph name="BEGIN_LINK" />آموزش مدل‌های هوشواره‌ای زایا<ph name="END_LINK" /> نیز استفاده می‌کند. همیشه می‌توانید <ph name="BEGIN_LINK" />این تنظیم را برای گپ‌های آینده خاموش کنید<ph name="END_LINK" />.</translation>
@@ -2673,6 +2677,7 @@ Handoff باید در بخش عمومی تنظیمات نیز فعال شود و
 <translation id="9218430445555521422">تنظیم به‌عنوان پیش‌فرض</translation>
 <translation id="9219103736887031265">تصاویر</translation>
 <translation id="9219154867334666734">برگه‌های جستجو…</translation>
+<translation id="9220705856574453961">نام (ی-الف)</translation>
 <translation id="9223358826628549784">گزارش خرابی ارسال شد.</translation>
 <translation id="926455622548529175">عوض و حذف کردن</translation>
 <translation id="927648083916327561"><ph name="USER_NAME" />، <ph name="EMAIL" />. <ph name="MANAGED_STATUS" />. <ph name="AI_TIER" />.</translation>

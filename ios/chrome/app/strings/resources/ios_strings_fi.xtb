@@ -1794,6 +1794,7 @@ Handoff täytyy ottaa käyttöön myös Asetusten Yleiset-osiossa. Lisäksi mole
 <translation id="6527303717912515753">Jaa</translation>
 <translation id="6529706885792457023">Järjestit yli 15 välilehteä</translation>
 <translation id="6532106788206463496">Tallenna muutokset</translation>
+<translation id="653537759570214460">Nimi (A–Ö)</translation>
 <translation id="6536759809440150308">Avaa <ph name="GROUP_TITLE" />, ryhmä jossa on <ph name="NUMBER_OF_TABS" />, <ph name="CREATION_TEXT" /></translation>
 <translation id="6537746030088321027">example.com</translation>
 <translation id="6538776393003671043">Chrome tarjoutuu tallentamaan tiedot Google Walletiin seuraavan kerran, kun käytät sitä</translation>
@@ -2676,6 +2677,7 @@ Voit aloittaa uudelleen milloin tahansa.</translation>
 <translation id="9218430445555521422">Aseta oletukseksi</translation>
 <translation id="9219103736887031265">Kuvat</translation>
 <translation id="9219154867334666734">Hae välilehtiä…</translation>
+<translation id="9220705856574453961">Nimi (Ö–A)</translation>
 <translation id="9223358826628549784">Virheraportti lähetettiin.</translation>
 <translation id="926455622548529175">Vaihda ja poista</translation>
 <translation id="927648083916327561"><ph name="USER_NAME" />, <ph name="EMAIL" />. <ph name="MANAGED_STATUS" />. <ph name="AI_TIER" />.</translation>

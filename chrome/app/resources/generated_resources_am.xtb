@@ -550,7 +550,6 @@
 <translation id="1589055389569595240">እረማ ሆሄ እና ሰዋስው አሳይ</translation>
 <translation id="1590478605309955960">የትር ቡድኖችዎ በመለያ በተገባባቸው ሁሉም መሣሪያዎችዎ ላይ በራስ-ሰር ይቀመጣሉ እና ይዘምናሉ።</translation>
 <translation id="159359590073980872">የምስል መሸጎጫ</translation>
-<translation id="1593926297800505364">የመክፈያ ዘዴን አስቀምጥ</translation>
 <translation id="1594703455918849716">ወደ ፍተሻ ገፅ ይሂዱ</translation>
 <translation id="1596286373007273895">ይገኛል</translation>
 <translation id="1596780725094407793">- ንዑስ ጎራዎችን ያካትታል</translation>
@@ -1121,6 +1120,7 @@
 <translation id="2204387456724731099">ይህን ምርጫ መተርጎም አልተቻለም</translation>
 <translation id="2204613850236199029">መረጃ ተወግዷል</translation>
 <translation id="2207116775853792104">ይህን ቅጥያ ያቆዩ</translation>
+<translation id="2207866393056347613">በሁሉም ጣቢያዎች ላይ ለውሂብዎ ቋሚ መዳረሻ ይሰጣል</translation>
 <translation id="2208283860517704341"><ph name="CREDENTIAL_TYPE" />ን ያጋሩ</translation>
 <translation id="2209841631181508629">ለመቀጠል፣ <ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" /> የእርስዎን <ph name="FIELDS_STRING" /> ከዚህ ጣቢያ ጋር ያጋራል። የዚህን ጣቢያ <ph name="BEGIN_LINK" />የአገልግሎት ውል<ph name="END_LINK" /> ይመልከቱ።</translation>
 <translation id="2211043920024403606">የመገለጫ መረጃ</translation>
@@ -2597,6 +2597,7 @@
 <translation id="3765055238058255342">የዚህ ዓይነት ካርድ</translation>
 <translation id="3765841986579723851">ዛሬ አርትዖት ተደርጎበታል</translation>
 <translation id="3767835232661747729">ለአሁን የይለፍ ቃላትን ማጋራት የሚችሉት ከቤተሰብ አባላት ጋር ብቻ ነው። ቡድንዎን እንዲቀላቀሉ <ph name="BEGIN_LINK" />የቤተሰብ አባላትን ይጋብዙ<ph name="END_LINK" /> እና በመላው Google ላይ ካሉት የእርስዎ ምርቶች እና የደንበኝነት ምዝገባዎች ተጨማሪ ያግኙ።</translation>
+<translation id="3769470010314114481">በጣቢያው ላይ ለውሂብዎ ጊዜያዊ መዳረሻ ይሰጣል</translation>
 <translation id="377050016711188788">አይስክሬም</translation>
 <translation id="3771290962915251154">የወላጅ መቆጣጠሪያዎች ስለበሩ ይህ ቅንብር ተሰናክሏል</translation>
 <translation id="3771294271822695279">የቪዲዮ ፋይሎች</translation>
@@ -3753,7 +3754,6 @@
 <translation id="5024511550058813796">እያደረጉ የነበሩትን መቀጠል እንዲችሉ ታሪክዎን በሁሉም በተሰመሩ መሳሪያዎችዎ ላይ ይኖረዎታል</translation>
 <translation id="5024992827689317672">ውሂብ ተሰርዟል</translation>
 <translation id="5026572062076949786">መቆጣጠሪያዎች፣ ማበጀት፣ ቋንቋ፣ ግላዊነት፣ ነባሪዎች፣ የላቀ</translation>
-<translation id="5026874946691314267">ይህን ዳግም አታሳይ</translation>
 <translation id="5027550639139316293">የኢሜይል ሰርቲፊኬት</translation>
 <translation id="5027821222544962995">ንግግርን እንደ መግለጫ ጽሑፎች ያለ ጽሑፍ ይቀይራል</translation>
 <translation id="502811790397568978">የደንበኛ የእውቅና ማረጋገጫን ከ<ph name="HOST_NAME" /> ለማምጣት እባክዎ <ph name="TOKEN_NAME" />ን ይክፈቱ።</translation>
@@ -4071,6 +4071,7 @@
 <translation id="5392192690789334093">ማሳወቂያዎችን መላክ ተፈቅዷል</translation>
 <translation id="5393330235977997602">የፒን አማራጮች</translation>
 <translation id="5395353843367783642">በመለያዎ ውስጥ በማስቀመጥ ላይ...</translation>
+<translation id="5397410123303080884">ቅጥያውን ጠቅ ሲያደርጉ ብቻ</translation>
 <translation id="5397656531674854099">የትር ቡድኖችዎን በስልክዎ ላይ ይጠቀሙ</translation>
 <translation id="5397794290049113714">እርስዎ</translation>
 <translation id="5397922003973770546"><ph name="MODEL_NAME" /> · ወደ <ph name="SIZE" /> ገደማ</translation>
@@ -4413,7 +4414,6 @@
 <translation id="5793317771769868848">ይህ የመክፈያ ዘዴ ከዚህ መሣሪያ ላይ ይሰረዛል</translation>
 <translation id="5793420564274426163">የጥምር ማረጋገጫ</translation>
 <translation id="5794414402486823030">ሁልጊዜ ከስርዓት ተመልካች ጋር ይክፈቱ</translation>
-<translation id="5794786537412027208">ከሁሉም የChrome መተግበሪያዎች ውጣ</translation>
 <translation id="5796485699458186843">አዲስ ማንነት የማያሳውቅ እና ትር</translation>
 <translation id="5796656350463724">የትር የቅጥ አሠራር</translation>
 <translation id="5796956053441619942">የርቀት መቆጣጠሪያ መሣሪያዎ ዩአርኤል አይደገፍም</translation>
@@ -6071,7 +6071,6 @@
 <translation id="7583948862126372804">ብዛት</translation>
 <translation id="7585106857920830898">በእርስዎ የድርጅት ደህንነት መመሪያዎች በመፈተሽ ላይ...</translation>
 <translation id="7585490016012953607">የመልሶ ማግኘት የይለፍ ቃል — ለ3 ወራት በጊዜያዊነት የሚቀመጥ</translation>
-<translation id="7586498138629385861">Chrome መተግበሪያዎች ክፍት ሲሆኑ Chrome መስራቱን ይቀጥላል።</translation>
 <translation id="7587297195142686341">Gemini ለእርስዎ በመለያ መግባት ይችላል</translation>
 <translation id="7589448773774086276">በአሁን ትር አዲስ የተከፋፈለ ዕይታ</translation>
 <translation id="7590653189062281777">Gemini በChrome ውስጥ እንደገና ለመጠቀም እዚህ ጠቅ ያድርጉ ወይም <ph name="HOTKEY" /> ይጫኑ</translation>

@@ -7,7 +7,7 @@
 <translation id="1010200102790553230">Էջը բեռնել ավելի ուշ</translation>
 <translation id="1010225406377140704">Կապվեք ուղարկողի հետ՝ խնդրելով նոր հղում ուղարկել</translation>
 <translation id="1011206368273183593">Ֆայլերի նախապատրաստում</translation>
-<translation id="1014131330798096362">Այս ձևանմուշը չի համապատասխանում էլ․ հասցեի վավեր տիրույթի։ Օգտատերերը չեն կարող մուտք գործել հաշիվ կամ կարող են դուրս գալ հաշվից։</translation>
+<translation id="1014131330798096362">Այս ձևանմուշը չի համապատասխանում էլ․ հասցեի վավեր տիրույթի։ Հնարավոր է՝ օգտատերերը չկարողանան մուտք գործել հաշիվ կամ ավտոմատ կերպով դուրս գան հաշվից։</translation>
 <translation id="1014509239502131234">Արդյունքը հետարկվում է</translation>
 <translation id="1015730422737071372">Տրամադրել լրացուցիչ տեղեկություններ</translation>
 <translation id="1016671033299705843">Ապահով կերպով ավելացրեք վարորդական վկայական</translation>
@@ -198,7 +198,6 @@
 <translation id="1326962902431997202">Վրագծել</translation>
 <translation id="1330449323196174374">Ձախ քառորդի ծալում</translation>
 <translation id="1330952240988133220">Ապահով կերպով պահեք Redress Number-ը Google Wallet-ում</translation>
-<translation id="133173645041092770">Փակել կայքը</translation>
 <translation id="1333745675627230582">Խաղալ Chrome Dino խաղը</translation>
 <translation id="1333989956347591814">Ձեր գործողությունները <ph name="BEGIN_EMPHASIS" />տեսանելի կլինեն<ph name="END_EMPHASIS" />`
         <ph name="BEGIN_LIST" />

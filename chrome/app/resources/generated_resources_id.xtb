@@ -551,7 +551,6 @@ Periksa sandi Anda kapan saja di <ph name="GOOGLE_PASSWORD_MANAGER" />.</transla
 <translation id="1589055389569595240">Tampilkan Ejaan dan Grammar</translation>
 <translation id="1590478605309955960">Grup tab Anda akan disimpan dan diperbarui otomatis di semua perangkat yang Anda gunakan untuk login.</translation>
 <translation id="159359590073980872">Cache Gambar</translation>
-<translation id="1593926297800505364">Simpan metode pembayaran</translation>
 <translation id="1594703455918849716">Buka halaman Pemeriksaan</translation>
 <translation id="1596286373007273895">Tersedia</translation>
 <translation id="1596780725094407793">- berisi subdomain</translation>
@@ -1123,6 +1122,7 @@ Periksa sandi Anda kapan saja di <ph name="GOOGLE_PASSWORD_MANAGER" />.</transla
 <translation id="2204387456724731099">Pilihan ini tidak dapat diterjemahkan</translation>
 <translation id="2204613850236199029">Info dihapus</translation>
 <translation id="2207116775853792104">Simpan ekstensi ini</translation>
+<translation id="2207866393056347613">Memberikan akses permanen ke data Anda di semua situs</translation>
 <translation id="2208283860517704341">Bagikan <ph name="CREDENTIAL_TYPE" /></translation>
 <translation id="2209841631181508629">Untuk melanjutkan, <ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" /> akan membagikan <ph name="FIELDS_STRING" /> Anda ke situs ini. Lihat <ph name="BEGIN_LINK" />persyaratan layanan<ph name="END_LINK" /> situs ini.</translation>
 <translation id="2211043920024403606">Informasi profil</translation>
@@ -2601,6 +2601,7 @@ Periksa sandi Anda kapan saja di <ph name="GOOGLE_PASSWORD_MANAGER" />.</transla
 <translation id="3765055238058255342">jenis kartu ini</translation>
 <translation id="3765841986579723851">Diedit hari ini</translation>
 <translation id="3767835232661747729">Untuk saat ini, Anda hanya dapat berbagi sandi dengan anggota keluarga. <ph name="BEGIN_LINK" />Undang anggota keluarga<ph name="END_LINK" /> untuk bergabung dengan grup Anda, dan optimalkan produk serta langganan Anda di Google.</translation>
+<translation id="3769470010314114481">Memberikan akses sementara ke data Anda di situs</translation>
 <translation id="377050016711188788">Es krim</translation>
 <translation id="3771290962915251154">Setelan ini dinonaktifkan karena kontrol orang tua aktif</translation>
 <translation id="3771294271822695279">File Video</translation>
@@ -3759,7 +3760,6 @@ Periksa sandi Anda kapan saja di <ph name="GOOGLE_PASSWORD_MANAGER" />.</transla
 <translation id="5024511550058813796">Histori Anda akan tersedia di semua perangkat yang disinkronkan, sehingga Anda dapat melanjutkan kegiatan Anda</translation>
 <translation id="5024992827689317672">Data dihapus</translation>
 <translation id="5026572062076949786">kontrol, penyesuaian, bahasa, privasi, default, lanjutan</translation>
-<translation id="5026874946691314267">Jangan tampilkan pemberitahuan ini lagi</translation>
 <translation id="5027550639139316293">Sertifikat Email</translation>
 <translation id="5027821222544962995">Mengubah ucapan menjadi teks, seperti teks di layar</translation>
 <translation id="502811790397568978">Buka kunci <ph name="TOKEN_NAME" /> untuk mengimpor sertifikat klien dari <ph name="HOST_NAME" />.</translation>
@@ -4077,6 +4077,7 @@ Periksa sandi Anda kapan saja di <ph name="GOOGLE_PASSWORD_MANAGER" />.</transla
 <translation id="5392192690789334093">Diizinkan mengirimkan notifikasi</translation>
 <translation id="5393330235977997602">Opsi PIN</translation>
 <translation id="5395353843367783642">Menyimpan di akun Anda...</translation>
+<translation id="5397410123303080884">Hanya saat Anda mengklik ekstensi</translation>
 <translation id="5397656531674854099">Gunakan grup tab Anda di ponsel</translation>
 <translation id="5397794290049113714">Anda</translation>
 <translation id="5397922003973770546"><ph name="MODEL_NAME" /> · sekitar <ph name="SIZE" /></translation>
@@ -4419,7 +4420,6 @@ Periksa sandi Anda kapan saja di <ph name="GOOGLE_PASSWORD_MANAGER" />.</transla
 <translation id="5793317771769868848">Metode pembayaran ini akan dihapus dari perangkat ini</translation>
 <translation id="5793420564274426163">Konfirmasi Penyambungan</translation>
 <translation id="5794414402486823030">Selalu buka dengan penampil sistem</translation>
-<translation id="5794786537412027208">Keluar dari semua Aplikasi Chrome</translation>
 <translation id="5796485699458186843">&amp;Tab Samaran baru</translation>
 <translation id="5796656350463724">Gaya tab</translation>
 <translation id="5796956053441619942">URL dari perangkat jarak jauh tidak didukung</translation>
@@ -6075,7 +6075,6 @@ Anda memiliki # sandi lainnya yang telah dibobol. Pengelola Sandi Google merekom
 <translation id="7583948862126372804">Jumlah</translation>
 <translation id="7585106857920830898">Memeriksa berdasarkan kebijakan keamanan organisasi Anda ...</translation>
 <translation id="7585490016012953607">Sandi pemulihan—disimpan sementara hingga 3 bulan</translation>
-<translation id="7586498138629385861">Chrome akan tetap berjalan meskipun Aplikasi Chrome dibuka.</translation>
 <translation id="7587297195142686341">Gemini dapat login untuk Anda</translation>
 <translation id="7589448773774086276">Tampilan Terpisah Baru dengan Tab Saat Ini</translation>
 <translation id="7590653189062281777">Untuk menggunakan Gemini di Chrome lagi, klik di sini atau tekan <ph name="HOTKEY" /></translation>

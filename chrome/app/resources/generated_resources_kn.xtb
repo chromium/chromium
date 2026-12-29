@@ -551,7 +551,6 @@
 <translation id="1589055389569595240">ಕಾಗುಣಿತ ಮತ್ತು ವ್ಯಾಕರಣ ತೋರಿಸು</translation>
 <translation id="1590478605309955960">ನಿಮ್ಮ ಟ್ಯಾಬ್ ಗುಂಪುಗಳು, ನೀವು ಸೈನ್ ಇನ್ ಮಾಡಿರುವ ಎಲ್ಲಾ ಸಾಧನಗಳಲ್ಲಿ ಸ್ವಯಂಚಾಲಿತವಾಗಿ ಸೇವ್ ಆಗುತ್ತವೆ ಮತ್ತು ಅಪ್‌ಡೇಟ್ ಆಗುತ್ತವೆ.</translation>
 <translation id="159359590073980872">ಚಿತ್ರದ ಕ್ಯಾಷ್</translation>
-<translation id="1593926297800505364">ಪಾವತಿ ವಿಧಾನವನ್ನು ಸೇವ್ ಮಾಡಿ</translation>
 <translation id="1594703455918849716">ಪರಿಶೀಲನೆ ಪುಟಕ್ಕೆ ಹೋಗಿ</translation>
 <translation id="1596286373007273895">ಲಭ್ಯ</translation>
 <translation id="1596780725094407793">- ಉಪ-ಡೊಮೇನ್‌ಗಳನ್ನು ಒಳಗೊಂಡಿದೆ</translation>
@@ -1115,6 +1114,7 @@
 <translation id="2204387456724731099">ಆಯ್ಕೆಮಾಡಲಾದ ಈ ಭಾಗವನ್ನು ಅನುವಾದಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ</translation>
 <translation id="2204613850236199029">ಮಾಹಿತಿಯನ್ನು ತೆಗೆದುಹಾಕಲಾಗಿದೆ</translation>
 <translation id="2207116775853792104">ಈ ವಿಸ್ತರಣೆಯನ್ನು ಇರಿಸಿಕೊಳ್ಳಿ</translation>
+<translation id="2207866393056347613">ಎಲ್ಲಾ ಸೈಟ್‌ಗಳಲ್ಲಿ ನಿಮ್ಮ ಡೇಟಾಗೆ ಶಾಶ್ವತ ಆ್ಯಕ್ಸೆಸ್ ಅನ್ನು ನೀಡುತ್ತದೆ</translation>
 <translation id="2208283860517704341"><ph name="CREDENTIAL_TYPE" /> ಹಂಚಿಕೊಳ್ಳಿ</translation>
 <translation id="2209841631181508629">ಮುಂದುವರಿಸಲು, ಈ ಸೈಟ್‌ನ ಜೊತೆಗೆ <ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" /> ನಿಮ್ಮ <ph name="FIELDS_STRING" /> ಅನ್ನು ಹಂಚಿಕೊಳ್ಳುತ್ತದೆ. ಈ ಸೈಟ್‌ನ <ph name="BEGIN_LINK" />ಸೇವಾ ನಿಯಮಗಳನ್ನು<ph name="END_LINK" /> ನೋಡಿ.</translation>
 <translation id="2211043920024403606">ಪ್ರೊಫೈಲ್ ಮಾಹಿತಿ</translation>
@@ -2592,6 +2592,7 @@
 <translation id="3765055238058255342">ಈ ಪ್ರಕಾರದ ಕಾರ್ಡ್</translation>
 <translation id="3765841986579723851">ಇಂದು ಎಡಿಟ್ ಮಾಡಲಾಗಿದೆ</translation>
 <translation id="3767835232661747729">ಸದ್ಯಕ್ಕೆ, ನೀವು ಕುಟುಂಬದ ಸದಸ್ಯರೊಂದಿಗೆ ಮಾತ್ರ ಪಾಸ್‌ವರ್ಡ್‌ಗಳನ್ನು ಹಂಚಿಕೊಳ್ಳಬಹುದು. ನಿಮ್ಮ ಗುಂಪಿಗೆ ಸೇರಲು ಮತ್ತು Google ಉತ್ಪನ್ನಗಳು ಮತ್ತು ಸಬ್‌ಸ್ಕ್ರಿಪ್ಶನ್‌ಗಳ ಸಂಪೂರ್ಣ ಪ್ರಯೋಜನವನ್ನು ಪಡೆಯಲು <ph name="BEGIN_LINK" />ಕುಟುಂಬದ ಸದಸ್ಯರನ್ನು ಆಹ್ವಾನಿಸಿ<ph name="END_LINK" />.</translation>
+<translation id="3769470010314114481">ಸೈಟ್‌ನಲ್ಲಿ ನಿಮ್ಮ ಡೇಟಾಗೆ ತಾತ್ಕಾಲಿಕ ಆ್ಯಕ್ಸೆಸ್ ಅನ್ನು ನೀಡುತ್ತದೆ</translation>
 <translation id="377050016711188788">ಐಸ್ ಕ್ರೀಂ</translation>
 <translation id="3771290962915251154">ಪೋಷಕರ ನಿಯಂತ್ರಣಗಳು ಆನ್ ಆಗಿರುವ ಕಾರಣ, ಈ ಸೆಟ್ಟಿಂಗ್ ಅನ್ನು ನಿಷ್ಕ್ರಿಯಗೊಳಿಸಲಾಗಿದೆ</translation>
 <translation id="3771294271822695279">ವೀಡಿಯೊ ಫೈಲ್‌ಗಳು</translation>
@@ -3750,7 +3751,6 @@
 <translation id="5024511550058813796">ನಿಮ್ಮ ಎಲ್ಲಾ ಸಿಂಕ್‌ ಮಾಡಿದ ಸಾಧನಗಳಲ್ಲಿ ನಿಮ್ಮ ಇತಿಹಾಸ ಲಭ್ಯವಿರುತ್ತದೆ, ಇದರಿಂದ ನೀವು ಮಾಡುತ್ತಿದ್ದ ಕೆಲಸವನ್ನು ನೀವು ಮುಂದುವರಿಸಬಹುದು</translation>
 <translation id="5024992827689317672">ಡೇಟಾವನ್ನು ಅಳಿಸಲಾಗಿದೆ</translation>
 <translation id="5026572062076949786">ಕಂಟ್ರೋಲ್‌ಗಳು, ಕಸ್ಟಮೈಸೇಶನ್, ಭಾಷೆ, ಗೌಪ್ಯತೆ, ಡೀಫಾಲ್ಟ್‌ಗಳು, ಅಡ್ವಾನ್ಸಡ್</translation>
-<translation id="5026874946691314267">ಇದನ್ನು ಮತ್ತೆ ತೋರಿಸಬೇಡ</translation>
 <translation id="5027550639139316293">ಇಮೇಲ್ ಪ್ರಮಾಣಪತ್ರ</translation>
 <translation id="5027821222544962995">ಮಾತನ್ನು ಪಠ್ಯವಾಗಿ ಪರಿವರ್ತಿಸುತ್ತದೆ, ಉದಾಹರಣೆಗೆ ಕ್ಯಾಪ್ಶನ್‌ಗಳು</translation>
 <translation id="502811790397568978"><ph name="HOST_NAME" /> ನಿಂದ ಕ್ಲೈಂಟ್ ಪ್ರಮಾಣಪತ್ರವನ್ನು ಇಂಪೋರ್ಟ್ ಮಾಡಿಕೊಳ್ಳಲು <ph name="TOKEN_NAME" /> ಅನ್ನು ಅನ್‌ಲಾಕ್ ಮಾಡಿ.</translation>
@@ -4067,6 +4067,7 @@
 <translation id="5392192690789334093">ಅಧಿಸೂಚನೆಗಳನ್ನು ಕಳುಹಿಸಲು ಅನುಮತಿಸಲಾಗಿದೆ</translation>
 <translation id="5393330235977997602">ಪಿನ್‌‌ ಆಯ್ಕೆಗಳು</translation>
 <translation id="5395353843367783642">ನಿಮ್ಮ ಖಾತೆಯಲ್ಲಿ ಸೇವ್‌ ಮಾಡಲಾಗುತ್ತಿದೆ...</translation>
+<translation id="5397410123303080884">ನೀವು ಎಕ್ಸ್‌ಟೆನ್ಶನ್ ಅನ್ನು ಕ್ಲಿಕ್ ಮಾಡಿದಾಗ ಮಾತ್ರ</translation>
 <translation id="5397656531674854099">ನಿಮ್ಮ ಫೋನ್‌ನಲ್ಲಿ ನಿಮ್ಮ ಟ್ಯಾಬ್ ಗುಂಪುಗಳನ್ನು ಬಳಸಿ</translation>
 <translation id="5397794290049113714">ನೀವು</translation>
 <translation id="5397922003973770546"><ph name="MODEL_NAME" /> · ಸುಮಾರು <ph name="SIZE" /></translation>
@@ -4410,7 +4411,6 @@
 <translation id="5793317771769868848">ಈ ಪಾವತಿ ವಿಧಾನವನ್ನು ಈ ಸಾಧನದಿಂದ ಅಳಿಸಲಾಗುತ್ತದೆ</translation>
 <translation id="5793420564274426163">ಜೋಡಿಸುವಿಕೆಯ ದೃಢೀಕರಣ</translation>
 <translation id="5794414402486823030">ಯಾವಾಗಲೂ ಸಿಸ್ಟಂ ವೀಕ್ಷಕದ ಜೊತೆಗೆ ತೆರೆಯಿರಿ</translation>
-<translation id="5794786537412027208">ಎಲ್ಲ Chrome ಅಪ್ಲಿಕೇಶನ್‌ಗಳನ್ನು ತ್ಯಜಿಸಿ</translation>
 <translation id="5796485699458186843">ಹೊಸ ಅಜ್ಞಾತ ಟ್ಯಾಬ್</translation>
 <translation id="5796656350463724">ಟ್ಯಾಬ್ ಸ್ಟೈಲಿಂಗ್</translation>
 <translation id="5796956053441619942">ರಿಮೋಟ್ ಸಾಧನದ URL ಬೆಂಬಲಿತವಾಗಿಲ್ಲ</translation>
@@ -6068,7 +6068,6 @@
 <translation id="7583948862126372804">ಎಣಿಕೆ</translation>
 <translation id="7585106857920830898">ನಿಮ್ಮ ಸಂಸ್ಥೆಯ ಭದ್ರತಾ ನೀತಿಗಳ ಜೊತೆಗೆ ಪರಿಶೀಲಿಸಲಾಗುತ್ತಿದೆ...</translation>
 <translation id="7585490016012953607">ಮರುಪ್ರಾಪ್ತಿ ಪಾಸ್‌ವರ್ಡ್ — ತಾತ್ಕಾಲಿಕವಾಗಿ 3 ತಿಂಗಳವರೆಗೆ ಸೇವ್ ಮಾಡಲಾಗಿದೆ</translation>
-<translation id="7586498138629385861">Chrome Apps ತೆರೆದಿರುವಾಗ Chrome ರನ್ ಆಗುತ್ತಲೇ ಇರುತ್ತದೆ.</translation>
 <translation id="7587297195142686341">Gemini ನಿಮಗಾಗಿ ಸೈನ್ ಇನ್ ಮಾಡಬಹುದು</translation>
 <translation id="7589448773774086276">ಪ್ರಸ್ತುತ ಟ್ಯಾಬ್‌ನೊಂದಿಗೆ ಹೊಸ ಸ್ಪ್ಲಿಟ್ ವೀಕ್ಷಣೆ</translation>
 <translation id="7590653189062281777">Chrome ನಲ್ಲಿ Gemini ಅನ್ನು ಮತ್ತೆ ಬಳಸಲು, ಇಲ್ಲಿ ಕ್ಲಿಕ್ ಮಾಡಿ ಅಥವಾ <ph name="HOTKEY" /> ಅನ್ನು ಒತ್ತಿರಿ</translation>

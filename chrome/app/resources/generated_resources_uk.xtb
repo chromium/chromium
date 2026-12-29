@@ -551,7 +551,6 @@
 <translation id="1589055389569595240">Показати опцію "Правопис і граматика"</translation>
 <translation id="1590478605309955960">Групи вкладок автоматично зберігаються й синхронізуються з усіма пристроями, на яких ви ввійшли в обліковий запис.</translation>
 <translation id="159359590073980872">Кеш зображень</translation>
-<translation id="1593926297800505364">Зберегти спосіб оплати</translation>
 <translation id="1594703455918849716">Перейти на сторінку перевірки</translation>
 <translation id="1596286373007273895">Доступно</translation>
 <translation id="1596780725094407793">– включно із субдоменами</translation>
@@ -1124,6 +1123,7 @@
 <translation id="2204387456724731099">Не вдалося перекласти вибраний текст</translation>
 <translation id="2204613850236199029">Інформацію видалено</translation>
 <translation id="2207116775853792104">Зберегти розширення</translation>
+<translation id="2207866393056347613">Надає постійний доступ до ваших даних на всіх сайтах</translation>
 <translation id="2208283860517704341">Надіслати <ph name="CREDENTIAL_TYPE" /></translation>
 <translation id="2209841631181508629">Щоб продовжити, <ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" /> надасть цьому сайту таку інформацію: <ph name="FIELDS_STRING" />. Перегляньте <ph name="BEGIN_LINK" />Умови використання<ph name="END_LINK" /> цього сайту.</translation>
 <translation id="2211043920024403606">Інформація профілю</translation>
@@ -2602,6 +2602,7 @@
 <translation id="3765055238058255342">Цей тип картки</translation>
 <translation id="3765841986579723851">Змінено сьогодні</translation>
 <translation id="3767835232661747729">Зараз ви можете обмінюватися паролями лише з учасниками сімейної групи. <ph name="BEGIN_LINK" />Запросіть учасників<ph name="END_LINK" /> до своєї групи й користуйтеся всіма перевагами продуктів і підписок у Google.</translation>
+<translation id="3769470010314114481">Надає тимчасовий доступ до ваших даних на сайті</translation>
 <translation id="377050016711188788">Морозиво</translation>
 <translation id="3771290962915251154">Цей параметр вимкнено, оскільки ввімкнено батьківський контроль</translation>
 <translation id="3771294271822695279">Відеофайли</translation>
@@ -3759,7 +3760,6 @@
 <translation id="5024511550058813796">Історія зберігатиметься на всіх синхронізованих пристроях, щоб ви могли продовжувати робити те, на чому зупинилися</translation>
 <translation id="5024992827689317672">Дані видалено</translation>
 <translation id="5026572062076949786">елементи керування, налаштування, мова, конфіденційність, за умовчанням, розширені</translation>
-<translation id="5026874946691314267">Більше не показувати це</translation>
 <translation id="5027550639139316293">Сертифікат електронної пошти</translation>
 <translation id="5027821222544962995">Перетворює мовлення на текст, наприклад субтитри</translation>
 <translation id="502811790397568978">Розблокуйте пристрій <ph name="TOKEN_NAME" />, щоб імпортувати сертифікат клієнта з <ph name="HOST_NAME" />.</translation>
@@ -4076,6 +4076,7 @@
 <translation id="5392192690789334093">Дозволено надсилати сповіщення</translation>
 <translation id="5393330235977997602">Варіанти PIN-коду</translation>
 <translation id="5395353843367783642">Зберігання в обліковому записі…</translation>
+<translation id="5397410123303080884">Лише коли ви натискаєте розширення</translation>
 <translation id="5397656531674854099">Використовуйте групи вкладок на телефоні</translation>
 <translation id="5397794290049113714">Ви</translation>
 <translation id="5397922003973770546"><ph name="MODEL_NAME" /> · Приблизно <ph name="SIZE" /></translation>
@@ -4416,7 +4417,6 @@
 <translation id="5793317771769868848">Цей спосіб оплати буде видалено з поточного пристрою</translation>
 <translation id="5793420564274426163">Підтвердження підключення</translation>
 <translation id="5794414402486823030">Завжди відкривати за допомогою системного переглядача</translation>
-<translation id="5794786537412027208">Вийти з усіх додатків Chrome</translation>
 <translation id="5796485699458186843">Нова анонімна вкладка</translation>
 <translation id="5796656350463724">Стиль вкладок</translation>
 <translation id="5796956053441619942">URL-адреса віддаленого пристрою не підтримується</translation>
@@ -6077,7 +6077,6 @@
 <translation id="7583948862126372804">Кількість</translation>
 <translation id="7585106857920830898">Перевірка відповідності правилам безпеки вашої організації…</translation>
 <translation id="7585490016012953607">Це пароль відновлення. Він тимчасово зберігається протягом 3 місяців.</translation>
-<translation id="7586498138629385861">Chrome працюватиме, доки будуть відкриті додатки Chrome.</translation>
 <translation id="7587297195142686341">Чи може Gemini входити у ваші облікові записи</translation>
 <translation id="7589448773774086276">Новий паралельний перегляд із поточною вкладкою</translation>
 <translation id="7590653189062281777">Щоб знову використовувати Gemini у Chrome, натисніть тут або комбінацію клавіш <ph name="HOTKEY" /></translation>

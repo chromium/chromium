@@ -198,7 +198,6 @@ Par défaut, ce type d'accès est bloqué par vos paramètres de confidentialit�
 <translation id="1326962902431997202">Barré</translation>
 <translation id="1330449323196174374">Pli du volet gauche</translation>
 <translation id="1330952240988133220">Enregistrez votre numéro de recours de manière sécurisée dans Google Wallet</translation>
-<translation id="133173645041092770">Fermer le site Web</translation>
 <translation id="1333745675627230582">Jouer au jeu Chrome Dino</translation>
 <translation id="1333989956347591814">Pourront <ph name="BEGIN_EMPHASIS" />encore voir<ph name="END_EMPHASIS" /> votre activité :
         <ph name="BEGIN_LIST" />
@@ -4475,7 +4474,7 @@ Informations supplémentaires :
 <translation id="8428213095426709021">Paramètres</translation>
 <translation id="8428634594422941299">OK</translation>
 <translation id="8431194080598727332"><ph name="MANAGE_COOKIES_FOCUSED_FRIENDLY_MATCH_TEXT" /> : appuyez sur Tabulation, puis sur Entrée pour gérer vos préférences de cookies dans les paramètres Chrome</translation>
-<translation id="8433057134996913067">Vous serez déconnecté de la plupart des sites.</translation>
+<translation id="8433057134996913067">Vous serez déconnecté de la plupart des sites</translation>
 <translation id="8435542599425298931"><ph name="URL" /> souhaite accéder à d'autres applis et services sur cet appareil</translation>
 <translation id="8436623588884785770">Ajouter une règle</translation>
 <translation id="8437238597147034694">&amp;Annuler le déplacement</translation>

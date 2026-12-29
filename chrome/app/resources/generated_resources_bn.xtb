@@ -551,7 +551,6 @@
 <translation id="1589055389569595240">বানান এবং ব্যাকরণ দেখান</translation>
 <translation id="1590478605309955960">আপনি সাইন-ইন করা সব ডিভাইস থেকে আপনার ট্যাব গ্রুপ অটোমেটিক সেভ ও আপডেট হয়।</translation>
 <translation id="159359590073980872">ছবি ক্যাশে</translation>
-<translation id="1593926297800505364">পেমেন্ট পদ্ধতি সেভ করুন</translation>
 <translation id="1594703455918849716">চেকআপ পৃষ্ঠায় যান</translation>
 <translation id="1596286373007273895">উপলভ্য</translation>
 <translation id="1596780725094407793">- সাবডোমেন অন্তর্ভুক্ত করে</translation>
@@ -1124,6 +1123,7 @@
 <translation id="2204387456724731099">বেছে নেওয়া টেক্সট অনুবাদ করা যায়নি</translation>
 <translation id="2204613850236199029">তথ্য সরিয়ে দেওয়া হয়েছে</translation>
 <translation id="2207116775853792104">এই এক্সটেনশন রেখে দিন</translation>
+<translation id="2207866393056347613">সব সাইটে আপনার ডেটা ব্যবহারের ক্ষেত্রে স্থায়ী অ্যাক্সেস দেয়</translation>
 <translation id="2208283860517704341"><ph name="CREDENTIAL_TYPE" /> শেয়ার করুন</translation>
 <translation id="2209841631181508629">চালিয়ে যেতে, <ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" /> এই সাইটের সাথে আপনার <ph name="FIELDS_STRING" /> শেয়ার করবে। এই সাইটের <ph name="BEGIN_LINK" />পরিষেবার শর্তাবলী<ph name="END_LINK" /> দেখুন।</translation>
 <translation id="2211043920024403606">প্রোফাইলের তথ্য</translation>
@@ -2602,6 +2602,7 @@
 <translation id="3765055238058255342">কার্ডের এই ধরন</translation>
 <translation id="3765841986579723851">আজ এডিট করা হয়েছে</translation>
 <translation id="3767835232661747729">এখনকার মতো, আপনি শুধুমাত্র পরিবারের সদস্যদের সাথে পাসওয়ার্ড শেয়ার করতে পারবেন। আপনার গ্রুপে যোগ দিতে আপনার <ph name="BEGIN_LINK" />পরিবারের সদস্যদের আমন্ত্রণ জানান<ph name="END_LINK" /> এবং Google প্ল্যাটফর্ম জুড়ে আপনার প্রোডাক্ট ও সাবস্ক্রিপশনের আরও অনেক সুবিধা পান।</translation>
+<translation id="3769470010314114481">এই সাইটে আপনার ডেটা ব্যবহারের ক্ষেত্রে সাময়িক অ্যাক্সেস দেয়</translation>
 <translation id="377050016711188788">আইসক্রিম</translation>
 <translation id="3771290962915251154">অভিভাবকীয় নিয়ন্ত্রণ চালু থাকায় এই সেটিং বন্ধ আছে</translation>
 <translation id="3771294271822695279">ভিডিও ফাইল</translation>
@@ -3760,7 +3761,6 @@
 <translation id="5024511550058813796">আপনার সিঙ্ক করা সব ডিভাইসে ইতিহাস সেভ হবে, যাতে আপনার আগের করা কাজ চালিয়ে যেতে পারেন</translation>
 <translation id="5024992827689317672">ডেটা মোছা হয়েছে</translation>
 <translation id="5026572062076949786">কন্ট্রোল, কাস্টমাইজ করা, ভাষা, গোপনীয়তা, ডিফল্ট, উন্নত</translation>
-<translation id="5026874946691314267">এটিকে আবার দেখাবেন না</translation>
 <translation id="5027550639139316293">ইমেল সার্টিফিকেট</translation>
 <translation id="5027821222544962995">ক্যাপশনের মতো স্পিচকে টেক্সটে পরিণত করে</translation>
 <translation id="502811790397568978"><ph name="HOST_NAME" /> থেকে ক্লায়েন্ট সার্টিফিকেট ইমপোর্ট করতে, <ph name="TOKEN_NAME" /> আনলক করুন।</translation>
@@ -4078,6 +4078,7 @@
 <translation id="5392192690789334093">বিজ্ঞপ্তি পাঠানোর অনুমতি দেওয়া হয়েছে</translation>
 <translation id="5393330235977997602">পিনের বিকল্প</translation>
 <translation id="5395353843367783642">আপনার অ্যাকাউন্টে সেভ করা হচ্ছে…</translation>
+<translation id="5397410123303080884">শুধুমাত্র আপনি এক্সটেনশনে ক্লিক করলে</translation>
 <translation id="5397656531674854099">আপনার ফোনে ট্যাব গ্রুপ ব্যবহার করুন</translation>
 <translation id="5397794290049113714">আপনি</translation>
 <translation id="5397922003973770546"><ph name="MODEL_NAME" /> · প্রায় <ph name="SIZE" /></translation>
@@ -4421,7 +4422,6 @@
 <translation id="5793317771769868848">এই ডিভাইস থেকে এই পেমেন্ট পদ্ধতি মুছে ফেলা হবে</translation>
 <translation id="5793420564274426163">পেয়ার কনফার্মেশন</translation>
 <translation id="5794414402486823030">সর্বদা সিস্টেম নিরীক্ষকের সাথে খুলুন</translation>
-<translation id="5794786537412027208">সব Chrome অ্যাপ বন্ধ করুন</translation>
 <translation id="5796485699458186843">নতুন ছদ্মবেশী ট্যাব</translation>
 <translation id="5796656350463724">ট্যাব স্টাইলিং</translation>
 <translation id="5796956053441619942">রিমোট ডিভাইসের URL কাজ করে না</translation>
@@ -6079,7 +6079,6 @@
 <translation id="7583948862126372804">সংখ্যা</translation>
 <translation id="7585106857920830898">আপনার সংস্থার সুরক্ষা নীতি মেনে চলছে কিনা তা জানতে চেক করা হচ্ছে...</translation>
 <translation id="7585490016012953607">পাসওয়ার্ড রিকভারি — ৩ মাস পর্যন্ত সাময়িক সময়ের জন্য সেভ করা হয়</translation>
-<translation id="7586498138629385861">Chrome অ্যাপগুলি খোলা থাকার সময় Chrome চালু থাকবে।</translation>
 <translation id="7587297195142686341">Gemini আপনার হয়ে সাইন-ইন করতে পারবে</translation>
 <translation id="7589448773774086276">বর্তমান ট্যাবে নতুন 'স্প্লিট ভিউ' তৈরি করুন</translation>
 <translation id="7590653189062281777">Chrome-এ Gemini আবার ব্যবহার করতে, এখানে ক্লিক করুন অথবা <ph name="HOTKEY" /> প্রেস করুন</translation>

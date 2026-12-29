@@ -71,6 +71,7 @@
 <translation id="1191987227666124897">Beiðni um afþökkun</translation>
 <translation id="1196534270480620381">Gefðu mér stutta samantekt á þessari síðu</translation>
 <translation id="1199631150313925648">Færa inn handvirkt</translation>
+<translation id="1199677389457917587">Gemini, verkefni lokið</translation>
 <translation id="1199963004393929848">Grænt þema</translation>
 <translation id="1201402288615127009">Áfram</translation>
 <translation id="1204075260022434100">{count,plural, =1{Bókamerki vistað í „{title}“ á reikningnum þínum: {email}}one{{count} bókamerki vistað í „{title}“ á reikningnum þínum: {email}}other{{count} bókamerki vistuð í „{title}“ á reikningnum þínum: {email}}}</translation>
@@ -1751,6 +1752,7 @@ Einnig þarf að vera kveikt á Handoff í hlutanum General í Settings og tæki
 <translation id="6418346271604475326">Undirbýr PDF</translation>
 <translation id="6420292512900923139">Vandamál kom upp við innflutning gagna</translation>
 <translation id="6421038304268477484">Þýddur texti</translation>
+<translation id="6423067242406265958">Gemini, verkefni stendur yfir</translation>
 <translation id="6429213933892582367">Opnaðu „Valkostir fyrir aðgangsorð“</translation>
 <translation id="6435236283694032571">Bæta við leslista</translation>
 <translation id="6435307030888827407">Vera áfram útskráð(ur)</translation>
@@ -2572,6 +2574,7 @@ Til að halda áfram í tölvunni skaltu skipta í <ph name="OTHER_EMAIL" />. Þ
 <translation id="8888595487174963247">Fjarlægja áminningu</translation>
 <translation id="8890516388109605451">Uppruni</translation>
 <translation id="8893208530912252670">Vídeó</translation>
+<translation id="8895196096783790958">Gemini, inntaks krafist</translation>
 <translation id="890009681345348416">Rúmlega 40 aðgangsorð fyllt út sjálfkrafa</translation>
 <translation id="8900845556227858314">Vafraforrit</translation>
 <translation id="8903042868629070803">Ef þú ert 18 ára eða eldri notar Google einnig ferilinn þinn til að <ph name="BEGIN_LINK" />þjálfa skapandi gervigreindarlíkön<ph name="END_LINK" />. Þú getur hvenær sem er <ph name="BEGIN_LINK" />slökkt á þessu<ph name="END_LINK" /> fyrir síðara spjall.</translation>

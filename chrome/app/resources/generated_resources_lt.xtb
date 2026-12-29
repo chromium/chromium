@@ -551,7 +551,6 @@ Bet kuriuo metu patikrinkite slaptažodžius skiltyje „<ph name="GOOGLE_PASSWO
 <translation id="1589055389569595240">Rodyti rašybos ir gramatikos tikrinimą</translation>
 <translation id="1590478605309955960">Skirtukų grupės automatiškai išsaugomos ir atnaujinamos visuose įrenginiuose, kuriuose esate prisijungę.</translation>
 <translation id="159359590073980872">Vaizdų talpykla</translation>
-<translation id="1593926297800505364">Išsaugoti mokėjimo metodą</translation>
 <translation id="1594703455918849716">Eiti į puslapį „Patikra“</translation>
 <translation id="1596286373007273895">Pasiekiama</translation>
 <translation id="1596780725094407793">– apima padomenius</translation>
@@ -1124,6 +1123,7 @@ Bet kuriuo metu patikrinkite slaptažodžius skiltyje „<ph name="GOOGLE_PASSWO
 <translation id="2204387456724731099">Nepavyko išversti šio pasirinkimo</translation>
 <translation id="2204613850236199029">Informacija pašalinta</translation>
 <translation id="2207116775853792104">Palikti šį plėtinį</translation>
+<translation id="2207866393056347613">Suteikiama nuolatinė prieiga prie jūsų duomenų visose svetainėse</translation>
 <translation id="2208283860517704341">Bendrinti <ph name="CREDENTIAL_TYPE" /></translation>
 <translation id="2209841631181508629">Kad būtų galima tęsti, <ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" /> bendrins jūsų <ph name="FIELDS_STRING" /> su šia svetaine. Žr. svetainės <ph name="BEGIN_LINK" />paslaugų teikimo sąlygas<ph name="END_LINK" />.</translation>
 <translation id="2211043920024403606">Profilio informacija</translation>
@@ -2602,6 +2602,7 @@ Bet kuriuo metu patikrinkite slaptažodžius skiltyje „<ph name="GOOGLE_PASSWO
 <translation id="3765055238058255342">šio tipo kortelė</translation>
 <translation id="3765841986579723851">Redaguota šiandien</translation>
 <translation id="3767835232661747729">Kol kas slaptažodžius galite bendrinti tik su šeimos grupės nariais. <ph name="BEGIN_LINK" />Pakvieskite šeimos grupės narių<ph name="END_LINK" /> prisijungti prie grupės ir išnaudokite daugiau savo produktų ir prenumeratų teikiamų galimybių sistemoje „Google“.</translation>
+<translation id="3769470010314114481">Suteikiama laikina prieiga prie jūsų duomenų svetainėje</translation>
 <translation id="377050016711188788">Ledai</translation>
 <translation id="3771290962915251154">Šis nustatymas išjungtas, nes įjungta tėvų kontrolė</translation>
 <translation id="3771294271822695279">Vaizdo įrašų failai</translation>
@@ -3760,7 +3761,6 @@ Ar norite paleisti „<ph name="CONTROL_PANEL_APPLET_NAME" />“?</translation>
 <translation id="5024511550058813796">Istorija bus rodoma visuose sinchronizuojamuose įrenginiuose, todėl galėsite tęsti tai, ką darėte</translation>
 <translation id="5024992827689317672">Duomenys ištrinti</translation>
 <translation id="5026572062076949786">valdikliai, tinkinimas, kalba, privatumas, numatytieji, išplėstiniai</translation>
-<translation id="5026874946691314267">Daugiau nerodyti</translation>
 <translation id="5027550639139316293">El. pašto sertifikatas</translation>
 <translation id="5027821222544962995">Paverčia kalbą tekstu, pvz., subtitrais</translation>
 <translation id="502811790397568978">Atrakinkite „<ph name="TOKEN_NAME" />“, kad importuotumėte kliento sertifikatą iš „<ph name="HOST_NAME" />“.</translation>
@@ -4078,6 +4078,7 @@ Ar norite paleisti „<ph name="CONTROL_PANEL_APPLET_NAME" />“?</translation>
 <translation id="5392192690789334093">Leidžiama siųsti pranešimus</translation>
 <translation id="5393330235977997602">PIN kodo parinktys</translation>
 <translation id="5395353843367783642">Išsaugoma paskyroje...</translation>
+<translation id="5397410123303080884">Tik spustelėjus plėtinį</translation>
 <translation id="5397656531674854099">Skirtukų grupių naudojimas telefone</translation>
 <translation id="5397794290049113714">Jūs</translation>
 <translation id="5397922003973770546">„<ph name="MODEL_NAME" />“ · apie <ph name="SIZE" /></translation>
@@ -4421,7 +4422,6 @@ Ar norite paleisti „<ph name="CONTROL_PANEL_APPLET_NAME" />“?</translation>
 <translation id="5793317771769868848">Šis mokėjimo metodas bus ištrintas iš šio įrenginio</translation>
 <translation id="5793420564274426163">Susiejimo patvirtinimas</translation>
 <translation id="5794414402486823030">Visada atidaryti naudojant sistemos peržiūros priemonę</translation>
-<translation id="5794786537412027208">Uždaryti visas „Chrome“ programas</translation>
 <translation id="5796485699458186843">Naujas inkognito &amp;skirtukas</translation>
 <translation id="5796656350463724">Skirtuko stilius</translation>
 <translation id="5796956053441619942">Nuotolinio įrenginio URL nepalaikomas</translation>
@@ -6083,7 +6083,6 @@ Turite dar # pažeistų slaptažodžių. „Google“ slaptažodžių tvarkyklė
 <translation id="7583948862126372804">Kiekis</translation>
 <translation id="7585106857920830898">Tikrinama pagal organizacijos saugos politiką…</translation>
 <translation id="7585490016012953607">Atkūrimo slaptažodis – laikinai saugomas iki trijų mėnesių</translation>
-<translation id="7586498138629385861">„Chrome“ ir toliau veiks, kol bus atidarytos „Chrome“ programos.</translation>
 <translation id="7587297195142686341">„Gemini“ gali prisijungti už jus</translation>
 <translation id="7589448773774086276">Naujas išskaidytas rodinys su dabartiniu skirtuku</translation>
 <translation id="7590653189062281777">Jei norite vėl naudoti „Gemini“ naršyklėje „Chrome“, spustelėkite čia arba paspauskite <ph name="HOTKEY" /></translation>

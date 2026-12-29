@@ -1794,6 +1794,7 @@ Handoff must also be enabled in the General section of Settings, and your device
 <translation id="6527303717912515753">Skupna raba</translation>
 <translation id="6529706885792457023">Organizirali ste več kot 15 zavihkov</translation>
 <translation id="6532106788206463496">Shrani spremembe</translation>
+<translation id="653537759570214460">Ime (A–Ž)</translation>
 <translation id="6536759809440150308">Odpiranje skupine <ph name="GROUP_TITLE" />, skupina <ph name="NUMBER_OF_TABS" />, <ph name="CREATION_TEXT" /></translation>
 <translation id="6537746030088321027">example.com</translation>
 <translation id="6538776393003671043">Chrome bo ob naslednji uporabi ponudil možnost shranjevanja v Google Denarnico</translation>
@@ -2676,6 +2677,7 @@ Kadar koli lahko znova začnete.</translation>
 <translation id="9218430445555521422">Nastavi kot privzeto</translation>
 <translation id="9219103736887031265">Slike</translation>
 <translation id="9219154867334666734">Iskanje zavihkov …</translation>
+<translation id="9220705856574453961">Ime (Ž–A)</translation>
 <translation id="9223358826628549784">Poročilo o zrušitvi poslano.</translation>
 <translation id="926455622548529175">Preklopi in izbriši</translation>
 <translation id="927648083916327561"><ph name="USER_NAME" />, <ph name="EMAIL" />. <ph name="MANAGED_STATUS" />. <ph name="AI_TIER" />.</translation>

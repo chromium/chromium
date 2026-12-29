@@ -71,6 +71,7 @@
 <translation id="1191987227666124897">Kapsam dışında kalma isteği</translation>
 <translation id="1196534270480620381">Bu sayfayı kısaca özetle</translation>
 <translation id="1199631150313925648">Manuel olarak gir</translation>
+<translation id="1199677389457917587">Gemini, görev tamamlandı</translation>
 <translation id="1199963004393929848">Yeşil tema</translation>
 <translation id="1201402288615127009">İleri</translation>
 <translation id="1204075260022434100">{count,plural, =1{Yer işareti {email} hesabınızda "{title}" konumuna kaydedildi}other{{count} yer işareti {email} hesabınızda "{title}" konumuna kaydedildi}}</translation>
@@ -1751,6 +1752,7 @@ Handoff'un ayrıca, Ayarlar'ın Genel bölümünde de etkinleştirilmesi ve ciha
 <translation id="6418346271604475326">PDF hazırlanıyor</translation>
 <translation id="6420292512900923139">Verileriniz içe aktarılırken sorun oluştu</translation>
 <translation id="6421038304268477484">Çevrilmiş metin</translation>
+<translation id="6423067242406265958">Gemini, görev çalışıyor</translation>
 <translation id="6429213933892582367">Şifre Seçenekleri'ni açın</translation>
 <translation id="6435236283694032571">Okuma Listesine Ekle</translation>
 <translation id="6435307030888827407">Oturumu kapalı tut</translation>
@@ -2572,6 +2574,7 @@ Bilgisayarınızdan devam etmek için <ph name="OTHER_EMAIL" /> hesabına geçin
 <translation id="8888595487174963247">Hatırlatıcıyı kaldır</translation>
 <translation id="8890516388109605451">Kaynaklar</translation>
 <translation id="8893208530912252670">Videolar</translation>
+<translation id="8895196096783790958">Gemini, giriş gerekiyor</translation>
 <translation id="890009681345348416">40'tan fazla şifre otomatik olarak dolduruldu</translation>
 <translation id="8900845556227858314">Tarayıcı Uygulaması</translation>
 <translation id="8903042868629070803">18 yaşını doldurduysanız Google, geçmişinizi <ph name="BEGIN_LINK" />üretken yapay zeka modellerini eğitmek<ph name="END_LINK" /> için de kullanır. Gelecekteki sohbetler için bu özelliği dilediğiniz zaman <ph name="BEGIN_LINK" />kapatabilirsiniz<ph name="END_LINK" />.</translation>

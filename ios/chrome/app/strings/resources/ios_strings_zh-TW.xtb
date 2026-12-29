@@ -515,7 +515,7 @@
 <translation id="2512709994717613803">第 <ph name="LEVEL_NUMBER" /> 級</translation>
 <translation id="2513103768503127042">這裡會顯示你的分頁群組</translation>
 <translation id="251837347827266434">系統會將你登出、關閉分頁，並刪除瀏覽資料</translation>
-<translation id="2520787026086861736">如要關閉，請前往「<ph name="BEGIN_LINK" />自動填寫與密碼<ph name="END_LINK" />」</translation>
+<translation id="2520787026086861736">如要關閉，請前往「<ph name="BEGIN_LINK" />自動填入與密碼<ph name="END_LINK" />」</translation>
 <translation id="2523295204312809179">關閉的分頁群組會自動儲存在這裡</translation>
 <translation id="2524699375503213836">從 Safari 匯入資料</translation>
 <translation id="2526166285241366046">儲存密碼</translation>
@@ -660,7 +660,7 @@
 <translation id="298696743524648170">如要使用 Chrome 內建 Gemini，請登入 Google 帳戶</translation>
 <translation id="2987670534697681860">請先通過身分驗證，才能在這部裝置上存取所有密碼。</translation>
 <translation id="2989523299700148168">最近造訪過</translation>
-<translation id="2989805286512600854">在新分頁中開啟</translation>
+<translation id="2989805286512600854">在新分頁開啟</translation>
 <translation id="2996291259634659425">建立通關密語</translation>
 <translation id="3010025794097054078">確保安全性，如防範資料侵害或封鎖不安全網站等。</translation>
 <translation id="3012310354105716927">部分資料尚未儲存</translation>
@@ -947,7 +947,7 @@
 <translation id="3934905113567851655">雙指撥動即可調整大小</translation>
 <translation id="393732545649378031">帳戶</translation>
 <translation id="3939683043166875001">隱藏或顯示常用網站、「探索」動態消息等內容。</translation>
-<translation id="3940195383040445971">在分頁上追蹤價格</translation>
+<translation id="3940195383040445971">透過分頁追蹤價格</translation>
 <translation id="3941941395924123592">{COUNT,plural, =1{關閉 {COUNT} 個分頁}other{關閉 {COUNT} 個分頁}}</translation>
 <translation id="3946483119107054883">以 CSV 格式下載</translation>
 <translation id="3948600256434252210">向右滑動即可使用無痕模式瀏覽。</translation>
@@ -1375,7 +1375,7 @@
 <translation id="5234094073825090254">{count,plural, =1{書籤已儲存到 Google 帳戶 ({email})。}other{書籤已儲存到 Google 帳戶 ({email})。}}</translation>
 <translation id="5234162151438379838">{COUNT,plural, =1{只能分享 1 個分頁。}other{只能分享 {COUNT} 個分頁。}}</translation>
 <translation id="5234764350956374838">關閉</translation>
-<translation id="5238596603078743134">現在起，當<ph name="BEGIN_BOLD" /><ph name="USERNAME" /><ph name="END_BOLD" />透過 Google 密碼管理工具登入 <ph name="BEGIN_BOLD" /><ph name="WEBSITE" /><ph name="END_BOLD" /> 時，可以直接使用你的使用者名稱和密碼。</translation>
+<translation id="5238596603078743134"><ph name="BEGIN_BOLD" /><ph name="USERNAME" /><ph name="END_BOLD" />現在透過 Google 密碼管理工具登入 <ph name="BEGIN_BOLD" /><ph name="WEBSITE" /><ph name="END_BOLD" /> 時，可以使用你的使用者名稱和密碼。</translation>
 <translation id="5241106044372754566">目前選取 <ph name="NAME" />，<ph name="EMAIL" />，該帳戶由貴機構管理。請選擇帳戶。</translation>
 <translation id="5242899254250321823">變更網站密碼</translation>
 <translation id="524751727772074981">使用 Chrome 內建 Gemini，隨時隨地都能提問</translation>
@@ -1398,7 +1398,7 @@
 <translation id="5316823130598991834">登入 <ph name="SITE_DOMAIN" /></translation>
 <translation id="5317780077021120954">儲存</translation>
 <translation id="5318298563956633672">你已在追蹤這項產品。</translation>
-<translation id="5327248766486351172">姓名</translation>
+<translation id="5327248766486351172">名稱</translation>
 <translation id="5329451663851195956">向下拉即可重新整理。</translation>
 <translation id="5336910966955551309">按住就能釘選喜愛的網站</translation>
 <translation id="5338512273860059533">正在登入。</translation>
@@ -1605,7 +1605,7 @@
 <translation id="6004988584831654445">大功告成！開啟即可接收新任務通知。</translation>
 <translation id="6006672969046233841">新分頁</translation>
 <translation id="6006758170939001741">適用 Google 的《<ph name="BEGIN_LINK" />條款<ph name="END_LINK" />》、《<ph name="BEGIN_LINK" />韓國定位條款<ph name="END_LINK" />》和《<ph name="BEGIN_LINK" />隱私權聲明<ph name="END_LINK" />》。我們會審查對話內容，並用於訓練生成式 AI 模型。Gemini 是 AI，有時可能會出錯，包括提供錯誤的人物資訊。部分內容可能不適合所有人。你可以<ph name="BEGIN_LINK" />管理記錄<ph name="END_LINK" />，包括<ph name="BEGIN_LINK" />位置資訊<ph name="END_LINK" />。<ph name="BEGIN_LINK" />進一步瞭解可用選項<ph name="END_LINK" /></translation>
-<translation id="6011308810877101166">改善搜尋建議</translation>
+<translation id="6011308810877101166">改良搜尋建議</translation>
 <translation id="6012140227487808125">加密中…</translation>
 <translation id="6014801569448771146">請檢查你的密碼</translation>
 <translation id="6027619584715411062">登入後，就能從任何裝置存取自己的書籤、密碼等資訊。</translation>
@@ -1693,7 +1693,7 @@
 <translation id="6268773951964630964">搜尋複製的圖片</translation>
 <translation id="6270944267518310103">等待中</translation>
 <translation id="6271462272606946663">隱藏「切換為行動版網站」</translation>
-<translation id="6271824294945464304">即將分享密碼</translation>
+<translation id="6271824294945464304">正在分享密碼</translation>
 <translation id="628251768213143684">你隨時可以管理儲存在 Google 帳戶中的內容</translation>
 <translation id="6284652193729350524">針對<ph name="LANGUAGE" />提供翻譯選項</translation>
 <translation id="6293101329759844770">如要啟用安全瀏覽功能，請開啟 <ph name="BEGIN_LINK" />Google 服務<ph name="END_LINK" />並輕觸 [安全瀏覽]。</translation>
@@ -1755,7 +1755,7 @@
 <translation id="6423067242406265958">Gemini，正在執行任務</translation>
 <translation id="6429213933892582367">開啟「密碼選項」</translation>
 <translation id="6435236283694032571">加入閱讀清單</translation>
-<translation id="6435307030888827407">保持登出狀態</translation>
+<translation id="6435307030888827407">保持登出</translation>
 <translation id="6436318499800111867">與我共用 (<ph name="SHARED_WITH_ME_DATE" />)</translation>
 <translation id="6442327260099531031">請<ph name="BEGIN_LINK" />尊重他人隱私<ph name="END_LINK" />，務必先徵得同意，才在 Live 對話提及對方，或是錄下對方的聲音。</translation>
 <translation id="6442697326824312960">取消標籤固定</translation>
@@ -1794,6 +1794,7 @@
 <translation id="6527303717912515753">分享</translation>
 <translation id="6529706885792457023">你整理了超過 15 個分頁</translation>
 <translation id="6532106788206463496">儲存變更</translation>
+<translation id="653537759570214460">名稱 (A - Z)</translation>
 <translation id="6536759809440150308">開啟內含 <ph name="NUMBER_OF_TABS" />的「<ph name="GROUP_TITLE" />」群組 (<ph name="CREATION_TEXT" />)</translation>
 <translation id="6537746030088321027">example.com</translation>
 <translation id="6538776393003671043">下次使用時，Chrome 會詢問你是否要儲存到 Google 錢包</translation>
@@ -2002,7 +2003,7 @@
 <translation id="7173114856073700355">開啟設定</translation>
 <translation id="7173721738069475737">{count,plural, =1{已儲存書籤}other{已儲存 {count} 個書籤}}</translation>
 <translation id="7176183551031110427">縮小</translation>
-<translation id="7186568385131859684">控管在各項 Google 服務中將瀏覽記錄和其他資料搭配使用的方式</translation>
+<translation id="7186568385131859684">控管各項 Google 服務搭配使用瀏覽記錄和其他資料的方式</translation>
 <translation id="719133302483559673">管理興趣和偏好設定。</translation>
 <translation id="7191382490098297347">相機膠卷圖片</translation>
 <translation id="7203150201908454328">已展開</translation>
@@ -2296,7 +2297,7 @@
 <translation id="8058655154417507695">到期年份</translation>
 <translation id="8059312861912872211">{count,plural, =1{{count} 個書籤}other{{count} 個書籤}}</translation>
 <translation id="8059533439631660104">收合這個專區。</translation>
-<translation id="8061584726507121204">歷史記錄</translation>
+<translation id="8061584726507121204">記錄</translation>
 <translation id="8065136076319366194">不建議儲存</translation>
 <translation id="8065556469005366939">分享分頁，即可取得更符合需求的回覆</translation>
 <translation id="8069394452933076548">選擇在多久之後，最近未使用的分頁會移至閒置分頁區塊。</translation>
@@ -2417,7 +2418,7 @@
 <translation id="8428634594422941299">我知道了</translation>
 <translation id="8429455911440977338">開啟攝影機</translation>
 <translation id="8434837876193928924">分頁群組詳細資料</translation>
-<translation id="8438566539970814960">改善搜尋和瀏覽體驗</translation>
+<translation id="8438566539970814960">改進搜尋和瀏覽體驗</translation>
 <translation id="8439758443371991593">隱藏「加入閱讀清單」</translation>
 <translation id="8443986842926457191">網址包含的字元數超過 2048 個</translation>
 <translation id="8449869326050867919">已分享密碼</translation>
@@ -2676,6 +2677,7 @@
 <translation id="9218430445555521422">設為預設</translation>
 <translation id="9219103736887031265">圖片</translation>
 <translation id="9219154867334666734">搜尋分頁…</translation>
+<translation id="9220705856574453961">名稱 (Z - A)</translation>
 <translation id="9223358826628549784">當機報告已送出。</translation>
 <translation id="926455622548529175">切換並刪除</translation>
 <translation id="927648083916327561"><ph name="USER_NAME" />，<ph name="EMAIL" />，<ph name="MANAGED_STATUS" />。<ph name="AI_TIER" />。</translation>

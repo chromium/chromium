@@ -106,6 +106,7 @@
 <translation id="1975069140856174874">Data viitoare când deschizi Chrome pe <ph name="DEVICE_TYPE" />, vei vedea o solicitare de a beneficia de cele mai bune funcții de siguranță de la Google.</translation>
 <translation id="1975400514743766362">Profită de siguranța oferită de Google din mers, cu aplicația Chrome pe <ph name="DEVICE_TYPE" /></translation>
 <translation id="1979600810166324878">Protejează-te mai bine în mișcare cu Navigarea sigură îmbunătățită în Chrome pentru iOS</translation>
+<translation id="1991042352722939351">Pentru a folosi metodele de plată salvate pe toate dispozitivele, scanează codul QR folosind camera telefonului ca să te conectezi la Chrome.</translation>
 <translation id="2001586581944147178">Împiedică persoanele care au acces la traficul tău de internet să vadă ce site-uri accesezi. Chrome folosește o conexiune securizată pentru a căuta adresa IP a unui site în DNS (Sistemul denumirilor de domenii).</translation>
 <translation id="2018879682492276940">Nu s-a instalat. Încearcă din nou.</translation>
 <translation id="2024959665595762054">Pentru a folosi și a salva datele Chrome în Contul Google, confirmă-ți identitatea</translation>
@@ -216,7 +217,6 @@ Dacă această pagină nu funcționează conform așteptărilor, încearcă să 
 <translation id="3019382870990049182">Relansează pentru a actualiza &amp;sistemul de operare Chrome Flex</translation>
 <translation id="3037190258341683404">Poți să fixezi Căutarea Google în Chrome pentru a pune întrebări în timp ce navighezi</translation>
 <translation id="3037517125981011456">Afișează solicitări pentru conectarea la Chrome</translation>
-<translation id="3037838751736561277">Google Chrome este în modul fundal.</translation>
 <translation id="3038232873781883849">Se așteaptă instalarea…</translation>
 <translation id="304285957253771186">Avertisment: Google Chrome nu poate împiedica extensiile să înregistreze istoricul de navigare. Pentru a dezactiva această extensie în modul izolat, debifează această opțiune.</translation>
 <translation id="3045032126857188731">Limba traducerii: <ph name="LANGUAGE" /></translation>
@@ -597,6 +597,7 @@ Dacă această pagină nu funcționează conform așteptărilor, încearcă să 
 <translation id="6718739135284199302">Crește eficiența în Chrome</translation>
 <translation id="6734827584173583205">Nu ai accesat recent site-ul. Chrome a eliminat <ph name="PERMISSION_1" />, <ph name="PERMISSION_2" /> și încă <ph name="COUNT" />.</translation>
 <translation id="6737759643107005803">Revino la serviciul Gemini care nu este gestionat de <ph name="DOMAIN" /></translation>
+<translation id="6741601331774111122">Pentru a folosi adresele salvate pe toate dispozitivele, scanează codul QR folosind camera telefonului ca să te conectezi la Chrome.</translation>
 <translation id="674891594898436429">Închide căutarea activă în această filă</translation>
 <translation id="6750954913813541382">Pentru a corecta erorile de scriere, Chrome trimite la Google textul pe care îl introduci în browser</translation>
 <translation id="6760235774835597023">Accelerează site-urile cu motorul V8 din Chrome, dar reduce ușor rezistența Chrome la atacuri. Setarea este activată.</translation>

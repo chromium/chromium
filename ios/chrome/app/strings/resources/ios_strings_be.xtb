@@ -71,6 +71,7 @@
 <translation id="1191987227666124897">Запыт на адмову</translation>
 <translation id="1196534270480620381">Падсумуй змесціва гэтай старонкі</translation>
 <translation id="1199631150313925648">Увесці ўручную</translation>
+<translation id="1199677389457917587">Gemini: задача выканана</translation>
 <translation id="1199963004393929848">Зялёная тэма</translation>
 <translation id="1201402288615127009">Далей</translation>
 <translation id="1204075260022434100">{count,plural, =1{Закладка захавана ў папцы "{title}" ва ўліковым запісе {email}}one{{count} закладка захавана ў папцы "{title}" ва ўліковым запісе {email}}few{{count} закладкі захаваны ў папцы "{title}" ва ўліковым запісе {email}}many{{count} закладак захавана ў папцы "{title}" ва ўліковым запісе {email}}other{{count} закладкі захавана ў папцы "{title}" ва ўліковым запісе {email}}}</translation>
@@ -1751,6 +1752,7 @@
 <translation id="6418346271604475326">PDF рыхтуецца</translation>
 <translation id="6420292512900923139">Не ўдалося імпартаваць даныя</translation>
 <translation id="6421038304268477484">Перакладзены тэкст</translation>
+<translation id="6423067242406265958">Gemini: выконваецца задача</translation>
 <translation id="6429213933892582367">Адкрыйце раздзел Password Options ("Налады пароляў").</translation>
 <translation id="6435236283694032571">Дадаць у Спіс на прагляд</translation>
 <translation id="6435307030888827407">Не ўваходзіць</translation>
@@ -1792,6 +1794,7 @@
 <translation id="6527303717912515753">Абагуліць</translation>
 <translation id="6529706885792457023">Вы ўпарадкавалі больш за 15 укладак</translation>
 <translation id="6532106788206463496">Захаваць змены</translation>
+<translation id="653537759570214460">Па назве (А-Я)</translation>
 <translation id="6536759809440150308">Адкрыць групу "<ph name="GROUP_TITLE" />", групу з колькасцю ўкладак: <ph name="NUMBER_OF_TABS" />, <ph name="CREATION_TEXT" /></translation>
 <translation id="6537746030088321027">example.com</translation>
 <translation id="6538776393003671043">Chrome прапануе захаваць гэтыя звесткі ў Google Кашальку пры наступным выкарыстанні</translation>
@@ -2572,6 +2575,7 @@
 <translation id="8888595487174963247">Выдаліць напамін</translation>
 <translation id="8890516388109605451">Крыніцы</translation>
 <translation id="8893208530912252670">Відэа</translation>
+<translation id="8895196096783790958">Gemini: патрабуецца ўвод</translation>
 <translation id="890009681345348416">Аўтаматычна запоўнена больш за 40 пароляў</translation>
 <translation id="8900845556227858314">Праграма "Браўзер"</translation>
 <translation id="8903042868629070803">Калі вам ужо споўнілася 18 гадоў, Google таксама выкарыстоўвае вашу гісторыю для <ph name="BEGIN_LINK" />навучання мадэлей генератыўнага штучнага інтэлекту<ph name="END_LINK" />. Вы можаце ў любы час <ph name="BEGIN_LINK" />выключыць гэту функцыю<ph name="END_LINK" /> для будучых чатаў.</translation>
@@ -2673,6 +2677,7 @@
 <translation id="9218430445555521422">Выкарыстоўваць стандартна</translation>
 <translation id="9219103736887031265">Відарысы</translation>
 <translation id="9219154867334666734">Пошук укладак…</translation>
+<translation id="9220705856574453961">Па назве (Я-А)</translation>
 <translation id="9223358826628549784">Справаздача аб збоях адпраўлена.</translation>
 <translation id="926455622548529175">Змяніць і выдаліць</translation>
 <translation id="927648083916327561"><ph name="USER_NAME" />: <ph name="EMAIL" />. <ph name="MANAGED_STATUS" />. <ph name="AI_TIER" />.</translation>

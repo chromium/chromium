@@ -71,6 +71,7 @@
 <translation id="1191987227666124897">Ez erabiltzeko eskaera</translation>
 <translation id="1196534270480620381">Eman orri honi buruzko laburpen motz bat</translation>
 <translation id="1199631150313925648">Idatz ezazu eskuz</translation>
+<translation id="1199677389457917587">Gemini, zeregina amaitu da</translation>
 <translation id="1199963004393929848">Gai berdea</translation>
 <translation id="1201402288615127009">Hurrengoa</translation>
 <translation id="1204075260022434100">{count,plural, =1{Laster-marka gorde da zure kontuko ({email}) "{title}" karpetan}other{{count} laster-marka gorde dira zure kontuko ({email}) "{title}" karpetan}}</translation>
@@ -1751,6 +1752,7 @@
 <translation id="6418346271604475326">Prestatzen</translation>
 <translation id="6420292512900923139">Arazoak ditugu datuak inportatzeko</translation>
 <translation id="6421038304268477484">Itzulpena</translation>
+<translation id="6423067242406265958">Gemini, zeregina abian da</translation>
 <translation id="6429213933892582367">Ireki Password Options (pasahitzen aukerak).</translation>
 <translation id="6435236283694032571">Gehitu irakurketa-zerrendan</translation>
 <translation id="6435307030888827407">Ez hasi saioa</translation>
@@ -2572,6 +2574,7 @@ Nahi duzunean has zaitezke berriro.</translation>
 <translation id="8888595487174963247">Kendu gogorarazpena</translation>
 <translation id="8890516388109605451">Iturburuak</translation>
 <translation id="8893208530912252670">Bideoak</translation>
+<translation id="8895196096783790958">Gemini, informazioa eman behar duzu</translation>
 <translation id="890009681345348416">40 pasahitz baino gehiago bete dira automatikoki</translation>
 <translation id="8900845556227858314">Arakatzaile-aplikazioa</translation>
 <translation id="8903042868629070803">18 urte edo gehiago badituzu, Google-k <ph name="BEGIN_LINK" />AA generatiboko ereduak trebatzeko<ph name="END_LINK" /> ere erabiltzen du zure historia. Nahi duzunean <ph name="BEGIN_LINK" />desaktiba dezakezu aukera hori<ph name="END_LINK" /> etorkizuneko elkarrizketetarako.</translation>

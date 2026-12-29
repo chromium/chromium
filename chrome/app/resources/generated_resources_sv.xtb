@@ -551,7 +551,6 @@ Du kan kontrollera dina lösenord när du vill i <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="1589055389569595240">Visa stavning och grammatik</translation>
 <translation id="1590478605309955960">Dina flikgrupper sparas och uppdateras automatiskt på alla enheter där du är inloggad.</translation>
 <translation id="159359590073980872">Cacheminne för bilder</translation>
-<translation id="1593926297800505364">Spara betalningsmetod</translation>
 <translation id="1594703455918849716">Öppna sidan Kontroll</translation>
 <translation id="1596286373007273895">Tillgänglig</translation>
 <translation id="1596780725094407793">– inklusive underdomäner</translation>
@@ -1124,6 +1123,7 @@ Du kan kontrollera dina lösenord när du vill i <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="2204387456724731099">Det gick inte att översätta urvalet</translation>
 <translation id="2204613850236199029">Informationen har tagits bort</translation>
 <translation id="2207116775853792104">Behåll det här tillägget</translation>
+<translation id="2207866393056347613">Ger permanent åtkomst till din data på alla webbplatser</translation>
 <translation id="2208283860517704341">Dela <ph name="CREDENTIAL_TYPE" /></translation>
 <translation id="2209841631181508629"><ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" /> delar <ph name="FIELDS_STRING" /> med den här webbplatsen om du fortsätter. Läs webbplatsens <ph name="BEGIN_LINK" />användarvillkor<ph name="END_LINK" />.</translation>
 <translation id="2211043920024403606">Profilinformation</translation>
@@ -2602,6 +2602,7 @@ Du kan kontrollera dina lösenord när du vill i <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="3765055238058255342">den här korttypen</translation>
 <translation id="3765841986579723851">Redigerades i dag</translation>
 <translation id="3767835232661747729">För närvarande kan du bara dela lösenord med familjemedlemmar. <ph name="BEGIN_LINK" />Bjud in familjemedlemmar<ph name="END_LINK" /> att gå med i gruppen så att du får ut mer av dina produkter och prenumerationer på Google.</translation>
+<translation id="3769470010314114481">Ger tillfällig åtkomst till din data på webbplatsen</translation>
 <translation id="377050016711188788">Glass</translation>
 <translation id="3771290962915251154">Inställningen är inaktiverad eftersom föräldrakontroller används</translation>
 <translation id="3771294271822695279">Videofiler</translation>
@@ -3760,7 +3761,6 @@ Du kan kontrollera dina lösenord när du vill i <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="5024511550058813796">Historiken visas på alla synkroniserade enheter, så att du kan fortsätta där du slutade</translation>
 <translation id="5024992827689317672">Data har raderats</translation>
 <translation id="5026572062076949786">inställningar, anpassning, språk, integritet, standardinställningar, avancerat</translation>
-<translation id="5026874946691314267">Visa inte detta igen</translation>
 <translation id="5027550639139316293">E-postcertifikat</translation>
 <translation id="5027821222544962995">Omvandlar tal till text, till exempel textning</translation>
 <translation id="502811790397568978">Lås upp <ph name="TOKEN_NAME" /> om du vill importera klientcertifikat från <ph name="HOST_NAME" />.</translation>
@@ -4078,6 +4078,7 @@ Du kan kontrollera dina lösenord när du vill i <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="5392192690789334093">Får skicka aviseringar</translation>
 <translation id="5393330235977997602">Pinkodsalternativ</translation>
 <translation id="5395353843367783642">Sparar i kontot …</translation>
+<translation id="5397410123303080884">Endast när du klickar på tillägget</translation>
 <translation id="5397656531674854099">Använd flikgrupper på telefonen</translation>
 <translation id="5397794290049113714">Du</translation>
 <translation id="5397922003973770546"><ph name="MODEL_NAME" /> · cirka <ph name="SIZE" /></translation>
@@ -4420,7 +4421,6 @@ Du kan kontrollera dina lösenord när du vill i <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="5793317771769868848">Den här betalningsmetoden raderas från enheten</translation>
 <translation id="5793420564274426163">Bekräftelse av parkoppling</translation>
 <translation id="5794414402486823030">Öppna alltid med systemets visningsprogram</translation>
-<translation id="5794786537412027208">Stäng alla Chrome-appar</translation>
 <translation id="5796485699458186843">Ny inkognitoflik</translation>
 <translation id="5796656350463724">Flikdesign</translation>
 <translation id="5796956053441619942">Webbadressen från fjärrenheten stöds inte</translation>
@@ -6076,7 +6076,6 @@ Det finns # utsatta lösenord till. Du rekommenderas av Google Lösenordshanteri
 <translation id="7583948862126372804">Antal</translation>
 <translation id="7585106857920830898">Kontrollerar utifrån organisationens säkerhetspolicy …</translation>
 <translation id="7585490016012953607">Återställningslösenord sparas tillfälligt i upp till tre månader</translation>
-<translation id="7586498138629385861">Chrome fortsätter köras när Chrome-appar är öppna.</translation>
 <translation id="7587297195142686341">Gemini kan logga in åt dig</translation>
 <translation id="7589448773774086276">Ny delad vy med aktuell flik</translation>
 <translation id="7590653189062281777">Om du vill använda Gemini i Chrome igen klickar du här eller trycker på <ph name="HOTKEY" /></translation>

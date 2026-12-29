@@ -110,6 +110,7 @@ Sumir eiginleikar kunna að vera óaðgengilegir og breytingar á kjörstillingu
 <translation id="1975069140856174874">Næst þegar þú opnar Chrome í <ph name="DEVICE_TYPE" /> muntu sjá ábendingu um að fá bestu öryggiseiginleika Google.</translation>
 <translation id="1975400514743766362">Nýttu þér öryggi Google á ferðinni með Chrome-forritinu í <ph name="DEVICE_TYPE" /></translation>
 <translation id="1979600810166324878">Vertu öruggari á ferðinni með Enn öruggari vefskoðun í Chrome fyrir iOS</translation>
+<translation id="1991042352722939351">Skannaðu QR-kóðann með myndavél símans til að skrá þig inn í Chrome til að nota vistaða greiðslumáta í öllum tækjunum þínum.</translation>
 <translation id="2001586581944147178">Gerðu fólki með aðgang að netumferðinni þinni erfiðara fyrir að sjá hvaða vefsvæði þú skoðar. Chrome notar örugga tengingu til að finna IP-tölu vefsvæðis í DNS (nafnakerfi léna).</translation>
 <translation id="2018879682492276940">Uppsetning mistókst. Reyndu aftur.</translation>
 <translation id="2024959665595762054">Staðfestu að þetta sért þú til að nota og vista Chrome-gögn á Google-reikningnum þínum</translation>
@@ -220,7 +221,6 @@ Ef þessi síða virkar ekki sem skyldi skaltu prófa að leyfa fínstillingu.</
 <translation id="3019382870990049182">Endurræsa til að uppfæra &amp;ChromeOS Flex</translation>
 <translation id="3037190258341683404">Þú getur fest Google-leit í Chrome til að spyrja spurninga á meðan þú vafrar</translation>
 <translation id="3037517125981011456">Sýnir innskráningartilkynningar í Chrome</translation>
-<translation id="3037838751736561277">Google Chrome er í bakgrunnsstillingu.</translation>
 <translation id="3038232873781883849">Bíður eftir uppsetningu...</translation>
 <translation id="304285957253771186">Viðvörun: Google Chrome getur ekki komið í veg fyrir að viðbætur skrái vafraferilinn þinn. Afturkallaðu þennan valkost til að gera þessa viðbót óvirka í einangraðri stillingu.</translation>
 <translation id="3045032126857188731">Þýtt tungumál: <ph name="LANGUAGE" /></translation>
@@ -605,6 +605,7 @@ Google Chrome getur ekki endurheimt stillingarnar þínar.</translation>
 <translation id="6718739135284199302">Láttu Chrome vinna hraðar</translation>
 <translation id="6734827584173583205">Þú hefur ekki skoðað vefsvæðið nýlega. Chrome fjarlægði <ph name="PERMISSION_1" />, <ph name="PERMISSION_2" /> og <ph name="COUNT" /> til viðbótar.</translation>
 <translation id="6737759643107005803">Skipta aftur yfir í Gemini sem er ekki stýrt af <ph name="DOMAIN" /></translation>
+<translation id="6741601331774111122">Skannaðu QR-kóðann með myndavél símans til að skrá þig inn í Chrome til að nota vistuð vistföng í öllum tækjunum þínum.</translation>
 <translation id="674891594898436429">Hunsa virka leit í þessum flipa</translation>
 <translation id="6750954913813541382">Til að lagfæra stafsetningarvillur sendir Chrome textann sem þú skrifar í vafranum til Google</translation>
 <translation id="6760235774835597023">Styttir hleðslutíma vefsvæða með V8-vél Chrome en gerir Chrome örlítið berskjaldaðri gagnvart árásum. Kveikt er á þessari stillingu.</translation>

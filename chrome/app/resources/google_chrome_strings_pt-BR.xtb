@@ -106,6 +106,7 @@
 <translation id="1975069140856174874">Você verá um aviso para ativar os melhores recursos de segurança do Google na próxima vez que abrir o Chrome no seu <ph name="DEVICE_TYPE" />.</translation>
 <translation id="1975400514743766362">Leve a segurança do Google com você usando o Chrome no seu <ph name="DEVICE_TYPE" /></translation>
 <translation id="1979600810166324878">Tenha mais segurança em qualquer lugar com a Navegação Segura com Maior Proteção no Chrome para iOS</translation>
+<translation id="1991042352722939351">Para usar suas formas de pagamento salvas em vários dispositivos, leia o QR code com a câmera do celular para fazer login no Chrome.</translation>
 <translation id="2001586581944147178">Dificulte para as pessoas com acesso ao seu tráfego da Internet saber quais sites você visita. O Chrome usa uma conexão segura para procurar o endereço IP de um site no DNS (Sistema de Nomes de Domínio).</translation>
 <translation id="2018879682492276940">Falha na instalação. Tente novamente.</translation>
 <translation id="2024959665595762054">Confirme sua identidade para usar e salvar dados do Chrome na sua Conta do Google</translation>
@@ -216,7 +217,6 @@ Se esta página não funcionar como o esperado, ative a otimização.</translati
 <translation id="3019382870990049182">Reiniciar para atualizar o &amp;ChromeOS Flex</translation>
 <translation id="3037190258341683404">Você pode fixar a Pesquisa Google no Chrome para fazer perguntas enquanto navega</translation>
 <translation id="3037517125981011456">Mostra solicitações para fazer login no Chrome</translation>
-<translation id="3037838751736561277">O Google Chrome está em modo de segundo plano.</translation>
 <translation id="3038232873781883849">Aguardando instalação...</translation>
 <translation id="304285957253771186">Aviso: o Google Chrome não pode impedir que as extensões registrem seu histórico de navegação. Para desativar a extensão no modo Isolado, desmarque esta opção.</translation>
 <translation id="3045032126857188731">Idioma traduzido: <ph name="LANGUAGE" /></translation>
@@ -597,6 +597,7 @@ Se esta página não funcionar como o esperado, ative a otimização.</translati
 <translation id="6718739135284199302">Deixe o Chrome mais rápido</translation>
 <translation id="6734827584173583205">Você não visitou os sites recentemente. O Chrome removeu <ph name="PERMISSION_1" />, <ph name="PERMISSION_2" /> e mais <ph name="COUNT" />.</translation>
 <translation id="6737759643107005803">Voltar para o Gemini não gerenciado por <ph name="DOMAIN" /></translation>
+<translation id="6741601331774111122">Para usar seus endereços salvos em vários dispositivos, leia o QR code com a câmera do celular para fazer login no Chrome.</translation>
 <translation id="674891594898436429">Dispensar a busca de atividade nesta guia</translation>
 <translation id="6750954913813541382">Para corrigir erros de ortografia, o Chrome envia o texto digitado no navegador para o Google</translation>
 <translation id="6760235774835597023">Deixa os sites mais rápidos com o mecanismo V8 do Chrome, mas o navegador fica um pouco menos resistente a ataques. Esta configuração está ativada.</translation>

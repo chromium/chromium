@@ -106,6 +106,7 @@
 <translation id="1975069140856174874">Da próxima vez que abrir o Chrome no seu <ph name="DEVICE_TYPE" />, é apresentada uma indicação para aceder às melhores funcionalidades de segurança da Google.</translation>
 <translation id="1975400514743766362">Beneficie da segurança da Google em qualquer lugar com a app Chrome no <ph name="DEVICE_TYPE" /></translation>
 <translation id="1979600810166324878">Mantenha-se em segurança quando estiver em viagem com a Navegação segura melhorada no Chrome para iOS</translation>
+<translation id="1991042352722939351">Para usar os métodos de pagamento guardados em vários dispositivos, leia o código QR com a câmara do telemóvel para iniciar sessão no Chrome.</translation>
 <translation id="2001586581944147178">Torne mais difícil a visualização dos sites que visita por parte das pessoas com acesso ao seu tráfego da Internet. O Chrome usa uma ligação segura para procurar o endereço IP de um site no DNS (Sistema de Nomes de Domínio).</translation>
 <translation id="2018879682492276940">Falha ao instalar. Tente novamente.</translation>
 <translation id="2024959665595762054">Para usar e guardar dados do Chrome na sua Conta Google, valide a sua identidade</translation>
@@ -192,7 +193,7 @@ Se esta página não estiver a funcionar conforme esperado, experimente permitir
 <translation id="2799223571221894425">Reiniciar</translation>
 <translation id="2818684386420968393">Desativar a execução do Chrome em segundo plano para apps</translation>
 <translation id="2825024317344269723">Site perigoso. O Chrome removeu as autorizações de notificações.</translation>
-<translation id="2841525013647267359">Traduzir do</translation>
+<translation id="2841525013647267359">Traduzir de</translation>
 <translation id="2846251086934905009">Erro de instalação: o instalador não foi concluído. A instalação foi interrompida.</translation>
 <translation id="2853415089995957805">O Chrome pré-carrega páginas que provavelmente vai visitar para que sejam carregadas mais rapidamente quando as visita.</translation>
 <translation id="2857540653560290388">A iniciar o Chrome…</translation>
@@ -216,7 +217,6 @@ Se esta página não estiver a funcionar conforme esperado, experimente permitir
 <translation id="3019382870990049182">Reiniciar para atualizar o &amp;ChromeOS Flex</translation>
 <translation id="3037190258341683404">Pode fixar a Pesquisa Google no Chrome para fazer perguntas enquanto navega</translation>
 <translation id="3037517125981011456">Mostra pedidos para iniciar sessão no Chrome</translation>
-<translation id="3037838751736561277">O Google Chrome está no modo em segundo plano.</translation>
 <translation id="3038232873781883849">A aguardar a instalação…</translation>
 <translation id="304285957253771186">Aviso: o Google Chrome não pode impedir que as extensões gravem o seu histórico de navegação. Para desativar esta extensão no Modo isolado, desmarque esta opção.</translation>
 <translation id="3045032126857188731">Idioma traduzido: <ph name="LANGUAGE" /></translation>
@@ -597,6 +597,7 @@ Se esta página não estiver a funcionar conforme esperado, experimente permitir
 <translation id="6718739135284199302">Torne o Chrome mais rápido</translation>
 <translation id="6734827584173583205">Não visitou o site recentemente. O Chrome removeu <ph name="PERMISSION_1" />, <ph name="PERMISSION_2" /> e mais <ph name="COUNT" />.</translation>
 <translation id="6737759643107005803">Volte ao Gemini não gerido por <ph name="DOMAIN" /></translation>
+<translation id="6741601331774111122">Para usar as moradas guardadas em vários dispositivos, leia o código QR com a câmara do telemóvel para iniciar sessão no Chrome.</translation>
 <translation id="674891594898436429">Ignorar pesquisa ativa neste separador</translation>
 <translation id="6750954913813541382">Para corrigir erros ortográficos, o Chrome envia o texto que escrever no navegador para a Google.</translation>
 <translation id="6760235774835597023">Acelera os sites com o motor V8 do Chrome, mas torna o Chrome ligeiramente menos resistente a ataques. Esta definição está ativada.</translation>

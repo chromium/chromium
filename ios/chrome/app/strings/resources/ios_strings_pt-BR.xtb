@@ -71,6 +71,7 @@
 <translation id="1191987227666124897">Solicitação de recusa</translation>
 <translation id="1196534270480620381">Faça um pequeno resumo desta página</translation>
 <translation id="1199631150313925648">Informar manualmente</translation>
+<translation id="1199677389457917587">Gemini, tarefa concluída</translation>
 <translation id="1199963004393929848">Tema verde</translation>
 <translation id="1201402288615127009">Avançar</translation>
 <translation id="1204075260022434100">{count,plural, =1{Favorito salvo em "{title}" na conta {email}}one{{count} favorito salvo em "{title}" na conta {email}}other{{count} favoritos salvos em "{title}" na conta {email}}}</translation>
@@ -1751,6 +1752,7 @@ A "Transição" também deve ser ativada na seção "Geral" das configurações.
 <translation id="6418346271604475326">Preparando PDF</translation>
 <translation id="6420292512900923139">Erro ao importar seus dados</translation>
 <translation id="6421038304268477484">Texto traduzido</translation>
+<translation id="6423067242406265958">Gemini, tarefa em execução</translation>
 <translation id="6429213933892582367">Abra "Opções de senha"</translation>
 <translation id="6435236283694032571">Adicionar à Lista de leitura</translation>
 <translation id="6435307030888827407">Continuar sem fazer login</translation>
@@ -2572,6 +2574,7 @@ Você pode reiniciar a qualquer momento.</translation>
 <translation id="8888595487174963247">Remover lembrete</translation>
 <translation id="8890516388109605451">Fontes</translation>
 <translation id="8893208530912252670">Vídeos</translation>
+<translation id="8895196096783790958">Gemini, ação necessária</translation>
 <translation id="890009681345348416">Mais de 40 senhas preenchidas automaticamente</translation>
 <translation id="8900845556227858314">App de navegador</translation>
 <translation id="8903042868629070803">Se você é maior de 18 anos, o Google também usa seu histórico para <ph name="BEGIN_LINK" />treinar modelos de IA generativa<ph name="END_LINK" />. Você pode <ph name="BEGIN_LINK" />desativar essa opção<ph name="END_LINK" /> para futuras conversas quando quiser.</translation>

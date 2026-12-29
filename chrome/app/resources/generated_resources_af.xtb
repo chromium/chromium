@@ -551,7 +551,6 @@ Gaan jou wagwoorde enige tyd na in <ph name="GOOGLE_PASSWORD_MANAGER" />.</trans
 <translation id="1589055389569595240">Wys spelling en grammatika</translation>
 <translation id="1590478605309955960">Jou oortjiegroepe stoor en dateer outomaties op al jou aangemelde toestelle op.</translation>
 <translation id="159359590073980872">Prentkas</translation>
-<translation id="1593926297800505364">Stoor betaalmetode</translation>
 <translation id="1594703455918849716">Gaan na Kontrolebladsy</translation>
 <translation id="1596286373007273895">Beskikbaar</translation>
 <translation id="1596780725094407793">– sluit subdomeine in</translation>
@@ -1124,6 +1123,7 @@ Gaan jou wagwoorde enige tyd na in <ph name="GOOGLE_PASSWORD_MANAGER" />.</trans
 <translation id="2204387456724731099">Hierdie keuse kon nie vertaal word nie</translation>
 <translation id="2204613850236199029">Inligting is verwyder</translation>
 <translation id="2207116775853792104">Hou hierdie uitbreiding</translation>
+<translation id="2207866393056347613">Gee permanente toegang tot jou data op alle werwe</translation>
 <translation id="2208283860517704341">Deel <ph name="CREDENTIAL_TYPE" /></translation>
 <translation id="2209841631181508629">Om voort te gaan, sal <ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" /> jou <ph name="FIELDS_STRING" /> met hierdie werf deel. Sien hierdie werf se <ph name="BEGIN_LINK" />diensbepalings<ph name="END_LINK" />.</translation>
 <translation id="2211043920024403606">Profielinligting</translation>
@@ -2602,6 +2602,7 @@ Gaan jou wagwoorde enige tyd na in <ph name="GOOGLE_PASSWORD_MANAGER" />.</trans
 <translation id="3765055238058255342">hierdie tipe kaart</translation>
 <translation id="3765841986579723851">Vandag gewysig</translation>
 <translation id="3767835232661747729">Vir eers kan jy wagwoorde slegs met gesinslede deel. <ph name="BEGIN_LINK" />Nooi gesinslede<ph name="END_LINK" /> om by jou groep aan te sluit, en kry meer uit jou produkte en intekeninge regoor Google.</translation>
+<translation id="3769470010314114481">Gee tydelike toegang tot jou data op die werf</translation>
 <translation id="377050016711188788">Roomys</translation>
 <translation id="3771290962915251154">Hierdie instelling is gedeaktiveer omdat ouerkontroles aan is</translation>
 <translation id="3771294271822695279">Videolêers</translation>
@@ -3760,7 +3761,6 @@ Gaan jou wagwoorde enige tyd na in <ph name="GOOGLE_PASSWORD_MANAGER" />.</trans
 <translation id="5024511550058813796">Jy sal jou geskiedenis op al jou gesinkroniseerde toestelle hê sodat jy kan voortgaan met dit waarmee jy besig was</translation>
 <translation id="5024992827689317672">Data is uitgevee</translation>
 <translation id="5026572062076949786">controls, customization, language, privacy, defaults, advanced (kontroles, pasmaking, taal, privaatheid, verstekke, gevorderd)</translation>
-<translation id="5026874946691314267">Moet dit nie weer wys nie</translation>
 <translation id="5027550639139316293">E-possertifikaat</translation>
 <translation id="5027821222544962995">Skakel spraak om in teks, soos onderskrifte</translation>
 <translation id="502811790397568978">Ontsluit <ph name="TOKEN_NAME" /> om kliëntsertifikaat van <ph name="HOST_NAME" /> af in te voer.</translation>
@@ -4078,6 +4078,7 @@ Gaan jou wagwoorde enige tyd na in <ph name="GOOGLE_PASSWORD_MANAGER" />.</trans
 <translation id="5392192690789334093">Mag kennisgewings stuur</translation>
 <translation id="5393330235977997602">PIN-opsies</translation>
 <translation id="5395353843367783642">Stoor tans in jou rekening …</translation>
+<translation id="5397410123303080884">Slegs wanneer jy die uitbreiding klik</translation>
 <translation id="5397656531674854099">Gebruik jou oortjiegroepe op jou foon</translation>
 <translation id="5397794290049113714">Jy</translation>
 <translation id="5397922003973770546"><ph name="MODEL_NAME" /> · ongeveer <ph name="SIZE" /></translation>
@@ -4421,7 +4422,6 @@ Maak seker jy wys nie enige sensitiewe inligting nie.</translation>
 <translation id="5793317771769868848">Hierdie betaalmetode sal van hierdie toestel af uitgevee word</translation>
 <translation id="5793420564274426163">Saambindingbevestiging</translation>
 <translation id="5794414402486823030">Altyd oop met die stelselkyker</translation>
-<translation id="5794786537412027208">Beëindig alle Chrome-programme</translation>
 <translation id="5796485699458186843">Nuwe Incognito-oortjie</translation>
 <translation id="5796656350463724">Oortjiestilering</translation>
 <translation id="5796956053441619942">Die URL van die afstandtoestel word nie gesteun nie</translation>
@@ -6076,7 +6076,6 @@ Jy het nog # gekompromitteerde wagwoorde. Google Wagwoordbestuurder beveel aan d
 <translation id="7583948862126372804">Telling</translation>
 <translation id="7585106857920830898">Kontroleer tans met jou organisasie se sekuriteitbeleid …</translation>
 <translation id="7585490016012953607">Terugstellingwagwoord – tydelik gestoor vir tot 3 maande</translation>
-<translation id="7586498138629385861">Chrome sal aanhou werk terwyl Chrome-programme oop is.</translation>
 <translation id="7587297195142686341">Gemini kan vir jou aanmeld</translation>
 <translation id="7589448773774086276">Nuwe verdeelde aansig met huidige oortjie</translation>
 <translation id="7590653189062281777">Klik hier of druk <ph name="HOTKEY" /> om Gemini in Chrome weer te gebruik</translation>

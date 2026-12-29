@@ -550,7 +550,6 @@ Comprova les contrasenyes sempre que vulguis al <ph name="GOOGLE_PASSWORD_MANAGE
 <translation id="1589055389569595240">Mostra l'ortografia i la gramàtica</translation>
 <translation id="1590478605309955960">Els grups de pestanyes es desen i s'actualitzen automàticament en tots els dispositius en què tens la sessió iniciada.</translation>
 <translation id="159359590073980872">Memòria cau d'imatges</translation>
-<translation id="1593926297800505364">Desa la forma de pagament</translation>
 <translation id="1594703455918849716">Ves a la pàgina Comprova</translation>
 <translation id="1596286373007273895">Disponible</translation>
 <translation id="1596780725094407793">(inclou els subdominis)</translation>
@@ -1112,6 +1111,7 @@ Comprova les contrasenyes sempre que vulguis al <ph name="GOOGLE_PASSWORD_MANAGE
 <translation id="2204387456724731099">Aquesta selecció no s'ha pogut traduir</translation>
 <translation id="2204613850236199029">S'ha suprimit la informació</translation>
 <translation id="2207116775853792104">Conserva aquesta extensió</translation>
+<translation id="2207866393056347613">Concedeix accés permanent a les teves dades en tots els llocs web</translation>
 <translation id="2208283860517704341">Comparteix <ph name="CREDENTIAL_TYPE" /></translation>
 <translation id="2209841631181508629">Per continuar, <ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" /> compartirà la teva informació (<ph name="FIELDS_STRING" />) amb aquest lloc web. Consulta les <ph name="BEGIN_LINK" />condicions del servei<ph name="END_LINK" /> d'aquest lloc web.</translation>
 <translation id="2211043920024403606">Informació del perfil</translation>
@@ -1852,6 +1852,7 @@ Comprova les contrasenyes sempre que vulguis al <ph name="GOOGLE_PASSWORD_MANAGE
 <translation id="3022978424994383087">No t'he entès.</translation>
 <translation id="3023204744987201088">Informació de &amp;contacte</translation>
 <translation id="3025905136198521738">Organitza la vista dividida: vista esquerra activa</translation>
+<translation id="3026804959530722774">Anteriorment</translation>
 <translation id="3028445648481691885">S'ha cancel·lat la baixada</translation>
 <translation id="3030772324014024606">Editar</translation>
 <translation id="3030795534674718505">Amb permís per utilitzar la informació que han desat sobre tu</translation>
@@ -2582,6 +2583,7 @@ Comprova les contrasenyes sempre que vulguis al <ph name="GOOGLE_PASSWORD_MANAGE
 <translation id="3765055238058255342">Aquest tipus de targeta</translation>
 <translation id="3765841986579723851">Editat avui</translation>
 <translation id="3767835232661747729">De moment, només pots compartir les contrasenyes amb membres de la família. <ph name="BEGIN_LINK" />Convida membres de la família<ph name="END_LINK" /> a unir-se al teu grup i treu més profit dels teus productes i subscripcions de Google.</translation>
+<translation id="3769470010314114481">Concedeix accés temporal a les teves dades del lloc web</translation>
 <translation id="377050016711188788">Gelat</translation>
 <translation id="3771290962915251154">Aquesta opció de configuració està desactivada perquè els controls parentals estan activats</translation>
 <translation id="3771294271822695279">Fitxers de vídeo</translation>
@@ -3738,7 +3740,6 @@ Comprova les contrasenyes sempre que vulguis al <ph name="GOOGLE_PASSWORD_MANAGE
 <translation id="5024511550058813796">Tindràs l'historial en tots els dispositius sincronitzats perquè puguis continuar el que estaves fent</translation>
 <translation id="5024992827689317672">Les dades s'han suprimit</translation>
 <translation id="5026572062076949786">controls, personalització, idioma, privadesa, valors predeterminats, avançat</translation>
-<translation id="5026874946691314267">No tornis a mostrar aquest missatge</translation>
 <translation id="5027550639139316293">Certificat de correu electrònic</translation>
 <translation id="5027821222544962995">Converteix la parla en text, com ara subtítols</translation>
 <translation id="502811790397568978">Desbloqueja <ph name="TOKEN_NAME" /> per importar el certificat de client de <ph name="HOST_NAME" />.</translation>
@@ -4056,6 +4057,7 @@ Comprova les contrasenyes sempre que vulguis al <ph name="GOOGLE_PASSWORD_MANAGE
 <translation id="5392192690789334093">Amb permís per enviar notificacions</translation>
 <translation id="5393330235977997602">Opcions de PIN</translation>
 <translation id="5395353843367783642">S'està desant al teu compte...</translation>
+<translation id="5397410123303080884">Només quan facis clic a l'extensió</translation>
 <translation id="5397656531674854099">Utilitza els grups de pestanyes al telèfon</translation>
 <translation id="5397794290049113714">Usuari</translation>
 <translation id="5397922003973770546"><ph name="MODEL_NAME" /> · aproximadament <ph name="SIZE" /></translation>
@@ -4396,7 +4398,6 @@ Assegureu-vos que no es pugui accedir a informació sensible.</translation>
 <translation id="5793317771769868848">Aquesta forma de pagament se suprimirà del dispositiu</translation>
 <translation id="5793420564274426163">Confirmació de la vinculació</translation>
 <translation id="5794414402486823030">Obre sempre amb el visualitzador del sistema</translation>
-<translation id="5794786537412027208">Surt de totes les aplicacions de Chrome</translation>
 <translation id="5796485699458186843">Pestanya &amp;d'incògnit nova</translation>
 <translation id="5796656350463724">Estil de les pestanyes</translation>
 <translation id="5796956053441619942">L'URL del dispositiu remot no s'admet</translation>
@@ -6051,7 +6052,6 @@ Tens # contrasenyes més en perill. El gestor de contrasenyes de Google recomana
 <translation id="7583948862126372804">Recompte</translation>
 <translation id="7585106857920830898">S'està comprovant si es compleixen les polítiques de seguretat de la teva organització...</translation>
 <translation id="7585490016012953607">Contrasenya de recuperació: es desa temporalment fins un màxim de 3 mesos</translation>
-<translation id="7586498138629385861">Chrome continuarà funcionant mentre hi hagi aplicacions de Chrome obertes.</translation>
 <translation id="7587297195142686341">Gemini pot iniciar la sessió per tu</translation>
 <translation id="7589448773774086276">Nova vista dividida amb la pestanya actual</translation>
 <translation id="7590653189062281777">Per tornar a utilitzar Gemini a Chrome, fes clic aquí o prem <ph name="HOTKEY" /></translation>

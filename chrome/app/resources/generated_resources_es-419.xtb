@@ -550,7 +550,6 @@ Puedes revisar las contraseñas en cualquier momento, en <ph name="GOOGLE_PASSWO
 <translation id="1589055389569595240">Mostrar ortografía y gramática</translation>
 <translation id="1590478605309955960">Los grupos de pestañas se guardan y actualizan automáticamente en todos los dispositivos en los que accediste a tu cuenta.</translation>
 <translation id="159359590073980872">Caché de imagen</translation>
-<translation id="1593926297800505364">Guardar la forma de pago</translation>
 <translation id="1594703455918849716">Ir a la página de verificación</translation>
 <translation id="1596286373007273895">Disponible</translation>
 <translation id="1596780725094407793">- incluye subdominios</translation>
@@ -1114,6 +1113,7 @@ Puedes revisar las contraseñas en cualquier momento, en <ph name="GOOGLE_PASSWO
 <translation id="2204387456724731099">No se pudo traducir esta selección.</translation>
 <translation id="2204613850236199029">Se quitó la información</translation>
 <translation id="2207116775853792104">Conservar esta extensión</translation>
+<translation id="2207866393056347613">Otorga acceso permanente a tus datos en todos los sitios</translation>
 <translation id="2208283860517704341">Compartir <ph name="CREDENTIAL_TYPE" /></translation>
 <translation id="2209841631181508629">Para continuar, <ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" /> compartirá tu <ph name="FIELDS_STRING" /> con este sitio. Consulta las <ph name="BEGIN_LINK" />condiciones del servicio<ph name="END_LINK" /> del sitio.</translation>
 <translation id="2211043920024403606">Información del perfil</translation>
@@ -2589,6 +2589,7 @@ Puedes revisar las contraseñas en cualquier momento, en <ph name="GOOGLE_PASSWO
 <translation id="3765055238058255342">este tipo de tarjeta</translation>
 <translation id="3765841986579723851">Se editó hoy</translation>
 <translation id="3767835232661747729">Por el momento, solo puedes compartir contraseñas con miembros de la familia. <ph name="BEGIN_LINK" />Invita a miembros de la familia<ph name="END_LINK" /> a unirse a tu grupo y aprovecha al máximo tus productos y suscripciones en Google.</translation>
+<translation id="3769470010314114481">Otorga acceso temporal a tus datos en el sitio</translation>
 <translation id="377050016711188788">Helado</translation>
 <translation id="3771290962915251154">Se inhabilitó esta configuración porque los controles parentales están activados</translation>
 <translation id="3771294271822695279">Archivos de video</translation>
@@ -3747,7 +3748,6 @@ Puedes revisar las contraseñas en cualquier momento, en <ph name="GOOGLE_PASSWO
 <translation id="5024511550058813796">Verás tu historial en todos los dispositivos sincronizados para que puedas retomar la navegación</translation>
 <translation id="5024992827689317672">Se borraron los datos</translation>
 <translation id="5026572062076949786">controles, personalización, idioma, privacidad, valores predeterminados, avanzado, configuración, página, Chrome</translation>
-<translation id="5026874946691314267">No volver a mostrar</translation>
 <translation id="5027550639139316293">Enviar certificado por correo electrónico</translation>
 <translation id="5027821222544962995">Convierte la voz en texto, como subtítulos</translation>
 <translation id="502811790397568978">Desbloquea <ph name="TOKEN_NAME" /> para importar el certificado de cliente desde <ph name="HOST_NAME" />.</translation>
@@ -4065,6 +4065,7 @@ Puedes revisar las contraseñas en cualquier momento, en <ph name="GOOGLE_PASSWO
 <translation id="5392192690789334093">Pueden enviar notificaciones</translation>
 <translation id="5393330235977997602">Opciones de PIN</translation>
 <translation id="5395353843367783642">Guardando en tu cuenta…</translation>
+<translation id="5397410123303080884">Solo cuando haces clic en la extensión</translation>
 <translation id="5397656531674854099">Usa tus grupos de pestañas en el teléfono</translation>
 <translation id="5397794290049113714">Tú</translation>
 <translation id="5397922003973770546"><ph name="MODEL_NAME" /> · aproximadamente <ph name="SIZE" /></translation>
@@ -4407,7 +4408,6 @@ Puedes revisar las contraseñas en cualquier momento, en <ph name="GOOGLE_PASSWO
 <translation id="5793317771769868848">Se borrará esta forma de pago de este dispositivo.</translation>
 <translation id="5793420564274426163">Confirmación de vinculación</translation>
 <translation id="5794414402486823030">Abrir siempre con el visualizador del sistema</translation>
-<translation id="5794786537412027208">Salir de todas las aplicaciones de Chrome</translation>
 <translation id="5796485699458186843">Nueva pestaña de incógnito</translation>
 <translation id="5796656350463724">Estilo de pestañas</translation>
 <translation id="5796956053441619942">La URL del dispositivo remoto no es compatible</translation>
@@ -6063,7 +6063,6 @@ Tienes # contraseñas hackeadas más. El Administrador de contraseñas de Go
 <translation id="7583948862126372804">Recuento</translation>
 <translation id="7585106857920830898">Revisando la descarga con las políticas de seguridad de tu organización…</translation>
 <translation id="7585490016012953607">Contraseña de recuperación: Se guarda temporalmente por hasta 3 meses.</translation>
-<translation id="7586498138629385861">Chrome se seguirá ejecutando mientras haya aplicaciones de Chrome abiertas.</translation>
 <translation id="7587297195142686341">Gemini puede acceder por ti</translation>
 <translation id="7589448773774086276">Nueva vista dividida con la pestaña actual</translation>
 <translation id="7590653189062281777">Para volver a usar Gemini en Chrome, haz clic aquí o presiona <ph name="HOTKEY" /></translation>

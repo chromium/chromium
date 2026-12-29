@@ -106,6 +106,7 @@
 <translation id="1975069140856174874">Gdy następnym razem otworzysz Chrome na urządzeniu <ph name="DEVICE_TYPE" />, zobaczysz propozycję włączenia najlepszych funkcji bezpieczeństwa Google.</translation>
 <translation id="1975400514743766362">Zabierz ze sobą funkcje bezpieczeństwa Google dzięki aplikacji Chrome na urządzeniu <ph name="DEVICE_TYPE" /></translation>
 <translation id="1979600810166324878">Zwiększ swoje bezpieczeństwo w dowolnym miejscu dzięki Ulepszonemu bezpiecznemu przeglądaniu w Chrome na iOS</translation>
+<translation id="1991042352722939351">Aby korzystać z zapisanych form płatności na różnych urządzeniach, zeskanuj kod QR aparatem w telefonie i zaloguj się w Chrome.</translation>
 <translation id="2001586581944147178">Utrudnij osobom mającym dostęp do Twojego ruchu internetowego sprawdzanie, jakie strony odwiedzasz. Do wyszukiwania adresu IP witryny w systemie nazw domenowych (DNS) Chrome używa bezpiecznego połączenia.</translation>
 <translation id="2018879682492276940">Nie udało się zainstalować. Spróbuj ponownie.</translation>
 <translation id="2024959665595762054">Potwierdź swoją tożsamość, aby móc zapisywać dane z Chrome na koncie Google i ich używać</translation>
@@ -216,7 +217,6 @@ Jeśli ta strona nie działa zgodnie z oczekiwaniami, spróbuj zezwolić na opt
 <translation id="3019382870990049182">Uruchom ponownie, aby zaktualizować &amp;ChromeOS Flex</translation>
 <translation id="3037190258341683404">Możesz przypiąć wyszukiwarkę Google w Chrome, aby zadawać pytania podczas przeglądania</translation>
 <translation id="3037517125981011456">Pokazuje prośby o zalogowanie się w Chrome</translation>
-<translation id="3037838751736561277">Google Chrome jest w trybie działania w tle</translation>
 <translation id="3038232873781883849">Czekam na instalację…</translation>
 <translation id="304285957253771186">Ostrzeżenie: Google Chrome nie może uniemożliwić rozszerzeniom zapisywania historii przeglądania. Aby wyłączyć to rozszerzenie w trybie izolowanym, odznacz tę opcję.</translation>
 <translation id="3045032126857188731">Język tłumaczenia: <ph name="LANGUAGE" /></translation>
@@ -596,6 +596,7 @@ Jeśli ta strona nie działa zgodnie z oczekiwaniami, spróbuj zezwolić na opt
 <translation id="6718739135284199302">Przyspiesz działanie Chrome</translation>
 <translation id="6734827584173583205">Od jakiegoś czasu nie odwiedzasz tej witryny. Przeglądarka Chrome usunęła te uprawnienia: <ph name="PERMISSION_1" />, <ph name="PERMISSION_2" /> i jeszcze <ph name="COUNT" />.</translation>
 <translation id="6737759643107005803">Przełącz się z powrotem na Gemini, który nie jest zarządzany przez: <ph name="DOMAIN" /></translation>
+<translation id="6741601331774111122">Aby korzystać z zapisanych adresów na różnych urządzeniach, zeskanuj kod QR aparatem w telefonie i zaloguj się w Chrome.</translation>
 <translation id="674891594898436429">Odrzuć aktywne wyszukiwanie na tej karcie</translation>
 <translation id="6750954913813541382">Aby poprawić błędy pisowni, Chrome wysyła do Google to, co wpisujesz w przeglądarce</translation>
 <translation id="6760235774835597023">Witryny będą działać szybciej dzięki mechanizmowi V8 w przeglądarce Chrome, ale będzie ona trochę mniej odporna na ataki. To ustawienie jest włączone.</translation>

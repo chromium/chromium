@@ -9684,6 +9684,9 @@ Wenn sie auf „read-only“ festgelegt oder nicht konfiguriert ist, bleiben lok
 Wenn sie auf „delete“ festgelegt ist, werden vorhandene lokale Dateien gelöscht.</translation>
 <translation id="6969949359984470271">Kiosk-Web-App ist nicht offlinefähig</translation>
 <translation id="6972540544240464302">Konfiguration für Aufgabenplaner auswählen</translation>
+<translation id="6973944533741658436">Wenn die Richtlinie konfiguriert ist, werden die Typen von Konten festgelegt, die von der Android-Authentifizierungs-App angegeben werden, die die Authentifizierung durch <ph name="HTTP_NEGOTIATE" /> unterstützt, z. B. die Kerberos-Authentifizierung. Diese Informationen sollten vom Anbieter der Authentifizierungs-App bereitgestellt werden. Weitere Informationen finden Sie in den Chromium-Projekten (https://www.chromium.org/developers/design-documents/http-authentication/writing-a-spnego-authenticator-for-chrome-on-android/ ).
+
+      Wenn die Richtlinie nicht konfiguriert ist, wird die Authentifizierung durch <ph name="HTTP_NEGOTIATE" /> bei Android deaktiviert.</translation>
 <translation id="6975533677426693807">PDF-Dateien immer mit dem internen PDF-Viewer öffnen</translation>
 <translation id="6986172482189158664">Einstellungen für die Lebensdauer von Browserdaten</translation>
 <translation id="6988791975283483023">WLAN deaktivieren</translation>

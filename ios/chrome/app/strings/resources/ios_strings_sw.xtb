@@ -71,6 +71,7 @@
 <translation id="1191987227666124897">Ombi la kujiondoa</translation>
 <translation id="1196534270480620381">Nipe muhtasari mfupi wa ukurasa huu</translation>
 <translation id="1199631150313925648">Tafuta mwenyewe</translation>
+<translation id="1199677389457917587">Gemini, jukumu limekamilika</translation>
 <translation id="1199963004393929848">Mandhari ya kijani</translation>
 <translation id="1201402288615127009">Endelea</translation>
 <translation id="1204075260022434100">{count,plural, =1{Alamisho imehifadhiwa kwenye "{title}" katika akaunti yako, {email}}other{Alamisho {count} zimehifadhiwa kwenye "{title}" katika akaunti yako, {email}}}</translation>
@@ -1751,6 +1752,7 @@ Lazima Handoff iwashwe pia katika sehemu ya Jumla ya Mipangilio, na lazima vifaa
 <translation id="6418346271604475326">Inaandaa PDF</translation>
 <translation id="6420292512900923139">Hitilafu imetokea wakati wa kupakia data yako</translation>
 <translation id="6421038304268477484">Maandishi yaliyotafsiriwa</translation>
+<translation id="6423067242406265958">Gemini, jukumu linatekelezwa</translation>
 <translation id="6429213933892582367">Fungua Chaguo za Nenosiri</translation>
 <translation id="6435236283694032571">Ongeza kwenye Orodha ya Kusoma</translation>
 <translation id="6435307030888827407">Usiingie katika akaunti</translation>
@@ -1792,6 +1794,7 @@ Lazima Handoff iwashwe pia katika sehemu ya Jumla ya Mipangilio, na lazima vifaa
 <translation id="6527303717912515753">Shiriki</translation>
 <translation id="6529706885792457023">Umepanga zaidi ya vichupo 15</translation>
 <translation id="6532106788206463496">Hifadhi mabadiliko</translation>
+<translation id="653537759570214460">Jina (A - Z)</translation>
 <translation id="6536759809440150308">Fungua <ph name="GROUP_TITLE" />, kikundi cha <ph name="NUMBER_OF_TABS" />, <ph name="CREATION_TEXT" /></translation>
 <translation id="6537746030088321027">example.com</translation>
 <translation id="6538776393003671043">Chrome itakuomba uhifadhi kwenye Pochi ya Google wakati mwingine utakapoitumia</translation>
@@ -2572,6 +2575,7 @@ Unaweza kuanzisha upya wakati wowote.</translation>
 <translation id="8888595487174963247">Ondoa Kikumbusho</translation>
 <translation id="8890516388109605451">Vyanzo</translation>
 <translation id="8893208530912252670">Video</translation>
+<translation id="8895196096783790958">Gemini, unahitaji kuchukua hatua</translation>
 <translation id="890009681345348416">Zaidi ya manenosiri 40 yamejazwa kiotomatiki</translation>
 <translation id="8900845556227858314">Programu ya Kivinjari</translation>
 <translation id="8903042868629070803">Ikiwa una umri wa miaka 18 au zaidi, Google pia hutumia historia yako <ph name="BEGIN_LINK" />kufunza mifumo ya AI zalishi<ph name="END_LINK" />. Unaweza <ph name="BEGIN_LINK" />kuzima mipangilio hii<ph name="END_LINK" /> katika magumzo ya siku zijazo wakati wowote.</translation>
@@ -2673,6 +2677,7 @@ Unaweza kuanzisha upya wakati wowote.</translation>
 <translation id="9218430445555521422">Weka iwe chaguomsingi</translation>
 <translation id="9219103736887031265">Picha</translation>
 <translation id="9219154867334666734">Tafuta Vichupo…</translation>
+<translation id="9220705856574453961">Jina (Z - A)</translation>
 <translation id="9223358826628549784">Ripoti ya kuacha kufanya kazi imetumwa.</translation>
 <translation id="926455622548529175">Badilisha na Ufute</translation>
 <translation id="927648083916327561"><ph name="USER_NAME" />, <ph name="EMAIL" />. <ph name="MANAGED_STATUS" />. <ph name="AI_TIER" />.</translation>

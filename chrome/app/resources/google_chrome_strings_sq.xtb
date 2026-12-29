@@ -110,6 +110,7 @@ Disa funksione mund të mos ofrohen dhe ndryshimet në preferenca nuk do të ruh
 <translation id="1975069140856174874">Herën tjetër që do të hapësh Chrome në <ph name="DEVICE_TYPE" />, do të shikosh një kërkesë për të marrë veçoritë më të mira të sigurisë të Google.</translation>
 <translation id="1975400514743766362">Merr sigurinë e Google kur je në lëvizje me aplikacionin e Chrome në <ph name="DEVICE_TYPE" /></translation>
 <translation id="1979600810166324878">Qëndro më i sigurt në lëvizje me "Shfletimin e sigurt të përmirësuar" në Chrome për iOS</translation>
+<translation id="1991042352722939351">Për të përdorur mënyrat e ruajtura të pagesës nëpër pajisje, skano kodin QR me kamerën e telefonit për t'u identifikuar në Chrome.</translation>
 <translation id="2001586581944147178">Bëj që personat që kanë qasje në trafikun tënd të internetit ta kenë më të vështirë të shikojnë sajtet që viziton ti. Chrome përdor një lidhje të sigurt për të kërkuar për adresën IP të një sajt në sistemin e emrave të domeneve (DNS).</translation>
 <translation id="2018879682492276940">Instalimi nuk u krye. Provo përsëri.</translation>
 <translation id="2024959665595762054">Për të përdorur dhe për të ruajtur të dhënat e Chrome në "Llogarinë tënde të Google", verifiko që je ti</translation>
@@ -220,7 +221,6 @@ Nëse kjo faqe nuk funksionon siç pritet, provo të lejosh optimizimin.</transl
 <translation id="3019382870990049182">Nis sërish për të përditësuar Chrome OS Flex</translation>
 <translation id="3037190258341683404">Mund ta gozhdosh "Kërko në Google" në Chrome për të bërë pyetje ndërkohë që shfleton</translation>
 <translation id="3037517125981011456">Shfaq kërkesa për t'u identifikuar në Chrome</translation>
-<translation id="3037838751736561277">Google Chrome është në modalitetin e sfondit.</translation>
 <translation id="3038232873781883849">Në pritje të instalimit...</translation>
 <translation id="304285957253771186">Paralajmërim: Google Chrome nuk mund të parandalojë regjistrimin e historikut tënd të shfletimit nga shtesat. Për ta çaktivizuar këtë shtesë në "Modalitetin e izoluar", anulo zgjedhjen e këtij opsioni.</translation>
 <translation id="3045032126857188731">Gjuha e përkthyer: <ph name="LANGUAGE" /></translation>
@@ -604,6 +604,7 @@ Google Chrome nuk është në gjendje të rikuperojë cilësimet e tua.</transla
 <translation id="6718739135284199302">Bëje Chrome më të shpejtë</translation>
 <translation id="6734827584173583205">Nuk ke vizituar së fundi. Chrome ka hequr lejen "<ph name="PERMISSION_1" />", "<ph name="PERMISSION_2" />" dhe <ph name="COUNT" /> më shumë.</translation>
 <translation id="6737759643107005803">Kalo përsëri te Gemini që nuk menaxhohet nga <ph name="DOMAIN" /></translation>
+<translation id="6741601331774111122">Për të përdorur adresat e ruajtura nëpër pajisje, skano kodin QR me kamerën e telefonit për t'u identifikuar në Chrome.</translation>
 <translation id="674891594898436429">Hiq kërkimin aktiv në këtë skedë</translation>
 <translation id="6750954913813541382">Për të rregulluar gabimet drejtshkrimore, Chrome e dërgon tekstin që shkruan në shfletues te Google</translation>
 <translation id="6760235774835597023">Shpejton sajtet me motorin V8 të Chrome, por e bën Chrome disi më pak rezistent ndaj sulmeve. Ky cilësim është aktiv.</translation>

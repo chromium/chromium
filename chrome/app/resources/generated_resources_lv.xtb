@@ -74,6 +74,7 @@
 <translation id="1070357312245925724">Navigācijas saīsne</translation>
 <translation id="1070705170564860382">Pēc <ph name="COUNTDOWN_SECONDS" /> sekundēm notiks atvēršana citā pārlūkprogrammā</translation>
 <translation id="1071661533099313342">Atsevišķi skati</translation>
+<translation id="1075535527496902840">Vēl nav nesen skatītu ciļņu</translation>
 <translation id="1076176485976385390">Pārvietošanās lapās, izmantojot teksta kursoru</translation>
 <translation id="1076730357641144594">Varat skatīt un pārvaldīt savas pakalpojumā <ph name="GOOGLE_PASSWORD_MANAGER" /> saglabātās piekļuves atslēgas.</translation>
 <translation id="1076818208934827215">Microsoft Internet Explorer</translation>
@@ -467,6 +468,7 @@ Jebkurā laikā varat pārbaudīt paroles pakalpojumā <ph name="GOOGLE_PASSWORD
 <translation id="1500297251995790841">Nezināma ierīce [<ph name="VENDOR_ID" />:<ph name="PRODUCT_ID" />]</translation>
 <translation id="1500801317528437432">Uzzināt vairāk par neatbalstītām Chrome lietotnēm</translation>
 <translation id="1501480321619201731">Dzēst grupu</translation>
+<translation id="1501778651322630490">Šeit tiek rādītas cilnes, kuras nesen skatījāt savās ierīcēs.</translation>
 <translation id="150411034776756821">Noņemt vietni <ph name="SITE" /></translation>
 <translation id="1504253885059472207">Piespraust dalīto skatu</translation>
 <translation id="1505494256539862015">eksportēt paroles</translation>
@@ -548,7 +550,6 @@ Jebkurā laikā varat pārbaudīt paroles pakalpojumā <ph name="GOOGLE_PASSWORD
 <translation id="1589055389569595240">Rādīt pareizrakstības un gramatikas ieteikumus</translation>
 <translation id="1590478605309955960">Ciļņu grupas tiek automātiski saglabātas un atjauninātas visās ierīcēs, kurās esat pierakstījies.</translation>
 <translation id="159359590073980872">Attēlu kešatmiņa</translation>
-<translation id="1593926297800505364">Saglabāt maksājuma veidu</translation>
 <translation id="1594703455918849716">Pāriet uz pārbaudes lapu</translation>
 <translation id="1596286373007273895">Pieejams</translation>
 <translation id="1596780725094407793">— ietver apakšdomēnus</translation>
@@ -596,9 +597,11 @@ Jebkurā laikā varat pārbaudīt paroles pakalpojumā <ph name="GOOGLE_PASSWORD
 <translation id="1641113438599504367">Droša pārlūkošana</translation>
 <translation id="1641884605525735390">{NUM_PASSWORDS,plural, =1{Viena cita parole netika importēta, jo tā ir nepareizi formatēta}zero{{NUM_PASSWORDS} citas paroles netika importētas, jo tās ir nepareizi formatētas}one{{NUM_PASSWORDS} cita parole netika importēta, jo tās ir nepareizi formatētas}other{{NUM_PASSWORDS} citas paroles netika importētas, jo tās ir nepareizi formatētas}}</translation>
 <translation id="1642299742557467312">Šis fails var kaitēt jūsu ierīcei</translation>
+<translation id="1643866364773969235">Lasīšanas režīms: <ph name="PAGE_TITLE" /></translation>
 <translation id="1644574205037202324">Vēsture</translation>
 <translation id="1644852018355792105">Ievadiet ierīces <ph name="DEVICE" /> Bluetooth piekļuves atslēgu</translation>
 <translation id="1645004815457365098">Nezināms avots</translation>
+<translation id="164527716186311604">{COUNT,plural, =1{1 cilne}zero{# ciļņu}one{# cilne}other{# cilnes}}</translation>
 <translation id="1647408325348388858">Vai atvērt un rediģēt failu <ph name="FILE_NAME" /> šajā tīmekļa lietotnē?</translation>
 <translation id="1648401604841225489">Atbloķēt piekļuves atslēgas</translation>
 <translation id="1650723160137517362">Atvērt saiti apakšdaļas skatā</translation>
@@ -897,6 +900,7 @@ Jebkurā laikā varat pārbaudīt paroles pakalpojumā <ph name="GOOGLE_PASSWORD
 <translation id="1956167375087861299">Nav atļauts izmantot identifikatorus, lai atskaņotu aizsargātu saturu</translation>
 <translation id="1956390763342388273">Šādi tiks augšupielādēti visi faili no mapes <ph name="FOLDER_PATH" />. Dariet to tikai tad, ja vietne ir uzticama.</translation>
 <translation id="1956890443345590119">{NUM_EXTENSIONS,plural, =1{Pārskatīts 1 paplašinājums}zero{Pārskatīti {NUM_EXTENSIONS} paplašinājumi}one{Pārskatīts {NUM_EXTENSIONS} paplašinājums}other{Pārskatīti {NUM_EXTENSIONS} paplašinājumi}}</translation>
+<translation id="1957456240506625455">Šodien, pirms kāda laika</translation>
 <translation id="1960211333621141174">Klints</translation>
 <translation id="1962356719152496092">Šeit varat pielāgot īsinājumtaustiņu.</translation>
 <translation id="1963976881984600709">Standarta aizsardzība</translation>
@@ -1109,6 +1113,7 @@ Jebkurā laikā varat pārbaudīt paroles pakalpojumā <ph name="GOOGLE_PASSWORD
 <translation id="2204387456724731099">Šo atlasīto tekstu nevarēja pārtulkot</translation>
 <translation id="2204613850236199029">Informācija ir noņemta</translation>
 <translation id="2207116775853792104">Paturēt šo paplašinājumu</translation>
+<translation id="2207866393056347613">Tiek piešķirta pastāvīga piekļuve jūsu datiem visās vietnēs.</translation>
 <translation id="2208283860517704341">Kopīgot datus (<ph name="CREDENTIAL_TYPE" />)</translation>
 <translation id="2209841631181508629">Lai turpinātu, <ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" /> kopīgos ar šo vietni šādus jūsu datus: <ph name="FIELDS_STRING" />. Skatiet šīs vietnes <ph name="BEGIN_LINK" />pakalpojumu sniegšanas noteikumus<ph name="END_LINK" />.</translation>
 <translation id="2211043920024403606">Profila informācija</translation>
@@ -1172,6 +1177,7 @@ Jebkurā laikā varat pārbaudīt paroles pakalpojumā <ph name="GOOGLE_PASSWORD
 <translation id="2270627217422354837">apmainīties datiem ar jebkuru ierīci šādos domēnos: <ph name="DOMAINS" /></translation>
 <translation id="2270668657177045040">Vietne un tās apakšdomēni var skatīt, kādas saistītas tīmekļa lietojumprogrammas ir instalētas jūsu ierīcē.</translation>
 <translation id="2271452184061378400">Jūsu ciļņu grupas ir saglabātas šeit</translation>
+<translation id="2271712064833831341">Lasīšanas režīms: <ph name="PAGE_TITLE" /></translation>
 <translation id="2271986192355138465">Uzziniet, kā instalēt tīmekļa lietotnes</translation>
 <translation id="2275352532065325930">Pozīcija meklēšanā cilnēs</translation>
 <translation id="2276192166848926921">Vai mainīt kontu?</translation>
@@ -1522,6 +1528,7 @@ Jebkurā laikā varat pārbaudīt paroles pakalpojumā <ph name="GOOGLE_PASSWORD
 <translation id="2667144577800272420">Citas lietotnes ir iestatītas to pašu saišu atvēršanai, ko var atvērt, izmantojot lietotni <ph name="APP_NAME" />. Atbalstītās saites vairs nevarēs atvērt, izmantojot lietotnes <ph name="APP_NAME_2" /> un <ph name="APP_NAME_3" />.</translation>
 <translation id="2667463864537187133">Pareizrakstības pārbaudes pārvaldība</translation>
 <translation id="2668604389652548400">Noņemiet paplašinājumu vai aizstājiet to ar līdzīgiem paplašinājumiem no <ph name="BEGIN_LINK" />Chrome Web Store<ph name="END_LINK" />.</translation>
+<translation id="2668694686149473064">Izmantojiet adreses arī tālrunī</translation>
 <translation id="2669250147452250961">Ieslēdziet šo iestatījumu, lai iegūtu pārlūkošanas vēsturi un cilnes no citām ierīcēm.</translation>
 <translation id="2669454659051515572">Lejupielādētie faili ir redzami visiem šīs ierīces lietotājiem.</translation>
 <translation id="2670102641511624474">Lietotne <ph name="APP_NAME" /> koplieto Chrome cilni.</translation>
@@ -1545,6 +1552,7 @@ Jebkurā laikā varat pārbaudīt paroles pakalpojumā <ph name="GOOGLE_PASSWORD
 <translation id="2694330288297637442">Notiek uzdevuma izpilde. Jautāt Gemini</translation>
 <translation id="2695943520968279338">Atrast paplašinājumus</translation>
 <translation id="2696675923413008404">Saturs no šīs vietnes, tostarp tās vietrādis URL, tiek nosūtīts uzņēmumam Google, un to var skatīt pārskatītāji, lai uzlabotu šo funkciju.</translation>
+<translation id="2698054069012763064">Vēl <ph name="COUNT" /></translation>
 <translation id="269941332914175387">Atkārtoti palaidiet pārlūku, lai ielādētu profila datus un tie tiktu šifrēti.</translation>
 <translation id="2699911226086014512">PIN darbība neizdevās, kods: <ph name="RETRIES" />.</translation>
 <translation id="2701960282717219666">Tīkla MAC adrese</translation>
@@ -2579,6 +2587,7 @@ Jebkurā laikā varat pārbaudīt paroles pakalpojumā <ph name="GOOGLE_PASSWORD
 <translation id="3765055238058255342">šāda veida kartītes</translation>
 <translation id="3765841986579723851">Rediģēts šodien</translation>
 <translation id="3767835232661747729">Šobrīd paroles varat kopīgot tikai ar ģimenes locekļiem. <ph name="BEGIN_LINK" />Uzaiciniet ģimenes locekļus<ph name="END_LINK" /> pievienoties savai grupai un pilnvērtīgāk izmantojiet Google produktu un abonementu iespējas.</translation>
+<translation id="3769470010314114481">Tiek piešķirta īslaicīga piekļuve jūsu datiem attiecīgajā vietnē.</translation>
 <translation id="377050016711188788">Saldējums</translation>
 <translation id="3771290962915251154">Šis iestatījums ir atspējots, jo ir ieslēgta vecāku kontrole</translation>
 <translation id="3771294271822695279">Video faili</translation>
@@ -3737,7 +3746,6 @@ Vai vēlaties palaist rīku <ph name="CONTROL_PANEL_APPLET_NAME" />?</translatio
 <translation id="5024511550058813796">Jūsu vēsture būs pieejama visās sinhronizētajās ierīcēs, tāpēc varēsiet turpināt iesākto.</translation>
 <translation id="5024992827689317672">Dati ir izdzēsti</translation>
 <translation id="5026572062076949786">vadīklas, pielāgošana, valoda, konfidencialitāte, noklusējumi, papildu</translation>
-<translation id="5026874946691314267">Vairs nerādīt šo paziņojumu</translation>
 <translation id="5027550639139316293">E-pasta sertifikāts</translation>
 <translation id="5027821222544962995">Pārvērš runu tekstā, piemēram, subtitros.</translation>
 <translation id="502811790397568978">Atbloķējiet ierīci <ph name="TOKEN_NAME" />, lai importētu klienta sertifikātu no <ph name="HOST_NAME" />.</translation>
@@ -3834,6 +3842,7 @@ Vai vēlaties palaist rīku <ph name="CONTROL_PANEL_APPLET_NAME" />?</translatio
 <translation id="5133035646508467110">Ja šo ierīci izmanto arī citas personas, varat izmantot pirksta nospiedumu, lai apstiprinātu savu identitāti ikreiz, kad izmantojat saglabātu paroli.</translation>
 <translation id="5135533361271311778">Nevarēja izveidot grāmatzīmes vienumu.</translation>
 <translation id="5136529877787728692">F7</translation>
+<translation id="5137272192788357340">Pārvaldīt citu ierīču ciļņu redzamību</translation>
 <translation id="5138227688689900538">Rādīt mazāk</translation>
 <translation id="5138869617125822374">Nevar dublēt cilni logos, kuros tiek izmantoti dažādi profili vai režīmi.</translation>
 <translation id="5139823398361067371">Ievadiet drošības atslēgas PIN. Ja nezināt PIN, būs jāatiestata drošības atslēga.</translation>
@@ -4053,6 +4062,7 @@ Vai vēlaties palaist rīku <ph name="CONTROL_PANEL_APPLET_NAME" />?</translatio
 <translation id="5392192690789334093">Drīkst sūtīt paziņojumus</translation>
 <translation id="5393330235977997602">PIN opcijas</translation>
 <translation id="5395353843367783642">Notiek saglabāšana jūsu kontā…</translation>
+<translation id="5397410123303080884">Tikai tad, kad noklikšķināt uz paplašinājuma</translation>
 <translation id="5397656531674854099">Ciļņu grupu izmantošana savā tālrunī</translation>
 <translation id="5397794290049113714">Jūs</translation>
 <translation id="5397922003973770546"><ph name="MODEL_NAME" /> · aptuveni <ph name="SIZE" /></translation>
@@ -4067,6 +4077,7 @@ Vai vēlaties palaist rīku <ph name="CONTROL_PANEL_APPLET_NAME" />?</translatio
 <translation id="5408750356094797285">Tālummaiņa: <ph name="PERCENT" /></translation>
 <translation id="5409044712155737325">No jūsu Google konta</translation>
 <translation id="5410889048775606433">Fuksīnsarkana</translation>
+<translation id="5411340946407829490">Izmantojiet maksājumu veidus arī tālrunī</translation>
 <translation id="5414566801737831689">Lasīt jūsu apmeklēto vietņu ikonas</translation>
 <translation id="5414836363063783498">Notiek verifikācija...</translation>
 <translation id="5415497281076257439">Frāze</translation>
@@ -4392,7 +4403,6 @@ Vai vēlaties palaist rīku <ph name="CONTROL_PANEL_APPLET_NAME" />?</translatio
 <translation id="5793317771769868848">Šis maksājuma veids tiks dzēsts no šīs ierīces.</translation>
 <translation id="5793420564274426163">Apstiprinājums par savienošanu pārī</translation>
 <translation id="5794414402486823030">Vienmēr atvērt, izmantojot sistēmas skatītāju</translation>
-<translation id="5794786537412027208">Aizvērt visas Chrome lietotnes</translation>
 <translation id="5796485699458186843">Jauna inkognito &amp;cilne</translation>
 <translation id="5796656350463724">Ciļņu vizuālais noformējums</translation>
 <translation id="5796956053441619942">URL no attālās ierīces netiek atbalstīts.</translation>
@@ -4905,6 +4915,7 @@ Vai vēlaties palaist rīku <ph name="CONTROL_PANEL_APPLET_NAME" />?</translatio
 <translation id="637135143619858508">Augstas</translation>
 <translation id="6374077068638737855">Iceweasel</translation>
 <translation id="6374469231428023295">Mēģināt vēlreiz</translation>
+<translation id="6376209904393658617">Pierakstieties tajā pašā kontā un sinhronizējiet vēsturi un cilnes.</translation>
 <translation id="637642201764944055">Pēc 2022. gada decembra Chrome lietotņu iepriekšējās versijas netiks atvērtas Linux ierīcēs. Sazinieties ar administratoru, lai atjauninātu šo lietotni uz jaunu versiju vai noņemtu to.</translation>
 <translation id="6377268785556383139">1 rezultāts vaicājumam “<ph name="SEARCH_TEXT" />”</translation>
 <translation id="6379228010899751161">Lai vienmēr varētu izmantot kontā <ph name="ACCOUNT_EMAIL" /> saglabātās paroles, apstipriniet savu identitāti.</translation>
@@ -6050,7 +6061,6 @@ Jums ir vēl # uzlauztas paroles. Google paroļu pārvaldnieks iesaka nekavējot
 <translation id="7583948862126372804">Skaits</translation>
 <translation id="7585106857920830898">Tiek pārbaudīta atbilstība jūsu organizācijas drošības politikām…</translation>
 <translation id="7585490016012953607">Atkopšanas parole — īslaicīgi saglabāta uz trīs mēnešiem</translation>
-<translation id="7586498138629385861">Pārlūks Chrome turpinās darboties, kamēr būs atvērtas Chrome lietotnes.</translation>
 <translation id="7587297195142686341">Gemini var pierakstīties jūsu vietā</translation>
 <translation id="7589448773774086276">Jauns dalītais skats ar pašreizējo cilni</translation>
 <translation id="7590653189062281777">Lai atkal izmantotu Gemini pārlūkā Chrome, noklikšķiniet šeit vai nospiediet taustiņu kombināciju <ph name="HOTKEY" />.</translation>
@@ -6085,6 +6095,7 @@ Jums ir vēl # uzlauztas paroles. Google paroļu pārvaldnieks iesaka nekavējot
 <translation id="7625223912513642674">{NUM_AUTOFILL_ENTRIES,plural, =1{# automātiskās aizpildes ieraksts}zero{# automātiskās aizpildes ierakstu}one{# automātiskās aizpildes ieraksts}other{# automātiskās aizpildes ieraksti}}</translation>
 <translation id="7625568159987162309">Skatīt vietnēs glabātās atļaujas un datus</translation>
 <translation id="7625823789272218216">Jauna cilne pa kreisi</translation>
+<translation id="7627109282234426195">Sinhronizējiet vēsturi, lai skatītu cilnes citās ierīcēs.</translation>
 <translation id="762730429396410864">Manuāli iestatīt tīmekļa vietnēm ziņoto centrālā procesora veiktspējas līmeni</translation>
 <translation id="7627749368210392160">Vietnes var izmantot šo funkciju, lai piekļūtu citām ierīcēm jūsu lokālajā tīklā.</translation>
 <translation id="7629206210984165492">Maigs</translation>
@@ -6603,6 +6614,7 @@ Glabājiet atslēgas failu drošā vietā. Tas būs vajadzīgs, lai izveidotu ja
 <translation id="8187447507633277520">Paroļu aizpildei izmantot pirksta nospiedumu</translation>
 <translation id="8188389033983459049">Lai turpinātu, pārbaudiet ierīces iestatījumus un ieslēdziet to.</translation>
 <translation id="8188742492803591566">Lai sāktu ekrāna apraidi, ievadiet piekļuves kodu, kas norādīts Chromecast ierīcē vai televizorā.</translation>
+<translation id="8189110906053751347">Vēl <ph name="COUNT" /> plkst. <ph name="START_TIME" /></translation>
 <translation id="8189257540098107776">Nevar sasniegt Google paroļu pārvaldnieku</translation>
 <translation id="8190224145454035418">{COUNT,plural, =1{<ph name="TAB_TITLES" /> un vēl 1}zero{<ph name="TAB_TITLES" /> un vēl #}one{<ph name="TAB_TITLES" /> un vēl #}other{<ph name="TAB_TITLES" /> un vēl #}}</translation>
 <translation id="8191230140820435481">Pārvaldīt jūsu lietotnes, paplašinājumus un motīvus</translation>
@@ -6654,6 +6666,7 @@ Glabājiet atslēgas failu drošā vietā. Tas būs vajadzīgs, lai izveidotu ja
 <translation id="8236802542508794819">Šī cilne koplieto resursus ar citām cilnēm, kas var traucēt atkļūdošanu.</translation>
 <translation id="8236917170563564587">Labāk kopīgot šo cilni</translation>
 <translation id="8237647586961940482">Tumši rozā un sarkana</translation>
+<translation id="8238545236258408939">Skatīt visas cilnes</translation>
 <translation id="8239932336306009582">Nedrīkst sūtīt paziņojumus</translation>
 <translation id="8241040075392580210">Mākonis</translation>
 <translation id="8241338426526905580">Nav sertifikātu</translation>
@@ -7033,6 +7046,7 @@ Glabājiet atslēgas failu drošā vietā. Tas būs vajadzīgs, lai izveidotu ja
 <translation id="8654151524613148204">Diemžēl jūsu dators nevar apstrādāt failu, jo tas ir pārāk liels.</translation>
 <translation id="8657393004602556571">Vai vēlaties atmest atsauksmes?</translation>
 <translation id="865857184419171576">Kādā valodā tulkot subtitrus</translation>
+<translation id="8658910394911948412">Cilnes no citām ierīcēm</translation>
 <translation id="865936634714975126">Pievienojiet vietrādim URL vaicājuma parametru, lai, ielādējot lapu, atlasītu veidus. Piemērs: chrome://device-log/?types=Bluetooth,USB</translation>
 <translation id="8659989922244828718">Ieplānota atjaunināšana</translation>
 <translation id="8660288500924118793">Kalendārs tiek rādīts, lai jūs varētu ērti pāriet uz nākamo pasākumu Outlook kalendārā.
@@ -7048,6 +7062,7 @@ Glabājiet atslēgas failu drošā vietā. Tas būs vajadzīgs, lai izveidotu ja
 <translation id="8665110742939124773">Ievadījāt nepareizu piekļuves kodu. Mēģiniet vēlreiz.</translation>
 <translation id="8666321716757704924">Vietnei <ph name="WEBSITE" /> ir atkal piešķirtas atļaujas.</translation>
 <translation id="8667261224612332309">Jums ir paroles, ko var uzlabot</translation>
+<translation id="8667433043788154806">Arī plkst. <ph name="START_TIME" /></translation>
 <translation id="8667543835349994431">Atvērt &amp;ar…</translation>
 <translation id="8670537393737592796">Lai varētu ātri atgriezties šeit, instalējiet lietotni <ph name="APP_NAME" />, noklikšķinot uz instalēšanas pogas.</translation>
 <translation id="8673026256276578048">Meklēt tīmeklī...</translation>
@@ -7088,6 +7103,7 @@ Glabājiet atslēgas failu drošā vietā. Tas būs vajadzīgs, lai izveidotu ja
 <translation id="8707318721234217615">Burtu atstarpe</translation>
 <translation id="8707562594602678416">Vietas</translation>
 <translation id="8708000541097332489">Aizverot notīrīt</translation>
+<translation id="8708043578976142479"><ph name="TAB_COUNT" /> · <ph name="GROUP_COUNT" /></translation>
 <translation id="870805141700401153">Microsoft individuālā koda parakstīšana</translation>
 <translation id="8708671767545720562">&amp;Plašāka informācija</translation>
 <translation id="8709234440040320647">(izolētais režīms)</translation>

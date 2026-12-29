@@ -1794,6 +1794,7 @@ La fonction de transfert doit également être activée dans la section Généra
 <translation id="6527303717912515753">Partager</translation>
 <translation id="6529706885792457023">Vous avez organisé plus de 15 onglets</translation>
 <translation id="6532106788206463496">Enregistrer les modifications</translation>
+<translation id="653537759570214460">Nom (A à Z)</translation>
 <translation id="6536759809440150308">Ouvrir <ph name="GROUP_TITLE" />, groupe de <ph name="NUMBER_OF_TABS" />, <ph name="CREATION_TEXT" /></translation>
 <translation id="6537746030088321027">example.com</translation>
 <translation id="6538776393003671043">Chrome vous proposera de l'enregistrer dans Google Portefeuille la prochaine fois que vous l'utiliserez</translation>
@@ -2676,6 +2677,7 @@ Vous pouvez le redémarrer à tout moment.</translation>
 <translation id="9218430445555521422">Définir par défaut</translation>
 <translation id="9219103736887031265">Images</translation>
 <translation id="9219154867334666734">Rechercher des onglets…</translation>
+<translation id="9220705856574453961">Nom (Z à A)</translation>
 <translation id="9223358826628549784">Rapport de plantage envoyé.</translation>
 <translation id="926455622548529175">Changer et supprimer</translation>
 <translation id="927648083916327561"><ph name="USER_NAME" />, <ph name="EMAIL" />. <ph name="MANAGED_STATUS" />. <ph name="AI_TIER" />.</translation>

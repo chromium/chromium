@@ -71,6 +71,7 @@
 <translation id="1191987227666124897">Pedido de desativação</translation>
 <translation id="1196534270480620381">Dá-me um breve resumo desta página</translation>
 <translation id="1199631150313925648">Introduzir manualmente</translation>
+<translation id="1199677389457917587">Gemini, tarefa concluída</translation>
 <translation id="1199963004393929848">Tema verde</translation>
 <translation id="1201402288615127009">Seguinte</translation>
 <translation id="1204075260022434100">{count,plural, =1{Marcador guardado em "{title}" na sua conta, {email}}other{{count} marcadores guardados em "{title}" na sua conta, {email}}}</translation>
@@ -1751,6 +1752,7 @@ A Entrega também tem de estar ativada na secção Geral das Definições e os s
 <translation id="6418346271604475326">A preparar PDF</translation>
 <translation id="6420292512900923139">Problemas ao importar os seus dados</translation>
 <translation id="6421038304268477484">Texto traduzido</translation>
+<translation id="6423067242406265958">Gemini, tarefa em execução</translation>
 <translation id="6429213933892582367">Abra as Opções de palavras-passe</translation>
 <translation id="6435236283694032571">Adicionar à lista de leitura</translation>
 <translation id="6435307030888827407">Não iniciar sessão</translation>
@@ -1792,6 +1794,7 @@ A Entrega também tem de estar ativada na secção Geral das Definições e os s
 <translation id="6527303717912515753">Partilhar</translation>
 <translation id="6529706885792457023">Organizou mais de 15 separadores</translation>
 <translation id="6532106788206463496">Guardar alterações</translation>
+<translation id="653537759570214460">Nome (A – Z)</translation>
 <translation id="6536759809440150308">Abrir <ph name="GROUP_TITLE" />, grupo de <ph name="NUMBER_OF_TABS" />, <ph name="CREATION_TEXT" /></translation>
 <translation id="6537746030088321027">exemplo.pt</translation>
 <translation id="6538776393003671043">O Chrome vai oferecer a opção de as guardar na Carteira do Google da próxima vez que as usar</translation>
@@ -2572,6 +2575,7 @@ Pode reiniciar em qualquer altura.</translation>
 <translation id="8888595487174963247">Remover lembrete</translation>
 <translation id="8890516388109605451">Fontes</translation>
 <translation id="8893208530912252670">Vídeos</translation>
+<translation id="8895196096783790958">Gemini, entrada necessária</translation>
 <translation id="890009681345348416">Mais de 40 palavras-passe preenchidas automaticamente</translation>
 <translation id="8900845556227858314">App do navegador</translation>
 <translation id="8903042868629070803">Se tiver 18 anos ou mais, a Google também usa o seu histórico para <ph name="BEGIN_LINK" />treinar modelos de IA generativa<ph name="END_LINK" />. Pode <ph name="BEGIN_LINK" />desativar esta opção<ph name="END_LINK" /> para chats futuros em qualquer altura.</translation>
@@ -2673,6 +2677,7 @@ Pode reiniciar em qualquer altura.</translation>
 <translation id="9218430445555521422">Predefinir</translation>
 <translation id="9219103736887031265">Imagens</translation>
 <translation id="9219154867334666734">Pesquisar separadores…</translation>
+<translation id="9220705856574453961">Nome (Z – A)</translation>
 <translation id="9223358826628549784">Relatório de falha enviado.</translation>
 <translation id="926455622548529175">Mudar e eliminar</translation>
 <translation id="927648083916327561"><ph name="USER_NAME" />, <ph name="EMAIL" />. <ph name="MANAGED_STATUS" />. <ph name="AI_TIER" />.</translation>

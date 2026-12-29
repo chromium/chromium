@@ -71,6 +71,7 @@
 <translation id="1191987227666124897">Kërkesa për tërheqje</translation>
 <translation id="1196534270480620381">Më jep një përmbledhje të shkurtër të kësaj faqeje</translation>
 <translation id="1199631150313925648">Fut manualisht</translation>
+<translation id="1199677389457917587">Gemini, detyra u krye</translation>
 <translation id="1199963004393929848">Tema e gjelbër</translation>
 <translation id="1201402288615127009">Para</translation>
 <translation id="1204075260022434100">{count,plural, =1{Faqeshënuesi u ruajt te "{title}" në llogarinë tënde, {email}}other{{count} faqeshënues u ruajtën te "{title}" në llogarinë tënde, {email}}}</translation>
@@ -1751,6 +1752,7 @@ Handoff duhet gjithashtu të jetë i aktivizuar në seksionin "Të përgjithshme
 <translation id="6418346271604475326">Po përgatit PDF</translation>
 <translation id="6420292512900923139">Problem me importimin e të dhënave të tua</translation>
 <translation id="6421038304268477484">Teksti i përkthyer</translation>
+<translation id="6423067242406265958">Gemini, detyra po ekzekutohet</translation>
 <translation id="6429213933892582367">Hap "Opsionet e fjalëkalimeve"</translation>
 <translation id="6435236283694032571">Shto te lista e leximit</translation>
 <translation id="6435307030888827407">Qëndro i paidentifikuar</translation>
@@ -2572,6 +2574,7 @@ Mund ta rinisësh në çdo kohë.</translation>
 <translation id="8888595487174963247">Hiq alarmin rikujtues</translation>
 <translation id="8890516388109605451">Burimet</translation>
 <translation id="8893208530912252670">Videot</translation>
+<translation id="8895196096783790958">Gemini, nevojitet informacion</translation>
 <translation id="890009681345348416">Mbi 40 fjalëkalime të plotësuara automatikisht</translation>
 <translation id="8900845556227858314">Aplikacioni i shfletuesit</translation>
 <translation id="8903042868629070803">Nëse je 18 vjeç ose më shumë, Google e përdor gjithashtu historikun tënd <ph name="BEGIN_LINK" />për të trajnuar modelet e IA-së gjeneruese<ph name="END_LINK" />. Mund <ph name="BEGIN_LINK" />ta çaktivizosh këtë<ph name="END_LINK" /> për bisedat e ardhshme në çdo kohë.</translation>

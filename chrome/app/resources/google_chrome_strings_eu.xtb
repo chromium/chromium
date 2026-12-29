@@ -110,6 +110,7 @@ Eginbide batzuk agian dira erabilgarri egongo eta hobespenei egindako aldaketak 
 <translation id="1975069140856174874"><ph name="DEVICE_TYPE" /> gailuan Chrome irekitzen duzun hurrengo aldian, Chrome-ren segurtasun-eginbide onenak lortzeko eskatuko zaizu.</translation>
 <translation id="1975400514743766362">Eraman Google-ren segurtasuna edonora <ph name="DEVICE_TYPE" /> gailurako Chrome aplikazioarekin</translation>
 <translation id="1979600810166324878">Egon seguruago edonoiz eta edonon iOS-erako Chrome-ko arakatze seguru hobetuarekin</translation>
+<translation id="1991042352722939351">Gordetako ordainketa-metodoak gailu guztietan erabiltzeko, eskaneatu QR kodea telefonoaren kamerarekin Chrome-n saioa hasteko.</translation>
 <translation id="2001586581944147178">Zaildu zure Interneteko trafikorako sarbidea duten pertsonei bisitatzen dituzun webguneak ikustea. Chrome-k konexio seguru bat erabiltzen du DNSan (domeinu-izenen sistema) webgune baten IP helbidea bilatzean.</translation>
 <translation id="2018879682492276940">Ezin izan da instalatu. Saiatu berriro.</translation>
 <translation id="2024959665595762054">Chrome-ko datuak Google-ko kontuan gordetzeko eta erabiltzeko, egiaztatu zeu zarela</translation>
@@ -220,7 +221,6 @@ Orri honek espero bezala funtzionatzen ez badu, eman optimizatzeko baimena.</tra
 <translation id="3019382870990049182">&amp;ChromeOS Flex eguneratzeko, exekuta ezazu berriro</translation>
 <translation id="3037190258341683404">Chrome-ko Google Bilaketa aingura dezakezu, arakatu bitartean galderak egiteko</translation>
 <translation id="3037517125981011456">Chrome-n saioa hasteko onarpen-mezuak erakusten ditu</translation>
-<translation id="3037838751736561277">Google Chrome atzeko planoko moduan dago.</translation>
 <translation id="3038232873781883849">Instalatzeko zain…</translation>
 <translation id="304285957253771186">Abisua: Google Chrome-k ezin du eragotzi luzapenek arakatze-historia erregistratzea. Luzapena modu isolatuan desgaitzeko, desautatu aukera hau.</translation>
 <translation id="3045032126857188731">Xede-hizkuntza: <ph name="LANGUAGE" /></translation>
@@ -604,6 +604,7 @@ Google Chrome-k ezin ditu berreskuratu zure ezarpenak.</translation>
 <translation id="6718739135284199302">Bizkortu Chrome</translation>
 <translation id="6734827584173583205">Azkenaldian ez duzu bisitatu webgune hau. Chrome-k <ph name="PERMISSION_1" /> eta <ph name="PERMISSION_2" /> erabiltzeko baimenak eta beste <ph name="COUNT" /> baimen kendu dizkio.</translation>
 <translation id="6737759643107005803">Itzuli <ph name="DOMAIN" /> erakundeak kudeatzen ez duen Gemini-ra</translation>
+<translation id="6741601331774111122">Gordetako helbideak gailu guztietan erabiltzeko, eskaneatu QR kodea telefonoaren kamerarekin Chrome-n saioa hasteko.</translation>
 <translation id="674891594898436429">Baztertu fitxa honetako bilaketa aktiboa</translation>
 <translation id="6750954913813541382">Ortografia-akatsak konpontzeko, Chrome-k Google-ri bidaltzen dio arakatzailean idazten duzun testua</translation>
 <translation id="6760235774835597023">Webguneen abiadura handitzen du Chrome-ren V8 motorrarekin, baina erasoen aurrean Chrome apur bat ahultzen du. Aktibatuta dago ezarpena.</translation>

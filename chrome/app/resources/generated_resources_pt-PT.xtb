@@ -550,7 +550,6 @@ Verifique as suas palavras-passe em qualquer altura no <ph name="GOOGLE_PASSWORD
 <translation id="1589055389569595240">Mostrar ortografia e gramática</translation>
 <translation id="1590478605309955960">Os seus grupos de separadores são guardados e atualizados automaticamente em todos os dispositivos com sessão iniciada.</translation>
 <translation id="159359590073980872">Cache de Imagem</translation>
-<translation id="1593926297800505364">Guardar método de pagamento</translation>
 <translation id="1594703455918849716">Aceda à página Verificação</translation>
 <translation id="1596286373007273895">Disponível</translation>
 <translation id="1596780725094407793">– inclui subdomínios</translation>
@@ -602,6 +601,7 @@ Verifique as suas palavras-passe em qualquer altura no <ph name="GOOGLE_PASSWORD
 <translation id="1644574205037202324">Histórico</translation>
 <translation id="1644852018355792105">Introduza o token de acesso Bluetooth para o dispositivo <ph name="DEVICE" /></translation>
 <translation id="1645004815457365098">Fonte desconhecida</translation>
+<translation id="164527716186311604">{COUNT,plural, =1{1 separador}other{# separadores}}</translation>
 <translation id="1647408325348388858">Abrir e editar <ph name="FILE_NAME" /> nesta app Web?</translation>
 <translation id="1648401604841225489">Desbloquear chaves de acesso</translation>
 <translation id="1650723160137517362">Abrir link na vista inferior</translation>
@@ -1113,6 +1113,7 @@ Verifique as suas palavras-passe em qualquer altura no <ph name="GOOGLE_PASSWORD
 <translation id="2204387456724731099">Não foi possível traduzir esta seleção</translation>
 <translation id="2204613850236199029">Informações removidas</translation>
 <translation id="2207116775853792104">Manter esta extensão</translation>
+<translation id="2207866393056347613">Concede acesso permanente aos seus dados em todos os sites</translation>
 <translation id="2208283860517704341">Partilhar <ph name="CREDENTIAL_TYPE" /></translation>
 <translation id="2209841631181508629">Para continuar, o fornecedor <ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" /> vai partilhar o seu <ph name="FIELDS_STRING" /> com este site. Consulte os <ph name="BEGIN_LINK" />termos de utilização<ph name="END_LINK" /> deste site.</translation>
 <translation id="2211043920024403606">Informações do perfil</translation>
@@ -1527,6 +1528,7 @@ Verifique as suas palavras-passe em qualquer altura no <ph name="GOOGLE_PASSWORD
 <translation id="2667144577800272420">Outras apps estão definidas para abrir os mesmos links que a app <ph name="APP_NAME" />. Isto irá impedir que as apps <ph name="APP_NAME_2" /> e <ph name="APP_NAME_3" /> abram links suportados.</translation>
 <translation id="2667463864537187133">Gerir verificação ortográfica</translation>
 <translation id="2668604389652548400">Remova-a ou substitua-a por extensões semelhantes da <ph name="BEGIN_LINK" />Web Store do Chrome<ph name="END_LINK" /></translation>
+<translation id="2668694686149473064">Obtenha as moradas no telemóvel</translation>
 <translation id="2669250147452250961">Ative esta opção para ver o histórico de navegação e os separadores de outros dispositivos</translation>
 <translation id="2669454659051515572">Qualquer pessoa que use este dispositivo pode ver os ficheiros transferidos</translation>
 <translation id="2670102641511624474"><ph name="APP_NAME" /> está a partilhar um separador do Chrome.</translation>
@@ -2587,6 +2589,7 @@ Verifique as suas palavras-passe em qualquer altura no <ph name="GOOGLE_PASSWORD
 <translation id="3765055238058255342">este tipo de cartão</translation>
 <translation id="3765841986579723851">Editado hoje</translation>
 <translation id="3767835232661747729">Por enquanto, só pode partilhar palavras-passe com membros da família. <ph name="BEGIN_LINK" />Convide membros da família<ph name="END_LINK" /> para aderirem ao seu grupo e tirar maior partido dos seus produtos e subscrições na rede Google.</translation>
+<translation id="3769470010314114481">Concede acesso temporário aos seus dados no site</translation>
 <translation id="377050016711188788">Gelado</translation>
 <translation id="3771290962915251154">Esta definição está desativada porque o controlo parental está ativado.</translation>
 <translation id="3771294271822695279">Ficheiros de vídeo</translation>
@@ -3745,7 +3748,6 @@ Verifique as suas palavras-passe em qualquer altura no <ph name="GOOGLE_PASSWORD
 <translation id="5024511550058813796">Terá o seu histórico em todos os dispositivos sincronizados para que possa continuar o que estava a fazer</translation>
 <translation id="5024992827689317672">Dados eliminados</translation>
 <translation id="5026572062076949786">controlos, personalização, idioma, privacidade, predefinições, avançadas</translation>
-<translation id="5026874946691314267">Não voltar a mostrar</translation>
 <translation id="5027550639139316293">Certificado de email</translation>
 <translation id="5027821222544962995">Transforma voz em texto, como legendas</translation>
 <translation id="502811790397568978">Desbloqueie o <ph name="TOKEN_NAME" /> para importar o certificado de cliente de <ph name="HOST_NAME" />.</translation>
@@ -4063,6 +4065,7 @@ Verifique as suas palavras-passe em qualquer altura no <ph name="GOOGLE_PASSWORD
 <translation id="5392192690789334093">Com autorização para enviar notificações</translation>
 <translation id="5393330235977997602">Opções de PIN</translation>
 <translation id="5395353843367783642">A guardar na sua conta…</translation>
+<translation id="5397410123303080884">Apenas quando clica na extensão</translation>
 <translation id="5397656531674854099">Use os seus grupos de separadores no telemóvel</translation>
 <translation id="5397794290049113714">Eu</translation>
 <translation id="5397922003973770546"><ph name="MODEL_NAME" /> · Cerca de <ph name="SIZE" /></translation>
@@ -4077,6 +4080,7 @@ Verifique as suas palavras-passe em qualquer altura no <ph name="GOOGLE_PASSWORD
 <translation id="5408750356094797285">Zoom: <ph name="PERCENT" /></translation>
 <translation id="5409044712155737325">Da sua Conta Google</translation>
 <translation id="5410889048775606433">Fúcsia</translation>
+<translation id="5411340946407829490">Obtenha os métodos de pagamento no telemóvel</translation>
 <translation id="5414566801737831689">Ler os ícones dos Sites que visita</translation>
 <translation id="5414836363063783498">A validar…</translation>
 <translation id="5415497281076257439">Expressão</translation>
@@ -4405,7 +4409,6 @@ Certifique-se de que não revela informações confidenciais.</translation>
 <translation id="5793317771769868848">Este método de pagamento vai ser eliminado deste dispositivo</translation>
 <translation id="5793420564274426163">Confirmação de sincronização</translation>
 <translation id="5794414402486823030">Abrir sempre com o visualizador do sistema</translation>
-<translation id="5794786537412027208">Sair de todas as Apps do Chrome</translation>
 <translation id="5796485699458186843">Novo &amp;separador de navegação anónima</translation>
 <translation id="5796656350463724">Estilo do separador</translation>
 <translation id="5796956053441619942">O URL do dispositivo remoto não é compatível</translation>
@@ -6061,7 +6064,6 @@ Tem mais # palavras-passe comprometidas. O Gestor de Palavras-passe da Google re
 <translation id="7583948862126372804">Contagem</translation>
 <translation id="7585106857920830898">A verificar as políticas de segurança da sua organização…</translation>
 <translation id="7585490016012953607">Palavra-passe de recuperação – Guardada temporariamente durante um máximo de 3 meses</translation>
-<translation id="7586498138629385861">O Chrome continuará em execução enquanto as Apps Chrome estiverem abertas.</translation>
 <translation id="7587297195142686341">O Gemini pode iniciar sessão por si</translation>
 <translation id="7589448773774086276">Nova vista dividida com separador atual</translation>
 <translation id="7590653189062281777">Para voltar a usar o Gemini no Chrome, clique aqui ou prima <ph name="HOTKEY" /></translation>
@@ -7104,6 +7106,7 @@ Mantenha o seu ficheiro de chave num local seguro, pois irá precisar dele para 
 <translation id="8707318721234217615">Espaçamento entre letras</translation>
 <translation id="8707562594602678416">Locais</translation>
 <translation id="8708000541097332489">Limpar à saída</translation>
+<translation id="8708043578976142479"><ph name="TAB_COUNT" /> · <ph name="GROUP_COUNT" /></translation>
 <translation id="870805141700401153">Assinatura de código individual Microsoft</translation>
 <translation id="8708671767545720562">&amp;Mais Informações</translation>
 <translation id="8709234440040320647">(Modo isolado)</translation>

@@ -71,6 +71,7 @@
 <translation id="1191987227666124897">Atteikšanās pieprasījums</translation>
 <translation id="1196534270480620381">Sniedz īsu šīs lapas apkopojumu</translation>
 <translation id="1199631150313925648">Ievadīt manuāli</translation>
+<translation id="1199677389457917587">Gemini, uzdevums ir pabeigts</translation>
 <translation id="1199963004393929848">Zaļš motīvs</translation>
 <translation id="1201402288615127009">Tālāk</translation>
 <translation id="1204075260022434100">{count,plural, =1{Grāmatzīme ir saglabāta mapē “{title}” jūsu kontā ({email}).}zero{{count} grāmatzīmes ir saglabātas mapē “{title}” jūsu kontā ({email}).}one{{count} grāmatzīme ir saglabāta mapē “{title}” jūsu kontā ({email}).}other{{count} grāmatzīmes ir saglabātas mapē “{title}” jūsu kontā ({email}).}}</translation>
@@ -422,6 +423,7 @@
 <translation id="2230173723195178503">Tīmekļa lapa ielādēta</translation>
 <translation id="2236949375853147973">Manas darbības</translation>
 <translation id="2240256190924001613">Pieejams konfigurācijas profils</translation>
+<translation id="2241594480823786541">Gemini darbība</translation>
 <translation id="2245007488813216650">Notiek tulkošana…</translation>
 <translation id="2246445006133863463">Tādējādi varēsiet tērzēt ar Gemini, izmantojot balsi.</translation>
 <translation id="2249119578464404734">Ekrāna augšdaļā pieskarieties meklēšanas ikonai</translation>
@@ -457,6 +459,7 @@
 <translation id="2327445548174191329">No ierīces <ph name="DEVICE_NAME" /></translation>
 <translation id="2330607597130465898">Nav aizsardzības</translation>
 <translation id="233375395665273385">Dzēst un izrakstīties</translation>
+<translation id="2348296388275815554">Notiek lapas ielāde…</translation>
 <translation id="2350463587705616331">Sēpijas fona krāsa</translation>
 <translation id="2351097562818989364">Tulkošanas iestatījumi ir atiestatīti.</translation>
 <translation id="2353784052777482798">{COUNT,plural, =1{Savā Google kontā ({EMAIL}) varat saglabāt vietnes {DOMAIN_ONE} paroli.}=2{Savā Google kontā ({EMAIL}) varat saglabāt vietņu {DOMAIN_ONE} un {DOMAIN_TWO} paroles.}=3{Savā Google kontā ({EMAIL}) varat saglabāt vietņu {DOMAIN_ONE}, {DOMAIN_TWO} un vēl {OTHER_DOMAINS_COUNT} vietņu paroles.}zero{Savā Google kontā ({EMAIL}) varat saglabāt vietņu {DOMAIN_ONE}, {DOMAIN_TWO} un vēl {OTHER_DOMAINS_COUNT} vietņu paroles.}one{Savā Google kontā ({EMAIL}) varat saglabāt vietņu {DOMAIN_ONE}, {DOMAIN_TWO} un vēl {OTHER_DOMAINS_COUNT} vietnes paroles.}other{Savā Google kontā ({EMAIL}) varat saglabāt vietņu {DOMAIN_ONE}, {DOMAIN_TWO} un vēl {OTHER_DOMAINS_COUNT} vietņu paroles.}}</translation>
@@ -1749,6 +1752,7 @@ Funkcija Handoff ir jāiespējo arī iestatījumu sadaļā General (Vispārīgi)
 <translation id="6418346271604475326">PDF sagatave</translation>
 <translation id="6420292512900923139">Importējot datus, radās problēma</translation>
 <translation id="6421038304268477484">Tulkotais teksts</translation>
+<translation id="6423067242406265958">Gemini, notiek uzdevuma izpilde</translation>
 <translation id="6429213933892582367">Atveriet sadaļu Paroles iespējas.</translation>
 <translation id="6435236283694032571">Pievienot lasīšanas sarakstam</translation>
 <translation id="6435307030888827407">Nepierakstīties</translation>
@@ -1790,6 +1794,7 @@ Funkcija Handoff ir jāiespējo arī iestatījumu sadaļā General (Vispārīgi)
 <translation id="6527303717912515753">Kopīgot</translation>
 <translation id="6529706885792457023">Jūs sakārtojāt vairāk nekā 15 cilnes</translation>
 <translation id="6532106788206463496">Saglabāt izmaiņas</translation>
+<translation id="653537759570214460">Nosaukums (A–Z)</translation>
 <translation id="6536759809440150308">Atvērt grupu “<ph name="GROUP_TITLE" />” ar šādu ciļņu skaitu: <ph name="NUMBER_OF_TABS" />; <ph name="CREATION_TEXT" /></translation>
 <translation id="6537746030088321027">example.com</translation>
 <translation id="6538776393003671043">Pārlūkā Chrome tiks piedāvāts saglabāt šo informāciju lietotnē Google maks, kad nākamreiz to izmantosiet.</translation>
@@ -2570,6 +2575,7 @@ Varat jebkurā laikā atkal iespējot Level Up.</translation>
 <translation id="8888595487174963247">Noņemt atgādinājumu</translation>
 <translation id="8890516388109605451">Avoti</translation>
 <translation id="8893208530912252670">Videoklipi</translation>
+<translation id="8895196096783790958">Gemini, nepieciešama jūsu iesaiste</translation>
 <translation id="890009681345348416">Vairāk nekā 40 automātiski aizpildītu paroļu</translation>
 <translation id="8900845556227858314">Pārlūka lietotne</translation>
 <translation id="8903042868629070803">Ja esat sasniedzis 18 gadu vecumu, Google izmanto jūsu vēsturi arī tam, lai <ph name="BEGIN_LINK" />apmācītu ģeneratīvā MI modeļus<ph name="END_LINK" />. Jebkurā laikā varat <ph name="BEGIN_LINK" />izslēgt šo funkciju<ph name="END_LINK" /> turpmākajām tērzēšanas sarunām.</translation>
@@ -2671,6 +2677,7 @@ Varat jebkurā laikā atkal iespējot Level Up.</translation>
 <translation id="9218430445555521422">Iestatīt kā noklusējumu</translation>
 <translation id="9219103736887031265">Attēli</translation>
 <translation id="9219154867334666734">Meklēt cilnēs…</translation>
+<translation id="9220705856574453961">Nosaukums (Z–A)</translation>
 <translation id="9223358826628549784">Avārijas ziņojums nosūtīts.</translation>
 <translation id="926455622548529175">Pārslēgt un dzēst</translation>
 <translation id="927648083916327561"><ph name="USER_NAME" />, <ph name="EMAIL" />. <ph name="MANAGED_STATUS" />. <ph name="AI_TIER" />.</translation>

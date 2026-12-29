@@ -550,7 +550,6 @@
 <translation id="1589055389569595240">Паказваць парады па правапісе і граматыцы</translation>
 <translation id="1590478605309955960">Групы ўкладак аўтаматычна захоўваюцца і абнаўляюцца на ўсіх вашых прыладах, на якіх выкананы ўваход.</translation>
 <translation id="159359590073980872">Кэш відарысаў</translation>
-<translation id="1593926297800505364">Захаваць спосаб аплаты</translation>
 <translation id="1594703455918849716">Перайсці на старонку праверкі</translation>
 <translation id="1596286373007273895">Даступна</translation>
 <translation id="1596780725094407793">– у тым ліку субдамены</translation>
@@ -602,6 +601,7 @@
 <translation id="1644574205037202324">Гісторыя</translation>
 <translation id="1644852018355792105">Увядзіце ключ доступу да Bluetooth для прылады <ph name="DEVICE" /></translation>
 <translation id="1645004815457365098">Невядомая крыніца</translation>
+<translation id="164527716186311604">{COUNT,plural, =1{1 укладка}one{# укладка}few{# укладкі}many{# укладак}other{# укладкі}}</translation>
 <translation id="1647408325348388858">Адкрыць і змяніць у гэтай вэб-праграме файл "<ph name="FILE_NAME" />"?</translation>
 <translation id="1648401604841225489">Разблакіраваць ключы доступу</translation>
 <translation id="1650723160137517362">Адкрыць спасылку ў відзе знізу</translation>
@@ -1112,6 +1112,7 @@
 <translation id="2204387456724731099">Перакласці вылучаны тэкст не ўдалося</translation>
 <translation id="2204613850236199029">Інфармацыя выдалена</translation>
 <translation id="2207116775853792104">Пакінуць гэта пашырэнне</translation>
+<translation id="2207866393056347613">Вы даяце пастаянны доступ да сваіх даных на ўсіх сайтах</translation>
 <translation id="2208283860517704341"><ph name="CREDENTIAL_TYPE" />: абагуліць</translation>
 <translation id="2209841631181508629">Каб працягнуць, <ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" /> абагуліць з гэтым сайтам наступныя даныя: <ph name="FIELDS_STRING" />. Азнаёмцеся з <ph name="BEGIN_LINK" />умовамі выкарыстання<ph name="END_LINK" /> сайта.</translation>
 <translation id="2211043920024403606">Інфармацыя профілю</translation>
@@ -1526,6 +1527,7 @@
 <translation id="2667144577800272420">Іншыя праграмы наладжаны адкрываць такія ж спасылкі, што і <ph name="APP_NAME" />. Праграмы "<ph name="APP_NAME_2" />" і "<ph name="APP_NAME_3" />" перастануць адкрываць адпаведныя спасылкі.</translation>
 <translation id="2667463864537187133">Кіраванне праверкай правапісу</translation>
 <translation id="2668604389652548400">Выдаліце яго або замяніце аналагічнымі пашырэннямі з <ph name="BEGIN_LINK" />Вэб-крамы Chrome<ph name="END_LINK" /></translation>
+<translation id="2668694686149473064">Доступ да адрасоў на тэлефоне</translation>
 <translation id="2669250147452250961">Уключыце, каб атрымліваць гісторыю прагляду сайтаў і ўкладкі з іншых прылад</translation>
 <translation id="2669454659051515572">Усе, хто карыстаецца гэтай прыладай, могуць бачыць спампаваныя файлы</translation>
 <translation id="2670102641511624474"><ph name="APP_NAME" /> абагульвае ўкладку Chrome.</translation>
@@ -2586,6 +2588,7 @@
 <translation id="3765055238058255342">гэты тып картак</translation>
 <translation id="3765841986579723851">Зменена сёння</translation>
 <translation id="3767835232661747729">Цяпер вы можаце абагульваць паролі толькі з удзельнікамі сямейнай групы. <ph name="BEGIN_LINK" />Запрасіце ў групу ўдзельнікаў<ph name="END_LINK" /> і карыстайцеся дадатковымі магчымасцямі прадуктаў і падпісак у Google.</translation>
+<translation id="3769470010314114481">Вы даяце часовы доступ да сваіх даных на сайце</translation>
 <translation id="377050016711188788">Марожанае</translation>
 <translation id="3771290962915251154">Гэта налада выключана, бо ўключаны бацькоўскі кантроль</translation>
 <translation id="3771294271822695279">Відэафайлы</translation>
@@ -3744,7 +3747,6 @@
 <translation id="5024511550058813796">Ваша гісторыя будзе захоўвацца на ўсіх сінхранізаваных прыладах, каб вы заўжды маглі працягнуць рабіць на любой з гэтых прылад тое, што перад гэтым рабілі на іншай</translation>
 <translation id="5024992827689317672">Даныя выдалены</translation>
 <translation id="5026572062076949786">налады, наладжванне, мова, прыватнасць, стандартныя, пашыраныя</translation>
-<translation id="5026874946691314267">Больш не паказваць</translation>
 <translation id="5027550639139316293">Сертыфікат электроннай пошты</translation>
 <translation id="5027821222544962995">Пераўтварае маўленне ў тэкст, напрыклад у субцітры</translation>
 <translation id="502811790397568978">Каб імпартаваць сертыфікат кліента з хоста <ph name="HOST_NAME" />, разблакіруйце прыладу "<ph name="TOKEN_NAME" />".</translation>
@@ -4061,6 +4063,7 @@
 <translation id="5392192690789334093">Дазволена адпраўляць апавяшчэнні</translation>
 <translation id="5393330235977997602">Варыянты PIN-кода</translation>
 <translation id="5395353843367783642">Ідзе захаванне ва ўліковы запіс…</translation>
+<translation id="5397410123303080884">Толькі калі вы націскаеце на пашырэнне</translation>
 <translation id="5397656531674854099">Выкарыстоўвайце групы ўкладак на тэлефоне</translation>
 <translation id="5397794290049113714">Вы</translation>
 <translation id="5397922003973770546"><ph name="MODEL_NAME" /> · каля <ph name="SIZE" /></translation>
@@ -4075,6 +4078,7 @@
 <translation id="5408750356094797285">Маштаб: <ph name="PERCENT" /></translation>
 <translation id="5409044712155737325">З Уліковага запісу Google</translation>
 <translation id="5410889048775606433">Фуксія</translation>
+<translation id="5411340946407829490">Доступ да спосабаў аплаты на тэлефоне</translation>
 <translation id="5414566801737831689">Паказваць значкі сайтаў, якія вы наведваеце</translation>
 <translation id="5414836363063783498">Ідзе праверка…</translation>
 <translation id="5415497281076257439">Фраза</translation>
@@ -4402,7 +4406,6 @@
 <translation id="5793317771769868848">Гэты спосаб аплаты будзе выдалены з прылады</translation>
 <translation id="5793420564274426163">Пацвярджэнне спалучэння</translation>
 <translation id="5794414402486823030">Заўсёды адкрываць з дапамогай стандартнага сродку прагляду</translation>
-<translation id="5794786537412027208">Выйсці з усіх праграм Chrome</translation>
 <translation id="5796485699458186843">Новая ўкладка ў рэжыме інкогніта</translation>
 <translation id="5796656350463724">Стыль укладкі</translation>
 <translation id="5796956053441619942">URL-адрас з аддаленай прылады не падтрымліваецца</translation>
@@ -6063,7 +6066,6 @@
 <translation id="7583948862126372804">Колькасць</translation>
 <translation id="7585106857920830898">Ідзе праверка спампоўкі на адпаведнасць палітыкам бяспекі вашай арганізацыі...</translation>
 <translation id="7585490016012953607">Часовы пароль для аднаўлення будзе захоўвацца на працягу трох месяцаў</translation>
-<translation id="7586498138629385861">Chrome будзе працягваць працаваць, пакуль праграмы Chrome адкрыты.</translation>
 <translation id="7587297195142686341">Gemini можа ўваходзіць на сайты ад вашага імя</translation>
 <translation id="7589448773774086276">Новы падзелены экран з бягучай укладкай</translation>
 <translation id="7590653189062281777">Каб зноў выкарыстоўваць Gemini ў Chrome, націсніце тут або націсніце <ph name="HOTKEY" /></translation>
@@ -7106,6 +7108,7 @@
 <translation id="8707318721234217615">Міжсімвальны інтэрвал</translation>
 <translation id="8707562594602678416">Месцы</translation>
 <translation id="8708000541097332489">Ачысціць пасля выхаду</translation>
+<translation id="8708043578976142479"><ph name="TAB_COUNT" /> · <ph name="GROUP_COUNT" /></translation>
 <translation id="870805141700401153">Індывідуальнае падпісванне кода ў Microsoft</translation>
 <translation id="8708671767545720562">&amp;Дадатковая інфармацыя</translation>
 <translation id="8709234440040320647">(ізаляваны рэжым)</translation>

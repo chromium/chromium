@@ -551,7 +551,6 @@
 <translation id="1589055389569595240">'ବନାନ ଏବଂ ବ୍ୟାକରଣ' ବିକଳ୍ପ ଦେଖାନ୍ତୁ</translation>
 <translation id="1590478605309955960">ଆପଣଙ୍କ ଟାବ ଗ୍ରୁପ ଆପଣଙ୍କର ସମସ୍ତ ସାଇନ-ଇନ ହୋଇଥିବା ଡିଭାଇସରେ ସ୍ୱତଃ ସେଭ ଏବଂ ଅପଡେଟ ହୁଏ।</translation>
 <translation id="159359590073980872">ଛବି କେଚ୍‍</translation>
-<translation id="1593926297800505364">ପେମେଣ୍ଟ ପଦ୍ଧତିକୁ ସେଭ୍‍ କରନ୍ତୁ</translation>
 <translation id="1594703455918849716">ଚେକଅପ ପୃଷ୍ଠାକୁ ଯାଆନ୍ତୁ</translation>
 <translation id="1596286373007273895">ଉପଲବ୍ଧ</translation>
 <translation id="1596780725094407793">- ସବଡୋମେନ ଅନ୍ତର୍ଭୁକ୍ତ ଅଛି</translation>
@@ -1115,6 +1114,7 @@
 <translation id="2204387456724731099">ଏହି ଚୟନର ଅନୁବାଦ କରାଯାଇପାରିଲା ନାହିଁ</translation>
 <translation id="2204613850236199029">ସୂଚନା କାଢ଼ି ଦିଆଯାଇଛି</translation>
 <translation id="2207116775853792104">ଏହି ଏକ୍ସଟେନସନ ରଖନ୍ତୁ</translation>
+<translation id="2207866393056347613">ସମସ୍ତ ସାଇଟରେ ଆପଣଙ୍କ ଡାଟାକୁ ସ୍ଥାୟୀ ଆକ୍ସେସ ପ୍ରଦାନ କରେ</translation>
 <translation id="2208283860517704341"><ph name="CREDENTIAL_TYPE" /> ସେୟାର କରନ୍ତୁ</translation>
 <translation id="2209841631181508629">ଜାରି ରଖିବା ପାଇଁ <ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" /> ଏହି ସାଇଟ ସହ ଆପଣଙ୍କ <ph name="FIELDS_STRING" />କୁ ସେୟାର କରିବ। ଏହି ସାଇଟର <ph name="BEGIN_LINK" />ସେବାର ସର୍ତ୍ତାବଳୀ<ph name="END_LINK" />କୁ ଦେଖନ୍ତୁ।</translation>
 <translation id="2211043920024403606">ପ୍ରୋଫାଇଲ ସୂଚନା</translation>
@@ -2591,6 +2591,7 @@
 <translation id="3765055238058255342">ଏହି ପ୍ରକାରର କାର୍ଡ</translation>
 <translation id="3765841986579723851">ଆଜି ଏଡିଟ କରାଯାଇଛି</translation>
 <translation id="3767835232661747729">ବର୍ତ୍ତମାନ ପାଇଁ, ଆପଣ କେବଳ ପରିବାର ସଦସ୍ୟଙ୍କ ସହିତ ପାସୱାର୍ଡ ସେୟାର କରିପାରିବେ। ଆପଣଙ୍କ ଗୋଷ୍ଠୀରେ ଯୋଗ ଦେବା ପାଇଁ <ph name="BEGIN_LINK" />ପରିବାରର ସଦସ୍ୟମାନଙ୍କୁ ନିମନ୍ତ୍ରଣ କରନ୍ତୁ<ph name="END_LINK" /> ଏବଂ ସମଗ୍ର Googleରେ ଆପଣଙ୍କ ପ୍ରଡକ୍ଟ ଓ ସଦସ୍ୟତାଗୁଡ଼ିକରୁ ଅଧିକ ଲାଭ ପାଆନ୍ତୁ।</translation>
+<translation id="3769470010314114481">ସାଇଟରେ ଆପଣଙ୍କ ଡାଟାକୁ ଅସ୍ଥାୟୀ ଆକ୍ସେସ ପ୍ରଦାନ କରେ</translation>
 <translation id="377050016711188788">ଆଇସ୍‌କ୍ରିମ୍</translation>
 <translation id="3771290962915251154">ବାପାମା ନିୟନ୍ତ୍ରଣଗୁଡ଼ିକ ଚାଲୁ ଥିବା ଯୋଗୁଁ ଏହି ସେଟିଂସକୁ ଅକ୍ଷମ କରାଯାଇଛି</translation>
 <translation id="3771294271822695279">ଭିଡିଓ ଫାଇଲ୍‌ଗୁଡ଼ିକ</translation>
@@ -3747,7 +3748,6 @@
 <translation id="5024511550058813796">ଆପଣଙ୍କର ସିଙ୍କ ହୋଇଥିବା ସମସ୍ତ ଡିଭାଇସରେ ଆପଣଙ୍କ ଇତିହାସ ରହିବ, ଯାହା ଫଳରେ ଆପଣ ଯାହା କରୁଛନ୍ତି ତାହା ଜାରି ରଖିପାରିବେ</translation>
 <translation id="5024992827689317672">ଡାଟା ଡିଲିଟ କରାଯାଇଛି</translation>
 <translation id="5026572062076949786">କଣ୍ଟ୍ରୋଲ୍ସ, କଷ୍ଟମାଇଜେସନ, ଭାଷା, ଗୋପନୀୟତା, ଡିଫଲ୍ଟ, ଉନ୍ନତ</translation>
-<translation id="5026874946691314267">ଏହା ପୁଣି ଦେଖାନ୍ତୁ ନାହିଁ</translation>
 <translation id="5027550639139316293">ଇମେଲ୍ ସାର୍ଟିଫିକେଟ୍</translation>
 <translation id="5027821222544962995">କେପ୍ସନ ପରି ସ୍ପିଚକୁ ଟେକ୍ସଟରେ ପରିଣତ କରେ</translation>
 <translation id="502811790397568978">ଦୟାକରି <ph name="HOST_NAME" />ରୁ କ୍ଲାଏଣ୍ଟ ସାର୍ଟିଫିକେଟ ଇମ୍ପୋର୍ଟ କରିବା ପାଇଁ <ph name="TOKEN_NAME" />କୁ ଅନଲକ କରନ୍ତୁ।</translation>
@@ -4065,6 +4065,7 @@
 <translation id="5392192690789334093">ବିଜ୍ଞପ୍ତିଗୁଡ଼ିକ ପଠାଇବାକୁ ଅନୁମତି ଦିଆଯାଇଛି</translation>
 <translation id="5393330235977997602">PIN ବିକଳ୍ପଗୁଡ଼ିକ</translation>
 <translation id="5395353843367783642">ଆପଣଙ୍କ ଆକାଉଣ୍ଟରେ ସେଭ କରାଯାଉଛି...</translation>
+<translation id="5397410123303080884">କେବଳ ଆପଣ ଏକ୍ସଟେନସନରେ କ୍ଲିକ କଲେ</translation>
 <translation id="5397656531674854099">ଆପଣଙ୍କ ଫୋନରେ ଆପଣଙ୍କର ଟାବ ଗ୍ରୁପଗୁଡ଼ିକୁ ବ୍ୟବହାର କରନ୍ତୁ</translation>
 <translation id="5397794290049113714">ଆପଣ</translation>
 <translation id="5397922003973770546"><ph name="MODEL_NAME" /> · ପ୍ରାୟ <ph name="SIZE" /></translation>
@@ -4405,7 +4406,6 @@
 <translation id="5793317771769868848">ଏହି ଡିଭାଇସରୁ ଏହି ପେମେଣ୍ଟ ପଦ୍ଧତିକୁ ଡିଲିଟ କରିଦିଆଯିବ</translation>
 <translation id="5793420564274426163">ପେୟାର କରିବାର ସୁନିଶ୍ଚିତକରଣ</translation>
 <translation id="5794414402486823030">ସର୍ବଦା ସିଷ୍ଟମ୍ ଭ୍ୟୁଅର୍ ସାହାଯ୍ୟରେ ଖୋଲନ୍ତୁ</translation>
-<translation id="5794786537412027208">ସମସ୍ତ Chrome ଆପ୍ସ ପରିତ୍ୟାଗ କରନ୍ତୁ</translation>
 <translation id="5796485699458186843">ନୂଆ ଇନକଗ୍ନିଟୋ ଟାବ୍</translation>
 <translation id="5796656350463724">ଟାବ ଷ୍ଟାଇଲିଂ</translation>
 <translation id="5796956053441619942">ରିମୋଟ ଡିଭାଇସରୁ URL ସପୋର୍ଟ କରୁନାହିଁ</translation>
@@ -6059,7 +6059,6 @@
 <translation id="7583948862126372804">ଗଣନା</translation>
 <translation id="7585106857920830898">ଆପଣଙ୍କ ସଂସ୍ଥାର ସୁରକ୍ଷା ନୀତିଗୁଡ଼ିକ ଅନୁସାରେ ଯାଞ୍ଚ କରାଯାଉଛି...</translation>
 <translation id="7585490016012953607">ରିକଭରି ପାସୱାର୍ଡ — ଅସ୍ଥାୟୀ ଭାବେ 3 ମାସ ପର୍ଯ୍ୟନ୍ତ ସେଭ କରାଯାଇଛି</translation>
-<translation id="7586498138629385861">Chrome ଆପ୍ସ ଖୋଲାଥିବା ସମୟରେ Chrome ଚାଲୁ ସ୍ଥିତିରେ ରହିବ।</translation>
 <translation id="7587297195142686341">Gemini ଆପଣଙ୍କ ପାଇଁ ସାଇନ ଇନ କରିପାରିବ</translation>
 <translation id="7589448773774086276">ବର୍ତ୍ତମାନ ଟାବ ସହ ନୂଆ ସ୍ପ୍ଲିଟ ଭ୍ୟୁ</translation>
 <translation id="7590653189062281777">Chromeରେ Geminiକୁ ପୁଣି ବ୍ୟବହାର କରିବା ପାଇଁ ଏଠାରେ କ୍ଲିକ କରନ୍ତୁ କିମ୍ବା <ph name="HOTKEY" /> ଦବାନ୍ତୁ</translation>

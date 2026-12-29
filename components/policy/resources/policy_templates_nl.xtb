@@ -9655,6 +9655,9 @@ Als je dit beleid instelt op alleen lezen of niet instelt, blijven lokale bestan
 Als je dit beleid instelt op verwijderen, worden bestaande lokale bestanden verwijderd.</translation>
 <translation id="6969949359984470271">Kiosk-web-app kan niet offline worden gebruikt</translation>
 <translation id="6972540544240464302">Geselecteerde taakplannerconfiguratie</translation>
+<translation id="6973944533741658436">Als je het beleid instelt, wordt het accounttype opgegeven van de accounts die worden geleverd door de Android-verificatie-app die <ph name="HTTP_NEGOTIATE" />-verificatie ondersteunt (zoals Kerberos-verificatie). Je krijgt deze informatie van de leverancier van de authenticator-app. Zie The Chromium Projects ( https://www.chromium.org/developers/design-documents/http-authentication/writing-a-spnego-authenticator-for-chrome-on-android/ ) voor meer informatie.
+
+      Als je het beleid niet instelt, wordt <ph name="HTTP_NEGOTIATE" />-verificatie op Android uitgezet.</translation>
 <translation id="6975533677426693807">Pdf-bestanden altijd openen met de interne pdf-viewer</translation>
 <translation id="6986172482189158664">Instellingen voor levensduur van browsegegevens</translation>
 <translation id="6988791975283483023">Wifi uitzetten</translation>

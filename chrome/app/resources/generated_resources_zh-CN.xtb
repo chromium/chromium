@@ -201,7 +201,7 @@
 <translation id="11901918071949011">{NUM_FILES,plural, =1{可访问您计算机上存储的 1 个文件}other{可访问您计算机上存储的 # 个文件}}</translation>
 <translation id="1190706173655543975">Microsoft 应用政策</translation>
 <translation id="1191683799345917508">将顶部网站静音</translation>
-<translation id="119330003005586565">您已读过的页面</translation>
+<translation id="119330003005586565">您看过的网页</translation>
 <translation id="1193927020065025187">此网站可能正试图诱骗您允许显示侵扰性通知</translation>
 <translation id="11947597112837849">邮箱</translation>
 <translation id="1195210374336998651">转到应用设置</translation>
@@ -550,7 +550,6 @@
 <translation id="1589055389569595240">显示拼写和语法</translation>
 <translation id="1590478605309955960">您的标签页分组会自动保存，并在您所有已登录账号的设备上更新。</translation>
 <translation id="159359590073980872">图片缓存</translation>
-<translation id="1593926297800505364">保存付款方式</translation>
 <translation id="1594703455918849716">前往“检查”页面</translation>
 <translation id="1596286373007273895">可用</translation>
 <translation id="1596780725094407793">- 包括子网域</translation>
@@ -1114,6 +1113,7 @@
 <translation id="2204387456724731099">无法翻译所选内容</translation>
 <translation id="2204613850236199029">已移除信息</translation>
 <translation id="2207116775853792104">保留此扩展程序</translation>
+<translation id="2207866393056347613">允许永久访问您在所有网站上的数据</translation>
 <translation id="2208283860517704341">分享<ph name="CREDENTIAL_TYPE" /></translation>
 <translation id="2209841631181508629">如果您继续操作，<ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" /> 会将您的<ph name="FIELDS_STRING" />分享给此网站。查看此网站的<ph name="BEGIN_LINK" />服务条款<ph name="END_LINK" />。</translation>
 <translation id="2211043920024403606">个人资料信息</translation>
@@ -2587,6 +2587,7 @@
 <translation id="3765055238058255342">此类型的卡片</translation>
 <translation id="3765841986579723851">今天修改过</translation>
 <translation id="3767835232661747729">目前，您只能与家庭成员分享密码。您可以<ph name="BEGIN_LINK" />邀请家庭成员<ph name="END_LINK" />加入您的群组，与他们一起充分利用您所用的 Google 产品和订阅。</translation>
+<translation id="3769470010314114481">允许临时访问您在当前网页上的数据</translation>
 <translation id="377050016711188788">冰淇淋</translation>
 <translation id="3771290962915251154">此设置已被停用，因为开启了“家长控制”功能</translation>
 <translation id="3771294271822695279">视频文件</translation>
@@ -3743,7 +3744,6 @@
 <translation id="5024511550058813796">您将能够在所有已同步的设备上查看您的历史记录，以继续执行先前未完成的操作</translation>
 <translation id="5024992827689317672">已删除数据</translation>
 <translation id="5026572062076949786">控件, 自定义, 语言, 隐私, 默认, 高级, controls, customization, language, privacy, defaults, advanced</translation>
-<translation id="5026874946691314267">不再显示此通知</translation>
 <translation id="5027550639139316293">电子邮件证书</translation>
 <translation id="5027821222544962995">将语音转换为文字，例如字幕</translation>
 <translation id="502811790397568978">请解锁“<ph name="TOKEN_NAME" />”，从 <ph name="HOST_NAME" /> 导入客户端证书。</translation>
@@ -3932,7 +3932,7 @@
 <translation id="5232607425694431024">询问有关文件或图片的问题</translation>
 <translation id="5232714764496316200">借助 Google 智能镜头获取作业辅导</translation>
 <translation id="5233231016133573565">进程 ID</translation>
-<translation id="5233638681132016545">打开新的标签页</translation>
+<translation id="5233638681132016545">打开新标签页</translation>
 <translation id="5233736638227740678">粘贴(&amp;P)</translation>
 <translation id="5234764350956374838">关闭</translation>
 <translation id="5235050375939235066">要卸载该应用吗？</translation>
@@ -4060,6 +4060,7 @@
 <translation id="5392192690789334093">允许发送通知</translation>
 <translation id="5393330235977997602">PIN 码选项</translation>
 <translation id="5395353843367783642">正在保存到您的账号中…</translation>
+<translation id="5397410123303080884">仅在您点击此扩展程序时</translation>
 <translation id="5397656531674854099">在手机上使用标签页分组</translation>
 <translation id="5397794290049113714">您</translation>
 <translation id="5397922003973770546"><ph name="MODEL_NAME" /> · 约 <ph name="SIZE" /></translation>
@@ -4400,7 +4401,6 @@
 <translation id="5793317771769868848">此付款方式将从本设备中删除</translation>
 <translation id="5793420564274426163">配对确认</translation>
 <translation id="5794414402486823030">始终使用系统查看器打开</translation>
-<translation id="5794786537412027208">退出所有Chrome应用</translation>
 <translation id="5796485699458186843">打开新的无痕式标签页(&amp;T)</translation>
 <translation id="5796656350463724">标签页样式</translation>
 <translation id="5796956053441619942">远程设备的网址不受支持</translation>
@@ -6055,7 +6055,6 @@
 <translation id="7583948862126372804">计数</translation>
 <translation id="7585106857920830898">正在检查是否符合贵组织的安全政策…</translation>
 <translation id="7585490016012953607">恢复密码 - 最多临时保存 3 个月</translation>
-<translation id="7586498138629385861">Chrome应用处于打开状态时，Chrome将持续运行。</translation>
 <translation id="7587297195142686341">Gemini 可以代您登录</translation>
 <translation id="7589448773774086276">使用当前标签页创建新的拆分视图</translation>
 <translation id="7590653189062281777">如需再次使用 Chrome 中的 Gemini，请点击此处或按 <ph name="HOTKEY" /> 键</translation>
@@ -7183,7 +7182,7 @@
 <translation id="879230900046110068"><ph name="WINDOW_TITLE" />（隔离）</translation>
 <translation id="8793390639824829328">网站使用此功能来滚动和缩放分享的标签页</translation>
 <translation id="8793895150509408038">查看“<ph name="SECTION_HEADER" />”列表中 <ph name="SITE" /> 的网站详情</translation>
-<translation id="8795916974678578410">打开新的窗口</translation>
+<translation id="8795916974678578410">打开新窗口</translation>
 <translation id="8797459392481275117">一律不翻译此网站</translation>
 <translation id="8798099450830957504">默认</translation>
 <translation id="8800034312320686233">网站无法正常运行？</translation>

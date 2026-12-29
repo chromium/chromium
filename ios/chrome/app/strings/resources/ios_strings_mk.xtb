@@ -71,6 +71,7 @@
 <translation id="1191987227666124897">Барање за откажување</translation>
 <translation id="1196534270480620381">Дај ми кратко резиме на страницава</translation>
 <translation id="1199631150313925648">Внесете рачно</translation>
+<translation id="1199677389457917587">Gemini, задачата е завршена</translation>
 <translation id="1199963004393929848">Тема во зелена боја</translation>
 <translation id="1201402288615127009">Следно</translation>
 <translation id="1204075260022434100">{count,plural, =1{Обележувачот е зачуван во „{title}“ во вашата сметка {email}}one{{count} обележувач се зачувани во „{title}“ во вашата сметка {email}}other{{count} обележувачи се зачувани во „{title}“ во вашата сметка {email}}}</translation>
@@ -1751,6 +1752,7 @@ Handoff мора да биде овозможен и во Општиот дел 
 <translation id="6418346271604475326">Се подготвува PDF</translation>
 <translation id="6420292512900923139">Проблем при увезувањето на вашите податоци</translation>
 <translation id="6421038304268477484">Преведен текст</translation>
+<translation id="6423067242406265958">Gemini, задачата се извршува</translation>
 <translation id="6429213933892582367">Отворете „Опции за лозинки“</translation>
 <translation id="6435236283694032571">Додај во „Списокот за читање“</translation>
 <translation id="6435307030888827407">Останете одјавени</translation>
@@ -2572,6 +2574,7 @@ Handoff мора да биде овозможен и во Општиот дел 
 <translation id="8888595487174963247">Отстрани го потсетникот</translation>
 <translation id="8890516388109605451">Извори</translation>
 <translation id="8893208530912252670">Видеа</translation>
+<translation id="8895196096783790958">Gemini, потребно е дејство</translation>
 <translation id="890009681345348416">Над 40 лозинки се пополнети автоматски</translation>
 <translation id="8900845556227858314">Browser App</translation>
 <translation id="8903042868629070803">Ако имате најмалку 18 години, Google ја користи вашата историја и за <ph name="BEGIN_LINK" />обучување на моделите на генеративната AI<ph name="END_LINK" />. Ова може <ph name="BEGIN_LINK" />да го исклучите<ph name="END_LINK" /> за идните разговори во секое време.</translation>

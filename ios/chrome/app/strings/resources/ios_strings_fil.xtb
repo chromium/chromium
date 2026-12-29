@@ -1794,6 +1794,7 @@ Dapat ding naka-enable ang handoff sa Pangkalahatang seksyon ng Mga Setting, at 
 <translation id="6527303717912515753">Ibahagi</translation>
 <translation id="6529706885792457023">Nag-ayos ka ng 15+ tab</translation>
 <translation id="6532106788206463496">I-save ang mga pagbabago</translation>
+<translation id="653537759570214460">Pangalan (A - Z)</translation>
 <translation id="6536759809440150308">Buksan ang <ph name="GROUP_TITLE" />, grupo ng <ph name="NUMBER_OF_TABS" />, <ph name="CREATION_TEXT" /></translation>
 <translation id="6537746030088321027">example.com</translation>
 <translation id="6538776393003671043">Mag-aalok ang Chrome na i-save ito sa Google Wallet sa susunod na pagkakataong gamitin mo ito</translation>
@@ -2677,6 +2678,7 @@ Puwede kang mag-restart anumang oras.</translation>
 <translation id="9218430445555521422">Itakda bilang default</translation>
 <translation id="9219103736887031265">Mga Larawan</translation>
 <translation id="9219154867334666734">Maghanap sa Mga Tab…</translation>
+<translation id="9220705856574453961">Pangalan (Z - A)</translation>
 <translation id="9223358826628549784">Nagpadala ng ulat sa pag-crash.</translation>
 <translation id="926455622548529175">Lumipat at I-delete</translation>
 <translation id="927648083916327561"><ph name="USER_NAME" />, <ph name="EMAIL" />. <ph name="MANAGED_STATUS" />. <ph name="AI_TIER" />.</translation>

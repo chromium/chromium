@@ -71,6 +71,7 @@
 <translation id="1191987227666124897">Żądanie rezygnacji</translation>
 <translation id="1196534270480620381">Przygotuj krótkie podsumowanie tej strony</translation>
 <translation id="1199631150313925648">Wpisz ręcznie</translation>
+<translation id="1199677389457917587">Gemini, zadanie wykonane</translation>
 <translation id="1199963004393929848">Motyw zielony</translation>
 <translation id="1201402288615127009">Dalej</translation>
 <translation id="1204075260022434100">{count,plural, =1{Zakładka została zapisana w folderze „{title}” na Twoim koncie {email}}few{{count} zakładki zostały zapisane w folderze „{title}” na Twoim koncie {email}}many{{count} zakładek zostało zapisanych w folderze „{title}” na Twoim koncie {email}}other{{count} zakładki zostało zapisane w folderze „{title}” na Twoim koncie {email}}}</translation>
@@ -1751,6 +1752,7 @@ Funkcja Handoff musi być też włączona w sekcji Ogólne w Ustawieniach, a urz
 <translation id="6418346271604475326">Przygotowuję PDF</translation>
 <translation id="6420292512900923139">Podczas importowania danych wystąpił problem</translation>
 <translation id="6421038304268477484">Przetłumaczony tekst</translation>
+<translation id="6423067242406265958">Gemini, zadanie jest uruchomione</translation>
 <translation id="6429213933892582367">Otwórz Opcje haseł</translation>
 <translation id="6435236283694032571">Dodaj do listy Do przeczytania</translation>
 <translation id="6435307030888827407">Nie chcę się logować</translation>
@@ -1792,6 +1794,7 @@ Funkcja Handoff musi być też włączona w sekcji Ogólne w Ustawieniach, a urz
 <translation id="6527303717912515753">Udostępnij</translation>
 <translation id="6529706885792457023">Uporządkowano ponad 15 kart</translation>
 <translation id="6532106788206463496">Zapisz zmiany</translation>
+<translation id="653537759570214460">Nazwa (A–Z)</translation>
 <translation id="6536759809440150308">Otwórz grupę <ph name="GROUP_TITLE" />, zawartość: <ph name="NUMBER_OF_TABS" />, <ph name="CREATION_TEXT" /></translation>
 <translation id="6537746030088321027">example.com</translation>
 <translation id="6538776393003671043">Chrome zaproponuje zapisanie ich w Portfelu Google przy następnym użyciu</translation>
@@ -2572,6 +2575,7 @@ Możesz to wznowić w dowolnym momencie.</translation>
 <translation id="8888595487174963247">Usuń przypomnienie</translation>
 <translation id="8890516388109605451">Źródła</translation>
 <translation id="8893208530912252670">Filmy</translation>
+<translation id="8895196096783790958">Gemini, wymagane dane wejściowe</translation>
 <translation id="890009681345348416">Automatycznie uzupełniono ponad 40 haseł</translation>
 <translation id="8900845556227858314">Przeglądarka</translation>
 <translation id="8903042868629070803">Jeśli masz co najmniej 18 lat, Google używa Twojej historii również do <ph name="BEGIN_LINK" />trenowania modeli generatywnej AI<ph name="END_LINK" />. W każdej chwili możesz <ph name="BEGIN_LINK" />wyłączyć tę funkcję<ph name="END_LINK" /> w przyszłych czatach.</translation>
@@ -2673,6 +2677,7 @@ Możesz to wznowić w dowolnym momencie.</translation>
 <translation id="9218430445555521422">Ustaw jako opcję domyślną</translation>
 <translation id="9219103736887031265">Grafika</translation>
 <translation id="9219154867334666734">Wyszukaj karty…</translation>
+<translation id="9220705856574453961">Nazwa (Z–A)</translation>
 <translation id="9223358826628549784">Raport o awarii został wysłany.</translation>
 <translation id="926455622548529175">Przełącz i usuń</translation>
 <translation id="927648083916327561"><ph name="USER_NAME" />, <ph name="EMAIL" />. <ph name="MANAGED_STATUS" />. <ph name="AI_TIER" />.</translation>

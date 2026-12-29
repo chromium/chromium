@@ -550,7 +550,6 @@ Vous pouvez vérifier vos mots de passe en tout temps dans le menu <ph name="GOO
 <translation id="1589055389569595240">Afficher l’orthographe et la grammaire</translation>
 <translation id="1590478605309955960">Vos groupes d'onglets sont automatiquement enregistrés et mis à jour sur tous vos appareils sur lesquels vous êtes connecté à votre compte.</translation>
 <translation id="159359590073980872">Cache d'images</translation>
-<translation id="1593926297800505364">Enregistrer le mode de paiement</translation>
 <translation id="1594703455918849716">Se rendre à la page de vérification</translation>
 <translation id="1596286373007273895">Accessible</translation>
 <translation id="1596780725094407793">– inclut les sous-domaines</translation>
@@ -1113,6 +1112,7 @@ Vous pouvez vérifier vos mots de passe en tout temps dans le menu <ph name="GOO
 <translation id="2204387456724731099">Impossible de traduire cette sélection</translation>
 <translation id="2204613850236199029">L'information a été retirée</translation>
 <translation id="2207116775853792104">Conserver cette extension</translation>
+<translation id="2207866393056347613">Accorde un accès permanent à vos données sur tous les sites</translation>
 <translation id="2208283860517704341">Partager <ph name="CREDENTIAL_TYPE" /></translation>
 <translation id="2209841631181508629">Pour continuer, <ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" /> partagera votre <ph name="FIELDS_STRING" /> avec ce site. Consultez les <ph name="BEGIN_LINK" />conditions d'utilisation<ph name="END_LINK" /> de ce site.</translation>
 <translation id="2211043920024403606">Renseignements sur le profil</translation>
@@ -2589,6 +2589,7 @@ l‘<ph name="BEGIN_LINK" />
 <translation id="3765055238058255342">ce type de carte</translation>
 <translation id="3765841986579723851">Modifié aujourd'hui</translation>
 <translation id="3767835232661747729">Pour l'instant, vous ne pouvez partager les mots de passe qu'avec les membres de la famille. <ph name="BEGIN_LINK" />Invitez les membres de la famille<ph name="END_LINK" /> à se joindre à votre groupe et profitez davantage de vos produits et abonnements sur Google.</translation>
+<translation id="3769470010314114481">Accorde un accès temporaire à vos données sur le site</translation>
 <translation id="377050016711188788">Crème glacée</translation>
 <translation id="3771290962915251154">Ce paramètre est désactivé parce que les contrôles parentaux sont activés</translation>
 <translation id="3771294271822695279">Fichiers vidéo</translation>
@@ -3746,7 +3747,6 @@ Vous pouvez gérer les paramètres à partir du menu de la carte ou voir plus d'
 <translation id="5024511550058813796">Vous aurez accès à votre historique sur tous vos appareils synchronisés de sorte que vous pourrez reprendre le cours de vos activités</translation>
 <translation id="5024992827689317672">Données supprimées</translation>
 <translation id="5026572062076949786">commandes, personnalisation, langue, confidentialité, valeurs par défaut, avancé</translation>
-<translation id="5026874946691314267">Ne plus afficher ce message</translation>
 <translation id="5027550639139316293">Certificat de courrier électronique</translation>
 <translation id="5027821222544962995">Transforme la parole en texte, comme des sous-titres</translation>
 <translation id="502811790397568978">Veuillez déverrouiller <ph name="TOKEN_NAME" /> pour importer le certificat client à partir de <ph name="HOST_NAME" />.</translation>
@@ -4063,6 +4063,7 @@ Vous pouvez gérer les paramètres à partir du menu de la carte ou voir plus d'
 <translation id="5392192690789334093">Autorisés à envoyer des notifications</translation>
 <translation id="5393330235977997602">Options de NIP</translation>
 <translation id="5395353843367783642">Enregistrement dans votre compte en cours…</translation>
+<translation id="5397410123303080884">Uniquement lorsque vous cliquez sur l'extension</translation>
 <translation id="5397656531674854099">Utilisez vos groupes d'onglets sur votre téléphone</translation>
 <translation id="5397794290049113714">Vous</translation>
 <translation id="5397922003973770546"><ph name="MODEL_NAME" /> · environ <ph name="SIZE" /></translation>
@@ -4405,7 +4406,6 @@ Vous pouvez gérer les paramètres à partir du menu de la carte ou voir plus d'
 <translation id="5793317771769868848">Ce mode de paiement sera supprimé de cet appareil</translation>
 <translation id="5793420564274426163">Confirmation de l'association</translation>
 <translation id="5794414402486823030">Toujours ouvrir avec System Viewer</translation>
-<translation id="5794786537412027208">Quitter toutes les applications Chrome</translation>
 <translation id="5796485699458186843">&amp;Nouvel onglet de navigation privée</translation>
 <translation id="5796656350463724">Style de l'onglet</translation>
 <translation id="5796956053441619942">L'URL de l'appareil distant n'est pas prise en charge</translation>
@@ -6062,7 +6062,6 @@ Vous pouvez gérer les paramètres à partir du menu de la carte ou afficher plu
 <translation id="7583948862126372804">Compte</translation>
 <translation id="7585106857920830898">Vérification de la conformité du fichier aux politiques de sécurité de votre organisation en cours…</translation>
 <translation id="7585490016012953607">Mot de passe de récupération — enregistré temporairement pendant une durée maximale de trois mois</translation>
-<translation id="7586498138629385861">Chrome continuera à fonctionner tant que des applications Chrome seront ouvertes.</translation>
 <translation id="7587297195142686341">Gemini peut se connecter à votre place.</translation>
 <translation id="7589448773774086276">Nouvel affichage partagé avec l'onglet actuel</translation>
 <translation id="7590653189062281777">Pour utiliser de nouveau Gemini dans Chrome, cliquez ici ou appuyez sur <ph name="HOTKEY" /></translation>

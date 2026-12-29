@@ -1794,6 +1794,7 @@ Handoff muss auch im Abschnitt „Allgemein“ deiner Einstellungen aktiviert se
 <translation id="6527303717912515753">Teilen</translation>
 <translation id="6529706885792457023">Du hast mehr als 15 Tabs organisiert,</translation>
 <translation id="6532106788206463496">Änderungen speichern</translation>
+<translation id="653537759570214460">Name (A–Z)</translation>
 <translation id="6536759809440150308"><ph name="GROUP_TITLE" /> geöffnet, Gruppe mit <ph name="NUMBER_OF_TABS" />, <ph name="CREATION_TEXT" /></translation>
 <translation id="6537746030088321027">beispiel.de</translation>
 <translation id="6538776393003671043">Wenn du das nächste Mal auf die Daten zugreifst, wirst du von Chrome gefragt, ob sie in Google Wallet gespeichert werden sollen</translation>
@@ -2676,6 +2677,7 @@ Du kannst „Level Up“ jederzeit wieder aktivieren.</translation>
 <translation id="9218430445555521422">Als Standard festlegen</translation>
 <translation id="9219103736887031265">Bilder</translation>
 <translation id="9219154867334666734">Auf Tabs suchen…</translation>
+<translation id="9220705856574453961">Name (Z–A)</translation>
 <translation id="9223358826628549784">Absturzbericht wurde gesendet.</translation>
 <translation id="926455622548529175">Wechseln und löschen</translation>
 <translation id="927648083916327561"><ph name="USER_NAME" />, <ph name="EMAIL" />. <ph name="MANAGED_STATUS" />. <ph name="AI_TIER" />.</translation>

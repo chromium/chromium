@@ -7,7 +7,7 @@
 <translation id="1010200102790553230">Pagina later laden</translation>
 <translation id="1010225406377140704">Neem contact op met de afzender om een nieuwe link te vragen</translation>
 <translation id="1011206368273183593">Bestanden voorbereiden</translation>
-<translation id="1014131330798096362">Dit patroon lijkt niet overeen te komen met een geldig e-mailadresdomein. Gebruikers kunnen misschien niet inloggen of worden misschien uitgelogd.</translation>
+<translation id="1014131330798096362">Dit patroon lijkt niet overeen te komen met een geldig e-mailadresdomein. Het is mogelijk dat gebruikers niet kunnen inloggen of automatisch worden uitgelogd.</translation>
 <translation id="1014509239502131234">Resultaat ongedaan maken</translation>
 <translation id="1015730422737071372">Aanvullende gegevens verzenden</translation>
 <translation id="1016671033299705843">Rijbewijs beveiligd toevoegen</translation>
@@ -198,7 +198,6 @@ Anders wordt dit geblokkeerd door je privacyinstellingen. Hierdoor werkt de cont
 <translation id="1326962902431997202">Doorhalen</translation>
 <translation id="1330449323196174374">Gatefold links</translation>
 <translation id="1330952240988133220">Redress number beveiligd opslaan in Google Wallet</translation>
-<translation id="133173645041092770">Website sluiten</translation>
 <translation id="1333745675627230582">Chrome Dino-game spelen</translation>
 <translation id="1333989956347591814">Je activiteit is mogelijk <ph name="BEGIN_EMPHASIS" />nog wel zichtbaar<ph name="END_EMPHASIS" /> voor:
         <ph name="BEGIN_LIST" />

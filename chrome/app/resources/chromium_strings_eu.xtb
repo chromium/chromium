@@ -368,7 +368,6 @@ Eginbide batzuk agian dira erabilgarri egongo eta hobespenei egindako aldaketak 
 <translation id="4918086044614829423">Onartu</translation>
 <translation id="4918844574251943176">Kopiatu da irudia</translation>
 <translation id="4919431996536326528">Irakurketa-zerrenda eta bestelako datuak gailu guztietan eskuratzeko, hasi saioa Chromium-en</translation>
-<translation id="4943838377383847465">Chromium atzeko planoko moduan dago.</translation>
 <translation id="494490797786467921">Chromium-en saioa hasteko leihoa ixteko, sakatu hau</translation>
 <translation id="4950660488495335294">Chromium-eko profilekin, Chromium-en dituzun gauza guztiak bereiz ditzakezu. Sortu profilak lagunentzat eta familiako kideentzat, edo banandu gauza pertsonalak eta lanekoak.</translation>
 <translation id="4992938037305302429">Zure kontua Chromium-en</translation>
@@ -608,6 +607,7 @@ Laster-marka batzuk ezabatu arte, ezingo da beste laster-markarik gorde kontuan.
 <translation id="7204669035546236137">Galdetu edozer gauza, zauden tokitik bertatik, Chromium-eko Gemini-rekin</translation>
 <translation id="7213008767289637091">Mantendu Chromium Dock-ean, hura bizkor atzitzeko edonoiz</translation>
 <translation id="7213407614656404070">Erabili Chromium mezu, dokumentu edo beste aplikazioetako estekak sakatzean</translation>
+<translation id="7213668594856963160">Gordetako ordainketa-metodoak gailu guztietan erabiltzeko, eskaneatu QR kodea telefonoaren kamerarekin Chromium-en saioa hasteko.</translation>
 <translation id="7216228761061470870">Ordenagailuan Irudi-bilaketa erabiltzen duzunean, orriaren izena, URLa eta edukia (PDFak barne) zerbitzariari bidaltzen zaizkio</translation>
 <translation id="7223968959479464213">Ataza-kudeatzailea - Chromium</translation>
 <translation id="7227958669698166857"><ph name="EXISTING_USER" /> erabiltzaileak hasita dauka saioa jada. Arakatze-jarduerak bereizita edukitzeko, hasi saioa Chromium-en zeure profilarekin (<ph name="USER_EMAIL_ADDRESS" />). Gainera, gordetako informazioa eta bestelako datuak gailu guztietan izango dituzu.</translation>
@@ -668,6 +668,7 @@ Chromium-ek ezin ditu ezarpenak berreskuratu.</translation>
 <translation id="7747138024166251722">Instalatzaileak ezin izan du sortu behin behineko direktoriorik. Softwarea instalatzeko, egiaztatu diskoan duzun espazio librea eta baimena.</translation>
 <translation id="7750130090210923118">Berrezarri Chromium gai lehenetsira</translation>
 <translation id="7752521946322750699">Chromium-en egiten duzun lana babesteko, erakundeak informazio jakina ikusi edo kudeatu ahalko du Chromium-en saioa hasita daukazunean.</translation>
+<translation id="7770690504993159060">Gordetako helbideak gailu guztietan erabiltzeko, eskaneatu QR kodea telefonoaren kamerarekin Chromium-en saioa hasteko.</translation>
 <translation id="7781047659465034537">Ezarri Chromium arakatzaile lehenetsi gisa eta aingura ezazu zereginen barran</translation>
 <translation id="7786760609782648049">Bizkortu Chromium</translation>
 <translation id="7790626492778995050"><ph name="PAGE_TITLE" /> - Chromium Canary</translation>

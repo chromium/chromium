@@ -71,6 +71,7 @@
 <translation id="1191987227666124897">Leiratkozási kérelem</translation>
 <translation id="1196534270480620381">Rövid összefoglalót kérek erről az oldalról</translation>
 <translation id="1199631150313925648">Megadás manuálisan</translation>
+<translation id="1199677389457917587">Gemini, feladat elvégezve</translation>
 <translation id="1199963004393929848">Zöld téma</translation>
 <translation id="1201402288615127009">Tovább</translation>
 <translation id="1204075260022434100">{count,plural, =1{A könyvjelző el lett mentve {email} fiókja következő mappájába: „{title}”}other{{count} könyvjelző el lett mentve {email} fiókja következő mappájába: „{title}”.}}</translation>
@@ -1751,6 +1752,7 @@ Az Átadást engedélyezni kell a Beállítások általános részében is, és 
 <translation id="6418346271604475326">PDF előkészítése</translation>
 <translation id="6420292512900923139">Probléma az adatok importálásakor</translation>
 <translation id="6421038304268477484">Lefordított szöveg</translation>
+<translation id="6423067242406265958">Gemini, fut egy feladat</translation>
 <translation id="6429213933892582367">A Jelszóbeállítások megnyitása</translation>
 <translation id="6435236283694032571">Hozzáadás az Olvasólistához</translation>
 <translation id="6435307030888827407">Kijelentkezve maradok</translation>
@@ -2572,6 +2574,7 @@ Bármikor újraindíthatja.</translation>
 <translation id="8888595487174963247">Emlékeztető eltávolítása</translation>
 <translation id="8890516388109605451">Források</translation>
 <translation id="8893208530912252670">Videók</translation>
+<translation id="8895196096783790958">Gemini, bevitel szükséges</translation>
 <translation id="890009681345348416">Több mint 40 jelszó automatikusan kitöltve</translation>
 <translation id="8900845556227858314">Böngészőalkalmazás</translation>
 <translation id="8903042868629070803">Ha Ön legalább 18 éves, a Google az előzményeit is felhasználja <ph name="BEGIN_LINK" />generatív AI-modellek betanítására<ph name="END_LINK" />. Ezt bármikor <ph name="BEGIN_LINK" />kikapcsolhatja<ph name="END_LINK" /> a jövőbeli csevegésekre vonatkozóan.</translation>

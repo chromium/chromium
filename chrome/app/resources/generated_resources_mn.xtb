@@ -551,7 +551,6 @@
 <translation id="1589055389569595240">Үг үсэг болон дүрмийн алдааг харуул</translation>
 <translation id="1590478605309955960">Таны табын бүлгийг таны нэвтэрсэн бүх төхөөрөмж дээр автоматаар хадгалж, шинэчилдэг.</translation>
 <translation id="159359590073980872">Зургийн кэш</translation>
-<translation id="1593926297800505364">Төлбөрийн хэрэгслийг хадгалах</translation>
 <translation id="1594703455918849716">Шалгалтын хуудас руу очих</translation>
 <translation id="1596286373007273895">Боломжтой</translation>
 <translation id="1596780725094407793">- дэд домэйн багтана</translation>
@@ -1123,6 +1122,7 @@
 <translation id="2204387456724731099">Сонгосон текстыг орчуулах боломжгүй байна</translation>
 <translation id="2204613850236199029">Мэдээллийг хассан</translation>
 <translation id="2207116775853792104">Энэ өргөтгөлийг хадгалах</translation>
+<translation id="2207866393056347613">Бүх сайт дээрх таны өгөгдөлд хандах байнгын эрх олгоно</translation>
 <translation id="2208283860517704341"><ph name="CREDENTIAL_TYPE" />-г хуваалцах</translation>
 <translation id="2209841631181508629">Үргэлжлүүлэхийн тулд <ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" /> таны <ph name="FIELDS_STRING" />-г энэ сайттай хуваалцана. Энэ сайтын <ph name="BEGIN_LINK" />Үйлчилгээний нөхцөлийг<ph name="END_LINK" /> харна уу.</translation>
 <translation id="2211043920024403606">Профайлын мэдээлэл</translation>
@@ -2601,6 +2601,7 @@
 <translation id="3765055238058255342">энэ төрлийн карт</translation>
 <translation id="3765841986579723851">Өнөөдөр зассан</translation>
 <translation id="3767835232661747729">Одоогоор та нууц үгнүүдийг зөвхөн гэр бүлийн гишүүдтэй хуваалцах боломжтой. Бүлэгтээ нэгдэхийг <ph name="BEGIN_LINK" />гэр бүлийн гишүүдээ урих<ph name="END_LINK" /> болон Google дээрх бүтээгдэхүүн, захиалгуудаасаа илүү ихийг аваарай.</translation>
+<translation id="3769470010314114481">Сайт дээрх таны өгөгдөлд түр хандах эрх олгоно</translation>
 <translation id="377050016711188788">Зайрмаг</translation>
 <translation id="3771290962915251154">Эцэг эхийн хяналт асаалттай байгаа тул энэ тохиргоог идэвхгүй болгосон</translation>
 <translation id="3771294271822695279">Видео файлууд</translation>
@@ -3758,7 +3759,6 @@
 <translation id="5024511550058813796">Таны бүх синк хийсэн төхөөрөмж дээр таны түүхийг хадгална. Ингэснээр та хийж байсан зүйлээ үргэлжлүүлэх боломжтой</translation>
 <translation id="5024992827689317672">Өгөгдлийг устгасан</translation>
 <translation id="5026572062076949786">тохиргоо, тусгайлсан өөрчлөлт, хэл, нууцлал, өгөгдмөл, дэвшилтэт</translation>
-<translation id="5026874946691314267">Үүнийг дахиж бүү харуул</translation>
 <translation id="5027550639139316293">И-мэйлийн гэрчилгээ</translation>
 <translation id="5027821222544962995">Яриаг тайлбар зэрэг текст болгож хувиргана</translation>
 <translation id="502811790397568978"><ph name="HOST_NAME" />-с клиентийн сертификат импортлохын тулд <ph name="TOKEN_NAME" />-н түгжээг тайлна уу.</translation>
@@ -4076,6 +4076,7 @@
 <translation id="5392192690789334093">Мэдэгдэл илгээхийг зөвшөөрсөн</translation>
 <translation id="5393330235977997602">ПИН-ий сонголт</translation>
 <translation id="5395353843367783642">Таны бүртгэлд хадгалж байна...</translation>
+<translation id="5397410123303080884">Зөвхөн таныг өргөтгөл дээр товшиход</translation>
 <translation id="5397656531674854099">Утсан дээрээ табын бүлгүүдээ ашиглаарай</translation>
 <translation id="5397794290049113714">Та</translation>
 <translation id="5397922003973770546"><ph name="MODEL_NAME" /> · ойролцоогоор <ph name="SIZE" /></translation>
@@ -4419,7 +4420,6 @@
 <translation id="5793317771769868848">Энэ төлбөрийн хэрэгслийг энэ төхөөрөмжөөс устгана</translation>
 <translation id="5793420564274426163">Хослуулалтын баталгаажуулалт</translation>
 <translation id="5794414402486823030">Систем харагчтай үргэлж хамт нээх</translation>
-<translation id="5794786537412027208">Бүх Chrome Apps-аас гарах</translation>
 <translation id="5796485699458186843">Шинэ нууцлалтай &amp;таб</translation>
 <translation id="5796656350463724">Табын загварчлал</translation>
 <translation id="5796956053441619942">Алсын зайн төхөөрөмжийн URL-г дэмждэггүй</translation>
@@ -6073,7 +6073,6 @@
 <translation id="7583948862126372804">Тоо</translation>
 <translation id="7585106857920830898">Танай байгууллагын аюулгүй байдлын бодлогод нийцэх эсэхийг шалгаж байна...</translation>
 <translation id="7585490016012953607">Сэргээх нууц үг — 3 хүртэлх сар түр зуур хадгалдаг</translation>
-<translation id="7586498138629385861">Chrome-г хэрэглээний программыг нээсэн байгаа тохиолдолд Chrome нь ачаалласан хэвээр байна.</translation>
 <translation id="7587297195142686341">Gemini таны өмнөөс нэвтрэх боломжтой</translation>
 <translation id="7589448773774086276">Одоогийн табтай шинэ хуваасан харагдах байдал</translation>
 <translation id="7590653189062281777">Chrome дахь Gemini-г дахин ашиглахын тулд энд товших эсвэл <ph name="HOTKEY" /> дээр дарна уу</translation>
