@@ -31,6 +31,7 @@ import org.mockito.Mock;
 import org.mockito.Mockito;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 
 import org.chromium.base.ServiceLoaderUtil;
 import org.chromium.base.test.BaseRobolectricTestRunner;
@@ -52,7 +53,8 @@ import org.chromium.ui.modelutil.PropertyModel;
 /** Unit tests for {@link AuxiliarySearchModuleMediator}. */
 @RunWith(BaseRobolectricTestRunner.class)
 public class AuxiliarySearchModuleMediatorUnitTest {
-    @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
+    @Rule
+    public final MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
 
     @Mock private AuxiliarySearchHooks mHooks;
     @Mock private ModuleDelegate mModuleDelegate;
@@ -77,7 +79,6 @@ public class AuxiliarySearchModuleMediatorUnitTest {
                         R.style.Theme_BrowserUI_DayNight);
 
         mFactory = AuxiliarySearchControllerFactory.getInstance();
-        mHooks = Mockito.mock(AuxiliarySearchHooks.class);
         when(mHooks.isEnabled()).thenReturn(true);
         ServiceLoaderUtil.setInstanceForTesting(AuxiliarySearchHooks.class, mHooks);
         assertTrue(mFactory.isEnabled());

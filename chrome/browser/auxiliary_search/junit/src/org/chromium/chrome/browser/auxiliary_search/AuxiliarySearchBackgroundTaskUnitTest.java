@@ -29,6 +29,7 @@ import org.mockito.Captor;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 import org.robolectric.annotation.Config;
 import org.robolectric.shadows.ShadowSystemClock;
 
@@ -59,7 +60,9 @@ import java.util.List;
 public class AuxiliarySearchBackgroundTaskUnitTest {
     private static final long FAKE_NATIVE_PTR = 1L;
 
-    @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
+    @Rule
+    public final MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
+
     @Rule public FakeTimeTestRule mFakeTime = new FakeTimeTestRule();
 
     private static final int START_TIME = 1000;
@@ -82,11 +85,8 @@ public class AuxiliarySearchBackgroundTaskUnitTest {
     @Before
     public void setUp() throws Exception {
         FaviconHelperJni.setInstanceForTesting(mFaviconHelperJniMock);
-        when(mFaviconHelperJniMock.init()).thenReturn(FAKE_NATIVE_PTR);
 
         ProfileManager.setLastUsedProfileForTesting(mProfile);
-
-        when(mContext.getResources()).thenReturn(mResources);
 
         PersistableBundle bundle = new PersistableBundle();
         bundle.putLong(AuxiliarySearchProvider.TASK_CREATED_TIME, START_TIME);
@@ -112,6 +112,8 @@ public class AuxiliarySearchBackgroundTaskUnitTest {
 
     @Test
     public void testOnStartTaskWithNative() {
+        when(mFaviconHelperJniMock.init()).thenReturn(FAKE_NATIVE_PTR);
+        when(mContext.getResources()).thenReturn(mResources);
         long expectedStartTimeMs = START_TIME;
 
         String histogramName = "Search.AuxiliarySearch.Schedule.DelayTime";

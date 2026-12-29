@@ -21,9 +21,9 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.mockito.Mock;
-import org.mockito.Mockito;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 
 import org.chromium.base.Callback;
 import org.chromium.base.ServiceLoaderUtil;
@@ -45,7 +45,8 @@ import org.chromium.components.segmentation_platform.InputContext;
 @EnableFeatures({ChromeFeatureList.ANDROID_APP_INTEGRATION_MODULE})
 @RunWith(BaseRobolectricTestRunner.class)
 public class AuxiliarySearchModuleBuilderUnitTest {
-    @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
+    @Rule
+    public final MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
 
     @Mock private AuxiliarySearchHooks mHooks;
     @Mock private ModuleDelegate mModuleDelegate;
@@ -65,9 +66,7 @@ public class AuxiliarySearchModuleBuilderUnitTest {
                         R.style.Theme_BrowserUI_DayNight);
 
         mFactory = AuxiliarySearchControllerFactory.getInstance();
-        mHooks = Mockito.mock(AuxiliarySearchHooks.class);
         when(mHooks.isEnabled()).thenReturn(true);
-        when(mHooks.isSettingDefaultEnabledByOs()).thenReturn(true);
         ServiceLoaderUtil.setInstanceForTesting(AuxiliarySearchHooks.class, mHooks);
         assertTrue(mFactory.isEnabled());
         ChromeSharedPreferences.getInstance()
@@ -105,6 +104,7 @@ public class AuxiliarySearchModuleBuilderUnitTest {
 
     @Test
     public void testBuild() {
+        when(mHooks.isSettingDefaultEnabledByOs()).thenReturn(true);
         assertTrue(mBuilder.build(mModuleDelegate, mOnModuleBuiltCallback));
         verify(mOnModuleBuiltCallback).onResult(any(AuxiliarySearchModuleCoordinator.class));
     }

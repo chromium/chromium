@@ -21,6 +21,7 @@ import org.junit.runner.RunWith;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 import org.robolectric.annotation.Config;
 
 import org.chromium.base.ServiceLoaderUtil;
@@ -35,7 +36,8 @@ import org.chromium.chrome.browser.ui.favicon.FaviconHelperJni;
 /** Unit tests for {@link AuxiliarySearchControllerFactory}. */
 @RunWith(BaseRobolectricTestRunner.class)
 public class AuxiliarySearchControllerFactoryUnitTest {
-    @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
+    @Rule
+    public final MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
 
     @Mock private Context mContext;
     @Mock private Resources mResources;
@@ -55,13 +57,10 @@ public class AuxiliarySearchControllerFactoryUnitTest {
     @Before
     public void setUp() {
         ProfileManager.setLastUsedProfileForTesting(mProfile);
-        when(mContext.getApplicationContext()).thenReturn(mContext);
-        when(mContext.getResources()).thenReturn(mResources);
 
         AuxiliarySearchBridgeJni.setInstanceForTesting(mMockAuxiliarySearchBridgeJni);
         AuxiliarySearchTopSiteProviderBridgeJni.setInstanceForTesting(
                 mMockAuxiliarySearchTopSiteProviderBridgeJni);
-        when(mMockFaviconHelperJni.init()).thenReturn(1L);
         FaviconHelperJni.setInstanceForTesting(mMockFaviconHelperJni);
         AuxiliarySearchDonor.setSkipInitializationForTesting(true);
 
@@ -94,6 +93,9 @@ public class AuxiliarySearchControllerFactoryUnitTest {
     @Test
     @Config(sdk = VERSION_CODES.S)
     public void testCreateAuxiliarySearchController() {
+        when(mContext.getApplicationContext()).thenReturn(mContext);
+        when(mContext.getResources()).thenReturn(mResources);
+        when(mMockFaviconHelperJni.init()).thenReturn(1L);
         when(mHooks.isEnabled()).thenReturn(false);
         assertFalse(mFactory.isEnabled());
         assertNull(
@@ -154,7 +156,6 @@ public class AuxiliarySearchControllerFactoryUnitTest {
 
     @Test
     public void testIsSettingDefaultEnabledByOs() {
-        when(mHooks.isEnabled()).thenReturn(false);
         when(mHooks.isSettingDefaultEnabledByOs()).thenReturn(true);
 
         assertTrue(mFactory.isSettingDefaultEnabledByOs());

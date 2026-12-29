@@ -17,9 +17,9 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.mockito.Mock;
-import org.mockito.Mockito;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 
 import org.chromium.base.ServiceLoaderUtil;
 import org.chromium.base.test.BaseRobolectricTestRunner;
@@ -33,7 +33,8 @@ import org.chromium.chrome.browser.magic_stack.ModuleDelegate;
 /** Unit tests for {@link AuxiliarySearchModuleCoordinator}. */
 @RunWith(BaseRobolectricTestRunner.class)
 public class AuxiliarySearchModuleCoordinatorUnitTest {
-    @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
+    @Rule
+    public final MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
 
     @Mock private ModuleDelegate mModuleDelegate;
     @Mock private Runnable mOpenSettingsRunnable;
@@ -48,7 +49,6 @@ public class AuxiliarySearchModuleCoordinatorUnitTest {
                 new ContextThemeWrapper(
                         ApplicationProvider.getApplicationContext(),
                         R.style.Theme_BrowserUI_DayNight);
-        mHooks = Mockito.mock(AuxiliarySearchHooks.class);
         ServiceLoaderUtil.setInstanceForTesting(AuxiliarySearchHooks.class, mHooks);
 
         mCoordinator = new AuxiliarySearchModuleCoordinator(mModuleDelegate, mOpenSettingsRunnable);

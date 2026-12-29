@@ -29,6 +29,7 @@ import org.mockito.Mock;
 import org.mockito.Mockito;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 
 import org.chromium.base.Callback;
 import org.chromium.base.FakeTimeTestRule;
@@ -48,7 +49,9 @@ import java.util.List;
 /** Unit tests for {@link AuxiliarySearchMultiDataControllerImpl} */
 @RunWith(BaseRobolectricTestRunner.class)
 public class AuxiliarySearchMultiDataControllerImplUnitTest {
-    @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
+    @Rule
+    public final MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
+
     public @Rule FakeTimeTestRule mFakeTime = new FakeTimeTestRule();
 
     private static final int TAB_ID_1 = 1;
