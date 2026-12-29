@@ -21766,21 +21766,6 @@
             ]
         }
     ],
-    "TrackAllDeviceAccountsIos": [
-        {
-            "platforms": [
-                "ios"
-            ],
-            "experiments": [
-                {
-                    "name": "Enabled",
-                    "enable_features": [
-                        "TrackAllDeviceAccountsIos"
-                    ]
-                }
-            ]
-        }
-    ],
     "TrackAnimatedSourcesForInheritedProperties": [
         {
             "platforms": [
