@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html>
+    <head>
+        <title>Test page without theme color</title>
+    </head>
+    <body>
+        Chromium unthemed test page! This test page includes more than two hundred characters of visible text content so that Blink's LocalFrameView exceeds kVisualCharacterThreshold (200) during initial text layout and deterministically triggers DidFirstVisuallyNonEmptyPaint.
+        <span id="tick">0</span>
+        <script>
+            // Keep producing frames so compositor presentation feedback fires
+            // deterministically to flush DidFirstVisuallyNonEmptyPaint (and the
+            // resulting theme-color reset) instead of stalling on a static page.
+            let frame = 0;
+            function step() {
+                document.getElementById('tick').textContent = String(++frame);
+                if (frame < 120) {
+                    requestAnimationFrame(step);
+                }
+            }
+            requestAnimationFrame(step);
+        </script>
+    </body>
+</html>

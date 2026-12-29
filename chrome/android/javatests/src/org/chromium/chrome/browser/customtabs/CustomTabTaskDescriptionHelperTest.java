@@ -48,6 +48,8 @@ import org.chromium.ui.base.DeviceFormFactor;
 public class CustomTabTaskDescriptionHelperTest {
     private static final long THEME_COLOR_TIMEOUT_MS = 10000;
 
+    private static final String PAGE_WITHOUT_THEME_COLOR =
+            "/chrome/test/data/android/no_theme_color_test.html";
     @Rule public WebappActivityTestRule mWebappActivityTestRule = new WebappActivityTestRule();
 
     private EmbeddedTestServer mTestServer;
@@ -97,8 +99,7 @@ public class CustomTabTaskDescriptionHelperTest {
     @Restriction({DeviceFormFactor.PHONE})
     public void testPageNoThemeColorThemeColorInIntent() throws Exception {
         final int intentThemeColor = Color.GREEN;
-        final String pageWithoutThemeColorUrl =
-                mTestServer.getURL("/chrome/test/data/android/simple.html");
+        final String pageWithoutThemeColorUrl = mTestServer.getURL(PAGE_WITHOUT_THEME_COLOR);
 
         Intent launchIntent = mWebappActivityTestRule.createIntent();
         launchIntent.putExtra(WebappConstants.EXTRA_THEME_COLOR, (long) intentThemeColor);
@@ -118,8 +119,7 @@ public class CustomTabTaskDescriptionHelperTest {
     @MediumTest
     @Restriction({DeviceFormFactor.PHONE})
     public void testPageNorLaunchIntentProvidesThemeColor() throws Exception {
-        final String pageWithoutThemeColorUrl =
-                mTestServer.getURL("/chrome/test/data/android/simple.html");
+        final String pageWithoutThemeColorUrl = mTestServer.getURL(PAGE_WITHOUT_THEME_COLOR);
 
         Intent launchIntent = mWebappActivityTestRule.createIntent();
         WebappActivity webappActivity = launchWebappOnPageWithRedThemeColor(launchIntent);
@@ -142,8 +142,7 @@ public class CustomTabTaskDescriptionHelperTest {
     public void testLaunchIntentThemeColorMadeOpaque() throws Exception {
         final int intentThemeColor = Color.argb(100, 0, 255, 0);
         final int opaqueIntentThemeColor = Color.GREEN;
-        final String pageWithoutThemeColorUrl =
-                mTestServer.getURL("/chrome/test/data/android/simple.html");
+        final String pageWithoutThemeColorUrl = mTestServer.getURL(PAGE_WITHOUT_THEME_COLOR);
 
         Intent launchIntent = mWebappActivityTestRule.createIntent();
         launchIntent.putExtra(WebappConstants.EXTRA_THEME_COLOR, (long) intentThemeColor);
