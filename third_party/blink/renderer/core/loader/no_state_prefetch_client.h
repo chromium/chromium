@@ -58,7 +58,7 @@ class CORE_EXPORT NoStatePrefetchClient
   static NoStatePrefetchClient* From(Page*);
 
  private:
-  raw_ptr<WebNoStatePrefetchClient, DanglingUntriaged> client_;
+  raw_ptr<WebNoStatePrefetchClient> client_;
 };
 
 CORE_EXPORT void ProvideNoStatePrefetchClientTo(Page&, NoStatePrefetchClient*);

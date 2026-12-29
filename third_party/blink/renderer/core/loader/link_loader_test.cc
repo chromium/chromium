@@ -561,7 +561,7 @@ class ModulePreloadTestModulator final : public DummyModulator {
   bool fetched() const { return fetched_; }
 
  private:
-  raw_ptr<const ModulePreloadTestParams, DanglingUntriaged> params_;
+  raw_ptr<const ModulePreloadTestParams> params_;
   bool fetched_;
 };
 

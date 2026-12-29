@@ -845,7 +845,7 @@ class CORE_EXPORT DocumentLoader : public GarbageCollected<DocumentLoader>,
   // report feature usage to UMA histograms per page load.
   UseCounterImpl use_counter_;
 
-  raw_ptr<const base::TickClock, DanglingUntriaged> clock_;
+  raw_ptr<const base::TickClock> clock_;
 
   const Vector<mojom::blink::OriginTrialFeature>
       initiator_origin_trial_features_;
