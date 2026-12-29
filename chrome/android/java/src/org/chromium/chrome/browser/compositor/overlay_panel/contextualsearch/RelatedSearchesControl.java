@@ -25,7 +25,7 @@ import org.chromium.chrome.browser.compositor.overlay_panel.OverlayPanelInflater
 import org.chromium.chrome.browser.compositor.overlay_panel.contextualsearch.ContextualSearchPanel.RelatedSearchesSectionHost;
 import org.chromium.chrome.browser.contextualsearch.ContextualSearchUma;
 import org.chromium.chrome.browser.contextualsearch.RelatedSearchesUma;
-import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.flags.ChromeFeatures;
 import org.chromium.components.browser_ui.widget.chips.ChipProperties;
 import org.chromium.components.browser_ui.widget.chips.ChipsCoordinator;
 import org.chromium.ui.base.LocalizationUtils;
@@ -571,7 +571,7 @@ public class RelatedSearchesControl {
 
             ViewGroup.MarginLayoutParams params =
                     (ViewGroup.MarginLayoutParams) controlView.getLayoutParams();
-            if (ChromeFeatureList.sAndroidProgressBarVisualUpdate.isEnabled()) {
+            if (ChromeFeatures.AndroidProgressBarVisualUpdate.isEnabled()) {
                 params.bottomMargin =
                         mContext.getResources()
                                 .getDimensionPixelSize(

@@ -80,6 +80,7 @@ import org.chromium.chrome.browser.customtabs.content.EngagementSignalsHandler;
 import org.chromium.chrome.browser.customtabs.features.branding.MismatchNotificationData;
 import org.chromium.chrome.browser.device.DeviceClassManager;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.flags.ChromeFeatures;
 import org.chromium.chrome.browser.init.ChromeBrowserInitializer;
 import org.chromium.chrome.browser.init.ProcessInitializationHandler;
 import org.chromium.chrome.browser.metrics.UmaSessionStats;
@@ -701,7 +702,7 @@ public class CustomTabsConnection {
     public void prefetch(
             @Nullable CustomTabsSessionToken session, List<Uri> urls, PrefetchOptions options) {
         try (TraceEvent e = TraceEvent.scoped("CustomTabsConnection.prefetch")) {
-            if (!ChromeFeatureList.sCctNavigationalPrefetch.isEnabled()) {
+            if (!ChromeFeatures.CCTNavigationalPrefetch.isEnabled()) {
                 Log.w(TAG, "CCTNavigationalPrefetch is not enabled.");
                 return;
             }

@@ -46,6 +46,7 @@ import org.chromium.base.test.util.Features.DisableFeatures;
 import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.build.BuildConfig;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.flags.ChromeFeatures;
 import org.chromium.components.browser_ui.styles.SemanticColorUtils;
 import org.chromium.components.browser_ui.widget.ClipDrawableProgressBar.ProgressBarObserver;
 import org.chromium.ui.base.TestActivity;
@@ -88,8 +89,7 @@ public class ToolbarProgressBarTest {
 
                                     Resources res = activity.getResources();
                                     int heightPx;
-                                    if (ChromeFeatureList.sAndroidProgressBarVisualUpdate
-                                            .isEnabled()) {
+                                    if (ChromeFeatures.AndroidProgressBarVisualUpdate.isEnabled()) {
                                         heightPx =
                                                 res.getDimensionPixelSize(
                                                         R.dimen

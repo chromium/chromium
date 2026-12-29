@@ -17,7 +17,7 @@ import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.R;
 import org.chromium.chrome.browser.feed.SnapScrollHelper;
-import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.flags.ChromeFeatures;
 
 /** This class handles snap scroll for the search box on a {@link NewTabPage}. */
 @NullMarked
@@ -49,7 +49,7 @@ public class SnapScrollHelperImpl implements SnapScrollHelper {
         mUpdateSearchBoxOnScrollRunnable = mNewTabPageCoordinator::updateSearchBoxOnScroll;
 
         Resources res = newTabPageCoordinator.getNewTabPageLayout().getResources();
-        if (ChromeFeatureList.sAndroidProgressBarVisualUpdate.isEnabled()) {
+        if (ChromeFeatures.AndroidProgressBarVisualUpdate.isEnabled()) {
             mToolbarHeight =
                     res.getDimensionPixelSize(R.dimen.toolbar_height_no_shadow)
                             + res.getDimensionPixelSize(

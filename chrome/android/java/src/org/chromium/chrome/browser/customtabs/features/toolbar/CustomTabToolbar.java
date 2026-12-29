@@ -72,7 +72,7 @@ import org.chromium.chrome.browser.customtabs.features.branding.ToolbarBrandingD
 import org.chromium.chrome.browser.customtabs.features.branding.ToolbarBrandingOverlayCoordinator;
 import org.chromium.chrome.browser.customtabs.features.branding.ToolbarBrandingOverlayProperties;
 import org.chromium.chrome.browser.ephemeraltab.EphemeralTabCoordinator;
-import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.flags.ChromeFeatures;
 import org.chromium.chrome.browser.omnibox.LocationBar;
 import org.chromium.chrome.browser.omnibox.LocationBarDataProvider;
 import org.chromium.chrome.browser.omnibox.OmniboxStub;
@@ -1352,7 +1352,7 @@ public class CustomTabToolbar extends ToolbarLayout implements View.OnLongClickL
             final int backgroundColor = getBackground().getColor();
             if (ThemeUtils.isUsingDefaultToolbarColor(
                     context, /* isIncognito= */ false, backgroundColor)) {
-                if (ChromeFeatureList.sAndroidProgressBarVisualUpdate.isEnabled()) {
+                if (ChromeFeatures.AndroidProgressBarVisualUpdate.isEnabled()) {
                     progressBar.setBackgroundColor(
                             SemanticColorUtils.getProgressBarTrackColor(context));
                 } else {

@@ -670,7 +670,11 @@ const base::Feature* const kFeaturesExposedToJava[] = {
 // Alphabetical:
 const base::FeatureParam<bool>* const kBooleanParamsExposedToJava[] = {
 // go/keep-sorted start
+    &features::kAndroidApbJumpToCompletionNoFade,
+    &features::kAndroidApbJumpToCompletionWithFade,
     &features::kGlicNativeFreAndroidUseTrainEnterpriseCopy,
+    &kAndroidAppIntegrationMultiDataSourceSkipDeviceCheck,
+    &kAndroidAppIntegrationMultiDataSourceSkipSchemaCheck,
     &kAndroidDeviceSignalsDisclaimerClearConsent,
     &kAndroidThemeResourceProviderForceLight,
     &kCCTGoogleBottomBarVariantLayoutsGoogleDseCheckEnabled,
@@ -692,6 +696,7 @@ const base::FeatureParam<bool>* const kBooleanParamsExposedToJava[] = {
 // Alphabetical:
 const base::FeatureParam<int>* const kIntParamsExposedToJava[] = {
 // go/keep-sorted start
+    &features::kAndroidAnimatedProgressBarFpsCap,
     &features::kGlicNativeFreAndroidSkeletonTimeoutMs,
     &kCCTGoogleBottomBarNoVariantHeightDp,
     &kCCTGoogleBottomBarVariantLayoutsSingleDeckerHeightDp,
@@ -1132,6 +1137,20 @@ BASE_RUNTIME_MUTABLE_FEATURE(kIgnoreNewIntentsDuringStartup, base::FEATURE_ENABL
 // FeatureParams exposed to Java through the k*ParamsExposedToJava arrays.
 // Alphabetical:
 // go/keep-sorted start sticky_comments=yes
+// Whether to skip the device check when donating multiple data sources to
+// auxiliary search.
+BASE_FEATURE_PARAM(bool,
+                   kAndroidAppIntegrationMultiDataSourceSkipDeviceCheck,
+                   &kAndroidAppIntegrationMultiDataSource,
+                   "multi_data_source_skip_device_check",
+                   false);
+// Whether to skip the schema check when donating multiple data sources to
+// auxiliary search.
+BASE_FEATURE_PARAM(bool,
+                   kAndroidAppIntegrationMultiDataSourceSkipSchemaCheck,
+                   &kAndroidAppIntegrationMultiDataSource,
+                   "multi_data_source_skip_schema_check",
+                   false);
 BASE_FEATURE_PARAM(bool,
                    kAndroidDeviceSignalsDisclaimerClearConsent,
                    &kAndroidDeviceSignalsDisclaimer,

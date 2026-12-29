@@ -31,10 +31,6 @@ public class AuxiliarySearchUtils {
     @VisibleForTesting static final int CURRENT_SCHEMA_VERSION = 1;
 
     @VisibleForTesting
-    static final BooleanCachedFeatureParam MULTI_DATA_SOURCE_SKIP_SCHEMA_CHECK =
-            ChromeFeatureList.sAndroidAppIntegrationMultiDataSourceSkipSchemaCheck;
-
-    @VisibleForTesting
     static final BooleanCachedFeatureParam MULTI_DATA_SOURCE_SKIP_DEVICE_CHECK =
             ChromeFeatureList.sAndroidAppIntegrationMultiDataSourceSkipDeviceCheck;
 

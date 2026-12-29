@@ -501,6 +501,26 @@ bool IsWebUIToolbarFullyEnabled() {
 #if BUILDFLAG(IS_ANDROID)
 BASE_FEATURE(kAndroidAnimatedProgressBarInBrowser,
              base::FEATURE_DISABLED_BY_DEFAULT);
+// The maximum frame rate of the animated progress bar, or 0 for no cap.
+BASE_FEATURE_PARAM(int,
+                   kAndroidAnimatedProgressBarFpsCap,
+                   &kAndroidAnimatedProgressBarInBrowser,
+                   "fps_cap",
+                   0);
+// Whether the animated progress bar jumps to completion and then fades out
+// when the page finishes loading.
+BASE_FEATURE_PARAM(bool,
+                   kAndroidApbJumpToCompletionWithFade,
+                   &kAndroidAnimatedProgressBarInBrowser,
+                   "jump_to_completion_with_fade",
+                   false);
+// Whether the animated progress bar jumps to completion and hides without
+// fading out when the page finishes loading.
+BASE_FEATURE_PARAM(bool,
+                   kAndroidApbJumpToCompletionNoFade,
+                   &kAndroidAnimatedProgressBarInBrowser,
+                   "jump_to_completion_no_fade",
+                   false);
 
 bool IsAndroidAnimatedProgressBarInBrowserEnabled() {
   return base::FeatureList::IsEnabled(

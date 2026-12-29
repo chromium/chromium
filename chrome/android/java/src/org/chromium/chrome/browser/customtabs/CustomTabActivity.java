@@ -370,7 +370,7 @@ public class CustomTabActivity extends BaseCustomTabActivity {
 
         if (isActivityFinishingOrDestroyed()) return;
 
-        if (ChromeFeatureList.sAndroidAppIntegrationMultiDataSource.isEnabled()) {
+        if (ChromeFeatures.AndroidAppIntegrationMultiDataSource.isEnabled()) {
             // TODO(https://crbug.com/397457989): Removes this log once the feature is launched.
             Log.i(TAG, "To create AuxiliarySearchController on deferred startup.");
             var windowAndroid = assertNonNull(getWindowAndroid());

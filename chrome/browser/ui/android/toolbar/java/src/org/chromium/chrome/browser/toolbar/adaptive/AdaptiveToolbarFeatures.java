@@ -14,6 +14,7 @@ import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.contextual_tasks.ContextualTasksUtils;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.flags.ChromeFeatures;
 import org.chromium.chrome.browser.glic.GlicEnabling;
 import org.chromium.chrome.browser.preferences.Pref;
 import org.chromium.chrome.browser.profiles.Profile;
@@ -173,7 +174,7 @@ public class AdaptiveToolbarFeatures {
     }
 
     public static boolean isTabGroupingPageActionEnabled() {
-        return ChromeFeatureList.sCpaTabGroupingButton.isEnabled();
+        return ChromeFeatures.ContextualPageActionTabGrouping.isEnabled();
     }
 
     /**

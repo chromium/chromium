@@ -48,6 +48,7 @@ import org.chromium.chrome.browser.compositor.CompositorViewHolder;
 import org.chromium.chrome.browser.crash.ChromePureJavaExceptionReporter;
 import org.chromium.chrome.browser.customtabs.CustomTabDelegateFactory;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.flags.ChromeFeatures;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tab.TabBuilder;
@@ -618,7 +619,7 @@ public class WarmupManager {
             String url, boolean usePrefetchProxy, @Nullable String verifiedSourceOrigin) {
         try (TraceEvent e = TraceEvent.scoped("WarmupManager.startPrefetchFromCct")) {
             ThreadUtils.assertOnUiThread();
-            if (!ChromeFeatureList.sCctNavigationalPrefetch.isEnabled()) {
+            if (!ChromeFeatures.CCTNavigationalPrefetch.isEnabled()) {
                 Log.w(TAG, "CCTNavigationalPrefetch is not enabled.");
                 return;
             }

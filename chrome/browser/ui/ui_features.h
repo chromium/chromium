@@ -362,6 +362,9 @@ BASE_DECLARE_FEATURE(kNonMilestoneUpdateToast);
 
 #if BUILDFLAG(IS_ANDROID)
 BASE_DECLARE_FEATURE(kAndroidAnimatedProgressBarInBrowser);
+BASE_DECLARE_FEATURE_PARAM(int, kAndroidAnimatedProgressBarFpsCap);
+BASE_DECLARE_FEATURE_PARAM(bool, kAndroidApbJumpToCompletionWithFade);
+BASE_DECLARE_FEATURE_PARAM(bool, kAndroidApbJumpToCompletionNoFade);
 
 bool IsAndroidAnimatedProgressBarInBrowserEnabled();
 #endif  // BUILDFLAG(IS_ANDROID)

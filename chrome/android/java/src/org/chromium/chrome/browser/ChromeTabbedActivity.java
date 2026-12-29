@@ -1395,7 +1395,7 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
                         PaneId.CROSS_DEVICE,
                         LazyOneshotSupplier.fromSupplier(this::createCrossDevicePane));
             }
-            if (ChromeFeatureList.sHistoryPaneAndroid.isEnabled()) {
+            if (ChromeFeatures.HistoryPaneAndroid.isEnabled()) {
                 builder.registerPane(
                         PaneId.HISTORY, LazyOneshotSupplier.fromSupplier(this::createHistoryPane));
             }

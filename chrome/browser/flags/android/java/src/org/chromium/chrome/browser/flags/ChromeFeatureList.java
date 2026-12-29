@@ -954,8 +954,6 @@ public abstract class ChromeFeatureList {
                     ANDROID_ADAPTIVE_UI_TRANSITIONS,
                     /* defaultValue= */ false,
                     /* defaultValueInTests= */ true);
-    public static final CachedFlag sAndroidAnimatedProgressBarInBrowser =
-            newCachedFlag(ANDROID_ANIMATED_PROGRESS_BAR_IN_BROWSER, /* defaultValue= */ false);
     public static final CachedFlag sAndroidApb144Patch1 = newCachedFlag(APB144_PATCH1, true);
     public static final CachedFlag sAndroidApb144Patch2 = newCachedFlag(APB144_PATCH2, true);
     public static final CachedFlag sAndroidApb144Patch3 = newCachedFlag(APB144_PATCH3, true);
@@ -963,8 +961,6 @@ public abstract class ChromeFeatureList {
     public static final CachedFlag sAndroidApb144Patch6 = newCachedFlag(APB144_PATCH6, true);
     public static final CachedFlag sAndroidApb144Patch7 = newCachedFlag(APB144_PATCH7, true);
     public static final CachedFlag sAndroidApb144Patch8 = newCachedFlag(APB144_PATCH8, true);
-    public static final CachedFlag sAndroidAppIntegrationMultiDataSource =
-            newCachedFlag(ANDROID_APP_INTEGRATION_MULTI_DATA_SOURCE, true);
     public static final CachedFlag sAndroidAppRatingPrompt =
             newCachedFlag(
                     ANDROID_APP_RATING_PROMPT,
@@ -1005,11 +1001,6 @@ public abstract class ChromeFeatureList {
                     ANDROID_PROGRESS_BAR_CANCEL_ON_WINDOW_INVISIBLE,
                     /* defaultValue= */ false,
                     /* defaultValueInTests= */ true);
-    public static final CachedFlag sAndroidProgressBarVisualUpdate =
-            newCachedFlag(
-                    ANDROID_PROGRESS_BAR_VISUAL_UPDATE,
-                    /* defaultValue= */ false,
-                    /* defaultValueInTests= */ false);
     public static final CachedFlag sAndroidRestoreOnStartupPolicy =
             newCachedFlag(ANDROID_RESTORE_ON_STARTUP_POLICY, /* defaultValue= */ false);
     public static final CachedFlag sAndroidTabPersistentStoreActiveTabPrefs =
@@ -1041,8 +1032,6 @@ public abstract class ChromeFeatureList {
                     /* defaultValueInTests= */ true);
     public static final CachedFlag sAsyncNotificationManager =
             newCachedFlag(ASYNC_NOTIFICATION_MANAGER, false, true);
-    public static final CachedFlag sAutomotiveBackButtonBarStreamline =
-            newCachedFlag(AUTOMOTIVE_BACK_BUTTON_BAR_STREAMLINE, /* defaultValue= */ true);
     public static final CachedFlag sAvoidRecreateOnTouchscreenOrColorModeChange =
             newCachedFlag(
                     AVOID_RECREATE_ON_TOUCHSCREEN_OR_COLOR_MODE_CHANGE, /* defaultValue= */ true);
@@ -1080,8 +1069,6 @@ public abstract class ChromeFeatureList {
                     /* defaultValue= */ false,
                     /* defaultValueInTests= */ true);
     public static final CachedFlag sCctCloseLogging = newCachedFlag(CCT_CLOSE_LOGGING, false);
-    public static final CachedFlag sCctDestroyTabWhenModelIsEmpty =
-            newCachedFlag(CCT_DESTROY_TAB_WHEN_MODEL_IS_EMPTY, true);
     public static final CachedFlag sCctEarlyInitPowerManager =
             newCachedFlag(
                     CCT_EARLY_INIT_POWER_MANAGER,
@@ -1089,11 +1076,6 @@ public abstract class ChromeFeatureList {
                     /* defaultValueInTests= */ true);
     public static final CachedFlag sCctNavigationInfoScreenshot =
             newCachedFlag(CCT_NAVIGATION_INFO_SCREENSHOT, false);
-    public static final CachedFlag sCctNavigationalPrefetch =
-            newCachedFlag(
-                    CCT_NAVIGATIONAL_PREFETCH,
-                    /* defaultValue= */ false,
-                    /* defaultValueInTests= */ true);
     public static final CachedFlag sCctPageContentRequestAllowed =
             newCachedFlag(CCT_PAGE_CONTENT_REQUEST_ALLOWED, true);
     public static final CachedFlag sCctPageContentRequestEnabled =
@@ -1131,11 +1113,6 @@ public abstract class ChromeFeatureList {
     public static final CachedFlag sContextualTasks = newCachedFlag(CONTEXTUAL_TASKS, false);
     public static final CachedFlag sContextualTasksSidePanel =
             newCachedFlag(CONTEXTUAL_TASKS_SIDE_PANEL, false);
-    public static final CachedFlag sCpaTabGroupingButton =
-            newCachedFlag(
-                    CONTEXTUAL_PAGE_ACTION_TAB_GROUPING,
-                    /* defaultValue= */ false,
-                    /* defaultValueInTests= */ true);
     public static final CachedFlag sDeferArchivedTabModelCreation =
             newCachedFlag(
                     DEFER_ARCHIVED_TAB_MODEL_CREATION,
@@ -1210,8 +1187,6 @@ public abstract class ChromeFeatureList {
             newCachedFlag(
                     ENABLE_BROWSER_WINDOW_INTERFACE_FOR_CUSTOM_TAB_ACTIVITY,
                     /* defaultValue= */ true);
-    public static final CachedFlag sEnableFullscreenToAnyScreenAndroid =
-            newCachedFlag(ENABLE_FULLSCREEN_TO_ANY_SCREEN_ANDROID, false, true);
     public static final CachedFlag sEnableXAxisActivityTransition =
             newCachedFlag(ENABLE_X_AXIS_ACTIVITY_TRANSITION, false);
     public static final CachedFlag sEnforceIncognitoIsolation =
@@ -1240,11 +1215,6 @@ public abstract class ChromeFeatureList {
                     GLIC_BACKGROUND_TRIGGERING,
                     /* defaultValue= */ false,
                     /* defaultValueInTests= */ !BuildConfig.IS_DESKTOP_ANDROID);
-    public static final CachedFlag sHistoryPaneAndroid =
-            newCachedFlag(
-                    HISTORY_PANE_ANDROID,
-                    /* defaultValue= */ false,
-                    /* defaultValueInTests= */ true);
     public static final CachedFlag sHomeButtonRemoval =
             newCachedFlag(HOME_BUTTON_REMOVAL, /* defaultValue= */ false);
     public static final CachedFlag sInAppUpdateFlow =
@@ -1298,7 +1268,6 @@ public abstract class ChromeFeatureList {
                     ONE_STEP_AIM_ACCESS,
                     /* defaultValue= */ false,
                     /* defaultValueInTests= */ true);
-    public static final CachedFlag sPaintPreviewDemo = newCachedFlag(PAINT_PREVIEW_DEMO, false);
     public static final CachedFlag sPdfReuseFragment =
             newCachedFlag(
                     PDF_REUSE_FRAGMENT, /* defaultValue= */ false, /* defaultValueInTests= */ true);
@@ -1406,7 +1375,6 @@ public abstract class ChromeFeatureList {
                     sAiOverlayDialog,
                     sAllocInstanceIdIncreasedDefaultRange,
                     sAndroidAdaptiveUiTransitions,
-                    sAndroidAnimatedProgressBarInBrowser,
                     sAndroidApb144Patch1,
                     sAndroidApb144Patch2,
                     sAndroidApb144Patch3,
@@ -1414,7 +1382,6 @@ public abstract class ChromeFeatureList {
                     sAndroidApb144Patch6,
                     sAndroidApb144Patch7,
                     sAndroidApb144Patch8,
-                    sAndroidAppIntegrationMultiDataSource,
                     sAndroidAppRatingPrompt,
                     sAndroidAutoMintedTwa,
                     sAndroidAutoProjected,
@@ -1429,7 +1396,6 @@ public abstract class ChromeFeatureList {
                     sAndroidPageInfoAsAppMenuItem,
                     sAndroidPrewarmPluralRules,
                     sAndroidProgressBarCancelOnWindowInvisible,
-                    sAndroidProgressBarVisualUpdate,
                     sAndroidRestoreOnStartupPolicy,
                     sAndroidTabPersistentStoreActiveTabPrefs,
                     sAndroidTabUiRefactor,
@@ -1441,7 +1407,6 @@ public abstract class ChromeFeatureList {
                     sArchivedTabsTeardown,
                     sAsyncFirstFrameDrawn,
                     sAsyncNotificationManager,
-                    sAutomotiveBackButtonBarStreamline,
                     sAvoidRecreateOnTouchscreenOrColorModeChange,
                     sBackGestureReflectsDesktopBehavior,
                     sBackgroundThreadPoolFieldTrial,
@@ -1455,10 +1420,8 @@ public abstract class ChromeFeatureList {
                     sCacheIsMultiInstanceApi31Enabled,
                     sCctAlwaysOpenInBrowser,
                     sCctCloseLogging,
-                    sCctDestroyTabWhenModelIsEmpty,
                     sCctEarlyInitPowerManager,
                     sCctNavigationInfoScreenshot,
-                    sCctNavigationalPrefetch,
                     sCctPageContentRequestAllowed,
                     sCctPageContentRequestEnabled,
                     sCctResetTimeoutAllowed,
@@ -1476,7 +1439,6 @@ public abstract class ChromeFeatureList {
                     sContextualPanelCloseButton,
                     sContextualTasks,
                     sContextualTasksSidePanel,
-                    sCpaTabGroupingButton,
                     sDeferArchivedTabModelCreation,
                     sDensityChangeRecreationRaceFix,
                     sDesktopAndroidLinkCapturing,
@@ -1500,7 +1462,6 @@ public abstract class ChromeFeatureList {
                     sEnableAndroidSidePanelManualResizing,
                     sEnableAndroidSplitView,
                     sEnableBrowserWindowInterfaceForCustomTabActivity,
-                    sEnableFullscreenToAnyScreenAndroid,
                     sEnableXAxisActivityTransition,
                     sEnforceIncognitoIsolation,
                     sFixToolbarHairlineRegression,
@@ -1511,7 +1472,6 @@ public abstract class ChromeFeatureList {
                     sGlicBackgroundActuation,
                     sGlicBackgroundActuationTabGroupSync,
                     sGlicBackgroundTriggering,
-                    sHistoryPaneAndroid,
                     sHomeButtonRemoval,
                     sInAppUpdateFlow,
                     sLensBypassCompressionForC2pa,
@@ -1526,7 +1486,6 @@ public abstract class ChromeFeatureList {
                     sOffloadStartupSettingsObservers,
                     sOnStartupSettingsUiDesktop,
                     sOneStepAimAccess,
-                    sPaintPreviewDemo,
                     sPdfReuseFragment,
                     sPersistAcrossReboots,
                     sPersistAcrossRebootsDebugLogs,
@@ -1802,12 +1761,6 @@ public abstract class ChromeFeatureList {
 
     // Parameter names.
     // keep-sorted start group_prefixes=["public static final String"]
-    public static final String ANDROID_ANIMATED_PROGRESS_BAR_IN_BROWSER_FPS_CAP = "fps_cap";
-    public static final String ANDROID_ANIMATED_PROGRESS_BAR_IN_BROWSER_JUMP_TO_COMPLETION_NO_FADE =
-            "jump_to_completion_no_fade";
-    public static final String
-            ANDROID_ANIMATED_PROGRESS_BAR_IN_BROWSER_JUMP_TO_COMPLETION_WITH_FADE =
-                    "jump_to_completion_with_fade";
     public static final String ANDROID_DEVICE_SIGNALS_DISCLAIMER_CLEAR_CONSENT =
             "clear_device_signals_permission_on_startup";
     public static final String ANDROID_THEME_RESOURCE_PROVIDER_FORCE_LIGHT = "force_light_theme";
@@ -1832,21 +1785,6 @@ public abstract class ChromeFeatureList {
 
     // CachedFeatureParam instances.
     /* Alphabetical order by feature name, arbitrary order by param name: */
-    public static final IntCachedFeatureParam sAndroidAnimatedProgressBarFpsCap =
-            newIntCachedFeatureParam(
-                    ANDROID_ANIMATED_PROGRESS_BAR_IN_BROWSER,
-                    ANDROID_ANIMATED_PROGRESS_BAR_IN_BROWSER_FPS_CAP,
-                    0);
-    public static final BooleanCachedFeatureParam sAndroidApbJumpToCompletionWithFade =
-            newBooleanCachedFeatureParam(
-                    ANDROID_ANIMATED_PROGRESS_BAR_IN_BROWSER,
-                    ANDROID_ANIMATED_PROGRESS_BAR_IN_BROWSER_JUMP_TO_COMPLETION_WITH_FADE,
-                    false);
-    public static final BooleanCachedFeatureParam sAndroidApbJumpToCompletionNoFade =
-            newBooleanCachedFeatureParam(
-                    ANDROID_ANIMATED_PROGRESS_BAR_IN_BROWSER,
-                    ANDROID_ANIMATED_PROGRESS_BAR_IN_BROWSER_JUMP_TO_COMPLETION_NO_FADE,
-                    false);
     public static final BooleanCachedFeatureParam sLockTopControlsForceAdjustHeightOnStartup =
             newBooleanCachedFeatureParam(
                     LOCK_TOP_CONTROLS_ON_LARGE_TABLETS_V2, "adjust_tab_strip_on_startup", true);
@@ -1858,12 +1796,6 @@ public abstract class ChromeFeatureList {
 
     public static final BooleanCachedFeatureParam sAndroidAppRatingPromptBypassChecks =
             newBooleanCachedFeatureParam(ANDROID_APP_RATING_PROMPT, "bypass_checks", false);
-    public static final BooleanCachedFeatureParam
-            sAndroidAppIntegrationMultiDataSourceSkipSchemaCheck =
-                    newBooleanCachedFeatureParam(
-                            ANDROID_APP_INTEGRATION_MULTI_DATA_SOURCE,
-                            "multi_data_source_skip_schema_check",
-                            false);
     public static final BooleanCachedFeatureParam
             sAndroidAppIntegrationMultiDataSourceSkipDeviceCheck =
                     newBooleanCachedFeatureParam(
@@ -2157,11 +2089,7 @@ public abstract class ChromeFeatureList {
     public static final List<CachedFeatureParam<?>> sParamsCached =
             List.of(
                     // keep-sorted start
-                    sAndroidAnimatedProgressBarFpsCap,
-                    sAndroidApbJumpToCompletionNoFade,
-                    sAndroidApbJumpToCompletionWithFade,
                     sAndroidAppIntegrationMultiDataSourceSkipDeviceCheck,
-                    sAndroidAppIntegrationMultiDataSourceSkipSchemaCheck,
                     sAndroidAppRatingPromptBypassChecks,
                     sAndroidBottomBarAlwaysUseFilledGlicIcon,
                     sAndroidBottomBarDefaultUserEnabled,

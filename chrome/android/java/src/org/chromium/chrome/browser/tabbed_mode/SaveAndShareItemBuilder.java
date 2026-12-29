@@ -14,7 +14,7 @@ import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.R;
 import org.chromium.chrome.browser.app.appmenu.AppMenuItemTheme;
 import org.chromium.chrome.browser.app.appmenu.AppMenuItemUtils;
-import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.flags.ChromeFeatures;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tabmodel.TabModelSelector;
 import org.chromium.ui.modelutil.MVCListAdapter.ListItem;
@@ -120,7 +120,7 @@ public class SaveAndShareItemBuilder {
     @Contract("_, null -> false")
     public boolean shouldShowPaintPreview(boolean isNativePage, @Nullable Tab currentTab) {
         return currentTab != null
-                && ChromeFeatureList.sPaintPreviewDemo.isEnabled()
+                && ChromeFeatures.PaintPreviewDemo.isEnabled()
                 && !isNativePage
                 && !isIncognitoShowing();
     }

@@ -412,6 +412,12 @@ BASE_DECLARE_FEATURE_PARAM(bool, kTouchToSearchCalloutIph);
 BASE_DECLARE_FEATURE_PARAM(bool, kXplatSyncedSetupThemesObservationOnly);
 BASE_DECLARE_FEATURE_PARAM(
     bool,
+    kAndroidAppIntegrationMultiDataSourceSkipDeviceCheck);
+BASE_DECLARE_FEATURE_PARAM(
+    bool,
+    kAndroidAppIntegrationMultiDataSourceSkipSchemaCheck);
+BASE_DECLARE_FEATURE_PARAM(
+    bool,
     kCCTGoogleBottomBarVariantLayoutsGoogleDseCheckEnabled);
 BASE_DECLARE_FEATURE_PARAM(int, kCCTGoogleBottomBarNoVariantHeightDp);
 BASE_DECLARE_FEATURE_PARAM(int, kCCTGoogleBottomBarVariantLayoutsVariantLayout);

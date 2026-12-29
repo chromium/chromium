@@ -194,7 +194,7 @@ public class ToolbarProgressBarLayer implements TopControlLayer {
 
         int toolbarPosition = mControlsPositionSupplier.get();
         int yOffset;
-        if (ChromeFeatureList.sAndroidAnimatedProgressBarInBrowser.isEnabled()) {
+        if (ChromeFeatures.AndroidAnimatedProgressBarInBrowser.isEnabled()) {
             // TODO(peilinwang) update these calculations and move them to the stackers
             // when the progress bar gets decoupled from the toolbar and when top
             // stacker is complete. Note: the hairline is a TopControlsLayer, but is not
@@ -265,7 +265,7 @@ public class ToolbarProgressBarLayer implements TopControlLayer {
      * bottom of its anchor view.
      */
     public static int getTopAnchoredProgressBarGravity() {
-        return ChromeFeatureList.sAndroidAnimatedProgressBarInBrowser.isEnabled()
+        return ChromeFeatures.AndroidAnimatedProgressBarInBrowser.isEnabled()
                         && ChromeFeatureList.sAndroidApb144Patch4.isEnabled()
                 ? Gravity.BOTTOM
                 : Gravity.CENTER;

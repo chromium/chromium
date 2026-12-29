@@ -20,7 +20,7 @@ import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.LaunchIntentDispatcher;
 import org.chromium.chrome.browser.app.ChromeActivity;
 import org.chromium.chrome.browser.app.tab_activity_glue.ReparentingTask;
-import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.flags.ChromeFeatures;
 import org.chromium.chrome.browser.multiwindow.MultiInstanceManager.NewWindowAppSource;
 import org.chromium.chrome.browser.multiwindow.MultiInstanceOrchestratorFactory;
 import org.chromium.chrome.browser.tabmodel.TabClosureParams;
@@ -154,8 +154,7 @@ public class InterceptNavigationDelegateClientImpl implements InterceptNavigatio
         // apps (crbug.com/41174521).
         if (wasTabLaunchedFromExternalApp()) {
             Activity activity = assumeNonNull(getActivity());
-            if (ChromeFeatureList.sCctDestroyTabWhenModelIsEmpty.isEnabled()
-                    && mTab.isCustomTab()) {
+            if (ChromeFeatures.CCTDestroyTabWhenModelIsEmpty.isEnabled() && mTab.isCustomTab()) {
                 activity.finish();
             } else if (getOrCreateRedirectHandler().wasTaskStartedByExternalIntent()) {
                 // If Chrome was only launched to perform a redirect, don't keep

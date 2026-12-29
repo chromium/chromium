@@ -25,6 +25,7 @@ import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.browser_controls.BrowserControlsStateProvider;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.flags.ChromeFeatures;
 import org.chromium.chrome.browser.theme.ThemeUtils;
 import org.chromium.components.browser_ui.styles.ChromeColors;
 import org.chromium.components.browser_ui.styles.SemanticColorUtils;
@@ -233,7 +234,7 @@ public class ToolbarProgressBar extends ClipDrawableProgressBar
         setAlpha(0.0f);
         mAnimationLogic = new ProgressAnimationSmooth();
 
-        if (!ChromeFeatureList.sAndroidAnimatedProgressBarInBrowser.isEnabled()) {
+        if (!ChromeFeatures.AndroidAnimatedProgressBarInBrowser.isEnabled()) {
             setVisibility(View.VISIBLE);
         }
 
@@ -245,7 +246,7 @@ public class ToolbarProgressBar extends ClipDrawableProgressBar
 
     @Override
     protected boolean useGradientDrawable() {
-        return ChromeFeatureList.sAndroidProgressBarVisualUpdate.isEnabled();
+        return ChromeFeatures.AndroidProgressBarVisualUpdate.isEnabled();
     }
 
     public void setAnimatingView(ToolbarProgressBarAnimatingView animatingView) {
@@ -380,9 +381,9 @@ public class ToolbarProgressBar extends ClipDrawableProgressBar
         // Here, we update the progress to 1.0 regardless of the value of fadeOut, so that it jumps
         // to the end immediately. Afterwards, we check fadeOut and the feature param to fade.
         boolean apbJumpToCompletionWithFade =
-                ChromeFeatureList.sAndroidApbJumpToCompletionWithFade.getValue();
+                ChromeFeatures.AndroidApbJumpToCompletionWithFade.getValue();
         boolean apbJumpToCompletionNoFade =
-                ChromeFeatureList.sAndroidApbJumpToCompletionNoFade.getValue();
+                ChromeFeatures.AndroidApbJumpToCompletionNoFade.getValue();
         if (!MathUtils.areFloatsEqual(getProgress(), 1.0f)) {
             if (apbJumpToCompletionWithFade || apbJumpToCompletionNoFade) {
                 super.setProgress(1.0f);
@@ -550,7 +551,7 @@ public class ToolbarProgressBar extends ClipDrawableProgressBar
 
     private int getCompositedAnimationFpsCap() {
         if (mCachedFpsCap == null) {
-            mCachedFpsCap = ChromeFeatureList.sAndroidAnimatedProgressBarFpsCap.getValue();
+            mCachedFpsCap = ChromeFeatures.AndroidAnimatedProgressBarFpsCap.getValue();
         }
         return mCachedFpsCap;
     }
@@ -586,7 +587,7 @@ public class ToolbarProgressBar extends ClipDrawableProgressBar
         // The default toolbar has specific colors to use.
         if ((isDefaultTheme || ColorUtils.isThemeColorTooBright(color)) && !isIncognito) {
             setForegroundColor(SemanticColorUtils.getProgressBarForeground(getContext()));
-            if (ChromeFeatureList.sAndroidProgressBarVisualUpdate.isEnabled()) {
+            if (ChromeFeatures.AndroidProgressBarVisualUpdate.isEnabled()) {
                 setBackgroundColor(SemanticColorUtils.getProgressBarTrackColor(getContext()));
                 setProgressGapBackgroundColor(color);
             } else {
@@ -606,7 +607,7 @@ public class ToolbarProgressBar extends ClipDrawableProgressBar
         setBackgroundColor(
                 ColorUtils.getColorWithOverlay(
                         color, Color.WHITE, THEMED_BACKGROUND_WHITE_FRACTION));
-        if (ChromeFeatureList.sAndroidProgressBarVisualUpdate.isEnabled()) {
+        if (ChromeFeatures.AndroidProgressBarVisualUpdate.isEnabled()) {
             setProgressGapBackgroundColor(color);
         }
     }

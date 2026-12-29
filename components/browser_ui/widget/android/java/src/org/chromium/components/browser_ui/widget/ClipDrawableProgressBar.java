@@ -23,6 +23,7 @@ import org.chromium.base.ObserverList;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.flags.ChromeFeatures;
 import org.chromium.components.browser_ui.styles.SemanticColorUtils;
 
 /** An alternative progress bar implemented using ClipDrawable for simplicity and performance. */
@@ -430,7 +431,7 @@ public class ClipDrawableProgressBar extends ImageView {
             mCompositedLayersVisibility = VISIBLE;
         }
 
-        if (ChromeFeatureList.sAndroidApbJumpToCompletionWithFade.getValue()) {
+        if (ChromeFeatures.AndroidApbJumpToCompletionWithFade.getValue()) {
             for (ProgressBarObserver observer : mObservers) {
                 observer.onVisibleProgressUpdated();
             }
@@ -447,7 +448,7 @@ public class ClipDrawableProgressBar extends ImageView {
     }
 
     public boolean shouldAnimateCompositedLayer() {
-        return ChromeFeatureList.sAndroidAnimatedProgressBarInBrowser.isEnabled();
+        return ChromeFeatures.AndroidAnimatedProgressBarInBrowser.isEnabled();
     }
 
     public int getCompositedVisibilityForTesting() {

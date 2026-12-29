@@ -67,6 +67,7 @@ import org.chromium.chrome.browser.browser_controls.BrowserStateBrowserControlsV
 import org.chromium.chrome.browser.browser_controls.TopControlsStacker;
 import org.chromium.chrome.browser.browser_controls.TopControlsStacker.TopControlType;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.flags.ChromeFeatures;
 import org.chromium.chrome.browser.layouts.LayoutType;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.tab.Tab;
@@ -418,7 +419,7 @@ public class ToolbarPositionControllerTest {
                 .thenAnswer(inv -> mBrowserControlsSizer.getTopControlsMinHeight());
         mControlContainerLayoutParams.gravity = Gravity.START | Gravity.TOP;
         boolean animatedProgressBarEnabled =
-                ChromeFeatureList.sAndroidAnimatedProgressBarInBrowser.isEnabled()
+                ChromeFeatures.AndroidAnimatedProgressBarInBrowser.isEnabled()
                         && ChromeFeatureList.sAndroidApb144Patch4.isEnabled();
         mProgressBarLayoutParams.gravity =
                 animatedProgressBarEnabled ? Gravity.BOTTOM : Gravity.CENTER;
@@ -1693,7 +1694,7 @@ public class ToolbarPositionControllerTest {
         mController.updateProgressBarAnchor();
         RobolectricUtil.runAllBackgroundAndUi();
         boolean animatedProgressBarEnabled =
-                ChromeFeatureList.sAndroidAnimatedProgressBarInBrowser.isEnabled()
+                ChromeFeatures.AndroidAnimatedProgressBarInBrowser.isEnabled()
                         && ChromeFeatureList.sAndroidApb144Patch4.isEnabled();
         assertEquals(
                 animatedProgressBarEnabled ? Gravity.BOTTOM : Gravity.CENTER,

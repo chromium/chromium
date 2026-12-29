@@ -98,6 +98,7 @@ import org.chromium.chrome.browser.findinpage.FindToolbarManager;
 import org.chromium.chrome.browser.findinpage.FindToolbarObserver;
 import org.chromium.chrome.browser.flags.ActivityType;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.flags.ChromeFeatures;
 import org.chromium.chrome.browser.fullscreen.FullscreenManager;
 import org.chromium.chrome.browser.fullscreen.FullscreenOptions;
 import org.chromium.chrome.browser.gesturenav.GestureNavigationUtils;
@@ -1239,7 +1240,7 @@ public class ToolbarManager
                 mToolbarLongPressMenuHandler.getOnLongClickListener();
 
         ViewStub progressBarStub = mActivity.findViewById(R.id.progress_bar_stub);
-        if (ChromeFeatureList.sAndroidProgressBarVisualUpdate.isEnabled()) {
+        if (ChromeFeatures.AndroidProgressBarVisualUpdate.isEnabled()) {
             ViewGroup.LayoutParams progressBarParams = progressBarStub.getLayoutParams();
             progressBarParams.height =
                     mActivity

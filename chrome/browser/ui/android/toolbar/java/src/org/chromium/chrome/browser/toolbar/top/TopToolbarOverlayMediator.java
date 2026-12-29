@@ -27,6 +27,7 @@ import org.chromium.chrome.browser.browser_controls.BrowserControlsStateProvider
 import org.chromium.chrome.browser.browser_controls.BrowserControlsUtils;
 import org.chromium.chrome.browser.browser_controls.BrowserControlsVisibilityManager;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.flags.ChromeFeatures;
 import org.chromium.chrome.browser.layouts.LayoutStateProvider;
 import org.chromium.chrome.browser.layouts.LayoutStateProvider.LayoutStateObserver;
 import org.chromium.chrome.browser.layouts.LayoutType;
@@ -225,7 +226,7 @@ public class TopToolbarOverlayMediator implements ThemeColorObserver {
 
                             @Override
                             public void onLoadProgressChanged(Tab tab, float progress) {
-                                if (ChromeFeatureList.sAndroidAnimatedProgressBarInBrowser
+                                if (ChromeFeatures.AndroidAnimatedProgressBarInBrowser
                                         .isEnabled()) {
                                     if (ChromeFeatureList.sAndroidApb144Patch6.isEnabled()) {
                                         return;
@@ -558,7 +559,7 @@ public class TopToolbarOverlayMediator implements ThemeColorObserver {
     /** Update the state of the composited progress bar. */
     private void updateProgress() {
         // Tablets have their own version of a progress "spinner".
-        if (!ChromeFeatureList.sAndroidAnimatedProgressBarInBrowser.isEnabled() && isTablet()) {
+        if (!ChromeFeatures.AndroidAnimatedProgressBarInBrowser.isEnabled() && isTablet()) {
             return;
         }
 
@@ -578,7 +579,7 @@ public class TopToolbarOverlayMediator implements ThemeColorObserver {
                 TopToolbarOverlayProperties.PROGRESS_BAR_INFO,
                 mModel.get(TopToolbarOverlayProperties.PROGRESS_BAR_INFO));
 
-        if (ChromeFeatureList.sAndroidAnimatedProgressBarInBrowser.isEnabled()
+        if (ChromeFeatures.AndroidAnimatedProgressBarInBrowser.isEnabled()
                 && !ChromeFeatureList.sAndroidApb144Patch6.isEnabled()) {
             if (drawingInfo.visible && !mProgressBarAnimation.isStarted()) {
                 mAnimatedProgress = 0;

@@ -13,6 +13,7 @@ import androidx.annotation.VisibleForTesting;
 import org.chromium.base.MathUtils;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.flags.ChromeFeatures;
 import org.chromium.ui.modelutil.PropertyModel;
 
 /**
@@ -73,7 +74,7 @@ class LoadProgressSimulator {
     /** Cancels simulating load progress. */
     public void cancel() {
         if (!ChromeFeatureList.sAndroidApb144Patch7.isEnabled()
-                || !ChromeFeatureList.sAndroidAnimatedProgressBarInBrowser.isEnabled()
+                || !ChromeFeatures.AndroidAnimatedProgressBarInBrowser.isEnabled()
                 || (mIsStarted && !MathUtils.areFloatsEqual(mProgress, 1.0f))) {
             mModel.set(
                     LoadProgressProperties.COMPLETION_STATE,

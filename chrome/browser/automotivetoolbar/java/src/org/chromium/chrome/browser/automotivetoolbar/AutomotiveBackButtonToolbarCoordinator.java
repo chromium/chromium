@@ -18,7 +18,7 @@ import androidx.appcompat.widget.Toolbar;
 
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.chrome.browser.back_press.BackPressManager;
-import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.flags.ChromeFeatures;
 import org.chromium.chrome.browser.fullscreen.FullscreenManager;
 import org.chromium.chrome.browser.fullscreen.FullscreenOptions;
 import org.chromium.chrome.browser.tab.Tab;
@@ -213,7 +213,7 @@ public class AutomotiveBackButtonToolbarCoordinator {
      */
     public static boolean isAutomotiveBackButtonBarStreamlineSupported(Context context) {
         return DisplayUtil.doesDeviceHaveCarmaPhase1Version2Compliance(context)
-                && ChromeFeatureList.sAutomotiveBackButtonBarStreamline.isEnabled();
+                && ChromeFeatures.AutomotiveBackButtonBarStreamline.isEnabled();
     }
 
     // Streamlines the back button toolbar in Android Automotive if
