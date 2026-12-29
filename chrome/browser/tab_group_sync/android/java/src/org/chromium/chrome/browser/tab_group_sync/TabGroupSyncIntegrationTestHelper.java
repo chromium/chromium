@@ -12,6 +12,8 @@ import static org.chromium.base.ThreadUtils.runOnUiThreadBlocking;
 import static org.chromium.build.NullUtil.assertNonNull;
 import static org.chromium.chrome.browser.tab_group_sync.TabGroupSyncUtils.NEW_TAB_TITLE;
 
+import android.util.Pair;
+
 import com.google.protobuf.InvalidProtocolBufferException;
 
 import org.chromium.build.annotations.EnsuresNonNull;
@@ -30,16 +32,17 @@ import org.chromium.components.sync.protocol.SavedTabGroup.SavedTabGroupColor;
 import org.chromium.components.sync.protocol.SavedTabGroupSpecifics;
 import org.chromium.components.sync.protocol.SavedTabGroupTab;
 import org.chromium.components.sync.protocol.SyncEntity;
+import org.chromium.components.tab_group_sync.LocalTabGroupId;
+import org.chromium.components.tab_group_sync.TabGroupSyncService;
 import org.chromium.components.tab_groups.TabGroupId;
 import org.chromium.url.GURL;
 
 import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
+import java.util.concurrent.TimeUnit;
 
 /** Helper class for integration tests. */
 @NullMarked
@@ -354,69 +357,72 @@ public class TabGroupSyncIntegrationTestHelper {
     }
 
     /**
-     * Verifies the synced tab group data matches the local data.
+     * Verifies the synced tab group data matches the local data, matching each group by sync ID.
      *
-     * @param indices The index for each tab group.
      * @param expectedGroups The list of expected groups.
      */
-    public void verifyGroupInfosMatchesLocalData(int[] indices, GroupInfo[] expectedGroups) {
-        assertEquals(indices.length, expectedGroups.length);
-        for (int i = 0; i < expectedGroups.length; i++) {
-            verifyGroupInfoMatchesLocalData(indices[i], expectedGroups[i]);
+    public void verifyGroupInfosMatchesLocalData(GroupInfo[] expectedGroups) {
+        for (GroupInfo expectedGroup : expectedGroups) {
+            verifyGroupInfoMatchesLocalData(expectedGroup);
+        }
+    }
+
+    private static class LocalGroupSnapshot {
+        final String mTitle;
+        final int mColor;
+        final List<Tab> mTabs;
+
+        LocalGroupSnapshot(String title, int color, List<Tab> tabs) {
+            mTitle = title;
+            mColor = color;
+            mTabs = tabs;
         }
     }
 
     /**
-     * Verifies the synced tab group matches the local data.
+     * Verifies the synced tab group matches the local data, matching the group by sync ID.
      *
-     * @param index The index of the tab group.
      * @param expectedGroup The expected tab group.
      */
-    public void verifyGroupInfoMatchesLocalData(int index, GroupInfo expectedGroup) {
-        TabModel tabModel = getTabModel();
-        TabGroupId tabGroupId = getTabGroupIdAt(index);
-        String actualTitle = runOnUiThreadBlocking(() -> tabModel.getTabGroupTitle(tabGroupId));
-        int actualColor =
-                runOnUiThreadBlocking(() -> tabModel.getTabGroupColorWithFallback(tabGroupId));
-        List<Tab> tabs = runOnUiThreadBlocking(() -> tabModel.getTabsInGroup(tabGroupId));
+    public void verifyGroupInfoMatchesLocalData(GroupInfo expectedGroup) {
+        String syncId = assertNonNull(expectedGroup.syncId);
+        LocalGroupSnapshot snapshot =
+                runOnUiThreadBlocking(
+                        () -> {
+                            TabGroupSyncService service =
+                                    assertNonNull(
+                                            TabGroupSyncServiceFactory.getForProfile(
+                                                    mCtaTestRule.getProfile(
+                                                            /* incognito= */ false)));
+                            LocalTabGroupId localId =
+                                    assertNonNull(assertNonNull(service.getGroup(syncId)).localId);
+                            TabGroupId tabGroupId = localId.tabGroupId;
+                            TabModel tabModel = getTabModel();
+                            return new LocalGroupSnapshot(
+                                    tabModel.getTabGroupTitle(tabGroupId),
+                                    tabModel.getTabGroupColorWithFallback(tabGroupId),
+                                    tabModel.getTabsInGroup(tabGroupId));
+                        });
 
         // group details
         assertEquals(
-                "Group title does not match at index " + index, expectedGroup.title, actualTitle);
+                "Group title does not match for syncId " + syncId,
+                expectedGroup.title,
+                snapshot.mTitle);
         // The actual color starts at index 0 while the proto definition starts at 1.
         assertEquals(
-                "Group color does not match at index " + index,
+                "Group color does not match for syncId " + syncId,
                 expectedGroup.color.getNumber(),
-                actualColor + 1);
+                snapshot.mColor + 1);
         assertEquals(
-                "Number of tabs does not match in group at index " + index,
+                "Number of tabs does not match in group for syncId " + syncId,
                 expectedGroup.tabs.size(),
-                tabs.size());
+                snapshot.mTabs.size());
 
         // Verify each tab in the group
-        for (int i = 0; i < tabs.size(); i++) {
-            verifyTabInfo(tabs.get(i), expectedGroup.tabs.get(i));
+        for (int i = 0; i < snapshot.mTabs.size(); i++) {
+            verifyTabInfo(snapshot.mTabs.get(i), expectedGroup.tabs.get(i));
         }
-    }
-
-    private TabGroupId getTabGroupIdAt(int index) {
-        List<TabGroupId> tabGroupIds = getTabGroupIds();
-        assertTrue(index < tabGroupIds.size());
-        return tabGroupIds.get(index);
-    }
-
-    private List<TabGroupId> getTabGroupIds() {
-        Set<TabGroupId> tabGroupIds = new HashSet<>();
-        TabModel tabModel = getTabModel();
-        runOnUiThreadBlocking(
-                () -> {
-                    for (Tab tab : tabModel) {
-                        TabGroupId tabGroupId = tab.getTabGroupId();
-                        if (tabGroupId == null) continue;
-                        tabGroupIds.add(tabGroupId);
-                    }
-                });
-        return new ArrayList<>(tabGroupIds);
     }
 
     /**
@@ -426,12 +432,18 @@ public class TabGroupSyncIntegrationTestHelper {
      * @param expectedTab The synced tab.
      */
     public void verifyTabInfo(Tab actualTab, TabInfo expectedTab) {
-        assertEquals("Tab title does not match", expectedTab.title, actualTab.getTitle());
-        assertEquals(
-                "Tab URL does not match", new GURL(expectedTab.url), actualTab.getOriginalUrl());
+        Pair<String, GURL> actualInfo =
+                runOnUiThreadBlocking(
+                        () -> Pair.create(actualTab.getTitle(), actualTab.getOriginalUrl()));
+        assertEquals("Tab title does not match", expectedTab.title, actualInfo.first);
+        assertEquals("Tab URL does not match", new GURL(expectedTab.url), actualInfo.second);
     }
 
+    /** Returns the current time in microseconds since the Windows epoch (1601-01-01). */
     private static long getCurrentTimeInMicros() {
-        return System.currentTimeMillis() * 1000;
+        // Offset between the Unix epoch (1970-01-01) and the Windows epoch (1601-01-01).
+        long unixToWindowsEpochSeconds = 11644473600L;
+        return TimeUnit.MILLISECONDS.toMicros(System.currentTimeMillis())
+                + TimeUnit.SECONDS.toMicros(unixToWindowsEpochSeconds);
     }
 }

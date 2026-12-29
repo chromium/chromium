@@ -36,8 +36,10 @@ import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
 import org.chromium.chrome.test.transit.ChromeTransitTestRules;
 import org.chromium.chrome.test.transit.FreshCtaTransitTestRule;
 import org.chromium.chrome.test.util.browser.sync.SyncTestUtil;
+import org.chromium.components.sync.DataType;
 import org.chromium.components.sync.protocol.SavedTabGroup.SavedTabGroupColor;
 import org.chromium.components.sync.protocol.SyncEntity;
+import org.chromium.components.tab_group_sync.TabGroupSyncService;
 import org.chromium.components.user_prefs.UserPrefs;
 import org.chromium.ui.base.DeviceFormFactor;
 
@@ -83,7 +85,6 @@ public class TabGroupSyncRemoteToLocalTest {
         setUpUrlConstants();
         mHelper = new TabGroupSyncIntegrationTestHelper(mSyncTestRule, mCtaTestRule);
         mSyncTestRule.setUpAccountAndEnableHistorySync();
-        mHelper.assertSyncEntityCount(0);
         mProfile = mCtaTestRule.getProfile(/* incognito= */ false);
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
@@ -92,6 +93,25 @@ public class TabGroupSyncRemoteToLocalTest {
 
         CriteriaHelper.pollUiThread(
                 mCtaTestRule.getActivity().getTabModelSelector()::isTabStateInitialized);
+        waitForSavedTabGroupSyncReady();
+        mHelper.assertSyncEntityCount(0);
+    }
+
+    private void waitForSavedTabGroupSyncReady() {
+        CriteriaHelper.pollUiThread(
+                () -> {
+                    TabGroupSyncService service =
+                            TabGroupSyncServiceFactory.getForProfile(mProfile);
+                    if (service == null) return false;
+                    return service.isInitialized()
+                            && mSyncTestRule
+                                    .getSyncService()
+                                    .getActiveDataTypes()
+                                    .contains(DataType.SAVED_TAB_GROUP);
+                },
+                "Timed out waiting for SAVED_TAB_GROUP sync and TabGroupSyncService to be ready.",
+                SyncTestUtil.TIMEOUT_MS,
+                SyncTestUtil.INTERVAL_MS);
     }
 
     @After
@@ -114,49 +134,43 @@ public class TabGroupSyncRemoteToLocalTest {
     @Test
     @LargeTest
     @Feature({"Sync"})
-    @DisabledTest(message = "Flaky - crbug.com/417757592")
     public void testRemoteToLocalCreateNewTabGroup() {
         GroupInfo[] groups =
                 TabGroupSyncIntegrationTestHelper.createGroupInfos(
                         new GroupInfo[] {mGroup1}, new TabInfo[][] {{mTab1}});
         mHelper.addFakeServerGroups(groups);
-        SyncTestUtil.triggerSyncAndWaitForCompletion(mProfile);
 
         waitForLocalTabGroupCountAndTabCount(groups.length, mHelper.getTabInfoCount(groups));
 
-        mHelper.verifyGroupInfosMatchesLocalData(new int[] {0}, groups);
+        mHelper.verifyGroupInfosMatchesLocalData(groups);
     }
 
     @Test
     @LargeTest
     @Feature({"Sync"})
-    @DisabledTest(message = "crbug.com/415830276")
     public void testOneGroupTwoTabs() {
         GroupInfo[] groups =
                 TabGroupSyncIntegrationTestHelper.createGroupInfos(
                         new GroupInfo[] {mGroup1}, new TabInfo[][] {{mTab1, mTab2}});
         mHelper.addFakeServerGroups(groups);
-        SyncTestUtil.triggerSyncAndWaitForCompletion(mProfile);
 
         waitForLocalTabGroupCountAndTabCount(groups.length, mHelper.getTabInfoCount(groups));
 
-        mHelper.verifyGroupInfosMatchesLocalData(new int[] {0}, groups);
+        mHelper.verifyGroupInfosMatchesLocalData(groups);
     }
 
     @Test
     @LargeTest
     @Feature({"Sync"})
-    @DisabledTest(message = "crbug.com/390146523")
     public void testTwoGroups() {
         GroupInfo[] groups =
                 TabGroupSyncIntegrationTestHelper.createGroupInfos(
                         new GroupInfo[] {mGroup1, mGroup2},
                         new TabInfo[][] {{mTab1, mTab2, mTab3}, {mTab4}});
         mHelper.addFakeServerGroups(groups);
-        SyncTestUtil.triggerSyncAndWaitForCompletion(mProfile);
 
         waitForLocalTabGroupCountAndTabCount(groups.length, mHelper.getTabInfoCount(groups));
-        mHelper.verifyGroupInfosMatchesLocalData(new int[] {0, 1}, groups);
+        mHelper.verifyGroupInfosMatchesLocalData(groups);
     }
 
     @Test
@@ -167,15 +181,15 @@ public class TabGroupSyncRemoteToLocalTest {
                 TabGroupSyncIntegrationTestHelper.createGroupInfos(
                         new GroupInfo[] {mGroup1}, new TabInfo[][] {{mTab1}});
         mHelper.addFakeServerGroups(groups);
-        SyncTestUtil.triggerSyncAndWaitForCompletion(mProfile);
 
         waitForLocalTabGroupCountAndTabCount(groups.length, mHelper.getTabInfoCount(groups));
 
-        mHelper.verifyGroupInfosMatchesLocalData(new int[] {0}, groups);
+        mHelper.verifyGroupInfosMatchesLocalData(groups);
 
         mHelper.addFakeServerTab(mGroup1.syncId, mTab2);
+        mGroup1.addTab(mTab2);
         waitForLocalTabGroupCountAndTabCount(groups.length, mHelper.getTabInfoCount(groups));
-        mHelper.verifyGroupInfosMatchesLocalData(new int[] {0}, groups);
+        mHelper.verifyGroupInfosMatchesLocalData(groups);
     }
 
     @Test
@@ -191,7 +205,7 @@ public class TabGroupSyncRemoteToLocalTest {
 
         waitForLocalTabGroupCountAndTabCount(groups.length, mHelper.getTabInfoCount(groups));
 
-        mHelper.verifyGroupInfosMatchesLocalData(new int[] {0}, groups);
+        mHelper.verifyGroupInfosMatchesLocalData(groups);
 
         // Delete tab 1.
         SyncEntity syncEntity = mHelper.getSyncEntityWithUuid(mTab1.syncId);
@@ -202,7 +216,7 @@ public class TabGroupSyncRemoteToLocalTest {
         SyncTestUtil.triggerSyncAndWaitForCompletion(mProfile);
         mGroup1.tabs.remove(0);
         waitForLocalTabGroupCountAndTabCount(groups.length, mHelper.getTabInfoCount(groups));
-        mHelper.verifyGroupInfosMatchesLocalData(new int[] {0}, groups);
+        mHelper.verifyGroupInfosMatchesLocalData(groups);
 
         // Delete tab 2. It should delete the group itself locally.
         syncEntity = mHelper.getSyncEntityWithUuid(mTab2.syncId);
@@ -223,6 +237,9 @@ public class TabGroupSyncRemoteToLocalTest {
                                                 mSyncTestRule.getTargetContext(),
                                                 TAB_GROUP_SYNC_DATA_TYPE)
                                         .size();
+                        if (entityCount != tabGroupCount + tabCount) {
+                            SyncTestUtil.triggerSync(mProfile);
+                        }
                         checkThat(
                                 "Sync entity count does not match",
                                 entityCount,
