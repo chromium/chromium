@@ -8,6 +8,7 @@
 #include <utility>
 
 #include "base/check.h"
+#include "base/logging.h"
 #include "base/notimplemented.h"
 #include "base/notreached.h"
 #include "base/task/bind_post_task.h"
@@ -139,15 +140,34 @@ void SymphoniaDemuxerStream::SetEnabled(bool enabled) {
   }
 }
 
-void SymphoniaDemuxerStream::EnqueueBuffer(
+bool SymphoniaDemuxerStream::EnqueueBuffer(
     scoped_refptr<DecoderBuffer> buffer) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   // Symphonia demuxes packets for every track in the container, so packets for
   // disabled tracks are simply dropped.
   if (stopped_ || aborted_ || !is_enabled_) {
-    return;
+    return false;
   }
+  // Like `FFmpegDemuxerStream::EnqueuePacket()`, drop audio packets that go
+  // backwards or repeat a timestamp, except on single-track Ogg streams that
+  // allow chained links (`supports_config_changes_`).
+  if (type() == AUDIO && !supports_config_changes_ &&
+      last_packet_timestamp_ != kNoTimestamp &&
+      buffer->timestamp() <= last_packet_timestamp_) {
+    DVLOG(3) << "Dropped audio packet with out of order timestamp ("
+             << buffer->timestamp() << " <= " << last_packet_timestamp_ << ")";
+    return false;
+  }
+  last_packet_timestamp_ = buffer->timestamp();
   UpdateEstimatedDuration(*buffer);
+  // Like `FFmpegDemuxerStream::EnqueuePacket()`, treat durations of 1 ms or
+  // less as unknown so later stages estimate duration from timestamp deltas
+  // instead of stuttering on seeks (crbug.com/397343886). Done after
+  // `UpdateEstimatedDuration()`, which needs zero duration to identify
+  // all-padding packets.
+  if (buffer->duration() <= base::Milliseconds(1)) {
+    buffer->set_duration(kNoTimestamp);
+  }
   // Packets for a pending segment are held back until earlier segments drain.
   if (!pending_segments_.empty()) {
     pending_segments_.back().buffers.Push(std::move(buffer));
@@ -155,6 +175,7 @@ void SymphoniaDemuxerStream::EnqueueBuffer(
     buffer_queue_.Push(std::move(buffer));
   }
   SatisfyPendingRead();
+  return true;
 }
 
 void SymphoniaDemuxerStream::UpdateEstimatedDuration(
@@ -183,6 +204,7 @@ void SymphoniaDemuxerStream::FlushBuffers() {
   DropQueuedPackets();
   end_of_stream_ = false;
   aborted_ = false;
+  last_packet_timestamp_ = kNoTimestamp;
 }
 
 void SymphoniaDemuxerStream::Stop() {

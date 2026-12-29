@@ -98,11 +98,12 @@ TEST_F(SymphoniaDemuxerStreamTest, EstimatesDurationFromSymphoniaPackets) {
   stream_.EnqueueBuffer(zero_dur_unpadded);
   EXPECT_EQ(stream_.estimated_duration(), kPacketDuration - kLeadingTrim);
 
-  // A decreasing timestamp (e.g. after a backward seek) does not lower the
-  // high-water mark.
+  // A decreasing timestamp after a backward seek does not lower the high-water
+  // mark.
+  stream_.FlushBuffers();
   auto earlier = CreateBuffer(base::TimeDelta());
   earlier->set_duration(kPacketDuration);
-  stream_.EnqueueBuffer(earlier);
+  EXPECT_TRUE(stream_.EnqueueBuffer(earlier));
   EXPECT_EQ(stream_.estimated_duration(), kPacketDuration - kLeadingTrim);
 
   // Partially trimmed packets, even with >50% trim, still carry valid frames
@@ -115,12 +116,96 @@ TEST_F(SymphoniaDemuxerStreamTest, EstimatesDurationFromSymphoniaPackets) {
   EXPECT_EQ(stream_.estimated_duration(), 2 * kPacketDuration - kLeadingTrim);
 
   // A trailing all-padding packet (`duration() == 0` with positive discard
-  // padding) doesn't extend the estimate.
+  // padding) doesn't extend the estimate, and its emitted duration is mapped
+  // to `kNoTimestamp`.
   auto all_padding = CreateBuffer(3 * kPacketDuration - kLeadingTrim);
   all_padding->set_duration(base::TimeDelta());
   all_padding->set_discard_padding({base::TimeDelta(), kPacketDuration});
-  stream_.EnqueueBuffer(all_padding);
+  EXPECT_TRUE(stream_.EnqueueBuffer(all_padding));
   EXPECT_EQ(stream_.estimated_duration(), 2 * kPacketDuration - kLeadingTrim);
+}
+
+// Durations of 1 ms or less become `kNoTimestamp`, while longer durations are
+// kept unchanged.
+TEST_F(SymphoniaDemuxerStreamTest, MapsShortDurationsToNoTimestamp) {
+  struct Case {
+    base::TimeDelta timestamp;
+    base::TimeDelta input_duration;
+    base::TimeDelta expected_duration;
+  };
+  constexpr auto kCases = std::to_array<Case>({
+      {base::Milliseconds(0), base::TimeDelta(), kNoTimestamp},
+      {base::Milliseconds(10), base::Microseconds(500), kNoTimestamp},
+      {base::Milliseconds(20), base::Milliseconds(1), kNoTimestamp},
+      {base::Milliseconds(30), kNoTimestamp, kNoTimestamp},
+      {base::Milliseconds(40), base::Microseconds(1001),
+       base::Microseconds(1001)},
+      {base::Milliseconds(50), base::Milliseconds(20), base::Milliseconds(20)},
+  });
+
+  for (const auto& test_case : kCases) {
+    auto buffer = CreateBuffer(test_case.timestamp);
+    buffer->set_duration(test_case.input_duration);
+    EXPECT_TRUE(stream_.EnqueueBuffer(std::move(buffer)));
+  }
+
+  ReadFuture future;
+  stream_.Read(kCases.size(), future.GetCallback());
+  auto [status, buffers] = future.Take();
+  EXPECT_EQ(status, DemuxerStream::kOk);
+  ASSERT_EQ(buffers.size(), kCases.size());
+  for (size_t i = 0; i < kCases.size(); ++i) {
+    EXPECT_EQ(buffers[i]->duration(), kCases[i].expected_duration);
+  }
+}
+
+// Audio streams drop packets that go backwards or repeat a timestamp until
+// `FlushBuffers()` resets the position (e.g. on seek).
+TEST_F(SymphoniaDemuxerStreamTest, DropsBackwardsAndDuplicateAudioPackets) {
+  EXPECT_TRUE(stream_.EnqueueBuffer(CreateBuffer(base::Milliseconds(10))));
+  EXPECT_TRUE(stream_.EnqueueBuffer(CreateBuffer(base::Milliseconds(20))));
+  EXPECT_FALSE(stream_.EnqueueBuffer(CreateBuffer(base::Milliseconds(20))));
+  EXPECT_FALSE(stream_.EnqueueBuffer(CreateBuffer(base::Milliseconds(15))));
+  EXPECT_TRUE(stream_.EnqueueBuffer(CreateBuffer(base::Milliseconds(30))));
+
+  ReadFuture future;
+  stream_.Read(5, future.GetCallback());
+  auto [status, buffers] = future.Take();
+  EXPECT_EQ(status, DemuxerStream::kOk);
+  ASSERT_EQ(buffers.size(), 3u);
+  EXPECT_EQ(buffers[0]->timestamp(), base::Milliseconds(10));
+  EXPECT_EQ(buffers[1]->timestamp(), base::Milliseconds(20));
+  EXPECT_EQ(buffers[2]->timestamp(), base::Milliseconds(30));
+
+  // Flushing clears the last timestamp so a backward seek accepts earlier
+  // packets again.
+  stream_.FlushBuffers();
+  EXPECT_TRUE(stream_.EnqueueBuffer(CreateBuffer(base::Milliseconds(5))));
+  ReadFuture after_flush;
+  stream_.Read(1, after_flush.GetCallback());
+  auto [flush_status, flush_buffers] = after_flush.Take();
+  EXPECT_EQ(flush_status, DemuxerStream::kOk);
+  ASSERT_EQ(flush_buffers.size(), 1u);
+  EXPECT_EQ(flush_buffers[0]->timestamp(), base::Milliseconds(5));
+}
+
+// Chained Ogg streams (`supports_config_changes_`) do not drop packets whose
+// timestamps repeat or go backwards.
+TEST_F(SymphoniaDemuxerStreamTest,
+       AllowsBackwardsPacketsWhenConfigChangesSupported) {
+  stream_.set_supports_config_changes(true);
+  EXPECT_TRUE(stream_.EnqueueBuffer(CreateBuffer(base::Milliseconds(20))));
+  EXPECT_TRUE(stream_.EnqueueBuffer(CreateBuffer(base::Milliseconds(10))));
+  EXPECT_TRUE(stream_.EnqueueBuffer(CreateBuffer(base::Milliseconds(10))));
+
+  ReadFuture future;
+  stream_.Read(3, future.GetCallback());
+  auto [status, buffers] = future.Take();
+  EXPECT_EQ(status, DemuxerStream::kOk);
+  ASSERT_EQ(buffers.size(), 3u);
+  EXPECT_EQ(buffers[0]->timestamp(), base::Milliseconds(20));
+  EXPECT_EQ(buffers[1]->timestamp(), base::Milliseconds(10));
+  EXPECT_EQ(buffers[2]->timestamp(), base::Milliseconds(10));
 }
 
 TEST_F(SymphoniaDemuxerStreamTest, SetLiveness) {

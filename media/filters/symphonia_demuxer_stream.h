@@ -95,7 +95,12 @@ class MEDIA_EXPORT SymphoniaDemuxerStream : public DemuxerStream {
   void SetEnabled(bool enabled);
 
   // Appends a demuxed packet to the queue and satisfies any pending read.
-  void EnqueueBuffer(scoped_refptr<DecoderBuffer> buffer);
+  // Drops packets when stopped, aborted, or disabled, and drops audio packets
+  // whose timestamp does not advance past the previous packet (except when
+  // `supports_config_changes_` is set for chained Ogg). Durations of 1 ms or
+  // less are mapped to `kNoTimestamp`. Returns true if the packet was enqueued,
+  // or false if it was dropped.
+  bool EnqueueBuffer(scoped_refptr<DecoderBuffer> buffer);
 
   // Marks the end of the stream; once the queue drains, reads return an
   // end-of-stream buffer.
@@ -172,6 +177,7 @@ class MEDIA_EXPORT SymphoniaDemuxerStream : public DemuxerStream {
   bool aborted_ = false;
   StreamLiveness liveness_ = StreamLiveness::kRecorded;
   base::TimeDelta estimated_duration_ = kNoTimestamp;
+  base::TimeDelta last_packet_timestamp_ = kNoTimestamp;
   bool supports_config_changes_ = false;
 
   SEQUENCE_CHECKER(sequence_checker_);

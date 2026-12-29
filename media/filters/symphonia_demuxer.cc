@@ -1126,8 +1126,6 @@ void SymphoniaDemuxer::OnReadPacketDone(
   // A malformed container can make the Rust side produce timestamps that do
   // not fit a `base::TimeDelta`. Like `FFmpegDemuxerStream::EnqueuePacket()`,
   // reject packets without a valid timestamp, and drop invalid durations.
-  // TODO(crbug.com/583935070): Match the rest of `FFmpegDemuxer`'s packet
-  // handling, such as very short durations and packets that go backwards.
   const base::TimeDelta timestamp =
       base::Microseconds(packet_result.packet.pts_us);
   if (timestamp == kNoTimestamp || timestamp == kInfiniteDuration) {
@@ -1137,23 +1135,18 @@ void SymphoniaDemuxer::OnReadPacketDone(
                                   "Symphonia packet has an invalid timestamp"));
     return;
   }
-  base::TimeDelta duration =
+  base::TimeDelta raw_duration =
       base::Microseconds(packet_result.packet.duration_us);
-  if (duration.is_negative() || duration == kInfiniteDuration) {
-    duration = kNoTimestamp;
+  if (raw_duration.is_negative() || raw_duration == kInfiniteDuration) {
+    raw_duration = kNoTimestamp;
   }
 
   auto buffer =
       DecoderBuffer::FromExternalMemory(std::make_unique<RustVecExternalMemory>(
           std::move(packet_result.packet.data)));
   buffer->set_timestamp(timestamp);
-  buffer->set_duration(duration);
+  buffer->set_duration(raw_duration);
   buffer->set_is_key_frame(packet_result.packet.is_keyframe);
-  const base::TimeDelta end_time =
-      duration == kNoTimestamp ? timestamp : timestamp + duration;
-  if (end_time != kInfiniteDuration) {
-    max_packet_end_time_ = std::max(max_packet_end_time_, end_time);
-  }
 
   // Symphonia only exposes gapless trimming; other side data (e.g. codec
   // specific side data) is not available through the bridge.
@@ -1164,9 +1157,17 @@ void SymphoniaDemuxer::OnReadPacketDone(
         base::Microseconds(packet_result.packet.trim_end_us)));
   }
 
-  (*it)->EnqueueBuffer(std::move(buffer));
+  if (!(*it)->EnqueueBuffer(std::move(buffer))) {
+    ReadFrameIfNeeded();
+    return;
+  }
   has_read_packet_ = true;
-  if (duration != kNoTimestamp && duration.is_positive()) {
+  const base::TimeDelta end_time =
+      raw_duration == kNoTimestamp ? timestamp : timestamp + raw_duration;
+  if (end_time != kInfiniteDuration) {
+    max_packet_end_time_ = std::max(max_packet_end_time_, end_time);
+  }
+  if (raw_duration != kNoTimestamp && raw_duration.is_positive()) {
     const base::TimeDelta packet_start = std::max(base::TimeDelta(), timestamp);
     // Connect adjacent packets in the same read run so microsecond rounding
     // (e.g. at 44.1 kHz) does not leave 1-us holes in `buffered_ranges_`.
@@ -1175,7 +1176,7 @@ void SymphoniaDemuxer::OnReadPacketDone(
          last_buffered_timestamp_ <= packet_start)
             ? last_buffered_timestamp_
             : packet_start;
-    const base::TimeDelta range_end = timestamp + duration;
+    const base::TimeDelta range_end = timestamp + raw_duration;
     if (range_end > range_start) {
       buffered_ranges_.Add(range_start, range_end);
       last_buffered_timestamp_ = range_end;

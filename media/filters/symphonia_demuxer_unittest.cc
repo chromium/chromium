@@ -19,6 +19,8 @@
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ptr.h"
+#include "base/numerics/byte_conversions.h"
+#include "base/numerics/safe_conversions.h"
 #include "base/run_loop.h"
 #include "base/strings/strcat.h"
 #include "base/synchronization/lock.h"
@@ -1350,6 +1352,99 @@ TEST_F(SymphoniaDemuxerTest, ShortKnownDurationIsRaisedAsPacketsArrive) {
   EXPECT_LT(reported_durations.front(), base::Milliseconds(5));
   EXPECT_GT(reported_durations.back(), base::Milliseconds(200));
   EXPECT_TRUE(std::ranges::is_sorted(reported_durations));
+}
+
+// Packet durations of 1 ms or less (including 0-duration WebM `SimpleBlock`s
+// and very short WAV chunks) are reported as `kNoTimestamp`, matching
+// `FFmpegDemuxer`.
+TEST_F(SymphoniaDemuxerTest, MapsShortPacketDurationsToNoTimestamp) {
+  // WebM `SimpleBlock`s carry zero duration.
+  CreateDemuxer("sfx-opus-441.webm");
+  InitializeDemuxer();
+  SymphoniaDemuxerStream* stream = GetStream(DemuxerStream::AUDIO);
+  ASSERT_NE(stream, nullptr);
+  scoped_refptr<DecoderBuffer> webm_buffer = ReadBuffer(stream);
+  ASSERT_NE(webm_buffer, nullptr);
+  ASSERT_FALSE(webm_buffer->end_of_stream());
+  EXPECT_EQ(webm_buffer->duration(), kNoTimestamp);
+  demuxer_->Stop();
+  demuxer_.reset();
+  testing::Mock::VerifyAndClearExpectations(&host_);
+
+  // A WAV file with 20 samples at 44.1 kHz (~453 us <= 1 ms) also maps its
+  // packet duration to `kNoTimestamp`.
+  std::string wav;
+  ASSERT_TRUE(
+      base::ReadFileToString(GetTestDataFilePath("sfx_s16le.wav"), &wav));
+  const size_t data_pos = wav.find("data");
+  ASSERT_NE(data_pos, std::string::npos);
+  constexpr uint32_t kShortDataBytes = 40;  // 20 s16le mono samples (~453 us).
+  ASSERT_GE(wav.size(), data_pos + 8 + kShortDataBytes);
+  wav.resize(data_pos + 8 + kShortDataBytes);
+  const uint32_t riff_size = base::checked_cast<uint32_t>(wav.size() - 8);
+  base::as_writable_byte_span(wav).subspan(4u, 4u).copy_from(
+      base::U32ToLittleEndian(riff_size));
+  base::as_writable_byte_span(wav)
+      .subspan(data_pos + 4, 4u)
+      .copy_from(base::U32ToLittleEndian(kShortDataBytes));
+
+  CreateDemuxerWithContents(wav);
+  InitializeDemuxer();
+  stream = GetStream(DemuxerStream::AUDIO);
+  ASSERT_NE(stream, nullptr);
+  scoped_refptr<DecoderBuffer> wav_buffer = ReadBuffer(stream);
+  ASSERT_NE(wav_buffer, nullptr);
+  ASSERT_FALSE(wav_buffer->end_of_stream());
+  EXPECT_EQ(wav_buffer->duration(), kNoTimestamp);
+}
+
+// Non-chained audio streams drop packets whose timestamp goes backwards instead
+// of passing out-of-order audio to the decoder or failing playback.
+TEST_F(SymphoniaDemuxerTest, DropsBackwardsAudioPacket) {
+  std::string webm;
+  ASSERT_TRUE(
+      base::ReadFileToString(GetTestDataFilePath("sfx-opus-441.webm"), &webm));
+
+  auto read_all_timestamps = [&]() -> std::vector<base::TimeDelta> {
+    SymphoniaDemuxerStream* stream = GetStream(DemuxerStream::AUDIO);
+    CHECK(stream);
+    std::vector<base::TimeDelta> timestamps;
+    while (true) {
+      scoped_refptr<DecoderBuffer> buffer = ReadBuffer(stream);
+      CHECK(buffer);
+      if (buffer->end_of_stream()) {
+        return timestamps;
+      }
+      timestamps.push_back(buffer->timestamp());
+    }
+  };
+
+  CreateDemuxer("sfx-opus-441.webm");
+  InitializeDemuxer();
+  const std::vector<base::TimeDelta> original_timestamps =
+      read_all_timestamps();
+  ASSERT_GT(original_timestamps.size(), 3u);
+  demuxer_->Stop();
+  demuxer_.reset();
+  testing::Mock::VerifyAndClearExpectations(&host_);
+
+  // In `sfx-opus-441.webm`, SimpleBlock #2's 16-bit big-endian relative
+  // timecode at bytes [1060..1062] is 41 ms (after SimpleBlock #1 at 21 ms).
+  // Patch it to 10 ms so it goes backwards.
+  constexpr size_t kThirdBlockTimecodeOffset = 1060;
+  ASSERT_GT(webm.size(), kThirdBlockTimecodeOffset + 2);
+  auto timecode_bytes = base::as_writable_byte_span(webm)
+                            .subspan<kThirdBlockTimecodeOffset, 2u>();
+  ASSERT_EQ(base::U16FromBigEndian(timecode_bytes), 41u);
+  timecode_bytes.copy_from(base::U16ToBigEndian(10u));
+
+  CreateDemuxerWithContents(webm);
+  InitializeDemuxer();
+  const std::vector<base::TimeDelta> patched_timestamps = read_all_timestamps();
+  EXPECT_EQ(patched_timestamps.size(), original_timestamps.size() - 1);
+  for (size_t i = 1; i < patched_timestamps.size(); ++i) {
+    EXPECT_GT(patched_timestamps[i], patched_timestamps[i - 1]);
+  }
 }
 
 TEST_F(SymphoniaDemuxerTest, UnknownDurationHasUnknownLiveness) {
