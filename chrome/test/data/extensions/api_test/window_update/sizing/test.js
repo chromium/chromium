@@ -4,7 +4,7 @@
 
 const pass = chrome.test.callbackPass;
 
-const finalTop = 400;
+const finalTop = 100;
 const finalLeft = 10;
 const finalWidth = 640;
 const finalHeight = 401;
@@ -15,12 +15,21 @@ function checkTop(currentWindow) {
   chrome.test.assertEq(finalTop, currentWindow.top);
 }
 
-function checkHeightAndContinue(currentWindow) {
-  chrome.test.assertEq(finalHeight, currentWindow.height);
+function checkLeftAndContinue(currentWindow) {
+  chrome.test.assertEq(finalLeft, currentWindow.left);
   chrome.windows.update(
       currentWindow.id,
       {'top': finalTop},
       pass(checkTop),
+  );
+}
+
+function checkHeightAndContinue(currentWindow) {
+  chrome.test.assertEq(finalHeight, currentWindow.height);
+  chrome.windows.update(
+      currentWindow.id,
+      {'left': finalLeft},
+      pass(checkLeftAndContinue),
   );
 }
 
@@ -33,20 +42,11 @@ function checkWidthAndContinue(currentWindow) {
   );
 }
 
-function checkLeftAndContinue(currentWindow) {
-  chrome.test.assertEq(finalLeft, currentWindow.left);
-  chrome.windows.update(
-      currentWindow.id,
-      {'width': finalWidth},
-      pass(checkWidthAndContinue),
-  );
-}
-
-function updateLeftAndContinue(tab) {
+function updateWidthAndContinue(tab) {
   chrome.windows.update(
       chromeWindow.id,
-      {'left': finalLeft},
-      pass(checkLeftAndContinue),
+      {'width': finalWidth},
+      pass(checkWidthAndContinue),
   );
 }
 
@@ -56,7 +56,7 @@ chrome.test.runTests([
       chromeWindow = currentWindow;
       chrome.tabs.create(
           {'windowId': currentWindow.id, 'url': 'blank.html'},
-          pass(updateLeftAndContinue),
+          pass(updateWidthAndContinue),
       );
     }));
   },
