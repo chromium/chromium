@@ -9,6 +9,8 @@
 
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
+#include "chrome/browser/contextual_tasks/contextual_tasks_ui_service.h"
+#include "chrome/browser/contextual_tasks/contextual_tasks_ui_service_factory.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_utils.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_web_contents_user_data.h"
 #include "chrome/browser/profiles/profile.h"
@@ -20,11 +22,15 @@
 #include "extensions/browser/activity.h"
 #include "extensions/browser/extension_api_frame_id_map.h"
 #include "extensions/browser/extension_registry.h"
+#include "extensions/browser/extension_util.h"
 #include "extensions/browser/process_manager.h"
 #include "extensions/browser/service_worker/service_worker_keepalive.h"
 #include "extensions/common/constants.h"
 #include "mojo/public/cpp/base/proto_wrapper.h"
 #include "third_party/lens_server_proto/search_communication.pb.h"
+#include "url/gurl.h"
+#include "url/origin.h"
+#include "url/url_constants.h"
 
 namespace contextual_tasks {
 
@@ -330,6 +336,15 @@ content::RenderFrameHost* ContextualTasksExtensionServiceWorkerHandler::
   content::WebContents* web_contents =
       content::WebContents::FromRenderFrameHost(rfh);
   if (!web_contents || web_contents->GetBrowserContext() != &profile_.get()) {
+    return nullptr;
+  }
+  auto* ui_service =
+      ContextualTasksUiServiceFactory::GetForBrowserContext(&profile_.get());
+  const GURL& url = extensions::util::GetURLForExtensionPermissionCheck(rfh);
+  if (!ui_service || !url.SchemeIs(url::kHttpsScheme) ||
+      !rfh->GetLastCommittedOrigin().IsSameOriginWith(url) ||
+      (!ui_service->IsValidSearchResultsPage(url) &&
+       !ui_service->IsAiUrl(url))) {
     return nullptr;
   }
   return rfh;

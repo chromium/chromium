@@ -9,19 +9,30 @@
 #include <vector>
 
 #include "base/base64.h"
+#include "base/functional/bind.h"
 #include "base/run_loop.h"
 #include "base/scoped_observation.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
+#include "chrome/browser/contextual_tasks/contextual_tasks_cookie_synchronizer.h"
+#include "chrome/browser/contextual_tasks/contextual_tasks_eligibility_manager.h"
+#include "chrome/browser/contextual_tasks/contextual_tasks_ui_service.h"
+#include "chrome/browser/contextual_tasks/contextual_tasks_ui_service_factory.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_utils.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_web_contents_user_data.h"
 #include "chrome/browser/contextual_tasks/mock_contextual_tasks_page.h"
+#include "chrome/browser/contextual_tasks/mock_contextual_tasks_ui_service_delegate.h"
+#include "chrome/browser/profiles/profile.h"
 #include "chrome/test/base/chrome_render_view_host_test_harness.h"
 #include "components/contextual_tasks/public/features.h"
+#include "components/keyed_service/core/keyed_service.h"
 #include "components/omnibox/common/logger.h"
+#include "content/public/browser/browser_context.h"
+#include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/render_process_host.h"
 #include "content/public/browser/service_worker_external_request_timeout_type.h"
+#include "content/public/test/navigation_simulator.h"
 #include "extensions/browser/activity.h"
 #include "extensions/browser/extension_api_frame_id_map.h"
 #include "extensions/browser/extension_registry.h"
@@ -30,11 +41,14 @@
 #include "extensions/common/extension_builder.h"
 #include "mojo/public/cpp/base/proto_wrapper.h"
 #include "mojo/public/cpp/bindings/remote.h"
+#include "net/base/net_errors.h"
+#include "net/http/http_response_headers.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/common/tokens/tokens.h"
 #include "third_party/lens_server_proto/search_communication.pb.h"
 #include "url/gurl.h"
+#include "url/origin.h"
 
 namespace contextual_tasks {
 namespace {
@@ -85,12 +99,41 @@ std::vector<uint8_t> SerializeProto(const ProtoType& proto) {
   return bytes;
 }
 
+class FakeUiService : public ContextualTasksUiService {
+ public:
+  explicit FakeUiService(Profile* profile)
+      : ContextualTasksUiService(
+            profile,
+            std::make_unique<
+                testing::NiceMock<MockContextualTasksUiServiceDelegate>>(),
+            /*contextual_tasks_service=*/nullptr,
+            /*identity_manager=*/nullptr,
+            /*aim_eligibility_service=*/nullptr,
+            /*eligibility_manager=*/nullptr,
+            /*cookie_synchronizer=*/nullptr) {}
+
+  bool IsAiUrl(const GURL& url) override {
+    return url.GetHost() == "www.google.com" && url.GetPath() == "/search" &&
+           url.GetQuery().find("udm=50") != std::string::npos;
+  }
+  bool IsSearchResultsUrl(const GURL& url) override {
+    return url.is_valid() && url.SchemeIsHTTPOrHTTPS() &&
+           url.GetHost() == "www.google.com" && url.GetPath() == "/search";
+  }
+};
+
 class ContextualTasksExtensionServiceWorkerHandlerTest
     : public ChromeRenderViewHostTestHarness {
  protected:
   void SetUp() override {
     feature_list_.InitAndEnableFeature(kContextualTasksRearchitecture);
     ChromeRenderViewHostTestHarness::SetUp();
+    ContextualTasksUiServiceFactory::GetInstance()->SetTestingFactory(
+        profile(), base::BindRepeating([](content::BrowserContext* context)
+                                           -> std::unique_ptr<KeyedService> {
+          return std::make_unique<FakeUiService>(
+              Profile::FromBrowserContext(context));
+        }));
     NavigateAndCommit(GURL("https://www.google.com/search?udm=50"));
 
     handler_ = std::make_unique<ContextualTasksExtensionServiceWorkerHandler>(
@@ -375,7 +418,7 @@ TEST_F(ContextualTasksExtensionServiceWorkerHandlerTest,
   // Navigate to a new page to tear down PageSearchState; since the queued
   // message was flushed on handshake completion, 0 dropped messages should be
   // recorded.
-  NavigateAndCommit(GURL("https://example.com/next"));
+  NavigateAndCommit(GURL("https://www.google.com/search?udm=50&q=second"));
   histogram_tester.ExpectUniqueSample(
       "ContextualTasks.ExtensionPostMessage.QueuedSearchMessagesDropped", 0, 1);
 
@@ -551,6 +594,80 @@ TEST_F(ContextualTasksExtensionServiceWorkerHandlerTest,
     EXPECT_THAT(handshake->handshake_ping().capabilities(),
                 testing::ElementsAre(HandshakePing::TABS, HandshakePing::LENS,
                                      HandshakePing::LENS_CHIP_CORNER_CLOSE));
+  }
+}
+
+TEST_F(ContextualTasksExtensionServiceWorkerHandlerTest,
+       ValidatesMainFrameUrlsStrictly) {
+  const std::vector<GURL> kDisallowedUrls = {
+      GURL("https://example.com/"),
+      GURL("https://www.google.com/search"),
+      GURL("https://www.google.com/search?q=shoes&udm=28"),
+      GURL("http://www.google.com/search?q=foo"),
+      GURL("http://localhost:8000/search?q=foo"),
+      GURL("file:///tmp/a.html"),
+  };
+  for (const GURL& url : kDisallowedUrls) {
+    NavigateAndCommit(url);
+    const std::string doc_id = GetMainFrameDocumentId();
+    base::test::TestFuture<mojo_base::ProtoWrapper> handshake_future;
+    handler_->GetHandshakeMessage(doc_id, handshake_future.GetCallback());
+    auto msg = handshake_future.Take().As<lens::ClientToSearchMessage>();
+    ASSERT_TRUE(msg.has_value()) << url;
+    EXPECT_FALSE(msg->has_handshake_ping()) << url;
+  }
+
+  const std::vector<GURL> kAllowedUrls = {
+      GURL("https://www.google.com/search?q=foo"),
+      GURL("https://www.google.com/search?udm=26&lns_mode=un"),
+      GURL("https://www.google.com/search?udm=50"),
+  };
+  for (const GURL& url : kAllowedUrls) {
+    NavigateAndCommit(url);
+    const std::string doc_id = GetMainFrameDocumentId();
+    base::test::TestFuture<mojo_base::ProtoWrapper> handshake_future;
+    handler_->GetHandshakeMessage(doc_id, handshake_future.GetCallback());
+    auto msg = handshake_future.Take().As<lens::ClientToSearchMessage>();
+    ASSERT_TRUE(msg.has_value()) << url;
+    EXPECT_TRUE(msg->has_handshake_ping()) << url;
+  }
+}
+
+// Verifies that failed navigations (error documents) and sandboxed pages
+// (opaque origins) on an allowed Google URL are rejected.
+TEST_F(ContextualTasksExtensionServiceWorkerHandlerTest,
+       RejectsErrorDocumentsAndOpaqueOrigins) {
+  const GURL allowed_url("https://www.google.com/search?udm=50");
+
+  // Failed navigation keeps the target URL on an error document.
+  content::NavigationSimulator::NavigateAndFailFromBrowser(
+      web_contents(), allowed_url, net::ERR_FAILED);
+  ASSERT_TRUE(main_rfh()->IsErrorDocument());
+  {
+    base::test::TestFuture<mojo_base::ProtoWrapper> handshake_future;
+    handler_->GetHandshakeMessage(GetMainFrameDocumentId(),
+                                  handshake_future.GetCallback());
+    auto msg = handshake_future.Take().As<lens::ClientToSearchMessage>();
+    ASSERT_TRUE(msg.has_value());
+    EXPECT_FALSE(msg->has_handshake_ping());
+  }
+
+  // CSP-sandboxed document commits an opaque origin while keeping the target
+  // URL.
+  auto sandboxed_nav = content::NavigationSimulator::CreateBrowserInitiated(
+      allowed_url, web_contents());
+  sandboxed_nav->SetResponseHeaders(net::HttpResponseHeaders::TryToCreate(
+      "HTTP/1.1 200 OK\nContent-Security-Policy: sandbox\n\n"));
+  sandboxed_nav->Commit();
+  ASSERT_FALSE(main_rfh()->IsErrorDocument());
+  ASSERT_TRUE(main_rfh()->GetLastCommittedOrigin().opaque());
+  {
+    base::test::TestFuture<mojo_base::ProtoWrapper> handshake_future;
+    handler_->GetHandshakeMessage(GetMainFrameDocumentId(),
+                                  handshake_future.GetCallback());
+    auto msg = handshake_future.Take().As<lens::ClientToSearchMessage>();
+    ASSERT_TRUE(msg.has_value());
+    EXPECT_FALSE(msg->has_handshake_ping());
   }
 }
 

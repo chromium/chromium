@@ -11,6 +11,7 @@
 #include <variant>
 
 #include "base/base64.h"
+#include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
 #include "base/observer_list.h"
 #include "base/run_loop.h"
@@ -92,14 +93,17 @@
 #include "content/public/test/browser_test_utils.h"
 #include "content/public/test/test_navigation_observer.h"
 #include "content/public/test/test_utils.h"
+#include "content/public/test/url_loader_interceptor.h"
 #include "extensions/browser/extension_api_frame_id_map.h"
 #include "mojo/public/cpp/base/proto_wrapper.h"
 #include "mojo/public/cpp/bindings/pending_receiver.h"
 #include "mojo/public/cpp/bindings/remote.h"
+#include "net/base/net_errors.h"
 #include "net/test/embedded_test_server/controllable_http_response.h"
 #include "net/test/embedded_test_server/embedded_test_server.h"
 #include "net/test/embedded_test_server/http_request.h"
 #include "net/test/embedded_test_server/http_response.h"
+#include "services/network/public/cpp/url_loader_completion_status.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/common/input/web_mouse_event.h"
@@ -118,6 +122,8 @@
 #include "ui/gfx/geometry/rect_f.h"
 #include "ui/webui/resources/cr_components/composebox/composebox.mojom.h"
 #include "ui/webui/resources/js/tracked_element/tracked_element.mojom.h"
+#include "url/gurl.h"
+#include "url/origin.h"
 
 namespace contextual_tasks {
 
@@ -243,10 +249,13 @@ class ContextualTasksExtensionHandlerBrowserTestBase
     ASSERT_TRUE(web_contents_->HasRecentInteraction());
   }
 
+  virtual GURL GetInitialPageUrl() const {
+    return GURL(chrome::kChromeUIVersionURL);
+  }
+
   void SetUpOnMainThread() override {
     InProcessBrowserTest::SetUpOnMainThread();
-    ASSERT_TRUE(ui_test_utils::NavigateToURL(
-        browser(), GURL(chrome::kChromeUIVersionURL)));
+    ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), GetInitialPageUrl()));
 
     web_contents_ = browser()->tab_strip_model()->GetActiveWebContents();
     content::RenderFrameHost* rfh = web_contents_->GetPrimaryMainFrame();
@@ -376,7 +385,7 @@ class ContextualTasksExtensionHandlerBrowserTestBase
     InProcessBrowserTest::TearDownOnMainThread();
   }
 
-  void EmbedHandlerInSidePanel() {
+  void EmbedHandlerInSidePanel(const GURL& initial_url = GURL()) {
     auto* tasks_service = ContextualTasksServiceFactory::GetForProfile(
         Profile::FromBrowserContext(web_contents_->GetBrowserContext()));
     ASSERT_NE(tasks_service, nullptr);
@@ -406,6 +415,14 @@ class ContextualTasksExtensionHandlerBrowserTestBase
                          /*input_state_model=*/nullptr);
     ContextualTasksPanelController::From(browser())->TransferWebContentsFromTab(
         *side_panel_task_id_, std::move(panel_contents));
+
+    if (!initial_url.is_empty()) {
+      content::TestNavigationObserver nav_observer(raw_panel_contents);
+      raw_panel_contents->GetController().LoadURL(
+          initial_url, content::Referrer(), ui::PAGE_TRANSITION_TYPED,
+          std::string());
+      nav_observer.WaitForNavigationFinished();
+    }
 
     content::RenderFrameHost* rfh = raw_panel_contents->GetPrimaryMainFrame();
     ContextualTasksExtensionHandler::CreateForCurrentDocument(rfh);
@@ -5263,6 +5280,74 @@ IN_PROC_BROWSER_TEST_F(ContextualTasksExtensionHandlerBrowserTest,
   restore_run_loop.Run();
 }
 
+namespace {
+
+void InstallMockUiService(content::BrowserContext* context) {
+  ContextualTasksUiServiceFactory::GetInstance()->SetTestingFactory(
+      context, base::BindRepeating([](content::BrowserContext* context)
+                                       -> std::unique_ptr<KeyedService> {
+        Profile* profile = Profile::FromBrowserContext(context);
+        auto mock =
+            std::make_unique<testing::NiceMock<MockContextualTasksUiService>>(
+                profile, ContextualTasksServiceFactory::GetForProfile(profile),
+                /*identity_manager=*/nullptr,
+                /*aim_eligibility_service=*/nullptr,
+                /*eligibility_manager=*/nullptr,
+                /*cookie_synchronizer=*/nullptr);
+        MockContextualTasksUiService* raw_mock = mock.get();
+        ON_CALL(*mock, IsAiUrl(_)).WillByDefault([](const GURL& url) {
+          return url.GetHost() == "www.google.com" &&
+                 url.GetPath() == "/search" &&
+                 url.GetQuery().find("udm=50") != std::string::npos;
+        });
+        ON_CALL(*mock, IsSearchResultsUrl(_))
+            .WillByDefault([](const GURL& url) {
+              return url.is_valid() && url.SchemeIsHTTPOrHTTPS() &&
+                     url.GetHost() == "www.google.com" &&
+                     url.GetPath() == "/search";
+            });
+        ON_CALL(*mock, OnTaskChanged(_, _, _, _))
+            .WillByDefault([raw_mock](BrowserWindowInterface* b,
+                                      content::WebContents* wc,
+                                      const std::optional<base::Uuid>& old_id,
+                                      const std::optional<base::Uuid>& new_id) {
+              raw_mock->ContextualTasksUiService::OnTaskChanged(b, wc, old_id,
+                                                                new_id);
+            });
+        return mock;
+      }));
+}
+
+std::unique_ptr<content::URLLoaderInterceptor> CreateGooglePageInterceptor() {
+  return std::make_unique<content::URLLoaderInterceptor>(base::BindRepeating(
+      [](content::URLLoaderInterceptor::RequestParams* params) {
+        const GURL& url = params->url_request.url;
+        if (url.GetHost() != "www.google.com" &&
+            url.GetHost() != "example.com") {
+          return false;
+        }
+        if (url.GetQuery().find("force_error=1") != std::string::npos) {
+          params->client->OnComplete(
+              network::URLLoaderCompletionStatus(net::ERR_CONNECTION_REFUSED));
+          return true;
+        }
+        if (url.GetQuery().find("sandbox=1") != std::string::npos) {
+          content::URLLoaderInterceptor::WriteResponse(
+              "HTTP/1.1 200 OK\n"
+              "Content-Type: text/html\n"
+              "Content-Security-Policy: sandbox\n\n",
+              "<html><body></body></html>", params->client.get());
+          return true;
+        }
+        content::URLLoaderInterceptor::WriteResponse(
+            "HTTP/1.1 200 OK\nContent-Type: text/html\n\n",
+            "<html><body></body></html>", params->client.get());
+        return true;
+      }));
+}
+
+}  // namespace
+
 class ContextualTasksExtensionHandlerContextLibraryBrowserTest
     : public ContextualTasksExtensionHandlerBrowserTestBase {
  public:
@@ -5275,6 +5360,27 @@ class ContextualTasksExtensionHandlerContextLibraryBrowserTest
     tab_deselection_feature_list_.InitAndEnableFeatureWithParameters(
         omnibox::kContextManagementInComposebox,
         {{"enable_tab_deselection", "true"}});
+  }
+
+  void SetUpBrowserContextKeyedServices(
+      content::BrowserContext* context) override {
+    ContextualTasksExtensionHandlerBrowserTestBase::
+        SetUpBrowserContextKeyedServices(context);
+    InstallMockUiService(context);
+  }
+
+  void SetUpOnMainThread() override {
+    url_loader_interceptor_ = CreateGooglePageInterceptor();
+    ContextualTasksExtensionHandlerBrowserTestBase::SetUpOnMainThread();
+  }
+
+  void TearDownOnMainThread() override {
+    ContextualTasksExtensionHandlerBrowserTestBase::TearDownOnMainThread();
+    url_loader_interceptor_.reset();
+  }
+
+  GURL GetInitialPageUrl() const override {
+    return GURL("https://www.google.com/search?udm=50");
   }
 
  protected:
@@ -5353,6 +5459,7 @@ class ContextualTasksExtensionHandlerContextLibraryBrowserTest
 
  private:
   base::test::ScopedFeatureList tab_deselection_feature_list_;
+  std::unique_ptr<content::URLLoaderInterceptor> url_loader_interceptor_;
 };
 
 IN_PROC_BROWSER_TEST_F(ContextualTasksExtensionHandlerContextLibraryBrowserTest,
@@ -6633,8 +6740,36 @@ IN_PROC_BROWSER_TEST_F(ContextualTasksExtensionHandlerBrowserTest,
   EXPECT_NE(bridge, otr_bridge);
 }
 
+class ContextualTasksExtensionHandlerServiceWorkerBrowserTest
+    : public ContextualTasksExtensionHandlerBrowserTest {
+ public:
+  void SetUpBrowserContextKeyedServices(
+      content::BrowserContext* context) override {
+    ContextualTasksExtensionHandlerBrowserTest::
+        SetUpBrowserContextKeyedServices(context);
+    InstallMockUiService(context);
+  }
+
+  void SetUpOnMainThread() override {
+    url_loader_interceptor_ = CreateGooglePageInterceptor();
+    ContextualTasksExtensionHandlerBrowserTest::SetUpOnMainThread();
+  }
+
+  void TearDownOnMainThread() override {
+    ContextualTasksExtensionHandlerBrowserTest::TearDownOnMainThread();
+    url_loader_interceptor_.reset();
+  }
+
+  GURL GetInitialPageUrl() const override {
+    return GURL("https://www.google.com/search?udm=50");
+  }
+
+ private:
+  std::unique_ptr<content::URLLoaderInterceptor> url_loader_interceptor_;
+};
+
 IN_PROC_BROWSER_TEST_F(
-    ContextualTasksExtensionHandlerBrowserTest,
+    ContextualTasksExtensionHandlerServiceWorkerBrowserTest,
     ServiceWorkerHandler_ConnectAndBidirectionalSearchMessage) {
   auto* user_data =
       ContextualTasksWebContentsUserData::GetOrCreateForWebContents(
@@ -6715,7 +6850,7 @@ IN_PROC_BROWSER_TEST_F(
 }
 
 IN_PROC_BROWSER_TEST_F(
-    ContextualTasksExtensionHandlerBrowserTest,
+    ContextualTasksExtensionHandlerServiceWorkerBrowserTest,
     ServiceWorkerHandler_RejectsInvalidAndSubframeDocumentIdsAndLazyConnects) {
   auto* user_data =
       ContextualTasksWebContentsUserData::GetOrCreateForWebContents(
@@ -6723,7 +6858,8 @@ IN_PROC_BROWSER_TEST_F(
   ASSERT_NE(user_data, nullptr);
   user_data->UnregisterExtensionFrame(handler_);
   handler_ = nullptr;
-  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), GURL("about:blank")));
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(
+      browser(), GURL("https://www.google.com/search?udm=50&q=sw")));
   EXPECT_FALSE(user_data->HasBoundExtensionFrame());
 
   user_data->OnLensThumbnailCreated("data:image/png;base64,sw_lazy_crop");
@@ -6827,7 +6963,7 @@ IN_PROC_BROWSER_TEST_F(
 }
 
 IN_PROC_BROWSER_TEST_F(
-    ContextualTasksExtensionHandlerBrowserTest,
+    ContextualTasksExtensionHandlerServiceWorkerBrowserTest,
     ServiceWorkerHandler_MountsLensCropWhenExtensionFrameBoundBeforeConnect) {
   auto* user_data =
       ContextualTasksWebContentsUserData::GetOrCreateForWebContents(
@@ -8477,6 +8613,82 @@ IN_PROC_BROWSER_TEST_F(
   EXPECT_TRUE(file_info2.is_superceded);
 }
 
+IN_PROC_BROWSER_TEST_F(ContextualTasksExtensionHandlerServiceWorkerBrowserTest,
+                       ServiceWorkerHandler_RejectsDisallowedUrls) {
+  auto* user_data =
+      ContextualTasksWebContentsUserData::GetOrCreateForWebContents(
+          web_contents_);
+  ASSERT_NE(user_data, nullptr);
+  user_data->UnregisterExtensionFrame(handler_);
+  handler_ = nullptr;
+
+  auto* bridge = ContextualTasksExtensionBridge::Get(GetProfile());
+  ASSERT_NE(bridge, nullptr);
+
+  mojo::Remote<mojom::ExtensionPageHandlerFactory> factory_remote;
+  bridge->service_worker_handler().BindFactory(
+      factory_remote.BindNewPipeAndPassReceiver());
+
+  testing::NiceMock<MockContextualTasksExtensionPage> sw_page;
+  mojo::Remote<mojom::ExtensionPageHandler> sw_handler;
+  factory_remote->CreateExtensionPageHandler(
+      sw_page.BindAndGetRemote(), sw_handler.BindNewPipeAndPassReceiver());
+
+  for (const GURL& disallowed_url : {
+           GURL(chrome::kChromeUIVersionURL),
+           GURL("about:blank"),
+           GURL("https://example.com/search?q=foo"),
+           GURL("https://www.google.com/search?q=foo&udm=28"),
+       }) {
+    ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), disallowed_url));
+    std::string doc_id = extensions::ExtensionApiFrameIdMap::GetDocumentId(
+                             web_contents_->GetPrimaryMainFrame())
+                             .ToString();
+    base::test::TestFuture<mojo_base::ProtoWrapper> handshake_future;
+    sw_handler->GetHandshakeMessage(doc_id, handshake_future.GetCallback());
+    auto msg = handshake_future.Take().As<lens::ClientToSearchMessage>();
+    ASSERT_TRUE(msg.has_value()) << disallowed_url;
+    EXPECT_FALSE(msg->has_handshake_ping()) << disallowed_url;
+    EXPECT_FALSE(user_data->IsServiceWorkerPortConnected()) << disallowed_url;
+  }
+
+  // Error documents on an allowed Google URL keep the target URL but must be
+  // rejected.
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(
+      browser(), GURL("https://www.google.com/search?udm=50&force_error=1")));
+  ASSERT_TRUE(web_contents_->GetPrimaryMainFrame()->IsErrorDocument());
+  {
+    std::string doc_id = extensions::ExtensionApiFrameIdMap::GetDocumentId(
+                             web_contents_->GetPrimaryMainFrame())
+                             .ToString();
+    base::test::TestFuture<mojo_base::ProtoWrapper> handshake_future;
+    sw_handler->GetHandshakeMessage(doc_id, handshake_future.GetCallback());
+    auto msg = handshake_future.Take().As<lens::ClientToSearchMessage>();
+    ASSERT_TRUE(msg.has_value());
+    EXPECT_FALSE(msg->has_handshake_ping());
+    EXPECT_FALSE(user_data->IsServiceWorkerPortConnected());
+  }
+
+  // Sandboxed documents on an allowed Google URL commit an opaque origin and
+  // must be rejected.
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(
+      browser(), GURL("https://www.google.com/search?udm=50&sandbox=1")));
+  ASSERT_FALSE(web_contents_->GetPrimaryMainFrame()->IsErrorDocument());
+  ASSERT_TRUE(
+      web_contents_->GetPrimaryMainFrame()->GetLastCommittedOrigin().opaque());
+  {
+    std::string doc_id = extensions::ExtensionApiFrameIdMap::GetDocumentId(
+                             web_contents_->GetPrimaryMainFrame())
+                             .ToString();
+    base::test::TestFuture<mojo_base::ProtoWrapper> handshake_future;
+    sw_handler->GetHandshakeMessage(doc_id, handshake_future.GetCallback());
+    auto msg = handshake_future.Take().As<lens::ClientToSearchMessage>();
+    ASSERT_TRUE(msg.has_value());
+    EXPECT_FALSE(msg->has_handshake_ping());
+    EXPECT_FALSE(user_data->IsServiceWorkerPortConnected());
+  }
+}
+
 IN_PROC_BROWSER_TEST_F(
     ContextualTasksExtensionHandlerContextLibraryBrowserTest,
     ActiveThread_NavigationEvictsStaleTabAndUpdatesImplicitContext) {
@@ -8486,7 +8698,7 @@ IN_PROC_BROWSER_TEST_F(
   handler_ = nullptr;
   ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), url1));
 
-  EmbedHandlerInSidePanel();
+  EmbedHandlerInSidePanel(GURL("https://www.google.com/search?udm=50"));
   ContextualTasksPanelController::From(browser())->Show(
       /*transition_from_tab=*/false,
       omnibox::ChromeAimEntryPoint::UNKNOWN_AIM_ENTRY_POINT,
@@ -8633,7 +8845,7 @@ IN_PROC_BROWSER_TEST_F(
       ui_test_utils::BROWSER_TEST_WAIT_FOR_LOAD_STOP));
   ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), dogs_url));
 
-  EmbedHandlerInSidePanel();
+  EmbedHandlerInSidePanel(GURL("https://www.google.com/search?udm=50"));
   ContextualTasksPanelController::From(browser())->Show(
       /*transition_from_tab=*/false,
       omnibox::ChromeAimEntryPoint::UNKNOWN_AIM_ENTRY_POINT,

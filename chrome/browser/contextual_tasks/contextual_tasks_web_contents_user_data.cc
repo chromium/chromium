@@ -86,6 +86,8 @@
 #include "third_party/lens_server_proto/search_communication.pb.h"
 #include "third_party/omnibox_proto/input_type.pb.h"
 #include "url/gurl.h"
+#include "url/origin.h"
+#include "url/url_constants.h"
 
 #if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
 #include "extensions/browser/extension_api_frame_id_map.h"
@@ -1737,6 +1739,19 @@ void ContextualTasksWebContentsUserData::
     HandleThreadContextLibraryUpdateFromAim(
         const lens::SearchToClientMessage::UpdateThreadContextLibrary&
             message) {
+  auto* ui_service = ContextualTasksUiServiceFactory::GetForBrowserContext(
+      GetWebContents().GetBrowserContext());
+  content::RenderFrameHost* main_frame = GetWebContents().GetPrimaryMainFrame();
+  if (!ui_service || !main_frame) {
+    return;
+  }
+  const GURL& url = main_frame->GetLastCommittedURL();
+  if (!url.SchemeIs(url::kHttpsScheme) || main_frame->IsErrorDocument() ||
+      !main_frame->GetLastCommittedOrigin().IsSameOriginWith(url) ||
+      !ui_service->IsAiUrl(url)) {
+    return;
+  }
+
   auto& page_state = GetPrimaryPageSearchState();
   if (!page_state.has_recorded_first_thread_context_library_update &&
       page_state.handshake_complete_time.has_value()) {

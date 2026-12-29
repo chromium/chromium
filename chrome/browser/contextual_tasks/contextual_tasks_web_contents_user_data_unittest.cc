@@ -94,6 +94,8 @@
 #include "content/public/test/test_web_contents_factory.h"
 #include "content/public/test/web_contents_tester.h"
 #include "extensions/buildflags/buildflags.h"
+#include "net/base/net_errors.h"
+#include "net/http/http_response_headers.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/common/mediastream/media_stream_request.h"
@@ -106,6 +108,8 @@
 #include "ui/base/unowned_user_data/unowned_user_data_host.h"
 #include "ui/display/screen.h"
 #include "ui/display/test/test_screen.h"
+#include "url/gurl.h"
+#include "url/origin.h"
 
 namespace contextual_tasks {
 
@@ -1444,6 +1448,9 @@ TEST_F(ContextualTasksWebContentsUserDataTest,
   base::test::ScopedFeatureList feature_list;
   feature_list.InitAndDisableFeature(kContextualTasksContextLibrary);
   base::HistogramTester histogram_tester;
+  InstallFakeUiService(profile_.get());
+  content::WebContentsTester::For(web_contents_)
+      ->NavigateAndCommit(GURL("https://www.google.com/search?udm=50"));
 
   auto* user_data =
       ContextualTasksWebContentsUserData::GetOrCreateForWebContents(
@@ -1476,6 +1483,9 @@ TEST_F(ContextualTasksWebContentsUserDataTest,
        ContextLibraryAndThreadUpdate_BlockedWhenCanShareTabContextFalse) {
   base::test::ScopedFeatureList feature_list{kContextualTasksContextLibrary};
   base::HistogramTester histogram_tester;
+  InstallFakeUiService(profile_.get());
+  content::WebContentsTester::For(web_contents_)
+      ->NavigateAndCommit(GURL("https://www.google.com/search?udm=50"));
 
   // Disable tab context sharing via pref so `CanShareTabContext(profile_)` is
   // false.
@@ -1546,6 +1556,9 @@ TEST_F(ContextualTasksWebContentsUserDataTest,
   profile_->GetPrefs()->SetBoolean(kContextualTasksShareOpenTabsEveryThread,
                                    true);
   base::HistogramTester histogram_tester;
+  InstallFakeUiService(profile_.get());
+  content::WebContentsTester::For(web_contents_)
+      ->NavigateAndCommit(GURL("https://www.google.com/search?udm=50"));
 
   std::vector<contextual_search::FileInfo> uploaded_files;
   auto session_handle = std::make_unique<testing::NiceMock<
@@ -1741,6 +1754,9 @@ TEST_F(ContextualTasksWebContentsUserDataTest,
        HandleThreadContextLibraryUpdateFromAim_NoSessionHandle) {
   base::test::ScopedFeatureList feature_list{kContextualTasksContextLibrary};
   base::HistogramTester histogram_tester;
+  InstallFakeUiService(profile_.get());
+  content::WebContentsTester::For(web_contents_)
+      ->NavigateAndCommit(GURL("https://www.google.com/search?udm=50"));
 
   auto* user_data =
       ContextualTasksWebContentsUserData::GetOrCreateForWebContents(
@@ -1773,6 +1789,9 @@ TEST_F(ContextualTasksWebContentsUserDataTest,
        HandleThreadContextLibraryUpdateFromAim_EmptyConvertedContext) {
   base::test::ScopedFeatureList feature_list{kContextualTasksContextLibrary};
   base::HistogramTester histogram_tester;
+  InstallFakeUiService(profile_.get());
+  content::WebContentsTester::For(web_contents_)
+      ->NavigateAndCommit(GURL("https://www.google.com/search?udm=50"));
 
   auto session_handle = std::make_unique<testing::NiceMock<
       contextual_search::MockContextualSearchSessionHandle>>();
@@ -1803,6 +1822,9 @@ TEST_F(ContextualTasksWebContentsUserDataTest,
        HandleThreadContextLibraryUpdateFromAim_SuccessWithoutTaskIdAndLatency) {
   base::test::ScopedFeatureList feature_list{kContextualTasksContextLibrary};
   base::HistogramTester histogram_tester;
+  InstallFakeUiService(profile_.get());
+  content::WebContentsTester::For(web_contents_)
+      ->NavigateAndCommit(GURL("https://www.google.com/search?udm=50"));
 
   auto session_handle = std::make_unique<testing::NiceMock<
       contextual_search::MockContextualSearchSessionHandle>>();
@@ -1880,6 +1902,9 @@ TEST_F(
     HandleThreadContextLibraryUpdateFromAim_SuccessWithTaskIdAndRestoredTabs) {
   base::test::ScopedFeatureList feature_list{kContextualTasksContextLibrary};
   base::HistogramTester histogram_tester;
+  InstallFakeUiService(profile_.get());
+  content::WebContentsTester::For(web_contents_)
+      ->NavigateAndCommit(GURL("https://www.google.com/search?udm=50"));
 
   ContextualTasksServiceFactory::GetInstance()->SetTestingFactory(
       profile_.get(), base::BindRepeating([](content::BrowserContext*) {
@@ -1989,6 +2014,9 @@ TEST_F(ContextualTasksWebContentsUserDataTest,
        HandleThreadContextLibraryUpdateFromAim_FiltersInternalAndInvalidUrls) {
   base::test::ScopedFeatureList feature_list{kContextualTasksContextLibrary};
   base::HistogramTester histogram_tester;
+  InstallFakeUiService(profile_.get());
+  content::WebContentsTester::For(web_contents_)
+      ->NavigateAndCommit(GURL("https://www.google.com/search?udm=50"));
 
   ui::UnownedUserDataHost unowned_user_data_host;
   testing::NiceMock<MockBrowserWindowInterface> mock_browser_window;
@@ -2060,6 +2088,134 @@ TEST_F(ContextualTasksWebContentsUserDataTest,
   webui::SetBrowserWindowInterface(web_contents_, nullptr);
   web_contents_ = nullptr;
   web_contents_factory_.reset();
+}
+
+TEST_F(ContextualTasksWebContentsUserDataTest,
+       HandleThreadContextLibraryUpdateFromAim_IgnoresNonAiUrls) {
+  base::test::ScopedFeatureList feature_list{kContextualTasksContextLibrary};
+  InstallFakeUiService(profile_.get());
+
+  auto session_handle = std::make_unique<testing::NiceMock<
+      contextual_search::MockContextualSearchSessionHandle>>();
+  auto* mock_handle = session_handle.get();
+  ContextualSearchWebContentsHelper::GetOrCreateForWebContents(web_contents_)
+      ->SetTaskSession(std::nullopt, std::move(session_handle),
+                       /*input_state_model=*/nullptr);
+
+  auto* user_data =
+      ContextualTasksWebContentsUserData::GetOrCreateForWebContents(
+          web_contents_);
+  ASSERT_NE(user_data, nullptr);
+
+  std::vector<lens::ClientToSearchMessage> dispatched_messages;
+  user_data->SetSearchMessageDispatcherForTesting(base::BindRepeating(
+      [](std::vector<lens::ClientToSearchMessage>* messages,
+         const lens::ClientToSearchMessage& msg) { messages->push_back(msg); },
+      &dispatched_messages));
+
+  const std::vector<GURL> kNonAiUrls = {
+      GURL("https://www.google.com/search?q=foo"),
+      GURL("https://www.google.com/search?udm=26&lns_mode=un"),
+      GURL("http://www.google.com/search?udm=50"),
+      GURL("https://example.com/"),
+  };
+  for (const GURL& url : kNonAiUrls) {
+    base::HistogramTester histogram_tester;
+    content::WebContentsTester::For(web_contents_)->NavigateAndCommit(url);
+    dispatched_messages.clear();
+
+    lens::SearchToClientMessage::UpdateThreadContextLibrary update;
+    auto* ctx = update.add_contexts();
+    ctx->set_context_id(401);
+    ctx->set_has_chrome_tab_data(true);
+    ctx->mutable_webpage()->set_url("https://example.com/open-tab");
+    ctx->mutable_webpage()->set_title("Open Tab");
+
+    user_data->HandleThreadContextLibraryUpdateFromAim(update);
+
+    EXPECT_TRUE(mock_handle->GetTabContextState().restored.empty()) << url;
+    EXPECT_TRUE(dispatched_messages.empty()) << url;
+    histogram_tester.ExpectTotalCount(
+        "ContextualTasks.ThreadContextLibrary.UpdateOutcome", 0);
+    histogram_tester.ExpectTotalCount(
+        "ContextualTasks.ThreadContextLibrary.TimeFromHandshakeToFirstUpdate",
+        0);
+  }
+  user_data->SetSearchMessageDispatcherForTesting(base::NullCallback());
+}
+
+// Verifies that error documents and sandboxed opaque-origin documents on an AI
+// Mode URL do not process UpdateThreadContextLibrary messages.
+TEST_F(ContextualTasksWebContentsUserDataTest,
+       HandleThreadContextLibraryUpdateFromAim_IgnoresErrorAndOpaqueDocuments) {
+  base::test::ScopedFeatureList feature_list{kContextualTasksContextLibrary};
+  InstallFakeUiService(profile_.get());
+
+  auto session_handle = std::make_unique<testing::NiceMock<
+      contextual_search::MockContextualSearchSessionHandle>>();
+  auto* mock_handle = session_handle.get();
+  ContextualSearchWebContentsHelper::GetOrCreateForWebContents(web_contents_)
+      ->SetTaskSession(std::nullopt, std::move(session_handle),
+                       /*input_state_model=*/nullptr);
+
+  auto* user_data =
+      ContextualTasksWebContentsUserData::GetOrCreateForWebContents(
+          web_contents_);
+  ASSERT_NE(user_data, nullptr);
+
+  std::vector<lens::ClientToSearchMessage> dispatched_messages;
+  user_data->SetSearchMessageDispatcherForTesting(base::BindRepeating(
+      [](std::vector<lens::ClientToSearchMessage>* messages,
+         const lens::ClientToSearchMessage& msg) { messages->push_back(msg); },
+      &dispatched_messages));
+
+  const GURL ai_url("https://www.google.com/search?udm=50");
+  lens::SearchToClientMessage::UpdateThreadContextLibrary update;
+  auto* ctx = update.add_contexts();
+  ctx->set_context_id(401);
+  ctx->set_has_chrome_tab_data(true);
+  ctx->mutable_webpage()->set_url("https://example.com/open-tab");
+  ctx->mutable_webpage()->set_title("Open Tab");
+
+  // Failed navigation commits an error document while preserving `ai_url`.
+  {
+    base::HistogramTester histogram_tester;
+    content::NavigationSimulator::NavigateAndFailFromBrowser(
+        web_contents_, ai_url, net::ERR_FAILED);
+    ASSERT_TRUE(web_contents_->GetPrimaryMainFrame()->IsErrorDocument());
+    dispatched_messages.clear();
+
+    user_data->HandleThreadContextLibraryUpdateFromAim(update);
+
+    EXPECT_TRUE(mock_handle->GetTabContextState().restored.empty());
+    EXPECT_TRUE(dispatched_messages.empty());
+    histogram_tester.ExpectTotalCount(
+        "ContextualTasks.ThreadContextLibrary.UpdateOutcome", 0);
+  }
+
+  // CSP-sandboxed document commits an opaque origin while preserving `ai_url`.
+  {
+    base::HistogramTester histogram_tester;
+    auto sandboxed_nav = content::NavigationSimulator::CreateBrowserInitiated(
+        ai_url, web_contents_);
+    sandboxed_nav->SetResponseHeaders(net::HttpResponseHeaders::TryToCreate(
+        "HTTP/1.1 200 OK\nContent-Security-Policy: sandbox\n\n"));
+    sandboxed_nav->Commit();
+    ASSERT_FALSE(web_contents_->GetPrimaryMainFrame()->IsErrorDocument());
+    ASSERT_TRUE(web_contents_->GetPrimaryMainFrame()
+                    ->GetLastCommittedOrigin()
+                    .opaque());
+    dispatched_messages.clear();
+
+    user_data->HandleThreadContextLibraryUpdateFromAim(update);
+
+    EXPECT_TRUE(mock_handle->GetTabContextState().restored.empty());
+    EXPECT_TRUE(dispatched_messages.empty());
+    histogram_tester.ExpectTotalCount(
+        "ContextualTasks.ThreadContextLibrary.UpdateOutcome", 0);
+  }
+
+  user_data->SetSearchMessageDispatcherForTesting(base::NullCallback());
 }
 
 TEST_F(ContextualTasksWebContentsUserDataTest,
@@ -4484,6 +4640,9 @@ TEST_F(
       ContextualTasksWebContentsUserData::GetOrCreateForWebContents(
           web_contents_);
   ASSERT_NE(user_data, nullptr);
+  InstallFakeUiService(profile_.get());
+  content::WebContentsTester::For(web_contents_)
+      ->NavigateAndCommit(GURL("https://www.google.com/search?udm=50"));
   user_data->SetTaskId(task_id);
   user_data->OnHandshakeComplete();
   user_data->SetSearchMessageDispatcherForTesting(base::DoNothing());
@@ -5683,6 +5842,9 @@ TEST_F(
     ContextualTasksWebContentsUserDataTest,
     UpdateImplicitTabContext_TabSwitchWithTitleChangeKeepsRestoredTabsAndUnderline) {
   base::test::ScopedFeatureList feature_list{kContextualTasksContextLibrary};
+  InstallFakeUiService(profile_.get());
+  content::WebContentsTester::For(web_contents_)
+      ->NavigateAndCommit(GURL("https://www.google.com/search?udm=50"));
 
   ui::UnownedUserDataHost unowned_user_data_host;
   testing::NiceMock<MockBrowserWindowInterface> mock_browser_window;
@@ -5834,6 +5996,9 @@ TEST_F(
   base::test::ScopedFeatureList feature_list;
   feature_list.InitWithFeatures(
       {kContextualTasksRearchitecture, kContextualTasksContextLibrary}, {});
+  InstallFakeUiService(profile_.get());
+  content::WebContentsTester::For(web_contents_)
+      ->NavigateAndCommit(GURL("https://www.google.com/search?udm=50"));
 
   ui::UnownedUserDataHost unowned_user_data_host;
   testing::NiceMock<MockBrowserWindowInterface> mock_browser_window;
