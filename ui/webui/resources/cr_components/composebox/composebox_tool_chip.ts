@@ -28,7 +28,7 @@ export class ComposeboxToolChipElement extends I18nMixinLit
   }
 
   override render() {
-    return getHtml.call(this);
+    return getHtml.bind(this)();
   }
 
   static override get properties() {
