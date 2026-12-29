@@ -1179,7 +1179,7 @@ public class ImeAdapterImpl
     }
 
     /** Resets IME adapter. */
-    public void reset() {
+    private void reset() {
         if (DEBUG_LOGS) Log.i(TAG, "reset");
         mTextInputType = TextInputType.NONE;
         mTextInputFlags = 0;
@@ -1343,7 +1343,7 @@ public class ImeAdapterImpl
     /**
      * @see InputConnection#performPrivateCommand(java.lang.String, android.os.Bundle)
      */
-    public void performPrivateCommand(String action, Bundle data) {
+    void performPrivateCommand(String action, Bundle data) {
         assertNonNull(mWebContents.getViewAndroidDelegate());
         mWebContents.getViewAndroidDelegate().performPrivateImeCommand(action, data);
     }
@@ -1354,7 +1354,7 @@ public class ImeAdapterImpl
         ImeAdapterImplJni.get().advanceFocusForIME(mNativeImeAdapterAndroid, focusType);
     }
 
-    public void sendSyntheticKeyPress(int keyCode, int flags) {
+    void sendSyntheticKeyPress(int keyCode, int flags) {
         long eventTime = SystemClock.uptimeMillis();
         sendKeyEvent(
                 new KeyEvent(
