@@ -10,7 +10,6 @@
 #include <memory>
 #include <string>
 
-#include "base/check_op.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/notreached.h"
 #include "base/strings/strcat.h"
@@ -204,22 +203,6 @@ FieldFillingStatus GetFieldFillingStatus(const AutofillField& field) {
     return FieldFillingStatus::kManuallyFilledToUnknownType;
   }
   return FieldFillingStatus::kManuallyFilledToDifferentType;
-}
-
-FormGroupFillingStats GetFormFillingStatsForFormType(
-    FormType form_type,
-    const FormStructure& form_structure) {
-  DCHECK_NE(form_type, FormType::kUnknownFormType);
-  FormGroupFillingStats filling_stats_for_form_type;
-
-  for (auto& field : form_structure) {
-    if (!field->Type().GetFormTypes().contains(form_type)) {
-      continue;
-    }
-    filling_stats_for_form_type.AddFieldFillingStatus(
-        GetFieldFillingStatus(*field));
-  }
-  return filling_stats_for_form_type;
 }
 
 void LogFieldFillingStatsAndScore(const FormStructure& form) {

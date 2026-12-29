@@ -188,38 +188,6 @@ INSTANTIATE_TEST_SUITE_P(
         FullNameTestCase{"이도", "도", "", "이"},    // Korean name, Hangul
         FullNameTestCase{"孫文", "文", "", "孫"}));  // Chinese name, Unihan
 
-class JoinNamePartsTest : public testing::TestWithParam<FullNameTestCase> {};
-
-TEST_P(JoinNamePartsTest, JoinNameParts) {
-  auto test_case = GetParam();
-  std::u16string joined =
-      JoinNameParts(base::UTF8ToUTF16(test_case.given_name),
-                    base::UTF8ToUTF16(test_case.middle_name),
-                    base::UTF8ToUTF16(test_case.family_name));
-
-  EXPECT_EQ(base::UTF8ToUTF16(test_case.full_name), joined);
-}
-
-INSTANTIATE_TEST_SUITE_P(
-    AutofillDataUtil,
-    JoinNamePartsTest,
-    testing::Values(
-        // Full name including given, middle and family names.
-        FullNameTestCase{"Homer Jay Simpson", "Homer", "Jay", "Simpson"},
-        // No middle name.
-        FullNameTestCase{"Moe Szyslak", "Moe", "", "Szyslak"},
-
-        // CJK names have reversed order, no space.
-        FullNameTestCase{"孫德明", "德明", "", "孫"},  // Chinese name, Unihan
-        FullNameTestCase{"홍길동", "길동", "", "홍"},  // Korean name, Hangul
-        FullNameTestCase{"山田貴洋", "貴洋", "",
-                         "山田"},  // Japanese name, Unihan
-
-        // These are no CJK names for us, they're just bogus.
-        FullNameTestCase{"Homer シンプソン", "Homer", "", "シンプソン"},
-        FullNameTestCase{"ホーマー Simpson", "ホーマー", "", "Simpson"},
-        FullNameTestCase{"반 기 문", "반", "기", "문"}));
-
 struct ValidCountryCodeTestCase {
   std::string country_code;
   bool expected_result;

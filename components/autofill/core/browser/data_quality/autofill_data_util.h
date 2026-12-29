@@ -47,9 +47,6 @@ constexpr uint32_t kPhone = 1 << 3;
 
 }  // namespace bit_field_type_groups
 
-// Returns true if kName is set in `groups`.
-bool ContainsName(uint32_t groups);
-
 // Returns true if kAddress is set in `groups`.
 bool ContainsAddress(uint32_t groups);
 
@@ -64,10 +61,6 @@ bool ContainsPhone(uint32_t groups);
 // types or `types`, respectively.
 uint32_t DetermineGroups(const FormStructure& form);
 uint32_t DetermineGroups(const FieldTypeSet& types);
-
-// Returns true if a form has address fields or has least two supported
-// non-address fields.
-bool IsSupportedFormType(uint32_t groups);
 
 // Returns the histogram suffix corresponding to the given `bitmask`.
 std::string_view GetSuffixForProfileFormType(uint32_t bitmask);
@@ -100,12 +93,6 @@ bool HasKatakanaCharacter(std::u16string_view text);
 // Returns the different name parts (given, middle and family names) of the full
 // `name` passed as a parameter.
 NameParts SplitName(std::u16string_view name);
-
-// Concatenates the name parts together in the correct order (based on script),
-// and returns the result.
-std::u16string JoinNameParts(std::u16string_view given,
-                             std::u16string_view middle,
-                             std::u16string_view family);
 
 // Returns the Payment Request API basic card payment spec data for the provided
 // autofill credit card `network`.  Will set the network and the icon to

@@ -9,7 +9,6 @@
 
 #include "components/autofill/core/browser/autofill_field.h"
 #include "components/autofill/core/browser/form_structure.h"
-#include "components/autofill/core/browser/form_types.h"
 #include "components/autofill/core/browser/suggestions/suggestion_util.h"
 
 namespace autofill::autofill_metrics {
@@ -80,15 +79,6 @@ struct FormGroupFillingStats {
 
 // Returns the filling status of `field`.
 FieldFillingStatus GetFieldFillingStatus(const AutofillField& field);
-
-// Returns the `FormGroupFillingStats` corresponding to the fields in
-// `form_structure` that match `form_type`. `form_type` must not be
-// `kUnknownFormType`. This function does not log to UMA but
-// only returns the statistics of a submitted form. `FormGroupFillingStats` is
-// UMA logged in `LogQualityMetrics()`.
-FormGroupFillingStats GetFormFillingStatsForFormType(
-    FormType form_type,
-    const FormStructure& form_structure);
 
 // Logs the `filling_stats` of the fields within a `form_type`, and the
 // `filling_stats` of ac=unrecognized fields. The filling status

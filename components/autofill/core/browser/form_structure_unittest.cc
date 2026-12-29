@@ -18,7 +18,6 @@
 #include "base/command_line.h"
 #include "base/feature_list.h"
 #include "base/json/json_writer.h"
-#include "base/memory/raw_ptr.h"
 #include "base/strings/strcat.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/string_util.h"
@@ -2051,50 +2050,6 @@ TEST_F(FormStructureTestImpl, NoSplitAdjacentNameFieldType) {
   // The non-adjacent name field should be split into a different section.
   EXPECT_NE(form_structure.field(0)->section(),
             form_structure.field(5)->section());
-}
-
-TEST_F(FormStructureTestImpl, FindFieldsEligibleForManualFilling) {
-  FormData form;
-  form.set_url(GURL("http://foo.com"));
-  FormFieldData field;
-  field.set_form_control_type(FormControlType::kInputText);
-  field.set_max_length(10000);
-
-  field.set_label(u"Full Name");
-  field.set_name(u"fullName");
-  field.set_renderer_id(test::MakeFieldRendererId());
-  test_api(form).Append(field);
-  FieldGlobalId full_name_id = field.global_id();
-
-  field.set_label(u"Country");
-  field.set_name(u"country");
-  field.set_renderer_id(test::MakeFieldRendererId());
-  test_api(form).Append(field);
-
-  field.set_label(u"Unknown");
-  field.set_name(u"unknown");
-  field.set_renderer_id(test::MakeFieldRendererId());
-  test_api(form).Append(field);
-  FieldGlobalId unknown_id = field.global_id();
-
-  FormStructure form_structure(form);
-
-  test_api(form_structure)
-      .SetFieldTypes(
-          {CREDIT_CARD_NAME_FULL, ADDRESS_HOME_COUNTRY, UNKNOWN_TYPE});
-
-  std::vector<raw_ptr<FormStructure>> forms;
-  forms.push_back(&form_structure);
-
-  test_api(form_structure).AssignSections();
-  std::vector<FieldGlobalId> expected_result;
-  // Only credit card related and unknown fields are eligible for manual
-  // filling.
-  expected_result.push_back(full_name_id);
-  expected_result.push_back(unknown_id);
-
-  EXPECT_EQ(expected_result,
-            FormStructure::FindFieldsEligibleForManualFilling(forms));
 }
 
 TEST_F(FormStructureTestImpl, DetermineRanks) {

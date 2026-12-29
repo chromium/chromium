@@ -6,7 +6,6 @@
 #define COMPONENTS_AUTOFILL_CORE_BROWSER_SUGGESTIONS_SUGGESTION_TYPE_H_
 
 #include <ostream>
-#include <string>
 #include <string_view>
 
 namespace autofill {
@@ -254,7 +253,6 @@ enum class SuggestionType {
 // LINT.ThenChange(/tools/metrics/histograms/metadata/autofill/enums.xml:SuggestionType)
 
 std::string_view SuggestionTypeToStringView(SuggestionType type);
-std::string SuggestionTypeToString(SuggestionType type);
 
 std::ostream& operator<<(std::ostream& os, SuggestionType type);
 

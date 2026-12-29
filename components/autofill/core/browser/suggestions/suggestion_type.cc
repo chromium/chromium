@@ -5,7 +5,6 @@
 #include "components/autofill/core/browser/suggestions/suggestion_type.h"
 
 #include <ostream>
-#include <string>
 #include <string_view>
 
 #include "base/notreached.h"
@@ -151,10 +150,6 @@ std::string_view SuggestionTypeToStringView(SuggestionType type) {
       return "kOpenGmailForOtps";
   }
   NOTREACHED();
-}
-
-std::string SuggestionTypeToString(SuggestionType type) {
-  return std::string(SuggestionTypeToStringView(type));
 }
 
 std::ostream& operator<<(std::ostream& os, SuggestionType type) {

@@ -71,8 +71,6 @@ constexpr MatchParams kDefaultMatchParamsWith{
     {MatchAttribute::kLabel, MatchAttribute::kName},
     {FormControlType::kInputText, additional_match_field_types...}};
 
-constexpr MatchParams kDefaultMatchParams = kDefaultMatchParamsWith<>;
-
 // References to `base::Feature`s that are used to gate regexes. Defined as a
 // separate enum to reduce the memory overhead. They are used to annotate
 // `MatchingPattern`s, so the parsing logic can check at runtime which patterns

@@ -11,14 +11,12 @@
 #include <optional>
 #include <ostream>
 #include <string>
-#include <utility>
 #include <vector>
 
 #include "base/containers/flat_map.h"
 #include "base/containers/map_util.h"
 #include "base/containers/span.h"
 #include "base/containers/to_vector.h"
-#include "base/memory/raw_ptr.h"
 #include "base/types/pass_key.h"
 #include "components/autofill/core/browser/autofill_field.h"
 #include "components/autofill/core/browser/country_type.h"
@@ -42,10 +40,6 @@ class TimeTicks;
 
 namespace autofill {
 
-// The structure of forms and fields, represented by their signatures, on a
-// page. These are sequence containers to reflect their order in the DOM.
-using FormAndFieldSignatures =
-    std::vector<std::pair<FormSignature, std::vector<FieldSignature>>>;
 using FieldSuggestion = AutofillQueryResponse::FormSuggestion::FieldSuggestion;
 
 class AutofillManager;
@@ -128,11 +122,6 @@ class FormStructure {
       base::PassKey<AutofillManager, BrowserAutofillManager> pass_key) {
     UpdateFormData(form_data);
   }
-
-  // Returns the FieldGlobalIds of the |fields_| that are eligible for manual
-  // filling on form interaction.
-  static std::vector<FieldGlobalId> FindFieldsEligibleForManualFilling(
-      const std::vector<raw_ptr<FormStructure>>& forms);
 
   // See FormFieldData::fields.
   const std::vector<std::unique_ptr<AutofillField>>& fields() const {

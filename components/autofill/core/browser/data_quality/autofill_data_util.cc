@@ -270,10 +270,6 @@ void AddGroupToBitmask(uint32_t* group_bitmask, FieldType type) {
 
 }  // namespace
 
-bool ContainsName(uint32_t groups) {
-  return groups & kName;
-}
-
 bool ContainsAddress(uint32_t groups) {
   return groups & kAddress;
 }
@@ -302,12 +298,6 @@ uint32_t DetermineGroups(const FieldTypeSet& types) {
     AddGroupToBitmask(&group_bitmask, type);
   }
   return group_bitmask;
-}
-
-bool IsSupportedFormType(uint32_t groups) {
-  return ContainsAddress(groups) ||
-         ContainsName(groups) + ContainsEmail(groups) + ContainsPhone(groups) >=
-             2;
 }
 
 std::string_view GetSuffixForProfileFormType(uint32_t bitmask) {
@@ -463,33 +453,6 @@ NameParts SplitName(std::u16string_view name) {
   parts.given = base::JoinString(name_tokens, u" ");
 
   return parts;
-}
-
-std::u16string JoinNameParts(std::u16string_view given,
-                             std::u16string_view middle,
-                             std::u16string_view family) {
-  // First Middle Last
-  std::vector<std::u16string_view> full_name;
-  if (!given.empty()) {
-    full_name.push_back(given);
-  }
-
-  if (!middle.empty()) {
-    full_name.push_back(middle);
-  }
-
-  if (!family.empty()) {
-    full_name.push_back(family);
-  }
-
-  const char* separator = " ";
-  if (IsCJKName(given) && IsCJKName(family) && middle.empty()) {
-    // LastFirst
-    std::ranges::reverse(full_name);
-    separator = "";
-  }
-
-  return base::JoinString(full_name, base::ASCIIToUTF16(separator));
 }
 
 const PaymentRequestData& GetPaymentRequestData(

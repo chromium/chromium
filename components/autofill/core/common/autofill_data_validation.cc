@@ -80,11 +80,6 @@ bool IsValidOptionVector(base::span<const SelectOption> options) {
          std::ranges::all_of(options, &IsValidOption);
 }
 
-bool IsValidString16Vector(base::span<const std::u16string> strings) {
-  return strings.size() <= kMaxListSize &&
-         std::ranges::all_of(strings, &IsValidString16);
-}
-
 bool IsValidFormDataVector(base::span<const FormData> forms) {
   return forms.size() <= kMaxListSize &&
          std::ranges::all_of(forms, &IsValidFormData);

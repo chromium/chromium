@@ -27,7 +27,6 @@
 #include "base/containers/to_vector.h"
 #include "base/feature_list.h"
 #include "base/memory/ptr_util.h"
-#include "base/memory/raw_ptr.h"
 #include "base/metrics/field_trial.h"
 #include "base/notreached.h"
 #include "base/strings/strcat.h"
@@ -342,29 +341,6 @@ FormDataPredictions FormStructure::GetFieldTypePredictions() const {
     form.fields.push_back(annotated_field);
   }
   return form;
-}
-
-// static
-std::vector<FieldGlobalId> FormStructure::FindFieldsEligibleForManualFilling(
-    const std::vector<raw_ptr<FormStructure>>& forms) {
-  std::vector<FieldGlobalId> fields_eligible_for_manual_filling;
-  for (const FormStructure* form : forms) {
-    for (const std::unique_ptr<AutofillField>& field : form->fields_) {
-      FieldTypeGroup field_type_group =
-          GroupTypeOfFieldType(field->server_type());
-      // In order to trigger the payments bottom sheet that assists users to
-      // manually fill the form, credit card form fields are marked eligible for
-      // manual filling. Also, if a field is not classified to a type, we can
-      // assume that the prediction failed and thus mark it eligible for manual
-      // filling. As more form types support manual filling on form interaction,
-      // this list may expand in the future.
-      if (field_type_group == FieldTypeGroup::kCreditCard ||
-          field_type_group == FieldTypeGroup::kNoGroup) {
-        fields_eligible_for_manual_filling.push_back(field->global_id());
-      }
-    }
-  }
-  return fields_eligible_for_manual_filling;
 }
 
 std::unique_ptr<FormStructure> FormStructure::CreateForPasswordManagerUpload(

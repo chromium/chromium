@@ -30,7 +30,6 @@ bool IsValidFormFields(base::span<const FormFieldData> fields);
 bool IsValidFormData(const FormData& form);
 bool IsValidPasswordFormFillData(const PasswordFormFillData& form);
 bool IsValidOptionVector(base::span<const SelectOption> options);
-bool IsValidString16Vector(base::span<const std::u16string> strings);
 bool IsValidFormDataVector(base::span<const FormData> forms);
 
 }  // namespace autofill
