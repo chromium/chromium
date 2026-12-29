@@ -1,6 +1,4 @@
-#[cfg(not(no_serde_derive))]
 pub mod de;
-#[cfg(not(no_serde_derive))]
 pub mod ser;
 
 pub use crate::lib::clone::Clone;

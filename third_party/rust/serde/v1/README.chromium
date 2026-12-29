@@ -1,7 +1,7 @@
 Name: serde
 URL: https://crates.io/crates/serde
-Version: 1.0.229
-Revision: 7fc3b4c30c94f73a96ebd1553f2b090d928fc3a8
+Version: 1.0.230
+Revision: 0233d417233589e5429d6235cacdb93d738d543a
 Update Mechanism: Manual (https://crbug.com/449898466)
 License: Apache-2.0
 License File: //third_party/rust/chromium_crates_io/vendor/serde-v1/LICENSE-APACHE

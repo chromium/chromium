@@ -15,8 +15,7 @@ use crate::private;
 use quote::{quote, quote_spanned};
 use syn::spanned::Spanned;
 
-/// Generates `Deserialize::deserialize` body for an `enum Enum {...}` with
-/// `#[serde(tag, content)]` attributes
+/// Generates `Deserialize::deserialize` body for an `enum Enum {...}` with `#[serde(tag, content)]` attributes
 pub(super) fn deserialize(
     params: &Parameters,
     variants: &[Variant],

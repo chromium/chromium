@@ -402,12 +402,12 @@ impl<'a> fmt::Display for Unexpected<'a> {
     fn fmt(&self, formatter: &mut fmt::Formatter) -> fmt::Result {
         use self::Unexpected::*;
         match *self {
-            Bool(b) => write!(formatter, "boolean `{}`", b),
-            Unsigned(i) => write!(formatter, "integer `{}`", i),
-            Signed(i) => write!(formatter, "integer `{}`", i),
+            Bool(b) => write!(formatter, "boolean `{b}`"),
+            Unsigned(i) => write!(formatter, "integer `{i}`"),
+            Signed(i) => write!(formatter, "integer `{i}`"),
             Float(f) => write!(formatter, "floating point `{}`", WithDecimalPoint(f)),
-            Char(c) => write!(formatter, "character `{}`", c),
-            Str(s) => write!(formatter, "string {:?}", s),
+            Char(c) => write!(formatter, "character `{c}`"),
+            Str(s) => write!(formatter, "string {s:?}"),
             Bytes(_) => formatter.write_str("byte array"),
             Unit => formatter.write_str("unit value"),
             Option => formatter.write_str("Option value"),
@@ -1255,7 +1255,7 @@ pub trait Deserializer<'de>: Sized {
     }
 
     // Not public API.
-    #[cfg(all(not(no_serde_derive), any(feature = "std", feature = "alloc")))]
+    #[cfg(any(feature = "std", feature = "alloc"))]
     #[doc(hidden)]
     fn __deserialize_content_v1<V>(self, visitor: V) -> Result<V::Value, Self::Error>
     where
@@ -1407,7 +1407,7 @@ pub trait Visitor<'de>: Sized {
     {
         let mut buf = [0u8; 58];
         let mut writer = crate::format::Buf::new(&mut buf);
-        fmt::Write::write_fmt(&mut writer, format_args!("integer `{}` as i128", v)).unwrap();
+        fmt::Write::write_fmt(&mut writer, format_args!("integer `{v}` as i128")).unwrap();
         Err(Error::invalid_type(
             Unexpected::Other(writer.as_str()),
             &self,
@@ -1469,7 +1469,7 @@ pub trait Visitor<'de>: Sized {
     {
         let mut buf = [0u8; 57];
         let mut writer = crate::format::Buf::new(&mut buf);
-        fmt::Write::write_fmt(&mut writer, format_args!("integer `{}` as u128", v)).unwrap();
+        fmt::Write::write_fmt(&mut writer, format_args!("integer `{v}` as u128")).unwrap();
         Err(Error::invalid_type(
             Unexpected::Other(writer.as_str()),
             &self,

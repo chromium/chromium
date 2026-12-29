@@ -30,7 +30,6 @@ pub fn expand_derive_serialize(input: &mut syn::DeriveInput) -> syn::Result<Toke
         let vis = &input.vis;
         let used = pretend::pretend_used(&cont, params.is_packed);
         quote! {
-            #[automatically_derived]
             #allow_deprecated
             impl #impl_generics #ident #ty_generics #where_clause {
                 #vis fn serialize<__S>(__self: &#remote #ty_generics, __serializer: __S) -> _serde::#private::Result<__S::Ok, __S::Error>
@@ -57,7 +56,10 @@ pub fn expand_derive_serialize(input: &mut syn::DeriveInput) -> syn::Result<Toke
         }
     };
 
-    Ok(dummy::wrap_in_const(cont.attrs.custom_serde_path(), impl_block))
+    Ok(dummy::wrap_in_const(
+        cont.attrs.custom_serde_path(),
+        impl_block,
+    ))
 }
 
 fn precondition(cx: &Ctxt, cont: &Container) {
@@ -110,7 +112,14 @@ impl Parameters {
         let is_packed = cont.attrs.is_packed();
         let generics = build_generics(cont);
 
-        Parameters { self_var, this_type, this_value, generics, is_remote, is_packed }
+        Parameters {
+            self_var,
+            this_type,
+            this_value,
+            generics,
+            is_remote,
+            is_packed,
+        }
     }
 
     /// Type name to use in error messages and `&'static str` arguments to
@@ -225,8 +234,14 @@ fn serialize_newtype_struct(
 ) -> Fragment {
     let type_name = cattrs.name().serialize_name();
 
-    let mut field_expr =
-        get_member(params, field, &Member::Unnamed(Index { index: 0, span: Span::call_site() }));
+    let mut field_expr = get_member(
+        params,
+        field,
+        &Member::Unnamed(Index {
+            index: 0,
+            span: Span::call_site(),
+        }),
+    );
     if let Some(path) = field.attrs.serialize_with() {
         field_expr = wrap_serialize_field_with(params, field.ty, path, &field_expr);
     }
@@ -248,8 +263,11 @@ fn serialize_tuple_struct(
 
     let type_name = cattrs.name().serialize_name();
 
-    let mut serialized_fields =
-        fields.iter().enumerate().filter(|(_, field)| !field.attrs.skip_serializing()).peekable();
+    let mut serialized_fields = fields
+        .iter()
+        .enumerate()
+        .filter(|(_, field)| !field.attrs.skip_serializing())
+        .peekable();
 
     let let_mut = mut_if(serialized_fields.peek().is_some());
 
@@ -257,7 +275,10 @@ fn serialize_tuple_struct(
         .map(|(i, field)| match field.attrs.skip_serializing_if() {
             None => quote!(1),
             Some(path) => {
-                let index = syn::Index { index: i as u32, span: Span::call_site() };
+                let index = syn::Index {
+                    index: i as u32,
+                    span: Span::call_site(),
+                };
                 let field_expr = get_member(params, field, &Member::Unnamed(index));
                 quote!(if #path(#field_expr) { 0 } else { 1 })
             }
@@ -280,8 +301,9 @@ fn serialize_struct(params: &Parameters, fields: &[Field], cattrs: &attr::Contai
         u32::MAX,
     );
 
-    let has_non_skipped_flatten =
-        fields.iter().any(|field| field.attrs.flatten() && !field.attrs.skip_serializing());
+    let has_non_skipped_flatten = fields
+        .iter()
+        .any(|field| field.attrs.flatten() && !field.attrs.skip_serializing());
     if has_non_skipped_flatten {
         serialize_struct_as_map(params, fields, cattrs)
     } else {
@@ -315,8 +337,10 @@ fn serialize_struct_as_struct(
     let tag_field = serialize_struct_tag_field(cattrs, &StructTrait::SerializeStruct);
     let tag_field_exists = !tag_field.is_empty();
 
-    let mut serialized_fields =
-        fields.iter().filter(|&field| !field.attrs.skip_serializing()).peekable();
+    let mut serialized_fields = fields
+        .iter()
+        .filter(|&field| !field.attrs.skip_serializing())
+        .peekable();
 
     let let_mut = mut_if(serialized_fields.peek().is_some() || tag_field_exists);
 
@@ -328,7 +352,10 @@ fn serialize_struct_as_struct(
                 quote!(if #path(#field_expr) { 0 } else { 1 })
             }
         })
-        .fold(quote!(#tag_field_exists as usize), |sum, expr| quote!(#sum + #expr));
+        .fold(
+            quote!(#tag_field_exists as usize),
+            |sum, expr| quote!(#sum + #expr),
+        );
 
     quote_block! {
         let #let_mut __serde_state = _serde::Serializer::serialize_struct(__serializer, #type_name, #len)?;
@@ -349,8 +376,10 @@ fn serialize_struct_as_map(
     let tag_field = serialize_struct_tag_field(cattrs, &StructTrait::SerializeMap);
     let tag_field_exists = !tag_field.is_empty();
 
-    let mut serialized_fields =
-        fields.iter().filter(|&field| !field.attrs.skip_serializing()).peekable();
+    let mut serialized_fields = fields
+        .iter()
+        .filter(|&field| !field.attrs.skip_serializing())
+        .peekable();
 
     let let_mut = mut_if(serialized_fields.peek().is_some() || tag_field_exists);
 
@@ -522,12 +551,19 @@ fn serialize_externally_tagged_variant(
             }
         }
         Style::Tuple => serialize_tuple_variant(
-            TupleVariant::ExternallyTagged { type_name, variant_index, variant_name },
+            TupleVariant::ExternallyTagged {
+                type_name,
+                variant_index,
+                variant_name,
+            },
             params,
             &variant.fields,
         ),
         Style::Struct => serialize_struct_variant(
-            StructVariant::ExternallyTagged { variant_index, variant_name },
+            StructVariant::ExternallyTagged {
+                variant_index,
+                variant_name,
+            },
             params,
             &variant.fields,
             type_name,
@@ -677,7 +713,9 @@ fn serialize_adjacently_tagged_variant(
             }
         }
         Style::Newtype => vec![Member::Named(field_i(0))],
-        Style::Tuple => (0..variant.fields.len()).map(|i| Member::Named(field_i(i))).collect(),
+        Style::Tuple => (0..variant.fields.len())
+            .map(|i| Member::Named(field_i(i)))
+            .collect(),
         Style::Struct => variant.fields.iter().map(|f| f.member.clone()).collect(),
     };
 
@@ -763,7 +801,11 @@ fn serialize_untagged_variant(
 }
 
 enum TupleVariant<'a> {
-    ExternallyTagged { type_name: &'a Name, variant_index: u32, variant_name: &'a Name },
+    ExternallyTagged {
+        type_name: &'a Name,
+        variant_index: u32,
+        variant_name: &'a Name,
+    },
     Untagged,
 }
 
@@ -779,8 +821,11 @@ fn serialize_tuple_variant(
 
     let serialize_stmts = serialize_tuple_struct_visitor(fields, params, true, &tuple_trait);
 
-    let mut serialized_fields =
-        fields.iter().enumerate().filter(|(_, field)| !field.attrs.skip_serializing()).peekable();
+    let mut serialized_fields = fields
+        .iter()
+        .enumerate()
+        .filter(|(_, field)| !field.attrs.skip_serializing())
+        .peekable();
 
     let let_mut = mut_if(serialized_fields.peek().is_some());
 
@@ -795,7 +840,11 @@ fn serialize_tuple_variant(
         .fold(quote!(0), |sum, expr| quote!(#sum + #expr));
 
     match context {
-        TupleVariant::ExternallyTagged { type_name, variant_index, variant_name } => {
+        TupleVariant::ExternallyTagged {
+            type_name,
+            variant_index,
+            variant_name,
+        } => {
             quote_block! {
                 let #let_mut __serde_state = _serde::Serializer::serialize_tuple_variant(
                     __serializer,
@@ -820,8 +869,14 @@ fn serialize_tuple_variant(
 }
 
 enum StructVariant<'a> {
-    ExternallyTagged { variant_index: u32, variant_name: &'a Name },
-    InternallyTagged { tag: &'a str, variant_name: &'a Name },
+    ExternallyTagged {
+        variant_index: u32,
+        variant_name: &'a Name,
+    },
+    InternallyTagged {
+        tag: &'a str,
+        variant_name: &'a Name,
+    },
     Untagged,
 }
 
@@ -844,8 +899,10 @@ fn serialize_struct_variant(
 
     let serialize_fields = serialize_struct_visitor(fields, params, true, &struct_trait);
 
-    let mut serialized_fields =
-        fields.iter().filter(|&field| !field.attrs.skip_serializing()).peekable();
+    let mut serialized_fields = fields
+        .iter()
+        .filter(|&field| !field.attrs.skip_serializing())
+        .peekable();
 
     let let_mut = mut_if(serialized_fields.peek().is_some());
 
@@ -861,7 +918,10 @@ fn serialize_struct_variant(
         .fold(quote!(0), |sum, expr| quote!(#sum + #expr));
 
     match context {
-        StructVariant::ExternallyTagged { variant_index, variant_name } => {
+        StructVariant::ExternallyTagged {
+            variant_index,
+            variant_name,
+        } => {
             quote_block! {
                 let #let_mut __serde_state = _serde::Serializer::serialize_struct_variant(
                     __serializer,
@@ -913,13 +973,18 @@ fn serialize_struct_variant_with_flatten(
     let struct_trait = StructTrait::SerializeMap;
     let serialize_fields = serialize_struct_visitor(fields, params, true, &struct_trait);
 
-    let mut serialized_fields =
-        fields.iter().filter(|&field| !field.attrs.skip_serializing()).peekable();
+    let mut serialized_fields = fields
+        .iter()
+        .filter(|&field| !field.attrs.skip_serializing())
+        .peekable();
 
     let let_mut = mut_if(serialized_fields.peek().is_some());
 
     match context {
-        StructVariant::ExternallyTagged { variant_index, variant_name } => {
+        StructVariant::ExternallyTagged {
+            variant_index,
+            variant_name,
+        } => {
             let this_type = &params.this_type;
             let fields_ty = fields.iter().map(|f| &f.ty);
             let members = &fields.iter().map(|f| &f.member).collect::<Vec<_>>();
@@ -1006,11 +1071,17 @@ fn serialize_tuple_struct_visitor(
             get_member(
                 params,
                 field,
-                &Member::Unnamed(Index { index: i as u32, span: Span::call_site() }),
+                &Member::Unnamed(Index {
+                    index: i as u32,
+                    span: Span::call_site(),
+                }),
             )
         };
 
-        let skip = field.attrs.skip_serializing_if().map(|path| quote!(#path(#field_expr)));
+        let skip = field
+            .attrs
+            .skip_serializing_if()
+            .map(|path| quote!(#path(#field_expr)));
 
         if let Some(path) = field.attrs.serialize_with() {
             field_expr = wrap_serialize_field_with(params, field.ty, path, &field_expr);
@@ -1044,12 +1115,18 @@ fn serialize_struct_visitor(
         }
         let member = &field.member;
 
-        let mut field_expr =
-            if is_enum { quote!(#member) } else { get_member(params, field, member) };
+        let mut field_expr = if is_enum {
+            quote!(#member)
+        } else {
+            get_member(params, field, member)
+        };
 
         let key_expr = field.attrs.name().serialize_name();
 
-        let skip = field.attrs.skip_serializing_if().map(|path| quote!(#path(#field_expr)));
+        let skip = field
+            .attrs
+            .skip_serializing_if()
+            .map(|path| quote!(#path(#field_expr)));
 
         if let Some(path) = field.attrs.serialize_with() {
             field_expr = wrap_serialize_field_with(params, field.ty, path, &field_expr);
@@ -1118,7 +1195,12 @@ fn wrap_serialize_variant_with(
             quote!(#id)
         })
         .collect();
-    wrap_serialize_with(params, serialize_with, field_tys.as_slice(), field_exprs.as_slice())
+    wrap_serialize_with(
+        params,
+        serialize_with,
+        field_tys.as_slice(),
+        field_exprs.as_slice(),
+    )
 }
 
 fn wrap_serialize_with(
@@ -1137,8 +1219,12 @@ fn wrap_serialize_with(
     };
     let (wrapper_impl_generics, wrapper_ty_generics, _) = wrapper_generics.split_for_impl();
 
-    let field_access = (0..field_exprs.len())
-        .map(|n| Member::Unnamed(Index { index: n as u32, span: Span::call_site() }));
+    let field_access = (0..field_exprs.len()).map(|n| {
+        Member::Unnamed(Index {
+            index: n as u32,
+            span: Span::call_site(),
+        })
+    });
 
     let self_var = quote!(self);
     let serializer_var = quote!(__s);

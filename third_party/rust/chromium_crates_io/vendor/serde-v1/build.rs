@@ -26,28 +26,17 @@ fn main() {
     let module = PRIVATE.replace("$$", &patch_version);
     fs::write(out_dir.join("private.rs"), module).unwrap();
 
-    let minor = match rustc_minor_version() {
-        Some(minor) => minor,
-        None => return,
+    let Some(minor) = rustc_minor_version() else {
+        return;
     };
 
     if minor >= 77 {
         println!("cargo:rustc-check-cfg=cfg(feature, values(\"result\"))");
         println!("cargo:rustc-check-cfg=cfg(if_docsrs_then_no_serde_core)");
-        println!("cargo:rustc-check-cfg=cfg(no_core_cstr)");
         println!("cargo:rustc-check-cfg=cfg(no_core_error)");
         println!("cargo:rustc-check-cfg=cfg(no_core_net)");
         println!("cargo:rustc-check-cfg=cfg(no_core_num_saturating)");
         println!("cargo:rustc-check-cfg=cfg(no_diagnostic_namespace)");
-        println!("cargo:rustc-check-cfg=cfg(no_serde_derive)");
-        println!("cargo:rustc-check-cfg=cfg(no_std_atomic)");
-        println!("cargo:rustc-check-cfg=cfg(no_std_atomic64)");
-        println!("cargo:rustc-check-cfg=cfg(no_target_has_atomic)");
-    }
-
-    // Current minimum supported version of serde_derive crate is Rust 1.71.
-    if minor < 71 {
-        println!("cargo:rustc-cfg=no_serde_derive");
     }
 
     // Support for the `#[diagnostic]` tool attribute namespace

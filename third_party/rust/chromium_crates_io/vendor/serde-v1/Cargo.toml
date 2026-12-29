@@ -11,9 +11,9 @@
 
 [package]
 edition = "2021"
-rust-version = "1.56"
+rust-version = "1.71"
 name = "serde"
-version = "1.0.229"
+version = "1.0.230"
 authors = [
     "Erick Tryzelaar <erick.tryzelaar@gmail.com>",
     "David Tolnay <dtolnay@gmail.com>",
@@ -75,7 +75,7 @@ name = "serde"
 path = "src/lib.rs"
 
 [dependencies.serde_core]
-version = "=1.0.229"
+version = "=1.0.230"
 features = ["result"]
 default-features = false
 

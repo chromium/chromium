@@ -161,8 +161,9 @@ fn pretend_variants_used(cont: &Container) -> TokenStream {
 
     let cases = variants.iter().map(|variant| {
         let variant_ident = &variant.ident;
-        let placeholders =
-            &(0..variant.fields.len()).map(|i| format_ident!("__v{}", i)).collect::<Vec<_>>();
+        let placeholders = &(0..variant.fields.len())
+            .map(|i| format_ident!("__v{}", i))
+            .collect::<Vec<_>>();
 
         let pat = match variant.style {
             Style::Struct => {

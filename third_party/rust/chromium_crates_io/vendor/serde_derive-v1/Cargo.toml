@@ -13,7 +13,7 @@
 edition = "2021"
 rust-version = "1.71"
 name = "serde_derive"
-version = "1.0.229"
+version = "1.0.230"
 authors = [
     "Erick Tryzelaar <erick.tryzelaar@gmail.com>",
     "David Tolnay <dtolnay@gmail.com>",

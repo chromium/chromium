@@ -14,9 +14,10 @@ pub fn without_defaults(generics: &syn::Generics) -> syn::Generics {
             .params
             .iter()
             .map(|param| match param {
-                syn::GenericParam::Type(param) => {
-                    syn::GenericParam::Type(syn::TypeParam { default: None, ..param.clone() })
-                }
+                syn::GenericParam::Type(param) => syn::GenericParam::Type(syn::TypeParam {
+                    default: None,
+                    ..param.clone()
+                }),
                 _ => param.clone(),
             })
             .collect(),
@@ -248,7 +249,10 @@ pub fn with_bound(
         fn visit_macro(&mut self, _mac: &'ast syn::Macro) {}
     }
 
-    let all_type_params = generics.type_params().map(|param| param.ident.clone()).collect();
+    let all_type_params = generics
+        .type_params()
+        .map(|param| param.ident.clone())
+        .collect();
 
     let mut visitor = FindTyParams {
         all_type_params,
@@ -309,7 +313,11 @@ pub fn with_bound(
         if !relevant_type_params.contains(id) {
             continue;
         }
-        let bounded_ty = syn::TypePath { attrs: Vec::new(), qself: None, path: id.clone().into() };
+        let bounded_ty = syn::TypePath {
+            attrs: Vec::new(),
+            qself: None,
+            path: id.clone().into(),
+        };
         dst_predicates.push(make_where_bounded_type(bounded_ty, bound));
     }
     for bounded_ty in associated_type_usage {
@@ -324,23 +332,26 @@ pub fn with_self_bound(
     bound: &syn::Path,
 ) -> syn::Generics {
     let mut generics = generics.clone();
-    generics.make_where_clause().predicates.push(syn::WherePredicate::Type(syn::PredicateType {
-        attrs: Vec::new(),
-        lifetimes: None,
-        // the type that is being bounded e.g. MyStruct<'a, T>
-        bounded_ty: type_of_item(cont),
-        colon_token: <Token![:]>::default(),
-        // the bound e.g. Default
-        bounds: vec![syn::TypeParamBound::Trait(syn::TraitBound {
-            paren_token: None,
+    generics
+        .make_where_clause()
+        .predicates
+        .push(syn::WherePredicate::Type(syn::PredicateType {
+            attrs: Vec::new(),
             lifetimes: None,
-            modifiers: syn::TraitBoundModifiers::default(),
-            maybe: None,
-            path: bound.clone(),
-        })]
-        .into_iter()
-        .collect(),
-    }));
+            // the type that is being bounded e.g. MyStruct<'a, T>
+            bounded_ty: type_of_item(cont),
+            colon_token: <Token![:]>::default(),
+            // the bound e.g. Default
+            bounds: vec![syn::TypeParamBound::Trait(syn::TraitBound {
+                paren_token: None,
+                lifetimes: None,
+                modifiers: syn::TraitBoundModifiers::default(),
+                maybe: None,
+                path: bound.clone(),
+            })]
+            .into_iter()
+            .collect(),
+        }));
     generics
 }
 
@@ -361,7 +372,9 @@ pub fn with_lifetime_bound(generics: &syn::Generics, lifetime: &str) -> syn::Gen
                     param.bounds.push(bound.clone());
                 }
                 syn::GenericParam::Type(param) => {
-                    param.bounds.push(syn::TypeParamBound::Lifetime(bound.clone()));
+                    param
+                        .bounds
+                        .push(syn::TypeParamBound::Lifetime(bound.clone()));
                 }
                 syn::GenericParam::Const(_) => {}
             }
@@ -369,7 +382,10 @@ pub fn with_lifetime_bound(generics: &syn::Generics, lifetime: &str) -> syn::Gen
         }))
         .collect();
 
-    syn::Generics { params, ..generics.clone() }
+    syn::Generics {
+        params,
+        ..generics.clone()
+    }
 }
 
 fn type_of_item(cont: &Container) -> syn::Type {

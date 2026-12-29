@@ -70,7 +70,6 @@ impl<'a> Serialize for fmt::Arguments<'a> {
 
 ////////////////////////////////////////////////////////////////////////////////
 
-#[cfg(any(feature = "std", not(no_core_cstr)))]
 #[cfg_attr(docsrs, doc(cfg(feature = "std")))]
 impl Serialize for CStr {
     #[inline]
@@ -82,7 +81,7 @@ impl Serialize for CStr {
     }
 }
 
-#[cfg(any(feature = "std", all(not(no_core_cstr), feature = "alloc")))]
+#[cfg(any(feature = "std", feature = "alloc"))]
 #[cfg_attr(docsrs, doc(cfg(any(feature = "std", feature = "alloc"))))]
 impl Serialize for CString {
     #[inline]
@@ -1006,11 +1005,11 @@ where
 
 ////////////////////////////////////////////////////////////////////////////////
 
-#[cfg(all(feature = "std", not(no_std_atomic)))]
+#[cfg(feature = "std")]
 macro_rules! atomic_impl {
     ($($ty:ident $size:expr)*) => {
         $(
-            #[cfg(any(no_target_has_atomic, target_has_atomic = $size))]
+            #[cfg(target_has_atomic = $size)]
             #[cfg_attr(docsrs, doc(cfg(all(feature = "std", target_has_atomic = $size))))]
             impl Serialize for $ty {
                 fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
@@ -1025,21 +1024,17 @@ macro_rules! atomic_impl {
     }
 }
 
-#[cfg(all(feature = "std", not(no_std_atomic)))]
+#[cfg(feature = "std")]
 atomic_impl! {
     AtomicBool "8"
     AtomicI8 "8"
     AtomicI16 "16"
     AtomicI32 "32"
+    AtomicI64 "64"
     AtomicIsize "ptr"
     AtomicU8 "8"
     AtomicU16 "16"
     AtomicU32 "32"
-    AtomicUsize "ptr"
-}
-
-#[cfg(all(feature = "std", not(no_std_atomic64)))]
-atomic_impl! {
-    AtomicI64 "64"
     AtomicU64 "64"
+    AtomicUsize "ptr"
 }
