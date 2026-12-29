@@ -1594,7 +1594,7 @@ public abstract class ChromeActivity extends AsyncInitializationActivity
                             getTabModelSelectorSupplier(),
                             this::exitOverviewModeOnActorPiPExpand,
                             this::toggleGlic,
-                            getLastNormalSizeBeforeEnteringActorPiP(),
+                            getLastNonPipViewportSize(),
                             this::onActorPictureInPictureChanged);
         } catch (RuntimeException e) {
             Log.w(TAG, "Activity does not support Picture-in-Picture", e);
@@ -1607,13 +1607,12 @@ public abstract class ChromeActivity extends AsyncInitializationActivity
         }
     }
 
-    // Gets the last normal size of the activity before entering Actor Picture-in-Picture mode. This
-    // is used to restore the activity to the correct size when exiting Actor Picture-in-Picture
-    // mode.
-    private Size getLastNormalSizeBeforeEnteringActorPiP() {
+    // Gets the last non-Picture-in-Picture (PiP) viewport size before entering Actor PiP mode.
+    // This is used to restore the activity to the correct size when exiting Actor PiP mode.
+    private Size getLastNonPipViewportSize() {
         var compositorViewHolder = mCompositorViewHolderSupplier.get();
         assumeNonNull(compositorViewHolder);
-        return compositorViewHolder.getLastNormalSize();
+        return compositorViewHolder.getLastNonPipViewportSize();
     }
 
     // When the Actor Picture-in-Picture mode changes, update the CompositorViewHolder's tab

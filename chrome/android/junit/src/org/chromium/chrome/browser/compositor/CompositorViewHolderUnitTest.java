@@ -2304,27 +2304,27 @@ public class CompositorViewHolderUnitTest {
     }
 
     @Test
-    public void testGetLastNormalSize() {
+    public void testGetLastNonPipViewportSize() {
         when(mWindowAndroid.getActivity()).thenReturn(new WeakReference<>(mActivity));
         mCompositorViewHolder.onNativeLibraryReady(
                 mWindowAndroid, /* tabContentManager= */ null, mPrefService);
 
-        assertEquals(new Size(0, 0), mCompositorViewHolder.getLastNormalSize());
+        assertEquals(new Size(0, 0), mCompositorViewHolder.getLastNonPipViewportSize());
 
         mCompositorViewHolder.layout(0, 0, 100, 200);
         mCompositorViewHolder.updateWebContentsSize(mTab);
-        assertEquals(new Size(100, 200), mCompositorViewHolder.getLastNormalSize());
+        assertEquals(new Size(100, 200), mCompositorViewHolder.getLastNonPipViewportSize());
 
         mActivity.enterPictureInPictureMode(new PictureInPictureParams.Builder().build());
         mCompositorViewHolder.layout(0, 0, 50, 50);
         mCompositorViewHolder.updateWebContentsSize(mTab);
-        assertEquals(new Size(100, 200), mCompositorViewHolder.getLastNormalSize());
+        assertEquals(new Size(100, 200), mCompositorViewHolder.getLastNonPipViewportSize());
 
         // ShadowActivity#moveTaskToBack() exits picture-in-picture mode.
         mActivity.moveTaskToBack(/* nonRoot= */ false);
         mCompositorViewHolder.layout(0, 0, 300, 400);
         mCompositorViewHolder.updateWebContentsSize(mTab);
-        assertEquals(new Size(300, 400), mCompositorViewHolder.getLastNormalSize());
+        assertEquals(new Size(300, 400), mCompositorViewHolder.getLastNonPipViewportSize());
     }
 
     @Test

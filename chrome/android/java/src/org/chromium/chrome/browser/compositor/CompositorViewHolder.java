@@ -170,13 +170,27 @@ public class CompositorViewHolder extends FrameLayout
     // TODO(crbug.com/590252660): Set the tab of the second holder when Split View shows two tabs.
     @VisibleForTesting final ForegroundTabHolder[] mForegroundTabHolders;
 
-    // Cache objects that should not be created frequently.
-    private final Rect mCacheRect = new Rect();
-    private final Point mCachePoint = new Point();
+    /**
+     * Reusable output {@link Rect} for {@link #getWindowVisibleDisplayFrame(Rect)}.
+     *
+     * <p>Kept as a field to avoid repeated allocations on per-frame paths. Not {@link
+     * CompositorViewHolder} state: do not rely on its value across methods, and always populate it
+     * before reading.
+     */
+    private final Rect mTempVisibleDisplayFrame = new Rect();
 
-    // Cache the last known normal size of the view to be used when entering offscreen rendering
-    // mode like Actor Picture-in-Picture.
-    private final Point mLastNormalSize = new Point();
+    /**
+     * Reusable {@link Point} holding the current viewport {@code (width, height)} in px.
+     *
+     * <p>Kept as a field to avoid repeated allocations on per-frame paths. Not {@link
+     * CompositorViewHolder} state: {@link #updateViewportSize()} overwrites it on every call, so
+     * always call it before reading, and do not mutate or retain the reference returned by {@link
+     * #getViewportSize()}.
+     */
+    private final Point mTempViewportSize = new Point();
+
+    /** See {@link #getLastNonPipViewportSize()}. */
+    private final Point mLastNonPipViewportSize = new Point();
 
     private boolean mInGesture;
 
@@ -465,11 +479,12 @@ public class CompositorViewHolder extends FrameLayout
     }
 
     private Point getViewportSize() {
-        updateCachedSizes();
-        return mCachePoint;
+        updateViewportSize();
+        return mTempViewportSize;
     }
 
-    private void updateCachedSizes() {
+    /** Recomputes {@link #mTempViewportSize} and refreshes {@link #mLastNonPipViewportSize}. */
+    private void updateViewportSize() {
         // When in fullscreen mode, the window does not get resized when showing the onscreen
         // keyboard[1].  To work around this, we monitor the visible display frame to mimic the
         // resize state to ensure the web contents has the correct width and height.
@@ -484,28 +499,28 @@ public class CompositorViewHolder extends FrameLayout
         // https://developer.android.com/reference/android/view/WindowManager.LayoutParams.html#FLAG_FULLSCREEN
         if (mFullscreenTracker.isFullscreen()
                 && KeyboardVisibilityDelegate.getInstance().isKeyboardObscuring(this)) {
-            getWindowVisibleDisplayFrame(mCacheRect);
+            getWindowVisibleDisplayFrame(mTempVisibleDisplayFrame);
 
             // On certain devices, getWindowVisibleDisplayFrame is larger than the screen size, so
             // this ensures we never draw beyond the underlying dimensions of the view.
             // https://crbug.com/41395396
-            mCachePoint.set(
-                    Math.min(mCacheRect.width(), getWidth()),
-                    Math.min(mCacheRect.height(), getHeight()));
+            mTempViewportSize.set(
+                    Math.min(mTempVisibleDisplayFrame.width(), getWidth()),
+                    Math.min(mTempVisibleDisplayFrame.height(), getHeight()));
         } else {
-            mCachePoint.set(getWidth(), getHeight());
+            mTempViewportSize.set(getWidth(), getHeight());
         }
 
-        // Cache the latest valid normal size to be used when entering offscreen rendering mode like
-        // Actor Picture-in-Picture. We only update the cache when we are not in PiP mode to avoid
-        // picking up the shrinking dimensions during transition.
-        int width = mCachePoint.x;
-        int height = mCachePoint.y;
+        // Record the latest non-empty non-Picture-in-Picture (PiP) viewport size for offscreen
+        // rendering modes like Actor PiP. Only update mLastNonPipViewportSize when not in PiP mode
+        // to avoid picking up the shrinking dimensions during transition.
+        int width = mTempViewportSize.x;
+        int height = mTempViewportSize.y;
         if (width > 0
                 && height > 0
                 && (mActivity == null || !mActivity.isInPictureInPictureMode())) {
-            if (mLastNormalSize.x != width || mLastNormalSize.y != height) {
-                mLastNormalSize.set(width, height);
+            if (mLastNonPipViewportSize.x != width || mLastNonPipViewportSize.y != height) {
+                mLastNonPipViewportSize.set(width, height);
             }
         }
     }
@@ -864,9 +879,13 @@ public class CompositorViewHolder extends FrameLayout
         return mCompositorView.getActiveSurfaceView();
     }
 
-    public Size getLastNormalSize() {
-        updateCachedSizes();
-        return new Size(mLastNormalSize.x, mLastNormalSize.y);
+    /**
+     * Returns the last non-empty viewport size in px while the activity is not in
+     * Picture-in-Picture (PiP) mode.
+     */
+    public Size getLastNonPipViewportSize() {
+        updateViewportSize();
+        return new Size(mLastNonPipViewportSize.x, mLastNonPipViewportSize.y);
     }
 
     private @Nullable Tab getCurrentTab() {
