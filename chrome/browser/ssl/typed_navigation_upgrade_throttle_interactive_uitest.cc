@@ -19,6 +19,7 @@
 #include "chrome/browser/history/history_test_utils.h"
 #include "chrome/browser/interstitials/security_interstitial_page_test_utils.h"
 #include "chrome/browser/preloading/scoped_prewarm_feature_list.h"
+#include "chrome/browser/search_engines/template_url_service_factory.h"
 #include "chrome/browser/ssl/https_upgrades_interceptor.h"
 #include "chrome/browser/ssl/https_upgrades_navigation_throttle.h"
 #include "chrome/browser/ui/browser_commands.h"
@@ -35,6 +36,7 @@
 #include "components/error_page/common/net_error_info.h"
 #include "components/metrics/content/subprocess_metrics_provider.h"
 #include "components/omnibox/common/omnibox_features.h"
+#include "components/search_engines/template_url_service.h"
 #include "components/security_interstitials/content/ssl_error_handler.h"
 #include "components/security_interstitials/core/omnibox_https_upgrade_metrics.h"
 #include "content/public/browser/web_contents.h"
@@ -52,6 +54,7 @@
 #include "third_party/abseil-cpp/absl/cleanup/cleanup.h"
 #include "ui/base/clipboard/clipboard.h"
 #include "ui/base/clipboard/scoped_clipboard_writer.h"
+#include "url/origin.h"
 
 using security_interstitials::omnibox_https_upgrades::Event;
 using security_interstitials::omnibox_https_upgrades::kEventHistogram;
@@ -81,10 +84,6 @@ const char* const kSiteWithNetError = "site-with-net-error.com";
 // that therefore is unlikely to support HTTPS.
 const char* const kNonUniqueHostname1 = "testpage";
 const char* const kNonUniqueHostname2 = "site.test";
-
-// Hostname of the URL of the search results page when the user types a search
-// query in the omnibox.
-const char* const kGoogleSearchHost = "www.google.com";
 
 const char kNetErrorHistogram[] = "Net.ErrorPageCounts";
 
@@ -190,6 +189,11 @@ class TypedNavigationUpgradeThrottleBrowserTest
   }
 
   void SetUpOnMainThread() override {
+    expected_search_host_ =
+        TemplateURLServiceFactory::GetForProfile(browser()->GetProfile())
+            ->GetDefaultSearchProviderOrigin()
+            .host();
+    ASSERT_FALSE(expected_search_host_.empty());
     url_loader_interceptor_ =
         std::make_unique<content::URLLoaderInterceptor>(base::BindRepeating(
             &TypedNavigationUpgradeThrottleBrowserTest::OnIntercept,
@@ -247,7 +251,7 @@ class TypedNavigationUpgradeThrottleBrowserTest
         params->url_request.url == MakeHttpURL(kNonUniqueHostname1) ||
         params->url_request.url == MakeHttpURL(kNonUniqueHostname2) ||
         params->url_request.url == GURL("http://127.0.0.1") ||
-        params->url_request.url.GetHost() == kGoogleSearchHost) {
+        params->url_request.url.GetHost() == expected_search_host_) {
       std::string headers =
           "HTTP/1.1 200 OK\nContent-Type: text/html; charset=utf-8\n";
       std::string body = "<html><title>Success</title>Hello world</html>";
@@ -452,7 +456,9 @@ class TypedNavigationUpgradeThrottleBrowserTest
       }
     } else {
       // The user entered a search query.
-      EXPECT_EQ("www.google.com", contents->GetLastCommittedURL().GetHost());
+      ASSERT_FALSE(expected_search_host_.empty());
+      EXPECT_EQ(expected_search_host_,
+                contents->GetLastCommittedURL().GetHost());
       EXPECT_FALSE(std::ranges::contains(enumerator.urls(), https_url));
     }
 
@@ -472,6 +478,9 @@ class TypedNavigationUpgradeThrottleBrowserTest
   test::ScopedPrewarmFeatureList scoped_prewarm_feature_list_{
       test::ScopedPrewarmFeatureList::PrewarmState::kDisabled};
   base::test::ScopedFeatureList feature_list_;
+  // Host of the default search engine's results page. Cached in
+  // `SetUpOnMainThread()` because `OnIntercept()` can run on the IO thread.
+  std::string expected_search_host_;
   std::unique_ptr<content::URLLoaderInterceptor> url_loader_interceptor_;
 
   // Mojo pipes for requests to kSiteWithSlowHttps. Have to keep the pipes open

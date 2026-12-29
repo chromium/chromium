@@ -177,6 +177,7 @@
 #include "ui/native_theme/native_theme.h"
 #include "ui/native_theme/os_settings_provider.h"
 #include "url/gurl.h"
+#include "url/origin.h"
 
 #if !BUILDFLAG(IS_ANDROID)
 #include "chrome/browser/devtools/devtools_targets_ui.h"
@@ -4273,15 +4274,19 @@ IN_PROC_BROWSER_TEST_F(DevToolsTest, MAYBE_TestOpenSearchResultsInNewTab) {
   bindings_delegate_->OpenSearchResultsInNewTab("test query");
   content::WebContents* new_wc = observer.GetWebContents();
 
-  std::string opened_url = new_wc->GetVisibleURL().spec();
-  constexpr char kExpectedUrl[] =
 #if BUILDFLAG(IS_ANDROID)
-      "https://www.google.com/"
-      "search?q=test+query&sourceid=chrome-mobile&ie=UTF-8";
+  constexpr char kExpectedSearchPath[] =
+      "/search?q=test+query&sourceid=chrome-mobile&ie=UTF-8";
 #else
-      "https://www.google.com/search?q=test+query&sourceid=chrome&ie=UTF-8";
+  constexpr char kExpectedSearchPath[] =
+      "/search?q=test+query&sourceid=chrome&ie=UTF-8";
 #endif
-  EXPECT_EQ(opened_url, kExpectedUrl);
+  const GURL expected_url =
+      TemplateURLServiceFactory::GetForProfile(GetProfile())
+          ->GetDefaultSearchProviderOrigin()
+          .GetURL()
+          .Resolve(kExpectedSearchPath);
+  EXPECT_EQ(new_wc->GetVisibleURL(), expected_url);
   CloseDevToolsWindow();
 }
 

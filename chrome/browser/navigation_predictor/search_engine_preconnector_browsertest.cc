@@ -51,6 +51,7 @@
 #include "services/network/test/test_network_context.h"
 #include "third_party/abseil-cpp/absl/cleanup/cleanup.h"
 #include "url/gurl.h"
+#include "url/origin.h"
 #include "url/url_constants.h"
 
 #if BUILDFLAG(ENABLE_DEVICE_BOUND_SESSIONS)
@@ -104,6 +105,17 @@ class SearchEnginePreconnectorBrowserTest
     subresource_filter::SubresourceFilterBrowserTest::SetUpOnMainThread();
     host_resolver()->ClearRules();
 
+    TemplateURLService* model =
+        TemplateURLServiceFactory::GetForProfile(browser()->GetProfile());
+    ASSERT_TRUE(model);
+
+    // The default engine's origin can differ from `kGoogleSearch` under the
+    // Google search host override. Register it before observing so early
+    // preconnects are counted.
+    const GURL default_search_origin = GetDefaultSearchOriginURL();
+    ASSERT_TRUE(default_search_origin.is_valid());
+    preresolve_counts_.try_emplace(default_search_origin, 0);
+
     // Get notified for Loading predictor's preconnect observer.
     auto* loading_predictor =
         predictors::LoadingPredictorFactory::GetForProfile(
@@ -116,11 +128,14 @@ class SearchEnginePreconnectorBrowserTest
     ASSERT_TRUE(preconnector);
     preconnector->GetPreconnectManager().SetObserverForTesting(this);
 
-    TemplateURLService* model =
-        TemplateURLServiceFactory::GetForProfile(browser()->GetProfile());
-    ASSERT_TRUE(model);
     search_test_utils::WaitForTemplateURLServiceToLoad(model);
     ASSERT_TRUE(model->loaded());
+  }
+
+  GURL GetDefaultSearchOriginURL() const {
+    return TemplateURLServiceFactory::GetForProfile(browser()->GetProfile())
+        ->GetDefaultSearchProviderOrigin()
+        .GetURL();
   }
 
   const GURL GetTestURL(const char* file) const {
@@ -263,9 +278,9 @@ IN_PROC_BROWSER_TEST_P(SearchEnginePreconnectorNoDelaysBrowserTest,
   ASSERT_TRUE(model->loaded());
 
   // Check default URL is being preconnected and test URL is not.
-  const GURL kDefaultUrl(kGoogleSearch);
-  WaitForPreresolveCountForURL(kDefaultUrl, 1);
-  EXPECT_EQ(1, preresolve_counts_[kDefaultUrl]);
+  const GURL default_url = GetDefaultSearchOriginURL();
+  WaitForPreresolveCountForURL(default_url, 1);
+  EXPECT_EQ(1, preresolve_counts_[default_url]);
   EXPECT_EQ(0, preresolve_counts_[GetTestURL("/").DeprecatedGetOriginAsURL()]);
 
   TemplateURLData data;
@@ -543,7 +558,7 @@ class SearchEnginePreconnectorDesktopAutoStartBrowserTest
 IN_PROC_BROWSER_TEST_F(SearchEnginePreconnectorDesktopAutoStartBrowserTest,
                        AutoStartDesktop) {
   // Verifies that the default search is preconnected.
-  WaitForPreresolveCountForURL(GURL(kGoogleSearch), 1);
+  WaitForPreresolveCountForURL(GetDefaultSearchOriginURL(), 1);
 }
 
 class SearchEnginePreconnectorEnabledOnlyBrowserTest
@@ -2057,7 +2072,7 @@ class SearchEnginePreconnectorPrewarmDictionaryBrowserTest
   void SetUpOnMainThread() override {
     GetSearchEnginePreconnector()->ResetStateForTesting();
     SearchEnginePreconnectorBrowserTest::SetUpOnMainThread();
-    preresolve_counts_[GURL(kGoogleSearch)] = 0;
+    preresolve_counts_[GetDefaultSearchOriginURL()] = 0;
   }
 
  protected:
@@ -2087,7 +2102,7 @@ IN_PROC_BROWSER_TEST_F(SearchEnginePreconnectorPrewarmDictionaryBrowserTest,
 
   EXPECT_TRUE(preconnector->HasPrewarmedDictionaryForTesting());
   EXPECT_TRUE(preconnector->IsPrewarmedDictionaryTimerRunningForTesting());
-  EXPECT_EQ(GURL(kGoogleSearch),
+  EXPECT_EQ(GetDefaultSearchOriginURL(),
             preconnector->GetPrewarmedDictionaryURLForTesting());
   histogram_tester.ExpectBucketCount(
       "NavigationPredictor.SearchEnginePreconnector.PrewarmDictionary.Event",
@@ -2300,7 +2315,7 @@ IN_PROC_BROWSER_TEST_F(SearchEnginePreconnectorPrewarmDictionaryBrowserTest,
   base::HistogramTester histogram_tester;
   preconnector->StartPreconnecting(/*with_startup_delay=*/false);
   EXPECT_TRUE(preconnector->HasPrewarmedDictionaryForTesting());
-  EXPECT_EQ(GURL(kGoogleSearch),
+  EXPECT_EQ(GetDefaultSearchOriginURL(),
             preconnector->GetPrewarmedDictionaryURLForTesting());
 
   // Closing the session unbinds the handle while keeping dictionary_prewarmer_.
