@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<title>Hit-test of clip-path &lt;clipPath> with an invisible child</title>
+<link rel="help" href="https://drafts.csswg.org/css-masking-1/#ClipPathElement">
+<meta name="assert" content="If a child element is made invisible by display or visibility it does not contribute to the clipping path, also for hit-testing.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<style>
+body {
+  margin: 0;
+}
+.box {
+  position: absolute;
+  left: 0;
+  width: 200px;
+  height: 100px;
+  background-color: blue;
+}
+</style>
+<div class="box" style="top: 0; clip-path: url(#hidden-rect)"></div>
+<div class="box" style="top: 100px; clip-path: url(#collapse-rect)"></div>
+<div class="box" style="top: 200px; clip-path: url(#use-hidden-target)"></div>
+<div class="box" style="top: 300px; clip-path: url(#hidden-use)"></div>
+<div class="box" style="top: 400px; clip-path: url(#hidden-rect-first)"></div>
+<svg height="0">
+  <defs>
+    <rect id="hidden-target" x="100" width="100" height="100" style="visibility: hidden"/>
+    <rect id="visible-target" x="100" width="100" height="100"/>
+  </defs>
+  <clipPath id="hidden-rect">
+    <rect width="100" height="100"/>
+    <rect x="100" width="100" height="100" style="visibility: hidden"/>
+  </clipPath>
+  <clipPath id="collapse-rect">
+    <rect width="100" height="100"/>
+    <rect x="100" width="100" height="100" style="visibility: collapse"/>
+  </clipPath>
+  <clipPath id="use-hidden-target">
+    <rect width="100" height="100"/>
+    <use href="#hidden-target"/>
+  </clipPath>
+  <clipPath id="hidden-use">
+    <rect width="100" height="100"/>
+    <use href="#visible-target" style="visibility: hidden"/>
+  </clipPath>
+  <clipPath id="hidden-rect-first">
+    <rect x="100" width="100" height="100" style="visibility: hidden"/>
+    <rect width="100" height="100"/>
+  </clipPath>
+</svg>
+<script>
+const descriptions = [
+  "visibility: hidden child after a visible one",
+  "visibility: collapse child after a visible one",
+  "<use> with a hidden target after a visible child",
+  "visibility: hidden <use> after a visible child",
+  "visibility: hidden child before a visible one",
+];
+
+document.querySelectorAll(".box").forEach((box, index) => {
+  test(() => {
+    const top = box.offsetTop;
+    assert_equals(document.elementFromPoint(50, top + 50), box, "visible child area");
+    assert_not_equals(document.elementFromPoint(150, top + 50), box, "invisible child area");
+  }, descriptions[index]);
+});
+</script>

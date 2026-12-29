@@ -1,0 +1,26 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Repeated computed style reads through hidden display: contents ancestors</title>
+<link rel="help" href="https://drafts.csswg.org/css-grid/#grid-items">
+<link rel="help" href="https://drafts.csswg.org/cssom/#dom-window-getcomputedstyle">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<style>
+  #nested::before { display: inline; }
+</style>
+<div style="display: none">
+  <div style="display: grid">
+    <div style="display: contents">
+      <span id="nested" style="display: contents"></span>
+      <span id="sibling"></span>
+    </div>
+  </div>
+</div>
+<script>
+test(() => {
+  const nested = document.getElementById("nested");
+  assert_equals(getComputedStyle(nested, "::before").display, "block", "first read");
+  assert_equals(getComputedStyle(nested, "::before").display, "block", "second read");
+  assert_equals(getComputedStyle(document.getElementById("sibling")).display, "block", "sibling");
+}, "Computed styles retain the grid layout parent across reads in a hidden subtree");
+</script>

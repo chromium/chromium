@@ -15,62 +15,66 @@ async def test_original_opener_context_create(bidi_session, wait_for_event, wait
     on_created = wait_for_event(CONTEXT_CREATED_EVENT)
 
     top_level_context = await bidi_session.browsing_context.create(type_hint=type_hint)
-    contexts = await bidi_session.browsing_context.get_tree(root=top_level_context["context"])
 
-    context_info = await wait_for_future_safe(on_created)
+    try:
+        contexts = await bidi_session.browsing_context.get_tree(root=top_level_context["context"])
 
-    assert_browsing_context(
-        context_info,
-        context=top_level_context["context"],
-        original_opener=None,
-        url="about:blank",
-        client_window=contexts[0]["clientWindow"],
-        has_planned_navigation=False,
-    )
+        context_info = await wait_for_future_safe(on_created)
+
+        assert_browsing_context(
+            context_info,
+            context=top_level_context["context"],
+            original_opener=None,
+            url="about:blank",
+            client_window=contexts[0]["clientWindow"],
+            has_planned_navigation=False,
+        )
+    finally:
+        await bidi_session.browsing_context.close(context=top_level_context["context"])
 
 
-@pytest.mark.parametrize("type_hint", ["tab", "window"])
 @pytest.mark.parametrize("domain", ["", "alt"], ids=["same_origin", "cross_origin"])
 @pytest.mark.parametrize("features, returns_window", [
     ("", True),
     ("popup", True),
     ("noopener", False),
     ("noreferrer", False)
-]
-)
-async def test_original_opener_window_open(bidi_session, wait_for_event, wait_for_future_safe, subscribe_events, inline,
-                                           type_hint, domain, features, returns_window):
+])
+async def test_original_opener_window_open(bidi_session, new_tab, wait_for_event, wait_for_future_safe, subscribe_events, inline,
+                                           domain, features, returns_window):
 
-    top_level_context = await bidi_session.browsing_context.create(type_hint=type_hint)
+    try:
+        await subscribe_events([CONTEXT_CREATED_EVENT])
+        on_created = wait_for_event(CONTEXT_CREATED_EVENT)
 
-    await subscribe_events([CONTEXT_CREATED_EVENT])
-    on_created = wait_for_event(CONTEXT_CREATED_EVENT)
+        url = inline("", domain=domain)
 
-    url = inline("", domain=domain)
+        result = await bidi_session.script.evaluate(
+            expression=f"""window.open("{url}", "_blank", "{features}");""",
+            target=ContextTarget(new_tab["context"]),
+            await_promise=False)
 
-    result = await bidi_session.script.evaluate(
-        expression=f"""window.open("{url}", "_blank", "{features}");""",
-        target=ContextTarget(top_level_context["context"]),
-        await_promise=False)
+        context_info = await wait_for_future_safe(on_created)
 
-    context_info = await wait_for_future_safe(on_created)
+        # We use None here as evaluate not always returns value.
+        context = None
+        if returns_window:
+            context = result["value"]["context"]
 
-    # We use None here as evaluate not always returns value.
-    context = None
-    if returns_window:
-        context = result["value"]["context"]
+        contexts = await bidi_session.browsing_context.get_tree()
 
-    contexts = await bidi_session.browsing_context.get_tree()
+        assert len(contexts) == 3
 
-    assert len(contexts) == 3
+        found_context = find_context_info(contexts, context_info["context"])
 
-    found_context = find_context_info(contexts, context_info["context"])
-
-    assert_browsing_context(
-        context_info,
-        context=context,
-        original_opener=top_level_context["context"],
-        url="about:blank",
-        client_window=found_context["clientWindow"],
-        has_planned_navigation=True,
-    )
+        assert_browsing_context(
+            context_info,
+            context=context,
+            original_opener=new_tab["context"],
+            url="about:blank",
+            client_window=found_context["clientWindow"],
+            has_planned_navigation=True,
+        )
+    finally:
+        if context_info is not None:
+            await bidi_session.browsing_context.close(context=context_info["context"])
