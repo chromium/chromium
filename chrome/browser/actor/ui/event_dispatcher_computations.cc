@@ -2,6 +2,8 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include <variant>
+
 #include "base/metrics/histogram_functions.h"
 #include "chrome/browser/actor/actor_tab_data.h"
 #include "chrome/browser/actor/ui/actor_ui_metrics.h"
@@ -16,13 +18,6 @@ namespace actor::ui {
 namespace {
 using base::UmaHistogramEnumeration;
 using PointTarget = std::pair<std::optional<gfx::Point>, TargetSource>;
-
-std::optional<gfx::Point> PageTargetPoint(const PageTarget& target) {
-  if (std::holds_alternative<gfx::Point>(target)) {
-    return std::get<gfx::Point>(target);
-  }
-  return std::nullopt;
-}
 
 PointTarget FetchPointFromRenderer(ActorTabData* actor_tab_data,
                                    const PageTarget& target) {
@@ -91,15 +86,10 @@ PointTarget ComputeMouseTarget(tabs::TabInterface::Handle tab,
 
   if (std::holds_alternative<gfx::Point>(target)) {
     RecordModelPageTargetType(ModelPageTargetType::kPoint);
-  } else {
-    RecordModelPageTargetType(ModelPageTargetType::kDomNode);
+    return {std::get<gfx::Point>(target), TargetSource::kToolRequest};
   }
-  auto tool_request_point = [](gfx::Point pt) -> PointTarget {
-    return {pt, TargetSource::kToolRequest};
-  };
-  return PageTargetPoint(target)
-      .transform(tool_request_point)
-      .value_or(DerivePointFromApc(actor_tab_data, target));
+  RecordModelPageTargetType(ModelPageTargetType::kDomNode);
+  return DerivePointFromApc(actor_tab_data, target);
 }
 
 }  // namespace actor::ui

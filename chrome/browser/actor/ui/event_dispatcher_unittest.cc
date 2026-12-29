@@ -14,6 +14,7 @@
 #include "base/test/task_environment.h"
 #include "base/test/test_future.h"
 #include "base/time/time.h"
+#include "chrome/browser/actor/actor_metrics.h"
 #include "chrome/browser/actor/actor_surface_impl.h"
 #include "chrome/browser/actor/actor_tab_data.h"
 #include "chrome/browser/actor/actor_test_util.h"
@@ -32,6 +33,7 @@
 #include "components/actor/core/actor_surface_handle.h"
 #include "components/actor/core/shared_types.h"
 #include "components/actor/public/mojom/actor_types.mojom.h"
+#include "components/optimization_guide/content/browser/page_content_proto_provider.h"
 #include "components/tabs/public/mock_tab_interface.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
@@ -125,6 +127,43 @@ TEST_F(EventDispatcherTest, SingleMouseMove_Point) {
                                 ModelPageTargetType::kDomNode, 0);
   histograms_.ExpectBucketCount(kModelPageTargetTypeHistogram,
                                 ModelPageTargetType::kPoint, 1);
+  histograms_.ExpectTotalCount(kComputedTargetResultHistogram, 0);
+}
+
+TEST_F(EventDispatcherTest, SingleMouseMove_PointWithObservedPageContent) {
+  tabs::MockTabInterface tab;
+  ActorSurfaceImpl actor_surface(ActorSurfaceHandle::CreateForTesting(),
+                                 tab.GetHandle());
+  optimization_guide::AIPageContentResult observed_content;
+  observed_content.proto.mutable_main_frame_data()
+      ->mutable_document_identifier()
+      ->set_serialized_token("doc");
+  actor_surface.GetActorTabData()->DidObserveContent(observed_content,
+                                                     ApcSource::kActor);
+  EXPECT_CALL(
+      *mock_state_manager_,
+      OnUiEvent(
+          VariantWith<MouseMove>(AllOf(
+              Field(&MouseMove::tab_handle, tab.GetHandle()),
+              Field(&MouseMove::target, gfx::Point(100, 200)),
+              Field(&MouseMove::target_source, TargetSource::kToolRequest))),
+          _))
+      .Times(1)
+      .WillOnce(WithArgs<1>([&](UiCompleteCallback callback) {
+        std::move(callback).Run(MakeOkResult());
+      }));
+  MoveMouseToolRequest tr(actor_surface.GetHandle(),
+                          PageTarget(gfx::Point(100, 200)));
+  TestFuture<ActionResultPtr> result;
+  dispatcher_->OnPreTool(tr, result.GetCallback());
+  EXPECT_TRUE(IsOk(*result.Get()));
+  EXPECT_NE(actor_surface.GetActorTabData()->GetLastObservedDomNodeGeometry(),
+            nullptr);
+  histograms_.ExpectBucketCount(kModelPageTargetTypeHistogram,
+                                ModelPageTargetType::kDomNode, 0);
+  histograms_.ExpectBucketCount(kModelPageTargetTypeHistogram,
+                                ModelPageTargetType::kPoint, 1);
+  histograms_.ExpectTotalCount(kComputedTargetResultHistogram, 0);
 }
 
 TEST_F(EventDispatcherTest, SingleMouseMove_DomNode) {
