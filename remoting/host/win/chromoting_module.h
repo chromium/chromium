@@ -5,8 +5,13 @@
 #ifndef REMOTING_HOST_WIN_CHROMOTING_MODULE_H_
 #define REMOTING_HOST_WIN_CHROMOTING_MODULE_H_
 
+#include <optional>
+
+#include "base/functional/callback_forward.h"
 #include "base/memory/scoped_refptr.h"
+#include "base/win/access_token.h"
 #include "base/win/scoped_com_initializer.h"
+#include "base/win/windows_types.h"
 
 namespace remoting {
 
@@ -41,6 +46,24 @@ class ChromotingModule {
   // Used to initialize COM library.
   base::win::ScopedCOMInitializer com_initializer_;
 };
+
+// Lowers the current process token's integrity level to Medium IL if it is
+// currently higher. Safe to call multiple times (idempotent once at or below
+// Medium IL).
+bool LowerRdpProcessIntegrityLevel();
+
+// Callback that opens a token with TOKEN_QUERY plus `desired_access` (e.g., 0
+// for query-only, or TOKEN_ADJUST_DEFAULT when lowering integrity level).
+using ProcessTokenOpener =
+    base::RepeatingCallback<std::optional<base::win::AccessToken>(
+        ACCESS_MASK desired_access)>;
+
+// Exposed for unit tests to exercise integrity-level lowering on the current
+// process (typically inside a MULTIPROCESS_TEST_MAIN child) or against an
+// isolated duplicated token without mutating the test process's own token.
+bool LowerProcessIntegrityLevelForTesting(DWORD max_level);
+bool LowerProcessIntegrityLevelForTesting(DWORD max_level,
+                                          const ProcessTokenOpener& open_token);
 
 }  // namespace remoting
 

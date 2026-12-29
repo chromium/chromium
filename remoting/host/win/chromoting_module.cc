@@ -6,21 +6,24 @@
 
 #include <wrl/client.h>
 
+#include <optional>
+
 #include "base/compiler_specific.h"
 #include "base/debug/debugger.h"
 #include "base/functional/bind.h"
+#include "base/functional/callback.h"
 #include "base/immediate_crash.h"
 #include "base/lazy_instance.h"
 #include "base/logging.h"
 #include "base/message_loop/message_pump_type.h"
 #include "base/run_loop.h"
+#include "base/strings/stringprintf.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/task/single_thread_task_executor.h"
 #include "base/time/time.h"
-#include "base/win/scoped_handle.h"
+#include "base/win/access_token.h"
 #include "base/win/wrl_module.h"
 #include "remoting/base/auto_thread_task_runner.h"
-#include "remoting/base/typed_buffer.h"
 #include "remoting/host/base/host_exit_codes.h"
 #include "remoting/host/win/hang_watchdog.h"
 #include "remoting/host/win/rdp_desktop_session.h"
@@ -56,54 +59,61 @@ void CrashHungProcess() {
 base::LazyInstance<scoped_refptr<AutoThreadTaskRunner>>::Leaky
     g_module_task_runner = LAZY_INSTANCE_INITIALIZER;
 
-// Lowers the process integrity level such that it does not exceed |max_level|.
-// |max_level| is expected to be one of SECURITY_MANDATORY_XXX constants.
-bool LowerProcessIntegrityLevel(DWORD max_level) {
-  HANDLE temp_handle;
-  if (!OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY | TOKEN_WRITE,
-                        &temp_handle)) {
-    PLOG(ERROR) << "OpenProcessToken() failed";
+std::optional<base::win::AccessToken> OpenCurrentProcessToken(
+    ACCESS_MASK desired_access) {
+  std::optional<base::win::AccessToken> token =
+      base::win::AccessToken::FromCurrentProcess(/*impersonation=*/false,
+                                                 desired_access);
+  if (!token) {
+    PLOG(ERROR) << "AccessToken::FromCurrentProcess("
+                << base::StringPrintf("0x%lx", desired_access) << ") failed";
+  }
+  return token;
+}
+
+// Lowers the token integrity level such that it does not exceed `max_level`.
+// `max_level` is expected to be one of SECURITY_MANDATORY_XXX constants.
+bool LowerProcessIntegrityLevelWithOpener(
+    DWORD max_level,
+    const ProcessTokenOpener& open_token) {
+  // Query the current integrity level with TOKEN_QUERY only first so this
+  // function is idempotent when the process is already at or below `max_level`
+  // (e.g., when called again in RdpDesktopSessionMain() after HostMain()
+  // lowered IL, at which point opening the token for write access fails with
+  // ERROR_ACCESS_DENIED under Mandatory Integrity Control).
+  std::optional<base::win::AccessToken> query_token = open_token.Run(0);
+  if (!query_token) {
     return false;
   }
-  base::win::ScopedHandle token(temp_handle);
 
-  TypedBuffer<TOKEN_MANDATORY_LABEL> mandatory_label;
-  DWORD length = 0;
-
-  // Get the size of the buffer needed to hold the mandatory label.
-  BOOL result = GetTokenInformation(token.Get(), TokenIntegrityLevel,
-                                    mandatory_label.get(), length, &length);
-  if (!result && GetLastError() == ERROR_INSUFFICIENT_BUFFER) {
-    // Allocate a buffer that is large enough.
-    TypedBuffer<TOKEN_MANDATORY_LABEL> buffer(length);
-    mandatory_label.Swap(buffer);
-
-    // Get the the mandatory label.
-    result = GetTokenInformation(token.Get(), TokenIntegrityLevel,
-                                 mandatory_label.get(), length, &length);
-  }
-  if (!result) {
+  DWORD current_level = query_token->IntegrityLevel();
+  if (current_level == MAXDWORD) {
     PLOG(ERROR) << "Failed to get the mandatory label";
     return false;
   }
 
-  // Read the current integrity level.
-  DWORD sub_authority_count =
-      *GetSidSubAuthorityCount(mandatory_label->Label.Sid);
-  DWORD* current_level =
-      GetSidSubAuthority(mandatory_label->Label.Sid, sub_authority_count - 1);
+  if (current_level <= max_level) {
+    return true;
+  }
 
-  // Set the integrity level to |max_level| if needed.
-  if (*current_level > max_level) {
-    *current_level = max_level;
-    if (!SetTokenInformation(token.Get(), TokenIntegrityLevel,
-                             mandatory_label.get(), length)) {
-      PLOG(ERROR) << "Failed to set the mandatory label";
-      return false;
-    }
+  // Only request TOKEN_ADJUST_DEFAULT when lowering is actually needed.
+  std::optional<base::win::AccessToken> adjust_token =
+      open_token.Run(TOKEN_ADJUST_DEFAULT);
+  if (!adjust_token) {
+    return false;
+  }
+
+  if (!adjust_token->SetIntegrityLevel(max_level)) {
+    PLOG(ERROR) << "Failed to set the mandatory label";
+    return false;
   }
 
   return true;
+}
+
+bool LowerProcessIntegrityLevel(DWORD max_level) {
+  return LowerProcessIntegrityLevelWithOpener(
+      max_level, base::BindRepeating(&OpenCurrentProcessToken));
 }
 
 class WRLModule
@@ -211,8 +221,20 @@ bool LowerRdpProcessIntegrityLevel() {
   return LowerProcessIntegrityLevel(SECURITY_MANDATORY_MEDIUM_RID);
 }
 
+bool LowerProcessIntegrityLevelForTesting(DWORD max_level) {
+  return LowerProcessIntegrityLevel(max_level);
+}
+
+bool LowerProcessIntegrityLevelForTesting(
+    DWORD max_level,
+    const ProcessTokenOpener& open_token) {
+  return LowerProcessIntegrityLevelWithOpener(max_level, open_token);
+}
+
 // RdpClient entry point.
 int RdpDesktopSessionMain() {
+  // HostMain() lowers IL before Crashpad initialization; keep this idempotent
+  // call as defense in depth.
   if (!LowerRdpProcessIntegrityLevel()) {
     return kInitializationFailed;
   }
