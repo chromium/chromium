@@ -6621,6 +6621,12 @@ inline constexpr char kSubmenusInAppMenuLffDescription[] =
     "Enables displaying submenus in the app menu on LFFs (excluding "
     "foldables), using drilldown or flyout depending on conditions.";
 
+inline constexpr char kSupervisedUserVerificationPageOnAndroidName[] =
+    "Supervised user verification page on Android";
+inline constexpr char kSupervisedUserVerificationPageOnAndroidDescription[] =
+    "Enables the supervised user verification interstitial and best-effort URL "
+    "classification on Android when in pending auth state.";
+
 inline constexpr char kSupportRestrictSigninToPatternPolicyName[] =
     "Support RestrictSigninToPattern policy";
 inline constexpr char kSupportRestrictSigninToPatternPolicyDescription[] =

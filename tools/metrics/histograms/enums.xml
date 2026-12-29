@@ -18500,6 +18500,8 @@ from previous Chrome versions.
   <int value="982511393" label="NTPArticleSuggestions:disabled"/>
   <int value="982805190" label="PageInfoAboutThisSiteMoreLangs:enabled"/>
   <int value="982983280" label="LauncherSearchControl:enabled"/>
+  <int value="982995457"
+      label="SupervisedUserVerificationPageOnAndroid:disabled"/>
   <int value="983084316" label="SyncUSSNigori:disabled"/>
   <int value="983311394" label="tab-management-experiment-type"/>
   <int value="983461731" label="SafetyHubServicesOnStartUp:disabled"/>
@@ -21988,6 +21990,8 @@ from previous Chrome versions.
   <int value="1986031201" label="SwipingFromLeftEdgeToGoBack:disabled"/>
   <int value="1986524390" label="NtpCustomizeWebUiAndroid:disabled"/>
   <int value="1987354002" label="SafetyHubAndroidSurvey:enabled"/>
+  <int value="1987569658"
+      label="SupervisedUserVerificationPageOnAndroid:enabled"/>
   <int value="1987896454" label="EducationalTipModule:enabled"/>
   <int value="1988099368" label="DropInputEventsBeforeFirstPaint:disabled"/>
   <int value="1988389259" label="MediaFoundationClearRendering:disabled"/>

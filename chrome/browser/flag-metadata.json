@@ -9101,6 +9101,15 @@
     "expiry_milestone": 170
   },
   {
+    "name": "supervised-user-verification-page-on-android",
+    "owners": [
+      "mlbipin@google.com",
+      "tju@google.com",
+      "//components/supervised_user/OWNERS"
+    ],
+    "expiry_milestone": 170
+  },
+  {
     "name": "support-restrict-signin-to-pattern-policy",
     "owners": [ "mziel@google.com", "chrome-signin-mobile-team@google.com" ],
     "expiry_milestone": 175

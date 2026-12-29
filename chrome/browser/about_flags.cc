@@ -13889,6 +13889,15 @@ const FeatureEntry kFeatureEntries[] = {
                                     "CrossDeviceTabsInAppMenuNaming")},
 #endif  // !BUILDFLAG(IS_ANDROID)
 
+#if BUILDFLAG(IS_ANDROID)
+    {"supervised-user-verification-page-on-android",
+     flag_descriptions::kSupervisedUserVerificationPageOnAndroidName,
+     flag_descriptions::kSupervisedUserVerificationPageOnAndroidDescription,
+     kOsAndroid,
+     FEATURE_VALUE_TYPE(
+         supervised_user::kSupervisedUserVerificationPageOnAndroid)},
+#endif  // BUILDFLAG(IS_ANDROID)
+
     // Add new entries above this line.
     // NOTE: Adding a new flag requires adding a corresponding entry to enum
     // "LoginCustomFlags" in tools/metrics/histograms/enums.xml. See "Flag
