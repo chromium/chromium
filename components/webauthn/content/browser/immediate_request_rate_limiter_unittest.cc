@@ -167,11 +167,9 @@ TEST_F(ImmediateRequestRateLimiterTest, DifferentDomains) {
 }
 
 TEST_F(ImmediateRequestRateLimiterTest, Localhost) {
-  // Localhost doesn't have eTLD+1, should fall back to host.
+  // Localhost requests are always allowed and bypass rate limiting.
   NavigateAndCommit(GURL("http://localhost:8080"));
 
-  // Should always allow requests for localhost, regardless of limit,
-  // because it's explicitly bypassed.
   for (int i = 0; i < kTestMaxRequestsShort + 5; ++i) {
     EXPECT_TRUE(rate_limiter_->IsRequestAllowed(*main_rfh()))
         << "Request for localhost should always be allowed (attempt " << i + 1
@@ -182,6 +180,57 @@ TEST_F(ImmediateRequestRateLimiterTest, Localhost) {
   task_environment()->FastForwardBy(base::Seconds(kTestWindowSecondsLong));
   EXPECT_TRUE(rate_limiter_->IsRequestAllowed(*main_rfh()))
       << "Request for localhost should still be allowed after window time";
+}
+
+TEST_F(ImmediateRequestRateLimiterTest, LocalhostVariants) {
+  for (const char* url : {"http://localhost.:8000", "http://sub.localhost:8080",
+                          "http://sub.localhost.:8080", "http://127.0.0.1:8000",
+                          "http://[::1]:8000"}) {
+    SCOPED_TRACE(url);
+    NavigateAndCommit(GURL(url));
+    for (int i = 0; i < kTestMaxRequestsShort + 2; ++i) {
+      EXPECT_TRUE(rate_limiter_->IsRequestAllowed(*main_rfh()));
+    }
+  }
+}
+
+TEST_F(ImmediateRequestRateLimiterTest, SingleLabelHosts) {
+  for (const char* url : {"https://intranet", "https://other-intranet"}) {
+    SCOPED_TRACE(url);
+    NavigateAndCommit(GURL(url));
+    for (int i = 0; i < kTestMaxRequestsShort; ++i) {
+      EXPECT_TRUE(rate_limiter_->IsRequestAllowed(*main_rfh()));
+    }
+    EXPECT_FALSE(rate_limiter_->IsRequestAllowed(*main_rfh()));
+  }
+}
+
+TEST_F(ImmediateRequestRateLimiterTest, PublicSuffixListHosts) {
+  for (const char* url : {"https://co.uk", "https://github.io",
+                          "https://a.github.io", "https://b.github.io"}) {
+    SCOPED_TRACE(url);
+    NavigateAndCommit(GURL(url));
+    for (int i = 0; i < kTestMaxRequestsShort; ++i) {
+      EXPECT_TRUE(rate_limiter_->IsRequestAllowed(*main_rfh()));
+    }
+    EXPECT_FALSE(rate_limiter_->IsRequestAllowed(*main_rfh()));
+  }
+}
+
+TEST_F(ImmediateRequestRateLimiterTest, MultipleTrailingDots) {
+  const GURL url("https://example.com..");
+  ASSERT_TRUE(url.is_valid());
+  NavigateAndCommit(url);
+  for (int i = 0; i < kTestMaxRequestsShort; ++i) {
+    EXPECT_TRUE(rate_limiter_->IsRequestAllowed(*main_rfh()));
+  }
+  EXPECT_FALSE(rate_limiter_->IsRequestAllowed(*main_rfh()));
+}
+
+TEST_F(ImmediateRequestRateLimiterTest, OpaqueOrigin) {
+  NavigateAndCommit(GURL("data:text/html,"));
+  ASSERT_TRUE(main_rfh()->GetLastCommittedOrigin().opaque());
+  EXPECT_FALSE(rate_limiter_->IsRequestAllowed(*main_rfh()));
 }
 
 }  // namespace

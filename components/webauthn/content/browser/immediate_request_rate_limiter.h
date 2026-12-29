@@ -5,10 +5,12 @@
 #ifndef COMPONENTS_WEBAUTHN_CONTENT_BROWSER_IMMEDIATE_REQUEST_RATE_LIMITER_H_
 #define COMPONENTS_WEBAUTHN_CONTENT_BROWSER_IMMEDIATE_REQUEST_RATE_LIMITER_H_
 
+#include <memory>
+
 #include "base/containers/flat_map.h"
 #include "components/keyed_service/core/keyed_service.h"
 #include "components/webauthn/core/browser/rate_limiter_slide_window.h"
-#include "url/origin.h"
+#include "net/base/schemeful_site.h"
 
 namespace content {
 class RenderFrameHost;
@@ -18,7 +20,7 @@ namespace webauthn {
 
 class ImmediateRequestRateLimiter : public KeyedService {
  public:
-  // Rate limiting thresholds and window durations per eTLD+1 (relying party).
+  // Rate limiting thresholds and window durations per site.
   // A request must pass both the long and short sliding window checks.
   struct Limits {
     // Maximum number of requests allowed within `window_seconds_long`.
@@ -42,9 +44,9 @@ class ImmediateRequestRateLimiter : public KeyedService {
   bool IsRequestAllowed(content::RenderFrameHost& render_frame_host);
 
  private:
-  base::flat_map<std::string, std::unique_ptr<RateLimiterSlideWindow>>
+  base::flat_map<net::SchemefulSite, std::unique_ptr<RateLimiterSlideWindow>>
       long_period_rate_limits_;
-  base::flat_map<std::string, std::unique_ptr<RateLimiterSlideWindow>>
+  base::flat_map<net::SchemefulSite, std::unique_ptr<RateLimiterSlideWindow>>
       short_period_rate_limits_;
   const Limits limits_;
 };

@@ -12,11 +12,11 @@ static_library("browser") {
     "internal_authenticator_impl.cc",
     "internal_authenticator_impl.h",
   ]
+  public_deps = [ "//net" ]
   deps = [
     "//components/keyed_service/core",
     "//components/webauthn/core/browser",
     "//content/public/browser",
-    "//net",
   ]
 }
 
