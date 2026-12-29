@@ -87,6 +87,10 @@ constexpr RunLoopTimeoutBehavior kJsRunLoopTimeoutBehavior =
 // Page loaded when the program doesn't ask for a specific page.
 constexpr char kSimplePagePath[] = "/simple.html";
 
+// Host that pages are served from. This is not 127.0.0.1, so that domain-based
+// checks see a registrable host.
+constexpr char kTestHost[] = "a.test";
+
 // Programs generated from the Fuzzilli profile of a Mojo interface start with
 // a directive naming the Mojo scripts page of the interface (i.e. the page
 // loading its MojoJS bindings). It is a string statement because Fuzzilli
@@ -156,10 +160,8 @@ void JsInProcessFuzzer::SetUpOnMainThread() {
   content::WebContents* web_contents =
       browser()->tab_strip_model()->GetActiveWebContents();
 
-  // Programs that need MojoJS bindings load their page in `Fuzz()`. Pages are
-  // served from https://a.test:<port>/ rather than 127.0.0.1, so that
-  // domain-based checks see a registrable host.
-  GURL url = embedded_https_test_server().GetURL("a.test", kSimplePagePath);
+  // Programs that need MojoJS bindings load their page in `Fuzz()`.
+  GURL url = embedded_https_test_server().GetURL(kTestHost, kSimplePagePath);
   CHECK(content::NavigateToURL(web_contents, url))
       << "Startup navigation to " << url << " failed";
 
@@ -259,7 +261,7 @@ int JsInProcessFuzzer::FuzzMojoProgram(content::WebContents* contents,
   // unreachable URL.
   if (contents->GetPrimaryMainFrame()->IsErrorDocument() ||
       contents->GetLastCommittedURL().path() != page_path) {
-    GURL page_url = embedded_https_test_server().GetURL("a.test", page_path);
+    GURL page_url = embedded_https_test_server().GetURL(kTestHost, page_path);
     if (!content::NavigateToURL(contents, page_url)) {
       return kIsFuzzilli ? -1 : 0;
     }
