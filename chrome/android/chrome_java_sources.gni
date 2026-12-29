@@ -335,6 +335,7 @@ chrome_java_sources = [
   "java/src/org/chromium/chrome/browser/compositor/CompositorView.java",
   "java/src/org/chromium/chrome/browser/compositor/CompositorViewHolder.java",
   "java/src/org/chromium/chrome/browser/compositor/CompositorViewHolderSupplier.java",
+  "java/src/org/chromium/chrome/browser/compositor/CompositorVirtualKeyboardHandler.java",
   "java/src/org/chromium/chrome/browser/compositor/ForegroundTabHolder.java",
   "java/src/org/chromium/chrome/browser/compositor/LayerTitleCache.java",
   "java/src/org/chromium/chrome/browser/compositor/VirtualKeyboardState.java",

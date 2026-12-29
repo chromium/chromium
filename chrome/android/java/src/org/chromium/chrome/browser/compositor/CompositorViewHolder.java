@@ -25,6 +25,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
 
+import androidx.annotation.Px;
 import androidx.annotation.VisibleForTesting;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsAnimationCompat;
@@ -189,17 +190,6 @@ public class CompositorViewHolder extends FrameLayout
     private final Callback<ViewportInsets> mOnViewportInsetsChanged =
             _ -> handleWindowInsetChanged();
 
-    // Tracks the effective WebContents height inset currently applied while keyboard and Android
-    // layout transitions are in progress.
-    private int mAppliedWebContentsHeightInset;
-
-    // Deferred inset value to apply once Android finishes the keyboard-driven layout transition.
-    private @Nullable Integer mDeferredWebContentsHeightInset;
-
-    // Last viewport height seen by updateWebContentsSize(). Used to determine whether Android
-    // layout has already applied a keyboard transition when insets are delivered.
-    private @Nullable Integer mLastViewportHeightForWebContentsSizing;
-
     private @Nullable InsetObserver mInsetObserver;
 
     // The keyboard insets animation that is running, if any, and the view height when it was
@@ -276,6 +266,8 @@ public class CompositorViewHolder extends FrameLayout
 
     private final CompositorAdjusterForSideUi mAdjusterForSideUi;
 
+    private final CompositorVirtualKeyboardHandler mVirtualKeyboardHandler;
+
     private @Nullable ToolbarThemeColorProvider mToolbarThemeColorProvider;
 
     private final ForegroundTabHolder.Listener mForegroundTabListener =
@@ -343,20 +335,23 @@ public class CompositorViewHolder extends FrameLayout
 
                 @Override
                 public boolean isKeyboardCompensationActive() {
-                    return getEffectiveWebContentsHeightInset() < 0
-                            || getRawWebContentsHeightInset() < 0;
+                    ViewportInsets viewportInsets =
+                            assumeNonNull(mApplicationBottomInsetSupplier).getInsets();
+                    int effectiveWebContentsHeightInset =
+                            mVirtualKeyboardHandler
+                                    .getWebContentsHeightInsetState()
+                                    .getEffectiveHeightInset(viewportInsets);
+                    return effectiveWebContentsHeightInset < 0
+                            || viewportInsets.webContentsHeightInset < 0;
                 }
 
                 @Override
                 public boolean isKeyboardInsetTransitionInProgress() {
-                    return mDeferredWebContentsHeightInset != null
-                            || getRawWebContentsHeightInset() != mAppliedWebContentsHeightInset;
-                }
-
-                private int getRawWebContentsHeightInset() {
-                    return assumeNonNull(mApplicationBottomInsetSupplier)
-                            .getInsets()
-                            .webContentsHeightInset;
+                    ViewportInsets viewportInsets =
+                            assumeNonNull(mApplicationBottomInsetSupplier).getInsets();
+                    return mVirtualKeyboardHandler
+                            .getWebContentsHeightInsetState()
+                            .isTransitionInProgress(viewportInsets);
                 }
             };
 
@@ -449,6 +444,20 @@ public class CompositorViewHolder extends FrameLayout
                         mForegroundTabHolders,
                         () -> mLayoutManager,
                         /* webContentsSizeUpdater= */ this::updateWebContentsSize);
+        mVirtualKeyboardHandler =
+                new CompositorVirtualKeyboardHandler(
+                        new CompositorVirtualKeyboardHandler.CompositorViewHolderDelegate() {
+                            @Override
+                            public ForegroundTabHolder[] getForegroundTabHolders() {
+                                return mForegroundTabHolders;
+                            }
+
+                            @Override
+                            @Px
+                            public int getViewportHeight() {
+                                return CompositorViewHolder.this.getViewportSize().y;
+                            }
+                        });
         internalInit();
     }
 
@@ -472,7 +481,9 @@ public class CompositorViewHolder extends FrameLayout
                                 (right - left) != (oldRight - oldLeft)
                                         || (top - bottom) != (oldTop - oldBottom);
                         if (sizeChanged) {
-                            commitDeferredWebContentsHeightInsetAfterLayout();
+                            mVirtualKeyboardHandler
+                                    .getWebContentsHeightInsetState()
+                                    .promoteDeferredInset();
                         }
                         if (attachedNativePage || sizeChanged) {
                             mAdjusterForBrowserControls.trySyncWebContentsSize();
@@ -600,20 +611,15 @@ public class CompositorViewHolder extends FrameLayout
     public void setApplicationViewportInsetSupplier(ApplicationViewportInsetTracker supplier) {
         assert mApplicationBottomInsetSupplier == null;
         mApplicationBottomInsetSupplier = supplier;
-        mApplicationBottomInsetSupplier.setVirtualKeyboardMode(mVirtualKeyboardMode);
 
-        int initialWebContentsInset =
-                mApplicationBottomInsetSupplier.getInsets().webContentsHeightInset;
-        mAppliedWebContentsHeightInset = initialWebContentsInset;
-        mDeferredWebContentsHeightInset = null;
-        mLastViewportHeightForWebContentsSizing = null;
-        for (ForegroundTabHolder holder : mForegroundTabHolders) {
-            holder.getVirtualKeyboardState().clearStableWebContentsHeights();
-        }
+        // First, set the current virtual keyboard mode in ApplicationViewportInsetTracker so it can
+        // compute initial insets.
+        supplier.setVirtualKeyboardMode(mVirtualKeyboardMode);
 
-        mApplicationBottomInsetSupplier
-                .getSupplier()
-                .addSyncObserverAndPostIfNonNull(mOnViewportInsetsChanged);
+        // Then, use the initial insets to reset CompositorVirtualKeyboardHandler.
+        mVirtualKeyboardHandler.resetForViewportInsets(supplier.getInsets());
+
+        supplier.getSupplier().addSyncObserverAndPostIfNonNull(mOnViewportInsetsChanged);
     }
 
     /**
@@ -643,53 +649,6 @@ public class CompositorViewHolder extends FrameLayout
         return getFirstForegroundTabHolder().getVirtualKeyboardState();
     }
 
-    private void updateDeferredWebContentsHeightInset(int newWebContentsHeightInset) {
-        if (!ChromeFeatureList.sVirtualKeyboardTransientInnerHeightFix.isEnabled()
-                || !VirtualKeyboardState.isOutsetWebContentsMode(mVirtualKeyboardMode)) {
-            mAppliedWebContentsHeightInset = newWebContentsHeightInset;
-            mDeferredWebContentsHeightInset = null;
-            return;
-        }
-
-        // In overlays/resizes-visual modes, WebContents uses a negative keyboard inset to counter
-        // the transient view resize. If this compensation flips while Android has not yet laid out
-        // the view hierarchy, applying it immediately can produce transient oversized/undersized
-        // innerHeight values. Defer transitions in/out of negative compensation until the next
-        // layout pass.
-        boolean transitionsKeyboardCompensation =
-                (mAppliedWebContentsHeightInset < 0 || newWebContentsHeightInset < 0)
-                        && newWebContentsHeightInset != mAppliedWebContentsHeightInset;
-        if (transitionsKeyboardCompensation) {
-            boolean viewportHeightUnchangedSinceLastWebContentsSize =
-                    mLastViewportHeightForWebContentsSizing != null
-                            && getViewportSize().y == mLastViewportHeightForWebContentsSizing;
-            if (viewportHeightUnchangedSinceLastWebContentsSize) {
-                mDeferredWebContentsHeightInset = newWebContentsHeightInset;
-                return;
-            }
-        }
-
-        mAppliedWebContentsHeightInset = newWebContentsHeightInset;
-        mDeferredWebContentsHeightInset = null;
-    }
-
-    private int getEffectiveWebContentsHeightInset() {
-        if (mApplicationBottomInsetSupplier == null) return 0;
-        if (!ChromeFeatureList.sVirtualKeyboardTransientInnerHeightFix.isEnabled()) {
-            return mApplicationBottomInsetSupplier.getInsets().webContentsHeightInset;
-        }
-        if (mDeferredWebContentsHeightInset != null) {
-            return mAppliedWebContentsHeightInset;
-        }
-        return mApplicationBottomInsetSupplier.getInsets().webContentsHeightInset;
-    }
-
-    private void commitDeferredWebContentsHeightInsetAfterLayout() {
-        if (mDeferredWebContentsHeightInset == null) return;
-        mAppliedWebContentsHeightInset = mDeferredWebContentsHeightInset;
-        mDeferredWebContentsHeightInset = null;
-    }
-
     private static boolean isLiveHeightOnceSettledEnabled() {
         return ChromeFeatureList.sVirtualKeyboardTransientInnerHeightFix.isEnabled()
                 && ChromeFeatureList.sVirtualKeyboardLiveHeightOnceSettled.isEnabled();
@@ -711,7 +670,7 @@ public class CompositorViewHolder extends FrameLayout
         // view didn't resize, keep the inset deferred rather than outsetting a view that the
         // keyboard doesn't shrink.
         if (getViewportSize().y != mViewportHeightAtKeyboardAnimationStart) {
-            commitDeferredWebContentsHeightInsetAfterLayout();
+            mVirtualKeyboardHandler.getWebContentsHeightInsetState().promoteDeferredInset();
         }
         updateWebContentsSize();
     }
@@ -721,8 +680,10 @@ public class CompositorViewHolder extends FrameLayout
     // if the page has opted in to keyboard resizes.
     private void handleWindowInsetChanged() {
         if (mApplicationBottomInsetSupplier != null) {
-            updateDeferredWebContentsHeightInset(
-                    mApplicationBottomInsetSupplier.getInsets().webContentsHeightInset);
+            mVirtualKeyboardHandler
+                    .getWebContentsHeightInsetState()
+                    .updateAppliedOrDeferredInset(
+                            mApplicationBottomInsetSupplier.getInsets(), mVirtualKeyboardMode);
             if (mApplicationBottomInsetSupplier.insetsAffectWebContentsSize()) {
                 mAdjusterForBrowserControls.trySyncWebContentsSize();
             } else if (mVirtualKeyboardMode == VirtualKeyboardMode.OVERLAYS_CONTENT) {
@@ -1177,14 +1138,9 @@ public class CompositorViewHolder extends FrameLayout
         Point viewportSize = getViewportSize();
         int width = viewportSize.x;
         int height = viewportSize.y;
-
-        if (ChromeFeatureList.sVirtualKeyboardTransientInnerHeightFix.isEnabled()
-                && mDeferredWebContentsHeightInset != null
-                && mLastViewportHeightForWebContentsSizing != null
-                && height != mLastViewportHeightForWebContentsSizing) {
-            commitDeferredWebContentsHeightInsetAfterLayout();
-        }
-        mLastViewportHeightForWebContentsSizing = height;
+        mVirtualKeyboardHandler
+                .getWebContentsHeightInsetState()
+                .updateLastViewportHeightForWebContentsSizing(height);
 
         // The view size takes into account side-anchored UI whose width should be subtracted from
         // the view if they are visible, therefore shrinking the Blink-side view size.
@@ -1201,7 +1157,14 @@ public class CompositorViewHolder extends FrameLayout
 
         // In OVERLAYS_CONTENT/RESIZES_VISUAL, webContentsHeightInset can be negative to
         // outset the WebContents and counter the Android View resize caused by the keyboard.
-        int webContentsHeightInset = getEffectiveWebContentsHeightInset();
+        ViewportInsets viewportInsets =
+                mApplicationBottomInsetSupplier != null
+                        ? mApplicationBottomInsetSupplier.getInsets()
+                        : null;
+        int webContentsHeightInset =
+                mVirtualKeyboardHandler
+                        .getWebContentsHeightInsetState()
+                        .getEffectiveHeightInset(viewportInsets);
         int verticalViewportInsets = controlsInsets + webContentsHeightInset;
 
         int webContentsWidth = width - horizontalViewportInsets;
