@@ -90,7 +90,7 @@ To help with this, JNI Zero provides the following smart pointers:
 - `ScopedJavaGlobalRef<>` - When lifetime is longer than the current function's
   scope.
 - `LeakedJavaGlobalRef<>` - For singletons (avoids having a destructor).
-- `JavaObjectWeakGlobalRef<>` - Weak reference (does not prevent garbage
+- `ScopedJavaGlobalWeakRef<>` - Weak reference (does not prevent garbage
   collection).
 - `JavaRef<>` - Non-owning parameter type that accepts any of the above without
   creating a new JNI reference. Pass by value (`JavaRef<T>`). Do not store in

@@ -11,8 +11,8 @@
 #include "overridden/java_refs.h"
 
 // Relevant jobject subclasses:
-#ifndef _JNI_ZERO_java_lang_JEnum_DEFINED
-#define _JNI_ZERO_java_lang_JEnum_DEFINED
+#ifndef _JNI_ZERO_java_lang_Enum_DEFINED
+#define _JNI_ZERO_java_lang_Enum_DEFINED
 namespace JNI::java::lang {
 template <::jni_zero::internal::IsJobject T>
 class _JEnum : public _jobject {};
@@ -26,8 +26,8 @@ using JEnum = _JEnum<T>*;
 using ::JNI::java::lang::JEnum;
 #endif
 
-#ifndef _JNI_ZERO_java_lang_JStringBuilder_DEFINED
-#define _JNI_ZERO_java_lang_JStringBuilder_DEFINED
+#ifndef _JNI_ZERO_java_lang_StringBuilder_DEFINED
+#define _JNI_ZERO_java_lang_StringBuilder_DEFINED
 namespace JNI::java::lang {
 class _JStringBuilder : public _jobject {};
 using JStringBuilder = _JStringBuilder*;
@@ -39,8 +39,8 @@ using JStringBuilder = _JStringBuilder*;
 using ::JNI::java::lang::JStringBuilder;
 #endif
 
-#ifndef _JNI_ZERO_org_jni_zero_JSampleForTests_DEFINED
-#define _JNI_ZERO_org_jni_zero_JSampleForTests_DEFINED
+#ifndef _JNI_ZERO_org_jni_1zero_SampleForTests_DEFINED
+#define _JNI_ZERO_org_jni_1zero_SampleForTests_DEFINED
 namespace JNI::org::jni_zero {
 class _JSampleForTests : public _jobject {};
 using JSampleForTests = _JSampleForTests*;
@@ -52,8 +52,8 @@ using JSampleForTests = _JSampleForTests*;
 using ::JNI::org::jni_zero::JSampleForTests;
 #endif
 
-#ifndef _JNI_ZERO_org_jni_zero_JSampleForTests_InnerStructB_DEFINED
-#define _JNI_ZERO_org_jni_zero_JSampleForTests_InnerStructB_DEFINED
+#ifndef _JNI_ZERO_org_jni_1zero_SampleForTests_00024InnerStructB_DEFINED
+#define _JNI_ZERO_org_jni_1zero_SampleForTests_00024InnerStructB_DEFINED
 namespace JNI::org::jni_zero {
 class _JSampleForTests_InnerStructB : public _jobject {};
 using JSampleForTests_InnerStructB = _JSampleForTests_InnerStructB*;
@@ -65,8 +65,8 @@ using JSampleForTests_InnerStructB = _JSampleForTests_InnerStructB*;
 using ::JNI::org::jni_zero::JSampleForTests_InnerStructB;
 #endif
 
-#ifndef _JNI_ZERO_org_jni_zero_JSampleProxyEdgeCases_DEFINED
-#define _JNI_ZERO_org_jni_zero_JSampleProxyEdgeCases_DEFINED
+#ifndef _JNI_ZERO_org_jni_1zero_SampleProxyEdgeCases_DEFINED
+#define _JNI_ZERO_org_jni_1zero_SampleProxyEdgeCases_DEFINED
 namespace JNI::org::jni_zero {
 template <::jni_zero::internal::IsJobject T>
 class _JSampleProxyEdgeCases : public _jobject {};
@@ -80,8 +80,8 @@ using JSampleProxyEdgeCases = _JSampleProxyEdgeCases<T>*;
 using ::JNI::org::jni_zero::JSampleProxyEdgeCases;
 #endif
 
-#ifndef _JNI_ZERO_org_jni_zero_JSampleProxyEdgeCases_Integer_DEFINED
-#define _JNI_ZERO_org_jni_zero_JSampleProxyEdgeCases_Integer_DEFINED
+#ifndef _JNI_ZERO_org_jni_1zero_SampleProxyEdgeCases_00024Integer_DEFINED
+#define _JNI_ZERO_org_jni_1zero_SampleProxyEdgeCases_00024Integer_DEFINED
 namespace JNI::org::jni_zero {
 class _JSampleProxyEdgeCases_Integer : public _jobject {};
 using JSampleProxyEdgeCases_Integer = _JSampleProxyEdgeCases_Integer*;
@@ -93,8 +93,8 @@ using JSampleProxyEdgeCases_Integer = _JSampleProxyEdgeCases_Integer*;
 using ::JNI::org::jni_zero::JSampleProxyEdgeCases_Integer;
 #endif
 
-#ifndef _JNI_ZERO_org_jni_zero_JSampleProxyEdgeCases_OtherInnerClass_DEFINED
-#define _JNI_ZERO_org_jni_zero_JSampleProxyEdgeCases_OtherInnerClass_DEFINED
+#ifndef _JNI_ZERO_org_jni_1zero_SampleProxyEdgeCases_00024OtherInnerClass_DEFINED
+#define _JNI_ZERO_org_jni_1zero_SampleProxyEdgeCases_00024OtherInnerClass_DEFINED
 namespace JNI::org::jni_zero {
 class _JSampleProxyEdgeCases_OtherInnerClass : public _jobject {};
 using JSampleProxyEdgeCases_OtherInnerClass = _JSampleProxyEdgeCases_OtherInnerClass*;
@@ -106,8 +106,8 @@ using JSampleProxyEdgeCases_OtherInnerClass = _JSampleProxyEdgeCases_OtherInnerC
 using ::JNI::org::jni_zero::JSampleProxyEdgeCases_OtherInnerClass;
 #endif
 
-#ifndef _JNI_ZERO_org_jni_zero_internal_JBoolean_DEFINED
-#define _JNI_ZERO_org_jni_zero_internal_JBoolean_DEFINED
+#ifndef _JNI_ZERO_org_jni_1zero_internal_Boolean_DEFINED
+#define _JNI_ZERO_org_jni_1zero_internal_Boolean_DEFINED
 namespace JNI::org::jni_zero::internal {
 class _JBoolean : public _jobject {};
 using JBoolean = _JBoolean*;
@@ -119,8 +119,8 @@ using JBoolean = _JBoolean*;
 using ::JNI::org::jni_zero::internal::JBoolean;
 #endif
 
-#ifndef _JNI_ZERO_java_util_JMap_DEFINED
-#define _JNI_ZERO_java_util_JMap_DEFINED
+#ifndef _JNI_ZERO_java_util_Map_DEFINED
+#define _JNI_ZERO_java_util_Map_DEFINED
 namespace JNI::java::util {
 template <::jni_zero::internal::IsJobject T1, ::jni_zero::internal::IsJobject T2>
 class _JMap : public _jobject {};

@@ -562,9 +562,11 @@ def _gen_t_names(generics):
 def jobject_subclass_definition(sb, java_type):
   java_class = java_type.java_class
   jobject_name = java_class.jobject_name
-  package_with_underscores = java_class.package_with_underscores
+  # Use the JNI-mangled, unprefixed class name to match mirror_namespace (which
+  # strips --package-prefix) and prevent guard collisions such as a.b_c.Foo vs
+  # a_b.c.Foo or a.b.Foo$Bar vs a.b.Foo_Bar.
   definition_macro_name = (
-      f'_JNI_ZERO_{package_with_underscores}_{jobject_name}_DEFINED')
+      f'_JNI_ZERO_{java_class.class_without_prefix.to_cpp()}_DEFINED')
 
   template_decl, template_arglist = _gen_t_names(java_type.generics)
   with sb.ifndef(definition_macro_name):

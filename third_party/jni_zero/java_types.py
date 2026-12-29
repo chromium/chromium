@@ -157,10 +157,6 @@ class JavaClass:
     return self.package_with_slashes.replace('/', '::')
 
   @property
-  def package_with_underscores(self):
-    return self.package_with_slashes.replace('/', '_')
-
-  @property
   def full_name(self):
     return self._fqn.replace('/', '.')
 
