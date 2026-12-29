@@ -339,7 +339,6 @@ robolectric_library("junit") {
     "//base:base_java",
     "//base:base_java_test_support",
     "//base:base_junit_test_support",
-    "//base:base_shared_preferences_java",
     "//base:service_loader_java",
     "//cc:cc_java",
     "//chrome/browser/actor/android:java",

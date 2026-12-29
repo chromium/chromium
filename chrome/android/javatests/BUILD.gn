@@ -585,7 +585,6 @@ android_library("chrome_test_java_org.chromium.chrome.browser.appearance") {
     ":chrome_test_java_helper",
     "//chrome/browser/glic:public_java",
     "//chrome/browser/glic/android:jni_headers_java",
-    "//chrome/browser/ui/android/actions:java",
     "//chrome/browser/ui/android/bottombar:config_java",
     "//chrome/browser/ui/android/bottombar:java",
     "//chrome/browser/ui/android/toolbar:adaptive_features_java",
@@ -2200,7 +2199,6 @@ android_library(
 
   deps = [
     ":chrome_test_java_helper",
-    "//chrome/browser/bookmarks/android:javatests",
     "//chrome/browser/bookmarks/android:test_support_java",
   ]
 }
