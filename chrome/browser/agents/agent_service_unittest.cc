@@ -22,6 +22,7 @@
 #include "base/functional/callback.h"
 #include "base/functional/callback_helpers.h"
 #include "base/location.h"
+#include "base/memory/raw_ptr.h"
 #include "base/memory/raw_ref.h"
 #include "base/memory/ref_counted_memory.h"
 #include "base/memory/scoped_refptr.h"
@@ -75,6 +76,7 @@
 #include "url/origin.h"
 
 #if !BUILDFLAG(IS_ANDROID)
+#include "chrome/browser/agents/agent_headless_tab_manager.h"
 #include "chrome/browser/agents/agent_pane_manager.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/browser_window/test/mock_browser_window_interface.h"
@@ -5118,6 +5120,139 @@ TEST_F(AgentServiceTest, AgentDoneTabsCleanupOnCloseUnloadAndReset) {
   EXPECT_EQ(TabActivityState::kIdle, service->GetTabActivityState(handle));
   EXPECT_TRUE(detach_callbacks.empty());
 }
+
+#if !BUILDFLAG(IS_ANDROID)
+TEST_F(AgentServiceTest, HeadlessTabManagerLifecycleOnStopAndUnload) {
+  content::RenderViewHostTestEnabler rvh_test_enabler;
+  AgentService* service = AgentServiceFactory::GetForProfile(&profile_);
+  ASSERT_NE(nullptr, service);
+  AgentHeadlessTabManager* manager = service->GetHeadlessTabManager();
+  ASSERT_NE(nullptr, manager);
+
+  scoped_refptr<const extensions::Extension> extension =
+      extensions::ExtensionBuilder("Headless Agent")
+          .SetManifestKey("agent", base::DictValue())
+          .Build();
+  LoadExtension(extension);
+  const extensions::ExtensionId id = extension->id();
+
+  Agent::Conversation c1;
+  c1.id = "c1";
+  c1.title = u"Task 1";
+  Agent::Conversation c2;
+  c2.id = "c2";
+  c2.title = u"Task 2";
+  ASSERT_TRUE(service->SetConversations(id, {c1, c2}));
+
+  // Creating a headless tab requires an active task.
+  EXPECT_FALSE(manager->Create(id, "c1").has_value());
+
+  ASSERT_TRUE(service->StartTask(id, "c1", MakeSampleTask()));
+  ASSERT_TRUE(service->StartTask(id, "c2", MakeSampleTask()));
+
+  auto h1 = manager->Create(id, "c1");
+  ASSERT_TRUE(h1.has_value()) << h1.error();
+  auto h2 = manager->Create(id, "c2");
+  ASSERT_TRUE(h2.has_value()) << h2.error();
+  EXPECT_EQ(2u, manager->Query(id, std::nullopt).size());
+
+  // StopTask closes only headless tabs belonging to that task.
+  ASSERT_TRUE(service->StopTask(id, "c1"));
+  EXPECT_FALSE(manager->Get(id, h1->id).has_value());
+  EXPECT_TRUE(manager->Get(id, h2->id).has_value());
+
+  // Unloading the extension cleans up all remaining headless tabs.
+  UnloadExtension(extension);
+  EXPECT_FALSE(manager->HasHeadlessTabsForAgent(id));
+}
+
+TEST_F(AgentServiceTest, HeadlessTabsCloseAfterSessionTeardown) {
+  content::RenderViewHostTestEnabler rvh_test_enabler;
+  AgentService* service = AgentServiceFactory::GetForProfile(&profile_);
+  ASSERT_NE(nullptr, service);
+  AgentHeadlessTabManager* manager = service->GetHeadlessTabManager();
+  ASSERT_NE(nullptr, manager);
+
+  scoped_refptr<const extensions::Extension> extension =
+      extensions::ExtensionBuilder("Headless Order Agent")
+          .SetManifestKey("agent", base::DictValue())
+          .Build();
+  LoadExtension(extension);
+  const extensions::ExtensionId id = extension->id();
+
+  navigables_["nav-2"] = {.tab = tabs::TabHandle(2)};
+  ASSERT_TRUE(service->StartStandaloneTask(id, "standalone", MakeSampleTask()));
+  AgentPermissionsManager* perms =
+      RegisterAndAttachSession(service, id, "s-standalone", "standalone");
+  ASSERT_NE(nullptr, perms);
+  ASSERT_TRUE(
+      RequestAccess(perms, "s-standalone", {{"nav-2", TabAccessLevel::kWrite}})
+          .approved);
+  auto h_standalone = manager->Create(id, "standalone");
+  ASSERT_TRUE(h_standalone.has_value()) << h_standalone.error();
+
+  Agent::Conversation c1;
+  c1.id = "c1";
+  c1.title = u"Task 1";
+  ASSERT_TRUE(service->SetConversations(id, {c1}));
+  ASSERT_TRUE(service->StartTask(id, "c1", MakeSampleTask()));
+  ASSERT_NE(nullptr, RegisterAndAttachSession(service, id, "s-c1", "c1"));
+  ASSERT_TRUE(RequestAccess(perms, "s-c1", {{"nav-2", TabAccessLevel::kWrite}})
+                  .approved);
+  auto h_c1 = manager->Create(id, "c1");
+  ASSERT_TRUE(h_c1.has_value()) << h_c1.error();
+
+  class RemovalObserver : public AgentHeadlessTabManager::Observer {
+   public:
+    RemovalObserver(AgentHeadlessTabManager* manager,
+                    AgentPermissionsManager* perms,
+                    int standalone_tab_id,
+                    int conv_tab_id)
+        : perms_(perms),
+          standalone_tab_id_(standalone_tab_id),
+          conv_tab_id_(conv_tab_id) {
+      observation_.Observe(manager);
+    }
+
+    void OnHeadlessTabRemoved(const extensions::ExtensionId&,
+                              int headless_tab_id,
+                              AgentHeadlessTabRemoveReason reason) override {
+      EXPECT_EQ(AgentHeadlessTabRemoveReason::kClosed, reason);
+      if (headless_tab_id == standalone_tab_id_) {
+        auto granted = perms_->GetGrantedAccessForTesting("s-standalone");
+        standalone_grants_cleared = granted.has_value() && granted->empty();
+      } else if (headless_tab_id == conv_tab_id_) {
+        auto granted = perms_->GetGrantedAccessForTesting("s-c1");
+        conv_grants_cleared = granted.has_value() && granted->empty();
+      }
+    }
+
+    bool standalone_grants_cleared = false;
+    bool conv_grants_cleared = false;
+
+   private:
+    raw_ptr<AgentPermissionsManager> perms_;
+    const int standalone_tab_id_;
+    const int conv_tab_id_;
+    base::ScopedObservation<AgentHeadlessTabManager,
+                            AgentHeadlessTabManager::Observer>
+        observation_{this};
+  };
+
+  RemovalObserver observer(manager, perms, h_standalone->id, h_c1->id);
+
+  // StopTask() detaches standalone sessions before closing headless tabs.
+  ASSERT_TRUE(service->StopTask(id, "standalone"));
+  EXPECT_TRUE(observer.standalone_grants_cleared);
+  EXPECT_FALSE(manager->Get(id, h_standalone->id).has_value());
+
+  // SetConversations() reconciles removed sessions before closing headless
+  // tabs.
+  ASSERT_TRUE(service->SetConversations(id, {}));
+  EXPECT_TRUE(observer.conv_grants_cleared);
+  EXPECT_FALSE(manager->Get(id, h_c1->id).has_value());
+}
+#endif  // !BUILDFLAG(IS_ANDROID)
 
 }  // namespace
 }  // namespace agents

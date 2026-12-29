@@ -70,6 +70,7 @@
 #include "url/url_constants.h"
 
 #if !BUILDFLAG(IS_ANDROID)
+#include "chrome/browser/agents/agent_headless_tab_manager.h"
 #include "chrome/browser/agents/agent_pane_host.h"
 #include "chrome/browser/agents/agent_pane_manager.h"
 #include "chrome/browser/ui/browser_window/public/browser_collection.h"
@@ -305,6 +306,10 @@ constexpr char kTaskPermissionsChangedReason[] = "Task permissions changed.";
 constexpr char kTaskReplacedReason[] = "The task changed.";
 constexpr char kConversationEndedReason[] = "The conversation ended.";
 constexpr char kTabClosedReason[] = "The tab was closed.";
+#if !BUILDFLAG(IS_ANDROID)
+constexpr char kTabAdoptedAsHeadlessReason[] =
+    "The tab moved to a background headless tab.";
+#endif  // !BUILDFLAG(IS_ANDROID)
 
 Agent::Conversation::Task::TabState ToTaskTabState(AgentTabStateRequest state) {
   switch (state) {
@@ -718,6 +723,17 @@ AgentService::AgentService(content::BrowserContext* context)
   pane_manager_ = std::make_unique<AgentPaneManager>(
       profile,
       base::BindRepeating(&AgentService::GetAgent, base::Unretained(this)));
+  headless_tab_manager_ = std::make_unique<AgentHeadlessTabManager>(
+      profile,
+      base::BindRepeating(&AgentService::HasActiveTask, base::Unretained(this)),
+      base::BindRepeating(&AgentService::HasExclusiveActiveWriteAccess,
+                          base::Unretained(this)),
+      base::BindRepeating(&AgentService::OnWillAdoptTabAsHeadless,
+                          base::Unretained(this)),
+      base::BindRepeating(&AgentService::OnHeadlessTabAdoptedFromTab,
+                          base::Unretained(this)),
+      base::BindRepeating(&AgentService::OnHeadlessTabPromotedToTab,
+                          base::Unretained(this)));
 #endif  // !BUILDFLAG(IS_ANDROID)
   registry_observation_.Observe(registry);
   for (const scoped_refptr<const extensions::Extension>& extension :
@@ -795,6 +811,105 @@ AgentPaneManager* AgentService::GetPaneManager() {
 
 const AgentPaneManager* AgentService::GetPaneManager() const {
   return pane_manager_.get();
+}
+
+AgentHeadlessTabManager* AgentService::GetHeadlessTabManager() {
+  return headless_tab_manager_.get();
+}
+
+const AgentHeadlessTabManager* AgentService::GetHeadlessTabManager() const {
+  return headless_tab_manager_.get();
+}
+
+void AgentService::OnHeadlessTabAdoptedFromTab(
+    const extensions::ExtensionId& extension_id,
+    std::string_view conversation_id,
+    tabs::TabHandle tab) {
+  if (tab == tabs::TabHandle::Null()) {
+    return;
+  }
+  Agent::Conversation* conversation =
+      GetMutableConversation(extension_id, conversation_id);
+  if (!conversation || !conversation->active_task) {
+    return;
+  }
+  auto& perms = conversation->active_task->permissions;
+  const bool removed_write = perms.allowed_write_tabs.erase(tab) > 0;
+  const bool removed_read = perms.allowed_read_tabs.erase(tab) > 0;
+  if (!removed_write && !removed_read) {
+    return;
+  }
+  PruneTaskTabStates(*conversation->active_task);
+  PrunePausedActuationTabs();
+  SyncActiveTaskTabSubscriptions();
+  if (AgentPermissionsManager* manager = GetPermissionsManager(extension_id)) {
+    manager->ReconcileSessions(conversation_id, kTabAdoptedAsHeadlessReason);
+  }
+  ReconcilePendingNavigationReviewsForTask(extension_id, conversation_id);
+  observers_.Notify(&Observer::OnAgentsChanged);
+}
+
+void AgentService::OnHeadlessTabPromotedToTab(
+    const extensions::ExtensionId& extension_id,
+    std::string_view conversation_id,
+    tabs::TabHandle tab) {
+  if (tab == tabs::TabHandle::Null()) {
+    return;
+  }
+  Agent::Conversation* conversation =
+      GetMutableConversation(extension_id, conversation_id);
+  if (!conversation || !conversation->active_task) {
+    return;
+  }
+  auto& perms = conversation->active_task->permissions;
+  const bool inserted = perms.allowed_write_tabs.insert(tab).second;
+  const bool erased_read = perms.allowed_read_tabs.erase(tab) > 0;
+  if (inserted || erased_read) {
+    SyncActiveTaskTabSubscriptions();
+    observers_.Notify(&Observer::OnAgentsChanged);
+  }
+}
+
+void AgentService::OnWillAdoptTabAsHeadless(tabs::TabHandle tab) {
+  active_task_tab_subscriptions_.erase(tab);
+}
+
+bool AgentService::HasActiveTask(const extensions::ExtensionId& extension_id,
+                                 std::string_view conversation_id) const {
+  const Agent::Conversation* conversation =
+      GetConversation(extension_id, conversation_id);
+  return conversation && conversation->active_task.has_value();
+}
+
+bool AgentService::HasExclusiveActiveWriteAccess(
+    const extensions::ExtensionId& extension_id,
+    std::string_view conversation_id,
+    tabs::TabHandle tab) const {
+  if (tab == tabs::TabHandle::Null() || IsTabActuationPaused(tab)) {
+    return false;
+  }
+  if (!HasActiveTaskWriteAccess(extension_id, conversation_id, tab)) {
+    return false;
+  }
+  // Reject adoption when any other active task (across any agent or sibling
+  // task) also holds read or write access on `tab`.
+  for (const Agent& agent : agents_) {
+    for (const Agent::Conversation& conversation : agent.conversations) {
+      if (!conversation.active_task) {
+        continue;
+      }
+      if (agent.extension_id == extension_id &&
+          conversation.id == conversation_id) {
+        continue;
+      }
+      const auto& perms = conversation.active_task->permissions;
+      if (perms.allowed_write_tabs.contains(tab) ||
+          perms.allowed_read_tabs.contains(tab)) {
+        return false;
+      }
+    }
+  }
+  return true;
 }
 #endif  // !BUILDFLAG(IS_ANDROID)
 
@@ -920,6 +1035,11 @@ bool AgentService::SetConversations(
       if (!weak_this) {
         return true;
       }
+#if !BUILDFLAG(IS_ANDROID)
+      if (headless_tab_manager_) {
+        headless_tab_manager_->CloseTabsForTask(extension_id_copy, canceled_id);
+      }
+#endif  // !BUILDFLAG(IS_ANDROID)
       CancelPendingNavigationReviewsForTask(extension_id_copy, canceled_id);
     }
     if (!weak_this) {
@@ -1532,6 +1652,14 @@ bool AgentService::StopTask(const extensions::ExtensionId& extension_id,
       manager->ReconcileSessions(conversation_id_copy, kTaskStoppedReason);
     }
   }
+#if !BUILDFLAG(IS_ANDROID)
+  // Close headless tabs after detaching/reconciling sessions so BiDi grants are
+  // revoked with `kTaskStoppedReason` (matching the spec order) rather than a
+  // tab-closed reconciliation.
+  if (headless_tab_manager_) {
+    headless_tab_manager_->CloseTabsForTask(extension_id, conversation_id_copy);
+  }
+#endif  // !BUILDFLAG(IS_ANDROID)
   base::WeakPtr<AgentService> weak_this = weak_ptr_factory_.GetWeakPtr();
   CancelPendingNavigationReviewsForTask(extension_id, conversation_id_copy);
   if (weak_this) {
@@ -2798,6 +2926,22 @@ void AgentService::SetAgentsForTesting(std::vector<Agent> agents) {
     }
     pane_manager_->SyncActiveTaskProtection();
   }
+  if (headless_tab_manager_) {
+    for (const extensions::ExtensionId& prev_id : previous_agent_ids) {
+      if (!GetAgent(prev_id)) {
+        headless_tab_manager_->HandleAgentUnloaded(prev_id);
+      }
+    }
+    for (const Agent& agent : agents_) {
+      for (const AgentHeadlessTabInfo& htab :
+           headless_tab_manager_->Query(agent.extension_id, std::nullopt)) {
+        if (!HasActiveTask(agent.extension_id, htab.task_id)) {
+          headless_tab_manager_->CloseTabsForTask(agent.extension_id,
+                                                  htab.task_id);
+        }
+      }
+    }
+  }
 #endif  // !BUILDFLAG(IS_ANDROID)
   if (notification_manager_) {
     for (const extensions::ExtensionId& prev_id : previous_agent_ids) {
@@ -3383,6 +3527,7 @@ void AgentService::Shutdown() {
         views::Widget::ClosedReason::kUnspecified);
     active_permission_banner_widget_.reset();
   }
+  headless_tab_manager_.reset();
   pane_manager_.reset();
 #endif  // !BUILDFLAG(IS_ANDROID)
   // Destroying the managers drops their pending `RequestAccess()` replies. The
@@ -3445,6 +3590,9 @@ void AgentService::OnExtensionUnloaded(
 #if !BUILDFLAG(IS_ANDROID)
     if (pane_manager_) {
       pane_manager_->RemovePanesForAgent(extension->id());
+    }
+    if (headless_tab_manager_) {
+      headless_tab_manager_->HandleAgentUnloaded(extension->id());
     }
 #endif  // !BUILDFLAG(IS_ANDROID)
     CancelPendingNavigationReviewsForAgent(extension->id());

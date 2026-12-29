@@ -60,6 +60,7 @@ namespace agents {
 class AgentNotificationManager;
 class AgentPermissionsManager;
 #if !BUILDFLAG(IS_ANDROID)
+class AgentHeadlessTabManager;
 class AgentPaneManager;
 #endif  // !BUILDFLAG(IS_ANDROID)
 
@@ -316,6 +317,11 @@ class AgentService : public KeyedService,
   // nullptr after `Shutdown()`.
   AgentPaneManager* GetPaneManager();
   const AgentPaneManager* GetPaneManager() const;
+
+  // Returns the profile-scoped manager for task-scoped background headless
+  // tabs, or nullptr after `Shutdown()`.
+  AgentHeadlessTabManager* GetHeadlessTabManager();
+  const AgentHeadlessTabManager* GetHeadlessTabManager() const;
 #endif  // !BUILDFLAG(IS_ANDROID)
 
   // Replaces the conversations for the agent backed by `extension_id`, and
@@ -893,6 +899,34 @@ class AgentService : public KeyedService,
   void UpdateEnterprisePolicyOriginsForTesting(
       base::flat_set<url::Origin>* target_set,
       base::flat_set<url::Origin> origins);
+#if !BUILDFLAG(IS_ANDROID)
+  // Returns whether `(extension_id, conversation_id)` currently has an active
+  // task.
+  bool HasActiveTask(const extensions::ExtensionId& extension_id,
+                     std::string_view conversation_id) const;
+  // Returns whether `(extension_id, conversation_id)` holds active, unpaused,
+  // exclusive write permission on `tab` (no other active task holds read or
+  // write access on `tab`).
+  bool HasExclusiveActiveWriteAccess(
+      const extensions::ExtensionId& extension_id,
+      std::string_view conversation_id,
+      tabs::TabHandle tab) const;
+  // Unsubscribes `tab` from `active_task_tab_subscriptions_` right before
+  // `AgentHeadlessTabManager::AdoptFromTab()` detaches it so `OnActiveTaskTab-
+  // WillDetach()` does not emit a spurious `kTabClosed` event.
+  void OnWillAdoptTabAsHeadless(tabs::TabHandle tab);
+  // Updates task permissions after `tab` is adopted from a normal tab strip
+  // into headless ownership under `(extension_id, conversation_id)`.
+  void OnHeadlessTabAdoptedFromTab(const extensions::ExtensionId& extension_id,
+                                   std::string_view conversation_id,
+                                   tabs::TabHandle tab);
+  // Updates task permissions after a headless tab is promoted into a normal
+  // tab (`tab`) under `(extension_id, conversation_id)`, retaining write
+  // permission in the active task.
+  void OnHeadlessTabPromotedToTab(const extensions::ExtensionId& extension_id,
+                                  std::string_view conversation_id,
+                                  tabs::TabHandle tab);
+#endif  // !BUILDFLAG(IS_ANDROID)
   void NotifyTaskPermissionsChanged(const extensions::ExtensionId& extension_id,
                                     std::string_view conversation_id,
                                     TaskPermissionsChangeReason reason);
@@ -1046,6 +1080,8 @@ class AgentService : public KeyedService,
   base::WeakPtr<views::Widget> active_permission_banner_widget_;
   // Manages agent-owned `WebContents` panes across side panels and tab strips.
   std::unique_ptr<AgentPaneManager> pane_manager_;
+  // Manages task-scoped, always-muted background headless tabs.
+  std::unique_ptr<AgentHeadlessTabManager> headless_tab_manager_;
 #endif  // !BUILDFLAG(IS_ANDROID)
   base::ObserverList<Observer> observers_;
   // Agents that set their conversations at least once since they were added.

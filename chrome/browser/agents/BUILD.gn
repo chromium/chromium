@@ -102,6 +102,7 @@ source_set("impl") {
 
   if (!is_android) {
     deps += [
+      ":headless_tab_manager",
       ":pane_manager",
       "//chrome/browser/ui/views/agents:task_permission_dialog",
       "//components/constrained_window",
