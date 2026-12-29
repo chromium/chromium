@@ -16,13 +16,14 @@
 #include "ui/display/manager/test/fake_display_snapshot.h"
 #include "ui/display/manager/test/test_display_layout_manager.h"
 #include "ui/display/manager/test/test_native_display_delegate.h"
+#include "ui/gfx/geometry/size.h"
 
 namespace display::test {
 
 namespace {
 
 constexpr std::array<int64_t, 4> kDisplayIds = {123, 234, 345, 456};
-const DisplayMode kDisplayMode({1366, 768}, false, 60.0f);
+constexpr gfx::Size kDisplaySize(1366, 768);
 
 }  // namespace
 
@@ -72,7 +73,7 @@ class ContentProtectionManagerTest : public testing::Test {
       displays_[i] = FakeDisplaySnapshot::Builder()
                          .SetId(kDisplayIds[i])
                          .SetType(conn_types[i])
-                         .SetCurrentMode(kDisplayMode.Clone())
+                         .SetCurrentMode(kDisplaySize)
                          .Build();
     }
 

@@ -15,12 +15,13 @@
 #include "ui/display/manager/test/fake_display_snapshot.h"
 #include "ui/display/manager/test/test_native_display_delegate.h"
 #include "ui/display/types/display_constants.h"
+#include "ui/gfx/geometry/size.h"
 
 namespace display::test {
 
 namespace {
 constexpr int64_t kDisplayId = 123;
-const DisplayMode kDisplayMode({1366, 768}, false, 60.0f);
+constexpr gfx::Size kDisplaySize(1366, 768);
 constexpr char kFakeKey285[] =
     "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuv"
     "wxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqr"
@@ -70,7 +71,7 @@ class ContentProtectionKeyManagerTest : public testing::Test {
                    .SetId(kDisplayId)
                    .SetType(DISPLAY_CONNECTION_TYPE_DISPLAYPORT)
                    .SetHasContentProtectionKey(true)
-                   .SetCurrentMode(kDisplayMode.Clone())
+                   .SetCurrentMode(kDisplaySize)
                    .Build();
   }
 };
@@ -116,7 +117,7 @@ TEST_F(ContentProtectionKeyManagerTest,
                            .SetId(kDisplayId + 1)
                            .SetType(DISPLAY_CONNECTION_TYPE_DISPLAYPORT)
                            .SetHasContentProtectionKey(true)
-                           .SetCurrentMode(kDisplayMode.Clone())
+                           .SetCurrentMode(kDisplaySize)
                            .Build();
 
   auto on_key_set = base::BindOnce([](bool result) { EXPECT_TRUE(result); });
@@ -136,7 +137,7 @@ TEST_F(ContentProtectionKeyManagerTest, TestIfKeyNotSetWhenDisplayIsEdp) {
                  .SetId(kDisplayId)
                  .SetType(DISPLAY_CONNECTION_TYPE_INTERNAL)
                  .SetHasContentProtectionKey(true)
-                 .SetCurrentMode(kDisplayMode.Clone())
+                 .SetCurrentMode(kDisplaySize)
                  .Build();
 
   auto on_key_set = base::BindOnce([](bool result) { EXPECT_FALSE(result); });
@@ -150,7 +151,7 @@ TEST_F(ContentProtectionKeyManagerTest,
                  .SetId(kDisplayId)
                  .SetType(DISPLAY_CONNECTION_TYPE_DISPLAYPORT)
                  .SetHasContentProtectionKey(false)
-                 .SetCurrentMode(kDisplayMode.Clone())
+                 .SetCurrentMode(kDisplaySize)
                  .Build();
 
   auto on_key_set = base::BindOnce([](bool result) { EXPECT_FALSE(result); });
@@ -170,7 +171,7 @@ TEST_F(ContentProtectionKeyManagerTest, TestThatKeyIsSetForMultipleDisplays) {
                            .SetId(kDisplayId + 1)
                            .SetType(DISPLAY_CONNECTION_TYPE_DISPLAYPORT)
                            .SetHasContentProtectionKey(true)
-                           .SetCurrentMode(kDisplayMode.Clone())
+                           .SetCurrentMode(kDisplaySize)
                            .Build();
   on_key_set = base::BindOnce([](bool result) { EXPECT_TRUE(result); });
   key_manager_.SetKeyIfRequired(

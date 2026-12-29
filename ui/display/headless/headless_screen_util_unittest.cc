@@ -322,7 +322,7 @@ TEST_F(HeadlessPrimaryDisplayTest, SetPrimaryDisplayBasic) {
       DisplayObserver::DisplayMetric::DISPLAY_METRIC_BOUNDS |
       DisplayObserver::DisplayMetric::DISPLAY_METRIC_WORK_AREA;
 
-  static const std::vector<DisplayMetricsChange> kExpectedChanges = {
+  const std::vector<DisplayMetricsChange> kExpectedChanges = {
       {.display_id = 2, .changed_metrics = kExpectedMetrics2},
       {.display_id = 1, .changed_metrics = kExpectedMetrics1}};
 
@@ -342,7 +342,7 @@ TEST_F(HeadlessPrimaryDisplayTest, SetPrimaryDisplayNonZeroOrigin) {
       DisplayObserver::DisplayMetric::DISPLAY_METRIC_BOUNDS |
       DisplayObserver::DisplayMetric::DISPLAY_METRIC_WORK_AREA;
 
-  static const std::vector<DisplayMetricsChange> kExpectedChanges = {
+  const std::vector<DisplayMetricsChange> kExpectedChanges = {
       {.display_id = 1, .changed_metrics = kExpectedMetrics}};
 
   EXPECT_EQ(display_metrics_changes_, kExpectedChanges);
@@ -370,7 +370,7 @@ TEST_F(HeadlessPrimaryDisplayTest, SetPrimaryDisplayNonZeroOrigin2) {
       DisplayObserver::DisplayMetric::DISPLAY_METRIC_BOUNDS |
       DisplayObserver::DisplayMetric::DISPLAY_METRIC_WORK_AREA;
 
-  static const std::vector<DisplayMetricsChange> kExpectedChanges = {
+  const std::vector<DisplayMetricsChange> kExpectedChanges = {
       {.display_id = 2, .changed_metrics = kExpectedMetrics2},
       {.display_id = 1, .changed_metrics = kExpectedMetrics1}};
 
