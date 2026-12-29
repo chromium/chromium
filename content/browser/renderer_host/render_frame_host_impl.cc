@@ -14641,12 +14641,15 @@ void RenderFrameHostImpl::UpdateAXTreeData() {
   detail.updates[0].has_tree_data = true;
   detail.updates[0].tree_data = GetAXTreeData();
 
+  // Dispatch to `delegate_` before `SendAccessibilityEventsToManager()`
+  // (matching `HandleAXEvents()`), because `SendAccessibilityEventsToManager()`
+  // may move out of `detail.updates`.
   base::WeakPtr<RenderFrameHostImpl> weak_this = GetWeakPtr();
-  SendAccessibilityEventsToManager(detail);
+  delegate_->ProcessAccessibilityUpdatesAndEvents(detail);
   if (!weak_this) {
     return;
   }
-  delegate_->ProcessAccessibilityUpdatesAndEvents(detail);
+  SendAccessibilityEventsToManager(detail);
 }
 
 void RenderFrameHostImpl::ClearEmbedderAXTreeData() {
