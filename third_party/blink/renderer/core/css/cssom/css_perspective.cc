@@ -6,7 +6,6 @@
 
 #include <algorithm>
 
-#include "third_party/abseil-cpp/absl/base/macros.h"
 #include "third_party/blink/renderer/core/css/css_identifier_value.h"
 #include "third_party/blink/renderer/core/css/css_math_expression_node.h"
 #include "third_party/blink/renderer/core/css/css_math_function_value.h"
@@ -38,7 +37,7 @@ V8CSSPerspectiveValue* HandleInputPerspective(V8CSSPerspectiveValue* value) {
           MakeGarbageCollected<CSSKeywordValue>(value->GetAsString());
       // Replace the parameter |value| with a new object.
       value = MakeGarbageCollected<V8CSSPerspectiveValue>(keyword);
-      ABSL_FALLTHROUGH_INTENDED;
+      [[fallthrough]];
     }
     case V8CSSPerspectiveValue::ContentType::kCSSKeywordValue: {
       if (value->GetAsCSSKeywordValue()->KeywordValueID() !=

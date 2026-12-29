@@ -1209,7 +1209,6 @@ String TextCodecCjk::Decode(base::span<const uint8_t> data,
         break;
       // GBK and GB18030 use the same decoder.
       case Encoding::kGbk:
-        ABSL_FALLTHROUGH_INTENDED;
       case Encoding::kGb18030:
         decoder_ = std::make_unique<Gb18030Decoder>();
         break;

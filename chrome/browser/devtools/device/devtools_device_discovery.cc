@@ -431,7 +431,7 @@ void DevToolsDeviceDiscovery::DiscoveryRequest::ReceivedDevices(
       case AndroidDeviceManager::DeviceInfo::kLocked:
         // We don't expect this state to be reported by AdbDeviceProvider.
         CHECK(false, base::NotFatalUntil::M161);
-        ABSL_FALLTHROUGH_INTENDED;
+        [[fallthrough]];
       case AndroidDeviceManager::DeviceInfo::kUnauthorized:
       case AndroidDeviceManager::DeviceInfo::kOffline:
         DiscoveryRequest::ReceivedDeviceInfo(

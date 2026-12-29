@@ -871,7 +871,6 @@ TEST_F(PINAuthenticatorImplTest, PRFOnCreate) {
       EXPECT_TRUE(result.response->echo_prf);
       switch (extension_support) {
         case kHmacSecretMc:
-          ABSL_FALLTHROUGH_INTENDED;
         case kPRF:
           // In case that authenticator supports PRF extension, or
           // authenticator supports hmac-secret-mc extension and
