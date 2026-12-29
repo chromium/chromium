@@ -34,9 +34,10 @@
       <html><body><h1>Target page</h1></body></html>
   `);
 
-  const targetRequestedPromise = bp.Fetch.onceRequestPaused(
-      event => event.params.request.url.startsWith(
-          'https://example.com/target.html'));
+  const targetRequestedPromise = bp.Fetch.onceRequestPaused(event => {
+    return event.params.request.url.startsWith(
+        'https://example.com/target.html');
+  });
 
   await session.navigate('https://example.com/index.html');
 

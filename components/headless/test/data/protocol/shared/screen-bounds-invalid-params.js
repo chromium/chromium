@@ -18,10 +18,12 @@
   const cases = [
     [
       'updateScreen oversized insets',
-      () => dp.Emulation.updateScreen({
-        screenId,
-        workAreaInsets: {top: 1000, bottom: 1000, left: 1000, right: 1000},
-      }),
+      () => {
+        return dp.Emulation.updateScreen({
+          screenId,
+          workAreaInsets: {top: 1000, bottom: 1000, left: 1000, right: 1000},
+        });
+      },
     ],
     [
       'updateScreen out-of-range width',
@@ -29,10 +31,12 @@
     ],
     [
       'updateScreen out-of-range left',
-      () => dp.Emulation.updateScreen({
-        screenId: secondaryScreenId,
-        left: -10000001,
-      }),
+      () => {
+        return dp.Emulation.updateScreen({
+          screenId: secondaryScreenId,
+          left: -10000001,
+        });
+      },
     ],
     [
       'updateScreen out-of-range devicePixelRatio',
@@ -44,34 +48,40 @@
     ],
     [
       'addScreen empty work area',
-      () => dp.Emulation.addScreen({
-        left: 1600,
-        top: 0,
-        width: 800,
-        height: 600,
-        workAreaInsets: {top: 300, bottom: 300},
-      }),
+      () => {
+        return dp.Emulation.addScreen({
+          left: 1600,
+          top: 0,
+          width: 800,
+          height: 600,
+          workAreaInsets: {top: 300, bottom: 300},
+        });
+      },
     ],
     [
       'addScreen scaled empty work area',
-      () => dp.Emulation.addScreen({
-        left: 1600,
-        top: 0,
-        width: 100,
-        height: 100,
-        devicePixelRatio: 2,
-        workAreaInsets: {left: 50, right: 50},
-      }),
+      () => {
+        return dp.Emulation.addScreen({
+          left: 1600,
+          top: 0,
+          width: 100,
+          height: 100,
+          devicePixelRatio: 2,
+          workAreaInsets: {left: 50, right: 50},
+        });
+      },
     ],
     [
       'addScreen huge devicePixelRatio',
-      () => dp.Emulation.addScreen({
-        left: 1600,
-        top: 0,
-        width: 100,
-        height: 100,
-        devicePixelRatio: 1e30,
-      }),
+      () => {
+        return dp.Emulation.addScreen({
+          left: 1600,
+          top: 0,
+          width: 100,
+          height: 100,
+          devicePixelRatio: 1e30,
+        });
+      },
     ],
     [
       'addScreen zero width',
@@ -79,31 +89,37 @@
     ],
     [
       'addScreen max width',
-      () => dp.Emulation.addScreen({
-        left: 1600,
-        top: 0,
-        width: 2147483647,
-        height: 600,
-      }),
+      () => {
+        return dp.Emulation.addScreen({
+          left: 1600,
+          top: 0,
+          width: 2147483647,
+          height: 600,
+        });
+      },
     ],
     [
       'addScreen above limit width',
-      () => dp.Emulation.addScreen({
-        left: 1600,
-        top: 0,
-        width: 16385,
-        height: 600,
-      }),
+      () => {
+        return dp.Emulation.addScreen({
+          left: 1600,
+          top: 0,
+          width: 16385,
+          height: 600,
+        });
+      },
     ],
     [
       'addScreen negative inset',
-      () => dp.Emulation.addScreen({
-        left: 1600,
-        top: 0,
-        width: 800,
-        height: 600,
-        workAreaInsets: {top: -10},
-      }),
+      () => {
+        return dp.Emulation.addScreen({
+          left: 1600,
+          top: 0,
+          width: 800,
+          height: 600,
+          workAreaInsets: {top: -10},
+        });
+      },
     ],
   ];
 

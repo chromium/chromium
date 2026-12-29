@@ -44,8 +44,10 @@
     ],
     [
       'setWindowBounds above area limit',
-      () => dp.Browser.setWindowBounds(
-          {windowId, bounds: {width: 32768, height: 32768}}),
+      () => {
+        return dp.Browser.setWindowBounds(
+            {windowId, bounds: {width: 32768, height: 32768}});
+      },
     ],
     [
       'setWindowBounds negative height',
@@ -61,8 +63,10 @@
     ],
     [
       'setWindowBounds valid',
-      () => dp.Browser.setWindowBounds(
-          {windowId, bounds: {width: 800, height: 600}}),
+      () => {
+        return dp.Browser.setWindowBounds(
+            {windowId, bounds: {width: 800, height: 600}});
+      },
     ],
   ];
 

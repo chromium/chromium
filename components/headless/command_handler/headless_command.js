@@ -106,28 +106,37 @@ class CDPSession {
 
   _getProtocol() {
     return new Proxy({}, {
-      get: (target, domainName, receiver) => new Proxy({}, {
-        get: (target, methodName, receiver) => {
-          const eventPattern = /^(on(ce)?|off)([A-Z][A-Za-z0-9]*)/;
-          const match = eventPattern.exec(methodName);
-          if (!match) {
-            return args => this.sendCommand(
-                       `${domainName}.${methodName}`, args || {});
-          }
-          let eventName = match[3];
-          eventName = eventName.charAt(0).toLowerCase() + eventName.slice(1);
-          if (match[1] === 'once') {
-            return eventMatcher => this._waitForEvent(
-                       `${domainName}.${eventName}`, eventMatcher);
-          }
-          if (match[1] === 'off') {
-            return listener => this._removeEventHandler(
-                       `${domainName}.${eventName}`, listener);
-          }
-          return listener => this._addEventHandler(
-                     `${domainName}.${eventName}`, listener);
-        },
-      }),
+      get: (target, domainName, receiver) => {
+        return new Proxy({}, {
+          get: (target, methodName, receiver) => {
+            const eventPattern = /^(on(ce)?|off)([A-Z][A-Za-z0-9]*)/;
+            const match = eventPattern.exec(methodName);
+            if (!match) {
+              return args => {
+                return this.sendCommand(
+                    `${domainName}.${methodName}`, args || {});
+              };
+            }
+            let eventName = match[3];
+            eventName = eventName.charAt(0).toLowerCase() + eventName.slice(1);
+            if (match[1] === 'once') {
+              return eventMatcher => {
+                return this._waitForEvent(
+                    `${domainName}.${eventName}`, eventMatcher);
+              };
+            }
+            if (match[1] === 'off') {
+              return listener => {
+                this._removeEventHandler(
+                    `${domainName}.${eventName}`, listener);
+              };
+            }
+            return listener => {
+              this._addEventHandler(`${domainName}.${eventName}`, listener);
+            };
+          },
+        });
+      },
     });
   }
 
