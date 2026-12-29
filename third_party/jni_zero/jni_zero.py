@@ -114,7 +114,9 @@ def _add_io_args(parser, *, is_final=False, is_javap=False):
 
 def _add_codegen_args(parser, *, is_final=False, is_javap=False):
   group = parser.add_argument_group(title='Codegen Options')
-  mode_group = parser.add_mutually_exclusive_group()
+  # argparse raises ValueError when formatting help for an empty group, and
+  # from-jar adds no mode flags.
+  mode_group = None if is_javap else parser.add_mutually_exclusive_group()
   group.add_argument(
       '--module-name',
       default='',

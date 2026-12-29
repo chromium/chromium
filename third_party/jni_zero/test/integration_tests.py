@@ -1059,6 +1059,18 @@ class MyFile {
       self.assertEqual(header.count('static void Java_Overloads_distinct('), 2)
       self.assertNotIn('Java_Overloads_distinct__', header)
 
+  def testSubcommandHelp(self):
+    jni_zero_py = os.path.join(_SCRIPT_DIR, os.pardir, 'jni_zero.py')
+    for subcommand in ('from-source', 'from-jar', 'generate-final',
+                       'gen-register-natives'):
+      with self.subTest(subcommand=subcommand):
+        result = subprocess.run(
+            [sys.executable, jni_zero_py, subcommand, '--help'],
+            capture_output=True,
+            text=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn('usage:', result.stdout)
+
 
 def _IterTests(suite):
   for item in suite:
