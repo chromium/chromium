@@ -7,9 +7,11 @@
 #include <algorithm>
 #include <iterator>
 #include <limits>
+#include <memory>
 #include <optional>
 #include <string_view>
 #include <unordered_map>
+#include <utility>
 
 #include "base/command_line.h"
 #include "base/containers/flat_set.h"
@@ -22,6 +24,7 @@
 #include "base/i18n/break_iterator.h"
 #include "base/i18n/char_iterator.h"
 #include "base/i18n/icubridge/default_icu_locale.h"
+#include "base/i18n/language_tag.h"
 #include "base/i18n/rtl.h"
 #include "base/logging.h"
 #include "base/memory/ptr_util.h"
@@ -1414,9 +1417,13 @@ void TextRunHarfBuzz::UpdateFontParamsAndShape(
   }
 }
 
-TextRunList::TextRunList() : width_(0.0f) {}
+TextRunList::TextRunList() = default;
 
-TextRunList::~TextRunList() {}
+TextRunList::~TextRunList() = default;
+
+void TextRunList::Add(std::unique_ptr<TextRunHarfBuzz> run) {
+  runs_.push_back(std::move(run));
+}
 
 void TextRunList::Reset() {
   runs_.clear();
@@ -1454,6 +1461,14 @@ size_t TextRunList::GetRunIndexAt(size_t position) const {
       return i;
   }
   return runs_.size();
+}
+
+size_t TextRunList::MissingGlyphCount() const {
+  size_t count = 0;
+  for (const auto& run : runs_) {
+    count += run->shape.missing_glyph_count;
+  }
+  return count;
 }
 
 namespace {
@@ -1685,9 +1700,7 @@ struct CommonizedRunsMap {
 
 }  // namespace internal
 
-RenderText::RenderText()
-    : layout_run_list_(std::make_unique<internal::TextRunList>()),
-      locale_(internal::GetApplicationLocale()) {
+RenderText::RenderText() {
   // Bitmap/COLRv1 color emoji fonts on Linux (Noto Color Emoji via Skia's
   // fontations backend) and Windows (Segoe UI Emoji via DirectWrite) assert
   // that a PNG decoder is registered with Skia while building scaler
@@ -2208,6 +2221,7 @@ bool RenderText::BuildResolvedTypefaceBreakList(
     internal::TextRunList* run_list) {
   bool modified_breaklist = false;
   const Font& primary_font = font_list().GetPrimaryFont();
+  std::optional<base::i18n::LanguageTag> locale;
   for (auto& run : run_list->runs()) {
     if (run->CountMissingGlyphs() > 0) {
       for (size_t offset = 0; offset < run->shape.glyphs.size(); ++offset) {
@@ -2232,9 +2246,12 @@ bool RenderText::BuildResolvedTypefaceBreakList(
           const std::u16string_view grapheme_text(
               &GetLayoutText()[display_range.start()], display_range.length());
 
+          if (!locale) {
+            locale = internal::GetApplicationLocale();
+          }
           Font fallback_font(primary_font);
           const bool fallback_found = GetFallbackFont(
-              primary_font, locale_, grapheme_text, &fallback_font);
+              primary_font, *locale, grapheme_text, &fallback_font);
 
           // Only add to the breaklist if we found a fallback. This means that
           // adjacent tofu will not be in isolated runs.
@@ -2568,10 +2585,13 @@ bool RenderText::ShapeRuns(std::u16string_view text,
   // Like Blink, this only runs after the primary fonts, so a primary font
   // glyph still wins. Runs that the text-emoji font can't fully shape fall
   // through to the regular fallback pipeline below. If this resolves every
-  // remaining run, the worklist below is a no-op and the shaping is recorded
-  // as ShapeRunFallback::FALLBACK.
+  // remaining run, return early and record ShapeRunFallback::FALLBACK.
   try_emoji_prepass(GetPlatformTextEmojiFontName(),
                     /*require_color_emoji=*/false, RunHasBareTextDefaultEmoji);
+  if (runs.empty()) {
+    RecordShapeRunsFallback(internal::ShapeRunFallback::FALLBACK);
+    return true;
+  }
 
   const Font& primary_font = font_list().GetPrimaryFont();
 
@@ -2582,6 +2602,7 @@ bool RenderText::ShapeRuns(std::u16string_view text,
   // fallback font returned by GetFallbackFont(...) depends on the text of the
   // run and the results may differ between runs.
   std::vector<internal::TextRunHarfBuzz*> remaining_unshaped_runs;
+  const base::i18n::LanguageTag locale = internal::GetApplicationLocale();
   while (!runs.empty()) {
     Font fallback_font(primary_font);
     bool fallback_found;
@@ -2593,7 +2614,7 @@ bool RenderText::ShapeRuns(std::u16string_view text,
       const std::u16string_view run_text =
           text.substr(current_run->range.start(), current_run->range.length());
       fallback_found =
-          GetFallbackFont(primary_font, locale_, run_text, &fallback_font);
+          GetFallbackFont(primary_font, locale, run_text, &fallback_font);
     }
 
     if (fallback_found) {
@@ -2808,11 +2829,11 @@ void RenderText::EnsureLayoutRunList() {
 
   if (update_layout_run_list_ || device_scale_factor_ != device_scale_factor) {
     device_scale_factor_ = device_scale_factor;
-    layout_run_list_->Reset();
+    layout_run_list_.Reset();
 
     const std::u16string_view text = GetLayoutText();
     if (!text.empty()) {
-      ItemizeAndShapeText(text, layout_run_list_.get());
+      ItemizeAndShapeText(text, &layout_run_list_);
     }
 
     display_run_list_.reset();
@@ -2821,7 +2842,7 @@ void RenderText::EnsureLayoutRunList() {
   }
   if (update_display_text_) {
     shaped_text_.reset();
-    UpdateDisplayText(multiline() ? 0 : layout_run_list_->width());
+    UpdateDisplayText(multiline() ? 0 : layout_run_list_.width());
     update_display_text_ = false;
     update_display_run_list_ = text_elided_;
   }
@@ -2832,7 +2853,7 @@ void RenderText::EnsureLayoutRunList() {
 internal::TextRunList* RenderText::GetRunList() {
   DCHECK(!update_layout_run_list_);
   DCHECK(!update_display_run_list_);
-  return text_elided_ ? display_run_list_.get() : layout_run_list_.get();
+  return text_elided_ ? display_run_list_.get() : &layout_run_list_;
 }
 
 bool RenderText::IsValidDisplayRange(Range display_range) {

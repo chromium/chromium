@@ -9,9 +9,7 @@
 #include <stdint.h>
 
 #include <limits>
-#include <memory>
 #include <string_view>
-#include <utility>
 #include <vector>
 
 #include "base/check_op.h"
@@ -157,74 +155,6 @@ struct COMPONENT_EXPORT(GFX) TextRunHarfBuzz {
   FontParams font_params;
   ShapeOutput shape;
   float preceding_run_widths = 0.0;
-};
-
-// Manages the list of TextRunHarfBuzz and its logical <-> visual index mapping.
-class TextRunList {
- public:
-  TextRunList();
-
-  TextRunList(const TextRunList&) = delete;
-  TextRunList& operator=(const TextRunList&) = delete;
-
-  ~TextRunList();
-
-  size_t size() const { return runs_.size(); }
-
-  // Converts the index between logical and visual index.
-  size_t visual_to_logical(size_t index) const {
-    return visual_to_logical_[index];
-  }
-  size_t logical_to_visual(size_t index) const {
-    return logical_to_visual_[index];
-  }
-
-  const std::vector<std::unique_ptr<TextRunHarfBuzz>>& runs() const {
-    return runs_;
-  }
-
-  // Adds the new |run| to the run list.
-  void Add(std::unique_ptr<TextRunHarfBuzz> run) {
-    runs_.push_back(std::move(run));
-  }
-
-  // Reset the run list.
-  void Reset();
-
-  // Initialize the index mapping.
-  void InitIndexMap();
-
-  // Precomputes the offsets for all runs.
-  void ComputePrecedingRunWidths();
-
-  // Get the total width of runs, as if they were shown on one line.
-  // Do not use this when multiline is enabled.
-  float width() const { return width_; }
-
-  // Get the run index applicable to |position| (at or preceeding |position|).
-  size_t GetRunIndexAt(size_t position) const;
-
-  // Returns true if any of the runs in the list have a missing glyph.
-  bool HasMissingGlyphs() const { return MissingGlyphCount() > 0; }
-
-  // Returns the count of all missing glyphs across all runs.
-  size_t MissingGlyphCount() const {
-    size_t count = 0;
-    for (auto& run : runs_) {
-      count += run->shape.missing_glyph_count;
-    }
-    return count;
-  }
-
- private:
-  // Text runs in logical order.
-  std::vector<std::unique_ptr<TextRunHarfBuzz>> runs_;
-
-  // Maps visual run indices to logical run indices and vice versa.
-  std::vector<int32_t> visual_to_logical_;
-  std::vector<int32_t> logical_to_visual_;
-
-  float width_;
 };
 
 // Returns whether `text` is a single newline sequence (`\n`, `\r`, or `\r\n`).

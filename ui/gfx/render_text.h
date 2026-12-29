@@ -21,7 +21,6 @@
 
 #include "base/check.h"
 #include "base/containers/span.h"
-#include "base/i18n/language_tag.h"
 #include "base/i18n/rtl.h"
 #include "base/memory/raw_ptr.h"
 #include "build/build_config.h"
@@ -67,7 +66,6 @@ struct CommonizedRunsMap;
 enum class ShapeRunFallback;
 struct TextRunFontParams;
 struct TextRunHarfBuzz;
-class TextRunList;
 
 // Internal helper class used by RenderText to draw text through Skia.
 class COMPONENT_EXPORT(GFX) SkiaTextRenderer {
@@ -222,6 +220,65 @@ class ShapedText {
 
  private:
   std::vector<Line> lines_;
+};
+
+// Manages the list of `TextRunHarfBuzz` and its logical <-> visual index
+// mapping.
+class COMPONENT_EXPORT(GFX) TextRunList {
+ public:
+  TextRunList();
+  TextRunList(const TextRunList&) = delete;
+  TextRunList& operator=(const TextRunList&) = delete;
+  ~TextRunList();
+
+  size_t size() const { return runs_.size(); }
+
+  // Converts the index between logical and visual index.
+  size_t visual_to_logical(size_t index) const {
+    return static_cast<size_t>(visual_to_logical_[index]);
+  }
+  size_t logical_to_visual(size_t index) const {
+    return static_cast<size_t>(logical_to_visual_[index]);
+  }
+
+  const std::vector<std::unique_ptr<TextRunHarfBuzz>>& runs() const {
+    return runs_;
+  }
+
+  // Adds the new `run` to the run list.
+  void Add(std::unique_ptr<TextRunHarfBuzz> run);
+
+  // Reset the run list.
+  void Reset();
+
+  // Initialize the index mapping.
+  void InitIndexMap();
+
+  // Precomputes the offsets for all runs.
+  void ComputePrecedingRunWidths();
+
+  // Get the total width of runs, as if they were shown on one line.
+  // Do not use this when multiline is enabled.
+  float width() const { return width_; }
+
+  // Get the run index applicable to `position` (at or preceding `position`).
+  size_t GetRunIndexAt(size_t position) const;
+
+  // Returns true if any of the runs in the list have a missing glyph.
+  bool HasMissingGlyphs() const { return MissingGlyphCount() > 0; }
+
+  // Returns the count of all missing glyphs across all runs.
+  size_t MissingGlyphCount() const;
+
+ private:
+  // Text runs in logical order.
+  std::vector<std::unique_ptr<TextRunHarfBuzz>> runs_;
+
+  // Maps visual run indices to logical run indices and vice versa.
+  std::vector<int32_t> visual_to_logical_;
+  std::vector<int32_t> logical_to_visual_;
+
+  float width_ = 0.0f;
 };
 
 // Applies the given FontRenderParams to the SkFont.
@@ -1184,9 +1241,9 @@ class COMPONENT_EXPORT(GFX) RenderText final {
   // Tell whether or not the |layout_text_| needs an update or is up to date.
   mutable bool layout_text_up_to_date_ = false;
 
-  // Text run list for |layout_text_| and |display_text_|.
-  // |display_run_list_| is created only when the text is elided.
-  std::unique_ptr<internal::TextRunList> layout_run_list_;
+  // Text run list for `layout_text_` and `display_text_`.
+  // `display_run_list_` is created only when the text is elided.
+  internal::TextRunList layout_run_list_;
   std::unique_ptr<internal::TextRunList> display_run_list_;
 
   bool update_layout_run_list_ : 1 = false;
@@ -1198,9 +1255,6 @@ class COMPONENT_EXPORT(GFX) RenderText final {
 
   // The total size of the layouted text.
   SizeF total_size_;
-
-  // The process application locale used to configure text rendering.
-  base::i18n::LanguageTag locale_;
 
   // The fallback result of the most recent call to ShapeRuns.
   std::optional<internal::ShapeRunFallback> last_shape_run_metric_;
