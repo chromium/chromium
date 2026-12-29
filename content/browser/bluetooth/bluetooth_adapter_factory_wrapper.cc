@@ -7,9 +7,11 @@
 #include <stddef.h>
 
 #include <utility>
+#include <vector>
 
 #include "base/functional/bind.h"
 #include "base/location.h"
+#include "base/memory/weak_ptr.h"
 #include "base/no_destructor.h"
 #include "base/task/single_thread_task_runner.h"
 #include "content/browser/bluetooth/web_bluetooth_service_impl.h"
@@ -209,10 +211,37 @@ void BluetoothAdapterFactoryWrapper::SetAdapterInternal(
   }
 
   // Update active adapter as it might have changed.
+  scoped_refptr<BluetoothAdapter> previous_adapter = std::move(active_adapter);
   active_adapter = GetActiveAdapter();
   if (active_adapter) {
     for (WebBluetoothServiceImpl* service : adapter_observers_) {
       active_adapter->AddObserver(service);
+    }
+  }
+
+  // Services that used the previous adapter hold devices, connections, and
+  // pending requests of it, which the new adapter (if any) knows nothing about.
+  if (previous_adapter && previous_adapter != active_adapter) {
+    // Only close active GATT connections when the override adapter is removed
+    // (e.g. `BluetoothEmulation.disable()`), not when one override adapter is
+    // replaced by another (legacy `wpt_internal/bluetooth` tests swap to
+    // `EmptyAdapter` to simulate a connected device going out of range).
+    const bool close_connections = is_override_adapter && !override_adapter_;
+    // Snapshot WeakPtrs before notifying because OnAdapterChanged() can
+    // synchronously tear down UI controllers or run callbacks that destroy or
+    // add WebBluetoothServiceImpl observers, mutating `adapter_observers_`.
+    std::vector<base::WeakPtr<WebBluetoothServiceImpl>> services;
+    services.reserve(adapter_observers_.size());
+    for (WebBluetoothServiceImpl* service : adapter_observers_) {
+      services.push_back(service->GetWeakPtr());
+    }
+    for (const base::WeakPtr<WebBluetoothServiceImpl>& service : services) {
+      if (GetActiveAdapter() != active_adapter) {
+        break;
+      }
+      if (service && HasAdapter(service.get())) {
+        service->OnAdapterChanged(close_connections);
+      }
     }
   }
 }

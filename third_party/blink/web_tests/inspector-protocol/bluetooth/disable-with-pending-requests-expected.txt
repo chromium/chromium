@@ -1,0 +1,5 @@
+Tests that BluetoothEmulation.disable completes pending GATT requests
+GATT connect result: true
+Get primary services result: NetworkError: GATT Server is disconnected. Cannot retrieve services. (Re)connect first with `device.gatt.connect`.
+GATT connected after disable: false
+

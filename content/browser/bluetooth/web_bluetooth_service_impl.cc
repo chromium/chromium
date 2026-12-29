@@ -752,75 +752,13 @@ void WebBluetoothServiceImpl::RenderFrameHostStateChanged(
     return;
   }
 
-  connected_devices_->CloseConnectionsToDevicesNotInList({});
-  pending_connection_device_ids_.clear();
-
-  auto pending_primary_services =
-      std::exchange(pending_primary_services_requests_, {});
-  for (auto& [device_address, requests] : pending_primary_services) {
-    for (auto& request : requests) {
-      // RemoteServerGetPrimaryServicesImpl() checks !IsActive() and returns
-      // DOCUMENT_NOT_ACTIVE before dereferencing `device`.
-      std::move(request).Run(/*device=*/nullptr);
-    }
-  }
-
-  std::vector<RemoteCharacteristicStartNotificationsCallback> callbacks_to_fail;
-  for (auto& [characteristic_id, session_data] :
-       characteristic_id_to_notify_session_) {
-    if (session_data->start_notifications_callback) {
-      callbacks_to_fail.push_back(
-          std::move(session_data->start_notifications_callback));
-    }
-  }
-  characteristic_id_to_notify_session_.clear();
-
-  for (auto& [characteristic_id, deferred_queue] :
-       characteristic_id_to_deferred_start_) {
-    while (!deferred_queue.empty()) {
-      callbacks_to_fail.push_back(std::move(deferred_queue.front()->callback));
-      deferred_queue.pop();
-    }
-  }
-  characteristic_id_to_deferred_start_.clear();
-
-  base::WeakPtr<WebBluetoothServiceImpl> weak_this =
-      weak_ptr_factory_.GetWeakPtr();
-
-  if (device_chooser_controller_) {
-    auto chooser_controller = std::move(device_chooser_controller_);
-    chooser_controller.reset();
-    if (!weak_this) {
-      return;
-    }
-  }
-
-  if (device_scanning_prompt_controller_) {
-    auto prompt_controller = std::move(device_scanning_prompt_controller_);
-    prompt_controller.reset();
-    if (!weak_this) {
-      return;
-    }
-  }
-
-  if (request_scanning_start_callback_) {
-    std::move(request_scanning_start_callback_)
-        .Run(blink::mojom::WebBluetoothResult::DOCUMENT_NOT_ACTIVE);
-  }
-
-  ClearAdvertisementClients(
+  TeardownAdapterState(
+      /*close_connections=*/true,
+      /*error_result=*/blink::mojom::WebBluetoothResult::DOCUMENT_NOT_ACTIVE,
+      /*scanning_start_result=*/
+      blink::mojom::WebBluetoothResult::DOCUMENT_NOT_ACTIVE,
+      /*pending_watch_result=*/
       blink::mojom::WebBluetoothResult::DOCUMENT_NOT_ACTIVE);
-
-#if PAIR_BLUETOOTH_ON_DEMAND()
-  if (pairing_manager_) {
-    pairing_manager_->CancelPendingPairings();
-  }
-#endif
-
-  for (auto& callback : callbacks_to_fail) {
-    std::move(callback).Run(
-        blink::mojom::WebBluetoothResult::DOCUMENT_NOT_ACTIVE);
-  }
 }
 
 void WebBluetoothServiceImpl::AdapterPoweredChanged(BluetoothAdapter* adapter,
@@ -2030,19 +1968,23 @@ void WebBluetoothServiceImpl::RequestScanningStartImpl(
       kScanClientNameRequestLeScan,
       base::BindOnce(
           &WebBluetoothServiceImpl::OnStartDiscoverySessionForScanning,
-          weak_ptr_factory_.GetWeakPtr(), std::move(client_remote),
-          std::move(options)),
+          weak_ptr_factory_.GetWeakPtr(), adapter_generation_,
+          std::move(client_remote), std::move(options)),
       base::BindOnce(
           &WebBluetoothServiceImpl::OnDiscoverySessionErrorForScanning,
-          weak_ptr_factory_.GetWeakPtr()));
+          weak_ptr_factory_.GetWeakPtr(), adapter_generation_));
 }
 
 void WebBluetoothServiceImpl::OnStartDiscoverySessionForScanning(
+    uint64_t adapter_generation,
     mojo::PendingAssociatedRemote<blink::mojom::WebBluetoothAdvertisementClient>
         client_remote,
     blink::mojom::WebBluetoothRequestLEScanOptionsPtr options,
     std::unique_ptr<BluetoothDiscoverySession> session) {
   CHECK_CURRENTLY_ON(BrowserThread::UI, base::NotFatalUntil::M160);
+  if (adapter_generation != adapter_generation_) {
+    return;
+  }
   CHECK(!ble_scan_discovery_session_, base::NotFatalUntil::M160);
 
   if (!render_frame_host().IsActive()) {
@@ -2086,8 +2028,12 @@ void WebBluetoothServiceImpl::OnStartDiscoverySessionForScanning(
   device_scanning_prompt_controller_->ShowPermissionPrompt();
 }
 
-void WebBluetoothServiceImpl::OnDiscoverySessionErrorForScanning() {
+void WebBluetoothServiceImpl::OnDiscoverySessionErrorForScanning(
+    uint64_t adapter_generation) {
   CHECK_CURRENTLY_ON(BrowserThread::UI, base::NotFatalUntil::M160);
+  if (adapter_generation != adapter_generation_) {
+    return;
+  }
 
   // Closing an open prompt may synchronously destroy `this`.
   base::WeakPtr<WebBluetoothServiceImpl> weak_this =
@@ -2242,15 +2188,19 @@ void WebBluetoothServiceImpl::WatchAdvertisementsForDeviceImpl(
       kScanClientNameWatchAdvertisements,
       base::BindOnce(&WebBluetoothServiceImpl::
                          OnStartDiscoverySessionForWatchAdvertisements,
-                     weak_ptr_factory_.GetWeakPtr()),
+                     weak_ptr_factory_.GetWeakPtr(), adapter_generation_),
       base::BindOnce(&WebBluetoothServiceImpl::
                          OnDiscoverySessionErrorForWatchAdvertisements,
-                     weak_ptr_factory_.GetWeakPtr()));
+                     weak_ptr_factory_.GetWeakPtr(), adapter_generation_));
 }
 
 void WebBluetoothServiceImpl::OnStartDiscoverySessionForWatchAdvertisements(
+    uint64_t adapter_generation,
     std::unique_ptr<BluetoothDiscoverySession> session) {
   CHECK_CURRENTLY_ON(BrowserThread::UI, base::NotFatalUntil::M160);
+  if (adapter_generation != adapter_generation_) {
+    return;
+  }
   CHECK(!watch_advertisements_discovery_session_, base::NotFatalUntil::M160);
 
   if (!render_frame_host().IsActive()) {
@@ -2290,8 +2240,12 @@ void WebBluetoothServiceImpl::OnStartDiscoverySessionForWatchAdvertisements(
   MaybeStopDiscovery();
 }
 
-void WebBluetoothServiceImpl::OnDiscoverySessionErrorForWatchAdvertisements() {
+void WebBluetoothServiceImpl::OnDiscoverySessionErrorForWatchAdvertisements(
+    uint64_t adapter_generation) {
   CHECK_CURRENTLY_ON(BrowserThread::UI, base::NotFatalUntil::M160);
+  if (adapter_generation != adapter_generation_) {
+    return;
+  }
 
   for (auto& pending_client : watch_advertisements_pending_clients_) {
     pending_client->RunCallback(
@@ -2316,13 +2270,13 @@ void WebBluetoothServiceImpl::RemoteServerGetPrimaryServicesImpl(
     return;
   }
 
+  // `device` is null if the adapter went away while discovery was pending.
   if (!device) {
     std::move(callback).Run(
         blink::mojom::WebBluetoothResult::DEVICE_NO_LONGER_IN_RANGE,
         /*services=*/std::nullopt);
     return;
   }
-
   if (!device->IsGattConnected()) {
     // The device disconnected while discovery was pending. The returned error
     // does not matter because the renderer ignores the error if the device
@@ -2424,7 +2378,9 @@ void WebBluetoothServiceImpl::OnGetDevice(
     return;
   }
 
-  const BluetoothDevice* const device = GetAdapter()->GetDevice(device_address);
+  BluetoothAdapter* adapter = GetAdapter();
+  const BluetoothDevice* const device =
+      adapter ? adapter->GetDevice(device_address) : nullptr;
   if (device == nullptr) {
     DVLOG(1) << "Device " << device_address << " no longer in adapter";
     std::move(callback).Run(
@@ -2831,7 +2787,10 @@ CacheQueryResult WebBluetoothServiceImpl::QueryCacheForDevice(
   }
 
   CacheQueryResult result;
-  result.device = GetAdapter()->GetDevice(device_address);
+  // The adapter can go away while the renderer still holds a device, e.g.
+  // when DevTools' BluetoothEmulation domain is disabled.
+  BluetoothAdapter* adapter = GetAdapter();
+  result.device = adapter ? adapter->GetDevice(device_address) : nullptr;
 
   // When a device can't be found in the BluetoothAdapter, that generally
   // indicates that it's gone out of range. We reject with a NetworkError in
@@ -3042,6 +3001,105 @@ void WebBluetoothServiceImpl::ClearAdvertisementClients(
   accept_all_advertisements_ = false;
 
   MaybeStopDiscovery();
+}
+
+void WebBluetoothServiceImpl::TeardownAdapterState(
+    bool close_connections,
+    blink::mojom::WebBluetoothResult error_result,
+    blink::mojom::WebBluetoothResult scanning_start_result,
+    blink::mojom::WebBluetoothResult pending_watch_result) {
+  if (close_connections) {
+    connected_devices_->CloseConnectionsToDevicesNotInList({});
+  }
+  pending_connection_device_ids_.clear();
+
+  auto pending_primary_services =
+      std::exchange(pending_primary_services_requests_, {});
+  for (auto& [device_address, requests] : pending_primary_services) {
+    for (auto& request : requests) {
+      // RemoteServerGetPrimaryServicesImpl() checks !IsActive() first and
+      // otherwise checks !device, returning DOCUMENT_NOT_ACTIVE or
+      // DEVICE_NO_LONGER_IN_RANGE before dereferencing `device`.
+      std::move(request).Run(/*device=*/nullptr);
+    }
+  }
+
+  std::vector<RemoteCharacteristicStartNotificationsCallback> callbacks_to_fail;
+  for (auto& [characteristic_id, session_data] :
+       characteristic_id_to_notify_session_) {
+    if (session_data->start_notifications_callback) {
+      callbacks_to_fail.push_back(
+          std::move(session_data->start_notifications_callback));
+    }
+  }
+  characteristic_id_to_notify_session_.clear();
+
+  for (auto& [characteristic_id, deferred_queue] :
+       characteristic_id_to_deferred_start_) {
+    while (!deferred_queue.empty()) {
+      callbacks_to_fail.push_back(std::move(deferred_queue.front()->callback));
+      deferred_queue.pop();
+    }
+  }
+  characteristic_id_to_deferred_start_.clear();
+
+  base::WeakPtr<WebBluetoothServiceImpl> weak_this =
+      weak_ptr_factory_.GetWeakPtr();
+
+  if (device_chooser_controller_) {
+    auto chooser_controller = std::move(device_chooser_controller_);
+    chooser_controller.reset();
+    if (!weak_this) {
+      return;
+    }
+  }
+
+  if (device_scanning_prompt_controller_) {
+    auto prompt_controller = std::move(device_scanning_prompt_controller_);
+    prompt_controller.reset();
+    if (!weak_this) {
+      return;
+    }
+  }
+
+  if (request_scanning_start_callback_) {
+    std::move(request_scanning_start_callback_).Run(scanning_start_result);
+  }
+
+  ClearAdvertisementClients(pending_watch_result);
+
+#if PAIR_BLUETOOTH_ON_DEMAND()
+  if (pairing_manager_) {
+    pairing_manager_->CancelPendingPairings();
+  }
+#endif
+
+  for (auto& callback : callbacks_to_fail) {
+    std::move(callback).Run(error_result);
+  }
+}
+
+void WebBluetoothServiceImpl::OnAdapterChanged(bool close_connections) {
+  CHECK_CURRENTLY_ON(BrowserThread::UI);
+  ++adapter_generation_;
+
+  // GATT connections, notify sessions, prompts, discovery sessions, and pending
+  // requests all refer to devices of the previous adapter, which no longer
+  // notifies `this`. Drop them and complete every pending renderer callback, so
+  // that the renderer does not wait forever and no Mojo callback is destroyed
+  // while the pipe is still connected.
+  TeardownAdapterState(
+      close_connections,
+      /*error_result=*/
+      blink::mojom::WebBluetoothResult::DEVICE_NO_LONGER_IN_RANGE,
+      /*scanning_start_result=*/
+      blink::mojom::WebBluetoothResult::NO_BLUETOOTH_ADAPTER,
+      /*pending_watch_result=*/
+      blink::mojom::WebBluetoothResult::WATCH_ADVERTISEMENTS_ABORTED);
+}
+
+base::WeakPtr<WebBluetoothServiceImpl> WebBluetoothServiceImpl::GetWeakPtr() {
+  return weak_ptr_factory_.GetWeakPtr();
 }
 
 void WebBluetoothServiceImpl::CleanupDeviceState(

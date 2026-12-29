@@ -16,6 +16,7 @@
 #include "base/containers/flat_map.h"
 #include "base/functional/callback.h"
 #include "base/gtest_prod_util.h"
+#include "base/memory/weak_ptr.h"
 #include "base/scoped_observation.h"
 #include "build/build_config.h"
 #include "content/browser/bad_message.h"
@@ -132,6 +133,15 @@ class CONTENT_EXPORT WebBluetoothServiceImpl
   // BluetoothAllowedDevicesMap::Observer:
   void OnAllowedDevicesClearedForOrigin(const url::Origin& origin) override;
   void OnAllowedDevicesCleared() override;
+
+  // Called by `BluetoothAdapterFactoryWrapper` after the adapter used by `this`
+  // was replaced or removed, e.g. when DevTools' BluetoothEmulation domain is
+  // enabled or disabled. Drops all state that refers to devices of the
+  // previous adapter and completes the pending requests that wait for it. When
+  // `close_connections` is true, active GATT connections are also closed.
+  void OnAdapterChanged(bool close_connections);
+
+  base::WeakPtr<WebBluetoothServiceImpl> GetWeakPtr();
 
 #if PAIR_BLUETOOTH_ON_DEMAND()
   void SetPairingManagerForTesting(
@@ -370,11 +380,12 @@ class CONTENT_EXPORT WebBluetoothServiceImpl
       RequestScanningStartCallback callback,
       scoped_refptr<device::BluetoothAdapter> adapter);
   void OnStartDiscoverySessionForScanning(
+      uint64_t adapter_generation,
       mojo::PendingAssociatedRemote<
           blink::mojom::WebBluetoothAdvertisementClient> client_remote,
       blink::mojom::WebBluetoothRequestLEScanOptionsPtr options,
       std::unique_ptr<device::BluetoothDiscoverySession> session);
-  void OnDiscoverySessionErrorForScanning();
+  void OnDiscoverySessionErrorForScanning(uint64_t adapter_generation);
 
   // Callbacks for watch advertisements for device.
   void WatchAdvertisementsForDeviceImpl(
@@ -384,8 +395,10 @@ class CONTENT_EXPORT WebBluetoothServiceImpl
       WatchAdvertisementsForDeviceCallback callback,
       scoped_refptr<device::BluetoothAdapter> adapter);
   void OnStartDiscoverySessionForWatchAdvertisements(
+      uint64_t adapter_generation,
       std::unique_ptr<device::BluetoothDiscoverySession> session);
-  void OnDiscoverySessionErrorForWatchAdvertisements();
+  void OnDiscoverySessionErrorForWatchAdvertisements(
+      uint64_t adapter_generation);
 
   // Remove WatchAdvertisementsClients and ScanningClients with disconnected
   // WebBluetoothAdvertisementClients from their respective containers.
@@ -514,6 +527,16 @@ class CONTENT_EXPORT WebBluetoothServiceImpl
       blink::mojom::WebBluetoothResult pending_watch_result =
           blink::mojom::WebBluetoothResult::WATCH_ADVERTISEMENTS_ABORTED);
 
+  // Drops adapter-scoped connections, prompts, discovery sessions, and pending
+  // requests, completing pending renderer callbacks with `error_result`,
+  // `scanning_start_result`, and `pending_watch_result`. When
+  // `close_connections` is true, active GATT connections are also closed.
+  void TeardownAdapterState(
+      bool close_connections,
+      blink::mojom::WebBluetoothResult error_result,
+      blink::mojom::WebBluetoothResult scanning_start_result,
+      blink::mojom::WebBluetoothResult pending_watch_result);
+
   // Cleans up active GATT connections, notify sessions, and watch
   // advertisement clients associated with `device_id`.
   void CleanupDeviceState(const blink::WebBluetoothDeviceId& device_id);
@@ -573,6 +596,10 @@ class CONTENT_EXPORT WebBluetoothServiceImpl
   // delayed callback from a superseded request does not reset a newer active
   // chooser.
   uint64_t device_chooser_request_id_ = 0;
+
+  // Monotonically increasing identifier incremented when the active adapter
+  // changes so stale discovery callbacks from a previous adapter are ignored.
+  uint64_t adapter_generation_ = 0;
 
   // Used to open a BluetoothScanningPrompt.
   std::unique_ptr<BluetoothDeviceScanningPromptController>

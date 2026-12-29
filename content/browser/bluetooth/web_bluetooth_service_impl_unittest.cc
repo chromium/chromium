@@ -3126,6 +3126,115 @@ TEST_F(WebBluetoothServiceImplTestWithBaseAdapter,
   EXPECT_EQ(BluetoothAdapterFactoryWrapper::Get().GetAdapter(service_ptr_),
             base_adapter_);
 }
+
+TEST_F(WebBluetoothServiceImplTest,
+       AdapterChangedCancelsActiveChooserAndPendingRequests) {
+  contents()->GetPrimaryMainFrame()->SimulateUserActivation();
+  SetChooserOnDestroyCallback(base::DoNothing());
+  SetScanningPromptOnDestroyCallback(base::DoNothing());
+
+  auto options = blink::mojom::WebBluetoothRequestDeviceOptions::New();
+  options->accept_all_devices = true;
+  TestFuture<WebBluetoothResult, blink::mojom::WebBluetoothDevicePtr>
+      device_future;
+  RequestDevice(std::move(options), device_future.GetCallback());
+  ASSERT_TRUE(HasDeviceChooserController());
+
+  adapter_->SetStartScanWithFilterResult(
+      device::UMABluetoothDiscoverySessionOutcome::SUCCESS);
+  FakeWebBluetoothAdvertisementClient scan_client;
+  TestFuture<WebBluetoothResult> scan_future;
+  RequestScanningStart(scan_client, CreateScanFilter("a", "b"),
+                       scan_future.GetCallback());
+  EXPECT_TRUE(scanning_prompt_shown_.Wait());
+  ASSERT_TRUE(HasScanningPromptController());
+
+#if PAIR_BLUETOOTH_ON_DEMAND()
+  auto pairing_manager =
+      std::make_unique<NiceMock<MockWebBluetoothPairingManager>>();
+  EXPECT_CALL(*pairing_manager, CancelPendingPairings()).Times(1);
+  service_ptr_->SetPairingManagerForTesting(std::move(pairing_manager));
+#endif  // PAIR_BLUETOOTH_ON_DEMAND()
+
+  EXPECT_CALL(*adapter_, StopScan).Times(1);
+  BluetoothAdapterFactoryWrapper::Get().SetBluetoothAdapterOverride(nullptr);
+
+  EXPECT_EQ(device_future.Get<0>(), WebBluetoothResult::CHOOSER_CANCELLED);
+  EXPECT_FALSE(device_future.Get<1>());
+  EXPECT_FALSE(HasDeviceChooserController());
+  EXPECT_FALSE(HasScanningPromptController());
+  EXPECT_EQ(scan_future.Get(), WebBluetoothResult::PROMPT_CANCELED);
+}
+
+TEST_F(WebBluetoothServiceImplTest,
+       AdapterChangedWithInFlightScanningDiscoveryDoesNotCrash) {
+  adapter_->SetStartScanWithFilterResult(
+      device::UMABluetoothDiscoverySessionOutcome::SUCCESS);
+  TestFuture<void> start_scan_complete;
+  adapter_->SetOnStartScanCompleteCallback(start_scan_complete.GetCallback());
+
+  FakeWebBluetoothAdvertisementClient scan_client;
+  TestFuture<WebBluetoothResult> scan_future;
+  RequestScanningStart(scan_client, CreateScanFilter("a", "b"),
+                       scan_future.GetCallback());
+  EXPECT_FALSE(scan_future.IsReady());
+
+  BluetoothAdapterFactoryWrapper::Get().SetBluetoothAdapterOverride(nullptr);
+  EXPECT_EQ(scan_future.Get(), WebBluetoothResult::NO_BLUETOOTH_ADAPTER);
+
+  // Let the posted StartDiscoverySession completion callback run after
+  // `OnAdapterChanged()` already drained `request_scanning_start_callback_`.
+  EXPECT_CALL(*adapter_, StopScan).Times(1);
+  EXPECT_TRUE(start_scan_complete.Wait());
+  EXPECT_FALSE(HasScanningDiscoverySession());
+}
+
+TEST_F(WebBluetoothServiceImplTest,
+       AdapterChangedSafeWhenChooserDestroysMultipleObservers) {
+  TestRenderFrameHost* subframe =
+      contents()->GetPrimaryMainFrame()->AppendChild("bluetooth_frame");
+  subframe->InitializeRenderFrameIfNeeded();
+
+  mojo::Remote<blink::mojom::WebBluetoothService> subframe_service_remote;
+  WebBluetoothServiceImpl::CreateForTesting(
+      subframe, subframe_service_remote.BindNewPipeAndPassReceiver());
+  TestFuture<bool> subframe_availability;
+  subframe_service_remote->GetAvailability(subframe_availability.GetCallback());
+  EXPECT_TRUE(subframe_availability.Wait());
+
+  bool destroyed = false;
+  SetChooserOnDestroyCallback(base::BindLambdaForTesting([this, &destroyed]() {
+    if (!destroyed) {
+      destroyed = true;
+      DestroyContentsFromPrompt();
+    }
+  }));
+
+  contents()->GetPrimaryMainFrame()->SimulateUserActivation();
+  auto main_options = blink::mojom::WebBluetoothRequestDeviceOptions::New();
+  main_options->accept_all_devices = true;
+  TestFuture<WebBluetoothResult, blink::mojom::WebBluetoothDevicePtr>
+      main_device_future;
+  RequestDevice(std::move(main_options), main_device_future.GetCallback());
+
+  subframe->SimulateUserActivation();
+  auto sub_options = blink::mojom::WebBluetoothRequestDeviceOptions::New();
+  sub_options->accept_all_devices = true;
+  TestFuture<WebBluetoothResult, blink::mojom::WebBluetoothDevicePtr>
+      sub_device_future;
+  subframe_service_remote->RequestDevice(std::move(sub_options),
+                                         sub_device_future.GetCallback());
+  subframe_service_remote.FlushForTesting();
+
+  // Removing the override adapter destroys the hosting WebContents during the
+  // first chooser teardown, removing both services from `adapter_observers_`
+  // while `SetAdapterInternal` iterates over them.
+  BluetoothAdapterFactoryWrapper::Get().SetBluetoothAdapterOverride(nullptr);
+
+  EXPECT_TRUE(contents_destroyed_.IsReady());
+  EXPECT_FALSE(main_device_future.IsReady());
+  EXPECT_FALSE(sub_device_future.IsReady());
+}
 // Regression test: the fast path in WatchAdvertisementsForDeviceImpl (when a
 // discovery session already exists) must check device permission, matching the
 // slow path in OnStartDiscoverySessionForWatchAdvertisements.

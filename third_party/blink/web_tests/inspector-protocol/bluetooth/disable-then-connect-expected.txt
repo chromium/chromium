@@ -1,0 +1,3 @@
+Tests that GATT connect fails cleanly after BluetoothEmulation.disable
+GATT connect result: NetworkError: Bluetooth Device is no longer in range.
+

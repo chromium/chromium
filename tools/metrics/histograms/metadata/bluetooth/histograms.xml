@@ -2004,6 +2004,17 @@ chromium-metrics-reviews@google.com.
     Records the result of a device.gatt.connect() call. Used to understand what
     errors developers are getting so we can target efforts toward the most
     common ones.
+
+    Recorded during device.gatt.connect() when a new GATT connection attempt
+    completes with kSuccess or a connection error. Also recorded with kNoDevice
+    when the device cannot be found in the adapter cache, including if the
+    Bluetooth adapter goes away while the renderer still holds a device (for
+    example, when DevTools' BluetoothEmulation domain is disabled). Not recorded
+    if the call fails early permission or active-document checks, if the device
+    is already connected, or if the document becomes inactive or the connection
+    is canceled before completion. Also records connection errors from failed
+    on-demand pairing attempts during GATT characteristic or descriptor
+    operations.
   </summary>
 </histogram>
 
