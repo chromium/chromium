@@ -43,10 +43,10 @@ class MEDIA_EXPORT ConvertingAudioFifo final
   base::TimeDelta GetBufferedInputDuration() const;
 
   // Returns whether there is any available converted output.
-  bool HasOutput();
+  bool HasOutput() const;
 
   // Gets the current output.
-  const AudioBus* PeekOutput();
+  const AudioBus* PeekOutput() const;
 
   // Releases the current output.
   void PopOutput();
@@ -68,7 +68,7 @@ class MEDIA_EXPORT ConvertingAudioFifo final
   // converter is reset and primed with silence.
   void Flush(FlushMode mode = FlushMode::kConvertAndRetainOutputs);
 
-  int min_number_input_frames_needed_for_testing() {
+  int min_number_input_frames_needed_for_testing() const {
     return min_input_frames_needed_;
   }
 

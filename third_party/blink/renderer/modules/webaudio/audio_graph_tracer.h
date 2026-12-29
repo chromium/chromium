@@ -68,7 +68,7 @@ class MODULES_EXPORT AudioGraphTracer final
   // Notifies an associated inspector agent when a BaseAudioContext is changed.
   void DidChangeBaseAudioContext(BaseAudioContext*);
 
-  BaseAudioContext* GetContextById(const String contextId);
+  BaseAudioContext* GetContextById(const String contextId) const;
 
   static AudioGraphTracer* FromPage(Page*);
   static AudioGraphTracer* FromWindow(const LocalDOMWindow&);

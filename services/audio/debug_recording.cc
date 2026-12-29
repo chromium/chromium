@@ -90,7 +90,7 @@ void DebugRecording::CreateAecdumpFile(
   file_provider_->CreateAecdumpFile(id, std::move(reply_callback));
 }
 
-bool DebugRecording::IsEnabled() {
+bool DebugRecording::IsEnabled() const {
   DCHECK(audio_manager_->GetTaskRunner()->BelongsToCurrentThread());
   return file_provider_.is_bound();
 }

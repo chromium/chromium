@@ -101,7 +101,7 @@ DelayNode* DelayNode::Create(BaseAudioContext* context,
   return node;
 }
 
-AudioParam* DelayNode::delayTime() {
+AudioParam* DelayNode::delayTime() const {
   return delay_time_.Get();
 }
 

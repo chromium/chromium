@@ -53,8 +53,8 @@ class AudioProcessingEvent final : public Event {
                        const AudioProcessingEventInit*);
   ~AudioProcessingEvent() override;
 
-  AudioBuffer* inputBuffer() { return input_buffer_.Get(); }
-  AudioBuffer* outputBuffer() { return output_buffer_.Get(); }
+  AudioBuffer* inputBuffer() const { return input_buffer_.Get(); }
+  AudioBuffer* outputBuffer() const { return output_buffer_.Get(); }
   double playbackTime() const { return playback_time_; }
 
   const AtomicString& InterfaceName() const override;

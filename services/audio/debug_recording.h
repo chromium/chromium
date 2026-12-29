@@ -51,7 +51,7 @@ class DebugRecording : public mojom::DebugRecording {
       uint32_t id,
       mojom::DebugRecordingFileProvider::CreateAecdumpFileCallback
           reply_callback);
-  bool IsEnabled();
+  bool IsEnabled() const;
 
   const raw_ptr<media::AudioManager> audio_manager_;
   const raw_ptr<media::AecdumpRecordingManager> aecdump_recording_manager_;

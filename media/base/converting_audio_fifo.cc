@@ -212,12 +212,12 @@ std::unique_ptr<AudioBus> ConvertingAudioFifo::EnsureExpectedChannelCount(
   return mixed_bus;
 }
 
-bool ConvertingAudioFifo::HasOutput() {
+bool ConvertingAudioFifo::HasOutput() const {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   return !pending_outputs_.empty();
 }
 
-const AudioBus* ConvertingAudioFifo::PeekOutput() {
+const AudioBus* ConvertingAudioFifo::PeekOutput() const {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   CHECK(HasOutput());
   return pending_outputs_.front().get();

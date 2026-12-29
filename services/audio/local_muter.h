@@ -39,7 +39,7 @@ class LocalMuter final : public media::mojom::LocalMuter,
   void AddReceiver(
       mojo::PendingAssociatedReceiver<media::mojom::LocalMuter> receiver);
 
-  bool HasReceivers() { return !receivers_.empty(); }
+  bool HasReceivers() const { return !receivers_.empty(); }
 
   // LoopbackGroupObserver::Listener
   void OnSourceAdded(LoopbackSource* source) final;

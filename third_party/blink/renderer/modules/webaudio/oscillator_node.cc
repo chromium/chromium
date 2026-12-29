@@ -147,11 +147,11 @@ void OscillatorNode::setType(const V8OscillatorType& type,
   GetOscillatorHandler().SetType(type.AsEnum(), exception_state);
 }
 
-AudioParam* OscillatorNode::frequency() {
+AudioParam* OscillatorNode::frequency() const {
   return frequency_.Get();
 }
 
-AudioParam* OscillatorNode::detune() {
+AudioParam* OscillatorNode::detune() const {
   return detune_.Get();
 }
 

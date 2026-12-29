@@ -41,7 +41,7 @@ class MEDIA_EXPORT ClocklessAudioSink : public AudioRendererSink {
   bool CurrentThreadIsRenderingThread() override;
 
   // Returns the time taken to consume all the audio.
-  base::TimeDelta render_time() { return playback_time_; }
+  base::TimeDelta render_time() const { return playback_time_; }
 
   // Enables audio frame hashing.  Must be called prior to Initialize().
   void StartAudioHashForTesting();

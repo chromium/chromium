@@ -64,7 +64,7 @@ void AudioGraphTracer::DidChangeBaseAudioContext(BaseAudioContext* context) {
   }
 }
 
-BaseAudioContext* AudioGraphTracer::GetContextById(String contextId) {
+BaseAudioContext* AudioGraphTracer::GetContextById(String contextId) const {
   for (const auto& context : contexts_) {
     if (context->Uuid() == contextId) {
       return context.Get();

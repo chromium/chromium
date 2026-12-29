@@ -35,7 +35,7 @@ class MEDIA_EXPORT LoopbackAudioConverter
     audio_converter_.RemoveInput(input);
   }
 
-  bool empty() { return audio_converter_.empty(); }
+  bool empty() const { return audio_converter_.empty(); }
 
  private:
   double ProvideInput(AudioBus* audio_bus,

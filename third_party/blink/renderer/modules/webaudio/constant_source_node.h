@@ -28,7 +28,7 @@ class ConstantSourceNode final : public AudioScheduledSourceNode {
   explicit ConstantSourceNode(BaseAudioContext&);
   void Trace(Visitor*) const override;
 
-  AudioParam* offset();
+  AudioParam* offset() const;
 
   ConstantSourceHandler& GetConstantSourceHandler() const;
 

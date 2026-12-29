@@ -51,7 +51,7 @@ class DelayNode final : public AudioNode {
 
   void Trace(Visitor*) const override;
 
-  AudioParam* delayTime();
+  AudioParam* delayTime() const;
 
   // InspectorHelperMixin
   void ReportDidCreate() final;

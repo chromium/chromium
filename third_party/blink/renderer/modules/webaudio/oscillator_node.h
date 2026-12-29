@@ -62,8 +62,8 @@ class MODULES_EXPORT OscillatorNode final : public AudioScheduledSourceNode {
 
   V8OscillatorType type() const;
   void setType(const V8OscillatorType&, ExceptionState&);
-  AudioParam* frequency();
-  AudioParam* detune();
+  AudioParam* frequency() const;
+  AudioParam* detune() const;
   void setPeriodicWave(PeriodicWave*);
 
   OscillatorHandler& GetOscillatorHandler() const;

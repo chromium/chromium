@@ -49,7 +49,7 @@ class OfflineAudioCompletionEvent final : public Event {
                                        const OfflineAudioCompletionEventInit*);
   ~OfflineAudioCompletionEvent() override;
 
-  AudioBuffer* renderedBuffer() { return rendered_buffer_.Get(); }
+  AudioBuffer* renderedBuffer() const { return rendered_buffer_.Get(); }
 
   const AtomicString& InterfaceName() const override;
 

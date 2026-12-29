@@ -56,10 +56,10 @@ class BiquadFilterNode final : public AudioNode {
   V8BiquadFilterType type() const;
   void setType(const V8BiquadFilterType&);
 
-  AudioParam* frequency() { return frequency_.Get(); }
-  AudioParam* q() { return q_.Get(); }
-  AudioParam* gain() { return gain_.Get(); }
-  AudioParam* detune() { return detune_.Get(); }
+  AudioParam* frequency() const { return frequency_.Get(); }
+  AudioParam* q() const { return q_.Get(); }
+  AudioParam* gain() const { return gain_.Get(); }
+  AudioParam* detune() const { return detune_.Get(); }
 
   // Get the magnitude and phase response of the filter at the given
   // set of frequencies (in Hz). The phase response is in radians.

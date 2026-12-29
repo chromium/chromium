@@ -65,7 +65,7 @@ ConstantSourceHandler& ConstantSourceNode::GetConstantSourceHandler() const {
   return static_cast<ConstantSourceHandler&>(Handler());
 }
 
-AudioParam* ConstantSourceNode::offset() {
+AudioParam* ConstantSourceNode::offset() const {
   return offset_.Get();
 }
 
