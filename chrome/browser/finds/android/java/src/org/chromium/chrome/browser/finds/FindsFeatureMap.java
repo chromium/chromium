@@ -11,6 +11,8 @@ import org.chromium.base.FeatureMap;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 
+import java.util.Map;
+
 /** Maps native finds features to java. */
 @JNINamespace("finds::android")
 @NullMarked
@@ -33,6 +35,16 @@ public class FindsFeatureMap extends FeatureMap {
     @Override
     protected long getNativeMap() {
         return FindsFeatureMapJni.get().getNativeMap();
+    }
+
+    @Override
+    public @Nullable Map<String, Boolean> getFlagsDefaultValuesInTests() {
+        return FindsFeaturesClass.FLAGS_DEFAULT_VALUES_IN_TESTS;
+    }
+
+    @Override
+    public @Nullable Map<String, Map<String, String>> getParamsDefaultValuesInTests() {
+        return FindsFeaturesClass.PARAMS_DEFAULT_VALUES_IN_TESTS;
     }
 
     @NativeMethods

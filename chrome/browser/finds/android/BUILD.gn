@@ -4,6 +4,7 @@
 
 assert(is_android)
 
+import("//base/android/java_flag_generator/java_flag_generator.gni")
 import("//build/config/android/rules.gni")
 import("//third_party/jni_zero/jni_zero.gni")
 
@@ -15,12 +16,19 @@ generate_jni("jni_headers") {
   ]
 }
 
+java_flag_generator("java_flags") {
+  sources = [ "finds_feature_map.cc" ]
+  class_name = "org.chromium.chrome.browser.finds.FindsFeaturesClass"
+}
+
 android_library("java") {
   resources_package = "org.chromium.chrome"
-  srcjar_deps = [ ":jni_headers" ]
+  srcjar_deps = [
+    ":java_flags",
+    ":jni_headers",
+  ]
   sources = [
     "java/src/org/chromium/chrome/browser/finds/FindsFeatureMap.java",
-    "java/src/org/chromium/chrome/browser/finds/FindsFeatures.java",
     "java/src/org/chromium/chrome/browser/finds/FindsManager.java",
     "java/src/org/chromium/chrome/browser/finds/FindsMetrics.java",
     "java/src/org/chromium/chrome/browser/finds/FindsOptInBottomSheetContent.java",

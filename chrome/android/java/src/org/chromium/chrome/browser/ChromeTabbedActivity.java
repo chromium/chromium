@@ -149,7 +149,7 @@ import org.chromium.chrome.browser.educational_tip.HomeTipsModulesProvider;
 import org.chromium.chrome.browser.feature_engagement.TrackerFactory;
 import org.chromium.chrome.browser.feed.FeedSurfaceTracker;
 import org.chromium.chrome.browser.feed.FeedUma;
-import org.chromium.chrome.browser.finds.FindsFeatures;
+import org.chromium.chrome.browser.finds.FindsFeaturesClass;
 import org.chromium.chrome.browser.finds.FindsManager;
 import org.chromium.chrome.browser.finds.FindsService;
 import org.chromium.chrome.browser.flags.ActivityType;
@@ -4471,7 +4471,7 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
         TipsUtils.updateTipsNotificationsOptInEligibilityPref(
                 ChromeSharedPreferences.getInstance());
 
-        if (FindsFeatures.sChromeFinds.isEnabled()) {
+        if (FindsFeaturesClass.ChromeFinds.isEnabled()) {
             // FindsManager keeps the original (never off-the-record) profile for pref writes, which
             // must not land on the incognito overlay, and an off-the-record profile is destroyed
             // with the last incognito tab.

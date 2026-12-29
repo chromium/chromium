@@ -17,6 +17,7 @@ import org.chromium.base.FeatureMap;
 import org.chromium.base.FeatureOverrides;
 import org.chromium.build.BuildConfig;
 import org.chromium.build.annotations.NullMarked;
+import org.chromium.chrome.browser.finds.FindsFeatureMap;
 import org.chromium.chrome.browser.firstrun.FirstRunUtils;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.flags.ChromeFeatureMap;
@@ -60,7 +61,8 @@ public class ChromeCachedFlags {
                     SigninFeatureMap.getInstance(),
                     MediaFeatureMap.getInstance(),
                     PermissionsAndroidFeatureMap.getInstance(),
-                    NotificationFeatureMap.getInstance());
+                    NotificationFeatureMap.getInstance(),
+                    FindsFeatureMap.getInstance());
 
     // The list of cached flags should be derived from the list of feature maps above.
     static final List<List<CachedFlag>> LISTS_OF_CACHED_FLAGS_FULL_BROWSER =

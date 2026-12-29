@@ -12,8 +12,10 @@ namespace finds::android {
 static int64_t JNI_FindsFeatureMap_GetNativeMap() {
   static const base::Feature* const kFeaturesExposedToJava[] = {
       &features::kChromeFinds};
+  static const base::FeatureParam<bool>* const kBooleanParamsExposedToJava[] = {
+      &features::kAlwaysShowOptInPromo};
   static base::NoDestructor<base::android::FeatureMap> kFeatureMap(
-      kFeaturesExposedToJava);
+      kFeaturesExposedToJava, kBooleanParamsExposedToJava);
   return reinterpret_cast<int64_t>(kFeatureMap.get());
 }
 

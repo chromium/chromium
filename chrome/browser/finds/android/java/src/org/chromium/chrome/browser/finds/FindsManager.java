@@ -45,7 +45,7 @@ public class FindsManager implements FindsService.Observer {
         mFindsService.addObserver(this);
         mFindsService.maybeRescheduleNotifications();
 
-        if (FindsFeatures.sAlwaysShowOptInPromo.getValue()) {
+        if (FindsFeaturesClass.AlwaysShowOptInPromo.getValue()) {
             if (!UserPrefs.get(mProfile)
                     .getBoolean(FindsUtils.FINDS_OPT_IN_PROMO_USER_INTERACTED)) {
                 onOptInCriteriaFulfilled();

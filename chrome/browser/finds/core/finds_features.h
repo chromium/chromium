@@ -17,6 +17,9 @@ BASE_DECLARE_FEATURE(kChromeFinds);
 // The feature flag that enables the chrome://finds-internals page.
 BASE_DECLARE_FEATURE(kChromeFindsInternals);
 
+// Whether to always show the opt-in promo, for testing.
+BASE_DECLARE_FEATURE_PARAM(bool, kAlwaysShowOptInPromo);
+
 // The cooldown period in days for the model execution cooldown.
 extern const base::FeatureParam<int> kModelExecutionCooldownDurationInDays;
 
