@@ -7,7 +7,7 @@
 
 #import <memory>
 
-#import "components/signin/core/browser/account_preview_data_service.h"
+#import "components/signin/public/browser/account_preview_data_service.h"
 #import "ios/chrome/browser/shared/model/profile/typed_profile_keyed_service_factory_ios.h"
 
 // KeyedService factory that creates the Profile-associated

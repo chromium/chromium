@@ -164,6 +164,7 @@ source_set("impl") {
     "//components/saved_tab_groups/public",
     "//components/sessions",
     "//components/signin/public/base",
+    "//components/signin/public/browser",
     "//components/signin/public/identity_manager",
     "//components/skills:features",
     "//components/strings:components_strings",

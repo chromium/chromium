@@ -2,8 +2,8 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#ifndef COMPONENTS_SIGNIN_CORE_BROWSER_ACCOUNT_LIST_UTILS_H_
-#define COMPONENTS_SIGNIN_CORE_BROWSER_ACCOUNT_LIST_UTILS_H_
+#ifndef COMPONENTS_SIGNIN_PUBLIC_BROWSER_ACCOUNT_LIST_UTILS_H_
+#define COMPONENTS_SIGNIN_PUBLIC_BROWSER_ACCOUNT_LIST_UTILS_H_
 
 #include <vector>
 
@@ -49,4 +49,4 @@ AccountInfo GetSingleAccountForPromos(
 
 }  // namespace signin
 
-#endif  // COMPONENTS_SIGNIN_CORE_BROWSER_ACCOUNT_LIST_UTILS_H_
+#endif  // COMPONENTS_SIGNIN_PUBLIC_BROWSER_ACCOUNT_LIST_UTILS_H_

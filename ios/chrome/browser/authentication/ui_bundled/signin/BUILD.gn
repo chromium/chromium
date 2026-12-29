@@ -109,7 +109,7 @@ source_set("account_preview_preference_string_utils") {
     "account_preview_preference_string_utils.h",
     "account_preview_preference_string_utils.mm",
   ]
-  public_deps = [ "//components/signin/core/browser" ]
+  public_deps = [ "//components/signin/public/browser" ]
   frameworks = [ "Foundation.framework" ]
   deps = [
     "//components/sync/base",
@@ -137,9 +137,9 @@ source_set("unit_tests") {
     "//components/feature_engagement/public",
     "//components/feature_engagement/test:test_support",
     "//components/pref_registry",
-    "//components/signin/core/browser",
     "//components/signin/public/base",
     "//components/signin/public/base:signin_deep_link",
+    "//components/signin/public/browser",
     "//components/sync/base",
     "//components/sync/protocol",
     "//components/sync/service",

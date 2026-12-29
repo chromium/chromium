@@ -11,9 +11,9 @@
 #include "base/containers/span.h"
 #include "base/dcheck_is_on.h"
 #include "base/memory/raw_ptr.h"
-#include "components/signin/core/browser/account_preview_data.h"
-#include "components/signin/core/browser/account_preview_data_service.h"
 #include "components/signin/public/base/signin_buildflags.h"
+#include "components/signin/public/browser/account_preview_data.h"
+#include "components/signin/public/browser/account_preview_data_service.h"
 #include "components/sync/base/data_type.h"
 #include "google_apis/gaia/gaia_id.h"
 

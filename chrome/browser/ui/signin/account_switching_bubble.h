@@ -10,7 +10,7 @@
 
 #include "base/functional/callback_forward.h"
 #include "base/functional/callback_helpers.h"
-#include "components/signin/core/browser/account_preview_data_service.h"
+#include "components/signin/public/browser/account_preview_data_service.h"
 #include "components/signin/public/identity_manager/account_info.h"
 #include "components/sync/base/data_type.h"
 #include "third_party/abseil-cpp/absl/container/flat_hash_map.h"

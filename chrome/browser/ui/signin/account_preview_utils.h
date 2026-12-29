@@ -10,7 +10,7 @@
 #include <string>
 #include <string_view>
 
-#include "components/signin/core/browser/account_preview_data_service.h"
+#include "components/signin/public/browser/account_preview_data_service.h"
 #include "components/sync/base/data_type.h"
 #include "components/sync_device_info/device_info.h"
 #include "third_party/abseil-cpp/absl/container/flat_hash_map.h"

@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "components/signin/core/browser/account_preview_data_service.h"
+#include "components/signin/public/browser/account_preview_data_service.h"
 
 #include <string>
 
@@ -53,6 +53,5 @@ void AccountPreviewDataService::RegisterProfilePrefs(
   registry->RegisterDictionaryPref(prefs::kAccountPreviewExternalAppAccount);
 #endif
 }
-
 
 }  // namespace signin

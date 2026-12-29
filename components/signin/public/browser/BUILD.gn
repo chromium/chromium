@@ -14,12 +14,18 @@ source_set("browser") {
     "about_signin_internals.h",
     "account_investigator.cc",
     "account_investigator.h",
+    "account_list_utils.cc",
+    "account_list_utils.h",
     "account_management_type_metrics_recorder.cc",
     "account_management_type_metrics_recorder.h",
     "account_metrics_id_allocator.cc",
     "account_metrics_id_allocator.h",
+    "account_preview_data.cc",
+    "account_preview_data.h",
     "account_preview_data_fetcher.cc",
     "account_preview_data_fetcher.h",
+    "account_preview_data_service.cc",
+    "account_preview_data_service.h",
     "account_preview_data_service_impl.cc",
     "account_preview_data_service_impl.h",
     "account_preview_heuristic.cc",
@@ -50,9 +56,11 @@ source_set("browser") {
     "//components/signin/public/base:signin_buildflags",
     "//components/signin/public/identity_manager",
     "//components/sync/base",
+    "//components/sync/protocol",
     "//google_apis",
     "//net",
     "//services/network/public/cpp",
+    "//third_party/abseil-cpp:absl",
     "//url",
   ]
 
@@ -60,7 +68,6 @@ source_set("browser") {
     "//base:i18n",
     "//components/metrics",
     "//components/signin/internal/identity_manager:capabilities",
-    "//components/sync/protocol",
     "//components/sync/service",
     "//components/version_info:channel",
     "//crypto",
@@ -99,6 +106,7 @@ source_set("unit_tests") {
   sources = [
     "about_signin_internals_unittest.cc",
     "account_investigator_unittest.cc",
+    "account_list_utils_unittest.cc",
     "account_management_type_metrics_recorder_unittest.cc",
     "account_metrics_id_allocator_unittest.cc",
     "account_preview_data_fetcher_unittest.cc",
@@ -116,6 +124,7 @@ source_set("unit_tests") {
 
   deps = [
     ":browser",
+    ":test_support",
     "//base",
     "//base/test:test_support",
     "//components/metrics",
@@ -140,10 +149,7 @@ source_set("unit_tests") {
 
   if (enable_dice_support) {
     sources += [ "google_web_account_alignment_recorder_unittest.cc" ]
-    deps += [
-      "//components/signin/core/browser:test_support",
-      "//url",
-    ]
+    deps += [ "//url" ]
   }
 
   if (is_chromeos) {
@@ -164,4 +170,20 @@ source_set("unit_tests") {
       "//components/feature_engagement/test:test_support",
     ]
   }
+}
+
+source_set("test_support") {
+  testonly = true
+
+  sources = [
+    "test_account_preview_data_service.cc",
+    "test_account_preview_data_service.h",
+  ]
+
+  public_deps = [
+    ":browser",
+    "//base",
+    "//components/signin/public/base:signin_buildflags",
+    "//google_apis",
+  ]
 }

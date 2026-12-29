@@ -41,8 +41,8 @@
 #include "chrome/browser/signin/account_preview_data_service_factory.h"
 #include "chrome/browser/signin/identity_manager_factory.h"
 #include "chrome/browser/signin/signin_ui_util.h"
-#include "components/signin/core/browser/account_list_utils.h"
 #include "components/signin/public/base/signin_metrics.h"
+#include "components/signin/public/browser/account_list_utils.h"
 #include "components/signin/public/identity_manager/account_info.h"
 #endif
 

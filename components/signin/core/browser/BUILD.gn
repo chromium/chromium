@@ -47,12 +47,6 @@ static_library("signin_header_helper") {
 # This target contains code that is used by clients of //components/signin.
 static_library("browser") {
   sources = [
-    "account_list_utils.cc",
-    "account_list_utils.h",
-    "account_preview_data.cc",
-    "account_preview_data.h",
-    "account_preview_data_service.cc",
-    "account_preview_data_service.h",
     "account_reconcilor.cc",
     "account_reconcilor.h",
     "account_reconcilor_delegate.cc",
@@ -74,7 +68,6 @@ static_library("browser") {
     "//components/keyed_service/core",
     "//components/prefs",
     "//components/signin/public/base:signin_buildflags",
-    "//components/sync/base",
     "//google_apis",
     "//net",
     "//services/network/public/cpp",
@@ -104,7 +97,6 @@ static_library("browser") {
 source_set("unit_tests") {
   testonly = true
   sources = [
-    "account_list_utils_unittest.cc",
     "account_reconcilor_delegate_unittest.cc",
     "account_reconcilor_unittest.cc",
     "signin_header_helper_unittest.cc",
@@ -153,8 +145,6 @@ source_set("test_support") {
   testonly = true
 
   sources = [
-    "test_account_preview_data_service.cc",
-    "test_account_preview_data_service.h",
     "test_account_reconcilor_observer.cc",
     "test_account_reconcilor_observer.h",
   ]

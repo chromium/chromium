@@ -9,7 +9,7 @@
 
 #import <optional>
 
-#import "components/signin/core/browser/account_preview_data_service.h"
+#import "components/signin/public/browser/account_preview_data_service.h"
 
 namespace signin {
 

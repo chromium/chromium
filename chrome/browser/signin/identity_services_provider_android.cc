@@ -8,7 +8,7 @@
 #include "chrome/browser/signin/android/signin_manager_android.h"
 #include "chrome/browser/signin/identity_manager_factory.h"
 #include "chrome/browser/signin/signin_manager_android_factory.h"
-#include "components/signin/core/browser/account_preview_data_service.h"
+#include "components/signin/public/browser/account_preview_data_service.h"
 #include "components/signin/public/identity_manager/identity_manager.h"
 #include "third_party/jni_zero/jni_zero.h"
 

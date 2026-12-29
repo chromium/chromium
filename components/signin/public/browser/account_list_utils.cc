@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "components/signin/core/browser/account_list_utils.h"
+#include "components/signin/public/browser/account_list_utils.h"
 
 #include <algorithm>
 #include <optional>
@@ -14,8 +14,8 @@
 #include "base/check_deref.h"
 #include "build/build_config.h"
 #include "components/prefs/pref_service.h"
-#include "components/signin/core/browser/account_preview_data_service.h"
 #include "components/signin/public/base/consent_level.h"
+#include "components/signin/public/browser/account_preview_data_service.h"
 #include "components/signin/public/identity_manager/account_info.h"
 #include "components/signin/public/identity_manager/accounts_in_cookie_jar_info.h"
 #include "components/signin/public/identity_manager/identity_manager.h"

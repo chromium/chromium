@@ -224,6 +224,7 @@ source_set("impl") {
       "//components/send_tab_to_self",
       "//components/send_tab_to_self:features",
       "//components/signin/public/base",
+      "//components/signin/public/browser",
       "//components/signin/public/identity_manager",
       "//components/skills:features",
       "//components/strings:components_strings",

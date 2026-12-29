@@ -6,7 +6,7 @@
 
 #import <string>
 
-#import "components/signin/core/browser/account_preview_data_service.h"
+#import "components/signin/public/browser/account_preview_data_service.h"
 #import "components/sync/base/data_type.h"
 #import "components/sync/protocol/sync_enums.pb.h"
 #import "ios/chrome/grit/ios_branded_strings.h"

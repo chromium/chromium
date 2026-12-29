@@ -8,9 +8,9 @@
 
 #import "base/feature_list.h"
 #import "components/pref_registry/pref_registry_syncable.h"
-#import "components/signin/core/browser/account_preview_data_service.h"
 #import "components/signin/ios/browser/wait_for_network_callback_helper_ios.h"
 #import "components/signin/public/base/signin_switches.h"
+#import "components/signin/public/browser/account_preview_data_service.h"
 #import "components/signin/public/browser/account_preview_data_service_impl.h"
 #import "ios/chrome/app/tests_hook.h"
 #import "ios/chrome/browser/metrics/model/ios_profile_metrics_service_factory.h"

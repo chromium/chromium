@@ -8,7 +8,7 @@
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/profiles/profile_selections.h"
 #include "components/pref_registry/pref_registry_syncable.h"
-#include "components/signin/core/browser/account_preview_data_service.h"
+#include "components/signin/public/browser/account_preview_data_service.h"
 
 #if !BUILDFLAG(IS_CHROMEOS)
 #include "base/feature_list.h"

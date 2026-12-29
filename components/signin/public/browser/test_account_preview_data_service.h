@@ -2,8 +2,8 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#ifndef COMPONENTS_SIGNIN_CORE_BROWSER_TEST_ACCOUNT_PREVIEW_DATA_SERVICE_H_
-#define COMPONENTS_SIGNIN_CORE_BROWSER_TEST_ACCOUNT_PREVIEW_DATA_SERVICE_H_
+#ifndef COMPONENTS_SIGNIN_PUBLIC_BROWSER_TEST_ACCOUNT_PREVIEW_DATA_SERVICE_H_
+#define COMPONENTS_SIGNIN_PUBLIC_BROWSER_TEST_ACCOUNT_PREVIEW_DATA_SERVICE_H_
 
 #include <memory>
 #include <optional>
@@ -14,8 +14,8 @@
 #include "base/functional/callback.h"
 #include "base/time/time.h"
 #include "build/build_config.h"
-#include "components/signin/core/browser/account_preview_data_service.h"
 #include "components/signin/public/base/signin_buildflags.h"
+#include "components/signin/public/browser/account_preview_data_service.h"
 #include "google_apis/gaia/gaia_id.h"
 
 namespace signin {
@@ -208,4 +208,4 @@ class TestAccountPreviewDataService : public AccountPreviewDataService {
 
 }  // namespace signin
 
-#endif  // COMPONENTS_SIGNIN_CORE_BROWSER_TEST_ACCOUNT_PREVIEW_DATA_SERVICE_H_
+#endif  // COMPONENTS_SIGNIN_PUBLIC_BROWSER_TEST_ACCOUNT_PREVIEW_DATA_SERVICE_H_

@@ -10,10 +10,10 @@
 
 #import "base/memory/raw_ptr.h"
 #import "base/test/scoped_feature_list.h"
-#import "components/signin/core/browser/account_preview_data_service.h"
-#import "components/signin/core/browser/test_account_preview_data_service.h"
 #import "components/signin/public/base/signin_metrics.h"
 #import "components/signin/public/base/signin_switches.h"
+#import "components/signin/public/browser/account_preview_data_service.h"
+#import "components/signin/public/browser/test_account_preview_data_service.h"
 #import "components/sync/base/data_type.h"
 #import "components/sync/protocol/sync_enums.pb.h"
 #import "components/sync/test/test_sync_service.h"

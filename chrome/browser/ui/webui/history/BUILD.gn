@@ -59,6 +59,7 @@ source_set("history") {
     "//components/query_parser",
     "//components/sessions",
     "//components/signin/public/base",
+    "//components/signin/public/browser",
     "//components/signin/public/identity_manager",
     "//components/strings:components_strings",
     "//components/supervised_user/core/browser",
@@ -118,7 +119,6 @@ source_set("history") {
       "//chrome/browser/ui/webui/signin:signin_utils",
       "//chrome/browser/ui/webui/top_chrome",
       "//chrome/browser/ui/webui/user_education",
-      "//components/signin/core/browser",
       "//components/tabs:public",
     ]
   }

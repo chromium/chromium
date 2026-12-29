@@ -30,8 +30,8 @@
 #include "components/prefs/pref_change_registrar.h"
 #include "components/prefs/pref_service.h"
 #include "components/sessions/core/session_types.h"
-#include "components/signin/core/browser/account_list_utils.h"
 #include "components/signin/public/base/signin_buildflags.h"
+#include "components/signin/public/browser/account_list_utils.h"
 #include "components/signin/public/identity_manager/identity_manager.h"
 #include "components/strings/grit/components_strings.h"
 #include "content/public/browser/url_data_source.h"
@@ -45,7 +45,7 @@
 
 #if BUILDFLAG(ENABLE_DICE_SUPPORT)
 #include "chrome/browser/ui/signin/account_preview_utils.h"
-#include "components/signin/core/browser/account_preview_data_service.h"
+#include "components/signin/public/browser/account_preview_data_service.h"
 #endif  // BUILDFLAG(ENABLE_DICE_SUPPORT)
 
 namespace history {

@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "components/signin/core/browser/test_account_preview_data_service.h"
+#include "components/signin/public/browser/test_account_preview_data_service.h"
 
 #include <algorithm>
 #include <memory>

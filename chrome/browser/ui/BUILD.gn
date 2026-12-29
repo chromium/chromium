@@ -379,6 +379,7 @@ if (!is_android) {
       "//components/commerce/core:metrics",
       "//components/multistep_filter/core:features",
       "//components/omnibox/common:features",
+      "//components/signin/public/browser",
       "//components/skills:features",
       "//components/spellcheck/browser",
       "//components/trusted_vault",

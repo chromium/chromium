@@ -93,7 +93,7 @@
 #if BUILDFLAG(ENABLE_DICE_SUPPORT)
 #include "chrome/browser/signin/account_consistency_mode_manager.h"
 #include "chrome/browser/signin/account_preview_data_service_factory.h"
-#include "components/signin/core/browser/account_list_utils.h"
+#include "components/signin/public/browser/account_list_utils.h"
 #endif
 
 #if BUILDFLAG(IS_CHROMEOS)
