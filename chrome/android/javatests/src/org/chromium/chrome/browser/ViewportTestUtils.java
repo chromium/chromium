@@ -125,7 +125,7 @@ public final class ViewportTestUtils {
                             .insertVisualStateCallback(result -> ch.notifyCalled());
                 });
 
-        ch.waitForNext(TEST_TIMEOUT, TimeUnit.SECONDS);
+        ch.waitForNext(TEST_TIMEOUT, TimeUnit.MILLISECONDS);
 
         // insertVisualStateCallback replies when a CompositorFrame is submitted. However, we want
         // to wait until the Viz process has received the new CompositorFrame so that the new frame
@@ -138,7 +138,7 @@ public final class ViewportTestUtils {
                             .insertVisualStateCallback(result -> ch.notifyCalled());
                 });
 
-        ch.waitForNext(TEST_TIMEOUT, TimeUnit.SECONDS);
+        ch.waitForNext(TEST_TIMEOUT, TimeUnit.MILLISECONDS);
     }
 
     public double getDeviceScaleFactor() {
