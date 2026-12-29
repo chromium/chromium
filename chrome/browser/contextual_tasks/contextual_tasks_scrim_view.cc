@@ -18,6 +18,15 @@
 #include "ui/views/view_class_properties.h"
 #include "url/gurl.h"
 
+#if defined(USE_AURA)
+#include <memory>
+#include <utility>
+
+#include "ui/aura/env.h"
+#include "ui/aura/window.h"
+#include "ui/aura/window_occlusion_tracker.h"
+#endif
+
 namespace contextual_tasks {
 
 ContextualTasksScrimView::ContextualTasksScrimView(
@@ -26,12 +35,33 @@ ContextualTasksScrimView::ContextualTasksScrimView(
   SetProperty(views::kElementIdentifierKey, kContextualTasksScrimViewElementId);
 }
 
-ContextualTasksScrimView::~ContextualTasksScrimView() = default;
+ContextualTasksScrimView::~ContextualTasksScrimView() {
+  // Detach the WebContents before releasing `occlusion_tracker_exclude_` so
+  // the native view is hidden and unparented before it is unexcluded.
+  SetWebContents(nullptr);
+}
 
 void ContextualTasksScrimView::SetWebContents(
     content::WebContents* web_contents) {
   is_showing_error_page_ =
       web_contents && web_contents->GetVisibleURL().ref() == "error";
+#if defined(USE_AURA)
+  aura::Window* const new_window =
+      web_contents ? web_contents->GetNativeView() : nullptr;
+  std::unique_ptr<aura::WindowOcclusionTracker::ScopedExclude> old_exclude;
+  if (occlusion_tracker_exclude_ &&
+      (!new_window || occlusion_tracker_exclude_->window() != new_window)) {
+    // Keep the previous window excluded until `views::WebView::SetWebContents`
+    // detaches and hides it so it cannot transiently occlude siblings.
+    old_exclude = std::move(occlusion_tracker_exclude_);
+  }
+  if (new_window && !new_window->is_destroying() &&
+      !occlusion_tracker_exclude_ && aura::Env::HasInstance()) {
+    occlusion_tracker_exclude_ =
+        std::make_unique<aura::WindowOcclusionTracker::ScopedExclude>(
+            new_window);
+  }
+#endif
   views::WebView::SetWebContents(web_contents);
 }
 
