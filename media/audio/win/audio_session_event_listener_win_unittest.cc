@@ -44,8 +44,7 @@ class AudioSessionEventListenerTest : public testing::Test {
     // handling.
     uint32_t endpoint_buffer_size = 0;
     HRESULT hr = CoreAudioUtil::SharedModeInitialize(
-        audio_client_.Get(), &format, nullptr, 0, &endpoint_buffer_size,
-        nullptr);
+        audio_client_.Get(), &format, &endpoint_buffer_size);
     EXPECT_TRUE(SUCCEEDED(hr));
 
     hr = audio_client_->GetService(IID_PPV_ARGS(&audio_session_control_));

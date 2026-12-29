@@ -7,9 +7,11 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include <optional>
 #include <string_view>
 
 #include "base/compiler_specific.h"
+#include "base/numerics/safe_conversions.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/synchronization/waitable_event.h"
 #include "base/test/metrics/histogram_tester.h"
@@ -27,9 +29,6 @@ using Microsoft::WRL::ComPtr;
 using base::win::ScopedCOMInitializer;
 
 namespace media {
-namespace {
-constexpr bool kOffloadModeEnabled = true;
-}
 
 class CoreAudioUtilWinTest : public ::testing::Test {
  protected:
@@ -488,15 +487,15 @@ TEST_F(CoreAudioUtilWinTest, SharedModeInitializeWithoutOffload) {
 
   // Perform a shared-mode initialization without event-driven buffer handling.
   uint32_t endpoint_buffer_size = 0;
-  HRESULT hr = CoreAudioUtil::SharedModeInitialize(
-      client.Get(), &format, NULL, 0, &endpoint_buffer_size, NULL);
+  HRESULT hr = CoreAudioUtil::SharedModeInitialize(client.Get(), &format,
+                                                   &endpoint_buffer_size);
   EXPECT_TRUE(SUCCEEDED(hr));
   EXPECT_GT(endpoint_buffer_size, 0u);
   EXPECT_TRUE(CoreAudioUtil::IsClientInitialized(client.Get()));
 
   // It is only possible to create a client once.
-  hr = CoreAudioUtil::SharedModeInitialize(client.Get(), &format, NULL, 0,
-                                           &endpoint_buffer_size, NULL);
+  hr = CoreAudioUtil::SharedModeInitialize(client.Get(), &format,
+                                           &endpoint_buffer_size);
   EXPECT_FALSE(SUCCEEDED(hr));
   EXPECT_EQ(hr, AUDCLNT_E_ALREADY_INITIALIZED);
 
@@ -504,8 +503,8 @@ TEST_F(CoreAudioUtilWinTest, SharedModeInitializeWithoutOffload) {
   client = CoreAudioUtil::CreateClient(AudioDeviceDescription::kDefaultDeviceId,
                                        eRender, eConsole);
   EXPECT_TRUE(client.Get());
-  hr = CoreAudioUtil::SharedModeInitialize(client.Get(), &format, NULL, 0,
-                                           &endpoint_buffer_size, NULL);
+  hr = CoreAudioUtil::SharedModeInitialize(client.Get(), &format,
+                                           &endpoint_buffer_size);
   EXPECT_TRUE(SUCCEEDED(hr));
   EXPECT_GT(endpoint_buffer_size, 0u);
   EXPECT_TRUE(CoreAudioUtil::IsClientInitialized(client.Get()));
@@ -521,8 +520,8 @@ TEST_F(CoreAudioUtilWinTest, SharedModeInitializeWithoutOffload) {
   EXPECT_FALSE(CoreAudioUtil::IsFormatSupported(
       client.Get(), AUDCLNT_SHAREMODE_SHARED, &format, hr_fs));
   EXPECT_TRUE(hr_fs == S_FALSE || hr_fs == AUDCLNT_E_UNSUPPORTED_FORMAT);
-  hr = CoreAudioUtil::SharedModeInitialize(client.Get(), &format, NULL, 0,
-                                           &endpoint_buffer_size, NULL);
+  hr = CoreAudioUtil::SharedModeInitialize(client.Get(), &format,
+                                           &endpoint_buffer_size);
   EXPECT_TRUE(FAILED(hr));
   EXPECT_EQ(hr, E_INVALIDARG);
   EXPECT_FALSE(CoreAudioUtil::IsClientInitialized(client.Get()));
@@ -539,9 +538,9 @@ TEST_F(CoreAudioUtilWinTest, SharedModeInitializeWithoutOffload) {
       SUCCEEDED(CoreAudioUtil::GetSharedModeMixFormat(client.Get(), &format)));
   EXPECT_TRUE(CoreAudioUtil::IsFormatSupported(
       client.Get(), AUDCLNT_SHAREMODE_SHARED, &format));
-  hr = CoreAudioUtil::SharedModeInitialize(client.Get(), &format,
-                                           event_handle.Get(), 0,
-                                           &endpoint_buffer_size, NULL);
+  hr = CoreAudioUtil::SharedModeInitialize(
+      client.Get(), &format, &endpoint_buffer_size,
+      {.event_handle = event_handle.Get()});
   EXPECT_TRUE(SUCCEEDED(hr));
   EXPECT_GT(endpoint_buffer_size, 0u);
   EXPECT_TRUE(CoreAudioUtil::IsClientInitialized(client.Get()));
@@ -562,25 +561,25 @@ TEST_F(CoreAudioUtilWinTest, SharedModeInitializeWithOffload) {
   // Perform a shared-mode initialization without event-driven buffer handling,
   // with audio offload enabled.
   uint32_t endpoint_buffer_size = 0;
-  HRESULT hr = CoreAudioUtil::SharedModeInitialize(client.Get(), &format, NULL,
-                                                   0, &endpoint_buffer_size,
-                                                   NULL, kOffloadModeEnabled);
+  HRESULT hr = CoreAudioUtil::SharedModeInitialize(
+      client.Get(), &format, &endpoint_buffer_size,
+      {.enable_audio_offload = true});
   EXPECT_TRUE(SUCCEEDED(hr));
   EXPECT_GT(endpoint_buffer_size, 0u);
 
   // It is only possible to create a client once.
-  hr = CoreAudioUtil::SharedModeInitialize(client.Get(), &format, NULL, 0,
-                                           &endpoint_buffer_size, NULL,
-                                           kOffloadModeEnabled);
+  hr = CoreAudioUtil::SharedModeInitialize(client.Get(), &format,
+                                           &endpoint_buffer_size,
+                                           {.enable_audio_offload = true});
   EXPECT_FALSE(SUCCEEDED(hr));
 
   // Verify that it is possible to reinitialize the client after releasing it.
   client = CoreAudioUtil::CreateClient(AudioDeviceDescription::kDefaultDeviceId,
                                        eRender, eConsole);
   EXPECT_TRUE(client.Get());
-  hr = CoreAudioUtil::SharedModeInitialize(client.Get(), &format, NULL, 0,
-                                           &endpoint_buffer_size, NULL,
-                                           kOffloadModeEnabled);
+  hr = CoreAudioUtil::SharedModeInitialize(client.Get(), &format,
+                                           &endpoint_buffer_size,
+                                           {.enable_audio_offload = true});
   EXPECT_TRUE(SUCCEEDED(hr));
   EXPECT_GT(endpoint_buffer_size, 0u);
 
@@ -593,9 +592,9 @@ TEST_F(CoreAudioUtilWinTest, SharedModeInitializeWithOffload) {
   format.Format.nSamplesPerSec = format.Format.nSamplesPerSec + 1;
   EXPECT_FALSE(CoreAudioUtil::IsFormatSupported(
       client.Get(), AUDCLNT_SHAREMODE_SHARED, &format));
-  hr = CoreAudioUtil::SharedModeInitialize(client.Get(), &format, NULL, 0,
-                                           &endpoint_buffer_size, NULL,
-                                           kOffloadModeEnabled);
+  hr = CoreAudioUtil::SharedModeInitialize(client.Get(), &format,
+                                           &endpoint_buffer_size,
+                                           {.enable_audio_offload = true});
   EXPECT_TRUE(FAILED(hr));
 
   // Finally, perform a shared-mode initialization using event-driven buffer
@@ -611,8 +610,8 @@ TEST_F(CoreAudioUtilWinTest, SharedModeInitializeWithOffload) {
   EXPECT_TRUE(CoreAudioUtil::IsFormatSupported(
       client.Get(), AUDCLNT_SHAREMODE_SHARED, &format));
   hr = CoreAudioUtil::SharedModeInitialize(
-      client.Get(), &format, event_handle.Get(), 0, &endpoint_buffer_size, NULL,
-      kOffloadModeEnabled);
+      client.Get(), &format, &endpoint_buffer_size,
+      {.event_handle = event_handle.Get(), .enable_audio_offload = true});
   EXPECT_TRUE(SUCCEEDED(hr));
   EXPECT_GT(endpoint_buffer_size, 0u);
 }
@@ -644,8 +643,8 @@ TEST_F(CoreAudioUtilWinTest, CreateRenderAndCaptureClients) {
       EXPECT_EQ(hr, AUDCLNT_E_NOT_INITIALIZED);
 
       // Do a proper initialization and verify that it works this time.
-      CoreAudioUtil::SharedModeInitialize(client.Get(), &format, NULL, 0,
-                                          &endpoint_buffer_size, NULL);
+      CoreAudioUtil::SharedModeInitialize(client.Get(), &format,
+                                          &endpoint_buffer_size);
       render_client = CoreAudioUtil::CreateRenderClient(client.Get(), hr);
       EXPECT_TRUE(render_client.Get());
       EXPECT_HRESULT_SUCCEEDED(hr);
@@ -659,8 +658,8 @@ TEST_F(CoreAudioUtilWinTest, CreateRenderAndCaptureClients) {
       EXPECT_EQ(hr, AUDCLNT_E_NOT_INITIALIZED);
 
       // Do a proper initialization and verify that it works this time.
-      CoreAudioUtil::SharedModeInitialize(client.Get(), &format, NULL, 0,
-                                          &endpoint_buffer_size, NULL);
+      CoreAudioUtil::SharedModeInitialize(client.Get(), &format,
+                                          &endpoint_buffer_size);
       capture_client = CoreAudioUtil::CreateCaptureClient(client.Get(), hr);
       EXPECT_TRUE(capture_client.Get());
       EXPECT_HRESULT_SUCCEEDED(hr);
@@ -681,8 +680,8 @@ TEST_F(CoreAudioUtilWinTest, FillRenderEndpointBufferWithSilence) {
   uint32_t endpoint_buffer_size = 0;
   EXPECT_TRUE(
       SUCCEEDED(CoreAudioUtil::GetSharedModeMixFormat(client.Get(), &format)));
-  CoreAudioUtil::SharedModeInitialize(client.Get(), &format, NULL, 0,
-                                      &endpoint_buffer_size, NULL);
+  CoreAudioUtil::SharedModeInitialize(client.Get(), &format,
+                                      &endpoint_buffer_size);
   EXPECT_GT(endpoint_buffer_size, 0u);
 
   ComPtr<IAudioRenderClient> render_client(
@@ -765,8 +764,7 @@ TEST_F(CoreAudioUtilWinTest, SharedModeLowerBufferSize) {
 
   uint32_t default_endpoint_buffer_size = 0;
   HRESULT hr = CoreAudioUtil::SharedModeInitialize(
-      default_client.Get(), &format, NULL, 0, &default_endpoint_buffer_size,
-      NULL);
+      default_client.Get(), &format, &default_endpoint_buffer_size);
   EXPECT_TRUE(SUCCEEDED(hr));
   EXPECT_GT(default_endpoint_buffer_size, 0u);
 
@@ -777,13 +775,78 @@ TEST_F(CoreAudioUtilWinTest, SharedModeLowerBufferSize) {
 
   uint32_t low_latency_endpoint_buffer_size = 0;
   hr = CoreAudioUtil::SharedModeInitialize(
-      low_latency_client.Get(), &format, NULL,
-      hardware_capabilities.min_frames_per_buffer,
-      &low_latency_endpoint_buffer_size, NULL);
+      low_latency_client.Get(), &format, &low_latency_endpoint_buffer_size,
+      {.requested_buffer_size = base::checked_cast<uint32_t>(
+           hardware_capabilities.min_frames_per_buffer)});
   EXPECT_TRUE(SUCCEEDED(hr));
   EXPECT_GT(low_latency_endpoint_buffer_size, 0u);
 
   EXPECT_LT(low_latency_endpoint_buffer_size, default_endpoint_buffer_size);
+}
+
+TEST_F(CoreAudioUtilWinTest, ChannelLayoutToChannelConfig) {
+  constexpr struct {
+    ChannelLayout layout;
+    ChannelConfig config;
+  } kTestCases[] = {
+      {CHANNEL_LAYOUT_DISCRETE, KSAUDIO_SPEAKER_DIRECTOUT},
+      {CHANNEL_LAYOUT_MONO, KSAUDIO_SPEAKER_MONO},
+      {CHANNEL_LAYOUT_STEREO, KSAUDIO_SPEAKER_STEREO},
+      {CHANNEL_LAYOUT_2POINT1, KSAUDIO_SPEAKER_2POINT1},
+      {CHANNEL_LAYOUT_SURROUND, KSAUDIO_SPEAKER_3POINT0},
+      {CHANNEL_LAYOUT_3_1, KSAUDIO_SPEAKER_3POINT1},
+      {CHANNEL_LAYOUT_QUAD, KSAUDIO_SPEAKER_QUAD},
+      {CHANNEL_LAYOUT_4_0, KSAUDIO_SPEAKER_SURROUND},
+      {CHANNEL_LAYOUT_5_0, KSAUDIO_SPEAKER_5POINT0},
+      {CHANNEL_LAYOUT_5_1_BACK, KSAUDIO_SPEAKER_5POINT1},
+      {CHANNEL_LAYOUT_5_1, KSAUDIO_SPEAKER_5POINT1_SURROUND},
+      {CHANNEL_LAYOUT_7_0, KSAUDIO_SPEAKER_7POINT0},
+      {CHANNEL_LAYOUT_7_1_WIDE_BACK, KSAUDIO_SPEAKER_7POINT1},
+      {CHANNEL_LAYOUT_7_1, KSAUDIO_SPEAKER_7POINT1_SURROUND},
+      {CHANNEL_LAYOUT_5_1_4,
+       KSAUDIO_SPEAKER_5POINT1_SURROUND | SPEAKER_TOP_FRONT_LEFT |
+           SPEAKER_TOP_FRONT_RIGHT | SPEAKER_TOP_BACK_LEFT |
+           SPEAKER_TOP_BACK_RIGHT},
+      {CHANNEL_LAYOUT_7_1_4,
+       KSAUDIO_SPEAKER_7POINT1_SURROUND | SPEAKER_TOP_FRONT_LEFT |
+           SPEAKER_TOP_FRONT_RIGHT | SPEAKER_TOP_BACK_LEFT |
+           SPEAKER_TOP_BACK_RIGHT},
+  };
+  for (const auto& test_case : kTestCases) {
+    SCOPED_TRACE(ChannelLayoutToString(test_case.layout));
+    EXPECT_EQ(CoreAudioUtil::ChannelLayoutToChannelConfig(test_case.layout),
+              test_case.config);
+  }
+  for (ChannelLayout layout :
+       {CHANNEL_LAYOUT_NONE, CHANNEL_LAYOUT_UNSUPPORTED,
+        CHANNEL_LAYOUT_BITSTREAM, CHANNEL_LAYOUT_STEREO_AND_KEYBOARD_MIC}) {
+    SCOPED_TRACE(ChannelLayoutToString(layout));
+    EXPECT_EQ(CoreAudioUtil::ChannelLayoutToChannelConfig(layout),
+              std::nullopt);
+  }
+}
+
+TEST_F(CoreAudioUtilWinTest, GetChannelConfigFromWaveFormat) {
+  WAVEFORMATEXTENSIBLE extensible = {};
+  extensible.Format.wFormatTag = WAVE_FORMAT_EXTENSIBLE;
+  extensible.Format.nChannels = 8;
+  extensible.Format.cbSize =
+      sizeof(WAVEFORMATEXTENSIBLE) - sizeof(WAVEFORMATEX);
+  extensible.dwChannelMask = KSAUDIO_SPEAKER_7POINT1_SURROUND;
+  EXPECT_EQ(CoreAudioUtil::GetChannelConfigFromWaveFormat(&extensible),
+            static_cast<ChannelConfig>(KSAUDIO_SPEAKER_7POINT1_SURROUND));
+
+  WAVEFORMATEX stereo_pcm = {};
+  stereo_pcm.wFormatTag = WAVE_FORMAT_PCM;
+  stereo_pcm.nChannels = 2;
+  EXPECT_EQ(CoreAudioUtil::GetChannelConfigFromWaveFormat(&stereo_pcm),
+            static_cast<ChannelConfig>(KSAUDIO_SPEAKER_STEREO));
+
+  WAVEFORMATEX mono_pcm = {};
+  mono_pcm.wFormatTag = WAVE_FORMAT_PCM;
+  mono_pcm.nChannels = 1;
+  EXPECT_EQ(CoreAudioUtil::GetChannelConfigFromWaveFormat(&mono_pcm),
+            static_cast<ChannelConfig>(KSAUDIO_SPEAKER_MONO));
 }
 
 }  // namespace media

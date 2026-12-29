@@ -25,6 +25,7 @@
 #include "base/metrics/histogram.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/metrics/histogram_macros.h"
+#include "base/numerics/safe_conversions.h"
 #include "base/strings/strcat.h"
 #include "base/strings/stringprintf.h"
 #include "base/strings/utf_string_conversions.h"
@@ -547,10 +548,13 @@ bool WASAPIAudioOutputStream::Open() {
     // Initialize the audio stream between the client and the device in shared
     // mode and using event-driven buffer handling.
     hr = CoreAudioUtil::SharedModeInitialize(
-        audio_client.Get(), &format_, audio_samples_render_event_.Get(),
-        requested_iaudioclient3_buffer_size_, &endpoint_buffer_size_frames_,
-        communications_device ? &kCommunicationsSessionId : nullptr,
-        enable_audio_offload_);
+        audio_client.Get(), &format_, &endpoint_buffer_size_frames_,
+        {.event_handle = audio_samples_render_event_.Get(),
+         .requested_buffer_size =
+             base::checked_cast<uint32_t>(requested_iaudioclient3_buffer_size_),
+         .session_guid =
+             communications_device ? &kCommunicationsSessionId : nullptr,
+         .enable_audio_offload = enable_audio_offload_});
     if (FAILED(hr)) {
       RecordAudioFailure(kOpenFailureHistogram, hr);
       SendLogMessage(base::StrCat(

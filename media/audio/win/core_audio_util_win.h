@@ -17,10 +17,12 @@
 #include <stdint.h>
 #include <wrl/client.h>
 
+#include <optional>
 #include <string>
 #include <utility>
 
 #include "base/memory/raw_ptr.h"
+#include "base/memory/stack_allocated.h"
 #include "base/time/time.h"
 #include "media/audio/audio_device_name.h"
 #include "media/base/audio_parameters.h"
@@ -29,6 +31,21 @@
 namespace media {
 
 using ChannelConfig = uint32_t;
+
+// Options for CoreAudioUtil::SharedModeInitialize().
+struct SharedModeInitializeOptions {
+  // Optional event handle for event-driven buffer handling.
+  HANDLE event_handle = nullptr;
+  // Non-zero requests an IAudioClient3 low-latency stream with this buffer
+  // size in frames. Ignored when `enable_audio_offload` is true.
+  uint32_t requested_buffer_size = 0;
+  // Optional audio session GUID; nullptr joins the default session.
+  const GUID* session_guid = nullptr;
+  // Uses a larger buffer for audio offload.
+  bool enable_audio_offload = false;
+
+  STACK_ALLOCATED();
+};
 
 class MEDIA_EXPORT CoreAudioUtil {
  public:
@@ -233,6 +250,19 @@ class MEDIA_EXPORT CoreAudioUtil {
                                              AudioParameters* params,
                                              bool is_offload_stream = false);
 
+  // Converts a Chromium ChannelLayout into a Windows KSAUDIO_SPEAKER_* channel
+  // mask. Returns std::nullopt for layouts without speaker positions, such as
+  // CHANNEL_LAYOUT_BITSTREAM. CHANNEL_LAYOUT_DISCRETE returns
+  // KSAUDIO_SPEAKER_DIRECTOUT, which is 0, so check has_value() and not the
+  // value itself.
+  static std::optional<ChannelConfig> ChannelLayoutToChannelConfig(
+      ChannelLayout layout);
+
+  // Returns the speaker channel mask in `format`. If `format` is not
+  // WAVE_FORMAT_EXTENSIBLE it has no mask, and the mask is guessed from the
+  // channel count, which must then be 1 or 2.
+  static ChannelConfig GetChannelConfigFromWaveFormat(WaveFormatWrapper format);
+
   // Retrieves an integer mask which corresponds to the channel layout the
   // audio engine uses for its internal processing/mixing of shared-mode
   // streams. This mask indicates which channels are present in the multi-
@@ -249,21 +279,11 @@ class MEDIA_EXPORT CoreAudioUtil {
   // stream between the client and the device. In shared mode, the client
   // connects indirectly through the audio engine which does the mixing.
   // In exclusive mode, the client connects directly to the audio hardware.
-  // If a valid event is provided in |event_handle|, the client will be
-  // initialized for event-driven buffer handling. If |event_handle| is set to
-  // NULL, event-driven buffer handling is not utilized.
-  // If |enable_audio_offload| is true, the buffer will be set to a larger one
-  // as required by audio offloading feature.
-  // This function will initialize the audio client as part of the default
-  // audio session if NULL is passed for |session_guid|, otherwise the client
-  // will be associated with the specified session.
-  static HRESULT SharedModeInitialize(IAudioClient* client,
-                                      WaveFormatWrapper format,
-                                      HANDLE event_handle,
-                                      uint32_t requested_buffer_size,
-                                      uint32_t* endpoint_buffer_size,
-                                      const GUID* session_guid,
-                                      bool enable_audio_offload = false);
+  static HRESULT SharedModeInitialize(
+      IAudioClient* client,
+      WaveFormatWrapper format,
+      uint32_t* endpoint_buffer_size,
+      const SharedModeInitializeOptions& options = {});
 
   // Returns true if the client has been initialized and false otherwise.
   static bool IsClientInitialized(IAudioClient* client);

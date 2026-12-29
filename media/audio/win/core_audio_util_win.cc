@@ -57,8 +57,6 @@ const GUID kCommunicationsSessionId = {
 
 namespace {
 
-constexpr uint32_t KSAUDIO_SPEAKER_UNSUPPORTED = 0xFFFFFFFF;
-
 REFERENCE_TIME BufferSizeInFramesToTimeDelta(uint32_t frames,
                                              DWORD bytes_per_sec,
                                              WORD bytes_per_frame) {
@@ -80,57 +78,6 @@ double GetOffloadBufferTimeIn100Ns() {
 void LogVoiceProcessingEffectsHistogram(int value) {
   base::UmaHistogramSparse("Media.Audio.Capture.Win.VoiceProcessingEffects",
                            value);
-}
-
-// TODO(henrika): add mapping for all types in the ChannelLayout enumerator.
-ChannelConfig ChannelLayoutToChannelConfig(ChannelLayout layout) {
-  switch (layout) {
-    case CHANNEL_LAYOUT_DISCRETE:
-      DVLOG(2) << "CHANNEL_LAYOUT_DISCRETE=>KSAUDIO_SPEAKER_DIRECTOUT";
-      return KSAUDIO_SPEAKER_DIRECTOUT;
-    case CHANNEL_LAYOUT_MONO:
-      DVLOG(2) << "CHANNEL_LAYOUT_MONO=>KSAUDIO_SPEAKER_MONO";
-      return KSAUDIO_SPEAKER_MONO;
-    case CHANNEL_LAYOUT_STEREO:
-      DVLOG(2) << "CHANNEL_LAYOUT_STEREO=>KSAUDIO_SPEAKER_STEREO";
-      return KSAUDIO_SPEAKER_STEREO;
-    case CHANNEL_LAYOUT_2POINT1:
-      DVLOG(2) << "CHANNEL_LAYOUT_2POINT1=>KSAUDIO_SPEAKER_2POINT1";
-      return KSAUDIO_SPEAKER_2POINT1;
-    case CHANNEL_LAYOUT_SURROUND:
-      DVLOG(2) << "CHANNEL_LAYOUT_SURROUND=>KSAUDIO_SPEAKER_3POINT0";
-      return KSAUDIO_SPEAKER_3POINT0;
-    case CHANNEL_LAYOUT_3_1:
-      DVLOG(2) << "CHANNEL_LAYOUT_3_1=>KSAUDIO_SPEAKER_3POINT1";
-      return KSAUDIO_SPEAKER_3POINT1;
-    case CHANNEL_LAYOUT_QUAD:
-      DVLOG(2) << "CHANNEL_LAYOUT_QUAD=>KSAUDIO_SPEAKER_QUAD";
-      return KSAUDIO_SPEAKER_QUAD;
-    case CHANNEL_LAYOUT_4_0:
-      DVLOG(2) << "CHANNEL_LAYOUT_4_0=>KSAUDIO_SPEAKER_SURROUND";
-      return KSAUDIO_SPEAKER_SURROUND;
-    case CHANNEL_LAYOUT_5_0:
-      DVLOG(2) << "CHANNEL_LAYOUT_5_0=>KSAUDIO_SPEAKER_5POINT0";
-      return KSAUDIO_SPEAKER_5POINT0;
-    case CHANNEL_LAYOUT_5_1_BACK:
-      DVLOG(2) << "CHANNEL_LAYOUT_5_1_BACK=>KSAUDIO_SPEAKER_5POINT1";
-      return KSAUDIO_SPEAKER_5POINT1;
-    case CHANNEL_LAYOUT_5_1:
-      DVLOG(2) << "CHANNEL_LAYOUT_5_1=>KSAUDIO_SPEAKER_5POINT1_SURROUND";
-      return KSAUDIO_SPEAKER_5POINT1_SURROUND;
-    case CHANNEL_LAYOUT_7_0:
-      DVLOG(2) << "CHANNEL_LAYOUT_7_0=>KSAUDIO_SPEAKER_7POINT0";
-      return KSAUDIO_SPEAKER_7POINT0;
-    case CHANNEL_LAYOUT_7_1_WIDE_BACK:
-      DVLOG(2) << "CHANNEL_LAYOUT_7_1_WIDE_BACK=>KSAUDIO_SPEAKER_7POINT1";
-      return KSAUDIO_SPEAKER_7POINT1;
-    case CHANNEL_LAYOUT_7_1:
-      DVLOG(2) << "CHANNEL_LAYOUT_7_1=>KSAUDIO_SPEAKER_7POINT1_SURROUND";
-      return KSAUDIO_SPEAKER_7POINT1_SURROUND;
-    default:
-      DVLOG(2) << "Unsupported channel layout: " << layout;
-      return KSAUDIO_SPEAKER_UNSUPPORTED;
-  }
 }
 
 // Converts the most common format tags defined in mmreg.h into string
@@ -1060,11 +1007,12 @@ bool CoreAudioUtil::IsChannelLayoutSupported(const std::string& device_id,
   // but only if the wave format is extended (can contain a channel mask).
   WaveFormatWrapper format(&mix_format);
   if (format.IsExtensible()) {
-    ChannelConfig new_config = ChannelLayoutToChannelConfig(channel_layout);
-    if (new_config == KSAUDIO_SPEAKER_UNSUPPORTED) {
+    std::optional<ChannelConfig> new_config =
+        ChannelLayoutToChannelConfig(channel_layout);
+    if (!new_config.has_value()) {
       return false;
     }
-    format.GetExtensible()->dwChannelMask = new_config;
+    format.GetExtensible()->dwChannelMask = *new_config;
   }
 
   // Modify the format if the new channel layout has changed the number of
@@ -1186,18 +1134,24 @@ HRESULT CoreAudioUtil::GetPreferredAudioParameters(const std::string& device_id,
   return hr;
 }
 
-ChannelConfig CoreAudioUtil::GetChannelConfig(const std::string& device_id,
-                                              EDataFlow data_flow) {
-  const ERole role = AudioDeviceDescription::IsCommunicationsDevice(device_id)
-                         ? eCommunications
-                         : eConsole;
-  ComPtr<IAudioClient> client(CreateClient(device_id, data_flow, role));
+std::optional<ChannelConfig> CoreAudioUtil::ChannelLayoutToChannelConfig(
+    ChannelLayout layout) {
+  switch (layout) {
+    case CHANNEL_LAYOUT_NONE:
+    case CHANNEL_LAYOUT_UNSUPPORTED:
+    case CHANNEL_LAYOUT_BITSTREAM:
+    case CHANNEL_LAYOUT_STEREO_AND_KEYBOARD_MIC:  // Deprecated, input only.
+      DVLOG(2) << "Unsupported channel layout: " << layout;
+      return std::nullopt;
+    default:
+      // `media::Channels` uses the same bit positions as the Windows SPEAKER_*
+      // flags. CHANNEL_LAYOUT_DISCRETE maps to 0 (KSAUDIO_SPEAKER_DIRECTOUT).
+      return ChannelLayoutToMask(layout);
+  }
+}
 
-  WAVEFORMATEXTENSIBLE mix_format;
-  if (!client.Get() ||
-      FAILED(GetSharedModeMixFormat(client.Get(), &mix_format)))
-    return 0;
-  WaveFormatWrapper format(&mix_format);
+ChannelConfig CoreAudioUtil::GetChannelConfigFromWaveFormat(
+    WaveFormatWrapper format) {
   if (!format.IsExtensible()) {
     // A format descriptor from WAVEFORMATEX only supports mono and stereo.
     DCHECK_LE(format->nChannels, 2);
@@ -1210,13 +1164,26 @@ ChannelConfig CoreAudioUtil::GetChannelConfig(const std::string& device_id,
   return static_cast<ChannelConfig>(format.GetExtensible()->dwChannelMask);
 }
 
-HRESULT CoreAudioUtil::SharedModeInitialize(IAudioClient* client,
-                                            const WaveFormatWrapper format,
-                                            HANDLE event_handle,
-                                            uint32_t requested_buffer_size,
-                                            uint32_t* endpoint_buffer_size,
-                                            const GUID* session_guid,
-                                            bool is_offload_stream) {
+ChannelConfig CoreAudioUtil::GetChannelConfig(const std::string& device_id,
+                                              EDataFlow data_flow) {
+  const ERole role = AudioDeviceDescription::IsCommunicationsDevice(device_id)
+                         ? eCommunications
+                         : eConsole;
+  ComPtr<IAudioClient> client(CreateClient(device_id, data_flow, role));
+
+  WAVEFORMATEXTENSIBLE mix_format;
+  if (!client.Get() ||
+      FAILED(GetSharedModeMixFormat(client.Get(), &mix_format))) {
+    return 0;
+  }
+  return GetChannelConfigFromWaveFormat(&mix_format);
+}
+
+HRESULT CoreAudioUtil::SharedModeInitialize(
+    IAudioClient* client,
+    const WaveFormatWrapper format,
+    uint32_t* endpoint_buffer_size,
+    const SharedModeInitializeOptions& options) {
   SCOPED_UMA_HISTOGRAM_TIMER(
       "Media.Audio.Win.CoreAudioUtil.SharedModeInitializeTime");
   TRACE_EVENT0("audio", "CoreAudioUtil::SharedModeInitialize");
@@ -1232,20 +1199,21 @@ HRESULT CoreAudioUtil::SharedModeInitialize(IAudioClient* client,
   // Event-driven buffering is supported for both rendering and capturing.
   // Both shared-mode and exclusive-mode streams can use event-driven
   // buffering.
-  bool use_event =
-      (event_handle != NULL && event_handle != INVALID_HANDLE_VALUE);
-  if (use_event)
+  bool use_event = (options.event_handle != nullptr &&
+                    options.event_handle != INVALID_HANDLE_VALUE);
+  if (use_event) {
     stream_flags |= AUDCLNT_STREAMFLAGS_EVENTCALLBACK;
+  }
   DVLOG(2) << "stream_flags: 0x" << std::hex << stream_flags;
 
   HRESULT hr;
 
-  if (is_offload_stream) {
+  if (options.enable_audio_offload) {
     {
       TRACE_EVENT0("audio", "IAudioClient::Initialize_Offload");
       hr = client->Initialize(AUDCLNT_SHAREMODE_SHARED, stream_flags,
                               GetOffloadBufferTimeIn100Ns(), 0, format,
-                              session_guid);
+                              options.session_guid);
     }
     // Typically GetBufferSize() must be called after successfully
     // initialization. AUDCLNT_E_BUFFER_SIZE_NOT_ALIGNED is the only case we
@@ -1264,11 +1232,11 @@ HRESULT CoreAudioUtil::SharedModeInitialize(IAudioClient* client,
           TRACE_EVENT0("audio", "IAudioClient::Initialize_OffloadAligned");
           hr = client->Initialize(AUDCLNT_SHAREMODE_SHARED, stream_flags,
                                   buffer_duration_in_ns, 0, format,
-                                  session_guid);
+                                  options.session_guid);
         }
       }
     }
-  } else if (requested_buffer_size > 0) {
+  } else if (options.requested_buffer_size > 0) {
     // Try to obtain an IAudioClient3 interface from the IAudioClient object.
     // Use ComPtr::As for doing QueryInterface calls on COM objects.
     ComPtr<IAudioClient> audio_client(client);
@@ -1286,7 +1254,8 @@ HRESULT CoreAudioUtil::SharedModeInitialize(IAudioClient* client,
     {
       TRACE_EVENT0("audio", "IAudioClient3::InitializeSharedAudioStream");
       hr = audio_client_3->InitializeSharedAudioStream(
-          stream_flags, requested_buffer_size, format, session_guid);
+          stream_flags, options.requested_buffer_size, format,
+          options.session_guid);
     }
     if (FAILED(hr)) {
       DVLOG(1) << "IAudioClient3::InitializeSharedAudioStream: " << std::hex
@@ -1298,7 +1267,7 @@ HRESULT CoreAudioUtil::SharedModeInitialize(IAudioClient* client,
     {
       TRACE_EVENT0("audio", "IAudioClient::Initialize");
       hr = client->Initialize(AUDCLNT_SHAREMODE_SHARED, stream_flags, 0, 0,
-                              format, session_guid);
+                              format, options.session_guid);
     }
     if (FAILED(hr)) {
       DVLOG(1) << "IAudioClient::Initialize: " << std::hex << hr;
@@ -1309,7 +1278,7 @@ HRESULT CoreAudioUtil::SharedModeInitialize(IAudioClient* client,
   if (use_event) {
     {
       TRACE_EVENT0("audio", "IAudioClient::SetEventHandle");
-      hr = client->SetEventHandle(event_handle);
+      hr = client->SetEventHandle(options.event_handle);
     }
     if (FAILED(hr)) {
       DVLOG(1) << "IAudioClient::SetEventHandle: " << std::hex << hr;
