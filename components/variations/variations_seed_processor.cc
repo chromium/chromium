@@ -346,6 +346,8 @@ void VariationsSeedProcessor::CreateTrialsFromSeed(
                                seed.study().size());
   std::vector<ProcessedStudy> filtered_studies =
       FilterAndValidateStudies(seed, client_state, layers);
+  base::UmaHistogramCounts1000("Variations.AppliedSeed.FilteredStudyCount",
+                               filtered_studies.size());
 
   for (const ProcessedStudy& study : filtered_studies) {
     bool run_simulation = base::ShouldRecordSubsampledMetric(0.01) &&

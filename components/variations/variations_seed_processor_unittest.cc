@@ -267,22 +267,47 @@ TYPED_TEST(VariationsSeedProcessorTest, EmitStudyCountMetric) {
   struct StudyCountMetricTestParams {
     VariationsSeed seed;
     int expected_study_count;
+    int expected_filtered_study_count;
   };
 
   VariationsSeed zero_study_seed;
+
   VariationsSeed one_study_seed;
   Study* study = one_study_seed.add_study();
   study->set_name("MyStudy");
   AddExperiment("Enabled", 1, study);
+
+  VariationsSeed two_studies_one_filtered_seed;
+  Study* matching_study = two_studies_one_filtered_seed.add_study();
+  matching_study->set_name("MatchingStudy");
+  AddExperiment("Enabled", 1, matching_study);
+  Study* filtered_out_study = two_studies_one_filtered_seed.add_study();
+  filtered_out_study->set_name("FilteredOutStudy");
+  // Constrain the study to a layer that does not exist in the seed so that it
+  // is filtered out regardless of client state.
+  filtered_out_study->mutable_layer()->set_layer_id(1);
+  filtered_out_study->mutable_layer()->add_layer_member_ids(1);
+  AddExperiment("Enabled", 1, filtered_out_study);
+
   std::vector<StudyCountMetricTestParams> test_cases = {
-      {.seed = zero_study_seed, .expected_study_count = 0},
-      {.seed = one_study_seed, .expected_study_count = 1}};
+      {.seed = zero_study_seed,
+       .expected_study_count = 0,
+       .expected_filtered_study_count = 0},
+      {.seed = one_study_seed,
+       .expected_study_count = 1,
+       .expected_filtered_study_count = 1},
+      {.seed = two_studies_one_filtered_seed,
+       .expected_study_count = 2,
+       .expected_filtered_study_count = 1}};
 
   for (const StudyCountMetricTestParams& test_case : test_cases) {
     base::HistogramTester histogram_tester;
     this->CreateTrialsFromSeed(test_case.seed);
     histogram_tester.ExpectUniqueSample("Variations.AppliedSeed.StudyCount",
                                         test_case.expected_study_count, 1);
+    histogram_tester.ExpectUniqueSample(
+        "Variations.AppliedSeed.FilteredStudyCount",
+        test_case.expected_filtered_study_count, 1);
   }
 }
 

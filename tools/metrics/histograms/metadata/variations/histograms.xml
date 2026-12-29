@@ -27,6 +27,18 @@ chromium-metrics-reviews@google.com.
   <variant name="Safe" summary="safe seed file"/>
 </variants>
 
+<histogram name="Variations.AppliedSeed.FilteredStudyCount" units="studies"
+    expires_after="2027-12-28">
+  <owner>caitlinfischer@google.com</owner>
+  <owner>src/base/metrics/OWNERS</owner>
+  <summary>
+    The number of valid studies in the applied variations seed that apply to the
+    client after filtering (e.g. by channel, platform, version, etc.). The seed
+    could be a regular seed or a safe seed. Recorded after filtering studies and
+    before creating field trials from them.
+  </summary>
+</histogram>
+
 <histogram name="Variations.AppliedSeed.Size" units="bytes"
     expires_after="2027-05-23">
   <owner>caitlinfischer@google.com</owner>
