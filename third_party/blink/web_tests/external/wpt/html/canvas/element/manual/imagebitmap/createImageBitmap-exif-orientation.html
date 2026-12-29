@@ -217,4 +217,29 @@ async_test(function(t) {
         }));
 }, "transferFromImageBitmap with EXIF rotation and imageOrientation from-image");
 
+async_test(function(t) {
+    const canvas = document.createElement("canvas");
+    canvas.width = 320;
+    canvas.height = 160;
+    document.body.append(canvas);
+
+    const ctx = canvas.getContext("2d");
+    loadImage("resources/squares_6.jpg")
+        .then((image) => createImageBitmap(image, { imageOrientation: "flipY", premultiplyAlpha: "none" }))
+        .then(t.step_func_done(function(imageBitmap) {
+            ctx.drawImage(imageBitmap, 0, 0);
+            // Check the corners, because the last row of the encoded image is the left edge of the bitmap.
+            for (const [x, y, ...expected] of [
+                // x, y, r, g, b, a
+                [0, 0, 255, 128, 128, 255],
+                [319, 0, 128, 128, 128, 255],
+                [0, 159, 255, 0, 0, 255],
+                [319, 159, 0, 0, 0, 255],
+            ]) {
+                const actual = ctx.getImageData(x, y, 1, 1).data;
+                assert_array_approx_equals(actual, expected, 1, `Pixel value at (${x},${y})`);
+            }
+        }));
+}, "createImageBitmap with EXIF rotation, imageOrientation flipY, premultiplyAlpha none, and no cropping");
+
 </script>

@@ -41,7 +41,7 @@ void FlipSkPixmapInPlace(SkPixmap& pm, bool horizontal) {
   const size_t row_bytes = pm.rowBytes();
   const size_t pixel_bytes = pm.info().bytesPerPixel();
   if (horizontal) {
-    for (int i = 0; i < pm.height() - 1; i++) {
+    for (int i = 0; i < pm.height(); i++) {
       for (int j = 0; j < pm.width() / 2; j++) {
         size_t first_element = i * row_bytes + j * pixel_bytes;
         size_t last_element = i * row_bytes + (j + 1) * pixel_bytes;
