@@ -68,6 +68,7 @@ import org.chromium.content.browser.webcontents.WebContentsImpl;
 import org.chromium.content.common.ContentInternalFeatures;
 import org.chromium.content_public.browser.ContentFeatureList;
 import org.chromium.content_public.browser.GlobalRenderFrameHostId;
+import org.chromium.content_public.browser.ImeAdapter;
 import org.chromium.content_public.browser.ImeEventObserver;
 import org.chromium.content_public.browser.InputMethodManagerWrapper;
 import org.chromium.content_public.browser.RenderFrameHost;
@@ -998,7 +999,7 @@ public class ImeAdapterImplTest {
                         eq(EventType.RAW_KEY_DOWN),
                         eq(0),
                         anyLong(),
-                        eq(ImeAdapterImpl.COMPOSITION_KEY_CODE),
+                        eq(ImeAdapter.COMPOSITION_KEY_CODE),
                         eq(0),
                         eq(false),
                         eq(0));
@@ -1010,7 +1011,7 @@ public class ImeAdapterImplTest {
                         eq(EventType.KEY_UP),
                         eq(0),
                         anyLong(),
-                        eq(ImeAdapterImpl.COMPOSITION_KEY_CODE),
+                        eq(ImeAdapter.COMPOSITION_KEY_CODE),
                         eq(0),
                         eq(false),
                         eq(0));
@@ -1133,7 +1134,7 @@ public class ImeAdapterImplTest {
                         eq(EventType.RAW_KEY_DOWN),
                         eq(0),
                         anyLong(),
-                        eq(ImeAdapterImpl.COMPOSITION_KEY_CODE),
+                        eq(ImeAdapter.COMPOSITION_KEY_CODE),
                         eq(0),
                         eq(false),
                         eq(0));
@@ -1213,7 +1214,7 @@ public class ImeAdapterImplTest {
                         eq(EventType.RAW_KEY_DOWN),
                         eq(0),
                         anyLong(),
-                        eq(ImeAdapterImpl.COMPOSITION_KEY_CODE),
+                        eq(ImeAdapter.COMPOSITION_KEY_CODE),
                         eq(0),
                         eq(false),
                         eq(0));

@@ -131,8 +131,6 @@ public class ImeAdapterImpl
     private static final String TAG = "Ime";
     private static final boolean DEBUG_LOGS = false;
 
-    public static final int COMPOSITION_KEY_CODE = ImeAdapter.COMPOSITION_KEY_CODE;
-
     // A map of native helper objects to their Java counterparts allows unlimited scaling in number
     // of tabs. The UserDataHost owns the ImeAdapterImpl objects. This is used since
     // UserData#destroy() is not always called when the WebContents are destroyed, leading to memory
