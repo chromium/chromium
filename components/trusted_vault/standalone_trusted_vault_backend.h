@@ -18,7 +18,6 @@
 #include "build/build_config.h"
 #include "components/signin/public/identity_manager/account_info.h"
 #include "components/trusted_vault/domain_state_handler.h"
-#include "components/trusted_vault/gpm_pin_recovery_factor.h"
 #include "components/trusted_vault/local_recovery_factor.h"
 #include "components/trusted_vault/proto/local_trusted_vault.pb.h"
 #include "components/trusted_vault/standalone_trusted_vault_storage.h"
@@ -36,6 +35,7 @@ class AccountsInCookieJarInfo;
 namespace trusted_vault {
 
 class EnrollmentHandler;
+class GpmPinRecoveryFactor;
 struct TrustedVaultKeyAndVersion;
 
 // Provides interfaces to store/remove keys to/from file storage.

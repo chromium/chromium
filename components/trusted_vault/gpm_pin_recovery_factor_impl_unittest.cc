@@ -33,6 +33,7 @@ class ErrorGpmPinStorage : public GpmPinStorage {
   explicit ErrorGpmPinStorage(Error error) : error_(error) {}
   ~ErrorGpmPinStorage() override = default;
 
+  // GpmPinStorage:
   ReadResult GetGpmPinState(const GaiaId& gaia_id) const override {
     return base::unexpected(error_);
   }

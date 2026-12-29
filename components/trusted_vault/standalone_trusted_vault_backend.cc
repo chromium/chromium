@@ -28,6 +28,7 @@
 #include "components/trusted_vault/domain_state_handler_impl.h"
 #include "components/trusted_vault/enrollment_handler.h"
 #include "components/trusted_vault/features.h"
+#include "components/trusted_vault/gpm_pin_recovery_factor.h"
 #include "components/trusted_vault/gpm_pin_recovery_factor_impl.h"
 #include "components/trusted_vault/local_recovery_factor.h"
 #include "components/trusted_vault/physical_device_recovery_factor.h"
@@ -548,8 +549,8 @@ void StandaloneTrustedVaultBackend::SetPrimaryAccount(
   }
 
   if (connection_) {
-    // |storage_| and |connection_| outlive |local_recovery_factors_| and
-    // |gpm_pin_recovery_factor_|, so passing raw pointers is ok.
+    // `storage_` and `connection_` outlive `local_recovery_factors_` and
+    // `gpm_pin_recovery_factor_`, so passing raw pointers is ok.
     local_recovery_factors_ =
         local_recovery_factors_factory_->CreateLocalRecoveryFactors(
             storage_.get(), connection_.get(), *primary_account_);
