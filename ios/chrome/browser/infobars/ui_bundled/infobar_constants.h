@@ -17,12 +17,11 @@ extern const CGFloat kInfobarTopPaddingBottomOmnibox;
 extern NSString* const kConfirmInfobarButton1AccessibilityIdentifier;
 extern NSString* const kConfirmInfobarButton2AccessibilityIdentifier;
 
-// The duration that the InfobarCoordinator banner will be presented for.
+// The duration that an infobar banner will be presented for.
 constexpr base::TimeDelta kInfobarBannerDefaultPresentationDuration =
     base::Seconds(8);
 
-// The duration that a high priority presentation InfobarCoordinator
-// banner will be presented for.
+// The duration that a high priority infobar banner will be presented for.
 constexpr base::TimeDelta kInfobarBannerLongPresentationDuration =
     base::Seconds(15);
 

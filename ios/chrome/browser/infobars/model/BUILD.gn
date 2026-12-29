@@ -13,7 +13,6 @@ source_set("model") {
   ]
   deps = [
     ":public",
-    "//ios/chrome/browser/infobars/ui_bundled/coordinators",
     "//ui/gfx",
   ]
   public_deps = [
