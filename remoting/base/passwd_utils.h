@@ -16,8 +16,6 @@
 #include "build/build_config.h"
 #include "remoting/base/loggable.h"
 
-struct passwd;
-
 namespace remoting {
 
 struct PasswdUserInfo {
@@ -34,11 +32,6 @@ struct PasswdUserInfo {
 
 base::expected<PasswdUserInfo, Loggable> GetPasswdUserInfo(
     base::cstring_view username);
-
-// Converts a `passwd` entry into a `PasswdUserInfo`. Exposed for testing edge
-// cases such as a null `pw_dir` field.
-base::expected<PasswdUserInfo, Loggable> PasswdEntryToUserInfoForTesting(
-    const struct passwd& pw);
 
 }  // namespace remoting
 

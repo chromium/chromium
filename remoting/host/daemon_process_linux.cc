@@ -16,6 +16,7 @@
 
 #include "base/command_line.h"
 #include "base/files/file_path.h"
+#include "base/files/file_util.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
 #include "base/location.h"
@@ -171,10 +172,24 @@ void DaemonProcessLinux::LaunchNetworkProcess() {
   command_line.CopySwitchesFrom(*base::CommandLine::ForCurrentProcess(),
                                 kCopiedSwitchNames);
 
-  // The network process runs as a system user without a home directory.
-  auto options =
-      LinuxWorkerProcessLauncherDelegate::LaunchOptions::CreateForSystemUser(
-          std::move(command_line), *user_info);
+  LinuxWorkerProcessLauncherDelegate::LaunchOptions options(command_line);
+  options.new_session = true;
+  options.uid = user_info->uid;
+  options.gid = user_info->gid;
+  options.supplementary_gids = user_info->supplementary_gids;
+  // The home directory of the network user is /nonexistent, so we just change
+  // the working directory to /tmp instead.
+  base::FilePath temp_dir;
+  if (!base::PathService::Get(base::DIR_TEMP, &temp_dir)) {
+    LOG(ERROR) << "Failed to get the temporary directory path.";
+    Stop(kInitializationFailed);
+    return;
+  }
+  options.working_dir = temp_dir;
+  options.environment_variables = {
+      {"LOGNAME", GetNetworkProcessUsername().data()},
+      {"USER", GetNetworkProcessUsername().data()},
+  };
   SetNetworkLauncherDelegate(
       std::make_unique<LinuxWorkerProcessLauncherDelegate>(std::move(options),
                                                            io_task_runner()));
@@ -202,9 +217,23 @@ DaemonProcessLinux::CreatePeerConnectionProcessLauncherDelegate() {
   command_line.CopySwitchesFrom(*base::CommandLine::ForCurrentProcess(),
                                 kCopiedSwitchNames);
 
-  auto options =
-      LinuxWorkerProcessLauncherDelegate::LaunchOptions::CreateForSystemUser(
-          std::move(command_line), *user_info);
+  LinuxWorkerProcessLauncherDelegate::LaunchOptions options(command_line);
+  options.new_session = true;
+  options.uid = user_info->uid;
+  options.gid = user_info->gid;
+  options.supplementary_gids = user_info->supplementary_gids;
+
+  base::FilePath temp_dir;
+  if (!base::PathService::Get(base::DIR_TEMP, &temp_dir)) {
+    LOG(ERROR) << "Failed to get the temporary directory path.";
+    return nullptr;
+  }
+  options.working_dir = temp_dir;
+  options.environment_variables = {
+      {"LOGNAME", GetPeerConnectionProcessUsername().data()},
+      {"USER", GetPeerConnectionProcessUsername().data()},
+  };
+
   return std::make_unique<LinuxWorkerProcessLauncherDelegate>(
       std::move(options), io_task_runner());
 }

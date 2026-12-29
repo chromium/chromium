@@ -4,7 +4,6 @@
 
 #include "remoting/base/passwd_utils.h"
 
-#include <pwd.h>
 #include <unistd.h>
 
 #include "build/build_config.h"
@@ -35,25 +34,6 @@ TEST(PasswdUtilsTest, GetPasswdUserInfoCurrentProcessUser) {
 TEST(PasswdUtilsTest, GetPasswdUserInfoNonexistentUser) {
   auto result = GetPasswdUserInfo("nonexistent_user_123456789_test");
   EXPECT_FALSE(result.has_value());
-}
-
-TEST(PasswdUtilsTest, NullPwDirYieldsEmptyHomeDir) {
-  std::string username = GetUsername();
-  ASSERT_FALSE(username.empty());
-
-  struct passwd pw = {};
-  pw.pw_name = username.data();
-  pw.pw_uid = getuid();
-  pw.pw_gid = getgid();
-  pw.pw_dir = nullptr;
-  pw.pw_shell = nullptr;
-
-  auto result = PasswdEntryToUserInfoForTesting(pw);
-  ASSERT_TRUE(result.has_value()) << result.error();
-  EXPECT_EQ(result->username, username);
-  EXPECT_EQ(result->uid, getuid());
-  EXPECT_EQ(result->gid, getgid());
-  EXPECT_TRUE(result->home_dir.empty());
 }
 
 }  // namespace remoting

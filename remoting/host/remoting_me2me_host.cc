@@ -1068,18 +1068,14 @@ void HostProcess::CreateAuthenticatorFactory() {
             corp_oauth_token_getter_->GetWeakPtr()));
 
 #if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
-    // In multi-process mode, the network process runs as a system user
-    // without a per-user home directory or NSS database to monitor.
-    if (!multi_process_) {
-      if (!cert_watcher_) {
-        cert_watcher_ = std::make_unique<CertificateWatcher>(
-            base::BindRepeating(&HostProcess::ShutdownHost,
-                                base::Unretained(this), kSuccessExitCode),
-            context_->file_task_runner());
-        cert_watcher_->Start();
-      }
-      cert_watcher_->SetMonitor(host_->status_monitor());
+    if (!cert_watcher_) {
+      cert_watcher_ = std::make_unique<CertificateWatcher>(
+          base::BindRepeating(&HostProcess::ShutdownHost,
+                              base::Unretained(this), kSuccessExitCode),
+          context_->file_task_runner());
+      cert_watcher_->Start();
     }
+    cert_watcher_->SetMonitor(host_->status_monitor());
 #endif  // BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
   } else {
     scoped_refptr<PairingRegistry> pairing_registry;

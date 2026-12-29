@@ -170,9 +170,12 @@ void DesktopSessionLinux::SetSessionInfo(
   base::CommandLine command_line(this_exe);
   command_line.AppendSwitchASCII(kProcessTypeSwitchName, kProcessTypeDesktop);
 
-  auto options =
-      LinuxWorkerProcessLauncherDelegate::LaunchOptions::CreateForRegularUser(
-          std::move(command_line), user_info);
+  LinuxWorkerProcessLauncherDelegate::LaunchOptions options(command_line);
+  options.new_session = true;
+  options.uid = user_info.uid;
+  options.gid = user_info.gid;
+  options.supplementary_gids = user_info.supplementary_gids;
+  options.working_dir = user_info.home_dir;
 
   // Reset Mojo endpoints before destroying/reassigning `launcher_`.
   // WorkerProcessLauncher does not synchronously invoke
