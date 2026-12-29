@@ -7543,6 +7543,26 @@
             ]
         }
     ],
+    "DesktopCaptureBudgetUseThreadTicks": [
+        {
+            "platforms": [
+                "android",
+                "android_desktop",
+                "chromeos",
+                "linux",
+                "mac",
+                "windows"
+            ],
+            "experiments": [
+                {
+                    "name": "Enabled",
+                    "enable_features": [
+                        "DesktopCaptureBudgetUseThreadTicks"
+                    ]
+                }
+            ]
+        }
+    ],
     "DesktopCapturePermissionCheckerPreMacos14_4": [
         {
             "platforms": [
