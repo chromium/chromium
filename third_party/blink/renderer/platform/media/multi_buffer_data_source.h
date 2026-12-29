@@ -56,6 +56,7 @@ class PLATFORM_EXPORT MultiBufferDataSource
         media::DataSource::CacheMode cache_mode,
         media::DataSource::EncodingMode encoding_mode,
         media::DataSource::CorsMode cors_mode,
+        media::DataSource::FrameOriginPolicy frame_origin_policy,
         base::OnceCallback<void(scoped_refptr<UrlData>)>)>;
 
     ~Factory() override;
@@ -72,6 +73,7 @@ class PLATFORM_EXPORT MultiBufferDataSource
         media::DataSource::CacheMode cache_mode,
         media::DataSource::EncodingMode encoding_mode,
         media::DataSource::CorsMode cors_mode,
+        media::DataSource::FrameOriginPolicy frame_origin_policy,
         base::OnceCallback<void(std::unique_ptr<media::CrossOriginDataSource>)>
             cb) override;
 

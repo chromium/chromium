@@ -239,10 +239,14 @@ class MockDataSourceFactory : public CrossOriginDataSource::Factory {
               DataSource::CacheMode cache_mode,
               DataSource::EncodingMode encoding_mode,
               DataSource::CorsMode cors_mode,
+              DataSource::FrameOriginPolicy frame_origin_policy,
               base::OnceCallback<void(std::unique_ptr<CrossOriginDataSource>)>
                   cb) override;
 
   std::optional<DataSource::CorsMode> GetRequestedCorsMode(
+      const GURL& uri) const;
+
+  std::optional<DataSource::FrameOriginPolicy> GetRequestedFrameOriginPolicy(
       const GURL& uri) const;
 
   // The Setup mock method allows tests to intercept data source creation and
@@ -312,6 +316,8 @@ class MockDataSourceFactory : public CrossOriginDataSource::Factory {
   std::vector<std::pair<GURL, std::tuple<size_t, size_t, int>>>
       url_read_expectations_;
   base::flat_map<GURL, DataSource::CorsMode> requested_cors_modes_;
+  base::flat_map<GURL, DataSource::FrameOriginPolicy>
+      requested_frame_origin_policies_;
 };
 
 class MockHlsNetworkAccess : public HlsNetworkAccess {
@@ -324,7 +330,9 @@ class MockHlsNetworkAccess : public HlsNetworkAccess {
                HlsDataSourceProvider::ReadCb));
   MOCK_METHOD(void,
               ReadManifest,
-              (const GURL& uri, HlsDataSourceProvider::ReadCb cb));
+              (const GURL& uri,
+               HlsDataSourceProvider::ReadCb cb,
+               DataSource::FrameOriginPolicy frame_origin_policy));
   MOCK_METHOD(void,
               ReadMediaSegment,
               (const hls::MediaSegment&,

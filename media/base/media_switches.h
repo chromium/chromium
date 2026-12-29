@@ -210,6 +210,7 @@ MEDIA_EXPORT BASE_DECLARE_FEATURE(kHardwareSecureDecryptionVp9);
 MEDIA_EXPORT BASE_DECLARE_FEATURE(kHeadlessCaptionEarlyStart);
 // Enable experimental headless captions.
 MEDIA_EXPORT BASE_DECLARE_FEATURE(kHeadlessLiveCaption);
+MEDIA_EXPORT BASE_DECLARE_FEATURE(kHlsBlockCrossOriginManifestFrameAccess);
 MEDIA_EXPORT BASE_DECLARE_FEATURE(kHlsEnforceManifestMimeAndNosniff);
 MEDIA_EXPORT BASE_DECLARE_FEATURE(kHlsRestrictCrossOriginManifests);
 MEDIA_EXPORT BASE_DECLARE_FEATURE(kIamfWebAudioStreamLayout);

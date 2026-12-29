@@ -9,17 +9,21 @@
 #include "base/threading/sequence_bound.h"
 #include "media/filters/hls_data_source_provider.h"
 #include "media/filters/hls_network_access.h"
+#include "url/origin.h"
 
 namespace media {
 
 class MEDIA_EXPORT HlsNetworkAccessImpl final : public HlsNetworkAccess {
  public:
-  explicit HlsNetworkAccessImpl(base::SequenceBound<HlsDataSourceProvider> dsp);
+  HlsNetworkAccessImpl(base::SequenceBound<HlsDataSourceProvider> dsp,
+                       url::Origin frame_origin);
 
   ~HlsNetworkAccessImpl() override;
 
   // HlsNetworkAccess implementation
-  void ReadManifest(const GURL& uri, HlsDataSourceProvider::ReadCb cb) override;
+  void ReadManifest(const GURL& uri,
+                    HlsDataSourceProvider::ReadCb cb,
+                    DataSource::FrameOriginPolicy frame_origin_policy) override;
   void ReadMediaSegment(const hls::MediaSegment& segment,
                         bool read_chunked,
                         bool include_init_segment,
@@ -47,13 +51,16 @@ class MEDIA_EXPORT HlsNetworkAccessImpl final : public HlsNetworkAccess {
       DataSource::CacheMode cache_mode = DataSource::CacheMode::kHitCache,
       DataSource::EncodingMode encoding_mode =
           DataSource::EncodingMode::kIdentity,
-      bool is_manifest = false);
+      bool is_manifest = false,
+      DataSource::FrameOriginPolicy frame_origin_policy =
+          DataSource::FrameOriginPolicy::kAllow);
 
   // Ensure that safe member fields are only accessed on the media sequence.
   SEQUENCE_CHECKER(media_sequence_checker_);
 
   base::SequenceBound<HlsDataSourceProvider> data_source_provider_
       GUARDED_BY_CONTEXT(media_sequence_checker_);
+  const url::Origin frame_origin_;
   base::WeakPtrFactory<HlsNetworkAccessImpl> weak_factory_{this};
 };
 

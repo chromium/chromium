@@ -48,11 +48,11 @@ const std::string kSimpleMediaPlaylist =
     "#EXT-X-TARGETDURATION:10\n"
     "#EXT-X-VERSION:3\n"
     "#EXTINF:9.009,\n"
-    "http://media.example.com/first.ts\n"
+    "first.ts\n"
     "#EXTINF:9.009,\n"
-    "http://media.example.com/second.ts\n"
+    "second.ts\n"
     "#EXTINF:3.003,\n"
-    "http://media.example.com/third.ts\n"
+    "third.ts\n"
     "#EXT-X-ENDLIST\n";
 
 const std::string kSimpleLiveMediaPlaylist =
@@ -305,7 +305,7 @@ class HlsManifestDemuxerEngineTest : public testing::Test {
   base::test::TaskEnvironment task_environment_{
       base::test::TaskEnvironment::TimeSource::MOCK_TIME};
   std::unique_ptr<HlsManifestDemuxerEngine> engine_;
-  base::test::TestFuture<void> dsp_destroyed_;
+  std::optional<base::test::TestFuture<void>> dsp_destroyed_;
 
   base::OnceClosure pending_url_fetch_;
 
@@ -502,11 +502,20 @@ class HlsManifestDemuxerEngineTest : public testing::Test {
 
     EXPECT_CALL(*mock_dsp_, ReadFromExistingStream(_, _)).Times(0);
 
+    GURL url = GURL("http://media.example.com/manifest.m3u8");
+    RecreateEngine(url, url::Origin::Create(url));
+  }
+
+  void RecreateEngine(GURL root_url, url::Origin security_origin) {
+    if (engine_) {
+      engine_->Stop();
+      engine_.reset();
+      EXPECT_TRUE(dsp_destroyed_->Wait());
+    }
+    dsp_destroyed_.emplace();
     base::SequenceBound<FakeHlsDataSourceProvider> dsp(
         task_environment_.GetMainThreadTaskRunner(), mock_dsp_.get(),
-        dsp_destroyed_.GetCallback());
-
-    GURL url = GURL("http://media.example.com/manifest.m3u8");
+        dsp_destroyed_->GetCallback());
     engine_ = std::make_unique<HlsManifestDemuxerEngine>(
         std::move(dsp), base::SingleThreadTaskRunner::GetCurrentDefault(),
         std::make_unique<ForwardingTrackManager>(
@@ -516,7 +525,8 @@ class HlsManifestDemuxerEngineTest : public testing::Test {
                                 base::Unretained(this)),
             base::BindRepeating(&HlsManifestDemuxerEngineTest::SetTrackState,
                                 base::Unretained(this))),
-        false, url::Origin::Create(url), url, media_log_.get());
+        false, std::move(security_origin), std::move(root_url),
+        media_log_.get());
   }
 
   void InitializeEngine() {
@@ -538,8 +548,11 @@ class HlsManifestDemuxerEngineTest : public testing::Test {
   }
 
   ~HlsManifestDemuxerEngineTest() override {
-    engine_->Stop();
-    EXPECT_TRUE(dsp_destroyed_.Wait());
+    if (engine_) {
+      engine_->Stop();
+      engine_.reset();
+      EXPECT_TRUE(dsp_destroyed_->Wait());
+    }
   }
 };
 
@@ -883,7 +896,7 @@ TEST_F(HlsManifestDemuxerEngineTest, SeekAfterErrorFails) {
   // When one of the renditions surfaces an error, ManifestDemuxer will request
   // that the engine stop. Mimic that here.
   engine_->Stop();
-  ASSERT_TRUE(dsp_destroyed_.Wait());
+  ASSERT_TRUE(dsp_destroyed_->Wait());
 
   // Now if we try to seek, the response should be an instant aborted error.
   base::test::TestFuture<ManifestDemuxer::SeekResponse> seek_resp;
@@ -1400,6 +1413,128 @@ TEST_F(HlsManifestDemuxerEngineTest, TestPersistentTainting) {
   // The engine should persistently report that it would taint the origin even
   // though the latest data source did not taint the origin.
   EXPECT_TRUE(engine_->WouldTaintOrigin());
+}
+
+TEST_F(HlsManifestDemuxerEngineTest,
+       CrossOriginMediaPlaylistRejectsFrameOriginSegment) {
+  const GURL root_url("http://cdn.example/manifest.m3u8");
+  const auto frame_origin =
+      url::Origin::Create(GURL("http://media.example.com/"));
+  RecreateEngine(root_url, frame_origin);
+
+  // `kShortMediaPlaylist` references `http://media.example.com/first.ts`
+  // (the frame's origin). The root manifest fetch must use
+  // `kBlockCrossOriginRedirects`, and the frame-origin segment must be
+  // rejected before `ReadFromUrl` is invoked for it.
+  EXPECT_CALL(*mock_dsp_,
+              ReadFromUrl(SegmentMatches(root_url.spec(), std::nullopt), _))
+      .WillOnce([root_url](HlsDataSourceProvider::UrlDataSegment segment,
+                           HlsDataSourceProvider::ReadCb cb) {
+        EXPECT_EQ(segment.frame_origin_policy,
+                  DataSource::FrameOriginPolicy::kBlockCrossOriginRedirects);
+        std::move(cb).Run(StringHlsDataSourceStreamFactory::CreateStream(
+            kShortMediaPlaylist,
+            hls::SecurityMetadata::CreateForTesting(root_url, false),
+            root_url));
+      });
+  EXPECT_CALL(*mock_dsp_, ReadFromUrl(UrlExtensionMatches(".ts"), _)).Times(0);
+  EXPECT_CALL(*this, InitFailure(_));
+
+  InitializeEngine();
+}
+
+TEST_F(HlsManifestDemuxerEngineTest,
+       CrossOriginMultivariantRejectsFrameOriginChildPlaylist) {
+  const GURL root_url("http://cdn.example/master.m3u8");
+  const auto frame_origin =
+      url::Origin::Create(GURL("http://media.example.com/"));
+  RecreateEngine(root_url, frame_origin);
+
+  const std::string multivariant_pointing_to_frame =
+      "#EXTM3U\n"
+      "#EXT-X-STREAM-INF:BANDWIDTH=1280000\n"
+      "http://media.example.com/child.m3u8\n";
+
+  EXPECT_CALL(*mock_dsp_,
+              ReadFromUrl(SegmentMatches(root_url.spec(), std::nullopt), _))
+      .WillOnce([&](HlsDataSourceProvider::UrlDataSegment segment,
+                    HlsDataSourceProvider::ReadCb cb) {
+        EXPECT_EQ(segment.frame_origin_policy,
+                  DataSource::FrameOriginPolicy::kBlockCrossOriginRedirects);
+        std::move(cb).Run(StringHlsDataSourceStreamFactory::CreateStream(
+            multivariant_pointing_to_frame,
+            hls::SecurityMetadata::CreateForTesting(root_url, false),
+            root_url));
+      });
+  EXPECT_CALL(*mock_dsp_,
+              ReadFromUrl(SegmentMatches("http://media.example.com/child.m3u8",
+                                         std::nullopt),
+                          _))
+      .Times(0);
+  EXPECT_CALL(*this, TrackNameAdded(_, _)).Times(testing::AnyNumber());
+  EXPECT_CALL(*this, TrackChangedState(_, _, _)).Times(testing::AnyNumber());
+  EXPECT_CALL(*this, InitFailure(_));
+
+  InitializeEngine();
+}
+
+TEST_F(HlsManifestDemuxerEngineTest,
+       CrossOriginMultivariantPropagatesBlockPolicyToChildPlaylistAndSegment) {
+  const GURL root_url("http://cdn.example/master.m3u8");
+  const GURL child_url("http://cdn.example/low.m3u8");
+  const GURL segment_url("http://cdn.example/first.ts");
+  const auto frame_origin =
+      url::Origin::Create(GURL("http://media.example.com/"));
+  RecreateEngine(root_url, frame_origin);
+
+  const std::string multivariant_on_cdn =
+      "#EXTM3U\n"
+      "#EXT-X-STREAM-INF:BANDWIDTH=1280000\n"
+      "low.m3u8\n";
+
+  EXPECT_CALL(*mock_mdeh_, SetSequenceMode("primary", true));
+  EXPECT_CALL(*mock_mdeh_, SetDuration(21.021));
+  EXPECT_CALL(*mock_mdeh_,
+              AddRole("primary", RelaxedParserSupportedType::kMP2T));
+  EXPECT_CALL(*this, TrackNameAdded(_, _)).Times(testing::AnyNumber());
+  EXPECT_CALL(*this, TrackChangedState(_, _, _)).Times(testing::AnyNumber());
+
+  EXPECT_CALL(*mock_dsp_,
+              ReadFromUrl(SegmentMatches(root_url.spec(), std::nullopt), _))
+      .WillOnce([&](HlsDataSourceProvider::UrlDataSegment segment,
+                    HlsDataSourceProvider::ReadCb cb) {
+        EXPECT_EQ(segment.frame_origin_policy,
+                  DataSource::FrameOriginPolicy::kBlockCrossOriginRedirects);
+        std::move(cb).Run(StringHlsDataSourceStreamFactory::CreateStream(
+            multivariant_on_cdn,
+            hls::SecurityMetadata::CreateForTesting(root_url, false),
+            root_url));
+      });
+  EXPECT_CALL(*mock_dsp_,
+              ReadFromUrl(SegmentMatches(child_url.spec(), std::nullopt), _))
+      .WillOnce([&](HlsDataSourceProvider::UrlDataSegment segment,
+                    HlsDataSourceProvider::ReadCb cb) {
+        EXPECT_EQ(segment.frame_origin_policy,
+                  DataSource::FrameOriginPolicy::kBlock);
+        std::move(cb).Run(StringHlsDataSourceStreamFactory::CreateStream(
+            kSimpleMediaPlaylist,
+            hls::SecurityMetadata::CreateForTesting(child_url, false),
+            child_url));
+      });
+  EXPECT_CALL(*mock_dsp_,
+              ReadFromUrl(SegmentMatches(segment_url.spec(), std::nullopt), _))
+      .WillOnce([&](HlsDataSourceProvider::UrlDataSegment segment,
+                    HlsDataSourceProvider::ReadCb cb) {
+        EXPECT_EQ(segment.frame_origin_policy,
+                  DataSource::FrameOriginPolicy::kBlock);
+        std::move(cb).Run(StringHlsDataSourceStreamFactory::CreateStream(
+            "media content!",
+            hls::SecurityMetadata::CreateForTesting(segment_url, false),
+            segment_url));
+      });
+  EXPECT_CALL(*this, InitSuccess());
+
+  InitializeEngine();
 }
 
 }  // namespace media

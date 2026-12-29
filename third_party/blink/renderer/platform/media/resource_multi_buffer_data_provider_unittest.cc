@@ -99,10 +99,13 @@ class ResourceMultiBufferDataProviderTest : public testing::Test {
   void Initialize(const char* url,
                   int first_position,
                   media::DataSource::EncodingMode encoding_mode =
-                      media::DataSource::EncodingMode::kIdentity) {
+                      media::DataSource::EncodingMode::kIdentity,
+                  media::DataSource::FrameOriginPolicy frame_origin_policy =
+                      media::DataSource::FrameOriginPolicy::kAllow) {
     url_ = KURL(url);
-    url_data_ = url_index_->GetByUrl(url_, cors_mode_, UrlData::kNormal,
-                                     security_origin_, encoding_mode);
+    url_data_ = url_index_->GetByUrl(
+        url_, cors_mode_, UrlData::kNormal, security_origin_, encoding_mode,
+        UrlData::ServiceWorkerMode::kAllow, frame_origin_policy);
     url_data_->set_etag(kEtag);
     DCHECK(url_data_);
     url_data_->OnRedirect(
@@ -5027,6 +5030,414 @@ TEST_F(ResourceMultiBufferDataProviderTest,
   testing::Mock::VerifyAndClearExpectations(&fetch_context_);
   EXPECT_TRUE(destination->HasFailed());
   EXPECT_TRUE(destination->is_cors_cross_origin());
+
+  loader_ = nullptr;
+  reader.reset();
+  StopWhenLoad();
+}
+
+TEST_F(ResourceMultiBufferDataProviderTest,
+       FrameOriginPolicyBlockRejectsDirectAndUpgradeRequestsBeforeLoading) {
+  security_origin_ = SecurityOrigin::Create(KURL("https://frame.example/"));
+
+  // Direct frame-origin request is rejected before creating a URLLoader.
+  {
+    Initialize("https://frame.example/secret.ts", 0,
+               media::DataSource::EncodingMode::kIdentity,
+               media::DataSource::FrameOriginPolicy::kBlock);
+    EXPECT_CALL(fetch_context_, CreateUrlLoader(_)).Times(0);
+    base::RunLoop run_loop;
+    EXPECT_CALL(*this, RedirectCallback(testing::IsNull()))
+        .WillOnce(
+            [&run_loop](const scoped_refptr<UrlData>&) { run_loop.Quit(); });
+    Start();
+    run_loop.Run();
+    EXPECT_TRUE(url_data_->HasFailed());
+    loader_ = nullptr;
+    StopWhenLoad();
+  }
+
+  // Same-host HTTP URLs that mixed-content autoupgrade could rewrite into the
+  // HTTPS frame origin are also rejected before creating a URLLoader.
+  {
+    Initialize("http://frame.example/secret.ts", 0,
+               media::DataSource::EncodingMode::kIdentity,
+               media::DataSource::FrameOriginPolicy::kBlock);
+    EXPECT_CALL(fetch_context_, CreateUrlLoader(_)).Times(0);
+    base::RunLoop run_loop;
+    EXPECT_CALL(*this, RedirectCallback(testing::IsNull()))
+        .WillOnce(
+            [&run_loop](const scoped_refptr<UrlData>&) { run_loop.Quit(); });
+    Start();
+    run_loop.Run();
+    EXPECT_TRUE(url_data_->HasFailed());
+    loader_ = nullptr;
+    StopWhenLoad();
+  }
+
+  // Cross-origin resources are still allowed under `kBlock`.
+  {
+    Initialize("https://cdn.example/segment.ts", 0,
+               media::DataSource::EncodingMode::kIdentity,
+               media::DataSource::FrameOriginPolicy::kBlock);
+    EXPECT_CALL(fetch_context_, CreateUrlLoader(_));
+    Start();
+    FullResponse(1024);
+    EXPECT_FALSE(url_data_->HasFailed());
+    StopWhenLoad();
+  }
+}
+
+TEST_F(ResourceMultiBufferDataProviderTest,
+       FrameOriginPolicyBlockRejectsRedirectsToFrameOriginBeforeFollowing) {
+  security_origin_ = SecurityOrigin::Create(KURL("https://frame.example/"));
+
+  // Cross-origin -> frame-origin redirect is blocked in `WillFollowRedirect`.
+  {
+    Initialize("https://cdn.example/segment.ts", 0,
+               media::DataSource::EncodingMode::kIdentity,
+               media::DataSource::FrameOriginPolicy::kBlock);
+    Start();
+
+    EXPECT_CALL(*this, RedirectCallback(testing::IsNull()));
+    WebURLResponse redirect_response(url_);
+    redirect_response.SetHttpStatusCode(302);
+    EXPECT_FALSE(loader_->WillFollowRedirect(
+        KURL("https://frame.example/secret.ts"), redirect_response));
+    EXPECT_TRUE(url_data_->HasFailed());
+    loader_ = nullptr;
+    StopWhenLoad();
+  }
+
+  // Cross-origin -> same-host HTTP redirect (autoupgrade target) is also
+  // blocked before following.
+  {
+    Initialize("https://cdn.example/segment.ts", 0,
+               media::DataSource::EncodingMode::kIdentity,
+               media::DataSource::FrameOriginPolicy::kBlock);
+    Start();
+
+    EXPECT_CALL(*this, RedirectCallback(testing::IsNull()));
+    WebURLResponse redirect_response(url_);
+    redirect_response.SetHttpStatusCode(302);
+    EXPECT_FALSE(loader_->WillFollowRedirect(
+        KURL("http://frame.example/secret.ts"), redirect_response));
+    EXPECT_TRUE(url_data_->HasFailed());
+    loader_ = nullptr;
+    StopWhenLoad();
+  }
+
+  // Cross-origin -> other cross-origin redirect succeeds and keeps `kBlock`.
+  {
+    Initialize("https://cdn.example/segment.ts", 0,
+               media::DataSource::EncodingMode::kIdentity,
+               media::DataSource::FrameOriginPolicy::kBlock);
+    Start();
+
+    const KURL other_cdn("https://other-cdn.example/segment.ts");
+    WebURLResponse redirect_response(url_);
+    redirect_response.SetHttpStatusCode(302);
+    EXPECT_TRUE(loader_->WillFollowRedirect(other_cdn, redirect_response));
+
+    scoped_refptr<UrlData> destination;
+    EXPECT_CALL(*this, RedirectCallback(testing::NotNull()))
+        .WillOnce(testing::SaveArg<0>(&destination));
+    WebURLResponse response(other_cdn);
+    response.SetHttpStatusCode(kHttpOK);
+    response.SetExpectedContentLength(1024);
+    loader_->DidReceiveResponse(response);
+    ASSERT_TRUE(destination);
+    EXPECT_EQ(destination->frame_origin_policy(),
+              media::DataSource::FrameOriginPolicy::kBlock);
+    StopWhenLoad();
+  }
+}
+
+TEST_F(ResourceMultiBufferDataProviderTest,
+       FrameOriginPolicyBlockRejectsFrameOriginResponseAndSwSubstitution) {
+  security_origin_ = SecurityOrigin::Create(KURL("https://frame.example/"));
+
+  // A Service Worker substituting a frame-origin response for a cross-origin
+  // request is rejected in `DidReceiveResponse` before body bytes or indexing.
+  {
+    Initialize("https://cdn.example/segment.ts", 0,
+               media::DataSource::EncodingMode::kIdentity,
+               media::DataSource::FrameOriginPolicy::kBlock);
+    Start();
+
+    EXPECT_CALL(*this, RedirectCallback(testing::IsNull()));
+    const KURL frame_secret("https://frame.example/secret.ts");
+    WebURLResponse response(url_);
+    response.SetHttpStatusCode(kHttpOK);
+    response.SetExpectedContentLength(1024);
+    response.SetWasFetchedViaServiceWorker(true);
+    response.SetUrlListViaServiceWorker(std::vector<WebURL>{frame_secret});
+    loader_->DidReceiveResponse(response);
+    EXPECT_TRUE(url_data_->HasFailed());
+    loader_ = nullptr;
+    StopWhenLoad();
+  }
+
+  // Even if the initial request had a distinct port (not matched in `Start`),
+  // a response resolving to the frame origin is rejected in
+  // `DidReceiveResponse`.
+  {
+    Initialize("http://frame.example:8080/segment.ts", 0,
+               media::DataSource::EncodingMode::kIdentity,
+               media::DataSource::FrameOriginPolicy::kBlock);
+    Start();
+
+    EXPECT_CALL(*this, RedirectCallback(testing::IsNull()));
+    WebURLResponse response(KURL("https://frame.example/secret.ts"));
+    response.SetHttpStatusCode(kHttpOK);
+    response.SetExpectedContentLength(1024);
+    loader_->DidReceiveResponse(response);
+    EXPECT_TRUE(url_data_->HasFailed());
+    loader_ = nullptr;
+    StopWhenLoad();
+  }
+}
+
+TEST_F(ResourceMultiBufferDataProviderTest,
+       FrameOriginPolicyBlockCrossOriginRedirects) {
+  security_origin_ = SecurityOrigin::Create(KURL("https://frame.example/"));
+  cors_mode_ = UrlData::CORS_ANONYMOUS;
+
+  // 1. Direct frame-origin manifest load succeeds.
+  {
+    Initialize(
+        "https://frame.example/root.m3u8", 0,
+        media::DataSource::EncodingMode::kIdentity,
+        media::DataSource::FrameOriginPolicy::kBlockCrossOriginRedirects);
+    Start();
+    FullResponse(1024);
+    EXPECT_FALSE(url_data_->HasFailed());
+    StopWhenLoad();
+  }
+
+  // 2. Same-origin redirect on frame origin succeeds and preserves policy.
+  {
+    Initialize(
+        "https://frame.example/a.m3u8", 0,
+        media::DataSource::EncodingMode::kIdentity,
+        media::DataSource::FrameOriginPolicy::kBlockCrossOriginRedirects);
+    Start();
+
+    const KURL same_origin_target("https://frame.example/b.m3u8");
+    WebURLResponse redirect_response(url_);
+    redirect_response.SetHttpStatusCode(302);
+    EXPECT_TRUE(
+        loader_->WillFollowRedirect(same_origin_target, redirect_response));
+
+    scoped_refptr<UrlData> destination;
+    EXPECT_CALL(*this, RedirectCallback(testing::NotNull()))
+        .WillOnce(testing::SaveArg<0>(&destination));
+    WebURLResponse response(same_origin_target);
+    response.SetHttpStatusCode(kHttpOK);
+    response.SetExpectedContentLength(1024);
+    loader_->DidReceiveResponse(response);
+    ASSERT_TRUE(destination);
+    EXPECT_EQ(destination->frame_origin_policy(),
+              media::DataSource::FrameOriginPolicy::kBlockCrossOriginRedirects);
+    StopWhenLoad();
+  }
+
+  // 3. Direct same-host HTTP->HTTPS mixed-content autoupgrade succeeds.
+  {
+    Initialize(
+        "http://frame.example/root.m3u8", 0,
+        media::DataSource::EncodingMode::kIdentity,
+        media::DataSource::FrameOriginPolicy::kBlockCrossOriginRedirects);
+    Start();
+
+    WebURLResponse response(KURL("https://frame.example/root.m3u8"));
+    response.SetHttpStatusCode(kHttpOK);
+    response.SetExpectedContentLength(1024);
+    loader_->DidReceiveResponse(response);
+    EXPECT_FALSE(url_data_->HasFailed());
+    StopWhenLoad();
+  }
+
+  // 4. Forward cross-origin redirect (frame -> cdn) succeeds and tightens
+  // destination policy to `kBlock`.
+  {
+    Initialize(
+        "https://frame.example/root.m3u8", 0,
+        media::DataSource::EncodingMode::kIdentity,
+        media::DataSource::FrameOriginPolicy::kBlockCrossOriginRedirects);
+    Start();
+
+    const KURL cdn_target("https://cdn.example/root.m3u8");
+    WebURLResponse redirect_response(url_);
+    redirect_response.SetHttpStatusCode(302);
+    EXPECT_TRUE(loader_->WillFollowRedirect(cdn_target, redirect_response));
+
+    scoped_refptr<UrlData> destination;
+    EXPECT_CALL(*this, RedirectCallback(testing::NotNull()))
+        .WillOnce(testing::SaveArg<0>(&destination));
+    WebURLResponse response(cdn_target);
+    response.SetHttpStatusCode(kHttpOK);
+    response.SetExpectedContentLength(1024);
+    loader_->DidReceiveResponse(response);
+    ASSERT_TRUE(destination);
+    EXPECT_EQ(destination->frame_origin_policy(),
+              media::DataSource::FrameOriginPolicy::kBlock);
+    StopWhenLoad();
+  }
+
+  // 5. Bounce-back redirect (frame -> cdn -> frame) is blocked before
+  // following the second hop.
+  {
+    Initialize(
+        "https://frame.example/root.m3u8", 0,
+        media::DataSource::EncodingMode::kIdentity,
+        media::DataSource::FrameOriginPolicy::kBlockCrossOriginRedirects);
+    Start();
+
+    const KURL cdn_mid("https://cdn.example/bounce");
+    WebURLResponse hop1(url_);
+    hop1.SetHttpStatusCode(302);
+    EXPECT_TRUE(loader_->WillFollowRedirect(cdn_mid, hop1));
+
+    EXPECT_CALL(*this, RedirectCallback(testing::IsNull()));
+    WebURLResponse hop2(cdn_mid);
+    hop2.SetHttpStatusCode(302);
+    EXPECT_FALSE(loader_->WillFollowRedirect(
+        KURL("https://frame.example/secret"), hop2));
+    EXPECT_TRUE(url_data_->HasFailed());
+    loader_ = nullptr;
+    StopWhenLoad();
+  }
+
+  // 6. Cross-origin -> frame redirect (and cross-origin -> HTTP frame upgrade)
+  // are both blocked before following.
+  for (const char* target :
+       {"https://frame.example/secret", "http://frame.example/secret"}) {
+    Initialize(
+        "https://cdn.example/root.m3u8", 0,
+        media::DataSource::EncodingMode::kIdentity,
+        media::DataSource::FrameOriginPolicy::kBlockCrossOriginRedirects);
+    Start();
+
+    EXPECT_CALL(*this, RedirectCallback(testing::IsNull()));
+    WebURLResponse redirect_response(url_);
+    redirect_response.SetHttpStatusCode(302);
+    EXPECT_FALSE(loader_->WillFollowRedirect(KURL(target), redirect_response));
+    EXPECT_TRUE(url_data_->HasFailed());
+    loader_ = nullptr;
+    StopWhenLoad();
+  }
+
+  // 7. Cross-origin manifest substituted by a Service Worker with a
+  // frame-origin response is rejected in `DidReceiveResponse`.
+  {
+    Initialize(
+        "https://cdn.example/root.m3u8", 0,
+        media::DataSource::EncodingMode::kIdentity,
+        media::DataSource::FrameOriginPolicy::kBlockCrossOriginRedirects);
+    Start();
+
+    EXPECT_CALL(*this, RedirectCallback(testing::IsNull()));
+    WebURLResponse response(url_);
+    response.SetHttpStatusCode(kHttpOK);
+    response.SetExpectedContentLength(1024);
+    response.SetWasFetchedViaServiceWorker(true);
+    response.SetUrlListViaServiceWorker(
+        std::vector<WebURL>{KURL("https://frame.example/secret.m3u8")});
+    loader_->DidReceiveResponse(response);
+    EXPECT_TRUE(url_data_->HasFailed());
+    loader_ = nullptr;
+    StopWhenLoad();
+  }
+}
+
+TEST_F(ResourceMultiBufferDataProviderTest,
+       FrameOriginPolicyBlockCrossOriginRedirectsUnindexedReplay) {
+  security_origin_ = SecurityOrigin::Create(KURL("https://app.frame.example/"));
+  cors_mode_ = UrlData::CORS_ANONYMOUS;
+
+  // Root manifest redirects same-origin -> cross-site -> same-site sibling
+  // (`app.frame.example -> app.frame.example/v2 -> other.example ->
+  // static.frame.example`). Because `final_relation < max_origin_relation`,
+  // `destination` is unindexed and replays from `original_request_url_`
+  // (`https://app.frame.example/root.m3u8`), so it must retain
+  // `kBlockCrossOriginRedirects` rather than tightening to `kBlock`.
+  Initialize("https://app.frame.example/root.m3u8", 0,
+             media::DataSource::EncodingMode::kIdentity,
+             media::DataSource::FrameOriginPolicy::kBlockCrossOriginRedirects);
+  auto reader = CreateReader(kDataSize * 2);
+  Start();
+
+  const KURL hop1_same_origin("https://app.frame.example/v2.m3u8");
+  const KURL hop2_cross_site("https://other.example/mid");
+  const KURL hop3_same_site("https://static.frame.example/final.m3u8");
+
+  WebURLResponse r1(url_);
+  r1.SetHttpStatusCode(302);
+  ASSERT_TRUE(loader_->WillFollowRedirect(hop1_same_origin, r1));
+  WebURLResponse r2(hop1_same_origin);
+  r2.SetHttpStatusCode(302);
+  ASSERT_TRUE(loader_->WillFollowRedirect(hop2_cross_site, r2));
+  WebURLResponse r3(hop2_cross_site);
+  r3.SetHttpStatusCode(302);
+  ASSERT_TRUE(loader_->WillFollowRedirect(hop3_same_site, r3));
+
+  scoped_refptr<UrlData> destination;
+  EXPECT_CALL(*this, RedirectCallback(testing::NotNull()))
+      .WillOnce(testing::SaveArg<0>(&destination));
+  WebURLResponse part1(hop3_same_site);
+  part1.SetHttpStatusCode(kHttpPartialContent);
+  part1.SetHttpHeaderField(WebString::FromUtf8("Content-Range"),
+                           WebString::FromUtf8("bytes 0-1023/2048"));
+  part1.SetExpectedContentLength(1024);
+  loader_->DidReceiveResponse(part1);
+
+  ASSERT_TRUE(destination);
+  EXPECT_TRUE(destination->has_original_request_url());
+  EXPECT_EQ(destination->request_url(),
+            KURL("https://app.frame.example/root.m3u8"));
+  EXPECT_EQ(destination->frame_origin_policy(),
+            media::DataSource::FrameOriginPolicy::kBlockCrossOriginRedirects);
+  EXPECT_FALSE(destination->HasFailed());
+
+  // Follow-up range request replays from `original_request_url_` through the
+  // same redirect chain and succeeds.
+  auto replay_loader = std::make_unique<ResourceMultiBufferDataProvider>(
+      destination.get(), /*pos=*/1024, /*is_client_audio_element=*/false,
+      task_environment_.GetMainThreadTaskRunner());
+  loader_ = replay_loader.get();
+  destination->multibuffer()->AddProvider(std::move(replay_loader));
+  EXPECT_CALL(fetch_context_, CreateUrlLoader(_));
+  Start();
+  ASSERT_FALSE(destination->HasFailed());
+
+  ASSERT_TRUE(loader_->WillFollowRedirect(hop1_same_origin, r1));
+  ASSERT_TRUE(loader_->WillFollowRedirect(hop2_cross_site, r2));
+  ASSERT_TRUE(loader_->WillFollowRedirect(hop3_same_site, r3));
+
+  WebURLResponse part2(hop3_same_site);
+  part2.SetHttpStatusCode(kHttpPartialContent);
+  part2.SetHttpHeaderField(WebString::FromUtf8("Content-Range"),
+                           WebString::FromUtf8("bytes 1024-2047/2048"));
+  part2.SetExpectedContentLength(1024);
+  loader_->DidReceiveResponse(part2);
+  EXPECT_FALSE(destination->HasFailed());
+
+  // A subsequent replay that attempts to bounce back to the exact frame origin
+  // (`other.example -> app.frame.example`) is still blocked before following.
+  auto bounce_loader = std::make_unique<ResourceMultiBufferDataProvider>(
+      destination.get(), /*pos=*/1536, /*is_client_audio_element=*/false,
+      task_environment_.GetMainThreadTaskRunner());
+  loader_ = bounce_loader.get();
+  destination->multibuffer()->AddProvider(std::move(bounce_loader));
+  EXPECT_CALL(fetch_context_, CreateUrlLoader(_));
+  Start();
+
+  ASSERT_TRUE(loader_->WillFollowRedirect(hop1_same_origin, r1));
+  ASSERT_TRUE(loader_->WillFollowRedirect(hop2_cross_site, r2));
+  EXPECT_FALSE(loader_->WillFollowRedirect(
+      KURL("https://app.frame.example/secret.m3u8"), r3));
+  EXPECT_TRUE(destination->HasFailed());
 
   loader_ = nullptr;
   reader.reset();

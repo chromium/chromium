@@ -59,6 +59,22 @@ class MEDIA_EXPORT DataSource : public DataSourceInfo {
     kRequireCors,
   };
 
+  // Controls whether requests may load resources on the embedding frame's
+  // security origin (e.g., to prevent cross-origin HLS manifests or
+  // cross-origin redirects from pulling frame-origin resources with
+  // SameSite=Strict cookies).
+  enum class FrameOriginPolicy {
+    // Allow requests and redirects to the frame's origin.
+    kAllow,
+    // Allow direct requests and same-origin redirects (or same-host HTTPS
+    // upgrades) on the frame's origin, but block cross-origin redirects or
+    // service worker substitutions targeting the frame's origin.
+    kBlockCrossOriginRedirects,
+    // Block any request, redirect, HTTPS upgrade, or service worker response
+    // resolving to the frame's origin.
+    kBlock,
+  };
+
   enum { kReadError = -1, kAborted = -2 };
 
   // Used to specify video preload states. They are "hints" to the browser about

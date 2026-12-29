@@ -79,12 +79,14 @@ UrlData::Key::Key(const KURL& url,
                   scoped_refptr<const SecurityOrigin> security_origin,
                   CorsMode cors_mode,
                   media::DataSource::EncodingMode encoding_mode,
-                  ServiceWorkerMode service_worker_mode)
+                  ServiceWorkerMode service_worker_mode,
+                  media::DataSource::FrameOriginPolicy frame_origin_policy)
     : url(url),
       security_origin(std::move(security_origin)),
       cors_mode(cors_mode),
       encoding_mode(encoding_mode),
-      service_worker_mode(service_worker_mode) {
+      service_worker_mode(service_worker_mode),
+      frame_origin_policy(frame_origin_policy) {
   CHECK(this->security_origin);
 }
 
@@ -102,6 +104,7 @@ UrlData::UrlData(base::PassKey<UrlIndex>,
                  media::DataSource::EncodingMode encoding_mode,
                  ServiceWorkerMode service_worker_mode,
                  const KURL& original_request_url,
+                 media::DataSource::FrameOriginPolicy frame_origin_policy,
                  base::WeakPtr<UrlIndex> url_index,
                  scoped_refptr<base::SingleThreadTaskRunner> task_runner)
     : UrlData(url,
@@ -111,6 +114,7 @@ UrlData::UrlData(base::PassKey<UrlIndex>,
               encoding_mode,
               service_worker_mode,
               original_request_url,
+              frame_origin_policy,
               url_index,
               std::move(task_runner)) {}
 
@@ -121,6 +125,7 @@ UrlData::UrlData(const KURL& url,
                  media::DataSource::EncodingMode encoding_mode,
                  ServiceWorkerMode service_worker_mode,
                  const KURL& original_request_url,
+                 media::DataSource::FrameOriginPolicy frame_origin_policy,
                  base::WeakPtr<UrlIndex> url_index,
                  scoped_refptr<base::SingleThreadTaskRunner> task_runner)
     : url_(url),
@@ -135,6 +140,7 @@ UrlData::UrlData(const KURL& url,
       cache_lookup_mode_(cache_lookup_mode),
       encoding_mode_(encoding_mode),
       service_worker_mode_(service_worker_mode),
+      frame_origin_policy_(frame_origin_policy),
       multibuffer_(this, url_index_->block_shift(), std::move(task_runner)) {
   CHECK(security_origin_);
 }
@@ -144,7 +150,7 @@ UrlData::~UrlData() = default;
 UrlData::Key UrlData::key() const {
   DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
   return Key(url(), security_origin(), cors_mode(), encoding_mode(),
-             service_worker_mode());
+             service_worker_mode(), frame_origin_policy());
 }
 
 void UrlData::set_valid_until(base::Time valid_until) {
@@ -604,10 +610,12 @@ scoped_refptr<UrlData> UrlIndex::GetByUrl(
     UrlData::CacheMode cache_mode,
     scoped_refptr<const SecurityOrigin> security_origin,
     media::DataSource::EncodingMode encoding_mode,
-    UrlData::ServiceWorkerMode service_worker_mode) {
+    UrlData::ServiceWorkerMode service_worker_mode,
+    media::DataSource::FrameOriginPolicy frame_origin_policy) {
   if (cache_mode == UrlData::kNormal) {
-    auto i = indexed_data_.find(UrlData::Key(
-        url, security_origin, cors_mode, encoding_mode, service_worker_mode));
+    auto i = indexed_data_.find(UrlData::Key(url, security_origin, cors_mode,
+                                             encoding_mode, service_worker_mode,
+                                             frame_origin_policy));
     if (i != indexed_data_.end() && i->value->Valid() &&
         !ShouldSkipOpaqueSharing(*i->value)) {
       return i->value;
@@ -616,7 +624,7 @@ scoped_refptr<UrlData> UrlIndex::GetByUrl(
 
   return NewUrlData(url, cors_mode, cache_mode, std::move(security_origin),
                     encoding_mode, service_worker_mode,
-                    /*original_request_url=*/KURL());
+                    /*original_request_url=*/KURL(), frame_origin_policy);
 }
 
 scoped_refptr<UrlData> UrlIndex::NewUnindexedUrlData(
@@ -626,10 +634,12 @@ scoped_refptr<UrlData> UrlIndex::NewUnindexedUrlData(
     scoped_refptr<const SecurityOrigin> security_origin,
     media::DataSource::EncodingMode encoding_mode,
     UrlData::ServiceWorkerMode service_worker_mode,
-    const KURL& original_request_url) {
+    const KURL& original_request_url,
+    media::DataSource::FrameOriginPolicy frame_origin_policy) {
   CHECK(!original_request_url.IsEmpty());
   return NewUrlData(url, cors_mode, cache_mode, std::move(security_origin),
-                    encoding_mode, service_worker_mode, original_request_url);
+                    encoding_mode, service_worker_mode, original_request_url,
+                    frame_origin_policy);
 }
 
 scoped_refptr<UrlData> UrlIndex::NewUrlData(
@@ -639,11 +649,13 @@ scoped_refptr<UrlData> UrlIndex::NewUrlData(
     scoped_refptr<const SecurityOrigin> security_origin,
     media::DataSource::EncodingMode encoding_mode,
     UrlData::ServiceWorkerMode service_worker_mode,
-    const KURL& original_request_url) {
+    const KURL& original_request_url,
+    media::DataSource::FrameOriginPolicy frame_origin_policy) {
   return base::MakeRefCounted<UrlData>(
       base::PassKey<UrlIndex>(), url, cors_mode, cache_lookup_mode,
       std::move(security_origin), encoding_mode, service_worker_mode,
-      original_request_url, weak_factory_.GetWeakPtr(), task_runner_);
+      original_request_url, frame_origin_policy, weak_factory_.GetWeakPtr(),
+      task_runner_);
 }
 
 namespace {

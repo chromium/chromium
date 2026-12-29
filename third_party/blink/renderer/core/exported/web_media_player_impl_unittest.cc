@@ -665,17 +665,20 @@ class WebMediaPlayerImplTest
   scoped_refptr<UrlData> GetUrlDataForCorsMode(
       WebMediaPlayer::CorsMode player_cors_mode,
       const GURL& url,
-      media::DataSource::CorsMode request_cors_mode) {
+      media::DataSource::CorsMode request_cors_mode,
+      media::DataSource::FrameOriginPolicy frame_origin_policy =
+          media::DataSource::FrameOriginPolicy::kAllow) {
     wmpi_->cors_mode_ = player_cors_mode;
     scoped_refptr<UrlData> result;
     wmpi_->GetUrlData(
         url, media::DataSource::CacheMode::kBypassCache,
         media::DataSource::EncodingMode::kIdentity, request_cors_mode,
-        base::BindOnce(
+        frame_origin_policy,
+        blink::BindOnce(
             [](scoped_refptr<UrlData>* out, scoped_refptr<UrlData> data) {
               *out = std::move(data);
             },
-            &result));
+            blink::Unretained(&result)));
     return result;
   }
 #endif
@@ -4110,6 +4113,35 @@ TEST_F(WebMediaPlayerImplTest, GetUrlDataRequiresCorsOnlyWhenRequested) {
                             media::DataSource::CorsMode::kDefault);
   ASSERT_TRUE(anonymous_url_data);
   EXPECT_EQ(anonymous_url_data->cors_mode(), UrlData::CORS_ANONYMOUS);
+}
+
+TEST_F(WebMediaPlayerImplTest, GetUrlDataPropagatesFrameOriginPolicy) {
+  InitializeWebMediaPlayerImpl();
+  const GURL url("https://cross-origin.example/resource.m3u8");
+
+  auto allow =
+      GetUrlDataForCorsMode(WebMediaPlayer::kCorsModeUnspecified, url,
+                            media::DataSource::CorsMode::kDefault,
+                            media::DataSource::FrameOriginPolicy::kAllow);
+  ASSERT_TRUE(allow);
+  EXPECT_EQ(allow->frame_origin_policy(),
+            media::DataSource::FrameOriginPolicy::kAllow);
+
+  auto block_redirects = GetUrlDataForCorsMode(
+      WebMediaPlayer::kCorsModeUnspecified, url,
+      media::DataSource::CorsMode::kRequireCors,
+      media::DataSource::FrameOriginPolicy::kBlockCrossOriginRedirects);
+  ASSERT_TRUE(block_redirects);
+  EXPECT_EQ(block_redirects->frame_origin_policy(),
+            media::DataSource::FrameOriginPolicy::kBlockCrossOriginRedirects);
+
+  auto block =
+      GetUrlDataForCorsMode(WebMediaPlayer::kCorsModeUnspecified, url,
+                            media::DataSource::CorsMode::kDefault,
+                            media::DataSource::FrameOriginPolicy::kBlock);
+  ASSERT_TRUE(block);
+  EXPECT_EQ(block->frame_origin_policy(),
+            media::DataSource::FrameOriginPolicy::kBlock);
 }
 #endif
 

@@ -849,6 +849,7 @@ void MultiBufferDataSource::Factory::Create(
     media::DataSource::CacheMode cache_mode,
     media::DataSource::EncodingMode encoding_mode,
     media::DataSource::CorsMode cors_mode,
+    media::DataSource::FrameOriginPolicy frame_origin_policy,
     base::OnceCallback<void(std::unique_ptr<media::CrossOriginDataSource>)>
         cb) {
   DCHECK(main_task_runner_->BelongsToCurrentThread());
@@ -864,7 +865,7 @@ void MultiBufferDataSource::Factory::Create(
 #endif
 
   get_url_data_.Run(
-      uri, cache_mode, encoding_mode, cors_mode,
+      uri, cache_mode, encoding_mode, cors_mode, frame_origin_policy,
       blink::BindOnce(&Factory::OnUrlData, weak_factory_.GetWeakPtr(),
                       std::move(cb), std::move(download_cb)));
 }

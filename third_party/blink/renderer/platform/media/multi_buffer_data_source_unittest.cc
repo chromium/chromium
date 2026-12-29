@@ -139,6 +139,7 @@ class TestUrlData : public UrlData {
               media::DataSource::EncodingMode encoding_mode,
               ServiceWorkerMode service_worker_mode,
               const KURL& original_request_url,
+              media::DataSource::FrameOriginPolicy frame_origin_policy,
               base::WeakPtr<UrlIndex> url_index,
               scoped_refptr<base::SingleThreadTaskRunner> task_runner)
       : UrlData(url,
@@ -148,6 +149,7 @@ class TestUrlData : public UrlData {
                 encoding_mode,
                 service_worker_mode,
                 original_request_url,
+                frame_origin_policy,
                 url_index,
                 task_runner),
         block_shift_(url_index->block_shift()),
@@ -191,12 +193,13 @@ class TestUrlIndex : public UrlIndex {
       scoped_refptr<const SecurityOrigin> security_origin,
       media::DataSource::EncodingMode encoding_mode,
       UrlData::ServiceWorkerMode service_worker_mode,
-      const KURL& original_request_url) override {
+      const KURL& original_request_url,
+      media::DataSource::FrameOriginPolicy frame_origin_policy) override {
     NotifyNewUrlData(url, cors_mode, cache_mode);
     last_url_data_ = base::MakeRefCounted<TestUrlData>(
         url, cors_mode, cache_mode, std::move(security_origin), encoding_mode,
-        service_worker_mode, original_request_url, weak_factory_.GetWeakPtr(),
-        task_runner_);
+        service_worker_mode, original_request_url, frame_origin_policy,
+        weak_factory_.GetWeakPtr(), task_runner_);
     return last_url_data_;
   }
 
@@ -2321,13 +2324,15 @@ TEST_F(MultiBufferDataSourceTest, FactoryCreation) {
              const GURL& url, media::DataSource::CacheMode cache_mode,
              media::DataSource::EncodingMode encoding_mode,
              media::DataSource::CorsMode cors_mode,
+             media::DataSource::FrameOriginPolicy frame_origin_policy,
              base::OnceCallback<void(scoped_refptr<UrlData>)> cb) {
             std::move(cb).Run(url_index->GetByUrl(
                 KURL(url), UrlData::CORS_UNSPECIFIED,
                 cache_mode == media::DataSource::CacheMode::kBypassCache
                     ? UrlData::kCacheDisabled
                     : UrlData::kNormal,
-                std::move(security_origin), encoding_mode));
+                std::move(security_origin), encoding_mode,
+                UrlData::ServiceWorkerMode::kAllow, frame_origin_policy));
           },
           base::Unretained(&url_index_), security_origin_),
       /*is_audio_element=*/true,
@@ -2342,6 +2347,7 @@ TEST_F(MultiBufferDataSourceTest, FactoryCreation) {
       GURL(kHttpUrl), media::DataSource::CacheMode::kHitCache,
       media::DataSource::EncodingMode::kIdentity,
       media::DataSource::CorsMode::kDefault,
+      media::DataSource::FrameOriginPolicy::kAllow,
       base::BindOnce(
           [](std::unique_ptr<media::CrossOriginDataSource>* out_source,
              std::unique_ptr<media::CrossOriginDataSource> source) {
@@ -2377,13 +2383,15 @@ TEST_F(MultiBufferDataSourceTest, FactoryCreationDefault) {
              const GURL& url, media::DataSource::CacheMode cache_mode,
              media::DataSource::EncodingMode encoding_mode,
              media::DataSource::CorsMode cors_mode,
+             media::DataSource::FrameOriginPolicy frame_origin_policy,
              base::OnceCallback<void(scoped_refptr<UrlData>)> cb) {
             std::move(cb).Run(url_index->GetByUrl(
                 KURL(url), UrlData::CORS_UNSPECIFIED,
                 cache_mode == media::DataSource::CacheMode::kBypassCache
                     ? UrlData::kCacheDisabled
                     : UrlData::kNormal,
-                std::move(security_origin), encoding_mode));
+                std::move(security_origin), encoding_mode,
+                UrlData::ServiceWorkerMode::kAllow, frame_origin_policy));
           },
           base::Unretained(&url_index_), security_origin_),
       /*is_audio_element=*/false,
@@ -2395,6 +2403,7 @@ TEST_F(MultiBufferDataSourceTest, FactoryCreationDefault) {
       GURL(kHttpUrl), media::DataSource::CacheMode::kHitCache,
       media::DataSource::EncodingMode::kIdentity,
       media::DataSource::CorsMode::kDefault,
+      media::DataSource::FrameOriginPolicy::kAllow,
       base::BindOnce(
           [](std::unique_ptr<media::CrossOriginDataSource>* out_source,
              std::unique_ptr<media::CrossOriginDataSource> source) {
@@ -2891,13 +2900,15 @@ TEST_F(MultiBufferDataSourceTest,
              const GURL& url, media::DataSource::CacheMode cache_mode,
              media::DataSource::EncodingMode encoding_mode,
              media::DataSource::CorsMode cors_mode,
+             media::DataSource::FrameOriginPolicy frame_origin_policy,
              base::OnceCallback<void(scoped_refptr<UrlData>)> cb) {
             std::move(cb).Run(url_index->GetByUrl(
                 KURL(url), UrlData::CORS_UNSPECIFIED,
                 cache_mode == media::DataSource::CacheMode::kBypassCache
                     ? UrlData::kCacheDisabled
                     : UrlData::kNormal,
-                std::move(security_origin), encoding_mode));
+                std::move(security_origin), encoding_mode,
+                UrlData::ServiceWorkerMode::kAllow, frame_origin_policy));
           },
           base::Unretained(&url_index_), security_origin_),
       /*is_audio_element=*/false,
@@ -2908,10 +2919,11 @@ TEST_F(MultiBufferDataSourceTest,
       /*tick_clock=*/nullptr, task_runner_);
 
   base::test::TestFuture<std::unique_ptr<media::CrossOriginDataSource>> future;
-  factory.Create(GURL(kHttpDifferentOriginUrl),
-                 media::DataSource::CacheMode::kHitCache,
-                 media::DataSource::EncodingMode::kIdentity,
-                 media::DataSource::CorsMode::kDefault, future.GetCallback());
+  factory.Create(
+      GURL(kHttpDifferentOriginUrl), media::DataSource::CacheMode::kHitCache,
+      media::DataSource::EncodingMode::kIdentity,
+      media::DataSource::CorsMode::kDefault,
+      media::DataSource::FrameOriginPolicy::kAllow, future.GetCallback());
 
   std::unique_ptr<media::CrossOriginDataSource> created_source = future.Take();
   ASSERT_TRUE(created_source);

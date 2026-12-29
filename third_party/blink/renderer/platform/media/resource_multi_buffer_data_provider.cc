@@ -88,6 +88,31 @@ bool IsInvalidTargetUrlError(int reason) {
          reason == net::ERR_UNSAFE_PORT;
 }
 
+bool IsSameOriginWithFrame(const KURL& url,
+                           const SecurityOrigin& security_origin) {
+  return !url.IsEmpty() &&
+         security_origin.IsSameOriginWith(SecurityOrigin::Create(url).get());
+}
+
+// Returns true if `url` is same-origin with `security_origin`, or is an HTTP
+// URL on the same host that mixed-content autoupgrade could upgrade to an HTTPS
+// `security_origin`.
+bool IsSameOriginOrHttpsUpgradeToFrame(const KURL& url,
+                                       const SecurityOrigin& security_origin) {
+  if (IsSameOriginWithFrame(url, security_origin)) {
+    return true;
+  }
+  if (!url.ProtocolIs("http") || security_origin.IsOpaque() ||
+      security_origin.Protocol() != "https" ||
+      url.Host() != security_origin.Host()) {
+    return false;
+  }
+  KURL upgraded(url);
+  upgraded.SetProtocol("https");
+  return security_origin.IsSameOriginWith(
+      SecurityOrigin::Create(upgraded).get());
+}
+
 // An unmodified `fetch(event.request)` passthrough inside a service worker
 // preserves the privileged no-CORS `Range` header set by `Start()`, so
 // `response.HasRangeRequested()` is true and `GetServiceWorkerResponseSource()`
@@ -204,6 +229,15 @@ void ResourceMultiBufferDataProvider::Start() {
   // a service worker and expose buffered or seek offsets (crbug.com/599756713).
   if (url_data_->HasUnverifiedOpaqueServiceWorkerResponse() &&
       base::FeatureList::IsEnabled(media::kDisallowMixedOpaqueMediaResponses)) {
+    task_runner_->PostTask(FROM_HERE,
+                           blink::BindOnce(&UrlData::Fail, url_data_));
+    return;
+  }
+
+  if (url_data_->frame_origin_policy() ==
+          media::DataSource::FrameOriginPolicy::kBlock &&
+      IsSameOriginOrHttpsUpgradeToFrame(url_data_->request_url(),
+                                        *url_data_->security_origin())) {
     task_runner_->PostTask(FROM_HERE,
                            blink::BindOnce(&UrlData::Fail, url_data_));
     return;
@@ -338,6 +372,18 @@ bool ResourceMultiBufferDataProvider::WillFollowRedirect(
   const KURL& previous_url = redirect_state_.redirects_to.IsEmpty()
                                  ? url_data_->request_url()
                                  : redirect_state_.redirects_to;
+  const auto frame_origin_policy = url_data_->frame_origin_policy();
+  if (frame_origin_policy != media::DataSource::FrameOriginPolicy::kAllow &&
+      IsSameOriginOrHttpsUpgradeToFrame(new_url,
+                                        *url_data_->security_origin())) {
+    if (frame_origin_policy == media::DataSource::FrameOriginPolicy::kBlock ||
+        redirect_state_.has_cross_origin_redirect ||
+        !IsSameOriginWithFrame(previous_url, *url_data_->security_origin())) {
+      active_loader_.reset();
+      url_data_->Fail();
+      return false;  // "this" may be deleted now.
+    }
+  }
   if (!SecurityOrigin::AreSameOrigin(previous_url, new_url)) {
     // This test is vital for security! In no-cors mode, if `url_data_` did not
     // follow a cross-origin redirect on its initial response and already has a
@@ -483,6 +529,20 @@ void ResourceMultiBufferDataProvider::DidReceiveResponse(
   const bool is_opaque_response =
       network::cors::IsCorsCrossOriginResponseType(response.GetType());
 
+  const auto frame_origin_policy = old_url_data->frame_origin_policy();
+  if (frame_origin_policy != media::DataSource::FrameOriginPolicy::kAllow &&
+      IsSameOriginWithFrame(response_url, *old_url_data->security_origin())) {
+    const bool block_response =
+        frame_origin_policy == media::DataSource::FrameOriginPolicy::kBlock ||
+        redirect_state_.has_cross_origin_redirect ||
+        !IsSameOriginOrHttpsUpgradeToFrame(old_url_data->request_url(),
+                                           *old_url_data->security_origin());
+    if (block_response) {
+      FailForInvalidResponse(/*cross_origin_failure=*/false);
+      return;  // "this" may be deleted now.
+    }
+  }
+
   if (!redirect_state_.redirects_to.IsEmpty()) {
     const KURL redirects_to = std::move(redirect_state_.redirects_to);
     redirect_state_.redirects_to = KURL();
@@ -517,10 +577,15 @@ void ResourceMultiBufferDataProvider::DidReceiveResponse(
     if (must_use_original_url) {
       if (!old_url_data->has_original_request_url() ||
           redirects_to != old_url_data->url()) {
+        // Unindexed UrlData replays from `old_url_data->request_url()`, so
+        // preserve `frame_origin_policy` rather than tightening
+        // `kBlockCrossOriginRedirects` to `kBlock` (which would fail replays in
+        // `Start()` or on initial same-origin hops).
         destination_url_data = url_data_->url_index()->NewUnindexedUrlData(
             redirects_to, cors_mode_, url_data_->cache_lookup_mode(),
             url_data_->security_origin(), url_data_->encoding_mode(),
-            old_url_data->service_worker_mode(), old_url_data->request_url());
+            old_url_data->service_worker_mode(), old_url_data->request_url(),
+            frame_origin_policy);
       }
     } else {
       // Skip the UrlIndex lookup for opaque redirects so they cannot collide
@@ -528,12 +593,18 @@ void ResourceMultiBufferDataProvider::DidReceiveResponse(
       const bool skip_cache_lookup =
           (is_opaque_response || old_url_data->is_cors_cross_origin()) &&
           base::FeatureList::IsEnabled(kDisallowOpaqueMediaUrlIndexing);
+      const auto destination_frame_origin_policy =
+          (frame_origin_policy == media::DataSource::FrameOriginPolicy::
+                                      kBlockCrossOriginRedirects &&
+           redirect_state_.has_cross_origin_redirect)
+              ? media::DataSource::FrameOriginPolicy::kBlock
+              : frame_origin_policy;
       destination_url_data = url_data_->url_index()->GetByUrl(
           redirects_to, cors_mode_,
           skip_cache_lookup ? UrlData::kCacheDisabled
                             : url_data_->cache_lookup_mode(),
           url_data_->security_origin(), url_data_->encoding_mode(),
-          redirect_state_.service_worker_mode);
+          redirect_state_.service_worker_mode, destination_frame_origin_policy);
     }
   }
 

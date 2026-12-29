@@ -1243,4 +1243,38 @@ TEST_F(UrlIndexTest, OpaqueResponsesCannotMixCredentialsOrVerificationState) {
   }
 }
 
+TEST_F(UrlIndexTest, FrameOriginPolicyIsolation) {
+  const KURL url("https://example.com/resource.ts");
+
+  scoped_refptr<UrlData> allow = url_index_->GetByUrl(
+      url, UrlData::CORS_UNSPECIFIED, UrlData::kNormal, security_origin_,
+      media::DataSource::EncodingMode::kIdentity,
+      UrlData::ServiceWorkerMode::kAllow,
+      media::DataSource::FrameOriginPolicy::kAllow);
+  allow->Use();
+  allow->set_range_supported();
+  allow->SetDataOrigin({.origin = url});
+  ASSERT_EQ(allow, url_index_->TryInsert(allow));
+
+  // A `kBlock` lookup must not reuse a cached `kAllow` entry for the same URL.
+  scoped_refptr<UrlData> block = url_index_->GetByUrl(
+      url, UrlData::CORS_UNSPECIFIED, UrlData::kNormal, security_origin_,
+      media::DataSource::EncodingMode::kIdentity,
+      UrlData::ServiceWorkerMode::kAllow,
+      media::DataSource::FrameOriginPolicy::kBlock);
+  EXPECT_NE(allow, block);
+  EXPECT_EQ(block->frame_origin_policy(),
+            media::DataSource::FrameOriginPolicy::kBlock);
+
+  scoped_refptr<UrlData> block_redirects = url_index_->GetByUrl(
+      url, UrlData::CORS_UNSPECIFIED, UrlData::kNormal, security_origin_,
+      media::DataSource::EncodingMode::kIdentity,
+      UrlData::ServiceWorkerMode::kAllow,
+      media::DataSource::FrameOriginPolicy::kBlockCrossOriginRedirects);
+  EXPECT_NE(allow, block_redirects);
+  EXPECT_NE(block, block_redirects);
+  EXPECT_EQ(block_redirects->frame_origin_policy(),
+            media::DataSource::FrameOriginPolicy::kBlockCrossOriginRedirects);
+}
+
 }  // namespace blink

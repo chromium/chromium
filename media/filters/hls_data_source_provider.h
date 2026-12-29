@@ -49,6 +49,8 @@ class MEDIA_EXPORT HlsDataSourceProvider {
     const DataSource::EncodingMode encoding_mode =
         DataSource::EncodingMode::kIdentity;
     const bool is_manifest = false;
+    const DataSource::FrameOriginPolicy frame_origin_policy =
+        DataSource::FrameOriginPolicy::kAllow;
   };
   // Kicks off a read to a single segment, and replies with a stream
   // reference which can be used to continue fetching partial data.
@@ -86,6 +88,10 @@ class MEDIA_EXPORT HlsDataSourceStream {
   StreamId stream_id() const { return stream_id_; }
 
   bool is_manifest() const { return segment_.is_manifest; }
+
+  DataSource::FrameOriginPolicy frame_origin_policy() const {
+    return segment_.frame_origin_policy;
+  }
 
   // Gets the URI from which the data was ultimately read, after any redirects.
   // Before the data has been read and this URL can be determined, it returns

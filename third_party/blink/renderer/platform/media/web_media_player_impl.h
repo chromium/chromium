@@ -467,6 +467,7 @@ class PLATFORM_EXPORT WebMediaPlayerImpl
                   media::DataSource::CacheMode cache_mode,
                   media::DataSource::EncodingMode encoding_mode,
                   media::DataSource::CorsMode request_cors_mode,
+                  media::DataSource::FrameOriginPolicy frame_origin_policy,
                   base::OnceCallback<void(scoped_refptr<UrlData>)> cb);
   base::SequenceBound<media::HlsDataSourceProvider> GetHlsDataSourceProvider()
       override;

@@ -23,6 +23,7 @@ class MEDIA_EXPORT CrossOriginDataSource : public DataSource {
         CacheMode cache_mode,
         EncodingMode encoding_mode,
         CorsMode cors_mode,
+        FrameOriginPolicy frame_origin_policy,
         base::OnceCallback<void(std::unique_ptr<CrossOriginDataSource>)>
             cb) = 0;
   };

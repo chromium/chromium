@@ -20,8 +20,10 @@ class MEDIA_EXPORT HlsNetworkAccess {
 
   // Reads the entirety of an HLS manifest from `uri`, and posts the result back
   // through `cb`.
-  virtual void ReadManifest(const GURL& uri,
-                            HlsDataSourceProvider::ReadCb cb) = 0;
+  virtual void ReadManifest(
+      const GURL& uri,
+      HlsDataSourceProvider::ReadCb cb,
+      DataSource::FrameOriginPolicy frame_origin_policy) = 0;
 
   // Reads media data from a media segment. If `read_chunked` is false, then
   // the resulting stream will be fully read until either EOS, or its optional

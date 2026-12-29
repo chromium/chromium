@@ -186,6 +186,7 @@ class TestDataSourceFactory : public CrossOriginDataSource::Factory {
               DataSource::CacheMode,
               DataSource::EncodingMode,
               DataSource::CorsMode,
+              DataSource::FrameOriginPolicy,
               base::OnceCallback<void(std::unique_ptr<CrossOriginDataSource>)>
                   callback) override {
     auto file_data_source =

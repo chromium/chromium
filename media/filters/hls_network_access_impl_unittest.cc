@@ -47,14 +47,21 @@ class HlsNetworkAccessImplUnittest : public testing::Test {
   ~HlsNetworkAccessImplUnittest() override = default;
   HlsNetworkAccessImplUnittest() { RecreateImpl(); }
 
-  void RecreateImpl() {
+  void RecreateImpl(url::Origin frame_origin =
+                        url::Origin::Create(GURL("https://example.com"))) {
+    if (network_access_) {
+      factory_ = nullptr;
+      network_access_.reset();
+      ASSERT_TRUE(factory_destroyed_->Wait());
+    }
     factory_destroyed_.emplace();
     auto factory = std::make_unique<TestDataSourceFactory>(
         factory_destroyed_->GetCallback());
     factory_ = factory.get();
     base::SequenceBound<HlsDataSourceProviderImpl> dsp(
         task_environment_.GetMainThreadTaskRunner(), std::move(factory));
-    network_access_ = std::make_unique<HlsNetworkAccessImpl>(std::move(dsp));
+    network_access_ = std::make_unique<HlsNetworkAccessImpl>(
+        std::move(dsp), std::move(frame_origin));
   }
 
   void TearDown() override {
@@ -112,8 +119,9 @@ TEST_F(HlsNetworkAccessImplUnittest, TestReadSmallManifest) {
   factory_->AddReadExpectation(800, 16384, 0);
 
   base::test::TestFuture<HlsDataSourceProvider::ReadResult> future;
-  network_access_->ReadManifest(GURL("https://example.com"),
-                                future.GetCallback());
+  network_access_->ReadManifest(
+      GURL("https://example.com"), future.GetCallback(),
+      DataSource::FrameOriginPolicy::kBlockCrossOriginRedirects);
   auto result = future.Take();
   ASSERT_TRUE(result.has_value());
   auto stream = std::move(result).value();
@@ -130,8 +138,9 @@ TEST_F(HlsNetworkAccessImplUnittest, TestReadLargeManifest) {
   factory_->AddReadExpectation(20000, 16384, 0);
 
   base::test::TestFuture<HlsDataSourceProvider::ReadResult> future;
-  network_access_->ReadManifest(GURL("https://example.com"),
-                                future.GetCallback());
+  network_access_->ReadManifest(
+      GURL("https://example.com"), future.GetCallback(),
+      DataSource::FrameOriginPolicy::kBlockCrossOriginRedirects);
   auto result = future.Take();
   ASSERT_TRUE(result.has_value());
   auto stream = std::move(result).value();
@@ -504,8 +513,9 @@ TEST_F(HlsNetworkAccessImplUnittest, TestReadManifestAllowsGzip) {
       .Times(1);
 
   base::test::TestFuture<HlsDataSourceProvider::ReadResult> future;
-  network_access_->ReadManifest(GURL("https://example.com/manifest.m3u8"),
-                                future.GetCallback());
+  network_access_->ReadManifest(
+      GURL("https://example.com/manifest.m3u8"), future.GetCallback(),
+      DataSource::FrameOriginPolicy::kBlockCrossOriginRedirects);
   ASSERT_TRUE(future.Take().has_value());
 }
 
@@ -1086,7 +1096,9 @@ TEST_F(HlsNetworkAccessImplUnittest, ReadManifestEnforcesMimeTypeAndNosniff) {
         });
 
     base::test::TestFuture<HlsDataSourceProvider::ReadResult> future;
-    network_access_->ReadManifest(manifest_uri, future.GetCallback());
+    network_access_->ReadManifest(
+        manifest_uri, future.GetCallback(),
+        DataSource::FrameOriginPolicy::kBlockCrossOriginRedirects);
     auto result = future.Take();
     EXPECT_EQ(result.has_value(), tc.expect_allowed)
         << "mime_type=" << tc.mime_type << ", nosniff=" << tc.has_nosniff;
@@ -1117,7 +1129,9 @@ TEST_F(HlsNetworkAccessImplUnittest,
       });
 
   base::test::TestFuture<HlsDataSourceProvider::ReadResult> future;
-  network_access_->ReadManifest(manifest_uri, future.GetCallback());
+  network_access_->ReadManifest(
+      manifest_uri, future.GetCallback(),
+      DataSource::FrameOriginPolicy::kBlockCrossOriginRedirects);
   EXPECT_TRUE(future.Take().has_value());
 }
 
@@ -1131,7 +1145,9 @@ TEST_F(HlsNetworkAccessImplUnittest, ReadManifestRejectsTaintedOrigin) {
       });
 
   base::test::TestFuture<HlsDataSourceProvider::ReadResult> future;
-  network_access_->ReadManifest(manifest_uri, future.GetCallback());
+  network_access_->ReadManifest(
+      manifest_uri, future.GetCallback(),
+      DataSource::FrameOriginPolicy::kBlockCrossOriginRedirects);
   auto result = future.Take();
   ASSERT_FALSE(result.has_value());
   EXPECT_EQ(std::move(result).error().code(),
@@ -1157,7 +1173,9 @@ TEST_F(HlsNetworkAccessImplUnittest,
       });
 
   base::test::TestFuture<HlsDataSourceProvider::ReadResult> future;
-  network_access_->ReadManifest(manifest_uri, future.GetCallback());
+  network_access_->ReadManifest(
+      manifest_uri, future.GetCallback(),
+      DataSource::FrameOriginPolicy::kBlockCrossOriginRedirects);
   EXPECT_TRUE(future.Take().has_value());
   EXPECT_EQ(factory_->GetRequestedCorsMode(manifest_uri),
             DataSource::CorsMode::kDefault);
@@ -1211,6 +1229,370 @@ TEST_F(HlsNetworkAccessImplUnittest, ReadMediaSegmentUsesDefaultCorsMode) {
             DataSource::CorsMode::kDefault);
   EXPECT_EQ(factory_->GetRequestedCorsMode(media_uri),
             DataSource::CorsMode::kDefault);
+  EXPECT_EQ(factory_->GetRequestedFrameOriginPolicy(key_uri),
+            DataSource::FrameOriginPolicy::kAllow);
+  EXPECT_EQ(factory_->GetRequestedFrameOriginPolicy(init_uri),
+            DataSource::FrameOriginPolicy::kAllow);
+  EXPECT_EQ(factory_->GetRequestedFrameOriginPolicy(media_uri),
+            DataSource::FrameOriginPolicy::kAllow);
+}
+
+TEST_F(HlsNetworkAccessImplUnittest,
+       CrossOriginManifestBlocksFrameOriginMediaSegmentPreRequest) {
+  const auto manifest_origin =
+      url::Origin::Create(GURL("https://cdn.example/manifest.m3u8"));
+
+  // Both direct HTTPS and same-host HTTP (mixed-content autoupgrade target)
+  // frame-origin media URIs are rejected before any DataSource is created.
+  for (const char* media_url :
+       {"https://example.com/secret.ts", "http://example.com/secret.ts"}) {
+    auto segment = base::MakeRefCounted<hls::MediaSegment>(
+        base::Seconds(1), 0, 0, GURL(media_url), manifest_origin, nullptr,
+        nullptr, std::nullopt, std::nullopt, false, false, false, false,
+        std::nullopt);
+    EXPECT_CALL(*factory_, Setup(_, _, _, _)).Times(0);
+
+    base::test::TestFuture<HlsDataSourceProvider::ReadResult> future;
+    network_access_->ReadMediaSegment(*segment, /*read_chunked=*/false,
+                                      /*include_init_segment=*/true,
+                                      future.GetCallback());
+    auto result = future.Take();
+    ASSERT_FALSE(result.has_value());
+    EXPECT_EQ(std::move(result).error().code(),
+              HlsDemuxerStatus::Codes::kNetworkReadStopped);
+  }
+}
+
+TEST_F(HlsNetworkAccessImplUnittest,
+       CrossOriginManifestBlocksFrameOriginInitAndKeyPreRequest) {
+  const auto manifest_origin =
+      url::Origin::Create(GURL("https://cdn.example/manifest.m3u8"));
+
+  // Frame-origin init segment is rejected before any fetch starts.
+  {
+    auto init = base::MakeRefCounted<hls::MediaSegment::InitializationSegment>(
+        GURL("https://example.com/init.mp4"), std::nullopt);
+    auto segment = base::MakeRefCounted<hls::MediaSegment>(
+        base::Seconds(1), 0, 0, GURL("https://cdn.example/seg.ts"),
+        manifest_origin, std::move(init), nullptr, std::nullopt, std::nullopt,
+        false, false, true, false, std::nullopt);
+    EXPECT_CALL(*factory_, Setup(_, _, _, _)).Times(0);
+
+    base::test::TestFuture<HlsDataSourceProvider::ReadResult> future;
+    network_access_->ReadMediaSegment(*segment, /*read_chunked=*/false,
+                                      /*include_init_segment=*/true,
+                                      future.GetCallback());
+    auto result = future.Take();
+    ASSERT_FALSE(result.has_value());
+    EXPECT_EQ(std::move(result).error().code(),
+              HlsDemuxerStatus::Codes::kNetworkReadStopped);
+  }
+
+  // Frame-origin encryption key is rejected before any fetch starts and leaves
+  // `enc_data` unpopulated.
+  {
+    auto enc_data = base::MakeRefCounted<hls::MediaSegment::EncryptionData>(
+        GURL("https://example.com/enc.key"), hls::XKeyTagMethod::kAES128,
+        hls::XKeyTagKeyFormat::kIdentity, std::make_tuple(0, 0));
+    auto segment = base::MakeRefCounted<hls::MediaSegment>(
+        base::Seconds(1), 0, 0, GURL("https://cdn.example/seg.ts"),
+        manifest_origin, nullptr, enc_data, std::nullopt, std::nullopt, false,
+        false, false, false, std::nullopt);
+    EXPECT_CALL(*factory_, Setup(_, _, _, _)).Times(0);
+
+    base::test::TestFuture<HlsDataSourceProvider::ReadResult> future;
+    network_access_->ReadMediaSegment(*segment, /*read_chunked=*/false,
+                                      /*include_init_segment=*/true,
+                                      future.GetCallback());
+    auto result = future.Take();
+    ASSERT_FALSE(result.has_value());
+    EXPECT_EQ(std::move(result).error().code(),
+              HlsDemuxerStatus::Codes::kNetworkReadStopped);
+    EXPECT_TRUE(enc_data->NeedsKeyFetch());
+  }
+}
+
+TEST_F(HlsNetworkAccessImplUnittest,
+       CrossOriginManifestPassesBlockPolicyAndAllowsOwnAndCorsThirdParty) {
+  const auto manifest_origin =
+      url::Origin::Create(GURL("https://cdn.example/manifest.m3u8"));
+  const GURL key_uri("https://other-cdn.example/enc.key");
+  const GURL init_uri("https://cdn.example/init.mp4");
+  const GURL media_uri("https://other-cdn.example/seg.ts");
+
+  auto init = base::MakeRefCounted<hls::MediaSegment::InitializationSegment>(
+      init_uri, std::nullopt);
+  auto enc_data = base::MakeRefCounted<hls::MediaSegment::EncryptionData>(
+      key_uri, hls::XKeyTagMethod::kAES128, hls::XKeyTagKeyFormat::kIdentity,
+      std::make_tuple(0, 0));
+  auto segment = base::MakeRefCounted<hls::MediaSegment>(
+      base::Seconds(1), 0, 0, media_uri, manifest_origin, std::move(init),
+      enc_data, std::nullopt, std::nullopt, false, false, true, false,
+      std::nullopt);
+
+  EXPECT_CALL(*factory_, Setup(_, key_uri, _, _))
+      .WillOnce([](MockDataSource* mock, const GURL& uri, ...) {
+        MockDataSourceFactory::ConfigureAsSuccess(mock, uri);
+        EXPECT_CALL(*mock, Read(0, SpanSizeEq(16384), _))
+            .WillOnce(
+                [](int64_t, base::span<uint8_t> data, DataSource::ReadCB cb) {
+                  std::ranges::fill(data.first<16>(), 'k');
+                  std::move(cb).Run(16);
+                });
+        EXPECT_CALL(*mock, Read(16, SpanSizeEq(16384), _))
+            .WillOnce(base::test::RunOnceCallback<2>(0));
+      });
+  EXPECT_CALL(*factory_, Setup(_, init_uri, _, _))
+      .WillOnce([](MockDataSource* mock, const GURL& uri, ...) {
+        MockDataSourceFactory::ConfigureAsSuccess(mock, uri);
+        EXPECT_CALL(*mock, Read(0, SpanSizeEq(16384), _))
+            .WillOnce(base::test::RunOnceCallback<2>(16));
+        EXPECT_CALL(*mock, Read(16, SpanSizeEq(16384), _))
+            .WillOnce(base::test::RunOnceCallback<2>(0));
+      });
+  EXPECT_CALL(*factory_, Setup(_, media_uri, _, _))
+      .WillOnce([](MockDataSource* mock, const GURL& uri, ...) {
+        MockDataSourceFactory::ConfigureAsSuccess(mock, uri);
+        EXPECT_CALL(*mock, Read(0, SpanSizeEq(16384), _))
+            .WillOnce(base::test::RunOnceCallback<2>(16));
+        EXPECT_CALL(*mock, Read(16, SpanSizeEq(16384), _))
+            .WillOnce(base::test::RunOnceCallback<2>(0));
+      });
+
+  base::test::TestFuture<HlsDataSourceProvider::ReadResult> future;
+  network_access_->ReadMediaSegment(*segment, /*read_chunked=*/false,
+                                    /*include_init_segment=*/true,
+                                    future.GetCallback());
+  ASSERT_TRUE(future.Take().has_value());
+  EXPECT_EQ(factory_->GetRequestedFrameOriginPolicy(key_uri),
+            DataSource::FrameOriginPolicy::kBlock);
+  EXPECT_EQ(factory_->GetRequestedFrameOriginPolicy(init_uri),
+            DataSource::FrameOriginPolicy::kBlock);
+  EXPECT_EQ(factory_->GetRequestedFrameOriginPolicy(media_uri),
+            DataSource::FrameOriginPolicy::kBlock);
+}
+
+TEST_F(HlsNetworkAccessImplUnittest,
+       CrossOriginManifestDefenseInDepthRejectsFrameOriginRedirectResponse) {
+  const auto manifest_origin =
+      url::Origin::Create(GURL("https://cdn.example/manifest.m3u8"));
+  const GURL media_uri("https://cdn.example/redirect.ts");
+  const GURL frame_secret("https://example.com/secret.ts");
+
+  auto segment = base::MakeRefCounted<hls::MediaSegment>(
+      base::Seconds(1), 0, 0, media_uri, manifest_origin, nullptr, nullptr,
+      std::nullopt, std::nullopt, false, false, false, false, std::nullopt);
+
+  // Even if a non-MultiBuffer data source follows a cross-origin redirect to
+  // the frame's origin (reporting `WouldTaintOrigin() == false`),
+  // `MediaSegmentSecurityChecks` still rejects it.
+  EXPECT_CALL(*factory_, Setup(_, media_uri, _, _))
+      .WillOnce([frame_secret](MockDataSource* mock, const GURL&, ...) {
+        MockDataSourceFactory::ConfigureAsRedirect(mock, frame_secret);
+        EXPECT_CALL(*mock, Read(0, SpanSizeEq(16384), _))
+            .WillOnce(base::test::RunOnceCallback<2>(16));
+        EXPECT_CALL(*mock, Read(16, SpanSizeEq(16384), _))
+            .WillOnce(base::test::RunOnceCallback<2>(0));
+      });
+
+  base::test::TestFuture<HlsDataSourceProvider::ReadResult> future;
+  network_access_->ReadMediaSegment(*segment, /*read_chunked=*/false,
+                                    /*include_init_segment=*/true,
+                                    future.GetCallback());
+  auto result = future.Take();
+  ASSERT_FALSE(result.has_value());
+  EXPECT_EQ(std::move(result).error().code(),
+            HlsDemuxerStatus::Codes::kNetworkReadStopped);
+  EXPECT_EQ(factory_->GetRequestedFrameOriginPolicy(media_uri),
+            DataSource::FrameOriginPolicy::kBlock);
+}
+
+TEST_F(HlsNetworkAccessImplUnittest, ReadManifestFrameOriginPolicyEnforcement) {
+  // 1. Default root manifest passes `kBlockCrossOriginRedirects`, and
+  // defense-in-depth rejects a cross-origin redirect to the frame's origin.
+  {
+    const GURL cdn_manifest("https://cdn.example/root.m3u8");
+    const GURL frame_secret("https://example.com/secret.m3u8");
+    EXPECT_CALL(*factory_, Setup(_, cdn_manifest, _, _))
+        .WillOnce([frame_secret](MockDataSource* mock, const GURL&, ...) {
+          MockDataSourceFactory::ConfigureAsRedirect(mock, frame_secret);
+          EXPECT_CALL(*mock, Read(0, SpanSizeEq(16384), _))
+              .WillOnce(base::test::RunOnceCallback<2>(16));
+          EXPECT_CALL(*mock, Read(16, SpanSizeEq(16384), _))
+              .WillOnce(base::test::RunOnceCallback<2>(0));
+        });
+
+    base::test::TestFuture<HlsDataSourceProvider::ReadResult> future;
+    network_access_->ReadManifest(
+        cdn_manifest, future.GetCallback(),
+        DataSource::FrameOriginPolicy::kBlockCrossOriginRedirects);
+    auto result = future.Take();
+    ASSERT_FALSE(result.has_value());
+    EXPECT_EQ(std::move(result).error().code(),
+              HlsDemuxerStatus::Codes::kNetworkReadStopped);
+    EXPECT_EQ(factory_->GetRequestedFrameOriginPolicy(cdn_manifest),
+              DataSource::FrameOriginPolicy::kBlockCrossOriginRedirects);
+  }
+
+  // 2. Child manifest with `kBlock` rejects direct frame-origin (and HTTP
+  // upgrade) URIs before any DataSource is created.
+  for (const char* frame_url :
+       {"https://example.com/child.m3u8", "http://example.com/child.m3u8"}) {
+    EXPECT_CALL(*factory_, Setup(_, _, _, _)).Times(0);
+    base::test::TestFuture<HlsDataSourceProvider::ReadResult> future;
+    network_access_->ReadManifest(GURL(frame_url), future.GetCallback(),
+                                  DataSource::FrameOriginPolicy::kBlock);
+    auto result = future.Take();
+    ASSERT_FALSE(result.has_value());
+    EXPECT_EQ(std::move(result).error().code(),
+              HlsDemuxerStatus::Codes::kNetworkReadStopped);
+  }
+
+  // 3. Child manifest with `kBlock` passes `kBlock` to the factory and allows
+  // cross-origin child playlists.
+  {
+    const GURL child_manifest("https://cdn.example/child.m3u8");
+    EXPECT_CALL(*factory_, Setup(_, child_manifest, _, _))
+        .WillOnce([](MockDataSource* mock, const GURL& uri, ...) {
+          MockDataSourceFactory::ConfigureAsSuccess(mock, uri);
+          EXPECT_CALL(*mock, Read(0, SpanSizeEq(16384), _))
+              .WillOnce(base::test::RunOnceCallback<2>(16));
+          EXPECT_CALL(*mock, Read(16, SpanSizeEq(16384), _))
+              .WillOnce(base::test::RunOnceCallback<2>(0));
+        });
+
+    base::test::TestFuture<HlsDataSourceProvider::ReadResult> future;
+    network_access_->ReadManifest(child_manifest, future.GetCallback(),
+                                  DataSource::FrameOriginPolicy::kBlock);
+    ASSERT_TRUE(future.Take().has_value());
+    EXPECT_EQ(factory_->GetRequestedFrameOriginPolicy(child_manifest),
+              DataSource::FrameOriginPolicy::kBlock);
+  }
+}
+
+TEST_F(HlsNetworkAccessImplUnittest,
+       ReadManifestAllowsNonRedirectedSyntheticRootManifestOnFrameOrigin) {
+  const GURL cdn_manifest("https://cdn.example/root.m3u8");
+  const GURL frame_origin_url("https://example.com/");
+
+  // A non-redirected synthetic `new Response()` returned by the frame's own
+  // service worker for a cross-origin root manifest URL resolves
+  // `GetUrlDataOrigin()` to the frame origin while `DidRedirect()` is false.
+  // `kBlockCrossOriginRedirects` must allow it.
+  {
+    EXPECT_CALL(*factory_, Setup(_, cdn_manifest, _, _))
+        .WillOnce(
+            [frame_origin_url](MockDataSource* mock, const GURL& uri, ...) {
+              MockDataSourceFactory::ConfigureAsSuccess(mock, uri);
+              ON_CALL(*mock, GetUrlDataOrigin())
+                  .WillByDefault(Return(frame_origin_url));
+              EXPECT_CALL(*mock, Read(0, SpanSizeEq(16384), _))
+                  .WillOnce(base::test::RunOnceCallback<2>(16));
+              EXPECT_CALL(*mock, Read(16, SpanSizeEq(16384), _))
+                  .WillOnce(base::test::RunOnceCallback<2>(0));
+            });
+
+    base::test::TestFuture<HlsDataSourceProvider::ReadResult> future;
+    network_access_->ReadManifest(
+        cdn_manifest, future.GetCallback(),
+        DataSource::FrameOriginPolicy::kBlockCrossOriginRedirects);
+    auto result = future.Take();
+    ASSERT_TRUE(result.has_value());
+    EXPECT_FALSE(result.value()->SecurityInfo().did_redirect);
+    EXPECT_TRUE(result.value()->SecurityInfo().response_origins.contains(
+        url::Origin::Create(frame_origin_url)));
+    EXPECT_EQ(factory_->GetRequestedFrameOriginPolicy(cdn_manifest),
+              DataSource::FrameOriginPolicy::kBlockCrossOriginRedirects);
+  }
+
+  // Under `kBlock` (subresource of a cross-origin manifest), a non-redirected
+  // response resolving to the frame origin is still rejected.
+  {
+    const GURL cdn_child("https://cdn.example/child.m3u8");
+    EXPECT_CALL(*factory_, Setup(_, cdn_child, _, _))
+        .WillOnce(
+            [frame_origin_url](MockDataSource* mock, const GURL& uri, ...) {
+              MockDataSourceFactory::ConfigureAsSuccess(mock, uri);
+              ON_CALL(*mock, GetUrlDataOrigin())
+                  .WillByDefault(Return(frame_origin_url));
+              EXPECT_CALL(*mock, Read(0, SpanSizeEq(16384), _))
+                  .WillOnce(base::test::RunOnceCallback<2>(16));
+              EXPECT_CALL(*mock, Read(16, SpanSizeEq(16384), _))
+                  .WillOnce(base::test::RunOnceCallback<2>(0));
+            });
+
+    base::test::TestFuture<HlsDataSourceProvider::ReadResult> future;
+    network_access_->ReadManifest(cdn_child, future.GetCallback(),
+                                  DataSource::FrameOriginPolicy::kBlock);
+    auto result = future.Take();
+    ASSERT_FALSE(result.has_value());
+    EXPECT_EQ(std::move(result).error().code(),
+              HlsDemuxerStatus::Codes::kNetworkReadStopped);
+  }
+}
+
+TEST_F(HlsNetworkAccessImplUnittest,
+       CrossOriginManifestAllowsFrameOriginWhenKillswitchDisabled) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(kHlsBlockCrossOriginManifestFrameAccess);
+
+  const auto manifest_origin =
+      url::Origin::Create(GURL("https://cdn.example/manifest.m3u8"));
+  const GURL frame_media("https://example.com/video.ts");
+  auto segment = base::MakeRefCounted<hls::MediaSegment>(
+      base::Seconds(1), 0, 0, frame_media, manifest_origin, nullptr, nullptr,
+      std::nullopt, std::nullopt, false, false, false, false, std::nullopt);
+
+  EXPECT_CALL(*factory_, Setup(_, frame_media, _, _))
+      .WillOnce([](MockDataSource* mock, const GURL& uri, ...) {
+        MockDataSourceFactory::ConfigureAsSuccess(mock, uri);
+        EXPECT_CALL(*mock, Read(0, SpanSizeEq(16384), _))
+            .WillOnce(base::test::RunOnceCallback<2>(16));
+        EXPECT_CALL(*mock, Read(16, SpanSizeEq(16384), _))
+            .WillOnce(base::test::RunOnceCallback<2>(0));
+      });
+
+  base::test::TestFuture<HlsDataSourceProvider::ReadResult> future;
+  network_access_->ReadMediaSegment(*segment, /*read_chunked=*/false,
+                                    /*include_init_segment=*/true,
+                                    future.GetCallback());
+  ASSERT_TRUE(future.Take().has_value());
+  EXPECT_EQ(factory_->GetRequestedFrameOriginPolicy(frame_media),
+            DataSource::FrameOriginPolicy::kAllow);
+}
+
+TEST_F(HlsNetworkAccessImplUnittest,
+       ReadManifestInvokesCallbackWithAbortedOnDestruction) {
+  const GURL manifest_uri("https://example.com/manifest.m3u8");
+  base::test::TestFuture<DataSource::ReadCB> read_cb_future;
+
+  EXPECT_CALL(*factory_, Setup(_, manifest_uri, _, _))
+      .WillOnce([&](MockDataSource* mock, const GURL& uri, ...) {
+        MockDataSourceFactory::ConfigureAsSuccess(mock, uri);
+        EXPECT_CALL(*mock, Read(0, SpanSizeEq(16384), _))
+            .WillOnce([&](int64_t, base::span<uint8_t>, DataSource::ReadCB cb) {
+              read_cb_future.SetValue(std::move(cb));
+            });
+      });
+
+  base::test::TestFuture<HlsDataSourceProvider::ReadResult> result_future;
+  network_access_->ReadManifest(
+      manifest_uri, result_future.GetCallback(),
+      DataSource::FrameOriginPolicy::kBlockCrossOriginRedirects);
+
+  auto read_cb = read_cb_future.Take();
+  std::move(read_cb).Run(16);
+
+  // Destroy `network_access_` before `ReadUntilExhaustedHelper` runs on the
+  // task queue. The caller's callback must still receive `kNetworkReadAborted`
+  // rather than being dropped.
+  factory_ = nullptr;
+  network_access_.reset();
+
+  auto result = result_future.Take();
+  ASSERT_FALSE(result.has_value());
+  EXPECT_EQ(std::move(result).error().code(),
+            HlsDemuxerStatus::Codes::kNetworkReadAborted);
 }
 
 }  // namespace media

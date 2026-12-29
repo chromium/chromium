@@ -687,6 +687,13 @@ BASE_FEATURE(kHeadlessCaptionEarlyStart, base::FEATURE_DISABLED_BY_DEFAULT);
 // Controls headless Live Caption experiment, which is likely unstable.
 BASE_FEATURE(kHeadlessLiveCaption, base::FEATURE_DISABLED_BY_DEFAULT);
 
+// Killswitch for blocking cross-origin HLS manifests (and cross-origin manifest
+// redirects) from loading resources on the embedding frame's origin
+// (crbug.com/590071819).
+// Owner: tmathmeyer@chromium.org. Expiry: M165.
+BASE_FEATURE(kHlsBlockCrossOriginManifestFrameAccess,
+             base::FEATURE_ENABLED_BY_DEFAULT);
+
 // Killswitch for enforcing HLS manifest MIME type and X-Content-Type-Options:
 // nosniff checks (crbug.com/590071819).
 BASE_FEATURE(kHlsEnforceManifestMimeAndNosniff,

@@ -169,8 +169,15 @@ void HlsDataSourceProviderImpl::ReadFromExistingStream(
          base::FeatureList::IsEnabled(kHlsRestrictCrossOriginManifests))
             ? DataSource::CorsMode::kRequireCors
             : DataSource::CorsMode::kDefault;
+    const auto frame_origin_policy =
+        (stream->frame_origin_policy() !=
+             DataSource::FrameOriginPolicy::kAllow &&
+         base::FeatureList::IsEnabled(kHlsBlockCrossOriginManifestFrameAccess))
+            ? stream->frame_origin_policy()
+            : DataSource::FrameOriginPolicy::kAllow;
     data_source_factory_->Create(
         std::move(new_uri), cache_mode, encoding_mode, cors_mode,
+        frame_origin_policy,
         base::BindOnce(&HlsDataSourceProviderImpl::OnDataSourceCreated,
                        weak_factory_.GetWeakPtr(), range_mode,
                        std::move(stream), std::move(callback)));

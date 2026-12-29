@@ -1764,6 +1764,7 @@ void WebMediaPlayerImpl::GetUrlData(
     media::DataSource::CacheMode cache_mode,
     media::DataSource::EncodingMode encoding_mode,
     media::DataSource::CorsMode request_cors_mode,
+    media::DataSource::FrameOriginPolicy frame_origin_policy,
     base::OnceCallback<void(scoped_refptr<UrlData>)> cb) {
   DCHECK(main_task_runner_->BelongsToCurrentThread());
   auto cors_mode = static_cast<UrlData::CorsMode>(cors_mode_);
@@ -1773,7 +1774,8 @@ void WebMediaPlayerImpl::GetUrlData(
   }
   auto url_data = url_index_->GetByUrl(
       KURL(gurl), cors_mode, TranslateCacheMode(is_cache_disabled_, cache_mode),
-      security_origin_, encoding_mode);
+      security_origin_, encoding_mode, UrlData::ServiceWorkerMode::kAllow,
+      frame_origin_policy);
   std::move(cb).Run(std::move(url_data));
 }
 

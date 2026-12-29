@@ -245,7 +245,8 @@ HlsManifestDemuxerEngine::HlsManifestDemuxerEngine(
       security_origin_(std::move(security_origin)),
       root_playlist_uri_(std::move(root_playlist_uri)),
       media_log_(media_log->Clone()),
-      network_access_(std::make_unique<HlsNetworkAccessImpl>(std::move(dsp))),
+      network_access_(std::make_unique<HlsNetworkAccessImpl>(std::move(dsp),
+                                                             security_origin_)),
       origin_tainted_(was_already_tainted) {
   // This is always created on the main sequence, but used on the media sequence
   DETACH_FROM_SEQUENCE(media_sequence_checker_);
@@ -690,10 +691,21 @@ HlsDataSourceProvider::ReadCb HlsManifestDemuxerEngine::BindStatsUpdate(
                         weak_factory_.GetWeakPtr(), std::move(cb));
 }
 
+DataSource::FrameOriginPolicy
+HlsManifestDemuxerEngine::GetManifestFrameOriginPolicy() const {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(media_sequence_checker_);
+  if (multivariant_root_ &&
+      multivariant_root_->SecurityOrigin() != security_origin_) {
+    return DataSource::FrameOriginPolicy::kBlock;
+  }
+  return DataSource::FrameOriginPolicy::kBlockCrossOriginRedirects;
+}
+
 void HlsManifestDemuxerEngine::ReadManifest(const GURL& uri,
                                             HlsDataSourceProvider::ReadCb cb) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(media_sequence_checker_);
-  network_access_->ReadManifest(std::move(uri), BindStatsUpdate(std::move(cb)));
+  network_access_->ReadManifest(std::move(uri), BindStatsUpdate(std::move(cb)),
+                                GetManifestFrameOriginPolicy());
 }
 
 void HlsManifestDemuxerEngine::ReadMediaSegment(

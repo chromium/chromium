@@ -4,9 +4,76 @@
 
 #include "media/filters/hls_network_access_impl.h"
 
+#include <algorithm>
+
+#include "base/feature_list.h"
 #include "base/task/bind_post_task.h"
+#include "media/base/media_switches.h"
+#include "url/url_constants.h"
 
 namespace media {
+
+namespace {
+
+// Returns true if `uri` is same-origin with `frame_origin`, or is an HTTP URL
+// on the same host that mixed-content autoupgrade could upgrade to an HTTPS
+// `frame_origin`.
+bool IsFrameOriginOrHttpsUpgradeUri(const GURL& uri,
+                                    const url::Origin& frame_origin) {
+  if (!uri.is_valid()) {
+    return false;
+  }
+  if (url::Origin::Create(uri) == frame_origin) {
+    return true;
+  }
+  if (!uri.SchemeIs(url::kHttpScheme) || frame_origin.opaque() ||
+      frame_origin.scheme() != url::kHttpsScheme ||
+      uri.host() != frame_origin.host()) {
+    return false;
+  }
+  GURL::Replacements replacements;
+  replacements.SetSchemeStr(url::kHttpsScheme);
+  return url::Origin::Create(uri.ReplaceComponents(replacements)) ==
+         frame_origin;
+}
+
+void RunManifestSecurityChecks(
+    url::Origin frame_origin,
+    GURL request_uri,
+    DataSource::FrameOriginPolicy frame_origin_policy,
+    HlsDataSourceProvider::ReadCb cb,
+    HlsDataSourceProvider::ReadResult result) {
+  if (!result.has_value()) {
+    std::move(cb).Run(base::unexpected(std::move(result).error().AddHere()));
+    return;
+  }
+
+  auto stream = std::move(result).value();
+
+  // Defense-in-depth: MultiBuffer enforces `frame_origin_policy` before issuing
+  // requests/redirects or accepting response bodies. Re-check resolved response
+  // origins here for non-MultiBuffer data sources as well. For
+  // `kBlockCrossOriginRedirects`, gate on `did_redirect` so a non-redirected
+  // synthetic `new Response()` root manifest authored by the frame's own
+  // service worker (whose `GetUrlDataOrigin()` resolves to `frame_origin`) is
+  // not rejected; MultiBuffer already blocks real service worker
+  // `fetch(frame_origin)` substitutions in `DidReceiveResponse()`.
+  if (frame_origin_policy != DataSource::FrameOriginPolicy::kAllow &&
+      std::ranges::contains(stream->SecurityInfo().response_origins,
+                            frame_origin) &&
+      (frame_origin_policy == DataSource::FrameOriginPolicy::kBlock ||
+       (stream->SecurityInfo().did_redirect &&
+        !IsFrameOriginOrHttpsUpgradeUri(request_uri, frame_origin))) &&
+      base::FeatureList::IsEnabled(kHlsBlockCrossOriginManifestFrameAccess)) {
+    std::move(cb).Run(base::unexpected(HlsDemuxerStatus(
+        HlsDemuxerStatus::Codes::kNetworkReadStopped, "insecure manifest")));
+    return;
+  }
+
+  std::move(cb).Run(std::move(stream));
+}
+
+}  // namespace
 
 class HlsNetworkAccessImpl::ParallelFetchState
     : public base::RefCountedThreadSafe<ParallelFetchState> {
@@ -23,14 +90,18 @@ class HlsNetworkAccessImpl::ParallelFetchState
   void Start(std::optional<GURL> key_uri,
              std::optional<HlsDataSourceProvider::UrlDataSegment> init_segment,
              HlsDataSourceProvider::UrlDataSegment media_segment,
-             bool read_chunked) {
+             bool read_chunked,
+             DataSource::FrameOriginPolicy frame_origin_policy) {
     DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
 
     if (key_uri) {
       key_pending_ = true;
       if (network_access_) {
         network_access_->ReadAllInternal(
-            *key_uri, base::BindOnce(&ParallelFetchState::OnKeyLoaded, this));
+            *key_uri, base::BindOnce(&ParallelFetchState::OnKeyLoaded, this),
+            DataSource::CacheMode::kHitCache,
+            DataSource::EncodingMode::kIdentity, /*is_manifest=*/false,
+            frame_origin_policy);
       }
     }
 
@@ -169,8 +240,10 @@ class HlsNetworkAccessImpl::ParallelFetchState
 HlsNetworkAccessImpl::~HlsNetworkAccessImpl() = default;
 
 HlsNetworkAccessImpl::HlsNetworkAccessImpl(
-    base::SequenceBound<HlsDataSourceProvider> dsp)
-    : data_source_provider_(std::move(dsp)) {
+    base::SequenceBound<HlsDataSourceProvider> dsp,
+    url::Origin frame_origin)
+    : data_source_provider_(std::move(dsp)),
+      frame_origin_(std::move(frame_origin)) {
   // This is always created on the main sequence, but used on the media sequence
   DETACH_FROM_SEQUENCE(media_sequence_checker_);
 }
@@ -192,28 +265,43 @@ void HlsNetworkAccessImpl::ReadAllInternal(
     HlsDataSourceProvider::ReadCb cb,
     DataSource::CacheMode cache_mode,
     DataSource::EncodingMode encoding_mode,
-    bool is_manifest) {
+    bool is_manifest,
+    DataSource::FrameOriginPolicy frame_origin_policy) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(media_sequence_checker_);
   // Callers of `ReadAllInternal` should enforce this.
   CHECK(data_source_provider_);
   HlsDataSourceProvider::UrlDataSegment segment(uri, std::nullopt, cache_mode,
-                                                encoding_mode, is_manifest);
+                                                encoding_mode, is_manifest,
+                                                frame_origin_policy);
   ReadSegmentInternal(
       std::move(segment),
       base::BindOnce(&HlsNetworkAccessImpl::ReadUntilExhaustedHelper,
                      weak_factory_.GetWeakPtr(), std::move(cb)));
 }
 
-void HlsNetworkAccessImpl::ReadManifest(const GURL& uri,
-                                        HlsDataSourceProvider::ReadCb cb) {
+void HlsNetworkAccessImpl::ReadManifest(
+    const GURL& uri,
+    HlsDataSourceProvider::ReadCb cb,
+    DataSource::FrameOriginPolicy frame_origin_policy) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(media_sequence_checker_);
   if (!data_source_provider_) {
     std::move(cb).Run(
         base::unexpected(HlsDemuxerStatus::Codes::kNetworkReadStopped));
     return;
   }
-  ReadAllInternal(uri, std::move(cb), DataSource::CacheMode::kBypassCache,
-                  DataSource::EncodingMode::kAllowGzip, /*is_manifest=*/true);
+  if (frame_origin_policy == DataSource::FrameOriginPolicy::kBlock &&
+      IsFrameOriginOrHttpsUpgradeUri(uri, frame_origin_) &&
+      base::FeatureList::IsEnabled(kHlsBlockCrossOriginManifestFrameAccess)) {
+    std::move(cb).Run(base::unexpected(HlsDemuxerStatus(
+        HlsDemuxerStatus::Codes::kNetworkReadStopped, "insecure manifest")));
+    return;
+  }
+  ReadAllInternal(uri,
+                  base::BindOnce(&RunManifestSecurityChecks, frame_origin_, uri,
+                                 frame_origin_policy, std::move(cb)),
+                  DataSource::CacheMode::kBypassCache,
+                  DataSource::EncodingMode::kAllowGzip, /*is_manifest=*/true,
+                  frame_origin_policy);
 }
 
 void HlsNetworkAccessImpl::MediaSegmentSecurityChecks(
@@ -238,24 +326,38 @@ void HlsNetworkAccessImpl::MediaSegmentSecurityChecks(
   //     media is hosted on a different origin than the frame and where the
   //     media is not served with an appropriate access-control-allow-origin
   //     header. This is not the case with HLS.
-
-  if (!stream->SecurityInfo().would_taint_origin) {
-    // This request is considered safe entirely - all the requests happened
-    // on either the same origin as the top frame, or the responses included
-    // access-control-allow-origin headers that marked the top frame safe. This
-    // request should be allowed.
-    std::move(cb).Run(std::move(stream));
+  //   - Cross-origin manifests must not load media, init segments, or keys from
+  //     the embedding frame's origin. MultiBuffer enforces this pre-request and
+  //     pre-redirect via `FrameOriginPolicy::kBlock`; this check provides
+  //     defense-in-depth (e.g., for cached encryption key metadata or
+  //     non-MultiBuffer data sources).
+  if (manifest_origin != frame_origin_ &&
+      std::ranges::contains(stream->SecurityInfo().response_origins,
+                            frame_origin_) &&
+      base::FeatureList::IsEnabled(kHlsBlockCrossOriginManifestFrameAccess)) {
+    auto error = HlsDemuxerStatus(HlsDemuxerStatus::Codes::kNetworkReadStopped,
+                                  "insecure media request");
+    std::move(cb).Run(base::unexpected(std::move(error)));
     return;
   }
 
   // If every single origin in the security metadata is the same as the
-  // manifest's origin, it's also safe to allow, even though the frame will
-  // see it as tainted data. Note that media content with an access header
-  // allowing the manifest origin _will not_ be acceptable here - the origins
-  // must be identical. The prior check for `would_taint_origin` will already
-  // allow content served from multiple origins IFF those network responses
-  // provide access-control-allow-origin headers for the top frame's origin.
+  // manifest's origin, it's safe to allow, even though the frame will see it as
+  // tainted data. Note that media content with an access header allowing the
+  // manifest origin _will not_ be acceptable here - the origins must be
+  // identical. The check below for `would_taint_origin` will allow content
+  // served from multiple origins IFF those network responses provide
+  // access-control-allow-origin headers for the top frame's origin.
   if (stream->SecurityInfo().IsSafeLoadFromManifestOrigin(manifest_origin)) {
+    std::move(cb).Run(std::move(stream));
+    return;
+  }
+
+  if (!stream->SecurityInfo().would_taint_origin) {
+    // This request is considered safe - all the requests happened on either the
+    // same origin as the top frame (only reachable when the manifest is also
+    // same-origin with the frame), or the responses included
+    // access-control-allow-origin headers that marked the top frame safe.
     std::move(cb).Run(std::move(stream));
     return;
   }
@@ -277,6 +379,12 @@ void HlsNetworkAccessImpl::ReadMediaSegment(const hls::MediaSegment& segment,
     return;
   }
 
+  const auto manifest_origin = segment.GetManifestOrigin();
+  const bool is_cross_origin_manifest = manifest_origin != frame_origin_;
+  const auto frame_origin_policy = is_cross_origin_manifest
+                                       ? DataSource::FrameOriginPolicy::kBlock
+                                       : DataSource::FrameOriginPolicy::kAllow;
+
   std::optional<GURL> key_uri;
   auto enc_data = segment.GetEncryptionData();
   if (enc_data && enc_data->NeedsKeyFetch()) {
@@ -287,20 +395,37 @@ void HlsNetworkAccessImpl::ReadMediaSegment(const hls::MediaSegment& segment,
   if (include_init) {
     if (auto init = segment.GetInitializationSegment()) {
       init_segment.emplace(init->GetUri(), init->GetByteRange(),
-                           DataSource::CacheMode::kHitCache);
+                           DataSource::CacheMode::kHitCache,
+                           DataSource::EncodingMode::kIdentity,
+                           /*is_manifest=*/false, frame_origin_policy);
+    }
+  }
+
+  if (is_cross_origin_manifest &&
+      base::FeatureList::IsEnabled(kHlsBlockCrossOriginManifestFrameAccess)) {
+    const bool targets_frame_origin =
+        IsFrameOriginOrHttpsUpgradeUri(segment.GetUri(), frame_origin_) ||
+        (init_segment &&
+         IsFrameOriginOrHttpsUpgradeUri(init_segment->uri, frame_origin_)) ||
+        (key_uri && IsFrameOriginOrHttpsUpgradeUri(*key_uri, frame_origin_));
+    if (targets_frame_origin) {
+      std::move(cb).Run(base::unexpected(
+          HlsDemuxerStatus(HlsDemuxerStatus::Codes::kNetworkReadStopped,
+                           "insecure media request")));
+      return;
     }
   }
 
   HlsDataSourceProvider::UrlDataSegment media_segment(
       segment.GetUri(), segment.GetByteRange(),
-      DataSource::CacheMode::kHitCache);
+      DataSource::CacheMode::kHitCache, DataSource::EncodingMode::kIdentity,
+      /*is_manifest=*/false, frame_origin_policy);
 
   auto state = base::MakeRefCounted<ParallelFetchState>(
-      weak_factory_.GetWeakPtr(), segment.GetManifestOrigin(), enc_data,
-      std::move(cb));
+      weak_factory_.GetWeakPtr(), manifest_origin, enc_data, std::move(cb));
 
   state->Start(std::move(key_uri), std::move(init_segment),
-               std::move(media_segment), read_chunked);
+               std::move(media_segment), read_chunked, frame_origin_policy);
 }
 
 void HlsNetworkAccessImpl::ReadStream(

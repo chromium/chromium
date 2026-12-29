@@ -87,7 +87,9 @@ class PLATFORM_EXPORT UrlData : public RefCounted<UrlData> {
         scoped_refptr<const SecurityOrigin> security_origin,
         CorsMode cors_mode,
         media::DataSource::EncodingMode encoding_mode,
-        ServiceWorkerMode service_worker_mode = ServiceWorkerMode::kAllow);
+        ServiceWorkerMode service_worker_mode = ServiceWorkerMode::kAllow,
+        media::DataSource::FrameOriginPolicy frame_origin_policy =
+            media::DataSource::FrameOriginPolicy::kAllow);
     Key(const Key&);
     Key(Key&&);
     Key& operator=(const Key&);
@@ -100,6 +102,8 @@ class PLATFORM_EXPORT UrlData : public RefCounted<UrlData> {
     media::DataSource::EncodingMode encoding_mode =
         media::DataSource::EncodingMode::kIdentity;
     ServiceWorkerMode service_worker_mode = ServiceWorkerMode::kAllow;
+    media::DataSource::FrameOriginPolicy frame_origin_policy =
+        media::DataSource::FrameOriginPolicy::kAllow;
   };
 
   // `url_index` is a WeakPtr since while UrlData objects are created by the
@@ -114,6 +118,7 @@ class PLATFORM_EXPORT UrlData : public RefCounted<UrlData> {
           media::DataSource::EncodingMode encoding_mode,
           ServiceWorkerMode service_worker_mode,
           const KURL& original_request_url,
+          media::DataSource::FrameOriginPolicy frame_origin_policy,
           base::WeakPtr<UrlIndex> url_index,
           scoped_refptr<base::SingleThreadTaskRunner> task_runner);
   UrlData(const UrlData&) = delete;
@@ -133,6 +138,10 @@ class PLATFORM_EXPORT UrlData : public RefCounted<UrlData> {
   }
 
   ServiceWorkerMode service_worker_mode() const { return service_worker_mode_; }
+
+  media::DataSource::FrameOriginPolicy frame_origin_policy() const {
+    return frame_origin_policy_;
+  }
 
   const scoped_refptr<const SecurityOrigin>& security_origin() const {
     return security_origin_;
@@ -335,6 +344,7 @@ class PLATFORM_EXPORT UrlData : public RefCounted<UrlData> {
           media::DataSource::EncodingMode encoding_mode,
           ServiceWorkerMode service_worker_mode,
           const KURL& original_request_url,
+          media::DataSource::FrameOriginPolicy frame_origin_policy,
           base::WeakPtr<UrlIndex> url_index,
           scoped_refptr<base::SingleThreadTaskRunner> task_runner);
   virtual ~UrlData();
@@ -413,6 +423,12 @@ class PLATFORM_EXPORT UrlData : public RefCounted<UrlData> {
   // entries with normal Service-Worker-eligible loads.
   ServiceWorkerMode service_worker_mode_;
 
+  // Controls whether requests, redirects, or service worker responses for this
+  // UrlData may target the embedding frame's security origin. Included in
+  // `UrlData::Key` so restricted loads cannot reuse cached `UrlIndex` entries
+  // fetched under a looser policy.
+  const media::DataSource::FrameOriginPolicy frame_origin_policy_;
+
   // https://html.spec.whatwg.org/#cors-cross-origin
   bool is_cors_cross_origin_ = false;
 
@@ -476,7 +492,8 @@ struct HashTraits<UrlData::Key>
     hash = HashInts(hash, blink::GetHash(key.security_origin));
     hash = HashInts(hash, blink::GetHash(key.cors_mode));
     hash = HashInts(hash, blink::GetHash(key.encoding_mode));
-    return HashInts(hash, blink::GetHash(key.service_worker_mode));
+    hash = HashInts(hash, blink::GetHash(key.service_worker_mode));
+    return HashInts(hash, blink::GetHash(key.frame_origin_policy));
   }
 
   static bool Equal(const UrlData::Key& a, const UrlData::Key& b) {
@@ -484,7 +501,8 @@ struct HashTraits<UrlData::Key>
            HashTraits<scoped_refptr<const SecurityOrigin>>::Equal(
                a.security_origin, b.security_origin) &&
            a.cors_mode == b.cors_mode && a.encoding_mode == b.encoding_mode &&
-           a.service_worker_mode == b.service_worker_mode;
+           a.service_worker_mode == b.service_worker_mode &&
+           a.frame_origin_policy == b.frame_origin_policy;
   }
 };
 
@@ -513,7 +531,9 @@ class PLATFORM_EXPORT UrlIndex {
       media::DataSource::EncodingMode encoding_mode =
           media::DataSource::EncodingMode::kIdentity,
       UrlData::ServiceWorkerMode service_worker_mode =
-          UrlData::ServiceWorkerMode::kAllow);
+          UrlData::ServiceWorkerMode::kAllow,
+      media::DataSource::FrameOriginPolicy frame_origin_policy =
+          media::DataSource::FrameOriginPolicy::kAllow);
 
   // Creates an unindexed `UrlData` -- one that is never stored in or returned
   // by `UrlIndex` (`TryInsert()`, `MergeFrom()`, and `RemoveUrlData()` ignore
@@ -531,7 +551,9 @@ class PLATFORM_EXPORT UrlIndex {
       scoped_refptr<const SecurityOrigin> security_origin,
       media::DataSource::EncodingMode encoding_mode,
       UrlData::ServiceWorkerMode service_worker_mode,
-      const KURL& original_request_url);
+      const KURL& original_request_url,
+      media::DataSource::FrameOriginPolicy frame_origin_policy =
+          media::DataSource::FrameOriginPolicy::kAllow);
 
   // Add the given UrlData to the index if possible. If a better UrlData
   // is already present in the index, return it instead. (If not, we just
@@ -570,7 +592,8 @@ class PLATFORM_EXPORT UrlIndex {
       scoped_refptr<const SecurityOrigin> security_origin,
       media::DataSource::EncodingMode encoding_mode,
       UrlData::ServiceWorkerMode service_worker_mode,
-      const KURL& original_request_url);
+      const KURL& original_request_url,
+      media::DataSource::FrameOriginPolicy frame_origin_policy);
 
   raw_ptr<ResourceFetchContext> fetch_context_;
   using UrlDataMap = HashMap<UrlData::Key, scoped_refptr<UrlData>>;

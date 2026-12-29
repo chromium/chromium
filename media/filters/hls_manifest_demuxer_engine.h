@@ -225,6 +225,7 @@ class MEDIA_EXPORT HlsManifestDemuxerEngine : public ManifestDemuxer::Engine,
   HlsDataSourceProvider::ReadCb BindStatsUpdate(
       HlsDataSourceProvider::ReadCb cb);
 
+  DataSource::FrameOriginPolicy GetManifestFrameOriginPolicy() const;
   void ReadManifest(const GURL& uri, HlsDataSourceProvider::ReadCb cb);
   void ParsePlaylist(HlsDemuxerStatusCallback parse_complete_cb,
                      PlaylistParseInfo parse_info,
