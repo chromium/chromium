@@ -7,12 +7,14 @@
 
 #include <optional>
 
+#include "base/functional/callback.h"
 #include "base/memory/raw_ptr.h"
 #include "base/types/expected.h"
 #include "base/types/pass_key.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/tabs/tab_strip_model_observer.h"
 #include "components/browser_apis/tab_strip/adapters/tab_strip_model_adapter.h"
+#include "components/browser_apis/tab_strip/types/tab.h"
 #include "components/tabs/public/tab_collection.h"
 
 class BrowserWindowInterface;
@@ -23,6 +25,9 @@ namespace tabs_api {
 // class. It should *only* forward requests to the tab strip model.
 class TabStripModelAdapterImpl : public TabStripModelAdapter {
  public:
+  using TabUnderlineStateProvider =
+      base::RepeatingCallback<TabUnderlineState(tabs::TabHandle)>;
+
   // `tab_strip_model` must outlive this object. `browser_window_interface` may
   // be nullptr; if non-null, it must outlive this object.
   explicit TabStripModelAdapterImpl(
@@ -49,6 +54,11 @@ class TabStripModelAdapterImpl : public TabStripModelAdapter {
   // TabStripModel::closing_all(), which stays true if close-all is canceled).
   bool IsClosingAll() const { return is_closing_all_; }
   void SetClosingAll(bool is_closing_all) { is_closing_all_ = is_closing_all; }
+
+  // TODO(crbug.com/601294200): Move TabUnderlineState (and window-level
+  // underline eligibility) into a separate decorator service keyed by NodeId
+  // and remove this provider callback.
+  void SetTabUnderlineStateProvider(TabUnderlineStateProvider provider);
 
   // TabStripModelAdapter:
   std::vector<tabs::TabHandle> GetTabs() const override;
@@ -127,6 +137,7 @@ class TabStripModelAdapterImpl : public TabStripModelAdapter {
   std::string window_id_;
   raw_ptr<BrowserWindowInterface> browser_window_interface_;
   bool is_closing_all_ = false;
+  TabUnderlineStateProvider underline_state_provider_;
 };
 
 }  // namespace tabs_api

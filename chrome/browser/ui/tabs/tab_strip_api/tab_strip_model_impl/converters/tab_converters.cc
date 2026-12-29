@@ -4,17 +4,31 @@
 
 #include "chrome/browser/ui/tabs/tab_strip_api/tab_strip_model_impl/converters/tab_converters.h"
 
+#include <algorithm>
+#include <utility>
+
 #include "base/check.h"
+#include "base/feature_list.h"
 #include "base/notimplemented.h"
 #include "base/notreached.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/utf_string_conversions.h"
+#include "chrome/browser/dictation/dictation_keyed_service.h"
+#include "chrome/browser/glic/public/glic_enabling.h"
+#include "chrome/browser/glic/public/glic_keyed_service_factory.h"
+#include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/tab_ui_helper.h"
 #include "chrome/browser/ui/tabs/alert/tab_alert_controller.h"
+#include "chrome/browser/ui/tabs/tab_accessibility.h"
 #include "chrome/browser/ui/tabs/tab_change_type.h"
 #include "chrome/browser/ui/tabs/tab_favicon_theming.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
+#include "chrome/browser/ui/web_applications/web_app_tabbed_utils.h"
+#include "chrome/browser/ui/window_close/tab_close_policy.h"
+#include "chrome/common/chrome_features.h"
+#include "components/contextual_tasks/public/features.h"
+#include "components/grit/components_scaled_resources.h"
 #include "components/split_tabs/split_tab_visual_data.h"
 #include "components/tab_groups/tab_group_visual_data.h"
 #include "components/tabs/public/split_tab_collection.h"
@@ -29,6 +43,7 @@
 #include "third_party/skia/include/core/SkBitmap.h"
 #include "ui/base/base_window.h"
 #include "ui/base/models/image_model.h"
+#include "ui/base/resource/resource_bundle.h"
 #include "ui/color/color_provider_manager.h"
 #include "ui/compositor/compositor.h"
 #include "ui/display/display.h"
@@ -94,6 +109,11 @@ gfx::ImageSkia RasterizeThemedFavicon(TabUIHelper* tab_ui_helper,
     return gfx::ImageSkia();
   }
 
+  // Default globe and chrome:// page favicons must be recolored for the active
+  // theme. Branch on `is_non_default_favicon` (matching
+  // TabIcon::UpdateThemedFavicon()) rather than FaviconDriver::FaviconIsValid()
+  // so monochrome tabbed-PWA home icons and pending-navigation site favicons
+  // are not mis-themed.
   if (!is_non_default_favicon || tab_ui_helper->ShouldThemifyFavicon()) {
     // TODO(crbug.com/599383511): ThemeFaviconForTab() only checks active-frame
     // colors and can invert an inactive-frame default globe chosen by
@@ -104,6 +124,8 @@ gfx::ImageSkia RasterizeThemedFavicon(TabUIHelper* tab_ui_helper,
         device_scale_factor);
   }
 
+  // Monochrome favicons (e.g. web app icons) are recolored to contrast with the
+  // tab background of the tab's focused/activated state.
   if (tab_ui_helper->IsMonochromeFavicon()) {
     return RasterizeImageAtScale(
         tabs::ThemeMonochromeFaviconForTab(rasterized, color_provider,
@@ -115,6 +137,53 @@ gfx::ImageSkia RasterizeThemedFavicon(TabUIHelper* tab_ui_helper,
 }
 
 }  // namespace
+
+bool IsTabUnderlineEligible(tabs::TabInterface* tab) {
+  if (!tab) {
+    return false;
+  }
+  BrowserWindowInterface* const browser_window_interface =
+      tab->GetBrowserWindowInterface();
+  if (!browser_window_interface) {
+    return false;
+  }
+  Profile* const profile = browser_window_interface->GetProfile();
+  if (!profile) {
+    return false;
+  }
+  if (base::FeatureList::IsEnabled(features::kGlicMultitabUnderlines) &&
+      glic::GlicEnabling::IsProfileEligible(profile) &&
+      glic::GlicKeyedServiceFactory::GetGlicKeyedService(profile) != nullptr) {
+    return true;
+  }
+  return contextual_tasks::IsContextualTasksUIEnabled() ||
+         dictation::DictationKeyedService::Get(profile) != nullptr;
+}
+
+types::TabStates ComputeTabStates(const TabStripModel* model,
+                                  tabs::TabInterface* tab,
+                                  BrowserWindowInterface* bwi,
+                                  TabUnderlineState glic_underline) {
+  CHECK(tab);
+  types::TabStates states;
+  states.is_active = tab->IsActivated();
+  states.is_selected = tab->IsSelected();
+  states.glic_underline = glic_underline;
+
+  if (model) {
+    states.is_detachable = !web_app::IsPinnedHomeTab(model, tab);
+    states.can_close =
+        model->IsTabClosable(tab) && web_app::IsTabClosable(model, tab);
+  }
+
+  BrowserWindowInterface* const effective_bwi =
+      bwi ? bwi : tab->GetBrowserWindowInterface();
+  if (TabClosePolicy::IsBlockedByChromeOSLock(effective_bwi)) {
+    states.can_close = false;
+    states.is_detachable = false;
+  }
+  return states;
+}
 
 const ui::ColorProvider& ResolveColorProvider(BrowserWindowInterface* bwi,
                                               const TabStripModel* model,
@@ -218,13 +287,28 @@ tabs_api::mojom::TabFieldMaskPtr BuildTabFieldMask(TabChangeType type) {
       mask->title = true;
       mask->url = true;
       mask->favicon = true;
+      mask->crashed_favicon = true;
       mask->alert_states = true;
+      mask->is_detachable = true;
+      mask->can_close = true;
+      mask->is_blocked = true;
+      mask->is_crashed = true;
+      mask->needs_attention = true;
+      mask->favicon_kind = true;
+      mask->should_hide_throbber = true;
+      mask->should_render_loading_title = true;
+      mask->should_show_discard_status = true;
+      mask->accessible_name = true;
       mask->last_active = true;
       break;
     case TabChangeType::kLoadingOnly:
       mask->network_state = true;
+      mask->should_hide_throbber = true;
+      mask->should_render_loading_title = true;
+      mask->accessible_name = true;
       break;
     case TabChangeType::kResourceUsageOnly:
+      mask->accessible_name = true;
       break;
   }
   return mask;
@@ -267,7 +351,37 @@ tabs_api::Tab BuildMojoTab(tabs::TabInterface* tab,
 
   result.is_active = states.is_active;
   result.is_selected = states.is_selected;
+  result.is_detachable = states.is_detachable;
+  result.can_close = states.can_close;
   result.is_blocked = tab->IsBlocked();
+  result.is_crashed = tab_ui_helper->IsCrashed();
+  if (result.is_crashed && ui::ResourceBundle::HasSharedInstance()) {
+    const gfx::ImageSkia* sad_favicon =
+        ui::ResourceBundle::GetSharedInstance().GetImageSkiaNamed(
+            IDR_CRASH_SAD_FAVICON);
+    if (sad_favicon && !sad_favicon->isNull()) {
+      result.crashed_favicon = RasterizeImageAtScale(
+          tabs::ThemeFaviconForTab(*sad_favicon, color_provider),
+          device_scale_factor);
+    }
+  }
+  result.needs_attention = tab_ui_helper->needs_attention();
+  const bool should_display_favicon =
+      tab->IsPinned() || tab_ui_helper->ShouldDisplayFavicon();
+  result.favicon_kind = !should_display_favicon
+                            ? FaviconKind::kHidden
+                            : (is_non_default_favicon ? FaviconKind::kCustom
+                                                      : FaviconKind::kDefault);
+  result.should_hide_throbber = tab_ui_helper->ShouldHideThrobber();
+  result.should_render_loading_title =
+      tab_ui_helper->ShouldRenderLoadingTitle();
+  result.should_show_discard_status = tab_ui_helper->ShouldShowDiscardStatus();
+
+  result.glic_underline = states.glic_underline;
+
+  result.accessible_name =
+      tabs::GetAccessibleTabLabel(tab, /*is_for_tab=*/true);
+
   if (content::WebContents* contents = tab->GetContents()) {
     result.last_active = std::max(contents->GetLastActiveTimeTicks(),
                                   contents->GetLastInteractionTimeTicks());

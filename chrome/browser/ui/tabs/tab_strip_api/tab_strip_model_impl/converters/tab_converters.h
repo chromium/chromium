@@ -20,6 +20,17 @@ class TabStripModel;
 
 namespace tabs_api::converters {
 
+// Returns true if `tab` is eligible for a per-tab Glic / contextual-task /
+// dictation underline (which also suppresses Glic/AI alert icons on the tab).
+bool IsTabUnderlineEligible(tabs::TabInterface* tab);
+
+// Computes the model-derived TabStates for `tab`, including SplitTab foreground
+// vs active (focused) state, pinned home tab, detachability, and closability.
+types::TabStates ComputeTabStates(const TabStripModel* model,
+                                  tabs::TabInterface* tab,
+                                  BrowserWindowInterface* bwi = nullptr,
+                                  TabUnderlineState glic_underline = {});
+
 // Resolves the ColorProvider from `bwi`'s Widget (falling back to `tab`
 // WebContents, `model`'s active or first WebContents, and finally
 // ColorProviderManager so this never crashes on an empty tab strip). `bwi`,
@@ -51,7 +62,7 @@ tabs_api::mojom::DataPtr BuildMojoTabCollectionData(
 // Builds a field mask based on the internal TabChangeType.
 tabs_api::mojom::TabFieldMaskPtr BuildTabFieldMask(TabChangeType type);
 
-// Builds a field mask specifically for selection or activation changes.
+// Builds a field mask specifically for active (focused) or selection changes.
 tabs_api::mojom::TabFieldMaskPtr BuildTabFieldMaskForSelection(bool active,
                                                                bool selected);
 

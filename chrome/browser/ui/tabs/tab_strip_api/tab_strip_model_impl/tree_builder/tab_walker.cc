@@ -45,10 +45,8 @@ mojom::ContainerPtr TabWalker::Walk() {
                        target_->GetBrowserWindowInterface(), model_, target_));
   const types::TabStates states =
       adapter_ ? adapter_->GetTabStates(handle)
-               : types::TabStates{
-                     .is_active = target_->IsActivated(),
-                     .is_selected = target_->IsSelected(),
-                 };
+               : converters::ComputeTabStates(
+                     model_, target_, target_->GetBrowserWindowInterface());
   Tab mojo_tab =
       converters::BuildMojoTab(target_, provider, states, device_scale_factor);
   auto node = tabs_api::mojom::Container::New();

@@ -155,6 +155,11 @@ TabStripModelAdapterImpl::TabStripModelAdapterImpl(
 
 TabStripModelAdapterImpl::~TabStripModelAdapterImpl() = default;
 
+void TabStripModelAdapterImpl::SetTabUnderlineStateProvider(
+    TabUnderlineStateProvider provider) {
+  underline_state_provider_ = std::move(provider);
+}
+
 void TabStripModelAdapterImpl::AddModelObserver(
     TabStripModelObserver* tab_strip_model_observer) {
   tab_strip_model_->AddObserver(tab_strip_model_observer);
@@ -195,11 +200,13 @@ std::vector<tabs::TabHandle> TabStripModelAdapterImpl::GetTabs() const {
 
 types::TabStates TabStripModelAdapterImpl::GetTabStates(
     tabs::TabHandle handle) const {
-  CHECK(handle.Get() != nullptr);
-  return {
-      .is_active = handle.Get()->IsActivated(),
-      .is_selected = handle.Get()->IsSelected(),
-  };
+  tabs::TabInterface* tab = handle.Get();
+  CHECK(tab != nullptr);
+  TabUnderlineState underline_state =
+      underline_state_provider_ ? underline_state_provider_.Run(handle)
+                                : TabUnderlineState();
+  return converters::ComputeTabStates(
+      tab_strip_model_, tab, browser_window_interface_, underline_state);
 }
 
 const ui::ColorProvider& TabStripModelAdapterImpl::GetColorProvider() const {

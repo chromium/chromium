@@ -5,6 +5,7 @@
 #include "components/browser_apis/tab_strip/tab_strip_service_view.h"
 
 #include <memory>
+#include <optional>
 #include <utility>
 #include <vector>
 
@@ -291,6 +292,85 @@ TEST(TabStripServiceViewTest, TabStripChangeUpdatesIsClosing) {
   ASSERT_NE(view.GetNodeData(strip_id), nullptr);
   ASSERT_TRUE(view.GetNodeData(strip_id)->is_tab_strip());
   EXPECT_TRUE(view.GetNodeData(strip_id)->get_tab_strip()->is_closing);
+}
+
+TEST(TabStripServiceViewTest, SplitTabTracksSingleActiveTab) {
+  // Build an initial snapshot with a foreground SplitTab(s0, s1) where s0 is
+  // focused (is_active=true) and s1 is unfocused (is_active=false).
+  auto window = mojom::Container::New();
+  window->data = mojom::Data::NewWindow(
+      mojom::Window::New(NodeId(NodeId::Type::kWindow, "w1")));
+
+  auto strip = mojom::Container::New();
+  strip->data = mojom::Data::NewTabStrip(mojom::TabStrip::New(
+      NodeId(NodeId::Type::kCollection, "s1"), /*is_closing=*/false));
+
+  auto unpinned = mojom::Container::New();
+  unpinned->data = mojom::Data::NewUnpinnedTabs(
+      mojom::UnpinnedTabs::New(NodeId(NodeId::Type::kCollection, "u1")));
+
+  auto split = mojom::Container::New();
+  auto split_data = mojom::SplitTab::New();
+  split_data->id = NodeId(NodeId::Type::kCollection, "sp1");
+  split->data = mojom::Data::NewSplitTab(std::move(split_data));
+
+  auto s0 = mojom::Container::New();
+  s0->data = mojom::Data::NewTab(MakeTab(100, u"Left", "https://left.example/",
+                                         /*is_active=*/true));
+  split->children.push_back(std::move(s0));
+
+  auto s1 = mojom::Container::New();
+  s1->data =
+      mojom::Data::NewTab(MakeTab(200, u"Right", "https://right.example/",
+                                  /*is_active=*/false));
+  split->children.push_back(std::move(s1));
+
+  unpinned->children.push_back(std::move(split));
+  strip->children.push_back(std::move(unpinned));
+  window->children.push_back(std::move(strip));
+
+  FakeTabStripService service(std::move(window));
+  TabStripServiceView view(service);
+
+  // Visiting s1 after s0 during IndexSubtree must not clobber s0->is_active or
+  // replace active_tab_id_ with unfocused tab s1.
+  ASSERT_NE(view.GetActiveTab(), nullptr);
+  EXPECT_EQ(view.GetActiveTab()->ToTabHandle().raw_value(), 100);
+  ASSERT_NE(view.GetTab(tabs::TabHandle(100)), nullptr);
+  EXPECT_TRUE(view.GetTab(tabs::TabHandle(100))->is_active);
+  ASSERT_NE(view.GetTab(tabs::TabHandle(200)), nullptr);
+  EXPECT_FALSE(view.GetTab(tabs::TabHandle(200))->is_active);
+
+  // An incremental update to unfocused sibling tab s1 must keep s0 as active.
+  {
+    auto change = mojom::TabChange::New();
+    change->data = MakeTab(200, u"Right Updated", "https://right.example/",
+                           /*is_active=*/false);
+    change->mask = mojom::TabFieldMask::New();
+    change->mask->title = true;
+    service.Emit(mojom::TabsEvent::NewDataChangedEvent(
+        mojom::OnDataChangedEvent::NewTab(std::move(change))));
+  }
+  ASSERT_NE(view.GetActiveTab(), nullptr);
+  EXPECT_EQ(view.GetActiveTab()->ToTabHandle().raw_value(), 100);
+  EXPECT_TRUE(view.GetTab(tabs::TabHandle(100))->is_active);
+  EXPECT_FALSE(view.GetTab(tabs::TabHandle(200))->is_active);
+
+  // Switching focus to tab s1 sets active_tab_id_ = s1 and clears
+  // s0->is_active.
+  {
+    auto change = mojom::TabChange::New();
+    change->data = MakeTab(200, u"Right Updated", "https://right.example/",
+                           /*is_active=*/true);
+    change->mask = mojom::TabFieldMask::New();
+    change->mask->is_active = true;
+    service.Emit(mojom::TabsEvent::NewDataChangedEvent(
+        mojom::OnDataChangedEvent::NewTab(std::move(change))));
+  }
+  ASSERT_NE(view.GetActiveTab(), nullptr);
+  EXPECT_EQ(view.GetActiveTab()->ToTabHandle().raw_value(), 200);
+  EXPECT_FALSE(view.GetTab(tabs::TabHandle(100))->is_active);
+  EXPECT_TRUE(view.GetTab(tabs::TabHandle(200))->is_active);
 }
 
 }  // namespace tabs_api

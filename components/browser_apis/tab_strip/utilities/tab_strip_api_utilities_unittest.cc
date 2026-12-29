@@ -192,5 +192,41 @@ TEST(TabStripApiUtilsTest, FindActiveTabAndFlattenTabs) {
   EXPECT_EQ(flat[1]->id, tab2_id);
 }
 
+TEST(TabStripApiUtilsTest, FindActiveTabInSplitTabReturnsActivePane) {
+  auto root = mojom::Container::New();
+  auto root_strip = mojom::TabStrip::New();
+  root_strip->id = CreateTestNodeId(tabs_api::NodeId::Type::kCollection);
+  root->data = mojom::Data::NewTabStrip(std::move(root_strip));
+
+  auto split = mojom::Container::New();
+  auto split_data = mojom::SplitTab::New();
+  split_data->id = CreateTestNodeId(tabs_api::NodeId::Type::kCollection);
+  split->data = mojom::Data::NewSplitTab(std::move(split_data));
+
+  auto left_node = mojom::Container::New();
+  Tab left;
+  left.id = CreateTestNodeId(tabs_api::NodeId::Type::kContent);
+  left.title = u"Left";
+  left.is_active = false;
+  left_node->data = mojom::Data::NewTab(std::move(left));
+  split->children.push_back(std::move(left_node));
+
+  auto right_node = mojom::Container::New();
+  Tab right;
+  right.id = CreateTestNodeId(tabs_api::NodeId::Type::kContent);
+  right.title = u"Right";
+  right.is_active = true;
+  NodeId right_id = right.id;
+  right_node->data = mojom::Data::NewTab(std::move(right));
+  split->children.push_back(std::move(right_node));
+
+  root->children.push_back(std::move(split));
+
+  const Tab* active = FindActiveTab(*root);
+  ASSERT_NE(active, nullptr);
+  EXPECT_EQ(active->id, right_id);
+  EXPECT_EQ(active->title, u"Right");
+}
+
 }  // namespace
 }  // namespace tabs_api::utils
