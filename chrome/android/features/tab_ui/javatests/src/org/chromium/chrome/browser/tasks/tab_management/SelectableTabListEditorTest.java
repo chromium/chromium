@@ -282,16 +282,6 @@ public class SelectableTabListEditorTest {
                 });
     }
 
-    private void prepareBlankTabWithThumbnail(int num, boolean isIncognito) {
-        if (isIncognito) {
-            TabUiTestHelper.prepareTabsWithThumbnail(
-                    mActivityTestRule.getActivityTestRule(), 0, num, "about:blank");
-        } else {
-            TabUiTestHelper.prepareTabsWithThumbnail(
-                    mActivityTestRule.getActivityTestRule(), num, 0, "about:blank");
-        }
-    }
-
     private void prepareBlankTabGroup(int num) {
         ArrayList<String> urls = new ArrayList<>(Collections.nCopies(num, "about:blank"));
 
@@ -1074,7 +1064,9 @@ public class SelectableTabListEditorTest {
     @Feature({"RenderTest"})
     @Restriction(DeviceFormFactor.PHONE)
     public void testGridViewAppearance() throws IOException {
-        prepareBlankTabWithThumbnail(3, false);
+        mPage =
+                Journeys.prepareTabsWithThumbnails(
+                        mPage, 3, 0, "about:blank", WebPageStation::newBuilder);
         List<Tab> tabs = getTabsInCurrentTabModel();
 
         // Enter tab switcher to get all thumbnails.
@@ -1112,7 +1104,9 @@ public class SelectableTabListEditorTest {
     @Feature({"RenderTest"})
     @Restriction(DeviceFormFactor.PHONE)
     public void testGridViewAppearance_oneSelectedTab() throws IOException {
-        prepareBlankTabWithThumbnail(3, false);
+        mPage =
+                Journeys.prepareTabsWithThumbnails(
+                        mPage, 3, 0, "about:blank", WebPageStation::newBuilder);
         List<Tab> tabs = getTabsInCurrentTabModel();
 
         // Enter tab switcher to get all thumbnails.
@@ -1152,7 +1146,9 @@ public class SelectableTabListEditorTest {
     @Feature({"RenderTest"})
     @Restriction(DeviceFormFactor.PHONE)
     public void testSelectionAction_Toggle() throws IOException {
-        prepareBlankTabWithThumbnail(3, false);
+        mPage =
+                Journeys.prepareTabsWithThumbnails(
+                        mPage, 3, 0, "about:blank", WebPageStation::newBuilder);
         List<Tab> tabs = getTabsInCurrentTabModel();
 
         // Enter tab switcher to get all thumbnails.

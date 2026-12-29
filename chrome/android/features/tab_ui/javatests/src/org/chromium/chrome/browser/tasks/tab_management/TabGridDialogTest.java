@@ -62,7 +62,6 @@ import static org.chromium.chrome.browser.tasks.tab_management.TabUiTestHelper.g
 import static org.chromium.chrome.browser.tasks.tab_management.TabUiTestHelper.getTabSwitcherAncestorId;
 import static org.chromium.chrome.browser.tasks.tab_management.TabUiTestHelper.leaveTabSwitcher;
 import static org.chromium.chrome.browser.tasks.tab_management.TabUiTestHelper.mergeAllNormalTabsToAGroup;
-import static org.chromium.chrome.browser.tasks.tab_management.TabUiTestHelper.prepareTabsWithThumbnail;
 import static org.chromium.chrome.browser.tasks.tab_management.TabUiTestHelper.verifyAllTabsHaveThumbnail;
 import static org.chromium.chrome.browser.tasks.tab_management.TabUiTestHelper.verifyTabStripFaviconCount;
 import static org.chromium.chrome.browser.tasks.tab_management.TabUiTestHelper.verifyTabSwitcherCardCount;
@@ -1312,7 +1311,9 @@ public class TabGridDialogTest {
     @Restriction(DeviceFormFactor.PHONE)
     public void testDialogInitialShowFromStrip() throws Exception {
         final ChromeTabbedActivity cta = mActivityTestRule.getActivity();
-        prepareTabsWithThumbnail(mActivityTestRule.getActivityTestRule(), 2, 0, "about:blank");
+        mPage =
+                Journeys.prepareTabsWithThumbnails(
+                        mPage, 2, 0, "about:blank", WebPageStation::newBuilder);
         enterTabSwitcher(cta);
         verifyTabSwitcherCardCount(cta, 2);
 
@@ -1338,7 +1339,9 @@ public class TabGridDialogTest {
     @ParameterAnnotations.UseMethodParameter(NightModeTestUtils.NightModeParams.class)
     public void testRenderDialog_3Tabs_Portrait(boolean nightModeEnabled) throws Exception {
         final ChromeTabbedActivity cta = mActivityTestRule.getActivity();
-        prepareTabsWithThumbnail(mActivityTestRule.getActivityTestRule(), 3, 0, "about:blank");
+        mPage =
+                Journeys.prepareTabsWithThumbnails(
+                        mPage, 3, 0, "about:blank", WebPageStation::newBuilder);
         enterTabSwitcher(cta);
         verifyTabSwitcherCardCount(cta, 3);
         waitForThumbnailsToFetch(getRecyclerView(cta));
@@ -1364,7 +1367,9 @@ public class TabGridDialogTest {
     public void testRenderDialog_3Tabs_Landscape_NewAspectRatio(boolean nightModeEnabled)
             throws Exception {
         final ChromeTabbedActivity cta = mActivityTestRule.getActivity();
-        prepareTabsWithThumbnail(mActivityTestRule.getActivityTestRule(), 3, 0, "about:blank");
+        mPage =
+                Journeys.prepareTabsWithThumbnails(
+                        mPage, 3, 0, "about:blank", WebPageStation::newBuilder);
         enterTabSwitcher(cta);
         verifyTabSwitcherCardCount(cta, 3);
         waitForThumbnailsToFetch(getRecyclerView(cta));
@@ -1390,7 +1395,9 @@ public class TabGridDialogTest {
     @ParameterAnnotations.UseMethodParameter(NightModeTestUtils.NightModeParams.class)
     public void testRenderDialog_5Tabs_InitialScroll(boolean nightModeEnabled) throws Exception {
         final ChromeTabbedActivity cta = mActivityTestRule.getActivity();
-        prepareTabsWithThumbnail(mActivityTestRule.getActivityTestRule(), 5, 0, "about:blank");
+        mPage =
+                Journeys.prepareTabsWithThumbnails(
+                        mPage, 5, 0, "about:blank", WebPageStation::newBuilder);
         enterTabSwitcher(cta);
         verifyTabSwitcherCardCount(cta, 5);
         waitForThumbnailsToFetch(getRecyclerView(cta));
@@ -1849,7 +1856,9 @@ public class TabGridDialogTest {
     @ParameterAnnotations.UseMethodParameter(NightModeTestUtils.NightModeParams.class)
     public void testRenderDialog_TwoRows_Portrait(boolean nightModeEnabled) throws Exception {
         final ChromeTabbedActivity cta = mActivityTestRule.getActivity();
-        prepareTabsWithThumbnail(mActivityTestRule.getActivityTestRule(), 3, 0, "about:blank");
+        mPage =
+                Journeys.prepareTabsWithThumbnails(
+                        mPage, 3, 0, "about:blank", WebPageStation::newBuilder);
         enterTabSwitcher(cta);
         verifyTabSwitcherCardCount(cta, 3);
         waitForThumbnailsToFetch(getRecyclerView(cta));

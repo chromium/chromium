@@ -41,7 +41,9 @@ import org.chromium.chrome.browser.tab_ui.ThumbnailProvider.MultiThumbnailMetada
 import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
 import org.chromium.chrome.test.transit.AutoResetCtaTransitTestRule;
 import org.chromium.chrome.test.transit.ChromeTransitTestRules;
+import org.chromium.chrome.test.transit.Journeys;
 import org.chromium.chrome.test.transit.ntp.RegularNewTabPageStation;
+import org.chromium.chrome.test.transit.page.WebPageStation;
 import org.chromium.ui.base.DeviceFormFactor;
 import org.chromium.ui.widget.ViewLookupCachingFrameLayout;
 
@@ -75,8 +77,8 @@ public class TabSwitcherThumbnailTest {
         // With this flag bitmap aspect ratios are not applied. Check that the resultant image views
         // still display at the right size.
         int tabCounts = 11;
-        TabUiTestHelper.prepareTabsWithThumbnail(
-                mActivityTestRule.getActivityTestRule(), tabCounts, 0, "about:blank");
+        Journeys.prepareTabsWithThumbnails(
+                mNtp, tabCounts, 0, "about:blank", WebPageStation::newBuilder);
         TabUiTestHelper.enterTabSwitcher(mActivityTestRule.getActivity());
         verifyAllThumbnailHeightWithAspectRatio(tabCounts, 0.85f);
 
@@ -90,8 +92,8 @@ public class TabSwitcherThumbnailTest {
     @MediumTest
     public void testThumbnailAspectRatio_point85() {
         int tabCounts = 11;
-        TabUiTestHelper.prepareTabsWithThumbnail(
-                mActivityTestRule.getActivityTestRule(), tabCounts, 0, "about:blank");
+        Journeys.prepareTabsWithThumbnails(
+                mNtp, tabCounts, 0, "about:blank", WebPageStation::newBuilder);
         TabUiTestHelper.enterTabSwitcher(mActivityTestRule.getActivity());
         verifyAllThumbnailHeightWithAspectRatio(tabCounts, 0.85f);
     }
@@ -100,8 +102,8 @@ public class TabSwitcherThumbnailTest {
     @MediumTest
     public void testThumbnail_withSoftCleanup() {
         int tabCounts = 11;
-        TabUiTestHelper.prepareTabsWithThumbnail(
-                mActivityTestRule.getActivityTestRule(), tabCounts, 0, "about:blank");
+        Journeys.prepareTabsWithThumbnails(
+                mNtp, tabCounts, 0, "about:blank", WebPageStation::newBuilder);
         TabUiTestHelper.enterTabSwitcher(mActivityTestRule.getActivity());
         verifyAllThumbnailHeightWithAspectRatio(tabCounts, .85f);
 
@@ -118,8 +120,7 @@ public class TabSwitcherThumbnailTest {
     @MediumTest
     public void testHardCleanupWhileDetachedReleasesTabThumbnailView() {
         ChromeTabbedActivity cta = mActivityTestRule.getActivity();
-        TabUiTestHelper.prepareTabsWithThumbnail(
-                mActivityTestRule.getActivityTestRule(), 2, 0, "about:blank");
+        Journeys.prepareTabsWithThumbnails(mNtp, 2, 0, "about:blank", WebPageStation::newBuilder);
         TabUiTestHelper.enterTabSwitcher(cta);
 
         // Hold only a WeakReference to a TabThumbnailView from a separate stack frame so no local

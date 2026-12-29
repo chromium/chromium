@@ -24,7 +24,6 @@ import static org.junit.Assert.assertTrue;
 
 import static org.chromium.base.test.util.CriteriaHelper.DEFAULT_MAX_TIME_TO_POLL;
 import static org.chromium.base.test.util.CriteriaHelper.DEFAULT_POLLING_INTERVAL;
-import static org.chromium.build.NullUtil.assumeNonNull;
 import static org.chromium.components.browser_ui.widget.RecyclerViewTestUtils.waitForStableRecyclerView;
 
 import android.app.Activity;
@@ -68,15 +67,12 @@ import org.chromium.chrome.browser.layouts.LayoutTestUtils;
 import org.chromium.chrome.browser.layouts.LayoutType;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tab.TabLaunchType;
-import org.chromium.chrome.browser.tab.TabSelectionType;
 import org.chromium.chrome.browser.tab_ui.TabCardThemeUtil;
 import org.chromium.chrome.browser.tab_ui.TabContentManager;
 import org.chromium.chrome.browser.tabmodel.TabGroupMergeNotificationType;
 import org.chromium.chrome.browser.tabmodel.TabModel;
 import org.chromium.chrome.browser.tabmodel.TabModelUtils;
 import org.chromium.chrome.tab_ui.R;
-import org.chromium.chrome.test.ChromeTabbedActivityTestRule;
-import org.chromium.chrome.test.transit.Journeys;
 import org.chromium.chrome.test.transit.hub.IncognitoTabSwitcherStation;
 import org.chromium.chrome.test.transit.hub.RegularTabSwitcherStation;
 import org.chromium.chrome.test.transit.hub.TabSwitcherStation;
@@ -506,161 +502,6 @@ public class TabUiTestHelper {
                             destinationTab,
                             TabGroupMergeNotificationType.NOTIFY_IF_NOT_NEW_GROUP);
                 });
-    }
-
-    /**
-     * Make Chrome have {@code numTabs} of regular Tabs and {@code numIncognitoTabs} of incognito
-     * tabs with {@code url} loaded.
-     *
-     * <p>Opening a tab hops on Public Transit, which finishes the Stations the caller holds.
-     * Continue from the returned Station instead.
-     *
-     * @param rule The {@link ChromeTabbedActivityTestRule}.
-     * @param numTabs The number of regular tabs.
-     * @param numIncognitoTabs The number of incognito tabs.
-     * @param url The web page URL to load, or null to keep the NTP.
-     * @return The last new tab's Station, or null if no tab was opened.
-     * @deprecated Use {@link Journeys#prepareTabsWithThumbnails} for Public Transit tests instead.
-     */
-    // TODO(crbug.com/428024864): Migrate callers to Journeys#prepareTabsWithThumbnails() and
-    // remove.
-    @Deprecated
-    public static @Nullable CtaPageStation prepareTabsWithThumbnail(
-            ChromeTabbedActivityTestRule rule,
-            int numTabs,
-            int numIncognitoTabs,
-            @Nullable String url) {
-        assertTrue(numTabs >= 1);
-        assertTrue(numIncognitoTabs >= 0);
-
-        assertEquals(1, rule.tabsCount(false));
-        assertEquals(0, rule.tabsCount(true));
-
-        if (url != null) rule.loadUrl(url);
-        CtaPageStation page = null;
-        if (numTabs > 1) {
-            // When Chrome started, there is already one Tab created by default.
-            page = createTabsWithThumbnail(rule, /* page= */ null, numTabs - 1, url, false);
-        }
-        if (numIncognitoTabs > 0) {
-            page = createTabsWithThumbnail(rule, page, numIncognitoTabs, url, true);
-        }
-
-        assertEquals(numTabs, rule.tabsCount(false));
-        assertEquals(numIncognitoTabs, rule.tabsCount(true));
-        if (url != null) {
-            verifyAllTabsHaveUrl(rule.getActivity().getTabModelSelector().getModel(false), url);
-            verifyAllTabsHaveUrl(rule.getActivity().getTabModelSelector().getModel(true), url);
-        }
-        return page;
-    }
-
-    private static void verifyAllTabsHaveUrl(TabModel tabModel, String url) {
-        ThreadUtils.runOnUiThreadBlocking(
-                () -> {
-                    for (Tab tab : tabModel) {
-                        String tabUrl = tab.getUrl().getSpec();
-                        assertEquals(url, tabUrl);
-                    }
-                });
-    }
-
-    /**
-     * Create {@code numTabs} of {@link Tab}s with {@code url} loaded to Chrome. Note that if the
-     * test doesn't care about thumbnail, use {@link TabUiTestHelper#createTabs} instead since it's
-     * faster.
-     *
-     * <p>Opening a tab hops on Public Transit, which finishes the Stations the caller holds.
-     * Continue from the returned Station instead.
-     *
-     * @param rule The {@link ChromeTabbedActivityTestRule}.
-     * @param page The current Station to transition from, or null to hop on at the first new tab.
-     * @param numTabs The number of tabs to create.
-     * @param url The web page URL to load. Skip loading when null, but the thumbnail for the NTP
-     *     might not be saved.
-     * @param isIncognito Whether the tab is incognito tab.
-     * @return The last new tab's Station.
-     */
-    private static CtaPageStation createTabsWithThumbnail(
-            ChromeTabbedActivityTestRule rule,
-            @Nullable CtaPageStation page,
-            int numTabs,
-            @Nullable String url,
-            boolean isIncognito) {
-        ChromeTabbedActivity cta = rule.getActivity();
-        assertTrue(numTabs >= 1);
-        int previousTabCount = rule.tabsCount(isIncognito);
-
-        for (int i = 0; i < numTabs; i++) {
-            TabModel previousTabModel = cta.getTabModelSelector().getCurrentModel();
-            int previousTabIndex =
-                    ThreadUtils.runOnUiThreadBlocking(() -> previousTabModel.index());
-            Tab previousTab =
-                    ThreadUtils.runOnUiThreadBlocking(
-                            () -> previousTabModel.getTabAt(previousTabIndex));
-
-            if (url == null) {
-                page = openNewTabFrom(page, cta, isIncognito);
-            } else if (page != null && page.isIncognito() == isIncognito) {
-                page = page.openWebPageInNewTab(url);
-            } else {
-                page = openNewTabFrom(page, cta, isIncognito).loadWebPageProgrammatically(url);
-            }
-
-            TabModel currentTabModel = cta.getTabModelSelector().getCurrentModel();
-            int currentTabIndex = ThreadUtils.runOnUiThreadBlocking(() -> currentTabModel.index());
-            Tab currentTab =
-                    ThreadUtils.runOnUiThreadBlocking(
-                            () -> currentTabModel.getTabAt(currentTabIndex));
-
-            waitForThumbnailsToCapture(cta, previousTab, currentTab);
-        }
-
-        assertEquals(numTabs + previousTabCount, rule.tabsCount(isIncognito));
-
-        // Don't wait on the current tab to fetch. It should be fetched either when entering the
-        // tab switcher or as a side-effect of unsticking the last tab.
-        return assumeNonNull(page);
-    }
-
-    private static void waitForThumbnailsToCapture(
-            ChromeTabbedActivity cta, Tab previousTab, Tab currentTab) {
-        if (previousTab == null) return;
-
-        boolean fixPendingReadbacks = false;
-        try {
-            // Wait for the capture.
-            CriteriaHelper.pollUiThread(
-                    () -> {
-                        return !cta.getTabContentManager()
-                                .isTabCaptureInFlightForTesting(previousTab.getId());
-                    });
-        } catch (CriteriaHelper.TimeoutException e) {
-            // Capture is likely stuck.
-            fixPendingReadbacks = true;
-        }
-        // Return to the tab to try to get a surface back for the tab so the capture can finish.
-        if (fixPendingReadbacks) {
-            ThreadUtils.runOnUiThreadBlocking(
-                    () -> {
-                        TabModelUtils.selectTabById(
-                                cta.getTabModelSelector(),
-                                previousTab.getId(),
-                                TabSelectionType.FROM_USER);
-                    });
-        }
-        // Poll for the file to exist on disk.
-        checkThumbnailsExist(previousTab);
-        // Return to the previous tab.
-        if (fixPendingReadbacks && currentTab != null) {
-            ThreadUtils.runOnUiThreadBlocking(
-                    () -> {
-                        TabModelUtils.selectTabById(
-                                cta.getTabModelSelector(),
-                                currentTab.getId(),
-                                TabSelectionType.FROM_USER);
-                    });
-        }
     }
 
     public static void verifyAllTabsHaveThumbnail(TabModel tabModel) {

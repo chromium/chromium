@@ -47,7 +47,6 @@ import android.view.View;
 import android.widget.ImageView;
 import android.widget.TextView;
 
-import androidx.annotation.Nullable;
 import androidx.recyclerview.widget.RecyclerView;
 import androidx.test.espresso.Espresso;
 import androidx.test.espresso.NoMatchingViewException;
@@ -95,12 +94,15 @@ import org.chromium.chrome.browser.tabmodel.TabCreator;
 import org.chromium.chrome.browser.tabmodel.TabGroupColorUtils;
 import org.chromium.chrome.browser.tabmodel.TabModel;
 import org.chromium.chrome.browser.ui.messages.snackbar.SnackbarManager;
+import org.chromium.chrome.browser.url_constants.UrlConstantResolver;
 import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
 import org.chromium.chrome.test.transit.ChromeTransitTestRules;
 import org.chromium.chrome.test.transit.ChromeTriggers;
 import org.chromium.chrome.test.transit.FreshCtaTransitTestRule;
+import org.chromium.chrome.test.transit.Journeys;
 import org.chromium.chrome.test.transit.hub.TabSwitcherStation;
 import org.chromium.chrome.test.transit.ntp.RegularNewTabPageStation;
+import org.chromium.chrome.test.transit.page.WebPageStation;
 import org.chromium.chrome.test.util.ActivityTestUtils;
 import org.chromium.components.embedder_support.util.UrlUtilities;
 import org.chromium.components.tab_groups.TabGroupColorId;
@@ -120,6 +122,7 @@ import org.chromium.ui.widget.ViewLookupCachingFrameLayout;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.ExecutionException;
 
@@ -169,26 +172,13 @@ public class TabSwitcherLayoutTest {
         }
     }
 
-    /**
-     * Make Chrome have {@code numTabs} of regular Tabs and {@code numIncognitoTabs} of incognito
-     * tabs with {@code url} loaded, and assert no bitmap fetching occurred.
-     *
-     * @param numTabs The number of regular tabs.
-     * @param numIncognitoTabs The number of incognito tabs.
-     * @param url The URL to load.
-     */
-    private void prepareTabs(int numTabs, int numIncognitoTabs, @Nullable String url) {
-        TabUiTestHelper.prepareTabsWithThumbnail(
-                mActivityTestRule.getActivityTestRule(), numTabs, numIncognitoTabs, url);
-    }
-
     @Test
     @MediumTest
     @DisableFeatures(ChromeFeatureList.UNDOABLE_TAB_CLOSURE_REWORK)
     public void testUrlUpdatedNotCrashing_ForUndoableClosedTab() throws Exception {
         ChromeTabbedActivity cta = mActivityTestRule.getActivity();
         cta.getSnackbarManager().disableForTesting();
-        prepareTabs(2, 0, null);
+        mNtp.openNewTabFast();
         enterTabSwitcher(cta);
 
         Tab tab =
@@ -210,7 +200,7 @@ public class TabSwitcherLayoutTest {
     @Test
     @LargeTest
     public void testThumbnailAspectRatio_default() {
-        prepareTabs(2, 0, "about:blank");
+        Journeys.prepareTabsWithThumbnails(mNtp, 2, 0, "about:blank", WebPageStation::newBuilder);
         enterTabSwitcher(mActivityTestRule.getActivity());
         waitForView(tabSwitcherViewMatcher())
                 .check(
@@ -252,7 +242,7 @@ public class TabSwitcherLayoutTest {
     @Test
     @MediumTest
     public void testRecycling_defaultAspectRatio() {
-        prepareTabs(10, 0, mUrl);
+        Journeys.prepareTabsWithThumbnails(mNtp, 10, 0, mUrl, WebPageStation::newBuilder);
         ChromeTriggers.selectTabProgrammatically(mActivityTestRule.getActivity(), 0);
         enterTabSwitcher(mActivityTestRule.getActivity());
         onView(tabSwitcherViewMatcher()).perform(RecyclerViewActions.scrollToPosition(9));
@@ -262,7 +252,6 @@ public class TabSwitcherLayoutTest {
     @MediumTest
     public void testCloseTabViaCloseButton() throws Exception {
         mActivityTestRule.getActivity().getSnackbarManager().disableForTesting();
-        prepareTabs(1, 0, null);
         enterTabSwitcher(mActivityTestRule.getActivity());
 
         onView(
@@ -748,7 +737,7 @@ public class TabSwitcherLayoutTest {
     @DisabledTest(message = "crbug.com/360393681")
     public void testTabGroupOverflowMenuInTabSwitcher_noDeleteIncognito() {
         final ChromeTabbedActivity cta = mActivityTestRule.getActivity();
-        prepareTabs(1, 2, "about:blank");
+        Journeys.prepareTabsWithThumbnails(mNtp, 1, 2, "about:blank", WebPageStation::newBuilder);
         TabSwitcherStation tabSwitcher = enterTabSwitcher(cta);
         verifyTabSwitcherCardCount(cta, 2);
         // Create a tab group.
@@ -1257,7 +1246,11 @@ public class TabSwitcherLayoutTest {
     @MediumTest
     public void testHairlineVisibility() {
         final ChromeTabbedActivity cta = mActivityTestRule.getActivity();
-        prepareTabs(10, 0, null);
+        Journeys.createTabsFast(
+                mNtp,
+                Collections.nCopies(9, UrlConstantResolver.getOriginalNativeNtpUrl()),
+                /* isIncognito= */ false,
+                RegularNewTabPageStation::newNativeNtpBuilder);
         enterTabSwitcher(cta);
 
         // Scroll to make hairline visible.
@@ -1422,7 +1415,11 @@ public class TabSwitcherLayoutTest {
     @MediumTest
     public void testPinnedTabGroupUngroupRepro() throws Exception {
         ChromeTabbedActivity cta = mActivityTestRule.getActivity();
-        prepareTabs(3, 0, null);
+        Journeys.createTabsFast(
+                mNtp,
+                Collections.nCopies(2, UrlConstantResolver.getOriginalNativeNtpUrl()),
+                /* isIncognito= */ false,
+                RegularNewTabPageStation::newNativeNtpBuilder);
         enterTabSwitcher(cta);
         verifyTabSwitcherCardCount(cta, 3);
 
