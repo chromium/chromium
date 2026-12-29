@@ -1,6 +1,11 @@
+//! Benchmarks for the Incremental Font Transfer (IFT) client lifecycle.
+
 use criterion::{criterion_group, criterion_main, BatchSize, BenchmarkId, Criterion};
+use font_types::{Fixed, Tag};
 use incremental_font_transfer::patch_group::{PatchGroup, UrlStatus};
-use incremental_font_transfer::patchmap::{PatchMap, PatchUrl, SubsetDefinition};
+use incremental_font_transfer::patchmap::{
+    DesignSpace, FeatureSet, PatchMap, PatchUrl, SubsetDefinition,
+};
 use read_fonts::collections::IntSet;
 use read_fonts::FontRef;
 use std::collections::HashMap;
@@ -38,6 +43,83 @@ const SC_TEXT_REMAINING: &str = "宫中府中，俱为一体；陟罚臧否，�
 const TEXT_LATIN: &str = "A peep at some distant orb has power to raise and purify our thoughts like a strain of sacred music, or a noble picture, or a passage from the grander poets. It always does one good.";
 const TEXT_VIETNAMESE: &str = "Phải áp dụng chế độ giáo dục miễn phí, ít nhất là ở bậc tiểu học và giáo dục cơ sở Chúng tôi đã đạt tới độ cao rất lớn trong khí quyển vì bầu trời tối đen và các vì sao không còn lấp lánh. Ảo giác về đường chân trời khiến đám mây ảm đạm bên dưới lõm xuống và chiếc xe như trôi bồng bềnh giữa quả cầu khổng lồ tăm tối.";
 
+/// Default layout features recommended by the W3C IFT specification (Section 4.2 / Appendix A:
+/// Default Feature Tags, <https://www.w3.org/TR/IFT/#default-feature-tags>).
+fn default_feature_set() -> FeatureSet {
+    FeatureSet::from([
+        Tag::new(b"abvf"),
+        Tag::new(b"abvm"),
+        Tag::new(b"abvs"),
+        Tag::new(b"akhn"),
+        Tag::new(b"blwf"),
+        Tag::new(b"blwm"),
+        Tag::new(b"blws"),
+        Tag::new(b"calt"),
+        Tag::new(b"ccmp"),
+        Tag::new(b"cfar"),
+        Tag::new(b"chws"),
+        Tag::new(b"cjct"),
+        Tag::new(b"clig"),
+        Tag::new(b"cswh"),
+        Tag::new(b"curs"),
+        Tag::new(b"dist"),
+        Tag::new(b"dnom"),
+        Tag::new(b"dtls"),
+        Tag::new(b"fin2"),
+        Tag::new(b"fin3"),
+        Tag::new(b"fina"),
+        Tag::new(b"flac"),
+        Tag::new(b"frac"),
+        Tag::new(b"half"),
+        Tag::new(b"haln"),
+        Tag::new(b"init"),
+        Tag::new(b"isol"),
+        Tag::new(b"jalt"),
+        Tag::new(b"kern"),
+        Tag::new(b"liga"),
+        Tag::new(b"ljmo"),
+        Tag::new(b"locl"),
+        Tag::new(b"ltra"),
+        Tag::new(b"ltrm"),
+        Tag::new(b"mark"),
+        Tag::new(b"med2"),
+        Tag::new(b"medi"),
+        Tag::new(b"mkmk"),
+        Tag::new(b"mset"),
+        Tag::new(b"nukt"),
+        Tag::new(b"numr"),
+        Tag::new(b"pref"),
+        Tag::new(b"pres"),
+        Tag::new(b"pstf"),
+        Tag::new(b"psts"),
+        Tag::new(b"rand"),
+        Tag::new(b"rclt"),
+        Tag::new(b"rkrf"),
+        Tag::new(b"rlig"),
+        Tag::new(b"rphf"),
+        Tag::new(b"rtla"),
+        Tag::new(b"rtlm"),
+        Tag::new(b"rvrn"),
+        Tag::new(b"ssty"),
+        Tag::new(b"stch"),
+        Tag::new(b"tjmo"),
+        Tag::new(b"valt"),
+        Tag::new(b"vatu"),
+        Tag::new(b"vchw"),
+        Tag::new(b"vert"),
+        Tag::new(b"vjmo"),
+        Tag::new(b"vkrn"),
+        Tag::new(b"vpal"),
+        Tag::new(b"vrt2"),
+        Tag::new(b"vrtr"),
+    ])
+}
+
+fn default_design_space() -> DesignSpace {
+    let wght = Fixed::from_i32(400);
+    DesignSpace::from([(Tag::new(b"wght"), wght..=wght)])
+}
+
 struct ExpansionRequest {
     initial_font_bytes: Vec<u8>,
     patch_data: PatchData,
@@ -46,7 +128,11 @@ struct ExpansionRequest {
 
 impl FontEntry {
     fn initial_subset(&self) -> SubsetDefinition {
-        SubsetDefinition::codepoints(IntSet::from_iter(self.initial_text.chars().map(u32::from)))
+        SubsetDefinition::new(
+            IntSet::from_iter(self.initial_text.chars().map(u32::from)),
+            default_feature_set(),
+            default_design_space(),
+        )
     }
 
     fn incremental_subset(&self) -> SubsetDefinition {
@@ -54,7 +140,11 @@ impl FontEntry {
             .initial_text
             .chars()
             .chain(self.additional_text.chars());
-        SubsetDefinition::codepoints(IntSet::from_iter(chars.map(u32::from)))
+        SubsetDefinition::new(
+            IntSet::from_iter(chars.map(u32::from)),
+            default_feature_set(),
+            default_design_space(),
+        )
     }
 
     fn font_dir(&self) -> PathBuf {
@@ -137,6 +227,8 @@ fn apply_all_patches(
     }
 }
 
+/// Decodes the font's IFT/IFTX mapping tables into a `PatchMap`.
+/// Runs once on initial font load and again whenever the font is updated with new patches.
 fn bench_patch_map_new(c: &mut Criterion) {
     for entry in FONTS {
         let base_bytes = entry.font_bytes();
@@ -152,10 +244,10 @@ fn bench_patch_map_new(c: &mut Criterion) {
     }
 }
 
-// We test the `false` case of `has_intersecting_patches` as:
-// - The true case may short circuit early which should be very fast.
-// - Most runs should trigger the false case once the font is loaded.
-//   This is a performance bottleneck.
+/// Checks if more patches are needed when the font already covers the text (`false` case).
+///
+/// This is the hottest path: it runs during text layout/shaping and must scan all active
+/// mapping entries before confirming nothing is missing.
 fn bench_has_intersecting_patches_false(c: &mut Criterion) {
     for entry in FONTS {
         let initial_subset = entry.initial_subset();
@@ -177,6 +269,33 @@ fn bench_has_intersecting_patches_false(c: &mut Criterion) {
     }
 }
 
+/// Checks if more patches are needed when new uncovered text appears (`true` case).
+///
+/// Runs during text layout/shaping before a font extension is triggered. Unlike the `false`
+/// case, this can exit on the first matching entry, so it highlights upfront setup cost.
+fn bench_has_intersecting_patches_true(c: &mut Criterion) {
+    for entry in FONTS {
+        let (_, satisfied_bytes, _) = entry.prepare_expansion_request(
+            entry.font_bytes(),
+            PatchData::new(),
+            entry.initial_subset(),
+        );
+        let satisfied_map = PatchMap::new(&FontRef::new(&satisfied_bytes).unwrap()).unwrap();
+        let incremental_subset = entry.incremental_subset();
+        assert!(satisfied_map.has_intersecting_patches(&incremental_subset));
+
+        c.bench_with_input(
+            BenchmarkId::new("patch-map/has-intersecting/true", entry.name),
+            &(&satisfied_map, &incremental_subset),
+            |b, &(map, subset)| {
+                b.iter(|| map.has_intersecting_patches(subset));
+            },
+        );
+    }
+}
+
+/// Computes the list of patch URLs to fetch when a page introduces additional text.
+/// Runs after `has_intersecting_patches` returns `true` to decide what to download next.
 fn bench_intersecting_patches_new_subset(c: &mut Criterion) {
     for entry in FONTS {
         let (_, satisfied_bytes, _) = entry.prepare_expansion_request(
@@ -201,6 +320,8 @@ fn bench_intersecting_patches_new_subset(c: &mut Criterion) {
     }
 }
 
+/// Stress-tests patch selection when requesting the entire font (all codepoints, features,
+/// and design space), matching every active entry in the table.
 fn bench_intersecting_patches_all(c: &mut Criterion) {
     for entry in FONTS {
         let base_bytes = entry.font_bytes();
@@ -218,6 +339,8 @@ fn bench_intersecting_patches_all(c: &mut Criterion) {
     }
 }
 
+/// End-to-end patch selection and application for an incremental text update (simulating
+/// patches already downloaded in memory). Runs once per network round-trip after fetching.
 fn bench_apply_patches_incremental(c: &mut Criterion) {
     for entry in FONTS {
         let (_, satisfied_bytes, applied_statuses) = entry.prepare_expansion_request(
@@ -258,6 +381,8 @@ fn bench_apply_patches_incremental(c: &mut Criterion) {
     }
 }
 
+/// Stress-tests end-to-end patch application from the initial base font all the way to
+/// the full font (all codepoints, features, and design space).
 fn bench_apply_patches_all(c: &mut Criterion) {
     for entry in FONTS {
         let (expansion, _, _) = entry.prepare_expansion_request(
@@ -297,6 +422,7 @@ criterion_group!(
     benches,
     bench_patch_map_new,
     bench_has_intersecting_patches_false,
+    bench_has_intersecting_patches_true,
     bench_intersecting_patches_new_subset,
     bench_intersecting_patches_all,
     bench_apply_patches_incremental,

@@ -1260,7 +1260,7 @@ dependencies = [
 
 [[package]]
 name = "incremental-font-transfer"
-version = "0.11.0"
+version = "0.11.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 dependencies = [
  "font-types",

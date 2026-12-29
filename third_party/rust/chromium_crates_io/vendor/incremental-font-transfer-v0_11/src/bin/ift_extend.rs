@@ -2,11 +2,7 @@
 //!
 //! This command line tool executes the IFT extension algorithm (<https://w3c.github.io/IFT/Overview.html#extend-font-subset>) on an IFT font.
 
-use std::{
-    collections::{BTreeSet, HashMap},
-    io::Cursor,
-    str::FromStr,
-};
+use std::{collections::HashMap, io::Cursor, str::FromStr};
 
 use clap::Parser;
 use font_types::{Fixed, Tag};
@@ -14,7 +10,7 @@ use incremental_font_transfer::{
     patch_group::{PatchGroup, UrlStatus},
     patchmap::{DesignSpace, FeatureSet, PatchUrl, SubsetDefinition},
 };
-use read_fonts::collections::{IntSet, RangeSet};
+use read_fonts::collections::IntSet;
 use read_fonts::tables::ift::{GlyphKeyedPatch, GlyphPatches};
 use read_fonts::{FontData, FontRead};
 use regex::Regex;
@@ -239,11 +235,11 @@ fn parse_unicodes(args: Vec<String>, codepoints: &mut IntSet<u32>) -> Result<(),
 }
 
 fn parse_features(args: Vec<String>) -> Result<FeatureSet, ParsingError> {
-    let mut tags = BTreeSet::<Tag>::new();
+    let mut tags = FeatureSet::empty();
     for tag_string in args {
         let tag = match tag_string.as_str() {
             "" => continue,
-            "*" => return Ok(FeatureSet::All),
+            "*" => return Ok(FeatureSet::all()),
             tag => Tag::new_checked(tag.as_bytes())
                 .map_err(|_| ParsingError::FeatureTagParsingFailed(tag_string))?,
         };
@@ -251,7 +247,7 @@ fn parse_features(args: Vec<String>) -> Result<FeatureSet, ParsingError> {
         tags.insert(tag);
     }
 
-    Ok(FeatureSet::Set(tags))
+    Ok(tags)
 }
 
 fn parse_fixed(value: &str, flag_value: &str) -> Result<Fixed, ParsingError> {
@@ -266,14 +262,14 @@ fn parse_fixed(value: &str, flag_value: &str) -> Result<Fixed, ParsingError> {
 fn parse_design_space(args: Vec<String>) -> Result<DesignSpace, ParsingError> {
     let re = Regex::new(r"^([a-zA-Z][a-zA-Z0-9 ]{3})@([0-9.]+)(:[0-9.]+)?$").unwrap();
 
-    let mut result = HashMap::<Tag, RangeSet<Fixed>>::default();
+    let mut result = DesignSpace::empty();
     for arg in args {
         if arg.is_empty() {
             continue;
         }
 
         if arg == "*" {
-            return Ok(DesignSpace::All);
+            return Ok(DesignSpace::all());
         }
 
         let Some(captures) = re.captures(&arg) else {
@@ -300,10 +296,10 @@ fn parse_design_space(args: Vec<String>) -> Result<DesignSpace, ParsingError> {
             value_1..=value_1
         };
 
-        result.entry(tag).or_default().insert(range);
+        result.insert(tag, range);
     }
 
-    Ok(DesignSpace::Ranges(result))
+    Ok(result)
 }
 
 #[derive(Debug, Clone, PartialEq)]
