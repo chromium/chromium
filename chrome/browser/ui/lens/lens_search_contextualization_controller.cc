@@ -14,7 +14,6 @@
 #include "chrome/browser/ui/lens/lens_overlay_image_helper.h"
 #include "chrome/browser/ui/lens/lens_overlay_proto_converter.h"
 #include "chrome/browser/ui/lens/lens_overlay_query_controller.h"
-#include "chrome/browser/ui/lens/lens_overlay_side_panel_coordinator.h"
 #include "chrome/browser/ui/lens/lens_search_controller.h"
 #include "chrome/browser/ui/lens/lens_search_feature_flag_utils.h"
 #include "chrome/browser/ui/lens/lens_searchbox_controller.h"
@@ -557,15 +556,6 @@ void LensSearchContextualizationController::UpdatePageContext(
   page_contents_ = page_contents;
   primary_content_type_ = primary_content_type;
 
-  // If no bytes were retrieved from the page, the query won't be able to be
-  // contextualized. Notify the side panel so the ghost loader isn't shown. No
-  // need to update update the overlay as this update only happens on navigation
-  // where the side panel will already be open.
-  if (!new_page_content || new_page_content->bytes_.empty()) {
-    lens_search_controller_->lens_overlay_side_panel_coordinator()
-        ->SuppressGhostLoader();
-  }
-
 #if BUILDFLAG(ENABLE_PDF)
   // If the new page is a PDF, fetch the text from the page to be used as early
   // suggest signals.
@@ -722,8 +712,6 @@ void LensSearchContextualizationController::OnPageContextEligibilityFetched(
 
   if (!is_page_context_eligible) {
     is_page_context_eligible_ = false;
-    lens_search_controller_->lens_overlay_side_panel_coordinator()
-        ->SetShowProtectedErrorPage(true);
     // Clear all previous page contents.
     page_contents.clear();
   } else if (result) {
@@ -770,8 +758,6 @@ void LensSearchContextualizationController::OnPdfPageContextEligibilityFetched(
 
   if (!is_page_context_eligible) {
     is_page_context_eligible_ = false;
-    lens_search_controller_->lens_overlay_side_panel_coordinator()
-        ->SetShowProtectedErrorPage(true);
     std::move(callback).Run(/*page_contents=*/{}, lens::MimeType::kUnknown,
                             std::nullopt);
     return;
@@ -1113,8 +1099,6 @@ void LensSearchContextualizationController::
   auto page_title = lens_search_controller_->GetPageTitle();
   if (!is_page_context_eligible) {
     is_page_context_eligible_ = false;
-    lens_search_controller_->lens_overlay_side_panel_coordinator()
-        ->SetShowProtectedErrorPage(true);
     bitmap_to_send = SkBitmap();
     page_url = GURL();
     page_title = "";

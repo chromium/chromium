@@ -35,7 +35,6 @@
 #include "chrome/browser/ui/exclusive_access/fullscreen_controller.h"
 #include "chrome/browser/ui/fullscreen/browser_window_fullscreen_controller.h"
 #include "chrome/browser/ui/lens/lens_overlay_controller.h"
-#include "chrome/browser/ui/lens/lens_overlay_side_panel_coordinator.h"
 #include "chrome/browser/ui/lens/lens_search_controller.h"
 #include "chrome/browser/ui/page_action/page_action_controller.h"
 #include "chrome/browser/ui/page_action/page_action_icon_type.h"
@@ -561,8 +560,6 @@ void LensOverlayEntryPointController::UpdatePageActionState() {
 }
 
 bool LensOverlayEntryPointController::IsOverlayActive() const {
-  // TODO(crbug.com/404941800): Rename this function to make it clear that it
-  // checks both the overlay and the side panel being active.
   auto* active_tab = browser_window_interface_->GetActiveTabInterface();
   if (!active_tab) {
     return false;
@@ -570,18 +567,11 @@ bool LensOverlayEntryPointController::IsOverlayActive() const {
 
   LensSearchController* search_controller =
       LensSearchController::From(active_tab);
-  // The side panel coordinator getter will throw a CHECK error if the
-  // LensSearchController is not initialized. Check if it is active to avoid
-  // crashing.
+  // Check if the LensSearchController is active before accessing the overlay
+  // controller to avoid hitting an uninitialized CHECK.
   if (!search_controller || search_controller->IsOff() ||
       search_controller->IsClosing()) {
     return false;
-  }
-
-  LensOverlaySidePanelCoordinator* side_panel_coordinator =
-      search_controller->lens_overlay_side_panel_coordinator();
-  if (side_panel_coordinator && side_panel_coordinator->IsEntryShowing()) {
-    return true;
   }
 
   const auto* controller = search_controller->lens_overlay_controller();

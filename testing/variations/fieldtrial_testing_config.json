@@ -5585,24 +5585,6 @@
             ]
         }
     ],
-    "ChromnientSidePanelOpenInNewTab": [
-        {
-            "platforms": [
-                "chromeos",
-                "linux",
-                "mac",
-                "windows"
-            ],
-            "experiments": [
-                {
-                    "name": "Enabled",
-                    "enable_features": [
-                        "LensOverlaySidePanelOpenInNewTab"
-                    ]
-                }
-            ]
-        }
-    ],
     "ChromnientSurvey": [
         {
             "platforms": [

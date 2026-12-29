@@ -33,10 +33,8 @@ class LensOverlayQueryController;
 class LensSessionMetricsLogger;
 class LensOverlayEventHandler;
 class LensOverlayGen204Controller;
-class LensOverlaySidePanelCoordinator;
 class LensPermissionBubbleController;
 class LensQueryFlowRouter;
-class LensResultsPanelRouter;
 class LensSearchboxController;
 class LensSearchContextualizationController;
 
@@ -65,7 +63,6 @@ class GURL;
 class LensOverlayController;
 class PrefService;
 class ThemeService;
-enum class SidePanelEntryHideReason;
 
 // Controller for all Lens Search features in Chrome. All external entry points
 // should go through this controller.
@@ -185,23 +182,15 @@ class LensSearchController {
           session_handle,
       omnibox::ChromeAimEntryPoint aim_entry_point);
 
-  // Starts the closing process of the overlay. This is an asynchronous process
-  // with the following sequence:
-  //   (1) Close the side panel
-  //   (2) Close the overlay.
-  // Step (1) is asynchronous.
+  // Starts closing the Lens session without closing the side panel. If the
+  // overlay is not `kOff`, plays the fade-out animation asynchronously before
+  // cleaning up the remaining UI.
   virtual void CloseLensAsync(
       lens::LensOverlayDismissalSource dismissal_source);
-  virtual void CloseLensAsync(lens::LensOverlayDismissalSource dismissal_source,
-                              bool side_panel_already_closing);
 
   // Instantly closes all Lens components currently opened.This may not look
   // nice if the overlay is visible when this is called.
   virtual void CloseLensSync(lens::LensOverlayDismissalSource dismissal_source);
-
-  // Hides the Lens overlay. This does not close the side panel. If the overlay
-  // is open without the side panel, this will end the Lens session.
-  void HideOverlay(lens::LensOverlayDismissalSource dismissal_source);
 
   // Launches the survey if the user has not already seen it.
   void MaybeLaunchSurvey();
@@ -209,8 +198,7 @@ class LensSearchController {
   // Returns true if Lens is currently active on this tab.
   virtual bool IsActive();
 
-  // Returns true if either the overlay or the side panel is showing. Virtual
-  // for testing.
+  // Returns true if the overlay is showing. Virtual for testing.
   virtual bool IsShowingUI();
 
   // Returns true if Lens is currently off on this tab.
@@ -276,12 +264,6 @@ class LensSearchController {
   // Returns the LensQueryFlowRouter.
   virtual lens::LensQueryFlowRouter* query_router();
 
-  // Returns the LensOverlaySidePanelCoordinator.
-  lens::LensOverlaySidePanelCoordinator* lens_overlay_side_panel_coordinator();
-
-  // Returns the LensResultsPanelRouter.
-  lens::LensResultsPanelRouter* results_panel_router();
-
   // Returns the LensSearchboxController.
   lens::LensSearchboxController* lens_searchbox_controller();
 
@@ -321,7 +303,14 @@ class LensSearchController {
 
  protected:
   friend class LensOverlayController;
-  friend class lens::LensOverlaySidePanelCoordinator;
+
+  // Returns whether the Contextual Tasks results side panel is currently
+  // showing for an active Lens session.
+  bool IsResultsSidePanelShowing() const;
+
+  // Notifies `ContextualTasksUiService` that the Lens overlay visibility or
+  // invocation source changed.
+  void NotifyResultsPanelOverlayStateChanged(bool is_showing);
 
   // Override these methods to stub out individual feature controllers for
   // testing.
@@ -351,11 +340,6 @@ class LensSearchController {
   virtual std::unique_ptr<lens::LensQueryFlowRouter>
   CreateLensQueryFlowRouter();
 
-  // Override these methods to be able to track calls made to the side panel
-  // coordinator.
-  virtual std::unique_ptr<lens::LensOverlaySidePanelCoordinator>
-  CreateLensOverlaySidePanelCoordinator();
-
   // Override these methods to be able to track calls made to the searchbox
   // controller.
   virtual std::unique_ptr<lens::LensSearchboxController>
@@ -381,17 +365,6 @@ class LensSearchController {
   void OnThumbnailProcessed(bool is_region_selection,
                             const std::string& thumbnail_uri);
 
-  // The final step for closing the overlay. This is called after the lens
-  // overlay has faded out.
-  void OnOverlayHidden(lens::LensOverlayDismissalSource dismissal_source);
-
-  // Called before the lens results panel begins hiding. This is called before
-  // any side panel closing animations begin.
-  void OnSidePanelWillHide(SidePanelEntryHideReason reason);
-
-  // Called when the lens side panel has been hidden.
-  void OnSidePanelHidden();
-
   // Internal state machine. States are mutually exclusive. Exposed for testing.
   enum class State {
     // This is the default state. No feature is currently active or soon to be
@@ -408,9 +381,6 @@ class LensSearchController {
     // from kSuspended as the overlay and web view are not freed and could be
     // immediately reshown.
     kBackground,
-
-    // The side panel is in the process of closing. Soon will move to kClosing.
-    kClosingSidePanel,
 
     // The controller is in the process of closing all dependencies and cleaning
     // up. Will soon be kOff.
@@ -448,19 +418,9 @@ class LensSearchController {
       lens::mojom::TextPtr text,
       bool is_error);
 
-  // Callback used by the query controller to notify the search controller of
-  // the URL response to the interaction request, aka, the URL that should be
-  // opened in the results frame.
-  void HandleInteractionURLResponse(
-      lens::proto::LensOverlayUrlResponse response);
-
   // Callback used by the query controller to notify the search controller when
   // the suggest inputs response is ready.
   void OnSuggestInputsReady();
-
-  // Callback used by the query controller to notify the search controller of
-  // the progress of the page content upload.
-  void HandlePageContentUploadProgress(uint64_t position, uint64_t total);
 
   // Called when the associated tab enters the foreground.
   void TabForegrounded(tabs::TabInterface* tab);
@@ -508,11 +468,6 @@ class LensSearchController {
   // The invocation source of the current Lens session.
   std::optional<lens::LensOverlayInvocationSource> invocation_source_;
 
-  // If the side panel needed to be closed before dismissing Lens, this
-  // stores the original dismissal_source so it is properly recorded when the
-  // side panel is done closing and the callback is invoked.
-  std::optional<lens::LensOverlayDismissalSource> last_dismissal_source_;
-
   // The controller for sending gen204 pings. Owned by this class and declared
   // before the query controller and query router so it outlives them, allowing
   // gen204 requests to be sent upon query end.
@@ -529,13 +484,6 @@ class LensSearchController {
 
   std::unique_ptr<lens::LensPermissionBubbleController>
       lens_permission_bubble_controller_;
-
-  // The side panel coordinator for the Lens Search feature on this tab.
-  std::unique_ptr<lens::LensOverlaySidePanelCoordinator>
-      lens_overlay_side_panel_coordinator_;
-
-  // The results side panel router used by this controller.
-  std::unique_ptr<lens::LensResultsPanelRouter> results_panel_router_;
 
   // The searchbox controller for the Lens Search feature on this tab.
   // TODO(crbug.com/413138792): Hook up this controller to handle searchbox

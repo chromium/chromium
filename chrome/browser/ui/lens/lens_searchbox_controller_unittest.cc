@@ -58,30 +58,6 @@ class LensSearchboxControllerTest : public testing::Test {
   std::unique_ptr<TestLensSearchboxController> controller_;
 };
 
-TEST_F(LensSearchboxControllerTest, FlushesPendingTextQueryOnHandlerSet) {
-  controller_->OnSessionStart(/*suppress_contextualization=*/false);
-
-  // Setup data that should be pushed once bound.
-  const std::string expected_text = "test search query";
-  controller_->SetSearchboxInputText(expected_text);
-
-  // Setup mock page to listen for instructions.
-  testing::NiceMock<MockSearchboxPage> mock_page;
-  EXPECT_CALL(mock_page, SetInputText(expected_text)).Times(1);
-
-  // Create a real handler but point it to our mock page via mojo.
-  auto handler = std::make_unique<LensSearchboxHandler>(
-      mojo::PendingReceiver<searchbox::mojom::PageHandler>(),
-      mock_page.BindAndGetRemote(), profile_.get(), web_contents_.get(),
-      controller_.get());
-
-  // Act: This injection should now properly route to OnPageBound and fire.
-  controller_->SetSidePanelSearchboxHandler(std::move(handler));
-
-  // Verify execution over async boundary.
-  mock_page.FlushForTesting();
-}
-
 TEST_F(LensSearchboxControllerTest, FlushesPendingThumbnailOnHandlerSet) {
   controller_->OnSessionStart(/*suppress_contextualization=*/false);
 

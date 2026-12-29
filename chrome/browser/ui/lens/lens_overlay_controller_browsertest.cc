@@ -739,8 +739,7 @@ class LensOverlayControllerBrowserTest : public InProcessBrowserTest {
               {"use-inner-text-as-context", "true"},
               {"update-viewport-each-query", "true"},
           }},
-         {lens::features::kLensOverlaySurvey, {}},
-         {lens::features::kLensOverlaySidePanelOpenInNewTab, {}}},
+         {lens::features::kLensOverlaySurvey, {}}},
         /*disabled_features=*/{
             // Disable `kContextualTasksUpdatedEntryPoints` (enabled in
             // `fieldtrial_testing_config.json`) so `kAppMenu` invocations
@@ -2320,8 +2319,7 @@ class LensOverlayControllerEntrypointsBrowserTest
         {lens::features::kLensOverlay, {}},
         {lens::features::kLensOverlayContextualSearchbox, {}},
         {lens::features::kLensOverlayOmniboxEntryPoint, {}},
-        {lens::features::kLensOverlaySurvey, {}},
-        {lens::features::kLensOverlaySidePanelOpenInNewTab, {}}};
+        {lens::features::kLensOverlaySurvey, {}}};
     feature_list_.InitWithFeaturesAndParameters(enabled_features,
                                                 /*disabled_features=*/{});
   }
@@ -6090,7 +6088,7 @@ IN_PROC_BROWSER_TEST_F(LensOverlayControllerBrowserTest, MediaPauseResume) {
   // Dismissing the overlay via the close button (while keeping the Contextual
   // Tasks side panel open) should close the overlay and resume media on the
   // live page.
-  GetLensSearchController()->HideOverlay(
+  GetLensSearchController()->CloseLensAsync(
       lens::LensOverlayDismissalSource::kOverlayCloseButton);
   ASSERT_TRUE(base::test::RunUntil(
       [&]() { return controller->state() == State::kOff; }));

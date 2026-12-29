@@ -6,7 +6,6 @@
 
 #include "chrome/browser/lens/core/mojom/lens_ghost_loader.mojom.h"
 #include "chrome/browser/ui/lens/lens_overlay_controller.h"
-#include "chrome/browser/ui/lens/lens_overlay_side_panel_coordinator.h"
 #include "chrome/browser/ui/lens/lens_overlay_url_builder.h"
 #include "chrome/browser/ui/lens/lens_search_contextualization_controller.h"
 #include "chrome/browser/ui/lens/lens_search_controller.h"
@@ -43,22 +42,10 @@ void LensSearchboxController::BindOverlayGhostLoader(
   }
 }
 
-void LensSearchboxController::BindSidePanelGhostLoader(
-    mojo::PendingRemote<lens::mojom::LensGhostLoaderPage> page) {
-  side_panel_ghost_loader_page_.reset();
-  side_panel_ghost_loader_page_.Bind(std::move(page));
-}
-
 void LensSearchboxController::OnSessionStart(bool suppress_contextualization) {
   // Initialize any data needed for the searchbox.
   init_data_ = std::make_unique<LensSearchboxInitializationData>();
   init_data_->suppress_contextualization = suppress_contextualization;
-}
-
-void LensSearchboxController::SetSidePanelSearchboxHandler(
-    std::unique_ptr<LensSearchboxHandler> handler) {
-  side_panel_searchbox_handler_ = std::move(handler);
-  OnPageBound();
 }
 
 void LensSearchboxController::SetContextualSearchboxHandler(
@@ -69,21 +56,6 @@ void LensSearchboxController::SetContextualSearchboxHandler(
 
 void LensSearchboxController::ResetOverlaySearchboxHandler() {
   overlay_searchbox_handler_.reset();
-}
-
-void LensSearchboxController::ResetSidePanelSearchboxHandler() {
-  side_panel_searchbox_handler_.reset();
-}
-
-void LensSearchboxController::SetSearchboxInputText(const std::string& text) {
-  if (side_panel_searchbox_handler_) {
-    init_data_->text_query = text;
-    side_panel_searchbox_handler_->SetInputText(text);
-  } else {
-    // If the side panel was not bound at the time of request, we store the
-    // query as pending to send it to the searchbox on bind.
-    pending_text_query_ = text;
-  }
 }
 
 void LensSearchboxController::SetSearchboxThumbnail(
@@ -97,51 +69,22 @@ void LensSearchboxController::SetSearchboxThumbnail(
   // Store the thumbnail.
   init_data_->thumbnail_uri = thumbnail_uri;
 
-  if (side_panel_searchbox_handler_) {
-    side_panel_searchbox_handler_->SetThumbnail(
-        init_data_->show_side_panel_thumbnail ? thumbnail_uri : "",
-        /*is_deletable=*/!IsContextualSearchbox());
-  }
-
   if (overlay_searchbox_handler_) {
     overlay_searchbox_handler_->SetThumbnail(
         thumbnail_uri, /*is_deletable=*/!IsContextualSearchbox());
   }
 }
 
-void LensSearchboxController::SetShowSidePanelSearchboxThumbnail(bool shown) {
-  if (!init_data_) {
-    return;
-  }
-
-  init_data_->show_side_panel_thumbnail = shown;
-
-  if (side_panel_searchbox_handler_) {
-    side_panel_searchbox_handler_->SetThumbnail(
-        shown ? init_data_->thumbnail_uri : "",
-        /*is_deletable=*/!IsContextualSearchbox());
-  }
-}
-
 void LensSearchboxController::CloseUI() {
   overlay_searchbox_handler_.reset();
-  side_panel_searchbox_handler_.reset();
   overlay_ghost_loader_page_.reset();
-  side_panel_ghost_loader_page_.reset();
   init_data_ = std::make_unique<LensSearchboxInitializationData>();
-  pending_text_query_ = std::nullopt;
   pending_suggest_inputs_callbacks_.Notify(std::nullopt);
 }
 
 bool LensSearchboxController::IsContextualSearchbox() const {
-  // TODO(crbug.com/405441183): This logic will break the side panel searchbox
-  // if there is no overlay, so it should be moved to a shared location.
   return GetPageClassification() ==
          metrics::OmniboxEventProto::CONTEXTUAL_SEARCHBOX;
-}
-
-bool LensSearchboxController::IsSidePanelSearchbox() const {
-  return side_panel_searchbox_handler_ != nullptr;
 }
 
 base::CallbackListSubscription
@@ -189,9 +132,7 @@ LensSearchboxController::GetPageClassification() const {
       lens_search_controller_->lens_overlay_controller()->state();
   bool state_supports_contextualization =
       state == LensOverlayController::State::kHidden ||
-      (state == LensOverlayController::State::kOverlay &&
-       !lens_search_controller_->lens_overlay_side_panel_coordinator()
-            ->IsEntryShowing()) ||
+      state == LensOverlayController::State::kOverlay ||
       (state == LensOverlayController::State::kOff &&
        lens_search_controller_->lens_search_contextualization_controller()
            ->IsActive());
@@ -250,11 +191,6 @@ void LensSearchboxController::OnFocusChanged(bool focused) {
 }
 
 void LensSearchboxController::OnPageBound() {
-  // Send any pending inputs for the searchbox.
-  if (pending_text_query_.has_value() && side_panel_searchbox_handler_) {
-    side_panel_searchbox_handler_->SetInputText(*pending_text_query_);
-    pending_text_query_.reset();
-  }
   // If there is a thumbnail, make sure the searchbox receives it.
   if (init_data_ && !init_data_->thumbnail_uri.empty()) {
     SetSearchboxThumbnail(init_data_->thumbnail_uri);
@@ -268,9 +204,6 @@ void LensSearchboxController::ShowGhostLoaderErrorState() {
   if (overlay_ghost_loader_page_) {
     overlay_ghost_loader_page_->ShowErrorState();
   }
-  if (side_panel_ghost_loader_page_) {
-    side_panel_ghost_loader_page_->ShowErrorState();
-  }
 }
 
 void LensSearchboxController::OnZeroSuggestShown() {
@@ -278,14 +211,8 @@ void LensSearchboxController::OnZeroSuggestShown() {
     return;
   }
 
-  // If this is in the side panel, it is not the initial query.
   lens_search_controller_->lens_session_metrics_logger()->OnZeroSuggestShown(
-      /*is_initial_query=*/!IsSidePanelSearchbox());
-}
-
-void LensSearchboxController::AddSearchboxStateToSearchQuery(
-    lens::SearchQuery& search_query) {
-  search_query.selected_region_thumbnail_uri_ = init_data_->thumbnail_uri;
+      /*is_initial_query=*/true);
 }
 
 content::WebContents* LensSearchboxController::GetTabWebContents() const {

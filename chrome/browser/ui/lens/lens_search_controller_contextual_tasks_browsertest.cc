@@ -43,7 +43,6 @@
 #include "chrome/browser/ui/contextual_search/tab_contextualization_controller.h"
 #include "chrome/browser/ui/lens/lens_overlay_controller.h"
 #include "chrome/browser/ui/lens/lens_overlay_query_controller.h"
-#include "chrome/browser/ui/lens/lens_overlay_side_panel_coordinator.h"
 #include "chrome/browser/ui/lens/lens_overlay_wait_for_paint_utils.h"
 #include "chrome/browser/ui/lens/lens_preselection_bubble.h"
 #include "chrome/browser/ui/lens/lens_search_contextualization_controller.h"
@@ -649,12 +648,6 @@ class ContextualTasksLensInteractionBrowserTestBase
     return LensSearchController::From(browser()->GetActiveTabInterface());
   }
 
-  bool IsLensSidePanelOpen() {
-    auto* coordinator =
-        GetLensSearchController()->lens_overlay_side_panel_coordinator();
-    return coordinator && coordinator->IsEntryShowing();
-  }
-
   bool IsContextualTasksSidePanelOpen() {
     return testing_ui_service_ && testing_ui_service_->IsPanelOpen();
   }
@@ -1133,9 +1126,6 @@ IN_PROC_BROWSER_TEST_F(ContextualTasksLensInteractionBrowserTest,
 
   // This should trigger the logic to capture the region, but the overlay should
   // remain open.
-
-  // Verify Side Panel is NOT open (Lens results panel shouldn't open).
-  EXPECT_FALSE(IsLensSidePanelOpen());
 
   // Verify Overlay state is STILL showing.
   EXPECT_TRUE(controller->IsShowingUI());

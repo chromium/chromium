@@ -61,10 +61,6 @@ BASE_DECLARE_FEATURE(kLensOverlayRoutingInfo);
 COMPONENT_EXPORT(LENS_FEATURES)
 BASE_DECLARE_FEATURE(kLensOverlaySurvey);
 
-// Enables the Lens overlay side panel open in new tab option.
-COMPONENT_EXPORT(LENS_FEATURES)
-BASE_DECLARE_FEATURE(kLensOverlaySidePanelOpenInNewTab);
-
 // Enables the Lens Overlay omnibox entry point.
 COMPONENT_EXPORT(LENS_FEATURES)
 BASE_DECLARE_FEATURE(kLensOverlayOmniboxEntryPoint);
@@ -585,10 +581,6 @@ extern bool GetLensOverlayEnableInFullscreen();
 // The corner radius in pixels for the vertex corners of the segmentation mask.
 COMPONENT_EXPORT(LENS_FEATURES)
 extern int GetLensOverlaySegmentationMaskCornerRadius();
-
-// Whether to enable the "open in new tab" option in the side panel.
-COMPONENT_EXPORT(LENS_FEATURES)
-extern bool IsLensOverlaySidePanelOpenInNewTabEnabled();
 
 // Returns whether to use the new optimized request flow which makes a request
 // to get the cluster info prior to uploading any image or page content bytes.

@@ -1676,10 +1676,6 @@ ui::ElementIdentifier SelectionOverlayController::GetViewContainerId() const {
   return kGlicSelectionOverlayViewElementId;
 }
 
-SidePanelType SelectionOverlayController::GetSidePanelType() {
-  return SidePanelType::kContent;
-}
-
 bool SelectionOverlayController::ShouldCloseSidePanel() {
   return false;
 }

@@ -168,11 +168,6 @@ class MockLensSearchController : public LensSearchController {
               invocation_source,
               (),
               (override));
-  MOCK_METHOD(void,
-              CloseLensAsync,
-              (lens::LensOverlayDismissalSource dismissal_source,
-               bool side_panel_already_closing),
-              (override));
   MOCK_METHOD(LensOverlayController*, lens_overlay_controller, (), (override));
   MOCK_METHOD(lens::LensOverlayQueryController*,
               lens_overlay_query_controller,

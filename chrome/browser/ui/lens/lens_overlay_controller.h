@@ -40,7 +40,6 @@
 #include "components/lens/lens_overlay_invocation_source.h"
 #include "components/lens/lens_overlay_metrics.h"
 #include "components/lens/lens_overlay_mime_type.h"
-#include "components/lens/lens_overlay_side_panel_result.h"
 #include "components/omnibox/browser/autocomplete_match_type.h"
 #include "components/sessions/core/session_id.h"
 #include "components/tabs/public/tab_interface.h"
@@ -70,22 +69,16 @@ class WebUI;
 namespace lens {
 class LensSessionMetricsLogger;
 class LensOverlayQueryController;
-class LensOverlaySidePanelCoordinator;
 class LensPermissionBubbleController;
-class LensResultsPanelRouter;
 class LensSearchboxController;
 class LensSearchContextualizationController;
-struct SearchQuery;
-class SidePanelInUse;
 namespace proto {
 class LensOverlaySuggestInputs;
-class LensOverlayUrlResponse;
 }  // namespace proto
 }  // namespace lens
 
 class LensSearchController;
 class PrefService;
-enum class SidePanelEntryHideReason;
 
 // Manages all state associated with the lens overlay.
 // This class is not thread safe. It should only be used from the browser
@@ -140,10 +133,6 @@ class LensOverlayController : public OverlayBaseController,
 
   // Returns the dynamic color palette identifier based on the screenshot.
 
-  // Returns whether visual searches should be fulfilled by AIM rather than
-  // load immediately in the results panel.
-  bool use_aim_for_visual_search() { return use_aim_for_visual_search_; }
-
   // Returns invocation time since epoch. Used to set up html source for metric
   // logging.
   uint64_t GetInvocationTimeSinceEpoch();
@@ -173,9 +162,6 @@ class LensOverlayController : public OverlayBaseController,
 
   // Returns true if the results side panel is currently showing, or is opening.
   bool IsResultsSidePanelShowingOrWillOpen();
-
-  // Pass a result frame URL to load in the side panel.
-  void LoadURLInResultsFrame(const GURL& url);
 
   // Queues a tutorial IPH to be shown if the given URL is eligible. Cancels any
   // queued IPH.
@@ -256,9 +242,6 @@ class LensOverlayController : public OverlayBaseController,
   // Gets string for invocation source enum, used for logging metrics.
   std::string GetInvocationSourceString();
 
-  // Gets the WebContents housed in the side panel for testing.
-  content::WebContents* GetSidePanelWebContentsForTesting();
-
   // Returns the current page URL for testing.
   const GURL& GetPageURLForTesting();
 
@@ -321,7 +304,6 @@ class LensOverlayController : public OverlayBaseController,
  protected:
   friend class LensSearchController;
   friend class lens::LensSearchboxController;
-  friend class lens::LensOverlaySidePanelCoordinator;
 
   // This is entry point for showing the overlay UI. This has no effect if state
   // is not kOff. This has no effect if the tab is not in the foreground. If the
@@ -355,11 +337,6 @@ class LensOverlayController : public OverlayBaseController,
 
   // Sets the post region selection on the overlay.
   void SetPostRegionSelection(lens::mojom::CenterRotatedBoxPtr);
-
-  // Stores the additional query parameters to pass to the query controller for
-  // generating urls, set by the search box.
-  void SetAdditionalSearchQueryParams(
-      std::map<std::string, std::string> additional_search_query_params);
 
   // Clears the selected text from the overlay if there is any.
   void ClearTextSelection();
@@ -403,19 +380,8 @@ class LensOverlayController : public OverlayBaseController,
       const std::string& text_query,
       lens::LensOverlaySelectionType selection_type);
 
-  // Returns a search query struct containing the current state of the overlay.
-  void AddOverlayStateToSearchQuery(lens::SearchQuery& search_query);
-
-  // Handles the URL response to the Lens interaction request.
-  void HandleInteractionURLResponse(
-      lens::proto::LensOverlayUrlResponse response);
-
   // Handles the text response to the Lens interaction request.
   void HandleInteractionResponse(lens::mojom::TextPtr text);
-
-  // Handles the progress of the page content upload. Notifies the side panel
-  // to update the progress bar.
-  void HandlePageContentUploadProgress(uint64_t position, uint64_t total);
 
   // Should only be called when the overlay is in kHidden state. This will
   // reshow the overlay using the current viewport screenshot and page context
@@ -577,7 +543,6 @@ class LensOverlayController : public OverlayBaseController,
   void NotifyIsOverlayShowing(bool is_showing) override;
   int GetToolResourceId() override;
   ui::ElementIdentifier GetViewContainerId() const override;
-  SidePanelType GetSidePanelType() override;
   bool ShouldCloseSidePanel() override;
   void StartScreenshotFlow() override;
   void FinishedWaitingForReflow(base::TimeTicks reflow_start_time) override;
@@ -747,13 +712,6 @@ class LensOverlayController : public OverlayBaseController,
   // Shorthand to grab the LensSearchboxController for this instance of Lens.
   lens::LensSearchboxController* GetLensSearchboxController();
 
-  // Shorthand to grab the LensOverlaySidePanelCoordinator for this instance of
-  // Lens.
-  lens::LensOverlaySidePanelCoordinator* GetLensOverlaySidePanelCoordinator();
-
-  // Shorthand to grab the LensResultsPanelRouter for this instance of Lens.
-  lens::LensResultsPanelRouter* GetLensResultsPanelRouter();
-
   // Shorthand to grab the LensOverlayQueryController for this instance of Lens.
   lens::LensOverlayQueryController* GetLensOverlayQueryController();
 
@@ -816,14 +774,6 @@ class LensOverlayController : public OverlayBaseController,
   // The time at which the webUI binding was invoked. Used to compute timing
   // metrics.
   base::TimeTicks invocation_time_for_webui_binding_;
-
-  // Indicates whether this is the first upload handler event received. This is
-  // used to determine whether to show the upload progress bar.
-  bool is_first_upload_handler_event_ = true;
-
-  // Indicates whether the upload progress bar is currently being shown for this
-  // upload.
-  bool is_upload_progress_bar_shown_ = true;
 
   // Indicates whether the user is currently on a context eligible page.
   bool is_page_context_eligible_ = true;
@@ -889,9 +839,6 @@ class LensOverlayController : public OverlayBaseController,
   // Requests are only made if the WebUI has not already cached the languages
   // and none of the update cache conditions are met.
   std::unique_ptr<lens::LensOverlayLanguagesController> languages_controller_;
-
-  // Whether to use AIM for visual searches.
-  bool use_aim_for_visual_search_ = false;
 
   // Whether the user performed an interaction without accepting the privacy
   // notice.

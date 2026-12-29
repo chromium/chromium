@@ -5,7 +5,6 @@
 #include "chrome/browser/ui/lens/lens_search_controller.h"
 
 #include <algorithm>
-#include <cstdint>
 #include <optional>
 #include <vector>
 
@@ -13,6 +12,7 @@
 #include "base/debug/dump_without_crashing.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
+#include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ref.h"
 #include "base/memory/weak_ptr.h"
 #include "base/strings/string_number_conversions.h"
@@ -42,16 +42,15 @@
 #include "chrome/browser/ui/lens/lens_overlay_event_handler.h"
 #include "chrome/browser/ui/lens/lens_overlay_image_helper.h"
 #include "chrome/browser/ui/lens/lens_overlay_query_controller.h"
-#include "chrome/browser/ui/lens/lens_overlay_side_panel_coordinator.h"
 #include "chrome/browser/ui/lens/lens_overlay_theme_utils.h"
 #include "chrome/browser/ui/lens/lens_overlay_url_builder.h"
 #include "chrome/browser/ui/lens/lens_permission_bubble_controller.h"
 #include "chrome/browser/ui/lens/lens_query_flow_router.h"
-#include "chrome/browser/ui/lens/lens_results_panel_router.h"
 #include "chrome/browser/ui/lens/lens_search_contextualization_controller.h"
 #include "chrome/browser/ui/lens/lens_search_feature_flag_utils.h"
 #include "chrome/browser/ui/lens/lens_searchbox_controller.h"
 #include "chrome/browser/ui/lens/lens_session_metrics_logger.h"
+#include "chrome/browser/ui/side_panel/side_panel_entry_id.h"
 #include "chrome/browser/ui/side_panel/side_panel_entry_key.h"
 #include "chrome/browser/ui/side_panel/side_panel_ui.h"
 #include "chrome/browser/ui/tabs/public/tab_features.h"
@@ -281,9 +280,6 @@ void LensSearchController::Initialize(
 
   lens_overlay_controller_ =
       CreateLensOverlayController(tab_, this, pref_service, theme_service);
-
-  lens_overlay_side_panel_coordinator_ =
-      CreateLensOverlaySidePanelCoordinator();
 
   lens_searchbox_controller_ = CreateLensSearchboxController();
 
@@ -645,12 +641,6 @@ bool LensSearchController::StartContextualAimQueryInSidePanel(
 
 void LensSearchController::CloseLensAsync(
     lens::LensOverlayDismissalSource dismissal_source) {
-  CloseLensAsync(dismissal_source, /*side_panel_already_closing=*/false);
-}
-
-void LensSearchController::CloseLensAsync(
-    lens::LensOverlayDismissalSource dismissal_source,
-    bool side_panel_already_closing) {
   if (state() == State::kOff) {
     return;
   }
@@ -662,35 +652,10 @@ void LensSearchController::CloseLensAsync(
     query_router_->reset_context_upload_status_observation();
   }
 
-  // Close the side panel if it is showing. This provides a smooth closing
-  // animation.
-  auto* const side_panel_ui =
-      SidePanelUI::From(tab_->GetBrowserWindowInterface());
-  CHECK(side_panel_ui);
-  if (state_ == State::kActive &&
-      side_panel_ui->IsSidePanelEntryShowing(
-          SidePanelEntryKey(SidePanelEntry::Id::kLensOverlayResults))) {
-    // If a close was triggered while the Lens side panel is showing, instead of
-    // just immediately closing all UI, the side panel should close to show a
-    // smooth closing animation. Once the side panel deregisters, it will
-    // recall the close method in OnSidePanelHidden() which will finish the
-    // closing process.
-    state_ = State::kClosingSidePanel;
-    last_dismissal_source_ = dismissal_source;
-    if (!side_panel_already_closing) {
-      side_panel_ui->Close();
-    }
-    // Also trigger the overlay fade out animation, but don't pass a callback
-    // to finish the closing process since the side panel will call
-    // the finish closing process callback in OnSidePanelHidden().
-    lens_overlay_controller_->TriggerOverlayFadeOutAnimation(base::DoNothing());
-    return;
-  }
   state_ = State::kClosing;
 
-  // If the overlay is showing, and the side panel is not, the overlay needs to
-  // fade out. Play the fade out animation and then clean up the rest of the UI
-  // afterwards.
+  // If the overlay is showing, play the fade out animation and then clean up
+  // the rest of the UI afterwards.
   if (lens_overlay_controller_->state() != LensOverlayController::State::kOff) {
     lens_overlay_controller_->TriggerOverlayFadeOutAnimation(
         base::BindOnce(&LensSearchController::CloseLensPart2,
@@ -708,21 +673,6 @@ void LensSearchController::CloseLensSync(
   }
   state_ = State::kClosing;
   CloseLensPart2(dismissal_source);
-}
-
-void LensSearchController::HideOverlay(
-    lens::LensOverlayDismissalSource dismissal_source) {
-  if (state() == State::kOff) {
-    return;
-  }
-
-  // If the overlay is showing, the overlay needs to fade out. Play the fade out
-  // animation and then clean up the rest of the UI afterwards.
-  if (lens_overlay_controller_->state() != LensOverlayController::State::kOff) {
-    lens_overlay_controller_->TriggerOverlayFadeOutAnimation(
-        base::BindOnce(&LensSearchController::OnOverlayHidden,
-                       weak_ptr_factory_.GetWeakPtr(), dismissal_source));
-  }
 }
 
 void LensSearchController::MaybeLaunchSurvey() {
@@ -755,9 +705,7 @@ bool LensSearchController::IsActive() {
 
 bool LensSearchController::IsShowingUI() {
   CHECK(lens_overlay_controller_);
-  CHECK(lens_overlay_side_panel_coordinator_);
-  return lens_overlay_controller_->IsOverlayShowing() ||
-         lens_overlay_side_panel_coordinator_->IsEntryShowing();
+  return lens_overlay_controller_->IsOverlayShowing();
 }
 
 bool LensSearchController::IsOff() {
@@ -765,7 +713,7 @@ bool LensSearchController::IsOff() {
 }
 
 bool LensSearchController::IsClosing() {
-  return state_ == State::kClosing || state_ == State::kClosingSidePanel;
+  return state_ == State::kClosing;
 }
 
 bool LensSearchController::IsHandshakeComplete() {
@@ -837,18 +785,6 @@ lens::LensQueryFlowRouter* LensSearchController::query_router() {
   return query_router_.get();
 }
 
-lens::LensOverlaySidePanelCoordinator*
-LensSearchController::lens_overlay_side_panel_coordinator() {
-  CheckInitialized(initialized_);
-
-  return lens_overlay_side_panel_coordinator_.get();
-}
-
-lens::LensResultsPanelRouter* LensSearchController::results_panel_router() {
-  CheckInitialized(initialized_);
-  return results_panel_router_.get();
-}
-
 lens::LensSearchboxController*
 LensSearchController::lens_searchbox_controller() {
   CheckInitialized(initialized_);
@@ -888,8 +824,29 @@ void LensSearchController::SetInvocationSource(
   invocation_source_ = invocation_source;
 
   // Inform the UI of the state change with the new invocation source.
-  if (results_panel_router_ && results_panel_router_->IsEntryShowing()) {
-    results_panel_router_->OnOverlayShown();
+  if (IsResultsSidePanelShowing()) {
+    NotifyResultsPanelOverlayStateChanged(/*is_showing=*/true);
+  }
+}
+
+bool LensSearchController::IsResultsSidePanelShowing() const {
+  if (state_ == State::kOff) {
+    return false;
+  }
+  auto* const side_panel_ui =
+      SidePanelUI::From(tab_->GetBrowserWindowInterface());
+  return side_panel_ui &&
+         side_panel_ui->IsSidePanelEntryShowing(
+             SidePanelEntryKey(SidePanelEntryId::kContextualTasks));
+}
+
+void LensSearchController::NotifyResultsPanelOverlayStateChanged(
+    bool is_showing) {
+  auto* const browser_window_interface = tab_->GetBrowserWindowInterface();
+  if (auto* service = contextual_tasks::ContextualTasksUiServiceFactory::
+          GetForBrowserContext(browser_window_interface->GetProfile())) {
+    service->OnLensOverlayStateChanged(browser_window_interface, is_showing,
+                                       invocation_source_);
   }
 }
 
@@ -923,11 +880,6 @@ LensSearchController::CreateLensQueryController(
       profile, invocation_source, use_dark_mode, gen204_controller);
 }
 
-std::unique_ptr<lens::LensOverlaySidePanelCoordinator>
-LensSearchController::CreateLensOverlaySidePanelCoordinator() {
-  return std::make_unique<lens::LensOverlaySidePanelCoordinator>(this);
-}
-
 std::unique_ptr<lens::LensSearchboxController>
 LensSearchController::CreateLensSearchboxController() {
   return std::make_unique<lens::LensSearchboxController>(this);
@@ -951,16 +903,12 @@ LensSearchController::CreateLensQueryController(
   return CreateLensQueryController(
       base::BindRepeating(&LensSearchController::HandleStartQueryResponse,
                           weak_ptr_factory_.GetWeakPtr()),
-      base::BindRepeating(&LensSearchController::HandleInteractionURLResponse,
-                          weak_ptr_factory_.GetWeakPtr()),
+      base::DoNothing(),
       base::BindRepeating(&LensSearchController::HandleInteractionResponse,
                           weak_ptr_factory_.GetWeakPtr()),
       base::BindRepeating(&LensSearchController::HandleThumbnailCreated,
                           weak_ptr_factory_.GetWeakPtr()),
-      base::BindRepeating(
-          &LensSearchController::HandlePageContentUploadProgress,
-          weak_ptr_factory_.GetWeakPtr()),
-      variations_client_, identity_manager_, profile,
+      base::DoNothing(), variations_client_, identity_manager_, profile,
       /*invocation_source=*/invocation_source,
       /*use_dark_mode=*/lens::LensOverlayShouldUseDarkMode(theme_service_),
       gen204_controller_.get());
@@ -998,11 +946,6 @@ void LensSearchController::StartLensSession(
   // Let the searchbox controller know that a new session has started so it can
   // initialize any data needed for the searchbox.
   lens_searchbox_controller_->OnSessionStart(suppress_contextualization);
-
-  // Set the results panel delegate to the side panel coordinator owned by
-  // this controller.
-  results_panel_router_ = std::make_unique<lens::LensResultsPanelRouter>(
-      tab_->GetBrowserWindowInterface()->GetProfile(), this);
 
   // Reset session state.
   hats_triggered_in_session_ = false;
@@ -1117,8 +1060,6 @@ void LensSearchController::CloseLensPart2(
   lens_searchbox_controller_->CloseUI();
   lens_permission_bubble_controller_.reset();
   lens_contextualization_controller_->ResetState();
-  lens_overlay_side_panel_coordinator_->DeregisterEntryAndCleanup();
-  results_panel_router_.reset();
 
   // Cleanup the query controller after the overlay controller to prevent
   // dangling ptrs.
@@ -1134,65 +1075,6 @@ void LensSearchController::CloseLensPart2(
   state_ = State::kOff;
 }
 
-void LensSearchController::OnOverlayHidden(
-    lens::LensOverlayDismissalSource dismissal_source) {
-  if (state_ == State::kOff) {
-    return;
-  }
-
-  // If the side panel is not open, end the session.
-  if (results_panel_router_ && !results_panel_router_->IsEntryShowing()) {
-    CloseLensPart2(dismissal_source);
-    return;
-  }
-
-  if (dismissal_source ==
-      lens::LensOverlayDismissalSource::kOverlayCloseButton) {
-    CloseLensPart2(dismissal_source);
-    return;
-  }
-
-  // Since the side panel is open and the overlay has smoothly faded out, hide
-  // the overlay to restore state to the live page.
-  lens_overlay_controller_->HideOverlayAndSetHiddenState();
-  lens_overlay_controller_->ClearAllSelections();
-}
-
-void LensSearchController::OnSidePanelWillHide(
-    SidePanelEntryHideReason reason) {
-  // If the tab is not in the foreground, this is not relevant.
-  if (!tab_->IsActivated()) {
-    return;
-  }
-
-  if (!IsClosing()) {
-    if (reason == SidePanelEntryHideReason::kReplaced) {
-      // If the Lens side panel is being replaced, don't close the side panel.
-      // Instead, set the state and dismissal source and wait for
-      // OnSidePanelHidden to be called.
-      state_ = State::kClosingSidePanel;
-      last_dismissal_source_ =
-          lens::LensOverlayDismissalSource::kSidePanelEntryReplaced;
-    } else if (reason == SidePanelEntryHideReason::kBackgrounded) {
-      TabWillEnterBackground(tab_);
-    } else {
-      // Trigger the close animation and notify the overlay that the side
-      // panel is closing so that it can fade out the UI.
-      CloseLensAsync(lens::LensOverlayDismissalSource::kSidePanelCloseButton,
-                     /*side_panel_already_closing=*/true);
-    }
-  }
-}
-
-void LensSearchController::OnSidePanelHidden() {
-  if (state_ != State::kClosingSidePanel) {
-    return;
-  }
-  CHECK(last_dismissal_source_.has_value());
-  CloseLensPart2(*last_dismissal_source_);
-  last_dismissal_source_.reset();
-}
-
 void LensSearchController::HandleStartQueryResponse(
     std::vector<lens::mojom::OverlayObjectPtr> objects,
     lens::mojom::TextPtr text,
@@ -1200,11 +1082,6 @@ void LensSearchController::HandleStartQueryResponse(
   lens_contextualization_controller_->SetText(text.Clone());
   lens_overlay_controller_->HandleStartQueryResponse(std::move(objects),
                                                      std::move(text), is_error);
-}
-
-void LensSearchController::HandleInteractionURLResponse(
-    lens::proto::LensOverlayUrlResponse response) {
-  lens_overlay_controller_->HandleInteractionURLResponse(response);
 }
 
 void LensSearchController::OnSuggestInputsReady() {
@@ -1232,11 +1109,6 @@ void LensSearchController::OnSuggestInputsReady() {
     // Notify the overlay that it is now safe to query autocomplete.
     lens_overlay_controller()->OnHandshakeComplete();
   }
-}
-
-void LensSearchController::HandlePageContentUploadProgress(uint64_t position,
-                                                           uint64_t total) {
-  lens_overlay_controller_->HandlePageContentUploadProgress(position, total);
 }
 
 void LensSearchController::HandleThumbnailCreatedBitmap(

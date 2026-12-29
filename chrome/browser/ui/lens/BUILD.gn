@@ -99,7 +99,6 @@ if (!is_android) {
       "lens_overlay_controller.h",
       "lens_overlay_edu_utils.h",
       "lens_overlay_entry_point_controller.h",
-      "lens_overlay_side_panel_navigation_throttle.h",
       "lens_overlay_untrusted_ui.h",
       "lens_query_flow_router.h",
       "lens_search_controller.h",
@@ -121,11 +120,9 @@ if (!is_android) {
       "lens_overlay_blur_layer_delegate.h",
       "lens_overlay_event_handler.h",
       "lens_overlay_languages_controller.h",
-      "lens_overlay_side_panel_coordinator.h",
       "lens_overlay_theme_utils.h",
       "lens_permission_bubble_controller.h",
       "lens_preselection_bubble.h",
-      "lens_results_panel_router.h",
       "lens_search_contextualization_controller.h",
       "lens_session_metrics_logger.h",
     ]
@@ -133,13 +130,11 @@ if (!is_android) {
     public_deps = [
       ":backend_logic_public",
       "//base",
-      "//chrome/browser/companion/text_finder",
       "//chrome/browser/content_extraction",
       "//chrome/browser/contextual_tasks",
       "//chrome/browser/lens/core/mojom:mojo_bindings",
       "//chrome/browser/search_engines",
       "//chrome/browser/themes",
-      "//chrome/browser/ui:chrome_web_modal_dialog_manager_delegate",
       "//chrome/browser/ui/contextual_search",
       "//chrome/browser/ui/desktop_to_mobile_promos:service",
       "//chrome/browser/ui/exclusive_access",
@@ -189,14 +184,11 @@ if (!is_android) {
       "lens_overlay_entry_point_controller.cc",
       "lens_overlay_event_handler.cc",
       "lens_overlay_languages_controller.cc",
-      "lens_overlay_side_panel_coordinator.cc",
-      "lens_overlay_side_panel_navigation_throttle.cc",
       "lens_overlay_theme_utils.cc",
       "lens_overlay_untrusted_ui.cc",
       "lens_permission_bubble_controller.cc",
       "lens_preselection_bubble.cc",
       "lens_query_flow_router.cc",
-      "lens_results_panel_router.cc",
       "lens_search_contextualization_controller.cc",
       "lens_search_controller.cc",
       "lens_searchbox_controller.cc",
@@ -279,7 +271,6 @@ if (!is_android) {
       "//components/variations",
       "//components/variations:variations_mojom",
       "//components/version_info:channel",
-      "//components/web_modal",
       "//components/zoom",
       "//google_apis",
       "//google_apis/common",
@@ -306,10 +297,7 @@ if (!is_android) {
     ]
 
     if (enable_pdf) {
-      deps += [
-        "//chrome/browser/pdf",
-        "//components/pdf/browser",
-      ]
+      deps += [ "//components/pdf/browser" ]
     }
 
     if (is_win || is_mac || is_linux || is_chromeos) {
@@ -328,8 +316,6 @@ if (!is_android) {
       "test_lens_overlay_controller.h",
       "test_lens_overlay_query_controller.cc",
       "test_lens_overlay_query_controller.h",
-      "test_lens_overlay_side_panel_coordinator.cc",
-      "test_lens_overlay_side_panel_coordinator.h",
       "test_lens_search_contextualization_controller.cc",
       "test_lens_search_contextualization_controller.h",
       "test_lens_search_controller.cc",
@@ -354,7 +340,6 @@ if (!is_android) {
     defines = [ "HAS_OUT_OF_PROC_TEST_RUNNER" ]
     sources = [
       "lens_overlay_controller_browsertest.cc",
-      "lens_overlay_live_test.cc",
       "lens_overlay_wait_for_paint_utils.cc",
       "lens_overlay_wait_for_paint_utils.h",
       "lens_search_controller_contextual_tasks_browsertest.cc",
@@ -377,7 +362,6 @@ if (!is_android) {
       "//chrome/browser/pdf:pdf_extension_test_base",
       "//chrome/browser/pdf:pdf_extension_test_utils",
       "//chrome/browser/profiles:profile",
-      "//chrome/browser/signin/e2e_tests:test_support",
       "//chrome/browser/sync",
       "//chrome/browser/themes",
       "//chrome/browser/ui:browser_actions",
@@ -421,7 +405,7 @@ if (!is_android) {
       "//components/permissions:test_support",
       "//components/prefs",
       "//components/renderer_context_menu",
-      "//components/signin/public/identity_manager:test_support",
+      "//components/signin/public/identity_manager",
       "//components/ukm:test_support",
       "//content/public/browser",
       "//content/public/common",
@@ -598,7 +582,6 @@ if (!is_android) {
       "lens_overlay_languages_controller_unittest.cc",
       "lens_overlay_proto_converter_unittest.cc",
       "lens_overlay_query_controller_unittest.cc",
-      "lens_overlay_side_panel_navigation_throttle_unittest.cc",
       "lens_overlay_url_builder_unittest.cc",
       "lens_query_flow_router_unittest.cc",
       "lens_search_controller_unittest.cc",

@@ -3339,11 +3339,6 @@ inline constexpr char kLensOverlaySideDoorDescription[] =
     "this page\" button that closes the overlay and opens the Contextual Tasks "
     "side panel.";
 
-inline constexpr char kLensOverlaySidePanelOpenInNewTabName[] =
-    "Lens overlay side panel open in new tab";
-inline constexpr char kLensOverlaySidePanelOpenInNewTabDescription[] =
-    "Enables open in new tab in the Lens overlay side panel.";
-
 inline constexpr char kLensOverlayTextSelectionContextMenuEntrypointName[] =
     "Lens overlay text selection context menu entrypoint";
 inline constexpr char

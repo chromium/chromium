@@ -4244,11 +4244,6 @@
     "expiry_milestone": 136
   },
   {
-    "name": "enable-lens-overlay-side-panel-open-in-new-tab",
-    "owners": [ "nguyenbryan@chromium.org", "lens-chrome@google.com" ],
-    "expiry_milestone": 139
-  },
-  {
     "name": "enable-lens-overlay-text-selection-context-menu-entrypoint",
     "owners": ["nguyenbryan@google.com", "lens-chrome@google.com"],
     "expiry_milestone": 145

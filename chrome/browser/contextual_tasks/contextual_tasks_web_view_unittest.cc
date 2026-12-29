@@ -110,7 +110,6 @@ class MockLensSearchController : public LensSearchController {
       : LensSearchController(tab) {}
   ~MockLensSearchController() override = default;
 
-  using LensSearchController::CloseLensAsync;
   MOCK_METHOD(void,
               CloseLensAsync,
               (lens::LensOverlayDismissalSource dismissal_source),

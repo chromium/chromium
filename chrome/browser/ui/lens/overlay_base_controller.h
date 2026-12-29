@@ -230,9 +230,6 @@ class OverlayBaseController
   // Return the ID of the view we attach this overlay to.
   virtual ui::ElementIdentifier GetViewContainerId() const = 0;
 
-  // The side panel type.
-  virtual SidePanelType GetSidePanelType() = 0;
-
   // Whether the side panel should be closed if it doesn't match
   // the desired type.
   virtual bool ShouldCloseSidePanel() = 0;
@@ -362,9 +359,6 @@ class OverlayBaseController
   // the overlay is only being hidden because its tab is entering the
   // background, in which case it is re-shown when the tab is foregrounded.
   virtual void HideOverlay(bool entering_background);
-
-  // Hides the overlay, but also sets the state to kHidden.
-  void HideOverlayAndSetHiddenState();
 
   // Hide the shared overlay view if it is not being used by another tab. This
   // is determined by checking if any of the children of the overlay view are

@@ -47,9 +47,6 @@ BASE_FEATURE(kLensOverlayRoutingInfo, base::FEATURE_ENABLED_BY_DEFAULT);
 
 BASE_FEATURE(kLensOverlaySurvey, base::FEATURE_DISABLED_BY_DEFAULT);
 
-BASE_FEATURE(kLensOverlaySidePanelOpenInNewTab,
-             base::FEATURE_DISABLED_BY_DEFAULT);
-
 BASE_FEATURE(kLensSearchSidePanelNewFeedback,
              base::FEATURE_DISABLED_BY_DEFAULT);
 
@@ -801,10 +798,6 @@ bool GetLensOverlayEnableInFullscreen() {
 
 int GetLensOverlaySegmentationMaskCornerRadius() {
   return kLensOverlaySegmentationMaskCornerRadius.Get();
-}
-
-bool IsLensOverlaySidePanelOpenInNewTabEnabled() {
-  return base::FeatureList::IsEnabled(kLensOverlaySidePanelOpenInNewTab);
 }
 
 bool IsLensOverlayClusterInfoOptimizationEnabled() {

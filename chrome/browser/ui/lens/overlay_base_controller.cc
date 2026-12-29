@@ -913,14 +913,6 @@ void OverlayBaseController::MaybeHideSharedOverlayView() {
   overlay_view_->SetVisible(false);
 }
 
-void OverlayBaseController::HideOverlayAndSetHiddenState() {
-  if (state_ != State::kHiding) {
-    return;
-  }
-  HideOverlay(/*entering_background=*/false);
-  state_ = State::kHidden;
-}
-
 void OverlayBaseController::SetOverlayRoundedCorner() {
   views::WebView* overlay_web_view = GetOverlayWebView();
   CHECK(overlay_web_view);

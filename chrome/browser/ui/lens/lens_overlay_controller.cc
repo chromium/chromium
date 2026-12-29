@@ -52,11 +52,9 @@
 #include "chrome/browser/ui/lens/lens_overlay_languages_controller.h"
 #include "chrome/browser/ui/lens/lens_overlay_proto_converter.h"
 #include "chrome/browser/ui/lens/lens_overlay_query_controller.h"
-#include "chrome/browser/ui/lens/lens_overlay_side_panel_coordinator.h"
 #include "chrome/browser/ui/lens/lens_overlay_theme_utils.h"
 #include "chrome/browser/ui/lens/lens_overlay_untrusted_ui.h"
 #include "chrome/browser/ui/lens/lens_overlay_url_builder.h"
-#include "chrome/browser/ui/lens/lens_results_panel_router.h"
 #include "chrome/browser/ui/lens/lens_search_contextualization_controller.h"
 #include "chrome/browser/ui/lens/lens_search_controller.h"
 #include "chrome/browser/ui/lens/lens_search_feature_flag_utils.h"
@@ -64,10 +62,6 @@
 #include "chrome/browser/ui/lens/lens_session_metrics_logger.h"
 #include "chrome/browser/ui/lens/page_content_type_conversions.h"
 #include "chrome/browser/ui/search/omnibox_utils.h"
-#include "chrome/browser/ui/side_panel/side_panel_entry.h"
-#include "chrome/browser/ui/side_panel/side_panel_entry_key.h"
-#include "chrome/browser/ui/side_panel/side_panel_enums.h"
-#include "chrome/browser/ui/side_panel/side_panel_ui.h"
 #include "chrome/browser/ui/ui_features.h"
 #include "chrome/browser/ui/user_education/browser_user_education_interface.h"
 #include "chrome/browser/ui/webui/webui_embedding_context.h"
@@ -83,9 +77,7 @@
 #include "components/lens/lens_overlay_metrics.h"
 #include "components/lens/lens_overlay_mime_type.h"
 #include "components/lens/lens_overlay_permission_utils.h"
-#include "components/lens/lens_overlay_side_panel_result.h"
 #include "components/omnibox/browser/lens_suggest_inputs_utils.h"
-#include "components/omnibox/common/logger.h"
 #include "components/omnibox/common/omnibox_features.h"
 #include "components/permissions/permission_request_manager.h"
 #include "components/sessions/core/session_id.h"
@@ -95,6 +87,7 @@
 #include "components/viz/common/frame_timing_details.h"
 #include "components/zoom/zoom_controller.h"
 #include "content/public/browser/media_session.h"
+#include "content/public/browser/navigation_handle.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/render_process_host.h"
 #include "content/public/browser/render_view_host.h"
@@ -246,7 +239,6 @@ void LensOverlayController::CloseUI() {
   languages_controller_.reset();
   pending_region_.reset();
   fullscreen_subscription_ = {};
-  use_aim_for_visual_search_ = false;
   lens_selection_type_ = lens::UNKNOWN_SELECTION_TYPE;
 
   // Notify the searchbox controller to reset its handlers before the overlay
@@ -523,11 +515,6 @@ std::string LensOverlayController::GetInvocationSourceString() {
   return lens::InvocationSourceToString(invocation_source_);
 }
 
-content::WebContents*
-LensOverlayController::GetSidePanelWebContentsForTesting() {
-  return GetLensOverlaySidePanelCoordinator()->GetSidePanelWebContents();
-}
-
 const GURL& LensOverlayController::GetPageURLForTesting() {
   return lens_search_controller_->GetPageURL();
 }
@@ -588,10 +575,6 @@ void LensOverlayController::ShowUI(
       !ShouldHideNonBlockingPrivacyNotice()) {
     lens::RecordNonBlockingPrivacyNoticeToBeShown(invocation_source);
   }
-
-  // If the side panel is already showing, then visual selections
-  // are considered follow ups that should be fulfilled by AIM.
-  use_aim_for_visual_search_ = IsResultsSidePanelShowing();
 
   // Increment the counter for the number of times the Lens Overlay has been
   // started.
@@ -675,12 +658,6 @@ void LensOverlayController::SetPostRegionSelection(
   initialization_data_->selected_region_ = std::move(box);
 }
 
-void LensOverlayController::SetAdditionalSearchQueryParams(
-    std::map<std::string, std::string> additional_search_query_params) {
-  initialization_data_->additional_search_query_params_ =
-      additional_search_query_params;
-}
-
 void LensOverlayController::ClearTextSelection() {
   if (!IsOverlayShowing()) {
     return;
@@ -729,7 +706,6 @@ void LensOverlayController::IssueLensRequest(
     std::optional<SkBitmap> region_bytes) {
   CHECK(initialization_data_);
   CHECK(region);
-  GetLensSearchboxController()->SetSearchboxInputText(std::string());
   initialization_data_->selected_region_ = region.Clone();
   initialization_data_->selected_text_.reset();
   initialization_data_->additional_search_query_params_.clear();
@@ -819,32 +795,6 @@ void LensOverlayController::IssueContextualTextRequest(
       query_start_time, text_query, selection_type,
       initialization_data_->additional_search_query_params_,
       invocation_source_);
-}
-
-void LensOverlayController::AddOverlayStateToSearchQuery(
-    lens::SearchQuery& search_query) {
-  if (!initialization_data_) {
-    return;
-  }
-
-  // In the case where a query was triggered by a selection on the overlay or
-  // use of the searchbox, initialization_data_ and
-  // additional_search_query_params_ will have already been set. Record that
-  // state in a search query struct.
-  if (initialization_data_->selected_region_) {
-    search_query.selected_region_ =
-        initialization_data_->selected_region_->Clone();
-  }
-  if (!initialization_data_->selected_region_bitmap_.drawsNothing()) {
-    search_query.selected_region_bitmap_ =
-        initialization_data_->selected_region_bitmap_;
-  }
-  if (initialization_data_->selected_text_.has_value()) {
-    search_query.selected_text_ = initialization_data_->selected_text_.value();
-  }
-  search_query.lens_selection_type_ = lens_selection_type_;
-  search_query.additional_search_query_params_ =
-      initialization_data_->additional_search_query_params_;
 }
 
 LensOverlayController::OverlayInitializationData::OverlayInitializationData(
@@ -973,7 +923,6 @@ void LensOverlayController::SuppressGhostLoader() {
   if (page_) {
     page_->SuppressGhostLoader();
   }
-  GetLensOverlaySidePanelCoordinator()->SuppressGhostLoader();
 }
 
 void LensOverlayController::InitializeOverlay(
@@ -1120,10 +1069,6 @@ int LensOverlayController::GetToolResourceId() {
 
 ui::ElementIdentifier LensOverlayController::GetViewContainerId() const {
   return kLensOverlayViewElementId;
-}
-
-SidePanelType LensOverlayController::GetSidePanelType() {
-  return GetLensOverlaySidePanelCoordinator()->GetPanelType();
 }
 
 bool LensOverlayController::ShouldCloseSidePanel() {
@@ -1517,7 +1462,6 @@ void LensOverlayController::IssueTextSelectionRequestInner(
   initialization_data_->selected_text_ =
       std::make_pair(selection_start_index, selection_end_index);
 
-  GetLensSearchboxController()->SetSearchboxInputText(query);
   lens_search_controller_->ClearVisualSelectionThumbnail();
 
   GetLensQueryFlowRouter()->SendTextOnlyQuery(
@@ -1605,21 +1549,6 @@ void LensOverlayController::IssueSearchBoxRequestPart2(
     state_ = overlay_view_ ? State::kHidden : State::kOff;
   }
 
-  // The searchbox text is set once the URL loads in the results frame, however,
-  // adding it here allows the user to see the text query in the searchbox while
-  // a long query loads.
-  GetLensSearchboxController()->SetSearchboxInputText(search_box_text);
-
-  // Only set the side panel to loading if the page is context eligible because
-  // otherwise there will be no results to load.
-  bool is_context_eligible =
-      lens_search_controller_->lens_search_contextualization_controller()
-          ->GetCurrentPageContextEligibility();
-  GetLensOverlaySidePanelCoordinator()->SetSidePanelIsLoadingResults(
-      is_context_eligible);
-  GetLensOverlaySidePanelCoordinator()->SetShowProtectedErrorPage(
-      !is_context_eligible);
-
   // Update the entry points state here in case InitializeOverlay() was
   // bypassed by straight to SRP flows.
   UpdateEntryPointsState();
@@ -1637,24 +1566,6 @@ void LensOverlayController::HandleStartQueryResponse(
   // function should not be called when the overlay is not open.
   if (state_ == State::kOff) {
     return;
-  }
-
-  // If the side panel is open, then the error page state can change depending
-  // on whether the query succeeded or not. If the side panel is not open, the
-  // error page state can only change if the query failed since the first side
-  // panel navigation will take care of recording whether the result was shown.
-  auto* side_panel_coordinator = GetLensOverlaySidePanelCoordinator();
-  const bool is_side_panel_open = side_panel_coordinator->IsSidePanelBound();
-  if (is_side_panel_open &&
-      !side_panel_coordinator->IsShowingProtectedErrorPage()) {
-    side_panel_coordinator->MaybeSetSidePanelShowErrorPage(
-        is_error,
-        is_error ? lens::SidePanelResultStatus::kErrorPageShownStartQueryError
-                 : lens::SidePanelResultStatus::kResultShown);
-  } else if (!is_side_panel_open && is_error) {
-    side_panel_coordinator->MaybeSetSidePanelShowErrorPage(
-        /*should_show_error_page=*/true,
-        lens::SidePanelResultStatus::kErrorPageShownStartQueryError);
   }
 
   if (!objects.empty()) {
@@ -1677,66 +1588,9 @@ void LensOverlayController::HandleStartQueryResponse(
   }
 }
 
-void LensOverlayController::HandleInteractionURLResponse(
-    lens::proto::LensOverlayUrlResponse response) {
-  auto* results_panel_router = GetLensResultsPanelRouter();
-
-  if (use_aim_for_visual_search_ &&
-      IsVisualSelectionType(lens_selection_type_) &&
-      lens::features::GetEnableLensButtonInSearchbox()) {
-    // Focus the side panel contents so the composebox can be properly focused.
-    results_panel_router->FocusSearchbox();
-
-    // The latest vsint is stored in the query controller. By returning here,
-    // the URL will not be loaded into the side panel. Instead, when the user
-    // makes a query in the composebox, the vsint will be sent to the results.
-    return;
-  }
-
-  // This will become a no-op when the Next panel is enabled (as the
-  // `side_panel_page_` in the Lens overlay side panel coordinator will not be
-  // bound). In the future, the Lens query controller router (or similar) will
-  // notify the side panel that it should load the interaction URL without
-  // involving the overlay controller at all.
-  auto* results_side_panel_coordinator = GetLensOverlaySidePanelCoordinator();
-  results_side_panel_coordinator->SetLatestPageUrlWithResponse(
-      GURL(response.page_url()));
-  results_side_panel_coordinator->LoadURLInResultsFrame(GURL(response.url()));
-
-  // Log the URL the debug omnibox webui page.
-  OMNIBOX_LOG("lens_results_nav") << response.url();
-}
-
 void LensOverlayController::HandleInteractionResponse(
     lens::mojom::TextPtr text) {
   SendRegionText(std::move(text), lens_selection_type_ == lens::INJECTED_IMAGE);
-}
-
-void LensOverlayController::HandlePageContentUploadProgress(uint64_t position,
-                                                            uint64_t total) {
-  // If the progress bar is not being shown for this upload, or if this user is
-  // not making contextual queries, do not update the progress bar.
-  if (!is_upload_progress_bar_shown_ || !IsContextualSearchbox()) {
-    return;
-  }
-
-  float progress = total > 0 ? static_cast<float>(position) / total : 1.0f;
-
-  // For the first upload handler event received, check if the progress is above
-  // the heuristic threshold. If so, do not show the progress bar because it is
-  // assumed that the upload will finish quickly, and showing the progress bar
-  // would be distracting.
-  if (is_first_upload_handler_event_) {
-    is_first_upload_handler_event_ = false;
-    if (total > 0 &&
-        progress > lens::features::GetUploadProgressBarShowHeuristic()) {
-      is_upload_progress_bar_shown_ = false;
-      return;
-    }
-  }
-
-  GetLensOverlaySidePanelCoordinator()->SetPageContentUploadProgress(
-      total > 0 ? static_cast<float>(position) / total : 1.0f);
 }
 
 void LensOverlayController::ReshowOverlay() {
@@ -1744,7 +1598,6 @@ void LensOverlayController::ReshowOverlay() {
     return;
   }
   OverlayBaseController::ReshowOverlay();
-  use_aim_for_visual_search_ = true;
 
   // Clear any previous selections to ensure a clean state.
   ClearAllSelections();
@@ -1948,7 +1801,6 @@ void LensOverlayController::NotifyPageContentUpdated() {
   if (page_) {
     page_->PageContentTypeChanged(page_content_type);
   }
-  GetLensOverlaySidePanelCoordinator()->NotifyPageContentUpdated();
 }
 
 void LensOverlayController::UpdateEntryPointsState() {
@@ -1958,12 +1810,7 @@ void LensOverlayController::UpdateEntryPointsState() {
 }
 
 void LensOverlayController::NotifyIsOverlayShowing(bool is_showing) {
-  auto* results_panel_router = GetLensResultsPanelRouter();
-  if (is_showing) {
-    results_panel_router->OnOverlayShown();
-  } else {
-    results_panel_router->OnOverlayHidden();
-  }
+  lens_search_controller_->NotifyResultsPanelOverlayStateChanged(is_showing);
   // The overlay state is not always settled when this is called, so the entry
   // point controller refreshes the toolbar button asynchronously.
   if (contextual_tasks::IsContextualTasksPinningV2LensToolbarButtonEnabled()) {
@@ -2060,8 +1907,7 @@ void LensOverlayController::ReshowOverlayPart3(SkBitmap rgb_screenshot) {
 }
 
 bool LensOverlayController::IsResultsSidePanelShowing() {
-  auto* router = GetLensResultsPanelRouter();
-  return router && router->IsEntryShowing();
+  return lens_search_controller_->IsResultsSidePanelShowing();
 }
 
 bool LensOverlayController::IsResultsSidePanelShowingOrWillOpen() {
@@ -2159,16 +2005,6 @@ void LensOverlayController::DismissPrivacyNotice() {
 lens::LensSearchboxController*
 LensOverlayController::GetLensSearchboxController() {
   return lens_search_controller_->lens_searchbox_controller();
-}
-
-lens::LensOverlaySidePanelCoordinator*
-LensOverlayController::GetLensOverlaySidePanelCoordinator() {
-  return lens_search_controller_->lens_overlay_side_panel_coordinator();
-}
-
-lens::LensResultsPanelRouter*
-LensOverlayController::GetLensResultsPanelRouter() {
-  return lens_search_controller_->results_panel_router();
 }
 
 lens::LensOverlayQueryController*

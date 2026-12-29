@@ -21,14 +21,13 @@ class LensSearchController;
 
 namespace lens {
 
-struct SearchQuery;
 namespace proto {
 class LensOverlaySuggestInputs;
 }  // namespace proto
 
-// Controller for the Lens searchbox. This class is responsible for handling
-// communications between the Lens WebUI searchbox and other Lens components.
-// This class is responsible for both the overlay and side panel searchboxes.
+// Controller for the Lens overlay searchbox. This class is responsible for
+// handling communications between the Lens WebUI searchbox and other Lens
+// components.
 class LensSearchboxController : public LensSearchboxClient {
  public:
   explicit LensSearchboxController(
@@ -41,23 +40,10 @@ class LensSearchboxController : public LensSearchboxClient {
   void BindOverlayGhostLoader(
       mojo::PendingRemote<lens::mojom::LensGhostLoaderPage> page);
 
-  // This method is used to set up communication between this instance and the
-  // side panel's ghost loader WebUI. This is called by the WebUIController
-  // when the WebUI is executing javascript and ready to bind.
-  void BindSidePanelGhostLoader(
-      mojo::PendingRemote<lens::mojom::LensGhostLoaderPage> page);
-
   // Must be called at the start of a session so the proper state is
   // initialized. Optionally set whether to suppress contextualization for the
   // current session.
   void OnSessionStart(bool suppress_contextualization = false);
-
-  // This method is used to set up communication between this instance and the
-  // searchbox WebUI. This is called by the WebUIController when the WebUI is
-  // executing javascript and has bound the handler. Takes ownership of
-  // `handler`.
-  void SetSidePanelSearchboxHandler(
-      std::unique_ptr<LensSearchboxHandler> handler);
 
   // Passes ownership of the lens searchbox handler to the search bubble
   // controller. This is called by the WebUIController when the WebUI is
@@ -70,30 +56,14 @@ class LensSearchboxController : public LensSearchboxClient {
   // since it contains a reference to that web contents.
   void ResetOverlaySearchboxHandler();
 
-  // This method is used to release the owned `SearchboxHandler`. It should be
-  // called before the side panel web contents is destroyed since it contains a
-  // reference to that web contents.
-  void ResetSidePanelSearchboxHandler();
-
-  // Sets the input text for the searchbox. If the searchbox has not been bound,
-  // it stores it in `pending_text_query_` instead.
-  void SetSearchboxInputText(const std::string& text);
-
   // Sets the thumbnail URI values on the searchbox if it is bound.
   void SetSearchboxThumbnail(const std::string& thumbnail_uri);
-
-  // Sets whether the thumbnail is shown in the side panel.
-  void SetShowSidePanelSearchboxThumbnail(bool shown);
 
   // Cleans up internal state associated with the searchbox.
   void CloseUI();
 
   // Gets whether this is currently a contextual searchbox.
   bool IsContextualSearchbox() const;
-
-  // Gets whether this searchbox is currently in the side panel. False if it is
-  // in the overlay.
-  bool IsSidePanelSearchbox() const;
 
   // Waits for the handshake with the Lens backend to complete and then invokes
   // the callback with the LensOverlaySuggestInputs. Callback will be invoked
@@ -123,26 +93,17 @@ class LensSearchboxController : public LensSearchboxClient {
   void ShowGhostLoaderErrorState() override;
   void OnZeroSuggestShown() override;
 
-  // Adds searchbox related state to the search query.
-  void AddSearchboxStateToSearchQuery(lens::SearchQuery& search_query);
-
  private:
   // Data class for storing state for the searchbox.
   struct LensSearchboxInitializationData {
    public:
     LensSearchboxInitializationData();
     ~LensSearchboxInitializationData() = default;
-    // The text query in the searchbox.
-    std::string text_query = "";
-
     // The URI of the thumbnail in the searchbox.
     std::string thumbnail_uri = "";
 
     // Whether to suppress contextualization for the current session.
     bool suppress_contextualization = false;
-
-    // Whether the thumbnail should be shown in the side panel.
-    bool show_side_panel_thumbnail = true;
   };
 
   // Returns the WebContents associated with the tab this instance of Lens is
@@ -158,12 +119,6 @@ class LensSearchboxController : public LensSearchboxClient {
       std::optional<lens::proto::LensOverlaySuggestInputs>)>
       pending_suggest_inputs_callbacks_;
 
-  // Searchbox handler for passing in image and text selections. The handler is
-  // null if the WebUI containing the searchbox has not been initialized yet,
-  // like in the case of side panel opening. Therefore, we must always check
-  // that side_panel_searchbox_handler_ exists.
-  std::unique_ptr<LensSearchboxHandler> side_panel_searchbox_handler_;
-
   // Handler for the contextual searchbox in the overlay. The handler is
   // null if the WebUI containing the searchbox has not been initialized yet.
   // Therefore, we must always check that overlay_searchbox_handler_
@@ -177,17 +132,8 @@ class LensSearchboxController : public LensSearchboxClient {
   // and has bound the connection.
   mojo::Remote<lens::mojom::LensGhostLoaderPage> overlay_ghost_loader_page_;
 
-  // Connections to the side panel ghost loader WebUI. Only valid when the side
-  // panel is currently open and after the WebUI has started executing JS and
-  // has bound the connection.
-  mojo::Remote<lens::mojom::LensGhostLoaderPage> side_panel_ghost_loader_page_;
-
-  // The assembly data needed for the side panel entry to be created and shown.
+  // The assembly data needed for the overlay searchbox.
   std::unique_ptr<LensSearchboxInitializationData> init_data_;
-
-  // A pending text query to be loaded in the side panel. Needed when the side
-  // panel is not bound at the time of a text request.
-  std::optional<std::string> pending_text_query_;
 
   // Must be last member.
   base::WeakPtrFactory<LensSearchboxController> weak_factory_{this};
