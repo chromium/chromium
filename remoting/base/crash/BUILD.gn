@@ -67,6 +67,12 @@ if (is_linux || is_win || is_mac) {
         "crashpad_linux.h",
       ]
     }
+    if (is_mac) {
+      sources += [
+        "crashpad_mac.cc",
+        "crashpad_mac.h",
+      ]
+    }
     if (is_win) {
       sources += [
         "crashpad_win.cc",
