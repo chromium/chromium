@@ -138,6 +138,30 @@ source_set("tab_controller") {
 }
 
 if (!is_android) {
+  source_set("headless_tab_manager") {
+    sources = [
+      "agent_headless_tab_manager.cc",
+      "agent_headless_tab_manager.h",
+    ]
+
+    public_deps = [
+      "//base",
+      "//chrome/browser/profiles:profile",
+      "//extensions/common",
+      "//url",
+    ]
+
+    deps = [
+      "//chrome/browser/sessions",
+      "//components/sessions",
+      "//components/sessions:session_id",
+      "//content/public/browser",
+      "//third_party/blink/public/mojom:mojom_platform_headers",
+      "//ui/base",
+      "//ui/gfx/geometry",
+    ]
+  }
+
   source_set("pane_manager") {
     sources = [
       "agent_pane_host.cc",
@@ -220,8 +244,12 @@ source_set("unit_tests") {
   ]
 
   if (!is_android) {
-    sources += [ "agent_pane_manager_unittest.cc" ]
+    sources += [
+      "agent_headless_tab_manager_unittest.cc",
+      "agent_pane_manager_unittest.cc",
+    ]
     deps += [
+      ":headless_tab_manager",
       ":pane_manager",
       "//chrome/browser/pwc",
       "//chrome/browser/ui:ui_features",
@@ -234,8 +262,11 @@ source_set("unit_tests") {
       "//components/sessions:session_id",
       "//components/tab_groups",
       "//content/public/browser",
+      "//content/public/common",
       "//extensions/common:mojom",
       "//net",
+      "//third_party/blink/public/common",
+      "//third_party/blink/public/mojom:mojom_platform_headers",
       "//ui/display",
       "//ui/display:test_support",
     ]
