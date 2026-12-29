@@ -756,16 +756,6 @@ class SaveCardBubbleViewsFullFormBrowserTest
           save_card_bubble_views->GetWidget()->GetRootView()->GetViewByID(
               static_cast<int>(view_id));
     }
-    if (!specified_view) {
-      // Additionally, the save card bubble's footnote view is not part of its
-      // main bubble, and contains elements such as the legal message links.
-      // If we didn't find what we were looking for, check there as well.
-      views::View* footnote_view =
-          save_card_bubble_views->GetFootnoteViewForTesting();
-      if (footnote_view) {
-        specified_view = footnote_view->GetViewByID(static_cast<int>(view_id));
-      }
-    }
 
     return specified_view;
   }

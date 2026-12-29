@@ -97,10 +97,6 @@ void SaveCardBubbleViews::WindowClosing() {
   }
 }
 
-views::View* SaveCardBubbleViews::GetFootnoteViewForTesting() {
-  return footnote_view_;
-}
-
 const std::u16string SaveCardBubbleViews::GetCardIdentifierString() const {
   return controller_->GetCard().CardNameAndLastFourDigits(
       /*customized_nickname=*/u"", GetObfuscationLength());
@@ -153,12 +149,6 @@ std::unique_ptr<views::View> SaveCardBubbleViews::CreateMainContentView() {
   }
 
   return view;
-}
-
-void SaveCardBubbleViews::InitFootnoteView(views::View* footnote_view) {
-  CHECK(!footnote_view_, base::NotFatalUntil::M162);
-  footnote_view_ = footnote_view;
-  footnote_view_->SetID(DialogViewId::FOOTNOTE_VIEW);
 }
 
 std::unique_ptr<views::View> SaveCardBubbleViews::GetCardIdentifierView() {

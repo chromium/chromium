@@ -23,8 +23,8 @@ namespace autofill {
 // This class serves as a base view to any of the bubble views that are part of
 // the flow for when the user submits a form with a credit card number that
 // Autofill has not previously saved. The base view establishes the button
-// handlers, the calculated size, the Super G logo, testing methods, and the
-// window title (controller eventually handles the title for each sub-class).
+// handlers, the calculated size, the Super G logo, and the window title
+// (controller eventually handles the title for each sub-class).
 class SaveCardBubbleViews : public AutofillLocationBarBubble {
   METADATA_HEADER(SaveCardBubbleViews, AutofillLocationBarBubble)
  public:
@@ -47,19 +47,11 @@ class SaveCardBubbleViews : public AutofillLocationBarBubble {
   std::u16string GetWindowTitle() const override;
   void WindowClosing() override;
 
-  // Returns the footnote view, so it can be searched for clickable views.
-  // Exists for testing (specifically, browsertests).
-  views::View* GetFootnoteViewForTesting();
-
   const std::u16string GetCardIdentifierString() const;
 
  protected:
-  // Create the dialog's content view containing everything except for the
-  // footnote.
+  // Creates the dialog's content view.
   virtual std::unique_ptr<views::View> CreateMainContentView();
-
-  // Called by sub-classes to initialize |footnote_view_|.
-  virtual void InitFootnoteView(views::View* footnote_view);
 
   SaveCardBubbleController* controller() const { return controller_; }
 
@@ -77,8 +69,6 @@ class SaveCardBubbleViews : public AutofillLocationBarBubble {
   friend class SaveCardBubbleViewsFullFormBrowserTest;
 
   std::unique_ptr<views::View> GetCardIdentifierView();
-
-  raw_ptr<views::View> footnote_view_ = nullptr;
 
   raw_ptr<SaveCardBubbleController> controller_;  // Weak reference.
 };

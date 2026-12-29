@@ -20,24 +20,10 @@ enum DialogViewId : int {
                              // save bubble
   MAIN_CONTENT_VIEW_UPLOAD,  // The main content view for an upload
                              // save bubble
-  FOOTNOTE_VIEW,             // The footnote view of either an upload
-                             // save bubble or a manage cards view.
   LEGAL_MESSAGE_VIEW,        // The view containing terms of service and
                              // the privacy notice
-  SIGN_IN_PROMO_VIEW,        // Contains the sign-in promo view
-  MANAGE_CARDS_VIEW,         // The manage cards view
-  MANAGE_IBANS_VIEW,         // The manage IBANs view
   EXPIRATION_DATE_VIEW,      // Contains the dropdowns for expiration date
   USER_INFORMATION_VIEW,     // User avatar/display picture and email address.
-
-  // The sub-view that contains the sign-in button in the promo.
-  SIGN_IN_VIEW,
-
-  // The main content view for a migration offer bubble.
-  MAIN_CONTENT_VIEW_MIGRATION_BUBBLE,
-
-  // The main content view for the main migration dialog.
-  MAIN_CONTENT_VIEW_MIGRATION_OFFER_DIALOG,
 
   // The main content view for the save payment method and virtual card enroll
   // confirmation bubble.
@@ -49,12 +35,7 @@ enum DialogViewId : int {
   OK_BUTTON,            // Can say [Save], [Next], [Confirm],
                         // or [Done] depending on context
   CANCEL_BUTTON,        // Typically says [No thanks]
-  CLOSE_BUTTON,         // Typically says [Close]
-  MANAGE_CARDS_BUTTON,  // Typically says [Manage cards]
   MANAGE_IBANS_BUTTON,  // Typically says [Manage payments]
-
-  // The following are views::Link objects (clickable).
-  LEARN_MORE_LINK,
 
   // The following are views::Textfield objects.
   CARDHOLDER_NAME_TEXTFIELD,  // Used for cardholder name entry/confirmation
