@@ -624,15 +624,21 @@ UIContentSizeCategory MaxContentSizeCategory() {
   _hudView.translatesAutoresizingMaskIntoConstraints = NO;
   [self.view addSubview:_hudView];
   UIView* lensView = _lensViewController.view;
+  CGSize hudImageSize = _hudView.image.size;
   [NSLayoutConstraint activateConstraints:@[
     [_hudView.topAnchor constraintEqualToAnchor:lensView.topAnchor
                                        constant:kHUDViewTopMargin],
+    // The HUD spans the width of the lens view, so its height must follow to
+    // keep the image's aspect ratio.
+    [_hudView.widthAnchor
+        constraintEqualToAnchor:_hudView.heightAnchor
+                     multiplier:hudImageSize.width / hudImageSize.height],
   ]];
   AddSameConstraintsToSides(_hudView, lensView, LayoutSides::kHorizontal);
 
   // Animate the HUD sliding down from the top.
-  CGFloat hudHeight = _hudView.image.size.height;
-  _hudView.transform = CGAffineTransformMakeTranslation(0, -hudHeight);
+  _hudView.transform =
+      CGAffineTransformMakeTranslation(0, -hudImageSize.height);
   __weak __typeof(_hudView) weakHudView = _hudView;
   [UIView animateWithDuration:0.3
                         delay:0.1
