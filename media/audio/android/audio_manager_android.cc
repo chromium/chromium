@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "base/android/android_info.h"
+#include "base/android/callback_android.h"
 #include "base/android/device_info.h"
 #include "base/android/jni_array.h"
 #include "base/android/jni_string.h"
@@ -18,6 +19,7 @@
 #include "base/containers/flat_map.h"
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
+#include "base/functional/callback.h"
 #include "base/logging.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/raw_ref.h"
@@ -140,6 +142,10 @@ class JniDelegateImpl : public AudioManagerAndroid::JniDelegate {
 
   void InitDeviceListener() override {
     j_audio_manager_->initDeviceListener(AttachCurrentThread());
+  }
+
+  void InitHdmiAudioPlugReceiver() override {
+    j_audio_manager_->initHdmiAudioPlugReceiver(AttachCurrentThread());
   }
 
   void InitScoStateListener() override {
@@ -387,15 +393,30 @@ bool UseAAudioPerStreamDeviceSelection() {
 // reports a change to the list of available audio devices. `added` is `true` if
 // the invocation is caused by devices being added, and `false` if it is caused
 // by devices being removed.
-static void JNI_AudioManagerAndroid_OnDevicesChanged(bool added) {
-  auto* system_monitor = base::SystemMonitor::Get();
-  if (system_monitor) {
+void JNI_AudioManagerAndroid_OnDevicesChanged(bool added) {
+  auto& holder = GetInstanceHolder();
+  base::AutoLock auto_lock(holder.lock);
+  if (!holder.instance) {
+    return;
+  }
+  if (auto* system_monitor = base::SystemMonitor::Get()) {
     // Asynchronous call
     system_monitor->ProcessDevicesChanged(base::SystemMonitor::DEVTYPE_AUDIO);
 
     base::UmaHistogramEnumeration(
         "Media.Audio.Android.DevicesChanged",
         added ? DeviceChangeKind::kAdded : DeviceChangeKind::kRemoved);
+  }
+}
+
+void JNI_AudioManagerAndroid_OnHdmiAudioPlugChanged() {
+  auto& holder = GetInstanceHolder();
+  base::AutoLock auto_lock(holder.lock);
+  if (!holder.instance) {
+    return;
+  }
+  if (auto* system_monitor = base::SystemMonitor::Get()) {
+    system_monitor->ProcessDevicesChanged(base::SystemMonitor::DEVTYPE_AUDIO);
   }
 }
 
@@ -1244,6 +1265,9 @@ AudioManagerAndroid::JniDelegate& AudioManagerAndroid::GetJniDelegate() {
     // These features are checked for on the native side in order to avoid build
     // dependency conflicts when using the Java `ChromeFeatureList`.
     jni_delegate_->InitDeviceListener();
+#if BUILDFLAG(ENABLE_PASSTHROUGH_AUDIO_CODECS)
+    jni_delegate_->InitHdmiAudioPlugReceiver();
+#endif
     if (UseAAudioPerStreamDeviceSelection()) {
       // Listen for SCO state changes to forward them to
       // `AAudioBluetoothOutputStream`s.
@@ -1371,6 +1395,13 @@ ChannelLayoutConfig AudioManagerAndroid::GetLayoutWithMaxChannels() {
 void AudioManagerAndroid::SetJniDelegateForTesting(
     std::unique_ptr<JniDelegate> jni_delegate) {
   jni_delegate_ = std::move(jni_delegate);
+}
+
+// static
+void AudioManagerAndroid::FlushMainLooperForTesting(
+    base::OnceClosure on_flushed) {
+  AudioManagerAndroidJni::flushMainLooperForTesting(  // IN-TEST
+      AttachCurrentThread(), std::move(on_flushed));
 }
 
 }  // namespace media

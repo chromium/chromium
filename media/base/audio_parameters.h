@@ -153,18 +153,19 @@ class MEDIA_EXPORT AudioParameters {
   // GENERATED_JAVA_ENUM_PACKAGE: org.chromium.media
   // GENERATED_JAVA_CLASS_NAME_OVERRIDE: AudioEncodingFormat
   // GENERATED_JAVA_PREFIX_TO_STRIP: AUDIO_
+  // GENERATED_JAVA_IS_FLAG: true
   enum Format {
-    AUDIO_FAKE = 0x000,               // Creates a fake AudioOutputStream object
-    AUDIO_PCM_LINEAR = 0x001,         // PCM is 'raw' amplitude samples.
-    AUDIO_PCM_LOW_LATENCY = 0x002,    // Linear PCM, low latency requested.
-    AUDIO_BITSTREAM_AC3 = 0x004,      // Compressed AC3 bitstream.
-    AUDIO_BITSTREAM_EAC3 = 0x008,     // Compressed E-AC3 bitstream.
-    AUDIO_BITSTREAM_DTS = 0x010,      // Compressed DTS bitstream.
-    AUDIO_BITSTREAM_DTS_HD = 0x020,   // Compressed DTS-HD bitstream.
-    AUDIO_BITSTREAM_DTSX_P2 = 0x040,  // Compressed DTSX Profile 2 bitstream.
-    AUDIO_BITSTREAM_IEC61937 = 0x080,  // Compressed IEC61937 bitstream.
+    AUDIO_FAKE = 0,                   // Creates a fake AudioOutputStream object
+    AUDIO_PCM_LINEAR = 1 << 0,        // PCM is 'raw' amplitude samples.
+    AUDIO_PCM_LOW_LATENCY = 1 << 1,   // Linear PCM, low latency requested.
+    AUDIO_BITSTREAM_AC3 = 1 << 2,     // Compressed AC3 bitstream.
+    AUDIO_BITSTREAM_EAC3 = 1 << 3,    // Compressed E-AC3 bitstream.
+    AUDIO_BITSTREAM_DTS = 1 << 4,     // Compressed DTS bitstream.
+    AUDIO_BITSTREAM_DTS_HD = 1 << 5,  // Compressed DTS-HD bitstream.
+    AUDIO_BITSTREAM_DTSX_P2 = 1 << 6,   // Compressed DTSX Profile 2 bitstream.
+    AUDIO_BITSTREAM_IEC61937 = 1 << 7,  // Compressed IEC61937 bitstream.
     AUDIO_BITSTREAM_DTS_HD_MA =
-        0x100,  // Compressed DTS-HD Master Audio bitstream.
+        1 << 8,  // Compressed DTS-HD Master Audio bitstream.
     AUDIO_FORMAT_LAST =
         AUDIO_BITSTREAM_DTS_HD_MA,  // Only used for validation of format.
   };

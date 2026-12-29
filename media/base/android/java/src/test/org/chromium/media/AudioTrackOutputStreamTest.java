@@ -8,7 +8,11 @@ import static com.google.common.truth.Truth.assertThat;
 
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
+import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 
 import android.media.AudioFormat;
 import android.media.AudioTrack;
@@ -243,5 +247,160 @@ public class AudioTrackOutputStreamTest {
         int callsDuringUnderflow = provider.getUnderflowCalls();
         assertThat(callsDuringUnderflow).isAtLeast(2);
         assertThat(callsDuringUnderflow).isAtMost(maxExpectedCalls);
+    }
+
+    @Test
+    public void openFallsBackToEac3JocWhenEac3MinBufferSizeFails() {
+        List<Integer> minBufferFormats = new ArrayList<>();
+        List<Integer> createdFormats = new ArrayList<>();
+        AudioTrack initializedTrack = mock(AudioTrack.class);
+        doReturn(AudioTrack.STATE_INITIALIZED).when(initializedTrack).getState();
+
+        AudioTrackOutputStream stream =
+                AudioTrackOutputStream.create(
+                        new AudioTrackOutputStream.Callback() {
+                            @Override
+                            public int getMinBufferSize(
+                                    int sampleRateInHz, int channelConfig, int audioFormat) {
+                                minBufferFormats.add(audioFormat);
+                                return audioFormat == AudioFormat.ENCODING_E_AC3_JOC
+                                        ? 800
+                                        : AudioTrack.ERROR_BAD_VALUE;
+                            }
+
+                            @Override
+                            public AudioTrack createAudioTrack(
+                                    int streamType,
+                                    int sampleRateInHz,
+                                    int channelConfig,
+                                    int audioFormat,
+                                    int bufferSizeInBytes,
+                                    int mode) {
+                                createdFormats.add(audioFormat);
+                                return initializedTrack;
+                            }
+
+                            @Override
+                            public AudioBufferInfo onMoreData(
+                                    ByteBuffer audioData, long delayInFrames) {
+                                return null;
+                            }
+
+                            @Override
+                            public long getAddress(ByteBuffer byteBuffer) {
+                                return 0;
+                            }
+
+                            @Override
+                            public void onError() {}
+                        });
+
+        assertTrue(stream.open(6, 48000, AudioFormat.ENCODING_E_AC3));
+        assertThat(minBufferFormats)
+                .containsExactly(AudioFormat.ENCODING_E_AC3, AudioFormat.ENCODING_E_AC3_JOC)
+                .inOrder();
+        assertThat(createdFormats).containsExactly(AudioFormat.ENCODING_E_AC3_JOC);
+
+        stream.close();
+        verify(initializedTrack).release();
+    }
+
+    @Test
+    public void openFallsBackToEac3JocWhenEac3TrackUninitialized() {
+        List<Integer> createdFormats = new ArrayList<>();
+        AudioTrack uninitializedTrack = mock(AudioTrack.class);
+        doReturn(AudioTrack.STATE_UNINITIALIZED).when(uninitializedTrack).getState();
+        AudioTrack initializedTrack = mock(AudioTrack.class);
+        doReturn(AudioTrack.STATE_INITIALIZED).when(initializedTrack).getState();
+
+        AudioTrackOutputStream stream =
+                AudioTrackOutputStream.create(
+                        new AudioTrackOutputStream.Callback() {
+                            @Override
+                            public int getMinBufferSize(
+                                    int sampleRateInHz, int channelConfig, int audioFormat) {
+                                return 800;
+                            }
+
+                            @Override
+                            public AudioTrack createAudioTrack(
+                                    int streamType,
+                                    int sampleRateInHz,
+                                    int channelConfig,
+                                    int audioFormat,
+                                    int bufferSizeInBytes,
+                                    int mode) {
+                                createdFormats.add(audioFormat);
+                                return audioFormat == AudioFormat.ENCODING_E_AC3_JOC
+                                        ? initializedTrack
+                                        : uninitializedTrack;
+                            }
+
+                            @Override
+                            public AudioBufferInfo onMoreData(
+                                    ByteBuffer audioData, long delayInFrames) {
+                                return null;
+                            }
+
+                            @Override
+                            public long getAddress(ByteBuffer byteBuffer) {
+                                return 0;
+                            }
+
+                            @Override
+                            public void onError() {}
+                        });
+
+        assertTrue(stream.open(6, 48000, AudioFormat.ENCODING_E_AC3));
+        assertThat(createdFormats)
+                .containsExactly(AudioFormat.ENCODING_E_AC3, AudioFormat.ENCODING_E_AC3_JOC)
+                .inOrder();
+        verify(uninitializedTrack).release();
+
+        stream.close();
+        verify(initializedTrack).release();
+    }
+
+    @Test
+    public void openDoesNotRetryNonEac3Formats() {
+        List<Integer> minBufferFormats = new ArrayList<>();
+        AudioTrackOutputStream stream =
+                AudioTrackOutputStream.create(
+                        new AudioTrackOutputStream.Callback() {
+                            @Override
+                            public int getMinBufferSize(
+                                    int sampleRateInHz, int channelConfig, int audioFormat) {
+                                minBufferFormats.add(audioFormat);
+                                return AudioTrack.ERROR_BAD_VALUE;
+                            }
+
+                            @Override
+                            public AudioTrack createAudioTrack(
+                                    int streamType,
+                                    int sampleRateInHz,
+                                    int channelConfig,
+                                    int audioFormat,
+                                    int bufferSizeInBytes,
+                                    int mode) {
+                                throw new AssertionError("Should not create AudioTrack");
+                            }
+
+                            @Override
+                            public AudioBufferInfo onMoreData(
+                                    ByteBuffer audioData, long delayInFrames) {
+                                return null;
+                            }
+
+                            @Override
+                            public long getAddress(ByteBuffer byteBuffer) {
+                                return 0;
+                            }
+
+                            @Override
+                            public void onError() {}
+                        });
+
+        assertFalse(stream.open(6, 48000, AudioFormat.ENCODING_AC3));
+        assertThat(minBufferFormats).containsExactly(AudioFormat.ENCODING_AC3);
     }
 }

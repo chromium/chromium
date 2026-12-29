@@ -26,6 +26,8 @@
 #include "base/strings/stringprintf.h"
 #include "base/synchronization/lock.h"
 #include "base/synchronization/waitable_event.h"
+#include "base/system/system_monitor.h"
+#include "base/task/bind_post_task.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
@@ -220,6 +222,7 @@ class MockJniDelegate : public JniDelegate {
   ~MockJniDelegate() override = default;
 
   MOCK_METHOD(void, InitDeviceListener, (), (override));
+  MOCK_METHOD(void, InitHdmiAudioPlugReceiver, (), (override));
   MOCK_METHOD(void, InitScoStateListener, (), (override));
   MOCK_METHOD(bool, InitMicrophoneMuteStateListener, (), (override));
   MOCK_METHOD(std::vector<JniAudioDevice>, GetDevices, (bool), (override));
@@ -1006,6 +1009,96 @@ TEST_F(AudioAndroidStaticJniTest, OnMicrophoneMuteStateChanged) {
 
   JNI_AudioManagerAndroid_OnMicrophoneMuteStateChanged(!initial_muted);
   EXPECT_EQ(mic_mute_callbacks, 2);
+}
+
+TEST_F(AudioAndroidStaticJniTest, OnHdmiAudioPlugChanged) {
+  class CountingDevicesChangedObserver
+      : public base::SystemMonitor::DevicesChangedObserver {
+   public:
+    explicit CountingDevicesChangedObserver(base::RunLoop* run_loop)
+        : run_loop_(run_loop) {}
+    void OnDevicesChanged(
+        base::SystemMonitor::DeviceType device_type) override {
+      if (device_type == base::SystemMonitor::DEVTYPE_AUDIO) {
+        ++count_;
+        if (run_loop_) {
+          run_loop_->Quit();
+        }
+      }
+    }
+    void set_run_loop(base::RunLoop* run_loop) { run_loop_ = run_loop; }
+    int count() const { return count_; }
+
+   private:
+    raw_ptr<base::RunLoop> run_loop_ = nullptr;
+    int count_ = 0;
+  };
+
+  base::SystemMonitor system_monitor;
+  CountingDevicesChangedObserver observer(/*run_loop=*/nullptr);
+  system_monitor.AddDevicesChangedObserver(&observer);
+
+  auto flush_main_looper_and_thread = []() {
+    // Drain Java's main Looper first (where AudioDeviceListener /
+    // BroadcastReceiver dispatch callbacks), then hop back to this test
+    // thread's task runner so any resulting SystemMonitor notifications have
+    // also run (even when media_unittests runs with EXTRA_RUN_IN_SUB_THREAD).
+    base::RunLoop loop;
+    AudioManagerAndroid::FlushMainLooperForTesting(
+        base::BindPostTaskToCurrentDefault(loop.QuitClosure()));
+    loop.Run();
+  };
+
+  // Ignored before JniDelegateImpl is initialized.
+  JNI_AudioManagerAndroid_OnHdmiAudioPlugChanged();
+  JNI_AudioManagerAndroid_OnDevicesChanged(/*added=*/true);
+  flush_main_looper_and_thread();
+  EXPECT_EQ(observer.count(), 0);
+
+  InitializeJniDelegate();
+  // Drain any initial AudioDeviceCallback event posted during initialization.
+  flush_main_looper_and_thread();
+  const int count_after_init = observer.count();
+
+  base::RunLoop plug_loop;
+  observer.set_run_loop(&plug_loop);
+  JNI_AudioManagerAndroid_OnHdmiAudioPlugChanged();
+  plug_loop.Run();
+  observer.set_run_loop(nullptr);
+  EXPECT_EQ(observer.count(), count_after_init + 1);
+
+  ShutdownAudioManager();
+
+  // Ignored after ShutdownAudioManager() clears InstanceHolder.
+  JNI_AudioManagerAndroid_OnHdmiAudioPlugChanged();
+  JNI_AudioManagerAndroid_OnDevicesChanged(/*added=*/false);
+  flush_main_looper_and_thread();
+  EXPECT_EQ(observer.count(), count_after_init + 1);
+
+  system_monitor.RemoveDevicesChangedObserver(&observer);
+}
+
+TEST_F(AudioAndroidStaticJniTest,
+       OutputStreamParametersReportHdmiEncodingFormats) {
+  AudioParameters output_params;
+  audio_manager()->GetTaskRunner()->PostTask(
+      FROM_HERE, base::BindOnce(
+                     [](AudioManagerAndroid* manager, AudioParameters* out) {
+                       *out = AudioDeviceInfoAccessorForTests(manager)
+                                  .GetOutputStreamParameters(
+                                      AudioDeviceDescription::kDefaultDeviceId);
+                     },
+                     base::Unretained(audio_manager()), &output_params));
+  FlushAudioThread();
+
+  ASSERT_TRUE(output_params.IsValid());
+  ASSERT_TRUE(output_params.hardware_capabilities().has_value());
+  const int hdmi_formats = AudioManagerAndroid::GetHdmiOutputEncodingFormats();
+  DVLOG(1) << base::StringPrintf(
+      "AudioManagerAndroid::GetHdmiOutputEncodingFormats() = 0x%x",
+      hdmi_formats);
+  EXPECT_EQ(output_params.hardware_capabilities()->bitstream_formats,
+            BUILDFLAG(ENABLE_PASSTHROUGH_AUDIO_CODECS) ? hdmi_formats : 0);
 }
 
 TEST_F(AudioAndroidOutputTest, NotifiesMicrophoneMuteStateChanges) {

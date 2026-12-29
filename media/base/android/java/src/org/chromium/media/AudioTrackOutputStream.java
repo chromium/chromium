@@ -214,12 +214,35 @@ class AudioTrackOutputStream {
 
     @CalledByNative
     boolean open(int channelCount, int sampleRate, int sampleFormat) {
+        if (openInternal(channelCount, sampleRate, sampleFormat)) {
+            return true;
+        }
+        // Sinks (or manual surround settings) that advertise only ENCODING_E_AC3_JOC are mapped to
+        // BITSTREAM_EAC3 by AudioManagerAndroid, so retry with ENCODING_E_AC3_JOC if opening with
+        // ENCODING_E_AC3 fails.
+        if (sampleFormat == AudioFormat.ENCODING_E_AC3) {
+            return openInternal(channelCount, sampleRate, AudioFormat.ENCODING_E_AC3_JOC);
+        }
+        return false;
+    }
+
+    private boolean openInternal(int channelCount, int sampleRate, int sampleFormat) {
         assert mAudioTrack == null;
 
         int channelConfig = getChannelConfig(channelCount);
+        int minBufferSize = mCallback.getMinBufferSize(sampleRate, channelConfig, sampleFormat);
+        if (minBufferSize <= 0) {
+            Log.e(
+                    TAG,
+                    "Invalid AudioTrack minBufferSize:%d for sample rate:%d, channel:%d, format:%d",
+                    minBufferSize,
+                    sampleRate,
+                    channelConfig,
+                    sampleFormat);
+            return false;
+        }
         // Use 3x buffers here to avoid momentary underflow from the renderer.
-        mBufferSizeInBytes =
-                3 * mCallback.getMinBufferSize(sampleRate, channelConfig, sampleFormat);
+        mBufferSizeInBytes = 3 * minBufferSize;
 
         try {
             Log.d(
@@ -249,6 +272,7 @@ class AudioTrackOutputStream {
         // https://developer.android.com/reference/android/media/AudioTrack.html#STATE_UNINITIALIZED
         if (mAudioTrack.getState() == AudioTrack.STATE_UNINITIALIZED) {
             Log.e(TAG, "Cannot create AudioTrack");
+            mAudioTrack.release();
             mAudioTrack = null;
             return false;
         }

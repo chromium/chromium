@@ -8,6 +8,7 @@
 #include "base/android/requires_api.h"
 #include "base/containers/flat_map.h"
 #include "base/containers/flat_set.h"
+#include "base/functional/callback_forward.h"
 #include "base/memory/raw_ptr.h"
 #include "base/synchronization/lock.h"
 #include "base/synchronization/waitable_event.h"
@@ -54,6 +55,10 @@ class MEDIA_EXPORT AudioManagerAndroid : public AudioManagerBase {
     // Initializes the device listener, which listens for changes to the list of
     // audio devices exposed by the OS.
     virtual void InitDeviceListener() = 0;
+
+    // Initializes the HDMI audio plug broadcast receiver, which listens for
+    // HDMI plug state and encoding format changes.
+    virtual void InitHdmiAudioPlugReceiver() = 0;
 
     // Initializes the SCO state listener, which listens for changes to the SCO
     // state reported by the OS.
@@ -185,6 +190,10 @@ class MEDIA_EXPORT AudioManagerAndroid : public AudioManagerBase {
   // output devices.
   static AudioParameters::Format GetHdmiOutputEncodingFormats();
 
+  // Posts `on_flushed` to Java's main Looper so tests can synchronize with
+  // pending AudioDeviceCallback / BroadcastReceiver dispatches on it.
+  static void FlushMainLooperForTesting(base::OnceClosure on_flushed);
+
   // Acquires the Bluetooth SCO state for an AAudio input stream.
   // Must be called on the audio thread before attempting to start the stream
   // to ensure SCO is active.
@@ -285,6 +294,8 @@ class MEDIA_EXPORT AudioManagerAndroid : public AudioManagerBase {
   bool communication_mode_is_on_;
 };
 
+MEDIA_EXPORT void JNI_AudioManagerAndroid_OnDevicesChanged(bool added);
+MEDIA_EXPORT void JNI_AudioManagerAndroid_OnHdmiAudioPlugChanged();
 MEDIA_EXPORT void JNI_AudioManagerAndroid_SetMute(bool muted);
 MEDIA_EXPORT void JNI_AudioManagerAndroid_OnScoStateChanged(bool state);
 MEDIA_EXPORT void JNI_AudioManagerAndroid_OnMicrophoneMuteStateChanged(

@@ -4,8 +4,12 @@
 
 package org.chromium.media;
 
+import android.annotation.SuppressLint;
+import android.content.BroadcastReceiver;
 import android.content.ContentResolver;
 import android.content.Context;
+import android.content.Intent;
+import android.content.IntentFilter;
 import android.content.pm.PackageManager;
 import android.database.ContentObserver;
 import android.media.AudioAttributes;
@@ -18,11 +22,15 @@ import android.media.audiofx.AcousticEchoCanceler;
 import android.os.Build;
 import android.os.Handler;
 import android.os.HandlerThread;
+import android.os.Looper;
 import android.provider.Settings;
+
+import androidx.annotation.VisibleForTesting;
 
 import com.google.common.collect.ImmutableMap;
 
 import org.jni_zero.CalledByNative;
+import org.jni_zero.CalledByNativeForTesting;
 import org.jni_zero.JNINamespace;
 import org.jni_zero.JniType;
 import org.jni_zero.NativeMethods;
@@ -51,6 +59,8 @@ class AudioManagerAndroid {
             "Media.Audio.Android.MissingChannelMask";
     private static final String SUPPORTED_CHANNEL_MASK_HISTOGRAM_PREFIX =
             "Media.Audio.Android.SupportedChannelMask";
+    private static final AudioAttributes MEDIA_AUDIO_ATTRIBUTES =
+            new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).build();
     // Set to true to enable debug logs. Avoid in production builds.
     // NOTE: always check in as false.
     private static final boolean DEBUG = false;
@@ -140,9 +150,12 @@ class AudioManagerAndroid {
 
     private final CommunicationDeviceSelector mCommunicationDeviceSelector;
 
+    private @Nullable BroadcastReceiver mHdmiAudioPlugReceiver;
+
     /** Construction */
     @CalledByNative
-    private static AudioManagerAndroid createAudioManagerAndroid() {
+    @VisibleForTesting
+    static AudioManagerAndroid createAudioManagerAndroid() {
         return new AudioManagerAndroid();
     }
 
@@ -169,7 +182,8 @@ class AudioManagerAndroid {
      * broadcasting intents related to wired headset and Bluetooth devices and USB audio devices.
      */
     @CalledByNative
-    private void init() {
+    @VisibleForTesting
+    void init() {
         mThreadChecker.assertOnValidThread();
         if (DEBUG) logd("init");
         if (DEBUG) logDeviceInfo();
@@ -208,6 +222,31 @@ class AudioManagerAndroid {
     }
 
     /**
+     * Initializes a receiver for {@link AudioManager#ACTION_HDMI_AUDIO_PLUG} broadcasts to detect
+     * HDMI audio plug state or supported encoding changes.
+     */
+    @CalledByNative
+    @VisibleForTesting
+    void initHdmiAudioPlugReceiver() {
+        mThreadChecker.assertOnValidThread();
+        if (mHdmiAudioPlugReceiver != null) return;
+
+        mHdmiAudioPlugReceiver =
+                new BroadcastReceiver() {
+                    @Override
+                    public void onReceive(Context context, Intent intent) {
+                        if (isInitialStickyBroadcast()) {
+                            return;
+                        }
+                        AudioManagerAndroidJni.get().onHdmiAudioPlugChanged();
+                    }
+                };
+        IntentFilter filter = new IntentFilter(AudioManager.ACTION_HDMI_AUDIO_PLUG);
+        ContextUtils.registerProtectedBroadcastReceiver(
+                ContextUtils.getApplicationContext(), mHdmiAudioPlugReceiver, filter);
+    }
+
+    /**
      * Initializes the SCO state listener, which listens for changes to the SCO state reported by
      * the OS.
      */
@@ -234,7 +273,8 @@ class AudioManagerAndroid {
      * {@link #init()}).
      */
     @CalledByNative
-    private void close() {
+    @VisibleForTesting
+    void close() {
         mThreadChecker.assertOnValidThread();
         if (DEBUG) logd("close");
         if (!mIsInitialized) return;
@@ -254,6 +294,11 @@ class AudioManagerAndroid {
         }
 
         mCommunicationDeviceSelector.close();
+
+        if (mHdmiAudioPlugReceiver != null) {
+            ContextUtils.getApplicationContext().unregisterReceiver(mHdmiAudioPlugReceiver);
+            mHdmiAudioPlugReceiver = null;
+        }
 
         mIsInitialized = false;
     }
@@ -647,8 +692,67 @@ class AudioManagerAndroid {
         mSettingsObserverThread = null;
     }
 
+    @SuppressLint("InlinedApi")
+    private static boolean isHdmiOutputDevice(int deviceType) {
+        return deviceType == AudioDeviceInfo.TYPE_HDMI
+                || deviceType == AudioDeviceInfo.TYPE_HDMI_ARC
+                || deviceType == AudioDeviceInfo.TYPE_HDMI_EARC;
+    }
+
+    @SuppressLint("InlinedApi")
+    private static boolean isNonHdmiExternalOutputDevice(int deviceType) {
+        return deviceType == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP
+                || deviceType == AudioDeviceInfo.TYPE_BLE_HEADSET
+                || deviceType == AudioDeviceInfo.TYPE_BLE_SPEAKER
+                || deviceType == AudioDeviceInfo.TYPE_BLE_BROADCAST
+                || deviceType == AudioDeviceInfo.TYPE_HEARING_AID
+                || deviceType == AudioDeviceInfo.TYPE_WIRED_HEADPHONES
+                || deviceType == AudioDeviceInfo.TYPE_WIRED_HEADSET
+                || deviceType == AudioDeviceInfo.TYPE_USB_HEADSET
+                || deviceType == AudioDeviceInfo.TYPE_USB_DEVICE
+                || deviceType == AudioDeviceInfo.TYPE_USB_ACCESSORY;
+    }
+
+    private static @AudioEncodingFormat int getEncodingFormatMask(int[] encodings) {
+        int mask = 0;
+        // Map AudioFormat values to C++ media/base/audio_parameters.h Format enum.
+        for (int encoding : encodings) {
+            switch (encoding) {
+                case AudioFormat.ENCODING_PCM_16BIT:
+                    mask |= AudioEncodingFormat.PCM_LINEAR;
+                    break;
+                case AudioFormat.ENCODING_AC3:
+                    mask |= AudioEncodingFormat.BITSTREAM_AC3;
+                    break;
+                case AudioFormat.ENCODING_E_AC3:
+                case AudioFormat.ENCODING_E_AC3_JOC:
+                    mask |= AudioEncodingFormat.BITSTREAM_EAC3;
+                    break;
+                case AudioFormat.ENCODING_DTS:
+                    mask |= AudioEncodingFormat.BITSTREAM_DTS;
+                    break;
+                case AudioFormat.ENCODING_DTS_HD:
+                    mask |= AudioEncodingFormat.BITSTREAM_DTS_HD;
+                    break;
+                case AudioFormat.ENCODING_IEC61937:
+                    mask |= AudioEncodingFormat.BITSTREAM_IEC61937;
+                    break;
+            }
+        }
+        return mask;
+    }
+
     /**
-     * Returns a bitmask of audio encoding formats supported by all connected HDMI output devices.
+     * Returns a bitmask of audio encoding formats supported by active HDMI output devices.
+     *
+     * <p>On Android T+, queries the output devices actively routed for {@link
+     * AudioAttributes#USAGE_MEDIA} via {@link AudioManager#getAudioDevicesForAttributes} and
+     * requires all routed devices to be HDMI outputs ({@link AudioDeviceInfo#TYPE_HDMI}, {@link
+     * AudioDeviceInfo#TYPE_HDMI_ARC}, or {@link AudioDeviceInfo#TYPE_HDMI_EARC}). This ensures idle
+     * {@link AudioDeviceInfo#TYPE_BUILTIN_SPEAKER} devices in {@link
+     * AudioManager#GET_DEVICES_OUTPUTS} do not block HDMI passthrough, while preventing passthrough
+     * from being reported when media is routed to Bluetooth headphones or to a panel TV's built-in
+     * speakers with an HDMI ARC soundbar connected.
      */
     @CalledByNative
     private static @JniType("media::AudioParameters::Format") @AudioEncodingFormat int
@@ -657,40 +761,50 @@ class AudioManagerAndroid {
                 (AudioManager)
                         ContextUtils.getApplicationContext()
                                 .getSystemService(Context.AUDIO_SERVICE);
+        if (audioManager == null) {
+            return 0;
+        }
+        return getHdmiOutputEncodingFormats(audioManager);
+    }
 
-        int intersectionMask = 0; // intersection of multiple device encoding arrays
+    @VisibleForTesting
+    static @AudioEncodingFormat int getHdmiOutputEncodingFormats(AudioManager audioManager) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            @Nullable List<AudioDeviceInfo> routedDevices = null;
+            try {
+                routedDevices = audioManager.getAudioDevicesForAttributes(MEDIA_AUDIO_ATTRIBUTES);
+            } catch (RuntimeException e) {
+                Log.w(TAG, "Failed to query routed audio devices for media", e);
+            }
+            if (routedDevices != null && !routedDevices.isEmpty()) {
+                int intersectionMask = 0;
+                boolean first = true;
+                for (AudioDeviceInfo deviceInfo : routedDevices) {
+                    if (!isHdmiOutputDevice(deviceInfo.getType())) {
+                        return 0;
+                    }
+                    int mask = getEncodingFormatMask(deviceInfo.getEncodings());
+                    if (first) {
+                        first = false;
+                        intersectionMask = mask;
+                    } else {
+                        intersectionMask &= mask;
+                    }
+                }
+                return intersectionMask;
+            }
+        }
+
+        int intersectionMask = 0;
         boolean first = true;
         for (AudioDeviceInfo deviceInfo :
                 audioManager.getDevices(AudioManager.GET_DEVICES_OUTPUTS)) {
-            int[] encodings = deviceInfo.getEncodings();
-            if (deviceInfo.getType() == AudioDeviceInfo.TYPE_HDMI) {
-                int mask = 0; // bit mask for a single device
-
-                // Map AudioFormat values to C++ media/base/audio_parameters.h Format enum
-                for (int i : encodings) {
-                    switch (i) {
-                        case AudioFormat.ENCODING_PCM_16BIT:
-                            mask |= AudioEncodingFormat.PCM_LINEAR;
-                            break;
-                        case AudioFormat.ENCODING_AC3:
-                            mask |= AudioEncodingFormat.BITSTREAM_AC3;
-                            break;
-                        case AudioFormat.ENCODING_E_AC3:
-                            mask |= AudioEncodingFormat.BITSTREAM_EAC3;
-                            break;
-                        case AudioFormat.ENCODING_DTS:
-                            mask |= AudioEncodingFormat.BITSTREAM_DTS;
-                            break;
-                        case AudioFormat.ENCODING_DTS_HD:
-                            mask |= AudioEncodingFormat.BITSTREAM_DTS_HD;
-                            break;
-                        case AudioFormat.ENCODING_IEC61937:
-                            mask |= AudioEncodingFormat.BITSTREAM_IEC61937;
-                            break;
-                    }
-                }
-
-                // Require all devices to support a format
+            int type = deviceInfo.getType();
+            if (isNonHdmiExternalOutputDevice(type)) {
+                return 0;
+            }
+            if (isHdmiOutputDevice(type)) {
+                int mask = getEncodingFormatMask(deviceInfo.getEncodings());
                 if (first) {
                     first = false;
                     intersectionMask = mask;
@@ -700,6 +814,19 @@ class AudioManagerAndroid {
             }
         }
         return intersectionMask;
+    }
+
+    @CalledByNativeForTesting
+    private static void flushMainLooperForTesting(
+            @JniType("base::OnceClosure&&") Runnable onFlushed) {
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            // When GTest runs directly on Android's UI thread (without EXTRA_RUN_IN_SUB_THREAD),
+            // MessagePumpAndroidStub only polls the native ALooper inside RunLoop::Run(), so Java
+            // Handler messages on the main Looper cannot execute during the test body.
+            onFlushed.run();
+            return;
+        }
+        new Handler(Looper.getMainLooper()).post(onFlushed);
     }
 
     /**
@@ -807,5 +934,7 @@ class AudioManagerAndroid {
         void onMicrophoneMuteStateChanged(boolean muted);
 
         boolean isAudioPlaybackCaptureAllowedFeatureEnabled();
+
+        void onHdmiAudioPlugChanged();
     }
 }
