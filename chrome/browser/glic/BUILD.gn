@@ -1113,7 +1113,7 @@ mojom("mojo_bindings") {
         },
       ]
       traits_headers = [
-        "//components/page_content_annotations/content/page_context_fetcher.h",
+        "//components/page_content_annotations/content/page_context_fetcher_options.h",
         "host/glic_drive_picker_types.h",
         "host/glic_mojom_traits.h",
       ]

@@ -28,6 +28,7 @@
 #include "chrome/browser/glic/host/glic.mojom.h"
 #include "chrome/browser/glic/public/service/glic_web_document_session.h"
 #include "components/tabs/public/tab_interface.h"
+#include "content/public/browser/weak_document_ptr.h"
 #include "extensions/browser/browser_context_keyed_api_factory.h"
 #include "extensions/browser/event_router.h"
 #include "mojo/public/cpp/bindings/pending_receiver.h"

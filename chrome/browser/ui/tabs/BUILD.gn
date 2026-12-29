@@ -1374,6 +1374,7 @@ if (!is_android) {
       "//ui/base/unowned_user_data",
       "//ui/gfx",
       "//ui/gfx/geometry",
+      "//ui/gfx/range",
       "//ui/menus",
       "//ui/views",
       "//url",
