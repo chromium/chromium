@@ -1877,6 +1877,7 @@ android_library("chrome_test_java_various") {
     "src/org/chromium/chrome/browser/paint_preview/StartupPaintPreviewHelperTest.java",
     "src/org/chromium/chrome/browser/policy/CombinedPolicyProviderTest.java",
     "src/org/chromium/chrome/browser/policy/PolicyAuditorBridgeTest.java",
+    "src/org/chromium/chrome/browser/popups/PopupMultiDisplayTest.java",
     "src/org/chromium/chrome/browser/popups/PopupMultiwindowPTTest.java",
     "src/org/chromium/chrome/browser/popups/testhtmls/PopupLauncherPageStation.java",
     "src/org/chromium/chrome/browser/previewtab/PreviewTabTest.java",
@@ -1969,6 +1970,7 @@ android_library("chrome_test_java_various") {
     "//ui/accessibility:accessibility_features_java",
     "//ui/accessibility:ax_base_java",
     "//ui/accessibility:ui_accessibility_test_support_java",
+    "//ui/android:multidisplay_test_support_java",
     "//ui/android:ui_java",
     "//ui/android:ui_java_test_support",
   ]

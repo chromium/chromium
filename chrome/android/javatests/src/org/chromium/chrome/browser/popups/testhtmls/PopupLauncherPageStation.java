@@ -23,6 +23,7 @@ public class PopupLauncherPageStation extends WebPageStation {
 
     private final HtmlElement mLinkToOpenBasicPopup;
     private final HtmlElement mLinkToOpenPopupWithBounds;
+    private final HtmlElement mLinkToOpenPopupWithSizeOnly;
     private final HtmlElement mLinkToOpenPopupWithSmallBounds;
     private final HtmlElement mLinkToOpenPopupWithMinUserResizableWidth;
     private final HtmlElement mLinkToClosePopup;
@@ -38,6 +39,7 @@ public class PopupLauncherPageStation extends WebPageStation {
 
         mLinkToOpenBasicPopup = getElementById("link_open_popup");
         mLinkToOpenPopupWithBounds = getElementById("link_open_popup_bounds");
+        mLinkToOpenPopupWithSizeOnly = getElementById("link_open_popup_size_only");
         mLinkToOpenPopupWithSmallBounds = getElementById("link_open_popup_small_bounds");
         mLinkToOpenPopupWithMinUserResizableWidth =
                 getElementById("link_open_popup_min_user_resizable_width");
@@ -80,6 +82,15 @@ public class PopupLauncherPageStation extends WebPageStation {
      */
     public TripBuilder clickOpenPopupWithBounds() {
         return mLinkToOpenPopupWithBounds.clickTo();
+    }
+
+    /**
+     * Opens a sample page as a pop-up with a width and height but no left or top specified.
+     *
+     * @return A {@link TripBuilder} representing the click trigger.
+     */
+    public TripBuilder clickOpenPopupWithSizeOnly() {
+        return mLinkToOpenPopupWithSizeOnly.clickTo();
     }
 
     /**

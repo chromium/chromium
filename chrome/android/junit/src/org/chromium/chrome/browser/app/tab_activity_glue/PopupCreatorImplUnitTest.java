@@ -196,6 +196,7 @@ public class PopupCreatorImplUnitTest {
         mActivity = Robolectric.buildActivity(TestCustomTabActivity.class).get();
         mPopupCreator = new PopupCreatorImpl();
         DisplayAndroidManager.setInstanceForTesting(mDisplayAndroidManager);
+        DisplayAndroidManager.setIsDisplayTopologyAvailableForTesting(true);
 
         PopupCreatorImpl.setReparentingTaskForTesting(mReparentingTask);
         PopupCreatorImpl.setPredictPopupWindowBoundsForTesting(false);
@@ -708,6 +709,70 @@ public class PopupCreatorImplUnitTest {
         assertEquals(
                 "The launch bounds specified in ActivityOptions is incorrect",
                 targetBounds,
+                activityOptions.getLaunchBounds());
+    }
+
+    @Test
+    public void testPopupWithoutPosition_usesOpenerDisplay() {
+        setupOpenerOnExternalDisplay();
+
+        mPopupCreator.moveTabToNewPopup(mTab, new WindowFeatures(null, null, 300, 400));
+
+        assertLaunchedOnExternalDisplay(new Rect(0, 0, 600, 800));
+        verify(mDisplayAndroidManager, never()).getDisplayMatching(any());
+    }
+
+    @Test
+    public void testPopupWithoutPosition_largerThanOpenerDisplay() {
+        setupOpenerOnExternalDisplay();
+
+        mPopupCreator.moveTabToNewPopup(mTab, new WindowFeatures(null, null, 3000, 400));
+
+        assertLaunchedOnExternalDisplay(new Rect(0, 0, EXTERNAL_DISPLAY_LOCAL_BOUNDS.width(), 800));
+    }
+
+    @Test
+    public void testPopupWithOnlyLeft_usesOpenerDisplayTop() {
+        setupOpenerOnExternalDisplay();
+        doReturn(EXTERNAL_DISPLAY_BOUNDS).when(mExternalDisplay).getBounds();
+        // The missing top is the top of the opener's display in global coordinates.
+        doReturn(mExternalDisplay)
+                .when(mDisplayAndroidManager)
+                .getDisplayMatching(new Rect(-200, -1250, 100, -850));
+
+        mPopupCreator.moveTabToNewPopup(mTab, new WindowFeatures(-200, null, 300, 400));
+
+        assertLaunchedOnExternalDisplay(new Rect(180, 0, 780, 800));
+    }
+
+    @Test
+    public void testPopupWithPosition_topologyUnavailable_usesOpenerDisplay() {
+        DisplayAndroidManager.setIsDisplayTopologyAvailableForTesting(false);
+        setupOpenerOnExternalDisplay();
+
+        mPopupCreator.moveTabToNewPopup(mTab, new WindowFeatures(100, 100, 300, 400));
+
+        assertLaunchedOnExternalDisplay(new Rect(200, 200, 800, 1000));
+        verify(mDisplayAndroidManager, never()).getDisplayMatching(any());
+    }
+
+    private void setupOpenerOnExternalDisplay() {
+        setupTabForReparenting();
+        doReturn(mExternalDisplay).when(mWindow).getDisplay();
+        doReturn(EXTERNAL_DISPLAY_ID).when(mExternalDisplay).getDisplayId();
+        doReturn(EXTERNAL_DISPLAY_DENSITY).when(mExternalDisplay).getDipScale();
+        doReturn(EXTERNAL_DISPLAY_LOCAL_BOUNDS).when(mExternalDisplay).getLocalBounds();
+    }
+
+    private void assertLaunchedOnExternalDisplay(Rect expectedLaunchBounds) {
+        final ActivityOptions activityOptions = getActivityOptionsPassedToReparentingTask();
+        assertEquals(
+                "The launch display ID specified in ActivityOptions is incorrect",
+                EXTERNAL_DISPLAY_ID,
+                activityOptions.getLaunchDisplayId());
+        assertEquals(
+                "The launch bounds specified in ActivityOptions are incorrect",
+                expectedLaunchBounds,
                 activityOptions.getLaunchBounds());
     }
 

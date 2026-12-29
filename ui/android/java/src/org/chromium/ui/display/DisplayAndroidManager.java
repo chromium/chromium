@@ -544,6 +544,12 @@ public class DisplayAndroidManager {
         sDisplayAndroidManager = null;
     }
 
+    /** Overrides {@link #isDisplayTopologyAvailable()} for testing. */
+    public static void setIsDisplayTopologyAvailableForTesting(boolean isAvailable) {
+        sIsDisplayTopologyAvailable = isAvailable;
+        ResettersForTesting.register(() -> sIsDisplayTopologyAvailable = null);
+    }
+
     public static void resetIsDisplayTopologyAvailableForTesting() {
         sIsDisplayTopologyAvailable = null;
     }

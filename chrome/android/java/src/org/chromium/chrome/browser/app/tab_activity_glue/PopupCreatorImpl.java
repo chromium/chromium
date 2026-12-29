@@ -53,6 +53,7 @@ import org.chromium.content_public.browser.RenderFrameHost;
 import org.chromium.content_public.browser.WebContents;
 import org.chromium.ui.base.WindowAndroid;
 import org.chromium.ui.display.DisplayAndroid;
+import org.chromium.ui.display.DisplayAndroidManager;
 import org.chromium.ui.display.DisplayUtil;
 import org.chromium.ui.insets.InsetObserver;
 import org.chromium.url.Origin;
@@ -169,7 +170,7 @@ public class PopupCreatorImpl implements PopupCreator {
         return launchPopup(
                 PopupLaunchSource.NEW_POPUP,
                 getPopupLaunchMode(),
-                resolveTargetDisplayAndBounds(windowFeatures),
+                resolveTargetDisplayAndBounds(windowFeatures, /* openerDisplay= */ null),
                 /* sourceWindow= */ null,
                 options -> tryStartActivity(context, intent, options));
     }
@@ -201,7 +202,7 @@ public class PopupCreatorImpl implements PopupCreator {
                 launchPopup(
                         PopupLaunchSource.FROM_WEB_CONTENTS,
                         getPopupLaunchMode(),
-                        resolveTargetDisplayAndBounds(windowFeatures),
+                        resolveTargetDisplayAndBounds(windowFeatures, /* openerDisplay= */ null),
                         tab.getWindowAndroid(),
                         options ->
                                 getReparentingTask(tab)
@@ -225,8 +226,10 @@ public class PopupCreatorImpl implements PopupCreator {
             return false;
         }
 
+        final WindowAndroid openerWindow = tab.getWindowAndroid();
         Pair<DisplayAndroid, Rect> targetDisplayAndBounds =
-                resolveTargetDisplayAndBounds(windowFeatures);
+                resolveTargetDisplayAndBounds(
+                        windowFeatures, openerWindow != null ? openerWindow.getDisplay() : null);
         @PopupLaunchMode
         int launchMode =
                 getPopupLaunchMode(
@@ -245,7 +248,7 @@ public class PopupCreatorImpl implements PopupCreator {
                 PopupLaunchSource.FROM_TAB,
                 launchMode,
                 targetDisplayAndBounds,
-                tab.getWindowAndroid(),
+                openerWindow,
                 options -> getReparentingTask(tab).begin(tab.getContext(), intent, options, null));
     }
 
@@ -576,11 +579,56 @@ public class PopupCreatorImpl implements PopupCreator {
         }
     }
 
+    /**
+     * Returns the display to open a popup on and its bounds in pixels of that display, or null if
+     * the requested {@link WindowFeatures} have no usable size.
+     *
+     * @param windowFeatures The requested popup size and optional position in dp (in global
+     *     coordinates when display topology is available), or null.
+     * @param openerDisplay The display of the window that requested to open a popup, or null if
+     *     there is none. Any omitted {@code left} or {@code top} in {@code windowFeatures}
+     *     defaults to this display's left or top edge. This display is also used as the target
+     *     display when neither coordinate is specified, or when display topology is unavailable
+     *     (treating any specified coordinates as relative to this display).
+     */
     private static @Nullable Pair<DisplayAndroid, Rect> resolveTargetDisplayAndBounds(
-            @Nullable WindowFeatures windowFeatures) {
-        final Rect bounds = getWindowBoundsFromWindowFeatures(windowFeatures);
-        if (bounds == null || bounds.isEmpty()) return null;
-        return DisplayUtil.convertGlobalDipToLocalPxCoordinates(bounds);
+            @Nullable WindowFeatures windowFeatures, @Nullable DisplayAndroid openerDisplay) {
+        if (windowFeatures == null
+                || windowFeatures.width == null
+                || windowFeatures.height == null) {
+            return null;
+        }
+
+        final int widthDp = windowFeatures.width;
+        final int heightDp = windowFeatures.height;
+        if (widthDp <= 0 || heightDp <= 0) {
+            return null;
+        }
+
+        final Integer leftDp = windowFeatures.left;
+        final Integer topDp = windowFeatures.top;
+        final boolean hasPosition = leftDp != null || topDp != null;
+        final Rect boundsDp = new Rect(0, 0, widthDp, heightDp);
+
+        if (openerDisplay != null
+                && (!hasPosition || !DisplayAndroidManager.isDisplayTopologyAvailable())) {
+            // Looking up the display by position needs both a position and the topology. Without
+            // the topology every display starts at (0, 0) and the lookup returns the primary
+            // display. Either way, the bounds are relative to the opener's display.
+            boundsDp.offset(leftDp == null ? 0 : leftDp, topDp == null ? 0 : topDp);
+            if (boundsDp.isEmpty()) return null; // The position overflowed.
+            return Pair.create(
+                    openerDisplay,
+                    DisplayUtil.scaleToEnclosingRect(boundsDp, openerDisplay.getDipScale()));
+        }
+
+        // Global coordinates: (0, 0) is usually on the built-in display, not the opener's.
+        final Rect openerBoundsDp = openerDisplay != null ? openerDisplay.getBounds() : new Rect();
+        boundsDp.offset(
+                leftDp == null ? openerBoundsDp.left : leftDp,
+                topDp == null ? openerBoundsDp.top : topDp);
+        if (boundsDp.isEmpty()) return null; // The position overflowed.
+        return DisplayUtil.convertGlobalDipToLocalPxCoordinates(boundsDp);
     }
 
     /**
@@ -713,28 +761,6 @@ public class PopupCreatorImpl implements PopupCreator {
                 "Android.MultiWindowMode.PopupLaunch.Outcome." + variant,
                 outcome,
                 PopupLaunchOutcome.COUNT);
-    }
-
-    private static @Nullable Rect getWindowBoundsFromWindowFeatures(
-            @Nullable WindowFeatures windowFeatures) {
-        if (windowFeatures == null
-                || windowFeatures.width == null
-                || windowFeatures.height == null) {
-            return null;
-        }
-
-        final int widthDp = windowFeatures.width;
-        final int heightDp = windowFeatures.height;
-        if (widthDp <= 0 || heightDp <= 0) {
-            return null;
-        }
-        final int leftDp = windowFeatures.left == null ? 0 : windowFeatures.left;
-        final int topDp = windowFeatures.top == null ? 0 : windowFeatures.top;
-
-        final int rightDp = leftDp + widthDp;
-        final int bottomDp = topDp + heightDp;
-
-        return new Rect(leftDp, topDp, rightDp, bottomDp);
     }
 
     private static ReparentingTask getReparentingTask(Tab tab) {
