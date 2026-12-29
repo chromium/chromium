@@ -12,6 +12,7 @@ source_set("page_content_sharing") {
   deps = [
     "//components/keyed_service/content",
     "//components/page_content_sharing",
+    "//components/page_content_sharing:features",
     "//content/public/browser",
   ]
 }
@@ -24,7 +25,7 @@ source_set("unit_tests") {
     "//base/test:test_support",
     "//chrome/browser/profiles:profile",
     "//chrome/test/base:testing_profile",
-    "//components/page_content_sharing",
+    "//components/page_content_sharing:features",
     "//content/test:test_support",
     "//testing/gtest",
   ]

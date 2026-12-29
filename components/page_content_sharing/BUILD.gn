@@ -2,15 +2,16 @@
 # Use of this source code is governed by a BSD-style license that can be
 # found in the LICENSE file.
 
+component("features") {
+  public = [ "page_content_sharing_features.h" ]
+  sources = [ "page_content_sharing_features.cc" ]
+  public_deps = [ "//base" ]
+  defines = [ "IS_PAGE_CONTENT_SHARING_FEATURES_IMPL" ]
+}
+
 static_library("page_content_sharing") {
-  public = [
-    "page_content_sharing_features.h",
-    "page_content_sharing_service.h",
-  ]
-  sources = [
-    "page_content_sharing_features.cc",
-    "page_content_sharing_service.cc",
-  ]
+  public = [ "page_content_sharing_service.h" ]
+  sources = [ "page_content_sharing_service.cc" ]
   public_deps = [
     "//base",
     "//components/keyed_service/core",

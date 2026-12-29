@@ -1368,7 +1368,7 @@ source_set("core") {
     "//components/on_device_translation/buildflags",
     "//components/open_from_clipboard:feature_flags",
     "//components/page_content_annotations/core:features",
-    "//components/page_content_sharing",
+    "//components/page_content_sharing:features",
     "//components/page_load_metrics/browser",
     "//components/paint_preview/features",
     "//components/password_manager/content/browser",
