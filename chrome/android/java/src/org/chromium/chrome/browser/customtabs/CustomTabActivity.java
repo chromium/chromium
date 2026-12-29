@@ -620,12 +620,20 @@ public class CustomTabActivity extends BaseCustomTabActivity {
         }
     }
 
-    @Override
-    public boolean dispatchTouchEvent(MotionEvent ev) {
+    /**
+     * Returns whether touch events can be delivered to this activity rather than being blocked
+     * while the enter animation is running.
+     */
+    public boolean canDeliverTouchInput() {
         // We should block touches while the enter animation is still running. An enter animation
         // that makes the Activity "appear" transparent for a long time may lead users to touch
         // elements on the webpage that's loaded within a currently invisible CCT.
-        if (sBlockTouchesDuringEnterAnimation && !mIsEnterAnimationCompleted) {
+        return !sBlockTouchesDuringEnterAnimation || mIsEnterAnimationCompleted;
+    }
+
+    @Override
+    public boolean dispatchTouchEvent(MotionEvent ev) {
+        if (!canDeliverTouchInput()) {
             return true;
         }
         // The overlay/tapjacking guard lives in BaseCustomTabActivity so the whole family

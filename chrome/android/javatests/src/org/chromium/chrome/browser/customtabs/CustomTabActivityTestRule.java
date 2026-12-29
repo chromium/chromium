@@ -8,8 +8,11 @@ import android.content.Intent;
 
 import androidx.annotation.NonNull;
 
+import org.hamcrest.Matchers;
 import org.junit.Assert;
 
+import org.chromium.base.test.util.Criteria;
+import org.chromium.base.test.util.CriteriaHelper;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tab.TabTestUtils;
 import org.chromium.chrome.test.ChromeActivityTestRule;
@@ -47,6 +50,22 @@ public class CustomTabActivityTestRule extends ChromeActivityTestRule<CustomTabA
     public void startCustomTabActivityWithIntent(Intent intent) {
         startCustomTabActivityWithIntentNotWaitingForFirstFrame(intent);
         waitForFirstFrame();
+        waitForTouchInputReady();
+    }
+
+    /** Waits until {@link CustomTabActivity} is ready to deliver touch input. */
+    public void waitForTouchInputReady() {
+        CriteriaHelper.pollUiThread(
+                () -> {
+                    CustomTabActivity activity = getActivity();
+                    Criteria.checkThat(activity, Matchers.notNullValue());
+                    Criteria.checkThat(
+                            "CustomTabActivity is still blocking touch input.",
+                            activity.canDeliverTouchInput(),
+                            Matchers.is(true));
+                },
+                LONG_TIMEOUT_MS,
+                CriteriaHelper.DEFAULT_POLLING_INTERVAL);
     }
 
     /**
