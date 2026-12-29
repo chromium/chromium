@@ -49,6 +49,7 @@
 #include "components/contextual_search/contextual_search_metrics_recorder.h"
 #include "components/contextual_tasks/public/features.h"
 #include "components/favicon_base/favicon_url_parser.h"
+#include "components/google/core/common/google_util.h"
 #include "components/lens/lens_features.h"
 #include "components/lens/lens_overlay_invocation_source.h"
 #include "components/lens/lens_url_utils.h"
@@ -99,7 +100,7 @@ constexpr char kAIMThreadsVisibilityMode[] = "3";
 // value "3" enables CGI parameter color-scheme triggering (cs=0|1).
 constexpr char kAIMConversationalSearchUI[] = "3";
 // Google Search page shown in the NTP's left-hand side (LHS) panel, relative
-// to the Google base URL.
+// to the Google search base URL.
 constexpr char kLhsRelativeUrl[] = "/search?nem=341";
 
 // Returns whether the 2026 version of the Google logo is used.
@@ -211,12 +212,18 @@ base::DictValue BuildLoadTimeData(Profile* profile,
   dict.Set("ntpPromoMenuA11yLabel",
            l10n_util::GetStringUTF16(IDS_NTP_PROMO_MENU_A11Y_LABEL));
 
+  // Homepage links (such as the brandmark) use `googleBaseUrl`, whereas Search
+  // pages use `googleSearchBaseUrl` so they follow the Google search host
+  // override.
   GURL google_base_url = GURL(TemplateURLServiceFactory::GetForProfile(profile)
                                   ->search_terms_data()
                                   .GoogleBaseURLValue());
   dict.Set("googleBaseUrl", google_base_url.spec());
+  const GURL google_search_base_url =
+      google_util::ApplyGoogleSearchHostOverride(google_base_url);
+  dict.Set("googleSearchBaseUrl", google_search_base_url.spec());
 
-  GURL threads_url = google_base_url.Resolve("/search");
+  GURL threads_url = google_search_base_url.Resolve("/search");
   threads_url = net::AppendQueryParameter(threads_url, "udm", kAIMDisplayMode);
   threads_url = net::AppendQueryParameter(
       threads_url, "aep",
@@ -228,7 +235,7 @@ base::DictValue BuildLoadTimeData(Profile* profile,
       /*is_contextual_tasks=*/true);
   dict.Set("threadsUrl", threads_url.spec());
 
-  GURL expanded_lhs_url = google_base_url.Resolve(kLhsRelativeUrl);
+  GURL expanded_lhs_url = google_search_base_url.Resolve(kLhsRelativeUrl);
   expanded_lhs_url = net::AppendQueryParameter(expanded_lhs_url, "atvm",
                                                kAIMThreadsVisibilityMode);
   expanded_lhs_url = net::AppendQueryParameter(expanded_lhs_url, "csui",
@@ -928,6 +935,9 @@ base::DictValue BuildLoadTimeData(Profile* profile,
         GURL target_url = google_base_url.Resolve(relative_url);
         if (target_url.is_valid() && target_url.SchemeIsHTTPOrHTTPS() &&
             google_base_origin.IsSameOriginWith(target_url)) {
+          if (target_url.path() == "/search") {
+            target_url = google_util::ApplyGoogleSearchHostOverride(target_url);
+          }
           item_dict.Set("targetUrl", target_url.spec());
         }
       }

@@ -14,10 +14,12 @@
 #include "base/check.h"
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
+#include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ref.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/values.h"
 #include "build/build_config.h"
+#include "chrome/browser/autocomplete/aim_eligibility_service_factory.h"
 #include "chrome/browser/new_tab_page/modules/modules_constants.h"
 #include "chrome/browser/new_tab_page/modules/new_tab_page_modules.h"
 #include "chrome/browser/new_tab_page/prefs/ntp_pref_names.h"
@@ -28,6 +30,9 @@
 #include "chrome/test/base/chrome_render_view_host_test_harness.h"
 #include "chrome/test/base/scoped_browser_locale.h"
 #include "chrome/test/base/testing_profile.h"
+#include "components/contextual_tasks/public/features.h"
+#include "components/google/core/common/search_host_override.h"
+#include "components/omnibox/browser/mock_aim_eligibility_service.h"
 #include "components/prefs/pref_service.h"
 #include "components/search/ntp_features.h"
 #include "components/signin/public/base/consent_level.h"
@@ -37,20 +42,45 @@
 #include "components/variations/scoped_variations_ids_provider.h"
 #include "content/public/browser/web_contents.h"
 #include "google_apis/gaia/google_service_auth_error.h"
+#include "services/network/public/cpp/shared_url_loader_factory.h"
 #include "skia/ext/skia_utils_base.h"
+#include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/omnibox_proto/lhs_rail_config.pb.h"
 #include "third_party/skia/include/core/SkColor.h"
 #include "ui/color/color_provider.h"
 #include "ui/color/color_provider_key.h"
 #include "ui/color/color_provider_manager.h"
 #include "ui/color/color_provider_source.h"
 #include "ui/color/color_provider_utils.h"
+#include "url/gurl.h"
 
 #if !BUILDFLAG(IS_ANDROID)
 #include "chrome/browser/launchpad/features.h"  // nogncheck
 #endif                                          // !BUILDFLAG(IS_ANDROID)
 
 namespace {
+
+std::unique_ptr<KeyedService> BuildMockAimEligibilityService(
+    content::BrowserContext* context) {
+  auto* profile = Profile::FromBrowserContext(context);
+  return std::make_unique<testing::NiceMock<MockAimEligibilityService>>(
+      *profile->GetPrefs(), TemplateURLServiceFactory::GetForProfile(profile),
+      /*url_loader_factory=*/nullptr,
+      /*identity_manager=*/nullptr);
+}
+
+void ExpectSearchPageUrl(const base::DictValue& dict,
+                         std::string_view key,
+                         std::string_view expected_host) {
+  const std::optional<std::string_view> url_str = dict.FindStr(key);
+  ASSERT_TRUE(url_str.has_value()) << key;
+  const GURL url(*url_str);
+  EXPECT_TRUE(url.is_valid()) << key << ": " << *url_str;
+  EXPECT_EQ(url.scheme(), "https") << key << ": " << *url_str;
+  EXPECT_EQ(url.host(), expected_host) << key << ": " << *url_str;
+  EXPECT_EQ(url.path(), "/search") << key << ": " << *url_str;
+}
 
 class TestColorProviderSource : public ui::ColorProviderSource {
  public:
@@ -143,6 +173,132 @@ TEST_F(NtpLoadTimeDataTest, BuildLoadTimeDataExcludesDynamicEntries) {
   EXPECT_EQ(dict.FindBool("browseWidgetsDismissed"), std::nullopt);
   EXPECT_EQ(dict.FindString("backgroundColor"), nullptr);
   EXPECT_EQ(dict.FindString("backgroundImageUrl"), nullptr);
+}
+
+// Initializes ScopedFeatureList before ChromeRenderViewHostTestHarness starts
+// BrowserTaskEnvironment threads to avoid TSAN races.
+class GoogleSearchHostOverrideFeatureMixin {
+ protected:
+  explicit GoogleSearchHostOverrideFeatureMixin(
+      std::optional<std::string_view> override_hostname,
+      bool enable_threads_rail = false) {
+    std::vector<base::test::FeatureRefAndParams> enabled_features;
+    std::vector<base::test::FeatureRef> disabled_features;
+    if (override_hostname.has_value()) {
+      enabled_features.push_back(
+          {google_util::kGoogleSearchHostOverride,
+           {{google_util::kGoogleSearchHostOverrideHostname.name,
+             std::string(*override_hostname)}}});
+    } else {
+      disabled_features.push_back(google_util::kGoogleSearchHostOverride);
+    }
+    if (enable_threads_rail) {
+      enabled_features.push_back({ntp_features::kNtpThreadsRail, {}});
+    }
+    feature_list_.InitWithFeaturesAndParameters(enabled_features,
+                                                disabled_features);
+  }
+
+ private:
+  base::test::ScopedFeatureList feature_list_;
+};
+
+class NtpLoadTimeDataGoogleSearchHostOverrideDisabledTest
+    : private GoogleSearchHostOverrideFeatureMixin,
+      public NtpLoadTimeDataTest {
+ public:
+  NtpLoadTimeDataGoogleSearchHostOverrideDisabledTest()
+      : GoogleSearchHostOverrideFeatureMixin(std::nullopt) {}
+};
+
+class NtpLoadTimeDataGoogleSearchHostOverrideEnabledTest
+    : private GoogleSearchHostOverrideFeatureMixin,
+      public NtpLoadTimeDataTest {
+ public:
+  NtpLoadTimeDataGoogleSearchHostOverrideEnabledTest()
+      : GoogleSearchHostOverrideFeatureMixin("alt.google.com",
+                                             /*enable_threads_rail=*/true) {}
+};
+
+TEST_F(NtpLoadTimeDataGoogleSearchHostOverrideDisabledTest,
+       SearchPagesUseGoogleBaseUrlWhenOverrideDisabled) {
+  base::DictValue dict =
+      ntp::BuildLoadTimeData(profile(), /*session_allows_drag_and_drop=*/false);
+  EXPECT_EQ(dict.FindStr("googleBaseUrl"), "https://www.google.com/");
+  EXPECT_EQ(dict.FindStr("googleSearchBaseUrl"), "https://www.google.com/");
+  ExpectSearchPageUrl(dict, "expandedLhsUrl", "www.google.com");
+  ExpectSearchPageUrl(dict, "threadsUrl", "www.google.com");
+}
+
+// Checks that Search pages follow the Google search host override while the
+// Google homepage link stays on `googleBaseUrl`.
+TEST_F(NtpLoadTimeDataGoogleSearchHostOverrideEnabledTest,
+       SearchPagesFollowGoogleSearchHostOverride) {
+  base::DictValue dict =
+      ntp::BuildLoadTimeData(profile(), /*session_allows_drag_and_drop=*/false);
+  EXPECT_EQ(dict.FindStr("googleBaseUrl"), "https://www.google.com/");
+  EXPECT_EQ(dict.FindStr("googleSearchBaseUrl"), "https://alt.google.com/");
+  ExpectSearchPageUrl(dict, "expandedLhsUrl", "alt.google.com");
+  ExpectSearchPageUrl(dict, "threadsUrl", "alt.google.com");
+}
+
+TEST_F(NtpLoadTimeDataGoogleSearchHostOverrideEnabledTest,
+       ForcedEmbeddedPageHostTakesPrecedenceOnExpandedLhsUrl) {
+  contextual_tasks::SetForcedEmbeddedPageHostOverride(
+      contextual_tasks::HostOverride{"staging.google.com", std::nullopt});
+  base::ScopedClosureRunner reset_forced_host(base::BindOnce([]() {
+    contextual_tasks::SetForcedEmbeddedPageHostOverride(std::nullopt);
+  }));
+
+  base::DictValue dict =
+      ntp::BuildLoadTimeData(profile(), /*session_allows_drag_and_drop=*/false);
+  EXPECT_EQ(dict.FindStr("googleBaseUrl"), "https://www.google.com/");
+  EXPECT_EQ(dict.FindStr("googleSearchBaseUrl"), "https://alt.google.com/");
+  ExpectSearchPageUrl(dict, "expandedLhsUrl", "staging.google.com");
+}
+
+TEST_F(NtpLoadTimeDataGoogleSearchHostOverrideEnabledTest,
+       LhsRailConfigAppliesOverrideOnlyToSearchLinks) {
+  auto* mock_aim_service =
+      static_cast<testing::NiceMock<MockAimEligibilityService>*>(
+          AimEligibilityServiceFactory::GetInstance()->SetTestingFactoryAndUse(
+              profile(), base::BindRepeating(&BuildMockAimEligibilityService)));
+  ON_CALL(*mock_aim_service, IsAimEligible())
+      .WillByDefault(testing::Return(true));
+
+  omnibox::LhsRailConfig lhs_config;
+  auto* search_item = lhs_config.add_lhs_items();
+  search_item->set_name("Tasks");
+  search_item->mutable_click_action()->set_client_action(
+      omnibox::LhsRailConfig::ClickAction::CLIENT_ACTION_NAVIGATE);
+  search_item->mutable_click_action()->mutable_link()->set_relative_url(
+      "/search?udm=50&atvm=3");
+
+  auto* non_search_item = lhs_config.add_lhs_items();
+  non_search_item->set_name("Images");
+  non_search_item->mutable_click_action()->set_client_action(
+      omnibox::LhsRailConfig::ClickAction::CLIENT_ACTION_NAVIGATE);
+  non_search_item->mutable_click_action()->mutable_link()->set_relative_url(
+      "/imghp?hl=en");
+
+  ON_CALL(*mock_aim_service, GetLhsRailConfig())
+      .WillByDefault(testing::Return(&lhs_config));
+
+  base::DictValue dict =
+      ntp::BuildLoadTimeData(profile(), /*session_allows_drag_and_drop=*/false);
+  const base::DictValue* lhs_rail_dict = dict.FindDict("lhsRailConfig");
+  if (!dict.FindBool("enableThreadsRail").value_or(false)) {
+    EXPECT_EQ(lhs_rail_dict, nullptr);
+    return;
+  }
+  ASSERT_NE(lhs_rail_dict, nullptr);
+  const base::ListValue* items = lhs_rail_dict->FindList("items");
+  ASSERT_NE(items, nullptr);
+  ASSERT_EQ(items->size(), 2u);
+  EXPECT_EQ((*items)[0].GetDict().FindStr("targetUrl"),
+            "https://alt.google.com/search?udm=50&atvm=3");
+  EXPECT_EQ((*items)[1].GetDict().FindStr("targetUrl"),
+            "https://www.google.com/imghp?hl=en");
 }
 
 TEST_F(NtpLoadTimeDataTest, BrowserPromosEnabledByDefault) {

@@ -155,6 +155,7 @@ source_set("core") {
     "//components/favicon_base",
     "//components/feature_engagement/public",
     "//components/feature_engagement/public:feature_constants",
+    "//components/google/core/common",
     "//components/lens",
     "//components/omnibox/browser",
     "//components/omnibox/common",
@@ -349,8 +350,10 @@ source_set("unit_tests") {
     "//chrome/test/base:chrome_render_view_host_test_harness",
     "//chrome/test/base:chrome_test_scoped_utils",
     "//chrome/test/base:testing_profile",
+    "//components/contextual_tasks/public",
     "//components/feature_engagement/public",
     "//components/feature_engagement/test:test_support",
+    "//components/google/core/common:search_host_override",
     "//components/omnibox/browser:test_support",
     "//components/search",
     "//components/search_engines",
@@ -372,6 +375,7 @@ source_set("unit_tests") {
     "//third_party/omnibox_proto",
     "//ui/native_theme",
     "//ui/native_theme:test_support",
+    "//url",
   ]
   if (!is_android) {
     sources += [ "ntp_renderer_keep_alive_unittest.cc" ]

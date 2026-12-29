@@ -75,6 +75,10 @@ suite('NewTabPageVoiceSearchOverlayTest', () => {
 
   setup(async () => {
     document.body.innerHTML = window.trustedTypes!.emptyHTML;
+    loadTimeData.overrideValues({
+      googleBaseUrl: 'https://www.google.com/',
+      googleSearchBaseUrl: 'https://www.google.com/',
+    });
 
     window.webkitSpeechRecognition =
         MockSpeechRecognition as unknown as typeof SpeechRecognition;
@@ -167,8 +171,11 @@ suite('NewTabPageVoiceSearchOverlayTest', () => {
 
   test('on final result received queries google', async () => {
     // Arrange.
-    const googleBaseUrl = 'https://google.com';
-    loadTimeData.overrideValues({googleBaseUrl: googleBaseUrl});
+    const googleSearchBaseUrl = 'https://alt.google.com';
+    loadTimeData.overrideValues({
+      googleBaseUrl: 'https://www.google.com',
+      googleSearchBaseUrl: googleSearchBaseUrl,
+    });
     windowProxy.setResultFor('random', 0);
     const result = createResults(1);
     Object.assign(result.results[0]!, {isFinal: true});
@@ -180,7 +187,8 @@ suite('NewTabPageVoiceSearchOverlayTest', () => {
     // Assert.
     const href = await windowProxy.whenCalled('navigate');
     assertEquals(
-        href, `${googleBaseUrl}/search?q=hello+world&gs_ivs=1&sourceid=chrome`);
+        href,
+        `${googleSearchBaseUrl}/search?q=hello+world&gs_ivs=1&sourceid=chrome`);
     assertFalse(
         voiceSearchOverlay.$.micContainer.classList.contains('listening'));
     assertFalse(

@@ -1424,7 +1424,7 @@ export class AppElement extends AppElementBase {
     searchParams.append('gs_ivs', '1');
     searchParams.append('sourceid', 'chrome');
     const queryUrl =
-        new URL('/search', loadTimeData.getString('googleBaseUrl'));
+        new URL('/search', loadTimeData.getString('googleSearchBaseUrl'));
     queryUrl.search = searchParams.toString();
     WindowProxy.getInstance().navigate(queryUrl.href);
   }

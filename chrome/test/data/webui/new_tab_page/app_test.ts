@@ -5433,6 +5433,8 @@ suite('NewTabPageAppTest', () => {
 
     setup(() => {
       loadTimeData.overrideValues({
+        googleBaseUrl: 'https://www.google.com/',
+        googleSearchBaseUrl: 'https://www.google.com/',
         voiceSearchCoherenceAnySearchboxExperimentEnabled: false,
         voiceSearchCoherenceSearchboxWithLiveTranscriptionEnabled: false,
         voiceSearchCoherenceRealboxAutoEndpointEnabled: false,
@@ -5649,6 +5651,7 @@ suite('NewTabPageAppTest', () => {
           async () => {
             loadTimeData.overrideValues({
               googleBaseUrl: 'chrome://new-tab-page/',
+              googleSearchBaseUrl: 'chrome://new-tab-page/',
               voiceSearchCoherenceAnySearchboxExperimentEnabled: true,
               voiceSearchCoherenceSearchboxWithLiveTranscriptionEnabled: true,
             });
@@ -5772,6 +5775,7 @@ suite('NewTabPageAppTest', () => {
           async () => {
             loadTimeData.overrideValues({
               googleBaseUrl: 'https://www.google.com/',
+              googleSearchBaseUrl: 'https://alt.google.com/',
               voiceSearchCoherenceAnySearchboxExperimentEnabled: true,
             });
             await recreateApp();
@@ -5795,7 +5799,7 @@ suite('NewTabPageAppTest', () => {
             assertEquals(1, windowProxy.getCallCount('navigate'));
             const navigatedUrl = windowProxy.getArgs('navigate')[0];
             assertEquals(
-                'https://www.google.com/search?q=hello+world&gs_ivs=1&sourceid=chrome',
+                'https://alt.google.com/search?q=hello+world&gs_ivs=1&sourceid=chrome',
                 navigatedUrl);
           });
 
@@ -6462,7 +6466,11 @@ suite('NewTabPageAppTest', () => {
       }
 
       // Use desktop speech recognition unless a test opts into Android's.
-      loadTimeData.overrideValues({androidSpeechRecognition: false});
+      loadTimeData.overrideValues({
+        androidSpeechRecognition: false,
+        googleBaseUrl: 'https://www.google.com/',
+        googleSearchBaseUrl: 'https://www.google.com/',
+      });
     });
 
     teardown(() => {
@@ -6503,6 +6511,7 @@ suite('NewTabPageAppTest', () => {
         async () => {
           loadTimeData.overrideValues({
             googleBaseUrl: 'chrome://new-tab-page/',
+            googleSearchBaseUrl: 'chrome://new-tab-page/',
             voiceSearchCoherenceAnySearchboxExperimentEnabled: true,
             voiceSearchCoherenceRealboxAutoEndpointEnabled: true,
           });
@@ -6589,6 +6598,7 @@ suite('NewTabPageAppTest', () => {
         async () => {
           loadTimeData.overrideValues({
             googleBaseUrl: 'chrome://new-tab-page/',
+            googleSearchBaseUrl: 'chrome://new-tab-page/',
             voiceSearchCoherenceAnySearchboxExperimentEnabled: true,
             voiceSearchCoherenceRealboxAutoEndpointEnabled: false,
             androidSpeechRecognition: true,
@@ -6646,6 +6656,7 @@ suite('NewTabPageAppTest', () => {
         async () => {
           loadTimeData.overrideValues({
             googleBaseUrl: 'chrome://new-tab-page/',
+            googleSearchBaseUrl: 'chrome://new-tab-page/',
             voiceSearchCoherenceAnySearchboxExperimentEnabled: true,
             voiceSearchCoherenceRealboxAutoEndpointEnabled: true,
           });

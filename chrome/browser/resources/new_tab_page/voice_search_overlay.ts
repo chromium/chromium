@@ -380,7 +380,7 @@ export class VoiceSearchOverlayElement extends VoiceSearchOverlayElementBase {
     searchParams.append('sourceid', 'chrome');
     // Build the query URL.
     const queryUrl =
-        new URL('/search', loadTimeData.getString('googleBaseUrl'));
+        new URL('/search', loadTimeData.getString('googleSearchBaseUrl'));
     queryUrl.search = searchParams.toString();
     recordVoiceAction(Action.QUERY_SUBMITTED);
     recordEnumeration(
