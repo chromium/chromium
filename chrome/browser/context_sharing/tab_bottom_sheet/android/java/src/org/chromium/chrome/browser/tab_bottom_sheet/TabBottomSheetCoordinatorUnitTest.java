@@ -100,6 +100,7 @@ import java.util.List;
 // The detached decor view reports the display size from getWindowVisibleDisplayFrame(), so make
 // the display taller than MAX_OFFSET to let the decor view's height determine the viewport height.
 @Config(qualifiers = "h2000dp")
+@DisableFeatures(ChromeFeatureList.TAB_BOTTOM_SHEET_RESIZE_WEBVIEW)
 public class TabBottomSheetCoordinatorUnitTest {
     private static final float FULL_HEIGHT_RATIO = 0.7f;
     private static final float SMALL_SCREEN_HEIGHT_RATIO = 0.9f;

@@ -91,6 +91,7 @@ import java.util.concurrent.TimeUnit;
 /** Unit tests for {@link WebViewResizingHelper}. */
 @RunWith(BaseRobolectricTestRunner.class)
 @Config(qualifiers = "w1080dp-h2000dp")
+@DisableFeatures(ChromeFeatureList.TAB_BOTTOM_SHEET_RESIZE_WEBVIEW)
 public class WebViewResizingHelperUnitTest {
     @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
 

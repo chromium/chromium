@@ -178,7 +178,7 @@ public abstract class TabBottomSheetContent implements BottomSheetContent {
     public float getHalfHeightRatio() {
         // TODO(crbug.com/502611927): Update this for AIM.
         return (ChromeFeatures.TabBottomSheet.isEnabled()
-                        && ChromeFeatureList.sTabBottomSheetResizeWebview.isEnabled())
+                        && ChromeFeatures.TabBottomSheetResizeWebview.isEnabled())
                 ? mDefaultHeightRatio
                 : HeightMode.DISABLED;
     }
@@ -187,7 +187,7 @@ public abstract class TabBottomSheetContent implements BottomSheetContent {
     public float getFullHeightRatio() {
         // TODO(crbug.com/502611927): Update this for AIM.
         return (ChromeFeatures.TabBottomSheet.isEnabled()
-                        && ChromeFeatureList.sTabBottomSheetResizeWebview.isEnabled())
+                        && ChromeFeatures.TabBottomSheetResizeWebview.isEnabled())
                 ? HeightMode.RESIZE_CONTENT
                 : HeightMode.WRAP_CONTENT;
     }

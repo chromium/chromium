@@ -36,7 +36,6 @@ import org.chromium.chrome.browser.browser_controls.BrowserControlsStateProvider
 import org.chromium.chrome.browser.browser_controls.BrowserControlsStateProvider.ControlsPosition;
 import org.chromium.chrome.browser.browser_controls.BrowserControlsStateProviderSupplier;
 import org.chromium.chrome.browser.feature_engagement.TrackerFactory;
-import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.flags.ChromeFeatures;
 import org.chromium.chrome.browser.notifications.channels.ChromeChannelDefinitions;
 import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
@@ -383,7 +382,7 @@ public class TipsUtils {
                         return;
                     }
 
-                    if (ChromeFeatureList.sTipsSelfServiceResetFeatureTipShown.getValue()) {
+                    if (ChromeFeatures.TipsSelfServiceResetFeatureTipShown.getValue()) {
                         clearFeatureTipShownPrefs(profile);
                     }
                     maybeScheduleTipsNotification(profile, windowAndroid);
@@ -665,7 +664,7 @@ public class TipsUtils {
      * @return Whether the opt-in promo should be always shown for testing tips.
      */
     public static boolean shouldAlwaysShowOptInPromo() {
-        return ChromeFeatureList.sTipsSelfServiceAlwaysShowOptInPromo.getValue();
+        return ChromeFeatures.TipsSelfServiceAlwaysShowOptInPromo.getValue();
     }
 
     /**

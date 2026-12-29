@@ -421,6 +421,8 @@ BASE_DECLARE_FEATURE_PARAM(bool, kNtpAuroraChangeButtonColor);
 BASE_DECLARE_FEATURE_PARAM(bool, kShouldConsiderLanguageInOverviewReadability);
 BASE_DECLARE_FEATURE_PARAM(bool, kSwipeToSwitchPaneAnimateSearchBox);
 BASE_DECLARE_FEATURE_PARAM(bool, kTabBottomSheetSuppressBottomToolbarWhileOpen);
+BASE_DECLARE_FEATURE_PARAM(bool, kTipsSelfServiceAlwaysShowOptInPromo);
+BASE_DECLARE_FEATURE_PARAM(bool, kTipsSelfServiceResetFeatureTipShown);
 BASE_DECLARE_FEATURE_PARAM(bool, kTouchToSearchCalloutIph);
 BASE_DECLARE_FEATURE_PARAM(bool, kWebAppShortEdgesCutoutModeStandalone);
 BASE_DECLARE_FEATURE_PARAM(bool, kWebAppShortEdgesCutoutModeTwa);

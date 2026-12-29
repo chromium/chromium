@@ -47,8 +47,7 @@ public final class TabBottomSheetUtils {
     }
 
     public static boolean canResizeWebView() {
-        return isTabBottomSheetEnabled()
-                && ChromeFeatureList.sTabBottomSheetResizeWebview.isEnabled();
+        return isTabBottomSheetEnabled() && ChromeFeatures.TabBottomSheetResizeWebview.isEnabled();
     }
 
     /**

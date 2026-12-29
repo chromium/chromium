@@ -1494,8 +1494,6 @@ public abstract class ChromeFeatureList {
             newMutableFlagWithSafeDefault(TAB_BOTTOM_SHEET_FULL_HEIGHT, false);
     public static final MutableFlagWithSafeDefault sTabBottomSheetHalfHeight =
             newMutableFlagWithSafeDefault(TAB_BOTTOM_SHEET_HALF_HEIGHT, false);
-    public static final MutableFlagWithSafeDefault sTabBottomSheetResizeWebview =
-            newMutableFlagWithSafeDefault(TAB_BOTTOM_SHEET_RESIZE_WEBVIEW, false);
     public static final MutableFlagWithSafeDefault sTabBottomSheetSmoothKeyboardResize =
             newMutableFlagWithSafeDefault(TAB_BOTTOM_SHEET_SMOOTH_KEYBOARD_RESIZE, true);
     public static final MutableFlagWithSafeDefault sTabCopyLinks =
@@ -1506,8 +1504,6 @@ public abstract class ChromeFeatureList {
             newMutableFlagWithSafeDefault(TAB_STATE_ATTRIBUTES_MARK_DIRTY_EAGERLY, true);
     public static final MutableFlagWithSafeDefault sTabUiDataVirtualization =
             newMutableFlagWithSafeDefault(TAB_UI_DATA_VIRTUALIZATION, false);
-    public static final MutableFlagWithSafeDefault sTipsSelfService =
-            newMutableFlagWithSafeDefault(TIPS_SELF_SERVICE, false);
     public static final MutableFlagWithSafeDefault sTopToolbarSceneLayerSkipUpdateOnProgress =
             newMutableFlagWithSafeDefault(TOP_TOOLBAR_SCENE_LAYER_SKIP_UPDATE_ON_PROGRESS, false);
     public static final MutableFlagWithSafeDefault sTrimMemoryBackgroundIsSevere =
@@ -1733,12 +1729,6 @@ public abstract class ChromeFeatureList {
             newBooleanCachedFeatureParam(
                     TABBED_CCT_IF_ENABLED_BY_EMBEDDER, "show_expiry_banner", false);
 
-    public static final BooleanCachedFeatureParam sTipsSelfServiceAlwaysShowOptInPromo =
-            newBooleanCachedFeatureParam(TIPS_SELF_SERVICE, "always_show_opt_in_promo", false);
-
-    public static final BooleanCachedFeatureParam sTipsSelfServiceResetFeatureTipShown =
-            newBooleanCachedFeatureParam(TIPS_SELF_SERVICE, "reset_feature_tip_shown", false);
-
     /** All {@link CachedFeatureParam}s of features in this FeatureList */
     public static final List<CachedFeatureParam<?>> sParamsCached =
             List.of(
@@ -1779,9 +1769,7 @@ public abstract class ChromeFeatureList {
                     sNewTabPageCustomizationThemeDebugShowColorPicker,
                     sSafetyFrePromoArm,
                     sTabbedCctEnableSearchBar,
-                    sTabbedCctShowExpiryBanner,
-                    sTipsSelfServiceAlwaysShowOptInPromo,
-                    sTipsSelfServiceResetFeatureTipShown
+                    sTabbedCctShowExpiryBanner
                     // keep-sorted end
                     );
 

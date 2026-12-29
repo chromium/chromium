@@ -702,6 +702,8 @@ const base::FeatureParam<bool>* const kBooleanParamsExposedToJava[] = {
     &kShouldConsiderLanguageInOverviewReadability,
     &kSwipeToSwitchPaneAnimateSearchBox,
     &kTabBottomSheetSuppressBottomToolbarWhileOpen,
+    &kTipsSelfServiceAlwaysShowOptInPromo,
+    &kTipsSelfServiceResetFeatureTipShown,
     &kTouchToSearchCalloutIph,
     &kWebAppShortEdgesCutoutModeStandalone,
     &kWebAppShortEdgesCutoutModeTwa,
@@ -1335,6 +1337,19 @@ BASE_FEATURE_PARAM(bool,
                    kTabBottomSheetSuppressBottomToolbarWhileOpen,
                    &kTabBottomSheet,
                    "suppress_bottom_toolbar_while_open",
+                   false);
+// Whether to always show the Tips opt-in promo, for testing.
+BASE_FEATURE_PARAM(bool,
+                   kTipsSelfServiceAlwaysShowOptInPromo,
+                   &kTipsSelfService,
+                   "always_show_opt_in_promo",
+                   false);
+// Whether to clear the prefs that record which feature tips were shown, for
+// testing.
+BASE_FEATURE_PARAM(bool,
+                   kTipsSelfServiceResetFeatureTipShown,
+                   &kTipsSelfService,
+                   "reset_feature_tip_shown",
                    false);
 BASE_FEATURE_PARAM(bool,
                    kTouchToSearchCalloutIph,

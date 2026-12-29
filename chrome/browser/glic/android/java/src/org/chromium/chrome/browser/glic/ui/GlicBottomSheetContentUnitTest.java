@@ -125,6 +125,7 @@ public class GlicBottomSheetContentUnitTest {
     }
 
     @Test
+    @DisableFeatures(ChromeFeatureList.TAB_BOTTOM_SHEET_RESIZE_WEBVIEW)
     public void testConstructor_InitializesCorrectly() {
         assertEquals(mContentView, mContent.getContentView());
         assertEquals(

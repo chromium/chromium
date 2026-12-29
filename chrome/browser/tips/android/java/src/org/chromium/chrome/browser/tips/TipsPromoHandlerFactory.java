@@ -8,7 +8,7 @@ import android.util.SparseArray;
 
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
-import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.flags.ChromeFeatures;
 import org.chromium.ui.base.WindowAndroid;
 
 import java.util.HashMap;
@@ -42,7 +42,7 @@ public class TipsPromoHandlerFactory {
      */
     public static @Nullable TipsPromoHandler getHandler(
             @TipsNotificationsFeatureType int featureType) {
-        if (!ChromeFeatureList.sTipsSelfService.isEnabled()) {
+        if (!ChromeFeatures.TipsSelfService.isEnabled()) {
             return null;
         }
         // The feature type should always exist in the providers map when self-service is enabled.
@@ -62,7 +62,7 @@ public class TipsPromoHandlerFactory {
      */
     public static Map<String, Float> collectCustomSignals(WindowAndroid windowAndroid) {
         Map<String, Float> customSignals = new HashMap<>();
-        if (!ChromeFeatureList.sTipsSelfService.isEnabled()) {
+        if (!ChromeFeatures.TipsSelfService.isEnabled()) {
             return customSignals;
         }
         for (int i = 0; i < sProviders.size(); i++) {
