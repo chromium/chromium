@@ -143,17 +143,16 @@ WebGPUBlocklistReason GetWebGPUAdapterBlocklistReason(
       break;
 
     case kImgTecVendorID:
-      // Imagination GPUs are supported on Android 16+ on Vulkan
+      // Imagination GPUs are supported on Android 16+ on Vulkan.
       if (info.backendType == wgpu::BackendType::Vulkan &&
           (base::android::android_info::sdk_int() <
            base::android::android_info::SDK_VERSION_BAKLAVA)) {
         reason |= WebGPUBlocklistReason::AndroidImgTecOldOS;
       }
-      // and Android 13+ on OpenGLES
-      if (info.backendType == wgpu::BackendType::OpenGLES &&
-          (base::android::android_info::sdk_int() <
-           base::android::android_info::SDK_VERSION_T)) {
-        reason |= WebGPUBlocklistReason::AndroidImgTecOldOS;
+      // WebGPU Compatibility Mode on OpenGLES is disabled on Imagination GPUs
+      // (similar to software_rendering_list.json entry 191 for WebGL).
+      if (info.backendType == wgpu::BackendType::OpenGLES) {
+        reason |= WebGPUBlocklistReason::AndroidImgTecOpenGLES;
       }
       break;
 
@@ -281,7 +280,7 @@ std::string BlocklistReasonToString(WebGPUBlocklistReason reason) {
   std::string result;
   bool first = true;
   static constexpr std::array<
-      std::pair<WebGPUBlocklistReason, std::string_view>, 17>
+      std::pair<WebGPUBlocklistReason, std::string_view>, 18>
       kKnownReasons = {{
           {WebGPUBlocklistReason::Consteval22ndBit,
            "crbug.com/42250788: Invalid consteval interpretation of 22nd bit "
@@ -331,6 +330,9 @@ std::string BlocklistReasonToString(WebGPUBlocklistReason reason) {
           {WebGPUBlocklistReason::StringPatternImgTec,
            "crbug.com/520126488: Blocklisted by vendor/device/driver string "
            "pattern on Img Tec."},
+          {WebGPUBlocklistReason::AndroidImgTecOpenGLES,
+           "crbug.com/601513172: WebGPU Compatibility Mode is disabled on "
+           "Imagination PowerVR OpenGL ES drivers."},
       }};
   for (const auto& [flag, description] : kKnownReasons) {
     if ((reason & flag) != flag) {

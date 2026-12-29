@@ -48,7 +48,7 @@ enum class WebGPUBlocklistReason : int32_t {
   AndroidSamsungXclipse = 1 << 8,
   // Huawei Maleoon GPU (0x19E5), not yet qualified on Android.
   AndroidHuawei = 1 << 9,
-  // Imagination PowerVR (0x1010) on Android < 16 (Vulkan) or < 13 (GLES).
+  // Imagination PowerVR (0x1010) on Android < 16 (Vulkan).
   AndroidImgTecOldOS = 1 << 10,
   // ARM Mali (0x13B5) on Android < 12 (Vulkan).
   AndroidARMOldOS = 1 << 11,
@@ -60,6 +60,8 @@ enum class WebGPUBlocklistReason : int32_t {
   AndroidOtherVendor = 1 << 14,
   // Imagination PowerVR adapter matched the Finch/CLI blocklist string.
   StringPatternImgTec = 1 << 15,
+  // Imagination PowerVR (0x1010) on Android OpenGLES.
+  AndroidImgTecOpenGLES = 1 << 17,
 
   // ChromeOS:
   // AMD device 0x98e4 lacks VK_EXT_image_drm_format_modifier support.

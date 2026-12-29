@@ -1481,6 +1481,7 @@ Called by update_gpu_driver_bug_workaround_entries.py.-->
   <int value="16384" label="AndroidOtherVendor"/>
   <int value="32768" label="StringPatternImgTec"/>
   <int value="65536" label="AMDMissingDrmFormatModifier"/>
+  <int value="131072" label="AndroidImgTecOpenGLES"/>
 </enum>
 
 <!-- LINT.ThenChange(//gpu/config/webgpu_blocklist_impl.h:WebGPUBlocklistReason) -->
