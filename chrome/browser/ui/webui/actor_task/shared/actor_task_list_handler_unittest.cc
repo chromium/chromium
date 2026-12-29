@@ -7,6 +7,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -20,6 +21,7 @@
 #include "mojo/public/cpp/bindings/pending_remote.h"
 #include "mojo/public/cpp/bindings/receiver.h"
 #include "mojo/public/cpp/bindings/remote.h"
+#include "mojo/public/cpp/test_support/test_utils.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
 namespace actor_task {
@@ -186,6 +188,94 @@ TEST_F(ActorTaskListHandlerTest, PassesFocusTabToModel) {
 
   EXPECT_EQ(model_.focus_tab_call_count(running_id), 1);
   EXPECT_EQ(model_.focus_tab_call_count(finished_id), 1);
+}
+
+TEST_F(ActorTaskListHandlerTest, PassesAnswerUserRequestToModel) {
+  BindHandler();
+  const TaskUiId id = model_.AddTask(MakeTask("Book a flight"));
+  model_.SetUserRequest(id,
+                        ActorTaskUiModel::UserRequest{
+                            .kind = ActorTaskUiModel::UserRequest::Kind::kReply,
+                            .message = "Which address?",
+                            .options = {"Home", "Work"},
+                            .allows_free_text = true,
+                        },
+                        Controls({Control::kStop}));
+  client_.FlushForTesting();
+
+  const ActorTaskUiModel::UserRequestId request_id =
+      model_.GetTask(id)->user_request->id;
+  ASSERT_FALSE(request_id.is_null());
+  handler_remote_->AnswerUserRequest(
+      id.value(),
+      mojom::UserResponse::New(
+          request_id.value(),
+          mojom::UserResponseData::NewReply(mojom::ReplyResponse::New(
+              mojom::ReplyPayload::NewReplyText("Leave at front desk")))));
+  ASSERT_TRUE(base::test::RunUntil([&] {
+    return !client_.updates().empty() &&
+           client_.updates().back()->lifecycle == mojom::Lifecycle::kRunning;
+  }));
+
+  ASSERT_EQ(model_.answered_user_requests(id).size(), 1u);
+  const auto& answer = model_.answered_user_requests(id)[0];
+  EXPECT_EQ(answer.request_id, request_id);
+  EXPECT_EQ(answer.action, ActorTaskUiModel::UserResponse::Action::kReply);
+  EXPECT_FALSE(answer.selected_option_index.has_value());
+  EXPECT_EQ(answer.reply_text, "Leave at front desk");
+  EXPECT_FALSE(client_.updates().back()->user_request);
+}
+
+TEST_F(ActorTaskListHandlerTest, IgnoresMismatchedResponseKind) {
+  BindHandler();
+  const TaskUiId id = model_.AddTask(MakeTask("Sign in"));
+  model_.SetUserRequest(
+      id,
+      ActorTaskUiModel::UserRequest{
+          .kind = ActorTaskUiModel::UserRequest::Kind::kSignIn,
+          .message = "Sign in to continue.",
+      },
+      Controls({Control::kStop}));
+  client_.FlushForTesting();
+
+  const ActorTaskUiModel::UserRequestId request_id =
+      model_.GetTask(id)->user_request->id;
+  ASSERT_FALSE(request_id.is_null());
+  handler_remote_->AnswerUserRequest(
+      id.value(), mojom::UserResponse::New(
+                      request_id.value(),
+                      mojom::UserResponseData::NewConfirmation(
+                          mojom::ConfirmationResponse::New(
+                              mojom::ApprovalPayload::New(std::nullopt)))));
+  handler_remote_.FlushForTesting();
+  EXPECT_TRUE(model_.answered_user_requests(id).empty());
+}
+
+TEST_F(ActorTaskListHandlerTest, RejectsOversizedReplyTextWithBadMessage) {
+  BindHandler();
+  const TaskUiId id = model_.AddTask(MakeTask("Book a flight"));
+  model_.SetUserRequest(id,
+                        ActorTaskUiModel::UserRequest{
+                            .kind = ActorTaskUiModel::UserRequest::Kind::kReply,
+                            .message = "Which address?",
+                            .allows_free_text = true,
+                        },
+                        Controls({Control::kStop}));
+  client_.FlushForTesting();
+
+  const ActorTaskUiModel::UserRequestId request_id =
+      model_.GetTask(id)->user_request->id;
+  mojo::test::BadMessageObserver bad_message_observer;
+  handler_remote_->AnswerUserRequest(
+      id.value(),
+      mojom::UserResponse::New(
+          request_id.value(),
+          mojom::UserResponseData::NewReply(mojom::ReplyResponse::New(
+              mojom::ReplyPayload::NewReplyText(std::string(
+                  ActorTaskUiModel::kMaxUserReplyTextBytes + 1, 'a'))))));
+  EXPECT_EQ(bad_message_observer.WaitForBadMessage(),
+            "ReplyPayload.reply_text exceeds byte limit");
+  EXPECT_TRUE(model_.answered_user_requests(id).empty());
 }
 
 TEST_F(ActorTaskListHandlerTest, AllowedControlResultReachesClient) {

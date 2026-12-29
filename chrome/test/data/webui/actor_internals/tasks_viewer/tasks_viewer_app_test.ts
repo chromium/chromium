@@ -165,8 +165,12 @@ suite('ActorTaskViewerAppTest', () => {
         lifecycle: Lifecycle.kNeedsUser,
         phase: 'awaiting_sign_in',
         userRequest: {
+          id: 1,
           kind: UserRequestKind.kSignIn,
+          title: '',
           message: 'Please sign in to continue.',
+          options: [],
+          allowsFreeText: false,
         },
         outcomeCode: 'partial',
         worklog: [
@@ -189,8 +193,12 @@ suite('ActorTaskViewerAppTest', () => {
         title: 'Finished task',
         lifecycle: Lifecycle.kSucceeded,
         userRequest: {
+          id: 2,
           kind: UserRequestKind.kConfirmation,
+          title: '',
           message: '',
+          options: [],
+          allowsFreeText: false,
         },
         startTime: new Date(NaN),
         surfaceType: SurfaceType.kNone,
@@ -504,8 +512,17 @@ suite('ActorTaskViewerAppTest', () => {
       [UserRequestKind.kOther, 'Other'],
     ];
     for (const [kind, expected] of requestCases) {
-      remote.onTasksSnapshot(
-          [makeTask({id: 1, userRequest: {kind, message: ''}})]);
+      remote.onTasksSnapshot([makeTask({
+        id: 1,
+        userRequest: {
+          id: 1,
+          kind,
+          title: '',
+          message: '',
+          options: [],
+          allowsFreeText: false,
+        },
+      })]);
       await flushLiveEvents();
       const card = getCards(el)[0]!;
       assertEquals(
@@ -847,8 +864,12 @@ suite('ActorTaskViewerAppTest', () => {
         lifecycle: Lifecycle.kRunning,
         phase: 'checking_fares',
         userRequest: {
+          id: 1,
           kind: UserRequestKind.kConfirmation,
+          title: '',
           message: 'Approve fare',
+          options: [],
+          allowsFreeText: false,
         },
         surfaceType: SurfaceType.kTab,
         worklog: [{
@@ -1041,7 +1062,14 @@ suite('ActorTaskViewerAppTest', () => {
         lifecycle: Lifecycle.kNeedsUser,
         phase: '  ',
         outcomeCode: '  ',
-        userRequest: {kind: UserRequestKind.kActOnPage, message: '   '},
+        userRequest: {
+          id: 1,
+          kind: UserRequestKind.kActOnPage,
+          title: '',
+          message: '   ',
+          options: [],
+          allowsFreeText: false,
+        },
         worklog: [{
           time: new Date('2026-12-10T01:00:00.000Z'),
           text: '  Waiting on page  ',
@@ -1170,7 +1198,14 @@ suite('ActorTaskViewerAppTest', () => {
       title: '<b>Injected</b>',
       phase: '<i>Phase</i>',
       outcomeCode: '<em>Done</em>',
-      userRequest: {kind: UserRequestKind.kOther, message: '<u>Msg</u>'},
+      userRequest: {
+        id: 1,
+        kind: UserRequestKind.kOther,
+        title: '',
+        message: '<u>Msg</u>',
+        options: [],
+        allowsFreeText: false,
+      },
       worklog: [{time, text: '<script>x</script>'}],
     })]);
     await flushLiveEvents();

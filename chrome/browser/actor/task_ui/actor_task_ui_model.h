@@ -239,7 +239,9 @@ class ActorTaskUiModel {
     virtual void OnTaskRemoved(TaskUiId id) {}
   };
 
-  // Maximum UTF-8 byte length accepted for `UserResponse::reply_text`.
+  // Maximum UTF-8 byte length accepted for `UserResponse::reply_text`. Also
+  // exported over Mojo (`actor_task.mojom.kMaxUserReplyTextBytes`) so WebUI
+  // surfaces can enforce the exact UTF-8 byte cap before submitting.
   static constexpr size_t kMaxUserReplyTextBytes = 4096;
 
   // Returns true iff `request` has a shape that surfaces can answer inline

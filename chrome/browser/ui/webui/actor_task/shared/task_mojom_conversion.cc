@@ -7,6 +7,7 @@
 #include <utility>
 #include <vector>
 
+#include "base/check.h"
 #include "base/notreached.h"
 #include "chrome/browser/actor/task_ui/actor_task_ui_model.h"
 #include "chrome/browser/ui/webui/actor_task/shared/actor_task.mojom.h"
@@ -82,7 +83,9 @@ mojom::TaskPtr ToMojom(const TaskView& task) {
   result->phase = task.phase;
   if (task.user_request) {
     result->user_request = mojom::UserRequest::New(
-        ToMojom(task.user_request->kind), task.user_request->message);
+        task.user_request->id.value(), ToMojom(task.user_request->kind),
+        task.user_request->title, task.user_request->message,
+        task.user_request->options, task.user_request->allows_free_text);
   }
   result->outcome_code = task.outcome_code;
   result->worklog.reserve(task.worklog.size());
@@ -110,6 +113,67 @@ mojom::TaskPtr ToMojom(const TaskView& task) {
   result->allowed_controls = std::move(allowed_controls);
   result->surface_type = ResolveSurfaceType(task.actor_surface_handle);
   return result;
+}
+
+static_assert(actor::ActorTaskUiModel::kMaxUserReplyTextBytes ==
+                  mojom::kMaxUserReplyTextBytes,
+              "Mojo reply byte limit must match ActorTaskUiModel");
+
+actor::ActorTaskUiModel::UserResponse FromMojom(
+    const mojom::UserResponse& response) {
+  using Action = actor::ActorTaskUiModel::UserResponse::Action;
+  using Tag = mojom::UserResponseData::Tag;
+  CHECK(response.data);
+  actor::ActorTaskUiModel::UserResponse result{
+      .request_id = actor::ActorTaskUiModel::UserRequestId::FromUnsafeValue(
+          response.request_id),
+  };
+  switch (response.data->which()) {
+    case Tag::kConfirmation: {
+      const mojom::ConfirmationResponsePtr& confirmation =
+          response.data->get_confirmation();
+      CHECK(confirmation);
+      if (!confirmation->approval) {
+        result.action = Action::kDismiss;
+        return result;
+      }
+      result.action = Action::kConfirm;
+      result.selected_option_index =
+          confirmation->approval->selected_option_index;
+      return result;
+    }
+    case Tag::kSignIn: {
+      const mojom::SignInResponsePtr& sign_in = response.data->get_sign_in();
+      CHECK(sign_in);
+      if (!sign_in->approval) {
+        result.action = Action::kDismiss;
+        return result;
+      }
+      result.action = Action::kConfirm;
+      result.selected_option_index = sign_in->approval->selected_option_index;
+      return result;
+    }
+    case Tag::kReply: {
+      const mojom::ReplyResponsePtr& reply = response.data->get_reply();
+      CHECK(reply);
+      if (!reply->payload) {
+        result.action = Action::kDismiss;
+        return result;
+      }
+      result.action = Action::kReply;
+      switch (reply->payload->which()) {
+        case mojom::ReplyPayload::Tag::kSelectedOptionIndex:
+          result.selected_option_index =
+              reply->payload->get_selected_option_index();
+          return result;
+        case mojom::ReplyPayload::Tag::kReplyText:
+          result.reply_text = reply->payload->get_reply_text();
+          return result;
+      }
+      NOTREACHED();
+    }
+  }
+  NOTREACHED();
 }
 
 }  // namespace actor_task

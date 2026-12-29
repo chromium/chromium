@@ -7,8 +7,10 @@
 // types mirror `actor::ActorTaskUiModel`
 // (//chrome/browser/actor/task_ui/actor_task_ui_model.h), omitting
 // browser-internal IDs (`actor_task_id`, `server_task_id`) and raw surface
-// handles. Live surface type is exposed via `SurfaceType`. These structs are
-// read-only snapshots sent from the browser process to trusted WebUI renderers.
+// handles. Live surface type is exposed via `SurfaceType`. `Task` structs are
+// read-only snapshots sent from the browser process to trusted WebUI renderers;
+// renderers send back controls and `UserResponse` answers via
+// `TaskListHandler`.
 module actor_task.mojom;
 
 import "mojo/public/mojom/base/time.mojom";
@@ -52,14 +54,93 @@ enum UserRequestKind {
   kOther,
 };
 
+// Maximum UTF-8 byte length accepted for `ReplyPayload.reply_text`. Exported
+// so WebUI surfaces can enforce the exact UTF-8 byte cap before calling
+// `TaskListHandler.AnswerUserRequest()`.
+const uint32 kMaxUserReplyTextBytes = 4096;
+
 // What the task needs from the user before it can continue (e.g. a
 // confirmation, reply, or sign-in). Mirrors
 // `actor::ActorTaskUiModel::UserRequest`.
 struct UserRequest {
+  // Monotonic identifier for this request (unique within the browser
+  // profile, not persisted across restarts) so stale answers to a superseded
+  // prompt can be ignored. Non-zero when this surface can answer the prompt;
+  // zero for passive prompts answered elsewhere.
+  uint32 id;
   // Kind of input or action the task needs from the user.
   UserRequestKind kind;
+  // Short heading for the prompt card (e.g. "Confirm action"). Empty when
+  // unset.
+  string title;
   // User-facing text from the task explaining what it needs.
   string message;
+  // Optional discrete choice labels in display order (e.g. clarification
+  // option pills on `kReply` or account choices on `kSignIn`). Responses
+  // select an option by zero-based index.
+  array<string> options;
+  // Whether a `kReply` prompt accepts a free-text reply from the user.
+  bool allows_free_text;
+};
+
+// Approval payload for a `kConfirmation` or `kSignIn` prompt.
+struct ApprovalPayload {
+  // Optional zero-based index into `UserRequest.options` (e.g. selected
+  // account on `kSignIn`).
+  uint32? selected_option_index;
+};
+
+// User decision for a `kConfirmation` prompt.
+struct ConfirmationResponse {
+  // Present when the user approved the action; null when declined/dismissed.
+  ApprovalPayload? approval;
+};
+
+// User decision for a `kSignIn` prompt.
+struct SignInResponse {
+  // Present when the user chose to proceed with sign-in; null when dismissed.
+  ApprovalPayload? approval;
+};
+
+// Non-dismissal payload for a `kReply` prompt: either a selected option pill
+// or free text, never both.
+union ReplyPayload {
+  // Zero-based index into `UserRequest.options`.
+  uint32 selected_option_index;
+  // Non-empty valid UTF-8 free text (within `kMaxUserReplyTextBytes`, only
+  // accepted when `UserRequest.allows_free_text` is true).
+  string reply_text;
+};
+
+// User decision for a `kReply` prompt.
+struct ReplyResponse {
+  // Selected option or free-text reply; null when the user dismissed the
+  // prompt.
+  ReplyPayload? payload;
+};
+
+// Response payload for `UserResponse`, keyed by answerable `UserRequestKind`
+// (`kActOnPage` uses `TakeOver()`; `kOther` is passive).
+union UserResponseData {
+  ConfirmationResponse confirmation;
+  ReplyResponse reply;
+  SignInResponse sign_in;
+};
+
+// A user's answer to an active `UserRequest`, sent from a trusted WebUI
+// surface via `TaskListHandler.AnswerUserRequest()`. Mirrors
+// `actor::ActorTaskUiModel::UserResponse`.
+// Browser validation additionally enforces that `request_id` matches the active
+// prompt, `data` matches `UserRequest.kind`, option indices are in bounds of
+// `UserRequest.options`, and `reply_text` is non-empty valid UTF-8 without NUL
+// bytes within `kMaxUserReplyTextBytes` when `UserRequest.allows_free_text` is
+// true (`kActOnPage` / `kOther` are rejected; `kActOnPage` uses `TakeOver()`).
+struct UserResponse {
+  // Matches `UserRequest.id` so stale responses to a superseded prompt are
+  // ignored.
+  uint32 request_id;
+  // User's decision and payload.
+  UserResponseData data;
 };
 
 // One entry in a task's progress log: what the task is doing or just did.
@@ -128,7 +209,8 @@ interface TaskListHandlerFactory {
 };
 
 // Implemented in the browser process; called by a trusted WebUI renderer to
-// send user-initiated task actions (task controls and tab focus).
+// send user-initiated task actions (task controls, tab focus, and user request
+// answers).
 interface TaskListHandler {
   // Task controls. Each control acts on the task with `id` and is a no-op if
   // `id` is unknown or if the corresponding field in `Task.allowed_controls`
@@ -150,6 +232,13 @@ interface TaskListHandler {
   // above, `FocusTab()` ignores `Task.allowed_controls` and works after
   // the task ends. Does nothing if the task is unknown or has no open tab.
   FocusTab(int32 id);
+
+  // Submits the user's answer to the active `Task.user_request` for `id`.
+  // Reports a bad message if `reply_text` exceeds `kMaxUserReplyTextBytes`.
+  // Otherwise does nothing if `id` is unknown, the task is not waiting on the
+  // user, `response.request_id` or `response.data` does not match the active
+  // `UserRequest`, or the response fails browser-side validation.
+  AnswerUserRequest(int32 id, UserResponse response);
 };
 
 // Implemented in the trusted WebUI renderer; called by the browser process to

@@ -13,6 +13,10 @@ namespace actor_task {
 // Converts `task` into the struct that actor task WebUI pages receive.
 mojom::TaskPtr ToMojom(const actor::ActorTaskUiModel::TaskView& task);
 
+// Converts a WebUI `UserResponse` into the browser model representation.
+actor::ActorTaskUiModel::UserResponse FromMojom(
+    const mojom::UserResponse& response);
+
 }  // namespace actor_task
 
 #endif  // CHROME_BROWSER_UI_WEBUI_ACTOR_TASK_SHARED_TASK_MOJOM_CONVERSION_H_

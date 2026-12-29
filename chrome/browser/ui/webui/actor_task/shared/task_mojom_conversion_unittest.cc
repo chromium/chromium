@@ -5,6 +5,8 @@
 #include "chrome/browser/ui/webui/actor_task/shared/task_mojom_conversion.h"
 
 #include <memory>
+#include <optional>
+#include <string>
 #include <utility>
 #include <vector>
 
@@ -48,8 +50,14 @@ TEST(TaskMojomConversionTest, CopiesAllFields) {
   task.title = "Book a flight";
   task.lifecycle = Lifecycle::kNeedsUser;
   task.phase = "filling_form";
-  task.user_request =
-      UserRequest{.kind = UserRequest::Kind::kSignIn, .message = "Sign in"};
+  task.user_request = UserRequest{
+      .id = actor::ActorTaskUiModel::UserRequestId::FromUnsafeValue(42),
+      .kind = UserRequest::Kind::kSignIn,
+      .title = "Allow auto sign-in?",
+      .message = "Sign in",
+      .options = {"user@example.com", "alt@example.com"},
+      .allows_free_text = true,
+  };
   task.outcome_code = "code";
   task.worklog = {
       WorklogEntry{.time = first_entry_time, .text = "Opened the site"},
@@ -65,8 +73,13 @@ TEST(TaskMojomConversionTest, CopiesAllFields) {
   EXPECT_EQ(result->lifecycle, mojom::Lifecycle::kNeedsUser);
   EXPECT_EQ(result->phase, "filling_form");
   ASSERT_TRUE(result->user_request);
+  EXPECT_EQ(result->user_request->id, 42u);
   EXPECT_EQ(result->user_request->kind, mojom::UserRequestKind::kSignIn);
+  EXPECT_EQ(result->user_request->title, "Allow auto sign-in?");
   EXPECT_EQ(result->user_request->message, "Sign in");
+  EXPECT_EQ(result->user_request->options,
+            (std::vector<std::string>{"user@example.com", "alt@example.com"}));
+  EXPECT_TRUE(result->user_request->allows_free_text);
   EXPECT_EQ(result->outcome_code, "code");
   ASSERT_EQ(result->worklog.size(), 2u);
   EXPECT_EQ(result->worklog[0]->time, first_entry_time);
@@ -150,6 +163,86 @@ TEST(TaskMojomConversionTest, MapsEveryUserRequestKind) {
     task.user_request = UserRequest{.kind = kind};
     EXPECT_EQ(ToMojom(task)->user_request->kind, expected);
   }
+}
+
+TEST(TaskMojomConversionTest, ConvertsUserResponseFromMojom) {
+  using Action = actor::ActorTaskUiModel::UserResponse::Action;
+  using UserRequestId = actor::ActorTaskUiModel::UserRequestId;
+
+  auto confirm_plain = mojom::UserResponse::New(
+      98u,
+      mojom::UserResponseData::NewConfirmation(mojom::ConfirmationResponse::New(
+          mojom::ApprovalPayload::New(std::nullopt))));
+  const actor::ActorTaskUiModel::UserResponse converted_plain =
+      FromMojom(*confirm_plain);
+  EXPECT_EQ(converted_plain.request_id, UserRequestId::FromUnsafeValue(98));
+  EXPECT_EQ(converted_plain.action, Action::kConfirm);
+  EXPECT_FALSE(converted_plain.selected_option_index.has_value());
+  EXPECT_FALSE(converted_plain.reply_text.has_value());
+
+  auto confirm_dismiss = mojom::UserResponse::New(
+      99u, mojom::UserResponseData::NewConfirmation(
+               mojom::ConfirmationResponse::New(nullptr)));
+  const actor::ActorTaskUiModel::UserResponse converted_confirm_dismiss =
+      FromMojom(*confirm_dismiss);
+  EXPECT_EQ(converted_confirm_dismiss.request_id,
+            UserRequestId::FromUnsafeValue(99));
+  EXPECT_EQ(converted_confirm_dismiss.action, Action::kDismiss);
+  EXPECT_FALSE(converted_confirm_dismiss.selected_option_index.has_value());
+  EXPECT_FALSE(converted_confirm_dismiss.reply_text.has_value());
+
+  auto sign_in_option = mojom::UserResponse::New(
+      100u, mojom::UserResponseData::NewSignIn(
+                mojom::SignInResponse::New(mojom::ApprovalPayload::New(1u))));
+  const actor::ActorTaskUiModel::UserResponse converted_sign_in =
+      FromMojom(*sign_in_option);
+  EXPECT_EQ(converted_sign_in.request_id, UserRequestId::FromUnsafeValue(100));
+  EXPECT_EQ(converted_sign_in.action, Action::kConfirm);
+  EXPECT_EQ(converted_sign_in.selected_option_index, 1u);
+  EXPECT_FALSE(converted_sign_in.reply_text.has_value());
+
+  auto sign_in_dismiss = mojom::UserResponse::New(
+      101u,
+      mojom::UserResponseData::NewSignIn(mojom::SignInResponse::New(nullptr)));
+  const actor::ActorTaskUiModel::UserResponse converted_sign_in_dismiss =
+      FromMojom(*sign_in_dismiss);
+  EXPECT_EQ(converted_sign_in_dismiss.request_id,
+            UserRequestId::FromUnsafeValue(101));
+  EXPECT_EQ(converted_sign_in_dismiss.action, Action::kDismiss);
+  EXPECT_FALSE(converted_sign_in_dismiss.selected_option_index.has_value());
+  EXPECT_FALSE(converted_sign_in_dismiss.reply_text.has_value());
+
+  auto reply_option = mojom::UserResponse::New(
+      102u, mojom::UserResponseData::NewReply(mojom::ReplyResponse::New(
+                mojom::ReplyPayload::NewSelectedOptionIndex(2u))));
+  const actor::ActorTaskUiModel::UserResponse converted_reply_option =
+      FromMojom(*reply_option);
+  EXPECT_EQ(converted_reply_option.request_id,
+            UserRequestId::FromUnsafeValue(102));
+  EXPECT_EQ(converted_reply_option.action, Action::kReply);
+  EXPECT_EQ(converted_reply_option.selected_option_index, 2u);
+  EXPECT_FALSE(converted_reply_option.reply_text.has_value());
+
+  auto reply_text = mojom::UserResponse::New(
+      103u, mojom::UserResponseData::NewReply(mojom::ReplyResponse::New(
+                mojom::ReplyPayload::NewReplyText("Yes"))));
+  const actor::ActorTaskUiModel::UserResponse converted_reply =
+      FromMojom(*reply_text);
+  EXPECT_EQ(converted_reply.request_id, UserRequestId::FromUnsafeValue(103));
+  EXPECT_EQ(converted_reply.action, Action::kReply);
+  EXPECT_FALSE(converted_reply.selected_option_index.has_value());
+  EXPECT_EQ(converted_reply.reply_text, "Yes");
+
+  auto reply_dismiss = mojom::UserResponse::New(
+      104u,
+      mojom::UserResponseData::NewReply(mojom::ReplyResponse::New(nullptr)));
+  const actor::ActorTaskUiModel::UserResponse converted_reply_dismiss =
+      FromMojom(*reply_dismiss);
+  EXPECT_EQ(converted_reply_dismiss.request_id,
+            UserRequestId::FromUnsafeValue(104));
+  EXPECT_EQ(converted_reply_dismiss.action, Action::kDismiss);
+  EXPECT_FALSE(converted_reply_dismiss.selected_option_index.has_value());
+  EXPECT_FALSE(converted_reply_dismiss.reply_text.has_value());
 }
 
 class TaskMojomConversionSurfaceTest : public testing::Test {

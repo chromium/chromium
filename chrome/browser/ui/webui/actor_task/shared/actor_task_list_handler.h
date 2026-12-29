@@ -38,6 +38,7 @@ class ActorTaskListHandler : public mojom::TaskListHandler,
   void TakeOver(int32_t id) override;
   void Resume(int32_t id) override;
   void FocusTab(int32_t id) override;
+  void AnswerUserRequest(int32_t id, mojom::UserResponsePtr response) override;
 
   // actor::ActorTaskUiModel::Observer:
   void OnTaskUpdated(const actor::ActorTaskUiModel::TaskView& task) override;
