@@ -21,8 +21,7 @@ std::unique_ptr<Storage> ValidationRulesStorageFactory::CreateStorage() {
   // It's OK to not destroy the ValidationRulesStorageFactory instance; the
   // JsonPrefStore will block on any write during shutdown anyway.
   static base::NoDestructor<ValidationRulesStorageFactory> instance;
-  return std::unique_ptr<Storage>(
-      new ChromeStorageImpl(instance->json_pref_store_.get()));
+  return std::make_unique<ChromeStorageImpl>(instance->json_pref_store_.get());
 }
 
 ValidationRulesStorageFactory::ValidationRulesStorageFactory() {

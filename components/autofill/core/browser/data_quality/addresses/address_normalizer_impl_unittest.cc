@@ -4,6 +4,7 @@
 
 #include "components/autofill/core/browser/data_quality/addresses/address_normalizer_impl.h"
 
+#include <memory>
 #include <utility>
 
 #include "base/feature_list.h"
@@ -27,8 +28,6 @@ namespace autofill {
 namespace {
 
 using ::i18n::addressinput::NullStorage;
-using ::i18n::addressinput::Source;
-using ::i18n::addressinput::Storage;
 using ::i18n::addressinput::TestdataSource;
 
 // Used to load region rules for this test.
@@ -99,8 +98,8 @@ class AddressNormalizerTest : public testing::Test {
 
  protected:
   AddressNormalizerTest()
-      : normalizer_(std::unique_ptr<Source>(new ChromiumTestdataSource),
-                    std::unique_ptr<Storage>(new NullStorage)) {}
+      : normalizer_(std::make_unique<ChromiumTestdataSource>(),
+                    std::make_unique<NullStorage>()) {}
 
   ~AddressNormalizerTest() override = default;
 

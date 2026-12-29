@@ -4,6 +4,8 @@
 
 #include "components/autofill/core/browser/filling/autofill_ai/field_filling_entity_util.h"
 
+#include <memory>
+
 #include "base/containers/span.h"
 #include "base/containers/to_vector.h"
 #include "base/i18n/language_tag.h"
@@ -52,8 +54,6 @@ constexpr base::i18n::LanguageTag kAppLocaleUS =
     base::i18n::GetKnownLanguageTag("en-US");
 
 using ::i18n::addressinput::NullStorage;
-using ::i18n::addressinput::Source;
-using ::i18n::addressinput::Storage;
 using ::i18n::addressinput::TestdataSource;
 using ::testing::ElementsAre;
 using ::testing::IsEmpty;
@@ -676,9 +676,8 @@ class GetFillValueForEntityStateTest : public GetFillValueForEntityTest {
                     .Append(FILE_PATH_LITERAL("countryinfo.txt"));
 
     normalizer_ = std::make_unique<AddressNormalizerImpl>(
-        std::unique_ptr<Source>(
-            new TestdataSource(true, file_path.AsUTF8Unsafe())),
-        std::unique_ptr<Storage>(new NullStorage),
+        std::make_unique<TestdataSource>(true, file_path.AsUTF8Unsafe()),
+        std::make_unique<NullStorage>(),
         base::i18n::GetKnownLanguageTag("en-US"));
 
     test::PopulateAlternativeStateNameMapForTesting(

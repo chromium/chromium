@@ -18,8 +18,7 @@ using ::i18n::addressinput::Storage;
 // static
 std::unique_ptr<Storage> ValidationRulesStorageFactory::CreateStorage() {
   static base::NoDestructor<ValidationRulesStorageFactory> instance;
-  return std::unique_ptr<Storage>(
-      new ChromeStorageImpl(instance->json_pref_store_.get()));
+  return std::make_unique<ChromeStorageImpl>(instance->json_pref_store_.get());
 }
 
 ValidationRulesStorageFactory::ValidationRulesStorageFactory() {

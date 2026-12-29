@@ -4,6 +4,7 @@
 
 #include "components/autofill/core/browser/geo/subkey_requester.h"
 
+#include <memory>
 #include <utility>
 
 #include "base/base_paths.h"
@@ -24,8 +25,6 @@ namespace autofill {
 namespace {
 
 using ::i18n::addressinput::NullStorage;
-using ::i18n::addressinput::Source;
-using ::i18n::addressinput::Storage;
 using ::i18n::addressinput::TestdataSource;
 using ::testing::IsEmpty;
 using ::testing::SizeIs;
@@ -103,9 +102,8 @@ class SubKeyRequesterTest : public testing::Test {
                     .Append(FILE_PATH_LITERAL("countryinfo.txt"));
 
     requester_ = std::make_unique<TestSubKeyRequester>(
-        std::unique_ptr<Source>(
-            new TestdataSource(true, file_path.AsUTF8Unsafe())),
-        std::unique_ptr<Storage>(new NullStorage), kLanguage);
+        std::make_unique<TestdataSource>(true, file_path.AsUTF8Unsafe()),
+        std::make_unique<NullStorage>(), kLanguage);
   }
 
   ~SubKeyRequesterTest() override = default;
