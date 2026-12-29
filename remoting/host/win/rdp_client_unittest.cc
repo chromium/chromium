@@ -686,4 +686,75 @@ TEST_F(RdpClientWindowTest, EventsSinkIgnoresEventsAfterWindowDestroyed) {
       dispatch.Get(), kDispidOnDisconnected, kDisconnectReasonLocalNotError));
 }
 
+TEST_F(RdpClientWindowTest, ConnectInPlaceActivatesControlWithRequestedBounds) {
+  constexpr int kWidth = 800;
+  constexpr int kHeight = 600;
+  constexpr int kDpi = 96;
+
+  testing::NiceMock<MockRdpClientWindowEventHandler> handler;
+  RdpClientWindow window(MakeTestEndpoint(), "test-terminal-id", &handler);
+  ASSERT_TRUE(FindRdpClientWindowsOnCurrentThread().empty());
+
+  ASSERT_TRUE(window.Connect(MakeResolution(kWidth, kHeight, kDpi)));
+
+  std::vector<HWND> windows = FindRdpClientWindowsOnCurrentThread();
+  ASSERT_EQ(windows.size(), 1u);
+  HWND hwnd = windows[0];
+
+  HWND host_hwnd = ::GetWindow(hwnd, GW_CHILD);
+  ASSERT_NE(host_hwnd, nullptr);
+
+  RECT host_rect;
+  ASSERT_TRUE(::GetWindowRect(host_hwnd, &host_rect));
+  EXPECT_EQ(host_rect.right - host_rect.left, kWidth);
+  EXPECT_EQ(host_rect.bottom - host_rect.top, kHeight);
+
+  HWND control_hwnd = ::GetWindow(host_hwnd, GW_CHILD);
+  ASSERT_NE(control_hwnd, nullptr);
+
+  RECT control_rect;
+  ASSERT_TRUE(::GetWindowRect(control_hwnd, &control_rect));
+  EXPECT_GT(control_rect.right - control_rect.left, 0);
+  EXPECT_GT(control_rect.bottom - control_rect.top, 0);
+}
+
+TEST_F(RdpClientWindowTest,
+       EventsSinkIsNullBeforeConnectAndAfterFailedConnect) {
+  testing::StrictMock<MockRdpClientWindowEventHandler> handler;
+  // Exceeds MsTscAx's WorkDir length limit so put_WorkDir() fails inside
+  // OnCreate(), exercising ActiveX host and event sink cleanup on WM_CREATE
+  // failure.
+  RdpClientWindow window(MakeTestEndpoint(), std::string(1024, 'a'), &handler);
+  EXPECT_EQ(window.GetEventsSinkForTesting(), nullptr);
+
+  EXPECT_FALSE(window.Connect(MakeDefaultResolution()));
+  EXPECT_EQ(window.GetEventsSinkForTesting(), nullptr);
+  EXPECT_TRUE(FindRdpClientWindowsOnCurrentThread().empty());
+}
+
+TEST_F(RdpClientWindowTest,
+       EventsSinkRemainsAvailableAfterDisconnectUntilDestroyed) {
+  base::RunLoop run_loop;
+  testing::NiceMock<MockRdpClientWindowEventHandler> handler;
+  EXPECT_CALL(handler, OnDisconnected())
+      .Times(1)
+      .WillOnce(InvokeWithoutArgs(&run_loop, &base::RunLoop::Quit));
+
+  auto window = std::make_unique<RdpClientWindow>(MakeTestEndpoint(),
+                                                  "test-terminal-id", &handler);
+  EXPECT_EQ(window->GetEventsSinkForTesting(), nullptr);
+
+  ASSERT_TRUE(window->Connect(MakeDefaultResolution()));
+  IUnknown* sink = window->GetEventsSinkForTesting();
+  ASSERT_NE(sink, nullptr);
+
+  window->Disconnect();
+  run_loop.Run();
+
+  EXPECT_EQ(window->GetEventsSinkForTesting(), sink);
+
+  window.reset();
+  EXPECT_TRUE(FindRdpClientWindowsOnCurrentThread().empty());
+}
+
 }  // namespace remoting
