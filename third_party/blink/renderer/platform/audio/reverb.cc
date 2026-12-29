@@ -54,7 +54,9 @@ constexpr float kGainCalibrationSampleRate = 44100;
 // response
 constexpr float kMinPower = 0.000125f;
 
-static float CalculateNormalizationScale(AudioBus* response) {
+namespace {
+
+float CalculateNormalizationScale(AudioBus* response) {
   // Normalize by RMS power
   unsigned number_of_channels = response->NumberOfChannels();
   uint32_t length = response->length();
@@ -91,6 +93,8 @@ static float CalculateNormalizationScale(AudioBus* response) {
 
   return scale;
 }
+
+}  // namespace
 
 std::unique_ptr<Reverb> Reverb::TryCreate(AudioBus* impulse_response,
                                           unsigned render_slice_size,

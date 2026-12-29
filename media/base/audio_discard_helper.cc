@@ -16,16 +16,21 @@
 
 namespace media {
 
-static void WarnOnNonMonotonicTimestamps(base::TimeDelta last_timestamp,
-                                         base::TimeDelta current_timestamp) {
-  if (last_timestamp == kNoTimestamp || last_timestamp <= current_timestamp)
+namespace {
+
+void WarnOnNonMonotonicTimestamps(base::TimeDelta last_timestamp,
+                                  base::TimeDelta current_timestamp) {
+  if (last_timestamp == kNoTimestamp || last_timestamp <= current_timestamp) {
     return;
+  }
 
   const base::TimeDelta diff = current_timestamp - last_timestamp;
   DLOG(WARNING) << "Input timestamps are not monotonically increasing! "
                 << " ts " << current_timestamp.InMicroseconds() << " us"
                 << " diff " << diff.InMicroseconds() << " us";
 }
+
+}  // namespace
 
 AudioDiscardHelper::AudioDiscardHelper(int sample_rate,
                                        size_t decoder_delay,

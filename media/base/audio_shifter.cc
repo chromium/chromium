@@ -16,18 +16,23 @@
 
 namespace media {
 
+namespace {
+
 // return true if x is between a and b.
-static bool between(double x, double a, double b) {
-  if (b < a)
+bool between(double x, double a, double b) {
+  if (b < a) {
     return b <= x && x <= a;
+  }
   return a <= x && x <= b;
 }
 
+}  // namespace
+
 class ClockSmoother {
  public:
-  explicit ClockSmoother(base::TimeDelta clock_accuracy) :
-      clock_accuracy_(clock_accuracy),
-      inaccuracy_delta_(clock_accuracy * 10) {
+  explicit ClockSmoother(base::TimeDelta clock_accuracy)
+      : clock_accuracy_(clock_accuracy),
+        inaccuracy_delta_(clock_accuracy * 10) {
     inaccuracies_.push_back({inaccuracy_sum_, inaccuracy_delta_});
   }
 

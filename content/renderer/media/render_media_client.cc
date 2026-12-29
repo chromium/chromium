@@ -20,6 +20,8 @@
 #include "media/video/video_encode_accelerator.h"
 #include "ui/display/display_switches.h"
 
+namespace content {
+
 namespace {
 
 #if BUILDFLAG(PLATFORM_HAS_OPTIONAL_HEVC_DECODE_SUPPORT)
@@ -59,14 +61,12 @@ void UpdateEncoderVideoProfilesInternal(
 }
 #endif  // BUILDFLAG(PLATFORM_HAS_OPTIONAL_HEVC_ENCODE_SUPPORT)
 
-}  // namespace
-
-namespace content {
-
-static RenderMediaClient* GetRenderMediaClient() {
+RenderMediaClient* GetRenderMediaClient() {
   static base::NoDestructor<RenderMediaClient> client;
   return client.get();
 }
+
+}  // namespace
 
 void RenderMediaClient::Initialize() {
   media::SetMediaClient(GetRenderMediaClient());

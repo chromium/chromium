@@ -21,13 +21,16 @@
 
 namespace media {
 
+namespace {
+
 // Is the config presented by |buffer| a config change from |params|?
-static bool IsConfigChange(const AudioParameters& params,
-                           const AudioBuffer& buffer) {
+bool IsConfigChange(const AudioParameters& params, const AudioBuffer& buffer) {
   return buffer.sample_rate() != params.sample_rate() ||
          buffer.channel_count() != params.channels() ||
          buffer.channel_layout() != params.channel_layout();
 }
+
+}  // namespace
 
 AudioBufferConverter::AudioBufferConverter(const AudioParameters& output_params)
     : output_params_(output_params),

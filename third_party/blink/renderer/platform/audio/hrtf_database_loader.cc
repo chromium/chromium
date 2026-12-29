@@ -49,17 +49,17 @@ void CleanupTask(base::WaitableEvent* sync) {
   sync->Signal();
 }
 
-}  // namespace
-
 using LoaderMap = HashMap<double, HRTFDatabaseLoader*>;
 
-// getLoaderMap() returns the static hash map that contains the mapping between
+// GetLoaderMap() returns the static hash map that contains the mapping between
 // the sample rate and the corresponding HRTF database.
-static LoaderMap& GetLoaderMap() {
+LoaderMap& GetLoaderMap() {
   DCHECK(IsMainThread());
   static base::NoDestructor<LoaderMap> map;
   return *map;
 }
+
+}  // namespace
 
 scoped_refptr<HRTFDatabaseLoader>
 HRTFDatabaseLoader::CreateAndLoadAsynchronouslyIfNecessary(float sample_rate) {

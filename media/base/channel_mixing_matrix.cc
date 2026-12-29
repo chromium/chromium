@@ -13,7 +13,9 @@
 
 namespace media {
 
-static void ValidateLayout(const ChannelLayoutConfig& config) {
+namespace {
+
+void ValidateLayout(const ChannelLayoutConfig& config) {
   CHECK_NE(config.channel_layout(), CHANNEL_LAYOUT_NONE);
   CHECK_LE(config.channel_layout(), CHANNEL_LAYOUT_MAX);
   CHECK_NE(config.channel_layout(), CHANNEL_LAYOUT_UNSUPPORTED);
@@ -42,6 +44,8 @@ static void ValidateLayout(const ChannelLayoutConfig& config) {
            config.channel_layout() == CHANNEL_LAYOUT_DISCRETE);
   }
 }
+
+}  // namespace
 
 ChannelMixingMatrix::ChannelMixingMatrix(ChannelLayoutConfig input_config,
                                          ChannelLayoutConfig output_config)

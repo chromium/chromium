@@ -111,9 +111,8 @@ constexpr size_t kAlignment = 32;
 // before SetRatio() rebuilds the kernel. 0.1% moves a ~22 kHz cutoff by at
 // most ~22 Hz, far inside the 8-10% margin SincScaleFactor() leaves.
 constexpr double kScaleFactorTolerance = 1e-3;
-}
 
-static double SincScaleFactor(double io_ratio, size_t kernel_size) {
+double SincScaleFactor(double io_ratio, size_t kernel_size) {
   // |sinc_scale_factor| is basically the normalized cutoff frequency of the
   // low-pass filter.
   double sinc_scale_factor = io_ratio > 1.0 ? 1.0 / io_ratio : 1.0;
@@ -133,6 +132,12 @@ static double SincScaleFactor(double io_ratio, size_t kernel_size) {
   return sinc_scale_factor;
 }
 
+int CalculateChunkSize(int block_size_, double io_ratio) {
+  return block_size_ / io_ratio;
+}
+
+}  // namespace
+
 // If we know the minimum architecture at compile time, avoid CPU detection.
 void SincResampler::InitializeCPUSpecificFeatures() {
 #if defined(ARCH_CPU_ARM_FAMILY) && defined(USE_NEON)
@@ -151,10 +156,6 @@ void SincResampler::InitializeCPUSpecificFeatures() {
   // Unknown architecture.
   convolve_proc_ = Convolve_C;
 #endif
-}
-
-static int CalculateChunkSize(int block_size_, double io_ratio) {
-  return block_size_ / io_ratio;
 }
 
 SincResampler::SincResampler(double io_sample_rate_ratio,

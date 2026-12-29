@@ -103,7 +103,7 @@ class OnMoreDataConverter
 namespace {
 
 // Record UMA statistics for hardware output configuration.
-static void RecordStats(const AudioParameters& output_params) {
+void RecordStats(const AudioParameters& output_params) {
   base::UmaHistogramEnumeration(
       "Media.HardwareAudioChannelLayout", output_params.channel_layout(),
       static_cast<ChannelLayout>(CHANNEL_LAYOUT_MAX + 1));

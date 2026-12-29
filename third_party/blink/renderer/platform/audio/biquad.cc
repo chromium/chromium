@@ -53,10 +53,100 @@ namespace blink {
 constexpr size_t kBiquadBufferSize = 1024;
 #endif
 
+namespace {
+
 // Compute 10^x = exp(x*log(10))
-static double pow10(double x) {
+double pow10(double x) {
   return fdlibm::expf(x * std::numbers::ln10);
 }
+
+double RepeatedRootResponse(double n,
+                            double c1,
+                            double c2,
+                            double r,
+                            double log_eps) {
+  // The response is h(n) = r^(n-2)*[c1*(n+1)*r^2+c2]. We're looking
+  // for n such that |h(n)| = eps.  Equivalently, we want a root
+  // of the equation log(|h(n)|) - log(eps) = 0 or
+  //
+  //   (n-2)*log(|r|) + log(|c1*(n+1)*r^2+c2|) - log(eps)
+  //
+  // This helps with finding a nuemrical solution because this
+  // approximately linearizes the response for large n.
+
+  return (n - 2) * fdlibm::log(std::abs(r)) +
+         fdlibm::log(std::abs(c1 * (n + 1) * r * r + c2)) - log_eps;
+}
+
+// Regula Falsi root finder, Illinois variant
+// (https://en.wikipedia.org/wiki/False_position_method#The_Illinois_algorithm).
+//
+// This finds a root of the repeated root response where the root is
+// assumed to lie between |low| and |high|.  The response is given by
+// |c1|, |c2|, and |r| as determined by |RepeatedRootResponse|.
+// |log_eps| is the log the the maximum allowed amplitude in the
+// response.
+double RootFinder(double low,
+                  double high,
+                  double f_low,
+                  double f_high,
+                  double log_eps,
+                  double c1,
+                  double c2,
+                  double r) {
+  // Desired accuracy of the root (in frames).  This doesn't need to be
+  // super-accurate, so half frame is good enough, and should be less
+  // than 1 because the algorithm may prematurely terminate.
+  constexpr double kAccuracyThreshold = 0.5;
+  // Max number of iterations to do.  If we haven't converged by now,
+  // just return whatever we've found.
+  constexpr int kMaxIterations = 10;
+
+  int side = 0;
+  double root = 0;
+
+  // The function values must be finite and have opposite signs!
+  DCHECK(std::isfinite(f_low));
+  DCHECK(std::isfinite(f_high));
+  DCHECK_LE(f_low * f_high, 0);
+
+  int iteration = 0;
+  for (iteration = 0; iteration < kMaxIterations; ++iteration) {
+    root = (f_low * high - f_high * low) / (f_low - f_high);
+    if (fabs(high - low) < kAccuracyThreshold * fabs(high + low)) {
+      break;
+    }
+    double fr = RepeatedRootResponse(root, c1, c2, r, log_eps);
+
+    DCHECK(std::isfinite(fr));
+
+    if (fr * f_high > 0) {
+      // fr and f_high have same sign.  Copy root to f_high
+      high = root;
+      f_high = fr;
+      side = -1;
+    } else if (f_low * fr > 0) {
+      // fr and f_low have same sign. Copy root to f_low
+      low = root;
+      f_low = fr;
+      if (side == 1) {
+        f_high /= 2;
+      }
+      side = 1;
+    } else {
+      // f_low * fr looks like zero, so assume we've converged.
+      break;
+    }
+  }
+
+  // Want to know if the max number of iterations is ever exceeded so
+  // we can understand why that happened.
+  DCHECK_LT(iteration, kMaxIterations);
+
+  return root;
+}
+
+}  // namespace
 
 BiquadCoefficients::BiquadCoefficients(unsigned render_quantum_frames) {
   CHECK_GT(render_quantum_frames, 0u);
@@ -623,92 +713,6 @@ void BiquadCoefficients::GetFrequencyResponse(
           static_cast<float>(fdlibm::atan2(imag(response), real(response)));
     }
   }
-}
-
-static double RepeatedRootResponse(double n,
-                                   double c1,
-                                   double c2,
-                                   double r,
-                                   double log_eps) {
-  // The response is h(n) = r^(n-2)*[c1*(n+1)*r^2+c2]. We're looking
-  // for n such that |h(n)| = eps.  Equivalently, we want a root
-  // of the equation log(|h(n)|) - log(eps) = 0 or
-  //
-  //   (n-2)*log(|r|) + log(|c1*(n+1)*r^2+c2|) - log(eps)
-  //
-  // This helps with finding a nuemrical solution because this
-  // approximately linearizes the response for large n.
-
-  return (n - 2) * fdlibm::log(std::abs(r)) +
-         fdlibm::log(std::abs(c1 * (n + 1) * r * r + c2)) - log_eps;
-}
-
-// Regula Falsi root finder, Illinois variant
-// (https://en.wikipedia.org/wiki/False_position_method#The_Illinois_algorithm).
-//
-// This finds a root of the repeated root response where the root is
-// assumed to lie between |low| and |high|.  The response is given by
-// |c1|, |c2|, and |r| as determined by |RepeatedRootResponse|.
-// |log_eps| is the log the the maximum allowed amplitude in the
-// response.
-static double RootFinder(double low,
-                         double high,
-                         double f_low,
-                         double f_high,
-                         double log_eps,
-                         double c1,
-                         double c2,
-                         double r) {
-  // Desired accuray of the root (in frames).  This doesn't need to be
-  // super-accurate, so half frame is good enough, and should be less
-  // than 1 because the algorithm may prematurely terminate.
-  constexpr double kAccuracyThreshold = 0.5;
-  // Max number of iterations to do.  If we haven't converged by now,
-  // just return whatever we've found.
-  constexpr int kMaxIterations = 10;
-
-  int side = 0;
-  double root = 0;
-
-  // The function values must be finite and have opposite signs!
-  DCHECK(std::isfinite(f_low));
-  DCHECK(std::isfinite(f_high));
-  DCHECK_LE(f_low * f_high, 0);
-
-  int iteration = 0;
-  for (iteration = 0; iteration < kMaxIterations; ++iteration) {
-    root = (f_low * high - f_high * low) / (f_low - f_high);
-    if (fabs(high - low) < kAccuracyThreshold * fabs(high + low)) {
-      break;
-    }
-    double fr = RepeatedRootResponse(root, c1, c2, r, log_eps);
-
-    DCHECK(std::isfinite(fr));
-
-    if (fr * f_high > 0) {
-      // fr and f_high have same sign.  Copy root to f_high
-      high = root;
-      f_high = fr;
-      side = -1;
-    } else if (f_low * fr > 0) {
-      // fr and f_low have same sign. Copy root to f_low
-      low = root;
-      f_low = fr;
-      if (side == 1) {
-        f_high /= 2;
-      }
-      side = 1;
-    } else {
-      // f_low * fr looks like zero, so assume we've converged.
-      break;
-    }
-  }
-
-  // Want to know if the max number of iterations is ever exceeded so
-  // we can understand why that happened.
-  DCHECK_LT(iteration, kMaxIterations);
-
-  return root;
 }
 
 double BiquadCoefficients::TailFrame(int coef_index, double max_frame) const {
