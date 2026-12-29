@@ -103,6 +103,7 @@ public class AccountPickerBottomSheetMediator
     // This field is used to save the added account email while the account info becomes available
     // for sign-in.
     private @Nullable String mPendingAddedAccountEmail;
+    // Whether the user accepted management for the selected account in this sheet.
     private boolean mAcceptedAccountManagement;
     // Whether a sign-in started by this sheet is in progress.
     private boolean mIsSigningIn;
@@ -454,11 +455,6 @@ public class AccountPickerBottomSheetMediator
     public void showGenericError() {
         assertNonNull(mSigninTimestampsLogger).recordTimestamp(Event.SIGNIN_ABORTED);
         // Switches the bottom sheet to the general error view that allows the user to try again.
-        if (mAcceptedAccountManagement) {
-            // Clear acceptance on failed signin, but do not clear |mAcceptedAccountManagement| so
-            // that if the user chooses to retry, we don't confirm account management again.
-            mSigninManager.setUserAcceptedAccountManagement(false);
-        }
         mModel.set(AccountPickerBottomSheetProperties.VIEW_STATE, ViewState.SIGNIN_GENERAL_ERROR);
         if (mIsSeamlessSignin && mRequestDisplayBottomSheet != null) {
             mRequestDisplayBottomSheet.run();
@@ -472,11 +468,6 @@ public class AccountPickerBottomSheetMediator
                 : "Showing auth error is not supported for seamless sign-in flow.";
         // Switches the bottom sheet to the auth error view that asks the user to reauth.
         assertNonNull(mSigninTimestampsLogger).recordTimestamp(Event.SIGNIN_ABORTED);
-        if (mAcceptedAccountManagement) {
-            // Clear acceptance on failed signin.
-            mAcceptedAccountManagement = false;
-            mSigninManager.setUserAcceptedAccountManagement(false);
-        }
         mModel.set(AccountPickerBottomSheetProperties.VIEW_STATE, ViewState.SIGNIN_AUTH_ERROR);
     }
 
@@ -675,6 +666,11 @@ public class AccountPickerBottomSheetMediator
     }
 
     private void setSelectedAccount(AccountInfo account) {
+        if (!Objects.equals(account.getId(), AccountInfo.getIdFrom(mSelectedAccount))) {
+            // Sign-in and Cancel update the stored acceptance based on this flag, so it must not
+            // carry over from another account.
+            mAcceptedAccountManagement = false;
+        }
         mSelectedAccount = account;
         final var profileData = mProfileDataCache.getById(account.getId());
         updateSelectedAccountData(profileData);
@@ -759,6 +755,12 @@ public class AccountPickerBottomSheetMediator
      * AccountPickerBottomSheetProperties#ON_CONFIRM_MANAGEMENT_CANCEL_CLICKED}.
      */
     private void onConfirmManagementCancelClicked() {
+        if (mAcceptedAccountManagement) {
+            // The user accepted management for this account earlier in this sheet, e.g. before a
+            // post-sign-in error. Take that back, so that the user is asked again at startup.
+            mAcceptedAccountManagement = false;
+            mSigninManager.setUserAcceptedAccountManagement(false);
+        }
         if (mIsSeamlessSignin) {
             mDismissalLogger.logDismissedButtonClick();
             // Seamless sign-in does not have an initial account picker view. Hide the bottom sheet.
@@ -887,8 +889,8 @@ public class AccountPickerBottomSheetMediator
             mSigninManager.signOut(SignoutReason.SIGNIN_RETRIGGERED);
         }
 
-        // Signing out clears the management acceptance, so set it after the sign-out above, right
-        // before signing in.
+        // Signing out clears the management acceptance, so set it after the sign-out above. It has
+        // to be set before signing in, since sign-in fetches user policy only if it's set.
         if (mAcceptedAccountManagement) {
             mSigninManager.setUserAcceptedAccountManagement(true);
         }
@@ -914,6 +916,12 @@ public class AccountPickerBottomSheetMediator
                     @Override
                     public void onSignInAborted() {
                         mIsSigningIn = false;
+                        // Take back the acceptance set above. Keep it if a primary account is
+                        // present (defensive guard matching FreManagementNoticeDialogHelper, since
+                        // the acceptance may now belong to that account).
+                        if (mAcceptedAccountManagement && !mIdentityManager.hasPrimaryAccount()) {
+                            mSigninManager.setUserAcceptedAccountManagement(false);
+                        }
                         showGenericError();
                     }
                 });

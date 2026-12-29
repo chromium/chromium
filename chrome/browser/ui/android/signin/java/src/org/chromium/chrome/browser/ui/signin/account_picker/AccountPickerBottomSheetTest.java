@@ -125,6 +125,7 @@ import org.chromium.components.browser_ui.bottomsheet.BottomSheetController;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController.SheetState;
 import org.chromium.components.signin.SigninFeatures;
 import org.chromium.components.signin.base.AccountInfo;
+import org.chromium.components.signin.base.CoreAccountInfo;
 import org.chromium.components.signin.metrics.AccountConsistencyPromoAction;
 import org.chromium.components.signin.metrics.SigninAccessPoint;
 import org.chromium.components.signin.metrics.SigninFunnelEvent;
@@ -1235,22 +1236,7 @@ public class AccountPickerBottomSheetTest {
     @DisableFeatures(ChromeFeatureList.ANDROID_NEW_MANAGEMENT_NOTICE)
     public void testSignInManagedAccount_retryAfterPostSigninError() {
         mIsAccountManaged = true;
-        // Like SigninManager, signing in sets the primary account and signing out clears it.
-        doCallback(
-                        /* index= */ 2,
-                        (SigninManager.SignInCallback callback) -> {
-                            mFakeIdentityManager.setPrimaryAccount(TestAccounts.ACCOUNT1);
-                            callback.onSignInComplete();
-                        })
-                .when(mSigninManagerMock)
-                .signin(any(), anyInt(), any());
-        doAnswer(
-                        invocation -> {
-                            mFakeIdentityManager.setPrimaryAccount(null);
-                            return null;
-                        })
-                .when(mSigninManagerMock)
-                .signOut(anyInt());
+        setUpSigninToUpdatePrimaryAccount();
         // The first attempt fails after the account was signed in.
         AtomicInteger signinCompleteCount = new AtomicInteger();
         doAnswer(
@@ -1269,6 +1255,8 @@ public class AccountPickerBottomSheetTest {
         clickContinueButtonAndClearDeviceLock(bottomSheetView);
         waitForBottomSheetView(withId(R.id.account_picker_confirm_management_description));
         clickContinueButtonAndWaitForErrorSheet();
+        // The account stays signed in, so the error keeps its acceptance.
+        verify(mSigninManagerMock, never()).setUserAcceptedAccountManagement(false);
 
         clickContinueButtonAndCheckSignInInProgressSheet();
 
@@ -1281,6 +1269,120 @@ public class AccountPickerBottomSheetTest {
         calledInOrder
                 .verify(mSigninManagerMock)
                 .signin(eq(TestAccounts.ACCOUNT1), eq(mSigninAccessPoint), any());
+    }
+
+    @Test
+    @MediumTest
+    @DisableFeatures(ChromeFeatureList.ANDROID_NEW_MANAGEMENT_NOTICE)
+    public void testSignInManagedAccount_postSigninGeneralErrorKeepsAcceptance() {
+        signInManagedAccountWithPostSigninError(PostSigninOperationResult.OTHER_ERROR);
+
+        onView(withText(R.string.signin_account_picker_general_error_subtitle))
+                .check(matches(isDisplayed()));
+        // The account stays signed in, so it keeps the acceptance that its user policy needs.
+        verify(mSigninManagerMock).setUserAcceptedAccountManagement(true);
+        verify(mSigninManagerMock, never()).setUserAcceptedAccountManagement(false);
+    }
+
+    @Test
+    @MediumTest
+    @DisableFeatures(ChromeFeatureList.ANDROID_NEW_MANAGEMENT_NOTICE)
+    public void testSignInManagedAccount_postSigninAuthErrorKeepsAcceptance() {
+        signInManagedAccountWithPostSigninError(PostSigninOperationResult.AUTH_ERROR);
+
+        onView(withText(R.string.signin_account_picker_auth_error_subtitle))
+                .check(matches(isDisplayed()));
+        // The account stays signed in, so it keeps the acceptance that its user policy needs.
+        verify(mSigninManagerMock).setUserAcceptedAccountManagement(true);
+        verify(mSigninManagerMock, never()).setUserAcceptedAccountManagement(false);
+    }
+
+    @Test
+    @MediumTest
+    @DisableFeatures(ChromeFeatureList.ANDROID_NEW_MANAGEMENT_NOTICE)
+    public void testSignInManagedAccount_declineAfterPostSigninAuthErrorClearsAcceptance() {
+        reauthAfterPostSigninAuthError();
+        View bottomSheetView = mCoordinator.getBottomSheetViewForTesting();
+        clickContinueButtonAndClearDeviceLock(bottomSheetView);
+
+        // Acceptance stays set until the user clicks Cancel on the re-shown notice.
+        waitForBottomSheetView(withId(R.id.confirm_management_cancel_button));
+        verify(mSigninManagerMock, never()).setUserAcceptedAccountManagement(false);
+        clickConfirmManagementCancelButton(bottomSheetView);
+
+        waitForBottomSheetView(withId(R.id.account_picker_state_collapsed));
+        verify(mSigninManagerMock).setUserAcceptedAccountManagement(false);
+    }
+
+    @Test
+    @MediumTest
+    @DisableFeatures(ChromeFeatureList.ANDROID_NEW_MANAGEMENT_NOTICE)
+    public void testSignInManagedAccount_cancelWhenAlreadySignedInKeepsAcceptance() {
+        mIsAccountManaged = true;
+        mFakeIdentityManager.setPrimaryAccount(TestAccounts.ACCOUNT1);
+        buildAndShowBottomSheet(AccountPickerLaunchMode.DEFAULT);
+        View bottomSheetView = mCoordinator.getBottomSheetViewForTesting();
+        clickContinueButtonAndClearDeviceLock(bottomSheetView);
+
+        clickConfirmManagementCancelButton(bottomSheetView);
+
+        waitForBottomSheetView(withId(R.id.account_picker_state_collapsed));
+        verify(mSigninManagerMock, never()).setUserAcceptedAccountManagement(false);
+    }
+
+    @Test
+    @MediumTest
+    @DisableFeatures(ChromeFeatureList.ANDROID_NEW_MANAGEMENT_NOTICE)
+    public void testSignInManagedAccount_cancelDifferentAccountAfterAuthErrorKeepsAcceptance() {
+        reauthAfterPostSigninAuthError();
+        View bottomSheetView = mCoordinator.getBottomSheetViewForTesting();
+        selectAnotherAccount(bottomSheetView);
+
+        clickConfirmManagementCancelButton(bottomSheetView);
+
+        waitForBottomSheetView(withId(R.id.account_picker_state_collapsed));
+        verify(mSigninManagerMock, never()).setUserAcceptedAccountManagement(false);
+    }
+
+    @Test
+    @MediumTest
+    @DisableFeatures(ChromeFeatureList.ANDROID_NEW_MANAGEMENT_NOTICE)
+    public void testSignInManagedAccount_acceptanceNotReusedForAnotherAccount() {
+        reauthAfterPostSigninAuthError();
+        // The other account isn't recognized as managed, so it signs in without the notice.
+        mIsAccountManaged = false;
+        selectAnotherAccount(mCoordinator.getBottomSheetViewForTesting());
+        waitForBottomSheetView(withId(R.id.account_picker_signin_spinner_view));
+
+        verify(mSigninManagerMock)
+                .signin(eq(TestAccounts.TEST_ACCOUNT_NO_NAME), eq(mSigninAccessPoint), any());
+        // Set only once, for the account that the user accepted management for.
+        verify(mSigninManagerMock).setUserAcceptedAccountManagement(true);
+    }
+
+    @Test
+    @MediumTest
+    @DisableFeatures(ChromeFeatureList.ANDROID_NEW_MANAGEMENT_NOTICE)
+    public void testSignInManagedAccount_abortedWhileAnotherAccountSignedInKeepsAcceptance() {
+        mIsAccountManaged = true;
+        // Simulate a primary account being present when sign-in aborts.
+        doCallback(
+                        /* index= */ 2,
+                        (SigninManager.SignInCallback callback) -> {
+                            mFakeIdentityManager.setPrimaryAccount(TestAccounts.ACCOUNT2);
+                            callback.onSignInAborted();
+                        })
+                .when(mSigninManagerMock)
+                .signin(any(), anyInt(), any());
+        buildAndShowBottomSheet(AccountPickerLaunchMode.DEFAULT);
+        View bottomSheetView = mCoordinator.getBottomSheetViewForTesting();
+        clickContinueButtonAndClearDeviceLock(bottomSheetView);
+        waitForBottomSheetView(withId(R.id.account_picker_confirm_management_description));
+        clickContinueButtonAndWaitForErrorSheet();
+
+        // The acceptance may now belong to the signed-in account, so it is kept.
+        verify(mSigninManagerMock).setUserAcceptedAccountManagement(true);
+        verify(mSigninManagerMock, never()).setUserAcceptedAccountManagement(false);
     }
 
     @Test
@@ -2507,5 +2609,85 @@ public class AccountPickerBottomSheetTest {
                         })
                 .when(mAccountPickerDelegateMock)
                 .onSignInComplete(any(), any());
+    }
+
+    /** Makes sign-in set the primary account and sign-out clear it, like {@link SigninManager}. */
+    private void setUpSigninToUpdatePrimaryAccount() {
+        doAnswer(
+                        invocation -> {
+                            CoreAccountInfo account = invocation.getArgument(0);
+                            SigninManager.SignInCallback callback = invocation.getArgument(2);
+                            mFakeIdentityManager.setPrimaryAccount(account);
+                            callback.onSignInComplete();
+                            return null;
+                        })
+                .when(mSigninManagerMock)
+                .signin(any(), anyInt(), any());
+        doAnswer(
+                        invocation -> {
+                            mFakeIdentityManager.setPrimaryAccount(null);
+                            return null;
+                        })
+                .when(mSigninManagerMock)
+                .signOut(anyInt());
+    }
+
+    /**
+     * Triggers a post-sign-in auth error for a managed account, completes reauthentication, and
+     * waits for the collapsed picker sheet to reappear.
+     */
+    private void reauthAfterPostSigninAuthError() {
+        signInManagedAccountWithPostSigninError(PostSigninOperationResult.AUTH_ERROR);
+        onView(withText(R.string.auth_error_card_button)).perform(click());
+        verify(mFakeAccountManagerFacade)
+                .updateCredentials(any(), any(), mUpdateCredentialsSuccessCallbackCaptor.capture());
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> mUpdateCredentialsSuccessCallbackCaptor.getValue().onResult(true));
+        waitForBottomSheetView(withId(R.id.account_picker_state_collapsed));
+    }
+
+    /** Expands the account list from the collapsed sheet and picks the non-default account. */
+    private void selectAnotherAccount(View bottomSheetView) {
+        ThreadUtils.runOnUiThreadBlocking(
+                () ->
+                        bottomSheetView
+                                .findViewById(R.id.account_picker_selected_account)
+                                .performClick());
+        waitForBottomSheetView(
+                SigninMatchers.withFormattedEmailText(
+                        TestAccounts.TEST_ACCOUNT_NO_NAME.getEmail()));
+        onView(SigninMatchers.withFormattedEmailText(TestAccounts.TEST_ACCOUNT_NO_NAME.getEmail()))
+                .perform(click());
+        SigninTestUtil.completeDeviceLockIfOnAutomotive(mDeviceLockActivityLauncher);
+    }
+
+    /**
+     * Waits for the management notice cancel button and invokes {@link View#performClick()}
+     * directly (like {@link #clickContinueButton}) so the sheet resize cannot make a tap miss.
+     */
+    private void clickConfirmManagementCancelButton(View bottomSheetView) {
+        waitForBottomSheetView(withId(R.id.confirm_management_cancel_button));
+        ThreadUtils.runOnUiThreadBlocking(
+                () ->
+                        bottomSheetView
+                                .findViewById(R.id.confirm_management_cancel_button)
+                                .performClick());
+    }
+
+    /**
+     * Accepts management for a managed account and signs in, with the given error from the
+     * post-sign-in action, then waits for the error sheet.
+     */
+    private void signInManagedAccountWithPostSigninError(@PostSigninOperationResult int error) {
+        mIsAccountManaged = true;
+        setUpSigninToUpdatePrimaryAccount();
+        doCallback(/* index= */ 1, (Callback<Integer> callback) -> callback.onResult(error))
+                .when(mAccountPickerDelegateMock)
+                .runPostSigninAction(eq(TestAccounts.ACCOUNT1), any());
+        buildAndShowBottomSheet(AccountPickerLaunchMode.DEFAULT);
+        View bottomSheetView = mCoordinator.getBottomSheetViewForTesting();
+        clickContinueButtonAndClearDeviceLock(bottomSheetView);
+        waitForBottomSheetView(withId(R.id.account_picker_confirm_management_description));
+        clickContinueButtonAndWaitForErrorSheet();
     }
 }
