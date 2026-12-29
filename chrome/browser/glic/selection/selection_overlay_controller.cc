@@ -1306,13 +1306,32 @@ void SelectionOverlayController::PreselectCurrentTextSelection() {
   if (!selection_observer) {
     return;
   }
+  if (!selection_observer->IsSelectionEligibleForDisplay()) {
+    if (!base::FeatureList::IsEnabled(
+            features::kGlicSelectionOverlayPromptBox)) {
+      return;
+    }
+    content::RenderFrameHost* selected_frame =
+        selection_observer->GetSelectedFrame();
+    content::RenderWidgetHostView* view =
+        selected_frame ? selected_frame->GetView() : nullptr;
+    // The view may have masked the selection since the observer cached it.
+    if (!view || view->GetSelectedText().empty()) {
+      return;
+    }
+  }
   std::optional<gfx::Rect> bounds =
       selection_observer->GetCurrentSelectionBounds();
   if (!bounds) {
     return;
   }
   SetRegionFromBounds(selection_observer->GetSelectedFrame(), *bounds);
-  if (GetSelectedRegionCount() > 0) {
+  if (session_->active_region_id.has_value()) {
+    if (SelectedRegionData* region_data = base::FindOrNull(
+            session_->selected_regions, *session_->active_region_id)) {
+      region_data->pre_selection =
+          selection_observer->GetScopedSelectionContext();
+    }
     // Panel-owned sessions skip `SyncRegions()`: `GlicSelectionObserver`
     // already sent the selected text, and `InitializeOverlay()` forwards
     // `selected_regions` to the overlay WebUI.
@@ -1779,6 +1798,7 @@ void SelectionOverlayController::AdjustRegion(
           base::FindOrNull(session_->selected_regions, target->id)) {
     region_data->region = std::move(target);
     region_data->is_text_selection = false;
+    region_data->pre_selection.RunAndReset();
     region_data->selected_text.reset();
     region_data->text_surrounding_selection.reset();
     region_data->waiting_for_surrounding_text = false;
@@ -2154,7 +2174,7 @@ void SelectionOverlayController::InvokeWithPrompt(
   if (!endpoint) {
     return;
   }
-  const SelectedRegionData* active_region = nullptr;
+  SelectedRegionData* active_region = nullptr;
   if (session_->active_region_id.has_value()) {
     active_region = base::FindOrNull(session_->selected_regions,
                                      *session_->active_region_id);
@@ -2164,7 +2184,7 @@ void SelectionOverlayController::InvokeWithPrompt(
   }
   if (endpoint_id == ::selection::mojom::PromptEndpointId::kGemini &&
       active_region && active_region->is_text_selection) {
-    for (const auto& [id, data] : session_->selected_regions) {
+    for (auto& [id, data] : session_->selected_regions) {
       if (!data.is_text_selection) {
         active_region = &data;
         break;
@@ -2194,6 +2214,16 @@ void SelectionOverlayController::InvokeWithPrompt(
       std::move(page_context),
       BuildAreaOfInterest(active_region, include_region_bounds));
   const bool should_close = ShouldCloseOnSubmit(endpoint->GetId());
+  if (should_close &&
+      endpoint_id == ::selection::mojom::PromptEndpointId::kGemini &&
+      active_region && active_region->is_text_selection) {
+    // Closing the overlay destroys `active_region` before `Submit()` opens the
+    // side panel, so disarm cleanup to keep the pre-selected text in
+    // `SelectionContextSender`.
+    // TODO(b:579078690): Remove once `GeminiPromptEndpoint::Submit()`
+    // sends selected text directly.
+    active_region->pre_selection.ReplaceClosure(base::NullCallback());
+  }
   base::WeakPtr<SelectionOverlayController> weak_this =
       weak_factory_.GetWeakPtr();
   if (should_close && state() != State::kOff) {

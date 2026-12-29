@@ -48,11 +48,11 @@ namespace glic {
 namespace {
 
 // The maximum length of the selection text sent as a suggested prompt.
-// Selections longer than this are ignored.
+// Longer selections are not shown in Inline Cue or Text Selection in Glic.
 constexpr size_t kMaxSelectionLength = 1000;
 
 // The minimum length of the selection text sent as a suggested prompt.
-// Selections shorter than this are ignored.
+// Shorter selections are not shown in Inline Cue or Text Selection in Glic.
 constexpr size_t kMinSelectionLength = 3;
 
 // Returns true if `text` has at least `kMinSelectionLength` non-whitespace
@@ -222,26 +222,31 @@ void GlicSelectionObserver::OnTextSelectionChanged(
             : std::nullopt;
   }
 
-  if (web_contents()->IsFocusedElementEditable()) {
-    selected_text = std::u16string_view();
-  }
-
   bounds_retry_count_ = 0;
 
   std::u16string_view trimmed_text =
       base::TrimWhitespace(selected_text, base::TRIM_ALL);
+  const bool eligible_for_display =
+      !trimmed_text.empty() && !web_contents()->IsFocusedElementEditable() &&
+      trimmed_text.length() <= kMaxSelectionLength &&
+      HasMinSelectionLength(trimmed_text);
 
   std::u16string stored_text;
-  if (trimmed_text.length() <= kMaxSelectionLength &&
-      HasMinSelectionLength(trimmed_text)) {
+  if (eligible_for_display) {
     stored_text = std::u16string(trimmed_text);
+  } else if (!trimmed_text.empty()) {
+    stored_text = ElideSelectedText(trimmed_text);
   }
   std::optional<content::GlobalRenderFrameHostToken> frame_token;
-  if (render_frame_host) {
+  if (render_frame_host && !trimmed_text.empty()) {
     frame_token = render_frame_host->GetGlobalFrameToken();
   }
-  pending_selection_ = SelectionState{.text = std::move(stored_text),
-                                      .frame_token = frame_token};
+  // If //content already recognizes the field as password-like,
+  // it passes an empty string to OnTextSelectionChanged().
+  pending_selection_ =
+      SelectionState{.text = std::move(stored_text),
+                     .frame_token = frame_token,
+                     .eligible_for_display = eligible_for_display};
 
   // If not in the process of selecting, process the selection immediately.
   if (!is_selecting_) {
@@ -272,6 +277,34 @@ const std::u16string& GlicSelectionObserver::GetSelectedText() const {
   return last_selection_.text;
 }
 
+bool GlicSelectionObserver::IsSelectionEligibleForDisplay() const {
+  return last_selection_.eligible_for_display;
+}
+
+base::ScopedClosureRunner GlicSelectionObserver::GetScopedSelectionContext() {
+  if (last_selection_.eligible_for_display || last_selection_.text.empty()) {
+    return base::ScopedClosureRunner();
+  }
+  auto* sender = GetSelectionContextSender();
+  if (!sender) {
+    return base::ScopedClosureRunner();
+  }
+  const std::u16string text = last_selection_.text;
+  sender->SetText(text);
+  return base::ScopedClosureRunner(
+      base::BindOnce(&GlicSelectionObserver::ClearScopedSelectionContext,
+                     weak_ptr_factory_.GetWeakPtr(), text));
+}
+
+void GlicSelectionObserver::ClearScopedSelectionContext(
+    const std::u16string& text) {
+  if (auto* sender = GetSelectionContextSender();
+      !last_selection_.eligible_for_display && sender &&
+      sender->GetText() == text) {
+    sender->SetText(u"");
+  }
+}
+
 void GlicSelectionObserver::UpdateSelectionStateFromContextMenu(
     content::RenderFrameHost* render_frame_host,
     const std::u16string& selected_text,
@@ -285,6 +318,7 @@ void GlicSelectionObserver::UpdateSelectionStateFromContextMenu(
     last_selection_.frame_token.reset();
   }
   if (source == SelectionSource::kAutomatic &&
+      last_selection_.eligible_for_display &&
       last_selection_.text == selected_text && has_sent_selection_context()) {
     return;
   }
@@ -463,6 +497,7 @@ void GlicSelectionObserver::UpdateSelectionState(
     bool is_pending_selection,
     SelectionSource source) {
   last_selection_.text = selected_text;
+  last_selection_.eligible_for_display = !selected_text.empty();
   entity_classification_subscription_ = {};
 
   auto* sender = GetSelectionContextSender();
@@ -553,8 +588,7 @@ void GlicSelectionObserver::ShowSelectionAffordance(
     // Retry showing the widget, bounds might not be available yet due
     // to IPC timing (especially on double click).
     bounds_retry_count_++;
-    pending_selection_ = SelectionState{
-        .text = selected_text, .frame_token = last_selection_.frame_token};
+    pending_selection_ = last_selection_;
     base::SequencedTaskRunner::GetCurrentDefault()->PostDelayedTask(
         FROM_HERE,
         base::BindOnce(&GlicSelectionObserver::ProcessPendingSelection,
@@ -583,9 +617,20 @@ void GlicSelectionObserver::ProcessPendingSelection() {
   }
   counted_follow_up_selection_hash_ = follow_up_selection_hash_;
 
-  last_selection_.frame_token = pending.frame_token;
-  UpdateSelectionState(pending.text, /*is_pending_selection=*/true,
+  if (pending.eligible_for_display) {
+    last_selection_.frame_token = pending.frame_token;
+    UpdateSelectionState(pending.text, /*is_pending_selection=*/true,
+                         SelectionSource::kAutomatic);
+    return;
+  }
+
+  // Clear Inline Cue and Text Selection in Glic state while keeping the elided
+  // selection and frame for overlay pre-selection.
+  UpdateSelectionState(std::u16string(), /*is_pending_selection=*/true,
                        SelectionSource::kAutomatic);
+  if (!pending.text.empty()) {
+    last_selection_ = std::move(pending);
+  }
 }
 
 void GlicSelectionObserver::ResetPendingSelection() {
@@ -692,7 +737,8 @@ void GlicSelectionObserver::ProcessInputEvent(
       if ((is_shift && is_navigation_key) || is_select_all) {
         is_key_selection_ = true;
         is_selecting_ = true;
-        if (!last_selection_.text.empty()) {
+        if (!last_selection_.text.empty() &&
+            last_selection_.eligible_for_display) {
           pending_selection_ = last_selection_;
         } else {
           ResetPendingSelection();

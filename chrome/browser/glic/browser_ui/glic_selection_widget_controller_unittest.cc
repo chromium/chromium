@@ -61,11 +61,18 @@ class TestGlicSelectionWidgetControllerDelegate
   const std::u16string& GetSelectedText() const override {
     return selected_text_;
   }
+  bool IsSelectionEligibleForDisplay() const override {
+    return eligible_for_display_.value_or(!selected_text_.empty());
+  }
 
   void set_selected_text(const std::u16string& text) { selected_text_ = text; }
+  void set_eligible_for_display(bool eligible) {
+    eligible_for_display_ = eligible;
+  }
 
  private:
   std::u16string selected_text_;
+  std::optional<bool> eligible_for_display_;
 };
 
 class TestGlicSelectionWidgetController : public GlicSelectionWidgetController {
@@ -397,9 +404,9 @@ TEST_F(GlicSelectionWidgetControllerPromptTest,
             ElideSelectedText(long_text));
 }
 
-// A click that comes after the selection cleared doesn't invoke or record.
+// A click with an empty or ineligible selection doesn't invoke or record.
 TEST_F(GlicSelectionWidgetControllerPromptTest,
-       AskGeminiIgnoresEmptySelection) {
+       AskGeminiIgnoresEmptyOrIneligibleSelection) {
   tabs::MockTabInterface mock_tab;
   ON_CALL(mock_tab, GetContents())
       .WillByDefault(testing::Return(web_contents()));
@@ -415,6 +422,8 @@ TEST_F(GlicSelectionWidgetControllerPromptTest,
       .Times(0);
   base::HistogramTester histogram_tester;
   CallOnAskGemini(u"");
+  delegate_.set_eligible_for_display(false);
+  CallOnAskGemini(u"ab");
   histogram_tester.ExpectTotalCount("Glic.Selection.Action.PreFre", 0);
   histogram_tester.ExpectTotalCount("Glic.Selection.Action.PostFre", 0);
 }

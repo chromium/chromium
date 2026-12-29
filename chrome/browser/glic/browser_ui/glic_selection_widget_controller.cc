@@ -124,7 +124,9 @@ void GlicSelectionWidgetController::OnAskGemini() {
   if (!web_contents()) {
     return;
   }
-  const std::u16string selected_text = delegate_->GetSelectedText();
+  const std::u16string selected_text =
+      delegate_->IsSelectionEligibleForDisplay() ? delegate_->GetSelectedText()
+                                                 : std::u16string();
   Profile* profile =
       Profile::FromBrowserContext(web_contents()->GetBrowserContext());
   const bool small_chip = GetGlicProviderSpec(profile).SupportsFeature(
@@ -371,16 +373,18 @@ void GlicSelectionWidgetController::ShowSelectionOverlay() {
   }
   // When the side panel is not open, show the overlay directly with the
   // current selection.
-  if (std::optional<gfx::Rect> bounds =
-          delegate_->GetCurrentSelectionBounds()) {
-    controller->ShowWithSelection(
-        delegate_->GetSelectedFrame(), *bounds,
-        selection::InteractionOptions::New(
-            /*hide_handles=*/true, /*skip_intro_animation=*/true),
-        ::selection::EntryPoint::kInlineCue);
-  } else {
-    controller->Show(/*options=*/nullptr, ::selection::EntryPoint::kInlineCue);
+  if (delegate_->IsSelectionEligibleForDisplay()) {
+    if (std::optional<gfx::Rect> bounds =
+            delegate_->GetCurrentSelectionBounds()) {
+      controller->ShowWithSelection(
+          delegate_->GetSelectedFrame(), *bounds,
+          selection::InteractionOptions::New(
+              /*hide_handles=*/true, /*skip_intro_animation=*/true),
+          ::selection::EntryPoint::kInlineCue);
+      return;
+    }
   }
+  controller->Show(/*options=*/nullptr, ::selection::EntryPoint::kInlineCue);
 }
 
 bool GlicSelectionWidgetController::ShouldShowSelectionWidget() {

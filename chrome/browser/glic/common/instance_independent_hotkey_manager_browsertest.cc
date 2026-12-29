@@ -31,9 +31,11 @@
 #include "chrome/browser/glic/glic_selection_observer.h"
 #include "chrome/browser/glic/public/glic_side_panel_coordinator.h"
 #include "chrome/browser/glic/selection/selection_overlay_controller.h"
+#include "chrome/browser/selection/page_selection.h"
 #include "chrome/common/chrome_features.h"
 #include "components/tabs/public/tab_interface.h"
 #include "content/public/browser/web_contents.h"
+#include "content/public/test/browser_test_utils.h"
 #endif
 
 #if BUILDFLAG(IS_CHROMEOS)
@@ -373,6 +375,42 @@ IN_PROC_BROWSER_TEST_F(
       mojom::InvocationSource::kCaptureRegionHotkey, 0);
 
   controller->Close();
+}
+
+IN_PROC_BROWSER_TEST_F(InstanceIndependentHotkeyManagerPromptBoxBrowserTest,
+                       CaptureRegionHotkeyPreselectsLongTextSelection) {
+  tabs::TabInterface* tab = CreateAndActivateTab(GetSimpleTestUrl());
+  content::WebContents* web_contents = tab->GetContents();
+  auto* controller =
+      SelectionOverlayController::FromTabWebContents(web_contents);
+  ASSERT_TRUE(controller);
+  auto* selection_observer = GlicSelectionObserver::From(tab);
+  ASSERT_TRUE(selection_observer);
+
+  web_contents->Focus();
+  ASSERT_TRUE(content::ExecJs(
+      web_contents,
+      R"js(document.body.innerHTML = '<p>' + 'a'.repeat(1200) + '</p>';)js"));
+  web_contents->SelectAll();
+  ASSERT_TRUE(base::test::RunUntil([selection_observer]() {
+    return selection_observer->GetCurrentSelectionBounds().has_value();
+  }));
+  EXPECT_FALSE(selection_observer->IsSelectionEligibleForDisplay());
+  ASSERT_TRUE(::selection::PageSelection::From(tab));
+  EXPECT_TRUE(::selection::PageSelection::From(tab)->GetText().empty());
+
+  TriggerHotkey(LocalHotkeyManager::Command::kCaptureRegion);
+  ASSERT_OK(RunUntilEqual(
+      [controller]() { return controller->state(); },
+      SelectionOverlayController::State::kOverlay,
+      "Timeout waiting for SelectionOverlayController state to be kOverlay"));
+  EXPECT_EQ(controller->GetSelectedRegionCount(), 1u);
+  EXPECT_EQ(::selection::PageSelection::From(tab)->GetText(),
+            selection_observer->GetSelectedText());
+  EXPECT_FALSE(selection_observer->IsSelectionEligibleForDisplay());
+
+  controller->Close();
+  EXPECT_TRUE(::selection::PageSelection::From(tab)->GetText().empty());
 }
 
 IN_PROC_BROWSER_TEST_F(InstanceIndependentHotkeyManagerPromptBoxBrowserTest,

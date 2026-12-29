@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -55,7 +56,7 @@ mojom::AdditionalContextPtr CreateTextSelectionContext(
   return context;
 }
 
-std::u16string ElideSelectedText(const std::u16string& selected_text) {
+std::u16string ElideSelectedText(std::u16string_view selected_text) {
   // `gfx::ElideString()` always assigns `text`.
   std::u16string text;
   gfx::ElideString(selected_text, kMaxSelectionLengthSentToPanel, &text);

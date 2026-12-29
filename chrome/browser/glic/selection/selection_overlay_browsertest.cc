@@ -3,16 +3,20 @@
 // found in the LICENSE file.
 
 #include <limits>
+#include <string>
+#include <string_view>
 #include <utility>
 #include <variant>
 #include <vector>
 
 #include "base/callback_list.h"
 #include "base/check_deref.h"
+#include "base/feature_list.h"
 #include "base/files/file_util.h"
 #include "base/files/scoped_temp_dir.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
+#include "base/memory/raw_ptr.h"
 #include "base/memory/stack_allocated.h"
 #include "base/memory/weak_ptr.h"
 #include "base/metrics/statistics_recorder.h"
@@ -25,6 +29,7 @@
 #include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
 #include "base/threading/thread_restrictions.h"
+#include "base/unguessable_token.h"
 #include "build/build_config.h"
 #include "chrome/browser/actor/actor_keyed_service.h"
 #include "chrome/browser/actor/actor_task.h"
@@ -50,6 +55,7 @@
 #include "chrome/browser/glic/public/provider_features.h"
 #include "chrome/browser/glic/selection/explain_suggestion.h"
 #include "chrome/browser/glic/selection/explain_suggestion_fre.h"
+#include "chrome/browser/glic/selection/selection_context.h"
 #include "chrome/browser/glic/selection/selection_overlay_controller.h"
 #include "chrome/browser/glic/selection/selection_overlay_invocation_helper.h"
 #include "chrome/browser/glic/selection/selection_overlay_untrusted_ui.h"
@@ -116,6 +122,8 @@
 #include "content/public/browser/keyboard_event_processing_result.h"
 #include "content/public/browser/navigation_controller.h"
 #include "content/public/browser/reload_type.h"
+#include "content/public/browser/render_frame_host.h"
+#include "content/public/browser/render_widget_host_view.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_contents_delegate.h"
 #include "content/public/browser/web_ui.h"
@@ -124,6 +132,7 @@
 #include "content/public/test/browser_test_utils.h"
 #include "content/public/test/hit_test_region_observer.h"
 #include "content/public/test/test_navigation_observer.h"
+#include "content/public/test/text_input_test_utils.h"
 #include "content/public/test/url_loader_interceptor.h"
 #include "extensions/common/switches.h"
 #include "mojo/public/cpp/bindings/associated_receiver.h"
@@ -143,12 +152,14 @@
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/common/input/web_input_event.h"
 #include "ui/actions/actions.h"
+#include "ui/base/ime/text_input_type.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/base/mojom/ui_base_types.mojom-shared.h"
 #include "ui/base/unowned_user_data/user_data_factory.h"
 #include "ui/events/keycodes/keyboard_codes.h"
 #include "ui/gfx/geometry/point.h"
 #include "ui/gfx/geometry/rect.h"
+#include "ui/gfx/geometry/rect_f.h"
 #include "ui/gfx/geometry/size.h"
 #include "ui/views/controls/webview/webview.h"
 #include "ui/views/widget/any_widget_observer.h"
@@ -986,6 +997,17 @@ class SelectionOverlayPromptBrowserTest : public GlicBrowserTest {
         {});
   }
   ~SelectionOverlayPromptBrowserTest() override = default;
+
+ protected:
+  struct PreselectedLongTextSession {
+    raw_ptr<tabs::TabInterface> tab = nullptr;
+    raw_ptr<SelectionOverlayController> controller = nullptr;
+    raw_ptr<GlicSelectionObserver> selection_observer = nullptr;
+  };
+
+  void CaptureLongTextSelection(
+      mojo::PendingReceiver<mojom::CaptureRegionObserver>& receiver,
+      PreselectedLongTextSession& session);
 
  private:
   base::test::ScopedFeatureList scoped_feature_list_;
@@ -1887,6 +1909,16 @@ class RecordingPromptEndpoint : public ::selection::PromptEndpoint {
   gfx::Size last_screenshot_size;
   std::optional<::selection::AreaOfInterest> last_aoi;
 };
+
+RecordingPromptEndpoint& InstallRecordingEndpoint(
+    SelectionOverlayController& controller) {
+  auto endpoint = std::make_unique<RecordingPromptEndpoint>();
+  RecordingPromptEndpoint& endpoint_ref = *endpoint;
+  std::vector<std::unique_ptr<::selection::PromptEndpoint>> endpoints;
+  endpoints.push_back(std::move(endpoint));
+  controller.SetPromptEndpointsForTesting(std::move(endpoints));
+  return endpoint_ref;
+}
 
 }  // namespace
 
@@ -2967,7 +2999,8 @@ class SelectionOverlayTextSelectionBrowserTest : public GlicBrowserTest {
         {::features::kGlicCaptureRegion,
          ::features::kGlicSelectionOverlayPrompt,
          ::features::kGlicSelectionSmallChip},
-        {::features::kGlicSelectionPrompt});
+        {::features::kGlicSelectionPrompt,
+         ::features::kGlicSelectionOverlayPromptBox});
   }
   ~SelectionOverlayTextSelectionBrowserTest() override = default;
 
@@ -3140,6 +3173,132 @@ IN_PROC_BROWSER_TEST_F(SelectionOverlayPromptBrowserTest,
 
   controller->Close();
   EXPECT_EQ(controller->GetSelectedRegionCount(), 0u);
+}
+
+void SelectionOverlayPromptBrowserTest::CaptureLongTextSelection(
+    mojo::PendingReceiver<mojom::CaptureRegionObserver>& receiver,
+    PreselectedLongTextSession& session) {
+  tabs::TabInterface* tab = CreateAndActivateTab(GetSimpleTestUrl());
+  content::WebContents* web_contents = tab->GetContents();
+  auto* controller =
+      SelectionOverlayController::FromTabWebContents(web_contents);
+  ASSERT_TRUE(controller);
+  auto* selection_observer = GlicSelectionObserver::From(tab);
+  ASSERT_TRUE(selection_observer);
+
+  ASSERT_TRUE(content::ExecJs(web_contents,
+                              "document.body.textContent = 'a'.repeat(1200);"));
+  ASSERT_TRUE(SelectAllAndWaitForBounds(web_contents));
+  ASSERT_TRUE(base::test::RunUntil([selection_observer]() {
+    return selection_observer->GetCurrentSelectionBounds().has_value();
+  }));
+  EXPECT_FALSE(selection_observer->IsSelectionEligibleForDisplay());
+  ASSERT_TRUE(OpenGlicForActiveTab().has_value());
+  EXPECT_FALSE(selection_observer->has_sent_selection_context());
+
+  mojo::PendingRemote<mojom::CaptureRegionObserver> observer;
+  receiver = observer.InitWithNewPipeAndPassReceiver();
+  SelectionOverlayController::CaptureRegion(
+      tab,
+      GlicKeyedService::Get(tab->GetProfile())
+          ->active_instance_sharing_manager(),
+      std::move(observer), /*options=*/nullptr);
+
+  ASSERT_EQ(controller->GetSelectedRegionCount(), 1u);
+  ASSERT_TRUE(base::test::RunUntil([selection_observer]() {
+    return selection_observer->has_sent_selection_context();
+  }));
+  ASSERT_TRUE(::selection::PageSelection::From(tab));
+  EXPECT_EQ(::selection::PageSelection::From(tab)->GetText(),
+            ElideSelectedText(std::u16string(1200, 'a')));
+  EXPECT_FALSE(selection_observer->IsSelectionEligibleForDisplay());
+
+  session = {tab, controller, selection_observer};
+}
+
+IN_PROC_BROWSER_TEST_F(SelectionOverlayPromptBrowserTest,
+                       CaptureRegionPreselectsLongTextSelectionWithPromptBox) {
+  ScopedPageContextEligibilityForTesting scoped_eligibility;
+  mojo::PendingReceiver<mojom::CaptureRegionObserver> receiver;
+  PreselectedLongTextSession session;
+  ASSERT_NO_FATAL_FAILURE(CaptureLongTextSelection(receiver, session));
+
+  // Adding a second region keeps the pre-selected text region alive in
+  // `PageSelection`; closing the overlay destroys it and clears the panel.
+  auto* handler = static_cast<selection::SelectionOverlayPageHandler*>(
+      session.controller.get());
+  const auto drawn_region_id = base::UnguessableToken::Create();
+  handler->AdjustRegion(
+      selection::SelectedRegion::New(
+          drawn_region_id,
+          selection::RegionShape::NewRect(gfx::RectF(0.5f, 0.5f, 0.2f, 0.2f))),
+      /*is_using_keyboard=*/false);
+  EXPECT_EQ(::selection::PageSelection::From(session.tab)->GetText(),
+            ElideSelectedText(std::u16string(1200, 'a')));
+
+  handler->DeleteRegion(drawn_region_id, /*is_using_keyboard=*/false);
+  EXPECT_EQ(::selection::PageSelection::From(session.tab)->GetText(),
+            ElideSelectedText(std::u16string(1200, 'a')));
+  EXPECT_TRUE(session.selection_observer->has_sent_selection_context());
+
+  session.controller->Close();
+  EXPECT_EQ(session.controller->GetSelectedRegionCount(), 0u);
+  EXPECT_TRUE(::selection::PageSelection::From(session.tab)->GetText().empty());
+  EXPECT_FALSE(session.selection_observer->has_sent_selection_context());
+}
+
+IN_PROC_BROWSER_TEST_F(SelectionOverlayPromptBrowserTest,
+                       AdjustingPreselectedTextRegionClearsSelectionContext) {
+  ScopedPageContextEligibilityForTesting scoped_eligibility;
+  mojo::PendingReceiver<mojom::CaptureRegionObserver> receiver;
+  PreselectedLongTextSession session;
+  ASSERT_NO_FATAL_FAILURE(CaptureLongTextSelection(receiver, session));
+
+  const std::optional<base::UnguessableToken> preselected_region_id =
+      session.controller->GetActiveRegionIdForTesting();
+  ASSERT_TRUE(preselected_region_id.has_value());
+
+  // Adjusting the original pre-selected text region in place clears the scoped
+  // text selection context before the overlay closes.
+  auto* handler = static_cast<selection::SelectionOverlayPageHandler*>(
+      session.controller.get());
+  handler->AdjustRegion(
+      selection::SelectedRegion::New(
+          *preselected_region_id,
+          selection::RegionShape::NewRect(gfx::RectF(0.1f, 0.1f, 0.2f, 0.2f))),
+      /*is_using_keyboard=*/false);
+  EXPECT_EQ(session.controller->GetSelectedRegionCount(), 1u);
+  EXPECT_TRUE(::selection::PageSelection::From(session.tab)->GetText().empty());
+  EXPECT_FALSE(session.selection_observer->has_sent_selection_context());
+
+  session.controller->Close();
+}
+
+IN_PROC_BROWSER_TEST_F(SelectionOverlayTextSelectionBrowserTest,
+                       CaptureRegionIgnoresSkippedSelectionWithoutPromptBox) {
+  tabs::TabInterface* tab = CreateAndActivateTab(GetSimpleTestUrl());
+  content::WebContents* web_contents = tab->GetContents();
+  auto* controller =
+      SelectionOverlayController::FromTabWebContents(web_contents);
+  ASSERT_TRUE(controller);
+  auto* selection_observer = GlicSelectionObserver::From(tab);
+  ASSERT_TRUE(selection_observer);
+
+  ASSERT_TRUE(content::ExecJs(web_contents,
+                              "document.body.textContent = 'a'.repeat(1200);"));
+  ASSERT_TRUE(SelectAllAndWaitForBounds(web_contents));
+  ASSERT_TRUE(base::test::RunUntil([selection_observer]() {
+    return selection_observer->GetCurrentSelectionBounds().has_value();
+  }));
+  EXPECT_FALSE(selection_observer->GetSelectedText().empty());
+  EXPECT_FALSE(selection_observer->IsSelectionEligibleForDisplay());
+  ASSERT_TRUE(OpenGlicForActiveTab().has_value());
+
+  StartCaptureRegion(tab);
+
+  EXPECT_EQ(controller->GetSelectedRegionCount(), 0u);
+
+  controller->Close();
 }
 
 IN_PROC_BROWSER_TEST_F(SelectionOverlayTextSelectionBrowserTest,
@@ -4633,6 +4792,184 @@ IN_PROC_BROWSER_TEST_F(SelectionOverlayPromptBrowserTest,
                                       ::selection::EntryPoint::kToolbarButton,
                                       1);
   histogram_tester.ExpectTotalCount("Glic.Invoke.InvocationSource", 0);
+}
+
+IN_PROC_BROWSER_TEST_F(SelectionOverlayPromptBrowserTest,
+                       InvokeSelectionOverlayPreselectsSkippedTextSelections) {
+  auto verify_preselects = [this](const char* setup_js,
+                                  std::u16string_view expected_text,
+                                  bool expect_editable) {
+    tabs::TabInterface* tab = CreateAndActivateTab(GetSimpleTestUrl());
+    content::WebContents* web_contents = tab->GetContents();
+    auto* controller =
+        SelectionOverlayController::FromTabWebContents(web_contents);
+    ASSERT_TRUE(controller);
+    auto* selection_observer = GlicSelectionObserver::From(tab);
+    ASSERT_TRUE(selection_observer);
+
+    web_contents->Focus();
+    ASSERT_TRUE(content::ExecJs(web_contents, setup_js));
+    if (expect_editable) {
+      ASSERT_TRUE(base::test::RunUntil([web_contents]() {
+        return web_contents->IsFocusedElementEditable();
+      }));
+    }
+    ASSERT_TRUE(SelectAllAndWaitForBounds(web_contents));
+    ASSERT_TRUE(base::test::RunUntil([selection_observer]() {
+      return selection_observer->GetCurrentSelectionBounds().has_value();
+    }));
+    EXPECT_FALSE(selection_observer->IsSelectionEligibleForDisplay());
+    EXPECT_EQ(selection_observer->GetSelectedText(), expected_text);
+    ASSERT_TRUE(::selection::PageSelection::From(tab));
+    EXPECT_TRUE(::selection::PageSelection::From(tab)->GetText().empty());
+
+    RecordingPromptEndpoint& endpoint = InstallRecordingEndpoint(*controller);
+
+    InvokeSelectionOverlay(*tab, ::selection::EntryPoint::kToolbarButton);
+    ASSERT_TRUE(base::test::RunUntil([controller]() {
+      return controller->state() ==
+                 SelectionOverlayController::State::kOverlay &&
+             controller->HasPageContextForTesting();
+    }));
+    EXPECT_EQ(controller->GetSelectedRegionCount(), 1u);
+    EXPECT_EQ(::selection::PageSelection::From(tab)->GetText(), expected_text);
+    EXPECT_FALSE(selection_observer->IsSelectionEligibleForDisplay());
+
+    static_cast<selection::SelectionOverlayPageHandler*>(controller)
+        ->SubmitPrompt("Explain");
+    EXPECT_EQ(controller->state(), SelectionOverlayController::State::kOff);
+    EXPECT_EQ(endpoint.submit_count, 1);
+    ASSERT_TRUE(endpoint.last_aoi.has_value());
+    EXPECT_TRUE(endpoint.last_aoi->is_text_selection);
+    // Submitting hands the text to the sender like a normal selection.
+    EXPECT_EQ(::selection::PageSelection::From(tab)->GetText(), expected_text);
+  };
+
+  ASSERT_NO_FATAL_FAILURE(verify_preselects(
+      R"js(document.body.innerHTML = '<p>' + 'a'.repeat(1200) + '</p>';)js",
+      ElideSelectedText(std::u16string(1200, 'a')), /*expect_editable=*/false));
+  ASSERT_NO_FATAL_FAILURE(
+      verify_preselects(R"js(document.body.innerHTML = '<p>ab</p>';)js", u"ab",
+                        /*expect_editable=*/false));
+  ASSERT_NO_FATAL_FAILURE(verify_preselects(R"js(
+    document.body.innerHTML = '';
+    const input = document.createElement('input');
+    input.value = 'pressure';
+    document.body.appendChild(input);
+    input.focus();
+  )js",
+                                            u"pressure",
+                                            /*expect_editable=*/true));
+}
+
+IN_PROC_BROWSER_TEST_F(SelectionOverlayPromptBrowserTest,
+                       InvokeSelectionOverlayExcludesPasswordSelection) {
+  tabs::TabInterface* tab = CreateAndActivateTab(GetSimpleTestUrl());
+  content::WebContents* web_contents = tab->GetContents();
+  auto* controller =
+      SelectionOverlayController::FromTabWebContents(web_contents);
+  ASSERT_TRUE(controller);
+  auto* selection_observer = GlicSelectionObserver::From(tab);
+  ASSERT_TRUE(selection_observer);
+
+  // Start with a normal selection so selecting the password input must actively
+  // clear observer state.
+  web_contents->Focus();
+  ASSERT_TRUE(content::ExecJs(
+      web_contents, R"js(document.body.innerHTML = '<p>initial text</p>';)js"));
+  ASSERT_TRUE(SelectAllAndWaitForBounds(web_contents));
+  ASSERT_TRUE(base::test::RunUntil([selection_observer]() {
+    return selection_observer->GetSelectedText() == u"initial text" &&
+           selection_observer->GetCurrentSelectionBounds().has_value();
+  }));
+
+  ASSERT_TRUE(content::ExecJs(web_contents, R"js(
+    const input = document.createElement('input');
+    input.type = 'password';
+    input.value = 'secret';
+    document.body.appendChild(input);
+    input.focus();
+  )js"));
+  ASSERT_TRUE(base::test::RunUntil([web_contents]() {
+    return web_contents->IsFocusedElementEditable() &&
+           !web_contents
+                ->GetTextSelectionBounds(web_contents->GetPrimaryMainFrame())
+                .has_value();
+  }));
+  ASSERT_TRUE(SelectAllAndWaitForBounds(web_contents));
+  ASSERT_TRUE(base::test::RunUntil([web_contents, selection_observer]() {
+    content::RenderFrameHost* frame = web_contents->GetFocusedFrame();
+    return frame && frame->GetView() &&
+           selection_observer->GetSelectedText().empty() &&
+           !selection_observer->GetCurrentSelectionBounds().has_value() &&
+           frame->GetView()->GetSelectedText().empty();
+  }));
+
+  InvokeSelectionOverlay(*tab, ::selection::EntryPoint::kToolbarButton);
+  ASSERT_TRUE(base::test::RunUntil([controller]() {
+    return controller->state() == SelectionOverlayController::State::kOverlay;
+  }));
+  EXPECT_EQ(controller->GetSelectedRegionCount(), 0u);
+  controller->Close();
+}
+
+IN_PROC_BROWSER_TEST_F(
+    SelectionOverlayPromptBrowserTest,
+    InvokeSelectionOverlayExcludesRetroactivelyMaskedSelection) {
+  tabs::TabInterface* tab = CreateAndActivateTab(GetSimpleTestUrl());
+  content::WebContents* web_contents = tab->GetContents();
+  auto* controller =
+      SelectionOverlayController::FromTabWebContents(web_contents);
+  ASSERT_TRUE(controller);
+  auto* selection_observer = GlicSelectionObserver::From(tab);
+  ASSERT_TRUE(selection_observer);
+
+  web_contents->Focus();
+  ASSERT_TRUE(content::ExecJs(web_contents, R"js(
+    const input = document.createElement('input');
+    input.value = 'sensitive';
+    document.body.appendChild(input);
+    input.focus();
+  )js"));
+  ASSERT_TRUE(base::test::RunUntil(
+      [web_contents]() { return web_contents->IsFocusedElementEditable(); }));
+  ASSERT_TRUE(SelectAllAndWaitForBounds(web_contents));
+  ASSERT_TRUE(base::test::RunUntil([web_contents, selection_observer]() {
+    content::RenderFrameHost* frame = web_contents->GetFocusedFrame();
+    return frame && frame->GetView() &&
+           frame->GetView()->GetSelectedText() == u"sensitive" &&
+           selection_observer->GetSelectedText() == u"sensitive" &&
+           selection_observer->GetCurrentSelectionBounds().has_value();
+  }));
+  EXPECT_FALSE(selection_observer->IsSelectionEligibleForDisplay());
+  ASSERT_TRUE(::selection::PageSelection::From(tab));
+  EXPECT_TRUE(::selection::PageSelection::From(tab)->GetText().empty());
+
+  // Retroactively mark the focused view password-like so `TextInputManager`
+  // masks the selection without firing
+  // `WebContentsObserver::OnTextSelectionChanged()`.
+  content::RenderFrameHost* frame = web_contents->GetFocusedFrame();
+  ASSERT_TRUE(frame);
+  content::RenderWidgetHostView* view = frame->GetView();
+  ASSERT_TRUE(view);
+  content::TextInputStateSender sender(view);
+  sender.SetType(ui::TEXT_INPUT_TYPE_PASSWORD);
+  sender.Send();
+
+  EXPECT_TRUE(view->GetSelectedText().empty());
+  EXPECT_EQ(selection_observer->GetSelectedText(), u"sensitive");
+  EXPECT_TRUE(selection_observer->GetCurrentSelectionBounds().has_value());
+  EXPECT_TRUE(::selection::PageSelection::From(tab)->GetText().empty());
+
+  InvokeSelectionOverlay(*tab, ::selection::EntryPoint::kToolbarButton);
+  EXPECT_EQ(controller->GetSelectedRegionCount(), 0u);
+  EXPECT_TRUE(::selection::PageSelection::From(tab)->GetText().empty());
+  ASSERT_TRUE(base::test::RunUntil([controller]() {
+    return controller->state() == SelectionOverlayController::State::kOverlay;
+  }));
+  EXPECT_EQ(controller->GetSelectedRegionCount(), 0u);
+  EXPECT_TRUE(::selection::PageSelection::From(tab)->GetText().empty());
+  controller->Close();
 }
 
 // Discarding and reloading a tab preserves text pre-selection.

@@ -25,6 +25,7 @@
 #include "chrome/browser/renderer_context_menu/render_view_context_menu_test_util.h"
 #include "chrome/browser/search_engines/template_url_service_factory.h"
 #include "chrome/browser/search_engines/template_url_service_test_util.h"
+#include "chrome/browser/selection/page_selection.h"
 #include "chrome/browser/signin/identity_manager_factory.h"
 #include "chrome/browser/ui/browser_tabstrip.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
@@ -1721,8 +1722,9 @@ IN_PROC_BROWSER_TEST_F(GlicSmartSuggestionContextMenuBrowserTest,
   auto* selection_observer = GlicSelectionObserver::From(tab);
   ASSERT_TRUE(selection_observer);
 
-  // Editable selections are not auto-tracked by GlicSelectionObserver, so this
-  // also verifies HandleSmartSuggestionClick() skips updating it offscreen.
+  // Editable selections are not eligible for Inline Cue or Text Selection in
+  // Glic, so this also verifies HandleSmartSuggestionClick() skips promoting it
+  // offscreen.
   web_contents->Focus();
   ASSERT_TRUE(content::ExecJs(web_contents, R"js(
     document.body.style.margin = '0';
@@ -1742,7 +1744,9 @@ IN_PROC_BROWSER_TEST_F(GlicSmartSuggestionContextMenuBrowserTest,
         web_contents->GetPrimaryMainFrame());
     return bounds.has_value() && !bounds->IsEmpty();
   }));
-  EXPECT_TRUE(selection_observer->GetSelectedText().empty());
+  EXPECT_FALSE(selection_observer->IsSelectionEligibleForDisplay());
+  ASSERT_TRUE(::selection::PageSelection::From(tab));
+  EXPECT_TRUE(::selection::PageSelection::From(tab)->GetText().empty());
 
   ASSERT_TRUE(content::ExecJs(web_contents, "window.scrollTo(0, 2000);"));
   ASSERT_TRUE(base::test::RunUntil([web_contents]() {
@@ -1763,7 +1767,8 @@ IN_PROC_BROWSER_TEST_F(GlicSmartSuggestionContextMenuBrowserTest,
                           SelectionOverlayController::State::kOverlay,
                           "Timed out waiting for the selection overlay."));
   EXPECT_EQ(controller->GetSelectedRegionCount(), 0u);
-  EXPECT_TRUE(selection_observer->GetSelectedText().empty());
+  EXPECT_FALSE(selection_observer->IsSelectionEligibleForDisplay());
+  EXPECT_TRUE(::selection::PageSelection::From(tab)->GetText().empty());
   content::RenderFrameHost* overlay_frame = controller->GetOverlayMainFrame();
   ASSERT_TRUE(overlay_frame);
   ASSERT_TRUE(base::test::RunUntil([overlay_frame]() {
@@ -1794,9 +1799,9 @@ IN_PROC_BROWSER_TEST_F(GlicSmartSuggestionContextMenuBrowserTest,
   auto* selection_observer = GlicSelectionObserver::From(tab);
   ASSERT_TRUE(selection_observer);
 
-  // Select text inside an <input>: Blink reports selection bounds to
-  // WebContents, while GlicSelectionObserver ignores automatic editable
-  // selections until the user explicitly invokes the context menu.
+  // Select text inside an <input>: GlicSelectionObserver tracks its bounds for
+  // overlay pre-selection, while leaving Inline Cue and Text Selection in Glic
+  // empty until the user explicitly invokes the context menu.
   web_contents->Focus();
   ASSERT_TRUE(content::ExecJs(web_contents, R"js(
     const input = document.createElement('input');
@@ -1811,7 +1816,9 @@ IN_PROC_BROWSER_TEST_F(GlicSmartSuggestionContextMenuBrowserTest,
         web_contents->GetPrimaryMainFrame());
     return bounds.has_value() && !bounds->IsEmpty();
   }));
-  EXPECT_FALSE(selection_observer->GetCurrentSelectionBounds().has_value());
+  EXPECT_FALSE(selection_observer->IsSelectionEligibleForDisplay());
+  ASSERT_TRUE(::selection::PageSelection::From(tab));
+  EXPECT_TRUE(::selection::PageSelection::From(tab)->GetText().empty());
 
   content::ContextMenuParams params;
   params.selection_text = u"pressure";
@@ -1829,6 +1836,7 @@ IN_PROC_BROWSER_TEST_F(GlicSmartSuggestionContextMenuBrowserTest,
   // from the toolbar button: the observer must still resolve selection bounds.
   controller->Close();
   EXPECT_EQ(controller->state(), SelectionOverlayController::State::kOff);
+  EXPECT_TRUE(selection_observer->IsSelectionEligibleForDisplay());
   EXPECT_TRUE(selection_observer->GetCurrentSelectionBounds().has_value());
 
   InvokeSelectionOverlay(*tab, ::selection::EntryPoint::kToolbarButton);

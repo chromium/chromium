@@ -7,6 +7,7 @@
 
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -38,7 +39,7 @@ mojom::AdditionalContextPtr CreateTextSelectionContext(
     SelectionTextLength text_length);
 
 // Returns `selected_text` elided the way `kElided` sends it to the panel.
-std::u16string ElideSelectedText(const std::u16string& selected_text);
+std::u16string ElideSelectedText(std::u16string_view selected_text);
 
 // The selected text in `context`, a context from
 // `CreateTextSelectionContext()`, or nullopt if it has none.

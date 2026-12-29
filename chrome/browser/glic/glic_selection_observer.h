@@ -24,6 +24,10 @@
 #include "ui/gfx/geometry/rect.h"
 #include "ui/gfx/geometry/size.h"
 
+namespace base {
+class ScopedClosureRunner;
+}  // namespace base
+
 namespace content {
 class Page;
 class RenderFrameHost;
@@ -71,6 +75,7 @@ class GlicSelectionObserver
   content::RenderFrameHost* GetSelectedFrame() const override;
   std::optional<gfx::Rect> GetCurrentSelectionBounds() const override;
   const std::u16string& GetSelectedText() const override;
+  bool IsSelectionEligibleForDisplay() const override;
 
   // Tracks `selected_text` from `render_frame_host` for a context menu
   // invocation. Pass `SelectionSource::kContextMenu` when the caller already
@@ -80,6 +85,15 @@ class GlicSelectionObserver
       content::RenderFrameHost* render_frame_host,
       const std::u16string& selected_text,
       SelectionSource source);
+
+  // Returns a scoped runner that exposes the current selection to
+  // `SelectionContextSender` when it is not eligible for display and therefore
+  // not sent automatically. The selection is automatically cleared when the
+  // runner goes out of scope.
+  // TODO(b:579078690): This is a workaround because text and region
+  // selections go through two different pipes. Remove this method once they
+  // are unified.
+  [[nodiscard]] base::ScopedClosureRunner GetScopedSelectionContext();
 
   bool has_sent_selection_context() const;
 
@@ -137,6 +151,7 @@ class GlicSelectionObserver
  private:
   friend class GlicSelectionObserverTest;
 
+  void ClearScopedSelectionContext(const std::u16string& text);
   void ProcessPendingSelection();
   void ResetPendingSelection();
   void ResetFollowUpSelection();
@@ -168,8 +183,12 @@ class GlicSelectionObserver
   GlicSidePanelCoordinator::State last_side_panel_state_ =
       GlicSidePanelCoordinator::State::kClosed;
   struct SelectionState {
+    // Trimmed text, pre-elided when `!eligible_for_display` to bound memory.
     std::u16string text;
     std::optional<content::GlobalRenderFrameHostToken> frame_token;
+    // Passes Inline Cue and Text Selection in Glic filters (>=3 non-whitespace
+    // chars, <=1000 chars, non-editable), or set explicitly by context menu.
+    bool eligible_for_display = false;
   };
 
   SelectionState last_selection_;

@@ -13,6 +13,7 @@
 
 #include "base/callback_list.h"
 #include "base/containers/flat_map.h"
+#include "base/functional/callback_helpers.h"
 #include "base/memory/weak_ptr.h"
 #include "base/process/kill.h"
 #include "base/time/time.h"
@@ -203,6 +204,9 @@ class SelectionOverlayController
   std::optional<::selection::mojom::PromptEndpointId>
   GetActivePromptEndpointIdForTesting() const {
     return session_->active_endpoint_id;
+  }
+  std::optional<base::UnguessableToken> GetActiveRegionIdForTesting() const {
+    return session_->active_region_id;
   }
   bool IsVoiceInputActiveForTesting() const;
   dictation::SessionController* GetVoiceInputSessionForTesting() const;
@@ -399,6 +403,9 @@ class SelectionOverlayController
     // `GlicSelectionObserver` sends the text to the panel, so this region is
     // not sent as a captured region.
     bool is_text_selection = false;
+    // Clears a skipped text selection from `SelectionContextSender` when this
+    // region is destroyed or adjusted away from text selection.
+    base::ScopedClosureRunner pre_selection;
     std::optional<std::u16string> selected_text;
     std::optional<std::u16string> text_surrounding_selection;
     bool waiting_for_surrounding_text = false;

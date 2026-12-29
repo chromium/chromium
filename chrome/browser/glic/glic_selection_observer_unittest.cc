@@ -38,6 +38,7 @@
 #include "chrome/browser/glic/public/glic_side_panel_coordinator.h"
 #include "chrome/browser/glic/public/provider_features.h"
 #include "chrome/browser/glic/selection/quick_answers_tool.h"
+#include "chrome/browser/glic/selection/selection_context.h"
 #include "chrome/browser/glic/selection/selection_context_sender.h"
 #include "chrome/browser/glic/selection/wiggle_detector_factory.h"
 #include "chrome/browser/glic/suggestions/contextual_cueing_service_factory.h"
@@ -48,6 +49,7 @@
 #include "chrome/browser/optimization_guide/mock_optimization_guide_keyed_service.h"
 #include "chrome/browser/optimization_guide/optimization_guide_keyed_service_factory.h"
 #include "chrome/browser/profiles/profile.h"
+#include "chrome/browser/selection/page_selection.h"
 #include "chrome/browser/signin/identity_manager_factory.h"
 #include "chrome/browser/signin/identity_test_environment_profile_adaptor.h"
 #include "chrome/browser/text_selection/browser/manual_surrounding_text_local_frame.h"
@@ -413,7 +415,9 @@ class GlicSelectionObserverTest : public ChromeRenderViewHostTestHarness {
   // Processes `text` again, like a widget bounds retry does.
   void ReprocessPendingSelection(const std::u16string& text) {
     observer_->pending_selection_ = GlicSelectionObserver::SelectionState{
-        .text = text, .frame_token = observer_->last_selection_.frame_token};
+        .text = text,
+        .frame_token = observer_->last_selection_.frame_token,
+        .eligible_for_display = true};
     observer_->ProcessPendingSelection();
   }
 
@@ -598,6 +602,170 @@ TEST_F(GlicSelectionObserverTest, SelectionTrimmed) {
   EXPECT_EQ(1, observer->update_count());
   ASSERT_TRUE(observer->last_processed_text().has_value());
   EXPECT_EQ(u"abc", *observer->last_processed_text());
+}
+
+TEST_F(GlicSelectionObserverTest,
+       SkippedSelectionClearsDisplayStateAndDoesNotReseedOnKeySelection) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeature(features::kGlicSelectionPrompt);
+
+  auto* observer = GetObserver();
+  ASSERT_TRUE(observer);
+
+  ScopedTestSender sender(mock_tab(), mock_bwi(), mock_glic_service(),
+                          /*panel_showing=*/false);
+  observer->set_call_base_update_selection_state(true);
+  NavigateAndCommit(GURL("https://example.com"));
+
+  observer->OnTextSelectionChanged(main_rfh(), u"normal");
+  EXPECT_EQ(u"normal", observer->GetSelectedText());
+  EXPECT_EQ(main_rfh(), observer->GetSelectedFrame());
+  EXPECT_TRUE(observer->IsSelectionEligibleForDisplay());
+  ASSERT_TRUE(::selection::PageSelection::From(&mock_tab()));
+  EXPECT_EQ(u"normal",
+            ::selection::PageSelection::From(&mock_tab())->GetText());
+
+  observer->Reset();
+  observer->set_call_base_update_selection_state(true);
+
+  // Selections skipped by Inline Cue and Text Selection in Glic filters keep
+  // the elided text/frame for overlay pre-selection while clearing
+  // `PageSelection` and Inline Cue.
+  const std::u16string long_text(1200, 'a');
+  observer->OnTextSelectionChanged(main_rfh(), long_text);
+  EXPECT_EQ(ElideSelectedText(long_text), observer->GetSelectedText());
+  EXPECT_EQ(main_rfh(), observer->GetSelectedFrame());
+  EXPECT_FALSE(observer->IsSelectionEligibleForDisplay());
+  EXPECT_FALSE(observer->show_selection_affordance_called());
+  EXPECT_TRUE(::selection::PageSelection::From(&mock_tab())->GetText().empty());
+
+  observer->OnTextSelectionChanged(main_rfh(), u"ab");
+  EXPECT_EQ(u"ab", observer->GetSelectedText());
+  EXPECT_EQ(main_rfh(), observer->GetSelectedFrame());
+  EXPECT_FALSE(observer->IsSelectionEligibleForDisplay());
+  EXPECT_FALSE(observer->show_selection_affordance_called());
+  EXPECT_TRUE(::selection::PageSelection::From(&mock_tab())->GetText().empty());
+
+  // Shift+Arrow at a selection boundary must not re-seed the skipped text into
+  // Inline Cue or Text Selection in Glic.
+  const int update_count = observer->update_count();
+  SimulateKeyEvent(blink::WebInputEvent::Type::kKeyDown,
+                   blink::WebInputEvent::Modifiers::kShiftKey, ui::VKEY_RIGHT);
+  ASSERT_TRUE(base::test::RunUntil([this]() { return IsSelecting(); }));
+  SimulateKeyEvent(blink::WebInputEvent::Type::kKeyUp,
+                   blink::WebInputEvent::Modifiers::kShiftKey, ui::VKEY_RIGHT);
+  ASSERT_TRUE(base::test::RunUntil([this]() { return !IsSelecting(); }));
+  EXPECT_EQ(observer->update_count(), update_count);
+  EXPECT_FALSE(observer->IsSelectionEligibleForDisplay());
+  EXPECT_FALSE(observer->show_selection_affordance_called());
+  EXPECT_TRUE(::selection::PageSelection::From(&mock_tab())->GetText().empty());
+}
+
+TEST_F(GlicSelectionObserverTest, GetScopedSelectionContextLifecycle) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeature(features::kGlicSelectionPrompt);
+
+  auto* observer = GetObserver();
+  ASSERT_TRUE(observer);
+
+  ScopedTestSender sender(mock_tab(), mock_bwi(), mock_glic_service(),
+                          /*panel_showing=*/true);
+  observer->set_call_base_update_selection_state(true);
+  NavigateAndCommit(GURL("https://example.com"));
+
+  // Empty and display-eligible selections return an empty runner.
+  EXPECT_FALSE(observer->GetScopedSelectionContext());
+  observer->OnTextSelectionChanged(main_rfh(), u"normal");
+  EXPECT_FALSE(observer->GetScopedSelectionContext());
+
+  // Skipped selections return a runner that immediately exposes the elided text
+  // and clears it on `RunAndReset()` or destruction without clobbering a newer
+  // selection.
+  const std::u16string long_text(1200, 'a');
+  const std::u16string expected_elided = ElideSelectedText(long_text);
+  observer->OnTextSelectionChanged(main_rfh(), long_text);
+  ASSERT_TRUE(::selection::PageSelection::From(&mock_tab()));
+  EXPECT_TRUE(::selection::PageSelection::From(&mock_tab())->GetText().empty());
+
+  base::ScopedClosureRunner runner = observer->GetScopedSelectionContext();
+  ASSERT_TRUE(runner);
+  EXPECT_EQ(expected_elided,
+            ::selection::PageSelection::From(&mock_tab())->GetText());
+  EXPECT_EQ(expected_elided, sender.last_sent_text());
+
+  runner.RunAndReset();
+  EXPECT_TRUE(::selection::PageSelection::From(&mock_tab())->GetText().empty());
+
+  runner = observer->GetScopedSelectionContext();
+  ASSERT_TRUE(runner);
+  EXPECT_EQ(expected_elided,
+            ::selection::PageSelection::From(&mock_tab())->GetText());
+  observer->OnTextSelectionChanged(main_rfh(), u"newer");
+  runner.RunAndReset();
+  EXPECT_EQ(u"newer", ::selection::PageSelection::From(&mock_tab())->GetText());
+
+  // Replacing a skipped selection with another skipped selection (with its own
+  // runner) must not let the old runner clear the newer text.
+  observer->OnTextSelectionChanged(main_rfh(), long_text);
+  runner = observer->GetScopedSelectionContext();
+  ASSERT_TRUE(runner);
+  observer->OnTextSelectionChanged(main_rfh(), u"xy");
+  base::ScopedClosureRunner newer_runner =
+      observer->GetScopedSelectionContext();
+  ASSERT_TRUE(newer_runner);
+  EXPECT_EQ(u"xy", ::selection::PageSelection::From(&mock_tab())->GetText());
+  runner.RunAndReset();
+  EXPECT_EQ(u"xy", ::selection::PageSelection::From(&mock_tab())->GetText());
+  newer_runner.RunAndReset();
+  EXPECT_TRUE(::selection::PageSelection::From(&mock_tab())->GetText().empty());
+
+  // Destroying a runner clears the skipped text.
+  observer->OnTextSelectionChanged(main_rfh(), u"ab");
+  {
+    base::ScopedClosureRunner scoped_runner =
+        observer->GetScopedSelectionContext();
+    ASSERT_TRUE(scoped_runner);
+    EXPECT_EQ(u"ab", ::selection::PageSelection::From(&mock_tab())->GetText());
+  }
+  EXPECT_TRUE(::selection::PageSelection::From(&mock_tab())->GetText().empty());
+
+  // Promoting the same text to display-eligible while the runner is alive must
+  // prevent cleanup from clearing it.
+  {
+    base::ScopedClosureRunner scoped_runner =
+        observer->GetScopedSelectionContext();
+    ASSERT_TRUE(scoped_runner);
+    EXPECT_EQ(u"ab", ::selection::PageSelection::From(&mock_tab())->GetText());
+    observer->UpdateSelectionStateFromContextMenu(
+        main_rfh(), u"ab",
+        GlicSelectionObserver::SelectionSource::kContextMenu);
+    ASSERT_TRUE(observer->IsSelectionEligibleForDisplay());
+    EXPECT_EQ(u"ab", ::selection::PageSelection::From(&mock_tab())->GetText());
+  }
+  EXPECT_EQ(u"ab", ::selection::PageSelection::From(&mock_tab())->GetText());
+
+  // Reset to a skipped selection for the remaining lifecycle checks.
+  observer->OnTextSelectionChanged(main_rfh(), u"ab");
+  EXPECT_FALSE(observer->IsSelectionEligibleForDisplay());
+
+  // Disarming cleanup with `ReplaceClosure(base::NullCallback())` keeps the
+  // text after destruction.
+  {
+    base::ScopedClosureRunner scoped_runner =
+        observer->GetScopedSelectionContext();
+    ASSERT_TRUE(scoped_runner);
+    EXPECT_EQ(u"ab", ::selection::PageSelection::From(&mock_tab())->GetText());
+    scoped_runner.ReplaceClosure(base::NullCallback());
+  }
+  EXPECT_EQ(u"ab", ::selection::PageSelection::From(&mock_tab())->GetText());
+
+  // Destroying a runner after the observer is gone must safely no-op.
+  {
+    base::ScopedClosureRunner scoped_runner =
+        observer->GetScopedSelectionContext();
+    ASSERT_TRUE(scoped_runner);
+    observer_.reset();
+  }
 }
 
 TEST_F(GlicSelectionObserverTest, MultipleSelectionUpdatesDuringDrag) {
@@ -1544,6 +1712,36 @@ TEST_F(GlicSelectionObserverTest,
       nullptr, u"pressure",
       GlicSelectionObserver::SelectionSource::kContextMenu);
   EXPECT_EQ(nullptr, observer->GetSelectedFrame());
+}
+
+TEST_F(GlicSelectionObserverTest,
+       AutomaticContextMenuSelectionPromotesSkippedSentSelection) {
+  auto* observer = GetObserver();
+  ASSERT_TRUE(observer);
+
+  ScopedTestSender sender(mock_tab(), mock_bwi(), mock_glic_service(),
+                          /*panel_showing=*/true);
+  observer->set_call_base_update_selection_state(true);
+  NavigateAndCommit(GURL("https://example.com"));
+
+  observer->OnTextSelectionChanged(main_rfh(), u"ab");
+  EXPECT_FALSE(observer->IsSelectionEligibleForDisplay());
+  EXPECT_FALSE(observer->has_sent_selection_context());
+
+  base::ScopedClosureRunner runner = observer->GetScopedSelectionContext();
+  ASSERT_TRUE(runner);
+  EXPECT_TRUE(observer->has_sent_selection_context());
+
+  // Promoting the same skipped text via `kAutomatic` must not dedupe against
+  // the scoped context, and must keep the selection eligible afterward.
+  observer->UpdateSelectionStateFromContextMenu(
+      main_rfh(), u"ab", GlicSelectionObserver::SelectionSource::kAutomatic);
+  EXPECT_TRUE(observer->IsSelectionEligibleForDisplay());
+  EXPECT_EQ(u"ab", ::selection::PageSelection::From(&mock_tab())->GetText());
+
+  runner.RunAndReset();
+  EXPECT_TRUE(observer->IsSelectionEligibleForDisplay());
+  EXPECT_EQ(u"ab", ::selection::PageSelection::From(&mock_tab())->GetText());
 }
 
 TEST_F(GlicSelectionObserverTest, DismissUIClearsPendingSelection) {

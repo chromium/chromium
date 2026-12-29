@@ -26,6 +26,9 @@ class GlicSelectionWidgetControllerDelegate {
   // screen coordinates. Returns `std::nullopt` otherwise.
   virtual std::optional<gfx::Rect> GetCurrentSelectionBounds() const = 0;
   virtual const std::u16string& GetSelectedText() const = 0;
+  // Returns true if the current selection is eligible for display in Inline
+  // Cue and Text Selection in Glic.
+  virtual bool IsSelectionEligibleForDisplay() const = 0;
 };
 
 }  // namespace glic
