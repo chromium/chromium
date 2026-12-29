@@ -53,7 +53,10 @@ import org.chromium.ui.test.util.DeviceRestriction;
         value = VERSION_CODES.S,
         reason = "Multi-instance singleInstancePerTask requires API 31+")
 @Restriction(DeviceRestriction.RESTRICTION_TYPE_NON_AUTO)
-@EnableFeatures(ChromeFeatureList.ANDROID_MULTIPROFILE)
+@EnableFeatures({
+    ChromeFeatureList.ANDROID_MULTIPROFILE,
+    ChromeFeatureList.DETAILED_LANGUAGE_SETTINGS,
+})
 public class MultiProfileSettingsActivityTest {
     @Rule(order = 0)
     public FreshCtaTransitTestRule mCtaTestRule =
@@ -73,7 +76,7 @@ public class MultiProfileSettingsActivityTest {
     public void tearDown() {
         if (mFirstProfile != null) {
             ThreadUtils.runOnUiThreadBlocking(
-                    () -> UserPrefs.get(mFirstProfile).clearPref(Pref.USAGE_STATS_ENABLED));
+                    () -> UserPrefs.get(mFirstProfile).clearPref(Pref.OFFER_TRANSLATE_ENABLED));
         }
     }
 
@@ -91,11 +94,11 @@ public class MultiProfileSettingsActivityTest {
         Profile secondProfile = secondWindow.getOriginalProfile();
         assertNotEquals(firstProfile, secondProfile);
 
-        // Opt Profile 1 into usage stats reporting and leave Profile 2 opted out.
+        // Enable Translate only for Profile 1.
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
-                    UserPrefs.get(firstProfile).setBoolean(Pref.USAGE_STATS_ENABLED, true);
-                    UserPrefs.get(secondProfile).setBoolean(Pref.USAGE_STATS_ENABLED, false);
+                    UserPrefs.get(firstProfile).setBoolean(Pref.OFFER_TRANSLATE_ENABLED, true);
+                    UserPrefs.get(secondProfile).setBoolean(Pref.OFFER_TRANSLATE_ENABLED, false);
                 });
 
         // Ensure Profile 2 is the last-used regular profile before launching SettingsActivity from
@@ -120,10 +123,8 @@ public class MultiProfileSettingsActivityTest {
                 ChromeTriggers.invokeCustomMenuActionTo(R.id.preferences_id, firstWindow)
                         .reach(SettingsFacility.showing(MainSettings.class));
 
-        // Profile 1 has Digital Wellbeing enabled, so it should appear in Settings Search. While
-        // SettingsActivity uses ProfileManager.getLastUsedRegularProfile() (Profile 2), it is
-        // missing from the UI.
-        firstSettings.openSearch().searchFor(R.string.usage_stats_setting_title).exitSearch();
+        // The target language setting is missing if SettingsActivity uses Profile 2.
+        firstSettings.openSearch().searchFor(R.string.languages_settings_target).exitSearch();
 
         TransitAsserts.assertFinalDestinations(firstSettings.getHostStation(), secondWindow);
     }

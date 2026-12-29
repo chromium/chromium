@@ -63,6 +63,7 @@ import org.chromium.ui.test.util.DeviceRestriction;
 @Restriction(DeviceRestriction.RESTRICTION_TYPE_NON_AUTO)
 @EnableFeatures({
     ChromeFeatureList.ANDROID_MULTIPROFILE,
+    ChromeFeatureList.DETAILED_LANGUAGE_SETTINGS,
     ChromeFeatureList.SETTINGS_IN_TAB,
     ChromeFeatureList.SETTINGS_IN_TAB_DESKTOP,
 })
@@ -89,7 +90,7 @@ public class MultiProfileSettingsInTabSearchTest {
                     () -> {
                         RecentSearchQueue.deleteDiskData(mFirstProfile);
                         SettingsIndexDataHolder.resetForProfile(mFirstProfile);
-                        UserPrefs.get(mFirstProfile).clearPref(Pref.USAGE_STATS_ENABLED);
+                        UserPrefs.get(mFirstProfile).clearPref(Pref.OFFER_TRANSLATE_ENABLED);
                     });
         }
     }
@@ -182,11 +183,11 @@ public class MultiProfileSettingsInTabSearchTest {
         Profile secondProfile = secondWindow.getOriginalProfile();
         assertNotEquals(firstProfile, secondProfile);
 
-        // Opt Profile 1 into usage stats reporting and leave Profile 2 opted out.
+        // Enable Translate only for Profile 1.
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
-                    UserPrefs.get(firstProfile).setBoolean(Pref.USAGE_STATS_ENABLED, true);
-                    UserPrefs.get(secondProfile).setBoolean(Pref.USAGE_STATS_ENABLED, false);
+                    UserPrefs.get(firstProfile).setBoolean(Pref.OFFER_TRANSLATE_ENABLED, true);
+                    UserPrefs.get(secondProfile).setBoolean(Pref.OFFER_TRANSLATE_ENABLED, false);
                 });
 
         // Open Settings on both profile windows before searching.
@@ -196,14 +197,13 @@ public class MultiProfileSettingsInTabSearchTest {
         firstWindow.bringWindowToFront();
         SettingsFacility<MainSettings> firstSettings = openSettingsInTab(firstWindow);
 
-        // Profile 1 should find the Digital Wellbeing setting.
-        firstSettings.openSearch().searchFor(R.string.usage_stats_setting_title).exitSearch();
+        // Profile 1 should find the target language setting.
+        firstSettings.openSearch().searchFor(R.string.languages_settings_target).exitSearch();
 
-        // Profile 2 should not find the Digital Wellbeing setting, while other settings remain
-        // searchable in its index.
+        // Profile 2 should find Languages but not the target language setting.
         secondSettings
                 .openSearch()
-                .searchForNoResults(R.string.usage_stats_setting_title)
+                .searchForNoResults(R.string.languages_settings_target)
                 .exitSearch();
         secondSettings.openSearch().searchFor(R.string.language_settings).exitSearch();
 
