@@ -177,6 +177,25 @@ public class JniCallbacksTest {
     }
 
     @Test
+    public void testDestroyOnceCallback() {
+        JniOnceCallback<Boolean> c =
+                (JniOnceCallback<Boolean>) JniCallbacksTestJni.get().getOnceCallback();
+        c.destroy();
+        Assert.assertFalse(JniCallbacksTestJni.get().getOnceCallbackResult());
+        Assert.assertThrows(NullPointerException.class, () -> c.onResult(true));
+    }
+
+    @Test
+    public void testDestroyOnceCallback2() {
+        JniOnceCallback2<Boolean, Integer> c =
+                (JniOnceCallback2<Boolean, Integer>) JniCallbacksTestJni.get().getOnceCallback2();
+        c.destroy();
+        Assert.assertFalse(JniCallbacksTestJni.get().getOnceCallback2Result1());
+        Assert.assertEquals(0, JniCallbacksTestJni.get().getOnceCallback2Result2());
+        Assert.assertThrows(NullPointerException.class, () -> c.onResult(true, 100));
+    }
+
+    @Test
     public void testJavaToOnceClosure() {
         boolean[] run = {false};
         JniCallbacksTestJni.get().passOnceClosure(() -> run[0] = true);

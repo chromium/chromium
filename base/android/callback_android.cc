@@ -4,8 +4,13 @@
 
 #include "base/android/callback_android.h"
 
+#include <memory>
+#include <utility>
+#include <variant>
+
 #include "base/android/jni_array.h"
 #include "base/android/jni_string.h"
+#include "base/check.h"
 #include "base/time/time.h"
 #include "base/types/optional_ref.h"
 #include "third_party/jni_zero/jni_zero.h"
@@ -19,103 +24,28 @@ namespace base {
 namespace android {
 
 namespace {
-class JniOnceCallback {
- public:
-  explicit JniOnceCallback(JniOnceWrappedCallbackType&& on_complete)
-      : wrapped_callback_(std::make_unique<JniOnceWrappedCallbackType>(
-            std::move(on_complete))) {}
-  ~JniOnceCallback() = default;
 
-  JniOnceCallback(const JniOnceCallback&) = delete;
-  const JniOnceCallback& operator=(const JniOnceCallback&) = delete;
+// All four callback types share one native pointer in JniCallbackImpl, and
+// OnceCallback and RepeatingCallback specializations have no common base class.
+// Storing them in a variant lets Destroy() delete through the active type and
+// catches arity or once/repeating mismatches on invocation.
+using JniWrappedCallback = std::variant<JniOnceWrappedCallbackType,
+                                        JniRepeatingWrappedCallbackType,
+                                        JniOnceWrappedCallback2Type,
+                                        JniRepeatingWrappedCallback2Type>;
 
-  jni_zero::ScopedJavaLocalRef<jobject> TransferToJava(JNIEnv* env) && {
-    CHECK(wrapped_callback_);
-    CHECK(!wrapped_callback_->is_null());
-    bool is_repeating = false;
-    return JniCallbackImplJni::New(
-        env, is_repeating,
-        reinterpret_cast<int64_t>(wrapped_callback_.release()));
-  }
+jni_zero::ScopedJavaLocalRef<jobject> TransferCallbackToJava(
+    JNIEnv* env,
+    JniWrappedCallback callback) {
+  CHECK(!std::visit([](const auto& cb) { return cb.is_null(); }, callback));
+  bool is_repeating =
+      std::holds_alternative<JniRepeatingWrappedCallbackType>(callback) ||
+      std::holds_alternative<JniRepeatingWrappedCallback2Type>(callback);
+  auto wrapped = std::make_unique<JniWrappedCallback>(std::move(callback));
+  return JniCallbackImplJni::New(env, is_repeating,
+                                 reinterpret_cast<int64_t>(wrapped.release()));
+}
 
- private:
-  std::unique_ptr<JniOnceWrappedCallbackType> wrapped_callback_;
-};
-
-class JniRepeatingCallback {
- public:
-  explicit JniRepeatingCallback(
-      const JniRepeatingWrappedCallbackType& on_complete)
-      : wrapped_callback_(
-            std::make_unique<JniRepeatingWrappedCallbackType>(on_complete)) {}
-  explicit JniRepeatingCallback(JniRepeatingWrappedCallbackType&& on_complete)
-      : wrapped_callback_(std::make_unique<JniRepeatingWrappedCallbackType>(
-            std::move(on_complete))) {}
-  ~JniRepeatingCallback() = default;
-
-  jni_zero::ScopedJavaLocalRef<jobject> TransferToJava(JNIEnv* env) && {
-    CHECK(wrapped_callback_);
-    CHECK(!wrapped_callback_->is_null());
-    bool is_repeating = true;
-    return JniCallbackImplJni::New(
-        env, is_repeating,
-        reinterpret_cast<int64_t>(wrapped_callback_.release()));
-  }
-  JniRepeatingCallback(const JniRepeatingCallback&) = delete;
-  const JniRepeatingCallback& operator=(const JniRepeatingCallback&) = delete;
-
- private:
-  std::unique_ptr<JniRepeatingWrappedCallbackType> wrapped_callback_;
-};
-
-class JniOnceCallback2 {
- public:
-  explicit JniOnceCallback2(JniOnceWrappedCallback2Type&& on_complete)
-      : wrapped_callback_(std::make_unique<JniOnceWrappedCallback2Type>(
-            std::move(on_complete))) {}
-  ~JniOnceCallback2() = default;
-
-  JniOnceCallback2(const JniOnceCallback2&) = delete;
-  const JniOnceCallback2& operator=(const JniOnceCallback2&) = delete;
-
-  jni_zero::ScopedJavaLocalRef<jobject> TransferToJava(JNIEnv* env) && {
-    CHECK(wrapped_callback_);
-    CHECK(!wrapped_callback_->is_null());
-    bool is_repeating = false;
-    return JniCallbackImplJni::New(
-        env, is_repeating,
-        reinterpret_cast<int64_t>(wrapped_callback_.release()));
-  }
-
- private:
-  std::unique_ptr<JniOnceWrappedCallback2Type> wrapped_callback_;
-};
-
-class JniRepeatingCallback2 {
- public:
-  explicit JniRepeatingCallback2(
-      const JniRepeatingWrappedCallback2Type& on_complete)
-      : wrapped_callback_(
-            std::make_unique<JniRepeatingWrappedCallback2Type>(on_complete)) {}
-  explicit JniRepeatingCallback2(JniRepeatingWrappedCallback2Type&& on_complete)
-      : wrapped_callback_(std::make_unique<JniRepeatingWrappedCallback2Type>(
-            std::move(on_complete))) {}
-  ~JniRepeatingCallback2() = default;
-
-  jni_zero::ScopedJavaLocalRef<jobject> TransferToJava(JNIEnv* env) && {
-    CHECK(wrapped_callback_);
-    CHECK(!wrapped_callback_->is_null());
-    bool is_repeating = true;
-    return JniCallbackImplJni::New(
-        env, is_repeating,
-        reinterpret_cast<int64_t>(wrapped_callback_.release()));
-  }
-  JniRepeatingCallback2(const JniRepeatingCallback2&) = delete;
-  const JniRepeatingCallback2& operator=(const JniRepeatingCallback2&) = delete;
-
- private:
-  std::unique_ptr<JniRepeatingWrappedCallback2Type> wrapped_callback_;
-};
 }  // namespace
 
 namespace internal {
@@ -191,16 +121,16 @@ jni_zero::ScopedJavaLocalRef<JJniOnceRunnable> ToJniCallback(
   if (callback.is_null()) {
     return nullptr;
   }
-  return JniOnceCallback(base::BindOnce(
-                             [](base::OnceClosure captured_callback,
-                                jni_zero::JavaRef<jobject> j_null) {
-                               // For callbacks with no parameters, the
-                               // parameter from Java should be null.
-                               CHECK(!j_null);
-                               std::move(captured_callback).Run();
-                             },
-                             std::move(callback)))
-      .TransferToJava(env);
+  return TransferCallbackToJava(env, base::BindOnce(
+                                         [](base::OnceClosure captured_callback,
+                                            jni_zero::JavaRef<jobject> j_null) {
+                                           // For callbacks with no parameters,
+                                           // the parameter from Java should be
+                                           // null.
+                                           CHECK(!j_null);
+                                           std::move(captured_callback).Run();
+                                         },
+                                         std::move(callback)));
 }
 
 jni_zero::ScopedJavaLocalRef<JJniRepeatingRunnable> ToJniCallback(
@@ -209,17 +139,16 @@ jni_zero::ScopedJavaLocalRef<JJniRepeatingRunnable> ToJniCallback(
   if (callback.is_null()) {
     return nullptr;
   }
-  return JniRepeatingCallback(
-             base::BindRepeating(
-                 [](const base::RepeatingClosure& captured_callback,
-                    jni_zero::JavaRef<jobject> j_null) {
-                   // For callbacks with no parameters, the parameter from Java
-                   // should be null.
-                   CHECK(!j_null);
-                   captured_callback.Run();
-                 },
-                 callback))
-      .TransferToJava(env);
+  return TransferCallbackToJava(
+      env, base::BindRepeating(
+               [](const base::RepeatingClosure& captured_callback,
+                  jni_zero::JavaRef<jobject> j_null) {
+                 // For callbacks with no parameters, the parameter from Java
+                 // should be null.
+                 CHECK(!j_null);
+                 captured_callback.Run();
+               },
+               callback));
 }
 
 jni_zero::ScopedJavaLocalRef<JJniRepeatingRunnable> ToJniCallback(
@@ -228,63 +157,61 @@ jni_zero::ScopedJavaLocalRef<JJniRepeatingRunnable> ToJniCallback(
   if (callback.is_null()) {
     return nullptr;
   }
-  return JniRepeatingCallback(base::BindRepeating(
-                                  [](base::RepeatingClosure captured_callback,
-                                     jni_zero::JavaRef<jobject> j_null) {
-                                    // For callbacks with no parameters, the
-                                    // parameter from Java should be null.
-                                    CHECK(!j_null);
-                                    captured_callback.Run();
-                                  },
-                                  std::move(callback)))
-      .TransferToJava(env);
+  return TransferCallbackToJava(env,
+                                base::BindRepeating(
+                                    [](base::RepeatingClosure captured_callback,
+                                       jni_zero::JavaRef<jobject> j_null) {
+                                      // For callbacks with no parameters, the
+                                      // parameter from Java should be null.
+                                      CHECK(!j_null);
+                                      captured_callback.Run();
+                                    },
+                                    std::move(callback)));
 }
 
 jni_zero::ScopedJavaLocalRef<JJniOnceCallback<jobject>> ToJniCallback(
     JNIEnv* env,
     JniOnceWrappedCallbackType&& callback) {
-  return JniOnceCallback(std::move(callback)).TransferToJava(env);
+  return TransferCallbackToJava(env, std::move(callback));
 }
 
 jni_zero::ScopedJavaLocalRef<JJniRepeatingCallback<jobject>> ToJniCallback(
     JNIEnv* env,
     JniRepeatingWrappedCallbackType&& callback) {
-  return JniRepeatingCallback(std::move(callback)).TransferToJava(env);
+  return TransferCallbackToJava(env, std::move(callback));
 }
 
 jni_zero::ScopedJavaLocalRef<JJniRepeatingCallback<jobject>> ToJniCallback(
     JNIEnv* env,
     const JniRepeatingWrappedCallbackType& callback) {
-  return JniRepeatingCallback(callback).TransferToJava(env);
+  return TransferCallbackToJava(env, callback);
 }
 
 jni_zero::ScopedJavaLocalRef<JJniOnceCallback2<jobject, jobject>> ToJniCallback(
     JNIEnv* env,
     JniOnceWrappedCallback2Type&& callback) {
-  return JniOnceCallback2(std::move(callback)).TransferToJava(env);
+  return TransferCallbackToJava(env, std::move(callback));
 }
 
 jni_zero::ScopedJavaLocalRef<JJniRepeatingCallback2<jobject, jobject>>
 ToJniCallback(JNIEnv* env, JniRepeatingWrappedCallback2Type&& callback) {
-  return JniRepeatingCallback2(std::move(callback)).TransferToJava(env);
+  return TransferCallbackToJava(env, std::move(callback));
 }
 
 jni_zero::ScopedJavaLocalRef<JJniRepeatingCallback2<jobject, jobject>>
 ToJniCallback(JNIEnv* env, const JniRepeatingWrappedCallback2Type& callback) {
-  return JniRepeatingCallback2(callback).TransferToJava(env);
+  return TransferCallbackToJava(env, callback);
 }
 
 static void JNI_JniCallbackImpl_OnResult(bool isRepeating,
                                          int64_t callbackPtr,
                                          jni_zero::JavaRef<jobject> j_result) {
+  auto* wrapped = reinterpret_cast<JniWrappedCallback*>(callbackPtr);
   if (isRepeating) {
-    auto* callback =
-        reinterpret_cast<JniRepeatingWrappedCallbackType*>(callbackPtr);
-    callback->Run(j_result);
+    std::get<JniRepeatingWrappedCallbackType>(*wrapped).Run(j_result);
   } else {
-    auto* callback = reinterpret_cast<JniOnceWrappedCallbackType*>(callbackPtr);
-    std::move(*callback).Run(j_result);
-    delete callback;
+    std::move(std::get<JniOnceWrappedCallbackType>(*wrapped)).Run(j_result);
+    delete wrapped;
   }
 }
 
@@ -293,31 +220,23 @@ static void JNI_JniCallbackImpl_OnResult2(
     int64_t callbackPtr,
     jni_zero::JavaRef<jobject> j_result1,
     jni_zero::JavaRef<jobject> j_result2) {
+  auto* wrapped = reinterpret_cast<JniWrappedCallback*>(callbackPtr);
   if (isRepeating) {
-    auto* callback =
-        reinterpret_cast<JniRepeatingWrappedCallback2Type*>(callbackPtr);
-    callback->Run(j_result1, j_result2);
+    std::get<JniRepeatingWrappedCallback2Type>(*wrapped).Run(j_result1,
+                                                             j_result2);
   } else {
-    auto* callback =
-        reinterpret_cast<JniOnceWrappedCallback2Type*>(callbackPtr);
-    std::move(*callback).Run(j_result1, j_result2);
-    delete callback;
+    std::move(std::get<JniOnceWrappedCallback2Type>(*wrapped))
+        .Run(j_result1, j_result2);
+    delete wrapped;
   }
 }
 
-static void JNI_JniCallbackImpl_Destroy(bool isRepeating, int64_t callbackPtr) {
-  if (isRepeating) {
-    auto* callback =
-        reinterpret_cast<JniRepeatingWrappedCallbackType*>(callbackPtr);
-    // Call Reset to ensure all accidental use-after-frees fail loudly.
-    callback->Reset();
-    delete callback;
-  } else {
-    auto* callback = reinterpret_cast<JniOnceWrappedCallbackType*>(callbackPtr);
-    // Call Reset to ensure all accidental use-after-frees fail loudly.
-    callback->Reset();
-    delete callback;
-  }
+static void JNI_JniCallbackImpl_Destroy(bool /*isRepeating*/,
+                                        int64_t callbackPtr) {
+  auto* wrapped = reinterpret_cast<JniWrappedCallback*>(callbackPtr);
+  // Call Reset to ensure all accidental use-after-frees fail loudly.
+  std::visit([](auto& callback) { callback.Reset(); }, *wrapped);
+  delete wrapped;
 }
 
 }  // namespace android
