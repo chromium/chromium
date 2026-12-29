@@ -90,7 +90,7 @@ bool IsUserCloudMergingAllowed(const PolicyMap& policies) {
 }
 
 void AddPolicyMessages(PolicyMap& policies) {
-#if !BUILDFLAG(IS_CHROMEOS) && !BUILDFLAG(IS_IOS)
+#if !BUILDFLAG(IS_CHROMEOS)
   // Add warning to inform users that these policies are ignored when the user
   // is unaffiliated.
   if (policies.IsUserAffiliated()) {
@@ -112,7 +112,7 @@ void AddPolicyMessages(PolicyMap& policies) {
         ->AddMessage(PolicyMap::MessageType::kError,
                      IDS_POLICY_IGNORED_UNAFFILIATED);
   }
-#endif  // !BUILDFLAG(IS_CHROMEOS) && !BUILDFLAG(IS_IOS)
+#endif  // !BUILDFLAG(IS_CHROMEOS)
 }
 
 // Returns the list of histogram names to record depending on scope and number
