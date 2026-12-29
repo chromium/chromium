@@ -5860,7 +5860,10 @@ void WebGLRenderingContextBase::TexImageSkImage(TexImageParams params,
   if (!image->peekPixels(&pixmap) || pixmap.info() != converted_info ||
       pixmap.rowBytes() != converted_info.minRowBytes() || converted_x != 0 ||
       converted_y != 0) {
-    converted_bitmap.allocPixels(converted_info);
+    if (!converted_bitmap.tryAllocPixels(converted_info)) {
+      SynthesizeGLError(GL_OUT_OF_MEMORY, func_name, "out of memory");
+      return;
+    }
     pixmap = converted_bitmap.pixmap();
     if (!image->readPixels(pixmap, converted_x, converted_y)) {
       SynthesizeGLError(GL_OUT_OF_MEMORY, func_name, "bad image data");
@@ -5887,11 +5890,11 @@ void WebGLRenderingContextBase::TexImageSkImage(TexImageParams params,
   // If there are required conversions that Skia could not do above, then use
   // WebGLImageConversion to convert the data, and point `gl_data` at the
   // temporary buffer `image_conversion_data`.
-  Vector<uint8_t> image_conversion_data;
+  WebGLImageConversion::PackedPixelBuffer image_conversion_data;
   if (WebGLImageConversion::SkColorTypeToDataFormat(pixmap.colorType()) !=
           WebGLImageConversion::GetDataFormat(params.format, params.type) ||
       alpha_op != WebGLImageConversion::kAlphaDoNothing || do_flip_y ||
-      selecting_sub_rectangle || params.depth != 1) {
+      selecting_sub_rectangle || params.depth.value_or(1) != 1) {
     // Adjust the source image rectangle if doing a y-flip.
     gfx::Rect adjusted_source_rect(params.unpack_skip_pixels,
                                    params.unpack_skip_rows,
@@ -5901,12 +5904,15 @@ void WebGLRenderingContextBase::TexImageSkImage(TexImageParams params,
       adjusted_source_rect.set_y(pixmap.height() -
                                  adjusted_source_rect.bottom());
     }
-    if (!WebGLImageConversion::PackSkPixmap(
-            &pixmap, params.format, params.type, do_flip_y, alpha_op,
-            adjusted_source_rect, params.depth.value_or(1),
-            /*source_unpack_alignment=*/0, params.unpack_image_height,
-            image_conversion_data)) {
-      SynthesizeGLError(GL_INVALID_VALUE, func_name, "packImage error");
+    GLenum pack_error = WebGLImageConversion::PackSkPixmap(
+        &pixmap, params.format, params.type, do_flip_y, alpha_op,
+        adjusted_source_rect, params.depth.value_or(1),
+        /*source_unpack_alignment=*/0, params.unpack_image_height,
+        image_conversion_data);
+    if (pack_error != GL_NO_ERROR) {
+      SynthesizeGLError(
+          pack_error, func_name,
+          pack_error == GL_OUT_OF_MEMORY ? "out of memory" : "packImage error");
       return;
     }
     gl_data = image_conversion_data.data();

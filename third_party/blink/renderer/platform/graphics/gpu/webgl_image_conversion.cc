@@ -13,6 +13,7 @@
 #include "base/bit_cast.h"
 #include "base/compiler_specific.h"
 #include "base/numerics/checked_math.h"
+#include "base/process/memory.h"
 #include "build/build_config.h"
 #include "third_party/blink/public/platform/platform.h"
 #include "third_party/blink/renderer/platform/graphics/cpu/arm/webgl_image_conversion_neon.h"
@@ -3880,7 +3881,7 @@ unsigned WebGLImageConversion::GetChannelBitsByFormat(GLenum format) {
   }
 }
 
-bool WebGLImageConversion::PackSkPixmap(
+GLenum WebGLImageConversion::PackSkPixmap(
     const SkPixmap* pixmap,
     GLenum format,
     GLenum type,
@@ -3890,7 +3891,9 @@ bool WebGLImageConversion::PackSkPixmap(
     int depth,
     unsigned source_unpack_alignment,
     int unpack_image_height,
-    Vector<uint8_t>& data) {
+    PackedPixelBuffer& data) {
+  data = PackedPixelBuffer();
+
   DCHECK(pixmap);
   const void* const pixels = pixmap->addr();
   DCHECK(pixels);
@@ -3905,19 +3908,35 @@ bool WebGLImageConversion::PackSkPixmap(
   // Output data is tightly packed (alignment == 1).
   PixelStoreParams params;
   params.alignment = 1;
-  if (ComputeImageSizeInBytes(format, type, source_image_sub_rectangle.width(),
+  GLenum error =
+      ComputeImageSizeInBytes(format, type, source_image_sub_rectangle.width(),
                               source_image_sub_rectangle.height(), depth,
-                              params, &packed_size, nullptr,
-                              nullptr) != GL_NO_ERROR) {
-    return false;
+                              params, &packed_size, nullptr, nullptr);
+  if (error != GL_NO_ERROR) {
+    return error;
   }
-  data.resize(packed_size);
+  if (packed_size == 0) {
+    return GL_NO_ERROR;
+  }
+  void* raw_data = nullptr;
+  if (!base::UncheckedMalloc(packed_size, &raw_data)) {
+    return GL_OUT_OF_MEMORY;
+  }
+  // SAFETY: `raw_data` was allocated by `base::UncheckedMalloc` with
+  // `packed_size` bytes and `PackedPixelBuffer` frees it with
+  // `base::UncheckedFreeDeleter`.
+  data = UNSAFE_BUFFERS(PackedPixelBuffer::FromOwningPointer(
+      static_cast<uint8_t*>(raw_data), packed_size));
 
-  return PackPixels(reinterpret_cast<const uint8_t*>(pixels), source_format,
-                    source_image_width, source_image_height,
-                    source_image_sub_rectangle, depth, source_unpack_alignment,
-                    unpack_image_height, format, type, alpha_op, data.data(),
-                    flip_y);
+  if (!PackPixels(reinterpret_cast<const uint8_t*>(pixels), source_format,
+                  source_image_width, source_image_height,
+                  source_image_sub_rectangle, depth, source_unpack_alignment,
+                  unpack_image_height, format, type, alpha_op, data.data(),
+                  flip_y)) {
+    data = PackedPixelBuffer();
+    return GL_INVALID_VALUE;
+  }
+  return GL_NO_ERROR;
 }
 
 bool WebGLImageConversion::ExtractTextureData(

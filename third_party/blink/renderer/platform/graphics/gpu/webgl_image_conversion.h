@@ -7,6 +7,8 @@
 
 #include <optional>
 
+#include "base/containers/heap_array.h"
+#include "base/process/memory.h"
 #include "third_party/angle/include/GLES2/gl2.h"
 #include "third_party/angle/include/GLES2/gl2ext.h"
 #include "third_party/angle/include/GLES3/gl3.h"
@@ -177,19 +179,25 @@ class PLATFORM_EXPORT WebGLImageConversion final {
   // The Following functions are implemented in
   // GraphicsContext3DImagePacking.cpp.
 
-  // Packs the contents of the given SkPixmap into the passed Vector according
-  // to the given format and type, and obeying the flipY and AlphaOp flags.
-  // Returns true upon success.
-  static bool PackSkPixmap(const SkPixmap* source,
-                           GLenum format,
-                           GLenum type,
-                           bool flip_y,
-                           AlphaOp,
-                           const gfx::Rect& source_image_sub_rectangle,
-                           int depth,
-                           unsigned source_unpack_alignment,
-                           int unpack_image_height,
-                           Vector<uint8_t>& data);
+  using PackedPixelBuffer =
+      base::HeapArray<uint8_t, base::UncheckedFreeDeleter>;
+
+  // Packs the contents of the given SkPixmap into `data` according to the
+  // given format and type, obeying the flipY and AlphaOp flags. Allocates
+  // fallibly and returns GL_NO_ERROR on success, GL_OUT_OF_MEMORY on
+  // allocation failure, any error from ComputeImageSizeInBytes
+  // (GL_INVALID_ENUM or GL_INVALID_VALUE), or GL_INVALID_VALUE on pack
+  // failure. Clears `data` on error or when the packed size is zero.
+  static GLenum PackSkPixmap(const SkPixmap* source,
+                             GLenum format,
+                             GLenum type,
+                             bool flip_y,
+                             AlphaOp,
+                             const gfx::Rect& source_image_sub_rectangle,
+                             int depth,
+                             unsigned source_unpack_alignment,
+                             int unpack_image_height,
+                             PackedPixelBuffer& data);
 
   // Extracts the contents of the given ImageData into the passed Vector,
   // packing the pixel data according to the given format and type,

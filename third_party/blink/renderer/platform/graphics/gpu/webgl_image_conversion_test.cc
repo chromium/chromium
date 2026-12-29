@@ -7,8 +7,12 @@
 #include <array>
 
 #include "base/compiler_specific.h"
+#include "base/containers/span.h"
 #include "build/build_config.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/skia/include/core/SkImageInfo.h"
+#include "third_party/skia/include/core/SkPixmap.h"
+#include "ui/gfx/geometry/rect.h"
 
 namespace blink {
 
@@ -165,6 +169,58 @@ TEST_F(WebGLImageConversionTest, ConvertRGBA8ToRGB565) {
   PackPixels(source_data.data(), WebGLImageConversion::kDataFormatRGB565, 10,
              reinterpret_cast<uint8_t*>(destination_data.data()));
   EXPECT_EQ(expected_data, destination_data);
+}
+
+TEST_F(WebGLImageConversionTest, PackSkPixmapSuccessAndZeroSize) {
+  constexpr std::array<uint8_t, 16> pixels = {1, 2,  3,  4,  5,  6,  7,  8,
+                                              9, 10, 11, 12, 13, 14, 15, 16};
+  SkPixmap pixmap(
+      SkImageInfo::Make(2, 2, kRGBA_8888_SkColorType, kUnpremul_SkAlphaType),
+      pixels.data(), /*rowBytes=*/8);
+
+  WebGLImageConversion::PackedPixelBuffer out;
+  EXPECT_EQ(WebGLImageConversion::PackSkPixmap(
+                &pixmap, GL_RGBA, GL_UNSIGNED_BYTE, /*flip_y=*/false,
+                WebGLImageConversion::kAlphaDoNothing, gfx::Rect(0, 0, 2, 2),
+                /*depth=*/1, /*source_unpack_alignment=*/0,
+                /*unpack_image_height=*/0, out),
+            GLenum{GL_NO_ERROR});
+  EXPECT_EQ(out.as_span(), base::span(pixels));
+
+  // Zero-sized sub-rectangle should succeed with an empty buffer rather than
+  // calling UncheckedMalloc(0).
+  EXPECT_EQ(WebGLImageConversion::PackSkPixmap(
+                &pixmap, GL_RGBA, GL_UNSIGNED_BYTE, /*flip_y=*/false,
+                WebGLImageConversion::kAlphaDoNothing, gfx::Rect(0, 0, 0, 0),
+                /*depth=*/1, /*source_unpack_alignment=*/0,
+                /*unpack_image_height=*/0, out),
+            GLenum{GL_NO_ERROR});
+  EXPECT_TRUE(out.empty());
+}
+
+TEST_F(WebGLImageConversionTest, PackSkPixmapOverflowReturnsError) {
+  constexpr std::array<uint8_t, 4> pixel = {1, 2, 3, 4};
+  SkPixmap pixmap(
+      SkImageInfo::Make(1, 1, kRGBA_8888_SkColorType, kUnpremul_SkAlphaType),
+      pixel.data(), /*rowBytes=*/4);
+
+  WebGLImageConversion::PackedPixelBuffer out;
+  ASSERT_EQ(WebGLImageConversion::PackSkPixmap(
+                &pixmap, GL_RGBA, GL_UNSIGNED_BYTE, /*flip_y=*/false,
+                WebGLImageConversion::kAlphaDoNothing, gfx::Rect(0, 0, 1, 1),
+                /*depth=*/1, /*source_unpack_alignment=*/0,
+                /*unpack_image_height=*/0, out),
+            GLenum{GL_NO_ERROR});
+  ASSERT_FALSE(out.empty());
+
+  EXPECT_EQ(
+      WebGLImageConversion::PackSkPixmap(
+          &pixmap, GL_RGBA, GL_UNSIGNED_BYTE, /*flip_y=*/false,
+          WebGLImageConversion::kAlphaDoNothing, gfx::Rect(0, 0, 65536, 65536),
+          /*depth=*/1, /*source_unpack_alignment=*/0,
+          /*unpack_image_height=*/0, out),
+      GLenum{GL_INVALID_VALUE});
+  EXPECT_TRUE(out.empty());
 }
 
 }  // namespace blink
