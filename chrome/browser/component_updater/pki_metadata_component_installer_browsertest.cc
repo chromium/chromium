@@ -87,6 +87,7 @@
 #include "net/cert/internal/trust_store_chrome.h"
 #include "net/cert/root_store_proto_lite/mtc_config.pb.h"
 #include "net/cert/root_store_proto_lite/root_store.pb.h"
+#include "net/cert/root_store_proto_lite/timestamp.pb.h"
 #include "net/cert/x509_util.h"
 #include "net/test/cert_builder.h"
 #include "third_party/boringssl/src/include/openssl/pool.h"
@@ -907,7 +908,7 @@ IN_PROC_BROWSER_TEST_F(PKIMetadataComponentChromeRootStoreUpdateTest,
                                 net::CertVerifyResult::kCrsRootIdUnknownId),
       1);
   histograms.ExpectUniqueSample("Net.Certificate.TrustAnchor2.Verify",
-                                net::CertVerifyResult::kCrsRootIdUnknownId, 1u);
+                                net::CertVerifyResult::kCrsRootIdUnknownId, 1);
 
   {
     // We reject empty CRS updates, so create a new cert root that doesn't match
@@ -1054,7 +1055,7 @@ IN_PROC_BROWSER_TEST_F(PKIMetadataComponentChromeRootStoreUpdateTest,
                                       kFakeCrsRootId),
             1);
   histograms.ExpectUniqueSample("Net.Certificate.TrustAnchor2.Verify",
-                                kFakeCrsRootId, 1u);
+                                kFakeCrsRootId, 1);
 }
 
 IN_PROC_BROWSER_TEST_F(PKIMetadataComponentChromeRootStoreUpdateTest,
@@ -2136,7 +2137,7 @@ IN_PROC_BROWSER_TEST_P(PKIMetadataComponentChromeRootStoreMtcMetadataTest,
                     "Net.Certificate.TrustAnchor2.Request", kFakeCrsRootId),
                 1);
       histograms.ExpectUniqueSample("Net.Certificate.TrustAnchor2.Verify",
-                                    kFakeCrsRootId, 1u);
+                                    kFakeCrsRootId, 1);
     }
   }
   {
@@ -2209,7 +2210,7 @@ IN_PROC_BROWSER_TEST_P(PKIMetadataComponentChromeRootStoreMtcMetadataTest,
                     "Net.Certificate.TrustAnchor2.Request", kFakeCrsRootId),
                 1);
       histograms.ExpectUniqueSample("Net.Certificate.TrustAnchor2.Verify",
-                                    kFakeCrsRootId, 1u);
+                                    kFakeCrsRootId, 1);
     }
   }
 
