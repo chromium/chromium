@@ -25,4 +25,8 @@ IN_PROC_BROWSER_TEST_F(ActorTaskSidePanelMochaTest, App) {
   RunTest("actor_task/side_panel/app_test.js", "mocha.run()");
 }
 
+IN_PROC_BROWSER_TEST_F(ActorTaskSidePanelMochaTest, PromptCard) {
+  RunTest("actor_task/side_panel/prompt_card_test.js", "mocha.run()");
+}
+
 }  // namespace

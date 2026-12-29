@@ -1,0 +1,59 @@
+/* Copyright 2026 The Chromium Authors
+ * Use of this source code is governed by a BSD-style license that can be
+ * found in the LICENSE file. */
+
+/* #css_wrapper_metadata_start
+ * #type=style-lit
+ * #css_wrapper_metadata_end */
+
+:host {
+  display: block;
+}
+
+#card {
+  background: var(--color-side-panel-card-background);
+  border-radius: 16px;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  padding: 20px;
+}
+
+@media (forced-colors: active) {
+  #card {
+    border: 1px solid CanvasText;
+  }
+}
+
+#heading {
+  color: var(--color-sys-on-surface);
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 24px;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+#message {
+  color: var(--color-sys-on-surface-subtle);
+  font-size: 12px;
+  line-height: 18px;
+  margin: 8px 0 0;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+#actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+#actions cr-button {
+  height: auto;
+  min-height: 36px;
+  overflow-wrap: anywhere;
+  text-align: center;
+  width: 100%;
+}

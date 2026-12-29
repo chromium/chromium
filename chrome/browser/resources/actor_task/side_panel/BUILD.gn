@@ -14,9 +14,14 @@ build_webui("build") {
   ts_files = [
     "app.html.ts",
     "app.ts",
+    "prompt_card.html.ts",
+    "prompt_card.ts",
   ]
 
-  css_files = [ "app.css" ]
+  css_files = [
+    "app.css",
+    "prompt_card.css",
+  ]
 
   extra_grdp_deps = [ "../shared:build_grdp" ]
   extra_grdp_files = [

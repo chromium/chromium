@@ -287,4 +287,13 @@
   <message name="IDS_SIDE_PANEL_ACTOR_TASK_FOOTER_HINT" desc="Placeholder helper text below the controls while a task is running in the actor task side panel." translateable="false">
     You'll be asked if anything is needed
   </message>
+  <message name="IDS_SIDE_PANEL_ACTOR_TASK_PROMPT_CONFIRM_TITLE" desc="Placeholder default heading on a confirmation prompt card in the actor task side panel when the task does not provide a title." translateable="false">
+    Confirm action
+  </message>
+  <message name="IDS_SIDE_PANEL_ACTOR_TASK_PROMPT_CONFIRM_APPROVE" desc="Placeholder label for the approve button on a confirmation prompt card in the actor task side panel." translateable="false">
+    Confirm
+  </message>
+  <message name="IDS_SIDE_PANEL_ACTOR_TASK_PROMPT_CONFIRM_DECLINE" desc="Placeholder label for the decline button on a confirmation prompt card in the actor task side panel." translateable="false">
+    Decline
+  </message>
 </grit-part>

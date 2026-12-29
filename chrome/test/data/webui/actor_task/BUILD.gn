@@ -9,7 +9,10 @@ assert(!is_android)
 build_webui_tests("build") {
   cc_test_files = [ "side_panel/actor_task_side_panel_browsertest.cc" ]
 
-  files = [ "side_panel/app_test.ts" ]
+  files = [
+    "side_panel/app_test.ts",
+    "side_panel/prompt_card_test.ts",
+  ]
 
   ts_path_mappings = [
     "chrome://actor-task-side-panel/*|" + rebase_path(
