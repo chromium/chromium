@@ -229,7 +229,7 @@ size_t AutocompleteResult::GetMaxMatches(
   constexpr size_t kDefaultMaxZeroSuggestMatches =
       is_android_mobile ? 15 : (is_ios ? 20 : 8);
 #if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
-  constexpr size_t kMaxFeaturedKeywordAutocompleteMatches = 9;
+  constexpr size_t kMaxFeaturedKeywordAutocompleteMatches = 10;
 #endif
 
   // Verify possible return values are between (0,
@@ -249,7 +249,7 @@ size_t AutocompleteResult::GetMaxMatches(
                 "Bad kMaxFeaturedKeywordAutocompleteMatches.");
 #endif
 
-// When the user types '@', show 9, instead of the usual 8, matches on desktop.
+// When the user types '@', show 10, instead of the usual 8, matches on desktop.
 #if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
   if (featured_keyword_mode == AutocompleteInput::FeaturedKeywordMode::kExact) {
     return kMaxFeaturedKeywordAutocompleteMatches;

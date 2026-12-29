@@ -2272,6 +2272,56 @@ TEST_F(AutocompleteResultTest, SortAndCullFeaturedSearchBeforeStarterPack) {
   }};
   AssertResultMatches(result, expected_data);
 }
+
+TEST_F(AutocompleteResultTest, SortAndCullExactFeaturedKeywordMaxMatches) {
+  // 1 default search + 6 featured agents (including 1 pooled starter pack) +
+  // 4 starter packs = 11 matches with distinct relevances to verify truncation.
+  constexpr auto kAgent = AutocompleteMatchType::kFeaturedAgentExtensionSearch;
+  const std::array<TestData, 11> data{{
+      {0, 2, 1300, true, {}, AutocompleteMatchType::kSearchWhatYouTyped},
+      {1, 4, 1466, false, {}, kAgent},
+      {2, 4, 1465, false, {}, kAgent},
+      {3, 4, 1464, false, {}, AutocompleteMatchType::kStarterPack},
+      {4, 4, 1463, false, {}, kAgent},
+      {5, 4, 1462, false, {}, kAgent},
+      {6, 4, 1461, false, {}, kAgent},
+      {7, 4, 1458, false, {}, AutocompleteMatchType::kStarterPack},
+      {8, 4, 1457, false, {}, AutocompleteMatchType::kStarterPack},
+      {9, 4, 1456, false, {}, AutocompleteMatchType::kStarterPack},
+      {10, 4, 1455, false, {}, AutocompleteMatchType::kStarterPack},
+  }};
+  ACMatches matches;
+  PopulateAutocompleteMatches(data, &matches);
+
+  auto sort_and_cull = [&](const std::u16string& text) {
+    AutocompleteInput input(text, metrics::OmniboxEventProto::OTHER,
+                            TestSchemeClassifier());
+    AutocompleteResult result;
+    result.AppendMatches(matches);
+    result.SortAndCull(input, &template_url_service(),
+                       triggered_feature_service(), /*is_lens_active=*/false,
+                       /*can_show_contextual_suggestions=*/false,
+                       /*mia_enabled=*/false, /*is_incognito=*/false);
+    return result;
+  };
+
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures({omnibox::kDynamicMaxAutocomplete},
+                                {omnibox::kGroupingFrameworkForNonZPS});
+  EXPECT_EQ(10u, AutocompleteResult::GetMaxMatches(
+                     /*is_zero_suggest=*/false,
+                     AutocompleteInput::FeaturedKeywordMode::kExact));
+  AssertResultMatches(sort_and_cull(u"@"), base::span(data).first(10u));
+
+  // Prefixes past '@' and non-featured inputs keep the default 8-row cap.
+  EXPECT_EQ(8u, AutocompleteResult::GetMaxMatches(
+                    /*is_zero_suggest=*/false,
+                    AutocompleteInput::FeaturedKeywordMode::kPrefix));
+  EXPECT_EQ(8u, AutocompleteResult::GetMaxMatches(
+                    /*is_zero_suggest=*/false,
+                    AutocompleteInput::FeaturedKeywordMode::kFalse));
+  AssertResultMatches(sort_and_cull(u"@a"), base::span(data).first(8u));
+}
 #endif
 
 TEST_F(AutocompleteResultTest,
