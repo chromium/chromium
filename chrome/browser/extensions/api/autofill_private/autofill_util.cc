@@ -4,7 +4,6 @@
 
 #include "chrome/browser/extensions/api/autofill_private/autofill_util.h"
 
-#include <algorithm>
 #include <memory>
 #include <ranges>
 #include <string>
@@ -355,14 +354,10 @@ PayOverTimeIssuerEntryList GeneratePayOverTimeIssuerList(
 
   // Remove the issuer entry if a BNPL issuer is linked externally, due to
   // missing terms of services acceptance.
-  linked_issuers.erase(
-      std::remove_if(
-          linked_issuers.begin(), linked_issuers.end(),
-          [](autofill::BnplIssuer& issuer) {
-            return issuer.payment_instrument()->action_required().contains(
-                autofill::PaymentInstrument::ActionRequired::kAcceptTos);
-          }),
-      linked_issuers.end());
+  std::erase_if(linked_issuers, [](const autofill::BnplIssuer& issuer) {
+    return issuer.payment_instrument()->action_required().contains(
+        autofill::PaymentInstrument::ActionRequired::kAcceptTos);
+  });
 
   return base::ToVector(linked_issuers, &BnplIssuerToPayOverTimeIssuerEntry);
 }
