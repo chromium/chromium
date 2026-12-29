@@ -8,7 +8,6 @@ import org.jni_zero.JNINamespace;
 import org.jni_zero.NativeMethods;
 
 import org.chromium.base.FeatureMap;
-import org.chromium.base.MutableFlagWithSafeDefault;
 import org.chromium.build.annotations.NullMarked;
 
 /** Java accessor for base::Features listed in native */
@@ -18,9 +17,6 @@ public class TabGroupsFeatureMap extends FeatureMap {
     public static final String UPDATE_TAB_GROUP_COLORS = "UpdateTabGroupColors";
 
     private static final TabGroupsFeatureMap sInstance = new TabGroupsFeatureMap();
-
-    public static final MutableFlagWithSafeDefault sUpdateTabGroupColors =
-            newMutableFlagWithSafeDefault(UPDATE_TAB_GROUP_COLORS, false);
 
     // Do not instantiate this class.
     private TabGroupsFeatureMap() {}
@@ -43,11 +39,5 @@ public class TabGroupsFeatureMap extends FeatureMap {
     @NativeMethods
     public interface Natives {
         long getNativeMap();
-    }
-
-    private static MutableFlagWithSafeDefault newMutableFlagWithSafeDefault(
-            String featureName, boolean defaultValue) {
-        return TabGroupsFeatureMap.getInstance()
-                .mutableFlagWithSafeDefault(featureName, defaultValue);
     }
 }
