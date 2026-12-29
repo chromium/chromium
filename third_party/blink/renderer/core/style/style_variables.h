@@ -9,6 +9,7 @@
 #include <concepts>
 #include <iosfwd>
 #include <optional>
+#include <utility>
 
 #include "base/check_op.h"
 #include "base/compiler_specific.h"
@@ -18,12 +19,46 @@
 #include "third_party/blink/renderer/core/css/css_variable_data.h"
 #include "third_party/blink/renderer/platform/heap/collection_support/heap_hash_map.h"
 #include "third_party/blink/renderer/platform/heap/persistent.h"
+#include "third_party/blink/renderer/platform/runtime_enabled_features.h"
 #include "third_party/blink/renderer/platform/wtf/forward.h"
 #include "third_party/blink/renderer/platform/wtf/hash_map.h"
 #include "third_party/blink/renderer/platform/wtf/hash_set.h"
 #include "third_party/blink/renderer/platform/wtf/text/atomic_string_hash.h"
 
 namespace blink {
+
+template <class Data>
+class HashTrieNode;
+template <class Data>
+class CompactHashTrieNode;
+
+// Common base of HashTrieNode and CompactHashTrieNode, dispatching to the
+// right one. The root is always a HashTrieNode.
+template <class Data>
+class HashTrieNodeBase : public GarbageCollected<HashTrieNodeBase<Data>> {
+ public:
+  std::optional<Data*> Get(const AtomicString& key, unsigned shift) const;
+  [[nodiscard]] HashTrieNodeBase* Set(const AtomicString& key,
+                                      Data* value,
+                                      uint32_t& hash,
+                                      unsigned shift);
+  bool operator==(const HashTrieNodeBase& other) const;
+  void MakeShared();
+  void CollectNames(HashSet<AtomicString>& names) const;
+  template <class Printer>
+  std::ostream& Serialize(const Printer& printer, std::ostream& stream) const;
+
+  void Trace(Visitor* visitor) const;
+  void TraceAfterDispatch(Visitor* visitor) const {}
+
+ protected:
+  explicit HashTrieNodeBase(bool compact) : compact_(compact) {}
+
+  // Whether this is a CompactHashTrieNode or a HashTrieNode, used to dispatch
+  // the calls above.
+  const bool compact_;
+  bool shared = false;
+};
 
 // HashTrieNode is the primary building block of an array-mapped trie (AMT),
 // an associative array with efficient copy-on-write. AMT supports average-time
@@ -66,10 +101,10 @@ namespace blink {
 // Non-inherited variables don't need the AMT and could do with a simple
 // hash table instead, but for now, it uses the same structure for simplicity.
 template <class Data>
-class HashTrieNode : public GarbageCollected<HashTrieNode<Data>> {
+class HashTrieNode final : public HashTrieNodeBase<Data> {
  public:
   using PassKey = base::PassKey<HashTrieNode<Data>>;
-  HashTrieNode() = default;
+  HashTrieNode() : HashTrieNodeBase<Data>(/*compact=*/false) {}
 
   // NOTE: Needs to return std::optional to distinguish “did not exist“
   // from “exists, but with nullptr value”.
@@ -138,7 +173,7 @@ class HashTrieNode : public GarbageCollected<HashTrieNode<Data>> {
       }
     } else if (children_[slot]) {
       // There's already a child here, so recurse.
-      HashTrieNode* new_child =
+      HashTrieNodeBase<Data>* new_child =
           children_[slot]->Set(key, value, hash, shift + kFanoutBits);
       if (new_child == children_[slot]) {
         // It was a no-op or a mutating change, so no change needed for us.
@@ -169,7 +204,7 @@ class HashTrieNode : public GarbageCollected<HashTrieNode<Data>> {
         return false;
       }
     }
-    for (const Member<HashTrieNode>& child : children_) {
+    for (const Member<HashTrieNodeBase<Data>>& child : children_) {
       if (child) {
         return false;
       }
@@ -218,13 +253,14 @@ class HashTrieNode : public GarbageCollected<HashTrieNode<Data>> {
     return true;
   }
 
-  void Trace(Visitor* visitor) const {
+  void TraceAfterDispatch(Visitor* visitor) const {
     for (const Member<Data>& value : values_) {
       visitor->Trace(value);
     }
-    for (const Member<HashTrieNode>& child : children_) {
+    for (const Member<HashTrieNodeBase<Data>>& child : children_) {
       visitor->Trace(child);
     }
+    HashTrieNodeBase<Data>::TraceAfterDispatch(visitor);
   }
 
   // Mark this node (and all of its children) as used by multiple trees,
@@ -233,7 +269,7 @@ class HashTrieNode : public GarbageCollected<HashTrieNode<Data>> {
     if (shared) {
       return;
     }
-    for (const Member<HashTrieNode>& child : children_) {
+    for (const Member<HashTrieNodeBase<Data>>& child : children_) {
       if (child) {
         child->MakeShared();
       }
@@ -247,7 +283,7 @@ class HashTrieNode : public GarbageCollected<HashTrieNode<Data>> {
         names.insert(key);
       }
     }
-    for (const Member<HashTrieNode>& child : children_) {
+    for (const Member<HashTrieNodeBase<Data>>& child : children_) {
       if (child) {
         child->CollectNames(names);
       }
@@ -262,7 +298,7 @@ class HashTrieNode : public GarbageCollected<HashTrieNode<Data>> {
         stream << keys_[i] << ": " << printer(values_[i]) << ", ";
       }
     }
-    for (const Member<HashTrieNode>& child : children_) {
+    for (const Member<HashTrieNodeBase<Data>>& child : children_) {
       if (child) {
         child->Serialize(printer, stream);
       }
@@ -271,7 +307,8 @@ class HashTrieNode : public GarbageCollected<HashTrieNode<Data>> {
   }
 
   // Copy constructor.
-  HashTrieNode(PassKey, const HashTrieNode& other) : keys_(other.keys_) {
+  HashTrieNode(PassKey, const HashTrieNode& other)
+      : HashTrieNodeBase<Data>(/*compact=*/false), keys_(other.keys_) {
     // It is legal to copy Member<> with memcpy() here, since we are in a
     // constructor. (We could use an initializer, but Clang doesn't
     // manage to combine the loads and stores into larger parts.)
@@ -309,14 +346,19 @@ class HashTrieNode : public GarbageCollected<HashTrieNode<Data>> {
 
   // Create a node that has exactly two keys. Used when there is a value
   // collision and we need to split the child into a new node.
-  HashTrieNode* CreateSplitNode(AtomicString key1,
-                                Data* value1,
-                                AtomicString key2,
-                                Data* value2,
-                                unsigned shift) {
-    HashTrieNode* node = MakeGarbageCollected<HashTrieNode>();
+  HashTrieNodeBase<Data>* CreateSplitNode(AtomicString key1,
+                                          Data* value1,
+                                          AtomicString key2,
+                                          Data* value2,
+                                          unsigned shift) {
     uintptr_t slot1 = GetSlot(key1, shift);
     uintptr_t slot2 = GetSlot(key2, shift);
+    if (slot1 != slot2 &&
+        RuntimeEnabledFeatures::CompactHashTrieNodeEnabled()) {
+      return MakeGarbageCollected<CompactHashTrieNode<Data>>(
+          std::move(key1), value1, std::move(key2), value2);
+    }
+    HashTrieNode* node = MakeGarbageCollected<HashTrieNode>();
     if (slot1 == slot2) {
       node->children_[slot1] =
           CreateSplitNode(std::move(key1), value1, std::move(key2), value2,
@@ -346,10 +388,179 @@ class HashTrieNode : public GarbageCollected<HashTrieNode<Data>> {
   // in order to not create problems for operator==).
   std::array<AtomicString, kNumSlots> keys_;
   std::array<Member<Data>, kNumSlots> values_;
-  std::array<Member<HashTrieNode>, kNumSlots> children_;
+  std::array<Member<HashTrieNodeBase<Data>>, kNumSlots> children_;
 
-  bool shared = false;
+  using HashTrieNodeBase<Data>::shared;
+  friend class CompactHashTrieNode<Data>;
 };
+
+// A leaf node with exactly two keys, in different slots, always created by
+// CreateSplitNode(). Most split nodes never get a third key, so this avoids
+// allocating 16 slots for them. A third key replaces it with a HashTrieNode.
+template <class Data>
+class CompactHashTrieNode final : public HashTrieNodeBase<Data> {
+ public:
+  CompactHashTrieNode(AtomicString key1,
+                      Data* value1,
+                      AtomicString key2,
+                      Data* value2)
+      : HashTrieNodeBase<Data>(/*compact=*/true),
+        keys_{std::move(key1), std::move(key2)},
+        values_{value1, value2} {
+    // Keep the keys in a fixed order, so that operator== can compare them in
+    // order.
+    if (keys_[1].Impl() < keys_[0].Impl()) {
+      std::swap(keys_[0], keys_[1]);
+      std::swap(values_[0], values_[1]);
+    }
+  }
+
+  std::optional<Data*> Get(const AtomicString& key) const {
+    for (unsigned i = 0; i < 2; ++i) {
+      if (keys_[i] == key) {
+        return values_[i].Get();
+      }
+    }
+    return std::nullopt;
+  }
+
+  [[nodiscard]] HashTrieNodeBase<Data>* Set(const AtomicString& key,
+                                            Data* value,
+                                            uint32_t& hash,
+                                            unsigned shift) {
+    for (unsigned i = 0; i < 2; ++i) {
+      if (keys_[i] != key) {
+        continue;
+      }
+      if (base::ValuesEquivalent(values_[i].Get(), value)) {
+        return this;
+      }
+      HashTrieNode<Data>::UpdateHash(key, values_[i], hash);
+      HashTrieNode<Data>::UpdateHash(key, value, hash);
+      CompactHashTrieNode* new_this =
+          this->shared ? MakeGarbageCollected<CompactHashTrieNode>(
+                             keys_[0], values_[0], keys_[1], values_[1])
+                       : this;
+      new_this->values_[i] = value;
+      return new_this;
+    }
+    // The two keys are in different slots at this shift, so place them
+    // directly instead of going through Set(), which would rehash them.
+    HashTrieNode<Data>* node = MakeGarbageCollected<HashTrieNode<Data>>();
+    for (unsigned i = 0; i < 2; ++i) {
+      uintptr_t slot = HashTrieNode<Data>::GetSlot(keys_[i], shift);
+      DCHECK(node->keys_[slot].IsNull());
+      node->keys_[slot] = this->shared ? keys_[i] : std::move(keys_[i]);
+      node->values_[slot] = values_[i];
+    }
+    return node->Set(key, value, hash, shift);
+  }
+
+  bool operator==(const CompactHashTrieNode& other) const {
+    return keys_ == other.keys_ &&
+           base::ValuesEquivalent(values_[0], other.values_[0]) &&
+           base::ValuesEquivalent(values_[1], other.values_[1]);
+  }
+
+  void TraceAfterDispatch(Visitor* visitor) const {
+    for (const Member<Data>& value : values_) {
+      visitor->Trace(value);
+    }
+    HashTrieNodeBase<Data>::TraceAfterDispatch(visitor);
+  }
+
+  void CollectNames(HashSet<AtomicString>& names) const {
+    for (const AtomicString& key : keys_) {
+      names.insert(key);
+    }
+  }
+
+  template <class Printer>
+  std::ostream& Serialize(const Printer& printer, std::ostream& stream) const {
+    for (unsigned i = 0; i < 2; ++i) {
+      stream << keys_[i] << ": " << printer(values_[i]) << ", ";
+    }
+    return stream;
+  }
+
+ private:
+  std::array<AtomicString, 2> keys_;
+  std::array<Member<Data>, 2> values_;
+};
+
+template <class Data>
+std::optional<Data*> HashTrieNodeBase<Data>::Get(const AtomicString& key,
+                                                 unsigned shift) const {
+  if (compact_) {
+    return static_cast<const CompactHashTrieNode<Data>*>(this)->Get(key);
+  }
+  return static_cast<const HashTrieNode<Data>*>(this)->Get(key, shift);
+}
+
+template <class Data>
+HashTrieNodeBase<Data>* HashTrieNodeBase<Data>::Set(const AtomicString& key,
+                                                    Data* value,
+                                                    uint32_t& hash,
+                                                    unsigned shift) {
+  if (compact_) {
+    return static_cast<CompactHashTrieNode<Data>*>(this)->Set(key, value, hash,
+                                                              shift);
+  }
+  return static_cast<HashTrieNode<Data>*>(this)->Set(key, value, hash, shift);
+}
+
+template <class Data>
+bool HashTrieNodeBase<Data>::operator==(const HashTrieNodeBase& other) const {
+  if (compact_ != other.compact_) {
+    return false;
+  }
+  if (compact_) {
+    return *static_cast<const CompactHashTrieNode<Data>*>(this) ==
+           static_cast<const CompactHashTrieNode<Data>&>(other);
+  }
+  return *static_cast<const HashTrieNode<Data>*>(this) ==
+         static_cast<const HashTrieNode<Data>&>(other);
+}
+
+template <class Data>
+void HashTrieNodeBase<Data>::MakeShared() {
+  if (compact_) {
+    shared = true;
+  } else {
+    static_cast<HashTrieNode<Data>*>(this)->MakeShared();
+  }
+}
+
+template <class Data>
+void HashTrieNodeBase<Data>::CollectNames(HashSet<AtomicString>& names) const {
+  if (compact_) {
+    static_cast<const CompactHashTrieNode<Data>*>(this)->CollectNames(names);
+  } else {
+    static_cast<const HashTrieNode<Data>*>(this)->CollectNames(names);
+  }
+}
+
+template <class Data>
+template <class Printer>
+std::ostream& HashTrieNodeBase<Data>::Serialize(const Printer& printer,
+                                                std::ostream& stream) const {
+  if (compact_) {
+    return static_cast<const CompactHashTrieNode<Data>*>(this)->Serialize(
+        printer, stream);
+  }
+  return static_cast<const HashTrieNode<Data>*>(this)->Serialize(printer,
+                                                                 stream);
+}
+
+template <class Data>
+void HashTrieNodeBase<Data>::Trace(Visitor* visitor) const {
+  if (compact_) {
+    static_cast<const CompactHashTrieNode<Data>*>(this)->TraceAfterDispatch(
+        visitor);
+  } else {
+    static_cast<const HashTrieNode<Data>*>(this)->TraceAfterDispatch(visitor);
+  }
+}
 
 // Contains values for custom properties.
 //
@@ -438,7 +649,8 @@ CORE_EXPORT std::ostream& operator<<(std::ostream& stream,
                                      const StyleVariables& variables);
 
 template <typename T>
-  requires(std::derived_from<T, blink::HashTrieNode<CSSVariableData>>)
+  requires(std::derived_from<T, blink::HashTrieNodeBase<CSSVariableData>> ||
+           std::derived_from<T, blink::HashTrieNodeBase<const CSSValue>>)
 struct ThreadingTrait<T> {
   static constexpr ThreadAffinity kAffinity = kMainThreadOnly;
 };

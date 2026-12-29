@@ -328,5 +328,79 @@ TEST_F(StyleVariablesTest, CollisionInsertionOrder) {
   EXPECT_EQ(vars1, vars2);
 }
 
+TEST_F(StyleVariablesTest, CollisionCopyOnWrite) {
+  auto [s1, s2] = CollidingNames();
+  ASSERT_FALSE(s1.IsNull());
+  ASSERT_FALSE(s2.IsNull());
+  auto* foo = css_test_helpers::CreateVariableData("foo");
+  auto* bar = css_test_helpers::CreateVariableData("bar");
+
+  StyleVariables vars1;
+  vars1.SetData(s1, foo);
+  vars1.SetData(s2, bar);
+  // vars1 is not shared yet, so this overwrites in place.
+  vars1.SetData(s2, foo);
+  StyleVariables vars2 = vars1;
+  vars2.SetData(s2, bar);
+
+  EXPECT_EQ(foo, vars1.GetData(s2).value_or(nullptr));
+  EXPECT_EQ(foo, vars2.GetData(s1).value_or(nullptr));
+  EXPECT_EQ(bar, vars2.GetData(s2).value_or(nullptr));
+  EXPECT_NE(vars1, vars2);
+
+  StyleVariables vars3;
+  vars3.SetData(s1, foo);
+  vars3.SetData(s2, bar);
+  EXPECT_EQ(vars2, vars3);
+}
+
+TEST_F(StyleVariablesTest, ThreeCollidingNames) {
+  // Generate strings until three go into the same slot (in at most 2n+1
+  // tries).
+  constexpr unsigned kShift = sizeof(AtomicString) == 8 ? 4 : 3;
+  std::array<Vector<AtomicString>, 16> strings;
+  Vector<AtomicString>* names = nullptr;
+  for (unsigned i = 0; i < 33 && !names; ++i) {
+    char buf[16];
+    snprintf(buf, sizeof(buf), "--s-%u", i);
+    AtomicString s(buf);
+    Vector<AtomicString>& slot =
+        strings[(reinterpret_cast<uintptr_t>(s.Impl()) >> kShift) & 15];
+    slot.push_back(s);
+    if (slot.size() == 3) {
+      names = &slot;
+    }
+  }
+  ASSERT_TRUE(names);
+  std::array<CSSVariableData*, 3> data = {
+      css_test_helpers::CreateVariableData("a"),
+      css_test_helpers::CreateVariableData("b"),
+      css_test_helpers::CreateVariableData("c")};
+
+  StyleVariables vars1;
+  StyleVariables vars2;
+  for (unsigned i = 0; i < 3; ++i) {
+    vars1.SetData((*names)[i], data[i]);
+    vars2.SetData((*names)[2 - i], data[2 - i]);
+  }
+
+  EXPECT_EQ(vars1, vars2);
+  for (unsigned i = 0; i < 3; ++i) {
+    EXPECT_EQ(data[i], vars1.GetData((*names)[i]).value_or(nullptr));
+  }
+
+  // Adding the third key to a shared two-key node must not change it.
+  StyleVariables vars3;
+  vars3.SetData((*names)[0], data[0]);
+  vars3.SetData((*names)[1], data[1]);
+  StyleVariables vars4 = vars3;
+  vars4.SetData((*names)[2], data[2]);
+  EXPECT_EQ(vars1, vars4);
+  EXPECT_FALSE(vars3.GetData((*names)[2]).has_value());
+  for (unsigned i = 0; i < 2; ++i) {
+    EXPECT_EQ(data[i], vars3.GetData((*names)[i]).value_or(nullptr));
+  }
+}
+
 }  // namespace
 }  // namespace blink

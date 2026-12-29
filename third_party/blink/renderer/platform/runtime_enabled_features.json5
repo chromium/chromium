@@ -1561,6 +1561,11 @@
       status: "experimental",
     },
     {
+      // Use a two-key CompactHashTrieNode for HashTrieNode splits.
+      name: "CompactHashTrieNode",
+      status: "stable",
+    },
+    {
       // Return the current target from composedPath() while
       // dispatching.
       // This was added in M142 and can be removed after M144.
