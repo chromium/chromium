@@ -33,12 +33,10 @@ import java.util.Map;
  */
 @NullMarked
 public final class SettingsIconFactory {
-    private static final String TAG = "SettingsIconFactory";
-
     /**
-     * The hue of an icon. Each hue has a circle (container) color and a glyph (on container) color,
-     * with light and dark variants, harmonized with the theme's primary color. {@link #NEUTRAL}
-     * follows the theme's surface colors and {@link #PRIMARY} the theme's primary container colors.
+     * The hue of an icon. Each hue has a 90 tone circle (container) color and a 30 tone glyph (on
+     * container) color in both the light and dark themes. Hues other than {@link #NEUTRAL} are
+     * harmonized with the theme's primary color.
      */
     @IntDef({
         IconColor.BLUE,
@@ -46,8 +44,7 @@ public final class SettingsIconFactory {
         IconColor.PINK,
         IconColor.ORANGE,
         IconColor.CYAN,
-        IconColor.NEUTRAL,
-        IconColor.PRIMARY
+        IconColor.NEUTRAL
     })
     @Retention(RetentionPolicy.SOURCE)
     public @interface IconColor {
@@ -57,7 +54,6 @@ public final class SettingsIconFactory {
         int ORANGE = 3;
         int CYAN = 4;
         int NEUTRAL = 5;
-        int PRIMARY = 6;
     }
 
     /** The glyph and color of a top-level row's icon. */
@@ -76,7 +72,7 @@ public final class SettingsIconFactory {
             Map.ofEntries(
                     Map.entry(
                             MainSettings.PREF_GOOGLE_SERVICES,
-                            new RowIcon(R.drawable.ic_google_services_24dp, IconColor.PRIMARY)),
+                            new RowIcon(R.drawable.ic_google_services_24dp, IconColor.BLUE)),
                     Map.entry(
                             MainSettings.PREF_SEARCH_ENGINE,
                             new RowIcon(R.drawable.settings_search_24dp, IconColor.PURPLE)),
@@ -216,11 +212,9 @@ public final class SettingsIconFactory {
                 return harmonize(context, R.color.settings_icon_orange_container);
             case IconColor.CYAN:
                 return harmonize(context, R.color.settings_icon_cyan_container);
-            case IconColor.PRIMARY:
-                return MaterialColors.getColor(context, R.attr.colorPrimaryContainer, TAG);
             case IconColor.NEUTRAL:
             default:
-                return MaterialColors.getColor(context, R.attr.colorSurfaceContainerHighest, TAG);
+                return context.getColor(R.color.settings_icon_neutral_container);
         }
     }
 
@@ -237,11 +231,9 @@ public final class SettingsIconFactory {
                 return harmonize(context, R.color.settings_icon_on_orange_container);
             case IconColor.CYAN:
                 return harmonize(context, R.color.settings_icon_on_cyan_container);
-            case IconColor.PRIMARY:
-                return MaterialColors.getColor(context, R.attr.colorOnPrimaryContainer, TAG);
             case IconColor.NEUTRAL:
             default:
-                return MaterialColors.getColor(context, R.attr.colorOnSurfaceVariant, TAG);
+                return context.getColor(R.color.settings_icon_on_neutral_container);
         }
     }
 

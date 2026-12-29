@@ -23,6 +23,7 @@ import com.google.android.material.color.MaterialColors;
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
+import org.robolectric.annotation.Config;
 
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.chrome.R;
@@ -70,11 +71,24 @@ public class SettingsIconFactoryTest {
         assertCircleColor(IconColor.ORANGE, harmonized(R.color.settings_icon_orange_container));
         assertCircleColor(IconColor.CYAN, harmonized(R.color.settings_icon_cyan_container));
         assertCircleColor(
-                IconColor.NEUTRAL,
-                MaterialColors.getColor(mContext, R.attr.colorSurfaceContainerHighest, "test"));
+                IconColor.NEUTRAL, mContext.getColor(R.color.settings_icon_neutral_container));
+    }
+
+    /** All icons keep the light 90 tone circles and 30 tone glyphs in the dark theme. */
+    @Test
+    @Config(qualifiers = "night")
+    public void testCreate_darkThemeUsesLightToneColors() {
+        assertCircleColor(IconColor.BLUE, harmonized(R.color.baseline_primary_90));
         assertCircleColor(
-                IconColor.PRIMARY,
-                MaterialColors.getColor(mContext, R.attr.colorPrimaryContainer, "test"));
+                IconColor.PURPLE,
+                harmonized(R.color.tab_group_card_primary_color_purple_light_gm3));
+        assertCircleColor(IconColor.NEUTRAL, mContext.getColor(R.color.baseline_neutral_90));
+        assertEquals(
+                harmonized(R.color.settings_icon_purple_30),
+                SettingsIconFactory.getOnContainerColor(mContext, IconColor.PURPLE));
+        assertEquals(
+                mContext.getColor(R.color.baseline_neutral_variant_30),
+                SettingsIconFactory.getOnContainerColor(mContext, IconColor.NEUTRAL));
     }
 
     @Test
@@ -83,11 +97,8 @@ public class SettingsIconFactoryTest {
                 harmonized(R.color.settings_icon_on_pink_container),
                 SettingsIconFactory.getOnContainerColor(mContext, IconColor.PINK));
         assertEquals(
-                MaterialColors.getColor(mContext, R.attr.colorOnSurfaceVariant, "test"),
+                mContext.getColor(R.color.settings_icon_on_neutral_container),
                 SettingsIconFactory.getOnContainerColor(mContext, IconColor.NEUTRAL));
-        assertEquals(
-                MaterialColors.getColor(mContext, R.attr.colorOnPrimaryContainer, "test"),
-                SettingsIconFactory.getOnContainerColor(mContext, IconColor.PRIMARY));
     }
 
     @Test
@@ -135,7 +146,7 @@ public class SettingsIconFactoryTest {
         assertEquals(privacy.getLayerHeight(1), googleServices.getLayerHeight(1));
         GradientDrawable circle = (GradientDrawable) googleServices.getDrawable(0);
         assertEquals(
-                MaterialColors.getColor(mContext, R.attr.colorPrimaryContainer, "test"),
+                harmonized(R.color.settings_icon_blue_container),
                 circle.getColor().getDefaultColor());
     }
 

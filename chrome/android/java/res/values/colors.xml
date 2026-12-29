@@ -88,7 +88,8 @@ found in the LICENSE file.
     <color name="tab_sharing_alert_color">@color/tab_group_color_picker_blue_dark</color>
     <color name="tab_pip_alert_color">@color/tab_group_color_picker_blue_dark</color>
 
-    <!-- Settings row icons: circle (container) and glyph (on container) colors per hue. -->
+    <!-- Settings row icons: circle (container) and glyph (on container) colors per hue. The dark
+         theme uses the same 90 tone circles and 30 tone glyphs. -->
     <color name="settings_icon_blue_container">@color/baseline_primary_90</color>
     <color name="settings_icon_on_blue_container">@color/baseline_primary_30</color>
     <color name="settings_icon_purple_container">@color/tab_group_card_primary_color_purple_light_gm3</color>
@@ -99,4 +100,6 @@ found in the LICENSE file.
     <color name="settings_icon_on_orange_container">@color/settings_icon_orange_30</color>
     <color name="settings_icon_cyan_container">@color/tab_group_card_primary_color_cyan_light_gm3</color>
     <color name="settings_icon_on_cyan_container">@color/settings_icon_cyan_30</color>
+    <color name="settings_icon_neutral_container">@color/baseline_neutral_90</color>
+    <color name="settings_icon_on_neutral_container">@color/baseline_neutral_variant_30</color>
 </resources>
