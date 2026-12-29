@@ -291,6 +291,15 @@ class MEDIA_EXPORT AudioRendererImpl
   base::TimeDelta CalculateClockAndAlgorithmDrift() const
       EXCLUSIVE_LOCKS_REQUIRED(lock_);
 
+  // Updates `audio_clock_`, handles EOS draining and underflow, and signals
+  // playback end after `Render()` fills the output buffer.
+  void HandleRenderedFrames_Locked(int frames_written,
+                                   int frames_requested,
+                                   int64_t frames_delayed,
+                                   double effective_playback_rate,
+                                   base::TimeTicks prev_render_time)
+      EXCLUSIVE_LOCKS_REQUIRED(lock_);
+
   const scoped_refptr<base::SequencedTaskRunner> task_runner_;
 
   // This dangling raw_ptr occurred in:

@@ -1454,21 +1454,9 @@ int AudioRendererImpl::Render(base::TimeDelta delay,
       frames_requested = 0;
     }
 
-    // Ensure Stop() hasn't destroyed our |algorithm_| on the pipeline thread.
-    if (!algorithm_) {
-      audio_clock_->WroteAudio(0, frames_requested, frames_delayed,
-                               playback_rate_);
-      return 0;
-    }
-
-    if (playback_rate_ == 0 || is_suspending_) {
-      audio_clock_->WroteAudio(0, frames_requested, frames_delayed,
-                               playback_rate_);
-      return 0;
-    }
-
-    // Mute audio by returning 0 when not playing.
-    if (state_ != kPlaying) {
+    const bool cannot_write_audio = !algorithm_ || playback_rate_ == 0 ||
+                                    is_suspending_ || state_ != kPlaying;
+    if (cannot_write_audio) {
       audio_clock_->WroteAudio(0, frames_requested, frames_delayed,
                                playback_rate_);
       return 0;
@@ -1542,116 +1530,106 @@ int AudioRendererImpl::Render(base::TimeDelta delay,
       }
     }
 
-    // We use the following conditions to determine end of playback:
-    //   1) Algorithm can not fill the audio callback buffer
-    //   2) We received an end of stream buffer
-    //   3) We haven't already signalled that we've ended
-    //   4) We've played all known audio data sent to hardware
-    //
-    // We use the following conditions to determine underflow:
-    //   1) Algorithm can not fill the audio callback buffer
-    //   2) We have NOT received an end of stream buffer
-    //   3) We are in the kPlaying state
-    //
-    // Otherwise the buffer has data we can send to the device.
-    //
-    // Per the TimeSource API the media time should always increase even after
-    // we've rendered all known audio data. Doing so simplifies scenarios where
-    // we have other sources of media data that need to be scheduled after audio
-    // data has ended.
-    //
-    // That being said, we don't want to advance time when underflowed as we
-    // know more decoded frames will eventually arrive. If we did, we would
-    // throw things out of sync when said decoded frames arrive.
-    int frames_after_end_of_stream = 0;
-    if (frames_written == 0) {
-      if (received_end_of_stream_) {
-        if (ended_timestamp_ == kInfiniteDuration) {
-          ended_timestamp_ = audio_clock_->back_timestamp();
-        }
-        if (!is_passthrough_) {
-          frames_after_end_of_stream = frames_requested;
-        } else if (!prev_render_time.is_null()) {
-          // Some bitstream sinks may never report a zero `delay` after EOS, so
-          // drain the buffered audio in real time instead.
-          const int64_t elapsed_frames = AudioTimestampHelper::TimeToFrames(
-              last_render_time_ - prev_render_time,
-              audio_parameters_.sample_rate());
-          const int64_t buffered_frames = AudioTimestampHelper::TimeToFrames(
-              audio_clock_->back_timestamp() - audio_clock_->front_timestamp(),
-              audio_parameters_.sample_rate());
-          const int64_t frames_drained =
-              std::min(buffered_frames, elapsed_frames);
-          frames_delayed =
-              std::min(frames_delayed, buffered_frames - frames_drained);
-          if (frames_delayed == 0) {
-            frames_after_end_of_stream =
-                base::saturated_cast<int>(elapsed_frames - frames_drained);
-            frames_requested = frames_after_end_of_stream;
-          }
-        }
-      } else if (state_ == kPlaying &&
-                 buffering_state_ != BUFFERING_HAVE_NOTHING) {
-        // Don't increase queue capacity if the queue latency is explicitly
-        // specified.
-        if (!latency_hint_)
-          algorithm_->IncreasePlaybackThreshold();
-
-        SetBufferingState_Locked(BUFFERING_HAVE_NOTHING);
-      }
-    } else if (frames_written < frames_requested && !received_end_of_stream_ &&
-               state_ == kPlaying &&
-               buffering_state_ != BUFFERING_HAVE_NOTHING) {
-      // If we only partially filled the request and should have more data, go
-      // ahead and increase queue capacity to try and meet the next request.
-      // Trigger underflow to give us a chance to refill up to the new cap.
-      // When a latency hint is present, don't override the user's preference
-      // with a queue increase, but still signal HAVE_NOTHING for them to take
-      // action if they choose.
-
-      if (!latency_hint_)
-        algorithm_->IncreasePlaybackThreshold();
-
-      SetBufferingState_Locked(BUFFERING_HAVE_NOTHING);
-    }
-
-    // Note: effective_playback_rate() is used here because WSOLA is a
-    // non-linear operation. E.g., for a `playback_rate_` of 2.0 WSOLA may end
-    // up with effective rates between 1 and 3 and a/v sync drift of +/- 20ms.
-    // This effect is normally cyclical, so it doesn't build over time... except
-    // during repeated playback changes. https://crbug.com/40190553
-    //
-    // Teaching AudioClock about non-linear time would be difficult, but luckily
-    // we can approximate it well enough by just calculating an effective rate
-    // as frames consumed / frames produced for each FillBuffer() call.
-    audio_clock_->WroteAudio(frames_written + frames_after_end_of_stream,
-                             frames_requested, frames_delayed,
-                             effective_playback_rate);
-    if (is_passthrough_ && frames_after_end_of_stream > 0) {
-      // In passthrough mode, `frames_after_end_of_stream` represents wall-clock
-      // time that has already elapsed since the previous `Render()` call rather
-      // than silence written to the sink for future playout, so flush it into
-      // `front_timestamp()` immediately.
-      audio_clock_->WroteAudio(0, 0, 0, effective_playback_rate);
-    }
+    HandleRenderedFrames_Locked(frames_written, frames_requested,
+                                frames_delayed, effective_playback_rate,
+                                prev_render_time);
 
     if (CanRead_Locked()) {
       task_runner_->PostTask(
           FROM_HERE,
           base::BindOnce(&AudioRendererImpl::AttemptRead, weak_this_));
     }
-
-    if (audio_clock_->front_timestamp() >= ended_timestamp_ &&
-        !rendered_end_of_stream_) {
-      rendered_end_of_stream_ = true;
-      task_runner_->PostTask(
-          FROM_HERE,
-          base::BindOnce(&AudioRendererImpl::OnPlaybackEnded, weak_this_));
-    }
   }
 
   DCHECK_LE(frames_written, frames_requested);
   return frames_written;
+}
+
+void AudioRendererImpl::HandleRenderedFrames_Locked(
+    int frames_written,
+    int frames_requested,
+    int64_t frames_delayed,
+    double effective_playback_rate,
+    base::TimeTicks prev_render_time) {
+  lock_.AssertAcquired();
+  DCHECK_EQ(state_, kPlaying);
+
+  // Per the TimeSource API the media time should always increase even after
+  // we've rendered all known audio data. Doing so simplifies scenarios where
+  // we have other sources of media data that need to be scheduled after audio
+  // data has ended.
+  //
+  // That being said, we don't want to advance time when underflowed as we
+  // know more decoded frames will eventually arrive. If we did, we would
+  // throw things out of sync when said decoded frames arrive.
+  int frames_after_end_of_stream = 0;
+  if (frames_written == 0 && received_end_of_stream_) {
+    if (ended_timestamp_ == kInfiniteDuration) {
+      ended_timestamp_ = audio_clock_->back_timestamp();
+    }
+    if (!is_passthrough_) {
+      frames_after_end_of_stream = frames_requested;
+    } else if (!prev_render_time.is_null()) {
+      // Some bitstream sinks may never report a zero `delay` after EOS, so
+      // drain the buffered audio in real time instead.
+      const int64_t elapsed_frames = AudioTimestampHelper::TimeToFrames(
+          last_render_time_ - prev_render_time,
+          audio_parameters_.sample_rate());
+      const int64_t buffered_frames = AudioTimestampHelper::TimeToFrames(
+          audio_clock_->back_timestamp() - audio_clock_->front_timestamp(),
+          audio_parameters_.sample_rate());
+      const int64_t frames_drained = std::min(buffered_frames, elapsed_frames);
+      frames_delayed =
+          std::min(frames_delayed, buffered_frames - frames_drained);
+      if (frames_delayed == 0) {
+        frames_after_end_of_stream =
+            base::saturated_cast<int>(elapsed_frames - frames_drained);
+        frames_requested = frames_after_end_of_stream;
+      }
+    }
+  } else if (!received_end_of_stream_ &&
+             (frames_written == 0 || frames_written < frames_requested) &&
+             buffering_state_ != BUFFERING_HAVE_NOTHING) {
+    // If we couldn't fill the request and should have more data, go ahead and
+    // increase queue capacity to try and meet the next request. Trigger
+    // underflow to give us a chance to refill up to the new cap. When a
+    // latency hint is present, don't override the user's preference with a
+    // queue increase, but still signal HAVE_NOTHING for them to take action if
+    // they choose.
+    if (!latency_hint_) {
+      algorithm_->IncreasePlaybackThreshold();
+    }
+
+    SetBufferingState_Locked(BUFFERING_HAVE_NOTHING);
+  }
+
+  // Note: `effective_playback_rate` is used here because WSOLA is a non-linear
+  // operation. E.g., for a `playback_rate_` of 2.0 WSOLA may end up with
+  // effective rates between 1 and 3 and a/v sync drift of +/- 20ms. This
+  // effect is normally cyclical, so it doesn't build over time... except
+  // during repeated playback changes. https://crbug.com/40190553
+  //
+  // Teaching AudioClock about non-linear time would be difficult, but luckily
+  // we can approximate it well enough by just calculating an effective rate
+  // as frames consumed / frames produced for each FillBuffer() call.
+  audio_clock_->WroteAudio(frames_written + frames_after_end_of_stream,
+                           frames_requested, frames_delayed,
+                           effective_playback_rate);
+  if (is_passthrough_ && frames_after_end_of_stream > 0) {
+    // In passthrough mode, `frames_after_end_of_stream` represents wall-clock
+    // time that has already elapsed since the previous `Render()` call rather
+    // than silence written to the sink for future playout, so flush it into
+    // `front_timestamp()` immediately.
+    audio_clock_->WroteAudio(0, 0, 0, effective_playback_rate);
+  }
+
+  if (audio_clock_->front_timestamp() >= ended_timestamp_ &&
+      !rendered_end_of_stream_) {
+    rendered_end_of_stream_ = true;
+    task_runner_->PostTask(
+        FROM_HERE,
+        base::BindOnce(&AudioRendererImpl::OnPlaybackEnded, weak_this_));
+  }
 }
 
 void AudioRendererImpl::OnRenderError() {
