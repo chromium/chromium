@@ -628,9 +628,8 @@ std::vector<uint8_t> MSIBinary::ReadStream(const std::string& name,
     // stream bytes could be left as unused junk, but unused bytes in an MSI
     // file are typically zeroed. Set the data in the sector to zero.
     if (free_data) {
-      for (uint64_t i = 0; i < n; ++i) {
-        (*contents)[offset + i] = 0;
-      }
+      std::ranges::fill(contents->begin() + offset,
+                        contents->begin() + offset + n, 0);
     }
 
     // Find the next sector, then free the fat entry of the current sector.
