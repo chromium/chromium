@@ -27,7 +27,6 @@ BASE_DECLARE_FEATURE_PARAM(bool, kMigratedDevToolsConfirm);
 BASE_DECLARE_FEATURE_PARAM(bool, kMigratedDevToolsRemoteDebugging);
 BASE_DECLARE_FEATURE_PARAM(bool, kMigratedDevToolsSharedProcess);
 BASE_DECLARE_FEATURE_PARAM(bool, kMigratedFileAccessDisabled);
-BASE_DECLARE_FEATURE_PARAM(bool, kMigratedGoogleApiKeys);
 BASE_DECLARE_FEATURE_PARAM(bool, kMigratedIncognitoConnectability);
 BASE_DECLARE_FEATURE_PARAM(bool, kMigratedInstallerDownloader);
 BASE_DECLARE_FEATURE_PARAM(bool, kMigratedJsOptimizations);

@@ -41,7 +41,6 @@
 #include "chrome/browser/ui/select_file_policy/chrome_select_file_policy.h"
 #include "chrome/browser/ui/startup/automation_infobar_delegate.h"
 #include "chrome/browser/ui/startup/bad_flags_prompt.h"
-#include "chrome/browser/ui/startup/google_api_keys_infobar_delegate.h"
 #include "chrome/browser/ui/startup/obsolete_system_infobar_delegate.h"
 #include "chrome/browser/ui/startup/oscryptasync_availability_infobar_delegate.h"
 #include "chrome/browser/ui/tab_sharing/tab_sharing_infobar_delegate.h"
@@ -54,6 +53,7 @@
 #include "chrome/grit/generated_resources.h"
 #include "components/infobars/content/content_infobar_manager.h"
 #include "components/infobars/core/infobar.h"
+#include "components/infobars/core/infobar_delegate.h"
 #include "components/infobars/core/infobar_manager.h"
 #include "components/infobars/core/simple_alert_infobar_delegate.h"
 #include "components/omnibox/browser/autocomplete_match.h"
@@ -682,22 +682,12 @@ bool InfoBarInternalsHandler::PerformInfoBarActionInternal(
       return true;
     }
     case InfoBarType::kGoogleApiKeys: {
-      if (infobars::IsInfoBarMigrated(
-              infobars::InfoBarDelegate::GOOGLE_API_KEYS_INFOBAR_DELEGATE)) {
-        if (!browser_infobar_manager) {
-          return false;
-        }
-        browser_infobar_manager->Show(
-            bwi->GetActiveTabInterface(),
-            infobars::InfoBarDelegate::GOOGLE_API_KEYS_INFOBAR_DELEGATE);
-      } else {
-        infobars::ContentInfoBarManager* infobar_manager =
-            infobars::ContentInfoBarManager::FromWebContents(web_contents);
-        if (!infobar_manager) {
-          return false;
-        }
-        GoogleApiKeysInfoBarDelegate::Create(infobar_manager);
+      if (!browser_infobar_manager) {
+        return false;
       }
+      browser_infobar_manager->Show(
+          bwi->GetActiveTabInterface(),
+          infobars::InfoBarDelegate::GOOGLE_API_KEYS_INFOBAR_DELEGATE);
       return true;
     }
     case InfoBarType::kIncognitoConnectability: {

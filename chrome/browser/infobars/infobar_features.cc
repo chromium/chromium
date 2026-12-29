@@ -58,11 +58,6 @@ BASE_FEATURE_PARAM(bool,
                    true);
 
 BASE_FEATURE_PARAM(bool,
-                   kMigratedGoogleApiKeys,
-                   &kCentralizedInfoBarFramework,
-                   true);
-
-BASE_FEATURE_PARAM(bool,
                    kMigratedIncognitoConnectability,
                    &kCentralizedInfoBarFramework,
                    true);
@@ -182,8 +177,6 @@ const base::FeatureParam<bool>* GetInfoBarMigrationParam(
       return &kMigratedDevToolsSharedProcess;
     case InfoBarDelegate::FILE_ACCESS_DISABLED_INFOBAR_DELEGATE:
       return &kMigratedFileAccessDisabled;
-    case InfoBarDelegate::GOOGLE_API_KEYS_INFOBAR_DELEGATE:
-      return &kMigratedGoogleApiKeys;
     case InfoBarDelegate::INCOGNITO_CONNECTABILITY_INFOBAR_DELEGATE:
       return &kMigratedIncognitoConnectability;
     case InfoBarDelegate::INSTALLER_DOWNLOADER_INFOBAR_DELEGATE:

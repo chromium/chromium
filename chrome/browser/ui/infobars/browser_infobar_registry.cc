@@ -524,7 +524,7 @@ void RegisterPreProfileInitInfoBars() {
 
   // These specs must exist before profile creation and synchronous startup
   // tab insertion, both of which precede PostBrowserStart().
-  if (IsInfoBarMigrated(InfoBarDelegate::GOOGLE_API_KEYS_INFOBAR_DELEGATE)) {
+  {
     auto spec =
         InfoBarSpec::Builder(InfoBarDelegate::GOOGLE_API_KEYS_INFOBAR_DELEGATE)
             .SetMessageText(
