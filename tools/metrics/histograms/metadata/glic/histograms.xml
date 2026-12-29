@@ -590,7 +590,7 @@ ApiRequestType variants; see go/geic-metrics-split. -->
 </histogram>
 
 <histogram name="Glic.CookieSynchronization.Latency.Error" units="ms"
-    expires_after="2027-04-23">
+    expires_after="2027-06-27">
   <owner>harringtond@chromium.org</owner>
   <owner>carlosk@chromium.org</owner>
   <summary>
@@ -601,7 +601,7 @@ ApiRequestType variants; see go/geic-metrics-split. -->
 </histogram>
 
 <histogram name="Glic.CookieSynchronization.Latency.Success" units="ms"
-    expires_after="2027-04-23">
+    expires_after="2027-06-27">
   <owner>harringtond@chromium.org</owner>
   <owner>carlosk@chromium.org</owner>
   <summary>

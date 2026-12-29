@@ -1109,7 +1109,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="GPU.EstablishGpuChannel.IndividualRequestLatency" units="ms"
-    expires_after="2027-04-24">
+    expires_after="2027-06-27">
   <owner>rakina@chromium.org</owner>
   <owner>chrome-webium-product-eng@google.com</owner>
   <summary>
@@ -1133,7 +1133,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="GPU.EstablishGpuChannel.InitialChannelLatency" units="ms"
-    expires_after="2027-04-24">
+    expires_after="2027-06-27">
   <owner>rakina@chromium.org</owner>
   <owner>chrome-webium-product-eng@google.com</owner>
   <summary>
@@ -1535,7 +1535,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="GPU.InitialChannelEstablishmentSucceeded" enum="Boolean"
-    expires_after="2027-04-24">
+    expires_after="2027-06-27">
   <owner>rakina@chromium.org</owner>
   <owner>chrome-webium-product-eng@google.com</owner>
   <summary>

@@ -544,7 +544,7 @@ chromium-metrics-reviews@google.com.
 
 <histogram
     name="DefaultBrowser.{DefaultBrowserEntrypointType}.{DefaultBrowserSetterType}.Interaction"
-    enum="DefaultBrowserUserInteraction" expires_after="2027-04-27">
+    enum="DefaultBrowserUserInteraction" expires_after="2027-06-27">
   <owner>alsan@chromium.org</owner>
   <owner>atharvmaan@chromium.org</owner>
   <owner>koretadaniel@chromium.org</owner>
