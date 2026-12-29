@@ -161,8 +161,6 @@ class SigninMetricsTest : public ::testing::Test {
         return "CreatorFeedFollow";
       case AccessPoint::kReadingList:
         return "ReadingList";
-      case AccessPoint::kReauthInfoBar:
-        return "ReauthInfoBar";
       case AccessPoint::kAccountConsistencyService:
         return "AccountConsistencyService";
       case AccessPoint::kSetUpList:

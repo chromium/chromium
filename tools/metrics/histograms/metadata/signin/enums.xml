@@ -1502,7 +1502,7 @@ chromium-metrics-reviews@google.com.
   <int value="45" label="'For You' First Run Experience (Desktop only)"/>
   <int value="46" label="Creator Feed Follow Button (Android only)"/>
   <int value="47" label="Reading list"/>
-  <int value="48" label="Reauth info bar"/>
+  <int value="48" label="(obsolete) Reauth info bar"/>
   <int value="49" label="Account consistency service"/>
   <int value="50" label="(obsolete) Search companion"/>
   <int value="51" label="Set Up List (Mobile only)"/>

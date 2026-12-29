@@ -228,7 +228,7 @@ enum class AccessPoint : int {
   // Access point for the reading list sign-in promo (launch/4231282).
   kReadingList = 47,
   // Access point for the reauth info bar.
-  kReauthInfoBar = 48,
+  // kReauthInfoBar = 48, no longer used.
   // Access point for the consistency service.
   kAccountConsistencyService = 49,
   // kSearchCompanion = 50, no longer used.

@@ -37767,15 +37767,6 @@ should be able to be added at any place in this file.
   </description>
 </action>
 
-<action name="Signin_Signin_FromReauthInfoBar">
-  <owner>jlebel@google.com</owner>
-  <owner>chrome-signin-team@chromium.org</owner>
-  <description>
-    Recorded on sign in start from access point
-    signin_metrics::AccessPoint::kReauthInfoBar.
-  </description>
-</action>
-
 <action name="Signin_Signin_FromRecentTabs">
   <owner>gogerald@chromium.org</owner>
   <description>

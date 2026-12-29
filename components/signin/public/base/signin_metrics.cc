@@ -180,7 +180,6 @@ std::optional<AccessPoint> AccessPointFromInt(int value) {
     case AccessPoint::kForYouFre:
     case AccessPoint::kCreatorFeedFollow:
     case AccessPoint::kReadingList:
-    case AccessPoint::kReauthInfoBar:
     case AccessPoint::kAccountConsistencyService:
     case AccessPoint::kSetUpList:
     case AccessPoint::kSaveToPhotosIos:
@@ -709,10 +708,6 @@ void RecordSigninUserActionForAccessPoint(AccessPoint access_point) {
       base::RecordAction(
           base::UserMetricsAction("Signin_Signin_FromReadingList"));
       break;
-    case signin_metrics::AccessPoint::kReauthInfoBar:
-      base::RecordAction(
-          base::UserMetricsAction("Signin_Signin_FromReauthInfoBar"));
-      break;
     case signin_metrics::AccessPoint::kAccountConsistencyService:
       base::RecordAction(base::UserMetricsAction(
           "Signin_Signin_FromAccountConsistencyService"));
@@ -1032,7 +1027,6 @@ void RecordSigninImpressionUserActionForAccessPoint(AccessPoint access_point) {
     case AccessPoint::kForYouFre:
     case AccessPoint::kSaveToDriveIos:
     case AccessPoint::kSaveToPhotosIos:
-    case AccessPoint::kReauthInfoBar:
     case AccessPoint::kAccountConsistencyService:
     case AccessPoint::kRestorePrimaryAccountOnProfileLoad:
     case AccessPoint::kProfileMenuSignoutConfirmationPrompt:

@@ -92,7 +92,6 @@ bool IsSupportedAccessPoint(signin_metrics::AccessPoint access_point) {
     case signin_metrics::AccessPoint::kDesktopSigninManager:
     case signin_metrics::AccessPoint::kForYouFre:
     case signin_metrics::AccessPoint::kCreatorFeedFollow:
-    case signin_metrics::AccessPoint::kReauthInfoBar:
     case signin_metrics::AccessPoint::kAccountConsistencyService:
     case signin_metrics::AccessPoint::kSetUpList:
     case signin_metrics::AccessPoint::kSaveToDriveIos:
@@ -220,7 +219,6 @@ void RecordImpressionsTilSigninButtonsHistogramForAccessPoint(
     case signin_metrics::AccessPoint::kDesktopSigninManager:
     case signin_metrics::AccessPoint::kForYouFre:
     case signin_metrics::AccessPoint::kCreatorFeedFollow:
-    case signin_metrics::AccessPoint::kReauthInfoBar:
     case signin_metrics::AccessPoint::kAccountConsistencyService:
     case signin_metrics::AccessPoint::kSetUpList:
     case signin_metrics::AccessPoint::kSaveToDriveIos:
@@ -349,7 +347,6 @@ void RecordImpressionsTilXButtonHistogramForAccessPoint(
     case signin_metrics::AccessPoint::kDesktopSigninManager:
     case signin_metrics::AccessPoint::kForYouFre:
     case signin_metrics::AccessPoint::kCreatorFeedFollow:
-    case signin_metrics::AccessPoint::kReauthInfoBar:
     case signin_metrics::AccessPoint::kAccountConsistencyService:
     case signin_metrics::AccessPoint::kSetUpList:
     case signin_metrics::AccessPoint::kSaveToDriveIos:
@@ -463,7 +460,6 @@ const char* DisplayedCountPreferenceKey(
     case signin_metrics::AccessPoint::kDesktopSigninManager:
     case signin_metrics::AccessPoint::kForYouFre:
     case signin_metrics::AccessPoint::kCreatorFeedFollow:
-    case signin_metrics::AccessPoint::kReauthInfoBar:
     case signin_metrics::AccessPoint::kAccountConsistencyService:
     case signin_metrics::AccessPoint::kSetUpList:
     case signin_metrics::AccessPoint::kSaveToDriveIos:
@@ -576,7 +572,6 @@ const char* AlreadySeenSigninViewPreferenceKey(
     case signin_metrics::AccessPoint::kDesktopSigninManager:
     case signin_metrics::AccessPoint::kForYouFre:
     case signin_metrics::AccessPoint::kCreatorFeedFollow:
-    case signin_metrics::AccessPoint::kReauthInfoBar:
     case signin_metrics::AccessPoint::kAccountConsistencyService:
     case signin_metrics::AccessPoint::kSetUpList:
     case signin_metrics::AccessPoint::kSaveToDriveIos:
