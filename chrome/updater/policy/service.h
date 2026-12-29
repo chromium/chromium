@@ -317,12 +317,17 @@ class PolicyService : public base::RefCountedThreadSafe<PolicyService> {
       const base::RepeatingCallback<std::optional<U>(std::optional<T>)>&
           transform = base::NullCallback()) const;
 
-  // Queries app policy from the managed policy providers and determines the
-  // policy status.
+  // Queries app policy from the policy providers and determines the policy
+  // status. When `transform` is non-null, replaces each provider's result
+  // (including `std::nullopt`) with the value `transform` returns before
+  // recording non-empty values via `PolicyStatus::AddPolicy`; when null,
+  // records each non-empty result unchanged.
   template <typename T>
   PolicyStatus<T> QueryAppPolicy(
       AppPolicyQueryFunction<T> policy_query_function,
-      const std::string& app_id) const;
+      const std::string& app_id,
+      const base::RepeatingCallback<std::optional<T>(std::optional<T>)>&
+          transform = base::NullCallback()) const;
 
   std::set<std::string> GetAppsWithPolicy() const;
 

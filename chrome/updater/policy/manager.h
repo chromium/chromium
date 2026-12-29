@@ -119,17 +119,17 @@ class PolicyManagerInterface
   virtual std::optional<bool> IsRollbackToTargetVersionAllowed(
       const std::string& app_id) const = 0;
 
-  // Returns one of kPolicyRolloutDefault, kPolicyRolloutFast, or
-  // kPolicyRolloutSlow, indicating the preference for participating in app
-  // gradual rollouts, skipping gradual rollouts, or holding back from gradual
-  // rollouts, respectively. Applies to major revisions of apps only.
+  // Returns the app's major version rollout policy (`kPolicyRolloutDefault` to
+  // participate in gradual rollouts, `kPolicyRolloutFast` to update when a
+  // gradual rollout begins, or `kPolicyRolloutSlow` to update after it
+  // completes), or `std::nullopt` if missing, unreadable, or (on some
+  // implementations) `kPolicyNotSet`. Parsing depends on the implementation.
+  // The returned value may be out of range; callers must validate it.
   virtual std::optional<int> GetMajorVersionRolloutPolicy(
       const std::string& app_id) const = 0;
 
-  // Returns one of kPolicyRolloutDefault, kPolicyRolloutFast, or
-  // kPolicyRolloutSlow, indicating the preference for participating in app
-  // gradual rollouts, skipping gradual rollouts, or holding back from gradual
-  // rollouts, respectively. Applies to minor revisions of apps only.
+  // Returns the app's minor version rollout policy; see
+  // `GetMajorVersionRolloutPolicy()`.
   virtual std::optional<int> GetMinorVersionRolloutPolicy(
       const std::string& app_id) const = 0;
 

@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <concepts>
 #include <functional>
+#include <memory>
 #include <optional>
 #include <set>
 #include <string>
@@ -50,6 +51,20 @@
 #include "third_party/abseil-cpp/absl/strings/str_format.h"
 
 namespace updater {
+
+namespace {
+
+// Returns `rollout_policy` if it's one of the `kPolicyRollout*` values, or
+// `std::nullopt` otherwise.
+std::optional<int> ValidRolloutPolicy(std::optional<int> rollout_policy) {
+  return rollout_policy == kPolicyRolloutDefault ||
+                 rollout_policy == kPolicyRolloutSlow ||
+                 rollout_policy == kPolicyRolloutFast
+             ? rollout_policy
+             : std::nullopt;
+}
+
+}  // namespace
 
 PolicyService::PolicyManagers::PolicyManagers(
     scoped_refptr<ExternalConstants> external_constants) {
@@ -324,15 +339,19 @@ PolicyStatus<bool> PolicyService::IsRollbackToTargetVersionAllowed(
 PolicyStatus<int> PolicyService::GetMajorVersionRolloutPolicy(
     const std::string& app_id) const {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  // Ignore invalid values so a valid one from an active lower-priority manager
+  // applies.
   return QueryAppPolicy(&PolicyManagerInterface::GetMajorVersionRolloutPolicy,
-                        app_id);
+                        app_id, base::BindRepeating(&ValidRolloutPolicy));
 }
 
 PolicyStatus<int> PolicyService::GetMinorVersionRolloutPolicy(
     const std::string& app_id) const {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  // Ignore invalid values so a valid one from an active lower-priority manager
+  // applies.
   return QueryAppPolicy(&PolicyManagerInterface::GetMinorVersionRolloutPolicy,
-                        app_id);
+                        app_id, base::BindRepeating(&ValidRolloutPolicy));
 }
 
 PolicyStatus<std::string> PolicyService::GetProxyMode() const {
@@ -471,7 +490,9 @@ PolicyStatus<U> PolicyService::QueryPolicy(
 template <typename T>
 PolicyStatus<T> PolicyService::QueryAppPolicy(
     AppPolicyQueryFunction<T> policy_query_function,
-    const std::string& app_id) const {
+    const std::string& app_id,
+    const base::RepeatingCallback<std::optional<T>(std::optional<T>)>&
+        transform) const {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   if (IsUpdaterOrCompanionApp(app_id) || app_id == kQualificationAppId) {
     // Updater itself, qualification and the companion app are excluded from
@@ -483,6 +504,9 @@ PolicyStatus<T> PolicyService::QueryAppPolicy(
        policy_managers_->managers()) {
     std::optional<T> query_result =
         std::invoke(policy_query_function, policy_manager, app_id);
+    if (!transform.is_null()) {
+      query_result = transform.Run(std::move(query_result));
+    }
     if (query_result.has_value()) {
       status.AddPolicy(policy_manager->HasActiveDevicePolicies(),
                        policy_manager->source(), query_result.value());

@@ -536,4 +536,69 @@ TEST(DMPolicyManager, GetOmahaPolicySettings) {
   ASSERT_FALSE(GetOmahaPolicySettings(storage));
 }
 
+TEST(DMPolicyManager, RolloutAndUnknownEnumValues) {
+  using ::wireless_android_enterprise_devicemanagement::ApplicationSettings;
+  using ::wireless_android_enterprise_devicemanagement::
+      OmahaSettingsClientProto;
+  using ::wireless_android_enterprise_devicemanagement::ROLLOUT_DEFAULT;
+  using ::wireless_android_enterprise_devicemanagement::ROLLOUT_FAST;
+  using ::wireless_android_enterprise_devicemanagement::ROLLOUT_SLOW;
+
+  OmahaSettingsClientProto omaha_settings;
+  {
+    ApplicationSettings* app = omaha_settings.add_application_settings();
+    app->set_app_guid("app_default");
+    app->set_major_version_rollout_policy(ROLLOUT_DEFAULT);
+    app->set_minor_version_rollout_policy(ROLLOUT_DEFAULT);
+  }
+  {
+    ApplicationSettings* app = omaha_settings.add_application_settings();
+    app->set_app_guid("app_slow_fast");
+    app->set_major_version_rollout_policy(ROLLOUT_SLOW);
+    app->set_minor_version_rollout_policy(ROLLOUT_FAST);
+  }
+  {
+    std::string wire;
+    ApplicationSettings base_app;
+    base_app.set_app_guid("app_wire_valid");
+    ASSERT_TRUE(base_app.SerializeToString(&wire));
+    // Sanity-check the wire tags for `ApplicationSettings` field 9
+    // (`major_version_rollout_policy`) = 2 and field 10
+    // (`minor_version_rollout_policy`) = 1.
+    wire.append("\x48\x02\x50\x01");
+    ASSERT_TRUE(
+        omaha_settings.add_application_settings()->ParseFromString(wire));
+  }
+  {
+    std::string wire;
+    ApplicationSettings base_app;
+    base_app.set_app_guid("app_unknown");
+    ASSERT_TRUE(base_app.SerializeToString(&wire));
+    // Append unknown varint values for proto2 closed-enum fields on
+    // `ApplicationSettings`: field 9 (`major_version_rollout_policy`) = 3 and
+    // field 10 (`minor_version_rollout_policy`) = 3.
+    wire.append("\x48\x03\x50\x03");
+    ASSERT_TRUE(
+        omaha_settings.add_application_settings()->ParseFromString(wire));
+  }
+
+  auto policy_manager = base::MakeRefCounted<DMPolicyManager>(omaha_settings);
+  EXPECT_EQ(policy_manager->GetMajorVersionRolloutPolicy("app_default"),
+            kPolicyRolloutDefault);
+  EXPECT_EQ(policy_manager->GetMinorVersionRolloutPolicy("app_default"),
+            kPolicyRolloutDefault);
+  EXPECT_EQ(policy_manager->GetMajorVersionRolloutPolicy("app_slow_fast"),
+            kPolicyRolloutSlow);
+  EXPECT_EQ(policy_manager->GetMinorVersionRolloutPolicy("app_slow_fast"),
+            kPolicyRolloutFast);
+  EXPECT_EQ(policy_manager->GetMajorVersionRolloutPolicy("app_wire_valid"),
+            kPolicyRolloutFast);
+  EXPECT_EQ(policy_manager->GetMinorVersionRolloutPolicy("app_wire_valid"),
+            kPolicyRolloutSlow);
+  EXPECT_EQ(policy_manager->GetMajorVersionRolloutPolicy("app_unknown"),
+            std::nullopt);
+  EXPECT_EQ(policy_manager->GetMinorVersionRolloutPolicy("app_unknown"),
+            std::nullopt);
+}
+
 }  // namespace updater

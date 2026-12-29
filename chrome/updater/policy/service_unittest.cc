@@ -7,6 +7,8 @@
 #include <stddef.h>
 
 #include <algorithm>
+#include <array>
+#include <limits>
 #include <map>
 #include <memory>
 #include <optional>
@@ -537,6 +539,99 @@ TEST_F(PolicyServiceTest, VersionRolloutPolicies) {
       policy_service->GetMinorVersionRolloutPolicy("app1");
   ASSERT_TRUE(minor_policy);
   EXPECT_EQ(minor_policy.policy(), 2);
+}
+
+// Tests that `PolicyService` ignores rollout policies other than the
+// `kPolicyRollout*` values. A valid policy from another manager applies, with
+// no conflict, and `kPolicyRolloutDefault` (0) remains an active value.
+TEST_F(PolicyServiceTest, VersionRolloutPoliciesIgnoreInvalid) {
+  static constexpr auto kInvalidValues = std::to_array<int>({
+      std::numeric_limits<int>::min(),
+      kPolicyNotSet,
+      kPolicyRolloutFast + 1,
+      std::numeric_limits<int>::max(),
+  });
+  auto valid_manager = base::MakeRefCounted<FakePolicyManager>(
+      /*has_active_device_policies=*/true, "valid_source");
+  valid_manager->SetMajorVersionRolloutPolicy("app1", kPolicyRolloutSlow);
+  valid_manager->SetMinorVersionRolloutPolicy("app1", kPolicyRolloutFast);
+
+  for (int invalid : kInvalidValues) {
+    SCOPED_TRACE(invalid);
+    auto invalid_manager = base::MakeRefCounted<FakePolicyManager>(
+        /*has_active_device_policies=*/true, "invalid_source");
+    invalid_manager->SetMajorVersionRolloutPolicy("app1", invalid);
+    invalid_manager->SetMinorVersionRolloutPolicy("app1", invalid);
+
+    // The invalid policies alone don't apply.
+    scoped_refptr<PolicyService> policy_service =
+        CreatePolicyServiceForTesting({invalid_manager});
+    PolicyStatus<int> major_policy =
+        policy_service->GetMajorVersionRolloutPolicy("app1");
+    PolicyStatus<int> minor_policy =
+        policy_service->GetMinorVersionRolloutPolicy("app1");
+    EXPECT_FALSE(major_policy);
+    EXPECT_TRUE(major_policy.all_policies().empty());
+    EXPECT_FALSE(minor_policy);
+    EXPECT_TRUE(minor_policy.all_policies().empty());
+
+    // Valid policies apply in either priority order without conflict.
+    const auto expect_valid = [](const PolicyStatus<int>& status,
+                                 int expected) {
+      EXPECT_THAT(status.effective_policy(),
+                  Optional(PolicyEntry("valid_source", expected)));
+      EXPECT_FALSE(status.conflict_policy());
+      EXPECT_THAT(status.all_policies(),
+                  ElementsAre(PolicyEntry("valid_source", expected)));
+    };
+    for (PolicyManagers& managers :
+         std::to_array({PolicyManagers{invalid_manager, valid_manager},
+                        PolicyManagers{valid_manager, invalid_manager}})) {
+      policy_service = CreatePolicyServiceForTesting(std::move(managers));
+      expect_valid(policy_service->GetMajorVersionRolloutPolicy("app1"),
+                   kPolicyRolloutSlow);
+      expect_valid(policy_service->GetMinorVersionRolloutPolicy("app1"),
+                   kPolicyRolloutFast);
+    }
+  }
+
+  // `kPolicyRolloutDefault` (0) is valid and overrides a lower-priority value.
+  auto default_rollout_manager = base::MakeRefCounted<FakePolicyManager>(
+      /*has_active_device_policies=*/true, "default_source");
+  default_rollout_manager->SetMajorVersionRolloutPolicy("app1",
+                                                        kPolicyRolloutDefault);
+  default_rollout_manager->SetMinorVersionRolloutPolicy("app1",
+                                                        kPolicyRolloutDefault);
+  auto fast_rollout_manager = base::MakeRefCounted<FakePolicyManager>(
+      /*has_active_device_policies=*/true, "fast_source");
+  fast_rollout_manager->SetMajorVersionRolloutPolicy("app1",
+                                                     kPolicyRolloutFast);
+  fast_rollout_manager->SetMinorVersionRolloutPolicy("app1",
+                                                     kPolicyRolloutFast);
+
+  scoped_refptr<PolicyService> policy_service =
+      CreatePolicyServiceForTesting({default_rollout_manager});
+  EXPECT_THAT(
+      policy_service->GetMajorVersionRolloutPolicy("app1").effective_policy(),
+      Optional(PolicyEntry("default_source", kPolicyRolloutDefault)));
+  EXPECT_THAT(
+      policy_service->GetMinorVersionRolloutPolicy("app1").effective_policy(),
+      Optional(PolicyEntry("default_source", kPolicyRolloutDefault)));
+
+  policy_service = CreatePolicyServiceForTesting(
+      {default_rollout_manager, fast_rollout_manager});
+  for (const PolicyStatus<int>& status :
+       {policy_service->GetMajorVersionRolloutPolicy("app1"),
+        policy_service->GetMinorVersionRolloutPolicy("app1")}) {
+    EXPECT_THAT(status.effective_policy(),
+                Optional(PolicyEntry("default_source", kPolicyRolloutDefault)));
+    EXPECT_THAT(status.conflict_policy(),
+                Optional(PolicyEntry("fast_source", kPolicyRolloutFast)));
+    EXPECT_THAT(
+        status.all_policies(),
+        ElementsAre(PolicyEntry("default_source", kPolicyRolloutDefault),
+                    PolicyEntry("fast_source", kPolicyRolloutFast)));
+  }
 }
 
 TEST_F(PolicyServiceTest, MultiplePolicyManagers) {

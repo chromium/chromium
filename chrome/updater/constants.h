@@ -613,6 +613,12 @@ inline constexpr int kPolicyAutomaticUpdatesOnly = 3;
 inline constexpr int kPolicyForceInstallMachine = 5;
 inline constexpr int kPolicyForceInstallUser = 6;
 
+// Values of the major and minor version rollout policies. They match
+// `RolloutValue` in chrome/updater/protos/omaha_settings.proto.
+inline constexpr int kPolicyRolloutDefault = 0;
+inline constexpr int kPolicyRolloutSlow = 1;
+inline constexpr int kPolicyRolloutFast = 2;
+
 inline constexpr bool kInstallPolicyDefault = kPolicyEnabled;
 inline constexpr bool kUpdatePolicyDefault = kPolicyEnabled;
 

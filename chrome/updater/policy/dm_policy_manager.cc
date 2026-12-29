@@ -30,6 +30,18 @@ namespace updater {
 
 namespace {
 
+using ::wireless_android_enterprise_devicemanagement::ROLLOUT_DEFAULT;
+using ::wireless_android_enterprise_devicemanagement::ROLLOUT_FAST;
+using ::wireless_android_enterprise_devicemanagement::ROLLOUT_SLOW;
+using ::wireless_android_enterprise_devicemanagement::RolloutValue_MAX;
+using ::wireless_android_enterprise_devicemanagement::RolloutValue_MIN;
+
+static_assert(ROLLOUT_DEFAULT == kPolicyRolloutDefault);
+static_assert(ROLLOUT_SLOW == kPolicyRolloutSlow);
+static_assert(ROLLOUT_FAST == kPolicyRolloutFast);
+static_assert(RolloutValue_MIN == kPolicyRolloutDefault);
+static_assert(RolloutValue_MAX == kPolicyRolloutFast);
+
 int PolicyValueFromProtoInstallDefaultValue(
     ::wireless_android_enterprise_devicemanagement::InstallDefaultValue
         install_default_value) {

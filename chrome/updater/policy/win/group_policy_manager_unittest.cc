@@ -7,6 +7,7 @@
 #include <stdint.h>
 
 #include <array>
+#include <limits>
 #include <optional>
 #include <string>
 
@@ -18,6 +19,8 @@
 #include "base/win/registry.h"
 #include "base/win/win_util.h"
 #include "base/win/windows_types.h"
+#include "chrome/updater/constants.h"
+#include "chrome/updater/policy/policy_manager.h"
 #include "chrome/updater/util/win_util.h"
 #include "chrome/updater/win/win_constants.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -272,6 +275,39 @@ TEST_F(GroupPolicyManagerTests, InvalidDwordSize) {
   EXPECT_EQ(policy_manager->GetIntegerPolicy("dword8"), std::nullopt);
   EXPECT_EQ(policy_manager->GetIntegerPolicy("dword4"), 0x04030201);
   EXPECT_EQ(policy_manager->GetIntegerPolicy("dwordneg1"), -1);
+}
+
+TEST_F(GroupPolicyManagerTests, RolloutPolicyValues) {
+  base::win::RegKey key(HKEY_LOCAL_MACHINE, UPDATER_POLICIES_KEY,
+                        KEY_ALL_ACCESS);
+
+  EXPECT_EQ(ERROR_SUCCESS, key.WriteValue(L"MajorVersionRolloutapp0",
+                                          DWORD{kPolicyRolloutDefault}));
+  EXPECT_EQ(ERROR_SUCCESS, key.WriteValue(L"MajorVersionRolloutapp1",
+                                          DWORD{kPolicyRolloutSlow}));
+  EXPECT_EQ(ERROR_SUCCESS, key.WriteValue(L"MajorVersionRolloutapp2",
+                                          DWORD{kPolicyRolloutFast}));
+  EXPECT_EQ(ERROR_SUCCESS,
+            key.WriteValue(L"MajorVersionRolloutapp3", DWORD{3}));
+  EXPECT_EQ(ERROR_SUCCESS,
+            key.WriteValue(L"MinorVersionRolloutapp4", DWORD{0xFFFFFFFF}));
+  EXPECT_EQ(ERROR_SUCCESS,
+            key.WriteValue(L"MinorVersionRolloutapp5", DWORD{0x80000000}));
+
+  auto policy_manager = base::MakeRefCounted<GroupPolicyManager>(
+      /*override_is_managed_device=*/true);
+  // `GroupPolicyManager` passes rollout `DWORD`s through as signed `int`s;
+  // `PolicyService` ignores out-of-range values.
+  EXPECT_EQ(policy_manager->GetMajorVersionRolloutPolicy("app0"),
+            kPolicyRolloutDefault);
+  EXPECT_EQ(policy_manager->GetMajorVersionRolloutPolicy("app1"),
+            kPolicyRolloutSlow);
+  EXPECT_EQ(policy_manager->GetMajorVersionRolloutPolicy("app2"),
+            kPolicyRolloutFast);
+  EXPECT_EQ(policy_manager->GetMajorVersionRolloutPolicy("app3"), 3);
+  EXPECT_EQ(policy_manager->GetMinorVersionRolloutPolicy("app4"), -1);
+  EXPECT_EQ(policy_manager->GetMinorVersionRolloutPolicy("app5"),
+            std::numeric_limits<int>::min());
 }
 
 }  // namespace updater
