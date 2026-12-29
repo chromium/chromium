@@ -7,11 +7,11 @@ package org.chromium.chrome.browser.tasks.tab_management;
 import static org.chromium.build.NullUtil.assertNonNull;
 import static org.chromium.build.NullUtil.assumeNonNull;
 
-import android.app.Activity;
 import android.view.View;
 import android.view.ViewGroup;
 
 import androidx.annotation.VisibleForTesting;
+import androidx.fragment.app.FragmentActivity;
 
 import org.chromium.base.Callback;
 import org.chromium.base.supplier.MonotonicObservableSupplier;
@@ -59,7 +59,7 @@ public class TabSwitcherPaneCoordinatorFactory {
     private final TokenHolder mMessageManagerTokenHolder =
             new TokenHolder(this::onMessageManagerTokenStateChanged);
 
-    private final Activity mActivity;
+    private final FragmentActivity mActivity;
     private final WindowAndroid mWindowAndroid;
     private final ActivityLifecycleDispatcher mLifecycleDispatcher;
     private final OneshotSupplier<ProfileProvider> mProfileProviderSupplier;
@@ -88,7 +88,7 @@ public class TabSwitcherPaneCoordinatorFactory {
     private final Supplier<TabWindowManager> mTabWindowManagerSupplier;
 
     /**
-     * @param activity The {@link Activity} that hosts the pane.
+     * @param activity The {@link FragmentActivity} that hosts the pane.
      * @param windowAndroid The {@link WindowAndroid} for the activity.
      * @param lifecycleDispatcher The lifecycle dispatcher for the activity.
      * @param profileProviderSupplier The supplier for profiles.
@@ -118,7 +118,7 @@ public class TabSwitcherPaneCoordinatorFactory {
      * @param tabWindowManagerSupplier Supplier for the {@link TabWindowManager}.
      */
     TabSwitcherPaneCoordinatorFactory(
-            Activity activity,
+            FragmentActivity activity,
             WindowAndroid windowAndroid,
             ActivityLifecycleDispatcher lifecycleDispatcher,
             OneshotSupplier<ProfileProvider> profileProviderSupplier,

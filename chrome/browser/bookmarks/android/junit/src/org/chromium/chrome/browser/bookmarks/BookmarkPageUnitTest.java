@@ -13,7 +13,6 @@ import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import android.app.Activity;
 import android.view.ViewGroup;
 
 import androidx.test.ext.junit.rules.ActivityScenarioRule;
@@ -135,7 +134,7 @@ public class BookmarkPageUnitTest {
     private final SettableMonotonicObservableSupplier<EdgeToEdgeController> mEdgeToEdgeSupplier =
             ObservableSuppliers.createMonotonic();
 
-    private Activity mActivity;
+    private TestActivity mActivity;
     private BookmarkPage mBookmarkPage;
     private final boolean mIsIdentityManagerSourceOfAccounts;
 

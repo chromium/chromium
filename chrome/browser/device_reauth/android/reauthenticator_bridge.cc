@@ -24,7 +24,7 @@
 static jni_zero::JniUniquePtr<ReauthenticatorBridge>
 JNI_ReauthenticatorBridge_Create(
     jni_zero::JavaRef<JReauthenticatorBridge> java_bridge,
-    jni_zero::JavaRef<JActivity> activity,
+    jni_zero::JavaRef<JFragmentActivity> activity,
     Profile* profile,
     int32_t source) {
   return jni_zero::MakeUnique<ReauthenticatorBridge>(java_bridge, activity,
@@ -33,7 +33,7 @@ JNI_ReauthenticatorBridge_Create(
 
 ReauthenticatorBridge::ReauthenticatorBridge(
     jni_zero::JavaRef<JReauthenticatorBridge> java_bridge,
-    jni_zero::JavaRef<JActivity> activity,
+    jni_zero::JavaRef<JFragmentActivity> activity,
     Profile* profile,
     int32_t source)
     : java_bridge_(java_bridge), profile_(profile) {

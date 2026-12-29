@@ -12,7 +12,6 @@ import static org.junit.Assert.assertTrue;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import android.app.Activity;
 import android.view.View;
 import android.widget.FrameLayout;
 
@@ -201,7 +200,7 @@ public class TabSwitcherPaneCoordinatorFactoryUnitTest {
         BookmarkModel.setInstanceForTesting(mBookmarkModel);
     }
 
-    private void onActivityReady(Activity activity) {
+    private void onActivityReady(TestActivity activity) {
         mParentView = new FrameLayout(activity);
         mFactory =
                 new TabSwitcherPaneCoordinatorFactory(

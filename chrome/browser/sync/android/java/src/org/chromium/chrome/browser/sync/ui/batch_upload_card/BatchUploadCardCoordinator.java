@@ -4,11 +4,10 @@
 
 package org.chromium.chrome.browser.sync.ui.batch_upload_card;
 
-import android.app.Activity;
 import android.view.View;
 
 import androidx.annotation.IntDef;
-import androidx.lifecycle.LifecycleOwner;
+import androidx.fragment.app.FragmentActivity;
 
 import org.chromium.base.supplier.OneshotSupplier;
 import org.chromium.build.annotations.NullMarked;
@@ -39,8 +38,7 @@ public class BatchUploadCardCoordinator {
     }
 
     public BatchUploadCardCoordinator(
-            Activity activity,
-            LifecycleOwner lifecycleOwner,
+            FragmentActivity activity,
             ModalDialogManager modalDialogManager,
             Profile profile,
             OneshotSupplier<SnackbarManager> snackbarManagerSupplier,
@@ -63,7 +61,7 @@ public class BatchUploadCardCoordinator {
         mMediator =
                 new BatchUploadCardMediator(
                         activity,
-                        lifecycleOwner,
+                        activity,
                         modalDialogManager,
                         profile,
                         mModel,

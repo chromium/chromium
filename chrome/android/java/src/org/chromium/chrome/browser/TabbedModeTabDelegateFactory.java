@@ -4,7 +4,7 @@
 
 package org.chromium.chrome.browser;
 
-import android.app.Activity;
+import androidx.fragment.app.FragmentActivity;
 
 import org.chromium.base.supplier.MonotonicObservableSupplier;
 import org.chromium.base.supplier.NonNullObservableSupplier;
@@ -65,7 +65,7 @@ import java.util.function.Supplier;
  */
 @NullMarked
 public class TabbedModeTabDelegateFactory implements TabDelegateFactory {
-    private final Activity mActivity;
+    private final FragmentActivity mActivity;
     private final BrowserControlsVisibilityDelegate mAppBrowserControlsVisibilityDelegate;
     private final Supplier<@Nullable ShareDelegate> mShareDelegateSupplier;
     private final Supplier<@Nullable EphemeralTabCoordinator> mEphemeralTabCoordinatorSupplier;
@@ -98,7 +98,7 @@ public class TabbedModeTabDelegateFactory implements TabDelegateFactory {
     private final RecentlyClosedEntriesManager mRecentlyClosedEntriesManager;
 
     public TabbedModeTabDelegateFactory(
-            Activity activity,
+            FragmentActivity activity,
             BrowserControlsVisibilityDelegate appBrowserControlsVisibilityDelegate,
             Supplier<@Nullable ShareDelegate> shareDelegateSupplier,
             Supplier<@Nullable EphemeralTabCoordinator> ephemeralTabCoordinatorSupplier,

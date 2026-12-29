@@ -100,7 +100,7 @@ import java.util.function.Supplier;
  */
 @NullMarked
 public class NativePageFactory {
-    private final Activity mActivity;
+    private final FragmentActivity mActivity;
     private final BottomSheetController mBottomSheetController;
     private final BrowserControlsManager mBrowserControlsManager;
     private final Supplier<@Nullable Tab> mCurrentTabSupplier;
@@ -128,7 +128,7 @@ public class NativePageFactory {
     private @Nullable PdfFragmentViewTrackerImpl mPdfFragmentViewTracker;
 
     public NativePageFactory(
-            Activity activity,
+            FragmentActivity activity,
             BottomSheetController sheetController,
             BrowserControlsManager browserControlsManager,
             Supplier<@Nullable Tab> currentTabSupplier,
@@ -212,7 +212,7 @@ public class NativePageFactory {
 
     @VisibleForTesting
     static class NativePageBuilder {
-        private final Activity mActivity;
+        private final FragmentActivity mActivity;
         private final BottomSheetController mBottomSheetController;
         private final Supplier<NewTabPageCreationTracker> mNewTabPageCreationTracker;
         private final BrowserControlsManager mBrowserControlsManager;
@@ -237,7 +237,7 @@ public class NativePageFactory {
         private final RecentlyClosedEntriesManager mRecentlyClosedEntriesManager;
 
         public NativePageBuilder(
-                Activity activity,
+                FragmentActivity activity,
                 Supplier<NewTabPageCreationTracker> newTabPageCreationTracker,
                 BottomSheetController sheetController,
                 BrowserControlsManager browserControlsManager,
@@ -562,8 +562,7 @@ public class NativePageFactory {
                 assumeNonNull(pdfInfo);
                 if (mPdfFragmentViewTracker == null) {
                     mPdfFragmentViewTracker =
-                            new PdfFragmentViewTrackerImpl(
-                                    mTabModelSelector, (FragmentActivity) mActivity);
+                            new PdfFragmentViewTrackerImpl(mTabModelSelector, mActivity);
                 }
                 page = getBuilder().buildPdfPage(tab, url, pdfInfo, mPdfFragmentViewTracker);
                 break;

@@ -151,7 +151,7 @@ public class BatchUploadCardMediatorTest {
                             mMediator =
                                     new BatchUploadCardMediator(
                                             activity,
-                                            (LifecycleOwner) activity,
+                                            activity,
                                             mModalDialogManager,
                                             mProfile,
                                             mModel,
@@ -194,7 +194,7 @@ public class BatchUploadCardMediatorTest {
                             mMediator =
                                     new BatchUploadCardMediator(
                                             activity,
-                                            (LifecycleOwner) activity,
+                                            activity,
                                             mModalDialogManager,
                                             mProfile,
                                             mModel,
@@ -237,7 +237,7 @@ public class BatchUploadCardMediatorTest {
                             mMediator =
                                     new BatchUploadCardMediator(
                                             activity,
-                                            (LifecycleOwner) activity,
+                                            activity,
                                             mModalDialogManager,
                                             mProfile,
                                             mModel,
@@ -280,7 +280,7 @@ public class BatchUploadCardMediatorTest {
                             mMediator =
                                     new BatchUploadCardMediator(
                                             activity,
-                                            (LifecycleOwner) activity,
+                                            activity,
                                             mModalDialogManager,
                                             mProfile,
                                             mModel,
@@ -323,7 +323,7 @@ public class BatchUploadCardMediatorTest {
                             mMediator =
                                     new BatchUploadCardMediator(
                                             activity,
-                                            (LifecycleOwner) activity,
+                                            activity,
                                             mModalDialogManager,
                                             mProfile,
                                             mModel,
@@ -366,7 +366,7 @@ public class BatchUploadCardMediatorTest {
                             mMediator =
                                     new BatchUploadCardMediator(
                                             activity,
-                                            (LifecycleOwner) activity,
+                                            activity,
                                             mModalDialogManager,
                                             mProfile,
                                             mModel,
@@ -409,7 +409,7 @@ public class BatchUploadCardMediatorTest {
                             mMediator =
                                     new BatchUploadCardMediator(
                                             activity,
-                                            (LifecycleOwner) activity,
+                                            activity,
                                             mModalDialogManager,
                                             mProfile,
                                             mModel,
@@ -452,7 +452,7 @@ public class BatchUploadCardMediatorTest {
                             mMediator =
                                     new BatchUploadCardMediator(
                                             activity,
-                                            (LifecycleOwner) activity,
+                                            activity,
                                             mModalDialogManager,
                                             mProfile,
                                             mModel,
@@ -518,7 +518,7 @@ public class BatchUploadCardMediatorTest {
                             mMediator =
                                     new BatchUploadCardMediator(
                                             activity,
-                                            (LifecycleOwner) activity,
+                                            activity,
                                             mModalDialogManager,
                                             mProfile,
                                             mModel,
@@ -564,7 +564,7 @@ public class BatchUploadCardMediatorTest {
                             mMediator =
                                     new BatchUploadCardMediator(
                                             activity,
-                                            (LifecycleOwner) activity,
+                                            activity,
                                             mModalDialogManager,
                                             mProfile,
                                             mModel,
@@ -611,7 +611,7 @@ public class BatchUploadCardMediatorTest {
                             mMediator =
                                     new BatchUploadCardMediator(
                                             activity,
-                                            (LifecycleOwner) activity,
+                                            activity,
                                             mModalDialogManager,
                                             mProfile,
                                             mModel,
@@ -657,7 +657,7 @@ public class BatchUploadCardMediatorTest {
                             mMediator =
                                     new BatchUploadCardMediator(
                                             activity,
-                                            (LifecycleOwner) activity,
+                                            activity,
                                             mModalDialogManager,
                                             mProfile,
                                             mModel,
@@ -706,7 +706,7 @@ public class BatchUploadCardMediatorTest {
                             mMediator =
                                     new BatchUploadCardMediator(
                                             activity,
-                                            (LifecycleOwner) activity,
+                                            activity,
                                             mModalDialogManager,
                                             mProfile,
                                             mModel,
@@ -761,7 +761,7 @@ public class BatchUploadCardMediatorTest {
                             mMediator =
                                     new BatchUploadCardMediator(
                                             activity,
-                                            (LifecycleOwner) activity,
+                                            activity,
                                             mModalDialogManager,
                                             mProfile,
                                             mModel,

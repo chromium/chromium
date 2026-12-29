@@ -6,8 +6,7 @@ package org.chromium.chrome.browser.sync.ui.batch_upload_card;
 
 import static org.chromium.build.NullUtil.assumeNonNull;
 
-import android.app.Activity;
-
+import androidx.fragment.app.FragmentActivity;
 import androidx.lifecycle.DefaultLifecycleObserver;
 import androidx.lifecycle.Lifecycle;
 import androidx.lifecycle.LifecycleObserver;
@@ -61,7 +60,7 @@ class BatchUploadCardMediator
             };
 
     private final Lifecycle mLifecycle;
-    private final Activity mActivity;
+    private final FragmentActivity mActivity;
     private final Profile mProfile;
     private final PropertyModel mModel;
     private final ModalDialogManager mDialogManager;
@@ -77,7 +76,7 @@ class BatchUploadCardMediator
     private boolean mShouldBeVisible;
 
     /**
-     * @param activity The {@link Activity} associated with the card.
+     * @param activity The {@link FragmentActivity} associated with the card.
      * @param lifecycleOwner {@link LifecycleOwner} that can be used to listen for activity
      *     destruction.
      * @param modalDialogManager {@link ModalDialogManager} that can be used to display the dialog.
@@ -87,7 +86,7 @@ class BatchUploadCardMediator
      * @param batchUploadCardChangeAction {@link Runnable} that is used to update the card.
      */
     public BatchUploadCardMediator(
-            Activity activity,
+            FragmentActivity activity,
             LifecycleOwner lifecycleOwner,
             ModalDialogManager modalDialogManager,
             Profile profile,

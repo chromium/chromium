@@ -6,7 +6,7 @@ package org.chromium.chrome.browser.bookmarks;
 
 import static org.chromium.build.NullUtil.assumeNonNull;
 
-import android.app.Activity;
+import androidx.fragment.app.FragmentActivity;
 
 import org.chromium.base.supplier.OneshotSupplier;
 import org.chromium.build.annotations.NullMarked;
@@ -39,7 +39,7 @@ public class BookmarkPane extends PaneBase {
 
     // Below are dependencies of the pane itself.
     private final WindowAndroid mWindowAndroid;
-    private final Activity mActivity;
+    private final FragmentActivity mActivity;
     private final SnackbarManager mSnackbarManager;
     private final Supplier<BottomSheetController> mBottomSheetControllerSupplier;
     private final ActivityResultTracker mActivityResultTracker;
@@ -75,7 +75,7 @@ public class BookmarkPane extends PaneBase {
     public BookmarkPane(
             DoubleConsumer onToolbarAlphaChange,
             WindowAndroid windowAndroid,
-            Activity activity,
+            FragmentActivity activity,
             SnackbarManager snackbarManager,
             Supplier<BottomSheetController> bottomSheetControllerSupplier,
             ActivityResultTracker activityResultTracker,

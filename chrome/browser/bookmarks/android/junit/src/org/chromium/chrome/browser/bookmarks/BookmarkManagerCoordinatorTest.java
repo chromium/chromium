@@ -17,7 +17,6 @@ import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
-import android.app.Activity;
 import android.view.FocusFinder;
 import android.view.View;
 import android.view.ViewGroup;
@@ -146,7 +145,7 @@ public class BookmarkManagerCoordinatorTest {
     @Mock private DeviceLockActivityLauncher mDeviceLockActivityLauncher;
     @Mock private PriceDropNotificationManager mPriceDropNotificationManager;
 
-    private Activity mActivity;
+    private TestActivity mActivity;
     private BookmarkManagerCoordinator mCoordinator;
     private final boolean mIsIdentityManagerSourceOfAccounts;
 

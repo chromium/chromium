@@ -31,7 +31,6 @@ import static org.mockito.Mockito.when;
 import static org.chromium.ui.test.util.MockitoHelper.doCallback;
 import static org.chromium.ui.test.util.MockitoHelper.doRunnable;
 
-import android.app.Activity;
 import android.content.Context;
 import android.graphics.drawable.Drawable;
 import android.os.Bundle;
@@ -42,7 +41,6 @@ import android.view.ViewGroup;
 
 import androidx.annotation.ColorInt;
 import androidx.annotation.StringRes;
-import androidx.lifecycle.LifecycleOwner;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 import androidx.recyclerview.widget.RecyclerView.OnScrollListener;
@@ -305,7 +303,7 @@ public class BookmarkManagerMediatorTest {
     private final ModelList mModelList = new ModelList();
 
     private BookmarkUiPrefs mBookmarkUiPrefs;
-    private Activity mActivity;
+    private TestActivity mActivity;
     private TestSelectableListLayout mSelectableListLayout;
     private RecyclerView mRecyclerView;
     private Boolean mInTouchModeOverride;
@@ -496,7 +494,7 @@ public class BookmarkManagerMediatorTest {
     }
 
     @SuppressWarnings("DirectInvocationOnMock")
-    private void onActivity(Activity activity) {
+    private void onActivity(TestActivity activity) {
         IncognitoUtilsJni.setInstanceForTesting(mIncognitoUtilsNatives);
         doReturn(false).when(mIncognitoUtilsNatives).getIncognitoModeEnabled(any());
         mActivity = activity;
@@ -670,7 +668,6 @@ public class BookmarkManagerMediatorTest {
     private BookmarkManagerMediator createMediator() {
         return new BookmarkManagerMediator(
                 mActivity,
-                (LifecycleOwner) mActivity,
                 mModalDialogManager,
                 mBookmarkModel,
                 mBookmarkOpener,

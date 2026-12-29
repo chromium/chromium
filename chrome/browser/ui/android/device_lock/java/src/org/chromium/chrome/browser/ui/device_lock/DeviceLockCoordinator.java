@@ -8,6 +8,8 @@ import android.app.Activity;
 import android.view.LayoutInflater;
 import android.view.View;
 
+import androidx.fragment.app.FragmentActivity;
+
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.device_reauth.DeviceAuthSource;
@@ -61,7 +63,7 @@ public class DeviceLockCoordinator {
             Delegate delegate,
             WindowAndroid windowAndroid,
             Profile profile,
-            Activity activity,
+            FragmentActivity activity,
             @Nullable CoreAccountId accountId) {
         this(
                 delegate,
@@ -106,7 +108,7 @@ public class DeviceLockCoordinator {
 
     /** Get a {@link ReauthenticatorBridge} for the Device Lock page. */
     public static ReauthenticatorBridge createDeviceLockAuthenticatorBridge(
-            Activity activity, Profile profile) {
+            FragmentActivity activity, Profile profile) {
         return ReauthenticatorBridge.create(activity, profile, DeviceAuthSource.DEVICE_LOCK_PAGE);
     }
 

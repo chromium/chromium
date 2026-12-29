@@ -14,7 +14,8 @@
 class DeviceAuthenticatorBridgeImpl : public DeviceAuthenticatorBridge {
  public:
   explicit DeviceAuthenticatorBridgeImpl(const gfx::NativeWindow window);
-  explicit DeviceAuthenticatorBridgeImpl(jni_zero::JavaRef<JActivity> activity);
+  explicit DeviceAuthenticatorBridgeImpl(
+      jni_zero::JavaRef<JFragmentActivity> activity);
   ~DeviceAuthenticatorBridgeImpl() override;
 
   DeviceAuthenticatorBridgeImpl(const DeviceAuthenticatorBridgeImpl&) = delete;

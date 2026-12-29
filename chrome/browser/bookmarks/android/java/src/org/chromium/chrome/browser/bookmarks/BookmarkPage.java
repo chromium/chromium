@@ -4,7 +4,7 @@
 
 package org.chromium.chrome.browser.bookmarks;
 
-import android.app.Activity;
+import androidx.fragment.app.FragmentActivity;
 
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
@@ -38,7 +38,8 @@ public class BookmarkPage extends BasicNativePage {
      * Create a new instance of the bookmarks page.
      *
      * @param windowAndroid The current {@link WindowAndroid} showing the bookmark UI.
-     * @param activity The current {@link Activity} used to obtain resources or inflate views.
+     * @param activity The current {@link FragmentActivity} used to obtain resources or inflate
+     *     views.
      * @param snackbarManager Allows control over the app snackbar.
      * @param bottomSheetControllerSupplier Supplier of the controller used to interact with the
      *     bottom sheet.
@@ -54,7 +55,7 @@ public class BookmarkPage extends BasicNativePage {
      */
     public BookmarkPage(
             WindowAndroid windowAndroid,
-            Activity activity,
+            FragmentActivity activity,
             SnackbarManager snackbarManager,
             Supplier<BottomSheetController> bottomSheetControllerSupplier,
             ActivityResultTracker activityResultTracker,

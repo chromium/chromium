@@ -89,7 +89,7 @@ ChromeDeviceAuthenticatorFactory::GetForProfile(
 std::unique_ptr<device_reauth::DeviceAuthenticator>
 ChromeDeviceAuthenticatorFactory::GetForProfile(
     Profile* profile,
-    jni_zero::JavaRef<JActivity> activity,
+    jni_zero::JavaRef<JFragmentActivity> activity,
     const device_reauth::DeviceAuthParams& params) {
   DeviceAuthenticatorProxy* proxy = static_cast<DeviceAuthenticatorProxy*>(
       GetInstance()->GetServiceForBrowserContext(profile, true));

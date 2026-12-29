@@ -4,11 +4,10 @@
 
 package org.chromium.chrome.browser.sync.settings;
 
-import android.app.Activity;
 import android.content.Context;
 import android.util.AttributeSet;
 
-import androidx.lifecycle.LifecycleOwner;
+import androidx.fragment.app.FragmentActivity;
 import androidx.preference.PreferenceViewHolder;
 
 import org.chromium.base.supplier.OneshotSupplier;
@@ -47,7 +46,7 @@ public class BatchUploadCardPreference extends ChromeBasePreference {
     /** Initialize the dependencies for the BatchUploadCardPreference and update the error card. */
     @Initializer
     public void initialize(
-            Activity activity,
+            FragmentActivity activity,
             Profile profile,
             ModalDialogManager dialogManager,
             OneshotSupplier<SnackbarManager> snackbarManagerSupplier,
@@ -56,7 +55,6 @@ public class BatchUploadCardPreference extends ChromeBasePreference {
         mBatchUploadCardCoordinator =
                 new BatchUploadCardCoordinator(
                         activity,
-                        (LifecycleOwner) activity,
                         dialogManager,
                         profile,
                         snackbarManagerSupplier,

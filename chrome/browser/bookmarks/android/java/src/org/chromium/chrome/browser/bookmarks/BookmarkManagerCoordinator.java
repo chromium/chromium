@@ -7,7 +7,6 @@ package org.chromium.chrome.browser.bookmarks;
 import static org.chromium.build.NullUtil.assumeNonNull;
 
 import android.annotation.SuppressLint;
-import android.app.Activity;
 import android.content.ComponentCallbacks;
 import android.content.Context;
 import android.content.res.Configuration;
@@ -19,7 +18,7 @@ import android.view.ViewGroup;
 
 import androidx.annotation.LayoutRes;
 import androidx.annotation.VisibleForTesting;
-import androidx.lifecycle.LifecycleOwner;
+import androidx.fragment.app.FragmentActivity;
 import androidx.recyclerview.widget.ItemTouchHelper;
 import androidx.recyclerview.widget.RecyclerView;
 import androidx.recyclerview.widget.RecyclerView.ItemAnimator;
@@ -159,7 +158,8 @@ public class BookmarkManagerCoordinator
      * bookmark models and jni bridges.
      *
      * @param windowAndroid The current {@link WindowAndroid} showing the bookmark UI.
-     * @param activity The current {@link Activity} used to obtain resources or inflate views.
+     * @param activity The current {@link FragmentActivity} used to obtain resources or inflate
+     *     views.
      * @param isDialogUi Whether the main bookmarks UI will be shown in a dialog, not a NativePage.
      * @param snackbarManager The {@link SnackbarManager} used to display snackbars.
      * @param bottomSheetControllerSupplier Supplier of the {@link BottomSheetController}.
@@ -176,7 +176,7 @@ public class BookmarkManagerCoordinator
      */
     public BookmarkManagerCoordinator(
             WindowAndroid windowAndroid,
-            Activity activity,
+            FragmentActivity activity,
             boolean isDialogUi,
             SnackbarManager snackbarManager,
             Supplier<BottomSheetController> bottomSheetControllerSupplier,
@@ -313,7 +313,6 @@ public class BookmarkManagerCoordinator
         mMediator =
                 new BookmarkManagerMediator(
                         activity,
-                        (LifecycleOwner) activity,
                         mModalDialogManager,
                         mBookmarkModel,
                         mBookmarkOpener,

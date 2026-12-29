@@ -4,8 +4,6 @@
 
 package org.chromium.chrome.browser.device_reauth;
 
-import android.app.Activity;
-
 import androidx.fragment.app.FragmentActivity;
 
 import org.jni_zero.CalledByNative;
@@ -48,10 +46,8 @@ class DeviceAuthenticatorBridge implements DeviceAuthenticatorController.Delegat
     @CalledByNative
     static DeviceAuthenticatorBridge createForActivity(
             JniRawPtr<NativeDeviceAuthenticatorBridgeImpl> nativeDeviceAuthenticator,
-            @Nullable Activity activity) {
-        // ReauthenticatorBridge forwards an Activity; cast here as in createForWindow().
-        return new DeviceAuthenticatorBridge(
-                nativeDeviceAuthenticator, (FragmentActivity) activity);
+            @Nullable FragmentActivity activity) {
+        return new DeviceAuthenticatorBridge(nativeDeviceAuthenticator, activity);
     }
 
     @CalledByNative

@@ -6,7 +6,7 @@ package org.chromium.chrome.browser.device_reauth;
 
 import static org.chromium.build.NullUtil.assumeNonNull;
 
-import android.app.Activity;
+import androidx.fragment.app.FragmentActivity;
 
 import org.jni_zero.CalledByNative;
 import org.jni_zero.JniPtr;
@@ -37,7 +37,7 @@ public class ReauthenticatorBridge {
     private @Nullable Callback<Boolean> mAuthResultCallback;
 
     private ReauthenticatorBridge(
-            Activity activity, Profile profile, @DeviceAuthSource int source) {
+            FragmentActivity activity, Profile profile, @DeviceAuthSource int source) {
         mNativeReauthenticatorBridge =
                 ReauthenticatorBridgeJni.get().create(this, activity, profile, source);
     }
@@ -92,7 +92,7 @@ public class ReauthenticatorBridge {
      * @param source The feature invoking the authentication.
      */
     public static ReauthenticatorBridge create(
-            Activity activity,
+            FragmentActivity activity,
             Profile profile,
             @Nullable ModalDialogManager unused_modalDialogManager,
             @DeviceAuthSource int source) {
@@ -109,7 +109,7 @@ public class ReauthenticatorBridge {
      * <p>// TODO(crbug.com/370467784) Remove once all callers have switched to the one above.
      */
     public static ReauthenticatorBridge create(
-            Activity activity, Profile profile, @DeviceAuthSource int source) {
+            FragmentActivity activity, Profile profile, @DeviceAuthSource int source) {
         return ReauthenticatorBridge.create(activity, profile, null, source);
     }
 
@@ -130,7 +130,7 @@ public class ReauthenticatorBridge {
     interface Natives {
         JniUniquePtr<NativeReauthenticatorBridge> create(
                 ReauthenticatorBridge reauthenticatorBridge,
-                Activity activity,
+                FragmentActivity activity,
                 @JniType("Profile*") Profile profile,
                 int source);
 

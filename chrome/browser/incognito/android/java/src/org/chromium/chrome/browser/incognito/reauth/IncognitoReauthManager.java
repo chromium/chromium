@@ -4,10 +4,10 @@
 
 package org.chromium.chrome.browser.incognito.reauth;
 
-import android.app.Activity;
 import android.os.Build;
 
 import androidx.annotation.VisibleForTesting;
+import androidx.fragment.app.FragmentActivity;
 
 import org.chromium.base.ResettersForTesting;
 import org.chromium.base.TriState;
@@ -44,7 +44,7 @@ public class IncognitoReauthManager {
         void onIncognitoReauthFailure();
     }
 
-    public IncognitoReauthManager(Activity activity, Profile profile) {
+    public IncognitoReauthManager(FragmentActivity activity, Profile profile) {
         // TODO(crbug.com/574398039): Instantiate the reauthenticator bridge only if biometric
         // authentication is available/required.
         this(ReauthenticatorBridge.create(activity, profile, DeviceAuthSource.INCOGNITO));

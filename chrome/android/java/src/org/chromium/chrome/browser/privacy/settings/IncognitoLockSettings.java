@@ -7,6 +7,7 @@ package org.chromium.chrome.browser.privacy.settings;
 import android.app.Activity;
 
 import androidx.annotation.IntDef;
+import androidx.fragment.app.FragmentActivity;
 
 import org.chromium.base.metrics.RecordHistogram;
 import org.chromium.build.annotations.NullMarked;
@@ -63,11 +64,11 @@ public class IncognitoLockSettings {
     /**
      * Sets up the {@link IncognitoReauthSettingSwitchPreference}.
      *
-     * @param activity The {@link Activity} where the {@link PrivacySettings} fragment is run. This
-     *         is needed to launch the system settings activity when the preference is not
-     *         interactable.
+     * @param activity The {@link FragmentActivity} where the {@link PrivacySettings} fragment is
+     *     run. This is needed to launch the system settings activity when the preference is not
+     *     interactable.
      */
-    public void setUpIncognitoReauthPreference(Activity activity) {
+    public void setUpIncognitoReauthPreference(FragmentActivity activity) {
         if (!IncognitoReauthManager.isIncognitoReauthFeatureAvailable()) {
             mIncognitoReauthPreference.setVisible(false);
             return;
@@ -126,7 +127,7 @@ public class IncognitoLockSettings {
      *
      * @param newValue A boolean indicating the value of the potential new state.
      */
-    private void onIncognitoReauthPreferenceChange(Activity activity, boolean newValue) {
+    private void onIncognitoReauthPreferenceChange(FragmentActivity activity, boolean newValue) {
         if (mIsChromeTriggered) return;
         boolean lastPrefValue =
                 UserPrefs.get(mProfile).getBoolean(Pref.INCOGNITO_REAUTHENTICATION_FOR_ANDROID);

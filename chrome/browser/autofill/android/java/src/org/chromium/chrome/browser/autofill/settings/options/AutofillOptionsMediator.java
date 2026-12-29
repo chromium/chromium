@@ -13,7 +13,6 @@ import static org.chromium.chrome.browser.autofill.settings.options.AutofillOpti
 import static org.chromium.chrome.browser.autofill.settings.options.AutofillOptionsProperties.THIRD_PARTY_TOGGLE_HINT;
 import static org.chromium.chrome.browser.autofill.settings.options.AutofillOptionsProperties.THIRD_PARTY_TOGGLE_IS_READ_ONLY;
 
-import android.app.Activity;
 import android.content.Context;
 import android.content.Intent;
 import android.net.Uri;
@@ -23,6 +22,7 @@ import android.view.View;
 
 import androidx.annotation.StringRes;
 import androidx.annotation.VisibleForTesting;
+import androidx.fragment.app.FragmentActivity;
 
 import org.chromium.base.IntentUtils;
 import org.chromium.base.metrics.RecordHistogram;
@@ -76,7 +76,7 @@ public class AutofillOptionsMediator implements ModalDialogProperties.Controller
     private final Supplier<PropertyModel> mRestartConfirmationDialogModelSupplier;
     private PropertyModel mModel;
     private Context mContext;
-    private Activity mActivity;
+    private FragmentActivity mActivity;
     private @Nullable ReauthenticatorBridge mReauthenticatorBridge;
     private boolean mIsRestartConfirmationShown;
 
@@ -117,7 +117,8 @@ public class AutofillOptionsMediator implements ModalDialogProperties.Controller
     }
 
     @Initializer
-    void initialize(@AutofillOptionsReferrer int referrer, Context context, Activity activity) {
+    void initialize(
+            @AutofillOptionsReferrer int referrer, Context context, FragmentActivity activity) {
         mContext = context;
         mActivity = activity;
         mModel =

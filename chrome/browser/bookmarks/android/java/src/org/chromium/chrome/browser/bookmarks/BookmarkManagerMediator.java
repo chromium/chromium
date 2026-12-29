@@ -9,7 +9,6 @@ import static org.chromium.chrome.browser.url_constants.UrlConstantResolver.getO
 import static org.chromium.chrome.browser.url_constants.UrlConstantResolver.getOriginalNativeBookmarksUrl;
 import static org.chromium.components.browser_ui.widget.ListItemBuilder.buildSimpleMenuItem;
 
-import android.app.Activity;
 import android.content.Context;
 import android.net.Uri;
 import android.os.Bundle;
@@ -20,7 +19,7 @@ import androidx.annotation.DrawableRes;
 import androidx.annotation.StringRes;
 import androidx.annotation.VisibleForTesting;
 import androidx.core.view.OneShotPreDrawListener;
-import androidx.lifecycle.LifecycleOwner;
+import androidx.fragment.app.FragmentActivity;
 import androidx.recyclerview.widget.RecyclerView;
 import androidx.recyclerview.widget.RecyclerView.OnScrollListener;
 
@@ -490,8 +489,7 @@ class BookmarkManagerMediator
     private boolean mSearchBoxInline;
 
     BookmarkManagerMediator(
-            Activity activity,
-            LifecycleOwner lifecycleOwner,
+            FragmentActivity activity,
             ModalDialogManager modalDialogManager,
             BookmarkModel bookmarkModel,
             BookmarkOpener bookmarkOpener,
@@ -550,7 +548,6 @@ class BookmarkManagerMediator
         mBatchUploadCardCoordinator =
                 new BatchUploadCardCoordinator(
                         activity,
-                        lifecycleOwner,
                         modalDialogManager,
                         mOriginalProfile,
                         snackbarManagerSupplierImpl,

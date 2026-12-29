@@ -23,7 +23,7 @@ class Profile;
 class ReauthenticatorBridge {
  public:
   ReauthenticatorBridge(jni_zero::JavaRef<JReauthenticatorBridge> java_bridge,
-                        jni_zero::JavaRef<JActivity> activity,
+                        jni_zero::JavaRef<JFragmentActivity> activity,
                         Profile* profile,
                         int32_t requester);
   // Test-only constructor that injects a custom `DeviceAuthenticator`.

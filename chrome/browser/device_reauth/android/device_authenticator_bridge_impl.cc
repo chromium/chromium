@@ -25,7 +25,7 @@ DeviceAuthenticatorBridgeImpl::DeviceAuthenticatorBridgeImpl(
 }
 
 DeviceAuthenticatorBridgeImpl::DeviceAuthenticatorBridgeImpl(
-    jni_zero::JavaRef<JActivity> activity) {
+    jni_zero::JavaRef<JFragmentActivity> activity) {
   java_object_ = DeviceAuthenticatorBridgeJni::createForActivity(
       AttachCurrentThread(), jni_zero::MakeRaw(this), activity);
 }

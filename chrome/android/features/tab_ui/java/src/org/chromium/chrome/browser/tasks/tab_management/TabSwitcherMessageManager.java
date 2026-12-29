@@ -9,11 +9,11 @@ import static org.chromium.chrome.browser.tasks.tab_management.MessageCardViewPr
 import static org.chromium.chrome.browser.tasks.tab_management.TabSwitcherMessageManager.MessageType.ARCHIVED_TABS_MESSAGE;
 import static org.chromium.chrome.browser.tasks.tab_management.UiTypeHelper.messageTypeToUiType;
 
-import android.app.Activity;
 import android.view.ViewGroup;
 
 import androidx.annotation.IntDef;
 import androidx.annotation.VisibleForTesting;
+import androidx.fragment.app.FragmentActivity;
 
 import org.chromium.base.Callback;
 import org.chromium.base.ObserverList;
@@ -157,7 +157,7 @@ public class TabSwitcherMessageManager {
     private static boolean sAppendedMessagesForTesting;
 
     private final ObserverList<MessageUpdateObserver> mObservers = new ObserverList<>();
-    private final Activity mActivity;
+    private final FragmentActivity mActivity;
     private final ActivityLifecycleDispatcher mLifecycleDispatcher;
     private final NullableObservableSupplier<TabModel> mCurrentTabModelSupplier;
     private final TabGridIphDialogCoordinator mTabGridIphDialogCoordinator;
@@ -211,7 +211,7 @@ public class TabSwitcherMessageManager {
      * @param tabWindowManager The {@link TabWindowManager}.
      */
     public TabSwitcherMessageManager(
-            Activity activity,
+            FragmentActivity activity,
             ActivityLifecycleDispatcher lifecycleDispatcher,
             NullableObservableSupplier<TabModel> currentTabModelSupplier,
             MultiWindowModeStateDispatcher multiWindowModeStateDispatcher,

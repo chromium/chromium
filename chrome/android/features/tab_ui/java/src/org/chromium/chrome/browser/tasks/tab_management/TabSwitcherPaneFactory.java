@@ -6,10 +6,11 @@ package org.chromium.chrome.browser.tasks.tab_management;
 
 import static org.chromium.build.NullUtil.assumeNonNull;
 
-import android.app.Activity;
 import android.os.Handler;
 import android.util.Pair;
 import android.view.View.OnClickListener;
+
+import androidx.fragment.app.FragmentActivity;
 
 import org.chromium.base.supplier.LazyOneshotSupplier;
 import org.chromium.base.supplier.MonotonicObservableSupplier;
@@ -65,7 +66,7 @@ public class TabSwitcherPaneFactory {
     /**
      * Creates a {@link TabSwitcher} and {@link Pane} for the Hub.
      *
-     * @param activity The {@link Activity} that hosts the pane.
+     * @param activity The {@link FragmentActivity} that hosts the pane.
      * @param windowAndroid The {@link WindowAndroid} for the activity.
      * @param lifecycleDispatcher The lifecycle dispatcher for the activity.
      * @param profileProviderSupplier The supplier for profiles.
@@ -110,7 +111,7 @@ public class TabSwitcherPaneFactory {
      * @return A {@link Pair} of the created {@link TabSwitcher} and {@link Pane}.
      */
     public static Pair<TabSwitcher, Pane> createTabSwitcherPane(
-            Activity activity,
+            FragmentActivity activity,
             WindowAndroid windowAndroid,
             ActivityLifecycleDispatcher lifecycleDispatcher,
             OneshotSupplier<ProfileProvider> profileProviderSupplier,
