@@ -6,9 +6,17 @@
 
 #include <array>
 #include <memory>
+#include <utility>
 
+#include "base/functional/callback.h"
+#include "base/functional/callback_helpers.h"
+#include "base/memory/scoped_refptr.h"
+#include "base/run_loop.h"
 #include "base/synchronization/lock.h"
+#include "base/task/single_thread_task_runner.h"
+#include "base/time/time.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/blink/public/platform/task_type.h"
 #include "third_party/blink/renderer/bindings/modules/v8/v8_offline_audio_context_options.h"
 #include "third_party/blink/renderer/bindings/modules/v8/v8_union_audiocontextrendersizecategory_unsignedlong.h"
 #include "third_party/blink/renderer/core/frame/local_dom_window.h"
@@ -17,8 +25,12 @@
 #include "third_party/blink/renderer/modules/webaudio/audio_buffer.h"
 #include "third_party/blink/renderer/modules/webaudio/offline_audio_context.h"
 #include "third_party/blink/renderer/modules/webaudio/oscillator_node.h"
+#include "third_party/blink/renderer/modules/webaudio/testing/fake_audio_thread.h"
 #include "third_party/blink/renderer/platform/bindings/exception_state.h"
+#include "third_party/blink/renderer/platform/heap/persistent.h"
+#include "third_party/blink/renderer/platform/scheduler/public/post_cross_thread_task.h"
 #include "third_party/blink/renderer/platform/testing/task_environment.h"
+#include "third_party/blink/renderer/platform/wtf/cross_thread_functional.h"
 
 namespace blink {
 
@@ -155,6 +167,64 @@ TEST(ScriptProcessorNodeTest, DispatchEventWithNullExternalBuffers) {
   ASSERT_NE(node->external_output_buffer_, nullptr);
   EXPECT_EQ(node->external_input_buffer_->getChannelData(0)->AsSpan()[0], 0.5f);
   EXPECT_EQ(node->output_buffers_[0]->getChannelData(0)->AsSpan()[0], 0.0f);
+}
+
+TEST(ScriptProcessorNodeTest, OfflineProcessSignalsEventAfterContextDestroyed) {
+  test::TaskEnvironment task_environment;
+  auto page = std::make_unique<DummyPageHolder>();
+  Persistent<OfflineAudioContext> context = OfflineAudioContext::Create(
+      page->GetFrame().DomWindow(), 1, 256, 48000, ASSERT_NO_EXCEPTION);
+  Persistent<ScriptProcessorNode> node =
+      context->createScriptProcessor(256, 0, 1, ASSERT_NO_EXCEPTION);
+  scoped_refptr<AudioHandler> handler(&node->Handler());
+
+  page->GetFrame().DomWindow()->FrameDestroyed();
+  ASSERT_EQ(context->GetExecutionContext(), nullptr);
+
+  base::RunLoop run_loop;
+  FakeAudioThread audio_thread;
+  PostCrossThreadTask(
+      *audio_thread.GetThread()->GetTaskRunner(), FROM_HERE,
+      CrossThreadBindOnce(
+          [](AudioHandler* handler, base::OnceClosure quit_closure) {
+            handler->GetDeferredTaskHandler().SetAudioThreadToCurrentThread();
+            handler->Process(128);
+            handler->Process(128);
+            std::move(quit_closure).Run();
+          },
+          CrossThreadUnretained(handler.get()), run_loop.QuitClosure()));
+  run_loop.Run();
+}
+
+TEST(ScriptProcessorNodeTest, OfflineProcessAfterTaskRunnerShutdown) {
+  test::TaskEnvironment task_environment(
+      base::test::TaskEnvironment::TimeSource::MOCK_TIME);
+  auto page = std::make_unique<DummyPageHolder>();
+  scoped_refptr<base::SingleThreadTaskRunner> task_runner =
+      page->GetFrame().DomWindow()->GetTaskRunner(TaskType::kMediaElementEvent);
+  Persistent<OfflineAudioContext> context = OfflineAudioContext::Create(
+      page->GetFrame().DomWindow(), 1, 256, 48000, ASSERT_NO_EXCEPTION);
+  Persistent<ScriptProcessorNode> node =
+      context->createScriptProcessor(256, 0, 1, ASSERT_NO_EXCEPTION);
+  scoped_refptr<AudioHandler> handler(&node->Handler());
+
+  // Detach the frame and advance past the document's 10s
+  // `element_data_cache_clear_timer_` on the shared pausable queue so
+  // `ShutdownEmptyDetachedTaskQueues()` shuts down `task_runner_`.
+  ASSERT_TRUE(task_runner->PostTask(FROM_HERE, base::DoNothing()));
+  page.reset();
+  task_environment.FastForwardBy(base::Seconds(10));
+  ASSERT_EQ(context->GetExecutionContext(), nullptr);
+  ASSERT_FALSE(task_runner->PostTask(FROM_HERE, base::DoNothing()));
+
+  FakeAudioThread audio_thread;
+  audio_thread.RunOnAudioThread(CrossThreadBindOnce(
+      [](AudioHandler* handler) {
+        handler->GetDeferredTaskHandler().SetAudioThreadToCurrentThread();
+        handler->Process(128);
+        handler->Process(128);
+      },
+      CrossThreadUnretained(handler.get())));
 }
 
 }  // namespace blink

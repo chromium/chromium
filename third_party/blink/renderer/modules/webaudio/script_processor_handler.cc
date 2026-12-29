@@ -4,9 +4,10 @@
 
 #include "third_party/blink/renderer/modules/webaudio/script_processor_handler.h"
 
-#include <memory>
+#include <utility>
 
 #include "base/compiler_specific.h"
+#include "base/functional/callback_helpers.h"
 #include "base/synchronization/waitable_event.h"
 #include "base/trace_event/trace_event.h"
 #include "media/base/audio_bus.h"
@@ -205,15 +206,16 @@ void ScriptProcessorHandler::Process(uint32_t frames_to_process) {
                               weak_this_, double_buffer_index_));
     } else {
       // For an offline context, wait until the script execution is finished.
-      std::unique_ptr<base::WaitableEvent> waitable_event =
-          std::make_unique<base::WaitableEvent>();
+      base::WaitableEvent waitable_event;
+      base::ScopedClosureRunner signal_event(ConvertToBaseOnceCallback(
+          CrossThreadBindOnce(&base::WaitableEvent::Signal,
+                              CrossThreadUnretained(&waitable_event))));
       PostCrossThreadTask(
           *task_runner_, FROM_HERE,
           CrossThreadBindOnce(
               &ScriptProcessorHandler::FireProcessEventForOfflineAudioContext,
-              weak_this_, double_buffer_index_,
-              CrossThreadUnretained(waitable_event.get())));
-      waitable_event->Wait();
+              weak_this_, double_buffer_index_, std::move(signal_event)));
+      waitable_event.Wait();
     }
 
     // Update the double-buffering index.
@@ -247,7 +249,7 @@ void ScriptProcessorHandler::FireProcessEvent(uint32_t double_buffer_index) {
 
 void ScriptProcessorHandler::FireProcessEventForOfflineAudioContext(
     uint32_t double_buffer_index,
-    base::WaitableEvent* waitable_event) {
+    base::ScopedClosureRunner /*signal_event*/) {
   CHECK(IsMainThread());
 
   if (!Context() || !Context()->GetExecutionContext()) {
@@ -255,10 +257,6 @@ void ScriptProcessorHandler::FireProcessEventForOfflineAudioContext(
   }
 
   CHECK_LT(double_buffer_index, 2u);
-  if (double_buffer_index > 1) {
-    waitable_event->Signal();
-    return;
-  }
 
   if (GetNode()) {
     // We do not need a process lock here because the offline render thread
@@ -268,8 +266,6 @@ void ScriptProcessorHandler::FireProcessEventForOfflineAudioContext(
     static_cast<ScriptProcessorNode*>(GetNode())->DispatchEvent(
         playback_time, double_buffer_index);
   }
-
-  waitable_event->Signal();
 }
 
 bool ScriptProcessorHandler::RequiresTailProcessing() const {

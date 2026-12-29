@@ -9,7 +9,6 @@
 #include "base/memory/scoped_refptr.h"
 #include "base/memory/weak_ptr.h"
 #include "base/synchronization/lock.h"
-#include "base/synchronization/waitable_event.h"
 #include "third_party/blink/renderer/bindings/core/v8/active_script_wrappable.h"
 #include "third_party/blink/renderer/modules/webaudio/audio_node.h"
 #include "third_party/blink/renderer/platform/audio/audio_bus.h"
@@ -18,8 +17,8 @@
 #include "third_party/blink/renderer/platform/wtf/vector.h"
 
 namespace base {
+class ScopedClosureRunner;
 class SingleThreadTaskRunner;
-class WaitableEvent;
 }
 
 namespace blink {
@@ -71,7 +70,8 @@ class ScriptProcessorHandler final : public AudioHandler {
   bool RequiresTailProcessing() const override;
 
   void FireProcessEvent(uint32_t);
-  void FireProcessEventForOfflineAudioContext(uint32_t, base::WaitableEvent*);
+  void FireProcessEventForOfflineAudioContext(uint32_t,
+                                              base::ScopedClosureRunner);
 
   // Double buffering
   uint32_t DoubleBufferIndex() const { return double_buffer_index_; }
