@@ -8,6 +8,7 @@
 #include "chrome/browser/actor/tools/tool_request.h"
 #include "chrome/browser/actor/tools/tools_test_util.h"
 #include "chrome/browser/ui/browser_commands.h"
+#include "chrome/browser/ui/omnibox/omnibox_focus_test_utils.h"
 #include "chrome/browser/ui/view_ids.h"
 #include "chrome/browser/ui/views/toolbar/webui_test_utils.h"
 #include "chrome/test/base/interactive_test_utils.h"
@@ -37,7 +38,7 @@ IN_PROC_BROWSER_TEST_F(ActorClickToolInteractiveUiTest,
   // Use the browser command rather than focusing a views::View directly, since
   // the WebUI toolbar's omnibox is not a views::View with VIEW_ID_OMNIBOX.
   chrome::FocusLocationBar(browser());
-  ui_test_utils::WaitForViewFocus(browser(), VIEW_ID_OMNIBOX, true);
+  ASSERT_TRUE(omnibox::test::WaitForOmniboxFocus(browser(), true));
   ASSERT_TRUE(ui_test_utils::IsViewFocused(browser(), VIEW_ID_OMNIBOX));
 
   std::optional<int> button_id =

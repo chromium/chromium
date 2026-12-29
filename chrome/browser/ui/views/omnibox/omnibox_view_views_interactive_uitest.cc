@@ -38,6 +38,7 @@
 #include "chrome/browser/ui/location_bar/location_bar.h"
 #include "chrome/browser/ui/omnibox/omnibox_controller.h"
 #include "chrome/browser/ui/omnibox/omnibox_edit_model.h"
+#include "chrome/browser/ui/omnibox/omnibox_focus_test_utils.h"
 #include "chrome/browser/ui/omnibox/omnibox_next_features.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/ui_features.h"
@@ -1384,8 +1385,7 @@ IN_PROC_BROWSER_TEST_F(OmniboxViewViewsTest, MAYBE_HandleExternalProtocolURLs) {
   // Set focus to omnibox by click.
   ASSERT_NO_FATAL_FAILURE(
       ui_test_utils::ClickOnView(browser(), VIEW_ID_OMNIBOX));
-  ASSERT_NO_FATAL_FAILURE(
-      ui_test_utils::WaitForViewFocus(browser(), VIEW_ID_OMNIBOX, true));
+  ASSERT_TRUE(omnibox::test::WaitForOmniboxFocus(browser(), true));
 
   set_text_and_perform_navigation();
 
@@ -1399,8 +1399,7 @@ IN_PROC_BROWSER_TEST_F(OmniboxViewViewsTest, MAYBE_HandleExternalProtocolURLs) {
           ->GetBoundsInScreen()
           .CenterPoint();
   ASSERT_NO_FATAL_FAILURE(Tap(omnibox_tap_point, omnibox_tap_point));
-  ASSERT_NO_FATAL_FAILURE(
-      ui_test_utils::WaitForViewFocus(browser(), VIEW_ID_OMNIBOX, true));
+  ASSERT_TRUE(omnibox::test::WaitForOmniboxFocus(browser(), true));
 
   set_text_and_perform_navigation();
 
@@ -1635,7 +1634,7 @@ class OmniboxViewViewsHintTextLimitingBrowserTest
     omnibox()->SetUserText(u"");
     OmniboxViewViews* view = static_cast<OmniboxViewViews*>(omnibox());
     view->RequestFocus();
-    ui_test_utils::WaitForViewFocus(browser(), VIEW_ID_OMNIBOX, true);
+    ASSERT_TRUE(omnibox::test::WaitForOmniboxFocus(browser(), true));
     // Focusing the omnibox can open the popup, e.g. for the "+" button without
     // suggestions. The placeholder text stays hidden until the popup state
     // transition ends.
@@ -1774,7 +1773,7 @@ class OmniboxViewViewsAIMButtonPreferenceTest
     omnibox()->SetUserText(u"");
     OmniboxViewViews* view = static_cast<OmniboxViewViews*>(omnibox());
     view->RequestFocus();
-    ui_test_utils::WaitForViewFocus(browser(), VIEW_ID_OMNIBOX, true);
+    ASSERT_TRUE(omnibox::test::WaitForOmniboxFocus(browser(), true));
   }
 
   OmniboxViewViews* omnibox_views() {
@@ -1815,7 +1814,7 @@ class OmniboxViewViewsAIMButtonDynamicTest
     omnibox()->SetUserText(u"");
     OmniboxViewViews* view = static_cast<OmniboxViewViews*>(omnibox());
     view->RequestFocus();
-    ui_test_utils::WaitForViewFocus(browser(), VIEW_ID_OMNIBOX, true);
+    ASSERT_TRUE(omnibox::test::WaitForOmniboxFocus(browser(), true));
   }
 
   OmniboxViewViews* omnibox_views() {
@@ -1977,7 +1976,7 @@ IN_PROC_BROWSER_TEST_P(OmniboxViewViewsDumpAccessibilityEventsTest,
   chrome::FocusLocationBar(browser());
 // TODO(crbug.com/581293433): ViewAX blocks focusing omnibox on Mac.
 #if !BUILDFLAG(IS_MAC)
-  ui_test_utils::WaitForViewFocus(browser(), VIEW_ID_OMNIBOX, true);
+  ASSERT_TRUE(omnibox::test::WaitForOmniboxFocus(browser(), true));
 #endif  // !BUILDFLAG(IS_MAC)
   if (features::IsWebUILocationBarEnabled()) {
     ASSERT_TRUE(WaitForWebUIToolbarAccessibilityNode(

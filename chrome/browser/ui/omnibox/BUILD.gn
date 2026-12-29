@@ -254,16 +254,23 @@ source_set("test_support") {
 
   if (!is_android) {
     public += [
+      "omnibox_focus_test_utils.h",
       "test_omnibox_popup_file_selector.h",
       "test_omnibox_popup_view.h",
     ]
 
     sources += [
+      "omnibox_focus_test_utils.cc",
       "test_omnibox_popup_file_selector.cc",
       "test_omnibox_popup_view.cc",
     ]
 
-    deps += [ "//chrome/browser/ui/views/location_bar" ]
+    deps += [
+      "//base/test:test_support",
+      "//chrome/browser/ui:browser_window_header",
+      "//chrome/browser/ui/location_bar",
+      "//chrome/browser/ui/views/location_bar",
+    ]
   }
 }
 
@@ -420,6 +427,7 @@ if (!is_android) {
       sources = [ "ai_mode_page_action_controller_interactive_uitest.cc" ]
       deps = [
         ":omnibox",
+        ":test_support",
         "//base/test:test_support",
         "//chrome/browser/autocomplete",
         "//chrome/browser/autocomplete:aim_eligibility_service",

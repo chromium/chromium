@@ -12,6 +12,7 @@
 #include "chrome/browser/ui/browser_commands.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/extensions/settings_api_bubble_helpers.h"
+#include "chrome/browser/ui/omnibox/omnibox_focus_test_utils.h"
 #include "chrome/browser/ui/view_ids.h"
 #include "chrome/test/base/interactive_test_utils.h"
 #include "chrome/test/base/ui_test_utils.h"
@@ -117,7 +118,7 @@ IN_PROC_BROWSER_TEST_F(OmniboxFocusInteractiveTest,
 
   // Focus the location bar / omnibox.
   chrome::FocusLocationBar(browser());
-  ui_test_utils::WaitForViewFocus(browser(), VIEW_ID_OMNIBOX, true);
+  ASSERT_TRUE(omnibox::test::WaitForOmniboxFocus(browser(), true));
   EXPECT_TRUE(ui_test_utils::IsViewFocused(browser(), VIEW_ID_OMNIBOX));
   EXPECT_FALSE(ui_test_utils::IsViewFocused(browser(), VIEW_ID_TAB_CONTAINER));
 
@@ -336,7 +337,7 @@ IN_PROC_BROWSER_TEST_F(OmniboxFocusInteractiveTest, OmniboxFocusStealing) {
 
   // Focus the location bar / omnibox.
   chrome::FocusLocationBar(browser());
-  ui_test_utils::WaitForViewFocus(browser(), VIEW_ID_OMNIBOX, true);
+  ASSERT_TRUE(omnibox::test::WaitForOmniboxFocus(browser(), true));
   EXPECT_TRUE(ui_test_utils::IsViewFocused(browser(), VIEW_ID_OMNIBOX));
   EXPECT_FALSE(ui_test_utils::IsViewFocused(browser(), VIEW_ID_TAB_CONTAINER));
 

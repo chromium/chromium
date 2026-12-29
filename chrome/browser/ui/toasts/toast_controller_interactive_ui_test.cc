@@ -20,6 +20,7 @@
 #include "chrome/browser/ui/location_bar/location_bar.h"
 #include "chrome/browser/ui/omnibox/omnibox_controller.h"
 #include "chrome/browser/ui/omnibox/omnibox_edit_model.h"
+#include "chrome/browser/ui/omnibox/omnibox_focus_test_utils.h"
 #include "chrome/browser/ui/omnibox/omnibox_tab_helper.h"
 #include "chrome/browser/ui/omnibox/omnibox_view.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
@@ -273,15 +274,13 @@ class ToastControllerInteractiveTest
         ->GetFocusManager()
         ->ClearFocus();
     if (features::IsWebUILocationBarEnabled()) {
-      ui_test_utils::WaitForViewFocus(browser(), VIEW_ID_OMNIBOX,
-                                      /*focused=*/false);
+      ASSERT_TRUE(omnibox::test::WaitForOmniboxFocus(browser(), false));
       SettleWebUIToolbarFocus(/*focused=*/false);
     }
   }
 
   void WaitForOmniboxFocus() {
-    ui_test_utils::WaitForViewFocus(browser(), VIEW_ID_OMNIBOX,
-                                    /*focused=*/true);
+    ASSERT_TRUE(omnibox::test::WaitForOmniboxFocus(browser(), true));
     if (features::IsWebUILocationBarEnabled()) {
       SettleWebUIToolbarFocus(/*focused=*/true);
     }

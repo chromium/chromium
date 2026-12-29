@@ -759,6 +759,7 @@ if (!is_android && !is_chromeos_device) {
       "//chrome/browser/ui/initial_webui:manager",
       "//chrome/browser/ui/location_bar",
       "//chrome/browser/ui/omnibox",
+      "//chrome/browser/ui/omnibox:test_support",
       "//chrome/browser/ui/side_panel:side_panel_views_dependent",
       "//chrome/browser/ui/signin",
       "//chrome/browser/ui/tabs:features",

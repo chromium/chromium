@@ -7,6 +7,7 @@
 #include "chrome/browser/search/instant_service_factory.h"
 #include "chrome/browser/ui/browser_commands.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
+#include "chrome/browser/ui/omnibox/omnibox_focus_test_utils.h"
 #include "chrome/browser/ui/search/instant_test_base.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/view_ids.h"
@@ -64,7 +65,7 @@ IN_PROC_BROWSER_TEST_F(ThirdPartyNTPUiTest, Reloads) {
     EXPECT_EQ(1, content::EvalJs(tab1, "history.length"));
   }
   // Verify that the omnibox got focused.
-  ui_test_utils::WaitForViewFocus(browser(), VIEW_ID_OMNIBOX, true);
+  ASSERT_TRUE(omnibox::test::WaitForOmniboxFocus(browser(), true));
   EXPECT_TRUE(ui_test_utils::IsViewFocused(browser(), VIEW_ID_OMNIBOX));
   EXPECT_FALSE(ui_test_utils::IsViewFocused(browser(), VIEW_ID_TAB_CONTAINER));
 

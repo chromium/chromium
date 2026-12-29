@@ -17,6 +17,7 @@
 #include "chrome/browser/ui/location_bar/location_bar.h"
 #include "chrome/browser/ui/omnibox/omnibox_controller.h"
 #include "chrome/browser/ui/omnibox/omnibox_edit_model.h"
+#include "chrome/browser/ui/omnibox/omnibox_focus_test_utils.h"
 #include "chrome/browser/ui/tabs/tab_model.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/ui_features.h"
@@ -166,7 +167,7 @@ IN_PROC_BROWSER_TEST_P(ConstrainedWindowViewDesktopWidgetTest,
   // Creating a new tab should take focus away from the original tab's dialog.
   const int original_tab_index = browser()->GetTabStripModel()->active_index();
   CreateNewTabAndLayout(browser());
-  ui_test_utils::WaitForViewFocus(browser(), VIEW_ID_OMNIBOX, true);
+  EXPECT_TRUE(omnibox::test::WaitForOmniboxFocus(browser(), true));
   ui_test_utils::WaitForViewFocus(browser(), dialog2, false);
   EXPECT_TRUE(ui_test_utils::IsViewFocused(browser(), VIEW_ID_OMNIBOX));
   EXPECT_FALSE(dialog2->HasFocus());
@@ -174,7 +175,7 @@ IN_PROC_BROWSER_TEST_P(ConstrainedWindowViewDesktopWidgetTest,
   // Activating the previous tab should bring focus to the dialog.
   browser()->GetTabStripModel()->ActivateTabAt(original_tab_index);
   ui_test_utils::WaitForViewFocus(browser(), dialog2, true);
-  ui_test_utils::WaitForViewFocus(browser(), VIEW_ID_OMNIBOX, false);
+  EXPECT_TRUE(omnibox::test::WaitForOmniboxFocus(browser(), false));
   EXPECT_FALSE(ui_test_utils::IsViewFocused(browser(), VIEW_ID_OMNIBOX));
   EXPECT_TRUE(dialog2->HasFocus());
 

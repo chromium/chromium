@@ -38,6 +38,7 @@
 #include "chrome/browser/ui/initial_webui/initial_webui_manager.h"
 #include "chrome/browser/ui/interaction/browser_elements.h"
 #include "chrome/browser/ui/location_bar/location_bar.h"
+#include "chrome/browser/ui/omnibox/omnibox_focus_test_utils.h"
 #include "chrome/browser/ui/omnibox/omnibox_next_features.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/toolbar/pinned_toolbar/pinned_toolbar_actions_model.h"
@@ -795,7 +796,7 @@ IN_PROC_BROWSER_TEST_F(WebUIToolbarWebViewInteractiveTest,
   views::WebView* const new_web_view = new_toolbar->GetWebViewForTesting();
   ASSERT_TRUE(new_web_view);
 
-  ui_test_utils::WaitForViewFocus(new_browser, VIEW_ID_OMNIBOX, true);
+  EXPECT_TRUE(omnibox::test::WaitForOmniboxFocus(new_browser, true));
   EXPECT_TRUE(ui_test_utils::IsViewFocused(new_browser, VIEW_ID_OMNIBOX));
   EXPECT_TRUE(new_web_view->HasFocus());
   // Omnibox focus is requested before the new window finishes activating and
@@ -1385,7 +1386,7 @@ IN_PROC_BROWSER_TEST_F(WebUIToolbarWebViewInteractiveTest,
   ASSERT_TRUE(ui_test_utils::BringBrowserWindowToFront(browser()));
 
   chrome::FocusLocationBar(browser());
-  ui_test_utils::WaitForViewFocus(browser(), VIEW_ID_OMNIBOX, /*focused=*/true);
+  ASSERT_TRUE(omnibox::test::WaitForOmniboxFocus(browser(), true));
   ASSERT_TRUE(ui_test_utils::IsViewFocused(browser(), VIEW_ID_OMNIBOX));
 
   BrowserView* const browser_view =

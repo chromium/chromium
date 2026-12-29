@@ -37,6 +37,7 @@
 #include "chrome/browser/ui/navigator/browser_navigator.h"
 #include "chrome/browser/ui/navigator/browser_navigator_params.h"
 #include "chrome/browser/ui/omnibox/omnibox_controller.h"
+#include "chrome/browser/ui/omnibox/omnibox_focus_test_utils.h"
 #include "chrome/browser/ui/omnibox/omnibox_view.h"
 #include "chrome/browser/ui/tabs/tab_enums.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
@@ -169,7 +170,7 @@ IN_PROC_BROWSER_TEST_F(BrowserFocusBasicTest, BrowserFocusedOnCreation) {
   views::test::WaitForWidgetActive(GetWidgetForBrowser(browser()), true);
   // Check that when a browser is created, it's active.
   EXPECT_TRUE(IsBrowserActive(browser()));
-  ui_test_utils::WaitForViewFocus(browser(), VIEW_ID_OMNIBOX, true);
+  EXPECT_TRUE(omnibox::test::WaitForOmniboxFocus(browser(), true));
   EXPECT_TRUE(ui_test_utils::IsViewFocused(browser(), VIEW_ID_OMNIBOX));
 
   // Use `chrome::OpenEmptyWindow()` instead of directly creating a `Browser`
@@ -183,7 +184,7 @@ IN_PROC_BROWSER_TEST_F(BrowserFocusBasicTest, BrowserFocusedOnCreation) {
   ui_test_utils::CreateAsyncWidgetRequestWaiter(*browser2).Wait();
   views::test::WaitForWidgetActive(GetWidgetForBrowser(browser2), true);
   EXPECT_TRUE(IsBrowserActive(browser2));
-  ui_test_utils::WaitForViewFocus(browser2, VIEW_ID_OMNIBOX, true);
+  EXPECT_TRUE(omnibox::test::WaitForOmniboxFocus(browser2, true));
   EXPECT_TRUE(ui_test_utils::IsViewFocused(browser2, VIEW_ID_OMNIBOX));
 }
 
@@ -234,7 +235,7 @@ class BrowserFocusTest : public InteractiveBrowserTest {
   // check is simply that the omnibox is no longer focused.
   void ExpectOmniboxTextNotShownSelected() {
     if (UsesWebUILocationBar()) {
-      ui_test_utils::WaitForViewFocus(browser(), VIEW_ID_OMNIBOX, false);
+      EXPECT_TRUE(omnibox::test::WaitForOmniboxFocus(browser(), false));
       EXPECT_FALSE(IsViewFocused(VIEW_ID_OMNIBOX));
     } else {
       OmniboxView* view = BrowserWindow::FromBrowser(browser())
@@ -513,12 +514,12 @@ IN_PROC_BROWSER_TEST_F(BrowserFocusTest, BrowsersRememberFocus) {
   ASSERT_TRUE(IsViewFocused(VIEW_ID_TAB_CONTAINER));
 
   chrome::FocusLocationBar(browser());
-  ui_test_utils::WaitForViewFocus(browser(), VIEW_ID_OMNIBOX, true);
+  ASSERT_TRUE(omnibox::test::WaitForOmniboxFocus(browser(), true));
   ASSERT_TRUE(IsViewFocused(VIEW_ID_OMNIBOX));
   // Hide the window, show it again, the focus should not have changed.
   ui_test_utils::HideNativeWindow(window);
   ASSERT_TRUE(ui_test_utils::ShowAndFocusNativeWindow(window));
-  ui_test_utils::WaitForViewFocus(browser(), VIEW_ID_OMNIBOX, true);
+  ASSERT_TRUE(omnibox::test::WaitForOmniboxFocus(browser(), true));
   ASSERT_TRUE(IsViewFocused(VIEW_ID_OMNIBOX));
 }
 
@@ -559,7 +560,7 @@ IN_PROC_BROWSER_TEST_F(BrowserFocusTest, MAYBE_TabsRememberFocus) {
         ui_test_utils::WaitForViewFocus(browser(), VIEW_ID_TAB_CONTAINER, true);
       } else {
         chrome::FocusLocationBar(browser());
-        ui_test_utils::WaitForViewFocus(browser(), VIEW_ID_OMNIBOX, true);
+        ASSERT_TRUE(omnibox::test::WaitForOmniboxFocus(browser(), true));
       }
     }
 
@@ -570,8 +571,11 @@ IN_PROC_BROWSER_TEST_F(BrowserFocusTest, MAYBE_TabsRememberFocus) {
           j, TabStripUserGestureDetails(
                  TabStripUserGestureDetails::GestureType::kOther));
 
-      ViewID vid = kFocusPage[i][j] ? VIEW_ID_TAB_CONTAINER : VIEW_ID_OMNIBOX;
-      ui_test_utils::WaitForViewFocus(browser(), vid, true);
+      if (kFocusPage[i][j]) {
+        ui_test_utils::WaitForViewFocus(browser(), VIEW_ID_TAB_CONTAINER, true);
+      } else {
+        ASSERT_TRUE(omnibox::test::WaitForOmniboxFocus(browser(), true));
+      }
     }
 
     browser()->tab_strip_model()->ActivateTabAt(
@@ -580,9 +584,11 @@ IN_PROC_BROWSER_TEST_F(BrowserFocusTest, MAYBE_TabsRememberFocus) {
     // Try the above, but with ctrl+tab. Since tab normally changes focus,
     // this has regressed in the past. Loop through several times to be sure.
     for (int j = 0; j < 15; j++) {
-      ViewID vid =
-          kFocusPage[i][j % 5] ? VIEW_ID_TAB_CONTAINER : VIEW_ID_OMNIBOX;
-      ui_test_utils::WaitForViewFocus(browser(), vid, true);
+      if (kFocusPage[i][j % 5]) {
+        ui_test_utils::WaitForViewFocus(browser(), VIEW_ID_TAB_CONTAINER, true);
+      } else {
+        ASSERT_TRUE(omnibox::test::WaitForOmniboxFocus(browser(), true));
+      }
       ASSERT_TRUE(ui_test_utils::SendKeyPressSync(browser(), ui::VKEY_TAB, true,
                                                   false, false, false));
       // Wait for tab switch to complete.
@@ -598,9 +604,11 @@ IN_PROC_BROWSER_TEST_F(BrowserFocusTest, MAYBE_TabsRememberFocus) {
         4, TabStripUserGestureDetails(
                TabStripUserGestureDetails::GestureType::kOther));
     for (int j = 14; j >= 0; --j) {
-      ViewID vid =
-          kFocusPage[i][j % 5] ? VIEW_ID_TAB_CONTAINER : VIEW_ID_OMNIBOX;
-      ui_test_utils::WaitForViewFocus(browser(), vid, true);
+      if (kFocusPage[i][j % 5]) {
+        ui_test_utils::WaitForViewFocus(browser(), VIEW_ID_TAB_CONTAINER, true);
+      } else {
+        ASSERT_TRUE(omnibox::test::WaitForOmniboxFocus(browser(), true));
+      }
       ASSERT_TRUE(ui_test_utils::SendKeyPressSync(browser(), ui::VKEY_TAB, true,
                                                   true, false, false));
       // Wait for tab switch to complete.
@@ -725,7 +733,7 @@ IN_PROC_BROWSER_TEST_F(BrowserFocusTest, MAYBE_TabsRememberFocusFindInPage) {
 
   // Focus the location bar.
   chrome::FocusLocationBar(browser());
-  ui_test_utils::WaitForViewFocus(browser(), VIEW_ID_OMNIBOX, true);
+  ASSERT_TRUE(omnibox::test::WaitForOmniboxFocus(browser(), true));
 
   // Create a 2nd tab.
   chrome::AddSelectedTabWithURL(browser(), url, ui::PAGE_TRANSITION_TYPED);
@@ -739,7 +747,7 @@ IN_PROC_BROWSER_TEST_F(BrowserFocusTest, MAYBE_TabsRememberFocusFindInPage) {
   browser()->tab_strip_model()->ActivateTabAt(
       0, TabStripUserGestureDetails(
              TabStripUserGestureDetails::GestureType::kOther));
-  ui_test_utils::WaitForViewFocus(browser(), VIEW_ID_OMNIBOX, true);
+  ASSERT_TRUE(omnibox::test::WaitForOmniboxFocus(browser(), true));
   ASSERT_TRUE(IsViewFocused(VIEW_ID_OMNIBOX));
 
   // Now open the find box again, switch to another tab and come back, the focus
@@ -812,7 +820,7 @@ IN_PROC_BROWSER_TEST_F(BrowserFocusTest, LocationBarLockFocus) {
   ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), url));
 
   chrome::FocusLocationBar(browser());
-  ui_test_utils::WaitForViewFocus(browser(), VIEW_ID_OMNIBOX, true);
+  ASSERT_TRUE(omnibox::test::WaitForOmniboxFocus(browser(), true));
 
   ASSERT_TRUE(content::ExecJs(
       browser()->tab_strip_model()->GetActiveWebContents(), "stealFocus();"));
@@ -837,7 +845,7 @@ IN_PROC_BROWSER_TEST_F(BrowserFocusTest, FocusTraversal) {
   ui_test_utils::FocusChangeObserver obs{GetFocusManager(), web_contents};
   chrome::FocusLocationBar(browser());
   obs.WaitForFocusChange();
-  ui_test_utils::WaitForViewFocus(browser(), VIEW_ID_OMNIBOX, true);
+  ASSERT_TRUE(omnibox::test::WaitForOmniboxFocus(browser(), true));
   ASSERT_TRUE(IsViewFocused(VIEW_ID_OMNIBOX));
 
   // With the WebUI location bar, the focus request above is acknowledged by
@@ -902,7 +910,7 @@ IN_PROC_BROWSER_TEST_F(BrowserFocusTest, TabInitialFocus) {
   chrome::NewTab(browser(), NewTabTypes::kNoUserAction);
   ASSERT_NO_FATAL_FAILURE(EXPECT_TRUE(content::WaitForLoadStop(
       browser()->tab_strip_model()->GetActiveWebContents())));
-  ui_test_utils::WaitForViewFocus(browser(), VIEW_ID_OMNIBOX, true);
+  EXPECT_TRUE(omnibox::test::WaitForOmniboxFocus(browser(), true));
   EXPECT_TRUE(IsViewFocused(VIEW_ID_OMNIBOX));
 
   // Open the download tab, focus should be on the tab contents.
@@ -917,7 +925,7 @@ IN_PROC_BROWSER_TEST_F(BrowserFocusTest, TabInitialFocus) {
                                 ui::PAGE_TRANSITION_LINK);
   ASSERT_NO_FATAL_FAILURE(EXPECT_TRUE(content::WaitForLoadStop(
       browser()->tab_strip_model()->GetActiveWebContents())));
-  ui_test_utils::WaitForViewFocus(browser(), VIEW_ID_OMNIBOX, true);
+  EXPECT_TRUE(omnibox::test::WaitForOmniboxFocus(browser(), true));
   EXPECT_TRUE(IsViewFocused(VIEW_ID_OMNIBOX));
 }
 
@@ -937,14 +945,14 @@ IN_PROC_BROWSER_TEST_F(BrowserFocusTest, FocusOnReload) {
     observer.Wait();
   }
   // Focus should stay on the location bar.
-  ui_test_utils::WaitForViewFocus(browser(), VIEW_ID_OMNIBOX, true);
+  ASSERT_TRUE(omnibox::test::WaitForOmniboxFocus(browser(), true));
   ASSERT_TRUE(IsViewFocused(VIEW_ID_OMNIBOX));
 
   // Open a regular page, focus the location bar, reload.
   ASSERT_TRUE(ui_test_utils::NavigateToURL(
       browser(), embedded_test_server()->GetURL(kSimplePage)));
   chrome::FocusLocationBar(browser());
-  ui_test_utils::WaitForViewFocus(browser(), VIEW_ID_OMNIBOX, true);
+  ASSERT_TRUE(omnibox::test::WaitForOmniboxFocus(browser(), true));
   ASSERT_TRUE(IsViewFocused(VIEW_ID_OMNIBOX));
   {
     content::LoadStopObserver observer(
@@ -1005,7 +1013,7 @@ IN_PROC_BROWSER_TEST_F(BrowserFocusTest, NavigateFromOmnibox) {
   // Focus the Omnibox.
   ASSERT_TRUE(ui_test_utils::BringBrowserWindowToFront(browser()));
   chrome::FocusLocationBar(browser());
-  ui_test_utils::WaitForViewFocus(browser(), VIEW_ID_OMNIBOX, true);
+  ASSERT_TRUE(omnibox::test::WaitForOmniboxFocus(browser(), true));
   // With the WebUI location bar, `FocusLocationBar()` marks the browser-side
   // edit model focused synchronously while sending the DOM focus request to the
   // toolbar renderer asynchronously over Mojo. Settle toolbar focus and pipes
@@ -1063,7 +1071,7 @@ IN_PROC_BROWSER_TEST_F(BrowserFocusTest, NavigateFromOmniboxIntoNewTab) {
 
   // Focus the omnibox.
   chrome::FocusLocationBar(browser());
-  ui_test_utils::WaitForViewFocus(browser(), VIEW_ID_OMNIBOX, true);
+  ASSERT_TRUE(omnibox::test::WaitForOmniboxFocus(browser(), true));
 
   OmniboxClient* omnibox_client = BrowserWindow::FromBrowser(browser())
                                       ->GetLocationBar()
@@ -1087,7 +1095,7 @@ IN_PROC_BROWSER_TEST_F(BrowserFocusTest, NavigateFromOmniboxIntoNewTab) {
   // Go back to the first tab. The focus should not be in the omnibox.
   chrome::SelectPreviousTab(browser());
   EXPECT_EQ(0, browser()->tab_strip_model()->active_index());
-  ui_test_utils::WaitForViewFocus(browser(), VIEW_ID_OMNIBOX, false);
+  EXPECT_TRUE(omnibox::test::WaitForOmniboxFocus(browser(), false));
   EXPECT_FALSE(IsViewFocused(VIEW_ID_OMNIBOX));
 }
 
@@ -1205,7 +1213,7 @@ IN_PROC_BROWSER_TEST_F(BrowserFocusTest, DISABLED_PopupLocationBar) {
 
   ASSERT_TRUE(ui_test_utils::SendKeyPressSync(popup_browser, ui::VKEY_TAB,
                                               false, false, false, false));
-  ui_test_utils::WaitForViewFocus(popup_browser, VIEW_ID_OMNIBOX, true);
+  ASSERT_TRUE(omnibox::test::WaitForOmniboxFocus(popup_browser, true));
 
   ASSERT_TRUE(ui_test_utils::SendKeyPressSync(popup_browser, ui::VKEY_TAB,
                                               false, false, false, false));

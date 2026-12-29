@@ -3533,6 +3533,7 @@ source_set("interactive_ui_tests") {
       "//chrome/browser/ui/browser_window",
       "//chrome/browser/ui/browser_window:create_browser_window",
       "//chrome/browser/ui/extensions:test_support",
+      "//chrome/browser/ui/omnibox:test_support",
       "//chrome/browser/ui/tabs:page_context_eligibility_helper",
       "//chrome/browser/ui/views/extensions:extensions_toolbar_desktop",
       "//chrome/browser/ui/views/infobars",

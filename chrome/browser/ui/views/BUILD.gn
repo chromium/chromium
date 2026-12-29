@@ -1981,7 +1981,10 @@ if (!is_chromeos_device) {
       "web_dialog_view_interactive_uitest.cc",
       "webview_interactive_uitest.cc",
     ]
-    deps = [ "//chrome/browser/ui:accelerator_utils_headers" ]
+    deps = [
+      "//chrome/browser/ui:accelerator_utils_headers",
+      "//chrome/browser/ui/omnibox:test_support",
+    ]
 
     if (!is_linux) {
       # TODO(port): This times out on desktop Linux.

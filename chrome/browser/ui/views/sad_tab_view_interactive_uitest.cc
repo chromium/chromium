@@ -9,6 +9,7 @@
 #include "chrome/browser/ui/browser_commands.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/frame/window_frame_util.h"
+#include "chrome/browser/ui/omnibox/omnibox_focus_test_utils.h"
 #include "chrome/browser/ui/sad_tab.h"
 #include "chrome/browser/ui/sad_tab_controller.h"
 #include "chrome/browser/ui/sad_tab_helper.h"
@@ -175,7 +176,7 @@ IN_PROC_BROWSER_TEST_F(SadTabViewInteractiveUITest,
 
   // Start with focus in the location bar.
   chrome::FocusLocationBar(browser());
-  ui_test_utils::WaitForViewFocus(browser(), VIEW_ID_OMNIBOX, true);
+  ASSERT_TRUE(omnibox::test::WaitForOmniboxFocus(browser(), true));
   ASSERT_FALSE(IsFocusedViewInsideSadTab());
   ASSERT_TRUE(IsFocusedViewInsideBrowserToolbar());
   ASSERT_FALSE(IsFocusedViewInsideTabStrip());

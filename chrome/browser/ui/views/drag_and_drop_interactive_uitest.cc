@@ -30,6 +30,7 @@
 #include "chrome/browser/ui/browser_commands.h"
 #include "chrome/browser/ui/browser_tabstrip.h"
 #include "chrome/browser/ui/browser_window.h"
+#include "chrome/browser/ui/omnibox/omnibox_focus_test_utils.h"
 #include "chrome/browser/ui/tabs/split_tab_metrics.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/ui_features.h"
@@ -584,8 +585,7 @@ class DragAndDropBrowserTest : public InProcessBrowserTest,
   // toolbar's renderer, so its focus state cannot be checked synchronously.
   void FocusOmniboxAndWait() {
     chrome::FocusLocationBar(browser());
-    ASSERT_NO_FATAL_FAILURE(
-        ui_test_utils::WaitForViewFocus(browser(), VIEW_ID_OMNIBOX, true));
+    ASSERT_TRUE(omnibox::test::WaitForOmniboxFocus(browser(), true));
     EXPECT_FALSE(
         ui_test_utils::IsViewFocused(browser(), VIEW_ID_TAB_CONTAINER));
   }
