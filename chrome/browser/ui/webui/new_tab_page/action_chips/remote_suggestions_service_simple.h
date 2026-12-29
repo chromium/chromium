@@ -11,6 +11,7 @@
 #include "base/containers/span.h"
 #include "base/functional/callback_forward.h"
 #include "base/memory/raw_ptr.h"
+#include "base/time/time.h"
 #include "base/types/expected.h"
 #include "base/types/optional_ref.h"
 #include "components/omnibox/browser/autocomplete_provider_client.h"
@@ -20,6 +21,10 @@
 #include "third_party/omnibox_proto/tool_mode.pb.h"
 
 namespace action_chips {
+
+// Returns the per-request timeout duration used by both the direct
+// chrome-ntp-action request and the prefetch coordinator wait.
+base::TimeDelta GetActionChipsSuggestTimeout();
 
 // Builds the `&`-joined additional query parameters (`ats`, `aits`, and
 // optional `pageTitle` / `pageVertical`) for an action chips suggest request.

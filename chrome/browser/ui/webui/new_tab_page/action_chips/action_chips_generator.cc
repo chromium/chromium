@@ -9,12 +9,16 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "base/containers/fixed_flat_set.h"
+#include "base/feature_list.h"
+#include "base/functional/bind.h"
 #include "base/functional/callback_forward.h"
 #include "base/functional/function_ref.h"
 #include "base/i18n/char_iterator.h"
+#include "base/location.h"
 #include "base/logging.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/rand_util.h"
@@ -30,6 +34,7 @@
 #include "chrome/browser/ui/webui/new_tab_page/action_chips/action_chips.mojom.h"
 #include "chrome/browser/ui/webui/new_tab_page/action_chips/action_chips_eligibility.h"
 #include "chrome/browser/ui/webui/new_tab_page/action_chips/action_chips_metrics.h"
+#include "chrome/browser/ui/webui/new_tab_page/action_chips/ntp_prefetch_action_chips_coordinator.h"
 #include "chrome/browser/ui/webui/new_tab_page/action_chips/remote_suggestions_service_simple.h"
 #include "chrome/browser/ui/webui/new_tab_page/action_chips/tab_id_generator.h"
 #include "chrome/grit/generated_resources.h"
@@ -43,6 +48,7 @@
 #include "components/omnibox/browser/search_suggestion_parser.h"
 #include "components/omnibox/browser/suggest_template_info.mojom.h"
 #include "components/omnibox/browser/suggest_template_info_mojo_utils.h"
+#include "components/omnibox/common/omnibox_features.h"
 #include "components/search/ntp_features.h"
 #include "components/strings/grit/components_strings.h"
 #include "components/url_formatter/url_formatter.h"
@@ -405,21 +411,6 @@ std::vector<ActionChipPtr> CreateChipsForSteadyState(
   return chips;
 }
 
-struct TitleAndUrl {
-  std::optional<std::u16string> title;
-  std::optional<GURL> url;
-};
-
-TitleAndUrl GetTitleAndUrl(base::optional_ref<const TabInterface> tab) {
-  if (!tab.has_value()) {
-    return {};
-  }
-  content::WebContents& contents = *tab->GetContents();
-  return {
-      .title = contents.GetTitle(),
-      .url = contents.GetLastCommittedURL(),
-  };
-}
 struct ParsedActionChipData {
   SuggestTemplateInfoPtr suggest_template_info;
   omnibox::GroupId group_id;
@@ -459,35 +450,54 @@ std::optional<ParsedActionChipData> ExtractActionChipData(
 
 }  // namespace
 
-ActionChipsGeneratorImpl::ActionChipsGeneratorImpl(Profile* profile)
+ActionChipsGeneratorImpl::PendingPrefetchRequest::PendingPrefetchRequest(
+    TabInfoPtr tab_info,
+    base::OnceCallback<void(std::vector<ActionChipPtr>)> callback)
+    : tab_info(std::move(tab_info)), callback(std::move(callback)) {}
+
+ActionChipsGeneratorImpl::PendingPrefetchRequest::PendingPrefetchRequest(
+    PendingPrefetchRequest&&) noexcept = default;
+
+ActionChipsGeneratorImpl::PendingPrefetchRequest&
+ActionChipsGeneratorImpl::PendingPrefetchRequest::operator=(
+    PendingPrefetchRequest&&) noexcept = default;
+
+ActionChipsGeneratorImpl::PendingPrefetchRequest::~PendingPrefetchRequest() =
+    default;
+
+ActionChipsGeneratorImpl::ActionChipsGeneratorImpl(
+    Profile* profile,
+    content::WebContents* web_contents)
     : tab_id_generator_(TabIdGeneratorImpl::Get()),
       aim_eligibility_service_(
           AimEligibilityServiceFactory::GetForProfile(profile)),
       client_(std::make_unique<ChromeAutocompleteProviderClient>(profile)),
       remote_suggestions_service_simple_(
-          std::make_unique<RemoteSuggestionsServiceSimpleImpl>(client_.get())) {
-}
+          std::make_unique<RemoteSuggestionsServiceSimpleImpl>(client_.get())),
+      web_contents_(web_contents) {}
 
 ActionChipsGeneratorImpl::ActionChipsGeneratorImpl(
     const TabIdGenerator* tab_id_generator,
     const AimEligibilityService* aim_eligibility_service,
     std::unique_ptr<AutocompleteProviderClient> client,
     std::unique_ptr<RemoteSuggestionsServiceSimple>
-        remote_suggestions_service_simple)
+        remote_suggestions_service_simple,
+    content::WebContents* web_contents)
     : tab_id_generator_(tab_id_generator),
       aim_eligibility_service_(aim_eligibility_service),
       client_(std::move(client)),
       remote_suggestions_service_simple_(
-          std::move(remote_suggestions_service_simple)) {}
+          std::move(remote_suggestions_service_simple)),
+      web_contents_(web_contents) {}
 
 ActionChipsGeneratorImpl::~ActionChipsGeneratorImpl() = default;
 
 void ActionChipsGeneratorImpl::GenerateActionChips(
     base::optional_ref<const TabInterface> tab,
     base::OnceCallback<void(std::vector<ActionChipPtr>)> callback) {
-  // Cancel the existing chips generation by destructing the
-  // loader.
+  // Cancel any existing chips generation (direct request or prefetch wait).
   loader_.reset();
+  TakePendingPrefetch();
 
   if (ntp_features::kNtpNextShowStaticTextParam.Get() ||
       (action_chips::IsScaledActionChipsEnabled() &&
@@ -497,17 +507,53 @@ void ActionChipsGeneratorImpl::GenerateActionChips(
     return;
   }
 
-  GenerateActionChipsFromNewEndpoint(
-      client_->IsPersonalizedUrlDataCollectionActive() ? tab : std::nullopt,
-      std::move(callback));
+  TabInfoPtr tab_info = CreateTabInfo(
+      *tab_id_generator_,
+      client_->IsPersonalizedUrlDataCollectionActive() ? tab : std::nullopt);
+
+  if (base::FeatureList::IsEnabled(omnibox::kZeroSuggestPrefetchActionChips) &&
+      web_contents_) {
+    // Store the pending request before calling RequestActionChips() because
+    // the coordinator may invoke OnPrefetchChipsReady() synchronously (kReady).
+    pending_prefetch_.emplace(std::move(tab_info), std::move(callback));
+    auto weak_this = weak_factory_.GetWeakPtr();
+    const bool handled =
+        action_chips::NtpPrefetchActionChipsCoordinator::
+            GetOrCreateForWebContents(web_contents_)
+                ->RequestActionChips(base::BindOnce(
+                    &ActionChipsGeneratorImpl::OnPrefetchChipsReady,
+                    weak_this));
+    if (!weak_this) {
+      return;
+    }
+    if (handled) {
+      if (pending_prefetch_.has_value()) {
+        prefetch_wait_timer_.Start(
+            FROM_HERE, action_chips::GetActionChipsSuggestTimeout(), this,
+            &ActionChipsGeneratorImpl::OnPrefetchChipsTimeout);
+      }
+      return;
+    }
+    if (auto pending = TakePendingPrefetch()) {
+      GenerateActionChipsFromNewEndpoint(std::move(pending->tab_info),
+                                         std::move(pending->callback));
+    }
+    return;
+  }
+
+  GenerateActionChipsFromNewEndpoint(std::move(tab_info), std::move(callback));
 }
 
 void ActionChipsGeneratorImpl::GenerateActionChipsFromNewEndpoint(
-    base::optional_ref<const TabInterface> tab,
+    TabInfoPtr tab_info,
     base::OnceCallback<void(std::vector<ActionChipPtr>)> callback) {
+  std::optional<std::u16string> title;
+  std::optional<GURL> url;
+  if (tab_info) {
+    title = base::UTF8ToUTF16(tab_info->title);
+    url = tab_info->url;
+  }
   std::optional<omnibox::PageVertical> page_vertical;
-
-  auto [title, url] = GetTitleAndUrl(tab);
   const base::TimeTicks request_start_time = base::TimeTicks::Now();
   const std::vector<omnibox::ToolMode> allowed_tools =
       aim_eligibility_service_ ? aim_eligibility_service_->GetAllowedTools()
@@ -520,23 +566,68 @@ void ActionChipsGeneratorImpl::GenerateActionChipsFromNewEndpoint(
       base::BindOnce(
           &ActionChipsGeneratorImpl::GenerateActionChipsFromRemoteResponse,
           this->weak_factory_.GetWeakPtr(), request_start_time,
-          CreateTabInfo(*tab_id_generator_, tab), page_vertical,
-          std::move(callback)));
+          std::move(tab_info), page_vertical, std::move(callback)));
 }
 
-void ActionChipsGeneratorImpl::GenerateActionChipsFromRemoteResponse(
-    base::TimeTicks request_start_time,
-    TabInfoPtr tab,
-    std::optional<const omnibox::PageVertical> page_vertical,
-    base::OnceCallback<void(std::vector<ActionChipPtr>)> callback,
-    RemoteSuggestionsServiceSimple::ActionChipSuggestionsResult&& result) {
-  RecordActionChipsRequestStatus(result,
-                                 base::TimeTicks::Now() - request_start_time);
+TabInfoPtr ActionChipsGeneratorImpl::GetCurrentConsentedTabInfo() const {
+  if (!web_contents_) {
+    return nullptr;
+  }
+  Profile* profile =
+      Profile::FromBrowserContext(web_contents_->GetBrowserContext());
+  return CreateTabInfo(*tab_id_generator_,
+                       action_chips::GetConsentedRecentTab(
+                           profile, client_.get(), web_contents_));
+}
 
+std::optional<ActionChipsGeneratorImpl::PendingPrefetchRequest>
+ActionChipsGeneratorImpl::TakePendingPrefetch() {
+  prefetch_wait_timer_.Stop();
+  return std::exchange(pending_prefetch_, std::nullopt);
+}
+
+void ActionChipsGeneratorImpl::OnPrefetchChipsReady(
+    std::optional<SearchSuggestionParser::SuggestResults> chips_results) {
+  auto pending = TakePendingPrefetch();
+  if (!pending) {
+    return;
+  }
+
+  // TODO(crbug.com/601540097): Split coordinator skipped vs. network-failed
+  // handling so network failures fall back to steady-state chips directly
+  // instead of starting a second direct request.
+  if (!chips_results.has_value()) {
+    GenerateActionChipsFromNewEndpoint(GetCurrentConsentedTabInfo(),
+                                       std::move(pending->callback));
+    return;
+  }
+
+  std::move(pending->callback)
+      .Run(ConvertSuggestionsToActionChips(std::move(pending->tab_info),
+                                           /*page_vertical=*/std::nullopt,
+                                           *chips_results));
+}
+
+void ActionChipsGeneratorImpl::OnPrefetchChipsTimeout() {
+  auto pending = TakePendingPrefetch();
+  if (!pending) {
+    return;
+  }
+  std::move(pending->callback)
+      .Run(CreateChipsForSteadyState(GetCurrentConsentedTabInfo(),
+                                     aim_eligibility_service_));
+}
+
+std::vector<ActionChipPtr>
+ActionChipsGeneratorImpl::ConvertSuggestionsToActionChips(
+    TabInfoPtr tab,
+    std::optional<omnibox::PageVertical> page_vertical,
+    base::optional_ref<const SearchSuggestionParser::SuggestResults>
+        suggestions) const {
   std::vector<ActionChipPtr> chips;
-  if (result.has_value()) {
+  if (suggestions.has_value()) {
     const size_t max_num_chips = GetMaxNumChips();
-    for (const auto& suggestion : *result) {
+    for (const auto& suggestion : *suggestions) {
       if (chips.size() >= max_num_chips) {
         break;
       }
@@ -564,9 +655,26 @@ void ActionChipsGeneratorImpl::GenerateActionChipsFromRemoteResponse(
   // Fall back to steady-state chips if the remote response did not yield any
   // valid chips.
   if (chips.empty()) {
-    std::move(callback).Run(
-        CreateChipsForSteadyState(std::move(tab), aim_eligibility_service_));
-    return;
+    return CreateChipsForSteadyState(std::move(tab), aim_eligibility_service_);
   }
-  std::move(callback).Run(std::move(chips));
+  return chips;
+}
+
+void ActionChipsGeneratorImpl::GenerateActionChipsFromRemoteResponse(
+    base::TimeTicks request_start_time,
+    TabInfoPtr tab,
+    std::optional<const omnibox::PageVertical> page_vertical,
+    base::OnceCallback<void(std::vector<ActionChipPtr>)> callback,
+    RemoteSuggestionsServiceSimple::ActionChipSuggestionsResult&& result) {
+  RecordActionChipsRequestStatus(result,
+                                 base::TimeTicks::Now() - request_start_time);
+
+  const base::optional_ref<const SearchSuggestionParser::SuggestResults>
+      suggestions =
+          result.has_value()
+              ? base::optional_ref<
+                    const SearchSuggestionParser::SuggestResults>(*result)
+              : std::nullopt;
+  std::move(callback).Run(ConvertSuggestionsToActionChips(
+      std::move(tab), page_vertical, suggestions));
 }

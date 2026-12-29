@@ -14,6 +14,8 @@
 
 #include "base/functional/bind_internal.h"
 #include "base/functional/callback.h"
+#include "base/memory/ptr_util.h"
+#include "base/memory/raw_ref.h"
 #include "base/no_destructor.h"
 #include "base/run_loop.h"
 #include "base/strings/stringprintf.h"
@@ -28,6 +30,7 @@
 #include "chrome/browser/ui/webui/new_tab_page/action_chips/action_chips_metrics.h"
 #include "chrome/browser/ui/webui/new_tab_page/action_chips/action_chips_mojo_test_utils.h"
 #include "chrome/browser/ui/webui/new_tab_page/action_chips/fake_tab_id_generator.h"
+#include "chrome/browser/ui/webui/new_tab_page/action_chips/ntp_prefetch_action_chips_coordinator.h"
 #include "chrome/browser/ui/webui/new_tab_page/action_chips/remote_suggestions_service_simple.h"
 #include "chrome/grit/generated_resources.h"
 #include "chrome/test/base/scoped_browser_locale.h"
@@ -37,9 +40,11 @@
 #include "components/omnibox/browser/mock_aim_eligibility_service.h"
 #include "components/omnibox/browser/search_suggestion_parser.h"
 #include "components/omnibox/browser/searchbox.mojom.h"
+#include "components/omnibox/common/omnibox_features.h"
 #include "components/search/ntp_features.h"
 #include "components/tabs/public/mock_tab_interface.h"
 #include "components/tabs/public/tab_interface.h"
+#include "content/public/browser/web_contents.h"
 #include "content/public/test/browser_task_environment.h"
 #include "content/public/test/test_renderer_host.h"
 #include "content/public/test/test_web_ui.h"
@@ -365,12 +370,16 @@ class TabFixture {
 // usually do not have to be touched in each test case.
 class EnvironmentFixture {
  public:
-  explicit EnvironmentFixture(std::string locale = "en-US")
-      : scoped_locale_(std::move(locale)) {}
+  explicit EnvironmentFixture(
+      std::string locale = "en-US",
+      base::test::TaskEnvironment::TimeSource time_source =
+          base::test::TaskEnvironment::TimeSource::DEFAULT)
+      : env_(time_source), scoped_locale_(std::move(locale)) {}
+
+  void FastForwardBy(base::TimeDelta delta) { env_.FastForwardBy(delta); }
 
  private:
-  // private since there is no reason to make them accessible.
-  content::BrowserTaskEnvironment env;
+  content::BrowserTaskEnvironment env_;
   content::RenderViewHostTestEnabler rvh_test_enabler;
   ScopedBrowserLocale scoped_locale_;
 };
@@ -378,7 +387,7 @@ class EnvironmentFixture {
 // A fixture to set up the unit under test.
 class GeneratorFixture {
  public:
-  GeneratorFixture() {
+  explicit GeneratorFixture(content::WebContents* web_contents = nullptr) {
     auto client = std::make_unique<FakeAutocompleteProviderClient>();
     fake_client_ = client.get();
     auto service = std::make_unique<MockRemoteSuggestionsServiceSimple>();
@@ -394,7 +403,7 @@ class GeneratorFixture {
 
     generator_ = std::make_unique<ActionChipsGeneratorImpl>(
         FakeTabIdGenerator::Get(), mock_aim_eligibility_service_.get(),
-        std::move(client), std::move(service));
+        std::move(client), std::move(service), web_contents);
 
     ON_CALL(*fake_client_, IsPersonalizedUrlDataCollectionActive())
         .WillByDefault(Return(true));
@@ -422,6 +431,8 @@ class GeneratorFixture {
                    run_loop.Quit();
                  }));
   }
+
+  ActionChipsGeneratorImpl& generator() { return *generator_; }
 
   FakeAutocompleteProviderClient& fake_client() { return *fake_client_; }
 
@@ -1681,5 +1692,194 @@ TEST(ActionChipsGeneratorTest, SteadyStateFallbackChipsHavePreferredInventory) {
   EXPECT_EQ(
       actual[2]->suggest_template_info->fusebox_action->preferred_inventory,
       omnibox::SuggestInventory::SUGGEST_INVENTORY_WRITE_OR_EDIT);
+}
+
+class FakePrefetchCoordinator
+    : public action_chips::NtpPrefetchActionChipsCoordinator {
+ public:
+  static FakePrefetchCoordinator& Attach(content::WebContents* web_contents) {
+    auto coordinator =
+        base::WrapUnique(new FakePrefetchCoordinator(web_contents));
+    auto* raw_ptr = coordinator.get();
+    web_contents->SetUserData(UserDataKey(), std::move(coordinator));
+    return *raw_ptr;
+  }
+
+  void set_can_use_combined_prefetch(bool value) {
+    can_use_combined_prefetch_ = value;
+  }
+
+ protected:
+  explicit FakePrefetchCoordinator(content::WebContents* web_contents)
+      : action_chips::NtpPrefetchActionChipsCoordinator(web_contents) {}
+
+  bool CanUseCombinedPrefetch() const override {
+    return can_use_combined_prefetch_;
+  }
+  GURL GetCurrentRecentTabUrl() const override { return GURL(); }
+  bool StartPrefetch() override { return true; }
+
+ private:
+  bool can_use_combined_prefetch_ = true;
+};
+
+SearchSuggestionParser::SuggestResults MakePrefetchedActionChipResults() {
+  return {CreateSuggestion({
+      .group_id = omnibox::GROUP_AI_MODE_DEEP_SEARCH_ACTION,
+      .icon_type = omnibox::SuggestTemplateInfo::GLOBE_WITH_SEARCH_LOOP,
+      .match_contents = "Prefetched Chip",
+      .suggestion = u"prefetched query",
+  })};
+}
+
+class ActionChipsGeneratorPrefetchTest : public testing::Test {
+ public:
+  ActionChipsGeneratorPrefetchTest()
+      : env_("en-US", base::test::TaskEnvironment::TimeSource::MOCK_TIME),
+        web_contents_(
+            content::WebContentsTester::CreateTestWebContents(&profile_,
+                                                              nullptr)),
+        coordinator_(FakePrefetchCoordinator::Attach(web_contents_.get())),
+        generator_fixture_(web_contents_.get()) {}
+
+ protected:
+  base::test::ScopedFeatureList features_{
+      omnibox::kZeroSuggestPrefetchActionChips};
+  EnvironmentFixture env_;
+  TestingProfile profile_;
+  std::unique_ptr<content::WebContents> web_contents_;
+  const raw_ref<FakePrefetchCoordinator> coordinator_;
+  GeneratorFixture generator_fixture_;
+};
+
+TEST_F(ActionChipsGeneratorPrefetchTest,
+       UsesPrefetchedChipsWhenCoordinatorIsReady) {
+  coordinator_->OnDidFinishLoad();
+  coordinator_->OnChipsResultsReceived(MakePrefetchedActionChipResults());
+
+  EXPECT_CALL(generator_fixture_.mock_service(),
+              GetActionChipSuggestions(_, _, _, _, _, _))
+      .Times(0);
+
+  base::RunLoop run_loop;
+  std::vector<ActionChipPtr> actual;
+  generator_fixture_.GenerateActionChips(std::nullopt, run_loop, actual);
+  run_loop.Run();
+
+  ASSERT_EQ(actual.size(), 1u);
+  EXPECT_EQ(actual[0]->suggestion, "prefetched query");
+}
+
+TEST_F(ActionChipsGeneratorPrefetchTest,
+       WaitsForInFlightPrefetchAndDeliversChipsBeforeTimeout) {
+  coordinator_->OnDidFinishLoad();
+
+  EXPECT_CALL(generator_fixture_.mock_service(),
+              GetActionChipSuggestions(_, _, _, _, _, _))
+      .Times(0);
+
+  base::RunLoop run_loop;
+  std::vector<ActionChipPtr> actual;
+  generator_fixture_.GenerateActionChips(std::nullopt, run_loop, actual);
+
+  // Advance partway through the timeout window; chips should not be delivered
+  // yet.
+  env_.FastForwardBy(action_chips::GetActionChipsSuggestTimeout() / 2);
+  EXPECT_TRUE(actual.empty());
+
+  coordinator_->OnChipsResultsReceived(MakePrefetchedActionChipResults());
+  run_loop.Run();
+
+  ASSERT_EQ(actual.size(), 1u);
+  EXPECT_EQ(actual[0]->suggestion, "prefetched query");
+}
+
+TEST_F(ActionChipsGeneratorPrefetchTest,
+       FallsBackToDirectRequestWhenInFlightPrefetchFails) {
+  coordinator_->OnDidFinishLoad();
+
+  EXPECT_CALL(generator_fixture_.mock_service(),
+              GetActionChipSuggestions(_, _, _, _, _, _))
+      .WillOnce([](auto, auto, auto, auto, auto, auto callback) {
+        std::move(callback).Run(SearchSuggestionParser::SuggestResults{
+            CreateSuggestion({
+                .group_id = omnibox::GROUP_AI_MODE_DEEP_SEARCH_ACTION,
+                .icon_type =
+                    omnibox::SuggestTemplateInfo::GLOBE_WITH_SEARCH_LOOP,
+                .match_contents = "Direct Chip",
+                .suggestion = u"direct query",
+            }),
+        });
+        return nullptr;
+      });
+
+  base::RunLoop run_loop;
+  std::vector<ActionChipPtr> actual;
+  generator_fixture_.GenerateActionChips(std::nullopt, run_loop, actual);
+
+  coordinator_->OnPrefetchSkippedOrFailed();
+  run_loop.Run();
+
+  ASSERT_EQ(actual.size(), 1u);
+  EXPECT_EQ(actual[0]->suggestion, "direct query");
+}
+
+TEST_F(ActionChipsGeneratorPrefetchTest,
+       FallsBackToSteadyStateChipsOnTimeoutAndIgnoresLateResponse) {
+  coordinator_->OnDidFinishLoad();
+
+  EXPECT_CALL(generator_fixture_.mock_service(),
+              GetActionChipSuggestions(_, _, _, _, _, _))
+      .Times(0);
+
+  int callback_count = 0;
+  std::vector<ActionChipPtr> actual;
+  base::RunLoop run_loop;
+  generator_fixture_.generator().GenerateActionChips(
+      std::nullopt,
+      base::BindLambdaForTesting([&](std::vector<ActionChipPtr> chips) {
+        ++callback_count;
+        actual = std::move(chips);
+        run_loop.Quit();
+      }));
+
+  env_.FastForwardBy(action_chips::GetActionChipsSuggestTimeout());
+  run_loop.Run();
+  EXPECT_EQ(callback_count, 1);
+  ASSERT_FALSE(actual.empty());
+
+  // A late coordinator response after timeout must be ignored (no crash or
+  // second callback invocation).
+  coordinator_->OnChipsResultsReceived(MakePrefetchedActionChipResults());
+  EXPECT_EQ(callback_count, 1);
+  EXPECT_NE(actual[0]->suggestion, "prefetched query");
+}
+
+TEST_F(ActionChipsGeneratorPrefetchTest,
+       FallsBackImmediatelyToDirectRequestWhenCoordinatorReturnsFalse) {
+  coordinator_->set_can_use_combined_prefetch(false);
+
+  EXPECT_CALL(generator_fixture_.mock_service(),
+              GetActionChipSuggestions(_, _, _, _, _, _))
+      .WillOnce([](auto, auto, auto, auto, auto, auto callback) {
+        std::move(callback).Run(SearchSuggestionParser::SuggestResults{
+            CreateSuggestion({
+                .group_id = omnibox::GROUP_AI_MODE_DEEP_SEARCH_ACTION,
+                .icon_type =
+                    omnibox::SuggestTemplateInfo::GLOBE_WITH_SEARCH_LOOP,
+                .match_contents = "Direct Chip",
+                .suggestion = u"direct query",
+            }),
+        });
+        return nullptr;
+      });
+
+  base::RunLoop run_loop;
+  std::vector<ActionChipPtr> actual;
+  generator_fixture_.GenerateActionChips(std::nullopt, run_loop, actual);
+  run_loop.Run();
+
+  ASSERT_EQ(actual.size(), 1u);
+  EXPECT_EQ(actual[0]->suggestion, "direct query");
 }
 }  // namespace

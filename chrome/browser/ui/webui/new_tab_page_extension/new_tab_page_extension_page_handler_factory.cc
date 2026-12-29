@@ -119,7 +119,7 @@ void NewTabPageExtensionPageHandlerFactory::CreateActionChipsHandler(
   // Unretained is safe: `this` owns `action_chips_handler_`.
   action_chips_handler_ = std::make_unique<ActionChipsHandler>(
       std::move(handler), std::move(page), profile, web_contents,
-      std::make_unique<ActionChipsGeneratorImpl>(profile),
+      std::make_unique<ActionChipsGeneratorImpl>(profile, web_contents),
       base::BindRepeating(&NewTabPageExtensionPageHandlerFactory::
                               GetOrCreateContextualSessionHandle,
                           base::Unretained(this)));

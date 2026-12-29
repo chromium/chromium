@@ -39,14 +39,6 @@ namespace action_chips {
 namespace {
 constexpr base::TimeDelta kDefaultRemoteCallTimeout = base::Milliseconds(1200);
 
-base::TimeDelta GetSuggestTimeout() {
-  if (base::FeatureList::IsEnabled(
-          ntp_features::kNtpActionChipsSuggestTimeout)) {
-    return ntp_features::kNtpActionChipsSuggestTimeoutParam.Get();
-  }
-  return kDefaultRemoteCallTimeout;
-}
-
 std::u16string TruncateUTF16(const std::u16string_view input,
                              size_t max_length) {
   if (input.empty()) {
@@ -131,6 +123,14 @@ ParseZeroSuggestionsResponse(AutocompleteProviderClient* client,
 }
 
 }  // namespace
+
+base::TimeDelta GetActionChipsSuggestTimeout() {
+  if (base::FeatureList::IsEnabled(
+          ntp_features::kNtpActionChipsSuggestTimeout)) {
+    return ntp_features::kNtpActionChipsSuggestTimeoutParam.Get();
+  }
+  return kDefaultRemoteCallTimeout;
+}
 
 std::string CreateActionChipsQueryParams(
     base::optional_ref<const std::u16string> title,
@@ -218,7 +218,7 @@ RemoteSuggestionsServiceSimpleImpl::GetActionChipSuggestions(
   const TemplateURLService* template_url_service =
       client_->GetTemplateURLService();
 
-  const base::TimeDelta timeout = GetSuggestTimeout();
+  const base::TimeDelta timeout = GetActionChipsSuggestTimeout();
   return client_->GetRemoteSuggestionsService(/*create_if_necessary=*/true)
       ->StartZeroPrefixSuggestionsRequest(
           RemoteRequestType::kZeroSuggestPrefetch, client_->IsOffTheRecord(),
