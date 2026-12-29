@@ -4,6 +4,7 @@
 
 #include "base/android/pre_freeze_background_memory_trimmer.h"
 
+#include <sched.h>
 #include <sys/fcntl.h>
 #include <sys/mman.h>
 #include <sys/utsname.h>
@@ -106,6 +107,50 @@ size_t CountResidentPagesInRange(void* addr, size_t size) {
 
   return tmp;
 }
+
+// Pins the calling thread to the CPU it is currently running on for the
+// lifetime of this object, and restores the original affinity afterwards.
+//
+// Newly faulted pages are first queued in a per-CPU LRU batch, and
+// madvise(MADV_PAGEOUT) only drains the batch of the CPU it runs on. Pages
+// still queued on another CPU are not on the LRU yet, so they are silently
+// skipped and stay resident. Pinning ensures that the pages are faulted in
+// and paged out from the same CPU.
+class ScopedPinToCurrentCpu {
+ public:
+  ScopedPinToCurrentCpu() {
+    if (sched_getaffinity(0, sizeof(original_), &original_) != 0) {
+      return;
+    }
+    const int cpu = sched_getcpu();
+    if (cpu < 0) {
+      return;
+    }
+    cpu_set_t pinned;
+    // SAFETY: CPU_ZERO() only writes `sizeof(cpu_set_t)` bytes to `pinned`,
+    // and CPU_SET() bounds checks `cpu` against `sizeof(cpu_set_t)`.
+    UNSAFE_BUFFERS({
+      CPU_ZERO(&pinned);
+      CPU_SET(cpu, &pinned);
+    });
+    pinned_ = sched_setaffinity(0, sizeof(pinned), &pinned) == 0;
+  }
+
+  ScopedPinToCurrentCpu(const ScopedPinToCurrentCpu&) = delete;
+  ScopedPinToCurrentCpu& operator=(const ScopedPinToCurrentCpu&) = delete;
+
+  ~ScopedPinToCurrentCpu() {
+    if (pinned_) {
+      sched_setaffinity(0, sizeof(original_), &original_);
+    }
+  }
+
+  bool pinned() const { return pinned_; }
+
+ private:
+  cpu_set_t original_;
+  bool pinned_ = false;
+};
 
 class MockDelegate : public PreFreezeBackgroundMemoryTrimmer::Delegate {
  public:
@@ -849,6 +894,11 @@ TEST_F(PreFreezeSelfCompactionTest, Simple) {
   const size_t kPageSize = base::GetPageSize();
   const size_t kNumPages = 24;
   const size_t size = kNumPages * kPageSize;
+
+  // Fault in and page out the memory from the same CPU, otherwise some pages
+  // can remain resident. See ScopedPinToCurrentCpu.
+  ScopedPinToCurrentCpu pin;
+  ASSERT_TRUE(pin.pinned());
 
   void* addr = nullptr;
   addr = mmap(nullptr, size, PROT_WRITE | PROT_READ, MAP_PRIVATE | MAP_ANON, -1,
