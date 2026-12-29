@@ -601,4 +601,38 @@ std::vector<SupportedVideoDecoderConfig> BuildSupportedVideoDecoderConfigs(
   return configs;
 }
 
+bool D3D12DeviceSupportsVideoDecode(ComD3D12Device device) {
+  if (!device) {
+    return false;
+  }
+
+  ComD3D12VideoDevice video_device;
+  if (FAILED(device.As(&video_device)) || !video_device) {
+    return false;
+  }
+
+  // A device with no exposed decode profiles has no video decode engine.
+  D3D12_FEATURE_DATA_VIDEO_DECODE_PROFILE_COUNT profile_count{};
+  if (FAILED(video_device->CheckFeatureSupport(
+          D3D12_FEATURE_VIDEO_DECODE_PROFILE_COUNT, &profile_count,
+          sizeof(profile_count))) ||
+      profile_count.ProfileCount == 0) {
+    return false;
+  }
+
+  // Probe a baseline 1080p NV12 H.264 configuration and require Tier 2.
+  // https://learn.microsoft.com/en-us/windows/win32/api/d3d12video/ne-d3d12video-d3d12_video_decode_tier
+  // There is no partial support, if H264 is supported then so are the rest of
+  // the codecs.
+  D3D12_FEATURE_DATA_VIDEO_DECODE_SUPPORT support{
+      .Configuration = {D3D12_VIDEO_DECODE_PROFILE_H264},
+      .Width = 1920,
+      .Height = 1080,
+      .DecodeFormat = DXGI_FORMAT_NV12};
+  return SUCCEEDED(video_device->CheckFeatureSupport(
+             D3D12_FEATURE_VIDEO_DECODE_SUPPORT, &support, sizeof(support))) &&
+         (support.SupportFlags & D3D12_VIDEO_DECODE_SUPPORT_FLAG_SUPPORTED) &&
+         support.DecodeTier >= D3D12_VIDEO_DECODE_TIER_2;
+}
+
 }  // namespace media

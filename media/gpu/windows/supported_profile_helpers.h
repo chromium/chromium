@@ -175,6 +175,10 @@ MEDIA_GPU_EXPORT std::vector<SupportedVideoDecoderConfig>
 BuildSupportedVideoDecoderConfigs(
     const SupportedResolutionRangeMap& supported_resolutions);
 
+// Returns whether the device exposes a D3D12 video decode engine supporting
+// Tier 2 decoding.
+MEDIA_GPU_EXPORT bool D3D12DeviceSupportsVideoDecode(ComD3D12Device device);
+
 }  // namespace media
 
 #endif  // MEDIA_GPU_WINDOWS_SUPPORTED_PROFILE_HELPERS_H_

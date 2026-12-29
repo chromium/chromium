@@ -10,6 +10,7 @@
 #include <d3d11_1.h>
 
 #include <map>
+#include <optional>
 #include <utility>
 #include <vector>
 
@@ -18,6 +19,8 @@
 #include "media/base/media_switches.h"
 #include "media/base/test_helpers.h"
 #include "media/base/win/d3d11_mocks.h"
+#include "media/base/win/d3d12_mocks.h"
+#include "media/base/win/d3d12_video_mocks.h"
 #include "media/gpu/windows/av1_guids.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
@@ -308,5 +311,95 @@ TEST_F(SupportedResolutionResolverTest, H265Supports8kIfEnabled) {
   EXPECT_FALSE(it->second.max_portrait_resolution);
 }
 #endif  // BUILDFLAG(ENABLE_HEVC_PARSER_AND_HW_DECODER)
+
+class D3D12VideoDecodeSupportTest : public ::testing::Test {
+ public:
+  void SetUp() override {
+    device_ = MakeComPtr<NiceMock<D3D12DeviceMock>>();
+    video_device_ = MakeComPtr<NiceMock<D3D12VideoDevice3Mock>>();
+  }
+
+  // Wires the device's QueryInterface(ID3D12VideoDevice) to return the video
+  // device mock, and scripts CheckFeatureSupport to report `profile_count`
+  // decode profiles and the given `tier` for an H.264 decode-support query.
+  void ConfigureVideoDevice(UINT profile_count,
+                            D3D12_VIDEO_DECODE_TIER tier,
+                            std::optional<D3D12_VIDEO_DECODE_SUPPORT_FLAGS>
+                                support_flags = std::nullopt) {
+    ON_CALL(*device_.Get(), QueryInterface(IID_ID3D12VideoDevice, _))
+        .WillByDefault(SetComPointeeAndReturnOk<1>(video_device_.Get()));
+    ON_CALL(*video_device_.Get(), CheckFeatureSupport(_, _, _))
+        .WillByDefault([profile_count, tier, support_flags](
+                           D3D12_FEATURE_VIDEO feature, void* data,
+                           UINT size) -> HRESULT {
+          if (feature == D3D12_FEATURE_VIDEO_DECODE_PROFILE_COUNT) {
+            static_cast<D3D12_FEATURE_DATA_VIDEO_DECODE_PROFILE_COUNT*>(data)
+                ->ProfileCount = profile_count;
+            return S_OK;
+          }
+          if (feature == D3D12_FEATURE_VIDEO_DECODE_SUPPORT) {
+            auto* support =
+                static_cast<D3D12_FEATURE_DATA_VIDEO_DECODE_SUPPORT*>(data);
+            support->DecodeTier = support->Configuration.DecodeProfile ==
+                                          D3D12_VIDEO_DECODE_PROFILE_H264
+                                      ? tier
+                                      : D3D12_VIDEO_DECODE_TIER_NOT_SUPPORTED;
+            support->SupportFlags = support_flags.value_or(
+                support->DecodeTier == D3D12_VIDEO_DECODE_TIER_NOT_SUPPORTED
+                    ? D3D12_VIDEO_DECODE_SUPPORT_FLAG_NONE
+                    : D3D12_VIDEO_DECODE_SUPPORT_FLAG_SUPPORTED);
+            return S_OK;
+          }
+          return E_NOTIMPL;
+        });
+  }
+
+ protected:
+  Microsoft::WRL::ComPtr<NiceMock<D3D12DeviceMock>> device_;
+  Microsoft::WRL::ComPtr<NiceMock<D3D12VideoDevice3Mock>> video_device_;
+};
+
+TEST_F(D3D12VideoDecodeSupportTest, NullDeviceIsNotSupported) {
+  EXPECT_FALSE(D3D12DeviceSupportsVideoDecode(nullptr));
+}
+
+TEST_F(D3D12VideoDecodeSupportTest, NoVideoDeviceIsNotSupported) {
+  // QueryInterface for ID3D12VideoDevice fails (default NiceMock behavior
+  // returns a failure / null), so the device has no video decode engine.
+  EXPECT_FALSE(D3D12DeviceSupportsVideoDecode(device_));
+}
+
+TEST_F(D3D12VideoDecodeSupportTest, ZeroProfilesIsNotSupported) {
+  ConfigureVideoDevice(/*profile_count=*/0,
+                       D3D12_VIDEO_DECODE_TIER_NOT_SUPPORTED);
+  EXPECT_FALSE(D3D12DeviceSupportsVideoDecode(device_));
+}
+
+TEST_F(D3D12VideoDecodeSupportTest, Tier2AndAboveIsSupported) {
+  ConfigureVideoDevice(/*profile_count=*/4, D3D12_VIDEO_DECODE_TIER_2);
+  EXPECT_TRUE(D3D12DeviceSupportsVideoDecode(device_));
+
+  ConfigureVideoDevice(/*profile_count=*/4, D3D12_VIDEO_DECODE_TIER_3);
+  EXPECT_TRUE(D3D12DeviceSupportsVideoDecode(device_));
+}
+
+TEST_F(D3D12VideoDecodeSupportTest, Tier1IsNotSupported) {
+  ConfigureVideoDevice(/*profile_count=*/4, D3D12_VIDEO_DECODE_TIER_1);
+  EXPECT_FALSE(D3D12DeviceSupportsVideoDecode(device_));
+}
+
+TEST_F(D3D12VideoDecodeSupportTest, NotSupportedTierWithProfiles) {
+  // A device may expose decode profiles yet report NOT_SUPPORTED for the probed
+  // configuration; treat that as no video decode support.
+  ConfigureVideoDevice(/*profile_count=*/4,
+                       D3D12_VIDEO_DECODE_TIER_NOT_SUPPORTED);
+  EXPECT_FALSE(D3D12DeviceSupportsVideoDecode(device_));
+}
+
+TEST_F(D3D12VideoDecodeSupportTest, SupportFlagsNoneIsNotSupported) {
+  ConfigureVideoDevice(/*profile_count=*/4, D3D12_VIDEO_DECODE_TIER_2,
+                       D3D12_VIDEO_DECODE_SUPPORT_FLAG_NONE);
+  EXPECT_FALSE(D3D12DeviceSupportsVideoDecode(device_));
+}
 
 }  // namespace media

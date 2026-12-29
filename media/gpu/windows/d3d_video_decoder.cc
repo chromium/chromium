@@ -34,6 +34,7 @@
 #include "media/gpu/windows/d3d11_texture_selector.h"
 #include "media/gpu/windows/d3d11_video_decoder_backend.h"
 #include "media/gpu/windows/d3d11_video_device_format_support.h"
+#include "media/gpu/windows/d3d12_video_decoder_backend.h"
 #include "media/gpu/windows/d3d_av1_accelerator.h"
 #include "media/gpu/windows/d3d_decoder_configurator.h"
 #include "media/gpu/windows/d3d_picture_buffer.h"
@@ -90,12 +91,17 @@ scoped_refptr<CommandBufferHelper> CreateCommandBufferHelper(
   return holder->helper;
 }
 
-std::unique_ptr<D3DVideoDecoderBackend> CreateVideoDecoderBackend() {
+std::unique_ptr<D3DVideoDecoderBackend> CreateVideoDecoderBackend(
+    D3DVersion d3d_version) {
+  if (d3d_version == D3DVersion::kD3D12) {
+    return std::make_unique<D3D12VideoDecoderBackend>();
+  }
   return std::make_unique<D3D11VideoDecoderBackend>();
 }
 
 }  // namespace
 
+// static
 std::unique_ptr<VideoDecoder> D3DVideoDecoder::Create(
     scoped_refptr<base::SingleThreadTaskRunner> gpu_task_runner,
     gpu::Scheduler* gpu_scheduler,
@@ -103,7 +109,8 @@ std::unique_ptr<VideoDecoder> D3DVideoDecoder::Create(
     const gpu::GpuDriverBugWorkarounds& gpu_workarounds,
     base::RepeatingCallback<gpu::CommandBufferStub*()> get_stub_cb,
     GetD3DDeviceCB get_d3d_device_cb,
-    SupportedConfigs supported_configs) {
+    SupportedConfigs supported_configs,
+    D3DVersion d3d_version) {
   // Note that the output callback will hop to our thread, post the video
   // frame, and along with a callback that will hop back to the impl thread
   // when it's released.
@@ -113,9 +120,9 @@ std::unique_ptr<VideoDecoder> D3DVideoDecoder::Create(
       CreateCommandBufferHelper, std::move(get_stub_cb),
       base::MakeRefCounted<CommandBufferHelperHolder>(gpu_task_runner));
   return base::WrapUnique<VideoDecoder>(new D3DVideoDecoder(
-      gpu_task_runner, gpu_scheduler, std::move(media_log), gpu_workarounds,
-      get_helper_cb, std::move(get_d3d_device_cb), CreateVideoDecoderBackend(),
-      std::move(supported_configs)));
+      std::move(gpu_task_runner), gpu_scheduler, std::move(media_log),
+      gpu_workarounds, std::move(get_helper_cb), std::move(get_d3d_device_cb),
+      CreateVideoDecoderBackend(d3d_version), std::move(supported_configs)));
 }
 
 D3DVideoDecoder::D3DVideoDecoder(
@@ -343,7 +350,7 @@ void D3DVideoDecoder::Initialize(const VideoDecoderConfig& config,
   init_cb_ = std::move(init_cb);
   output_cb_ = output_cb;
 
-  // If we don't have support support for a given codec, try to initialize
+  // If we don't have support for a given codec, try to initialize
   // anyways -- otherwise we're certain to fail playback.
   if (gpu_workarounds_.disable_d3d11_video_decoder ||
       (!is_supported && IsDecoderBuiltInVideoCodec(config.codec()))) {
@@ -1009,9 +1016,11 @@ void D3DVideoDecoder::LogPictureBufferUsage() {
 std::vector<SupportedVideoDecoderConfig>
 D3DVideoDecoder::GetSupportedVideoDecoderConfigs(
     const gpu::GpuDriverBugWorkarounds& gpu_workarounds,
-    GetD3DDeviceCB get_d3d_device_cb) {
-  return CreateVideoDecoderBackend()->GetSupportedVideoDecoderConfigs(
-      gpu_workarounds, std::move(get_d3d_device_cb));
+    GetD3DDeviceCB get_d3d_device_cb,
+    D3DVersion d3d_version) {
+  return CreateVideoDecoderBackend(d3d_version)
+      ->GetSupportedVideoDecoderConfigs(gpu_workarounds,
+                                        std::move(get_d3d_device_cb));
 }
 
 }  // namespace media

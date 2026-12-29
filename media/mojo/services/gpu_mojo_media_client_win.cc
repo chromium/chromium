@@ -8,6 +8,9 @@
 #include <d3d12.h>
 #include <wrl.h>
 
+#include <optional>
+
+#include "base/feature_list.h"
 #include "base/files/file_util.h"
 #include "base/path_service.h"
 #include "base/task/sequenced_task_runner.h"
@@ -29,6 +32,8 @@
 #include "media/gpu/windows/d3d12_helpers.h"
 #include "media/gpu/windows/d3d_video_decoder.h"
 #include "media/gpu/windows/mf_audio_encoder.h"
+#include "media/gpu/windows/supported_profile_helpers.h"
+#include "ui/gl/gl_features.h"
 
 namespace media {
 
@@ -48,14 +53,15 @@ class GpuMojoMediaClientWin final : public GpuMojoMediaClient {
  protected:
   std::unique_ptr<VideoDecoder> CreatePlatformVideoDecoder(
       VideoDecoderTraits& traits) final {
-    if (gpu_workarounds_.disable_d3d11_video_decoder) {
+    if (gpu_workarounds_.disable_d3d11_video_decoder || !d3d_version_) {
       return nullptr;
     }
 
     return D3DVideoDecoder::Create(
         gpu_task_runner_, gpu_scheduler_, traits.media_log->Clone(),
         gpu_workarounds_, traits.get_command_buffer_stub_cb,
-        GetD3DDeviceCallback(), traits.get_cached_configs_cb.Run());
+        GetD3DDeviceCallback(), traits.get_cached_configs_cb.Run(),
+        *d3d_version_);
   }
 
   std::unique_ptr<AudioEncoder> CreatePlatformAudioEncoder(
@@ -116,9 +122,12 @@ class GpuMojoMediaClientWin final : public GpuMojoMediaClient {
     if (gpu_preferences_.disable_accelerated_video_decode) {
       return supported_configs;
     }
-    if (!gpu_workarounds_.disable_d3d11_video_decoder) {
+    // `disable_d3d11_video_decoder` disables D3DVideoDecoder as a whole (see
+    // CreatePlatformVideoDecoder()). The blocklisted driver bugs are in
+    // hardware video decode, so it applies to the D3D12 backend too.
+    if (!gpu_workarounds_.disable_d3d11_video_decoder && d3d_version_) {
       supported_configs = D3DVideoDecoder::GetSupportedVideoDecoderConfigs(
-          gpu_workarounds_, GetD3DDeviceCallback());
+          gpu_workarounds_, GetD3DDeviceCallback(), *d3d_version_);
     }
     return supported_configs;
   }
@@ -130,6 +139,9 @@ class GpuMojoMediaClientWin final : public GpuMojoMediaClient {
   }
 
   VideoDecoderType GetPlatformDecoderImplementationType() final {
+    if (d3d_version_ == D3DVersion::kD3D12) {
+      return VideoDecoderType::kD3D12;
+    }
     return VideoDecoderType::kD3D11;
   }
 
@@ -143,13 +155,39 @@ class GpuMojoMediaClientWin final : public GpuMojoMediaClient {
       return;
     }
 
+    if (shared_context_state->IsGraphiteDawnD3D12()) {
+      // On Graphite-Dawn D3D12, GetD3D11Device() returns a
+      // D3D11On12 device , so do not fall back to the D3D11 backend.
+      // TODO(crbug.com/542565485): Do not run the browser in D3D12 mode if
+      // `gpu_workarounds_.disable_dxgi_zero_copy_video` is true or
+      // `D3D12DeviceSupportsVideoDecode(d3d12_device_)` returns false.
+      if (base::FeatureList::IsEnabled(features::kDCompOnD3D12) &&
+          !gpu_workarounds_.disable_dxgi_zero_copy_video) {
+        auto d3d12_command_queue = shared_context_state->GetD3D12CommandQueue();
+        if (d3d12_command_queue &&
+            SUCCEEDED(
+                d3d12_command_queue->GetDevice(IID_PPV_ARGS(&d3d12_device_))) &&
+            D3D12DeviceSupportsVideoDecode(d3d12_device_)) {
+          d3d_version_ = D3DVersion::kD3D12;
+          return;
+        }
+        d3d12_device_.Reset();
+      }
+      return;
+    }
+
+    // Otherwise use the D3D11 backend. With `kD3D12VideoDecoder` it decodes
+    // through a D3D12 device on the D3D11 device's adapter into D3D11 textures.
     d3d11_device_ = shared_context_state->GetD3D11Device();
-    if (base::FeatureList::IsEnabled(kD3D12VideoDecoder)) {
-      Microsoft::WRL::ComPtr<IDXGIDevice> dxgi_device;
-      CHECK_EQ(d3d11_device_.As(&dxgi_device), S_OK);
-      Microsoft::WRL::ComPtr<IDXGIAdapter> adapter;
-      CHECK_EQ(dxgi_device->GetAdapter(&adapter), S_OK);
-      d3d12_device_ = CreateD3D12Device(adapter.Get());
+    if (d3d11_device_) {
+      d3d_version_ = D3DVersion::kD3D11;
+      if (base::FeatureList::IsEnabled(kD3D12VideoDecoder)) {
+        Microsoft::WRL::ComPtr<IDXGIDevice> dxgi_device;
+        CHECK_EQ(d3d11_device_.As(&dxgi_device), S_OK);
+        Microsoft::WRL::ComPtr<IDXGIAdapter> adapter;
+        CHECK_EQ(dxgi_device->GetAdapter(&adapter), S_OK);
+        d3d12_device_ = CreateD3D12Device(adapter.Get());
+      }
     }
   }
 
@@ -168,8 +206,14 @@ class GpuMojoMediaClientWin final : public GpuMojoMediaClient {
         d3d11_device_, d3d12_device_);
   }
 
+  // The D3D11 device media decodes on, or null when using the D3D12 backend.
+  // Computed once at construction.
   Microsoft::WRL::ComPtr<ID3D11Device> d3d11_device_;
+  // The D3D12 device media decodes on. Used by the D3D12 backend, or by the
+  // D3D11 backend when `kD3D12VideoDecoder` is enabled; null otherwise.
   Microsoft::WRL::ComPtr<ID3D12Device> d3d12_device_;
+  // Which D3DVideoDecoderBackend to use, or nullopt if no usable device exists.
+  std::optional<D3DVersion> d3d_version_;
 };
 
 std::unique_ptr<GpuMojoMediaClient> CreateGpuMediaService(

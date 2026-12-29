@@ -64,7 +64,8 @@ class MEDIA_GPU_EXPORT D3DVideoDecoder : public VideoDecoder,
       const gpu::GpuDriverBugWorkarounds& gpu_workarounds,
       base::RepeatingCallback<gpu::CommandBufferStub*()> get_stub_cb,
       GetD3DDeviceCB get_d3d_device_cb,
-      SupportedConfigs supported_configs);
+      SupportedConfigs supported_configs,
+      D3DVersion d3d_version);
 
   D3DVideoDecoder(const D3DVideoDecoder&) = delete;
   D3DVideoDecoder& operator=(const D3DVideoDecoder&) = delete;
@@ -98,7 +99,8 @@ class MEDIA_GPU_EXPORT D3DVideoDecoder : public VideoDecoder,
   static std::vector<SupportedVideoDecoderConfig>
   GetSupportedVideoDecoderConfigs(
       const gpu::GpuDriverBugWorkarounds& gpu_workarounds,
-      GetD3DDeviceCB get_d3d_device_cb);
+      GetD3DDeviceCB get_d3d_device_cb,
+      D3DVersion d3d_version);
 
  protected:
   // Owners should call Destroy(). This is automatic via
