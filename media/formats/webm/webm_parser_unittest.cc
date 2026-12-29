@@ -32,12 +32,12 @@ class MockWebMParserClient : public WebMParserClient {
   ~MockWebMParserClient() override = default;
 
   // WebMParserClient methods.
-  MOCK_METHOD1(OnListStart, WebMParserClient*(int));
-  MOCK_METHOD1(OnListEnd, bool(int));
-  MOCK_METHOD2(OnUInt, bool(int, int64_t));
-  MOCK_METHOD2(OnFloat, bool(int, double));
-  MOCK_METHOD2(OnBinary, bool(int, base::span<const uint8_t>));
-  MOCK_METHOD2(OnString, bool(int, const std::string&));
+  MOCK_METHOD(WebMParserClient*, OnListStart, (int), (override));
+  MOCK_METHOD(bool, OnListEnd, (int), (override));
+  MOCK_METHOD(bool, OnUInt, (int, int64_t), (override));
+  MOCK_METHOD(bool, OnFloat, (int, double), (override));
+  MOCK_METHOD(bool, OnBinary, (int, base::span<const uint8_t>), (override));
+  MOCK_METHOD(bool, OnString, (int, const std::string&), (override));
 };
 
 class WebMParserTest : public testing::Test {

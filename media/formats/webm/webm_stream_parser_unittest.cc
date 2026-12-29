@@ -81,7 +81,7 @@ class WebMStreamParserTest : public testing::Test {
     InitCB(params);
   }
 
-  MOCK_METHOD1(InitCB, void(const StreamParser::InitParameters& params));
+  MOCK_METHOD(void, InitCB, (const StreamParser::InitParameters& params));
 
   bool NewConfigCB(std::unique_ptr<MediaTracks> tracks) {
     size_t audio_config_count = 0;
@@ -102,12 +102,13 @@ class WebMStreamParserTest : public testing::Test {
     return true;
   }
 
-  MOCK_METHOD1(NewBuffersCB, bool(const StreamParser::BufferQueueMap&));
-  MOCK_METHOD2(OnEncryptedMediaInitData,
-               void(EmeInitDataType init_data_type,
-                    const std::vector<uint8_t>& init_data));
-  MOCK_METHOD0(NewMediaSegmentCB, void());
-  MOCK_METHOD0(EndMediaSegmentCB, void());
+  MOCK_METHOD(bool, NewBuffersCB, (const StreamParser::BufferQueueMap&));
+  MOCK_METHOD(void,
+              OnEncryptedMediaInitData,
+              (EmeInitDataType init_data_type,
+               const std::vector<uint8_t>& init_data));
+  MOCK_METHOD(void, NewMediaSegmentCB, ());
+  MOCK_METHOD(void, EndMediaSegmentCB, ());
 
   testing::StrictMock<MockMediaLog> media_log_;
   std::unique_ptr<WebMStreamParser> parser_;
