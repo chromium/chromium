@@ -523,6 +523,7 @@ void GaiaOAuthClient::Core::HandleResponse(std::optional<std::string> body,
   // done here.
   if (response_code == net::HTTP_BAD_REQUEST ||
       response_code == net::HTTP_UNAUTHORIZED) {
+    request_type_ = NO_PENDING_REQUEST;
     delegate_->OnOAuthError();
     return;
   }

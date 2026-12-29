@@ -340,6 +340,49 @@ TEST_F(GaiaOAuthClientTest, OAuthFailure) {
   FlushNetwork();
 }
 
+TEST_F(GaiaOAuthClientTest, ReuseClientAfterBadRequest) {
+  ResponseInjector injector(&url_loader_factory_);
+  injector.set_response_code(net::HTTP_BAD_REQUEST);
+  injector.set_max_failure_count(1);
+  injector.set_results(kDummyGetTokensResult);
+
+  MockGaiaOAuthClientDelegate retry_delegate;
+  EXPECT_CALL(
+      retry_delegate,
+      OnGetTokensResponse(kTestRefreshToken, kTestAccessToken, kTestExpiresIn))
+      .Times(1);
+
+  MockGaiaOAuthClientDelegate failure_delegate;
+  GaiaOAuthClient auth(GetSharedURLLoaderFactory());
+  EXPECT_CALL(failure_delegate, OnOAuthError()).WillOnce([&]() {
+    auth.GetTokensFromAuthCode(client_info_, "auth_code", -1, &retry_delegate);
+  });
+
+  auth.GetTokensFromAuthCode(client_info_, "auth_code", -1, &failure_delegate);
+  FlushNetwork();
+}
+
+TEST_F(GaiaOAuthClientTest, ReuseClientAfterUnauthorized) {
+  ResponseInjector injector(&url_loader_factory_);
+  injector.set_response_code(net::HTTP_UNAUTHORIZED);
+  injector.set_max_failure_count(1);
+  injector.set_results(kDummyGetTokensResult);
+
+  MockGaiaOAuthClientDelegate failure_delegate;
+  EXPECT_CALL(failure_delegate, OnOAuthError()).Times(1);
+
+  MockGaiaOAuthClientDelegate retry_delegate;
+  EXPECT_CALL(
+      retry_delegate,
+      OnGetTokensResponse(kTestRefreshToken, kTestAccessToken, kTestExpiresIn))
+      .Times(1);
+
+  GaiaOAuthClient auth(GetSharedURLLoaderFactory());
+  auth.GetTokensFromAuthCode(client_info_, "auth_code", -1, &failure_delegate);
+  FlushNetwork();
+  auth.GetTokensFromAuthCode(client_info_, "auth_code", -1, &retry_delegate);
+  FlushNetwork();
+}
 
 TEST_F(GaiaOAuthClientTest, GetTokensSuccess) {
   MockGaiaOAuthClientDelegate delegate;
