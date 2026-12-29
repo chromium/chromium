@@ -18,6 +18,7 @@ import org.chromium.base.Log;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.components.browser_ui.styles.SemanticColorUtils;
 import org.chromium.components.omnibox.OmniboxFeatures;
+import org.chromium.components.omnibox.OmniboxFeaturesClass;
 
 import java.util.Locale;
 
@@ -29,7 +30,7 @@ import java.util.Locale;
 @NullMarked
 class SpanCursorController {
     private static final String TAG = "SpanCursorController";
-    private static final boolean DEBUG = OmniboxFeatures.sDiagInputConnection.getValue();
+    private static final boolean DEBUG = OmniboxFeaturesClass.AndroidDiagInputConnection.getValue();
 
     private final AutocompleteEditTextModelBase.Delegate mDelegate;
     private final BackgroundColorSpan mAutocompleteBgColorSpan;

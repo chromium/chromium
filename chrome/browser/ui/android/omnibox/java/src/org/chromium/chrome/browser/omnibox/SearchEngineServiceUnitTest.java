@@ -60,7 +60,7 @@ import org.chromium.chrome.browser.ui.favicon.FaviconHelper;
 import org.chromium.chrome.browser.ui.favicon.FaviconHelper.FaviconImageCallback;
 import org.chromium.components.image_fetcher.ImageFetcher;
 import org.chromium.components.omnibox.OmniboxCapabilities;
-import org.chromium.components.omnibox.OmniboxFeatures;
+import org.chromium.components.omnibox.OmniboxFeaturesClass;
 import org.chromium.components.search_engines.AiModeButtonUiConfig;
 import org.chromium.components.search_engines.SearchEngineAssets;
 import org.chromium.components.search_engines.SearchEngineAssets.SearchEngineIcon;
@@ -484,7 +484,7 @@ public class SearchEngineServiceUnitTest {
     public void testGetNtpHintText_Default_onMobile() {
         OmniboxCapabilities.setIsDesktopPlatformForTesting(false);
         configureSearchEngine("google", "Google");
-        OmniboxFeatures.sUseAskHintForNtp.setForTesting(false);
+        OmniboxFeaturesClass.UseAskHintForNtp.setValueForTesting(false);
         var searchEngineService =
                 new SearchEngineService(mProfile, mSearchEngineAssets, mImageFetcher);
 
@@ -496,7 +496,7 @@ public class SearchEngineServiceUnitTest {
         OmniboxCapabilities.setIsDesktopPlatformForTesting(false);
         configureSearchEngine("google", "Google");
         doReturn(true).when(mTemplateUrlService).isDefaultSearchEngineGoogle();
-        OmniboxFeatures.sUseAskHintForNtp.setForTesting(true);
+        OmniboxFeaturesClass.UseAskHintForNtp.setValueForTesting(true);
         var searchEngineService =
                 new SearchEngineService(mProfile, mSearchEngineAssets, mImageFetcher);
 
@@ -516,7 +516,7 @@ public class SearchEngineServiceUnitTest {
     public void testGetOmniboxHintStringRes_Default() {
         OmniboxCapabilities.setIsDesktopPlatformForTesting(false);
         configureSearchEngine("google", "Google");
-        OmniboxFeatures.sUseAskHintForNtp.setForTesting(false);
+        OmniboxFeaturesClass.UseAskHintForNtp.setValueForTesting(false);
         var searchEngineService =
                 new SearchEngineService(mProfile, mSearchEngineAssets, mImageFetcher);
         assertEquals(
@@ -529,7 +529,7 @@ public class SearchEngineServiceUnitTest {
         OmniboxCapabilities.setIsDesktopPlatformForTesting(false);
         configureSearchEngine("google", "Google");
         doReturn(true).when(mTemplateUrlService).isDefaultSearchEngineGoogle();
-        OmniboxFeatures.sUseAskHintForNtp.setForTesting(true);
+        OmniboxFeaturesClass.UseAskHintForNtp.setValueForTesting(true);
         var searchEngineService =
                 new SearchEngineService(mProfile, mSearchEngineAssets, mImageFetcher);
         assertEquals(
@@ -552,7 +552,7 @@ public class SearchEngineServiceUnitTest {
     @Test
     public void testGetOmniboxHintStringRes_NonGoogle() {
         configureSearchEngine("yahoo", "Yahoo");
-        OmniboxFeatures.sUseAskHintForNtp.setForTesting(true);
+        OmniboxFeaturesClass.UseAskHintForNtp.setValueForTesting(true);
         var searchEngineService =
                 new SearchEngineService(mProfile, mSearchEngineAssets, mImageFetcher);
         assertEquals(

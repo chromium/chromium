@@ -121,6 +121,7 @@ import org.chromium.components.omnibox.AutocompleteRequestType;
 import org.chromium.components.omnibox.InputSourceProtoIntDef.InputSource;
 import org.chromium.components.omnibox.OmniboxCapabilities;
 import org.chromium.components.omnibox.OmniboxFeatures;
+import org.chromium.components.omnibox.OmniboxFeaturesClass;
 import org.chromium.components.omnibox.OmniboxFocusReason;
 import org.chromium.components.omnibox.ToolModeProtoIntDef.ToolMode;
 import org.chromium.components.search_engines.AiModeButtonUiConfig;
@@ -725,7 +726,7 @@ public class NewTabPageCoordinator implements ModuleDelegateHost {
                 && ((mIsAiModeButtonRedirectEnabled
                                 && mSearchProviderInfoDelegate.getSearchProviderIsGoogle())
                         || (OmniboxFeatures.isMultimodalInputEnabled(mActivity)
-                                && OmniboxFeatures.sRedirectComposeplateButton.getValue()
+                                && OmniboxFeaturesClass.RedirectComposeplateButton.getValue()
                                 && !mIsLff))
                 && mIsComposeplatePolicyEnabled) {
             mManager.focusSearchBox(

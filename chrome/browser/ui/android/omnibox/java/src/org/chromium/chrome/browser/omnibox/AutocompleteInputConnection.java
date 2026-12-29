@@ -21,12 +21,12 @@ import androidx.annotation.VisibleForTesting;
 import org.chromium.base.Log;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
-import org.chromium.components.omnibox.OmniboxFeatures;
+import org.chromium.components.omnibox.OmniboxFeaturesClass;
 
 @NullMarked
 class AutocompleteInputConnection extends InputConnectionWrapper {
     private static final String TAG = "AutocompleteInput";
-    private static final boolean DEBUG = OmniboxFeatures.sDiagInputConnection.getValue();
+    private static final boolean DEBUG = OmniboxFeaturesClass.AndroidDiagInputConnection.getValue();
 
     /** Interface defining the delegate for handling input-related actions. */
     public interface InputDelegate {

@@ -26,7 +26,7 @@ import org.chromium.components.browser_ui.settings.EmbeddableSettingsPage;
 import org.chromium.components.browser_ui.settings.SettingsFragment;
 import org.chromium.components.browser_ui.settings.search.SettingsIndexData;
 import org.chromium.components.browser_ui.settings.search.SettingsIndexData.Entry;
-import org.chromium.components.omnibox.OmniboxFeatures;
+import org.chromium.components.omnibox.OmniboxFeaturesClass;
 import org.chromium.components.regional_capabilities.RegionalCapabilitiesService;
 
 /**
@@ -123,7 +123,7 @@ public class SearchEngineSettings extends ListFragment
         if (mSearchEngineAdapter != null) return;
         assert mProfile != null;
         Runnable siteSearchClickHandler =
-                OmniboxFeatures.sOmniboxSiteSearch.isEnabled()
+                OmniboxFeaturesClass.OmniboxSiteSearch.isEnabled()
                         ? this::openSiteSearchSettings
                         : null;
         mSearchEngineAdapter =
@@ -162,7 +162,7 @@ public class SearchEngineSettings extends ListFragment
             new ChromeBaseSearchIndexProvider(SearchEngineSettings.class.getName(), 0) {
                 @Override
                 public void updateDynamicPreferences(Context context, SettingsIndexData indexData) {
-                    if (!OmniboxFeatures.sOmniboxSiteSearch.isEnabled()) {
+                    if (!OmniboxFeaturesClass.OmniboxSiteSearch.isEnabled()) {
                         return;
                     }
                     String uniqueId = getUniqueId(PREF_KEY_MANAGE_SEARCH_ENGINES_AND_SITE_SEARCH);

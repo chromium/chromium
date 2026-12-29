@@ -26,7 +26,7 @@ import org.chromium.base.Log;
 import org.chromium.build.annotations.EnsuresNonNull;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
-import org.chromium.components.omnibox.OmniboxFeatures;
+import org.chromium.components.omnibox.OmniboxFeaturesClass;
 import org.chromium.components.omnibox.OmniboxUrlEmphasizer.UrlEmphasisSpan;
 import org.chromium.ui.accessibility.AccessibilityState;
 import org.chromium.ui.text.EmptyTextWatcher;
@@ -37,7 +37,7 @@ import org.chromium.ui.widget.EditTextWithLeading;
 public class AutocompleteEditText extends EditTextWithLeading
         implements AutocompleteEditTextModelBase.Delegate {
     private static final String TAG = "AutocompleteEdit";
-    private static final boolean DEBUG = OmniboxFeatures.sDiagInputConnection.getValue();
+    private static final boolean DEBUG = OmniboxFeaturesClass.AndroidDiagInputConnection.getValue();
 
     private @Nullable AutocompleteEditTextModelBase mModel;
     private boolean mIgnoreTextChangesForAutocomplete = true;

@@ -12,7 +12,7 @@ import org.chromium.chrome.browser.back_press.BackPressManager;
 import org.chromium.chrome.browser.lifecycle.ActivityLifecycleDispatcher;
 import org.chromium.chrome.browser.ntp.NewTabPageManager;
 import org.chromium.chrome.browser.profiles.Profile;
-import org.chromium.components.omnibox.OmniboxFeatures;
+import org.chromium.components.omnibox.OmniboxFeaturesClass;
 import org.chromium.ui.base.WindowAndroid;
 
 /** Factory for creating {@link NtpSearchBox} instances. */
@@ -30,7 +30,7 @@ public class NtpSearchBoxFactory {
             BackPressManager backPressManager) {
         // TODO(https://crbug.com/507131334): || with OmniboxCapabilities.isDesktopPlatform() when
         // more functional.
-        if (OmniboxFeatures.sForceAndroidRealbox.isEnabled()) {
+        if (OmniboxFeaturesClass.ForceAndroidRealbox.isEnabled()) {
             return new RealboxCoordinator(viewStub, backPressManager);
         } else {
             return new SearchBoxCoordinator(

@@ -112,7 +112,7 @@ import org.chromium.components.feature_engagement.Tracker;
 import org.chromium.components.omnibox.AutocompleteInput;
 import org.chromium.components.omnibox.AutocompleteInput.AutocompleteState;
 import org.chromium.components.omnibox.AutocompleteRequestType;
-import org.chromium.components.omnibox.OmniboxFeatures;
+import org.chromium.components.omnibox.OmniboxFeaturesClass;
 import org.chromium.components.omnibox.OmniboxFocusReason;
 import org.chromium.components.search_engines.TemplateUrlService;
 import org.chromium.components.search_engines.TemplateUrlService.TemplateUrlServiceObserver;
@@ -301,7 +301,7 @@ public class NewTabPage
                 @AutocompleteState int autocompleteState = AutocompleteState.ENABLED;
                 if (focusReason == OmniboxFocusReason.FAKE_BOX_PLUS_BUTTON_TAP) {
                     autocompleteState =
-                            OmniboxFeatures.sFocusFuseboxFromNtpPlusButton.getValue()
+                            OmniboxFeaturesClass.FocusFuseboxFromNtpPlusButton.getValue()
                                     ? AutocompleteState.ENABLED
                                     : AutocompleteState.STANDBY_NO_FOCUS;
                 } else if (focusReason == OmniboxFocusReason.NTP_GALLERY_CHIP_CLICKED) {

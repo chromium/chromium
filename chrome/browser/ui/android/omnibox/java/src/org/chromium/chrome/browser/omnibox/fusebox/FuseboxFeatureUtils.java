@@ -11,6 +11,7 @@ import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.components.omnibox.OmniboxCapabilities;
 import org.chromium.components.omnibox.OmniboxFeatures;
+import org.chromium.components.omnibox.OmniboxFeaturesClass;
 import org.chromium.components.search_engines.TemplateUrlService;
 
 /** Helper class for checking Fusebox-related features. */
@@ -34,7 +35,7 @@ public class FuseboxFeatureUtils {
         return profile != null
                 && !profile.isOffTheRecord()
                 && OmniboxFeatures.isMultimodalInputEnabled(context)
-                && OmniboxFeatures.sShowNtpPlusButton.getValue()
+                && OmniboxFeaturesClass.ShowNtpPlusButton.getValue()
                 && OmniboxCapabilities.isFuseboxSupportedDeviceType()
                 && ComposeboxQueryControllerBridge.isFuseboxEligibleForProfile(profile)
                 && templateUrlService != null

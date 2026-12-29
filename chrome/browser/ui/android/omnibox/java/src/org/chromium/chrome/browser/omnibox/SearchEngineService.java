@@ -45,7 +45,7 @@ import org.chromium.components.image_fetcher.ImageFetcher;
 import org.chromium.components.image_fetcher.ImageFetcherConfig;
 import org.chromium.components.image_fetcher.ImageFetcherFactory;
 import org.chromium.components.omnibox.OmniboxCapabilities;
-import org.chromium.components.omnibox.OmniboxFeatures;
+import org.chromium.components.omnibox.OmniboxFeaturesClass;
 import org.chromium.components.search_engines.AiModeButtonUiConfig;
 import org.chromium.components.search_engines.SearchEngineAssets;
 import org.chromium.components.search_engines.SearchEngineAssets.SearchEngineIcon;
@@ -549,7 +549,7 @@ public class SearchEngineService implements Destroyable, TemplateUrlServiceObser
         }
 
         // Mobile/Tablet uses "Ask" only if the feature flag is explicitly enabled.
-        if (OmniboxFeatures.sUseAskHintForNtp.getValue()) {
+        if (OmniboxFeaturesClass.UseAskHintForNtp.getValue()) {
             return R.string.omnibox_empty_ask_hint_with_dse_name;
         }
 

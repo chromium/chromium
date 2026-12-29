@@ -40,6 +40,7 @@ source_set("common") {
 }
 
 if (is_android) {
+  import("//base/android/java_flag_generator/java_flag_generator.gni")
   import("//build/config/android/config.gni")
   import("//build/config/android/rules.gni")
   import("//third_party/jni_zero/jni_zero.gni")
@@ -59,6 +60,11 @@ if (is_android) {
     class_name = "org.chromium.components.omnibox.OmniboxFeatureList"
   }
 
+  java_flag_generator("java_flags") {
+    sources = [ "omnibox_features.cc" ]
+    class_name = "org.chromium.components.omnibox.OmniboxFeaturesClass"
+  }
+
   android_library("features_java") {
     sources = [
       "android/java/src/org/chromium/components/omnibox/OmniboxCapabilities.java",
@@ -67,6 +73,7 @@ if (is_android) {
     ]
     srcjar_deps = [
       ":java_features_srcjar",
+      ":java_flags",
       ":jni_headers",
     ]
     deps = [

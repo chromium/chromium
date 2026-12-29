@@ -18,7 +18,7 @@ import org.chromium.chrome.browser.search_engines.R;
 import org.chromium.chrome.browser.search_engines.TemplateUrlServiceFactory;
 import org.chromium.chrome.browser.search_engines.settings.SearchEngineIconUtils;
 import org.chromium.components.favicon.LargeIconBridge;
-import org.chromium.components.omnibox.OmniboxFeatures;
+import org.chromium.components.omnibox.OmniboxFeaturesClass;
 import org.chromium.components.search_engines.SearchEngineAssets;
 import org.chromium.components.search_engines.SearchEngineAssets.SearchEngineIcon;
 import org.chromium.components.search_engines.SearchEngineSettingsDataProvider;
@@ -238,7 +238,7 @@ public abstract class BaseSiteSearchMediator
     protected List<TemplateUrl> filterTemplateUrls(List<TemplateUrl> urls) {
         boolean aimEnabled = AimEligibilityServiceFactory.isAimStarterPackEnabled(mProfile);
         boolean geminiEnabled =
-                OmniboxFeatures.sStarterPackExpansion.isEnabled()
+                OmniboxFeaturesClass.StarterPackExpansion.isEnabled()
                         && UserPrefs.get(mProfile).getInteger(Pref.GEMINI_SETTINGS) == 0;
 
         List<TemplateUrl> filtered = new ArrayList<>();

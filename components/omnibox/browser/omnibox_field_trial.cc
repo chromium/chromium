@@ -929,14 +929,6 @@ std::vector<std::pair<double, int>> GetPiecewiseMappingBreakPoints(
 
 // <- ML Relevance Scoring
 // ---------------------------------------------------------
-// Touch Down Trigger For Prefetch ->
-const base::FeatureParam<int>
-    kTouchDownTriggerForPrefetchMaxPrefetchesPerOmniboxSession(
-        &omnibox::kOmniboxTouchDownTriggerForPrefetch,
-        "max_prefetches_per_omnibox_session",
-        5);
-// <- Touch Down Trigger For Prefetch
-// ---------------------------------------------------------
 // Site Search Starter Pack ->
 const base::FeatureParam<std::string> kGeminiUrlOverride(
     &omnibox::kStarterPackExpansion,

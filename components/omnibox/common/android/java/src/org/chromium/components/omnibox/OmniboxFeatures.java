@@ -17,7 +17,6 @@ import org.chromium.build.annotations.Nullable;
 import org.chromium.components.cached_flags.BooleanCachedFeatureParam;
 import org.chromium.components.cached_flags.CachedFeatureParam;
 import org.chromium.components.cached_flags.CachedFlag;
-import org.chromium.components.cached_flags.IntCachedFeatureParam;
 
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
@@ -84,11 +83,6 @@ public class OmniboxFeatures {
     private static final List<CachedFeatureParam<?>> sCachedParams = new ArrayList<>();
     private static @Nullable Boolean sUrlBarAimNaturalTextImeForTesting;
 
-    public static final CachedFlag sTouchDownTriggerForPrefetch =
-            newFlag(
-                    OmniboxFeatureList.OMNIBOX_TOUCH_DOWN_TRIGGER_FOR_PREFETCH,
-                    FeatureState.ENABLED_IN_PROD);
-
     public static final CachedFlag sPrefetchSelectedSuggestionsOmtAndroid =
             newFlag(
                     OmniboxFeatureList.OMNIBOX_PREFETCH_SELECTED_SUGGESTIONS_OMT_ANDROID,
@@ -118,20 +112,11 @@ public class OmniboxFeatures {
                     OmniboxFeatureList.OMNIBOX_URL_BAR_AIM_NATURAL_TEXT_IME,
                     FeatureState.DISABLED_IN_PROD);
 
-    public static final CachedFlag sPlatformAgnosticXGeo =
-            newFlag(OmniboxFeatureList.PLATFORM_AGNOSTIC_X_GEO, FeatureState.ENABLED_IN_PROD);
-
-    public static final CachedFlag sInlineLocationSignaling =
-            newFlag(OmniboxFeatureList.INLINE_LOCATION_SIGNALING, FeatureState.ENABLED_IN_TEST);
-
     public static final CachedFlag sEarlyInflation =
             newFlag(OmniboxFeatureList.OMNIBOX_EARLY_INFLATION, FeatureState.ENABLED_IN_TEST);
 
     public static final CachedFlag sOmniboxAimImageDownscaling =
             newFlag(OmniboxFeatureList.OMNIBOX_AIM_IMAGE_DOWNSCALING, FeatureState.ENABLED_IN_PROD);
-
-    public static final CachedFlag sForceAndroidRealbox =
-            newFlag(OmniboxFeatureList.FORCE_ANDROID_REALBOX, FeatureState.DISABLED_IN_PROD);
 
     public static final CachedFlag sDebounceKeyboardVisibility =
             newFlag(
@@ -140,11 +125,6 @@ public class OmniboxFeatures {
 
     private static final BooleanCachedFeatureParam sDebounceKeyboardVisibilityInUrlBar =
             newBooleanParam(sDebounceKeyboardVisibility, "debounce_url_bar", false);
-    public static final CachedFlag sOmniboxSiteSearch =
-            newFlag(OmniboxFeatureList.OMNIBOX_SITE_SEARCH, FeatureState.ENABLED_IN_TEST);
-
-    public static final CachedFlag sStarterPackExpansion =
-            newFlag(OmniboxFeatureList.STARTER_PACK_EXPANSION, FeatureState.ENABLED_IN_PROD);
 
     /**
      * Opens AI Mode queries submitted from the Omnibox while on a web page in a new tab, instead of
@@ -155,9 +135,6 @@ public class OmniboxFeatures {
 
     public static final CachedFlag sOmniboxSuggestSecureUrls =
             newFlag(OmniboxFeatureList.OMNIBOX_SUGGEST_SECURE_URLS, FeatureState.ENABLED_IN_PROD);
-
-    private static final CachedFlag sOmniboxMultimodalInput =
-            newFlag(OmniboxFeatureList.OMNIBOX_MULTIMODAL_INPUT, FeatureState.ENABLED_IN_PROD);
 
     public static final CachedFlag sOmniboxFuseboxPopupVariations =
             newFlag(
@@ -173,19 +150,6 @@ public class OmniboxFeatures {
             newFlag(
                     OmniboxFeatureList.OMNIBOX_FUSEBOX_USER_ED_GUIDED_TOUR,
                     FeatureState.ENABLED_IN_TEST);
-
-    public static final BooleanCachedFeatureParam sRedirectComposeplateButton =
-            newBooleanParam(sOmniboxMultimodalInput, "redirect_composeplate_button", false);
-
-    /** A necessary but not sufficient condition to show the current tab button. */
-    public static final BooleanCachedFeatureParam sAllowCurrentTab =
-            newBooleanParam(sOmniboxMultimodalInput, "allow_current_tab", true);
-
-    /**
-     * Whether the bottom sheet popup should be shown for multimodal input.
-     */
-    private static final BooleanCachedFeatureParam sMultimodalShowBottomSheetPopup =
-            newBooleanParam(sOmniboxMultimodalInput, "show_bottom_sheet_popup", false);
 
     /**
      * Whether the bottom sheet popup should be shown for fusebox popup variations.
@@ -230,15 +194,6 @@ public class OmniboxFeatures {
             newBooleanParam(
                     sOmniboxFuseboxPopupVariations, "fusebox_popup_put_current_tab_first", false);
 
-    public static final BooleanCachedFeatureParam sUseAskHintForNtp =
-            newBooleanParam(sOmniboxMultimodalInput, "use_ask_hint_for_ntp", false);
-
-    public static final BooleanCachedFeatureParam sShowNtpPlusButton =
-            newBooleanParam(sOmniboxMultimodalInput, "show_ntp_plus_button", true);
-
-    public static final BooleanCachedFeatureParam sFocusFuseboxFromNtpPlusButton =
-            newBooleanParam(sOmniboxMultimodalInput, "focus_fusebox_from_ntp_plus_button", false);
-
     /**
      * Gates the AI Mode entrypoint for third party search engines. Even when enabled, the
      * entrypoint is additionally gated per search engine on whether that engine declares an {@code
@@ -246,9 +201,6 @@ public class OmniboxFeatures {
      */
     public static final CachedFlag sAim3pEntrypoint =
             newFlag(OmniboxFeatureList.AIM3P_ENTRYPOINT, FeatureState.ENABLED_IN_PROD);
-
-    public static final CachedFlag sResetSuggestionsScroll =
-            newFlag(OmniboxFeatureList.RESET_SUGGESTIONS_SCROLL, FeatureState.DISABLED_IN_PROD);
 
     /**
      * Starts the typed-text autocomplete request right after the next frame is drawn rather than
@@ -330,18 +282,6 @@ public class OmniboxFeatures {
                             OmniboxFeatureList.MOBILE_CONTEXTUAL_SUGGESTIONS,
                             /* defaultValue= */ false);
 
-    public static final IntCachedFeatureParam sTouchDownTriggerMaxPrefetchesPerSession =
-            newIntParam(
-                    sTouchDownTriggerForPrefetch,
-                    "max_prefetches_per_omnibox_session",
-                    DEFAULT_MAX_PREFETCHES_PER_OMNIBOX_SESSION);
-
-    // Omnibox Diagnostics
-    private static final CachedFlag sDiagnostics =
-            newFlag(OmniboxFeatureList.DIAGNOSTICS, FeatureState.DISABLED_IN_PROD);
-    public static final BooleanCachedFeatureParam sDiagInputConnection =
-            newBooleanParam(sDiagnostics, "omnibox_diag_input_connection", false);
-
     /**
      * Create an instance of a CachedFeatureFlag.
      *
@@ -382,27 +322,6 @@ public class OmniboxFeatures {
         return param;
     }
 
-    /**
-     * Create an instance of a IntCachedFeatureParam.
-     *
-     * <p>Newly created flag will be automatically added to list of persisted feature flags.
-     *
-     * @param flag the Feature flag the parameter is associated with
-     * @param variationName the name of the associated parameter
-     * @param defaultValue the default value to return if the feature state is unknown
-     */
-    private static IntCachedFeatureParam newIntParam(
-            CachedFlag flag, String variationName, int defaultValue) {
-        var param =
-                new IntCachedFeatureParam(
-                        OmniboxFeatureMap.getInstance(),
-                        flag.getFeatureName(),
-                        variationName,
-                        defaultValue);
-        sCachedParams.add(param);
-        return param;
-    }
-
     /** Retrieve list of CachedFlags that should be cached. */
     public static List<CachedFlag> getFlagsToCache() {
         return sCachedFlags;
@@ -418,7 +337,7 @@ public class OmniboxFeatures {
      * the corresponding page.
      */
     public static boolean isTouchDownTriggerForPrefetchEnabled() {
-        return sTouchDownTriggerForPrefetch.isEnabled();
+        return OmniboxFeaturesClass.OmniboxTouchDownTriggerForPrefetch.isEnabled();
     }
 
     /**
@@ -449,7 +368,7 @@ public class OmniboxFeatures {
     public static boolean isMobileContextualSuggestionsEnabled() {
         if (OmniboxCapabilities.isDesktopPlatform()
                 || !OmniboxCapabilities.isFuseboxSupportedDeviceType()
-                || !sOmniboxMultimodalInput.isEnabled()
+                || !OmniboxFeaturesClass.OmniboxMultimodalInput.isEnabled()
                 || !sMobileContextualSuggestions.isEnabled()) {
             return false;
         }
@@ -578,7 +497,8 @@ public class OmniboxFeatures {
      * omnibox session.
      */
     public static int getMaxPrefetchesPerOmniboxSession() {
-        return sTouchDownTriggerMaxPrefetchesPerSession.getValue();
+        return OmniboxFeaturesClass.TouchDownTriggerForPrefetchMaxPrefetchesPerOmniboxSession
+                .getValue();
     }
 
     /**
@@ -593,7 +513,7 @@ public class OmniboxFeatures {
 
     /** Modifies the output of {@link #shouldShowBottomSheetPopup()} for testing. */
     public static void setShowBottomSheetPopupForTesting(boolean value) {
-        sMultimodalShowBottomSheetPopup.setForTesting(value);
+        OmniboxFeaturesClass.MultimodalShowBottomSheetPopup.setValueForTesting(value);
         sFuseboxPopupShowBottomSheet.setForTesting(value);
     }
 
@@ -624,7 +544,7 @@ public class OmniboxFeatures {
         }
         return sOmniboxFuseboxPopupVariations.isEnabled()
                 ? sFuseboxPopupShowBottomSheet.getValue()
-                : sMultimodalShowBottomSheetPopup.getValue();
+                : OmniboxFeaturesClass.MultimodalShowBottomSheetPopup.getValue();
     }
 
     /** Returns whether the popup should use a horizontal carousel for attachments. */
@@ -666,6 +586,6 @@ public class OmniboxFeatures {
         if (!OmniboxCapabilities.isFuseboxSupportedDeviceType()) {
             return false;
         }
-        return sOmniboxMultimodalInput.isEnabled();
+        return OmniboxFeaturesClass.OmniboxMultimodalInput.isEnabled();
     }
 }

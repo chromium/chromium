@@ -91,7 +91,7 @@ import org.chromium.chrome.test.transit.page.WebPageStation;
 import org.chromium.chrome.test.transit.tabmodel.TabThumbnailsCapturedCarryOn;
 import org.chromium.chrome.test.util.ChromeRenderTestRule;
 import org.chromium.components.embedder_support.util.UrlConstants;
-import org.chromium.components.omnibox.OmniboxFeatures;
+import org.chromium.components.omnibox.OmniboxFeaturesClass;
 import org.chromium.components.tab_groups.TabGroupColorId;
 import org.chromium.components.tab_groups.TabGroupsFeatureMap;
 import org.chromium.mojo.system.Pair;
@@ -141,7 +141,7 @@ public class TabSwitcherLayoutPTTest {
     @Before
     public void setUp() throws ExecutionException {
         ComposeplateUtils.setIsEnabledForTesting(false);
-        OmniboxFeatures.sUseAskHintForNtp.setForTesting(false);
+        OmniboxFeaturesClass.UseAskHintForNtp.setValueForTesting(false);
         // After setUp, Chrome is launched and has one NTP.
         mStartPage = mCtaTestRule.startOnBlankPage();
 

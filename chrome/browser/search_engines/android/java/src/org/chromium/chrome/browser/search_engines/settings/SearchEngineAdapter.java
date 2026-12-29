@@ -41,7 +41,7 @@ import org.chromium.components.browser_ui.widget.containment.ContainerStyle;
 import org.chromium.components.browser_ui.widget.containment.ContainmentItemController;
 import org.chromium.components.browser_ui.widget.containment.ContainmentViewStyler;
 import org.chromium.components.favicon.LargeIconBridge;
-import org.chromium.components.omnibox.OmniboxFeatures;
+import org.chromium.components.omnibox.OmniboxFeaturesClass;
 import org.chromium.components.regional_capabilities.RegionalCapabilitiesService;
 import org.chromium.components.search_engines.ChoiceMadeLocation;
 import org.chromium.components.search_engines.PrepopulatedAndRecentlyVisitedTemplateURLs;
@@ -150,7 +150,7 @@ public class SearchEngineAdapter extends BaseAdapter
      * @param context The current context.
      * @param profile The Profile associated with these settings.
      * @param siteSearchClickHandler Used for "Manage search engines and site search". Only
-     *     avaliable when OmniboxFeatures.sOmniboxSiteSearch is enabled.
+     *     avaliable when OmniboxFeaturesClass.OmniboxSiteSearch is enabled.
      */
     public SearchEngineAdapter(
             Context context, Profile profile, @Nullable Runnable siteSearchClickHandler) {
@@ -164,7 +164,7 @@ public class SearchEngineAdapter extends BaseAdapter
         mFaviconSize =
                 mContext.getResources().getDimensionPixelSize(R.dimen.search_engine_favicon_size);
 
-        if (OmniboxFeatures.sOmniboxSiteSearch.isEnabled() && siteSearchClickHandler != null) {
+        if (OmniboxFeaturesClass.OmniboxSiteSearch.isEnabled() && siteSearchClickHandler != null) {
             this.mSiteSearchClickHandler = siteSearchClickHandler;
         } else {
             this.mSiteSearchClickHandler = NO_OP;
@@ -251,7 +251,7 @@ public class SearchEngineAdapter extends BaseAdapter
             // Recently visited search engines may be disabled as site search can set more advanced
             // settings.
             recentlyVisitedUrls =
-                    OmniboxFeatures.sOmniboxSiteSearch.isEnabled()
+                    OmniboxFeaturesClass.OmniboxSiteSearch.isEnabled()
                             ? Collections.emptyList()
                             : engines.getRecentlyVisitedUrls();
         } else {
@@ -378,7 +378,7 @@ public class SearchEngineAdapter extends BaseAdapter
         long displayTime = System.currentTimeMillis() - MAX_DISPLAY_TIME_SPAN_MS;
         Iterator<TemplateUrl> iterator = templateUrls.iterator();
         // Recently visited search engines is disabled as site search can set more advance settings.
-        boolean shouldShowRecentSearchEngines = !OmniboxFeatures.sOmniboxSiteSearch.isEnabled();
+        boolean shouldShowRecentSearchEngines = !OmniboxFeaturesClass.OmniboxSiteSearch.isEnabled();
         while (iterator.hasNext()) {
             TemplateUrl templateUrl = iterator.next();
             if (getSearchEngineSourceType(templateUrl, defaultSearchEngine)

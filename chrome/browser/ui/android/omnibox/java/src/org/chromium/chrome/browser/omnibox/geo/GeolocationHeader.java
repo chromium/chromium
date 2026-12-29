@@ -47,7 +47,7 @@ import org.chromium.components.content_settings.ContentSetting;
 import org.chromium.components.content_settings.ContentSettingsType;
 import org.chromium.components.embedder_support.util.UrlConstants;
 import org.chromium.components.embedder_support.util.UrlUtilities;
-import org.chromium.components.omnibox.OmniboxFeatures;
+import org.chromium.components.omnibox.OmniboxFeaturesClass;
 import org.chromium.components.permissions.PermissionsAndroidFeatureList;
 import org.chromium.components.permissions.PermissionsAndroidFeatureMap;
 import org.chromium.components.search_engines.TemplateUrlService;
@@ -229,7 +229,7 @@ public class GeolocationHeader {
     private static @HeaderState int geoHeaderStateForUrl(
             Profile profile, @Nullable TemplateUrlService service, @Nullable String url) {
         try (TraceEvent e = TraceEvent.scoped("GeolocationHeader.geoHeaderStateForUrl")) {
-            if (OmniboxFeatures.sPlatformAgnosticXGeo.isEnabled()) {
+            if (OmniboxFeaturesClass.PlatformAgnosticXGeo.isEnabled()) {
                 return HeaderState.HEADER_DISABLED;
             }
 

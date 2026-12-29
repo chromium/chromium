@@ -637,11 +637,6 @@ std::vector<std::pair<double, int>> GetPiecewiseMappingBreakPoints(
 
 // <- Actions In Suggest
 // ---------------------------------------------------------
-// Touch Down Trigger For Prefetch ->
-extern const base::FeatureParam<int>
-    kTouchDownTriggerForPrefetchMaxPrefetchesPerOmniboxSession;
-// <- Touch Down Trigger For Prefetch
-// ---------------------------------------------------------
 // Site Search Starter Pack ->
 // When non-empty, the value of this param overrides the `search_url` for the
 // @gemini scope. This happens when the URL gets served, it does not affect the
@@ -681,13 +676,6 @@ constexpr base::FeatureParam<size_t> kOmniboxNumSrpZpsRelatedSearches{
     &omnibox::kNumSrpZpsRelatedSearches, "omnibox_num_srp_zps_related_searches",
     15};
 // <- Power Tools
-// ---------------------------------------------------------
-// Diagnostics -->
-#if BUILDFLAG(IS_ANDROID)
-inline constexpr base::FeatureParam<bool> kAndroidDiagInputConnection{
-    &omnibox::kDiagnostics, "omnibox_diag_input_connection", false};
-#endif
-// <- Diagnostics
 // ---------------------------------------------------------
 // Mobile Parity update -->
 inline constexpr base::FeatureParam<bool> kMobileParityEnableFeedForGoogleOnly{

@@ -31,6 +31,7 @@ import org.chromium.components.omnibox.AutocompleteInput;
 import org.chromium.components.omnibox.AutocompleteInput.DisplayState;
 import org.chromium.components.omnibox.AutocompleteRequestType;
 import org.chromium.components.omnibox.OmniboxFeatures;
+import org.chromium.components.omnibox.OmniboxFeaturesClass;
 import org.chromium.components.omnibox.OmniboxUrlEmphasizer.UrlEmphasisSpan;
 import org.chromium.components.omnibox.TextSelection;
 import org.chromium.components.omnibox.ToolModeUtils;
@@ -259,7 +260,7 @@ class UrlBarMediator implements UrlBarTextContextMenuDelegate {
 
     private void onManageSearchEnginesClicked() {
         Class<? extends Fragment> fragment =
-                OmniboxFeatures.sOmniboxSiteSearch.isEnabled()
+                OmniboxFeaturesClass.OmniboxSiteSearch.isEnabled()
                         ? SiteSearchSettings.class
                         : SearchEngineSettings.class;
         SettingsNavigationFactory.createSettingsNavigation().startSettings(mContext, fragment);

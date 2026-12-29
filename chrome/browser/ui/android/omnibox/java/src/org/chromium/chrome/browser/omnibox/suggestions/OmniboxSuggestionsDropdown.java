@@ -35,7 +35,7 @@ import org.chromium.chrome.browser.omnibox.R;
 import org.chromium.chrome.browser.omnibox.styles.OmniboxResourceProvider;
 import org.chromium.chrome.browser.omnibox.suggestions.SelectionController.TraversalMode;
 import org.chromium.chrome.browser.omnibox.suggestions.omt_prefetch.SuggestionsOmtOverlayView;
-import org.chromium.components.omnibox.OmniboxFeatures;
+import org.chromium.components.omnibox.OmniboxFeaturesClass;
 import org.chromium.ui.base.KeyNavigationUtil;
 import org.chromium.ui.modelutil.MVCListAdapter.ModelList;
 import org.chromium.ui.util.MotionEventUtils;
@@ -146,7 +146,7 @@ public class OmniboxSuggestionsDropdown extends RecyclerView {
         @Override
         @VisibleForTesting
         public void onLayoutChildren(RecyclerView.Recycler recycler, RecyclerView.State state) {
-            if (OmniboxFeatures.sResetSuggestionsScroll.isEnabled()) {
+            if (OmniboxFeaturesClass.ResetSuggestionsScroll.isEnabled()) {
                 scrollToPositionWithOffset(0, 0);
             }
             super.onLayoutChildren(recycler, state);

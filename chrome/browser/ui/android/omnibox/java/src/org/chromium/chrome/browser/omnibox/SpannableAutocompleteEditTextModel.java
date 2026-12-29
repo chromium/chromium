@@ -15,7 +15,7 @@ import androidx.annotation.VisibleForTesting;
 import org.chromium.base.Log;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
-import org.chromium.components.omnibox.OmniboxFeatures;
+import org.chromium.components.omnibox.OmniboxFeaturesClass;
 import org.chromium.components.omnibox.OmniboxWordBoundary;
 import org.chromium.components.omnibox.TextSelection;
 import org.chromium.ui.accessibility.AccessibilityState;
@@ -33,7 +33,7 @@ import java.util.regex.Pattern;
 public class SpannableAutocompleteEditTextModel
         implements AutocompleteEditTextModelBase, AutocompleteInputConnection.InputDelegate {
     private static final String TAG = "SpanAutocomplete";
-    private static final boolean DEBUG = OmniboxFeatures.sDiagInputConnection.getValue();
+    private static final boolean DEBUG = OmniboxFeaturesClass.AndroidDiagInputConnection.getValue();
 
     // A pattern that matches strings consisting of English and European character sets, numbers,
     // punctuations, and a white space.

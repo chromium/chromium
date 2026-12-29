@@ -28,7 +28,7 @@ import org.chromium.components.browser_ui.settings.SettingsFragment;
 import org.chromium.components.browser_ui.settings.SettingsUtils;
 import org.chromium.components.browser_ui.settings.search.PreferenceParser;
 import org.chromium.components.browser_ui.settings.search.SettingsIndexData;
-import org.chromium.components.omnibox.OmniboxFeatures;
+import org.chromium.components.omnibox.OmniboxFeaturesClass;
 import org.chromium.components.search_engines.SearchEngineSettingsDataProvider;
 import org.chromium.ui.modaldialog.ModalDialogManager;
 import org.chromium.ui.modaldialog.ModalDialogManagerHolder;
@@ -67,7 +67,7 @@ public class SiteSearchSettings extends ChromeBaseSettingsFragment {
      *
      * <p>TODO(crbug.com/545131041): Record {@code maybeRecordSettingsPageLoadMetrics} for the
      * aggregated list of engines displayed across all sections of this page before {@code
-     * sOmniboxSiteSearch} launches.
+     * OmniboxSiteSearch} launches.
      */
     private @Nullable SearchEngineSettingsDataProvider mSettingsDataProvider;
 
@@ -184,7 +184,7 @@ public class SiteSearchSettings extends ChromeBaseSettingsFragment {
                 @Override
                 public void updateDynamicPreferences(
                         Context context, SettingsIndexData indexData, Profile profile) {
-                    if (OmniboxFeatures.sOmniboxSiteSearch.isEnabled()) {
+                    if (OmniboxFeaturesClass.OmniboxSiteSearch.isEnabled()) {
                         addNonSearchableIndex(
                                 context,
                                 indexData,

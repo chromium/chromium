@@ -68,6 +68,7 @@ import org.chromium.components.browser_ui.share.ShareHelper.ShareSourceAndroid;
 import org.chromium.components.browser_ui.util.FirstDrawDetector;
 import org.chromium.components.omnibox.OmniboxCapabilities;
 import org.chromium.components.omnibox.OmniboxFeatures;
+import org.chromium.components.omnibox.OmniboxFeaturesClass;
 import org.chromium.components.omnibox.TextSelection;
 import org.chromium.ui.KeyboardVisibilityDelegate;
 import org.chromium.ui.base.Clipboard;
@@ -1371,7 +1372,7 @@ public class UrlBar extends AutocompleteEditText {
         if (mManageSearchEnginesCallback != null
                 && menu.findItem(R.id.url_bar_manage_search_engines) == null) {
             int titleRes =
-                    OmniboxFeatures.sOmniboxSiteSearch.isEnabled()
+                    OmniboxFeaturesClass.OmniboxSiteSearch.isEnabled()
                             ? R.string.manage_search_engines_and_site_search
                             : R.string.manage_search_engines;
             menu.add(

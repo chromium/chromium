@@ -132,6 +132,7 @@ import org.chromium.components.omnibox.ModelConfigProto.ModelConfig;
 import org.chromium.components.omnibox.OmniboxCapabilities;
 import org.chromium.components.omnibox.OmniboxFeatureList;
 import org.chromium.components.omnibox.OmniboxFeatures;
+import org.chromium.components.omnibox.OmniboxFeaturesClass;
 import org.chromium.components.omnibox.OmniboxFocusReason;
 import org.chromium.components.omnibox.SectionConfigProto.SectionConfig;
 import org.chromium.components.omnibox.ToolConfigProto.ToolConfig;
@@ -1691,12 +1692,12 @@ public class FuseboxMediatorUnitTest {
         assertTrue(mModel.get(FuseboxProperties.POPUP_ATTACH_CURRENT_TAB_VISIBLE));
         assertNonNull(mModel.get(FuseboxProperties.POPUP_ATTACH_CURRENT_TAB_FAVICON));
 
-        OmniboxFeatures.sAllowCurrentTab.setForTesting(/* overrideValue= */ false);
+        OmniboxFeaturesClass.AllowCurrentTab.setValueForTesting(/* value= */ false);
         mModel.get(FuseboxProperties.PLUS_BUTTON_CLICKED).run();
         mModel.get(FuseboxProperties.PLUS_BUTTON_CLICKED).run();
         assertFalse(mModel.get(FuseboxProperties.POPUP_ATTACH_CURRENT_TAB_VISIBLE));
 
-        OmniboxFeatures.sAllowCurrentTab.setForTesting(/* overrideValue= */ true);
+        OmniboxFeaturesClass.AllowCurrentTab.setValueForTesting(/* value= */ true);
         doReturn(null).when(mTabFaviconFactory).apply(any());
         mModel.get(FuseboxProperties.PLUS_BUTTON_CLICKED).run();
         mModel.get(FuseboxProperties.PLUS_BUTTON_CLICKED).run();
@@ -3680,7 +3681,7 @@ public class FuseboxMediatorUnitTest {
 
     @Test
     public void testPopupItemSelected_currentTab_setsPopupItemSelected() {
-        OmniboxFeatures.sAllowCurrentTab.setForTesting(/* overrideValue= */ true);
+        OmniboxFeaturesClass.AllowCurrentTab.setValueForTesting(/* value= */ true);
         doReturn(mTab1).when(mTabModelSelector).getCurrentTab();
         doReturn("Title1").when(mTab1).getTitle();
         doReturn(new GURL("https://www.google.com")).when(mTab1).getUrl();

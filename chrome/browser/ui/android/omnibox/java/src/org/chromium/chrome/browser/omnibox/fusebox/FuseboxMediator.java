@@ -95,6 +95,7 @@ import org.chromium.components.omnibox.InputTypeProtoIntDef.InputType;
 import org.chromium.components.omnibox.ModelConfigProto.ModelConfig;
 import org.chromium.components.omnibox.OmniboxCapabilities;
 import org.chromium.components.omnibox.OmniboxFeatures;
+import org.chromium.components.omnibox.OmniboxFeaturesClass;
 import org.chromium.components.omnibox.OmniboxFocusReason;
 import org.chromium.components.omnibox.ToolConfigProto.ToolConfig;
 import org.chromium.components.omnibox.ToolModeProtoIntDef.ToolMode;
@@ -940,7 +941,7 @@ class FuseboxMediator implements BackPressHandler {
                                 .getAttachedTabIds()
                                 .contains(tabSelector.getCurrentTab().getId())
                         && !mIsDesktopPlatform
-                        && OmniboxFeatures.sAllowCurrentTab.getValue();
+                        && OmniboxFeaturesClass.AllowCurrentTab.getValue();
 
         mModel.set(FuseboxProperties.POPUP_ATTACH_CURRENT_TAB_VISIBLE, shouldShowCurrentTab);
         if (!shouldShowCurrentTab) return;

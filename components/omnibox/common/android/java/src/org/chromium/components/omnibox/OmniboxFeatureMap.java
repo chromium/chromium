@@ -11,6 +11,8 @@ import org.chromium.base.FeatureMap;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 
+import java.util.Map;
+
 /** Java accessor for state of Omnibox feature flags. */
 @JNINamespace("omnibox::android")
 @NullMarked
@@ -33,6 +35,16 @@ public class OmniboxFeatureMap extends FeatureMap {
     @Override
     protected long getNativeMap() {
         return OmniboxFeatureMapJni.get().getNativeMap();
+    }
+
+    @Override
+    public @Nullable Map<String, Boolean> getFlagsDefaultValuesInTests() {
+        return OmniboxFeaturesClass.FLAGS_DEFAULT_VALUES_IN_TESTS;
+    }
+
+    @Override
+    public @Nullable Map<String, Map<String, String>> getParamsDefaultValuesInTests() {
+        return OmniboxFeaturesClass.PARAMS_DEFAULT_VALUES_IN_TESTS;
     }
 
     @NativeMethods

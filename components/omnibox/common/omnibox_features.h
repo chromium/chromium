@@ -186,6 +186,12 @@ extern const base::FeatureParam<bool> kAimEligibilityUseComponentUpdater;
 BASE_DECLARE_FEATURE(kDynamicAimSubmit);
 extern const base::FeatureParam<bool> kShowRhsAimHint;
 BASE_DECLARE_FEATURE(kOmniboxMultimodalInput);
+BASE_DECLARE_FEATURE_PARAM(bool, kRedirectComposeplateButton);
+BASE_DECLARE_FEATURE_PARAM(bool, kAllowCurrentTab);
+BASE_DECLARE_FEATURE_PARAM(bool, kMultimodalShowBottomSheetPopup);
+BASE_DECLARE_FEATURE_PARAM(bool, kUseAskHintForNtp);
+BASE_DECLARE_FEATURE_PARAM(bool, kShowNtpPlusButton);
+BASE_DECLARE_FEATURE_PARAM(bool, kFocusFuseboxFromNtpPlusButton);
 BASE_DECLARE_FEATURE(kOmniboxDebounceKeyboardVisibility);
 BASE_DECLARE_FEATURE(kOmniboxUrlBarAimNaturalTextIme);
 BASE_DECLARE_FEATURE(kOmniboxSkipRedundantLocationBarUpdates);
@@ -223,6 +229,11 @@ BASE_DECLARE_FEATURE(kUrlScoringModel);
 // start prefetching the suggestion. The feature only applies to search
 // suggestions and only controls whether the signal is sent.
 BASE_DECLARE_FEATURE(kOmniboxTouchDownTriggerForPrefetch);
+// The maximum number of prefetches triggered by touch down events per omnibox
+// session.
+BASE_DECLARE_FEATURE_PARAM(
+    int,
+    kTouchDownTriggerForPrefetchMaxPrefetchesPerOmniboxSession);
 
 // Allows for off-main-thread (OMT) prefetch of search suggestions upon touch
 // down on Android.
@@ -360,6 +371,8 @@ BASE_DECLARE_FEATURE_PARAM(SuggestRequestPriority,
 
 #if BUILDFLAG(IS_ANDROID)
 BASE_DECLARE_FEATURE(kDiagnostics);
+// Whether to log the calls to the input connection of the omnibox.
+BASE_DECLARE_FEATURE_PARAM(bool, kAndroidDiagInputConnection);
 BASE_DECLARE_FEATURE(kForceAndroidRealbox);
 BASE_DECLARE_FEATURE(kSuppressIntermediateACUpdatesOnLowEndDevices);
 BASE_DECLARE_FEATURE(kResetSuggestionsScroll);

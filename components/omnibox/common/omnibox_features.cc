@@ -208,6 +208,42 @@ const base::FeatureParam<bool> kShowRhsAimHint{&kDynamicAimSubmit,
 
 // When enabled, the multimodal input button is shown in the Omnibox.
 BASE_FEATURE(kOmniboxMultimodalInput, base::FEATURE_ENABLED_BY_DEFAULT);
+// Whether the composeplate button on the NTP focuses the omnibox in AI Mode.
+BASE_FEATURE_PARAM(bool,
+                   kRedirectComposeplateButton,
+                   &kOmniboxMultimodalInput,
+                   "redirect_composeplate_button",
+                   false);
+// A necessary but not sufficient condition to show the current tab button.
+BASE_FEATURE_PARAM(bool,
+                   kAllowCurrentTab,
+                   &kOmniboxMultimodalInput,
+                   "allow_current_tab",
+                   true);
+// Whether the bottom sheet popup should be shown for multimodal input.
+BASE_FEATURE_PARAM(bool,
+                   kMultimodalShowBottomSheetPopup,
+                   &kOmniboxMultimodalInput,
+                   "show_bottom_sheet_popup",
+                   false);
+// Whether to use the "Ask" hint text in the omnibox on mobile.
+BASE_FEATURE_PARAM(bool,
+                   kUseAskHintForNtp,
+                   &kOmniboxMultimodalInput,
+                   "use_ask_hint_for_ntp",
+                   false);
+// Whether to show the plus button in the search box of the NTP.
+BASE_FEATURE_PARAM(bool,
+                   kShowNtpPlusButton,
+                   &kOmniboxMultimodalInput,
+                   "show_ntp_plus_button",
+                   true);
+// Whether the plus button in the search box of the NTP focuses the omnibox.
+BASE_FEATURE_PARAM(bool,
+                   kFocusFuseboxFromNtpPlusButton,
+                   &kOmniboxMultimodalInput,
+                   "focus_fusebox_from_ntp_plus_button",
+                   false);
 
 // Enables popup variations (e.g. accordion menu) for mobile Fusebox.
 BASE_FEATURE(kOmniboxFuseboxPopupVariations, base::FEATURE_DISABLED_BY_DEFAULT);
@@ -474,6 +510,11 @@ BASE_FEATURE(kUrlScoringModel,
 BASE_FEATURE(kOmniboxTouchDownTriggerForPrefetch,
              BUILDFLAG(IS_ANDROID) ? base::FEATURE_ENABLED_BY_DEFAULT
                                    : base::FEATURE_DISABLED_BY_DEFAULT);
+BASE_FEATURE_PARAM(int,
+                   kTouchDownTriggerForPrefetchMaxPrefetchesPerOmniboxSession,
+                   &kOmniboxTouchDownTriggerForPrefetch,
+                   "max_prefetches_per_omnibox_session",
+                   5);
 
 // If enabled, sets up an off-main-thread (OMT) input receiver on Android to
 // trigger prefetch requests immediately on touch down.
@@ -756,6 +797,11 @@ BASE_FEATURE(kSuppressIntermediateACUpdatesOnLowEndDevices,
 BASE_FEATURE(kDiagnostics,
              "OmniboxDiagnostics",
              base::FEATURE_DISABLED_BY_DEFAULT);
+BASE_FEATURE_PARAM(bool,
+                   kAndroidDiagInputConnection,
+                   &kDiagnostics,
+                   "omnibox_diag_input_connection",
+                   false);
 
 // Force the realbox on Android regardless of platform/configuration checks.
 BASE_FEATURE(kForceAndroidRealbox, base::FEATURE_DISABLED_BY_DEFAULT);
@@ -850,8 +896,19 @@ static int64_t JNI_OmniboxFeatureMap_GetNativeMap() {
       &kOmniboxStatefulAiModeButton,
       &kDynamicAimFulfillment,
       &kDynamicAimFulfillmentAndroidOmnibox};
+  static const base::FeatureParam<bool>* const kBooleanParamsExposedToJava[] = {
+      &kAllowCurrentTab,
+      &kAndroidDiagInputConnection,
+      &kFocusFuseboxFromNtpPlusButton,
+      &kMultimodalShowBottomSheetPopup,
+      &kRedirectComposeplateButton,
+      &kShowNtpPlusButton,
+      &kUseAskHintForNtp};
+  static const base::FeatureParam<int>* const kIntParamsExposedToJava[] = {
+      &kTouchDownTriggerForPrefetchMaxPrefetchesPerOmniboxSession};
   static base::NoDestructor<base::android::FeatureMap> kFeatureMap(
-      kFeaturesExposedToJava);
+      kFeaturesExposedToJava, kBooleanParamsExposedToJava,
+      kIntParamsExposedToJava);
   return reinterpret_cast<int64_t>(kFeatureMap.get());
 }
 }  // namespace android

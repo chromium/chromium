@@ -1988,7 +1988,7 @@ constexpr FeatureEntry::FeatureVariation
 #if BUILDFLAG(IS_ANDROID)
 
 constexpr FeatureEntry::FeatureParam kOmniboxDiagInputConnection[]{
-    {OmniboxFieldTrial::kAndroidDiagInputConnection.name, "true"}};
+    {"omnibox_diag_input_connection", "true"}};
 
 constexpr FeatureEntry::FeatureVariation kOmniboxDiagnosticsAndroidVaiants[] = {
     {"- InputConnection", kOmniboxDiagInputConnection, nullptr}};
