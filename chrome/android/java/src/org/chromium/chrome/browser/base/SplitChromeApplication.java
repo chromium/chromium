@@ -33,6 +33,7 @@ import org.chromium.build.BuildConfig;
 import org.chromium.build.annotations.IdentifierNameString;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
+import org.chromium.chrome.browser.flags.ChromeSwitches;
 import org.chromium.chrome.browser.init.InitializeFeatureList;
 import org.chromium.chrome.modules.on_demand.OnDemandModule;
 import org.chromium.components.variations.VariationsSwitches;
@@ -219,24 +220,39 @@ public class SplitChromeApplication extends SplitCompatApplication {
                             InitializeFeatureList.initializeFeatureList();
                         }
                     };
-        } else if ((BuildConfig.IS_CHROME_BRANDED
-                        || CommandLine.getInstance()
-                                .hasSwitch(VariationsSwitches.VARIATIONS_SERVER_URL))
-                && VariationsSeedFetcher.shouldFetchSeed()) {
+        } else if (shouldWaitForFirstRunSeed()) {
             // The FeatureList must wait for the first run variations seed, but Local State does
             // not depend on it.
             InitializeFeatureList.initializeLocalState();
         } else {
             // For non-Chrome branded builds, we should initialize the feature list early to
             // apply the fieldtrial_testing_config.json, unless --variations-server-url is set.
-            // Otherwise, we should initialize the feature list early in non-first run when we are
-            // not fetching the first run variations seed.
+            // Otherwise, we should initialize the feature list early when we are not fetching the
+            // first run variations seed, e.g. in non-first run or with --disable-fre.
             long startTimeMs = SystemClock.uptimeMillis();
             InitializeFeatureList.initializeFeatureList();
             long endTimeMs = SystemClock.uptimeMillis();
             RecordHistogram.recordTimesHistogram(
                     "Startup.Android.InitializeFeatureListTime", endTimeMs - startTimeMs);
         }
+    }
+
+    /**
+     * Returns whether the Feature List must wait for the first run variations seed. If so, only
+     * Local State is initialized early, and the FeatureList is initialized later in content main.
+     */
+    static boolean shouldWaitForFirstRunSeed() {
+        CommandLine commandLine = CommandLine.getInstance();
+        if (!BuildConfig.IS_CHROME_BRANDED
+                && !commandLine.hasSwitch(VariationsSwitches.VARIATIONS_SERVER_URL)) {
+            return false;
+        }
+        // With --disable-fre, the first run variations seed is never fetched, so there is nothing
+        // to wait for.
+        if (commandLine.hasSwitch(ChromeSwitches.DISABLE_FIRST_RUN_EXPERIENCE)) {
+            return false;
+        }
+        return VariationsSeedFetcher.shouldFetchSeed();
     }
 
     private void warmUpClassLoader(Context chromeContext) {
