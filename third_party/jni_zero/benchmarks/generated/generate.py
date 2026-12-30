@@ -41,7 +41,7 @@ def GenerateBuildFile(buildfile_path):
 import("//build/config/android/rules.gni")
 import("//third_party/jni_zero/jni_zero.gni")
 
-generate_jni("generated_header") {
+generate_jni("generated_jni") {
   sources = [
 """)
   for i in range(NUM_CLASSES):
@@ -61,7 +61,7 @@ android_library("generated_java") {
   ]
 
   deps = [
-    ":generated_header_java",
+    ":generated_jni_java",
     "//third_party/jni_zero:jni_zero_java",
   ]
 }

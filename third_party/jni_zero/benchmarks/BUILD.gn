@@ -30,24 +30,19 @@ android_library("benchmark_java") {
   }
 }
 
-generate_jar_jni("system_jni") {
-  classes = [ "java/lang/Integer.class" ]
-  visibility = [ ":*" ]
-}
-
 source_set("benchmark_native_side") {
   deps = [
     ":benchmark_jni",
-    ":system_jni",
     "//base",
     "//third_party/google_benchmark",
+    "//third_party/jni_zero",
   ]
   sources = [
     "benchmark.cc",
     "benchmark.h",
   ]
   if (_enable_generated_benchmark) {
-    deps += [ "//third_party/jni_zero/benchmarks/generated:generated_header" ]
+    deps += [ "//third_party/jni_zero/benchmarks/generated:generated_jni" ]
   }
 }
 
