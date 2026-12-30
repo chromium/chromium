@@ -15,11 +15,13 @@
 #import "ios/chrome/browser/bubble/ui_bundled/bubble_presenter_delegate.h"
 #import "ios/chrome/browser/bubble/ui_bundled/bubble_view_controller_presenter.h"
 #import "ios/chrome/browser/feature_engagement/model/tracker_factory.h"
+#import "ios/chrome/browser/fullscreen/public/fullscreen_metrics.h"
 #import "ios/chrome/browser/shared/model/application_context/application_context.h"
 #import "ios/chrome/browser/shared/model/browser/test/test_browser.h"
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_ios.h"
 #import "ios/chrome/browser/shared/model/url/chrome_url_constants.h"
 #import "ios/chrome/browser/shared/model/web_state_list/web_state_list.h"
+#import "ios/chrome/browser/shared/public/commands/fullscreen_commands.h"
 #import "ios/chrome/browser/shared/ui/util/layout_guide_names.h"
 #import "ios/chrome/browser/shared/ui/util/uikit_ui_util.h"
 #import "ios/chrome/browser/shared/ui/util/util_swift.h"
@@ -30,6 +32,7 @@
 #import "testing/gtest/include/gtest/gtest.h"
 #import "testing/platform_test.h"
 #import "third_party/ocmock/OCMock/OCMock.h"
+#import "third_party/ocmock/gtest_support.h"
 
 @interface FakeBubblePresenterDelegate : NSObject <BubblePresenterDelegate>
 @property(nonatomic, assign) BOOL rootViewVisible;
@@ -66,6 +69,8 @@
 - (BubbleAlignment)toolsMenuAlignment;
 - (BubbleArrowDirection)sidebarAssistantButtonArrowDirection;
 - (BubbleAlignment)sidebarAssistantButtonAlignment;
+- (void)startAnimatedFullscreenDisabler;
+- (void)stopAnimatedFullscreenDisabler;
 @end
 
 namespace {
@@ -327,6 +332,26 @@ TEST_F(BubblePresenterTest, AssistantBubbleFollowsVerticalSidebar) {
       [mock stopMocking];
     }
   }
+}
+
+// Tests that `startAnimatedFullscreenDisabler` disables fullscreen with
+// `kDisabledByBubble` and `stopAnimatedFullscreenDisabler` reenables it.
+TEST_F(BubblePresenterTest,
+       StartAnimatedFullscreenDisablerRecordsBubbleTrigger) {
+  id mock_fullscreen_handler =
+      OCMStrictProtocolMock(@protocol(FullscreenCommands));
+  bubble_presenter_.fullscreenHandler = mock_fullscreen_handler;
+
+  OCMExpect([mock_fullscreen_handler
+      disableFullscreenWithTrigger:FullscreenModeTransitionTrigger::
+                                       kDisabledByBubble
+                          animated:YES]);
+  [bubble_presenter_ startAnimatedFullscreenDisabler];
+  EXPECT_OCMOCK_VERIFY(mock_fullscreen_handler);
+
+  OCMExpect([mock_fullscreen_handler reenableFullscreen]);
+  [bubble_presenter_ stopAnimatedFullscreenDisabler];
+  EXPECT_OCMOCK_VERIFY(mock_fullscreen_handler);
 }
 
 }  // namespace

@@ -29,6 +29,7 @@
 #import "ios/chrome/browser/bubble/ui_bundled/gesture_iph/gesture_in_product_help_view_delegate.h"
 #import "ios/chrome/browser/bubble/ui_bundled/gesture_iph/toolbar_swipe_gesture_in_product_help_view.h"
 #import "ios/chrome/browser/feature_engagement/model/tracker_factory.h"
+#import "ios/chrome/browser/fullscreen/public/fullscreen_metrics.h"
 #import "ios/chrome/browser/fullscreen/ui_bundled/scoped_fullscreen_disabler.h"
 #import "ios/chrome/browser/intelligence/bwg/utils/gemini_constants.h"
 #import "ios/chrome/browser/intelligence/features/features.h"
@@ -1626,8 +1627,9 @@ constexpr CGFloat kAdditionalBorderMargin = 4;
 
 // Creates and starts the animated fullscreen disabler.
 - (void)startAnimatedFullscreenDisabler {
-  _fullscreenDisabler =
-      std::make_unique<ScopedFullscreenDisabler>(self.fullscreenHandler);
+  _fullscreenDisabler = std::make_unique<ScopedFullscreenDisabler>(
+      self.fullscreenHandler,
+      FullscreenModeTransitionTrigger::kDisabledByBubble);
 }
 
 - (void)featureDismissed:(const base::Feature&)feature {
