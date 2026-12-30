@@ -2606,19 +2606,24 @@ bool MenuController::OnKeyPressed(const ui::KeyEvent& event) {
   bool handled_key_code = false;
 
   const ui::KeyboardCode key_code = event.key_code();
+  if (IsEditableCombobox()) {
+    // Let the textfield handle cursor-navigation and space keys.
+    static constexpr auto kTextfieldKeys =
+        base::MakeFixedFlatSet<ui::KeyboardCode>({ui::VKEY_HOME, ui::VKEY_END,
+                                                  ui::VKEY_LEFT, ui::VKEY_RIGHT,
+                                                  ui::VKEY_SPACE});
+    if (kTextfieldKeys.contains(key_code)) {
+      return false;
+    }
+  }
+
   switch (key_code) {
     case ui::VKEY_HOME:
-      if (IsEditableCombobox()) {
-        break;
-      }
       MoveSelectionToFirstOrLastItem(INCREMENT_SELECTION_DOWN);
       handled_key_code = HasFocusedTextfield();
       break;
 
     case ui::VKEY_END:
-      if (IsEditableCombobox()) {
-        break;
-      }
       MoveSelectionToFirstOrLastItem(INCREMENT_SELECTION_UP);
       handled_key_code = HasFocusedTextfield();
       break;
@@ -2640,9 +2645,6 @@ bool MenuController::OnKeyPressed(const ui::KeyEvent& event) {
     // Handling of VK_RIGHT and VK_LEFT is different depending on the UI
     // layout.
     case ui::VKEY_RIGHT:
-      if (IsEditableCombobox()) {
-        break;
-      }
       if (base::i18n::IsRTL()) {
         CloseSubmenu();
       } else {
@@ -2651,9 +2653,6 @@ bool MenuController::OnKeyPressed(const ui::KeyEvent& event) {
       break;
 
     case ui::VKEY_LEFT:
-      if (IsEditableCombobox()) {
-        break;
-      }
       if (base::i18n::IsRTL()) {
         OpenSubmenuChangeSelectionIfCan();
       } else {
@@ -2689,8 +2688,7 @@ bool MenuController::OnKeyPressed(const ui::KeyEvent& event) {
       }
       if (pending_state_.item) {
         if (pending_state_.item->HasSubmenu()) {
-          if ((key_code == ui::VKEY_F4 ||
-               (key_code == ui::VKEY_RETURN && IsEditableCombobox())) &&
+          if ((key_code == ui::VKEY_F4 || IsEditableCombobox()) &&
               pending_state_.item->GetSubmenu()->IsShowing()) {
             Cancel(ExitType::kAll);
           } else {

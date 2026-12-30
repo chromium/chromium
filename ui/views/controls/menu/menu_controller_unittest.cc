@@ -1759,6 +1759,23 @@ TEST_F(MenuControllerTest, SelectByChar) {
   EXPECT_EQ(4, pending_state_item()->GetCommand());
 }
 
+// Tests that Space doesn't activate the highlighted item of an editable
+// combobox menu, so that it can be typed into the combobox's textfield. On Mac,
+// Space activates the highlighted item in other menus.
+TEST_F(MenuControllerTest, SpaceDoesntActivateItemInEditableCombobox) {
+  CreateMenu();
+  SetComboboxType(MenuController::ComboboxType::kEditable);
+  ShowSubmenu();
+  DispatchKey(ui::VKEY_DOWN);
+  ASSERT_EQ(1, pending_state_item()->GetCommand());
+
+  DispatchKey(ui::VKEY_SPACE);
+  EXPECT_EQ(MenuController::ExitType::kNone, menu_exit_type());
+  EXPECT_EQ(test::TestMenuDelegate::kInvalidExecuteCommandId,
+            menu_delegate()->execute_command_id());
+  EXPECT_EQ(1, pending_state_item()->GetCommand());
+}
+
 // Tests that a unique match on the first character of the title only selects
 // an item that can't be activated by a character, while other items are still
 // activated by a unique match.
