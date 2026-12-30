@@ -27,7 +27,6 @@
 #include "base/memory/scoped_refptr.h"
 #include "base/nix/xdg_util.h"
 #include "base/process/process_iterator.h"
-#include "base/sequence_checker.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/string_split.h"
 #include "base/strings/string_util.h"
@@ -655,11 +654,6 @@ DedicatedSystemdUnitType GetDedicatedSystemdUnitType(
 void SetSystemdScopeUnitNameForXdgPortal(dbus::Bus* bus,
                                          const base::FilePath& proc_dir,
                                          SystemdUnitCallback callback) {
-#if DCHECK_IS_ON()
-  static base::SequenceChecker sequence_checker;
-  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker);
-#endif
-
   if (base::nix::GetAppSandbox() != base::nix::AppSandbox::kNone) {
     // xdg-desktop-portal has a separate reliable way of detecting the
     // application name for Flatpak and Snap environments, so the systemd unit
