@@ -21,7 +21,6 @@ import org.chromium.base.test.util.Feature;
 import org.chromium.base.test.util.HistogramWatcher;
 import org.chromium.chrome.R;
 import org.chromium.chrome.browser.autofill.AutofillTestHelper;
-import org.chromium.chrome.browser.autofill.PersonalDataManager.CreditCard;
 import org.chromium.chrome.browser.payments.PaymentRequestTestRule.AppPresence;
 import org.chromium.chrome.browser.payments.PaymentRequestTestRule.FactorySpeed;
 import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
@@ -56,34 +55,19 @@ public class PaymentRequestMetricsTest {
     public void setUp() throws TimeoutException, InterruptedException {
         mPage = mPaymentRequestTestRule.startOnTestPage();
         AutofillTestHelper helper = new AutofillTestHelper();
-        // The user has a shipping address and a credit card associated with that address on disk.
-        String billingAddressId =
-                helper.setProfile(
-                        AutofillProfile.builder()
-                                .setFullName("Jon Doe")
-                                .setCompanyName("Google")
-                                .setStreetAddress("340 Main St")
-                                .setRegion("CA")
-                                .setLocality("Los Angeles")
-                                .setPostalCode("90291")
-                                .setCountryCode("US")
-                                .setPhoneNumber("650-253-0000")
-                                .setLanguageCode("en-US")
-                                .build());
-        helper.setCreditCard(
-                new CreditCard(
-                        "",
-                        /* isUserConfirmed= */ true,
-                        true,
-                        "Jon Doe",
-                        "4111111111111111",
-                        "1111",
-                        "12",
-                        "2050",
-                        "visa",
-                        R.drawable.visa_card,
-                        billingAddressId,
-                        /* serverId= */ ""));
+        // The user has a shipping address on disk.
+        helper.setProfile(
+                AutofillProfile.builder()
+                        .setFullName("Jon Doe")
+                        .setCompanyName("Google")
+                        .setStreetAddress("340 Main St")
+                        .setRegion("CA")
+                        .setLocality("Los Angeles")
+                        .setPostalCode("90291")
+                        .setCountryCode("US")
+                        .setPhoneNumber("650-253-0000")
+                        .setLanguageCode("en-US")
+                        .build());
     }
 
     /**
@@ -435,32 +419,33 @@ public class PaymentRequestMetricsTest {
     }
 
     /**
-     * Expect that the "Shown" event is recorded only once.
-     *
-     * <p>TODO(crbug.com/40182225): Will need ported away from basic-card before being enabled
-     * again.
+     * Expect that the right Events2 sample is recorded when the user adds a shipping address and
+     * then closes the Payment Request.
      */
     @Test
     @MediumTest
     @Feature({"Payments"})
-    @DisabledTest(
-            message =
-                    "crbug.com/40798033 - The test deterministically fails in local run. "
-                            + "Efforts are needed to fix the test or the implementation code.")
     public void testShownLoggedOnlyOnce() throws TimeoutException {
         int expectedSample =
                 Event2.SHOWN
                         | Event2.USER_ABORTED
                         | Event2.HAD_INITIAL_FORM_OF_PAYMENT
-                        | Event2.REQUEST_METHOD_BASIC_CARD
-                        | Event2.SELECTED_CREDIT_CARD;
+                        | Event2.REQUEST_SHIPPING
+                        | Event2.REQUEST_METHOD_OTHER;
         HistogramWatcher watcher =
                 HistogramWatcher.newSingleRecordWatcher("PaymentRequest.Events2", expectedSample);
 
-        // Initiate a payment request.
-        mPaymentRequestTestRule.triggerUiAndWait("ccBuy", mPaymentRequestTestRule.getReadyToPay());
+        // Install the apps so the user can complete the Payment Request.
+        mPaymentRequestTestRule.addPaymentAppFactory(
+                "https://bobpay.test", AppPresence.HAVE_APPS, FactorySpeed.FAST_FACTORY);
+        mPaymentRequestTestRule.addPaymentAppFactory(
+                "https://kylepay.test/webpay", AppPresence.HAVE_APPS, FactorySpeed.FAST_FACTORY);
 
-        // Add a shipping address, which triggers a second "Show".
+        // Initiate a payment request.
+        mPaymentRequestTestRule.triggerUiAndWait(
+                "buyWithUrlMethods", mPaymentRequestTestRule.getReadyToPay());
+
+        // Add a shipping address.
         mPaymentRequestTestRule.clickInShippingAddressAndWait(
                 R.id.payments_section, mPaymentRequestTestRule.getReadyForInput());
         mPaymentRequestTestRule.clickInShippingAddressAndWait(

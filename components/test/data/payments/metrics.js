@@ -22,16 +22,6 @@ function buyWithUrlMethods() {
 }
 
 /**
- * Launches the PaymentRequest UI that accepts credit cards.
- */
-function ccBuy() {
-  buyWithMethods([{
-    supportedMethods: 'basic-card',
-    data: {supportedNetworks: ['visa']},
-  }]);
-}
-
-/**
  * Launches the PaymentRequest UI that accepts the given methods.
  * @param {Array<Object>} methods An array of payment method objects.
  */
@@ -214,98 +204,6 @@ async function noSupportedPromise() {
     return JSON.stringify(response);
   } catch (error) {
     return error.toString();
-  }
-}
-
-/**
- * Launches the PaymentRequest UI which accepts credit cards and Bob Pay.
- */
-function cardsAndBobPayBuy() {
-  try {
-    request = new PaymentRequest(
-        [
-          {supportedMethods: 'basic-card', data: {supportedNetworks: ['visa']}},
-          {
-            supportedMethods: 'https://bobpay.test',
-          },
-        ],
-        {
-          total: {
-            label: 'Total',
-            amount: {
-              currency: 'USD',
-              value: '5.00',
-            },
-          },
-          shippingOptions: [{
-            id: 'freeShippingOption',
-            label: 'Free global shipping',
-            amount: {
-              currency: 'USD',
-              value: '0',
-            },
-            selected: true,
-          }],
-        },
-        {
-          requestShipping: true,
-        });
-    request.show()
-        .then(function(resp) {
-          resp.complete('success')
-              .then(function() {
-                print(
-                    resp.methodName + '<br>' +
-                    JSON.stringify(resp.details, undefined, 2));
-              })
-              .catch(function(error) {
-                print(error.message);
-              });
-        })
-        .catch(function(error) {
-          print(error.message);
-        });
-  } catch (error) {
-    print(error.message);
-  }
-}
-
-/**
- * Launches the PaymentRequest UI that requests contact information.
- */
-function contactInfoBuy() {
-  try {
-    new PaymentRequest(
-        [
-          {supportedMethods: 'https://bobpay.test'},
-          {
-            supportedMethods: 'basic-card',
-            data: {supportedNetworks: ['amex', 'visa']},
-          },
-        ],
-        {total: {label: 'Total', amount: {currency: 'USD', value: '5.00'}}}, {
-          requestPayerName: true,
-          requestPayerEmail: true,
-          requestPayerPhone: true,
-        })
-        .show()
-        .then(function(resp) {
-          resp.complete('success')
-              .then(function() {
-                print(
-                    resp.payerName + '<br>' + resp.payerEmail + '<br>' +
-                    resp.payerPhone + '<br>' + resp.methodName + '<br>' +
-                    JSON.stringify(resp.details, undefined, 2));
-              })
-              .catch(function(error) {
-                print(error);
-              });
-        })
-        .catch(function(error) {
-          print(error);
-        });
-  } catch (error) {
-    print(error.message);
   }
 }
 
