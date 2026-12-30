@@ -67,17 +67,20 @@ class DownloadTrayMediator implements DownloadStateModel.Observer {
          * Shows {@code rows} in a popup anchored to {@code anchor}, replacing any shown popup. The
          * list is live: rows changed or removed while the popup shows are reflected in it.
          *
+         * @param isIncognito Whether the window is showing incognito tabs.
          * @return Whether the popup is showing, e.g. false if there is no room for it.
          */
-        boolean showCompletions(View anchor, ModelList rows);
+        boolean showCompletions(View anchor, ModelList rows, boolean isIncognito);
 
         /**
          * As {@link #showCompletions}, but shows {@code rows} as the full tray.
          *
          * @param openedByTouch Whether the tray was opened via touchscreen, so row action buttons
          *     start visible even when a precision pointer is attached.
+         * @param isIncognito Whether the window is showing incognito tabs.
          */
-        boolean showFullTray(View anchor, ModelList rows, boolean openedByTouch);
+        boolean showFullTray(
+                View anchor, ModelList rows, boolean openedByTouch, boolean isIncognito);
 
         /** Dismisses the popup, if showing. */
         void dismiss();
@@ -221,7 +224,7 @@ class DownloadTrayMediator implements DownloadStateModel.Observer {
         // Showing first dismisses any completion popup, which clears the shown rows, so record the
         // new ones only once the tray is showing.
         recordCompletionPopupClosed(CompletionPopupCloseReason.REPLACED_BY_FULL_TRAY);
-        if (!mPopupController.showFullTray(anchor, rows, openedByTouch)) {
+        if (!mPopupController.showFullTray(anchor, rows, openedByTouch, isIncognitoSelected)) {
             return;
         }
         mShownList = rows;
@@ -355,7 +358,9 @@ class DownloadTrayMediator implements DownloadStateModel.Observer {
 
         // Check before the anchor so NOTHING_NEW wins over ANCHOR_HIDDEN regardless of whether
         // the button hides first, while deferring row creation until the anchor is visible.
-        List<OfflineItem> recent = getRecentEndedItems();
+        // Re-checked as the window may have switched between regular and incognito since.
+        boolean isIncognitoSelected = mIsIncognitoSelected.getAsBoolean();
+        List<OfflineItem> recent = mModel.getRecentEndedItems(isIncognitoSelected);
         if (!hasCompletionPopupItem(recent)) {
             DownloadTrayMetrics.recordCompletionPopupNotShownReason(
                     CompletionPopupNotShownReason.NOTHING_NEW);
@@ -381,7 +386,7 @@ class DownloadTrayMediator implements DownloadStateModel.Observer {
 
         // Showing replaces any previous popup, whose dismissal clears the shown rows, so set them
         // after.
-        if (!mPopupController.showCompletions(anchor, rows)) {
+        if (!mPopupController.showCompletions(anchor, rows, isIncognitoSelected)) {
             DownloadTrayMetrics.recordCompletionPopupNotShownReason(
                     CompletionPopupNotShownReason.SHOW_FAILED);
             return;
@@ -460,12 +465,6 @@ class DownloadTrayMediator implements DownloadStateModel.Observer {
             return isAPaused ? 1 : -1;
         }
         return Long.compare(b.creationTimeMs, a.creationTimeMs);
-    }
-
-    /** Returns this window's recent ended downloads, most recently started first. */
-    private List<OfflineItem> getRecentEndedItems() {
-        // Re-checked as the window may have switched between regular and incognito since.
-        return mModel.getRecentEndedItems(mIsIncognitoSelected.getAsBoolean());
     }
 
     /**

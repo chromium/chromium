@@ -10,6 +10,7 @@ import android.annotation.SuppressLint;
 import android.content.Context;
 import android.os.Handler;
 import android.os.Looper;
+import android.view.ContextThemeWrapper;
 import android.view.InputDevice;
 import android.view.LayoutInflater;
 import android.view.MotionEvent;
@@ -121,12 +122,13 @@ public class DownloadTrayCoordinator implements DownloadTrayMediator.PopupContro
     // DownloadTrayMediator.PopupController implementation:
 
     @Override
-    public boolean showCompletions(View anchor, ModelList rows) {
+    public boolean showCompletions(View anchor, ModelList rows, boolean isIncognito) {
         if (!showPopup(
                 anchor,
                 themedContext -> buildList(themedContext, R.layout.download_tray_popup, rows),
                 /* focusable= */ false,
-                /* openedByTouch= */ false)) {
+                /* openedByTouch= */ false,
+                isIncognito)) {
             return false;
         }
         // Leave the popup up for screen reader users, who need time to find it, as desktop does.
@@ -156,12 +158,14 @@ public class DownloadTrayCoordinator implements DownloadTrayMediator.PopupContro
     }
 
     @Override
-    public boolean showFullTray(View anchor, ModelList rows, boolean openedByTouch) {
+    public boolean showFullTray(
+            View anchor, ModelList rows, boolean openedByTouch, boolean isIncognito) {
         return showPopup(
                 anchor,
                 themedContext -> buildFullTray(themedContext, rows),
                 /* focusable= */ true,
-                openedByTouch);
+                openedByTouch,
+                isIncognito);
     }
 
     /**
@@ -170,13 +174,15 @@ public class DownloadTrayCoordinator implements DownloadTrayMediator.PopupContro
      * @param focusable Whether the popup takes focus, for keyboard access and Escape to close it.
      *     Only for popups the user opened, so one opening on its own leaves keystrokes to the page.
      * @param openedByTouch Whether the popup was opened via touchscreen.
+     * @param isIncognito Whether the window is showing incognito tabs.
      */
     @SuppressLint("ClickableViewAccessibility")
     private boolean showPopup(
             View anchor,
             AnchoredPopupWindow.ViewBuilder content,
             boolean focusable,
-            boolean openedByTouch) {
+            boolean openedByTouch,
+            boolean isIncognito) {
         dismiss();
         mShowActionsForTouch = openedByTouch;
         // AnchoredPopupWindow dismisses on anchor hide without exposing the reason; intercept here
@@ -190,11 +196,18 @@ public class DownloadTrayCoordinator implements DownloadTrayMediator.PopupContro
                         super.notifyRectHidden();
                     }
                 };
+        // The activity theme doesn't follow the selected tab model, so apply the incognito overlay
+        // while incognito is selected.
+        Context popupContext =
+                isIncognito
+                        ? new ContextThemeWrapper(
+                                mContext, R.style.ThemeOverlay_BrowserUI_TabbedMode_Incognito)
+                        : mContext;
         mPopup =
                 new AnchoredPopupWindow.Builder(
-                                mContext,
+                                popupContext,
                                 anchor.getRootView(),
-                                assumeNonNull(mContext.getDrawable(R.drawable.menu_bg_tinted)),
+                                assumeNonNull(popupContext.getDrawable(R.drawable.menu_bg_tinted)),
                                 content,
                                 anchorRectProvider)
                         .setDesiredContentWidth(

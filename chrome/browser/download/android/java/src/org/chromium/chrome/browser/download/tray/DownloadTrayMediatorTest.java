@@ -97,7 +97,7 @@ public class DownloadTrayMediatorTest {
         mAnchor = new View(mActivity);
         mActivity.setContentView(mAnchor);
         mCurrentAnchor = mAnchor;
-        doReturn(true).when(mPopupController).showCompletions(any(), any());
+        doReturn(true).when(mPopupController).showCompletions(any(), any(), anyBoolean());
         // Like the real popup, the full tray replaces (and so dismisses) a showing completion
         // popup.
         doAnswer(
@@ -106,7 +106,7 @@ public class DownloadTrayMediatorTest {
                             return true;
                         })
                 .when(mPopupController)
-                .showFullTray(any(), any(), anyBoolean());
+                .showFullTray(any(), any(), anyBoolean(), anyBoolean());
         mModel = new DownloadStateModel(mProvider);
         verify(mProvider).getAllItems(mGetAllItemsCallbackCaptor.capture());
         mMediator =
@@ -169,7 +169,8 @@ public class DownloadTrayMediatorTest {
 
     /** Returns the rows of the most recently shown popup. */
     private ModelList captureShownRows() {
-        verify(mPopupController, atLeastOnce()).showCompletions(eq(mAnchor), mRowsCaptor.capture());
+        verify(mPopupController, atLeastOnce())
+                .showCompletions(eq(mAnchor), mRowsCaptor.capture(), anyBoolean());
         return mRowsCaptor.getValue();
     }
 
@@ -182,7 +183,7 @@ public class DownloadTrayMediatorTest {
     /** Returns the rows of the most recently shown full tray. */
     private ModelList captureFullTrayRows() {
         verify(mPopupController, atLeastOnce())
-                .showFullTray(eq(mAnchor), mRowsCaptor.capture(), anyBoolean());
+                .showFullTray(eq(mAnchor), mRowsCaptor.capture(), anyBoolean(), anyBoolean());
         return mRowsCaptor.getValue();
     }
 
@@ -239,7 +240,7 @@ public class DownloadTrayMediatorTest {
         mAnchor.setVisibility(View.GONE);
         runToState("hidden-anchor", OfflineItemState.COMPLETE);
 
-        verify(mPopupController, never()).showCompletions(any(), any());
+        verify(mPopupController, never()).showCompletions(any(), any(), anyBoolean());
     }
 
     @Test
@@ -249,7 +250,7 @@ public class DownloadTrayMediatorTest {
                         createItem("a", OfflineItemState.IN_PROGRESS),
                         createItem("b", OfflineItemState.IN_PROGRESS)));
         mModel.onItemUpdated(createItem("a", OfflineItemState.COMPLETE), /* updateDelta= */ null);
-        verify(mPopupController, never()).showCompletions(any(), any());
+        verify(mPopupController, never()).showCompletions(any(), any(), anyBoolean());
 
         // Most recently started first, as on desktop.
         mModel.onItemUpdated(createItem("b", OfflineItemState.COMPLETE), /* updateDelta= */ null);
@@ -283,7 +284,7 @@ public class DownloadTrayMediatorTest {
 
         // As on desktop, pausing "b" doesn't end it, so "a" keeps waiting.
         mModel.onItemUpdated(createItem("b", OfflineItemState.PAUSED), /* updateDelta= */ null);
-        verify(mPopupController, never()).showCompletions(any(), any());
+        verify(mPopupController, never()).showCompletions(any(), any(), anyBoolean());
 
         // Once resumed, "b" being flagged as dangerous ends it, as on desktop.
         mModel.onItemUpdated(
@@ -300,7 +301,7 @@ public class DownloadTrayMediatorTest {
         OfflineItem dangerous = createItem("a", OfflineItemState.IN_PROGRESS);
         dangerous.dangerType = DownloadDangerType.DANGEROUS_CONTENT;
         mModel.onItemUpdated(dangerous, /* updateDelta= */ null);
-        verify(mPopupController, never()).showCompletions(any(), any());
+        verify(mPopupController, never()).showCompletions(any(), any(), anyBoolean());
 
         // Mirrors DownloadItemImpl::ValidateDangerousDownload(): USER_VALIDATED while IN_PROGRESS,
         // then COMPLETE.
@@ -354,6 +355,7 @@ public class DownloadTrayMediatorTest {
                 /* updateDelta= */ null);
         mModel.onItemUpdated(createItem("b", OfflineItemState.FAILED), /* updateDelta= */ null);
         assertEquals("a.pdf", captureShownRow().get(DownloadTrayItemProperties.TITLE));
+        verify(mPopupController).showCompletions(eq(mAnchor), any(), eq(false));
 
         // Showing incognito tabs, downloads from their profile and regular ones show (as desktop's
         // incognito bubble), and other incognito profiles' (e.g. incognito Custom Tabs') don't hold
@@ -370,6 +372,7 @@ public class DownloadTrayMediatorTest {
                 createIncognitoItem("d", OfflineItemState.COMPLETE, primary),
                 /* updateDelta= */ null);
         assertEquals(List.of("d.pdf", "c.pdf", "a.pdf"), titles(captureShownRows()));
+        verify(mPopupController).showCompletions(eq(mAnchor), any(), eq(true));
     }
 
     @Test
@@ -386,7 +389,7 @@ public class DownloadTrayMediatorTest {
 
         mIsIncognitoSelected = false;
         mModel.onItemUpdated(createItem("b", OfflineItemState.FAILED), /* updateDelta= */ null);
-        verify(mPopupController, never()).showCompletions(any(), any());
+        verify(mPopupController, never()).showCompletions(any(), any(), anyBoolean());
     }
 
     @Test
@@ -408,7 +411,7 @@ public class DownloadTrayMediatorTest {
                 createItem("c", OfflineItemState.IN_PROGRESS), /* updateDelta= */ null);
         mModel.onItemUpdated(createItem("c", OfflineItemState.FAILED), /* updateDelta= */ null);
         mModel.onItemUpdated(createItem("b", OfflineItemState.FAILED), /* updateDelta= */ null);
-        verify(mPopupController, times(1)).showCompletions(any(), any());
+        verify(mPopupController, times(1)).showCompletions(any(), any(), anyBoolean());
     }
 
     @Test
@@ -434,7 +437,7 @@ public class DownloadTrayMediatorTest {
         mMediator.onDismissed();
         mFakeTime.advanceMillis(DownloadTrayMediator.MIN_SHOW_INTERVAL_MS - 1);
         runToState("b", OfflineItemState.COMPLETE);
-        verify(mPopupController, times(1)).showCompletions(any(), any());
+        verify(mPopupController, times(1)).showCompletions(any(), any(), anyBoolean());
 
         // Once allowed again, the completion that was held back is listed too.
         mFakeTime.advanceMillis(1);
@@ -449,7 +452,7 @@ public class DownloadTrayMediatorTest {
         // As on desktop, the showing popup isn't replaced, even once the min interval has passed.
         mFakeTime.advanceMillis(DownloadTrayMediator.MIN_SHOW_INTERVAL_MS);
         runToState("b", OfflineItemState.COMPLETE);
-        verify(mPopupController, times(1)).showCompletions(any(), any());
+        verify(mPopupController, times(1)).showCompletions(any(), any(), anyBoolean());
 
         dismissAndWait();
         runToState("c", OfflineItemState.COMPLETE);
@@ -471,14 +474,14 @@ public class DownloadTrayMediatorTest {
     @Test
     public void testPopupThatCouldNotShow_doesNotStartMinInterval() {
         // E.g. no room for the popup: the next completion must not be rate-limited.
-        doReturn(false).when(mPopupController).showCompletions(any(), any());
+        doReturn(false).when(mPopupController).showCompletions(any(), any(), anyBoolean());
         runToState("a", OfflineItemState.COMPLETE);
         mModel.onItemRemoved(id("a"));
         verify(mPopupController, never()).dismiss();
 
-        doReturn(true).when(mPopupController).showCompletions(any(), any());
+        doReturn(true).when(mPopupController).showCompletions(any(), any(), anyBoolean());
         runToState("b", OfflineItemState.COMPLETE);
-        verify(mPopupController, times(2)).showCompletions(any(), any());
+        verify(mPopupController, times(2)).showCompletions(any(), any(), anyBoolean());
     }
 
     @Test
@@ -525,7 +528,7 @@ public class DownloadTrayMediatorTest {
 
         dismissAndWait();
         runToState("b", OfflineItemState.COMPLETE);
-        verify(mPopupController, times(1)).showCompletions(any(), any());
+        verify(mPopupController, times(1)).showCompletions(any(), any(), anyBoolean());
     }
 
     @Test
@@ -540,7 +543,7 @@ public class DownloadTrayMediatorTest {
         // The full tray lists both, newest first, and needs no new completion to open.
         mCurrentAnchor = null;
         mMediator.toggleFullTray(/* openedByTouch= */ false);
-        verify(mPopupController, never()).showFullTray(any(), any(), anyBoolean());
+        verify(mPopupController, never()).showFullTray(any(), any(), anyBoolean(), anyBoolean());
         mCurrentAnchor = mAnchor;
         mMediator.toggleFullTray(/* openedByTouch= */ false);
         assertEquals(List.of("b.pdf", "a.pdf"), titles(captureFullTrayRows()));
@@ -555,7 +558,7 @@ public class DownloadTrayMediatorTest {
     public void testFullTray_forwardsOpenedByTouch() {
         runToState("a", OfflineItemState.COMPLETE);
         mMediator.toggleFullTray(/* openedByTouch= */ true);
-        verify(mPopupController).showFullTray(eq(mAnchor), any(), eq(true));
+        verify(mPopupController).showFullTray(eq(mAnchor), any(), eq(true), eq(false));
     }
 
     @Test
@@ -732,7 +735,7 @@ public class DownloadTrayMediatorTest {
         dangerous.dangerType = DownloadDangerType.DANGEROUS_CONTENT;
         mModel.onItemUpdated(dangerous, /* updateDelta= */ null);
         assertEquals(List.of("b.pdf", "done.pdf"), titles(rows));
-        verify(mPopupController, times(1)).showCompletions(any(), any());
+        verify(mPopupController, times(1)).showCompletions(any(), any(), anyBoolean());
 
         rows.get(0).model.get(DownloadTrayItemProperties.ON_OPEN).onClick(mAnchor);
         verify(mDelegate).openItem(completed);
@@ -840,7 +843,7 @@ public class DownloadTrayMediatorTest {
         mIsIncognitoSelected = true;
         mMediator.toggleFullTray(/* openedByTouch= */ false);
 
-        verify(mPopupController, never()).showFullTray(any(), any(), anyBoolean());
+        verify(mPopupController, never()).showFullTray(any(), any(), anyBoolean(), anyBoolean());
         verify(mDelegate).showDownloadManager(/* isIncognito= */ true);
     }
 
@@ -854,7 +857,7 @@ public class DownloadTrayMediatorTest {
         mMediator.onDismissed();
         runToState("b", OfflineItemState.COMPLETE);
 
-        verify(mPopupController, times(2)).showCompletions(any(), any());
+        verify(mPopupController, times(2)).showCompletions(any(), any(), anyBoolean());
         assertEquals("b.pdf", captureShownRow().get(DownloadTrayItemProperties.TITLE));
     }
 
@@ -862,13 +865,15 @@ public class DownloadTrayMediatorTest {
     public void testFullTrayThatCouldNotShow_changesNothing() {
         runToState("a", OfflineItemState.COMPLETE);
         mMediator.onDismissed();
-        doReturn(false).when(mPopupController).showFullTray(any(), any(), anyBoolean());
+        doReturn(false)
+                .when(mPopupController)
+                .showFullTray(any(), any(), anyBoolean(), anyBoolean());
 
         // Not showing, e.g. for lack of room, the tray isn't taken to be open, so the next press
         // tries to open it again rather than close it.
         mMediator.toggleFullTray(/* openedByTouch= */ false);
         mMediator.toggleFullTray(/* openedByTouch= */ false);
-        verify(mPopupController, times(2)).showFullTray(any(), any(), anyBoolean());
+        verify(mPopupController, times(2)).showFullTray(any(), any(), anyBoolean(), anyBoolean());
         verify(mPopupController, never()).dismiss();
 
         // Nor does the download it would have listed count as acted on.
@@ -890,6 +895,7 @@ public class DownloadTrayMediatorTest {
 
         mMediator.toggleFullTray(/* openedByTouch= */ false);
         assertEquals(List.of("a.pdf"), titles(captureFullTrayRows()));
+        verify(mPopupController).showFullTray(eq(mAnchor), any(), eq(false), eq(false));
         mMediator.onDismissed();
 
         // Only downloads this window shows count as acted on, so once incognito tabs are
@@ -897,11 +903,13 @@ public class DownloadTrayMediatorTest {
         mIsIncognitoSelected = true;
         runToState("c", OfflineItemState.COMPLETE);
         assertEquals(List.of("c.pdf", "b.pdf"), titles(captureShownRows()));
+        verify(mPopupController).showCompletions(eq(mAnchor), any(), eq(true));
 
         // With incognito tabs shown, the tray lists and actions both profiles' downloads.
         mMediator.onDismissed();
         mMediator.toggleFullTray(/* openedByTouch= */ false);
         assertEquals(List.of("c.pdf", "b.pdf", "a.pdf"), titles(captureFullTrayRows()));
+        verify(mPopupController).showFullTray(eq(mAnchor), any(), eq(false), eq(true));
         assertFalse(mModel.isCompletionUnactioned(id("b")));
         assertFalse(mModel.isCompletionUnactioned(id("c")));
     }
@@ -1132,7 +1140,7 @@ public class DownloadTrayMediatorTest {
         noRecord.assertExpected();
 
         // Failed completion popup show doesn't record.
-        doReturn(false).when(mPopupController).showCompletions(any(), any());
+        doReturn(false).when(mPopupController).showCompletions(any(), any(), anyBoolean());
         noRecord =
                 HistogramWatcher.newBuilder()
                         .expectNoRecords(DownloadTrayMetrics.SHOWN_HISTOGRAM)
@@ -1141,7 +1149,7 @@ public class DownloadTrayMediatorTest {
         noRecord.assertExpected();
 
         // Successful completion popup show records COMPLETION_POPUP once.
-        doReturn(true).when(mPopupController).showCompletions(any(), any());
+        doReturn(true).when(mPopupController).showCompletions(any(), any(), anyBoolean());
         HistogramWatcher completionShown =
                 HistogramWatcher.newSingleRecordWatcher(
                         DownloadTrayMetrics.SHOWN_HISTOGRAM, Surface.COMPLETION_POPUP);
@@ -1149,7 +1157,9 @@ public class DownloadTrayMediatorTest {
         completionShown.assertExpected();
 
         // Failed full tray show doesn't record.
-        doReturn(false).when(mPopupController).showFullTray(any(), any(), anyBoolean());
+        doReturn(false)
+                .when(mPopupController)
+                .showFullTray(any(), any(), anyBoolean(), anyBoolean());
         noRecord =
                 HistogramWatcher.newBuilder()
                         .expectNoRecords(DownloadTrayMetrics.SHOWN_HISTOGRAM)
@@ -1158,7 +1168,9 @@ public class DownloadTrayMediatorTest {
         noRecord.assertExpected();
 
         // Successful full tray show records FULL_TRAY once, and progress ticks don't record.
-        doReturn(true).when(mPopupController).showFullTray(any(), any(), anyBoolean());
+        doReturn(true)
+                .when(mPopupController)
+                .showFullTray(any(), any(), anyBoolean(), anyBoolean());
         OfflineItem active = createItem("c", OfflineItemState.IN_PROGRESS);
         mModel.onItemsAdded(List.of(active));
         HistogramWatcher fullTrayShown =
@@ -1236,7 +1248,9 @@ public class DownloadTrayMediatorTest {
                                         createItem("b", OfflineItemState.COMPLETE))));
 
         // Failed showFullTray does not record.
-        doReturn(false).when(mPopupController).showFullTray(any(), any(), anyBoolean());
+        doReturn(false)
+                .when(mPopupController)
+                .showFullTray(any(), any(), anyBoolean(), anyBoolean());
         HistogramWatcher noRecord =
                 HistogramWatcher.newBuilder()
                         .expectNoRecords(DownloadTrayMetrics.FULL_TRAY_ROW_COUNT_HISTOGRAM)
@@ -1245,7 +1259,9 @@ public class DownloadTrayMediatorTest {
         noRecord.assertExpected();
 
         // Successful full tray records the number of shown rows.
-        doReturn(true).when(mPopupController).showFullTray(any(), any(), anyBoolean());
+        doReturn(true)
+                .when(mPopupController)
+                .showFullTray(any(), any(), anyBoolean(), anyBoolean());
         HistogramWatcher twoRows =
                 HistogramWatcher.newSingleRecordWatcher(
                         DownloadTrayMetrics.FULL_TRAY_ROW_COUNT_HISTOGRAM, 2);
@@ -1307,7 +1323,7 @@ public class DownloadTrayMediatorTest {
         mCurrentAnchor = mAnchor;
 
         // SHOW_FAILED: popup controller declines to show.
-        doReturn(false).when(mPopupController).showCompletions(any(), any());
+        doReturn(false).when(mPopupController).showCompletions(any(), any(), anyBoolean());
         runToState("h", OfflineItemState.COMPLETE);
 
         reasons.assertExpected();
@@ -1315,7 +1331,7 @@ public class DownloadTrayMediatorTest {
 
     private DownloadTrayMediator createOtherWindowMediator(
             DownloadTrayMediator.PopupController popup) {
-        doReturn(true).when(popup).showCompletions(any(), any());
+        doReturn(true).when(popup).showCompletions(any(), any(), anyBoolean());
         return new DownloadTrayMediator(
                 mActivity,
                 mModel,
@@ -1345,7 +1361,7 @@ public class DownloadTrayMediatorTest {
         runToState("b", OfflineItemState.COMPLETE);
 
         ArgumentCaptor<ModelList> rowsBCaptor = ArgumentCaptor.forClass(ModelList.class);
-        verify(popupB).showCompletions(eq(mAnchor), rowsBCaptor.capture());
+        verify(popupB).showCompletions(eq(mAnchor), rowsBCaptor.capture(), anyBoolean());
         assertEquals(List.of("b.pdf"), titles(rowsBCaptor.getValue()));
         mediatorB.destroy();
     }
@@ -1377,7 +1393,7 @@ public class DownloadTrayMediatorTest {
         runToState("c", OfflineItemState.COMPLETE);
 
         ArgumentCaptor<ModelList> rowsBCaptor = ArgumentCaptor.forClass(ModelList.class);
-        verify(popupB).showCompletions(eq(mAnchor), rowsBCaptor.capture());
+        verify(popupB).showCompletions(eq(mAnchor), rowsBCaptor.capture(), anyBoolean());
         assertEquals(List.of("c.pdf", "a.pdf"), titles(rowsBCaptor.getValue()));
         mediatorB.destroy();
     }
@@ -1398,7 +1414,7 @@ public class DownloadTrayMediatorTest {
         runToState("b", OfflineItemState.COMPLETE);
 
         ArgumentCaptor<ModelList> rowsBCaptor = ArgumentCaptor.forClass(ModelList.class);
-        verify(popupB).showCompletions(eq(mAnchor), rowsBCaptor.capture());
+        verify(popupB).showCompletions(eq(mAnchor), rowsBCaptor.capture(), anyBoolean());
         assertEquals(List.of("b.pdf", "a.pdf"), titles(rowsBCaptor.getValue()));
         mediatorB.destroy();
     }
@@ -1430,7 +1446,7 @@ public class DownloadTrayMediatorTest {
                         .build();
         mModel.onItemUpdated(createItem("b", OfflineItemState.FAILED), /* updateDelta= */ null);
 
-        verify(popupB, never()).showCompletions(any(), any());
+        verify(popupB, never()).showCompletions(any(), any(), anyBoolean());
         noNotShownReason.assertExpected();
         mediatorB.destroy();
     }

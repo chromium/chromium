@@ -14,6 +14,8 @@ import static org.mockito.Mockito.verify;
 
 import android.app.Activity;
 import android.content.pm.ApplicationInfo;
+import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.LayerDrawable;
 import android.view.Gravity;
 import android.view.InputDevice;
 import android.view.MotionEvent;
@@ -48,6 +50,8 @@ import org.chromium.chrome.browser.download.DownloadStateModel;
 import org.chromium.chrome.browser.download.R;
 import org.chromium.chrome.browser.download.tray.DownloadTrayMetrics.Action;
 import org.chromium.chrome.browser.download.tray.DownloadTrayMetrics.CompletionPopupCloseReason;
+import org.chromium.chrome.browser.profiles.OtrProfileId;
+import org.chromium.components.browser_ui.styles.SemanticColorUtils;
 import org.chromium.components.offline_items_collection.LegacyHelpers;
 import org.chromium.components.offline_items_collection.OfflineContentProvider;
 import org.chromium.components.offline_items_collection.OfflineItem;
@@ -69,31 +73,33 @@ public class DownloadTrayCoordinatorTest {
     @Mock private OfflineContentProvider mProvider;
     @Mock private DownloadTrayDelegate mDelegate;
 
+    private Activity mActivity;
     private DownloadStateModel mModel;
     private DownloadTrayCoordinator mCoordinator;
     private View mAnchor;
+    private boolean mIsIncognitoSelected;
 
     @Before
     public void setUp() {
         ActivityController<Activity> activityController = Robolectric.buildActivity(Activity.class);
         // Robolectric's synthesized ApplicationInfo omits android:supportsRtl="true".
         activityController.get().getApplicationInfo().flags |= ApplicationInfo.FLAG_SUPPORTS_RTL;
-        Activity activity = activityController.setup().get();
-        activity.setTheme(R.style.Theme_BrowserUI_DayNight);
-        FrameLayout root = new FrameLayout(activity);
-        mAnchor = new View(activity);
+        mActivity = activityController.setup().get();
+        mActivity.setTheme(R.style.Theme_BrowserUI_DayNight);
+        FrameLayout root = new FrameLayout(mActivity);
+        mAnchor = new View(mActivity);
         root.addView(mAnchor, new FrameLayout.LayoutParams(100, 100));
-        activity.setContentView(root);
+        mActivity.setContentView(root);
         ShadowLooper.idleMainLooper();
 
         mModel = new DownloadStateModel(mProvider);
         mCoordinator =
                 new DownloadTrayCoordinator(
-                        activity,
+                        mActivity,
                         mModel,
                         () -> mAnchor,
                         /* isWindowFocused= */ () -> true,
-                        /* isIncognitoSelected= */ () -> false,
+                        /* isIncognitoSelected= */ () -> mIsIncognitoSelected,
                         mDelegate);
     }
 
@@ -114,7 +120,15 @@ public class DownloadTrayCoordinatorTest {
     }
 
     private OfflineItem completeDownload() {
+        return completeDownload(/* offTheRecord= */ false);
+    }
+
+    private OfflineItem completeDownload(boolean offTheRecord) {
         OfflineItem item = inProgressDownload("a", "report.pdf", /* timeOffsetMs= */ 0);
+        if (offTheRecord) {
+            item.isOffTheRecord = true;
+            item.otrProfileId = OtrProfileId.serialize(OtrProfileId.getPrimaryOtrProfileId());
+        }
         mModel.onItemsAdded(List.of(item));
         OfflineItem completed = item.clone();
         completed.state = OfflineItemState.COMPLETE;
@@ -150,6 +164,25 @@ public class DownloadTrayCoordinatorTest {
                 adapter.createViewHolder(list, DownloadTrayItemProperties.ROW_TYPE);
         adapter.bindViewHolder(holder, 0);
         return holder.itemView;
+    }
+
+    private void assertTheme(View content, boolean isIncognito) {
+        int expectedSurface =
+                mActivity.getColor(
+                        isIncognito
+                                ? R.color.gm3_baseline_surface_bright_dark
+                                : R.color.gm3_baseline_surface_bright_light);
+        int expectedText =
+                mActivity.getColor(
+                        isIncognito ? R.color.baseline_neutral_90 : R.color.baseline_neutral_10);
+        assertEquals(
+                expectedSurface, SemanticColorUtils.getColorSurfaceBright(content.getContext()));
+        assertEquals(expectedText, SemanticColorUtils.getDefaultTextColor(firstRow().getContext()));
+        LayerDrawable popupBackground =
+                (LayerDrawable) ((View) content.getParent()).getBackground();
+        GradientDrawable backgroundShape = (GradientDrawable) popupBackground.getDrawable(1);
+        assertNotNull(backgroundShape.getColor());
+        assertEquals(expectedSurface, backgroundShape.getColor().getDefaultColor());
     }
 
     private static void assertHasHeaderAndFooter(View content, boolean hasHeaderAndFooter) {
@@ -566,6 +599,29 @@ public class DownloadTrayCoordinatorTest {
         // their left edge with the anchor's.
         assertEquals(View.LAYOUT_DIRECTION_RTL, mAnchor.getLayoutDirection());
         assertPopupsAlignEndEdgeWithAnchor(/* alignRight= */ false);
+    }
+
+    @Test
+    public void testCompletionPopup_incognitoUsesDarkThemeInLightMode() {
+        mIsIncognitoSelected = true;
+        completeDownload(/* offTheRecord= */ true);
+
+        assertTheme(shownContent(), /* isIncognito= */ true);
+    }
+
+    @Test
+    public void testFullTray_switchesThemeBetweenIncognitoAndRegularInLightMode() {
+        completeDownload();
+        mCoordinator.dismiss();
+
+        mIsIncognitoSelected = true;
+        mCoordinator.toggleFullTray(/* openedByTouch= */ false);
+        assertTheme(shownContent(), /* isIncognito= */ true);
+
+        mCoordinator.dismiss();
+        mIsIncognitoSelected = false;
+        mCoordinator.toggleFullTray(/* openedByTouch= */ false);
+        assertTheme(shownContent(), /* isIncognito= */ false);
     }
 
     private void assertPopupsAlignEndEdgeWithAnchor(boolean alignRight) {
