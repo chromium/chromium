@@ -306,6 +306,7 @@ public class NavigationHandle {
         mMimeType = mimeType;
         if (mHasCommitted && mIsInPrimaryMainFrame) {
             mCommittedPage = currentPage;
+            currentPage.setUrl(url);
         }
         mIsSameOrigin = isSameOrigin;
         mResponseHeaders = responseHeaders;

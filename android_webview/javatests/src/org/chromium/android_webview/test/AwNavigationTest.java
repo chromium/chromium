@@ -222,6 +222,46 @@ public class AwNavigationTest extends AwParameterizedTest {
     @Test
     @SmallTest
     @Feature({"AndroidWebView"})
+    public void testNavigationAndPageUrls() throws Throwable {
+        String url = mWebServer.setResponse("/page.html", "<html><body>Hello</body></html>", null);
+        String fragmentUrl = url + "#fragment";
+
+        // Load initial page
+        mActivityTestRule.loadUrlSync(
+                mTestContainerView.getAwContents(), mContentsClient.getOnPageFinishedHelper(), url);
+        AwNavigationState navigationState =
+                mNavigationListener.getLastCompletedNavigation().snapshotState();
+        assertUrls(url, navigationState);
+
+        // Navigate to fragment
+        mActivityTestRule.loadUrlSync(
+                mTestContainerView.getAwContents(),
+                mContentsClient.getOnPageFinishedHelper(),
+                fragmentUrl);
+        AwNavigationState fragmentNavigationState =
+                mNavigationListener.getLastCompletedNavigation().snapshotState();
+        Assert.assertTrue(fragmentNavigationState.isSameDocument());
+        assertUrls(fragmentUrl, fragmentNavigationState);
+
+        // The page state is a snapshot, so the initial navigation's one keeps the initial URL.
+        Assert.assertEquals(url, navigationState.getPageState().getUrl());
+    }
+
+    /** Asserts that the navigation, its page and their states all have the given URL. */
+    private static void assertUrls(String url, AwNavigationState navigationState) {
+        AwNavigation navigation = navigationState.getNavigation();
+        AwPageState pageState = navigationState.getPageState();
+        Assert.assertNotNull(pageState);
+        Assert.assertEquals(url, navigation.getUrl());
+        Assert.assertEquals(url, navigation.getPage().getUrl());
+        Assert.assertEquals(url, navigationState.getUrl());
+        Assert.assertEquals(url, pageState.getUrl());
+        Assert.assertEquals(url, pageState.getPage().getUrl());
+    }
+
+    @Test
+    @SmallTest
+    @Feature({"AndroidWebView"})
     public void testReload() throws Throwable {
         String url = mWebServer.setResponse("/page.html", "<html><body>Hello</body></html>", null);
 

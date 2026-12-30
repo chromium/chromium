@@ -199,8 +199,6 @@ public class AwWebContentsObserver extends WebContentsObserver {
 
         mCommittedNavigation = true;
 
-        navigation.getCommittedPage().setUrl(navigation.getUrl());
-
         if (client != null) {
             // OnPageStarted is not called for in-page navigations, which include fragment
             // navigations and navigation from history.push/replaceState.
