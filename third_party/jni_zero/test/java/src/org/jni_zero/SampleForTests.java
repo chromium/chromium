@@ -69,20 +69,21 @@ class SampleForTests {
 
     // ---------------------------------------------------------------------------------------------
     // The following methods demonstrate exporting Java methods for invocation from C++ code.
-    // Java functions are mapping into C global functions by prefixing the method name with
-    // "Java_<Class>_"
+    // Instance methods are exposed on JavaRef<J<Class>> (via operator->), and static methods and
+    // constructors are exposed on <Class>Jni.
     // This is triggered by the @CalledByNative annotation; the methods may be named as you wish.
 
     // Exported to C++ as:
-    // Java_SampleForTests_javaMethod(JNIEnv* env, jobject caller, jint foo, jint bar)
-    // Typically the C++ code would have obtained the jobject via the Init() call described above.
+    // caller->javaMethod(JNIEnv* env, JniIntWrapper _jcaller, JniIntWrapper ret)
+    // Typically the C++ code would have obtained the JavaRef<JSampleForTests> via the Init() call
+    // described above.
     @CalledByNative
     public int javaMethod(int jcaller, int ret) {
         return 0;
     }
 
-    // Exported to C++ as Java_SampleForTests_staticJavaMethod(JNIEnv* env)
-    // Note no jobject argument, as it is static.
+    // Exported to C++ as SampleForTestsJni::staticJavaMethod(JNIEnv* env)
+    // Note no receiver object, as it is static.
     @CalledByNative
     public static boolean staticJavaMethod() throws Exception {
         return true;
@@ -112,7 +113,7 @@ class SampleForTests {
             Map<String, Map<String, String>> env, LinkedList<Integer> bar) {}
 
     // Constructors will be exported to C++ as:
-    // Java_SampleForTests_Constructor(JNIEnv* env, jint foo, jint bar)
+    // SampleForTestsJni::New(JNIEnv* env, JniIntWrapper foo, JniIntWrapper bar)
     @CalledByNative
     public SampleForTests(int foo, int bar) {}
 

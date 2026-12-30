@@ -195,12 +195,12 @@ void JNI_MyClass_FetchSuccess2(JNIEnv* env, base::OnceCallback<void(jni_zero::Ja
 
 ```java
 @CalledByNative
-void onResult(@JniType("base::OnceCallback<void(std::string)>&&") JniOnceCallback<String> callback) {
+static void onResult(@JniType("base::OnceCallback<void(std::string)>&&") JniOnceCallback<String> callback) {
     callback.onResult("success");
 }
 
 @CalledByNative
-void onResult2(@JniType("base::OnceCallback<void(jni_zero::JavaRef<jobject>, long)>&&") JniOnceCallback2<SomeClass, Long> callback) {
+static void onResult2(@JniType("base::OnceCallback<void(jni_zero::JavaRef<jobject>, long)>&&") JniOnceCallback2<SomeClass, Long> callback) {
     callback.onResult(new SomeClass(), 123L);
 }
 
@@ -216,14 +216,14 @@ Runnable getClosure();
 #include "path/to/generated_jni/MyClass_jni.h"
 
 void Finish(JNIEnv* env, base::OnceCallback<void(std::string)> callback) {
-    Java_MyClass_onResult(env, std::move(callback));
+    MyClassJni::onResult(env, std::move(callback));
 }
 
 void Finish2(JNIEnv* env, base::OnceCallback<void(jni_zero::JavaRef<jobject>, long)> callback) {
     auto callback = base::BindOnce([](){
       ...
     });
-    Java_MyClass_onResult2(env, std::move(callback));
+    MyClassJni::onResult2(env, std::move(callback));
 }
 
 base::OnceClosure JNI_MyClass_GetClosure(JNIEnv* env) {
@@ -273,7 +273,7 @@ You can pass a `base::span` from Native to Java where Java expects an array or a
 
 ```java
 @CalledByNative
-void showItems(@JniType("base::span<const GURL>") GURL[] items);
+static void showItems(@JniType("base::span<const GURL>") GURL[] items) { ... }
 ```
 
 **C++:**
@@ -283,7 +283,7 @@ void showItems(@JniType("base::span<const GURL>") GURL[] items);
 #include "path/to/generated_jni/MyClass_jni.h"
 
 void SendItems(JNIEnv* env, base::span<const GURL> items) {
-    Java_MyClass_showItems(env, items);
+    MyClassJni::showItems(env, items);
 }
 ```
 

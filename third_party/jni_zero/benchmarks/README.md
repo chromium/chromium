@@ -61,7 +61,7 @@ static void JNI_Benchmark_CallMe(JNIEnv* env) {}
 
 ```c++
 // C++
-Java_Benchmark_callMe(env);
+BenchmarkJni::callMe(env);
 ```
 
 ```java
@@ -146,7 +146,7 @@ void JNI_Benchmark_SendLargeIntArrayConverted(
 ```c++
 // C++
 std::vector<int> array(10000);
-Java_Benchmark_receiveLargeIntArray(env, array);
+BenchmarkJni::receiveLargeIntArray(env, array);
 ```
 
 ```java
@@ -202,11 +202,10 @@ BenchmarkJni.get().sendLargeObjectArray(integerArray);
 // C++
 void JNI_Benchmark_SendLargeObjectArray(
     JNIEnv* env,
-    JavaRef<jobjectArray> j_array) {
+    JavaRef<JArray<JInteger>> j_array) {
   size_t array_size = static_cast<size_t>(env->GetArrayLength(j_array.obj()));
   for (size_t i = 0; i < array_size; i++) {
-    count += JNI_Integer::Java_Integer_intValue(
-        env, JavaRef(env, env->GetObjectArrayElement(j_array.obj(), i)));
+    count += j_array.Get(env, i)->intValue(env);
   }
 }
 ```
@@ -231,7 +230,7 @@ static void JNI_Benchmark_SendLargeObjectList(
     JavaRef<jobject> j_list) {
   size_t array_size = static_cast<size_t>(CollectionSize(env, j_list));
   for (size_t i = 0; i < array_size; i++) {
-    count += JNI_Integer::Java_Integer_intValue(env, ListGet(env, j_list, i));
+    count += ListGet(env, j_list, i).As<JInteger>()->intValue(env);
   }
 }
 ```
@@ -269,7 +268,7 @@ static void JNI_Benchmark_SendSingleInt(JNIEnv* env, jint param) {
 ```c++
 // C++
 for (int i = 0; i < 10000; i++) {
-  Java_Benchmark_receiveSingleInt(env, i);
+  BenchmarkJni::receiveSingleInt(env, i);
 }
 ```
 
@@ -323,7 +322,7 @@ static void JNI_Benchmark_Send10Ints(JNIEnv* env,
 ```c++
 // C++
 for (int i = 0; i < 10000; i++) {
-  Java_Benchmark_receive10Ints(env, i, i, i, i, i, i, i, i, i, i);
+  BenchmarkJni::receive10Ints(env, i, i, i, i, i, i, i, i, i, i);
 }
 ```
 
@@ -354,8 +353,8 @@ for (int i = 0; i < 10000; i++) {
 // C++
 static void JNI_Benchmark_SendSingleInteger(
     JNIEnv* env,
-    JavaRef<jobject> param) {
-  count += JNI_Integer::Java_Integer_intValue(env, param);
+    JavaRef<JInteger> param) {
+  count += param->intValue(env);
 }
 ```
 
@@ -369,7 +368,7 @@ static void JNI_Benchmark_SendSingleInteger(
 ```c++
 // C++
 for (int i = 0; i < 10000; i++) {
-  Java_Benchmark_receiveSingleInteger(env, i);
+  BenchmarkJni::receiveSingleInteger(env, i);
 }
 ```
 
@@ -399,26 +398,26 @@ for (int k = 0; k < 10000; k++) {
 ```c++
 // C++
 static void JNI_Benchmark_Send10Integers(JNIEnv* env,
-                                         JavaRef<jobject> a,
-                                         JavaRef<jobject> b,
-                                         JavaRef<jobject> c,
-                                         JavaRef<jobject> d,
-                                         JavaRef<jobject> e,
-                                         JavaRef<jobject> f,
-                                         JavaRef<jobject> g,
-                                         JavaRef<jobject> h,
-                                         JavaRef<jobject> i,
-                                         JavaRef<jobject> j) {
-  count += JNI_Integer::Java_Integer_intValue(env, a);
-  count += JNI_Integer::Java_Integer_intValue(env, b);
-  count += JNI_Integer::Java_Integer_intValue(env, c);
-  count += JNI_Integer::Java_Integer_intValue(env, d);
-  count += JNI_Integer::Java_Integer_intValue(env, e);
-  count += JNI_Integer::Java_Integer_intValue(env, f);
-  count += JNI_Integer::Java_Integer_intValue(env, g);
-  count += JNI_Integer::Java_Integer_intValue(env, h);
-  count += JNI_Integer::Java_Integer_intValue(env, i);
-  count += JNI_Integer::Java_Integer_intValue(env, j);
+                                         JavaRef<JInteger> a,
+                                         JavaRef<JInteger> b,
+                                         JavaRef<JInteger> c,
+                                         JavaRef<JInteger> d,
+                                         JavaRef<JInteger> e,
+                                         JavaRef<JInteger> f,
+                                         JavaRef<JInteger> g,
+                                         JavaRef<JInteger> h,
+                                         JavaRef<JInteger> i,
+                                         JavaRef<JInteger> j) {
+  count += a->intValue(env);
+  count += b->intValue(env);
+  count += c->intValue(env);
+  count += d->intValue(env);
+  count += e->intValue(env);
+  count += f->intValue(env);
+  count += g->intValue(env);
+  count += h->intValue(env);
+  count += i->intValue(env);
+  count += j->intValue(env);
 }
 ```
 
@@ -432,7 +431,7 @@ static void JNI_Benchmark_Send10Integers(JNIEnv* env,
 ```c++
 // C++
 for (int i = 0; i < 10000; i++) {
-  Java_Benchmark_receive10IntegersConverted(
+  BenchmarkJni::receive10IntegersConverted(
       env, i, i, i, i, i, i, i, i, i, i);
 }
 ```
@@ -565,7 +564,7 @@ static void JNI_Benchmark_SendNonAsciiStringConvertedToU16(
 
 ```c++
 // C++
-Java_Benchmark_receiveU8String(env, u8_ascii_string);
+BenchmarkJni::receiveU8String(env, u8_ascii_string);
 ```
 
 ```java
@@ -583,7 +582,7 @@ static void receiveU8String(@JniType("std::string") String s) {}
 
 ```c++
 // C++
-Java_Benchmark_receiveU16String(env, u16_ascii_string);
+BenchmarkJni::receiveU16String(env, u16_ascii_string);
 ```
 
 ```java
@@ -601,7 +600,7 @@ static void receiveU16String(@JniType("std::u16string") String s) {}
 
 ```c++
 // C++
-Java_Benchmark_receiveU8String(env, u8_non_ascii_string);
+BenchmarkJni::receiveU8String(env, u8_non_ascii_string);
 ```
 
 ```java
@@ -619,7 +618,7 @@ static void receiveU8String(@JniType("std::string") String s) {}
 
 ```c++
 // C++
-Java_Benchmark_receiveU16String(env, u16_non_ascii_string);
+BenchmarkJni::receiveU16String(env, u16_non_ascii_string);
 ```
 
 ```java
@@ -728,7 +727,7 @@ JNI_Benchmark_CreateUniquePtr(JNIEnv* env) {
 // C++
 NativeBenchmarkObject* borrowed_obj = GetBorrowedObject();
 for (int i = 0; i < 10000; i++) {
-  Java_Benchmark_receiveJniPtr(env, borrowed_obj);
+  BenchmarkJni::receiveJniPtr(env, borrowed_obj);
 }
 ```
 
@@ -753,7 +752,7 @@ static void receiveJniPtr(JniPtr<NativeBenchmarkObject> ptr) {
 // C++
 NativeBenchmarkObject* borrowed_obj = GetBorrowedObject();
 for (int i = 0; i < 10000; i++) {
-  Java_Benchmark_receiveJniRawPtr(env, jni_zero::MakeRaw(borrowed_obj));
+  BenchmarkJni::receiveJniRawPtr(env, jni_zero::MakeRaw(borrowed_obj));
 }
 ```
 
@@ -775,7 +774,7 @@ static void receiveJniRawPtr(JniRawPtr<NativeBenchmarkObject> ptr) {
 ```c++
 // C++
 for (int i = 0; i < 10000; i++) {
-  Java_Benchmark_receiveJniUniquePtr(
+  BenchmarkJni::receiveJniUniquePtr(
       env, jni_zero::MakeUnique<NativeBenchmarkObject>());
 }
 ```

@@ -192,7 +192,8 @@ public:
  Foo() {
   // Create RawPtr and pass to Java.
   // C++ does NOT keep a ref to the Foo*, only the Java object itself.
-  j_foo_ = Java_Foo_Constructor(jni_zero::JniRawPtr<Foo>::Create(this));
+  JNIEnv* env = jni_zero::AttachCurrentThread();
+  j_foo_ = FooJni::New(env, jni_zero::JniRawPtr<Foo>::Create(this));
  }
  // ...
 };
@@ -231,8 +232,8 @@ method call. This is the most common "pass-through" scenario.
 **C++ Source:**
 
 ```c
-void CallsJava(Foo* foo) {
- Java_MyClass_onEvent(foo);
+void CallsJava(JNIEnv* env, jni_zero::JavaRef<JMyClass> obj, Foo* foo) {
+ obj->onEvent(env, foo);
 }
 ```
 
@@ -645,16 +646,17 @@ class Foo {
   Foo() {
     // Create RawPtr and pass to Java.
     // C++ does NOT keep a ref to the RawPtr, only the Java object itself.
-    j_foo_ = Java_Foo_Constructor(jni_zero::JniRawPtr<Foo>::Create(this));
+    JNIEnv* env = jni_zero::AttachCurrentThread();
+    j_foo_ = FooJni::New(env, jni_zero::JniRawPtr<Foo>::Create(this));
   }
 
   ~Foo() {
      // Tell Java to clean up its handle.
-     Java_Foo_destroy(j_foo_);
+     j_foo_->destroy(jni_zero::AttachCurrentThread());
   }
 
  private:
-  ScopedJavaGlobalRef<jobject> j_foo_;
+  ScopedJavaGlobalRef<JFoo> j_foo_;
 };
 ```
 
@@ -714,8 +716,8 @@ call.
 **C++ Implementation:**
 
 ```c
-void CallsJava(Foo* foo) {
- Java_Helper_onEvent(foo);
+void CallsJava(JNIEnv* env, Foo* foo) {
+ HelperJni::onEvent(env, foo);
 }
 ```
 
@@ -725,7 +727,7 @@ Use JniPtr\<`T>` in the argument. The generated code handles cleanup.
 
 ```java
 @CalledByNative
-void onEvent(JniPtr<NativeFoo> ref) {
+static void onEvent(JniPtr<NativeFoo> ref) {
  // Safe to use within this method.
  // If we capture 'ref' in a closure/field, it will throw UaF when accessed later.
  doSomething(ref);
