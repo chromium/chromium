@@ -450,6 +450,67 @@ TEST_F(DownloadsListTrackerTest, GetFirstActiveWarningItem) {
   }
 }
 
+// Regression test for crbug.com/600167608: a created item whose start time ties
+// with an already sent item must be tracked and counted, and must not leave the
+// tracker counting more items as sent than it holds.
+TEST_F(DownloadsListTrackerTest, OnDownloadCreatedWithSameStartTime) {
+  MockDownloadItem* existing_item = CreateNextItem();
+  ON_CALL(*existing_item, IsDangerous()).WillByDefault(Return(true));
+  ON_CALL(*existing_item, GetState())
+      .WillByDefault(Return(download::DownloadItem::IN_PROGRESS));
+  CreateTracker();
+  tracker()->StartAndSendChunk();
+
+  MockDownloadItem* same_start_item =
+      CreateMock(/*id=*/1, existing_item->GetStartTime());
+  tracker()->OnDownloadCreated(manager(), same_start_item);
+
+  // Each item is sent to the page exactly once. `page_` is a StrictMock, so a
+  // duplicate row would fail the test.
+  EXPECT_CALL(page_, InsertItems(0, MatchIds(std::vector<uint64_t>{0})));
+  EXPECT_CALL(page_, InsertItems(0, MatchIds(std::vector<uint64_t>{1})));
+
+  EXPECT_EQ(tracker()->GetItemForTesting(0), same_start_item);
+  EXPECT_EQ(tracker()->GetItemForTesting(1), existing_item);
+  EXPECT_EQ(tracker()->GetFirstActiveWarningItem(), existing_item);
+  EXPECT_EQ(tracker()->NumDangerousItemsSent(), 1);
+}
+
+// Items that share a start time are all tracked when the tracker is built, and
+// removing one of them leaves the other in place.
+TEST_F(DownloadsListTrackerTest, SameStartTimeItemsAtCreation) {
+  MockDownloadItem* first_item = CreateNextItem();
+  MockDownloadItem* second_item =
+      CreateMock(/*id=*/1, first_item->GetStartTime());
+  CreateTracker();
+
+  EXPECT_EQ(tracker()->GetItemForTesting(0), second_item);
+  EXPECT_EQ(tracker()->GetItemForTesting(1), first_item);
+
+  tracker()->OnDownloadRemoved(manager(), first_item);
+  EXPECT_EQ(tracker()->GetItemForTesting(0), second_item);
+  EXPECT_FALSE(tracker()->GetItemForTesting(1));
+}
+
+// Items that share both a start time and an ID (e.g. from regular and Incognito
+// managers) are kept distinct by pointer order, and removing one leaves the
+// other in place.
+TEST_F(DownloadsListTrackerTest, SameStartTimeAndIdItems) {
+  DownloadItem* first_item = CreateNextItem();
+  DownloadItem* second_item =
+      CreateMock(first_item->GetId(), first_item->GetStartTime());
+  CreateTracker();
+
+  const std::vector<const DownloadItem*> items = {
+      tracker()->GetItemForTesting(0), tracker()->GetItemForTesting(1)};
+  EXPECT_THAT(items, testing::UnorderedElementsAre(first_item, second_item));
+  EXPECT_FALSE(tracker()->GetItemForTesting(2));
+
+  tracker()->OnDownloadRemoved(manager(), first_item);
+  EXPECT_EQ(tracker()->GetItemForTesting(0), second_item);
+  EXPECT_FALSE(tracker()->GetItemForTesting(1));
+}
+
 // URL longer than 2M.
 TEST_F(DownloadsListTrackerTest, CreateDownloadData_UrlFormatting_VeryLong) {
   std::string url = "https://" + std::string(2 * 1024 * 1024, 'a') + ".test";

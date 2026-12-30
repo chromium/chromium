@@ -5,12 +5,15 @@
 #include "chrome/browser/ui/webui/downloads/downloads_list_tracker.h"
 
 #include <algorithm>
+#include <functional>
 #include <iterator>
 #include <optional>
+#include <ranges>
 #include <string>
 #include <utility>
 #include <vector>
 
+#include "base/check_op.h"
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
@@ -253,28 +256,19 @@ void DownloadsListTracker::Stop() {
 }
 
 int DownloadsListTracker::NumDangerousItemsSent() const {
-  auto sent_items_end_it = sorted_items_.begin();
-  std::advance(sent_items_end_it, sent_to_page_);
-
   return std::ranges::count_if(
-      sorted_items_.begin(), sent_items_end_it,
+      GetSentItems(),
       [](download::DownloadItem* item) { return item->IsDangerous(); });
 }
 
 download::DownloadItem* DownloadsListTracker::GetFirstActiveWarningItem() {
-  auto sent_items_end_it = sorted_items_.begin();
-  std::advance(sent_items_end_it, sent_to_page_);
-
-  auto iter = std::ranges::find_if(
-      sorted_items_.begin(), sent_items_end_it,
-      [](download::DownloadItem* item) {
+  auto sent_items = GetSentItems();
+  auto iter =
+      std::ranges::find_if(sent_items, [](download::DownloadItem* item) {
         return item->GetState() != download::DownloadItem::CANCELLED &&
                item->IsDangerous();
       });
-  if (iter != sent_items_end_it) {
-    return *iter;
-  }
-  return nullptr;
+  return iter != sent_items.end() ? *iter : nullptr;
 }
 
 DownloadManager* DownloadsListTracker::GetMainNotifierManager() const {
@@ -291,7 +285,12 @@ void DownloadsListTracker::OnDownloadCreated(DownloadManager* manager,
   // are confident it won't be triggered.
   DCHECK_EQ(0u, sorted_items_.count(download_item));
   if (should_show_.Run(*download_item)) {
-    InsertItem(sorted_items_.insert(download_item).first);
+    // Only notify the page if the item was actually added. Otherwise the page
+    // gets a duplicate row and `sent_to_page_` exceeds `sorted_items_.size()`.
+    auto [it, inserted] = sorted_items_.insert(download_item);
+    if (inserted) {
+      InsertItem(it);
+    }
   }
 }
 
@@ -558,7 +557,18 @@ bool DownloadsListTracker::ShouldShow(const DownloadItem& item) const {
 bool DownloadsListTracker::StartTimeComparator::operator()(
     const download::DownloadItem* a,
     const download::DownloadItem* b) const {
-  return a->GetStartTime() > b->GetStartTime();
+  // Newest first. Break ties so that distinct items never compare equal, which
+  // would make the set drop one of them.
+  const base::Time a_start_time = a->GetStartTime();
+  const base::Time b_start_time = b->GetStartTime();
+  if (a_start_time != b_start_time) {
+    return a_start_time > b_start_time;
+  }
+  if (a->GetId() != b->GetId()) {
+    return a->GetId() > b->GetId();
+  }
+  // IDs can collide between the regular and off-the-record managers.
+  return std::less<>()(a, b);
 }
 
 void DownloadsListTracker::Init() {
@@ -615,6 +625,14 @@ void DownloadsListTracker::UpdateItem(const SortedSet::iterator& update) {
 
   page_->UpdateItem(static_cast<int>(GetIndex(update)),
                     CreateDownloadData(*update));
+}
+
+std::ranges::subrange<DownloadsListTracker::SortedSet::const_iterator>
+DownloadsListTracker::GetSentItems() const {
+  CHECK_LE(sent_to_page_, sorted_items_.size(), base::NotFatalUntil::M164);
+  return {sorted_items_.begin(),
+          std::next(sorted_items_.begin(),
+                    std::min(sent_to_page_, sorted_items_.size()))};
 }
 
 size_t DownloadsListTracker::GetIndex(const SortedSet::iterator& item) const {

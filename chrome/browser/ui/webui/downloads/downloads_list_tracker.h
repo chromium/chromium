@@ -8,6 +8,7 @@
 #include <stddef.h>
 
 #include <memory>
+#include <ranges>
 #include <set>
 #include <string>
 
@@ -137,6 +138,10 @@ class DownloadsListTracker
 
   // Whether |item| should show on the current page.
   bool ShouldShow(const download::DownloadItem& item) const;
+
+  // Returns the items already sent to the page. Clamped to `sorted_items_` in
+  // case `sent_to_page_` ever exceeds its size.
+  std::ranges::subrange<SortedSet::const_iterator> GetSentItems() const;
 
   // Returns the index of |item| in |sorted_items_|.
   size_t GetIndex(const SortedSet::iterator& item) const;
