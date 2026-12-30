@@ -85,7 +85,6 @@ def create_cc_defaults_module(context: translation_context.TranslationContext):
         '-Wno-non-virtual-dtor',
         '-Wno-macro-redefined',
         '-Wno-sign-compare',
-        '-Wno-sign-promo',
         '-Wno-ambiguous-reversed-operator',  # needed for icui18n
         '-Wno-unreachable-code-loop-increment',  # needed for icui18n
         # b/330508686 disable coverage profiling for files or function in this list.
