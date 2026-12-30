@@ -94,9 +94,7 @@ TEST_F(BubbleCloserTest, ClickInsideAndOut) {
 }
 
 // Test that right-clicking the window to display a context menu works.
-// TODO(crbug.com/532709562): Re-enable once Mac-26 NSWindow teardown flake
-// is fixed.
-TEST_F(BubbleCloserTest, DISABLED_RightClickOutsideClosesWithContextMenu) {
+TEST_F(BubbleCloserTest, RightClickOutsideClosesWithContextMenu) {
   NSMenu* context_menu = [[NSMenu alloc] initWithTitle:@""];
   [context_menu addItemWithTitle:@"ContextMenuTest"
                           action:nil
