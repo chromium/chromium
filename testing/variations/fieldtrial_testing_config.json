@@ -2240,6 +2240,7 @@
                 {
                     "name": "Enabled",
                     "enable_features": [
+                        "AllowKeyDownInKeyPressListeners",
                         "AutofillAndroidKeyboardAccessoryHoverPreview"
                     ]
                 }

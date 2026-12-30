@@ -5887,8 +5887,8 @@ inline constexpr char kAutofillAndroidKeyboardAccessoryHoverPreviewName[] =
     "Autofill Keyboard Accessory Hover Preview on Android";
 inline constexpr char
     kAutofillAndroidKeyboardAccessoryHoverPreviewDescription[] =
-        "When enabled, hovering over suggestions in the Android keyboard "
-        "accessory previews the suggestion.";
+        "When enabled, hovering over or navigating to suggestions with the "
+        "keyboard in the Android keyboard accessory previews them.";
 
 inline constexpr char kAutofillAndroidDesktopKeyboardAccessoryRevampName[] =
     "Move keyboard accessory to top on devices with large form factors";

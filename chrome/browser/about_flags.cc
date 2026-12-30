@@ -11455,8 +11455,13 @@ const FeatureEntry kFeatureEntries[] = {
      flag_descriptions::
          kAutofillAndroidKeyboardAccessoryHoverPreviewDescription,
      kOsAndroid,
-     FEATURE_VALUE_TYPE(
-         autofill::features::kAutofillAndroidKeyboardAccessoryHoverPreview)},
+     ENABLE_DISABLE_VALUE_TYPE_AND_VALUE(
+         switches::kEnableFeatures,
+         "AutofillAndroidKeyboardAccessoryHoverPreview,"
+         "AllowKeyDownInKeyPressListeners",
+         switches::kDisableFeatures,
+         "AutofillAndroidKeyboardAccessoryHoverPreview,"
+         "AllowKeyDownInKeyPressListeners")},
 #endif  // BUILDFLAG(IS_ANDROID)
 
 #if !BUILDFLAG(IS_ANDROID)
