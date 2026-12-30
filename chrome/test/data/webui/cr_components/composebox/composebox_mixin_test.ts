@@ -1566,8 +1566,7 @@ suite('ComposeboxMixinTest', () => {
 
       const input = inputComponent.inputElement as HTMLTextAreaElement;
       const matchesElement = element.getDropdownElement();
-      const wrapper = inputComponent.shadowRoot.querySelector<HTMLElement>(
-          '#inputWrapper')!;
+      const wrapper = inputComponent.$.inputWrapper;
 
       // 1. Establish height lock with multiline text.
       const initialHeight = wrapper.clientHeight;

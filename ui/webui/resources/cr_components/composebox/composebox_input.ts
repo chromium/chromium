@@ -5,6 +5,7 @@
 import '//resources/cr_elements/cr_icon_button/cr_icon_button.js';
 
 import {I18nMixinLit} from '//resources/cr_elements/i18n_mixin_lit.js';
+import {assert} from '//resources/js/assert.js';
 import {CrLitElement} from '//resources/lit/v3_0/lit.rollup.js';
 import type {PropertyValues} from '//resources/lit/v3_0/lit.rollup.js';
 
@@ -70,6 +71,12 @@ export interface ComposeboxChip {
   description?: string;
   emoji?: string;
   iconUrl?: string;
+}
+
+export interface ComposeboxInputElement {
+  $: {
+    inputWrapper: HTMLElement,
+  };
 }
 
 export class ComposeboxInputElement extends I18nMixinLit
@@ -140,7 +147,9 @@ export class ComposeboxInputElement extends I18nMixinLit
   private isRtl_: boolean = false;
 
   get inputElement(): HTMLElement {
-    return this.shadowRoot.querySelector<HTMLElement>('#input')!;
+    const input = this.shadowRoot.querySelector<HTMLElement>('#input');
+    assert(input);
+    return input;
   }
 
   override connectedCallback() {
@@ -176,7 +185,7 @@ export class ComposeboxInputElement extends I18nMixinLit
   override updated(changedProperties: PropertyValues<this>) {
     super.updated(changedProperties);
 
-    const inputEl = this.shadowRoot.querySelector<HTMLElement>('#input')!;
+    const inputEl = this.inputElement;
 
     if (changedProperties.has('input')) {
       if (this.composeboxSkillsEnabled) {
@@ -200,8 +209,7 @@ export class ComposeboxInputElement extends I18nMixinLit
       if (!this.input) {
         this.resetHeight();
       } else if (this.skipEmptyHeightLock && this.lockedMinHeight_ === 0) {
-        const inputWrapper =
-            this.shadowRoot.querySelector<HTMLElement>('#inputWrapper')!;
+        const inputWrapper = this.$.inputWrapper;
         this.lockedMinHeight_ = inputWrapper.clientHeight;
         inputWrapper.style.minHeight = `${this.lockedMinHeight_}px`;
       }
@@ -266,7 +274,7 @@ export class ComposeboxInputElement extends I18nMixinLit
     if (!smartCompose) {
       return;
     }
-    const input = this.shadowRoot.querySelector<HTMLElement>('#input')!;
+    const input = this.inputElement;
 
     // Convergence guard: short-circuit when the currently set inline
     // min-height already matches the rendered #smartCompose height.
@@ -334,8 +342,7 @@ export class ComposeboxInputElement extends I18nMixinLit
 
   protected onInputInput_(e: Event) {
     if (this.composeboxSkillsEnabled) {
-      this.input =
-          getPlainText(this.shadowRoot.querySelector<HTMLElement>('#input')!);
+      this.input = getPlainText(this.inputElement);
     } else {
       this.input = (e.target as HTMLTextAreaElement).value;
     }
@@ -438,7 +445,7 @@ export class ComposeboxInputElement extends I18nMixinLit
       }
       const ctx = this.measurementContext_;
       if (ctx) {
-        const input = this.shadowRoot.querySelector<HTMLElement>('#input')!;
+        const input = this.inputElement;
         // Cache the padding and width. Padding never changes and the width
         // don't change often. Calling calling `getComputedStyle` and
         // `clientWidth` can be expensive. This makes it so we are performing
@@ -494,10 +501,7 @@ export class ComposeboxInputElement extends I18nMixinLit
     if (this.resizeObserver_) {
       return;
     }
-    const inputWrapper = this.shadowRoot.getElementById('inputWrapper');
-    if (!inputWrapper) {
-      return;
-    }
+    const inputWrapper = this.$.inputWrapper;
 
     this.lastObservedInputWrapperWidth_ = inputWrapper.clientWidth;
     this.resizeObserver_ = new ResizeObserver(() => {
@@ -547,13 +551,11 @@ export class ComposeboxInputElement extends I18nMixinLit
   // changes (e.g. via the right-click Writing Direction context menu).
   updateDirection() {
     const input = this.shadowRoot.querySelector<HTMLElement>('#input');
-    const inputWrapper =
-        this.shadowRoot.querySelector<HTMLElement>('#inputWrapper');
-    if (input && inputWrapper) {
+    if (input) {
       if (input.hasAttribute('dir')) {
-        inputWrapper.setAttribute('dir', input.getAttribute('dir')!);
+        this.$.inputWrapper.setAttribute('dir', input.getAttribute('dir')!);
       } else {
-        inputWrapper.removeAttribute('dir');
+        this.$.inputWrapper.removeAttribute('dir');
       }
     }
     this.isRtl_ = window.getComputedStyle(input ?? this).direction === 'rtl';
@@ -569,7 +571,7 @@ export class ComposeboxInputElement extends I18nMixinLit
   }
 
   private focusAndEnsureSelection_() {
-    const input = this.shadowRoot.querySelector<HTMLElement>('#input')!;
+    const input = this.inputElement;
     input.focus();
     const sel = this.shadowRoot.getSelection();
     const isSelectionInside =
@@ -586,7 +588,7 @@ export class ComposeboxInputElement extends I18nMixinLit
       trustedHtml = chipPolicy!.createHTML(rawHtml);
     }
     this.focusAndEnsureSelection_();
-    const input = this.shadowRoot.querySelector<HTMLElement>('#input')!;
+    const input = this.inputElement;
     // Temporarily switch to 'true' so that Blink does not strip HTML tags
     // (such as .aim-chip spans) during execCommand('insertHTML'), while still
     // preserving the native undo/redo stack. Revert immediately to
@@ -621,7 +623,7 @@ export class ComposeboxInputElement extends I18nMixinLit
         return;
       }
 
-      const input = this.shadowRoot.querySelector<HTMLElement>('#input')!;
+      const input = this.inputElement;
       for (const node of input.childNodes) {
         if (node.nodeType === Node.TEXT_NODE) {
           const text = node.textContent || '';
@@ -734,16 +736,15 @@ export class ComposeboxInputElement extends I18nMixinLit
   resetHeight() {
     this.heightLockGeneration_++;
     this.lockedMinHeight_ = 0;
-    this.shadowRoot.querySelector<HTMLElement>('#input')!.style.minHeight = '';
-    const inputWrapper =
-        this.shadowRoot.querySelector<HTMLElement>('#inputWrapper');
-    if (inputWrapper) {
-      inputWrapper.style.minHeight = '';
-    }
+    this.inputElement.style.minHeight = '';
+    this.$.inputWrapper.style.minHeight = '';
   }
 
   getSelectionEnd(): number {
-    const input = this.shadowRoot.querySelector<HTMLElement>('#input')!;
+    if (!this.hasUpdated) {
+      return this.input ? this.input.length : 0;
+    }
+    const input = this.inputElement;
     const isFocused = this.shadowRoot?.activeElement === input;
     if (!isFocused) {
       return this.input ? this.input.length : 0;

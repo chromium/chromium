@@ -224,8 +224,7 @@ suite('ComposeboxScrollCaret', () => {
   });
 
   test('InputWrapperIsScrollContainer', () => {
-    const inputWrapper =
-        inputElement.shadowRoot.querySelector<HTMLElement>('#inputWrapper');
+    const inputWrapper = inputElement.$.inputWrapper;
     assertTrue(!!inputWrapper);
 
     const overflowY = window.getComputedStyle(inputWrapper).overflowY;
@@ -245,8 +244,7 @@ suite('ComposeboxScrollCaret', () => {
         inputElement.shadowRoot.querySelector<HTMLTextAreaElement>('#input')!;
     const mirror =
         inputElement.shadowRoot.querySelector<HTMLElement>('#mirror');
-    const inputWrapper =
-        inputElement.shadowRoot.querySelector<HTMLElement>('#inputWrapper');
+    const inputWrapper = inputElement.$.inputWrapper;
     assertTrue(!!input);
     assertTrue(!!mirror);
     assertTrue(!!inputWrapper);
@@ -279,8 +277,7 @@ suite('ComposeboxScrollCaret', () => {
   });
 
   test('MaskImageOnWrapper', () => {
-    const inputWrapper =
-        inputElement.shadowRoot.querySelector<HTMLElement>('#inputWrapper');
+    const inputWrapper = inputElement.$.inputWrapper;
     assertTrue(!!inputWrapper);
 
     // The mask-image should be on the input wrapper.
@@ -306,8 +303,7 @@ suite('ComposeboxScrollCaret', () => {
         inputElement.shadowRoot.querySelector<HTMLTextAreaElement>('#input')!;
     const mirror =
         inputElement.shadowRoot.querySelector<HTMLElement>('#mirror');
-    const inputWrapper =
-        inputElement.shadowRoot.querySelector<HTMLElement>('#inputWrapper');
+    const inputWrapper = inputElement.$.inputWrapper;
     assertTrue(!!input);
     assertTrue(!!mirror);
     assertTrue(!!inputWrapper);
@@ -342,8 +338,7 @@ suite('ComposeboxScrollCaret', () => {
         inputElement.shadowRoot.querySelector<HTMLTextAreaElement>('#input')!;
     const mirror =
         inputElement.shadowRoot.querySelector<HTMLElement>('#mirror');
-    const inputWrapper =
-        inputElement.shadowRoot.querySelector<HTMLElement>('#inputWrapper');
+    const inputWrapper = inputElement.$.inputWrapper;
     assertTrue(!!input);
     assertTrue(!!mirror);
     assertTrue(!!inputWrapper);
@@ -602,8 +597,7 @@ suite('ComposeboxScrollCaret', () => {
     document.body.style.height = '600px';
     inputElement.style.width = '100%';
 
-    const wrapper =
-        inputElement.shadowRoot.querySelector<HTMLElement>('#inputWrapper');
+    const wrapper = inputElement.$.inputWrapper;
     const input =
         inputElement.shadowRoot.querySelector<HTMLTextAreaElement>('#input')!;
     assertTrue(!!wrapper);
@@ -637,8 +631,7 @@ suite('ComposeboxScrollCaret', () => {
         inputElement.style.width = '100%';
         inputElement.style.setProperty('--text-input-max-height', '500px');
 
-        const wrapper =
-            inputElement.shadowRoot.querySelector<HTMLElement>('#inputWrapper');
+        const wrapper = inputElement.$.inputWrapper;
         const input =
             inputElement.shadowRoot.querySelector<HTMLTextAreaElement>(
                 '#input')!;
@@ -996,8 +989,7 @@ suite('ComposeboxCaretGeometry', () => {
     inputElement.style.setProperty('--text-input-inline-end-spacing', '80px');
     const input =
         inputElement.shadowRoot.querySelector<HTMLTextAreaElement>('#input')!;
-    const inputWrapper =
-        inputElement.shadowRoot.querySelector<HTMLElement>('#inputWrapper')!;
+    const inputWrapper = inputElement.$.inputWrapper;
     const caret = inputElement.shadowRoot.querySelector<HTMLElement>('#caret')!;
     const cancelIcon =
         inputElement.shadowRoot.querySelector<HTMLElement>('#cancelIcon')!;
