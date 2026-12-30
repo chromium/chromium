@@ -708,6 +708,9 @@ export const ToolbarActionContainerMixin =
         }
 
         onActionDrop(e: DragEvent) {
+          if (!this.isDragging_) {
+            return;
+          }
           if (!e.dataTransfer ||
               !e.dataTransfer.types.includes(this.getMimeType())) {
             return;
@@ -739,7 +742,8 @@ export const ToolbarActionContainerMixin =
 
             this.moveItem(itemId, targetIndex);
           } catch (_err) {
-            this.draggedItemId_ = null;
+            e.stopPropagation();
+            this.clearPlaceholderAndRevert_();
           }
         }
 
@@ -788,6 +792,9 @@ export const ToolbarActionContainerMixin =
         }
 
         private onHostDragover_(e: DragEvent) {
+          if (!this.isDragging_) {
+            return;
+          }
           if (e.dataTransfer &&
               e.dataTransfer.types.includes(this.getMimeType())) {
             e.preventDefault();
@@ -796,7 +803,7 @@ export const ToolbarActionContainerMixin =
         }
 
         private onHostDrop_(e: DragEvent) {
-          if (this.didDrop_) {
+          if (this.didDrop_ || !this.isDragging_) {
             return;
           }
 

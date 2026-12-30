@@ -850,4 +850,120 @@ suite('ToolbarActionContainerMixinTest', function() {
       pinnedActions.remove();
     }
   });
+
+  test('RejectsUntrustedDragOverAndDropWhenNoDragActive', async function() {
+    element.states = [
+      {id: 'a', name: 'Item A'},
+      {id: 'b', name: 'Item B'},
+    ];
+    await microtasksFinished();
+
+    let moveItemCalled = false;
+    element.moveItem = () => {
+      moveItemCalled = true;
+    };
+
+    // Host dragover with the container's MIME type must not accept the drop
+    // when no internal toolbar drag is active.
+    const hostDragOverEvent = new DragEvent('dragover', {
+      bubbles: true,
+      composed: true,
+      cancelable: true,
+    });
+    const hostDragOverDataTransfer = {
+      types: ['application/x-test'],
+      dropEffect: 'none',
+    };
+    Object.defineProperty(hostDragOverEvent, 'dataTransfer', {
+      value: hostDragOverDataTransfer,
+    });
+    element.dispatchEvent(hostDragOverEvent);
+    assertFalse(hostDragOverEvent.defaultPrevented);
+    assertEquals('none', hostDragOverDataTransfer.dropEffect);
+
+    // onActionDrop must return immediately without reading dataTransfer or
+    // preventing default when no internal toolbar drag is active.
+    let actionDropGetDataCalled = false;
+    let actionDropPreventDefaultCalled = false;
+    let actionDropStopPropagationCalled = false;
+    const actionDropEvent = {
+      preventDefault: () => {
+        actionDropPreventDefaultCalled = true;
+      },
+      stopPropagation: () => {
+        actionDropStopPropagationCalled = true;
+      },
+      dataTransfer: {
+        types: ['application/x-test'],
+        getData: () => {
+          actionDropGetDataCalled = true;
+          return JSON.stringify({itemId: 'a'});
+        },
+      },
+    } as unknown as DragEvent;
+    element.onActionDrop(actionDropEvent);
+    assertFalse(actionDropGetDataCalled);
+    assertFalse(actionDropPreventDefaultCalled);
+    assertFalse(actionDropStopPropagationCalled);
+    assertFalse(moveItemCalled);
+
+    // Host drop must return immediately without reading dataTransfer or
+    // preventing default when no internal toolbar drag is active.
+    let hostDropGetDataCalled = false;
+    const hostDropEvent = new DragEvent('drop', {
+      bubbles: true,
+      composed: true,
+      cancelable: true,
+    });
+    Object.defineProperty(hostDropEvent, 'dataTransfer', {
+      value: {
+        types: ['application/x-test'],
+        getData: () => {
+          hostDropGetDataCalled = true;
+          return JSON.stringify({itemId: 'a'});
+        },
+      },
+    });
+    element.dispatchEvent(hostDropEvent);
+    assertFalse(hostDropGetDataCalled);
+    assertFalse(hostDropEvent.defaultPrevented);
+    assertFalse(moveItemCalled);
+  });
+
+  test('ClearsPlaceholderWhenActionDropJsonParseFails', async function() {
+    element.states = [
+      {id: 'a', name: 'Item A'},
+      {id: 'b', name: 'Item B'},
+    ];
+    await microtasksFinished();
+
+    // Start a local drag on 'a'.
+    element.fire('toolbar-action-drag-start', {itemId: 'a'});
+    await microtasksFinished();
+    assertTrue(element.keyedStates[0]!.dragPlaceholder === true);
+
+    // Simulate a drop on an action with malformed JSON.
+    let stopPropagationCalled = false;
+    const malformedDropEvent = {
+      preventDefault: () => {},
+      stopPropagation: () => {
+        stopPropagationCalled = true;
+      },
+      dataTransfer: {
+        types: ['application/x-test'],
+        getData: () => '{invalid json',
+      },
+    } as unknown as DragEvent;
+    element.onActionDrop(malformedDropEvent);
+    await microtasksFinished();
+
+    // Placeholder should be cleared and propagation stopped.
+    assertTrue(stopPropagationCalled);
+    assertFalse(element.keyedStates[0]!.dragPlaceholder === true);
+
+    // Subsequent drag-end should still see the active drag and clean up.
+    element.fire('toolbar-action-drag-end', {itemId: 'a', dropEffect: 'none'});
+    await microtasksFinished();
+    assertFalse(element.keyedStates[0]!.dragPlaceholder === true);
+  });
 });
