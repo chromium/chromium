@@ -7,6 +7,8 @@
 #include <stdint.h>
 #include <va/va.h>
 
+#include <algorithm>
+
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
 #include "base/memory/ptr_util.h"
@@ -32,11 +34,9 @@ namespace media {
 namespace {
 
 bool IsSupported(const ImageProcessorBackend::PortConfig& config) {
-  if (!config.fourcc.ToVAFourCC())
-    return false;
-  const uint32_t va_fourcc = *config.fourcc.ToVAFourCC();
-  if (!VaapiWrapper::IsVppFormatSupported(va_fourcc)) {
-    VLOGF(2) << "Unsupported format: VA_FOURCC_" << FourccToString(va_fourcc);
+  if (!std::ranges::contains(VaapiWrapper::GetVppSupportedFormats(),
+                             config.fourcc)) {
+    VLOGF(2) << "Unsupported format: " << config.fourcc.ToString();
     return false;
   }
   if (!VaapiWrapper::IsVppResolutionAllowed(config.size)) {

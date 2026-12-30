@@ -929,9 +929,25 @@ VaapiVideoDecoder::AllocateCustomFrame(VideoPixelFormat format,
       // linear (TILING_NONE) ARGB surfaces when the VPP write hint is absent,
       // and Linux X11 DRI3 1-copy imports require linear buffers
       // (crbug.com/406006668, crbug.com/593460343).
-      surface = vaapi_wrapper_->CreateVASurfaceWithUsageHints(
-          VA_RT_FORMAT_RGB32, coded_size,
-          {VaapiWrapper::SurfaceUsageHint::kGeneric});
+      // On Mesa Gallium, VA_RT_FORMAT_RGB32 without an explicit pixel format
+      // relies on the driver's default; explicitly request VA_FOURCC_BGRA when
+      // VPP advertises it.
+      if (VaapiWrapper::GetImplementationType() ==
+              VAImplementation::kMesaGallium &&
+          VaapiWrapper::IsVppFormatSupported(VA_FOURCC_BGRA)) {
+        auto surfaces = vaapi_wrapper_->CreateScopedVASurfaces(
+            VA_RT_FORMAT_RGB32, coded_size,
+            {VaapiWrapper::SurfaceUsageHint::kGeneric}, /*num_surfaces=*/1u,
+            /*visible_size=*/std::nullopt,
+            /*va_fourcc=*/VA_FOURCC_BGRA);
+        if (!surfaces.empty()) {
+          surface = std::move(surfaces[0]);
+        }
+      } else {
+        surface = vaapi_wrapper_->CreateVASurfaceWithUsageHints(
+            VA_RT_FORMAT_RGB32, coded_size,
+            {VaapiWrapper::SurfaceUsageHint::kGeneric});
+      }
       break;
     }
     default: {

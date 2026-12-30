@@ -665,7 +665,7 @@ class MEDIA_GPU_EXPORT VaapiWrapper
 
   // Syncs and exports |va_surface_id| as a gfx::NativePixmapDmaBuf. Currently,
   // the only VAAPI surface pixel formats supported are VA_FOURCC_IMC3,
-  // VA_FOURCC_NV12, VA_FOURCC_P010 and VA_FOURCC_ARGB.
+  // VA_FOURCC_NV12, VA_FOURCC_P010, VA_FOURCC_ARGB and VA_FOURCC_BGRA.
   //
   // Notes:
   //

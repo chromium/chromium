@@ -155,6 +155,11 @@ TEST(FourccTest, FromVaFourCCAndBack) {
   CheckFromVAFourCCAndBack(VA_FOURCC_YUY2);
   CheckFromVAFourCCAndBack(VA_FOURCC_P010);
   CheckFromVAFourCCAndBack(VA_FOURCC_ARGB);
+  // Mesa Gallium <= 25.0 advertises VA_FOURCC_BGRA for little-endian B8G8R8A8
+  // (AR24), while ToVAFourCC() canonically returns VA_FOURCC_ARGB.
+  EXPECT_EQ(Fourcc(Fourcc::AR24), Fourcc::FromVAFourCC(VA_FOURCC_BGRA));
+  EXPECT_EQ(static_cast<uint32_t>(VA_FOURCC_ARGB),
+            Fourcc::FromVAFourCC(VA_FOURCC_BGRA)->ToVAFourCC());
 }
 
 TEST(FourccTest, VAFourCCToVideoPixelFormat) {
@@ -172,6 +177,8 @@ TEST(FourccTest, VAFourCCToVideoPixelFormat) {
             Fourcc::FromVAFourCC(VA_FOURCC_P010)->ToVideoPixelFormat());
   EXPECT_EQ(PIXEL_FORMAT_ARGB,
             Fourcc::FromVAFourCC(VA_FOURCC_ARGB)->ToVideoPixelFormat());
+  EXPECT_EQ(PIXEL_FORMAT_ARGB,
+            Fourcc::FromVAFourCC(VA_FOURCC_BGRA)->ToVideoPixelFormat());
 }
 
 TEST(FourccTest, VideoPixelFormatToVAFourCC) {

@@ -247,6 +247,9 @@ std::optional<Fourcc> Fourcc::FromVAFourCC(uint32_t va_fourcc) {
     case VA_FOURCC_P010:
       return Fourcc(P010);
     case VA_FOURCC_ARGB:
+    // Intel drivers report VA_FOURCC_ARGB while Mesa Gallium <= 25.0 reports
+    // VA_FOURCC_BGRA for little-endian B8G8R8A8 (DRM AR24).
+    case VA_FOURCC_BGRA:
       return Fourcc(AR24);
   }
   DVLOGF(3) << "Unmapped VAFourCC: " << FourccToString(va_fourcc);

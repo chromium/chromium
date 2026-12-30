@@ -159,10 +159,6 @@ crbug.com/479096333 [ mac amd-0x67ef ] WebRTC_Hardware_Decode_Loopback_AV1 [ Fai
 crbug.com/525087041 [ mac intel-0x3e9b ] WebRTC_Hardware_Decode_Loopback_H265 [ Failure ]
 crbug.com/525087041 [ mac intel-0x3e9b ] WebRTC_Hardware_Encode_Loopback_H265 [ Failure ]
 
-crbug.com/542268655 [ linux amd-0x7480 ] WebRTC_Hardware_Decode_Loopback_AV1 [ Failure ]
-crbug.com/542268655 [ linux amd-0x7480 ] WebRTC_Hardware_Decode_Loopback_H264 [ Failure ]
-crbug.com/542268655 [ linux amd-0x7480 ] WebRTC_Hardware_Decode_Loopback_VP9 [ Failure ]
-
 crbug.com/567498726 [ mac asan apple-angle-metal-renderer:-apple-m2 ] WebRTC_Hardware_Decode_Loopback_H265 [ Failure ]
 
 #######################################################################

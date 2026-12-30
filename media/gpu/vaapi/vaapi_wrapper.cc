@@ -1168,7 +1168,24 @@ bool GetRequiredAttribs(const base::Lock* va_lock,
         {VAConfigAttribProtectedContentCipherMode, VA_PC_CIPHER_MODE_CTR});
 #endif
   } else {
-    required_attribs->push_back({VAConfigAttribRTFormat, VA_RT_FORMAT_YUV420});
+    uint32_t rt_format = VA_RT_FORMAT_YUV420;
+#if BUILDFLAG(IS_LINUX)
+    if (mode == VaapiWrapper::kVideoProcess) {
+      // OR in VA_RT_FORMAT_RGB32 when supported so drivers that filter
+      // vaQuerySurfaceAttributes() by the config's RT format (e.g., Mesa <=
+      // 25.0) expose RGB32/BGRA VPP formats alongside YUV420, and the runtime
+      // VPP VAConfig includes both.
+      VAConfigAttrib attrib{};
+      attrib.type = VAConfigAttribRTFormat;
+      if (vaGetConfigAttributes(va_display, profile, entrypoint, &attrib, 1) ==
+              VA_STATUS_SUCCESS &&
+          attrib.value != VA_ATTRIB_NOT_SUPPORTED &&
+          (attrib.value & VA_RT_FORMAT_RGB32)) {
+        rt_format |= VA_RT_FORMAT_RGB32;
+      }
+    }
+#endif
+    required_attribs->push_back({VAConfigAttribRTFormat, rt_format});
   }
 
 #if BUILDFLAG(IS_CHROMEOS)
@@ -2410,8 +2427,9 @@ std::vector<Fourcc> VaapiWrapper::GetVppSupportedFormats() {
   std::vector<Fourcc> supported_fourccs;
   for (uint32_t pixel_format : profile_info->pixel_formats) {
     auto fourcc = Fourcc::FromVAFourCC(pixel_format);
-    if (!fourcc)
+    if (!fourcc || std::ranges::contains(supported_fourccs, *fourcc)) {
       continue;
+    }
     supported_fourccs.push_back(*fourcc);
   }
   return supported_fourccs;
@@ -3001,6 +3019,7 @@ VaapiWrapper::ExportVASurfaceAsNativePixmapDmaBufUnwrapped(
       si_format = viz::MultiPlaneFormat::kP010;
       break;
     case VA_FOURCC_ARGB:
+    case VA_FOURCC_BGRA:
       si_format = viz::SinglePlaneFormat::kBGRA_8888;
       break;
     default:
