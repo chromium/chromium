@@ -1052,6 +1052,29 @@ public class CastWebContentsActivityTest {
         verify(mWebContents, times(1)).removeObserver(any());
     }
 
+    @Test
+    public void testRenderProcessGoneWhileBackgroundedFinishesActivity() {
+        ArgumentCaptor<WebContentsObserver> observerCaptor =
+                ArgumentCaptor.forClass(WebContentsObserver.class);
+        mActivityLifecycle.create().start();
+        verify(mWebContents).addObserver(observerCaptor.capture());
+
+        mActivityLifecycle.stop();
+        observerCaptor.getValue().primaryMainFrameRenderProcessGone(0);
+        assertTrue(mActivity.isFinishing());
+    }
+
+    @Test
+    public void testRenderProcessGoneWhileStartedDoesNotFinishActivity() {
+        ArgumentCaptor<WebContentsObserver> observerCaptor =
+                ArgumentCaptor.forClass(WebContentsObserver.class);
+        mActivityLifecycle.create().start();
+        verify(mWebContents).addObserver(observerCaptor.capture());
+
+        observerCaptor.getValue().primaryMainFrameRenderProcessGone(0);
+        assertFalse(mActivity.isFinishing());
+    }
+
     private void assertWakeLockFlags(boolean keepScreenOn, boolean allowLockWhileScreenOn) {
         if (keepScreenOn) {
             Assert.assertTrue(

@@ -92,7 +92,8 @@ public class CastWebContentsActivity extends ComponentActivity {
             return "MediaPlaying{hasAudio=" + hasAudio + ", hasVideo=" + hasVideo + "}";
         }
 
-        public static Observable<MediaPlaying> observeFromWebContents(WebContents webContents) {
+        public static Observable<MediaPlaying> observeFromWebContents(
+                WebContents webContents, @Nullable Runnable onRenderProcessGone) {
             return observer -> {
                 Dict<Integer, MediaPlaying> dict = new Dict<>();
                 var webContentsObserver =
@@ -107,11 +108,22 @@ public class CastWebContentsActivity extends ComponentActivity {
                             public void mediaStoppedPlaying(int id) {
                                 dict.remove(id);
                             }
+
+                            @Override
+                            public void primaryMainFrameRenderProcessGone(int terminationStatus) {
+                                if (onRenderProcessGone != null) {
+                                    onRenderProcessGone.run();
+                                }
+                            }
                         };
                 return dict.values()
                         .subscribe(observer)
                         .and(() -> webContentsObserver.observe(null));
             };
+        }
+
+        public static Observable<MediaPlaying> observeFromWebContents(WebContents webContents) {
+            return observeFromWebContents(webContents, null);
         }
     }
 
@@ -119,6 +131,7 @@ public class CastWebContentsActivity extends ComponentActivity {
     private final Controller<Unit> mCreatedState = new Controller<>();
     // Tracks whether this Activity is between onStart() and onStop().
     private final Controller<Unit> mStartedState = new Controller<>();
+    private boolean mStarted;
     // Tracks the most recent Intent for the Activity.
     private final Controller<Intent> mGotIntentState = new Controller<>();
     // Tracks the most recent session id for the Activity. Derived from
@@ -297,6 +310,11 @@ public class CastWebContentsActivity extends ComponentActivity {
                             };
                         });
         mStartedState.subscribe(Observer.onOpen(mSurfaceAvailable::set));
+        mStartedState.subscribe(
+                x -> {
+                    mStarted = true;
+                    return () -> mStarted = false;
+                });
 
         // Set a flag to exit sleep mode when this activity starts.
         mCreatedState
@@ -323,7 +341,24 @@ public class CastWebContentsActivity extends ComponentActivity {
         final Observable<WebContents> webContentsState =
                 mCreatedState.ignoreAnd(startParamsState).map(params -> params.webContents);
         final Observable<MediaPlaying> mediaPlaying =
-                webContentsState.flatMap(MediaPlaying::observeFromWebContents).share();
+                webContentsState
+                        .flatMap(
+                                webContents ->
+                                        MediaPlaying.observeFromWebContents(
+                                                webContents,
+                                                () -> {
+                                                    Log.w(
+                                                            TAG,
+                                                            "Render process gone. Activity started"
+                                                                    + " state: %b",
+                                                            mStarted);
+                                                    if (!mStarted) {
+                                                        mIsFinishingState.set(
+                                                                "Render process terminated while"
+                                                                        + " backgrounded");
+                                                    }
+                                                }))
+                        .share();
         final var audioPlaying = any(mediaPlaying.filter(x -> x.hasAudio));
         final var videoPlaying = any(mediaPlaying.filter(x -> x.hasVideo));
 
