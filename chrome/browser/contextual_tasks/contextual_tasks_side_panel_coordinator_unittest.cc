@@ -13,10 +13,12 @@
 
 #include "base/functional/bind.h"
 #include "base/memory/raw_ptr.h"
+#include "base/memory/raw_ref.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/metrics/field_trial.h"
 #include "base/strings/strcat.h"
 #include "base/strings/string_number_conversions.h"
+#include "base/supports_user_data.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/metrics/user_action_tester.h"
 #include "base/test/run_until.h"
@@ -6056,6 +6058,36 @@ signin::AccountsInCookieJarInfo MakeAccountsInCookieJarInfo(bool signed_in) {
                                          {account});
 }
 
+// Re-enters `GetPanelWebContentsList()` during `WebContents` teardown, matching
+// `~ContextualSearchboxHandler()` -> `RemoveLocalTabUnderline()` ->
+// `IsPanelWebContents()`.
+class ReentrantPanelListReader : public base::SupportsUserData::Data {
+ public:
+  ReentrantPanelListReader(
+      ContextualTasksPanelController& controller,
+      base::OnceCallback<void(std::vector<content::WebContents*>)> on_destroy)
+      : controller_(controller), on_destroy_(std::move(on_destroy)) {}
+
+  ~ReentrantPanelListReader() override {
+    std::move(on_destroy_).Run(controller_->GetPanelWebContentsList());
+  }
+
+  static void Attach(
+      content::WebContents* web_contents,
+      ContextualTasksPanelController& controller,
+      base::OnceCallback<void(std::vector<content::WebContents*>)> on_destroy) {
+    web_contents->SetUserData(&kUserDataKey,
+                              std::make_unique<ReentrantPanelListReader>(
+                                  controller, std::move(on_destroy)));
+  }
+
+ private:
+  static constexpr int kUserDataKey = 0;
+
+  const raw_ref<ContextualTasksPanelController> controller_;
+  base::OnceCallback<void(std::vector<content::WebContents*>)> on_destroy_;
+};
+
 }  // namespace
 
 class ContextualTasksSidePanelCoordinatorWebSignOutTest
@@ -6775,6 +6807,144 @@ TEST_F(ContextualTasksSidePanelCoordinatorLegacyWebSignOutTest,
   coordinator_->OnActiveTabChanged(*tab_list_, second_tab);
   EXPECT_FALSE(GetWebContentsForTaskForTesting(closed_task_id));
   EXPECT_FALSE(ShouldBeOpen());
+}
+
+// Regression test for crbug.com/601189499: clearing the panel WebContents cache
+// on web sign-out must empty `task_id_to_web_contents_cache_` before destroying
+// entries so reentrant `GetPanelWebContentsList()` calls during WebContents
+// teardown do not walk freed `std::map` nodes.
+TEST_F(ContextualTasksSidePanelCoordinatorLegacyWebSignOutTest,
+       ReentrantPanelListReadDuringWebSignOutDoesNotCrash) {
+  // Use deterministic task IDs so `first_task_id` is the leftmost node in
+  // `task_id_to_web_contents_cache_` and is destroyed before `second_task_id`.
+  const base::Uuid first_task_id =
+      base::Uuid::ParseLowercase("00000000-0000-4000-8000-000000000001");
+  const base::Uuid second_task_id =
+      base::Uuid::ParseLowercase("ffffffff-ffff-4000-8000-ffffffffffff");
+  ASSERT_LT(first_task_id, second_task_id);
+
+  tabs::TabInterface* first_tab = tab_list_->GetActiveTab();
+  tabs::TabInterface* second_tab = CreateMockTab();
+  existing_tasks_.insert(first_task_id);
+  existing_tasks_.insert(second_task_id);
+  tab_to_task_[sessions::SessionTabHelper::IdForTab(first_tab->GetContents())] =
+      first_task_id;
+  tab_to_task_[sessions::SessionTabHelper::IdForTab(
+      second_tab->GetContents())] = second_task_id;
+
+  CreateCachedWebContentsForTesting(first_task_id, /*is_open=*/true);
+  CreateCachedWebContentsForTesting(second_task_id, /*is_open=*/true);
+  content::WebContents* second_panel_contents =
+      GetWebContentsForTaskForTesting(second_task_id);
+  ASSERT_TRUE(second_panel_contents);
+  SignIn();
+
+  base::test::TestFuture<std::vector<content::WebContents*>> observed_panels;
+  ReentrantPanelListReader::Attach(second_panel_contents, *coordinator_,
+                                   observed_panels.GetCallback());
+
+  ContextualTask replacement_1(base::Uuid::GenerateRandomV4());
+  ContextualTask replacement_2(base::Uuid::GenerateRandomV4());
+  existing_tasks_.insert(replacement_1.GetTaskId());
+  existing_tasks_.insert(replacement_2.GetTaskId());
+  EXPECT_CALL(*mock_controller_, CreateTask())
+      .WillOnce(Return(replacement_1))
+      .WillOnce(Return(replacement_2));
+
+  coordinator_->OnAccountsInCookieUpdated(
+      MakeAccountsInCookieJarInfo(/*signed_in=*/false),
+      GoogleServiceAuthError::AuthErrorNone());
+
+  ASSERT_TRUE(observed_panels.IsReady());
+  EXPECT_TRUE(observed_panels.Get().empty());
+  EXPECT_FALSE(GetWebContentsForTaskForTesting(first_task_id));
+  EXPECT_FALSE(GetWebContentsForTaskForTesting(second_task_id));
+}
+
+// Regression test for crbug.com/601189499: clearing the panel WebContents cache
+// on eligibility loss must empty `task_id_to_web_contents_cache_` before
+// destroying entries so reentrant `GetPanelWebContentsList()` calls during
+// WebContents teardown do not walk freed `std::map` nodes.
+TEST_F(ContextualTasksSidePanelCoordinatorLegacyWebSignOutTest,
+       ReentrantPanelListReadDuringEligibilityLossDoesNotCrash) {
+  NiceMock<MockContextualTasksEligibilityManager> eligibility_manager;
+  ON_CALL(eligibility_manager, IsSidePanelAvailable())
+      .WillByDefault(Return(false));
+  ON_CALL(eligibility_manager, IsEligibleWithoutIdentity())
+      .WillByDefault(Return(true));
+  ON_CALL(*mock_ui_service(), GetEligibilityManager())
+      .WillByDefault(Return(&eligibility_manager));
+
+  const base::Uuid first_task_id =
+      base::Uuid::ParseLowercase("00000000-0000-4000-8000-000000000001");
+  const base::Uuid second_task_id =
+      base::Uuid::ParseLowercase("ffffffff-ffff-4000-8000-ffffffffffff");
+  ASSERT_LT(first_task_id, second_task_id);
+
+  tabs::TabInterface* first_tab = tab_list_->GetActiveTab();
+  tabs::TabInterface* second_tab = CreateMockTab();
+  existing_tasks_.insert(first_task_id);
+  existing_tasks_.insert(second_task_id);
+  tab_to_task_[sessions::SessionTabHelper::IdForTab(first_tab->GetContents())] =
+      first_task_id;
+  tab_to_task_[sessions::SessionTabHelper::IdForTab(
+      second_tab->GetContents())] = second_task_id;
+
+  CreateCachedWebContentsForTesting(first_task_id, /*is_open=*/true);
+  CreateCachedWebContentsForTesting(second_task_id, /*is_open=*/true);
+  content::WebContents* second_panel_contents =
+      GetWebContentsForTaskForTesting(second_task_id);
+  ASSERT_TRUE(second_panel_contents);
+
+  base::test::TestFuture<std::vector<content::WebContents*>> observed_panels;
+  ReentrantPanelListReader::Attach(second_panel_contents, *coordinator_,
+                                   observed_panels.GetCallback());
+
+  TriggerOnEligibilityChange(false);
+
+  ASSERT_TRUE(observed_panels.IsReady());
+  EXPECT_TRUE(observed_panels.Get().empty());
+  EXPECT_EQ(0u, coordinator_->GetNumberOfActiveTasks());
+}
+
+// Regression test for crbug.com/601189499: erasing unused cached WebContents
+// must remove entries from `task_id_to_web_contents_cache_` before destroying
+// them so reentrant `GetPanelWebContentsList()` calls observe only surviving
+// panels.
+TEST_F(ContextualTasksSidePanelCoordinatorLegacyWebSignOutTest,
+       ReentrantPanelListReadDuringCleanUpUnusedWebContentsDoesNotCrash) {
+  const base::Uuid unused_task_id =
+      base::Uuid::ParseLowercase("00000000-0000-4000-8000-000000000001");
+  const base::Uuid active_task_id =
+      base::Uuid::ParseLowercase("ffffffff-ffff-4000-8000-ffffffffffff");
+
+  tabs::TabInterface* active_tab = tab_list_->GetActiveTab();
+  existing_tasks_.insert(unused_task_id);
+  existing_tasks_.insert(active_task_id);
+  tab_to_task_[sessions::SessionTabHelper::IdForTab(
+      active_tab->GetContents())] = active_task_id;
+
+  CreateCachedWebContentsForTesting(unused_task_id, /*is_open=*/false);
+  CreateCachedWebContentsForTesting(active_task_id, /*is_open=*/true);
+  content::WebContents* unused_panel_contents =
+      GetWebContentsForTaskForTesting(unused_task_id);
+  content::WebContents* active_panel_contents =
+      GetWebContentsForTaskForTesting(active_task_id);
+  ASSERT_TRUE(unused_panel_contents);
+  ASSERT_TRUE(active_panel_contents);
+
+  base::test::TestFuture<std::vector<content::WebContents*>> observed_panels;
+  ReentrantPanelListReader::Attach(unused_panel_contents, *coordinator_,
+                                   observed_panels.GetCallback());
+
+  CleanUpUnusedWebContents();
+
+  ASSERT_TRUE(observed_panels.IsReady());
+  EXPECT_THAT(observed_panels.Get(),
+              testing::ElementsAre(active_panel_contents));
+  EXPECT_FALSE(GetWebContentsForTaskForTesting(unused_task_id));
+  EXPECT_EQ(GetWebContentsForTaskForTesting(active_task_id),
+            active_panel_contents);
 }
 
 TEST_F(ContextualTasksSidePanelCoordinatorTest,

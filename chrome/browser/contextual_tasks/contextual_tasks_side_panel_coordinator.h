@@ -329,6 +329,10 @@ class ContextualTasksSidePanelCoordinator
   // Clean up unused WebContents.
   void CleanUpUnusedWebContents() override;
 
+  // Empties `task_id_to_web_contents_cache_` before destroying cached entries
+  // so reentrant callbacks during `WebContents` teardown see an empty cache.
+  void ClearWebContentsCache();
+
   // Update the associated WebContents for active tab. Returns whether the web
   // contents was changed.
   bool UpdateWebContentsForActiveTab();

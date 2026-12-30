@@ -1104,7 +1104,10 @@ void ContextualTasksSidePanelCoordinator::Close() {
       MaybeDetachWebContents(active_web_contents);
       for (auto it = task_id_to_web_contents_cache_.begin();
            it != task_id_to_web_contents_cache_.end(); ++it) {
-        if (it->second->web_contents.get() == active_web_contents) {
+        if (it->second &&
+            it->second->web_contents.get() == active_web_contents) {
+          std::unique_ptr<WebContentsCacheItem> removed_item =
+              std::move(it->second);
           task_id_to_web_contents_cache_.erase(it);
           break;
         }
@@ -1154,7 +1157,7 @@ void ContextualTasksSidePanelCoordinator::CloseAllForLockedFullscreen() {
   }
 
   RecordSessionEndMetrics();
-  task_id_to_web_contents_cache_.clear();
+  ClearWebContentsCache();
   tasks_pending_panel_rebuild_.clear();
   tabs_with_closed_panel_.clear();
 
@@ -1617,7 +1620,7 @@ ContextualTasksPanelController::EntrySource
 ContextualTasksSidePanelCoordinator::GetActiveEntrySource() const {
   if (content::WebContents* active_web_contents = GetActiveWebContents()) {
     for (const auto& it : task_id_to_web_contents_cache_) {
-      if (it.second->web_contents.get() == active_web_contents) {
+      if (it.second && it.second->web_contents.get() == active_web_contents) {
         return it.second->entry_source;
       }
     }
@@ -1679,7 +1682,8 @@ void ContextualTasksSidePanelCoordinator::TransferWebContentsFromTab(
     task_id_to_web_contents_cache_[task_id] = std::move(cache_item);
   } else {
     MaybeDetachWebContents(it->second->web_contents.get());
-    it->second->web_contents = std::move(web_contents);
+    std::unique_ptr<content::WebContents> old_web_contents =
+        std::exchange(it->second->web_contents, std::move(web_contents));
     it->second->web_contents_observer =
         std::make_unique<SidePanelWebContentsObserver>(
             it->second->web_contents.get(), base::NullCallback(),
@@ -1908,7 +1912,9 @@ std::vector<content::WebContents*>
 ContextualTasksSidePanelCoordinator::GetPanelWebContentsList() const {
   std::vector<content::WebContents*> result;
   for (const auto& [task_id, cache_item] : task_id_to_web_contents_cache_) {
-    result.push_back(cache_item->web_contents.get());
+    if (cache_item && cache_item->web_contents) {
+      result.push_back(cache_item->web_contents.get());
+    }
   }
   return result;
 }
@@ -1917,7 +1923,7 @@ ContextualTasksSidePanelCoordinator::WebContentsCacheItem*
 ContextualTasksSidePanelCoordinator::GetWebContentsCacheItemForWebContents(
     content::WebContents* web_contents) {
   for (auto& it : task_id_to_web_contents_cache_) {
-    if (it.second->web_contents.get() == web_contents) {
+    if (it.second && it.second->web_contents.get() == web_contents) {
       return it.second.get();
     }
   }
@@ -2264,7 +2270,7 @@ void ContextualTasksSidePanelCoordinator::
       RecordCacheItemSessionEndMetrics(*cache_item);
     }
   }
-  task_id_to_web_contents_cache_.clear();
+  ClearWebContentsCache();
 
   // Move this window's tabs to new zero-state tasks, pending a panel rebuild,
   // so that activating them (or the active tab below) loads a signed-out zero
@@ -2454,6 +2460,7 @@ void ContextualTasksSidePanelCoordinator::UpdatePanelVisibility() {
 void ContextualTasksSidePanelCoordinator::CleanUpUnusedWebContents() {
   std::set<SessionID> tab_ids =
       GetAllTabIdsInTabList(TabListInterface::From(browser_window_));
+  std::vector<std::unique_ptr<WebContentsCacheItem>> removed_items;
   for (auto it = task_id_to_web_contents_cache_.begin();
        it != task_id_to_web_contents_cache_.end();) {
     base::Uuid task_id = it->first;
@@ -2478,11 +2485,15 @@ void ContextualTasksSidePanelCoordinator::CleanUpUnusedWebContents() {
     if (!associated_with_tab || (!is_active && expired)) {
       RecordCacheItemSessionEndMetrics(*it->second);
       MaybeDetachWebContents(web_contents);
+      removed_items.push_back(std::move(it->second));
       it = task_id_to_web_contents_cache_.erase(it);
     } else {
       ++it;
     }
   }
+  // Destroy removed WebContents after finishing iteration so reentrant
+  // callbacks see a consistent map.
+  removed_items.clear();
 
   // Drop pending rebuilds for tasks that are no longer associated with any tab
   // in this window.
@@ -2491,6 +2502,12 @@ void ContextualTasksSidePanelCoordinator::CleanUpUnusedWebContents() {
         contextual_tasks_service_->GetTabsAssociatedWithTask(entry.first),
         [&](SessionID tab_id) { return tab_ids.contains(tab_id); });
   });
+}
+
+void ContextualTasksSidePanelCoordinator::ClearWebContentsCache() {
+  // Move entries out before destroying them so reentrant callbacks during
+  // `WebContents` teardown observe an empty cache.
+  std::exchange(task_id_to_web_contents_cache_, {}).clear();
 }
 
 bool ContextualTasksSidePanelCoordinator::UpdateWebContentsForActiveTab() {
@@ -3754,7 +3771,10 @@ void ContextualTasksSidePanelCoordinator::OnEligibilityChange(
       if (IsPanelOpenForContextualTask()) {
         Close();
       }
-      task_id_to_web_contents_cache_.clear();
+      if (content::WebContents* active_web_contents = GetActiveWebContents()) {
+        MaybeDetachWebContents(active_web_contents);
+      }
+      ClearWebContentsCache();
       tasks_pending_panel_rebuild_.clear();
       tabs_with_closed_panel_.clear();
     } else if (is_signed_in_to_web_ && IsSignedInToWebPerIdentityManager()) {
