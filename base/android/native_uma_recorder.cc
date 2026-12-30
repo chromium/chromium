@@ -3,12 +3,16 @@
 // found in the LICENSE file.
 
 #include <map>
+#include <string>
+#include <utility>
 
 #include "base/android/callback_android.h"
 #include "base/android/jni_array.h"
 #include "base/android/jni_string.h"
 #include "base/containers/map_util.h"
 #include "base/format_macros.h"
+#include "base/functional/bind.h"
+#include "base/functional/callback.h"
 #include "base/metrics/histogram.h"
 #include "base/metrics/histogram_base.h"
 #include "base/metrics/sparse_histogram.h"
@@ -145,10 +149,11 @@ struct ActionCallbackWrapper {
   base::ActionCallback action_callback;
 };
 
-static void OnActionRecorded(jni_zero::JavaRef<JCallback<jstring>> callback,
-                             const std::string& action,
-                             TimeTicks action_time) {
-  RunStringCallbackAndroid(callback, action);
+static void OnActionRecorded(
+    const base::RepeatingCallback<void(const std::string&)>& callback,
+    const std::string& action,
+    TimeTicks action_time) {
+  callback.Run(action);
 }
 
 }  // namespace
@@ -299,12 +304,11 @@ static void JNI_NativeUmaRecorder_DestroyHistogramSnapshotForTesting(
 }
 
 static int64_t JNI_NativeUmaRecorder_AddActionCallbackForTesting(
-    jni_zero::JavaRef<JCallback<jstring>> callback) {
+    base::RepeatingCallback<void(const std::string&)>&& callback) {
   // Create a wrapper for the ActionCallback, so it can life on the heap until
   // RemoveActionCallbackForTesting() is called.
-  auto* wrapper = new ActionCallbackWrapper{base::BindRepeating(
-      &OnActionRecorded,
-      jni_zero::ScopedJavaGlobalRef<JCallback<jstring>>(callback))};
+  auto* wrapper = new ActionCallbackWrapper{
+      base::BindRepeating(&OnActionRecorded, std::move(callback))};
   base::AddActionCallback(wrapper->action_callback);
   return reinterpret_cast<intptr_t>(wrapper);
 }

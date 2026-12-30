@@ -13,6 +13,7 @@ import android.util.SparseArray;
 
 import org.jni_zero.CalledByNative;
 import org.jni_zero.JNINamespace;
+import org.jni_zero.JniType;
 
 import org.chromium.base.process_launcher.ChildConnectionAllocator;
 import org.chromium.base.process_launcher.ChildProcessConnection;
@@ -217,7 +218,8 @@ public final class MultiprocessTestClientLauncher {
      */
     @CalledByNative
     private static int launchClient(
-            final String[] commandLine, final IFileDescriptorInfo[] filesToMap) {
+            final @JniType("std::vector<std::string>") String[] commandLine,
+            final IFileDescriptorInfo[] filesToMap) {
         assert Looper.myLooper() != Looper.getMainLooper();
 
         initLauncherThread();
@@ -349,7 +351,9 @@ public final class MultiprocessTestClientLauncher {
 
     /** Does not take ownership of of fds. */
     @CalledByNative
-    private static IFileDescriptorInfo[] makeFdInfoArray(int[] keys, int[] fds) {
+    private static IFileDescriptorInfo[] makeFdInfoArray(
+            @JniType("std::vector<int32_t>") int[] keys,
+            @JniType("std::vector<int32_t>") int[] fds) {
         IFileDescriptorInfo[] fdInfos = new IFileDescriptorInfo[keys.length];
         for (int i = 0; i < keys.length; i++) {
             IFileDescriptorInfo fdInfo = makeFdInfo(keys[i], fds[i]);

@@ -10,6 +10,7 @@ import androidx.annotation.VisibleForTesting;
 
 import org.jni_zero.CalledByNative;
 import org.jni_zero.JNINamespace;
+import org.jni_zero.JniType;
 import org.jni_zero.NativeMethods;
 
 import org.chromium.base.TraceEvent;
@@ -383,8 +384,8 @@ public class TaskRunnerImpl implements TaskRunner {
                 long nativeTaskRunnerAndroid,
                 long delay,
                 int taskIndex,
-                String fileName,
-                String functionName,
+                @JniType("std::string") String fileName,
+                @JniType("std::string") String functionName,
                 int lineNumber);
     }
 }

@@ -6,12 +6,15 @@
 
 #include <string.h>
 
+#include <cstdint>
+#include <string>
 #include <vector>
 
-#include "base/android/jni_array.h"
+#include "base/android/jni_string.h"
 #include "base/base_switches.h"
 #include "base/check.h"
 #include "base/command_line.h"
+#include "third_party/jni_zero/default_conversions.h"
 #include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
@@ -32,28 +35,23 @@ Process SpawnMultiProcessTestChild(const std::string& procname,
   JNIEnv* env = jni_zero::AttachCurrentThread();
   DCHECK(env);
 
-  std::vector<int> fd_keys;
-  std::vector<int> fd_fds;
+  std::vector<int32_t> fd_keys;
+  std::vector<int32_t> fd_fds;
   for (auto& iter : options.fds_to_remap) {
     fd_keys.push_back(iter.second);
     fd_fds.push_back(iter.first);
   }
 
   jni_zero::ScopedJavaLocalRef<JArray<JIFileDescriptorInfo>> fds =
-      MultiprocessTestClientLauncherJni::makeFdInfoArray(
-          env, android::ToJavaIntArray(env, fd_keys),
-          android::ToJavaIntArray(env, fd_fds));
+      MultiprocessTestClientLauncherJni::makeFdInfoArray(env, fd_keys, fd_fds);
 
   CommandLine command_line(base_command_line);
   if (!command_line.HasSwitch(switches::kTestChildProcess)) {
     command_line.AppendSwitchASCII(switches::kTestChildProcess, procname);
   }
 
-  jni_zero::ScopedJavaLocalRef<JArray<jstring>> j_argv =
-      android::ToJavaArrayOfStrings(env, command_line.argv());
-
-  int32_t pid =
-      MultiprocessTestClientLauncherJni::launchClient(env, j_argv, fds);
+  int32_t pid = MultiprocessTestClientLauncherJni::launchClient(
+      env, command_line.argv(), fds);
   return Process(pid);
 }
 

@@ -104,7 +104,7 @@ public abstract class ContentUriUtils {
      */
     @CalledByNative
     static OpenResult openContentUriWithStatus(
-            @JniType("std::string") String uriString, @JniType("std::string") String mode) {
+            @JniType("std::string") String uriString, @JniType("std::string_view") String mode) {
         try {
             AssetFileDescriptor afd = openAssetFileDescriptor(Uri.parse(uriString), mode);
             if (afd == null) {
@@ -438,7 +438,8 @@ public abstract class ContentUriUtils {
      * @return the display name of the uri if present in the database or null otherwise.
      */
     @CalledByNative
-    public static @Nullable String maybeGetDisplayName(@JniType("std::string") String uriString) {
+    public static @JniType("std::u16string") @Nullable String maybeGetDisplayName(
+            @JniType("std::string") String uriString) {
         Uri uri = Uri.parse(uriString);
 
         try {

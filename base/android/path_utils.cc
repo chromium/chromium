@@ -6,9 +6,12 @@
 
 #include <dlfcn.h>
 
-#include "base/android/jni_array.h"
+#include <string>
+#include <vector>
+
 #include "base/android/jni_string.h"
 #include "base/files/file_path.h"
+#include "third_party/jni_zero/default_conversions.h"
 #include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
@@ -50,10 +53,9 @@ bool GetDownloadsDirectory(FilePath* result) {
 }
 
 std::vector<FilePath> GetAllPrivateDownloadsDirectories() {
-  std::vector<std::string> dirs;
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  auto j_dirs = PathUtilsJni::getAllPrivateDownloadsDirectories(env);
-  base::android::AppendJavaStringArrayToStringVector(env, j_dirs, &dirs);
+  std::vector<std::string> dirs =
+      PathUtilsJni::getAllPrivateDownloadsDirectories(env);
 
   std::vector<base::FilePath> file_paths;
   for (const auto& dir : dirs) {
@@ -63,10 +65,9 @@ std::vector<FilePath> GetAllPrivateDownloadsDirectories() {
 }
 
 std::vector<FilePath> GetSecondaryStorageDownloadDirectories() {
-  std::vector<std::string> dirs;
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  auto j_dirs = PathUtilsJni::getExternalDownloadVolumesNames(env);
-  base::android::AppendJavaStringArrayToStringVector(env, j_dirs, &dirs);
+  std::vector<std::string> dirs =
+      PathUtilsJni::getExternalDownloadVolumesNames(env);
 
   std::vector<base::FilePath> file_paths;
   for (const auto& dir : dirs) {

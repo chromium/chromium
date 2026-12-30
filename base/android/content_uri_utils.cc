@@ -7,6 +7,10 @@
 #include <fcntl.h>
 #include <sys/stat.h>
 
+#include <string>
+#include <string_view>
+#include <utility>
+
 #include "base/android/jni_array.h"
 #include "base/android/jni_string.h"
 #include "base/files/file.h"
@@ -18,7 +22,6 @@
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "base/content_uri_utils_jni/ContentUriUtils_jni.h"
 
-using base::android::ConvertUTF8ToJavaString;
 using jni_zero::JavaRef;
 using jni_zero::ScopedJavaLocalRef;
 
@@ -64,7 +67,7 @@ OpenContentUriWithExplicitMode(const FilePath& content_uri,
   JNIEnv* env = jni_zero::AttachCurrentThread();
   ScopedJavaLocalRef<JContentUriUtils_OpenResult> result =
       ContentUriUtilsJni::openContentUriWithStatus(env, content_uri.value(),
-                                                   std::string(mode));
+                                                   mode);
   if (result.is_null()) {
     return base::unexpected(File::FILE_ERROR_FAILED);
   }
@@ -178,14 +181,14 @@ bool MaybeGetFileDisplayName(const FilePath& content_uri,
   DCHECK(file_display_name);
 
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  ScopedJavaLocalRef<jstring> j_display_name =
+  std::u16string display_name =
       ContentUriUtilsJni::maybeGetDisplayName(env, content_uri.value());
-
-  if (j_display_name.is_null()) {
+  // maybeGetDisplayName() never returns ""; null converts to an empty string.
+  if (display_name.empty()) {
     return false;
   }
 
-  *file_display_name = android::ConvertJavaStringToUTF16(j_display_name);
+  *file_display_name = std::move(display_name);
   return true;
 }
 

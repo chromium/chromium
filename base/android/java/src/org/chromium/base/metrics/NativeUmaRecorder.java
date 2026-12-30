@@ -192,7 +192,9 @@ import java.util.Map;
 
         void destroyHistogramSnapshotForTesting(long snapshotPtr);
 
-        long addActionCallbackForTesting(Callback<String> callback);
+        long addActionCallbackForTesting(
+                @JniType("base::RepeatingCallback<void(const std::string&)>")
+                        Callback<String> callback);
 
         void removeActionCallbackForTesting(long callbackId);
     }

@@ -26,6 +26,7 @@
 #include "base/task/thread_pool/thread_pool_instance.h"
 #include "base/time/time.h"
 #include "base/trace_event/trace_event.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "base/tasks_jni/TaskRunnerImpl_jni.h"
@@ -45,13 +46,12 @@ TaskRunnerAndroid::UiThreadTaskRunnerCallback& GetUiThreadTaskRunnerCallback() {
 // purposes.
 class JavaLocation {
  public:
-  JavaLocation(JNIEnv* env,
-               jni_zero::JavaRef<jstring> file_name,
-               jni_zero::JavaRef<jstring> function_name,
+  JavaLocation(std::string&& file_name,
+               std::string&& function_name,
                int line_number)
-      : JavaLocation(base::android::ConvertJavaStringToUTF8(env, file_name),
-                     base::android::ConvertJavaStringToUTF8(env, function_name),
-                     line_number) {}
+      : function_name_(std::move(function_name)),
+        file_name_(std::move(file_name)),
+        line_number_(line_number) {}
 
   // Move-only to avoid overhead of copying strings.
   JavaLocation(const JavaLocation& other) = delete;
@@ -66,13 +66,6 @@ class JavaLocation {
   }
 
  private:
-  JavaLocation(const std::string&& file_name,
-               const std::string&& function_name,
-               int line_number)
-      : function_name_(std::move(function_name)),
-        file_name_(std::move(file_name)),
-        line_number_(line_number) {}
-
   const std::string function_name_;
   const std::string file_name_;
   const int line_number_;
@@ -108,14 +101,12 @@ void TaskRunnerAndroid::PostDelayedTask(int64_t delay, int32_t task_index) {
       FROM_HERE, base::BindOnce(&RunJavaTask, task_index), Milliseconds(delay));
 }
 
-void TaskRunnerAndroid::PostDelayedTaskWithLocation(
-    JNIEnv* env,
-    int64_t delay,
-    int32_t task_index,
-    jni_zero::JavaRef<jstring> file_name,
-    jni_zero::JavaRef<jstring> function_name,
-    int32_t line_number) {
-  // This could be run on any java thread, so we can't cache |env| in the
+void TaskRunnerAndroid::PostDelayedTaskWithLocation(int64_t delay,
+                                                    int32_t task_index,
+                                                    std::string&& file_name,
+                                                    std::string&& function_name,
+                                                    int32_t line_number) {
+  // This could be run on any java thread, so we can't cache a JNIEnv* in the
   // BindOnce because JNIEnv is thread specific.
   task_runner_->PostDelayedTask(
       FROM_HERE,
@@ -125,7 +116,9 @@ void TaskRunnerAndroid::PostDelayedTaskWithLocation(
                         "Running Java Task", "posted_from", location);
             RunJavaTask(task_index);
           },
-          JavaLocation(env, file_name, function_name, line_number), task_index),
+          JavaLocation(std::move(file_name), std::move(function_name),
+                       line_number),
+          task_index),
       Milliseconds(delay));
 }
 

@@ -315,7 +315,8 @@ public abstract class PathUtils {
      */
     @SuppressWarnings("unused")
     @CalledByNative
-    public static String[] getAllPrivateDownloadsDirectories() {
+    public static @JniType("std::vector<std::string>") String[]
+            getAllPrivateDownloadsDirectories() {
         if (sAllPrivateDownloadsDirectoriesForTesting != null) {
             return sAllPrivateDownloadsDirectoriesForTesting;
         }
@@ -337,7 +338,7 @@ public abstract class PathUtils {
      */
     @RequiresApi(Build.VERSION_CODES.R)
     @CalledByNative
-    public static String[] getExternalDownloadVolumesNames() {
+    public static @JniType("std::vector<std::string>") String[] getExternalDownloadVolumesNames() {
         if (sExternalDownloadVolumesNamesForTesting != null) {
             return sExternalDownloadVolumesNamesForTesting;
         }

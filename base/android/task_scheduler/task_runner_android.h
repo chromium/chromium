@@ -5,13 +5,14 @@
 #ifndef BASE_ANDROID_TASK_SCHEDULER_TASK_RUNNER_ANDROID_H_
 #define BASE_ANDROID_TASK_SCHEDULER_TASK_RUNNER_ANDROID_H_
 
+#include <cstdint>
 #include <memory>
+#include <string>
 
 #include "base/android/task_scheduler/task_traits_android.h"
 #include "base/base_export.h"
 #include "base/functional/callback_forward.h"
 #include "base/task/single_thread_task_runner.h"
-#include "third_party/jni_zero/jni_zero.h"
 
 namespace base {
 
@@ -33,11 +34,10 @@ class BASE_EXPORT TaskRunnerAndroid {
 
   void PostDelayedTask(int64_t delay, int32_t taskIndex);
 
-  void PostDelayedTaskWithLocation(JNIEnv* env,
-                                   int64_t delay,
+  void PostDelayedTaskWithLocation(int64_t delay,
                                    int32_t taskIndex,
-                                   jni_zero::JavaRef<jstring> fileName,
-                                   jni_zero::JavaRef<jstring> functionName,
+                                   std::string&& fileName,
+                                   std::string&& functionName,
                                    int32_t lineNumber);
 
   static std::unique_ptr<TaskRunnerAndroid> Create(int32_t task_runner_type,
