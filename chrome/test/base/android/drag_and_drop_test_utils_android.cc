@@ -9,7 +9,6 @@
 #include <string>
 #include <vector>
 
-#include "base/android/jni_array.h"
 #include "base/android/jni_string.h"
 #include "base/check.h"
 #include "base/files/file_path.h"
@@ -223,7 +222,7 @@ struct DragAndDropSimulator::PlatformState {
 
     JNIEnv* env = jni_zero::AttachCurrentThread();
 
-    jni_zero::ScopedJavaLocalRef<JArray<jstring>> j_mime_types;
+    std::vector<std::u16string> mime_types;
     jni_zero::ScopedJavaLocalRef<jstring> j_text;
     jni_zero::ScopedJavaLocalRef<jstring> j_html;
     jni_zero::ScopedJavaLocalRef<jstring> j_url;
@@ -234,7 +233,6 @@ struct DragAndDropSimulator::PlatformState {
 
     if (active_drop_data_) {
       const bool is_drop = (action == DragEventJni::ACTION_DROP);
-      std::vector<std::u16string> mime_types;
       if (active_drop_data_->text) {
         mime_types.push_back(ui::kMimeTypePlainText16);
         if (is_drop) {
@@ -267,13 +265,12 @@ struct DragAndDropSimulator::PlatformState {
               jni_zero::ToJniType<JArray<JArray<jstring>>>(file_matrix);
         }
       }
-      j_mime_types = base::android::ToJavaArrayOfStrings(env, mime_types);
     }
 
     forwarder->OnDragEvent(env, action, location_px.x(), location_px.y(),
-                           screen_px.x(), screen_px.y(), j_mime_types,
-                           has_files, j_filenames, j_text, j_html, j_url,
-                           j_custom_data, j_effect_allowed,
+                           screen_px.x(), screen_px.y(), mime_types, has_files,
+                           j_filenames, j_text, j_html, j_url, j_custom_data,
+                           j_effect_allowed,
                            /*j_dragId=*/jni_zero::JavaRef<jstring>(),
                            /*j_imageBytes=*/nullptr,
                            /*j_imageExtension=*/jni_zero::JavaRef<jstring>(),
@@ -521,9 +518,10 @@ void DragStartWaiterAndroid::ReleaseDrag() {
       web_contents_.get(), gfx::Point(1, 1), &location_px, &screen_px);
   ASSERT_TRUE(forwarder);
   forwarder->OnDragEvent(env, DragEventJni::ACTION_DRAG_ENDED, location_px.x(),
-                         location_px.y(), screen_px.x(), screen_px.y(), nullptr,
-                         false, nullptr, nullptr, nullptr, nullptr, nullptr,
-                         nullptr, nullptr, nullptr, nullptr, nullptr);
+                         location_px.y(), screen_px.x(), screen_px.y(),
+                         /*mime_types=*/{}, false, nullptr, nullptr, nullptr,
+                         nullptr, nullptr, nullptr, nullptr, nullptr, nullptr,
+                         nullptr);
 }
 
 void DragStartWaiterAndroid::SuppressPassingStartDragFurther() {

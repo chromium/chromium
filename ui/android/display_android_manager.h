@@ -5,14 +5,13 @@
 #ifndef UI_ANDROID_DISPLAY_ANDROID_MANAGER_H_
 #define UI_ANDROID_DISPLAY_ANDROID_MANAGER_H_
 
-#include <jni.h>
 #include <stdint.h>
 
 #include <optional>
 #include <string>
+#include <vector>
 
 #include "base/auto_reset.h"
-#include "third_party/jni_zero/jni_zero.h"
 #include "ui/android/ui_android_export.h"
 #include "ui/display/screen_base.h"
 #include "ui/gfx/geometry/rect.h"
@@ -64,11 +63,10 @@ class UI_ANDROID_EXPORT DisplayAndroidManager : public display::ScreenBase {
 
   // Methods called from Java.
 
-  void UpdateDisplay(JNIEnv* env,
-                     int32_t sdkDisplayId,
-                     jni_zero::JavaRef<jstring> label,
-                     jni_zero::JavaRef<JArray<int32_t>> jBounds,
-                     jni_zero::JavaRef<JArray<int32_t>> jWorkArea,
+  void UpdateDisplay(int32_t sdkDisplayId,
+                     const std::string& label,
+                     const std::vector<int32_t>& bounds_array,
+                     const std::vector<int32_t>& work_area_array,
                      int32_t width,
                      int32_t height,
                      float dipScale,

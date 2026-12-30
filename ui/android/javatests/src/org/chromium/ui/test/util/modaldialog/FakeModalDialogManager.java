@@ -15,6 +15,7 @@ import androidx.activity.ComponentDialog;
 
 import org.jni_zero.CalledByNativeForTesting;
 import org.jni_zero.JNINamespace;
+import org.jni_zero.JniType;
 import org.mockito.Mockito;
 
 import org.chromium.base.Callback;
@@ -128,7 +129,7 @@ public class FakeModalDialogManager extends ModalDialogManager {
     }
 
     @CalledByNativeForTesting
-    public String[] getMessageParagraphs() {
+    public @JniType("std::vector<std::u16string>") String[] getMessageParagraphs() {
         return mShownDialogModel.get(ModalDialogProperties.MESSAGE_PARAGRAPHS).stream()
                 .map(String::valueOf)
                 .toArray(String[]::new);
@@ -168,7 +169,7 @@ public class FakeModalDialogManager extends ModalDialogManager {
     }
 
     @CalledByNativeForTesting
-    public String[] getMenuItemTexts() {
+    public @JniType("std::vector<std::u16string>") String[] getMenuItemTexts() {
         ArrayList<ModalDialogProperties.ModalDialogMenuItem> items =
                 mShownDialogModel.get(ModalDialogProperties.MENU_ITEMS);
         if (items == null) {

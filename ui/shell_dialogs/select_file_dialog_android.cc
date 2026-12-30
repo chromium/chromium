@@ -4,7 +4,11 @@
 
 #include "select_file_dialog_android.h"
 
-#include "base/android/jni_array.h"
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+
 #include "base/android/jni_string.h"
 #include "base/check.h"
 #include "base/functional/bind.h"
@@ -14,6 +18,7 @@
 #include "base/strings/string_util.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/task/sequenced_task_runner.h"
+#include "third_party/jni_zero/default_conversions.h"
 #include "third_party/jni_zero/jni_zero.h"
 #include "ui/android/window_android.h"
 #include "ui/shell_dialogs/select_file_policy.h"
@@ -23,10 +28,6 @@
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "ui/base/select_file_dialog_jni_headers/SelectFileDialog_jni.h"
 
-using base::android::ConvertJavaStringToUTF8;
-using jni_zero::JavaRef;
-using jni_zero::ScopedJavaLocalRef;
-
 namespace ui {
 namespace {
 
@@ -35,8 +36,8 @@ constexpr char kOpenDocument[] = "android.intent.action.OPEN_DOCUMENT";
 constexpr char kCreateDocument[] = "android.intent.action.CREATE_DOCUMENT";
 constexpr char kOpenDocumentTree[] = "android.intent.action.OPEN_DOCUMENT_TREE";
 
-std::string IntentActionFromType(SelectFileDialog::Type type,
-                                 bool open_writable) {
+std::string_view IntentActionFromType(SelectFileDialog::Type type,
+                                      bool open_writable) {
   switch (type) {
     case SelectFileDialog::SELECT_NONE:
       return kGetContent;
@@ -61,43 +62,35 @@ SelectFileDialogImpl* SelectFileDialogImpl::Create(
   return new SelectFileDialogImpl(listener, std::move(policy));
 }
 
-void SelectFileDialogImpl::OnFileSelected(JNIEnv* env,
-                                          JavaRef<jstring> filepath,
-                                          JavaRef<jstring> display_name) {
+void SelectFileDialogImpl::OnFileSelected(const std::string& filepath,
+                                          std::string&& display_name) {
   if (!listener_)
     return;
 
-  std::string path = ConvertJavaStringToUTF8(env, filepath);
-  std::string file_name = ConvertJavaStringToUTF8(env, display_name);
-  base::FilePath file_path = base::FilePath(path);
+  base::FilePath file_path(filepath);
   ui::SelectedFileInfo file_info(file_path);
-  if (!file_name.empty())
-    file_info.display_name = file_name;
+  if (!display_name.empty()) {
+    file_info.display_name = std::move(display_name);
+  }
 
   listener_->FileSelected(file_info, 0);
 }
 
 void SelectFileDialogImpl::OnMultipleFilesSelected(
-    JNIEnv* env,
-    JavaRef<JArray<jstring>> filepaths,
-    JavaRef<JArray<jstring>> display_names) {
+    const std::vector<std::string>& filepaths,
+    std::vector<std::string>&& display_names) {
   if (!listener_)
     return;
 
   std::vector<ui::SelectedFileInfo> selected_files;
 
-  size_t length = filepaths.GetSize(env);
-  CHECK(length == display_names.GetSize(env), base::NotFatalUntil::M163);
-  for (size_t i = 0; i < length; ++i) {
-    base::FilePath file_path(
-        ConvertJavaStringToUTF8(env, filepaths.Get(env, i)));
-    std::string display_name =
-        ConvertJavaStringToUTF8(env, display_names.Get(env, i));
-
+  CHECK(filepaths.size() == display_names.size(), base::NotFatalUntil::M163);
+  for (size_t i = 0; i < filepaths.size(); ++i) {
+    base::FilePath file_path(filepaths[i]);
     ui::SelectedFileInfo file_info(file_path);
-    file_info.display_name = display_name;
+    file_info.display_name = std::move(display_names[i]);
 
-    selected_files.push_back(file_info);
+    selected_files.push_back(std::move(file_info));
   }
 
   listener_->MultiFilesSelected(selected_files);
@@ -152,12 +145,6 @@ void SelectFileDialogImpl::SelectFileImpl(Type type,
     return;
   }
 
-  JNIEnv* env = jni_zero::AttachCurrentThread();
-
-  ScopedJavaLocalRef<jstring> intent_action =
-      base::android::ConvertUTF8ToJavaString(
-          env, IntentActionFromType(type, open_writable_));
-
   std::vector<std::u16string> accept_types = accept_types_;
   if (type == SelectFileDialog::SELECT_SAVEAS_FILE && accept_types.empty()) {
     auto add_extension = [&accept_types](std::string_view extension) {
@@ -181,9 +168,6 @@ void SelectFileDialogImpl::SelectFileImpl(Type type,
       add_extension(default_extension);
     }
   }
-  ScopedJavaLocalRef<JArray<jstring>> accept_types_java =
-      base::android::ToJavaArrayOfStrings(env, accept_types);
-
   bool accept_multiple_files = SelectFileDialog::SELECT_OPEN_MULTI_FILE == type;
 
   base::FilePath default_directory;
@@ -199,10 +183,11 @@ void SelectFileDialogImpl::SelectFileImpl(Type type,
     default_directory = base::FilePath();
   }
 
-  java_object_->selectFile(env, intent_action, accept_types_java,
-                           use_media_capture_, accept_multiple_files,
-                           default_directory.value(), suggested_name.value(),
-                           owning_window->GetJavaObject());
+  JNIEnv* env = jni_zero::AttachCurrentThread();
+  java_object_->selectFile(env, IntentActionFromType(type, open_writable_),
+                           accept_types, use_media_capture_,
+                           accept_multiple_files, default_directory.value(),
+                           suggested_name.value(), owning_window);
 }
 
 SelectFileDialogImpl::~SelectFileDialogImpl() {

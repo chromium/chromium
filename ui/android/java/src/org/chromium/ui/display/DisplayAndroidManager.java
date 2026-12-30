@@ -24,6 +24,7 @@ import androidx.annotation.VisibleForTesting;
 
 import org.jni_zero.CalledByNative;
 import org.jni_zero.JNINamespace;
+import org.jni_zero.JniType;
 import org.jni_zero.NativeMethods;
 
 import org.chromium.base.ContextUtils;
@@ -510,9 +511,10 @@ public class DisplayAndroidManager {
         void updateDisplay(
                 long nativeDisplayAndroidManager,
                 int sdkDisplayId,
-                @Nullable String label,
-                int[] bounds, // {left, top, right, bottom} in dip
-                int[] workArea, // {left, top, right, bottom} in dip
+                @JniType("std::string") @Nullable String label,
+                @JniType("std::vector<int32_t>") int[] bounds, // {left, top, right, bottom} in dip
+                @JniType("std::vector<int32_t>")
+                        int[] workArea, // {left, top, right, bottom} in dip
                 int wight, // in physical pixels
                 int height, // in physical pixels
                 float dipScale,

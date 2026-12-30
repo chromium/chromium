@@ -4,9 +4,12 @@
 
 #include "ui/android/fake_modal_dialog_manager_bridge.h"
 
+#include <string>
 #include <vector>
 
+#include "base/android/jni_string.h"
 #include "base/memory/ptr_util.h"
+#include "third_party/jni_zero/default_conversions.h"
 #include "third_party/jni_zero/jni_zero.h"
 #include "third_party/skia/include/core/SkBitmap.h"
 #include "ui/android/window_android.h"
@@ -66,11 +69,7 @@ int FakeModalDialogManagerBridge::GetButtonStyles() {
 std::vector<std::u16string>
 FakeModalDialogManagerBridge::GetMessageParagraphs() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  auto java_paragraphs = j_fake_manager_->getMessageParagraphs(env);
-  auto paragraphs = std::vector<std::u16string>();
-  base::android::AppendJavaStringArrayToStringVector(env, java_paragraphs,
-                                                     &paragraphs);
-  return paragraphs;
+  return j_fake_manager_->getMessageParagraphs(env);
 }
 
 void FakeModalDialogManagerBridge::ClickLinkInMessageParagraphs(int index) {
@@ -80,10 +79,7 @@ void FakeModalDialogManagerBridge::ClickLinkInMessageParagraphs(int index) {
 
 std::vector<std::u16string> FakeModalDialogManagerBridge::GetMenuItemTexts() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  auto java_texts = j_fake_manager_->getMenuItemTexts(env);
-  auto texts = std::vector<std::u16string>();
-  base::android::AppendJavaStringArrayToStringVector(env, java_texts, &texts);
-  return texts;
+  return j_fake_manager_->getMenuItemTexts(env);
 }
 
 void FakeModalDialogManagerBridge::ClickMenuItem(int index) {

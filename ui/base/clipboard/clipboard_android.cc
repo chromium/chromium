@@ -13,7 +13,6 @@
 #include <utility>
 #include <vector>
 
-#include "base/android/jni_array.h"
 #include "base/android/jni_string.h"
 #include "base/base64.h"
 #include "base/functional/bind.h"
@@ -41,11 +40,13 @@
 #include "ui/base/clipboard/clipboard_monitor.h"
 #include "ui/base/clipboard/clipboard_util.h"
 #include "ui/base/clipboard/custom_data_helper.h"
-#include "ui/base/clipboard_jni_headers/Clipboard_jni.h"
 #include "ui/base/data_transfer_policy/data_transfer_endpoint.h"
 #include "ui/gfx/android/java_bitmap.h"
 #include "ui/gfx/codec/png_codec.h"
 #include "ui/gfx/image/image.h"
+
+// Must come after headers that provide symbols used by @JniType.
+#include "ui/base/clipboard_jni_headers/Clipboard_jni.h"
 
 // TODO:(andrewhayden) Support additional formats in Android: URI, HTML,
 // HTML+text now that Android's clipboard system supports them, then nuke the
@@ -63,14 +64,9 @@
 // These "other formats" only work within the same process, and can't be copied
 // between Android applications.
 
-using base::android::ConvertJavaStringToUTF8;
-using base::android::ConvertUTF8ToJavaString;
-using base::android::JavaByteArrayToByteVector;
-using base::android::ToJavaByteArray;
 using jni_zero::AttachCurrentThread;
 using jni_zero::ClearException;
 using jni_zero::ScopedJavaGlobalRef;
-using jni_zero::ScopedJavaLocalRef;
 
 namespace ui {
 
@@ -87,34 +83,15 @@ using ReadPngCallback = ClipboardAndroid::ReadPngCallback;
 // Fetching image data from Java as PNG bytes.
 std::vector<uint8_t> GetPngData(
     const ScopedJavaGlobalRef<JClipboard>& clipboard_manager) {
-  JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<JArray<int8_t>> jimage_data =
-      clipboard_manager->getPng(env);
-  if (jimage_data.is_null()) {
-    return std::vector<uint8_t>();
-  }
-  CHECK(jimage_data.obj(), base::NotFatalUntil::M163);
-
-  std::vector<uint8_t> png_data;
-  JavaByteArrayToByteVector(env, jimage_data, &png_data);
-  return png_data;
+  return clipboard_manager->getPng(AttachCurrentThread());
 }
 
-// Add a format:jstr pair to map, if jstr is null or is empty, then remove that
-// entry.
-static void JNI_Clipboard_AddMapEntry(
-    JNIEnv* env,
-    std::map<ClipboardFormatType, std::string>* map,
-    const ClipboardFormatType& format,
-    jni_zero::JavaRef<jstring> jstr) {
-  if (jstr.is_null()) {
-    map->erase(format);
-    return;
-  }
-
-  std::string str = ConvertJavaStringToUTF8(env, jstr.obj());
+// Add a format:str pair to map; if str is empty, remove that entry.
+void AddMapEntry(std::map<ClipboardFormatType, std::string>* map,
+                 const ClipboardFormatType& format,
+                 std::string str) {
   if (!str.empty()) {
-    (*map)[format] = str;
+    (*map)[format] = std::move(str);
   } else {
     map->erase(format);
   }
@@ -473,37 +450,25 @@ void ClipboardMap::CommitToAndroidClipboard(GURL data_source,
   bool add_data_source = data_source.is_valid();
   if (mark_password_data_ &&
       map_.contains(ClipboardFormatType::PlainTextType())) {
-    ScopedJavaLocalRef<jstring> str = ConvertUTF8ToJavaString(
-        env, map_[ClipboardFormatType::PlainTextType()]);
-    CHECK(str.obj(), base::NotFatalUntil::M163);
-    clipboard_manager_->setPassword(env, str);
+    clipboard_manager_->setPassword(env,
+                                    map_[ClipboardFormatType::PlainTextType()]);
     mark_password_data_ = false;
   } else if (map_.contains(ClipboardFormatType::PngType())) {
     // Committing the PNG data to the Android clipboard will create an image
     // with a corresponding URI. Once this has been created, update the local
     // clipboard with this URI.
-    ScopedJavaLocalRef<JArray<int8_t>> image_data =
-        ToJavaByteArray(env, map_[ClipboardFormatType::PngType()]);
-    ScopedJavaLocalRef<jstring> image_extension =
-        ConvertUTF8ToJavaString(env, kPngExtension);
-    CHECK(image_data.obj(), base::NotFatalUntil::M163);
-    // TODO(crbug.com/40187527) In unit tests, `jimageuri` is empty.
-    has_pending_native_image_write_ =
-        clipboard_manager_->setImage(env, image_data, image_extension);
-    ScopedJavaLocalRef<jstring> jimageuri =
-        clipboard_manager_->getImageUriString(env);
-    JNI_Clipboard_AddMapEntry(env, &map_, ClipboardFormatType::BitmapType(),
-                              jimageuri);
+    // TODO(crbug.com/40187527) In unit tests, `getImageUriString()` is empty.
+    has_pending_native_image_write_ = clipboard_manager_->setImage(
+        env, map_[ClipboardFormatType::PngType()], kPngExtension);
+    AddMapEntry(&map_, ClipboardFormatType::BitmapType(),
+                clipboard_manager_->getImageUriString(env));
   } else if (!filenames_.empty()) {
     // Files are stored outside of `map_` in `filenames_`.
     std::vector<std::string> paths;
     for (const auto& filename : filenames_) {
       paths.push_back(filename.path.value());
     }
-    ScopedJavaLocalRef<JArray<jstring>> arr =
-        base::android::ToJavaArrayOfStrings(env, paths);
-    CHECK(arr.obj(), base::NotFatalUntil::M163);
-    clipboard_manager_->setFilenames(env, arr);
+    clipboard_manager_->setFilenames(env, paths);
   } else {
     // Collect PlainTextType, HtmlType and DataTransferCustomType from map_.
     std::map<std::string, std::string> text_data;
@@ -616,11 +581,10 @@ void ClipboardMap::UpdateFromAndroidClipboard() {
   lock_.AssertAcquired();
   JNIEnv* env = AttachCurrentThread();
 
-  ScopedJavaLocalRef<jstring> jtext = clipboard_manager_->getCoercedText(env);
-  ScopedJavaLocalRef<jstring> jhtml = clipboard_manager_->getHTMLText(env);
-  ScopedJavaLocalRef<jstring> jurl = clipboard_manager_->getUrl(env);
-  ScopedJavaLocalRef<jstring> jimageuri =
-      clipboard_manager_->getImageUriString(env);
+  std::string text = clipboard_manager_->getCoercedText(env);
+  std::string html = clipboard_manager_->getHTMLText(env);
+  std::string url = clipboard_manager_->getUrl(env);
+  std::string image_uri = clipboard_manager_->getImageUriString(env);
   filenames_.clear();
   std::vector<std::vector<std::string>> filenames =
       clipboard_manager_->getFilenames(env);
@@ -630,12 +594,10 @@ void ClipboardMap::UpdateFromAndroidClipboard() {
     filenames_.emplace_back(base::FilePath(info[0]), base::FilePath(info[1]));
   }
 
-  JNI_Clipboard_AddMapEntry(env, &map_, ClipboardFormatType::PlainTextType(),
-                            jtext);
-  JNI_Clipboard_AddMapEntry(env, &map_, ClipboardFormatType::HtmlType(), jhtml);
-  JNI_Clipboard_AddMapEntry(env, &map_, ClipboardFormatType::UrlType(), jurl);
-  JNI_Clipboard_AddMapEntry(env, &map_, ClipboardFormatType::BitmapType(),
-                            jimageuri);
+  AddMapEntry(&map_, ClipboardFormatType::PlainTextType(), std::move(text));
+  AddMapEntry(&map_, ClipboardFormatType::HtmlType(), std::move(html));
+  AddMapEntry(&map_, ClipboardFormatType::UrlType(), std::move(url));
+  AddMapEntry(&map_, ClipboardFormatType::BitmapType(), std::move(image_uri));
   // PngType is Chrome's copy of the bytes of an image it also put on the
   // Android clipboard, which only exposes the image as a URI (BitmapType).
   // Android is the source of truth for images, so drop the stale bytes.

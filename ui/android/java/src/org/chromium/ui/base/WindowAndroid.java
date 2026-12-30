@@ -801,12 +801,13 @@ public class WindowAndroid
 
     /**
      * Determine whether access to a particular permission is granted.
+     *
      * @param permission The permission whose access is to be checked.
      * @return Whether access to the permission is granted.
      */
     @CalledByNative
     @Override
-    public boolean hasPermission(String permission) {
+    public boolean hasPermission(@JniType("std::string") String permission) {
         if (mPermissionDelegate != null) return mPermissionDelegate.hasPermission(permission);
 
         return ApiCompatibilityUtils.checkPermission(
@@ -820,18 +821,16 @@ public class WindowAndroid
     /**
      * Determine whether the specified permission can be requested.
      *
-     * <p>
-     * A permission can be requested in the following states:
-     * 1.) Default un-granted state, permission can be requested
-     * 2.) Permission previously requested but denied by the user, but the user did not select
-     *     "Never ask again".
+     * <p>A permission can be requested in the following states: 1.) Default un-granted state,
+     * permission can be requested 2.) Permission previously requested but denied by the user, but
+     * the user did not select "Never ask again".
      *
      * @param permission The permission name.
      * @return Whether the requesting the permission is allowed.
      */
     @CalledByNative
     @Override
-    public boolean canRequestPermission(String permission) {
+    public boolean canRequestPermission(@JniType("std::string") String permission) {
         if (mPermissionDelegate != null) {
             return mPermissionDelegate.canRequestPermission(permission);
         }
@@ -1185,7 +1184,7 @@ public class WindowAndroid
     }
 
     @CalledByNative
-    private void showToast(String text) {
+    private void showToast(@JniType("std::string") String text) {
         Context context = getContext().get();
         if (context != null) {
             Toast.makeText(context, text, Toast.LENGTH_SHORT).show();

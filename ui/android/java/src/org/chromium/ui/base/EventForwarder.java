@@ -1317,7 +1317,7 @@ public class EventForwarder {
                 float y,
                 float screenX,
                 float screenY,
-                String[] mimeTypes,
+                @JniType("std::vector<std::u16string>") String[] mimeTypes,
                 boolean hasFiles,
                 String[][] filenames,
                 @Nullable String text,

@@ -4,7 +4,6 @@
 
 #include "ui/base/idle/idle.h"
 
-#include "base/android/jni_string.h"
 #include "base/callback_list.h"
 #include "base/memory/singleton.h"
 #include "base/notimplemented.h"
@@ -13,7 +12,6 @@
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "ui/base/ui_base_jni_headers/IdleDetector_jni.h"
 
-using base::android::ConvertJavaStringToUTF8;
 using jni_zero::AttachCurrentThread;
 
 namespace ui {

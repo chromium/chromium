@@ -7,6 +7,9 @@
 
 #include <stdint.h>
 
+#include <string>
+#include <vector>
+
 #include "base/memory/raw_ptr.h"
 #include "base/observer_list.h"
 #include "third_party/jni_zero/jni_zero.h"
@@ -70,7 +73,7 @@ class UI_ANDROID_EXPORT EventForwarder {
                    float y,
                    float screen_x,
                    float screen_y,
-                   jni_zero::JavaRef<JArray<jstring>> j_mimeTypes,
+                   const std::vector<std::u16string>& mime_types,
                    bool has_files,
                    jni_zero::JavaRef<JArray<JArray<jstring>>> j_filenames,
                    jni_zero::JavaRef<jstring> j_text,

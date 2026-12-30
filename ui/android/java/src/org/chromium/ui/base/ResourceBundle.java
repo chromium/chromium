@@ -6,6 +6,7 @@ package org.chromium.ui.base;
 
 import org.jni_zero.CalledByNative;
 import org.jni_zero.JNINamespace;
+import org.jni_zero.JniType;
 
 import org.chromium.base.ApkAssets;
 import org.chromium.base.LocaleUtils;
@@ -55,8 +56,8 @@ public final class ResourceBundle {
      * @return Asset path to .pak file, or null if the locale is not supported.
      */
     @CalledByNative
-    static @Nullable String getLocalePakResourcePath(
-            String locale, @Gender int gender, boolean logError) {
+    static @JniType("std::string") @Nullable String getLocalePakResourcePath(
+            @JniType("std::string_view") String locale, @Gender int gender, boolean logError) {
         if (Arrays.binarySearch(sAvailableLocales, locale) < 0) {
             // This locale is not supported by Chromium.
             return null;

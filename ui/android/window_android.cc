@@ -340,8 +340,7 @@ bool WindowAndroid::SendKeyEventsForTesting(KeyboardCode key,
 
 void WindowAndroid::ShowToast(const std::string text) {
   JNIEnv* env = AttachCurrentThread();
-  java_window_->showToast(env,
-                          base::android::ConvertUTF8ToJavaString(env, text));
+  java_window_->showToast(env, text);
 }
 
 void WindowAndroid::SetWideColorEnabled(bool enabled) {
@@ -351,14 +350,12 @@ void WindowAndroid::SetWideColorEnabled(bool enabled) {
 
 bool WindowAndroid::HasPermission(const std::string& permission) {
   JNIEnv* env = AttachCurrentThread();
-  return java_window_->hasPermission(
-      env, base::android::ConvertUTF8ToJavaString(env, permission));
+  return java_window_->hasPermission(env, permission);
 }
 
 bool WindowAndroid::CanRequestPermission(const std::string& permission) {
   JNIEnv* env = AttachCurrentThread();
-  return java_window_->canRequestPermission(
-      env, base::android::ConvertUTF8ToJavaString(env, permission));
+  return java_window_->canRequestPermission(env, permission);
 }
 
 WindowAndroid* WindowAndroid::GetWindowAndroid() const {

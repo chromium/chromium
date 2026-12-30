@@ -395,13 +395,13 @@ public class SelectFileDialog implements WindowAndroid.IntentCallback, PhotoPick
     @CalledByNative
     @Initializer
     protected void selectFile(
-            String intentAction,
-            String[] fileTypes,
+            @JniType("std::string_view") String intentAction,
+            @JniType("std::vector<std::u16string>") String[] fileTypes,
             boolean capture,
             boolean multiple,
             @JniType("std::string") String defaultDirectory,
             @JniType("std::string") String suggestedName,
-            WindowAndroid window) {
+            @JniType("ui::WindowAndroid*") WindowAndroid window) {
         mIntentAction = intentAction;
         mFileTypes = new ArrayList<>(Arrays.asList(fileTypes));
         mMimeTypes = convertToSupportedMimeTypes(mFileTypes);
@@ -2010,13 +2010,13 @@ public class SelectFileDialog implements WindowAndroid.IntentCallback, PhotoPick
     interface Natives {
         void onFileSelected(
                 JniPtr<NativeSelectFileDialogImpl> self,
-                @Nullable String filePath,
-                @Nullable String displayName);
+                @JniType("std::string") @Nullable String filePath,
+                @JniType("std::string") @Nullable String displayName);
 
         void onMultipleFilesSelected(
                 JniPtr<NativeSelectFileDialogImpl> self,
-                String[] filePathArray,
-                String[] displayNameArray);
+                @JniType("std::vector<std::string>") String[] filePathArray,
+                @JniType("std::vector<std::string>") String[] displayNameArray);
 
         void onFileNotSelected(JniPtr<NativeSelectFileDialogImpl> self);
     }

@@ -5,7 +5,8 @@
 #ifndef UI_SHELL_DIALOGS_SELECT_FILE_DIALOG_ANDROID_H_
 #define UI_SHELL_DIALOGS_SELECT_FILE_DIALOG_ANDROID_H_
 
-#include <jni.h>
+#include <string>
+#include <vector>
 
 #include "base/files/file_path.h"
 #include "third_party/jni_zero/jni_zero.h"
@@ -22,14 +23,10 @@ class SelectFileDialogImpl : public SelectFileDialog {
   SelectFileDialogImpl(const SelectFileDialogImpl&) = delete;
   SelectFileDialogImpl& operator=(const SelectFileDialogImpl&) = delete;
 
-  void OnFileSelected(JNIEnv* env,
-                      jni_zero::JavaRef<jstring> filepath,
-                      jni_zero::JavaRef<jstring> display_name);
+  void OnFileSelected(const std::string& filepath, std::string&& display_name);
 
-  void OnMultipleFilesSelected(
-      JNIEnv* env,
-      jni_zero::JavaRef<JArray<jstring>> filepaths,
-      jni_zero::JavaRef<JArray<jstring>> display_names);
+  void OnMultipleFilesSelected(const std::vector<std::string>& filepaths,
+                               std::vector<std::string>&& display_names);
 
   void OnFileNotSelected();
 

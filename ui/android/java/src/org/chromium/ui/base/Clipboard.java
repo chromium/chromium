@@ -141,7 +141,7 @@ public class Clipboard {
      */
     @SuppressWarnings("javadoc")
     @CalledByNative
-    public @Nullable String getCoercedText() {
+    public @JniType("std::string") @Nullable String getCoercedText() {
         return null;
     }
 
@@ -158,11 +158,11 @@ public class Clipboard {
     /**
      * Gets the HTML text of top item on the primary clip on the Android clipboard.
      *
-     * @return a Java string with the html text if any, or null if there is no html
-     *         text or no entries on the primary clip.
+     * @return a Java string with the html text if any, or null if there is no html text or no
+     *     entries on the primary clip.
      */
     @CalledByNative
-    protected @Nullable String getHTMLText() {
+    protected @JniType("std::string") @Nullable String getHTMLText() {
         return null;
     }
 
@@ -192,6 +192,7 @@ public class Clipboard {
      */
     @CalledByNative
     @VisibleForTesting
+    @JniType("std::string")
     @Nullable String getUrl() {
         return null;
     }
@@ -213,19 +214,18 @@ public class Clipboard {
     }
 
     @CalledByNative
-    protected @Nullable String getImageUriString() {
+    protected @JniType("std::string") @Nullable String getImageUriString() {
         return null;
     }
 
     /**
-     * Reads the Uri of top item on the primary clip on the Android clipboard,
-     * returning a byte array of PNG data.
-     * Fetching images can result in I/O, so should not be called on UI thread.
+     * Reads the Uri of top item on the primary clip on the Android clipboard, returning a byte
+     * array of PNG data. Fetching images can result in I/O, so should not be called on UI thread.
      *
      * @return a byte array of PNG data if available, otherwise null.
      */
     @CalledByNative
-    public byte @Nullable [] getPng() {
+    public @JniType("std::vector<uint8_t>") byte @Nullable [] getPng() {
         return null;
     }
 
@@ -343,7 +343,7 @@ public class Clipboard {
      * @param password will become the content of the clipboard's primary clip.
      */
     @CalledByNative
-    public void setPassword(final String password) {
+    public void setPassword(final @JniType("std::string") String password) {
         Log.w(TAG, "Clipboard service isn't available");
     }
 
@@ -389,7 +389,9 @@ public class Clipboard {
      */
     @CalledByNative
     @VisibleForTesting
-    public boolean setImage(final byte[] imageData, final String extension) {
+    public boolean setImage(
+            final @JniType("std::string") byte[] imageData,
+            final @JniType("std::string_view") String extension) {
         Log.w(TAG, "Clipboard service isn't available");
         return false;
     }
@@ -400,7 +402,7 @@ public class Clipboard {
      * @param uriList list of content URIs.
      */
     @CalledByNative
-    public void setFilenames(final String[] uriList) {
+    public void setFilenames(final @JniType("std::vector<std::string>") String[] uriList) {
         Log.w(TAG, "Clipboard service isn't available");
     }
 

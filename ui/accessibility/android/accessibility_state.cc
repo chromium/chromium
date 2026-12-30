@@ -9,9 +9,10 @@
 #include <utility>
 #include <vector>
 
-#include "base/android/jni_array.h"
+#include "base/android/jni_string.h"
 #include "base/no_destructor.h"
 #include "base/observer_list.h"
+#include "third_party/jni_zero/default_conversions.h"
 #include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
@@ -120,21 +121,14 @@ int AccessibilityState::GetAccessibilityServiceCapabilitiesMask() {
 
 // static
 std::vector<std::string> AccessibilityState::GetAccessibilityServiceIds() {
-  JNIEnv* const env = jni_zero::AttachCurrentThread();
-  std::vector<std::string> service_ids;
-  base::android::AppendJavaStringArrayToStringVector(
-      env, AccessibilityStateJni::getAccessibilityServiceIds(env),
-      &service_ids);
-  return service_ids;
+  return AccessibilityStateJni::getAccessibilityServiceIds(
+      jni_zero::AttachCurrentThread());
 }
 
 // static
 std::vector<bool> AccessibilityState::GetAccessibilityToolFlags() {
-  JNIEnv* const env = jni_zero::AttachCurrentThread();
-  std::vector<bool> tool_flags;
-  base::android::JavaBooleanArrayToBoolVector(
-      env, AccessibilityStateJni::getAccessibilityToolFlags(env), &tool_flags);
-  return tool_flags;
+  return AccessibilityStateJni::getAccessibilityToolFlags(
+      jni_zero::AttachCurrentThread());
 }
 
 // static

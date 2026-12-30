@@ -4,10 +4,14 @@
 
 #include "ui/android/event_forwarder.h"
 
-#include "base/android/jni_array.h"
+#include <string>
+#include <vector>
+
+#include "base/android/jni_string.h"
 #include "base/numerics/ranges.h"
 #include "base/trace_event/typed_macros.h"
 #include "base/tracing/protos/chrome_track_event.pbzero.h"
+#include "third_party/jni_zero/default_conversions.h"
 #include "ui/android/window_android.h"
 #include "ui/base/ui_base_features.h"
 #include "ui/events/android/drag_event_android.h"
@@ -25,7 +29,6 @@
 namespace ui {
 namespace {
 static constexpr float kEpsilon = 1e-5f;
-using base::android::AppendJavaStringArrayToStringVector;
 using jni_zero::JavaRef;
 using jni_zero::ScopedJavaLocalRef;
 }  // namespace
@@ -213,7 +216,7 @@ void EventForwarder::OnDragEvent(JNIEnv* env,
                                  float y,
                                  float screen_x,
                                  float screen_y,
-                                 JavaRef<JArray<jstring>> j_mimeTypes,
+                                 const std::vector<std::u16string>& mime_types,
                                  bool has_files,
                                  JavaRef<JArray<JArray<jstring>>> j_filenames,
                                  JavaRef<jstring> j_text,
@@ -228,8 +231,6 @@ void EventForwarder::OnDragEvent(JNIEnv* env,
   float dip_scale = view_->GetDipScale();
   gfx::PointF location(x / dip_scale, y / dip_scale);
   gfx::PointF root_location(screen_x / dip_scale, screen_y / dip_scale);
-  std::vector<std::u16string> mime_types;
-  AppendJavaStringArrayToStringVector(env, j_mimeTypes, &mime_types);
 
   DragEventAndroid event(env, action, location, root_location, mime_types,
                          has_files, j_filenames, j_text, j_html, j_url,

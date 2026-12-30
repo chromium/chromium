@@ -9,8 +9,9 @@
 #include <initializer_list>
 #include <map>
 #include <optional>
+#include <string>
+#include <vector>
 
-#include "base/android/jni_array.h"
 #include "base/android/jni_string.h"
 #include "base/feature_list.h"
 #include "base/notimplemented.h"
@@ -19,6 +20,7 @@
 #include "components/viz/common/resources/shared_image_format.h"
 #include "components/viz/common/viz_utils.h"
 #include "skia/ext/skcolorspace_trfn.h"
+#include "third_party/jni_zero/default_conversions.h"
 #include "third_party/jni_zero/jni_zero.h"
 #include "ui/android/screen_android.h"
 #include "ui/android/ui_android_features.h"
@@ -213,15 +215,14 @@ void DisplayAndroidManager::DoUpdateDisplay(display::Display* display,
 // Methods called from Java
 
 void DisplayAndroidManager::UpdateDisplay(
-    JNIEnv* env,
     int32_t sdkDisplayId,
-    jni_zero::JavaRef<jstring> label,
-    jni_zero::JavaRef<JArray<int32_t>>
-        jBounds,  // {left, top, right, bottom} in dip
-    jni_zero::JavaRef<JArray<int32_t>>
-        jWorkArea,   // {left, top, right, bottom} in dip
-    int32_t width,   // in physical pixels
-    int32_t height,  // in physical pixels
+    const std::string& label,
+    const std::vector<int32_t>&
+        bounds_array,  // {left, top, right, bottom} in dip
+    const std::vector<int32_t>&
+        work_area_array,  // {left, top, right, bottom} in dip
+    int32_t width,        // in physical pixels
+    int32_t height,       // in physical pixels
     float dipScale,
     float pixelsPerInchX,
     float pixelsPerInchY,
@@ -232,10 +233,6 @@ void DisplayAndroidManager::UpdateDisplay(
     bool isHdr,
     float hdrMaxLuminanceRatio,
     bool isInternal) {
-  std::vector<int> bounds_array, work_area_array;
-  base::android::JavaIntArrayToIntVector(env, jBounds, &bounds_array);
-  base::android::JavaIntArrayToIntVector(env, jWorkArea, &work_area_array);
-
   CHECK(bounds_array.size() == 4);
   CHECK(work_area_array.size() == 4);
 
@@ -247,9 +244,8 @@ void DisplayAndroidManager::UpdateDisplay(
   const gfx::Size size_in_pixels(width, height);
 
   display::Display display(sdkDisplayId);
-  DoUpdateDisplay(&display, base::android::ConvertJavaStringToUTF8(env, label),
-                  bounds, work_area, size_in_pixels, dipScale, pixelsPerInchX,
-                  pixelsPerInchY, rotationDegrees, bitsPerPixel,
+  DoUpdateDisplay(&display, label, bounds, work_area, size_in_pixels, dipScale,
+                  pixelsPerInchX, pixelsPerInchY, rotationDegrees, bitsPerPixel,
                   bitsPerComponent,
                   isWideColorGamut && use_display_wide_color_gamut_, isHdr,
                   hdrMaxLuminanceRatio);

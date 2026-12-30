@@ -8,6 +8,7 @@ import android.view.accessibility.AccessibilityEvent;
 
 import org.jni_zero.CalledByNative;
 import org.jni_zero.JNINamespace;
+import org.jni_zero.JniType;
 import org.jni_zero.NativeMethods;
 
 import org.chromium.base.ResettersForTesting;
@@ -369,12 +370,12 @@ public class AccessibilityState {
     }
 
     @CalledByNative
-    private static String[] getAccessibilityServiceIds() {
+    private static @JniType("std::vector<std::string>") String[] getAccessibilityServiceIds() {
         return getDelegate().getAccessibilityServiceIds();
     }
 
     @CalledByNative
-    private static boolean[] getAccessibilityToolFlags() {
+    private static @JniType("std::vector<bool>") boolean[] getAccessibilityToolFlags() {
         return getDelegate().getAccessibilityToolFlags();
     }
 

@@ -84,15 +84,9 @@ std::string GetPathForAndroidLocalePakWithinApk(
     const base::i18n::LanguageTag& locale,
     ResourceBundle::Gender gender,
     bool log_error) {
-  JNIEnv* env = jni_zero::AttachCurrentThread();
-  jni_zero::ScopedJavaLocalRef<jstring> ret =
-      ResourceBundleJni::getLocalePakResourcePath(
-          env, base::android::ConvertUTF8ToJavaString(env, locale.tag_string()),
-          static_cast<int32_t>(gender), log_error);
-  if (ret.obj() == nullptr) {
-    return std::string();
-  }
-  return base::android::ConvertJavaStringToUTF8(env, ret.obj());
+  return ResourceBundleJni::getLocalePakResourcePath(
+      jni_zero::AttachCurrentThread(), locale.tag_string(),
+      static_cast<int32_t>(gender), log_error);
 }
 
 FileDescriptor LoadLocalePakFromApk(

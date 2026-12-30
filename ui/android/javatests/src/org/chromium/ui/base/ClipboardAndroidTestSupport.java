@@ -5,6 +5,7 @@
 package org.chromium.ui.base;
 
 import org.jni_zero.JNINamespace;
+import org.jni_zero.JniType;
 import org.jni_zero.NativeMethods;
 
 /** JNI methods for {@link ClipboardAndroidTest}. */
@@ -32,9 +33,9 @@ public class ClipboardAndroidTestSupport {
 
     @NativeMethods
     interface Natives {
-        boolean nativeWriteHtml(String htmlText);
+        boolean nativeWriteHtml(@JniType("std::u16string") String htmlText);
 
-        boolean nativeClipboardContains(String text);
+        boolean nativeClipboardContains(@JniType("std::string") String text);
 
         boolean nativeTestClipboardNotifications();
     }

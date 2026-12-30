@@ -5,14 +5,12 @@
 #include "ui/android/display_android_manager.h"
 
 #include <array>
+#include <string>
 #include <string_view>
+#include <vector>
 
-#include "base/android/jni_array.h"
-#include "base/android/jni_string.h"
-#include "base/memory/raw_ptr.h"
 #include "base/test/scoped_feature_list.h"
 #include "testing/gtest/include/gtest/gtest.h"
-#include "third_party/jni_zero/jni_zero.h"
 #include "ui/android/ui_android_features.h"
 #include "ui/display/display.h"
 #include "ui/display/screen_base.h"
@@ -81,17 +79,18 @@ constexpr DisplayParams kSecondExternalDisplayParams{
 class DisplayAndroidManagerTest : public testing::Test {
  public:
   DisplayAndroidManagerTest()
-      : env_(jni_zero::AttachCurrentThread()), display_android_manager_(false) {
+      : display_android_manager_(/*use_display_wide_color_gamut=*/false) {
     display_android_manager_.SetPrimaryDisplayId(
         kPrimaryDisplayParams.sdk_display_id);
   }
 
   void AddDisplay(const DisplayParams& display_params) {
     display_android_manager_.UpdateDisplay(
-        env_, display_params.sdk_display_id,
-        base::android::ConvertUTF8ToJavaString(env_, display_params.label),
-        base::android::ToJavaIntArray(env_, display_params.bounds),
-        base::android::ToJavaIntArray(env_, display_params.work_area),
+        display_params.sdk_display_id, std::string(display_params.label),
+        std::vector<int32_t>(display_params.bounds.begin(),
+                             display_params.bounds.end()),
+        std::vector<int32_t>(display_params.work_area.begin(),
+                             display_params.work_area.end()),
         display_params.size_in_pixels.width(),
         display_params.size_in_pixels.height(), display_params.dip_scale,
         display_params.pixels_per_inch_x, display_params.pixels_per_inch_y,
@@ -159,7 +158,6 @@ class DisplayAndroidManagerTest : public testing::Test {
   }
 
  private:
-  raw_ptr<JNIEnv> env_;
   DisplayAndroidManager::ScopedSetIsDisplayTopologyAvailableForTesting
       scoped_display_topology_available_{true};
   DisplayAndroidManager display_android_manager_;
