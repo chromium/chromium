@@ -6,6 +6,7 @@
 
 #include "base/memory/raw_ptr.h"
 #include "base/time/time_override.h"
+#include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/bubble_anchor_util.h"
 #include "chrome/browser/ui/hats/hats_service_factory.h"
 #include "chrome/browser/ui/hats/mock_hats_service.h"

@@ -5,14 +5,20 @@
 #ifndef CHROME_BROWSER_UI_HATS_SURVEY_CONFIG_H_
 #define CHROME_BROWSER_UI_HATS_SURVEY_CONFIG_H_
 
+#include <cstdint>
 #include <optional>
 #include <string>
 #include <vector>
 
-#include "base/feature_list.h"
-#include "base/time/time.h"
+#include "base/containers/flat_map.h"
+#include "base/memory/raw_ptr.h"
+#include "build/build_config.h"
 #include "components/compose/buildflags.h"
 #include "pdf/buildflags.h"
+
+namespace base {
+struct Feature;
+}  // namespace base
 
 #if !BUILDFLAG(IS_ANDROID)
 // Trigger identifiers currently used; duplicates not allowed.

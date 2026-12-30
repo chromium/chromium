@@ -5,11 +5,17 @@
 #ifndef CHROME_BROWSER_UI_HATS_HATS_SERVICE_FACTORY_H_
 #define CHROME_BROWSER_UI_HATS_HATS_SERVICE_FACTORY_H_
 
-#include "base/no_destructor.h"
-#include "chrome/browser/profiles/profile_keyed_service_factory.h"
-#include "chrome/browser/ui/hats/hats_service.h"
+#include <memory>
 
+#include "chrome/browser/profiles/profile_keyed_service_factory.h"
+
+class HatsService;
 class Profile;
+
+namespace base {
+template <typename T>
+class NoDestructor;
+}
 
 class HatsServiceFactory : public ProfileKeyedServiceFactory {
  public:

@@ -3,15 +3,16 @@
 // found in the LICENSE file.
 #include "chrome/browser/ui/hats/trust_safety_sentiment_service_factory.h"
 
-#include <iterator>
-
 #include "base/containers/fixed_flat_set.h"
 #include "base/i18n/language_tag.h"
+#include "base/no_destructor.h"
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/content_settings/host_content_settings_map_factory.h"
 #include "chrome/browser/global_features.h"
+#include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/hats/hats_service.h"
 #include "chrome/browser/ui/hats/hats_service_factory.h"
+#include "chrome/browser/ui/hats/trust_safety_sentiment_service.h"
 #include "chrome/common/chrome_features.h"
 #include "components/application_locale_storage/application_locale_storage.h"
 #include "content/public/browser/browser_context.h"

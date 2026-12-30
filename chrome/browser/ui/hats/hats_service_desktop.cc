@@ -5,7 +5,6 @@
 #include "chrome/browser/ui/hats/hats_service_desktop.h"
 
 #include <algorithm>
-#include <memory>
 #include <string>
 #include <string_view>
 #include <utility>

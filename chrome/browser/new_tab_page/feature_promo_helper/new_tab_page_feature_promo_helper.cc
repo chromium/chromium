@@ -30,6 +30,7 @@
 #include "components/prefs/pref_service.h"
 #include "components/search/ntp_features.h"
 #include "components/user_education/common/feature_promo/feature_promo_controller.h"
+#include "content/public/browser/web_contents.h"
 #endif
 
 #if !BUILDFLAG(IS_ANDROID)

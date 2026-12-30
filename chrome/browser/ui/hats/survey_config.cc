@@ -9,25 +9,20 @@
 
 #include "base/check.h"
 #include "base/feature_list.h"
-#include "base/features.h"
 #include "base/strings/string_util.h"
 #include "chrome/browser/metrics/critical_user_journeys/critical_user_journey.h"
 #include "chrome/browser/metrics/critical_user_journeys/features.h"
-#include "chrome/browser/metrics/variations/google_groups_manager_factory.h"
-#include "chrome/browser/profiles/profile.h"
 #include "chrome/common/chrome_features.h"
 #include "components/autofill/core/common/autofill_features.h"
 #include "components/lens/lens_features.h"
 #include "components/omnibox/common/omnibox_feature_configs.h"
-#include "components/page_info/core/features.h"
 #include "components/password_manager/core/browser/features/password_features.h"
+#include "components/permissions/constants.h"
 #include "components/permissions/features.h"
-#include "components/permissions/permission_hats_trigger_helper.h"
 #include "components/privacy_sandbox/privacy_sandbox_features.h"
 #include "components/safe_browsing/core/common/features.h"
 #include "components/safe_browsing/core/common/safebrowsing_constants.h"
 #include "components/signin/public/base/signin_switches.h"
-#include "components/variations/service/google_groups_manager.h"
 #include "extensions/common/extension_features.h"
 #include "media/base/media_switches.h"
 #include "ui/accessibility/accessibility_features.h"
@@ -36,7 +31,6 @@
 #include "chrome/browser/contextual_cueing/features.h"  // nogncheck
 #include "chrome/browser/download/download_warning_desktop_hats_utils.h"
 #include "components/performance_manager/public/features.h"  // nogncheck
-#include "components/permissions/constants.h"                // nogncheck
 #else
 #include "chrome/browser/flags/android/chrome_feature_list.h"
 #endif  // #if !BUILDFLAG(IS_ANDROID)

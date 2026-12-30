@@ -11,17 +11,18 @@
 #include <string_view>
 
 #include "base/functional/callback.h"
-#include "base/functional/callback_forward.h"
-#include "base/functional/callback_helpers.h"
 #include "base/gtest_prod_util.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
 #include "chrome/browser/ui/hats/hats_service.h"
-#include "components/pref_registry/pref_registry_syncable.h"
 #include "content/public/browser/web_contents_observer.h"
 
 class BrowserWindowInterface;
 class PrefService;
+
+namespace user_prefs {
+class PrefRegistrySyncable;
+}
 
 // Key-value mapping type for survey's product specific bits data.
 using SurveyBitsData = std::map<std::string, bool>;

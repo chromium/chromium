@@ -8,7 +8,6 @@
 #include <memory>
 
 #include "build/build_config.h"
-#include "content/public/browser/web_contents.h"
 #include "testing/gmock/include/gmock/gmock.h"
 
 #if BUILDFLAG(IS_ANDROID)
@@ -19,6 +18,7 @@
 
 namespace content {
 class BrowserContext;
+class WebContents;
 }
 
 class KeyedService;

@@ -5,9 +5,17 @@
 #ifndef CHROME_BROWSER_UI_HATS_TRUST_SAFETY_SENTIMENT_SERVICE_FACTORY_H_
 #define CHROME_BROWSER_UI_HATS_TRUST_SAFETY_SENTIMENT_SERVICE_FACTORY_H_
 
-#include "base/no_destructor.h"
+#include <memory>
+
 #include "chrome/browser/profiles/profile_keyed_service_factory.h"
-#include "chrome/browser/ui/hats/trust_safety_sentiment_service.h"
+
+class Profile;
+class TrustSafetySentimentService;
+
+namespace base {
+template <typename T>
+class NoDestructor;
+}
 
 class TrustSafetySentimentServiceFactory : public ProfileKeyedServiceFactory {
  public:
