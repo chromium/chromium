@@ -634,6 +634,7 @@ void AHardwareBufferImageBacking::SetClearedRect(
 
 void AHardwareBufferImageBacking::Update(gfx::GpuFenceHandle in_fence) {
   if (!in_fence.is_null()) {
+    AutoLock auto_lock(this);
     write_sync_fd_ = in_fence.Release();
   }
 }
