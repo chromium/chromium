@@ -24,14 +24,6 @@ class VIEWS_EXPORT MdTextButtonWithDownArrow : public MdTextButton {
   MdTextButtonWithDownArrow& operator=(const MdTextButtonWithDownArrow&) =
       delete;
   ~MdTextButtonWithDownArrow() override;
-
- protected:
-  // views::MdTextButton:
-  void OnThemeChanged() override;
-  void StateChanged(ButtonState old_state) override;
-
- private:
-  void SetDropArrowImage();
 };
 
 }  // namespace views

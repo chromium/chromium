@@ -7,10 +7,9 @@
 #include <utility>
 
 #include "ui/base/metadata/metadata_impl_macros.h"
-#include "ui/base/ui_base_features.h"
-#include "ui/gfx/color_utils.h"
-#include "ui/gfx/paint_vector_icon.h"
-#include "ui/views/border.h"
+#include "ui/base/models/image_model.h"
+#include "ui/color/color_id.h"
+#include "ui/views/controls/button/button.h"
 #include "ui/views/controls/button/md_text_button.h"
 #include "ui/views/layout/layout_provider.h"
 #include "ui/views/vector_icons.h"
@@ -24,7 +23,10 @@ MdTextButtonWithDownArrow::MdTextButtonWithDownArrow(PressedCallback callback,
   SetHorizontalAlignment(gfx::ALIGN_RIGHT);
   SetImageLabelSpacing(LayoutProvider::Get()->GetDistanceMetric(
       DISTANCE_DROPDOWN_BUTTON_LABEL_ARROW_SPACING));
-  SetDropArrowImage();
+  MdTextButton::SetImageModel(
+      Button::STATE_NORMAL,
+      ui::ImageModel::FromVectorIcon(
+          kArrowDropDownIcon, ui::kColorLabelForeground, kDropdownArrowSize));
 
   // Reduce padding between the drop arrow and the right border.
   const gfx::Insets original_padding = GetInsets();
@@ -38,30 +40,6 @@ MdTextButtonWithDownArrow::MdTextButtonWithDownArrow(PressedCallback callback,
 }
 
 MdTextButtonWithDownArrow::~MdTextButtonWithDownArrow() = default;
-
-void MdTextButtonWithDownArrow::OnThemeChanged() {
-  MdTextButton::OnThemeChanged();
-
-  // The icon's color is derived from the label's |enabled_color|, which might
-  // have changed as the result of the theme change.
-  SetDropArrowImage();
-}
-
-void MdTextButtonWithDownArrow::StateChanged(ButtonState old_state) {
-  MdTextButton::StateChanged(old_state);
-
-  // A state change may require the arrow's color to be updated.
-  SetDropArrowImage();
-}
-
-void MdTextButtonWithDownArrow::SetDropArrowImage() {
-  SkColor drop_arrow_color = label()->GetEnabledColor();
-  auto drop_arrow_image = ui::ImageModel::FromVectorIcon(
-      features::IsRoundedIconsEnabled() ? kArrowDropDownIcon
-                                        : kArrowDropDownOldIcon,
-      drop_arrow_color, kDropdownArrowSize);
-  SetImageModel(Button::STATE_NORMAL, drop_arrow_image);
-}
 
 BEGIN_METADATA(MdTextButtonWithDownArrow)
 END_METADATA
