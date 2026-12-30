@@ -3021,7 +3021,28 @@ BrowserWindowInterface* OpenInChrome(
           ->FindTabbedBrowser();
 
   if (!target_browser) {
+    // `hosted_app_browser` may be closed while the new browser is created.
+    base::WeakPtr<BrowserWindowInterface> hosted_app_browser_weak =
+        hosted_app_browser->GetWeakPtr();
     target_browser = CreateNewBrowser(hosted_app_browser, true);
+    if (!target_browser) {
+      return nullptr;
+    }
+    // A closing browser loses its tabs before it is deleted.
+    if (!hosted_app_browser_weak ||
+        hosted_app_browser_weak->IsDeleteScheduled() ||
+        !hosted_app_browser_weak->GetTabStripModel()->GetActiveWebContents()) {
+      // There is no tab to move, so don't leave an empty browser behind.
+      base::WeakPtr<BrowserWindowInterface> new_browser_weak =
+          target_browser->GetWeakPtr();
+      target_browser->GetWindow()->Close();
+      // Closing can be blocked by a warning about downloads in progress. Show
+      // the window, since the warning isn't visible while its parent is hidden.
+      if (new_browser_weak && !new_browser_weak->IsDeleteScheduled()) {
+        new_browser_weak->GetWindow()->Show();
+      }
+      return nullptr;
+    }
   }
 
   base::WeakPtr<BrowserWindowInterface> target_browser_weak =

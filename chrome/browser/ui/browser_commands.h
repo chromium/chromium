@@ -387,7 +387,8 @@ bool CanCopyUrl(BrowserWindowInterface* browser);
 // Returns true if the browser window is for a web app or custom tab.
 bool IsWebAppOrCustomTab(const BrowserWindowInterface* browser);
 // Moves the WebContents of a hosted app Browser to a tabbed Browser. Returns
-// the tabbed Browser.
+// the tabbed Browser, or null if either Browser was closed in the process or
+// the tabbed Browser couldn't be created.
 BrowserWindowInterface* OpenInChrome(
     BrowserWindowInterface* hosted_app_browser);
 bool CanViewSource(BrowserWindowInterface* browser);

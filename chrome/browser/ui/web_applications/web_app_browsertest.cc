@@ -23,7 +23,9 @@
 #include "base/files/file_util.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
+#include "base/memory/weak_ptr.h"
 #include "base/run_loop.h"
+#include "base/scoped_observation.h"
 #include "base/strings/stringprintf.h"
 #include "base/test/bind.h"
 #include "base/test/metrics/histogram_tester.h"
@@ -46,9 +48,11 @@
 #include "chrome/browser/themes/theme_service_factory.h"
 #include "chrome/browser/ui/browser_commands.h"
 #include "chrome/browser/ui/browser_init_state.h"
+#include "chrome/browser/ui/browser_manager_service.h"
 #include "chrome/browser/ui/browser_tabstrip.h"
 #include "chrome/browser/ui/browser_web_contents_delegate/browser_web_contents_delegate.h"
 #include "chrome/browser/ui/browser_window.h"
+#include "chrome/browser/ui/browser_window/public/browser_collection_observer.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_features.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface_iterator.h"
@@ -111,6 +115,7 @@
 #include "content/public/test/browser_test_utils.h"
 #include "content/public/test/download_test_observer.h"
 #include "content/public/test/no_renderer_crashes_assertion.h"
+#include "content/public/test/slow_download_http_response.h"
 #include "content/public/test/test_utils.h"
 #include "net/base/filename_util.h"
 #include "net/test/embedded_test_server/embedded_test_server.h"
@@ -136,6 +141,10 @@
 #include "ui/gfx/geometry/size.h"
 #include "ui/gfx/geometry/vector2d.h"
 #include "ui/native_theme/native_theme.h"
+#include "ui/views/widget/any_widget_observer.h"
+#include "ui/views/widget/widget.h"
+#include "ui/views/widget/widget_delegate.h"
+#include "ui/views/window/dialog_delegate.h"
 #include "url/gurl.h"
 #include "url/origin.h"
 #include "url/url_constants.h"
@@ -3253,6 +3262,129 @@ IN_PROC_BROWSER_TEST_F(WebAppBrowserTest, UninstallIncompleteUninstall) {
   }
   EXPECT_EQ(app_count, 0);
 }
+
+// Runs `close_callback` on `browser_to_close` when another browser is created.
+class CloseBrowserOnBrowserCreated : public BrowserCollectionObserver {
+ public:
+  CloseBrowserOnBrowserCreated(
+      BrowserWindowInterface* browser_to_close,
+      base::OnceCallback<void(BrowserWindowInterface*)> close_callback)
+      : browser_to_close_(browser_to_close->GetWeakPtr()),
+        close_callback_(std::move(close_callback)) {
+    observation_.Observe(GlobalBrowserCollection::GetInstance());
+  }
+
+  // BrowserCollectionObserver:
+  void OnBrowserCreated(BrowserWindowInterface* browser) override {
+    observation_.Reset();
+    created_browser_ = browser->GetWeakPtr();
+    std::move(close_callback_).Run(browser_to_close_.get());
+  }
+
+  base::WeakPtr<BrowserWindowInterface> browser_to_close() {
+    return browser_to_close_;
+  }
+  base::WeakPtr<BrowserWindowInterface> created_browser() {
+    return created_browser_;
+  }
+
+ private:
+  base::WeakPtr<BrowserWindowInterface> browser_to_close_;
+  base::OnceCallback<void(BrowserWindowInterface*)> close_callback_;
+  base::WeakPtr<BrowserWindowInterface> created_browser_;
+  base::ScopedObservation<GlobalBrowserCollection, BrowserCollectionObserver>
+      observation_{this};
+};
+
+IN_PROC_BROWSER_TEST_F(WebAppBrowserTest,
+                       OpenInChromeAppBrowserDestroyedDuringBrowserCreation) {
+  // Keep a window open so that closing the others doesn't exit Chrome.
+  ASSERT_TRUE(CreateIncognitoBrowser(profile()));
+
+  const webapps::AppId app_id = InstallPWA(GetSecureAppURL());
+  BrowserWindowInterface* const app_browser =
+      LaunchWebAppBrowserAndWait(app_id);
+  ASSERT_TRUE(app_browser);
+  // Close the tabbed browser so that `OpenInChrome()` creates a new one.
+  CloseBrowserSynchronously(browser());
+
+  CloseBrowserOnBrowserCreated closer(
+      app_browser,
+      base::BindOnce(&BrowserManagerService::SynchronouslyDestroyBrowser));
+  EXPECT_FALSE(chrome::OpenInChrome(app_browser));
+  EXPECT_FALSE(closer.browser_to_close());
+
+  // The new browser has no tabs, so it should be closed.
+  EXPECT_TRUE(base::test::RunUntil([&] { return !closer.created_browser(); }));
+}
+
+IN_PROC_BROWSER_TEST_F(WebAppBrowserTest,
+                       OpenInChromeAppBrowserClosedDuringBrowserCreation) {
+  // Keep a window open so that closing the others doesn't exit Chrome.
+  ASSERT_TRUE(CreateIncognitoBrowser(profile()));
+
+  const webapps::AppId app_id = InstallPWA(GetSecureAppURL());
+  BrowserWindowInterface* const app_browser =
+      LaunchWebAppBrowserAndWait(app_id);
+  ASSERT_TRUE(app_browser);
+  // Close the tabbed browser so that `OpenInChrome()` creates a new one.
+  CloseBrowserSynchronously(browser());
+
+  CloseBrowserOnBrowserCreated closer(
+      app_browser, base::BindOnce([](BrowserWindowInterface* browser) {
+        browser->GetWindow()->Close();
+        // The browser has no tabs left, but is deleted asynchronously.
+        EXPECT_TRUE(browser->IsDeleteScheduled());
+      }));
+  EXPECT_FALSE(chrome::OpenInChrome(app_browser));
+
+  // Both browsers should be closed: neither has any tabs.
+  EXPECT_TRUE(base::test::RunUntil([&] { return !closer.browser_to_close(); }));
+  EXPECT_TRUE(base::test::RunUntil([&] { return !closer.created_browser(); }));
+}
+
+// On Mac and ChromeOS, regular downloads don't block closing the last window.
+#if !BUILDFLAG(IS_MAC) && !BUILDFLAG(IS_CHROMEOS)
+IN_PROC_BROWSER_TEST_F(WebAppBrowserTest,
+                       OpenInChromeAppBrowserClosedWithDownloadInProgress) {
+  net::EmbeddedTestServer download_server;
+  download_server.RegisterRequestHandler(base::BindRepeating(
+      &content::SlowDownloadHttpResponse::HandleSlowDownloadRequest));
+  ASSERT_TRUE(download_server.Start());
+
+  const webapps::AppId app_id = InstallPWA(GetSecureAppURL());
+  BrowserWindowInterface* const app_browser =
+      LaunchWebAppBrowserAndWait(app_id);
+  ASSERT_TRUE(app_browser);
+
+  content::DownloadTestObserverInProgress download_observer(
+      profile()->GetDownloadManager(), 1);
+  ui_test_utils::NavigateToURLWithDisposition(
+      browser(),
+      download_server.GetURL(content::SlowDownloadHttpResponse::kKnownSizeUrl),
+      ui::mojom::WindowOpenDisposition::kNewBackgroundTab,
+      ui_test_utils::BROWSER_TEST_NO_WAIT);
+  download_observer.WaitForFinished();
+  // Close the tabbed browser so that `OpenInChrome()` creates a new one.
+  CloseBrowserSynchronously(browser());
+
+  CloseBrowserOnBrowserCreated closer(
+      app_browser, base::BindOnce([](BrowserWindowInterface* browser) {
+        browser->GetWindow()->Close();
+      }));
+  views::NamedWidgetShownWaiter waiter(views::test::AnyWidgetTestPasskey{},
+                                       "DownloadInProgressDialogView");
+  EXPECT_FALSE(chrome::OpenInChrome(app_browser));
+
+  // The new browser is the last one, so the user has to confirm closing it.
+  views::Widget* const dialog = waiter.WaitIfNeededAndGet();
+  ASSERT_TRUE(closer.created_browser());
+  EXPECT_TRUE(closer.created_browser()->GetWindow()->IsVisible());
+  EXPECT_TRUE(dialog->IsVisible());
+  dialog->widget_delegate()->AsDialogDelegate()->AcceptDialog();
+  EXPECT_TRUE(base::test::RunUntil([&] { return !closer.created_browser(); }));
+}
+#endif  // !BUILDFLAG(IS_MAC) && !BUILDFLAG(IS_CHROMEOS)
 
 // Verifies the behavior of the App/site settings link in the page info bubble.
 class WebAppBrowserTest_PageInfoManagementLink : public WebAppBrowserTest {
