@@ -51,6 +51,8 @@ source_set("metrics") {
     "process_memory_metrics_emitter.h",
     "profile_metrics_service_factory.h",
     "shutdown_watcher_helper.h",
+    "supervised_user_device_metrics_provider.h",
+    "supervised_user_session_metrics_provider.h",
     "tab_footprint_aggregator.h",
     "tab_stats/tab_stats_data_store.h",
     "tab_stats/tab_stats_tracker.h",
@@ -277,6 +279,8 @@ source_set("impl") {
     "process_memory_metrics_emitter.cc",
     "profile_metrics_service_factory.cc",
     "shutdown_watcher_helper.cc",
+    "supervised_user_device_metrics_provider.cc",
+    "supervised_user_session_metrics_provider.cc",
     "tab_footprint_aggregator.cc",
     "tab_stats/tab_stats_data_store.cc",
     "tab_stats/tab_stats_tracker.cc",
@@ -328,6 +332,7 @@ source_set("impl") {
     "//chrome/browser/ui:browser_otr_state",
     "//chrome/browser/ui:recently_audible_helper",
     "//chrome/browser/ui:ui_features",
+    "//chrome/browser/ui/browser_window",
     "//chrome/browser/ui/tab_contents",
     "//chrome/browser/upgrade_detector",
     "//components/crash/core/app",
@@ -375,7 +380,6 @@ source_set("impl") {
       "//chrome/browser/notifications:jni_headers",
       "//chrome/browser/prefs/android:jni_cc",
       "//chrome/browser/ui/android/tab_model",
-      "//chrome/browser/ui/browser_window",
     ]
   }
 
@@ -600,6 +604,8 @@ source_set("unit_tests") {
     "metrics_provider_process_observer_unittest.cc",
     "process_memory_metrics_emitter_unittest.cc",
     "server_urls_unittest.cc",
+    "supervised_user_device_metrics_provider_unittest.cc",
+    "supervised_user_session_metrics_provider_unittest.cc",
     "tab_footprint_aggregator_unittest.cc",
     "tab_stats/tab_stats_data_store_unittest.cc",
     "tab_stats/tab_stats_tracker_unittest.cc",
@@ -623,7 +629,9 @@ source_set("unit_tests") {
     "//components/performance_manager/test_support",
     "//components/prefs:test_support",
     "//components/services/paint_preview_compositor/public/mojom",
+    "//components/signin/public/identity_manager:test_support",
     "//components/site_token_provider",
+    "//components/supervised_user/core/common",
     "//components/sync_preferences:test_support",
     "//components/ukm",
     "//components/ukm:test_support",
@@ -633,6 +641,7 @@ source_set("unit_tests") {
     "//services/resource_coordinator/public/cpp/memory_instrumentation:browser",
     "//testing/gmock",
     "//testing/gtest",
+    "//third_party/metrics_proto",
     "//ui/actions:actions_headers",
     "//ui/base:test_support",
     "//ui/display:test_support",
@@ -651,7 +660,6 @@ source_set("unit_tests") {
     deps += [
       "//chrome/services/util_win:lib",
       "//components/tabs:test_support",
-      "//third_party/metrics_proto",
       "//ui/accessibility",
     ]
   }
@@ -699,7 +707,9 @@ source_set("unit_tests") {
       "//chrome/browser/metrics/desktop_session_duration",
       "//chrome/browser/resource_coordinator:test_support",
       "//chrome/browser/ui:browser_actions",
+      "//chrome/browser/ui:browser_manager_service",
       "//chrome/browser/ui:test_support",
+      "//chrome/browser/ui/browser_window/test:test_support",
       "//chrome/browser/ui/tabs",
       "//chrome/browser/ui/tabs:features",
       "//chrome/browser/ui/tabs:tab_enums",
@@ -733,7 +743,6 @@ source_set("unit_tests") {
       "//chrome/browser/ash/multidevice_setup",
       "//chrome/browser/prefs",
       "//chrome/browser/sync",
-      "//chrome/browser/ui/browser_window/test:test_support",
       "//chrome/browser/unified_consent",
       "//chromeos/ash/components/install_attributes:test_support",
       "//chromeos/ash/components/login/login_state",
@@ -749,7 +758,6 @@ source_set("unit_tests") {
       "//components/session_manager/core",
       "//components/session_manager/test:test_support",
       "//components/signin/public/base",
-      "//components/signin/public/identity_manager:test_support",
       "//components/user_manager",
     ]
   } else {
@@ -775,7 +783,6 @@ source_set("unit_tests") {
       "//extensions:test_support",
       "//extensions/browser",
       "//extensions/common",
-      "//third_party/metrics_proto",
     ]
     if (is_chromeos) {
       deps += [ "//chrome/browser/ash/login/users:test_support" ]

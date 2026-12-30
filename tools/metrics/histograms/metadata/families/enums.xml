@@ -26,6 +26,8 @@ chromium-metrics-reviews@google.com.
 
 <enums>
 
+<!-- LINT.IfChange(AccountSupervisionState) -->
+
 <enum name="AccountSupervisionState">
   <summary>
     Account-level supervision classification for an active regular browser
@@ -41,6 +43,8 @@ chromium-metrics-reviews@google.com.
     may also apply).
   </int>
 </enum>
+
+<!-- LINT.ThenChange(//components/supervised_user/core/common/supervised_user_constants.h:AccountSupervisionState) -->
 
 <enum name="AddSupervisionEnrollment">
   <summary>Tracks the state of the Add Supervision dialog process.</summary>

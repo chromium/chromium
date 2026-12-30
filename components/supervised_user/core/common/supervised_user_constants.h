@@ -119,6 +119,17 @@ enum class FamilyLinkAccountType {
 };
 // LINT.ThenChange(//tools/metrics/histograms/metadata/families/enums.xml:FamilyLinkAccountType)
 
+// Account-level supervision classification for an open regular browser profile.
+// These values are logged to UMA. Entries should not be renumbered and numeric
+// values should never be reused.
+// LINT.IfChange(AccountSupervisionState)
+enum class AccountSupervisionState {
+  kUnsupervised = 0,
+  kSupervised = 1,
+  kMaxValue = kSupervised,
+};
+// LINT.ThenChange(//tools/metrics/histograms/metadata/families/enums.xml:AccountSupervisionState)
+
 // These values corresponds to SupervisedUserSafetyFilterResult in
 // tools/metrics/histograms/enums.xml. If you change anything here, make
 // sure to also update enums.xml accordingly.
@@ -214,6 +225,11 @@ extern const char kFamilyLinkUserLogSegmentHistogramName[];
 
 // Histogram name to log the Family Link account type.
 extern const char kFamilyLinkAccountTypeHistogramName[];
+
+// Histogram names to log session-level account and device supervision states
+// per UMA current-session log record.
+extern const char kSupervisedByAccountHistogramName[];
+extern const char kSupervisedByDeviceHistogramName[];
 
 // Histogram name to log Family Link user web filter type segmentation.
 // This filter only applies to supervised user accounts.

@@ -123,6 +123,8 @@ static_library("browser") {
     "supervised_user_preferences.h",
     "supervised_user_service.cc",
     "supervised_user_service.h",
+    "supervised_user_session_metrics_helper.cc",
+    "supervised_user_session_metrics_helper.h",
     "supervised_user_url_checker_client.cc",
     "supervised_user_url_checker_client.h",
     "supervised_user_url_filtering_service.cc",
@@ -214,6 +216,7 @@ source_set("unit_tests") {
     "supervised_user_pref_store_unittest.cc",
     "supervised_user_preferences_unittest.cc",
     "supervised_user_service_unittest.cc",
+    "supervised_user_session_metrics_helper_unittest.cc",
     "supervised_user_url_checker_client_unittest.cc",
     "supervised_user_utils_unittest.cc",
   ]

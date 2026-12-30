@@ -80,6 +80,8 @@
 #import "ios/chrome/browser/metrics/model/ios_feed_activity_metrics_provider.h"
 #import "ios/chrome/browser/metrics/model/ios_profile_session_metrics_provider.h"
 #import "ios/chrome/browser/metrics/model/ios_push_notifications_metrics_provider.h"
+#import "ios/chrome/browser/metrics/model/ios_supervised_user_device_metrics_provider.h"
+#import "ios/chrome/browser/metrics/model/ios_supervised_user_session_metrics_provider.h"
 #import "ios/chrome/browser/metrics/model/mobile_session_crash_helper_metrics_provider.h"
 #import "ios/chrome/browser/metrics/model/mobile_session_shutdown_metrics_provider.h"
 #import "ios/chrome/browser/policy/model/browser_management_service.h"
@@ -375,6 +377,12 @@ void IOSChromeMetricsServiceClient::RegisterMetricsServiceProviders() {
 
   metrics_service_->RegisterMetricsProvider(
       std::make_unique<IOSFamilyLinkUserMetricsProvider>());
+
+  metrics_service_->RegisterMetricsProvider(
+      std::make_unique<IOSSupervisedUserDeviceMetricsProvider>());
+
+  metrics_service_->RegisterMetricsProvider(
+      std::make_unique<IOSSupervisedUserSessionMetricsProvider>());
 
   metrics_service_->RegisterMetricsProvider(
       std::make_unique<MobileSessionShutdownMetricsProvider>(

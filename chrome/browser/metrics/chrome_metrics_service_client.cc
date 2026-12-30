@@ -47,6 +47,8 @@
 #include "chrome/browser/metrics/https_engagement_metrics_provider.h"
 #include "chrome/browser/metrics/metrics_reporting_state.h"
 #include "chrome/browser/metrics/network_quality_estimator_provider_impl.h"
+#include "chrome/browser/metrics/supervised_user_device_metrics_provider.h"
+#include "chrome/browser/metrics/supervised_user_session_metrics_provider.h"
 #include "chrome/browser/metrics/usertype_by_devicetype_metrics_provider.h"
 #include "chrome/browser/optimization_guide/model_execution/on_device_model_metrics_provider.h"
 #include "chrome/browser/performance_manager/metrics/metrics_provider_common.h"
@@ -1035,6 +1037,12 @@ void ChromeMetricsServiceClient::RegisterMetricsServiceProviders() {
   metrics_service_->RegisterMetricsProvider(
       std::make_unique<FamilyLinkUserMetricsProvider>());
 #endif  // !BUILDFLAG(IS_CHROMEOS)
+
+  metrics_service_->RegisterMetricsProvider(
+      std::make_unique<SupervisedUserDeviceMetricsProvider>());
+
+  metrics_service_->RegisterMetricsProvider(
+      std::make_unique<SupervisedUserSessionMetricsProvider>());
 
   metrics_service_->RegisterMetricsProvider(
       std::make_unique<syncer::DeviceCountMetricsProvider>(base::BindRepeating(

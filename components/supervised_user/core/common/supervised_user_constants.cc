@@ -112,6 +112,12 @@ const char kFamilyLinkUserLogSegmentHistogramName[] =
 const char kFamilyLinkAccountTypeHistogramName[] =
     "SupervisedUsers.FamilyLinkAccountType";
 
+const char kSupervisedByAccountHistogramName[] =
+    "SupervisedUsers.SupervisedByAccount";
+
+const char kSupervisedByDeviceHistogramName[] =
+    "SupervisedUsers.SupervisedByDevice";
+
 const char kFamilyLinkUserLogSegmentWebFilterHistogramName[] =
     "FamilyUser.WebFilterType.PerRecord";
 
