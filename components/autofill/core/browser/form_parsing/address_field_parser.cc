@@ -112,13 +112,14 @@ std::unique_ptr<FormFieldParser> AddressFieldParser::Parse(
       address_field->house_number_ || address_field->country_ ||
       address_field->apartment_number_ ||
       address_field->dependent_sub_locality_ ||
-      address_field->dependent_locality_ ||
-      address_field->landmark_ || address_field->between_streets_ ||
+      address_field->dependent_locality_ || address_field->landmark_ ||
+      address_field->between_streets_ ||
       address_field->between_streets_line_1_ ||
       address_field->between_streets_line_2_ || address_field->admin_level2_ ||
       address_field->between_streets_or_landmark_ ||
       address_field->overflow_and_landmark_ || address_field->overflow_ ||
-      address_field->street_location_ || address_field->house_number_and_apt_) {
+      address_field->street_location_ || address_field->house_number_and_apt_ ||
+      address_field->subpremise_) {
     // Don't slurp non-labeled fields at the end into the address.
     if (begin_trailing_non_labeled_fields) {
       scanner.Restore(*begin_trailing_non_labeled_fields);
@@ -228,6 +229,8 @@ void AddressFieldParser::AddClassifications(
                     field_candidates);
   AddClassification(house_number_and_apt_, ADDRESS_HOME_HOUSE_NUMBER_AND_APT,
                     HeuristicParser::kAddress, field_candidates);
+  AddClassification(subpremise_, ADDRESS_HOME_SUBPREMISE,
+                    HeuristicParser::kAddress, field_candidates);
 }
 
 bool AddressFieldParser::ParseCompany(ParsingContext& context,
@@ -286,6 +289,7 @@ bool AddressFieldParser::ParseAddressFieldSequence(ParsingContext& context,
   std::optional<FieldAndMatchInfo> old_zip = zip_;
   std::optional<FieldAndMatchInfo> old_zip_suffix = zip_suffix_;
   std::optional<FieldAndMatchInfo> old_apartment_number = apartment_number_;
+  std::optional<FieldAndMatchInfo> old_subpremise = subpremise_;
   std::optional<FieldAndMatchInfo> old_house_number_and_apt_ =
       house_number_and_apt_;
   std::optional<FieldAndMatchInfo> old_dependent_locality = dependent_locality_;
@@ -343,7 +347,13 @@ bool AddressFieldParser::ParseAddressFieldSequence(ParsingContext& context,
       continue;
     }
 
-    if (ParseApartmentNumber(context, scanner)) {
+    // Parsed before `ParseApartmentNumber()` because combined subpremise labels
+    // (e.g. "Piso o departamento") also match the Spanish apartment pattern.
+    if (!apartment_number_ && ParseSubpremise(context, scanner)) {
+      continue;
+    }
+
+    if (!subpremise_ && ParseApartmentNumber(context, scanner)) {
       continue;
     }
 
@@ -386,6 +396,7 @@ bool AddressFieldParser::ParseAddressFieldSequence(ParsingContext& context,
   zip_ = old_zip;
   zip_suffix_ = old_zip_suffix;
   apartment_number_ = old_apartment_number;
+  subpremise_ = old_subpremise;
   house_number_and_apt_ = old_house_number_and_apt_;
   dependent_locality_ = old_dependent_locality;
   landmark_ = old_landmark;
@@ -635,6 +646,16 @@ bool AddressFieldParser::ParseApartmentNumber(ParsingContext& context,
                     &apartment_number_);
 }
 
+bool AddressFieldParser::ParseSubpremise(ParsingContext& context,
+                                         AutofillScanner& scanner) {
+  if (subpremise_ || context.client_country != GeoIpCountryCode("CO") ||
+      !base::FeatureList::IsEnabled(features::kAutofillUseCOAddressModel)) {
+    return false;
+  }
+
+  return ParseField(context, scanner, "ADDRESS_HOME_SUBPREMISE", &subpremise_);
+}
+
 bool AddressFieldParser::ParseBetweenStreetsOrLandmark(
     ParsingContext& context,
     AutofillScanner& scanner) {
@@ -830,15 +851,22 @@ bool AddressFieldParser::ParseAddressField(ParsingContext& context,
       return true;
     }
   }
+  // TODO(crbug.com/601569524): Reconsider handling of ADDRESS_HOME_SUBPREMISE
+  // after all CO-specific heuristics are landed.
+  ParseNameLabelResult subpremise_result =
+      ParseNameAndLabelForSubpremise(context, scanner);
+  if (subpremise_result == RESULT_MATCH_NAME_LABEL) {
+    return true;
+  }
 
   int num_of_matches = 0;
   for (const auto result :
        {dependent_sub_locality_result, dependent_locality_result, city_result,
-        state_result, country_result,
-        zip_result, zip_suffix_result, landmark_result, between_streets_result,
-        between_street_lines12_result, admin_level2_result,
-        between_streets_or_landmark_result, overflow_and_landmark_result,
-        overflow_result, street_location_result}) {
+        state_result, country_result, zip_result, zip_suffix_result,
+        landmark_result, between_streets_result, between_street_lines12_result,
+        admin_level2_result, between_streets_or_landmark_result,
+        overflow_and_landmark_result, overflow_result, street_location_result,
+        subpremise_result}) {
     if (result != RESULT_MATCH_NONE)
       ++num_of_matches;
   }
@@ -905,6 +933,9 @@ bool AddressFieldParser::ParseAddressField(ParsingContext& context,
     }
     if (zip_suffix_result != RESULT_MATCH_NONE) {
       return SetFieldAndAdvanceCursor(scanner, zip_suffix_result, &zip_suffix_);
+    }
+    if (subpremise_result != RESULT_MATCH_NONE) {
+      return SetFieldAndAdvanceCursor(scanner, subpremise_result, &subpremise_);
     }
   }
 
@@ -992,6 +1023,9 @@ bool AddressFieldParser::ParseAddressField(ParsingContext& context,
     }
     if (zip_suffix_result == result) {
       return SetFieldAndAdvanceCursor(scanner, zip_suffix_result, &zip_suffix_);
+    }
+    if (subpremise_result == result) {
+      return SetFieldAndAdvanceCursor(scanner, subpremise_result, &subpremise_);
     }
   }
 
@@ -1119,6 +1153,19 @@ AddressFieldParser::ParseNameAndLabelForState(ParsingContext& context,
     return RESULT_MATCH_NONE;
 
   return ParseNameAndLabelSeparately(context, scanner, "STATE", &state_);
+}
+
+AddressFieldParser::ParseNameLabelResult
+AddressFieldParser::ParseNameAndLabelForSubpremise(ParsingContext& context,
+                                                   AutofillScanner& scanner) {
+  if (subpremise_ || apartment_number_ ||
+      context.client_country != GeoIpCountryCode("CO") ||
+      !base::FeatureList::IsEnabled(features::kAutofillUseCOAddressModel)) {
+    return RESULT_MATCH_NONE;
+  }
+
+  return ParseNameAndLabelSeparately(context, scanner,
+                                     "ADDRESS_HOME_SUBPREMISE", &subpremise_);
 }
 
 AddressFieldParser::ParseNameLabelResult
@@ -1313,6 +1360,10 @@ bool AddressFieldParser::PossiblyAStructuredAddressForm(
     GeoIpCountryCode country_code) const {
   // Record success if the house number and at least one of the other
   // fields were found because that indicates a structured address form.
+  // `subpremise_` is intentionally omitted: a previously matched standalone
+  // subpremise can pair with an unrelated numeric field later in the form
+  // (e.g. a credit card field labeled "Número") and misclassify it as a house
+  // number.
   if (house_number_ &&
       (street_name_ || zip_ || zip_suffix_ || overflow_ ||
        overflow_and_landmark_ || between_streets_or_landmark_ ||

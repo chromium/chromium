@@ -183,6 +183,38 @@ TEST_F(AddressFieldParserTest, ParseDependentSubLocality) {
                     LanguageCode("es"));
 }
 
+// Tests that a subpremise field is classified.
+TEST_F(AddressFieldParserTest, ParseSubpremise) {
+  base::test::ScopedFeatureList features(features::kAutofillUseCOAddressModel);
+  AddTextFormFieldData("piso-y-apartamento", "Piso y apartamento",
+                       ADDRESS_HOME_SUBPREMISE);
+  ClassifyAndVerify(ParseResult::kParsed, GeoIpCountryCode("CO"),
+                    LanguageCode("es"));
+}
+
+// Tests that a subpremise field is classified inside a structured address
+// sequence instead of being consumed as an apartment number.
+TEST_F(AddressFieldParserTest, ParseStreetNameHouseNumberAndSubpremise) {
+  base::test::ScopedFeatureList features(features::kAutofillUseCOAddressModel);
+  AddTextFormFieldData("calle", "Calle", ADDRESS_HOME_STREET_NAME);
+  AddTextFormFieldData("num-ext", "No. ext", ADDRESS_HOME_HOUSE_NUMBER);
+  AddTextFormFieldData("piso-o-departamento", "Piso o departamento",
+                       ADDRESS_HOME_SUBPREMISE);
+  ClassifyAndVerify(ParseResult::kParsed, GeoIpCountryCode("CO"),
+                    LanguageCode("es"));
+}
+
+// Tests that a subpremise field is not classified for countries other than CO.
+TEST_F(AddressFieldParserTest, NotParseSubpremiseForOtherCountry) {
+  base::test::ScopedFeatureList features(features::kAutofillUseCOAddressModel);
+  AddTextFormFieldData("calle", "Calle", ADDRESS_HOME_STREET_NAME);
+  AddTextFormFieldData("num-ext", "No. ext", ADDRESS_HOME_HOUSE_NUMBER);
+  AddTextFormFieldData("piso-y-apartamento", "Piso y apartamento",
+                       UNKNOWN_TYPE);
+  ClassifyAndVerify(ParseResult::kParsed, GeoIpCountryCode("MX"),
+                    LanguageCode("es"));
+}
+
 // Tests that the landmark is correctly classified.
 TEST_F(AddressFieldParserTest, ParseLandmark) {
   AddTextFormFieldData("landmark", "Landmark", ADDRESS_HOME_LANDMARK);

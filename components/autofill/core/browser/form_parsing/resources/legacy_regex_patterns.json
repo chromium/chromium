@@ -507,6 +507,25 @@
       }
     ]
   },
+  "ADDRESS_HOME_SUBPREMISE": {
+    "es": {
+      "AutofillUseCOAddressModel": [
+        {
+          "positive_pattern": "piso",
+          "positive_score": 1.1,
+          "negative_pattern": null,
+          "match_field_attributes": [
+            "LABEL",
+            "NAME"
+          ],
+          "form_control_types": [
+            "INPUT_TEXT",
+            "TEXT_AREA"
+          ]
+        }
+      ]
+    }
+  },
   "ADDRESS_LINE_1": {
     "de": [
       {

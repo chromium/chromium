@@ -270,6 +270,7 @@ struct AddressFieldParserNG::PatternCache {
     kState,
     kStreetLocation,
     kStreetName,
+    kSubpremise,
     kZipCode,
     kMaxValue = kZipCode,
   };
@@ -339,6 +340,8 @@ struct AddressFieldParserNG::PatternCache {
         return "ADDRESS_HOME_STREET_LOCATION";
       case Pattern::kStreetName:
         return "ADDRESS_HOME_STREET_NAME";
+      case Pattern::kSubpremise:
+        return "ADDRESS_HOME_SUBPREMISE";
       case Pattern::kZipCode:
         return "ZIP_CODE";
     }
@@ -658,6 +661,11 @@ std::optional<double> AddressFieldParserNG::FindScoreOfBestMatchingRule(
       return Match(Pattern::kAddressLineExtra, 1.0);
     case ADDRESS_HOME_APT_NUM:
       return Match(Pattern::kAptNum, 1.0);
+    case ADDRESS_HOME_SUBPREMISE:
+      if (context.client_country == GeoIpCountryCode("CO")) {
+        return Match(Pattern::kSubpremise, 1.0);
+      }
+      return std::nullopt;
     case ADDRESS_HOME_APT:
     case ADDRESS_HOME_APT_TYPE:
     case ADDRESS_HOME_HOUSE_NUMBER_AND_APT:
@@ -778,7 +786,6 @@ std::optional<double> AddressFieldParserNG::FindScoreOfBestMatchingRule(
 
     // Address related fields that we don't parse (yet).
     case DELIVERY_INSTRUCTIONS:
-    case ADDRESS_HOME_SUBPREMISE:
     case ADDRESS_HOME_OTHER_SUBUNIT:
     case ADDRESS_HOME_ADDRESS:
     case ADDRESS_HOME_ADDRESS_WITH_NAME:

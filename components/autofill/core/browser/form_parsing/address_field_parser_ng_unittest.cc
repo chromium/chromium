@@ -166,6 +166,24 @@ TEST_F(AddressFieldParserTestNG, ParseDependentSubLocality) {
                     LanguageCode("es"));
 }
 
+// Tests that a subpremise field is classified.
+TEST_F(AddressFieldParserTestNG, ParseSubpremise) {
+  base::test::ScopedFeatureList features(features::kAutofillUseCOAddressModel);
+  AddTextFormFieldData("piso-y-apartamento", "Piso y apartamento",
+                       ADDRESS_HOME_SUBPREMISE);
+  ClassifyAndVerify(ParseResult::kParsed, GeoIpCountryCode("CO"),
+                    LanguageCode("es"));
+}
+
+// Tests that a subpremise field is not classified for countries other than CO.
+TEST_F(AddressFieldParserTestNG, NotParseSubpremiseForOtherCountry) {
+  base::test::ScopedFeatureList features(features::kAutofillUseCOAddressModel);
+  AddTextFormFieldData("piso-y-apartamento", "Piso y apartamento",
+                       UNKNOWN_TYPE);
+  ClassifyAndVerify(ParseResult::kNotParsed, GeoIpCountryCode("MX"),
+                    LanguageCode("es"));
+}
+
 // Tests that the landmark is correctly classified.
 TEST_F(AddressFieldParserTestNG, ParseLandmark) {
   AddTextFormFieldData("landmark", "Landmark", ADDRESS_HOME_LANDMARK);

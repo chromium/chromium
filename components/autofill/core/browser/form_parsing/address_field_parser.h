@@ -91,6 +91,8 @@ class AddressFieldParser : public FormFieldParser {
 
   bool ParseApartmentNumber(ParsingContext& context, AutofillScanner& scanner);
 
+  bool ParseSubpremise(ParsingContext& context, AutofillScanner& scanner);
+
   bool ParseBetweenStreetsOrLandmark(ParsingContext& context,
                                      AutofillScanner& scanner);
 
@@ -105,7 +107,7 @@ class AddressFieldParser : public FormFieldParser {
   // Parses the current field pointed to by `scanner`, if it exists, and tries
   // to determine if the field's type corresponds to one of the following:
   // dependent sub-locality, dependent locality, city, state, country, zip,
-  // landmark, between streets, admin level 2 or none of those.
+  // landmark, between streets, admin level 2, subpremise or none of those.
   bool ParseAddressField(ParsingContext& context, AutofillScanner& scanner);
 
   // Starting from the current field pointed to by `scanner`, tries to parse
@@ -195,6 +197,9 @@ class AddressFieldParser : public FormFieldParser {
   ParseNameLabelResult ParseNameAndLabelForState(ParsingContext& context,
                                                  AutofillScanner& scanner);
 
+  ParseNameLabelResult ParseNameAndLabelForSubpremise(ParsingContext& context,
+                                                      AutofillScanner& scanner);
+
   bool SetFieldAndAdvanceCursor(
       AutofillScanner& scanner,
       ParseNameLabelResult parse_result,
@@ -231,6 +236,7 @@ class AddressFieldParser : public FormFieldParser {
   std::optional<FieldAndMatchInfo> overflow_and_landmark_;
   std::optional<FieldAndMatchInfo> overflow_;
   std::optional<FieldAndMatchInfo> house_number_and_apt_;
+  std::optional<FieldAndMatchInfo> subpremise_;
 };
 
 }  // namespace autofill
