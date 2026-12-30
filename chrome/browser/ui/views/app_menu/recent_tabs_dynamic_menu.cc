@@ -129,10 +129,10 @@ void RecentTabsDynamicMenu::BuildOtherDeviceTabsActions(
   }
   parent_item->ResetActionList();
   // Populate device headers, open tabs, and dividers ordered by recency.
-  CreateRecentTabsAction(parent_item,
-                         RecentTabsBuilder::BuildOtherDeviceTabs(
-                             browser_window_interface_->GetProfile()),
-                         /*supports_middle_click=*/true);
+  CreateRecentTabsAction(
+      parent_item,
+      RecentTabsBuilder::BuildOtherDeviceTabs(browser_window_interface_),
+      /*supports_middle_click=*/true);
 }
 
 void RecentTabsDynamicMenu::OnDeviceInfoChange() {

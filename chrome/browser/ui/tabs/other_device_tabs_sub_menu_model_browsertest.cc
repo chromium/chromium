@@ -22,6 +22,7 @@
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/metrics/user_action_tester.h"
 #include "base/test/mock_callback.h"
+#include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/time/time.h"
 #include "base/values.h"
@@ -35,11 +36,18 @@
 #include "chrome/browser/sync/session_sync_service_factory.h"
 #include "chrome/browser/sync/sync_invalidations_service_factory.h"
 #include "chrome/browser/sync/sync_service_factory.h"
+#include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
+#include "chrome/browser/ui/browser_window/test/mock_browser_window_interface.h"
+#include "chrome/browser/ui/side_panel/side_panel_entry_id.h"
+#include "chrome/browser/ui/side_panel/side_panel_entry_key.h"
+#include "chrome/browser/ui/side_panel/side_panel_enums.h"
+#include "chrome/browser/ui/side_panel/side_panel_ui.h"
 #include "chrome/browser/ui/tabs/recent_tabs_builder.h"
 #include "chrome/browser/ui/tabs/recent_tabs_builder_test_helper.h"
 #include "chrome/browser/ui/tabs/remote_tabs_menu_util.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/toolbar/app_menu_model.h"
+#include "chrome/browser/ui/ui_features.h"
 #include "chrome/browser/user_education/user_education_service.h"
 #include "chrome/browser/user_education/user_education_service_factory.h"
 #include "chrome/common/webui_url_constants.h"
@@ -118,10 +126,6 @@
 #include "chrome/browser/signin/cross_device_signin_promo_manager.h"
 #include "components/signin/public/identity_manager/identity_utils.h"
 #endif  // BUILDFLAG(ENABLE_DICE_SUPPORT)
-
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
-#include "base/test/run_until.h"
-#endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
 
 using remote_tabs_menu_util::OtherDeviceTabsMenuState;
 using ::testing::ElementsAre;
@@ -1657,7 +1661,7 @@ IN_PROC_BROWSER_TEST_F(OtherDeviceTabsSubMenuModelTest, OpenTab) {
   std::unique_ptr<OtherDeviceTabsSubMenuModel> model = CreateModel();
   ASSERT_EQ(2u, model->GetItemCount());
   const std::vector<RecentTabItem> items =
-      RecentTabsBuilder::BuildOtherDeviceTabs(browser()->GetProfile());
+      RecentTabsBuilder::BuildOtherDeviceTabs(browser());
   ASSERT_EQ(2u, items.size());
   const GURL expected_url = items[1].url();
 
@@ -1726,11 +1730,10 @@ IN_PROC_BROWSER_TEST_F(OtherDeviceTabsSubMenuModelTest, MoreTabsFlyout) {
   EXPECT_THAT(LabelsInRange(*flyout, 0, flyout->GetItemCount()),
               ElementsAre(TabTitle(0, 10), TabTitle(0, 11)));
   EXPECT_FALSE(flyout->GetIconAt(1).IsEmpty());
-  const GURL expected_url =
-      RecentTabsBuilder::BuildOtherDeviceTabs(browser()->GetProfile())
-          .back()
-          .children()[1]
-          .url();
+  const GURL expected_url = RecentTabsBuilder::BuildOtherDeviceTabs(browser())
+                                .back()
+                                .children()[1]
+                                .url();
   TabStripModel* const tab_strip = browser()->tab_strip_model();
   const int tab_count = tab_strip->count();
   content::WebContents* const initial_active_contents =
@@ -1785,7 +1788,7 @@ IN_PROC_BROWSER_TEST_F(OtherDeviceTabsSubMenuModelTest, MoreTabsFlyoutFavicon) {
   SetUpSignedInWithTabSync();
   RegisterDevices({11});
   Profile* const profile = browser()->GetProfile();
-  const GURL url = RecentTabsBuilder::BuildOtherDeviceTabs(profile)
+  const GURL url = RecentTabsBuilder::BuildOtherDeviceTabs(browser())
                        .back()
                        .children()[0]
                        .url();
@@ -1821,7 +1824,7 @@ IN_PROC_BROWSER_TEST_F(OtherDeviceTabsSubMenuModelTest,
   RegisterDevices({1});
   Profile* const profile = browser()->GetProfile();
   const std::vector<RecentTabItem> items =
-      RecentTabsBuilder::BuildOtherDeviceTabs(profile);
+      RecentTabsBuilder::BuildOtherDeviceTabs(browser());
   ASSERT_EQ(2u, items.size());
   const GURL url = items[1].url();
   HistoryServiceFactory::GetForProfile(profile,
@@ -2031,7 +2034,7 @@ IN_PROC_BROWSER_TEST_F(OtherDeviceTabsSubMenuModelTest, AppMenuOpenTab) {
   RegisterDevices({1});
 
   const std::vector<RecentTabItem> items =
-      RecentTabsBuilder::BuildOtherDeviceTabs(browser()->GetProfile());
+      RecentTabsBuilder::BuildOtherDeviceTabs(browser());
   ASSERT_EQ(2u, items.size());
   const GURL expected_url = items[1].url();
 
@@ -2097,17 +2100,16 @@ IN_PROC_BROWSER_TEST_F(OtherDeviceTabsSubMenuModelTest,
   SetUpSignedInWithTabSync();
   RegisterDevices({1});
 
+  BrowserWindowInterface* const incognito_browser = CreateIncognitoBrowser();
   std::unique_ptr<AppMenuModel> app_menu_model =
-      CreateAppMenuModel(CreateIncognitoBrowser());
+      CreateAppMenuModel(incognito_browser);
 
   EXPECT_FALSE(
       app_menu_model
           ->GetIndexOfCommandId(AppMenuModel::kOtherDeviceTabsMenuPlaceholder)
           .has_value());
-  EXPECT_TRUE(RecentTabsBuilder::BuildOtherDeviceTabs(
-                  browser()->GetProfile()->GetPrimaryOTRProfile(
-                      /*create_if_needed=*/true))
-                  .empty());
+  EXPECT_TRUE(
+      RecentTabsBuilder::BuildOtherDeviceTabs(incognito_browser).empty());
 }
 
 #if BUILDFLAG(ENABLE_DICE_SUPPORT)
@@ -2804,6 +2806,219 @@ IN_PROC_BROWSER_TEST_F(OtherDeviceTabsSubMenuModelTest,
   EXPECT_EQ(
       1,
       storage.ReadNewBadgeData(syncer::kCrossDeviceTabsInAppMenu).used_count);
+}
+
+// --- Top row: "Show tabs from other devices in side panel" -----------------
+
+class OtherDeviceTabsSubMenuModelWithSidePanelTest
+    : public OtherDeviceTabsSubMenuModelTest {
+ public:
+  OtherDeviceTabsSubMenuModelWithSidePanelTest() {
+    side_panel_feature_.InitAndEnableFeature(
+        features::kTabsFromOtherDevicesSidePanel);
+  }
+
+ private:
+  base::test::ScopedFeatureList side_panel_feature_;
+};
+
+IN_PROC_BROWSER_TEST_F(OtherDeviceTabsSubMenuModelWithSidePanelTest,
+                       ShowInSidePanelTopRowWhenConnected) {
+  SetUpSignedInWithTabSync();
+  RegisterDevices({1});
+
+  std::unique_ptr<AppMenuModel> app_menu_model = CreateAppMenuModel(browser());
+  const std::optional<size_t> index = app_menu_model->GetIndexOfCommandId(
+      AppMenuModel::kOtherDeviceTabsMenuPlaceholder);
+  ASSERT_TRUE(index.has_value());
+  ui::MenuModel* submenu = app_menu_model->GetSubmenuModelAt(index.value());
+  ASSERT_NE(nullptr, submenu);
+
+  VerifyModel(*submenu, {{ui::MenuModel::TYPE_COMMAND, true},
+                         {ui::MenuModel::TYPE_SEPARATOR, true},
+                         {ui::MenuModel::TYPE_TITLE, false},
+                         {ui::MenuModel::TYPE_COMMAND, true}});
+  EXPECT_EQ(IDC_SHOW_TABS_FROM_OTHER_DEVICES_SIDE_PANEL,
+            submenu->GetCommandIdAt(0));
+  EXPECT_EQ(
+      l10n_util::GetStringUTF16(IDS_SIDE_PANEL_SHOW_TABS_FROM_OTHER_DEVICES),
+      submenu->GetLabelAt(0));
+  EXPECT_FALSE(submenu->GetIconAt(0).IsEmpty());
+  EXPECT_THAT(LabelsInRange(*submenu, 2, submenu->GetItemCount()),
+              ElementsAre(DeviceName(0), TabTitle(0, 0)));
+
+  base::HistogramTester histogram_tester;
+  submenu->ActivatedAt(0);
+  SidePanelUI* side_panel_ui = SidePanelUI::From(browser());
+  ASSERT_NE(nullptr, side_panel_ui);
+  EXPECT_TRUE(base::test::RunUntil([&]() {
+    return side_panel_ui->IsSidePanelEntryShowing(
+        SidePanelEntryKey(SidePanelEntryId::kTabsFromOtherDevices));
+  }));
+  histogram_tester.ExpectBucketCount(
+      "WrenchMenu.MenuAction",
+      MENU_ACTION_SHOW_TABS_FROM_OTHER_DEVICES_SIDE_PANEL, 1);
+  histogram_tester.ExpectTotalCount(
+      "WrenchMenu.TimeToAction.ShowTabsFromOtherDevicesSidePanel", 1);
+  histogram_tester.ExpectUniqueSample("SidePanel.OpenTrigger",
+                                      SidePanelOpenTrigger::kAppMenu, 1);
+}
+
+IN_PROC_BROWSER_TEST_F(OtherDeviceTabsSubMenuModelWithSidePanelTest,
+                       ShowInSidePanelOmittedWhenHiddenOrHistorySyncOff) {
+  // Signed out (`kHidden`): submenu is empty.
+  EXPECT_EQ(0u, CreateModel()->GetItemCount());
+
+#if BUILDFLAG(ENABLE_DICE_SUPPORT)
+  // Signed in with history sync off (`kHistorySyncOff`): only the opt-in
+  // prompt is shown, without the side panel row.
+  SignIn();
+  std::unique_ptr<OtherDeviceTabsSubMenuModel> model = CreateModel();
+  VerifyModel(*model, {{ui::MenuModel::TYPE_TITLE, false},
+                       {ui::MenuModel::TYPE_COMMAND, true}});
+  EXPECT_EQ(IDC_OTHER_DEVICE_TABS_SYNC_HISTORY, model->GetCommandIdAt(1));
+  EXPECT_FALSE(
+      model->GetIndexOfCommandId(IDC_SHOW_TABS_FROM_OTHER_DEVICES_SIDE_PANEL)
+          .has_value());
+#endif  // BUILDFLAG(ENABLE_DICE_SUPPORT)
+}
+
+IN_PROC_BROWSER_TEST_F(OtherDeviceTabsSubMenuModelWithSidePanelTest,
+                       ShowInSidePanelOmittedWhenNoDevices) {
+  SetUpSignedInWithTabSync();
+  // Before initial session sync completes, only the loading placeholder is
+  // shown, without the side panel row or a divider.
+  std::unique_ptr<OtherDeviceTabsSubMenuModel> loading_model = CreateModel();
+  ASSERT_NO_FATAL_FAILURE(
+      VerifyModel(*loading_model, {{ui::MenuModel::TYPE_TITLE, false}}));
+  EXPECT_EQ(l10n_util::GetStringUTF16(IDS_HISTORY_LOADING),
+            loading_model->GetLabelAt(0));
+
+  CompleteInitialSessionSync();
+  std::unique_ptr<OtherDeviceTabsSubMenuModel> model = CreateModel();
+  ASSERT_NO_FATAL_FAILURE(ExpectZeroOtherDevicesModel(*model));
+  if (switches::IsCrossDeviceSigninFromDesktopEnabled()) {
+    EXPECT_EQ(IDC_OTHER_DEVICE_TABS_SIGN_IN_ON_PHONE, model->GetCommandIdAt(1));
+  }
+  EXPECT_FALSE(
+      model->GetIndexOfCommandId(IDC_SHOW_TABS_FROM_OTHER_DEVICES_SIDE_PANEL)
+          .has_value());
+}
+
+IN_PROC_BROWSER_TEST_F(OtherDeviceTabsSubMenuModelWithSidePanelTest,
+                       ShowInSidePanelOmittedWhenOnlyRemoteHistorySyncOff) {
+  SetUpSignedInWithTabSync();
+  CompleteInitialSessionSync();
+  device_info_tracker()->Add(BuildDeviceInfo("remote_guid_1", "iPad Air",
+                                             base::Time::Now(),
+                                             /*has_sessions=*/false));
+
+  // When only remote history-sync-off devices are listed, omit the side panel
+  // row and divider so only the device header shows.
+  std::unique_ptr<OtherDeviceTabsSubMenuModel> model = CreateModel();
+  ASSERT_NO_FATAL_FAILURE(
+      VerifyModel(*model, {{ui::MenuModel::TYPE_TITLE, false}}));
+  EXPECT_EQ(l10n_util::GetStringFUTF16(IDS_OTHER_DEVICE_TABS_HISTORY_SYNC_OFF,
+                                       u"iPad Air"),
+            model->GetLabelAt(0));
+}
+
+IN_PROC_BROWSER_TEST_F(OtherDeviceTabsSubMenuModelWithSidePanelTest,
+                       ShowInSidePanelShownWhenDeviceHasNoOpenTabs) {
+  SetUpSignedInWithTabSync();
+  RegisterDevices({0});
+
+  std::unique_ptr<OtherDeviceTabsSubMenuModel> model = CreateModel();
+  ASSERT_NO_FATAL_FAILURE(
+      VerifyModel(*model, {{ui::MenuModel::TYPE_COMMAND, true},
+                           {ui::MenuModel::TYPE_SEPARATOR, true},
+                           {ui::MenuModel::TYPE_TITLE, false}}));
+  EXPECT_EQ(IDC_SHOW_TABS_FROM_OTHER_DEVICES_SIDE_PANEL,
+            model->GetCommandIdAt(0));
+  EXPECT_EQ(l10n_util::GetStringFUTF16(IDS_OTHER_DEVICE_TABS_NO_OPEN_TABS,
+                                       DeviceName(0)),
+            model->GetLabelAt(2));
+}
+
+IN_PROC_BROWSER_TEST_F(OtherDeviceTabsSubMenuModelWithSidePanelTest,
+                       BuildOtherDeviceTabsOmitsSidePanelWithoutSidePanelUI) {
+  SetUpSignedInWithTabSync();
+  RegisterDevices({1});
+
+  testing::NiceMock<MockBrowserWindowInterface> mock_browser;
+  ON_CALL(mock_browser, GetProfile())
+      .WillByDefault(testing::Return(browser()->GetProfile()));
+  const std::vector<RecentTabItem> items =
+      RecentTabsBuilder::BuildOtherDeviceTabs(&mock_browser);
+  ASSERT_EQ(2u, items.size());
+  EXPECT_EQ(RecentTabItem::Type::kHeader, items[0].type());
+  EXPECT_EQ(DeviceName(0), items[0].title());
+  EXPECT_EQ(RecentTabItem::Type::kTab, items[1].type());
+  EXPECT_EQ(TabTitle(0, 0), items[1].title());
+}
+
+class OtherDeviceTabsSubMenuModelWithSidePanelAndVisibilityTest
+    : public OtherDeviceTabsSubMenuModelWithSidePanelTest {
+ public:
+  OtherDeviceTabsSubMenuModelWithSidePanelAndVisibilityTest() {
+    visibility_feature_.InitAndEnableFeature(
+        syncer::kDeviceTabVisibilitySettings);
+  }
+
+ private:
+  base::test::ScopedFeatureList visibility_feature_;
+};
+
+IN_PROC_BROWSER_TEST_F(
+    OtherDeviceTabsSubMenuModelWithSidePanelAndVisibilityTest,
+    OrdersSidePanelRowAndVisibilityFooter) {
+  SetUpSignedInWithTabSync();
+  RegisterDevices({1});
+
+  std::unique_ptr<OtherDeviceTabsSubMenuModel> model = CreateModel();
+  VerifyModel(*model, {{ui::MenuModel::TYPE_COMMAND, true},
+                       {ui::MenuModel::TYPE_SEPARATOR, true},
+                       {ui::MenuModel::TYPE_TITLE, false},
+                       {ui::MenuModel::TYPE_COMMAND, true},
+                       {ui::MenuModel::TYPE_SEPARATOR, true},
+                       {ui::MenuModel::TYPE_COMMAND, true}});
+  EXPECT_EQ(IDC_SHOW_TABS_FROM_OTHER_DEVICES_SIDE_PANEL,
+            model->GetCommandIdAt(0));
+  EXPECT_THAT(LabelsInRange(*model, 2, 4),
+              ElementsAre(DeviceName(0), TabTitle(0, 0)));
+  EXPECT_EQ(IDC_OTHER_DEVICE_TABS_MANAGE_VISIBILITY, model->GetCommandIdAt(5));
+
+  // Hiding the only device omits the side panel row and divider, leaving only
+  // the all-hidden placeholder and manage visibility command.
+  SetDeviceVisibility(SessionTag(0), sync_sessions::SessionVisibility::kHidden);
+  EXPECT_TRUE(VerifyMenuState(OtherDeviceTabsMenuState::kAllDevicesHidden));
+}
+
+class OtherDeviceTabsSubMenuModelWithoutSidePanelTest
+    : public OtherDeviceTabsSubMenuModelTest {
+ public:
+  OtherDeviceTabsSubMenuModelWithoutSidePanelTest() {
+    side_panel_feature_.InitAndDisableFeature(
+        features::kTabsFromOtherDevicesSidePanel);
+  }
+
+ private:
+  base::test::ScopedFeatureList side_panel_feature_;
+};
+
+IN_PROC_BROWSER_TEST_F(OtherDeviceTabsSubMenuModelWithoutSidePanelTest,
+                       ShowInSidePanelOmittedWhenFlagDisabled) {
+  SetUpSignedInWithTabSync();
+  RegisterDevices({1});
+
+  std::unique_ptr<OtherDeviceTabsSubMenuModel> model = CreateModel();
+  VerifyModel(*model, {{ui::MenuModel::TYPE_TITLE, false},
+                       {ui::MenuModel::TYPE_COMMAND, true}});
+  EXPECT_THAT(LabelsInRange(*model, 0, model->GetItemCount()),
+              ElementsAre(DeviceName(0), TabTitle(0, 0)));
+  EXPECT_FALSE(
+      model->GetIndexOfCommandId(IDC_SHOW_TABS_FROM_OTHER_DEVICES_SIDE_PANEL)
+          .has_value());
 }
 
 }  // namespace

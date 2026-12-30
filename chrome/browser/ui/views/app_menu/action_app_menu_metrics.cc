@@ -633,7 +633,8 @@ void ActionAppMenuMetrics::LogMenuActionWithId(actions::ActionId action_id) {
       break;
 
     case kActionSidePanelShowTabsFromOtherDevices:
-      RecordTimeToAction();
+      RecordAction(MENU_ACTION_SHOW_TABS_FROM_OTHER_DEVICES_SIDE_PANEL,
+                   "ShowTabsFromOtherDevicesSidePanel");
       break;
     case kActionTabSearch:
       RecordAction(MENU_ACTION_TAB_SEARCH, "TabSearch");

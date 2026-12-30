@@ -67,6 +67,9 @@ class OtherDeviceTabsSubMenuModel : public ui::SimpleMenuModel,
   // Opens the cross-device sign-in QR code bubble from the prompt item.
   void SignInOnPhone(int event_flags);
 
+  // Opens the "Other device tabs" side panel from the top row.
+  void ShowTabsFromOtherDevicesSidePanel(int event_flags);
+
   void OpenTab(const std::string& session_tag,
                SessionID tab_id,
                int event_flags);

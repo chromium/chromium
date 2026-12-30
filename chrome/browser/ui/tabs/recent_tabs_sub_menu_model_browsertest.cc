@@ -4,6 +4,7 @@
 
 #include "chrome/browser/ui/tabs/recent_tabs_sub_menu_model.h"
 
+#include <algorithm>
 #include <memory>
 #include <string>
 #include <utility>
@@ -33,6 +34,7 @@
 #include "chrome/browser/signin/identity_manager_factory.h"
 #include "chrome/browser/sync/session_sync_service_factory.h"
 #include "chrome/browser/sync/sync_service_factory.h"
+#include "chrome/browser/ui/actions/chrome_action_id.h"
 #include "chrome/browser/ui/browser_commands.h"
 #include "chrome/browser/ui/browser_element_identifiers.h"
 #include "chrome/browser/ui/browser_tabstrip.h"
@@ -279,8 +281,6 @@ class FakeIconDelegate : public AppMenuIconController::Delegate {
   void UpdateTypeAndSeverity(
       AppMenuIconController::TypeAndSeverity type_and_severity) override {}
 };
-
-}  // namespace
 
 IN_PROC_BROWSER_TEST_F(RecentTabsSubMenuModelTest,
                        LogMenuMetricsForShowHistory) {
@@ -1323,3 +1323,47 @@ IN_PROC_BROWSER_TEST_F(
   device_submenu->ActivatedAt(0);
   EXPECT_THAT(events, ElementsAre(kPickUpEnteredViaRecentTabsEventId));
 }
+
+// Parameterized over kCrossDeviceTabsInAppMenu. History hides the side panel
+// entry whenever kCrossDeviceTabsInAppMenu is enabled.
+class RecentTabsSubMenuModelSidePanelEntryTest
+    : public InProcessBrowserTest,
+      public testing::WithParamInterface<bool> {
+ public:
+  RecentTabsSubMenuModelSidePanelEntryTest() {
+    feature_list_.InitWithFeatureStates(
+        {{features::kTabsFromOtherDevicesSidePanel, true},
+         {syncer::kCrossDeviceTabsInAppMenu, GetParam()}});
+  }
+
+ private:
+  base::test::ScopedFeatureList feature_list_;
+};
+
+IN_PROC_BROWSER_TEST_P(RecentTabsSubMenuModelSidePanelEntryTest,
+                       HiddenWhenCrossDeviceTabsInAppMenuEnabled) {
+  const bool expect_entry = !GetParam();
+  EXPECT_EQ(expect_entry,
+            RecentTabsSubMenuModel(nullptr, browser())
+                .GetIndexOfCommandId(
+                    IDC_SHOW_TABS_FROM_OTHER_DEVICES_SIDE_PANEL)
+                .has_value());
+  EXPECT_EQ(expect_entry,
+            std::ranges::any_of(
+                RecentTabsBuilder::BuildRecentTabs(browser()->GetProfile(),
+                                                   browser()),
+                [](const RecentTabItem& item) {
+                  return item.action_id() ==
+                         kActionSidePanelShowTabsFromOtherDevices;
+                }));
+}
+
+INSTANTIATE_TEST_SUITE_P(,
+                         RecentTabsSubMenuModelSidePanelEntryTest,
+                         testing::Bool(),
+                         [](const testing::TestParamInfo<bool>& info) {
+                           return info.param ? "CrossDeviceTabsInAppMenu"
+                                             : "HistorySubmenuOnly";
+                         });
+
+}  // namespace

@@ -1028,7 +1028,7 @@ class AppMenuOtherDeviceTabsInteractiveTest : public InteractiveBrowserTest {
   auto OpenFlyoutTab() {
     DEFINE_LOCAL_ELEMENT_IDENTIFIER_VALUE(kRestoredTabId);
     const std::vector<RecentTabItem> items =
-        RecentTabsBuilder::BuildOtherDeviceTabs(browser()->GetProfile());
+        RecentTabsBuilder::BuildOtherDeviceTabs(browser());
     const auto it = std::ranges::find(items, RecentTabItem::Type::kMoreTabs,
                                       &RecentTabItem::type);
     CHECK(it != items.end());
@@ -1525,7 +1525,7 @@ IN_PROC_BROWSER_TEST_F(ActionAppMenuOtherDeviceTabsInteractiveTest,
       FindMenuItemWithTitle(other_device_tabs_item->GetSubmenu(), u"New");
   ASSERT_TRUE(tab_item);
   const std::vector<RecentTabItem> items =
-      RecentTabsBuilder::BuildOtherDeviceTabs(browser()->GetProfile());
+      RecentTabsBuilder::BuildOtherDeviceTabs(browser());
   ASSERT_EQ(3u, items.size());
   const GURL expected_url = items[1].url();
 
@@ -1706,6 +1706,76 @@ IN_PROC_BROWSER_TEST_F(AppMenuOtherDeviceTabsGlowUpVisibilityInteractiveTest,
                               kSkipPixelTestsReason),
       ScreenshotSurface(kSignInOnPhoneRow, "other_device_tabs_menu",
                         kDeviceTabVisibilityBaselineCl));
+}
+
+// Classic app menu; `AppMenuOtherDeviceTabsGlowUpSidePanelInteractiveTest`
+// covers kAppMenuGlowUp. Fixture names start with `AppMenuOtherDeviceTabs` so
+// they are matched by `AppMenuOtherDeviceTabs*.*` in pixel_tests.filter.
+class AppMenuOtherDeviceTabsSidePanelInteractiveTest
+    : public AppMenuOtherDeviceTabsInteractiveTest {
+ public:
+  AppMenuOtherDeviceTabsSidePanelInteractiveTest()
+      : AppMenuOtherDeviceTabsSidePanelInteractiveTest(/*glow_up=*/false) {}
+
+ protected:
+  static constexpr char kShowInSidePanelRow[] = "show_in_side_panel_row";
+  static constexpr char kSidePanelBaselineCl[] = "8991412";
+
+  explicit AppMenuOtherDeviceTabsSidePanelInteractiveTest(bool glow_up)
+      : AppMenuOtherDeviceTabsInteractiveTest(glow_up) {
+    side_panel_feature_list_.InitAndEnableFeature(
+        features::kTabsFromOtherDevicesSidePanel);
+  }
+
+  auto ShowSubmenuAndScreenshotSidePanelRow() {
+    return Steps(
+        // Keeps a cursor left over by an earlier test from hovering the menus.
+        MoveMouseTo(kToolbarAppMenuButtonElementId),
+        PressButton(kToolbarAppMenuButtonElementId),
+        SelectMenuItem(AppMenuModel::kOtherDeviceTabsMenuItem, kMouse),
+        NameMenuItemWithTitle(kShowInSidePanelRow,
+                              l10n_util::GetStringUTF16(
+                                  IDS_SIDE_PANEL_SHOW_TABS_FROM_OTHER_DEVICES)),
+        CheckView(kShowInSidePanelRow,
+                  [](views::MenuItemView* item) {
+                    if (!item->GetEnabled()) {
+                      return false;
+                    }
+                    const auto& children = item->parent()->children();
+                    return children.size() >= 2u && children[0] == item &&
+                           views::IsViewClass<views::MenuSeparator>(
+                               children[1]);
+                  }),
+        SetOnIncompatibleAction(OnIncompatibleAction::kIgnoreAndContinue,
+                                kSkipPixelTestsReason),
+        ScreenshotSurface(kShowInSidePanelRow, "other_device_tabs_menu",
+                          kSidePanelBaselineCl));
+  }
+
+  void RunShowSubmenuWithDevices() {
+    SyncDevices(1);
+    RunTestSequence(ShowSubmenuAndScreenshotSidePanelRow());
+  }
+
+ private:
+  base::test::ScopedFeatureList side_panel_feature_list_;
+};
+
+class AppMenuOtherDeviceTabsGlowUpSidePanelInteractiveTest
+    : public AppMenuOtherDeviceTabsSidePanelInteractiveTest {
+ public:
+  AppMenuOtherDeviceTabsGlowUpSidePanelInteractiveTest()
+      : AppMenuOtherDeviceTabsSidePanelInteractiveTest(/*glow_up=*/true) {}
+};
+
+IN_PROC_BROWSER_TEST_F(AppMenuOtherDeviceTabsSidePanelInteractiveTest,
+                       ShowSubmenuWithDevices) {
+  RunShowSubmenuWithDevices();
+}
+
+IN_PROC_BROWSER_TEST_F(AppMenuOtherDeviceTabsGlowUpSidePanelInteractiveTest,
+                       ShowSubmenuWithDevices) {
+  RunShowSubmenuWithDevices();
 }
 
 IN_PROC_BROWSER_TEST_F(AppMenuOtherDeviceTabsGlowUpVisibilityInteractiveTest,

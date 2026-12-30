@@ -6,6 +6,7 @@
 
 #include <cstddef>
 #include <memory>
+#include <type_traits>
 #include <utility>
 
 #include "base/check.h"
@@ -17,8 +18,11 @@
 #include "chrome/browser/sync/device_info_sync_service_factory.h"
 #include "chrome/browser/sync/session_sync_service_factory.h"
 #include "chrome/browser/ui/actions/chrome_action_id.h"
+#include "chrome/browser/ui/browser_commands.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/chrome_pages.h"
+#include "chrome/browser/ui/side_panel/side_panel_action_callback.h"
+#include "chrome/browser/ui/side_panel/side_panel_enums.h"
 #include "chrome/browser/ui/tabs/recent_tabs_builder.h"
 #include "chrome/browser/ui/tabs/remote_tabs_menu_util.h"
 #include "chrome/browser/ui/toolbar/app_menu_model.h"
@@ -28,6 +32,7 @@
 #include "components/sync_device_info/device_info_sync_service.h"
 #include "components/sync_device_info/device_info_tracker.h"
 #include "components/sync_sessions/session_sync_service.h"
+#include "ui/actions/actions.h"
 #include "ui/base/models/menu_model_delegate.h"
 #include "ui/base/mojom/window_open_disposition.mojom-shared.h"
 #include "ui/base/window_open_disposition_utils.h"
@@ -82,10 +87,10 @@ void OtherDeviceTabsSubMenuModel::Build() {
 
   // Populates device headers, open tabs, and separators ordered by recency.
   for (const RecentTabItem& item :
-       RecentTabsBuilder::BuildOtherDeviceTabs(browser_->GetProfile())) {
+       RecentTabsBuilder::BuildOtherDeviceTabs(browser_)) {
     switch (item.type()) {
       case RecentTabItem::Type::kDivider:
-        // Separator between consecutive devices.
+        // Separator between sections.
         AddSeparator(ui::NORMAL_SEPARATOR);
         break;
       case RecentTabItem::Type::kHeader:
@@ -115,6 +120,15 @@ void OtherDeviceTabsSubMenuModel::Build() {
           SetExecuteCallbackAt(
               GetItemCount() - 1,
               base::BindRepeating(&OtherDeviceTabsSubMenuModel::SignInOnPhone,
+                                  base::Unretained(this)));
+        } else if (item.action_id() ==
+                   kActionSidePanelShowTabsFromOtherDevices) {
+          AddItemWithIcon(IDC_SHOW_TABS_FROM_OTHER_DEVICES_SIDE_PANEL,
+                          item.title(), item.icon());
+          SetExecuteCallbackAt(
+              GetItemCount() - 1,
+              base::BindRepeating(&OtherDeviceTabsSubMenuModel::
+                                      ShowTabsFromOtherDevicesSidePanel,
                                   base::Unretained(this)));
         } else {
           NOTREACHED();
@@ -169,6 +183,21 @@ void OtherDeviceTabsSubMenuModel::ManageDeviceTabVisibility(int event_flags) {
 void OtherDeviceTabsSubMenuModel::SignInOnPhone(int event_flags) {
   log_menu_metrics_callback_.Run(IDC_OTHER_DEVICE_TABS_SIGN_IN_ON_PHONE);
   remote_tabs_menu_util::OpenSignInOnPhoneFromOtherDeviceTabsMenu(browser_);
+}
+
+void OtherDeviceTabsSubMenuModel::ShowTabsFromOtherDevicesSidePanel(
+    int event_flags) {
+  log_menu_metrics_callback_.Run(IDC_SHOW_TABS_FROM_OTHER_DEVICES_SIDE_PANEL);
+  actions::ActionInvocationContext context =
+      actions::ActionInvocationContext::Builder()
+          .SetProperty(
+              kSidePanelOpenTriggerKey,
+              static_cast<std::underlying_type_t<SidePanelOpenTrigger>>(
+                  SidePanelOpenTrigger::kAppMenu))
+          .Build();
+  chrome::ExecuteCommandWithContext(
+      browser_, IDC_SHOW_TABS_FROM_OTHER_DEVICES_SIDE_PANEL,
+      std::move(context));
 }
 
 void OtherDeviceTabsSubMenuModel::OpenTab(const std::string& session_tag,

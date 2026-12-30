@@ -1740,6 +1740,13 @@ void AppMenuModel::LogMenuMetrics(int command_id) {
       }
       LogMenuAction(MENU_ACTION_SHOW_HISTORY_CLUSTER_SIDE_PANEL);
       break;
+    case IDC_SHOW_TABS_FROM_OTHER_DEVICES_SIDE_PANEL:
+      if (!uma_action_recorded_) {
+        base::UmaHistogramMediumTimes(
+            "WrenchMenu.TimeToAction.ShowTabsFromOtherDevicesSidePanel", delta);
+      }
+      LogMenuAction(MENU_ACTION_SHOW_TABS_FROM_OTHER_DEVICES_SIDE_PANEL);
+      break;
     case IDC_SHOW_READING_MODE:
       if (!uma_action_recorded_) {
         base::UmaHistogramMediumTimes(

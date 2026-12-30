@@ -123,16 +123,21 @@ class RecentTabsBuilder {
   // sessions (`kHeader`, `kTab`, `kMoreTabs`) ordered by recency, followed by
   // `kHeader` rows for remote devices with history sync off ordered by recency
   // and an optional footer command (`kCommand`) to manage device tab visibility
-  // (with `kDivider` separators between sections). Returns an empty vector if
-  // the menu entry is hidden (`kHidden`). Returns early, without the trailing
-  // divider and footer, with:
+  // (with `kDivider` separators between sections). `browser` must be non-null.
+  // When at least one active foreign session is listed, prepends a side panel
+  // `kCommand` + `kDivider`, omitted when only history-sync-off devices are
+  // listed, `SidePanelUI::From(browser)` is null, or the side panel is
+  // unsupported.
+  // Returns an empty vector if the menu entry is hidden (`kHidden`). Returns
+  // early, without the side panel row, trailing divider, or footer, with:
   // - a `kHeader` + `kCommand` prompt if local history or tab sync is off;
   // - a "Loading..." `kHeader` until session data is available;
   // - a "No devices listed" `kHeader` + manage-visibility `kCommand` (without a
   //   leading divider) if all remote devices are hidden;
   // - a "No other device found" `kHeader` if there are no other devices, plus a
   //   sign-in `kCommand` if the cross-device sign-in promo is enabled.
-  static std::vector<RecentTabItem> BuildOtherDeviceTabs(Profile* profile);
+  static std::vector<RecentTabItem> BuildOtherDeviceTabs(
+      BrowserWindowInterface* browser);
 };
 
 #endif  // CHROME_BROWSER_UI_TABS_RECENT_TABS_BUILDER_H_

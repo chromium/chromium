@@ -18,6 +18,7 @@
 #include "base/test/bind.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/metrics/user_action_tester.h"
+#include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/time/time.h"
 #include "build/build_config.h"
@@ -32,6 +33,10 @@
 #include "chrome/browser/ui/browser_actions.h"
 #include "chrome/browser/ui/browser_element_identifiers.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
+#include "chrome/browser/ui/side_panel/side_panel_entry_id.h"
+#include "chrome/browser/ui/side_panel/side_panel_entry_key.h"
+#include "chrome/browser/ui/side_panel/side_panel_enums.h"
+#include "chrome/browser/ui/side_panel/side_panel_ui.h"
 #include "chrome/browser/ui/tabs/recent_tabs_builder.h"
 #include "chrome/browser/ui/tabs/recent_tabs_builder_test_helper.h"
 #include "chrome/browser/ui/tabs/remote_tabs_menu_util.h"
@@ -117,10 +122,6 @@
 #if BUILDFLAG(ENABLE_DICE_SUPPORT)
 #include "chrome/browser/signin/cross_device_signin_promo_manager.h"
 #endif  // BUILDFLAG(ENABLE_DICE_SUPPORT)
-
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
-#include "base/test/run_until.h"
-#endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
 
 using ::testing::ElementsAre;
 using ::testing::Property;
@@ -786,7 +787,7 @@ IN_PROC_BROWSER_TEST_F(ActionAppMenuWithOtherDeviceTabsBrowserTest,
                           GetSessionName(helper, 1), u"Oldest"));
 
   const std::vector<RecentTabItem> items =
-      RecentTabsBuilder::BuildOtherDeviceTabs(browser()->GetProfile());
+      RecentTabsBuilder::BuildOtherDeviceTabs(browser());
   ASSERT_FALSE(items.empty());
   const GURL expected_url = items.back().url();
 
@@ -816,7 +817,7 @@ IN_PROC_BROWSER_TEST_F(ActionAppMenuWithOtherDeviceTabsBrowserTest,
   helper.ExportToSessionSync(sync_processor.get());
 
   const std::vector<RecentTabItem> items =
-      RecentTabsBuilder::BuildOtherDeviceTabs(browser()->GetProfile());
+      RecentTabsBuilder::BuildOtherDeviceTabs(browser());
   ASSERT_EQ(2u, items.size());
   const GURL expected_url = items[1].url();
 
@@ -907,11 +908,10 @@ IN_PROC_BROWSER_TEST_F(ActionAppMenuWithOtherDeviceTabsBrowserTest,
                           u"Tab " + base::NumberToString16(i));
   }
   helper.ExportToSessionSync(sync_processor.get());
-  const GURL expected_url =
-      RecentTabsBuilder::BuildOtherDeviceTabs(browser()->GetProfile())
-          .back()
-          .children()[1]
-          .url();
+  const GURL expected_url = RecentTabsBuilder::BuildOtherDeviceTabs(browser())
+                                .back()
+                                .children()[1]
+                                .url();
 
   AppMenuControl* menu_control = GetMenuControl();
   ASSERT_TRUE(menu_control);
@@ -1917,4 +1917,80 @@ IN_PROC_BROWSER_TEST_F(ActionAppMenuWithoutOtherDeviceTabsBrowserTest,
       remote_tab_item->GetCommand(), middle_click));
 
   menu_control->CloseMenu();
+}
+
+class ActionAppMenuWithOtherDeviceTabsAndSidePanelBrowserTest
+    : public ActionAppMenuWithOtherDeviceTabsBrowserTest {
+ public:
+  ActionAppMenuWithOtherDeviceTabsAndSidePanelBrowserTest() {
+    side_panel_feature_.InitAndEnableFeature(
+        features::kTabsFromOtherDevicesSidePanel);
+  }
+
+ private:
+  base::test::ScopedFeatureList side_panel_feature_;
+};
+
+IN_PROC_BROWSER_TEST_F(ActionAppMenuWithOtherDeviceTabsAndSidePanelBrowserTest,
+                       OtherDeviceTabsSubmenuShowInSidePanel) {
+  std::unique_ptr<syncer::DataTypeProcessor> sync_processor =
+      StartSessionSync();
+
+  const base::Time now = base::Time::Now();
+  RecentTabsBuilderTestHelper helper;
+  helper.AddSession();
+  helper.AddWindow(0);
+  helper.AddTabWithInfo(0, 0, now - base::Minutes(5), u"Remote Tab");
+  helper.ExportToSessionSync(sync_processor.get());
+
+  AppMenuControl* menu_control = GetMenuControl();
+  ASSERT_TRUE(menu_control);
+
+  menu_control->ShowMenuWithFlags(views::MenuRunner::NO_FLAGS);
+
+  ActionAppMenu* action_menu = menu_control->GetActionAppMenuForTesting();
+  ASSERT_TRUE(action_menu);
+
+  views::MenuItemView* other_device_tabs_item =
+      action_menu->root_menu_item_for_testing()->GetMenuItemByID(
+          kActionOtherDeviceTabsSubmenu);
+  ASSERT_TRUE(other_device_tabs_item);
+  action_menu->WillShowMenu(other_device_tabs_item);
+
+  views::SubmenuView* submenu = other_device_tabs_item->GetSubmenu();
+  ASSERT_TRUE(submenu);
+  ASSERT_EQ(3u, submenu->GetMenuItems().size());
+  ASSERT_EQ(4u, submenu->children().size());
+  EXPECT_TRUE(views::IsViewClass<views::MenuSeparator>(submenu->children()[1]));
+
+  views::MenuItemView* side_panel_item = submenu->GetMenuItemAt(0);
+  EXPECT_EQ(
+      l10n_util::GetStringUTF16(IDS_SIDE_PANEL_SHOW_TABS_FROM_OTHER_DEVICES),
+      side_panel_item->title());
+  EXPECT_TRUE(side_panel_item->GetEnabled());
+  EXPECT_FALSE(side_panel_item->GetIcon().IsEmpty());
+
+  views::MenuItemView* device_header = submenu->GetMenuItemAt(1);
+  EXPECT_EQ(GetSessionName(helper, 0), device_header->title());
+  EXPECT_EQ(views::MenuItemView::Type::kTitle, device_header->GetType());
+  EXPECT_FALSE(device_header->GetEnabled());
+  EXPECT_EQ(u"Remote Tab", submenu->GetMenuItemAt(2)->title());
+
+  base::HistogramTester histogram_tester;
+  action_menu->ExecuteCommand(side_panel_item->GetCommand(), 0);
+  menu_control->CloseMenu();
+
+  SidePanelUI* side_panel_ui = SidePanelUI::From(browser());
+  ASSERT_NE(nullptr, side_panel_ui);
+  EXPECT_TRUE(base::test::RunUntil([&]() {
+    return side_panel_ui->IsSidePanelEntryShowing(
+        SidePanelEntryKey(SidePanelEntryId::kTabsFromOtherDevices));
+  }));
+  histogram_tester.ExpectBucketCount(
+      "WrenchMenu.MenuAction",
+      MENU_ACTION_SHOW_TABS_FROM_OTHER_DEVICES_SIDE_PANEL, 1);
+  histogram_tester.ExpectTotalCount(
+      "WrenchMenu.TimeToAction.ShowTabsFromOtherDevicesSidePanel", 1);
+  histogram_tester.ExpectUniqueSample("SidePanel.OpenTrigger",
+                                      SidePanelOpenTrigger::kAppMenu, 1);
 }

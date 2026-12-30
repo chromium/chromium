@@ -6151,7 +6151,8 @@ TEST_F(ActionAppMenuTest, TabsFromOtherDevicesAndSendTabToSelfMetrics) {
   menu_manager.OnMenuClosed();
 
   // Logging kActionSidePanelShowTabsFromOtherDevices should record
-  // WrenchMenu.TimeToAction without hitting NOTREACHED().
+  // WrenchMenu.MenuAction, its per-action TimeToAction variant, and
+  // WrenchMenu.TimeToAction.
   ActionAppMenuMetrics metrics;
   metrics.OnMenuOpened();
   auto tabs_from_other_devices =
@@ -6159,6 +6160,11 @@ TEST_F(ActionAppMenuTest, TabsFromOtherDevicesAndSendTabToSelfMetrics) {
           .SetActionId(kActionSidePanelShowTabsFromOtherDevices)
           .Build();
   metrics.LogMenuAction(tabs_from_other_devices.get());
+  histogram_tester.ExpectBucketCount(
+      "WrenchMenu.MenuAction",
+      MENU_ACTION_SHOW_TABS_FROM_OTHER_DEVICES_SIDE_PANEL, 1);
+  histogram_tester.ExpectTotalCount(
+      "WrenchMenu.TimeToAction.ShowTabsFromOtherDevicesSidePanel", 1);
   histogram_tester.ExpectTotalCount("WrenchMenu.TimeToAction", 1);
 }
 

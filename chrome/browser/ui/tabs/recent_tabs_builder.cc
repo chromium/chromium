@@ -29,6 +29,7 @@
 #include "chrome/browser/sync/session_sync_service_factory.h"
 #include "chrome/browser/ui/accelerator_table.h"
 #include "chrome/browser/ui/actions/chrome_action_id.h"
+#include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/side_panel/side_panel_ui.h"
 #include "chrome/browser/ui/tabs/recent_tabs_sub_menu_model.h"
 #include "chrome/browser/ui/tabs/remote_tabs_menu_util.h"
@@ -163,6 +164,17 @@ RecentTabItem BuildManageVisibilityItem() {
   item.set_icon(CreateFavicon(features::IsRoundedIconsEnabled()
                                   ? kSettingsIcon
                                   : kSettingsMenuOldIcon));
+  return item;
+}
+
+RecentTabItem BuildShowTabsFromOtherDevicesSidePanelItem() {
+  RecentTabItem item(
+      RecentTabItem::Type::kCommand,
+      l10n_util::GetStringUTF16(IDS_SIDE_PANEL_SHOW_TABS_FROM_OTHER_DEVICES));
+  item.set_action_id(kActionSidePanelShowTabsFromOtherDevices);
+  item.set_icon(CreateFavicon(features::IsRoundedIconsEnabled()
+                                  ? kDevicesIcon
+                                  : kDevicesChromeRefreshOldIcon));
   return item;
 }
 
@@ -471,17 +483,10 @@ std::vector<RecentTabItem> RecentTabsBuilder::BuildHistoryEntries(
       items.push_back(std::move(clusters));
     }
 
-    if (TabsFromOtherDevicesSidePanelCoordinator::IsSupported(profile)) {
-      RecentTabItem other_devices(
-          RecentTabItem::Type::kCommand,
-          l10n_util::GetStringUTF16(
-              IDS_SIDE_PANEL_SHOW_TABS_FROM_OTHER_DEVICES));
-      other_devices.set_action_id(kActionSidePanelShowTabsFromOtherDevices);
-      other_devices.set_icon(ui::ImageModel::FromVectorIcon(
-          features::IsRoundedIconsEnabled() ? kDevicesIcon
-                                            : kDevicesChromeRefreshOldIcon,
-          ui::kColorMenuIcon, gfx::kFaviconSize));
-      items.push_back(std::move(other_devices));
+    // Omitted with kCrossDeviceTabsInAppMenu; "Tabs by device" owns it.
+    if (TabsFromOtherDevicesSidePanelCoordinator::IsSupported(profile) &&
+        !base::FeatureList::IsEnabled(syncer::kCrossDeviceTabsInAppMenu)) {
+      items.push_back(BuildShowTabsFromOtherDevicesSidePanelItem());
     }
   }
 
@@ -619,7 +624,9 @@ std::vector<RecentTabItem> RecentTabsBuilder::BuildRemoteEntries(
 
 // static
 std::vector<RecentTabItem> RecentTabsBuilder::BuildOtherDeviceTabs(
-    Profile* profile) {
+    BrowserWindowInterface* browser) {
+  CHECK(browser);
+  Profile* profile = browser->GetProfile();
   std::vector<RecentTabItem> items;
   switch (remote_tabs_menu_util::GetOtherDeviceTabsMenuState(profile)) {
     case remote_tabs_menu_util::OtherDeviceTabsMenuState::kHidden:
@@ -720,6 +727,12 @@ std::vector<RecentTabItem> RecentTabsBuilder::BuildOtherDeviceTabs(
       items.push_back(std::move(sign_in_on_phone));
     }
     return items;
+  }
+
+  if (!sessions.empty() && SidePanelUI::From(browser) &&
+      TabsFromOtherDevicesSidePanelCoordinator::IsSupported(profile)) {
+    items.emplace(items.begin(), RecentTabItem::Type::kDivider, u"");
+    items.insert(items.begin(), BuildShowTabsFromOtherDevicesSidePanelItem());
   }
 
   if (sync_sessions::SessionSyncPrefs::IsDeviceTabVisibilityEnabled()) {

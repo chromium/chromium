@@ -2100,6 +2100,7 @@ features through Chrome Labs. -->
     <variant name=".ShowSkillsAndExtensions"/>
     <variant name=".ShowSyncPassphraseDialog"/>
     <variant name=".ShowSyncSettings"/>
+    <variant name=".ShowTabsFromOtherDevicesSidePanel"/>
     <variant name=".ShowTranslate"/>
     <variant name=".ShowTravel"/>
     <variant name=".ShowTurnOnSync"/>

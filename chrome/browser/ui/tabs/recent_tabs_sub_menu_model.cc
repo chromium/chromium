@@ -415,7 +415,7 @@ void RecentTabsSubMenuModel::Build() {
   // The menu contains:
   // - History to open the full history tab.
   // - History to open in side panel.
-  // - Tabs from other devices to open in side panel.
+  // - Other device tabs side panel (omitted with kCrossDeviceTabsInAppMenu).
   // - Separator
   // - Recent tabs header
   // - A list of local recently closed tabs, groups, and/or windows.
@@ -441,7 +441,8 @@ void RecentTabsSubMenuModel::Build() {
                          : vector_icons::kHistoryChromeRefreshOldIcon);
     }
     if (TabsFromOtherDevicesSidePanelCoordinator::IsSupported(
-            browser_->GetProfile())) {
+            browser_->GetProfile()) &&
+        !base::FeatureList::IsEnabled(syncer::kCrossDeviceTabsInAppMenu)) {
       InsertItemWithStringIdAt(next_command_id++,
                                IDC_SHOW_TABS_FROM_OTHER_DEVICES_SIDE_PANEL,
                                IDS_SIDE_PANEL_SHOW_TABS_FROM_OTHER_DEVICES);
