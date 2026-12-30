@@ -417,8 +417,8 @@ class StatusOnCloseExample : public ExampleBase {
 }  // namespace
 
 // A status printed while the previous example is destroyed (e.g. when its
-// dialog is closed) doesn't remain visible after switching tabs.
-TEST_F(ExamplesWindowLazyLoadTest, StatusIsHiddenAfterSwitchingTabs) {
+// dialog is closed) doesn't remain after switching tabs.
+TEST_F(ExamplesWindowLazyLoadTest, StatusIsClearedAfterSwitchingTabs) {
   ExampleDescriptorVector examples;
   examples.push_back(MakeExampleDescriptor<TestExample>("Test Example"));
   examples.push_back(
@@ -435,8 +435,26 @@ TEST_F(ExamplesWindowLazyLoadTest, StatusIsHiddenAfterSwitchingTabs) {
 
   // Switching away destroys the status example, which prints a status.
   tabbed_pane->SelectTabAt(1, /*animate=*/false);
-  EXPECT_EQ(u"Closed", status_label->GetText());
-  EXPECT_FALSE(status_label->GetVisible());
+  EXPECT_TRUE(status_label->GetText().empty());
+}
+
+// Showing a status doesn't change the size of the example area, so it doesn't
+// lay out the example again.
+TEST_F(ExamplesWindowLazyLoadTest, StatusDoesntResizeExample) {
+  ExampleDescriptorVector examples;
+  examples.push_back(MakeExampleDescriptor<TestExample>("Test Example"));
+  ASSERT_NO_FATAL_FAILURE(ShowWindow(std::move(examples)));
+  TabbedPane* tabbed_pane = GetTabbedPane();
+  ASSERT_TRUE(tabbed_pane);
+  GetExamplesWidget()->LayoutRootViewIfNecessary();
+  const gfx::Rect example_bounds = tabbed_pane->GetTabContents(0)->bounds();
+  ASSERT_FALSE(example_bounds.IsEmpty());
+  EXPECT_GT(GetStatusLabel()->height(), 0);
+
+  PrintStatus("Status");
+  GetExamplesWidget()->LayoutRootViewIfNecessary();
+  EXPECT_EQ(u"Status", GetStatusLabel()->GetText());
+  EXPECT_EQ(example_bounds, tabbed_pane->GetTabContents(0)->bounds());
 }
 
 TEST_F(ExamplesWindowLazyLoadTest,
