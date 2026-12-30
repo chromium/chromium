@@ -2978,10 +2978,10 @@ Called by update_extension_histograms.py.-->
   <int value="2002" label="DRIVER_GETTABID"/>
   <int value="2003" label="AGENT_UPDATECONVERSATION"/>
   <int value="2004" label="PDFVIEWERPRIVATE_REPORTEDITPDFCUJEVENT"/>
-  <int value="2005" label="AGENT_STARTTASK"/>
-  <int value="2006" label="AGENT_SETTASKPERMISSIONS"/>
-  <int value="2007" label="AGENT_STOPTASK"/>
-  <int value="2008" label="AGENT_ATTACHSESSION"/>
+  <int value="2005" label="DELETED_AGENT_STARTTASK"/>
+  <int value="2006" label="DELETED_AGENT_SETTASKPERMISSIONS"/>
+  <int value="2007" label="DELETED_AGENT_STOPTASK"/>
+  <int value="2008" label="DELETED_AGENT_ATTACHSESSION"/>
   <int value="2009" label="GLICPRIVATE_SWITCHCONVERSATION"/>
   <int value="2010" label="GLICPRIVATE_REGISTERCONVERSATION"/>
   <int value="2011" label="GLICPRIVATE_GETMODELQUALITYCLIENTID"/>
@@ -2995,7 +2995,7 @@ Called by update_extension_histograms.py.-->
   <int value="2019" label="GLICPRIVATE_GETEMBEDDERDOCUMENTID"/>
   <int value="2020" label="GLICPRIVATE_GETPINCANDIDATES"/>
   <int value="2021" label="GLICPRIVATE_PINTABS"/>
-  <int value="2022" label="AGENT_SETTABSTATES"/>
+  <int value="2022" label="DELETED_AGENT_SETTABSTATES"/>
   <int value="2023" label="AGENTPROVIDER_UPDATETASK"/>
   <int value="2024" label="ACCESSIBILITY_PRIVATE_UPDATEHOVERTEXTBUBBLE"/>
   <int value="2025" label="DELETED_AGENT_CREATEPANE"/>
@@ -3010,7 +3010,7 @@ Called by update_extension_histograms.py.-->
   <int value="2034" label="DELETED_AGENT_SHOWASPIP"/>
   <int value="2035" label="DELETED_AGENT_GETTASKALLOWEDORIGINS"/>
   <int value="2036" label="DELETED_AGENT_RESPONDTONAVIGATIONREVIEW"/>
-  <int value="2037" label="AGENT_QUERYTASKPERMISSIONS"/>
+  <int value="2037" label="DELETED_AGENT_QUERYTASKPERMISSIONS"/>
   <int value="2038" label="DELETED_AGENT_GETORIGINSETTINGS"/>
   <int value="2039" label="DELETED_AGENT_SETORIGINSETTINGS"/>
   <int value="2040" label="AGENT_ACTION_SETFLYOUT"/>

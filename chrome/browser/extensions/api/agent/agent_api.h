@@ -17,7 +17,6 @@
 #include "chrome/browser/agents/agent_navigation_review.h"
 #include "chrome/browser/agents/agent_notification_manager.h"
 #include "chrome/browser/agents/agent_service.h"
-#include "chrome/browser/agents/agent_task_permission_request.h"
 #include "chrome/browser/profiles/profile_keyed_service_factory.h"
 #include "components/keyed_service/core/keyed_service.h"
 #include "extensions/browser/extension_function.h"
@@ -175,104 +174,6 @@ class AgentSetShortcutsFunction : public ExtensionFunction {
 
  private:
   ~AgentSetShortcutsFunction() override;
-  ResponseAction Run() override;
-};
-
-// Implements `chrome.agent.startTask()`.
-class AgentStartTaskFunction : public ExtensionFunction {
- public:
-  DECLARE_EXTENSION_FUNCTION("agent.startTask", AGENT_STARTTASK)
-  AgentStartTaskFunction();
-  AgentStartTaskFunction(const AgentStartTaskFunction&) = delete;
-  AgentStartTaskFunction& operator=(const AgentStartTaskFunction&) = delete;
-
- private:
-  ~AgentStartTaskFunction() override;
-  ResponseAction Run() override;
-  bool ShouldKeepWorkerAliveIndefinitely() override;
-  void OnPermissionDecision(
-      std::string conversation_id,
-      agents::Agent::Conversation::Task task,
-      agents::Agent::Conversation::Permissions implicit_permissions,
-      agents::AgentTaskPermissionResult result);
-};
-
-// Implements `chrome.agent.setTaskPermissions()`.
-class AgentSetTaskPermissionsFunction : public ExtensionFunction {
- public:
-  DECLARE_EXTENSION_FUNCTION("agent.setTaskPermissions",
-                             AGENT_SETTASKPERMISSIONS)
-  AgentSetTaskPermissionsFunction();
-  AgentSetTaskPermissionsFunction(const AgentSetTaskPermissionsFunction&) =
-      delete;
-  AgentSetTaskPermissionsFunction& operator=(
-      const AgentSetTaskPermissionsFunction&) = delete;
-
- private:
-  ~AgentSetTaskPermissionsFunction() override;
-  ResponseAction Run() override;
-  bool ShouldKeepWorkerAliveIndefinitely() override;
-  void OnPermissionDecision(
-      std::string conversation_id,
-      agents::Agent::Conversation::Permissions permissions,
-      agents::Agent::Conversation::Permissions implicit_permissions,
-      agents::AgentTaskPermissionResult result);
-};
-
-// Implements `chrome.agent.queryTaskPermissions()`.
-class AgentQueryTaskPermissionsFunction : public ExtensionFunction {
- public:
-  DECLARE_EXTENSION_FUNCTION("agent.queryTaskPermissions",
-                             AGENT_QUERYTASKPERMISSIONS)
-  AgentQueryTaskPermissionsFunction();
-  AgentQueryTaskPermissionsFunction(const AgentQueryTaskPermissionsFunction&) =
-      delete;
-  AgentQueryTaskPermissionsFunction& operator=(
-      const AgentQueryTaskPermissionsFunction&) = delete;
-
- private:
-  ~AgentQueryTaskPermissionsFunction() override;
-  ResponseAction Run() override;
-};
-
-// Implements `chrome.agent.stopTask()`.
-class AgentStopTaskFunction : public ExtensionFunction {
- public:
-  DECLARE_EXTENSION_FUNCTION("agent.stopTask", AGENT_STOPTASK)
-  AgentStopTaskFunction();
-  AgentStopTaskFunction(const AgentStopTaskFunction&) = delete;
-  AgentStopTaskFunction& operator=(const AgentStopTaskFunction&) = delete;
-
- private:
-  ~AgentStopTaskFunction() override;
-  ResponseAction Run() override;
-};
-
-// Implements `chrome.agent.setTabStates()`.
-class AgentSetTabStatesFunction : public ExtensionFunction {
- public:
-  DECLARE_EXTENSION_FUNCTION("agent.setTabStates", AGENT_SETTABSTATES)
-  AgentSetTabStatesFunction();
-  AgentSetTabStatesFunction(const AgentSetTabStatesFunction&) = delete;
-  AgentSetTabStatesFunction& operator=(const AgentSetTabStatesFunction&) =
-      delete;
-
- private:
-  ~AgentSetTabStatesFunction() override;
-  ResponseAction Run() override;
-};
-
-// Implements `chrome.agent.attachSession()`.
-class AgentAttachSessionFunction : public ExtensionFunction {
- public:
-  DECLARE_EXTENSION_FUNCTION("agent.attachSession", AGENT_ATTACHSESSION)
-  AgentAttachSessionFunction();
-  AgentAttachSessionFunction(const AgentAttachSessionFunction&) = delete;
-  AgentAttachSessionFunction& operator=(const AgentAttachSessionFunction&) =
-      delete;
-
- private:
-  ~AgentAttachSessionFunction() override;
   ResponseAction Run() override;
 };
 

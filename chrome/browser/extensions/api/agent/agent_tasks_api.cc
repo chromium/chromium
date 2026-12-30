@@ -951,6 +951,9 @@ AgentTasksQueryTaskPermissionsFunction::Run() {
         Error(kTooManyOriginsError, base::NumberToString(kMaxTaskOrigins)));
   }
 
+  // TODO(crbug.com/595634851): Revisit whether exposing auto-approve and
+  // implicit tab authorization via silent probing should be restricted before
+  // launching outside `features::kAgents` / `extensions_features::kApiAgent`.
   Profile* profile = Profile::FromBrowserContext(browser_context());
   const bool auto_approve = context.service->GetAutoApprovePermissions();
   const agents::Agent::Conversation::Permissions empty_existing;
@@ -1178,8 +1181,7 @@ ExtensionFunction::ResponseAction AgentTasksSetTabStatesFunction::Run() {
   // TODO(crbug.com/595634851): Setting `paused`, `reading`, or
   // `needs_attention` on a write tab currently suppresses the actuation
   // overlay / Take-over button and makes `PauseTabActuation()` return false
-  // while BiDi writes remain allowed (same in legacy
-  // `chrome.agent.setTabStates()`). Drive the overlay and
+  // while BiDi writes remain allowed. Drive the overlay and
   // `PauseTabActuation()` from write access and user pause instead (leaving
   // these states to the tab strip), and gate BiDi writes accordingly.
   if (!service->SetAgentTabStates(extension_id(), states)) {

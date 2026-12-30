@@ -2,9 +2,11 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 
 #include "base/files/file_path.h"
@@ -86,41 +88,16 @@ auto EqualsShortcut(std::string id, std::u16string title) {
                Field(&Agent::Shortcut::title, std::move(title)));
 }
 
-struct ExpectedTaskPermissions {
-  std::vector<int> read_tabs;
-  std::vector<int> write_tabs;
-  std::vector<std::string> origins;
-};
-
-void ExpectTaskPermissionsDict(const base::DictValue* dict,
-                               const ExpectedTaskPermissions& expected) {
-  ASSERT_NE(nullptr, dict);
-  EXPECT_THAT(
-      dict->FindList("allowedReadTabs"),
-      testing::Pointee(testing::UnorderedElementsAreArray(expected.read_tabs)));
-  EXPECT_THAT(dict->FindList("allowedWriteTabs"),
-              testing::Pointee(
-                  testing::UnorderedElementsAreArray(expected.write_tabs)));
-  EXPECT_THAT(
-      dict->FindList("allowedOrigins"),
-      testing::Pointee(testing::UnorderedElementsAreArray(expected.origins)));
-}
-
-void ExpectQueryTaskPermissionsResult(
-    const base::Value& result_value,
-    const ExpectedTaskPermissions& expected_granted,
-    const ExpectedTaskPermissions& expected_not_granted) {
-  ASSERT_TRUE(result_value.is_dict()) << result_value;
-  {
-    SCOPED_TRACE("granted");
-    ExpectTaskPermissionsDict(result_value.GetDict().FindDict("granted"),
-                              expected_granted);
+std::string QueryPermissionState(const base::Value& result_value,
+                                 std::string_view list_key,
+                                 size_t index) {
+  const base::DictValue* dict = result_value.GetIfDict();
+  const base::ListValue* list = dict ? dict->FindList(list_key) : nullptr;
+  if (!list || index >= list->size() || !(*list)[index].is_dict()) {
+    return "<invalid>";
   }
-  {
-    SCOPED_TRACE("notGranted");
-    ExpectTaskPermissionsDict(result_value.GetDict().FindDict("notGranted"),
-                              expected_not_granted);
-  }
+  const std::string* state = (*list)[index].GetDict().FindString("state");
+  return state ? *state : "<missing>";
 }
 
 }  // namespace
@@ -762,285 +739,97 @@ IN_PROC_BROWSER_TEST_F(AgentApiTest, OnFlyoutAction) {
                                     "JSON.stringify(self.heardActions));"));
 }
 
-// Tests that `chrome.agent.startTask()`, `setTaskPermissions()`, and
-// `stopTask()` manage task lifecycle and permissions on a conversation.
-IN_PROC_BROWSER_TEST_F(AgentApiTest, StartSetAndStopTask) {
+// Tests that `chrome.agent.tasks.startTask()` and `setTaskPermissions()` reject
+// invalid tab/origin limits, unknown tabs, and malformed origins without
+// modifying task state.
+IN_PROC_BROWSER_TEST_F(AgentApiTest,
+                       TasksStartAndSetPermissionsRejectInvalidInput) {
   const Extension* extension = LoadAgentExtension();
   ASSERT_TRUE(extension);
-
-  EXPECT_EQ("ok", CallAgentFunction(extension->id(), "setConversations", R"([
-    {id: 'c1', title: 'First', status: 'ongoing', lastActivityTime: 1000},
-    {id: 'c2', title: 'Second', status: 'ongoing', lastActivityTime: 2000}
-  ])"));
-
-  content::WebContents* tab1_contents = GetActiveWebContents();
-  ASSERT_NE(nullptr, tab1_contents);
-  const int tab1_id = ExtensionTabUtil::GetTabId(tab1_contents);
-  tabs::TabInterface* tab1 =
-      tabs::TabInterface::MaybeGetFromContents(tab1_contents);
-  ASSERT_NE(nullptr, tab1);
-  const tabs::TabHandle tab1_handle = tab1->GetHandle();
-
-  content::RenderFrameHost* tab2_rfh =
-      NavigateToURLInNewTab(GURL("about:blank"));
-  ASSERT_NE(nullptr, tab2_rfh);
-  content::WebContents* tab2_contents =
-      content::WebContents::FromRenderFrameHost(tab2_rfh);
-  ASSERT_NE(nullptr, tab2_contents);
-  const int tab2_id = ExtensionTabUtil::GetTabId(tab2_contents);
-  tabs::TabInterface* tab2 =
-      tabs::TabInterface::MaybeGetFromContents(tab2_contents);
-  ASSERT_NE(nullptr, tab2);
-  const tabs::TabHandle tab2_handle = tab2->GetHandle();
-  ASSERT_NE(tab1_handle, tab2_handle);
 
   AgentService* service = AgentServiceFactory::GetForProfile(profile());
   ASSERT_NE(nullptr, service);
   service->SetAutoApprovePermissions(true);
-
-  EXPECT_EQ("ok", CallAgentFunction(extension->id(), "startTask",
-                                    base::StringPrintf(
-                                        R"('c1', {
-                            title: '  Book\n  flight  ',
-                            description: 'Compare \u202eprices',
-                            permissions: {
-                              allowedReadTabs: [%d, %d],
-                              allowedWriteTabs: [%d],
-                              allowedOrigins: [
-                                'https://example.com',
-                                'https://example.com/',
-                                'http://localhost:8080'
-                              ]
-                            }
-                          })",
-                                        tab1_id, tab1_id, tab2_id)));
-
-  const Agent* agent = service->GetAgent(extension->id());
-  ASSERT_NE(nullptr, agent);
-  ASSERT_EQ(2u, agent->conversations.size());
-  ASSERT_TRUE(agent->conversations[0].active_task.has_value());
-  EXPECT_EQ(u"Book flight", agent->conversations[0].active_task->title);
-  EXPECT_EQ(u"Compare \u202eprices\u202c",
-            agent->conversations[0].active_task->description);
-  EXPECT_THAT(
-      agent->conversations[0].active_task->permissions.allowed_read_tabs,
-      ElementsAre(tab1_handle));
-  EXPECT_THAT(
-      agent->conversations[0].active_task->permissions.allowed_write_tabs,
-      ElementsAre(tab2_handle));
-  EXPECT_THAT(agent->conversations[0].active_task->permissions.allowed_origins,
-              testing::UnorderedElementsAre(
-                  url::Origin::Create(GURL("https://example.com")),
-                  url::Origin::Create(GURL("http://localhost:8080"))));
-  EXPECT_EQ(std::nullopt, agent->conversations[1].active_task);
-
-  // Replacing permissions updates them (omitted lists default to empty) while
-  // preserving title and description.
-  EXPECT_EQ("ok", CallAgentFunction(extension->id(), "setTaskPermissions",
-                                    base::StringPrintf(R"('c1', {
-                          allowedReadTabs: [%d],
-                          allowedOrigins: ['https://chromium.org']
-                        })",
-                                                       tab2_id)));
-  ASSERT_TRUE(agent->conversations[0].active_task.has_value());
-  EXPECT_EQ(u"Book flight", agent->conversations[0].active_task->title);
-  EXPECT_EQ(u"Compare \u202eprices\u202c",
-            agent->conversations[0].active_task->description);
-  EXPECT_THAT(
-      agent->conversations[0].active_task->permissions.allowed_read_tabs,
-      ElementsAre(tab2_handle));
-  EXPECT_THAT(
-      agent->conversations[0].active_task->permissions.allowed_write_tabs,
-      IsEmpty());
-  EXPECT_THAT(agent->conversations[0].active_task->permissions.allowed_origins,
-              ElementsAre(url::Origin::Create(GURL("https://chromium.org"))));
-
-  // Empty permissions object clears all permissions.
-  EXPECT_EQ("ok", CallAgentFunction(extension->id(), "setTaskPermissions",
-                                    "'c1', {}"));
-  ASSERT_TRUE(agent->conversations[0].active_task.has_value());
-  EXPECT_EQ(Agent::Conversation::Permissions{},
-            agent->conversations[0].active_task->permissions);
-
-  // Stopping the task clears `active_task`, and a new task can be started
-  // without optional fields.
-  EXPECT_EQ("ok", CallAgentFunction(extension->id(), "stopTask", "'c1'"));
-  EXPECT_EQ(std::nullopt, agent->conversations[0].active_task);
-
-  EXPECT_EQ("ok", CallAgentFunction(extension->id(), "startTask",
-                                    "'c1', {title: 'Quick check'}"));
-  ASSERT_TRUE(agent->conversations[0].active_task.has_value());
-  EXPECT_EQ(u"Quick check", agent->conversations[0].active_task->title);
-  EXPECT_EQ(u"", agent->conversations[0].active_task->description);
-  EXPECT_EQ(Agent::Conversation::Permissions{},
-            agent->conversations[0].active_task->permissions);
-}
-
-// Tests that `chrome.agent.startTask()` rejects invalid input, unknown
-// conversations, and starting a second task while one is active.
-IN_PROC_BROWSER_TEST_F(AgentApiTest, StartTaskRejectsInvalidInput) {
-  const Extension* extension = LoadAgentExtension();
-  ASSERT_TRUE(extension);
-
-  EXPECT_EQ("ok", CallAgentFunction(extension->id(), "setConversations", R"([
-    {id: 'existing', title: 'Existing', status: 'ongoing', lastActivityTime: 0}
-  ])"));
-
-  AgentService* service = AgentServiceFactory::GetForProfile(profile());
-  ASSERT_NE(nullptr, service);
-  service->SetAutoApprovePermissions(true);
-  ASSERT_NE(nullptr, service->GetAgent(extension->id()));
 
   const struct {
     const char* name;
     const char* args_js;
     const char* expected_error;
-  } kCases[] = {
-      {"empty conversation ID", "'', {title: 'Ok'}", "ID must not be empty."},
-      {"over-limit conversation ID", "'a'.repeat(257), {title: 'Ok'}",
-       "ID is limited to 256 characters."},
-      {"empty title", "'existing', {title: ''}", "Title must not be empty."},
-      {"whitespace-only title", R"('existing', {title: '  \t\n  '})",
-       "Title must not be empty."},
-      {"over-limit title", "'existing', {title: 'a'.repeat(257)}",
-       "Title is limited to 256 characters."},
-      {"control character in title", R"('existing', {title: "Bad\u0007title"})",
-       "Title must not contain control characters."},
-      {"over-limit description",
-       "'existing', {title: 'Ok', description: 'a'.repeat(257)}",
-       "Description is limited to 256 characters."},
-      {"control character in description",
-       R"('existing', {title: 'Ok', description: "Bad\u0007desc"})",
-       "Description must not contain control characters."},
+  } kStartCases[] = {
       {"too many read tabs",
-       "'existing', {title: 'Ok', permissions: {allowedReadTabs: "
+       "'t1', {title: 'Ok', permissions: {allowedReadTabs: "
        "Array.from({length: 101}, (_, i) => i + 1)}}",
-       "Too many read tabs: maximum is 100."},
+       "allowedReadTabs is limited to 100 entries."},
       {"too many write tabs",
-       "'existing', {title: 'Ok', permissions: {allowedWriteTabs: "
+       "'t1', {title: 'Ok', permissions: {allowedWriteTabs: "
        "Array.from({length: 101}, (_, i) => i + 1)}}",
-       "Too many write tabs: maximum is 100."},
+       "allowedWriteTabs is limited to 100 entries."},
       {"too many origins",
-       "'existing', {title: 'Ok', permissions: {allowedOrigins: "
+       "'t1', {title: 'Ok', permissions: {allowedOrigins: "
        "Array.from({length: 101}, (_, i) => `https://example${i}.com`)}}",
-       "Too many origins: maximum is 100."},
+       "allowedOrigins is limited to 100 entries."},
       {"unknown read tab ID",
-       "'existing', {title: 'Ok', permissions: {allowedReadTabs: [999999]}}",
+       "'t1', {title: 'Ok', permissions: {allowedReadTabs: [999999]}}",
        "No tab with id: 999999."},
       {"unknown write tab ID",
-       "'existing', {title: 'Ok', permissions: {allowedWriteTabs: [999999]}}",
+       "'t1', {title: 'Ok', permissions: {allowedWriteTabs: [999999]}}",
        "No tab with id: 999999."},
       {"empty origin",
-       "'existing', {title: 'Ok', permissions: {allowedOrigins: ['']}}",
+       "'t1', {title: 'Ok', permissions: {allowedOrigins: ['']}}",
        "Invalid origin: ."},
       {"malformed origin",
-       "'existing', {title: 'Ok', permissions: {allowedOrigins: "
-       "['not-a-url']}}",
+       "'t1', {title: 'Ok', permissions: {allowedOrigins: ['not-a-url']}}",
        "Invalid origin: not-a-url."},
       {"chrome scheme origin",
-       "'existing', {title: 'Ok', permissions: {allowedOrigins: "
+       "'t1', {title: 'Ok', permissions: {allowedOrigins: "
        "['chrome://settings']}}",
        "Invalid origin: chrome://settings."},
       {"file scheme origin",
-       "'existing', {title: 'Ok', permissions: {allowedOrigins: "
-       "['file:///tmp/a']}}",
+       "'t1', {title: 'Ok', permissions: {allowedOrigins: ['file:///tmp/a']}}",
        "Invalid origin: file:///tmp/a."},
       {"origin with username",
-       "'existing', {title: 'Ok', permissions: {allowedOrigins: "
+       "'t1', {title: 'Ok', permissions: {allowedOrigins: "
        "['https://user@example.com']}}",
        "Invalid origin: https://user@example.com."},
       {"origin with password",
-       "'existing', {title: 'Ok', permissions: {allowedOrigins: "
+       "'t1', {title: 'Ok', permissions: {allowedOrigins: "
        "['https://user:pass@example.com']}}",
        "Invalid origin: https://user:pass@example.com."},
       {"origin with path",
-       "'existing', {title: 'Ok', permissions: {allowedOrigins: "
+       "'t1', {title: 'Ok', permissions: {allowedOrigins: "
        "['https://example.com/path']}}",
        "Invalid origin: https://example.com/path."},
       {"origin with query",
-       "'existing', {title: 'Ok', permissions: {allowedOrigins: "
+       "'t1', {title: 'Ok', permissions: {allowedOrigins: "
        "['https://example.com/?a=1']}}",
        "Invalid origin: https://example.com/?a=1."},
       {"origin with empty query",
-       "'existing', {title: 'Ok', permissions: {allowedOrigins: "
+       "'t1', {title: 'Ok', permissions: {allowedOrigins: "
        "['https://example.com/?']}}",
        "Invalid origin: https://example.com/?."},
       {"origin with ref",
-       "'existing', {title: 'Ok', permissions: {allowedOrigins: "
+       "'t1', {title: 'Ok', permissions: {allowedOrigins: "
        "['https://example.com/#section']}}",
        "Invalid origin: https://example.com/#section."},
       {"origin with empty ref",
-       "'existing', {title: 'Ok', permissions: {allowedOrigins: "
+       "'t1', {title: 'Ok', permissions: {allowedOrigins: "
        "['https://example.com/#']}}",
        "Invalid origin: https://example.com/#."},
-      {"unknown conversation ID", "'missing', {title: 'Ok'}",
-       "Conversation not found: missing."},
   };
 
-  for (const auto& test_case : kCases) {
+  for (const auto& test_case : kStartCases) {
     SCOPED_TRACE(test_case.name);
-    EXPECT_EQ(
-        test_case.expected_error,
-        CallAgentFunction(extension->id(), "startTask", test_case.args_js));
+    EXPECT_EQ(test_case.expected_error,
+              CallAgentFunction(extension->id(), "tasks.startTask",
+                                test_case.args_js));
     const Agent* agent = service->GetAgent(extension->id());
     ASSERT_NE(nullptr, agent);
-    ASSERT_EQ(1u, agent->conversations.size());
-    EXPECT_EQ(std::nullopt, agent->conversations[0].active_task);
+    EXPECT_THAT(agent->conversations, IsEmpty());
   }
 
-  // Starting a second task on a conversation with an active task fails without
-  // replacing the active task.
-  EXPECT_EQ("ok", CallAgentFunction(extension->id(), "startTask",
-                                    "'existing', {title: 'First task'}"));
-  EXPECT_EQ("Conversation already has an active task: existing.",
-            CallAgentFunction(extension->id(), "startTask",
-                              "'existing', {title: 'Second task'}"));
-  const Agent* agent = service->GetAgent(extension->id());
-  ASSERT_NE(nullptr, agent);
-  ASSERT_TRUE(agent->conversations[0].active_task.has_value());
-  EXPECT_EQ(u"First task", agent->conversations[0].active_task->title);
-}
-
-// Tests that `chrome.agent.setTaskPermissions()` and `stopTask()` reject
-// invalid input, unknown conversations, and conversations without an active
-// task.
-IN_PROC_BROWSER_TEST_F(AgentApiTest,
-                       SetTaskPermissionsAndStopTaskRejectInvalidInput) {
-  const Extension* extension = LoadAgentExtension();
-  ASSERT_TRUE(extension);
-
-  EXPECT_EQ("ok", CallAgentFunction(extension->id(), "setConversations", R"([
-    {id: 'existing', title: 'Existing', status: 'ongoing', lastActivityTime: 0}
-  ])"));
-
-  EXPECT_EQ("ID must not be empty.",
-            CallAgentFunction(extension->id(), "setTaskPermissions", "'', {}"));
-  EXPECT_EQ("ID is limited to 256 characters.",
-            CallAgentFunction(extension->id(), "setTaskPermissions",
-                              "'a'.repeat(257), {}"));
-  EXPECT_EQ("Conversation not found: missing.",
-            CallAgentFunction(extension->id(), "setTaskPermissions",
-                              "'missing', {}"));
-  EXPECT_EQ("Conversation has no active task: existing.",
-            CallAgentFunction(extension->id(), "setTaskPermissions",
-                              "'existing', {}"));
-
-  EXPECT_EQ("ID must not be empty.",
-            CallAgentFunction(extension->id(), "stopTask", "''"));
-  EXPECT_EQ("ID is limited to 256 characters.",
-            CallAgentFunction(extension->id(), "stopTask", "'a'.repeat(257)"));
-  EXPECT_EQ("Conversation not found: missing.",
-            CallAgentFunction(extension->id(), "stopTask", "'missing'"));
-  EXPECT_EQ("Conversation has no active task: existing.",
-            CallAgentFunction(extension->id(), "stopTask", "'existing'"));
-
-  // Start a task and confirm invalid permission updates leave it unchanged.
-  AgentService* service = AgentServiceFactory::GetForProfile(profile());
-  ASSERT_NE(nullptr, service);
-  service->SetAutoApprovePermissions(true);
   EXPECT_EQ("ok",
-            CallAgentFunction(extension->id(), "startTask",
-                              "'existing', {title: 'Active', permissions: "
+            CallAgentFunction(extension->id(), "tasks.startTask",
+                              "'t1', {title: 'Active', permissions: "
                               "{allowedOrigins: ['https://example.com']}}"));
 
   const struct {
@@ -1049,31 +838,32 @@ IN_PROC_BROWSER_TEST_F(AgentApiTest,
     const char* expected_error;
   } kUpdateCases[] = {
       {"too many read tabs",
-       "'existing', {allowedReadTabs: Array.from({length: 101}, (_, i) => i + "
-       "1)}",
-       "Too many read tabs: maximum is 100."},
+       "'t1', {add: {allowedReadTabs: "
+       "Array.from({length: 101}, (_, i) => i + 1)}}",
+       "allowedReadTabs is limited to 100 entries."},
       {"too many write tabs",
-       "'existing', {allowedWriteTabs: Array.from({length: 101}, (_, i) => i + "
-       "1)}",
-       "Too many write tabs: maximum is 100."},
+       "'t1', {add: {allowedWriteTabs: "
+       "Array.from({length: 101}, (_, i) => i + 1)}}",
+       "allowedWriteTabs is limited to 100 entries."},
       {"too many origins",
-       "'existing', {allowedOrigins: Array.from({length: 101}, (_, i) => "
-       "`https://example${i}.com`)}",
-       "Too many origins: maximum is 100."},
-      {"unknown tab ID", "'existing', {allowedReadTabs: [999999]}",
+       "'t1', {add: {allowedOrigins: "
+       "Array.from({length: 101}, (_, i) => `https://example${i}.com`)}}",
+       "allowedOrigins is limited to 100 entries."},
+      {"unknown tab ID", "'t1', {add: {allowedReadTabs: [999999]}}",
        "No tab with id: 999999."},
       {"invalid origin",
-       "'existing', {allowedOrigins: ['https://example.com/path']}",
+       "'t1', {add: {allowedOrigins: ['https://example.com/path']}}",
        "Invalid origin: https://example.com/path."},
   };
 
   for (const auto& test_case : kUpdateCases) {
     SCOPED_TRACE(test_case.name);
     EXPECT_EQ(test_case.expected_error,
-              CallAgentFunction(extension->id(), "setTaskPermissions",
+              CallAgentFunction(extension->id(), "tasks.setTaskPermissions",
                                 test_case.args_js));
     const Agent* agent = service->GetAgent(extension->id());
     ASSERT_NE(nullptr, agent);
+    ASSERT_EQ(1u, agent->conversations.size());
     ASSERT_TRUE(agent->conversations[0].active_task.has_value());
     EXPECT_THAT(
         agent->conversations[0].active_task->permissions.allowed_origins,
@@ -1081,200 +871,65 @@ IN_PROC_BROWSER_TEST_F(AgentApiTest,
   }
 }
 
-// Tests that `chrome.agent.queryTaskPermissions()` partitions queried
-// permissions into `granted` and `notGranted`, accounting for active task
-// permissions, implicit tab authorization, auto-approve mode,
-// cross-conversation isolation, and non-mutation.
-IN_PROC_BROWSER_TEST_F(AgentApiTest, QueryTaskPermissions) {
+// Tests that active-task-only tab grants reported by
+// `chrome.agent.tasks.queryTaskPermissions()` do not leak to other tasks.
+IN_PROC_BROWSER_TEST_F(AgentApiTest,
+                       TasksQueryTaskPermissionsIsolatesActiveTasks) {
   const Extension* extension = LoadAgentExtension();
   ASSERT_TRUE(extension);
 
-  EXPECT_EQ("ok", CallAgentFunction(extension->id(), "setConversations", R"([
-    {id: 'c1', title: 'First', status: 'ongoing', lastActivityTime: 1000},
-    {id: 'c2', title: 'Second', status: 'ongoing', lastActivityTime: 2000}
-  ])"));
-
-  TabInfo tab1 = GetTabInfo(GetActiveWebContents());
+  TabInfo tab1 = OpenTab();
   TabInfo tab2 = OpenTab();
   TabInfo tab3 = OpenTab();
 
-  // Create a tab via the extension so it is implicitly authorized.
-  base::Value agent_tab_id_value =
-      ExecuteScriptInBackgroundPage(extension->id(), R"(
-        (async () => {
-          const tab = await chrome.tabs.create({url: 'about:blank'});
-          chrome.test.sendScriptResult(tab.id);
-        })();
-      )");
-  ASSERT_TRUE(agent_tab_id_value.is_int());
-  const int agent_tab_id = agent_tab_id_value.GetInt();
-
   AgentService* service = AgentServiceFactory::GetForProfile(profile());
   ASSERT_NE(nullptr, service);
-  service->SetAutoApprovePermissions(false);
-
-  // Empty permissions object returns empty lists for both `granted` and
-  // `notGranted` without creating a task.
-  ExpectQueryTaskPermissionsResult(
-      CallAgentFunctionForResult(extension->id(), "queryTaskPermissions",
-                                 "'c1', {}"),
-      /*expected_granted=*/{}, /*expected_not_granted=*/{});
-
-  // Before starting a task (with auto-approve disabled), non-implicit tabs and
-  // origins are not granted, while the agent-created tab is implicitly granted.
-  // Duplicates in the input are removed.
-  ExpectQueryTaskPermissionsResult(
-      CallAgentFunctionForResult(
-          extension->id(), "queryTaskPermissions",
-          base::StringPrintf(R"('c1', {
-            allowedReadTabs: [%d, %d, %d],
-            allowedWriteTabs: [%d, %d],
-            allowedOrigins: ['https://example.com', 'https://example.com/']
-          })",
-                             tab1.id, tab1.id, agent_tab_id, tab2.id,
-                             agent_tab_id)),
-      /*expected_granted=*/
-      {.read_tabs = {agent_tab_id}, .write_tabs = {agent_tab_id}},
-      /*expected_not_granted=*/
-      {.read_tabs = {tab1.id},
-       .write_tabs = {tab2.id},
-       .origins = {"https://example.com"}});
-
-  // Auto-approve with no active task returns all queried permissions as granted
-  // and does not start a task.
   service->SetAutoApprovePermissions(true);
-  ExpectQueryTaskPermissionsResult(
-      CallAgentFunctionForResult(extension->id(), "queryTaskPermissions",
-                                 base::StringPrintf(R"('c1', {
-            allowedReadTabs: [%d],
-            allowedWriteTabs: [%d],
-            allowedOrigins: ['https://example.com']
-          })",
-                                                    tab1.id, tab2.id)),
-      /*expected_granted=*/
-      {.read_tabs = {tab1.id},
-       .write_tabs = {tab2.id},
-       .origins = {"https://example.com"}},
-      /*expected_not_granted=*/{});
-  {
-    const Agent* agent = service->GetAgent(extension->id());
-    ASSERT_NE(nullptr, agent);
-    ASSERT_EQ(2u, agent->conversations.size());
-    EXPECT_EQ(std::nullopt, agent->conversations[0].active_task);
-  }
-
-  // Start a task with auto-approve temporarily enabled to grant `tab1` (read),
-  // `tab2` (write), and `https://example.com`, then turn auto-approve off.
-  EXPECT_EQ("ok", CallAgentFunction(extension->id(), "startTask",
-                                    base::StringPrintf(R"('c1', {
-                          title: 'Active task',
-                          permissions: {
-                            allowedReadTabs: [%d],
-                            allowedWriteTabs: [%d],
-                            allowedOrigins: ['https://example.com']
-                          }
-                        })",
-                                                       tab1.id, tab2.id)));
+  EXPECT_EQ("ok", CallAgentFunction(
+                      extension->id(), "tasks.startTask",
+                      base::StringPrintf(
+                          "'t1', {title: 'Task 1', permissions: "
+                          "{allowedReadTabs: [%d], allowedWriteTabs: [%d]}}",
+                          tab1.id, tab2.id)));
   service->SetAutoApprovePermissions(false);
 
-  // Active task permissions are reflected in `granted` (write implies read),
-  // while ungranted tabs/origins appear in `notGranted`.
-  ExpectQueryTaskPermissionsResult(
-      CallAgentFunctionForResult(extension->id(), "queryTaskPermissions",
-                                 base::StringPrintf(R"('c1', {
-            allowedReadTabs: [%d, %d, %d],
-            allowedWriteTabs: [%d, %d, %d],
-            allowedOrigins: ['https://example.com/', 'https://other.example']
-          })",
-                                                    tab1.id, tab2.id, tab3.id,
-                                                    tab1.id, tab2.id, tab3.id)),
-      /*expected_granted=*/
-      {.read_tabs = {tab1.id, tab2.id},
-       .write_tabs = {tab2.id},
-       .origins = {"https://example.com"}},
-      /*expected_not_granted=*/
-      {.read_tabs = {tab3.id},
-       .write_tabs = {tab1.id, tab3.id},
-       .origins = {"https://other.example"}});
+  // Active-task grants show as "granted" for `t1` (write implies read).
+  base::Value t1_query = CallAgentFunctionForResult(
+      extension->id(), "tasks.queryTaskPermissions",
+      base::StringPrintf("'t1', {allowedReadTabs: [%d, %d, %d], "
+                         "allowedWriteTabs: [%d, %d, %d]}",
+                         tab1.id, tab2.id, tab3.id, tab1.id, tab2.id, tab3.id));
+  EXPECT_EQ("granted", QueryPermissionState(t1_query, "readTabs", 0));
+  EXPECT_EQ("granted", QueryPermissionState(t1_query, "readTabs", 1));
+  EXPECT_EQ("needs_chrome_grant",
+            QueryPermissionState(t1_query, "readTabs", 2));
+  EXPECT_EQ("needs_chrome_grant",
+            QueryPermissionState(t1_query, "writeTabs", 0));
+  EXPECT_EQ("granted", QueryPermissionState(t1_query, "writeTabs", 1));
+  EXPECT_EQ("needs_chrome_grant",
+            QueryPermissionState(t1_query, "writeTabs", 2));
 
-  // Permissions granted to `c1` are not visible when querying `c2`.
-  ExpectQueryTaskPermissionsResult(
-      CallAgentFunctionForResult(extension->id(), "queryTaskPermissions",
-                                 base::StringPrintf(R"('c2', {
-            allowedReadTabs: [%d],
-            allowedWriteTabs: [%d],
-            allowedOrigins: ['https://example.com']
-          })",
-                                                    tab1.id, tab2.id)),
-      /*expected_granted=*/{},
-      /*expected_not_granted=*/
-      {.read_tabs = {tab1.id},
-       .write_tabs = {tab2.id},
-       .origins = {"https://example.com"}});
-
-  // With auto-approve enabled, all queried permissions are returned as granted
-  // without mutating the active task's stored permissions.
-  service->SetAutoApprovePermissions(true);
-  ExpectQueryTaskPermissionsResult(
-      CallAgentFunctionForResult(
-          extension->id(), "queryTaskPermissions",
-          base::StringPrintf(R"('c1', {
-            allowedReadTabs: [%d, %d],
-            allowedWriteTabs: [%d, %d],
-            allowedOrigins: ['https://example.com', 'https://other.example']
-          })",
-                             tab1.id, tab3.id, tab1.id, tab3.id)),
-      /*expected_granted=*/
-      {.read_tabs = {tab1.id, tab3.id},
-       .write_tabs = {tab1.id, tab3.id},
-       .origins = {"https://example.com", "https://other.example"}},
-      /*expected_not_granted=*/{});
-  {
-    const Agent* agent = service->GetAgent(extension->id());
-    ASSERT_NE(nullptr, agent);
-    ASSERT_EQ(2u, agent->conversations.size());
-    ASSERT_TRUE(agent->conversations[0].active_task.has_value());
-    EXPECT_THAT(
-        agent->conversations[0].active_task->permissions.allowed_read_tabs,
-        ElementsAre(tab1.handle));
-    EXPECT_THAT(
-        agent->conversations[0].active_task->permissions.allowed_write_tabs,
-        ElementsAre(tab2.handle));
-    EXPECT_THAT(
-        agent->conversations[0].active_task->permissions.allowed_origins,
-        ElementsAre(url::Origin::Create(GURL("https://example.com"))));
-  }
-
-  // Stopping the task clears its grants for subsequent queries.
-  service->SetAutoApprovePermissions(false);
-  EXPECT_EQ("ok", CallAgentFunction(extension->id(), "stopTask", "'c1'"));
-  ExpectQueryTaskPermissionsResult(
-      CallAgentFunctionForResult(extension->id(), "queryTaskPermissions",
-                                 base::StringPrintf(R"('c1', {
-            allowedReadTabs: [%d],
-            allowedWriteTabs: [%d],
-            allowedOrigins: ['https://example.com']
-          })",
-                                                    tab1.id, tab2.id)),
-      /*expected_granted=*/{},
-      /*expected_not_granted=*/
-      {.read_tabs = {tab1.id},
-       .write_tabs = {tab2.id},
-       .origins = {"https://example.com"}});
+  // Grants held only by `t1` are not visible when querying `t2`.
+  base::Value t2_query = CallAgentFunctionForResult(
+      extension->id(), "tasks.queryTaskPermissions",
+      base::StringPrintf("'t2', {allowedReadTabs: [%d, %d], "
+                         "allowedWriteTabs: [%d]}",
+                         tab1.id, tab2.id, tab2.id));
+  EXPECT_EQ("needs_chrome_grant",
+            QueryPermissionState(t2_query, "readTabs", 0));
+  EXPECT_EQ("needs_chrome_grant",
+            QueryPermissionState(t2_query, "readTabs", 1));
+  EXPECT_EQ("needs_chrome_grant",
+            QueryPermissionState(t2_query, "writeTabs", 0));
 }
 
 // Tests that user-granted permissions persisted in memory survive `stopTask()`
-// across tasks and conversations for the same agent, and per-tab grants are
-// cleared when the tab closes.
+// across tasks for the same agent, and per-tab grants are cleared when the tab
+// closes.
 IN_PROC_BROWSER_TEST_F(AgentApiTest,
                        PersistedPermissionsSurviveStopTaskUntilTabCloses) {
   const Extension* extension = LoadAgentExtension();
   ASSERT_TRUE(extension);
-
-  EXPECT_EQ("ok", CallAgentFunction(extension->id(), "setConversations", R"([
-    {id: 'c1', title: 'First', status: 'ongoing', lastActivityTime: 1000},
-    {id: 'c2', title: 'Second', status: 'ongoing', lastActivityTime: 2000}
-  ])"));
 
   TabInfo tab1 = GetTabInfo(GetActiveWebContents());
   TabInfo tab2 = OpenTab();
@@ -1294,8 +949,9 @@ IN_PROC_BROWSER_TEST_F(AgentApiTest,
 
   // Starting a task with those permissions succeeds without prompting even when
   // auto-approve is disabled.
-  EXPECT_EQ("ok", CallAgentFunction(extension->id(), "startTask",
-                                    base::StringPrintf(R"('c1', {
+  base::Value started =
+      CallAgentFunctionForResult(extension->id(), "tasks.startTask",
+                                 base::StringPrintf(R"('t1', {
                                 title: 'Turn 1',
                                 permissions: {
                                   allowedReadTabs: [%d],
@@ -1303,39 +959,37 @@ IN_PROC_BROWSER_TEST_F(AgentApiTest,
                                   allowedOrigins: ['https://example.com']
                                 }
                               })",
-                                                       tab1.id, tab2.id)));
-  EXPECT_EQ("ok", CallAgentFunction(extension->id(), "stopTask", "'c1'"));
+                                                    tab1.id, tab2.id));
+  ASSERT_TRUE(started.is_dict()) << started;
+  EXPECT_EQ("started", *started.GetDict().FindString("status"));
+  EXPECT_EQ("ok", CallAgentFunction(extension->id(), "tasks.stopTask", "'t1'"));
 
-  // After stopTask(), queryTaskPermissions() on both c1 and c2 still reports
-  // the persisted permissions as granted, while a new origin is notGranted.
-  ExpectQueryTaskPermissionsResult(
-      CallAgentFunctionForResult(extension->id(), "queryTaskPermissions",
-                                 base::StringPrintf(R"('c1', {
+  // After stopTask(), queryTaskPermissions() on both t1 and t2 still reports
+  // the persisted permissions as granted, while a new origin needs a grant.
+  base::Value q1 =
+      CallAgentFunctionForResult(extension->id(), "tasks.queryTaskPermissions",
+                                 base::StringPrintf(R"('t1', {
             allowedReadTabs: [%d],
             allowedWriteTabs: [%d],
             allowedOrigins: ['https://example.com', 'https://example.org']
           })",
-                                                    tab1.id, tab2.id)),
-      /*expected_granted=*/
-      {.read_tabs = {tab1.id},
-       .write_tabs = {tab2.id},
-       .origins = {"https://example.com"}},
-      /*expected_not_granted=*/
-      {.origins = {"https://example.org"}});
+                                                    tab1.id, tab2.id));
+  EXPECT_EQ("granted", QueryPermissionState(q1, "readTabs", 0));
+  EXPECT_EQ("granted", QueryPermissionState(q1, "writeTabs", 0));
+  EXPECT_EQ("granted", QueryPermissionState(q1, "origins", 0));
+  EXPECT_EQ("needs_chrome_grant", QueryPermissionState(q1, "origins", 1));
 
-  ExpectQueryTaskPermissionsResult(
-      CallAgentFunctionForResult(extension->id(), "queryTaskPermissions",
-                                 base::StringPrintf(R"('c2', {
+  base::Value q2 =
+      CallAgentFunctionForResult(extension->id(), "tasks.queryTaskPermissions",
+                                 base::StringPrintf(R"('t2', {
             allowedReadTabs: [%d],
             allowedWriteTabs: [%d],
             allowedOrigins: ['https://example.com']
           })",
-                                                    tab1.id, tab2.id)),
-      /*expected_granted=*/
-      {.read_tabs = {tab1.id},
-       .write_tabs = {tab2.id},
-       .origins = {"https://example.com"}},
-      /*expected_not_granted=*/{});
+                                                    tab1.id, tab2.id));
+  EXPECT_EQ("granted", QueryPermissionState(q2, "readTabs", 0));
+  EXPECT_EQ("granted", QueryPermissionState(q2, "writeTabs", 0));
+  EXPECT_EQ("granted", QueryPermissionState(q2, "origins", 0));
 
   // Closing tab2 prunes its persisted grant while keeping tab1 and the origin.
   ASSERT_NE(nullptr, tab2.handle.Get());
@@ -1348,69 +1002,13 @@ IN_PROC_BROWSER_TEST_F(AgentApiTest,
       extension->id(), url::Origin::Create(GURL("https://example.com"))));
 }
 
-// Tests that `chrome.agent.queryTaskPermissions()` rejects invalid input and
-// unknown conversations.
-IN_PROC_BROWSER_TEST_F(AgentApiTest, QueryTaskPermissionsRejectsInvalidInput) {
-  const Extension* extension = LoadAgentExtension();
+// Tests that `chrome.agent.tasks` rejects incognito tab IDs (and reports them
+// as `"blocked"` in `queryTaskPermissions()`) even when the agent extension is
+// allowed in incognito, and rejects undocked DevTools windows on desktop.
+IN_PROC_BROWSER_TEST_F(AgentApiTest,
+                       TaskPermissionsRejectIncognitoAndDevTools) {
+  const Extension* extension = LoadAgentExtension({.allow_in_incognito = true});
   ASSERT_TRUE(extension);
-
-  EXPECT_EQ("ok", CallAgentFunction(extension->id(), "setConversations", R"([
-    {id: 'c1', title: 'First', status: 'ongoing', lastActivityTime: 1000}
-  ])"));
-
-  EXPECT_EQ(
-      "ID must not be empty.",
-      CallAgentFunction(extension->id(), "queryTaskPermissions", "'', {}"));
-  EXPECT_EQ("ID is limited to 256 characters.",
-            CallAgentFunction(extension->id(), "queryTaskPermissions",
-                              "'a'.repeat(257), {}"));
-  EXPECT_EQ("Conversation not found: missing.",
-            CallAgentFunction(extension->id(), "queryTaskPermissions",
-                              "'missing', {}"));
-  EXPECT_EQ("Too many read tabs: maximum is 100.",
-            CallAgentFunction(
-                extension->id(), "queryTaskPermissions",
-                "'c1', {allowedReadTabs: Array.from({length: 101}, (_, i) => "
-                "i + 1)}"));
-  EXPECT_EQ("Too many write tabs: maximum is 100.",
-            CallAgentFunction(
-                extension->id(), "queryTaskPermissions",
-                "'c1', {allowedWriteTabs: Array.from({length: 101}, (_, i) => "
-                "i + 1)}"));
-  EXPECT_EQ("Too many origins: maximum is 100.",
-            CallAgentFunction(
-                extension->id(), "queryTaskPermissions",
-                "'c1', {allowedOrigins: Array.from({length: 101}, (_, i) => "
-                "`https://example${i}.com`)}"));
-  EXPECT_EQ("No tab with id: 999999.",
-            CallAgentFunction(extension->id(), "queryTaskPermissions",
-                              "'c1', {allowedReadTabs: [999999]}"));
-  EXPECT_EQ("Invalid origin: https://example.com/path.",
-            CallAgentFunction(
-                extension->id(), "queryTaskPermissions",
-                "'c1', {allowedOrigins: ['https://example.com/path']}"));
-}
-
-// Tests that `chrome.agent.startTask()`, `setTaskPermissions()`, and
-// `queryTaskPermissions()` reject incognito tab IDs even when the agent
-// extension is allowed in incognito.
-IN_PROC_BROWSER_TEST_F(AgentApiTest, TaskPermissionsRejectIncognitoTabs) {
-  TestExtensionDir incognito_dir;
-  incognito_dir.WriteManifest(R"({
-    "name": "Incognito agent test",
-    "manifest_version": 3,
-    "version": "0.1",
-    "background": {"service_worker": "background.js"},
-    "agent": {}
-  })");
-  incognito_dir.WriteFile(FILE_PATH_LITERAL("background.js"), "");
-  const Extension* extension =
-      LoadExtension(incognito_dir.UnpackedPath(), {.allow_in_incognito = true});
-  ASSERT_TRUE(extension);
-
-  EXPECT_EQ("ok", CallAgentFunction(extension->id(), "setConversations", R"([
-    {id: 'c1', title: 'First', status: 'ongoing', lastActivityTime: 0}
-  ])"));
 
   content::WebContents* incognito_contents =
       PlatformOpenURLOffTheRecord(profile(), GURL("about:blank"));
@@ -1423,285 +1021,55 @@ IN_PROC_BROWSER_TEST_F(AgentApiTest, TaskPermissionsRejectIncognitoTabs) {
   EXPECT_EQ(
       expected_error,
       CallAgentFunction(
-          extension->id(), "startTask",
+          extension->id(), "tasks.startTask",
           base::StringPrintf(
-              "'c1', {title: 'Task', permissions: {allowedReadTabs: [%d]}}",
+              "'t1', {title: 'Task', permissions: {allowedReadTabs: [%d]}}",
               incognito_tab_id)));
   EXPECT_EQ(
       expected_error,
       CallAgentFunction(
-          extension->id(), "startTask",
+          extension->id(), "tasks.startTask",
           base::StringPrintf(
-              "'c1', {title: 'Task', permissions: {allowedWriteTabs: [%d]}}",
+              "'t1', {title: 'Task', permissions: {allowedWriteTabs: [%d]}}",
               incognito_tab_id)));
 
   AgentService* service = AgentServiceFactory::GetForProfile(profile());
   ASSERT_NE(nullptr, service);
   service->SetAutoApprovePermissions(true);
 
-  EXPECT_EQ("ok", CallAgentFunction(extension->id(), "startTask",
-                                    "'c1', {title: 'Task'}"));
-  EXPECT_EQ(
-      expected_error,
-      CallAgentFunction(extension->id(), "setTaskPermissions",
-                        base::StringPrintf("'c1', {allowedReadTabs: [%d]}",
-                                           incognito_tab_id)));
-  EXPECT_EQ(
-      expected_error,
-      CallAgentFunction(extension->id(), "setTaskPermissions",
-                        base::StringPrintf("'c1', {allowedWriteTabs: [%d]}",
-                                           incognito_tab_id)));
-  EXPECT_EQ(
-      expected_error,
-      CallAgentFunction(extension->id(), "queryTaskPermissions",
-                        base::StringPrintf("'c1', {allowedReadTabs: [%d]}",
-                                           incognito_tab_id)));
-  EXPECT_EQ(
-      expected_error,
-      CallAgentFunction(extension->id(), "queryTaskPermissions",
-                        base::StringPrintf("'c1', {allowedWriteTabs: [%d]}",
-                                           incognito_tab_id)));
-}
-
-// Tests that `chrome.agent.attachSession()` attaches registered BiDi sessions
-// to existing conversations and rejects invalid, missing, or already-attached
-// sessions.
-IN_PROC_BROWSER_TEST_F(AgentApiTest, AttachSession) {
-  const Extension* extension = LoadAgentExtension();
-  ASSERT_TRUE(extension);
-
-  EXPECT_EQ("ok", CallAgentFunction(extension->id(), "setConversations", R"([
-    {id: 'c1', title: 'First', status: 'ongoing', lastActivityTime: 0},
-    {id: 'c2', title: 'Second', status: 'ongoing', lastActivityTime: 0}
-  ])"));
-
-  AgentService* service = AgentServiceFactory::GetForProfile(profile());
-  ASSERT_NE(nullptr, service);
-  AgentPermissionsManager* permissions_manager =
-      service->GetPermissionsManager(extension->id());
-  ASSERT_NE(nullptr, permissions_manager);
-  ASSERT_TRUE(permissions_manager->RegisterSession("session-1"));
-  ASSERT_TRUE(permissions_manager->RegisterSession("session-2"));
-
-  EXPECT_EQ("ID must not be empty.",
-            CallAgentFunction(extension->id(), "attachSession", "'', 'c1'"));
-  EXPECT_EQ("ID is limited to 256 characters.",
-            CallAgentFunction(extension->id(), "attachSession",
-                              "'a'.repeat(257), 'c1'"));
-  EXPECT_EQ(
-      "ID must not be empty.",
-      CallAgentFunction(extension->id(), "attachSession", "'session-1', ''"));
-  EXPECT_EQ("ID is limited to 256 characters.",
-            CallAgentFunction(extension->id(), "attachSession",
-                              "'session-1', 'a'.repeat(257)"));
-  EXPECT_EQ("Conversation not found: missing.",
-            CallAgentFunction(extension->id(), "attachSession",
-                              "'session-1', 'missing'"));
-  EXPECT_EQ("Session not found or already attached: missing-session.",
-            CallAgentFunction(extension->id(), "attachSession",
-                              "'missing-session', 'c1'"));
-
-  // Attaching succeeds once; subsequent attempts on the same session reject.
-  EXPECT_EQ("ok", CallAgentFunction(extension->id(), "attachSession",
-                                    "'session-1', 'c1'"));
-  EXPECT_EQ(
-      "Session not found or already attached: session-1.",
-      CallAgentFunction(extension->id(), "attachSession", "'session-1', 'c1'"));
-  EXPECT_EQ(
-      "Session not found or already attached: session-1.",
-      CallAgentFunction(extension->id(), "attachSession", "'session-1', 'c2'"));
-  EXPECT_FALSE(permissions_manager->AttachSession("session-1", "c2"));
-
-  // Multiple distinct sessions can attach to the same conversation.
-  EXPECT_EQ("ok", CallAgentFunction(extension->id(), "attachSession",
-                                    "'session-2', 'c1'"));
-
-  // Unregistering and re-registering a session ID allows attaching again.
-  permissions_manager->UnregisterSession("session-1");
-  ASSERT_TRUE(permissions_manager->RegisterSession("session-1"));
-  EXPECT_EQ("ok", CallAgentFunction(extension->id(), "attachSession",
-                                    "'session-1', 'c2'"));
-}
-
-// Tests that `chrome.agent.setTabStates()` updates per-tab activity overrides
-// on an active task across all enum values and resets overrides on `[]`.
-IN_PROC_BROWSER_TEST_F(AgentApiTest, SetTabStates) {
-  const Extension* extension = LoadAgentExtension();
-  ASSERT_TRUE(extension);
-
-  ASSERT_EQ("ok", CallAgentFunction(extension->id(), "setConversations", R"([
-    {id: 'c1', title: 'First', status: 'ongoing', lastActivityTime: 1000}
-  ])"));
-
-  const TabInfo tab1 = GetTabInfo(GetActiveWebContents());
-  const TabInfo tab3 = OpenTab();
-  const TabInfo tab2 = OpenTab();
-  ASSERT_NE(tab1.handle, tab2.handle);
-  ASSERT_NE(tab2.handle, tab3.handle);
-
-  AgentService* service = AgentServiceFactory::GetForProfile(profile());
-  ASSERT_NE(nullptr, service);
-  service->SetAutoApprovePermissions(true);
-
-  auto set_tab_states = [&](const std::string& args_js) {
-    return CallAgentFunction(extension->id(), "setTabStates", args_js);
-  };
-
-  // Start a task granting write access to tab1 and read access to tab2.
-  // Write tabs default to kWorking; read-only tabs stay kIdle.
-  ASSERT_EQ(
-      "ok",
-      CallAgentFunction(
-          extension->id(), "startTask",
-          base::StringPrintf(
-              "'c1', {title: 'Actuate', permissions: {allowedWriteTabs: [%d], "
-              "allowedReadTabs: [%d]}}",
-              tab1.id, tab2.id)));
-  EXPECT_EQ(TabActivityState::kWorking,
-            service->GetTabActivityState(tab1.handle));
-  EXPECT_EQ(TabActivityState::kIdle, service->GetTabActivityState(tab2.handle));
-
-  // Explicit `'paused'` and `'reading'` overrides apply per tab.
-  EXPECT_EQ("ok", set_tab_states(base::StringPrintf(
-                      "'c1', [{tabId: %d, state: 'paused'}, {tabId: %d, state: "
-                      "'reading'}]",
-                      tab1.id, tab2.id)));
-  EXPECT_EQ(TabActivityState::kPausedByAgent,
-            service->GetTabActivityState(tab1.handle));
-  EXPECT_EQ(TabActivityState::kReading,
-            service->GetTabActivityState(tab2.handle));
-
-  // Explicit `'working'` transitions tab1 back from paused and omitting tab2
-  // clears its read override.
-  EXPECT_EQ("ok", set_tab_states(base::StringPrintf(
-                      "'c1', [{tabId: %d, state: 'working'}]", tab1.id)));
-  EXPECT_EQ(TabActivityState::kWorking,
-            service->GetTabActivityState(tab1.handle));
-  EXPECT_EQ(TabActivityState::kIdle, service->GetTabActivityState(tab2.handle));
-
-  // Write-permitted tabs may also report `'reading'`, and passing `[]` resets
-  // overrides back to defaults (tab1 -> kWorking, tab2 -> kIdle).
-  EXPECT_EQ("ok", set_tab_states(base::StringPrintf(
-                      "'c1', [{tabId: %d, state: 'reading'}]", tab1.id)));
-  EXPECT_EQ(TabActivityState::kReading,
-            service->GetTabActivityState(tab1.handle));
-  EXPECT_EQ(TabActivityState::kIdle, service->GetTabActivityState(tab2.handle));
-
-  EXPECT_EQ("ok", set_tab_states("'c1', []"));
-  EXPECT_EQ(TabActivityState::kWorking,
-            service->GetTabActivityState(tab1.handle));
-  EXPECT_EQ(TabActivityState::kIdle, service->GetTabActivityState(tab2.handle));
-
-  // `'needs_human_input'` is permitted on both write and read-only tabs.
-  EXPECT_EQ("ok", set_tab_states(base::StringPrintf(
-                      "'c1', [{tabId: %d, state: 'needs_human_input'}, "
-                      "{tabId: %d, state: 'needs_human_input'}]",
-                      tab1.id, tab2.id)));
-  EXPECT_EQ(TabActivityState::kNeedsHumanInput,
-            service->GetTabActivityState(tab1.handle));
-  EXPECT_EQ(TabActivityState::kNeedsHumanInput,
-            service->GetTabActivityState(tab2.handle));
-
-  // `stopTask()` rejects unpermitted `doneTabs` without stopping the task,
-  // marks inactive permitted tabs (`tab1`) as `kDone`, skips the currently
-  // active tab (`tab2`), and leaves `setTabStates()` unavailable once stopped.
-  EXPECT_EQ(
-      base::StringPrintf("Tab does not have read permission: %d.", tab3.id),
-      CallAgentFunction(extension->id(), "stopTask",
-                        base::StringPrintf("'c1', {doneTabs: [%d]}", tab3.id)));
-  EXPECT_EQ(TabActivityState::kNeedsHumanInput,
-            service->GetTabActivityState(tab1.handle));
-
-  ASSERT_EQ("ok",
-            CallAgentFunction(extension->id(), "stopTask",
-                              base::StringPrintf("'c1', {doneTabs: [%d, %d]}",
-                                                 tab1.id, tab2.id)));
-  EXPECT_EQ(TabActivityState::kDone, service->GetTabActivityState(tab1.handle));
-  EXPECT_EQ(TabActivityState::kIdle, service->GetTabActivityState(tab2.handle));
-  EXPECT_EQ("Conversation has no active task: c1.",
-            set_tab_states(base::StringPrintf(
-                "'c1', [{tabId: %d, state: 'needs_human_input'}]", tab1.id)));
-}
-
-// Tests that `chrome.agent.setTabStates()` rejects invalid inputs, missing
-// tasks or permissions, and duplicate/unknown/incognito/DevTools tab IDs.
-IN_PROC_BROWSER_TEST_F(AgentApiTest, SetTabStatesRejectsInvalidInput) {
-  const Extension* extension = LoadAgentExtension({.allow_in_incognito = true});
-  ASSERT_TRUE(extension);
-
-  ASSERT_EQ("ok", CallAgentFunction(extension->id(), "setConversations", R"([
-    {id: 'active', title: 'Active', status: 'ongoing', lastActivityTime: 0},
-    {id: 'with_task', title: 'With Task', status: 'ongoing', lastActivityTime: 0}
-  ])"));
-
-  content::WebContents* tab_contents = GetActiveWebContents();
-  const TabInfo tab = GetTabInfo(tab_contents);
-
-  AgentService* service = AgentServiceFactory::GetForProfile(profile());
-  ASSERT_NE(nullptr, service);
-  service->SetAutoApprovePermissions(true);
-  ASSERT_EQ("ok", CallAgentFunction(
-                      extension->id(), "startTask",
-                      base::StringPrintf(
-                          "'with_task', {title: 'Stop check', permissions: "
-                          "{allowedReadTabs: [%d]}}",
-                          tab.id)));
-
-  content::WebContents* incognito_contents =
-      PlatformOpenURLOffTheRecord(profile(), GURL("about:blank"));
-  ASSERT_NE(nullptr, incognito_contents);
-  const int incognito_tab_id = ExtensionTabUtil::GetTabId(incognito_contents);
-  ASSERT_NE(api::tabs::TAB_ID_NONE, incognito_tab_id);
-
-  auto set_tab_states = [&](const std::string& args_js) {
-    return CallAgentFunction(extension->id(), "setTabStates", args_js);
-  };
-
-  const struct {
-    const char* name;
-    std::string args_js;
-    std::string expected_error;
-  } cases[] = {
-      {"empty conversation ID", "'', []", "ID must not be empty."},
-      {"over-limit conversation ID", "'a'.repeat(257), []",
-       "ID is limited to 256 characters."},
-      {"unknown conversation ID", "'missing', []",
-       "Conversation not found: missing."},
-      {"too many tab states",
-       base::StringPrintf(
-           "'active', Array.from({length: 101}, () => ({tabId: %d, state: "
-           "'reading'}))",
-           tab.id),
-       "Too many tab states: maximum is 100."},
-      {"unknown tab ID", "'active', [{tabId: 999999, state: 'reading'}]",
-       "No tab with id: 999999."},
-      {"incognito tab ID",
-       base::StringPrintf("'active', [{tabId: %d, state: 'reading'}]",
-                          incognito_tab_id),
-       base::StringPrintf("No tab with id: %d.", incognito_tab_id)},
-      {"duplicate tab ID",
-       base::StringPrintf(
-           "'active', [{tabId: %d, state: 'reading'}, {tabId: %d, state: "
-           "'working'}]",
-           tab.id, tab.id),
-       base::StringPrintf("Duplicate tab ID: %d.", tab.id)},
-      {"empty list without active task", "'active', []",
-       "Conversation has no active task: active."},
-  };
-
-  for (const auto& test_case : cases) {
-    SCOPED_TRACE(test_case.name);
-    EXPECT_EQ(test_case.expected_error, set_tab_states(test_case.args_js));
-  }
+  EXPECT_EQ("ok", CallAgentFunction(extension->id(), "tasks.startTask",
+                                    "'t1', {title: 'Task'}"));
+  EXPECT_EQ(expected_error,
+            CallAgentFunction(
+                extension->id(), "tasks.setTaskPermissions",
+                base::StringPrintf("'t1', {add: {allowedReadTabs: [%d]}}",
+                                   incognito_tab_id)));
+  EXPECT_EQ(expected_error,
+            CallAgentFunction(
+                extension->id(), "tasks.setTaskPermissions",
+                base::StringPrintf("'t1', {add: {allowedWriteTabs: [%d]}}",
+                                   incognito_tab_id)));
+  EXPECT_EQ("blocked",
+            QueryPermissionState(
+                CallAgentFunctionForResult(
+                    extension->id(), "tasks.queryTaskPermissions",
+                    base::StringPrintf("'t1', {allowedReadTabs: [%d]}",
+                                       incognito_tab_id)),
+                "readTabs", 0));
+  EXPECT_EQ("blocked",
+            QueryPermissionState(
+                CallAgentFunctionForResult(
+                    extension->id(), "tasks.queryTaskPermissions",
+                    base::StringPrintf("'t1', {allowedWriteTabs: [%d]}",
+                                       incognito_tab_id)),
+                "writeTabs", 0));
 
 #if !BUILDFLAG(IS_ANDROID)
   // An undocked DevTools window has a TabInterface in the regular profile, but
-  // is not visible to the tabs API and must be rejected. Guarded off Android
-  // where `OpenDevToolsWindowSync()` attaches `DevToolsActivity` asynchronously
-  // via Intent.
+  // is not visible to the tabs API and must be rejected.
   {
     DevToolsWindow* devtools_window =
-        DevToolsWindowTesting::OpenDevToolsWindowSync(tab_contents,
+        DevToolsWindowTesting::OpenDevToolsWindowSync(GetActiveWebContents(),
                                                       /*is_docked=*/false);
     ASSERT_NE(nullptr, devtools_window);
     base::ScopedClosureRunner close_devtools(base::BindOnce(
@@ -1716,85 +1084,17 @@ IN_PROC_BROWSER_TEST_F(AgentApiTest, SetTabStatesRejectsInvalidInput) {
         base::StringPrintf("No tab with id: %d.", devtools_tab_id);
     EXPECT_EQ(
         expected_devtools_error,
-        set_tab_states(base::StringPrintf(
-            "'active', [{tabId: %d, state: 'reading'}]", devtools_tab_id)));
-    EXPECT_EQ(
-        expected_devtools_error,
-        CallAgentFunction(
-            extension->id(), "startTask",
-            base::StringPrintf("'active', {title: 'DevTools', permissions: "
-                               "{allowedReadTabs: [%d]}}",
-                               devtools_tab_id)));
-    EXPECT_EQ(
-        expected_devtools_error,
-        CallAgentFunction(extension->id(), "stopTask",
-                          base::StringPrintf("'with_task', {doneTabs: [%d]}",
+        CallAgentFunction(extension->id(), "tasks.setTabStates",
+                          base::StringPrintf("[{tabId: %d, state: 'reading'}]",
                                              devtools_tab_id)));
-    EXPECT_TRUE(service->GetAgent(extension->id())
-                    ->conversations[1]
-                    .active_task.has_value());
+    EXPECT_EQ(expected_devtools_error,
+              CallAgentFunction(
+                  extension->id(), "tasks.startTask",
+                  base::StringPrintf("'t2', {title: 'DevTools', permissions: "
+                                     "{allowedReadTabs: [%d]}}",
+                                     devtools_tab_id)));
   }
 #endif  // !BUILDFLAG(IS_ANDROID)
-
-  // Reading and needs_human_input require read or write permission,
-  // working/paused require write permission, errors report the first offending
-  // tab ID in caller-supplied order, and failures are atomic without mutating
-  // state.
-  const TabInfo tab2 = OpenTab();
-  ASSERT_LT(tab.handle, tab2.handle);
-
-  ASSERT_EQ(
-      "ok",
-      CallAgentFunction(
-          extension->id(), "startTask",
-          base::StringPrintf(
-              "'active', {title: 'Read only', permissions: {allowedReadTabs: "
-              "[%d]}}",
-              tab.id)));
-  EXPECT_EQ(
-      base::StringPrintf("Tab does not have write permission: %d.", tab.id),
-      set_tab_states(base::StringPrintf(
-          "'active', [{tabId: %d, state: 'working'}]", tab.id)));
-  EXPECT_EQ(
-      base::StringPrintf("Tab does not have read permission: %d.", tab2.id),
-      set_tab_states(base::StringPrintf(
-          "'active', [{tabId: %d, state: 'needs_human_input'}]", tab2.id)));
-  // Multi-tab batch in reverse handle order reports the first offending tab in
-  // caller order, and a valid `'reading'` entry before an unauthorized entry
-  // fails atomically without mutating state.
-  EXPECT_EQ(
-      base::StringPrintf("Tab does not have read permission: %d.", tab2.id),
-      set_tab_states(base::StringPrintf(
-          "'active', [{tabId: %d, state: 'reading'}, {tabId: %d, state: "
-          "'paused'}]",
-          tab2.id, tab.id)));
-  EXPECT_EQ(
-      base::StringPrintf("Tab does not have write permission: %d.", tab2.id),
-      set_tab_states(base::StringPrintf(
-          "'active', [{tabId: %d, state: 'reading'}, {tabId: %d, state: "
-          "'paused'}]",
-          tab.id, tab2.id)));
-  EXPECT_EQ(TabActivityState::kIdle, service->GetTabActivityState(tab.handle));
-  EXPECT_EQ(TabActivityState::kIdle, service->GetTabActivityState(tab2.handle));
-
-  // `stopTask()` validates `doneTabs` length and tab IDs without stopping the
-  // active task on failure.
-  EXPECT_EQ("Too many done tabs: maximum is 100.",
-            CallAgentFunction(
-                extension->id(), "stopTask",
-                base::StringPrintf(
-                    "'active', {doneTabs: Array.from({length: 101}, () => %d)}",
-                    tab.id)));
-  EXPECT_EQ("No tab with id: 999999.",
-            CallAgentFunction(extension->id(), "stopTask",
-                              "'active', {doneTabs: [999999]}"));
-  EXPECT_EQ(base::StringPrintf("No tab with id: %d.", incognito_tab_id),
-            CallAgentFunction(extension->id(), "stopTask",
-                              base::StringPrintf("'active', {doneTabs: [%d]}",
-                                                 incognito_tab_id)));
-  EXPECT_TRUE(service->GetAgent(extension->id())
-                  ->conversations[0]
-                  .active_task.has_value());
 }
 
 #if !BUILDFLAG(IS_ANDROID)
@@ -2510,22 +1810,34 @@ IN_PROC_BROWSER_TEST_F(AgentApiWithoutAgentsFeatureTest,
                               "'c1', {title: 'Title'}"));
   EXPECT_EQ("Agents are not available.",
             CallAgentFunction(extension->id(), "setShortcuts", "[]"));
-  EXPECT_EQ(
-      "Agents are not available.",
-      CallAgentFunction(extension->id(), "startTask", "'c1', {title: 'Task'}"));
-  EXPECT_EQ(
-      "Agents are not available.",
-      CallAgentFunction(extension->id(), "setTaskPermissions", "'c1', {}"));
-  EXPECT_EQ(
-      "Agents are not available.",
-      CallAgentFunction(extension->id(), "queryTaskPermissions", "'c1', {}"));
   EXPECT_EQ("Agents are not available.",
-            CallAgentFunction(extension->id(), "stopTask", "'c1'"));
+            CallAgentFunction(extension->id(), "tasks.startTask",
+                              "'t1', {title: 'Task'}"));
   EXPECT_EQ("Agents are not available.",
-            CallAgentFunction(extension->id(), "setTabStates", "'c1', []"));
+            CallAgentFunction(extension->id(), "tasks.setTaskPermissions",
+                              "'t1', {}"));
+  EXPECT_EQ("Agents are not available.",
+            CallAgentFunction(extension->id(), "tasks.queryTaskPermissions",
+                              "'t1', {}"));
   EXPECT_EQ(
       "Agents are not available.",
-      CallAgentFunction(extension->id(), "attachSession", "'session-1', 'c1'"));
+      CallAgentFunction(extension->id(), "tasks.getTaskPermissions", "'t1'"));
+  EXPECT_EQ("Agents are not available.",
+            CallAgentFunction(extension->id(), "tasks.getTasks", ""));
+  EXPECT_EQ("Agents are not available.",
+            CallAgentFunction(extension->id(), "tasks.stopTask", "'t1'"));
+  EXPECT_EQ(
+      "Agents are not available.",
+      CallAgentFunction(extension->id(), "tasks.attachSession", "'s1', 't1'"));
+  EXPECT_EQ("Agents are not available.",
+            CallAgentFunction(extension->id(), "tasks.setTabStates", "[]"));
+  EXPECT_EQ("Agents are not available.",
+            CallAgentFunction(extension->id(), "tasks.setTabInputLocked",
+                              "'t1', 1, true"));
+  EXPECT_EQ(
+      "Agents are not available.",
+      CallAgentFunction(extension->id(), "tasks.respondToNavigationReview",
+                        "'r1', 'allow'"));
   EXPECT_EQ(
       "Agents are not available.",
       CallAgentFunction(extension->id(), "action.setFlyout", "'flyout.html'"));
@@ -2647,12 +1959,13 @@ IN_PROC_BROWSER_TEST_F(AgentApiTest, AgentActionSubNamespaceBehavior) {
   ASSERT_EQ("ok", CallAgentFunction(extension->id(), "setConversations", R"([
     {id: 'c1', title: 'Chat', status: 'ongoing', lastActivityTime: 1000}
   ])"));
-  ExpectQueryTaskPermissionsResult(
-      CallAgentFunctionForResult(
-          extension->id(), "queryTaskPermissions",
-          base::StringPrintf("'c1', {allowedReadTabs: [%d]}", target_tab.id)),
-      /*expected_granted=*/{},
-      /*expected_not_granted=*/{.read_tabs = {target_tab.id}});
+  EXPECT_EQ("needs_chrome_grant",
+            QueryPermissionState(
+                CallAgentFunctionForResult(
+                    extension->id(), "tasks.queryTaskPermissions",
+                    base::StringPrintf("'c1', {allowedReadTabs: [%d]}",
+                                       target_tab.id)),
+                "readTabs", 0));
 #else
   const TabInfo target_tab = OpenTab();
   ASSERT_NE(api::tabs::TAB_ID_NONE, target_tab.id);
@@ -2701,12 +2014,13 @@ IN_PROC_BROWSER_TEST_F(AgentApiTest, AgentActionSubNamespaceBehavior) {
                   }, 0);
                 )",
                                                           target_tab.id)));
-  ExpectQueryTaskPermissionsResult(
-      CallAgentFunctionForResult(
-          extension->id(), "queryTaskPermissions",
-          base::StringPrintf("'c1', {allowedReadTabs: [%d]}", target_tab.id)),
-      /*expected_granted=*/{.read_tabs = {target_tab.id}},
-      /*expected_not_granted=*/{});
+  EXPECT_EQ("granted",
+            QueryPermissionState(
+                CallAgentFunctionForResult(
+                    extension->id(), "tasks.queryTaskPermissions",
+                    base::StringPrintf("'c1', {allowedReadTabs: [%d]}",
+                                       target_tab.id)),
+                "readTabs", 0));
 #endif  // !BUILDFLAG(IS_ANDROID)
 }
 
@@ -3122,9 +2436,8 @@ IN_PROC_BROWSER_TEST_F(AgentApiTest, AgentHeadlessTabsLifecycleAndIsolation) {
 }
 #endif  // !BUILDFLAG(IS_ANDROID)
 
-// Tests that `chrome.agent.tasks` is exposed alongside legacy flat
-// `chrome.agent` methods and core lifecycle/permissions APIs work end to end
-// without requiring `setConversations()`.
+// Tests that `chrome.agent.tasks` core lifecycle, permissions, and event APIs
+// work end to end without legacy flat `chrome.agent` task methods.
 IN_PROC_BROWSER_TEST_F(AgentApiTest, AgentTasksSubNamespaceAvailable) {
   const Extension* extension = LoadAgentExtension();
   ASSERT_TRUE(extension);
@@ -3134,7 +2447,7 @@ IN_PROC_BROWSER_TEST_F(AgentApiTest, AgentTasksSubNamespaceAvailable) {
       ExecuteScriptInBackgroundPage(
           extension->id(),
           "chrome.test.sendScriptResult("
-          "typeof chrome.agent.startTask === 'function' && "
+          "typeof chrome.agent.startTask === 'undefined' && "
           "typeof chrome.agent.tasks === 'object' && "
           "typeof chrome.agent.tasks.onTaskStopped?.addListener === "
           "'function' && "
