@@ -134,6 +134,7 @@ public class TabSuspensionTest {
         mTab = mPage.getTab();
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
+                    UsageStatsService.getForProfile(mTab.getProfile()).destroy();
                     mPageViewObserver =
                             new PageViewObserver(
                                     mActivity,
@@ -365,24 +366,33 @@ public class TabSuspensionTest {
     @Test
     @MediumTest
     public void testTabUnsuspendedInBackground() {
+        mActivityTestRule.loadUrl(mStartingUrl);
         doReturn(true).when(mSuspensionTracker).isWebsiteSuspended(STARTING_FQDN);
         startLoadingUrl(mTab, mStartingUrl);
         waitForSuspendedTabToShow(mTab, STARTING_FQDN);
+        waitForTabToFinishLoading(mTab);
         final int originalTabIndex =
                 ThreadUtils.runOnUiThreadBlocking(
                         () -> mActivity.getTabModelSelector().getCurrentModel().indexOf(mTab));
+        mActivityTestRule.loadUrlInNewTab(mDifferentUrl);
+        waitForTabToFinishLoading(mTab);
+        assertTrue(ThreadUtils.runOnUiThreadBlocking(mTab::isHidden));
+        assertSuspendedTabShowing(mTab, STARTING_FQDN);
 
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
-                    mPageViewObserver.notifySiteSuspensionChanged(STARTING_FQDN, false);
                     doReturn(false).when(mSuspensionTracker).isWebsiteSuspended(STARTING_FQDN);
+                    mPageViewObserver.notifySiteSuspensionChanged(STARTING_FQDN, false);
                     mActivity
                             .getTabModelSelector()
                             .getCurrentModel()
                             .setIndex(originalTabIndex, TabSelectionType.FROM_USER);
                 });
 
-        assertSuspendedTabHidden(mTab);
+        waitForTabToFinishLoading(mTab);
+        waitForSuspendedTabToHide(mTab);
+        assertEquals(
+                mStartingUrl, ThreadUtils.runOnUiThreadBlocking(() -> mTab.getUrl().getSpec()));
     }
 
     @Test
@@ -501,5 +511,9 @@ public class TabSuspensionTest {
                 10000,
                 50);
         assertSuspendedTabHidden(tab);
+    }
+
+    private void waitForTabToFinishLoading(Tab tab) {
+        CriteriaHelper.pollUiThread(() -> !tab.isLoading(), "Tab should finish loading", 10000, 50);
     }
 }
