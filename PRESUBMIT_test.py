@@ -4409,6 +4409,99 @@ class NewImagesWarningTest(unittest.TestCase):
         self.assertEqual(0, len(results))
 
 
+class AndroidIconPresubmitTest(unittest.TestCase):
+    def testCanonicalIconsDirSkippedByRootImageChecks(self):
+        mock_input_api = MockInputApi()
+        mock_input_api.files = [
+            MockFile(
+                'components/browser_ui/icons/android/java/res/drawable/'
+                'ic_foo.png',
+                [],
+                action='A',
+            ),
+            MockFile(
+                'components/browser_ui/icons/android/java/res/drawable-xxhdpi/'
+                'ic_bar.webp',
+                [],
+                action='A',
+            ),
+        ]
+        # Canonical dir rasters are hard-banned by
+        # components/browser_ui/icons/android/PRESUBMIT.py, so root checks skip
+        # them to avoid duplicate warnings/errors.
+        self.assertEqual(
+            0,
+            len(
+                PRESUBMIT._CheckNewImagesWarning(
+                    mock_input_api, MockOutputApi()
+                )
+            ),
+        )
+        self.assertEqual(
+            0,
+            len(
+                PRESUBMIT._CheckAndroidNewMdpiAssetLocation(
+                    mock_input_api, MockOutputApi()
+                )
+            ),
+        )
+
+    def testNewImagesWarningAddsVectorGuidance(self):
+        mock_input_api = MockInputApi()
+        mock_input_api.files = [
+            MockFile(
+                'chrome/android/java/res/drawable-hdpi/ic_legacy.png',
+                [],
+                action='A',
+            ),
+            MockFile(
+                'chrome/android/javatests/res/drawable/test_img.png',
+                [],
+                action='A',
+            ),
+        ]
+        results = PRESUBMIT._CheckNewImagesWarning(
+            mock_input_api, MockOutputApi()
+        )
+        self.assertEqual(1, len(results))
+        self.assertEqual('warning', results[0].type)
+        self.assertEqual(1, len(results[0].items))
+        self.assertIn(
+            '//components/browser_ui/icons/android', results[0].message
+        )
+
+    def testNewImagesWarningExemptionsOmitVectorGuidance(self):
+        # 9-patch, mipmap, res_chromium(_base), drawable-night*, and
+        # non-Chrome / WebView-shared / standalone targets still get
+        # image-optimization FYI, but not browser_ui/icons vector guidance.
+        exempt_paths = [
+            'chrome/android/java/res/drawable-hdpi/bg_shadow.9.png',
+            'chrome/android/java/res/mipmap-xxhdpi/launcher.png',
+            'chrome/android/java/res_chromium/drawable-hdpi/app_icon.png',
+            'chrome/android/java/res_chromium_base/drawable-hdpi/app_icon.png',
+            'chrome/android/java/res/drawable-night/hero.png',
+            'chrome/android/java/res/drawable-night-xhdpi/hero.png',
+            'android_webview/java/res/drawable-hdpi/wv_icon.png',
+            'ui/android/java/res/drawable-hdpi/ui_icon.png',
+            'content/public/android/java/res/drawable-hdpi/content_icon.png',
+            'components/embedder_support/android/java/res/drawable-hdpi/'
+            'wv_shared.png',
+            'chrome/android/webapk/shell_apk/res/drawable-hdpi/webapk_icon.png',
+        ]
+        for path in exempt_paths:
+            mock_input_api = MockInputApi()
+            mock_input_api.files = [MockFile(path, [], action='A')]
+            results = PRESUBMIT._CheckNewImagesWarning(
+                mock_input_api, MockOutputApi()
+            )
+            self.assertEqual(1, len(results), path)
+            self.assertNotIn(
+                '//components/browser_ui/icons/android',
+                results[0].message,
+                path,
+            )
+
+
 class ProductIconsTest(unittest.TestCase):
 
     def test(self):

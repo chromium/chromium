@@ -346,6 +346,15 @@
       <property name="ignoreComments" value="true"/>
       <property name="message" value="Robolectric.setupActivity() is deprecated. Use Robolectric.buildActivity(cls).setup().get() instead."/>
     </module>
+    <module name="Regexp">
+      <!-- TODO(crbug.com/598676554): Remove ic_chrome once migrated to ic_sys_*. -->
+      <property name="id" value="NotificationSmallIconCheck"/>
+      <property name="severity" value="warning"/>
+      <property name="illegalPattern" value="true"/>
+      <property name="ignoreComments" value="true"/>
+      <property name="format" value="\.setSmallIcon\s*\(\s*(?!android\.)(?:[\w.]+\.)?R\.drawable\.(?!ic_sys_\w+\b|ic_chrome\b)\w+"/>
+      <message key="illegal.regexp" value="Notification small icons passed to setSmallIcon() should use an ic_sys_* white-stencil drawable (opaque @android:color/white with zero theme attributes/macros) so SystemUI alpha masking works reliably. See //components/browser_ui/icons/android/README.md."/>
+    </module>
   </module>
   <module name="RegexpMultiline">
     <property name="id" value="NoNonNull"/>

@@ -4,8 +4,11 @@
 # found in the LICENSE file.
 
 import os
+import pathlib
 import sys
+import tempfile
 import unittest
+import unittest.mock
 
 import checkxmlstyle
 import helpers
@@ -975,6 +978,930 @@ class SettingsXmlTest(unittest.TestCase):
 
     self.assertEqual(len(results), 0)
     self.assertEqual(len(mock_output.more_cc), 0)
+
+
+class VectorDrawableIconTest(unittest.TestCase):
+  """Tests for _CheckVectorDrawableTinting and _CheckDuplicateVectorPathData."""
+
+  def _make_vector(
+    self,
+    fill='@macro/default_icon_color',
+    root_attrs='',
+    comment='',
+    path_data='M0,0h960v960z',
+    width='24dp',
+    height='24dp',
+  ):
+    lines = ['<?xml version="1.0" encoding="utf-8"?>']
+    if comment:
+      lines.append(comment)
+    lines.extend(
+      [
+        '<vector xmlns:android="http://schemas.android.com/apk/res/android"',
+        f'    android:width="{width}"',
+        f'    android:height="{height}"',
+        '    android:viewportWidth="960"',
+        '    android:viewportHeight="960"',
+      ]
+    )
+    if root_attrs:
+      lines.append(f'    {root_attrs}')
+    lines.extend(
+      [
+        '>',
+        f'  <path android:fillColor="{fill}" android:pathData="{path_data}"/>',
+        '</vector>',
+      ]
+    )
+    return lines
+
+  def testValidMonochromeVector(self):
+    mock_input = MockInputApi()
+    mock_input.files = [
+      MockFile(
+        'components/browser_ui/icons/android/java/res/drawable/'
+        'ic_close_24dp.xml',
+        self._make_vector(
+          comment='<!-- icon: name=close style=gm3 wght=400 opsz=24 fill=0 -->'
+        ),
+        action='A',
+      )
+    ]
+    results = checkxmlstyle._CheckVectorDrawableTinting(
+      mock_input, MockOutputApi()
+    )
+    self.assertEqual(0, len(results))
+
+  def testRejectsRootTintAndColorControlNormalOnNewVector(self):
+    mock_input = MockInputApi()
+    mock_input.files = [
+      MockFile(
+        'components/browser_ui/icons/android/java/res/drawable/ic_bad_24dp.xml',
+        self._make_vector(
+          fill='@android:color/white',
+          root_attrs='android:tint="?attr/colorControlNormal"',
+        ),
+        action='A',
+      )
+    ]
+    results = checkxmlstyle._CheckVectorDrawableTinting(
+      mock_input, MockOutputApi()
+    )
+    self.assertEqual(1, len(results))
+    self.assertEqual('error', results[0].type)
+    joined = '\n'.join(results[0].items)
+    self.assertIn('root android:tint', joined)
+    self.assertIn('?attr/colorControlNormal', joined)
+    self.assertIn('@macro/default_icon_color', joined)
+
+  def testRejectsAddedRootTintOnModifiedVector(self):
+    mock_input = MockInputApi()
+    mock_input.files = [
+      MockFile(
+        'chrome/android/java/res/drawable/ic_legacy.xml',
+        self._make_vector(
+          fill='@android:color/white',
+          root_attrs='android:tint="@macro/default_icon_color"',
+        ),
+        old_contents=self._make_vector(fill='@android:color/white'),
+        action='M',
+      )
+    ]
+    results = checkxmlstyle._CheckVectorDrawableTinting(
+      mock_input, MockOutputApi()
+    )
+    self.assertEqual(1, len(results))
+    self.assertEqual('error', results[0].type)
+
+  def testReformattingPreExistingRootTintDoesNotFalseFail(self):
+    old_lines = self._make_vector(
+      fill='@android:color/white',
+      root_attrs='android:tint="?attr/colorControlNormal"',
+    )
+    # Re-indent existing tint line and add autoMirrored="true".
+    new_lines = [
+      line.replace(
+        '    android:tint="?attr/colorControlNormal"',
+        '        android:tint="?attr/colorControlNormal"\n'
+        '        android:autoMirrored="true"',
+      )
+      for line in old_lines
+    ]
+    mock_input = MockInputApi()
+    mock_input.files = [
+      MockFile(
+        'chrome/android/java/res/drawable/ic_legacy.xml',
+        '\n'.join(new_lines).splitlines(),
+        old_contents=old_lines,
+        action='M',
+      )
+    ]
+    results = checkxmlstyle._CheckVectorDrawableTinting(
+      mock_input, MockOutputApi()
+    )
+    self.assertEqual(0, len(results))
+
+  def testSkipsUiAndContentDirectories(self):
+    # ui/ and content/ cannot depend on browser_ui @macro/default_icon_color.
+    mock_input = MockInputApi()
+    mock_input.files = [
+      MockFile(
+        'ui/android/java/res/drawable/ic_ui_local.xml',
+        self._make_vector(
+          fill='@android:color/white',
+          root_attrs='android:tint="?android:attr/colorControlNormal"',
+        ),
+        action='A',
+      ),
+      MockFile(
+        'content/public/android/java/res/drawable/ic_content_local.xml',
+        self._make_vector(fill='@android:color/white'),
+        action='A',
+      ),
+    ]
+    results = checkxmlstyle._CheckVectorDrawableTinting(
+      mock_input, MockOutputApi()
+    )
+    self.assertEqual(0, len(results))
+
+  def testMultiColorAndFixedColorOptOuts(self):
+    mock_input = MockInputApi()
+    mock_input.files = [
+      MockFile(
+        'components/browser_ui/icons/android/java/res/drawable/ic_brand.xml',
+        self._make_vector(fill='#4285F4', comment='<!-- icon: multi-color -->'),
+        action='A',
+      ),
+      MockFile(
+        'chrome/android/java/res/drawable/ic_fixed.xml',
+        self._make_vector(fill='#EA4335', comment='<!-- icon: fixed-color -->'),
+        action='A',
+      ),
+      MockFile(
+        'components/browser_ui/icons/android/java/res/drawable/ic_stacked.xml',
+        self._make_vector(
+          fill='#34A853',
+          comment=(
+            '<!-- icon: name=spark style=custom -->\n<!-- icon: multi-color -->'
+          ),
+        ),
+        action='A',
+      ),
+    ]
+    results = checkxmlstyle._CheckVectorDrawableTinting(
+      mock_input, MockOutputApi()
+    )
+    self.assertEqual(0, len(results))
+
+  def testChecksNonJavaResDirectories(self):
+    mock_input = MockInputApi()
+    mock_input.files = [
+      MockFile(
+        'components/permissions/android/res/drawable/ic_perm_bad.xml',
+        self._make_vector(fill='#FF0000'),
+        action='A',
+      ),
+      MockFile(
+        'chrome/browser/hub/internal/android/res/drawable/ic_hub_bad.xml',
+        self._make_vector(fill='#00FF00'),
+        action='A',
+      ),
+    ]
+    results = checkxmlstyle._CheckVectorDrawableTinting(
+      mock_input, MockOutputApi()
+    )
+    self.assertEqual(1, len(results))
+    self.assertEqual('error', results[0].type)
+    joined = '\n'.join(results[0].items)
+    self.assertIn('ic_perm_bad.xml', joined)
+    self.assertIn('ic_hub_bad.xml', joined)
+
+  def testExcludesWebViewSharedStandaloneAndTestDirectories(self):
+    bad_vector = self._make_vector(
+      fill='@android:color/white',
+      root_attrs='android:tint="?android:attr/colorControlNormal"',
+    )
+    mock_input = MockInputApi()
+    mock_input.files = [
+      MockFile(
+        'components/embedder_support/android/java/res/drawable/ic_wv.xml',
+        bad_vector,
+        action='A',
+      ),
+      MockFile(
+        'components/browser_ui/widget/android/shared_with_webview/java/res/'
+        'drawable/ic_wv_widget.xml',
+        bad_vector,
+        action='A',
+      ),
+      MockFile(
+        'components/autofill/android/java/res/drawable/ic_autofill_wv.xml',
+        bad_vector,
+        action='A',
+      ),
+      MockFile(
+        'chrome/android/webapk/shell_apk/res/drawable/ic_webapk.xml',
+        bad_vector,
+        action='A',
+      ),
+      MockFile(
+        'chrome/browser/android/examples/custom_tabs_client/src/res/drawable/'
+        'ic_sample.xml',
+        bad_vector,
+        action='A',
+      ),
+      MockFile(
+        'components/cronet/android/sample/res/drawable/ic_cronet.xml',
+        bad_vector,
+        action='A',
+      ),
+      MockFile(
+        'components/browser_ui/widget/android/test/java/res/drawable/'
+        'ic_test.xml',
+        bad_vector,
+        action='A',
+      ),
+      MockFile(
+        'components/signin/public/android/javatests/res/drawable/'
+        'ic_javatest.xml',
+        bad_vector,
+        action='A',
+      ),
+    ]
+    results = checkxmlstyle._CheckVectorDrawableTinting(
+      mock_input, MockOutputApi()
+    )
+    self.assertEqual(0, len(results))
+
+  def testNoDiffsAndEmptyDiffsReturnEarlyWithoutReadingOldContents(self):
+    class _FailingOldContentsFile(MockFile):
+      def OldContents(self):
+        raise AssertionError('OldContents should not be called')
+
+    mock_no_diffs = MockInputApi()
+    mock_no_diffs.no_diffs = True
+    mock_no_diffs.files = [
+      _FailingOldContentsFile(
+        'chrome/android/java/res/drawable/ic_bad.xml',
+        self._make_vector(fill='#FF0000'),
+        action='A',
+      )
+    ]
+    self.assertEqual(
+      0,
+      len(
+        checkxmlstyle._CheckVectorDrawableTinting(
+          mock_no_diffs, MockOutputApi()
+        )
+      ),
+    )
+    self.assertEqual(
+      0,
+      len(
+        checkxmlstyle._CheckDuplicateVectorPathData(
+          mock_no_diffs, MockOutputApi()
+        )
+      ),
+    )
+
+    # Unrelated line edit on a modified vector must not invoke OldContents().
+    old_lines = self._make_vector(fill='@android:color/white')
+    new_lines = [
+      *old_lines[:-2],
+      '  <!-- unrelated comment -->',
+      *old_lines[-2:],
+    ]
+    mock_unrelated = MockInputApi()
+    mock_unrelated.files = [
+      _FailingOldContentsFile(
+        'chrome/android/java/res/drawable/ic_legacy.xml',
+        new_lines,
+        old_contents=old_lines,
+        action='M',
+      )
+    ]
+    self.assertEqual(
+      0,
+      len(
+        checkxmlstyle._CheckVectorDrawableTinting(
+          mock_unrelated, MockOutputApi()
+        )
+      ),
+    )
+
+  def testMultiColorStillBansRootTint(self):
+    mock_input = MockInputApi()
+    mock_input.files = [
+      MockFile(
+        'chrome/android/java/res/drawable/ic_brand.xml',
+        self._make_vector(
+          fill='#4285F4',
+          root_attrs='android:tint="@macro/default_icon_color"',
+          comment='<!-- icon: multi-color -->',
+        ),
+        action='A',
+      )
+    ]
+    results = checkxmlstyle._CheckVectorDrawableTinting(
+      mock_input, MockOutputApi()
+    )
+    self.assertEqual(1, len(results))
+    self.assertEqual('error', results[0].type)
+
+  def testNotificationStencilContract(self):
+    bad_stroke = [
+      '<?xml version="1.0" encoding="utf-8"?>',
+      '<vector xmlns:android="http://schemas.android.com/apk/res/android"',
+      '    android:width="24dp"',
+      '    android:height="24dp"',
+      '    android:viewportWidth="24"',
+      '    android:viewportHeight="24">',
+      '  <path android:strokeColor="#FF0000" android:pathData="M0,0h24v24z"/>',
+      '</vector>',
+    ]
+    bad_gradient = [
+      '<?xml version="1.0" encoding="utf-8"?>',
+      '<vector xmlns:android="http://schemas.android.com/apk/res/android"',
+      '    xmlns:aapt="http://schemas.android.com/aapt"',
+      '    android:width="24dp"',
+      '    android:height="24dp"',
+      '    android:viewportWidth="24"',
+      '    android:viewportHeight="24">',
+      '  <path android:pathData="M0,0h24v24z">',
+      '    <aapt:attr name="android:fillColor">',
+      '      <gradient android:startColor="#FF0000"',
+      '          android:endColor="#00FF00"/>',
+      '    </aapt:attr>',
+      '  </path>',
+      '</vector>',
+    ]
+    mock_input = MockInputApi()
+    mock_input.files = [
+      MockFile(
+        'components/browser_ui/icons/android/java/res/drawable/ic_sys_ok.xml',
+        self._make_vector(fill='@android:color/white'),
+        action='A',
+      ),
+      MockFile(
+        'components/browser_ui/icons/android/java/res/drawable/ic_sys_bad.xml',
+        self._make_vector(fill='@macro/default_icon_color'),
+        action='A',
+      ),
+      MockFile(
+        'components/browser_ui/icons/android/java/res/drawable/'
+        'ic_sys_bad_stroke.xml',
+        bad_stroke,
+        action='A',
+      ),
+      MockFile(
+        'components/browser_ui/icons/android/java/res/drawable/'
+        'ic_sys_bad_gradient.xml',
+        bad_gradient,
+        action='A',
+      ),
+    ]
+    results = checkxmlstyle._CheckVectorDrawableTinting(
+      mock_input, MockOutputApi()
+    )
+    self.assertEqual(1, len(results))
+    self.assertEqual('error', results[0].type)
+    joined = '\n'.join(results[0].items)
+    self.assertIn('ic_sys_bad.xml', joined)
+    self.assertIn('ic_sys_bad_stroke.xml', joined)
+    self.assertIn('ic_sys_bad_gradient.xml', joined)
+    self.assertNotIn('ic_sys_ok.xml', joined)
+
+  def testMultiLineXmlCommentIgnoredOnModifiedVector(self):
+    old_lines = self._make_vector(fill='@android:color/white')
+    new_lines = [
+      '<?xml version="1.0" encoding="utf-8"?>',
+      '<!--',
+      '  Do not use android:tint="?attr/colorControlNormal" here.',
+      '-->',
+      *old_lines[1:],
+    ]
+    mock_input = MockInputApi()
+    mock_input.files = [
+      MockFile(
+        'chrome/android/java/res/drawable/ic_legacy.xml',
+        new_lines,
+        old_contents=old_lines,
+        action='M',
+      )
+    ]
+    results = checkxmlstyle._CheckVectorDrawableTinting(
+      mock_input, MockOutputApi()
+    )
+    self.assertEqual(0, len(results))
+
+  def testExcludesShadowsResChromiumNightAndLarge(self):
+    icon_utils = checkxmlstyle._get_icon_utils()
+    dimens = icon_utils.DimenResolver({'hero_width': '348dp'})
+    mock_input = MockInputApi()
+    mock_input.files = [
+      MockFile(
+        'components/browser_ui/widget/android/java/res/drawable/shadow.xml',
+        self._make_vector(
+          fill='#FFFFFF',
+          root_attrs='android:tint="#33000000" android:tintMode="multiply"',
+        ),
+        action='A',
+      ),
+      MockFile(
+        'chrome/android/java/res_chromium/drawable/themed_app_icon.xml',
+        self._make_vector(fill='#FFFFFF', root_attrs='android:tint="#000000"'),
+        action='A',
+      ),
+      MockFile(
+        'chrome/android/java/res_chromium_base/drawable/themed_icon.xml',
+        self._make_vector(fill='#FFFFFF', root_attrs='android:tint="#000000"'),
+        action='A',
+      ),
+      MockFile(
+        'chrome/android/java/res/drawable-night/illustration.xml',
+        self._make_vector(fill='#FFFFFF', root_attrs='android:tint="#000000"'),
+        action='A',
+      ),
+      MockFile(
+        'chrome/android/java/res/drawable-night-xhdpi/illustration.xml',
+        self._make_vector(fill='#FFFFFF', root_attrs='android:tint="#000000"'),
+        action='A',
+      ),
+      MockFile(
+        'chrome/android/java/res/drawable-night-v21/illustration.xml',
+        self._make_vector(fill='#FFFFFF', root_attrs='android:tint="#000000"'),
+        action='A',
+      ),
+      MockFile(
+        'chrome/android/java/res/drawable/large_hero.xml',
+        self._make_vector(fill='#1A73E8', width='200dp', height='120dp'),
+        action='A',
+      ),
+      MockFile(
+        'chrome/android/java/res/drawable/large_dimen_hero.xml',
+        self._make_vector(
+          fill='#1A73E8', width='@dimen/hero_width', height='24dp'
+        ),
+        action='A',
+      ),
+    ]
+    results = checkxmlstyle._CheckVectorDrawableTinting(
+      mock_input,
+      MockOutputApi(),
+      dimen_resolver=dimens,
+    )
+    self.assertEqual(0, len(results))
+
+    # Confirm the dimen resolver actually decided large_dimen_hero.xml (with a
+    # small dimen, the same 24dp-tall vector must fail).
+    small_dimens = icon_utils.DimenResolver({'hero_width': '24dp'})
+    small_input = MockInputApi()
+    small_input.files = [
+      MockFile(
+        'chrome/android/java/res/drawable/small_dimen_icon.xml',
+        self._make_vector(
+          fill='#1A73E8', width='@dimen/hero_width', height='24dp'
+        ),
+        action='A',
+      )
+    ]
+    small_results = checkxmlstyle._CheckVectorDrawableTinting(
+      small_input, MockOutputApi(), dimen_resolver=small_dimens
+    )
+    self.assertEqual(1, len(small_results))
+
+  def testDuplicatePathDataDetectionAndMoveExemption(self):
+    with tempfile.TemporaryDirectory() as tmp:
+      repo = pathlib.Path(tmp)
+      existing_dir = repo / 'chrome/android/java/res/drawable'
+      existing_dir.mkdir(parents=True)
+      existing_rel_xml = '\n'.join(
+        self._make_vector(path_data='M100,100h200v200h-200z')
+      )
+      (existing_dir / 'ic_existing.xml').write_text(
+        existing_rel_xml, encoding='utf-8'
+      )
+
+      # Adding a new vector with equivalent absolute pathData warns.
+      mock_input = MockInputApi()
+      mock_input.files = [
+        MockFile(
+          'components/browser_ui/icons/android/java/res/drawable/ic_dup.xml',
+          self._make_vector(path_data='M100,100L300,100L300,300L100,300Z'),
+          action='A',
+        )
+      ]
+      results = checkxmlstyle._CheckDuplicateVectorPathData(
+        mock_input, MockOutputApi(), repo_root=repo
+      )
+      self.assertEqual(1, len(results))
+      self.assertEqual('warning', results[0].type)
+      self.assertIn('ic_existing.xml', results[0].items[0])
+
+      # Moving (delete old + add new in same CL) must pass.
+      mock_move = MockInputApi()
+      mock_move.files = [
+        MockFile(
+          'chrome/android/java/res/drawable/ic_existing.xml',
+          [],
+          old_contents=existing_rel_xml.splitlines(),
+          action='D',
+        ),
+        MockFile(
+          'components/browser_ui/icons/android/java/res/drawable/ic_moved.xml',
+          self._make_vector(path_data='M100,100L300,100L300,300L100,300Z'),
+          action='A',
+        ),
+      ]
+      move_results = checkxmlstyle._CheckDuplicateVectorPathData(
+        mock_move, MockOutputApi(), repo_root=repo
+      )
+      self.assertEqual(0, len(move_results))
+
+      # ic_sys_* notification stencils are exempt from duplicate pathData.
+      mock_notif = MockInputApi()
+      mock_notif.files = [
+        MockFile(
+          'components/browser_ui/icons/android/java/res/drawable/'
+          'ic_sys_dup.xml',
+          self._make_vector(
+            fill='@android:color/white',
+            path_data='M100,100L300,100L300,300L100,300Z',
+          ),
+          action='A',
+        )
+      ]
+      self.assertEqual(
+        0,
+        len(
+          checkxmlstyle._CheckDuplicateVectorPathData(
+            mock_notif, MockOutputApi(), repo_root=repo
+          )
+        ),
+      )
+
+      # Editing an existing vector into a duplicate warns.
+      mock_edit = MockInputApi()
+      mock_edit.files = [
+        MockFile(
+          'chrome/android/java/res/drawable/ic_other_existing.xml',
+          self._make_vector(path_data='M100,100L300,100L300,300L100,300Z'),
+          old_contents=self._make_vector(path_data='M0,0h10v10z'),
+          action='M',
+        )
+      ]
+      edit_results = checkxmlstyle._CheckDuplicateVectorPathData(
+        mock_edit, MockOutputApi(), repo_root=repo
+      )
+      self.assertEqual(1, len(edit_results))
+      self.assertEqual('warning', edit_results[0].type)
+
+      # Large (>48dp) vectors and multiply shadows are exempt from duplicates.
+      mock_exempt = MockInputApi()
+      mock_exempt.files = [
+        MockFile(
+          'chrome/android/java/res/drawable/hero_dup.xml',
+          self._make_vector(
+            path_data='M100,100L300,100L300,300L100,300Z',
+            width='200dp',
+            height='120dp',
+          ),
+          action='A',
+        ),
+        MockFile(
+          'chrome/android/java/res/drawable/shadow_dup.xml',
+          self._make_vector(
+            path_data='M100,100L300,100L300,300L100,300Z',
+            root_attrs='android:tint="#33000000" android:tintMode="multiply"',
+          ),
+          action='A',
+        ),
+      ]
+      self.assertEqual(
+        0,
+        len(
+          checkxmlstyle._CheckDuplicateVectorPathData(
+            mock_exempt, MockOutputApi(), repo_root=repo
+          )
+        ),
+      )
+
+      # Two newly added files in the same CL with identical pathData warn,
+      # and mixed modified+added duplicates report identically regardless of
+      # input file order.
+      mock_within_cl = MockInputApi()
+      mock_within_cl.files = [
+        MockFile(
+          'components/browser_ui/icons/android/java/res/drawable/ic_b.xml',
+          self._make_vector(path_data='M10,10L60,10L60,60L10,60Z'),
+          action='A',
+        ),
+        MockFile(
+          'components/browser_ui/icons/android/java/res/drawable/ic_a.xml',
+          self._make_vector(path_data='M10,10h50v50h-50z'),
+          action='A',
+        ),
+      ]
+      within_results = checkxmlstyle._CheckDuplicateVectorPathData(
+        mock_within_cl, MockOutputApi(), repo_root=repo
+      )
+      self.assertEqual(1, len(within_results))
+      self.assertEqual('warning', within_results[0].type)
+      self.assertIn('ic_b.xml', within_results[0].items[0])
+      self.assertIn('ic_a.xml', within_results[0].items[0])
+
+      file_added = MockFile(
+        'components/browser_ui/icons/android/java/res/drawable/ic_new.xml',
+        self._make_vector(path_data='M20,20L70,20L70,70L20,70Z'),
+        action='A',
+      )
+      file_modified = MockFile(
+        'chrome/android/java/res/drawable/ic_mod.xml',
+        self._make_vector(path_data='M20,20h50v50h-50z'),
+        old_contents=self._make_vector(path_data='M0,0h5v5z'),
+        action='M',
+      )
+      mock_order_a = MockInputApi()
+      mock_order_a.files = [file_added, file_modified]
+      mock_order_b = MockInputApi()
+      mock_order_b.files = [file_modified, file_added]
+      res_a = checkxmlstyle._CheckDuplicateVectorPathData(
+        mock_order_a, MockOutputApi(), repo_root=repo
+      )
+      res_b = checkxmlstyle._CheckDuplicateVectorPathData(
+        mock_order_b, MockOutputApi(), repo_root=repo
+      )
+      self.assertEqual(res_a[0].items, res_b[0].items)
+      self.assertIn('ic_new.xml', res_a[0].items[0])
+      self.assertIn('ic_mod.xml', res_a[0].items[0])
+
+  def testDuplicateIndexExcludesUnshareableLargeAndMultiplyTargets(self):
+    with tempfile.TemporaryDirectory() as tmp:
+      repo = pathlib.Path(tmp)
+      # Unshareable WebView-shared icon, standalone WebAPK icon, large hero,
+      # and multiply shadow all share pathData with new Chrome icons, and must
+      # not trigger duplicate warnings.
+      wv_dir = repo / 'components/embedder_support/android/java/res/drawable'
+      wv_dir.mkdir(parents=True)
+      (wv_dir / 'ic_wv.xml').write_text(
+        '\n'.join(self._make_vector(path_data='M1,1h10v10h-10z')),
+        encoding='utf-8',
+      )
+      webapk_dir = repo / 'chrome/android/webapk/shell_apk/res/drawable'
+      webapk_dir.mkdir(parents=True)
+      (webapk_dir / 'ic_webapk.xml').write_text(
+        '\n'.join(self._make_vector(path_data='M2,2h10v10h-10z')),
+        encoding='utf-8',
+      )
+      chrome_dir = repo / 'chrome/android/java/res/drawable'
+      chrome_dir.mkdir(parents=True)
+      (chrome_dir / 'existing_large.xml').write_text(
+        '\n'.join(
+          self._make_vector(
+            path_data='M3,3h10v10h-10z', width='200dp', height='120dp'
+          )
+        ),
+        encoding='utf-8',
+      )
+      (chrome_dir / 'existing_shadow.xml').write_text(
+        '\n'.join(
+          self._make_vector(
+            path_data='M4,4h10v10h-10z',
+            root_attrs='android:tint="#33000000" android:tintMode="multiply"',
+          )
+        ),
+        encoding='utf-8',
+      )
+
+      mock_input = MockInputApi()
+      mock_input.files = [
+        MockFile(
+          'components/browser_ui/icons/android/java/res/drawable/ic_c1.xml',
+          self._make_vector(path_data='M1,1h10v10h-10z'),
+          action='A',
+        ),
+        MockFile(
+          'components/browser_ui/icons/android/java/res/drawable/ic_c2.xml',
+          self._make_vector(path_data='M2,2h10v10h-10z'),
+          action='A',
+        ),
+        MockFile(
+          'components/browser_ui/icons/android/java/res/drawable/ic_c3.xml',
+          self._make_vector(path_data='M3,3h10v10h-10z'),
+          action='A',
+        ),
+        MockFile(
+          'components/browser_ui/icons/android/java/res/drawable/ic_c4.xml',
+          self._make_vector(path_data='M4,4h10v10h-10z'),
+          action='A',
+        ),
+      ]
+      results = checkxmlstyle._CheckDuplicateVectorPathData(
+        mock_input, MockOutputApi(), repo_root=repo
+      )
+      self.assertEqual(0, len(results))
+
+  def testDistinctColoredPaletteVariantsNotFlaggedAsDuplicates(self):
+    with tempfile.TemporaryDirectory() as tmp:
+      repo = pathlib.Path(tmp)
+      existing_dir = repo / 'chrome/android/java/res/drawable'
+      existing_dir.mkdir(parents=True)
+      viridian_xml = '\n'.join(
+        self._make_vector(
+          fill='@color/ntp_color_viridian_primary',
+          comment='<!-- icon: fixed-color -->',
+          path_data='M100,100h200v200h-200z',
+        )
+      )
+      (existing_dir / 'ntp_palette_viridian.xml').write_text(
+        viridian_xml, encoding='utf-8'
+      )
+
+      mock_input = MockInputApi()
+      mock_input.files = [
+        MockFile(
+          'chrome/android/java/res/drawable/ntp_palette_blue.xml',
+          self._make_vector(
+            fill='@color/ntp_color_blue_primary',
+            comment='<!-- icon: fixed-color -->',
+            path_data='M100,100L300,100L300,300L100,300Z',
+          ),
+          action='A',
+        )
+      ]
+      results = checkxmlstyle._CheckDuplicateVectorPathData(
+        mock_input, MockOutputApi(), repo_root=repo
+      )
+      self.assertEqual(0, len(results))
+
+  def testCanonicalLargeVectorIsStillChecked(self):
+    # Vectors >48dp inside //components/browser_ui/icons/android must not
+    # bypass tinting or duplicate pathData checks.
+    mock_input = MockInputApi()
+    mock_input.files = [
+      MockFile(
+        'components/browser_ui/icons/android/java/res/drawable/ic_big_64dp.xml',
+        self._make_vector(fill='#1A73E8', width='64dp', height='64dp'),
+        action='A',
+      )
+    ]
+    tinting_results = checkxmlstyle._CheckVectorDrawableTinting(
+      mock_input, MockOutputApi()
+    )
+    self.assertEqual(1, len(tinting_results))
+    self.assertEqual('error', tinting_results[0].type)
+
+    with tempfile.TemporaryDirectory() as tmp:
+      repo = pathlib.Path(tmp)
+      canon_dir = repo / 'components/browser_ui/icons/android/java/res/drawable'
+      canon_dir.mkdir(parents=True)
+      (canon_dir / 'ic_big_existing.xml').write_text(
+        '\n'.join(
+          self._make_vector(
+            path_data='M5,5h20v20h-20z', width='64dp', height='64dp'
+          )
+        ),
+        encoding='utf-8',
+      )
+      dup_input = MockInputApi()
+      dup_input.files = [
+        MockFile(
+          'components/browser_ui/icons/android/java/res/drawable/'
+          'ic_big_dup.xml',
+          self._make_vector(
+            path_data='M5,5L25,5L25,25L5,25Z', width='64dp', height='64dp'
+          ),
+          action='A',
+        )
+      ]
+      dup_results = checkxmlstyle._CheckDuplicateVectorPathData(
+        dup_input, MockOutputApi(), repo_root=repo
+      )
+      self.assertEqual(1, len(dup_results))
+      self.assertEqual('warning', dup_results[0].type)
+
+  def testLiteralLargeBoundSkipsDimenResolverLookup(self):
+    class _FailingLazyResolver(checkxmlstyle._LazyDimenResolver):
+      def get(self, icon_utils):
+        raise AssertionError('DimenResolver.from_repo should not be called')
+
+    mock_input = MockInputApi()
+    mock_input.files = [
+      MockFile(
+        'chrome/android/java/res/drawable/large_mixed_dimen.xml',
+        self._make_vector(
+          fill='#1A73E8', width='@dimen/unknown_width', height='120dp'
+        ),
+        action='A',
+      )
+    ]
+    results = checkxmlstyle._CheckVectorDrawableTinting(
+      mock_input, MockOutputApi(), dimen_resolver=_FailingLazyResolver()
+    )
+    self.assertEqual(0, len(results))
+
+  def testMultiLinePathDataContinuationEditDetected(self):
+    with tempfile.TemporaryDirectory() as tmp:
+      repo = pathlib.Path(tmp)
+      existing_dir = repo / 'chrome/android/java/res/drawable'
+      existing_dir.mkdir(parents=True)
+      (existing_dir / 'ic_existing.xml').write_text(
+        '\n'.join(self._make_vector(path_data='M10,10L60,10L60,60L10,60Z')),
+        encoding='utf-8',
+      )
+
+      old_lines = [
+        '<?xml version="1.0" encoding="utf-8"?>',
+        '<vector xmlns:android="http://schemas.android.com/apk/res/android"',
+        '    android:width="24dp"',
+        '    android:height="24dp"',
+        '    android:viewportWidth="960"',
+        '    android:viewportHeight="960">',
+        '  <path android:fillColor="@macro/default_icon_color"',
+        '      android:pathData="M10,10',
+        '      L99,99Z"/>',
+        '</vector>',
+      ]
+      new_lines = [
+        *old_lines[:8],
+        '      L60,10L60,60L10,60Z"/>',
+        '</vector>',
+      ]
+      wrapped_file = MockFile(
+        'chrome/android/java/res/drawable/ic_wrapped_edit.xml',
+        new_lines,
+        old_contents=old_lines,
+        action='M',
+      )
+      # MockFile populates ChangedContents with every line; narrow to ONLY the
+      # continuation line (line 9) to verify multi-line span detection.
+      wrapped_file._changed_contents = [(9, new_lines[8])]
+      mock_input = MockInputApi()
+      mock_input.files = [wrapped_file]
+      results = checkxmlstyle._CheckDuplicateVectorPathData(
+        mock_input, MockOutputApi(), repo_root=repo
+      )
+      self.assertEqual(1, len(results))
+      self.assertEqual('warning', results[0].type)
+      self.assertIn('ic_existing.xml', results[0].items[0])
+
+      # Editing only an unrelated attribute on a modified vector is skipped.
+      unrelated_old = [
+        *old_lines[:6],
+        '  <path android:fillColor="#000000"',
+        '      android:pathData="M10,10',
+        '      L60,10L60,60L10,60Z"/>',
+        '</vector>',
+      ]
+      unrelated_new = [
+        *old_lines[:6],
+        '  <path android:fillColor="@macro/default_icon_color"',
+        '      android:pathData="M10,10',
+        '      L60,10L60,60L10,60Z"/>',
+        '</vector>',
+      ]
+      unrelated_file = MockFile(
+        'chrome/android/java/res/drawable/ic_fill_only_edit.xml',
+        unrelated_new,
+        old_contents=unrelated_old,
+        action='M',
+      )
+      unrelated_file._changed_contents = [(7, unrelated_new[6])]
+      mock_unrelated = MockInputApi()
+      mock_unrelated.files = [unrelated_file]
+      self.assertEqual(
+        0,
+        len(
+          checkxmlstyle._CheckDuplicateVectorPathData(
+            mock_unrelated, MockOutputApi(), repo_root=repo
+          )
+        ),
+      )
+
+  def testDuplicateCheckRunsOnUploadOnlyNotCommit(self):
+    mock_input = MockInputApi()
+    mock_input.files = [
+      MockFile(
+        'chrome/android/java/res/drawable/ic_a.xml',
+        self._make_vector(path_data='M1,2L3,4L5,6Z'),
+        action='A',
+      ),
+      MockFile(
+        'chrome/android/java/res/drawable/ic_b.xml',
+        self._make_vector(path_data='M1,2L3,4L5,6Z'),
+        action='A',
+      ),
+    ]
+    with unittest.mock.patch.object(
+      checkxmlstyle, '_CheckDuplicateVectorPathData', return_value=['dup']
+    ) as mock_dup:
+      commit_res = checkxmlstyle.CheckStyleOnCommit(mock_input, MockOutputApi())
+      self.assertNotIn('dup', commit_res)
+      mock_dup.assert_not_called()
+
+      upload_res = checkxmlstyle.CheckStyleOnUpload(mock_input, MockOutputApi())
+      self.assertIn('dup', upload_res)
+      mock_dup.assert_called_once()
 
 
 if __name__ == '__main__':

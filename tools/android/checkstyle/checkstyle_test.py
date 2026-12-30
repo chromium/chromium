@@ -1067,6 +1067,74 @@ class MarkImportsAsUsed<T extends @NonNull Object> {}
     def test_NonNull_NonNullMarked(self):
         self._check()
 
+    @java("""
+class A {
+    void f(Object builder) {
+        builder.setSmallIcon(R.drawable.ic_devices_16dp);
+    }
+}
+""")
+    def test_NotificationSmallIconCheck_singleLine(self):
+        self._check('Notification small icons passed to setSmallIcon()')
+
+    @java("""
+class A {
+    void f(Object builder) {
+        builder.setSmallIcon(
+                R.drawable.ic_wrapped);
+    }
+}
+""")
+    def test_NotificationSmallIconCheck_multiline(self):
+        self._check('Notification small icons passed to setSmallIcon()')
+
+    @java("""
+class A {
+    void f(Object builder) {
+        builder.setSmallIcon(org.chromium.R.drawable.ic_qualified);
+    }
+}
+""")
+    def test_NotificationSmallIconCheck_qualifiedDrawable(self):
+        self._check('Notification small icons passed to setSmallIcon()')
+
+    @java("""
+class A {
+    void f(Object builder) {
+        builder.setSmallIcon(R.drawable.ic_sys_chrome);
+        builder.setSmallIcon(R.drawable.ic_chrome);
+        builder.setSmallIcon(android.R.drawable.stat_sys_download);
+        // builder.setSmallIcon(R.drawable.ic_commented);
+        /*
+         * builder.setSmallIcon(
+         *         R.drawable.ic_block_comment);
+         */
+    }
+}
+""")
+    def test_NotificationSmallIconCheck_good(self):
+        self._check()
+
+    def test_NotificationSmallIconCheck_suppressedInTests(self):
+        content = (
+            'class FooNotifierTest {\n'
+            '    void f(Object builder) {\n'
+            '        builder.setSmallIcon(R.drawable.ic_test_only);\n'
+            '    }\n'
+            '}\n'
+        )
+        with tempfile.TemporaryDirectory() as tmpdir:
+            test_java = os.path.join(tmpdir, 'FooNotifierTest.java')
+            with open(test_java, 'w', encoding='utf-8') as f:
+                f.write(content)
+            proc = subprocess.run(
+                [sys.executable, _CHECKSTYLE_PATH, test_java],
+                capture_output=True,
+                text=True,
+                cwd=_SRC_ROOT,
+            )
+            self.assertEqual('', proc.stdout + proc.stderr)
+
 
 class _MockAffectedFile:
     def __init__(self, path):

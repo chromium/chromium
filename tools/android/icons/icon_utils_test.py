@@ -63,6 +63,20 @@ class IconMetadataTest(unittest.TestCase):
 
     self.assertIsNone(icon_utils.parse_icon_metadata('<vector/>'))
 
+  def test_parse_merges_multiple_icon_metadata_comments(self):
+    xml = (
+      '<?xml version="1.0" encoding="utf-8"?>\n'
+      '<!-- icon: name=spark style=custom -->\n'
+      '<!-- icon: multi-color -->\n'
+      '<vector xmlns:android="http://schemas.android.com/apk/res/android"/>\n'
+    )
+    meta = icon_utils.parse_icon_metadata(xml)
+    self.assertIsNotNone(meta)
+    self.assertEqual(meta.name, 'spark')
+    self.assertEqual(meta.style, 'custom')
+    self.assertTrue(meta.multi_color)
+    self.assertFalse(meta.fixed_color)
+
 
 class PathDataTest(unittest.TestCase):
   def test_tokenize_edge_cases(self):

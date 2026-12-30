@@ -6719,6 +6719,11 @@ def _CheckAndroidNewMdpiAssetLocation(input_api, output_api):
     """Checks if MDPI assets are placed in a correct directory."""
     file_filter = lambda f: (  # noqa: E731
         f.UnixLocalPath().endswith('.png')
+        # components/browser_ui/icons/android/PRESUBMIT.py hard-bans all
+        # raster drawables in the canonical icon directory.
+        and not f.UnixLocalPath().startswith(
+            'components/browser_ui/icons/android/'
+        )
         and (
             '/res/drawable/' in f.UnixLocalPath()
             or '/res/drawable-ldrtl/' in f.UnixLocalPath()
@@ -7582,38 +7587,76 @@ def CheckNewLLVMStyleFuzzersOnUpload(input_api, output_api):
 def _CheckNewImagesWarning(input_api, output_api):
     """
     Warns authors who add images into the repo to make sure their images are
-    optimized before committing.
+    optimized before committing (and prefer <vector> XML for Android UI icons).
     """
-    images_added = False
     image_paths = []
     errors = []
     filter_lambda = lambda x: input_api.FilterSourceFile(  # noqa: E731
         x,
         files_to_skip=(
-            ('(?i).*test', r'.*\/junit\/') + input_api.DEFAULT_FILES_TO_SKIP
+            (
+                '(?i).*test',
+                r'.*\/junit\/',
+                # components/browser_ui/icons/android/PRESUBMIT.py hard-bans
+                # all raster drawables here; skip to avoid a duplicate warning.
+                r'^components/browser_ui/icons/android/',
+            )
+            + input_api.DEFAULT_FILES_TO_SKIP
         ),
         files_to_check=[r'.*\/(drawable|mipmap)'],
     )
+    chrome_icon_scope_re = input_api.re.compile(r'^(chrome|components)/')
+    exempt_drawable_re = input_api.re.compile(
+        r'^(?:'
+        r'components/embedder_support/|'
+        r'components/browser_ui/widget/android/shared_with_webview/|'
+        r'components/autofill/android/java/res/|'
+        r'chrome/android/webapk/shell_apk/|'
+        r'chrome/browser/android/examples/|'
+        r'components/cronet/android/sample/'
+        r')|'
+        r'(^|/)(res_chromium(_base)?|'
+        r'drawable(?:-[^/]+)*-night(?:-[^/]+)*)/'
+    )
+    drawable_dir_re = input_api.re.compile(
+        r'/(?:res[^/]*|[^/]+_res)/drawable(-[^/]*)?/'
+    )
+    has_non_9patch_drawable = False
     for f in input_api.AffectedFiles(
         include_deletes=False, file_filter=filter_lambda
     ):
-        local_path = f.LocalPath().lower()
+        unix_path = f.UnixLocalPath()
+        lower_path = unix_path.lower()
         if any(
-            local_path.endswith(extension) for extension in _IMAGE_EXTENSIONS
+            lower_path.endswith(extension) for extension in _IMAGE_EXTENSIONS
         ):
-            images_added = True
             image_paths.append(f)
-    if images_added:
-        errors.append(
-            output_api.PresubmitPromptWarning(
-                'It looks like you are trying to commit some images. If these are '
-                'non-test-only images, please make sure to read and apply the tips in '
-                'https://chromium.googlesource.com/chromium/src/+/HEAD/docs/speed/'
-                'binary_size/optimization_advice.md#optimizing-images\nThis check is '
-                'FYI only and will not block your CL on the CQ.',
-                image_paths,
-            )
+            if (
+                f.Action() == 'A'
+                and not lower_path.endswith('.9.png')
+                and chrome_icon_scope_re.match(unix_path)
+                and drawable_dir_re.search(unix_path)
+                and not exempt_drawable_re.search(unix_path)
+            ):
+                has_non_9patch_drawable = True
+    if image_paths:
+        message = (
+            'It looks like you are trying to commit some images. If these are '
+            'non-test-only images, please make sure to read and apply the tips '
+            'in https://chromium.googlesource.com/chromium/src/+/HEAD/docs/'
+            'speed/binary_size/optimization_advice.md#optimizing-images\n'
         )
+        if has_non_9patch_drawable:
+            message += (
+                'For Android UI icons, prefer adding a <vector> XML in '
+                '//components/browser_ui/icons/android using '
+                'tools/android/icons/normalize_icon.py unless this is a '
+                'complex raster asset (e.g. card art, illustration, or blur).\n'
+            )
+        message += (
+            'This check is FYI only and will not block your CL on the CQ.'
+        )
+        errors.append(output_api.PresubmitPromptWarning(message, image_paths))
     return errors
 
 

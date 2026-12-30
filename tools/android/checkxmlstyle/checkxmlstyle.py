@@ -30,17 +30,43 @@ This file checks for the following:
 """
 
 from collections import defaultdict
+import importlib.util
 import os
+import pathlib
 import re
+import sys
 import xml.etree.ElementTree as ET
 
 import helpers
 
+_ICON_UTILS = None
+
+
+def _get_icon_utils():
+  """Lazily loads tools/android/icons/icon_utils.py without mutating sys."""
+  global _ICON_UTILS
+  if _ICON_UTILS is None:
+    module_path = os.path.join(helpers.ICONS_TOOLS_PATH, 'icon_utils.py')
+    spec = importlib.util.spec_from_file_location(
+      '_checkxmlstyle_icon_utils', module_path
+    )
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module
+    spec.loader.exec_module(module)
+    _ICON_UTILS = module
+  return _ICON_UTILS
+
 
 def CheckStyleOnUpload(input_api, output_api):
   """Returns result for all the presubmit upload checks for XML files."""
-  result = _CommonChecks(input_api, output_api)
+  dimen_resolver = _LazyDimenResolver()
+  result = _CommonChecks(input_api, output_api, dimen_resolver=dimen_resolver)
   result.extend(_CheckNewTextAppearance(input_api, output_api))
+  result.extend(
+    _CheckDuplicateVectorPathData(
+      input_api, output_api, dimen_resolver=dimen_resolver
+    )
+  )
   return result
 
 
@@ -79,7 +105,7 @@ class LazyColorStateListSet:
     return self._color_set_or_none
 
 
-def _CommonChecks(input_api, output_api):
+def _CommonChecks(input_api, output_api, dimen_resolver=None):
   """Checks common to both upload and commit."""
   result = []
   result.extend(_CheckColorFormat(input_api, output_api))
@@ -101,6 +127,11 @@ def _CommonChecks(input_api, output_api):
   result.extend(_CheckAttrFileChanges(input_api, output_api))
   result.extend(_CheckAttrReferenceInUi(input_api, output_api))
   result.extend(_CheckSettingsXml(input_api, output_api))
+  result.extend(
+    _CheckVectorDrawableTinting(
+      input_api, output_api, dimen_resolver=dimen_resolver
+    )
+  )
   # Add more checks here
   return result
 
@@ -964,3 +995,411 @@ def _CheckSettingsXml(input_api, output_api):
       relevant_files,
     )
   ]
+
+
+### VectorDrawable icon checks below ###
+_PATH_DATA_ATTR_RE = re.compile(
+  r'\bandroid:pathData\s*=\s*(?:"[^"]*"|\'[^\']*\')', re.DOTALL
+)
+
+
+class _LazyDimenResolver:
+  """Shares one lazily-loaded DimenResolver across vector presubmit checks."""
+
+  def __init__(self, root_path=None):
+    self._root_path = (
+      pathlib.Path(root_path)
+      if root_path is not None
+      else pathlib.Path(helpers.SRC_ROOT)
+    )
+    self._resolver = None
+
+  def get(self, icon_utils):
+    if self._resolver is None:
+      self._resolver = icon_utils.DimenResolver.from_repo(self._root_path)
+    return self._resolver
+
+
+def _is_vector_exempt_path(unix_path):
+  normalized = unix_path.replace('\\', '/')
+  return bool(helpers.VECTOR_EXEMPT_PATH_PATTERN.search(normalized))
+
+
+def _is_vector_large(vec_root, unix_path, icon_utils, dimen_resolver):
+  """Returns True if a non-canonical <vector> exceeds icon size (> 48dp)."""
+  # Canonical icons under //components/browser_ui/icons/android are always
+  # subject to the icon contract regardless of size (matching
+  # inspect_vector_xml).
+  if icon_utils.classify_location(unix_path.replace('\\', '/')) == 'canonical':
+    return False
+  android_ns = 'http://schemas.android.com/apk/res/android'
+  raw_w = (vec_root.get(f'{{{android_ns}}}width') or '').strip()
+  raw_h = (vec_root.get(f'{{{android_ns}}}height') or '').strip()
+  lit_w = icon_utils.parse_dp(raw_w)
+  lit_h = icon_utils.parse_dp(raw_h)
+  if max(lit_w or 0.0, lit_h or 0.0) > icon_utils.DEFAULT_ICON_MAX_DP:
+    return True
+  resolved = None
+  if raw_w.startswith('@dimen/') or raw_h.startswith('@dimen/'):
+    if isinstance(dimen_resolver, _LazyDimenResolver):
+      resolved = dimen_resolver.get(icon_utils)
+    else:
+      resolved = dimen_resolver
+  return icon_utils.is_large_vector(vec_root, dimen_resolver=resolved)
+
+
+def _changed_lines_touch_path_data(contents, changed_line_nums):
+  """Returns True if any changed line falls inside an android:pathData span."""
+  for match in _PATH_DATA_ATTR_RE.finditer(contents):
+    start_line = contents.count('\n', 0, match.start()) + 1
+    end_line = contents.count('\n', 0, match.end()) + 1
+    if any(ln in changed_line_nums for ln in range(start_line, end_line + 1)):
+      return True
+  return False
+
+
+def _local_tag(tag):
+  return tag.rsplit('}', 1)[-1]
+
+
+def _mask_xml_comments(contents):
+  """Replaces XML comment characters with spaces while preserving linebreaks."""
+  return re.sub(
+    r'<!--.*?-->',
+    lambda m: re.sub(r'[^\n]', ' ', m.group(0)),
+    contents,
+    flags=re.DOTALL,
+  )
+
+
+def _CheckVectorDrawableTinting(input_api, output_api, dimen_resolver=None):
+  """Enforces Chrome on Android VectorDrawable tinting rules.
+
+  See //components/browser_ui/icons/android/README.md for the contract.
+  """
+  if getattr(input_api, 'no_diffs', False):
+    return []
+
+  errors = []
+  android_ns = 'http://schemas.android.com/apk/res/android'
+  tint_attr = f'{{{android_ns}}}tint'
+  tint_mode_attr = f'{{{android_ns}}}tintMode'
+  fill_attr = f'{{{android_ns}}}fillColor'
+  stroke_attr = f'{{{android_ns}}}strokeColor'
+  root_tint_line_re = re.compile(r'\bandroid:tint\s*=')
+
+  icon_utils = None
+  resolver = (
+    dimen_resolver if dimen_resolver is not None else _LazyDimenResolver()
+  )
+
+  # Scope to Chrome-owned chrome/ and components/ drawable XMLs where
+  # @macro/default_icon_color exists (excluding WebView-shared, standalone
+  # sample/WebAPK, and test trees).
+  for f in IncludedFiles(
+    input_api, allow_list=helpers.VECTOR_ICON_INCLUDED_PATHS
+  ):
+    unix_path = f.UnixLocalPath()
+    if _is_vector_exempt_path(unix_path):
+      continue
+    is_new = f.Action() == 'A'
+    changed_contents = None
+    if not is_new:
+      changed_contents = list(f.ChangedContents())
+      if not changed_contents:
+        continue
+    local_path = f.LocalPath()
+    contents = input_api.ReadFile(f)
+    if '<vector' not in contents:
+      continue
+    try:
+      root = ET.fromstring(contents)
+    except ET.ParseError:
+      continue
+    if _local_tag(root.tag) != 'vector':
+      continue
+
+    # Exclude non-icon tintMode="multiply" shadow drawables.
+    if (root.get(tint_mode_attr) or '').strip().lower() == 'multiply':
+      continue
+
+    # 1. Disallow root android:tint and ?attr/colorControlNormal.
+    if is_new:
+      if root.get(tint_attr):
+        errors.append(
+          f'  {local_path}: root android:tint="{root.get(tint_attr)}" is '
+          'disallowed (cleared by ImageViewCompat.setImageTintList(v, null)).'
+        )
+      for elem in root.iter():
+        for val in elem.attrib.values():
+          if val.strip() in helpers.DISALLOWED_VECTOR_TINT_ATTRS:
+            errors.append(
+              f'  {local_path}: disallowed theme attribute "{val.strip()}".'
+            )
+    else:
+      uncommented_lines = _mask_xml_comments(contents).splitlines()
+      old_uncommented = None
+      had_root_tint_before = False
+      for line_num, line in changed_contents:
+        clean_line = (
+          uncommented_lines[line_num - 1]
+          if 1 <= line_num <= len(uncommented_lines)
+          else line
+        )
+        stripped = clean_line.strip()
+        if not stripped:
+          continue
+        has_root_tint = bool(root_tint_line_re.search(clean_line))
+        matching_bad_attrs = [
+          bad_attr
+          for bad_attr in helpers.DISALLOWED_VECTOR_TINT_ATTRS
+          if bad_attr in clean_line
+        ]
+        if not has_root_tint and not matching_bad_attrs:
+          continue
+        if old_uncommented is None:
+          old_uncommented = _mask_xml_comments('\n'.join(f.OldContents()))
+          had_root_tint_before = bool(root_tint_line_re.search(old_uncommented))
+        if has_root_tint and not had_root_tint_before:
+          errors.append(
+            f'  {local_path}:{line_num}: do not add root android:tint '
+            f'({line.strip()}).'
+          )
+        for bad_attr in matching_bad_attrs:
+          if bad_attr not in old_uncommented:
+            errors.append(
+              f'  {local_path}:{line_num}: disallowed theme attribute '
+              f'"{bad_attr}" ({line.strip()}).'
+            )
+
+    # 2. Enforce fill/stroke contract on newly added vectors.
+    if is_new:
+      if icon_utils is None:
+        icon_utils = _get_icon_utils()
+      basename = os.path.basename(unix_path)
+      is_notification = basename.startswith('ic_sys_')
+      if is_notification:
+        for elem in root.iter():
+          if _local_tag(elem.tag) == 'gradient':
+            errors.append(
+              f'  {local_path}: notification stencil ic_sys_* must not '
+              'contain <gradient>.'
+            )
+          for val in elem.attrib.values():
+            if '@macro/' in val or '?attr/' in val or '?android:attr/' in val:
+              errors.append(
+                f'  {local_path}: notification stencil ic_sys_* must not '
+                f'reference "{val}".'
+              )
+          if _local_tag(elem.tag) == 'path':
+            for attr_key, attr_label in (
+              (fill_attr, 'android:fillColor'),
+              (stroke_attr, 'android:strokeColor'),
+            ):
+              color_val = (elem.get(attr_key) or '').strip()
+              if (
+                not icon_utils.is_transparent_color(color_val)
+                and color_val != icon_utils.NOTIFICATION_FILL_COLOR
+              ):
+                errors.append(
+                  f'  {local_path}: notification stencil ic_sys_* path must '
+                  f'use {attr_label}="@android:color/white" '
+                  f'(found "{color_val}").'
+                )
+      else:
+        meta = icon_utils.parse_icon_metadata(contents)
+        is_explicit_color = bool(
+          meta and (meta.multi_color or meta.fixed_color)
+        )
+        if not is_explicit_color and not _is_vector_large(
+          root, unix_path, icon_utils, resolver
+        ):
+          has_gradient = any(
+            _local_tag(elem.tag) == 'gradient' for elem in root.iter()
+          )
+          if has_gradient:
+            errors.append(
+              f'  {local_path}: gradient vector must be tagged with '
+              '<!-- icon: multi-color --> or <!-- icon: fixed-color -->.'
+            )
+          for elem in root.iter():
+            if _local_tag(elem.tag) != 'path':
+              continue
+            for attr_key in (fill_attr, stroke_attr):
+              color_val = (elem.get(attr_key) or '').strip()
+              if icon_utils.is_transparent_color(color_val):
+                continue
+              if color_val != icon_utils.MONOCHROME_FILL_COLOR:
+                errors.append(
+                  f'  {local_path}: monochrome vector path must use '
+                  f'"{icon_utils.MONOCHROME_FILL_COLOR}" '
+                  f'(found "{color_val}"). '
+                  'If intentionally multi-color/fixed-color, add '
+                  '<!-- icon: multi-color --> or <!-- icon: fixed-color -->.'
+                )
+
+  if errors:
+    return [
+      output_api.PresubmitError(
+        '''
+  Android VectorDrawable Icon Contract Check failed:
+    Monochrome Chrome UI icons must set
+      android:fillColor="@macro/default_icon_color"
+    on <path> elements with zero root android:tint and zero
+    ?attr/colorControlNormal.
+
+    - Run tools/android/icons/normalize_icon.py to normalize icons.
+    - For multi-color / fixed-color icons, add <!-- icon: multi-color --> or
+      <!-- icon: fixed-color --> (root android:tint is still disallowed).
+    - For notification small icons, name the file ic_sys_*.xml and use
+      android:fillColor="@android:color/white" with no theme attributes/macros.
+
+    See //components/browser_ui/icons/android/README.md for details.
+  ''',
+        errors,
+      )
+    ]
+  return []
+
+
+def _CheckDuplicateVectorPathData(
+  input_api, output_api, repo_root=None, dimen_resolver=None
+):
+  """Warns on new or modified vectors with duplicate normalized pathData."""
+  if getattr(input_api, 'no_diffs', False):
+    return []
+
+  android_ns = 'http://schemas.android.com/apk/res/android'
+  tint_mode_attr = f'{{{android_ns}}}tintMode'
+  icon_utils = None
+  root_path = (
+    pathlib.Path(repo_root)
+    if repo_root is not None
+    else pathlib.Path(helpers.SRC_ROOT)
+  )
+  resolver = (
+    dimen_resolver
+    if dimen_resolver is not None
+    else _LazyDimenResolver(root_path=root_path)
+  )
+
+  def _is_large_or_multiply(vec_root, path_str):
+    if (vec_root.get(tint_mode_attr) or '').strip().lower() == 'multiply':
+      return True
+    return _is_vector_large(vec_root, path_str, icon_utils, resolver)
+
+  candidates = []
+  for f in IncludedFiles(
+    input_api, allow_list=helpers.VECTOR_ICON_INCLUDED_PATHS
+  ):
+    unix_path = f.UnixLocalPath()
+    if _is_vector_exempt_path(unix_path):
+      continue
+    if os.path.basename(unix_path).startswith('ic_sys_'):
+      continue
+    is_new = f.Action() == 'A'
+    changed_line_nums = None
+    if not is_new:
+      changed_line_nums = {line_num for line_num, _ in f.ChangedContents()}
+      if not changed_line_nums:
+        continue
+    local_path = f.LocalPath()
+    contents = input_api.ReadFile(f)
+    if '<vector' not in contents:
+      continue
+    if not is_new and not _changed_lines_touch_path_data(
+      contents, changed_line_nums
+    ):
+      continue
+    try:
+      root = ET.fromstring(contents)
+    except ET.ParseError:
+      continue
+    if _local_tag(root.tag) != 'vector':
+      continue
+    if icon_utils is None:
+      icon_utils = _get_icon_utils()
+    if _is_large_or_multiply(root, unix_path):
+      continue
+    candidates.append((unix_path, local_path, contents, is_new))
+
+  if not candidates:
+    return []
+
+  deleted_paths = {
+    f.UnixLocalPath()
+    for f in input_api.AffectedFiles(include_deletes=True)
+    if f.Action() == 'D'
+  }
+  candidate_paths = {unix_path for unix_path, _, _, _ in candidates}
+
+  existing_index = icon_utils.build_fingerprint_index(
+    root_path, roots=('chrome', 'components')
+  )
+  filtered_index = defaultdict(list)
+  for fp, paths in existing_index.items():
+    for posix_p in paths:
+      if (
+        posix_p in deleted_paths
+        or posix_p in candidate_paths
+        or _is_vector_exempt_path(posix_p)
+        or os.path.basename(posix_p).startswith('ic_sys_')
+      ):
+        continue
+      filtered_index[fp].append(posix_p)
+
+  indexed_eligible_cache = {}
+
+  def _is_indexed_match_eligible(posix_p):
+    if posix_p in indexed_eligible_cache:
+      return indexed_eligible_cache[posix_p]
+    eligible = True
+    try:
+      match_root = ET.parse(root_path / posix_p).getroot()
+      if _local_tag(match_root.tag) == 'vector' and _is_large_or_multiply(
+        match_root, posix_p
+      ):
+        eligible = False
+    except (ET.ParseError, OSError):
+      pass
+    indexed_eligible_cache[posix_p] = eligible
+    return eligible
+
+  # Process modified files before newly added files (and sort by path) so
+  # in-CL duplicate reporting is deterministic regardless of file iteration
+  # order.
+  ordered_candidates = sorted(candidates, key=lambda c: (c[3], c[0]))
+
+  warnings = []
+  seen_in_cl = defaultdict(list)
+  for unix_path, local_path, contents, _ in ordered_candidates:
+    fp = icon_utils.compute_vector_fingerprint(contents)
+    if not fp:
+      continue
+    matches = [
+      p for p in filtered_index.get(fp, []) if _is_indexed_match_eligible(p)
+    ]
+    matches.extend(seen_in_cl[fp])
+    seen_in_cl[fp].append(unix_path)
+    if matches:
+      matches_str = ', '.join(sorted(set(matches)))
+      warnings.append(
+        f'  {local_path} duplicates existing pathData: {matches_str}'
+      )
+
+  if warnings:
+    return [
+      output_api.PresubmitPromptWarning(
+        '''
+  Android Duplicate VectorDrawable PathData Warning:
+    One or more vector drawables have identical normalized pathData to another
+    vector drawable in the repository.
+
+    Please reuse the existing drawable (or consolidate it into
+    //components/browser_ui/icons/android:java_resources) instead of keeping a
+    duplicate copy. See //components/browser_ui/icons/android/README.md.
+  ''',
+        warnings,
+      )
+    ]
+  return []

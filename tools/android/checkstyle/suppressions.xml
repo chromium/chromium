@@ -43,4 +43,7 @@
   <!-- UrlBarUnitTest sets text size to simulate specific font metrics. -->
   <suppress id="SetTextColorAndSetTextSizeCheck"
             files="chrome/browser/ui/android/omnibox/java/src/org/chromium/chrome/browser/omnibox/UrlBarUnitTest\.java"/>
+  <!-- Tests may pass arbitrary R.drawable IDs to setSmallIcon(). -->
+  <suppress id="NotificationSmallIconCheck" files="Test(Utils?)?\.java$"/>
+  <suppress id="NotificationSmallIconCheck" files="(^|/)(javatests|junit)/"/>
 </suppressions>

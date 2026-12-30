@@ -388,11 +388,13 @@ class IconMetadata:
 
 
 def parse_icon_metadata(xml_text: str) -> Optional[IconMetadata]:
-  """Extracts structured metadata from an `<!-- icon: ... -->` XML comment."""
-  match = METADATA_COMMENT_RE.search(xml_text)
-  if not match:
+  """Extracts structured metadata from all `<!-- icon: ... -->` XML comments."""
+  matches = list(METADATA_COMMENT_RE.finditer(xml_text))
+  if not matches:
     return None
-  body = match.group(1).strip()
+  bodies = [m.group(1).strip() for m in matches if m.group(1).strip()]
+  if not bodies:
+    return IconMetadata(raw='')
   name: Optional[str] = None
   style: Optional[str] = None
   wght: Optional[int] = None
@@ -402,30 +404,31 @@ def parse_icon_metadata(xml_text: str) -> Optional[IconMetadata]:
   multi_color = False
   fixed_color = False
 
-  for token in body.split():
-    if token == 'multi-color':
-      multi_color = True
-      continue
-    if token == 'fixed-color':
-      fixed_color = True
-      continue
-    if '=' not in token:
-      continue
-    key, value = token.split('=', 1)
-    key = key.strip().lower()
-    value = value.strip()
-    if key == 'name':
-      name = value
-    elif key == 'style':
-      style = value.lower()
-    elif key == 'wght' and value.isdigit():
-      wght = int(value)
-    elif key == 'opsz' and value.isdigit():
-      opsz = int(value)
-    elif key == 'fill' and value in ('0', '1'):
-      fill = int(value)
-    elif key == 'rond' and value.isdigit():
-      rond = int(value)
+  for body in bodies:
+    for token in body.split():
+      if token == 'multi-color':
+        multi_color = True
+        continue
+      if token == 'fixed-color':
+        fixed_color = True
+        continue
+      if '=' not in token:
+        continue
+      key, value = token.split('=', 1)
+      key = key.strip().lower()
+      value = value.strip()
+      if key == 'name':
+        name = value
+      elif key == 'style':
+        style = value.lower()
+      elif key == 'wght' and value.isdigit():
+        wght = int(value)
+      elif key == 'opsz' and value.isdigit():
+        opsz = int(value)
+      elif key == 'fill' and value in ('0', '1'):
+        fill = int(value)
+      elif key == 'rond' and value.isdigit():
+        rond = int(value)
 
   return IconMetadata(
     name=name,
@@ -436,7 +439,7 @@ def parse_icon_metadata(xml_text: str) -> Optional[IconMetadata]:
     rond=rond,
     multi_color=multi_color,
     fixed_color=fixed_color,
-    raw=body,
+    raw=' '.join(bodies),
   )
 
 
