@@ -105,13 +105,13 @@ final class ChromeBluetoothDevice {
 
     // Implements BluetoothDeviceAndroid::GetAddress.
     @CalledByNative
-    private String getAddress() {
+    private @JniType("std::string") String getAddress() {
         return mDevice.getAddress();
     }
 
     // Implements BluetoothDeviceAndroid::GetName.
     @CalledByNative
-    private String getName() {
+    private @JniType("std::optional<std::string>") @Nullable String getName() {
         return mDevice.getName();
     }
 
@@ -428,7 +428,7 @@ final class ChromeBluetoothDevice {
         // Binds to BluetoothDeviceAndroid::CreateGattRemoteService.
         void createGattRemoteService(
                 JniPtr<NativeBluetoothDeviceAndroid> self,
-                String instanceId,
+                @JniType("std::string") String instanceId,
                 BluetoothGattServiceWrapper serviceWrapper);
 
         // Binds to BluetoothDeviceAndroid::GattServicesDiscovered.

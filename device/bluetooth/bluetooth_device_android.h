@@ -9,6 +9,7 @@
 
 #include <memory>
 #include <optional>
+#include <string>
 
 #include "base/memory/scoped_refptr.h"
 #include "device/bluetooth/bluetooth_adapter_android.h"
@@ -113,8 +114,7 @@ class DEVICE_BLUETOOTH_EXPORT BluetoothDeviceAndroid final
 
   // Creates Bluetooth GATT service objects and adds them to
   // BluetoothDevice::gatt_services_ if they are not already there.
-  void CreateGattRemoteService(JNIEnv* env,
-                               jni_zero::JavaRef<jstring> instance_id,
+  void CreateGattRemoteService(std::string&& instance_id,
                                jni_zero::JavaRef<JBluetoothGattServiceWrapper>
                                    bluetooth_gatt_service_wrapper);
 

@@ -70,7 +70,7 @@ final class ChromeBluetoothRemoteGattService {
             JniRawPtr<NativeBluetoothRemoteGattServiceAndroid>
                     nativeBluetoothRemoteGattServiceAndroid,
             BluetoothGattServiceWrapper serviceWrapper,
-            String instanceId,
+            @JniType("std::string") String instanceId,
             ChromeBluetoothDevice chromeDevice) {
         return new ChromeBluetoothRemoteGattService(
                 nativeBluetoothRemoteGattServiceAndroid, serviceWrapper, instanceId, chromeDevice);
@@ -112,7 +112,7 @@ final class ChromeBluetoothRemoteGattService {
         // Binds to BluetoothRemoteGattServiceAndroid::CreateGattRemoteCharacteristic.
         void createGattRemoteCharacteristic(
                 JniPtr<NativeBluetoothRemoteGattServiceAndroid> self,
-                String instanceId,
+                @JniType("std::string") String instanceId,
                 BluetoothGattCharacteristicWrapper characteristicWrapper,
                 ChromeBluetoothDevice chromeBluetoothDevice);
     }

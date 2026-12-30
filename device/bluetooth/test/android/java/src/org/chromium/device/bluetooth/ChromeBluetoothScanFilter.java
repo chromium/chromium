@@ -8,6 +8,7 @@ import android.bluetooth.le.ScanFilter;
 
 import org.jni_zero.CalledByNative;
 import org.jni_zero.JNINamespace;
+import org.jni_zero.JniType;
 
 import java.util.List;
 
@@ -33,13 +34,13 @@ final class ChromeBluetoothScanFilter {
 
     // Gets the Service UUID as a string from the ScanFilter
     @CalledByNative
-    private String getServiceUuid() {
+    private @JniType("std::string") String getServiceUuid() {
         return mScanFilter.getServiceUuid().toString();
     }
 
     // Gets the Device Name from the ScanFilter
     @CalledByNative
-    private String getDeviceName() {
+    private @JniType("std::string") String getDeviceName() {
         return mScanFilter.getDeviceName();
     }
 }

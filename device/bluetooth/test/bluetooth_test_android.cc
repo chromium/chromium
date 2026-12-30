@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <iterator>
 #include <sstream>
+#include <string_view>
 
 #include "base/android/callback_android.h"
 #include "base/android/jni_array.h"
@@ -230,11 +231,11 @@ void BluetoothTestAndroid::SimulateGattServicesDiscovered(
   std::ranges::copy(
       uuids, std::ostream_iterator<std::string>(uuids_space_delimited, " "));
 
-  JNIEnv* env = AttachCurrentThread();
   Fakes_FakeBluetoothDeviceJni::servicesDiscovered(
-      env, device_android ? device_android->GetJavaObject() : nullptr,
+      AttachCurrentThread(),
+      device_android ? device_android->GetJavaObject() : nullptr,
       0,  // android.bluetooth.BluetoothGatt.GATT_SUCCESS
-      base::android::ConvertUTF8ToJavaString(env, uuids_space_delimited.str()));
+      uuids_space_delimited.str());
 }
 
 void BluetoothTestAndroid::SimulateGattServicesDiscoveryError(
@@ -248,7 +249,7 @@ void BluetoothTestAndroid::SimulateGattServicesDiscoveryError(
       AttachCurrentThread(),
       device_android ? device_android->GetJavaObject() : nullptr,
       0x00000101,  // android.bluetooth.BluetoothGatt.GATT_FAILURE
-      nullptr);
+      /*uuidsSpaceDelimited=*/"");
 }
 
 void BluetoothTestAndroid::SimulateGattCharacteristic(
@@ -257,11 +258,10 @@ void BluetoothTestAndroid::SimulateGattCharacteristic(
     int properties) {
   BluetoothRemoteGattServiceAndroid* service_android =
       static_cast<BluetoothRemoteGattServiceAndroid*>(service);
-  JNIEnv* env = AttachCurrentThread();
 
   Fakes_FakeBluetoothGattServiceJni::addCharacteristic(
-      env, service_android->GetJavaObject(),
-      base::android::ConvertUTF8ToJavaString(env, uuid), properties);
+      AttachCurrentThread(), service_android->GetJavaObject(), uuid,
+      properties);
 }
 
 void BluetoothTestAndroid::RememberCharacteristicForSubsequentAction(
@@ -454,11 +454,9 @@ void BluetoothTestAndroid::SimulateGattDescriptor(
     const std::string& uuid) {
   BluetoothRemoteGattCharacteristicAndroid* characteristic_android =
       static_cast<BluetoothRemoteGattCharacteristicAndroid*>(characteristic);
-  JNIEnv* env = AttachCurrentThread();
 
   Fakes_FakeBluetoothGattCharacteristicJni::addDescriptor(
-      env, characteristic_android->GetJavaObject(),
-      base::android::ConvertUTF8ToJavaString(env, uuid));
+      AttachCurrentThread(), characteristic_android->GetJavaObject(), uuid);
 }
 
 void BluetoothTestAndroid::RememberDescriptorForSubsequentAction(

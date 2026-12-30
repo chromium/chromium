@@ -18,7 +18,6 @@
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "device/bluetooth/jni_headers/ChromeBluetoothRemoteGattDescriptor_jni.h"
 
-using base::android::ConvertJavaStringToUTF8;
 using jni_zero::AttachCurrentThread;
 using jni_zero::JavaRef;
 

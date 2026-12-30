@@ -127,7 +127,7 @@ final class ChromeBluetoothAdapter extends BroadcastReceiver {
 
     // Implements BluetoothAdapterAndroid::GetAddress.
     @CalledByNative
-    private String getAddress() {
+    private @JniType("std::string") String getAddress() {
         if (isPresent()) {
             return mAdapter.getAddress();
         } else {
@@ -137,7 +137,7 @@ final class ChromeBluetoothAdapter extends BroadcastReceiver {
 
     // Implements BluetoothAdapterAndroid::GetName.
     @CalledByNative
-    private String getName() {
+    private @JniType("std::string") String getName() {
         if (isPresent()) {
             return mAdapter.getName();
         } else {
@@ -515,32 +515,33 @@ final class ChromeBluetoothAdapter extends BroadcastReceiver {
         // Binds to BluetoothAdapterAndroid::CreateOrUpdateDeviceOnScan.
         void createOrUpdateDeviceOnScan(
                 JniPtr<NativeBluetoothAdapterAndroid> self,
-                String address,
+                @JniType("std::string") String address,
                 BluetoothDeviceWrapper deviceWrapper,
-                @Nullable String localName,
+                @JniType("std::optional<std::string>") @Nullable String localName,
                 int rssi,
-                String[] advertisedUuids,
+                @JniType("std::vector<std::string>") String[] advertisedUuids,
                 int txPower,
-                String[] serviceDataKeys,
+                @JniType("std::vector<std::string>") String[] serviceDataKeys,
                 @JniType("std::vector<std::vector<uint8_t>>") byte[][] serviceDataValues,
-                int[] manufacturerDataKeys,
+                @JniType("std::vector<int32_t>") int[] manufacturerDataKeys,
                 @JniType("std::vector<std::vector<uint8_t>>") byte[][] manufacturerDataValues,
                 int advertiseFlags);
 
         // Binds to BluetoothAdapterAndroid::PopulateOrUpdatePairedDevice.
         void populateOrUpdatePairedDevice(
                 JniPtr<NativeBluetoothAdapterAndroid> self,
-                String address,
+                @JniType("std::string") String address,
                 BluetoothDeviceWrapper deviceWrapper,
                 boolean fromBroadcastReceiver);
 
         // Binds to BluetoothAdapterAndroid::OnDeviceUnpaired.
-        void onDeviceUnpaired(JniPtr<NativeBluetoothAdapterAndroid> self, String address);
+        void onDeviceUnpaired(
+                JniPtr<NativeBluetoothAdapterAndroid> self, @JniType("std::string") String address);
 
         // Binds to BluetoothAdapterAndroid::UpdateDeviceAclConnectState
         void updateDeviceAclConnectState(
                 JniPtr<NativeBluetoothAdapterAndroid> self,
-                String address,
+                @JniType("std::string") String address,
                 BluetoothDeviceWrapper deviceWrapper,
                 int transport,
                 boolean connected);

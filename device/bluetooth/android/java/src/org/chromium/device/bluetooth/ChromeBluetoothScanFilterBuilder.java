@@ -9,6 +9,7 @@ import android.os.ParcelUuid;
 
 import org.jni_zero.CalledByNative;
 import org.jni_zero.JNINamespace;
+import org.jni_zero.JniType;
 
 import org.chromium.build.annotations.NullMarked;
 
@@ -34,17 +35,13 @@ final class ChromeBluetoothScanFilterBuilder {
     }
 
     @CalledByNative
-    private void setServiceUuid(String uuid) {
-        if (uuid != null) {
-            mBuilder.setServiceUuid(ParcelUuid.fromString(uuid));
-        }
+    private void setServiceUuid(@JniType("std::string") String uuid) {
+        mBuilder.setServiceUuid(ParcelUuid.fromString(uuid));
     }
 
     @CalledByNative
-    private void setDeviceName(String deviceName) {
-        if (deviceName != null) {
-            mBuilder.setDeviceName(deviceName);
-        }
+    private void setDeviceName(@JniType("std::string") String deviceName) {
+        mBuilder.setDeviceName(deviceName);
     }
 
     @CalledByNative

@@ -803,7 +803,9 @@ class Fakes {
         // |status|.
         @CalledByNative
         private static void servicesDiscovered(
-                ChromeBluetoothDevice chromeDevice, int status, String uuidsSpaceDelimited) {
+                ChromeBluetoothDevice chromeDevice,
+                int status,
+                @JniType("std::string_view") String uuidsSpaceDelimited) {
             if (chromeDevice == null && sRememberedDevice == null) {
                 throw new IllegalArgumentException("rememberDevice wasn't called previously.");
             }
@@ -1057,7 +1059,9 @@ class Fakes {
         // Create a characteristic and add it to this service.
         @CalledByNative
         private static void addCharacteristic(
-                ChromeBluetoothRemoteGattService chromeService, String uuidString, int properties) {
+                ChromeBluetoothRemoteGattService chromeService,
+                @JniType("std::string") String uuidString,
+                int properties) {
             FakeBluetoothGattService fakeService =
                     (FakeBluetoothGattService) chromeService.mService;
             UUID uuid = UUID.fromString(uuidString);
@@ -1229,7 +1233,8 @@ class Fakes {
         // Create a descriptor and add it to this characteristic.
         @CalledByNative
         private static void addDescriptor(
-                ChromeBluetoothRemoteGattCharacteristic chromeCharacteristic, String uuidString) {
+                ChromeBluetoothRemoteGattCharacteristic chromeCharacteristic,
+                @JniType("std::string") String uuidString) {
             FakeBluetoothGattCharacteristic fakeCharacteristic =
                     (FakeBluetoothGattCharacteristic) chromeCharacteristic.mCharacteristic;
             UUID uuid = UUID.fromString(uuidString);

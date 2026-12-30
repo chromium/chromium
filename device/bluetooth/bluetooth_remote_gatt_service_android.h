@@ -81,8 +81,7 @@ class DEVICE_BLUETOOTH_EXPORT BluetoothRemoteGattServiceAndroid
   // Creates a Bluetooth GATT characteristic object and adds it to
   // |characteristics_|, DCHECKing that it has not already been created.
   void CreateGattRemoteCharacteristic(
-      JNIEnv* env,
-      jni_zero::JavaRef<jstring> instance_id,
+      const std::string& instance_id,
       jni_zero::JavaRef<JBluetoothGattCharacteristicWrapper>
           bluetooth_gatt_characteristic_wrapper,
       jni_zero::JavaRef<JChromeBluetoothDevice> chrome_bluetooth_device);

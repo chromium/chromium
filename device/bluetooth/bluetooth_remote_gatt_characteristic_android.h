@@ -91,8 +91,7 @@ class DEVICE_BLUETOOTH_EXPORT BluetoothRemoteGattCharacteristicAndroid
   // Creates a Bluetooth GATT descriptor object and adds it to |descriptors_|,
   // DCHECKing that it has not already been created.
   void CreateGattRemoteDescriptor(
-      JNIEnv* env,
-      jni_zero::JavaRef<jstring> instanceId,
+      const std::string& instance_id,
       jni_zero::JavaRef<JBluetoothGattDescriptorWrapper>
           bluetooth_gatt_descriptor_wrapper,
       jni_zero::JavaRef<JChromeBluetoothDevice> chrome_bluetooth_device);

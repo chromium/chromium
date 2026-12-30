@@ -30,7 +30,6 @@
 #include "device/bluetooth_test_jni_headers/ChromeBluetoothLeScannerTestUtil_jni.h"
 #include "device/bluetooth_test_jni_headers/ChromeBluetoothScanFilter_jni.h"
 
-using base::android::ConvertJavaStringToUTF8;
 using jni_zero::AttachCurrentThread;
 
 namespace device {
@@ -146,17 +145,14 @@ TEST_F(BluetoothAdapterAndroidTest, ScanFilterTest) {
       AttachCurrentThread(), scan_filter_list_java_object, /*index=*/0);
   auto scan_filter_java_object_2 = ChromeBluetoothScanFilterJni::getFromList(
       AttachCurrentThread(), scan_filter_list_java_object, /*index=*/1);
-  std::string uuid = ConvertJavaStringToUTF8(
-      AttachCurrentThread(),
-      scan_filter_java_object->getServiceUuid(AttachCurrentThread()));
+  std::string uuid =
+      scan_filter_java_object->getServiceUuid(AttachCurrentThread());
   EXPECT_EQ(uuid, test_uuid);
-  std::string uuid3 = ConvertJavaStringToUTF8(
-      AttachCurrentThread(),
-      scan_filter_java_object_2->getServiceUuid(AttachCurrentThread()));
+  std::string uuid3 =
+      scan_filter_java_object_2->getServiceUuid(AttachCurrentThread());
   EXPECT_EQ(uuid3, test_uuid3);
-  std::string name = ConvertJavaStringToUTF8(
-      AttachCurrentThread(),
-      scan_filter_java_object_2->getDeviceName(AttachCurrentThread()));
+  std::string name =
+      scan_filter_java_object_2->getDeviceName(AttachCurrentThread());
   EXPECT_EQ(name, test_name);
 }
 

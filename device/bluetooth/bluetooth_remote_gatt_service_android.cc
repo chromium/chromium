@@ -33,11 +33,9 @@ BluetoothRemoteGattServiceAndroid::Create(
   std::unique_ptr<BluetoothRemoteGattServiceAndroid> service(
       new BluetoothRemoteGattServiceAndroid(adapter, device, instance_id));
 
-  JNIEnv* env = AttachCurrentThread();
   service->j_service_.Reset(ChromeBluetoothRemoteGattServiceJni::create(
-      env, jni_zero::MakeRaw(service.get()), bluetooth_gatt_service_wrapper,
-      base::android::ConvertUTF8ToJavaString(env, instance_id),
-      chrome_bluetooth_device));
+      AttachCurrentThread(), jni_zero::MakeRaw(service.get()),
+      bluetooth_gatt_service_wrapper, instance_id, chrome_bluetooth_device));
 
   return service;
 }
@@ -165,17 +163,13 @@ void BluetoothRemoteGattServiceAndroid::SetDiscoveryComplete(bool complete) {
 }
 
 void BluetoothRemoteGattServiceAndroid::CreateGattRemoteCharacteristic(
-    JNIEnv* env,
-    JavaRef<jstring> instance_id,
+    const std::string& instance_id,
     JavaRef<JBluetoothGattCharacteristicWrapper>
         bluetooth_gatt_characteristic_wrapper,
     JavaRef<JChromeBluetoothDevice> chrome_bluetooth_device) {
-  std::string instance_id_string =
-      base::android::ConvertJavaStringToUTF8(env, instance_id);
-
-  DCHECK(!characteristics_.contains(instance_id_string));
+  DCHECK(!characteristics_.contains(instance_id));
   AddCharacteristic(BluetoothRemoteGattCharacteristicAndroid::Create(
-      adapter_, this, instance_id_string, bluetooth_gatt_characteristic_wrapper,
+      adapter_, this, instance_id, bluetooth_gatt_characteristic_wrapper,
       chrome_bluetooth_device));
 }
 

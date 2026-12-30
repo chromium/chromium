@@ -4,12 +4,12 @@
 
 #include "device/bluetooth/bluetooth_device_android.h"
 
-#include <jni.h>
-
 #include <limits>
+#include <optional>
+#include <string>
+#include <utility>
 #include <vector>
 
-#include "base/android/jni_array.h"
 #include "base/android/jni_string.h"
 #include "base/containers/flat_set.h"
 #include "base/memory/scoped_refptr.h"
@@ -22,11 +22,11 @@
 #include "device/bluetooth/bluetooth_common.h"
 #include "device/bluetooth/bluetooth_remote_gatt_service_android.h"
 #include "device/bluetooth/bluetooth_socket_android.h"
+#include "third_party/jni_zero/default_conversions.h"
 #include "third_party/jni_zero/jni_zero.h"
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "device/bluetooth/jni_headers/ChromeBluetoothDevice_jni.h"
 
-using base::android::ConvertJavaStringToUTF8;
 using jni_zero::AttachCurrentThread;
 using jni_zero::JavaRef;
 
@@ -89,7 +89,7 @@ BluetoothTransport BluetoothDeviceAndroid::GetType() const {
 }
 
 std::string BluetoothDeviceAndroid::GetAddress() const {
-  return ConvertJavaStringToUTF8(j_device_->getAddress(AttachCurrentThread()));
+  return j_device_->getAddress(AttachCurrentThread());
 }
 
 BluetoothDevice::AddressType BluetoothDeviceAndroid::GetAddressType() const {
@@ -127,12 +127,7 @@ uint16_t BluetoothDeviceAndroid::GetAppearance() const {
 
 std::optional<std::string> BluetoothDeviceAndroid::GetName() const {
   if (adapter_->IsPowered()) {
-    auto name = j_device_->getName(AttachCurrentThread());
-    if (name.is_null()) {
-      cached_name_.reset();
-    } else {
-      cached_name_ = ConvertJavaStringToUTF8(name);
-    }
+    cached_name_ = j_device_->getName(AttachCurrentThread());
   }
   return cached_name_;
 }
@@ -324,20 +319,18 @@ void BluetoothDeviceAndroid::OnGattServicesDiscovered() {
 }
 
 void BluetoothDeviceAndroid::CreateGattRemoteService(
-    JNIEnv* env,
-    JavaRef<jstring> instance_id,
+    std::string&& instance_id,
     JavaRef<JBluetoothGattServiceWrapper> bluetooth_gatt_service_wrapper) {
-  std::string instance_id_string = ConvertJavaStringToUTF8(env, instance_id);
-
-  if (gatt_services_.contains(instance_id_string))
+  if (gatt_services_.contains(instance_id)) {
     return;
+  }
 
   std::unique_ptr<BluetoothRemoteGattServiceAndroid> service =
       BluetoothRemoteGattServiceAndroid::Create(GetAndroidAdapter(), this,
                                                 bluetooth_gatt_service_wrapper,
-                                                instance_id_string, j_device_);
+                                                instance_id, j_device_);
   BluetoothRemoteGattServiceAndroid* service_ptr = service.get();
-  gatt_services_[instance_id_string] = std::move(service);
+  gatt_services_[std::move(instance_id)] = std::move(service);
 
   adapter_->NotifyGattServiceAdded(service_ptr);
 }

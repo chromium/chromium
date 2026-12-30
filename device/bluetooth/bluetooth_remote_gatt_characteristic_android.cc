@@ -21,7 +21,6 @@
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "device/bluetooth/jni_headers/ChromeBluetoothRemoteGattCharacteristic_jni.h"
 
-using base::android::ConvertJavaStringToUTF8;
 using jni_zero::AttachCurrentThread;
 using jni_zero::JavaRef;
 
@@ -40,12 +39,10 @@ BluetoothRemoteGattCharacteristicAndroid::Create(
       new BluetoothRemoteGattCharacteristicAndroid(adapter, service,
                                                    instance_id));
 
-  JNIEnv* env = AttachCurrentThread();
   characteristic->j_characteristic_.Reset(
       ChromeBluetoothRemoteGattCharacteristicJni::create(
-          env, jni_zero::MakeRaw(characteristic.get()),
-          bluetooth_gatt_characteristic_wrapper,
-          base::android::ConvertUTF8ToJavaString(env, instance_id),
+          AttachCurrentThread(), jni_zero::MakeRaw(characteristic.get()),
+          bluetooth_gatt_characteristic_wrapper, instance_id,
           chrome_bluetooth_device));
 
   return characteristic;
@@ -259,16 +256,12 @@ void BluetoothRemoteGattCharacteristicAndroid::OnWrite(int32_t status) {
 }
 
 void BluetoothRemoteGattCharacteristicAndroid::CreateGattRemoteDescriptor(
-    JNIEnv* env,
-    JavaRef<jstring> instanceId,
+    const std::string& instance_id,
     JavaRef<JBluetoothGattDescriptorWrapper> bluetooth_gatt_descriptor_wrapper,
     JavaRef<JChromeBluetoothDevice> chrome_bluetooth_device) {
-  std::string instanceIdString = ConvertJavaStringToUTF8(env, instanceId);
-
-  DCHECK(!descriptors_.contains(instanceIdString));
+  DCHECK(!descriptors_.contains(instance_id));
   AddDescriptor(BluetoothRemoteGattDescriptorAndroid::Create(
-      instanceIdString, bluetooth_gatt_descriptor_wrapper,
-      chrome_bluetooth_device));
+      instance_id, bluetooth_gatt_descriptor_wrapper, chrome_bluetooth_device));
 }
 
 void BluetoothRemoteGattCharacteristicAndroid::SubscribeToNotifications(

@@ -7,6 +7,7 @@
 
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -97,36 +98,33 @@ class DEVICE_BLUETOOTH_EXPORT BluetoothAdapterAndroid final
   // Creates or updates device with advertised UUID information when a device is
   // discovered during a scan.
   void CreateOrUpdateDeviceOnScan(
-      JNIEnv* env,
-      jni_zero::JavaRef<jstring> address,
+      const std::string& address,
       jni_zero::JavaRef<JBluetoothDeviceWrapper> bluetooth_device_wrapper,
-      jni_zero::JavaRef<jstring> local_name,
+      const std::optional<std::string>& local_name,
       int32_t rssi,
-      jni_zero::JavaRef<JArray<jstring>> advertised_uuids,
+      const std::vector<std::string>& advertised_uuids,
       int32_t tx_power,
-      jni_zero::JavaRef<JArray<jstring>> service_data_keys,
+      const std::vector<std::string>& service_data_keys,
       const std::vector<std::vector<uint8_t>>& service_data_values,
-      jni_zero::JavaRef<JArray<int32_t>> manufacturer_data_keys,
+      const std::vector<int32_t>& manufacturer_data_keys,
       const std::vector<std::vector<uint8_t>>& manufacturer_data_values,
       int32_t advertisement_flags);
 
   // Called when a new paired device is found or an existing device becomes
   // paired. It creates a device if it isn't in |devices_|
   void PopulateOrUpdatePairedDevice(
-      JNIEnv* env,
-      jni_zero::JavaRef<jstring> address,
+      const std::string& address,
       jni_zero::JavaRef<JBluetoothDeviceWrapper> bluetooth_device_wrapper,
       bool from_broadcast_receiver);
 
   // Called when the Android system notifies us that a device is unpaired.
-  void OnDeviceUnpaired(JNIEnv* env, jni_zero::JavaRef<jstring> address);
+  void OnDeviceUnpaired(const std::string& address);
 
   // Updates the connected state of the device with |address| if it's in the
   // device list for |transport| to |connected|. It creates a device if it's
   // not in |devices_| and connected.
   void UpdateDeviceAclConnectState(
-      JNIEnv* env,
-      jni_zero::JavaRef<jstring> address,
+      const std::string& address,
       jni_zero::JavaRef<JBluetoothDeviceWrapper> bluetooth_device_wrapper,
       uint8_t transport,
       bool connected);
