@@ -331,8 +331,6 @@ void DeviceService::BindSerialPortManager(
 #if BUILDFLAG(IS_SERIAL_ENABLED_PLATFORM)
   serial_port_manager_.AsyncCall(&SerialPortManagerImpl::Bind, FROM_HERE)
       .WithArgs(std::move(receiver));
-#else   // BUILDFLAG(IS_SERIAL_ENABLED_PLATFORM)
-  NOTREACHED() << "Serial devices not supported on this platform.";
 #endif  // BUILDFLAG(IS_SERIAL_ENABLED_PLATFORM)
 }
 

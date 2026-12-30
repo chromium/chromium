@@ -741,6 +741,35 @@ TEST_F(SerialChooserContextTest, EphemeralPermissionRevokedOnDisconnect) {
       SerialPermissionRevoked::kEphemeralByDisconnect, 1);
 }
 
+TEST_F(SerialChooserContextTest, PortManagerConnectionError) {
+  const auto origin = url::Origin::Create(GURL("https://google.com"));
+
+  auto port = device::mojom::SerialPortInfo::New();
+  port->token = base::UnguessableToken::Create();
+  port_manager().AddPort(port.Clone());
+  context()->FlushPortManagerConnectionForTesting();
+
+  context()->GrantPortPermission(origin, *port);
+  EXPECT_TRUE(context()->HasPortPermission(origin, *port));
+  EXPECT_NE(nullptr, context()->GetPortInfo(port->token));
+
+  base::RunLoop run_loop;
+  EXPECT_CALL(port_observer(), OnPortManagerConnectionError()).WillOnce([&]() {
+    run_loop.Quit();
+  });
+  EXPECT_CALL(permission_observer(),
+              OnObjectPermissionChanged(
+                  std::make_optional(ContentSettingsType::SERIAL_GUARD),
+                  ContentSettingsType::SERIAL_CHOOSER_DATA));
+  EXPECT_CALL(permission_observer(), OnPermissionRevoked(origin));
+
+  port_manager().CloseAllBindings();
+  run_loop.Run();
+
+  EXPECT_FALSE(context()->HasPortPermission(origin, *port));
+  EXPECT_EQ(nullptr, context()->GetPortInfo(port->token));
+}
+
 TEST_F(SerialChooserContextTest, PersistenceRequiresDisplayName) {
   const auto origin = url::Origin::Create(GURL("https://google.com"));
 

@@ -752,6 +752,10 @@ void SerialChooserContext::OnPortManagerConnectionError() {
     revoked_origins.push_back(map_entry.first);
   ephemeral_ports_.clear();
 
+  for (auto& observer : port_observer_list_) {
+    observer.OnPortManagerConnectionError();
+  }
+
   // Notify permission observers that all ephemeral permissions have been
   // revoked.
   for (auto& observer : permission_observer_list_) {

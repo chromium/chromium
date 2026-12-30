@@ -624,6 +624,42 @@ TEST_F(SerialTest, OpenAndClosePortManagerConnection) {
   EXPECT_FALSE(service.is_connected());
 }
 
+TEST_F(SerialTest, OpenAndClosePortManagerConnectionThenRevokePermission) {
+  NavigateAndCommit(GURL(kTestUrl));
+
+  mojo::Remote<blink::mojom::SerialService> service;
+  contents()->GetPrimaryMainFrame()->BindSerialService(
+      service.BindNewPipeAndPassReceiver());
+
+  auto token = base::UnguessableToken::Create();
+  auto port_info = device::mojom::SerialPortInfo::New();
+  port_info->token = token;
+  port_manager()->AddPort(port_info->Clone());
+
+  EXPECT_CALL(delegate(), GetPortInfo(_, _)).WillOnce(Return(port_info.get()));
+  EXPECT_CALL(delegate(), HasPortPermission(_, _)).WillOnce(Return(true));
+
+  TestFuture<mojo::PendingRemote<device::mojom::SerialPort>> future;
+  service->OpenPort(token, device::mojom::SerialConnectionOptions::New(),
+                    device::FakeSerialPortClient::Create(),
+                    future.GetCallback());
+  mojo::Remote<device::mojom::SerialPort> port(future.Take());
+  EXPECT_TRUE(port.is_connected());
+  EXPECT_TRUE(
+      contents()->IsCapabilityActive(WebContentsCapabilityType::kSerial));
+
+  ASSERT_TRUE(observer());
+  observer()->OnPortManagerConnectionError();
+  EXPECT_FALSE(
+      contents()->IsCapabilityActive(WebContentsCapabilityType::kSerial));
+
+  // A subsequent OnPermissionRevoked (e.g., when ephemeral permissions are
+  // cleared on disconnect) must not decrement the active frame count again.
+  observer()->OnPermissionRevoked(url::Origin::Create(GURL(kTestUrl)));
+  EXPECT_FALSE(
+      contents()->IsCapabilityActive(WebContentsCapabilityType::kSerial));
+}
+
 TEST_F(SerialTest, OpenAndRevokePermission) {
   NavigateAndCommit(GURL(kTestUrl));
 

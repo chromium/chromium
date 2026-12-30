@@ -227,6 +227,7 @@ void SerialService::OnPortManagerConnectionError() {
 
   if (!watchers_.empty()) {
     watchers_.Clear();
+    watcher_ids_.clear();
     DecrementActiveFrameCount();
   }
 }

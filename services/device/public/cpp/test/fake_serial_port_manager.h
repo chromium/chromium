@@ -26,6 +26,7 @@ class FakeSerialPortManager : public mojom::SerialPortManager {
   ~FakeSerialPortManager() override;
 
   void AddReceiver(mojo::PendingReceiver<mojom::SerialPortManager> receiver);
+  void CloseAllBindings() { receivers_.Clear(); }
   void AddPort(mojom::SerialPortInfoPtr port);
   void RemovePort(base::UnguessableToken token);
 

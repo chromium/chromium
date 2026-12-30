@@ -22,6 +22,7 @@
 #include "content/public/test/browser_test_utils.h"
 #include "content/public/test/test_navigation_observer.h"
 #include "mojo/public/cpp/bindings/pending_remote.h"
+#include "mojo/public/cpp/bindings/receiver.h"
 #include "net/test/embedded_test_server/embedded_test_server.h"
 #include "services/device/public/cpp/test/fake_serial_port_manager.h"
 #include "services/device/public/mojom/serial.mojom.h"
@@ -234,6 +235,91 @@ IN_PROC_BROWSER_TEST_F(SerialBlocklistTest, Blocklist) {
   EXPECT_EQ(0, content::EvalJs(web_contents, R"((async () => {
         let ports = await navigator.serial.getPorts();
         return ports.length;
+      })())"));
+}
+
+class DisconnectingSerialPortManager : public device::mojom::SerialPortManager {
+ public:
+  void Bind(mojo::PendingReceiver<device::mojom::SerialPortManager> receiver) {
+    receiver_.Bind(std::move(receiver));
+  }
+
+  void set_disconnect_on_get_devices(bool disconnect) {
+    disconnect_on_get_devices_ = disconnect;
+  }
+
+  // device::mojom::SerialPortManager:
+  void SetClient(mojo::PendingRemote<device::mojom::SerialPortManagerClient>
+                     client) override {}
+
+  void GetDevices(bool allow_bluetooth_system_prompt,
+                  GetDevicesCallback callback) override {
+    if (disconnect_on_get_devices_) {
+      receiver_.reset();
+      return;
+    }
+    std::move(callback).Run({});
+  }
+
+  void OpenPort(
+      const base::UnguessableToken& token,
+      bool use_alternate_path,
+      device::mojom::SerialConnectionOptionsPtr options,
+      mojo::PendingRemote<device::mojom::SerialPortClient> client,
+      mojo::PendingRemote<device::mojom::SerialPortConnectionWatcher> watcher,
+      OpenPortCallback callback) override {
+    std::move(callback).Run(mojo::NullRemote());
+  }
+
+ private:
+  mojo::Receiver<device::mojom::SerialPortManager> receiver_{this};
+  bool disconnect_on_get_devices_ = false;
+};
+
+class SerialPortManagerDisconnectTest : public InProcessBrowserTest {
+ public:
+  void SetUpOnMainThread() override {
+    embedded_test_server()->ServeFilesFromSourceDirectory("content/test/data");
+    ASSERT_TRUE(embedded_test_server()->Start());
+
+    mojo::PendingRemote<device::mojom::SerialPortManager> port_manager;
+    port_manager_.Bind(port_manager.InitWithNewPipeAndPassReceiver());
+    auto* context =
+        SerialChooserContextFactory::GetForProfile(browser()->GetProfile());
+    context->SetPortManagerForTesting(std::move(port_manager));
+    context->FlushPortManagerConnectionForTesting();
+
+    GURL url = embedded_test_server()->GetURL("localhost", "/simple_page.html");
+    ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), url));
+  }
+
+  DisconnectingSerialPortManager& port_manager() { return port_manager_; }
+
+ private:
+  DisconnectingSerialPortManager port_manager_;
+};
+
+IN_PROC_BROWSER_TEST_F(SerialPortManagerDisconnectTest, GetPorts) {
+  port_manager().set_disconnect_on_get_devices(true);
+  content::WebContents* web_contents =
+      browser()->tab_strip_model()->GetActiveWebContents();
+  EXPECT_EQ(0, content::EvalJs(web_contents, R"((async () => {
+        const ports = await navigator.serial.getPorts();
+        return ports.length;
+      })())"));
+}
+
+IN_PROC_BROWSER_TEST_F(SerialPortManagerDisconnectTest, RequestPort) {
+  port_manager().set_disconnect_on_get_devices(true);
+  content::WebContents* web_contents =
+      browser()->tab_strip_model()->GetActiveWebContents();
+  EXPECT_EQ("NotFoundError", content::EvalJs(web_contents, R"((async () => {
+        try {
+          await navigator.serial.requestPort({});
+          return 'resolved';
+        } catch (e) {
+          return e.name;
+        }
       })())"));
 }
 
