@@ -2762,17 +2762,6 @@ Keep consistent with active providers. Doesn't need to include every provider in
   </summary>
 </histogram>
 
-<histogram name="Omnibox.LocalHistoryZeroSuggest.AsyncDeleteTime" units="ms"
-    expires_after="2027-06-05">
-  <owner>mahmadi@chromium.org</owner>
-  <owner>chrome-desktop-search@google.com</owner>
-  <summary>
-    The length of time it takes for the corresponding URLs that would produce a
-    deleted match to be queried asynchronously and deleted. Emitted when user
-    deletes a local history zero-prefix suggestion.
-  </summary>
-</histogram>
-
 <histogram name="Omnibox.LocalHistoryZeroSuggest.SearchTermsExtractionTimeV2"
     units="ms" expires_after="2027-06-05">
   <owner>mahmadi@chromium.org</owner>

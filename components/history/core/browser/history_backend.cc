@@ -2334,17 +2334,22 @@ void HistoryBackend::DeleteMatchingURLsForKeyword(KeywordID keyword_id,
     return;
   }
 
+  // Match the normalized term, since autocomplete shows one suggestion for all
+  // case and whitespace variants of a term.
   std::vector<KeywordSearchTermRow> rows;
-  if (db_->GetKeywordSearchTermRows(term, &rows)) {
+  if (db_->GetKeywordSearchTermRowsForNormalizedTerm(
+          keyword_id, NormalizeTerm(term), rows)) {
     std::vector<GURL> items_to_delete;
     URLRow url_row;
     for (const auto& row : rows) {
-      if (row.keyword_id == keyword_id &&
-          db_->GetURLRow(row.url_id, &url_row)) {
+      if (db_->GetURLRow(row.url_id, &url_row)) {
         items_to_delete.push_back(url_row.url());
       }
     }
-    DeleteURLs(items_to_delete);
+    // Skip the forced commit when nothing matches.
+    if (!items_to_delete.empty()) {
+      DeleteURLs(items_to_delete);
+    }
   }
 }
 

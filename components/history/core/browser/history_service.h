@@ -619,8 +619,11 @@ class HistoryService : public KeyedService,
   // Deletes any search term corresponding to `url`.
   void DeleteKeywordSearchTermForURL(const GURL& url);
 
-  // Deletes all URL and search term entries matching the given `term` and
-  // `keyword_id`.
+  // Deletes all URLs, with all their visits and search terms, that have a
+  // search term for `keyword_id` with the same normalized form as `term`
+  // (see `NormalizeTerm()`). The in-memory database drops the matching search
+  // terms synchronously, since autocomplete reads it before the backend
+  // deletion reaches it.
   void DeleteMatchingURLsForKeyword(KeywordID keyword_id,
                                     const std::u16string& term);
 

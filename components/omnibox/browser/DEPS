@@ -81,7 +81,4 @@ specific_include_rules = {
   "geolocation_header_service_unittest\\.cc": [
     "+content/public/test/browser_task_environment.h",
   ],
-  "local_history_zero_suggest_provider_unittest\\.cc": [
-    "+components/google/core/common/search_host_override.h",
-  ],
 }

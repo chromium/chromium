@@ -4232,21 +4232,40 @@ TEST_F(HistoryBackendTest, DeleteMatchingUrlsForKeyword) {
   ASSERT_TRUE(backend_->db()->SetKeywordSearchTermsForURL(url3_id, keyword_id2,
                                                           keyword));
 
-  // Test that deletion works correctly
-  backend_->DeleteMatchingURLsForKeyword(keyword_id2, keyword);
+  // Add a case and whitespace variant of the term, which autocomplete shows as
+  // the same suggestion.
+  const URLID url4_id =
+      backend_->db()->AddURL(URLRow(GURL("https://www.google.com/?q=BAR+")));
+  EXPECT_NE(0, url4_id);
+  ASSERT_TRUE(backend_->db()->SetKeywordSearchTermsForURL(url4_id, keyword_id2,
+                                                          u" BAR  "));
 
-  // Test that rows 2 and 3 are deleted, while 1 is intact
+  // Add a different term for the same keyword.
+  const URLID url5_id =
+      backend_->db()->AddURL(URLRow(GURL("https://www.google.com/?q=bar+baz")));
+  EXPECT_NE(0, url5_id);
+  ASSERT_TRUE(backend_->db()->SetKeywordSearchTermsForURL(url5_id, keyword_id2,
+                                                          u"bar baz"));
+
+  // Test that deletion works correctly
+  backend_->DeleteMatchingURLsForKeyword(keyword_id2, u"Bar");
+
+  // Test that rows 2, 3 and 4 are deleted, while 1 and 5 are intact
   URLRow row;
   EXPECT_TRUE(backend_->db()->GetURLRow(url1_id, &row));
   EXPECT_EQ(url1.spec(), row.url().spec());
   EXPECT_FALSE(backend_->db()->GetURLRow(url2_id, &row));
   EXPECT_FALSE(backend_->db()->GetURLRow(url3_id, &row));
+  EXPECT_FALSE(backend_->db()->GetURLRow(url4_id, &row));
+  EXPECT_TRUE(backend_->db()->GetURLRow(url5_id, &row));
 
-  // Test that corresponding keyword search terms are deleted for rows 2 & 3,
-  // but not for row 1
+  // Test that corresponding keyword search terms are deleted for rows 2, 3 and
+  // 4, but not for rows 1 and 5
   EXPECT_TRUE(backend_->db()->GetKeywordSearchTermRow(url1_id, nullptr));
   EXPECT_FALSE(backend_->db()->GetKeywordSearchTermRow(url2_id, nullptr));
   EXPECT_FALSE(backend_->db()->GetKeywordSearchTermRow(url3_id, nullptr));
+  EXPECT_FALSE(backend_->db()->GetKeywordSearchTermRow(url4_id, nullptr));
+  EXPECT_TRUE(backend_->db()->GetKeywordSearchTermRow(url5_id, nullptr));
 }
 
 // Tests that calling DatabaseErrorCallback doesn't cause crash. (Regression

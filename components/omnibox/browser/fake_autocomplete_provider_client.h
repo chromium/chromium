@@ -13,6 +13,7 @@
 #include "base/files/scoped_temp_dir.h"
 #include "base/memory/raw_ptr.h"
 #include "components/bookmarks/browser/bookmark_model.h"
+#include "components/history/core/browser/keyword_id.h"
 #include "components/history/core/browser/top_sites.h"
 #include "components/omnibox/browser/fake_autocomplete_scoring_model_service.h"
 #include "components/omnibox/browser/fake_on_device_tail_model_service.h"
@@ -65,6 +66,9 @@ class FakeAutocompleteProviderClient : public MockAutocompleteProviderClient {
   PrefService* GetLocalState() override;
   const AutocompleteSchemeClassifier& GetSchemeClassifier() const override;
   history::HistoryService* GetHistoryService() override;
+  void DeleteMatchingURLsForKeywordFromHistory(
+      history::KeywordID keyword_id,
+      const std::u16string& term) override;
   history_clusters::HistoryClustersService* GetHistoryClustersService()
       override;
   bookmarks::BookmarkModel* GetBookmarkModel() override;

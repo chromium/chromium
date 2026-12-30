@@ -294,6 +294,14 @@ void HistoryService::DeleteMatchingURLsForKeyword(KeywordID keyword_id,
   TRACE_EVENT0("browser", "HistoryService::DeleteMatchingURLsForKeyword");
   DCHECK(backend_runner_) << "History service being called after cleanup";
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+
+  // Synchronously drop matching search terms from the UI-thread in-memory DB
+  // so immediate autocomplete queries don't resurface them while the async
+  // on-disk deletion below is still pending.
+  if (in_memory_backend_) {
+    in_memory_backend_->DeleteMatchingSearchTermsForKeyword(keyword_id, term);
+  }
+
   ScheduleTask(PRIORITY_UI,
                base::BindOnce(&HistoryBackend::DeleteMatchingURLsForKeyword,
                               history_backend_, keyword_id, term));

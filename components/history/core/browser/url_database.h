@@ -247,10 +247,14 @@ class URLDatabase {
   // in `rows`. Returns true on success.
   bool GetKeywordSearchTermRow(URLID url_id, KeywordSearchTermRow* row);
 
-  // Looks up all keyword search terms given a term, Fills the rows with data.
-  // Returns true on success and false otherwise.
-  bool GetKeywordSearchTermRows(const std::u16string& term,
-                                std::vector<KeywordSearchTermRow>* rows);
+  // Appends to `rows` all keyword search terms for `keyword_id` whose stored
+  // `normalized_term` or re-normalized `term` matches `normalized_term`.
+  // Checking both handles rows recorded under a different UI locale whose case
+  // mapping changed (e.g. Turkish 'I'). Returns true on success.
+  bool GetKeywordSearchTermRowsForNormalizedTerm(
+      KeywordID keyword_id,
+      const std::u16string& normalized_term,
+      std::vector<KeywordSearchTermRow>& rows);
 
   // Deletes all search terms for the specified keyword that have been added by
   // way of SetKeywordSearchTermsForURL.
@@ -284,7 +288,8 @@ class URLDatabase {
   // Deletes all searches matching `term`.
   bool DeleteKeywordSearchTerm(const std::u16string& term);
 
-  // Deletes any search corresponding to `normalized_term`.
+  // Deletes any search for `keyword_id` whose stored `normalized_term` or
+  // re-normalized `term` matches `normalized_term`.
   bool DeleteKeywordSearchTermForNormalizedTerm(
       KeywordID keyword_id,
       const std::u16string& normalized_term);

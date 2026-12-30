@@ -219,8 +219,8 @@ class AutocompleteProviderClient : public OmniboxAction::Client {
       AutocompleteMatch* match,
       GURL* alternate_nav_url) = 0;
 
-  // Deletes all URL and search term entries matching the given |term| and
-  // |keyword_id| from history.
+  // Deletes from history all URLs that have a search term for `keyword_id`
+  // with the same normalized form as `term`.
   virtual void DeleteMatchingURLsForKeywordFromHistory(
       history::KeywordID keyword_id,
       const std::u16string& term) = 0;

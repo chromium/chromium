@@ -12,6 +12,7 @@
 #include "base/time/time.h"
 #include "components/history/core/browser/history_types.h"
 #include "components/history/core/browser/in_memory_database.h"
+#include "components/history/core/browser/keyword_search_term_util.h"
 #include "components/history/core/browser/url_database.h"
 
 namespace history {
@@ -36,6 +37,16 @@ void InMemoryHistoryBackend::DeleteAllSearchTermsForKeyword(
   // For simplicity, this will not remove the corresponding URLRows, but
   // this is okay, as the main database does not do so either.
   db_->DeleteAllSearchTermsForKeyword(keyword_id);
+}
+
+void InMemoryHistoryBackend::DeleteMatchingSearchTermsForKeyword(
+    KeywordID keyword_id,
+    const std::u16string& term) {
+  // Only remove the `keyword_search_terms` rows synchronously; the
+  // corresponding `urls` rows are removed when `OnHistoryDeletions()`
+  // receives the async deletion notification from `HistoryBackend`.
+  db_->DeleteKeywordSearchTermForNormalizedTerm(keyword_id,
+                                                NormalizeTerm(term));
 }
 
 void InMemoryHistoryBackend::OnURLVisited(

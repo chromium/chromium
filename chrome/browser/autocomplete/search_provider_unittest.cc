@@ -27,8 +27,10 @@
 #include "base/strings/string_util.h"
 #include "base/strings/to_string.h"
 #include "base/strings/utf_string_conversions.h"
+#include "base/task/cancelable_task_tracker.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/run_until.h"
+#include "base/test/test_future.h"
 #include "base/time/time.h"
 #include "build/build_config.h"
 #include "chrome/browser/autocomplete/autocomplete_classifier_factory.h"
@@ -52,6 +54,7 @@
 #include "components/content_settings/core/common/content_settings_utils.h"
 #include "components/google/core/common/google_switches.h"
 #include "components/history/core/browser/history_service.h"
+#include "components/history/core/browser/history_types.h"
 #include "components/history/core/common/pref_names.h"
 #include "components/lens/lens_features.h"
 #include "components/lens/proto/server/lens_overlay_response.pb.h"
@@ -4312,6 +4315,55 @@ TEST_F(SearchProviderTest, TestDeleteHistoryQueryMatch) {
   profile_->BlockUntilHistoryProcessesPendingRequests();
   ASSERT_NO_FATAL_FAILURE(FinishDefaultSuggestQuery(u"fla"));
   EXPECT_FALSE(FindMatchWithContents(u"flash games", &games));
+}
+
+// Tests that deleting a history match also deletes the case and whitespace
+// variants of its term, which are shown as the same match.
+TEST_F(SearchProviderTest, TestDeleteHistoryQueryMatchVariants) {
+  const GURL variant_url =
+      AddSearchToHistory(default_t_url_, u"Flash  Games", /*visit_count=*/1);
+  const GURL lower_url =
+      AddSearchToHistory(default_t_url_, u"flash games", /*visit_count=*/1);
+  const GURL other_url =
+      AddSearchToHistory(default_t_url_, u"flash player", /*visit_count=*/1);
+  profile_->BlockUntilHistoryProcessesPendingRequests();
+
+  AutocompleteMatch games;
+  AutocompleteMatch unused_match;
+  QueryForInput(u"fla", /*prevent_inline_autocomplete=*/false,
+                /*in_keyword_mode=*/false);
+  profile_->BlockUntilHistoryProcessesPendingRequests();
+  ASSERT_NO_FATAL_FAILURE(FinishDefaultSuggestQuery(u"fla"));
+  ASSERT_TRUE(FindMatchWithContents(u"Flash Games", &games));
+  EXPECT_FALSE(FindMatchWithContents(u"flash games", &unused_match));
+  EXPECT_TRUE(FindMatchWithContents(u"flash player", &unused_match));
+
+  provider_->DeleteMatch(games);
+
+  // SearchProvider reads InMemoryDatabase synchronously, so re-querying before
+  // the backend processes the deletion already drops both variants.
+  test_url_loader_factory_.ClearResponses();
+  AutocompleteInput input(u"fla", metrics::OmniboxEventProto::OTHER,
+                          ChromeAutocompleteSchemeClassifier(profile_.get()));
+  static_cast<AutocompleteProvider*>(provider_.get())
+      ->Start(input, /*minimal_changes=*/false);
+  EXPECT_FALSE(FindMatchWithContents(u"Flash Games", &unused_match));
+  EXPECT_FALSE(FindMatchWithContents(u"flash games", &unused_match));
+  EXPECT_TRUE(FindMatchWithContents(u"flash player", &unused_match));
+
+  // Verify the backend DB also deletes both variant URLs and keeps others.
+  profile_->BlockUntilHistoryProcessesPendingRequests();
+  history::HistoryService* history = HistoryServiceFactory::GetForProfile(
+      profile_.get(), ServiceAccessType::EXPLICIT_ACCESS);
+  auto is_in_history = [&](const GURL& url) {
+    base::test::TestFuture<history::QueryURLResult> future;
+    base::CancelableTaskTracker tracker;
+    history->QueryURL(url, future.GetCallback(), &tracker);
+    return future.Get().success;
+  };
+  EXPECT_FALSE(is_in_history(variant_url));
+  EXPECT_FALSE(is_in_history(lower_url));
+  EXPECT_TRUE(is_in_history(other_url));
 }
 
 TEST_F(SearchProviderTest, TestHistoryMatchDeletablePolicy) {

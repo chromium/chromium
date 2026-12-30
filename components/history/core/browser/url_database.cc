@@ -694,27 +694,38 @@ bool URLDatabase::GetKeywordSearchTermRow(URLID url_id,
   return true;
 }
 
-bool URLDatabase::GetKeywordSearchTermRows(
-    const std::u16string& term,
-    std::vector<KeywordSearchTermRow>* rows) {
-  sql::Statement statement(
-      GetDB().GetCachedStatement(SQL_FROM_HERE,
-                                 "SELECT keyword_id, url_id, normalized_term "
-                                 "FROM keyword_search_terms WHERE term=?"));
-  statement.BindString16(0, term);
+bool URLDatabase::GetKeywordSearchTermRowsForNormalizedTerm(
+    KeywordID keyword_id,
+    const std::u16string& normalized_term,
+    std::vector<KeywordSearchTermRow>& rows) {
+  sql::Statement statement(GetDB().GetCachedStatement(
+      SQL_FROM_HERE,
+      "SELECT url_id, term, normalized_term FROM keyword_search_terms "
+      "WHERE keyword_id=?"));
+  statement.BindInt64(0, keyword_id.value());
 
-  if (!statement.is_valid())
+  if (!statement.is_valid()) {
     return false;
+  }
 
   while (statement.Step()) {
+    std::u16string row_term = statement.ColumnString16(1);
+    std::u16string row_normalized_term = statement.ColumnString16(2);
+    // Re-normalize `row_term` when the stored `normalized_term` doesn't match,
+    // so rows recorded under a different UI locale (e.g. Turkish 'I') are still
+    // found after a locale change.
+    if (row_normalized_term != normalized_term &&
+        NormalizeTerm(row_term) != normalized_term) {
+      continue;
+    }
     KeywordSearchTermRow row;
-    row.url_id = statement.ColumnInt64(1);
-    row.keyword_id = KeywordID(statement.ColumnInt64(0));
-    row.term = term;
-    row.normalized_term = statement.ColumnString16(2);
-    rows->push_back(std::move(row));
+    row.url_id = statement.ColumnInt64(0);
+    row.keyword_id = keyword_id;
+    row.term = std::move(row_term);
+    row.normalized_term = std::move(row_normalized_term);
+    rows.push_back(std::move(row));
   }
-  return true;
+  return statement.Succeeded();
 }
 
 void URLDatabase::DeleteAllSearchTermsForKeyword(
@@ -821,14 +832,30 @@ bool URLDatabase::DeleteKeywordSearchTerm(const std::u16string& term) {
 bool URLDatabase::DeleteKeywordSearchTermForNormalizedTerm(
     KeywordID keyword_id,
     const std::u16string& normalized_term) {
-  sql::Statement statement(
-      GetDB().GetCachedStatement(SQL_FROM_HERE,
-                                 "DELETE FROM keyword_search_terms WHERE "
-                                 "keyword_id = ? AND normalized_term=?"));
-  statement.BindInt64(0, keyword_id.value());
-  statement.BindString16(1, normalized_term);
+  std::vector<KeywordSearchTermRow> rows;
+  if (!GetKeywordSearchTermRowsForNormalizedTerm(keyword_id, normalized_term,
+                                                 rows)) {
+    return false;
+  }
+  if (rows.empty()) {
+    return true;
+  }
 
-  return statement.Run();
+  sql::Statement statement(GetDB().GetCachedStatement(
+      SQL_FROM_HERE,
+      "DELETE FROM keyword_search_terms WHERE keyword_id=? AND url_id=?"));
+  if (!statement.is_valid()) {
+    return false;
+  }
+  for (const auto& row : rows) {
+    statement.BindInt64(0, keyword_id.value());
+    statement.BindInt64(1, row.url_id);
+    if (!statement.Run()) {
+      return false;
+    }
+    statement.Reset(/*clear_bound_vars=*/true);
+  }
+  return true;
 }
 
 bool URLDatabase::DeleteKeywordSearchTermForURL(URLID url_id) {

@@ -41,6 +41,7 @@
 #include "base/run_loop.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/test/bind.h"
+#include "base/test/icu_test_util.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
@@ -58,9 +59,11 @@
 #include "components/history/core/browser/journeys/journey.h"
 #include "components/history/core/browser/journeys/journey_row.h"
 #include "components/history/core/browser/keyword_search_term.h"
+#include "components/history/core/browser/url_database.h"
 #include "components/history/core/browser/visit_delegate.h"
 #include "components/history/core/test/database_test_utils.h"
 #include "components/history/core/test/history_client_fake_bookmarks.h"
+#include "components/history/core/test/history_service_test_util.h"
 #include "components/history/core/test/test_history_database.h"
 #include "components/sync/model/data_type_controller_delegate.h"
 #include "components/sync_device_info/device_info_tracker.h"
@@ -963,6 +966,105 @@ class HistoryDBTaskImpl : public HistoryDBTask {
 const int HistoryDBTaskImpl::kWantInvokeCount = 2;
 
 }  // namespace
+
+// Tests that DeleteMatchingURLsForKeyword() synchronously deletes the case and
+// whitespace variants of the term from the in-memory database, and only those.
+TEST_F(HistoryServiceTest,
+       DeleteMatchingURLsForKeywordUpdatesInMemoryDatabase) {
+  ASSERT_TRUE(history_service_.get());
+  const KeywordID keyword_id(1);
+  const KeywordID other_keyword_id(2);
+  struct {
+    GURL url;
+    KeywordID keyword_id;
+    std::u16string term;
+  } const searches[] = {
+      {GURL("https://www.search.com/?q=Foo+Bar"), keyword_id, u"Foo Bar"},
+      {GURL("https://www.search.com/?q=+FOO++bar+"), keyword_id, u" FOO  bar "},
+      {GURL("https://www.search.com/?q=foo"), keyword_id, u"foo"},
+      {GURL("https://www.other.com/?q=Foo+Bar"), other_keyword_id, u"Foo Bar"},
+  };
+  for (const auto& search : searches) {
+    history_service_->AddPage(search.url, base::Time::Now(), SOURCE_BROWSED);
+    history_service_->SetKeywordSearchTermsForURL(search.url, search.keyword_id,
+                                                  search.term);
+  }
+  BlockUntilHistoryProcessesPendingRequests(history_service_.get());
+
+  URLDatabase* in_memory_db = history_service_->InMemoryDatabase();
+  ASSERT_TRUE(in_memory_db);
+  auto count_rows = [&](KeywordID id, const std::u16string& normalized_term) {
+    std::vector<KeywordSearchTermRow> rows;
+    EXPECT_TRUE(in_memory_db->GetKeywordSearchTermRowsForNormalizedTerm(
+        id, normalized_term, rows));
+    return rows.size();
+  };
+  ASSERT_EQ(2u, count_rows(keyword_id, u"foo bar"));
+
+  history_service_->DeleteMatchingURLsForKeyword(keyword_id, u"FOO  bar");
+
+  EXPECT_EQ(0u, count_rows(keyword_id, u"foo bar"));
+  EXPECT_EQ(1u, count_rows(keyword_id, u"foo"));
+  EXPECT_EQ(1u, count_rows(other_keyword_id, u"foo bar"));
+
+  BlockUntilHistoryProcessesPendingRequests(history_service_.get());
+
+  EXPECT_FALSE(QueryURLAndVisits(searches[0].url));
+  EXPECT_FALSE(QueryURLAndVisits(searches[1].url));
+  EXPECT_TRUE(QueryURLAndVisits(searches[2].url));
+  EXPECT_TRUE(QueryURLAndVisits(searches[3].url));
+  EXPECT_EQ(0, in_memory_db->GetRowForURL(searches[0].url, nullptr));
+  EXPECT_EQ(0, in_memory_db->GetRowForURL(searches[1].url, nullptr));
+  EXPECT_NE(0, in_memory_db->GetRowForURL(searches[2].url, nullptr));
+  EXPECT_NE(0, in_memory_db->GetRowForURL(searches[3].url, nullptr));
+}
+
+// Tests that DeleteMatchingURLsForKeyword() deletes rows recorded under a UI
+// locale with different case mapping (e.g. Turkish 'I' -> 'ı') from both the
+// in-memory and on-disk databases after switching locales.
+TEST_F(HistoryServiceTest, DeleteMatchingURLsForKeywordAcrossLocaleChange) {
+  ASSERT_TRUE(history_service_.get());
+  const KeywordID keyword_id(1);
+  const GURL turkish_url("https://www.search.com/?q=I++foo");
+  const GURL other_url("https://www.search.com/?q=other");
+
+  {
+    base::test::ScopedRestoreICUDefaultLocale turkish_locale("tr");
+    history_service_->AddPage(turkish_url, base::Time::Now(), SOURCE_BROWSED);
+    history_service_->SetKeywordSearchTermsForURL(turkish_url, keyword_id,
+                                                  u"I  foo");
+    history_service_->AddPage(other_url, base::Time::Now(), SOURCE_BROWSED);
+    history_service_->SetKeywordSearchTermsForURL(other_url, keyword_id,
+                                                  u"other");
+    // Drain the backend thread before restoring the ICU locale.
+    BlockUntilHistoryProcessesPendingRequests(history_service_.get());
+  }
+
+  URLDatabase* in_memory_db = history_service_->InMemoryDatabase();
+  ASSERT_TRUE(in_memory_db);
+  const URLID turkish_url_id = in_memory_db->GetRowForURL(turkish_url, nullptr);
+  ASSERT_NE(0, turkish_url_id);
+  KeywordSearchTermRow stored;
+  ASSERT_TRUE(in_memory_db->GetKeywordSearchTermRow(turkish_url_id, &stored));
+  ASSERT_EQ(u"\u0131 foo", stored.normalized_term);
+
+  {
+    base::test::ScopedRestoreICUDefaultLocale english_locale("en_US");
+    history_service_->DeleteMatchingURLsForKeyword(keyword_id, u"I foo");
+
+    // Synchronously removed from the in-memory DB despite the locale change.
+    EXPECT_FALSE(
+        in_memory_db->GetKeywordSearchTermRow(turkish_url_id, nullptr));
+
+    // Drain the backend thread before restoring the ICU locale.
+    BlockUntilHistoryProcessesPendingRequests(history_service_.get());
+  }
+
+  EXPECT_FALSE(QueryURLAndVisits(turkish_url));
+  EXPECT_TRUE(QueryURLAndVisits(other_url));
+  EXPECT_EQ(0, in_memory_db->GetRowForURL(turkish_url, nullptr));
+  EXPECT_NE(0, in_memory_db->GetRowForURL(other_url, nullptr));
+}
 
 TEST_F(HistoryServiceTest, HistoryDBTask) {
   ASSERT_TRUE(history_service_.get());

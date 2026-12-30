@@ -61,6 +61,11 @@ class InMemoryHistoryBackend : public HistoryServiceObserver {
   // Deletes all search terms for the specified keyword.
   void DeleteAllSearchTermsForKeyword(KeywordID keyword_id);
 
+  // Deletes the search terms for `keyword_id` with the same normalized form as
+  // `term`.
+  void DeleteMatchingSearchTermsForKeyword(KeywordID keyword_id,
+                                           const std::u16string& term);
+
   // Returns the underlying database associated with this backend. The current
   // autocomplete code was written fro this, but it should probably be removed
   // so that it can deal directly with this object, rather than the DB.

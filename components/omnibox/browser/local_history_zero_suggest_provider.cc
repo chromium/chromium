@@ -10,9 +10,7 @@
 #include <string>
 #include <vector>
 
-#include "base/barrier_callback.h"
-#include "base/check.h"
-#include "base/functional/bind.h"
+#include "base/check_op.h"
 #include "base/i18n/case_conversion.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/metrics/histogram_macros.h"
@@ -21,10 +19,8 @@
 #include "base/timer/elapsed_timer.h"
 #include "base/trace_event/trace_event.h"
 #include "build/build_config.h"
-#include "components/google/core/common/google_util.h"
 #include "components/history/core/browser/history_database.h"
 #include "components/history/core/browser/history_service.h"
-#include "components/history/core/browser/history_types.h"
 #include "components/history/core/browser/keyword_search_term.h"
 #include "components/history/core/browser/keyword_search_term_util.h"
 #include "components/history/core/browser/url_database.h"
@@ -41,31 +37,14 @@
 #include "components/omnibox/browser/page_classification_functions.h"
 #include "components/omnibox/browser/suggestion_group_util.h"
 #include "components/search/search.h"
-#include "components/search_engines/search_terms_data.h"
 #include "components/search_engines/template_url.h"
 #include "components/search_engines/template_url_service.h"
 #include "third_party/metrics_proto/omnibox_focus_type.pb.h"
 #include "third_party/omnibox_proto/navigational_intent.pb.h"
-#include "url/gurl.h"
 
 using metrics::OmniboxInputType;
 
 namespace {
-
-// Extracts the search terms from |url|. Collapses whitespaces, converts them to
-// lowercase and returns them. |template_url_service| must not be null.
-std::u16string GetSearchTermsFromURL(const GURL& url,
-                                     TemplateURLService* template_url_service) {
-  DCHECK(template_url_service);
-  const TemplateURL* default_provider =
-      template_url_service->GetDefaultSearchProvider();
-  DCHECK(default_provider);
-
-  std::u16string search_terms;
-  default_provider->ExtractSearchTermsFromURL(
-      url, template_url_service->search_terms_data(), &search_terms);
-  return history::NormalizeTerm(search_terms);
-}
 
 // Whether zero suggest suggestions are allowed in the given context.
 // Invoked early, confirms all the conditions for zero suggestions are met.
@@ -121,10 +100,6 @@ void LocalHistoryZeroSuggestProvider::DeleteMatch(
     const AutocompleteMatch& match) {
   SCOPED_UMA_HISTOGRAM_TIMER("Omnibox.LocalHistoryZeroSuggest.SyncDeleteTime");
 
-  history::HistoryService* history_service = client_->GetHistoryService();
-  if (!history_service)
-    return;
-
   TemplateURLService* template_url_service = client_->GetTemplateURLService();
   if (!template_url_service) {
     return;
@@ -136,65 +111,13 @@ void LocalHistoryZeroSuggestProvider::DeleteMatch(
     return;
   }
 
-  history::URLDatabase* url_db = history_service->InMemoryDatabase();
-  if (!url_db)
-    return;
-
-  // Local history uses the non-normalized term for its match contents, but the
-  // db should still delete the normalized version of the contents in order to
-  // delete all duplicates.
-  const std::u16string match_contents = history::NormalizeTerm(match.contents);
-
-  // TODO(crbug.com/421889863): Consider using
-  // `DeleteMatchingURLsForKeywordFromHistory()` for deletion of term.
-  // Deletes all the search terms matching the query suggestion.
-  url_db->DeleteKeywordSearchTermForNormalizedTerm(default_provider->id(),
-                                                   match_contents);
-
-  // Generate Google search URLs. The search URL returned by
-  // TemplateURL::GenerateSearchURL() can't be the history query, as it
-  // contains Chrome specific query params and therefore only matches search
-  // queries issued from Chrome and not those from the Web.
-  const SearchTermsData& search_terms_data =
-      template_url_service->search_terms_data();
-  std::vector<GURL> search_base_urls = {
-      GURL(search_terms_data.GoogleBaseURLValue())};
-  // While the search host override moves the default search provider's
-  // results pages to another host, query both hosts: existing history and
-  // searches from the web still use the Google base URL host. Only the host of
-  // GenerateSearchURL() is used, so its query params don't matter.
-  if (!default_provider->url_ref()
-           .GetOverriddenGoogleBaseURLHost(search_terms_data)
-           .empty()) {
-    search_base_urls.push_back(
-        default_provider->GenerateSearchURL(search_terms_data)
-            .GetWithEmptyPath());
-  }
-
-  // Query the HistoryService for fresh Google search URLs. Note that the
-  // performance overhead of querying the HistoryService can be tolerated here
-  // due to the small percentage of suggestions getting deleted relative to the
-  // number of suggestions shown and the async nature of this lookup.
-  history::QueryOptions opts;
-  opts.policy_for_404_visits = history::VisitQuery404sPolicy::kExclude404s;
-  opts.duplicate_policy = history::QueryOptions::KEEP_ALL_DUPLICATES;
-  opts.begin_time = base::Time::Now() - base::Days(90);  // Full history length.
-  // Deletes the matching URLs once all the queries are done.
-  auto barrier_callback = base::BarrierCallback<history::QueryResults>(
-      search_base_urls.size(),
-      base::BindOnce(&LocalHistoryZeroSuggestProvider::OnHistoryQueryResults,
-                     weak_ptr_factory_.GetWeakPtr(), match_contents,
-                     base::TimeTicks::Now()));
-  for (const GURL& search_base_url : search_base_urls) {
-    history_service->QueryHistory(
-        base::ASCIIToUTF16(
-            google_util::GetGoogleSearchURL(search_base_url).spec()),
-        opts, barrier_callback, &history_task_tracker_);
-  }
+  client_->DeleteMatchingURLsForKeywordFromHistory(default_provider->id(),
+                                                   match.contents);
 
   // Immediately update the list of matches to reflect the match was deleted.
-  std::erase_if(matches_, [&](const auto& item) {
-    return match.contents == item.contents;
+  const std::u16string contents = match.contents;
+  std::erase_if(matches_, [&contents](const auto& item) {
+    return contents == item.contents;
   });
 }
 
@@ -271,35 +194,4 @@ void LocalHistoryZeroSuggestProvider::QueryURLDatabase(
     match.deletable = client_->AllowDeletingBrowserHistory();
     matches_.push_back(match);
   }
-}
-
-void LocalHistoryZeroSuggestProvider::OnHistoryQueryResults(
-    const std::u16string& suggestion,
-    const base::TimeTicks& query_time,
-    std::vector<history::QueryResults> results_list) {
-  history::HistoryService* history_service = client_->GetHistoryService();
-  if (!history_service)
-    return;
-
-  TemplateURLService* template_url_service = client_->GetTemplateURLService();
-  if (!template_url_service ||
-      !template_url_service->GetDefaultSearchProvider()) {
-    return;
-  }
-
-  // Delete the matching URLs that would generate |suggestion|.
-  std::vector<GURL> urls_to_delete;
-  for (const auto& results : results_list) {
-    for (const auto& result : results) {
-      std::u16string search_terms =
-          GetSearchTermsFromURL(result.url(), template_url_service);
-      if (search_terms == suggestion) {
-        urls_to_delete.push_back(result.url());
-      }
-    }
-  }
-  history_service->DeleteURLs(urls_to_delete);
-
-  UMA_HISTOGRAM_TIMES("Omnibox.LocalHistoryZeroSuggest.AsyncDeleteTime",
-                      base::TimeTicks::Now() - query_time);
 }

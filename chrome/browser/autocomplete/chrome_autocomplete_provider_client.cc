@@ -643,7 +643,9 @@ void ChromeAutocompleteProviderClient::Classify(
 void ChromeAutocompleteProviderClient::DeleteMatchingURLsForKeywordFromHistory(
     history::KeywordID keyword_id,
     const std::u16string& term) {
-  GetHistoryService()->DeleteMatchingURLsForKeyword(keyword_id, term);
+  if (auto* history_service = GetHistoryService()) {
+    history_service->DeleteMatchingURLsForKeyword(keyword_id, term);
+  }
 }
 
 void ChromeAutocompleteProviderClient::PrefetchImage(const GURL& url) {

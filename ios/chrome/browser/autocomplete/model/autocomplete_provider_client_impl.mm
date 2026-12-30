@@ -316,7 +316,9 @@ void AutocompleteProviderClientImpl::Classify(
 void AutocompleteProviderClientImpl::DeleteMatchingURLsForKeywordFromHistory(
     history::KeywordID keyword_id,
     const std::u16string& term) {
-  GetHistoryService()->DeleteMatchingURLsForKeyword(keyword_id, term);
+  if (auto* history_service = GetHistoryService()) {
+    history_service->DeleteMatchingURLsForKeyword(keyword_id, term);
+  }
 }
 
 void AutocompleteProviderClientImpl::PrefetchImage(const GURL& url) {}

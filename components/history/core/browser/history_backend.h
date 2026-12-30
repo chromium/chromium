@@ -521,6 +521,8 @@ class HistoryBackend : public base::RefCountedThreadSafe<HistoryBackend>,
 
   void DeleteKeywordSearchTermForURL(const GURL& url);
 
+  // Deletes all URLs that have a search term for `keyword_id` with the same
+  // normalized form as `term`.
   void DeleteMatchingURLsForKeyword(KeywordID keyword_id,
                                     const std::u16string& term);
 

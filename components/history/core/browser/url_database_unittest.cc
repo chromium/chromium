@@ -14,6 +14,7 @@
 #include "base/files/scoped_temp_dir.h"
 #include "base/strings/stringprintf.h"
 #include "base/strings/utf_string_conversions.h"
+#include "base/test/icu_test_util.h"
 #include "base/test/scoped_feature_list.h"
 #include "components/history/core/browser/features.h"
 #include "components/history/core/browser/keyword_search_term.h"
@@ -696,7 +697,8 @@ TEST_F(URLDatabaseTest, InsertKeywordSearchTermRow) {
                                         u"not normalized"));
 }
 
-// Test GetKeywordSearchTermRows and DeleteSearchTerm
+// Tests GetKeywordSearchTermRowsForNormalizedTerm() and
+// DeleteKeywordSearchTerm().
 TEST_F(URLDatabaseTest, GetAndDeleteKeywordSearchTermByTerm) {
   URLRow url_info1(GURL("http://www.google.com/"));
   url_info1.set_title(u"Google");
@@ -738,7 +740,8 @@ TEST_F(URLDatabaseTest, GetAndDeleteKeywordSearchTermByTerm) {
 
   // We should get 2 rows for `keyword`.
   std::vector<KeywordSearchTermRow> rows;
-  ASSERT_TRUE(GetKeywordSearchTermRows(keyword, &rows));
+  ASSERT_TRUE(GetKeywordSearchTermRowsForNormalizedTerm(
+      keyword_id, NormalizeTerm(keyword), rows));
   ASSERT_EQ(2u, rows.size());
   if (rows[0].url_id == url_id1) {
     EXPECT_EQ(keyword, rows[0].term);
@@ -753,7 +756,8 @@ TEST_F(URLDatabaseTest, GetAndDeleteKeywordSearchTermByTerm) {
 
   // We should get 1 row for `keyword2`.
   rows.clear();
-  ASSERT_TRUE(GetKeywordSearchTermRows(keyword2, &rows));
+  ASSERT_TRUE(GetKeywordSearchTermRowsForNormalizedTerm(
+      keyword_id, NormalizeTerm(keyword2), rows));
   ASSERT_EQ(1u, rows.size());
   EXPECT_EQ(keyword2, rows[0].term);
   EXPECT_EQ(url_id3, rows[0].url_id);
@@ -762,14 +766,88 @@ TEST_F(URLDatabaseTest, GetAndDeleteKeywordSearchTermByTerm) {
   ASSERT_TRUE(DeleteKeywordSearchTerm(keyword));
   rows.clear();
   // We should still find keyword2.
-  ASSERT_TRUE(GetKeywordSearchTermRows(keyword2, &rows));
+  ASSERT_TRUE(GetKeywordSearchTermRowsForNormalizedTerm(
+      keyword_id, NormalizeTerm(keyword2), rows));
   ASSERT_EQ(1u, rows.size());
   EXPECT_EQ(keyword2, rows[0].term);
   EXPECT_EQ(url_id3, rows[0].url_id);
   rows.clear();
   // No row for keyword.
-  ASSERT_TRUE(GetKeywordSearchTermRows(keyword, &rows));
+  ASSERT_TRUE(GetKeywordSearchTermRowsForNormalizedTerm(
+      keyword_id, NormalizeTerm(keyword), rows));
   EXPECT_TRUE(rows.empty());
+}
+
+// Tests that GetKeywordSearchTermRowsForNormalizedTerm() returns the rows for
+// the given keyword whose terms differ only in case or whitespace.
+TEST_F(URLDatabaseTest, GetKeywordSearchTermRowsForNormalizedTerm) {
+  auto add_search_url = [&](const GURL& url, KeywordID keyword_id,
+                            const std::u16string& term) {
+    URLRow url_info(url);
+    url_info.set_hidden(false);
+    const URLID url_id = AddURL(url_info);
+    EXPECT_NE(0, url_id);
+    EXPECT_TRUE(SetKeywordSearchTermsForURL(url_id, keyword_id, term));
+    return url_id;
+  };
+  const KeywordID keyword_id(1);
+  const KeywordID other_keyword_id(2);
+  const URLID lower_id =
+      add_search_url(GURL("https://a.test/?q=foo+bar"), keyword_id, u"foo bar");
+  const URLID mixed_id = add_search_url(GURL("https://a.test/?q=Foo++BAR"),
+                                        keyword_id, u" Foo  BAR ");
+  add_search_url(GURL("https://a.test/?q=foo"), keyword_id, u"foo");
+  add_search_url(GURL("https://b.test/?q=foo+bar"), other_keyword_id,
+                 u"foo bar");
+
+  std::vector<KeywordSearchTermRow> rows;
+  ASSERT_TRUE(
+      GetKeywordSearchTermRowsForNormalizedTerm(keyword_id, u"foo bar", rows));
+  EXPECT_THAT(
+      rows,
+      testing::UnorderedElementsAre(
+          MatchesSearchTerm(keyword_id, lower_id, u"foo bar", u"foo bar"),
+          MatchesSearchTerm(keyword_id, mixed_id, u" Foo  BAR ", u"foo bar")));
+}
+
+// Tests that rows recorded under a UI locale with different case mapping
+// (e.g. Turkish 'I' -> 'ı') are still found and deleted after switching to
+// another locale.
+TEST_F(URLDatabaseTest, GetAndDeleteKeywordSearchTermAcrossLocaleChange) {
+  const KeywordID keyword_id(1);
+  URLID turkish_id = 0;
+  URLID other_id = 0;
+  {
+    base::test::ScopedRestoreICUDefaultLocale turkish_locale("tr");
+    URLRow turkish_url(GURL("https://a.test/?q=I++foo"));
+    turkish_url.set_hidden(false);
+    turkish_id = AddURL(turkish_url);
+    ASSERT_NE(0, turkish_id);
+    ASSERT_TRUE(SetKeywordSearchTermsForURL(turkish_id, keyword_id, u"I  foo"));
+
+    URLRow other_url(GURL("https://a.test/?q=other"));
+    other_url.set_hidden(false);
+    other_id = AddURL(other_url);
+    ASSERT_NE(0, other_id);
+    ASSERT_TRUE(SetKeywordSearchTermsForURL(other_id, keyword_id, u"other"));
+
+    KeywordSearchTermRow stored;
+    ASSERT_TRUE(GetKeywordSearchTermRow(turkish_id, &stored));
+    EXPECT_EQ(u"\u0131 foo", stored.normalized_term);
+  }
+
+  base::test::ScopedRestoreICUDefaultLocale english_locale("en_US");
+  ASSERT_EQ(u"i foo", NormalizeTerm(u"I foo"));
+
+  std::vector<KeywordSearchTermRow> rows;
+  ASSERT_TRUE(
+      GetKeywordSearchTermRowsForNormalizedTerm(keyword_id, u"i foo", rows));
+  EXPECT_THAT(rows, testing::UnorderedElementsAre(MatchesSearchTerm(
+                        keyword_id, turkish_id, u"I  foo", u"\u0131 foo")));
+
+  ASSERT_TRUE(DeleteKeywordSearchTermForNormalizedTerm(keyword_id, u"i foo"));
+  EXPECT_FALSE(GetKeywordSearchTermRow(turkish_id, nullptr));
+  EXPECT_TRUE(GetKeywordSearchTermRow(other_id, nullptr));
 }
 
 // Test for migration of update URL table, verify AUTOINCREMENT is working
