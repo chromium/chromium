@@ -7,6 +7,7 @@
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
 #include "base/memory/weak_ptr.h"
+#include "base/metrics/histogram_functions.h"
 #include "base/notimplemented.h"
 #include "base/token.h"
 #include "content/public/browser/web_contents_media_capture_id.h"
@@ -54,6 +55,18 @@ class DeviceLauncherCallbacks final
  private:
   base::WeakPtr<SingleClientVideoCaptureHost> video_capture_host_;
 };
+
+const char* CapturePixelFormatHistogramName(
+    blink::mojom::MediaStreamType type) {
+  switch (type) {
+    case blink::mojom::MediaStreamType::GUM_TAB_VIDEO_CAPTURE:
+      return "CastStreaming.Sender.Video.CapturePixelFormat.Tab";
+    case blink::mojom::MediaStreamType::GUM_DESKTOP_VIDEO_CAPTURE:
+      return "CastStreaming.Sender.Video.CapturePixelFormat.Desktop";
+    default:
+      return nullptr;
+  }
+}
 
 }  // namespace
 
@@ -237,6 +250,18 @@ void SingleClientVideoCaptureHost::OnFrameReadyInBuffer(
                      std::make_pair(frame.frame_feedback_id,
                                     std::move(frame.buffer_read_permission))));
   DCHECK(insert_result.second);
+  // Record the format the capturer delivers, once per capture stream and again
+  // if it changes, split by source type so tab capture isn't mixed with
+  // desktop capture.
+  if (frame.frame_info &&
+      last_recorded_pixel_format_ != frame.frame_info->pixel_format) {
+    last_recorded_pixel_format_ = frame.frame_info->pixel_format;
+    if (const char* histogram_name = CapturePixelFormatHistogramName(type_)) {
+      base::UmaHistogramEnumeration(
+          histogram_name, frame.frame_info->pixel_format,
+          static_cast<media::VideoPixelFormat>(media::PIXEL_FORMAT_MAX + 1));
+    }
+  }
   // This implementation does not forward scaled frames.
   observer_->OnBufferReady(media::mojom::ReadyBuffer::New(
       buffer_context_id, std::move(frame.frame_info)));

@@ -6,6 +6,7 @@
 #define COMPONENTS_MIRRORING_BROWSER_SINGLE_CLIENT_VIDEO_CAPTURE_HOST_H_
 
 #include <memory>
+#include <optional>
 #include <string>
 #include <utility>
 
@@ -17,6 +18,7 @@
 #include "base/token.h"
 #include "base/unguessable_token.h"
 #include "content/public/browser/video_capture_device_launcher.h"
+#include "media/base/video_types.h"
 #include "media/capture/mojom/video_capture.mojom.h"
 #include "media/capture/video/video_frame_receiver.h"
 #include "mojo/public/cpp/bindings/remote.h"
@@ -130,6 +132,10 @@ class SingleClientVideoCaptureHost final
       std::unique_ptr<
           VideoCaptureDevice::Client::Buffer::ScopedAccessPermission>>;
   base::flat_map<int, BufferContext> buffer_context_map_;
+
+  // The pixel format last recorded to UMA. Used to record the capture format
+  // once per capture stream instead of once per frame.
+  std::optional<media::VideoPixelFormat> last_recorded_pixel_format_;
 
   SEQUENCE_CHECKER(sequence_checker_);
 

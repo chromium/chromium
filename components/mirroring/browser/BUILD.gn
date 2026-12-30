@@ -16,6 +16,7 @@ source_set("browser") {
   ]
 
   deps = [
+    "//media",
     "//media/capture",
     "//media/mojo/common",
     "//media/mojo/mojom:remoting",

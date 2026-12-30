@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "base/component_export.h"
+#include "base/functional/callback.h"
 #include "base/functional/callback_forward.h"
 #include "base/gtest_prod_util.h"
 #include "base/logging.h"
@@ -50,6 +51,7 @@ using openscreen::cast::capture_recommendations::Recommendations;
 
 namespace media {
 class AudioInputDevice;
+class VideoFrame;
 namespace cast {
 class AudioSender;
 }  // namespace cast
@@ -166,6 +168,11 @@ class COMPONENT_EXPORT(MIRRORING_SERVICE) OpenscreenSessionHost final
   // zero dropped frames.
   std::optional<int> GetVideoFramesDroppedForTesting() const;
   std::optional<int> GetVideoFramesDroppedByEncoderForTesting() const;
+
+  // Test-only hook that sees every video frame before it goes to the encoder.
+  using VideoFrameObserver =
+      base::RepeatingCallback<void(const media::VideoFrame&)>;
+  void SetVideoFrameObserverForTesting(VideoFrameObserver observer);
 
   // SenderSession::Client overrides.
   void OnNegotiated(const openscreen::cast::SenderSession* session,
@@ -437,6 +444,9 @@ class COMPONENT_EXPORT(MIRRORING_SERVICE) OpenscreenSessionHost final
   // Requests refresh frames at a constant rate while the source is paused, up
   // to a consecutive maximum.
   base::RepeatingTimer refresh_timer_;
+
+  // Set by tests to inspect frames before they go to the encoder.
+  VideoFrameObserver video_frame_observer_for_testing_;
 
   // Set to true when a request for a refresh frame has been made. This is
   // cleared once the next frame is received.

@@ -88,6 +88,7 @@ source_set("unittests") {
     "fake_video_capture_host.cc",
     "fake_video_capture_host.h",
     "media_remoter_unittest.cc",
+    "mirror_settings_unittest.cc",
     "mirroring_gpu_factories_factory_unittest.cc",
     "openscreen_rpc_dispatcher_unittest.cc",
     "openscreen_session_host_unittest.cc",
@@ -138,6 +139,14 @@ source_set("unittests") {
     "//ui/gfx/codec",
     "//ui/gl",
   ]
+
+  if (is_mac) {
+    deps += [
+      "//components/viz/common/resources:shared_image_format",
+      "//ui/gfx",
+    ]
+    frameworks = [ "IOSurface.framework" ]
+  }
 
   # Make sure to use the Chromium protobuf headers, and not the ones in
   # //third_party/openscreen/src/third_party/protobuf. direct include_dirs

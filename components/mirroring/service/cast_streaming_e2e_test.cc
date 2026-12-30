@@ -6,6 +6,7 @@
 #include <stdint.h>
 
 #include <algorithm>
+#include <array>
 #include <limits>
 #include <memory>
 #include <optional>
@@ -29,6 +30,7 @@
 #include "base/test/task_environment.h"
 #include "base/time/time.h"
 #include "base/timer/timer.h"
+#include "build/build_config.h"
 #include "components/mirroring/mojom/cast_message_channel.mojom.h"
 #include "components/mirroring/mojom/resource_provider.mojom.h"
 #include "components/mirroring/mojom/session_observer.mojom.h"
@@ -474,8 +476,76 @@ class CastStreamingEndToEndTest : public ::testing::Test,
   base::OnceClosure session_host_deleted_cb_;
 };
 
-TEST_F(CastStreamingEndToEndTest, NV12StreamPixelFidelity) {
-  SetUpStreamingSession(openscreen::cast::VideoCodec::kVp8);
+// Runs the NV12 capture tests with native NV12 off and on. With it off,
+// VideoCaptureClient converts NV12 frames to I420 before encoding. With it on,
+// NV12 frames reach the encoder unchanged.
+class CastStreamingNV12EndToEndTest
+    : public CastStreamingEndToEndTest,
+      public ::testing::WithParamInterface<bool> {
+ public:
+  CastStreamingNV12EndToEndTest() {
+    native_nv12_feature_.InitWithFeatureState(
+        features::kCastMirroringNativeNV12, GetParam());
+  }
+
+ protected:
+  void SetUpNV12StreamingSession(openscreen::cast::VideoCodec codec) {
+    ASSERT_NO_FATAL_FAILURE(SetUpStreamingSession(codec));
+#if BUILDFLAG(IS_MAC)
+    const media::VideoPixelFormat expected_requested_format =
+        GetParam() ? media::PIXEL_FORMAT_UNKNOWN : media::PIXEL_FORMAT_I420;
+#else
+    const media::VideoPixelFormat expected_requested_format =
+        media::PIXEL_FORMAT_I420;
+#endif
+    EXPECT_EQ(
+        video_host_->GetVideoCaptureParams().requested_format.pixel_format,
+        expected_requested_format);
+    session_host_->SetVideoFrameObserverForTesting(base::BindRepeating(
+        [](std::vector<media::VideoPixelFormat>* formats,
+           const media::VideoFrame& frame) {
+          formats->push_back(frame.format());
+        },
+        base::Unretained(&encoder_input_formats_)));
+  }
+
+  // Checks that every frame given to the encoder had the expected format.
+  void ExpectEncoderInputFormat() {
+    const media::VideoPixelFormat expected =
+        GetParam() ? media::PIXEL_FORMAT_NV12 : media::PIXEL_FORMAT_I420;
+    ASSERT_FALSE(encoder_input_formats_.empty());
+    for (media::VideoPixelFormat format : encoder_input_formats_) {
+      EXPECT_EQ(format, expected);
+    }
+  }
+
+  // Formats of the frames given to the encoder, with repeats collapsed.
+  std::vector<media::VideoPixelFormat> EncoderInputFormatRuns() const {
+    std::vector<media::VideoPixelFormat> runs;
+    for (media::VideoPixelFormat format : encoder_input_formats_) {
+      if (runs.empty() || runs.back() != format) {
+        runs.push_back(format);
+      }
+    }
+    return runs;
+  }
+
+  void RunCaptureFormatSwitchTest(openscreen::cast::VideoCodec codec);
+
+ private:
+  base::test::ScopedFeatureList native_nv12_feature_;
+  std::vector<media::VideoPixelFormat> encoder_input_formats_;
+};
+
+INSTANTIATE_TEST_SUITE_P(All,
+                         CastStreamingNV12EndToEndTest,
+                         ::testing::Bool(),
+                         [](const ::testing::TestParamInfo<bool>& info) {
+                           return info.param ? "NativeNV12" : "ConvertToI420";
+                         });
+
+TEST_P(CastStreamingNV12EndToEndTest, NV12StreamPixelFidelity) {
+  SetUpNV12StreamingSession(openscreen::cast::VideoCodec::kVp8);
 
   const gfx::Size frame_size(320, 240);
   const int num_frames = 5;
@@ -504,7 +574,45 @@ TEST_F(CastStreamingEndToEndTest, NV12StreamPixelFidelity) {
 
   EXPECT_EQ(consumer_->decoded_frames().size(),
             static_cast<size_t>(num_frames));
+
+  ExpectEncoderInputFormat();
 }
+
+#if BUILDFLAG(IS_MAC)
+TEST_P(CastStreamingNV12EndToEndTest, NV12IOSurfacePixelFidelity) {
+  SetUpNV12StreamingSession(openscreen::cast::VideoCodec::kVp8);
+
+  const gfx::Size frame_size(320, 240);
+  const int num_frames = 5;
+
+  for (int i = 0; i < num_frames; ++i) {
+    base::RunLoop decode_loop;
+    consumer_->set_on_frame_decoded(
+        base::IgnoreArgs<scoped_refptr<media::VideoFrame>>(
+            decode_loop.QuitClosure()));
+
+    const int start_value = (i + 1) * 20;
+    const base::TimeTicks capture_time =
+        base::TimeTicks() + base::Milliseconds((i + 1) * 33);
+    ASSERT_NO_FATAL_FAILURE(video_host_->SendOneIOSurfaceFrame(
+        frame_size, capture_time, start_value));
+
+    decode_loop.Run();
+    task_environment_.FastForwardBy(base::Milliseconds(33));
+
+    scoped_refptr<media::VideoFrame> decoded =
+        consumer_->decoded_frames().back();
+    ASSERT_TRUE(decoded);
+    VerifyPixelFidelity(*decoded, media::PIXEL_FORMAT_NV12, frame_size,
+                        start_value);
+  }
+
+  EXPECT_EQ(consumer_->decoded_frames().size(),
+            static_cast<size_t>(num_frames));
+
+  ExpectEncoderInputFormat();
+}
+#endif
 
 TEST_F(CastStreamingEndToEndTest, I420StreamPixelFidelity) {
   SetUpStreamingSession(openscreen::cast::VideoCodec::kVp8);
@@ -538,8 +646,8 @@ TEST_F(CastStreamingEndToEndTest, I420StreamPixelFidelity) {
             static_cast<size_t>(num_frames));
 }
 
-TEST_F(CastStreamingEndToEndTest, VP9StreamPixelFidelity) {
-  SetUpStreamingSession(openscreen::cast::VideoCodec::kVp9);
+TEST_P(CastStreamingNV12EndToEndTest, VP9StreamPixelFidelity) {
+  SetUpNV12StreamingSession(openscreen::cast::VideoCodec::kVp9);
 
   const gfx::Size frame_size(320, 240);
   const int num_frames = 3;
@@ -568,10 +676,67 @@ TEST_F(CastStreamingEndToEndTest, VP9StreamPixelFidelity) {
 
   EXPECT_EQ(consumer_->decoded_frames().size(),
             static_cast<size_t>(num_frames));
+
+  ExpectEncoderInputFormat();
 }
 
-TEST_F(CastStreamingEndToEndTest, DynamicResolutionChange) {
-  SetUpStreamingSession(openscreen::cast::VideoCodec::kVp8);
+// The tab capturer restarts with a new pixel format when GPU capabilities
+// change, for example after a GPU context loss. Checks that a session keeps
+// streaming correct pixels when capture switches between NV12 and I420.
+void CastStreamingNV12EndToEndTest::RunCaptureFormatSwitchTest(
+    openscreen::cast::VideoCodec codec) {
+  ASSERT_NO_FATAL_FAILURE(SetUpNV12StreamingSession(codec));
+
+  const gfx::Size frame_size(320, 240);
+  const auto formats = std::to_array<media::VideoPixelFormat>(
+      {media::PIXEL_FORMAT_NV12, media::PIXEL_FORMAT_NV12,
+       media::PIXEL_FORMAT_I420, media::PIXEL_FORMAT_I420,
+       media::PIXEL_FORMAT_NV12, media::PIXEL_FORMAT_NV12});
+
+  for (size_t i = 0; i < formats.size(); ++i) {
+    base::RunLoop decode_loop;
+    consumer_->set_on_frame_decoded(
+        base::IgnoreArgs<scoped_refptr<media::VideoFrame>>(
+            decode_loop.QuitClosure()));
+
+    const int start_value = static_cast<int>(i + 1) * 20;
+    const base::TimeTicks capture_time =
+        base::TimeTicks() + base::Milliseconds((i + 1) * 33);
+    video_host_->SendOneFrame(frame_size, capture_time, formats[i],
+                              start_value);
+
+    decode_loop.Run();
+    task_environment_.FastForwardBy(base::Milliseconds(33));
+
+    scoped_refptr<media::VideoFrame> decoded =
+        consumer_->decoded_frames().back();
+    ASSERT_TRUE(decoded);
+    VerifyPixelFidelity(*decoded, formats[i], frame_size, start_value);
+  }
+
+  EXPECT_EQ(consumer_->decoded_frames().size(), formats.size());
+
+  // With native NV12, the encoder sees each switch. Without it, every frame
+  // is converted to I420 first.
+  const std::vector<media::VideoPixelFormat> expected_runs =
+      GetParam()
+          ? std::vector<media::VideoPixelFormat>{media::PIXEL_FORMAT_NV12,
+                                                 media::PIXEL_FORMAT_I420,
+                                                 media::PIXEL_FORMAT_NV12}
+          : std::vector<media::VideoPixelFormat>{media::PIXEL_FORMAT_I420};
+  EXPECT_EQ(EncoderInputFormatRuns(), expected_runs);
+}
+
+TEST_P(CastStreamingNV12EndToEndTest, CaptureFormatSwitchVp8) {
+  RunCaptureFormatSwitchTest(openscreen::cast::VideoCodec::kVp8);
+}
+
+TEST_P(CastStreamingNV12EndToEndTest, CaptureFormatSwitchVp9) {
+  RunCaptureFormatSwitchTest(openscreen::cast::VideoCodec::kVp9);
+}
+
+TEST_P(CastStreamingNV12EndToEndTest, DynamicResolutionChange) {
+  SetUpNV12StreamingSession(openscreen::cast::VideoCodec::kVp8);
 
   const gfx::Size size1(320, 240);
   const gfx::Size size2(640, 360);
@@ -670,6 +835,8 @@ TEST_F(CastStreamingEndToEndTest, DynamicResolutionChange) {
     ASSERT_TRUE(decoded);
     VerifyPixelFidelity(*decoded, media::PIXEL_FORMAT_NV12, size3, 50);
   }
+
+  ExpectEncoderInputFormat();
 }
 
 TEST_F(CastStreamingEndToEndTest, PacketLossAndRetransmissionRecovery) {
@@ -806,11 +973,11 @@ TEST_F(CastStreamingEndToEndTest, StreamPauseAndResume) {
 // previously assumed I420 input), delivering valid frames to the receiver.
 // Pixel fidelity checks are intentionally omitted because the overlay burns
 // dynamic performance text/graphics into the video frames.
-TEST_F(CastStreamingEndToEndTest, PerformanceOverlayWithNV12) {
+TEST_P(CastStreamingNV12EndToEndTest, PerformanceOverlayWithNV12) {
   base::test::ScopedFeatureList scoped_features;
   scoped_features.InitAndEnableFeature(media::kCastStreamingPerformanceOverlay);
 
-  SetUpStreamingSession(openscreen::cast::VideoCodec::kVp8);
+  SetUpNV12StreamingSession(openscreen::cast::VideoCodec::kVp8);
 
   const gfx::Size frame_size(320, 240);
   base::RunLoop decode_loop;
@@ -829,6 +996,8 @@ TEST_F(CastStreamingEndToEndTest, PerformanceOverlayWithNV12) {
   ASSERT_TRUE(decoded);
   EXPECT_EQ(decoded->format(), media::PIXEL_FORMAT_I420);
   EXPECT_EQ(decoded->visible_rect().size(), frame_size);
+
+  ExpectEncoderInputFormat();
 }
 
 // Simulates mirroring a text document (e.g. Google Docs with 11pt text) over a

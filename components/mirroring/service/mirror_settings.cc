@@ -12,6 +12,7 @@
 #include "base/feature_list.h"
 #include "base/logging.h"
 #include "base/strings/string_number_conversions.h"
+#include "build/build_config.h"
 #include "components/mirroring/service/mirroring_features.h"
 #include "media/base/audio_codecs.h"
 #include "media/base/audio_parameters.h"
@@ -177,8 +178,19 @@ void MirrorSettings::SetSenderSideLetterboxingEnabled(bool enabled) {
 
 media::VideoCaptureParams MirrorSettings::GetVideoCaptureParams() const {
   media::VideoCaptureParams params;
-  params.requested_format = media::VideoCaptureFormat(
-      max_resolution_, max_frame_rate_, media::PIXEL_FORMAT_I420);
+  media::VideoPixelFormat pixel_format = media::PIXEL_FORMAT_I420;
+#if BUILDFLAG(IS_MAC)
+  // With native NV12 support, let the capturer pick its format. Tab capture
+  // picks NV12 in a mappable GPU buffer when the GPU supports it, which skips
+  // a CPU conversion to I420. Limited to macOS until VideoCaptureClient
+  // supports GPU memory buffer handles on other platforms
+  // (crbug.com/321259270).
+  if (base::FeatureList::IsEnabled(features::kCastMirroringNativeNV12)) {
+    pixel_format = media::PIXEL_FORMAT_UNKNOWN;
+  }
+#endif
+  params.requested_format =
+      media::VideoCaptureFormat(max_resolution_, max_frame_rate_, pixel_format);
   if (max_resolution_ == min_resolution_) {
     params.resolution_change_policy = ResolutionChangePolicy::FIXED_RESOLUTION;
   } else if (enable_sender_side_letterboxing_) {

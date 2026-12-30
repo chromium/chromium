@@ -9,8 +9,14 @@
 #include <vector>
 
 #include "base/compiler_specific.h"
+#include "base/functional/callback_helpers.h"
+#include "components/viz/common/resources/shared_image_format.h"
+#include "gpu/command_buffer/client/client_shared_image.h"
+#include "gpu/command_buffer/common/shared_image_usage.h"
+#include "gpu/command_buffer/common/sync_token.h"
 #include "media/base/video_frame.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "ui/gfx/color_space.h"
 
 namespace media::cast {
 
@@ -84,6 +90,27 @@ TEST(FrameComplexityEstimatorTest, EstimatesForTrivialFrames) {
     // normalized complexity of around 0.88.
     EXPECT_GT(fce.EstimateForDeltaFrame(*random_frame).value(), 0.85);
   }
+}
+
+TEST(FrameComplexityEstimatorTest, SkipsFramesWithoutMappablePlanes) {
+  const gfx::Size frame_size(16, 16);
+  gpu::SharedImageMetadata metadata;
+  metadata.format = viz::MultiPlaneFormat::kNV12;
+  metadata.size = frame_size;
+  metadata.color_space = gfx::ColorSpace::CreateREC709();
+  metadata.surface_origin = kTopLeft_GrSurfaceOrigin;
+  metadata.alpha_type = kOpaque_SkAlphaType;
+  metadata.usage = gpu::SharedImageUsageSet();
+  const scoped_refptr<VideoFrame> gpu_frame = VideoFrame::WrapSharedImage(
+      PIXEL_FORMAT_NV12, gpu::ClientSharedImage::CreateForTesting(metadata),
+      gpu::SyncToken(), base::DoNothing(), gfx::Rect(frame_size), frame_size,
+      base::TimeDelta());
+  ASSERT_TRUE(gpu_frame);
+  ASSERT_FALSE(gpu_frame->HasDirectCpuAccess());
+
+  FrameComplexityEstimator fce;
+  EXPECT_FALSE(fce.EstimateForKeyFrame(*gpu_frame).has_value());
+  EXPECT_FALSE(fce.EstimateForDeltaFrame(*gpu_frame).has_value());
 }
 
 }  // namespace media::cast

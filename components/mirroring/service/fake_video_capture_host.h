@@ -11,6 +11,7 @@
 #include "base/memory/shared_memory_mapping.h"
 #include "base/token.h"
 #include "base/unguessable_token.h"
+#include "build/build_config.h"
 #include "media/base/video_frame.h"
 #include "media/capture/mojom/video_capture.mojom.h"
 #include "mojo/public/cpp/bindings/pending_receiver.h"
@@ -66,6 +67,14 @@ class FakeVideoCaptureHost : public media::mojom::VideoCaptureHost {
                     base::TimeTicks capture_time,
                     media::VideoPixelFormat format = media::PIXEL_FORMAT_I420,
                     int start_value = 0);
+
+#if BUILDFLAG(IS_MAC)
+  // Creates an NV12 IOSurface populated with test pixel data and sends its
+  // GpuMemoryBufferHandle to `observer_`.
+  void SendOneIOSurfaceFrame(const gfx::Size& size,
+                             base::TimeTicks capture_time,
+                             int start_value = 0);
+#endif
 
   // Copies `source` (an I420 frame) into a pooled shared memory buffer and
   // delivers it to |observer_| with the given `capture_time`. Buffers are

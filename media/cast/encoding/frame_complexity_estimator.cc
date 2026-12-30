@@ -165,6 +165,10 @@ std::optional<double> FrameComplexityEstimator::EstimateForDeltaFrame(
 
 // static
 bool FrameComplexityEstimator::CanExamineFrame(const VideoFrame& frame) {
+  // Frames backed only by a GPU shared image have no CPU-readable planes.
+  if (!frame.HasDirectCpuAccess()) {
+    return false;
+  }
   DCHECK_EQ(8, VideoFrame::PlaneHorizontalBitsPerPixel(frame.format(),
                                                        VideoFrame::Plane::kY));
   return media::IsYuvPlanar(frame.format()) && !frame.visible_rect().IsEmpty();

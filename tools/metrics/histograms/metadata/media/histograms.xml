@@ -719,6 +719,23 @@ chromium-metrics-reviews@google.com.
   </summary>
 </histogram>
 
+<histogram name="CastStreaming.Sender.Video.CapturePixelFormat.{CaptureSource}"
+    enum="VideoPixelFormatUnion" expires_after="2027-08-01">
+  <owner>jophba@chromium.org</owner>
+  <owner>openscreen-eng@google.com</owner>
+  <summary>
+    Records the pixel format of video frames that the capturer delivers during a
+    Cast Streaming {CaptureSource} mirroring session. Recorded on the first
+    frame of a capture stream, and again whenever the pixel format changes. NV12
+    frames skip the CPU conversion to I420 when the CastMirroringNativeNV12
+    feature is enabled. See crbug.com/321259270.
+  </summary>
+  <token key="CaptureSource">
+    <variant name="Desktop" summary="desktop or window"/>
+    <variant name="Tab" summary="tab (including offscreen tab)"/>
+  </token>
+</histogram>
+
 <histogram name="CastStreaming.Sender.Video.EncoderType"
     enum="CastStreamingVideoEncoderType" expires_after="2027-08-01">
   <owner>jophba@chromium.org</owner>

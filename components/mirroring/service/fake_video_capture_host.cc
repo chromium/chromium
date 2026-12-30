@@ -5,12 +5,25 @@
 #include "components/mirroring/service/fake_video_capture_host.h"
 
 #include <algorithm>
+#include <utility>
 
 #include "base/memory/read_only_shared_memory_region.h"
+#include "base/time/time.h"
+#include "build/build_config.h"
 #include "media/base/video_frame.h"
 #include "media/capture/mojom/video_capture_buffer.mojom.h"
 #include "media/capture/mojom/video_capture_types.mojom.h"
 #include "media/cast/test/utility/video_utility.h"
+
+#if BUILDFLAG(IS_MAC)
+#include <IOSurface/IOSurfaceRef.h>
+
+#include "base/compiler_specific.h"
+#include "base/containers/span.h"
+#include "components/viz/common/resources/shared_image_format.h"
+#include "ui/gfx/gpu_memory_buffer_handle.h"
+#include "ui/gfx/mac/io_surface.h"
+#endif
 
 namespace mirroring {
 
@@ -107,6 +120,7 @@ void FakeVideoCaptureHost::SendOneFrame(const gfx::Size& size,
                      std::move(shmem.region)));
   media::VideoFrameMetadata metadata;
   metadata.frame_rate = 30;
+  metadata.frame_duration = base::Hertz(30);
   metadata.reference_time = capture_time;
   media::mojom::ReadyBufferPtr buffer = media::mojom::ReadyBuffer::New(
       buffer_id, media::mojom::VideoFrameInfo::New(
@@ -115,6 +129,65 @@ void FakeVideoCaptureHost::SendOneFrame(const gfx::Size& size,
                      gfx::ColorSpace::CreateREC709(), nullptr));
   observer_->OnBufferReady(std::move(buffer));
 }
+
+#if BUILDFLAG(IS_MAC)
+void FakeVideoCaptureHost::SendOneIOSurfaceFrame(const gfx::Size& size,
+                                                 base::TimeTicks capture_time,
+                                                 int start_value) {
+  if (!observer_) {
+    return;
+  }
+
+  gfx::ScopedIOSurface io_surface =
+      gfx::CreateIOSurface(size, viz::MultiPlaneFormat::kNV12);
+  ASSERT_TRUE(io_surface);
+
+  ASSERT_EQ(IOSurfaceLock(io_surface.get(), 0, nullptr), KERN_SUCCESS);
+  const size_t y_stride = IOSurfaceGetBytesPerRowOfPlane(io_surface.get(), 0);
+  const size_t y_height = IOSurfaceGetHeightOfPlane(io_surface.get(), 0);
+  const size_t uv_stride = IOSurfaceGetBytesPerRowOfPlane(io_surface.get(), 1);
+  const size_t uv_height = IOSurfaceGetHeightOfPlane(io_surface.get(), 1);
+  // SAFETY: IOSurface guarantees each plane has at least
+  // IOSurfaceGetHeightOfPlane() * IOSurfaceGetBytesPerRowOfPlane() bytes while
+  // locked.
+  auto y_plane = UNSAFE_BUFFERS(
+      base::span(static_cast<uint8_t*>(
+                     IOSurfaceGetBaseAddressOfPlane(io_surface.get(), 0)),
+                 y_height * y_stride));
+  auto uv_plane = UNSAFE_BUFFERS(
+      base::span(static_cast<uint8_t*>(
+                     IOSurfaceGetBaseAddressOfPlane(io_surface.get(), 1)),
+                 uv_height * uv_stride));
+
+  const base::TimeDelta timestamp = capture_time - base::TimeTicks();
+  scoped_refptr<media::VideoFrame> frame =
+      media::VideoFrame::WrapExternalYuvData(
+          media::PIXEL_FORMAT_NV12, size, gfx::Rect(size), size, y_stride,
+          uv_stride, y_plane, uv_plane, timestamp);
+  const bool wrapped = frame != nullptr;
+  if (frame) {
+    media::cast::PopulateVideoFrame(frame.get(), start_value);
+  }
+  frame.reset();
+  ASSERT_EQ(IOSurfaceUnlock(io_surface.get(), 0, nullptr), KERN_SUCCESS);
+  ASSERT_TRUE(wrapped);
+
+  const int32_t buffer_id = next_buffer_id_++;
+  observer_->OnNewBuffer(
+      buffer_id, media::mojom::VideoBufferHandle::NewGpuMemoryBufferHandle(
+                     gfx::GpuMemoryBufferHandle(std::move(io_surface))));
+  media::VideoFrameMetadata metadata;
+  metadata.frame_rate = 30;
+  metadata.frame_duration = base::Hertz(30);
+  metadata.reference_time = capture_time;
+  media::mojom::ReadyBufferPtr buffer = media::mojom::ReadyBuffer::New(
+      buffer_id, media::mojom::VideoFrameInfo::New(
+                     timestamp, metadata, media::PIXEL_FORMAT_NV12, size,
+                     gfx::Rect(size), /*natural_size=*/size, kNotPremapped,
+                     gfx::ColorSpace::CreateREC709(), nullptr));
+  observer_->OnBufferReady(std::move(buffer));
+}
+#endif
 
 media::VideoCaptureParams FakeVideoCaptureHost::GetVideoCaptureParams() const {
   return last_params_;

@@ -33,4 +33,8 @@ specific_include_rules = {
     "+third_party/libyuv",
     "+ui/gfx/codec",
   ],
+  "fake_video_capture_host\\.cc": [
+    "+ui/gfx/gpu_memory_buffer_handle.h",
+    "+ui/gfx/mac/io_surface.h",
+  ],
 }

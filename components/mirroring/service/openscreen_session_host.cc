@@ -710,6 +710,9 @@ void OpenscreenSessionHost::InsertVideoFrame(
   video_frame->set_timestamp(video_frame->timestamp() -
                              *video_timestamp_offset_);
   expecting_a_refresh_frame_ = false;
+  if (video_frame_observer_for_testing_) {
+    video_frame_observer_for_testing_.Run(*video_frame);
+  }
   base::TimeTicks reference_time = *video_frame->metadata().reference_time;
   video_sender_->InsertRawVideoFrame(std::move(video_frame), reference_time);
   if (refresh_interval_.is_positive()) {
@@ -1195,6 +1198,12 @@ OpenscreenSessionHost::GetVideoFramesDroppedByEncoderForTesting() const {
     return std::nullopt;
   }
   return video_sender_->GetFramesDroppedByEncoder();
+}
+
+void OpenscreenSessionHost::SetVideoFrameObserverForTesting(
+    VideoFrameObserver observer) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  video_frame_observer_for_testing_ = std::move(observer);
 }
 
 uint32_t OpenscreenSessionHost::GetVideoNetworkBandwidth() const {

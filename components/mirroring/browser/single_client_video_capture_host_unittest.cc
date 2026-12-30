@@ -10,6 +10,7 @@
 #include "base/memory/weak_ptr.h"
 #include "base/run_loop.h"
 #include "base/task/sequenced_task_runner.h"
+#include "base/test/metrics/histogram_tester.h"
 #include "base/test/task_environment.h"
 #include "base/token.h"
 #include "media/capture/mojom/video_capture_types.mojom.h"
@@ -201,9 +202,10 @@ class MockVideoCaptureObserver final
   base::flat_map<int, media::mojom::VideoFrameInfoPtr> frame_infos_;
 };
 
-media::mojom::VideoFrameInfoPtr GetVideoFrameInfo() {
+media::mojom::VideoFrameInfoPtr GetVideoFrameInfo(
+    media::VideoPixelFormat format = media::PIXEL_FORMAT_I420) {
   return media::mojom::VideoFrameInfo::New(
-      base::TimeDelta(), media::VideoFrameMetadata(), media::PIXEL_FORMAT_I420,
+      base::TimeDelta(), media::VideoFrameMetadata(), format,
       gfx::Size(320, 180), gfx::Rect(320, 180),
       /*natural_size=*/gfx::Size(320, 180), kNotPremapped,
       gfx::ColorSpace::CreateREC709(), nullptr);
@@ -215,9 +217,11 @@ class SingleClientVideoCaptureHostTest : public ::testing::Test {
  public:
   SingleClientVideoCaptureHostTest() = default;
 
-  void CustomSetUp(bool valid_params = true) {
+  void CustomSetUp(bool valid_params = true,
+                   blink::mojom::MediaStreamType type =
+                       blink::mojom::MediaStreamType::GUM_TAB_VIDEO_CAPTURE) {
     auto host_impl = std::make_unique<SingleClientVideoCaptureHost>(
-        std::string(), blink::mojom::MediaStreamType::GUM_TAB_VIDEO_CAPTURE,
+        std::string(), type,
         base::BindRepeating(
             &SingleClientVideoCaptureHostTest::CreateDeviceLauncher,
             base::Unretained(this)));
@@ -270,15 +274,17 @@ class SingleClientVideoCaptureHostTest : public ::testing::Test {
     run_loop.Run();
   }
 
-  void FrameReadyInBuffer(int buffer_id,
-                          int buffer_context_id,
-                          int feedback_id) {
+  void FrameReadyInBuffer(
+      int buffer_id,
+      int buffer_context_id,
+      int feedback_id,
+      media::VideoPixelFormat format = media::PIXEL_FORMAT_I420) {
     base::RunLoop run_loop;
     EXPECT_CALL(*consumer_, OnBufferReadyCall(buffer_context_id))
         .WillOnce(InvokeWithoutArgs(&run_loop, &base::RunLoop::Quit));
     frame_receiver_->OnFrameReadyInBuffer(media::ReadyFrameInBuffer(
         buffer_id, feedback_id, std::make_unique<StubReadWritePermission>(),
-        GetVideoFrameInfo()));
+        GetVideoFrameInfo(format)));
     run_loop.Run();
   }
 
@@ -378,6 +384,51 @@ TEST_F(SingleClientVideoCaptureHostTest, StopCapturingWhileBuffersInUse) {
     CreateBuffer(i, i);
     FrameReadyInBuffer(i, i, i);
   }
+}
+
+TEST_F(SingleClientVideoCaptureHostTest,
+       RecordsCapturePixelFormatForTabOncePerFormat) {
+  base::HistogramTester histogram_tester;
+  CustomSetUp(/*valid_params=*/true,
+              blink::mojom::MediaStreamType::GUM_TAB_VIDEO_CAPTURE);
+
+  // Repeated frames in the same format are only recorded once.
+  CreateBuffer(0, 0);
+  FrameReadyInBuffer(0, 0, 0, media::PIXEL_FORMAT_I420);
+  CreateBuffer(1, 1);
+  FrameReadyInBuffer(1, 1, 1, media::PIXEL_FORMAT_I420);
+  histogram_tester.ExpectUniqueSample(
+      "CastStreaming.Sender.Video.CapturePixelFormat.Tab",
+      media::PIXEL_FORMAT_I420, 1);
+  histogram_tester.ExpectTotalCount(
+      "CastStreaming.Sender.Video.CapturePixelFormat.Desktop", 0);
+
+  // A format change is recorded again.
+  CreateBuffer(2, 2);
+  FrameReadyInBuffer(2, 2, 2, media::PIXEL_FORMAT_NV12);
+  histogram_tester.ExpectBucketCount(
+      "CastStreaming.Sender.Video.CapturePixelFormat.Tab",
+      media::PIXEL_FORMAT_NV12, 1);
+  histogram_tester.ExpectTotalCount(
+      "CastStreaming.Sender.Video.CapturePixelFormat.Tab", 2);
+  histogram_tester.ExpectTotalCount(
+      "CastStreaming.Sender.Video.CapturePixelFormat.Desktop", 0);
+}
+
+TEST_F(SingleClientVideoCaptureHostTest, RecordsCapturePixelFormatForDesktop) {
+  base::HistogramTester histogram_tester;
+  CustomSetUp(/*valid_params=*/true,
+              blink::mojom::MediaStreamType::GUM_DESKTOP_VIDEO_CAPTURE);
+
+  CreateBuffer(0, 0);
+  FrameReadyInBuffer(0, 0, 0, media::PIXEL_FORMAT_NV12);
+  CreateBuffer(1, 1);
+  FrameReadyInBuffer(1, 1, 1, media::PIXEL_FORMAT_NV12);
+  histogram_tester.ExpectUniqueSample(
+      "CastStreaming.Sender.Video.CapturePixelFormat.Desktop",
+      media::PIXEL_FORMAT_NV12, 1);
+  histogram_tester.ExpectTotalCount(
+      "CastStreaming.Sender.Video.CapturePixelFormat.Tab", 0);
 }
 
 }  // namespace mirroring
