@@ -2257,6 +2257,7 @@ crbug.com/477638183 [ iOS26-simulator ] external/wpt/visual-viewport/resize-even
 [ Webview ] external/wpt/compat/idlharness.window.html [ Failure ]
 [ Webview ] external/wpt/html-media-capture/idlharness.window.html [ Failure ]
 [ Webview ] external/wpt/media-capabilities/idlharness.any.html [ Pass Timeout ]
+crbug.com/601839228 [ Webview ] external/wpt/mst-content-hint/idlharness.window.html [ Crash Failure Pass Timeout ]
 [ Webview ] external/wpt/navigation-timing/idlharness.window.html [ Failure Pass ]
 [ Webview ] external/wpt/selection/idlharness.window.html [ Failure ]
 [ Webview ] external/wpt/shape-detection/idlharness.https.any.html [ Failure ]
