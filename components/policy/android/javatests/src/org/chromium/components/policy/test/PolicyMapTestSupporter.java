@@ -6,8 +6,10 @@ package org.chromium.components.policy.test;
 
 import org.jni_zero.CalledByNative;
 import org.jni_zero.JNINamespace;
+import org.jni_zero.JniType;
 import org.junit.Assert;
 
+import org.chromium.build.annotations.Nullable;
 import org.chromium.components.policy.PolicyMap;
 
 /**
@@ -26,7 +28,8 @@ public class PolicyMapTestSupporter {
     }
 
     @CalledByNative
-    private void verifyIntPolicy(String policyName, boolean hasValue, int expectedValue) {
+    private void verifyIntPolicy(
+            @JniType("std::string_view") String policyName, boolean hasValue, int expectedValue) {
         if (!hasValue) {
             Assert.assertNull(mPolicyMap.getIntValue(policyName));
             return;
@@ -35,7 +38,10 @@ public class PolicyMapTestSupporter {
     }
 
     @CalledByNative
-    private void verifyBooleanPolicy(String policyName, boolean hasValue, boolean expectedValue) {
+    private void verifyBooleanPolicy(
+            @JniType("std::string_view") String policyName,
+            boolean hasValue,
+            boolean expectedValue) {
         if (!hasValue) {
             Assert.assertNull(mPolicyMap.getBooleanValue(policyName));
             return;
@@ -44,7 +50,9 @@ public class PolicyMapTestSupporter {
     }
 
     @CalledByNative
-    private void verifyStringPolicy(String policyName, String expectedValue) {
+    private void verifyStringPolicy(
+            @JniType("std::string_view") String policyName,
+            @JniType("std::optional<std::string_view>") @Nullable String expectedValue) {
         if (expectedValue == null) {
             Assert.assertNull(mPolicyMap.getStringValue(policyName));
             return;
@@ -53,7 +61,9 @@ public class PolicyMapTestSupporter {
     }
 
     @CalledByNative
-    private void verifyListPolicy(String policyName, String expectedValue) {
+    private void verifyListPolicy(
+            @JniType("std::string_view") String policyName,
+            @JniType("std::optional<std::string_view>") @Nullable String expectedValue) {
         if (expectedValue == null) {
             Assert.assertNull(mPolicyMap.getListValueAsString(policyName));
             return;
@@ -62,7 +72,9 @@ public class PolicyMapTestSupporter {
     }
 
     @CalledByNative
-    private void verifyDictPolicy(String policyName, String expectedValue) {
+    private void verifyDictPolicy(
+            @JniType("std::string_view") String policyName,
+            @JniType("std::optional<std::string_view>") @Nullable String expectedValue) {
         if (expectedValue == null) {
             Assert.assertNull(mPolicyMap.getDictValueAsString(policyName));
             return;

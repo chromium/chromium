@@ -4,9 +4,13 @@
 
 #include "components/policy/core/common/android/policy_map_android.h"
 
+#include <optional>
+#include <string>
+
 #include "base/android/jni_string.h"
 #include "base/json/json_writer.h"
 #include "base/values.h"
+#include "third_party/jni_zero/default_conversions.h"
 #include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
@@ -20,48 +24,42 @@ PolicyMapAndroid::PolicyMapAndroid(const PolicyMap& policy_map)
 
 PolicyMapAndroid::~PolicyMapAndroid() = default;
 
-bool PolicyMapAndroid::HasValue(JNIEnv* env,
-                                jni_zero::JavaRef<jstring> policy) const {
-  return GetValue(env, policy) != nullptr;
+bool PolicyMapAndroid::HasValue(const std::string& policy) const {
+  return GetValue(policy) != nullptr;
 }
 
-int32_t PolicyMapAndroid::GetIntValue(JNIEnv* env,
-                                      jni_zero::JavaRef<jstring> policy) const {
-  const base::Value* value = GetValue(env, policy);
+int32_t PolicyMapAndroid::GetIntValue(const std::string& policy) const {
+  const base::Value* value = GetValue(policy);
   DCHECK(value && value->is_int())
       << "The policy must exist and be stored as integer.";
   return value->GetInt();
 }
 
-bool PolicyMapAndroid::GetBooleanValue(
-    JNIEnv* env,
-    jni_zero::JavaRef<jstring> policy) const {
-  const base::Value* value = GetValue(env, policy);
+bool PolicyMapAndroid::GetBooleanValue(const std::string& policy) const {
+  const base::Value* value = GetValue(policy);
   DCHECK(value && value->is_bool())
       << "The policy must exist and be stored as boolean.";
   return value->GetBool();
 }
 
-jni_zero::ScopedJavaLocalRef<jstring> PolicyMapAndroid::GetStringValue(
-    JNIEnv* env,
-    jni_zero::JavaRef<jstring> policy) const {
-  const base::Value* value = GetValue(env, policy);
-  if (!value)
-    return nullptr;
+std::optional<std::string> PolicyMapAndroid::GetStringValue(
+    const std::string& policy) const {
+  const base::Value* value = GetValue(policy);
+  if (!value) {
+    return std::nullopt;
+  }
   DCHECK(value->is_string()) << "The policy must be stored as string.";
-  return base::android::ConvertUTF8ToJavaString(env, value->GetString());
+  return value->GetString();
 }
 
-jni_zero::ScopedJavaLocalRef<jstring> PolicyMapAndroid::GetListValue(
-    JNIEnv* env,
-    jni_zero::JavaRef<jstring> policy) const {
-  return GetListOrDictValue(env, policy, /* is_dict */ false);
+std::optional<std::string> PolicyMapAndroid::GetListValue(
+    const std::string& policy) const {
+  return GetListOrDictValue(policy, /*is_dict=*/false);
 }
 
-jni_zero::ScopedJavaLocalRef<jstring> PolicyMapAndroid::GetDictValue(
-    JNIEnv* env,
-    jni_zero::JavaRef<jstring> policy) const {
-  return GetListOrDictValue(env, policy, /* is_dict */ true);
+std::optional<std::string> PolicyMapAndroid::GetDictValue(
+    const std::string& policy) const {
+  return GetListOrDictValue(policy, /*is_dict=*/true);
 }
 
 bool PolicyMapAndroid::Equals(int64_t other) const {
@@ -77,29 +75,27 @@ jni_zero::ScopedJavaLocalRef<JPolicyMap> PolicyMapAndroid::GetJavaObject() {
   return jni_zero::ScopedJavaLocalRef<JPolicyMap>(java_ref_);
 }
 
-jni_zero::ScopedJavaLocalRef<jstring> PolicyMapAndroid::GetListOrDictValue(
-    JNIEnv* env,
-    jni_zero::JavaRef<jstring> policy,
+std::optional<std::string> PolicyMapAndroid::GetListOrDictValue(
+    const std::string& policy,
     bool is_dict) const {
-  const base::Value* value = GetValue(env, policy);
-  if (!value)
-    return nullptr;
+  const base::Value* value = GetValue(policy);
+  if (!value) {
+    return std::nullopt;
+  }
 #if DCHECK_IS_ON()
   if (is_dict)
     DCHECK(value->is_dict()) << "The policy must be stored as dictionary.";
   else
     DCHECK(value->is_list()) << "The policy must be stored as list.";
 #endif  // DCHECK_IS_ON()
-  std::string json_string = base::WriteJson(*value).value_or("");
-  return base::android::ConvertUTF8ToJavaString(env, json_string);
+  // Reserve `std::nullopt` for missing policies, and return "" if
+  // serialization fails for a present policy to preserve prior behavior.
+  return base::WriteJson(*value).value_or("");
 }
 
-const base::Value* PolicyMapAndroid::GetValue(
-    JNIEnv* env,
-    jni_zero::JavaRef<jstring> policy) const {
+const base::Value* PolicyMapAndroid::GetValue(const std::string& policy) const {
   // It is safe to use `GetValueUnsafe()` as multiple policy types are handled.
-  return policy_map_->GetValueUnsafe(
-      base::android::ConvertJavaStringToUTF8(env, policy));
+  return policy_map_->GetValueUnsafe(policy);
 }
 
 }  // namespace android

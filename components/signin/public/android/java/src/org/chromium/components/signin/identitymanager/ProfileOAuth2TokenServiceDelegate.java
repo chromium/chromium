@@ -57,7 +57,7 @@ final class ProfileOAuth2TokenServiceDelegate {
     @CalledByNative
     private void getAccessTokenFromNative(
             @Nullable @JniType("CoreAccountInfo") CoreAccountInfo coreAccountInfo,
-            String scope,
+            @JniType("std::string") String scope,
             final long nativeCallback) {
         if (coreAccountInfo == null) {
             ThreadUtils.postOnUiThread(
@@ -105,7 +105,7 @@ final class ProfileOAuth2TokenServiceDelegate {
      */
     @MainThread
     @CalledByNative
-    void invalidateAccessToken(String accessToken) {
+    void invalidateAccessToken(@JniType("std::string") String accessToken) {
         // TODO(https://crbug.com/40637583): Pass a callback from native to wait for completion.
         mAccountManagerFacade.invalidateAccessToken(accessToken, null);
     }
@@ -131,7 +131,7 @@ final class ProfileOAuth2TokenServiceDelegate {
          *     completion.
          */
         void onOAuth2TokenFetched(
-                @Nullable String authToken,
+                @JniType("std::string") @Nullable String authToken,
                 long expirationTimeSecs,
                 @JniType("GoogleServiceAuthError") GoogleServiceAuthError authError,
                 long nativeCallback);

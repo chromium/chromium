@@ -44,10 +44,10 @@ final class AccountInfoSerializer {
      */
     @NativeMethods
     interface Natives {
-        @Nullable
-        String accountInfoToJsonString(AccountInfo accountInfo);
+        @JniType("std::optional<std::string>")
+        @Nullable String accountInfoToJsonString(@JniType("AccountInfo") AccountInfo accountInfo);
 
-        @Nullable
-        AccountInfo jsonStringToAccountInfo(@JniType("std::string") String jsonString);
+        @JniType("std::optional<AccountInfo>")
+        @Nullable AccountInfo jsonStringToAccountInfo(@JniType("std::string") String jsonString);
     }
 }

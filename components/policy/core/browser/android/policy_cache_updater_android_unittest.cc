@@ -105,14 +105,11 @@ class PolicyCacheUpdaterAndroidTest : public ::testing::Test {
   void UpdatePolicy() { policy_provider_.UpdateChromePolicy(policy_map_); }
 
   void VerifyIntPolicyNotCached(const std::string& policy) {
-    j_support_->verifyIntPolicyNotCached(
-        env_, base::android::ConvertUTF8ToJavaString(env_, policy));
+    j_support_->verifyIntPolicyNotCached(env_, policy);
   }
 
   void VerifyIntPolicyHasValue(const std::string& policy, int expected_value) {
-    j_support_->verifyIntPolicyHasValue(
-        env_, base::android::ConvertUTF8ToJavaString(env_, policy),
-        expected_value);
+    j_support_->verifyIntPolicyHasValue(env_, policy, expected_value);
   }
 
   ConfigurationPolicyHandlerList* policy_handler_list() {

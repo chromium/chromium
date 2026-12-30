@@ -6,7 +6,6 @@
 
 #include <algorithm>
 
-#include "base/android/jni_array.h"
 #include "base/android/jni_string.h"
 #include "base/check_op.h"
 #include "base/feature_list.h"
@@ -28,10 +27,7 @@
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "components/signin/public/android/jni_headers/ProfileOAuth2TokenServiceDelegate_jni.h"
 
-using base::android::ConvertJavaStringToUTF8;
-using base::android::ConvertUTF8ToJavaString;
 using jni_zero::AttachCurrentThread;
-using jni_zero::JavaRef;
 using jni_zero::ScopedJavaLocalRef;
 
 namespace {
@@ -99,8 +95,6 @@ void AndroidAccessTokenFetcher::Start(const std::string& client_id,
                                       const std::string& client_secret,
                                       const std::vector<std::string>& scopes) {
   JNIEnv* env = AttachCurrentThread();
-  std::string scope = CombineScopes(scopes);
-  ScopedJavaLocalRef<jstring> j_scope = ConvertUTF8ToJavaString(env, scope);
   std::unique_ptr<FetchOAuth2TokenCallback> heap_callback(
       new FetchOAuth2TokenCallback(
           base::BindOnce(&AndroidAccessTokenFetcher::OnAccessTokenResponse,
@@ -108,7 +102,7 @@ void AndroidAccessTokenFetcher::Start(const std::string& client_id,
 
   // Call into Java to get a new token.
   oauth2_token_service_delegate_->GetJavaObject()->getAccessTokenFromNative(
-      env, account_info_, j_scope,
+      env, account_info_, CombineScopes(scopes),
       reinterpret_cast<intptr_t>(heap_callback.release()));
 }
 
@@ -235,11 +229,9 @@ void ProfileOAuth2TokenServiceDelegateAndroid::OnAccessTokenInvalidated(
     const OAuth2AccessTokenManager::ScopeSet& scopes,
     const std::string& access_token) {
   ValidateAccountId(account_id);
-  JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jstring> j_access_token =
-      ConvertUTF8ToJavaString(env, access_token);
   CHECK(!access_token.empty());
-  java_ref_->invalidateAccessToken(env, j_access_token);
+  JNIEnv* env = AttachCurrentThread();
+  java_ref_->invalidateAccessToken(env, access_token);
 }
 
 void ProfileOAuth2TokenServiceDelegateAndroid::
@@ -392,20 +384,15 @@ namespace signin {
 // after the Unix epoch when the token is scheduled to expire.
 // It is set to 0 if there's no known expiration time.
 static void JNI_ProfileOAuth2TokenServiceDelegate_OnOAuth2TokenFetched(
-    JNIEnv* env,
-    JavaRef<jstring> authToken,
+    const std::string& authToken,
     const int64_t expiration_time_secs,
     const GoogleServiceAuthError& authError,
     int64_t nativeCallback) {
-  std::string token;
-  if (authToken) {
-    token = ConvertJavaStringToUTF8(env, authToken);
-  }
   std::unique_ptr<FetchOAuth2TokenCallback> heap_callback(
       reinterpret_cast<FetchOAuth2TokenCallback*>(nativeCallback));
 
   std::move(*heap_callback)
-      .Run(authError, token,
+      .Run(authError, authToken,
            base::Time::FromSecondsSinceUnixEpoch(expiration_time_secs));
 }
 }  // namespace signin

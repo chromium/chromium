@@ -4,6 +4,8 @@
 
 #include "components/prefs/android/pref_change_registrar_android.h"
 
+#include <string>
+
 #include "base/android/jni_string.h"
 #include "base/functional/bind.h"
 #include "components/prefs/android/pref_service_android.h"
@@ -12,8 +14,6 @@
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "components/prefs/android/jni_headers/PrefChangeRegistrar_jni.h"
 
-using base::android::ConvertJavaStringToUTF8;
-using base::android::ConvertUTF8ToJavaString;
 using jni_zero::AttachCurrentThread;
 using jni_zero::JavaRef;
 
@@ -30,26 +30,20 @@ void PrefChangeRegistrarAndroid::Destroy() {
   delete this;
 }
 
-void PrefChangeRegistrarAndroid::Add(JNIEnv* env,
-                                     JavaRef<jstring> j_preference) {
-  std::string preference =
-      base::android::ConvertJavaStringToUTF8(env, j_preference);
+void PrefChangeRegistrarAndroid::Add(const std::string& preference) {
   pref_change_registrar_.Add(
       preference,
       base::BindRepeating(&PrefChangeRegistrarAndroid::OnPreferenceChange,
                           base::Unretained(this), preference));
 }
 
-void PrefChangeRegistrarAndroid::Remove(JNIEnv* env,
-                                        JavaRef<jstring> j_preference) {
-  pref_change_registrar_.Remove(
-      base::android::ConvertJavaStringToUTF8(env, j_preference));
+void PrefChangeRegistrarAndroid::Remove(const std::string& preference) {
+  pref_change_registrar_.Remove(preference);
 }
 
 void PrefChangeRegistrarAndroid::OnPreferenceChange(std::string preference) {
   JNIEnv* env = AttachCurrentThread();
-  pref_change_registrar_jobject_->onPreferenceChange(
-      env, base::android::ConvertUTF8ToJavaString(env, preference));
+  pref_change_registrar_jobject_->onPreferenceChange(env, preference);
 }
 
 static int64_t JNI_PrefChangeRegistrar_Init(JavaRef<JPrefChangeRegistrar> obj,

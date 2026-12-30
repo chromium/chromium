@@ -542,9 +542,8 @@ IdentityManager::FindExtendedAccountInfoByAccountId(
 jni_zero::ScopedJavaLocalRef<JAccountInfo>
 IdentityManager::FindExtendedAccountInfoByEmailAddress(
     JNIEnv* env,
-    jni_zero::JavaRef<jstring> j_email) const {
-  AccountInfo account_info = FindExtendedAccountInfoByEmailAddress(
-      base::android::ConvertJavaStringToUTF8(env, j_email));
+    const std::string& email) const {
+  AccountInfo account_info = FindExtendedAccountInfoByEmailAddress(email);
   if (account_info.IsEmpty()) {
     return nullptr;
   }

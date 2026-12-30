@@ -23,7 +23,8 @@ public class LocalDataDescription {
 
     /** Constructs a LocalDataDescription with the provided parameters */
     @CalledByNative
-    public LocalDataDescription(int itemCount, String[] domains, int domainCount) {
+    public LocalDataDescription(
+            int itemCount, @JniType("std::vector<std::string>") String[] domains, int domainCount) {
         mItemCount = itemCount;
         mDomains = domains;
         mDomainCount = domainCount;

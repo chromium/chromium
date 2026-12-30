@@ -9,7 +9,6 @@
 #include <string>
 #include <vector>
 
-#include "base/android/jni_array.h"
 #include "base/android/jni_string.h"
 #include "base/containers/to_vector.h"
 #include "base/functional/bind.h"
@@ -38,9 +37,6 @@
 #include "components/sync/android/jni_headers/SyncServiceImpl_jni.h"
 #include "components/sync/android/jni_headers/SyncService_jni.h"
 
-using base::android::AppendJavaStringArrayToStringVector;
-using base::android::ConvertJavaStringToUTF8;
-using base::android::ConvertUTF8ToJavaString;
 using jni_zero::AttachCurrentThread;
 using jni_zero::JavaRef;
 using jni_zero::ScopedJavaLocalRef;

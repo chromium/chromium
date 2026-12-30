@@ -6,9 +6,9 @@
 
 #include <array>
 #include <string>
+#include <string_view>
 #include <vector>
 
-#include "base/containers/heap_array.h"
 #include "base/containers/span.h"
 #include "base/logging.h"
 #include "base/notreached.h"
@@ -17,8 +17,10 @@
 #include "components/signin/public/identity_manager/tribool.h"
 
 #if BUILDFLAG(IS_ANDROID)
-#include "base/android/jni_array.h"
 #include "base/android/jni_string.h"
+#include "third_party/jni_zero/default_conversions.h"
+
+// Must come after headers that provide symbols used by @JniType.
 #include "components/signin/public/android/jni_headers/AccountCapabilities_jni.h"
 #endif
 
@@ -371,9 +373,8 @@ AccountCapabilities AccountCapabilities::ConvertFromJavaAccountCapabilities(
     jni_zero::JavaRef<JAccountCapabilities> account_capabilities) {
   AccountCapabilities capabilities;
   for (std::string_view name : GetSupportedAccountCapabilityNames()) {
-    signin::Tribool capability_state =
-        static_cast<signin::Tribool>(account_capabilities->getCapabilityByName(
-            env, base::android::ConvertUTF8ToJavaString(env, name)));
+    signin::Tribool capability_state = static_cast<signin::Tribool>(
+        account_capabilities->getCapabilityByName(env, name));
     if (capability_state != signin::Tribool::kUnknown) {
       capabilities.capabilities_map_[std::string(name)] =
           capability_state == signin::Tribool::kTrue;
@@ -387,16 +388,13 @@ AccountCapabilities::ConvertToJavaAccountCapabilities(JNIEnv* env) const {
   const size_t num_caps = capabilities_map_.size();
   std::vector<std::string> capability_names;
   capability_names.reserve(num_caps);
-  auto capability_values = base::HeapArray<bool>::WithSize(num_caps);
-  size_t value_iterator = 0u;
+  std::vector<bool> capability_values;
+  capability_values.reserve(num_caps);
   for (const auto& [name, value] : capabilities_map_) {
     capability_names.push_back(name);
-    capability_values[value_iterator] = value;
-    value_iterator++;
+    capability_values.push_back(value);
   }
-  return AccountCapabilitiesJni::New(
-      env, base::android::ToJavaArrayOfStrings(env, capability_names),
-      base::android::ToJavaBooleanArray(env, capability_values));
+  return AccountCapabilitiesJni::New(env, capability_names, capability_values);
 }
 #endif
 

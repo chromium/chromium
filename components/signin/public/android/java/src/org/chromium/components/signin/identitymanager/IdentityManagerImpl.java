@@ -238,7 +238,7 @@ public class IdentityManagerImpl implements IdentityManager {
                 long nativeIdentityManager, CoreAccountId accountId);
 
         @Nullable AccountInfo findExtendedAccountInfoByEmailAddress(
-                long nativeIdentityManager, String email);
+                long nativeIdentityManager, @JniType("std::string") String email);
 
         @JniType("std::vector<AccountInfo>")
         AccountInfo[] getExtendedAccountInfoForAccountsWithRefreshToken(long nativeIdentityManager);

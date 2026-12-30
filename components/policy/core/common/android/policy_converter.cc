@@ -4,12 +4,14 @@
 
 #include "components/policy/core/common/android/policy_converter.h"
 
+#include <jni.h>
+
 #include <algorithm>
 #include <memory>
 #include <string>
 #include <utility>
+#include <vector>
 
-#include "base/android/jni_array.h"
 #include "base/android/jni_string.h"
 #include "base/check_op.h"
 #include "base/json/json_reader.h"
@@ -23,13 +25,11 @@
 #include "components/policy/core/common/policy_types.h"
 #include "components/policy/core/common/schema.h"
 #include "components/policy/core/common/schema_registry.h"
+#include "third_party/jni_zero/default_conversions.h"
 #include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "components/policy/android/jni_headers/PolicyConverter_jni.h"
-
-using base::android::ConvertJavaStringToUTF8;
-using jni_zero::JavaRef;
 
 namespace policy {
 namespace android {
@@ -78,46 +78,29 @@ PolicyConverter::GetJavaObject() {
   return jni_zero::ScopedJavaLocalRef<JPolicyConverter>(java_obj_);
 }
 
-void PolicyConverter::SetPolicyBoolean(JNIEnv* env,
-                                       JavaRef<jstring> policyKey,
+void PolicyConverter::SetPolicyBoolean(const std::string& policy_key,
                                        bool value) {
-  SetPolicyValue(ConvertJavaStringToUTF8(env, policyKey), base::Value(value));
+  SetPolicyValue(policy_key, base::Value(value));
 }
 
-void PolicyConverter::SetPolicyInteger(JNIEnv* env,
-                                       JavaRef<jstring> policyKey,
+void PolicyConverter::SetPolicyInteger(const std::string& policy_key,
                                        int32_t value) {
-  SetPolicyValue(ConvertJavaStringToUTF8(env, policyKey),
-                 base::Value(static_cast<int>(value)));
+  SetPolicyValue(policy_key, base::Value(static_cast<int>(value)));
 }
 
-void PolicyConverter::SetPolicyString(JNIEnv* env,
-                                      JavaRef<jstring> policyKey,
-                                      JavaRef<jstring> value) {
-  SetPolicyValue(ConvertJavaStringToUTF8(env, policyKey),
-                 base::Value(ConvertJavaStringToUTF8(env, value)));
+void PolicyConverter::SetPolicyString(const std::string& policy_key,
+                                      std::string&& value) {
+  SetPolicyValue(policy_key, base::Value(std::move(value)));
 }
 
-void PolicyConverter::SetPolicyStringArray(JNIEnv* env,
-                                           JavaRef<jstring> policyKey,
-                                           JavaRef<JArray<jstring>> array) {
-  SetPolicyValue(ConvertJavaStringToUTF8(env, policyKey),
-                 base::Value(ConvertJavaStringArrayToListValue(env, array)));
-}
-
-// static
-base::ListValue PolicyConverter::ConvertJavaStringArrayToListValue(
-    JNIEnv* env,
-    JavaRef<JArray<jstring>> array) {
-  DCHECK(!array.is_null());
-  auto array_reader = array.CreateView(env);
-
+void PolicyConverter::SetPolicyStringArray(const std::string& policy_key,
+                                           std::vector<std::string>&& value) {
   base::ListValue list_value;
-  for (const auto& jstr : array_reader) {
-    list_value.Append(jstr.ConvertTo<std::string>());
+  list_value.reserve(value.size());
+  for (std::string& item : value) {
+    list_value.Append(std::move(item));
   }
-
-  return list_value;
+  SetPolicyValue(policy_key, base::Value(std::move(list_value)));
 }
 
 // static

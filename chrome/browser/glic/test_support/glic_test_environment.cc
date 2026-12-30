@@ -30,17 +30,9 @@
 #endif  // BUILDFLAG(IS_CHROMEOS)
 
 #if BUILDFLAG(IS_ANDROID)
-#include "base/android/jni_array.h"
-#include "base/android/jni_string.h"
 #include "components/signin/public/identity_manager/identity_manager.h"
 #include "components/signin/public/identity_manager/identity_test_utils.h"
 #include "third_party/jni_zero/jni_zero.h"
-
-#pragma clang diagnostic push
-#pragma clang diagnostic ignored "-Wunused-function"
-#include "components/signin/public/android/jni_headers/AccountCapabilities_jni.h"
-#include "components/signin/public/android/jni_headers/AccountInfo_jni.h"
-#pragma clang diagnostic pop
 
 namespace {
 
@@ -49,30 +41,17 @@ void AddTestAccountToFakeAccountManagerFacade(const std::string& email,
                                               const std::string& gaia_id) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
 
-  // 1. Construct GaiaId
+  // 1. Construct AccountInfo (with empty AccountCapabilities).
   GaiaId gaia_id_cpp(gaia_id);
-
-  // 2. Construct CoreAccountId
-  CoreAccountId core_account_id_cpp = CoreAccountId::FromGaiaId(gaia_id_cpp);
-
-  // 3. Construct AccountCapabilities (empty)
-  std::vector<std::string> cap_names;
-  std::vector<bool> cap_values;
-  jni_zero::ScopedJavaLocalRef<JArray<jstring>> j_cap_names =
-      base::android::ToJavaArrayOfStrings(env, cap_names);
-  jni_zero::ScopedJavaLocalRef<JArray<bool>> j_cap_values =
-      base::android::ToJavaBooleanArray(env, cap_values);
-  jni_zero::ScopedJavaLocalRef<JAccountCapabilities> account_capabilities_obj =
-      AccountCapabilitiesJni::New(env, j_cap_names, j_cap_values);
-
-  // 4. Construct AccountInfo
   jni_zero::ScopedJavaLocalRef<JAccountInfo> account_info_obj =
-      AccountInfoJni::New(env, core_account_id_cpp, email, gaia_id_cpp,
-                          "Test User", "Test",
-                          /*hostedDomain=*/nullptr, /*accountImage=*/nullptr,
-                          account_capabilities_obj);
+      ConvertToJavaAccountInfo(
+          env, AccountInfo::Builder(gaia_id_cpp, email)
+                   .SetAccountId(CoreAccountId::FromGaiaId(gaia_id_cpp))
+                   .SetFullName("Test User")
+                   .SetGivenName("Test")
+                   .Build());
 
-  // 5. Get AccountManagerFacadeProvider class and getInstance method
+  // 2. Get AccountManagerFacadeProvider class and getInstance method
   jni_zero::ScopedJavaLocalRef<jclass> provider_class = jni_zero::GetClass(
       env, "org/chromium/components/signin/AccountManagerFacadeProvider");
   jmethodID get_instance_method =
@@ -80,12 +59,12 @@ void AddTestAccountToFakeAccountManagerFacade(const std::string& email,
           env, provider_class.obj(), "getInstance",
           "()Lorg/chromium/components/signin/AccountManagerFacade;");
 
-  // 6. Get AccountManagerFacade instance
+  // 3. Get AccountManagerFacade instance
   jni_zero::ScopedJavaLocalRef<jobject> facade_obj = jni_zero::AdoptRef(
       env,
       env->CallStaticObjectMethod(provider_class.obj(), get_instance_method));
 
-  // 7. Get addAccount method (FakeAccountManagerFacade specific)
+  // 4. Get addAccount method (FakeAccountManagerFacade specific)
   jni_zero::ScopedJavaLocalRef<jclass> facade_class =
       jni_zero::AdoptRef(env, env->GetObjectClass(facade_obj.obj()));
   jmethodID add_account_method =
@@ -93,7 +72,7 @@ void AddTestAccountToFakeAccountManagerFacade(const std::string& email,
           env, facade_class.obj(), "addAccount",
           "(Lorg/chromium/components/signin/base/AccountInfo;)V");
 
-  // 8. Call addAccount
+  // 5. Call addAccount
   env->CallVoidMethod(facade_obj.obj(), add_account_method,
                       account_info_obj.obj());
 }

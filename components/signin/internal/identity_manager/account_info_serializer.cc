@@ -5,44 +5,35 @@
 // This file contains native implementation of AccountInfoSerializer.java
 // methods.
 
+#include <optional>
+#include <string>
+
 #include "base/android/jni_string.h"
 #include "base/json/json_reader.h"
 #include "base/json/json_writer.h"
 #include "components/signin/internal/identity_manager/account_info_util.h"
-#include "components/signin/public/android/test_support_jni_headers/AccountInfoSerializer_jni.h"
 #include "components/signin/public/identity_manager/account_info.h"
+#include "third_party/jni_zero/default_conversions.h"
+
+// Must come after headers that provide symbols used by @JniType.
+#include "components/signin/public/android/test_support_jni_headers/AccountInfoSerializer_jni.h"
 
 namespace signin {
 
-static jni_zero::ScopedJavaLocalRef<jstring>
+static std::optional<std::string>
 JNI_AccountInfoSerializer_AccountInfoToJsonString(
-    JNIEnv* env,
-    jni_zero::JavaRef<JAccountInfo> j_account_info) {
-  // Convert the Java AccountInfo to the C++ AccountInfo struct.
-  AccountInfo account_info = ConvertFromJavaAccountInfo(env, j_account_info);
-
-  // Call the static C++ function to serialize the AccountInfo.
-  base::DictValue value_dict = signin::SerializeAccountInfo(account_info);
-
-  // Convert the resulting base::DictValue to a JSON string.
-  std::string json_string;
-  if (!base::JSONWriter::Write(value_dict, &json_string)) {
-    return nullptr;
-  }
-
-  // Convert the C++ string to a Java string and return it.
-  return base::android::ConvertUTF8ToJavaString(env, json_string);
+    const AccountInfo& account_info) {
+  return base::WriteJson(signin::SerializeAccountInfo(account_info));
 }
 
-static jni_zero::ScopedJavaLocalRef<JAccountInfo>
+static std::optional<AccountInfo>
 JNI_AccountInfoSerializer_JsonStringToAccountInfo(
-    JNIEnv* env,
     const std::string& json_string) {
   // Parse the JSON string into a base::DictValue.
   std::optional<base::Value> value =
       base::JSONReader::Read(json_string, base::JSON_PARSE_RFC);
   if (!value || !value->is_dict()) {
-    return nullptr;
+    return std::nullopt;
   }
 
   // Call the static C++ function to deserialize the AccountInfo.
@@ -50,11 +41,9 @@ JNI_AccountInfoSerializer_JsonStringToAccountInfo(
       signin::DeserializeAccountInfo(value->GetDict());
 
   if (!account_info.has_value() || account_info->IsEmpty()) {
-    return nullptr;
+    return std::nullopt;
   }
-  // Convert the C++ AccountInfo struct to a Java AccountInfo object and return
-  // it.
-  return ConvertToJavaAccountInfo(env, account_info.value());
+  return account_info;
 }
 
 }  // namespace signin

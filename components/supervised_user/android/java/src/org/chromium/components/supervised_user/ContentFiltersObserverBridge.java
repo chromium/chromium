@@ -10,6 +10,7 @@ import android.provider.Settings;
 
 import org.jni_zero.CalledByNative;
 import org.jni_zero.JNINamespace;
+import org.jni_zero.JniType;
 import org.jni_zero.NativeMethods;
 
 import org.chromium.base.ApplicationState;
@@ -71,7 +72,8 @@ public class ContentFiltersObserverBridge {
      * @param settingName The name of the setting to observe.
      */
     @CalledByNative
-    ContentFiltersObserverBridge(long nativeContentFiltersObserverBridge, String settingName) {
+    ContentFiltersObserverBridge(
+            long nativeContentFiltersObserverBridge, @JniType("std::string") String settingName) {
         mObserver =
                 new ContentObserver(
                         new Handler(ContextUtils.getApplicationContext().getMainLooper())) {

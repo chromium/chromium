@@ -5,6 +5,9 @@
 #ifndef COMPONENTS_POLICY_CORE_COMMON_ANDROID_POLICY_MAP_ANDROID_H_
 #define COMPONENTS_POLICY_CORE_COMMON_ANDROID_POLICY_MAP_ANDROID_H_
 
+#include <optional>
+#include <string>
+
 #include "base/memory/raw_ref.h"
 #include "components/policy/android/jni_headers/PolicyMap_shared_jni.h"
 #include "components/policy/core/common/policy_map.h"
@@ -27,36 +30,27 @@ class POLICY_EXPORT PolicyMapAndroid {
 
   ~PolicyMapAndroid();
 
-  bool HasValue(JNIEnv* env, jni_zero::JavaRef<jstring> policy) const;
+  bool HasValue(const std::string& policy) const;
 
-  int32_t GetIntValue(JNIEnv* env, jni_zero::JavaRef<jstring> policy) const;
+  int32_t GetIntValue(const std::string& policy) const;
 
-  bool GetBooleanValue(JNIEnv* env, jni_zero::JavaRef<jstring> policy) const;
+  bool GetBooleanValue(const std::string& policy) const;
 
-  jni_zero::ScopedJavaLocalRef<jstring> GetStringValue(
-      JNIEnv* env,
-      jni_zero::JavaRef<jstring> policy) const;
+  std::optional<std::string> GetStringValue(const std::string& policy) const;
 
-  jni_zero::ScopedJavaLocalRef<jstring> GetListValue(
-      JNIEnv* env,
-      jni_zero::JavaRef<jstring> policy) const;
+  std::optional<std::string> GetListValue(const std::string& policy) const;
 
-  jni_zero::ScopedJavaLocalRef<jstring> GetDictValue(
-      JNIEnv* env,
-      jni_zero::JavaRef<jstring> policy) const;
+  std::optional<std::string> GetDictValue(const std::string& policy) const;
 
   bool Equals(int64_t other) const;
 
   jni_zero::ScopedJavaLocalRef<JPolicyMap> GetJavaObject();
 
  private:
-  jni_zero::ScopedJavaLocalRef<jstring> GetListOrDictValue(
-      JNIEnv* env,
-      jni_zero::JavaRef<jstring> policy,
-      bool is_dict) const;
+  std::optional<std::string> GetListOrDictValue(const std::string& policy,
+                                                bool is_dict) const;
 
-  const base::Value* GetValue(JNIEnv* env,
-                              jni_zero::JavaRef<jstring> policy) const;
+  const base::Value* GetValue(const std::string& policy) const;
 
   const raw_ref<const PolicyMap> policy_map_;
 

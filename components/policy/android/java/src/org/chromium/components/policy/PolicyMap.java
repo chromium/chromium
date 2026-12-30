@@ -6,6 +6,7 @@ package org.chromium.components.policy;
 
 import org.jni_zero.CalledByNative;
 import org.jni_zero.JNINamespace;
+import org.jni_zero.JniType;
 import org.jni_zero.NativeClassQualifiedName;
 import org.jni_zero.NativeMethods;
 
@@ -84,22 +85,26 @@ public class PolicyMap {
     @NativeMethods
     public interface Natives {
         @NativeClassQualifiedName("PolicyMapAndroid")
-        boolean hasValue(long nativePolicyMap, String policy);
+        boolean hasValue(long nativePolicyMap, @JniType("std::string") String policy);
 
         @NativeClassQualifiedName("PolicyMapAndroid")
-        int getIntValue(long nativePolicyMap, String policy);
+        int getIntValue(long nativePolicyMap, @JniType("std::string") String policy);
 
         @NativeClassQualifiedName("PolicyMapAndroid")
-        boolean getBooleanValue(long nativePolicyMap, String policy);
+        boolean getBooleanValue(long nativePolicyMap, @JniType("std::string") String policy);
 
         @NativeClassQualifiedName("PolicyMapAndroid")
-        @Nullable String getStringValue(long nativePolicyMap, String policy);
+        @JniType("std::optional<std::string>")
+        @Nullable String getStringValue(
+                long nativePolicyMap, @JniType("std::string") String policy);
 
         @NativeClassQualifiedName("PolicyMapAndroid")
-        @Nullable String getListValue(long nativePolicyMap, String policy);
+        @JniType("std::optional<std::string>")
+        @Nullable String getListValue(long nativePolicyMap, @JniType("std::string") String policy);
 
         @NativeClassQualifiedName("PolicyMapAndroid")
-        @Nullable String getDictValue(long nativePolicyMap, String policy);
+        @JniType("std::optional<std::string>")
+        @Nullable String getDictValue(long nativePolicyMap, @JniType("std::string") String policy);
 
         @NativeClassQualifiedName("PolicyMapAndroid")
         boolean equals(long nativePolicyMap, long nativeOtherPolicyMap);

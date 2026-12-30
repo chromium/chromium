@@ -5,10 +5,10 @@
 #ifndef COMPONENTS_POLICY_CORE_COMMON_ANDROID_POLICY_CONVERTER_H_
 #define COMPONENTS_POLICY_CORE_COMMON_ANDROID_POLICY_CONVERTER_H_
 
-#include <jni.h>
-
+#include <cstdint>
 #include <optional>
 #include <string>
+#include <vector>
 
 #include "base/memory/raw_ptr.h"
 #include "base/values.h"
@@ -46,18 +46,11 @@ class POLICY_EXPORT PolicyConverter {
   jni_zero::ScopedJavaLocalRef<JPolicyConverter> GetJavaObject();
 
   // To be called from Java:
-  void SetPolicyBoolean(JNIEnv* env,
-                        jni_zero::JavaRef<jstring> policyKey,
-                        bool value);
-  void SetPolicyInteger(JNIEnv* env,
-                        jni_zero::JavaRef<jstring> policyKey,
-                        int32_t value);
-  void SetPolicyString(JNIEnv* env,
-                       jni_zero::JavaRef<jstring> policyKey,
-                       jni_zero::JavaRef<jstring> value);
-  void SetPolicyStringArray(JNIEnv* env,
-                            jni_zero::JavaRef<jstring> policyKey,
-                            jni_zero::JavaRef<JArray<jstring>> value);
+  void SetPolicyBoolean(const std::string& policy_key, bool value);
+  void SetPolicyInteger(const std::string& policy_key, int32_t value);
+  void SetPolicyString(const std::string& policy_key, std::string&& value);
+  void SetPolicyStringArray(const std::string& policy_key,
+                            std::vector<std::string>&& value);
 
   // Converts the passed in value to the type desired by the schema. If the
   // value is not convertible, it is returned unchanged, so the policy system
@@ -68,11 +61,6 @@ class POLICY_EXPORT PolicyConverter {
   // Public for testing.
   static std::optional<base::Value> ConvertValueToSchema(base::Value value,
                                                          const Schema& schema);
-
-  // Public for testing.
-  static base::ListValue ConvertJavaStringArrayToListValue(
-      JNIEnv* env,
-      jni_zero::JavaRef<JArray<jstring>> array);
 
   // Exposes `SetPolicyValue` for testing purposes.
   void SetPolicyValueForTesting(const std::string& key, base::Value raw_value);

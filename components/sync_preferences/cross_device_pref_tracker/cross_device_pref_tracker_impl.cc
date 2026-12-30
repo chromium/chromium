@@ -12,6 +12,7 @@
 #include <functional>
 #include <iterator>
 #include <string>
+#include <string_view>
 #include <tuple>
 #include <utility>
 #include <vector>
@@ -1084,7 +1085,7 @@ void CrossDevicePrefTrackerImpl::NotifyRemotePrefChanged(
 #if BUILDFLAG(IS_ANDROID)
   TimestampedPrefValueBridge bridge(timestamped_value);
   java_object_->onRemotePrefChanged(
-      jni_zero::AttachCurrentThread(), tracked_pref_name.data(),
+      jni_zero::AttachCurrentThread(), tracked_pref_name,
       bridge.GetJavaObject(), static_cast<int>(remote_device_info.os_type()),
       static_cast<int>(remote_device_info.form_factor()));
 #endif  // BUILDFLAG(IS_ANDROID)
@@ -1400,13 +1401,13 @@ int CrossDevicePrefTrackerImpl::GetServiceStatus(JNIEnv* env) const {
 ScopedJavaLocalRef<JArray<JTimestampedPrefValue<jobject>>>
 CrossDevicePrefTrackerImpl::GetValues(
     JNIEnv* env,
-    jni_zero::JavaRef<jstring> pref_name,
+    const std::string& pref_name,
     std::optional<int> os_type,
     std::optional<int> form_factor,
     std::optional<int64_t> max_sync_recency_microseconds) const {
   std::vector<ScopedJavaLocalRef<JTimestampedPrefValue<jobject>>> result;
   std::vector<TimestampedPrefValue> timestamped_pref_values = GetValues(
-      base::android::ConvertJavaStringToUTF8(env, pref_name),
+      pref_name,
       ToDeviceFilter(os_type, form_factor, max_sync_recency_microseconds));
   for (const auto& timestamped_pref_value : timestamped_pref_values) {
     TimestampedPrefValueBridge bridge(timestamped_pref_value);
@@ -1420,14 +1421,13 @@ CrossDevicePrefTrackerImpl::GetValues(
 
 ScopedJavaLocalRef<JTimestampedPrefValue<jobject>>
 CrossDevicePrefTrackerImpl::GetMostRecentValue(
-    JNIEnv* env,
-    jni_zero::JavaRef<jstring> pref_name,
+    const std::string& pref_name,
     std::optional<int> os_type,
     std::optional<int> form_factor,
     std::optional<int64_t> max_sync_recency_microseconds) const {
   std::optional<TimestampedPrefValue> timestamped_pref_value =
       GetMostRecentValue(
-          base::android::ConvertJavaStringToUTF8(env, pref_name),
+          pref_name,
           ToDeviceFilter(os_type, form_factor, max_sync_recency_microseconds));
   if (!timestamped_pref_value.has_value()) {
     return nullptr;

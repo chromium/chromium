@@ -16,10 +16,13 @@
 
 #if BUILDFLAG(IS_ANDROID)
 #include "base/android/jni_string.h"
-#include "components/signin/public/android/jni_headers/AccountInfo_jni.h"
-#include "components/signin/public/android/jni_headers/CoreAccountInfo_jni.h"
+#include "third_party/jni_zero/default_conversions.h"
 #include "ui/gfx/android/java_bitmap.h"
 #include "ui/gfx/image/image_skia.h"
+
+// Must come after headers that provide symbols used by @JniType.
+#include "components/signin/public/android/jni_headers/AccountInfo_jni.h"
+#include "components/signin/public/android/jni_headers/CoreAccountInfo_jni.h"
 #endif
 
 using signin::constants::kNoHostedDomainFound;
@@ -487,14 +490,11 @@ jni_zero::ScopedJavaLocalRef<JAccountInfo> ConvertToJavaAccountInfo(
   CHECK(!account_info.IsEmpty());
   // Null domain means that the management status is unknown, which is
   // represented by `null` hostedDomain on the Java side.
-  std::optional<std::string_view> maybe_hosted_domain =
+  std::optional<std::string_view> hosted_domain =
       account_info.GetHostedDomain();
-  jni_zero::ScopedJavaLocalRef<jstring> hosted_domain =
-      maybe_hosted_domain.has_value()
-          ? base::android::ConvertUTF8ToJavaString(
-                env, maybe_hosted_domain->empty() ? kNoHostedDomainFound
-                                                  : *maybe_hosted_domain)
-          : nullptr;
+  if (hosted_domain.has_value() && hosted_domain->empty()) {
+    hosted_domain = kNoHostedDomainFound;
+  }
   std::optional<gfx::Image> maybe_account_image = account_info.GetAvatarImage();
   jni_zero::ScopedJavaLocalRef<JBitmap> account_image =
       maybe_account_image.has_value()
@@ -502,11 +502,9 @@ jni_zero::ScopedJavaLocalRef<JAccountInfo> ConvertToJavaAccountInfo(
                 *maybe_account_image->AsImageSkia().bitmap())
           : nullptr;
   return AccountInfoJni::New(
-      env, account_info.GetAccountId(), std::string(account_info.GetEmail()),
-      account_info.GetGaiaId(),
-      std::string(account_info.GetFullName().value_or("")),
-      std::string(account_info.GetGivenName().value_or("")), hosted_domain,
-      account_image,
+      env, account_info.GetAccountId(), account_info.GetEmail(),
+      account_info.GetGaiaId(), account_info.GetFullName().value_or(""),
+      account_info.GetGivenName().value_or(""), hosted_domain, account_image,
       account_info.GetAccountCapabilities().ConvertToJavaAccountCapabilities(
           env));
 }
@@ -544,8 +542,7 @@ AccountInfo ConvertFromJavaAccountInfo(
   // Unknown hosted domain is represented by a null Java string which is
   // converted to an empty std::string. Do not call `SetHostedDomain()` in this
   // case.
-  if (std::string hosted_domain = base::android::ConvertJavaStringToUTF8(
-          j_account_info->getRawHostedDomain(env));
+  if (std::string hosted_domain = j_account_info->getRawHostedDomain(env);
       !hosted_domain.empty()) {
     builder.SetHostedDomain(hosted_domain);
   }

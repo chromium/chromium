@@ -6,17 +6,17 @@
 
 #include <stddef.h>
 
-#include "base/android/jni_array.h"
-#include "base/android/jni_string.h"
+#include <string>
+
 #include "base/json/json_writer.h"
 #include "base/types/expected_macros.h"
 #include "base/values.h"
+#include "components/policy/core/common/policy_bundle.h"
+#include "components/policy/core/common/policy_map.h"
+#include "components/policy/core/common/policy_namespace.h"
 #include "components/policy/core/common/schema.h"
+#include "components/policy/core/common/schema_registry.h"
 #include "testing/gtest/include/gtest/gtest.h"
-#include "third_party/jni_zero/jni_zero.h"
-
-using jni_zero::JavaRef;
-using jni_zero::ScopedJavaLocalRef;
 
 namespace policy {
 namespace android {
@@ -54,28 +54,6 @@ class PolicyConverterTest : public testing::Test {
     std::string json_string;
     EXPECT_TRUE(base::JSONWriter::Write(converted_value.value(), &json_string));
     return json_string;
-  }
-
-  // Uses `PolicyConverter::ConvertJavaStringArrayToListValue` to convert the
-  // passed in java array and serializes the result to JSON, to make it easier
-  // to compare with `EXPECT_EQ`.
-  std::string ConvertJavaStringArrayToListValue(
-      JNIEnv* env,
-      JavaRef<JArray<jstring>> java_array) {
-    base::ListValue list =
-        PolicyConverter::ConvertJavaStringArrayToListValue(env, java_array);
-
-    std::string json_string;
-    EXPECT_TRUE(base::JSONWriter::Write(list, &json_string));
-
-    return json_string;
-  }
-
-  // Converts the passed in values to a java string array
-  ScopedJavaLocalRef<JArray<jstring>> MakeJavaStringArray(
-      JNIEnv* env,
-      std::vector<std::string> values) {
-    return jni_zero::NewStringArray(env, values);
   }
 
   Schema schema_;
@@ -153,13 +131,24 @@ TEST_F(PolicyConverterTest, ConvertToListValue) {
           .has_value());
 }
 
-TEST_F(PolicyConverterTest, ConvertFromJavaListToListValue) {
-  JNIEnv* env = jni_zero::AttachCurrentThread();
-  EXPECT_EQ("[\"foo\",\"bar\",\"baz\"]",
-            ConvertJavaStringArrayToListValue(
-                env, MakeJavaStringArray(env, {"foo", "bar", "baz"})));
-  EXPECT_EQ("[]", ConvertJavaStringArrayToListValue(
-                      env, MakeJavaStringArray(env, {})));
+TEST_F(PolicyConverterTest, SetPolicyStringArray) {
+  PolicyNamespace ns(POLICY_DOMAIN_CHROME, std::string());
+  SchemaRegistry registry;
+  registry.RegisterComponent(ns, schema_);
+  PolicyConverter converter(&registry);
+
+  converter.SetPolicyStringArray("list", {"foo", "bar", "baz"});
+  PolicyBundle bundle = converter.GetPolicyBundle();
+  const base::Value* value =
+      bundle.Get(ns).GetValue("list", base::Value::Type::LIST);
+  ASSERT_NE(nullptr, value);
+  EXPECT_EQ("[\"foo\",\"bar\",\"baz\"]", base::WriteJson(*value));
+
+  converter.SetPolicyStringArray("list", {});
+  bundle = converter.GetPolicyBundle();
+  value = bundle.Get(ns).GetValue("list", base::Value::Type::LIST);
+  ASSERT_NE(nullptr, value);
+  EXPECT_EQ("[]", base::WriteJson(*value));
 }
 
 TEST_F(PolicyConverterTest, ConvertToDictValue) {

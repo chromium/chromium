@@ -18,11 +18,14 @@
 
 #if BUILDFLAG(IS_ANDROID)
 #include "base/android/jni_string.h"
-#include "components/signin/public/android/jni_headers/AccountInfo_jni.h"
-#include "components/signin/public/android/jni_headers/CoreAccountInfo_jni.h"
+#include "third_party/jni_zero/default_conversions.h"
 #include "third_party/jni_zero/jni_zero.h"
 #include "ui/gfx/android/java_bitmap.h"
 #include "ui/gfx/image/image_skia.h"
+
+// Must come after headers that provide symbols used by @JniType.
+#include "components/signin/public/android/jni_headers/AccountInfo_jni.h"
+#include "components/signin/public/android/jni_headers/CoreAccountInfo_jni.h"
 #endif
 
 using signin::constants::kNoHostedDomainFound;
@@ -451,9 +454,7 @@ TEST_F(AccountInfoTest, ConvertAccountInfoToJavaAccountInfo) {
             CoreAccountId::FromGaiaId(GaiaId("test_gaia_id")));
   EXPECT_EQ(j_account_info->getFullName(env), "test_full_name");
   EXPECT_EQ(j_account_info->getGivenName(env), "test_given_name");
-  EXPECT_EQ(base::android::ConvertJavaStringToUTF8(
-                j_account_info->getRawHostedDomain(env)),
-            "test_hosted_domain");
+  EXPECT_EQ(j_account_info->getRawHostedDomain(env), "test_hosted_domain");
   EXPECT_EQ(AccountCapabilities::ConvertFromJavaAccountCapabilities(
                 env, j_account_info->getAccountCapabilities(env)),
             capabilities);
@@ -484,8 +485,7 @@ TEST_F(AccountInfoTest, ConvertFromJavaAccountInfo) {
   jni_zero::ScopedJavaLocalRef<JAccountInfo> accountInfo = AccountInfoJni::New(
       env, CoreAccountId::FromGaiaId(GaiaId("test_gaia_id")),
       "test_email@example.com", GaiaId("test_gaia_id"), "test_full_name",
-      "test_given_name",
-      base::android::ConvertUTF8ToJavaString(env, "test_hosted_domain"),
+      "test_given_name", "test_hosted_domain",
       gfx::ConvertToJavaBitmap(
           *gfx::test::CreateImage(250, 150).AsImageSkia().bitmap()),
       capabilities.ConvertToJavaAccountCapabilities(env));

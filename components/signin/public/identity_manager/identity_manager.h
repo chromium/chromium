@@ -580,9 +580,8 @@ class IdentityManager : public KeyedService,
       jni_zero::JavaRef<JCoreAccountId> j_account_id) const;
 
   jni_zero::ScopedJavaLocalRef<JAccountInfo>
-  FindExtendedAccountInfoByEmailAddress(
-      JNIEnv* env,
-      jni_zero::JavaRef<jstring> j_email) const;
+  FindExtendedAccountInfoByEmailAddress(JNIEnv* env,
+                                        const std::string& email) const;
 
   // Returns true if the browser allows the primary account to be cleared.
   bool IsClearPrimaryAccountAllowed() const;

@@ -6,6 +6,7 @@
 
 #include <string_view>
 
+#include "base/android/jni_string.h"
 #include "base/logging.h"
 #include "components/supervised_user/core/common/supervised_user_constants.h"
 #include "third_party/jni_zero/jni_zero.h"
@@ -50,8 +51,7 @@ void ContentFiltersObserverBridge::NotifyObservers() {
 void ContentFiltersObserverBridge::Init() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
   bridge_ = ContentFiltersObserverBridgeJni::New(
-      env, reinterpret_cast<int64_t>(this),
-      base::android::ConvertUTF8ToJavaString(env, setting_name_));
+      env, reinterpret_cast<int64_t>(this), setting_name_);
 }
 
 void ContentFiltersObserverBridge::Shutdown() {

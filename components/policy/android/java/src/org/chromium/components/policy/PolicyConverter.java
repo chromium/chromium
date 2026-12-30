@@ -10,6 +10,7 @@ import androidx.annotation.VisibleForTesting;
 
 import org.jni_zero.CalledByNative;
 import org.jni_zero.JNINamespace;
+import org.jni_zero.JniType;
 import org.jni_zero.NativeMethods;
 import org.json.JSONArray;
 import org.json.JSONException;
@@ -145,12 +146,22 @@ public class PolicyConverter {
 
     @NativeMethods
     interface Natives {
-        void setPolicyBoolean(long nativePolicyConverter, String policyKey, boolean value);
+        void setPolicyBoolean(
+                long nativePolicyConverter,
+                @JniType("std::string") String policyKey,
+                boolean value);
 
-        void setPolicyInteger(long nativePolicyConverter, String policyKey, int value);
+        void setPolicyInteger(
+                long nativePolicyConverter, @JniType("std::string") String policyKey, int value);
 
-        void setPolicyString(long nativePolicyConverter, String policyKey, String value);
+        void setPolicyString(
+                long nativePolicyConverter,
+                @JniType("std::string") String policyKey,
+                @JniType("std::string") String value);
 
-        void setPolicyStringArray(long nativePolicyConverter, String policyKey, String[] value);
+        void setPolicyStringArray(
+                long nativePolicyConverter,
+                @JniType("std::string") String policyKey,
+                @JniType("std::vector<std::string>") String[] value);
     }
 }

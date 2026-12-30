@@ -136,7 +136,7 @@ class CrossDevicePrefTracker : public KeyedService {
   // name.
   virtual jni_zero::ScopedJavaLocalRef<JArray<JTimestampedPrefValue<jobject>>>
   GetValues(JNIEnv* env,
-            jni_zero::JavaRef<jstring> pref_name,
+            const std::string& pref_name,
             std::optional<int> os_type,
             std::optional<int> form_factor,
             std::optional<int64_t> max_sync_recency_microseconds) const = 0;
@@ -144,8 +144,7 @@ class CrossDevicePrefTracker : public KeyedService {
   // name.
   virtual jni_zero::ScopedJavaLocalRef<JTimestampedPrefValue<jobject>>
   GetMostRecentValue(
-      JNIEnv* env,
-      jni_zero::JavaRef<jstring> pref_name,
+      const std::string& pref_name,
       std::optional<int> os_type,
       std::optional<int> form_factor,
       std::optional<int64_t> max_sync_recency_microseconds) const = 0;

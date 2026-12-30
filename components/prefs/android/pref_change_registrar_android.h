@@ -5,6 +5,8 @@
 #ifndef COMPONENTS_PREFS_ANDROID_PREF_CHANGE_REGISTRAR_ANDROID_H_
 #define COMPONENTS_PREFS_ANDROID_PREF_CHANGE_REGISTRAR_ANDROID_H_
 
+#include <string>
+
 #include "base/memory/raw_ptr.h"
 #include "components/prefs/android/jni_headers/PrefChangeRegistrar_shared_jni.h"
 #include "components/prefs/pref_change_registrar.h"
@@ -24,8 +26,8 @@ class PrefChangeRegistrarAndroid {
   PrefChangeRegistrarAndroid& operator=(const PrefChangeRegistrarAndroid&) =
       delete;
 
-  void Add(JNIEnv* env, jni_zero::JavaRef<jstring> j_preference);
-  void Remove(JNIEnv* env, jni_zero::JavaRef<jstring> j_preference);
+  void Add(const std::string& preference);
+  void Remove(const std::string& preference);
 
  private:
   ~PrefChangeRegistrarAndroid();

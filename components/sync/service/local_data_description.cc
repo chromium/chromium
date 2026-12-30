@@ -18,13 +18,11 @@
 #include "url/gurl.h"
 
 #if BUILDFLAG(IS_ANDROID)
-#include "base/android/jni_array.h"
 #include "base/android/jni_string.h"
+#include "third_party/jni_zero/default_conversions.h"
 
 // Must come after all includes for JniType conversions.
 #include "components/sync/android/jni_headers/LocalDataDescription_jni.h"
-
-using base::android::ToJavaArrayOfStrings;
 #endif
 
 namespace syncer {
@@ -101,10 +99,9 @@ jni_zero::ScopedJavaLocalRef<JLocalDataDescription>
 ConvertToJavaLocalDataDescription(
     JNIEnv* env,
     const LocalDataDescription& local_data_description) {
-  return LocalDataDescriptionJni::New(
-      env, local_data_description.item_count,
-      base::android::ToJavaArrayOfStrings(env, local_data_description.domains),
-      local_data_description.domain_count);
+  return LocalDataDescriptionJni::New(env, local_data_description.item_count,
+                                      local_data_description.domains,
+                                      local_data_description.domain_count);
 }
 
 static std::u16string JNI_LocalDataDescription_GetDomainsDisplayText(

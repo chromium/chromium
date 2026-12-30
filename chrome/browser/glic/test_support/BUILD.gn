@@ -86,7 +86,6 @@ source_set("test_support") {
     deps += [
       "//chrome/browser/glic/android:test_support_jni_headers",
       "//chrome/browser/ui/side_panel/android",
-      "//components/signin/public/android:jni_headers",
       "//google_apis/gaia/android:jni_headers",
     ]
   }

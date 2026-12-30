@@ -4,20 +4,12 @@
 
 #include "components/policy/core/common/android/android_combined_policy_provider.h"
 
-#include <jni.h>
-
-#include "base/android/jni_string.h"
 #include "base/values.h"
 #include "components/policy/core/common/android/policy_converter.h"
 #include "components/policy/core/common/policy_bundle.h"
 #include "components/policy/core/common/schema.h"
 #include "components/policy/core/common/schema_registry.h"
 #include "testing/gtest/include/gtest/gtest.h"
-#include "third_party/jni_zero/jni_zero.h"
-
-using base::android::ConvertUTF8ToJavaString;
-using jni_zero::AttachCurrentThread;
-using jni_zero::ScopedJavaLocalRef;
 
 namespace policy {
 
@@ -65,12 +57,8 @@ TEST_F(AndroidCombinedPolicyProviderTest, FlushPolices) {
   SchemaRegistry registry;
   registry.RegisterComponent(ns, *schema);
   AndroidCombinedPolicyProvider manager(&registry);
-  JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jstring> jpolicy =
-      ConvertUTF8ToJavaString(env, "TestPolicy");
-  ScopedJavaLocalRef<jstring> jvalue =
-      ConvertUTF8ToJavaString(env, "TestValue");
-  manager.GetPolicyConverterForTesting()->SetPolicyString(env, jpolicy, jvalue);
+  manager.GetPolicyConverterForTesting()->SetPolicyString("TestPolicy",
+                                                          "TestValue");
   manager.FlushPolicies();
   const PolicyBundle& bundle = manager.policies();
   const PolicyMap& map = bundle.Get(ns);

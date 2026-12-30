@@ -76,7 +76,7 @@ public class PrefChangeRegistrar {
     }
 
     @CalledByNative
-    private void onPreferenceChange(String preference) {
+    private void onPreferenceChange(@JniType("std::string") String preference) {
         assert mObservers.get(preference) != null
                 : "Notification from unregistered preference changes.";
         mObservers.get(preference).onPreferenceChange();
@@ -86,9 +86,10 @@ public class PrefChangeRegistrar {
     public interface Natives {
         long init(PrefChangeRegistrar self, @JniType("PrefService*") PrefService prefService);
 
-        void add(long nativePrefChangeRegistrarAndroid, String preference);
+        void add(long nativePrefChangeRegistrarAndroid, @JniType("std::string") String preference);
 
-        void remove(long nativePrefChangeRegistrarAndroid, String preference);
+        void remove(
+                long nativePrefChangeRegistrarAndroid, @JniType("std::string") String preference);
 
         void destroy(long nativePrefChangeRegistrarAndroid);
     }

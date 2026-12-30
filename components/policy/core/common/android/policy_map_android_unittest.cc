@@ -6,12 +6,16 @@
 
 #include <jni.h>
 
+#include <optional>
+#include <string>
+#include <string_view>
 #include <vector>
 
 #include "base/android/jni_string.h"
 #include "base/memory/raw_ptr.h"
 #include "base/values.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/jni_zero/default_conversions.h"
 #include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
@@ -40,64 +44,53 @@ class PolicyMapAndroidTest : public ::testing::Test {
   PolicyMapAndroid policy_map_android_{policy_map_};
   jni_zero::ScopedJavaLocalRef<JPolicyMapTestSupporter> j_support_ =
       PolicyMapTestSupporterJni::New(env_, policy_map_android_.GetJavaObject());
-  jni_zero::ScopedJavaLocalRef<jstring> policy_name_android_ =
-      base::android::ConvertUTF8ToJavaString(env_, kPolicyName);
 };
 
 TEST_F(PolicyMapAndroidTest, IntPolicy) {
-  j_support_->verifyIntPolicy(env_, policy_name_android_, /*hasValue=*/false,
+  j_support_->verifyIntPolicy(env_, kPolicyName, /*hasValue=*/false,
                               /*expectedValue=*/0);
   int value = 42;
   SetPolicy(base::Value(value));
-  j_support_->verifyIntPolicy(env_, policy_name_android_, /*hasValue=*/true,
-                              value);
+  j_support_->verifyIntPolicy(env_, kPolicyName, /*hasValue=*/true, value);
 
   value = -42;
   SetPolicy(base::Value(value));
-  j_support_->verifyIntPolicy(env_, policy_name_android_, /*hasValue=*/true,
-                              value);
+  j_support_->verifyIntPolicy(env_, kPolicyName, /*hasValue=*/true, value);
 }
 
 TEST_F(PolicyMapAndroidTest, BooleanPolicy) {
-  j_support_->verifyBooleanPolicy(env_, policy_name_android_,
+  j_support_->verifyBooleanPolicy(env_, kPolicyName,
                                   /*hasValue=*/false, /*expectedValue=*/false);
   bool value = true;
   SetPolicy(base::Value(value));
-  j_support_->verifyBooleanPolicy(env_, policy_name_android_, /*hasValue=*/true,
-                                  value);
+  j_support_->verifyBooleanPolicy(env_, kPolicyName, /*hasValue=*/true, value);
 }
 
 TEST_F(PolicyMapAndroidTest, StringPolicy) {
-  j_support_->verifyStringPolicy(env_, policy_name_android_,
-                                 /*expectedValue=*/nullptr);
+  j_support_->verifyStringPolicy(env_, kPolicyName,
+                                 /*expectedValue=*/std::nullopt);
   std::string value = "policy-value";
   SetPolicy(base::Value(value));
-  j_support_->verifyStringPolicy(
-      env_, policy_name_android_,
-      base::android::ConvertUTF8ToJavaString(env_, value));
+  j_support_->verifyStringPolicy(env_, kPolicyName, value);
 }
 
 TEST_F(PolicyMapAndroidTest, DictPolicy) {
-  j_support_->verifyDictPolicy(env_, policy_name_android_,
-                               /*expectedValue=*/nullptr);
+  j_support_->verifyDictPolicy(env_, kPolicyName,
+                               /*expectedValue=*/std::nullopt);
   base::DictValue value;
   value.Set("key", 42);
   SetPolicy(base::Value(std::move(value)));
-  j_support_->verifyDictPolicy(
-      env_, policy_name_android_,
-      base::android::ConvertUTF8ToJavaString(env_, R"({"key":42})"));
+  j_support_->verifyDictPolicy(env_, kPolicyName, R"({"key":42})");
 }
 
 TEST_F(PolicyMapAndroidTest, ListPolicy) {
-  j_support_->verifyListPolicy(env_, policy_name_android_,
-                               /*expectedValue=*/nullptr);
+  j_support_->verifyListPolicy(env_, kPolicyName,
+                               /*expectedValue=*/std::nullopt);
   base::ListValue value;
   value.Append("value-1");
   value.Append("value-2");
   SetPolicy(base::Value(std::move(value)));
-  j_support_->verifyListPolicy(
-      env_, policy_name_android_,
-      base::android::ConvertUTF8ToJavaString(env_, R"(["value-1","value-2"])"));
+  j_support_->verifyListPolicy(env_, kPolicyName, R"(["value-1","value-2"])");
 }
 
 }  // namespace android

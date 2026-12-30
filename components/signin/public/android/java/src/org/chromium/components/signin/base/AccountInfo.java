@@ -116,11 +116,11 @@ public class AccountInfo extends CoreAccountInfo {
     @CalledByNative
     private AccountInfo(
             @JniType("CoreAccountId") CoreAccountId id,
-            @JniType("std::string") String email,
+            @JniType("std::string_view") String email,
             @JniType("GaiaId") GaiaId gaiaId,
-            @JniType("std::string") String fullName,
-            @JniType("std::string") String givenName,
-            @Nullable String hostedDomain,
+            @JniType("std::string_view") String fullName,
+            @JniType("std::string_view") String givenName,
+            @JniType("std::optional<std::string_view>") @Nullable String hostedDomain,
             @Nullable Bitmap accountImage,
             AccountCapabilities accountCapabilities) {
         super(id, email, gaiaId);
@@ -245,7 +245,7 @@ public class AccountInfo extends CoreAccountInfo {
     }
 
     @CalledByNative
-    private @Nullable String getRawHostedDomain() {
+    private @JniType("std::string") @Nullable String getRawHostedDomain() {
         return mHostedDomain;
     }
 }

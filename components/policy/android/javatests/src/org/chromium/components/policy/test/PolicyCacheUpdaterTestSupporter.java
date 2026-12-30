@@ -6,6 +6,7 @@ package org.chromium.components.policy.test;
 
 import org.jni_zero.CalledByNative;
 import org.jni_zero.JNINamespace;
+import org.jni_zero.JniType;
 import org.junit.Assert;
 
 import org.chromium.components.policy.PolicyCache;
@@ -25,7 +26,7 @@ public class PolicyCacheUpdaterTestSupporter {
 
     /** Checks value for {@code policy} is not cached. */
     @CalledByNative
-    private void verifyIntPolicyNotCached(String policy) {
+    private void verifyIntPolicyNotCached(@JniType("std::string") String policy) {
         PolicyCache policyCache = PolicyCache.get();
         policyCache.setReadableForTesting(true);
         Assert.assertNull(policyCache.getIntValue(policy));
@@ -36,7 +37,7 @@ public class PolicyCacheUpdaterTestSupporter {
      * expectedValue}.
      */
     @CalledByNative
-    private void verifyIntPolicyHasValue(String policy, int expectedValue) {
+    private void verifyIntPolicyHasValue(@JniType("std::string") String policy, int expectedValue) {
         PolicyCache policyCache = PolicyCache.get();
         policyCache.setReadableForTesting(true);
         Integer actualValue = policyCache.getIntValue(policy);

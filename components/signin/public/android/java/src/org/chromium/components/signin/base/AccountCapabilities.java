@@ -8,6 +8,7 @@ import androidx.annotation.VisibleForTesting;
 
 import org.jni_zero.CalledByNative;
 import org.jni_zero.JNINamespace;
+import org.jni_zero.JniType;
 
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.components.signin.AccountCapabilitiesConstants;
@@ -27,7 +28,9 @@ public class AccountCapabilities {
     private final Map<String, Boolean> mAccountCapabilities;
 
     @CalledByNative
-    public AccountCapabilities(String[] capabilityNames, boolean[] capabilityValues) {
+    public AccountCapabilities(
+            @JniType("std::vector<std::string>") String[] capabilityNames,
+            @JniType("std::vector<bool>") boolean[] capabilityValues) {
         mAccountCapabilities = new HashMap<>();
         assert capabilityNames.length == capabilityValues.length;
         for (int i = 0; i < capabilityNames.length; i += 1) {
@@ -217,7 +220,7 @@ public class AccountCapabilities {
      * @return the capability value associated to the name.
      */
     @CalledByNative
-    public @Tribool int getCapabilityByName(String capabilityName) {
+    public @Tribool int getCapabilityByName(@JniType("std::string_view") String capabilityName) {
         if (!mAccountCapabilities.containsKey(capabilityName)) {
             return Tribool.UNKNOWN;
         }
