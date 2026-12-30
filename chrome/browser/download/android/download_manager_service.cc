@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <memory>
 #include <optional>
+#include <vector>
 
 #include "base/android/callback_android.h"
 #include "base/android/jni_string.h"
@@ -21,6 +22,7 @@
 #include "base/time/time.h"
 #include "chrome/browser/android/flags/chrome_cached_flags.h"
 #include "chrome/browser/android/profile_key_startup_accessor.h"
+#include "chrome/browser/browser_process.h"
 #include "chrome/browser/download/android/download_controller.h"
 #include "chrome/browser/download/android/download_startup_utils.h"
 #include "chrome/browser/download/android/download_utils.h"
@@ -34,6 +36,7 @@
 #include "chrome/browser/profiles/profile_manager.h"
 #include "chrome/common/chrome_constants.h"
 #include "components/download/network/android/network_status_listener_android.h"
+#include "components/download/public/common/all_download_event_notifier.h"
 #include "components/download/public/common/android/auto_resumption_handler.h"
 #include "components/download/public/common/download_features.h"
 #include "components/download/public/common/download_item.h"
@@ -187,8 +190,12 @@ void DownloadManagerService::Init(JavaRef<JDownloadManagerService> obj,
                                   bool is_profile_added) {
   java_ref_.Reset(obj);
   if (is_profile_added) {
-    OnProfileAdded(
-        ProfileManager::GetActiveUserProfile()->GetOriginalProfile());
+    if (g_browser_process && g_browser_process->profile_manager()) {
+      for (Profile* profile :
+           g_browser_process->profile_manager()->GetLoadedProfiles()) {
+        OnProfileAdded(profile->GetOriginalProfile());
+      }
+    }
   } else {
     // In reduced mode, only non-incognito downloads should be loaded.
     ResetCoordinatorIfNeeded(
@@ -197,15 +204,41 @@ void DownloadManagerService::Init(JavaRef<JDownloadManagerService> obj,
 }
 
 void DownloadManagerService::OnProfileAdded(Profile* profile) {
-  InitializeForProfile(profile->GetProfileKey());
-  observed_profiles_.AddObservation(profile);
-  for (Profile* otr : profile->GetAllOffTheRecordProfiles())
-    InitializeForProfile(otr->GetProfileKey());
+  if (!profile) {
+    return;
+  }
+  Profile* original_profile = profile->GetOriginalProfile();
+  if (original_profile->ShutdownStarted()) {
+    return;
+  }
+  if (!observed_profiles_.IsObservingSource(original_profile)) {
+    observed_profiles_.AddObservation(original_profile);
+  }
+  InitializeForProfile(original_profile->GetProfileKey());
+  for (Profile* otr : original_profile->GetAllOffTheRecordProfiles()) {
+    OnOffTheRecordProfileCreated(otr);
+  }
 }
 
 void DownloadManagerService::OnOffTheRecordProfileCreated(
     Profile* off_the_record) {
+  if (!off_the_record || off_the_record->ShutdownStarted()) {
+    return;
+  }
+  if (!observed_profiles_.IsObservingSource(off_the_record)) {
+    observed_profiles_.AddObservation(off_the_record);
+  }
   InitializeForProfile(off_the_record->GetProfileKey());
+}
+
+void DownloadManagerService::OnProfileWillBeDestroyed(Profile* profile) {
+  observed_profiles_.RemoveObservation(profile);
+  ProfileKey* profile_key = profile->GetProfileKey();
+  std::erase(profiles_with_pending_get_downloads_actions_, profile_key);
+  if (auto it = coordinators_.find(profile_key); it != coordinators_.end()) {
+    it->second->GetNotifier()->RemoveObserver(this);
+    coordinators_.erase(it);
+  }
 }
 
 void DownloadManagerService::OpenDownload(download::DownloadItem* download,
@@ -365,9 +398,12 @@ void DownloadManagerService::OnDownloadsInitialized(
 
 void DownloadManagerService::OnManagerGoingDown(
     download::SimpleDownloadManagerCoordinator* coordinator) {
-  for (auto it = coordinators_.begin(); it != coordinators_.end(); it++) {
+  for (auto it = coordinators_.begin(); it != coordinators_.end(); ++it) {
     if (it->second == coordinator) {
-      coordinators_.erase(it->first);
+      ProfileKey* profile_key = it->first;
+      std::erase(profiles_with_pending_get_downloads_actions_, profile_key);
+      coordinator->GetNotifier()->RemoveObserver(this);
+      coordinators_.erase(it);
       break;
     }
   }
@@ -581,8 +617,8 @@ void DownloadManagerService::UpdateCoordinator(
 
 download::SimpleDownloadManagerCoordinator*
 DownloadManagerService::GetCoordinator(ProfileKey* profile_key) {
-  CHECK(coordinators_.contains(profile_key), base::NotFatalUntil::M161);
-  return coordinators_[profile_key];
+  auto it = coordinators_.find(profile_key);
+  return it != coordinators_.end() ? it->second.get() : nullptr;
 }
 
 void DownloadManagerService::RenameDownload(

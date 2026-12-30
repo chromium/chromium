@@ -4,6 +4,8 @@
 
 package org.chromium.components.offline_items_collection;
 
+import androidx.annotation.VisibleForTesting;
+
 import org.jni_zero.CalledByNative;
 import org.jni_zero.JNINamespace;
 import org.jni_zero.JniType;
@@ -103,6 +105,7 @@ public class OfflineContentAggregatorBridge implements OfflineContentProvider {
 
     @Override
     public void getVisualsForItem(ContentId id, VisualsCallback callback) {
+        if (mNativeOfflineContentAggregatorBridge == 0) return;
         OfflineContentAggregatorBridgeJni.get()
                 .getVisualsForItem(
                         mNativeOfflineContentAggregatorBridge, id.namespace, id.id, callback);
@@ -110,6 +113,7 @@ public class OfflineContentAggregatorBridge implements OfflineContentProvider {
 
     @Override
     public void getShareInfoForItem(ContentId id, ShareCallback callback) {
+        if (mNativeOfflineContentAggregatorBridge == 0) return;
         OfflineContentAggregatorBridgeJni.get()
                 .getShareInfoForItem(
                         mNativeOfflineContentAggregatorBridge, id.namespace, id.id, callback);
@@ -117,6 +121,7 @@ public class OfflineContentAggregatorBridge implements OfflineContentProvider {
 
     @Override
     public void renameItem(ContentId id, String name, Callback</*RenameResult*/ Integer> callback) {
+        if (mNativeOfflineContentAggregatorBridge == 0) return;
         OfflineContentAggregatorBridgeJni.get()
                 .renameItem(
                         mNativeOfflineContentAggregatorBridge, id.namespace, id.id, name, callback);
@@ -178,24 +183,26 @@ public class OfflineContentAggregatorBridge implements OfflineContentProvider {
     }
 
     /**
-     * Called when the C++ OfflineContentAggregatorBridge is destroyed.  This tears down the Java
+     * Called when the C++ OfflineContentAggregatorBridge is destroyed. This tears down the Java
      * component of the JNI bridge so that this class, which may live due to other references, no
      * longer attempts to access the C++ side of the bridge.
      */
+    @VisibleForTesting
     @CalledByNative
-    private void onNativeDestroyed() {
+    void onNativeDestroyed() {
         mNativeOfflineContentAggregatorBridge = 0;
     }
 
     /**
      * A private static factory method meant to be called by the C++ OfflineContentAggregatorBridge.
+     *
      * @param nativeOfflineContentAggregatorBridge A C++ pointer to the
-     * OfflineContentAggregatorBridge.
+     *     OfflineContentAggregatorBridge.
      * @return A new instance of this OfflineContentAggregatorBridge.
      */
+    @VisibleForTesting
     @CalledByNative
-    private static OfflineContentAggregatorBridge create(
-            long nativeOfflineContentAggregatorBridge) {
+    static OfflineContentAggregatorBridge create(long nativeOfflineContentAggregatorBridge) {
         return new OfflineContentAggregatorBridge(nativeOfflineContentAggregatorBridge);
     }
 

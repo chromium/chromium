@@ -162,4 +162,18 @@ if (is_android) {
     testonly = true
     sources = [ "android/native_java_unittests/src/org/chromium/components/offline_items_collection/bridges/OfflineItemBridgeUnitTest.java" ]
   }
+
+  robolectric_library("junit") {
+    testonly = true
+    sources = [ "android/junit/src/org/chromium/components/offline_items_collection/OfflineContentAggregatorBridgeTest.java" ]
+    deps = [
+      ":core_java",
+      "//base:base_java_test_support",
+      "//base:base_junit_test_support",
+      "//base:callback_java",
+      "//third_party/jni_zero:jni_zero_java",
+      "//third_party/junit",
+      "//third_party/mockito:mockito_java",
+    ]
+  }
 }

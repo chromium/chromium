@@ -15,7 +15,6 @@ import org.jni_zero.NativeMethods;
 
 import org.chromium.base.ObserverList;
 import org.chromium.base.ThreadUtils;
-import org.chromium.build.annotations.Initializer;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.components.download.BackgroundNetworkStatusListener.Observer;
@@ -44,9 +43,11 @@ public class NetworkStatusListenerAndroid implements BackgroundNetworkStatusList
         private final Handler mNetworkThreadHandler;
 
         // The object that performs actual network queries on a background thread.
-        private BackgroundNetworkStatusListener mBackgroundNetworkStatusListener;
+        private @Nullable BackgroundNetworkStatusListener mBackgroundNetworkStatusListener;
 
+        private boolean mIsRegistered;
         private boolean mReady;
+        private int mRegistrationGeneration;
         private @ConnectionType int mConnectionType = ConnectionType.CONNECTION_UNKNOWN;
         private final ObserverList<BackgroundNetworkStatusListener.Observer> mObservers =
                 new ObserverList<>();
@@ -57,28 +58,70 @@ public class NetworkStatusListenerAndroid implements BackgroundNetworkStatusList
             HandlerThread handlerThread = new HandlerThread(THREAD_NAME);
             handlerThread.start();
             mNetworkThreadHandler = new Handler(handlerThread.getLooper());
-            mNetworkThreadHandler.post(this::initOnNetworkThread);
         }
 
-        @Initializer
-        private void initOnNetworkThread() {
+        private void initOnNetworkThread(int generation) {
             ThreadUtils.assertOnBackgroundThread();
-            mBackgroundNetworkStatusListener = new BackgroundNetworkStatusListener(this);
+            if (mBackgroundNetworkStatusListener != null) {
+                mBackgroundNetworkStatusListener.unRegister();
+            }
+            mBackgroundNetworkStatusListener =
+                    new BackgroundNetworkStatusListener(
+                            new BackgroundNetworkStatusListener.Observer() {
+                                @Override
+                                public void onNetworkStatusReady(int connectionType) {
+                                    ThreadUtils.assertOnUiThread();
+                                    if (!mIsRegistered || generation != mRegistrationGeneration) {
+                                        return;
+                                    }
+                                    Helper.this.onNetworkStatusReady(connectionType);
+                                }
+
+                                @Override
+                                public void onConnectionTypeChanged(int newConnectionType) {
+                                    ThreadUtils.assertOnUiThread();
+                                    if (!mIsRegistered || generation != mRegistrationGeneration) {
+                                        return;
+                                    }
+                                    Helper.this.onConnectionTypeChanged(newConnectionType);
+                                }
+                            });
+        }
+
+        private void unRegisterOnNetworkThread() {
+            ThreadUtils.assertOnBackgroundThread();
+            if (mBackgroundNetworkStatusListener != null) {
+                mBackgroundNetworkStatusListener.unRegister();
+                mBackgroundNetworkStatusListener = null;
+            }
         }
 
         void start(BackgroundNetworkStatusListener.Observer observer) {
+            ThreadUtils.assertOnUiThread();
             mObservers.addObserver(observer);
+
+            if (!mIsRegistered) {
+                mIsRegistered = true;
+                mReady = false;
+                int generation = ++mRegistrationGeneration;
+                mNetworkThreadHandler.post(() -> initOnNetworkThread(generation));
+                return;
+            }
 
             // Make sure onNetworkStatusReady() is always called for each observer.
             if (mReady) observer.onNetworkStatusReady(mConnectionType);
         }
 
         void stop(BackgroundNetworkStatusListener.Observer observer) {
-            mNetworkThreadHandler.post(
-                    () -> {
-                        mBackgroundNetworkStatusListener.unRegister();
-                    });
+            ThreadUtils.assertOnUiThread();
             mObservers.removeObserver(observer);
+            if (!mObservers.isEmpty() || !mIsRegistered) return;
+
+            mIsRegistered = false;
+            mReady = false;
+            mConnectionType = ConnectionType.CONNECTION_UNKNOWN;
+            mRegistrationGeneration++;
+            mNetworkThreadHandler.post(this::unRegisterOnNetworkThread);
         }
 
         int getCurrentConnectionType() {
@@ -136,8 +179,9 @@ public class NetworkStatusListenerAndroid implements BackgroundNetworkStatusList
         return getSingletonHelper().getCurrentConnectionType();
     }
 
+    @VisibleForTesting
     @CalledByNative
-    private void clearNativePtr() {
+    void clearNativePtr() {
         ThreadUtils.assertOnUiThread();
         getSingletonHelper().stop(this);
         mNativePtr = 0;

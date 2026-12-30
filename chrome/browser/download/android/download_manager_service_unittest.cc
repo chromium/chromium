@@ -8,10 +8,12 @@
 #include <memory>
 #include <string>
 #include <utility>
+#include <vector>
 
 #include "base/android/jni_string.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
+#include "base/memory/raw_ptr.h"
 #include "base/run_loop.h"
 #include "chrome/test/base/testing_profile.h"
 #include "components/download/public/common/all_download_event_notifier.h"
@@ -114,6 +116,16 @@ class DownloadManagerServiceTest : public testing::Test {
       download::SimpleDownloadManagerCoordinator* coordinator,
       ProfileKey* profile_key) {
     service_->UpdateCoordinator(coordinator, profile_key);
+  }
+  void ObserveProfileForTest(Profile* profile) {
+    service_->observed_profiles_.AddObservation(profile);
+  }
+  std::vector<raw_ptr<ProfileKey>>& pending_get_downloads_profiles() {
+    return service_->profiles_with_pending_get_downloads_actions_;
+  }
+  download::SimpleDownloadManagerCoordinator* GetCoordinatorForTest(
+      ProfileKey* profile_key) {
+    return service_->GetCoordinator(profile_key);
   }
 
  protected:
@@ -399,4 +411,48 @@ TEST_F(DownloadManagerServiceTest, CheckForExternallyRemovedDownloads) {
   coordinators().erase(primary_otr->GetProfileKey());
   non_primary_otr_coordinator.GetNotifier()->RemoveObserver(service_.get());
   coordinators().erase(non_primary_otr->GetProfileKey());
+}
+
+// Test that OnProfileWillBeDestroyed removes the ProfileObserver, erases the
+// profile's coordinator and pending GetAllDownloads entries, and leaves a
+// surviving profile untouched.
+TEST_F(DownloadManagerServiceTest, OnProfileWillBeDestroyedCleansUpState) {
+  download::SimpleDownloadManagerCoordinator secondary_coordinator(
+      base::NullCallback());
+  auto secondary_profile = std::make_unique<TestingProfile>();
+  ProfileKey* secondary_key = secondary_profile->GetProfileKey();
+
+  ObserveProfileForTest(secondary_profile.get());
+  UpdateCoordinatorForTest(&secondary_coordinator, secondary_key);
+  pending_get_downloads_profiles().push_back(secondary_key);
+  pending_get_downloads_profiles().push_back(profile_.GetProfileKey());
+
+  // Destroying secondary_profile triggers
+  // ProfileObserver::OnProfileWillBeDestroyed.
+  secondary_profile.reset();
+
+  EXPECT_FALSE(coordinators().contains(secondary_key));
+  EXPECT_TRUE(coordinators().contains(profile_.GetProfileKey()));
+  EXPECT_EQ(nullptr, GetCoordinatorForTest(secondary_key));
+  EXPECT_THAT(pending_get_downloads_profiles(),
+              testing::ElementsAre(profile_.GetProfileKey()));
+}
+
+TEST_F(DownloadManagerServiceTest, IgnoresProfilesWhenShutdownAlreadyStarted) {
+  auto shutting_down_profile = std::make_unique<TestingProfile>();
+  Profile* otr_profile = shutting_down_profile->GetPrimaryOTRProfile(
+      /*create_if_needed=*/true);
+
+  otr_profile->MaybeSendDestroyedNotification();
+  ASSERT_TRUE(otr_profile->ShutdownStarted());
+  service_->OnOffTheRecordProfileCreated(otr_profile);
+  EXPECT_FALSE(coordinators().contains(otr_profile->GetProfileKey()));
+
+  shutting_down_profile->MaybeSendDestroyedNotification();
+  ASSERT_TRUE(shutting_down_profile->ShutdownStarted());
+  service_->OnProfileAdded(shutting_down_profile.get());
+  EXPECT_FALSE(coordinators().contains(shutting_down_profile->GetProfileKey()));
+
+  // Destroying the profile must not trip Profile::observers_ check_empty.
+  shutting_down_profile.reset();
 }

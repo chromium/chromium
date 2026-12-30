@@ -905,6 +905,7 @@ if (is_android) {
       "src/org/chromium/chrome/browser/download/DownloadControllerUnitTest.java",
       "src/org/chromium/chrome/browser/download/DownloadForegroundServiceManagerTest.java",
       "src/org/chromium/chrome/browser/download/DownloadForegroundServiceTest.java",
+      "src/org/chromium/chrome/browser/download/DownloadManagerServiceLifecycleUnitTest.java",
       "src/org/chromium/chrome/browser/download/DownloadNotificationServiceTest.java",
       "src/org/chromium/chrome/browser/download/DownloadSharedPreferenceEntryTest.java",
       "src/org/chromium/chrome/browser/download/DownloadUserInitiatedTaskManagerTest.java",

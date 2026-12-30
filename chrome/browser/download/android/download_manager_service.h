@@ -129,6 +129,7 @@ class DownloadManagerService
 
   // ProfileObserver:
   void OnOffTheRecordProfileCreated(Profile* off_the_record) override;
+  void OnProfileWillBeDestroyed(Profile* profile) override;
 
   // Called by the java code to create and insert an interrupted download to
   // |in_progress_manager_| for testing purpose.

@@ -992,15 +992,16 @@ public class DownloadManagerService implements DownloadServiceDelegate, ProfileM
             boolean startupCompleted = ProfileManager.isInitialized();
             mNativeDownloadManagerService =
                     DownloadManagerServiceJni.get().init(this, startupCompleted);
-            if (!startupCompleted) ProfileManager.addObserver(this);
+            ProfileManager.addObserver(this);
         }
         return mNativeDownloadManagerService;
     }
 
     @Override
     public void onProfileAdded(Profile profile) {
-        ProfileManager.removeObserver(this);
-        DownloadManagerServiceJni.get().onProfileAdded(mNativeDownloadManagerService, profile);
+        if (mNativeDownloadManagerService != 0) {
+            DownloadManagerServiceJni.get().onProfileAdded(mNativeDownloadManagerService, profile);
+        }
     }
 
     @Override
