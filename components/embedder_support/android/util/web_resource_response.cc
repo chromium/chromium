@@ -9,7 +9,6 @@
 #include <string_view>
 #include <vector>
 
-#include "base/android/jni_array.h"
 #include "base/android/jni_string.h"
 #include "base/containers/flat_map.h"
 #include "base/metrics/histogram_functions.h"
@@ -24,9 +23,6 @@
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "components/embedder_support/android/util_jni/WebResourceResponseInfo_jni.h"
-
-using base::android::AppendJavaStringArrayToStringVector;
-using base::android::ConvertJavaStringToUTF8;
 
 namespace embedder_support {
 

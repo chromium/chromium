@@ -76,26 +76,19 @@ jni_zero::ScopedJavaLocalRef<JTrackerImpl> TrackerImplAndroid::GetJavaObject() {
   return jni_zero::ScopedJavaLocalRef<JTrackerImpl>(java_obj_);
 }
 
-void TrackerImplAndroid::NotifyEvent(JNIEnv* env,
-                                     jni_zero::JavaRef<jstring> jevent) {
-  std::string event = base::android::ConvertJavaStringToUTF8(env, jevent);
+void TrackerImplAndroid::NotifyEvent(const std::string& event) {
   tracker_->NotifyEvent(event);
 }
 
-bool TrackerImplAndroid::ShouldTriggerHelpUi(
-    JNIEnv* env,
-    jni_zero::JavaRef<jstring> jfeature) {
-  std::string feature = base::android::ConvertJavaStringToUTF8(env, jfeature);
+bool TrackerImplAndroid::ShouldTriggerHelpUi(const std::string& feature) {
   DCHECK(features_.find(feature) != features_.end());
 
   return tracker_->ShouldTriggerHelpUI(*features_[feature]);
 }
 
 jni_zero::ScopedJavaLocalRef<JTriggerDetails>
-TrackerImplAndroid::ShouldTriggerHelpUiWithSnooze(
-    JNIEnv* env,
-    jni_zero::JavaRef<jstring> jfeature) {
-  std::string feature = base::android::ConvertJavaStringToUTF8(env, jfeature);
+TrackerImplAndroid::ShouldTriggerHelpUiWithSnooze(JNIEnv* env,
+                                                  const std::string& feature) {
   DCHECK(features_.find(feature) != features_.end());
 
   Tracker::TriggerDetails triggerDetails =
@@ -104,37 +97,27 @@ TrackerImplAndroid::ShouldTriggerHelpUiWithSnooze(
       env, triggerDetails.ShouldShowIph(), triggerDetails.ShouldShowSnooze());
 }
 
-bool TrackerImplAndroid::WouldTriggerHelpUi(
-    JNIEnv* env,
-    jni_zero::JavaRef<jstring> jfeature) {
-  std::string feature = base::android::ConvertJavaStringToUTF8(env, jfeature);
+bool TrackerImplAndroid::WouldTriggerHelpUi(const std::string& feature) {
   DCHECK(features_.find(feature) != features_.end());
 
   return tracker_->WouldTriggerHelpUI(*features_[feature]);
 }
 
-bool TrackerImplAndroid::HasEverTriggered(JNIEnv* env,
-                                          jni_zero::JavaRef<jstring> jfeature,
+bool TrackerImplAndroid::HasEverTriggered(const std::string& feature,
                                           const bool j_from_window) {
-  std::string feature = base::android::ConvertJavaStringToUTF8(env, jfeature);
   DCHECK(features_.find(feature) != features_.end());
 
   return tracker_->HasEverTriggered(*features_[feature], j_from_window);
 }
 
-void TrackerImplAndroid::Dismissed(JNIEnv* env,
-                                   jni_zero::JavaRef<jstring> jfeature) {
-  std::string feature = base::android::ConvertJavaStringToUTF8(env, jfeature);
+void TrackerImplAndroid::Dismissed(const std::string& feature) {
   DCHECK(features_.find(feature) != features_.end());
 
   tracker_->Dismissed(*features_[feature]);
 }
 
-void TrackerImplAndroid::DismissedWithSnooze(
-    JNIEnv* env,
-    jni_zero::JavaRef<jstring> jfeature,
-    const int32_t snooze_action) {
-  std::string feature = base::android::ConvertJavaStringToUTF8(env, jfeature);
+void TrackerImplAndroid::DismissedWithSnooze(const std::string& feature,
+                                             const int32_t snooze_action) {
   DCHECK(features_.find(feature) != features_.end());
 
   tracker_->DismissedWithSnooze(
@@ -154,22 +137,14 @@ TrackerImplAndroid::AcquireDisplayLock(JNIEnv* env) {
       env, jni_zero::MakeUnique(std::move(lock_handle)));
 }
 
-void TrackerImplAndroid::SetPriorityNotification(
-    JNIEnv* env,
-    jni_zero::JavaRef<jstring> jfeature) {
-  std::string feature = base::android::ConvertJavaStringToUTF8(env, jfeature);
+void TrackerImplAndroid::SetPriorityNotification(const std::string& feature) {
   DCHECK(features_.find(feature) != features_.end());
 
   return tracker_->SetPriorityNotification(*features_[feature]);
 }
 
-jni_zero::ScopedJavaLocalRef<jstring>
-TrackerImplAndroid::GetPendingPriorityNotification(JNIEnv* env) {
-  auto notification = tracker_->GetPendingPriorityNotification();
-  std::string pending_notification_string =
-      notification.value_or(std::string());
-  return base::android::ConvertUTF8ToJavaString(env,
-                                                pending_notification_string);
+std::string TrackerImplAndroid::GetPendingPriorityNotification() {
+  return tracker_->GetPendingPriorityNotification().value_or(std::string());
 }
 
 void TrackerImplAndroid::RegisterPriorityNotificationHandler(
@@ -182,9 +157,7 @@ void TrackerImplAndroid::RegisterPriorityNotificationHandler(
 }
 
 void TrackerImplAndroid::UnregisterPriorityNotificationHandler(
-    JNIEnv* env,
-    jni_zero::JavaRef<jstring> jfeature) {
-  std::string feature = base::android::ConvertJavaStringToUTF8(env, jfeature);
+    const std::string& feature) {
   DCHECK(features_.find(feature) != features_.end());
 
   return tracker_->UnregisterPriorityNotificationHandler(*features_[feature]);

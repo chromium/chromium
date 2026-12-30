@@ -10,6 +10,7 @@ import androidx.annotation.VisibleForTesting;
 
 import org.jni_zero.CalledByNative;
 import org.jni_zero.JNINamespace;
+import org.jni_zero.JniType;
 import org.jni_zero.NativeMethods;
 
 import org.chromium.base.Callback;
@@ -210,35 +211,38 @@ public class ImageFetcherBridge {
     @CalledByNative
     @VisibleForTesting
     static RequestMetadata createRequestMetadata(
-            String mimeType,
+            @JniType("std::string") String mimeType,
             int httpResponseCode,
             @NetError int netError,
-            String contentLocationHeader) {
+            @JniType("std::string") String contentLocationHeader) {
         return new RequestMetadata(mimeType, httpResponseCode, netError, contentLocationHeader);
     }
 
     @CalledByNative
     private static ImageDataFetchResult createImageDataFetchResult(
-            byte[] imageData, RequestMetadata requestMetadata) {
+            @JniType("base::span<const uint8_t>") byte[] imageData,
+            RequestMetadata requestMetadata) {
         return new ImageDataFetchResult(imageData, requestMetadata);
     }
 
     @CalledByNative
     private static ImageFetchResult createImageFetchResult(
-            Bitmap bitmap, RequestMetadata requestMetadata) {
+            @JniType("SkBitmap") @Nullable Bitmap bitmap, RequestMetadata requestMetadata) {
         return new ImageFetchResult(bitmap, requestMetadata);
     }
 
     @NativeMethods
     interface Natives {
         // Native methods
-        @Nullable String getFilePath(SimpleFactoryKeyHandle simpleFactoryKeyHandle, String url);
+        @JniType("std::optional<std::string>")
+        @Nullable String getFilePath(
+                SimpleFactoryKeyHandle simpleFactoryKeyHandle, @JniType("std::string") String url);
 
         void fetchImageData(
                 SimpleFactoryKeyHandle simpleFactoryKeyHandle,
                 @ImageFetcherConfig int config,
-                String url,
-                String clientName,
+                @JniType("std::string") String url,
+                @JniType("std::string") String clientName,
                 int trafficAnnotationHash,
                 int expirationIntervalMinutes,
                 boolean isTrustedSource,
@@ -249,8 +253,8 @@ public class ImageFetcherBridge {
         void fetchImage(
                 SimpleFactoryKeyHandle simpleFactoryKeyHandle,
                 @ImageFetcherConfig int config,
-                String url,
-                String clientName,
+                @JniType("std::string") String url,
+                @JniType("std::string") String clientName,
                 int trafficAnnotationHash,
                 int frameWidth,
                 int frameHeight,
@@ -259,11 +263,12 @@ public class ImageFetcherBridge {
                 boolean boundDownloadSize,
                 Callback<ImageFetchResult> callback);
 
-        void reportEvent(String clientName, int eventId);
+        void reportEvent(@JniType("std::string") String clientName, int eventId);
 
-        void reportCacheHitTime(String clientName, long startTimeMillis);
+        void reportCacheHitTime(@JniType("std::string") String clientName, long startTimeMillis);
 
-        void reportTotalFetchTimeFromNative(String clientName, long startTimeMillis);
+        void reportTotalFetchTimeFromNative(
+                @JniType("std::string") String clientName, long startTimeMillis);
 
         void updateImageMetadata(SimpleFactoryKeyHandle simpleFactoryKeyHandle, String url);
     }

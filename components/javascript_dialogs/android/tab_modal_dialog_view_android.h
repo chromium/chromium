@@ -6,6 +6,7 @@
 #define COMPONENTS_JAVASCRIPT_DIALOGS_ANDROID_TAB_MODAL_DIALOG_VIEW_ANDROID_H_
 
 #include <memory>
+#include <string>
 
 #include "base/functional/callback.h"
 #include "base/memory/weak_ptr.h"
@@ -42,7 +43,7 @@ class TabModalDialogViewAndroid : public TabModalDialogView {
   void CloseDialogWithoutCallback() override;
   std::u16string GetUserInput() override;
 
-  void Accept(JNIEnv* env, jni_zero::JavaRef<jstring> prompt);
+  void Accept(const std::u16string& prompt);
   void Cancel(bool button_clicked);
 
  private:

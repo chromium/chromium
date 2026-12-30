@@ -8,11 +8,11 @@
 
 #include <cstdint>
 #include <optional>
+#include <string>
 #include <string_view>
 #include <utility>
 
 #include "base/android/callback_android.h"
-#include "base/android/jni_array.h"
 #include "base/android/jni_string.h"
 #include "base/containers/span.h"
 #include "base/feature_list.h"
@@ -28,6 +28,7 @@
 #include "components/keyed_service/core/simple_factory_key.h"
 #include "services/data_decoder/public/cpp/data_decoder.h"
 #include "services/network/public/cpp/simple_url_loader.h"
+#include "third_party/jni_zero/default_conversions.h"
 #include "ui/gfx/android/java_bitmap.h"
 #include "ui/gfx/image/image.h"
 #include "url/gurl.h"
@@ -116,26 +117,23 @@ std::optional<std::string> ImageFetcherBridge::CanonicalizeUrlForCache(
 }
 
 // static
-ScopedJavaLocalRef<jstring> ImageFetcherBridge::GetFilePath(
-    JNIEnv* j_env,
+std::optional<std::string> ImageFetcherBridge::GetFilePath(
     JavaRef<JSimpleFactoryKeyHandle> j_simple_factory_key,
-    JavaRef<jstring> j_url) {
-  std::optional<std::string> canonical_url =
-      CanonicalizeUrlForCache(base::android::ConvertJavaStringToUTF8(j_url));
+    const std::string& url) {
+  std::optional<std::string> canonical_url = CanonicalizeUrlForCache(url);
   if (!canonical_url) {
-    return nullptr;
+    return std::nullopt;
   }
   SimpleFactoryKey* key =
       simple_factory_key::SimpleFactoryKeyFromJavaHandle(j_simple_factory_key);
   if (!key) {
-    return nullptr;
+    return std::nullopt;
   }
 
-  std::string file_path = image_fetcher::GetImageFetcherCachePath(
+  return image_fetcher::GetImageFetcherCachePath(
       key, base::FilePath(kPathPostfix)
                .Append(ImageCache::HashUrlToKey(*canonical_url))
                .MaybeAsASCII());
-  return base::android::ConvertUTF8ToJavaString(j_env, file_path);
 }
 
 // static
@@ -202,8 +200,8 @@ ImageFetcherParams ImageFetcherBridge::BuildFetchImageParams(
 void ImageFetcherBridge::FetchImageData(
     JavaRef<JSimpleFactoryKeyHandle> j_simple_factory_key,
     const int32_t j_image_fetcher_config,
-    JavaRef<jstring> j_url,
-    JavaRef<jstring> j_client_name,
+    const std::string& url,
+    const std::string& client_name,
     const int32_t j_traffic_annotation_hash,
     const int32_t j_expiration_interval_mins,
     const bool j_is_trusted_source,
@@ -213,9 +211,6 @@ void ImageFetcherBridge::FetchImageData(
   ScopedJavaGlobalRef<JCallback<JImageDataFetchResult>> callback(j_callback);
   ImageFetcherConfig config =
       static_cast<ImageFetcherConfig>(j_image_fetcher_config);
-  std::string url = base::android::ConvertJavaStringToUTF8(j_url);
-  std::string client_name =
-      base::android::ConvertJavaStringToUTF8(j_client_name);
 
   GURL gurl(url);
   ImageFetcherParams params = BuildFetchImageDataParams(
@@ -242,8 +237,8 @@ void ImageFetcherBridge::FetchImageData(
 void ImageFetcherBridge::FetchImage(
     JavaRef<JSimpleFactoryKeyHandle> j_simple_factory_key,
     const int32_t j_image_fetcher_config,
-    JavaRef<jstring> j_url,
-    JavaRef<jstring> j_client_name,
+    const std::string& url,
+    const std::string& client_name,
     const int32_t j_traffic_annotation_hash,
     const int32_t j_frame_width,
     const int32_t j_frame_height,
@@ -254,9 +249,6 @@ void ImageFetcherBridge::FetchImage(
   ScopedJavaGlobalRef<JCallback<JImageFetchResult>> callback(j_callback);
   ImageFetcherConfig config =
       static_cast<ImageFetcherConfig>(j_image_fetcher_config);
-  std::string url = base::android::ConvertJavaStringToUTF8(j_url);
-  std::string client_name =
-      base::android::ConvertJavaStringToUTF8(j_client_name);
 
   ImageFetcherParams params = BuildFetchImageParams(
       client_name, j_traffic_annotation_hash, j_frame_width, j_frame_height,
@@ -279,19 +271,15 @@ void ImageFetcherBridge::FetchImage(
 }
 
 // static
-void ImageFetcherBridge::ReportEvent(JavaRef<jstring> j_client_name,
+void ImageFetcherBridge::ReportEvent(const std::string& client_name,
                                      const int32_t j_event_id) {
-  std::string client_name =
-      base::android::ConvertJavaStringToUTF8(j_client_name);
   ImageFetcherEvent event = static_cast<ImageFetcherEvent>(j_event_id);
   ImageFetcherMetricsReporter::ReportEvent(client_name, event);
 }
 
 // static
-void ImageFetcherBridge::ReportCacheHitTime(JavaRef<jstring> j_client_name,
+void ImageFetcherBridge::ReportCacheHitTime(const std::string& client_name,
                                             const int64_t start_time_millis) {
-  std::string client_name =
-      base::android::ConvertJavaStringToUTF8(j_client_name);
   base::Time start_time =
       base::Time::FromMillisecondsSinceUnixEpoch(start_time_millis);
   ImageFetcherMetricsReporter::ReportImageLoadFromCacheTimeJava(client_name,
@@ -300,10 +288,8 @@ void ImageFetcherBridge::ReportCacheHitTime(JavaRef<jstring> j_client_name,
 
 // static
 void ImageFetcherBridge::ReportTotalFetchTimeFromNative(
-    JavaRef<jstring> j_client_name,
+    const std::string& client_name,
     const int64_t start_time_millis) {
-  std::string client_name =
-      base::android::ConvertJavaStringToUTF8(j_client_name);
   base::Time start_time =
       base::Time::FromMillisecondsSinceUnixEpoch(start_time_millis);
   ImageFetcherMetricsReporter::ReportTotalFetchFromNativeTimeJava(client_name,
@@ -337,19 +323,18 @@ void ImageFetcherBridge::UpdateImageMetadata(
 
 // ------------------ JNI functions ------------------
 // static
-static ScopedJavaLocalRef<jstring> JNI_ImageFetcherBridge_GetFilePath(
-    JNIEnv* j_env,
+static std::optional<std::string> JNI_ImageFetcherBridge_GetFilePath(
     JavaRef<JSimpleFactoryKeyHandle> j_simple_factory_key,
-    JavaRef<jstring> j_url) {
-  return ImageFetcherBridge::GetFilePath(j_env, j_simple_factory_key, j_url);
+    const std::string& url) {
+  return ImageFetcherBridge::GetFilePath(j_simple_factory_key, url);
 }
 
 // static
 static void JNI_ImageFetcherBridge_FetchImageData(
     JavaRef<JSimpleFactoryKeyHandle> j_simple_factory_key,
     const int32_t j_image_fetcher_config,
-    JavaRef<jstring> j_url,
-    JavaRef<jstring> j_client_name,
+    const std::string& url,
+    const std::string& client_name,
     const int32_t j_traffic_annotation_hash,
     const int32_t j_expiration_interval_mins,
     const jboolean j_is_trusted_source,
@@ -357,7 +342,7 @@ static void JNI_ImageFetcherBridge_FetchImageData(
     const bool j_bound_download_size,
     JavaRef<JCallback<JImageDataFetchResult>> j_callback) {
   ImageFetcherBridge::FetchImageData(
-      j_simple_factory_key, j_image_fetcher_config, j_url, j_client_name,
+      j_simple_factory_key, j_image_fetcher_config, url, client_name,
       j_traffic_annotation_hash, j_expiration_interval_mins,
       j_is_trusted_source, j_block_local_requests, j_bound_download_size,
       j_callback);
@@ -367,8 +352,8 @@ static void JNI_ImageFetcherBridge_FetchImageData(
 static void JNI_ImageFetcherBridge_FetchImage(
     JavaRef<JSimpleFactoryKeyHandle> j_simple_factory_key,
     const int32_t j_image_fetcher_config,
-    JavaRef<jstring> j_url,
-    JavaRef<jstring> j_client_name,
+    const std::string& url,
+    const std::string& client_name,
     const int32_t j_traffic_annotation_hash,
     const int32_t j_frame_width,
     const int32_t j_frame_height,
@@ -377,30 +362,30 @@ static void JNI_ImageFetcherBridge_FetchImage(
     const bool j_bound_download_size,
     JavaRef<JCallback<JImageFetchResult>> j_callback) {
   ImageFetcherBridge::FetchImage(
-      j_simple_factory_key, j_image_fetcher_config, j_url, j_client_name,
+      j_simple_factory_key, j_image_fetcher_config, url, client_name,
       j_traffic_annotation_hash, j_frame_width, j_frame_height,
       j_expiration_interval_mins, j_block_local_requests, j_bound_download_size,
       j_callback);
 }
 
 // static
-static void JNI_ImageFetcherBridge_ReportEvent(JavaRef<jstring> j_client_name,
+static void JNI_ImageFetcherBridge_ReportEvent(const std::string& client_name,
                                                const int32_t j_event_id) {
-  ImageFetcherBridge::ReportEvent(j_client_name, j_event_id);
+  ImageFetcherBridge::ReportEvent(client_name, j_event_id);
 }
 
 // static
 static void JNI_ImageFetcherBridge_ReportCacheHitTime(
-    JavaRef<jstring> j_client_name,
+    const std::string& client_name,
     const int64_t start_time_millis) {
-  ImageFetcherBridge::ReportCacheHitTime(j_client_name, start_time_millis);
+  ImageFetcherBridge::ReportCacheHitTime(client_name, start_time_millis);
 }
 
 // static
 static void JNI_ImageFetcherBridge_ReportTotalFetchTimeFromNative(
-    JavaRef<jstring> j_client_name,
+    const std::string& client_name,
     const int64_t start_time_millis) {
-  ImageFetcherBridge::ReportTotalFetchTimeFromNative(j_client_name,
+  ImageFetcherBridge::ReportTotalFetchTimeFromNative(client_name,
                                                      start_time_millis);
 }
 
@@ -418,38 +403,11 @@ ScopedJavaLocalRef<JRequestMetadata>
 ImageFetcherBridge::ConvertRequestMetadataToJava(
     JNIEnv* j_env,
     const RequestMetadata& request_metadata) {
-  ScopedJavaLocalRef<jstring> j_mime_type =
-      base::android::ConvertUTF8ToJavaString(j_env, request_metadata.mime_type);
-  ScopedJavaLocalRef<jstring> j_content_location_header =
-      base::android::ConvertUTF8ToJavaString(
-          j_env, request_metadata.content_location_header);
   return ImageFetcherBridgeJni::createRequestMetadata(
-      j_env, j_mime_type,
+      j_env, request_metadata.mime_type,
       static_cast<int32_t>(request_metadata.http_response_code),
       static_cast<int32_t>(request_metadata.net_error),
-      j_content_location_header);
-}
-
-// static
-ScopedJavaLocalRef<JImageDataFetchResult>
-ImageFetcherBridge::CreateJavaImageDataFetchResult(
-    JNIEnv* j_env,
-    JavaRef<JArray<int8_t>> j_image_data,
-    JavaRef<JRequestMetadata> j_request_metadata) {
-  // Wrap raw JNI types with JavaRef for the jni_zero helper.
-  return ImageFetcherBridgeJni::createImageDataFetchResult(j_env, j_image_data,
-                                                           j_request_metadata);
-}
-
-// static
-ScopedJavaLocalRef<JImageFetchResult>
-ImageFetcherBridge::CreateJavaImageFetchResult(
-    JNIEnv* j_env,
-    JavaRef<JBitmap> j_bitmap,
-    JavaRef<JRequestMetadata> j_request_metadata) {
-  // Wrap raw JNI types with JavaRef for the jni_zero helper.
-  return ImageFetcherBridgeJni::createImageFetchResult(j_env, j_bitmap,
-                                                       j_request_metadata);
+      request_metadata.content_location_header);
 }
 
 // static
@@ -458,14 +416,11 @@ void ImageFetcherBridge::OnImageDataFetched(
     ImageData image_data,
     const RequestMetadata& request_metadata) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  ScopedJavaLocalRef<JArray<int8_t>> j_bytes =
-      base::android::ToJavaByteArray(env, base::span(*image_data));
-
   ScopedJavaLocalRef<JRequestMetadata> j_request_metadata =
       ConvertRequestMetadataToJava(env, request_metadata);
-
   ScopedJavaLocalRef<JImageDataFetchResult> j_image_data_result =
-      CreateJavaImageDataFetchResult(env, j_bytes, j_request_metadata);
+      ImageFetcherBridgeJni::createImageDataFetchResult(
+          env, base::span(*image_data), j_request_metadata);
 
   base::android::RunObjectCallbackAndroid(callback, j_image_data_result);
 }
@@ -476,14 +431,11 @@ void ImageFetcherBridge::OnImageFetched(
     const gfx::Image& image,
     const RequestMetadata& request_metadata) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  ScopedJavaLocalRef<JBitmap> j_bitmap;
-  if (!image.IsEmpty()) {
-    j_bitmap = gfx::ConvertToJavaBitmap(*image.ToSkBitmap());
-  }
   ScopedJavaLocalRef<JRequestMetadata> j_request_metadata =
       ConvertRequestMetadataToJava(env, request_metadata);
   ScopedJavaLocalRef<JImageFetchResult> j_image_fetch_result =
-      CreateJavaImageFetchResult(env, j_bitmap, j_request_metadata);
+      ImageFetcherBridgeJni::createImageFetchResult(env, image.AsBitmap(),
+                                                    j_request_metadata);
 
   base::android::RunObjectCallbackAndroid(callback, j_image_fetch_result);
 }

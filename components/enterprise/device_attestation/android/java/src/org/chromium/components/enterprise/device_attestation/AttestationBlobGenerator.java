@@ -5,6 +5,7 @@
 package org.chromium.components.enterprise.device_attestation;
 
 import org.jni_zero.CalledByNative;
+import org.jni_zero.JniType;
 
 import org.chromium.base.ServiceLoaderUtil;
 import org.chromium.build.annotations.NullMarked;
@@ -22,7 +23,10 @@ public class AttestationBlobGenerator {
      */
     @CalledByNative
     public static BlobGenerationResult generate(
-            String flowName, String requestHash, String timestampHash, String nonceHash) {
+            @JniType("std::string") String flowName,
+            @JniType("std::string") String requestHash,
+            @JniType("std::string") String timestampHash,
+            @JniType("std::string") String nonceHash) {
         AttestationBlobGeneratorDelegate delegate =
                 ServiceLoaderUtil.maybeCreate(AttestationBlobGeneratorDelegate.class);
         if (delegate == null) {

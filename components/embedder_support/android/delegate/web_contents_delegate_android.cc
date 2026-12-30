@@ -58,8 +58,6 @@
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "components/embedder_support/android/web_contents_delegate_jni/WebContentsDelegateAndroid_jni.h"
 
-using base::android::ConvertUTF16ToJavaString;
-using base::android::ConvertUTF8ToJavaString;
 using base::android::ScopedHardwareBufferHandle;
 using content::ColorChooser;
 using content::RenderWidgetHostView;
@@ -159,13 +157,9 @@ WebContents* WebContentsDelegateAndroid::OpenURLFromTab(
   if (disposition == ui::mojom::WindowOpenDisposition::kNewForegroundTab ||
       disposition == ui::mojom::WindowOpenDisposition::kNewBackgroundTab ||
       disposition == ui::mojom::WindowOpenDisposition::kOffTheRecord) {
-    ScopedJavaLocalRef<JGURL> java_gurl =
-        url::GURLAndroid::FromNativeGURL(env, url);
-    ScopedJavaLocalRef<jstring> extra_headers =
-        ConvertUTF8ToJavaString(env, params.extra_headers);
     ScopedJavaLocalRef<JResourceRequestBody> post_data =
         content::ConvertResourceRequestBodyToJavaObject(env, params.post_data);
-    obj->openNewTab(env, java_gurl, extra_headers, post_data,
+    obj->openNewTab(env, url, params.extra_headers, post_data,
                     static_cast<int>(disposition),
                     params.is_renderer_initiated);
     return NULL;
@@ -272,10 +266,7 @@ void WebContentsDelegateAndroid::CanDownload(
     std::move(callback).Run(true);
     return;
   }
-  ScopedJavaLocalRef<JGURL> j_gurl = url::GURLAndroid::FromNativeGURL(env, url);
-  ScopedJavaLocalRef<jstring> j_method =
-      base::android::ConvertUTF8ToJavaString(env, request_method);
-  bool allowed = obj->canDownload(env, j_gurl, j_method);
+  bool allowed = obj->canDownload(env, url, request_method);
   std::move(callback).Run(allowed);
 }
 
@@ -300,9 +291,6 @@ bool WebContentsDelegateAndroid::DidAddMessageToConsole(
     return WebContentsDelegate::DidAddMessageToConsole(
         source, log_level, message, line_no, source_id);
   }
-  ScopedJavaLocalRef<jstring> jmessage(ConvertUTF16ToJavaString(env, message));
-  ScopedJavaLocalRef<jstring> jsource_id(
-      ConvertUTF16ToJavaString(env, source_id));
   int jlevel = WEB_CONTENTS_DELEGATE_LOG_LEVEL_DEBUG;
   switch (log_level) {
     case blink::mojom::ConsoleMessageLevel::kVerbose:
@@ -320,7 +308,7 @@ bool WebContentsDelegateAndroid::DidAddMessageToConsole(
     default:
       NOTREACHED();
   }
-  return obj->addMessageToConsole(env, jlevel, jmessage, line_no, jsource_id);
+  return obj->addMessageToConsole(env, jlevel, message, line_no, source_id);
 }
 
 // Called when the target URL under the cursor changes. For example, when

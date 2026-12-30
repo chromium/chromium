@@ -17,6 +17,7 @@ import androidx.annotation.VisibleForTesting;
 import androidx.annotation.WorkerThread;
 
 import org.jni_zero.JNINamespace;
+import org.jni_zero.JniType;
 import org.jni_zero.NativeMethods;
 import org.json.JSONArray;
 import org.json.JSONException;
@@ -489,8 +490,8 @@ public class InstalledAppProviderImpl implements InstalledAppProvider {
     interface Natives {
         void checkDigitalAssetLinksRelationshipForWebApk(
                 BrowserContextHandle handle,
-                String webDomain,
-                String manifestUrl,
-                Callback<Boolean> callback);
+                @JniType("std::string") String webDomain,
+                @JniType("std::string") String manifestUrl,
+                @JniType("base::OnceCallback<void(bool)>") Callback<Boolean> callback);
     }
 }

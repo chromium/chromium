@@ -19,7 +19,6 @@
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "components/javascript_dialogs/android/jni_headers/JavascriptAppModalDialog_jni.h"
 
-using base::android::ConvertUTF16ToJavaString;
 using jni_zero::AttachCurrentThread;
 using jni_zero::ScopedJavaGlobalRef;
 using jni_zero::ScopedJavaLocalRef;

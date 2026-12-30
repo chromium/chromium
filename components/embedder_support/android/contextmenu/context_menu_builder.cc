@@ -21,8 +21,6 @@
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "components/embedder_support/android/context_menu_jni/ContextMenuParams_jni.h"
 
-using base::android::ConvertUTF16ToJavaString;
-
 namespace context_menu {
 
 jni_zero::ScopedJavaGlobalRef<JContextMenuParams> BuildJavaContextMenuParams(
@@ -51,14 +49,9 @@ jni_zero::ScopedJavaGlobalRef<JContextMenuParams> BuildJavaContextMenuParams(
           env, jni_zero::MakeUnique<content::ContextMenuParams>(params),
           menu_model_bridge->GetJavaObject(),
           static_cast<int>(params.media_type),
-          static_cast<int>(params.media_flags),
-          url::GURLAndroid::FromNativeGURL(env, params.page_url),
-          url::GURLAndroid::FromNativeGURL(env, params.link_url),
-          ConvertUTF16ToJavaString(env, params.link_text),
-          url::GURLAndroid::FromNativeGURL(env, params.unfiltered_link_url),
-          url::GURLAndroid::FromNativeGURL(env, params.src_url),
-          ConvertUTF16ToJavaString(env, title_text),
-          url::GURLAndroid::FromNativeGURL(env, sanitized_referrer),
+          static_cast<int>(params.media_flags), params.page_url,
+          params.link_url, params.link_text, params.unfiltered_link_url,
+          params.src_url, title_text, sanitized_referrer,
           static_cast<int>(params.referrer_policy), can_save, params.x,
           params.y, static_cast<int>(params.source_type),
           params.annotation_type ==

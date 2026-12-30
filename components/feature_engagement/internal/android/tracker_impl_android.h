@@ -40,33 +40,25 @@ class TrackerImplAndroid : public base::SupportsUserData::Data {
   Tracker* tracker() { return tracker_; }
 
   // Tracker JNI bridge implementation.
-  virtual void NotifyEvent(JNIEnv* env, jni_zero::JavaRef<jstring> jevent);
-  virtual bool ShouldTriggerHelpUi(JNIEnv* env,
-                                   jni_zero::JavaRef<jstring> jfeature);
+  virtual void NotifyEvent(const std::string& event);
+  virtual bool ShouldTriggerHelpUi(const std::string& feature);
   virtual jni_zero::ScopedJavaLocalRef<JTriggerDetails>
-  ShouldTriggerHelpUiWithSnooze(JNIEnv* env,
-                                jni_zero::JavaRef<jstring> jfeature);
-  virtual bool WouldTriggerHelpUi(JNIEnv* env,
-                                  jni_zero::JavaRef<jstring> jfeature);
-  virtual bool HasEverTriggered(JNIEnv* env,
-                                jni_zero::JavaRef<jstring> jfeature,
+  ShouldTriggerHelpUiWithSnooze(JNIEnv* env, const std::string& feature);
+  virtual bool WouldTriggerHelpUi(const std::string& feature);
+  virtual bool HasEverTriggered(const std::string& feature,
                                 const bool j_from_window);
-  virtual void Dismissed(JNIEnv* env, jni_zero::JavaRef<jstring> jfeature);
-  virtual void DismissedWithSnooze(JNIEnv* env,
-                                   jni_zero::JavaRef<jstring> jfeature,
+  virtual void Dismissed(const std::string& feature);
+  virtual void DismissedWithSnooze(const std::string& feature,
                                    const int32_t snooze_action);
   virtual jni_zero::ScopedJavaLocalRef<JTrackerImpl_DisplayLockHandleAndroid>
   AcquireDisplayLock(JNIEnv* env);
-  virtual void SetPriorityNotification(JNIEnv* env,
-                                       jni_zero::JavaRef<jstring> jfeature);
-  virtual jni_zero::ScopedJavaLocalRef<jstring> GetPendingPriorityNotification(
-      JNIEnv* env);
+  virtual void SetPriorityNotification(const std::string& feature);
+  virtual std::string GetPendingPriorityNotification();
   virtual void RegisterPriorityNotificationHandler(
       const std::string& feature,
       base::OnceClosure&& callback);
   virtual void UnregisterPriorityNotificationHandler(
-      JNIEnv* env,
-      jni_zero::JavaRef<jstring> jfeature);
+      const std::string& feature);
   virtual bool IsInitialized();
   virtual void AddOnInitializedCallback(
       base::OnceCallback<void(bool)> callback);

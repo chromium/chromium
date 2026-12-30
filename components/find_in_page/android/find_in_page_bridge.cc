@@ -4,6 +4,9 @@
 
 #include "components/find_in_page/android/find_in_page_bridge.h"
 
+#include <string>
+#include <utility>
+
 #include "base/android/jni_string.h"
 #include "components/find_in_page/find_tab_helper.h"
 #include "components/find_in_page/find_types.h"
@@ -13,24 +16,17 @@
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "components/find_in_page/android/jni_headers/FindInPageBridge_jni.h"
 
-using base::android::ConvertUTF16ToJavaString;
-using jni_zero::JavaRef;
-using jni_zero::ScopedJavaLocalRef;
-
 namespace find_in_page {
 
 FindInPageBridge::FindInPageBridge(content::WebContents* web_contents)
     : web_contents_(web_contents) {}
 
-void FindInPageBridge::StartFinding(JNIEnv* env,
-                                    JavaRef<jstring> search_string,
+void FindInPageBridge::StartFinding(std::u16string&& search_string,
                                     bool forward_direction,
                                     bool case_sensitive) {
   find_in_page::FindTabHelper::FromWebContents(web_contents_)
-      ->StartFinding(
-          base::android::ConvertJavaStringToUTF16(env, search_string),
-          forward_direction, case_sensitive,
-          true /* find_match */);
+      ->StartFinding(std::move(search_string), forward_direction,
+                     case_sensitive, /*find_match=*/true);
 }
 
 void FindInPageBridge::StopFinding(SelectionAction selection_action) {
@@ -38,10 +34,9 @@ void FindInPageBridge::StopFinding(SelectionAction selection_action) {
       ->StopFinding(selection_action);
 }
 
-ScopedJavaLocalRef<jstring> FindInPageBridge::GetPreviousFindText(JNIEnv* env) {
-  return ConvertUTF16ToJavaString(
-      env, find_in_page::FindTabHelper::FromWebContents(web_contents_)
-               ->previous_find_text());
+std::u16string FindInPageBridge::GetPreviousFindText() {
+  return find_in_page::FindTabHelper::FromWebContents(web_contents_)
+      ->previous_find_text();
 }
 
 void FindInPageBridge::RequestFindMatchRects(int32_t current_version) {
@@ -61,9 +56,8 @@ void FindInPageBridge::ActivateFindInPageResultForAccessibility() {
 
 // static
 static jni_zero::JniUniquePtr<FindInPageBridge> JNI_FindInPageBridge_Init(
-    JavaRef<JWebContents> j_web_contents) {
-  return jni_zero::MakeUnique<FindInPageBridge>(
-      content::WebContents::FromJavaWebContents(j_web_contents));
+    content::WebContents* web_contents) {
+  return jni_zero::MakeUnique<FindInPageBridge>(web_contents);
 }
 
 }  // namespace find_in_page

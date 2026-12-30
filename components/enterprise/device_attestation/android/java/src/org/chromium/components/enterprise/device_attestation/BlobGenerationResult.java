@@ -5,6 +5,7 @@
 package org.chromium.components.enterprise.device_attestation;
 
 import org.jni_zero.CalledByNative;
+import org.jni_zero.JniType;
 
 import org.chromium.build.annotations.NullMarked;
 
@@ -22,12 +23,12 @@ public class BlobGenerationResult {
     }
 
     @CalledByNative
-    public String getAttestationBlob() {
+    public @JniType("std::string") String getAttestationBlob() {
         return mAttestationBlob;
     }
 
     @CalledByNative
-    public String getErrorMessage() {
+    public @JniType("std::string") String getErrorMessage() {
         return mErrorMessage;
     }
 }

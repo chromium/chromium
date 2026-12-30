@@ -4,6 +4,7 @@
 
 #include <memory>
 #include <string>
+#include <utility>
 
 #include "base/android/callback_android.h"
 #include "base/android/jni_string.h"
@@ -36,21 +37,12 @@ namespace installedapp {
 
 static void
 JNI_InstalledAppProviderImpl_CheckDigitalAssetLinksRelationshipForWebApk(
-    JNIEnv* env,
     jni_zero::JavaRef<JBrowserContextHandle> jhandle,
-    jni_zero::JavaRef<jstring> jwebDomain,
-    jni_zero::JavaRef<jstring> jmanifestUrl,
-    jni_zero::JavaRef<JCallback<JBoolean>> jcallback) {
+    const std::string& web_domain,
+    const std::string& manifest_url,
+    base::OnceCallback<void(bool)>&& callback) {
   content::BrowserContext* browser_context =
       content::BrowserContextFromJavaHandle(jhandle);
-
-  std::string web_domain =
-      base::android::ConvertJavaStringToUTF8(env, jwebDomain);
-  std::string manifest_url =
-      base::android::ConvertJavaStringToUTF8(env, jmanifestUrl);
-  auto callback = base::BindOnce(
-      &base::android::RunBooleanCallbackAndroid,
-      jni_zero::ScopedJavaGlobalRef<JCallback<JBoolean>>(jcallback));
 
   auto handler = std::make_unique<
       content_relationship_verification::DigitalAssetLinksHandler>(

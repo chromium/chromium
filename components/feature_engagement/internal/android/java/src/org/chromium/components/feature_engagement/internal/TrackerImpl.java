@@ -509,24 +509,35 @@ public class TrackerImpl implements Tracker {
 
     @NativeMethods
     interface Natives {
-        void notifyEvent(long nativeTrackerImplAndroid, String event);
+        void notifyEvent(long nativeTrackerImplAndroid, @JniType("std::string") String event);
 
-        boolean shouldTriggerHelpUi(long nativeTrackerImplAndroid, String feature);
+        boolean shouldTriggerHelpUi(
+                long nativeTrackerImplAndroid, @JniType("std::string") String feature);
 
-        TriggerDetails shouldTriggerHelpUiWithSnooze(long nativeTrackerImplAndroid, String feature);
+        TriggerDetails shouldTriggerHelpUiWithSnooze(
+                long nativeTrackerImplAndroid, @JniType("std::string") String feature);
 
-        boolean wouldTriggerHelpUi(long nativeTrackerImplAndroid, String feature);
+        boolean wouldTriggerHelpUi(
+                long nativeTrackerImplAndroid, @JniType("std::string") String feature);
 
-        boolean hasEverTriggered(long nativeTrackerImplAndroid, String feature, boolean fromWindow);
+        boolean hasEverTriggered(
+                long nativeTrackerImplAndroid,
+                @JniType("std::string") String feature,
+                boolean fromWindow);
 
-        void dismissed(long nativeTrackerImplAndroid, String feature);
+        void dismissed(long nativeTrackerImplAndroid, @JniType("std::string") String feature);
 
-        void dismissedWithSnooze(long nativeTrackerImplAndroid, String feature, int snoozeAction);
+        void dismissedWithSnooze(
+                long nativeTrackerImplAndroid,
+                @JniType("std::string") String feature,
+                int snoozeAction);
 
         DisplayLockHandleAndroid acquireDisplayLock(long nativeTrackerImplAndroid);
 
-        void setPriorityNotification(long nativeTrackerImplAndroid, String feature);
+        void setPriorityNotification(
+                long nativeTrackerImplAndroid, @JniType("std::string") String feature);
 
+        @JniType("std::string")
         String getPendingPriorityNotification(long nativeTrackerImplAndroid);
 
         void registerPriorityNotificationHandler(
@@ -534,7 +545,8 @@ public class TrackerImpl implements Tracker {
                 @JniType("std::string") String feature,
                 @JniType("base::OnceClosure") Runnable priorityNotificationHandler);
 
-        void unregisterPriorityNotificationHandler(long nativeTrackerImplAndroid, String feature);
+        void unregisterPriorityNotificationHandler(
+                long nativeTrackerImplAndroid, @JniType("std::string") String feature);
 
         boolean isInitialized(long nativeTrackerImplAndroid);
 

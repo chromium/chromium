@@ -54,6 +54,7 @@ source_set("android") {
     "//components/keyed_service/core",
     "//services/data_decoder/public/cpp",
     "//services/network/public/cpp",
+    "//third_party/jni_zero",
     "//ui/gfx",
     "//url",
   ]

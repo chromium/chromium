@@ -81,11 +81,12 @@ public class FindInPageBridge {
 
     @NativeMethods
     public interface Natives {
-        JniUniquePtr<NativeFindInPageBridge> init(WebContents webContents);
+        JniUniquePtr<NativeFindInPageBridge> init(
+                @JniType("content::WebContents*") WebContents webContents);
 
         void startFinding(
                 JniPtr<NativeFindInPageBridge> self,
-                String searchString,
+                @JniType("std::u16string") String searchString,
                 boolean forwardDirection,
                 boolean caseSensitive);
 
@@ -93,6 +94,7 @@ public class FindInPageBridge {
                 JniPtr<NativeFindInPageBridge> self,
                 @JniType("find_in_page::SelectionAction") @SelectionAction int selectionAction);
 
+        @JniType("std::u16string")
         String getPreviousFindText(JniPtr<NativeFindInPageBridge> self);
 
         void requestFindMatchRects(JniPtr<NativeFindInPageBridge> self, int currentVersion);

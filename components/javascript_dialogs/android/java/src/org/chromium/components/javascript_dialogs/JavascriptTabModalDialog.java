@@ -41,18 +41,22 @@ public class JavascriptTabModalDialog extends JavascriptModalDialog {
     }
 
     @CalledByNative
-    private static JavascriptTabModalDialog createAlertDialog(String title, String message) {
+    private static JavascriptTabModalDialog createAlertDialog(
+            @JniType("std::u16string") String title, @JniType("std::u16string") String message) {
         return new JavascriptTabModalDialog(title, message, null, 0);
     }
 
     @CalledByNative
-    private static JavascriptTabModalDialog createConfirmDialog(String title, String message) {
+    private static JavascriptTabModalDialog createConfirmDialog(
+            @JniType("std::u16string") String title, @JniType("std::u16string") String message) {
         return new JavascriptTabModalDialog(title, message, null, R.string.cancel);
     }
 
     @CalledByNative
     private static JavascriptTabModalDialog createPromptDialog(
-            String title, String message, String defaultPromptText) {
+            @JniType("std::u16string") String title,
+            @JniType("std::u16string") String message,
+            @JniType("std::u16string") String defaultPromptText) {
         return new JavascriptTabModalDialog(title, message, defaultPromptText, R.string.cancel);
     }
 
@@ -75,7 +79,7 @@ public class JavascriptTabModalDialog extends JavascriptModalDialog {
     }
 
     @CalledByNative
-    private String getUserInput() {
+    private @JniType("std::u16string") String getUserInput() {
         return assumeNonNull(mDialogCustomView).getPromptText();
     }
 
@@ -108,7 +112,9 @@ public class JavascriptTabModalDialog extends JavascriptModalDialog {
 
     @NativeMethods
     interface Natives {
-        void accept(JniPtr<NativeTabModalDialogViewAndroid> self, String prompt);
+        void accept(
+                JniPtr<NativeTabModalDialogViewAndroid> self,
+                @JniType("std::u16string") String prompt);
 
         void cancel(JniPtr<NativeTabModalDialogViewAndroid> self, boolean buttonClicked);
     }

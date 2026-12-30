@@ -66,8 +66,8 @@ public class WebContentsDelegateAndroid {
      */
     @CalledByNative
     public void openNewTab(
-            GURL url,
-            String extraHeaders,
+            @JniType("GURL") GURL url,
+            @JniType("std::string") String extraHeaders,
             ResourceRequestBody postData,
             int disposition,
             boolean isRendererInitiated) {}
@@ -104,7 +104,8 @@ public class WebContentsDelegateAndroid {
     }
 
     @CalledByNative
-    public boolean canDownload(GURL url, String requestMethod) {
+    public boolean canDownload(
+            @JniType("GURL") GURL url, @JniType("std::string") String requestMethod) {
         return true;
     }
 
@@ -151,7 +152,11 @@ public class WebContentsDelegateAndroid {
      * @return true if the client will handle logging the message.
      */
     @CalledByNative
-    public boolean addMessageToConsole(int level, String message, int lineNumber, String sourceId) {
+    public boolean addMessageToConsole(
+            int level,
+            @JniType("std::u16string") String message,
+            int lineNumber,
+            @JniType("std::u16string") String sourceId) {
         return false;
     }
 

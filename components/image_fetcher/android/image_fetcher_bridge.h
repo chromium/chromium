@@ -41,16 +41,15 @@ class ImageFetcherBridge {
   ImageFetcherBridge(ImageFetcherBridge&&) = delete;
   ImageFetcherBridge& operator=(ImageFetcherBridge&&) = delete;
 
-  static ScopedJavaLocalRef<jstring> GetFilePath(
-      JNIEnv* j_env,
+  static std::optional<std::string> GetFilePath(
       JavaRef<JSimpleFactoryKeyHandle> j_simple_factory_key,
-      JavaRef<jstring> j_url);
+      const std::string& url);
 
   static void FetchImageData(
       JavaRef<JSimpleFactoryKeyHandle> j_simple_factory_key,
       const int32_t j_image_fetcher_config,
-      JavaRef<jstring> j_url,
-      JavaRef<jstring> j_client_name,
+      const std::string& url,
+      const std::string& client_name,
       const int32_t j_traffic_annotation_hash,
       const int32_t j_expiration_interval_mins,
       const bool j_is_trusted_source,
@@ -60,8 +59,8 @@ class ImageFetcherBridge {
 
   static void FetchImage(JavaRef<JSimpleFactoryKeyHandle> j_simple_factory_key,
                          const int32_t j_image_fetcher_config,
-                         JavaRef<jstring> j_url,
-                         JavaRef<jstring> j_client_name,
+                         const std::string& url,
+                         const std::string& client_name,
                          const int32_t j_traffic_annotation_hash,
                          const int32_t j_frame_width,
                          const int32_t j_frame_height,
@@ -70,13 +69,13 @@ class ImageFetcherBridge {
                          const bool j_bound_download_size,
                          JavaRef<JCallback<JImageFetchResult>> j_callback);
 
-  static void ReportEvent(JavaRef<jstring> j_client_name,
+  static void ReportEvent(const std::string& client_name,
                           const int32_t j_event_id);
 
-  static void ReportCacheHitTime(JavaRef<jstring> j_client_name,
+  static void ReportCacheHitTime(const std::string& client_name,
                                  const int64_t start_time_millis);
 
-  static void ReportTotalFetchTimeFromNative(JavaRef<jstring> j_client_name,
+  static void ReportTotalFetchTimeFromNative(const std::string& client_name,
                                              const int64_t start_time_millis);
 
   static void UpdateImageMetadata(
@@ -115,16 +114,6 @@ class ImageFetcherBridge {
   static ScopedJavaLocalRef<JRequestMetadata> ConvertRequestMetadataToJava(
       JNIEnv* j_env,
       const RequestMetadata& request_metadata);
-
-  static ScopedJavaLocalRef<JImageDataFetchResult>
-  CreateJavaImageDataFetchResult(JNIEnv* j_env,
-                                 JavaRef<JArray<int8_t>> j_image_data,
-                                 JavaRef<JRequestMetadata> j_request_metadata);
-
-  static ScopedJavaLocalRef<JImageFetchResult> CreateJavaImageFetchResult(
-      JNIEnv* j_env,
-      JavaRef<JBitmap> j_bitmap,
-      JavaRef<JRequestMetadata> j_request_metadata);
 
   static void OnImageDataFetched(
       ScopedJavaGlobalRef<JCallback<JImageDataFetchResult>> callback,

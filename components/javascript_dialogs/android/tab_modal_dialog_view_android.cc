@@ -4,6 +4,8 @@
 
 #include "components/javascript_dialogs/android/tab_modal_dialog_view_android.h"
 
+#include <string>
+
 #include "base/android/jni_string.h"
 #include "base/functional/callback.h"
 #include "content/public/browser/browser_thread.h"
@@ -15,9 +17,7 @@
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "components/javascript_dialogs/android/jni_headers/JavascriptTabModalDialog_jni.h"
 
-using base::android::ConvertUTF16ToJavaString;
 using jni_zero::AttachCurrentThread;
-using jni_zero::JavaRef;
 using jni_zero::ScopedJavaLocalRef;
 
 namespace javascript_dialogs {
@@ -58,16 +58,12 @@ void TabModalDialogViewAndroid::CloseDialogWithoutCallback() {
 }
 
 std::u16string TabModalDialogViewAndroid::GetUserInput() {
-  JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jstring> prompt = dialog_jobject_->getUserInput(env);
-  return base::android::ConvertJavaStringToUTF16(env, prompt);
+  return dialog_jobject_->getUserInput(AttachCurrentThread());
 }
 
-void TabModalDialogViewAndroid::Accept(JNIEnv* env, JavaRef<jstring> prompt) {
+void TabModalDialogViewAndroid::Accept(const std::u16string& prompt) {
   if (callback_on_button_clicked_) {
-    std::u16string prompt_text =
-        base::android::ConvertJavaStringToUTF16(env, prompt);
-    std::move(callback_on_button_clicked_).Run(true, prompt_text);
+    std::move(callback_on_button_clicked_).Run(true, prompt);
   }
   delete this;
 }
@@ -102,26 +98,21 @@ TabModalDialogViewAndroid::TabModalDialogViewAndroid(
       env, parent_web_contents->GetTopLevelNativeWindow()->GetJavaObject());
 
   ScopedJavaLocalRef<JJavascriptTabModalDialog> dialog_object;
-  ScopedJavaLocalRef<jstring> title_ref = ConvertUTF16ToJavaString(env, title);
-  ScopedJavaLocalRef<jstring> message_ref =
-      ConvertUTF16ToJavaString(env, message_text);
 
   switch (dialog_type) {
     case content::JAVASCRIPT_DIALOG_TYPE_ALERT: {
       dialog_object = JavascriptTabModalDialogJni::createAlertDialog(
-          env, title_ref, message_ref);
+          env, title, message_text);
       break;
     }
     case content::JAVASCRIPT_DIALOG_TYPE_CONFIRM: {
       dialog_object = JavascriptTabModalDialogJni::createConfirmDialog(
-          env, title_ref, message_ref);
+          env, title, message_text);
       break;
     }
     case content::JAVASCRIPT_DIALOG_TYPE_PROMPT: {
-      ScopedJavaLocalRef<jstring> default_prompt_text_ref =
-          ConvertUTF16ToJavaString(env, default_prompt_text);
       dialog_object = JavascriptTabModalDialogJni::createPromptDialog(
-          env, title_ref, message_ref, default_prompt_text_ref);
+          env, title, message_text, default_prompt_text);
       break;
     }
     default:
