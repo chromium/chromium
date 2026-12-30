@@ -316,6 +316,36 @@ class CheckYamlFormatTest(unittest.TestCase):
         self.assertEqual(len(results), 1)
         self.assertIn(f'Error in {_DEFINITION_PATH}', results[0].message)
 
+    def testDuplicateTopLevelKeyInPolicyYaml(self):
+        lines = [
+            'caption: Valid Caption',
+            'desc: Valid description.',
+            'tags:',
+            '  - google-sharing',
+            'tags: []',
+        ]
+        files = [MockAffectedFile(_DEFINITION_PATH, lines)]
+        results = self._RunCheck(files)
+        self.assertEqual(len(results), 1)
+        self.assertIn(f'Error in {_DEFINITION_PATH}', results[0].message)
+        self.assertIn("found duplicate key 'tags'", results[0].message)
+
+    def testDuplicateNestedKeyInPolicyYaml(self):
+        lines = [
+            'caption: Valid Caption',
+            'desc: Valid description.',
+            'example_value:',
+            '  - destinations:',
+            '      - os_clipboard',
+            '    destinations:',
+            '      - file_download',
+        ]
+        files = [MockAffectedFile(_DEFINITION_PATH, lines)]
+        results = self._RunCheck(files)
+        self.assertEqual(len(results), 1)
+        self.assertIn(f'Error in {_DEFINITION_PATH}', results[0].message)
+        self.assertIn("found duplicate key 'destinations'", results[0].message)
+
     def testInvalidXmlInPolicy(self):
         lines = [
             'caption: Valid Caption',

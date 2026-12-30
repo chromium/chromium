@@ -18,6 +18,7 @@ sys.path.append(os.path.abspath('./resources'))
 from policy_templates import (  # noqa: E402
     GetPolicyTemplates,
     GetPolicyTypeFromSchema,
+    LoadPolicyYamlStrict,
     SENSITIVE_POLICY_NOTICES,
     SENSITIVE_POLICIES_WITH_MANUAL_NOTICE_PATTERN,
 )
@@ -118,7 +119,7 @@ def _LoadYamlFile(root, path):
     str_path = str(path)
     if str_path not in _CACHED_FILES:
         with open(os.path.join(root, path), encoding='utf-8') as f:
-            _CACHED_FILES[str_path] = pyyaml.safe_load(f)
+            _CACHED_FILES[str_path] = LoadPolicyYamlStrict(f)
     return _CACHED_FILES[str_path]
 
 
@@ -252,6 +253,8 @@ def _GetPolicyChangeList(input_api):
 
         old_policy = None
         new_policy = None
+        # Use non-strict loading for old_policy so CLs fixing or deleting
+        # files with pre-existing duplicate keys are not blocked.
         if affected_file.Action() == 'M':
             old_policy = pyyaml.safe_load(
                 '\n'.join(affected_file.OldContents())
@@ -266,7 +269,7 @@ def _GetPolicyChangeList(input_api):
             old_policy['name'] = policy_name
 
         if affected_file.Action() != 'D':
-            new_policy = pyyaml.safe_load(
+            new_policy = LoadPolicyYamlStrict(
                 '\n'.join(affected_file.NewContents())
             )
             new_policy['name'] = policy_name
@@ -695,7 +698,7 @@ def CheckYamlFormat(input_api, output_api):
             continue
 
         try:
-            data = pyyaml.safe_load('\n'.join(affected_file.NewContents()))
+            data = LoadPolicyYamlStrict('\n'.join(affected_file.NewContents()))
             if not data or not isinstance(data, dict):
                 continue
 

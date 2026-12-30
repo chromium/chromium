@@ -4,6 +4,7 @@
 # found in the LICENSE file.
 
 import argparse
+import collections.abc
 import glob
 import json
 import copy
@@ -31,6 +32,32 @@ except ImportError:
     # https://source.chromium.org/chromium/chromium/src/+/main:third_party/pyyaml/README.chromium
     # to know which version of pyyaml to use.
     import yaml as pyyaml
+
+
+class _UniqueKeySafeLoader(pyyaml.SafeLoader):
+    '''SafeLoader subclass that rejects duplicate YAML mapping keys.'''
+
+    def construct_mapping(self, node, deep=False):
+        if isinstance(node, pyyaml.MappingNode):
+            self.flatten_mapping(node)
+            seen_keys = set()
+            for key_node, _ in node.value:
+                key = self.construct_object(key_node, deep=deep)
+                if isinstance(key, collections.abc.Hashable):
+                    if key in seen_keys:
+                        raise pyyaml.constructor.ConstructorError(
+                            'while constructing a mapping',
+                            node.start_mark,
+                            f'found duplicate key {key!r}',
+                            key_node.start_mark,
+                        )
+                    seen_keys.add(key)
+        return super().construct_mapping(node, deep=deep)
+
+
+def LoadPolicyYamlStrict(stream):
+    '''Loads a YAML document, raising ConstructorError on duplicate keys.'''
+    return pyyaml.load(stream, Loader=_UniqueKeySafeLoader)
 
 
 def _SafeListDir(directory):
@@ -443,7 +470,7 @@ def _GetMetadata():
         with open(
             os.path.join(TEMPLATES_PATH, filename), encoding='utf-8'
         ) as f:
-            result[file_basename] = pyyaml.safe_load(f)
+            result[file_basename] = LoadPolicyYamlStrict(f)
     return result
 
 
@@ -471,7 +498,7 @@ def _GetPoliciesAndGroups():
                 continue
 
             with open(file_path, encoding='utf-8') as f:
-                data = pyyaml.safe_load(f)
+                data = LoadPolicyYamlStrict(f)
             if file_basename == '.group.details':
                 result[group_name].update(data)
             elif file_basename == 'policy_atomic_groups':

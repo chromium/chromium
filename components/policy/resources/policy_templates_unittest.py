@@ -288,5 +288,62 @@ class TestGetPolicyTypeFromSchema(unittest.TestCase):
             pt._BuildPolicyTemplate(template_data)
 
 
+class TestLoadPolicyYamlStrict(unittest.TestCase):
+    def testValidYaml(self):
+        yaml_text = (
+            'caption: Example\n'
+            'tags:\n'
+            '  - google-sharing\n'
+            'example_value:\n'
+            '  - name: rule1\n'
+            '    destinations:\n'
+            '      - os_clipboard\n'
+            '  - name: rule2\n'
+            '    destinations:\n'
+            '      - file_download\n'
+        )
+        data = pt.LoadPolicyYamlStrict(yaml_text)
+        self.assertEqual(data['caption'], 'Example')
+        self.assertEqual(data['tags'], ['google-sharing'])
+        self.assertEqual(len(data['example_value']), 2)
+
+    def testDuplicateTopLevelKeyRaises(self):
+        yaml_text = 'caption: Example\ntags:\n  - google-sharing\ntags: []\n'
+        with self.assertRaises(pt.pyyaml.constructor.ConstructorError) as ctx:
+            pt.LoadPolicyYamlStrict(yaml_text)
+        self.assertIn("found duplicate key 'tags'", str(ctx.exception))
+
+    def testDuplicateNestedKeyRaises(self):
+        yaml_text = (
+            'schema:\n'
+            '  type: object\n'
+            '  properties:\n'
+            '    foo:\n'
+            '      type: string\n'
+            '    foo:\n'
+            '      type: integer\n'
+        )
+        with self.assertRaises(pt.pyyaml.constructor.ConstructorError) as ctx:
+            pt.LoadPolicyYamlStrict(yaml_text)
+        self.assertIn("found duplicate key 'foo'", str(ctx.exception))
+
+    def testDuplicateKeyInListOfMappingsRaises(self):
+        yaml_text = (
+            'example_value:\n'
+            '  - name: rule1\n'
+            '    destinations:\n'
+            '      - os_clipboard\n'
+            '    destinations:\n'
+            '      - file_download\n'
+        )
+        with self.assertRaises(pt.pyyaml.constructor.ConstructorError) as ctx:
+            pt.LoadPolicyYamlStrict(yaml_text)
+        self.assertIn("found duplicate key 'destinations'", str(ctx.exception))
+
+    def testUnhashableKeyRaisesConstructorError(self):
+        with self.assertRaises(pt.pyyaml.constructor.ConstructorError):
+            pt.LoadPolicyYamlStrict('[1, 2]: value\n')
+
+
 if __name__ == '__main__':
     unittest.main()
