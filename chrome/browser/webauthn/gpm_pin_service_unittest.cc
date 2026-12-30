@@ -684,5 +684,64 @@ TEST_F(GpmPinServiceTest, SetPinChecksNonNullCallback) {
   service.Shutdown();
 }
 
+std::vector<CoreAccountInfo> MakeIncompleteAccounts(
+    const CoreAccountInfo& primary) {
+  CoreAccountInfo missing_gaia;
+  missing_gaia.account_id = primary.account_id;
+  missing_gaia.email = primary.email;
+
+  CoreAccountInfo missing_account_id;
+  missing_account_id.gaia = primary.gaia;
+  missing_account_id.email = primary.email;
+
+  return {missing_gaia, missing_account_id};
+}
+
+TEST_F(GpmPinServiceTest, HasCachedPinReturnsNulloptForIncompleteAccount) {
+  signin::IdentityTestEnvironment identity_env;
+  identity_env.MakePrimaryAccountAvailable("user@example.com",
+                                           signin::ConsentLevel::kSignin);
+  CoreAccountInfo primary =
+      identity_env.identity_manager()->GetPrimaryAccountInfo(
+          signin::ConsentLevel::kSignin);
+  auto client = std::make_unique<trusted_vault::FakeTrustedVaultGpmPinClient>();
+  auto* raw_client = client.get();
+  raw_client->SetCachedPinState(primary.gaia, MakePinState());
+  GpmPinService service(identity_env.identity_manager(), std::move(client));
+
+  for (const CoreAccountInfo& account : MakeIncompleteAccounts(primary)) {
+    SCOPED_TRACE(account.gaia.empty() ? "MissingGaia" : "MissingAccountId");
+    base::test::TestFuture<std::optional<bool>> future;
+    service.HasCachedPin(account, future.GetCallback());
+    EXPECT_FALSE(future.IsReady());
+    EXPECT_EQ(future.Take(), std::nullopt);
+  }
+  EXPECT_EQ(raw_client->get_cached_pin_state_call_count(), 0);
+
+  service.Shutdown();
+}
+
+TEST_F(GpmPinServiceTest, SetPinReturnsFalseForIncompleteAccount) {
+  signin::IdentityTestEnvironment identity_env;
+  identity_env.MakePrimaryAccountAvailable("user@example.com",
+                                           signin::ConsentLevel::kSignin);
+  CoreAccountInfo primary =
+      identity_env.identity_manager()->GetPrimaryAccountInfo(
+          signin::ConsentLevel::kSignin);
+  GpmPinService service(identity_env.identity_manager(),
+                        /*trusted_vault_gpm_pin_client=*/nullptr);
+
+  for (const CoreAccountInfo& account : MakeIncompleteAccounts(primary)) {
+    SCOPED_TRACE(account.gaia.empty() ? "MissingGaia" : "MissingAccountId");
+    base::test::TestFuture<bool> future;
+    service.SetPin(account, GpmPin(crypto::ProcessBoundString("123456")),
+                   future.GetCallback());
+    EXPECT_FALSE(future.IsReady());
+    EXPECT_FALSE(future.Take());
+  }
+
+  service.Shutdown();
+}
+
 }  // namespace
 }  // namespace webauthn

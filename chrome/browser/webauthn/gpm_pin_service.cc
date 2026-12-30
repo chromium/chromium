@@ -100,12 +100,14 @@ void GpmPinService::OnGetCachedPinState(
 
 bool GpmPinService::IsCurrentPrimaryAccount(
     const CoreAccountInfo& account) const {
-  if (!identity_manager_ || account.IsEmpty()) {
+  if (!identity_manager_ || account.gaia.empty() ||
+      account.account_id.empty()) {
     return false;
   }
   CoreAccountInfo primary =
       identity_manager_->GetPrimaryAccountInfo(signin::ConsentLevel::kSignin);
-  return !primary.IsEmpty() && primary.gaia == account.gaia &&
+  return !primary.gaia.empty() && !primary.account_id.empty() &&
+         primary.gaia == account.gaia &&
          primary.account_id == account.account_id;
 }
 
