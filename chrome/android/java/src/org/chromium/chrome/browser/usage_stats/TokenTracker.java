@@ -6,9 +6,6 @@ package org.chromium.chrome.browser.usage_stats;
 
 import static org.chromium.build.NullUtil.assumeNonNull;
 
-import android.util.ArraySet;
-
-import org.chromium.base.CallbackUtils;
 import org.chromium.base.Promise;
 import org.chromium.build.annotations.MonotonicNonNull;
 import org.chromium.build.annotations.NullMarked;
@@ -16,48 +13,74 @@ import org.chromium.build.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.BiConsumer;
 import java.util.function.Function;
 
 /** Class that tracks the mapping between tokens and fully-qualified domain names (FQDNs). */
 @NullMarked
 public class TokenTracker {
-    private final Promise<Map<String, String>> mRootPromise;
+    private interface WriteCallback<T extends @Nullable Object> {
+        void onSuccess(T value);
+
+        void onFailure();
+    }
+
+    private Promise<Map<String, String>> mStatePromise;
     private @MonotonicNonNull TokenGenerator mTokenGenerator;
     private final UsageStatsBridge mBridge;
-    private final Set<Promise<?>> mPendingWrites = new ArraySet<>();
+    private final Set<Promise<?>> mPendingWrites = new LinkedHashSet<>();
+    private final Set<Promise<Map<String, String>>> mPendingStates = new LinkedHashSet<>();
+    private boolean mIsDestroyed;
 
     public TokenTracker(UsageStatsBridge bridge) {
         mBridge = bridge;
-        mRootPromise = new Promise<>();
+        Promise<Map<String, String>> initialPromise = new Promise<>();
+        mStatePromise = initialPromise;
+        mPendingStates.add(initialPromise);
         mBridge.getAllTokenMappings(
                 (result) -> {
-                    if (!mRootPromise.isPending()) return;
+                    if (isDestroyed()) {
+                        fulfillState(initialPromise, new HashMap<>());
+                        return;
+                    }
+                    if (!initialPromise.isPending()) {
+                        mPendingStates.remove(initialPromise);
+                        return;
+                    }
                     long maxTokenValue = 0;
                     for (Map.Entry<String, String> entry : result.entrySet()) {
                         maxTokenValue = Math.max(maxTokenValue, Long.valueOf(entry.getKey()));
                     }
 
                     mTokenGenerator = new TokenGenerator(maxTokenValue + 1);
-                    mRootPromise.fulfill(result);
+                    fulfillState(initialPromise, result);
                 });
-
-        // We need to add a placeholder exception handler so that Promise doesn't complain when we
-        // call variants of then() that don't take a single callback. These variants set an
-        // exception handler on the returned promise, so they expect there to be one on the root
-        // promise.
-        mRootPromise.except(CallbackUtils.<@Nullable Exception>emptyCallback());
     }
 
+    /** Marks this tracker as destroyed and settles any pending operations. */
     void destroy() {
+        mIsDestroyed = true;
         List<Promise<?>> pendingWrites = new ArrayList<>(mPendingWrites);
         mPendingWrites.clear();
-        for (Promise<?> writePromise : pendingWrites) {
-            if (writePromise.isPending()) writePromise.reject();
+        List<Promise<Map<String, String>>> pendingStates = new ArrayList<>(mPendingStates);
+        mPendingStates.clear();
+        try {
+            for (Promise<?> writePromise : pendingWrites) {
+                if (writePromise.isPending()) writePromise.reject();
+            }
+        } finally {
+            for (Promise<Map<String, String>> statePromise : pendingStates) {
+                if (statePromise.isPending()) statePromise.fulfill(new HashMap<>());
+            }
         }
-        if (mRootPromise.isPending()) mRootPromise.fulfill(new HashMap<>());
+    }
+
+    private boolean isDestroyed() {
+        return mIsDestroyed || mBridge.isDestroyed();
     }
 
     /**
@@ -66,49 +89,37 @@ public class TokenTracker {
      * succeeds, and rejected if persistence fails.
      */
     public Promise<String> startTrackingWebsite(String fqdn) {
-        if (mBridge.isDestroyed()) return Promise.rejected();
-        Promise<String> writePromise = new Promise<>();
-        mPendingWrites.add(writePromise);
-        mRootPromise.then(
-                (result) -> {
-                    if (mBridge.isDestroyed()) {
-                        rejectWrite(writePromise);
-                        return;
-                    }
+        return enqueueWrite(
+                (result, callback) -> {
                     if (result.containsValue(fqdn)) {
-                        // getFirstKeyForValue should be non-null because result.containsValue
-                        fulfillWrite(
-                                writePromise, assumeNonNull(getFirstKeyForValue(result, fqdn)));
+                        // getFirstKeyForValue is non-null because result.containsValue
+                        callback.onSuccess(assumeNonNull(getFirstKeyForValue(result, fqdn)));
                         return;
                     }
 
                     UsageStatsMetricsReporter.reportMetricsEvent(
                             UsageStatsMetricsEvent.START_TRACKING_TOKEN);
                     // mTokenGenerator is non-null because it is set when we get a result from
-                    // mBridge.getAllTokenMappings, after which we use mRootPromise.fulfill.
-                    // If mBridge.getAllTokenMappings fails, then we use mRootPromise.except.
-                    // Here, we are in mRootPromise.then, so mTokenGenerator should be non-null.
+                    // mBridge.getAllTokenMappings, after which initialPromise is fulfilled.
+                    // Here, we are in mStatePromise.then, so mTokenGenerator should be non-null.
                     String token = assumeNonNull(mTokenGenerator).nextToken();
                     Map<String, String> resultCopy = new HashMap<>(result);
                     resultCopy.put(token, fqdn);
                     mBridge.setTokenMappings(
                             resultCopy,
                             (didSucceed) -> {
-                                if (mBridge.isDestroyed()) {
-                                    rejectWrite(writePromise);
+                                if (isDestroyed()) {
+                                    callback.onFailure();
                                     return;
                                 }
                                 if (didSucceed) {
                                     result.put(token, fqdn);
-                                    fulfillWrite(writePromise, token);
+                                    callback.onSuccess(token);
                                 } else {
-                                    rejectWrite(writePromise);
+                                    callback.onFailure();
                                 }
                             });
-                },
-                CallbackUtils.<@Nullable Exception>emptyCallback());
-
-        return writePromise;
+                });
     }
 
     /**
@@ -116,17 +127,10 @@ public class TokenTracker {
      * will be fulfilled once persistence succeeds, and rejected if persistence fails.
      */
     public Promise<@Nullable Void> stopTrackingToken(String token) {
-        if (mBridge.isDestroyed()) return Promise.rejected();
-        Promise<@Nullable Void> writePromise = new Promise<>();
-        mPendingWrites.add(writePromise);
-        mRootPromise.then(
-                (result) -> {
-                    if (mBridge.isDestroyed()) {
-                        rejectWrite(writePromise);
-                        return;
-                    }
+        return enqueueWrite(
+                (Map<String, String> result, WriteCallback<@Nullable Void> callback) -> {
                     if (!result.containsKey(token)) {
-                        fulfillWrite(writePromise, null);
+                        callback.onSuccess(null);
                         return;
                     }
 
@@ -137,21 +141,95 @@ public class TokenTracker {
                     mBridge.setTokenMappings(
                             resultCopy,
                             (didSucceed) -> {
-                                if (mBridge.isDestroyed()) {
-                                    rejectWrite(writePromise);
+                                if (isDestroyed()) {
+                                    callback.onFailure();
                                     return;
                                 }
                                 if (didSucceed) {
                                     result.remove(token);
-                                    fulfillWrite(writePromise, null);
+                                    callback.onSuccess(null);
                                 } else {
-                                    rejectWrite(writePromise);
+                                    callback.onFailure();
                                 }
                             });
-                },
-                CallbackUtils.<@Nullable Exception>emptyCallback());
+                });
+    }
 
-        return writePromise;
+    /** Returns the token for a given FQDN, or null if we're not tracking that FQDN. */
+    public Promise<@Nullable String> getTokenForFqdn(@Nullable String fqdn) {
+        if (isDestroyed()) return Promise.<@Nullable String>fulfilled(null);
+        return mStatePromise.<@Nullable String>then(
+                (Function<Map<String, String>, @Nullable String>)
+                        (result) -> {
+                            if (isDestroyed()) return null;
+                            return getFirstKeyForValue(result, fqdn);
+                        });
+    }
+
+    /** Get all the tokens we're tracking. */
+    public Promise<List<String>> getAllTrackedTokens() {
+        if (isDestroyed()) return Promise.fulfilled(new ArrayList<>());
+        return mStatePromise.then(
+                (Function<Map<String, String>, List<String>>)
+                        (result) -> {
+                            if (isDestroyed()) return new ArrayList<>();
+                            return new ArrayList<>(result.keySet());
+                        });
+    }
+
+    private <T extends @Nullable Object> Promise<T> enqueueWrite(
+            BiConsumer<Map<String, String>, WriteCallback<T>> operation) {
+        if (isDestroyed()) return Promise.rejected();
+        Promise<T> resultPromise = new Promise<>();
+        Promise<Map<String, String>> nextStatePromise = new Promise<>();
+        mPendingWrites.add(resultPromise);
+        mPendingStates.add(nextStatePromise);
+        mStatePromise.then(
+                (result) -> {
+                    if (isDestroyed()) {
+                        try {
+                            rejectWrite(resultPromise);
+                        } finally {
+                            fulfillState(nextStatePromise, result);
+                        }
+                        return;
+                    }
+                    WriteCallback<T> callback =
+                            new WriteCallback<>() {
+                                @Override
+                                public void onSuccess(T value) {
+                                    try {
+                                        if (isDestroyed()) {
+                                            rejectWrite(resultPromise);
+                                        } else {
+                                            fulfillWrite(resultPromise, value);
+                                        }
+                                    } finally {
+                                        fulfillState(nextStatePromise, result);
+                                    }
+                                }
+
+                                @Override
+                                public void onFailure() {
+                                    try {
+                                        rejectWrite(resultPromise);
+                                    } finally {
+                                        fulfillState(nextStatePromise, result);
+                                    }
+                                }
+                            };
+                    operation.accept(result, callback);
+                },
+                (e) -> {
+                    try {
+                        rejectWrite(resultPromise, e);
+                    } finally {
+                        rejectState(nextStatePromise, e);
+                    }
+                });
+
+        mStatePromise = nextStatePromise;
+        return resultPromise;
     }
 
     private <T extends @Nullable Object> void fulfillWrite(Promise<T> writePromise, T value) {
@@ -160,30 +238,24 @@ public class TokenTracker {
     }
 
     private void rejectWrite(Promise<?> writePromise) {
+        rejectWrite(writePromise, null);
+    }
+
+    private void rejectWrite(Promise<?> writePromise, @Nullable Exception reason) {
         mPendingWrites.remove(writePromise);
-        if (writePromise.isPending()) writePromise.reject();
+        if (writePromise.isPending()) writePromise.reject(reason);
     }
 
-    /** Returns the token for a given FQDN, or null if we're not tracking that FQDN. */
-    public Promise<@Nullable String> getTokenForFqdn(@Nullable String fqdn) {
-        if (mBridge.isDestroyed()) return Promise.fulfilled(null);
-        return mRootPromise.<@Nullable String>then(
-                (Function<Map<String, String>, @Nullable String>)
-                        (result) -> {
-                            if (mBridge.isDestroyed()) return null;
-                            return getFirstKeyForValue(result, fqdn);
-                        });
+    private void fulfillState(
+            Promise<Map<String, String>> statePromise, Map<String, String> result) {
+        mPendingStates.remove(statePromise);
+        if (statePromise.isPending()) statePromise.fulfill(result);
     }
 
-    /** Get all the tokens we're tracking. */
-    public Promise<List<String>> getAllTrackedTokens() {
-        if (mBridge.isDestroyed()) return Promise.fulfilled(new ArrayList<>());
-        return mRootPromise.then(
-                (Function<Map<String, String>, List<String>>)
-                        (result) -> {
-                            if (mBridge.isDestroyed()) return new ArrayList<>();
-                            return new ArrayList<>(result.keySet());
-                        });
+    private void rejectState(
+            Promise<Map<String, String>> statePromise, @Nullable Exception reason) {
+        mPendingStates.remove(statePromise);
+        if (statePromise.isPending()) statePromise.reject(reason);
     }
 
     private static @Nullable String getFirstKeyForValue(

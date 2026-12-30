@@ -1870,6 +1870,7 @@ if (is_android) {
       "src/org/chromium/chrome/browser/tasks/ReturnToChromeUtilUnitTest.java",
       "src/org/chromium/chrome/browser/usage_stats/EventTrackerTest.java",
       "src/org/chromium/chrome/browser/usage_stats/PageViewObserverTest.java",
+      "src/org/chromium/chrome/browser/usage_stats/TokenTrackerTest.java",
       "src/org/chromium/chrome/browser/webauthn/AuthenticatorIncognitoConfirmationBottomsheetTest.java",
     ]
 
