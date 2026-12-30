@@ -425,7 +425,8 @@ public class PaymentRequestMetricsTest {
     @Test
     @MediumTest
     @Feature({"Payments"})
-    public void testShownLoggedOnlyOnce() throws TimeoutException {
+    public void testAbortMetrics_AbortedByUser_AfterAddingShippingAddress()
+            throws TimeoutException {
         int expectedSample =
                 Event2.SHOWN
                         | Event2.USER_ABORTED
