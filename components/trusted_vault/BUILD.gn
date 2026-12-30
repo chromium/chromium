@@ -231,6 +231,7 @@ static_library("test_support") {
   public_deps = [
     ":trusted_vault",
     "//base",
+    "//google_apis",
   ]
 
   if (!is_android && !is_ios) {
