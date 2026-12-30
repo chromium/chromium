@@ -62,6 +62,10 @@ class FakeGaia {
   // Server configuration: account cookies and tokens.
   struct Configuration {
     Configuration();
+    Configuration(const Configuration& other);
+    Configuration& operator=(const Configuration& other);
+    Configuration(Configuration&& other) noexcept;
+    Configuration& operator=(Configuration&& other) noexcept;
     ~Configuration();
 
     // Updates params with non-empty values from |params|.

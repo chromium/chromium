@@ -381,6 +381,17 @@ FakeGaia::AccessTokenInfo::~AccessTokenInfo() = default;
 
 FakeGaia::Configuration::Configuration() = default;
 
+FakeGaia::Configuration::Configuration(const Configuration& other) = default;
+
+FakeGaia::Configuration& FakeGaia::Configuration::operator=(
+    const Configuration& other) = default;
+
+FakeGaia::Configuration::Configuration(Configuration&& other) noexcept =
+    default;
+
+FakeGaia::Configuration& FakeGaia::Configuration::operator=(
+    Configuration&& other) noexcept = default;
+
 FakeGaia::Configuration::~Configuration() = default;
 
 FakeGaia::MultiloginCall::MultiloginCall() = default;
