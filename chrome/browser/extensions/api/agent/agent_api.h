@@ -13,14 +13,11 @@
 #include "base/no_destructor.h"
 #include "base/scoped_observation.h"
 #include "build/build_config.h"
-#include "chrome/browser/agents/agent.h"
 #include "chrome/browser/agents/agent_navigation_review.h"
 #include "chrome/browser/agents/agent_notification_manager.h"
 #include "chrome/browser/agents/agent_service.h"
 #include "chrome/browser/profiles/profile_keyed_service_factory.h"
 #include "components/keyed_service/core/keyed_service.h"
-#include "extensions/browser/extension_function.h"
-#include "extensions/browser/extension_function_histogram_value.h"
 #include "extensions/common/extension_id.h"
 
 #if !BUILDFLAG(IS_ANDROID)
@@ -56,9 +53,6 @@ class AgentAPI : public KeyedService,
 
   // agents::AgentService::Observer:
   void OnAgentsChanged() override;
-  void OnFlyoutAction(
-      const ExtensionId& extension_id,
-      const agents::AgentService::FlyoutAction& action) override;
   void OnEntryPointAction(
       const ExtensionId& extension_id,
       const agents::AgentService::EntryPointAction& action) override;
@@ -131,50 +125,6 @@ class AgentAPIFactory : public ProfileKeyedServiceFactory {
       content::BrowserContext* context) const override;
   bool ServiceIsCreatedWithBrowserContext() const override;
   bool ServiceIsNULLWhileTesting() const override;
-};
-
-// Implements `chrome.agent.setConversations()`.
-class AgentSetConversationsFunction : public ExtensionFunction {
- public:
-  DECLARE_EXTENSION_FUNCTION("agent.setConversations", AGENT_SETCONVERSATIONS)
-  AgentSetConversationsFunction();
-  AgentSetConversationsFunction(const AgentSetConversationsFunction&) = delete;
-  AgentSetConversationsFunction& operator=(
-      const AgentSetConversationsFunction&) = delete;
-
- private:
-  ~AgentSetConversationsFunction() override;
-  ResponseAction Run() override;
-};
-
-// Implements `chrome.agent.updateConversation()`.
-class AgentUpdateConversationFunction : public ExtensionFunction {
- public:
-  DECLARE_EXTENSION_FUNCTION("agent.updateConversation",
-                             AGENT_UPDATECONVERSATION)
-  AgentUpdateConversationFunction();
-  AgentUpdateConversationFunction(const AgentUpdateConversationFunction&) =
-      delete;
-  AgentUpdateConversationFunction& operator=(
-      const AgentUpdateConversationFunction&) = delete;
-
- private:
-  ~AgentUpdateConversationFunction() override;
-  ResponseAction Run() override;
-};
-
-// Implements `chrome.agent.setShortcuts()`.
-class AgentSetShortcutsFunction : public ExtensionFunction {
- public:
-  DECLARE_EXTENSION_FUNCTION("agent.setShortcuts", AGENT_SETSHORTCUTS)
-  AgentSetShortcutsFunction();
-  AgentSetShortcutsFunction(const AgentSetShortcutsFunction&) = delete;
-  AgentSetShortcutsFunction& operator=(const AgentSetShortcutsFunction&) =
-      delete;
-
- private:
-  ~AgentSetShortcutsFunction() override;
-  ResponseAction Run() override;
 };
 
 }  // namespace extensions

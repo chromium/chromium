@@ -1524,9 +1524,11 @@ IN_PROC_BROWSER_TEST_F(AgentSidePanelPermissionBrowserTest,
   // auto-approves `startTask()` for tab1 with zero prompts.
   AgentService* service = AgentServiceFactory::GetForProfile(profile());
   ASSERT_NE(nullptr, service);
-  ASSERT_TRUE(service->NotifyFlyoutAction(
-      agent->id(), {.type = AgentService::FlyoutAction::Type::kChatAboutTab,
-                    .tab_id = TabId(tab1)}));
+  ASSERT_TRUE(service->NotifyEntryPointAction(
+      agent->id(),
+      {.type = AgentService::EntryPointAction::Type::kChatAboutTab,
+       .window_id = extensions::ExtensionTabUtil::GetWindowId(browser()),
+       .tab_id = TabId(tab1)}));
   const base::Value authorized_pane_val = ExecuteScriptInBackgroundPage(
       agent->id(),
       base::StringPrintf(

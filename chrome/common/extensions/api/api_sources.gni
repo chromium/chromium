@@ -14,7 +14,6 @@ assert(enable_extensions_core)
 # TODO(https://crbug.com/356905053): Continue moving more here.
 schema_sources_ = [
   "activity_log_private.json",
-  "agent.webidl",
   "agent_action.webidl",
   "agent_headless_tabs.webidl",
   "agent_notifications.webidl",

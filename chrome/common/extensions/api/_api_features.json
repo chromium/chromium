@@ -38,23 +38,11 @@
       "chrome://extensions/*"
     ]
   }],
-  "agent": {
-    "dependencies": ["manifest:agent"],
-    "contexts": ["privileged_extension"]
-  },
-  // TODO(crbug.com/593046030): Remove `noparent` once legacy flat `agent` is
-  // removed. While flat `agent` coexists, `noparent` is required so
-  // FeatureProvider::GetParent() does not treat `agent.*` sub-namespaces as
-  // children of `agent` (which causes bindings to skip them). Any shared
-  // availability restrictions should therefore live on `manifest:agent` rather
-  // than `agent`.
   "agent.action": {
-    "noparent": true,
     "dependencies": ["manifest:agent"],
     "contexts": ["privileged_extension"]
   },
   "agent.headlessTabs": {
-    "noparent": true,
     "dependencies": ["manifest:agent"],
     "contexts": ["privileged_extension"],
     // "desktop_android" is not supported (`chrome.driver` is desktop-only).
@@ -64,19 +52,16 @@
   // `chrome.notifications` for extensions that declare the `"agent"` manifest
   // key (and coordinate with the notifications team on web notifications).
   "agent.notifications": {
-    "noparent": true,
     "dependencies": ["manifest:agent"],
     "contexts": ["privileged_extension"]
   },
   "agent.panes": {
-    "noparent": true,
     "dependencies": ["manifest:agent"],
     "contexts": ["privileged_extension"],
     // "desktop_android" is not supported.
     "platforms": ["chromeos", "linux", "mac", "win"]
   },
   "agent.tasks": {
-    "noparent": true,
     "dependencies": ["manifest:agent"],
     "contexts": ["privileged_extension"]
   },

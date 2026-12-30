@@ -1039,7 +1039,7 @@ class AgentService : public KeyedService,
   // separately from the two legacy fields because:
   // - `Agent::Conversation::Task::tab_states` holds active per-task indicators,
   //   which are pruned on permission loss and destroyed on `StopTask()`.
-  // - `Agent::Conversation::done_tabs` (legacy `chrome.agent.stopTask()`) is
+  // - `Agent::Conversation::done_tabs` (legacy `StopTask()` `done_tabs`) is
   //   dropped when a standalone task's conversation is erased and auto-clears
   //   on tab activation.
   // In contrast, entries here have no owning task, outlive `StopTask()`, and

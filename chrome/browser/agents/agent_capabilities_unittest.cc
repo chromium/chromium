@@ -36,7 +36,7 @@ constexpr std::string_view kTabsCapabilityApis[] = {
 // APIs that no capability covers. "tabsFoo" only starts with the name of a
 // namespace that the tabs capability covers.
 constexpr std::string_view kOtherApis[] = {
-    "agent.setConversations",
+    "agent.action.setBadge",
     "bookmarks.getTree",
     "runtime.sendMessage",
     "tabsFoo.bar",
