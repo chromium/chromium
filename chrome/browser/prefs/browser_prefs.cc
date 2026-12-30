@@ -1355,6 +1355,10 @@ constexpr char kNotifyWhenAppsKeepChromeAlive[] =
     "apps.notify-when-apps-keep-chrome-alive";
 #endif  // BUILDFLAG(IS_MAC)
 
+// Deprecated 12/2026.
+constexpr char kProfileUsingDefaultAvatar[] = "profile.using_default_avatar";
+constexpr char kProfileUsingGAIAAvatar[] = "profile.using_gaia_avatar";
+
 // Register local state used only for migration (clearing or moving to a new
 // key).
 void RegisterLocalStatePrefsForMigration(PrefRegistrySimple* registry) {
@@ -2023,6 +2027,10 @@ void RegisterProfilePrefsForMigration(
   // Deprecated 12/2026.
   registry->RegisterStringPref(kWebAuthnTouchIdLastUsed, std::string());
 #endif  // BUILDFLAG(IS_MAC)
+
+  // Deprecated 12/2026.
+  registry->RegisterBooleanPref(kProfileUsingDefaultAvatar, true);
+  registry->RegisterBooleanPref(kProfileUsingGAIAAvatar, false);
 }
 
 }  // namespace
@@ -3579,9 +3587,6 @@ void MigrateObsoleteProfilePrefs(PrefService* profile_prefs,
       profile_prefs->SetInteger(
           prefs::kProfileAvatarIndex,
           static_cast<int>(profiles::GetPlaceholderAvatarIndex()));
-      profile_prefs->SetBoolean(
-          prefs::kProfileUsingDefaultAvatar,
-          !profile_prefs->GetBoolean(prefs::kProfileUsingGAIAAvatar));
     }
   }
 
@@ -3672,6 +3677,10 @@ void MigrateObsoleteProfilePrefs(PrefService* profile_prefs,
   // Added 12/2026.
   profile_prefs->ClearPref(kWebAuthnTouchIdLastUsed);
 #endif  // BUILDFLAG(IS_MAC)
+
+  // Added 12/2026.
+  profile_prefs->ClearPref(kProfileUsingDefaultAvatar);
+  profile_prefs->ClearPref(kProfileUsingGAIAAvatar);
 
   // Please don't delete the following line. It is used by PRESUBMIT.py.
   // END_MIGRATE_OBSOLETE_PROFILE_PREFS

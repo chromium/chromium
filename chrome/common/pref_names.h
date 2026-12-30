@@ -829,11 +829,6 @@ inline constexpr char kProfileName[] = "profile.name";
 // Whether a profile is using a default avatar name (eg. Pickles or Person 1)
 // because it was randomly assigned at profile creation time.
 inline constexpr char kProfileUsingDefaultName[] = "profile.using_default_name";
-// Whether a profile is using an avatar without having explicitly chosen it
-// (i.e. was assigned by default by legacy profile creation).
-inline constexpr char kProfileUsingDefaultAvatar[] =
-    "profile.using_default_avatar";
-inline constexpr char kProfileUsingGAIAAvatar[] = "profile.using_gaia_avatar";
 
 // Indicates if we've already shown a notification that high contrast
 // mode is on, recommending high-contrast extensions and themes.

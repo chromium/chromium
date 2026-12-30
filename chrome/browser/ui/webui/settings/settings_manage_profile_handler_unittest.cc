@@ -6,8 +6,10 @@
 
 #include "base/memory/raw_ptr.h"
 #include "base/strings/utf_string_conversions.h"
+#include "base/test/metrics/histogram_tester.h"
 #include "chrome/browser/profiles/profile_attributes_entry.h"
 #include "chrome/browser/profiles/profile_avatar_icon_util.h"
+#include "chrome/browser/profiles/profile_metrics.h"
 #include "chrome/browser/ui/profiles/profile_colors_util.h"
 #include "chrome/common/pref_names.h"
 #include "chrome/test/base/testing_browser_process.h"
@@ -164,9 +166,8 @@ class ManageProfileHandlerTest : public testing::Test {
 TEST_F(ManageProfileHandlerTest, HandleSetProfileIconToGaiaAvatar) {
   handler()->HandleSetProfileIconToGaiaAvatar(base::ListValue());
 
-  PrefService* pref_service = profile()->GetPrefs();
-  EXPECT_FALSE(pref_service->GetBoolean(prefs::kProfileUsingDefaultAvatar));
-  EXPECT_TRUE(pref_service->GetBoolean(prefs::kProfileUsingGAIAAvatar));
+  EXPECT_FALSE(entry()->IsUsingDefaultAvatar());
+  EXPECT_TRUE(entry()->IsUsingGAIAPicture());
 }
 
 TEST_F(ManageProfileHandlerTest, HandleSetProfileIconToDefaultCustomAvatar) {
@@ -176,8 +177,9 @@ TEST_F(ManageProfileHandlerTest, HandleSetProfileIconToDefaultCustomAvatar) {
 
   PrefService* pref_service = profile()->GetPrefs();
   EXPECT_EQ(30, pref_service->GetInteger(prefs::kProfileAvatarIndex));
-  EXPECT_FALSE(pref_service->GetBoolean(prefs::kProfileUsingDefaultAvatar));
-  EXPECT_FALSE(pref_service->GetBoolean(prefs::kProfileUsingGAIAAvatar));
+  EXPECT_EQ(30u, entry()->GetAvatarIconIndex());
+  EXPECT_FALSE(entry()->IsUsingDefaultAvatar());
+  EXPECT_FALSE(entry()->IsUsingGAIAPicture());
 }
 
 TEST_F(ManageProfileHandlerTest, HandleSetProfileIconToDefaultGenericAvatar) {
@@ -189,8 +191,10 @@ TEST_F(ManageProfileHandlerTest, HandleSetProfileIconToDefaultGenericAvatar) {
   PrefService* pref_service = profile()->GetPrefs();
   EXPECT_EQ(generic_avatar_index,
             pref_service->GetInteger(prefs::kProfileAvatarIndex));
-  EXPECT_TRUE(pref_service->GetBoolean(prefs::kProfileUsingDefaultAvatar));
-  EXPECT_FALSE(pref_service->GetBoolean(prefs::kProfileUsingGAIAAvatar));
+  EXPECT_EQ(profiles::GetPlaceholderAvatarIndex(),
+            entry()->GetAvatarIconIndex());
+  EXPECT_TRUE(entry()->IsUsingDefaultAvatar());
+  EXPECT_FALSE(entry()->IsUsingGAIAPicture());
 }
 
 // A legacy (removed) avatar index coming from the WebUI must not crash and
@@ -203,8 +207,10 @@ TEST_F(ManageProfileHandlerTest, HandleSetProfileIconToLegacyAvatar) {
   PrefService* pref_service = profile()->GetPrefs();
   EXPECT_EQ(static_cast<int>(profiles::GetPlaceholderAvatarIndex()),
             pref_service->GetInteger(prefs::kProfileAvatarIndex));
-  EXPECT_TRUE(pref_service->GetBoolean(prefs::kProfileUsingDefaultAvatar));
-  EXPECT_FALSE(pref_service->GetBoolean(prefs::kProfileUsingGAIAAvatar));
+  EXPECT_EQ(profiles::GetPlaceholderAvatarIndex(),
+            entry()->GetAvatarIconIndex());
+  EXPECT_TRUE(entry()->IsUsingDefaultAvatar());
+  EXPECT_FALSE(entry()->IsUsingGAIAPicture());
 }
 
 TEST_F(ManageProfileHandlerTest, HandleSetProfileName) {
@@ -306,6 +312,38 @@ TEST_F(ManageProfileHandlerTest, GetAvailableIconsSignedInProfile) {
   VerifyIconList(data_2.arg2(), /*selected_index=*/30,
                  /*gaia_included=*/false,
                  /*gaia_selected=*/false);
+}
+
+TEST_F(ManageProfileHandlerTest, HandleSetProfileIconFromImplicitGaiaAvatar) {
+  SetSignedInProfile();
+  ASSERT_TRUE(entry()->IsUsingDefaultAvatar());
+  ASSERT_TRUE(entry()->IsUsingGAIAPicture());
+  web_ui()->ClearTrackedCalls();
+
+  // Selecting a custom avatar from the default/implicit GAIA avatar must notify
+  // WebUI once with the updated selection (not stale GAIA state).
+  base::ListValue list_args;
+  list_args.Append(30);
+  handler()->HandleSetProfileIconToDefaultAvatar(list_args);
+  ASSERT_EQ(1U, web_ui()->call_data().size());
+  const content::TestWebUI::CallData& data_1 = *web_ui()->call_data().back();
+  EXPECT_EQ("cr.webUIListenerCallback", data_1.function_name());
+  EXPECT_EQ("available-icons-changed", data_1.arg1()->GetString());
+  VerifyIconList(data_1.arg2(), /*selected_index=*/30,
+                 /*gaia_included=*/true,
+                 /*gaia_selected=*/false);
+
+  // Explicitly selecting GAIA from implicit GAIA (default avatar) must still
+  // log Profile.Avatar = AVATAR_GAIA, and selecting it a second time must not.
+  entry()->SetIsUsingDefaultAvatar(true);
+  entry()->SetIsUsingGAIAPicture(false);
+  base::HistogramTester histogram_tester;
+  handler()->HandleSetProfileIconToGaiaAvatar(base::ListValue());
+  histogram_tester.ExpectUniqueSample("Profile.Avatar",
+                                      ProfileMetrics::AVATAR_GAIA, 1);
+  handler()->HandleSetProfileIconToGaiaAvatar(base::ListValue());
+  histogram_tester.ExpectUniqueSample("Profile.Avatar",
+                                      ProfileMetrics::AVATAR_GAIA, 1);
 }
 
 TEST_F(ManageProfileHandlerTest, GetAvailableIconsLocalProfile) {

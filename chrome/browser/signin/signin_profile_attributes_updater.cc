@@ -7,9 +7,9 @@
 #include <string>
 
 #include "base/strings/utf_string_conversions.h"
+#include "chrome/browser/profiles/profile_attributes_entry.h"
 #include "chrome/browser/profiles/profile_attributes_storage.h"
 #include "chrome/browser/signin/signin_util.h"
-#include "chrome/common/pref_names.h"
 #include "components/signin/public/base/consent_level.h"
 #include "components/signin/public/base/signin_buildflags.h"
 #include "components/signin/public/identity_manager/account_info.h"
@@ -28,12 +28,12 @@ SigninProfileAttributesUpdater::SigninProfileAttributesUpdater(
     PrefService* prefs)
     : identity_manager_(identity_manager),
       profile_attributes_storage_(profile_attributes_storage),
-      profile_path_(profile_path),
-      prefs_(prefs) {
+      profile_path_(profile_path) {
   CHECK(identity_manager_, base::NotFatalUntil::M162);
   CHECK(profile_attributes_storage_, base::NotFatalUntil::M162);
   identity_manager_observation_.Observe(identity_manager_.get());
 #if BUILDFLAG(ENABLE_DICE_SUPPORT)
+  prefs_ = prefs;
   if (prefs_) {
     pref_change_registrar_.Init(prefs_);
     SigninPrefs::ObserveSigninPrefsChanges(
@@ -68,12 +68,15 @@ void SigninProfileAttributesUpdater::UpdateProfileAttributes() {
 
   bool clear_profile = account_info.IsEmpty();
 
-  if (account_info.gaia != entry->GetGAIAId() ||
+  const bool reset_avatar =
+      account_info.gaia != entry->GetGAIAId() ||
       !gaia::AreEmailsSame(account_info.email,
-                           base::UTF16ToUTF8(entry->GetUserName()))) {
-    // Reset prefs. Note: this will also update the |ProfileAttributesEntry|.
-    prefs_->ClearPref(prefs::kProfileUsingDefaultAvatar);
-    prefs_->ClearPref(prefs::kProfileUsingGAIAAvatar);
+                           base::UTF16ToUTF8(entry->GetUserName()));
+
+  if (reset_avatar) {
+    // Flip before SetAuthInfo() because SetIsUsingDefaultAvatar() does not
+    // notify, so OnProfileAuthInfoChanged observers see the reset state.
+    entry->SetIsUsingDefaultAvatar(true);
   }
 
   if (clear_profile) {
@@ -83,6 +86,12 @@ void SigninProfileAttributesUpdater::UpdateProfileAttributes() {
     entry->SetAuthInfo(
         account_info.gaia, base::UTF8ToUTF16(account_info.email),
         identity_manager_->HasPrimaryAccount(signin::ConsentLevel::kSync));
+  }
+
+  if (reset_avatar) {
+    // Reset after SetAuthInfo() so OnProfileAvatarChanged observers see the
+    // updated sign-in state.
+    entry->SetIsUsingGAIAPicture(false);
   }
 
 #if BUILDFLAG(ENABLE_DICE_SUPPORT)

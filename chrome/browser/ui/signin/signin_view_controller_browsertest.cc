@@ -59,7 +59,6 @@
 #include "chrome/test/base/ui_test_utils.h"
 #include "chrome_signout_confirmation_prompt.h"
 #include "components/keyed_service/core/keyed_service.h"
-#include "components/prefs/pref_service.h"
 #include "components/signin/public/base/consent_level.h"
 #include "components/signin/public/base/signin_buildflags.h"
 #include "components/signin/public/base/signin_metrics.h"
@@ -116,7 +115,6 @@
 #include "chrome/browser/ui/webui/signin/profile_customization_handler.h"
 #include "chrome/browser/ui/webui/signin/profile_customization_ui.h"
 #include "chrome/browser/ui/webui/signin/signin_url_utils.h"
-#include "chrome/common/pref_names.h"
 #include "components/signin/public/browser/account_preview_data_service.h"
 #include "components/signin/public/browser/test_account_preview_data_service.h"
 #include "components/sync/protocol/sync_enums.pb.h"
@@ -3890,9 +3888,13 @@ INSTANTIATE_TEST_SUITE_P(
 // existing GAIA picture as the profile avatar.
 IN_PROC_BROWSER_TEST_F(SigninViewControllerBrowserTest,
                        EditProfileDialogSetGaiaPictureAsAvatar) {
-  PrefService* prefs = GetProfile()->GetPrefs();
-  prefs->SetBoolean(prefs::kProfileUsingDefaultAvatar, true);
-  prefs->SetBoolean(prefs::kProfileUsingGAIAAvatar, false);
+  ProfileAttributesEntry* entry =
+      g_browser_process->profile_manager()
+          ->GetProfileAttributesStorage()
+          .GetProfileAttributesWithPath(GetProfile()->GetPath());
+  ASSERT_NE(entry, nullptr);
+  entry->SetIsUsingDefaultAvatar(true);
+  entry->SetIsUsingGAIAPicture(false);
   SigninViewController* controller = SigninViewController::From(browser());
   controller->ShowModalProfileCustomizationDialog(
       ProfileCustomizationStyle::kEditProfile);
@@ -3902,9 +3904,9 @@ IN_PROC_BROWSER_TEST_F(SigninViewControllerBrowserTest,
 
   ASSERT_TRUE(
       content::ExecJs(web_contents, "chrome.send('setGaiaPictureAsAvatar');"));
-  EXPECT_TRUE(base::test::RunUntil(
-      [&] { return prefs->GetBoolean(prefs::kProfileUsingGAIAAvatar); }));
-  EXPECT_FALSE(prefs->GetBoolean(prefs::kProfileUsingDefaultAvatar));
+  EXPECT_TRUE(base::test::RunUntil([&] {
+    return !entry->IsUsingDefaultAvatar() && entry->IsUsingGAIAPicture();
+  }));
   controller->CloseModalSignin();
 }
 

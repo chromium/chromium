@@ -412,10 +412,6 @@ void ProfileImpl::RegisterProfilePrefs(
   registry->RegisterStringPref(prefs::kAllowedDomainsForApps, std::string());
 
   registry->RegisterIntegerPref(prefs::kProfileAvatarIndex, -1);
-  // Whether a profile is using an avatar without having explicitely chosen it
-  // (i.e. was assigned by default by legacy profile creation).
-  registry->RegisterBooleanPref(prefs::kProfileUsingDefaultAvatar, true);
-  registry->RegisterBooleanPref(prefs::kProfileUsingGAIAAvatar, false);
   // Whether a profile is using a default avatar name (eg. Pickles or Person 1).
   registry->RegisterBooleanPref(prefs::kProfileUsingDefaultName, true);
   registry->RegisterStringPref(prefs::kProfileName, std::string());
@@ -783,14 +779,6 @@ void ProfileImpl::DoFinalInit(CreateMode create_mode) {
   // Changes in the profile avatar.
   pref_change_registrar_.Add(
       prefs::kProfileAvatarIndex,
-      base::BindRepeating(&ProfileImpl::UpdateAvatarInStorage,
-                          base::Unretained(this)));
-  pref_change_registrar_.Add(
-      prefs::kProfileUsingDefaultAvatar,
-      base::BindRepeating(&ProfileImpl::UpdateAvatarInStorage,
-                          base::Unretained(this)));
-  pref_change_registrar_.Add(
-      prefs::kProfileUsingGAIAAvatar,
       base::BindRepeating(&ProfileImpl::UpdateAvatarInStorage,
                           base::Unretained(this)));
 
@@ -1795,10 +1783,6 @@ void ProfileImpl::UpdateAvatarInStorage() {
   if (entry) {
     entry->SetAvatarIconIndex(profiles::GetSanitizedAvatarIndex(
         GetPrefs()->GetInteger(prefs::kProfileAvatarIndex)));
-    entry->SetIsUsingDefaultAvatar(
-        GetPrefs()->GetBoolean(prefs::kProfileUsingDefaultAvatar));
-    entry->SetIsUsingGAIAPicture(
-        GetPrefs()->GetBoolean(prefs::kProfileUsingGAIAAvatar));
   }
 }
 

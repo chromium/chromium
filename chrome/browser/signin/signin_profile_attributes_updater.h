@@ -57,11 +57,11 @@ class SigninProfileAttributesUpdater
   raw_ptr<signin::IdentityManager> identity_manager_;
   raw_ptr<ProfileAttributesStorage> profile_attributes_storage_;
   const base::FilePath profile_path_;
-  raw_ptr<PrefService> prefs_;
   base::ScopedObservation<signin::IdentityManager,
                           signin::IdentityManager::Observer>
       identity_manager_observation_{this};
 #if BUILDFLAG(ENABLE_DICE_SUPPORT)
+  raw_ptr<PrefService> prefs_;
   PrefChangeRegistrar pref_change_registrar_;
 #endif  // BUILDFLAG(ENABLE_DICE_SUPPORT)
 };

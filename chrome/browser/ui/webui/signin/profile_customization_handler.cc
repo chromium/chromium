@@ -21,9 +21,7 @@
 #include "chrome/browser/ui/profiles/profile_colors_util.h"
 #include "chrome/browser/ui/profiles/profile_customization_util.h"
 #include "chrome/browser/ui/profiles/profile_picker.h"
-#include "chrome/common/pref_names.h"
 #include "chrome/grit/generated_resources.h"
-#include "components/prefs/pref_service.h"
 #include "components/signin/public/base/signin_switches.h"
 #include "components/signin/public/identity_manager/account_info.h"
 #include "components/signin/public/identity_manager/tribool.h"
@@ -212,7 +210,7 @@ void ProfileCustomizationHandler::HandleSetAvatarIcon(
 void ProfileCustomizationHandler::HandleSetGaiaPictureAsAvatar(
     const base::ListValue& args) {
   CHECK_EQ(0u, args.size());
-  profiles::SetGaiaPictureAsAvatar(profile_->GetPrefs());
+  profiles::SetGaiaPictureAsAvatar(profile_->GetPath());
 }
 
 void ProfileCustomizationHandler::UpdateProfileInfo(

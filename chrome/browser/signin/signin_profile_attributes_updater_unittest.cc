@@ -9,11 +9,13 @@
 #include "base/files/file_path.h"
 #include "base/functional/bind.h"
 #include "base/memory/raw_ptr.h"
+#include "base/scoped_observation.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/time/time.h"
 #include "build/build_config.h"
 #include "chrome/browser/profiles/profile_attributes_entry.h"
 #include "chrome/browser/profiles/profile_attributes_storage.h"
+#include "chrome/browser/profiles/profile_attributes_storage_observer.h"
 #include "chrome/browser/signin/signin_profile_attributes_updater_factory.h"
 #include "chrome/browser/signin/signin_util.h"
 #include "chrome/common/pref_names.h"
@@ -41,29 +43,32 @@ namespace {
 #if !BUILDFLAG(IS_CHROMEOS)
 const char kEmail[] = "example@email.com";
 
-void CheckProfilePrefsReset(PrefService* pref_service,
-                            bool expected_using_default_name) {
-  EXPECT_TRUE(pref_service->GetBoolean(prefs::kProfileUsingDefaultAvatar));
-  EXPECT_FALSE(pref_service->GetBoolean(prefs::kProfileUsingGAIAAvatar));
+void CheckProfileAttributesReset(const ProfileAttributesEntry* entry,
+                                 PrefService* pref_service,
+                                 bool expected_using_default_name) {
+  EXPECT_TRUE(entry->IsUsingDefaultAvatar());
+  EXPECT_FALSE(entry->IsUsingGAIAPicture());
   EXPECT_EQ(expected_using_default_name,
             pref_service->GetBoolean(prefs::kProfileUsingDefaultName));
 }
 
-void CheckProfilePrefsSet(PrefService* pref_service,
-                          bool expected_is_using_default_name) {
-  EXPECT_FALSE(pref_service->GetBoolean(prefs::kProfileUsingDefaultAvatar));
-  EXPECT_TRUE(pref_service->GetBoolean(prefs::kProfileUsingGAIAAvatar));
+void CheckProfileAttributesSet(const ProfileAttributesEntry* entry,
+                               PrefService* pref_service,
+                               bool expected_is_using_default_name) {
+  EXPECT_FALSE(entry->IsUsingDefaultAvatar());
+  EXPECT_TRUE(entry->IsUsingGAIAPicture());
   EXPECT_EQ(expected_is_using_default_name,
             pref_service->GetBoolean(prefs::kProfileUsingDefaultName));
 }
 
-// Set the prefs to nondefault values.
-void SetProfilePrefs(PrefService* pref_service) {
-  pref_service->SetBoolean(prefs::kProfileUsingDefaultAvatar, false);
-  pref_service->SetBoolean(prefs::kProfileUsingGAIAAvatar, true);
+// Set the avatar attributes and name pref to nondefault values.
+void SetProfileAttributes(ProfileAttributesEntry* entry,
+                          PrefService* pref_service) {
+  entry->SetIsUsingDefaultAvatar(false);
+  entry->SetIsUsingGAIAPicture(true);
   pref_service->SetBoolean(prefs::kProfileUsingDefaultName, false);
 
-  CheckProfilePrefsSet(pref_service, false);
+  CheckProfileAttributesSet(entry, pref_service, false);
 }
 #endif  // !BUILDFLAG(IS_CHROMEOS)
 }  // namespace
@@ -133,43 +138,94 @@ TEST_F(SigninProfileAttributesUpdaterTest, SigninSignout) {
   EXPECT_FALSE(entry->IsSigninRequired());
 }
 
-TEST_F(SigninProfileAttributesUpdaterTest, SigninSignoutResetsProfilePrefs) {
+TEST_F(SigninProfileAttributesUpdaterTest,
+       SigninSignoutResetsProfileAttributes) {
   PrefService* pref_service = profile_->GetPrefs();
   ProfileAttributesEntry* entry =
       profile_manager_.profile_attributes_storage()
           ->GetProfileAttributesWithPath(profile_->GetPath());
   ASSERT_NE(entry, nullptr);
 
-  // Set profile prefs.
-  CheckProfilePrefsReset(pref_service, true);
+  // Set profile attributes.
+  CheckProfileAttributesReset(entry, pref_service, true);
 #if !BUILDFLAG(IS_ANDROID)
-  SetProfilePrefs(pref_service);
+  SetProfileAttributes(entry, pref_service);
 
-  // Set UPA should reset profile prefs.
+  // Set UPA should reset profile attributes.
   AccountInfo account_info = identity_test_env_.MakePrimaryAccountAvailable(
       "email1@example.com", signin::ConsentLevel::kSignin);
   EXPECT_FALSE(entry->IsAuthenticated());
-  CheckProfilePrefsReset(pref_service, false);
-  SetProfilePrefs(pref_service);
-  // Signout should reset profile prefs.
+  CheckProfileAttributesReset(entry, pref_service, false);
+  SetProfileAttributes(entry, pref_service);
+  // Signout should reset profile attributes.
   identity_test_env_.ClearPrimaryAccount();
-  CheckProfilePrefsReset(pref_service, false);
+  CheckProfileAttributesReset(entry, pref_service, false);
 #endif  // !BUILDFLAG(IS_ANDROID)
 
-  SetProfilePrefs(pref_service);
-  // Set primary account should reset profile prefs.
+  SetProfileAttributes(entry, pref_service);
+  // Set primary account should reset profile attributes.
   AccountInfo primary_account = identity_test_env_.MakePrimaryAccountAvailable(
       "primary@example.com", signin::ConsentLevel::kSync);
-  CheckProfilePrefsReset(pref_service, false);
-  SetProfilePrefs(pref_service);
-  // Disabling sync should reset profile prefs.
+  CheckProfileAttributesReset(entry, pref_service, false);
+  SetProfileAttributes(entry, pref_service);
+  // Disabling sync should reset profile attributes.
   identity_test_env_.ClearPrimaryAccount();
-  CheckProfilePrefsReset(pref_service, false);
+  CheckProfileAttributesReset(entry, pref_service, false);
+}
+
+TEST_F(SigninProfileAttributesUpdaterTest,
+       SignInResetsDefaultAvatarBeforeAuthInfoChanged) {
+  ProfileAttributesStorage* storage =
+      profile_manager_.profile_attributes_storage();
+  ProfileAttributesEntry* entry =
+      storage->GetProfileAttributesWithPath(profile_->GetPath());
+  ASSERT_NE(entry, nullptr);
+
+  // Start from a local custom avatar (`default=false, gaia=false`).
+  entry->SetIsUsingDefaultAvatar(false);
+  entry->SetIsUsingGAIAPicture(false);
+
+  class AuthInfoObserver : public ProfileAttributesStorageObserver {
+   public:
+    AuthInfoObserver(ProfileAttributesStorage* storage,
+                     const base::FilePath& profile_path)
+        : storage_(storage), profile_path_(profile_path) {
+      observation_.Observe(storage_);
+    }
+
+    void OnProfileAuthInfoChanged(const base::FilePath& profile_path) override {
+      if (profile_path != profile_path_) {
+        return;
+      }
+      notified_ = true;
+      ProfileAttributesEntry* current_entry =
+          storage_->GetProfileAttributesWithPath(profile_path_);
+      ASSERT_NE(current_entry, nullptr);
+      EXPECT_TRUE(current_entry->IsUsingDefaultAvatar());
+    }
+
+    bool notified() const { return notified_; }
+
+   private:
+    raw_ptr<ProfileAttributesStorage> storage_;
+    base::FilePath profile_path_;
+    bool notified_ = false;
+    base::ScopedObservation<ProfileAttributesStorage,
+                            ProfileAttributesStorageObserver>
+        observation_{this};
+  };
+
+  AuthInfoObserver observer(storage, profile_->GetPath());
+  identity_test_env_.MakePrimaryAccountAvailable("primary@example.com",
+                                                 signin::ConsentLevel::kSignin);
+  EXPECT_TRUE(observer.notified());
+  EXPECT_TRUE(entry->IsUsingDefaultAvatar());
+  EXPECT_FALSE(entry->IsUsingGAIAPicture());
 }
 
 #if !BUILDFLAG(IS_ANDROID)
 TEST_F(SigninProfileAttributesUpdaterTest,
-       EnablingSyncWithUPAAccountShouldNotResetProfilePrefs) {
+       EnablingSyncWithUPAAccountShouldNotResetProfileAttributes) {
   PrefService* pref_service = profile_->GetPrefs();
   ProfileAttributesEntry* entry =
       profile_manager_.profile_attributes_storage()
@@ -179,15 +235,16 @@ TEST_F(SigninProfileAttributesUpdaterTest,
   AccountInfo account_info = identity_test_env_.MakePrimaryAccountAvailable(
       "email1@example.com", signin::ConsentLevel::kSignin);
   EXPECT_FALSE(entry->IsAuthenticated());
-  SetProfilePrefs(pref_service);
+  SetProfileAttributes(entry, pref_service);
   // Set primary account to be the same as the UPA.
-  // Given it is the same account, profile prefs should keep the same state.
+  // Given it is the same account, profile attributes should keep the same
+  // state.
   identity_test_env_.SetPrimaryAccount(account_info.GetEmail(),
                                        signin::ConsentLevel::kSync);
   EXPECT_TRUE(entry->IsAuthenticated());
-  CheckProfilePrefsSet(pref_service, false);
+  CheckProfileAttributesSet(entry, pref_service, false);
   identity_test_env_.ClearPrimaryAccount();
-  CheckProfilePrefsReset(pref_service, false);
+  CheckProfileAttributesReset(entry, pref_service, false);
 }
 #endif  // !BUILDFLAG(IS_ANDROID)
 

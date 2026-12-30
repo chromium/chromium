@@ -33,6 +33,8 @@
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/profiles/avatar_menu.h"
 #include "chrome/browser/profiles/profile.h"
+#include "chrome/browser/profiles/profile_attributes_entry.h"
+#include "chrome/browser/profiles/profile_attributes_storage.h"
 #include "chrome/browser/profiles/profile_manager.h"
 #include "chrome/browser/ui/profiles/profile_colors_util.h"
 #include "chrome/browser/ui/ui_features.h"
@@ -78,14 +80,7 @@
 
 #if BUILDFLAG(IS_WIN)
 #include "base/win/windows_version.h"
-#include "chrome/browser/profiles/profile_attributes_entry.h"
 #include "ui/gfx/win/icon_util.h"  // For Iconutil::kLargeIconSize.
-#endif
-
-#if BUILDFLAG(IS_MAC)
-#include "chrome/browser/profiles/profile_attributes_entry.h"
-#include "chrome/browser/profiles/profile_attributes_storage.h"
-#include "chrome/browser/profiles/profile_manager.h"
 #endif
 
 // Helper methods for transforming and drawing avatar icons.
@@ -1109,22 +1104,45 @@ base::ListValue GetIconsAndLabelsForProfileAvatarSelector(
 #endif  // !BUILDFLAG(IS_ANDROID)
 
 void SetDefaultProfileAvatarIndex(Profile* profile, size_t avatar_icon_index) {
+  CHECK(profile);
   CHECK(IsDefaultAvatarIconIndex(avatar_icon_index));
 
-  PrefService* pref_service = profile->GetPrefs();
-  pref_service->SetInteger(prefs::kProfileAvatarIndex, avatar_icon_index);
-  pref_service->SetBoolean(prefs::kProfileUsingDefaultAvatar,
-                           avatar_icon_index == GetPlaceholderAvatarIndex());
-  pref_service->SetBoolean(prefs::kProfileUsingGAIAAvatar, false);
+  if (ProfileManager* profile_manager =
+          g_browser_process ? g_browser_process->profile_manager() : nullptr) {
+    if (ProfileAttributesEntry* entry =
+            profile_manager->GetProfileAttributesStorage()
+                .GetProfileAttributesWithPath(profile->GetPath())) {
+      entry->SetIsUsingDefaultAvatar(avatar_icon_index ==
+                                     GetPlaceholderAvatarIndex());
+      entry->SetIsUsingGAIAPicture(false);
+      entry->SetAvatarIconIndex(avatar_icon_index);
+    }
+  }
+  // Update the pref after storage so `ProfileImpl::UpdateAvatarInStorage()`
+  // sees the index already updated and does not fire a second notification.
+  profile->GetPrefs()->SetInteger(prefs::kProfileAvatarIndex,
+                                  avatar_icon_index);
 
   ProfileMetrics::LogProfileAvatarSelection(avatar_icon_index);
 }
 
-void SetGaiaPictureAsAvatar(PrefService* pref_service) {
+void SetGaiaPictureAsAvatar(const base::FilePath& profile_path) {
+  ProfileManager* profile_manager =
+      g_browser_process ? g_browser_process->profile_manager() : nullptr;
+  ProfileAttributesEntry* entry =
+      profile_manager ? profile_manager->GetProfileAttributesStorage()
+                            .GetProfileAttributesWithPath(profile_path)
+                      : nullptr;
+  if (!entry) {
+    return;
+  }
+
+  // Check `!IsUsingDefaultAvatar()` first so implicit GAIA fallback on the
+  // default avatar still logs explicit GAIA selection and avoids a disk load.
   const bool previously_using_gaia_picture =
-      pref_service->GetBoolean(prefs::kProfileUsingGAIAAvatar);
-  pref_service->SetBoolean(prefs::kProfileUsingDefaultAvatar, false);
-  pref_service->SetBoolean(prefs::kProfileUsingGAIAAvatar, true);
+      !entry->IsUsingDefaultAvatar() && entry->IsUsingGAIAPicture();
+  entry->SetIsUsingDefaultAvatar(false);
+  entry->SetIsUsingGAIAPicture(true);
   if (!previously_using_gaia_picture) {
     // Only log if the avatar changed to the GAIA picture.
     ProfileMetrics::LogProfileAvatarSelection(SIZE_MAX);

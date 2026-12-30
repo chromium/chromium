@@ -141,7 +141,7 @@ void ManageProfileHandler::HandleGetAvailableIcons(
 void ManageProfileHandler::HandleSetProfileIconToGaiaAvatar(
     const base::ListValue& args) {
   CHECK_CURRENTLY_ON(content::BrowserThread::UI, base::NotFatalUntil::M162);
-  profiles::SetGaiaPictureAsAvatar(profile_->GetPrefs());
+  profiles::SetGaiaPictureAsAvatar(profile_->GetPath());
 }
 
 void ManageProfileHandler::HandleSetProfileIconToDefaultAvatar(

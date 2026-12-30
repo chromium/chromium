@@ -32,7 +32,6 @@ class Image;
 class ImageSkia;
 }
 
-class PrefService;
 class Profile;
 class ProfileAttributesEntry;
 class SkBitmap;
@@ -236,13 +235,13 @@ base::ListValue GetIconsAndLabelsForProfileAvatarSelector(
     const base::FilePath& profile_path);
 #endif  // !BUILDFLAG(IS_ANDROID)
 
-// Set the default profile avatar icon index to |avatar_icon_index| for a
-// specific |profile|.
+// Sets the default profile avatar icon index to `avatar_icon_index` for
+// `profile`. `profile` must not be null.
 void SetDefaultProfileAvatarIndex(Profile* profile, size_t avatar_icon_index);
 
 // Uses the existing GAIA (Google Account) picture as the avatar of the profile
-// owning `pref_service`. This does not change the GAIA picture itself.
-void SetGaiaPictureAsAvatar(PrefService* pref_service);
+// at `profile_path`. This does not change the GAIA picture itself.
+void SetGaiaPictureAsAvatar(const base::FilePath& profile_path);
 
 #if BUILDFLAG(IS_WIN)
 // Get the 2x avatar image for a ProfileAttributesEntry.
