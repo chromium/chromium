@@ -400,6 +400,28 @@ TEST(ServiceWorkerResourceLoaderTest, IsValidStaticRouterResponse) {
     histogram_tester.ExpectBucketCount(
         "ServiceWorker.StaticRouter.MainResource.ValidResponse", true, 1);
   }
+
+  // Case 9: Cross-origin request WITH CORP in a lowercase header name, flag
+  // ON. HTTP/2 and HTTP/3 deliver header names in lowercase, and the stored
+  // response keeps that casing, so the header must still be found.
+  {
+    base::HistogramTester histogram_tester;
+    base::test::ScopedFeatureList scoped_feature_list;
+    scoped_feature_list.InitAndEnableFeature(
+        features::kServiceWorkerStaticRouterCORPCheck);
+
+    auto corp_response = blink::mojom::FetchAPIResponse::New();
+    corp_response->response_type = network::mojom::FetchResponseType::kOpaque;
+    corp_response->request_include_credentials = true;
+    corp_response->url_list.emplace_back("https://b.test/resource");
+    corp_response->headers["cross-origin-resource-policy"] = "cross-origin";
+
+    EXPECT_TRUE(loader.IsValidStaticRouterResponse(request, corp_response, coep,
+                                                   nullptr, dip, nullptr));
+    histogram_tester.ExpectBucketCount(
+        "ServiceWorker.StaticRouter.Subresource.CORPCheckResult",
+        ServiceWorkerResourceLoader::CORPCheckResult::kSuccess, 1);
+  }
 }
 
 }  // namespace content

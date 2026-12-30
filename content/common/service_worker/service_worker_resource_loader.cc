@@ -101,11 +101,16 @@ bool ServiceWorkerResourceLoader::IsValidStaticRouterResponse(
       resource_request.mode, resource_request.redirect_mode, response);
 
   if (is_valid && response) {
+    // Header names are case-insensitive, and `response->headers` keeps the
+    // casing they were received with (HTTP/2 and HTTP/3 always deliver them in
+    // lowercase), so the name must be compared case-insensitively.
     std::optional<std::string> corp_header_value;
-    auto it =
-        response->headers.find(network::CrossOriginResourcePolicy::kHeaderName);
-    if (it != response->headers.end()) {
-      corp_header_value = it->second;
+    for (const auto& [name, value] : response->headers) {
+      if (base::EqualsCaseInsensitiveASCII(
+              name, network::CrossOriginResourcePolicy::kHeaderName)) {
+        corp_header_value = value;
+        break;
+      }
     }
 
     // Since the static router's cache source is handled by the browser process
