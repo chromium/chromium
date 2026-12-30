@@ -2765,6 +2765,7 @@ source_set("browser_tests") {
     ]
   } else {
     deps += [
+      "//chrome/browser/agents:headless_tab_manager",
       "//chrome/browser/glic/browser_ui",
       "//chrome/browser/glic/browser_ui:glow",
       "//chrome/browser/ui/browser_active_state_manager",

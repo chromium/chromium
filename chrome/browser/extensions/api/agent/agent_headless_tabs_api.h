@@ -5,10 +5,42 @@
 #ifndef CHROME_BROWSER_EXTENSIONS_API_AGENT_AGENT_HEADLESS_TABS_API_H_
 #define CHROME_BROWSER_EXTENSIONS_API_AGENT_AGENT_HEADLESS_TABS_API_H_
 
+#include "build/build_config.h"
 #include "extensions/browser/extension_function.h"
 #include "extensions/browser/extension_function_histogram_value.h"
 
+#if !BUILDFLAG(IS_ANDROID)
+#include "extensions/common/extension_id.h"
+
+namespace agents {
+struct AgentHeadlessTabInfo;
+enum class AgentHeadlessTabRemoveReason;
+}  // namespace agents
+
+namespace content {
+class BrowserContext;
+}  // namespace content
+#endif  // !BUILDFLAG(IS_ANDROID)
+
 namespace extensions {
+
+#if !BUILDFLAG(IS_ANDROID)
+// Dispatches `chrome.agent.headlessTabs.onCreated` to the owning agent.
+void DispatchAgentHeadlessTabCreated(content::BrowserContext* browser_context,
+                                     const agents::AgentHeadlessTabInfo& tab);
+
+// Dispatches `chrome.agent.headlessTabs.onUpdated` to the owning agent.
+void DispatchAgentHeadlessTabUpdated(content::BrowserContext* browser_context,
+                                     int headless_tab_id,
+                                     const agents::AgentHeadlessTabInfo& tab);
+
+// Dispatches `chrome.agent.headlessTabs.onRemoved` to the owning agent.
+void DispatchAgentHeadlessTabRemoved(
+    content::BrowserContext* browser_context,
+    const ExtensionId& agent_id,
+    int headless_tab_id,
+    agents::AgentHeadlessTabRemoveReason reason);
+#endif  // !BUILDFLAG(IS_ANDROID)
 
 // Implements `chrome.agent.headlessTabs.create()`.
 class AgentHeadlessTabsCreateFunction : public ExtensionFunction {

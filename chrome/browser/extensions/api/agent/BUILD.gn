@@ -49,7 +49,10 @@ source_set("agent") {
   ]
 
   if (!is_android) {
-    public_deps += [ "//chrome/browser/agents:pane_manager" ]
+    public_deps += [
+      "//chrome/browser/agents:headless_tab_manager",
+      "//chrome/browser/agents:pane_manager",
+    ]
     deps += [
       "//chrome/browser/ui:tab_ui_helper",
       "//chrome/browser/ui/views/agents:side_panel_coordinator",

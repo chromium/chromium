@@ -56,7 +56,9 @@
 
 #if !BUILDFLAG(IS_ANDROID)
 #include "base/values.h"
+#include "chrome/browser/agents/agent_headless_tab_manager.h"
 #include "chrome/browser/agents/agent_pane_manager.h"
+#include "chrome/browser/extensions/api/agent/agent_headless_tabs_api.h"
 #include "chrome/browser/extensions/api/agent/agent_panes_api.h"
 #include "components/sessions/core/session_id.h"
 #include "ui/gfx/geometry/rect.h"
@@ -766,6 +768,10 @@ AgentAPI::AgentAPI(content::BrowserContext* context,
   if (agents::AgentPaneManager* pane_manager = agent_service.GetPaneManager()) {
     pane_manager_observation_.Observe(pane_manager);
   }
+  if (agents::AgentHeadlessTabManager* headless_manager =
+          agent_service.GetHeadlessTabManager()) {
+    headless_tab_manager_observation_.Observe(headless_manager);
+  }
 #endif  // !BUILDFLAG(IS_ANDROID)
 }
 
@@ -778,6 +784,7 @@ void AgentAPI::Shutdown() {
     agent_service_ = nullptr;
   }
 #if !BUILDFLAG(IS_ANDROID)
+  headless_tab_manager_observation_.Reset();
   pane_manager_observation_.Reset();
 #endif  // !BUILDFLAG(IS_ANDROID)
   notification_manager_observation_.Reset();
@@ -928,6 +935,23 @@ void AgentAPI::OnPanePresentationChanged(
   EventRouter::Get(browser_context_)
       ->DispatchEventToExtension(change.agent_id, std::move(event));
   DispatchAgentPanesPresentationChanged(browser_context_, change);
+}
+
+void AgentAPI::OnHeadlessTabCreated(const agents::AgentHeadlessTabInfo& tab) {
+  DispatchAgentHeadlessTabCreated(browser_context_, tab);
+}
+
+void AgentAPI::OnHeadlessTabUpdated(int headless_tab_id,
+                                    const agents::AgentHeadlessTabInfo& tab) {
+  DispatchAgentHeadlessTabUpdated(browser_context_, headless_tab_id, tab);
+}
+
+void AgentAPI::OnHeadlessTabRemoved(
+    const ExtensionId& agent_id,
+    int headless_tab_id,
+    agents::AgentHeadlessTabRemoveReason reason) {
+  DispatchAgentHeadlessTabRemoved(browser_context_, agent_id, headless_tab_id,
+                                  reason);
 }
 #endif  // !BUILDFLAG(IS_ANDROID)
 

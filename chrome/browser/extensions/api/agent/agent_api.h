@@ -25,6 +25,7 @@
 #include "extensions/common/extension_id.h"
 
 #if !BUILDFLAG(IS_ANDROID)
+#include "chrome/browser/agents/agent_headless_tab_manager.h"
 #include "chrome/browser/agents/agent_pane_manager.h"
 #endif  // !BUILDFLAG(IS_ANDROID)
 
@@ -40,7 +41,8 @@ class AgentAPI : public KeyedService,
                  public agents::AgentNotificationManager::Observer
 #if !BUILDFLAG(IS_ANDROID)
     ,
-                 public agents::AgentPaneManager::Observer
+                 public agents::AgentPaneManager::Observer,
+                 public agents::AgentHeadlessTabManager::Observer
 #endif  // !BUILDFLAG(IS_ANDROID)
 {
  public:
@@ -78,6 +80,15 @@ class AgentAPI : public KeyedService,
   // agents::AgentPaneManager::Observer:
   void OnPanePresentationChanged(
       const agents::AgentPanePresentationChange& change) override;
+
+  // agents::AgentHeadlessTabManager::Observer:
+  void OnHeadlessTabCreated(const agents::AgentHeadlessTabInfo& tab) override;
+  void OnHeadlessTabUpdated(int headless_tab_id,
+                            const agents::AgentHeadlessTabInfo& tab) override;
+  void OnHeadlessTabRemoved(
+      const ExtensionId& agent_id,
+      int headless_tab_id,
+      agents::AgentHeadlessTabRemoveReason reason) override;
 #endif  // !BUILDFLAG(IS_ANDROID)
 
  private:
@@ -95,6 +106,9 @@ class AgentAPI : public KeyedService,
   base::ScopedObservation<agents::AgentPaneManager,
                           agents::AgentPaneManager::Observer>
       pane_manager_observation_{this};
+  base::ScopedObservation<agents::AgentHeadlessTabManager,
+                          agents::AgentHeadlessTabManager::Observer>
+      headless_tab_manager_observation_{this};
 #endif  // !BUILDFLAG(IS_ANDROID)
 };
 

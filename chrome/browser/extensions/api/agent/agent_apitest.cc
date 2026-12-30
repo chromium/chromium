@@ -8,6 +8,7 @@
 #include <utility>
 
 #include "base/files/file_path.h"
+#include "base/strings/string_number_conversions.h"
 #include "base/strings/stringprintf.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/with_feature_override.h"
@@ -44,8 +45,11 @@
 #if !BUILDFLAG(IS_ANDROID)
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
+#include "chrome/browser/agents/agent_headless_tab_manager.h"
 #include "chrome/browser/devtools/devtools_window.h"
 #include "chrome/browser/devtools/devtools_window_testing.h"
+#include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
+#include "content/public/test/browser_test_utils.h"
 #include "net/test/embedded_test_server/embedded_test_server.h"
 #endif  // !BUILDFLAG(IS_ANDROID)
 
@@ -3373,37 +3377,298 @@ IN_PROC_BROWSER_TEST_F(AgentApiTest, AgentPanesSubNamespaceLifecycle) {
 #endif  // !BUILDFLAG(IS_ANDROID)
 
 #if !BUILDFLAG(IS_ANDROID)
-// Tests that `chrome.agent.headlessTabs` is exposed alongside legacy flat
-// `chrome.agent` methods and its stubs reject with "Not implemented.".
-IN_PROC_BROWSER_TEST_F(AgentApiTest, AgentHeadlessTabsSubNamespaceAvailable) {
+// Tests `chrome.agent.headlessTabs` end-to-end: create, get, query,
+// invisibility from `chrome.tabs`, cross-agent isolation, `toTab` (defaults,
+// explicit `windowId`, invalid windows, and user gesture), `adoptFromTab`,
+// `close`, `tasks.stopTask` auto-cleanup, and lifecycle events (`onCreated`,
+// `onUpdated`, and `onRemoved`).
+IN_PROC_BROWSER_TEST_F(AgentApiTest, AgentHeadlessTabsLifecycleAndIsolation) {
+  ASSERT_TRUE(embedded_test_server()->Start());
+  const GURL updated_url = embedded_test_server()->GetURL("/title2.html");
+
   const Extension* extension = LoadAgentExtension();
   ASSERT_TRUE(extension);
 
-  EXPECT_EQ(true,
+  // Load a second agent to verify strict cross-agent isolation.
+  TestExtensionDir other_dir;
+  other_dir.WriteManifest(R"({
+    "name": "Other Headless Agent",
+    "version": "1.0",
+    "manifest_version": 3,
+    "background": {"service_worker": "background.js"},
+    "agent": {}
+  })");
+  other_dir.WriteFile(FILE_PATH_LITERAL("background.js"), "");
+  const Extension* other = LoadExtension(other_dir.UnpackedPath());
+  ASSERT_TRUE(other);
+
+  // Start a standalone task on `extension` via `chrome.agent.tasks`.
+  AgentService* service = AgentServiceFactory::GetForProfile(profile());
+  ASSERT_NE(nullptr, service);
+  service->SetAutoApprovePermissions(true);
+  base::Value started = CallAgentFunctionForResult(
+      extension->id(), "tasks.startTask", "'t1', {title: 'Task 1'}");
+  ASSERT_TRUE(started.is_dict()) << started;
+  const std::string* start_status = started.GetDict().FindString("status");
+  ASSERT_TRUE(start_status);
+  EXPECT_EQ("started", *start_status);
+
+  // Listen for headless tab lifecycle events and a user-gestured entry-point
+  // action used to verify `toTab()` with `active: true` / `unmute: true`.
+  ASSERT_EQ(
+      "listening",
+      ExecuteScriptInBackgroundPage(
+          extension->id(),
+          "chrome.agent.headlessTabs.onCreated.addListener(tab => {"
+          "  chrome.test.sendMessage('created:' + tab.taskId + ':' + tab.id);"
+          "});"
+          "chrome.agent.headlessTabs.onUpdated.addListener((id, tab) => {"
+          "  if (tab.title === 'Title Of Awesomeness') {"
+          "    chrome.test.sendMessage("
+          "        'updated:' + id + ':' + tab.url + ':' + tab.title);"
+          "  }"
+          "});"
+          "chrome.agent.headlessTabs.onRemoved.addListener((id, reason) => {"
+          "  chrome.test.sendMessage('removed:' + reason + ':' + id);"
+          "});"
+          "self.pendingGesturePromote = null;"
+          "chrome.agent.action.onEntryPointAction.addListener(async () => {"
+          "  if (!self.pendingGesturePromote) {"
+          "    return;"
+          "  }"
+          "  const {id, windowId} = self.pendingGesturePromote;"
+          "  self.pendingGesturePromote = null;"
+          "  try {"
+          "    const res = await chrome.agent.headlessTabs.toTab("
+          "        id, {windowId, active: true, unmute: true});"
+          "    chrome.test.sendMessage("
+          "        'promoted_gesture:' + res.tabId + ':' + res.windowId);"
+          "  } catch (e) {"
+          "    chrome.test.sendMessage('promoted_gesture_err:' + e.message);"
+          "  }"
+          "});"
+          "chrome.test.sendScriptResult('listening');"));
+
+  // Creating a headless tab requires an active task.
+  EXPECT_EQ("Active task not found.",
+            CallAgentFunction(extension->id(), "headlessTabs.create",
+                              "'missing-task'"));
+
+  // Create a headless tab owned by 't1' and verify onCreated fires.
+  int htab_id = -1;
+  std::string navigable_id;
+  {
+    ExtensionTestMessageListener created_listener;
+    base::Value created = CallAgentFunctionForResult(
+        extension->id(), "headlessTabs.create", "'t1'");
+    ASSERT_TRUE(created.is_dict()) << created;
+    ASSERT_TRUE(created.GetDict().FindInt("id").has_value());
+    htab_id = *created.GetDict().FindInt("id");
+    EXPECT_GT(htab_id, 0);
+    const std::string* nav = created.GetDict().FindString("navigableId");
+    ASSERT_TRUE(nav && !nav->empty());
+    navigable_id = *nav;
+    EXPECT_EQ("t1", *created.GetDict().FindString("taskId"));
+    EXPECT_EQ("about:blank", *created.GetDict().FindString("url"));
+    ASSERT_TRUE(created_listener.WaitUntilSatisfied());
+    EXPECT_EQ(base::StringPrintf("created:t1:%d", htab_id),
+              created_listener.message());
+  }
+
+  // Navigating the headless tab delivers `onUpdated` to the extension.
+  {
+    ExtensionTestMessageListener updated_listener(
+        base::StringPrintf("updated:%d:%s:Title Of Awesomeness", htab_id,
+                           updated_url.spec().c_str()));
+    agents::AgentHeadlessTabManager* manager = service->GetHeadlessTabManager();
+    ASSERT_NE(nullptr, manager);
+    content::WebContents* hwc = manager->GetWebContents(htab_id);
+    ASSERT_NE(nullptr, hwc);
+    ASSERT_TRUE(content::NavigateToURL(hwc, updated_url));
+    EXPECT_TRUE(updated_listener.WaitUntilSatisfied());
+  }
+
+  // get() and query() return the headless tab for the owning agent only.
+  base::Value fetched = CallAgentFunctionForResult(
+      extension->id(), "headlessTabs.get", base::NumberToString(htab_id));
+  ASSERT_TRUE(fetched.is_dict()) << fetched;
+  EXPECT_EQ(htab_id, *fetched.GetDict().FindInt("id"));
+
+  base::Value queried =
+      CallAgentFunctionForResult(extension->id(), "headlessTabs.query", "'t1'");
+  ASSERT_TRUE(queried.is_list()) << queried;
+  ASSERT_EQ(1u, queried.GetList().size());
+  EXPECT_EQ(htab_id, *queried.GetList()[0].GetDict().FindInt("id"));
+
+  // Other agents cannot see, fetch, close, or promote it.
+  EXPECT_EQ("Headless tab not found.",
+            CallAgentFunction(other->id(), "headlessTabs.get",
+                              base::NumberToString(htab_id)));
+  EXPECT_EQ("Headless tab not found.",
+            CallAgentFunction(other->id(), "headlessTabs.close",
+                              base::NumberToString(htab_id)));
+  EXPECT_EQ("Headless tab not found.",
+            CallAgentFunction(other->id(), "headlessTabs.toTab",
+                              base::NumberToString(htab_id)));
+  base::Value other_query =
+      CallAgentFunctionForResult(other->id(), "headlessTabs.query", "");
+  ASSERT_TRUE(other_query.is_list()) << other_query;
+  EXPECT_TRUE(other_query.GetList().empty());
+
+  // Headless tabs are invisible to `chrome.tabs.get()`.
+  EXPECT_EQ(
+      "not_found",
+      ExecuteScriptInBackgroundPage(
+          extension->id(),
+          base::StringPrintf("(async () => {"
+                             "  try {"
+                             "    await chrome.tabs.get(%d);"
+                             "    chrome.test.sendScriptResult('found');"
+                             "  } catch (e) {"
+                             "    chrome.test.sendScriptResult('not_found');"
+                             "  }"
+                             "})();",
+                             htab_id)));
+
+  // toTab() rejects active:true without a user gesture, and rejects popup and
+  // incognito target windows.
+  const int first_window_id = ExtensionTabUtil::GetWindowId(browser());
+  BrowserWindowInterface* second_window =
+      CreateBrowserWindowWithType(BrowserWindowInterface::TYPE_NORMAL);
+  const int second_window_id = ExtensionTabUtil::GetWindowId(second_window);
+  BrowserWindowInterface* popup_window =
+      CreateBrowserWindowWithType(BrowserWindowInterface::TYPE_POPUP);
+  const int popup_window_id = ExtensionTabUtil::GetWindowId(popup_window);
+  BrowserWindowInterface* incognito_window = CreateIncognitoBrowserWindow();
+  const int incognito_window_id =
+      ExtensionTabUtil::GetWindowId(incognito_window);
+
+  EXPECT_EQ(
+      "Setting active or unmute requires a user gesture.",
+      CallAgentFunction(extension->id(), "headlessTabs.toTab",
+                        base::StringPrintf("%d, {active: true}", htab_id)));
+  EXPECT_EQ(base::StringPrintf("Window not found: %d.", popup_window_id),
+            CallAgentFunction(extension->id(), "headlessTabs.toTab",
+                              base::StringPrintf("%d, {windowId: %d}", htab_id,
+                                                 popup_window_id)));
+  EXPECT_EQ(base::StringPrintf("Window not found: %d.", incognito_window_id),
+            CallAgentFunction(extension->id(), "headlessTabs.toTab",
+                              base::StringPrintf("%d, {windowId: %d}", htab_id,
+                                                 incognito_window_id)));
+
+  // toTab() succeeds with defaults (active:false, unmute:false), preserving
+  // tabId and firing onRemoved('promoted').
+  int default_window_id = -1;
+  {
+    ExtensionTestMessageListener removed_listener(
+        base::StringPrintf("removed:promoted:%d", htab_id));
+    base::Value promoted = CallAgentFunctionForResult(
+        extension->id(), "headlessTabs.toTab", base::NumberToString(htab_id));
+    ASSERT_TRUE(promoted.is_dict()) << promoted;
+    EXPECT_EQ(htab_id, *promoted.GetDict().FindInt("tabId"));
+    ASSERT_TRUE(promoted.GetDict().FindInt("windowId").has_value());
+    default_window_id = *promoted.GetDict().FindInt("windowId");
+    EXPECT_GT(default_window_id, 0);
+    EXPECT_TRUE(removed_listener.WaitUntilSatisfied());
+  }
+
+  // Promoted tab is now visible to `chrome.tabs.get()`, inactive, and muted.
+  EXPECT_EQ("found",
             ExecuteScriptInBackgroundPage(
                 extension->id(),
-                "chrome.test.sendScriptResult("
-                "typeof chrome.agent.setConversations === 'function' && "
-                "typeof chrome.agent.headlessTabs === 'object' && "
-                "typeof chrome.agent.headlessTabs.onCreated?.addListener === "
-                "'function' && "
-                "typeof chrome.agent.headlessTabs.onUpdated?.addListener === "
-                "'function' && "
-                "typeof chrome.agent.headlessTabs.onRemoved?.addListener === "
-                "'function');"));
-  EXPECT_EQ("Not implemented.",
-            CallAgentFunction(extension->id(), "headlessTabs.create", "'t1'"));
-  EXPECT_EQ("Not implemented.",
-            CallAgentFunction(extension->id(), "headlessTabs.close", "1"));
-  EXPECT_EQ("Not implemented.",
-            CallAgentFunction(extension->id(), "headlessTabs.adoptFromTab",
-                              "'t1', 1"));
-  EXPECT_EQ("Not implemented.",
-            CallAgentFunction(extension->id(), "headlessTabs.toTab", "1"));
-  EXPECT_EQ("Not implemented.",
-            CallAgentFunction(extension->id(), "headlessTabs.get", "1"));
-  EXPECT_EQ("Not implemented.",
-            CallAgentFunction(extension->id(), "headlessTabs.query", "'t1'"));
+                base::StringPrintf(
+                    "(async () => {"
+                    "  try {"
+                    "    const t = await chrome.tabs.get(%d);"
+                    "    chrome.test.sendScriptResult("
+                    "        t.id === %d && !t.active && t.mutedInfo.muted"
+                    "            ? 'found' : 'bad');"
+                    "  } catch (e) {"
+                    "    chrome.test.sendScriptResult('not_found');"
+                    "  }"
+                    "})();",
+                    htab_id, htab_id)));
+
+  // adoptFromTab() moves the promoted tab back into headless ownership while
+  // preserving id and navigableId.
+  {
+    ExtensionTestMessageListener adopted_listener(
+        base::StringPrintf("created:t1:%d", htab_id));
+    base::Value adopted =
+        CallAgentFunctionForResult(extension->id(), "headlessTabs.adoptFromTab",
+                                   base::StringPrintf("'t1', %d", htab_id));
+    ASSERT_TRUE(adopted.is_dict()) << adopted;
+    EXPECT_EQ(htab_id, *adopted.GetDict().FindInt("id"));
+    EXPECT_EQ(navigable_id, *adopted.GetDict().FindString("navigableId"));
+    EXPECT_TRUE(adopted_listener.WaitUntilSatisfied());
+  }
+
+  // With a user gesture and an explicit normal `windowId` (the other normal
+  // window), toTab() activates and unmutes the promoted tab in that window.
+  const int target_window_id =
+      default_window_id == first_window_id ? second_window_id : first_window_id;
+  {
+    ASSERT_EQ("armed",
+              ExecuteScriptInBackgroundPage(
+                  extension->id(),
+                  base::StringPrintf(
+                      "self.pendingGesturePromote = {id: %d, windowId: %d};"
+                      "chrome.test.sendScriptResult('armed');",
+                      htab_id, target_window_id)));
+    ExtensionTestMessageListener promoted_listener(base::StringPrintf(
+        "promoted_gesture:%d:%d", htab_id, target_window_id));
+    ExtensionTestMessageListener removed_listener(
+        base::StringPrintf("removed:promoted:%d", htab_id));
+    ASSERT_TRUE(service->NotifyEntryPointAction(
+        extension->id(), {.type = AgentService::EntryPointAction::Type::kClick,
+                          .window_id = target_window_id}));
+    EXPECT_TRUE(promoted_listener.WaitUntilSatisfied());
+    EXPECT_TRUE(removed_listener.WaitUntilSatisfied());
+  }
+  EXPECT_EQ("ok",
+            ExecuteScriptInBackgroundPage(
+                extension->id(),
+                base::StringPrintf(
+                    "(async () => {"
+                    "  const t = await chrome.tabs.get(%d);"
+                    "  chrome.test.sendScriptResult("
+                    "      t.windowId === %d && t.active && !t.mutedInfo.muted"
+                    "          ? 'ok' : JSON.stringify(t));"
+                    "})();",
+                    htab_id, target_window_id)));
+
+  // close() destroys a headless tab and fires onRemoved('closed').
+  base::Value to_close = CallAgentFunctionForResult(
+      extension->id(), "headlessTabs.create", "'t1'");
+  ASSERT_TRUE(to_close.is_dict()) << to_close;
+  const int to_close_id = *to_close.GetDict().FindInt("id");
+  {
+    ExtensionTestMessageListener closed_listener(
+        base::StringPrintf("removed:closed:%d", to_close_id));
+    EXPECT_EQ("ok", CallAgentFunction(extension->id(), "headlessTabs.close",
+                                      base::NumberToString(to_close_id)));
+    EXPECT_TRUE(closed_listener.WaitUntilSatisfied());
+  }
+
+  // Creating another headless tab and calling tasks.stopTask() erases the
+  // standalone task conversation and auto-closes the headless tab.
+  base::Value second = CallAgentFunctionForResult(
+      extension->id(), "headlessTabs.create", "'t1'");
+  ASSERT_TRUE(second.is_dict()) << second;
+  const int second_id = *second.GetDict().FindInt("id");
+  {
+    ExtensionTestMessageListener stop_removed_listener(
+        base::StringPrintf("removed:closed:%d", second_id));
+    ASSERT_EQ("ok",
+              CallAgentFunction(extension->id(), "tasks.stopTask", "'t1'"));
+    EXPECT_TRUE(stop_removed_listener.WaitUntilSatisfied());
+  }
+  const Agent* agent = service->GetAgent(extension->id());
+  ASSERT_NE(nullptr, agent);
+  EXPECT_TRUE(agent->conversations.empty());
+  EXPECT_EQ("Headless tab not found.",
+            CallAgentFunction(extension->id(), "headlessTabs.get",
+                              base::NumberToString(second_id)));
 }
 #endif  // !BUILDFLAG(IS_ANDROID)
 

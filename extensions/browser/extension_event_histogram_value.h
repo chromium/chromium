@@ -624,6 +624,9 @@ enum HistogramValue {
   AGENT_TASKS_ON_TASK_STOPPED = 599,
   AGENT_TASKS_ON_TASK_PERMISSIONS_CHANGED = 600,
   AGENT_TASKS_ON_NAVIGATION_REVIEW_REQUESTED = 601,
+  AGENT_HEADLESS_TABS_ON_CREATED = 602,
+  AGENT_HEADLESS_TABS_ON_UPDATED = 603,
+  AGENT_HEADLESS_TABS_ON_REMOVED = 604,
   // Last entry: Add new entries above, then run:
   // tools/metrics/histograms/update_extension_histograms.py
   ENUM_BOUNDARY
