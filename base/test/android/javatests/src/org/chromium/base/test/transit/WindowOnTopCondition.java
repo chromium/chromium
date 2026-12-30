@@ -22,6 +22,7 @@ import androidx.test.platform.app.InstrumentationRegistry;
 import androidx.test.uiautomator.Configurator;
 
 import org.chromium.base.ThreadUtils;
+import org.chromium.base.test.util.UiAutomationUtils;
 import org.chromium.build.BuildConfig;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
@@ -32,15 +33,17 @@ import java.util.function.Consumer;
 import java.util.function.Supplier;
 
 /**
- * Waits until a window is unoccluded by higher-layer {@code TYPE_APPLICATION} windows in
- * SurfaceFlinger / InputDispatcher.
+ * Waits until a window is present in WindowManagerService interactive accessibility windows ({@link
+ * UiAutomation#getWindows()}) and unoccluded by higher-layer {@code TYPE_APPLICATION} windows.
  *
  * <p>On desktop freeform multi-window, {@link View#hasWindowFocus()} can turn {@code true} after
- * {@code moveTaskToFront()} before SurfaceFlinger commits the new z-order to InputDispatcher,
- * causing subsequent taps to hit the previously top overlapping window.
+ * {@code moveTaskToFront()} before WindowManagerService updates the interactive window z-order,
+ * causing subsequent taps to hit the previously top overlapping window. Note that this does not
+ * wait for the SurfaceFlinger-to-{@code InputDispatcher} input-window commit; callers dispatching
+ * input events immediately after may also need {@link UiAutomationUtils#syncInputTransactions()}.
  */
 @NullMarked
-class WindowOnTopCondition extends InstrumentationThreadCondition {
+public class WindowOnTopCondition extends InstrumentationThreadCondition {
     // AccessibilityWindowInfo.UNDEFINED_WINDOW_ID is @hide in the Android SDK.
     @VisibleForTesting static final int UNDEFINED_WINDOW_ID = -1;
 
@@ -121,6 +124,19 @@ class WindowOnTopCondition extends InstrumentationThreadCondition {
                 }
             }
         }
+    }
+
+    /**
+     * Waits until the window hosting {@code decorViewSupplier}'s DecorView is present in
+     * WindowManagerService interactive accessibility windows ({@link UiAutomation#getWindows()})
+     * and unoccluded by higher-layer {@code TYPE_APPLICATION} windows.
+     *
+     * <p>Note: this does not wait for the SurfaceFlinger-to-{@code InputDispatcher} input-window
+     * commit; callers dispatching input events immediately after may also need {@link
+     * UiAutomationUtils#syncInputTransactions()}.
+     */
+    public static void waitForWindowOnTop(Supplier<@Nullable View> decorViewSupplier) {
+        runWithCondition(decorViewSupplier, windowOnTop -> Triggers.noopTo().waitFor(windowOnTop));
     }
 
     private WindowOnTopCondition(

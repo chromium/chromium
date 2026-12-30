@@ -9,7 +9,6 @@ import android.content.ComponentName;
 import android.content.Intent;
 import android.os.Build;
 import android.os.SystemClock;
-import android.view.KeyEvent;
 import android.view.View;
 import android.view.Window;
 import android.view.WindowManager;
@@ -26,6 +25,7 @@ import org.chromium.base.StrictModeContext;
 import org.chromium.base.ThreadUtils;
 import org.chromium.base.task.PostTask;
 import org.chromium.base.task.TaskTraits;
+import org.chromium.base.test.util.UiAutomationUtils;
 
 import java.io.File;
 import java.util.concurrent.CountDownLatch;
@@ -164,15 +164,8 @@ public class ScreenshotOnFailureStatement extends Statement {
             Log.d(TAG, "Interrupted waiting for pre-draw after clearing FLAG_SECURE.");
         }
         // The WindowManager applies the change on its own surface placement pass, which then
-        // needs to be committed by SurfaceFlinger. There is no public API to wait for this
-        // directly, but UiAutomation.injectInputEvent(sync=true) performs exactly this sync (see
-        // WindowManagerService.syncInputTransactions()) regardless of whether the event is
-        // accepted. Use an orphan key-up event, which InputDispatcher drops as inconsistent, so
-        // that the app never sees it.
-        KeyEvent event = new KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_UNKNOWN);
-        InstrumentationRegistry.getInstrumentation()
-                .getUiAutomation()
-                .injectInputEvent(event, /* sync= */ true);
+        // needs to be committed by SurfaceFlinger.
+        UiAutomationUtils.syncInputTransactions();
     }
 
     private void takeScreenshotVega(final File screenshotFile) {

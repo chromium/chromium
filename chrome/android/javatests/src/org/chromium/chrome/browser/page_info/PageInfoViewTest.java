@@ -70,6 +70,8 @@ import org.chromium.base.test.params.ParameterProvider;
 import org.chromium.base.test.params.ParameterSet;
 import org.chromium.base.test.params.ParameterizedRunner;
 import org.chromium.base.test.transit.ViewElement;
+import org.chromium.base.test.transit.ViewPresence;
+import org.chromium.base.test.transit.WindowOnTopCondition;
 import org.chromium.base.test.util.CallbackHelper;
 import org.chromium.base.test.util.CommandLineFlags;
 import org.chromium.base.test.util.CriteriaHelper;
@@ -79,6 +81,7 @@ import org.chromium.base.test.util.Feature;
 import org.chromium.base.test.util.Features;
 import org.chromium.base.test.util.HistogramWatcher;
 import org.chromium.base.test.util.Restriction;
+import org.chromium.base.test.util.UiAutomationUtils;
 import org.chromium.chrome.R;
 import org.chromium.chrome.browser.FederatedIdentityTestUtils;
 import org.chromium.chrome.browser.app.ChromeActivity;
@@ -269,7 +272,20 @@ public class PageInfoViewTest {
                                     ChromePageInfoHighlight.highlightPermission(
                                             highlightedPermission));
                 });
-        waitForView(withId(R.id.page_info_url_wrapper), ViewElement.allowDisabledOption());
+        waitForPageInfoDialogReady();
+    }
+
+    private void waitForPageInfoDialogReady() {
+        ViewPresence<View> urlWrapper =
+                waitForView(
+                        withId(R.id.page_info_url_wrapper),
+                        ViewElement.newOptions().allowDisabled().expectNotDirty().build());
+        View urlWrapperView = urlWrapper.getView();
+        // Even with animators disabled, newly-shown Dialog windows can report
+        // hasWindowFocus() == true before WindowManagerService finishes surface placement and
+        // SurfaceFlinger commits the input window to InputDispatcher.
+        WindowOnTopCondition.waitForWindowOnTop(urlWrapperView::getRootView);
+        UiAutomationUtils.syncInputTransactions();
     }
 
     private static class TestChromePageInfoControllerDelegate
@@ -329,7 +345,7 @@ public class PageInfoViewTest {
                             ChromePageInfoHighlight.noHighlight(),
                             Gravity.TOP);
                 });
-        waitForView(withId(R.id.page_info_url_wrapper), ViewElement.allowDisabledOption());
+        waitForPageInfoDialogReady();
         return delegateHolder[0];
     }
 
