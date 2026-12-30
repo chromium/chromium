@@ -56,6 +56,7 @@ class TestPlatformWindowDelegate : public PlatformWindowDelegate {
 
   gfx::AcceleratedWidget widget() const { return widget_; }
   PlatformWindowState state() const { return state_; }
+  int state_change_count() const { return state_change_count_; }
 
   void WaitForBoundsChange(
       const PlatformWindowDelegate::BoundsChange& expected_change) {
@@ -82,6 +83,7 @@ class TestPlatformWindowDelegate : public PlatformWindowDelegate {
   void OnWindowStateChanged(PlatformWindowState old_state,
                             PlatformWindowState new_state) override {
     state_ = new_state;
+    ++state_change_count_;
   }
   void OnLostCapture() override {}
   void OnAcceleratedWidgetAvailable(gfx::AcceleratedWidget widget) override {
@@ -129,6 +131,7 @@ class TestPlatformWindowDelegate : public PlatformWindowDelegate {
   bool can_maximize_ = false;
   gfx::AcceleratedWidget widget_ = gfx::kNullAcceleratedWidget;
   PlatformWindowState state_ = PlatformWindowState::kUnknown;
+  int state_change_count_ = 0;
   PlatformWindowDelegate::BoundsChange changed_{false};
   gfx::Size size_px_;
   PlatformWindowDelegate::BoundsChange expected_change_{false};
@@ -1002,6 +1005,83 @@ TEST_F(X11WindowTest, MinimizeAndRestoreFullscreen) {
   window->UpdateWindowProperties({fullscreen_atom});
   EXPECT_EQ(window->GetPlatformWindowState(), PlatformWindowState::kNormal);
   EXPECT_EQ(delegate.state(), PlatformWindowState::kNormal);
+
+  delegate.set_window(nullptr);
+}
+
+// Regression test for crbug.com/593824740: exiting and immediately re-entering
+// fullscreen must not treat the delayed _NET_WM_STATE_FULLSCREEN removal from
+// SetFullscreen(false) as an external WM exit.
+TEST_F(X11WindowTest, RapidToggleFullscreen) {
+  auto* connection = x11::Connection::Get();
+  if (!connection->WmSupportsHint(
+          connection->GetAtom("_NET_WM_STATE_FULLSCREEN"))) {
+    return;
+  }
+
+  TestPlatformWindowDelegate delegate;
+  ShapedX11ExtensionDelegate x11_extension_delegate;
+  constexpr gfx::Rect bounds(100, 100, 100, 100);
+  x11_extension_delegate.set_guessed_bounds(gfx::Rect(0, 0, 800, 600));
+  auto window = CreateX11Window(&delegate, bounds, &x11_extension_delegate);
+  delegate.set_window(window.get());
+  x11::Window x11_window = window->window();
+  window->Show(false);
+
+  auto sync_with_wm = [connection]() {
+    base::RunLoop run_loop;
+    x11::WmSync wm_sync(connection, run_loop.QuitClosure(),
+                        /*sync_with_wm=*/true);
+    run_loop.Run();
+    connection->Sync();
+    connection->DispatchAll();
+  };
+  sync_with_wm();
+
+  // Enter browser fullscreen and wait for the WM to apply it.
+  {
+    WMStateWaiter waiter(x11_window, "_NET_WM_STATE_FULLSCREEN", true);
+    window->SetFullscreen(true, display::kInvalidDisplayId);
+    waiter.Wait();
+    sync_with_wm();
+  }
+  EXPECT_EQ(window->GetPlatformWindowState(), PlatformWindowState::kFullScreen);
+  EXPECT_EQ(window->GetRestoredBoundsInDIP(), bounds);
+
+  // Rapidly exit and re-enter fullscreen before the WM processes the exit.
+  const int state_changes_before = delegate.state_change_count();
+  window->SetFullscreen(false, display::kInvalidDisplayId);
+  window->SetFullscreen(true, display::kInvalidDisplayId);
+
+  // A delayed _NET_WM_STATE update clearing _NET_WM_STATE_FULLSCREEN from the
+  // prior SetFullscreen(false) must not exit the new fullscreen request or
+  // clear restored bounds.
+  window->UpdateWindowProperties({});
+  EXPECT_EQ(window->GetPlatformWindowState(), PlatformWindowState::kFullScreen);
+  EXPECT_EQ(delegate.state_change_count(), state_changes_before);
+  EXPECT_EQ(window->GetRestoredBoundsInDIP(), bounds);
+
+  // After the WM processes both requests, the window remains fullscreen.
+  sync_with_wm();
+  EXPECT_EQ(window->GetPlatformWindowState(), PlatformWindowState::kFullScreen);
+  EXPECT_EQ(delegate.state_change_count(), state_changes_before);
+  EXPECT_EQ(window->GetRestoredBoundsInDIP(), bounds);
+
+  // Subsequent external WM fullscreen exit still propagates to the delegate.
+  {
+    WMStateWaiter waiter(x11_window, "_NET_WM_STATE_FULLSCREEN", false);
+    ui::SendClientMessage(
+        x11_window, ui::GetX11RootWindow(),
+        connection->GetAtom("_NET_WM_STATE"),
+        {0,
+         static_cast<uint32_t>(connection->GetAtom("_NET_WM_STATE_FULLSCREEN")),
+         0, 1, 0});
+    waiter.Wait();
+    sync_with_wm();
+  }
+  EXPECT_EQ(window->GetPlatformWindowState(), PlatformWindowState::kNormal);
+  EXPECT_EQ(delegate.state(), PlatformWindowState::kNormal);
+  EXPECT_EQ(delegate.state_change_count(), state_changes_before + 1);
 
   delegate.set_window(nullptr);
 }

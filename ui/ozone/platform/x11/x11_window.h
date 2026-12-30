@@ -215,6 +215,7 @@ class X11Window : public PlatformWindow,
                            ToggleMinimizePropogateToPlatformWindowDelegate);
   FRIEND_TEST_ALL_PREFIXES(X11WindowTest, WindowManagerTogglesFullscreen);
   FRIEND_TEST_ALL_PREFIXES(X11WindowTest, MinimizeAndRestoreFullscreen);
+  FRIEND_TEST_ALL_PREFIXES(X11WindowTest, RapidToggleFullscreen);
 
   void UpdateDecorationInsets();
 
@@ -399,6 +400,10 @@ class X11Window : public PlatformWindow,
   // from `state_` so minimizing a fullscreen window can report kMinimized and
   // unminimizing it can restore kFullScreen.
   bool is_browser_fullscreen_ = false;
+
+  // True while an in-flight SetFullscreen() sequence may still deliver a stale
+  // _NET_WM_STATE_FULLSCREEN removal before `bounds_wm_sync_` completes.
+  bool pending_fullscreen_wm_sync_ = false;
 
   WindowTiledEdges tiled_state_;
 

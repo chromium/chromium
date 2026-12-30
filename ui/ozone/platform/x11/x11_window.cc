@@ -815,9 +815,15 @@ void X11Window::SetFullscreen(bool fullscreen, int64_t target_display_id) {
   }
 
   bool was_fullscreen = IsFullscreen();
+  bool was_browser_fullscreen = is_browser_fullscreen_;
   is_browser_fullscreen_ = fullscreen;
   state_ = new_state;
   SetWMStateFullscreen(fullscreen);
+  if (window_mapped_in_client_ &&
+      (!fullscreen ? (was_fullscreen || was_browser_fullscreen)
+                   : (was_fullscreen || pending_fullscreen_wm_sync_))) {
+    pending_fullscreen_wm_sync_ = true;
+  }
 
   if (unmaximize_and_remaximize) {
     // Setting the should_maximize_after_map_ same way as it is done in
@@ -833,17 +839,20 @@ void X11Window::SetFullscreen(bool fullscreen, int64_t target_display_id) {
   // See https://crbug.com/361408
   gfx::Rect new_bounds_px = GetBoundsInPixels();
   if (fullscreen) {
-    restored_bounds_in_pixels_ = new_bounds_px;
+    if (!was_browser_fullscreen || restored_bounds_in_pixels_.IsEmpty()) {
+      restored_bounds_in_pixels_ = new_bounds_px;
+    }
     if (x11_extension_delegate_) {
       new_bounds_px = x11_extension_delegate_->GetGuessedFullScreenSizeInPx();
     }
   } else {
     // Exiting "browser fullscreen mode", but the X11 window is not necessarily
     // in fullscreen state (e.g: a WM keybinding might have been used to toggle
-    // fullscreen state). So check whether the window is in fullscreen state
+    // fullscreen state). So check whether the window was in fullscreen state
     // before trying to restore its bounds (saved before entering in browser
     // fullscreen mode).
-    if (was_fullscreen) {
+    if ((was_fullscreen || was_browser_fullscreen) &&
+        !restored_bounds_in_pixels_.IsEmpty()) {
       new_bounds_px = restored_bounds_in_pixels_;
     } else {
       restored_bounds_in_pixels_ = gfx::Rect();
@@ -1756,13 +1765,14 @@ void X11Window::OnXWindowStateChanged(bool was_fullscreen) {
     new_state = IsMaximized() ? PlatformWindowState::kMaximized
                               : PlatformWindowState::kNormal;
   } else if (is_browser_fullscreen_ && !IsFullscreen()) {
-    if (was_fullscreen) {
+    if (was_fullscreen && !pending_fullscreen_wm_sync_) {
       // The window manager cleared _NET_WM_STATE_FULLSCREEN (e.g. via an OS
       // shortcut): propagate the exit so the browser leaves fullscreen mode.
       is_browser_fullscreen_ = false;
     } else {
       // A browser-initiated SetFullscreen(true) is still awaiting
-      // _NET_WM_STATE_FULLSCREEN from the window manager: ignore non-fullscreen
+      // _NET_WM_STATE_FULLSCREEN from the window manager or draining a stale
+      // removal from an earlier SetFullscreen(false): ignore non-fullscreen
       // state updates (including _NET_WM_STATE_HIDDEN, which could otherwise
       // leave `state_` stuck at kMinimized if fullscreen is never applied).
       return;
@@ -3139,6 +3149,7 @@ void X11Window::SetBoundsWithWmSync(const gfx::Rect& bounds_px) {
 
 void X11Window::OnWmSynced() {
   bounds_wm_sync_.reset();
+  pending_fullscreen_wm_sync_ = false;
   if (static_gravity_ && window_mapped_in_server_) {
     SetWinGravity(x11::WIN_GRAVITY_HINT_NORTHWEST_GRAVITY);
   }
