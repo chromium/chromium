@@ -398,10 +398,8 @@ if (current_cpu == "x86") {
   rust_target_arch = "x86_64"
 } else if (current_cpu == "arm") {
   rust_target_arch = "arm"
-} else if (current_cpu == "arm64") {
+} else if (current_cpu == "arm64" || current_cpu == "arm64e") {
   rust_target_arch = "aarch64"
-} else if (current_cpu == "arm64e") {
-  rust_target_arch = "arm64e"
 } else if (current_cpu == "mipsel") {
   rust_target_arch = "mips"
 } else if (current_cpu == "mips64el") {
