@@ -366,6 +366,102 @@ IN_PROC_BROWSER_TEST_P(BrowserNavigatorLockedTestChromeOS,
                       ->GetURL());
 }
 
+// Verifies that sourceless navigations cannot fall back to or switch tabs in
+// an existing unlocked tabbed browser while another browser is locked.
+IN_PROC_BROWSER_TEST_P(BrowserNavigatorLockedTestChromeOS,
+                       SourcelessNavigationBlockedWhileAnotherBrowserIsLocked) {
+  const GURL kExistingUrl(chrome::kChromeUIVersionURL);
+  ASSERT_TRUE(AddTabAtIndex(1, kExistingUrl, ui::PAGE_TRANSITION_TYPED));
+  browser()->GetTabStripModel()->ActivateTabAt(0);
+  ASSERT_EQ(2, browser()->GetTabStripModel()->count());
+
+  BrowserWindowInterface* locked_popup =
+      CreateBrowserForPopup(browser()->GetProfile());
+  ASSERT_TRUE(locked_popup);
+  aura::Window* locked_window = locked_popup->GetWindow()->GetNativeWindow();
+  PinWindow(locked_popup, locked_window, /*trusted=*/true);
+
+  {
+    NavigateParams params(browser()->GetProfile(),
+                          GURL(chrome::kChromeUISettingsURL),
+                          ui::PAGE_TRANSITION_TYPED);
+    params.disposition = ui::mojom::WindowOpenDisposition::kNewForegroundTab;
+    Navigate(&params);
+    EXPECT_EQ(nullptr, params.browser);
+    EXPECT_EQ(2, browser()->GetTabStripModel()->count());
+  }
+
+  {
+    NavigateParams params(browser()->GetProfile(), kExistingUrl,
+                          ui::PAGE_TRANSITION_AUTO_BOOKMARK);
+    params.disposition = ui::mojom::WindowOpenDisposition::kSingletonTab;
+    Navigate(&params);
+    EXPECT_EQ(nullptr, params.browser);
+    EXPECT_EQ(0, browser()->GetTabStripModel()->active_index());
+    EXPECT_EQ(2, browser()->GetTabStripModel()->count());
+  }
+
+  UnpinWindow(locked_popup, locked_window);
+
+  NavigateParams unlocked_params(browser()->GetProfile(), kExistingUrl,
+                                 ui::PAGE_TRANSITION_AUTO_BOOKMARK);
+  unlocked_params.disposition = ui::mojom::WindowOpenDisposition::kSingletonTab;
+  Navigate(&unlocked_params);
+  EXPECT_EQ(browser(), unlocked_params.browser);
+  EXPECT_EQ(1, browser()->GetTabStripModel()->active_index());
+}
+
+// Verifies that a non-tabbed unlocked browser cannot fall back to an existing
+// unlocked tabbed browser via `GetOrCreateBrowser()` or singleton tab matching
+// while another browser is locked.
+IN_PROC_BROWSER_TEST_P(
+    BrowserNavigatorLockedTestChromeOS,
+    FallbackToTabbedBrowserBlockedWhileAnotherBrowserIsLocked) {
+  const GURL kExistingUrl(chrome::kChromeUISettingsURL);
+  ASSERT_TRUE(AddTabAtIndex(1, kExistingUrl, ui::PAGE_TRANSITION_TYPED));
+  browser()->GetTabStripModel()->ActivateTabAt(0);
+  ASSERT_EQ(2, browser()->GetTabStripModel()->count());
+
+  BrowserWindowInterface* unlocked_popup =
+      CreateBrowserForPopup(browser()->GetProfile());
+  BrowserWindowInterface* locked_popup =
+      CreateBrowserForPopup(browser()->GetProfile());
+  ASSERT_TRUE(unlocked_popup);
+  ASSERT_TRUE(locked_popup);
+  aura::Window* locked_window = locked_popup->GetWindow()->GetNativeWindow();
+  PinWindow(locked_popup, locked_window, /*trusted=*/true);
+
+  const GURL kUrl(chrome::kChromeUIVersionURL);
+  {
+    NavigateParams params(MakeNavigateParams(unlocked_popup));
+    params.disposition = ui::mojom::WindowOpenDisposition::kNewForegroundTab;
+    params.url = kUrl;
+    Navigate(&params);
+    EXPECT_EQ(nullptr, params.browser);
+    EXPECT_EQ(2, browser()->GetTabStripModel()->count());
+  }
+
+  {
+    NavigateParams params(MakeNavigateParams(unlocked_popup));
+    params.disposition = ui::mojom::WindowOpenDisposition::kSingletonTab;
+    params.url = kExistingUrl;
+    Navigate(&params);
+    EXPECT_EQ(nullptr, params.browser);
+    EXPECT_EQ(0, browser()->GetTabStripModel()->active_index());
+    EXPECT_EQ(2, browser()->GetTabStripModel()->count());
+  }
+
+  UnpinWindow(locked_popup, locked_window);
+
+  NavigateParams unlocked_params(MakeNavigateParams(unlocked_popup));
+  unlocked_params.disposition =
+      ui::mojom::WindowOpenDisposition::kNewForegroundTab;
+  unlocked_params.url = kUrl;
+  Navigate(&unlocked_params);
+  EXPECT_EQ(browser(), unlocked_params.browser);
+  EXPECT_EQ(3, browser()->GetTabStripModel()->count());
+}
+
 // Verifies that an Incognito-to-regular profile redirect in
 // `AdjustNavigateParamsForURL()` cannot target a locked browser.
 IN_PROC_BROWSER_TEST_P(BrowserNavigatorLockedTestChromeOS,
@@ -494,11 +590,10 @@ IN_PROC_BROWSER_TEST_P(
     sw_params.is_service_worker_open_window = true;
     sw_params.window_action = NavigateParams::WindowAction::kShowWindow;
     Navigate(&sw_params);
-    // `browser()` is the unlocked tabbed browser picked by fallback lookup, so
-    // the navigation opens a tab there without creating a new window or
-    // touching `locked_browser`.
-    EXPECT_EQ(browser(), sw_params.browser);
-    EXPECT_EQ(3, browser()->GetTabStripModel()->count());
+    // `sw_params` has no source browser, so it is blocked while
+    // `locked_browser` is locked rather than falling back to `browser()`.
+    EXPECT_EQ(nullptr, sw_params.browser);
+    EXPECT_EQ(2, browser()->GetTabStripModel()->count());
     EXPECT_EQ(2u, GlobalBrowserCollection::GetInstance()->GetSize());
     EXPECT_EQ(1, locked_browser->GetTabStripModel()->count());
   }

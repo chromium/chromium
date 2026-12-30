@@ -40,11 +40,12 @@ void Navigate(NavigateParams* params,
 // OnTask locked sessions). `browser` may be null, in which case this returns
 // false.
 bool IsBrowserNavigationBlockedByLockedState(BrowserWindowInterface* browser);
+#endif  // BUILDFLAG(IS_CHROMEOS)
 
 // Returns true if any open browser window is currently in a locked state that
-// disallows browser navigation (for example extension locked fullscreen, while
-// excluding OnTask locked sessions).
+// disallows browser navigation (for example extension locked fullscreen on
+// ChromeOS, while excluding OnTask locked sessions). Always returns false on
+// non-ChromeOS platforms.
 bool IsAnyBrowserNavigationBlockedByLockedState();
-#endif  // BUILDFLAG(IS_CHROMEOS)
 
 #endif  // CHROME_BROWSER_UI_NAVIGATOR_BROWSER_NAVIGATOR_H_

@@ -313,9 +313,13 @@ void ShowSiteSettingsFileSystemImpl(BrowserWindowInterface* browser,
   Navigate(&params);
 }
 
-// Returns an existing tabbed browser or creates one. Returns nullptr if none
-// exists and browser window creation is disallowed.
+// Returns an existing tabbed browser or creates one. Returns `nullptr` while
+// any ChromeOS browser blocks navigation in locked state, or if none exists and
+// browser window creation is disallowed.
 BrowserWindowInterface* GetOrCreateBrowserForProfile(Profile* profile) {
+  if (IsAnyBrowserNavigationBlockedByLockedState()) {
+    return nullptr;
+  }
   BrowserWindowInterface* browser =
       ProfileBrowserCollection::GetForProfile(profile)->FindTabbedBrowser();
   if (browser) {

@@ -1842,6 +1842,7 @@ if (!is_android) {
       ]
       deps += [
         ":settings_window_manager_chromeos",
+        ":singleton_tabs",
         "//chrome/browser/ash/boca/on_task",
         "//chrome/browser/ash/policy/core:test_support",
         "//chrome/browser/ui/ash/session",

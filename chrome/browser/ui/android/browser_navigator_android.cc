@@ -648,3 +648,7 @@ void Navigate(NavigateParams* params,
 
   GetOrCreateBrowserWindowForDisposition(params, std::move(callback));
 }
+
+bool IsAnyBrowserNavigationBlockedByLockedState() {
+  return false;
+}

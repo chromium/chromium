@@ -92,6 +92,9 @@ specific_include_rules = {
   "sad_tab_helper.cc": [
     "+content/common/content_navigation_policy.h",
   ],
+  r"settings_window_manager_browsertest_chromeos\.cc": [
+    "+ash/wm/window_pin_util.h",
+  ],
   r"settings_window_manager_chromeos\.cc": [
     "+ash/wm/window_properties.h",
   ],

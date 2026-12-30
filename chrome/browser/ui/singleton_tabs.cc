@@ -19,6 +19,11 @@
 #include "ui/base/page_transition_types.h"
 
 void ShowSingletonTab(Profile* profile, const GURL& url) {
+  // Avoid restoring or showing an unlocked tabbed browser via
+  // `ScopedTabbedBrowserDisplayer` while a browser is locked.
+  if (IsAnyBrowserNavigationBlockedByLockedState()) {
+    return;
+  }
   chrome::ScopedTabbedBrowserDisplayer displayer(profile);
   if (auto* browser = displayer.browser_window_interface()) {
     ShowSingletonTab(browser, url);
@@ -34,6 +39,11 @@ void ShowSingletonTabOverwritingNTP(
     Profile* profile,
     const GURL& url,
     NavigateParams::PathBehavior path_behavior) {
+  // Avoid restoring or showing an unlocked tabbed browser via
+  // `ScopedTabbedBrowserDisplayer` while a browser is locked.
+  if (IsAnyBrowserNavigationBlockedByLockedState()) {
+    return;
+  }
   chrome::ScopedTabbedBrowserDisplayer displayer(profile);
   if (auto* browser = displayer.browser_window_interface()) {
     ShowSingletonTabOverwritingNTP(browser, url, path_behavior);

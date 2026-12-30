@@ -172,11 +172,9 @@ BrowserWindowInterface* CreateNormalBrowserForNavigation(
     Profile* profile,
     bool user_gesture,
     bool should_trigger_session_restore) {
-#if BUILDFLAG(IS_CHROMEOS)
   if (IsAnyBrowserNavigationBlockedByLockedState()) {
     return nullptr;
   }
-#endif  // BUILDFLAG(IS_CHROMEOS)
   if (GetBrowserWindowCreationStatusForProfile(*profile) !=
       BrowserWindowInterface::CreationStatus::kOk) {
     return nullptr;
@@ -194,6 +192,11 @@ BrowserWindowInterface* GetOrCreateBrowser(
     Profile* profile,
     bool user_gesture,
     bool should_trigger_session_restore) {
+  // Do not fall back to an existing unlocked browser or create a new one while
+  // any browser is locked.
+  if (IsAnyBrowserNavigationBlockedByLockedState()) {
+    return nullptr;
+  }
   BrowserWindowInterface* browser =
       ProfileBrowserCollection::GetForProfile(profile)->FindTabbedBrowser();
   return browser ? browser
@@ -266,12 +269,6 @@ bool AdjustNavigateParamsForURL(NavigateParams* params) {
     if (!params->browser) {
       return false;
     }
-#if BUILDFLAG(IS_CHROMEOS)
-    if (IsBrowserNavigationBlockedByLockedState(params->browser)) {
-      params->browser = nullptr;
-      return false;
-    }
-#endif  // BUILDFLAG(IS_CHROMEOS)
     params->window_action = NavigateParams::WindowAction::kShowWindow;
   }
 
@@ -783,9 +780,9 @@ base::WeakPtr<content::NavigationHandle> NavigateImpl(
 
 #if BUILDFLAG(IS_CHROMEOS)
   // Block navigation requests when in locked fullscreen mode, including
-  // new-window requests from another browser while any browser is locked.
-  // Navigation requests are still allowed in the webapp when locked for OnTask
-  // (only relevant for non-web browser scenarios).
+  // profile-scoped (`browser == nullptr`) and new-window requests while any
+  // browser is locked. Navigation requests are still allowed in the webapp
+  // when locked for OnTask (only relevant for non-web browser scenarios).
   // TODO(b/365146870): Remove once we consolidate locked fullscreen with
   // OnTask.
   BrowserWindowInterface* effective_source_browser = source_browser;
@@ -796,7 +793,8 @@ base::WeakPtr<content::NavigationHandle> NavigateImpl(
     }
   }
   if (IsBrowserNavigationBlockedByLockedState(effective_source_browser) ||
-      (IsNewWindowDisposition(params->disposition) &&
+      ((!effective_source_browser ||
+        IsNewWindowDisposition(params->disposition)) &&
        IsAnyBrowserNavigationBlockedByLockedState())) {
     params->browser = nullptr;
     return nullptr;
@@ -980,7 +978,9 @@ base::WeakPtr<content::NavigationHandle> NavigateImpl(
   }
 
 #if BUILDFLAG(IS_CHROMEOS)
-  if (IsBrowserNavigationBlockedByLockedState(params->browser)) {
+  if (IsBrowserNavigationBlockedByLockedState(params->browser) ||
+      (params->browser != effective_source_browser &&
+       IsAnyBrowserNavigationBlockedByLockedState())) {
     params->browser = nullptr;
     return nullptr;
   }
@@ -1407,8 +1407,10 @@ bool IsBrowserNavigationBlockedByLockedState(BrowserWindowInterface* browser) {
   auto* on_task_controller = ash::boca::OnTaskLockedController::From(browser);
   return !on_task_controller || !on_task_controller->is_locked_for_on_task();
 }
+#endif  // BUILDFLAG(IS_CHROMEOS)
 
 bool IsAnyBrowserNavigationBlockedByLockedState() {
+#if BUILDFLAG(IS_CHROMEOS)
   bool blocked = false;
   GlobalBrowserCollection::GetInstance()->ForEach(
       [&blocked](BrowserWindowInterface* browser) {
@@ -1419,5 +1421,7 @@ bool IsAnyBrowserNavigationBlockedByLockedState() {
         return true;
       });
   return blocked;
-}
+#else
+  return false;
 #endif  // BUILDFLAG(IS_CHROMEOS)
+}

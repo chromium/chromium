@@ -9,9 +9,11 @@
 #include "ash/constants/webui_url_constants.h"
 #include "ash/webui/settings/public/constants/routes.mojom.h"
 #include "ash/webui/settings/public/constants/routes_util.h"
+#include "ash/wm/window_pin_util.h"
 #include "base/check_deref.h"
 #include "base/memory/raw_ptr.h"
 #include "base/run_loop.h"
+#include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
 #include "chrome/browser/apps/app_service/app_service_proxy.h"
 #include "chrome/browser/apps/app_service/app_service_proxy_factory.h"
@@ -25,8 +27,11 @@
 #include "chrome/browser/ui/browser_window/public/browser_window_interface_iterator.h"
 #include "chrome/browser/ui/browser_window/public/global_browser_collection.h"
 #include "chrome/browser/ui/chrome_pages.h"
+#include "chrome/browser/ui/chromeos/locked_state/locked_state_controller.h"
 #include "chrome/browser/ui/settings_window_manager_chromeos.h"
+#include "chrome/browser/ui/singleton_tabs.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
+#include "chrome/common/chrome_features.h"
 #include "chrome/common/chrome_switches.h"
 #include "chrome/common/webui_url_constants.h"
 #include "chrome/test/base/in_process_browser_test.h"
@@ -40,6 +45,8 @@
 #include "components/session_manager/core/session_manager.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/test/browser_test.h"
+#include "testing/gtest/include/gtest/gtest.h"
+#include "ui/base/base_window.h"
 #include "ui/base/mojom/window_open_disposition.mojom.h"
 #include "ui/display/types/display_constants.h"
 #include "url/gurl.h"
@@ -226,6 +233,98 @@ IN_PROC_BROWSER_TEST_F(SettingsWindowManagerTest, OpenSettings) {
   chrome::ShowSettingsSubPage(browser(), chrome::kAutofillSubPage);
   EXPECT_EQ(1u, GlobalBrowserCollection::GetInstance()->GetSize());
 }
+
+class SettingsWindowManagerLockedTest
+    : public SettingsWindowManagerTest,
+      public testing::WithParamInterface<bool> {
+ public:
+  SettingsWindowManagerLockedTest() {
+    scoped_feature_list_.InitWithFeatureState(
+        features::kUseUnifiedLockedStateController,
+        is_unified_locked_state_controller_enabled_);
+  }
+
+ protected:
+  void LockBrowser(BrowserWindowInterface* browser) {
+    if (is_unified_locked_state_controller_enabled_) {
+      chromeos::LockedStateController* controller =
+          chromeos::LockedStateController::From(browser);
+      ASSERT_TRUE(controller);
+      ASSERT_TRUE(controller->Lock(chromeos::LockedState::kExtensionLocked));
+    } else {
+      ash::PinWindow(browser->GetWindow()->GetNativeWindow(), /*trusted=*/true);
+    }
+  }
+
+  void UnlockBrowser(BrowserWindowInterface* browser) {
+    if (is_unified_locked_state_controller_enabled_) {
+      chromeos::LockedStateController* controller =
+          chromeos::LockedStateController::From(browser);
+      ASSERT_TRUE(controller);
+      ASSERT_TRUE(controller->Unlock(chromeos::LockedState::kExtensionLocked));
+    } else {
+      ash::UnpinWindow(browser->GetWindow()->GetNativeWindow());
+    }
+  }
+
+ private:
+  const bool is_unified_locked_state_controller_enabled_ = GetParam();
+  base::test::ScopedFeatureList scoped_feature_list_;
+};
+
+// Verifies that profile-scoped settings and singleton tab helpers do not
+// navigate an existing tabbed browser while a popup browser is in locked
+// fullscreen, and resume normal navigation once locked fullscreen ends.
+IN_PROC_BROWSER_TEST_P(SettingsWindowManagerLockedTest,
+                       ShowSettingsSubPageBlockedInLockedFullscreen) {
+  BrowserWindowInterface* unlocked_browser = browser();
+  Profile* profile = unlocked_browser->GetProfile();
+  const int initial_tab_count = unlocked_browser->GetTabStripModel()->count();
+  const GURL initial_url = unlocked_browser->GetTabStripModel()
+                               ->GetActiveWebContents()
+                               ->GetVisibleURL();
+
+  // Lock a popup browser so `FindTabbedBrowser()` would otherwise select
+  // `unlocked_browser` instead of the locked window.
+  BrowserWindowInterface* locked_popup = CreateBrowserForPopup(profile);
+  ASSERT_EQ(2u, GlobalBrowserCollection::GetInstance()->GetSize());
+  LockBrowser(locked_popup);
+
+  const GURL site_url("https://example.com");
+  const GURL help_url("https://example.com/help");
+  chrome::ShowSettingsSubPage(locked_popup, chrome::kAutofillSubPage);
+  chrome::ShowSettingsSubPageForProfile(profile, chrome::kAutofillSubPage);
+  chrome::ShowSiteSettings(profile, site_url);
+  chrome::ShowSiteSettingsFileSystem(profile, site_url);
+  ShowSingletonTab(profile, help_url);
+  ShowSingletonTabOverwritingNTP(profile, GURL("https://example.com/help2"));
+
+  EXPECT_EQ(2u, GlobalBrowserCollection::GetInstance()->GetSize());
+  EXPECT_EQ(unlocked_browser->GetTabStripModel()->count(), initial_tab_count);
+  EXPECT_EQ(unlocked_browser->GetTabStripModel()
+                ->GetActiveWebContents()
+                ->GetVisibleURL(),
+            initial_url);
+
+  // Unlocking restores normal `ShowSettingsSubPage()` and `ShowSingletonTab()`
+  // routing to `unlocked_browser`.
+  UnlockBrowser(locked_popup);
+  chrome::ShowSettingsSubPage(locked_popup, chrome::kAutofillSubPage);
+  EXPECT_EQ(unlocked_browser->GetTabStripModel()
+                ->GetActiveWebContents()
+                ->GetVisibleURL(),
+            chrome::GetSettingsUrl(chrome::kAutofillSubPage));
+
+  ShowSingletonTab(profile, help_url);
+  EXPECT_EQ(unlocked_browser->GetTabStripModel()->count(),
+            initial_tab_count + 1);
+  EXPECT_EQ(unlocked_browser->GetTabStripModel()
+                ->GetActiveWebContents()
+                ->GetVisibleURL(),
+            help_url);
+}
+
+INSTANTIATE_TEST_SUITE_P(All, SettingsWindowManagerLockedTest, testing::Bool());
 
 class SettingsWindowManagerLoginTest : public MixinBasedInProcessBrowserTest {
  public:
