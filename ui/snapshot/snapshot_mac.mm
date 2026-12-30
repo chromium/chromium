@@ -7,6 +7,8 @@
 #import <Cocoa/Cocoa.h>
 #import <ScreenCaptureKit/ScreenCaptureKit.h>
 
+#include <utility>
+
 #include "base/apple/scoped_cftyperef.h"
 #include "base/check_op.h"
 #include "base/feature_list.h"
@@ -53,14 +55,24 @@ void GrabViewSnapshotScreenCaptureKitImpl(gfx::NativeView native_view,
         std::move(local_callback).Run(gfx::Image());
         return;
       }
+      if (!shareable_content) {
+        DLOG(ERROR) << "failed to get shareable content";
+        std::move(local_callback).Run(gfx::Image());
+        return;
+      }
 
-      // Find the SCWindow corresponding to the view being snapshotted.
+      // Find the SCWindow corresponding to the view being snapshotted. Guard
+      // against a nil `windows` array, since messaging nil returns 0 rather
+      // than `NSNotFound`.
       NSArray<SCWindow*>* sc_windows = shareable_content.windows;
-      NSUInteger sc_window_index =
-          [sc_windows indexOfObjectPassingTest:^BOOL(
-                          SCWindow* obj, NSUInteger idx, BOOL* stop) {
-            return obj.windowID == window_number;
-          }];
+      NSUInteger sc_window_index = NSNotFound;
+      if (sc_windows) {
+        sc_window_index =
+            [sc_windows indexOfObjectPassingTest:^BOOL(
+                            SCWindow* obj, NSUInteger idx, BOOL* stop) {
+              return obj.windowID == window_number;
+            }];
+      }
       if (sc_window_index == NSNotFound) {
         DLOG(ERROR) << "failed to find window";
         std::move(local_callback).Run(gfx::Image());
