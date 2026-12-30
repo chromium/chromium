@@ -209,7 +209,9 @@ AuthenticatorRequestDialogModel::GetGpmAccountInfo() {
   }
   CoreAccountInfo core_account_info =
       identity_manager->GetPrimaryAccountInfo(signin::ConsentLevel::kSignin);
-  CHECK(!core_account_info.IsEmpty());
+  if (core_account_info.IsEmpty()) {
+    return std::nullopt;
+  }
   return identity_manager->FindExtendedAccountInfo(core_account_info);
 }
 

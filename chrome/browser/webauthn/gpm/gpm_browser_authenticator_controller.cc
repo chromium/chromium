@@ -16,6 +16,7 @@
 #include "base/functional/callback_helpers.h"
 #include "base/notimplemented.h"
 #include "base/notreached.h"
+#include "base/strings/utf_string_conversions.h"
 #include "base/time/time.h"
 #include "build/build_config.h"
 #include "chrome/browser/profiles/profile.h"
@@ -25,9 +26,12 @@
 #include "chrome/browser/ui/passwords/passwords_client_ui_delegate.h"
 #include "chrome/browser/ui/webauthn/user_actions.h"
 #include "chrome/browser/webauthn/enclave_manager_factory.h"
+#include "chrome/browser/webauthn/gpm/gpm_pin.h"
 #include "chrome/browser/webauthn/gpm/local_gpm_passkeys_util.h"
 #include "chrome/browser/webauthn/gpm/local_user_verification.h"
 #include "chrome/browser/webauthn/gpm_enclave_controller.h"
+#include "chrome/browser/webauthn/gpm_pin_availability.h"
+#include "chrome/browser/webauthn/gpm_pin_service_factory.h"
 #include "chrome/browser/webauthn/passkey_model_factory.h"
 #include "chrome/browser/webauthn/webauthn_metrics_util.h"
 #include "chrome/browser/webauthn/webauthn_pref_names.h"
@@ -47,6 +51,7 @@
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/storage_partition.h"
 #include "content/public/browser/web_contents.h"
+#include "crypto/process_bound_string.h"
 #include "device/fido/public/fido_constants.h"
 #include "device/fido/public/fido_types.h"
 #include "services/network/public/cpp/shared_url_loader_factory.h"
@@ -118,11 +123,12 @@ GpmBrowserAuthenticatorController::GpmBrowserAuthenticatorController(
   }
 
   auto* const identity_manager = IdentityManagerFactory::GetForProfile(profile);
-  CoreAccountInfo account =
+  account_ =
       identity_manager->GetPrimaryAccountInfo(signin::ConsentLevel::kSignin);
+  CHECK(!account_.IsEmpty());
   GoogleServiceAuthError signin_error =
       identity_manager->GetErrorStateOfRefreshTokenForAccount(
-          account.account_id);
+          account_.account_id);
   if (signin_error.IsPersistentError()) {
     FIDO_LOG(EVENT) << "Recoverable sign-in error: " << signin_error.ToString();
     // TODO(crbug.com/570170982): Record a browser-authenticator event metric.
@@ -131,6 +137,9 @@ GpmBrowserAuthenticatorController::GpmBrowserAuthenticatorController(
     return;
   }
 
+  gpm_pin_service_ = webauthn::GpmPinServiceFactory::GetForProfile(profile);
+  CHECK(gpm_pin_service_);
+
   SetActive(EnclaveEnabledStatus::kEnabled);
 
   webauthn::IsLocalUserVerificationSupported(
@@ -138,7 +147,7 @@ GpmBrowserAuthenticatorController::GpmBrowserAuthenticatorController(
           &GpmBrowserAuthenticatorController::OnLocalUvCapabilityKnown,
           weak_ptr_factory_.GetWeakPtr())
           .Then(base::BindOnce(&GpmBrowserAuthenticatorController::FetchKeys,
-                               weak_ptr_factory_.GetWeakPtr(), account)));
+                               weak_ptr_factory_.GetWeakPtr())));
 }
 
 GpmBrowserAuthenticatorController::~GpmBrowserAuthenticatorController() =
@@ -196,12 +205,30 @@ bool GpmBrowserAuthenticatorController::OnAuthenticatorError() {
   return true;
 }
 
+void GpmBrowserAuthenticatorController::OnStepTransition() {
+  const Step step = model_->step();
+  // Cancel a pending GPM selection if the dialog moves to another step while
+  // account state is still loading.
+  if (waiting_for_account_state_ && step != Step::kNotStarted &&
+      step != Step::kGPMConnecting) {
+    loading_timeout_.Stop();
+    waiting_for_account_state_.Reset();
+  }
+  if ((pin_operation_in_flight_ == PinOperation::kVerify &&
+       step != Step::kGPMEnterPin && step != Step::kGPMEnterArbitraryPin) ||
+      (pin_operation_in_flight_ == PinOperation::kSet &&
+       step != Step::kGPMCreatePin && step != Step::kGPMCreateArbitraryPin &&
+       step != Step::kGPMChangePin && step != Step::kGPMChangeArbitraryPin)) {
+    CancelPendingOperations();
+  }
+}
+
 void GpmBrowserAuthenticatorController::CancelAuthenticatorRequest() {
-  local_uv_request_.reset();
+  CancelPendingOperations();
 }
 
 void GpmBrowserAuthenticatorController::OnGPMCreationSelected() {
-  if (transaction_started_) {
+  if (transaction_started_ || pin_operation_in_flight_) {
     return;
   }
   // Reset after each GPM selection to ensure correct metric emission.
@@ -219,15 +246,15 @@ void GpmBrowserAuthenticatorController::OnGPMCreationSelected() {
         case EnclaveUserVerificationMethod::kUVKeyWithSystemUI:
         case EnclaveUserVerificationMethod::kUserPresenceOnly:
         case EnclaveUserVerificationMethod::kImplicit:
+        case EnclaveUserVerificationMethod::kPIN:
           model_->SetStep(Step::kGPMCreatePasskey);
           break;
         case EnclaveUserVerificationMethod::kUVKeyWithChromeUI:
           model_->SetStep(Step::kGPMTouchID);
           break;
         case EnclaveUserVerificationMethod::kUnsatisfiable:
-          model_->SetStep(Step::kGPMError);
+          HandleUnsatisfiableUv(Step::kGPMTrustThisComputerCreation);
           break;
-        case EnclaveUserVerificationMethod::kPIN:
         case EnclaveUserVerificationMethod::kDeferredUVKeyWithSystemUI:
         case EnclaveUserVerificationMethod::
             kNoUserVerificationAndNoUserPresence:
@@ -250,8 +277,8 @@ void GpmBrowserAuthenticatorController::OnGPMCreationSelected() {
 
     case AccountState::kEmpty:
       // TODO(crbug.com/570170982): Enter the GPM onboarding flow
-      // (`Step::kGPMCreatePasskey` -> `Step::kGPMCreatePin`) once GpmPinService
-      // is wired up for PIN creation.
+      // (`Step::kGPMCreatePasskey` -> `Step::kGPMCreatePin`) once empty-domain
+      // `kPasskeys` enrollment (crbug.com/597707729) is wired up.
       NOTIMPLEMENTED();
       break;
     case AccountState::kNone:
@@ -262,7 +289,7 @@ void GpmBrowserAuthenticatorController::OnGPMCreationSelected() {
 
 void GpmBrowserAuthenticatorController::OnGPMPasskeySelected(
     std::vector<uint8_t> credential_id) {
-  if (transaction_started_) {
+  if (transaction_started_ || pin_operation_in_flight_) {
     return;
   }
   selected_cred_id_ = std::move(credential_id);
@@ -288,10 +315,12 @@ void GpmBrowserAuthenticatorController::OnGPMPasskeySelected(
         case EnclaveUserVerificationMethod::kUVKeyWithChromeUI:
           model_->SetStep(Step::kGPMTouchID);
           break;
-        case EnclaveUserVerificationMethod::kUnsatisfiable:
-          model_->SetStep(Step::kGPMError);
-          break;
         case EnclaveUserVerificationMethod::kPIN:
+          PromptForPin();
+          break;
+        case EnclaveUserVerificationMethod::kUnsatisfiable:
+          HandleUnsatisfiableUv(Step::kGPMTrustThisComputerAssertion);
+          break;
         case EnclaveUserVerificationMethod::kDeferredUVKeyWithSystemUI:
         case EnclaveUserVerificationMethod::
             kNoUserVerificationAndNoUserPresence:
@@ -320,10 +349,18 @@ void GpmBrowserAuthenticatorController::OnGPMPasskeySelected(
 }
 
 void GpmBrowserAuthenticatorController::OnGPMTrustThisComputer() {
+  CHECK(!transaction_started_);
   CHECK(model_->step() == Step::kGPMTrustThisComputerAssertion ||
         model_->step() == Step::kGPMTrustThisComputerCreation);
   // TODO(crbug.com/570170982): Record a browser-authenticator event metric.
   ResetDeclinedBootstrappingCount(GetProfile());
+  if (account_state_ == AccountState::kReady) {
+    CHECK(uv_method_ == EnclaveUserVerificationMethod::kUnsatisfiable);
+    model_->SetStep(Step::kGPMReauthForPinReset);
+    return;
+  }
+  CHECK(account_state_ == AccountState::kRecoverable ||
+        account_state_ == AccountState::kIrrecoverable);
   model_->SetStep(Step::kGPMRecoverSecurityDomain);
 }
 
@@ -333,7 +370,6 @@ void GpmBrowserAuthenticatorController::OnGPMCreationConfirmed() {
   }
   CHECK_EQ(model_->step(), Step::kGPMCreatePasskey);
   CHECK_EQ(account_state_, AccountState::kReady);
-  CHECK(uv_method_.has_value());
 
   switch (*uv_method_) {
     case EnclaveUserVerificationMethod::kUserPresenceOnly:
@@ -348,8 +384,10 @@ void GpmBrowserAuthenticatorController::OnGPMCreationConfirmed() {
     case EnclaveUserVerificationMethod::kUVKeyWithChromeUI:
       model_->SetStep(Step::kGPMTouchID);
       break;
-    case EnclaveUserVerificationMethod::kUnsatisfiable:
     case EnclaveUserVerificationMethod::kPIN:
+      PromptForPin();
+      break;
+    case EnclaveUserVerificationMethod::kUnsatisfiable:
     case EnclaveUserVerificationMethod::kDeferredUVKeyWithSystemUI:
     case EnclaveUserVerificationMethod::kNoUserVerificationAndNoUserPresence:
       NOTREACHED();
@@ -372,6 +410,74 @@ void GpmBrowserAuthenticatorController::OnGPMTouchIDComplete(bool success) {
   PerformSystemUvAndStartTransaction();
 }
 
+void GpmBrowserAuthenticatorController::OnGPMPinEntered(
+    const std::u16string& pin) {
+  if (transaction_started_ || pin_operation_in_flight_) {
+    return;
+  }
+  const Step step = model_->step();
+  CHECK(step == Step::kGPMEnterPin || step == Step::kGPMEnterArbitraryPin ||
+        step == Step::kGPMCreatePin || step == Step::kGPMCreateArbitraryPin ||
+        step == Step::kGPMChangePin || step == Step::kGPMChangeArbitraryPin);
+
+  model_->DisableUiOrShowLoadingDialog();
+  webauthn::GpmPin gpm_pin(crypto::ProcessBoundString(base::UTF16ToUTF8(pin)));
+
+  if (step == Step::kGPMEnterPin || step == Step::kGPMEnterArbitraryPin) {
+    pin_operation_in_flight_ = PinOperation::kVerify;
+    gpm_pin_service_->VerifyPin(
+        account_, std::move(gpm_pin),
+        base::BindOnce(&GpmBrowserAuthenticatorController::OnPinVerified,
+                       weak_ptr_factory_.GetWeakPtr()));
+    return;
+  }
+
+  pin_operation_in_flight_ = PinOperation::kSet;
+  gpm_pin_service_->SetPin(
+      account_, std::move(gpm_pin),
+      base::BindOnce(&GpmBrowserAuthenticatorController::OnPinSet,
+                     weak_ptr_factory_.GetWeakPtr()));
+}
+
+void GpmBrowserAuthenticatorController::OnGPMPinOptionChanged(
+    bool is_arbitrary) {
+  if (transaction_started_ || pin_operation_in_flight_) {
+    return;
+  }
+  if (model_->step() == Step::kGPMChangePin ||
+      model_->step() == Step::kGPMChangeArbitraryPin) {
+    model_->SetStep(is_arbitrary ? Step::kGPMChangeArbitraryPin
+                                 : Step::kGPMChangePin);
+    return;
+  }
+  CHECK(model_->step() == Step::kGPMCreatePin ||
+        model_->step() == Step::kGPMCreateArbitraryPin);
+  model_->SetStep(is_arbitrary ? Step::kGPMCreateArbitraryPin
+                               : Step::kGPMCreatePin);
+}
+
+void GpmBrowserAuthenticatorController::OnGPMForgotPinPressed() {
+  if (transaction_started_ || pin_operation_in_flight_) {
+    return;
+  }
+  CHECK(model_->step() == Step::kGPMEnterPin ||
+        model_->step() == Step::kGPMEnterArbitraryPin ||
+        model_->step() == Step::kGPMLockedPin);
+  model_->gpm_pin_remaining_attempts_.reset();
+  model_->SetStep(Step::kGPMReauthForPinReset);
+}
+
+void GpmBrowserAuthenticatorController::OnGPMReauthComplete(
+    std::string /*rapt*/) {
+  CHECK(!transaction_started_);
+  CHECK_EQ(model_->step(), Step::kGPMReauthForPinReset);
+  // Ignore `rapt`: GAIA reauth only gates the local PIN change client-side.
+  model_->SetStep(pin_state_->availability ==
+                          webauthn::GpmPinAvailability::kGpmPinUnset
+                      ? Step::kGPMCreatePin
+                      : Step::kGPMChangePin);
+}
+
 void GpmBrowserAuthenticatorController::OnGPMPasskeysReset(bool success) {
   CHECK_EQ(model_->step(), Step::kGPMRecoverSecurityDomain);
   if (!success ||
@@ -381,7 +487,7 @@ void GpmBrowserAuthenticatorController::OnGPMPasskeysReset(bool success) {
   }
   // TODO(crbug.com/570170982): When `success` is true on a MakeCredential
   // request, set `AccountState::kEmpty` and transition to `Step::kGPMCreatePin`
-  // once GpmPinService is wired up for PIN creation.
+  // once empty-domain `kPasskeys` enrollment (crbug.com/597707729) is wired up.
   NOTIMPLEMENTED();
 }
 
@@ -400,12 +506,8 @@ void GpmBrowserAuthenticatorController::OnTrustedVaultKeysChanged(
       webauthn::metrics::WebAuthenticationGPMRecoveryEvent::
           kStoreKeysFromExplicitFlowSucceeded);
 
-  auto* const identity_manager =
-      IdentityManagerFactory::GetForProfile(GetProfile());
-  CoreAccountInfo account =
-      identity_manager->GetPrimaryAccountInfo(signin::ConsentLevel::kSignin);
   trusted_vault_client_->FetchKeys(
-      account,
+      account_,
       base::BindOnce(
           &GpmBrowserAuthenticatorController::OnKeysFetchedAfterRecovery,
           weak_ptr_factory_.GetWeakPtr()));
@@ -438,11 +540,30 @@ bool GpmBrowserAuthenticatorController::BrowserIsApp() const {
          browser->GetType() == BrowserWindowInterface::Type::TYPE_APP;
 }
 
+bool GpmBrowserAuthenticatorController::IsPrimaryAccountUnchanged() const {
+  signin::IdentityManager* identity_manager =
+      IdentityManagerFactory::GetForProfile(GetProfile());
+  CoreAccountInfo primary_account =
+      identity_manager->GetPrimaryAccountInfo(signin::ConsentLevel::kSignin);
+  return primary_account.account_id == account_.account_id &&
+         primary_account.gaia == account_.gaia;
+}
+
+void GpmBrowserAuthenticatorController::CancelPendingOperations() {
+  loading_timeout_.Stop();
+  waiting_for_account_state_.Reset();
+  download_account_state_request_.reset();
+  trusted_vault_client_observer_.Reset();
+  local_uv_request_.reset();
+  pin_operation_in_flight_.reset();
+  weak_ptr_factory_.InvalidateWeakPtrs();
+}
+
 EnclaveUserVerificationMethod
 GpmBrowserAuthenticatorController::PickUserVerificationMethod() const {
-  if (recovered_in_current_request_) {
-    // Skip prompting again because security domain recovery already verified
-    // the user during this request.
+  if (recovered_in_current_request_ || gpm_pin_created_) {
+    // Skip prompting again because security domain recovery or PIN creation
+    // already verified the user during this request.
     return EnclaveUserVerificationMethod::kImplicit;
   }
   const bool platform_has_biometrics =
@@ -452,8 +573,11 @@ GpmBrowserAuthenticatorController::PickUserVerificationMethod() const {
     return EnclaveUserVerificationMethod::kUserPresenceOnly;
   }
   if (!can_do_system_uv_) {
-    // TODO(crbug.com/570170982): Support GPM PIN verification/creation when
-    // local OS user verification is unavailable.
+    if (pin_state_.has_value() &&
+        pin_state_->availability !=
+            webauthn::GpmPinAvailability::kGpmPinUnset) {
+      return EnclaveUserVerificationMethod::kPIN;
+    }
     return EnclaveUserVerificationMethod::kUnsatisfiable;
   }
 #if BUILDFLAG(IS_MAC)
@@ -472,29 +596,28 @@ void GpmBrowserAuthenticatorController::OnLocalUvCapabilityKnown(
   can_do_system_uv_ = can_do_system_uv;
 }
 
-void GpmBrowserAuthenticatorController::FetchKeys(CoreAccountInfo account) {
+void GpmBrowserAuthenticatorController::FetchKeys() {
   trusted_vault_client_->FetchKeys(
-      account, base::BindOnce(&GpmBrowserAuthenticatorController::OnKeysFetched,
-                              weak_ptr_factory_.GetWeakPtr(), account));
+      account_,
+      base::BindOnce(&GpmBrowserAuthenticatorController::OnKeysFetched,
+                     weak_ptr_factory_.GetWeakPtr()));
 }
 
 void GpmBrowserAuthenticatorController::OnKeysFetched(
-    CoreAccountInfo account,
     const std::vector<trusted_vault::TrustedVaultKeyAndVersion>& keys) {
   // TODO(crbug.com/570170982): Poll the security domain service for freshness
   // of the cached keys.
   trusted_vault_keys_ = keys;
   if (request_type_ == device::FidoRequestType::kGetAssertion &&
       !trusted_vault_keys_.empty()) {
-    SetAccountState(AccountState::kReady);
+    OnKeysReady();
     return;
   }
 
-  DownloadAccountState(account);
+  DownloadAccountState();
 }
 
-void GpmBrowserAuthenticatorController::DownloadAccountState(
-    const CoreAccountInfo& account) {
+void GpmBrowserAuthenticatorController::DownloadAccountState() {
   auto* rfh = content::RenderFrameHost::FromID(render_frame_host_id_);
   if (!rfh) {
     SetAccountState(AccountState::kNone);
@@ -515,7 +638,7 @@ void GpmBrowserAuthenticatorController::DownloadAccountState(
   auto* conn = trusted_vault_conn.get();
   download_account_state_request_ =
       conn->DownloadAuthenticationFactorsRegistrationState(
-          account, trusted_vault::SecurityDomainId::kPasskeys,
+          account_, trusted_vault::SecurityDomainId::kPasskeys,
           base::BindOnce(
               &GpmBrowserAuthenticatorController::OnAccountStateDownloaded,
               weak_ptr_factory_.GetWeakPtr(), std::move(trusted_vault_conn)),
@@ -532,7 +655,7 @@ void GpmBrowserAuthenticatorController::OnAccountStateDownloaded(
 
   if (!trusted_vault_keys_.empty() && result.state != Result::State::kEmpty &&
       result.state != Result::State::kError) {
-    SetAccountState(AccountState::kReady);
+    OnKeysReady();
     return;
   }
 
@@ -552,18 +675,79 @@ void GpmBrowserAuthenticatorController::OnAccountStateDownloaded(
   }
 }
 
+void GpmBrowserAuthenticatorController::OnKeysReady() {
+  if (!can_do_system_uv_ &&
+      webauthn::GpmWillDoUserVerification(user_verification_requirement_,
+                                          /*platform_has_biometrics=*/false)) {
+    gpm_pin_service_->FetchPinState(
+        account_,
+        base::BindOnce(&GpmBrowserAuthenticatorController::OnPinStateFetched,
+                       weak_ptr_factory_.GetWeakPtr()));
+    return;
+  }
+  SetAccountState(AccountState::kReady);
+}
+
+void GpmBrowserAuthenticatorController::OnPinStateFetched(
+    std::optional<webauthn::GpmPinService::PinState> pin_state) {
+  pin_state_ = pin_state;
+  if (!pin_state_.has_value()) {
+    FIDO_LOG(ERROR) << "Failed to fetch GPM PIN state";
+    SetAccountState(AccountState::kNone);
+    return;
+  }
+  SetAccountState(AccountState::kReady);
+}
+
 void GpmBrowserAuthenticatorController::OnKeysFetchedAfterRecovery(
     const std::vector<trusted_vault::TrustedVaultKeyAndVersion>& keys) {
+  if (model_->step() != Step::kGPMConnecting) {
+    return;
+  }
   if (keys.empty()) {
+    FIDO_LOG(ERROR) << "No trusted vault keys available after recovery";
     model_->SetStep(Step::kGPMError);
     return;
   }
 
   trusted_vault_keys_ = keys;
   recovered_in_current_request_ = true;
+  if (!can_do_system_uv_) {
+    gpm_pin_service_->FetchPinState(
+        account_,
+        base::BindOnce(
+            &GpmBrowserAuthenticatorController::OnPinStateFetchedAfterRecovery,
+            weak_ptr_factory_.GetWeakPtr()));
+    return;
+  }
   uv_method_ = PickUserVerificationMethod();
   SetAccountState(AccountState::kReady);
   StartTransaction();
+}
+
+void GpmBrowserAuthenticatorController::OnPinStateFetchedAfterRecovery(
+    std::optional<webauthn::GpmPinService::PinState> pin_state) {
+  if (model_->step() != Step::kGPMConnecting) {
+    return;
+  }
+  if (!pin_state.has_value()) {
+    FIDO_LOG(ERROR) << "Failed to fetch GPM PIN state after recovery";
+    model_->SetStep(Step::kGPMError);
+    return;
+  }
+
+  pin_state_ = pin_state;
+  if (pin_state_->availability ==
+      webauthn::GpmPinAvailability::kGpmPinSetAndUsable) {
+    uv_method_ = PickUserVerificationMethod();
+    SetAccountState(AccountState::kReady);
+    StartTransaction();
+    return;
+  }
+
+  // Prompt the user to set a GPM PIN when local OS UV is unavailable and no
+  // usable PIN exists yet so future requests on this device can verify UV.
+  model_->SetStep(Step::kGPMCreatePin);
 }
 
 void GpmBrowserAuthenticatorController::SetActive(EnclaveEnabledStatus status) {
@@ -598,9 +782,85 @@ void GpmBrowserAuthenticatorController::OnGpmSelectedWhileLoading() {
 }
 
 void GpmBrowserAuthenticatorController::OnLoadingTimeout() {
+  if (!waiting_for_account_state_) {
+    return;
+  }
   // TODO(crbug.com/570170982): Record a browser-authenticator event metric.
   waiting_for_account_state_.Reset();
   model_->SetStep(Step::kMechanismSelection);
+}
+
+void GpmBrowserAuthenticatorController::HandleUnsatisfiableUv(
+    Step trust_computer_step) {
+  CHECK(trust_computer_step == Step::kGPMTrustThisComputerCreation ||
+        trust_computer_step == Step::kGPMTrustThisComputerAssertion);
+  CHECK(!can_do_system_uv_);
+  CHECK_EQ(pin_state_->availability,
+           webauthn::GpmPinAvailability::kGpmPinUnset);
+  model_->SetStep(trust_computer_step);
+}
+
+void GpmBrowserAuthenticatorController::PromptForPin() {
+  if (pin_state_->availability ==
+      webauthn::GpmPinAvailability::kGpmPinSetButNotUsable) {
+    model_->SetStep(Step::kGPMLockedPin);
+    return;
+  }
+  CHECK_EQ(pin_state_->availability,
+           webauthn::GpmPinAvailability::kGpmPinSetAndUsable);
+  model_->SetStep(pin_state_->is_arbitrary ? Step::kGPMEnterArbitraryPin
+                                           : Step::kGPMEnterPin);
+}
+
+void GpmBrowserAuthenticatorController::OnPinVerified(
+    webauthn::GpmPinService::VerifyPinResult result,
+    int remaining_attempts) {
+  CHECK(pin_operation_in_flight_ == PinOperation::kVerify);
+  CHECK(model_->step() == Step::kGPMEnterPin ||
+        model_->step() == Step::kGPMEnterArbitraryPin);
+  pin_operation_in_flight_.reset();
+  model_->gpm_pin_remaining_attempts_.reset();
+
+  switch (result) {
+    case webauthn::GpmPinService::VerifyPinResult::kSuccess:
+      StartTransaction();
+      return;
+    case webauthn::GpmPinService::VerifyPinResult::kIncorrectPin:
+      if (remaining_attempts <= 0) {
+        model_->SetStep(Step::kGPMLockedPin);
+        return;
+      }
+      model_->gpm_pin_remaining_attempts_ = remaining_attempts;
+      PromptForPin();
+      return;
+    case webauthn::GpmPinService::VerifyPinResult::kLocked:
+      model_->SetStep(Step::kGPMLockedPin);
+      return;
+    case webauthn::GpmPinService::VerifyPinResult::kError:
+      FIDO_LOG(ERROR) << "GPM PIN verification failed";
+      model_->SetStep(Step::kGPMError);
+      return;
+  }
+}
+
+void GpmBrowserAuthenticatorController::OnPinSet(bool success) {
+  CHECK(pin_operation_in_flight_ == PinOperation::kSet);
+  const Step step = model_->step();
+  CHECK(step == Step::kGPMCreatePin || step == Step::kGPMCreateArbitraryPin ||
+        step == Step::kGPMChangePin || step == Step::kGPMChangeArbitraryPin);
+  pin_operation_in_flight_.reset();
+
+  if (!success) {
+    FIDO_LOG(ERROR) << "Failed to set GPM PIN";
+    model_->SetStep(Step::kGPMError);
+    return;
+  }
+
+  gpm_pin_created_ = true;
+  model_->gpm_pin_remaining_attempts_.reset();
+  uv_method_ = PickUserVerificationMethod();
+  SetAccountState(AccountState::kReady);
+  StartTransaction();
 }
 
 void GpmBrowserAuthenticatorController::PerformSystemUvAndStartTransaction() {
@@ -639,7 +899,11 @@ void GpmBrowserAuthenticatorController::DispatchTransaction() {
   CHECK(transaction_started_);
   CHECK(request_callback_);
   CHECK(!trusted_vault_keys_.empty());
-  CHECK(uv_method_.has_value());
+  if (!IsPrimaryAccountUnchanged()) {
+    FIDO_LOG(ERROR) << "Primary account changed before GPM dispatch";
+    model_->SetStep(Step::kGPMError);
+    return;
+  }
   ResetDeclinedBootstrappingCount(GetProfile());
   webauthn::PasskeyModel* passkey_model =
       PasskeyModelFactory::GetForProfile(GetProfile());
@@ -702,7 +966,6 @@ void GpmBrowserAuthenticatorController::OnPasskeyCreated(
 
   if (PasswordsClientUIDelegate* manage_passwords_ui_controller =
           PasswordsClientUIDelegateFromWebContents(web_contents())) {
-    manage_passwords_ui_controller->OnPasskeySaved(
-        /*gpm_pin_created=*/false, rp_id_);
+    manage_passwords_ui_controller->OnPasskeySaved(gpm_pin_created_, rp_id_);
   }
 }

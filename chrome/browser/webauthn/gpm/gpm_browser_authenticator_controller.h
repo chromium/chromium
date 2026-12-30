@@ -19,6 +19,7 @@
 #include "base/timer/timer.h"
 #include "chrome/browser/webauthn/authenticator_request_dialog_model.h"
 #include "chrome/browser/webauthn/gpm/gpm_browser_authenticator.h"
+#include "chrome/browser/webauthn/gpm_pin_service.h"
 #include "components/signin/public/identity_manager/account_info.h"
 #include "components/trusted_vault/trusted_vault_client.h"
 #include "components/trusted_vault/trusted_vault_connection.h"
@@ -111,12 +112,17 @@ class GpmBrowserAuthenticatorController
   bool OnAuthenticatorError();
 
   // AuthenticatorRequestDialogModel::Observer:
+  void OnStepTransition() override;
   void CancelAuthenticatorRequest() override;
   void OnGPMCreationSelected() override;
   void OnGPMPasskeySelected(std::vector<uint8_t> credential_id) override;
   void OnGPMTrustThisComputer() override;
   void OnGPMCreationConfirmed() override;
   void OnGPMTouchIDComplete(bool success) override;
+  void OnGPMPinEntered(const std::u16string& pin) override;
+  void OnGPMPinOptionChanged(bool is_arbitrary) override;
+  void OnGPMForgotPinPressed() override;
+  void OnGPMReauthComplete(std::string rapt) override;
   void OnGPMPasskeysReset(bool success) override;
 
   // trusted_vault::TrustedVaultClient::Observer:
@@ -126,28 +132,45 @@ class GpmBrowserAuthenticatorController
   void OnTrustedVaultRecoverabilityChanged() override;
 
  private:
+  enum class PinOperation {
+    kVerify,
+    kSet,
+  };
+
   Profile* GetProfile() const;
   content::WebContents* web_contents() const;
   bool BrowserIsApp() const;
+  bool IsPrimaryAccountUnchanged() const;
+  void CancelPendingOperations();
   EnclaveUserVerificationMethod PickUserVerificationMethod() const;
 
   void OnLocalUvCapabilityKnown(bool can_do_system_uv);
-  void FetchKeys(CoreAccountInfo account);
+  void FetchKeys();
   void OnKeysFetched(
-      CoreAccountInfo account,
       const std::vector<trusted_vault::TrustedVaultKeyAndVersion>& keys);
-  void DownloadAccountState(const CoreAccountInfo& account);
+  void DownloadAccountState();
   void OnAccountStateDownloaded(
       std::unique_ptr<trusted_vault::TrustedVaultConnection> connection,
       trusted_vault::DownloadAuthenticationFactorsRegistrationStateResult
           result);
+  void OnKeysReady();
+  void OnPinStateFetched(
+      std::optional<webauthn::GpmPinService::PinState> pin_state);
   void OnKeysFetchedAfterRecovery(
       const std::vector<trusted_vault::TrustedVaultKeyAndVersion>& keys);
+  void OnPinStateFetchedAfterRecovery(
+      std::optional<webauthn::GpmPinService::PinState> pin_state);
 
   void SetActive(EnclaveEnabledStatus status);
   void SetAccountState(AccountState account_state);
   void OnGpmSelectedWhileLoading();
   void OnLoadingTimeout();
+  void HandleUnsatisfiableUv(
+      AuthenticatorRequestDialogModel::Step trust_computer_step);
+  void PromptForPin();
+  void OnPinVerified(webauthn::GpmPinService::VerifyPinResult result,
+                     int remaining_attempts);
+  void OnPinSet(bool success);
   void PerformSystemUvAndStartTransaction();
   void OnSystemUvComplete(bool success);
   void StartTransaction();
@@ -160,6 +183,8 @@ class GpmBrowserAuthenticatorController
   const device::UserVerificationRequirement user_verification_requirement_;
   const raw_ref<AuthenticatorRequestDialogModel> model_;
   raw_ptr<trusted_vault::TrustedVaultClient> trusted_vault_client_;
+  raw_ptr<webauthn::GpmPinService> gpm_pin_service_;
+  CoreAccountInfo account_;
 
   base::ScopedObservation<AuthenticatorRequestDialogModel,
                           AuthenticatorRequestDialogModel::Observer>
@@ -171,11 +196,14 @@ class GpmBrowserAuthenticatorController
   AccountState account_state_ = AccountState::kLoading;
   std::vector<sync_pb::WebauthnCredentialSpecifics> creds_;
   std::vector<trusted_vault::TrustedVaultKeyAndVersion> trusted_vault_keys_;
+  std::optional<webauthn::GpmPinService::PinState> pin_state_;
   std::optional<bool> is_active_;
   bool ready_for_ui_ = false;
   bool transaction_started_ = false;
   bool can_do_system_uv_ = false;
   bool recovered_in_current_request_ = false;
+  std::optional<PinOperation> pin_operation_in_flight_;
+  bool gpm_pin_created_ = false;
   std::optional<EnclaveUserVerificationMethod> uv_method_;
   std::optional<std::vector<uint8_t>> selected_cred_id_;
 

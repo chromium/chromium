@@ -18,9 +18,12 @@
 #include "base/base64.h"
 #include "base/containers/span.h"
 #include "base/containers/to_vector.h"
+#include "base/functional/bind.h"
 #include "base/memory/raw_ptr.h"
 #include "base/run_loop.h"
 #include "base/strings/string_util.h"
+#include "base/task/sequenced_task_runner.h"
+#include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
 #include "base/values.h"
@@ -32,10 +35,17 @@
 #include "chrome/browser/webauthn/chrome_authenticator_request_delegate.h"
 #include "chrome/browser/webauthn/enclave_authenticator_browsertest_base.h"
 #include "chrome/browser/webauthn/gpm/gpm_browser_authenticator_controller.h"
+#include "chrome/browser/webauthn/gpm/gpm_pin.h"
 #include "chrome/browser/webauthn/gpm/local_user_verification.h"
 #include "chrome/browser/webauthn/gpm_enclave_controller.h"
+#include "chrome/browser/webauthn/gpm_pin_availability.h"
+#include "chrome/browser/webauthn/gpm_pin_service.h"
+#include "chrome/browser/webauthn/gpm_pin_service_factory.h"
+#include "chrome/browser/webauthn/mock_gpm_pin_service.h"
 #include "chrome/browser/webauthn/test_util.h"
 #include "chrome/test/base/ui_test_utils.h"
+#include "components/keyed_service/core/keyed_service.h"
+#include "components/signin/public/identity_manager/account_info.h"
 #include "components/sync/protocol/webauthn_credential_specifics.pb.h"
 #include "components/trusted_vault/features.h"
 #include "components/trusted_vault/trusted_vault_client.h"
@@ -365,6 +375,7 @@ class GpmBrowserAuthenticatorBrowserTest : public EnclaveAuthenticatorTestBase {
 
   void TearDownOnMainThread() override {
     ChromeAuthenticatorRequestDelegate::SetGlobalObserverForTesting(nullptr);
+    mock_pin_service_ = nullptr;
     model_observer_.reset();
     delegate_observer_.reset();
     EnclaveAuthenticatorTestBase::TearDownOnMainThread();
@@ -379,6 +390,58 @@ class GpmBrowserAuthenticatorBrowserTest : public EnclaveAuthenticatorTestBase {
     } else {
       model_observer_.reset();
     }
+  }
+
+  void SetUpMockGpmPinService() {
+    mock_pin_service_ =
+        static_cast<testing::NiceMock<webauthn::MockGpmPinService>*>(
+            webauthn::GpmPinServiceFactory::GetInstance()
+                ->SetTestingFactoryAndUse(
+                    browser()->GetProfile(),
+                    base::BindRepeating([](content::BrowserContext*)
+                                            -> std::unique_ptr<KeyedService> {
+                      return std::make_unique<
+                          testing::NiceMock<webauthn::MockGpmPinService>>();
+                    })));
+    ASSERT_TRUE(mock_pin_service_);
+  }
+
+  void ExpectFetchPinState(
+      std::optional<webauthn::GpmPinService::PinState> state) {
+    EXPECT_CALL(*mock_pin_service_, FetchPinState(testing::_, testing::_))
+        .WillRepeatedly([state](const CoreAccountInfo&,
+                                webauthn::GpmPinService::PinStateCallback cb) {
+          base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+              FROM_HERE, base::BindOnce(std::move(cb), state));
+        });
+  }
+
+  void ExpectVerifyPin(std::string expected_pin,
+                       webauthn::GpmPinService::VerifyPinResult result,
+                       int remaining_attempts = 5) {
+    EXPECT_CALL(*mock_pin_service_,
+                VerifyPin(testing::_, testing::_, testing::_))
+        .WillOnce([expected_pin = std::move(expected_pin), result,
+                   remaining_attempts](
+                      const CoreAccountInfo&, webauthn::GpmPin pin,
+                      webauthn::GpmPinService::VerifyPinCallback cb) {
+          EXPECT_EQ(pin->value(), expected_pin);
+          base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+              FROM_HERE,
+              base::BindOnce(std::move(cb), result, remaining_attempts));
+        })
+        .RetiresOnSaturation();
+  }
+
+  void ExpectSetPin(std::string expected_pin, bool success) {
+    EXPECT_CALL(*mock_pin_service_, SetPin(testing::_, testing::_, testing::_))
+        .WillOnce([expected_pin = std::move(expected_pin), success](
+                      const CoreAccountInfo&, webauthn::GpmPin pin,
+                      webauthn::GpmPinService::SetPinCallback cb) {
+          EXPECT_EQ(pin->value(), expected_pin);
+          base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+              FROM_HERE, base::BindOnce(std::move(cb), success));
+        });
   }
 
   void StorePasskeysVaultKeys(
@@ -421,6 +484,7 @@ class GpmBrowserAuthenticatorBrowserTest : public EnclaveAuthenticatorTestBase {
   std::unique_ptr<ModelObserver> model_observer_;
   std::vector<Step> observed_steps_;
   raw_ptr<ChromeAuthenticatorRequestDelegate> request_delegate_;
+  raw_ptr<testing::NiceMock<webauthn::MockGpmPinService>> mock_pin_service_;
 };
 
 // Create a passkey with GpmBrowserAuthenticator when vault keys are cached.
@@ -572,6 +636,110 @@ IN_PROC_BROWSER_TEST_F(GpmBrowserAuthenticatorBrowserTest,
   std::string script_result;
   ASSERT_TRUE(message_queue.WaitForMessage(&script_result));
   EXPECT_THAT(script_result, testing::HasSubstr("NotAllowedError"));
+}
+
+// Creating and asserting a passkey without local OS UV should verify the GPM
+// PIN, retry on an incorrect attempt, and set UV=true on success.
+IN_PROC_BROWSER_TEST_F(GpmBrowserAuthenticatorBrowserTest,
+                       MakeCredentialAndGetAssertionWithGpmPin) {
+  webauthn::ScopedLocalUserVerificationOverride unsupported_uv(
+      /*supported=*/false);
+  SetUpMockGpmPinService();
+  StorePasskeysVaultKeys();
+  SetTrustedVaultRecoverable();
+  ExpectFetchPinState(webauthn::GpmPinService::PinState{
+      .availability = webauthn::GpmPinAvailability::kGpmPinSetAndUsable,
+      .is_arbitrary = false,
+  });
+
+  content::WebContents* web_contents = active_web_contents();
+  content::DOMMessageQueue message_queue(web_contents);
+  content::ExecuteScriptAsync(web_contents, kMakeCredentialUvRequired);
+  delegate_observer()->WaitForUI();
+
+  model_observer()->SetStepToObserve(Step::kGPMCreatePasskey);
+  model_observer()->WaitForStep();
+
+  model_observer()->SetStepToObserve(Step::kGPMEnterPin);
+  dialog_model()->OnGPMCreationConfirmed();
+  model_observer()->WaitForStep();
+  EXPECT_EQ(dialog_model()->gpm_pin_remaining_attempts_, std::nullopt);
+
+  ExpectVerifyPin("000000",
+                  webauthn::GpmPinService::VerifyPinResult::kIncorrectPin,
+                  /*remaining_attempts=*/4);
+  dialog_model()->OnGPMPinEntered(u"000000");
+  EXPECT_TRUE(dialog_model()->ui_disabled_);
+  ASSERT_TRUE(base::test::RunUntil(
+      [&] { return dialog_model()->gpm_pin_remaining_attempts_ == 4; }));
+  EXPECT_EQ(dialog_model()->step(), Step::kGPMEnterPin);
+  EXPECT_FALSE(dialog_model()->ui_disabled_);
+
+  ExpectVerifyPin("123456", webauthn::GpmPinService::VerifyPinResult::kSuccess);
+  dialog_model()->OnGPMPinEntered(u"123456");
+  std::string script_result;
+  ASSERT_TRUE(message_queue.WaitForMessage(&script_result));
+  EXPECT_EQ(script_result, "\"webauthn: uv=true\"");
+  EXPECT_EQ(GetExamplePasskeyCount(), 1u);
+  delegate_observer()->WaitForDelegateDestruction();
+
+  // Assert the newly created passkey via GPM PIN.
+  content::ExecuteScriptAsync(web_contents, kGetAssertionUvRequired);
+  delegate_observer()->WaitForUI();
+
+  model_observer()->SetStepToObserve(Step::kSelectPriorityMechanism);
+  model_observer()->WaitForStep();
+
+  model_observer()->SetStepToObserve(Step::kGPMEnterPin);
+  dialog_model()->OnUserConfirmedPriorityMechanism();
+  model_observer()->WaitForStep();
+
+  ExpectVerifyPin("123456", webauthn::GpmPinService::VerifyPinResult::kSuccess);
+  dialog_model()->OnGPMPinEntered(u"123456");
+  ASSERT_TRUE(message_queue.WaitForMessage(&script_result));
+  EXPECT_EQ(script_result, "\"webauthn: uv=true\"");
+}
+
+// Selecting a passkey with a locked GPM PIN should allow resetting the PIN via
+// GAIA reauth and completing the assertion with UV=true.
+IN_PROC_BROWSER_TEST_F(GpmBrowserAuthenticatorBrowserTest,
+                       GetAssertionWithLockedGpmPinChangesPin) {
+  webauthn::ScopedLocalUserVerificationOverride unsupported_uv(
+      /*supported=*/false);
+  SetUpMockGpmPinService();
+  AddTestPasskeyToModel();
+  StorePasskeysVaultKeys();
+  ExpectFetchPinState(webauthn::GpmPinService::PinState{
+      .availability = webauthn::GpmPinAvailability::kGpmPinSetButNotUsable,
+      .is_arbitrary = false,
+  });
+
+  content::WebContents* web_contents = active_web_contents();
+  content::DOMMessageQueue message_queue(web_contents);
+  content::ExecuteScriptAsync(web_contents, kGetAssertionUvRequired);
+  delegate_observer()->WaitForUI();
+
+  model_observer()->SetStepToObserve(Step::kSelectPriorityMechanism);
+  model_observer()->WaitForStep();
+
+  model_observer()->SetStepToObserve(Step::kGPMLockedPin);
+  dialog_model()->OnUserConfirmedPriorityMechanism();
+  model_observer()->WaitForStep();
+
+  model_observer()->SetStepToObserve(Step::kGPMReauthForPinReset);
+  dialog_model()->OnGPMForgotPinPressed();
+  model_observer()->WaitForStep();
+
+  model_observer()->SetStepToObserve(Step::kGPMChangePin);
+  dialog_model()->OnGPMReauthComplete("rapt-token");
+  model_observer()->WaitForStep();
+
+  ExpectSetPin("654321", /*success=*/true);
+  dialog_model()->OnGPMPinEntered(u"654321");
+  EXPECT_TRUE(dialog_model()->ui_disabled_);
+  std::string script_result;
+  ASSERT_TRUE(message_queue.WaitForMessage(&script_result));
+  EXPECT_EQ(script_result, "\"webauthn: uv=true\"");
 }
 
 // Asserting with uv=preferred should do UV only when biometrics are enabled.
