@@ -35,6 +35,7 @@
 #include "url/url_constants.h"
 
 #if !BUILDFLAG(IS_ANDROID)
+#include "components/omnibox/browser/featured_search_provider.h"
 #include "components/omnibox/browser/vector_icons.h"  // nogncheck
 #include "components/search_engines/template_url_starter_pack_data.h"
 #include "ui/gfx/paint_vector_icon.h"
@@ -148,9 +149,18 @@ ui::ImageModel OmniboxView::GetIcon(int dip_size,
     // code. In order to apply custom styling to the icon (e.g. colors), we
     // ignore this favicon in favor of using a vector icon which has better
     // styling support, except for `@gemini` which uses the colored Gemini icon
-    // when available.
-    if (!AutocompleteMatch::IsStarterPackType(match.type) &&
-        !AutocompleteMatch::IsFeaturedAgentExtensionSearchType(match.type)) {
+    // when available. Featured agent extension suggestions likewise skip page
+    // favicons and use their extension icon when still valid.
+    if (AutocompleteMatch::IsFeaturedAgentExtensionSearchType(match.type)) {
+      if (const TemplateURL* ext_turl =
+              FeaturedSearchProvider::GetFeaturedAgentExtensionTemplateURL(
+                  match, controller()->client()->GetTemplateURLService(),
+                  controller()
+                      ->autocomplete_controller()
+                      ->autocomplete_provider_client())) {
+        favicon = controller()->client()->GetExtensionIcon(ext_turl);
+      }
+    } else if (!AutocompleteMatch::IsStarterPackType(match.type)) {
       // For site suggestions, display site's favicon.
       favicon = controller()->client()->GetFaviconForPageUrl(
           match.destination_url, std::move(on_icon_fetched));

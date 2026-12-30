@@ -16,6 +16,7 @@
 #include "base/strings/utf_string_conversions.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
+#include "base/time/time.h"
 #include "build/branding_buildflags.h"
 #include "build/build_config.h"
 #include "chrome/browser/ui/omnibox/omnibox_controller.h"
@@ -28,6 +29,8 @@
 #include "components/bookmarks/browser/bookmark_model.h"
 #include "components/bookmarks/test/test_bookmark_client.h"
 #include "components/omnibox/browser/autocomplete_match.h"
+#include "components/omnibox/browser/autocomplete_provider.h"
+#include "components/omnibox/browser/fake_autocomplete_provider_client.h"
 #include "components/omnibox/browser/omnibox_pref_names.h"
 #include "components/omnibox/browser/omnibox_text_util.h"
 #include "components/omnibox/browser/test_omnibox_client.h"
@@ -321,6 +324,100 @@ TEST_F(OmniboxViewTest, GetIcon_GeminiStarterPack) {
         {omnibox::kFeaturedAgentExtensionSearch}, {features::kAgents});
     EXPECT_EQ(get_icon(gemini_match, /*dark_mode=*/false),
               expected_gemini_vector_icon);
+  }
+}
+
+// Tests GetIcon returns the extension icon for a valid featured agent extension
+// match and falls back to the vector icon when the icon is empty, the match is
+// stale, the extension is disabled, or the feature flag is off.
+TEST_F(OmniboxViewTest, GetIcon_FeaturedAgentExtension) {
+  constexpr char kExtensionId[] = "ext_agent";
+  constexpr char kExtensionUrl[] =
+      "chrome-extension://ext_agent/?q={searchTerms}";
+
+  TemplateURLService* turl_service = client()->GetTemplateURLService();
+  turl_service->Load();
+  turl_service->RegisterExtensionControlledTURL(
+      kExtensionId, "My Agent", "@agent", kExtensionUrl,
+      base::Time::FromSecondsSinceUnixEpoch(100),
+      /*unscoped_mode_allowed=*/false, /*is_agent_extension=*/true);
+  const TemplateURL* agent_turl =
+      turl_service->GetTemplateURLForKeyword(u"@agent");
+  ASSERT_NE(agent_turl, nullptr);
+
+  auto* provider_client = static_cast<FakeAutocompleteProviderClient*>(
+      controller()->autocomplete_controller()->autocomplete_provider_client());
+  provider_client->set_enabled_agent_extensions({kExtensionId});
+
+  AutocompleteProvider* featured_search_provider = nullptr;
+  for (const auto& provider :
+       controller()->autocomplete_controller()->providers()) {
+    if (provider->type() == AutocompleteProvider::Type::kFeaturedSearch) {
+      featured_search_provider = provider.get();
+      break;
+    }
+  }
+  ASSERT_NE(featured_search_provider, nullptr);
+
+  AutocompleteMatch agent_match(
+      featured_search_provider, 1466, false,
+      omnibox::AutocompleteMatchType::kFeaturedAgentExtensionSearch);
+  agent_match.keyword = u"@agent";
+  agent_match.associated_keyword = u"@agent";
+  agent_match.destination_url = GURL(kExtensionUrl);
+
+  AutocompleteMatch stale_match = agent_match;
+  stale_match.destination_url =
+      GURL("chrome-extension://other_ext/?q={searchTerms}");
+
+  constexpr SkColor kVectorColor = SK_ColorGREEN;
+  const ui::ImageModel expected_vector_icon = ui::ImageModel::FromVectorIcon(
+      features::IsRoundedIconsEnabled() ? omnibox::kPublicIcon
+                                        : omnibox::kPageChromeRefreshOldIcon,
+      kVectorColor, gfx::kFaviconSize);
+  const gfx::Image expected_image =
+      gfx::test::CreateImage(gfx::kFaviconSize, gfx::kFaviconSize, SK_ColorRED);
+
+  auto get_icon = [&](const AutocompleteMatch& match) {
+    model()->SetCurrentMatchForTest(match);
+    return view()->GetIcon(gfx::kFaviconSize, gfx::kPlaceholderColor,
+                           kVectorColor, gfx::kPlaceholderColor,
+                           gfx::kPlaceholderColor, base::DoNothing(),
+                           /*dark_mode=*/false);
+  };
+
+  EXPECT_CALL(*client(), GetFaviconForPageUrl(_, _)).Times(0);
+  EXPECT_CALL(*client(), GetFaviconForKeywordSearchProvider(_, _)).Times(0);
+  EXPECT_CALL(*client(), GetExtensionIcon(_)).Times(0);
+  EXPECT_CALL(*client(), GetExtensionIcon(agent_turl))
+      .WillOnce(Return(expected_image))
+      .WillOnce(Return(gfx::Image()));
+
+  {
+    base::test::ScopedFeatureList feature_enabled(
+        omnibox::kFeaturedAgentExtensionSearch);
+
+    ui::ImageModel icon = get_icon(agent_match);
+    ASSERT_TRUE(icon.IsImage());
+    EXPECT_TRUE(gfx::test::AreImagesEqual(icon.GetImage(), expected_image));
+
+    // Empty extension icon falls back to the vector icon.
+    EXPECT_EQ(get_icon(agent_match), expected_vector_icon);
+
+    // Stale match (keyword now resolves to a different extension URL).
+    EXPECT_EQ(get_icon(stale_match), expected_vector_icon);
+
+    // Extension disabled or no longer eligible as an agent.
+    provider_client->set_enabled_agent_extensions({});
+    EXPECT_EQ(get_icon(agent_match), expected_vector_icon);
+    provider_client->set_enabled_agent_extensions({kExtensionId});
+  }
+
+  {
+    base::test::ScopedFeatureList feature_disabled;
+    feature_disabled.InitAndDisableFeature(
+        omnibox::kFeaturedAgentExtensionSearch);
+    EXPECT_EQ(get_icon(agent_match), expected_vector_icon);
   }
 }
 
