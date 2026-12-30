@@ -7,6 +7,7 @@
 #import <string>
 #import <vector>
 
+#import "base/time/time.h"
 #import "base/uuid.h"
 #import "components/application_locale_storage/application_locale_storage.h"
 #import "components/optimization_guide/proto/features/contextual_cueing.pb.h"
@@ -74,7 +75,8 @@ class ContextualCueLogEventBuilderTest : public PlatformTest {
                                        std::move(background_tabs));
   }
 
-  web::WebTaskEnvironment task_environment_;
+  web::WebTaskEnvironment task_environment_{
+      base::test::TaskEnvironment::TimeSource::MOCK_TIME};
   web::FakeWebState web_state_;
 };
 
@@ -120,6 +122,7 @@ TEST_F(ContextualCueLogEventBuilderTest, ShownEventHeaderAndContext) {
   EXPECT_EQ(snapshot.cue_id, event.cue_id());
   EXPECT_EQ(ContextualCueLogEvent::SHOWN, event.event_type());
   EXPECT_GT(event.event_timestamp_ms(), 0);
+  EXPECT_EQ(0, event.shown_duration_ms());
 
   EXPECT_EQ(kActiveUrl, event.cue_context().active_page().url());
   EXPECT_EQ("Example page", event.cue_context().active_page().title());
@@ -142,6 +145,55 @@ TEST_F(ContextualCueLogEventBuilderTest, ClickedEventSharesCueIdWithShown) {
   EXPECT_EQ(ContextualCueLogEvent::CLICKED, clicked.event_type());
   EXPECT_GT(clicked.event_timestamp_ms(), 0);
   EXPECT_EQ(shown.cue_id(), clicked.cue_id());
+}
+
+// Tests that `shown_duration_ms` is 0 for SHOWN (even if time elapses after
+// snapshot creation) and records the elapsed milliseconds since `shown_time`
+// for CLICKED and DISMISSED events.
+TEST_F(ContextualCueLogEventBuilderTest,
+       ShownDurationMsPopulatedForInteractionEvents) {
+  ContextualCueSnapshot snapshot = CreateSnapshot();
+  EXPECT_EQ(base::TimeTicks::Now(), snapshot.shown_time);
+
+  task_environment_.FastForwardBy(base::Milliseconds(250));
+  ContextualCueLogEvent shown =
+      CreateContextualCueLogEvent(ContextualCueLogEvent::SHOWN, snapshot);
+  EXPECT_EQ(0, shown.shown_duration_ms());
+
+  task_environment_.FastForwardBy(base::Milliseconds(1250));
+  ContextualCueLogEvent clicked =
+      CreateContextualCueLogEvent(ContextualCueLogEvent::CLICKED, snapshot);
+  EXPECT_EQ(ContextualCueLogEvent::CLICKED, clicked.event_type());
+  EXPECT_EQ(shown.cue_id(), clicked.cue_id());
+  EXPECT_EQ(1500, clicked.shown_duration_ms());
+
+  task_environment_.FastForwardBy(base::Milliseconds(2700));
+  ContextualCueLogEvent dismissed =
+      CreateContextualCueLogEvent(ContextualCueLogEvent::DISMISSED, snapshot);
+  EXPECT_EQ(ContextualCueLogEvent::DISMISSED, dismissed.event_type());
+  EXPECT_EQ(shown.cue_id(), dismissed.cue_id());
+  EXPECT_EQ(4200, dismissed.shown_duration_ms());
+
+  task_environment_.FastForwardBy(base::Milliseconds(800));
+  ContextualCueLogEvent settings = CreateContextualCueLogEvent(
+      ContextualCueLogEvent::CLICKED_SETTINGS, snapshot);
+  EXPECT_EQ(ContextualCueLogEvent::CLICKED_SETTINGS, settings.event_type());
+  EXPECT_EQ(shown.cue_id(), settings.cue_id());
+  EXPECT_EQ(5000, settings.shown_duration_ms());
+
+  task_environment_.FastForwardBy(base::Milliseconds(500));
+  ContextualCueLogEvent edit_prompt =
+      CreateContextualCueLogEvent(ContextualCueLogEvent::EDIT_PROMPT, snapshot);
+  EXPECT_EQ(ContextualCueLogEvent::EDIT_PROMPT, edit_prompt.event_type());
+  EXPECT_EQ(shown.cue_id(), edit_prompt.cue_id());
+  EXPECT_EQ(5500, edit_prompt.shown_duration_ms());
+
+  // A snapshot without a recorded `shown_time` falls back safely to 0.
+  ContextualCueSnapshot snapshot_without_time;
+  snapshot_without_time.cue_id = snapshot.cue_id;
+  ContextualCueLogEvent fallback = CreateContextualCueLogEvent(
+      ContextualCueLogEvent::DISMISSED, snapshot_without_time);
+  EXPECT_EQ(0, fallback.shown_duration_ms());
 }
 
 // Test that no background tabs serialize to an empty JSON list.

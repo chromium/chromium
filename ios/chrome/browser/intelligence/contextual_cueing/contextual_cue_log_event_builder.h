@@ -8,6 +8,7 @@
 #import <string>
 #import <vector>
 
+#import "base/time/time.h"
 #import "components/optimization_guide/proto/features/contextual_cueing.pb.h"
 #import "components/private_insights/events/contextual_cue_log_event.pb.h"
 #import "url/gurl.h"
@@ -19,9 +20,11 @@ class WebState;
 namespace contextual_cueing {
 
 // Everything needed to build the Private Insights events of one contextual
-// cue presentation, captured when the cue is shown. A CLICKED event is built
-// from the same snapshot as its SHOWN event, so both carry the same `cue_id`
-// and page context even if a navigation has invalidated the cue in between.
+// cue presentation, captured when the cue is shown. Subsequent interaction
+// events (CLICKED, DISMISSED, CLICKED_SETTINGS, EDIT_PROMPT) are built from
+// the same snapshot as their SHOWN event, so they carry the same `cue_id`,
+// page context, and `shown_duration_ms` computed from `shown_time` even if a
+// navigation or invalidation occurs in between.
 struct ContextualCueSnapshot {
   ContextualCueSnapshot();
   ContextualCueSnapshot(const ContextualCueSnapshot&);
@@ -39,6 +42,9 @@ struct ContextualCueSnapshot {
   std::string active_page_title;
   // Background tabs that were sent with the `ContextualCueingRequest`.
   std::vector<optimization_guide::proto::Tab> background_tabs;
+  // Monotonic timestamp when the cue was shown, used to compute
+  // `shown_duration_ms` on interaction events.
+  base::TimeTicks shown_time;
 };
 
 // Returns a snapshot of `cue` presented on the last committed page of

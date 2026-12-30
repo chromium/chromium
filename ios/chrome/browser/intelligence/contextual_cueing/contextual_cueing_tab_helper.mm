@@ -126,6 +126,36 @@ void LogToPrivateInsights(web::WebState* web_state,
       CreateContextualCueLogEvent(event_type, snapshot));
 }
 
+// Maps a `ContextualCueingInteraction` to its Private Insights `EventType`,
+// matching desktop `RecordCueingInteractionToPrivateInsights()`.
+ContextualCueLogEvent::EventType PrivateInsightsEventTypeForInteraction(
+    ContextualCueingInteraction interaction) {
+  switch (interaction) {
+    case ContextualCueingInteraction::kCueClicked:
+      return ContextualCueLogEvent::CLICKED;
+    case ContextualCueingInteraction::kCueDismissed:
+      return ContextualCueLogEvent::DISMISSED;
+    case ContextualCueingInteraction::kCueSuggestionsSettings:
+      return ContextualCueLogEvent::CLICKED_SETTINGS;
+    case ContextualCueingInteraction::kCueEditPrompt:
+      return ContextualCueLogEvent::EDIT_PROMPT;
+  }
+}
+
+// Consumes `snapshot` and logs a terminal Private Insights interaction event
+// so at most one terminal event is emitted per presentation.
+void ConsumeSnapshotAndLogToPrivateInsights(
+    web::WebState* web_state,
+    std::unique_ptr<ContextualCueSnapshot>& snapshot,
+    ContextualCueLogEvent::EventType event_type) {
+  std::unique_ptr<ContextualCueSnapshot> consumed =
+      std::exchange(snapshot, nullptr);
+  if (!consumed) {
+    return;
+  }
+  LogToPrivateInsights(web_state, event_type, *consumed);
+}
+
 }  // namespace
 
 ContextualCueingTabHelper::ContextualCueingTabHelper(web::WebState* web_state)
@@ -232,6 +262,7 @@ bool ContextualCueingTabHelper::BeginCuePresentation() {
   shown_cue_snapshot_.reset();
   shown_cue_metrics_state_.reset();
   settings_sheet_metrics_state_.reset();
+  settings_sheet_snapshot_.reset();
   feature_engagement::Tracker* tracker = GetFeatureEngagementTracker();
   if (tracker && !IsIgnoreContextualCueingThresholdsEnabled()) {
     if (!tracker->ShouldTriggerHelpUI(
@@ -281,6 +312,7 @@ void ContextualCueingTabHelper::RecordCueDismissed() {
   if (cue_.has_value() && shown_cue_metrics_state_.has_value()) {
     RecordCapTrackerDismissal(*shown_cue_metrics_state_);
     RecordTerminalCueInteraction(ContextualCueingInteraction::kCueDismissed);
+    LogCueDismissedToPrivateInsights();
   }
   EndCuePresentation();
 }
@@ -296,8 +328,12 @@ void ContextualCueingTabHelper::OnCueChipCollapsed() {
 void ContextualCueingTabHelper::RecordCueSettingsSheetOpened() {
   // Overwritten even without an active presentation, so that the sheet never
   // records an interaction for a presentation it was not opened from.
+  const bool has_active_presentation =
+      cue_.has_value() && shown_cue_metrics_state_.has_value();
   settings_sheet_metrics_state_ =
-      cue_.has_value() ? shown_cue_metrics_state_ : std::nullopt;
+      has_active_presentation ? shown_cue_metrics_state_ : std::nullopt;
+  settings_sheet_snapshot_ =
+      has_active_presentation ? std::move(shown_cue_snapshot_) : nullptr;
   EndCuePresentation();
 }
 
@@ -340,6 +376,7 @@ void ContextualCueingTabHelper::RecordCueSettingsSheetDismissed() {
 
 void ContextualCueingTabHelper::ResetCueSettingsSheetState() {
   settings_sheet_metrics_state_.reset();
+  settings_sheet_snapshot_.reset();
 }
 
 bool ContextualCueingTabHelper::HasActiveCuePresentationForTesting() const {
@@ -489,6 +526,7 @@ void ContextualCueingTabHelper::DidFinishNavigation(
   shown_cue_snapshot_.reset();
   shown_cue_metrics_state_.reset();
   settings_sheet_metrics_state_.reset();
+  settings_sheet_snapshot_.reset();
 
   if (!IsGeminiSuggestionsSettingEnabled()) {
     CancelClassification();
@@ -1187,6 +1225,7 @@ void ContextualCueingTabHelper::OnSuggestionsPreferenceChanged() {
     shown_cue_snapshot_.reset();
     shown_cue_metrics_state_.reset();
     settings_sheet_metrics_state_.reset();
+    settings_sheet_snapshot_.reset();
     CancelClassification();
     categories_.reset();
     page_classification_result_.reset();
@@ -1241,12 +1280,13 @@ void ContextualCueingTabHelper::LogCueShownToPrivateInsights() {
 }
 
 void ContextualCueingTabHelper::LogCueClickedToPrivateInsights() {
-  std::unique_ptr<ContextualCueSnapshot> snapshot =
-      std::exchange(shown_cue_snapshot_, nullptr);
-  if (!snapshot) {
-    return;
-  }
-  LogToPrivateInsights(web_state_, ContextualCueLogEvent::CLICKED, *snapshot);
+  ConsumeSnapshotAndLogToPrivateInsights(web_state_, shown_cue_snapshot_,
+                                         ContextualCueLogEvent::CLICKED);
+}
+
+void ContextualCueingTabHelper::LogCueDismissedToPrivateInsights() {
+  ConsumeSnapshotAndLogToPrivateInsights(web_state_, shown_cue_snapshot_,
+                                         ContextualCueLogEvent::DISMISSED);
 }
 
 void ContextualCueingTabHelper::RecordCapTrackerDismissal(
@@ -1262,16 +1302,15 @@ void ContextualCueingTabHelper::RecordCapTrackerDismissal(
 }
 
 void ContextualCueingTabHelper::EndCuePresentation() {
-  // Preserve `shown_cue_metrics_state_` after `InvalidateCue()` has already
-  // reset `cue_` so programmatic UI teardown cannot drop metrics state for an
-  // in-flight click.
+  // Preserve `shown_cue_metrics_state_` and `shown_cue_snapshot_` after
+  // `InvalidateCue()` has already reset `cue_` so programmatic UI teardown
+  // cannot drop metrics state for an in-flight click. Otherwise clear both so
+  // a later click or dismissal (e.g. after a passive timeout or opening the
+  // settings sheet) is not attributed to this presentation.
   if (cue_.has_value()) {
     shown_cue_metrics_state_.reset();
+    shown_cue_snapshot_.reset();
   }
-
-  // Only SHOWN and CLICKED are logged to Private Insights on iOS. Ending the
-  // presentation clears the snapshot so a later click is not attributed to it.
-  shown_cue_snapshot_.reset();
   DismissFeatureEngagementPromo();
 }
 
@@ -1289,12 +1328,16 @@ void ContextualCueingTabHelper::RecordTerminalCueInteraction(
 void ContextualCueingTabHelper::RecordSettingsSheetInteraction(
     ContextualCueingInteraction interaction) {
   if (!settings_sheet_metrics_state_.has_value()) {
+    settings_sheet_snapshot_.reset();
     return;
   }
   ShownCueMetricsState state =
       *std::exchange(settings_sheet_metrics_state_, std::nullopt);
   RecordContextualCueInteraction(interaction, state.form_factor,
                                  state.category);
+  ConsumeSnapshotAndLogToPrivateInsights(
+      web_state_, settings_sheet_snapshot_,
+      PrivateInsightsEventTypeForInteraction(interaction));
 }
 
 }  // namespace contextual_cueing
