@@ -60,12 +60,12 @@ class HintedDropDownAdapter<T> extends DropdownFieldAdapter<T> {
     }
 
     @Override
-    public View getDropDownView(int position, View convertView, ViewGroup parent) {
+    public View getDropDownView(int position, @Nullable View convertView, ViewGroup parent) {
         mTextView =
                 convertView == null
                         ? null
                         : (TextView) convertView.findViewById(mTextViewResourceId);
-        if (mTextView != null) {
+        if (convertView != null && mTextView != null) {
             // Clear the possible changes for the first and last view.
             convertView.setPaddingRelative(
                     ViewCompat.getPaddingStart(convertView),

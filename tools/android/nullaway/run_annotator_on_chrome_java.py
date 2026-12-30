@@ -111,7 +111,7 @@ def prep_errorprone_run(enable_annotator, parser):
         #'-XepOpt:NullAway:CastToNonNullMethod=org.chromium.build.NullUtil.assumeNonNull',
         '-XepOpt:NullAway:AssertsEnabled=true',
         '-XepOpt:NullAway:AcknowledgeRestrictiveAnnotations=true',
-        '-XepOpt:Nullaway:AcknowledgeAndroidRecent=true',
+        '-XepOpt:NullAway:AcknowledgeAndroidRecent=true',
         '-XepOpt:NullAway:JSpecifyMode=true',
         '-XepOpt:NullAway:KnownInitializers=' + ','.join(init_methods),
     ]

@@ -169,9 +169,10 @@ public class PolicyCache {
         SharedPreferences sharedPreferences = getSharedPreferences();
         if (sharedPreferences == null) return null;
         try (StrictModeContext ignored = StrictModeContext.allowDiskReads()) {
-            if (!sharedPreferences.contains(policy)) return null;
+            String value = sharedPreferences.getString(policy, null);
+            if (value == null) return null;
             try {
-                return new JSONObject(sharedPreferences.getString(policy, null));
+                return new JSONObject(value);
             } catch (JSONException e) {
                 return null;
             }

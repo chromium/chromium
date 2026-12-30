@@ -439,7 +439,7 @@ def main():
             '-XepOpt:NullAway:AcknowledgeRestrictiveAnnotations=true'
         ]
         # Treat @RecentlyNullable the same as @Nullable.
-        errorprone_flags += ['-XepOpt:Nullaway:AcknowledgeAndroidRecent=true']
+        errorprone_flags += ['-XepOpt:NullAway:AcknowledgeAndroidRecent=true']
         # Enable experimental checking of @Nullable generics.
         # https://github.com/uber/NullAway/wiki/JSpecify-Support
         errorprone_flags += ['-XepOpt:NullAway:JSpecifyMode=true']

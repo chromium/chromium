@@ -213,13 +213,13 @@ public class SettingsIndexData {
             try {
                 String id = obj.getString("id");
                 String key = obj.getString("key");
-                String title = obj.optString("title", null);
-                String summary = obj.optString("summary", null);
-                String fragment = obj.optString("fragment", null);
-                String highlightKey = obj.optString("highlightKey", null);
+                String title = optNullableString(obj, "title");
+                String summary = optNullableString(obj, "summary");
+                String fragment = optNullableString(obj, "fragment");
+                String highlightKey = optNullableString(obj, "highlightKey");
                 int subViewPos = obj.optInt("subViewPos", -1);
                 Bundle extras = stringToExtras(obj.optString("extras", ""));
-                String parentFragment = obj.optString("parentFragment", null);
+                String parentFragment = obj.getString("parentFragment");
                 var builder =
                         new SettingsIndexData.Entry.Builder(id, key, title, parentFragment)
                                 .setSummary(summary)
@@ -232,6 +232,13 @@ public class SettingsIndexData {
                 Log.e(TAG, "Error building Entry from JSON object.");
             }
             return null;
+        }
+
+        private static @Nullable String optNullableString(JSONObject obj, String key) {
+            // optString(key, fallback) and Objects.toString(o, nullDefault) both require a
+            // non-null fallback in the Android SDK; preserve returning "null" for JSONObject.NULL.
+            Object value = obj.opt(key);
+            return value != null ? value.toString() : null;
         }
 
         private static @Nullable String extrasToString(@Nullable Bundle extras) {

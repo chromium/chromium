@@ -268,7 +268,7 @@ public class LazySubscriptionsManager {
         JSONArray filteredMessages = new JSONArray();
         for (int i = 0; i < messages.length(); i++) {
             JSONObject message = messages.getJSONObject(i);
-            if (GCMMessage.peekCollapseKey(message).equals(collapseKey)) {
+            if (collapseKey.equals(GCMMessage.peekCollapseKey(message))) {
                 Log.i(
                         TAG,
                         "Dropping GCM Message due to collapse key collision. Sender id:"

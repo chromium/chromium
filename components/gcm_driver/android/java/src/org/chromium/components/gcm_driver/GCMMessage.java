@@ -230,24 +230,31 @@ public class GCMMessage {
 
     /**
      * Returns the collapse key of GCMMessage encoded as a JSONObject. Returns null if non exists.
-     * Assumes that the JSONObject has previously been created through
-     * {@link #toJSON}.
+     * Assumes that the JSONObject has previously been created through {@link #toJSON}.
+     *
      * @param jsonObject The JSONObject encoding the GCMMessage
      * @return The collapse key. Null if non-exists.
      */
-    public static String peekCollapseKey(JSONObject jsonObject) {
-        return jsonObject.optString(KEY_COLLAPSE_KEY, null);
+    public static @Nullable String peekCollapseKey(JSONObject jsonObject) {
+        return optNullableString(jsonObject, KEY_COLLAPSE_KEY);
     }
 
     /**
      * Returns the sender id of GCMMessage encoded as a JSONObject. Returns null if non exists.
-     * Assumes that the JSONObject has previously been created through
-     * {@link #toJSON}.
+     * Assumes that the JSONObject has previously been created through {@link #toJSON}.
+     *
      * @param jsonObject The JSONObject encoding the GCMMessage
      * @return The collapse key. Null if non-exists.
      */
-    public static String peekSenderId(JSONObject jsonObject) {
-        return jsonObject.optString(KEY_SENDER_ID, null);
+    public static @Nullable String peekSenderId(JSONObject jsonObject) {
+        return optNullableString(jsonObject, KEY_SENDER_ID);
+    }
+
+    private static @Nullable String optNullableString(JSONObject jsonObject, String key) {
+        // optString(key, fallback) and Objects.toString(o, nullDefault) both require a non-null
+        // fallback in the Android SDK; preserve returning "null" for JSONObject.NULL.
+        Object value = jsonObject.opt(key);
+        return value != null ? value.toString() : null;
     }
 
     /**
@@ -352,10 +359,10 @@ public class GCMMessage {
 
         @Override
         public @Nullable String readString(JSONObject jsonObj, String key) {
-            if (JSONObject.NULL.equals(jsonObj.opt(key))) {
+            if (jsonObj.isNull(key)) {
                 return null;
             }
-            return jsonObj.optString(key, /* fallback= */ null);
+            return jsonObj.optString(key);
         }
 
         @Override
