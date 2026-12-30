@@ -653,7 +653,8 @@ void OnDeviceTranslationInstallerImpl::DownloadLanguagePack(
   const std::string component_id = GetLanguagePackComponentId(language_pack);
 
   component_updater::ComponentUpdateService* cus = GetComponentUpdater();
-  if (std::ranges::contains(cus->GetComponentIDs(), component_id)) {
+  if (!language_pack_manager_.IsUninstalling(language_pack) &&
+      std::ranges::contains(cus->GetComponentIDs(), component_id)) {
     // The component was registered before, for example at startup. If it
     // isn't installed, ask for it now instead of waiting for the next periodic
     // update check. If it is installed, nothing would stop the progress

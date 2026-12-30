@@ -29,6 +29,7 @@
 
 namespace base {
 class FilePath;
+class SequencedTaskRunner;
 }  // namespace base
 
 namespace on_device_translation {
@@ -89,24 +90,30 @@ class TranslateKitLanguagePackComponentInstallerPolicy
   // Local State and, when tracked by a manager, its registration token is still
   // active.
   bool IsActiveAndRegistered() const;
+  // Posts `OnUninstallComplete()` once to `manager_task_runner_` when tracked
+  // by a manager.
+  void NotifyUninstalled();
   const on_device_translation::LanguagePackComponentConfig& GetConfig() const;
 
   const on_device_translation::LanguagePackKey language_pack_key_;
   raw_ptr<PrefService> pref_service_;
   base::RepeatingClosure on_ready_callback_;
   // Non-zero when tracked by `TranslateKitLanguagePackComponentManager`. When
-  // 0, `manager_` is null and `IsActiveAndRegistered()` skips the manager
-  // check.
+  // 0, `manager_` and `manager_task_runner_` are null, `NotifyUninstalled()` is
+  // a no-op, and `IsActiveAndRegistered()` skips the manager check.
   uint64_t registration_token_ = 0;
   base::WeakPtr<TranslateKitLanguagePackComponentManager> manager_;
+  scoped_refptr<base::SequencedTaskRunner> manager_task_runner_;
+  bool uninstall_notified_ = false;
 };
 
-// Coordinates per-pack TranslateKit language pack component registration and
-// uninstallation, serializing concurrent registrations and gating
-// `ComponentReady()` callbacks by registration token. `ComponentInstaller`
-// scans disk on a private task runner and only notifies
-// `ComponentUpdateService` when registration finishes, so concurrent calls
-// cannot rely on `ComponentUpdateService` alone.
+// `ComponentInstaller` scans and deletes on a private task runner, and
+// `ComponentUpdateService` drops the entry before deletion finishes or defers
+// deletion until an update ends, so this manager serializes transitions for
+// each pack. Each pack moves independently between idle, registering (in-flight
+// disk scan), and uninstalling (waiting for `OnCustomUninstall()` or policy
+// teardown); concurrent requests for that pack queue until the active
+// transition finishes.
 //
 // Owned by `OnDeviceTranslationInstallerImpl`, which is shut down in
 // `GlobalFeatures::PostDestroyThreads()` before Local State and
@@ -135,6 +142,10 @@ class TranslateKitLanguagePackComponentManager {
   // registration state and callbacks, and prevents further manager calls to
   // `ComponentUpdateService`.
   void Shutdown();
+
+  // Returns true while `key` is uninstalling or has an uninstall queued behind
+  // an in-flight registration.
+  bool IsUninstalling(on_device_translation::LanguagePackKey key) const;
 
   // Registers the component for `key` with `cus`. Both `cus` and `pref_service`
   // must be non-null; `cus` must remain valid until `Shutdown()`, and
@@ -181,10 +192,9 @@ class TranslateKitLanguagePackComponentManager {
   struct PackState;
 
   PackState& GetOrCreatePackState(on_device_translation::LanguagePackKey key);
-  // Creates a `ComponentInstaller` for `key` tracked under `token`. When
-  // `token` is 0, the policy is untracked. `pref_service` may be null for
-  // direct uninstalls that never invoke `ComponentReady()`; otherwise it must
-  // outlive the registered component.
+  // Creates a `ComponentInstaller` for `key` tracked under non-zero `token`.
+  // `pref_service` may be null for direct uninstalls that never invoke
+  // `ComponentReady()`; otherwise it must outlive the registered component.
   scoped_refptr<ComponentInstaller> MakeInstaller(
       PrefService* pref_service,
       on_device_translation::LanguagePackKey key,
@@ -213,13 +223,20 @@ class TranslateKitLanguagePackComponentManager {
       base::FilePath expected_path,
       scoped_refptr<base::RefCountedData<bool>> ready_called,
       RegistrationResult result);
-  // Cancels any queued or in-flight registration for `key`, triggers uninstall
-  // via `cus` or direct `ComponentInstaller::Uninstall()`, and returns any
-  // cancelled registration callbacks in FIFO order. `cus` may be null and is
-  // not retained past this call.
+  // Transitions `key` into the uninstalling state (or queues uninstall behind
+  // an in-flight registration), cancels/unregisters the component, and returns
+  // any cancelled registration callbacks in FIFO order. `cus` may be null and
+  // is not retained past this call.
   std::vector<RegisteredCallback> BeginUninstall(
       ComponentUpdateService* cus,
       on_device_translation::LanguagePackKey key);
+  // Transitions `key` into `kUninstalling` and deletes its pack directory
+  // directly via a temporary `ComponentInstaller` at `BEST_EFFORT` priority.
+  void StartDirectUninstall(on_device_translation::LanguagePackKey key);
+  // Finalizes `kUninstalling` for `key` matching `token` and drains any queued
+  // registration, or clears stale registration state when called while idle.
+  void OnUninstallComplete(on_device_translation::LanguagePackKey key,
+                           uint64_t token);
   // Runs `callbacks` with `result`, downgrading remaining callbacks to
   // `kCancelled` if `is_result_valid` returns false after an earlier callback.
   // Returns false if `this` or the browser is already shutting down, or if a

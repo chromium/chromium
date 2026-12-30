@@ -262,6 +262,11 @@ class TranslateKitLanguagePackComponentTest : public ::testing::Test {
               update_client::ErrorCategory::kNone);
   }
 
+  void WaitUntilNotUninstalling(LanguagePackKey key) {
+    ASSERT_TRUE(
+        base::test::RunUntil([&]() { return !manager_.IsUninstalling(key); }));
+  }
+
   void FlushPendingTasks() {
     base::ThreadPoolInstance::Get()->FlushForTesting();
     base::RunLoop loop;
@@ -495,6 +500,7 @@ TEST_F(TranslateKitLanguagePackComponentTest,
   EXPECT_TRUE(pref_service_.user_prefs_store()->committed());
   EXPECT_FALSE(HasRegisteredPref(LanguagePackKey::kEn_Es));
   EXPECT_FALSE(HasPathPref(LanguagePackKey::kEn_Es));
+  WaitUntilNotUninstalling(LanguagePackKey::kEn_Es);
 }
 
 TEST_F(TranslateKitLanguagePackComponentTest,
@@ -633,6 +639,7 @@ TEST_F(TranslateKitLanguagePackComponentTest,
   EXPECT_CALL(service_, UnregisterComponent(_)).Times(0);
 
   manager_.Uninstall(/*cus=*/nullptr, pref_service(), LanguagePackKey::kEn_Es);
+  WaitUntilNotUninstalling(LanguagePackKey::kEn_Es);
   FlushPendingTasks();
   EXPECT_FALSE(HasRegisteredPref(LanguagePackKey::kEn_Es));
   EXPECT_FALSE(HasPathPref(LanguagePackKey::kEn_Es));
@@ -650,6 +657,7 @@ TEST_F(TranslateKitLanguagePackComponentTest,
   EXPECT_CALL(service_, UnregisterComponent(en_fr_id)).Times(1);
 
   manager_.Uninstall(&service_, pref_service(), LanguagePackKey::kEn_Fr);
+  WaitUntilNotUninstalling(LanguagePackKey::kEn_Fr);
   FlushPendingTasks();
   EXPECT_FALSE(HasRegisteredPref(LanguagePackKey::kEn_Fr));
   EXPECT_FALSE(HasPathPref(LanguagePackKey::kEn_Fr));
@@ -663,6 +671,184 @@ TEST_F(TranslateKitLanguagePackComponentTest,
       []() { TestingBrowserProcess::GetGlobal()->SetShuttingDown(false); }));
 
   ExpectOperationsBlocked();
+}
+
+TEST_F(TranslateKitLanguagePackComponentTest,
+       PerPackUninstallSerializesAndCoalescesWithoutBlockingOtherPacks) {
+  CreateUserPackDir(LanguagePackKey::kEn_Es);
+  SetInstalledPack(LanguagePackKey::kEn_Es);
+  CreateUserPackDir(LanguagePackKey::kEn_Ja);
+  SetInstalledPack(LanguagePackKey::kEn_Ja);
+
+  const std::string en_es_id = GetPackComponentId(LanguagePackKey::kEn_Es);
+  const std::string en_ja_id = GetPackComponentId(LanguagePackKey::kEn_Ja);
+  int en_es_register_calls = 0;
+  int en_ja_register_calls = 0;
+  EXPECT_CALL(service_, RegisterComponent(_))
+      .WillRepeatedly([&](const ComponentRegistration& reg) {
+        service_state_.installers[reg.app_id] = reg.installer;
+        if (reg.app_id == en_es_id) {
+          // Direct uninstall must have deleted stale pack files before the
+          // queued registration runs.
+          EXPECT_FALSE(
+              base::PathExists(UserPackVersionDir(LanguagePackKey::kEn_Es)));
+          ++en_es_register_calls;
+        } else if (reg.app_id == en_ja_id) {
+          ++en_ja_register_calls;
+        }
+        return true;
+      });
+
+  // `kEn_Es` is unregistered, so `Uninstall()` deletes directly on ThreadPool.
+  manager_.Uninstall(&service_, pref_service(), LanguagePackKey::kEn_Es);
+  EXPECT_TRUE(manager_.IsUninstalling(LanguagePackKey::kEn_Es));
+  EXPECT_FALSE(manager_.IsUninstalling(LanguagePackKey::kEn_Ja));
+
+  // Unrelated `kEn_Ja` registers immediately, while duplicate `kEn_Es` requests
+  // queue and coalesce until the uninstall completes.
+  base::test::TestFuture<RegistrationResult> reg1;
+  base::test::TestFuture<RegistrationResult> reg2;
+  int en_ja_ready_count = 0;
+  int en_es_ready_count = 0;
+  manager_.Register(&service_, pref_service(), LanguagePackKey::kEn_Ja,
+                    base::DoNothing(),
+                    base::BindLambdaForTesting([&]() { ++en_ja_ready_count; }));
+  manager_.Register(&service_, pref_service(), LanguagePackKey::kEn_Es,
+                    reg1.GetCallback(),
+                    base::BindLambdaForTesting([&]() { ++en_es_ready_count; }));
+  manager_.Register(&service_, pref_service(), LanguagePackKey::kEn_Es,
+                    reg2.GetCallback(),
+                    base::BindLambdaForTesting([&]() { ++en_es_ready_count; }));
+
+  // Registered flag is set synchronously so pack caps count queued packs.
+  EXPECT_TRUE(IsRegistered(LanguagePackKey::kEn_Es));
+
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return reg1.IsReady() && reg2.IsReady() && en_ja_register_calls == 1 &&
+           en_ja_ready_count == 1;
+  }));
+  EXPECT_EQ(reg1.Get(), RegistrationResult::kRegistered);
+  EXPECT_EQ(reg2.Get(), RegistrationResult::kRegistered);
+  EXPECT_EQ(en_es_register_calls, 1);
+  EXPECT_EQ(en_es_ready_count, 0);
+  EXPECT_FALSE(manager_.IsUninstalling(LanguagePackKey::kEn_Es));
+  EXPECT_FALSE(base::PathExists(UserPackVersionDir(LanguagePackKey::kEn_Es)));
+  EXPECT_TRUE(base::IsDirectoryEmpty(UserPackDir(LanguagePackKey::kEn_Es)));
+  EXPECT_TRUE(base::PathExists(UserPackVersionDir(LanguagePackKey::kEn_Ja)));
+}
+
+TEST_F(TranslateKitLanguagePackComponentTest,
+       UninstallDirectCleanupAndCancelsQueuedRegistration) {
+  CreateUserPackDir(LanguagePackKey::kEn_Es);
+  SetInstalledPack(LanguagePackKey::kEn_Es);
+
+  EXPECT_CALL(service_,
+              UnregisterComponent(GetPackComponentId(LanguagePackKey::kEn_Es)))
+      .Times(1);
+  EXPECT_CALL(service_, RegisterComponent(_)).Times(0);
+
+  manager_.Uninstall(&service_, pref_service(), LanguagePackKey::kEn_Es);
+  ASSERT_TRUE(manager_.IsUninstalling(LanguagePackKey::kEn_Es));
+
+  base::test::TestFuture<RegistrationResult> cancelled;
+  manager_.Register(&service_, pref_service(), LanguagePackKey::kEn_Es,
+                    cancelled.GetCallback(), base::DoNothing());
+  manager_.Uninstall(&service_, pref_service(), LanguagePackKey::kEn_Es);
+
+  WaitUntilNotUninstalling(LanguagePackKey::kEn_Es);
+  FlushPendingTasks();
+
+  EXPECT_EQ(cancelled.Get(), RegistrationResult::kCancelled);
+  EXPECT_FALSE(base::PathExists(UserPackDir(LanguagePackKey::kEn_Es)));
+  EXPECT_FALSE(HasRegisteredPref(LanguagePackKey::kEn_Es));
+}
+
+TEST_F(TranslateKitLanguagePackComponentTest,
+       UninstallDuringActiveUpdateQueuesReinstallUntilDelayedUnregister) {
+  CreateUserPackDir(LanguagePackKey::kEn_Es);
+  const std::string en_es_id = GetPackComponentId(LanguagePackKey::kEn_Es);
+
+  int initial_ready_count = 0;
+  ASSERT_EQ(RegisterSync(
+                LanguagePackKey::kEn_Es,
+                base::BindLambdaForTesting([&]() { ++initial_ready_count; })),
+            RegistrationResult::kRegistered);
+  ASSERT_TRUE(service_state_.installers.contains(en_es_id));
+  initial_ready_count = 0;
+
+  // Simulate an active update: `UnregisterComponent()` leaves `en_es_id` in
+  // `GetComponentIDs()` and defers `installer->Uninstall()`.
+  scoped_refptr<update_client::CrxInstaller> delayed_installer;
+  EXPECT_CALL(
+      service_,
+      Cancel(en_es_id, update_client::CancelMode::kDeletePartialDownload))
+      .WillOnce(Return(true));
+  EXPECT_CALL(service_, UnregisterComponent(en_es_id))
+      .WillOnce([&](const std::string& id) {
+        delayed_installer = service_state_.installers.at(id);
+        return true;
+      });
+
+  manager_.Uninstall(&service_, pref_service(), LanguagePackKey::kEn_Es);
+  ASSERT_TRUE(manager_.IsUninstalling(LanguagePackKey::kEn_Es));
+  ASSERT_TRUE(delayed_installer);
+  ASSERT_THAT(service_.GetComponentIDs(), testing::Contains(en_es_id));
+
+  CreateUserPackDir(LanguagePackKey::kEn_Ja);
+  const std::string en_ja_id = GetPackComponentId(LanguagePackKey::kEn_Ja);
+  EXPECT_CALL(service_, RegisterComponent(testing::Field(
+                            &ComponentRegistration::app_id, en_ja_id)))
+      .WillOnce([&](const ComponentRegistration& reg) {
+        service_state_.installers[reg.app_id] = reg.installer;
+        return true;
+      });
+  int en_ja_ready_count = 0;
+  EXPECT_EQ(
+      RegisterSync(LanguagePackKey::kEn_Ja,
+                   base::BindLambdaForTesting([&]() { ++en_ja_ready_count; })),
+      RegistrationResult::kRegistered);
+  EXPECT_EQ(en_ja_ready_count, 1);
+  EXPECT_TRUE(manager_.IsUninstalling(LanguagePackKey::kEn_Es));
+
+  // Re-registering during the delayed-unregister window must queue behind
+  // `OnCustomUninstall()` rather than treating the pack as already registered.
+  int register_calls = 0;
+  EXPECT_CALL(service_, RegisterComponent(testing::Field(
+                            &ComponentRegistration::app_id, en_es_id)))
+      .WillOnce([&](const ComponentRegistration& reg) {
+        EXPECT_FALSE(
+            base::PathExists(UserPackVersionDir(LanguagePackKey::kEn_Es)));
+        EXPECT_TRUE(
+            base::IsDirectoryEmpty(UserPackDir(LanguagePackKey::kEn_Es)));
+        service_state_.installers[reg.app_id] = reg.installer;
+        ++register_calls;
+        return true;
+      });
+
+  base::test::TestFuture<RegistrationResult> reregister;
+  manager_.Register(&service_, pref_service(), LanguagePackKey::kEn_Es,
+                    reregister.GetCallback(), base::DoNothing());
+  FlushPendingTasks();
+  EXPECT_EQ(register_calls, 0);
+  EXPECT_FALSE(reregister.IsReady());
+  EXPECT_TRUE(manager_.IsUninstalling(LanguagePackKey::kEn_Es));
+
+  // While uninstalling with matching token and `registered_pref == true`,
+  // `ComponentReady()` on the old installer must still be ignored.
+  ASSERT_TRUE(IsRegistered(LanguagePackKey::kEn_Es));
+  InstallPackOnInstaller(*delayed_installer, LanguagePackKey::kEn_Es);
+  EXPECT_EQ(initial_ready_count, 0);
+  EXPECT_TRUE(PackPath(LanguagePackKey::kEn_Es).empty());
+
+  // Drain `components_pending_unregistration_`.
+  service_state_.installers.erase(en_es_id);
+  delayed_installer->Uninstall();
+  delayed_installer.reset();
+
+  EXPECT_EQ(reregister.Get(), RegistrationResult::kRegistered);
+  EXPECT_EQ(register_calls, 1);
+  EXPECT_FALSE(manager_.IsUninstalling(LanguagePackKey::kEn_Es));
+  EXPECT_TRUE(service_state_.installers.contains(en_es_id));
 }
 
 TEST_F(TranslateKitLanguagePackComponentTest,
@@ -696,7 +882,7 @@ TEST_F(TranslateKitLanguagePackComponentTest,
   // Uninstall and re-register under a newer token while `registered_pref` is
   // true again.
   manager_.Uninstall(&service_, pref_service(), LanguagePackKey::kEn_Es);
-  FlushPendingTasks();
+  WaitUntilNotUninstalling(LanguagePackKey::kEn_Es);
 
   int new_ready_count = 0;
   ASSERT_EQ(
@@ -755,7 +941,7 @@ TEST_F(TranslateKitLanguagePackComponentTest,
   EXPECT_EQ(third_reg.Get(), RegistrationResult::kRegistered);
   EXPECT_EQ(fourth_reg.Get(), RegistrationResult::kAlreadyRegistered);
   EXPECT_EQ(fifth_reg.Get(), RegistrationResult::kCancelled);
-  FlushPendingTasks();
+  WaitUntilNotUninstalling(LanguagePackKey::kEn_Ja);
 }
 
 TEST_F(TranslateKitLanguagePackComponentTest,
@@ -771,13 +957,54 @@ TEST_F(TranslateKitLanguagePackComponentTest,
   manager_.Uninstall(&service_, pref_service(), LanguagePackKey::kEn_Es);
 
   EXPECT_EQ(reg.Get(), RegistrationResult::kCancelled);
-  // Hop 1 finishes `StartRegistration()` and `OnRegistrationComplete()`; hop 2
-  // runs the deferred `UninstallOnTaskRunner()` posted by the manager.
-  FlushPendingTasks();
-  FlushPendingTasks();
+  WaitUntilNotUninstalling(LanguagePackKey::kEn_Es);
   EXPECT_EQ(ready_count, 0);
   EXPECT_FALSE(base::PathExists(UserPackVersionDir(LanguagePackKey::kEn_Es)));
   EXPECT_TRUE(base::IsDirectoryEmpty(UserPackDir(LanguagePackKey::kEn_Es)));
+}
+
+TEST_F(TranslateKitLanguagePackComponentTest,
+       UninstallDuringInFlightRegisterAndImmediateReregister) {
+  CreateUserPackDir(LanguagePackKey::kEn_Es);
+
+  const std::string en_es_id = GetPackComponentId(LanguagePackKey::kEn_Es);
+  int register_calls = 0;
+  EXPECT_CALL(service_, RegisterComponent(_))
+      .WillRepeatedly([&](const ComponentRegistration& reg) {
+        EXPECT_FALSE(
+            base::PathExists(UserPackVersionDir(LanguagePackKey::kEn_Es)));
+        service_state_.installers[reg.app_id] = reg.installer;
+        ++register_calls;
+        return true;
+      });
+
+  base::test::TestFuture<RegistrationResult> first_reg;
+  int first_ready_count = 0;
+  manager_.Register(&service_, pref_service(), LanguagePackKey::kEn_Es,
+                    first_reg.GetCallback(),
+                    base::BindLambdaForTesting([&]() { ++first_ready_count; }));
+
+  // Uninstall before the first `StartRegistration()` returns from ThreadPool,
+  // then immediately re-register before `FinishRegistration()` runs.
+  manager_.Uninstall(&service_, pref_service(), LanguagePackKey::kEn_Es);
+  EXPECT_TRUE(manager_.IsUninstalling(LanguagePackKey::kEn_Es));
+
+  base::test::TestFuture<RegistrationResult> second_reg;
+  int second_ready_count = 0;
+  manager_.Register(&service_, pref_service(), LanguagePackKey::kEn_Es,
+                    second_reg.GetCallback(), base::BindLambdaForTesting([&]() {
+                      ++second_ready_count;
+                    }));
+
+  EXPECT_EQ(second_reg.Get(), RegistrationResult::kRegistered);
+  EXPECT_EQ(first_reg.Get(), RegistrationResult::kCancelled);
+  EXPECT_EQ(first_ready_count, 0);
+  EXPECT_EQ(register_calls, 1);
+  EXPECT_EQ(second_ready_count, 0);
+  EXPECT_FALSE(manager_.IsUninstalling(LanguagePackKey::kEn_Es));
+  EXPECT_FALSE(base::PathExists(UserPackVersionDir(LanguagePackKey::kEn_Es)));
+  EXPECT_TRUE(base::IsDirectoryEmpty(UserPackDir(LanguagePackKey::kEn_Es)));
+  EXPECT_TRUE(service_state_.installers.contains(en_es_id));
 }
 
 TEST_F(TranslateKitLanguagePackComponentTest,
@@ -795,7 +1022,8 @@ TEST_F(TranslateKitLanguagePackComponentTest,
     TranslateKitLanguagePackComponentManager local_manager;
     local_manager.Register(&service_, pref_service(), LanguagePackKey::kEn_Es,
                            count_reg, count_ready);
-    local_manager.Register(&service_, pref_service(), LanguagePackKey::kEn_Es,
+    local_manager.Uninstall(&service_, pref_service(), LanguagePackKey::kEn_Ja);
+    local_manager.Register(&service_, pref_service(), LanguagePackKey::kEn_Ja,
                            count_reg, count_ready);
 
     // Explicit `Shutdown()` cancels in-flight and queued work and rejects new
@@ -808,9 +1036,9 @@ TEST_F(TranslateKitLanguagePackComponentTest,
     // Destruction without explicit `Shutdown()` also cancels in-flight and
     // queued work.
     TranslateKitLanguagePackComponentManager local_manager;
-    local_manager.Register(&service_, pref_service(), LanguagePackKey::kEn_Ja,
+    local_manager.Register(&service_, pref_service(), LanguagePackKey::kEn_Es,
                            count_reg, count_ready);
-    local_manager.Register(&service_, pref_service(), LanguagePackKey::kEn_Ja,
+    local_manager.Register(&service_, pref_service(), LanguagePackKey::kEn_Es,
                            count_reg, count_ready);
   }
 
@@ -818,6 +1046,33 @@ TEST_F(TranslateKitLanguagePackComponentTest,
   EXPECT_EQ(reg_cb_count, 0);
   EXPECT_EQ(ready_count, 0);
   EXPECT_TRUE(service_state_.installers.empty());
+}
+
+TEST_F(TranslateKitLanguagePackComponentTest,
+       UninstallWithUntrackedPolicyDoesNotWedgeUninstalling) {
+  const std::string en_es_id = GetPackComponentId(LanguagePackKey::kEn_Es);
+  // Pre-listed ID never registered through `manager_` (`policy_token == 0`), so
+  // no `OnCustomUninstall()` callback will arrive.
+  bool listed = true;
+  EXPECT_CALL(service_, GetComponentIDs()).WillRepeatedly([&]() {
+    return listed ? std::vector<std::string>{en_es_id}
+                  : std::vector<std::string>{};
+  });
+  EXPECT_CALL(
+      service_,
+      Cancel(en_es_id, update_client::CancelMode::kDeletePartialDownload))
+      .WillOnce(Return(true));
+  EXPECT_CALL(service_, UnregisterComponent(en_es_id)).WillOnce([&]() {
+    listed = false;
+    return true;
+  });
+
+  manager_.Uninstall(&service_, pref_service(), LanguagePackKey::kEn_Es);
+  EXPECT_FALSE(manager_.IsUninstalling(LanguagePackKey::kEn_Es));
+
+  EXPECT_CALL(service_, RegisterComponent(_)).WillOnce(Return(true));
+  EXPECT_EQ(RegisterSync(LanguagePackKey::kEn_Es),
+            RegistrationResult::kRegistered);
 }
 
 TEST_F(TranslateKitLanguagePackComponentTest,
@@ -842,7 +1097,7 @@ TEST_F(TranslateKitLanguagePackComponentTest,
       base::BindLambdaForTesting([&]() { ++ready_count; }));
   policy.ComponentReady(version(), install_dir().AppendASCII("en_es"),
                         manifest().Clone());
-  FlushPendingTasks();
+  WaitUntilNotUninstalling(LanguagePackKey::kEn_Es);
 
   EXPECT_TRUE(uninstalled);
   EXPECT_EQ(ready_count, 0);
@@ -860,6 +1115,7 @@ TEST_F(TranslateKitLanguagePackComponentTest,
   manager_.Uninstall(&service_, pref_service(), LanguagePackKey::kEn_Es);
 
   EXPECT_EQ(future.Get(), RegistrationResult::kCancelled);
+  WaitUntilNotUninstalling(LanguagePackKey::kEn_Es);
 }
 
 TEST_F(TranslateKitLanguagePackComponentTest,
@@ -895,6 +1151,8 @@ TEST_F(TranslateKitLanguagePackComponentTest,
   manager_.Register(&service_, pref_service(), LanguagePackKey::kEn_Es,
                     reregister.GetCallback(),
                     base::BindLambdaForTesting([&]() { ++new_ready_count; }));
+  EXPECT_TRUE(manager_.IsUninstalling(LanguagePackKey::kEn_Es));
+  old_installer->Uninstall();
   EXPECT_EQ(reregister.Get(), RegistrationResult::kRegistered);
   EXPECT_EQ(register_calls, 1);
   EXPECT_TRUE(IsRegistered(LanguagePackKey::kEn_Es));
@@ -955,6 +1213,160 @@ TEST_F(TranslateKitLanguagePackComponentTest,
   FlushPendingTasks();
   EXPECT_EQ(first_calls, 1);
   EXPECT_EQ(second_calls, 0);
+}
+
+TEST_F(TranslateKitLanguagePackComponentTest,
+       PolicyDestructionWithoutOnCustomUninstallUnblocksQueuedRegister) {
+  const std::string en_es_id = GetPackComponentId(LanguagePackKey::kEn_Es);
+  ASSERT_EQ(RegisterSync(LanguagePackKey::kEn_Es),
+            RegistrationResult::kRegistered);
+  scoped_refptr<update_client::CrxInstaller> delayed_installer;
+  EXPECT_CALL(
+      service_,
+      Cancel(en_es_id, update_client::CancelMode::kDeletePartialDownload))
+      .WillOnce(Return(true));
+  EXPECT_CALL(service_, UnregisterComponent(en_es_id))
+      .WillOnce([&](const std::string& id) {
+        delayed_installer = service_state_.installers.at(id);
+        return true;
+      });
+
+  manager_.Uninstall(&service_, pref_service(), LanguagePackKey::kEn_Es);
+  ASSERT_TRUE(manager_.IsUninstalling(LanguagePackKey::kEn_Es));
+
+  base::test::TestFuture<RegistrationResult> reregister;
+  manager_.Register(&service_, pref_service(), LanguagePackKey::kEn_Es,
+                    reregister.GetCallback(), base::DoNothing());
+  FlushPendingTasks();
+  EXPECT_FALSE(reregister.IsReady());
+
+  service_state_.installers.erase(en_es_id);
+  delayed_installer.reset();
+  EXPECT_EQ(reregister.Get(), RegistrationResult::kRegistered);
+  EXPECT_FALSE(manager_.IsUninstalling(LanguagePackKey::kEn_Es));
+}
+
+TEST_F(TranslateKitLanguagePackComponentTest,
+       ExternalOnCustomUninstallWhileIdleClearsTrackedRegistration) {
+  const std::string en_es_id = GetPackComponentId(LanguagePackKey::kEn_Es);
+  ASSERT_EQ(RegisterSync(LanguagePackKey::kEn_Es),
+            RegistrationResult::kRegistered);
+  scoped_refptr<update_client::CrxInstaller> installer =
+      service_state_.installers.at(en_es_id);
+
+  installer->Uninstall();
+  FlushPendingTasks();
+  ASSERT_THAT(service_.GetComponentIDs(), testing::Contains(en_es_id));
+
+  EXPECT_EQ(RegisterSync(LanguagePackKey::kEn_Es),
+            RegistrationResult::kRegistered);
+}
+
+// A re-entrant `Register()` during `Cancel()` must queue behind a tracked
+// uninstall until the old policy's last reference drops.
+TEST_F(TranslateKitLanguagePackComponentTest,
+       ReentrantRegisterDuringCancelQueuesBehindTrackedUninstall) {
+  ASSERT_EQ(RegisterSync(LanguagePackKey::kEn_Es),
+            RegistrationResult::kRegistered);
+
+  int register_calls = 0;
+  ON_CALL(service_, RegisterComponent(_))
+      .WillByDefault([&](const ComponentRegistration& reg) {
+        ++register_calls;
+        service_state_.installers[reg.app_id] = reg.installer;
+        return true;
+      });
+
+  base::test::TestFuture<RegistrationResult> reregister;
+  const std::string en_es_id = GetPackComponentId(LanguagePackKey::kEn_Es);
+  EXPECT_CALL(
+      service_,
+      Cancel(en_es_id, update_client::CancelMode::kDeletePartialDownload))
+      .WillOnce([&](const std::string&, update_client::CancelMode) {
+        EXPECT_TRUE(manager_.IsUninstalling(LanguagePackKey::kEn_Es));
+        manager_.Register(&service_, pref_service(), LanguagePackKey::kEn_Es,
+                          reregister.GetCallback(), base::DoNothing());
+        return true;
+      });
+
+  scoped_refptr<update_client::CrxInstaller> delayed_installer;
+  EXPECT_CALL(service_, UnregisterComponent(en_es_id))
+      .WillOnce([&](const std::string& id) {
+        // Keep the installer alive without calling `Uninstall()` to defer
+        // completion.
+        delayed_installer = service_state_.installers.at(id);
+        return true;
+      });
+
+  manager_.Uninstall(&service_, pref_service(), LanguagePackKey::kEn_Es);
+  FlushPendingTasks();
+  EXPECT_TRUE(manager_.IsUninstalling(LanguagePackKey::kEn_Es));
+  EXPECT_EQ(register_calls, 0);
+  EXPECT_FALSE(reregister.IsReady());
+
+  // Drop the last reference so policy teardown posts `OnUninstallComplete()`.
+  service_state_.installers.erase(en_es_id);
+  delayed_installer.reset();
+  EXPECT_EQ(reregister.Get(), RegistrationResult::kRegistered);
+  EXPECT_EQ(register_calls, 1);
+  EXPECT_FALSE(manager_.IsUninstalling(LanguagePackKey::kEn_Es));
+}
+
+// A re-entrant `Register()` during `Cancel()` must wait for
+// `StartDirectUninstall()` when `UnregisterComponent()` returns false.
+TEST_F(TranslateKitLanguagePackComponentTest,
+       ReentrantRegisterDuringCancelQueuesBehindDirectUninstall) {
+  const std::string en_es_id = GetPackComponentId(LanguagePackKey::kEn_Es);
+  CreateUserPackDir(LanguagePackKey::kEn_Es);
+  SetInstalledPack(LanguagePackKey::kEn_Es);
+
+  base::test::TestFuture<RegistrationResult> reregister;
+  EXPECT_CALL(
+      service_,
+      Cancel(en_es_id, update_client::CancelMode::kDeletePartialDownload))
+      .WillOnce([&](const std::string&, update_client::CancelMode) {
+        EXPECT_TRUE(manager_.IsUninstalling(LanguagePackKey::kEn_Es));
+        manager_.Register(&service_, pref_service(), LanguagePackKey::kEn_Es,
+                          reregister.GetCallback(), base::DoNothing());
+        return false;
+      });
+  EXPECT_CALL(service_, UnregisterComponent(en_es_id)).WillOnce(Return(false));
+  EXPECT_CALL(service_, RegisterComponent(_))
+      .WillOnce([&](const ComponentRegistration& reg) {
+        EXPECT_FALSE(
+            base::PathExists(UserPackVersionDir(LanguagePackKey::kEn_Es)));
+        service_state_.installers[reg.app_id] = reg.installer;
+        return true;
+      });
+
+  manager_.Uninstall(&service_, pref_service(), LanguagePackKey::kEn_Es);
+  EXPECT_TRUE(manager_.IsUninstalling(LanguagePackKey::kEn_Es));
+  EXPECT_EQ(reregister.Get(), RegistrationResult::kRegistered);
+  EXPECT_FALSE(manager_.IsUninstalling(LanguagePackKey::kEn_Es));
+  EXPECT_TRUE(service_state_.installers.contains(en_es_id));
+}
+
+// Without a tracked policy (`policy_token == 0`), a re-entrant `Register()`
+// during `UnregisterComponent()` must flush right away once unregister
+// succeeds.
+TEST_F(TranslateKitLanguagePackComponentTest,
+       ReentrantRegisterDuringUntrackedUnregisterFlushesImmediately) {
+  const std::string en_es_id = GetPackComponentId(LanguagePackKey::kEn_Es);
+  SetRegistered(LanguagePackKey::kEn_Es, true);
+
+  base::test::TestFuture<RegistrationResult> reregister;
+  EXPECT_CALL(service_, UnregisterComponent(en_es_id))
+      .WillOnce([&](const std::string&) {
+        EXPECT_TRUE(manager_.IsUninstalling(LanguagePackKey::kEn_Es));
+        manager_.Register(&service_, pref_service(), LanguagePackKey::kEn_Es,
+                          reregister.GetCallback(), base::DoNothing());
+        return true;
+      });
+
+  manager_.Uninstall(&service_, pref_service(), LanguagePackKey::kEn_Es);
+  EXPECT_FALSE(manager_.IsUninstalling(LanguagePackKey::kEn_Es));
+  EXPECT_EQ(reregister.Get(), RegistrationResult::kRegistered);
+  EXPECT_TRUE(service_state_.installers.contains(en_es_id));
 }
 
 }  // namespace component_updater

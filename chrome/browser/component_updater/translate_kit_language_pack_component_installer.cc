@@ -60,7 +60,7 @@ using Manager = TranslateKitLanguagePackComponentManager;
 constexpr char kTranslateKitLanguagePackManifestNamePrefix[] =
     "Chrome TranslateKit ";
 
-enum class PackPhase { kIdle, kRegistering };
+enum class PackPhase { kIdle, kRegistering, kUninstalling };
 
 bool IsBrowserShuttingDown() {
   return g_browser_process && g_browser_process->IsShuttingDown();
@@ -112,7 +112,8 @@ struct TranslateKitLanguagePackComponentManager::PackState {
   };
 
   PackPhase phase = PackPhase::kIdle;
-  // Identifies the active registration; 0 means no registration is active.
+  // Identifies the active registration or expected uninstall callback; 0 means
+  // none.
   uint64_t token = 0;
   bool registered_with_cus = false;
   bool uninstall_after_registration = false;
@@ -132,7 +133,20 @@ TranslateKitLanguagePackComponentInstallerPolicy::
       on_ready_callback_(std::move(on_ready_callback)) {}
 
 TranslateKitLanguagePackComponentInstallerPolicy::
-    ~TranslateKitLanguagePackComponentInstallerPolicy() = default;
+    ~TranslateKitLanguagePackComponentInstallerPolicy() {
+  NotifyUninstalled();
+}
+
+void TranslateKitLanguagePackComponentInstallerPolicy::NotifyUninstalled() {
+  if (uninstall_notified_ || registration_token_ == 0 ||
+      !manager_task_runner_) {
+    return;
+  }
+  uninstall_notified_ = true;
+  manager_task_runner_->PostTask(
+      FROM_HERE, base::BindOnce(&Manager::OnUninstallComplete, manager_,
+                                language_pack_key_, registration_token_));
+}
 
 bool TranslateKitLanguagePackComponentInstallerPolicy::VerifyInstallation(
     const base::DictValue& manifest,
@@ -172,7 +186,9 @@ TranslateKitLanguagePackComponentInstallerPolicy::OnCustomInstall(
   return update_client::CrxInstaller::Result(0);
 }
 
-void TranslateKitLanguagePackComponentInstallerPolicy::OnCustomUninstall() {}
+void TranslateKitLanguagePackComponentInstallerPolicy::OnCustomUninstall() {
+  NotifyUninstalled();
+}
 
 bool TranslateKitLanguagePackComponentInstallerPolicy::IsActiveAndRegistered()
     const {
@@ -280,6 +296,14 @@ void TranslateKitLanguagePackComponentManager::Shutdown() {
   is_shut_down_ = true;
 }
 
+bool TranslateKitLanguagePackComponentManager::IsUninstalling(
+    LanguagePackKey key) const {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  const PackState* state = base::FindPtrOrNull(pack_states_, key);
+  return state && (state->phase == PackPhase::kUninstalling ||
+                   state->uninstall_after_registration);
+}
+
 void TranslateKitLanguagePackComponentManager::Register(
     ComponentUpdateService* cus,
     PrefService* pref_service,
@@ -290,6 +314,9 @@ void TranslateKitLanguagePackComponentManager::Register(
   if (is_shut_down_ || IsBrowserShuttingDown()) {
     return;
   }
+  // Skip `IsComponentRegistered()` while registering or uninstalling because
+  // `ComponentUpdateService` still lists packs awaiting deferred unregistration
+  // during an update, or already registered ahead of a queued uninstall.
   if (const PackState* existing = base::FindPtrOrNull(pack_states_, key);
       (!existing || (existing->phase == PackPhase::kIdle &&
                      existing->registered_with_cus)) &&
@@ -494,6 +521,10 @@ void TranslateKitLanguagePackComponentManager::Uninstall(
   if (!weak || is_shut_down_ || IsBrowserShuttingDown()) {
     return;
   }
+
+  // Clear `path_pref` after marking the pack uninstalling so synchronous
+  // `PrefChangeRegistrar` observers that immediately re-register queue behind
+  // disk deletion.
   pref_service->ClearPref(path_pref);
   if (changed) {
     pref_service->CommitPendingWrite();
@@ -525,10 +556,10 @@ TranslateKitLanguagePackComponentManager::MakeInstaller(
   auto policy =
       std::make_unique<TranslateKitLanguagePackComponentInstallerPolicy>(
           pref_service, key, std::move(on_ready_callback));
+  CHECK_NE(token, 0u);
   policy->registration_token_ = token;
-  if (token != 0) {
-    policy->manager_ = weak_ptr_factory_.GetWeakPtr();
-  }
+  policy->manager_ = weak_ptr_factory_.GetWeakPtr();
+  policy->manager_task_runner_ = base::SequencedTaskRunner::GetCurrentDefault();
   return base::MakeRefCounted<ComponentInstaller>(
       std::move(policy), /*action_handler=*/nullptr, task_priority);
 }
@@ -538,7 +569,8 @@ bool TranslateKitLanguagePackComponentManager::IsRegistrationActive(
     uint64_t token) const {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   const PackState* state = base::FindPtrOrNull(pack_states_, key);
-  return state && !state->uninstall_after_registration && state->token == token;
+  return state && state->phase != PackPhase::kUninstalling &&
+         !state->uninstall_after_registration && state->token == token;
 }
 
 void TranslateKitLanguagePackComponentManager::StartRegistration(
@@ -601,13 +633,7 @@ void TranslateKitLanguagePackComponentManager::OnRegistrationComplete(
     return;
   }
   if (std::exchange(state->uninstall_after_registration, false)) {
-    state->phase = PackPhase::kIdle;
-    state->token = 0;
-    state->registered_with_cus = false;
-    MakeInstaller(/*pref_service=*/nullptr, key, /*token=*/0,
-                  base::RepeatingClosure(), base::TaskPriority::BEST_EFFORT)
-        ->Uninstall();
-    FlushPendingRegistration(key);
+    StartDirectUninstall(key);
     return;
   }
   state->phase = PackPhase::kIdle;
@@ -661,10 +687,15 @@ TranslateKitLanguagePackComponentManager::BeginUninstall(
   }
   if (state.phase == PackPhase::kRegistering && !state.registered_with_cus) {
     state.uninstall_after_registration = true;
-  } else {
+  } else if (state.phase != PackPhase::kUninstalling) {
     // Either `kIdle`, or re-entrantly called from `ComponentReady()` after
     // `RegisterComponent()` succeeded during `FinishRegistration()`.
-    state = PackState{};
+    const uint64_t policy_token =
+        std::exchange(state.registered_with_cus, false) ? state.token : 0;
+    state = PackState{
+        .phase = PackPhase::kUninstalling,
+        .token = policy_token,
+    };
     base::WeakPtr<Manager> weak = weak_ptr_factory_.GetWeakPtr();
     const std::string crx_id = GetPackComponentId(key);
     if (cus) {
@@ -678,12 +709,47 @@ TranslateKitLanguagePackComponentManager::BeginUninstall(
       return {};
     }
     if (!unregistered) {
-      MakeInstaller(/*pref_service=*/nullptr, key, /*token=*/0,
-                    base::RepeatingClosure(), base::TaskPriority::BEST_EFFORT)
-          ->Uninstall();
+      StartDirectUninstall(key);
+    } else if (policy_token == 0) {
+      PackState& current_state = GetOrCreatePackState(key);
+      current_state.phase = PackPhase::kIdle;
+      current_state.token = 0;
+      FlushPendingRegistration(key);
     }
   }
   return cancelled_callbacks;
+}
+
+void TranslateKitLanguagePackComponentManager::StartDirectUninstall(
+    LanguagePackKey key) {
+  PackState& state = GetOrCreatePackState(key);
+  state.phase = PackPhase::kUninstalling;
+  state.token = ++next_token_;
+  state.registered_with_cus = false;
+  MakeInstaller(/*pref_service=*/nullptr, key, state.token,
+                base::RepeatingClosure(), base::TaskPriority::BEST_EFFORT)
+      ->Uninstall();
+}
+
+void TranslateKitLanguagePackComponentManager::OnUninstallComplete(
+    LanguagePackKey key,
+    uint64_t token) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  PackState* state = base::FindPtrOrNull(pack_states_, key);
+  if (!state || state->token != token) {
+    return;
+  }
+  if (state->phase == PackPhase::kIdle) {
+    state->registered_with_cus = false;
+    state->token = 0;
+    return;
+  }
+  if (state->phase != PackPhase::kUninstalling) {
+    return;
+  }
+  state->phase = PackPhase::kIdle;
+  state->token = 0;
+  FlushPendingRegistration(key);
 }
 
 bool TranslateKitLanguagePackComponentManager::RunCallbacks(
@@ -737,15 +803,16 @@ void TranslateKitLanguagePackComponentManager::FlushPendingRegistration(
     std::vector<RegisteredCallback> callbacks =
         std::move(state->pending_registration->registered_callbacks);
     state->pending_registration.reset();
-    RunCallbacks(
-        std::move(callbacks), RegistrationResult::kAlreadyRegistered,
-        [this, cus, pref_service, &registered_pref, key, token]() {
-          const PackState* current = base::FindPtrOrNull(pack_states_, key);
-          return current && current->phase == PackPhase::kIdle &&
-                 current->registered_with_cus && current->token == token &&
-                 pref_service->GetBoolean(registered_pref) &&
-                 IsComponentRegistered(cus, key);
-        });
+    RunCallbacks(std::move(callbacks), RegistrationResult::kAlreadyRegistered,
+                 [this, cus, pref_service, &registered_pref, key, token]() {
+                   const PackState* current =
+                       base::FindPtrOrNull(pack_states_, key);
+                   return current && current->phase == PackPhase::kIdle &&
+                          current->registered_with_cus &&
+                          current->token == token && !IsUninstalling(key) &&
+                          pref_service->GetBoolean(registered_pref) &&
+                          IsComponentRegistered(cus, key);
+                 });
     return;
   }
   StartRegistration(key, *state);
