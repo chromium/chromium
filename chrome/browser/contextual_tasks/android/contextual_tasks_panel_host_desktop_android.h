@@ -5,6 +5,9 @@
 #ifndef CHROME_BROWSER_CONTEXTUAL_TASKS_ANDROID_CONTEXTUAL_TASKS_PANEL_HOST_DESKTOP_ANDROID_H_
 #define CHROME_BROWSER_CONTEXTUAL_TASKS_ANDROID_CONTEXTUAL_TASKS_PANEL_HOST_DESKTOP_ANDROID_H_
 
+#include <memory>
+
+#include "base/callback_list.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/memory/weak_ptr.h"
@@ -12,12 +15,16 @@
 #include "base/scoped_observation.h"
 #include "chrome/browser/context_sharing/tab_bottom_sheet/android/co_browse_views_bridge.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_panel_host.h"
+#include "chrome/browser/contextual_tasks/jni_headers/ContextualTasksSidePanelComponentProvider_shared_jni.h"
 #include "chrome/browser/ui/side_panel/side_panel_entry_observer.h"
 #include "chrome/browser/ui/side_panel/side_panel_native_view.h"
 #include "content/public/browser/web_contents_delegate.h"
+#include "content/public/browser/web_contents_observer.h"
 #include "third_party/blink/public/mojom/mediastream/media_stream.mojom-forward.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 class BrowserWindowInterface;
+class GURL;
 class SidePanelEntry;
 class SidePanelEntryScope;
 class SidePanelUI;
@@ -28,6 +35,7 @@ class FileChooserParams;
 
 namespace content {
 class FileSelectListener;
+class NavigationHandle;
 class RenderFrameHost;
 class WebContents;
 }  // namespace content
@@ -39,6 +47,7 @@ class Origin;
 namespace contextual_tasks {
 
 class ContextualTasksToast;
+class ContextualTasksUIBase;
 
 // Host class for the Contextual Tasks side panel on Android Desktop.
 // This class manages the lifecycle of the side panel entry, creates the
@@ -47,7 +56,8 @@ class ContextualTasksToast;
 class ContextualTasksPanelHostDesktopAndroid
     : public ContextualTasksPanelHost,
       public SidePanelEntryObserver,
-      public content::WebContentsDelegate {
+      public content::WebContentsDelegate,
+      public content::WebContentsObserver {
  public:
   explicit ContextualTasksPanelHostDesktopAndroid(
       BrowserWindowInterface* browser_window);
@@ -66,6 +76,12 @@ class ContextualTasksPanelHostDesktopAndroid
   content::WebContents* GetWebContents() override;
   content::WebContents* GetToolbarWebContents() override;
   void SetWebContents(content::WebContents* web_contents) override;
+  void SetErrorPageVisible(bool visible) override;
+  bool IsErrorPageVisible() const override;
+
+  // Toggles the visibility of the ghost loader overlay scrim.
+  void SetGhostLoaderVisible(bool visible);
+  bool IsGhostLoaderVisible() const;
 
   // SidePanelEntryObserver implementation:
   void OnEntryHidden(SidePanelEntry* entry,
@@ -91,7 +107,20 @@ class ContextualTasksPanelHostDesktopAndroid
                       scoped_refptr<content::FileSelectListener> listener,
                       const blink::mojom::FileChooserParams& params) override;
 
+  // content::WebContentsObserver implementation:
+  void DidStartNavigation(
+      content::NavigationHandle* navigation_handle) override;
+  void DidRedirectNavigation(
+      content::NavigationHandle* navigation_handle) override;
+  void DidFinishNavigation(
+      content::NavigationHandle* navigation_handle) override;
+  void DidFirstVisuallyNonEmptyPaint() override;
+  void DidStopLoading() override;
+  void WebContentsDestroyed() override;
+
  private:
+  class ToolbarWebContentsObserver;
+
   void MaybeRegisterEntry();
   SidePanelUI* GetSidePanelUI() const;
   SidePanelNativeView CreateView(SidePanelEntryScope& scope);
@@ -105,6 +134,14 @@ class ContextualTasksPanelHostDesktopAndroid
   // Lazily creates the persistent toolbar WebContents when
   // `kContextualTasksSidePanelRearchitecture` is enabled.
   void EnsureToolbarWebContentsCreated();
+
+  bool IsTaskWaitingForUrl() const;
+  ContextualTasksUIBase* GetToolbarUI();
+  void UpdatePendingNavigationState(const GURL& url);
+  void UpdateToolbarStateFromWebContents(content::WebContents* wc,
+                                         bool use_last_committed_url = false);
+  void OnThreadTitleChanged();
+  void UpdateScrimVisibility();
 
   void NotifySurfaceStateChanged(
       ContextualTasksPanelHost::SurfaceState state,
@@ -125,11 +162,18 @@ class ContextualTasksPanelHostDesktopAndroid
 
   raw_ptr<content::WebContents> web_contents_ = nullptr;
   std::unique_ptr<content::WebContents> toolbar_web_contents_;
+  std::unique_ptr<ToolbarWebContentsObserver> toolbar_web_contents_observer_;
   base::WeakPtr<tabs::TabInterface> tab_ref_;
+  jni_zero::ScopedJavaGlobalRef<JContextualTasksSidePanelComponentProvider>
+      component_provider_;
   std::unique_ptr<context_sharing::CoBrowseViewsBridge> co_browse_views_bridge_;
+  base::CallbackListSubscription thread_title_changed_subscription_;
 
   bool suppressed_for_testing_ = false;
   bool is_open_ = false;
+  bool ignore_next_stop_loading_for_about_blank_ = false;
+  bool is_ghost_loader_visible_ = false;
+  bool is_error_page_visible_ = false;
   std::unique_ptr<ContextualTasksToast> resize_toast_;
 
   base::WeakPtrFactory<ContextualTasksPanelHostDesktopAndroid> weak_factory_{

@@ -4,12 +4,14 @@
 
 #include "chrome/browser/contextual_tasks/android/contextual_tasks_panel_host_desktop_android.h"
 
+#include <cstdint>
 #include <memory>
 #include <optional>
 #include <string>
 #include <utility>
 #include <vector>
 
+#include "base/android/device_info.h"
 #include "base/files/file_path.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
@@ -21,13 +23,19 @@
 #include "base/test/scoped_feature_list.h"
 #include "base/time/time.h"
 #include "chrome/browser/content_settings/host_content_settings_map_factory.h"
+// Required for std::unique_ptr<ContextualTasksEligibilityManager> destruction
+// when constructing MockContextualTasksUiService with nullptr.
 #include "chrome/browser/contextual_tasks/contextual_tasks_eligibility_manager.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_panel_host.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_permission_controller.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_service_factory.h"
+#include "chrome/browser/contextual_tasks/contextual_tasks_ui_base.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_ui_service_factory.h"
+#include "chrome/browser/contextual_tasks/contextual_tasks_web_contents_user_data.h"
 #include "chrome/browser/contextual_tasks/mock_contextual_tasks_panel_controller.h"
 #include "chrome/browser/contextual_tasks/mock_contextual_tasks_ui_service.h"
+#include "chrome/browser/signin/chrome_signin_client_factory.h"
+#include "chrome/browser/signin/chrome_signin_client_test_util.h"
 #include "chrome/browser/tab_list/mock_tab_list_interface.h"
 #include "chrome/browser/ui/browser_window/test/mock_browser_window_interface.h"
 #include "chrome/browser/ui/side_panel/mock_side_panel_ui.h"
@@ -47,6 +55,9 @@
 #include "components/permissions/test/permission_test_util.h"
 #include "components/strings/grit/components_strings.h"
 #include "components/tabs/public/mock_tab_interface.h"
+#include "components/variations/scoped_variations_ids_provider.h"
+#include "components/variations/variations_ids_provider.h"
+#include "content/public/browser/browser_context.h"
 #include "content/public/browser/file_select_listener.h"
 #include "content/public/browser/frame_tree_node_id.h"
 #include "content/public/browser/global_routing_id.h"
@@ -63,6 +74,7 @@
 #include "content/public/test/navigation_simulator.h"
 #include "content/public/test/test_renderer_host.h"
 #include "content/public/test/web_contents_tester.h"
+#include "services/network/test/test_url_loader_factory.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/common/input/web_input_event.h"
@@ -70,6 +82,7 @@
 #include "third_party/blink/public/mojom/choosers/file_chooser.mojom.h"
 #include "third_party/blink/public/mojom/mediastream/media_stream.mojom.h"
 #include "third_party/blink/public/mojom/window_features/window_features.mojom.h"
+#include "third_party/lens_server_proto/search_communication.pb.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/base/mojom/window_open_disposition.mojom.h"
 #include "ui/base/page_transition_types.h"
@@ -971,15 +984,17 @@ class ContextualTasksPanelHostDesktopAndroidToolbarScrimTest
     second_panel_contents_.reset();
     panel_contents_.reset();
     tab_list_registration_.reset();
+    ui_service_ = nullptr;
     profile_.reset();
+    scoped_variations_ids_provider_.reset();
     rvh_test_enabler_.reset();
     task_environment_.reset();
   }
 
   void InitHost(bool enable_rearchitecture) {
     if (enable_rearchitecture) {
-      feature_list_.InitAndEnableFeature(
-          kContextualTasksSidePanelRearchitecture);
+      feature_list_.InitWithFeatures(
+          {kContextualTasks, kContextualTasksSidePanelRearchitecture}, {});
     } else {
       feature_list_.InitAndDisableFeature(
           kContextualTasksSidePanelRearchitecture);
@@ -988,7 +1003,37 @@ class ContextualTasksPanelHostDesktopAndroidToolbarScrimTest
     // races with ThreadPool worker threads.
     task_environment_.emplace();
     rvh_test_enabler_.emplace();
-    profile_ = TestingProfile::Builder().Build();
+
+    scoped_variations_ids_provider_.emplace(
+        variations::VariationsIdsProvider::Mode::kUseSignedInState);
+
+    TestingProfile::Builder profile_builder;
+    profile_builder.AddTestingFactory(
+        ChromeSigninClientFactory::GetInstance(),
+        base::BindRepeating(&BuildChromeSigninClientWithURLLoader,
+                            &test_url_loader_factory_));
+    profile_builder.AddTestingFactory(
+        ContextualTasksServiceFactory::GetInstance(),
+        base::BindRepeating(&BuildMockContextualTasksService));
+    profile_ = profile_builder.Build();
+
+    auto* contextual_tasks_service =
+        ContextualTasksServiceFactory::GetForProfile(profile_.get());
+    auto ui_service =
+        std::make_unique<NiceMock<MockContextualTasksUiService>>(
+            profile_.get(), contextual_tasks_service,
+            /*identity_manager=*/nullptr,
+            /*aim_eligibility_service=*/nullptr,
+            /*eligibility_manager=*/nullptr,
+            /*cookie_synchronizer=*/nullptr);
+    ui_service_ = ui_service.get();
+    ContextualTasksUiServiceFactory::GetInstance()->SetTestingFactory(
+        profile_.get(),
+        base::BindLambdaForTesting([service = std::move(ui_service)](
+                                       content::BrowserContext*) mutable
+                                       -> std::unique_ptr<KeyedService> {
+          return std::move(service);
+        }));
 
     ON_CALL(mock_browser_, GetProfile())
         .WillByDefault(Return(profile_.get()));
@@ -1009,7 +1054,11 @@ class ContextualTasksPanelHostDesktopAndroidToolbarScrimTest
   base::test::ScopedFeatureList feature_list_;
   std::optional<content::BrowserTaskEnvironment> task_environment_;
   std::optional<content::RenderViewHostTestEnabler> rvh_test_enabler_;
+  std::optional<variations::test::ScopedVariationsIdsProvider>
+      scoped_variations_ids_provider_;
+  network::TestURLLoaderFactory test_url_loader_factory_;
   std::unique_ptr<TestingProfile> profile_;
+  raw_ptr<MockContextualTasksUiService> ui_service_ = nullptr;
   ui::UnownedUserDataHost unowned_user_data_host_;
   NiceMock<MockBrowserWindowInterface> mock_browser_;
   NiceMock<MockTabListInterface> mock_tab_list_;
@@ -1051,6 +1100,199 @@ TEST_F(ContextualTasksPanelHostDesktopAndroidToolbarScrimTest,
 
   host_->SetWebContents(second_panel_contents_.get());
   EXPECT_EQ(toolbar_wc, host_->GetToolbarWebContents());
+}
+
+TEST_F(ContextualTasksPanelHostDesktopAndroidToolbarScrimTest,
+       SetErrorPageVisible_PrecedenceOverGhostLoader) {
+  InitHost(/*enable_rearchitecture=*/true);
+  host_->SetWebContents(panel_contents_.get());
+
+  EXPECT_FALSE(host_->IsGhostLoaderVisible());
+  EXPECT_FALSE(host_->IsErrorPageVisible());
+
+  host_->SetGhostLoaderVisible(true);
+  EXPECT_TRUE(host_->IsGhostLoaderVisible());
+  EXPECT_FALSE(host_->IsErrorPageVisible());
+
+  // Error scrim takes precedence over ghost loader.
+  host_->SetErrorPageVisible(true);
+  EXPECT_TRUE(host_->IsErrorPageVisible());
+  EXPECT_FALSE(host_->IsGhostLoaderVisible());
+
+  // Clearing error scrim reveals the ghost loader again.
+  host_->SetErrorPageVisible(false);
+  EXPECT_FALSE(host_->IsErrorPageVisible());
+  EXPECT_TRUE(host_->IsGhostLoaderVisible());
+
+  host_->SetGhostLoaderVisible(false);
+  EXPECT_FALSE(host_->IsGhostLoaderVisible());
+}
+
+TEST_F(ContextualTasksPanelHostDesktopAndroidToolbarScrimTest,
+       ScrimVisibility_IgnoredWhenRearchitectureDisabled) {
+  InitHost(/*enable_rearchitecture=*/false);
+
+  host_->SetErrorPageVisible(true);
+  host_->SetGhostLoaderVisible(true);
+  EXPECT_FALSE(host_->IsErrorPageVisible());
+  EXPECT_FALSE(host_->IsGhostLoaderVisible());
+}
+
+TEST_F(ContextualTasksPanelHostDesktopAndroidToolbarScrimTest,
+       SetErrorPageVisible_BeforeAttachPersistsAcrossAttach) {
+  InitHost(/*enable_rearchitecture=*/true);
+
+  host_->SetErrorPageVisible(true);
+  EXPECT_TRUE(host_->IsErrorPageVisible());
+  host_->SetWebContents(panel_contents_.get());
+  EXPECT_TRUE(host_->IsErrorPageVisible());
+}
+
+TEST_F(ContextualTasksPanelHostDesktopAndroidToolbarScrimTest,
+       NavigationObserver_TogglesGhostLoaderOnNonAiAndDismissesOnPaint) {
+  InitHost(/*enable_rearchitecture=*/true);
+  host_->SetWebContents(panel_contents_.get());
+
+  const GURL non_ai_url("https://www.google.com/search?q=test");
+  const GURL ai_url("https://www.google.com/search?udm=50");
+  ON_CALL(*ui_service_, IsAiUrl(non_ai_url)).WillByDefault(Return(false));
+  ON_CALL(*ui_service_, IsSearchResultsUrl(non_ai_url))
+      .WillByDefault(Return(true));
+  ON_CALL(*ui_service_, IsAiUrl(ai_url)).WillByDefault(Return(true));
+
+  // Starting a non-AI navigation shows the ghost loader.
+  auto non_ai_nav = content::NavigationSimulator::CreateBrowserInitiated(
+      non_ai_url, panel_contents_.get());
+  non_ai_nav->Start();
+  EXPECT_TRUE(host_->IsGhostLoaderVisible());
+
+  // Keep loading after Commit() so DidStopLoading() does not dismiss early,
+  // ensuring DidFirstVisuallyNonEmptyPaint() drives dismissal.
+  non_ai_nav->SetKeepLoading(true);
+  non_ai_nav->Commit();
+  EXPECT_TRUE(host_->IsGhostLoaderVisible());
+  host_->DidFirstVisuallyNonEmptyPaint();
+  EXPECT_FALSE(host_->IsGhostLoaderVisible());
+
+  // Starting an AI navigation keeps the ghost loader hidden.
+  auto ai_nav = content::NavigationSimulator::CreateBrowserInitiated(
+      ai_url, panel_contents_.get());
+  ai_nav->Start();
+  EXPECT_FALSE(host_->IsGhostLoaderVisible());
+
+  // Starting a non-committable external navigation does not flash the ghost
+  // loader.
+  const GURL external_url("https://example.com/page");
+  ON_CALL(*ui_service_, IsAiUrl(external_url)).WillByDefault(Return(false));
+  auto external_nav = content::NavigationSimulator::CreateBrowserInitiated(
+      external_url, panel_contents_.get());
+  external_nav->Start();
+  EXPECT_FALSE(host_->IsGhostLoaderVisible());
+}
+
+TEST_F(ContextualTasksPanelHostDesktopAndroidToolbarScrimTest,
+       WebContentsDestroyed_ClearsObservedWebContentsAndGhostLoader) {
+  InitHost(/*enable_rearchitecture=*/true);
+  host_->SetWebContents(panel_contents_.get());
+  host_->SetGhostLoaderVisible(true);
+  EXPECT_TRUE(host_->IsGhostLoaderVisible());
+
+  // Destroying the attached WebContents must not leave web_contents_ dangling.
+  panel_contents_.reset();
+  EXPECT_EQ(nullptr, host_->GetWebContents());
+  EXPECT_FALSE(host_->IsGhostLoaderVisible());
+}
+
+TEST_F(ContextualTasksPanelHostDesktopAndroidToolbarScrimTest,
+       NavigationObserver_RedirectAndStopLoadingAndAboutBlank) {
+  InitHost(/*enable_rearchitecture=*/true);
+  host_->SetWebContents(panel_contents_.get());
+
+  const GURL non_ai_url("https://www.google.com/search?q=test");
+  const GURL ai_url("https://www.google.com/search?udm=50");
+  ON_CALL(*ui_service_, IsAiUrl(non_ai_url)).WillByDefault(Return(false));
+  ON_CALL(*ui_service_, IsSearchResultsUrl(non_ai_url))
+      .WillByDefault(Return(true));
+  ON_CALL(*ui_service_, IsAiUrl(ai_url)).WillByDefault(Return(true));
+
+  // Redirect from AI URL to committable non-AI URL shows ghost loader, and
+  // committing + DidStopLoading dismisses it.
+  auto nav = content::NavigationSimulator::CreateBrowserInitiated(
+      ai_url, panel_contents_.get());
+  nav->Start();
+  EXPECT_FALSE(host_->IsGhostLoaderVisible());
+  nav->Redirect(non_ai_url);
+  EXPECT_TRUE(host_->IsGhostLoaderVisible());
+  nav->Commit();
+  EXPECT_FALSE(host_->IsGhostLoaderVisible());
+
+  // Starting about:blank sets ignore_next_stop_loading_for_about_blank_ so the
+  // subsequent DidStopLoading does not dismiss an active ghost loader.
+  host_->SetGhostLoaderVisible(true);
+  auto blank_nav = content::NavigationSimulator::CreateBrowserInitiated(
+      GURL("about:blank"), panel_contents_.get());
+  blank_nav->Start();
+  blank_nav->Commit();
+  EXPECT_TRUE(host_->IsGhostLoaderVisible());
+}
+
+TEST_F(ContextualTasksPanelHostDesktopAndroidToolbarScrimTest,
+       ToolbarCommitAndThreadTitleChangeSyncSafely) {
+  // Ensure `ContextualTasksUIConfig::IsWebUIEnabled()` returns true even on
+  // non-desktop Android bots so the toolbar WebUI controller is created.
+  base::android::device_info::set_is_desktop_for_testing(true);
+  base::ScopedClosureRunner reset_form_factor(base::BindOnce(
+      &base::android::device_info::reset_is_desktop_for_testing));
+
+  InitHost(/*enable_rearchitecture=*/true);
+  host_->SetWebContents(panel_contents_.get());
+
+  const GURL ai_url("https://www.google.com/search?udm=50");
+  ON_CALL(*ui_service_, IsAiUrl(ai_url)).WillByDefault(Return(true));
+  content::NavigationSimulator::NavigateAndCommitFromBrowser(
+      panel_contents_.get(), ai_url);
+
+  // Committing the toolbar WebContents triggers ToolbarWebContentsObserver and
+  // syncs toolbar state from the attached panel WebContents.
+  content::WebContents* toolbar_wc = host_->GetToolbarWebContents();
+  ASSERT_NE(nullptr, toolbar_wc);
+  content::NavigationSimulator::NavigateAndCommitFromBrowser(
+      toolbar_wc, GURL(chrome::kChromeUIContextualTasksToolbarURL));
+  ContextualTasksUIBase* toolbar_ui =
+      ContextualTasksUIBase::FromWebContents(toolbar_wc);
+  ASSERT_NE(nullptr, toolbar_ui);
+  EXPECT_TRUE(toolbar_ui->IsAiPage());
+  EXPECT_EQ(toolbar_ui->GetThreadTitle(), std::nullopt);
+
+  // Updating the thread title on user data triggers OnThreadTitleChanged().
+  lens::SearchToClientMessage message;
+  message.mutable_update_thread_title()->set_title("Test Thread");
+  std::vector<uint8_t> bytes(message.ByteSizeLong());
+  ASSERT_TRUE(message.SerializeToArray(bytes.data(), bytes.size()));
+  auto* user_data =
+      ContextualTasksWebContentsUserData::GetOrCreateForWebContents(
+          panel_contents_.get());
+  ASSERT_TRUE(user_data->OnSearchMessageReceived(bytes));
+  EXPECT_EQ(toolbar_ui->GetThreadTitle(), "Test Thread");
+  EXPECT_EQ(panel_contents_.get(), host_->GetWebContents());
+}
+
+TEST_F(ContextualTasksPanelHostDesktopAndroidToolbarScrimTest,
+       SetWebContents_ShowsGhostLoaderWhenAttachingLoadingNonAiContents) {
+  InitHost(/*enable_rearchitecture=*/true);
+
+  const GURL non_ai_url("https://www.google.com/search?q=loading");
+  ON_CALL(*ui_service_, IsAiUrl(non_ai_url)).WillByDefault(Return(false));
+  ON_CALL(*ui_service_, IsSearchResultsUrl(non_ai_url))
+      .WillByDefault(Return(true));
+
+  auto nav = content::NavigationSimulator::CreateBrowserInitiated(
+      non_ai_url, panel_contents_.get());
+  nav->Start();
+  ASSERT_TRUE(panel_contents_->IsLoading());
+
+  host_->SetWebContents(panel_contents_.get());
+  EXPECT_TRUE(host_->IsGhostLoaderVisible());
 }
 
 }  // namespace

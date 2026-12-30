@@ -572,6 +572,7 @@ source_set("ui_impl") {
     ]
     public_deps = [ ":jni_headers" ]
     deps += [
+      "//chrome/app:branded_strings",
       "//chrome/browser/android:tabs_public",
       "//chrome/browser/android:window_color_provider_delegate",
       "//chrome/browser/context_sharing/tab_bottom_sheet/android",
