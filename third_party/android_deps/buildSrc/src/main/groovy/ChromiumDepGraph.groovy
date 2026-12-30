@@ -38,9 +38,6 @@ class ChromiumDepGraph {
             com_android_extensions_xr_extensions_xr: new PropertyOverride(
                     licenseUrl: 'https://www.apache.org/licenses/LICENSE-2.0.txt',
                     licenseName: 'Apache-2.0'),
-            com_github_kevinstern_software_and_algorithms: new PropertyOverride(
-                    licenseUrl: 'https://raw.githubusercontent.com/KevinStern/software-and-algorithms/master/LICENSE',
-                    licenseName: 'MIT'),
             com_google_android_datatransport_transport_api: new PropertyOverride(
                     description: 'Interfaces for data logging in gmscore SDKs.'),
             com_google_android_gms_play_services_cloud_messaging: new PropertyOverride(
@@ -90,18 +87,12 @@ class ChromiumDepGraph {
                     description: 'Bridge interfaces for Firebase analytics into gmscore.'),
             com_google_firebase_firebase_messaging: new PropertyOverride(
                     description: 'Firebase Cloud Messaging SDK to send and receive push messages via FCM.'),
-            com_google_googlejavaformat_google_java_format: new PropertyOverride(
-                    licenseUrl: 'https://www.apache.org/licenses/LICENSE-2.0.txt',
-                    licenseName: 'Apache-2.0'),
             com_google_guava_failureaccess: new PropertyOverride(
                     licenseUrl: 'https://www.apache.org/licenses/LICENSE-2.0.txt',
                     licenseName: 'Apache 2.0'),
             com_google_guava_guava: new PropertyOverride(
                     cpePrefix: 'cpe:/a:google:guava',
                     licenseUrl: 'https://www.apache.org/licenses/LICENSE-2.0.txt',
-                    licenseName: 'Apache 2.0'),
-            com_google_jimfs_jimfs: new PropertyOverride(
-                    licenseUrl: 'https://raw.githubusercontent.com/google/jimfs/refs/heads/master/LICENSE',
                     licenseName: 'Apache 2.0'),
             com_google_mlkit_common: new PropertyOverride(
                     licenseUrl: 'https://www.apache.org/licenses/LICENSE-2.0.txt',
@@ -135,12 +126,6 @@ class ChromiumDepGraph {
                     cpePrefix: 'cpe:/a:google:protobuf-javalite',
                     licenseUrl: 'https://raw.githubusercontent.com/protocolbuffers/protobuf/master/LICENSE',
                     licenseName: 'BSD'),
-            io_github_eisop_dataflow_errorprone: new PropertyOverride(
-                    licenseName: 'GPL-2.0-with-classpath-exception',
-                    licenseUrl: 'https://www.gnu.org/software/classpath/license.html'),
-            io_github_java_diff_utils_java_diff_utils: new PropertyOverride(
-                    licenseUrl: 'https://raw.githubusercontent.com/java-diff-utils/java-diff-utils/refs/heads/master/LICENSE',
-                    licenseName: 'Apache 2.0'),
             io_grpc_grpc_api: new PropertyOverride(
                     cpePrefix: 'cpe:/a:grpc:grpc',
                     licenseUrl: 'https://raw.githubusercontent.com/grpc/grpc-java/refs/heads/master/LICENSE',
@@ -186,12 +171,6 @@ class ChromiumDepGraph {
             org_checkerframework_checker_util: new PropertyOverride(
                     licenseUrl: 'https://raw.githubusercontent.com/typetools/checker-framework/master/checker-util/LICENSE.txt',
                     licenseName: 'MIT'),
-            org_commonmark_commonmark: new PropertyOverride(
-                    licenseUrl: 'https://raw.githubusercontent.com/commonmark/commonmark-java/main/LICENSE.txt',
-                    licenseName: 'BSD-2-Clause'),
-            org_commonmark_commonmark_ext_gfm_tables: new PropertyOverride(
-                    licenseUrl: 'https://raw.githubusercontent.com/commonmark/commonmark-java/main/LICENSE.txt',
-                    licenseName: 'BSD-2-Clause'),
             org_conscrypt_conscrypt_openjdk_uber: new PropertyOverride(
                     licenseUrl: 'https://raw.githubusercontent.com/google/conscrypt/master/LICENSE',
                     licenseName: 'Apache 2.0'),
@@ -270,9 +249,6 @@ class ChromiumDepGraph {
             org_robolectric_utils_reflector: new PropertyOverride(
                     licenseName: 'Apache-2.0, MIT',
                     licenseUrl: 'https://raw.githubusercontent.com/robolectric/robolectric/master/LICENSE'),
-            org_safere_safere: new PropertyOverride(
-                    licenseUrl: 'https://raw.githubusercontent.com/eaftan/safere/main/LICENSE',
-                    licenseName: 'BSD'),
             io_reactivex_rxjava3_rxjava: new PropertyOverride(
                     exclude: true),  // An unnecessary dep of androidx.xr.runtime.
             org_jetbrains_kotlinx_kotlinx_coroutines_reactive: new PropertyOverride(

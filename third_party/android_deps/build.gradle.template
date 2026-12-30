@@ -29,7 +29,6 @@ dependencies {
 
     // Libraries from Google:
     compileLatest 'com.google.protobuf:protobuf-javalite:+'
-    compileLatest 'com.google.android.libraries.identity.googleid:googleid:+'
     compileLatest 'com.google.android.material:material:+'
     compileLatest 'com.google.android.play:app-update:+'
     compileLatest 'com.google.android.play:feature-delivery:+'
@@ -71,7 +70,6 @@ dependencies {
     // Other libraries
     compileLatest 'com.airbnb.android:lottie:+'
     compileLatest 'com.google.errorprone:error_prone_annotations:+'
-    testCompileLatest 'com.google.errorprone:error_prone_test_helpers:+'
     compileLatest 'org.jspecify:jspecify:+'
     compileLatest 'javax.inject:javax.inject:+'
     compileLatest 'javax.annotation:javax.annotation-api:+'
