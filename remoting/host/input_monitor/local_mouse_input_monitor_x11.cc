@@ -10,11 +10,11 @@
 #include <optional>
 #include <utility>
 
+#include "base/check.h"
 #include "base/compiler_specific.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
 #include "base/location.h"
-#include "base/logging.h"
 #include "base/memory/raw_ptr.h"
 #include "base/sequence_checker.h"
 #include "base/task/single_thread_task_runner.h"
@@ -59,10 +59,12 @@ std::optional<ui::EventType> RawEventOpcodeToUiEventType(
 LocalMouseInputMonitorX11::LocalMouseInputMonitorX11(
     scoped_refptr<base::SingleThreadTaskRunner> caller_task_runner,
     scoped_refptr<base::SingleThreadTaskRunner> input_task_runner,
-    LocalInputMonitor::PointerMoveCallback on_mouse_move)
+    LocalInputMonitor::PointerMoveCallback on_mouse_move,
+    base::OnceClosure disconnect_callback)
     : core_(new Core(caller_task_runner,
                      input_task_runner,
-                     std::move(on_mouse_move))) {
+                     std::move(on_mouse_move),
+                     std::move(disconnect_callback))) {
   core_->Start();
 }
 
@@ -74,11 +76,14 @@ LocalMouseInputMonitorX11::~LocalMouseInputMonitorX11() {
 LocalMouseInputMonitorX11::Core::Core(
     scoped_refptr<base::SingleThreadTaskRunner> caller_task_runner,
     scoped_refptr<base::SingleThreadTaskRunner> input_task_runner,
-    LocalInputMonitor::PointerMoveCallback on_mouse_move)
+    LocalInputMonitor::PointerMoveCallback on_mouse_move,
+    base::OnceClosure disconnect_callback)
     : caller_task_runner_(caller_task_runner),
       input_task_runner_(input_task_runner),
-      on_mouse_move_(std::move(on_mouse_move)) {
+      on_mouse_move_(std::move(on_mouse_move)),
+      disconnect_callback_(std::move(disconnect_callback)) {
   DCHECK(caller_task_runner_->BelongsToCurrentThread());
+  CHECK(disconnect_callback_);
 }
 
 void LocalMouseInputMonitorX11::Core::Start() {
@@ -102,13 +107,15 @@ void LocalMouseInputMonitorX11::Core::StartOnInputThread() {
   DCHECK(!connection_);
 
   connection_ = x11::Connection::Get();
-  connection_->AddEventObserver(this);
 
-  if (!connection_->xinput().present()) {
-    LOG(ERROR) << "X Input extension not available.";
+  if (!IsXInputAvailable(connection_)) {
+    // Local input could not interrupt the remote user, so report the failure
+    // instead of continuing unmonitored.
+    caller_task_runner_->PostTask(FROM_HERE, std::move(disconnect_callback_));
     return;
   }
 
+  connection_->AddEventObserver(this);
   xtest_device_ids_ = GetXTestDeviceIds(connection_);
 
   auto mask = CommonXIEventMaskForRootWindow(connection_->xinput_version());

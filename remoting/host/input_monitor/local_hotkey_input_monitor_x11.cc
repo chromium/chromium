@@ -6,10 +6,10 @@
 
 #include <utility>
 
+#include "base/check.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
 #include "base/location.h"
-#include "base/logging.h"
 #include "remoting/host/input_monitor/local_input_monitor_x11_common.h"
 #include "ui/gfx/x/future.h"
 #include "ui/gfx/x/keysyms/keysyms.h"
@@ -63,13 +63,15 @@ void LocalHotkeyInputMonitorX11::Core::StartOnInputThread() {
   DCHECK(!connection_);
 
   connection_ = x11::Connection::Get();
-  connection_->AddEventObserver(this);
 
-  if (!connection_->xinput().present()) {
-    LOG(ERROR) << "X Input extension not available.";
+  if (!IsXInputAvailable(connection_)) {
+    // The local user could not use the shortcut to stop the session, so report
+    // the failure instead of continuing without it.
+    caller_task_runner_->PostTask(FROM_HERE, std::move(disconnect_callback_));
     return;
   }
 
+  connection_->AddEventObserver(this);
   UpdateXTestDeviceIds();
 
   auto mask = CommonXIEventMaskForRootWindow(connection_->xinput_version());

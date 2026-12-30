@@ -6,10 +6,13 @@
 #include <memory>
 #include <utility>
 
+#include "base/memory/scoped_refptr.h"
 #include "base/run_loop.h"
 #include "base/test/task_environment.h"
 #include "base/test/test_future.h"
+#include "base/test/test_simple_task_runner.h"
 #include "remoting/host/input_monitor/local_hotkey_input_monitor.h"
+#include "remoting/host/input_monitor/local_input_monitor_x11_common.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/gfx/x/connection.h"
 #include "ui/gfx/x/event.h"
@@ -112,6 +115,26 @@ class LocalHotkeyInputMonitorX11Test : public testing::Test {
   base::test::TestFuture<void> disconnect_future_;
   std::unique_ptr<LocalHotkeyInputMonitor> monitor_;
 };
+
+TEST_F(LocalHotkeyInputMonitorX11Test, ReportsErrorWhenXInputIsUnavailable) {
+  auto xinput_unavailable = ForceXInputUnavailableForTesting();
+  auto caller_task_runner = task_environment_.GetMainThreadTaskRunner();
+  auto input_task_runner = base::MakeRefCounted<base::TestSimpleTaskRunner>();
+  base::test::TestFuture<void> error_future;
+  std::unique_ptr<LocalHotkeyInputMonitor> monitor =
+      LocalHotkeyInputMonitor::Create(caller_task_runner, input_task_runner,
+                                      caller_task_runner,
+                                      error_future.GetCallback());
+
+  // The error must be posted to the caller's task runner, not run on the input
+  // task runner.
+  input_task_runner->RunPendingTasks();
+  EXPECT_FALSE(error_future.IsReady());
+  EXPECT_TRUE(error_future.Wait());
+
+  monitor.reset();
+  input_task_runner->RunPendingTasks();
+}
 
 TEST_F(LocalHotkeyInputMonitorX11Test, LocalCtrlAltEscTriggersDisconnect) {
   DispatchRawKeyEvent(XK_Control_L, /*down=*/true, local_keyboard_id_);

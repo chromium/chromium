@@ -10,9 +10,11 @@
 #include "base/containers/span.h"
 #include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ptr.h"
+#include "base/memory/scoped_refptr.h"
 #include "base/run_loop.h"
 #include "base/test/task_environment.h"
 #include "base/test/test_future.h"
+#include "base/test/test_simple_task_runner.h"
 #include "remoting/host/input_monitor/local_hotkey_input_monitor.h"
 #include "remoting/host/input_monitor/local_input_monitor.h"
 #include "remoting/host/input_monitor/local_input_monitor_x11_common.h"
@@ -176,6 +178,26 @@ class LocalMouseInputMonitorX11Test : public testing::Test {
       pointer_move_future_;
   std::unique_ptr<LocalInputMonitor> monitor_;
 };
+
+TEST_F(LocalMouseInputMonitorX11Test, ReportsErrorWhenXInputIsUnavailable) {
+  auto xinput_unavailable = ForceXInputUnavailableForTesting();
+  auto input_task_runner = base::MakeRefCounted<base::TestSimpleTaskRunner>();
+  base::test::TestFuture<void> error_future;
+  std::unique_ptr<LocalInputMonitor> monitor = LocalInputMonitor::Create(
+      input_task_runner, task_environment_.GetMainThreadTaskRunner());
+  monitor->StartMonitoring(base::DoNothing(),
+                           LocalInputMonitor::KeyPressedCallback(),
+                           error_future.GetRepeatingCallback());
+
+  // The error must be posted to the caller's task runner, not run on the input
+  // task runner.
+  input_task_runner->RunPendingTasks();
+  EXPECT_FALSE(error_future.IsReady());
+  EXPECT_TRUE(error_future.Wait());
+
+  monitor.reset();
+  input_task_runner->RunPendingTasks();
+}
 
 TEST_F(LocalMouseInputMonitorX11Test, LocalMotionTriggersCallback) {
   DispatchRawMotionEvent(local_pointer_id_);

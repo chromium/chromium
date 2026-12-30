@@ -4,11 +4,19 @@
 
 #include "remoting/host/input_monitor/local_input_monitor_x11_common.h"
 
+#include "base/auto_reset.h"
+#include "base/check_is_test.h"
 #include "base/containers/span.h"
 #include "base/logging.h"
 #include "ui/gfx/x/future.h"
 
 namespace remoting {
+
+namespace {
+
+bool g_force_xinput_unavailable_for_testing = false;
+
+}  // namespace
 
 x11::Input::XIEventMask CommonXIEventMaskForRootWindow(
     x11::Connection::ExtensionVersion xinput_version) {
@@ -43,6 +51,20 @@ base::flat_set<x11::Input::DeviceId> GetXTestDeviceIds(
     }
   }
   return xtest_device_ids;
+}
+
+bool IsXInputAvailable(x11::Connection* connection) {
+  bool available = connection->xinput().present();
+  if (g_force_xinput_unavailable_for_testing) {
+    CHECK_IS_TEST();
+    available = false;
+  }
+  LOG_IF(ERROR, !available) << "X Input extension not available.";
+  return available;
+}
+
+base::AutoReset<bool> ForceXInputUnavailableForTesting() {
+  return base::AutoReset<bool>(&g_force_xinput_unavailable_for_testing, true);
 }
 
 }  // namespace remoting

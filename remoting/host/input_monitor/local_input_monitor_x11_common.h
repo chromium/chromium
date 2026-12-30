@@ -5,6 +5,7 @@
 #ifndef REMOTING_HOST_INPUT_MONITOR_LOCAL_INPUT_MONITOR_X11_COMMON_H_
 #define REMOTING_HOST_INPUT_MONITOR_LOCAL_INPUT_MONITOR_X11_COMMON_H_
 
+#include "base/auto_reset.h"
 #include "base/containers/flat_set.h"
 #include "ui/events/devices/x11/xinput_util.h"
 #include "ui/gfx/x/connection.h"
@@ -23,6 +24,15 @@ x11::Input::XIEventMask CommonXIEventMaskForRootWindow(
 // XTEST devices ("XTEST keyboard" and "XTEST pointer").
 base::flat_set<x11::Input::DeviceId> GetXTestDeviceIds(
     x11::Connection* connection);
+
+// Returns true if the X Input extension, which the X11 local input monitors
+// need, is available. Logs an error if it is not. `connection` must not be
+// null.
+bool IsXInputAvailable(x11::Connection* connection);
+
+// Makes `IsXInputAvailable()` return false while the returned `base::AutoReset`
+// is alive.
+base::AutoReset<bool> ForceXInputUnavailableForTesting();
 
 }  // namespace remoting
 

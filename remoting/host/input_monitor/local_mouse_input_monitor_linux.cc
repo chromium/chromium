@@ -20,7 +20,8 @@ std::unique_ptr<LocalPointerInputMonitor> LocalPointerInputMonitor::Create(
     LocalInputMonitor::PointerMoveCallback on_mouse_move,
     base::OnceClosure disconnect_callback) {
   return std::make_unique<LocalMouseInputMonitorX11>(
-      caller_task_runner, input_task_runner, std::move(on_mouse_move));
+      caller_task_runner, input_task_runner, std::move(on_mouse_move),
+      std::move(disconnect_callback));
 }
 
 }  // namespace remoting

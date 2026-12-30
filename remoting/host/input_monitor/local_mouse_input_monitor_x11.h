@@ -6,6 +6,7 @@
 #define REMOTING_HOST_INPUT_MONITOR_LOCAL_MOUSE_INPUT_MONITOR_X11_H_
 
 #include "base/containers/flat_set.h"
+#include "base/functional/callback.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/ref_counted.h"
 #include "base/sequence_checker.h"
@@ -26,7 +27,8 @@ class LocalMouseInputMonitorX11 : public LocalPointerInputMonitor {
   LocalMouseInputMonitorX11(
       scoped_refptr<base::SingleThreadTaskRunner> caller_task_runner,
       scoped_refptr<base::SingleThreadTaskRunner> input_task_runner,
-      LocalInputMonitor::PointerMoveCallback on_mouse_move);
+      LocalInputMonitor::PointerMoveCallback on_mouse_move,
+      base::OnceClosure disconnect_callback);
   LocalMouseInputMonitorX11(const LocalMouseInputMonitorX11&) = delete;
   LocalMouseInputMonitorX11& operator=(const LocalMouseInputMonitorX11&) =
       delete;
@@ -39,7 +41,8 @@ class LocalMouseInputMonitorX11 : public LocalPointerInputMonitor {
    public:
     Core(scoped_refptr<base::SingleThreadTaskRunner> caller_task_runner,
          scoped_refptr<base::SingleThreadTaskRunner> input_task_runner,
-         LocalInputMonitor::PointerMoveCallback on_mouse_move);
+         LocalInputMonitor::PointerMoveCallback on_mouse_move,
+         base::OnceClosure disconnect_callback);
     Core(const Core&) = delete;
     Core& operator=(const Core&) = delete;
     void Start();
@@ -64,6 +67,9 @@ class LocalMouseInputMonitorX11 : public LocalPointerInputMonitor {
 
     // Used to send pointer and touch event notifications.
     LocalInputMonitor::PointerMoveCallback on_mouse_move_;
+
+    // Posted to `caller_task_runner_` if pointer input cannot be monitored.
+    base::OnceClosure disconnect_callback_;
 
     // Cached XTEST device IDs to ignore synthetic events.
     base::flat_set<x11::Input::DeviceId> xtest_device_ids_;
