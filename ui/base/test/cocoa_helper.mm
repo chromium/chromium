@@ -4,6 +4,7 @@
 
 #import "ui/base/test/cocoa_helper.h"
 
+#import <Cocoa/Cocoa.h>
 #include <objc/message.h>
 #include <objc/runtime.h>
 
@@ -170,11 +171,21 @@ CocoaTestHelper::CocoaTestHelper() {
   // to zero for testing purposes. That way they take effect immediately.
   NSAnimationContext.currentContext.duration = 0.0;
 
-  // The above does not affect window-resize time, such as for an
-  // attached sheet dropping in.  Set that duration for the current
-  // process (this is not persisted).  Empirically, the value of 0.0
-  // is ignored.
-  NSDictionary* dict = @{@"NSWindowResizeTime" : @"0.01"};
+  // The above does not affect window-resize time (such as for an attached sheet
+  // dropping in) or automatic window order-in/order-out animations
+  // (`_NSWindowTransformAnimation`), which macOS 26+ enables for ordinary
+  // windows by default. Configure both for the current process (neither is
+  // persisted). Empirically, a resize time of 0.0 is ignored.
+  //
+  // Disabling automatic window animations also works around a macOS 26 AppKit
+  // race (https://crbug.com/532709562): interrupting an in-flight threaded
+  // `_NSWindowTransformAnimation` (e.g., closing a window within 0.5s of
+  // ordering it in) can strand its background thread in
+  // `-[NSAnimation _runBlocking]` and permanently leak the window.
+  NSDictionary* dict = @{
+    @"NSWindowResizeTime" : @"0.01",
+    @"NSAutomaticWindowAnimationsEnabled" : @NO,
+  };
   [NSUserDefaults.standardUserDefaults registerDefaults:dict];
 
   MarkCurrentWindowsAsInitial();
