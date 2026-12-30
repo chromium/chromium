@@ -42,6 +42,7 @@ import org.junit.runner.RunWith;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 import org.robolectric.annotation.GraphicsMode;
 
 import org.chromium.base.Callback;
@@ -59,7 +60,7 @@ import java.util.Collections;
 /** Unit tests for {@link TabListEditorLayout}. */
 @RunWith(BaseRobolectricTestRunner.class)
 public class TabListEditorLayoutUnitTest {
-    @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
+    @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
 
     @Rule
     public ActivityScenarioRule<TestActivity> mActivityScenarioRule =

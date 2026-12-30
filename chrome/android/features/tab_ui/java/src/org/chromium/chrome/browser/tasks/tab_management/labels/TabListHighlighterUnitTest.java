@@ -9,11 +9,8 @@ import static org.junit.Assert.assertEquals;
 import static org.chromium.chrome.browser.tasks.tab_management.TabProperties.ALL_KEYS_TAB_GRID;
 
 import org.junit.Before;
-import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
-import org.mockito.junit.MockitoJUnit;
-import org.mockito.junit.MockitoRule;
 
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.chrome.browser.tasks.tab_management.TabProperties;
@@ -28,8 +25,6 @@ import java.util.Set;
 /** Unit tests for {@link TabListHighlighter}. */
 @RunWith(BaseRobolectricTestRunner.class)
 public class TabListHighlighterUnitTest {
-    @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
-
     private MVCListAdapter.ModelList mModelList;
     private TabListHighlighter mHighlightDelegate;
 

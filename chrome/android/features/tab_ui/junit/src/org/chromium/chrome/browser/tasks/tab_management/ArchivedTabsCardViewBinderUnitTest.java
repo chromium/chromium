@@ -21,8 +21,6 @@ import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
-import org.mockito.junit.MockitoJUnit;
-import org.mockito.junit.MockitoRule;
 
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.util.CallbackHelper;
@@ -38,8 +36,6 @@ public class ArchivedTabsCardViewBinderUnitTest {
     private static final int ARCHIVED_TABS = 10;
 
     private final CallbackHelper mCallbackHelper = new CallbackHelper();
-
-    @Rule public final MockitoRule mMockitoRule = MockitoJUnit.rule();
 
     @Rule
     public final ActivityScenarioRule<TestActivity> mActivityScenarioRule =

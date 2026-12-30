@@ -144,7 +144,6 @@ public class TabListEditorActionUnitTestHelper {
                 if (group.isSelected() && groupTabs.isEmpty()) {
                     selectedTabs.add(tab);
                 }
-                when(tabModel.isTabInTabGroup(tab)).thenReturn(group.getTabGroupId() != null);
                 groupTabs.add(tab);
 
                 SavedTabGroupTab savedTab = new SavedTabGroupTab();
@@ -158,10 +157,10 @@ public class TabListEditorActionUnitTestHelper {
                                 ? TabListEditorItemSelectionId.createTabGroupId(tabGroupId)
                                 : TabListEditorItemSelectionId.createTabId(group.getTabIdAt(0)));
                 selectedAndRelatedTabs.addAll(groupTabs);
-            }
-            if (tabGroupId != null) {
-                when(tabModel.getTabsInGroup(tabGroupId)).thenReturn(groupTabs);
-                when(tabModel.getTabCountForGroup(tabGroupId)).thenReturn(groupTabs.size());
+                if (useGroupIds && tabGroupId != null) {
+                    when(tabModel.getTabsInGroup(tabGroupId)).thenReturn(groupTabs);
+                    when(tabModel.getTabCountForGroup(tabGroupId)).thenReturn(groupTabs.size());
+                }
             }
 
             if (!group.isGroup() || tabGroupSyncService == null) continue;

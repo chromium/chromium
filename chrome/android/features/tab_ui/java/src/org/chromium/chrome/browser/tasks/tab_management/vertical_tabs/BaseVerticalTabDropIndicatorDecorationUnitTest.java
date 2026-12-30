@@ -32,6 +32,7 @@ import org.mockito.Captor;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 import org.robolectric.Robolectric;
 
 import org.chromium.base.test.BaseRobolectricTestRunner;
@@ -43,7 +44,7 @@ import org.chromium.components.browser_ui.styles.SemanticColorUtils;
 /** Unit tests for {@link BaseVerticalTabDropIndicatorDecoration}. */
 @RunWith(BaseRobolectricTestRunner.class)
 public class BaseVerticalTabDropIndicatorDecorationUnitTest {
-    @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
+    @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
 
     @Mock private Canvas mCanvas;
     @Mock private RecyclerView.State mState;

@@ -21,6 +21,7 @@ import org.junit.runner.RunWith;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.util.CallbackHelper;
@@ -52,7 +53,7 @@ import java.util.stream.Collectors;
 /** Unit tests for {@link TabListEditorCloseAction}. */
 @RunWith(BaseRobolectricTestRunner.class)
 public class TabListEditorCloseActionUnitTest {
-    @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
+    @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
 
     @Mock private TabRemover mTabRemover;
     @Mock private SelectionDelegate<TabListEditorItemSelectionId> mSelectionDelegate;
