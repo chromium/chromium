@@ -63,6 +63,9 @@ UI Thread
 |   +-- StandaloneTrustedVaultClient (kChromeSync) --+                  |
 |   +-- StandaloneTrustedVaultClient (kPasskeys)   --+                  |
 |                                                    |                  |
+| GpmPinService (//chrome/browser/webauthn)          |                  |
+|   +-- StandaloneTrustedVaultGpmPinClient ----------+                  |
+|                                                    |                  |
 |                                                    v                  |
 |                                    StandaloneTrustedVaultFrontend     |
 |                                    (shared RefCounted coordinator)    |
@@ -89,10 +92,16 @@ Background Sequence (MayBlock)                       v
     Lightweight per-`SecurityDomainId` facade implementing `TrustedVaultClient`.
     Manages the domain's `ObserverList` and forwards all calls (tagged with its
     `SecurityDomainId`) to the shared `StandaloneTrustedVaultFrontend`.
+*   **`TrustedVaultGpmPinClient`** (`trusted_vault_gpm_pin_client.h`) /
+    **`StandaloneTrustedVaultGpmPinClient`**
+    (`standalone_trusted_vault_gpm_pin_client.h`):
+    Account-scoped UI-thread interface and standalone facade for accessing
+    Google Password Manager (GPM) PIN state via the shared
+    `StandaloneTrustedVaultFrontend` (owned by `webauthn::GpmPinService`).
 *   **`StandaloneTrustedVaultFrontend`**
     (`standalone_trusted_vault_frontend.h`):
     `RefCounted` coordinator shared across all `StandaloneTrustedVaultClient`
-    instances for a profile:
+    instances and `StandaloneTrustedVaultGpmPinClient` for a profile:
     *   Requests an `os_crypt_async::Encryptor` from `OSCryptAsync` on startup.
         Calls arriving before the encryptor is ready are queued in
         `pending_tasks_after_backend_initialization_` and replayed in FIFO order
