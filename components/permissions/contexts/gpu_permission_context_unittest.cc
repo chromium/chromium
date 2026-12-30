@@ -4,9 +4,21 @@
 
 #include "components/permissions/contexts/gpu_permission_context.h"
 
+#include <memory>
+#include <optional>
+
+#include "base/functional/bind.h"
 #include "base/test/scoped_feature_list.h"
+#include "components/content_settings/core/browser/host_content_settings_map.h"
+#include "components/content_settings/core/common/content_settings.h"
+#include "components/content_settings/core/common/content_settings_types.h"
+#include "components/permissions/permission_request_data.h"
+#include "components/permissions/permission_request_id.h"
+#include "components/permissions/permission_request_manager.h"
+#include "components/permissions/permissions_client.h"
 #include "components/permissions/test/test_permissions_client.h"
 #include "content/public/browser/permission_descriptor_util.h"
+#include "content/public/browser/permission_result.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/common/content_features.h"
 #include "content/public/test/browser_task_environment.h"
@@ -166,6 +178,96 @@ TEST_F(GpuPermissionContextActiveFrameTest, CrossOriginAncestorDenied) {
 TEST_F(GpuPermissionContextInactiveFrameTest, CrossOriginIframeGranted) {
   content::RenderFrameHost* child = AddChildFrame(GURL("https://other.test"));
   EXPECT_EQ(PermissionStatus::GRANTED, GetPermissionStatus(child));
+}
+
+class GpuPermissionContextRequestTest : public GpuPermissionContextFrameTest {
+ protected:
+  explicit GpuPermissionContextRequestTest(bool feature_enabled)
+      : GpuPermissionContextFrameTest(feature_enabled) {}
+
+  void SetUp() override {
+    GpuPermissionContextFrameTest::SetUp();
+    PermissionRequestManager::CreateForWebContents(web_contents());
+  }
+
+  void SetContentSetting(ContentSetting setting) {
+    PermissionsClient::Get()
+        ->GetSettingsMap(browser_context())
+        ->SetContentSettingDefaultScope(url_, url_, ContentSettingsType::GPU,
+                                        setting);
+  }
+
+  ContentSetting GetContentSetting() {
+    return PermissionsClient::Get()
+        ->GetSettingsMap(browser_context())
+        ->GetContentSetting(url_, url_, ContentSettingsType::GPU);
+  }
+
+  // Requests the permission from the main frame and returns the result, or
+  // nullopt if the request didn't finish synchronously (e.g. a prompt).
+  std::optional<PermissionStatus> RequestPermission() {
+    GpuPermissionContext context(browser_context());
+    std::optional<PermissionStatus> status;
+    context.RequestPermission(
+        std::make_unique<PermissionRequestData>(
+            content::PermissionDescriptorUtil::
+                CreatePermissionDescriptorForPermissionType(
+                    blink::PermissionType::GPU),
+            PermissionRequestID(main_rfh()->GetGlobalId(),
+                                PermissionRequestID::RequestLocalId()),
+            /*user_gesture=*/true, url_),
+        base::BindOnce(
+            [](std::optional<PermissionStatus>* status,
+               content::PermissionResult result) { *status = result.status; },
+            &status));
+    return status;
+  }
+
+  bool HasPendingPrompt() const {
+    return PermissionRequestManager::FromWebContents(web_contents())
+        ->has_pending_requests();
+  }
+
+ private:
+  const GURL url_{"https://www.example.com"};
+};
+
+class GpuPermissionContextActiveRequestTest
+    : public GpuPermissionContextRequestTest {
+ protected:
+  GpuPermissionContextActiveRequestTest()
+      : GpuPermissionContextRequestTest(/*feature_enabled=*/true) {}
+};
+
+class GpuPermissionContextInactiveRequestTest
+    : public GpuPermissionContextRequestTest {
+ protected:
+  GpuPermissionContextInactiveRequestTest()
+      : GpuPermissionContextRequestTest(/*feature_enabled=*/false) {}
+};
+
+// A site without a decision is denied without a prompt, and stays undecided.
+TEST_F(GpuPermissionContextActiveRequestTest, DeniedWithoutPromptAtDefault) {
+  EXPECT_EQ(PermissionStatus::DENIED, RequestPermission());
+  EXPECT_FALSE(HasPendingPrompt());
+  EXPECT_EQ(CONTENT_SETTING_ASK, GetContentSetting());
+}
+
+TEST_F(GpuPermissionContextActiveRequestTest, GrantedWhenAllowed) {
+  SetContentSetting(CONTENT_SETTING_ALLOW);
+  EXPECT_EQ(PermissionStatus::GRANTED, RequestPermission());
+  EXPECT_FALSE(HasPendingPrompt());
+}
+
+TEST_F(GpuPermissionContextActiveRequestTest, DeniedWhenBlocked) {
+  SetContentSetting(CONTENT_SETTING_BLOCK);
+  EXPECT_EQ(PermissionStatus::DENIED, RequestPermission());
+  EXPECT_FALSE(HasPendingPrompt());
+}
+
+TEST_F(GpuPermissionContextInactiveRequestTest, Granted) {
+  EXPECT_EQ(PermissionStatus::GRANTED, RequestPermission());
+  EXPECT_FALSE(HasPendingPrompt());
 }
 
 }  // namespace permissions

@@ -5,6 +5,8 @@
 #ifndef COMPONENTS_PERMISSIONS_CONTEXTS_GPU_PERMISSION_CONTEXT_H_
 #define COMPONENTS_PERMISSIONS_CONTEXTS_GPU_PERMISSION_CONTEXT_H_
 
+#include <memory>
+
 #include "components/content_settings/core/common/content_settings.h"
 #include "components/permissions/content_setting_permission_context_base.h"
 
@@ -16,6 +18,8 @@ class RenderFrameHost;
 }  // namespace content
 
 namespace permissions {
+
+struct PermissionRequestData;
 
 // Permission context for web APIs that run code on the GPU. The permission is
 // only applied while it is active. Otherwise, it is always granted.
@@ -32,6 +36,8 @@ class GpuPermissionContext : public ContentSettingPermissionContextBase {
 
   // PermissionContextBase:
   bool IsRestrictedToSecureOrigins() const override;
+  void DecidePermission(std::unique_ptr<PermissionRequestData> request_data,
+                        BrowserPermissionCallback callback) override;
 
   // ContentSettingPermissionContextBase:
   ContentSetting GetContentSettingStatusInternal(
