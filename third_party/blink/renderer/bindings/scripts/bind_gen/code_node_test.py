@@ -357,6 +357,33 @@ int c = 2;
         self.assertRenderResult(outer, "Bar,Foo\ninner\nint x = 1;\nx;")
         self.assertEqual(inner_calls[0], 1)
 
+    def test_symbol_referenced_before_definition_in_child_scope(self):
+        root = SymbolScopeNode(tail="\n")
+        root.register_code_symbols(
+            [
+                SymbolNode("var1", "int ${var1} = 1;"),
+                SymbolNode("var2", "int ${var2} = ${var1};"),
+            ]
+        )
+        child = SymbolScopeNode(head="{\n", tail="\n}")
+        child.append(TextNode("(void)${var2};"))
+        root.extend([child, TextNode("(void)${var1};")])
+
+        # Pass 1 defines var1 at root (before root's use) and var2 in child.
+        # Pass 2 sees var1 undefined in child (via var2) and defined later at
+        # root, so var1 must still be hoisted once before child.
+        self.assertRenderResult(
+            root,
+            """\
+int var1 = 1;
+{
+int var2 = var1;
+(void)var2;
+}
+(void)var1;
+""",
+        )
+
     def test_template_error_handling(self):
         renderer = MakoRenderer()
         root = SymbolScopeNode()

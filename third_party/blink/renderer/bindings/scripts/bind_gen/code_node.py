@@ -1030,13 +1030,23 @@ class SymbolNode(CodeNode):
         renderer.render_text(self.name)
 
     def _request_symbol_definition(self, renderer):
+        # The SymbolScopeNode where this symbol is registered (the outermost
+        # scope that may insert its definition).
+        outer = self._outer
+        # If this symbol is already defined in its owning scope and was not
+        # referenced before its definition in this pass, no scope can request
+        # inserting a new definition for it, so recording scope chains is
+        # unnecessary.
+        if (
+            self in outer._defined_code_symbols
+            and self not in outer._undefined_code_symbols
+        ):
+            return
+
         # Active SymbolScopeNodes from outermost to innermost. Kept as an
         # immutable tuple so it can be stored directly in the sets below.
         symbol_scope_chain = renderer.scope_chain
         assert symbol_scope_chain
-        # The SymbolScopeNode where this symbol is registered (the outermost
-        # scope that may insert its definition).
-        outer = self._outer
 
         # Record this reference's scope chain on each active ancestor node up to
         # |outer| (including non-scope nodes). On the next render pass,
