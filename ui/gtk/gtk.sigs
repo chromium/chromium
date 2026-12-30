@@ -61,6 +61,9 @@ void gtk_style_context_add_provider_for_display(GdkDisplay* display, GtkStylePro
 void gtk_style_context_remove_provider_for_screen(GdkScreen* screen, GtkStyleProvider* provider);
 void gtk_style_context_remove_provider_for_display(GdkDisplay* display, GtkStyleProvider* provider);
 void gtk_window_destroy(GtkWindow* window);
+void gtk_box_remove(GtkBox* box, GtkWidget* child);
+GtkWidget* gtk_widget_get_first_child(GtkWidget* widget);
+GtkWidget* gtk_widget_get_next_sibling(GtkWidget* widget);
 GtkIconTheme* gtk_icon_theme_get_for_display(GdkDisplay* display);
 GtkIconTheme* gtk_icon_theme_get_default(void);
 gboolean gtk_widget_path_iter_has_class(const GtkWidgetPath* path, gint pos, const gchar* name);

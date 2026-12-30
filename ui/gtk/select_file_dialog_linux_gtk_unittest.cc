@@ -10,8 +10,12 @@
 #include <vector>
 
 #include "base/files/file_path.h"
+#include "base/files/file_util.h"
+#include "base/files/scoped_temp_dir.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/test/task_environment.h"
+#include "base/threading/platform_thread.h"
+#include "base/time/time.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/base/glib/scoped_gobject.h"
 #include "ui/gtk/gtk_compat.h"
@@ -308,6 +312,75 @@ TEST_F(SelectFileDialogLinuxGtkTest, FilterDescriptionShowsExtensions) {
   ASSERT_TRUE(widget);
   EXPECT_EQ(SelectFileDialogLinuxGtk::GetSelectedFilterNameForTesting(widget),
             "Custom Files (*.text, *.txt, *.xml)");
+}
+
+// Tests that destroying a file dialog while its initial folder is still loading
+// does not crash when pending GLib callbacks complete.
+TEST_F(SelectFileDialogLinuxGtkTest, DestroyWhileLoadingCurrentFolder) {
+  if (!GtkCheckVersion(4)) {
+    GTEST_SKIP() << "Requires GTK4";
+  }
+  base::ScopedTempDir temp_dir;
+  ASSERT_TRUE(temp_dir.CreateUniqueTempDir());
+  base::FilePath deep_dir = temp_dir.GetPath();
+  for (int i = 0; i < 15; ++i) {
+    deep_dir = deep_dir.AppendASCII("d");
+  }
+  ASSERT_TRUE(base::CreateDirectory(deep_dir));
+
+  // Use a plain stub platform that does not hold an extra reference to the
+  // dialog window, so destroying the dialog disposes it synchronously.
+  GtkUiPlatformStub platform;
+  TestListener listener;
+  for (int i = 0; i < 20; ++i) {
+    auto dialog = base::MakeRefCounted<SelectFileDialogLinuxGtk>(
+        &listener, nullptr, &platform);
+    dialog->SelectFile(ui::SelectFileDialog::SELECT_OPEN_FILE, u"Open File",
+                       deep_dir, nullptr, 0, base::FilePath::StringType(),
+                       nullptr);
+    const int spins = (i % 10) + 1;
+    for (int j = 0; j < spins; ++j) {
+      g_main_context_iteration(nullptr, FALSE);
+      base::PlatformThread::Sleep(base::Microseconds(300));
+    }
+    dialog->ListenerDestroyed();
+    dialog.reset();
+    for (int j = 0; j < 20; ++j) {
+      while (g_main_context_iteration(nullptr, FALSE)) {
+      }
+      base::PlatformThread::Sleep(base::Milliseconds(1));
+    }
+  }
+  task_environment_.FastForwardBy(base::Seconds(3));
+  for (int j = 0; j < 20; ++j) {
+    while (g_main_context_iteration(nullptr, FALSE)) {
+    }
+    base::PlatformThread::Sleep(base::Milliseconds(1));
+  }
+}
+
+// Tests that destroying a file dialog while recent files are still loading
+// does not crash when pending GLib callbacks complete.
+TEST_F(SelectFileDialogLinuxGtkTest, DestroyWhileLoadingRecentFiles) {
+  if (!GtkCheckVersion(4)) {
+    GTEST_SKIP() << "Requires GTK4";
+  }
+  GtkUiPlatformStub platform;
+  TestListener listener;
+  for (int i = 0; i < 10; ++i) {
+    auto dialog = base::MakeRefCounted<SelectFileDialogLinuxGtk>(
+        &listener, nullptr, &platform);
+    dialog->SelectFile(ui::SelectFileDialog::SELECT_OPEN_FILE, u"Open File",
+                       base::FilePath(), nullptr, 0,
+                       base::FilePath::StringType(), nullptr);
+    dialog->ListenerDestroyed();
+    dialog.reset();
+  }
+  for (int j = 0; j < 30; ++j) {
+    while (g_main_context_iteration(nullptr, FALSE)) {
+    }
+    base::PlatformThread::Sleep(base::Milliseconds(1));
+  }
 }
 
 }  // namespace gtk
