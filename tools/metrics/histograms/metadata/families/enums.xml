@@ -26,6 +26,22 @@ chromium-metrics-reviews@google.com.
 
 <enums>
 
+<enum name="AccountSupervisionState">
+  <summary>
+    Account-level supervision classification for an active regular browser
+    profile.
+  </summary>
+  <int value="0" label="Unsupervised">
+    Regular profile is signed out or signed in to an account that is not subject
+    to parental controls (for example adult, parent, or enterprise account).
+  </int>
+  <int value="1" label="Supervised">
+    Regular profile is signed in to an account subject to parental controls
+    (most commonly Family Link, though other account-based supervision systems
+    may also apply).
+  </int>
+</enum>
+
 <enum name="AddSupervisionEnrollment">
   <summary>Tracks the state of the Add Supervision dialog process.</summary>
   <int value="0" label="Initiated"/>

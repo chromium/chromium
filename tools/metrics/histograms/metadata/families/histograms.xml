@@ -468,7 +468,8 @@ Current expiration date for histograms owned by cros-families-eng@google.com:
   <summary>
     Categorizes the current user based on Family Link user type. Recorded for
     all supervised platforms except ChromeOS which uses
-    ChromeOS.FamilyLinkUser.LogSegment.
+    ChromeOS.FamilyLinkUser.LogSegment. This histogram will be replaced by
+    SupervisedUsers.SupervisedByAccount and SupervisedUsers.SupervisedByDevice.
   </summary>
 </histogram>
 
@@ -1041,6 +1042,45 @@ Current expiration date for histograms owned by cros-families-eng@google.com:
     with every UMA record upload from the current session. It should therefore
     be used as a filter, or looking at unique client counts (raw counts are not
     meaningful).
+  </summary>
+</histogram>
+
+<histogram name="SupervisedUsers.SupervisedByAccount{Profile}"
+    enum="AccountSupervisionState" expires_after="2027-12-17">
+  <owner>tju@google.com</owner>
+  <owner>chrome-kids-eng@google.com</owner>
+  <summary>
+    Records account supervision status for open regular user profiles on
+    ChromeOS, Linux, macOS, Windows, Android, and iOS. Recorded when closing
+    every current-session UMA log, emitting one sample per open regular profile
+    at that moment (and nothing when none is open, such as in the Profile Picker
+    or Guest-only sessions). Signed-out profiles and accounts not subject to
+    parental controls record Unsupervised; accounts subject to parental
+    controls, most commonly Family Link though other account-based supervision
+    systems may also apply, record Supervised. Profiles whose account
+    capabilities have not loaded yet, as well as Incognito, Guest, System, and
+    non-user ChromeOS contexts, are skipped. Emitted via ProfileMetricsService
+    to the unsuffixed base histogram on all platforms for server-side collation,
+    and to .Profile* variants on Linux, macOS, Windows, and Android (ChromeOS
+    and iOS emit only the base histogram). May be missing on some UMA records,
+    such as initial stability logs, independent logs, or records persisted from
+    a previous browsing session. {Profile}
+  </summary>
+  <token key="Profile" variants="ProfileIndex"/>
+</histogram>
+
+<histogram name="SupervisedUsers.SupervisedByDevice" enum="BooleanEnabled"
+    expires_after="2027-12-17">
+  <owner>tju@google.com</owner>
+  <owner>chrome-kids-eng@google.com</owner>
+  <summary>
+    Records client-global device parental controls state on ChromeOS, Linux,
+    macOS, Windows, Android, and iOS. Recorded when closing every
+    current-session UMA log, emitting one sample for the client. Reports
+    Disabled when device parental controls are inactive and Enabled when active.
+    Intended for UMA dashboard filtering. May be missing on some UMA records,
+    such as initial stability logs, independent logs, or records persisted from
+    a previous browsing session.
   </summary>
 </histogram>
 
