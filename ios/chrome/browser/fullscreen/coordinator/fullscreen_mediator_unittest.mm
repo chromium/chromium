@@ -26,6 +26,7 @@
 #import "ios/chrome/browser/web/model/web_view_proxy/web_view_proxy_tab_helper.h"
 #import "ios/chrome/test/app/uikit_test_util.h"
 #import "ios/chrome/test/ios_chrome_scoped_testing_local_state.h"
+#import "ios/testing/scoped_block_swizzler.h"
 #import "ios/web/public/navigation/navigation_context.h"
 #import "ios/web/public/test/fakes/fake_navigation_context.h"
 #import "ios/web/public/test/fakes/fake_web_state.h"
@@ -145,6 +146,10 @@ class FullscreenMediatorTestObserver : public FullscreenBrowserAgentObserver {
 };
 
 }  // namespace
+
+@interface FullscreenMediator (Testing)
+- (BOOL)isVoiceOverRunning;
+@end
 
 // Test fixture for testing FullscreenMediator class.
 class FullscreenMediatorTest : public PlatformTest {
@@ -2068,4 +2073,65 @@ TEST_F(FullscreenMediatorTest, BackgroundDurationIgnoredWhenNegative) {
   base::HistogramTester histogram_tester;
   RecordFullscreenBackgroundDuration(base::Seconds(-1));
   histogram_tester.ExpectTotalCount(kFullscreenBackgroundDurationHistogram, 0);
+}
+
+// Tests that enabling VoiceOver disables fullscreen and records
+// `kDisabledByVoiceOver` both during initialization and on status change
+// notifications, and that disabling VoiceOver or disconnecting re-enables
+// fullscreen.
+TEST_F(FullscreenMediatorTest, VoiceOverDisablerRecordsTrigger) {
+  __block bool voice_over_running = false;
+  ScopedBlockSwizzler swizzler([FullscreenMediator class],
+                               @selector(isVoiceOverRunning),
+                               ^BOOL(FullscreenMediator* self_mediator) {
+                                 return voice_over_running;
+                               });
+
+  base::HistogramTester histogram_tester;
+
+  // Initializing `FullscreenMediator` while VoiceOver is already running and
+  // toolbars are collapsed disables fullscreen without animation and records
+  // `kDisabledByVoiceOver`.
+  [mediator_ enterFullscreenWithTrigger:FullscreenModeTransitionTrigger::
+                                            kUserInitiatedFinishedByCode
+                               animated:NO];
+  ASSERT_EQ(FullscreenState::kUICollapsed, agent_->State());
+  voice_over_running = true;
+  FullscreenMediator* init_mediator = [[FullscreenMediator alloc]
+      initWithBrowserAgent:agent_
+              webStateList:browser_->GetWebStateList()
+        browserLayoutState:browser_->GetBrowserLayoutState()];
+  EXPECT_FALSE(agent_->IsEnabled());
+  EXPECT_FALSE(agent_->is_animating());
+  EXPECT_EQ(FullscreenState::kUIExpanded, agent_->State());
+  histogram_tester.ExpectUniqueSample(
+      kExitFullscreenModeTransitionTriggerHistogram,
+      FullscreenModeTransitionTrigger::kDisabledByVoiceOver, 1);
+
+  // Disconnecting releases `_voiceOverDisabler` and re-enables fullscreen.
+  [init_mediator disconnect];
+  EXPECT_TRUE(agent_->IsEnabled());
+
+  // Posting `UIAccessibilityVoiceOverStatusDidChangeNotification` while
+  // collapsed disables fullscreen and records `kDisabledByVoiceOver`.
+  SetUpActiveWebStateWithScrollView();
+  ASSERT_NO_FATAL_FAILURE(CollapseToolbars());
+  [[NSNotificationCenter defaultCenter]
+      postNotificationName:UIAccessibilityVoiceOverStatusDidChangeNotification
+                    object:nil];
+  EXPECT_FALSE(agent_->IsEnabled());
+  EXPECT_EQ(FullscreenState::kUIExpanded, agent_->State());
+  histogram_tester.ExpectUniqueSample(
+      kExitFullscreenModeTransitionTriggerHistogram,
+      FullscreenModeTransitionTrigger::kDisabledByVoiceOver, 2);
+
+  // Posting the notification again after VoiceOver stops releases the disabler
+  // without recording another exit.
+  voice_over_running = false;
+  [[NSNotificationCenter defaultCenter]
+      postNotificationName:UIAccessibilityVoiceOverStatusDidChangeNotification
+                    object:nil];
+  EXPECT_TRUE(agent_->IsEnabled());
+  histogram_tester.ExpectTotalCount(
+      kExitFullscreenModeTransitionTriggerHistogram, 2);
 }

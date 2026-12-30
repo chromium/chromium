@@ -173,10 +173,7 @@ bool IsAnimatingViewportInsets(const FullscreenBrowserAgent* browser_agent) {
            selector:@selector(voiceOverStatusDidChange)
                name:UIAccessibilityVoiceOverStatusDidChangeNotification
              object:nil];
-    if (UIAccessibilityIsVoiceOverRunning()) {
-      _voiceOverDisabler =
-          std::make_unique<ScopedFullscreenDisabler>(self, /*animated=*/false);
-    }
+    [self updateVoiceOverDisablerAnimated:NO];
     [defaultCenter addObserver:self
                       selector:@selector(applicationDidEnterBackground)
                           name:UIApplicationDidEnterBackgroundNotification
@@ -656,9 +653,23 @@ bool IsAnimatingViewportInsets(const FullscreenBrowserAgent* browser_agent) {
 #pragma mark - System Notifications
 
 - (void)voiceOverStatusDidChange {
-  _voiceOverDisabler = UIAccessibilityIsVoiceOverRunning()
-                           ? std::make_unique<ScopedFullscreenDisabler>(self)
-                           : nullptr;
+  [self updateVoiceOverDisablerAnimated:YES];
+}
+
+// Returns whether VoiceOver is currently running.
+- (BOOL)isVoiceOverRunning {
+  return UIAccessibilityIsVoiceOverRunning();
+}
+
+// Creates `_voiceOverDisabler` with `kDisabledByVoiceOver` when VoiceOver is
+// running, or releases it when VoiceOver stops.
+- (void)updateVoiceOverDisablerAnimated:(BOOL)animated {
+  _voiceOverDisabler =
+      [self isVoiceOverRunning]
+          ? std::make_unique<ScopedFullscreenDisabler>(
+                self, FullscreenModeTransitionTrigger::kDisabledByVoiceOver,
+                animated)
+          : nullptr;
 }
 
 - (void)applicationDidEnterBackground {
