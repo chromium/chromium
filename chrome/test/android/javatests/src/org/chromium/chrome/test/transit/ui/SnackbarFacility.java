@@ -15,6 +15,7 @@ import org.hamcrest.Matcher;
 
 import org.chromium.base.test.transit.Facility;
 import org.chromium.base.test.transit.Station;
+import org.chromium.base.test.transit.TripBuilder;
 import org.chromium.base.test.transit.ViewElement;
 import org.chromium.base.test.transit.ViewElementMatchesCondition;
 import org.chromium.build.annotations.Nullable;
@@ -62,13 +63,30 @@ public class SnackbarFacility<HostStationT extends Station<?>> extends Facility<
      * closures without waiting for the snackbar timeout.
      */
     public void dismissProgrammatically() {
-        runOnUiThreadTo(
+        dismissProgrammatically(/* possiblyAlreadyFulfilled= */ false);
+    }
+
+    /**
+     * Programmatically dismisses the snackbar via {@link SnackbarManager#dismissAllSnackbars()}
+     * (not a user gesture), exiting this facility and immediately triggering {@link
+     * SnackbarManager.SnackbarController#onDismissNoAction(Object)} to commit any pending tab/group
+     * closures without waiting for the snackbar timeout.
+     *
+     * @param possiblyAlreadyFulfilled Whether the snackbar may have already auto-dismissed before
+     *     the transition starts.
+     */
+    public void dismissProgrammatically(boolean possiblyAlreadyFulfilled) {
+        TripBuilder trip =
+                runOnUiThreadTo(
                         () -> {
                             assert mHostStation.getActivity() instanceof SnackbarManageable;
                             ((SnackbarManageable) mHostStation.getActivity())
                                     .getSnackbarManager()
                                     .dismissAllSnackbars();
-                        })
-                .exitFacility();
+                        });
+        if (possiblyAlreadyFulfilled) {
+            trip = trip.withPossiblyAlreadyFulfilled();
+        }
+        trip.exitFacility();
     }
 }

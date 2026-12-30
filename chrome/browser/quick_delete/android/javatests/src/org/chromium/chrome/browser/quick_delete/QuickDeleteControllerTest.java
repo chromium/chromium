@@ -64,6 +64,7 @@ import org.chromium.chrome.test.transit.hub.RegularTabSwitcherStation;
 import org.chromium.chrome.test.transit.ntp.RegularNewTabPageStation;
 import org.chromium.chrome.test.transit.page.WebPageStation;
 import org.chromium.chrome.test.transit.quick_delete.QuickDeleteDialogFacility;
+import org.chromium.chrome.test.transit.quick_delete.QuickDeleteSnackbarFacility;
 import org.chromium.chrome.test.transit.settings.SettingsFacility;
 import org.chromium.components.browsing_data.DeleteBrowsingDataAction;
 import org.chromium.components.user_prefs.UserPrefs;
@@ -129,19 +130,27 @@ public class QuickDeleteControllerTest {
 
     @After
     public void tearDown() {
-        if (mTabSwitcher != null) {
-            if (mTabSwitcher.getPhase() == ConditionalState.Phase.ACTIVE) {
+        try {
+            if (mTabSwitcher != null && mTabSwitcher.getPhase() == ConditionalState.Phase.ACTIVE) {
+                QuickDeleteSnackbarFacility snackbar =
+                        mTabSwitcher.getActiveFacility(QuickDeleteSnackbarFacility.class);
+                if (snackbar != null) {
+                    snackbar.dismissProgrammatically(/* possiblyAlreadyFulfilled= */ true);
+                }
                 // Return to a PageStation for InitialStateRule to reset properly.
                 mTabSwitcher.openNewTab();
             }
+        } finally {
             mTabSwitcher = null;
+            if (mProfile != null) {
+                // Clear user prefs which are shared between tests.
+                ThreadUtils.runOnUiThreadBlocking(
+                        () -> {
+                            UserPrefs.get(mProfile).clearPref(QUICK_DELETE_EVER_USED_PREF);
+                            UserPrefs.get(mProfile).clearPref(Pref.ALLOW_DELETING_BROWSER_HISTORY);
+                        });
+            }
         }
-
-        // Clear user prefs which are shared between tests.
-        ThreadUtils.runOnUiThreadBlocking(
-                () -> {
-                    UserPrefs.get(mProfile).clearPref(QUICK_DELETE_EVER_USED_PREF);
-                });
     }
 
     @Test
@@ -367,12 +376,6 @@ public class QuickDeleteControllerTest {
         // Verify that HISTORY is NOT in the cleared types.
         assertDataTypesCleared(
                 TimePeriod.LAST_15_MINUTES, BrowsingDataType.SITE_DATA, BrowsingDataType.CACHE);
-
-        // Reset the preference for other tests.
-        ThreadUtils.runOnUiThreadBlocking(
-                () -> {
-                    UserPrefs.get(mProfile).clearPref(Pref.ALLOW_DELETING_BROWSER_HISTORY);
-                });
     }
 
     private void assertDataTypesCleared(@TimePeriod int timePeriod, int... types)
