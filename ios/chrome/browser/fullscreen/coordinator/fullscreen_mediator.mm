@@ -249,9 +249,9 @@ bool IsAnimatingViewportInsets(const FullscreenBrowserAgent* browser_agent) {
     self.scrollViewProxy = tabHelper->GetWebViewProxy().scrollViewProxy;
     _browserAgent->ClearForceFullscreen(PassKey(),
                                         ForceFullscreenFeature::kHideToolbars);
-    _browserAgent->ExitFullscreen(
-        PassKey(), FullscreenModeTransitionTrigger::kForcedByCode,
-        /*animated=*/false);
+    _browserAgent->ExitFullscreen(PassKey(),
+                                  FullscreenModeTransitionTrigger::kTabSwitch,
+                                  /*animated=*/false);
   } else {
     self.scrollViewProxy = nil;
   }

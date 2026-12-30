@@ -2135,3 +2135,59 @@ TEST_F(FullscreenMediatorTest, VoiceOverDisablerRecordsTrigger) {
   histogram_tester.ExpectTotalCount(
       kExitFullscreenModeTransitionTriggerHistogram, 2);
 }
+
+// Tests that switching the active WebState exits fullscreen with `kTabSwitch`,
+// clears `kHideToolbars` forced fullscreen, and does not record when already
+// expanded or when no active WebState remains.
+TEST_F(FullscreenMediatorTest, ActiveWebStateSwitchRecordsTabSwitchTrigger) {
+  SetUpActiveWebStateWithScrollView();
+  SetUpActiveWebStateWithScrollView();
+  ASSERT_EQ(2, browser_->GetWebStateList()->count());
+  ASSERT_EQ(1, browser_->GetWebStateList()->active_index());
+
+  base::HistogramTester histogram_tester;
+
+  // Switching active tabs while collapsed exits fullscreen with `kTabSwitch`.
+  ASSERT_NO_FATAL_FAILURE(CollapseToolbars());
+  browser_->GetWebStateList()->ActivateWebStateAt(0);
+  EXPECT_EQ(FullscreenState::kUIExpanded, agent_->State());
+  histogram_tester.ExpectUniqueSample(
+      kExitFullscreenModeTransitionTriggerHistogram,
+      FullscreenModeTransitionTrigger::kTabSwitch, 1);
+
+  // Switching active tabs while already expanded does not record another exit.
+  browser_->GetWebStateList()->ActivateWebStateAt(1);
+  histogram_tester.ExpectTotalCount(
+      kExitFullscreenModeTransitionTriggerHistogram, 1);
+
+  // Switching active tabs while forced fullscreen via `kHideToolbars` clears
+  // the force feature and exits with `kTabSwitch`.
+  [mediator_ forceFullscreen:YES feature:ForceFullscreenFeature::kHideToolbars];
+  ASSERT_TRUE(agent_->IsForceFullscreen());
+  ASSERT_EQ(FullscreenState::kUICollapsed, agent_->State());
+  browser_->GetWebStateList()->ActivateWebStateAt(0);
+  EXPECT_FALSE(agent_->IsForceFullscreen());
+  EXPECT_EQ(FullscreenState::kUIExpanded, agent_->State());
+  histogram_tester.ExpectUniqueSample(
+      kExitFullscreenModeTransitionTriggerHistogram,
+      FullscreenModeTransitionTrigger::kTabSwitch, 2);
+
+  // Closing the active tab activates the remaining tab and exits fullscreen
+  // with `kTabSwitch`.
+  ASSERT_NO_FATAL_FAILURE(CollapseToolbars());
+  browser_->GetWebStateList()->CloseWebStateAt(
+      0, WebStateList::ClosingReason::kDefault);
+  EXPECT_EQ(FullscreenState::kUIExpanded, agent_->State());
+  histogram_tester.ExpectUniqueSample(
+      kExitFullscreenModeTransitionTriggerHistogram,
+      FullscreenModeTransitionTrigger::kTabSwitch, 3);
+
+  // Closing the last tab sets active WebState to null without exiting
+  // fullscreen or recording a trigger.
+  ASSERT_NO_FATAL_FAILURE(CollapseToolbars());
+  browser_->GetWebStateList()->CloseWebStateAt(
+      0, WebStateList::ClosingReason::kDefault);
+  EXPECT_EQ(FullscreenState::kUICollapsed, agent_->State());
+  histogram_tester.ExpectTotalCount(
+      kExitFullscreenModeTransitionTriggerHistogram, 3);
+}

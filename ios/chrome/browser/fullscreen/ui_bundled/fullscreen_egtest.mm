@@ -780,6 +780,13 @@ std::unique_ptr<net::test_server::HttpResponse> NotFoundResponse() {
   HideToolbarUsingUI();
   [ChromeEarlGreyUI waitForToolbarVisible:NO];
 
+  GREYAssertNil([MetricsAppInterface setupHistogramTester],
+                @"Failed to set up histogram tester.");
+  [self addTeardownBlock:^{
+    GREYAssertNil([MetricsAppInterface releaseHistogramTester],
+                  @"Failed to release histogram tester.");
+  }];
+
   // Close the tab by tapping link2.
   [ChromeEarlGrey tapWebStateElementWithID:@"link2"];
 
@@ -788,6 +795,15 @@ std::unique_ptr<net::test_server::HttpResponse> NotFoundResponse() {
   // Make sure the toolbar is on the screen.
   [ChromeEarlGrey waitForMainTabCount:1];
   [ChromeEarlGreyUI waitForToolbarVisible:YES];
+
+  NSError* exitError = [MetricsAppInterface
+      expectUniqueSampleWithCount:1
+                        forBucket:
+                            static_cast<int>(
+                                FullscreenModeTransitionTrigger::kTabSwitch)
+                     forHistogram:
+                         @(kExitFullscreenModeTransitionTriggerHistogram)];
+  GREYAssertNil(exitError, @"Histogram error: %@", exitError);
 }
 
 // Tests that the header is shown when a regular page (non-native page) is
