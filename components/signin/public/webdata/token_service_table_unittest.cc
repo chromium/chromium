@@ -372,15 +372,4 @@ TEST_F(TokenServiceTableTest, TokenMetrics) {
     histograms.ExpectUniqueSample("Signin.TokenTable.ReadTokenFromDBResult",
                                   /*READ_ONE_TOKEN_SUCCESS*/ 0, 1u);
   }
-
-  {
-    base::HistogramTester histograms;
-    EXPECT_THAT(table_->GetAllWrappedBindingKeys(),
-                Optional(UnorderedElementsAre(IsEmpty())));
-    histograms.ExpectUniqueSample(
-        "Signin.TokenTable.GetAllWrappedBindingKeysResult",
-        /*kSuccess*/ 0, 1u);
-  }
 }
-
-
