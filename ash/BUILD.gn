@@ -4872,6 +4872,7 @@ test("ash_pixeltests") {
     "wm/snap_group/snap_group_pixeltest.cc",
     "wm/test/coral_pixel_diff_test.cc",
     "wm/test/wm_pixel_diff_test.cc",
+    "wm/window_decoration_pixeltest.cc",
   ]
 
   deps = [
