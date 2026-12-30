@@ -54,6 +54,7 @@ import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
 import org.chromium.chrome.browser.preferences.Pref;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.profiles.ProfileManager;
+import org.chromium.chrome.browser.profiles.ProfileManagerJni;
 import org.chromium.chrome.browser.search_engines.TemplateUrlServiceFactory;
 import org.chromium.chrome.browser.signin.services.IdentityServicesProvider;
 import org.chromium.components.prefs.PrefChangeRegistrar;
@@ -79,6 +80,8 @@ public class SearchActivityPreferencesManagerTest {
     @Mock private TemplateUrlService mTemplateUrlServiceMock;
     @Mock private TemplateUrl mTemplateUrlMock;
     @Mock private Profile mProfile;
+    @Mock private Profile mLastUsedProfile;
+    @Mock private ProfileManager.Natives mProfileManagerJni;
     @Mock private PrefService mPrefs;
     @Mock private PrefChangeRegistrar mPrefChangeRegistrar;
     @Mock private LensController mLensController;
@@ -105,7 +108,10 @@ public class SearchActivityPreferencesManagerTest {
     public void setUp() {
         LensController.setInstanceForTesting(mLensController);
         TemplateUrlServiceFactory.setInstanceForTesting(mTemplateUrlServiceMock);
-        ProfileManager.setLastUsedProfileForTesting(mProfile);
+        // The manager follows the default Profile, which is not the last used one.
+        ProfileManager.setLastUsedProfileForTesting(mLastUsedProfile);
+        ProfileManagerJni.setInstanceForTesting(mProfileManagerJni);
+        lenient().doReturn(mProfile).when(mProfileManagerJni).getDefaultProfile();
         UserPrefs.setPrefServiceForTesting(mProfile, mPrefs);
         lenient().when(mPrefs.createPrefChangeRegistrar()).thenReturn(mPrefChangeRegistrar);
         lenient().doReturn(mProfile).when(mProfile).getOriginalProfile();
@@ -400,7 +406,64 @@ public class SearchActivityPreferencesManagerTest {
     }
 
     @Test
+    public void onNativeLibraryReady_defaultProfileNotLoaded_attachesWhenLoaded() {
+        doReturn(null).when(mProfileManagerJni).getDefaultProfile();
+        SearchActivityPreferencesManager.onNativeLibraryReady();
+        verify(mTemplateUrlServiceMock, never()).registerLoadListener(any());
+        verify(mTemplateUrlServiceMock, never()).addObserver(any());
+
+        // Loading any other Profile changes nothing.
+        ProfileManager.onProfileAdded(mLastUsedProfile);
+        verify(mTemplateUrlServiceMock, never()).registerLoadListener(any());
+        verify(mTemplateUrlServiceMock, never()).addObserver(any());
+
+        doReturn(mProfile).when(mProfileManagerJni).getDefaultProfile();
+        ProfileManager.onProfileAdded(mProfile);
+        verify(mTemplateUrlServiceMock).registerLoadListener(any());
+        verify(mTemplateUrlServiceMock).addObserver(any());
+    }
+
+    @Test
+    public void onProfileDestroyed_stopsObservingDefaultProfile() {
+        SearchActivityPreferencesManager.onNativeLibraryReady();
+
+        // Destroying any other Profile changes nothing.
+        ProfileManager.onProfileDestroyed(mLastUsedProfile);
+        verify(mTemplateUrlServiceMock, never()).removeObserver(any());
+        verify(mPrefChangeRegistrar, never()).destroy();
+
+        ProfileManager.onProfileDestroyed(mProfile);
+        verify(mTemplateUrlServiceMock).unregisterLoadListener(any());
+        verify(mTemplateUrlServiceMock).removeObserver(any());
+        verify(mPrefChangeRegistrar).destroy();
+    }
+
+    @Test
+    public void onProfileDestroyed_afterLoaded_doesNotUnregisterLoadListenerTwice() {
+        SearchActivityPreferencesManager.onNativeLibraryReady();
+        mTemplateUrlServiceLoadListener.onTemplateUrlServiceLoaded();
+        verify(mTemplateUrlServiceMock, times(1)).unregisterLoadListener(any());
+
+        ProfileManager.onProfileDestroyed(mProfile);
+        verify(mTemplateUrlServiceMock, times(1)).unregisterLoadListener(any());
+        verify(mTemplateUrlServiceMock).removeObserver(any());
+        verify(mPrefChangeRegistrar).destroy();
+    }
+
+    @Test
+    public void updateFeatureAvailability_defaultProfileNotLoaded_keepsCachedValues() {
+        doReturn(null).when(mProfileManagerJni).getDefaultProfile();
+        SearchActivityPreferencesManager.onNativeLibraryReady();
+        var data = SearchActivityPreferencesManager.getCurrent();
+
+        SearchActivityPreferencesManager.updateFeatureAvailability(
+                ContextUtils.getApplicationContext(), null);
+        assertEquals(data, SearchActivityPreferencesManager.getCurrent());
+    }
+
+    @Test
     public void updateFeatureAvailability() {
+        SearchActivityPreferencesManager.onNativeLibraryReady();
         doReturn(true).when(mLensController).isLensEnabled(any());
         VoiceRecognitionUtil.setIsVoiceSearchEnabledForTesting(true);
         IncognitoUtils.setEnabledForTesting(true);
@@ -466,6 +529,7 @@ public class SearchActivityPreferencesManagerTest {
 
     @Test
     public void onTemplateUrlServiceChanged_retrieveNewEngineNameAndUrl() {
+        SearchActivityPreferencesManager.onNativeLibraryReady();
         var oldData = SearchActivityPreferencesManager.getCurrent();
 
         // Simulate change.

@@ -56,13 +56,19 @@ import java.util.function.Consumer;
 
 /** Facilitates access to and updates of the cached SearchActivityPreferences. */
 @NullMarked
-public class SearchActivityPreferencesManager implements LoadListener, TemplateUrlServiceObserver {
+public class SearchActivityPreferencesManager
+        implements LoadListener, TemplateUrlServiceObserver, ProfileManager.Observer {
     private static @Nullable SearchActivityPreferencesManager sInstance;
     private final ObserverList<Consumer<SearchActivityPreferences>> mObservers =
             new ObserverList<>();
 
     private @Nullable SearchActivityPreferences mCurrentlyLoadedPreferences;
     private @Nullable PrefChangeRegistrar mPrefChangeRegistrar;
+
+    // The default Profile and its TemplateUrlService; null until the default Profile is loaded.
+    private @Nullable Profile mProfile;
+    private @Nullable TemplateUrlService mTemplateUrlService;
+    private boolean mIsLoadListenerRegistered;
 
     /**
      * Initialize instance of SearchActivityPreferencesManager. Note that the class operates as a
@@ -220,21 +226,58 @@ public class SearchActivityPreferencesManager implements LoadListener, TemplateU
      */
     public static void onNativeLibraryReady() {
         SearchActivityPreferencesManager self = get();
-        Profile profile = ProfileManager.getLastUsedRegularProfile();
-        TemplateUrlService service = TemplateUrlServiceFactory.getForProfile(profile);
-        service.registerLoadListener(self);
-        service.addObserver(self);
-        if (!service.isLoaded()) {
-            service.load();
+        // The default Profile may not be loaded yet, e.g. when Chrome starts in another Profile.
+        ProfileManager.addObserver(self);
+        Profile profile = ProfileManager.getDefaultProfile();
+        if (profile != null && self.mProfile == null) {
+            self.attachToProfile(profile);
+        }
+    }
+
+    @Override
+    public void onProfileAdded(Profile profile) {
+        if (mProfile == null && profile == ProfileManager.getDefaultProfile()) {
+            attachToProfile(profile);
+        }
+    }
+
+    @Override
+    public void onProfileDestroyed(Profile profile) {
+        if (profile == mProfile) {
+            detachFromProfile();
+        }
+    }
+
+    private void attachToProfile(Profile profile) {
+        mProfile = profile;
+        mTemplateUrlService = TemplateUrlServiceFactory.getForProfile(profile);
+        mTemplateUrlService.registerLoadListener(this);
+        mIsLoadListenerRegistered = true;
+        mTemplateUrlService.addObserver(this);
+        if (!mTemplateUrlService.isLoaded()) {
+            mTemplateUrlService.load();
         }
 
-        if (self.mPrefChangeRegistrar != null) {
-            self.mPrefChangeRegistrar.destroy();
+        mPrefChangeRegistrar = PrefServiceUtil.createFor(profile);
+        mPrefChangeRegistrar.addObserver(
+                Pref.AUDIO_CAPTURE_ALLOWED, this::onVoiceSearchAvailabilityChanged);
+        onVoiceSearchAvailabilityChanged();
+    }
+
+    private void detachFromProfile() {
+        if (mTemplateUrlService != null) {
+            if (mIsLoadListenerRegistered) {
+                mTemplateUrlService.unregisterLoadListener(this);
+                mIsLoadListenerRegistered = false;
+            }
+            mTemplateUrlService.removeObserver(this);
+            mTemplateUrlService = null;
         }
-        self.mPrefChangeRegistrar = PrefServiceUtil.createFor(profile);
-        self.mPrefChangeRegistrar.addObserver(
-                Pref.AUDIO_CAPTURE_ALLOWED, self::onVoiceSearchAvailabilityChanged);
-        self.onVoiceSearchAvailabilityChanged();
+        if (mPrefChangeRegistrar != null) {
+            mPrefChangeRegistrar.destroy();
+            mPrefChangeRegistrar = null;
+        }
+        mProfile = null;
     }
 
     @VisibleForTesting
@@ -242,30 +285,28 @@ public class SearchActivityPreferencesManager implements LoadListener, TemplateU
         AndroidPermissionDelegate permissionDelegate =
                 new ActivityAndroidPermissionDelegate(
                         new WeakReference<>(ApplicationStatus.getLastTrackedFocusedActivity()));
-        // TODO(crbug.com/582477142): Decouple SearchActivityPreferences and Search Widgets from
-        // getLastUsedRegularProfile() and associate them with a specific Profile.
-        Profile profile =
-                ProfileManager.isInitialized() ? ProfileManager.getLastUsedRegularProfile() : null;
         assumeNonNull(mCurrentlyLoadedPreferences);
         setCurrentlyLoadedPreferences(
                 mCurrentlyLoadedPreferences.toBuilder()
                         .setVoiceSearchAvailable(
                                 VoiceRecognitionUtil.isVoiceSearchEnabled(
-                                        permissionDelegate, profile))
+                                        permissionDelegate, mProfile))
                         .build(),
                 /* updateStorage= */ true);
     }
 
     /**
      * Update feature availability. Retrieves availability information from multiple sources and
-     * updates local cache.
+     * updates local cache. Does nothing until the default Profile is loaded.
      *
      * @param context Current context.
      * @param permissionDelegate The delegate serving permission information.
      */
     public static void updateFeatureAvailability(
             Context context, AndroidPermissionDelegate permissionDelegate) {
-        Profile profile = ProfileManager.getLastUsedRegularProfile();
+        SearchActivityPreferencesManager self = get();
+        Profile profile = self.mProfile;
+        if (profile == null) return;
 
         SearchActivityPreferences currentPreferences =
                 getCurrent().toBuilder()
@@ -274,8 +315,7 @@ public class SearchActivityPreferencesManager implements LoadListener, TemplateU
                                 VoiceRecognitionUtil.isVoiceSearchEnabled(
                                         permissionDelegate, profile))
                         .setGoogleLensAvailable(
-                                isLensEnabled(
-                                        context, TemplateUrlServiceFactory.getForProfile(profile)))
+                                isLensEnabled(context, assumeNonNull(self.mTemplateUrlService)))
                         .setIncognitoAvailable(IncognitoUtils.isIncognitoModeEnabled(profile))
                         .setAiModeAvailable(ComposeplateUtils.isComposeplateEnabled(profile))
                         .build();
@@ -309,10 +349,8 @@ public class SearchActivityPreferencesManager implements LoadListener, TemplateU
      * the Native libraries are initialized.
      */
     private void updateDefaultSearchEngineInfo() {
-        // Getting an instance of the TemplateUrlService requires that the native library be
-        // loaded, but the TemplateUrlService also itself needs to be initialized.
-        Profile profile = ProfileManager.getLastUsedRegularProfile();
-        TemplateUrlService service = TemplateUrlServiceFactory.getForProfile(profile);
+        Profile profile = assumeNonNull(mProfile);
+        TemplateUrlService service = assumeNonNull(mTemplateUrlService);
 
         // Update the URL that we show for zero-suggest.
         TemplateUrl dseTemplateUrl = service.getDefaultSearchEngineTemplateUrl();
@@ -332,8 +370,8 @@ public class SearchActivityPreferencesManager implements LoadListener, TemplateU
 
     @Override
     public void onTemplateUrlServiceLoaded() {
-        TemplateUrlServiceFactory.getForProfile(ProfileManager.getLastUsedRegularProfile())
-                .unregisterLoadListener(this);
+        mIsLoadListenerRegistered = false;
+        assumeNonNull(mTemplateUrlService).unregisterLoadListener(this);
         updateDefaultSearchEngineInfo();
     }
 
@@ -346,9 +384,9 @@ public class SearchActivityPreferencesManager implements LoadListener, TemplateU
      * Reset the global instance of the SearchActivityPreferencesManager for the purpose of testing.
      */
     static void resetForTesting() {
-        if (sInstance != null && sInstance.mPrefChangeRegistrar != null) {
-            sInstance.mPrefChangeRegistrar.destroy();
-            sInstance.mPrefChangeRegistrar = null;
+        if (sInstance != null) {
+            ProfileManager.removeObserver(sInstance);
+            sInstance.detachFromProfile();
         }
         sInstance = null;
     }
