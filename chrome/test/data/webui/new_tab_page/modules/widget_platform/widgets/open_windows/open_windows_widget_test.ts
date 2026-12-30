@@ -105,7 +105,8 @@ suite('NewTabPageModulesOpenWindowsWidgetTest', () => {
         isCurrent: false,
       },
     ];
-    callbackRemote.setOpenWindows(sampleWindows);
+    callbackRemote.setOpenWindows(
+        {windows: sampleWindows, summary: '2 windows · 85 tabs'});
     await callbackRemote.$.flushForTesting();
     await microtasksFinished();
 
@@ -130,12 +131,46 @@ suite('NewTabPageModulesOpenWindowsWidgetTest', () => {
         cards[1]!.querySelector('.window-subtitle')!.textContent.trim());
   });
 
+  test('renders footer summary when non-empty', async () => {
+    const widget = await createOpenWindowsWidget();
+    assertFalse(isVisible(widget.$.summary));
+
+    callbackRemote.setOpenWindows({
+      windows: [{
+        sessionId: 1,
+        title: 'This window',
+        subtitle: '20 tabs',
+        isCurrent: true,
+      }],
+      summary: '3 windows · 91 tabs',
+    });
+    await callbackRemote.$.flushForTesting();
+    await microtasksFinished();
+
+    assertTrue(isVisible(widget.$.summary));
+    assertEquals('3 windows · 91 tabs', widget.$.summary.textContent.trim());
+
+    callbackRemote.setOpenWindows({windows: [], summary: ''});
+    await callbackRemote.$.flushForTesting();
+    await microtasksFinished();
+
+    assertFalse(isVisible(widget.$.summary));
+  });
+
   test('clicking a window card calls ActivateWindow', async () => {
     const widget = await createOpenWindowsWidget();
-    callbackRemote.setOpenWindows([
-      {sessionId: 1, title: 'This window', subtitle: '2 tabs', isCurrent: true},
-      {sessionId: 42, title: 'Docs', subtitle: '5 tabs', isCurrent: false},
-    ]);
+    callbackRemote.setOpenWindows({
+      windows: [
+        {
+          sessionId: 1,
+          title: 'This window',
+          subtitle: '2 tabs',
+          isCurrent: true,
+        },
+        {sessionId: 42, title: 'Docs', subtitle: '5 tabs', isCurrent: false},
+      ],
+      summary: '2 windows · 7 tabs',
+    });
     await callbackRemote.$.flushForTesting();
     await microtasksFinished();
 
@@ -153,10 +188,18 @@ suite('NewTabPageModulesOpenWindowsWidgetTest', () => {
 
   test('clicking current window card is a no-op', async () => {
     const widget = await createOpenWindowsWidget();
-    callbackRemote.setOpenWindows([
-      {sessionId: 1, title: 'This window', subtitle: '2 tabs', isCurrent: true},
-      {sessionId: 42, title: 'Docs', subtitle: '5 tabs', isCurrent: false},
-    ]);
+    callbackRemote.setOpenWindows({
+      windows: [
+        {
+          sessionId: 1,
+          title: 'This window',
+          subtitle: '2 tabs',
+          isCurrent: true,
+        },
+        {sessionId: 42, title: 'Docs', subtitle: '5 tabs', isCurrent: false},
+      ],
+      summary: '2 windows · 7 tabs',
+    });
     await callbackRemote.$.flushForTesting();
     await microtasksFinished();
 
@@ -248,7 +291,7 @@ suite('NewTabPageModulesOpenWindowsWidgetTest', () => {
     assertEquals(null, widget.shadowRoot.querySelector('#newWindowTile'));
     assertEquals(null, widget.shadowRoot.querySelector('#moreWindowsTile'));
 
-    callbackRemote.setOpenWindows([]);
+    callbackRemote.setOpenWindows({windows: [], summary: ''});
     await callbackRemote.$.flushForTesting();
     await microtasksFinished();
 
@@ -257,7 +300,7 @@ suite('NewTabPageModulesOpenWindowsWidgetTest', () => {
 
   test('renders new window tile for 1 window', async () => {
     const widget = await createOpenWindowsWidget();
-    callbackRemote.setOpenWindows(makeWindows(1));
+    callbackRemote.setOpenWindows({windows: makeWindows(1), summary: ''});
     await callbackRemote.$.flushForTesting();
     await waitForLayout();
 
@@ -269,7 +312,7 @@ suite('NewTabPageModulesOpenWindowsWidgetTest', () => {
 
   test('omits new window tile for 2 windows', async () => {
     const widget = await createOpenWindowsWidget();
-    callbackRemote.setOpenWindows(makeWindows(2));
+    callbackRemote.setOpenWindows({windows: makeWindows(2), summary: ''});
     await callbackRemote.$.flushForTesting();
     await waitForLayout();
 
@@ -280,7 +323,7 @@ suite('NewTabPageModulesOpenWindowsWidgetTest', () => {
 
   test('renders new window tile for 3 windows', async () => {
     const widget = await createOpenWindowsWidget();
-    callbackRemote.setOpenWindows(makeWindows(3));
+    callbackRemote.setOpenWindows({windows: makeWindows(3), summary: ''});
     await callbackRemote.$.flushForTesting();
     await waitForLayout();
 
@@ -291,7 +334,7 @@ suite('NewTabPageModulesOpenWindowsWidgetTest', () => {
 
   test('omits new window and more tiles for 4 windows', async () => {
     const widget = await createOpenWindowsWidget();
-    callbackRemote.setOpenWindows(makeWindows(4));
+    callbackRemote.setOpenWindows({windows: makeWindows(4), summary: ''});
     await callbackRemote.$.flushForTesting();
     await waitForLayout();
 
@@ -303,7 +346,7 @@ suite('NewTabPageModulesOpenWindowsWidgetTest', () => {
 
   test('renders more windows tile for 6 windows', async () => {
     const widget = await createOpenWindowsWidget();
-    callbackRemote.setOpenWindows(makeWindows(6));
+    callbackRemote.setOpenWindows({windows: makeWindows(6), summary: ''});
     await callbackRemote.$.flushForTesting();
     await waitForLayout();
 
@@ -322,7 +365,7 @@ suite('NewTabPageModulesOpenWindowsWidgetTest', () => {
       'clicking new window tile fires usage and calls OpenNewWindow',
       async () => {
         const widget = await createOpenWindowsWidget();
-        callbackRemote.setOpenWindows(makeWindows(1));
+        callbackRemote.setOpenWindows({windows: makeWindows(1), summary: ''});
         await callbackRemote.$.flushForTesting();
         await waitForLayout();
 
@@ -340,7 +383,7 @@ suite('NewTabPageModulesOpenWindowsWidgetTest', () => {
     const widget = await createOpenWindowsWidget();
     widget.style.setProperty('--widget-col-span', '2');
     widget.style.width = '592px';
-    callbackRemote.setOpenWindows(makeWindows(7));
+    callbackRemote.setOpenWindows({windows: makeWindows(7), summary: ''});
     await callbackRemote.$.flushForTesting();
     await waitForLayout();
 
@@ -365,7 +408,7 @@ suite('NewTabPageModulesOpenWindowsWidgetTest', () => {
 
   test('expands grid when widget row span increases', async () => {
     const widget = await createOpenWindowsWidget();
-    callbackRemote.setOpenWindows(makeWindows(7));
+    callbackRemote.setOpenWindows({windows: makeWindows(7), summary: ''});
     await callbackRemote.$.flushForTesting();
     await waitForLayout();
 
@@ -389,7 +432,7 @@ suite('NewTabPageModulesOpenWindowsWidgetTest', () => {
     widget.style.setProperty('--widget-row-span', '2');
     widget.style.width = '592px';
     widget.style.height = '696px';
-    callbackRemote.setOpenWindows(makeWindows(10));
+    callbackRemote.setOpenWindows({windows: makeWindows(10), summary: ''});
     await callbackRemote.$.flushForTesting();
     await waitForLayout();
 

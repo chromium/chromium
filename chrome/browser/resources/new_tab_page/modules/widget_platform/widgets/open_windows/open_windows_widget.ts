@@ -8,7 +8,7 @@ import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 import type {PropertyValues} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 
 import {I18nMixinLit, loadTimeData} from '../../../../i18n_setup.js';
-import type {OpenWindow} from '../../../../open_windows.mojom-webui.js';
+import type {OpenWindow, OpenWindowsDetails} from '../../../../open_windows.mojom-webui.js';
 import {browserProxyFactory} from '../../../../open_windows.mojom-webui.js';
 import {ModuleDescriptor} from '../../../module_descriptor.js';
 import type {MenuItem, ModuleHeaderElement} from '../../../module_header.js';
@@ -145,6 +145,7 @@ export interface OpenWindowsWidgetElement {
   $: {
     moduleHeader: ModuleHeaderElement,
     openWindowButton: HTMLButtonElement,
+    summary: HTMLElement,
     windowsGrid: HTMLElement,
   };
 }
@@ -172,6 +173,7 @@ export class OpenWindowsWidgetElement extends OpenWindowsWidgetElementBase {
     return {
       windows: {type: Array},
       gridLayout_: {type: Object, state: true},
+      summary_: {type: String, state: true},
     };
   }
 
@@ -183,6 +185,7 @@ export class OpenWindowsWidgetElement extends OpenWindowsWidgetElementBase {
     newWindowTileColSpan: 0,
     moreWindowCount: 0,
   };
+  protected accessor summary_: string = '';
 
   private colSpan_: number = 1;
   private rowSpan_: number = 1;
@@ -195,10 +198,11 @@ export class OpenWindowsWidgetElement extends OpenWindowsWidgetElementBase {
   override connectedCallback() {
     super.connectedCallback();
     const {callbackRouter, handler} = browserProxyFactory.getInstance();
-    this.setOpenWindowsListenerId_ =
-        callbackRouter.setOpenWindows.addListener((windows: OpenWindow[]) => {
+    this.setOpenWindowsListenerId_ = callbackRouter.setOpenWindows.addListener(
+        (details: OpenWindowsDetails) => {
           this.hasLoaded_ = true;
-          this.windows = windows;
+          this.windows = details.windows;
+          this.summary_ = details.summary;
           this.updateGridLayout_();
         });
     handler.updateOpenWindows();

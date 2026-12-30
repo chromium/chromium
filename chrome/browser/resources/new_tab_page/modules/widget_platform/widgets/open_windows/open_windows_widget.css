@@ -123,6 +123,8 @@
   align-items: center;
   display: flex;
   flex-shrink: 0;
+  gap: 8px;
+  justify-content: space-between;
   padding-block: 19px 3px;
 }
 
@@ -131,11 +133,23 @@
   border: none;
   color: var(--color-new-tab-page-link);
   cursor: pointer;
+  flex-shrink: 0;
   font-family: inherit;
   font-size: 12px;
   font-weight: 500;
   line-height: 18px;
   padding: 0;
+  white-space: nowrap;
+}
+
+#summary {
+  color: var(--color-new-tab-page-secondary-foreground);
+  font-size: 12px;
+  line-height: 18px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 @media (forced-colors: active) {

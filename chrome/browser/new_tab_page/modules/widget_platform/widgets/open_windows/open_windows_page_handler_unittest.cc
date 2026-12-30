@@ -54,6 +54,7 @@ namespace {
 
 using ntp::open_windows::mojom::OpenWindow;
 using ntp::open_windows::mojom::OpenWindowPtr;
+using ntp::open_windows::mojom::OpenWindowsDetailsPtr;
 using testing::AllOf;
 using testing::ElementsAre;
 using testing::Field;
@@ -79,6 +80,7 @@ class FakePage : public ntp::open_windows::mojom::Page {
   mojo::PendingRemote<ntp::open_windows::mojom::Page> BindAndGetRemote() {
     receiver_.reset();
     last_windows_.clear();
+    last_summary_.clear();
     push_count_ = 0;
     return receiver_.BindNewPipeAndPassRemote();
   }
@@ -86,25 +88,29 @@ class FakePage : public ntp::open_windows::mojom::Page {
   void Reset() {
     receiver_.reset();
     last_windows_.clear();
+    last_summary_.clear();
     push_count_ = 0;
   }
 
   void FlushForTesting() { receiver_.FlushForTesting(); }
 
   // ntp::open_windows::mojom::Page:
-  void SetOpenWindows(std::vector<OpenWindowPtr> windows) override {
+  void SetOpenWindows(OpenWindowsDetailsPtr details) override {
     ++push_count_;
-    last_windows_ = std::move(windows);
+    last_windows_ = std::move(details->windows);
+    last_summary_ = std::move(details->summary);
   }
 
   const std::vector<OpenWindowPtr>& last_windows() const {
     return last_windows_;
   }
+  const std::string& last_summary() const { return last_summary_; }
   int push_count() const { return push_count_; }
 
  private:
   mojo::Receiver<ntp::open_windows::mojom::Page> receiver_{this};
   std::vector<OpenWindowPtr> last_windows_;
+  std::string last_summary_;
   int push_count_ = 0;
 };
 
@@ -435,6 +441,8 @@ class OpenWindowsPageHandlerTest : public testing::Test {
     return page_.push_count();
   }
 
+  const std::string& last_summary() const { return page_.last_summary(); }
+
  private:
   content::BrowserTaskEnvironment task_environment_;
   content::RenderViewHostTestEnabler rvh_test_enabler_;
@@ -480,6 +488,7 @@ TEST_F(OpenWindowsPageHandlerTest,
           MatchesWindow("This window", "2 tabs · 1 group", /*is_current=*/true),
           MatchesWindow("Drive", "3 tabs · 2 groups", /*is_current=*/false),
           MatchesWindow("Iceland trip", "1 tab", /*is_current=*/false)));
+  EXPECT_EQ("3 windows · 6 tabs", last_summary());
 }
 
 TEST_F(OpenWindowsPageHandlerTest,
@@ -507,6 +516,7 @@ TEST_F(OpenWindowsPageHandlerTest,
   EXPECT_THAT(
       FetchOpenWindows(),
       ElementsAre(MatchesWindow("This window", "1 tab", /*is_current=*/true)));
+  EXPECT_EQ("1 window · 1 tab", last_summary());
 }
 
 TEST_F(OpenWindowsPageHandlerTest,
@@ -514,6 +524,7 @@ TEST_F(OpenWindowsPageHandlerTest,
   CreateHandler(/*collection=*/nullptr, /*current_browser=*/nullptr);
 
   EXPECT_THAT(FetchOpenWindows(), IsEmpty());
+  EXPECT_THAT(last_summary(), IsEmpty());
 }
 
 TEST_F(OpenWindowsPageHandlerTest, ActivateWindow_ActivatesMatchingWindow) {
@@ -572,6 +583,7 @@ TEST_F(OpenWindowsPageHandlerTest, ObservesBrowserCreateActivateAndClose) {
       FlushAndGetPushedWindows(),
       ElementsAre(MatchesWindow("This window", "1 tab", /*is_current=*/true),
                   MatchesWindow("Second", "1 tab", /*is_current=*/false)));
+  EXPECT_EQ("2 windows · 2 tabs", last_summary());
 
   FakeBrowserWindow* third = CreateWindow();
   third->AppendTab(u"Third");
@@ -582,6 +594,7 @@ TEST_F(OpenWindowsPageHandlerTest, ObservesBrowserCreateActivateAndClose) {
       ElementsAre(MatchesWindow("This window", "1 tab", /*is_current=*/true),
                   MatchesWindow("Third", "1 tab", /*is_current=*/false),
                   MatchesWindow("Second", "1 tab", /*is_current=*/false)));
+  EXPECT_EQ("3 windows · 3 tabs", last_summary());
 
   // Activating `second` moves it ahead of `third`.
   collection().ActivateBrowser(second->browser_window_interface());
@@ -599,6 +612,7 @@ TEST_F(OpenWindowsPageHandlerTest, ObservesBrowserCreateActivateAndClose) {
       FlushAndGetPushedWindows(),
       ElementsAre(MatchesWindow("This window", "1 tab", /*is_current=*/true),
                   MatchesWindow("Third", "1 tab", /*is_current=*/false)));
+  EXPECT_EQ("2 windows · 2 tabs", last_summary());
 }
 
 TEST_F(OpenWindowsPageHandlerTest,
@@ -620,6 +634,7 @@ TEST_F(OpenWindowsPageHandlerTest,
       FlushAndGetPushedWindows(),
       ElementsAre(MatchesWindow("This window", "1 tab", /*is_current=*/true),
                   MatchesWindow("Second", "2 tabs", /*is_current=*/false)));
+  EXPECT_EQ("2 windows · 3 tabs", last_summary());
 
   // Switching active tab updates the title without changing count.
   other->ActivateTabAt(0);
@@ -659,6 +674,7 @@ TEST_F(OpenWindowsPageHandlerTest,
       ElementsAre(
           MatchesWindow("This window", "1 tab", /*is_current=*/true),
           MatchesWindow("Renamed Replaced", "1 tab", /*is_current=*/false)));
+  EXPECT_EQ("2 windows · 2 tabs", last_summary());
 }
 
 TEST_F(OpenWindowsPageHandlerTest, DefersUpdatesWhileHiddenOrOccluded) {

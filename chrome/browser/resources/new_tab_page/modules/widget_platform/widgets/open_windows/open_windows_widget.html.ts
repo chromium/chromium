@@ -46,6 +46,7 @@ export function getHtml(this: OpenWindowsWidgetElement) {
       @click="${this.onOpenWindowClick_}">
     ${this.i18n('widgetsOpenWindowsOpenNewWindow')}
   </button>
+  <span id="summary" ?hidden="${!this.summary_}">${this.summary_}</span>
 </div>
 <!--_html_template_end_-->`;
   // clang-format on

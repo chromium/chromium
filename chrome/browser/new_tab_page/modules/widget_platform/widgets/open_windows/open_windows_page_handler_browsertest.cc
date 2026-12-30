@@ -5,7 +5,6 @@
 #include "chrome/browser/new_tab_page/modules/widget_platform/widgets/open_windows/open_windows_page_handler.h"
 
 #include <cstddef>
-#include <vector>
 
 #include "base/scoped_observation.h"
 #include "base/test/test_future.h"
@@ -36,7 +35,7 @@ class FakePage : public ntp::open_windows::mojom::Page {
 
   // ntp::open_windows::mojom::Page:
   void SetOpenWindows(
-      std::vector<ntp::open_windows::mojom::OpenWindowPtr> windows) override {}
+      ntp::open_windows::mojom::OpenWindowsDetailsPtr details) override {}
 
  private:
   mojo::Receiver<ntp::open_windows::mojom::Page> receiver_{this};

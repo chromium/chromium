@@ -8,7 +8,6 @@
 #include <cstdint>
 #include <memory>
 #include <optional>
-#include <vector>
 
 #include "base/containers/flat_map.h"
 #include "base/functional/callback.h"
@@ -68,7 +67,7 @@ class OpenWindowPageHandler : public ntp::open_windows::mojom::PageHandler,
   class ActiveTabTitleObserver;
   class TabGroupObserver;
 
-  std::vector<ntp::open_windows::mojom::OpenWindowPtr> BuildWindows(
+  ntp::open_windows::mojom::OpenWindowsDetailsPtr BuildWindows(
       std::optional<tab_groups::TabGroupId> closing_group_id =
           std::nullopt) const;
   void NotifyWindowsChanged(

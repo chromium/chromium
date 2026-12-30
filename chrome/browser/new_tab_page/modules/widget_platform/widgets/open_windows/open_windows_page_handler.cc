@@ -4,6 +4,7 @@
 
 #include "chrome/browser/new_tab_page/modules/widget_platform/widgets/open_windows/open_windows_page_handler.h"
 
+#include <cstddef>
 #include <cstdint>
 #include <string>
 #include <utility>
@@ -11,6 +12,7 @@
 
 #include "base/check.h"
 #include "base/functional/bind.h"
+#include "base/numerics/safe_conversions.h"
 #include "base/strings/utf_string_conversions.h"
 #include "build/build_config.h"
 #include "chrome/browser/profiles/profile.h"
@@ -92,6 +94,19 @@ std::string FormatWindowSubtitle(int tab_count, int group_count) {
       IDS_NTP_WIDGET_OPEN_WINDOWS_GROUP_COUNT, group_count);
   return l10n_util::GetStringFUTF8(IDS_NTP_WIDGET_OPEN_WINDOWS_TABS_AND_GROUPS,
                                    tabs_text, groups_text);
+}
+
+std::string FormatFooterSummary(size_t window_count, int total_tab_count) {
+  if (window_count == 0) {
+    return std::string();
+  }
+  const std::u16string windows_text =
+      l10n_util::GetPluralStringFUTF16(IDS_NTP_WIDGET_OPEN_WINDOWS_WINDOW_COUNT,
+                                       base::checked_cast<int>(window_count));
+  const std::u16string tabs_text = l10n_util::GetPluralStringFUTF16(
+      IDS_NTP_WIDGET_OPEN_WINDOWS_TAB_COUNT, total_tab_count);
+  return l10n_util::GetStringFUTF8(IDS_NTP_WIDGET_OPEN_WINDOWS_FOOTER_SUMMARY,
+                                   windows_text, tabs_text);
 }
 }  // namespace
 
@@ -290,12 +305,12 @@ void OpenWindowPageHandler::UpdateOpenWindows() {
   NotifyWindowsChanged();
 }
 
-std::vector<ntp::open_windows::mojom::OpenWindowPtr>
+ntp::open_windows::mojom::OpenWindowsDetailsPtr
 OpenWindowPageHandler::BuildWindows(
     std::optional<tab_groups::TabGroupId> closing_group_id) const {
-  std::vector<ntp::open_windows::mojom::OpenWindowPtr> results;
+  auto details = ntp::open_windows::mojom::OpenWindowsDetails::New();
   if (!browser_collection_) {
-    return results;
+    return details;
   }
 
   BrowserWindowInterface* current_browser =
@@ -303,6 +318,7 @@ OpenWindowPageHandler::BuildWindows(
 
   ntp::open_windows::mojom::OpenWindowPtr current_window;
   std::vector<ntp::open_windows::mojom::OpenWindowPtr> other_windows;
+  int total_tab_count = 0;
 
   browser_collection_->ForEach(
       [&](BrowserWindowInterface* browser) {
@@ -310,16 +326,22 @@ OpenWindowPageHandler::BuildWindows(
           return true;
         }
         TabListInterface* tab_list = TabListInterface::From(browser);
-        if (!tab_list || tab_list->GetTabCount() == 0) {
+        if (!tab_list) {
           return true;
         }
+        const int tab_count = tab_list->GetTabCount();
+        if (tab_count == 0) {
+          return true;
+        }
+
+        total_tab_count += tab_count;
 
         const bool is_current = (browser == current_browser);
         auto item = ntp::open_windows::mojom::OpenWindow::New();
         item->session_id = browser->GetSessionID().id();
         item->title = GetWindowTitle(browser, tab_list, is_current);
         item->subtitle = FormatWindowSubtitle(
-            tab_list->GetTabCount(), NumTabGroups(tab_list, closing_group_id));
+            tab_count, NumTabGroups(tab_list, closing_group_id));
         item->is_current = is_current;
 
         if (is_current) {
@@ -331,14 +353,16 @@ OpenWindowPageHandler::BuildWindows(
       },
       BrowserCollection::Order::kActivation);
 
-  results.reserve((current_window ? 1 : 0) + other_windows.size());
+  details->windows.reserve((current_window ? 1 : 0) + other_windows.size());
   if (current_window) {
-    results.push_back(std::move(current_window));
+    details->windows.push_back(std::move(current_window));
   }
   for (auto& window : other_windows) {
-    results.push_back(std::move(window));
+    details->windows.push_back(std::move(window));
   }
-  return results;
+  details->summary =
+      FormatFooterSummary(details->windows.size(), total_tab_count);
+  return details;
 }
 
 void OpenWindowPageHandler::NotifyWindowsChanged(

@@ -17,6 +17,14 @@ struct OpenWindow {
   bool is_current;
 };
 
+// Open windows and summary displayed in the NTP Open Windows widget.
+struct OpenWindowsDetails {
+  // Current profile's open normal browser windows.
+  array<OpenWindow> windows;
+  // Formatted total open window and tab count shown in the widget footer.
+  string summary;
+};
+
 // Used by WebUI pages to create a `PageHandler`.
 interface PageHandlerFactory {
   // Creates a browser-side `PageHandler` bound to `handler` and `page` to
@@ -46,5 +54,5 @@ interface Page {
   // Called by `UpdateOpenWindows()` and whenever open windows, tabs, or tab
   // groups change. Only called while the NTP is visible; updates while hidden
   // or occluded are deferred until the NTP becomes visible again.
-  SetOpenWindows(array<OpenWindow> windows);
+  SetOpenWindows(OpenWindowsDetails details);
 };
