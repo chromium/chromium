@@ -14,6 +14,7 @@ import androidx.annotation.RequiresApi;
 
 import org.jni_zero.CalledByNative;
 import org.jni_zero.JNINamespace;
+import org.jni_zero.JniType;
 
 import org.chromium.base.Log;
 import org.chromium.build.annotations.NullMarked;
@@ -162,7 +163,7 @@ class VideoAcceleratorUtil {
         }
 
         @CalledByNative
-        public @Nullable String getName() {
+        public @JniType("std::string") @Nullable String getName() {
             return this.name;
         }
 

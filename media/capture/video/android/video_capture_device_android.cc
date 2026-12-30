@@ -638,12 +638,11 @@ void VideoCaptureDeviceAndroid::OnContextLost() {
   need_ycbcr_info_ = std::nullopt;
 }
 
-void VideoCaptureDeviceAndroid::OnError(JNIEnv* env,
-                                        int android_video_capture_error,
-                                        JavaRef<jstring> message) {
+void VideoCaptureDeviceAndroid::OnError(int android_video_capture_error,
+                                        const std::string& message) {
   SetErrorState(
       static_cast<media::VideoCaptureError>(android_video_capture_error),
-      FROM_HERE, base::android::ConvertJavaStringToUTF8(env, message));
+      FROM_HERE, message);
   // When an external camera is unplugged during use, we cannot rely on
   // `CameraAvailabilityObserver` since camera availability is unavailable
   // before/after unplugging. We have to notify `SystemMonitor` that the

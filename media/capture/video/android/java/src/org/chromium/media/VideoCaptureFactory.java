@@ -7,6 +7,7 @@ package org.chromium.media;
 import org.jni_zero.CalledByNative;
 import org.jni_zero.JNINamespace;
 import org.jni_zero.JniRawPtr;
+import org.jni_zero.JniType;
 
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
@@ -23,7 +24,7 @@ class VideoCaptureFactory {
     // Factory methods.
     @CalledByNative
     static VideoCapture createVideoCapture(
-            String id,
+            @JniType("std::string") String id,
             JniRawPtr<VideoCapture.NativeVideoCaptureDeviceAndroid>
                     nativeVideoCaptureDeviceAndroid) {
         return new VideoCaptureCamera2(id, nativeVideoCaptureDeviceAndroid);
@@ -35,7 +36,7 @@ class VideoCaptureFactory {
     }
 
     @CalledByNative
-    static boolean isDeviceAvailable(String id) {
+    static boolean isDeviceAvailable(@JniType("std::string") String id) {
         return VideoCaptureCamera2.getDeviceIndex(id) != -1;
     }
 
@@ -55,12 +56,12 @@ class VideoCaptureFactory {
     }
 
     @CalledByNative
-    static @Nullable String getDeviceId(int index) {
+    static @JniType("std::optional<std::string>") @Nullable String getDeviceId(int index) {
         return VideoCaptureCamera2.getDeviceId(index);
     }
 
     @CalledByNative
-    static @Nullable String getDeviceName(int index) {
+    static @JniType("std::string") @Nullable String getDeviceName(int index) {
         return VideoCaptureCamera2.getName(index);
     }
 

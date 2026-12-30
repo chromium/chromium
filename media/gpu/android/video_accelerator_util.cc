@@ -95,8 +95,7 @@ const std::vector<MediaCodecEncoderInfo>& GetEncoderInfoCache() {
       if (num_temporal_layers >= 3) {
         info.profile.scalability_modes.push_back(SVCScalabilityMode::kL1T3);
       }
-      info.name =
-          base::android::ConvertJavaStringToUTF8(java_profile->getName(env));
+      info.name = java_profile->getName(env);
       cpp_infos.push_back(info);
     }
 
@@ -149,8 +148,7 @@ const std::vector<MediaCodecDecoderInfo>& GetDecoderInfoCache() {
               ? SecureCodecCapability::kEncrypted
               : (supports_secure_playback ? SecureCodecCapability::kAny
                                           : SecureCodecCapability::kClear);
-      info.name =
-          base::android::ConvertJavaStringToUTF8(java_profile->getName(env));
+      info.name = java_profile->getName(env);
       cpp_infos.push_back(info);
     }
 

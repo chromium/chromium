@@ -126,8 +126,8 @@ class MediaCodecUtil {
      * @return name of the codec or empty string if none exists.
      */
     @CalledByNative
-    private static String getDefaultCodecName(
-            String mime,
+    private static @JniType("std::string") String getDefaultCodecName(
+            @JniType("std::string") String mime,
             int direction,
             boolean requireSoftwareCodec,
             boolean requireHardwareCodec,
@@ -180,7 +180,7 @@ class MediaCodecUtil {
      * @return true if system is able to decode, or false otherwise.
      */
     @CalledByNative
-    private static boolean canDecode(String mime, boolean isSecure) {
+    private static boolean canDecode(@JniType("std::string") String mime, boolean isSecure) {
         // Not supported on some devices.
         if (!isDecoderSupportedForDevice(mime)) {
             Log.e(TAG, "Decoder for type %s is not supported on this device", mime);
@@ -415,7 +415,7 @@ class MediaCodecUtil {
 
     @CalledByNative
     public static boolean requiresSecureDecoderComponent(
-            @Nullable MediaCrypto mediaCrypto, String mimeType) {
+            @Nullable MediaCrypto mediaCrypto, @JniType("std::string_view") String mimeType) {
         if (mediaCrypto == null) {
             return false;
         }

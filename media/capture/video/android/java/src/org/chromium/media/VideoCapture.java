@@ -455,7 +455,7 @@ public abstract class VideoCapture {
         void onError(
                 JniPtr<NativeVideoCaptureDeviceAndroid> self,
                 int androidVideoCaptureError,
-                String message);
+                @JniType("std::string") String message);
 
         // Method for VideoCapture implementations to signal that a frame was dropped.
         void onFrameDropped(

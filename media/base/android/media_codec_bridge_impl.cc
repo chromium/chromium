@@ -37,6 +37,7 @@
 #include "media/base/media_switches.h"
 #include "media/base/subsample_entry.h"
 #include "media/base/video_codecs.h"
+#include "third_party/jni_zero/default_conversions.h"
 #include "third_party/jni_zero/jni_zero.h"
 #include "ui/gfx/android/rect_jni_conversion.h"
 
@@ -44,8 +45,6 @@
 #include "media/base/android/media_jni_headers/MediaCodecBridgeBuilder_jni.h"
 #include "media/base/android/media_jni_headers/MediaCodecBridge_jni.h"
 
-using base::android::ConvertJavaStringToUTF8;
-using base::android::ConvertUTF8ToJavaString;
 using base::android::JavaIntArrayToIntVector;
 using base::android::ToJavaByteArray;
 using base::android::ToJavaIntArray;
@@ -423,9 +422,6 @@ std::unique_ptr<MediaCodecBridge> MediaCodecBridgeImpl::CreateAudioDecoder(
     return nullptr;
   }
 
-  JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jstring> j_mime = ConvertUTF8ToJavaString(env, mime);
-
   const int channel_count = config.channels();
 
   CodecSpecificData csd0, csd1, csd2;
@@ -435,14 +431,11 @@ std::unique_ptr<MediaCodecBridge> MediaCodecBridgeImpl::CreateAudioDecoder(
     return nullptr;
   }
 
-  ScopedJavaLocalRef<JArray<int8_t>> j_csd0 = ToJavaByteArray(env, csd0);
-  ScopedJavaLocalRef<JArray<int8_t>> j_csd1 = ToJavaByteArray(env, csd1);
-  ScopedJavaLocalRef<JArray<int8_t>> j_csd2 = ToJavaByteArray(env, csd2);
-
+  JNIEnv* env = AttachCurrentThread();
   ScopedJavaGlobalRef<JMediaCodecBridge> j_bridge(
       MediaCodecBridgeBuilderJni::createAudioDecoder(
-          env, j_mime, media_crypto, config.samples_per_second(), channel_count,
-          j_csd0, j_csd1, j_csd2, output_frame_has_adts_header,
+          env, mime, media_crypto, config.samples_per_second(), channel_count,
+          csd0, csd1, csd2, output_frame_has_adts_header,
           !on_buffers_available_cb.is_null()));
 
   if (j_bridge.is_null()) {
@@ -462,29 +455,24 @@ std::unique_ptr<MediaCodecBridge> MediaCodecBridgeImpl::CreateVideoDecoder(
     return nullptr;
   }
 
-  JNIEnv* env = AttachCurrentThread();
-  auto j_mime = ConvertUTF8ToJavaString(env, mime);
-  auto j_csd0 = ToJavaByteArray(env, config.csd0);
-  auto j_csd1 = ToJavaByteArray(env, config.csd1);
-
   std::unique_ptr<JniHdrMetadata> jni_hdr_metadata;
   if (!config.hdr_metadata.IsEmpty()) {
     jni_hdr_metadata = std::make_unique<JniHdrMetadata>(config.hdr_metadata);
   }
   auto j_hdr_metadata = jni_hdr_metadata ? jni_hdr_metadata->obj() : nullptr;
-  auto j_decoder_name = ConvertUTF8ToJavaString(env, config.name);
 
+  JNIEnv* env = AttachCurrentThread();
   ScopedJavaGlobalRef<JMediaCodecBridge> j_bridge(
       MediaCodecBridgeBuilderJni::createVideoDecoder(
-          env, j_mime, static_cast<int>(config.codec_type), config.media_crypto,
+          env, mime, static_cast<int>(config.codec_type), config.media_crypto,
           config.initial_expected_coded_size.width(),
-          config.initial_expected_coded_size.height(), config.surface, j_csd0,
-          j_csd1, config.container_color_space.standard,
+          config.initial_expected_coded_size.height(), config.surface,
+          config.csd0, config.csd1, config.container_color_space.standard,
           config.container_color_space.transfer,
           config.container_color_space.range, j_hdr_metadata,
           /*allowAdaptivePlayback=*/true,
           /*useAsyncApi=*/!config.on_buffers_available_cb.is_null(),
-          /*useBlockModel=*/config.use_block_model, j_decoder_name,
+          /*useBlockModel=*/config.use_block_model, config.name,
           config.profile));
   if (j_bridge.is_null()) {
     return nullptr;
@@ -887,8 +875,7 @@ void MediaCodecBridgeImpl::OnBuffersAvailable() {
 
 std::string MediaCodecBridgeImpl::GetName() {
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jstring> j_name = j_bridge_->getName(env);
-  return ConvertJavaStringToUTF8(env, j_name);
+  return j_bridge_->getName(env);
 }
 
 bool MediaCodecBridgeImpl::IsSoftwareCodec() {

@@ -11,7 +11,6 @@
 #include <utility>
 #include <vector>
 
-#include "base/android/jni_string.h"
 #include "base/barrier_closure.h"
 #include "base/containers/span.h"
 #include "base/containers/to_vector.h"
@@ -1032,8 +1031,6 @@ TEST_F(MediaDrmBridgeTest,
       },
       &usable_key_events, usable_key_loop.QuitClosure()));
 
-  JNIEnv* env = jni_zero::AttachCurrentThread();
-
   // Resolving a PSSH update promise must resolve the caller's promise and post
   // kHasAdditionalUsableKey so waiting MediaCodec decoders wake up.
   base::test::TestFuture<void> resolved;
@@ -1062,12 +1059,11 @@ TEST_F(MediaDrmBridgeTest,
                                const std::string&>()),
       __func__);
   bridge->pending_pssh_update_promises_.insert(reject_promise_id);
-  auto j_error = base::android::ConvertUTF8ToJavaString(env, "test error");
   bridge->OnPromiseRejected(
-      env, reject_promise_id,
+      reject_promise_id,
       static_cast<int32_t>(
           MediaDrmBridge::MediaDrmSystemCode::GET_KEY_REQUEST_FAILED),
-      j_error);
+      "test error");
   EXPECT_EQ(rejected.Get<0>(), CdmPromise::Exception::NOT_SUPPORTED_ERROR);
   base::RunLoop flush_loop;
   base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(

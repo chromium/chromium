@@ -25,7 +25,6 @@
 #include "media/base/android/media_jni_headers/CodecProfileLevelList_jni.h"
 #include "media/base/android/media_jni_headers/MediaCodecUtil_jni.h"
 
-using base::android::ConvertUTF8ToJavaString;
 using jni_zero::AttachCurrentThread;
 using jni_zero::ScopedJavaLocalRef;
 
@@ -114,8 +113,7 @@ static bool CanDecodeInternal(const std::string& mime, bool is_secure) {
     return false;
 
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jstring> j_mime = ConvertUTF8ToJavaString(env, mime);
-  return MediaCodecUtilJni::canDecode(env, j_mime, is_secure);
+  return MediaCodecUtilJni::canDecode(env, mime, is_secure);
 }
 
 // static
@@ -334,21 +332,18 @@ bool MediaCodecUtil::RequiresSecureDecoderComponent(
     jni_zero::JavaRef<JMediaCrypto> media_crypto,
     std::string_view mime_type) {
   JNIEnv* env = AttachCurrentThread();
-  return MediaCodecUtilJni::requiresSecureDecoderComponent(
-      env, media_crypto, ConvertUTF8ToJavaString(env, mime_type));
+  return MediaCodecUtilJni::requiresSecureDecoderComponent(env, media_crypto,
+                                                           mime_type);
 }
 
 // static
 bool MediaCodecUtil::IsKnownUnaccelerated(VideoCodec codec,
                                           MediaCodecDirection direction) {
   auto* env = AttachCurrentThread();
-  auto j_mime = ConvertUTF8ToJavaString(env, CodecToAndroidMimeType(codec));
-  auto j_codec_name = MediaCodecUtilJni::getDefaultCodecName(
-      env, j_mime, static_cast<int>(direction), /*requireSoftwareCodec=*/false,
-      /*requireHardwareCodec=*/true, /*requireSecure=*/false);
-
-  auto codec_name =
-      base::android::ConvertJavaStringToUTF8(env, j_codec_name.obj());
+  std::string codec_name = MediaCodecUtilJni::getDefaultCodecName(
+      env, CodecToAndroidMimeType(codec), static_cast<int>(direction),
+      /*requireSoftwareCodec=*/false, /*requireHardwareCodec=*/true,
+      /*requireSecure=*/false);
   DVLOG(1) << __func__ << "Default hardware codec for " << GetCodecName(codec)
            << " : " << codec_name
            << ", direction: " << static_cast<int>(direction);

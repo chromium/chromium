@@ -390,7 +390,7 @@ class AudioManagerAndroid {
      *     selected device. This string is empty if the so-called default device is requested.
      */
     @CalledByNative
-    private boolean setCommunicationDevice(String deviceId) {
+    private boolean setCommunicationDevice(@JniType("std::string_view") String deviceId) {
         if (DEBUG) logd("setCommunicationDevice: " + deviceId);
         if (!mIsInitialized) return false;
 

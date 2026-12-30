@@ -11,6 +11,7 @@ import android.view.Surface;
 
 import org.jni_zero.CalledByNative;
 import org.jni_zero.JNINamespace;
+import org.jni_zero.JniType;
 
 import org.chromium.base.Log;
 import org.chromium.build.annotations.NullMarked;
@@ -24,14 +25,14 @@ class MediaCodecBridgeBuilder {
 
     @CalledByNative
     static @Nullable MediaCodecBridge createVideoDecoder(
-            String mime,
+            @JniType("std::string") String mime,
             @CodecType int codecType,
             @Nullable MediaCrypto mediaCrypto,
             int width,
             int height,
             @Nullable Surface surface,
-            byte[] csd0,
-            byte[] csd1,
+            @JniType("std::vector<uint8_t>") byte[] csd0,
+            @JniType("std::vector<uint8_t>") byte[] csd1,
             int colorStandard,
             int colorTransfer,
             int colorRange,
@@ -39,7 +40,7 @@ class MediaCodecBridgeBuilder {
             boolean allowAdaptivePlayback,
             boolean useAsyncApi,
             boolean useBlockModel,
-            String decoderName,
+            @JniType("std::string") String decoderName,
             int profile) {
         CodecCreationInfo info = new CodecCreationInfo();
         MediaCodecBridge bridge = null;
@@ -104,13 +105,13 @@ class MediaCodecBridgeBuilder {
 
     @CalledByNative
     static @Nullable MediaCodecBridge createAudioDecoder(
-            String mime,
+            @JniType("std::string") String mime,
             @Nullable MediaCrypto mediaCrypto,
             int sampleRate,
             int channelCount,
-            byte[] csd0,
-            byte[] csd1,
-            byte[] csd2,
+            @JniType("std::vector<uint8_t>") byte[] csd0,
+            @JniType("std::vector<uint8_t>") byte[] csd1,
+            @JniType("std::vector<uint8_t>") byte[] csd2,
             boolean frameHasAdtsHeader,
             boolean useAsyncApi) {
         CodecCreationInfo info = new CodecCreationInfo();

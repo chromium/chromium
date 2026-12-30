@@ -18,18 +18,16 @@
 #include "base/unguessable_token.h"
 #include "media/base/android/media_drm_bridge.h"
 #include "media/base/media_drm_key_type.h"
+#include "third_party/jni_zero/default_conversions.h"
 #include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "media/base/android/media_jni_headers/MediaDrmStorageBridge_jni.h"
 
-using base::android::ConvertJavaStringToUTF8;
-using base::android::ConvertUTF8ToJavaString;
 using base::android::JavaByteArrayToByteVector;
 using base::android::JavaByteArrayToString;
 using base::android::RunBooleanCallbackAndroid;
 using base::android::RunObjectCallbackAndroid;
-using base::android::ToJavaByteArray;
 using jni_zero::AttachCurrentThread;
 using jni_zero::JavaRef;
 using jni_zero::ScopedJavaLocalRef;
@@ -105,8 +103,7 @@ void MediaDrmStorageBridge::OnSaveInfo(
   std::vector<uint8_t> key_set_id;
   JavaByteArrayToByteVector(env, j_key_set_id, &key_set_id);
 
-  std::string mime =
-      ConvertJavaStringToUTF8(env, j_persist_info->mimeType(env));
+  std::string mime = j_persist_info->mimeType(env);
 
   std::string session_id;
   JavaByteArrayToString(env, j_persist_info->emeId(env), &session_id);
@@ -190,17 +187,11 @@ void MediaDrmStorageBridge::OnSessionDataLoaded(
   }
 
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<JArray<int8_t>> j_eme_id =
-      ToJavaByteArray(env, session_id);
-  ScopedJavaLocalRef<JArray<int8_t>> j_key_set_id =
-      ToJavaByteArray(env, session_data->key_set_id);
-  ScopedJavaLocalRef<jstring> j_mime =
-      ConvertUTF8ToJavaString(env, session_data->mime_type);
-
-  RunObjectCallbackAndroid(j_callback,
-                           MediaDrmStorageBridge_PersistentInfoJni::create(
-                               env, j_eme_id, j_key_set_id, j_mime,
-                               static_cast<uint32_t>(session_data->key_type)));
+  RunObjectCallbackAndroid(
+      j_callback,
+      MediaDrmStorageBridge_PersistentInfoJni::create(
+          env, session_id, session_data->key_set_id, session_data->mime_type,
+          static_cast<uint32_t>(session_data->key_type)));
 }
 
 }  // namespace media

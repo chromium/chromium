@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <memory>
 #include <optional>
+#include <string_view>
 #include <vector>
 
 #include "base/android/android_info.h"
@@ -63,8 +64,6 @@
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "media/base/android/media_jni_headers/AudioManagerAndroid_jni.h"
 
-using base::android::ConvertJavaStringToUTF8;
-using base::android::ConvertUTF8ToJavaString;
 using jni_zero::AttachCurrentThread;
 using jni_zero::ScopedJavaLocalRef;
 using media::android::AudioDevice;
@@ -213,14 +212,11 @@ class JniDelegateImpl : public AudioManagerAndroid::JniDelegate {
     // Send the unique device ID to the Java audio manager and make the
     // device switch. Provide an empty string to the Java audio manager
     // if the default device is selected.
-    ScopedJavaLocalRef<jstring> j_device_id =
-        base::android::ConvertUTF8ToJavaString(
-            AttachCurrentThread(),
-            device_id == AudioDeviceDescription::kDefaultDeviceId
-                ? std::string()
-                : device_id);
-    return j_audio_manager_->setCommunicationDevice(AttachCurrentThread(),
-                                                    j_device_id);
+    return j_audio_manager_->setCommunicationDevice(
+        AttachCurrentThread(),
+        device_id == AudioDeviceDescription::kDefaultDeviceId
+            ? std::string_view()
+            : device_id);
   }
 
   void MaybeSetBluetoothScoState(bool state) override {

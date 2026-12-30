@@ -6,6 +6,7 @@ package org.chromium.media;
 
 import org.jni_zero.CalledByNative;
 import org.jni_zero.JNINamespace;
+import org.jni_zero.JniType;
 import org.jni_zero.NativeMethods;
 
 import org.chromium.base.Callback;
@@ -39,7 +40,10 @@ class MediaDrmStorageBridge {
 
         @CalledByNative
         private static PersistentInfo create(
-                byte[] emeId, byte[] keySetId, String mime, int keyType) {
+                @JniType("std::string") byte[] emeId,
+                @JniType("std::vector<uint8_t>") byte[] keySetId,
+                @JniType("std::string") String mime,
+                int keyType) {
             return new PersistentInfo(emeId, keySetId, mime, keyType);
         }
 
@@ -61,6 +65,7 @@ class MediaDrmStorageBridge {
         }
 
         @CalledByNative
+        @JniType("std::string")
         String mimeType() {
             return mMimeType;
         }

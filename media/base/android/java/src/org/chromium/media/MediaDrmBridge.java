@@ -384,7 +384,8 @@ public class MediaDrmBridge {
      * @return true if the crypto scheme is supported, or false otherwise.
      */
     @CalledByNative
-    private static boolean isCryptoSchemeSupported(byte[] keySystemUuid) {
+    private static boolean isCryptoSchemeSupported(
+            @JniType("std::vector<uint8_t>") byte[] keySystemUuid) {
         UUID cryptoScheme = getUuidFromBytes(keySystemUuid);
         return cryptoScheme != null
                 && isCryptoSchemeSupported(cryptoScheme, "", MediaDrm.SECURITY_LEVEL_UNKNOWN);
@@ -417,7 +418,8 @@ public class MediaDrmBridge {
     }
 
     @CalledByNative
-    private static String[] getSupportedContainers(byte[] keySystemUuid, int securityLevel) {
+    private static @JniType("std::vector<std::string>") String[] getSupportedContainers(
+            @JniType("std::vector<uint8_t>") byte[] keySystemUuid, int securityLevel) {
         UUID cryptoScheme = getUuidFromBytes(keySystemUuid);
         if (cryptoScheme == null) {
             return new String[0];
@@ -447,10 +449,10 @@ public class MediaDrmBridge {
      */
     @CalledByNative
     private static @Nullable MediaDrmBridge create(
-            byte[] keySystemBytes,
-            String securityOrigin,
+            @JniType("std::vector<uint8_t>") byte[] keySystemBytes,
+            @JniType("std::string") String securityOrigin,
             int securityLevel,
-            String message,
+            @JniType("std::string") String message,
             boolean requiresMediaCrypto,
             long nativeMediaDrmBridge,
             long nativeMediaDrmStorageBridge) {
@@ -546,7 +548,7 @@ public class MediaDrmBridge {
      *     release() first, like createMediaCrypto() does.
      */
     @CalledByNative
-    private boolean initializeWithOriginAndCrypto(String originId) {
+    private boolean initializeWithOriginAndCrypto(@JniType("std::string") String originId) {
         mRequiresMediaCrypto = true;
 
         if (!originId.isEmpty() && !setOrigin(originId)) {
@@ -633,7 +635,7 @@ public class MediaDrmBridge {
      */
     @CalledByNative
     @RequiresNonNull("mMediaDrm")
-    private boolean setServerCertificate(byte[] certificate) {
+    private boolean setServerCertificate(@JniType("std::vector<uint8_t>") byte[] certificate) {
         if (!isWidevine()) {
             Log.d(TAG, "Setting server certificate is not supported.");
             return true;
@@ -869,24 +871,23 @@ public class MediaDrmBridge {
 
     /**
      * createSession interface to be called from native using primitive types.
+     *
      * @see createSession(byte[], String, HashMap<String, String>, long)
      */
     @CalledByNative
     private void createSessionFromNative(
-            byte[] initData,
-            String mime,
+            @JniType("std::vector<uint8_t>") byte[] initData,
+            @JniType("std::string") String mime,
             int keyType,
-            String[] optionalParamsArray,
+            @JniType("std::vector<std::string>") String[] optionalParamsArray,
             long promiseId) {
         HashMap<String, String> optionalParameters = new HashMap<String, String>();
-        if (optionalParamsArray != null) {
-            if (optionalParamsArray.length % 2 != 0) {
-                throw new IllegalArgumentException(
-                        "Additional data array doesn't have equal keys/values");
-            }
-            for (int i = 0; i < optionalParamsArray.length; i += 2) {
-                optionalParameters.put(optionalParamsArray[i], optionalParamsArray[i + 1]);
-            }
+        if (optionalParamsArray.length % 2 != 0) {
+            throw new IllegalArgumentException(
+                    "Additional data array doesn't have equal keys/values");
+        }
+        for (int i = 0; i < optionalParamsArray.length; i += 2) {
+            optionalParameters.put(optionalParamsArray[i], optionalParamsArray[i + 1]);
         }
         createSession(initData, mime, keyType, optionalParameters, promiseId);
     }
@@ -1007,7 +1008,7 @@ public class MediaDrmBridge {
      * @param promiseId Promise ID of this call.
      */
     @CalledByNative
-    private void closeSession(byte[] emeSessionId, long promiseId) {
+    private void closeSession(@JniType("std::string") byte[] emeSessionId, long promiseId) {
         if (mMediaDrm == null) {
             onPromiseRejected(
                     promiseId,
@@ -1061,7 +1062,11 @@ public class MediaDrmBridge {
      */
     @CalledByNative
     @VisibleForTesting
-    void updateSession(byte[] emeSessionId, byte[] response, boolean isPssh, final long promiseId) {
+    void updateSession(
+            @JniType("std::string") byte[] emeSessionId,
+            @JniType("std::vector<uint8_t>") byte[] response,
+            boolean isPssh,
+            final long promiseId) {
         if (mMediaDrm == null) {
             onPromiseRejected(
                     promiseId,
@@ -1179,7 +1184,7 @@ public class MediaDrmBridge {
 
     /** Load persistent license from storage. */
     @CalledByNative
-    private void loadSession(byte[] emeId, final long promiseId) {
+    private void loadSession(@JniType("std::string") byte[] emeId, final long promiseId) {
         Log.d(TAG, "loadSession()");
         assert !mProvisioningPending;
 
@@ -1295,7 +1300,7 @@ public class MediaDrmBridge {
      */
     @CalledByNative
     @VisibleForTesting
-    void removeSession(byte[] emeId, final long promiseId) {
+    void removeSession(@JniType("std::string") byte[] emeId, final long promiseId) {
         SessionId sessionId = getSessionIdByEmeId(emeId);
         if (sessionId == null) {
             onPromiseRejected(
@@ -1384,7 +1389,7 @@ public class MediaDrmBridge {
      * empty string, which is treated by the native side as "HDCP_VERSION_NONE".
      */
     @CalledByNative
-    private String getCurrentHdcpLevel() {
+    private @JniType("std::string") String getCurrentHdcpLevel() {
 
         // May return empty string on failure.
         return getPropertyString(CURRENT_HDCP_LEVEL);
@@ -1392,7 +1397,7 @@ public class MediaDrmBridge {
 
     /** Return the version property. In case of failure this returns an empty string. */
     @CalledByNative
-    private String getVersion() {
+    private @JniType("std::string") String getVersion() {
         // PROPERTY_VERSION is supported by all CDMs, but oemCryptoBuildInformation is only
         // supported by Widevine.
         String version = getPropertyString(MediaDrm.PROPERTY_VERSION);
@@ -1434,7 +1439,8 @@ public class MediaDrmBridge {
     }
 
     @CalledByNativeForTesting
-    private boolean setPropertyStringForTesting(String property, String value) {
+    private boolean setPropertyStringForTesting(
+            @JniType("std::string") String property, @JniType("std::string") String value) {
         try {
             assumeNonNull(mMediaDrm).setPropertyString(property, value);
         } catch (Exception e) {
@@ -1546,12 +1552,13 @@ public class MediaDrmBridge {
     /**
      * Called when the provision response is received.
      *
-     * @param isResponseReceived Flag set to true if communication with
-     * provision server was successful.
+     * @param isResponseReceived Flag set to true if communication with provision server was
+     *     successful.
      * @param response Response data from the provision server.
      */
     @CalledByNative
-    private void processProvisionResponse(boolean isResponseReceived, byte[] response) {
+    private void processProvisionResponse(
+            boolean isResponseReceived, @JniType("std::string") byte[] response) {
         Log.d(TAG, "processProvisionResponse()");
         assert mMediaCryptoSession == null;
 
@@ -1958,17 +1965,25 @@ public class MediaDrmBridge {
     interface Natives {
         void onMediaCryptoReady(long nativeMediaDrmBridge, @Nullable MediaCrypto mediaCrypto);
 
-        void onProvisionRequest(long nativeMediaDrmBridge, String defaultUrl, byte[] requestData);
+        void onProvisionRequest(
+                long nativeMediaDrmBridge,
+                @JniType("std::string") String defaultUrl,
+                @JniType("std::string") byte[] requestData);
 
         void onProvisioningComplete(long nativeMediaDrmBridge, boolean success);
 
         void onPromiseResolved(long nativeMediaDrmBridge, long promiseId);
 
         void onPromiseResolvedWithSession(
-                long nativeMediaDrmBridge, long promiseId, byte[] emeSessionId);
+                long nativeMediaDrmBridge,
+                long promiseId,
+                @JniType("std::string") byte[] emeSessionId);
 
         void onPromiseRejected(
-                long nativeMediaDrmBridge, long promiseId, long systemCode, String errorMessage);
+                long nativeMediaDrmBridge,
+                long promiseId,
+                long systemCode,
+                @JniType("std::string") String errorMessage);
 
         void onSessionMessage(
                 long nativeMediaDrmBridge,
@@ -1976,7 +1991,8 @@ public class MediaDrmBridge {
                 int requestType,
                 @JniType("std::vector<uint8_t>") byte[] message);
 
-        void onSessionClosed(long nativeMediaDrmBridge, byte[] emeSessionId, int reason);
+        void onSessionClosed(
+                long nativeMediaDrmBridge, @JniType("std::string") byte[] emeSessionId, int reason);
 
         void onSessionKeysChange(
                 long nativeMediaDrmBridge,
@@ -1987,7 +2003,9 @@ public class MediaDrmBridge {
                 boolean isKeyRelease);
 
         void onSessionExpirationUpdate(
-                long nativeMediaDrmBridge, byte[] emeSessionId, long expirationTime);
+                long nativeMediaDrmBridge,
+                @JniType("std::string") byte[] emeSessionId,
+                long expirationTime);
 
         void onCreateError(long nativeMediaDrmBridge, int errorCode);
 

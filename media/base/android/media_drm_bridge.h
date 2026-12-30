@@ -5,7 +5,6 @@
 #ifndef MEDIA_BASE_ANDROID_MEDIA_DRM_BRIDGE_H_
 #define MEDIA_BASE_ANDROID_MEDIA_DRM_BRIDGE_H_
 
-#include <jni.h>
 #include <stdint.h>
 
 #include <memory>
@@ -284,9 +283,8 @@ class MEDIA_EXPORT MediaDrmBridge : public ContentDecryptionModule,
   void OnMediaCryptoReady(jni_zero::JavaRef<JMediaCrypto> j_media_crypto);
 
   // Called by Java when we need to send a provisioning request,
-  void OnProvisionRequest(JNIEnv* env,
-                          jni_zero::JavaRef<jstring> j_default_url,
-                          jni_zero::JavaRef<JArray<int8_t>> j_request_data);
+  void OnProvisionRequest(const std::string& default_url,
+                          std::string&& request_data);
 
   // Called by Java when provisioning is complete. This is only in response to a
   // provision() request.
@@ -294,27 +292,22 @@ class MEDIA_EXPORT MediaDrmBridge : public ContentDecryptionModule,
 
   // Callbacks to resolve the promise for |promise_id|.
   void OnPromiseResolved(int32_t j_promise_id);
-  void OnPromiseResolvedWithSession(
-      JNIEnv* env,
-      int32_t j_promise_id,
-      jni_zero::JavaRef<JArray<int8_t>> j_session_id);
+  void OnPromiseResolvedWithSession(int32_t j_promise_id,
+                                    std::string&& session_id);
 
   // Callback to reject the promise for |promise_id| with |error_message|.
   // Note: No |system_error| is available from MediaDrm.
   // TODO(xhwang): Implement Exception code.
-  void OnPromiseRejected(JNIEnv* env,
-                         int32_t j_promise_id,
+  void OnPromiseRejected(int32_t j_promise_id,
                          int32_t j_system_code,
-                         jni_zero::JavaRef<jstring> j_error_message);
+                         std::string&& error_message);
 
   // Session event callbacks.
 
   void OnSessionMessage(std::string&& session_id,
                         int32_t message_type,
                         std::vector<uint8_t>&& message);
-  void OnSessionClosed(JNIEnv* env,
-                       jni_zero::JavaRef<JArray<int8_t>> j_session_id,
-                       int32_t j_reason);
+  void OnSessionClosed(std::string&& session_id, int32_t j_reason);
 
   // Called when key statuses of session are changed. |is_key_release| is set to
   // true when releasing keys. Some of the MediaDrm key status codes should be
@@ -328,8 +321,7 @@ class MEDIA_EXPORT MediaDrmBridge : public ContentDecryptionModule,
   // |expiry_time_ms| is the new expiration time for the keys in the session.
   // The time is in milliseconds, relative to the Unix epoch. A time of 0
   // indicates that the keys never expire.
-  void OnSessionExpirationUpdate(JNIEnv* env,
-                                 jni_zero::JavaRef<JArray<int8_t>> j_session_id,
+  void OnSessionExpirationUpdate(std::string&& session_id,
                                  int64_t expiry_time_ms);
 
   // Called when an error happens during creation of the MediaDrmBridge Java

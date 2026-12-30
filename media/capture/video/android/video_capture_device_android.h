@@ -154,9 +154,7 @@ class CAPTURE_EXPORT VideoCaptureDeviceAndroid
       int64_t timestamp);
 
   // Implement org.chromium.media.VideoCapture.Natives.OnError.
-  void OnError(JNIEnv* env,
-               int android_video_capture_error,
-               jni_zero::JavaRef<jstring> message);
+  void OnError(int android_video_capture_error, const std::string& message);
 
   // Implement org.chromium.media.VideoCapture.nativeOnFrameDropped.
   void OnFrameDropped(int android_video_capture_frame_drop_reason);

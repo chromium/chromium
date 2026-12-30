@@ -4,6 +4,8 @@
 
 #include "media/capture/video/android/video_capture_device_factory_android.h"
 
+#include <optional>
+#include <string>
 #include <utility>
 
 #include "base/android/jni_string.h"
@@ -12,6 +14,7 @@
 #include "base/strings/string_number_conversions.h"
 #include "base/task/single_thread_task_runner.h"
 #include "media/capture/video/android/video_capture_device_android.h"
+#include "third_party/jni_zero/default_conversions.h"
 #include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
@@ -29,8 +32,7 @@ VideoCaptureDeviceFactoryAndroid::createVideoCaptureAndroid(
     VideoCaptureDeviceAndroid* nativeVideoCaptureDeviceAndroid) {
   JNIEnv* env = AttachCurrentThread();
   return VideoCaptureFactoryJni::createVideoCapture(
-      env, base::android::ConvertUTF8ToJavaString(env, id),
-      jni_zero::MakeRaw(nativeVideoCaptureDeviceAndroid));
+      env, id, jni_zero::MakeRaw(nativeVideoCaptureDeviceAndroid));
 }
 
 VideoCaptureDeviceFactoryAndroid::VideoCaptureDeviceFactoryAndroid(
@@ -44,9 +46,8 @@ VideoCaptureErrorOrDevice VideoCaptureDeviceFactoryAndroid::CreateDevice(
   DCHECK(thread_checker_.CalledOnValidThread());
 
   JNIEnv* env = AttachCurrentThread();
-  if (!VideoCaptureFactoryJni::isDeviceAvailable(
-          env, base::android::ConvertUTF8ToJavaString(
-                   env, device_descriptor.device_id))) {
+  if (!VideoCaptureFactoryJni::isDeviceAvailable(env,
+                                                 device_descriptor.device_id)) {
     return VideoCaptureErrorOrDevice(
         VideoCaptureError::
             kVideoCaptureControllerInvalidOrUnsupportedVideoCaptureParametersRequested);
@@ -74,19 +75,18 @@ void VideoCaptureDeviceFactoryAndroid::GetDevicesInfo(
 
   std::vector<VideoCaptureDeviceInfo> devices_info;
   for (int camera_index = num_cameras - 1; camera_index >= 0; --camera_index) {
-    ScopedJavaLocalRef<jstring> device_name =
+    std::string display_name =
         VideoCaptureFactoryJni::getDeviceName(env, camera_index);
-    if (device_name.obj() == nullptr)
+    // getDeviceName() never returns ""; null converts to an empty string.
+    if (display_name.empty()) {
       continue;
-    const std::string display_name =
-        base::android::ConvertJavaStringToUTF8(device_name);
+    }
 
-    ScopedJavaLocalRef<jstring> device_id_jstring =
+    std::optional<std::string> device_id =
         VideoCaptureFactoryJni::getDeviceId(env, camera_index);
-    if (device_id_jstring.obj() == nullptr)
+    if (!device_id) {
       continue;
-    const std::string device_id =
-        base::android::ConvertJavaStringToUTF8(device_id_jstring);
+    }
 
     const VideoCaptureApi capture_api_type = static_cast<VideoCaptureApi>(
         VideoCaptureFactoryJni::getCaptureApiType(env, camera_index));
@@ -96,30 +96,30 @@ void VideoCaptureDeviceFactoryAndroid::GetDevicesInfo(
     const int facing_mode =
         VideoCaptureFactoryJni::getFacingMode(env, camera_index);
 
-    auto zoom_it = zooms_cache_.find(device_id);
+    auto zoom_it = zooms_cache_.find(*device_id);
     if (zoom_it != zooms_cache_.end()) {
       control_support.zoom = zoom_it->second;
     } else {
       control_support.zoom =
           VideoCaptureFactoryJni::isZoomSupported(env, camera_index);
-      zooms_cache_.emplace(device_id, control_support.zoom);
+      zooms_cache_.emplace(*device_id, control_support.zoom);
     }
 
     // Android cameras are not typically USB devices, and the model_id is
     // currently only used for USB model identifiers, so this implementation
     // just indicates an unknown device model (by not providing one).
     VideoCaptureDeviceInfo device_info(VideoCaptureDeviceDescriptor(
-        display_name, device_id, "" /*model_id*/, capture_api_type,
+        display_name, *device_id, "" /*model_id*/, capture_api_type,
         control_support, VideoCaptureTransportType::OTHER_TRANSPORT,
         static_cast<VideoFacingMode>(facing_mode)));
 
-    auto it = supported_formats_cache_.find(device_id);
+    auto it = supported_formats_cache_.find(*device_id);
     if (it != supported_formats_cache_.end()) {
       device_info.supported_formats = it->second;
     } else {
       device_info.supported_formats =
           GetSupportedFormats(camera_index, display_name);
-      supported_formats_cache_.emplace(device_id,
+      supported_formats_cache_.emplace(*device_id,
                                        device_info.supported_formats);
     }
 
@@ -133,7 +133,7 @@ void VideoCaptureDeviceFactoryAndroid::GetDevicesInfo(
     }
 
     DVLOG(1) << __func__ << ": camera "
-             << "device_name=" << display_name << ", unique_id=" << device_id;
+             << "device_name=" << display_name << ", unique_id=" << *device_id;
   }
 
   // Remove old entries from |supported_formats_cache_| if necessary.

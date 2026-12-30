@@ -9,6 +9,7 @@ import android.media.midi.MidiDeviceInfo;
 
 import org.jni_zero.CalledByNative;
 import org.jni_zero.JNINamespace;
+import org.jni_zero.JniType;
 
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
@@ -77,15 +78,15 @@ class MidiDeviceAndroid {
 
     /** Returns the manufacturer name. */
     @CalledByNative
-    @Nullable
-    String getManufacturer() {
+    @JniType("std::string")
+    @Nullable String getManufacturer() {
         return getProperty(MidiDeviceInfo.PROPERTY_MANUFACTURER);
     }
 
     /** Returns the product name. */
     @CalledByNative
-    @Nullable
-    String getProduct() {
+    @JniType("std::string")
+    @Nullable String getProduct() {
         String product = getProperty(MidiDeviceInfo.PROPERTY_PRODUCT);
         // TODO(crbug.com/40480119): Following code to use PROPERTY_NAME is a
         // workaround for a BLE MIDI device issue that Android does not provide
@@ -100,8 +101,8 @@ class MidiDeviceAndroid {
 
     /** Returns the version string. */
     @CalledByNative
-    @Nullable
-    String getVersion() {
+    @JniType("std::string")
+    @Nullable String getVersion() {
         return getProperty(MidiDeviceInfo.PROPERTY_VERSION);
     }
 

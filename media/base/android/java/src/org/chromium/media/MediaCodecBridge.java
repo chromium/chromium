@@ -756,7 +756,7 @@ class MediaCodecBridge {
     }
 
     @CalledByNative
-    private String getName() {
+    private @JniType("std::string") String getName() {
         return mMediaCodecName;
     }
 

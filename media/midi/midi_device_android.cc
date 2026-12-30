@@ -18,15 +18,6 @@ using jni_zero::ScopedJavaLocalRef;
 
 namespace midi {
 
-namespace {
-
-std::string ConvertMaybeJavaString(JNIEnv* env, JavaRef<jstring> str) {
-  if (!str.obj())
-    return std::string();
-  return base::android::ConvertJavaStringToUTF8(str);
-}
-}
-
 MidiDeviceAndroid::MidiDeviceAndroid(JNIEnv* env,
                                      JavaRef<JMidiDeviceAndroid> raw_device,
                                      MidiInputPortAndroid::Delegate* delegate)
@@ -52,17 +43,17 @@ MidiDeviceAndroid::~MidiDeviceAndroid() {}
 
 std::string MidiDeviceAndroid::GetManufacturer() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  return ConvertMaybeJavaString(env, raw_device_->getManufacturer(env));
+  return raw_device_->getManufacturer(env);
 }
 
 std::string MidiDeviceAndroid::GetProductName() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  return ConvertMaybeJavaString(env, raw_device_->getProduct(env));
+  return raw_device_->getProduct(env);
 }
 
 std::string MidiDeviceAndroid::GetDeviceVersion() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  return ConvertMaybeJavaString(env, raw_device_->getVersion(env));
+  return raw_device_->getVersion(env);
 }
 
 }  // namespace midi
