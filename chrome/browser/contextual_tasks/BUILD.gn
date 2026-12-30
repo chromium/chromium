@@ -295,6 +295,7 @@ source_set("ui") {
     "contextual_tasks_window_tracker.h",
     "contextual_tasks_window_tracker_manager.h",
     "entry_point_eligibility_manager.h",
+    "side_panel_navigation_observer.h",
   ]
 
   if (is_android) {
@@ -477,6 +478,7 @@ source_set("ui_impl") {
     "entry_point_eligibility_manager.cc",
     "guest_opener_user_data.cc",
     "guest_opener_user_data.h",
+    "side_panel_navigation_observer.cc",
   ]
   deps = [
     ":impl",

@@ -245,7 +245,7 @@ TEST_F(ContextualTasksWebViewTest,
   EXPECT_TRUE(web_view_->IsGhostLoaderVisible());
 
   // First visually non-empty paint triggers: ghost loader should hide.
-  web_view_->DidFirstVisuallyNonEmptyPaint();
+  web_view_->navigation_observer_for_testing().DidFirstVisuallyNonEmptyPaint();
   EXPECT_FALSE(web_view_->IsGhostLoaderVisible());
 }
 
@@ -293,7 +293,7 @@ TEST_F(ContextualTasksWebViewTest, DidStopLoadingHidesGhostLoader) {
   web_view_->SetGhostLoaderVisible(true);
   EXPECT_TRUE(web_view_->IsGhostLoaderVisible());
 
-  web_view_->DidStopLoading();
+  web_view_->navigation_observer_for_testing().DidStopLoading();
   EXPECT_FALSE(web_view_->IsGhostLoaderVisible());
 }
 
@@ -316,7 +316,7 @@ TEST_F(ContextualTasksWebViewTest,
   EXPECT_TRUE(web_view_->IsGhostLoaderVisible());
 
   // First paint dismisses the ghost loader.
-  web_view_->DidFirstVisuallyNonEmptyPaint();
+  web_view_->navigation_observer_for_testing().DidFirstVisuallyNonEmptyPaint();
   EXPECT_FALSE(web_view_->IsGhostLoaderVisible());
 }
 
@@ -358,9 +358,9 @@ TEST_F(ContextualTasksWebViewTest,
 
   // DidStopLoading and DidFirstVisuallyNonEmptyPaint while waiting for URL
   // do not prematurely dismiss loader.
-  web_view_->DidStopLoading();
+  web_view_->navigation_observer_for_testing().DidStopLoading();
   EXPECT_TRUE(web_view_->IsGhostLoaderVisible());
-  web_view_->DidFirstVisuallyNonEmptyPaint();
+  web_view_->navigation_observer_for_testing().DidFirstVisuallyNonEmptyPaint();
   EXPECT_TRUE(web_view_->IsGhostLoaderVisible());
 
   // When actual navigation starts and paints, ghost loader dismisses.
@@ -370,7 +370,7 @@ TEST_F(ContextualTasksWebViewTest,
   sim->Start();
   EXPECT_TRUE(web_view_->IsGhostLoaderVisible());
 
-  web_view_->DidFirstVisuallyNonEmptyPaint();
+  web_view_->navigation_observer_for_testing().DidFirstVisuallyNonEmptyPaint();
   EXPECT_FALSE(web_view_->IsGhostLoaderVisible());
 }
 
@@ -399,10 +399,10 @@ TEST_F(ContextualTasksWebViewTest,
   committed_blank_sim->Commit();
   EXPECT_TRUE(web_view_->IsGhostLoaderVisible());
 
-  web_view_->DidFirstVisuallyNonEmptyPaint();
+  web_view_->navigation_observer_for_testing().DidFirstVisuallyNonEmptyPaint();
   EXPECT_TRUE(web_view_->IsGhostLoaderVisible());
 
-  web_view_->DidStopLoading();
+  web_view_->navigation_observer_for_testing().DidStopLoading();
   EXPECT_TRUE(web_view_->IsGhostLoaderVisible());
 
   // Once the real search navigation commits and paints, the ghost loader hides.
@@ -413,12 +413,12 @@ TEST_F(ContextualTasksWebViewTest,
   EXPECT_TRUE(web_view_->IsGhostLoaderVisible());
 
   // Late paint while about:blank is still the committed URL does not hide it.
-  web_view_->DidFirstVisuallyNonEmptyPaint();
+  web_view_->navigation_observer_for_testing().DidFirstVisuallyNonEmptyPaint();
   EXPECT_TRUE(web_view_->IsGhostLoaderVisible());
 
   search_sim->Commit();
   EXPECT_TRUE(web_view_->IsGhostLoaderVisible());
-  web_view_->DidFirstVisuallyNonEmptyPaint();
+  web_view_->navigation_observer_for_testing().DidFirstVisuallyNonEmptyPaint();
   EXPECT_FALSE(web_view_->IsGhostLoaderVisible());
 }
 
@@ -1366,8 +1366,8 @@ TEST_F(ContextualTasksWebViewTest,
   EXPECT_FALSE(web_view_->IsGhostLoaderVisible());
 
   sim->Commit();
-  web_view_->DidFirstVisuallyNonEmptyPaint();
-  web_view_->DidStopLoading();
+  web_view_->navigation_observer_for_testing().DidFirstVisuallyNonEmptyPaint();
+  web_view_->navigation_observer_for_testing().DidStopLoading();
   EXPECT_TRUE(web_view_->IsErrorPageVisible());
   EXPECT_FALSE(web_view_->IsGhostLoaderVisible());
 

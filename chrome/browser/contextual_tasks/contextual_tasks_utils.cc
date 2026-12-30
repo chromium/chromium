@@ -12,7 +12,6 @@
 #include "base/check.h"
 #include "base/containers/fixed_flat_map.h"
 #include "base/feature_list.h"
-#include "base/functional/function_ref.h"
 #include "base/logging.h"
 #include "base/memory/weak_ptr.h"
 #include "base/metrics/histogram_functions.h"
@@ -1623,66 +1622,6 @@ bool IsTaskWaitingForUrl(BrowserWindowInterface* browser_window,
   auto* helper = ContextualSearchWebContentsHelper::FromWebContents(wc);
   return ui_service && helper && helper->task_id().has_value() &&
          ui_service->IsTaskWaitingForUrl(helper->task_id().value());
-}
-
-bool HandleSidePanelDidFinishNavigation(
-    content::NavigationHandle* navigation_handle,
-    BrowserWindowInterface* browser_window,
-    content::WebContents* wc,
-    ContextualTasksUIBase* toolbar_ui,
-    bool& ignore_next_stop_loading_for_about_blank,
-    base::FunctionRef<void()> hide_ghost_loader) {
-  if (!navigation_handle->IsInPrimaryMainFrame()) {
-    return false;
-  }
-
-  if (!navigation_handle->IsSameDocument()) {
-    const GURL& url = navigation_handle->GetURL();
-    if (url.is_empty() || url.IsAboutBlank()) {
-      ignore_next_stop_loading_for_about_blank = true;
-      return false;
-    }
-  }
-
-  if (!navigation_handle->HasCommitted()) {
-    if (!navigation_handle->IsSameDocument()) {
-      UpdateToolbarStateFromWebContents(browser_window, wc, toolbar_ui,
-                                        /*use_last_committed_url=*/true);
-      if (IsTaskWaitingForUrl(browser_window, wc)) {
-        return false;
-      }
-      hide_ghost_loader();
-    }
-    return false;
-  }
-
-  if (navigation_handle->IsErrorPage()) {
-    if (toolbar_ui) {
-      toolbar_ui->SetIsAiPage(false);
-      toolbar_ui->SetThreadTitle(std::nullopt);
-      toolbar_ui->UpdateProfileIndicator(GURL());
-    }
-    if (IsTaskWaitingForUrl(browser_window, wc)) {
-      return false;
-    }
-    hide_ghost_loader();
-    return false;
-  }
-
-  if (!toolbar_ui) {
-    return false;
-  }
-
-  ContextualTasksUiService* ui_service = nullptr;
-  if (browser_window && browser_window->GetProfile()) {
-    ui_service = ContextualTasksUiServiceFactory::GetForBrowserContext(
-        browser_window->GetProfile());
-  }
-
-  UpdateToolbarStateForUrl(wc, navigation_handle->GetURL(), ui_service,
-                           toolbar_ui);
-  toolbar_ui->MaybeTriggerPinningPromo();
-  return true;
 }
 
 }  // namespace contextual_tasks

@@ -14,11 +14,11 @@
 #include "base/memory/raw_ptr.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/memory/weak_ptr.h"
+#include "chrome/browser/contextual_tasks/side_panel_navigation_observer.h"
 #include "components/infobars/core/infobar_container.h"
 #include "components/web_modal/web_contents_modal_dialog_manager_delegate.h"
 #include "content/public/browser/media_stream_request.h"
 #include "content/public/browser/web_contents_delegate.h"
-#include "content/public/browser/web_contents_observer.h"
 #include "third_party/blink/public/mojom/mediastream/media_stream.mojom-forward.h"
 #include "third_party/blink/public/mojom/window_features/window_features.mojom-forward.h"
 #include "third_party/skia/include/core/SkColor.h"
@@ -67,7 +67,7 @@ class ContextualTasksWebView
       public infobars::InfoBarContainer::Delegate,
       public web_modal::WebContentsModalDialogManagerDelegate,
       public views::WebContentsDelegateViews<ContextualTasksWebView>,
-      public content::WebContentsObserver {
+      public SidePanelNavigationObserver::Delegate {
   METADATA_HEADER(ContextualTasksWebView, views::View)
 
  public:
@@ -100,7 +100,7 @@ class ContextualTasksWebView
   void RequestContentViewFocus();
 
   // Toggles the visibility of the ghost loader overlay.
-  void SetGhostLoaderVisible(bool visible);
+  void SetGhostLoaderVisible(bool visible) override;
 
   // Returns whether the ghost loader overlay is currently visible.
   bool IsGhostLoaderVisible() const;
@@ -154,15 +154,15 @@ class ContextualTasksWebView
   void ContentsZoomChange(bool zoom_in) override;
   bool TakeFocus(content::WebContents* source, bool reverse) override;
 
-  // content::WebContentsObserver:
-  void DidStartNavigation(
+  // SidePanelNavigationObserver::Delegate:
+  BrowserWindowInterface* GetBrowserWindow() override;
+  ContextualTasksUIBase* GetToolbarUI() override;
+  void OnCommittedNavigation(
       content::NavigationHandle* navigation_handle) override;
-  void DidRedirectNavigation(
-      content::NavigationHandle* navigation_handle) override;
-  void DidFinishNavigation(
-      content::NavigationHandle* navigation_handle) override;
-  void DidFirstVisuallyNonEmptyPaint() override;
-  void DidStopLoading() override;
+
+  SidePanelNavigationObserver& navigation_observer_for_testing() {
+    return navigation_observer_;
+  }
 
   // web_modal::WebContentsModalDialogManagerDelegate:
   web_modal::WebContentsModalDialogHost* GetWebContentsModalDialogHost(
@@ -210,9 +210,6 @@ class ContextualTasksWebView
   // for its initial thread URL to be generated.
   bool IsTaskWaitingForUrl() const;
 
-  // Returns the toolbar WebUI controller, or nullptr if unavailable.
-  ContextualTasksUIBase* GetToolbarUI() const;
-
   // Synchronizes the toolbar WebUI's AI page status, thread title, and profile
   // indicator with `wc`.
   void UpdateToolbarStateFromWebContents(content::WebContents* wc,
@@ -225,10 +222,6 @@ class ContextualTasksWebView
   // Synchronizes `scrim_view_` mode and visibility with
   // `is_ghost_loader_visible_` and `is_error_page_visible_`.
   void UpdateScrimVisibility();
-
-  // Updates the ghost loader and toolbar AI state for a pending navigation or
-  // redirect to `url`.
-  void UpdateGhostLoaderForPendingNavigation(const GURL& url);
 
   // Returns whether a permission request chip or activity indicator chip is
   // currently visible in the side panel toolbar.
@@ -268,10 +261,6 @@ class ContextualTasksWebView
   bool owns_toolbar_web_contents_ = false;
   bool owns_scrim_web_contents_ = false;
 
-  // Whether the next DidStopLoading() corresponds to an initial or aborted
-  // about:blank navigation that should not dismiss the ghost loader.
-  bool ignore_next_stop_loading_for_about_blank_ = false;
-
   // Desired visibility states for the ghost loader and protected page error
   // scrims hosted in `scrim_view_`.
   bool is_ghost_loader_visible_ = false;
@@ -289,6 +278,8 @@ class ContextualTasksWebView
 
   // Subscription for synced thread title updates on the active `WebContents`.
   base::CallbackListSubscription thread_title_changed_subscription_;
+
+  SidePanelNavigationObserver navigation_observer_{this};
 
   base::WeakPtrFactory<ContextualTasksWebView> weak_ptr_factory_{this};
 };

@@ -22,7 +22,9 @@
 #include "base/test/bind.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/time/time.h"
+#include "base/uuid.h"
 #include "chrome/browser/content_settings/host_content_settings_map_factory.h"
+#include "chrome/browser/contextual_search/contextual_search_web_contents_helper.h"
 // Required for std::unique_ptr<ContextualTasksEligibilityManager> destruction
 // when constructing MockContextualTasksUiService with nullptr.
 #include "chrome/browser/contextual_tasks/contextual_tasks_eligibility_manager.h"
@@ -1171,7 +1173,7 @@ TEST_F(ContextualTasksPanelHostDesktopAndroidToolbarScrimTest,
   non_ai_nav->SetKeepLoading(true);
   non_ai_nav->Commit();
   EXPECT_TRUE(host_->IsGhostLoaderVisible());
-  host_->DidFirstVisuallyNonEmptyPaint();
+  host_->navigation_observer_for_testing().DidFirstVisuallyNonEmptyPaint();
   EXPECT_FALSE(host_->IsGhostLoaderVisible());
 
   // Starting an AI navigation keeps the ghost loader hidden.
@@ -1292,6 +1294,75 @@ TEST_F(ContextualTasksPanelHostDesktopAndroidToolbarScrimTest,
   ASSERT_TRUE(panel_contents_->IsLoading());
 
   host_->SetWebContents(panel_contents_.get());
+  EXPECT_TRUE(host_->IsGhostLoaderVisible());
+}
+
+TEST_F(ContextualTasksPanelHostDesktopAndroidToolbarScrimTest,
+       NavigationObserver_PendingNonAiNavigationClearsThreadTitle) {
+  // Ensure `ContextualTasksUIConfig::IsWebUIEnabled()` returns true even on
+  // non-desktop Android bots so the toolbar WebUI controller is created.
+  base::android::device_info::set_is_desktop_for_testing(true);
+  base::ScopedClosureRunner reset_form_factor(base::BindOnce(
+      &base::android::device_info::reset_is_desktop_for_testing));
+
+  InitHost(/*enable_rearchitecture=*/true);
+  host_->SetWebContents(panel_contents_.get());
+
+  content::WebContents* toolbar_wc = host_->GetToolbarWebContents();
+  ASSERT_NE(nullptr, toolbar_wc);
+  content::NavigationSimulator::NavigateAndCommitFromBrowser(
+      toolbar_wc, GURL(chrome::kChromeUIContextualTasksToolbarURL));
+  auto* toolbar_ui = ContextualTasksUIBase::FromWebContents(toolbar_wc);
+  ASSERT_NE(nullptr, toolbar_ui);
+
+  const GURL ai_url("https://www.google.com/search?udm=50&q=hello+world");
+  const GURL non_ai_url("https://www.google.com/search?q=test");
+  ON_CALL(*ui_service_, IsAiUrl(ai_url)).WillByDefault(Return(true));
+  ON_CALL(*ui_service_, IsAiUrl(non_ai_url)).WillByDefault(Return(false));
+  ON_CALL(*ui_service_, IsSearchResultsUrl(non_ai_url))
+      .WillByDefault(Return(true));
+
+  content::NavigationSimulator::NavigateAndCommitFromBrowser(
+      panel_contents_.get(), ai_url);
+  toolbar_ui->SetThreadTitle("Test Thread");
+  EXPECT_EQ(toolbar_ui->GetThreadTitle(), "Test Thread");
+
+  // Starting a committable non-AI navigation clears the thread title before
+  // commit and marks the toolbar as non-AI.
+  auto non_ai_nav = content::NavigationSimulator::CreateBrowserInitiated(
+      non_ai_url, panel_contents_.get());
+  non_ai_nav->Start();
+  EXPECT_EQ(toolbar_ui->GetThreadTitle(), std::nullopt);
+  EXPECT_FALSE(toolbar_ui->IsAiPage());
+}
+
+TEST_F(ContextualTasksPanelHostDesktopAndroidToolbarScrimTest,
+       NavigationObserver_FirstPaintWhileWaitingForUrlKeepsGhostLoader) {
+  InitHost(/*enable_rearchitecture=*/true);
+
+  base::Uuid task_id = base::Uuid::GenerateRandomV4();
+  ContextualSearchWebContentsHelper::CreateForWebContents(
+      panel_contents_.get());
+  auto* helper =
+      ContextualSearchWebContentsHelper::FromWebContents(panel_contents_.get());
+  helper->SetTaskSession(task_id, nullptr, nullptr);
+  ui_service_->AddPendingUrlCallback(task_id, base::NullCallback());
+
+  const GURL non_ai_url("https://www.google.com/search?q=test");
+  ON_CALL(*ui_service_, IsAiUrl(non_ai_url)).WillByDefault(Return(false));
+  ON_CALL(*ui_service_, IsSearchResultsUrl(non_ai_url))
+      .WillByDefault(Return(true));
+
+  host_->SetWebContents(panel_contents_.get());
+  EXPECT_TRUE(host_->IsGhostLoaderVisible());
+
+  // Even after a navigation to a non-blank URL starts, first paint while the
+  // task is still waiting for its URL must keep the ghost loader visible.
+  auto nav = content::NavigationSimulator::CreateBrowserInitiated(
+      non_ai_url, panel_contents_.get());
+  nav->Start();
+  EXPECT_TRUE(host_->IsGhostLoaderVisible());
+  host_->navigation_observer_for_testing().DidFirstVisuallyNonEmptyPaint();
   EXPECT_TRUE(host_->IsGhostLoaderVisible());
 }
 

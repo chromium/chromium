@@ -16,15 +16,14 @@
 #include "chrome/browser/context_sharing/tab_bottom_sheet/android/co_browse_views_bridge.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_panel_host.h"
 #include "chrome/browser/contextual_tasks/jni_headers/ContextualTasksSidePanelComponentProvider_shared_jni.h"
+#include "chrome/browser/contextual_tasks/side_panel_navigation_observer.h"
 #include "chrome/browser/ui/side_panel/side_panel_entry_observer.h"
 #include "chrome/browser/ui/side_panel/side_panel_native_view.h"
 #include "content/public/browser/web_contents_delegate.h"
-#include "content/public/browser/web_contents_observer.h"
 #include "third_party/blink/public/mojom/mediastream/media_stream.mojom-forward.h"
 #include "third_party/jni_zero/jni_zero.h"
 
 class BrowserWindowInterface;
-class GURL;
 class SidePanelEntry;
 class SidePanelEntryScope;
 class SidePanelUI;
@@ -57,7 +56,7 @@ class ContextualTasksPanelHostDesktopAndroid
     : public ContextualTasksPanelHost,
       public SidePanelEntryObserver,
       public content::WebContentsDelegate,
-      public content::WebContentsObserver {
+      public SidePanelNavigationObserver::Delegate {
  public:
   explicit ContextualTasksPanelHostDesktopAndroid(
       BrowserWindowInterface* browser_window);
@@ -80,7 +79,7 @@ class ContextualTasksPanelHostDesktopAndroid
   bool IsErrorPageVisible() const override;
 
   // Toggles the visibility of the ghost loader overlay scrim.
-  void SetGhostLoaderVisible(bool visible);
+  void SetGhostLoaderVisible(bool visible) override;
   bool IsGhostLoaderVisible() const;
 
   // SidePanelEntryObserver implementation:
@@ -107,16 +106,14 @@ class ContextualTasksPanelHostDesktopAndroid
                       scoped_refptr<content::FileSelectListener> listener,
                       const blink::mojom::FileChooserParams& params) override;
 
-  // content::WebContentsObserver implementation:
-  void DidStartNavigation(
-      content::NavigationHandle* navigation_handle) override;
-  void DidRedirectNavigation(
-      content::NavigationHandle* navigation_handle) override;
-  void DidFinishNavigation(
-      content::NavigationHandle* navigation_handle) override;
-  void DidFirstVisuallyNonEmptyPaint() override;
-  void DidStopLoading() override;
-  void WebContentsDestroyed() override;
+  // SidePanelNavigationObserver::Delegate implementation:
+  BrowserWindowInterface* GetBrowserWindow() override;
+  ContextualTasksUIBase* GetToolbarUI() override;
+  void OnObservedWebContentsDestroyed() override;
+
+  SidePanelNavigationObserver& navigation_observer_for_testing() {
+    return navigation_observer_;
+  }
 
  private:
   class ToolbarWebContentsObserver;
@@ -136,8 +133,6 @@ class ContextualTasksPanelHostDesktopAndroid
   void EnsureToolbarWebContentsCreated();
 
   bool IsTaskWaitingForUrl() const;
-  ContextualTasksUIBase* GetToolbarUI();
-  void UpdatePendingNavigationState(const GURL& url);
   void UpdateToolbarStateFromWebContents(content::WebContents* wc,
                                          bool use_last_committed_url = false);
   void OnThreadTitleChanged();
@@ -168,10 +163,10 @@ class ContextualTasksPanelHostDesktopAndroid
       component_provider_;
   std::unique_ptr<context_sharing::CoBrowseViewsBridge> co_browse_views_bridge_;
   base::CallbackListSubscription thread_title_changed_subscription_;
+  SidePanelNavigationObserver navigation_observer_{this};
 
   bool suppressed_for_testing_ = false;
   bool is_open_ = false;
-  bool ignore_next_stop_loading_for_about_blank_ = false;
   bool is_ghost_loader_visible_ = false;
   bool is_error_page_visible_ = false;
   std::unique_ptr<ContextualTasksToast> resize_toast_;

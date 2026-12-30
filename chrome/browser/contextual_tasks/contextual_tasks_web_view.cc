@@ -312,7 +312,7 @@ ContextualTasksWebView::ContextualTasksWebView(
 
 ContextualTasksWebView::~ContextualTasksWebView() {
   thread_title_changed_subscription_ = {};
-  Observe(nullptr);
+  navigation_observer_.SetWebContents(nullptr);
   if (toolbar_web_view_ && toolbar_web_view_->web_contents()) {
     if (owns_toolbar_web_contents_) {
       webui::SetBrowserWindowInterface(toolbar_web_view_->GetWebContents(),
@@ -374,7 +374,6 @@ void ContextualTasksWebView::SetWebContents(content::WebContents* wc) {
       infobar_container_->ChangeInfoBarManager(
           wc ? infobars::ContentInfoBarManager::FromWebContents(wc) : nullptr);
     }
-    ignore_next_stop_loading_for_about_blank_ = false;
     thread_title_changed_subscription_ = {};
     if (wc) {
       thread_title_changed_subscription_ =
@@ -383,7 +382,7 @@ void ContextualTasksWebView::SetWebContents(content::WebContents* wc) {
                   &ContextualTasksWebView::OnThreadTitleChanged,
                   base::Unretained(this)));
     }
-    Observe(wc);
+    navigation_observer_.SetWebContents(wc);
     UpdateToolbarStateFromWebContents(wc);
     if (wc) {
       bool should_show_ghost_loader = false;
@@ -528,47 +527,12 @@ void ContextualTasksWebView::OnThemeChanged() {
   }
 }
 
-void ContextualTasksWebView::DidStartNavigation(
-    content::NavigationHandle* navigation_handle) {
-  if (!navigation_handle->IsInPrimaryMainFrame() ||
-      navigation_handle->IsSameDocument()) {
-    return;
-  }
-
-  const GURL& url = navigation_handle->GetURL();
-  if (url.is_empty() || url.IsAboutBlank()) {
-    ignore_next_stop_loading_for_about_blank_ = true;
-    return;
-  }
-  ignore_next_stop_loading_for_about_blank_ = false;
-
-  UpdateGhostLoaderForPendingNavigation(url);
+BrowserWindowInterface* ContextualTasksWebView::GetBrowserWindow() {
+  return browser_window_;
 }
 
-void ContextualTasksWebView::DidRedirectNavigation(
+void ContextualTasksWebView::OnCommittedNavigation(
     content::NavigationHandle* navigation_handle) {
-  if (!navigation_handle->IsInPrimaryMainFrame() ||
-      navigation_handle->IsSameDocument()) {
-    return;
-  }
-
-  const GURL& url = navigation_handle->GetURL();
-  if (url.is_empty() || url.IsAboutBlank()) {
-    return;
-  }
-
-  UpdateGhostLoaderForPendingNavigation(url);
-}
-
-void ContextualTasksWebView::DidFinishNavigation(
-    content::NavigationHandle* navigation_handle) {
-  if (!HandleSidePanelDidFinishNavigation(
-          navigation_handle, browser_window_, web_contents(), GetToolbarUI(),
-          ignore_next_stop_loading_for_about_blank_,
-          [this]() { SetGhostLoaderVisible(false); })) {
-    return;
-  }
-
   ContextualTasksUiService* ui_service = nullptr;
   if (browser_window_ && browser_window_->GetProfile()) {
     ui_service = ContextualTasksUiServiceFactory::GetForBrowserContext(
@@ -589,34 +553,6 @@ void ContextualTasksWebView::DidFinishNavigation(
       }
     }
   }
-}
-
-void ContextualTasksWebView::DidFirstVisuallyNonEmptyPaint() {
-  if (web_contents()) {
-    const GURL& visible_url = web_contents()->GetVisibleURL();
-    const GURL& committed_url = web_contents()->GetLastCommittedURL();
-    if (visible_url.is_empty() || visible_url.IsAboutBlank() ||
-        committed_url.IsAboutBlank()) {
-      return;
-    }
-  }
-  SetGhostLoaderVisible(false);
-}
-
-void ContextualTasksWebView::DidStopLoading() {
-  if (ignore_next_stop_loading_for_about_blank_) {
-    ignore_next_stop_loading_for_about_blank_ = false;
-    return;
-  }
-  if (IsTaskWaitingForUrl()) {
-    return;
-  }
-  if (web_contents() &&
-      (web_contents()->IsLoading() ||
-       web_contents()->GetLastCommittedURL().IsAboutBlank())) {
-    return;
-  }
-  SetGhostLoaderVisible(false);
 }
 
 void ContextualTasksWebView::ContentsZoomChange(bool zoom_in) {
@@ -892,7 +828,7 @@ bool ContextualTasksWebView::IsPermissionChipVisible() const {
           (state->indicator_chip && state->indicator_chip->is_visible));
 }
 
-ContextualTasksUIBase* ContextualTasksWebView::GetToolbarUI() const {
+ContextualTasksUIBase* ContextualTasksWebView::GetToolbarUI() {
   if (!toolbar_web_view_) {
     return nullptr;
   }
@@ -923,27 +859,6 @@ void ContextualTasksWebView::UpdateScrimVisibility() {
   }
   scrim_view_->SetShowErrorPage(false);
   scrim_view_->SetVisible(is_ghost_loader_visible_);
-}
-
-void ContextualTasksWebView::UpdateGhostLoaderForPendingNavigation(
-    const GURL& url) {
-  if (!browser_window_ || !browser_window_->GetProfile()) {
-    return;
-  }
-  auto* ui_service = ContextualTasksUiServiceFactory::GetForBrowserContext(
-      browser_window_->GetProfile());
-  if (!ui_service) {
-    return;
-  }
-
-  if (ui_service->IsAiUrl(url)) {
-    SetGhostLoaderVisible(false);
-  } else if (ui_service->CanUrlCommitInSidePanel(url)) {
-    SetGhostLoaderVisible(true);
-    if (auto* toolbar_ui = GetToolbarUI()) {
-      toolbar_ui->SetIsAiPage(false);
-    }
-  }
 }
 
 bool ContextualTasksWebView::IsMediaAccessAllowed(

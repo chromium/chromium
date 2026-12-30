@@ -4,7 +4,6 @@
 
 #include "chrome/browser/contextual_tasks/android/contextual_tasks_panel_host_desktop_android.h"
 
-#include <optional>
 #include <string>
 #include <utility>
 
@@ -102,7 +101,7 @@ ContextualTasksPanelHostDesktopAndroid::ContextualTasksPanelHostDesktopAndroid(
 ContextualTasksPanelHostDesktopAndroid::
     ~ContextualTasksPanelHostDesktopAndroid() {
   thread_title_changed_subscription_ = {};
-  Observe(nullptr);
+  navigation_observer_.SetWebContents(nullptr);
   toolbar_web_contents_observer_.reset();
   co_browse_views_bridge_.reset();
   component_provider_.Reset();
@@ -284,7 +283,7 @@ void ContextualTasksPanelHostDesktopAndroid::SetWebContents(
 
   if (content::WebContents* prev = std::exchange(web_contents_, web_contents)) {
     thread_title_changed_subscription_ = {};
-    Observe(nullptr);
+    navigation_observer_.SetWebContents(nullptr);
     prev->SetDelegate(nullptr);
   }
 
@@ -297,7 +296,6 @@ void ContextualTasksPanelHostDesktopAndroid::SetWebContents(
   // `CoBrowseViewsBridge` so `CoBrowseViews::setWebContents()` sees the
   // up-to-date scrim visibility when deciding whether to request focus.
   if (IsContextualTasksSidePanelRearchitectureEnabled()) {
-    ignore_next_stop_loading_for_about_blank_ = false;
     if (web_contents_) {
       thread_title_changed_subscription_ =
           ContextualTasksWebContentsUserData::GetOrCreateForWebContents(
@@ -306,7 +304,7 @@ void ContextualTasksPanelHostDesktopAndroid::SetWebContents(
                   &ContextualTasksPanelHostDesktopAndroid::OnThreadTitleChanged,
                   base::Unretained(this)));
     }
-    Observe(web_contents_);
+    navigation_observer_.SetWebContents(web_contents_);
     UpdateToolbarStateFromWebContents(web_contents_);
     bool should_show_ghost_loader = false;
     if (web_contents_ && browser_window_ && browser_window_->GetProfile()) {
@@ -533,98 +531,16 @@ bool ContextualTasksPanelHostDesktopAndroid::IsMediaAccessAllowed(
              browser_window_, web_contents);
 }
 
-void ContextualTasksPanelHostDesktopAndroid::UpdatePendingNavigationState(
-    const GURL& url) {
-  if (!browser_window_ || !browser_window_->GetProfile()) {
-    return;
-  }
-  auto* ui_service = ContextualTasksUiServiceFactory::GetForBrowserContext(
-      browser_window_->GetProfile());
-  if (!ui_service) {
-    return;
-  }
-
-  if (ui_service->IsAiUrl(url)) {
-    SetGhostLoaderVisible(false);
-  } else if (ui_service->CanUrlCommitInSidePanel(url)) {
-    SetGhostLoaderVisible(true);
-    if (auto* toolbar_ui = GetToolbarUI()) {
-      toolbar_ui->SetIsAiPage(false);
-      toolbar_ui->SetThreadTitle(std::nullopt);
-    }
-  }
+BrowserWindowInterface*
+ContextualTasksPanelHostDesktopAndroid::GetBrowserWindow() {
+  return browser_window_;
 }
 
-void ContextualTasksPanelHostDesktopAndroid::DidStartNavigation(
-    content::NavigationHandle* navigation_handle) {
-  if (!navigation_handle->IsInPrimaryMainFrame() ||
-      navigation_handle->IsSameDocument()) {
-    return;
-  }
-
-  const GURL& url = navigation_handle->GetURL();
-  if (url.is_empty() || url.IsAboutBlank()) {
-    ignore_next_stop_loading_for_about_blank_ = true;
-    return;
-  }
-  ignore_next_stop_loading_for_about_blank_ = false;
-  UpdatePendingNavigationState(url);
+ContextualTasksUIBase* ContextualTasksPanelHostDesktopAndroid::GetToolbarUI() {
+  return ContextualTasksUIBase::FromWebContents(toolbar_web_contents_.get());
 }
 
-void ContextualTasksPanelHostDesktopAndroid::DidRedirectNavigation(
-    content::NavigationHandle* navigation_handle) {
-  if (!navigation_handle->IsInPrimaryMainFrame() ||
-      navigation_handle->IsSameDocument()) {
-    return;
-  }
-
-  const GURL& url = navigation_handle->GetURL();
-  if (url.is_empty() || url.IsAboutBlank()) {
-    return;
-  }
-  UpdatePendingNavigationState(url);
-}
-
-void ContextualTasksPanelHostDesktopAndroid::DidFinishNavigation(
-    content::NavigationHandle* navigation_handle) {
-  HandleSidePanelDidFinishNavigation(
-      navigation_handle, browser_window_, web_contents_, GetToolbarUI(),
-      ignore_next_stop_loading_for_about_blank_,
-      [this]() { SetGhostLoaderVisible(false); });
-}
-
-void ContextualTasksPanelHostDesktopAndroid::DidFirstVisuallyNonEmptyPaint() {
-  if (IsTaskWaitingForUrl()) {
-    return;
-  }
-  if (web_contents_) {
-    const GURL& visible_url = web_contents_->GetVisibleURL();
-    const GURL& committed_url = web_contents_->GetLastCommittedURL();
-    if (visible_url.is_empty() || visible_url.IsAboutBlank() ||
-        committed_url.IsAboutBlank()) {
-      return;
-    }
-  }
-  SetGhostLoaderVisible(false);
-}
-
-void ContextualTasksPanelHostDesktopAndroid::DidStopLoading() {
-  if (ignore_next_stop_loading_for_about_blank_) {
-    ignore_next_stop_loading_for_about_blank_ = false;
-    return;
-  }
-  if (IsTaskWaitingForUrl()) {
-    return;
-  }
-  if (web_contents_ &&
-      (web_contents_->IsLoading() ||
-       web_contents_->GetLastCommittedURL().IsAboutBlank())) {
-    return;
-  }
-  SetGhostLoaderVisible(false);
-}
-
-void ContextualTasksPanelHostDesktopAndroid::WebContentsDestroyed() {
+void ContextualTasksPanelHostDesktopAndroid::OnObservedWebContentsDestroyed() {
   thread_title_changed_subscription_ = {};
   web_contents_ = nullptr;
   UpdateToolbarStateFromWebContents(nullptr);
@@ -633,10 +549,6 @@ void ContextualTasksPanelHostDesktopAndroid::WebContentsDestroyed() {
 
 bool ContextualTasksPanelHostDesktopAndroid::IsTaskWaitingForUrl() const {
   return contextual_tasks::IsTaskWaitingForUrl(browser_window_, web_contents_);
-}
-
-ContextualTasksUIBase* ContextualTasksPanelHostDesktopAndroid::GetToolbarUI() {
-  return ContextualTasksUIBase::FromWebContents(toolbar_web_contents_.get());
 }
 
 void ContextualTasksPanelHostDesktopAndroid::UpdateToolbarStateFromWebContents(

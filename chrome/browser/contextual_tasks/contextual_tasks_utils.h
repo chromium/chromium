@@ -13,7 +13,6 @@
 #include "base/containers/flat_set.h"
 #include "base/functional/callback.h"
 #include "base/functional/callback_helpers.h"
-#include "base/functional/function_ref.h"
 #include "base/types/expected.h"
 #include "base/unguessable_token.h"
 #include "build/build_config.h"
@@ -462,17 +461,6 @@ void UpdateToolbarThreadTitleFromWebContents(
 // initial thread URL to be generated.
 bool IsTaskWaitingForUrl(BrowserWindowInterface* browser_window,
                          content::WebContents* wc);
-
-// Shared `WebContentsObserver::DidFinishNavigation()` handler for side panel
-// hosts. Returns true when a non-error primary main-frame navigation committed
-// and updated `toolbar_ui`.
-bool HandleSidePanelDidFinishNavigation(
-    content::NavigationHandle* navigation_handle,
-    BrowserWindowInterface* browser_window,
-    content::WebContents* wc,
-    ContextualTasksUIBase* toolbar_ui,
-    bool& ignore_next_stop_loading_for_about_blank,
-    base::FunctionRef<void()> hide_ghost_loader);
 
 }  // namespace contextual_tasks
 
