@@ -11,10 +11,10 @@ import {PromiseResolver} from 'chrome://resources/js/promise_resolver.js';
 import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 import type {PropertyValues} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 
-import type {TextAnnotation, TextAttributes, TextBoxRect} from '../constants.js';
+import type {AnnotationRect, TextAnnotation, TextAttributes} from '../constants.js';
 import {TextTypeface} from '../constants.js';
 import {Ink2Manager, MIN_TEXTBOX_SIZE_PX, stylesEqual} from '../ink2_manager.js';
-import {convertRotatedCoordinates, screenToPageCoordinates} from '../ink_text_annotation_utils.js';
+import {convertRotatedCoordinates, screenToPageCoordinates} from '../ink_annotation_utils.js';
 import {record, UserAction} from '../metrics.js';
 import {PdfViewerPrivateProxyImpl} from '../pdf_viewer_private_proxy.js';
 import {colorsEqual, colorToHex, getTextStyleForShortcut, hasCtrlModifier, hasCtrlModifierOnly} from '../pdf_viewer_utils.js';
@@ -132,7 +132,7 @@ export class InkTextBoxElement extends InkTextBoxElementBase {
   private pageY_: number = 0;
   private pointerStart_: {x: number, y: number}|null = null;
   private promiseResolver_: PromiseResolver<void>|null = null;
-  private startPosition_: TextBoxRect|null = null;
+  private startPosition_: AnnotationRect|null = null;
 
   override connectedCallback() {
     super.connectedCallback();

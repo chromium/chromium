@@ -4,7 +4,7 @@
 
 import {assertNotReached} from 'chrome://resources/js/assert.js';
 
-import type {TextBoxRect} from './constants.js';
+import type {AnnotationRect} from './constants.js';
 import type {Viewport} from './viewport.js';
 
 /**
@@ -14,11 +14,11 @@ import type {Viewport} from './viewport.js';
  * `newRotations` coordinates.
  */
 export function convertRotatedCoordinates(
-    rect: TextBoxRect, oldRotations: number, newRotations: number,
-    newPageWidth: number, newPageHeight: number): TextBoxRect {
+    rect: AnnotationRect, oldRotations: number, newRotations: number,
+    newPageWidth: number, newPageHeight: number): AnnotationRect {
   const pageWidthNR = newRotations % 2 === 0 ? newPageWidth : newPageHeight;
   const pageHeightNR = newRotations % 2 === 0 ? newPageHeight : newPageWidth;
-  const nonRotated: TextBoxRect = {
+  const nonRotated: AnnotationRect = {
     locationX: rect.locationX,
     locationY: rect.locationY,
     width: oldRotations % 2 === 0 ? rect.width : rect.height,
@@ -79,7 +79,8 @@ export function convertRotatedCoordinates(
  * Converts `pageRect` on page `pageIndex` to screen coordinates.
  */
 export function pageToScreenCoordinates(
-    pageIndex: number, pageRect: TextBoxRect, viewport: Viewport): TextBoxRect {
+    pageIndex: number, pageRect: AnnotationRect,
+    viewport: Viewport): AnnotationRect {
   const pageDimensions = viewport.getPageScreenRect(pageIndex);
   const zoom = viewport.getZoom();
 
@@ -91,7 +92,7 @@ export function pageToScreenCoordinates(
     height: pageRect.height * zoom,
   };
 
-  // Apply rotation
+  // Apply rotation.
   const rotated = convertRotatedCoordinates(
       zoomed, 0, viewport.getClockwiseRotations(), pageDimensions.width,
       pageDimensions.height);
@@ -109,12 +110,12 @@ export function pageToScreenCoordinates(
  * Converts `screenRect` on page `pageIndex` to page coordinates.
  */
 export function screenToPageCoordinates(
-    pageIndex: number, screenRect: TextBoxRect,
-    viewport: Viewport): TextBoxRect {
+    pageIndex: number, screenRect: AnnotationRect,
+    viewport: Viewport): AnnotationRect {
   const zoom = viewport.getZoom();
   const pageDimensions = viewport.getPageScreenRect(pageIndex);
 
-  // Undo offset
+  // Undo offset.
   const noOffset = {
     locationX: screenRect.locationX - pageDimensions.x,
     locationY: screenRect.locationY - pageDimensions.y,
@@ -122,7 +123,7 @@ export function screenToPageCoordinates(
     height: screenRect.height,
   };
 
-  // Undo rotation
+  // Undo rotation.
   const rotations = viewport.getClockwiseRotations();
   const pageWidth =
       rotations % 2 === 0 ? pageDimensions.width : pageDimensions.height;

@@ -749,8 +749,8 @@ IN_PROC_BROWSER_TEST_F(PDFExtensionJSInk2Test, CaretBrowsingMode) {
   RunTestsInJsModule("caret_browsing_mode_test.js", "test-bookmarks.pdf");
 }
 
-IN_PROC_BROWSER_TEST_F(PDFExtensionJSInk2Test, InkTextAnnotationUtils) {
-  RunTestsInJsModule("ink_text_annotation_utils_test.js", "test.pdf");
+IN_PROC_BROWSER_TEST_F(PDFExtensionJSInk2Test, InkAnnotationUtils) {
+  RunTestsInJsModule("ink_annotation_utils_test.js", "test.pdf");
 }
 
 class PDFExtensionJSInk2TextTest : public PDFExtensionJSTest {

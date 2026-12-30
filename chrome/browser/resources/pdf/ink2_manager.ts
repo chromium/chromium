@@ -5,10 +5,10 @@
 import {assert} from 'chrome://resources/js/assert.js';
 import {PromiseResolver} from 'chrome://resources/js/promise_resolver.js';
 
-import type {AnnotationBrush, Color, Point, TextAnnotation, TextAnnotationMessageData, TextAttributes, TextBoxRect, TextStyles} from './constants.js';
+import type {AnnotationBrush, AnnotationRect, Color, Point, TextAnnotation, TextAnnotationMessageData, TextAttributes, TextStyles} from './constants.js';
 import {AnnotationBrushType, TextAlignment, TextAnnotationSource, TextStyle, TextTypeface} from './constants.js';
 import {PluginController, PluginControllerEventType} from './controller.js';
-import {pageToScreenCoordinates, screenToPageCoordinates} from './ink_text_annotation_utils.js';
+import {pageToScreenCoordinates, screenToPageCoordinates} from './ink_annotation_utils.js';
 import {colorsEqual} from './pdf_viewer_utils.js';
 import {UndoRedoStack} from './undo_redo_stack.js';
 import type {Viewport, ViewportRect} from './viewport.js';
@@ -72,7 +72,7 @@ export class Ink2Manager extends EventTarget {
   private isCutAnnotation_: boolean = false;
   // Maps page index to the page coordinates of the most recently pasted
   // annotation on that page.
-  private pastedPageRects_: Map<number, TextBoxRect> = new Map();
+  private pastedPageRects_: Map<number, AnnotationRect> = new Map();
   private pluginController_: PluginController = PluginController.getInstance();
   private textResolver_: PromiseResolver<void>|null = null;
   private viewport_: Viewport|null = null;
@@ -133,7 +133,7 @@ export class Ink2Manager extends EventTarget {
       const annotationsMap = this.annotations_.get(page);
       if (annotationsMap && annotationsMap.size > 0) {
         let candidate: TextAnnotation|null = null;
-        let candidateScreenRect: TextBoxRect|null = null;
+        let candidateScreenRect: AnnotationRect|null = null;
         for (const annotation of annotationsMap.values()) {
           const screenRect = pageToScreenCoordinates(
               page, annotation.textBoxRect, this.viewport_);
@@ -249,7 +249,7 @@ export class Ink2Manager extends EventTarget {
 
   // Activates an existing text annotation for editing.
   private activateAnnotation_(
-      annotation: TextAnnotation, screenRect: TextBoxRect): boolean {
+      annotation: TextAnnotation, screenRect: AnnotationRect): boolean {
     assert(this.viewport_);
     const pageDimensions =
         this.viewport_.getPageScreenRect(annotation.pageIndex);
@@ -312,7 +312,7 @@ export class Ink2Manager extends EventTarget {
   private getPastedAnnotationPosition_(): {
     page: number,
     pageDimensions: ViewportRect,
-    textBoxRect: TextBoxRect,
+    textBoxRect: AnnotationRect,
   }|null {
     assert(this.clipboardAnnotation_);
     assert(this.viewport_);
@@ -352,7 +352,7 @@ export class Ink2Manager extends EventTarget {
         {x: screenRect.locationX + offset, y: screenRect.locationY + offset},
         screenRect.width, screenRect.height, pageDimensions);
 
-    const textBoxRect: TextBoxRect = {
+    const textBoxRect: AnnotationRect = {
       height: screenRect.height,
       locationX: location.x,
       locationY: location.y,

@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import type {TextBoxRect, Viewport} from 'chrome-extension://mhjfbmdgcfjbbpaeojofohoefgiehjai/pdf_viewer_wrapper.js';
+import type {AnnotationRect, Viewport} from 'chrome-extension://mhjfbmdgcfjbbpaeojofohoefgiehjai/pdf_viewer_wrapper.js';
 import {convertRotatedCoordinates, pageToScreenCoordinates, screenToPageCoordinates} from 'chrome-extension://mhjfbmdgcfjbbpaeojofohoefgiehjai/pdf_viewer_wrapper.js';
 
 import {assertDeepEquals, MockDocumentDimensions, setUpInkTestContext} from './test_util.js';
@@ -37,7 +37,7 @@ chrome.test.runTests([
     // Page size: 400x500
     // Rect at 0 rotation: X=50, Y=50, W=100, H=20
     const rect:
-        TextBoxRect = {locationX: 50, locationY: 50, width: 100, height: 20};
+        AnnotationRect = {locationX: 50, locationY: 50, width: 100, height: 20};
 
     // Test 0 -> 1 (90 deg CW)
     // newPageWidth=500, newPageHeight=400.
@@ -73,7 +73,7 @@ chrome.test.runTests([
   function testPageToScreenCoordinates() {
     setUpTestContext();
     const pageRect:
-        TextBoxRect = {locationX: 50, locationY: 50, width: 100, height: 20};
+        AnnotationRect = {locationX: 50, locationY: 50, width: 100, height: 20};
 
     // 1. Zoom 1.0, Rotation 0
     let screenRect = pageToScreenCoordinates(0, pageRect, viewport);
@@ -99,7 +99,7 @@ chrome.test.runTests([
   function testScreenToPageCoordinates() {
     setUpTestContext();
     const pageRect:
-        TextBoxRect = {locationX: 50, locationY: 50, width: 100, height: 20};
+        AnnotationRect = {locationX: 50, locationY: 50, width: 100, height: 20};
 
     // 1. Zoom 1.0, Rotation 0
     const screenRect1 = {locationX: 105, locationY: 53, width: 100, height: 20};

@@ -13,7 +13,7 @@ export type {Bookmark} from './bookmark_type.js';
 export {BrowserApi, ZoomBehavior} from './browser_api.js';
 // <if expr="enable_pdf_ink2">
 export {AnnotationBrushType, TextAlignment, TextAnnotationSource, TextStyle, TextTypeface} from './constants.js';
-export type {AnnotationBrush, Color, DeleteTextAnnotationMessageData, TextAnnotation, TextAnnotationMessageData, TextAttributes, TextBoxRect} from './constants.js';
+export type {AnnotationBrush, AnnotationRect, Color, DeleteTextAnnotationMessageData, TextAnnotation, TextAnnotationMessageData, TextAttributes} from './constants.js';
 // </if>
 // <if expr="enable_pdf_ink2">
 export {AnnotationMode} from './constants.js';
@@ -95,7 +95,7 @@ export {PdfViewerPrivateProxyImpl} from './pdf_viewer_private_proxy.js';
 export type {PdfViewerPrivateProxy} from './pdf_viewer_private_proxy.js';
 // </if>
 // <if expr="enable_pdf_ink2">
-export {convertRotatedCoordinates, pageToScreenCoordinates, screenToPageCoordinates} from './ink_text_annotation_utils.js';
+export {convertRotatedCoordinates, pageToScreenCoordinates, screenToPageCoordinates} from './ink_annotation_utils.js';
 export {colorsEqual, hexToColor} from './pdf_viewer_utils.js';
 // </if>
 export {shouldIgnoreKeyEvents} from './pdf_viewer_utils.js';

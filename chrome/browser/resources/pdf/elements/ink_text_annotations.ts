@@ -9,10 +9,10 @@ import {EventTracker} from 'chrome://resources/js/event_tracker.js';
 import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 import type {PropertyValues} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 
-import type {TextAnnotation, TextBoxRect} from '../constants.js';
+import type {AnnotationRect, TextAnnotation} from '../constants.js';
 import {Ink2Manager} from '../ink2_manager.js';
 import type {TextBoxInit} from '../ink2_manager.js';
-import {pageToScreenCoordinates} from '../ink_text_annotation_utils.js';
+import {pageToScreenCoordinates} from '../ink_annotation_utils.js';
 import {hasCtrlModifierOnly} from '../pdf_viewer_utils.js';
 import type {Viewport, ViewportRect} from '../viewport.js';
 
@@ -29,7 +29,7 @@ export interface InkTextAnnotationsElement {
 }
 
 interface Placeholder {
-  screenRect: TextBoxRect|null;
+  screenRect: AnnotationRect|null;
   rotations: number;
   label: string;
 }
@@ -272,7 +272,7 @@ export class InkTextAnnotationsElement extends CrLitElement {
     this.activePageDimensions_ = data.pageDimensions;
   }
 
-  protected onTextboxFocused_(e: CustomEvent<TextBoxRect>) {
+  protected onTextboxFocused_(e: CustomEvent<AnnotationRect>) {
     this.scrollToShowTextBox_(e.detail);
   }
 
@@ -298,7 +298,7 @@ export class InkTextAnnotationsElement extends CrLitElement {
     this.viewport.scrollBy({x: e.deltaX, y: e.deltaY});
   }
 
-  private scrollToShowTextBox_(textBoxRect: TextBoxRect) {
+  private scrollToShowTextBox_(textBoxRect: AnnotationRect) {
     // The viewport handles scrolling, so prevent the browser from
     // auto-scrolling.
     this.$.container.scrollTop = 0;

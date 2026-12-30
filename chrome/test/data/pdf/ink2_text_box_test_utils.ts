@@ -3,7 +3,7 @@
 // found in the LICENSE file.
 
 import {hexToColor, Ink2Manager, pageToScreenCoordinates, PdfViewerPrivateProxyImpl, TEXT_COLORS, TextAlignment, TextAnnotationSource, TextStyle, TextTypeface} from 'chrome-extension://mhjfbmdgcfjbbpaeojofohoefgiehjai/pdf_viewer_wrapper.js';
-import type {DeleteTextAnnotationMessageData, InkTextBoxElement, TextAnnotation, TextAnnotationMessageData, TextBoxRect, Viewport} from 'chrome-extension://mhjfbmdgcfjbbpaeojofohoefgiehjai/pdf_viewer_wrapper.js';
+import type {AnnotationRect, DeleteTextAnnotationMessageData, InkTextBoxElement, TextAnnotation, TextAnnotationMessageData, Viewport} from 'chrome-extension://mhjfbmdgcfjbbpaeojofohoefgiehjai/pdf_viewer_wrapper.js';
 import {isMac} from 'chrome://resources/js/platform.js';
 import type {ModifiersParam} from 'chrome://webui-test/keyboard_mock_interactions.js';
 import {keyDownOn, keyUpOn} from 'chrome://webui-test/keyboard_mock_interactions.js';
@@ -59,7 +59,7 @@ export async function setupTextBoxTest(
 }
 
 export function getTestAnnotation(
-    textBoxRect: TextBoxRect, pdfZoom: number = 1.0): TextAnnotation {
+    textBoxRect: AnnotationRect, pdfZoom: number = 1.0): TextAnnotation {
   return {
     id: 0,
     mojoTextInfo: new ArrayBuffer(0),
