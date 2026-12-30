@@ -14,6 +14,11 @@ Java static analysis tool.
 
 The CIPD package contains:
  * error_prone_core.jar: Error Prone and its dependencies.
+ * error_prone_test_helpers.jar: Error Prone's test helpers (at the same
+   version as error_prone_core.jar) plus its jimfs and compile-testing
+   dependencies (all Apache-2.0). Entries that already exist in
+   error_prone_core.jar are removed, and junit, hamcrest, and truth are
+   excluded in favor of Chromium's existing targets.
  * nullaway.jar: NullAway (https://github.com/uber/NullAway/), an Error Prone
    plugin for checking @Nullable annotations (MIT license). Classes that already
    exist in error_prone_core.jar are removed.

@@ -34,6 +34,23 @@ _NULLAWAY_PACKAGE = 'com.uber.nullaway:nullaway'
 # NullAway is rolled from its snapshot builds (published on every commit to
 # its main branch) in order to pick up fixes sooner.
 _NULLAWAY_MAVEN_URL = 'https://central.sonatype.com/repository/maven-snapshots'
+_TEST_HELPERS_PACKAGE = 'com.google.errorprone:error_prone_test_helpers'
+# Provided by existing Chromium targets (//third_party/junit,
+# //third_party/hamcrest:hamcrest_java, and
+# //third_party/android_deps:com_google_truth_truth_java), which also avoids
+# bundling non-Apache-2.0 jars (junit, hamcrest, and truth's asm dependency).
+# Also exclude google-java-format and guava (already in error_prone_core.jar) so
+# resolving without error_prone_core cannot leave behind older-version
+# transitive classes (e.g. commonmark) when stripping core entries.
+_TEST_HELPERS_EXCLUSIONS = (
+    'com.google.googlejavaformat:google-java-format',
+    'com.google.guava:guava',
+    'com.google.truth:truth',
+    'junit:junit',
+    'org.hamcrest:hamcrest',
+    'org.hamcrest:hamcrest-core',
+    'org.hamcrest:hamcrest-library',
+)
 _PLUGIN_DIR = 'tools/android/errorprone_plugin'
 _SERVICE_IMPL_JAVA = (
     'build/android/java/src/org/chromium/build/annotations/ServiceImpl.java')
@@ -77,16 +94,29 @@ public class Sample {
 """
 
 
-def _filter_nullaway_jar(src_jar_path, dst_jar_path):
+def _filter_jar(src_jar_path, dst_jar_path, should_skip):
     with zipfile.ZipFile(src_jar_path) as in_z:
         with zipfile.ZipFile(dst_jar_path, 'w') as out_z:
             for info in in_z.infolist():
-                if info.is_dir():
-                    continue
-                # Remove classes that already exist within error_prone_core.jar.
-                if info.filename.startswith('com/google'):
+                if info.is_dir() or should_skip(info.filename):
                     continue
                 out_z.writestr(info, in_z.read(info))
+
+
+def _error_prone_version(error_prone_jar):
+    """Reads the error_prone_core version from its bundled pom.properties."""
+    # Read from the built jar instead of adding a version parameter to
+    # maven.py's post_process_func, which would change scripthash for every
+    # maven-based 3pp package.
+    with zipfile.ZipFile(error_prone_jar) as z:
+        props = z.read(
+            'META-INF/maven/com.google.errorprone/error_prone_core/'
+            'pom.properties').decode('utf-8')
+    m = re.search(r'^version=(.+)$', props, re.MULTILINE)
+    if not m:
+        raise RuntimeError('Failed to find version in pom.properties:\n' +
+                           props)
+    return m.group(1).strip()
 
 
 def _plugin_sources():
@@ -308,10 +338,30 @@ def _post_process(src_jar_path, dst_jar_path):
         work_dir='nullaway_build',
     )
     nullaway_jar = os.path.join(output_dir, 'nullaway.jar')
-    _filter_nullaway_jar(nullaway_src_jar, nullaway_jar)
+    # Remove classes that already exist within error_prone_core.jar.
+    _filter_jar(nullaway_src_jar, nullaway_jar,
+                lambda name: name.startswith('com/google'))
     pathlib.Path(output_dir,
                  'NULLAWAY_VERSION').write_text(nullaway_version + '\n',
                                                 encoding='utf-8')
+
+    test_helpers_src_jar = maven.build_jar_with_dependencies(
+        maven.APACHE_MAVEN_URL,
+        _TEST_HELPERS_PACKAGE,
+        _error_prone_version(dst_jar_path),
+        work_dir='test_helpers_build',
+        exclusions=_TEST_HELPERS_EXCLUSIONS,
+    )
+    with zipfile.ZipFile(dst_jar_path) as core_z:
+        skip_entries = set(core_z.namelist()) - {'META-INF/MANIFEST.MF'}
+    test_helpers_jar = os.path.join(output_dir, 'error_prone_test_helpers.jar')
+    # Strip entries already bundled in error_prone_core.jar (keeping this jar's
+    # manifest) so the two jars do not shadow each other on the classpath.
+    _filter_jar(
+        test_helpers_src_jar,
+        test_helpers_jar,
+        lambda name: name in skip_entries,
+    )
 
     plugin_jar = os.path.abspath('errorprone_plugin.jar')
     _build_plugin_jar([dst_jar_path, nullaway_jar], plugin_jar)
