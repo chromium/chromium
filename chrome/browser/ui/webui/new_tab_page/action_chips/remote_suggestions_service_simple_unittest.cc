@@ -21,6 +21,7 @@
 #include "base/test/task_environment.h"
 #include "components/omnibox/browser/fake_autocomplete_provider_client.h"
 #include "components/omnibox/browser/search_suggestion_parser.h"
+#include "components/omnibox/common/input_state.h"
 #include "components/search/ntp_features.h"
 #include "components/variations/scoped_variations_ids_provider.h"
 #include "components/variations/variations_ids_provider.h"
@@ -102,7 +103,7 @@ constexpr char kEmptySuggestionsResponse[] =
 struct GetSuggestURLOptions {
   std::optional<std::string> page_url;
   std::optional<std::string> title;
-  std::vector<omnibox::ToolMode> allowed_tools;
+  std::vector<omnibox::ToolKey> allowed_tools;
   std::vector<omnibox::InputType> allowed_inputs;
   std::optional<omnibox::PageVertical> page_vertical;
 };
@@ -206,7 +207,7 @@ class ServiceTestContext {
   void GetActionChipSuggestions(
       base::optional_ref<const std::u16string> title,
       base::optional_ref<const GURL> url,
-      base::span<const omnibox::ToolMode> allowed_tools,
+      base::span<const omnibox::ToolKey> allowed_tools,
       base::span<const omnibox::InputType> allowed_inputs,
       base::optional_ref<const omnibox::PageVertical> page_vertical,
       base::OnceCallback<
@@ -220,7 +221,7 @@ class ServiceTestContext {
   void GetActionChipSuggestions(
       base::optional_ref<const std::u16string> title,
       base::optional_ref<const GURL> url,
-      base::span<const omnibox::ToolMode> allowed_tools,
+      base::span<const omnibox::ToolKey> allowed_tools,
       base::optional_ref<const omnibox::PageVertical> page_vertical,
       base::OnceCallback<
           void(RemoteSuggestionsServiceSimple::ActionChipSuggestionsResult&&)>
@@ -261,7 +262,7 @@ TEST_P(GetActionChipSuggestionsHappyPathTest,
   RemoteSuggestionsServiceSimple::ActionChipSuggestionsResult actual;
   const std::u16string title = u"title with spaces";
   const GURL current_url("https://example.com/");
-  const std::vector<omnibox::ToolMode> allowed_tools = {
+  const std::vector<omnibox::ToolKey> allowed_tools = {
       omnibox::ToolMode::TOOL_MODE_IMAGE_GEN};
 
   context.GetActionChipSuggestions(
@@ -318,9 +319,10 @@ TEST(RemoteSuggestionsServiceSimpleTest,
   RemoteSuggestionsServiceSimple::ActionChipSuggestionsResult actual;
   const std::u16string title = u"page title";
   const GURL current_url("https://example.com/");
-  const std::vector<omnibox::ToolMode> allowed_tools = {
+  constexpr omnibox::ToolKey kUnknownToolKey = 999;
+  const std::vector<omnibox::ToolKey> allowed_tools = {
       omnibox::ToolMode::TOOL_MODE_IMAGE_GEN,
-      omnibox::ToolMode::TOOL_MODE_DEEP_SEARCH};
+      omnibox::ToolMode::TOOL_MODE_DEEP_SEARCH, kUnknownToolKey};
   const omnibox::PageVertical page_vertical =
       omnibox::PageVertical::PAGE_VERTICAL_EDU;
 
@@ -347,12 +349,12 @@ TEST(RemoteSuggestionsServiceSimpleTest,
 
   std::string value;
   EXPECT_TRUE(net::GetValueForKeyInQuery(suggest_url, "ats", &value));
-  EXPECT_EQ(value,
-            base::StrCat({base::NumberToString(static_cast<int>(
-                              omnibox::ToolMode::TOOL_MODE_IMAGE_GEN)),
-                          ",",
-                          base::NumberToString(static_cast<int>(
-                              omnibox::ToolMode::TOOL_MODE_DEEP_SEARCH))}));
+  EXPECT_EQ(value, base::StrCat({base::NumberToString(static_cast<int>(
+                                     omnibox::ToolMode::TOOL_MODE_IMAGE_GEN)),
+                                 ",",
+                                 base::NumberToString(static_cast<int>(
+                                     omnibox::ToolMode::TOOL_MODE_DEEP_SEARCH)),
+                                 ",", base::NumberToString(kUnknownToolKey)}));
   EXPECT_TRUE(net::GetValueForKeyInQuery(suggest_url, "pageVertical", &value));
   EXPECT_EQ(value, base::NumberToString(static_cast<int>(page_vertical)));
   EXPECT_TRUE(net::GetValueForKeyInQuery(suggest_url, "client", &value));
@@ -378,7 +380,7 @@ TEST(RemoteSuggestionsServiceSimpleTest,
   RemoteSuggestionsServiceSimple::ActionChipSuggestionsResult actual;
   const std::u16string title = u"page title";
   const GURL current_url("https://example.com/");
-  const std::vector<omnibox::ToolMode> allowed_tools = {
+  const std::vector<omnibox::ToolKey> allowed_tools = {
       omnibox::ToolMode::TOOL_MODE_IMAGE_GEN};
   const std::vector<omnibox::InputType> allowed_inputs = {
       omnibox::InputType::INPUT_TYPE_LENS_IMAGE,
@@ -424,7 +426,7 @@ TEST(RemoteSuggestionsServiceSimpleTest,
   RemoteSuggestionsServiceSimple::ActionChipSuggestionsResult actual;
   const std::u16string title = u"page title";
   const GURL current_url("https://example.com/");
-  const std::vector<omnibox::ToolMode> allowed_tools = {
+  const std::vector<omnibox::ToolKey> allowed_tools = {
       omnibox::ToolMode::TOOL_MODE_IMAGE_GEN};
 
   context.GetActionChipSuggestions(
@@ -471,7 +473,7 @@ TEST(RemoteSuggestionsServiceSimpleTest,
   bool callback_called = false;
   const std::u16string title = u"title";
   const GURL url("https://example.com/");
-  const std::vector<omnibox::ToolMode> allowed_tools = {
+  const std::vector<omnibox::ToolKey> allowed_tools = {
       omnibox::ToolMode::TOOL_MODE_IMAGE_GEN};
   context.GetActionChipSuggestions(
       title, url, allowed_tools, std::nullopt,
@@ -510,7 +512,7 @@ TEST(RemoteSuggestionsServiceSimpleTest,
   bool callback_called = false;
   const std::u16string title = u"title";
   const GURL url("https://example.com/");
-  const std::vector<omnibox::ToolMode> allowed_tools = {
+  const std::vector<omnibox::ToolKey> allowed_tools = {
       omnibox::ToolMode::TOOL_MODE_IMAGE_GEN};
   context.GetActionChipSuggestions(
       title, url, allowed_tools, std::nullopt,
@@ -544,7 +546,7 @@ TEST(RemoteSuggestionsServiceSimpleTest,
   RemoteSuggestionsServiceSimple::ActionChipSuggestionsResult actual;
   const std::u16string title = u"title";
   const GURL url("https://example.com/");
-  const std::vector<omnibox::ToolMode> allowed_tools = {
+  const std::vector<omnibox::ToolKey> allowed_tools = {
       omnibox::ToolMode::TOOL_MODE_IMAGE_GEN};
   context.GetActionChipSuggestions(
       title, url, allowed_tools, std::nullopt,
@@ -583,7 +585,7 @@ TEST(RemoteSuggestionsServiceSimpleTest,
   RemoteSuggestionsServiceSimple::ActionChipSuggestionsResult actual;
   const std::u16string title = u"title";
   const GURL url("https://example.com/");
-  const std::vector<omnibox::ToolMode> allowed_tools = {
+  const std::vector<omnibox::ToolKey> allowed_tools = {
       omnibox::ToolMode::TOOL_MODE_IMAGE_GEN};
   context.GetActionChipSuggestions(
       title, url, allowed_tools, std::nullopt,
@@ -621,7 +623,7 @@ TEST(RemoteSuggestionsServiceSimpleTest,
   RemoteSuggestionsServiceSimple::ActionChipSuggestionsResult actual;
   const std::u16string title = u"title";
   const GURL url("https://example.com/");
-  const std::vector<omnibox::ToolMode> allowed_tools = {
+  const std::vector<omnibox::ToolKey> allowed_tools = {
       omnibox::ToolMode::TOOL_MODE_IMAGE_GEN};
   context.GetActionChipSuggestions(
       title, url, allowed_tools, std::nullopt,
@@ -659,7 +661,7 @@ TEST(RemoteSuggestionsServiceSimpleTest,
   RemoteSuggestionsServiceSimple::ActionChipSuggestionsResult actual;
   const std::u16string title = u"title";
   const GURL url("https://example.com/");
-  const std::vector<omnibox::ToolMode> allowed_tools = {
+  const std::vector<omnibox::ToolKey> allowed_tools = {
       omnibox::ToolMode::TOOL_MODE_IMAGE_GEN};
   context.GetActionChipSuggestions(
       title, url, allowed_tools, std::nullopt,
@@ -695,7 +697,7 @@ TEST(RemoteSuggestionsServiceSimpleTest,
   ServiceTestContext context;
 
   RemoteSuggestionsServiceSimple::ActionChipSuggestionsResult actual;
-  const std::vector<omnibox::ToolMode> allowed_tools = {
+  const std::vector<omnibox::ToolKey> allowed_tools = {
       omnibox::ToolMode::TOOL_MODE_IMAGE_GEN};
 
   context.GetActionChipSuggestions(
@@ -749,7 +751,7 @@ TEST(RemoteSuggestionsServiceSimpleTest,
 
   const std::u16string title = u"title";
   const GURL url("https://example.com/");
-  const std::vector<omnibox::ToolMode> allowed_tools = {
+  const std::vector<omnibox::ToolKey> allowed_tools = {
       omnibox::ToolMode::TOOL_MODE_IMAGE_GEN};
   std::unique_ptr<network::SimpleURLLoader> loader =
       service->GetActionChipSuggestions(title, url, allowed_tools,
@@ -775,6 +777,14 @@ TEST(RemoteSuggestionsServiceSimpleTest,
   }
 
   // Verify callback was not called.
+}
+
+TEST(RemoteSuggestionsServiceSimpleTest,
+     CreateActionChipsQueryParamsOmitsEmptyToolsAndSerializesUnknownKeys) {
+  constexpr omnibox::ToolKey kUnknownToolKey = 999;
+  EXPECT_EQ(CreateActionChipsQueryParams(std::nullopt, {}, {}), "");
+  EXPECT_EQ(CreateActionChipsQueryParams(std::nullopt, {kUnknownToolKey}, {}),
+            "ats=999");
 }
 }  // namespace
 }  // namespace action_chips

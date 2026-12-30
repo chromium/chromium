@@ -40,6 +40,7 @@
 #include "components/omnibox/browser/mock_aim_eligibility_service.h"
 #include "components/omnibox/browser/search_suggestion_parser.h"
 #include "components/omnibox/browser/searchbox.mojom.h"
+#include "components/omnibox/common/input_state.h"
 #include "components/omnibox/common/omnibox_features.h"
 #include "components/search/ntp_features.h"
 #include "components/tabs/public/mock_tab_interface.h"
@@ -188,7 +189,7 @@ class MockRemoteSuggestionsServiceSimple
       GetActionChipSuggestions,
       (base::optional_ref<const std::u16string> title,
        base::optional_ref<const GURL> url,
-       base::span<const omnibox::ToolMode> allowed_tools,
+       base::span<const omnibox::ToolKey> allowed_tools,
        base::span<const omnibox::InputType> allowed_inputs,
        base::optional_ref<const omnibox::PageVertical> page_vertical,
        base::OnceCallback<
@@ -442,10 +443,10 @@ class GeneratorFixture {
     return *mock_aim_eligibility_service_;
   }
 
-  void set_searchbox_config(base::span<const omnibox::ToolMode> allowed_tools) {
+  void set_searchbox_config(base::span<const omnibox::ToolKey> allowed_tools) {
     mock_aim_eligibility_service_->config().clear_tool_configs();
     for (const auto tool : allowed_tools) {
-      mock_aim_eligibility_service_->config().add_tool_configs()->set_tool(
+      mock_aim_eligibility_service_->config().add_tool_configs()->set_tool_key(
           tool);
     }
   }
@@ -1265,6 +1266,42 @@ TEST(ActionChipGeneratorTest, NewEndpointPartialEligibilityPassesCorrectTools) {
                                // Expect ONLY Deep Search tool mode.
                                ElementsAre(omnibox::TOOL_MODE_DEEP_SEARCH), _,
                                Eq(std::nullopt), _))
+      .WillOnce(WithArg<5>(
+          [](base::OnceCallback<void(
+                 RemoteSuggestionsServiceSimple::ActionChipSuggestionsResult&&)>
+                 callback) {
+            std::move(callback).Run(SearchSuggestionParser::SuggestResults{});
+            return nullptr;
+          }));
+
+  base::test::ScopedFeatureList list;
+  list.InitAndEnableFeatureWithParameters(
+      ntp_features::kNtpNextFeatures,
+      {{ntp_features::kNtpNextShowStaticTextParam.name, "false"}});
+
+  base::RunLoop run_loop;
+  std::vector<ActionChipPtr> actual;
+  generator_fixture.GenerateActionChips(&tab_fixture.mock_tab(), run_loop,
+                                        actual);
+  run_loop.Run();
+}
+
+TEST(ActionChipGeneratorTest, NewEndpointPassesUnknownNumericToolKeys) {
+  EnvironmentFixture env;
+  const GURL page_url("https://www.google.com/");
+  const std::u16string page_title(u"Google");
+  TabFixture tab_fixture(page_url, page_title);
+  GeneratorFixture generator_fixture;
+
+  constexpr omnibox::ToolKey kUnknownToolKey = 999;
+  generator_fixture.set_searchbox_config(
+      {TOOL_MODE_DEEP_SEARCH, kUnknownToolKey});
+
+  EXPECT_CALL(generator_fixture.mock_service(),
+              GetActionChipSuggestions(
+                  Eq(page_title), Eq(page_url),
+                  ElementsAre(omnibox::TOOL_MODE_DEEP_SEARCH, kUnknownToolKey),
+                  _, Eq(std::nullopt), _))
       .WillOnce(WithArg<5>(
           [](base::OnceCallback<void(
                  RemoteSuggestionsServiceSimple::ActionChipSuggestionsResult&&)>

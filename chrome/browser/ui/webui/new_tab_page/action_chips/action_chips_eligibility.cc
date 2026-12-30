@@ -27,6 +27,7 @@
 #include "components/omnibox/browser/autocomplete_provider_client.h"
 #include "components/omnibox/browser/omnibox_field_trial.h"
 #include "components/omnibox/browser/zero_suggest_provider.h"
+#include "components/omnibox/common/input_state.h"
 #include "components/omnibox/common/omnibox_features.h"
 #include "components/search/ntp_features.h"
 #include "components/tabs/public/tab_interface.h"
@@ -35,7 +36,6 @@
 #include "third_party/metrics_proto/omnibox_event.pb.h"
 #include "third_party/metrics_proto/omnibox_focus_type.pb.h"
 #include "third_party/omnibox_proto/input_type.pb.h"
-#include "third_party/omnibox_proto/tool_mode.pb.h"
 #include "url/gurl.h"
 
 #if !BUILDFLAG(IS_ANDROID)
@@ -224,9 +224,9 @@ GetActionChipsPrefetchParams(Profile* profile,
 
   const auto* aim_eligibility_service =
       AimEligibilityServiceFactory::GetForProfile(profile);
-  const std::vector<omnibox::ToolMode> allowed_tools =
+  const std::vector<omnibox::ToolKey> allowed_tools =
       aim_eligibility_service ? aim_eligibility_service->GetAllowedTools()
-                              : std::vector<omnibox::ToolMode>{};
+                              : std::vector<omnibox::ToolKey>{};
   const std::vector<omnibox::InputType> allowed_inputs =
       aim_eligibility_service ? aim_eligibility_service->GetAllowedInputs()
                               : std::vector<omnibox::InputType>{};

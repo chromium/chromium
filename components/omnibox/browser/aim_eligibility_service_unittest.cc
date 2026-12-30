@@ -21,6 +21,7 @@
 #include "components/country_codes/country_codes.h"
 #include "components/google/core/common/search_host_override.h"
 #include "components/omnibox/browser/aim_eligibility_service_features.h"
+#include "components/omnibox/common/input_state.h"
 #include "components/prefs/testing_pref_service.h"
 #include "components/search/search.h"
 #include "components/search_engines/search_engines_test_environment.h"
@@ -40,6 +41,7 @@
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/omnibox_proto/aim_eligibility_client_request.pb.h"
 #include "third_party/omnibox_proto/aim_eligibility_response.pb.h"
+#include "third_party/omnibox_proto/tool_mode.pb.h"
 #include "url/gurl.h"
 
 using testing::ReturnRef;
@@ -1272,12 +1274,24 @@ TEST_F(AimEligibilityServiceTest, GetAllowedToolsAndInputs) {
   EXPECT_TRUE(aim_eligibility_service_->GetAllowedTools().empty());
   EXPECT_TRUE(aim_eligibility_service_->GetAllowedInputs().empty());
 
+  constexpr omnibox::ToolKey kUnknownToolKey = 999;
+  constexpr omnibox::ToolKey kOverrideToolKey = 1000;
   omnibox::AimEligibilityResponse response;
   response.set_is_eligible(true);
   auto* config = response.mutable_searchbox_config();
+  // Legacy `tool` is backfilled into `tool_key` by FillMissingKeys().
   config->add_tool_configs()->set_tool(
       omnibox::ToolMode::TOOL_MODE_DEEP_SEARCH);
-  config->add_tool_configs()->set_tool(omnibox::ToolMode::TOOL_MODE_IMAGE_GEN);
+  config->add_tool_configs()->set_tool_key(
+      omnibox::ToolMode::TOOL_MODE_IMAGE_GEN);
+  config->add_tool_configs()->set_tool_key(kUnknownToolKey);
+  // When both `tool` and `tool_key` are populated, `tool_key` takes precedence.
+  auto* both = config->add_tool_configs();
+  both->set_tool(omnibox::ToolMode::TOOL_MODE_CANVAS);
+  both->set_tool_key(kOverrideToolKey);
+  // Unspecified (0) and negative tool keys are skipped.
+  config->add_tool_configs();
+  config->add_tool_configs()->set_tool_key(-1);
   config->add_input_type_configs()->set_input_type(
       omnibox::InputType::INPUT_TYPE_LENS_IMAGE);
   config->add_input_type_configs()->set_input_type(
@@ -1286,7 +1300,8 @@ TEST_F(AimEligibilityServiceTest, GetAllowedToolsAndInputs) {
 
   EXPECT_THAT(aim_eligibility_service_->GetAllowedTools(),
               testing::ElementsAre(omnibox::ToolMode::TOOL_MODE_DEEP_SEARCH,
-                                   omnibox::ToolMode::TOOL_MODE_IMAGE_GEN));
+                                   omnibox::ToolMode::TOOL_MODE_IMAGE_GEN,
+                                   kUnknownToolKey, kOverrideToolKey));
   EXPECT_THAT(aim_eligibility_service_->GetAllowedInputs(),
               testing::ElementsAre(omnibox::InputType::INPUT_TYPE_LENS_IMAGE,
                                    omnibox::InputType::INPUT_TYPE_LENS_FILE));

@@ -24,13 +24,13 @@
 #include "components/omnibox/browser/autocomplete_provider_client.h"
 #include "components/omnibox/browser/remote_suggestions_service.h"
 #include "components/omnibox/browser/search_suggestion_parser.h"
+#include "components/omnibox/common/input_state.h"
 #include "components/search/ntp_features.h"
 #include "components/search_engines/search_terms_data.h"
 #include "components/search_engines/template_url_service.h"
 #include "net/base/net_errors.h"
 #include "third_party/omnibox_proto/input_type.pb.h"
 #include "third_party/omnibox_proto/page_vertical.pb.h"
-#include "third_party/omnibox_proto/tool_mode.pb.h"
 #include "url/origin.h"
 #include "url/url_util.h"
 
@@ -134,7 +134,7 @@ base::TimeDelta GetActionChipsSuggestTimeout() {
 
 std::string CreateActionChipsQueryParams(
     base::optional_ref<const std::u16string> title,
-    base::span<const omnibox::ToolMode> allowed_tools,
+    base::span<const omnibox::ToolKey> allowed_tools,
     base::span<const omnibox::InputType> allowed_inputs,
     base::optional_ref<const omnibox::PageVertical> page_vertical) {
   std::vector<std::string> params;
@@ -198,7 +198,7 @@ std::unique_ptr<network::SimpleURLLoader>
 RemoteSuggestionsServiceSimpleImpl::GetActionChipSuggestions(
     base::optional_ref<const std::u16string> title,
     base::optional_ref<const GURL> url,
-    base::span<const omnibox::ToolMode> allowed_tools,
+    base::span<const omnibox::ToolKey> allowed_tools,
     base::span<const omnibox::InputType> allowed_inputs,
     base::optional_ref<const omnibox::PageVertical> page_vertical,
     base::OnceCallback<

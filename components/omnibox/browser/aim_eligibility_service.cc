@@ -52,6 +52,7 @@
 #include "services/network/public/mojom/url_response_head.mojom.h"
 #include "third_party/omnibox_proto/aim_eligibility_client_request.pb.h"
 #include "third_party/omnibox_proto/aim_eligibility_response.pb.h"
+#include "third_party/omnibox_proto/tool_mode.pb.h"
 #include "url/gurl.h"
 #include "url/url_constants.h"
 
@@ -740,15 +741,18 @@ const omnibox::SearchboxConfig* AimEligibilityService::GetSearchboxConfig()
   return &omnibox::SearchboxConfig::default_instance();
 }
 
-std::vector<omnibox::ToolMode> AimEligibilityService::GetAllowedTools() const {
-  std::vector<omnibox::ToolMode> tools;
+std::vector<omnibox::ToolKey> AimEligibilityService::GetAllowedTools() const {
+  std::vector<omnibox::ToolKey> tools;
   const omnibox::SearchboxConfig* searchbox_config = GetSearchboxConfig();
   if (!searchbox_config) {
     return tools;
   }
   tools.reserve(searchbox_config->tool_configs_size());
   for (const auto& tool_config : searchbox_config->tool_configs()) {
-    tools.push_back(tool_config.tool());
+    if (tool_config.tool_key() <= omnibox::kUnspecifiedToolKey) {
+      continue;
+    }
+    tools.push_back(tool_config.tool_key());
   }
   return tools;
 }

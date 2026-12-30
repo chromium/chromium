@@ -22,6 +22,7 @@
 #include "components/contextual_tasks/public/host_override.h"
 #include "components/keyed_service/core/keyed_service.h"
 #include "components/omnibox/browser/aim_eligibility_service_features.h"
+#include "components/omnibox/common/input_state.h"
 #include "components/prefs/pref_change_registrar.h"
 #include "components/search_engines/template_url_service_observer.h"
 #include "components/signin/public/identity_manager/accounts_in_cookie_jar_info.h"
@@ -32,7 +33,6 @@
 #include "third_party/omnibox_proto/aim_eligibility_client_request.pb.h"
 #include "third_party/omnibox_proto/aim_eligibility_response.pb.h"
 #include "third_party/omnibox_proto/input_type.pb.h"
-#include "third_party/omnibox_proto/tool_mode.pb.h"
 
 class PrefRegistrySimple;
 class PrefService;
@@ -279,9 +279,12 @@ class AimEligibilityService
   // Returns the `SearchboxConfig` from the AIMEligibilityResponse.
   virtual const omnibox::SearchboxConfig* GetSearchboxConfig() const;
 
-  // Returns the allowed AI Mode tools and input types from
-  // `GetSearchboxConfig`.
-  std::vector<omnibox::ToolMode> GetAllowedTools() const;
+  // Returns the allowed AI Mode tool keys (`ToolConfig::tool_key()`) and input
+  // types from `GetSearchboxConfig()`, skipping unspecified or non-positive
+  // tool keys. Stored responses have `tool_key` backfilled via
+  // `omnibox::FillMissingKeys()`; test overrides of `GetSearchboxConfig()` must
+  // populate `tool_key` directly.
+  std::vector<omnibox::ToolKey> GetAllowedTools() const;
   std::vector<omnibox::InputType> GetAllowedInputs() const;
 
   // Returns the `LhsRailConfig` from the AIMEligibilityResponse, or nullptr if

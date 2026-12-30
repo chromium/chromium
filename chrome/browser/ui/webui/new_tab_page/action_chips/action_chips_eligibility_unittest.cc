@@ -22,6 +22,7 @@
 #include "components/contextual_search/pref_names.h"
 #include "components/omnibox/browser/fake_autocomplete_provider_client.h"
 #include "components/omnibox/browser/mock_aim_eligibility_service.h"
+#include "components/omnibox/common/input_state.h"
 #include "components/omnibox/common/omnibox_features.h"
 #include "components/prefs/pref_service.h"
 #include "components/search/ntp_features.h"
@@ -427,10 +428,12 @@ TEST_F(ActionChipsEligibilityTest,
                             ntp_features::kNtpScaledActionChips},
       /*disabled_features=*/{});
 
-  mock_aim_service_->config().add_tool_configs()->set_tool(
+  constexpr omnibox::ToolKey kUnknownToolKey = 999;
+  mock_aim_service_->config().add_tool_configs()->set_tool_key(
       omnibox::TOOL_MODE_DEEP_SEARCH);
-  mock_aim_service_->config().add_tool_configs()->set_tool(
+  mock_aim_service_->config().add_tool_configs()->set_tool_key(
       omnibox::TOOL_MODE_IMAGE_GEN);
+  mock_aim_service_->config().add_tool_configs()->set_tool_key(kUnknownToolKey);
   mock_aim_service_->config().add_input_type_configs()->set_input_type(
       omnibox::INPUT_TYPE_BROWSER_TAB);
 
@@ -438,7 +441,7 @@ TEST_F(ActionChipsEligibilityTest,
       GetActionChipsPrefetchParams(profile_.get(), &autocomplete_client_,
                                    /*web_contents=*/nullptr);
   ASSERT_TRUE(params.has_value());
-  EXPECT_EQ(params->additional_query_params, "ats=1,4&aits=3");
+  EXPECT_EQ(params->additional_query_params, "ats=1,4,999&aits=3");
   EXPECT_TRUE(params->most_recent_tab_url.empty());
 }
 
@@ -454,7 +457,7 @@ TEST_F(ActionChipsEligibilityTest,
 
   const tabs::TabModel::PreventFeatureInitializationForTesting prevent;
   content::RenderViewHostTestEnabler rvh_test_enabler;
-  mock_aim_service_->config().add_tool_configs()->set_tool(
+  mock_aim_service_->config().add_tool_configs()->set_tool_key(
       omnibox::TOOL_MODE_DEEP_SEARCH);
 
   TestTabStripModelDelegate delegate;

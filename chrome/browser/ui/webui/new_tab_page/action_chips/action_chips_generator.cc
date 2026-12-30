@@ -48,6 +48,7 @@
 #include "components/omnibox/browser/search_suggestion_parser.h"
 #include "components/omnibox/browser/suggest_template_info.mojom.h"
 #include "components/omnibox/browser/suggest_template_info_mojo_utils.h"
+#include "components/omnibox/common/input_state.h"
 #include "components/omnibox/common/omnibox_features.h"
 #include "components/search/ntp_features.h"
 #include "components/strings/grit/components_strings.h"
@@ -555,9 +556,9 @@ void ActionChipsGeneratorImpl::GenerateActionChipsFromNewEndpoint(
   }
   std::optional<omnibox::PageVertical> page_vertical;
   const base::TimeTicks request_start_time = base::TimeTicks::Now();
-  const std::vector<omnibox::ToolMode> allowed_tools =
+  const std::vector<omnibox::ToolKey> allowed_tools =
       aim_eligibility_service_ ? aim_eligibility_service_->GetAllowedTools()
-                               : std::vector<omnibox::ToolMode>{};
+                               : std::vector<omnibox::ToolKey>{};
   const std::vector<omnibox::InputType> allowed_inputs =
       aim_eligibility_service_ ? aim_eligibility_service_->GetAllowedInputs()
                                : std::vector<omnibox::InputType>{};
