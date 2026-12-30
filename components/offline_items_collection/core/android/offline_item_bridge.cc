@@ -13,7 +13,6 @@
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "components/offline_items_collection/core/jni_headers/OfflineItemBridge_jni.h"
 
-using base::android::ConvertUTF8ToJavaString;
 using jni_zero::ScopedJavaLocalRef;
 
 namespace offline_items_collection {
@@ -52,22 +51,15 @@ JNI_OfflineItemBridge_createOfflineItemAndMaybeAddToList(
   GURL original_url = item.original_url;
   TruncatedDataUrlIfNeeded(&original_url);
   return OfflineItemBridgeJni::createOfflineItemAndMaybeAddToList(
-      env, jlist, ConvertUTF8ToJavaString(env, item.id.name_space),
-      ConvertUTF8ToJavaString(env, item.id.id),
-      ConvertUTF8ToJavaString(env, item.title),
-      ConvertUTF8ToJavaString(env, item.description),
+      env, jlist, item.id.name_space, item.id.id, item.title, item.description,
       static_cast<int32_t>(item.filter), item.is_transient, item.is_suggested,
       item.is_accelerated, item.promote_origin, item.total_size_bytes,
       item.externally_removed,
       item.creation_time.InMillisecondsSinceUnixEpoch(),
       item.completion_time.InMillisecondsSinceUnixEpoch(),
       item.last_accessed_time.InMillisecondsSinceUnixEpoch(), item.is_openable,
-      ConvertUTF8ToJavaString(env, item.file_path.value()),
-      ConvertUTF8ToJavaString(env, item.mime_type),
-      url::GURLAndroid::FromNativeGURL(env, url),
-      url::GURLAndroid::FromNativeGURL(env, original_url),
-      item.is_off_the_record, ConvertUTF8ToJavaString(env, item.otr_profile_id),
-      url::GURLAndroid::FromNativeGURL(env, item.referrer_url),
+      item.file_path.value(), item.mime_type, url, original_url,
+      item.is_off_the_record, item.otr_profile_id, item.referrer_url,
       item.has_user_gesture, static_cast<int32_t>(item.state),
       static_cast<int32_t>(item.fail_state),
       static_cast<int32_t>(item.pending_state), item.is_resumable,

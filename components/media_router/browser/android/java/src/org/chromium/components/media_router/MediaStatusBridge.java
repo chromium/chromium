@@ -10,6 +10,7 @@ import com.google.android.gms.cast.MediaStatus;
 
 import org.jni_zero.CalledByNative;
 import org.jni_zero.JNINamespace;
+import org.jni_zero.JniType;
 
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
@@ -56,11 +57,11 @@ public class MediaStatusBridge {
     }
 
     /**
-     * The main title of the media. For example, in a MediaStatus representing
-     * a YouTube Cast session, this could be the title of the video.
+     * The main title of the media. For example, in a MediaStatus representing a YouTube Cast
+     * session, this could be the title of the video.
      */
     @CalledByNative
-    public @Nullable String title() {
+    public @JniType("std::string") @Nullable String title() {
         MediaInfo info = mStatus.getMediaInfo();
         if (info == null) return "";
 

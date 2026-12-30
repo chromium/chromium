@@ -7,12 +7,14 @@
 
 #include <stdint.h>
 
+#include <string>
+#include <vector>
+
 #include "base/containers/flat_map.h"
 #include "base/files/file_path.h"
 #include "components/paint_preview/browser/paint_preview_base_service.h"
 #include "components/paint_preview/common/proto/paint_preview.pb.h"
 #include "components/paint_preview/common/serial_utils.h"
-#include "third_party/jni_zero/jni_zero.h"
 #include "third_party/skia/include/core/SkPicture.h"
 #include "third_party/skia/include/core/SkRefCnt.h"
 
@@ -29,18 +31,15 @@ class PaintPreviewTestService : public PaintPreviewBaseService {
 
   int64_t GetBaseService();
 
-  jni_zero::ScopedJavaLocalRef<JArray<int32_t>> CreateSingleSkp(
-      JNIEnv* env,
+  std::vector<int32_t> CreateSingleSkp(
       int32_t j_id,
       int32_t j_width,
       int32_t j_height,
-      jni_zero::JavaRef<JArray<int32_t>> j_link_rects,
-      jni_zero::JavaRef<JArray<jstring>> j_link_urls,
-      jni_zero::JavaRef<JArray<int32_t>> j_child_rects);
+      const std::vector<int32_t>& link_rects,
+      const std::vector<std::string>& link_urls,
+      const std::vector<int32_t>& child_rects);
 
-  bool SerializeFrames(JNIEnv* env,
-                       jni_zero::JavaRef<jstring> j_key,
-                       jni_zero::JavaRef<jstring> j_url);
+  bool SerializeFrames(const std::string& key, std::string&& url);
 
  private:
   struct Frame {

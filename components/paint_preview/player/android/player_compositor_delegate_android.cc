@@ -4,10 +4,11 @@
 
 #include "components/paint_preview/player/android/player_compositor_delegate_android.h"
 
+#include <string>
+#include <utility>
 #include <vector>
 
 #include "base/android/callback_android.h"
-#include "base/android/jni_array.h"
 #include "base/android/jni_string.h"
 #include "base/android/unguessable_token_android.h"
 #include "base/functional/bind.h"
@@ -23,6 +24,7 @@
 #include "components/paint_preview/browser/paint_preview_base_service.h"
 #include "components/paint_preview/player/android/convert_to_java_bitmap.h"
 #include "components/services/paint_preview_compositor/public/mojom/paint_preview_compositor.mojom.h"
+#include "third_party/jni_zero/default_conversions.h"
 #include "third_party/jni_zero/jni_zero.h"
 #include "third_party/perfetto/include/perfetto/tracing/track.h"
 #include "ui/accessibility/ax_tree_update.h"
@@ -34,7 +36,6 @@
 
 using jni_zero::JavaRef;
 using jni_zero::ScopedJavaGlobalRef;
-using jni_zero::ScopedJavaLocalRef;
 
 namespace paint_preview {
 
@@ -52,17 +53,17 @@ JNI_PlayerCompositorDelegateImpl_Initialize(
     JavaRef<JPlayerCompositorDelegateImpl> j_object,
     int64_t paint_preview_service,
     int64_t j_capture_result_ptr,
-    JavaRef<jstring> j_url_spec,
-    JavaRef<jstring> j_directory_key,
+    const std::string& url_spec,
+    const std::string& directory_key,
     bool j_main_frame_mode,
-    JavaRef<JCallback<JInteger>> j_compositor_error_callback,
+    base::OnceCallback<void(int32_t)>&& compositor_error_callback,
     bool j_is_low_mem) {
   TRACE_EVENT0("paint_preview", "JNI_PlayerCompositorDelegateImpl_Initialize");
   return jni_zero::MakeUnique<PlayerCompositorDelegateAndroid>(
       env, j_object,
       reinterpret_cast<PaintPreviewBaseService*>(paint_preview_service),
-      j_capture_result_ptr, j_url_spec, j_directory_key, j_main_frame_mode,
-      j_compositor_error_callback, j_is_low_mem);
+      j_capture_result_ptr, url_spec, directory_key, j_main_frame_mode,
+      std::move(compositor_error_callback), j_is_low_mem);
 }
 
 PlayerCompositorDelegateAndroid::PlayerCompositorDelegateAndroid(
@@ -70,35 +71,30 @@ PlayerCompositorDelegateAndroid::PlayerCompositorDelegateAndroid(
     JavaRef<JPlayerCompositorDelegateImpl> j_object,
     PaintPreviewBaseService* paint_preview_service,
     int64_t j_capture_result_ptr,
-    JavaRef<jstring> j_url_spec,
-    JavaRef<jstring> j_directory_key,
+    const std::string& url_spec,
+    const std::string& directory_key,
     bool j_main_frame_mode,
-    JavaRef<JCallback<JInteger>> j_compositor_error_callback,
+    base::OnceCallback<void(int32_t)> compositor_error_callback,
     bool j_is_low_mem)
     : PlayerCompositorDelegate(),
       request_id_(0),
       task_runner_(base::ThreadPool::CreateTaskRunner(
           {base::TaskPriority::USER_VISIBLE})),
       startup_timestamp_(base::TimeTicks::Now()) {
-  std::string url_string;
+  GURL url;
   if (j_capture_result_ptr) {
     // Show@Startup doesn't use this.
     std::unique_ptr<CaptureResult> capture_result(
         reinterpret_cast<CaptureResult*>(j_capture_result_ptr));
-    url_string = capture_result->proto.metadata().url();
+    url = GURL(capture_result->proto.metadata().url());
     PlayerCompositorDelegate::SetCaptureResult(std::move(capture_result));
   } else {
-    url_string = base::android::ConvertJavaStringToUTF8(env, j_url_spec);
+    url = GURL(url_spec);
   }
 
   PlayerCompositorDelegate::Initialize(
-      paint_preview_service, GURL(url_string),
-      DirectoryKey{
-          base::android::ConvertJavaStringToUTF8(env, j_directory_key)},
-      j_main_frame_mode,
-      base::BindOnce(&base::android::RunIntCallbackAndroid,
-                     ScopedJavaGlobalRef<JCallback<JInteger>>(
-                         j_compositor_error_callback)),
+      paint_preview_service, url, DirectoryKey{directory_key},
+      j_main_frame_mode, std::move(compositor_error_callback),
       base::Seconds(15),
       (j_is_low_mem ? kMaxParallelBitmapRequestsLowMemory
                     : kMaxParallelBitmapRequests));
@@ -158,12 +154,9 @@ void PlayerCompositorDelegateAndroid::OnCompositorReady(
                                jni_zero::MakeUnique(std::move(ax_tree)));
 }
 
-ScopedJavaLocalRef<JArray<int32_t>>
-PlayerCompositorDelegateAndroid::GetRootFrameOffsets(JNIEnv* env) {
+std::vector<int32_t> PlayerCompositorDelegateAndroid::GetRootFrameOffsets() {
   auto offsets = PlayerCompositorDelegate::GetRootFrameOffsets();
-  ScopedJavaLocalRef<JArray<int32_t>> j_offsets = base::android::ToJavaIntArray(
-      env, std::vector<int>({offsets.x(), offsets.y()}));
-  return j_offsets;
+  return {offsets.x(), offsets.y()};
 }
 
 // static
@@ -269,24 +262,24 @@ void PlayerCompositorDelegateAndroid::OnJavaBitmapCallback(
   }
 }
 
-ScopedJavaLocalRef<jstring> PlayerCompositorDelegateAndroid::OnClick(
-    JNIEnv* env,
+std::string PlayerCompositorDelegateAndroid::OnClick(
     const std::optional<base::UnguessableToken>& frame_guid,
     int32_t j_x,
     int32_t j_y) {
   if (!frame_guid.has_value()) {
-    return jni_zero::g_empty_string.AsLocalRef(env);
+    return std::string();
   }
   auto res = PlayerCompositorDelegate::OnClick(
       frame_guid.value(),
       gfx::Rect(static_cast<int>(j_x), static_cast<int>(j_y), 1U, 1U));
-  if (res.empty())
-    return jni_zero::g_empty_string.AsLocalRef(env);
+  if (res.empty()) {
+    return std::string();
+  }
 
   base::UmaHistogramBoolean("Browser.PaintPreview.Player.LinkClicked", true);
   // TODO(crbug.com/40122441): Resolve cases where there are multiple links.
   // For now just return the first in the list.
-  return base::android::ConvertUTF8ToJavaString(env, res[0]->spec());
+  return res[0]->spec();
 }
 
 PlayerCompositorDelegateAndroid::~PlayerCompositorDelegateAndroid() = default;

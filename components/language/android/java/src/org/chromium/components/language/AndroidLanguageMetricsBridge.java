@@ -6,6 +6,7 @@ package org.chromium.components.language;
 
 import androidx.annotation.VisibleForTesting;
 
+import org.jni_zero.JniType;
 import org.jni_zero.NativeMethods;
 
 import org.chromium.build.annotations.NullMarked;
@@ -41,6 +42,7 @@ public class AndroidLanguageMetricsBridge {
     @NativeMethods
     interface Natives {
         // report the hash of value in |histogramName| sparse histogram.
-        void reportHashMetricName(String histogramName, String value);
+        void reportHashMetricName(
+                @JniType("std::string") String histogramName, @JniType("std::string") String value);
     }
 }

@@ -53,7 +53,7 @@ public class BrowserMediaRouterDialogController implements MediaRouteDialogDeleg
     @CalledByNative
     public static BrowserMediaRouterDialogController create(
             JniRawPtr<NativeMediaRouterDialogControllerAndroid> nativeDialogController,
-            WebContents webContents) {
+            @JniType("content::WebContents*") WebContents webContents) {
         return new BrowserMediaRouterDialogController(nativeDialogController, webContents);
     }
 
@@ -63,7 +63,7 @@ public class BrowserMediaRouterDialogController implements MediaRouteDialogDeleg
      * @param sourceUrns the URNs identifying the media sources to filter the devices with.
      */
     @CalledByNative
-    public void openRouteChooserDialog(String[] sourceUrns) {
+    public void openRouteChooserDialog(@JniType("std::vector<std::string>") String[] sourceUrns) {
         if (isShowingDialog()) return;
 
         MediaSource source = null;
@@ -146,7 +146,8 @@ public class BrowserMediaRouterDialogController implements MediaRouteDialogDeleg
      * @param mediaRouteId the identifier of the route to be controlled.
      */
     @CalledByNative
-    public void openRouteControllerDialog(String sourceUrn, String mediaRouteId) {
+    public void openRouteControllerDialog(
+            @JniType("std::string") String sourceUrn, @JniType("std::string") String mediaRouteId) {
         if (isShowingDialog()) return;
 
         MediaSource source = CastMediaSource.from(sourceUrn);
@@ -244,10 +245,12 @@ public class BrowserMediaRouterDialogController implements MediaRouteDialogDeleg
 
         void onSinkSelected(
                 JniPtr<NativeMediaRouterDialogControllerAndroid> self,
-                String sourceUrn,
-                String sinkId);
+                @JniType("std::string") String sourceUrn,
+                @JniType("std::string") String sinkId);
 
-        void onRouteClosed(JniPtr<NativeMediaRouterDialogControllerAndroid> self, String routeId);
+        void onRouteClosed(
+                JniPtr<NativeMediaRouterDialogControllerAndroid> self,
+                @JniType("std::string") String routeId);
 
         void onMediaSourceNotSupported(JniPtr<NativeMediaRouterDialogControllerAndroid> self);
     }

@@ -5,6 +5,7 @@
 package org.chromium.components.paintpreview.player;
 
 import org.jni_zero.JNINamespace;
+import org.jni_zero.JniType;
 import org.jni_zero.NativeMethods;
 
 import org.chromium.base.Log;
@@ -67,19 +68,23 @@ public class PaintPreviewTestService implements NativePaintPreviewServiceProvide
 
     @NativeMethods
     interface Natives {
-        long getInstance(String path);
+        long getInstance(@JniType("std::string") String path);
 
         long getBaseService(long nativePaintPreviewTestService);
 
+        @JniType("std::vector<int32_t>")
         int[] createSingleSkp(
                 long nativePaintPreviewTestService,
                 int id,
                 int width,
                 int height,
-                int[] flattenedLinkRects,
-                String[] links,
-                int[] flattenedChildRects);
+                @JniType("std::vector<int32_t>") int[] flattenedLinkRects,
+                @JniType("std::vector<std::string>") String[] links,
+                @JniType("std::vector<int32_t>") int[] flattenedChildRects);
 
-        boolean serializeFrames(long nativePaintPreviewTestService, String key, String url);
+        boolean serializeFrames(
+                long nativePaintPreviewTestService,
+                @JniType("std::string") String key,
+                @JniType("std::string") String url);
     }
 }

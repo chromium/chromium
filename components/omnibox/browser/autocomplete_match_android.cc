@@ -36,11 +36,6 @@
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "components/omnibox/browser/jni_headers/AutocompleteMatch_jni.h"
 
-using base::android::ConvertUTF16ToJavaString;
-using base::android::ConvertUTF8ToJavaString;
-using base::android::ToJavaArrayOfStrings;
-using base::android::ToJavaByteArray;
-using base::android::ToJavaIntArray;
 using jni_zero::ScopedJavaGlobalRef;
 
 namespace {

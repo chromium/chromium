@@ -6,9 +6,10 @@
 
 #include <array>
 #include <memory>
+#include <string>
 #include <utility>
+#include <vector>
 
-#include "base/android/jni_array.h"
 #include "base/android/jni_string.h"
 #include "base/compiler_specific.h"
 #include "base/files/file_path.h"
@@ -22,6 +23,7 @@
 #include "components/paint_preview/common/file_utils.h"
 #include "components/paint_preview/common/proto/paint_preview.pb.h"
 #include "components/paint_preview/common/version.h"
+#include "third_party/jni_zero/default_conversions.h"
 #include "third_party/jni_zero/jni_zero.h"
 #include "third_party/skia/include/core/SkCanvas.h"
 #include "third_party/skia/include/core/SkColor.h"
@@ -33,8 +35,6 @@
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "components/paint_preview/player/android/javatests_jni_headers/PaintPreviewTestService_jni.h"
-
-using jni_zero::JavaRef;
 
 namespace paint_preview {
 
@@ -63,8 +63,8 @@ void CreateBackground(SkCanvas* canvas,
 
 void AddLinks(SkCanvas* canvas,
               PaintPreviewFrameProto& frame,
-              const std::vector<std::string> link_urls,
-              const std::vector<int> link_rects) {
+              const std::vector<std::string>& link_urls,
+              const std::vector<int32_t>& link_rects) {
   SkPaint paint;
   paint.setColor(SK_ColorCYAN);
   for (size_t i = 0; i < link_urls.size(); ++i) {
@@ -105,9 +105,8 @@ bool WriteSkp(sk_sp<SkPicture> skp,
 }  // namespace
 
 static int64_t JNI_PaintPreviewTestService_GetInstance(
-    JNIEnv* env,
-    JavaRef<jstring> j_path) {
-  base::FilePath file_path(base::android::ConvertJavaStringToUTF8(env, j_path));
+    const std::string& path) {
+  base::FilePath file_path(path);
   PaintPreviewTestService* service = new PaintPreviewTestService(file_path);
   return reinterpret_cast<intptr_t>(service);
 }
@@ -127,15 +126,13 @@ int64_t PaintPreviewTestService::GetBaseService() {
       static_cast<PaintPreviewBaseService*>(this));
 }
 
-jni_zero::ScopedJavaLocalRef<JArray<int32_t>>
-PaintPreviewTestService::CreateSingleSkp(
-    JNIEnv* env,
+std::vector<int32_t> PaintPreviewTestService::CreateSingleSkp(
     int32_t j_id,
     int32_t j_width,
     int32_t j_height,
-    JavaRef<JArray<int32_t>> j_link_rects,
-    JavaRef<JArray<jstring>> j_link_urls,
-    JavaRef<JArray<int32_t>> j_child_rects) {
+    const std::vector<int32_t>& link_rects,
+    const std::vector<std::string>& link_urls,
+    const std::vector<int32_t>& child_rects) {
   const int id = static_cast<int>(j_id);
   uint32_t width = static_cast<uint32_t>(j_width);
   uint32_t height = static_cast<uint32_t>(j_height);
@@ -143,11 +140,11 @@ PaintPreviewTestService::CreateSingleSkp(
   if (id == 0)
     frames_.emplace(0, Frame(base::UnguessableToken::Create()));
 
-  std::vector<int> out;
+  std::vector<int32_t> out;
   auto it = frames_.find(id);
   if (it == frames_.end()) {
     LOG(ERROR) << "Unexpected frame ID.";
-    return base::android::ToJavaIntArray(env, out);
+    return out;
   }
   auto* data = &it->second;
 
@@ -178,16 +175,8 @@ PaintPreviewTestService::CreateSingleSkp(
     frame.set_scroll_offset_x(0);
     frame.set_scroll_offset_y(0);
 
-    std::vector<std::string> link_urls;
-    base::android::AppendJavaStringArrayToStringVector(env, j_link_urls,
-                                                       &link_urls);
-    std::vector<int> link_rects;
-    base::android::JavaIntArrayToIntVector(env, j_link_rects, &link_rects);
     AddLinks(canvas, frame, link_urls, link_rects);
   }
-
-  std::vector<int> child_rects;
-  base::android::JavaIntArrayToIntVector(env, j_child_rects, &child_rects);
 
   // Add sub pictures.
   for (size_t i = 0; i < child_rects.size() / 4; ++i) {
@@ -225,12 +214,11 @@ PaintPreviewTestService::CreateSingleSkp(
   }
 
   data->skp = recorder.finishRecordingAsPicture();
-  return base::android::ToJavaIntArray(env, out);
+  return out;
 }
 
-bool PaintPreviewTestService::SerializeFrames(JNIEnv* env,
-                                              JavaRef<jstring> j_key,
-                                              JavaRef<jstring> j_url) {
+bool PaintPreviewTestService::SerializeFrames(const std::string& key,
+                                              std::string&& url) {
   base::ScopedAllowBlockingForTesting allow_blocking;
   if (!base::PathExists(test_data_dir_)) {
     base::File::Error error;
@@ -240,8 +228,7 @@ bool PaintPreviewTestService::SerializeFrames(JNIEnv* env,
       return false;
     }
   }
-  base::FilePath path = test_data_dir_.AppendASCII(
-      base::android::ConvertJavaStringToUTF8(env, j_key));
+  base::FilePath path = test_data_dir_.AppendASCII(key);
   if (!base::CreateDirectory(path)) {
     LOG(ERROR) << "Failed to create directory.";
     return false;
@@ -255,7 +242,7 @@ bool PaintPreviewTestService::SerializeFrames(JNIEnv* env,
 
   PaintPreviewProto paint_preview;
   auto* metadata = paint_preview.mutable_metadata();
-  metadata->set_url(base::android::ConvertJavaStringToUTF8(env, j_url));
+  metadata->set_url(std::move(url));
   metadata->set_version(kPaintPreviewVersion);
 
   auto skp_path =

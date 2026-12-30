@@ -8,6 +8,7 @@ import static org.chromium.build.NullUtil.assumeNonNull;
 
 import org.jni_zero.CalledByNative;
 import org.jni_zero.JNINamespace;
+import org.jni_zero.JniType;
 
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
@@ -56,10 +57,10 @@ public final class OfflineItemBridge {
     @CalledByNative
     private static OfflineItem createOfflineItemAndMaybeAddToList(
             @Nullable List<OfflineItem> list,
-            String nameSpace,
-            String id,
-            String title,
-            String description,
+            @JniType("std::string") String nameSpace,
+            @JniType("std::string") String id,
+            @JniType("std::string") String title,
+            @JniType("std::string") String description,
             @OfflineItemFilter int filter,
             boolean isTransient,
             boolean isSuggested,
@@ -71,13 +72,13 @@ public final class OfflineItemBridge {
             long completionTimeMs,
             long lastAccessedTimeMs,
             boolean isOpenable,
-            String filePath,
-            String mimeType,
-            GURL url,
-            GURL originalUrl,
+            @JniType("std::string") String filePath,
+            @JniType("std::string") String mimeType,
+            @JniType("GURL") GURL url,
+            @JniType("GURL") GURL originalUrl,
             boolean isOffTheRecord,
-            String otrProfileId,
-            GURL referrerUrl,
+            @JniType("std::string") String otrProfileId,
+            @JniType("GURL") GURL referrerUrl,
             boolean hasUserGesture,
             @OfflineItemState int state,
             @FailState int failState,

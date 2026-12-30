@@ -9,6 +9,7 @@ import android.text.TextUtils;
 
 import org.jni_zero.CalledByNative;
 import org.jni_zero.JNINamespace;
+import org.jni_zero.JniType;
 
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.components.offline_items_collection.OfflineItemShareInfo;
@@ -26,10 +27,12 @@ public final class OfflineItemShareInfoBridge {
 
     /**
      * This is a helper method to allow C++ to create an {@link OfflineItemShareInfo} object.
+     *
      * @return The newly created {@link OfflineItemShareInfo} based on the input parameters.
      */
     @CalledByNative
-    private static OfflineItemShareInfo createOfflineItemShareInfo(String uri) {
+    private static OfflineItemShareInfo createOfflineItemShareInfo(
+            @JniType("std::string") String uri) {
         OfflineItemShareInfo shareInfo = new OfflineItemShareInfo();
         if (!TextUtils.isEmpty(uri)) shareInfo.uri = Uri.parse(uri);
         return shareInfo;

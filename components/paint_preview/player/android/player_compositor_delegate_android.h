@@ -7,6 +7,9 @@
 
 #include <stdint.h>
 
+#include <string>
+#include <vector>
+
 #include "base/functional/callback.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/memory/weak_ptr.h"
@@ -27,10 +30,10 @@ class PlayerCompositorDelegateAndroid : public PlayerCompositorDelegate {
       jni_zero::JavaRef<JPlayerCompositorDelegateImpl> j_object,
       PaintPreviewBaseService* paint_preview_service,
       int64_t j_capture_result_ptr,
-      jni_zero::JavaRef<jstring> j_url_spec,
-      jni_zero::JavaRef<jstring> j_directory_key,
+      const std::string& url_spec,
+      const std::string& directory_key,
       bool j_main_frame_mode,
-      jni_zero::JavaRef<JCallback<JInteger>> j_compositor_error_callback,
+      base::OnceCallback<void(int32_t)> compositor_error_callback,
       bool j_is_low_mem);
   ~PlayerCompositorDelegateAndroid() override;
 
@@ -40,8 +43,7 @@ class PlayerCompositorDelegateAndroid : public PlayerCompositorDelegate {
       float page_scale_factor,
       std::unique_ptr<ui::AXTreeUpdate> ax_tree) override;
 
-  jni_zero::ScopedJavaLocalRef<JArray<int32_t>> GetRootFrameOffsets(
-      JNIEnv* env);
+  std::vector<int32_t> GetRootFrameOffsets();
 
   // Called from Java when there is a request for a new bitmap. When the bitmap
   // is ready, it will be passed to j_bitmap_callback. In case of any failure,
@@ -56,11 +58,9 @@ class PlayerCompositorDelegateAndroid : public PlayerCompositorDelegate {
                         int32_t j_clip_height);
 
   // Called from Java on touch event on a frame.
-  jni_zero::ScopedJavaLocalRef<jstring> OnClick(
-      JNIEnv* env,
-      const std::optional<base::UnguessableToken>& frame_guid,
-      int32_t j_x,
-      int32_t j_y);
+  std::string OnClick(const std::optional<base::UnguessableToken>& frame_guid,
+                      int32_t j_x,
+                      int32_t j_y);
 
   static void CompositeResponseFramesToVectors(
       const base::flat_map<base::UnguessableToken, mojom::FrameDataPtr>& frames,

@@ -115,8 +115,7 @@ void FlingingControllerBridge::OnMediaStatusUpdated(
       break;
   }
 
-  status.title =
-      base::android::ConvertJavaStringToUTF8(env, j_status->title(env));
+  status.title = j_status->title(env);
   status.can_play_pause = j_status->canPlayPause(env);
   status.can_mute = j_status->canMute(env);
   status.can_set_volume = j_status->canSetVolume(env);

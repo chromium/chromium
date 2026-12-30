@@ -5,6 +5,8 @@
 #ifndef COMPONENTS_MEDIA_ROUTER_BROWSER_ANDROID_MEDIA_ROUTER_DIALOG_CONTROLLER_ANDROID_H_
 #define COMPONENTS_MEDIA_ROUTER_BROWSER_ANDROID_MEDIA_ROUTER_DIALOG_CONTROLLER_ANDROID_H_
 
+#include <string>
+
 #include "components/media_router/browser/android/jni_headers/BrowserMediaRouterDialogController_shared_jni.h"
 #include "components/media_router/browser/media_router_dialog_controller.h"
 #include "content/public/browser/web_contents_user_data.h"
@@ -26,13 +28,11 @@ class MediaRouterDialogControllerAndroid
 
   // The methods called by the Java counterpart.
 
-  // Notifies the controller that user has selected a sink with |jsink_id| for
+  // Notifies the controller that user has selected a sink with |sink_id| for
   // |source_id|.
-  void OnSinkSelected(JNIEnv* env,
-                      jni_zero::JavaRef<jstring> source_id,
-                      jni_zero::JavaRef<jstring> jsink_id);
+  void OnSinkSelected(const std::string& source_id, const std::string& sink_id);
   // Notifies the controller that user chose to close the route.
-  void OnRouteClosed(JNIEnv* env, jni_zero::JavaRef<jstring> jmedia_route_id);
+  void OnRouteClosed(const std::string& media_route_id);
   // Notifies the controller that the dialog has been closed without the user
   // taking any action (e.g. closing the route or selecting a sink).
   void OnDialogCancelled();

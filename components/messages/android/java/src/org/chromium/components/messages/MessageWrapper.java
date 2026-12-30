@@ -84,23 +84,25 @@ public final class MessageWrapper implements ListMenu.Delegate {
     }
 
     @CalledByNative
-    String getTitle() {
+    @JniType("std::u16string")
+    @Nullable String getTitle() {
         return mMessageProperties.get(MessageBannerProperties.TITLE);
     }
 
     @CalledByNative
-    void setTitle(String title) {
+    void setTitle(@JniType("std::u16string") String title) {
         mMessageProperties.set(MessageBannerProperties.TITLE, title);
     }
 
     @CalledByNative
+    @JniType("std::u16string")
     @Nullable String getDescription() {
         CharSequence description = mMessageProperties.get(MessageBannerProperties.DESCRIPTION);
         return description == null ? null : description.toString();
     }
 
     @CalledByNative
-    void setDescription(String description) {
+    void setDescription(@JniType("std::u16string") String description) {
         mMessageProperties.set(MessageBannerProperties.DESCRIPTION, description);
     }
 
@@ -115,12 +117,13 @@ public final class MessageWrapper implements ListMenu.Delegate {
     }
 
     @CalledByNative
-    String getPrimaryButtonText() {
+    @JniType("std::u16string")
+    @Nullable String getPrimaryButtonText() {
         return mMessageProperties.get(MessageBannerProperties.PRIMARY_BUTTON_TEXT);
     }
 
     @CalledByNative
-    void setPrimaryButtonText(String primaryButtonText) {
+    void setPrimaryButtonText(@JniType("std::u16string") String primaryButtonText) {
         mMessageProperties.set(MessageBannerProperties.PRIMARY_BUTTON_TEXT, primaryButtonText);
     }
 
@@ -146,23 +149,26 @@ public final class MessageWrapper implements ListMenu.Delegate {
     }
 
     @CalledByNative
-    String getSecondaryButtonMenuText() {
+    @JniType("std::u16string")
+    @Nullable String getSecondaryButtonMenuText() {
         return mMessageProperties.get(MessageBannerProperties.SECONDARY_BUTTON_MENU_TEXT);
     }
 
     @CalledByNative
-    void setSecondaryButtonMenuText(String secondaryButtonMenuText) {
+    void setSecondaryButtonMenuText(@JniType("std::u16string") String secondaryButtonMenuText) {
         mMessageProperties.set(
                 MessageBannerProperties.SECONDARY_BUTTON_MENU_TEXT, secondaryButtonMenuText);
     }
 
     @CalledByNative
-    String getSecondaryIconContentDescription() {
+    @JniType("std::u16string")
+    @Nullable String getSecondaryIconContentDescription() {
         return mMessageProperties.get(MessageBannerProperties.SECONDARY_ICON_CONTENT_DESCRIPTION);
     }
 
     @CalledByNative
-    void setSecondaryIconContentDescription(String secondaryIconContentDescription) {
+    void setSecondaryIconContentDescription(
+            @JniType("std::u16string") String secondaryIconContentDescription) {
         mMessageProperties.set(
                 MessageBannerProperties.SECONDARY_ICON_CONTENT_DESCRIPTION,
                 secondaryIconContentDescription);
@@ -181,13 +187,17 @@ public final class MessageWrapper implements ListMenu.Delegate {
     }
 
     @CalledByNative
-    PropertyModel addSecondaryMenuItem(int itemId, int resourceId, String itemText) {
+    PropertyModel addSecondaryMenuItem(
+            int itemId, int resourceId, @JniType("std::u16string") String itemText) {
         return addSecondaryMenuItem(itemId, resourceId, itemText, itemText);
     }
 
     @CalledByNative
     PropertyModel addSecondaryMenuItem(
-            int itemId, int resourceId, String itemText, String itemDescription) {
+            int itemId,
+            int resourceId,
+            @JniType("std::u16string") String itemText,
+            @JniType("std::u16string") String itemDescription) {
         if (mMessageSecondaryMenuItems == null) {
             mMessageSecondaryMenuItems = new MessageSecondaryMenuItems();
         }

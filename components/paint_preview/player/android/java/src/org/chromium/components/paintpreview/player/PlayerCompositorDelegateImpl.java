@@ -199,10 +199,11 @@ public class PlayerCompositorDelegateImpl implements PlayerCompositorDelegate {
                 PlayerCompositorDelegateImpl caller,
                 long nativePaintPreviewBaseService,
                 long captureResultPtr,
-                String urlSpec,
-                String directoryKey,
+                @JniType("std::string") String urlSpec,
+                @JniType("std::string") String directoryKey,
                 boolean mainFrameMode,
-                Callback<Integer> compositorErrorCallback,
+                @JniType("base::OnceCallback<void(int32_t)>")
+                        Callback<Integer> compositorErrorCallback,
                 boolean isLowMemory);
 
         int requestBitmap(
@@ -222,6 +223,7 @@ public class PlayerCompositorDelegateImpl implements PlayerCompositorDelegate {
 
         void cancelAllBitmapRequests(JniPtr<NativePlayerCompositorDelegateAndroid> self);
 
+        @JniType("std::string")
         String onClick(
                 JniPtr<NativePlayerCompositorDelegateAndroid> self,
                 @JniType("std::optional<base::UnguessableToken>")
@@ -229,6 +231,7 @@ public class PlayerCompositorDelegateImpl implements PlayerCompositorDelegate {
                 int x,
                 int y);
 
+        @JniType("std::vector<int32_t>")
         int[] getRootFrameOffsets(JniPtr<NativePlayerCompositorDelegateAndroid> self);
 
         void setCompressOnClose(

@@ -5,6 +5,8 @@
 #ifndef COMPONENTS_OFFLINE_ITEMS_COLLECTION_CORE_ANDROID_OFFLINE_CONTENT_AGGREGATOR_BRIDGE_H_
 #define COMPONENTS_OFFLINE_ITEMS_COLLECTION_CORE_ANDROID_OFFLINE_CONTENT_AGGREGATOR_BRIDGE_H_
 
+#include <string>
+
 #include "base/supports_user_data.h"
 #include "components/offline_items_collection/core/jni_headers/OfflineContentAggregatorBridge_shared_jni.h"
 #include "components/offline_items_collection/core/offline_content_aggregator.h"
@@ -42,43 +44,32 @@ class OfflineContentAggregatorBridge : public OfflineContentProvider::Observer,
   ~OfflineContentAggregatorBridge() override;
 
   // Methods called from Java via JNI.
-  void OpenItem(JNIEnv* env,
-                int32_t launch_location,
+  void OpenItem(int32_t launch_location,
                 bool j_open_in_incognito,
-                jni_zero::JavaRef<jstring> j_namespace,
-                jni_zero::JavaRef<jstring> j_id);
-  void RemoveItem(JNIEnv* env,
-                  jni_zero::JavaRef<jstring> j_namespace,
-                  jni_zero::JavaRef<jstring> j_id);
-  void CancelDownload(JNIEnv* env,
-                      jni_zero::JavaRef<jstring> j_namespace,
-                      jni_zero::JavaRef<jstring> j_id);
-  void PauseDownload(JNIEnv* env,
-                     jni_zero::JavaRef<jstring> j_namespace,
-                     jni_zero::JavaRef<jstring> j_id);
-  void ResumeDownload(JNIEnv* env,
-                      jni_zero::JavaRef<jstring> j_namespace,
-                      jni_zero::JavaRef<jstring> j_id);
-  void ValidateDangerousDownload(JNIEnv* env,
-                                 jni_zero::JavaRef<jstring> j_namespace,
-                                 jni_zero::JavaRef<jstring> j_id);
-  void GetItemById(JNIEnv* env,
-                   jni_zero::JavaRef<jstring> j_namespace,
-                   jni_zero::JavaRef<jstring> j_id,
+                const std::string& name_space,
+                const std::string& id);
+  void RemoveItem(const std::string& name_space, const std::string& id);
+  void CancelDownload(const std::string& name_space, const std::string& id);
+  void PauseDownload(const std::string& name_space, const std::string& id);
+  void ResumeDownload(const std::string& name_space, const std::string& id);
+  void ValidateDangerousDownload(const std::string& name_space,
+                                 const std::string& id);
+  void GetItemById(const std::string& name_space,
+                   const std::string& id,
                    jni_zero::JavaRef<JCallback<JOfflineItem>> jcallback);
   void GetAllItems(jni_zero::JavaRef<JCallback<JList<JOfflineItem>>> jcallback);
   void GetVisualsForItem(JNIEnv* env,
-                         jni_zero::JavaRef<jstring> j_namespace,
-                         jni_zero::JavaRef<jstring> j_id,
+                         const std::string& name_space,
+                         const std::string& id,
                          jni_zero::JavaRef<JVisualsCallback> j_callback);
   void GetShareInfoForItem(JNIEnv* env,
-                           jni_zero::JavaRef<jstring> j_namespace,
-                           jni_zero::JavaRef<jstring> j_id,
+                           const std::string& name_space,
+                           const std::string& id,
                            jni_zero::JavaRef<JShareCallback> j_callback);
   void RenameItem(JNIEnv* env,
-                  jni_zero::JavaRef<jstring> j_namespace,
-                  jni_zero::JavaRef<jstring> j_id,
-                  jni_zero::JavaRef<jstring> j_name,
+                  const std::string& name_space,
+                  const std::string& id,
+                  const std::string& name,
                   jni_zero::JavaRef<JCallback<JInteger>> j_callback);
 
  private:

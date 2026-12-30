@@ -46,33 +46,22 @@ MessageWrapper::~MessageWrapper() {
 
 std::u16string MessageWrapper::GetTitle() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  jni_zero::ScopedJavaLocalRef<jstring> jtitle =
-      java_message_wrapper_->getTitle(env);
-  return jtitle.is_null() ? std::u16string()
-                          : base::android::ConvertJavaStringToUTF16(jtitle);
+  return java_message_wrapper_->getTitle(env);
 }
 
 void MessageWrapper::SetTitle(const std::u16string& title) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  jni_zero::ScopedJavaLocalRef<jstring> jtitle =
-      base::android::ConvertUTF16ToJavaString(env, title);
-  java_message_wrapper_->setTitle(env, jtitle);
+  java_message_wrapper_->setTitle(env, title);
 }
 
 std::u16string MessageWrapper::GetDescription() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  jni_zero::ScopedJavaLocalRef<jstring> jdescription =
-      java_message_wrapper_->getDescription(env);
-  return jdescription.is_null()
-             ? std::u16string()
-             : base::android::ConvertJavaStringToUTF16(jdescription);
+  return java_message_wrapper_->getDescription(env);
 }
 
 void MessageWrapper::SetDescription(const std::u16string& description) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  jni_zero::ScopedJavaLocalRef<jstring> jdescription =
-      base::android::ConvertUTF16ToJavaString(env, description);
-  java_message_wrapper_->setDescription(env, jdescription);
+  java_message_wrapper_->setDescription(env, description);
 }
 
 int MessageWrapper::GetDescriptionMaxLines() {
@@ -87,19 +76,13 @@ void MessageWrapper::SetDescriptionMaxLines(int max_lines) {
 
 std::u16string MessageWrapper::GetPrimaryButtonText() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  jni_zero::ScopedJavaLocalRef<jstring> jprimary_button_text =
-      java_message_wrapper_->getPrimaryButtonText(env);
-  return jprimary_button_text.is_null()
-             ? std::u16string()
-             : base::android::ConvertJavaStringToUTF16(jprimary_button_text);
+  return java_message_wrapper_->getPrimaryButtonText(env);
 }
 
 void MessageWrapper::SetPrimaryButtonText(
     const std::u16string& primary_button_text) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  jni_zero::ScopedJavaLocalRef<jstring> jprimary_button_text =
-      base::android::ConvertUTF16ToJavaString(env, primary_button_text);
-  java_message_wrapper_->setPrimaryButtonText(env, jprimary_button_text);
+  java_message_wrapper_->setPrimaryButtonText(env, primary_button_text);
 }
 
 int MessageWrapper::GetPrimaryButtonTextMaxLines() {
@@ -127,41 +110,26 @@ void MessageWrapper::SetPrimaryWidgetAppearance(
 
 std::u16string MessageWrapper::GetSecondaryButtonMenuText() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  jni_zero::ScopedJavaLocalRef<jstring> jsecondary_button_menu_text =
-      java_message_wrapper_->getSecondaryButtonMenuText(env);
-  return jsecondary_button_menu_text.is_null()
-             ? std::u16string()
-             : base::android::ConvertJavaStringToUTF16(
-                   jsecondary_button_menu_text);
+  return java_message_wrapper_->getSecondaryButtonMenuText(env);
 }
 
 void MessageWrapper::SetSecondaryButtonMenuText(
     const std::u16string& secondary_button_menu_text) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  jni_zero::ScopedJavaLocalRef<jstring> jsecondary_button_menu_text =
-      base::android::ConvertUTF16ToJavaString(env, secondary_button_menu_text);
-  java_message_wrapper_->setSecondaryButtonMenuText(
-      env, jsecondary_button_menu_text);
+  java_message_wrapper_->setSecondaryButtonMenuText(env,
+                                                    secondary_button_menu_text);
 }
 
 std::u16string MessageWrapper::GetSecondaryIconContentDescription() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  jni_zero::ScopedJavaLocalRef<jstring> jsecondary_icon_content_description =
-      java_message_wrapper_->getSecondaryIconContentDescription(env);
-  return jsecondary_icon_content_description.is_null()
-             ? std::u16string()
-             : base::android::ConvertJavaStringToUTF16(
-                   jsecondary_icon_content_description);
+  return java_message_wrapper_->getSecondaryIconContentDescription(env);
 }
 
 void MessageWrapper::SetSecondaryIconContentDescription(
     const std::u16string& secondary_icon_content_description) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  jni_zero::ScopedJavaLocalRef<jstring> jsecondary_icon_content_description =
-      base::android::ConvertUTF16ToJavaString(
-          env, secondary_icon_content_description);
   java_message_wrapper_->setSecondaryIconContentDescription(
-      env, jsecondary_icon_content_description);
+      env, secondary_icon_content_description);
 }
 
 void MessageWrapper::SetSecondaryMenuMaxSize(SecondaryMenuMaxSize max_size) {
@@ -173,10 +141,8 @@ void MessageWrapper::AddSecondaryMenuItem(int item_id,
                                           const std::u16string& item_text) {
   DCHECK(!secondary_menu_item_selected_callback_.is_null());
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  jni_zero::ScopedJavaLocalRef<jstring> jitem_text =
-      base::android::ConvertUTF16ToJavaString(env, item_text);
   java_message_wrapper_->addSecondaryMenuItem(env, item_id, resource_id,
-                                              jitem_text);
+                                              item_text);
 }
 
 void MessageWrapper::AddSecondaryMenuItem(
@@ -186,12 +152,8 @@ void MessageWrapper::AddSecondaryMenuItem(
     const std::u16string& item_description) {
   DCHECK(secondary_menu_item_selected_callback_);
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  jni_zero::ScopedJavaLocalRef<jstring> jitem_text =
-      base::android::ConvertUTF16ToJavaString(env, item_text);
-  jni_zero::ScopedJavaLocalRef<jstring> jitem_desc =
-      base::android::ConvertUTF16ToJavaString(env, item_description);
   java_message_wrapper_->addSecondaryMenuItem(env, item_id, resource_id,
-                                              jitem_text, jitem_desc);
+                                              item_text, item_description);
 }
 
 void MessageWrapper::ClearSecondaryMenuItems() {

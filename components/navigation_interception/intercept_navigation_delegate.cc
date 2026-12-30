@@ -6,7 +6,6 @@
 
 #include <memory>
 
-#include "base/android/jni_string.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
 #include "base/strings/escape.h"
@@ -34,7 +33,6 @@
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "components/navigation_interception/jni_headers/InterceptNavigationDelegate_jni.h"
 
-using base::android::ConvertUTF8ToJavaString;
 using content::BrowserThread;
 using content::RenderViewHost;
 using content::WebContents;

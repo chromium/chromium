@@ -7,10 +7,9 @@
 #include <string>
 #include <vector>
 
-#include "base/android/jni_array.h"
 #include "base/android/jni_string.h"
+#include "base/containers/to_vector.h"
 #include "base/functional/bind.h"
-#include "base/strings/utf_string_conversions.h"
 #include "components/media_router/browser/android/media_router_android.h"
 #include "components/media_router/browser/media_router.h"
 #include "components/media_router/browser/media_router_factory.h"
@@ -23,22 +22,19 @@
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_contents_delegate.h"
 #include "third_party/blink/public/mojom/presentation/presentation.mojom.h"
+#include "third_party/jni_zero/default_conversions.h"
 #include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "components/media_router/browser/android/jni_headers/BrowserMediaRouterDialogController_jni.h"
 
-using base::android::ConvertJavaStringToUTF8;
 using content::WebContents;
-using jni_zero::JavaRef;
-using jni_zero::ScopedJavaLocalRef;
 
 namespace media_router {
 
 void MediaRouterDialogControllerAndroid::OnSinkSelected(
-    JNIEnv* env,
-    JavaRef<jstring> jsource_id,
-    JavaRef<jstring> jsink_id) {
+    const std::string& source_id,
+    const std::string& sink_id) {
   auto start_presentation_context = std::move(start_presentation_context_);
   if (!start_presentation_context) {
     return;
@@ -46,8 +42,6 @@ void MediaRouterDialogControllerAndroid::OnSinkSelected(
 
   const auto& presentation_request =
       start_presentation_context->presentation_request();
-
-  const MediaSource::Id source_id = ConvertJavaStringToUTF8(env, jsource_id);
 
 #ifndef NDEBUG
   // Verify that there was a request containing the source id the sink was
@@ -70,8 +64,7 @@ void MediaRouterDialogControllerAndroid::OnSinkSelected(
   MediaRouter* router =
       MediaRouterFactory::GetApiForBrowserContext(browser_context);
   router->CreateRoute(
-      source_id, ConvertJavaStringToUTF8(env, jsink_id),
-      presentation_request.frame_origin, initiator(),
+      source_id, sink_id, presentation_request.frame_origin, initiator(),
       base::BindOnce(&StartPresentationContext::HandleRouteResponse,
                      std::move(start_presentation_context)),
       base::TimeDelta());
@@ -80,10 +73,7 @@ void MediaRouterDialogControllerAndroid::OnSinkSelected(
 }
 
 void MediaRouterDialogControllerAndroid::OnRouteClosed(
-    JNIEnv* env,
-    JavaRef<jstring> jmedia_route_id) {
-  std::string media_route_id = ConvertJavaStringToUTF8(env, jmedia_route_id);
-
+    const std::string& media_route_id) {
   MediaRouter* router = MediaRouterFactory::GetApiForBrowserContext(
       initiator()->GetBrowserContext());
 
@@ -127,7 +117,7 @@ MediaRouterDialogControllerAndroid::MediaRouterDialogControllerAndroid(
       MediaRouterDialogController(web_contents) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
   java_dialog_controller_.Reset(BrowserMediaRouterDialogControllerJni::create(
-      env, jni_zero::MakeRaw(this), web_contents->GetJavaWebContents()));
+      env, jni_zero::MakeRaw(this), web_contents));
 }
 
 MediaRouterDialogControllerAndroid::~MediaRouterDialogControllerAndroid() {
@@ -163,27 +153,15 @@ void MediaRouterDialogControllerAndroid::CreateMediaRouterDialog(
       continue;
     }
 
-    ScopedJavaLocalRef<jstring> jsource_id =
-        base::android::ConvertUTF8ToJavaString(env, source_id);
-    ScopedJavaLocalRef<jstring> jmedia_route_id =
-        base::android::ConvertUTF8ToJavaString(
-            env, matching_route->media_route_id());
-
-    java_dialog_controller_->openRouteControllerDialog(env, jsource_id,
-                                                       jmedia_route_id);
+    java_dialog_controller_->openRouteControllerDialog(
+        env, source_id, matching_route->media_route_id());
     MediaRouterMetrics::RecordMediaRouterAndroidDialogType(
         MediaRouterAndroidDialogType::kRouteController);
     return;
   }
 
-  std::vector<std::u16string> source_ids;
-  source_ids.reserve(sources.size());
-  for (const auto& source : sources) {
-    source_ids.push_back(base::UTF8ToUTF16(source.id()));
-  }
-  ScopedJavaLocalRef<JArray<jstring>> jsource_ids =
-      base::android::ToJavaArrayOfStrings(env, source_ids);
-  java_dialog_controller_->openRouteChooserDialog(env, jsource_ids);
+  java_dialog_controller_->openRouteChooserDialog(
+      env, base::ToVector(sources, &MediaSource::id));
   MediaRouterMetrics::RecordMediaRouterAndroidDialogType(
       MediaRouterAndroidDialogType::kRouteChooser);
 }

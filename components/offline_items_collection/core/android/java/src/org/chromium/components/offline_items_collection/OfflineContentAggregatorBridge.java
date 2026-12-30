@@ -6,6 +6,7 @@ package org.chromium.components.offline_items_collection;
 
 import org.jni_zero.CalledByNative;
 import org.jni_zero.JNINamespace;
+import org.jni_zero.JniType;
 import org.jni_zero.NativeMethods;
 
 import org.chromium.base.Callback;
@@ -142,7 +143,8 @@ public class OfflineContentAggregatorBridge implements OfflineContentProvider {
     }
 
     @CalledByNative
-    private void onItemRemoved(String nameSpace, String id) {
+    private void onItemRemoved(
+            @JniType("std::string") String nameSpace, @JniType("std::string") String id) {
         ContentId contentId = new ContentId(nameSpace, id);
 
         for (Observer observer : mObservers) {
@@ -160,8 +162,8 @@ public class OfflineContentAggregatorBridge implements OfflineContentProvider {
     @CalledByNative
     private static void onVisualsAvailable(
             VisualsCallback callback,
-            String nameSpace,
-            String id,
+            @JniType("std::string") String nameSpace,
+            @JniType("std::string") String id,
             @Nullable OfflineItemVisuals visuals) {
         callback.onVisualsAvailable(new ContentId(nameSpace, id), visuals);
     }
@@ -169,8 +171,8 @@ public class OfflineContentAggregatorBridge implements OfflineContentProvider {
     @CalledByNative
     private static void onShareInfoAvailable(
             ShareCallback callback,
-            String nameSpace,
-            String id,
+            @JniType("std::string") String nameSpace,
+            @JniType("std::string") String id,
             @Nullable OfflineItemShareInfo shareInfo) {
         callback.onShareInfoAvailable(new ContentId(nameSpace, id), shareInfo);
     }
@@ -203,38 +205,38 @@ public class OfflineContentAggregatorBridge implements OfflineContentProvider {
                 long nativeOfflineContentAggregatorBridge,
                 @LaunchLocation int location,
                 boolean openInIncognito,
-                @Nullable String nameSpace,
-                @Nullable String id);
+                @JniType("std::string") @Nullable String nameSpace,
+                @JniType("std::string") @Nullable String id);
 
         void removeItem(
                 long nativeOfflineContentAggregatorBridge,
-                @Nullable String nameSpace,
-                @Nullable String id);
+                @JniType("std::string") @Nullable String nameSpace,
+                @JniType("std::string") @Nullable String id);
 
         void cancelDownload(
                 long nativeOfflineContentAggregatorBridge,
-                @Nullable String nameSpace,
-                @Nullable String id);
+                @JniType("std::string") @Nullable String nameSpace,
+                @JniType("std::string") @Nullable String id);
 
         void pauseDownload(
                 long nativeOfflineContentAggregatorBridge,
-                @Nullable String nameSpace,
-                @Nullable String id);
+                @JniType("std::string") @Nullable String nameSpace,
+                @JniType("std::string") @Nullable String id);
 
         void resumeDownload(
                 long nativeOfflineContentAggregatorBridge,
-                @Nullable String nameSpace,
-                @Nullable String id);
+                @JniType("std::string") @Nullable String nameSpace,
+                @JniType("std::string") @Nullable String id);
 
         void validateDangerousDownload(
                 long nativeOfflineContentAggregatorBridge,
-                @Nullable String nameSpace,
-                @Nullable String id);
+                @JniType("std::string") @Nullable String nameSpace,
+                @JniType("std::string") @Nullable String id);
 
         void getItemById(
                 long nativeOfflineContentAggregatorBridge,
-                @Nullable String nameSpace,
-                @Nullable String id,
+                @JniType("std::string") @Nullable String nameSpace,
+                @JniType("std::string") @Nullable String id,
                 Callback<OfflineItem> callback);
 
         void getAllItems(
@@ -242,21 +244,21 @@ public class OfflineContentAggregatorBridge implements OfflineContentProvider {
 
         void getVisualsForItem(
                 long nativeOfflineContentAggregatorBridge,
-                @Nullable String nameSpace,
-                @Nullable String id,
+                @JniType("std::string") @Nullable String nameSpace,
+                @JniType("std::string") @Nullable String id,
                 VisualsCallback callback);
 
         void getShareInfoForItem(
                 long nativeOfflineContentAggregatorBridge,
-                @Nullable String nameSpace,
-                @Nullable String id,
+                @JniType("std::string") @Nullable String nameSpace,
+                @JniType("std::string") @Nullable String id,
                 ShareCallback callback);
 
         void renameItem(
                 long nativeOfflineContentAggregatorBridge,
-                @Nullable String nameSpace,
-                @Nullable String id,
-                String name,
+                @JniType("std::string") @Nullable String nameSpace,
+                @JniType("std::string") @Nullable String id,
+                @JniType("std::string") String name,
                 Callback</*RenameResult*/ Integer> callback);
     }
 }
