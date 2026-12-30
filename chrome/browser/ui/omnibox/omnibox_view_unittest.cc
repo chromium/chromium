@@ -16,12 +16,15 @@
 #include "base/strings/utf_string_conversions.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
+#include "build/branding_buildflags.h"
 #include "build/build_config.h"
 #include "chrome/browser/ui/omnibox/omnibox_controller.h"
+#include "chrome/browser/ui/omnibox/omnibox_edit_model.h"
 #include "chrome/browser/ui/omnibox/omnibox_popup_state_manager.h"
 #include "chrome/browser/ui/omnibox/test_omnibox_edit_model.h"
 #include "chrome/browser/ui/omnibox/test_omnibox_popup_view.h"
 #include "chrome/browser/ui/omnibox/test_omnibox_view.h"
+#include "chrome/common/chrome_features.h"
 #include "components/bookmarks/browser/bookmark_model.h"
 #include "components/bookmarks/test/test_bookmark_client.h"
 #include "components/omnibox/browser/autocomplete_match.h"
@@ -30,6 +33,8 @@
 #include "components/omnibox/browser/test_omnibox_client.h"
 #include "components/omnibox/common/omnibox_features.h"
 #include "components/search_engines/template_url_data.h"
+#include "components/search_engines/template_url_service.h"
+#include "components/search_engines/template_url_starter_pack_data.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/skia/include/core/SkBitmap.h"
@@ -239,6 +244,84 @@ TEST_F(OmniboxViewTest, GetIcon_Favicon) {
                   gfx::kPlaceholderColor, base::DoNothing(), false);
 
   EXPECT_EQ(page_url, kUrl);
+}
+
+// Tests GetIcon returns the colored Gemini icon for the @gemini starter pack
+// on branded builds when both agent flags are enabled, and falls back to the
+// vector icon otherwise.
+TEST_F(OmniboxViewTest, GetIcon_GeminiStarterPack) {
+  TemplateURLService* turl_service =
+      controller()->client()->GetTemplateURLService();
+  for (auto& data : template_url_starter_pack_data::GetStarterPackEngines()) {
+    turl_service->Add(std::make_unique<TemplateURL>(std::move(*data)));
+  }
+
+  EXPECT_CALL(*client(), GetFaviconForPageUrl(_, _)).Times(0);
+  EXPECT_CALL(*client(), GetFaviconForKeywordSearchProvider(_, _)).Times(0);
+
+  auto make_starter_pack_match = [](const std::u16string& keyword) {
+    AutocompleteMatch match(nullptr, 1460, false,
+                            omnibox::AutocompleteMatchType::kStarterPack);
+    match.keyword = keyword;
+    match.associated_keyword = keyword;
+    return match;
+  };
+  const AutocompleteMatch gemini_match = make_starter_pack_match(u"@gemini");
+  const AutocompleteMatch aimode_match = make_starter_pack_match(u"@aimode");
+  AutocompleteMatch unassociated_gemini_match = gemini_match;
+  unassociated_gemini_match.associated_keyword.clear();
+
+  constexpr SkColor kBrightVectorColor = SK_ColorBLUE;
+  auto get_icon = [&](const AutocompleteMatch& match, bool dark_mode) {
+    model()->SetCurrentMatchForTest(match);
+    return view()->GetIcon(gfx::kFaviconSize, gfx::kPlaceholderColor,
+                           gfx::kPlaceholderColor, kBrightVectorColor,
+                           gfx::kPlaceholderColor, base::DoNothing(),
+                           dark_mode);
+  };
+  const ui::ImageModel expected_gemini_vector_icon =
+      ui::ImageModel::FromVectorIcon(omnibox::kSparkIcon, kBrightVectorColor,
+                                     gfx::kFaviconSize);
+
+  {
+    base::test::ScopedFeatureList both_enabled;
+    both_enabled.InitWithFeatures(
+        {features::kAgents, omnibox::kFeaturedAgentExtensionSearch}, {});
+    gfx::Image helper_icon = OmniboxEditModel::GetGeminiStarterPackIcon();
+#if BUILDFLAG(GOOGLE_CHROME_BRANDING)
+    ASSERT_FALSE(helper_icon.IsEmpty());
+    EXPECT_EQ(helper_icon.Size(), gfx::Size(128, 128));
+    for (bool dark_mode : {false, true}) {
+      SCOPED_TRACE(dark_mode);
+      ui::ImageModel icon = get_icon(gemini_match, dark_mode);
+      ASSERT_TRUE(icon.IsImage());
+      EXPECT_TRUE(gfx::test::AreImagesEqual(icon.GetImage(), helper_icon));
+    }
+#else
+    EXPECT_TRUE(helper_icon.IsEmpty());
+    EXPECT_EQ(get_icon(gemini_match, /*dark_mode=*/false),
+              expected_gemini_vector_icon);
+#endif
+    EXPECT_TRUE(get_icon(aimode_match, /*dark_mode=*/false).IsVectorIcon());
+    EXPECT_TRUE(get_icon(unassociated_gemini_match, /*dark_mode=*/false)
+                    .IsVectorIcon());
+  }
+
+  {
+    base::test::ScopedFeatureList omnibox_flag_disabled;
+    omnibox_flag_disabled.InitWithFeatures(
+        {features::kAgents}, {omnibox::kFeaturedAgentExtensionSearch});
+    EXPECT_EQ(get_icon(gemini_match, /*dark_mode=*/false),
+              expected_gemini_vector_icon);
+  }
+
+  {
+    base::test::ScopedFeatureList agents_flag_disabled;
+    agents_flag_disabled.InitWithFeatures(
+        {omnibox::kFeaturedAgentExtensionSearch}, {features::kAgents});
+    EXPECT_EQ(get_icon(gemini_match, /*dark_mode=*/false),
+              expected_gemini_vector_icon);
+  }
 }
 
 // Tests GetIcon returns the search aggregator's favicon by bitmap when the

@@ -36,6 +36,7 @@
 
 #if !BUILDFLAG(IS_ANDROID)
 #include "components/omnibox/browser/vector_icons.h"  // nogncheck
+#include "components/search_engines/template_url_starter_pack_data.h"
 #include "ui/gfx/paint_vector_icon.h"
 #endif
 
@@ -146,7 +147,8 @@ ui::ImageModel OmniboxView::GetIcon(int dip_size,
     // normally use a favicon image that cannot be styled further by client
     // code. In order to apply custom styling to the icon (e.g. colors), we
     // ignore this favicon in favor of using a vector icon which has better
-    // styling support.
+    // styling support, except for `@gemini` which uses the colored Gemini icon
+    // when available.
     if (!AutocompleteMatch::IsStarterPackType(match.type) &&
         !AutocompleteMatch::IsFeaturedAgentExtensionSearchType(match.type)) {
       // For site suggestions, display site's favicon.
@@ -169,8 +171,7 @@ ui::ImageModel OmniboxView::GetIcon(int dip_size,
   const bool is_bookmarked =
       bookmark_model && bookmark_model->IsBookmarked(match.destination_url);
 
-  // For starter pack suggestions, use template url to generate proper vector
-  // icon.
+  // For starter pack suggestions, use template url to generate proper icon.
   const TemplateURL* turl =
       match.associated_keyword.empty()
           ? nullptr
@@ -178,6 +179,17 @@ ui::ImageModel OmniboxView::GetIcon(int dip_size,
                 ->client()
                 ->GetTemplateURLService()
                 ->GetTemplateURLForKeyword(match.associated_keyword);
+  if (AutocompleteMatch::IsStarterPackType(match.type) && turl &&
+      turl->starter_pack_id() ==
+          template_url_starter_pack_data::StarterPackId::kGemini) {
+    gfx::Image gemini_icon = OmniboxEditModel::GetGeminiStarterPackIcon();
+    if (!gemini_icon.IsEmpty()) {
+      // Use the SkBitmap overload so the 128x128 asset is resized per scale
+      // factor instead of hitting the gfx::Image overload's size DCHECK.
+      return ui::ImageModel::FromImage(
+          controller()->client()->GetSizedIcon(gemini_icon.ToSkBitmap()));
+    }
+  }
   OmniboxAction* action = nullptr;
   if (match.IsToolbelt() && omnibox_feature_configs::Toolbelt::Get()
                                 .use_action_icons_in_location_bar) {
