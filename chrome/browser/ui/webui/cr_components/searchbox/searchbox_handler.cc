@@ -326,6 +326,25 @@ std::u16string GetNarratedMatchText(const AutocompleteMatch& match) {
   return match.fill_into_edit;
 }
 
+// Returns a PNG data URL for `template_url`'s extension icon, or an empty
+// string if `client` is null, `template_url` is not an omnibox API extension,
+// or no 1x PNG icon is available.
+std::string GetExtensionIconDataUrl(const OmniboxClient* client,
+                                    const TemplateURL* template_url) {
+  if (!client || !template_url ||
+      template_url->type() != TemplateURL::OMNIBOX_API_EXTENSION) {
+    return std::string();
+  }
+  gfx::Image extension_icon = client->GetExtensionIcon(template_url);
+  if (extension_icon.IsEmpty()) {
+    return std::string();
+  }
+  scoped_refptr<base::RefCountedMemory> png_bytes =
+      extension_icon.As1xPNGBytes();
+  return png_bytes->size() > 0 ? webui::GetPngDataUrl(*png_bytes)
+                               : std::string();
+}
+
 }  // namespace
 
 // static
@@ -872,7 +891,8 @@ std::string SearchboxHandler::AutocompleteIconToResourceName(
 searchbox::mojom::InputKeywordModelPtr
 SearchboxHandler::CreateInputKeywordModel(searchbox::mojom::KeywordType type,
                                           const std::u16string& keyword,
-                                          const TemplateURL* template_url) {
+                                          const TemplateURL* template_url,
+                                          const OmniboxClient* client) {
   std::u16string display_text =
       template_url ? template_url->GetFullName() : std::u16string();
   if (display_text.empty()) {
@@ -881,11 +901,18 @@ SearchboxHandler::CreateInputKeywordModel(searchbox::mojom::KeywordType type,
 
   std::string icon_path;
   if (template_url) {
-    const gfx::VectorIcon& keyword_icon =
-        searchbox::GetKeywordVectorIcon(*template_url);
-    if (&keyword_icon != &vector_icons::kSearchIcon &&
-        &keyword_icon != &vector_icons::kSearchChromeRefreshOldIcon) {
-      icon_path = VectorIconToResourceName(keyword_icon);
+    if (template_url->type() == TemplateURL::OMNIBOX_API_EXTENSION &&
+        template_url->is_agent_extension() &&
+        base::FeatureList::IsEnabled(omnibox::kFeaturedAgentExtensionSearch)) {
+      icon_path = GetExtensionIconDataUrl(client, template_url);
+    }
+    if (icon_path.empty()) {
+      const gfx::VectorIcon& keyword_icon =
+          searchbox::GetKeywordVectorIcon(*template_url);
+      if (&keyword_icon != &vector_icons::kSearchIcon &&
+          &keyword_icon != &vector_icons::kSearchChromeRefreshOldIcon) {
+        icon_path = VectorIconToResourceName(keyword_icon);
+      }
     }
   }
 
@@ -1113,14 +1140,10 @@ SearchboxHandler::CreateAutocompleteMatch(
       keyword_turl &&
       keyword_turl->type() == TemplateURL::OMNIBOX_API_EXTENSION &&
       match.destination_url.is_valid() &&
-      match.destination_url == GURL(keyword_turl->url()) && client()) {
-    gfx::Image extension_icon = client()->GetExtensionIcon(keyword_turl);
-    if (!extension_icon.IsEmpty()) {
-      scoped_refptr<base::RefCountedMemory> png_bytes =
-          extension_icon.As1xPNGBytes();
-      if (png_bytes->size() > 0) {
-        mojom_match->icon_url = GURL(webui::GetPngDataUrl(*png_bytes));
-      }
+      match.destination_url == GURL(keyword_turl->url())) {
+    std::string icon_data_url = GetExtensionIconDataUrl(client(), keyword_turl);
+    if (!icon_data_url.empty()) {
+      mojom_match->icon_url = GURL(std::move(icon_data_url));
     }
   } else if (AutocompleteMatch::IsStarterPackType(match.type) &&
              associated_keyword_turl &&
@@ -1479,7 +1502,8 @@ void SearchboxHandler::SendAvailableKeywordModels() {
          turl->featured_by_policy())
             ? searchbox::mojom::KeywordType::kInstant
             : searchbox::mojom::KeywordType::kChip;
-    models.push_back(CreateInputKeywordModel(type, turl->keyword(), turl));
+    models.push_back(
+        CreateInputKeywordModel(type, turl->keyword(), turl, client()));
   }
 
   page_->SetAvailableKeywordModels(std::move(models),

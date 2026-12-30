@@ -764,7 +764,8 @@ TEST_F(SearchboxHandlerTest, CreateInputKeywordModelWithCustomIcon) {
   TemplateURL turl(data);
 
   auto model = SearchboxHandler::CreateInputKeywordModel(
-      searchbox::mojom::KeywordType::kInKeyword, u"@gemini", &turl);
+      searchbox::mojom::KeywordType::kInKeyword, u"@gemini", &turl,
+      /*client=*/nullptr);
   ASSERT_TRUE(model);
   EXPECT_EQ(model->type, searchbox::mojom::KeywordType::kInKeyword);
   EXPECT_EQ(model->keyword, "@gemini");
@@ -784,7 +785,8 @@ TEST_F(SearchboxHandlerTest, CreateInputKeywordModelWithDefaultSearchIcon) {
   TemplateURL turl(data);
 
   auto model = SearchboxHandler::CreateInputKeywordModel(
-      searchbox::mojom::KeywordType::kChip, u"google.com", &turl);
+      searchbox::mojom::KeywordType::kChip, u"google.com", &turl,
+      /*client=*/nullptr);
   ASSERT_TRUE(model);
   EXPECT_EQ(model->type, searchbox::mojom::KeywordType::kChip);
   EXPECT_EQ(model->keyword, "google.com");
@@ -796,13 +798,85 @@ TEST_F(SearchboxHandlerTest, CreateInputKeywordModelWithDefaultSearchIcon) {
 TEST_F(SearchboxHandlerTest,
        CreateInputKeywordModelFallsBackToRawKeywordWhenEngineMissing) {
   auto model = SearchboxHandler::CreateInputKeywordModel(
-      searchbox::mojom::KeywordType::kInKeyword, u"removed.example", nullptr);
+      searchbox::mojom::KeywordType::kInKeyword, u"removed.example", nullptr,
+      /*client=*/nullptr);
   ASSERT_TRUE(model);
   EXPECT_EQ(model->type, searchbox::mojom::KeywordType::kInKeyword);
   EXPECT_EQ(model->keyword, "removed.example");
   EXPECT_EQ(model->display_text, "removed.example");
   EXPECT_EQ(model->icon_path, "");
   EXPECT_EQ(model->placeholder, "");
+}
+
+TEST_F(SearchboxHandlerTest, CreateInputKeywordModelWithAgentExtensionIcon) {
+  const base::Time install_time = base::Time::FromSecondsSinceUnixEpoch(100);
+  TemplateURLData agent_data;
+  agent_data.SetShortName(u"Agent");
+  agent_data.SetKeyword(u"agent");
+  agent_data.SetURL("chrome-extension://ext_agent/?q={searchTerms}");
+  TemplateURL agent_turl(agent_data, TemplateURL::OMNIBOX_API_EXTENSION,
+                         "ext_agent", install_time, false,
+                         /*is_agent_extension=*/true);
+
+  TemplateURLData plain_data;
+  plain_data.SetShortName(u"Plain");
+  plain_data.SetKeyword(u"plain");
+  plain_data.SetURL("chrome-extension://ext_plain/?q={searchTerms}");
+  TemplateURL plain_turl(plain_data, TemplateURL::OMNIBOX_API_EXTENSION,
+                         "ext_plain", install_time, false,
+                         /*is_agent_extension=*/false);
+
+  TestOmniboxClient client;
+
+  {
+    base::test::ScopedFeatureList disabled_features;
+    disabled_features.InitAndDisableFeature(
+        omnibox::kFeaturedAgentExtensionSearch);
+    EXPECT_CALL(client, GetExtensionIcon(testing::_)).Times(0);
+    auto model = SearchboxHandler::CreateInputKeywordModel(
+        searchbox::mojom::KeywordType::kInKeyword, u"agent", &agent_turl,
+        &client);
+    ASSERT_TRUE(model);
+    EXPECT_EQ(model->icon_path, "");
+    testing::Mock::VerifyAndClearExpectations(&client);
+  }
+
+  base::test::ScopedFeatureList enabled_features(
+      omnibox::kFeaturedAgentExtensionSearch);
+
+  EXPECT_CALL(client, GetExtensionIcon(&agent_turl))
+      .WillOnce(
+          testing::Return(gfx::test::CreateImage(16, 16, SK_ColorYELLOW)));
+  auto model = SearchboxHandler::CreateInputKeywordModel(
+      searchbox::mojom::KeywordType::kInKeyword, u"agent", &agent_turl,
+      &client);
+  ASSERT_TRUE(model);
+  EXPECT_TRUE(model->icon_path.starts_with("data:image/png;base64,"));
+  testing::Mock::VerifyAndClearExpectations(&client);
+
+  // Empty icon and null client fall back to the default (empty) icon path.
+  EXPECT_CALL(client, GetExtensionIcon(&agent_turl))
+      .WillOnce(testing::Return(gfx::Image()));
+  model = SearchboxHandler::CreateInputKeywordModel(
+      searchbox::mojom::KeywordType::kInKeyword, u"agent", &agent_turl,
+      &client);
+  ASSERT_TRUE(model);
+  EXPECT_EQ(model->icon_path, "");
+
+  model = SearchboxHandler::CreateInputKeywordModel(
+      searchbox::mojom::KeywordType::kInKeyword, u"agent", &agent_turl,
+      /*client=*/nullptr);
+  ASSERT_TRUE(model);
+  EXPECT_EQ(model->icon_path, "");
+  testing::Mock::VerifyAndClearExpectations(&client);
+
+  // Non-agent omnibox extensions keep the default search icon.
+  EXPECT_CALL(client, GetExtensionIcon(testing::_)).Times(0);
+  model = SearchboxHandler::CreateInputKeywordModel(
+      searchbox::mojom::KeywordType::kInKeyword, u"plain", &plain_turl,
+      &client);
+  ASSERT_TRUE(model);
+  EXPECT_EQ(model->icon_path, "");
 }
 
 TEST_F(SearchboxHandlerTest, GetWebUIDataSourceDictLensSearchHint) {

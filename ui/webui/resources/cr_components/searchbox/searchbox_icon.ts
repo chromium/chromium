@@ -373,7 +373,9 @@ export class SearchboxIconElement extends CrLitElement {
 
   private computeFaviconImage_(): string {
     if (this.inSearchbox && this.inKeywordMode) {
-      return '';
+      // Colored keyword icons passed as data URLs must render as an <img>; a
+      // CSS mask would strip their colors.
+      return this.defaultIcon.startsWith('data:image/') ? this.defaultIcon : '';
     }
 
     if (this.match && !this.match.isSearchType) {
@@ -431,7 +433,7 @@ export class SearchboxIconElement extends CrLitElement {
     // In keyword mode, show the custom keyword vector icon if present,
     // otherwise fall back to search_cr23.svg in the searchbox.
     if (this.inSearchbox && this.inKeywordMode) {
-      if (this.defaultIcon) {
+      if (this.defaultIcon && !this.defaultIcon.startsWith('data:image/')) {
         return this.defaultIcon;
       }
       return '//resources/cr_components/searchbox/icons/search_cr23.svg';

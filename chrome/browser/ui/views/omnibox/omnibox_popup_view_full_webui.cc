@@ -40,6 +40,7 @@
 #include "chrome/browser/ui/webui/top_chrome/webui_contents_wrapper.h"
 #include "chrome/browser/ui/webui/webui_embedding_context.h"
 #include "chrome/common/url_constants.h"
+#include "components/omnibox/browser/omnibox_client.h"
 #include "components/omnibox/browser/searchbox.mojom.h"
 #include "components/search_engines/template_url_service.h"
 #include "components/strings/grit/components_strings.h"
@@ -60,7 +61,7 @@ namespace {
 searchbox::mojom::InputKeywordModelPtr CreateInputKeywordModel(
     KeywordState keyword_state,
     const std::u16string& keyword,
-    const TemplateURLService* turl_service) {
+    const OmniboxClient* client) {
   if (keyword_state == KeywordState::kNone) {
     CHECK(keyword.empty());
     return nullptr;
@@ -70,9 +71,11 @@ searchbox::mojom::InputKeywordModelPtr CreateInputKeywordModel(
       keyword_state == KeywordState::kKeyword
           ? searchbox::mojom::KeywordType::kInKeyword
           : searchbox::mojom::KeywordType::kChip;
+  const TemplateURLService* turl_service =
+      client ? client->GetTemplateURLService() : nullptr;
   const TemplateURL* turl =
       turl_service ? turl_service->GetTemplateURLForKeyword(keyword) : nullptr;
-  return SearchboxHandler::CreateInputKeywordModel(type, keyword, turl);
+  return SearchboxHandler::CreateInputKeywordModel(type, keyword, turl, client);
 }
 
 }  // namespace
@@ -319,9 +322,8 @@ void OmniboxPopupViewFullWebUI::SyncNativeStateToWebUIImpl(
   if (text_changed || selection_changed || focus_changed ||
       matches_update != omnibox_popup::mojom::MatchesUpdate::kDefault) {
     searchbox::mojom::InputKeywordModelPtr keyword_model =
-        CreateInputKeywordModel(
-            edit_model->keyword_state(), edit_model->keyword(),
-            controller()->client()->GetTemplateURLService());
+        CreateInputKeywordModel(edit_model->keyword_state(),
+                                edit_model->keyword(), controller()->client());
     // Only `OnFocus()` passes `end_latency_journey` = true: sending the focus
     // from `OnFocus()` while the popup is open (`OmniboxPopupState::kFull`)
     // ends the latency journey that `OnFocus()` just started, and the page
@@ -601,9 +603,9 @@ void OmniboxPopupViewFullWebUI::OnTabChanged(content::WebContents* contents) {
         model_state ? saved_selection : gfx::Range(0, text.length());
     searchbox::mojom::InputKeywordModelPtr keyword_model;
     if (model_state) {
-      keyword_model = CreateInputKeywordModel(
-          model_state->keyword_state, model_state->keyword,
-          controller()->client()->GetTemplateURLService());
+      keyword_model =
+          CreateInputKeywordModel(model_state->keyword_state,
+                                  model_state->keyword, controller()->client());
     }
     const bool is_tab_switch = !is_first_tab_changed &&
                                (model_state != nullptr || !should_focus_popup);

@@ -726,6 +726,53 @@ suite('CrComponentsSearchboxIconTest', () => {
         });
 
     test(
+        'renders data URL keyword icon as untinted image in keyword mode',
+        async () => {
+          const pngDataUrl = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUg' +
+              'AAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAA' +
+              'ABJRU5ErkJggg==';
+          const faviconImage = icon.$.faviconImage;
+          const loadPromise = eventToPromise('load', faviconImage);
+          icon.inSearchbox = true;
+          icon.inKeywordMode = true;
+          icon.defaultIcon = pngDataUrl;
+
+          await loadPromise;
+          await microtasksFinished();
+
+          assertEquals(pngDataUrl, faviconImage.getAttribute('src'));
+          assertEquals('', faviconImage.getAttribute('srcset'));
+          assertTrue(isVisible(faviconImage));
+          assertFalse(isVisible(icon.$.icon));
+          assertFalse(isVisible(icon.$.iconImg));
+          assertTrue(window.getComputedStyle(icon.$.icon)
+                         .webkitMaskImage.includes('search_cr23.svg'));
+
+          // Falls back to the search loupe if the data URL fails to decode.
+          const errorPromise = eventToPromise('error', faviconImage);
+          icon.defaultIcon = 'data:image/png;base64,invalid';
+          await errorPromise;
+          await microtasksFinished();
+
+          assertFalse(isVisible(faviconImage));
+          assertTrue(isVisible(icon.$.icon));
+          assertTrue(window.getComputedStyle(icon.$.icon)
+                         .webkitMaskImage.includes('search_cr23.svg'));
+
+          // Switching back to a vector keyword icon clears the image and masks
+          // the vector icon again.
+          icon.defaultIcon =
+              '//resources/cr_components/searchbox/icons/spark.svg';
+          await microtasksFinished();
+
+          assertEquals('', faviconImage.getAttribute('src'));
+          assertFalse(isVisible(faviconImage));
+          assertTrue(isVisible(icon.$.icon));
+          assertTrue(window.getComputedStyle(icon.$.icon)
+                         .webkitMaskImage.includes('spark.svg'));
+        });
+
+    test(
         'falls back to default icon when match iconPath is empty', async () => {
           loadTimeData.overrideValues({
             isTopChromeSearchbox: true,
