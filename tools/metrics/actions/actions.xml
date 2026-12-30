@@ -37875,6 +37875,15 @@ should be able to be added at any place in this file.
   </description>
 </action>
 
+<action name="Signin_Signin_FromTabsFromOtherDevicesSidePanel">
+  <owner>ankushkush@google.com</owner>
+  <owner>chrome-sync-dev@google.com</owner>
+  <description>
+    Recorded on sign in start from access point
+    signin_metrics::AccessPoint::kTabsFromOtherDevicesSidePanel.
+  </description>
+</action>
+
 <action name="Signin_Signin_FromTipsNotification">
   <owner>scottyoder@google.com</owner>
   <description>

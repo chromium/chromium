@@ -159,6 +159,8 @@ chromium-metrics-reviews@google.com.
   <variant name="PaymentSave" summary="Payment method save bubble entry point"/>
   <variant name="ProfileMenu" summary="Profile Menu entry point"/>
   <variant name="SendTabToSelf" summary="Send Tab to Self entry point"/>
+  <variant name="TabsFromOtherDevicesSidePanel"
+      summary="Tabs from other devices side panel entry point"/>
   <variant name="WhatsNewPage"
       summary="What's New page &quot;Get Chrome for your phone&quot; entry
                point"/>

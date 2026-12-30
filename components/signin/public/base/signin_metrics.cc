@@ -248,6 +248,7 @@ std::optional<AccessPoint> AccessPointFromInt(int value) {
     case AccessPoint::kGeminiMagicStackTip:
     case AccessPoint::kTtcEntryPoint:
     case AccessPoint::kAppSwitcherAISummarizationV2:
+    case AccessPoint::kTabsFromOtherDevicesSidePanel:
       return access_point;
   }
 
@@ -865,6 +866,10 @@ void RecordSigninUserActionForAccessPoint(AccessPoint access_point) {
       base::RecordAction(base::UserMetricsAction(
           "Signin_Signin_FromAppSwitcherAISummarizationV2"));
       break;
+    case AccessPoint::kTabsFromOtherDevicesSidePanel:
+      base::RecordAction(base::UserMetricsAction(
+          "Signin_Signin_FromTabsFromOtherDevicesSidePanel"));
+      break;
   }
 }
 
@@ -1075,6 +1080,7 @@ void RecordSigninImpressionUserActionForAccessPoint(AccessPoint access_point) {
     case AccessPoint::kGeminiMagicStackTip:
     case AccessPoint::kTtcEntryPoint:
     case AccessPoint::kAppSwitcherAISummarizationV2:
+    case AccessPoint::kTabsFromOtherDevicesSidePanel:
       NOTREACHED() << "Signin_Impression_From* user actions are not recorded "
                       "for access point "
                    << static_cast<int>(access_point);

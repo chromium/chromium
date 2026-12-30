@@ -36,6 +36,7 @@ bool IsBubbleManagerPostSaveEntryPoint(
     case CrossDeviceSigninPromoEntryPoint::kWhatsNewPage:
     case CrossDeviceSigninPromoEntryPoint::kForeignTabs:
     case CrossDeviceSigninPromoEntryPoint::kOtherDeviceTabsMenu:
+    case CrossDeviceSigninPromoEntryPoint::kTabsFromOtherDevicesSidePanel:
       return false;
   }
   NOTREACHED();

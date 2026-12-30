@@ -404,10 +404,13 @@ enum class AccessPoint : int {
   // Triggered when entering the Gemini flow from the iOS App Switcher AI
   // Summarization v2 entry point. iOS only.
   kAppSwitcherAISummarizationV2 = 121,
+  // Triggered from the sign-in, reauth, or history sync prompt in the
+  // "Other device tabs" side panel. Desktop only.
+  kTabsFromOtherDevicesSidePanel = 122,
   // Add values above this line with a corresponding label to the
   // "SigninAccessPoint" enum in
   // tools/metrics/histograms/metadata/signin/enums.xml.
-  kMaxValue = kAppSwitcherAISummarizationV2,  // This must be last.
+  kMaxValue = kTabsFromOtherDevicesSidePanel,  // This must be last.
 };
 // LINT.ThenChange(/tools/metrics/histograms/metadata/signin/enums.xml)
 

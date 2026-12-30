@@ -454,6 +454,7 @@ bool IsValidAccessPointForHistoryOptinScreen(
     case signin_metrics::AccessPoint::kGeminiMagicStackTip:
     case signin_metrics::AccessPoint::kTtcEntryPoint:
     case signin_metrics::AccessPoint::kAppSwitcherAISummarizationV2:
+    case signin_metrics::AccessPoint::kTabsFromOtherDevicesSidePanel:
       return true;
   }
 }

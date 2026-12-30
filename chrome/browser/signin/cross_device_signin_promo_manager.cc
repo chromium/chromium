@@ -32,6 +32,7 @@
 #include "chrome/browser/sync/sync_service_factory.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/signin/signin_view_controller.h"
+#include "chrome/browser/ui/ui_features.h"
 #include "components/signin/public/base/signin_prefs.h"
 #include "components/signin/public/base/signin_switches.h"
 #include "components/signin/public/identity_manager/identity_manager.h"
@@ -84,6 +85,8 @@ std::string_view GetEntryPointHistogramSuffix(
       return "AddressSave";
     case CrossDeviceSigninPromoEntryPoint::kPaymentSave:
       return "PaymentSave";
+    case CrossDeviceSigninPromoEntryPoint::kTabsFromOtherDevicesSidePanel:
+      return "TabsFromOtherDevicesSidePanel";
   }
   // LINT.ThenChange(//tools/metrics/histograms/metadata/signin/histograms.xml:CrossDeviceSigninPromoEntryPointVariant)
 }
@@ -120,6 +123,7 @@ std::optional<CrossDevicePromoSurface> GetPromoSurfaceForEntryPoint(
     case CrossDeviceSigninPromoEntryPoint::kSendTabToSelf:
     case CrossDeviceSigninPromoEntryPoint::kForeignTabs:
     case CrossDeviceSigninPromoEntryPoint::kOtherDeviceTabsMenu:
+    case CrossDeviceSigninPromoEntryPoint::kTabsFromOtherDevicesSidePanel:
       return std::nullopt;
     case CrossDeviceSigninPromoEntryPoint::kBookmarkSave:
       return CrossDevicePromoSurface::kBookmarkSave;
@@ -299,6 +303,9 @@ std::string_view GetCrossDevicePromoCampaign(
       // TODO(crbug.com/564793759): Update with the final payment save campaign
       // value once registered.
       return "XDevicePaymentSave";
+    case CrossDeviceSigninPromoEntryPoint::kTabsFromOtherDevicesSidePanel:
+      // TODO(crbug.com/488252161): Update with the final campaign value.
+      return "XDeviceTabsFromOtherDevicesSidePanel";
   }
 }
 
@@ -337,6 +344,7 @@ bool ShouldReplaceExistingBubble(CrossDeviceSigninPromoEntryPoint entry_point) {
     case CrossDeviceSigninPromoEntryPoint::kWhatsNewPage:
     case CrossDeviceSigninPromoEntryPoint::kForeignTabs:
     case CrossDeviceSigninPromoEntryPoint::kOtherDeviceTabsMenu:
+    case CrossDeviceSigninPromoEntryPoint::kTabsFromOtherDevicesSidePanel:
       // Permanent entry point, which cannot observe the bubble state to disable
       // itself: reopen the bubble where the user asked for it.
       return true;
@@ -461,6 +469,7 @@ bool ShouldCheckForMobileDevice(CrossDeviceSigninPromoEntryPoint entry_point) {
       // promo must still be offered in that case.
       return false;
     case CrossDeviceSigninPromoEntryPoint::kOtherDeviceTabsMenu:
+    case CrossDeviceSigninPromoEntryPoint::kTabsFromOtherDevicesSidePanel:
       // Only shown when the menu lists no tabs from other devices, so a phone
       // in device info must not block the promo.
       return false;
@@ -494,6 +503,7 @@ std::optional<syncer::UserSelectableType> GetRequiredSyncTypeForEntryPoint(
     case CrossDeviceSigninPromoEntryPoint::kProfileMenu:
     case CrossDeviceSigninPromoEntryPoint::kSendTabToSelf:
     case CrossDeviceSigninPromoEntryPoint::kOtherDeviceTabsMenu:
+    case CrossDeviceSigninPromoEntryPoint::kTabsFromOtherDevicesSidePanel:
       return std::nullopt;
   }
   NOTREACHED();
@@ -658,6 +668,11 @@ bool IsCrossDeviceSigninPromoEntryPointEnabled(
       // Not gated on `kCrossDeviceSigninFromDesktopFollowup`, so that it
       // launches with the "Other device tabs" menu.
       return base::FeatureList::IsEnabled(syncer::kCrossDeviceTabsInAppMenu);
+    case CrossDeviceSigninPromoEntryPoint::kTabsFromOtherDevicesSidePanel:
+      // Not gated on `kCrossDeviceSigninFromDesktopFollowup`, so that it
+      // launches with the "Other device tabs" side panel.
+      return base::FeatureList::IsEnabled(
+          features::kTabsFromOtherDevicesSidePanel);
     case CrossDeviceSigninPromoEntryPoint::kWhatsNewPage:
       return base::FeatureList::IsEnabled(
                  switches::kCrossDeviceSigninFromDesktopFollowup) &&

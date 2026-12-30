@@ -710,6 +710,7 @@ chromium-metrics-reviews@google.com.
   <int value="7" label="OtherDeviceTabsMenu"/>
   <int value="8" label="AddressSave"/>
   <int value="9" label="PaymentSave"/>
+  <int value="10" label="TabsFromOtherDevicesSidePanel"/>
 </enum>
 
 <!-- LINT.ThenChange(//chrome/browser/signin/cross_device_signin_promo_manager.h:CrossDeviceSigninPromoEntryPoint) -->
@@ -1582,6 +1583,7 @@ chromium-metrics-reviews@google.com.
   <int value="119" label="Gemini Magic Stack tip (iOS only)"/>
   <int value="120" label="TTC entry point (Android and Desktop)"/>
   <int value="121" label="App Switcher AI Summarization v2 (iOS only)"/>
+  <int value="122" label="Tabs from other devices side panel (Desktop only)"/>
 </enum>
 
 <enum name="SigninAccountReconcilorState">

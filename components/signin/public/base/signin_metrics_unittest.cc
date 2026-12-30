@@ -63,6 +63,7 @@ const AccessPoint kAccessPointsThatSupportUserAction[] = {
     AccessPoint::kGeminiMagicStackTip,
     AccessPoint::kTtcEntryPoint,
     AccessPoint::kAppSwitcherAISummarizationV2,
+    AccessPoint::kTabsFromOtherDevicesSidePanel,
 };
 
 const AccessPoint kAccessPointsThatSupportImpression[] = {
@@ -295,6 +296,8 @@ class SigninMetricsTest : public ::testing::Test {
         return "TtcEntryPoint";
       case AccessPoint::kAppSwitcherAISummarizationV2:
         return "AppSwitcherAISummarizationV2";
+      case AccessPoint::kTabsFromOtherDevicesSidePanel:
+        return "TabsFromOtherDevicesSidePanel";
     }
   }
 };
