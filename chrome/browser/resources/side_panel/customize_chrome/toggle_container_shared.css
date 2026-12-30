@@ -6,7 +6,13 @@
  * #type=style-lit
  * #import=chrome://customize-chrome-side-panel.top-chrome/shared/sp_shared_style.css.js
  * #scheme=relative
+<if expr="is_android">
+ * #import=./toggle_shared.css.js
+ * #include=sp-shared-style toggle-shared
+</if>
+<if expr="not is_android">
  * #include=sp-shared-style
+</if>
  * #css_wrapper_metadata_end */
 
 #showToggleContainer {
@@ -33,10 +39,12 @@
 }
 
 <if expr="is_android">
-/* Clank list row padding (see app.css). Footer also includes this file, though
- * it does not show on Android today. */
+/* Clank list row padding (see app.css), and the space between the title and the
+ * controls after it. Footer also includes this file, though it does not show on
+ * Android today. */
 :host-context([customize-chrome-refresh]) {
   #showToggleContainer {
+    gap: 16px;
     padding-block: var(--customize-chrome-list-item-padding-block);
   }
 }

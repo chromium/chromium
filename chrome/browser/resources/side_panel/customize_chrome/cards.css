@@ -78,6 +78,12 @@ cr-toggle {
     line-height: 24px;
   }
 
+  /* The gap in toggle_container_shared.css spaces these instead. */
+  cr-policy-indicator,
+  cr-toggle {
+    margin-inline-start: 0;
+  }
+
   /* Hide the divider when no cards can be shown even while expanded. */
   #cards > cr-collapse:not(:has(.card:not([hidden]))) > .sp-hr {
     display: none;

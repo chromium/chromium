@@ -74,6 +74,10 @@ build_webui("build") {
     "wallpaper_search/wallpaper_search.css",
     "wallpaper_search/wallpaper_search_tile.css",
   ]
+  if (is_android) {
+    # Has no rules for other platforms.
+    css_files += [ "toggle_shared.css" ]
+  }
 
   mojo_files_deps = [
     "//chrome/browser/new_tab_page/modules/widget_platform:mojo_bindings_ts__generator",

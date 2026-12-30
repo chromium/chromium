@@ -86,11 +86,7 @@ cr-checkbox {
  * expanded, and the trailing control vertically centered. The toggle title and
  * option labels use Clank's TextLarge (option descriptions use TextMedium). */
 :host-context([customize-chrome-refresh]) {
-  /* Long or scaled titles wrap inside the row, 16px away from the toggle. */
-  #showToggleContainer {
-    gap: 16px;
-  }
-
+  /* Long or scaled titles wrap inside the row. */
   #showTitle {
     font-size: 16px;
     font-weight: 400;
@@ -126,6 +122,11 @@ cr-checkbox {
     line-height: 24px;
     min-width: 0;
     overflow-wrap: break-word;
+  }
+
+  /* Clank's radio button size. */
+  cr-radio-button {
+    --cr-radio-button-size: 20px;
   }
 }
 </if>

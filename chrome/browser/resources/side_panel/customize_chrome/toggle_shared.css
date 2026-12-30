@@ -1,0 +1,30 @@
+/* Copyright 2026 The Chromium Authors
+ * Use of this source code is governed by a BSD-style license that can be
+ * found in the LICENSE file. */
+
+/* #css_wrapper_metadata_start
+ * #type=style-lit
+ * #scheme=relative
+ * #css_wrapper_metadata_end */
+
+/* Only built on Android (see BUILD.gn). */
+:host-context([customize-chrome-refresh]) {
+  cr-toggle {
+    /* The color of the ripple, which does not account for zoom and would start
+     * off center. Clank's switches have no ripple in settings rows either. */
+    --cr-active-neutral-on-subtle-background-color: transparent;
+    /* The zoom makes this -0.8px, so the 25.6px high switch takes up 24px, and
+     * its row is 56px high, as in the UX spec. */
+    margin-block: -0.5px;
+    /* Clank's 41.6x25.6px switch is 1.6 times the size of cr-toggle, which has
+     * a fixed height. Margins scale too, so set a gap on the row instead. The
+     * focus ring then ends 6.4px outside of the switch, which fits in the
+     * inline padding of its row (at least 8px, see app.css). */
+    zoom: 1.6;
+  }
+
+  /* Clank's thumb grows to the same size whether the switch is on or off. */
+  cr-toggle:active {
+    --cr-toggle-knob-diameter: 14px;
+  }
+}

@@ -1445,6 +1445,38 @@ IN_PROC_BROWSER_TEST_F(CustomizeChromeRefreshFontScaleAndroidBrowserTest,
                 base::test::DictionaryHasValues(wraps.Clone()));
   }
 
+  {
+    // Switches and radio buttons are as large as Clank's, and the switches
+    // don't make their rows higher.
+    SCOPED_TRACE("control_sizes");
+    ASSERT_NO_FATAL_FAILURE(
+        WaitForShownListItems(contents, "customize-chrome-shortcuts", 2));
+    static constexpr char kGetControlSizesJs[] = R"(
+        (list) => {
+          const size = (element) => {
+            const {width, height} = element.getBoundingClientRect();
+            return `${width.toFixed(1)}x${height.toFixed(1)}`;
+          };
+          const root = list.shadowRoot;
+          return {
+            toggle: size(root.querySelector('#showToggle')),
+            radio: size(root.querySelector('cr-radio-button')
+                            .shadowRoot.querySelector('.disc-wrapper')),
+            rowHeight: Math.round(root.querySelector('#showToggleContainer')
+                                      .getBoundingClientRect().height),
+          };
+        })";
+    EXPECT_THAT(
+        EvalJsValue(
+            contents,
+            base::StrCat({"(", kGetControlSizesJs, ")(",
+                          QueryJs({"customize-chrome-shortcuts"}), ")"})),
+        base::test::DictionaryHasValues(base::DictValue()
+                                            .Set("toggle", "41.6x25.6")
+                                            .Set("radio", "20.0x20.0")
+                                            .Set("rowHeight", 56)));
+  }
+
   ASSERT_NO_FATAL_FAILURE(SetFontScaleAndWait(contents, 2.0));
 
   {
