@@ -63,6 +63,11 @@ TEST(GlicActorFlowDelegateTest, ShowsInTaskActivityUi) {
   EXPECT_TRUE(flow_delegate.GetUiOptions().show_in_task_activity_ui);
 }
 
+TEST(GlicActorFlowDelegateTest, ShowsBackgroundUi) {
+  GlicActorFlowDelegate flow_delegate;
+  EXPECT_TRUE(flow_delegate.GetUiOptions().show_background_ui);
+}
+
 TEST(GlicActorFlowDelegateTest, GetWeakPtrInvalidatedOnDestruction) {
   auto flow_delegate = std::make_unique<GlicActorFlowDelegate>();
   base::WeakPtr<actor::ActorFlowDelegate> weak_ptr =

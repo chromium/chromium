@@ -20,7 +20,9 @@ GlicActorFlowDelegate::GlicActorFlowDelegate() = default;
 GlicActorFlowDelegate::~GlicActorFlowDelegate() = default;
 
 actor::ActorTaskUiOptions GlicActorFlowDelegate::GetUiOptions() const {
-  return {.show_browser_ui = true, .show_in_task_activity_ui = true};
+  return {.show_browser_ui = true,
+          .show_in_task_activity_ui = true,
+          .show_background_ui = true};
 }
 
 void GlicActorFlowDelegate::OnTaskTakenOver(actor::TaskId task_id,

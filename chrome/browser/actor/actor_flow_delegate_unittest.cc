@@ -33,6 +33,11 @@ TEST(ActorFlowDelegateTest, HidesFromTaskActivityUiByDefault) {
   EXPECT_FALSE(flow_delegate.GetUiOptions().show_in_task_activity_ui);
 }
 
+TEST(ActorFlowDelegateTest, HidesBackgroundUiByDefault) {
+  TestActorFlowDelegate flow_delegate;
+  EXPECT_FALSE(flow_delegate.GetUiOptions().show_background_ui);
+}
+
 TEST(ActorFlowDelegateTest, DisabledUiDelegateHidesBrowserUi) {
   DisabledUiActorFlowDelegate flow_delegate;
   EXPECT_FALSE(flow_delegate.GetUiOptions().show_browser_ui);
@@ -41,6 +46,11 @@ TEST(ActorFlowDelegateTest, DisabledUiDelegateHidesBrowserUi) {
 TEST(ActorFlowDelegateTest, DisabledUiDelegateHidesFromTaskActivityUi) {
   DisabledUiActorFlowDelegate flow_delegate;
   EXPECT_FALSE(flow_delegate.GetUiOptions().show_in_task_activity_ui);
+}
+
+TEST(ActorFlowDelegateTest, DisabledUiDelegateHidesBackgroundUi) {
+  DisabledUiActorFlowDelegate flow_delegate;
+  EXPECT_FALSE(flow_delegate.GetUiOptions().show_background_ui);
 }
 
 TEST(ActorFlowDelegateTest,

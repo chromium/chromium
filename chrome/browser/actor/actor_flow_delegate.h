@@ -18,6 +18,12 @@ struct ActorTaskUiOptions {
 
   // Whether the task is listed in profile-wide task activity UI.
   bool show_in_task_activity_ui = false;
+
+  // Whether the task shows UI that keeps it running while Chrome is in the
+  // background, such as the Android foreground service with its notification
+  // and picture-in-picture. When false, Android does not keep the task alive
+  // while Chrome is in the background.
+  bool show_background_ui = false;
 };
 
 // Handles flow-specific browser UI behavior for a task. Shows browser UI by

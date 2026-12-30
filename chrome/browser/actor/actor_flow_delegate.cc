@@ -29,7 +29,9 @@ DisabledUiActorFlowDelegate::DisabledUiActorFlowDelegate() = default;
 DisabledUiActorFlowDelegate::~DisabledUiActorFlowDelegate() = default;
 
 ActorTaskUiOptions DisabledUiActorFlowDelegate::GetUiOptions() const {
-  return {.show_browser_ui = false, .show_in_task_activity_ui = false};
+  return {.show_browser_ui = false,
+          .show_in_task_activity_ui = false,
+          .show_background_ui = false};
 }
 
 base::WeakPtr<ActorFlowDelegate> DisabledUiActorFlowDelegate::GetWeakPtr() {
