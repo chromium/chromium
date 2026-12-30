@@ -34,7 +34,6 @@ import org.chromium.base.task.TaskTraits;
 import org.chromium.base.test.util.CallbackHelper;
 import org.chromium.base.test.util.CriteriaHelper;
 import org.chromium.base.test.util.DisableIf;
-import org.chromium.base.test.util.DisabledTest;
 import org.chromium.base.test.util.Features.DisableFeatures;
 import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.chrome.browser.MockSafeBrowsingApiHandler;
@@ -426,8 +425,8 @@ public class DetachedResourceRequestTest {
      */
     @Test
     @SmallTest
+    @EnableFeatures(ChromeFeatureList.CCT_REPORT_PARALLEL_REQUEST_STATUS)
     @DisableFeatures(ChromeFeatureList.SPLIT_CACHE_BY_NETWORK_ISOLATION_KEY)
-    @DisabledTest(message = "https://crbug.com/40902221")
     public void testSafeBrowsingMainResource() throws Exception {
         testSafeBrowsingMainResource(/* afterNative= */ true, /* splitCacheEnabled= */ false);
     }
@@ -438,8 +437,10 @@ public class DetachedResourceRequestTest {
      */
     @Test
     @SmallTest
-    @EnableFeatures(ChromeFeatureList.SPLIT_CACHE_BY_NETWORK_ISOLATION_KEY)
-    @DisabledTest(message = "Flaky. See crbug.com/41496191")
+    @EnableFeatures({
+        ChromeFeatureList.CCT_REPORT_PARALLEL_REQUEST_STATUS,
+        ChromeFeatureList.SPLIT_CACHE_BY_NETWORK_ISOLATION_KEY
+    })
     public void testSafeBrowsingMainResourceWithSplitCache() throws Exception {
         testSafeBrowsingMainResource(/* afterNative= */ true, /* splitCacheEnabled= */ true);
     }
@@ -450,10 +451,32 @@ public class DetachedResourceRequestTest {
      */
     @Test
     @SmallTest
+    @EnableFeatures(ChromeFeatureList.CCT_REPORT_PARALLEL_REQUEST_STATUS)
     @DisableFeatures(ChromeFeatureList.SPLIT_CACHE_BY_NETWORK_ISOLATION_KEY)
-    @DisabledTest(message = "https://crbug.com/40902221")
     public void testSafeBrowsingMainResourceBeforeNative() throws Exception {
         testSafeBrowsingMainResource(/* afterNative= */ false, /* splitCacheEnabled= */ false);
+    }
+
+    /**
+     * Tests that detached resource requests miss the HTTP cache on the subsequent page load when
+     * {@link ChromeFeatureList#SPLIT_CACHE_BY_NETWORK_ISOLATION_KEY} is enabled.
+     */
+    @Test
+    @SmallTest
+    @EnableFeatures({
+        ChromeFeatureList.CCT_REPORT_PARALLEL_REQUEST_STATUS,
+        ChromeFeatureList.SPLIT_CACHE_BY_NETWORK_ISOLATION_KEY
+    })
+    public void testSplitCacheDetachedRequest() throws Exception {
+        String cacheable = "/cachetime";
+        prepareDetachedCacheTest(cacheable, /* afterNative= */ true);
+        Uri url = Uri.parse(mServer.getURL(cacheable));
+
+        Intent intent =
+                CustomTabsIntentTestUtils.createMinimalCustomTabIntent(mContext, url.toString());
+        mCustomTabActivityTestRule.startCustomTabActivityWithIntent(intent);
+
+        Assert.assertEquals(2, mServer.getRequestCountForUrl(cacheable));
     }
 
     @Test
@@ -694,16 +717,9 @@ public class DetachedResourceRequestTest {
 
     private void testSafeBrowsingMainResource(boolean afterNative, boolean splitCacheEnabled)
             throws Exception {
-        MockSafeBrowsingApiHandler safeBrowsingApiHandler = new MockSafeBrowsingApiHandler();
-        ThreadUtils.runOnUiThreadBlocking(
-                () ->
-                        SafeBrowsingApiBridge.setSafeBrowsingApiHandlerForTesting(
-                                safeBrowsingApiHandler));
-        var sessionHolder = prepareSession();
-
         String cacheable = "/cachetime";
-        CallbackHelper readFromSocketCallback =
-                waitForDetachedRequest(sessionHolder, cacheable, afterNative);
+        MockSafeBrowsingApiHandler safeBrowsingApiHandler =
+                prepareDetachedCacheTest(cacheable, afterNative);
         Uri url = Uri.parse(mServer.getURL(cacheable));
 
         ThreadUtils.runOnUiThreadBlocking(
@@ -724,18 +740,38 @@ public class DetachedResourceRequestTest {
         // robust check.
         CriteriaHelper.pollUiThread(() -> tab.getWebContents().getTitle().equals("Security error"));
 
-        if (splitCacheEnabled) {
-            // Note that since the SplitCacheByNetworkIsolationKey feature is
-            // enabled, the detached request and the original request both
-            // would be read from the socket as they both would have different
-            // top frame origins in the cache partitioning key: |ORIGIN| and
-            // mServer's base url, respectively.
-            Assert.assertEquals(2, readFromSocketCallback.getCallCount());
-        } else {
-            // 1 read from the detached request, and 0 from the page load, as
+        if (!splitCacheEnabled) {
+            // 1 request from the detached request, and 0 from the page load, as
             // the response comes from the cache, and SafeBrowsing blocks it.
-            Assert.assertEquals(1, readFromSocketCallback.getCallCount());
+            Assert.assertEquals(1, mServer.getRequestCountForUrl(cacheable));
         }
+    }
+
+    private MockSafeBrowsingApiHandler prepareDetachedCacheTest(
+            String relativeUrl, boolean afterNative) throws Exception {
+        mServer = EmbeddedTestServer.createAndStartServer(mContext);
+        Uri url = Uri.parse(mServer.getURL(relativeUrl));
+
+        MockSafeBrowsingApiHandler safeBrowsingApiHandler = new MockSafeBrowsingApiHandler();
+        ThreadUtils.runOnUiThreadBlocking(
+                () ->
+                        SafeBrowsingApiBridge.setSafeBrowsingApiHandlerForTesting(
+                                safeBrowsingApiHandler));
+
+        DetachedResourceRequestCheckCallback customTabsCallback =
+                new DetachedResourceRequestCheckCallback(
+                        url, CustomTabsConnection.ParallelRequestStatus.SUCCESS, NET_OK);
+        var sessionHolder = prepareSession(ORIGIN, customTabsCallback);
+
+        if (afterNative) CustomTabsTestUtils.warmUpAndWait();
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> mConnection.onHandledIntent(sessionHolder, prepareIntent(url, ORIGIN)));
+        if (!afterNative) CustomTabsTestUtils.warmUpAndWait();
+
+        customTabsCallback.waitForRequest(0, 1);
+        customTabsCallback.waitForCompletion(0, 1);
+        Assert.assertEquals(1, mServer.getRequestCountForUrl(relativeUrl));
+        return safeBrowsingApiHandler;
     }
 
     private SessionHolder prepareSession() throws Exception {
@@ -767,30 +803,6 @@ public class DetachedResourceRequestTest {
         mServer.setConnectionListener(listener);
         mServer.addDefaultHandlers("");
         Assert.assertTrue(mServer.start());
-    }
-
-    private CallbackHelper waitForDetachedRequest(
-            SessionHolder session, String relativeUrl, boolean afterNative)
-            throws TimeoutException {
-        // Count the number of times data is read from the socket.
-        // We expect 1 for the detached request.
-        // Cannot count connections as Chrome opens multiple sockets at page load time.
-        CallbackHelper readFromSocketCallback = new CallbackHelper();
-        setUpTestServerWithListener(
-                new EmbeddedTestServer.ConnectionListener() {
-                    @Override
-                    public void readFromSocket(long socketId) {
-                        readFromSocketCallback.notifyCalled();
-                    }
-                });
-        Uri url = Uri.parse(mServer.getURL(relativeUrl));
-        if (afterNative) CustomTabsTestUtils.warmUpAndWait();
-
-        ThreadUtils.runOnUiThreadBlocking(
-                () -> mConnection.onHandledIntent(session, prepareIntent(url, ORIGIN)));
-        if (!afterNative) CustomTabsTestUtils.warmUpAndWait();
-        readFromSocketCallback.waitForCallback(0);
-        return readFromSocketCallback;
     }
 
     private static Intent prepareIntent(Uri url, Uri referrer) {
