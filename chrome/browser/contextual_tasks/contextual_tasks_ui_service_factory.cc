@@ -11,6 +11,7 @@
 #include "chrome/browser/contextual_tasks/contextual_tasks_service_factory.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_ui_service.h"
 #include "chrome/browser/profiles/profile.h"
+#include "chrome/browser/search_engines/template_url_service_factory.h"
 #include "chrome/browser/signin/identity_manager_factory.h"
 #include "components/contextual_tasks/public/features.h"
 #include "components/contextual_tasks/public/prefs.h"
@@ -56,6 +57,9 @@ ContextualTasksUiServiceFactory::ContextualTasksUiServiceFactory()
   DependsOn(ContextualTasksServiceFactory::GetInstance());
   DependsOn(IdentityManagerFactory::GetInstance());
   DependsOn(AimEligibilityServiceFactory::GetInstance());
+  // GetEffectiveUrl() and GetDefaultAiPageUrl() check the default search
+  // engine.
+  DependsOn(TemplateURLServiceFactory::GetInstance());
 }
 
 std::unique_ptr<KeyedService>

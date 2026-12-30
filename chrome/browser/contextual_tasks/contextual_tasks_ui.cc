@@ -6,6 +6,7 @@
 
 #include <optional>
 #include <string>
+#include <string_view>
 
 #include "base/base64.h"
 #include "base/check_deref.h"
@@ -43,6 +44,7 @@
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/profiles/profile_attributes_storage.h"
 #include "chrome/browser/profiles/profile_manager.h"
+#include "chrome/browser/search_engines/google_search_host_override.h"
 #include "chrome/browser/search_engines/ui_thread_search_terms_data.h"
 #include "chrome/browser/signin/identity_manager_factory.h"
 #include "chrome/browser/tab_list/tab_list_interface.h"
@@ -70,7 +72,6 @@
 #include "components/contextual_tasks/public/prefs.h"
 #include "components/contextual_tasks/public/utils.h"
 #include "components/favicon_base/favicon_url_parser.h"
-#include "components/google/core/common/google_util.h"
 #include "components/lens/lens_features.h"
 #include "components/lens/lens_overlay_invocation_source.h"
 #include "components/omnibox/browser/aim_eligibility_service.h"
@@ -694,18 +695,25 @@ base::DictValue ContextualTasksUI::GetContextualTasksLoadTimeData(
            contextual_tasks::GetContextualTasksUserAgentSuffix());
   const std::optional<contextual_tasks::HostOverride> forced_host =
       contextual_tasks::GetForcedEmbeddedPageHost();
-  // The webview allows geolocation only from this origin, which AI pages load
-  // on. An explicit forced host wins over the Google search host override.
+  // The webview allows geolocation only from this origin, which should match
+  // the canonical origin of this WebUI's permissions
+  // (ChromePermissionsClient::GetGoogleURLOrigin()). They differ on Android,
+  // where permissions don't use the Google search host override yet
+  // (crbug.com/601259301), and with an explicit forced host, which keeps the
+  // Google base origin.
   const GURL google_base_url(UIThreadSearchTermsData().GoogleBaseURLValue());
-  const url::Origin geolocation_origin = url::Origin::Create(
+  const GURL google_search_base_url =
       forced_host
           ? google_base_url
-          : google_util::ApplyGoogleSearchHostOverride(google_base_url));
+          : ApplyGoogleSearchHostOverrideForProfile(*profile, google_base_url);
+  const url::Origin geolocation_origin =
+      url::Origin::Create(google_search_base_url);
   dict.Set("googleBaseOrigin",
            geolocation_origin.opaque() ? "" : geolocation_origin.Serialize());
-  dict.Set(
-      "googleSearchHostOverride",
-      forced_host ? std::string() : google_util::GetGoogleSearchHostOverride());
+  // Empty unless the override applies.
+  dict.Set("googleSearchHostOverride", google_search_base_url == google_base_url
+                                           ? std::string_view()
+                                           : google_search_base_url.host());
   dict.Set("handshakeMessage", GetEncodedHandshakeMessage());
 
   dict.Set("isSmallDeviceFormFactor",
@@ -1668,8 +1676,8 @@ void ContextualTasksUI::TransferNavigationToEmbeddedPage(
     return;
   }
 
-  params.url =
-      contextual_tasks::ContextualTasksUiService::GetEffectiveUrl(params.url);
+  params.url = contextual_tasks::ContextualTasksUiService::GetEffectiveUrl(
+      params.url, *Profile::FromWebUI(web_ui()));
 
   // TODO(465498890): Consider clearning source_site_instance in this case
   //                  since the navigation may be targeting a different storage

@@ -10,10 +10,12 @@
 
 #include "base/command_line.h"
 #include "base/containers/flat_map.h"
+#include "base/feature_list.h"
 #include "base/functional/callback.h"
 #include "base/functional/callback_helpers.h"
 #include "base/location.h"
 #include "base/memory/weak_ptr.h"
+#include "base/metrics/field_trial.h"
 #include "base/run_loop.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/task/sequenced_task_runner.h"
@@ -42,6 +44,7 @@
 #include "chrome/browser/contextual_tasks/mock_contextual_tasks_ui_service_delegate.h"
 #include "chrome/browser/contextual_tasks/site_exclusion_detail.h"
 #include "chrome/browser/search_engines/template_url_service_factory.h"
+#include "chrome/browser/search_engines/template_url_service_test_util.h"
 #include "chrome/browser/tab_list/mock_tab_list_interface.h"
 #include "chrome/browser/ui/browser_window/test/mock_browser_window_interface.h"
 #include "chrome/browser/ui/navigator/browser_navigator_params.h"
@@ -68,7 +71,9 @@
 #include "components/omnibox/common/omnibox_features.h"
 #include "components/prefs/testing_pref_service.h"
 #include "components/search_engines/search_terms_data.h"
+#include "components/search_engines/template_url.h"
 #include "components/search_engines/template_url_data.h"
+#include "components/search_engines/template_url_data_util.h"
 #include "components/search_engines/template_url_service.h"
 #include "components/sessions/content/session_tab_helper.h"
 #include "components/sessions/core/session_id.h"
@@ -96,6 +101,7 @@
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/mojom/window_features/window_features.mojom.h"
 #include "third_party/omnibox_proto/chrome_aim_entry_point.pb.h"
+#include "third_party/search_engines_data/resources/definitions/prepopulated_engines.h"
 #include "ui/base/mojom/window_open_disposition.mojom.h"
 #include "ui/base/page_transition_types.h"
 #include "ui/base/unowned_user_data/scoped_unowned_user_data.h"
@@ -166,6 +172,17 @@ class MockActiveTaskContextProvider : public ActiveTaskContextProvider {
               (override));
   MOCK_METHOD(void, ClearAllLocalTabUnderlines, (), (override));
 };
+
+// Makes the built-in Google engine, whose search pages use the Google search
+// host override, the default search engine.
+void SetBuiltInGoogleAsDefaultSearchEngine(Profile& profile) {
+  TemplateURLService& template_url_service =
+      *TemplateURLServiceFactory::GetForProfile(&profile);
+  template_url_service.SetUserSelectedDefaultSearchProvider(
+      template_url_service.Add(
+          std::make_unique<TemplateURL>(*TemplateURLDataFromPrepopulatedEngine(
+              TemplateURLPrepopulateData::google))));
+}
 
 }  // namespace
 
@@ -2616,6 +2633,7 @@ TEST_F(ContextualTasksUiServiceTest,
       google_util::kGoogleSearchHostOverride,
       {{google_util::kGoogleSearchHostOverrideHostname.name,
         "alt.google.com"}});
+  SetBuiltInGoogleAsDefaultSearchEngine(*profile_);
 
   ContextualTasksUiService service(
       profile_.get(),
@@ -2662,20 +2680,23 @@ TEST_F(ContextualTasksUiServiceTest, GetEffectiveUrl) {
       google_util::kGoogleSearchHostOverride,
       {{google_util::kGoogleSearchHostOverrideHostname.name,
         "alt.google.com"}});
+  SetBuiltInGoogleAsDefaultSearchEngine(*profile_);
 
   const GURL search_url("https://www.google.com/search?q=test");
   EXPECT_EQ(GURL("https://alt.google.com/search?q=test"),
-            ContextualTasksUiService::GetEffectiveUrl(search_url));
+            ContextualTasksUiService::GetEffectiveUrl(search_url, *profile_));
 
   const GURL other_url("https://other.google.com/search?q=test");
-  EXPECT_EQ(other_url, ContextualTasksUiService::GetEffectiveUrl(other_url));
+  EXPECT_EQ(other_url,
+            ContextualTasksUiService::GetEffectiveUrl(other_url, *profile_));
 
   const GURL captcha_url("https://www.google.com/sorry/index");
   EXPECT_EQ(captcha_url,
-            ContextualTasksUiService::GetEffectiveUrl(captcha_url));
+            ContextualTasksUiService::GetEffectiveUrl(captcha_url, *profile_));
 
   const GURL webui_url("chrome://contextual-tasks/?chrome_task_id=123");
-  EXPECT_EQ(webui_url, ContextualTasksUiService::GetEffectiveUrl(webui_url));
+  EXPECT_EQ(webui_url,
+            ContextualTasksUiService::GetEffectiveUrl(webui_url, *profile_));
 
   {
     base::ScopedClosureRunner reset_forced_host(base::BindOnce(
@@ -2683,18 +2704,19 @@ TEST_F(ContextualTasksUiServiceTest, GetEffectiveUrl) {
     contextual_tasks::SetForcedEmbeddedPageHostOverride(
         contextual_tasks::HostOverride{"www.google.com", std::nullopt});
     EXPECT_EQ(search_url,
-              ContextualTasksUiService::GetEffectiveUrl(search_url));
+              ContextualTasksUiService::GetEffectiveUrl(search_url, *profile_));
 
     contextual_tasks::SetForcedEmbeddedPageHostOverride(
         contextual_tasks::HostOverride{"staging.corp.google.com", 8443});
     const GURL forced_url("https://staging.corp.google.com:8443/search?q=test");
     EXPECT_EQ(forced_url,
-              ContextualTasksUiService::GetEffectiveUrl(search_url));
+              ContextualTasksUiService::GetEffectiveUrl(search_url, *profile_));
     EXPECT_EQ(forced_url,
-              ContextualTasksUiService::GetEffectiveUrl(forced_url));
-    EXPECT_EQ(captcha_url,
-              ContextualTasksUiService::GetEffectiveUrl(captcha_url));
-    EXPECT_EQ(webui_url, ContextualTasksUiService::GetEffectiveUrl(webui_url));
+              ContextualTasksUiService::GetEffectiveUrl(forced_url, *profile_));
+    EXPECT_EQ(captcha_url, ContextualTasksUiService::GetEffectiveUrl(
+                               captcha_url, *profile_));
+    EXPECT_EQ(webui_url,
+              ContextualTasksUiService::GetEffectiveUrl(webui_url, *profile_));
   }
 
   {
@@ -2703,7 +2725,7 @@ TEST_F(ContextualTasksUiServiceTest, GetEffectiveUrl) {
         kContextualTasks,
         {{"contextual-tasks-sign-in-domains", "www.google.com"}});
     EXPECT_EQ(search_url,
-              ContextualTasksUiService::GetEffectiveUrl(search_url));
+              ContextualTasksUiService::GetEffectiveUrl(search_url, *profile_));
 
     base::ScopedClosureRunner reset_forced_host(base::BindOnce(
         &contextual_tasks::SetForcedEmbeddedPageHostOverride, std::nullopt));
@@ -2711,8 +2733,85 @@ TEST_F(ContextualTasksUiServiceTest, GetEffectiveUrl) {
         contextual_tasks::HostOverride{"staging.corp.google.com",
                                        std::nullopt});
     EXPECT_EQ(search_url,
-              ContextualTasksUiService::GetEffectiveUrl(search_url));
+              ContextualTasksUiService::GetEffectiveUrl(search_url, *profile_));
   }
+}
+
+// Checks that the default AI page URL uses the Google search host override
+// while preserving its scheme, path, and query, and that an explicit forced
+// host or a custom AI page URL wins.
+TEST_F(ContextualTasksUiServiceTest,
+       GetDefaultAiPageUrl_GoogleSearchHostOverride) {
+  const GURL default_url = real_service_->GetDefaultAiPageUrl();
+  EXPECT_EQ("www.google.com", default_url.host());
+
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeatureWithParameters(
+      google_util::kGoogleSearchHostOverride,
+      {{google_util::kGoogleSearchHostOverrideHostname.name,
+        "alt.google.com"}});
+  SetBuiltInGoogleAsDefaultSearchEngine(*profile_);
+  const GURL overridden_url = real_service_->GetDefaultAiPageUrl();
+  EXPECT_EQ("alt.google.com", overridden_url.host());
+  EXPECT_EQ(default_url.scheme(), overridden_url.scheme());
+  EXPECT_EQ(default_url.path(), overridden_url.path());
+  EXPECT_EQ(default_url.query(), overridden_url.query());
+
+  {
+    base::ScopedClosureRunner reset_forced_host(base::BindOnce(
+        &contextual_tasks::SetForcedEmbeddedPageHostOverride, std::nullopt));
+    contextual_tasks::SetForcedEmbeddedPageHostOverride(
+        contextual_tasks::HostOverride{"www.google.com", std::nullopt});
+    EXPECT_EQ(default_url, real_service_->GetDefaultAiPageUrl());
+  }
+
+  {
+    base::test::ScopedFeatureList custom_url_features;
+    custom_url_features.InitAndEnableFeatureWithParameters(
+        kContextualTasks, {{"contextual-tasks-ai-page-url",
+                            "https://staging.google.com/search?udm=50"}});
+    EXPECT_EQ(GURL("https://staging.google.com/search?udm=50"),
+              real_service_->GetDefaultAiPageUrl());
+  }
+}
+
+// Checks that AI and Search pages use the Google search host override only
+// while the default search engine is the built-in Google engine, since a
+// user-added or policy-set Google engine keeps its search pages on
+// www.google.com.
+TEST_F(ContextualTasksUiServiceTest,
+       GoogleSearchHostOverrideFollowsDefaultSearchEngine) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeatureWithParameters(
+      google_util::kGoogleSearchHostOverride,
+      {{google_util::kGoogleSearchHostOverrideHostname.name,
+        "alt.google.com"}});
+  const GURL search_url("https://www.google.com/search?q=test");
+
+  // The fixture's default search engine is a user-added Google engine, which
+  // doesn't activate the trial.
+  EXPECT_EQ(search_url,
+            ContextualTasksUiService::GetEffectiveUrl(search_url, *profile_));
+  EXPECT_EQ("www.google.com", real_service_->GetDefaultAiPageUrl().host());
+  base::FieldTrial* trial =
+      base::FeatureList::GetFieldTrial(google_util::kGoogleSearchHostOverride);
+  ASSERT_TRUE(trial);
+  EXPECT_FALSE(base::FieldTrialList::IsTrialActive(trial->trial_name()));
+
+  SetBuiltInGoogleAsDefaultSearchEngine(*profile_);
+  EXPECT_EQ(GURL("https://alt.google.com/search?q=test"),
+            ContextualTasksUiService::GetEffectiveUrl(search_url, *profile_));
+  EXPECT_EQ("alt.google.com", real_service_->GetDefaultAiPageUrl().host());
+
+  // DefaultSearchPolicyHandler sets Google without a prepopulate ID.
+  std::unique_ptr<TemplateURLData> google =
+      TemplateURLDataFromPrepopulatedEngine(TemplateURLPrepopulateData::google);
+  google->prepopulate_id = 0;
+  google->policy_origin = TemplateURLData::PolicyOrigin::kDefaultSearchProvider;
+  SetManagedDefaultSearchPreferences(*google, /*enabled=*/true, profile_.get());
+  EXPECT_EQ(search_url,
+            ContextualTasksUiService::GetEffectiveUrl(search_url, *profile_));
+  EXPECT_EQ("www.google.com", real_service_->GetDefaultAiPageUrl().host());
 }
 
 TEST_F(ContextualTasksUiServiceTest, GetDefaultAiPageUrl_HasSourceIdAndCcb) {
@@ -3134,6 +3233,7 @@ TEST_F(ContextualTasksUiServiceTest,
 // that an explicit forced host wins.
 TEST_F(ContextualTasksUiServiceTest,
        AddRequiredSidePanelUrlChanges_GoogleSearchHostOverride) {
+  SetBuiltInGoogleAsDefaultSearchEngine(*profile_);
   auto web_contents = content::WebContentsTester::CreateTestWebContents(
       profile_.get(), content::SiteInstance::Create(profile_.get()));
   service_for_nav_->SetIsWebContentsInSidePanelForTesting(true);
@@ -3220,6 +3320,7 @@ TEST_F(ContextualTasksUiServiceTest,
 // Google search host override through the IsValidSearchResultsPage path.
 TEST_F(ContextualTasksUiServiceTest,
        AddRequiredSidePanelUrlChanges_GoogleSearchHostOverride_NonAiSearchUrl) {
+  SetBuiltInGoogleAsDefaultSearchEngine(*profile_);
   auto web_contents = content::WebContentsTester::CreateTestWebContents(
       profile_.get(), content::SiteInstance::Create(profile_.get()));
   service_for_nav_->SetIsWebContentsInSidePanelForTesting(true);

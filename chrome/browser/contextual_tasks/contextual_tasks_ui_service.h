@@ -414,11 +414,16 @@ class ContextualTasksUiService : public KeyedService {
   // Returns whether the provided host is trusted for overrides.
   static bool IsTrustedHost(const std::string& host);
 
-  // Returns `url` with the active host override applied (preferring an explicit
-  // forced embedded page host over the Google search host override). Leaves
-  // non-HTTP(S) URLs, protected auth URLs, and Google CAPTCHA ("/sorry/") pages
-  // unchanged.
-  static GURL GetEffectiveUrl(const GURL& url);
+  // Returns `url` with the active host override applied: an explicit forced
+  // embedded page host, or else the Google search host override if the default
+  // search engine of `profile` uses it. Leaves non-HTTP(S) URLs, protected
+  // auth URLs, and Google CAPTCHA ("/sorry/") pages unchanged.
+  static GURL GetEffectiveUrl(const GURL& url, Profile& profile);
+
+  // Returns the AI page URL for `profile`, with the Google search host override
+  // applied if the default search engine of `profile` uses it, unless an
+  // explicit forced embedded page host is set.
+  static GURL GetAiPageUrl(Profile& profile);
 
   // Returns the host parameter from the URL if present and trusted.
   static std::optional<std::string> GetHostFromUrl(const GURL& url);

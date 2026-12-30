@@ -37,6 +37,8 @@
 #include "chrome/browser/profiles/profile_attributes_entry.h"
 #include "chrome/browser/profiles/profile_attributes_storage.h"
 #include "chrome/browser/profiles/profile_avatar_icon_util.h"
+#include "chrome/browser/search_engines/template_url_service_factory.h"
+#include "chrome/browser/search_engines/template_url_service_test_util.h"
 #include "chrome/browser/signin/chrome_signin_client_factory.h"
 #include "chrome/browser/signin/chrome_signin_client_test_util.h"
 #include "chrome/browser/signin/identity_test_environment_profile_adaptor.h"
@@ -74,6 +76,10 @@
 #include "components/omnibox/common/composebox_features.h"
 #include "components/omnibox/common/omnibox_features.h"
 #include "components/prefs/pref_service.h"
+#include "components/search_engines/template_url.h"
+#include "components/search_engines/template_url_data.h"
+#include "components/search_engines/template_url_data_util.h"
+#include "components/search_engines/template_url_service.h"
 #include "components/sessions/content/session_tab_helper.h"
 #include "components/signin/public/base/consent_level.h"
 #include "components/signin/public/base/list_accounts_test_utils.h"
@@ -104,6 +110,7 @@
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/common/web_preferences/web_preferences.h"
 #include "third_party/blink/public/mojom/css/preferred_color_scheme.mojom.h"
+#include "third_party/search_engines_data/resources/definitions/prepopulated_engines.h"
 #include "third_party/skia/include/core/SkBitmap.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/base/mojom/window_open_disposition.mojom.h"
@@ -459,6 +466,17 @@ class TestContextualTasksUI : public ContextualTasksUI {
   std::optional<GURL> inner_frame_url_;
 };
 
+// Makes the built-in Google engine, whose search pages use the Google search
+// host override, the default search engine.
+void SetBuiltInGoogleAsDefaultSearchEngine(Profile& profile) {
+  TemplateURLService& template_url_service =
+      *TemplateURLServiceFactory::GetForProfile(&profile);
+  template_url_service.SetUserSelectedDefaultSearchProvider(
+      template_url_service.Add(
+          std::make_unique<TemplateURL>(*TemplateURLDataFromPrepopulatedEngine(
+              TemplateURLPrepopulateData::google))));
+}
+
 }  // namespace
 
 class ContextualTasksUiTest : public ChromeRenderViewHostTestHarness {
@@ -481,6 +499,11 @@ class ContextualTasksUiTest : public ChromeRenderViewHostTestHarness {
         ChromeSigninClientFactory::GetInstance(),
         base::BindRepeating(&BuildChromeSigninClientWithURLLoader,
                             &test_url_loader_factory_)});
+    // Lets tests pick the default search engine, which the Google search host
+    // override follows.
+    factories.push_back(TestingProfile::TestingFactory{
+        TemplateURLServiceFactory::GetInstance(),
+        base::BindRepeating(&TemplateURLServiceFactory::BuildInstanceFor)});
     factories = IdentityTestEnvironmentProfileAdaptor::
         GetIdentityTestEnvironmentFactoriesWithAppendedFactories(
             std::move(factories));
@@ -1133,6 +1156,7 @@ TEST_F(ContextualTasksUiTest, GetContextualTasksLoadTimeData) {
 // host override, while respecting an explicit forced embedded page host.
 TEST_F(ContextualTasksUiTest,
        GetContextualTasksLoadTimeData_GoogleSearchHostOverride) {
+  SetBuiltInGoogleAsDefaultSearchEngine(*profile_);
   {
     base::DictValue data =
         ContextualTasksUI::GetContextualTasksLoadTimeData(profile_);
@@ -1156,6 +1180,39 @@ TEST_F(ContextualTasksUiTest,
       &contextual_tasks::SetForcedEmbeddedPageHostOverride, std::nullopt));
   contextual_tasks::SetForcedEmbeddedPageHostOverride(
       contextual_tasks::HostOverride{"www.google.com", std::nullopt});
+  {
+    base::DictValue data =
+        ContextualTasksUI::GetContextualTasksLoadTimeData(profile_);
+    EXPECT_EQ("https://www.google.com", data.FindStr("googleBaseOrigin"));
+    EXPECT_EQ("", data.FindStr("googleSearchHostOverride"));
+  }
+}
+
+// Checks that the webview keeps allowing geolocation from www.google.com while
+// policy sets Google as the default search engine, whose search pages stay on
+// www.google.com.
+TEST_F(
+    ContextualTasksUiTest,
+    GetContextualTasksLoadTimeData_GoogleSearchHostOverrideWithPolicyEngine) {
+  SetBuiltInGoogleAsDefaultSearchEngine(*profile_);
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeatureWithParameters(
+      google_util::kGoogleSearchHostOverride,
+      {{google_util::kGoogleSearchHostOverrideHostname.name,
+        "alt.google.com"}});
+  {
+    base::DictValue data =
+        ContextualTasksUI::GetContextualTasksLoadTimeData(profile_);
+    EXPECT_EQ("https://alt.google.com", data.FindStr("googleBaseOrigin"));
+    EXPECT_EQ("alt.google.com", data.FindStr("googleSearchHostOverride"));
+  }
+
+  // DefaultSearchPolicyHandler sets Google without a prepopulate ID.
+  std::unique_ptr<TemplateURLData> google =
+      TemplateURLDataFromPrepopulatedEngine(TemplateURLPrepopulateData::google);
+  google->prepopulate_id = 0;
+  google->policy_origin = TemplateURLData::PolicyOrigin::kDefaultSearchProvider;
+  SetManagedDefaultSearchPreferences(*google, /*enabled=*/true, profile_);
   {
     base::DictValue data =
         ContextualTasksUI::GetContextualTasksLoadTimeData(profile_);
@@ -3104,6 +3161,7 @@ TEST_F(ContextualTasksUiTest,
 // are rewritten to the Google search host override unless a forced host is set.
 TEST_F(ContextualTasksUiTest,
        TransferNavigationToEmbeddedPage_GoogleSearchHostOverride) {
+  SetBuiltInGoogleAsDefaultSearchEngine(*profile_);
   base::test::ScopedFeatureList feature_list;
   feature_list.InitAndEnableFeatureWithParameters(
       google_util::kGoogleSearchHostOverride,

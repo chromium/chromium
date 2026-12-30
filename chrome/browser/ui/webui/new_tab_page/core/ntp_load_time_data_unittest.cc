@@ -24,6 +24,7 @@
 #include "chrome/browser/new_tab_page/modules/new_tab_page_modules.h"
 #include "chrome/browser/new_tab_page/prefs/ntp_pref_names.h"
 #include "chrome/browser/search_engines/template_url_service_factory.h"
+#include "chrome/browser/search_engines/template_url_service_test_util.h"
 #include "chrome/browser/signin/identity_test_environment_profile_adaptor.h"
 #include "chrome/browser/ui/color/chrome_color_id.h"
 #include "chrome/common/pref_names.h"
@@ -35,6 +36,10 @@
 #include "components/omnibox/browser/mock_aim_eligibility_service.h"
 #include "components/prefs/pref_service.h"
 #include "components/search/ntp_features.h"
+#include "components/search_engines/template_url.h"
+#include "components/search_engines/template_url_data.h"
+#include "components/search_engines/template_url_data_util.h"
+#include "components/search_engines/template_url_service.h"
 #include "components/signin/public/base/consent_level.h"
 #include "components/signin/public/identity_manager/account_info.h"
 #include "components/signin/public/identity_manager/identity_test_environment.h"
@@ -47,6 +52,7 @@
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/omnibox_proto/lhs_rail_config.pb.h"
+#include "third_party/search_engines_data/resources/definitions/prepopulated_engines.h"
 #include "third_party/skia/include/core/SkColor.h"
 #include "ui/color/color_provider.h"
 #include "ui/color/color_provider_key.h"
@@ -218,6 +224,18 @@ class NtpLoadTimeDataGoogleSearchHostOverrideEnabledTest
   NtpLoadTimeDataGoogleSearchHostOverrideEnabledTest()
       : GoogleSearchHostOverrideFeatureMixin("alt.google.com",
                                              /*enable_threads_rail=*/true) {}
+
+  void SetUp() override {
+    NtpLoadTimeDataTest::SetUp();
+    // The override applies only to the built-in Google engine, and the initial
+    // default search engine depends on the country.
+    TemplateURLService& template_url_service =
+        *TemplateURLServiceFactory::GetForProfile(profile());
+    template_url_service.SetUserSelectedDefaultSearchProvider(
+        template_url_service.Add(std::make_unique<TemplateURL>(
+            *TemplateURLDataFromPrepopulatedEngine(
+                TemplateURLPrepopulateData::google))));
+  }
 };
 
 TEST_F(NtpLoadTimeDataGoogleSearchHostOverrideDisabledTest,
@@ -240,6 +258,54 @@ TEST_F(NtpLoadTimeDataGoogleSearchHostOverrideEnabledTest,
   EXPECT_EQ(dict.FindStr("googleSearchBaseUrl"), "https://alt.google.com/");
   ExpectSearchPageUrl(dict, "expandedLhsUrl", "alt.google.com");
   ExpectSearchPageUrl(dict, "threadsUrl", "alt.google.com");
+}
+
+// Checks that Search pages stay on `googleBaseUrl` while policy sets Google as
+// the default search engine, whose search pages stay there.
+TEST_F(NtpLoadTimeDataGoogleSearchHostOverrideEnabledTest,
+       SearchPagesUseGoogleBaseUrlWithPolicyDefaultSearchEngine) {
+  auto* mock_aim_service =
+      static_cast<testing::NiceMock<MockAimEligibilityService>*>(
+          AimEligibilityServiceFactory::GetInstance()->SetTestingFactoryAndUse(
+              profile(), base::BindRepeating(&BuildMockAimEligibilityService)));
+  ON_CALL(*mock_aim_service, IsAimEligible())
+      .WillByDefault(testing::Return(true));
+  omnibox::LhsRailConfig lhs_config;
+  auto* search_item = lhs_config.add_lhs_items();
+  search_item->set_name("Tasks");
+  search_item->mutable_click_action()->set_client_action(
+      omnibox::LhsRailConfig::ClickAction::CLIENT_ACTION_NAVIGATE);
+  search_item->mutable_click_action()->mutable_link()->set_relative_url(
+      "/search?udm=50");
+  ON_CALL(*mock_aim_service, GetLhsRailConfig())
+      .WillByDefault(testing::Return(&lhs_config));
+  EXPECT_EQ(
+      ntp::BuildLoadTimeData(profile(), /*session_allows_drag_and_drop=*/false)
+          .FindStr("googleSearchBaseUrl"),
+      "https://alt.google.com/");
+
+  // DefaultSearchPolicyHandler sets Google without a prepopulate ID.
+  std::unique_ptr<TemplateURLData> google =
+      TemplateURLDataFromPrepopulatedEngine(TemplateURLPrepopulateData::google);
+  google->prepopulate_id = 0;
+  google->policy_origin = TemplateURLData::PolicyOrigin::kDefaultSearchProvider;
+  SetManagedDefaultSearchPreferences(*google, /*enabled=*/true, profile());
+  base::DictValue dict =
+      ntp::BuildLoadTimeData(profile(), /*session_allows_drag_and_drop=*/false);
+  EXPECT_EQ(dict.FindStr("googleBaseUrl"), "https://www.google.com/");
+  EXPECT_EQ(dict.FindStr("googleSearchBaseUrl"), "https://www.google.com/");
+  ExpectSearchPageUrl(dict, "expandedLhsUrl", "www.google.com");
+  ExpectSearchPageUrl(dict, "threadsUrl", "www.google.com");
+  if (!dict.FindBool("enableThreadsRail").value_or(false)) {
+    return;
+  }
+  const base::DictValue* lhs_rail_dict = dict.FindDict("lhsRailConfig");
+  ASSERT_NE(lhs_rail_dict, nullptr);
+  const base::ListValue* items = lhs_rail_dict->FindList("items");
+  ASSERT_NE(items, nullptr);
+  ASSERT_EQ(items->size(), 1u);
+  EXPECT_EQ((*items)[0].GetDict().FindStr("targetUrl"),
+            "https://www.google.com/search?udm=50");
 }
 
 TEST_F(NtpLoadTimeDataGoogleSearchHostOverrideEnabledTest,

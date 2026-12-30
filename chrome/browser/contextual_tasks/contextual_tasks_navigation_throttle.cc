@@ -218,10 +218,12 @@ ThrottleCheckResult ContextualTasksNavigationThrottle::ProcessNavigation() {
     if (should_redirect &&
         ContextualTasksUiService::IsContextualTasksUrl(url_params.url)) {
       // Redirect contextual tasks URL to aim page URL.
+      const GURL ai_page_url = ContextualTasksUiService::GetAiPageUrl(
+          *Profile::FromBrowserContext(web_contents->GetBrowserContext()));
       GURL url = ContextualTasksUiService::CopyParamsFromWebUIUrl(
-          GURL(GetContextualTasksAiPageUrl()), url_params.url);
+          ai_page_url, url_params.url);
       if (url.is_empty()) {
-        url = GURL(GetContextualTasksAiPageUrl());
+        url = ai_page_url;
       }
       // Post a task to open the URL.
       base::SequencedTaskRunner::GetCurrentDefault()->PostTask(

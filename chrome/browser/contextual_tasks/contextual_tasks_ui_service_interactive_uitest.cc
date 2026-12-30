@@ -1041,7 +1041,7 @@ IN_PROC_BROWSER_TEST_F(DisabledContextualTasksUiServiceInteractiveUiTest,
   EXPECT_TRUE(ui_test_utils::NavigateToURL(
       browser(), GURL(chrome::kChromeUIContextualTasksURL)));
   TabListInterface* tab_list = TabListInterface::From(browser());
-  ASSERT_EQ(GURL(GetContextualTasksAiPageUrl()),
+  ASSERT_EQ(ContextualTasksUiService::GetAiPageUrl(*browser()->GetProfile()),
             tab_list->GetActiveTab()->GetContents()->GetLastCommittedURL());
 }
 
@@ -1055,7 +1055,9 @@ IN_PROC_BROWSER_TEST_F(DisabledContextualTasksUiServiceInteractiveUiTest,
 
   GURL url = tab_list->GetActiveTab()->GetContents()->GetLastCommittedURL();
   EXPECT_EQ("https", url.scheme());
-  EXPECT_EQ(GURL(GetContextualTasksAiPageUrl()).host(), url.host());
+  EXPECT_EQ(
+      ContextualTasksUiService::GetAiPageUrl(*browser()->GetProfile()).host(),
+      url.host());
   EXPECT_EQ("/search", url.path());
   std::string value;
   EXPECT_TRUE(net::GetValueForKeyInQuery(url, "param1", &value));
@@ -1114,7 +1116,7 @@ IN_PROC_BROWSER_TEST_F(
   EXPECT_TRUE(ui_test_utils::NavigateToURL(
       browser(), GURL(chrome::kChromeUIContextualTasksURL)));
   TabListInterface* tab_list = TabListInterface::From(browser());
-  ASSERT_EQ(GURL(GetContextualTasksAiPageUrl()),
+  ASSERT_EQ(ContextualTasksUiService::GetAiPageUrl(*browser()->GetProfile()),
             tab_list->GetActiveTab()->GetContents()->GetLastCommittedURL());
 }
 

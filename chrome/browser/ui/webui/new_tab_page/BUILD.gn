@@ -340,6 +340,7 @@ source_set("unit_tests") {
     "//chrome/browser/optimization_guide:test_support",
     "//chrome/browser/search/background",
     "//chrome/browser/search_engines",
+    "//chrome/browser/search_engines:test_support",
     "//chrome/browser/signin:identity_test_support",
     "//chrome/browser/themes",
     "//chrome/browser/ui/color:color_headers",

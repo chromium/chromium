@@ -3575,7 +3575,9 @@ IN_PROC_BROWSER_TEST_F(ContextualTasksSidePanelOnlyInteractiveUiTest,
                        StandaloneTabDirectNavigationRedirectsToAim) {
   // TODO(crbug.com/533072196): Clean up this test once the pre-rearchitecture
   // logic is cleaned up.
-  const GURL expected_aim_url(contextual_tasks::GetContextualTasksAiPageUrl());
+  const GURL expected_aim_url(
+      contextual_tasks::ContextualTasksUiService::GetAiPageUrl(
+          *browser()->GetProfile()));
 
   RunTestSequence(
       InstrumentTab(kPrimaryTab, 0), SelectTab(kTabStripElementId, 0),

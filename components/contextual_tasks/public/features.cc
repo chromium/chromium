@@ -25,7 +25,6 @@
 #include "base/time/time.h"
 #include "build/build_config.h"
 #include "build/buildflag.h"
-#include "components/google/core/common/google_util.h"
 #include "net/base/url_util.h"
 #include "ui/base/device_form_factor.h"
 #include "url/gurl.h"
@@ -1200,14 +1199,7 @@ bool ShouldForceCountryCodeUS() {
 }
 
 std::string GetContextualTasksAiPageUrl() {
-  std::string url = kContextualTasksAiPageUrl.Get();
-  // An explicit forced host wins over the Google search host override.
-  if (GetForcedEmbeddedPageHost()) {
-    return url;
-  }
-  // AI pages follow the Google search host override.
-  return google_util::ApplyGoogleSearchHostOverride(GURL(url))
-      .possibly_invalid_spec();
+  return kContextualTasksAiPageUrl.Get();
 }
 
 std::string GetContextualTasksGeminiBaseUrl() {

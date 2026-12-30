@@ -30,6 +30,7 @@
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/search/background/ntp_custom_background_service.h"
 #include "chrome/browser/search/background/ntp_custom_background_service_factory.h"
+#include "chrome/browser/search_engines/google_search_host_override.h"
 #include "chrome/browser/search_engines/template_url_service_factory.h"
 #include "chrome/browser/signin/identity_manager_factory.h"
 #include "chrome/browser/ui/color/chrome_color_id.h"
@@ -49,7 +50,6 @@
 #include "components/contextual_search/contextual_search_metrics_recorder.h"
 #include "components/contextual_tasks/public/features.h"
 #include "components/favicon_base/favicon_url_parser.h"
-#include "components/google/core/common/google_util.h"
 #include "components/lens/lens_features.h"
 #include "components/lens/lens_overlay_invocation_source.h"
 #include "components/lens/lens_url_utils.h"
@@ -213,14 +213,14 @@ base::DictValue BuildLoadTimeData(Profile* profile,
            l10n_util::GetStringUTF16(IDS_NTP_PROMO_MENU_A11Y_LABEL));
 
   // Homepage links (such as the brandmark) use `googleBaseUrl`, whereas Search
-  // pages use `googleSearchBaseUrl` so they follow the Google search host
-  // override.
+  // pages use `googleSearchBaseUrl` so they load on the same host as the
+  // default search engine's search pages.
   GURL google_base_url = GURL(TemplateURLServiceFactory::GetForProfile(profile)
                                   ->search_terms_data()
                                   .GoogleBaseURLValue());
   dict.Set("googleBaseUrl", google_base_url.spec());
   const GURL google_search_base_url =
-      google_util::ApplyGoogleSearchHostOverride(google_base_url);
+      ApplyGoogleSearchHostOverrideForProfile(*profile, google_base_url);
   dict.Set("googleSearchBaseUrl", google_search_base_url.spec());
 
   GURL threads_url = google_search_base_url.Resolve("/search");
@@ -941,7 +941,8 @@ base::DictValue BuildLoadTimeData(Profile* profile,
         if (target_url.is_valid() && target_url.SchemeIsHTTPOrHTTPS() &&
             google_base_origin.IsSameOriginWith(target_url)) {
           if (target_url.path() == "/search") {
-            target_url = google_util::ApplyGoogleSearchHostOverride(target_url);
+            target_url =
+                ApplyGoogleSearchHostOverrideForProfile(*profile, target_url);
           }
           item_dict.Set("targetUrl", target_url.spec());
         }

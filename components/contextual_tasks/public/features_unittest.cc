@@ -5,17 +5,15 @@
 #include "components/contextual_tasks/public/features.h"
 
 #include "base/containers/flat_map.h"
-#include "base/functional/bind.h"
-#include "base/functional/callback_helpers.h"
 #include "base/test/scoped_feature_list.h"
 #include "build/build_config.h"
 #include "components/contextual_tasks/public/host_override.h"
-#include "components/google/core/common/search_host_override.h"
 #include "testing/gtest/include/gtest/gtest.h"
-#include "url/gurl.h"
 
 #if BUILDFLAG(IS_ANDROID)
 #include "base/android/device_info.h"
+#include "base/functional/bind.h"
+#include "base/functional/callback_helpers.h"
 #endif
 
 namespace contextual_tasks {
@@ -109,42 +107,6 @@ TEST(FeaturesTest, ForcedEmbeddedPageHost_SetOverrideRuntime) {
 
   SetForcedEmbeddedPageHostOverride(std::nullopt);
   EXPECT_EQ(std::nullopt, GetForcedEmbeddedPageHost());
-}
-
-// Checks that the AI page URL follows the Google search host override while
-// preserving its scheme, path, and query, and leaving custom non-default URLs
-// and explicit forced hosts untouched.
-TEST(FeaturesTest, AiPageUrl_GoogleSearchHostOverride) {
-  const GURL default_url(GetContextualTasksAiPageUrl());
-  EXPECT_EQ("www.google.com", default_url.host());
-
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitAndEnableFeatureWithParameters(
-      google_util::kGoogleSearchHostOverride,
-      {{google_util::kGoogleSearchHostOverrideHostname.name,
-        "alt.google.com"}});
-  const GURL overridden_url(GetContextualTasksAiPageUrl());
-  EXPECT_EQ("alt.google.com", overridden_url.host());
-  EXPECT_EQ(default_url.scheme(), overridden_url.scheme());
-  EXPECT_EQ(default_url.path(), overridden_url.path());
-  EXPECT_EQ(default_url.query(), overridden_url.query());
-
-  {
-    base::ScopedClosureRunner reset_forced_host(
-        base::BindOnce(&SetForcedEmbeddedPageHostOverride, std::nullopt));
-    SetForcedEmbeddedPageHostOverride(
-        HostOverride{"www.google.com", std::nullopt});
-    EXPECT_EQ(default_url, GURL(GetContextualTasksAiPageUrl()));
-  }
-
-  {
-    base::test::ScopedFeatureList custom_url_features;
-    custom_url_features.InitAndEnableFeatureWithParameters(
-        kContextualTasks, {{"contextual-tasks-ai-page-url",
-                            "https://staging.google.com/search?udm=50"}});
-    EXPECT_EQ("https://staging.google.com/search?udm=50",
-              GetContextualTasksAiPageUrl());
-  }
 }
 
 TEST(FeaturesTest, ForcedEmbeddedPageParams_DefaultEmpty) {

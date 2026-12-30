@@ -53,6 +53,7 @@
 #include "chrome/browser/contextual_tasks/guest_opener_user_data.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/search/search.h"
+#include "chrome/browser/search_engines/google_search_host_override.h"
 #include "chrome/browser/sessions/session_tab_helper_factory.h"
 #include "chrome/browser/tab_list/constants.h"
 #include "chrome/browser/tab_list/tab_list_interface.h"
@@ -1397,7 +1398,7 @@ void ContextualTasksUiService::ResetZeroStateInOpenSidePanel(
     std::unique_ptr<contextual_search::ContextualSearchSessionHandle>
         session_handle,
     omnibox::ChromeAimEntryPoint entry_point) {
-  GURL effective_url = GetEffectiveUrl(url);
+  GURL effective_url = GetEffectiveUrl(url, *profile_);
   // Cleanly start over with an in-place reset. Creates a new task, records
   // entry point, and adds the active tab.
   ContextualTask task =
@@ -1810,8 +1811,14 @@ bool ContextualTasksUiService::ShouldAddRequiredSidePanelUrlChanges(
     return false;
   }
 
+  Profile* source_profile =
+      source_contents
+          ? Profile::FromBrowserContext(source_contents->GetBrowserContext())
+          : profile_.get();
+
   // Check if a host override needs to be applied.
-  if (GURL effective_url = GetEffectiveUrl(url); effective_url != url) {
+  if (GURL effective_url = GetEffectiveUrl(url, *source_profile);
+      effective_url != url) {
     OMNIBOX_LOG("nav_trace")
         << "ShouldAddRequiredSidePanelUrlChanges: host mismatch: " << url.host()
         << " vs " << effective_url.host();
@@ -1820,10 +1827,6 @@ bool ContextualTasksUiService::ShouldAddRequiredSidePanelUrlChanges(
 
   // Check if any forced URL parameter override is missing or has a different
   // value.
-  Profile* source_profile =
-      source_contents
-          ? Profile::FromBrowserContext(source_contents->GetBrowserContext())
-          : profile_.get();
   const base::flat_map<std::string, std::string> forced_params =
       GetForcedEmbeddedPageParamsForProfile(source_profile);
   if (!forced_params.empty() && !IsProtectedAuthUrl(url)) {
@@ -1947,7 +1950,7 @@ GURL ContextualTasksUiService::AddRequiredSidePanelUrlChanges(
     new_url = net::AppendOrReplaceQueryParameter(new_url, key, value);
   }
 
-  new_url = GetEffectiveUrl(new_url);
+  new_url = GetEffectiveUrl(new_url, *profile);
 
   return new_url;
 }
@@ -3479,7 +3482,8 @@ bool ContextualTasksUiService::IsTrustedHost(const std::string& host) {
          net::IsSubdomainOf(canonical_host, "proxy.googlers.com");
 }
 
-GURL ContextualTasksUiService::GetEffectiveUrl(const GURL& url) {
+GURL ContextualTasksUiService::GetEffectiveUrl(const GURL& url,
+                                               Profile& profile) {
   if (!url.SchemeIsHTTPOrHTTPS() || IsProtectedAuthUrl(url) ||
       base::StartsWith(url.path(), "/sorry/")) {
     return url;
@@ -3487,7 +3491,15 @@ GURL ContextualTasksUiService::GetEffectiveUrl(const GURL& url) {
   if (std::optional<HostOverride> forced_host = GetForcedEmbeddedPageHost()) {
     return forced_host->Matches(url) ? url : forced_host->ApplyToUrl(url);
   }
-  return google_util::ApplyGoogleSearchHostOverride(url);
+  return ApplyGoogleSearchHostOverrideForProfile(profile, url);
+}
+
+GURL ContextualTasksUiService::GetAiPageUrl(Profile& profile) {
+  GURL url(GetContextualTasksAiPageUrl());
+  // An explicit forced host wins over the Google search host override.
+  return GetForcedEmbeddedPageHost()
+             ? url
+             : ApplyGoogleSearchHostOverrideForProfile(profile, url);
 }
 
 std::optional<std::string> ContextualTasksUiService::GetHostFromUrl(
@@ -3538,7 +3550,7 @@ std::optional<GURL> ContextualTasksUiService::GetInitialUrlForTask(
     // as opposed to threads created by Chrome.
     url = net::AppendOrReplaceQueryParameter(url, "sourceid", "chrome");
     url = net::AppendOrReplaceQueryParameter(url, "ccb", "1");
-    url = GetEffectiveUrl(url);
+    url = GetEffectiveUrl(url, *profile_);
     omnibox::ChromeAimEntryPoint entry_point =
         it->second.entry_point_override;
     OMNIBOX_LOG("nav_trace")
@@ -3606,7 +3618,7 @@ void ContextualTasksUiService::GetThreadUrlFromTaskId(
 }
 
 GURL ContextualTasksUiService::GetDefaultAiPageUrl() {
-  return GURL(GetContextualTasksAiPageUrl());
+  return GetAiPageUrl(*profile_);
 }
 
 GURL ContextualTasksUiService::GetDefaultAiPageUrlForTask(

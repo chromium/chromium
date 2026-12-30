@@ -171,10 +171,11 @@ constexpr char kAimZeroStateUrl[] = "https://www.google.com/search?udm=50";
 
 class MockContextualTasksUiService : public ContextualTasksUiService {
  public:
-  MockContextualTasksUiService(ContextualTasksService* controller,
+  MockContextualTasksUiService(Profile* profile,
+                               ContextualTasksService* controller,
                                AimEligibilityService* aim_eligibility_service)
       : ContextualTasksUiService(
-            nullptr,
+            profile,
             std::make_unique<
                 testing::NiceMock<MockContextualTasksUiServiceDelegate>>(),
             controller,
@@ -380,10 +381,11 @@ class ContextualTasksSidePanelCoordinatorTest : public testing::Test {
             [](AimEligibilityService* aim_eligibility_service,
                content::BrowserContext* context)
                 -> std::unique_ptr<KeyedService> {
-              auto* controller = ContextualTasksServiceFactory::GetForProfile(
-                  Profile::FromBrowserContext(context));
+              Profile* profile = Profile::FromBrowserContext(context);
               return std::make_unique<NiceMock<MockContextualTasksUiService>>(
-                  controller, aim_eligibility_service);
+                  profile,
+                  ContextualTasksServiceFactory::GetForProfile(profile),
+                  aim_eligibility_service);
             },
             aim_eligibility_service_.get()));
     // Eagerly instantiate the MockContextualTasksUiService (as is done in
