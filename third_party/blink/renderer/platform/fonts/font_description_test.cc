@@ -27,13 +27,24 @@
 #include "third_party/blink/renderer/platform/fonts/font_description.h"
 
 #include <array>
+#include <atomic>
 
+#include "base/memory/raw_ptr.h"
+#include "base/synchronization/waitable_event.h"
+#include "base/threading/platform_thread.h"
+#include "build/build_config.h"
+#include "third_party/blink/renderer/platform/fonts/font_cache.h"
 #include "third_party/blink/renderer/platform/geometry/calculation_expression_node.h"
 #include "third_party/blink/renderer/platform/geometry/calculation_value.h"
 #include "third_party/blink/renderer/platform/geometry/length.h"
 #include "third_party/blink/renderer/platform/testing/font_test_base.h"
 #include "third_party/blink/renderer/platform/wtf/hash_map.h"
 #include "third_party/blink/renderer/platform/wtf/vector.h"
+
+#if !BUILDFLAG(IS_MAC)
+#include "third_party/blink/public/platform/web_font_render_style.h"
+#include "third_party/skia/include/core/SkFontTypes.h"
+#endif
 
 namespace blink {
 
@@ -681,6 +692,107 @@ TEST_F(FontDescriptionTest, WordSpacing) {
       CalculationValue::CreateSimplified(expression, Length::ValueRange::kAll);
   description.SetWordSpacing(Length(calculation));
   EXPECT_EQ(description.WordSpacing(), 23.0);
+}
+
+// Regression test for https://crbug.com/601231543 and
+// https://crbug.com/601201732. Updates the global font rendering preferences
+// while another thread reads them, as a worker does. There are no expectations:
+// the test fails under TSan if any of the accesses race.
+TEST_F(FontDescriptionTest, ConcurrentFontRenderStyleUpdates) {
+  const bool saved_subpixel_positioning =
+      FontDescription::SubpixelPositioning();
+#if !BUILDFLAG(IS_MAC)
+  const WebFontRenderStyle saved_style = WebFontRenderStyle::GetDefault();
+#endif
+#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
+  const float saved_dsf = FontCache::DeviceScaleFactor();
+#endif
+#if BUILDFLAG(IS_WIN)
+  const bool saved_antialiased_text = FontCache::AntialiasedTextEnabled();
+  const bool saved_lcd_text = FontCache::LcdTextEnabled();
+#endif
+
+  constexpr int kIterations = 1000;
+  base::WaitableEvent started;
+  std::atomic<bool> done{false};
+
+  class ReaderThread : public base::PlatformThread::Delegate {
+   public:
+    // `started` and `done` must be non-null and outlive this object.
+    ReaderThread(base::WaitableEvent* started, const std::atomic<bool>* done)
+        : started_(started), done_(done) {}
+
+    void ThreadMain() override {
+      started_->Signal();
+      while (!done_->load(std::memory_order_acquire)) {
+        FontDescription desc;
+        (void)desc.UseSubpixelPositioning();
+#if !BUILDFLAG(IS_MAC)
+        (void)WebFontRenderStyle::GetDefault();
+#endif
+#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
+        (void)FontCache::DeviceScaleFactor();
+#endif
+#if BUILDFLAG(IS_WIN)
+        (void)FontCache::AntialiasedTextEnabled();
+        (void)FontCache::LcdTextEnabled();
+#endif
+      }
+    }
+
+   private:
+    const raw_ptr<base::WaitableEvent> started_;
+    const raw_ptr<const std::atomic<bool>> done_;
+  };
+
+  ReaderThread reader(&started, &done);
+  base::PlatformThreadHandle thread_handle;
+  ASSERT_TRUE(base::PlatformThread::Create(0, &reader, &thread_handle));
+  started.Wait();
+
+  for (int i = 0; i < kIterations; ++i) {
+    const bool toggle = (i % 2) == 0;
+    FontDescription::SetSubpixelPositioning(toggle);
+#if !BUILDFLAG(IS_MAC)
+    WebFontRenderStyle::SetHinting(toggle ? SkFontHinting::kNormal
+                                          : SkFontHinting::kSlight);
+    WebFontRenderStyle::SetAutoHint(toggle);
+    WebFontRenderStyle::SetUseBitmaps(toggle);
+    WebFontRenderStyle::SetAntiAlias(toggle);
+    WebFontRenderStyle::SetSubpixelRendering(toggle);
+    WebFontRenderStyle::SetSubpixelPositioning(toggle);
+#endif
+#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
+    FontCache::SetDeviceScaleFactor(toggle ? 1.0f : 2.0f);
+#endif
+#if BUILDFLAG(IS_WIN)
+    FontCache::SetAntialiasedTextEnabled(toggle);
+    FontCache::SetLcdTextEnabled(toggle);
+#endif
+  }
+
+  done.store(true, std::memory_order_release);
+  base::PlatformThread::Join(thread_handle);
+
+  FontDescription::SetSubpixelPositioning(saved_subpixel_positioning);
+#if !BUILDFLAG(IS_MAC)
+  WebFontRenderStyle::SetHinting(
+      static_cast<SkFontHinting>(saved_style.hint_style));
+  WebFontRenderStyle::SetAutoHint(saved_style.use_auto_hint != 0);
+  WebFontRenderStyle::SetUseBitmaps(saved_style.use_bitmaps != 0);
+  WebFontRenderStyle::SetAntiAlias(saved_style.use_anti_alias != 0);
+  WebFontRenderStyle::SetSubpixelRendering(saved_style.use_subpixel_rendering !=
+                                           0);
+  WebFontRenderStyle::SetSubpixelPositioning(
+      saved_style.use_subpixel_positioning != 0);
+#endif
+#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
+  FontCache::SetDeviceScaleFactor(saved_dsf);
+#endif
+#if BUILDFLAG(IS_WIN)
+  FontCache::SetAntialiasedTextEnabled(saved_antialiased_text);
+  FontCache::SetLcdTextEnabled(saved_lcd_text);
+#endif
 }
 
 }  // namespace blink

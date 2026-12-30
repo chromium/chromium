@@ -32,6 +32,7 @@
 
 #include <limits.h>
 
+#include <atomic>
 #include <memory>
 #include <string>
 
@@ -164,9 +165,11 @@ class PLATFORM_EXPORT FontCache final {
 #if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
   // These are needed for calling QueryRenderStyleForStrike, since
   // gfx::GetFontRenderParams makes distinctions based on DSF.
-  static float DeviceScaleFactor() { return device_scale_factor_; }
+  static float DeviceScaleFactor() {
+    return device_scale_factor_.load(std::memory_order_relaxed);
+  }
   static void SetDeviceScaleFactor(float device_scale_factor) {
-    device_scale_factor_ = device_scale_factor;
+    device_scale_factor_.store(device_scale_factor, std::memory_order_relaxed);
   }
 #endif
 
@@ -186,12 +189,18 @@ class PLATFORM_EXPORT FontCache final {
 #if BUILDFLAG(IS_WIN)
   // TODO(https://crbug.com/808221) System font style configuration is not
   // related to FontCache. Move it somewhere else, e.g. to WebThemeEngine.
-  static bool AntialiasedTextEnabled() { return antialiased_text_enabled_; }
-  static bool LcdTextEnabled() { return lcd_text_enabled_; }
-  static void SetAntialiasedTextEnabled(bool enabled) {
-    antialiased_text_enabled_ = enabled;
+  static bool AntialiasedTextEnabled() {
+    return antialiased_text_enabled_.load(std::memory_order_relaxed);
   }
-  static void SetLcdTextEnabled(bool enabled) { lcd_text_enabled_ = enabled; }
+  static bool LcdTextEnabled() {
+    return lcd_text_enabled_.load(std::memory_order_relaxed);
+  }
+  static void SetAntialiasedTextEnabled(bool enabled) {
+    antialiased_text_enabled_.store(enabled, std::memory_order_relaxed);
+  }
+  static void SetLcdTextEnabled(bool enabled) {
+    lcd_text_enabled_.store(enabled, std::memory_order_relaxed);
+  }
   // Functions to cache and retrieve the system font metrics.
   static void SetMenuFontMetrics(const AtomicString& family_name,
                                  int32_t font_height);
@@ -379,8 +388,11 @@ class PLATFORM_EXPORT FontCache final {
 #endif
 
 #if BUILDFLAG(IS_WIN)
-  static bool antialiased_text_enabled_;
-  static bool lcd_text_enabled_;
+  // Written on the main thread and read from any thread. Each is an independent
+  // value that doesn't guard other data, so relaxed accesses are sufficient.
+  static std::atomic<bool> antialiased_text_enabled_;
+  static std::atomic<bool> lcd_text_enabled_;
+  static_assert(std::atomic<bool>::is_always_lock_free);
   // The system font metrics cache.
   static AtomicString* menu_font_family_name_;
   static int32_t menu_font_height_;
@@ -391,7 +403,10 @@ class PLATFORM_EXPORT FontCache final {
 #endif  // BUILDFLAG(IS_WIN)
 
 #if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
-  static float device_scale_factor_;
+  // Written on the main thread and read from any thread. It doesn't guard other
+  // data, so relaxed accesses are sufficient.
+  static std::atomic<float> device_scale_factor_;
+  static_assert(std::atomic<float>::is_always_lock_free);
 #endif
 
   HeapHashSet<WeakMember<FontCacheClient>> font_cache_clients_;

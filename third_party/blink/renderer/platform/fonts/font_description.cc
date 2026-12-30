@@ -29,6 +29,7 @@
 
 #include "third_party/blink/renderer/platform/fonts/font_description.h"
 
+#include <atomic>
 #include <set>
 
 #include "base/compiler_specific.h"
@@ -73,7 +74,8 @@ struct SameSizeAsFontDescription {
 
 ASSERT_SIZE(FontDescription, SameSizeAsFontDescription);
 
-bool FontDescription::use_subpixel_text_positioning_ = false;
+constinit std::atomic<bool> FontDescription::use_subpixel_text_positioning_{
+    false};
 
 // static
 FontDescription FontDescription::CreateHashTableEmptyValue() {
@@ -105,7 +107,8 @@ FontDescription::FontDescription() {
   fields_.synthetic_bold_ = false;
   fields_.synthetic_italic_ = false;
   fields_.synthetic_oblique_ = false;
-  fields_.subpixel_text_position_ = use_subpixel_text_positioning_;
+  fields_.subpixel_text_position_ =
+      use_subpixel_text_positioning_.load(std::memory_order_relaxed);
   fields_.typesetting_features_ = 0;
   fields_.variant_numeric_ = FontVariantNumeric().fields_as_unsigned_;
   fields_.variant_east_asian_ = 0;

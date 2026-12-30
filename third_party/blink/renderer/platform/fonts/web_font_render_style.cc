@@ -4,6 +4,8 @@
 
 #include "third_party/blink/public/platform/web_font_render_style.h"
 
+#include <atomic>
+
 #include "build/build_config.h"
 #include "third_party/blink/renderer/platform/fonts/font_cache.h"
 #include "third_party/blink/renderer/platform/fonts/font_description.h"
@@ -14,37 +16,41 @@ namespace blink {
 
 namespace {
 
-SkFontHinting g_skia_hinting = SkFontHinting::kNormal;
-bool g_use_skia_auto_hint = true;
-bool g_use_skia_bitmaps = true;
-bool g_use_skia_anti_alias = true;
-bool g_use_skia_subpixel_rendering = false;
+static_assert(std::atomic<SkFontHinting>::is_always_lock_free);
+static_assert(std::atomic<bool>::is_always_lock_free);
+
+constinit std::atomic<SkFontHinting> g_skia_hinting{SkFontHinting::kNormal};
+constinit std::atomic<bool> g_use_skia_auto_hint{true};
+constinit std::atomic<bool> g_use_skia_bitmaps{true};
+constinit std::atomic<bool> g_use_skia_anti_alias{true};
+constinit std::atomic<bool> g_use_skia_subpixel_rendering{false};
 
 }  // namespace
 
 // static
 void WebFontRenderStyle::SetHinting(SkFontHinting hinting) {
-  g_skia_hinting = hinting;
+  g_skia_hinting.store(hinting, std::memory_order_relaxed);
 }
 
 // static
 void WebFontRenderStyle::SetAutoHint(bool use_auto_hint) {
-  g_use_skia_auto_hint = use_auto_hint;
+  g_use_skia_auto_hint.store(use_auto_hint, std::memory_order_relaxed);
 }
 
 // static
 void WebFontRenderStyle::SetUseBitmaps(bool use_bitmaps) {
-  g_use_skia_bitmaps = use_bitmaps;
+  g_use_skia_bitmaps.store(use_bitmaps, std::memory_order_relaxed);
 }
 
 // static
 void WebFontRenderStyle::SetAntiAlias(bool use_anti_alias) {
-  g_use_skia_anti_alias = use_anti_alias;
+  g_use_skia_anti_alias.store(use_anti_alias, std::memory_order_relaxed);
 }
 
 // static
 void WebFontRenderStyle::SetSubpixelRendering(bool use_subpixel_rendering) {
-  g_use_skia_subpixel_rendering = use_subpixel_rendering;
+  g_use_skia_subpixel_rendering.store(use_subpixel_rendering,
+                                      std::memory_order_relaxed);
 }
 
 // static
@@ -60,11 +66,13 @@ void WebFontRenderStyle::SetSystemFontFamily(const WebString& name) {
 // static
 WebFontRenderStyle WebFontRenderStyle::GetDefault() {
   WebFontRenderStyle result;
-  result.hint_style = static_cast<char>(g_skia_hinting);
-  result.use_bitmaps = g_use_skia_bitmaps;
-  result.use_auto_hint = g_use_skia_auto_hint;
-  result.use_anti_alias = g_use_skia_anti_alias;
-  result.use_subpixel_rendering = g_use_skia_subpixel_rendering;
+  result.hint_style =
+      static_cast<char>(g_skia_hinting.load(std::memory_order_relaxed));
+  result.use_bitmaps = g_use_skia_bitmaps.load(std::memory_order_relaxed);
+  result.use_auto_hint = g_use_skia_auto_hint.load(std::memory_order_relaxed);
+  result.use_anti_alias = g_use_skia_anti_alias.load(std::memory_order_relaxed);
+  result.use_subpixel_rendering =
+      g_use_skia_subpixel_rendering.load(std::memory_order_relaxed);
   result.use_subpixel_positioning = FontDescription::SubpixelPositioning();
   return result;
 }

@@ -31,6 +31,7 @@
 
 #include <unicode/uscript.h>
 
+#include <atomic>
 #include <limits>
 #include <memory>
 
@@ -89,12 +90,12 @@ extern const char kNotoColorEmojiCompat[] = "Noto Color Emoji Compat";
 #endif
 
 #if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
-float FontCache::device_scale_factor_ = 1.0;
+constinit std::atomic<float> FontCache::device_scale_factor_{1.0f};
 #endif
 
 #if BUILDFLAG(IS_WIN)
-bool FontCache::antialiased_text_enabled_ = false;
-bool FontCache::lcd_text_enabled_ = false;
+constinit std::atomic<bool> FontCache::antialiased_text_enabled_{false};
+constinit std::atomic<bool> FontCache::lcd_text_enabled_{false};
 #endif  // BUILDFLAG(IS_WIN)
 
 #if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_ANDROID)

@@ -28,6 +28,8 @@
 
 #include <unicode/uscript.h>
 
+#include <atomic>
+
 #include "base/memory/scoped_refptr.h"
 #include "third_party/blink/renderer/platform/font_family_names.h"
 #include "third_party/blink/renderer/platform/fonts/font_cache_key.h"
@@ -468,9 +470,11 @@ class PLATFORM_EXPORT FontDescription {
   }
 
   static void SetSubpixelPositioning(bool b) {
-    use_subpixel_text_positioning_ = b;
+    use_subpixel_text_positioning_.store(b, std::memory_order_relaxed);
   }
-  static bool SubpixelPositioning() { return use_subpixel_text_positioning_; }
+  static bool SubpixelPositioning() {
+    return use_subpixel_text_positioning_.load(std::memory_order_relaxed);
+  }
 
   void SetSubpixelAscentDescent(bool sp) {
     fields_.subpixel_ascent_descent_ = sp;
@@ -603,7 +607,10 @@ class PLATFORM_EXPORT FontDescription {
     FieldsAsUnsignedType fields_as_unsigned_;
   };
 
-  static bool use_subpixel_text_positioning_;
+  // Written on the main thread and read from any thread. It doesn't guard other
+  // data, so relaxed accesses are sufficient.
+  static std::atomic<bool> use_subpixel_text_positioning_;
+  static_assert(std::atomic<bool>::is_always_lock_free);
   AtomicString language_override_;
 };
 
