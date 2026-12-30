@@ -1972,6 +1972,8 @@ crbug.com/494337166 external/wpt/webdriver/tests/classic/delete_cookie/delete.py
 crbug.com/443773822 external/wpt/webdriver/tests/classic/element_clear/scroll_into_view.py [ Failure ]
 crbug.com/494337166 external/wpt/webdriver/tests/classic/element_click/click.py [ Crash Failure Timeout ]
 crbug.com/494337166 external/wpt/webdriver/tests/classic/element_click/interactability.py [ Failure ]
+crbug.com/601814589 [ Linux Release ] external/wpt/webdriver/tests/classic/element_send_keys/form_controls.py [ Failure Pass ]
+crbug.com/601814589 [ Android ] external/wpt/webdriver/tests/classic/element_send_keys/form_controls.py [ Failure Pass ]
 external/wpt/webdriver/tests/classic/element_send_keys/interactability.py [ Failure ]  # Flaky output
 crbug.com/443773822 external/wpt/webdriver/tests/classic/element_send_keys/scroll_into_view.py [ Failure ]
 crbug.com/547617167 external/wpt/webdriver/tests/classic/element_send_keys/send_keys.py [ Failure ]
