@@ -577,6 +577,7 @@ public abstract class ChromeFeatureList {
             "EdgeToEdgeTopPageColorSampling";
     public static final String EDGE_TO_EDGE_USE_BACKUP_NAVBAR_INSETS =
             "EdgeToEdgeUseBackupNavbarInsets";
+    public static final String ELASTIC_OVERSCROLL = "ElasticOverscroll";
     public static final String EMAIL_VERIFICATION_PROTOCOL = "EmailVerificationProtocol";
     public static final String ENABLE_ANDROID_SIDE_PANEL = "EnableAndroidSidePanel";
     public static final String ENABLE_ANDROID_SIDE_PANEL_DEV_FEATURE =
@@ -827,6 +828,7 @@ public abstract class ChromeFeatureList {
     public static final String SKIP_DETACHED_TAB_RESIZE_ON_SIZE_CHANGED =
             "SkipDetachedTabResizeOnSizeChanged";
     public static final String SKIP_DUPLICATE_ON_URL_UPDATED = "SkipDuplicateOnUrlUpdated";
+    public static final String SKIP_OVERSCROLL_GLOW_PRELOAD = "SkipOverscrollGlowPreload";
     public static final String SMART_SUGGESTION_FOR_LARGE_DOWNLOADS =
             "SmartSuggestionForLargeDownloads";
     public static final String SPLIT_CACHE_BY_NETWORK_ISOLATION_KEY =
@@ -837,6 +839,7 @@ public abstract class ChromeFeatureList {
     public static final String SUGGESTION_ANSWERS_COLOR_REVERSE = "SuggestionAnswersColorReverse";
     public static final String SUPPRESS_ACCESSIBILITY_ON_DEFERRED_CONTENT_VIEW =
             "SuppressAccessibilityOnDeferredContentView";
+    public static final String SUPPRESS_OVERSCROLL_GLOW = "SuppressOverscrollGlow";
     public static final String SYNC_CROSS_DEVICE_14_DAY_EXPIRY = "SyncCrossDevice14DayExpiry";
     public static final String SYNC_TRUSTED_VAULT_ERROR_MESSAGE_DURATION =
             "SyncTrustedVaultErrorMessageDuration";

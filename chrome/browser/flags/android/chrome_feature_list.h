@@ -316,6 +316,7 @@ BASE_DECLARE_FEATURE(kShowTabListAnimations);
 BASE_DECLARE_FEATURE(kSidePanelTopHairlineRefactorAndroid);
 BASE_DECLARE_FEATURE(kSkipDetachedTabResizeOnSizeChanged);
 BASE_DECLARE_FEATURE(kSkipDuplicateOnUrlUpdated);
+BASE_DECLARE_FEATURE(kSkipOverscrollGlowPreload);
 BASE_DECLARE_FEATURE(kStartSurfaceReturnTime);
 BASE_DECLARE_FEATURE(kSubmenusInAppMenu);
 BASE_DECLARE_FEATURE(kSubmenusInAppMenuLff);

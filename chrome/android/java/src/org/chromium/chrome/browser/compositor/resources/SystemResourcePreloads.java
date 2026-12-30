@@ -4,7 +4,10 @@
 
 package org.chromium.chrome.browser.compositor.resources;
 
+import android.os.Build;
+
 import org.chromium.build.annotations.NullMarked;
+import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.ui.resources.SystemUIResourceType;
 
 /**
@@ -22,6 +25,22 @@ public class SystemResourcePreloads {
     }
 
     public static int[] getAsynchronousResources() {
-        return sAsynchronousResources;
+        return shouldPreloadOverscrollGlow() ? sAsynchronousResources : sEmptyList;
+    }
+
+    private static boolean shouldPreloadOverscrollGlow() {
+        // Check glow eligibility before querying SKIP_OVERSCROLL_GLOW_PRELOAD so ineligible
+        // clients (Android < 12 or elastic overscroll disabled) are not enrolled, and both
+        // experiment arms evaluate the upstream flags identically. Matches
+        // OverscrollControllerAndroid::CreateGlowEffect().
+        boolean glowUnused =
+                ChromeFeatureList.isEnabled(ChromeFeatureList.SUPPRESS_OVERSCROLL_GLOW)
+                        || (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+                                && ChromeFeatureList.isEnabled(
+                                        ChromeFeatureList.ELASTIC_OVERSCROLL));
+        if (!glowUnused) {
+            return true;
+        }
+        return !ChromeFeatureList.isEnabled(ChromeFeatureList.SKIP_OVERSCROLL_GLOW_PRELOAD);
     }
 }
