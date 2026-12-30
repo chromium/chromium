@@ -126,8 +126,7 @@ export class LaunchpadTaskItemElement extends CrLitElement {
 
   // Disables all interactive task controls (e.g. when rendering sample tasks).
   accessor controlsDisabled: boolean = false;
-  // Disables agent actuation and status mutations while the parent widget is
-  // refreshing tasks.
+  // Disables agent actuation while the parent widget is refreshing tasks.
   accessor isRefreshing: boolean = false;
   accessor task: LaunchpadTask = {
     id: '',
@@ -203,8 +202,7 @@ export class LaunchpadTaskItemElement extends CrLitElement {
   }
 
   protected isStatusMutationDisabled_(): boolean {
-    return this.controlsDisabled || this.isRefreshing ||
-        this.statusMutationState_ !== 'idle';
+    return this.controlsDisabled || this.statusMutationState_ !== 'idle';
   }
 
   protected async onCompleteButtonClick_(e: Event) {

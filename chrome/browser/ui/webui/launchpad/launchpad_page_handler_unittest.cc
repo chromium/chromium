@@ -997,7 +997,7 @@ TEST_F(LaunchpadPageHandlerTest,
             get_future.Get<0>()[0].status);
 }
 
-TEST_F(LaunchpadPageHandlerTest, UpdateTaskStatus_RejectedWhileGenerating) {
+TEST_F(LaunchpadPageHandlerTest, UpdateTaskStatus_AllowedWhileGenerating) {
   personal_context::proto::AutoTodosResponse initial_response;
   auto* todo = initial_response.add_todos();
   todo->set_id("task_1");
@@ -1024,9 +1024,23 @@ TEST_F(LaunchpadPageHandlerTest, UpdateTaskStatus_RejectedWhileGenerating) {
   mock_page_.Flush();
   testing::Mock::VerifyAndClearExpectations(&mock_page_);
 
-  EXPECT_CALL(mock_page_, OnTasksChanged(_)).Times(0);
-  EXPECT_CALL(*mock_personal_context_service_, MutateContext(_, _, _, _))
-      .Times(0);
+  EXPECT_CALL(
+      mock_page_,
+      OnTasksChanged(ElementsAre(AllOf(
+          testing::Field(&launchpad::LaunchpadTask::id, "task_1"),
+          testing::Field(&launchpad::LaunchpadTask::status,
+                         launchpad::LaunchpadTask::Status::kCompleted)))));
+  personal_context::MutateContextCallback mutate_callback;
+  EXPECT_CALL(
+      *mock_personal_context_service_,
+      MutateContext(personal_context::proto::CONTEXT_MEMORY_FEATURE_AUTO_TODOS,
+                    _, _, _))
+      .WillOnce([&](personal_context::proto::ContextMemoryFeature,
+                    const google::protobuf::MessageLite&,
+                    const personal_context::ContextMemoryRequestOptions&,
+                    personal_context::MutateContextCallback callback) {
+        mutate_callback = std::move(callback);
+      });
 
   GenerateTasksFuture in_flight_generate_future;
   remote_->GenerateTasks(in_flight_generate_future.GetCallback());
@@ -1037,10 +1051,17 @@ TEST_F(LaunchpadPageHandlerTest, UpdateTaskStatus_RejectedWhileGenerating) {
   remote_->UpdateTaskStatus("task_1",
                             launchpad::LaunchpadTask::Status::kCompleted,
                             update_future.GetCallback());
-  EXPECT_FALSE(update_future.Get());
+  remote_.FlushForTesting();
   mock_page_.Flush();
+  ASSERT_TRUE(mutate_callback);
   testing::Mock::VerifyAndClearExpectations(&mock_page_);
 
+  std::move(mutate_callback)
+      .Run(personal_context::MutateContextResult(
+          base::ok(personal_context::proto::Any())));
+  EXPECT_TRUE(update_future.Get());
+
+  EXPECT_CALL(mock_page_, OnTasksChanged(_));
   std::move(pending_fetch_callback)
       .Run(personal_context::FetchContextResult(
           base::ok(SerializeAutoTodosResponse(initial_response))));

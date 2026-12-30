@@ -207,6 +207,28 @@ export class AiTaskboxElement extends CrLitElement {
     this.todos = filterTasks(tasks, TaskStatus.kActive);
     this.completedTodos = filterTasks(tasks, TaskStatus.kCompleted);
     this.dismissedTodos = filterTasks(tasks, TaskStatus.kDismissed);
+    const activeTaskIds = new Set(tasks.map(task => task.id));
+    for (const taskId of this.feedbackEditSeqByTaskId_.keys()) {
+      if (!activeTaskIds.has(taskId)) {
+        this.feedbackEditSeqByTaskId_.delete(taskId);
+      }
+    }
+    let feedbacksPruned = false;
+    for (const taskId of this.feedbacks_.keys()) {
+      if (!activeTaskIds.has(taskId)) {
+        feedbacksPruned = true;
+        break;
+      }
+    }
+    if (feedbacksPruned) {
+      const nextFeedbacks = new Map<string, boolean>();
+      for (const [taskId, liked] of this.feedbacks_) {
+        if (activeTaskIds.has(taskId)) {
+          nextFeedbacks.set(taskId, liked);
+        }
+      }
+      this.feedbacks_ = nextFeedbacks;
+    }
     if (this.pendingUndo_) {
       const {taskId, newStatus} = this.pendingUndo_;
       const pendingTask = tasks.find(task => task.id === taskId);
@@ -385,7 +407,7 @@ export class AiTaskboxElement extends CrLitElement {
 
   protected async onUndoToastClick_() {
     if (!this.launchpadEnabled_ || !this.isConnected || !this.pendingUndo_ ||
-        this.isUndoingStatus_ || this.isGeneratingGmailTodos_) {
+        this.isUndoingStatus_) {
       return;
     }
     const undoEpoch = ++this.undoStatusEpoch_;
@@ -479,10 +501,6 @@ export class AiTaskboxElement extends CrLitElement {
         this.syncLaunchpadGeneratingState_();
       }
     }
-  }
-
-  protected isFeedbackDisabled_(): boolean {
-    return !this.launchpadEnabled_ || this.isGeneratingGmailTodos_;
   }
 
   protected getTodosCount_(): number {

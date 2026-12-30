@@ -345,8 +345,11 @@ void LaunchpadService::RunFetchCallbacks(
 }
 
 LaunchpadService::InFlightTaskMutation::InFlightTaskMutation(
-    LaunchpadTask::Status confirmed_status)
-    : confirmed_status(confirmed_status) {}
+    LaunchpadTask::Status confirmed_status,
+    uint64_t task_set_epoch)
+    : confirmed_status(confirmed_status),
+      task_set_epoch(task_set_epoch),
+      active_task_set_epoch(task_set_epoch) {}
 
 LaunchpadService::InFlightTaskMutation::InFlightTaskMutation(
     InFlightTaskMutation&&) noexcept = default;
@@ -403,13 +406,12 @@ void LaunchpadService::Shutdown() {
       std::exchange(pending_fetch_callbacks_, {});
   base::flat_map<std::string, InFlightTaskMutation> status_mutations =
       std::exchange(in_flight_status_mutations_, {});
-  std::vector<TasksStore::OperationCallback> stale_status_callbacks =
-      std::exchange(stale_status_callbacks_, {});
 }
 
 void LaunchpadService::CancelInFlightRequestsAndTimers() {
   ++generation_state_epoch_;
   ++tasks_epoch_;
+  ++task_set_epoch_;
   ++feedbacks_epoch_;
   deadline_timer_.Stop();
   next_deadline_expiration_ = base::Time();
@@ -580,7 +582,7 @@ void LaunchpadService::UpdateTaskStatus(
     std::string_view task_id,
     LaunchpadTask::Status status,
     TasksStore::OperationCallback callback) {
-  if (task_id.empty() || request_state_ != RequestState::kIdle ||
+  if (task_id.empty() || request_state_ == RequestState::kShutDown ||
       is_notifying_tasks_) {
     std::move(callback).Run(false);
     return;
@@ -924,11 +926,6 @@ void LaunchpadService::OnTasksGenerated(
     CompleteTaskGeneration(std::nullopt, std::nullopt);
     return;
   }
-  base::WeakPtr<LaunchpadService> weak_this = weak_factory_.GetWeakPtr();
-  ClearTaskFeedbacks();
-  if (!weak_this || request_state_ == RequestState::kShutDown) {
-    return;
-  }
 
   tasks_store_.GetAllTasks(base::BindOnce(
       &LaunchpadService::OnGeneratedTasksStored,
@@ -992,18 +989,6 @@ bool LaunchpadService::UpdateTasksFromResult(
 
   last_fetch_time_ = base::TimeTicks::Now();
 
-  // Invalidate any in-flight status mutations against the previous task set
-  // before replacing the cache so stale responses cannot roll back fresh server
-  // state, and defer failing their callbacks until the new tasks are stored.
-  mutation_weak_factory_.InvalidateWeakPtrs();
-  base::flat_map<std::string, InFlightTaskMutation> stale_mutations =
-      std::exchange(in_flight_status_mutations_, {});
-  for (auto& [task_id, mutation] : stale_mutations) {
-    base::Extend(stale_status_callbacks_, std::move(mutation.active_callbacks));
-    base::Extend(stale_status_callbacks_,
-                 std::move(mutation.pending_callbacks));
-  }
-
   // Clear previously cached tasks as we perform a fresh replacement on each
   // fetch.
   tasks_store_.Clear(base::DoNothing());
@@ -1015,6 +1000,7 @@ bool LaunchpadService::UpdateTasksFromResult(
 
   tasks_store_.AddAllTasks(tasks, base::DoNothing());
   ++tasks_epoch_;
+  ++task_set_epoch_;
   return true;
 }
 
@@ -1038,8 +1024,6 @@ void LaunchpadService::CompleteTaskGeneration(
       std::exchange(pending_generate_callbacks_, {});
   std::vector<TasksStore::GetAllTasksCallback> fetch_callbacks =
       std::exchange(pending_fetch_callbacks_, {});
-  std::vector<TasksStore::OperationCallback> stale_callbacks =
-      std::exchange(stale_status_callbacks_, {});
   base::WeakPtr<LaunchpadService> weak_this = weak_factory_.GetWeakPtr();
   if (is_background || request_state_ == RequestState::kGenerating) {
     request_state_ = RequestState::kIdle;
@@ -1054,6 +1038,13 @@ void LaunchpadService::CompleteTaskGeneration(
         ResetBackgroundGenerationTimerToNow();
       }
       if (!NotifyTasksChanged(*result)) {
+        return;
+      }
+      // Clear cached task feedback atomically with `NotifyTasksChanged()` so
+      // no old-task feedback IPC can arrive between clearing and updating UI
+      // task IDs.
+      ClearTaskFeedbacks();
+      if (!weak_this || request_state_ == RequestState::kShutDown) {
         return;
       }
     } else {
@@ -1081,7 +1072,6 @@ void LaunchpadService::CompleteTaskGeneration(
     }
     std::move(callback).Run(result);
   }
-  RunCallbacks(weak_this, std::move(stale_callbacks), false);
   if (weak_this && !is_background) {
     MaybeRunPendingBackgroundGeneration();
   }
@@ -1092,8 +1082,6 @@ void LaunchpadService::OnFetchedTasksStored(
     std::vector<LaunchpadTask> stored_tasks) {
   std::vector<TasksStore::GetAllTasksCallback> fetch_callbacks =
       TakePendingFetchCallbacks();
-  std::vector<TasksStore::OperationCallback> stale_callbacks =
-      std::exchange(stale_status_callbacks_, {});
   const bool metadata_changed =
       generation_metadata_.last_generation_time != last_generation_time ||
       generation_metadata_.has_error;
@@ -1112,7 +1100,6 @@ void LaunchpadService::OnFetchedTasksStored(
   if (weak_this) {
     RunFetchCallbacks(std::move(fetch_callbacks), std::move(stored_tasks));
   }
-  RunCallbacks(weak_this, std::move(stale_callbacks), false);
   if (weak_this) {
     MaybeRunPendingBackgroundGeneration();
   }
@@ -1129,7 +1116,8 @@ void LaunchpadService::OnTaskStatusUpdated(
   }
   if (*previous_status == status) {
     if (auto it = in_flight_status_mutations_.find(task_id);
-        it != in_flight_status_mutations_.end()) {
+        it != in_flight_status_mutations_.end() &&
+        it->second.task_set_epoch == task_set_epoch_) {
       if (it->second.pending_status.has_value()) {
         it->second.pending_callbacks.push_back(std::move(callback));
       } else {
@@ -1141,8 +1129,12 @@ void LaunchpadService::OnTaskStatusUpdated(
     return;
   }
 
-  auto [it, inserted] =
-      in_flight_status_mutations_.try_emplace(task_id, *previous_status);
+  auto [it, inserted] = in_flight_status_mutations_.try_emplace(
+      task_id, *previous_status, task_set_epoch_);
+  if (!inserted && it->second.task_set_epoch != task_set_epoch_) {
+    it->second.confirmed_status = *previous_status;
+    it->second.task_set_epoch = task_set_epoch_;
+  }
   it->second.pending_status = status;
   it->second.pending_callbacks.push_back(std::move(callback));
 
@@ -1165,7 +1157,8 @@ void LaunchpadService::SendPendingTaskStatusMutation(std::string task_id) {
   }
 
   const LaunchpadTask::Status next_status = *it->second.pending_status;
-  if (next_status == it->second.confirmed_status) {
+  if (it->second.task_set_epoch == it->second.active_task_set_epoch &&
+      next_status == it->second.confirmed_status) {
     std::vector<TasksStore::OperationCallback> next_callbacks =
         std::exchange(it->second.pending_callbacks, {});
     in_flight_status_mutations_.erase(it);
@@ -1174,6 +1167,7 @@ void LaunchpadService::SendPendingTaskStatusMutation(std::string task_id) {
   }
 
   it->second.pending_status.reset();
+  it->second.active_task_set_epoch = it->second.task_set_epoch;
   base::Extend(it->second.active_callbacks,
                std::move(it->second.pending_callbacks));
   personal_context::proto::MutateAutoTodosRequest request;
@@ -1206,7 +1200,8 @@ void LaunchpadService::OnTaskStatusMutated(
   }
 
   const bool success = result.response.has_value();
-  if (success) {
+  if (success &&
+      it->second.task_set_epoch == it->second.active_task_set_epoch) {
     it->second.confirmed_status = attempted_status;
   }
 
@@ -1223,6 +1218,9 @@ void LaunchpadService::OnTaskStatusMutated(
   }
 
   if (success) {
+    // TODO(crbug.com/599836850): If the user tries to mutate a task during
+    // fetching and the mutation isn't applied before the fetch completes,
+    // the fetch may return a pre-mutation status. Reapply the mutation.
     base::Extend(callbacks, std::move(it->second.pending_callbacks));
     in_flight_status_mutations_.erase(it);
     RunCallbacks(weak_factory_.GetWeakPtr(), std::move(callbacks), true);
@@ -1248,7 +1246,14 @@ void LaunchpadService::FailAndRollbackTaskMutation(
     std::vector<TasksStore::OperationCallback> callbacks) {
   base::Extend(callbacks, std::move(it->second.pending_callbacks));
   const LaunchpadTask::Status confirmed_status = it->second.confirmed_status;
+  const uint64_t mutation_task_set_epoch = it->second.task_set_epoch;
   in_flight_status_mutations_.erase(it);
+  if (mutation_task_set_epoch != task_set_epoch_) {
+    // A fresh server task set already replaced `tasks_store_`, so do not roll
+    // back the newer task set.
+    RunCallbacks(weak_factory_.GetWeakPtr(), std::move(callbacks), false);
+    return;
+  }
   tasks_store_.UpdateTaskStatus(
       task_id, confirmed_status,
       base::BindOnce(&LaunchpadService::OnTaskStatusRolledBack,
@@ -1439,8 +1444,7 @@ void LaunchpadService::ResetForAccountChange() {
       std::exchange(pending_fetch_callbacks_, {});
   // Status mutations for the previous account fail once observers see the
   // cleared store.
-  std::vector<TasksStore::OperationCallback> status_callbacks =
-      std::exchange(stale_status_callbacks_, {});
+  std::vector<TasksStore::OperationCallback> status_callbacks;
   for (auto& [task_id, mutation] :
        std::exchange(in_flight_status_mutations_, {})) {
     base::Extend(status_callbacks, std::move(mutation.active_callbacks));

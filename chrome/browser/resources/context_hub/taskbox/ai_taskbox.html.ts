@@ -69,9 +69,8 @@ export function getHtml(this: AiTaskboxElement) {
               <todo-item .model="${item}"
                   .liked="${this.feedbacks_.get(item.id) ?? null}"
                   .feedbackMode="${this.feedbackModeEnabled}"
-                  .disable_state_mgmt="${this.isGeneratingGmailTodos_}"
                   .disableRunTask="${this.isGeneratingGmailTodos_}"
-                  .disable_feedback="${this.isFeedbackDisabled_()}">
+                  .disable_feedback="${!this.launchpadEnabled_}">
               </todo-item>
             `)}
           </div>
@@ -91,7 +90,7 @@ export function getHtml(this: AiTaskboxElement) {
                     aria-hidden="true">
                 </cr-icon>
               ` :
-                                ''}
+                  ''}
               <cr-icon icon="${
                   this.getEmptyCardConfig_()
                       .icon}"></cr-icon>
@@ -158,9 +157,8 @@ export function getHtml(this: AiTaskboxElement) {
                     <todo-item .model="${item}"
                         .liked="${this.feedbacks_.get(item.id) ?? null}"
                         .feedbackMode="${this.feedbackModeEnabled}"
-                        .disable_state_mgmt="${this.isGeneratingGmailTodos_}"
                         .disableRunTask="${this.isGeneratingGmailTodos_}"
-                        .disable_feedback="${this.isFeedbackDisabled_()}">
+                        .disable_feedback="${!this.launchpadEnabled_}">
                     </todo-item>
                   `)}
                 </div>
@@ -177,9 +175,7 @@ export function getHtml(this: AiTaskboxElement) {
   <cr-toast id="undoToast" .duration="${5000}">
     <span class="undo-toast-message">${this.undoToastMessage_}</span>
     <cr-button id="undoToastButton"
-        ?disabled="${
-      this.isUndoingStatus_ ||
-      this.isGeneratingGmailTodos_}"
+        ?disabled="${this.isUndoingStatus_}"
         @click="${this.onUndoToastClick_}">
       Undo
     </cr-button>

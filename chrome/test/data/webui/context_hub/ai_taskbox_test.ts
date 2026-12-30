@@ -297,9 +297,9 @@ suite('AiTaskboxLaunchpad', () => {
         assertEquals(
             'You have 1 to-do to catch up on',
             $('.greeting-title')!.textContent.replace(/\s+/g, ' ').trim());
-        assertTrue(activeItems()[0]!.disable_state_mgmt);
+        assertFalse(activeItems()[0]!.disable_state_mgmt);
         assertTrue(activeItems()[0]!.disableRunTask);
-        assertTrue(activeItems()[0]!.disable_feedback);
+        assertFalse(activeItems()[0]!.disable_feedback);
 
         callbackRemote.onTasksGenerationStateChanged(
             createMetadata({isGenerating: true}));
@@ -702,9 +702,9 @@ suite('AiTaskboxLaunchpad', () => {
         await callbackRemote.$.flushForTesting();
         await microtasksFinished();
         assertTrue(refreshButton.disabled);
-        assertTrue(activeItems()[0]!.disable_state_mgmt);
+        assertFalse(activeItems()[0]!.disable_state_mgmt);
         assertTrue(activeItems()[0]!.disableRunTask);
-        assertTrue(activeItems()[0]!.disable_feedback);
+        assertFalse(activeItems()[0]!.disable_feedback);
 
         callbackRemote.onTasksGenerationStateChanged(
             createMetadata({hasError: true}));
@@ -1883,16 +1883,20 @@ suite('AiTaskboxLaunchpad', () => {
         assertFalse(undoBtn.disabled);
         assertTrue(toast.open);
 
-        // isGeneratingGmailTodos_ disables #undoToastButton and blocks undo.
+        // isGeneratingGmailTodos_ keeps #undoToastButton enabled so undo works
+        // during generation.
         handler.resetResolver('updateTaskStatus');
+        handler.setResultFor(
+            'updateTaskStatus', Promise.resolve({success: true}));
         callbackRemote.onTasksGenerationStateChanged(
             createMetadata({isGenerating: true}));
         await callbackRemote.$.flushForTesting();
         await microtasksFinished();
-        assertTrue(undoBtn.disabled);
+        assertFalse(undoBtn.disabled);
         undoBtn.click();
+        await handler.whenCalled('updateTaskStatus');
         await microtasksFinished();
-        assertEquals(0, handler.getCallCount('updateTaskStatus'));
+        assertFalse(toast.open);
 
         callbackRemote.onTasksGenerationStateChanged(
             createMetadata({isGenerating: false}));
@@ -2524,5 +2528,39 @@ suite('AiTaskboxLaunchpad', () => {
     assertEquals(
         'You have 0 to-dos',
         $('.greeting-title')!.textContent.replace(/\s+/g, ' ').trim());
+  });
+
+  test('prunes stale feedback when tasks change', async () => {
+    const task1 = createLaunchpadTask({
+      id: 'task-1',
+      title: 'Task 1',
+      status: TaskStatus.kActive,
+      score: 0.9,
+    });
+    const task2 = createLaunchpadTask({
+      id: 'task-2',
+      title: 'Task 2',
+      status: TaskStatus.kActive,
+      score: 0.8,
+    });
+    handler.setResultFor('getTasks', Promise.resolve({
+      tasks: [task1, task2],
+      metadata: createMetadata(),
+    }));
+    handler.setResultFor('getTaskFeedbacks', Promise.resolve({
+      feedbacks: [{taskId: 'task-1', liked: true}],
+    }));
+    await createTaskbox();
+    assertEquals(true, activeItems()[0]!.liked);
+
+    handler.setResultFor('getTaskFeedbacks', new Promise(() => {}));
+    callbackRemote.onTasksChanged([task2]);
+    await callbackRemote.$.flushForTesting();
+    await microtasksFinished();
+
+    callbackRemote.onTasksChanged([task1, task2]);
+    await callbackRemote.$.flushForTesting();
+    await microtasksFinished();
+    assertEquals(null, activeItems()[0]!.liked);
   });
 });

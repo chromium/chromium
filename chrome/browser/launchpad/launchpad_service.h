@@ -141,11 +141,16 @@ class LaunchpadService : public KeyedService,
   // Rolls back to the last server-confirmed status and notifies observers again
   // if the final server mutation fails (unless superseded by a fresh task fetch
   // or generation), then invokes `callback` with whether the update succeeded
-  // (returning `false` when `task_id` is empty, not found, a fetch/generation
-  // is in flight, superseded by a fresh task fetch/generation, during an
-  // `OnTasksChanged()` notification, or after `Shutdown()`, and dropping
-  // `callback` if `LaunchpadService` is shut down or destroyed while the
-  // mutation is in flight).
+  // (returning `false` when `task_id` is empty, not found, during an
+  // `OnTasksChanged()` notification, after `Shutdown()`, or if
+  // `LaunchpadService` resets for an account change while the mutation is in
+  // flight, and dropping `callback` if `LaunchpadService` is shut down or
+  // destroyed while the mutation is in flight).
+  //
+  // Status updates are allowed while a generation or fetch is in flight; if a
+  // fresh server task set replaces `tasks_store_` before the CMS mutation
+  // finishes, the in-flight CMS write (and any coalesced follow-up) still
+  // completes without rolling back the newer task set on failure.
   void UpdateTaskStatus(std::string_view task_id,
                         LaunchpadTask::Status status,
                         TasksStore::OperationCallback callback);
@@ -202,12 +207,15 @@ class LaunchpadService : public KeyedService,
   // writes per task while coalescing rapid successive updates into the latest
   // desired status.
   struct InFlightTaskMutation {
-    explicit InFlightTaskMutation(LaunchpadTask::Status confirmed_status);
+    InFlightTaskMutation(LaunchpadTask::Status confirmed_status,
+                         uint64_t task_set_epoch);
     InFlightTaskMutation(InFlightTaskMutation&&) noexcept;
     InFlightTaskMutation& operator=(InFlightTaskMutation&&) noexcept;
     ~InFlightTaskMutation();
 
     LaunchpadTask::Status confirmed_status;
+    uint64_t task_set_epoch = 0;
+    uint64_t active_task_set_epoch = 0;
     std::vector<TasksStore::OperationCallback> active_callbacks;
     std::optional<LaunchpadTask::Status> pending_status;
     std::vector<TasksStore::OperationCallback> pending_callbacks;
@@ -273,11 +281,10 @@ class LaunchpadService : public KeyedService,
   // refresh-token fallback).
   void ResolvePendingFetchFromCache(bool mark_error);
 
-  // Parses `result`, updates `last_fetch_time_`, invalidates any in-flight
-  // status mutations (queuing their callbacks in `stale_status_callbacks_`),
-  // replaces `tasks_store_`, and writes the server-reported generation
-  // timestamp to `out_last_generation_time` on success. Returns true if the
-  // tasks were updated.
+  // Parses `result`, updates `last_fetch_time_`, replaces `tasks_store_`, and
+  // writes the server-reported generation timestamp to
+  // `out_last_generation_time` on success. Returns true if the tasks were
+  // updated.
   bool UpdateTasksFromResult(
       const personal_context::FetchContextResult& result,
       std::optional<base::Time>* out_last_generation_time);
@@ -289,14 +296,14 @@ class LaunchpadService : public KeyedService,
 
   // Completes manual or background generation based on `request_state_` at
   // completion time: clears generation state, updates `last_generation_time`
-  // on success, notifies observers, resolves pending `GenerateTasks()` and any
-  // superseded `GetAllTasks()` callbacks, and fails any superseded status
-  // mutation callbacks. Sets `has_error` to `true` on failure.
+  // on success, notifies observers (and clears feedback cache on success), and
+  // resolves pending `GenerateTasks()` and any superseded `GetAllTasks()`
+  // callbacks. Sets `has_error` to `true` on failure.
   void CompleteTaskGeneration(std::optional<std::vector<LaunchpadTask>> result,
                               std::optional<base::Time> last_generation_time);
 
-  // Notifies observers, resolves pending fetch callbacks, and fails any
-  // superseded status mutation callbacks after server-fetched tasks are stored.
+  // Notifies observers and resolves pending fetch callbacks after
+  // server-fetched tasks are stored.
   void OnFetchedTasksStored(std::optional<base::Time> last_generation_time,
                             std::vector<LaunchpadTask> stored_tasks);
 
@@ -400,12 +407,8 @@ class LaunchpadService : public KeyedService,
   // Cleared on task regeneration.
   base::LRUCache<std::string, bool, std::less<>> task_feedback_cache_;
 
-  // Per-task status mutations currently syncing to CMS for the active task set.
+  // Per-task status mutations currently syncing to CMS.
   base::flat_map<std::string, InFlightTaskMutation> in_flight_status_mutations_;
-
-  // Status mutation callbacks invalidated by a fresh server task set, deferred
-  // until the new tasks are stored and observers notified.
-  std::vector<TasksStore::OperationCallback> stale_status_callbacks_;
 
   // Tracks whether a manual or background generation request is in flight, the
   // last server generation timestamp, and whether the last fetch or generation
@@ -432,6 +435,10 @@ class LaunchpadService : public KeyedService,
   RequestState request_state_ = RequestState::kIdle;
   uint64_t generation_state_epoch_ = 0;
   uint64_t tasks_epoch_ = 0;
+  // Incremented only when `UpdateTasksFromResult()` replaces `tasks_store_`
+  // with a fresh server task set, so in-flight status mutations from an older
+  // task set know not to roll back the newer `tasks_store_` on failure.
+  uint64_t task_set_epoch_ = 0;
   uint64_t feedbacks_epoch_ = 0;
   bool is_notifying_tasks_ = false;
   base::WallClockTimer deadline_timer_;
@@ -462,9 +469,8 @@ class LaunchpadService : public KeyedService,
   // Guards the in-flight manual or background generation request.
   base::WeakPtrFactory<LaunchpadService> generation_weak_factory_{this};
   base::WeakPtrFactory<LaunchpadService> fetch_weak_factory_{this};
-  // Invalidated whenever a fresh server task set replaces `tasks_store_`, on
-  // primary account changes, or on `Shutdown()` so stale status mutation
-  // callbacks cannot roll back newer tasks.
+  // Invalidated on primary account changes or `Shutdown()` so stale status
+  // mutation callbacks are dropped across account resets and destruction.
   base::WeakPtrFactory<LaunchpadService> mutation_weak_factory_{this};
   base::WeakPtrFactory<LaunchpadService> weak_factory_{this};
 };

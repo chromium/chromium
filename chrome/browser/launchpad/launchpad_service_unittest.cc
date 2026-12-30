@@ -2951,7 +2951,7 @@ TEST_F(LaunchpadServiceTest,
   EXPECT_TRUE(active_future.Get());
 }
 
-TEST_F(LaunchpadServiceTest, UpdateTaskStatus_RejectedWhileGenerating) {
+TEST_F(LaunchpadServiceTest, UpdateTaskStatus_AllowedWhileGenerating) {
   personal_context::proto::AutoTodosResponse initial_response;
   auto* initial_todo = initial_response.add_todos();
   initial_todo->set_id("task_1");
@@ -2982,29 +2982,38 @@ TEST_F(LaunchpadServiceTest, UpdateTaskStatus_RejectedWhileGenerating) {
 
   EXPECT_CALL(observer, OnTasksGenerationStateChanged(Field(
                             &TasksGenerationMetadata::is_generating, true)));
-  EXPECT_CALL(observer, OnTasksChanged(_)).Times(0);
-  EXPECT_CALL(mock_personal_context_service_, MutateContext(_, _, _, _))
-      .Times(0);
+  EXPECT_CALL(
+      observer,
+      OnTasksChanged(ElementsAre(AllOf(
+          Field(&LaunchpadTask::id, "task_1"),
+          Field(&LaunchpadTask::status, LaunchpadTask::Status::kCompleted)))));
+  personal_context::MutateContextCallback mutate_callback;
+  EXPECT_CALL(
+      mock_personal_context_service_,
+      MutateContext(personal_context::proto::CONTEXT_MEMORY_FEATURE_AUTO_TODOS,
+                    _, _, _))
+      .WillOnce(MoveArg<3>(&mutate_callback));
 
   base::test::TestFuture<const std::optional<std::vector<LaunchpadTask>>&>
       in_flight_gen_future;
   service_.GenerateTasks(in_flight_gen_future.GetCallback());
   ASSERT_TRUE(service_.IsGeneratingTasks());
 
-  base::test::TestFuture<bool> rejected_future;
+  base::test::TestFuture<bool> mid_gen_update_future;
   service_.UpdateTaskStatus("task_1", LaunchpadTask::Status::kCompleted,
-                            rejected_future.GetCallback());
-  EXPECT_FALSE(rejected_future.Get());
+                            mid_gen_update_future.GetCallback());
+  ASSERT_TRUE(mutate_callback);
+  EXPECT_FALSE(mid_gen_update_future.IsReady());
 
   base::test::TestFuture<std::vector<LaunchpadTask>> mid_get_future;
   service_.GetAllTasks(mid_get_future.GetCallback());
   ASSERT_EQ(mid_get_future.Get().size(), 1u);
-  EXPECT_EQ(mid_get_future.Get()[0].status, LaunchpadTask::Status::kActive);
+  EXPECT_EQ(mid_get_future.Get()[0].status, LaunchpadTask::Status::kCompleted);
 
   testing::Mock::VerifyAndClearExpectations(&observer);
   testing::Mock::VerifyAndClearExpectations(&mock_personal_context_service_);
 
-  // Completing generation re-enables status updates on the fresh tasks.
+  // Completing generation replaces `tasks_store_` with the fresh tasks.
   EXPECT_CALL(
       observer,
       OnTasksChanged(ElementsAre(AllOf(
@@ -3023,6 +3032,17 @@ TEST_F(LaunchpadServiceTest, UpdateTaskStatus_RejectedWhileGenerating) {
   std::move(pending_callback)
       .Run(personal_context::FetchContextResult(base::ok(std::move(next_any))));
   ASSERT_TRUE(in_flight_gen_future.Get().has_value());
+
+  // If the prior generation's in-flight CMS mutation subsequently fails, it
+  // resolves its callback with `false` without rolling back the new task set.
+  testing::Mock::VerifyAndClearExpectations(&observer);
+  EXPECT_CALL(observer, OnTasksChanged(_)).Times(0);
+  std::move(mutate_callback)
+      .Run(personal_context::MutateContextResult(base::unexpected(
+          personal_context::ContextMemoryError::FromExecutionError(
+              personal_context::ContextMemoryError::ExecutionError::
+                  kGenericFailure))));
+  EXPECT_FALSE(mid_gen_update_future.Get());
 
   EXPECT_CALL(
       observer,
@@ -4277,7 +4297,7 @@ TEST_F(LaunchpadServiceCooldownEnabledTest,
 }
 
 TEST_F(LaunchpadServiceCooldownEnabledTest,
-       UpdateTaskStatus_RejectedWhileFetching) {
+       UpdateTaskStatus_AllowedWhileFetching) {
   personal_context::FetchContextCallback fetch_callback;
   ExpectFetch(
       personal_context::proto::AutoTodosRequest::FETCH_MODE_CACHE_OR_GENERATE)
@@ -4294,16 +4314,30 @@ TEST_F(LaunchpadServiceCooldownEnabledTest,
   EXPECT_FALSE(get_future.IsReady());
   ASSERT_TRUE(fetch_callback);
 
-  // Local status mutations are rejected while an async server fetch is in
-  // flight so they cannot be silently overwritten when the fetch completes.
+  // Local status mutations are allowed while an async server fetch is in
+  // flight, and in-flight CMS writes complete without rolling back the new
+  // task set if the fetch replaces `tasks_store_`.
+  personal_context::MutateContextCallback mutate_callback;
+  EXPECT_CALL(
+      mock_personal_context_service_,
+      MutateContext(personal_context::proto::CONTEXT_MEMORY_FEATURE_AUTO_TODOS,
+                    _, _, _))
+      .WillOnce(MoveArg<3>(&mutate_callback));
+
   base::test::TestFuture<bool> mid_fetch_update_future;
   service_.UpdateTaskStatus("task_1", LaunchpadTask::Status::kCompleted,
                             mid_fetch_update_future.GetCallback());
-  EXPECT_FALSE(mid_fetch_update_future.Get());
+  ASSERT_TRUE(mutate_callback);
+  EXPECT_FALSE(mid_fetch_update_future.IsReady());
 
   std::move(fetch_callback).Run(MakeTasksResult("task_2"));
   EXPECT_THAT(get_future.Take(),
               ElementsAre(Field(&LaunchpadTask::id, "task_2")));
+
+  std::move(mutate_callback)
+      .Run(personal_context::MutateContextResult(
+          base::ok(personal_context::proto::Any())));
+  EXPECT_TRUE(mid_fetch_update_future.Get());
 
   ExpectMutateStatusSuccess(
       "task_2", personal_context::proto::AutoTodoItem::STATUS_COMPLETED);
@@ -4975,7 +5009,9 @@ TEST_F(LaunchpadServiceTest,
 
   // Failed generation must not invalidate in-flight mutations; successful
   // generation replaces `"task_1"` with server-confirmed `kDismissed` (distinct
-  // from stale rollback target `kActive`) and fails active + queued callbacks.
+  // from stale rollback target `kActive`), while letting the in-flight CMS
+  // mutation and coalesced follow-up finish without rolling back the new
+  // task set on failure.
   ExpectFetch(
       personal_context::proto::AutoTodosRequest::FETCH_MODE_FORCE_REGENERATE)
       .WillOnce(RunOnceCallback<3>(MakeErrorResult()))
@@ -4994,10 +5030,19 @@ TEST_F(LaunchpadServiceTest,
       ok_gen_future;
   service_.GenerateTasks(ok_gen_future.GetCallback());
   ASSERT_TRUE(ok_gen_future.Get().has_value());
-  EXPECT_FALSE(active_future.Get());
-  EXPECT_FALSE(queued_future.Get());
+  EXPECT_FALSE(active_future.IsReady());
+  EXPECT_FALSE(queued_future.IsReady());
 
+  personal_context::MutateContextCallback follow_up_cb;
+  ExpectDeferredMutateStatus(
+      "task_1", personal_context::proto::AutoTodoItem::STATUS_DISMISSED,
+      &follow_up_cb);
   std::move(stale_cb).Run(MutateFailure());
+  EXPECT_FALSE(active_future.Get());
+  ASSERT_TRUE(follow_up_cb);
+
+  std::move(follow_up_cb).Run(MutateFailure());
+  EXPECT_FALSE(queued_future.Get());
   EXPECT_THAT(
       GetCachedTasks(),
       ElementsAre(TaskWithStatus("task_1", LaunchpadTask::Status::kDismissed)));
@@ -5067,13 +5112,137 @@ TEST_F(
   EXPECT_THAT(
       GetAllTasksSync(),
       ElementsAre(TaskWithStatus("task_1", LaunchpadTask::Status::kDismissed)));
-  EXPECT_FALSE(active_future.Get());
-  EXPECT_FALSE(queued_future.Get());
+  EXPECT_FALSE(active_future.IsReady());
+  EXPECT_FALSE(queued_future.IsReady());
 
+  personal_context::MutateContextCallback follow_up_cb;
+  ExpectDeferredMutateStatus(
+      "task_1", personal_context::proto::AutoTodoItem::STATUS_DISMISSED,
+      &follow_up_cb);
   std::move(stale_cb).Run(MutateFailure());
+  EXPECT_FALSE(active_future.Get());
+  ASSERT_TRUE(follow_up_cb);
+
+  std::move(follow_up_cb).Run(MutateFailure());
+  EXPECT_FALSE(queued_future.Get());
   EXPECT_THAT(
       GetAllTasksSync(),
       ElementsAre(TaskWithStatus("task_1", LaunchpadTask::Status::kDismissed)));
+}
+
+TEST_F(LaunchpadServiceCooldownEnabledTest,
+       UpdateTaskStatus_OldEpochSuccessDoesNotClobberNewEpochRollback) {
+  ExpectFetch(
+      personal_context::proto::AutoTodosRequest::FETCH_MODE_CACHE_OR_GENERATE)
+      .WillOnce(RunOnceCallback<3>(MakeTasksResult("task_1")))
+      .WillOnce(RunOnceCallback<3>(MakeTasksResult(
+          "task_1", /*last_generation_time=*/std::nullopt,
+          personal_context::proto::AutoTodoItem::STATUS_DISMISSED)));
+  ASSERT_THAT(
+      GetAllTasksSync(),
+      ElementsAre(TaskWithStatus("task_1", LaunchpadTask::Status::kActive)));
+
+  personal_context::MutateContextCallback epoch0_cb;
+  ExpectDeferredMutateStatus(
+      "task_1", personal_context::proto::AutoTodoItem::STATUS_COMPLETED,
+      &epoch0_cb);
+  base::test::TestFuture<bool> epoch0_future;
+  service_.UpdateTaskStatus("task_1", LaunchpadTask::Status::kCompleted,
+                            epoch0_future.GetCallback());
+  ASSERT_TRUE(epoch0_cb);
+
+  // Replace `tasks_store_` with a new task set where `"task_1"` is
+  // `kDismissed`.
+  task_environment_.FastForwardBy(base::Minutes(3));
+  ASSERT_THAT(
+      GetAllTasksSync(),
+      ElementsAre(TaskWithStatus("task_1", LaunchpadTask::Status::kDismissed)));
+
+  // Coalesce a new-epoch mutation onto the still-in-flight entry.
+  base::test::TestFuture<bool> epoch1_future;
+  service_.UpdateTaskStatus("task_1", LaunchpadTask::Status::kActive,
+                            epoch1_future.GetCallback());
+  EXPECT_FALSE(epoch0_future.IsReady());
+  EXPECT_FALSE(epoch1_future.IsReady());
+
+  // Epoch-0 succeeds; it must not overwrite epoch-1's `confirmed_status`
+  // (`kDismissed`) with epoch-0's `kCompleted`.
+  personal_context::MutateContextCallback epoch1_cb;
+  ExpectDeferredMutateStatus(
+      "task_1", personal_context::proto::AutoTodoItem::STATUS_ACTIVE,
+      &epoch1_cb);
+  std::move(epoch0_cb).Run(
+      personal_context::MutateContextResult(
+          base::ok(personal_context::proto::Any())));
+  EXPECT_TRUE(epoch0_future.Get());
+  ASSERT_TRUE(epoch1_cb);
+
+  // Epoch-1 fails and must roll back to `kDismissed`, not `kCompleted`.
+  std::move(epoch1_cb).Run(MutateFailure());
+  EXPECT_FALSE(epoch1_future.Get());
+  EXPECT_THAT(
+      GetAllTasksSync(),
+      ElementsAre(TaskWithStatus("task_1", LaunchpadTask::Status::kDismissed)));
+}
+
+TEST_F(LaunchpadServiceCooldownEnabledTest,
+       UpdateTaskStatus_CrossEpochUndoStillWritesNewEpochStatusToCms) {
+  ExpectFetch(
+      personal_context::proto::AutoTodosRequest::FETCH_MODE_CACHE_OR_GENERATE)
+      .WillOnce(RunOnceCallback<3>(MakeTasksResult("task_1")))
+      .WillOnce(RunOnceCallback<3>(MakeTasksResult("task_1")));
+  ASSERT_THAT(
+      GetAllTasksSync(),
+      ElementsAre(TaskWithStatus("task_1", LaunchpadTask::Status::kActive)));
+
+  personal_context::MutateContextCallback epoch0_cb;
+  ExpectDeferredMutateStatus(
+      "task_1", personal_context::proto::AutoTodoItem::STATUS_COMPLETED,
+      &epoch0_cb);
+  base::test::TestFuture<bool> epoch0_future;
+  service_.UpdateTaskStatus("task_1", LaunchpadTask::Status::kCompleted,
+                            epoch0_future.GetCallback());
+  ASSERT_TRUE(epoch0_cb);
+
+  // A fresh server fetch returns `"task_1"` as `kActive` (read before
+  // `epoch0_cb` landed) and bumps `task_set_epoch_`.
+  task_environment_.FastForwardBy(base::Minutes(3));
+  ASSERT_THAT(
+      GetAllTasksSync(),
+      ElementsAre(TaskWithStatus("task_1", LaunchpadTask::Status::kActive)));
+
+  // In epoch 1, mutate to `kDismissed` then undo back to `kActive` while
+  // `epoch0_cb` is still in flight.
+  base::test::TestFuture<bool> dismiss_future;
+  service_.UpdateTaskStatus("task_1", LaunchpadTask::Status::kDismissed,
+                            dismiss_future.GetCallback());
+  base::test::TestFuture<bool> undo_future;
+  service_.UpdateTaskStatus("task_1", LaunchpadTask::Status::kActive,
+                            undo_future.GetCallback());
+  EXPECT_FALSE(epoch0_future.IsReady());
+  EXPECT_FALSE(dismiss_future.IsReady());
+  EXPECT_FALSE(undo_future.IsReady());
+
+  // When `epoch0_cb` succeeds, CMS has `STATUS_COMPLETED`, so the pending
+  // epoch-1 `kActive` update must still be written to CMS instead of being
+  // elided as a no-op.
+  personal_context::MutateContextCallback epoch1_active_cb;
+  ExpectDeferredMutateStatus(
+      "task_1", personal_context::proto::AutoTodoItem::STATUS_ACTIVE,
+      &epoch1_active_cb);
+  std::move(epoch0_cb).Run(personal_context::MutateContextResult(
+      base::ok(personal_context::proto::Any())));
+  EXPECT_TRUE(epoch0_future.Get());
+  ASSERT_TRUE(epoch1_active_cb);
+
+  std::move(epoch1_active_cb)
+      .Run(personal_context::MutateContextResult(
+          base::ok(personal_context::proto::Any())));
+  EXPECT_TRUE(dismiss_future.Get());
+  EXPECT_TRUE(undo_future.Get());
+  EXPECT_THAT(
+      GetAllTasksSync(),
+      ElementsAre(TaskWithStatus("task_1", LaunchpadTask::Status::kActive)));
 }
 
 TEST_F(LaunchpadServiceTest, TaskFeedback_SetGetUpdateDeleteAndClear) {
@@ -5130,6 +5299,19 @@ TEST_F(LaunchpadServiceTest, GenerateTasks_ClearsFeedbackCacheOnSuccess) {
   service_.SetTaskFeedback("task_1", true);
   service_.SetTaskFeedback("task_2", false);
   ASSERT_THAT(service_.GetTaskFeedbacks(), SizeIs(2));
+
+  testing::NiceMock<MockLaunchpadServiceObserver> observer;
+  base::ScopedObservation<LaunchpadService, LaunchpadService::Observer>
+      observation(&observer);
+  observation.Observe(&service_);
+
+  {
+    testing::InSequence seq;
+    EXPECT_CALL(
+        observer,
+        OnTasksChanged(ElementsAre(Field(&LaunchpadTask::id, "task_3"))));
+    EXPECT_CALL(observer, OnTaskFeedbacksChanged(IsEmpty()));
+  }
 
   personal_context::proto::AutoTodosResponse response;
   response.add_todos()->set_id("task_3");

@@ -2460,7 +2460,7 @@ suite('NewTabPageModulesLaunchpadWidgetTest', () => {
 
         // Reopening before the queued `close` event fires keeps the menu open
         // and `aria-expanded` synced with `menu.open`; starting an in-place
-        // refresh then closes the menu and disables controls.
+        // refresh leaves status controls enabled.
         item.$.moreActionsButton.click();
         await microtasksFinished();
         assertTrue(item.$.menu.open);
@@ -2474,34 +2474,19 @@ suite('NewTabPageModulesLaunchpadWidgetTest', () => {
             'true', item.$.moreActionsButton.getAttribute('aria-expanded'));
 
         await pushMetadata({isGenerating: true});
-        assertFalse(item.$.menu.open);
-        assertEquals(
-            'false', item.$.moreActionsButton.getAttribute('aria-expanded'));
-        assertTrue(item.$.completeButton.disabled);
-        assertTrue(item.$.moreActionsButton.disabled);
-        assertTrue(item.$.dismissButton.disabled);
-
-        item.$.completeButton.click();
-        item.$.moreActionsButton.click();
-        item.$.dismissButton.click();
-        await microtasksFinished();
-        assertFalse(item.$.menu.open);
-        assertEquals(0, handler.getCallCount('updateTaskStatus'));
-
-        await pushMetadata({isGenerating: false});
         assertFalse(item.$.completeButton.disabled);
         assertFalse(item.$.moreActionsButton.disabled);
         assertFalse(item.$.dismissButton.disabled);
-
-        // Setting `isRefreshing` guards handlers synchronously before Lit
-        // flushes `disabled` onto the controls.
-        item.isRefreshing = true;
-        item.$.completeButton.click();
-        item.$.moreActionsButton.click();
-        item.$.dismissButton.click();
+        item.$.menu.close();
         await microtasksFinished();
-        assertFalse(item.$.menu.open);
-        assertEquals(0, handler.getCallCount('updateTaskStatus'));
+
+        handler.setResultFor(
+            'updateTaskStatus', Promise.resolve({success: true}));
+        item.$.completeButton.click();
+        const [taskId, status] = await handler.whenCalled('updateTaskStatus');
+        assertEquals(tasks[0]!.id, taskId);
+        assertEquals(LaunchpadTaskStatus.kCompleted, status);
+        handler.resetResolver('updateTaskStatus');
 
         // Empty task ID skips updateTaskStatus RPC.
         item.isRefreshing = false;
@@ -3544,8 +3529,8 @@ suite('NewTabPageModulesLaunchpadWidgetTest', () => {
     assertTrue(item.$.menuCompleteButton.disabled);
     assertTrue(item.$.moreActionsButton.disabled);
 
-    // Pushing a new task resets `isCompleting_`, and refreshing disables
-    // `#menuCompleteButton` (and `#moreActionsButton`).
+    // Pushing a new task resets `isCompleting_`, and refreshing keeps
+    // `#menuCompleteButton` and `#moreActionsButton` enabled.
     await pushTasks([createTask({id: 'task-after-complete', title: 'Next'})]);
     const nextItem =
         module.$.taskList.shadowRoot.querySelector('ntp-launchpad-task-item')!;
@@ -3555,8 +3540,8 @@ suite('NewTabPageModulesLaunchpadWidgetTest', () => {
     handler.setResultFor('generateTasks', new Promise(() => {}));
     module.$.refreshButton.click();
     await microtasksFinished();
-    assertTrue(nextItem.$.menuCompleteButton.disabled);
-    assertTrue(nextItem.$.moreActionsButton.disabled);
+    assertFalse(nextItem.$.menuCompleteButton.disabled);
+    assertFalse(nextItem.$.moreActionsButton.disabled);
   });
 
   test('menu view sources opens task source references in tabs', async () => {
@@ -4068,10 +4053,7 @@ suite('NewTabPageModulesLaunchpadWidgetTest', () => {
       item.controlsDisabled = false;
       item.isRefreshing = true;
       await microtasksFinished();
-      item.$.completeButton.click();
-      item.$.menuCompleteButton.click();
       autoBrowseButton.click();
-      item.$.dismissButton.click();
       await microtasksFinished();
       assertEquals(0, metrics.count('NewTabPage.Launchpad.UserAction'));
     });
