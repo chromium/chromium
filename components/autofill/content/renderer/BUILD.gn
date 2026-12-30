@@ -129,7 +129,7 @@ source_set("unit_tests") {
   ]
 
   deps = [
-    ":test_support",
+    ":renderer",
     "//base/test:test_support",
     "//components/autofill/content/common/mojom",
     "//components/autofill/core/common",

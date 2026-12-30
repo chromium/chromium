@@ -108,7 +108,6 @@ source_set("test_support") {
   public_deps = [
     ":browser",
     "//components/autofill/core/browser:test_support",
-    "//components/credential_management:browser",
     "//content/public/browser",
     "//content/test:test_support",
     "//testing/gmock",
@@ -153,8 +152,6 @@ source_set("unit_tests") {
     "//content/test:test_support",
     "//mojo/public/cpp/system",
     "//mojo/public/cpp/test_support:test_utils",
-    "//net:test_support",
-    "//services/service_manager/public/cpp",
     "//testing/gmock",
     "//testing/gtest",
     "//ui/gfx:test_support",
@@ -171,9 +168,12 @@ source_set("browser_tests") {
   defines = [ "HAS_OUT_OF_PROC_TEST_RUNNER" ]
 
   deps = [
-    ":test_support",
+    ":browser",
+    ":risk_proto",
     "//base",
     "//base/i18n:language_tag",
+    "//base/test:test_support",
+    "//components/autofill/core/common",
     "//content/public/browser",
     "//content/test:browsertest_support",
     "//content/test:test_support",
