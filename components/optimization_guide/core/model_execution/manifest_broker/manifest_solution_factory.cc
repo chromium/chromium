@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <memory>
+#include <optional>
 #include <vector>
 
 #include "base/barrier_closure.h"
@@ -117,6 +118,22 @@ ml::ModelPerformanceHint ConvertPerformanceHint(
       // Default to something reasonable if unspecified, though explicit is
       // better.
       return ml::ModelPerformanceHint::kFastestInference;
+  }
+}
+
+// Returns the priority of `reason`; higher values take precedence when multiple
+// required assets are unavailable.
+int GetAssetUnavailableReasonPriority(
+    ManifestSolutionFactory::AssetUnavailableReason reason) {
+  using Reason = ManifestSolutionFactory::AssetUnavailableReason;
+  switch (reason) {
+    case Reason::kUninitialized:
+    case Reason::kNotDownloaded:
+      return 0;
+    case Reason::kMeteredNetwork:
+      return 1;
+    case Reason::kInsufficientDiskSpace:
+      return 2;
   }
 }
 
@@ -809,40 +826,35 @@ ManifestSolutionFactory::GetUnavailableAssetsReason(
     const Manifest::SolutionRecipeId& solution_id) const {
   auto required_assets = manifest_->GetRequiredAssetsForSolution(solution_id);
   CHECK(required_assets);
-  bool has_unavailable_asset = false;
-  bool has_insufficient_disk_space_asset = false;
-  bool has_metered_network_asset = false;
+  std::optional<AssetUnavailableReason> highest_reason;
   for (const auto& asset : *required_assets) {
     const AssetState& state = assets_.at(asset);
     if (state.has_value()) {
       continue;
     }
-    if (state.error() == AssetUnavailableReason::kFailed) {
-      return OnDeviceModelEligibilityReason::kModelAdaptationNotAvailable;
+    if (!highest_reason ||
+        GetAssetUnavailableReasonPriority(state.error()) >
+            GetAssetUnavailableReasonPriority(*highest_reason)) {
+      highest_reason = state.error();
     }
-    if (state.error() == AssetUnavailableReason::kInsufficientDiskSpace) {
-      has_insufficient_disk_space_asset = true;
-    }
-    if (state.error() == AssetUnavailableReason::kMeteredNetwork) {
-      has_metered_network_asset = true;
-    }
-    has_unavailable_asset = true;
   }
-
-  if (!has_unavailable_asset) {
+  if (!highest_reason) {
     return std::nullopt;
   }
-  if (has_insufficient_disk_space_asset) {
-    return OnDeviceModelEligibilityReason::kInsufficientDiskSpace;
+  switch (*highest_reason) {
+    case AssetUnavailableReason::kInsufficientDiskSpace:
+      return OnDeviceModelEligibilityReason::kInsufficientDiskSpace;
+    case AssetUnavailableReason::kMeteredNetwork:
+      return OnDeviceModelEligibilityReason::kMeteredNetwork;
+    case AssetUnavailableReason::kUninitialized:
+    case AssetUnavailableReason::kNotDownloaded:
+      // `kUninitialized` tracks initial asset state; report the same
+      // eligibility as `kNotDownloaded`.
+      return usage_tracker_->GetPriority(use_case_name) <
+                     UsageTracker::Priority::kBestEffort
+                 ? OnDeviceModelEligibilityReason::kNoOnDeviceFeatureUsed
+                 : OnDeviceModelEligibilityReason::kModelToBeInstalled;
   }
-  if (has_metered_network_asset) {
-    return OnDeviceModelEligibilityReason::kMeteredNetwork;
-  }
-  if (usage_tracker_->GetPriority(use_case_name) <
-      UsageTracker::Priority::kBestEffort) {
-    return OnDeviceModelEligibilityReason::kNoOnDeviceFeatureUsed;
-  }
-  return OnDeviceModelEligibilityReason::kModelToBeInstalled;
 }
 
 ModelBrokerImpl::MaybeSolution

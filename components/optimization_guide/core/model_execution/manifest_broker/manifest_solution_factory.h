@@ -65,9 +65,7 @@ class ManifestSolutionFactory {
   enum class AssetUnavailableReason {
     kUninitialized,
     kNotDownloaded,
-    kDownloading,
     kInsufficientDiskSpace,
-    kFailed,
     kMeteredNetwork,
   };
   struct AssetInfo {
