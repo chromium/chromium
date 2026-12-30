@@ -575,12 +575,10 @@ public class ImeAdapterImpl
                         outAttrs));
         if (DEBUG_LOGS) Log.i(TAG, "onCreateInputConnection: " + mInputConnection);
 
-        if (mCursorAnchorInfoController != null) {
-            mCursorAnchorInfoController.onRequestCursorUpdates(
-                    false /* not an immediate request */,
-                    false /* disable monitoring */,
-                    containerView);
-        }
+        mCursorAnchorInfoController.onRequestCursorUpdates(
+                false /* not an immediate request */,
+                false /* disable monitoring */,
+                containerView);
         if (isValid()) {
             ImeAdapterImplJni.get()
                     .requestCursorUpdate(
@@ -608,9 +606,7 @@ public class ImeAdapterImpl
     @Override
     public void setInputMethodManagerWrapper(InputMethodManagerWrapper immw) {
         mInputMethodManagerWrapper = immw;
-        if (mCursorAnchorInfoController != null) {
-            mCursorAnchorInfoController.setInputMethodManagerWrapper(immw);
-        }
+        mCursorAnchorInfoController.setInputMethodManagerWrapper(immw);
     }
 
     @Override
@@ -818,12 +814,11 @@ public class ImeAdapterImpl
                             || (textInputFlags & WebTextInputFlags.HAS_BEEN_PASSWORD_FIELD) != 0
                             || (textInputFlags & WebTextInputFlags.HAS_BEEN_CUSTOM_PASSWORD) != 0;
             updateNodeAttributes(editable, password);
-            if (mCursorAnchorInfoController != null
-                    && (!TextUtils.equals(mLastText, text)
-                            || mLastSelectionStart != selectionStart
-                            || mLastSelectionEnd != selectionEnd
-                            || mLastCompositionStart != compositionStart
-                            || mLastCompositionEnd != compositionEnd)) {
+            if (!TextUtils.equals(mLastText, text)
+                    || mLastSelectionStart != selectionStart
+                    || mLastSelectionEnd != selectionEnd
+                    || mLastCompositionStart != compositionStart
+                    || mLastCompositionEnd != compositionEnd) {
                 mCursorAnchorInfoController.invalidateLastCursorAnchorInfo();
             }
             mLastText = text;
@@ -1233,9 +1228,7 @@ public class ImeAdapterImpl
         setPendingShowKeyboardOnTouchUp(false);
         resetAndHideKeyboard();
         mIsConnected = false;
-        if (mCursorAnchorInfoController != null) {
-            mCursorAnchorInfoController.focusedNodeChanged(false);
-        }
+        mCursorAnchorInfoController.focusedNodeChanged(false);
         mStylusWritingImeCallback = null;
         if (mWebContents.getStylusWritingHandler() != null) {
             mWebContents.getStylusWritingHandler().onImeAdapterDestroyed();
@@ -1692,9 +1685,7 @@ public class ImeAdapterImpl
         if (DEBUG_LOGS) Log.i(TAG, "focusedNodeChanged: isEditable [%b]", isEditable);
 
         // Update controller before the connection is restarted.
-        if (mCursorAnchorInfoController != null) {
-            mCursorAnchorInfoController.focusedNodeChanged(isEditable);
-        }
+        mCursorAnchorInfoController.focusedNodeChanged(isEditable);
 
         if (mTextInputType != TextInputType.NONE && mInputConnection != null && isEditable) {
             mRestartInputOnNextStateUpdate = true;
