@@ -7,6 +7,8 @@
 #include "ash/constants/ash_pref_names.h"
 #include "base/check.h"
 #include "base/time/time.h"
+#include "chrome/browser/apps/app_service/app_service_proxy.h"
+#include "chrome/browser/apps/app_service/app_service_proxy_factory.h"
 #include "chrome/browser/ash/child_accounts/family_user_app_metrics.h"
 #include "chrome/browser/ash/child_accounts/family_user_chrome_activity_metrics.h"
 #include "chrome/browser/ash/child_accounts/family_user_device_metrics.h"
@@ -16,6 +18,7 @@
 #include "components/prefs/pref_registry_simple.h"
 #include "components/prefs/pref_service.h"
 #include "content/public/browser/browser_context.h"
+#include "extensions/browser/extension_registry.h"
 
 namespace ash {
 
@@ -48,7 +51,9 @@ FamilyUserMetricsService::FamilyUserMetricsService(
   family_user_metrics_.push_back(
       std::make_unique<FamilyUserSessionMetrics>(pref_service_));
   Profile* profile = Profile::FromBrowserContext(context);
-  family_user_metrics_.push_back(FamilyUserAppMetrics::Create(profile));
+  family_user_metrics_.push_back(FamilyUserAppMetrics::Create(
+      extensions::ExtensionRegistry::Get(profile),
+      apps::AppServiceProxyFactory::GetForProfile(profile)));
   family_user_metrics_.push_back(
       std::make_unique<FamilyUserChromeActivityMetrics>(profile));
   family_user_metrics_.push_back(std::make_unique<FamilyUserDeviceMetrics>());

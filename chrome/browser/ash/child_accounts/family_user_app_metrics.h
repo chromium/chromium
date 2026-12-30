@@ -8,19 +8,18 @@
 #include <set>
 #include <string>
 
-#include "base/memory/raw_ptr.h"
+#include "base/memory/raw_ref.h"
 #include "base/scoped_observation.h"
 #include "chrome/browser/ash/child_accounts/family_user_metrics_service.h"
 #include "components/services/app_service/public/cpp/app_registry_cache.h"
 #include "components/services/app_service/public/cpp/app_types.h"
-
-class Profile;
 
 namespace extensions {
 class ExtensionRegistry;
 }  // namespace extensions
 
 namespace apps {
+class AppService;
 class InstanceRegistry;
 }  // namespace apps
 
@@ -33,7 +32,12 @@ class FamilyUserAppMetrics : public FamilyUserMetricsService::Observer,
   FamilyUserAppMetrics& operator=(const FamilyUserAppMetrics&) = delete;
   ~FamilyUserAppMetrics() override;
 
-  static std::unique_ptr<FamilyUserAppMetrics> Create(Profile* profile);
+  // `extension_registry` and `app_service` belong to the family user whose
+  // apps are counted. Both must be non-null and must outlive the returned
+  // instance.
+  static std::unique_ptr<FamilyUserAppMetrics> Create(
+      extensions::ExtensionRegistry* extension_registry,
+      apps::AppService* app_service);
 
   // UMA metrics for a snapshot count of installed and enabled extensions for a
   // given family user.
@@ -46,7 +50,8 @@ class FamilyUserAppMetrics : public FamilyUserMetricsService::Observer,
 
  protected:
   // These methods are marked protected for visibility to derived test class.
-  explicit FamilyUserAppMetrics(Profile* profile);
+  FamilyUserAppMetrics(extensions::ExtensionRegistry* extension_registry,
+                       apps::AppService* app_service);
 
   void Init();
 
@@ -77,9 +82,9 @@ class FamilyUserAppMetrics : public FamilyUserMetricsService::Observer,
   // Returns true if the app is currently open.
   bool IsAppWindowOpen(const std::string& app_id);
 
-  const raw_ptr<const extensions::ExtensionRegistry> extension_registry_;
-  const raw_ptr<apps::AppRegistryCache> app_registry_;
-  const raw_ptr<apps::InstanceRegistry> instance_registry_;
+  const raw_ref<const extensions::ExtensionRegistry> extension_registry_;
+  const raw_ref<apps::AppRegistryCache> app_registry_;
+  const raw_ref<apps::InstanceRegistry> instance_registry_;
 
   base::ScopedObservation<apps::AppRegistryCache,
                           apps::AppRegistryCache::Observer>

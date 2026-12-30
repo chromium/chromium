@@ -24,6 +24,7 @@
 #include "components/services/app_service/public/cpp/instance_registry.h"
 #include "content/public/test/browser_task_environment.h"
 #include "extensions/browser/api/management/management_api.h"
+#include "extensions/browser/extension_registry.h"
 #include "extensions/browser/supervised_user_extensions_delegate.h"
 #include "extensions/common/extension.h"
 #include "extensions/common/extension_set.h"
@@ -96,7 +97,9 @@ constexpr auto kAllAppTypes = []() {
 class FamilyUserAppMetricsDerivedForTest : public FamilyUserAppMetrics {
  public:
   explicit FamilyUserAppMetricsDerivedForTest(Profile* profile)
-      : FamilyUserAppMetrics(profile) {}
+      : FamilyUserAppMetrics(
+            extensions::ExtensionRegistry::Get(profile),
+            apps::AppServiceProxyFactory::GetForProfile(profile)) {}
   ~FamilyUserAppMetricsDerivedForTest() override = default;
 
   void OnNewDay() override { FamilyUserAppMetrics::OnNewDay(); }

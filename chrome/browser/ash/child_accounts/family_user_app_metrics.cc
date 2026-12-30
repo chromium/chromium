@@ -7,13 +7,12 @@
 #include <memory>
 
 #include "base/check.h"
+#include "base/check_deref.h"
 #include "base/memory/ptr_util.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/time/time.h"
-#include "chrome/browser/apps/app_service/app_service_proxy.h"
-#include "chrome/browser/apps/app_service/app_service_proxy_factory.h"
 #include "chrome/browser/apps/app_service/metrics/app_platform_metrics_utils.h"
-#include "chrome/browser/profiles/profile.h"
+#include "components/services/app_service/public/cpp/app_service.h"
 #include "components/services/app_service/public/cpp/instance_registry.h"
 #include "components/user_manager/user_manager.h"
 #include "extensions/browser/extension_registry.h"
@@ -89,24 +88,23 @@ const char* GetAppsCountHistogramName(apps::AppType app_type) {
 
 // static
 std::unique_ptr<FamilyUserAppMetrics> FamilyUserAppMetrics::Create(
-    Profile* profile) {
-  auto metrics = base::WrapUnique(new FamilyUserAppMetrics(profile));
+    extensions::ExtensionRegistry* extension_registry,
+    apps::AppService* app_service) {
+  auto metrics = base::WrapUnique(
+      new FamilyUserAppMetrics(extension_registry, app_service));
   metrics->Init();
   return metrics;
 }
 
-FamilyUserAppMetrics::FamilyUserAppMetrics(Profile* profile)
-    : extension_registry_(extensions::ExtensionRegistry::Get(profile)),
-      app_registry_(&apps::AppServiceProxyFactory::GetForProfile(profile)
-                         ->AppRegistryCache()),
-      instance_registry_(&apps::AppServiceProxyFactory::GetForProfile(profile)
-                              ->InstanceRegistry()),
+FamilyUserAppMetrics::FamilyUserAppMetrics(
+    extensions::ExtensionRegistry* extension_registry,
+    apps::AppService* app_service)
+    : extension_registry_(CHECK_DEREF(extension_registry)),
+      app_registry_(CHECK_DEREF(app_service).AppRegistryCache()),
+      instance_registry_(CHECK_DEREF(app_service).InstanceRegistry()),
       first_report_on_current_device_(
           user_manager::UserManager::Get()->IsCurrentUserNew()) {
-  CHECK(extension_registry_, base::NotFatalUntil::M160);
-  CHECK(app_registry_, base::NotFatalUntil::M160);
-  app_registry_cache_observer_.Observe(app_registry_);
-  CHECK(instance_registry_, base::NotFatalUntil::M160);
+  app_registry_cache_observer_.Observe(&app_registry_.get());
 }
 
 FamilyUserAppMetrics::~FamilyUserAppMetrics() = default;
@@ -162,7 +160,7 @@ void FamilyUserAppMetrics::OnAppTypeInitialized(apps::AppType app_type) {
 
 void FamilyUserAppMetrics::OnAppRegistryCacheWillBeDestroyed(
     apps::AppRegistryCache* cache) {
-  CHECK_EQ(cache, app_registry_, base::NotFatalUntil::M160);
+  CHECK_EQ(cache, &app_registry_.get(), base::NotFatalUntil::M160);
   app_registry_cache_observer_.Reset();
 }
 
