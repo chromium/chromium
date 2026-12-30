@@ -2058,7 +2058,7 @@
 <translation id="3242764115495920926">自動顯示變更密碼的選項</translation>
 <translation id="3243017971870859287">讀取 ChromeOS Flex 裝置序號和元件序號</translation>
 <translation id="3243680258677029936">{0,plural, =1{隔離視窗}other{隔離視窗 (#)}}</translation>
-<translation id="3244271242291266297">月</translation>
+<translation id="3244271242291266297">MM</translation>
 <translation id="3244294424315804309">繼續維持靜音</translation>
 <translation id="3247649647204519958">你可以在這裡查看及管理擴充功能在目前網站上的權限</translation>
 <translation id="324849028894344899"><ph name="WINDOW_TITLE" /> - 網路錯誤</translation>
@@ -3899,7 +3899,7 @@
 <translation id="5232607425694431024">詢問檔案或圖片相關問題</translation>
 <translation id="5232714764496316200">讓 Google 智慧鏡頭成為家庭作業好幫手</translation>
 <translation id="5233231016133573565">程序 ID</translation>
-<translation id="5233638681132016545">新增分頁</translation>
+<translation id="5233638681132016545">新分頁</translation>
 <translation id="5233736638227740678">貼上(&amp;P)</translation>
 <translation id="5234764350956374838">關閉</translation>
 <translation id="5235050375939235066">要解除安裝應用程式嗎？</translation>
@@ -6147,7 +6147,7 @@
 <translation id="774377079771918250">選擇儲存位置</translation>
 <translation id="7743876437245989842">貴機構禁止分享分頁的畫面</translation>
 <translation id="7744047395460924128">查看你的列印歷史記錄</translation>
-<translation id="7744192722284567281">發生資料侵害事件</translation>
+<translation id="7744192722284567281">因資料侵害事件而外洩</translation>
 <translation id="7745554356330788383">重新載入這個頁面，即可在這個網站上將更新後的設定套用到「<ph name="EXTENSION_NAME" />」</translation>
 <translation id="7750228210027921155">子母畫面</translation>
 <translation id="7751260505918304024">全部顯示</translation>
@@ -6452,7 +6452,7 @@
 <translation id="8071432093239591881">以圖片形式列印</translation>
 <translation id="8075044377771022666">頁尾</translation>
 <translation id="8076835018653442223">管理員停用了裝置本機檔案的存取權</translation>
-<translation id="8077120325605624147">你造訪的網站都能對你顯示所有廣告</translation>
+<translation id="8077120325605624147">你造訪的網站能對你顯示任何廣告</translation>
 <translation id="80790299200510644">圖片搜尋</translation>
 <translation id="8079606020824373126">Google 密碼管理工具可以提高帳戶密碼的強度，並儲存在 <ph name="EMAIL" /> 中。<ph name="PASSWORD_CHANGE" /></translation>
 <translation id="80798452873915119">網站可以要求管理所有螢幕上的視窗</translation>

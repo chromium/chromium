@@ -298,7 +298,7 @@
 <translation id="3955321697524543127">禁止網站連線至 USB 裝置</translation>
 <translation id="3965467402665811906">網站可以要求使用與你相關的既有資訊</translation>
 <translation id="3967822245660637423">下載完成</translation>
-<translation id="3981465354637804599">網站為了提供免付費內容或服務，通常會顯示廣告。不過，有些網站經常會顯示具侵入性或誤導性的廣告。</translation>
+<translation id="3981465354637804599">網站為了提供免付費內容或服務，通常會顯示廣告。不過，有些網站已知會顯示侵入式或誤導性廣告。</translation>
 <translation id="3987993985790029246">複製連結</translation>
 <translation id="3991845972263764475">已下載：<ph name="BYTES_DOWNLOADED_WITH_UNITS" />，總大小：不明</translation>
 <translation id="3992308058851451478"><ph name="SITE" /> 可以在你瀏覽以下網站時使用你的資訊</translation>
@@ -667,7 +667,7 @@
 <translation id="8051193500142930381">需要攝影機的功能將無法運作</translation>
 <translation id="8067883171444229417">播放影片</translation>
 <translation id="8068648041423924542">無法選取憑證。</translation>
-<translation id="8077120325605624147">你造訪的網站都能對你顯示所有廣告</translation>
+<translation id="8077120325605624147">你造訪的網站能對你顯示任何廣告</translation>
 <translation id="80798452873915119">網站可以要求管理所有螢幕上的視窗</translation>
 <translation id="8087000398470557479">這個內容來自 <ph name="DOMAIN_NAME" />，由 Google 所提供。</translation>
 <translation id="8088603949666785339">「<ph name="BANNER_TITLE" />」的其他選項</translation>

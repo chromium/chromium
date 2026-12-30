@@ -6702,7 +6702,7 @@
 <translation id="8342861492835240085">选择一个集合</translation>
 <translation id="8347654878156675116">搜索</translation>
 <translation id="8347728744337089388">发送到您的设备(&amp;D)</translation>
-<translation id="8348430946834215779">尽可能使用 HTTPS，并在加载不支持 HTTPS 的网站前收到警告</translation>
+<translation id="8348430946834215779">尽可能使用 HTTPS，并在加载不支持 HTTPS 的网站前发出警告</translation>
 <translation id="8348896480272971199">请检查您的互联网连接，然后重试。</translation>
 <translation id="8349305172487531364">书签栏</translation>
 <translation id="8349325309815489209">已允许在此网站上使用扩展程序</translation>
