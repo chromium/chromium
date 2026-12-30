@@ -28,6 +28,7 @@
 #include "base/process/process_iterator.h"
 #include "base/sequence_checker.h"
 #include "base/strings/string_number_conversions.h"
+#include "base/strings/string_split.h"
 #include "base/strings/string_util.h"
 #include "base/strings/stringprintf.h"
 #include "base/task/thread_pool.h"
@@ -279,18 +280,37 @@ void OnUnitActive(scoped_refptr<dbus::Bus> bus,
   std::move(callback).Run(status);
 }
 
-void OnNameHasOwnerResponse(scoped_refptr<dbus::Bus> bus,
-                            base::FilePath proc_dir,
-                            SystemdUnitCallback callback,
-                            std::optional<bool> name_has_owner) {
-  if (!name_has_owner.value_or(false)) {
-    std::move(callback).Run(SystemdUnitStatus::kNoSystemdService);
-    return;
+// Returns the cgroup v2 path of `pid`, or an empty string.
+std::string GetCgroupPath(const base::FilePath& proc_dir, pid_t pid) {
+  std::string contents;
+  if (!base::ReadFileToString(
+          proc_dir.Append(base::NumberToString(pid)).Append("cgroup"),
+          &contents)) {
+    return "";
   }
+  for (std::string_view line : base::SplitStringPiece(
+           contents, "\n", base::TRIM_WHITESPACE, base::SPLIT_WANT_NONEMPTY)) {
+    if (line.starts_with("0::")) {
+      return std::string(line.substr(3));
+    }
+  }
+  return "";
+}
 
-  pid_t pid = getpid();
-  if (pid <= 1) {
-    std::move(callback).Run(SystemdUnitStatus::kInvalidPid);
+// Returns whether `pid` is bound to a VRF. `ip vrf exec NAME` moves the process
+// to a "<original cgroup>/vrf/NAME" cgroup with a BPF program that binds new
+// sockets to the VRF device.
+bool IsBoundToVrf(const base::FilePath& proc_dir, pid_t pid) {
+  return GetCgroupPath(proc_dir, pid).contains("/vrf/");
+}
+
+void OnVrfChecked(scoped_refptr<dbus::Bus> bus,
+                  base::FilePath proc_dir,
+                  pid_t pid,
+                  SystemdUnitCallback callback,
+                  bool bound_to_vrf) {
+  if (bound_to_vrf) {
+    std::move(callback).Run(SystemdUnitStatus::kBoundToVrf);
     return;
   }
 
@@ -328,6 +348,30 @@ void OnNameHasOwnerResponse(scoped_refptr<dbus::Bus> bus,
       base::BindOnce(&OnStartTransientUnitResponse, bus, unit_name,
                      base::BindOnce(&OnUnitActive, bus, std::move(proc_dir),
                                     unit_name, std::move(callback))));
+}
+
+void OnNameHasOwnerResponse(scoped_refptr<dbus::Bus> bus,
+                            base::FilePath proc_dir,
+                            SystemdUnitCallback callback,
+                            std::optional<bool> name_has_owner) {
+  if (!name_has_owner.value_or(false)) {
+    std::move(callback).Run(SystemdUnitStatus::kNoSystemdService);
+    return;
+  }
+
+  pid_t pid = getpid();
+  if (pid <= 1) {
+    std::move(callback).Run(SystemdUnitStatus::kInvalidPid);
+    return;
+  }
+
+  base::ThreadPool::PostTaskAndReplyWithResult(
+      FROM_HERE,
+      {base::MayBlock(), base::TaskPriority::USER_VISIBLE,
+       base::TaskShutdownBehavior::CONTINUE_ON_SHUTDOWN},
+      base::BindOnce(&IsBoundToVrf, proc_dir, pid),
+      base::BindOnce(&OnVrfChecked, std::move(bus), proc_dir, pid,
+                     std::move(callback)));
 }
 
 }  // namespace
