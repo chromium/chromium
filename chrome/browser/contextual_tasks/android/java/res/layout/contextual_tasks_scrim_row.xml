@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+Copyright 2026 The Chromium Authors
+Use of this source code is governed by a BSD-style license that can be
+found in the LICENSE file.
+-->
+
+<!-- Single two-column row of alternating tall/short ghost-loader cards. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:baselineAligned="false"
+    android:orientation="horizontal">
+
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginEnd="@dimen/contextual_tasks_scrim_card_gap"
+        android:layout_weight="1"
+        android:orientation="vertical">
+
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="@dimen/contextual_tasks_scrim_card_tall_height"
+            android:background="@drawable/contextual_tasks_scrim_card" />
+
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="@dimen/contextual_tasks_scrim_card_short_height"
+            android:layout_marginTop="@dimen/contextual_tasks_scrim_card_gap"
+            android:background="@drawable/contextual_tasks_scrim_card" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:orientation="vertical">
+
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="@dimen/contextual_tasks_scrim_card_short_height"
+            android:background="@drawable/contextual_tasks_scrim_card" />
+
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="@dimen/contextual_tasks_scrim_card_tall_height"
+            android:layout_marginTop="@dimen/contextual_tasks_scrim_card_gap"
+            android:background="@drawable/contextual_tasks_scrim_card" />
+    </LinearLayout>
+</LinearLayout>

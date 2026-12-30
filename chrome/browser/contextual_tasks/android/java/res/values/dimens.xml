@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+Copyright 2026 The Chromium Authors
+Use of this source code is governed by a BSD-style license that can be
+found in the LICENSE file.
+-->
+
+<resources>
+    <!-- go/keep-sorted start group_start_regex=<dimen -->
+    <dimen name="contextual_tasks_scrim_card_corner_radius">12dp</dimen>
+    <dimen name="contextual_tasks_scrim_card_gap">12dp</dimen>
+    <dimen name="contextual_tasks_scrim_card_short_height">143dp</dimen>
+    <dimen name="contextual_tasks_scrim_card_tall_height">267dp</dimen>
+    <dimen name="contextual_tasks_scrim_error_description_line_height">22sp</dimen>
+    <dimen name="contextual_tasks_scrim_error_description_margin_bottom">16dp</dimen>
+    <dimen name="contextual_tasks_scrim_error_description_margin_top">8dp</dimen>
+    <dimen name="contextual_tasks_scrim_error_description_max_width">250dp</dimen>
+    <dimen name="contextual_tasks_scrim_error_icon_margin_top">152dp</dimen>
+    <dimen name="contextual_tasks_scrim_error_icon_size">58dp</dimen>
+    <dimen name="contextual_tasks_scrim_error_padding_horizontal">24dp</dimen>
+    <dimen name="contextual_tasks_scrim_error_title_margin_top">44dp</dimen>
+    <dimen name="contextual_tasks_scrim_padding_horizontal">20dp</dimen>
+    <dimen name="contextual_tasks_scrim_padding_top">28dp</dimen>
+    <!-- go/keep-sorted end -->
+</resources>
