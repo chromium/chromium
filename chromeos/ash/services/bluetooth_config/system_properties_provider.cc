@@ -8,6 +8,8 @@
 
 namespace ash::bluetooth_config {
 
+SystemPropertiesProvider::Observer::~Observer() = default;
+
 SystemPropertiesProvider::SystemPropertiesProvider() = default;
 
 SystemPropertiesProvider::~SystemPropertiesProvider() = default;
@@ -23,8 +25,20 @@ bool SystemPropertiesProvider::CanModifyBluetooth() const {
          mojom::BluetoothModificationState::kCanModifyBluetooth;
 }
 
+void SystemPropertiesProvider::AddObserver(Observer* observer) {
+  local_observers_.AddObserver(observer);
+}
+
+void SystemPropertiesProvider::RemoveObserver(Observer* observer) {
+  local_observers_.RemoveObserver(observer);
+}
+
 void SystemPropertiesProvider::NotifyPropertiesChanged() {
   TRACE_EVENT0("ui", "SystemPropertiesProvider::NotifyPropertiesChanged");
+  for (auto& observer : local_observers_) {
+    observer.OnPropertiesUpdated();
+  }
+
   mojom::BluetoothSystemPropertiesPtr properties = GenerateProperties();
 
   for (auto& observer : observers_)

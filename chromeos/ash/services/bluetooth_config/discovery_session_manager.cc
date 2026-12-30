@@ -62,6 +62,13 @@ void DiscoverySessionManager::StartDiscovery(
   }
 }
 
+void DiscoverySessionManager::StopDiscovery() {
+  if (!HasAtLeastOneDiscoveryClient()) {
+    return;
+  }
+  NotifyDiscoveryStoppedAndClearActiveClients();
+}
+
 void DiscoverySessionManager::NotifyDiscoveryStarted() {
   for (auto it = delegates_.begin(); it != delegates_.end(); ++it) {
     (*it)->OnBluetoothDiscoveryStarted(

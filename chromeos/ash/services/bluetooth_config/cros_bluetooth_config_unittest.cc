@@ -470,4 +470,72 @@ TEST_F(CrosBluetoothConfigModificationStateTest,
             adapter()->GetAdapterState());
 }
 
+TEST_F(CrosBluetoothConfigModificationStateTest,
+       RevokesLiveDiscoveryAndPairingHandlerOnSecondaryUserSwitch) {
+  LogInUsers();
+  mojo::Remote<mojom::CrosBluetoothConfig> remote = BindToInterface();
+
+  FakeBluetoothDiscoveryDelegate delegate;
+  remote->StartDiscovery(delegate.GeneratePendingRemote());
+  remote.FlushForTesting();
+  ASSERT_TRUE(base::test::RunUntil(
+      [&delegate]() { return delegate.num_start_callbacks() == 1u; }));
+  ASSERT_TRUE(delegate.pairing_handler().is_bound());
+  ASSERT_TRUE(delegate.pairing_handler().is_connected());
+
+  session_manager::SessionManager::Get()->SwitchActiveSession(
+      kSecondaryUserAccountId);
+  EXPECT_FALSE(discovery()->HasAtLeastOneDiscoveryClient());
+  EXPECT_TRUE(base::test::RunUntil(
+      [&delegate]() { return delegate.num_stop_callbacks() == 1u; }));
+  EXPECT_TRUE(base::test::RunUntil(
+      [&delegate]() { return !delegate.pairing_handler().is_connected(); }));
+}
+
+TEST_F(CrosBluetoothConfigModificationStateTest,
+       RevokesLiveDiscoveryAndPairingHandlerOnScreenLock) {
+  LogInUsers();
+  mojo::Remote<mojom::CrosBluetoothConfig> remote = BindToInterface();
+
+  FakeBluetoothDiscoveryDelegate delegate;
+  remote->StartDiscovery(delegate.GeneratePendingRemote());
+  remote.FlushForTesting();
+  ASSERT_TRUE(base::test::RunUntil(
+      [&delegate]() { return delegate.num_start_callbacks() == 1u; }));
+  ASSERT_TRUE(delegate.pairing_handler().is_connected());
+
+  session_manager::SessionManager::Get()->SetSessionState(
+      session_manager::SessionState::LOCKED);
+  EXPECT_FALSE(discovery()->HasAtLeastOneDiscoveryClient());
+  EXPECT_TRUE(base::test::RunUntil(
+      [&delegate]() { return delegate.num_stop_callbacks() == 1u; }));
+  EXPECT_TRUE(base::test::RunUntil(
+      [&delegate]() { return !delegate.pairing_handler().is_connected(); }));
+}
+
+TEST_F(CrosBluetoothConfigModificationStateTest,
+       CancelsQueuedDeviceOperationsWhenUnmodifiable) {
+  LogInUsers();
+  mojo::Remote<mojom::CrosBluetoothConfig> remote = BindToInterface();
+
+  base::test::TestFuture<bool> first_future;
+  base::test::TestFuture<bool> queued_future;
+  remote->Connect("device_1", first_future.GetCallback());
+  remote->Connect("device_2", queued_future.GetCallback());
+  remote.FlushForTesting();
+  ASSERT_EQ(1u, ops()->perform_connect_call_count());
+  ASSERT_FALSE(queued_future.IsReady());
+
+  session_manager::SessionManager::Get()->SwitchActiveSession(
+      kSecondaryUserAccountId);
+  EXPECT_TRUE(queued_future.Wait());
+  EXPECT_FALSE(queued_future.Get());
+
+  // Completing the already-started first operation must not start the canceled
+  // queued operation.
+  ops()->CompleteCurrentOperation(/*success=*/true);
+  EXPECT_TRUE(first_future.Get());
+  EXPECT_EQ(1u, ops()->perform_connect_call_count());
+}
+
 }  // namespace ash::bluetooth_config

@@ -4,6 +4,7 @@
 
 #include "chromeos/ash/services/bluetooth_config/device_operation_handler.h"
 
+#include "base/containers/queue.h"
 #include "chromeos/ash/services/bluetooth_config/public/mojom/cros_bluetooth_config.mojom.h"
 #include "components/device_event_log/device_event_log.h"
 #include "device/bluetooth/bluetooth_common.h"
@@ -66,6 +67,16 @@ void DeviceOperationHandler::Disconnect(const std::string& device_id,
 void DeviceOperationHandler::Forget(const std::string& device_id,
                                     OperationCallback callback) {
   EnqueueOperation(Operation::kForget, device_id, std::move(callback));
+}
+
+void DeviceOperationHandler::CancelPendingOperations() {
+  base::queue<PendingOperation> pending;
+  pending.swap(queue_);
+  while (!pending.empty()) {
+    PendingOperation operation = std::move(pending.front());
+    pending.pop();
+    std::move(operation.callback).Run(/*success=*/false);
+  }
 }
 
 void DeviceOperationHandler::HandleFinishedOperation(bool success) {

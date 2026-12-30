@@ -9,8 +9,10 @@
 
 #include "base/memory/raw_ptr.h"
 #include "base/memory/scoped_refptr.h"
+#include "base/scoped_observation.h"
 #include "chromeos/ash/services/bluetooth_config/public/cpp/modification_scope.h"
 #include "chromeos/ash/services/bluetooth_config/public/mojom/cros_bluetooth_config.mojom.h"
+#include "chromeos/ash/services/bluetooth_config/system_properties_provider.h"
 #include "mojo/public/cpp/bindings/pending_receiver.h"
 #include "mojo/public/cpp/bindings/receiver_set.h"
 
@@ -32,12 +34,12 @@ class DiscoveredDevicesProvider;
 class DiscoverySessionManager;
 class FastPairDelegate;
 class Initializer;
-class SystemPropertiesProvider;
 
 // Implements the CrosNetworkConfig API, which is used to support Bluetooth
 // system UI on Chrome OS. This class instantiates helper classes and implements
 // the API by delegating to these helpers.
-class CrosBluetoothConfig : public mojom::CrosBluetoothConfig {
+class CrosBluetoothConfig : public mojom::CrosBluetoothConfig,
+                            public SystemPropertiesProvider::Observer {
  public:
   CrosBluetoothConfig(Initializer& initializer,
                       scoped_refptr<device::BluetoothAdapter> bluetooth_adapter,
@@ -77,6 +79,9 @@ class CrosBluetoothConfig : public mojom::CrosBluetoothConfig {
   void SetDeviceNickname(const std::string& device_id,
                          const std::string& nickname) override;
 
+  // SystemPropertiesProvider::Observer:
+  void OnPropertiesUpdated() override;
+
   bool CanModifyBluetoothForCurrentCaller() const;
 
   // Stores each bound receiver's `ModificationScope`.
@@ -93,6 +98,9 @@ class CrosBluetoothConfig : public mojom::CrosBluetoothConfig {
   std::unique_ptr<DiscoverySessionManager> discovery_session_manager_;
   std::unique_ptr<DeviceOperationHandler> device_operation_handler_;
   raw_ptr<FastPairDelegate> fast_pair_delegate_ = nullptr;
+  base::ScopedObservation<SystemPropertiesProvider,
+                          SystemPropertiesProvider::Observer>
+      system_properties_provider_observation_{this};
 };
 
 }  // namespace ash::bluetooth_config

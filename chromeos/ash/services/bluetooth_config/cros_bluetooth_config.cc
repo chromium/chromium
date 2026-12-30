@@ -69,6 +69,8 @@ CrosBluetoothConfig::CrosBluetoothConfig(
           device_name_manager_.get(),
           fast_pair_delegate)),
       fast_pair_delegate_(fast_pair_delegate) {
+  system_properties_provider_observation_.Observe(
+      system_properties_provider_.get());
   if (fast_pair_delegate_) {
     BLUETOOTH_LOG(EVENT) << "Setting fast pair delegate's device name manager";
     fast_pair_delegate_->SetDeviceNameManager(device_name_manager_.get());
@@ -204,6 +206,13 @@ void CrosBluetoothConfig::SetDeviceNickname(const std::string& device_id,
     return;
   }
   device_name_manager_->SetDeviceNickname(device_id, nickname);
+}
+
+void CrosBluetoothConfig::OnPropertiesUpdated() {
+  if (!system_properties_provider_->CanModifyBluetooth()) {
+    discovery_session_manager_->StopDiscovery();
+    device_operation_handler_->CancelPendingOperations();
+  }
 }
 
 bool CrosBluetoothConfig::CanModifyBluetoothForCurrentCaller() const {

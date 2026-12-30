@@ -16,7 +16,7 @@ import './bluetooth_spinner_page.js';
 
 import {assert, assertNotReached} from '//resources/js/assert.js';
 import type {BluetoothDeviceProperties, BluetoothDiscoveryDelegateInterface, BluetoothSystemProperties, DevicePairingDelegateInterface, DevicePairingHandlerInterface, KeyEnteredHandlerInterface, KeyEnteredHandlerPendingReceiver, SystemPropertiesObserverInterface} from '//resources/mojo/chromeos/ash/services/bluetooth_config/public/mojom/cros_bluetooth_config.mojom-webui.js';
-import {BluetoothDiscoveryDelegateReceiver, BluetoothSystemState, DevicePairingDelegateReceiver, KeyEnteredHandlerReceiver, PairingResult, SystemPropertiesObserverReceiver} from '//resources/mojo/chromeos/ash/services/bluetooth_config/public/mojom/cros_bluetooth_config.mojom-webui.js';
+import {BluetoothDiscoveryDelegateReceiver, BluetoothModificationState, BluetoothSystemState, DevicePairingDelegateReceiver, KeyEnteredHandlerReceiver, PairingResult, SystemPropertiesObserverReceiver} from '//resources/mojo/chromeos/ash/services/bluetooth_config/public/mojom/cros_bluetooth_config.mojom-webui.js';
 import {PolymerElement} from '//resources/polymer/v3_0/polymer/polymer_bundled.min.js';
 
 import {getTemplate} from './bluetooth_pairing_ui.html.js';
@@ -189,6 +189,7 @@ export class SettingsBluetoothPairingUiElement extends PolymerElement
   private requestCodeCallback_: RequestCodeCallback|null = null;
   private keyEnteredReceiver_: KeyEnteredHandler|null = null;
   private confirmCodeCallback_: ConfirmCodeCallback|null = null;
+  private isClosed_: boolean = false;
   private onBluetoothDiscoveryStartedCallbackForTest_:  (() => void)|null = null;
   private handlePairDeviceResultCallbackForTest_: (() => void)|null = null;
 
@@ -237,6 +238,32 @@ export class SettingsBluetoothPairingUiElement extends PolymerElement
   }
 
   onPropertiesUpdated(properties: BluetoothSystemProperties): void {
+    if (properties.modificationState !==
+        BluetoothModificationState.kCanModifyBluetooth) {
+      this.isBluetoothEnabled_ = false;
+      this.systemPropertiesObserverReceiver_.$.close();
+      this.bluetoothDiscoveryDelegateReceiver_.$.close();
+      this.selectedPageId_ = BluetoothPairingSubpageId.DEVICE_SELECTION_PAGE;
+      this.discoveredDevices_ = [];
+      this.devicePendingPairing_ = null;
+      this.pairingAuthType_ = null;
+      this.pairingCode_ = '';
+      this.devicePairingHandler_ = null;
+      this.queuedDevicePendingPairing_ = null;
+      this.requestCodeCallback_ = null;
+      this.confirmCodeCallback_ = null;
+      if (this.pairingDelegateReceiver_) {
+        this.pairingDelegateReceiver_.$.close();
+        this.pairingDelegateReceiver_ = null;
+      }
+      if (this.keyEnteredReceiver_) {
+        this.keyEnteredReceiver_.close();
+        this.keyEnteredReceiver_ = null;
+      }
+      this.closeDialog_();
+      return;
+    }
+
     const wasBluetoothEnabled = this.isBluetoothEnabled_;
     this.isBluetoothEnabled_ =
         properties.systemState === BluetoothSystemState.kEnabled;
@@ -325,7 +352,7 @@ export class SettingsBluetoothPairingUiElement extends PolymerElement
 
   private onPairDevice_(event: CustomEvent<{device:BluetoothDeviceProperties}>)
       : void {
-    if (!event.detail.device) {
+    if (this.isClosed_ || !this.devicePairingHandler_ || !event.detail.device) {
       return;
     }
     // If a pairing operation is currently underway, close it and queue
@@ -353,16 +380,25 @@ export class SettingsBluetoothPairingUiElement extends PolymerElement
     }
 
     this.devicePairingHandler_.fetchDevice(this.pairingDeviceAddress)
-        .then(result => {
-          if (!result.device) {
-            console.warn(
-                'Attempted pairing with a device that was not found, address: ' +
-                this.pairingDeviceAddress);
-            return;
-          }
+        .then(
+            result => {
+              if (!this.devicePairingHandler_) {
+                return;
+              }
+              if (!result.device) {
+                console.warn(
+                    'Attempted pairing with a device that was not found, ' +
+                    'address: ' + this.pairingDeviceAddress);
+                return;
+              }
 
-          this.pairDevice_(result.device);
-        });
+              this.pairDevice_(result.device);
+            },
+            () => {
+                // Ignore Mojo pipe disconnect when `DevicePairingHandler` is
+                // torn down (e.g. on loss of modification permission or
+                // Bluetooth disable).
+            });
   }
 
   private pairDevice_(device: BluetoothDeviceProperties): void {
@@ -391,6 +427,10 @@ export class SettingsBluetoothPairingUiElement extends PolymerElement
   }
 
   private handlePairDeviceResult_(result: PairingResult): void {
+    if (this.isClosed_) {
+      return;
+    }
+
     if (this.pairingDelegateReceiver_) {
       this.pairingDelegateReceiver_.$.close();
     }
@@ -551,6 +591,10 @@ export class SettingsBluetoothPairingUiElement extends PolymerElement
 
 
   private closeDialog_(): void {
+    if (this.isClosed_) {
+      return;
+    }
+    this.isClosed_ = true;
     this.dispatchEvent(new CustomEvent('finished', {
       bubbles: true,
       composed: true,

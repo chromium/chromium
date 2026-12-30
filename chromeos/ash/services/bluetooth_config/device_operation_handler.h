@@ -39,6 +39,10 @@ class DeviceOperationHandler : public AdapterStateController::Observer {
   // un-pairing from the device.
   void Forget(const std::string& device_id, OperationCallback callback);
 
+  // Cancels any queued operations that have not started yet, running their
+  // callbacks with `false`.
+  void CancelPendingOperations();
+
  protected:
   enum class Operation {
     kConnect,

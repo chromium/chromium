@@ -43,6 +43,11 @@ class DiscoverySessionManager : public AdapterStateController::Observer,
   void StartDiscovery(
       mojo::PendingRemote<mojom::BluetoothDiscoveryDelegate> delegate);
 
+  // Clears all active discovery clients and their `DevicePairingHandler`
+  // instances, stopping any active discovery session (or destroying a pending
+  // session once its start callback completes).
+  void StopDiscovery();
+
  protected:
   DiscoverySessionManager(
       AdapterStateController* adapter_state_controller,

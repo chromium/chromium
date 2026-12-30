@@ -13,7 +13,7 @@ import type {SettingsBluetoothPairingUiElement} from 'chrome://resources/ash/com
 import type {SettingsBluetoothSpinnerPageElement} from 'chrome://resources/ash/common/bluetooth/bluetooth_spinner_page.js';
 import {PairingAuthType} from 'chrome://resources/ash/common/bluetooth/bluetooth_types.js';
 import {setBluetoothConfigForTesting} from 'chrome://resources/ash/common/bluetooth/cros_bluetooth_config.js';
-import {AudioOutputCapability, BluetoothSystemState, DeviceConnectionState, DeviceType} from 'chrome://resources/mojo/chromeos/ash/services/bluetooth_config/public/mojom/cros_bluetooth_config.mojom-webui.js';
+import {AudioOutputCapability, BluetoothModificationState, BluetoothSystemState, DeviceConnectionState, DeviceType} from 'chrome://resources/mojo/chromeos/ash/services/bluetooth_config/public/mojom/cros_bluetooth_config.mojom-webui.js';
 import type {BluetoothDeviceProperties} from 'chrome://resources/mojo/chromeos/ash/services/bluetooth_config/public/mojom/cros_bluetooth_config.mojom-webui.js';
 import {assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
 import {flushTasks, waitAfterNextRender} from 'chrome://webui-test/chromeos/polymer_test_util.js';
@@ -1089,5 +1089,101 @@ suite('CrComponentsBluetoothPairingUiTest', function() {
         bluetoothConfig.setSystemState(BluetoothSystemState.kEnabled);
         await flushTasks();
         assertEquals(1, bluetoothConfig.getNumStartDiscoveryCalls());
+      });
+
+  test(
+      'Closes immediately without starting discovery when unmodifiable',
+      async function() {
+        bluetoothConfig.setModificationState(
+            BluetoothModificationState.kCannotModifyBluetooth);
+        bluetoothPairingUi = document.createElement('bluetooth-pairing-ui');
+        const finishedPromise = eventToPromise('finished', bluetoothPairingUi);
+        document.body.appendChild(bluetoothPairingUi);
+        await finishedPromise;
+        await flushTasks();
+        assertEquals(0, bluetoothConfig.getNumStartDiscoveryCalls());
+      });
+
+  test(
+      'Closes when Bluetooth becomes unmodifiable during discovery',
+      async function() {
+        await init();
+        assertEquals(1, bluetoothConfig.getNumStartDiscoveryCalls());
+
+        let finishedCount = 0;
+        bluetoothPairingUi.addEventListener('finished', () => {
+          finishedCount++;
+        });
+        const finishedPromise = eventToPromise('finished', bluetoothPairingUi);
+        bluetoothConfig.setModificationState(
+            BluetoothModificationState.kCannotModifyBluetooth);
+        await finishedPromise;
+        await flushTasks();
+        assertEquals(1, finishedCount);
+
+        // Further property updates must not restart discovery or emit
+        // `finished` again while the dialog is closing.
+        bluetoothConfig.setModificationState(
+            BluetoothModificationState.kCanModifyBluetooth);
+        await flushTasks();
+        assertEquals(1, finishedCount);
+        assertEquals(1, bluetoothConfig.getNumStartDiscoveryCalls());
+      });
+
+  test(
+      'Closes once when Bluetooth becomes unmodifiable mid-pairing',
+      async function() {
+        for (const pairSuccess of [true, false]) {
+          await init();
+
+          const device = createDefaultBluetoothDevice(
+              /*id=*/ '123456',
+              /*publicName=*/ 'BeatsX',
+              /*connectionState=*/
+              DeviceConnectionState.kNotConnected,
+              /*opt_nickname=*/ 'device1',
+              /*opt_audioCapability=*/
+              AudioOutputCapability.kCapableOfAudioOutput,
+              /*opt_deviceType=*/ DeviceType.kMouse);
+          bluetoothConfig.appendToDiscoveredDeviceList(
+              [device.deviceProperties]);
+          await flushTasks();
+
+          await selectDevice(device.deviceProperties);
+          await flushTasks();
+          const deviceHandler = bluetoothConfig.getLastCreatedPairingHandler();
+          assertTrue(!!deviceHandler);
+
+          let finishedCount = 0;
+          bluetoothPairingUi.addEventListener('finished', () => {
+            finishedCount++;
+          });
+          const finishedPromise =
+              eventToPromise('finished', bluetoothPairingUi);
+          bluetoothConfig.setModificationState(
+              BluetoothModificationState.kCannotModifyBluetooth);
+          await finishedPromise;
+          await flushTasks();
+          assertEquals(1, finishedCount);
+
+          // A late `pairDevice()` settlement or `pair-device` event after
+          // revocation must not emit a second `finished` event or throw.
+          deviceHandler.completePairDevice(/*success=*/ pairSuccess);
+          const selectionPage = bluetoothPairingUi.shadowRoot!.querySelector(
+              'bluetooth-pairing-device-selection-page');
+          assertTrue(!!selectionPage);
+          selectionPage.dispatchEvent(new CustomEvent('pair-device', {
+            bubbles: true,
+            composed: true,
+            detail: {device: device.deviceProperties},
+          }));
+          await flushTasks();
+          assertEquals(1, finishedCount);
+
+          bluetoothPairingUi.remove();
+          bluetoothConfig = new FakeBluetoothConfig();
+          bluetoothConfig.setSystemState(BluetoothSystemState.kEnabled);
+          setBluetoothConfigForTesting(bluetoothConfig);
+        }
       });
 });

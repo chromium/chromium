@@ -12,6 +12,7 @@
 #include "base/strings/strcat.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/test/bind.h"
+#include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
 #include "base/types/token_type.h"
@@ -168,6 +169,8 @@ class DiscoverySessionManagerImplTest : public testing::Test {
   void SetShouldSynchronouslyInvokeStartScanCallback(bool should) {
     should_synchronously_invoke_start_scan_callback_ = should;
   }
+
+  void StopDiscovery() { discovery_session_manager_->StopDiscovery(); }
 
   std::unique_ptr<FakeDiscoverySessionStatusObserver> Observe() {
     auto observer = std::make_unique<FakeDiscoverySessionStatusObserver>();
@@ -629,6 +632,25 @@ TEST_F(DiscoverySessionManagerImplTest,
   EXPECT_TRUE(delegate->IsMojoPipeConnected());
   EXPECT_TRUE(delegate->pairing_handler().is_connected());
   EXPECT_TRUE(pairing_delegate->IsMojoPipeConnected());
+}
+
+TEST_F(DiscoverySessionManagerImplTest, StopDiscoveryDestroysPendingStart) {
+  std::unique_ptr<FakeBluetoothDiscoveryDelegate> delegate = StartDiscovery();
+  ASSERT_TRUE(delegate->IsMojoPipeConnected());
+  EXPECT_EQ(0u, delegate->num_start_callbacks());
+
+  // Stopping discovery before the adapter finishes starting notifies the
+  // pending client and tears down the session once the start callback runs.
+  StopDiscovery();
+  EXPECT_TRUE(base::test::RunUntil(
+      [&delegate]() { return !delegate->IsMojoPipeConnected(); }));
+  EXPECT_EQ(0u, delegate->num_start_callbacks());
+  EXPECT_EQ(1u, delegate->num_stop_callbacks());
+
+  InvokePendingStartScanCallback(/*success=*/true);
+  EXPECT_EQ(0u, delegate->num_start_callbacks());
+  EXPECT_TRUE(GetDevicePairingHandlers().empty());
+  InvokePendingStopScanCallback(/*success=*/true);
 }
 
 }  // namespace ash::bluetooth_config
