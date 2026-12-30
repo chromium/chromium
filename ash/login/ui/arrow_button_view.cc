@@ -113,11 +113,6 @@ void ArrowButtonView::PaintButtonContents(gfx::Canvas* canvas) {
   }
 }
 
-void ArrowButtonView::OnThemeChanged() {
-  LoginButton::OnThemeChanged();
-  SchedulePaint();
-}
-
 void ArrowButtonView::RunTransformAnimation() {
   StopAnimating();
 
