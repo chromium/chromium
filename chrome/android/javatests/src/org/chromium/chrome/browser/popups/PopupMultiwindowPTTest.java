@@ -40,7 +40,6 @@ import org.chromium.base.test.transit.ConditionStatus;
 import org.chromium.base.test.transit.Outcome;
 import org.chromium.base.test.transit.TransitAsserts;
 import org.chromium.base.test.transit.TripBuilder;
-import org.chromium.base.test.util.DisabledTest;
 import org.chromium.base.test.util.DoNotBatch;
 import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.base.test.util.HistogramWatcher;
@@ -360,7 +359,6 @@ public class PopupMultiwindowPTTest {
     @MediumTest
     @Restriction(DeviceFormFactor.DESKTOP_FREEFORM)
     @MinAndroidSdkLevel(Build.VERSION_CODES.CINNAMON_BUN)
-    @DisabledTest(message = "crbug.com/601530474")
     public void testPopupOpensWithLaunchBounds() {
         assumeHasBrowserRole();
         final PopupLauncherPageStation page =
