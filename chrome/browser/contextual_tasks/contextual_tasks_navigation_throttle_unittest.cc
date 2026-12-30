@@ -23,6 +23,7 @@
 #include "chrome/browser/contextual_tasks/mock_contextual_tasks_panel_controller.h"
 #include "chrome/browser/ui/browser_window/test/mock_browser_window_interface.h"
 #include "chrome/browser/ui/webui/webui_embedding_context.h"
+#include "chrome/common/webui_url_constants.h"
 #include "components/contextual_search/contextual_search_types.h"
 #include "components/contextual_search/mock_contextual_search_context_controller.h"
 #include "components/contextual_search/mock_contextual_search_session_handle.h"
@@ -30,6 +31,7 @@
 #include "components/sessions/content/session_tab_helper.h"
 #include "components/signin/public/identity_manager/identity_manager.h"
 #include "content/public/browser/browser_context.h"
+#include "content/public/browser/frame_type.h"
 #include "content/public/browser/global_routing_id.h"
 #include "content/public/browser/navigation_throttle.h"
 #include "content/public/browser/page_navigator.h"
@@ -752,6 +754,168 @@ TEST_F(ContextualTasksNavigationThrottleTest,
                 throttle->WillStartRequest().action())
           << url << " has_user_gesture=" << has_user_gesture;
     }
+  }
+}
+
+namespace {
+
+class GuestMockNavigationHandle : public content::MockNavigationHandle {
+ public:
+  using content::MockNavigationHandle::MockNavigationHandle;
+
+  content::FrameType GetNavigatingFrameType() const override {
+    return content::FrameType::kGuestMainFrame;
+  }
+};
+
+}  // namespace
+
+TEST_F(
+    ContextualTasksNavigationThrottleTest,
+    EmbeddedGuestBrowserInitiatedRedirect_CrossOriginInterceptedAndSameOriginAllowed) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitWithFeatures(
+      {kContextualTasks}, {kContextualTasksRearchitecture,
+                           kContextualTasksSidePanelRearchitecture});
+
+  ON_CALL(*aim_eligibility_service_, IsAimUrl(_, _))
+      .WillByDefault(Return(false));
+  ON_CALL(*aim_eligibility_service_, IsAimHost(_, _))
+      .WillByDefault(Return(false));
+
+  std::unique_ptr<content::WebContents> web_contents =
+      content::WebContentsTester::CreateTestWebContents(
+          profile_.get(), content::SiteInstance::Create(profile_.get()));
+  content::WebContentsTester::For(web_contents.get())
+      ->SetLastCommittedURL(GURL(chrome::kChromeUIContextualTasksURL));
+
+  const GURL initial_url("https://g.ai/share/sample");
+  const GURL external_url("https://attacker.test/landing");
+  {
+    GuestMockNavigationHandle handle(external_url,
+                                     web_contents->GetPrimaryMainFrame());
+    handle.set_is_in_primary_main_frame(true);
+    handle.set_is_renderer_initiated(false);
+    ON_CALL(handle, WasServerRedirect()).WillByDefault(Return(true));
+    handle.set_redirect_chain({initial_url, external_url});
+
+    base::RunLoop run_loop;
+    GURL captured_url;
+    bool captured_is_renderer_initiated = false;
+    EXPECT_CALL(*service_for_nav_, OpenUrl(_, _, _))
+        .WillOnce([&](const content::OpenURLParams& params,
+                      const blink::mojom::WindowFeatures&,
+                      base::WeakPtr<BrowserWindowInterface>) {
+          captured_url = params.url;
+          captured_is_renderer_initiated = params.is_renderer_initiated;
+          run_loop.Quit();
+        });
+
+    content::MockNavigationThrottleRegistry registry(
+        &handle,
+        content::MockNavigationThrottleRegistry::RegistrationMode::kHold);
+    ContextualTasksNavigationThrottle* throttle =
+        AttachSingleThrottle(registry);
+    ASSERT_NE(throttle, nullptr);
+    EXPECT_EQ(content::NavigationThrottle::CANCEL,
+              throttle->WillRedirectRequest().action());
+    run_loop.Run();
+    EXPECT_EQ(captured_url, external_url);
+    EXPECT_TRUE(captured_is_renderer_initiated);
+  }
+
+  // A multi-hop chain that already crossed origins remains treated as
+  // cross-origin even when the final hop is same-origin.
+  const GURL external_followup_url("https://attacker.test/next");
+  {
+    GuestMockNavigationHandle handle(external_followup_url,
+                                     web_contents->GetPrimaryMainFrame());
+    handle.set_is_in_primary_main_frame(true);
+    handle.set_is_renderer_initiated(false);
+    ON_CALL(handle, WasServerRedirect()).WillByDefault(Return(true));
+    handle.set_redirect_chain(
+        {initial_url, external_url, external_followup_url});
+
+    base::RunLoop run_loop;
+    GURL captured_url;
+    bool captured_is_renderer_initiated = false;
+    EXPECT_CALL(*service_for_nav_, OpenUrl(_, _, _))
+        .WillOnce([&](const content::OpenURLParams& params,
+                      const blink::mojom::WindowFeatures&,
+                      base::WeakPtr<BrowserWindowInterface>) {
+          captured_url = params.url;
+          captured_is_renderer_initiated = params.is_renderer_initiated;
+          run_loop.Quit();
+        });
+
+    content::MockNavigationThrottleRegistry registry(
+        &handle,
+        content::MockNavigationThrottleRegistry::RegistrationMode::kHold);
+    ContextualTasksNavigationThrottle* throttle =
+        AttachSingleThrottle(registry);
+    ASSERT_NE(throttle, nullptr);
+    EXPECT_EQ(content::NavigationThrottle::CANCEL,
+              throttle->WillRedirectRequest().action());
+    run_loop.Run();
+    EXPECT_EQ(captured_url, external_followup_url);
+    EXPECT_TRUE(captured_is_renderer_initiated);
+  }
+
+  // Same-origin server redirects keep their original browser-initiated flag.
+  const GURL same_origin_url("https://g.ai/share/sample?gsc=2&hl=en&cs=0");
+  {
+    GuestMockNavigationHandle handle(same_origin_url,
+                                     web_contents->GetPrimaryMainFrame());
+    handle.set_is_in_primary_main_frame(true);
+    handle.set_is_renderer_initiated(false);
+    ON_CALL(handle, WasServerRedirect()).WillByDefault(Return(true));
+    handle.set_redirect_chain({initial_url, same_origin_url});
+
+    EXPECT_CALL(*service_for_nav_, OpenUrl(_, _, _)).Times(0);
+
+    content::MockNavigationThrottleRegistry registry(
+        &handle,
+        content::MockNavigationThrottleRegistry::RegistrationMode::kHold);
+    ContextualTasksNavigationThrottle* throttle =
+        AttachSingleThrottle(registry);
+    ASSERT_NE(throttle, nullptr);
+    EXPECT_EQ(content::NavigationThrottle::PROCEED,
+              throttle->WillRedirectRequest().action());
+  }
+}
+
+TEST_F(ContextualTasksNavigationThrottleTest,
+       EmbeddedGuestBrowserInitiatedRedirect_NonHttpSchemeCancelled) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitWithFeatures(
+      {kContextualTasks}, {kContextualTasksRearchitecture,
+                           kContextualTasksSidePanelRearchitecture});
+
+  std::unique_ptr<content::WebContents> web_contents =
+      content::WebContentsTester::CreateTestWebContents(
+          profile_.get(), content::SiteInstance::Create(profile_.get()));
+  content::WebContentsTester::For(web_contents.get())
+      ->SetLastCommittedURL(GURL(chrome::kChromeUIContextualTasksURL));
+
+  const GURL initial_url("https://g.ai/share/sample");
+  for (const GURL& target : {GURL("about:blank"), GURL("data:text/html,sample"),
+                             GURL("javascript:alert(1)")}) {
+    GuestMockNavigationHandle handle(target,
+                                     web_contents->GetPrimaryMainFrame());
+    handle.set_is_in_primary_main_frame(true);
+    handle.set_is_renderer_initiated(false);
+    ON_CALL(handle, WasServerRedirect()).WillByDefault(Return(true));
+    handle.set_redirect_chain({initial_url, target});
+
+    content::MockNavigationThrottleRegistry registry(
+        &handle,
+        content::MockNavigationThrottleRegistry::RegistrationMode::kHold);
+    ContextualTasksNavigationThrottle* throttle =
+        AttachSingleThrottle(registry);
+    ASSERT_NE(throttle, nullptr);
+    EXPECT_EQ(content::NavigationThrottle::CANCEL_AND_IGNORE,
+              throttle->WillRedirectRequest().action())
+        << target;
   }
 }
 

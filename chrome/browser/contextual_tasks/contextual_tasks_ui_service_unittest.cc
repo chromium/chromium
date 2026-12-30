@@ -7326,4 +7326,37 @@ TEST_F(ContextualTasksUiServiceTest,
   }
 }
 
+TEST_F(ContextualTasksUiServiceTest,
+       HandleNavigationImpl_NoCobrowseParamsDoesNotBypassEmbeddedGuest) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitWithFeatures(
+      {kContextualTasks}, {kContextualTasksRearchitecture,
+                           kContextualTasksSidePanelRearchitecture});
+
+  const GURL ai_url("https://g.ai/share/abc?ncb=1");
+  ON_CALL(*aim_eligibility_service_, IsAimUrl(ai_url, _))
+      .WillByDefault(Return(true));
+  ON_CALL(*aim_eligibility_service_, HasNoCobrowseParams(ai_url))
+      .WillByDefault(Return(true));
+
+  std::unique_ptr<content::WebContents> web_contents =
+      content::WebContentsTester::CreateTestWebContents(
+          profile_.get(), content::SiteInstance::Create(profile_.get()));
+  content::WebContentsTester::For(web_contents.get())
+      ->SetLastCommittedURL(GURL(chrome::kChromeUIContextualTasksURL));
+
+  base::RunLoop run_loop;
+  EXPECT_CALL(*service_for_nav_, OnSearchResultsNavigationInSidePanel(_, _))
+      .WillOnce(
+          [&](content::OpenURLParams,
+              base::WeakPtr<ContextualTasksUIInterface>) { run_loop.Quit(); });
+
+  EXPECT_TRUE(service_for_nav_->HandleNavigationImpl(
+      CreateOpenUrlParams(ai_url, /*is_renderer_initiated=*/true),
+      web_contents.get(), /*tab=*/nullptr, /*is_from_embedded_page=*/true,
+      /*from_can_create_window=*/false, /*is_same_site_or_from_ui=*/true,
+      std::nullopt, std::nullopt, blink::mojom::WindowFeatures()));
+  run_loop.Run();
+}
+
 }  // namespace contextual_tasks

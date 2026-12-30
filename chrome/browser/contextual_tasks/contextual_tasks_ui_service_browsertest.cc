@@ -6,9 +6,12 @@
 
 #include <algorithm>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
+#include "base/callback_list.h"
+#include "base/command_line.h"
 #include "base/functional/bind.h"
 #include "base/location.h"
 #include "base/run_loop.h"
@@ -34,6 +37,7 @@
 #include "chrome/browser/contextual_tasks/mock_contextual_tasks_ui_service_delegate.h"
 #include "chrome/browser/feedback/public/feedback_source.h"
 #include "chrome/browser/profiles/profile.h"
+#include "chrome/browser/signin/identity_test_environment_profile_adaptor.h"
 #include "chrome/browser/themes/theme_service.h"
 #include "chrome/browser/themes/theme_service_factory.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
@@ -53,31 +57,44 @@
 #include "components/contextual_tasks/public/features.h"
 #include "components/contextual_tasks/public/host_override.h"
 #include "components/keyed_service/content/browser_context_dependency_manager.h"
+#include "components/keyed_service/core/keyed_service.h"
 #include "components/omnibox/browser/mock_aim_eligibility_service.h"
 #include "components/omnibox/common/omnibox_features.h"
 #include "components/prefs/pref_service.h"
 #include "components/prefs/scoped_user_pref_update.h"
 #include "components/sessions/content/session_tab_helper.h"
+#include "components/signin/public/base/consent_level.h"
+#include "components/signin/public/identity_manager/identity_test_environment.h"
 #include "components/tabs/public/tab_interface.h"
+#include "content/public/browser/browser_context.h"
 #include "content/public/browser/navigation_controller.h"
 #include "content/public/browser/navigation_entry.h"
 #include "content/public/browser/render_frame_host.h"
+#include "content/public/browser/render_widget_host.h"
+#include "content/public/browser/web_contents.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
+#include "content/public/test/content_mock_cert_verifier.h"
 #include "content/public/test/mock_media_session.h"
 #include "content/public/test/test_navigation_observer.h"
+#include "net/base/net_errors.h"
 #include "net/base/url_util.h"
 #include "net/dns/mock_host_resolver.h"
 #include "net/http/http_status_code.h"
+#include "net/test/embedded_test_server/embedded_test_server.h"
 #include "net/test/embedded_test_server/http_request.h"
 #include "net/test/embedded_test_server/http_response.h"
 #include "services/network/public/cpp/shared_url_loader_factory.h"
 #include "testing/gmock/include/gmock/gmock.h"
+#include "third_party/blink/public/common/input/web_input_event.h"
+#include "third_party/blink/public/common/input/web_mouse_event.h"
 #include "ui/base/base_window.h"
 #include "ui/base/mojom/window_open_disposition.mojom.h"
 #include "ui/base/page_transition_types.h"
+#include "ui/events/base_event_utils.h"
 #include "ui/gfx/geometry/rect.h"
 #include "ui/gfx/geometry/size.h"
+#include "url/gurl.h"
 #include "url/origin.h"
 #include "url/url_constants.h"
 
@@ -1720,5 +1737,290 @@ INSTANTIATE_TEST_SUITE_P(All,
                          ContextualTasksLockedFullscreenBrowserTest,
                          testing::Bool());
 #endif  // BUILDFLAG(IS_CHROMEOS)
+
+// Verifies server-redirect containment inside the Contextual Tasks side panel
+// webview. Test bodies and lifecycle hooks run on the browser UI thread, while
+// `HandleHttpsRequest` runs on `https_server_`'s IO thread and accesses only
+// `https_server_` (read-only after startup). `TearDownOnMainThread()` calls
+// `https_server_.ShutdownAndWaitUntilComplete()` and `https_server_` is
+// declared last so its IO thread stops before any fixture member is destroyed.
+class ContextualTasksSidePanelRedirectBrowserTest
+    : public InProcessBrowserTest {
+ public:
+  static constexpr char kAllowedHost[] = "g.ai";
+  static constexpr char kExternalHost[] = "external.test";
+  static constexpr char kTestEmail[] = "user@example.com";
+
+  ContextualTasksSidePanelRedirectBrowserTest()
+      : https_server_(net::EmbeddedTestServer::TYPE_HTTPS) {
+    feature_list_.InitWithFeatures({kContextualTasksSidePanel},
+                                   {kContextualTasksRearchitecture,
+                                    kContextualTasksSidePanelRearchitecture});
+  }
+
+  void SetUp() override {
+    // Safe to use `base::Unretained(this)`: `https_server_` is shut down in
+    // `TearDownOnMainThread()` and declared last so its IO thread stops before
+    // any fixture member accessed by `HandleHttpsRequest` is destroyed.
+    https_server_.RegisterRequestHandler(base::BindRepeating(
+        &ContextualTasksSidePanelRedirectBrowserTest::HandleHttpsRequest,
+        base::Unretained(this)));
+    ASSERT_TRUE(https_server_.InitializeAndListen());
+    InProcessBrowserTest::SetUp();
+  }
+
+  void SetUpCommandLine(base::CommandLine* command_line) override {
+    InProcessBrowserTest::SetUpCommandLine(command_line);
+    mock_cert_verifier_.SetUpCommandLine(command_line);
+  }
+
+  void SetUpInProcessBrowserTestFixture() override {
+    InProcessBrowserTest::SetUpInProcessBrowserTestFixture();
+    create_services_subscription_ =
+        BrowserContextDependencyManager::GetInstance()
+            ->RegisterCreateServicesCallbackForTesting(base::BindRepeating(
+                &ContextualTasksSidePanelRedirectBrowserTest::
+                    OnWillCreateBrowserContextServices,
+                base::Unretained(this)));
+    mock_cert_verifier_.SetUpInProcessBrowserTestFixture();
+  }
+
+  void TearDownInProcessBrowserTestFixture() override {
+    mock_cert_verifier_.TearDownInProcessBrowserTestFixture();
+    InProcessBrowserTest::TearDownInProcessBrowserTestFixture();
+  }
+
+  void SetUpOnMainThread() override {
+    InProcessBrowserTest::SetUpOnMainThread();
+    mock_cert_verifier_.mock_cert_verifier()->set_default_result(net::OK);
+    host_resolver()->AddRule("*", "127.0.0.1");
+    https_server_.StartAcceptingConnections();
+
+    identity_test_env_adaptor_ =
+        std::make_unique<IdentityTestEnvironmentProfileAdaptor>(
+            browser()->GetProfile());
+    signin::IdentityTestEnvironment* identity_env =
+        identity_test_env_adaptor_->identity_test_env();
+    identity_env->MakePrimaryAccountAvailable(kTestEmail,
+                                              signin::ConsentLevel::kSignin);
+    identity_env->SetAutomaticIssueOfAccessTokens(true);
+  }
+
+  void TearDownOnMainThread() override {
+    EXPECT_TRUE(https_server_.ShutdownAndWaitUntilComplete());
+    identity_test_env_adaptor_.reset();
+    InProcessBrowserTest::TearDownOnMainThread();
+  }
+
+ protected:
+  void OnWillCreateBrowserContextServices(content::BrowserContext* context) {
+    IdentityTestEnvironmentProfileAdaptor::
+        SetIdentityTestEnvironmentFactoriesOnBrowserContext(context);
+    AimEligibilityServiceFactory::GetInstance()->SetTestingFactory(
+        context, base::BindRepeating([](content::BrowserContext* ctx)
+                                         -> std::unique_ptr<KeyedService> {
+          Profile* profile = Profile::FromBrowserContext(ctx);
+          auto service =
+              std::make_unique<testing::NiceMock<MockAimEligibilityService>>(
+                  *profile->GetPrefs(), /*template_url_service=*/nullptr,
+                  /*url_loader_factory=*/nullptr,
+                  /*identity_manager=*/nullptr);
+          auto* raw = service.get();
+          ON_CALL(*raw, IsAimEligible()).WillByDefault(testing::Return(true));
+          ON_CALL(*raw, IsCobrowseEligible())
+              .WillByDefault(testing::Return(true));
+          ON_CALL(*raw, IsAimUrl(testing::_, testing::_))
+              .WillByDefault([raw](const GURL& url,
+                                   std::optional<HostOverride> host_override) {
+                return raw->AimEligibilityService::IsAimUrl(url, host_override);
+              });
+          ON_CALL(*raw, IsAimHost(testing::_, testing::_))
+              .WillByDefault([raw](const GURL& url,
+                                   std::optional<HostOverride> host_override) {
+                return raw->AimEligibilityService::IsAimHost(url,
+                                                             host_override);
+              });
+          ON_CALL(*raw, HasAimUrlParams(testing::_))
+              .WillByDefault([raw](const GURL& url) {
+                return raw->AimEligibilityService::HasAimUrlParams(url);
+              });
+          return service;
+        }));
+  }
+
+  std::unique_ptr<net::test_server::HttpResponse> HandleHttpsRequest(
+      const net::test_server::HttpRequest& request) {
+    const GURL request_url = request.GetURL();
+    if (request_url.path() == "/start") {
+      auto response = std::make_unique<net::test_server::BasicHttpResponse>();
+      response->set_code(net::HTTP_OK);
+      response->set_content_type("text/html; charset=utf-8");
+      response->set_content(
+          "<!doctype html><html><body><a id='redirect-link' "
+          "href='/redirect'>go</a></body></html>");
+      return response;
+    }
+    if (request_url.path() == "/redirect") {
+      auto response = std::make_unique<net::test_server::BasicHttpResponse>();
+      response->set_code(net::HTTP_FOUND);
+      response->AddCustomHeader(
+          "Location", https_server_.GetURL(kExternalHost, "/target").spec());
+      return response;
+    }
+    if (request_url.path() == "/target") {
+      auto response = std::make_unique<net::test_server::BasicHttpResponse>();
+      response->set_code(net::HTTP_OK);
+      response->set_content_type("text/html; charset=utf-8");
+      response->set_content(
+          "<!doctype html><html><body>external-target</body></html>");
+      return response;
+    }
+    return nullptr;
+  }
+
+  content::WebContents* OpenLegacySidePanelAndWaitForGuest(
+      const GURL& start_url) {
+    ContextualTasksUiService* ui_service =
+        ContextualTasksUiServiceFactory::GetForBrowserContext(
+            browser()->GetProfile());
+    tabs::TabInterface* active_tab =
+        browser()->GetTabStripModel()->GetActiveTab();
+    ui_service->StartTaskUiInSidePanel(browser(), active_tab, start_url,
+                                       /*session_handle=*/nullptr);
+    auto* controller = ContextualTasksPanelController::From(browser());
+    if (!base::test::RunUntil([&]() {
+          return controller && controller->IsPanelOpenForContextualTask();
+        })) {
+      return nullptr;
+    }
+
+    content::WebContents* panel_contents = controller->GetActiveWebContents();
+    if (!panel_contents) {
+      return nullptr;
+    }
+    content::WebContents* guest_wc = nullptr;
+    if (!base::test::RunUntil([&]() {
+          std::vector<content::WebContents*> inner =
+              panel_contents->GetInnerWebContents();
+          if (inner.empty()) {
+            return false;
+          }
+          guest_wc = inner[0];
+          return guest_wc != nullptr;
+        })) {
+      return nullptr;
+    }
+    if (!base::test::RunUntil([&]() {
+          const GURL& committed = guest_wc->GetLastCommittedURL();
+          return committed.SchemeIs(url::kHttpsScheme) &&
+                 committed.host() == kAllowedHost &&
+                 committed.path() == "/start" && !guest_wc->IsLoading();
+        })) {
+      return nullptr;
+    }
+    return guest_wc;
+  }
+
+  base::test::ScopedFeatureList feature_list_;
+  content::ContentMockCertVerifier mock_cert_verifier_;
+  base::CallbackListSubscription create_services_subscription_;
+  std::unique_ptr<IdentityTestEnvironmentProfileAdaptor>
+      identity_test_env_adaptor_;
+  // Declared last so `~EmbeddedTestServer()` stops its IO thread before any
+  // state accessed by `HandleHttpsRequest` is destroyed.
+  net::EmbeddedTestServer https_server_;
+};
+
+IN_PROC_BROWSER_TEST_F(ContextualTasksSidePanelRedirectBrowserTest,
+                       ParamlessRedirectWithGestureRoutesToTabAndNotGuest) {
+  const GURL start_url =
+      https_server_.GetURL(kAllowedHost, "/start?gsc=2&hl=en&cs=0");
+  const GURL external_url = https_server_.GetURL(kExternalHost, "/target");
+
+  content::WebContents* guest_wc =
+      OpenLegacySidePanelAndWaitForGuest(start_url);
+  ASSERT_NE(guest_wc, nullptr);
+
+  // Trigger a browser-verified user-gestured click on a param-less allowlisted
+  // link that redirects to an external origin. The browser re-dispatch must
+  // enforce containment across the redirect and route the external target to a
+  // tab.
+  blink::WebMouseEvent mouse_event(blink::WebInputEvent::Type::kMouseDown,
+                                   blink::WebInputEvent::kNoModifiers,
+                                   ui::EventTimeForNow());
+  mouse_event.button = blink::WebMouseEvent::Button::kLeft;
+  guest_wc->GetPrimaryMainFrame()
+      ->GetRenderWidgetHost()
+      ->SimulateUserInteraction(mouse_event);
+  ASSERT_TRUE(guest_wc->HasRecentInteraction());
+  ASSERT_TRUE(content::ExecJs(
+      guest_wc, "document.getElementById('redirect-link').click();"));
+
+  content::WebContents* routed_tab_wc = nullptr;
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    TabStripModel* tabs = browser()->GetTabStripModel();
+    for (int i = 0; i < tabs->count(); ++i) {
+      content::WebContents* wc = tabs->GetWebContentsAt(i);
+      if (wc && wc->GetLastCommittedURL() == external_url && !wc->IsLoading()) {
+        routed_tab_wc = wc;
+        return true;
+      }
+    }
+    return false;
+  })) << "guest_url="
+      << guest_wc->GetLastCommittedURL().spec()
+      << " tab_count=" << browser()->GetTabStripModel()->count();
+
+  EXPECT_NE(routed_tab_wc, guest_wc);
+  EXPECT_EQ(guest_wc->GetLastCommittedURL().host(), kAllowedHost);
+  EXPECT_EQ("prompt",
+            content::EvalJs(routed_tab_wc,
+                            "(async () => (await navigator.permissions.query("
+                            "{name: 'clipboard-read'})).state)()",
+                            content::EXECUTE_SCRIPT_NO_USER_GESTURE)
+                .ExtractString());
+}
+
+IN_PROC_BROWSER_TEST_F(ContextualTasksSidePanelRedirectBrowserTest,
+                       ParamlessRedirectWithoutGestureRoutesToTabAndNotGuest) {
+  const GURL start_url =
+      https_server_.GetURL(kAllowedHost, "/start?gsc=2&hl=en&cs=0");
+  const GURL redirect_without_params =
+      https_server_.GetURL(kAllowedHost, "/redirect");
+  const GURL external_url = https_server_.GetURL(kExternalHost, "/target");
+
+  content::WebContents* guest_wc =
+      OpenLegacySidePanelAndWaitForGuest(start_url);
+  ASSERT_NE(guest_wc, nullptr);
+
+  ASSERT_TRUE(content::ExecJs(
+      guest_wc,
+      content::JsReplace("window.location.href = $1;", redirect_without_params),
+      content::EXECUTE_SCRIPT_NO_USER_GESTURE));
+
+  content::WebContents* routed_tab_wc = nullptr;
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    TabStripModel* tabs = browser()->GetTabStripModel();
+    for (int i = 0; i < tabs->count(); ++i) {
+      content::WebContents* wc = tabs->GetWebContentsAt(i);
+      if (wc && wc->GetLastCommittedURL() == external_url && !wc->IsLoading()) {
+        routed_tab_wc = wc;
+        return true;
+      }
+    }
+    return false;
+  })) << "guest_url="
+      << guest_wc->GetLastCommittedURL().spec()
+      << " tab_count=" << browser()->GetTabStripModel()->count();
+
+  EXPECT_NE(routed_tab_wc, guest_wc);
+  EXPECT_EQ(guest_wc->GetLastCommittedURL().host(), kAllowedHost);
+  EXPECT_EQ("prompt",
+            content::EvalJs(routed_tab_wc,
+                            "(async () => (await navigator.permissions.query("
+                            "{name: 'clipboard-read'})).state)()",
+                            content::EXECUTE_SCRIPT_NO_USER_GESTURE)
+                .ExtractString());
+}
 
 }  // namespace contextual_tasks

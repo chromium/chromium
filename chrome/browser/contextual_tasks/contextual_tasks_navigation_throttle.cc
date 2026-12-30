@@ -4,8 +4,10 @@
 
 #include "chrome/browser/contextual_tasks/contextual_tasks_navigation_throttle.h"
 
+#include <cstddef>
 #include <optional>
 #include <tuple>
+#include <vector>
 
 #include "base/functional/bind.h"
 #include "base/memory/weak_ptr.h"
@@ -33,6 +35,7 @@
 #include "content/public/browser/web_contents.h"
 #include "net/base/url_util.h"
 #include "third_party/blink/public/mojom/window_features/window_features.mojom.h"
+#include "url/gurl.h"
 #include "url/origin.h"
 #include "url/url_constants.h"
 
@@ -53,6 +56,35 @@ std::optional<content::GlobalRenderFrameHostToken> ExtractInitiatorFrameToken(
 
 bool ShouldCancelGuestOpenerNavigation(content::NavigationHandle& handle) {
   return handle.IsRendererInitiated() || !handle.GetURL().IsAboutBlank();
+}
+
+bool IsEmbeddedContextualTasksGuest(content::NavigationHandle& handle) {
+  content::WebContents* const web_contents = handle.GetWebContents();
+  content::WebContents* const responsible_web_contents =
+      web_contents->GetResponsibleWebContents();
+  const bool is_from_embedded_page =
+      web_contents != responsible_web_contents || handle.IsGuestViewMainFrame();
+  return is_from_embedded_page && responsible_web_contents &&
+         ContextualTasksUiService::IsContextualTasksUrl(
+             responsible_web_contents->GetLastCommittedURL());
+}
+
+bool ShouldCancelEmbeddedGuestRedirect(content::NavigationHandle& handle) {
+  return handle.WasServerRedirect() && IsEmbeddedContextualTasksGuest(handle) &&
+         !handle.GetURL().SchemeIsHTTPOrHTTPS();
+}
+
+bool IsCrossOriginEmbeddedGuestRedirect(content::NavigationHandle& handle) {
+  if (!handle.WasServerRedirect() || !IsEmbeddedContextualTasksGuest(handle)) {
+    return false;
+  }
+  const std::vector<GURL>& redirect_chain = handle.GetRedirectChain();
+  for (size_t i = 0; i + 1 < redirect_chain.size(); ++i) {
+    if (!url::IsSameOriginWith(redirect_chain[i], handle.GetURL())) {
+      return true;
+    }
+  }
+  return false;
 }
 
 }  // namespace
@@ -118,6 +150,12 @@ ThrottleCheckResult ContextualTasksNavigationThrottle::ProcessNavigation() {
     return PROCEED;
   }
 
+  // Block non-HTTP(S) server redirects inside embedded Contextual Tasks guests
+  // before skipping about:blank and data: URLs below.
+  if (ShouldCancelEmbeddedGuestRedirect(*navigation_handle())) {
+    return CANCEL_AND_IGNORE;
+  }
+
   // Do not intercept about:blank or data: URLs.
   if (navigation_handle()->GetURL().IsAboutBlank() ||
       navigation_handle()->GetURL().SchemeIs(url::kDataScheme)) {
@@ -126,6 +164,12 @@ ThrottleCheckResult ContextualTasksNavigationThrottle::ProcessNavigation() {
 
   content::OpenURLParams url_params =
       content::OpenURLParams::FromNavigationHandle(navigation_handle());
+  // Treat cross-origin server redirects inside embedded Contextual Tasks guests
+  // as renderer-initiated so browser-reissued loads are re-validated by
+  // `HandleNavigation`. Same-origin hops keep their original initiator flag.
+  if (IsCrossOriginEmbeddedGuestRedirect(*navigation_handle())) {
+    url_params.is_renderer_initiated = true;
+  }
   content::RenderFrameHost* verified_initiator_rfh = nullptr;
   if (url_params.is_renderer_initiated && url_params.user_gesture) {
     if (navigation_handle()->GetInitiatorFrameToken().has_value()) {
@@ -201,7 +245,7 @@ ThrottleCheckResult ContextualTasksNavigationThrottle::ProcessNavigation() {
 
   content::SiteInstance* site = navigation_handle()->GetSourceSiteInstance();
   bool is_same_site_or_from_ui =
-      !navigation_handle()->IsRendererInitiated() ||
+      !url_params.is_renderer_initiated ||
       (site && site->IsSameSiteWithURL(navigation_handle()->GetURL()));
 
   std::optional<url::Origin> initiator_origin =

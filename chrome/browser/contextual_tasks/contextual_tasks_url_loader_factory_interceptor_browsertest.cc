@@ -1378,6 +1378,11 @@ IN_PROC_BROWSER_TEST_F(ContextualTasksUrlLoaderFactoryInterceptorBrowserTest,
     NavigateFreshGuestWebviewTo(
         BuildRedirectSourceUrl(kTestHost, external_target));
 
+    // The throttle aborts the cross-origin redirect in the guest and routes the
+    // target to a new tab via `OpenUrl`, which issues the second request
+    // asynchronously without the guest's Authorization header.
+    ASSERT_TRUE(base::test::RunUntil(
+        [&]() { return GetCapturedRedirectRequests().size() >= 2u; }));
     std::vector<CapturedRedirectRequest> captured =
         GetCapturedRedirectRequests();
     ASSERT_EQ(captured.size(), 2u);
@@ -1401,6 +1406,8 @@ IN_PROC_BROWSER_TEST_F(ContextualTasksUrlLoaderFactoryInterceptorBrowserTest,
     GURL http_target = http_server.GetURL(kTestHost, "/redirect-target");
     NavigateFreshGuestWebviewTo(BuildRedirectSourceUrl(kTestHost, http_target));
 
+    ASSERT_TRUE(base::test::RunUntil(
+        [&]() { return GetCapturedRedirectRequests().size() >= 2u; }));
     std::vector<CapturedRedirectRequest> captured =
         GetCapturedRedirectRequests();
     ASSERT_EQ(captured.size(), 2u);

@@ -775,6 +775,7 @@ if (!is_android) {
       "//chrome/browser/profiles:profile_test_util",
       "//chrome/browser/search_engines",
       "//chrome/browser/signin",
+      "//chrome/browser/signin:identity_test_support",
       "//chrome/browser/tab_list",
       "//chrome/browser/ui:browser_actions",
       "//chrome/browser/ui:browser_commands",
@@ -836,6 +837,7 @@ if (!is_android) {
       "//ui/actions",
       "//ui/base",
       "//ui/base/interaction:test_support",
+      "//ui/events:events_base",
       "//ui/webui/tracked_element",
     ]
 
