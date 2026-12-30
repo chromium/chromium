@@ -275,8 +275,7 @@ suite('NewTabPageModulesLaunchpadWidgetTest', () => {
 
         assertTrue(isVisible(module.$.greeting));
         assertEquals(
-            'You have 1 to-do to catch up on',
-            normalizeText(module.$.greeting));
+            'You have 1 to-do to focus on', normalizeText(module.$.greeting));
         assertFalse(isVisible(module.$.emptyStateCard));
         assertTrue(isVisible(module.$.taskList));
         assertTrue(isVisible(module.$.seeMore));
@@ -284,9 +283,9 @@ suite('NewTabPageModulesLaunchpadWidgetTest', () => {
             'chrome://context-hub/#launchpad', module.$.seeMoreLink.href);
         assertEquals('_blank', module.$.seeMoreLink.target);
         assertEquals('noopener', module.$.seeMoreLink.rel);
-        assertEquals('See more', normalizeText(module.$.seeMoreLink));
+        assertEquals('See all', normalizeText(module.$.seeMoreLink));
         assertEquals(
-            'See more Chrome Launchpad to-dos',
+            'See all Chrome Launchpad to-dos',
             module.$.seeMoreLink.getAttribute('aria-label'));
 
         document.body.innerHTML = window.trustedTypes!.emptyHTML;
@@ -314,7 +313,7 @@ suite('NewTabPageModulesLaunchpadWidgetTest', () => {
 
         assertTrue(isVisible(namedModule.$.greeting));
         assertEquals(
-            'Hi Camille 👋 You have 2 to-dos to catch up on',
+            'Hi Camille 👋 You have 2 to-dos to focus on',
             normalizeText(namedModule.$.greeting));
         assertFalse(isVisible(namedModule.$.emptyStateCard));
         assertTrue(isVisible(namedModule.$.taskList));
@@ -408,7 +407,7 @@ suite('NewTabPageModulesLaunchpadWidgetTest', () => {
 
         // Greeting reflects all 5 active tasks, excluding completed/dismissed.
         assertEquals(
-            'You have 5 to-dos to catch up on',
+            'Here are 3 of 5 to-dos to focus on',
             normalizeText(module.$.greeting));
         assertTrue(isVisible(module.$.seeMore));
 
@@ -430,20 +429,19 @@ suite('NewTabPageModulesLaunchpadWidgetTest', () => {
     const module = await createLaunchpadWidget();
 
     assertTrue(isVisible(module.$.moduleHeader));
-    assertFalse(isVisible(module.$.headerActions));
+    assertTrue(isVisible(module.$.headerActions));
+    assertTrue(module.$.refreshButton.disabled);
     assertFalse(isVisible(module.$.greeting));
     assertFalse(isVisible(module.$.emptyStateCard));
     assertFalse(isVisible(module.$.taskList));
     assertTrue(isVisible(module.$.generatingCard));
+    assertFalse(isVisible(module.$.seeMore));
     assertEquals(
-        'Generating your to-dos…', normalizeText(module.$.generatingTitle));
-    assertEquals(
-        'Finding pending tasks in your connected sources.',
-        normalizeText(module.$.generatingDescription));
-    assertEquals(3, module.shadowRoot.querySelectorAll('.shimmer-bar').length);
+        'Finding your to-dos…', normalizeText(module.$.generatingTitle));
+    assertEquals(3, module.shadowRoot.querySelectorAll('.shimmer-row').length);
     const announcementEvent: CrA11yAnnouncerMessagesSentEvent = await announced;
     assertDeepEquals(
-        ['Generating your to-dos…'], announcementEvent.detail.messages);
+        ['Finding your to-dos…'], announcementEvent.detail.messages);
 
     // Receiving tasks before generation completes keeps the initial shimmer
     // latched without flashing the refresh spinner or announcing again.
@@ -546,11 +544,12 @@ suite('NewTabPageModulesLaunchpadWidgetTest', () => {
         await microtasksFinished();
 
         assertTrue(isVisible(slowModule.$.generatingCard));
-        assertFalse(isVisible(slowModule.$.headerActions));
+        assertTrue(isVisible(slowModule.$.headerActions));
+        assertTrue(slowModule.$.refreshButton.disabled);
         const announcementEvent: CrA11yAnnouncerMessagesSentEvent =
             await announced;
         assertDeepEquals(
-            ['Generating your to-dos…'], announcementEvent.detail.messages);
+            ['Finding your to-dos…'], announcementEvent.detail.messages);
 
         slowResolver.resolve({
           tasks: [createTask({id: 'cold-1', title: 'Cold Server Task'})],
@@ -750,13 +749,15 @@ suite('NewTabPageModulesLaunchpadWidgetTest', () => {
         shimmerTimeout[0]();
         await microtasksFinished();
         assertTrue(isVisible(module.$.generatingCard));
+        assertTrue(isVisible(module.$.headerActions));
+        assertFalse(isVisible(module.$.updatedText));
         const shimmerEvent: CrA11yAnnouncerMessagesSentEvent =
             await shimmerAnnounced;
         assertDeepEquals(
-            ['Generating your to-dos…'], shimmerEvent.detail.messages);
+            ['Finding your to-dos…'], shimmerEvent.detail.messages);
 
-        // Once getTasks() resolves while still generating, the header becomes
-        // visible and announces the active refresh once.
+        // Once getTasks() resolves while still generating, #refreshingStatus
+        // becomes visible and announces the active refresh once.
         const refreshAnnounced =
             eventToPromise('cr-a11y-announcer-messages-sent', document.body);
         getTasksResolver.resolve({
@@ -831,12 +832,13 @@ suite('NewTabPageModulesLaunchpadWidgetTest', () => {
         });
         await microtasksFinished();
         assertTrue(isVisible(emptyModule.$.generatingCard));
-        assertFalse(isVisible(emptyModule.$.headerActions));
+        assertTrue(isVisible(emptyModule.$.headerActions));
+        assertTrue(emptyModule.$.refreshButton.disabled);
         assertFalse(isVisible(emptyModule.$.taskList));
         const initialEvent: CrA11yAnnouncerMessagesSentEvent =
             await initialAnnounced;
         assertDeepEquals(
-            ['Generating your to-dos…'], initialEvent.detail.messages);
+            ['Finding your to-dos…'], initialEvent.detail.messages);
       });
 
   test(
@@ -854,7 +856,9 @@ suite('NewTabPageModulesLaunchpadWidgetTest', () => {
         shimmerTimeout[0]();
         await microtasksFinished();
         assertTrue(isVisible(module.$.generatingCard));
-        await assertAnnounced(shimmerAnnounced, ['Generating your to-dos…']);
+        assertTrue(isVisible(module.$.headerActions));
+        assertFalse(isVisible(module.$.updatedText));
+        await assertAnnounced(shimmerAnnounced, ['Finding your to-dos…']);
 
         const errorAnnounced = listenForAnnouncement();
         getTasksResolver.reject(new Error('Mojo failure'));
@@ -1696,10 +1700,11 @@ suite('NewTabPageModulesLaunchpadWidgetTest', () => {
         emptyModule.$.refreshButton.click();
         await microtasksFinished();
         assertTrue(isVisible(emptyModule.$.generatingCard));
-        assertFalse(isVisible(emptyModule.$.headerActions));
+        assertTrue(isVisible(emptyModule.$.headerActions));
+        assertTrue(emptyModule.$.refreshButton.disabled);
         assertFalse(isVisible(emptyModule.$.errorStatus));
         await assertAnnounced(
-            emptyGeneratingAnnounced, ['Generating your to-dos…']);
+            emptyGeneratingAnnounced, ['Finding your to-dos…']);
 
         const emptyErrorAnnounced = listenForAnnouncement();
         emptyFailGen.resolve({success: false});
@@ -2257,7 +2262,7 @@ suite('NewTabPageModulesLaunchpadWidgetTest', () => {
         const module = await createLaunchpadWidget();
 
         assertEquals(
-            'You have 4 to-dos to catch up on',
+            'Here are 3 of 4 to-dos to focus on',
             normalizeText(module.$.greeting));
         let items = Array.from(module.$.taskList.shadowRoot.querySelectorAll(
             'ntp-launchpad-task-item'));
@@ -2283,8 +2288,7 @@ suite('NewTabPageModulesLaunchpadWidgetTest', () => {
         await pushTasks(afterCompleteTasks);
 
         assertEquals(
-            'You have 3 to-dos to catch up on',
-            normalizeText(module.$.greeting));
+            'You have 3 to-dos to focus on', normalizeText(module.$.greeting));
         items = Array.from(module.$.taskList.shadowRoot.querySelectorAll(
             'ntp-launchpad-task-item'));
         assertDeepEquals(
@@ -2996,14 +3000,16 @@ suite('NewTabPageModulesLaunchpadWidgetTest', () => {
         assertFalse(isVisible(module.$.seeMore));
         assertFalse(isVisible(module.$.feedbackLink));
 
-        // Still hidden during full-card initial generation shimmer.
+        // Footer shows "Give feedback" (without #seeMoreLink) during
+        // full-card initial generation shimmer.
         resolver.resolve({
           tasks: [],
           metadata: createMetadata({isGenerating: true}),
         });
         await microtasksFinished();
-        assertFalse(isVisible(module.$.seeMore));
-        assertFalse(isVisible(module.$.feedbackLink));
+        assertTrue(isVisible(module.$.seeMore));
+        assertFalse(isVisible(module.$.seeMoreLink));
+        assertTrue(isVisible(module.$.feedbackLink));
 
         // Visible in zero/empty state once generation finishes, aligned to the
         // inline-end in the footer alongside #seeMoreLink ("Open full page").
@@ -3216,6 +3222,30 @@ suite('NewTabPageModulesLaunchpadWidgetTest', () => {
         assertFalse(realItems[0]!.$.completeButton.disabled);
         assertFalse(realItems[0]!.$.ctaButton.disabled);
         assertFalse(realItems[0]!.$.moreActionsButton.disabled);
+      });
+
+  test(
+      'hides sample back link when remote initial generation starts with feedback',
+      async () => {
+        loadTimeData.overrideValues({
+          launchpadFeedbackUrl: 'https://feedback.example.com/',
+        });
+        handler.setResultFor('getTasks', Promise.resolve({
+          tasks: [],
+          metadata: createMetadata({hasError: true}),
+        }));
+        const module = await createLaunchpadWidget();
+
+        module.$.seeSampleTodosLink.click();
+        await microtasksFinished();
+        assertTrue(isVisible(module.$.sampleBackLink));
+        assertTrue(isVisible(module.$.feedbackLink));
+
+        await pushMetadata({isGenerating: true});
+        assertTrue(isVisible(module.$.generatingCard));
+        assertTrue(isVisible(module.$.seeMore));
+        assertTrue(isVisible(module.$.feedbackLink));
+        assertFalse(isVisible(module.$.sampleBackLink));
       });
 
   test(

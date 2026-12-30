@@ -125,14 +125,11 @@ ntp-module-header {
 }
 
 #generatingCard {
-  background-color: var(--color-new-tab-page-module-item-background);
-  border-radius: var(--ntp-module-item-border-radius, 12px);
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
   gap: 12px;
   margin: 0 8px 8px;
-  padding: 16px;
 }
 
 #generatingTitle {
@@ -140,25 +137,29 @@ ntp-module-header {
   font-size: 16px;
   font-weight: 500;
   line-height: 24px;
-  margin: 0;
+  margin: 0 12px;
 }
 
-#generatingDescription {
-  color: var(--color-new-tab-page-secondary-foreground);
-  font-size: var(--ntp-module-text-size, 13px);
-  font-weight: 400;
-  line-height: var(--ntp-module-line-height, 20px);
-  margin: 0;
-}
-
-#shimmerBars {
+#shimmerRows {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 2px;
   width: 100%;
 }
 
-.shimmer-bar {
+.shimmer-row {
+  align-items: center;
+  background-color: var(--color-new-tab-page-module-item-background);
+  border-radius: var(--ntp-module-item-border-radius, 12px);
+  box-sizing: border-box;
+  display: flex;
+  gap: 12px;
+  padding: 12px 16px;
+}
+
+.shimmer-circle,
+.shimmer-bar,
+.shimmer-pill {
   background: linear-gradient(
       90deg,
       var(--color-loading-gradient-middle) 0%,
@@ -166,9 +167,26 @@ ntp-module-header {
       var(--color-loading-gradient-middle) 66.67%,
       var(--color-loading-gradient-end) 100%);
   background-size: 300% 100%;
-  border-radius: 8px;
-  box-sizing: border-box;
-  height: 24px;
+  flex-shrink: 0;
+}
+
+.shimmer-circle {
+  border-radius: 50%;
+  height: 20px;
+  width: 20px;
+}
+
+.shimmer-lines {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.shimmer-bar {
+  border-radius: 7px;
+  height: 14px;
   transform-origin: left;
   width: 100%;
 }
@@ -177,8 +195,18 @@ ntp-module-header {
   transform-origin: right;
 }
 
-.shimmer-bar:nth-child(3) {
-  width: 67.8%;
+.shimmer-title {
+  width: 52%;
+}
+
+.shimmer-subtitle {
+  width: 70%;
+}
+
+.shimmer-pill {
+  border-radius: 9999px;
+  height: 28px;
+  width: 64px;
 }
 
 /* cr_shared_vars.css only defines --cr-animations-disabled: 1 under
@@ -193,7 +221,9 @@ ntp-module-header {
     animation: launchpad-card-in 560ms cubic-bezier(0.22, 1, 0.36, 1) both;
   }
 
-  .shimmer-bar {
+  .shimmer-circle,
+  .shimmer-bar,
+  .shimmer-pill {
     animation: launchpad-loader-colors 1.2s linear infinite;
   }
 
@@ -203,11 +233,11 @@ ntp-module-header {
         launchpad-loader-colors 1.2s linear infinite;
   }
 
-  :host(:not([suppress-entry-animation])) .shimmer-bar:nth-child(2) {
+  :host(:not([suppress-entry-animation])) .shimmer-row:nth-child(2) .shimmer-bar {
     animation-delay: 150ms, 0ms;
   }
 
-  :host(:not([suppress-entry-animation])) .shimmer-bar:nth-child(3) {
+  :host(:not([suppress-entry-animation])) .shimmer-row:nth-child(3) .shimmer-bar {
     animation-delay: 300ms, 0ms;
   }
 }
@@ -432,7 +462,8 @@ ntp-module-header {
 /* 1-column widget widths (< 460px, e.g. NTP narrow 312px and medium 360px):
  * compact greeting typography and hide header status text. */
 @container (max-width: 459px) {
-  #greeting {
+  #greeting,
+  #generatingTitle {
     font-size: 14px;
     line-height: 20px;
   }
@@ -458,12 +489,14 @@ ntp-module-header {
 
   #emptyStateCard,
   #errorStateCard,
-  #generatingCard {
+  .shimmer-row {
     outline: var(--cr-border-hcm);
     outline-offset: -2px;
   }
 
-  .shimmer-bar {
+  .shimmer-circle,
+  .shimmer-bar,
+  .shimmer-pill {
     border: 1px solid CanvasText;
   }
 
@@ -487,6 +520,10 @@ ntp-module-header {
 
 :host-context([widget-platform-enabled]) #errorStatus {
   margin-inline: 0;
+}
+
+:host-context([widget-platform-enabled]) #generatingTitle {
+  margin: 12px 0 0;
 }
 
 :host-context([widget-platform-enabled]) #greetingRow {

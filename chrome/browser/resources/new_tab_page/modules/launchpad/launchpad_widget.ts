@@ -151,7 +151,6 @@ export interface LaunchpadWidgetElement {
     errorStatus: HTMLElement,
     feedbackLink: HTMLAnchorElement,
     generatingCard: HTMLElement,
-    generatingDescription: HTMLElement,
     generatingTitle: HTMLElement,
     greeting: HTMLElement,
     greetingRow: HTMLElement,
@@ -326,7 +325,7 @@ export class LaunchpadWidgetElement extends LaunchpadWidgetElementBase {
     // finalized.
     if (changedPrivateProperties.has('isRunningInitialGeneration_') &&
         this.isRunningInitialGeneration_) {
-      getAnnouncerInstance().announce('Generating your to-dos…');
+      getAnnouncerInstance().announce('Finding your to-dos…');
     } else if (
         changedPrivateProperties.has('isRefreshing_') && this.isRefreshing_ &&
         !this.isRunningInitialGeneration_) {
@@ -353,14 +352,21 @@ export class LaunchpadWidgetElement extends LaunchpadWidgetElementBase {
     }
   }
 
-  // Hides header actions, greeting, empty state, and task list while initial
-  // loading is pending or the full-card shimmer is active.
+  // Hides header actions during the initial 400ms wait before body content or
+  // the generating skeleton is shown.
+  protected isHeaderActionsHidden_(): boolean {
+    return this.isAwaitingInitialLoad_ && !this.isRunningInitialGeneration_;
+  }
+
+  // Hides greeting, empty state, and task list while initial loading is
+  // pending or the full-card shimmer is active.
   protected isBodyHidden_(): boolean {
     return this.isAwaitingInitialLoad_ || this.isRunningInitialGeneration_;
   }
 
   protected isShowingSampleTasks_(): boolean {
-    return this.visibleTasks_.length === 0 && this.showSampleTasks_;
+    return !this.isBodyHidden_() && this.visibleTasks_.length === 0 &&
+        this.showSampleTasks_;
   }
 
   protected isErrorStatusHidden_(): boolean {
@@ -379,12 +385,14 @@ export class LaunchpadWidgetElement extends LaunchpadWidgetElementBase {
   }
 
   protected isSeeMoreHidden_(): boolean {
-    return this.isBodyHidden_();
+    return this.isBodyHidden_() &&
+        !(this.isRunningInitialGeneration_ && Boolean(this.feedbackFormUrl_));
   }
 
   protected isSeeMoreLinkHidden_(): boolean {
-    return (this.getDisplayedTasks_().length === 0 &&
-            this.isEmptyStateHidden_()) ||
+    return this.isRunningInitialGeneration_ ||
+        (this.getDisplayedTasks_().length === 0 &&
+         this.isEmptyStateHidden_()) ||
         this.isShowingSampleTasks_();
   }
 
@@ -398,13 +406,13 @@ export class LaunchpadWidgetElement extends LaunchpadWidgetElementBase {
 
   protected getSeeMoreLinkText_(): string {
     return this.getDisplayedTasks_().length === 0 ? 'Open full page' :
-                                                    'See more';
+                                                    'See all';
   }
 
   protected getSeeMoreLinkAriaLabel_(): string {
     return this.getDisplayedTasks_().length === 0 ?
         'Open full page for Chrome Launchpad to-dos' :
-        'See more Chrome Launchpad to-dos';
+        'See all Chrome Launchpad to-dos';
   }
 
   protected getMenuItems_(): MenuItem[] {
@@ -420,9 +428,20 @@ export class LaunchpadWidgetElement extends LaunchpadWidgetElementBase {
     ];
   }
 
+  private isCappedTaskList_(): boolean {
+    return this.totalActiveTaskCount_ > MAX_VISIBLE_TASKS;
+  }
+
+  protected getGreetingPrefix_(): string {
+    return this.isCappedTaskList_() ? 'Here are' : 'You have';
+  }
+
   // TODO(b/585642638): Localize to-do count string via PluralStringProxy once
   // UX copy is finalized.
   protected getTodoCountText_(): string {
+    if (this.isCappedTaskList_()) {
+      return `${MAX_VISIBLE_TASKS} of ${this.totalActiveTaskCount_} to-dos`;
+    }
     return this.totalActiveTaskCount_ === 1 ?
         '1 to-do' :
         `${this.totalActiveTaskCount_} to-dos`;

@@ -8,13 +8,14 @@
   <!-- TODO(b/585642638): Localize header refresh strings once UX copy is
        finalized. -->
   <div id="headerActions" slot="title-actions"
-      ?hidden="${this.isBodyHidden_()}">
+      ?hidden="${this.isHeaderActionsHidden_()}">
     <div id="refreshingStatus" ?hidden="${!this.isRefreshing_}">
       <span id="refreshSpinner" class="spinner" aria-hidden="true"></span>
       <span id="refreshingText">Refreshing…</span>
     </div>
     <span id="updatedText"
-        ?hidden="${this.isRefreshing_ || !this.lastUpdatedText_}">
+        ?hidden="${this.isRefreshing_ || this.isRunningInitialGeneration_ ||
+            !this.lastUpdatedText_}">
       ${this.lastUpdatedText_}
     </span>
     <cr-icon-button id="refreshButton" class="icon-refresh no-overlap"
@@ -39,20 +40,25 @@
     ${this.userName_ ?
       html`Hi ${this.userName_} <span aria-hidden="true">👋</span> ` :
       ''}${!this.isShowingSampleTasks_() ?
-      html`You have <span id="todoCount">${this.getTodoCountText_()}</span>
-          to catch up on` :
+      html`${this.getGreetingPrefix_()}
+          <span id="todoCount">${this.getTodoCountText_()}</span>
+          to focus on` :
       html`Here’s what your to-dos could look like`}
   </div>
 </div>
 <div id="generatingCard" ?hidden="${!this.isRunningInitialGeneration_}">
-  <p id="generatingTitle">Generating your to-dos…</p>
-  <p id="generatingDescription">
-    Finding pending tasks in your connected sources.
-  </p>
-  <div id="shimmerBars" aria-hidden="true">
-    <div class="shimmer-bar"></div>
-    <div class="shimmer-bar"></div>
-    <div class="shimmer-bar"></div>
+  <p id="generatingTitle">Finding your to-dos…</p>
+  <div id="shimmerRows" aria-hidden="true">
+    ${[0, 1, 2].map(() => html`
+      <div class="shimmer-row">
+        <div class="shimmer-circle"></div>
+        <div class="shimmer-lines">
+          <div class="shimmer-bar shimmer-title"></div>
+          <div class="shimmer-bar shimmer-subtitle"></div>
+        </div>
+        <div class="shimmer-pill"></div>
+      </div>
+    `)}
   </div>
 </div>
 <div id="emptyStateCard" ?hidden="${this.isEmptyStateHidden_()}">
