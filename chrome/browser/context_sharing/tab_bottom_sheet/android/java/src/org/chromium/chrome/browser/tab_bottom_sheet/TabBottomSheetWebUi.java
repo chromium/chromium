@@ -199,12 +199,9 @@ public class TabBottomSheetWebUi {
         // ThinWebView creates an orphaned WindowAndroid. We explicitly map the host
         // activity's KeyboardShortcutsDelegate to this orphaned window so that
         // keyboard shortcuts (Ctrl+T, etc.) aren't swallowed by Bottom Sheet WebUIs.
+        forwardKeyboardShortcutsDelegate(mContext, mWebContents);
         WindowAndroid thinWindow = mWebContents.getTopLevelNativeWindow();
         if (thinWindow != null) {
-            Activity activity = ContextUtils.activityFromContext(mContext);
-            if (activity instanceof KeyboardShortcutsDelegate) {
-                thinWindow.setKeyboardShortcutsDelegate((KeyboardShortcutsDelegate) activity);
-            }
             // Forward the host WindowAndroid so permission requests from ThinWebView
             // are routed through the host activity and resolved when onRequestPermissionsResult
             // fires.
@@ -270,29 +267,54 @@ public class TabBottomSheetWebUi {
     }
 
     private void setupViewAndroidDelegate(ContentView contentView) {
+        assertNonNull(mWebContents);
+        attachViewAndroidDelegate(mWebContents, contentView, mWindowAndroid);
+    }
+
+    /**
+     * Attaches or re-attaches {@code contentView} and {@code windowAndroid} as the delegates for
+     * {@code webContents}, reusing any existing {@link ViewAndroidDelegate}.
+     */
+    static void attachViewAndroidDelegate(
+            WebContents webContents,
+            ContentView contentView,
+            WindowAndroid windowAndroid) {
         // Most systems assume ViewAndroidDelegate is created alongside WebContents and never
         // changes. SelectionPopupControllerImpl is an example of a system that does this so if
         // we don't reuse the existing delegate, popups will break.
-        assertNonNull(mWebContents);
-        ViewAndroidDelegate viewDelegate = mWebContents.getViewAndroidDelegate();
+        ViewAndroidDelegate viewDelegate = webContents.getViewAndroidDelegate();
         if (viewDelegate == null) {
-            mWebContents.setDelegates(
+            webContents.setDelegates(
                     VersionInfo.getProductVersion(),
                     ViewAndroidDelegate.createBasicDelegate(contentView),
                     contentView,
-                    mWindowAndroid,
+                    windowAndroid,
                     WebContents.createDefaultInternalsHolder());
         } else {
             // This mirrors the internal updates that happen in setDelegates for the things
             // that may have changed (contentView and WindowAndroid).
-            mWebContents.setTopLevelNativeWindow(mWindowAndroid);
+            webContents.setTopLevelNativeWindow(windowAndroid);
             viewDelegate.setContainerView(contentView);
 
             // Working with this in a test is impossible as ViewEventSinkImpl is final and
             // WebContentsImpl is not reachable to mock. As such, we need to skip this step in
             // test mode.
             if (!sInTestMode) {
-                ViewEventSink.from(mWebContents).setAccessDelegate(contentView);
+                ViewEventSink.from(webContents).setAccessDelegate(contentView);
+            }
+        }
+    }
+
+    /**
+     * Forwards the host activity's {@link KeyboardShortcutsDelegate} to the ThinWebView's
+     * orphaned {@link WindowAndroid} so keyboard shortcuts aren't swallowed by WebUIs.
+     */
+    static void forwardKeyboardShortcutsDelegate(Context context, WebContents webContents) {
+        WindowAndroid thinWindow = webContents.getTopLevelNativeWindow();
+        if (thinWindow != null) {
+            Activity activity = ContextUtils.activityFromContext(context);
+            if (activity instanceof KeyboardShortcutsDelegate) {
+                thinWindow.setKeyboardShortcutsDelegate((KeyboardShortcutsDelegate) activity);
             }
         }
     }
@@ -357,13 +379,22 @@ public class TabBottomSheetWebUi {
         return mWebContents;
     }
 
-    private void releaseCurrentWebContents() {
-        if (mWebContents != null && !mWebContents.isDestroyed()) {
-            ViewAndroidDelegate viewDelegate = mWebContents.getViewAndroidDelegate();
-            if (viewDelegate == null || viewDelegate.getContainerView() == mContentView) {
-                mWebContents.setTopLevelNativeWindow(null);
+    /**
+     * Detaches {@code webContents} from its top-level native window if it is still alive and owned
+     * by {@code contentView}.
+     */
+    static void releaseWebContentsWindow(
+            @Nullable WebContents webContents, @Nullable ContentView contentView) {
+        if (webContents != null && !webContents.isDestroyed()) {
+            ViewAndroidDelegate viewDelegate = webContents.getViewAndroidDelegate();
+            if (viewDelegate == null || viewDelegate.getContainerView() == contentView) {
+                webContents.setTopLevelNativeWindow(null);
             }
         }
+    }
+
+    private void releaseCurrentWebContents() {
+        releaseWebContentsWindow(mWebContents, mContentView);
         mWebContents = null;
         // The released ContentView may not report losing focus, e.g. while it ignores clearFocus.
         if (mContentView != null && mFocusChangeListener != null) {

@@ -148,6 +148,10 @@ public class CoBrowseViewFactory {
                 clientType,
                 containerType,
                 webUi,
+                containerType == CoBrowseContainerType.SIDE_PANEL
+                        ? new TabBottomSheetAuxiliaryWebContentsHost(
+                                mActivity, mWindowAndroid, backgroundColor)
+                        : null,
                 backgroundColor,
                 placeholderElemColor,
                 bottomSheetContentProvider,

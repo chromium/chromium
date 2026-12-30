@@ -41,6 +41,7 @@ found in the LICENSE file.
     <dimen name="tab_bottom_sheet_skeleton_pill_margin_top">20dp</dimen>
     <dimen name="tab_bottom_sheet_skeleton_pill_radius">28dp</dimen>
     <dimen name="tab_bottom_sheet_skeleton_spacing">16dp</dimen>
+    <dimen name="tab_bottom_sheet_toolbar_height">46dp</dimen>
     <dimen name="tab_bottom_sheet_web_ui_top_margin">18dp</dimen>
     <!-- go/keep-sorted end -->
 </resources>

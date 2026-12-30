@@ -15,39 +15,60 @@ found in the LICENSE file.
     android:focusable="true"
     android:focusableInTouchMode="true">
 
-    <!-- Tab Bottom Sheet Content: Appears when BottomSheet is expanded -->
+    <!-- Tab Bottom Sheet Content: Appears when BottomSheet is expanded.
+         Kept as a FrameLayout so callers like GlicBottomSheetContent.mountNativeFre()
+         can add match_parent overlays directly without displacing content. -->
     <FrameLayout
         android:id="@+id/expanded_content_group"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:visibility="visible">
 
-        <!-- Empty Placeholder View (renders behind web_ui_container) -->
-        <org.chromium.components.browser_ui.widget.text.TextViewWithCompoundDrawables
-            android:id="@+id/empty_placeholder_container"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_gravity="center"
-            android:gravity="center"
-            android:drawablePadding="@dimen/tab_bottom_sheet_placeholder_drawable_padding"
-            android:padding="@dimen/tab_bottom_sheet_placeholder_padding"
-            android:textAppearance="@style/TextAppearance.TextMedium.Secondary"
-            android:visibility="gone" />
-
-        <!-- Web UI Container -->
-        <org.chromium.chrome.browser.tab_bottom_sheet.TabBottomSheetWebUiContainer
-            android:id="@+id/web_ui_container"
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:layout_marginTop="@dimen/tab_bottom_sheet_web_ui_top_margin"/>
-
-        <!-- Native Loading Placeholder (shown above web_ui_container) -->
+        <!-- Content Area (declared before toolbar_container_stub so view-tree walks like
+             SidePanelContainerCoordinatorImpl.findThinWebView() hit web_ui_container first;
+             shifted down via topMargin when the toolbar is visible). -->
         <FrameLayout
-            android:id="@+id/loading_placeholder_container"
+            android:id="@+id/content_container"
             android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:layout_marginTop="@dimen/tab_bottom_sheet_web_ui_top_margin"
-            android:visibility="gone" />
+            android:layout_height="match_parent">
+
+            <!-- Empty Placeholder View (renders behind web_ui_container) -->
+            <org.chromium.components.browser_ui.widget.text.TextViewWithCompoundDrawables
+                android:id="@+id/empty_placeholder_container"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="center"
+                android:gravity="center"
+                android:drawablePadding="@dimen/tab_bottom_sheet_placeholder_drawable_padding"
+                android:padding="@dimen/tab_bottom_sheet_placeholder_padding"
+                android:textAppearance="@style/TextAppearance.TextMedium.Secondary"
+                android:visibility="gone" />
+
+            <!-- Web UI Container -->
+            <org.chromium.chrome.browser.tab_bottom_sheet.TabBottomSheetWebUiContainer
+                android:id="@+id/web_ui_container"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:layout_marginTop="@dimen/tab_bottom_sheet_web_ui_top_margin"/>
+
+            <!-- Native Loading Placeholder (shown above web_ui_container) -->
+            <FrameLayout
+                android:id="@+id/loading_placeholder_container"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:layout_marginTop="@dimen/tab_bottom_sheet_web_ui_top_margin"
+                android:visibility="gone" />
+        </FrameLayout>
+
+        <!-- Optional Persistent Top Toolbar WebUI Container (46dp), lazily inflated on
+             SIDE_PANEL only so Glic and BOTTOM_SHEET pay no view-depth overhead. -->
+        <ViewStub
+            android:id="@+id/toolbar_container_stub"
+            android:inflatedId="@+id/toolbar_container"
+            android:layout="@layout/tab_bottom_sheet_toolbar"
+            android:layout_width="match_parent"
+            android:layout_height="@dimen/tab_bottom_sheet_toolbar_height"
+            android:layout_gravity="top" />
     </FrameLayout>
 
     <!-- Peek View: Appears when BottomSheet is collapsed -->

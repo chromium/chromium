@@ -340,6 +340,6 @@ public class TabBottomSheetUtilsUnitTest {
         assertNotNull(expandedGroup);
         View webUiContainer = TabBottomSheetUtils.getWebUiContainer(sheetView);
         assertNotNull(webUiContainer);
-        assertEquals(expandedGroup, webUiContainer.getParent());
+        assertEquals(webUiContainer, expandedGroup.findViewById(R.id.web_ui_container));
     }
 }

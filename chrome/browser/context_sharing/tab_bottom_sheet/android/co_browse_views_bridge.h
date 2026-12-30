@@ -69,6 +69,11 @@ class CoBrowseViewsBridge : public content::WebContentsObserver {
   void SetWebContents(content::WebContents* web_contents, bool request_focus);
   void DidChangeCloseSignalInterceptStatus();
 
+  // Sets the web contents for the 46dp top toolbar container. Passing nullptr
+  // detaches and hides the toolbar. A non-null `web_contents` is observed
+  // without taking ownership and automatically detached if destroyed.
+  void SetToolbarWebContents(content::WebContents* web_contents);
+
   // Updates whether the native loading placeholder is shown. While loading, the
   // placeholder covers the web UI even if a `WebContents` is attached.
   void SetIsLoading(bool is_loading);
@@ -80,6 +85,10 @@ class CoBrowseViewsBridge : public content::WebContentsObserver {
   // WebContents reference.
   bool HasJavaWebContentsForTesting() const;
 
+  // Returns true if the Java CoBrowseViews currently holds a non-null toolbar
+  // WebContents reference.
+  bool HasJavaToolbarWebContentsForTesting() const;
+
   // Returns true if the Java CoBrowseViews currently shows the empty
   // placeholder.
   bool IsEmptyPlaceholderVisibleForTesting() const;
@@ -88,6 +97,20 @@ class CoBrowseViewsBridge : public content::WebContentsObserver {
   void WebContentsDestroyed() override;
 
  private:
+  class AuxiliaryWebContentsObserver : public content::WebContentsObserver {
+   public:
+    explicit AuxiliaryWebContentsObserver(base::RepeatingClosure on_destroyed);
+    ~AuxiliaryWebContentsObserver() override;
+
+    void SetWebContents(content::WebContents* web_contents);
+
+    // content::WebContentsObserver:
+    void WebContentsDestroyed() override;
+
+   private:
+    base::RepeatingClosure on_destroyed_;
+  };
+
   void DestroyCoBrowseViews();
   TabAndroid* GetTabAndroid() const;
   void SetTabActive(bool is_tab_active);
@@ -106,6 +129,7 @@ class CoBrowseViewsBridge : public content::WebContentsObserver {
   base::RepeatingClosure close_callback_;
   bool is_loading_ = false;
   bool is_tab_active_ = false;
+  AuxiliaryWebContentsObserver toolbar_web_contents_observer_;
   jni_zero::ScopedJavaGlobalRef<JCoBrowseViews> java_co_browse_views_;
   jni_zero::ScopedJavaGlobalRef<JCoBrowseComponentProvider>
       bottom_sheet_content_provider_;

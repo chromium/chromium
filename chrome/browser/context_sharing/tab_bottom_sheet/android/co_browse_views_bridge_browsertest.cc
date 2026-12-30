@@ -21,6 +21,7 @@
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/browser_window/public/create_browser_window.h"
 #include "chrome/browser/ui/color/chrome_color_id.h"
+#include "chrome/test/base/chrome_test_utils.h"
 #include "chrome/test/base/platform_browser_test.h"
 #include "components/sessions/core/session_id.h"
 #include "components/tabs/public/tab_interface.h"
@@ -325,6 +326,75 @@ IN_PROC_BROWSER_TEST_F(CoBrowseViewsBridgeBrowserTest,
   EXPECT_TRUE(will_deactivate_called);
   EXPECT_FALSE(tab2_views_bridge.IsEmptyPlaceholderVisibleForTesting());
   EXPECT_TRUE(tab1_views_bridge.IsEmptyPlaceholderVisibleForTesting());
+}
+
+IN_PROC_BROWSER_TEST_F(CoBrowseViewsBridgeBrowserTest,
+                       ToolbarWebContentsLifecycleAndWindowMove) {
+  TabListInterface* tab_list1 = GetTabListInterface();
+  ASSERT_TRUE(tab_list1);
+  tabs::TabInterface* tab1 = tab_list1->GetActiveTab();
+  ASSERT_TRUE(tab1);
+  ASSERT_TRUE(base::test::RunUntil([tab1]() {
+    return tab1->GetContents()->GetTopLevelNativeWindow() != nullptr;
+  }));
+
+  // Keep a second tab in window 1 so moving tab1 to window 2 does not close
+  // window 1.
+  std::unique_ptr<content::WebContents> wc2 = content::WebContents::Create(
+      content::WebContents::CreateParams(GetProfile()));
+  tabs::TabInterface* tab2 = tab_list1->InsertWebContentsAt(
+      /*index=*/1, std::move(wc2), /*should_pin=*/false, std::nullopt);
+  ASSERT_TRUE(tab2);
+
+  base::test::TestFuture<BrowserWindowInterface*> future;
+  chrome_test_utils::CreateBrowserWindowForTesting(
+      BrowserWindowCreateParams(*GetProfile(), /*from_user_gesture=*/false),
+      future.GetCallback());
+  BrowserWindowInterface* window2 = future.Get();
+  ASSERT_TRUE(window2);
+
+  JNIEnv* env = jni_zero::AttachCurrentThread();
+  jni_zero::ScopedJavaLocalRef<JCoBrowseComponentProvider> provider =
+      CreateTestProvider(env);
+
+  CoBrowseViewsBridge views_bridge(
+      *tab1, TabBottomSheetClientType::kContextualTasks,
+      CoBrowseContainerType::kSidePanel, provider,
+      /*enable_pinch_to_zoom=*/false, kColorSidePanelContentBackground,
+      ui::kColorSysSurface1);
+
+  std::unique_ptr<content::WebContents> toolbar_wc =
+      content::WebContents::Create(
+          content::WebContents::CreateParams(GetProfile()));
+
+  // Setting toolbar WebContents before views are created replays on creation.
+  views_bridge.SetToolbarWebContents(toolbar_wc.get());
+  views_bridge.SetWebContents(nullptr, /*request_focus=*/false);
+  jni_zero::ScopedJavaLocalRef<JCoBrowseViews> j_views_before =
+      views_bridge.GetCoBrowseViews();
+  ASSERT_FALSE(j_views_before.is_null());
+  EXPECT_TRUE(views_bridge.HasJavaToolbarWebContentsForTesting());
+
+  // Moving tab1 to window2 recreates CoBrowseViews and re-attaches the toolbar.
+  tab_list1->MoveTabToWindow(tab1->GetHandle(), window2->GetSessionID(), 0);
+  jni_zero::ScopedJavaLocalRef<JCoBrowseViews> j_views_after =
+      views_bridge.GetCoBrowseViews();
+  ASSERT_FALSE(j_views_after.is_null());
+  EXPECT_FALSE(j_views_before.IsSameObject(env, j_views_after));
+  EXPECT_TRUE(views_bridge.HasJavaToolbarWebContentsForTesting());
+
+  // Explicitly detaching clears the Java toolbar WebContents reference and
+  // detaches the WebContents from its top-level native window.
+  views_bridge.SetToolbarWebContents(nullptr);
+  EXPECT_FALSE(views_bridge.HasJavaToolbarWebContentsForTesting());
+  EXPECT_EQ(nullptr, toolbar_wc->GetTopLevelNativeWindow());
+
+  // Re-attaching and then destroying the toolbar WebContents notifies
+  // AuxiliaryWebContentsObserver::WebContentsDestroyed() and clears Java state.
+  views_bridge.SetToolbarWebContents(toolbar_wc.get());
+  EXPECT_TRUE(views_bridge.HasJavaToolbarWebContentsForTesting());
+  toolbar_wc.reset();
+  EXPECT_FALSE(views_bridge.HasJavaToolbarWebContentsForTesting());
 }
 
 }  // namespace context_sharing

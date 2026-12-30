@@ -59,7 +59,9 @@ public class CoBrowseViewsUnitTest {
     @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
 
     @Mock private TabBottomSheetWebUi mWebUi;
+    @Mock private AuxiliaryWebContentsHost mToolbarHost;
     @Mock private WebContents mWebContents;
+    @Mock private WebContents mToolbarWebContents;
     @Mock private EventForwarder mEventForwarder;
     @Mock private CoBrowseComponentProvider mMockContentProvider;
     @Captor private ArgumentCaptor<Callback<Boolean>> mFocusListenerCaptor;
@@ -82,6 +84,7 @@ public class CoBrowseViewsUnitTest {
                         TabBottomSheetClientType.CONTEXTUAL_TASKS,
                         CoBrowseContainerType.BOTTOM_SHEET,
                         mWebUi,
+                        mToolbarHost,
                         Color.WHITE,
                         /* placeholderElemColor= */ 0,
                         null,
@@ -113,6 +116,7 @@ public class CoBrowseViewsUnitTest {
                         TabBottomSheetClientType.CONTEXTUAL_TASKS,
                         CoBrowseContainerType.SIDE_PANEL,
                         mWebUi,
+                        mToolbarHost,
                         Color.WHITE,
                         /* placeholderElemColor= */ 0,
                         mMockContentProvider,
@@ -183,6 +187,7 @@ public class CoBrowseViewsUnitTest {
                         TabBottomSheetClientType.CONTEXTUAL_TASKS,
                         CoBrowseContainerType.BOTTOM_SHEET,
                         mWebUi,
+                        mToolbarHost,
                         Color.WHITE,
                         /* placeholderElemColor= */ 0,
                         mMockContentProvider,
@@ -214,6 +219,7 @@ public class CoBrowseViewsUnitTest {
                         TabBottomSheetClientType.CONTEXTUAL_TASKS,
                         CoBrowseContainerType.BOTTOM_SHEET,
                         mWebUi,
+                        mToolbarHost,
                         Color.WHITE,
                         /* placeholderElemColor= */ 0,
                         mMockContentProvider,
@@ -233,6 +239,7 @@ public class CoBrowseViewsUnitTest {
                         TabBottomSheetClientType.CONTEXTUAL_TASKS,
                         CoBrowseContainerType.BOTTOM_SHEET,
                         mWebUi,
+                        mToolbarHost,
                         Color.WHITE,
                         /* placeholderElemColor= */ 0,
                         mMockContentProvider,
@@ -253,6 +260,7 @@ public class CoBrowseViewsUnitTest {
                         TabBottomSheetClientType.CONTEXTUAL_TASKS,
                         CoBrowseContainerType.BOTTOM_SHEET,
                         mWebUi,
+                        mToolbarHost,
                         Color.WHITE,
                         /* placeholderElemColor= */ 0,
                         mMockContentProvider,
@@ -332,6 +340,7 @@ public class CoBrowseViewsUnitTest {
                 TabBottomSheetClientType.CONTEXTUAL_TASKS,
                 CoBrowseContainerType.BOTTOM_SHEET,
                 mWebUi,
+                        mToolbarHost,
                 Color.WHITE,
                 /* placeholderElemColor= */ 0,
                 null,
@@ -353,6 +362,7 @@ public class CoBrowseViewsUnitTest {
                         TabBottomSheetClientType.GLIC,
                         CoBrowseContainerType.BOTTOM_SHEET,
                         mWebUi,
+                        mToolbarHost,
                         Color.WHITE,
                         Color.LTGRAY,
                         mMockContentProvider,
@@ -423,6 +433,7 @@ public class CoBrowseViewsUnitTest {
                         TabBottomSheetClientType.GLIC,
                         CoBrowseContainerType.SIDE_PANEL,
                         mWebUi,
+                        mToolbarHost,
                         Color.WHITE,
                         Color.LTGRAY,
                         mMockContentProvider,
@@ -471,6 +482,7 @@ public class CoBrowseViewsUnitTest {
                         TabBottomSheetClientType.GLIC,
                         CoBrowseContainerType.BOTTOM_SHEET,
                         mWebUi,
+                        mToolbarHost,
                         Color.WHITE,
                         Color.LTGRAY,
                         mMockContentProvider,
@@ -501,6 +513,7 @@ public class CoBrowseViewsUnitTest {
                         TabBottomSheetClientType.GLIC,
                         CoBrowseContainerType.SIDE_PANEL,
                         mWebUi,
+                        mToolbarHost,
                         Color.WHITE,
                         Color.LTGRAY,
                         mMockContentProvider,
@@ -523,6 +536,7 @@ public class CoBrowseViewsUnitTest {
                 TabBottomSheetClientType.GLIC,
                 containerType,
                 mWebUi,
+                mToolbarHost,
                 Color.WHITE,
                 /* placeholderElemColor= */ 0,
                 null,
@@ -608,5 +622,105 @@ public class CoBrowseViewsUnitTest {
 
         coBrowseViews.destroy();
         verify(mWebUi).setFocusChangeListener(null);
+    }
+
+    @Test
+    public void testToolbarWebContents_LifecycleAndVisibility() {
+        View toolbarView = new View(mContext);
+
+        View rootView = LayoutInflater.from(mContext).inflate(R.layout.tab_bottom_sheet, null);
+        CoBrowseViews coBrowseViews =
+                new CoBrowseViews(
+                        rootView,
+                        TabBottomSheetClientType.CONTEXTUAL_TASKS,
+                        CoBrowseContainerType.SIDE_PANEL,
+                        mWebUi,
+                        mToolbarHost,
+                        Color.WHITE,
+                        /* placeholderElemColor= */ 0,
+                        null,
+                        SupplierUtils.ofNull(),
+                        CallbackUtils.emptyRunnable());
+
+        ViewGroup expandedGroup = rootView.findViewById(R.id.expanded_content_group);
+        View contentContainer = rootView.findViewById(R.id.content_container);
+        int expectedToolbarHeight =
+                mContext.getResources()
+                        .getDimensionPixelSize(R.dimen.tab_bottom_sheet_toolbar_height);
+
+        // Toolbar container stays uninflated until a non-null WebContents is attached.
+        assertNull(rootView.findViewById(R.id.toolbar_container));
+        assertEquals(0, ((MarginLayoutParams) contentContainer.getLayoutParams()).topMargin);
+
+        // Attach toolbar WebContents -> stub inflates after content_container (so tree walks hit
+        // web_ui_container before the toolbar ThinWebView), becomes visible, and shifts content.
+        when(mToolbarHost.getView()).thenReturn(null).thenReturn(toolbarView);
+        when(mToolbarHost.getWebContents()).thenReturn(mToolbarWebContents);
+        coBrowseViews.setToolbarWebContents(mToolbarWebContents);
+        verify(mToolbarHost).setWebContents(mToolbarWebContents);
+        ViewGroup toolbarContainer = rootView.findViewById(R.id.toolbar_container);
+        assertNotNull(toolbarContainer);
+        assertTrue(
+                expandedGroup.indexOfChild(contentContainer)
+                        < expandedGroup.indexOfChild(toolbarContainer));
+        assertEquals(View.VISIBLE, toolbarContainer.getVisibility());
+        assertEquals(1, toolbarContainer.getChildCount());
+        assertEquals(toolbarView, toolbarContainer.getChildAt(0));
+        assertEquals(
+                expectedToolbarHeight,
+                ((MarginLayoutParams) contentContainer.getLayoutParams()).topMargin);
+
+        // Detach toolbar WebContents while CoBrowseViews stays alive -> container hides, removes
+        // the child view, and restores content topMargin.
+        when(mToolbarHost.getView()).thenReturn(toolbarView).thenReturn(null);
+        when(mToolbarHost.getWebContents()).thenReturn(null);
+        coBrowseViews.setToolbarWebContents(null);
+        verify(mToolbarHost).setWebContents(null);
+        assertEquals(View.GONE, toolbarContainer.getVisibility());
+        assertEquals(0, toolbarContainer.getChildCount());
+        assertEquals(0, ((MarginLayoutParams) contentContainer.getLayoutParams()).topMargin);
+
+        // Re-attach toolbar WebContents -> container becomes visible again.
+        when(mToolbarHost.getView()).thenReturn(null).thenReturn(toolbarView);
+        when(mToolbarHost.getWebContents()).thenReturn(mToolbarWebContents);
+        coBrowseViews.setToolbarWebContents(mToolbarWebContents);
+        assertEquals(View.VISIBLE, toolbarContainer.getVisibility());
+        assertEquals(1, toolbarContainer.getChildCount());
+        assertEquals(toolbarView, toolbarContainer.getChildAt(0));
+        assertEquals(
+                expectedToolbarHeight,
+                ((MarginLayoutParams) contentContainer.getLayoutParams()).topMargin);
+
+        // Destroy cleans up the toolbar host and clears content topMargin.
+        coBrowseViews.destroy();
+        verify(mToolbarHost).destroy();
+        assertEquals(View.GONE, toolbarContainer.getVisibility());
+        assertEquals(0, toolbarContainer.getChildCount());
+        assertEquals(0, ((MarginLayoutParams) contentContainer.getLayoutParams()).topMargin);
+    }
+
+    @Test
+    public void testToolbarWebContents_IgnoredOnBottomSheet() {
+        View rootView = LayoutInflater.from(mContext).inflate(R.layout.tab_bottom_sheet, null);
+        CoBrowseViews coBrowseViews =
+                new CoBrowseViews(
+                        rootView,
+                        TabBottomSheetClientType.GLIC,
+                        CoBrowseContainerType.BOTTOM_SHEET,
+                        mWebUi,
+                        mToolbarHost,
+                        Color.WHITE,
+                        /* placeholderElemColor= */ 0,
+                        null,
+                        SupplierUtils.ofNull(),
+                        CallbackUtils.emptyRunnable());
+
+        coBrowseViews.setToolbarWebContents(mToolbarWebContents);
+        verify(mToolbarHost, never()).setWebContents(any());
+        assertNull(rootView.findViewById(R.id.toolbar_container));
+        assertNull(coBrowseViews.getToolbarWebContentsForTesting());
+        View contentContainer = rootView.findViewById(R.id.content_container);
+        assertEquals(0, ((MarginLayoutParams) contentContainer.getLayoutParams()).topMargin);
+        coBrowseViews.destroy();
     }
 }

@@ -128,6 +128,7 @@ public class TabBottomSheetCoordinatorUnitTest {
     @Mock private WindowAndroid mWindowAndroid;
     @Mock private KeyboardVisibilityDelegate mKeyboardDelegate;
     @Mock private TabBottomSheetWebUi mMockWebUi;
+    @Mock private AuxiliaryWebContentsHost mMockToolbarHost;
     @Mock private CoBrowseComponentProvider mMockContentProvider;
     @Mock private TabBottomSheetContent mMockTabBottomSheetContent;
     @Mock private BottomSheetContent mMockOtherSheetContent;
@@ -188,6 +189,7 @@ public class TabBottomSheetCoordinatorUnitTest {
                                 TabBottomSheetClientType.UNKNOWN,
                                 CoBrowseContainerType.BOTTOM_SHEET,
                                 mMockWebUi,
+                                mMockToolbarHost,
                                 0,
                                 /* placeholderElemColor= */ 0,
                                 mMockContentProvider,
@@ -1683,6 +1685,7 @@ public class TabBottomSheetCoordinatorUnitTest {
                         clientType,
                         CoBrowseContainerType.BOTTOM_SHEET,
                         mMockWebUi,
+                        mMockToolbarHost,
                         0,
                         /* placeholderElemColor= */ 0,
                         mMockContentProvider,

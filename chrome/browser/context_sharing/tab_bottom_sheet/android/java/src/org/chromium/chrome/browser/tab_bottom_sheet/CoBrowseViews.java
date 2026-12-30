@@ -9,6 +9,7 @@ import static org.chromium.build.NullUtil.assertNonNull;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.ViewGroup.MarginLayoutParams;
+import android.view.ViewStub;
 import android.widget.FrameLayout;
 
 import androidx.annotation.ColorInt;
@@ -43,6 +44,7 @@ public class CoBrowseViews {
             ObservableSuppliers.createNullable();
 
     private final @Nullable TabBottomSheetWebUi mWebUi;
+    private final @Nullable AuxiliaryWebContentsHost mToolbarHost;
     private final @ColorInt int mBackgroundColor;
     private final @ColorInt int mPlaceholderElemColor;
     private final View mContainerView;
@@ -55,6 +57,9 @@ public class CoBrowseViews {
             this::onPlaceholderAllowedChanged;
     private final Callback<@Nullable WebContents> mWebContentsObserver = this::onWebContentsChanged;
 
+    private final View mContentContainer;
+    private @Nullable ViewStub mToolbarContainerStub;
+    private @Nullable ViewGroup mToolbarContainer;
     private final TabBottomSheetWebUiContainer mWebUiContainer;
     private final ViewGroup mPeekContainer;
     private final ViewGroup mLoadingPlaceholderContainer;
@@ -77,17 +82,20 @@ public class CoBrowseViews {
      * @param clientType The client using the bottom sheet.
      * @param containerType The type of container hosting the views.
      * @param webUi The web UI for the view.
+     * @param toolbarHost Host for the optional 46dp top toolbar WebContents (only used on {@link
+     *     CoBrowseContainerType#SIDE_PANEL}).
      * @param backgroundColor The background color for the view.
      * @param placeholderElemColor The fill color for loading skeleton items.
      * @param contentProvider The provider for custom sheet content implementations.
      * @param peekViewManagerSupplier Supplier for the manager for the peek view.
      * @param onCloseClicked Run when the loading placeholder close button is clicked.
      */
-    public CoBrowseViews(
+    CoBrowseViews(
             View containerView,
             @TabBottomSheetClientType int clientType,
             @CoBrowseContainerType int containerType,
             @Nullable TabBottomSheetWebUi webUi,
+            @Nullable AuxiliaryWebContentsHost toolbarHost,
             @ColorInt int backgroundColor,
             @ColorInt int placeholderElemColor,
             @Nullable CoBrowseComponentProvider contentProvider,
@@ -96,6 +104,7 @@ public class CoBrowseViews {
         mClientType = clientType;
         mContainerType = containerType;
         mWebUi = webUi;
+        mToolbarHost = toolbarHost;
         mBackgroundColor = backgroundColor;
         mPlaceholderElemColor = placeholderElemColor;
         mContainerView = containerView;
@@ -104,6 +113,9 @@ public class CoBrowseViews {
         mOnCloseClicked = onCloseClicked;
 
         // Cache view lookups.
+        mContentContainer = assertNonNull(containerView.findViewById(R.id.content_container));
+        mToolbarContainerStub =
+                assertNonNull(containerView.findViewById(R.id.toolbar_container_stub));
         mWebUiContainer = assertNonNull(containerView.findViewById(R.id.web_ui_container));
         mWebUiContainer.setWebContentsSupplier(mWebContentsSupplier);
         mPeekContainer = assertNonNull(containerView.findViewById(R.id.peek_view_container));
@@ -224,6 +236,47 @@ public class CoBrowseViews {
         updatePlaceholderVisibility();
     }
 
+    /**
+     * Sets the WebContents hosted in the 46dp top toolbar container. Only supported on {@link
+     * CoBrowseContainerType#SIDE_PANEL}; ignored on {@link CoBrowseContainerType#BOTTOM_SHEET}.
+     */
+    @CalledByNative
+    public void setToolbarWebContents(
+            @Nullable @JniType("content::WebContents*") WebContents webContents) {
+        AuxiliaryWebContentsHost toolbarHost = mToolbarHost;
+        if (mContainerType != CoBrowseContainerType.SIDE_PANEL || toolbarHost == null) {
+            return;
+        }
+        if (webContents == null && mToolbarContainer == null) {
+            return;
+        }
+        View oldView = toolbarHost.getView();
+        toolbarHost.setWebContents(webContents);
+        View newView = toolbarHost.getView();
+        if (newView != null && mToolbarContainer == null && mToolbarContainerStub != null) {
+            mToolbarContainer = (ViewGroup) mToolbarContainerStub.inflate();
+            mToolbarContainerStub = null;
+        }
+        ViewGroup toolbarContainer = mToolbarContainer;
+        if (toolbarContainer == null) {
+            return;
+        }
+        if (oldView != newView) {
+            toolbarContainer.removeAllViews();
+            if (newView != null) {
+                detachFromParent(newView);
+                toolbarContainer.addView(
+                        newView,
+                        new FrameLayout.LayoutParams(
+                                ViewGroup.LayoutParams.MATCH_PARENT,
+                                ViewGroup.LayoutParams.MATCH_PARENT));
+            }
+        }
+        boolean visible = toolbarHost.getWebContents() != null && newView != null;
+        toolbarContainer.setVisibility(visible ? View.VISIBLE : View.GONE);
+        updateContentTopMargin(visible);
+    }
+
     /** Updates whether the native loading placeholder should be shown. */
     @CalledByNative
     public void setIsLoading(boolean isLoading) {
@@ -291,6 +344,14 @@ public class CoBrowseViews {
         // holder of a click path to it, has been detached.
         if (mOnCloseClicked instanceof Destroyable destroyable) {
             destroyable.destroy();
+        }
+        if (mToolbarContainer != null) {
+            mToolbarContainer.removeAllViews();
+            mToolbarContainer.setVisibility(View.GONE);
+        }
+        updateContentTopMargin(/* toolbarVisible= */ false);
+        if (mToolbarHost != null) {
+            mToolbarHost.destroy();
         }
         if (mWebUi != null) {
             mWebUiContainer.removeAllViews();
@@ -368,6 +429,25 @@ public class CoBrowseViews {
     void didChangeCloseSignalInterceptStatus() {
         if (mCloseWatcherHandler != null) {
             mCloseWatcherHandler.didChangeCloseSignalInterceptStatus();
+        }
+    }
+
+    @CalledByNativeForTesting
+    @Nullable WebContents getToolbarWebContentsForTesting() {
+        return mToolbarHost != null ? mToolbarHost.getWebContents() : null;
+    }
+
+    private void updateContentTopMargin(boolean toolbarVisible) {
+        int topMargin =
+                toolbarVisible
+                        ? mContainerView
+                                .getResources()
+                                .getDimensionPixelSize(R.dimen.tab_bottom_sheet_toolbar_height)
+                        : 0;
+        MarginLayoutParams layoutParams = (MarginLayoutParams) mContentContainer.getLayoutParams();
+        if (layoutParams.topMargin != topMargin) {
+            layoutParams.topMargin = topMargin;
+            mContentContainer.setLayoutParams(layoutParams);
         }
     }
 

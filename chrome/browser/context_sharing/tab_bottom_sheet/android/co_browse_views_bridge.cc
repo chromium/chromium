@@ -9,6 +9,7 @@
 
 #include "base/android/callback_android.h"
 #include "base/check.h"
+#include "base/check_op.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
 #include "base/logging.h"
@@ -33,6 +34,23 @@
 using jni_zero::AttachCurrentThread;
 
 namespace context_sharing {
+
+CoBrowseViewsBridge::AuxiliaryWebContentsObserver::AuxiliaryWebContentsObserver(
+    base::RepeatingClosure on_destroyed)
+    : on_destroyed_(std::move(on_destroyed)) {}
+
+CoBrowseViewsBridge::AuxiliaryWebContentsObserver::
+    ~AuxiliaryWebContentsObserver() = default;
+
+void CoBrowseViewsBridge::AuxiliaryWebContentsObserver::SetWebContents(
+    content::WebContents* web_contents) {
+  Observe(web_contents);
+}
+
+void CoBrowseViewsBridge::AuxiliaryWebContentsObserver::WebContentsDestroyed() {
+  Observe(nullptr);
+  on_destroyed_.Run();
+}
 
 // static
 jni_zero::ScopedJavaLocalRef<JView>
@@ -73,6 +91,10 @@ CoBrowseViewsBridge::CoBrowseViewsBridge(
       placeholder_elem_color_id_(placeholder_elem_color_id),
       close_callback_(std::move(close_callback)),
       is_tab_active_(tab.IsActivated()),
+      toolbar_web_contents_observer_(base::BindRepeating(
+          &CoBrowseViewsBridge::SetToolbarWebContents,
+          base::Unretained(this),
+          static_cast<content::WebContents*>(nullptr))),
       bottom_sheet_content_provider_(bottom_sheet_content_provider),
       tab_insert_subscription_(tab.RegisterDidInsert(
           base::BindRepeating(&CoBrowseViewsBridge::OnTabInserted,
@@ -150,6 +172,12 @@ bool CoBrowseViewsBridge::CreateCoBrowseViews(
     java_co_browse_views_->setIsTabActive(env,
                                           /*isTabActive=*/false);
   }
+  if (!java_co_browse_views_.is_null()) {
+    if (content::WebContents* toolbar_wc =
+            toolbar_web_contents_observer_.web_contents()) {
+      java_co_browse_views_->setToolbarWebContents(env, toolbar_wc);
+    }
+  }
 
   return !java_co_browse_views_.is_null();
 }
@@ -158,6 +186,7 @@ void CoBrowseViewsBridge::SetWebContents(content::WebContents* web_contents,
                                          bool request_focus) {
   Observe(web_contents);
   if (web_contents) {
+    DCHECK_NE(web_contents, toolbar_web_contents_observer_.web_contents());
     web_contents->SetIgnoreZoomGestures(!enable_pinch_to_zoom_);
     if (!zoom::ZoomController::FromWebContents(web_contents)) {
       zoom::ZoomController::CreateForWebContents(web_contents);
@@ -193,6 +222,22 @@ void CoBrowseViewsBridge::SetWebContents(content::WebContents* web_contents,
   java_co_browse_views_->setWebContents(env, web_contents, request_focus);
 }
 
+void CoBrowseViewsBridge::SetToolbarWebContents(
+    content::WebContents* web_contents) {
+  if (container_type_ != CoBrowseContainerType::kSidePanel) {
+    return;
+  }
+  if (web_contents) {
+    DCHECK_NE(web_contents, this->web_contents());
+    web_contents->SetIgnoreZoomGestures(true);
+  }
+  toolbar_web_contents_observer_.SetWebContents(web_contents);
+  if (!java_co_browse_views_.is_null()) {
+    JNIEnv* env = AttachCurrentThread();
+    java_co_browse_views_->setToolbarWebContents(env, web_contents);
+  }
+}
+
 void CoBrowseViewsBridge::SetIsLoading(bool is_loading) {
   is_loading_ = is_loading;
   if (!java_co_browse_views_.is_null()) {
@@ -212,6 +257,16 @@ bool CoBrowseViewsBridge::HasJavaWebContentsForTesting() const {
   }
   JNIEnv* env = AttachCurrentThread();
   return !java_co_browse_views_->getWebContents(env).is_null();
+}
+
+bool CoBrowseViewsBridge::HasJavaToolbarWebContentsForTesting() const {
+  if (!java_co_browse_views_) {
+    return false;
+  }
+  JNIEnv* env = AttachCurrentThread();
+  return !java_co_browse_views_
+              ->getToolbarWebContentsForTesting(env)  // IN-TEST
+              .is_null();
 }
 
 bool CoBrowseViewsBridge::IsEmptyPlaceholderVisibleForTesting() const {

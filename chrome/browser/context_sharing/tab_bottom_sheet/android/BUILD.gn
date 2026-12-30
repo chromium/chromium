@@ -45,6 +45,7 @@ android_resources("java_resources") {
     "java/res/layout/tab_bottom_sheet_peek_layout.xml",
     "java/res/layout/tab_bottom_sheet_resizing_view.xml",
     "java/res/layout/tab_bottom_sheet_skeleton_view.xml",
+    "java/res/layout/tab_bottom_sheet_toolbar.xml",
     "java/res/values/dimens.xml",
   ]
   deps = [
@@ -58,6 +59,7 @@ android_resources("java_resources") {
 android_library("java") {
   srcjar_deps = [ ":jni_headers" ]
   sources = [
+    "java/src/org/chromium/chrome/browser/tab_bottom_sheet/AuxiliaryWebContentsHost.java",
     "java/src/org/chromium/chrome/browser/tab_bottom_sheet/CoBrowseCloseWatcherBackPressHandler.java",
     "java/src/org/chromium/chrome/browser/tab_bottom_sheet/CoBrowseViewFactory.java",
     "java/src/org/chromium/chrome/browser/tab_bottom_sheet/CoBrowseViews.java",
@@ -67,6 +69,7 @@ android_library("java") {
     "java/src/org/chromium/chrome/browser/tab_bottom_sheet/LegacyResizingPlaceholderCoordinator.java",
     "java/src/org/chromium/chrome/browser/tab_bottom_sheet/ResizingStrategy.java",
     "java/src/org/chromium/chrome/browser/tab_bottom_sheet/ResizingStrategyFactory.java",
+    "java/src/org/chromium/chrome/browser/tab_bottom_sheet/TabBottomSheetAuxiliaryWebContentsHost.java",
     "java/src/org/chromium/chrome/browser/tab_bottom_sheet/TabBottomSheetCoordinator.java",
     "java/src/org/chromium/chrome/browser/tab_bottom_sheet/TabBottomSheetManagerImpl.java",
     "java/src/org/chromium/chrome/browser/tab_bottom_sheet/TabBottomSheetMediator.java",
@@ -139,6 +142,7 @@ robolectric_library("junit") {
     "java/src/org/chromium/chrome/browser/tab_bottom_sheet/DragDirectionResizingStrategyUnitTest.java",
     "java/src/org/chromium/chrome/browser/tab_bottom_sheet/ImeResizePredictorUnitTest.java",
     "java/src/org/chromium/chrome/browser/tab_bottom_sheet/LegacyResizingPlaceholderCoordinatorUnitTest.java",
+    "java/src/org/chromium/chrome/browser/tab_bottom_sheet/TabBottomSheetAuxiliaryWebContentsHostUnitTest.java",
     "java/src/org/chromium/chrome/browser/tab_bottom_sheet/TabBottomSheetCoordinatorUnitTest.java",
     "java/src/org/chromium/chrome/browser/tab_bottom_sheet/TabBottomSheetMediatorUnitTest.java",
     "java/src/org/chromium/chrome/browser/tab_bottom_sheet/TabBottomSheetPeekViewBinderTest.java",
@@ -244,6 +248,7 @@ source_set("browser_tests") {
     "//chrome/browser/ui/browser_window:create_browser_window",
     "//chrome/browser/ui/color:color_headers",
     "//chrome/test:test_support",
+    "//chrome/test/base:chrome_test_utils",
     "//content/test:test_support",
     "//testing/gtest",
   ]
