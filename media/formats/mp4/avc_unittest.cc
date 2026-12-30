@@ -972,4 +972,58 @@ TEST_F(AVCConversionTest,
       << "PPS must not be injected when flag is disabled: " << annexb_str;
 }
 
+// Verifies that inserting parameter sets into a full buffer allocates exact
+// capacity (no 2x growth) while preserving output bytes.
+TEST_F(AVCConversionTest, InsertParamSetsIntoBufferExactCapacity) {
+  constexpr size_t kFrameSize = 1024;
+  constexpr size_t kOffset = 6;
+  std::vector<uint8_t> buf(kFrameSize);
+  for (size_t i = 0; i < kFrameSize; ++i) {
+    buf[i] = static_cast<uint8_t>(i & 0xFF);
+  }
+  std::vector<uint8_t> expected(buf);
+  expected.insert(expected.begin() + kOffset, kExpectedParamSets.begin(),
+                  kExpectedParamSets.end());
+
+  ASSERT_EQ(buf.capacity(), kFrameSize);
+  AVC::InsertParamSetsIntoBuffer(&buf, nullptr, kExpectedParamSets, kOffset);
+
+  EXPECT_EQ(buf, expected);
+  EXPECT_EQ(buf.size(), kFrameSize + kExpectedParamSets.size());
+  EXPECT_EQ(buf.capacity(), buf.size());
+}
+
+// Verifies the reallocation boundary: no reallocation when parameter sets are
+// empty or fit in spare capacity, and exact-sized reallocation when spare
+// capacity is one byte short.
+TEST_F(AVCConversionTest, InsertParamSetsIntoBufferCapacityBoundary) {
+  constexpr size_t kFrameSize = 1024;
+  constexpr size_t kTotalSize = kFrameSize + kExpectedParamSets.size();
+
+  std::vector<uint8_t> empty_params_buf(kFrameSize, 0xAB);
+  const uint8_t* orig_data = empty_params_buf.data();
+  AVC::InsertParamSetsIntoBuffer(&empty_params_buf, nullptr, {}, 0);
+  EXPECT_EQ(empty_params_buf.data(), orig_data);
+  EXPECT_EQ(empty_params_buf.size(), kFrameSize);
+  EXPECT_EQ(empty_params_buf.capacity(), kFrameSize);
+
+  std::vector<uint8_t> exact_buf(kFrameSize, 0xAB);
+  exact_buf.reserve(kTotalSize);
+  ASSERT_EQ(exact_buf.capacity(), kTotalSize);
+  const uint8_t* exact_data = exact_buf.data();
+  AVC::InsertParamSetsIntoBuffer(&exact_buf, nullptr, kExpectedParamSets, 6);
+  EXPECT_EQ(exact_buf.data(), exact_data);
+  EXPECT_EQ(exact_buf.size(), kTotalSize);
+  EXPECT_EQ(exact_buf.capacity(), kTotalSize);
+
+  std::vector<uint8_t> short_buf(kFrameSize, 0xAB);
+  short_buf.reserve(kTotalSize - 1);
+  ASSERT_EQ(short_buf.capacity(), kTotalSize - 1);
+  const uint8_t* short_data = short_buf.data();
+  AVC::InsertParamSetsIntoBuffer(&short_buf, nullptr, kExpectedParamSets, 6);
+  EXPECT_NE(short_buf.data(), short_data);
+  EXPECT_EQ(short_buf, exact_buf);
+  EXPECT_EQ(short_buf.capacity(), kTotalSize);
+}
+
 }  // namespace media::mp4

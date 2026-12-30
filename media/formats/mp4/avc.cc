@@ -13,6 +13,7 @@
 #include "base/logging.h"
 #include "base/notreached.h"
 #include "base/numerics/byte_conversions.h"
+#include "base/numerics/checked_math.h"
 #include "base/types/to_address.h"
 #include "media/base/decrypt_config.h"
 #include "media/base/media_switches.h"
@@ -252,6 +253,10 @@ void AVC::InsertParamSetsIntoBuffer(std::vector<uint8_t>* buffer,
     }
   }
 
+  // Reserve exact capacity to avoid ~2x std::vector growth (retained by
+  // buffered MSE frames).
+  buffer->reserve(
+      base::CheckAdd(buffer->size(), param_sets.size()).ValueOrDie());
   buffer->insert(buffer->begin() + byte_offset, param_sets.begin(),
                  param_sets.end());
 }
