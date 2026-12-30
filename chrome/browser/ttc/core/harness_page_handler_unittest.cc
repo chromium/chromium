@@ -123,8 +123,7 @@ class HarnessPageHandlerTest : public testing::Test {
   }
 
   PointerTracker& pointer_tracker() {
-    return *static_cast<SessionControllerImpl*>(service_->session_controller())
-                ->pointer_tracker();
+    return *service_->session_controller()->pointer_tracker();
   }
 
   // Where the session thinks the user pointed in a turn starting now.

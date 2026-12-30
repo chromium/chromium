@@ -363,8 +363,8 @@ class TtcSitePolicySensitiveSiteBrowserTest
   // Starts a session whose actor task uses `mock_delegate_` as its delegate.
   SessionController& StartSessionWithMockDelegate() {
     ttc_service().StartSession();
-    auto& session_controller = static_cast<SessionControllerImpl&>(
-        CHECK_DEREF(ttc_service().session_controller()));
+    SessionControllerImpl& session_controller =
+        CHECK_DEREF(ttc_service().session_controller());
     mock_delegate_.emplace(session_controller);
     actor::ActorTask& actor_task =
         CHECK_DEREF(CHECK_DEREF(actor::ActorKeyedService::Get(profile()))
@@ -536,8 +536,8 @@ IN_PROC_BROWSER_TEST_F(TtcSitePolicyNavigationGatingBrowserTest,
   ASSERT_TRUE(content::NavigateToURL(web_contents(), start_url));
 
   ttc_service().StartSession();
-  auto* session_controller =
-      static_cast<SessionControllerImpl*>(ttc_service().session_controller());
+  SessionControllerImpl* session_controller =
+      ttc_service().session_controller();
   ASSERT_TRUE(session_controller);
 
   actor::ActorTask* task = actor::ActorKeyedService::Get(profile())->GetTask(

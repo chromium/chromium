@@ -268,8 +268,8 @@ class ToolControllerBrowserTest : public TtcCoreBrowserTestBase {
 
  protected:
   actor::ActorTask& session_actor_task() {
-    auto& session_controller_impl = static_cast<SessionControllerImpl&>(
-        CHECK_DEREF(ttc_service().session_controller()));
+    SessionControllerImpl& session_controller_impl =
+        CHECK_DEREF(ttc_service().session_controller());
     actor::ActorKeyedService& actor_service =
         CHECK_DEREF(actor::ActorKeyedService::Get(profile()));
     return CHECK_DEREF(
@@ -892,8 +892,8 @@ IN_PROC_BROWSER_TEST_F(ToolControllerBrowserTest, OpenKnownPage) {
                          u"Title Of Awesomeness", bookmark_url);
 
   ttc_service().StartSession();
-  auto* session_controller =
-      static_cast<SessionControllerImpl*>(ttc_service().session_controller());
+  SessionControllerImpl* session_controller =
+      ttc_service().session_controller();
   ASSERT_TRUE(session_controller);
 
   base::test::TestFuture<ToolResponse> future;
@@ -3029,8 +3029,8 @@ IN_PROC_BROWSER_TEST_F(ToolControllerBrowserTest,
 IN_PROC_BROWSER_TEST_F(ToolControllerBrowserTest,
                        TypeOnSearchInputWithStaleCachedApcStripsEnter) {
   ttc_service().StartSession();
-  auto* session_controller =
-      static_cast<SessionControllerImpl*>(ttc_service().session_controller());
+  SessionControllerImpl* session_controller =
+      ttc_service().session_controller();
   ASSERT_TRUE(session_controller);
 
   const GURL url = embedded_https_test_server().GetURL(
@@ -4218,8 +4218,7 @@ class ToolControllerGetPointerBrowserTest : public ToolControllerBrowserTest {
   // null if any of that fails, for the caller to assert on.
   SessionControllerImpl* StartSessionAt(const GURL& url) {
     ttc_service().StartSession();
-    auto* controller =
-        static_cast<SessionControllerImpl*>(ttc_service().session_controller());
+    SessionControllerImpl* controller = ttc_service().session_controller();
     if (!controller || !base::test::RunUntil([&]() {
           return controller->GetVoiceFocusedWebContents() == web_contents();
         }) ||
@@ -5349,8 +5348,8 @@ class ToolControllerWindowToolsBrowserTest : public ToolControllerBrowserTest {
 
   // Waits until the session's tracked tab is in `window`.
   void WaitForTrackedTabInWindow(BrowserWindowInterface* window) {
-    auto* session_controller =
-        static_cast<SessionControllerImpl*>(ttc_service().session_controller());
+    SessionControllerImpl* session_controller =
+        ttc_service().session_controller();
     ASSERT_TRUE(base::test::RunUntil([&]() {
       content::WebContents* contents =
           session_controller->GetVoiceFocusedWebContents();

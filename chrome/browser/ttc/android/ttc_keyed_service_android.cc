@@ -11,7 +11,6 @@
 #include "base/functional/bind.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ttc/android/session_view_android.h"
-#include "chrome/browser/ttc/core/session_controller.h"
 #include "chrome/browser/ttc/core/ttc_keyed_service_factory.h"
 #include "third_party/jni_zero/jni_zero.h"
 #include "ui/android/window_android.h"
@@ -84,9 +83,7 @@ bool TtcKeyedServiceAndroid::IsSessionActive() {
 }
 
 int32_t TtcKeyedServiceAndroid::GetSessionLifecycle() {
-  SessionController* controller = service_->session_controller();
-  return static_cast<int32_t>(controller ? controller->GetSessionLifecycle()
-                                         : SessionLifecycle::kFinished);
+  return static_cast<int32_t>(service_->GetSessionLifecycle());
 }
 
 void TtcKeyedServiceAndroid::StartSession() {

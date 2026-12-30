@@ -172,8 +172,7 @@ AppBrowserTestBase::optimization_guide_service() {
 }
 
 SessionControllerImpl* AppBrowserTestBase::session_controller() {
-  return static_cast<SessionControllerImpl*>(
-      ttc_service().session_controller());
+  return ttc_service().session_controller();
 }
 
 ConversationImpl* AppBrowserTestBase::conversation() {

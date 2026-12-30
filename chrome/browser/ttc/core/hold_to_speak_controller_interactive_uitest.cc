@@ -52,9 +52,7 @@ class TtcHoldToSpeakInteractiveUiTest : public TtcInteractiveBrowserTestBase {
   }
 
   HoldToSpeakController* hold_to_speak() {
-    auto& controller =
-        static_cast<SessionControllerImpl&>(session_controller());
-    return static_cast<SessionViewImpl&>(controller.session_view())
+    return static_cast<SessionViewImpl&>(session_controller().session_view())
         .hold_to_speak_controller_for_testing();
   }
 

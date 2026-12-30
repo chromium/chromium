@@ -284,10 +284,10 @@ TEST_F(TtcKeyedServiceUnitTest, ShutdownRemovesController) {
 
 TEST_F(TtcKeyedServiceUnitTest, ConversationStartedAndStoppedWithSession) {
   service_->StartSession();
-  SessionController* controller = service_->session_controller();
+  SessionControllerImpl* controller = service_->session_controller();
   ASSERT_NE(controller, nullptr);
-  auto* conversation = static_cast<FakeConversation*>(
-      &static_cast<SessionControllerImpl*>(controller)->conversation());
+  auto* conversation =
+      static_cast<FakeConversation*>(&controller->conversation());
   ASSERT_NE(conversation, nullptr);
   EXPECT_TRUE(conversation->is_started());
   EXPECT_EQ(conversation_stopped_count(), 0);

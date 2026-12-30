@@ -45,8 +45,8 @@ IN_PROC_BROWSER_TEST_F(SessionControllerImplBrowserTest,
       web_contents(), embedded_test_server()->GetURL("/simple.html")));
 
   ttc_service().StartSession();
-  auto* session_controller =
-      static_cast<SessionControllerImpl*>(ttc_service().session_controller());
+  SessionControllerImpl* session_controller =
+      ttc_service().session_controller();
   ASSERT_TRUE(session_controller);
   RefreshPageContext();
 
@@ -121,8 +121,7 @@ class SessionControllerImplGetPointerBrowserTest
         .WillOnce(base::test::RunClosure(run_loop.QuitClosure()));
     run_loop.Run();
     testing::Mock::VerifyAndClearExpectations(conversation());
-    return *static_cast<SessionControllerImpl*>(
-        ttc_service().session_controller());
+    return *ttc_service().session_controller();
   }
 
   // Clicks at `point` and returns the tracker's locations once the click has

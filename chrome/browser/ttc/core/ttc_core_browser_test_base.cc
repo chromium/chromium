@@ -153,8 +153,8 @@ void TtcCoreBrowserTestBase::EndUserSpeech() {
 }
 
 void TtcCoreBrowserTestBase::RefreshPageContext() {
-  auto* session_controller =
-      static_cast<SessionControllerImpl*>(ttc_service().session_controller());
+  SessionControllerImpl* session_controller =
+      ttc_service().session_controller();
   ASSERT_TRUE(session_controller);
   ASSERT_TRUE(base::test::RunUntil([&]() {
     return session_controller->page_context_monitor_for_testing() != nullptr &&
@@ -224,8 +224,8 @@ content::RenderFrameHost* TtcCoreBrowserTestBase::AppendIframe(
 }
 
 MockConversation* TtcCoreBrowserTestBase::conversation() {
-  auto* session_controller =
-      static_cast<SessionControllerImpl*>(ttc_service().session_controller());
+  SessionControllerImpl* session_controller =
+      ttc_service().session_controller();
   if (!session_controller) {
     return nullptr;
   }

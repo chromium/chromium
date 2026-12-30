@@ -201,8 +201,8 @@ class PageContextMonitorBrowserTest : public TtcCoreBrowserTestBase {
   }
 
   TtcPageContextMonitor* page_context_monitor() {
-    auto* session_controller =
-        static_cast<SessionControllerImpl*>(ttc_service().session_controller());
+    SessionControllerImpl* session_controller =
+        ttc_service().session_controller();
     return session_controller
                ? session_controller->page_context_monitor_for_testing()
                : nullptr;
@@ -1136,8 +1136,7 @@ IN_PROC_BROWSER_TEST_F(PageContextMonitorBrowserTest,
   EXPECT_CALL(*conv, OnPageContextInvalidated()).Times(0);
   EXPECT_CALL(*conv, SendContextUpdate(testing::_)).Times(0);
 
-  auto* controller =
-      static_cast<SessionControllerImpl*>(ttc_service().session_controller());
+  SessionControllerImpl* controller = ttc_service().session_controller();
   controller->EndSessionAsync();
   ASSERT_TRUE(ttc_service().session_controller());
   EXPECT_FALSE(page_context_monitor());

@@ -122,8 +122,7 @@ class HotlClickConfirmationBrowserTest : public TtcCoreBrowserTestBase {
 
   SessionControllerImpl& StartSession() {
     ttc_service().StartSession();
-    return *static_cast<SessionControllerImpl*>(
-        ttc_service().session_controller());
+    return *ttc_service().session_controller();
   }
 
   ToolRequest MakeClickRequest() {

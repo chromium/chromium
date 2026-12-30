@@ -133,16 +133,13 @@ class SessionViewImplBrowserTest : public TtcInteractiveBrowserTestBase {
   // Tells the session's observers that the get_pointer tool reported
   // `points`, as the tool does.
   void ReportPointerLocations(base::span<const gfx::Point> points) {
-    static_cast<SessionControllerImpl&>(session_controller())
-        .NotifyPointerLocationsReported(points);
+    session_controller().NotifyPointerLocationsReported(points);
   }
 
   // The marks of the points reported, less those that had faded out when
   // points were last reported.
   const std::vector<std::unique_ptr<views::Widget>>& GetPointerMarks() {
-    auto& controller =
-        static_cast<SessionControllerImpl&>(session_controller());
-    return static_cast<SessionViewImpl&>(controller.session_view())
+    return static_cast<SessionViewImpl&>(session_controller().session_view())
         .overlay_controller_for_testing()
         .pointer_marks_for_testing();
   }
@@ -504,9 +501,7 @@ IN_PROC_BROWSER_TEST_P(SessionViewImplWarningBrowserTest, ToastShowsOnWarning) {
       StartSession(),
       EnsureNotPresent(toasts::ToastView::kToastViewId),
       Do([this]() {
-        static_cast<SessionControllerImpl&>(session_controller())
-            .session_view()
-            .OnWarning(GetParam());
+        session_controller().session_view().OnWarning(GetParam());
       }),
       WaitForShow(toasts::ToastView::kToastViewId),
       CheckResult(
@@ -830,9 +825,8 @@ class SessionViewImplConfirmationBrowserTest
                            HotlValidator::ResultCallback callback,
                            const gfx::Rect& target_bounds = kTargetBounds) {
     const HotlConfirmationArgs args{.tab = tab, .target_bounds = target_bounds};
-    static_cast<SessionControllerImpl&>(session_controller())
-        .hotl_manager()
-        .RequestConfirmation(args, std::move(callback));
+    session_controller().hotl_manager().RequestConfirmation(
+        args, std::move(callback));
   }
 
   void RequestConfirmationOnActiveTab(

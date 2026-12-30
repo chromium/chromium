@@ -108,11 +108,14 @@ class TtcKeyedService : public KeyedService, public base::SupportsUserData {
                       SessionJournalImpl& journal);
 
   // The active session's controller, or null if there's none.
-  SessionController* session_controller();
+  SessionControllerImpl* session_controller();
 
   // The active session's pointer tracker, for the eval harness to simulate a
   // pointer. Null if there's no session or it does not track the pointer.
   PointerTracker* GetPointerTracker(base::PassKey<TtcEvalHarness>);
+
+  // The active session's lifecycle state, or kFinished if there's no session.
+  SessionLifecycle GetSessionLifecycle() const;
 
   // Mutes or unmutes the active session's microphone. Returns whether the state
   // changed: false if there's no live session, or the microphone already was in

@@ -15,6 +15,7 @@
 #include "base/values.h"
 #include "chrome/browser/ttc/core/pointer_tracker.h"
 #include "chrome/browser/ttc/core/session_controller.h"
+#include "chrome/browser/ttc/core/session_controller_impl.h"
 #include "chrome/browser/ttc/core/ttc_keyed_service.h"
 #include "components/ttc/app/public/tool_types.h"
 #include "components/ttc/core/tool_serialization.h"

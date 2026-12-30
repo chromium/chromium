@@ -115,8 +115,7 @@ IN_PROC_BROWSER_TEST_F(TtcMultiProfileBrowserTest,
   // The session follows the second profile's window.
   content::WebContents* second_contents =
       TabListInterface::From(second_window)->GetActiveTab()->GetContents();
-  auto* controller =
-      static_cast<SessionControllerImpl*>(second_service.session_controller());
+  SessionControllerImpl* controller = second_service.session_controller();
   ASSERT_TRUE(base::test::RunUntil([&]() {
     return controller->GetVoiceFocusedWebContents() == second_contents;
   }));

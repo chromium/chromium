@@ -68,8 +68,7 @@ class SessionViewAndroidBrowserTest : public TtcCoreBrowserTestBase {
 
   // The session's controller, or null if there is no session.
   SessionControllerImpl* controller() {
-    return static_cast<SessionControllerImpl*>(
-        ttc_service().session_controller());
+    return ttc_service().session_controller();
   }
 
   // Returns where the mark for `point` belongs in the view that holds the

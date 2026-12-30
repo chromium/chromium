@@ -62,13 +62,18 @@ TtcKeyedService::TtcKeyedService(Profile* profile,
 
 TtcKeyedService::~TtcKeyedService() = default;
 
-SessionController* TtcKeyedService::session_controller() {
+SessionControllerImpl* TtcKeyedService::session_controller() {
   return session_controller_.get();
 }
 
 PointerTracker* TtcKeyedService::GetPointerTracker(
     base::PassKey<TtcEvalHarness>) {
   return session_controller_ ? session_controller_->pointer_tracker() : nullptr;
+}
+
+SessionLifecycle TtcKeyedService::GetSessionLifecycle() const {
+  return session_controller_ ? session_controller_->GetSessionLifecycle()
+                             : SessionLifecycle::kFinished;
 }
 
 bool TtcKeyedService::SetMicMuted(bool muted) {
