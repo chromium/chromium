@@ -14,6 +14,7 @@
 namespace blink {
 
 class AffineTransform;
+class Document;
 class FragmentItem;
 class InlineCursor;
 class LayoutText;
@@ -97,6 +98,12 @@ class CORE_EXPORT LayoutTextCombine final : public LayoutBlockFlow {
   gfx::Rect VisualRectForPaint(const PhysicalOffset& paint_offset) const;
 
   static void AssertStyleIsValid(const ComputedStyle& style);
+
+  // Create adjusted anonymous style for |LayoutTextCombine| and its
+  // |LayoutText| children.
+  static const ComputedStyle* CreateStyleForTextCombine(
+      Document& document,
+      const ComputedStyle& style);
 
   // Create anonymous wrapper having |text_child|.
   static LayoutTextCombine* CreateAnonymous(LayoutText* text_child);
