@@ -122,8 +122,8 @@ export class ComposeboxElement extends ComposeboxEmbedderMixin
   protected accessor isOmniboxInCompactMode_: boolean = false;
   protected accessor searchboxCallbackRouter_: SearchboxPageCallbackRouter;
 
-  private pageHandler_: PageHandlerRemote;
-  private searchboxHandler_: SearchboxPageHandlerRemote;
+  private readonly pageHandler_: PageHandlerRemote;
+  private readonly searchboxHandler_: SearchboxPageHandlerRemote;
 
   override shouldShowDivider(): boolean {
     // TODO(crbug.com/476175193): Remove `entrypointName` condition.

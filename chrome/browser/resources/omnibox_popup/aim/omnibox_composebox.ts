@@ -184,7 +184,8 @@ export class OmniboxComposeboxElement extends ComposeboxEmbedderMixin
       loadTimeData.getBoolean('isGoogleChromeBranded');
   private accessor webuiContextMenuEnabled_: boolean =
       getLoadTimeBoolean('webuiContextMenuEnabled', false);
-  private menuExpander_: ContextMenuExpander = new ContextMenuExpander();
+  private readonly menuExpander_: ContextMenuExpander =
+      new ContextMenuExpander();
 
   protected onLensSearchClick_(e: Event) {
     e.stopPropagation();
@@ -194,7 +195,7 @@ export class OmniboxComposeboxElement extends ComposeboxEmbedderMixin
   // Reset Lens search eligibility when the popup is hidden. This prevents the
   // cached WebUI from briefly flashing the Lens chip from a previous eligible
   // page when the popup is reopened on an ineligible page (e.g. NTP).
-  private onVisibilityChange_ = () => {
+  private readonly onVisibilityChange_ = () => {
     if (document.visibilityState === 'hidden') {
       // Close the WebUI context menu, if open, so it doesn't keep the popup
       // grown.
@@ -203,9 +204,9 @@ export class OmniboxComposeboxElement extends ComposeboxEmbedderMixin
     }
   };
 
-  private pageHandler_: PageHandlerRemote;
-  private searchboxCallbackRouter_: SearchboxPageCallbackRouter;
-  private searchboxHandler_: SearchboxPageHandlerRemote;
+  private readonly pageHandler_: PageHandlerRemote;
+  private readonly searchboxCallbackRouter_: SearchboxPageCallbackRouter;
+  private readonly searchboxHandler_: SearchboxPageHandlerRemote;
   private listenerIds_: number[] = [];
   /**
    * Whether this session opened the composebox without suggestions and should
@@ -214,7 +215,7 @@ export class OmniboxComposeboxElement extends ComposeboxEmbedderMixin
    * the results come in.
    */
   private shouldAnimateContextualSuggestions_: boolean = false;
-  private persistentAimButtonEnabled_: boolean =
+  private readonly persistentAimButtonEnabled_: boolean =
       getLoadTimeBoolean('composeboxPersistentAimButton', false);
 
   constructor() {

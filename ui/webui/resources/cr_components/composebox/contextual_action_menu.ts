@@ -193,17 +193,17 @@ export class ContextualActionMenuElement extends
   protected accessor tabPreviewUrl_: string = '';
   private readonly tabPreviewsEnabled_: boolean =
       loadTimeData.getBoolean('composeboxShowContextMenuTabPreviews');
-  private maxFileCount_: number =
+  private readonly maxFileCount_: number =
       loadTimeData.getInteger('composeboxFileMaxCount');
   private metricsSource_: string = loadTimeData.getString('composeboxSource');
   protected readonly showContextMenuHeaders_: boolean =
       loadTimeData.getBoolean('ShowContextMenuHeaders');
   protected readonly tabsHeaderEnabled_: boolean =
       loadTimeData.getBoolean('composeboxTabsHeaderEnabled');
-  private enableTabDeselection_: boolean =
+  private readonly enableTabDeselection_: boolean =
       getLoadTimeBoolean('composeboxContextMenuEnableTabDeselection', false);
   // Whether the "single tab" arm of context management is enabled.
-  private singleTabMenuItemEnabled_: boolean =
+  private readonly singleTabMenuItemEnabled_: boolean =
       getLoadTimeBoolean('composeboxSingleTabMenuItemEnabled', false);
   // Index in `tabSuggestions` of the tab backing the single tab menu item
   // (-1 if none), and the tab itself.

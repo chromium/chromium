@@ -47,7 +47,7 @@ export class CurrentTabChipElement extends CurrentTabChipBase {
   accessor currentTab: TabInfo|undefined = undefined;
   accessor hasVirtualFocus: boolean = false;
 
-  private composeboxSource_: string =
+  private readonly composeboxSource_: string =
       loadTimeData.getString('composeboxSource');
 
   protected getCurrentTabChipTitle_(): string {

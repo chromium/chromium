@@ -117,7 +117,7 @@ export class ComposeboxMatchElement extends CrLitElement {
   accessor suggestStyle: string = 'default';
   accessor baseLayout: BaseLayout = BaseLayout.TEXT;
   accessor secondaryTextPlacement: string = '';
-  private searchboxHandler_: SearchboxPageHandlerRemote;
+  private readonly searchboxHandler_: SearchboxPageHandlerRemote;
   private readonly isTopChromeSearchbox_: boolean =
       loadTimeData.getBoolean('isTopChromeSearchbox');
   protected accessor removeButtonTitle_: string =

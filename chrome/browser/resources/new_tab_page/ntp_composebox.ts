@@ -98,11 +98,11 @@ export class NtpComposeboxElement extends ComposeboxEmbedderMixin
   accessor glifAnimationState: GlifAnimationState =
       GlifAnimationState.INELIGIBLE;
   accessor focused: boolean = true;
-  private searchboxCallbackRouter_: SearchboxPageCallbackRouter;
-  private pageHandler_: PageHandlerRemote;
-  private searchboxHandler_: SearchboxPageHandlerRemote;
-  private eventTracker_: EventTracker = new EventTracker();
-  private outsideClickEnabled_: boolean =
+  private readonly searchboxCallbackRouter_: SearchboxPageCallbackRouter;
+  private readonly pageHandler_: PageHandlerRemote;
+  private readonly searchboxHandler_: SearchboxPageHandlerRemote;
+  private readonly eventTracker_: EventTracker = new EventTracker();
+  private readonly outsideClickEnabled_: boolean =
       getLoadTimeBoolean('composeboxRealboxOutsideClick', false);
   protected accessor expanding_: boolean = true;
   protected accessor shouldRemainFolded_: boolean = true;

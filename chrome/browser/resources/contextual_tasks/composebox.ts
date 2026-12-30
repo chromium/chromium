@@ -188,10 +188,10 @@ export class ContextualTasksComposeboxElement extends I18nMixinLit
    * while load next set of suggestions (after attaching image, etc.)
    */
   private accessor isLoading_: boolean = true;
-  private searchboxHandler_: SearchboxPageHandlerRemote;
-  private eventTracker_: EventTracker = new EventTracker();
-  private pageHandler_: PageHandlerRemote;
-  private searchboxCallbackRouter_: SearchboxPageCallbackRouter;
+  private readonly searchboxHandler_: SearchboxPageHandlerRemote;
+  private readonly eventTracker_: EventTracker = new EventTracker();
+  private readonly pageHandler_: PageHandlerRemote;
+  private readonly searchboxCallbackRouter_: SearchboxPageCallbackRouter;
   private searchboxListenerIds_: number[] = [];
   private pendingInjectedSubmit_: PendingInjectedSubmit|null = null;
   private injectInputGeneration_: number = 0;

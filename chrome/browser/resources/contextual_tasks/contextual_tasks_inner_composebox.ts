@@ -160,10 +160,10 @@ export class
   // [expanding_] rules on it. Contextual Tasks is never collapsible.
   protected accessor expanding_: boolean = true;
 
-  private searchboxCallbackRouter_: SearchboxPageCallbackRouter;
-  private pageHandler_: PageHandlerRemote;
-  private searchboxHandler_: SearchboxPageHandlerRemote;
-  private eventTracker_: EventTracker = new EventTracker();
+  private readonly searchboxCallbackRouter_: SearchboxPageCallbackRouter;
+  private readonly pageHandler_: PageHandlerRemote;
+  private readonly searchboxHandler_: SearchboxPageHandlerRemote;
+  private readonly eventTracker_: EventTracker = new EventTracker();
   private resizeObservers_: ResizeObserver[] = [];
   private carouselResizeObserver_: ResizeObserver|null = null;
   private readonly smartTabSharingSupported_: boolean =

@@ -72,7 +72,7 @@ export class ComposeboxFileThumbnailElement extends CrLitElement {
     return this.isUploading_;
   }
 
-  private lensSendRawFileMediaTypesEnabled_: boolean =
+  private readonly lensSendRawFileMediaTypesEnabled_: boolean =
       loadTimeData.getBoolean('lensSendRawFileMediaTypesEnabled');
 
   protected readonly tabFaviconChipsToCoinsEnabled_: boolean =

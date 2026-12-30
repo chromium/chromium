@@ -304,9 +304,9 @@ export class OmniboxEverywhereComposeboxElement extends
                '#screenshotMenu') ||
         null;
   }
-  private pageHandler_: PageHandlerRemote;
-  private searchboxCallbackRouter_: SearchboxPageCallbackRouter;
-  private searchboxHandler_: SearchboxPageHandlerRemote;
+  private readonly pageHandler_: PageHandlerRemote;
+  private readonly searchboxCallbackRouter_: SearchboxPageCallbackRouter;
+  private readonly searchboxHandler_: SearchboxPageHandlerRemote;
   private glowAnimationRafId_: number|null = null;
   private glowAnimationTimeoutId_: number|null = null;
   private closeContextMenu_() {
@@ -352,14 +352,14 @@ export class OmniboxEverywhereComposeboxElement extends
     await super.onOpenDriveUpload();
   }
 
-  private onVisibilityChange_ = () => {
+  private readonly onVisibilityChange_ = () => {
     if (document.hidden && this.omniboxEverywhereUnboundedEnabled) {
       this.closeContextMenu_();
       this.closeScreenshotMenu_();
       this.showDropdown = this.computeShowDropdown();
     }
   };
-  private hoverSuppressor_ = new PostMenuHoverSuppressor(this);
+  private readonly hoverSuppressor_ = new PostMenuHoverSuppressor(this);
 
   constructor() {
     super();

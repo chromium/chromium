@@ -412,7 +412,7 @@ export const ComposeboxEmbedderMixin =
         // an `addTabContext()` call, or `updateState()` awaiting
         // `getInputState()`. Cleared wholesale by
         // `resetDelayedTabContextRequests_()` to cancel them.
-        private pendingDelayedTabRequests_: Set<object> = new Set();
+        private readonly pendingDelayedTabRequests_: Set<object> = new Set();
         private smartComposeAnnounceTimeout_: number|null = null;
         private pendingAimEntryFocus_: boolean = false;
         // Incremented on `onInputStateChanged` pushes and disconnect so late

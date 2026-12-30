@@ -114,14 +114,14 @@ export class ComposeboxDropdownElement extends CrLitElement {
   accessor overrideClampLineNum: number = -1;
   accessor richImageSuggestionsEnabled: boolean = false;
   private accessor isImageBatchLoading_: boolean = false;
-  private composeboxSource_: string =
+  private readonly composeboxSource_: string =
       loadTimeData.getString('composeboxSource');
   private imagePreloadGeneration_: number = 0;
   private imagePreloadTimeoutId_: number|undefined;
   // Retains HTMLImageElement instances so Blink's MemoryCache holds a strong
   // reference to the decoded ImageResource across tool-mode toggles.
-  private loadedImages_: Map<string, HTMLImageElement> = new Map();
-  private preloadingImages_: Set<HTMLImageElement> = new Set();
+  private readonly loadedImages_: Map<string, HTMLImageElement> = new Map();
+  private readonly preloadingImages_: Set<HTMLImageElement> = new Set();
 
   //============================================================================
   // Public methods

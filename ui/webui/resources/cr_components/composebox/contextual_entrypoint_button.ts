@@ -92,10 +92,11 @@ export class ContextualEntrypointButtonElement extends
       loadTimeData.getBoolean('isLensSearchbox');
   protected readonly tabFaviconChipsToCoinsEnabled_: boolean =
       loadTimeData.getBoolean('tabFaviconChipsToCoinsEnabled');
-  private showContextMenuDescriptionEnabled_: boolean =
+  private readonly showContextMenuDescriptionEnabled_: boolean =
       getLoadTimeBoolean('composeboxShowContextMenuDescription', false);
-  private metricsSource_: string = loadTimeData.getString('composeboxSource');
-  private eventTracker_: EventTracker = new EventTracker();
+  private readonly metricsSource_: string =
+      loadTimeData.getString('composeboxSource');
+  private readonly eventTracker_: EventTracker = new EventTracker();
   // The Smart Tab Sharing icon last reported to the host.
   private smartTabSharingIcon_: HTMLElement|null = null;
 

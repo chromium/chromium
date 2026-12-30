@@ -354,12 +354,12 @@ export class ComposeboxVoiceSearchElement extends
   private androidRestartsWithoutResult_: number = 0;
   private blurTimeoutId_: number|null = null;
   private listenerIds_: number[] = [];
-  private pageHandler_: PageHandlerRemote =
+  private readonly pageHandler_: PageHandlerRemote =
       ComposeboxProxyImpl.getInstance().handler;
-  private searchboxHandler_: SearchboxPageHandlerRemote =
+  private readonly searchboxHandler_: SearchboxPageHandlerRemote =
       ComposeboxProxyImpl.getInstance().searchboxHandler;
   private timerId_: number|null = null;
-  private voiceRecognition_: SpeechRecognition;
+  private readonly voiceRecognition_: SpeechRecognition;
 
   constructor() {
     super();
@@ -488,7 +488,7 @@ export class ComposeboxVoiceSearchElement extends
     this.addOutsideListeners_();
   }
 
-  private onOutsideInteraction_ = (e: Event) => {
+  private readonly onOutsideInteraction_ = (e: Event) => {
     if (e.type === 'pointerdown') {
       const host = this.getRootNode() instanceof ShadowRoot ?
           (this.getRootNode() as ShadowRoot).host :
@@ -524,7 +524,7 @@ export class ComposeboxVoiceSearchElement extends
     }
   };
 
-  private onKeyDown_ = (e: KeyboardEvent) => {
+  private readonly onKeyDown_ = (e: KeyboardEvent) => {
     if (e.key === 'Escape') {
       if (this.isPermissionPromptOpen) {
         return;
