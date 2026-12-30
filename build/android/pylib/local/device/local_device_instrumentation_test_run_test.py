@@ -457,6 +457,59 @@ class LocalDeviceInstrumentationTestRunTest(unittest.TestCase):
         )
         device.ListDirectory.assert_called_once()
 
+    @mock.patch.object(
+        local_device_instrumentation_test_run.LocalDeviceInstrumentationTestRun,
+        '_ArchiveLogcat',
+        return_value=contextlib.nullcontext(mock.MagicMock()),
+    )
+    @mock.patch.object(
+        local_device_instrumentation_test_run,
+        'DismissCrashDialogs',
+        return_value=set(),
+    )
+    def testRunTest_rerunsCascadingFailures(self, _mock_dismiss, _mock_logcat):
+        tests = [
+            create_test({}, 'com.example.MyTest', f'test{i}') for i in range(5)
+        ]
+        device = self._SetUpRunTestMocks(tests[0])
+        types = base_test_result.ResultType
+        runner = 'org.chromium.base.test.BaseJUnit4ClassRunner'
+        cascading_failure = (
+            f'{runner}$CascadingFailureException: A previous batched test'
+            ' (test0) failed and may be the cause of this failure (see'
+            ' "Caused By").'
+        )
+
+        def all_tests_fail(*_args):
+            # Reports what BaseJUnit4ClassRunner does when all the tests fail.
+            extras = device.StartInstrumentation.call_args.kwargs['extras']
+            names = extras['class'].split(',')
+            if f'{runner}.SkipAfterCascadingFailure' in extras:
+                names = names[:2]
+            reasons = ['java.lang.AssertionError'] + [cascading_failure] * 4
+            return [
+                base_test_result.BaseTestResult(
+                    name, types.FAIL, failure_reason=reason
+                )
+                for name, reason in zip(names, reasons)
+            ]
+
+        self._ti.GenerateTestResults.side_effect = all_tests_fail
+
+        for _ in range(3):
+            # Each try reruns the batch twice at most, then runs all its tests.
+            (batch,) = self._obj._GetTestsToRetry(
+                [tests], base_test_result.TestRunResults()
+            )
+            for expected_types, expected_rerun in (
+                ([types.FAIL] * 2 + [types.NOTRUN] * 3, tests[1:]),
+                ([types.FAIL] * 2 + [types.NOTRUN] * 2, tests[2:]),
+                ([types.FAIL] * 3, None),
+            ):
+                results, batch = self._obj._RunTest(device, batch)
+                self.assertEqual([r.GetType() for r in results], expected_types)
+                self.assertEqual(batch, expected_rerun)
+
     def test_CleanDownloads_q(self):
         self._env.force_main_user = False
         device = mock.MagicMock()

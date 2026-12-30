@@ -126,6 +126,10 @@ _EXTRA_RUN_DISABLED_TEST = (
 
 _EXTRA_TEST_IS_UNIT = 'BaseChromiumAndroidJUnitRunner.IsUnitTest'
 
+_EXTRA_SKIP_AFTER_CASCADING_FAILURE = (
+    'org.chromium.base.test.BaseJUnit4ClassRunner.SkipAfterCascadingFailure'
+)
+
 _EXTRA_PACKAGE_UNDER_TEST = (
     'org.chromium.chrome.test.pagecontroller.rules.'
     'ChromeUiApplicationTestRule.PackageUnderTest'
@@ -176,11 +180,31 @@ _UNIT_TEST_MAX_GROUP_SIZE = 200
 # run.
 _NON_UNIT_TEST_MAX_GROUP_SIZE = 30
 
+# What BaseJUnit4ClassRunner throws when a test fails after another test of its
+# class failed in the same batch.
+_CASCADING_FAILURE = (
+    'org.chromium.base.test.BaseJUnit4ClassRunner$CascadingFailureException'
+)
+# How many times each try reruns a batch because of cascading failures. When a
+# bug makes all of its tests fail, one rerun per test would take too long.
+_MAX_CASCADING_RERUNS = 2
+
 _PICKLE_FORMAT_VERSION = 13
 
 
 class _SkippedWhenListedTests(list):
     """Tests run in one invocation since SkipChecks skipped them when listed."""
+
+
+class _TestsToRerun(list):
+    """Tests of a batch to rerun in a new process, in the same try.
+
+    Each try starts from plain lists, which resets cascading_reruns.
+    """
+
+    def __init__(self, tests, cascading_reruns):
+        super().__init__(tests)
+        self.cascading_reruns = cascading_reruns
 
 
 def _dict2list(d):
@@ -1522,6 +1546,11 @@ class LocalDeviceInstrumentationTestRun(
         if self._test_instance.is_unit_test:
             extras[_EXTRA_TEST_IS_UNIT] = 'true'
 
+        cascading_reruns = getattr(test, 'cascading_reruns', 0)
+        rerun_cascading_failures = cascading_reruns < _MAX_CASCADING_RERUNS
+        if rerun_cascading_failures:
+            extras[_EXTRA_SKIP_AFTER_CASCADING_FAILURE] = 'true'
+
         # Provide package name under test for apk_under_test.
         if self._test_instance.apk_under_test:
             package_name = self._test_instance.apk_under_test.GetPackageName()
@@ -2099,6 +2128,22 @@ class LocalDeviceInstrumentationTestRun(
             if r.GetType() == base_test_result.ResultType.NOTRUN
         )
 
+        # A test that failed after another test of its class failed may only
+        # have failed because of the state that test left behind. Rerun it in
+        # a new process to see if it fails on its own, along with the tests
+        # that were skipped after it.
+        cascading_failures = set(
+            r.GetName()
+            for r in results
+            if (r.GetFailureReason() or '').startswith(_CASCADING_FAILURE)
+        )
+        if cascading_failures and rerun_cascading_failures:
+            names = cascading_failures | notrun_tests
+            rerun = [
+                t for t in iterable_test if self._GetUniqueTestName(t) in names
+            ]
+            return results, _TestsToRerun(rerun, cascading_reruns + 1)
+
         # If a test that is batched crashes, the rest of the tests in that batch
         # won't be ran and will have their status left as NOTRUN in results,
         # so rerun the tests. (see crbug/1127935)
@@ -2107,7 +2152,7 @@ class LocalDeviceInstrumentationTestRun(
         # the tests in the batch from being ran. Running the test as unbatched does
         # not happen until a retry happens at the local_device_test_run/environment
         # level.
-        tests_to_rerun = []
+        tests_to_rerun = _TestsToRerun([], cascading_reruns)
         for t in iterable_test:
             if self._GetUniqueTestName(t) in notrun_tests:
                 prior_attempts = t.get('run_attempts', 0)

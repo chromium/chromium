@@ -87,6 +87,8 @@ public class BaseJUnit4ClassRunner extends AndroidJUnit4ClassRunner {
     private static final int STATUS_CODE_CLASS_DURATION = 1339;
     private static final String BEFORE_CLASS_DURATION_BUNDLE_ID = "before_class_duration_ms";
     private static final String AFTER_CLASS_DURATION_BUNDLE_ID = "after_class_duration_ms";
+    private static final String EXTRA_SKIP_AFTER_CASCADING_FAILURE =
+            "org.chromium.base.test.BaseJUnit4ClassRunner.SkipAfterCascadingFailure";
 
     private static List<ClassCleanupHook> sClassCleanupHooks;
     private static List<AfterCleanupCheck> sAfterCleanupChecks;
@@ -206,6 +208,10 @@ public class BaseJUnit4ClassRunner extends AndroidJUnit4ClassRunner {
     /**
      * Thrown if a prior test in the same batch also failed thus possibly causing the current test's
      * failure.
+     *
+     * <p>The host-side test runner finds this exception by name (see
+     * local_device_instrumentation_test_run.py). If it passed EXTRA_SKIP_AFTER_CASCADING_FAILURE,
+     * the remaining tests of the class are not run: it runs them and this test in a new process.
      */
     public static class CascadingFailureException extends RuntimeException {
         private CascadingFailureException(String failedTestName, Throwable orig) {
@@ -234,6 +240,7 @@ public class BaseJUnit4ClassRunner extends AndroidJUnit4ClassRunner {
     private long mLastTestEndTimeMs;
     private long mTestStartTimeMs;
     private String mFailedBatchTestName;
+    private boolean mSkipRemainingTests;
     private JniTestInstancesSnapshot mJniZeroSnapshot;
     private boolean mAnyTestFailed;
 
@@ -378,6 +385,13 @@ public class BaseJUnit4ClassRunner extends AndroidJUnit4ClassRunner {
     @Override
     protected boolean isIgnored(FrameworkMethod method) {
         return super.isIgnored(method) || shouldSkip(method);
+    }
+
+    @Override
+    protected void runChild(FrameworkMethod method, RunNotifier notifier) {
+        // The remaining tests would likely fail too. See CascadingFailureException.
+        if (mSkipRemainingTests) return;
+        super.runChild(method, notifier);
     }
 
     private Map<Description, FrameworkMethod> getMethodsByDescription() {
@@ -657,6 +671,9 @@ public class BaseJUnit4ClassRunner extends AndroidJUnit4ClassRunner {
 
     private Throwable wrapExceptionIfCascadingFailure(Throwable originalFailure) {
         if (mFailedBatchTestName == null) return originalFailure;
+        mSkipRemainingTests =
+                InstrumentationRegistry.getArguments().getString(EXTRA_SKIP_AFTER_CASCADING_FAILURE)
+                        != null;
         return new CascadingFailureException(mFailedBatchTestName, originalFailure);
     }
 
