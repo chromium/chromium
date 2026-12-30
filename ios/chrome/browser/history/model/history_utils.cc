@@ -12,8 +12,6 @@
 #include "url/gurl.h"
 #include "url/url_constants.h"
 
-namespace ios {
-
 // Returns true if this looks like the type of URL that should be added to the
 // history. This filters out URLs such a JavaScript.
 bool CanAddURLToHistory(const GURL& url) {
@@ -52,5 +50,3 @@ history::QueryOptions CreateBrowsingHistoryQueryOptions(
       query_parser::MatchingAlgorithm::ALWAYS_PREFIX_SEARCH;
   return options;
 }
-
-}  // namespace ios

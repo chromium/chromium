@@ -11,8 +11,6 @@ namespace history {
 struct QueryOptions;
 }  // namespace history
 
-namespace ios {
-
 // Returns true if this looks like the type of URL that should be added to the
 // history. This filters out URLs such a JavaScript.
 bool CanAddURLToHistory(const GURL& url);
@@ -24,7 +22,5 @@ bool CanAddURLToHistory(const GURL& url);
 // results should set `max_count` on the returned options.
 history::QueryOptions CreateBrowsingHistoryQueryOptions(
     bool remove_all_duplicates);
-
-}  // namespace ios
 
 #endif  // IOS_CHROME_BROWSER_HISTORY_MODEL_HISTORY_UTILS_H_

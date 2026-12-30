@@ -193,7 +193,7 @@ void TabsSearchService::SearchHistory(
   history_search_callback_ = std::move(completion);
 
   history::QueryOptions options =
-      ios::CreateBrowsingHistoryQueryOptions(/*remove_all_duplicates=*/true);
+      CreateBrowsingHistoryQueryOptions(/*remove_all_duplicates=*/true);
   browsing_history_service_->QueryHistory(term, options);
 }
 

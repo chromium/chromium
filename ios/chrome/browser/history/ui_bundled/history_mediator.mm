@@ -112,7 +112,7 @@ constexpr int kMaxFetchCount = 100;
   BOOL fetchAllHistory = !searchText || [searchText isEqualToString:@""];
   std::u16string queryString =
       fetchAllHistory ? std::u16string() : base::SysNSStringToUTF16(searchText);
-  history::QueryOptions options = ios::CreateBrowsingHistoryQueryOptions(
+  history::QueryOptions options = CreateBrowsingHistoryQueryOptions(
       /*remove_all_duplicates=*/!fetchAllHistory);
   options.max_count = kMaxFetchCount;
   _browsingHistoryService->QueryHistory(queryString, options);

@@ -73,7 +73,7 @@ bool IOSBrowsingHistoryDriver::AllowHistoryDeletions() {
 }
 
 bool IOSBrowsingHistoryDriver::ShouldHideWebHistoryUrl(const GURL& url) {
-  return !ios::CanAddURLToHistory(url);
+  return !CanAddURLToHistory(url);
 }
 
 void IOSBrowsingHistoryDriver::ShouldShowNoticeAboutOtherFormsOfBrowsingHistory(

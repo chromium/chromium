@@ -55,7 +55,7 @@ void HistoryClientImpl::Shutdown() {
 
 history::CanAddURLCallback HistoryClientImpl::GetThreadSafeCanAddURLCallback()
     const {
-  return base::BindRepeating(&ios::CanAddURLToHistory);
+  return base::BindRepeating(&CanAddURLToHistory);
 }
 
 void HistoryClientImpl::NotifyProfileError(sql::InitStatus init_status,
