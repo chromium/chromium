@@ -319,11 +319,17 @@
 }
 
 - (void)insertTextToOmnibox:(NSString*)text {
-  [_omniboxTextController insertTextToOmnibox:text];
+  [_omniboxTextController insertTextToOmnibox:base::SysNSStringToUTF16(text)];
 }
 
 - (void)refineWithText:(NSString*)text {
   [_omniboxTextController refineWithText:base::SysNSStringToUTF16(text)];
+}
+
+- (void)refineWithText:(NSString*)text
+    becomeFirstResponder:(BOOL)becomeFirstResponder {
+  [_omniboxTextController refineWithText:base::SysNSStringToUTF16(text)
+                    becomeFirstResponder:becomeFirstResponder];
 }
 
 - (OmniboxPopupCoordinator*)createPopupCoordinator:

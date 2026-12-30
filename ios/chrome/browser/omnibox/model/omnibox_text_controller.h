@@ -66,8 +66,10 @@ class PasteboardService;
 /// Ends omnibox editing / defocus the omnibox.
 - (void)endEditing;
 
-/// Inserts text into the omnibox without triggering autocomplete.
-- (void)insertTextToOmnibox:(NSString*)text;
+/// Inserts `text` directly into `textInput` while editing and posts a
+/// VoiceOver screen-changed notification. Unlike `-refineWithText:`, does not
+/// sanitize `text`, update the model directly, or trigger autocomplete.
+- (void)insertTextToOmnibox:(const std::u16string&)text;
 
 /// Notifies the client about input changes.
 - (void)notifyClientOnUserInputInProgressChange:(BOOL)changedToUserInProgress;
@@ -95,7 +97,9 @@ class PasteboardService;
 - (void)getInfoForCurrentText:(AutocompleteMatch*)match
        alternateNavigationURL:(GURL*)alternateNavigationURL;
 
-/// Sets the user_text_ to `text`. Also enters user-input-in-progress mode.
+/// Sets the model's `user_text` to `text` and enters user-input-in-progress
+/// mode. Model-only: does not sanitize `text`, update `textInput`, or start
+/// autocomplete (see `-refineWithText:becomeFirstResponder:`).
 /// Virtual for testing.
 - (void)setUserText:(const std::u16string&)text;
 
@@ -201,8 +205,17 @@ class PasteboardService;
 /// Hides the keyboard.
 - (void)hideKeyboard;
 
-/// Refines omnibox content with `text`.
+/// Refines omnibox content with sanitized `text`. Equivalent to calling
+/// `-refineWithText:becomeFirstResponder:YES`.
 - (void)refineWithText:(const std::u16string&)text;
+
+/// Replaces omnibox content with sanitized `text` in both the model and
+/// `textInput` and notifies the text input delegate. When
+/// `becomeFirstResponder` is `YES`, also starts autocomplete (if `-hasFocus` is
+/// `YES`), makes `textInput` first responder, and moves the caret to the end.
+/// When `NO`, skips starting autocomplete and leaves responder state unchanged.
+- (void)refineWithText:(const std::u16string&)text
+    becomeFirstResponder:(BOOL)becomeFirstResponder;
 
 #pragma mark - Private event
 // Events that are private. Removed from header after refactoring

@@ -320,3 +320,60 @@ TEST_F(ComposeboxInputPlateCoordinatorTest,
   EXPECT_OCMOCK_VERIFY((id)omnibox_coordinator_);
   EXPECT_OCMOCK_VERIFY((id)mediator_);
 }
+
+// Tests that `-voiceSearchCoordinator:willRequestEditingQuery:` clears any
+// stale pending query and suggestions, pre-populates the omnibox without taking
+// first responder, and leaves dismissal completion to focus and refine.
+TEST_F(ComposeboxInputPlateCoordinatorTest,
+       VoiceSearchWillRequestEditingQueryPrepopulatesAndRefinesOnCompletion) {
+  SeedPendingDeferredEditQuery(@"stale query");
+
+  ChromeCoordinator* voice_search_coordinator =
+      InstallMockVoiceSearchCoordinator(coordinator_);
+  OCMExpect([omnibox_coordinator_ clearSuggestionsWithRestartAutocomplete:NO]);
+  OCMExpect([omnibox_coordinator_ refineWithText:@"weather"
+                            becomeFirstResponder:NO]);
+  [coordinator_ voiceSearchCoordinator:voice_search_coordinator
+               willRequestEditingQuery:@"weather"];
+  EXPECT_OCMOCK_VERIFY((id)omnibox_coordinator_);
+
+  // A focus callback before dismissal completes must not apply the stale query.
+  OCMExpect([mediator_ setOmniboxFocused:true]);
+  [coordinator_ omniboxDidBecomeFirstResponder];
+  EXPECT_OCMOCK_VERIFY((id)omnibox_coordinator_);
+  EXPECT_OCMOCK_VERIFY((id)mediator_);
+
+  OCMExpect([voice_search_coordinator stop]);
+  __weak ComposeboxInputPlateCoordinator* weak_coordinator = coordinator_;
+  OCMExpect([omnibox_coordinator_ focusOmnibox]).andDo(^(NSInvocation*) {
+    [weak_coordinator omniboxDidBecomeFirstResponder];
+  });
+  OCMExpect([omnibox_coordinator_ refineWithText:@"weather"]);
+  OCMExpect(
+      [mediator_ notifyVoiceSearchTranscriptForEditingInserted:@"weather"]);
+  OCMExpect([mediator_ setOmniboxFocused:true]);
+  [coordinator_ voiceSearchCoordinator:voice_search_coordinator
+                didRequestEditingQuery:@"weather"];
+  EXPECT_OCMOCK_VERIFY((id)voice_search_coordinator);
+  EXPECT_OCMOCK_VERIFY((id)omnibox_coordinator_);
+  EXPECT_OCMOCK_VERIFY((id)mediator_);
+}
+
+// Tests that an empty query in
+// `-voiceSearchCoordinator:willRequestEditingQuery:` skips pre-population and
+// leaves dismissal completion to focus without refining.
+TEST_F(ComposeboxInputPlateCoordinatorTest,
+       VoiceSearchWillRequestEditingEmptyQuerySkipsPrepopulate) {
+  ChromeCoordinator* voice_search_coordinator =
+      InstallMockVoiceSearchCoordinator(coordinator_);
+  [coordinator_ voiceSearchCoordinator:voice_search_coordinator
+               willRequestEditingQuery:@""];
+  EXPECT_OCMOCK_VERIFY((id)omnibox_coordinator_);
+
+  OCMExpect([voice_search_coordinator stop]);
+  OCMExpect([omnibox_coordinator_ focusOmnibox]);
+  [coordinator_ voiceSearchCoordinator:voice_search_coordinator
+                didRequestEditingQuery:@""];
+  EXPECT_OCMOCK_VERIFY((id)voice_search_coordinator);
+  EXPECT_OCMOCK_VERIFY((id)omnibox_coordinator_);
+}

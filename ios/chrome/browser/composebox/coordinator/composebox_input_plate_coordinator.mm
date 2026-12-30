@@ -12,7 +12,9 @@
 
 #import "base/check.h"
 #import "base/check_is_test.h"
+#import "base/check_op.h"
 #import "base/memory/raw_ptr.h"
+#import "base/not_fatal_until.h"
 #import "components/application_locale_storage/application_locale_storage.h"
 #import "components/contextual_search/contextual_search_service.h"
 #import "components/contextual_search/contextual_search_session_handle.h"
@@ -236,8 +238,7 @@ omnibox::ToolMode ToolModeForComposeboxMode(ComposeboxMode mode) {
 }
 
 - (void)focusComposebox {
-  if (_entrypoint == ComposeboxEntrypoint::kCobrowse &&
-      _viewController.view.hidden) {
+  if ([self isCobrowseInputPlateHidden]) {
     return;
   }
   [_omniboxCoordinator focusOmnibox];
@@ -736,6 +737,27 @@ omnibox::ToolMode ToolModeForComposeboxMode(ComposeboxMode mode) {
                                                       kRetrySnackbar];
 }
 
+- (void)voiceSearchCoordinator:(ChromeCoordinator*)coordinator
+       willRequestEditingQuery:(NSString*)query {
+  CHECK_EQ(coordinator, _voiceSearchCoordinator, base::NotFatalUntil::M166);
+  if (coordinator != _voiceSearchCoordinator) {
+    return;
+  }
+  // Leave empty queries to `-voiceSearchCoordinator:didRequestEditingQuery:`,
+  // and skip pre-populating while Cobrowse is hidden to match
+  // `-focusComposebox`.
+  if (!query.length || [self isCobrowseInputPlateHidden]) {
+    return;
+  }
+  // Clear any stale pending query so a focus callback before dismissal
+  // completes cannot overwrite the pre-populated transcript, and clear stale
+  // suggestions until `-didRequestEditingQuery:` refines on completion.
+  _query = nil;
+  _refinePendingQueryOnFocus = NO;
+  [_omniboxCoordinator clearSuggestionsWithRestartAutocomplete:NO];
+  [_omniboxCoordinator refineWithText:query becomeFirstResponder:NO];
+}
+
 #pragma mark - ComposeboxPickerPresenterDelegate
 
 - (void)composeboxPickerPresenter:(ComposeboxPickerPresenter*)presenter
@@ -944,6 +966,13 @@ omnibox::ToolMode ToolModeForComposeboxMode(ComposeboxMode mode) {
 }
 
 #pragma mark - Private
+
+// Returns whether the Cobrowse input plate is hidden and should not be focused
+// or pre-populated.
+- (BOOL)isCobrowseInputPlateHidden {
+  return _entrypoint == ComposeboxEntrypoint::kCobrowse &&
+         _viewController.view.hidden;
+}
 
 // Applies and clears any pending `_query` on the omnibox. Voice Search
 // Stop-to-Edit queries replace omnibox text via `-refineWithText:` and notify

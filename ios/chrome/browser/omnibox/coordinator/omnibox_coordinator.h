@@ -56,10 +56,17 @@ class OmniboxClientIOS;
 - (BOOL)isOmniboxFirstResponder;
 /// Inserts text to the omnibox without triggering autocomplete.
 /// Use this method to insert target URL or search terms for alternative input
-/// methods, such as QR code scanner or voice search.
+/// methods, such as QR code scanner.
 - (void)insertTextToOmnibox:(NSString*)string;
-/// Refines the omnibox query with the given text.
+/// Refines the omnibox query with the given text. Equivalent to calling
+/// `-refineWithText:becomeFirstResponder:YES`.
 - (void)refineWithText:(NSString*)text;
+/// Replaces omnibox content with sanitized `text` in both the model and text
+/// input. When `becomeFirstResponder` is `YES`, starts autocomplete, makes the
+/// text input first responder, and moves the caret to the end. When `NO`,
+/// updates the text without starting autocomplete or taking first responder.
+- (void)refineWithText:(NSString*)text
+    becomeFirstResponder:(BOOL)becomeFirstResponder;
 /// Updates the contents and the styling of the omnibox.
 - (void)updateOmniboxState;
 /// Makes the omnibox first responder.

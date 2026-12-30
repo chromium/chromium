@@ -52,6 +52,21 @@ const CGFloat kPlaceholderLeadingPadding = 5.0;
 /// OmniboxTextFieldIOS that OmniboxTextViewIOS replaces.
 const CGFloat kVerticalOffset = 1;
 
+// Returns whether `text` parses as a URL and should keep URL-style LTR
+// direction and character wrapping when not editing.
+bool IsURLText(NSString* text) {
+  if (!text.length ||
+      [text rangeOfCharacterFromSet:NSCharacterSet
+                                        .whitespaceAndNewlineCharacterSet]
+              .location != NSNotFound) {
+    return false;
+  }
+  return AutocompleteInput::Parse(base::SysNSStringToUTF16(text), std::string(),
+                                  AutocompleteSchemeClassifierImpl(), nullptr,
+                                  nullptr,
+                                  nullptr) == metrics::OmniboxInputType::URL;
+}
+
 }  // namespace
 
 @interface OmniboxTextViewIOS () <UIGestureRecognizerDelegate,
@@ -496,17 +511,22 @@ const CGFloat kVerticalOffset = 1;
     [mutableText addAttribute:NSForegroundColorAttributeName
                         value:_defaultTextColor
                         range:foregroundColorRange];
-  } else {
+  } else if (IsURLText(mutableText.string)) {
     NSMutableParagraphStyle* style = [[NSMutableParagraphStyle alloc] init];
-    // URLs have their text direction set to to LTR (avoids RTL characters
-    // making the URL render from right to left, as per the URL rendering
-    // standard described here: https://url.spec.whatwg.org/#url-rendering
+    // URLs have their text direction set to LTR (avoids RTL characters making
+    // URLs render right-to-left per https://url.spec.whatwg.org/#url-rendering)
+    // and wrap at character boundaries; queries (including single-word RTL
+    // queries pre-populated before focus) keep natural direction and word
+    // wrapping.
     [style setBaseWritingDirection:NSWritingDirectionLeftToRight];
     [style setLineBreakMode:NSLineBreakByCharWrapping];
 
     [mutableText addAttribute:NSParagraphStyleAttributeName
                         value:style
                         range:entireString];
+  } else {
+    [mutableText removeAttribute:NSParagraphStyleAttributeName
+                           range:entireString];
   }
 
   [super setAttributedText:mutableText];

@@ -178,11 +178,12 @@ const char kOmniboxFocusResultedInNavigation[] =
   _suggestionsListScrolled = NO;
 }
 
-- (void)insertTextToOmnibox:(NSString*)text {
-  [self.textInput insertTextWhileEditing:text];
+- (void)insertTextToOmnibox:(const std::u16string&)text {
+  NSString* textString = base::SysUTF16ToNSString(text);
+  [self.textInput insertTextWhileEditing:textString];
   // The call to `setText` shouldn't be needed, but without it the "Go" button
   // of the keyboard is disabled.
-  [self.textInput setText:text];
+  [self.textInput setText:textString];
   // Notify the accessibility system to start reading the new contents of the
   // Omnibox.
   UIAccessibilityPostNotification(UIAccessibilityScreenChangedNotification,
@@ -831,24 +832,30 @@ const char kOmniboxFocusResultedInNavigation[] =
 }
 
 - (void)refineWithText:(const std::u16string&)text {
+  [self refineWithText:text becomeFirstResponder:YES];
+}
+
+- (void)refineWithText:(const std::u16string&)text
+    becomeFirstResponder:(BOOL)becomeFirstResponder {
   std::u16string sanitizedText = omnibox::SanitizeTextForPaste(text);
   id<OmniboxTextInput> textInput = self.textInput;
-  // Exit preedit state and append the match. Refocus if necessary.
   [textInput exitPreEditState];
   [self setUserText:sanitizedText];
 
   [self setWindowText:sanitizedText
                caretPos:sanitizedText.length()
-      startAutocomplete:true
-      notifyTextChanged:true];
+      startAutocomplete:becomeFirstResponder
+      notifyTextChanged:YES];
 
   [self onBeforePossibleChange];
   // Calling setText: does not trigger `textInputDidChange`, so trigger that
   // manually.
   [textInput.omniboxTextInputDelegate textInputDidChange:textInput];
-  [textInput.view becomeFirstResponder];
-  // Set the caret pos to the end of the text (crbug.com/331622199).
-  [self setCaretPos:sanitizedText.length()];
+  if (becomeFirstResponder) {
+    [textInput.view becomeFirstResponder];
+    // Set the caret pos to the end of the text (crbug.com/331622199).
+    [self setCaretPos:sanitizedText.length()];
+  }
 }
 
 #pragma mark - Private

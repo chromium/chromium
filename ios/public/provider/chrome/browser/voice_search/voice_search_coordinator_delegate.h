@@ -37,6 +37,18 @@
 // owner is expected to start a new Voice Search from the same entry point.
 - (void)voiceSearchCoordinatorDidRequestRetry:(ChromeCoordinator*)coordinator;
 
+@optional
+
+// Called before the Voice Plate is dismissed for the user to edit `query`,
+// which may be empty, so owners whose editing UI is already visible can
+// populate `query` before the dismissal animation runs. Stopping `coordinator`
+// from this callback is allowed and suppresses
+// `-voiceSearchCoordinator:didRequestEditingQuery:` and any accompanying error
+// snackbar. Do not present UI on the same base view controller here; wait for
+// `-voiceSearchCoordinator:didRequestEditingQuery:`.
+- (void)voiceSearchCoordinator:(ChromeCoordinator*)coordinator
+       willRequestEditingQuery:(NSString*)query;
+
 @end
 
 #endif  // IOS_PUBLIC_PROVIDER_CHROME_BROWSER_VOICE_SEARCH_VOICE_SEARCH_COORDINATOR_DELEGATE_H_

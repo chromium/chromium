@@ -6,6 +6,7 @@
 
 #import <UIKit/UIKit.h>
 
+#import "base/strings/sys_string_conversions.h"
 #import "base/test/allow_check_is_test_for_testing.h"
 #import "base/test/metrics/user_action_tester.h"
 #import "base/test/task_environment.h"
@@ -417,6 +418,37 @@ TEST_F(OmniboxTextViewIOSTest, CutDelegatesToTextInputDelegate) {
   OCMExpect([mock_delegate textInputDidCut:text_view_]);
   [text_view_ cut:nil];
   EXPECT_OCMOCK_VERIFY(mock_delegate);
+}
+
+// Tests that unfocused text only receives URL-style LTR and character-wrapping
+// paragraph attributes when it parses as a URL, not for multi-word or
+// single-word RTL queries.
+TEST_F(OmniboxTextViewIOSTest, UnfocusedParagraphStyleOnlyForURLs) {
+  text_view_.text = @"https://example.com";
+  NSParagraphStyle* url_style =
+      [text_view_.attributedText attribute:NSParagraphStyleAttributeName
+                                   atIndex:0
+                            effectiveRange:nullptr];
+  ASSERT_TRUE(url_style);
+  EXPECT_EQ(url_style.baseWritingDirection, NSWritingDirectionLeftToRight);
+  EXPECT_EQ(url_style.lineBreakMode, NSLineBreakByCharWrapping);
+
+  for (NSString* query in @[ @"weather in seattle tomorrow", @"שלום" ]) {
+    SCOPED_TRACE(base::SysNSStringToUTF8(query));
+    text_view_.attributedText = [[NSAttributedString alloc]
+        initWithString:query
+            attributes:@{NSParagraphStyleAttributeName : url_style}];
+    NSParagraphStyle* query_style =
+        [text_view_.attributedText attribute:NSParagraphStyleAttributeName
+                                     atIndex:0
+                              effectiveRange:nullptr];
+    // `UITextView` may either omit `NSParagraphStyleAttributeName` or insert a
+    // default `NSParagraphStyle` when the attribute is removed.
+    if (query_style) {
+      EXPECT_EQ(query_style.baseWritingDirection, NSWritingDirectionNatural);
+      EXPECT_EQ(query_style.lineBreakMode, NSLineBreakByWordWrapping);
+    }
+  }
 }
 
 }  // namespace

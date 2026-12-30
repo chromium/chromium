@@ -25,6 +25,7 @@
 #import "ios/chrome/browser/omnibox/model/omnibox_text_model.h"
 #import "ios/chrome/browser/omnibox/ui/omnibox_text_field_ios.h"
 #import "ios/chrome/browser/omnibox/ui/omnibox_text_input.h"
+#import "ios/chrome/browser/omnibox/ui/omnibox_text_input_delegate.h"
 #import "ios/chrome/browser/search_engines/model/template_url_service_factory.h"
 #import "ios/chrome/browser/shared/model/application_context/application_context.h"
 #import "ios/chrome/browser/shared/model/pasteboard/fake_pasteboard.h"
@@ -166,6 +167,32 @@ class OmniboxTextControllerTest : public PlatformTest {
     [text_field_ becomeFirstResponder];
     omnibox_text_controller_.textInput = text_field_;
     return text_field_;
+  }
+
+  // Creates an `OmniboxTextInput` protocol mock backed by local text storage,
+  // wires `view` and `delegate`, and binds it as
+  // `omnibox_text_controller_.textInput`.
+  OCMockObject<OmniboxTextInput>* SetUpMockTextInput(
+      UIView* view,
+      id<OmniboxTextInputDelegate> delegate) {
+    OCMockObject<OmniboxTextInput>* text_input_mock =
+        OCMProtocolMock(@protocol(OmniboxTextInput));
+    OCMStub([text_input_mock view]).andReturn(view);
+    OCMStub([text_input_mock omniboxTextInputDelegate]).andReturn(delegate);
+
+    __block NSString* text_value = @"";
+    OCMStub([text_input_mock setText:[OCMArg any]])
+        .andDo(^(NSInvocation* invocation) {
+          void* arg;
+          [invocation getArgument:&arg atIndex:2];
+          text_value = (__bridge NSString*)arg;
+        });
+    OCMStub([text_input_mock text]).andDo(^(NSInvocation* invocation) {
+      [invocation setReturnValue:&text_value];
+    });
+
+    omnibox_text_controller_.textInput = text_input_mock;
+    return text_input_mock;
   }
 
   // Removes and resets `text_field_` and clears UIKit undo/notification state.
@@ -461,23 +488,7 @@ TEST_F(OmniboxTextControllerTest,
 }
 
 TEST_F(OmniboxTextControllerTest, RefineWithTextSanitizesJavaScript) {
-  id textInputMock = OCMProtocolMock(@protocol(OmniboxTextInput));
-  OCMStub([textInputMock exitPreEditState]);
-  OCMStub([textInputMock view]).andReturn([[UIView alloc] init]);
-  OCMStub([textInputMock omniboxTextInputDelegate]).andReturn(nil);
-
-  __block NSString* textValue = @"";
-  OCMStub([textInputMock setText:[OCMArg any]])
-      .andDo(^(NSInvocation* invocation) {
-        void* arg;
-        [invocation getArgument:&arg atIndex:2];
-        textValue = (__bridge NSString*)arg;
-      });
-  OCMStub([textInputMock text]).andDo(^(NSInvocation* invocation) {
-    [invocation setReturnValue:&textValue];
-  });
-
-  omnibox_text_controller_.textInput = textInputMock;
+  SetUpMockTextInput([[UIView alloc] init], /*delegate=*/nil);
 
   [omnibox_text_controller_ refineWithText:u"https://example.com"];
   EXPECT_EQ(u"https://example.com", [omnibox_text_controller_ displayedText]);
@@ -487,6 +498,38 @@ TEST_F(OmniboxTextControllerTest, RefineWithTextSanitizesJavaScript) {
 
   [omnibox_text_controller_ refineWithText:u"java\x0d\x0ascript:alert(2)"];
   EXPECT_EQ(u"alert(2)", [omnibox_text_controller_ displayedText]);
+}
+
+// Tests that `-refineWithText:becomeFirstResponder:NO` sanitizes and applies
+// text to the model and notifies the input delegate without starting
+// autocomplete or making the text input first responder.
+TEST_F(OmniboxTextControllerTest,
+       RefineWithTextWithoutBecomingFirstResponderUpdatesTextAndModel) {
+  UIView* view_mock = OCMClassMock([UIView class]);
+  OCMockObject<OmniboxTextInputDelegate>* delegate_mock =
+      OCMProtocolMock(@protocol(OmniboxTextInputDelegate));
+  OCMStub([view_mock isFirstResponder]).andReturn(NO);
+  OCMReject([view_mock becomeFirstResponder]);
+  OCMockObject<OmniboxTextInput>* text_input_mock =
+      SetUpMockTextInput(view_mock, delegate_mock);
+
+  // Even when the model has focus, `becomeFirstResponder:NO` skips starting
+  // autocomplete so the caller's follow-up `-refineWithText:` handles it.
+  OCMExpect([text_input_mock exitPreEditState]);
+  OCMExpect([delegate_mock textInputDidChange:text_input_mock]);
+  omnibox_text_model_->OnSetFocus();
+
+  const std::u16string expected_text = u"weather today";
+  [omnibox_text_controller_ refineWithText:u"javascript:weather today"
+                      becomeFirstResponder:NO];
+
+  EXPECT_EQ(expected_text, [omnibox_text_controller_ displayedText]);
+  EXPECT_EQ(expected_text, omnibox_text_model_->user_text);
+  EXPECT_TRUE(omnibox_text_model_->user_input_in_progress);
+  EXPECT_TRUE(omnibox_text_model_->input.text().empty());
+  EXPECT_OCMOCK_VERIFY((id)view_mock);
+  EXPECT_OCMOCK_VERIFY((id)text_input_mock);
+  EXPECT_OCMOCK_VERIFY((id)delegate_mock);
 }
 
 // Tests that `currentMatch` updates `fill_into_edit` as the user types longer
