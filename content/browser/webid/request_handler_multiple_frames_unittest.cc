@@ -195,13 +195,12 @@ class TestDialogController : public NiceMock<MockDialogController> {
   TestDialogController(TestDialogController&) = delete;
   TestDialogController& operator=(TestDialogController&) = delete;
 
-  bool ShowAccountsDialog(
-      RelyingPartyData rp_data,
-      const std::vector<scoped_refptr<IdentityProviderData>>& idp_list,
-      const std::vector<scoped_refptr<IdentityRequestAccount>>& accounts,
-      const std::vector<scoped_refptr<IdentityRequestAccount>>&
-          filtered_accounts,
-      blink::mojom::RpMode rp_mode) override {
+  bool ShowAccounts(const RelyingPartyData& rp_data,
+                    std::vector<IdentityProviderDataPtr> idps,
+                    std::vector<IdentityRequestAccountPtr> accounts,
+                    std::vector<IdentityRequestAccountPtr> filtered_accounts,
+                    blink::mojom::RpMode rp_mode,
+                    bool is_autofill_disclosure) override {
     delegate()->OnAccountsDisplayed();
     state_->did_show_accounts_dialog = true;
     state_->rp_for_display = base::UTF16ToUTF8(rp_data.rp_for_display);

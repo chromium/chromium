@@ -109,12 +109,13 @@ ChromeDialogController::GetPassiveDialogVolume() const {
   return feedback_tracker_.GetPassiveDialogVolume();
 }
 
-bool ChromeDialogController::ShowAccountsDialog(
-    content::RelyingPartyData rp_data,
-    const std::vector<IdentityProviderDataPtr>& identity_provider_data,
-    const std::vector<IdentityRequestAccountPtr>& accounts,
-    const std::vector<IdentityRequestAccountPtr>& filtered_accounts,
-    blink::mojom::RpMode rp_mode) {
+bool ChromeDialogController::ShowAccounts(
+    const content::RelyingPartyData& rp_data,
+    std::vector<IdentityProviderDataPtr> idps,
+    std::vector<IdentityRequestAccountPtr> accounts,
+    std::vector<IdentityRequestAccountPtr> filtered_accounts,
+    blink::mojom::RpMode rp_mode,
+    bool is_autofill_disclosure) {
   ResetDialogState();
   awaiting_account_selection_ = true;
   accepts_dismiss_ = true;
@@ -191,13 +192,14 @@ bool ChromeDialogController::ShowAccountsDialog(
     NotifyEmbedderOfResult(FederatedLoginResult::kFrameNotActive);
     return false;
   }
+  content::RelyingPartyData rp_data_with_icon = rp_data;
   favicon::FaviconDriver* favicon_driver =
       favicon::ContentFaviconDriver::FromWebContents(rp_web_contents_);
   // Currently, FaviconIsValid() is never true on Android, and GetFavicon()
   // returns the default favicon, so we will not use this result and instead
   // obtain the favicon from the Java code.
   if (favicon_driver && favicon_driver->FaviconIsValid()) {
-    rp_data.rp_icon = favicon_driver->GetFavicon();
+    rp_data_with_icon.rp_icon = favicon_driver->GetFavicon();
   }
 
   std::vector<IdentityRequestAccountPtr> new_accounts;
@@ -212,7 +214,7 @@ bool ChromeDialogController::ShowAccountsDialog(
   // right away.
   base::WeakPtr<ChromeDialogController> weak_this =
       weak_ptr_factory_.GetWeakPtr();
-  if (account_view_->Show(rp_data, identity_provider_data, accounts, rp_mode,
+  if (account_view_->Show(rp_data_with_icon, idps, accounts, rp_mode,
                           new_accounts) &&
       weak_this) {
     feedback_tracker_.OnAccountsShown(
@@ -223,13 +225,12 @@ bool ChromeDialogController::ShowAccountsDialog(
   return false;
 }
 
-bool ChromeDialogController::ShowFailureDialog(
+bool ChromeDialogController::ShowIdpLoginPrompt(
     const content::RelyingPartyData& rp_data,
-    const std::string& idp_for_display,
-    blink::mojom::RpContext rp_context,
-    blink::mojom::RpMode rp_mode,
-    const content::IdentityProviderMetadata& idp_metadata,
-    const std::vector<IdentityRequestAccountPtr>& filtered_accounts) {
+    IdentityProviderDataPtr idp,
+    std::vector<IdentityRequestAccountPtr> filtered_accounts,
+    blink::mojom::RpMode rp_mode) {
+  CHECK(idp);
   ResetDialogState();
   accepts_dismiss_ = true;
   can_append_hints_for_login_ = true;
@@ -270,8 +271,9 @@ bool ChromeDialogController::ShowFailureDialog(
   // preventative measure.
   base::WeakPtr<ChromeDialogController> weak_this =
       weak_ptr_factory_.GetWeakPtr();
-  if (account_view_->ShowFailureDialog(rp_data, idp_for_display, rp_context,
-                                       rp_mode, idp_metadata) &&
+  if (account_view_->ShowFailureDialog(rp_data, idp->idp_for_display,
+                                       idp->rp_context, rp_mode,
+                                       idp->idp_metadata) &&
       weak_this) {
     feedback_tracker_.OnUiInvoked(ShouldShowFedCmUi());
     NotifyEmbedderOfResult(FederatedLoginResult::kAccountNotLoggedIn);
@@ -280,13 +282,11 @@ bool ChromeDialogController::ShowFailureDialog(
   return false;
 }
 
-bool ChromeDialogController::ShowErrorDialog(
-    const content::RelyingPartyData& rp_data,
-    const std::string& idp_for_display,
-    blink::mojom::RpContext rp_context,
-    blink::mojom::RpMode rp_mode,
-    const content::IdentityProviderMetadata& idp_metadata,
-    const std::optional<TokenError>& error) {
+bool ChromeDialogController::ShowError(const content::RelyingPartyData& rp_data,
+                                       IdentityProviderDataPtr idp,
+                                       std::optional<TokenError> error,
+                                       blink::mojom::RpMode rp_mode) {
+  CHECK(idp);
   ResetDialogState();
   accepts_dismiss_ = true;
   is_error_dialog_ = true;
@@ -308,8 +308,9 @@ bool ChromeDialogController::ShowErrorDialog(
   // right away.
   base::WeakPtr<ChromeDialogController> weak_this =
       weak_ptr_factory_.GetWeakPtr();
-  if (account_view_->ShowErrorDialog(rp_data, idp_for_display, rp_context,
-                                     rp_mode, idp_metadata, error) &&
+  if (account_view_->ShowErrorDialog(rp_data, idp->idp_for_display,
+                                     idp->rp_context, rp_mode,
+                                     idp->idp_metadata, error) &&
       weak_this) {
     feedback_tracker_.OnUiInvoked(ShouldShowFedCmUi());
     NotifyEmbedderOfResult(FederatedLoginResult::kIdpReturnedError);
@@ -318,7 +319,7 @@ bool ChromeDialogController::ShowErrorDialog(
   return false;
 }
 
-bool ChromeDialogController::ShowLoadingDialog(
+bool ChromeDialogController::ShowLoading(
     const content::RelyingPartyData& rp_data,
     const std::string& idp_for_display,
     blink::mojom::RpContext rp_context,
@@ -354,11 +355,10 @@ bool ChromeDialogController::ShowLoadingDialog(
   return false;
 }
 
-bool ChromeDialogController::ShowVerifyingDialog(
+bool ChromeDialogController::ShowAutoReauthn(
     const content::RelyingPartyData& rp_data,
-    const IdentityProviderDataPtr& idp_data,
-    const IdentityRequestAccountPtr& account,
-    Account::SignInMode sign_in_mode,
+    IdentityProviderDataPtr idp,
+    IdentityRequestAccountPtr account,
     blink::mojom::RpMode rp_mode) {
   // Preserve `accepts_dismiss_` because active-mode verification can still be
   // cancelled by the user or when an actor task finishes.
@@ -368,8 +368,7 @@ bool ChromeDialogController::ShowVerifyingDialog(
   accepts_native_result_ = false;
   rp_mode_ = rp_mode;
   feedback_tracker_.SetRpMode(rp_mode);
-  feedback_tracker_.OnVerifyingDialogStarted(
-      sign_in_mode == content::IdentityRequestAccount::SignInMode::kAuto);
+  feedback_tracker_.OnVerifyingDialogStarted(/*is_auto_reauthn=*/true);
 
   // If the dialog is triggered in active mode and the FedCM UI should not be
   // shown, early return as if successful so the flow continues.
@@ -386,8 +385,8 @@ bool ChromeDialogController::ShowVerifyingDialog(
   // dismissed right away.
   base::WeakPtr<ChromeDialogController> weak_this =
       weak_ptr_factory_.GetWeakPtr();
-  if (account_view_->ShowVerifyingDialog(rp_data, idp_data, account,
-                                         sign_in_mode, rp_mode) &&
+  if (account_view_->ShowVerifyingDialog(rp_data, idp, account,
+                                         Account::SignInMode::kAuto, rp_mode) &&
       weak_this) {
     feedback_tracker_.OnUiInvoked(ShouldShowFedCmUi());
     return true;
@@ -398,7 +397,7 @@ bool ChromeDialogController::ShowVerifyingDialog(
 bool ChromeDialogController::ShowNativeAppUi(
     const content::NativeAppRequestOptions& request_options) {
   // The native app UI is an active mode surface, so it is subject to the same
-  // restriction as ShowAccountsDialog(): when an actor is driving the tab we
+  // restriction as ShowAccounts(): when an actor is driving the tab we
   // must not hand control to a third party application on the user's behalf.
   if (!ShouldShowFedCmUi()) {
     return false;
@@ -566,12 +565,12 @@ void ChromeDialogController::ShowUrl(LinkType type, const GURL& url) {
   account_view_->ShowUrl(type, url);
 }
 
-content::WebContents* ChromeDialogController::ShowModalDialog(
-    const GURL& url,
+content::WebContents* ChromeDialogController::OpenPopup(
+    const content::webid::IdpPopup& popup,
     blink::mojom::RpMode rp_mode) {
   // Preserve `awaiting_account_selection_` and `can_append_hints_for_login_`:
-  // closing a login popup returns to the underlying chooser or failure dialog
-  // without calling `ShowAccountsDialog()` or `ShowFailureDialog()` again.
+  // closing a login popup returns to the underlying chooser or login prompt
+  // without calling `ShowAccounts()` or `ShowIdpLoginPrompt()` again.
   accepts_dismiss_ = true;
   accepts_native_result_ = true;
   is_error_dialog_ = false;
@@ -587,12 +586,12 @@ content::WebContents* ChromeDialogController::ShowModalDialog(
   NotifyEmbedderOfResult(FederatedLoginResult::kContinuation);
   // Show the modal dialog even if FedCM UI is not being shown.
   return account_view_->ShowModalDialog(
-      url, rp_mode,
+      popup.url, rp_mode,
       base::BindOnce(&ChromeDialogController::OnPopupOpened,
                      popup_weak_ptr_factory_.GetWeakPtr()));
 }
 
-void ChromeDialogController::CloseModalDialog() {
+void ChromeDialogController::ClosePopup() {
   accepts_native_result_ = false;
   popup_weak_ptr_factory_.InvalidateWeakPtrs();
 #if BUILDFLAG(IS_ANDROID)

@@ -23,45 +23,41 @@ class MockDialogController : public DialogController {
   MockDialogController& operator=(const MockDialogController&) = delete;
 
   MOCK_METHOD(bool,
-              ShowAccountsDialog,
-              (RelyingPartyData,
-               const std::vector<scoped_refptr<IdentityProviderData>>&,
-               const std::vector<scoped_refptr<IdentityRequestAccount>>&,
-               const std::vector<scoped_refptr<IdentityRequestAccount>>&,
-               blink::mojom::RpMode),
-              (override));
-  MOCK_METHOD(void, DestructorCalled, ());
-  MOCK_METHOD(bool,
-              ShowFailureDialog,
-              (const RelyingPartyData&,
-               const std::string&,
-               blink::mojom::RpContext rp_context,
-               blink::mojom::RpMode rp_mode,
-               const IdentityProviderMetadata&,
-               const std::vector<scoped_refptr<IdentityRequestAccount>>&),
-              (override));
-  MOCK_METHOD(bool,
-              ShowErrorDialog,
-              (const RelyingPartyData&,
-               const std::string&,
-               blink::mojom::RpContext rp_context,
-               blink::mojom::RpMode rp_mode,
-               const IdentityProviderMetadata&,
-               const std::optional<IdentityCredentialTokenError>&),
-              (override));
-  MOCK_METHOD(bool,
-              ShowLoadingDialog,
+              ShowLoading,
               (const RelyingPartyData&,
                const std::string&,
                blink::mojom::RpContext rp_context,
                blink::mojom::RpMode rp_mode),
               (override));
   MOCK_METHOD(bool,
-              ShowVerifyingDialog,
+              ShowAccounts,
               (const RelyingPartyData&,
-               const scoped_refptr<IdentityProviderData>&,
-               const scoped_refptr<IdentityRequestAccount>&,
-               IdentityRequestAccount::SignInMode,
+               std::vector<IdentityProviderDataPtr>,
+               std::vector<IdentityRequestAccountPtr>,
+               std::vector<IdentityRequestAccountPtr>,
+               blink::mojom::RpMode,
+               bool),
+              (override));
+  MOCK_METHOD(void, DestructorCalled, ());
+  MOCK_METHOD(bool,
+              ShowAutoReauthn,
+              (const RelyingPartyData&,
+               IdentityProviderDataPtr,
+               IdentityRequestAccountPtr,
+               blink::mojom::RpMode),
+              (override));
+  MOCK_METHOD(bool,
+              ShowIdpLoginPrompt,
+              (const RelyingPartyData&,
+               IdentityProviderDataPtr,
+               std::vector<IdentityRequestAccountPtr>,
+               blink::mojom::RpMode),
+              (override));
+  MOCK_METHOD(bool,
+              ShowError,
+              (const RelyingPartyData&,
+               IdentityProviderDataPtr,
+               std::optional<IdentityCredentialTokenError>,
                blink::mojom::RpMode),
               (override));
   MOCK_METHOD(bool,
@@ -69,10 +65,10 @@ class MockDialogController : public DialogController {
               (const NativeAppRequestOptions&),
               (override));
   MOCK_METHOD(WebContents*,
-              ShowModalDialog,
-              (const GURL&, blink::mojom::RpMode rp_mode),
+              OpenPopup,
+              (const IdpPopup&, blink::mojom::RpMode rp_mode),
               (override));
-  MOCK_METHOD(void, CloseModalDialog, (), (override));
+  MOCK_METHOD(void, ClosePopup, (), (override));
   MOCK_METHOD(WebContents*, GetRpWebContents, (), (override));
   MOCK_METHOD(void, NotifyAutofillSourceReadyForTesting, (), (override));
 

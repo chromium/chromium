@@ -264,11 +264,11 @@ IN_PROC_BROWSER_TEST_F(ChromeDialogControllerBrowserTest,
   IdentityProviderDataPtr idp_data = CreateIdentityProviderData(accounts);
 
   EXPECT_CALL(*view_ptr, Show).WillOnce(testing::Return(true));
-  EXPECT_TRUE(controller->ShowAccountsDialog(
+  EXPECT_TRUE(controller->ShowAccounts(
       content::RelyingPartyData(kTopFrameEtldPlusOne,
                                 /*iframe_for_display=*/u""),
       {idp_data}, accounts, /*filtered_accounts=*/{},
-      blink::mojom::RpMode::kPassive));
+      blink::mojom::RpMode::kPassive, /*is_autofill_disclosure=*/false));
 }
 
 }  // namespace webid

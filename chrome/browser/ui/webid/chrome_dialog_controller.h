@@ -64,34 +64,29 @@ class ChromeDialogController : public content::webid::DialogController,
   int GetBrandIconMinimumSize(blink::mojom::RpMode rp_mode) override;
   int GetBrandIconIdealSize(blink::mojom::RpMode rp_mode) override;
   void GetPassiveDialogVolume(GetPassiveDialogVolumeCallback cb) override;
-  bool ShowAccountsDialog(
-      content::RelyingPartyData rp_data,
-      const std::vector<IdentityProviderDataPtr>& identity_provider_data,
-      const std::vector<IdentityRequestAccountPtr>& accounts,
-      const std::vector<IdentityRequestAccountPtr>& filtered_accounts,
-      blink::mojom::RpMode rp_mode) override;
-  bool ShowFailureDialog(
+  bool ShowLoading(const content::RelyingPartyData& rp_data,
+                   const std::string& idp_for_display,
+                   blink::mojom::RpContext rp_context,
+                   blink::mojom::RpMode rp_mode) override;
+  bool ShowAccounts(const content::RelyingPartyData& rp_data,
+                    std::vector<IdentityProviderDataPtr> idps,
+                    std::vector<IdentityRequestAccountPtr> accounts,
+                    std::vector<IdentityRequestAccountPtr> filtered_accounts,
+                    blink::mojom::RpMode rp_mode,
+                    bool is_autofill_disclosure) override;
+  bool ShowAutoReauthn(const content::RelyingPartyData& rp_data,
+                       IdentityProviderDataPtr idp,
+                       IdentityRequestAccountPtr account,
+                       blink::mojom::RpMode rp_mode) override;
+  bool ShowIdpLoginPrompt(
       const content::RelyingPartyData& rp_data,
-      const std::string& idp_for_display,
-      blink::mojom::RpContext rp_context,
-      blink::mojom::RpMode rp_mode,
-      const content::IdentityProviderMetadata& idp_metadata,
-      const std::vector<IdentityRequestAccountPtr>& filtered_accounts) override;
-  bool ShowErrorDialog(const content::RelyingPartyData& rp_data,
-                       const std::string& idp_for_display,
-                       blink::mojom::RpContext rp_context,
-                       blink::mojom::RpMode rp_mode,
-                       const content::IdentityProviderMetadata& idp_metadata,
-                       const std::optional<TokenError>& error) override;
-  bool ShowLoadingDialog(const content::RelyingPartyData& rp_data,
-                         const std::string& idp_for_display,
-                         blink::mojom::RpContext rp_context,
-                         blink::mojom::RpMode rp_mode) override;
-  bool ShowVerifyingDialog(const content::RelyingPartyData& rp_data,
-                           const IdentityProviderDataPtr& idp_data,
-                           const IdentityRequestAccountPtr& account,
-                           Account::SignInMode sign_in_mode,
-                           blink::mojom::RpMode rp_mode) override;
+      IdentityProviderDataPtr idp,
+      std::vector<IdentityRequestAccountPtr> filtered_accounts,
+      blink::mojom::RpMode rp_mode) override;
+  bool ShowError(const content::RelyingPartyData& rp_data,
+                 IdentityProviderDataPtr idp,
+                 std::optional<TokenError> error,
+                 blink::mojom::RpMode rp_mode) override;
   bool ShowNativeAppUi(
       const content::NativeAppRequestOptions& request_options) override;
 
@@ -100,10 +95,9 @@ class ChromeDialogController : public content::webid::DialogController,
   bool IsAmbientBubbleUsed() const override;
 
   void ShowUrl(LinkType type, const GURL& url) override;
-  // Show a modal dialog that loads content from the IdP in a WebView.
-  content::WebContents* ShowModalDialog(const GURL& url,
-                                        blink::mojom::RpMode rp_mode) override;
-  void CloseModalDialog() override;
+  content::WebContents* OpenPopup(const content::webid::IdpPopup& popup,
+                                  blink::mojom::RpMode rp_mode) override;
+  void ClosePopup() override;
   content::WebContents* GetRpWebContents() override;
   void RequestIdPRegistrationPermision(
       const url::Origin& origin,

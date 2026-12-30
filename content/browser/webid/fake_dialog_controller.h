@@ -28,65 +28,59 @@ namespace webid {
 class CONTENT_EXPORT FakeDialogController : public DialogController,
                                             public WebContentsObserver {
  public:
-  using IdentityProviderDataPtr = scoped_refptr<IdentityProviderData>;
-  using IdentityRequestAccountPtr = scoped_refptr<IdentityRequestAccount>;
   using TokenError = IdentityCredentialTokenError;
 
   FakeDialogController(std::optional<std::string> selected_account,
                        WebContents* web_contents);
   ~FakeDialogController() override;
 
+  // DialogController:
   void SetDelegate(Delegate* delegate) override;
 
-  bool ShowAccountsDialog(
-      RelyingPartyData rp_data,
-      const std::vector<IdentityProviderDataPtr>& idp_list,
-      const std::vector<IdentityRequestAccountPtr>& accounts,
-      const std::vector<IdentityRequestAccountPtr>& filtered_accounts,
+  bool ShowLoading(const RelyingPartyData& rp_data,
+                   const std::string& idp_for_display,
+                   blink::mojom::RpContext rp_context,
+                   blink::mojom::RpMode rp_mode) override;
+
+  bool ShowAccounts(const RelyingPartyData& rp_data,
+                    std::vector<IdentityProviderDataPtr> idps,
+                    std::vector<IdentityRequestAccountPtr> accounts,
+                    std::vector<IdentityRequestAccountPtr> filtered_accounts,
+                    blink::mojom::RpMode rp_mode,
+                    bool is_autofill_disclosure) override;
+
+  bool ShowAutoReauthn(const RelyingPartyData& rp_data,
+                       IdentityProviderDataPtr idp,
+                       IdentityRequestAccountPtr account,
+                       blink::mojom::RpMode rp_mode) override;
+
+  bool ShowIdpLoginPrompt(
+      const RelyingPartyData& rp_data,
+      IdentityProviderDataPtr idp,
+      std::vector<IdentityRequestAccountPtr> filtered_accounts,
       blink::mojom::RpMode rp_mode) override;
 
-  bool ShowFailureDialog(
-      const RelyingPartyData& rp_data,
-      const std::string& idp_for_display,
-      blink::mojom::RpContext rp_context,
-      blink::mojom::RpMode rp_mode,
-      const IdentityProviderMetadata& idp_metadata,
-      const std::vector<scoped_refptr<IdentityRequestAccount>>&
-          filtered_accounts) override;
-
-  bool ShowErrorDialog(const RelyingPartyData& rp_data,
-                       const std::string& idp_for_display,
-                       blink::mojom::RpContext rp_context,
-                       blink::mojom::RpMode rp_mode,
-                       const IdentityProviderMetadata& idp_metadata,
-                       const std::optional<TokenError>& error) override;
-
-  bool ShowLoadingDialog(const RelyingPartyData& rp_data,
-                         const std::string& idp_for_display,
-                         blink::mojom::RpContext rp_context,
-                         blink::mojom::RpMode rp_mode) override;
-
-  bool ShowVerifyingDialog(const RelyingPartyData& rp_data,
-                           const IdentityProviderDataPtr& idp_data,
-                           const IdentityRequestAccountPtr& account,
-                           IdentityRequestAccount::SignInMode sign_in_mode,
-                           blink::mojom::RpMode rp_mode) override;
+  bool ShowError(const RelyingPartyData& rp_data,
+                 IdentityProviderDataPtr idp,
+                 std::optional<TokenError> error,
+                 blink::mojom::RpMode rp_mode) override;
 
   std::string GetTitle() const override;
   std::optional<std::string> GetSubtitle() const override;
 
   void ShowUrl(LinkType link_type, const GURL& url) override;
 
-  WebContents* ShowModalDialog(const GURL& url,
-                               blink::mojom::RpMode rp_mode) override;
+  WebContents* OpenPopup(const IdpPopup& popup,
+                         blink::mojom::RpMode rp_mode) override;
 
-  void CloseModalDialog() override;
-
-  void WebContentsDestroyed() override;
+  void ClosePopup() override;
 
   void RequestIdPRegistrationPermision(
       const url::Origin& origin,
       base::OnceCallback<void(bool accepted)> callback) override;
+
+  // WebContentsObserver:
+  void WebContentsDestroyed() override;
 
  private:
   void PostTask(const base::Location& from_here, base::OnceClosure task);
@@ -99,8 +93,8 @@ class CONTENT_EXPORT FakeDialogController : public DialogController,
   // The caller ensures that this object does not outlive the web_contents_.
   raw_ptr<WebContents> web_contents_;
   // We observe WebContentsDestroyed to ensure that this pointer is valid.
-  // Cleared in `CloseModalDialog()` so programmatic close does not report
-  // dismissal in `WebContentsDestroyed()`.
+  // Cleared in `ClosePopup()` so programmatic close does not report dismissal
+  // in `WebContentsDestroyed()`.
   raw_ptr<WebContents> popup_window_{nullptr};
   base::WeakPtrFactory<FakeDialogController> weak_ptr_factory_{this};
 };

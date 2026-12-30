@@ -535,7 +535,7 @@ bool RequestHandler::RequestToken(scoped_refptr<Request> req,
             : "";
     blink::mojom::RpContext rp_context = req_->rp_context();
     if (!RunDialogCallAndCheckAlive([&]() {
-          return GetDialogController()->ShowLoadingDialog(
+          return GetDialogController()->ShowLoading(
               CreateRpData(/*client_metadata_received=*/false), idp_for_display,
               rp_context, req_->rp_mode());
         })) {
@@ -1106,16 +1106,16 @@ void RequestHandler::MaybeShowAccountsDialog() {
     OnAccountSelected(accounts_[0]->identity_provider->idp_metadata.config_url,
                       accounts_[0]->id, /*is_sign_in=*/true);
     shown = RunDialogCallAndCheckAlive([&]() {
-      return GetDialogController()->ShowVerifyingDialog(
-          CreateRpData(/*client_metadata_received=*/true), auto_reauthn.idp,
-          accounts_[0], SignInMode::kAuto, req_->rp_mode());
+      return GetDialogController()->ShowAutoReauthn(
+          CreateRpData(/*client_metadata_received=*/true),
+          std::move(auto_reauthn.idp), accounts_[0], req_->rp_mode());
     });
   } else {
     shown = RunDialogCallAndCheckAlive([&]() {
-      return GetDialogController()->ShowAccountsDialog(
+      return GetDialogController()->ShowAccounts(
           CreateRpData(/*client_metadata_received=*/true),
-          idp_data_for_display_, accounts_, filtered_accounts_,
-          req_->rp_mode());
+          idp_data_for_display_, accounts_, filtered_accounts_, req_->rp_mode(),
+          /*is_autofill_disclosure=*/false);
     });
   }
   if (!shown) {
@@ -1194,12 +1194,12 @@ void RequestHandler::NotifyAutofillSuggestionAccepted(
   // modes.
 
   // TODO(crbug.com/412640661): Currently, in order to skip the account chooser
-  // and go straight to the disclosure UI, we have to call ShowLoadingDialog()
-  // before we can call ShowAccountsDialog() to create the internal state
-  // necessary in the dialog controller. We should probably be able to create
-  // the internal state on demand in case it isn't available.
+  // and go straight to the disclosure UI, we have to call ShowLoading() before
+  // we can call ShowAccounts() to create the internal state necessary in the
+  // dialog controller. We should probably be able to create the internal state
+  // on demand in case it isn't available.
   if (!RunDialogCallAndCheckAlive([&]() {
-        return GetDialogController()->ShowLoadingDialog(
+        return GetDialogController()->ShowLoading(
             CreateRpData(/*client_metadata_received=*/true),
             FormatOriginForDisplay(url::Origin::Create(idp)),
             get_info_it->second.rp_context, blink::mojom::RpMode::kActive);
@@ -1224,10 +1224,10 @@ void RequestHandler::NotifyAutofillSuggestionAccepted(
     account->display_priority = IdentityRequestAccount::DisplayPriority::kNew;
   }
   if (!RunDialogCallAndCheckAlive([&]() {
-        return GetDialogController()->ShowAccountsDialog(
+        return GetDialogController()->ShowAccounts(
             CreateRpData(/*client_metadata_received=*/true),
-            idp_data_for_display_, selected, filtered_accounts_,
-            blink::mojom::RpMode::kActive);
+            idp_data_for_display_, std::move(selected), filtered_accounts_,
+            blink::mojom::RpMode::kActive, /*is_autofill_disclosure=*/true);
       })) {
     return;
   }
@@ -1297,8 +1297,6 @@ void RequestHandler::ShowUiForIdpsWithoutAccounts() {
 void RequestHandler::ShowSingleIdpFailureDialog() {
   CHECK_EQ(idp_infos_.size(), 1u);
   IdentityProviderInfo* idp_info = idp_infos_.begin()->second.get();
-  url::Origin idp_origin =
-      url::Origin::Create(idp_info->provider->config->config_url);
   // RenderFrameHost should be in the primary page (ex not in the BFCache).
   // TODO(crbug.com/580416512): CHECK-exclusion: Convert to a CHECK once we are
   // confident it won't be triggered.
@@ -1312,24 +1310,22 @@ void RequestHandler::ShowSingleIdpFailureDialog() {
   idp_data_for_display_ = {idp_info->data};
 
   // If IdP login status mismatch dialog is already visible, calling
-  // ShowFailureDialog() a 2nd time should notify the user that login
-  // failed.
+  // ShowIdpLoginPrompt() a 2nd time should notify the user that login failed.
   dialog_type_ = DialogType::kConfirmIdpLogin;
   config_url_ = idp_info->provider->config->config_url;
   login_url_ = idp_info->metadata.idp_login_url;
 
   // Store variables used in RecordMismatchDialogShown since they may be cleaned
-  // up in ShowFailureDialog().
+  // up in ShowIdpLoginPrompt().
   bool has_shown_mismatch = has_shown_mismatch_;
   bool has_hints = !idp_info->provider->login_hint.empty() ||
                    !idp_info->provider->domain_hint.empty() ||
                    !idp_info->metadata.requested_label.empty();
 
   if (!RunDialogCallAndCheckAlive([&]() {
-        return GetDialogController()->ShowFailureDialog(
-            CreateRpData(/*client_metadata_received=*/true),
-            FormatOriginForDisplay(idp_origin), idp_info->rp_context,
-            req_->rp_mode(), idp_info->metadata, filtered_accounts_);
+        return GetDialogController()->ShowIdpLoginPrompt(
+            CreateRpData(/*client_metadata_received=*/true), idp_info->data,
+            filtered_accounts_, req_->rp_mode());
       })) {
     return;
   }
@@ -1720,10 +1716,23 @@ void RequestHandler::ShowModalDialog(DialogType dialog_type,
   config_url_ = idp_config_url;
   active_modal_popup_ = ActiveModalPopup{dialog_type, idp_config_url};
 
+  const IdpPopup::Type popup_type = [&]() {
+    switch (dialog_type) {
+      case DialogType::kLoginToIdpPopup:
+        return IdpPopup::Type::kIdpLogin;
+      case DialogType::kContinueOnPopup:
+        return IdpPopup::Type::kContinuation;
+      case DialogType::kErrorUrlPopup:
+        return IdpPopup::Type::kErrorUrl;
+      default:
+        NOTREACHED();
+    }
+  }();
+
   WebContents* web_contents = nullptr;
   if (!RunDialogCallAndCheckAlive([&]() {
-        web_contents = GetDialogController()->ShowModalDialog(url_to_show,
-                                                              req_->rp_mode());
+        web_contents = GetDialogController()->OpenPopup(
+            IdpPopup(popup_type, idp_config_url, url_to_show), req_->rp_mode());
         return true;
       })) {
     return;
@@ -1909,13 +1918,12 @@ void RequestHandler::ShowErrorDialog(const GURL& idp_config_url,
   token_request_status_ = status;
   token_error_ = token_error;
 
+  CHECK(idp_info.data);
   // TODO(crbug.com/40282657): Refactor IdentityCredentialTokenError
   if (!RunDialogCallAndCheckAlive([&]() {
-        return GetDialogController()->ShowErrorDialog(
-            CreateRpData(/*client_metadata_received=*/true),
-            FormatOriginForDisplay(url::Origin::Create(idp_config_url)),
-            idp_info.rp_context, req_->rp_mode(), idp_info.metadata,
-            token_error);
+        return GetDialogController()->ShowError(
+            CreateRpData(/*client_metadata_received=*/true), idp_info.data,
+            std::move(token_error), req_->rp_mode());
       })) {
     return;
   }
@@ -2333,7 +2341,7 @@ void RequestHandler::OnClose() {
   CHECK(request_service_->GetDialogController());
   active_modal_popup_.reset();
   if (!RunDialogCallAndCheckAlive([&]() {
-        request_service_->GetDialogController()->CloseModalDialog();
+        request_service_->GetDialogController()->ClosePopup();
         return true;
       })) {
     return;
@@ -2382,7 +2390,7 @@ bool RequestHandler::OnResolve(GURL idp_config_url,
 
   active_modal_popup_.reset();
   if (!RunDialogCallAndCheckAlive([&]() {
-        controller->CloseModalDialog();
+        controller->ClosePopup();
         return true;
       })) {
     return false;
@@ -2528,7 +2536,7 @@ void RequestHandler::HandleModalNativeAppResult(
 
 void RequestHandler::OnNativeAppLoginFinished(const GURL& idp_config_url) {
   if (!RunDialogCallAndCheckAlive([&]() {
-        GetDialogController()->CloseModalDialog();
+        GetDialogController()->ClosePopup();
         return true;
       })) {
     return;

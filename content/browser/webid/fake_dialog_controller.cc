@@ -32,18 +32,28 @@ void FakeDialogController::SetDelegate(Delegate* delegate) {
   DialogController::SetDelegate(delegate);
 }
 
-bool FakeDialogController::ShowAccountsDialog(
-    RelyingPartyData rp_data,
-    const std::vector<IdentityProviderDataPtr>& idp_list,
-    const std::vector<IdentityRequestAccountPtr>& accounts,
-    const std::vector<IdentityRequestAccountPtr>& filtered_accounts,
-    blink::mojom::RpMode rp_mode) {
+bool FakeDialogController::ShowLoading(const RelyingPartyData& rp_data,
+                                       const std::string& idp_for_display,
+                                       blink::mojom::RpContext rp_context,
+                                       blink::mojom::RpMode rp_mode) {
+  title_ = "Loading";
+  subtitle_ = "";
+  return true;
+}
+
+bool FakeDialogController::ShowAccounts(
+    const RelyingPartyData& rp_data,
+    std::vector<IdentityProviderDataPtr> idps,
+    std::vector<IdentityRequestAccountPtr> accounts,
+    std::vector<IdentityRequestAccountPtr> filtered_accounts,
+    blink::mojom::RpMode rp_mode,
+    bool is_autofill_disclosure) {
   CHECK_GT(accounts.size(), 0ul);
-  CHECK_GT(idp_list.size(), 0ul);
+  CHECK_GT(idps.size(), 0ul);
 
   // We're faking this so that browser automation and tests can verify that
   // the RP context was read properly.
-  switch (idp_list[0]->rp_context) {
+  switch (idps[0]->rp_context) {
     case blink::mojom::RpContext::kSignIn:
       title_ = "Sign in";
       break;
@@ -72,64 +82,45 @@ bool FakeDialogController::ShowAccountsDialog(
     PostTask(FROM_HERE,
              base::BindOnce(&FakeDialogController::NotifyAccountSelected,
                             weak_ptr_factory_.GetWeakPtr(),
-                            idp_list[0]->idp_metadata.config_url));
+                            idps[0]->idp_metadata.config_url));
   }
-  if (delegate_) {
-    delegate_->OnAccountsDisplayed();
+  if (delegate()) {
+    delegate()->OnAccountsDisplayed();
   }
   return true;
 }
 
-bool FakeDialogController::ShowFailureDialog(
+bool FakeDialogController::ShowAutoReauthn(const RelyingPartyData& rp_data,
+                                           IdentityProviderDataPtr idp,
+                                           IdentityRequestAccountPtr account,
+                                           blink::mojom::RpMode rp_mode) {
+  title_ = "Signing you in";
+  subtitle_ = "";
+  if (delegate()) {
+    delegate()->OnAccountsDisplayed();
+  }
+  return true;
+}
+
+bool FakeDialogController::ShowIdpLoginPrompt(
     const RelyingPartyData& rp_data,
-    const std::string& idp_for_display,
-    blink::mojom::RpContext rp_context,
-    blink::mojom::RpMode rp_mode,
-    const IdentityProviderMetadata& idp_metadata,
-    const std::vector<scoped_refptr<IdentityRequestAccount>>&
-        filtered_accounts) {
+    IdentityProviderDataPtr idp,
+    std::vector<IdentityRequestAccountPtr> filtered_accounts,
+    blink::mojom::RpMode rp_mode) {
   title_ = "Confirm IDP Login";
   subtitle_ = "";
   return true;
 }
 
-bool FakeDialogController::ShowErrorDialog(
-    const RelyingPartyData& rp_data,
-    const std::string& idp_for_display,
-    blink::mojom::RpContext rp_context,
-    blink::mojom::RpMode rp_mode,
-    const IdentityProviderMetadata& idp_metadata,
-    const std::optional<TokenError>& error) {
+bool FakeDialogController::ShowError(const RelyingPartyData& rp_data,
+                                     IdentityProviderDataPtr idp,
+                                     std::optional<TokenError> error,
+                                     blink::mojom::RpMode rp_mode) {
   if (!is_interception_enabled_) {
-    CHECK(delegate_);
+    CHECK(delegate());
     // We don't need to call PostTask here because we're returning false.
-    delegate_->OnDismissed(DismissReason::kOther);
+    delegate()->OnDismissed(DismissReason::kOther);
     return false;
-  }
-  return true;
-}
-
-bool FakeDialogController::ShowLoadingDialog(const RelyingPartyData& rp_data,
-                                             const std::string& idp_for_display,
-                                             blink::mojom::RpContext rp_context,
-                                             blink::mojom::RpMode rp_mode) {
-  title_ = "Loading";
-  subtitle_ = "";
-  return true;
-}
-
-bool FakeDialogController::ShowVerifyingDialog(
-    const RelyingPartyData& rp_data,
-    const IdentityProviderDataPtr& idp_data,
-    const IdentityRequestAccountPtr& account,
-    IdentityRequestAccount::SignInMode sign_in_mode,
-    blink::mojom::RpMode rp_mode) {
-  title_ = sign_in_mode == IdentityRequestAccount::SignInMode::kAuto
-               ? "Signing you in"
-               : "Verifying";
-  subtitle_ = "";
-  if (delegate_) {
-    delegate_->OnAccountsDisplayed();
   }
   return true;
 }
@@ -157,16 +148,15 @@ void FakeDialogController::ShowUrl(LinkType link_type, const GURL& url) {
       web_contents_, params, /*navigation_handle_callback=*/{});
 }
 
-WebContents* FakeDialogController::ShowModalDialog(
-    const GURL& url,
-    blink::mojom::RpMode rp_mode) {
+WebContents* FakeDialogController::OpenPopup(const IdpPopup& popup,
+                                             blink::mojom::RpMode rp_mode) {
   if (!web_contents_) {
     return nullptr;
   }
 
   // This follows the code in FedCmModalDialogView::ShowPopupWindow.
   OpenURLParams params = OpenURLParams::CreateBrowserInitiated(
-      url, ui::mojom::WindowOpenDisposition::kNewPopup,
+      popup.url, ui::mojom::WindowOpenDisposition::kNewPopup,
       ui::PAGE_TRANSITION_AUTO_TOPLEVEL);
   popup_window_ = web_contents_->GetDelegate()->OpenURLFromTab(
       web_contents_, params, /*navigation_handle_callback=*/{});
@@ -174,7 +164,7 @@ WebContents* FakeDialogController::ShowModalDialog(
   return popup_window_;
 }
 
-void FakeDialogController::CloseModalDialog() {
+void FakeDialogController::ClosePopup() {
   // We do not want to notify dismissal when we close the popup here, because
   // that would abort the signin flow.
   if (popup_window_) {
@@ -213,15 +203,15 @@ void FakeDialogController::PostTask(const base::Location& from_here,
 }
 
 void FakeDialogController::NotifyAccountSelected(const GURL& idp_config_url) {
-  if (delegate_) {
-    delegate_->OnAccountSelected(idp_config_url, *selected_account_,
-                                 /*is_sign_in=*/true);
+  if (delegate()) {
+    delegate()->OnAccountSelected(idp_config_url, *selected_account_,
+                                  /*is_sign_in=*/true);
   }
 }
 
 void FakeDialogController::NotifyPopupDismissed() {
-  if (delegate_) {
-    delegate_->OnDismissed(DismissReason::kOther);
+  if (delegate()) {
+    delegate()->OnDismissed(DismissReason::kOther);
   }
 }
 

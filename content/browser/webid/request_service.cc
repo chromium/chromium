@@ -554,13 +554,13 @@ bool RequestService::SetupIdentityRegistryFromPopup() {
   }
   DialogController* controller = GetOrCreateDialogController();
   CHECK(controller);
-  // `ShowModalDialog()` doesn't return the pop-up's WebContents on Android, so
+  // `OpenPopup()` doesn't return the pop-up's WebContents on Android, so
   // the `IdentityRegistry` is set up now instead. The first
   // `GetRpWebContents()` call associates this pop-up with its opener, which
   // notifies `DialogController::Delegate::OnPopupOpened()` on the request that
   // opened it. That handler creates the `IdentityRegistry` unless the request
   // has ended or the pop-up is in another `BrowserContext`. It isn't run if
-  // this page isn't a pop-up opened by `ShowModalDialog()`.
+  // this page isn't a pop-up opened by `OpenPopup()`.
   controller->GetRpWebContents();
   return GetIdentityRegistry() != nullptr;
 #else

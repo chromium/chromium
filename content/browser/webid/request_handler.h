@@ -326,8 +326,8 @@ class CONTENT_EXPORT RequestHandler
   void OnGetPassiveDialogVolume(
       const std::set<GURL>& unique_idps,
       DialogController::PassiveDialogVolume dialog_volume);
-  // To be called immediately after ShowAccountsDialog for correct devtools
-  // integration and metrics reporting.
+  // To be called immediately after ShowAccounts / ShowAutoReauthn for correct
+  // devtools integration and metrics reporting.
   // `did_succeed_for_at_least_one_idp` needs to be passed as a parameter
   // because `fetch_data_` has been cleared at this point.
   void AfterAccountsDialogShown(bool did_succeed_for_at_least_one_idp);

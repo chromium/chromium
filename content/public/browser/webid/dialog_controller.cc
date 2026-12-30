@@ -79,6 +79,15 @@ NativeAppRequestOptions::~NativeAppRequestOptions() = default;
 
 namespace webid {
 
+IdpPopup::IdpPopup() = default;
+IdpPopup::IdpPopup(Type type, const GURL& idp_config_url, const GURL& url)
+    : type(type), idp_config_url(idp_config_url), url(url) {}
+IdpPopup::IdpPopup(const IdpPopup&) = default;
+IdpPopup::IdpPopup(IdpPopup&&) noexcept = default;
+IdpPopup& IdpPopup::operator=(const IdpPopup&) = default;
+IdpPopup& IdpPopup::operator=(IdpPopup&&) = default;
+IdpPopup::~IdpPopup() = default;
+
 void DialogController::SetDelegate(Delegate* delegate) {
   delegate_ = delegate;
 }
@@ -100,12 +109,49 @@ void DialogController::GetPassiveDialogVolume(
   std::move(cb).Run(PassiveDialogVolume::kDefault);
 }
 
-bool DialogController::ShowAccountsDialog(
-    content::RelyingPartyData rp_data,
-    const std::vector<scoped_refptr<content::IdentityProviderData>>& idp_list,
-    const std::vector<scoped_refptr<content::IdentityRequestAccount>>& accounts,
-    const std::vector<scoped_refptr<content::IdentityRequestAccount>>&
-        filtered_accounts,
+bool DialogController::ShowLoading(const RelyingPartyData& rp_data,
+                                   const std::string& idp_for_display,
+                                   blink::mojom::RpContext rp_context,
+                                   blink::mojom::RpMode rp_mode) {
+  if (!is_interception_enabled_) {
+    if (delegate_) {
+      delegate_->OnDismissed(DismissReason::kOther);
+    }
+    return false;
+  }
+  return true;
+}
+
+bool DialogController::ShowAccounts(
+    const RelyingPartyData& rp_data,
+    std::vector<IdentityProviderDataPtr> idps,
+    std::vector<IdentityRequestAccountPtr> accounts,
+    std::vector<IdentityRequestAccountPtr> filtered_accounts,
+    blink::mojom::RpMode rp_mode,
+    bool is_autofill_disclosure) {
+  if (!is_interception_enabled_) {
+    if (delegate_) {
+      delegate_->OnDismissed(DismissReason::kOther);
+    }
+    return false;
+  }
+  return true;
+}
+
+bool DialogController::ShowAutoReauthn(const RelyingPartyData& rp_data,
+                                       IdentityProviderDataPtr idp,
+                                       IdentityRequestAccountPtr account,
+                                       blink::mojom::RpMode rp_mode) {
+  if (!is_interception_enabled_) {
+    return false;
+  }
+  return true;
+}
+
+bool DialogController::ShowIdpLoginPrompt(
+    const RelyingPartyData& rp_data,
+    IdentityProviderDataPtr idp,
+    std::vector<IdentityRequestAccountPtr> filtered_accounts,
     blink::mojom::RpMode rp_mode) {
   if (!is_interception_enabled_) {
     if (delegate_) {
@@ -116,59 +162,15 @@ bool DialogController::ShowAccountsDialog(
   return true;
 }
 
-bool DialogController::ShowFailureDialog(
+bool DialogController::ShowError(
     const RelyingPartyData& rp_data,
-    const std::string& idp_for_display,
-    blink::mojom::RpContext rp_context,
-    blink::mojom::RpMode rp_mode,
-    const IdentityProviderMetadata& idp_metadata,
-    const std::vector<scoped_refptr<IdentityRequestAccount>>&
-        filtered_accounts) {
-  if (!is_interception_enabled_) {
-    if (delegate_) {
-      delegate_->OnDismissed(DismissReason::kOther);
-    }
-    return false;
-  }
-  return true;
-}
-
-bool DialogController::ShowErrorDialog(
-    const RelyingPartyData& rp_data,
-    const std::string& idp_for_display,
-    blink::mojom::RpContext rp_context,
-    blink::mojom::RpMode rp_mode,
-    const IdentityProviderMetadata& idp_metadata,
-    const std::optional<IdentityCredentialTokenError>& error) {
-  if (!is_interception_enabled_) {
-    if (delegate_) {
-      delegate_->OnDismissed(DismissReason::kOther);
-    }
-    return false;
-  }
-  return true;
-}
-
-bool DialogController::ShowLoadingDialog(const RelyingPartyData& rp_data,
-                                         const std::string& idp_for_display,
-                                         blink::mojom::RpContext rp_context,
-                                         blink::mojom::RpMode rp_mode) {
-  if (!is_interception_enabled_) {
-    if (delegate_) {
-      delegate_->OnDismissed(DismissReason::kOther);
-    }
-    return false;
-  }
-  return true;
-}
-
-bool DialogController::ShowVerifyingDialog(
-    const content::RelyingPartyData& rp_data,
-    const scoped_refptr<IdentityProviderData>& idp_data,
-    const scoped_refptr<content::IdentityRequestAccount>& account,
-    content::IdentityRequestAccount::SignInMode sign_in_mode,
+    IdentityProviderDataPtr idp,
+    std::optional<IdentityCredentialTokenError> error,
     blink::mojom::RpMode rp_mode) {
   if (!is_interception_enabled_) {
+    if (delegate_) {
+      delegate_->OnDismissed(DismissReason::kOther);
+    }
     return false;
   }
   return true;
@@ -193,15 +195,15 @@ bool DialogController::IsAmbientBubbleUsed() const {
 
 void DialogController::ShowUrl(LinkType type, const GURL& url) {}
 
-WebContents* DialogController::ShowModalDialog(const GURL& url,
-                                               blink::mojom::RpMode rp_mode) {
+WebContents* DialogController::OpenPopup(const IdpPopup& popup,
+                                         blink::mojom::RpMode rp_mode) {
   if (!is_interception_enabled_ && delegate_) {
     delegate_->OnDismissed(DismissReason::kOther);
   }
   return nullptr;
 }
 
-void DialogController::CloseModalDialog() {}
+void DialogController::ClosePopup() {}
 
 WebContents* DialogController::GetRpWebContents() {
   return nullptr;
