@@ -214,6 +214,11 @@ specific_include_rules = {
   "TabSwitcherMultiWindowTest\\.java": [
     "+chrome/android/javatests/src/org/chromium/chrome/browser/multiwindow/MultiWindowTestHelper.java",
   ],
+  "TabSwitcherSearchMultiProfileTest\\.java": [
+    "+chrome/android/java/src/org/chromium/chrome/browser/app/tabmodel/ArchivedTabModelOrchestrator.java",
+    "+chrome/android/java/src/org/chromium/chrome/browser/app/tabmodel/TabbedModeTabModelOrchestrator.java",
+    "+components/omnibox/browser/android/java/src/org/chromium/components/omnibox/AutocompleteMatch.java",
+  ],
   "TabSwitcherPaneCoordinatorUnitTest\\.java": [
     "+components/visited_url_ranking/public/url_grouping",
   ],
