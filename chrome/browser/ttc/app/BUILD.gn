@@ -151,6 +151,7 @@ if (!is_android) {
       "page_context_protocol_browsertest.cc",
       "protocol_browsertest.cc",
       "speaker_state_browsertest.cc",
+      "tools_protocol_browsertest.cc",
     ]
     deps = [
       ":app",
@@ -172,6 +173,7 @@ if (!is_android) {
       "//components/actor/core",
       "//components/history/core/browser",
       "//components/keyed_service/core",
+      "//components/optimization_guide/content/browser",
       "//components/optimization_guide/proto:optimization_guide_proto",
       "//components/ttc/app",
       "//content/public/browser",
@@ -179,10 +181,12 @@ if (!is_android) {
       "//content/test:test_support",
       "//net:test_support",
       "//pdf:buildflags",
+      "//skia",
       "//testing/gmock",
       "//testing/gtest",
       "//third_party/protobuf:protobuf_lite",
       "//ui/base",
+      "//ui/gfx/codec",
       "//url",
     ]
   }

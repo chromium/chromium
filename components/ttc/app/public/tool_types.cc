@@ -100,4 +100,11 @@ const ToolError& ToolResponse::error() const {
   return std::get<ToolError>(value_);
 }
 
+ToolResponse ToolResponse::Clone() const {
+  if (!Ok()) {
+    return ToolResponse(error());
+  }
+  return ToolResponse(GetResult().Clone(), visual_content_);
+}
+
 }  // namespace ttc

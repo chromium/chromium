@@ -247,6 +247,7 @@ source_set("impl") {
     "//components/sessions:session_id",
     "//components/tabs:public",
     "//components/ttc/app/public",
+    "//components/ttc/core",
     "//components/variations/service",
     "//content/public/browser",
     "//content/public/common",

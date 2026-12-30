@@ -32,6 +32,7 @@ class TtcKeyedService;
 // Orchestrates automated turns, injecting canned audio or text inputs,
 // observing turn lifecycle and tool execution via SessionController::Observer,
 // and returning the consolidated mojom::TurnResult.
+// TODO(bokan): This class needs browser tests.
 class TtcEvalHarness : public SessionController::Observer {
  public:
   using TurnCompleteCallback = base::OnceCallback<void(mojom::TurnResultPtr)>;

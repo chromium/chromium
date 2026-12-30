@@ -18,6 +18,15 @@ enum TurnStatus {
 struct TurnToolCall {
   string name;
   mojo_base.mojom.Value arguments;
+  // Tool response dictionary matching the server wire format produced by
+  // `SerializeToolResponseTextOnly()` (buffer data such as `VisualContent` is
+  // omitted):
+  // - On success: a dictionary containing any tool-specific result fields and
+  //   `"status": "ok"` or a tool-specific status value.
+  // - On failure: `{"error": {"message": <string>, "code": <int>}}`, where
+  //   `code` is a numeric `actor.mojom.ActionResultCode` and each of `message`
+  //   and `code` is present only if set on the error.
+  mojo_base.mojom.Value response;
 };
 
 // Consolidated results of an interactive test turn.

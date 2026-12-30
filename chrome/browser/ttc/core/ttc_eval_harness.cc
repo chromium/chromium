@@ -17,6 +17,7 @@
 #include "chrome/browser/ttc/core/session_controller.h"
 #include "chrome/browser/ttc/core/ttc_keyed_service.h"
 #include "components/ttc/app/public/tool_types.h"
+#include "components/ttc/core/tool_serialization.h"
 
 namespace ttc {
 
@@ -236,11 +237,9 @@ void TtcEvalHarness::OnToolExecutionCompleted(const std::string& tool_name,
   if (current_turn_result_) {
     auto tool_call = mojom::TurnToolCall::New();
     tool_call->name = tool_name;
-    base::DictValue dict = arguments.Clone();
-    if (!response.Ok()) {
-      dict.Set("error", true);
-    }
-    tool_call->arguments = base::Value(std::move(dict));
+    tool_call->arguments = base::Value(arguments.Clone());
+    tool_call->response =
+        base::Value(SerializeToolResponseTextOnly(response.Clone()));
     current_turn_result_->tool_calls.push_back(std::move(tool_call));
   }
 }

@@ -34,6 +34,7 @@
 #include "components/ttc/app/public/conversation.h"
 #include "components/ttc/app/public/debug_sink.h"
 #include "components/ttc/app/public/server_journal_event.h"
+#include "components/ttc/core/tool_serialization.h"
 #include "components/ttc/features.h"
 #include "third_party/abseil-cpp/absl/functional/overload.h"
 
@@ -84,41 +85,6 @@ ToProtoRestrictionReason(PageRestrictionReason reason) {
     case PageRestrictionReason::kRendererUnavailable:
       return ProtoReason::PAGE_RESTRICTION_REASON_RENDERER_UNAVAILABLE;
   }
-}
-
-// Encodes `response` as the JSON object the server expects: successful calls
-// report {"status": "ok"} alongside any tool-specific values, unless the tool
-// reports a "status" of its own, and failures report
-// {"error": {"message": <message>, "code": <numeric actor error code>}}, where
-// each of `message` and `code` is present only if set on the error.
-base::DictValue ToResponseDict(ToolResponse response) {
-  if (!response.Ok()) {
-    const ToolError& error = response.error();
-    VLOG(1) << "Tool call failed: "
-            << (error.code ? base::ToString(*error.code) : "no code") << ": "
-            << error.message.value_or("no message");
-    CHECK(error.message || error.code);
-
-    base::DictValue error_dict;
-    if (error.message) {
-      error_dict.Set("message", *error.message);
-    }
-    if (error.code) {
-      error_dict.Set("code", static_cast<int>(*error.code));
-    }
-
-    base::DictValue dict;
-    dict.Set("error", std::move(error_dict));
-    return dict;
-  }
-
-  base::DictValue dict = std::move(response).TakeResult();
-  // A tool's own status says more than "ok", e.g. get_pointer's
-  // "no_active_pointer". The server tells failures by the "error" key.
-  if (!dict.contains("status")) {
-    dict.Set("status", "ok");
-  }
-  return dict;
 }
 
 ServerJournalEvent::Type ToServerJournalEventType(
@@ -561,7 +527,7 @@ void TtcMesClient::OnToolExecutionComplete(const std::string& call_id,
     visual_content->set_mime_type(image->mime_type);
   }
   std::optional<std::string> json =
-      base::WriteJson(ToResponseDict(std::move(response)));
+      base::WriteJson(SerializeToolResponseTextOnly(std::move(response)));
   CHECK(json);
   tool_response->set_response_json(std::move(*json));
   SendFrame(frame);

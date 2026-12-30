@@ -392,6 +392,7 @@ test("components_unittests") {
     "//components/translate/core/language_detection:unit_tests",
     "//components/trusted_vault:unit_tests",
     "//components/ttc/app:unit_tests",
+    "//components/ttc/core:unit_tests",
     "//components/ukm:unit_tests",
     "//components/undo:unit_tests",
     "//components/unexportable_keys:unit_tests",

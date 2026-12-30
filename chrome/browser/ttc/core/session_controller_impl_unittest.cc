@@ -585,10 +585,13 @@ TEST_F(TtcSessionControllerImplTest, TtcEvalHarnessStartSessionAndExecuteTurn) {
   service_->session_controller()->OnInputTranscription("voice");
   service_->session_controller()->OnOutputTranscription("model ");
   service_->session_controller()->OnOutputTranscription("voice");
-  harness.OnToolExecutionCompleted("navigate", base::DictValue(),
-                                   ToolResponse::Success());
-  harness.OnToolExecutionCompleted("click", base::DictValue(),
-                                   ToolResponse::Error("failed"));
+  harness.OnToolExecutionCompleted(
+      "navigate", base::DictValue().Set("url", "https://example.com"),
+      ToolResponse::Success(base::DictValue().Set("title", "Example")));
+  harness.OnToolExecutionCompleted(
+      "click", base::DictValue(),
+      ToolResponse::Error(actor::mojom::ActionResultCode::kElementOffscreen,
+                          "failed"));
   service_->session_controller()->OnModelTurnComplete();
 
   mojom::TurnResultPtr result = turn_future.Take();
@@ -598,10 +601,20 @@ TEST_F(TtcSessionControllerImplTest, TtcEvalHarnessStartSessionAndExecuteTurn) {
   EXPECT_EQ(result->transcription, "model voice");
   ASSERT_EQ(result->tool_calls.size(), 2u);
   EXPECT_EQ(result->tool_calls[0]->name, "navigate");
-  EXPECT_EQ(result->tool_calls[0]->arguments.GetDict().FindBool("error"),
-            std::nullopt);
+  EXPECT_EQ(result->tool_calls[0]->arguments.GetDict(),
+            base::DictValue().Set("url", "https://example.com"));
+  EXPECT_EQ(result->tool_calls[0]->response.GetDict(),
+            base::DictValue().Set("status", "ok").Set("title", "Example"));
   EXPECT_EQ(result->tool_calls[1]->name, "click");
-  EXPECT_EQ(result->tool_calls[1]->arguments.GetDict().FindBool("error"), true);
+  EXPECT_TRUE(result->tool_calls[1]->arguments.GetDict().empty());
+  EXPECT_EQ(result->tool_calls[1]->response.GetDict(),
+            base::DictValue().Set(
+                "error",
+                base::DictValue()
+                    .Set("code",
+                         static_cast<int>(
+                             actor::mojom::ActionResultCode::kElementOffscreen))
+                    .Set("message", "failed")));
 
   mock_conversation_ = nullptr;
   harness.EndSession();

@@ -118,6 +118,8 @@ class ToolResponse {
   ToolResponse(const ToolResponse&) = delete;
   ToolResponse& operator=(const ToolResponse&) = delete;
 
+  ToolResponse Clone() const;
+
   // Whether the tool call succeeded.
   bool Ok() const;
 
