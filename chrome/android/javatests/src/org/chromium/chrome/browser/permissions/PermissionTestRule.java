@@ -59,7 +59,6 @@ import org.chromium.components.user_prefs.UserPrefs;
 import org.chromium.net.test.EmbeddedTestServer;
 import org.chromium.net.test.EmbeddedTestServerRule;
 import org.chromium.ui.base.WindowAndroid;
-import org.chromium.ui.modaldialog.ModalDialogManager;
 import org.chromium.ui.modaldialog.ModalDialogProperties;
 
 import java.lang.annotation.Retention;
@@ -733,9 +732,8 @@ public class PermissionTestRule implements TestRule {
 
     /** Wait for the permission dialog to be in the expected shown state. */
     public static void waitForDialogShownState(ChromeActivity activity, boolean expectedShowState) {
-        ModalDialogManager dialogManager =
-                ThreadUtils.runOnUiThreadBlocking(activity::getModalDialogManager);
-        CriteriaHelper.pollUiThread(
+        CriteriaHelper.pollUiThreadLongTimeout(
+                "Waiting for permission dialog shown state: " + expectedShowState,
                 () -> {
                     boolean isDialogShownForTest =
                             PermissionDialogController.getInstance().isDialogShownForTest();

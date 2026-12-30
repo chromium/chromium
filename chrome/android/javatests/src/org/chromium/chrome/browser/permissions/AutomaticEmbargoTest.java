@@ -4,8 +4,9 @@
 
 package org.chromium.chrome.browser.permissions;
 
+import static androidx.test.espresso.matcher.ViewMatchers.withId;
+
 import androidx.test.filters.LargeTest;
-import androidx.test.platform.app.InstrumentationRegistry;
 
 import org.junit.Before;
 import org.junit.Rule;
@@ -14,11 +15,12 @@ import org.junit.rules.RuleChain;
 import org.junit.runner.RunWith;
 
 import org.chromium.base.ThreadUtils;
+import org.chromium.base.test.transit.ViewFinder;
 import org.chromium.base.test.util.CommandLineFlags;
 import org.chromium.base.test.util.DisableIf;
-import org.chromium.base.test.util.DisabledTest;
 import org.chromium.base.test.util.Feature;
 import org.chromium.base.test.util.Features.DisableFeatures;
+import org.chromium.chrome.R;
 import org.chromium.chrome.browser.permissions.PermissionTestRule.PermissionUpdateWaiter;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
@@ -30,6 +32,7 @@ import org.chromium.device.geolocation.LocationProviderOverrider;
 import org.chromium.device.geolocation.MockLocationProvider;
 import org.chromium.ui.base.DeviceFormFactor;
 import org.chromium.ui.modaldialog.DialogDismissalCause;
+import org.chromium.ui.modaldialog.ModalDialogManager;
 import org.chromium.ui.modaldialog.ModalDialogManager.ModalDialogType;
 
 /** Test suite for permissions automatic embargo logic. */
@@ -77,13 +80,12 @@ public class AutomaticEmbargoTest {
                 mActivityTestRule.runJavaScriptCodeInCurrentTab(javascript);
             }
             PermissionTestRule.waitForDialog(mActivityTestRule.getActivity());
-            int dialogType =
-                    mActivityTestRule.getActivity().getModalDialogManager().getCurrentType();
             ThreadUtils.runOnUiThreadBlocking(
                     () -> {
-                        mActivityTestRule
-                                .getActivity()
-                                .getModalDialogManager()
+                        ModalDialogManager dialogManager =
+                                mActivityTestRule.getActivity().getModalDialogManager();
+                        int dialogType = dialogManager.getCurrentType();
+                        dialogManager
                                 .getCurrentPresenterForTest()
                                 .dismissCurrentDialog(
                                         dialogType == ModalDialogType.APP
@@ -91,7 +93,8 @@ public class AutomaticEmbargoTest {
                                                         .NAVIGATE_BACK_OR_TOUCH_OUTSIDE
                                                 : DialogDismissalCause.NAVIGATE_BACK);
                     });
-            InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+            PermissionTestRule.waitForDialogShownState(mActivityTestRule.getActivity(), false);
+            ViewFinder.waitForNoView(withId(R.id.modal_dialog_view));
         }
 
         mPermissionRule.runNoPromptTest(
@@ -102,7 +105,6 @@ public class AutomaticEmbargoTest {
     @Test
     @LargeTest
     @Feature({"Location"})
-    @DisabledTest(message = "Flaky test crbug.com/325324593")
     public void testGeolocationEmbargo() throws Exception {
         LocationSettingsTestUtil.setSystemLocationSettingEnabled(true);
         LocationProviderOverrider.setLocationProviderImpl(new MockLocationProvider());
@@ -122,36 +124,34 @@ public class AutomaticEmbargoTest {
                 /* withGesture= */ false);
     }
 
-  @Test
-  @LargeTest
-  @Feature({"MIDI"})
-  public void testMIDIEmbargo() throws Exception {
-    runTest(MIDI_TEST_FILE, "", "fail", /* withGesture= */ false);
-  }
-
-  @Test
-  @LargeTest
-  @Feature({"MediaPermissions"})
-  @CommandLineFlags.Add({ContentSwitches.USE_FAKE_DEVICE_FOR_MEDIA_STREAM})
-  @DisableIf.Device(DeviceFormFactor.ONLY_TABLET) // crbug.com/387226499
-  public void testCameraEmbargo() throws Exception {
-    runTest(MEDIA_TEST_FILE, "initiate_getMicrophone()", "deny", /* withGesture= */ true);
-  }
-
-  @Test
-  @LargeTest
-  @Feature({"MediaPermissions"})
-  @CommandLineFlags.Add({ContentSwitches.USE_FAKE_DEVICE_FOR_MEDIA_STREAM})
-  @DisabledTest(message = "Flaky. See crbug.com/380193331")
-  public void testMicrophoneEmbargo() throws Exception {
-    runTest(MEDIA_TEST_FILE, "initiate_getCamera()", "deny", /* withGesture= */ true);
+    @Test
+    @LargeTest
+    @Feature({"MIDI"})
+    public void testMIDIEmbargo() throws Exception {
+        runTest(MIDI_TEST_FILE, "", "fail", /* withGesture= */ false);
     }
 
     @Test
     @LargeTest
     @Feature({"MediaPermissions"})
     @CommandLineFlags.Add({ContentSwitches.USE_FAKE_DEVICE_FOR_MEDIA_STREAM})
-    @DisabledTest(message = "https://crbug.com/40874926")
+    @DisableIf.Device(DeviceFormFactor.ONLY_TABLET) // crbug.com/387226499
+    public void testCameraEmbargo() throws Exception {
+        runTest(MEDIA_TEST_FILE, "initiate_getMicrophone()", "deny", /* withGesture= */ true);
+    }
+
+    @Test
+    @LargeTest
+    @Feature({"MediaPermissions"})
+    @CommandLineFlags.Add({ContentSwitches.USE_FAKE_DEVICE_FOR_MEDIA_STREAM})
+    public void testMicrophoneEmbargo() throws Exception {
+        runTest(MEDIA_TEST_FILE, "initiate_getCamera()", "deny", /* withGesture= */ true);
+    }
+
+    @Test
+    @LargeTest
+    @Feature({"MediaPermissions"})
+    @CommandLineFlags.Add({ContentSwitches.USE_FAKE_DEVICE_FOR_MEDIA_STREAM})
     public void testMicrophoneAndCameraEmbargo() throws Exception {
         runTest(MEDIA_TEST_FILE, "initiate_getCombined()", "deny", /* withGesture= */ true);
     }
