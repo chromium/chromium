@@ -13,9 +13,26 @@
 static_assert(BUILDFLAG(ENABLE_DICE_SUPPORT));
 
 class BrowserWindowInterface;
+class PrefService;
 class Profile;
+class SigninClient;
+class TemplateURLService;
+
+namespace base {
+class FilePath;
+}
+
+namespace metrics {
+class ProfileMetricsService;
+}
+
+namespace syncer {
+class SyncService;
+}
 
 namespace signin {
+
+class IdentityManager;
 
 // Outcome of `StartAccountSwitchingProfileCreation()`, passed to the
 // completion callback once profile creation, browser window opening, and any
@@ -54,8 +71,24 @@ using AccountSwitchingProfileCreationCallback =
 // Customization unless the account already has a synced custom theme (History
 // Sync opt-in is skipped). Invokes `callback` asynchronously with the resulting
 // profile and browser window, or null pointers on failure/abort.
+//
+// All `source_*` arguments must belong to a regular profile (for example, as
+// guaranteed by `AccountSwitchingManagerFactory`). `source_prefs`,
+// `source_signin_client`, `source_identity_manager`,
+// `source_profile_metrics_service`, and `source_template_url_service` must be
+// non-null, and `source_profile_path` must be non-empty. `source_sync_service`
+// may be null (e.g. when Sync is disabled via `--disable-sync`). Only
+// `source_identity_manager` is observed asynchronously (until the new profile
+// is created or `OnIdentityManagerShutdown()` fires); the remaining pointers
+// are used only synchronously during this call.
 void StartAccountSwitchingProfileCreation(
-    Profile* source_profile,
+    PrefService* source_prefs,
+    SigninClient* source_signin_client,
+    IdentityManager* source_identity_manager,
+    syncer::SyncService* source_sync_service,
+    metrics::ProfileMetricsService* source_profile_metrics_service,
+    const TemplateURLService* source_template_url_service,
+    const base::FilePath& source_profile_path,
     const CoreAccountId& target_account_id,
     AccountSwitchingProfileCreationCallback callback);
 

@@ -295,8 +295,9 @@ AccountSwitchingManager::AccountSwitchingManager(
     syncer::SyncService* sync_service,
     AccountReconcilor* account_reconcilor,
     metrics::ProfileMetricsService* profile_metrics_service,
+    const TemplateURLService* template_url_service,
     ProfileBrowserCollection* browser_collection,
-    Profile* profile)
+    const base::FilePath& profile_path)
     : prefs_(CHECK_DEREF(prefs)),
       local_state_(local_state),
       signin_client_(CHECK_DEREF(signin_client)),
@@ -305,9 +306,11 @@ AccountSwitchingManager::AccountSwitchingManager(
       sync_service_(sync_service),
       account_reconcilor_(CHECK_DEREF(account_reconcilor)),
       profile_metrics_service_(CHECK_DEREF(profile_metrics_service)),
+      template_url_service_(template_url_service),
       browser_collection_(browser_collection),
-      profile_(profile) {
+      profile_path_(profile_path) {
   CHECK(IsFeatureEnabled());
+  CHECK(!profile_path_.empty());
   if (!browser_collection_) {
     return;
   }
@@ -345,8 +348,8 @@ void AccountSwitchingManager::Shutdown() {
   CancelPendingPromoFetch();
   startup_delay_timer_.Stop();
   sync_service_ = nullptr;
+  template_url_service_ = nullptr;
   browser_collection_ = nullptr;
-  profile_ = nullptr;
   active_promo_.reset();
   active_switch_.reset();
   close_promo_bubble_.RunAndReset();
@@ -1010,7 +1013,8 @@ bool AccountSwitchingManager::StartSwitching(
       return success;
     }
     case switches::AccountPreviewSwitchingAccountDesktopArm::kNewProfile: {
-      if (!new_profile_creation_callback_for_testing_ && !profile_) {
+      if (!new_profile_creation_callback_for_testing_ &&
+          !template_url_service_) {
         OnSwitchFinished(/*success=*/false);
         return false;
       }
@@ -1022,8 +1026,11 @@ bool AccountSwitchingManager::StartSwitching(
         new_profile_creation_callback_for_testing_.Run(
             target_account_id, std::move(completion_callback));
       } else {
-        StartAccountSwitchingProfileCreation(profile_, target_account_id,
-                                             std::move(completion_callback));
+        StartAccountSwitchingProfileCreation(
+            &prefs_.get(), &signin_client_.get(), &identity_manager_.get(),
+            sync_service_, &profile_metrics_service_.get(),
+            template_url_service_, profile_path_, target_account_id,
+            std::move(completion_callback));
       }
       return true;
     }

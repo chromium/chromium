@@ -759,6 +759,7 @@ source_set("unit_tests") {
     sources += [
       "account_switching_manager_unittest.cc",
       "account_switching_metrics_unittest.cc",
+      "account_switching_profile_creator_unittest.cc",
       "cross_device_signin_promo_manager_unittest.cc",
       "dice_intercepted_session_startup_helper_unittest.cc",
       "dice_response_handler_factory_unittest.cc",
@@ -906,6 +907,7 @@ if (!is_android) {
         ":test_support",
         "//chrome/browser/autofill",
         "//chrome/browser/enterprise",
+        "//chrome/browser/metrics",
         "//chrome/browser/prefs",
         "//chrome/browser/profiles:profile",
         "//chrome/browser/search_engines",

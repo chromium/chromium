@@ -34,6 +34,7 @@
 #include "chrome/browser/profiles/profile_attributes_entry.h"
 #include "chrome/browser/profiles/profile_attributes_storage.h"
 #include "chrome/browser/profiles/profile_manager.h"
+#include "chrome/browser/search_engines/template_url_service_factory.h"
 #include "chrome/browser/signin/account_preview_data_service_factory.h"
 #include "chrome/browser/signin/account_reconcilor_factory.h"
 #include "chrome/browser/signin/account_switching_manager_factory.h"
@@ -430,8 +431,7 @@ class AccountSwitchingManagerTest : public testing::Test {
     manager_->SetNewProfileCreationCallbackForTesting(base::DoNothing());
   }
 
-  std::unique_ptr<AccountSwitchingManager> CreateStandaloneManager(
-      Profile* profile = nullptr) {
+  std::unique_ptr<AccountSwitchingManager> CreateStandaloneManager() {
     return std::make_unique<AccountSwitchingManager>(
         profile_->GetPrefs(), TestingBrowserProcess::GetGlobal()->local_state(),
         ChromeSigninClientFactory::GetForProfile(profile_),
@@ -440,7 +440,8 @@ class AccountSwitchingManagerTest : public testing::Test {
         SyncServiceFactory::GetForProfile(profile_),
         AccountReconcilorFactory::GetForProfile(profile_),
         ProfileMetricsServiceFactory::GetForProfile(profile_),
-        ProfileBrowserCollection::GetForProfile(profile_), profile);
+        TemplateURLServiceFactory::GetForProfile(profile_),
+        ProfileBrowserCollection::GetForProfile(profile_), profile_->GetPath());
   }
 
   void ShowAcceptAndCompleteSwitch(bool success) {
@@ -460,7 +461,7 @@ class AccountSwitchingManagerTest : public testing::Test {
       AccountSwitchingPromoShouldShowResult expected) {
     SCOPED_TRACE(static_cast<int>(expected));
     base::HistogramTester histogram_tester;
-    auto standalone_manager = CreateStandaloneManager(profile_);
+    auto standalone_manager = CreateStandaloneManager();
     FlushPostedTasks();
     histogram_tester.ExpectUniqueSample(
         "Signin.AccountSwitchingPromo.ShouldShowResult", expected, 1);
@@ -1519,7 +1520,7 @@ TEST_F(AccountSwitchingManagerTest, SwitchBackWindowPersistsAcrossRestart) {
   identity_test_env()->ResetToAccountsNotYetLoadedFromDiskState();
 
   base::HistogramTester histogram_tester;
-  auto restarted_manager = CreateStandaloneManager(profile_);
+  auto restarted_manager = CreateStandaloneManager();
   // Pref must not be cleared prematurely before refresh tokens finish loading,
   // while `GetSwitchBackTargetAccount()` waits until tokens are loaded.
   EXPECT_TRUE(
@@ -1820,7 +1821,7 @@ TEST_F(AccountSwitchingManagerTest,
   manager_->Shutdown();
   identity_test_env()->ResetToAccountsNotYetLoadedFromDiskState();
   std::unique_ptr<AccountSwitchingManager> restarted_manager =
-      CreateStandaloneManager(profile_);
+      CreateStandaloneManager();
   identity_test_env()->ReloadAccountsFromDisk();
   ASSERT_TRUE(restarted_manager->IsSwitchBackWindowActiveForTesting());
   EXPECT_EQ(
@@ -1912,7 +1913,7 @@ TEST_F(AccountSwitchingManagerTest,
   manager_->Shutdown();
   identity_test_env()->ResetToAccountsNotYetLoadedFromDiskState();
   std::unique_ptr<AccountSwitchingManager> restarted_manager =
-      CreateStandaloneManager(profile_);
+      CreateStandaloneManager();
   identity_test_env()->ReloadAccountsFromDisk();
   ASSERT_TRUE(restarted_manager->IsSwitchBackWindowActiveForTesting());
   EXPECT_EQ(
@@ -2017,7 +2018,7 @@ TEST_F(AccountSwitchingManagerTest,
   // Stays cleared after a restart.
   manager_->Shutdown();
   std::unique_ptr<AccountSwitchingManager> restarted_manager =
-      CreateStandaloneManager(profile_);
+      CreateStandaloneManager();
   EXPECT_FALSE(restarted_manager->IsSwitchBackWindowActiveForTesting());
   EXPECT_EQ(restarted_manager->GetSwitchBackTargetAccount(), std::nullopt);
   restarted_manager->Shutdown();
@@ -3788,8 +3789,9 @@ TEST_F(AccountSwitchingManagerNewProfileArmTest,
   histogram_tester.ExpectTotalCount(
       "Signin.AccountSwitchingPromo.ConfirmationBubble.Event", 0);
 
-  // 2. Null `Profile*` (without testing override) fails closed without wedging
-  // state.
+  // 2. Null `TemplateURLService*` (without testing override) fails closed
+  // without wedging state.
+  ASSERT_EQ(TemplateURLServiceFactory::GetForProfile(profile_), nullptr);
   auto standalone_manager = CreateStandaloneManager();
   ASSERT_TRUE(TriggerPromo(standalone_manager.get()));
   ResolvePendingPromo(AccountSwitchingPromoResult::kAccepted);
@@ -3840,7 +3842,7 @@ TEST_F(AccountSwitchingManagerNewProfileArmTest,
 TEST_F(AccountSwitchingManagerNewProfileArmTest,
        ShutdownDropsInFlightNewProfileCreationCallback) {
   AccountSwitchingProfileCreationCallback late_callback;
-  auto standalone_manager = CreateStandaloneManager(profile_);
+  auto standalone_manager = CreateStandaloneManager();
   standalone_manager->SetNewProfileCreationCallbackForTesting(
       base::BindLambdaForTesting(
           [&](const CoreAccountId&,
@@ -3874,8 +3876,9 @@ TEST_F(AccountSwitchingManagerNewProfileArmTest,
                 .Find("last_switch_time"),
             nullptr);
 
-  // `Shutdown()` also cleared `browser_collection_` and `profile_`, so
-  // triggering another promo after shutdown fails closed.
+  // `Shutdown()` also cleared `browser_collection_` and
+  // `template_url_service_`, so triggering another promo after shutdown fails
+  // closed.
   standalone_manager->SetNewProfileCreationCallbackForTesting(
       base::NullCallback());
   EXPECT_FALSE(TriggerPromo(standalone_manager.get()));
@@ -4453,7 +4456,7 @@ TEST_F(AccountSwitchingManagerTest,
   // waiting on `AccountPreviewDataService`.
   preview_service_->set_defer_switching_account_requests(true);
   base::HistogramTester histogram_tester;
-  auto startup_manager = CreateStandaloneManager(profile_);
+  auto startup_manager = CreateStandaloneManager();
   EXPECT_TRUE(startup_manager->HasCompletedStartupEvaluationForTesting());
   EXPECT_FALSE(preview_service_->HasPendingSwitchingAccountRequests());
   histogram_tester.ExpectUniqueSample(

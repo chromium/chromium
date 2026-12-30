@@ -6,6 +6,7 @@
 
 #include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "base/command_line.h"
@@ -18,6 +19,7 @@
 #include "base/test/test_future.h"
 #include "base/test/with_feature_override.h"
 #include "chrome/browser/browser_process.h"
+#include "chrome/browser/metrics/profile_metrics_service_factory.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/profiles/profile_attributes_entry.h"
 #include "chrome/browser/profiles/profile_attributes_storage.h"
@@ -25,6 +27,8 @@
 #include "chrome/browser/profiles/profile_manager.h"
 #include "chrome/browser/profiles/profile_metrics.h"
 #include "chrome/browser/profiles/profile_test_util.h"
+#include "chrome/browser/search_engines/template_url_service_factory.h"
+#include "chrome/browser/signin/chrome_signin_client_factory.h"
 #include "chrome/browser/signin/identity_manager_factory.h"
 #include "chrome/browser/signin/signin_browser_test_base.h"
 #include "chrome/browser/signin/signin_util.h"
@@ -148,6 +152,19 @@ class AccountSwitchingProfileCreatorBrowserTest : public SigninBrowserTestBase {
     return PopulateConsumerAccountInfo(candidate, "Bob");
   }
 
+  void StartProfileCreation(Profile* source_profile,
+                            const CoreAccountId& target_account_id,
+                            AccountSwitchingProfileCreationCallback callback) {
+    StartAccountSwitchingProfileCreation(
+        source_profile->GetPrefs(),
+        ChromeSigninClientFactory::GetForProfile(source_profile),
+        IdentityManagerFactory::GetForProfile(source_profile),
+        SyncServiceFactory::GetForProfile(source_profile),
+        ProfileMetricsServiceFactory::GetForProfile(source_profile),
+        TemplateURLServiceFactory::GetForProfile(source_profile),
+        source_profile->GetPath(), target_account_id, std::move(callback));
+  }
+
  protected:
   const GURL kProfileCustomizationUrl = AppendProfileCustomizationQueryParams(
       GURL(chrome::kChromeUIProfileCustomizationURL),
@@ -204,8 +221,8 @@ IN_PROC_BROWSER_TEST_F(AccountSwitchingProfileCreatorBrowserTest,
   ui_test_utils::BrowserCreatedObserver browser_created_observer;
   base::test::TestFuture<AccountSwitchingProfileCreationResult> result_future;
 
-  StartAccountSwitchingProfileCreation(GetProfile(), candidate.GetAccountId(),
-                                       result_future.GetCallback());
+  StartProfileCreation(GetProfile(), candidate.GetAccountId(),
+                       result_future.GetCallback());
 
   BrowserWindowInterface* new_browser = browser_created_observer.Wait();
   ASSERT_TRUE(new_browser);
@@ -270,8 +287,8 @@ IN_PROC_BROWSER_TEST_F(AccountSwitchingProfileCreatorBrowserTest,
   ui_test_utils::BrowserCreatedObserver browser_created_observer;
   base::test::TestFuture<AccountSwitchingProfileCreationResult> result_future;
 
-  StartAccountSwitchingProfileCreation(GetProfile(), candidate.GetAccountId(),
-                                       result_future.GetCallback());
+  StartProfileCreation(GetProfile(), candidate.GetAccountId(),
+                       result_future.GetCallback());
 
   BrowserWindowInterface* new_browser = browser_created_observer.Wait();
   ASSERT_TRUE(new_browser);
@@ -329,8 +346,8 @@ IN_PROC_BROWSER_TEST_F(AccountSwitchingProfileCreatorBrowserTest,
   ui_test_utils::BrowserCreatedObserver browser_created_observer;
   base::test::TestFuture<AccountSwitchingProfileCreationResult> result_future;
 
-  StartAccountSwitchingProfileCreation(GetProfile(), candidate.GetAccountId(),
-                                       result_future.GetCallback());
+  StartProfileCreation(GetProfile(), candidate.GetAccountId(),
+                       result_future.GetCallback());
 
   BrowserWindowInterface* new_browser = browser_created_observer.Wait();
   ASSERT_TRUE(new_browser);
@@ -363,9 +380,9 @@ IN_PROC_BROWSER_TEST_F(AccountSwitchingProfileCreatorBrowserTest,
                        MissingRefreshTokenFailsAsynchronously) {
   base::HistogramTester histogram_tester;
   base::test::TestFuture<AccountSwitchingProfileCreationResult> result_future;
-  StartAccountSwitchingProfileCreation(
-      GetProfile(), CoreAccountId::FromGaiaId(GaiaId("missing_gaia")),
-      result_future.GetCallback());
+  StartProfileCreation(GetProfile(),
+                       CoreAccountId::FromGaiaId(GaiaId("missing_gaia")),
+                       result_future.GetCallback());
   // Never called synchronously.
   EXPECT_FALSE(result_future.IsReady());
 
@@ -386,8 +403,7 @@ IN_PROC_BROWSER_TEST_F(AccountSwitchingProfileCreatorBrowserTest,
   ASSERT_FALSE(primary_id.empty());
 
   base::test::TestFuture<AccountSwitchingProfileCreationResult> result_future;
-  StartAccountSwitchingProfileCreation(GetProfile(), primary_id,
-                                       result_future.GetCallback());
+  StartProfileCreation(GetProfile(), primary_id, result_future.GetCallback());
   EXPECT_FALSE(result_future.IsReady());
 
   AccountSwitchingProfileCreationResult result = result_future.Get();
@@ -410,8 +426,8 @@ IN_PROC_BROWSER_TEST_F(AccountSwitchingProfileCreatorBrowserTest,
   sync_service->SetTrustedVaultKeyRequired(true);
   {
     base::test::TestFuture<AccountSwitchingProfileCreationResult> result_future;
-    StartAccountSwitchingProfileCreation(GetProfile(), candidate.GetAccountId(),
-                                         result_future.GetCallback());
+    StartProfileCreation(GetProfile(), candidate.GetAccountId(),
+                         result_future.GetCallback());
     EXPECT_FALSE(result_future.IsReady());
     AccountSwitchingProfileCreationResult result = result_future.Get();
     EXPECT_EQ(result.new_profile.get(), nullptr);
@@ -425,8 +441,8 @@ IN_PROC_BROWSER_TEST_F(AccountSwitchingProfileCreatorBrowserTest,
   ASSERT_TRUE(identity_manager()->HasPrimaryAccount(ConsentLevel::kSync));
   {
     base::test::TestFuture<AccountSwitchingProfileCreationResult> result_future;
-    StartAccountSwitchingProfileCreation(GetProfile(), candidate.GetAccountId(),
-                                         result_future.GetCallback());
+    StartProfileCreation(GetProfile(), candidate.GetAccountId(),
+                         result_future.GetCallback());
     EXPECT_FALSE(result_future.IsReady());
     AccountSwitchingProfileCreationResult result = result_future.Get();
     EXPECT_EQ(result.new_profile.get(), nullptr);
@@ -465,8 +481,8 @@ IN_PROC_BROWSER_TEST_F(AccountSwitchingProfileCreatorSyncDisabledBrowserTest,
   ASSERT_TRUE(signin_util::IsSigninPending(identity_manager()));
 
   base::test::TestFuture<AccountSwitchingProfileCreationResult> result_future;
-  StartAccountSwitchingProfileCreation(GetProfile(), candidate.GetAccountId(),
-                                       result_future.GetCallback());
+  StartProfileCreation(GetProfile(), candidate.GetAccountId(),
+                       result_future.GetCallback());
   EXPECT_FALSE(result_future.IsReady());
 
   AccountSwitchingProfileCreationResult result = result_future.Get();
@@ -518,8 +534,8 @@ IN_PROC_BROWSER_TEST_P(AccountSwitchingProfileCreatorReorderingBrowserTest,
   ui_test_utils::BrowserCreatedObserver browser_created_observer;
   base::test::TestFuture<AccountSwitchingProfileCreationResult> result_future;
 
-  StartAccountSwitchingProfileCreation(GetProfile(), candidate.GetAccountId(),
-                                       result_future.GetCallback());
+  StartProfileCreation(GetProfile(), candidate.GetAccountId(),
+                       result_future.GetCallback());
 
   BrowserWindowInterface* new_browser = browser_created_observer.Wait();
   ASSERT_TRUE(new_browser);
@@ -594,8 +610,8 @@ IN_PROC_BROWSER_TEST_P(AccountSwitchingProfileCreatorReorderingBrowserTest,
   ui_test_utils::BrowserCreatedObserver browser_created_observer;
   base::test::TestFuture<AccountSwitchingProfileCreationResult> result_future;
 
-  StartAccountSwitchingProfileCreation(GetProfile(), candidate.GetAccountId(),
-                                       result_future.GetCallback());
+  StartProfileCreation(GetProfile(), candidate.GetAccountId(),
+                       result_future.GetCallback());
 
   BrowserWindowInterface* new_browser = browser_created_observer.Wait();
   ASSERT_TRUE(new_browser);
@@ -670,9 +686,9 @@ IN_PROC_BROWSER_TEST_P(AccountSwitchingProfileCreatorReorderingBrowserTest,
 
   base::HistogramTester histogram_tester;
   base::test::TestFuture<AccountSwitchingProfileCreationResult> result_future;
-  StartAccountSwitchingProfileCreation(
-      GetProfile(), CoreAccountId::FromGaiaId(GaiaId("missing_gaia")),
-      result_future.GetCallback());
+  StartProfileCreation(GetProfile(),
+                       CoreAccountId::FromGaiaId(GaiaId("missing_gaia")),
+                       result_future.GetCallback());
 
   AccountSwitchingProfileCreationResult result = result_future.Get();
   EXPECT_EQ(result.new_profile.get(), nullptr);

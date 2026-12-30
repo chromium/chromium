@@ -12,7 +12,6 @@
 #include <vector>
 
 #include "base/check.h"
-#include "base/check_deref.h"
 #include "base/feature_list.h"
 #include "base/files/file_path.h"
 #include "base/functional/bind.h"
@@ -20,7 +19,6 @@
 #include "base/scoped_observation.h"
 #include "base/task/single_thread_task_runner.h"
 #include "chrome/browser/browser_process.h"
-#include "chrome/browser/metrics/profile_metrics_service_factory.h"
 #include "chrome/browser/new_tab_page/chrome_colors/generated_colors_info.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/profiles/profile_attributes_entry.h"
@@ -31,13 +29,9 @@
 #include "chrome/browser/profiles/profile_metrics.h"
 #include "chrome/browser/profiles/profile_observer.h"
 #include "chrome/browser/profiles/profiles_state.h"
-#include "chrome/browser/search_engines/template_url_service_factory.h"
-#include "chrome/browser/signin/chrome_signin_client_factory.h"
 #include "chrome/browser/signin/dice_intercepted_session_startup_helper.h"
 #include "chrome/browser/signin/dice_signed_in_profile_creator.h"
-#include "chrome/browser/signin/identity_manager_factory.h"
 #include "chrome/browser/signin/signin_util.h"
-#include "chrome/browser/sync/sync_service_factory.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/browser_window/public/desktop_browser_window_capabilities.h"
 #include "chrome/browser/ui/profiles/profile_colors_util.h"
@@ -107,41 +101,44 @@ void MaybeMoveNewProfileFirstInProfileList(const base::FilePath& profile_path) {
 
 // Self-deleting coordinator that drives asynchronous new-profile account
 // switching, session cookie startup / browser window creation, and the
-// conditional first-run experience dialog, while observing `ProfileManager` and
-// the active `Profile` to abort cleanly on profile deletion or browser
-// shutdown.
-class AccountSwitchingProfileCreationFlow : public ProfileObserver,
+// conditional first-run experience dialog, while observing `ProfileManager`,
+// the source `IdentityManager` (until the new profile is created), and then the
+// new `Profile` to abort cleanly on profile deletion or browser shutdown.
+class AccountSwitchingProfileCreationFlow : public IdentityManager::Observer,
+                                            public ProfileObserver,
                                             public ProfileManagerObserver {
  public:
   static constexpr signin_metrics::AccessPoint kAccessPoint =
       signin_metrics::AccessPoint::kAccountSwitchingPromo;
 
   AccountSwitchingProfileCreationFlow(
-      Profile* source_profile,
+      PrefService* source_prefs,
+      IdentityManager* source_identity_manager,
+      metrics::ProfileMetricsService* source_profile_metrics_service,
+      const TemplateURLService* source_template_url_service,
+      const base::FilePath& source_profile_path,
       const CoreAccountId& target_account_id,
       const std::u16string& profile_name,
       SkColor default_profile_color,
       AccountSwitchingProfileCreationCallback callback)
-      : target_account_id_(target_account_id),
+      : source_profile_path_(source_profile_path),
+        target_account_id_(target_account_id),
         default_profile_color_(default_profile_color),
         callback_(std::move(callback)) {
     ProfileManager* profile_manager = g_browser_process->profile_manager();
     CHECK(profile_manager);
     profile_manager_observation_.Observe(profile_manager);
-    profile_observation_.Observe(source_profile);
+    source_identity_manager_observation_.Observe(source_identity_manager);
 
     signin_metrics::RecordSigninUserActionForAccessPoint(kAccessPoint);
-    signin_metrics::LogSignInStarted(
-        kAccessPoint, CHECK_DEREF(ProfileMetricsServiceFactory::GetForProfile(
-                          source_profile)));
+    signin_metrics::LogSignInStarted(kAccessPoint,
+                                     *source_profile_metrics_service);
 
     // TODO(crbug.com/585131862): Pass the token-preserving option to
     // `DiceSignedInProfileCreator` once available so `target_account_id_`
-    // remains signed in on the web in `source_profile`.
+    // remains signed in on the web in the source profile.
     profile_creator_ = std::make_unique<DiceSignedInProfileCreator>(
-        IdentityManagerFactory::GetForProfile(source_profile),
-        source_profile->GetPrefs(),
-        TemplateURLServiceFactory::GetForProfile(source_profile),
+        source_identity_manager, source_prefs, source_template_url_service,
         target_account_id_, std::vector<CoreAccountId>{}, profile_name,
         profiles::GetPlaceholderAvatarIndex(),
         base::BindOnce(
@@ -157,6 +154,11 @@ class AccountSwitchingProfileCreationFlow : public ProfileObserver,
 
   ~AccountSwitchingProfileCreationFlow() override = default;
 
+  // IdentityManager::Observer:
+  void OnIdentityManagerShutdown(IdentityManager* identity_manager) override {
+    Finish(AccountSwitchingProfileCreationResult());
+  }
+
   // ProfileObserver:
   void OnProfileWillBeDestroyed(Profile* profile) override {
     Finish(AccountSwitchingProfileCreationResult());
@@ -164,7 +166,12 @@ class AccountSwitchingProfileCreationFlow : public ProfileObserver,
 
   // ProfileManagerObserver:
   void OnProfileMarkedForPermanentDeletion(Profile* profile) override {
-    if (profile_observation_.IsObservingSource(profile)) {
+    const bool is_observed_source_profile =
+        source_identity_manager_observation_.IsObserving() &&
+        profile->IsRegularProfile() &&
+        profile->GetPath() == source_profile_path_;
+    if (is_observed_source_profile ||
+        new_profile_observation_.IsObservingSource(profile)) {
       Finish(AccountSwitchingProfileCreationResult());
     }
   }
@@ -176,7 +183,7 @@ class AccountSwitchingProfileCreationFlow : public ProfileObserver,
  private:
   void OnNewSignedInProfileCreated(Profile* new_profile) {
     profile_creator_.reset();
-    profile_observation_.Reset();
+    source_identity_manager_observation_.Reset();
 
     if (!new_profile || g_browser_process->IsShuttingDown()) {
       Finish(AccountSwitchingProfileCreationResult());
@@ -187,7 +194,7 @@ class AccountSwitchingProfileCreationFlow : public ProfileObserver,
     ProfileMetrics::LogProfileAddNewProfile(
         ProfileMetrics::ProfileAdd::kAccountSwitching);
     new_profile_ = new_profile->GetWeakPtr();
-    profile_observation_.Observe(new_profile);
+    new_profile_observation_.Observe(new_profile);
 
     MaybeMoveNewProfileFirstInProfileList(new_profile->GetPath());
 
@@ -254,7 +261,8 @@ class AccountSwitchingProfileCreationFlow : public ProfileObserver,
   void Finish(AccountSwitchingProfileCreationResult result) {
     profile_creator_.reset();
     session_startup_helper_.reset();
-    profile_observation_.Reset();
+    source_identity_manager_observation_.Reset();
+    new_profile_observation_.Reset();
     profile_manager_observation_.Reset();
 
     AccountSwitchingProfileCreationCallback callback = std::move(callback_);
@@ -264,6 +272,7 @@ class AccountSwitchingProfileCreationFlow : public ProfileObserver,
     }
   }
 
+  const base::FilePath source_profile_path_;
   const CoreAccountId target_account_id_;
   const SkColor default_profile_color_;
   AccountSwitchingProfileCreationCallback callback_;
@@ -273,7 +282,10 @@ class AccountSwitchingProfileCreationFlow : public ProfileObserver,
   std::unique_ptr<DiceSignedInProfileCreator> profile_creator_;
   std::unique_ptr<DiceInterceptedSessionStartupHelper> session_startup_helper_;
 
-  base::ScopedObservation<Profile, ProfileObserver> profile_observation_{this};
+  base::ScopedObservation<IdentityManager, IdentityManager::Observer>
+      source_identity_manager_observation_{this};
+  base::ScopedObservation<Profile, ProfileObserver> new_profile_observation_{
+      this};
   base::ScopedObservation<ProfileManager, ProfileManagerObserver>
       profile_manager_observation_{this};
 
@@ -304,31 +316,37 @@ AccountSwitchingProfileCreationResult::
     ~AccountSwitchingProfileCreationResult() = default;
 
 void StartAccountSwitchingProfileCreation(
-    Profile* source_profile,
+    PrefService* source_prefs,
+    SigninClient* source_signin_client,
+    IdentityManager* source_identity_manager,
+    syncer::SyncService* source_sync_service,
+    metrics::ProfileMetricsService* source_profile_metrics_service,
+    const TemplateURLService* source_template_url_service,
+    const base::FilePath& source_profile_path,
     const CoreAccountId& target_account_id,
     AccountSwitchingProfileCreationCallback callback) {
-  if (!source_profile || !source_profile->IsRegularProfile() ||
-      target_account_id.empty() || !g_browser_process ||
+  CHECK(source_prefs);
+  CHECK(source_signin_client);
+  CHECK(source_identity_manager);
+  CHECK(source_profile_metrics_service);
+  CHECK(source_template_url_service);
+  CHECK(!source_profile_path.empty());
+
+  if (target_account_id.empty() || !g_browser_process ||
       g_browser_process->IsShuttingDown() ||
       !g_browser_process->profile_manager() ||
       !profiles::IsProfileCreationAllowed() ||
-      !source_profile->GetPrefs()->GetBoolean(prefs::kSigninAllowed)) {
+      !source_prefs->GetBoolean(prefs::kSigninAllowed)) {
     PostEmptyResult(std::move(callback));
     return;
   }
 
-  IdentityManager* source_identity_manager =
-      IdentityManagerFactory::GetForProfile(source_profile);
-  SigninClient* signin_client =
-      ChromeSigninClientFactory::GetForProfile(source_profile);
-  syncer::SyncService* sync_service =
-      SyncServiceFactory::GetForProfile(source_profile);
-  if (!source_identity_manager || !signin_client ||
-      !signin_client->AreSigninCookiesAllowed() ||
+  if (!source_signin_client->AreSigninCookiesAllowed() ||
       source_identity_manager->HasPrimaryAccount(ConsentLevel::kSync) ||
       signin_util::IsSigninPending(source_identity_manager) ||
-      (sync_service && sync_service->GetUserActionableError() !=
-                           syncer::SyncService::UserActionableError::kNone) ||
+      (source_sync_service &&
+       source_sync_service->GetUserActionableError() !=
+           syncer::SyncService::UserActionableError::kNone) ||
       source_identity_manager->GetPrimaryAccountId(ConsentLevel::kSignin) ==
           target_account_id ||
       !source_identity_manager->HasAccountWithRefreshToken(target_account_id) ||
@@ -354,7 +372,7 @@ void StartAccountSwitchingProfileCreation(
       (account_info.IsManaged() == Tribool::kUnknown &&
        AccountManagedStatusFinder::MayBeEnterpriseUserBasedOnEmail(
            account_info.GetEmail())) ||
-      signin_client->IsAccountSignedInOnOtherProfile(
+      source_signin_client->IsAccountSignedInOnOtherProfile(
           account_info.GetGaiaId())) {
     PostEmptyResult(std::move(callback));
     return;
@@ -369,15 +387,16 @@ void StartAccountSwitchingProfileCreation(
   ProfileAttributesStorage& storage =
       g_browser_process->profile_manager()->GetProfileAttributesStorage();
   ProfileAttributesEntry* source_entry =
-      storage.GetProfileAttributesWithPath(source_profile->GetPath());
+      storage.GetProfileAttributesWithPath(source_profile_path);
   SkColor default_profile_color = GenerateNewProfileColor(source_entry).color;
 
   // `AccountSwitchingProfileCreationFlow` manages its own lifetime and deletes
   // itself once `callback` is invoked (including on profile deletion or
   // shutdown).
-  new AccountSwitchingProfileCreationFlow(source_profile, target_account_id,
-                                          profile_name, default_profile_color,
-                                          std::move(callback));
+  new AccountSwitchingProfileCreationFlow(
+      source_prefs, source_identity_manager, source_profile_metrics_service,
+      source_template_url_service, source_profile_path, target_account_id,
+      profile_name, default_profile_color, std::move(callback));
 }
 
 }  // namespace signin

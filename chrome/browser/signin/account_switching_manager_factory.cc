@@ -10,6 +10,7 @@
 #include "chrome/browser/metrics/profile_metrics_service_factory.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/profiles/profile_selections.h"
+#include "chrome/browser/search_engines/template_url_service_factory.h"
 #include "chrome/browser/signin/account_preview_data_service_factory.h"
 #include "chrome/browser/signin/account_reconcilor_factory.h"
 #include "chrome/browser/signin/account_switching_manager.h"
@@ -47,6 +48,7 @@ AccountSwitchingManagerFactory::AccountSwitchingManagerFactory()
   DependsOn(SyncServiceFactory::GetInstance());
   DependsOn(AccountReconcilorFactory::GetInstance());
   DependsOn(ProfileMetricsServiceFactory::GetInstance());
+  DependsOn(TemplateURLServiceFactory::GetInstance());
   DependsOn(BrowserManagerServiceFactory::GetInstance());
   DependsOn(DiceMigrationServiceFactory::GetInstance());
 }
@@ -79,7 +81,8 @@ AccountSwitchingManagerFactory::BuildServiceInstanceForBrowserContext(
       SyncServiceFactory::GetForProfile(profile),
       AccountReconcilorFactory::GetForProfile(profile),
       ProfileMetricsServiceFactory::GetForProfile(profile),
-      ProfileBrowserCollection::GetForProfile(profile), profile);
+      TemplateURLServiceFactory::GetForProfile(profile),
+      ProfileBrowserCollection::GetForProfile(profile), profile->GetPath());
 }
 
 bool AccountSwitchingManagerFactory::ServiceIsCreatedWithBrowserContext()

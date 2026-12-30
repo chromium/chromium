@@ -9,6 +9,7 @@
 #include <optional>
 
 #include "base/auto_reset.h"
+#include "base/files/file_path.h"
 #include "base/functional/callback.h"
 #include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ptr.h"
@@ -34,9 +35,9 @@ class AccountReconcilor;
 class BrowserWindowInterface;
 class PrefRegistrySimple;
 class PrefService;
-class Profile;
 class ProfileBrowserCollection;
 class SigninClient;
+class TemplateURLService;
 struct AccountSwitchingBubbleData;
 
 namespace metrics {
@@ -153,26 +154,22 @@ class AccountSwitchingManager : public KeyedService,
   SetStartupEvaluationDelayForTesting(base::TimeDelta delay);
 
   // `prefs`, `signin_client`, `identity_manager`, `account_reconcilor`, and
-  // `profile_metrics_service` must be non-null and outlive `this`.
-  // `local_state`, `account_preview_data_service`, `sync_service`, and
+  // `profile_metrics_service` must be non-null and outlive `this`, and
+  // `profile_path` must be non-empty. `local_state`,
+  // `account_preview_data_service`, `sync_service`, `template_url_service`, and
   // `browser_collection` may be null (e.g. when Sync is disabled via
   // `--disable-sync` or in tests) and must outlive `this` until `Shutdown()` if
-  // non-null. Requires `IsFeatureEnabled()`. When `browser_collection` is null,
-  // the constructor is a no-op. Otherwise, it observes `identity_manager`,
-  // validates any switch-back window, and evaluates cold-startup eligibility
-  // once refresh tokens finish loading (or immediately if already loaded),
-  // waiting up to `kStartupSwitchingCandidateTimeout` if
-  // `account_preview_data_service` has a batch refresh in progress. Only if
-  // eligible is the remaining
+  // non-null. If `template_url_service` is null (e.g. in tests without a
+  // testing callback override), new-profile switches fail closed. Requires
+  // `IsFeatureEnabled()`. When `browser_collection` is null, the constructor is
+  // a no-op. Otherwise, it observes `identity_manager`, validates any
+  // switch-back window, and evaluates cold-startup eligibility once refresh
+  // tokens finish loading (or immediately if already loaded), waiting up to
+  // `kStartupSwitchingCandidateTimeout` if `account_preview_data_service` has a
+  // batch refresh in progress. Only if eligible is the remaining
   // `switches::kAccountPreviewSwitchingAccountStartupDelay` waited (or promo
   // presentation attempted immediately if that delay already elapsed while
   // waiting).
-  // TODO(crbug.com/591135993): Temporarily accepts `profile` as an exception
-  // for new-profile switching (`StartAccountSwitchingProfileCreation()`, Arm
-  // 2). Decouple `DiceSignedInProfileCreator` / profile creation helpers from
-  // `Profile*` (passing `IdentityManager*` / sub-elements instead) and remove
-  // this parameter. If null (e.g. in standalone tests without a testing
-  // callback override), new-profile switches fail closed.
   AccountSwitchingManager(
       PrefService* prefs,
       const PrefService* local_state,
@@ -182,8 +179,9 @@ class AccountSwitchingManager : public KeyedService,
       syncer::SyncService* sync_service,
       AccountReconcilor* account_reconcilor,
       metrics::ProfileMetricsService* profile_metrics_service,
+      const TemplateURLService* template_url_service,
       ProfileBrowserCollection* browser_collection,
-      Profile* profile = nullptr);
+      const base::FilePath& profile_path);
 
   AccountSwitchingManager(const AccountSwitchingManager&) = delete;
   AccountSwitchingManager& operator=(const AccountSwitchingManager&) = delete;
@@ -317,11 +315,9 @@ class AccountSwitchingManager : public KeyedService,
   raw_ptr<syncer::SyncService> sync_service_;
   const raw_ref<AccountReconcilor> account_reconcilor_;
   const raw_ref<metrics::ProfileMetricsService> profile_metrics_service_;
+  raw_ptr<const TemplateURLService> template_url_service_;
   raw_ptr<ProfileBrowserCollection> browser_collection_;
-  // TODO(crbug.com/591135993): Remove `profile_` once
-  // `StartAccountSwitchingProfileCreation()` and `DiceSignedInProfileCreator`
-  // no longer depend on `Profile*`.
-  raw_ptr<Profile> profile_;
+  const base::FilePath profile_path_;
   NewProfileCreationCallback new_profile_creation_callback_for_testing_;
 
   base::ScopedObservation<IdentityManager, IdentityManager::Observer>
