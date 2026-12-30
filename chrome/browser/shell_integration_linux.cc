@@ -267,6 +267,25 @@ GURL EscapeBackslashesForDesktopFileExec(const GURL& url) {
 }
 
 #if defined(USE_GLIB)
+// Set up command line arguments for launching chrome at the given url using the
+// given profile. All arguments must be non-empty and valid.
+base::CommandLine CommandLineArgsForUrlShortcut(
+    const base::FilePath& chrome_exe_program,
+    const base::FilePath& profile_path,
+    const GURL& url) {
+  CHECK(!chrome_exe_program.empty());
+  CHECK(!profile_path.empty());
+  CHECK(url.is_valid());
+  base::CommandLine new_cmd_line(chrome_exe_program);
+  shell_integration::AppendProfileArgs(profile_path, &new_cmd_line);
+  new_cmd_line.AppendSwitch(switches::kIgnoreProfileDirectoryIfNotExists);
+  // Ensure the URL is never interpreted as a switch.
+  new_cmd_line.AppendArg("--");
+  new_cmd_line.AppendArg(url.spec());
+
+  return new_cmd_line;
+}
+
 // Quote a string such that it appears as one verbatim argument for the Exec
 // key in a desktop file.
 std::string QuoteArgForDesktopFileExec(const std::string& arg) {
@@ -1051,10 +1070,8 @@ std::string GetDesktopFileContentsForUrlShortcut(
 #if defined(USE_GLIB)
   base::FilePath chrome_exe_path =
       shell_integration_linux::internal::GetChromeExePath();
-  base::CommandLine command_line =
-      shell_integration::CommandLineArgsForUrlShortcut(
-          chrome_exe_path, profile_path,
-          EscapeBackslashesForDesktopFileExec(url));
+  base::CommandLine command_line = CommandLineArgsForUrlShortcut(
+      chrome_exe_path, profile_path, EscapeBackslashesForDesktopFileExec(url));
 
   // See http://standards.freedesktop.org/desktop-entry-spec/latest/
   GKeyFile* key_file = g_key_file_new();
