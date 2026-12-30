@@ -185,6 +185,8 @@ TAG_SMOKE_TEST(SettingsAccessibilityTestCase, testSettingsSwipeDownDismiss);
 - (void)testAccessibilityOnPrivacyHandoffSettingsPage {
   [ChromeEarlGreyUI openSettingsMenu];
   [ChromeEarlGreyUI tapSettingsMenuButton:SettingsMenuPrivacyButton()];
+  [ChromeEarlGrey
+      waitForSufficientlyVisibleElementWithMatcher:PrivacyHandoffButton()];
   [[EarlGrey selectElementWithMatcher:PrivacyHandoffButton()]
       performAction:grey_tap()];
   [ChromeEarlGrey verifyAccessibilityForCurrentScreen];
