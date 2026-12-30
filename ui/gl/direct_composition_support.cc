@@ -713,21 +713,6 @@ void TryInitializeDirectComposition(
     return;
   }
 
-  // To prevent DLL sideloading attacks, load dcomp.dll from the System32
-  // directory. On Windows versions Chromium supports, dxgi.dll, dcomp.dll,
-  // DCompositionCreateDevice3, IDCompositionDesktopDevice and
-  // IDCompositionDevice3 will always be present.
-  static const HMODULE dcomp_module = base::LoadSystemLibrary(L"dcomp.dll");
-  CHECK(dcomp_module) << "Failed to load dcomp.dll";
-
-  using PFN_DCOMPOSITION_CREATE_DEVICE3 = HRESULT(WINAPI*)(
-      IUnknown * renderingDevice, REFIID iid, void** dcompositionDevice);
-  const PFN_DCOMPOSITION_CREATE_DEVICE3 create_device3_function =
-      reinterpret_cast<PFN_DCOMPOSITION_CREATE_DEVICE3>(
-          ::GetProcAddress(dcomp_module, "DCompositionCreateDevice3"));
-  CHECK(create_device3_function)
-      << "GetProcAddress failed for DCompositionCreateDevice3";
-
   Microsoft::WRL::ComPtr<IDXGIDevice> dxgi_device;
   HRESULT hr = d3d11_device.As(&dxgi_device);
   CHECK_EQ(hr, S_OK);
@@ -735,8 +720,8 @@ void TryInitializeDirectComposition(
   // TODO(crbug.com/487755329) Create the DComp device without DXGI device when
   // the Graphite Dawn backend is D3D12 since DComp surface will not be used.
   Microsoft::WRL::ComPtr<IDCompositionDesktopDevice> desktop_device;
-  hr =
-      create_device3_function(dxgi_device.Get(), IID_PPV_ARGS(&desktop_device));
+  hr = ::DCompositionCreateDevice3(dxgi_device.Get(),
+                                   IID_PPV_ARGS(&desktop_device));
   if (hr == E_ACCESSDENIED) {
     // DirectComposition may be unavailable in non-interactive environments such
     // as Session 0, even with a valid D3D11 device.
@@ -771,8 +756,13 @@ void TryInitializeDirectComposition(
   }
 
   if (features::UseCompositorClockVSyncInterval()) {
+    // Both DLLs are already loaded above; fetch their System32 handles to
+    // resolve the compositor-clock exports.
     static const HMODULE dxgi_module = base::LoadSystemLibrary(L"dxgi.dll");
     CHECK(dxgi_module) << "Failed to load dxgi.dll";
+
+    static const HMODULE dcomp_module = base::LoadSystemLibrary(L"dcomp.dll");
+    CHECK(dcomp_module) << "Failed to load dcomp.dll";
 
     using PFN_DXGI_DISABLE_VBLANK_VIRTUALIZATION = HRESULT(WINAPI*)();
     const auto dxgi_disable_vblank_virtualization =
