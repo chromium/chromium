@@ -263,4 +263,145 @@ TEST_F(AppBarGeminiTaskIndicatorTrackerTest, TestIgnoresUpdatesAfterStop) {
   EXPECT_EQ(tracker_.state, State::kNone);
 }
 
+// Tests that hiding Gemini between a rejected registration and the stop
+// notification doesn't bring back the previous task's spinner.
+TEST_F(AppBarGeminiTaskIndicatorTrackerTest,
+       TestNoStaleSpinnerWhenTaskFinishesBeforeRegistration) {
+  StartTask();
+  ASSERT_EQ(tracker_.state, State::kRunning);
+  tracker_.geminiVisible = YES;
+  [delegate_ clearRecordedStates];
+
+  const ActorTaskId task_id = CreateTask();
+  actor::RunAlreadyPostedTasks();
+  actor_service_->StopTask(task_id, ActorTaskStoppedReason::kTaskComplete);
+  // Delivers the start notification but leaves the stop notification queued.
+  actor::RunAlreadyPostedTasks();
+  tracker_.geminiVisible = NO;
+  EXPECT_EQ(tracker_.state, State::kNone);
+
+  actor::FlushCurrentSequence();
+  EXPECT_EQ(delegate_.recordedStates, std::vector<State>{State::kDone});
+}
+
+// Tests that finishing never clears the indicator before showing the result.
+TEST_F(AppBarGeminiTaskIndicatorTrackerTest, TestNoFlickerOnCompletion) {
+  const ActorTaskId task_id = StartTask();
+  ChangeTaskState(task_id, ActorTaskState::kFinished);
+  EXPECT_EQ(tracker_.state, State::kRunning);
+  StopTask(task_id, ActorTaskStoppedReason::kTaskComplete);
+  const std::vector<State> expected = {State::kRunning, State::kDone};
+  EXPECT_EQ(delegate_.recordedStates, expected);
+}
+
+// Tests that a failure while waiting for input leaves the indicator unchanged.
+TEST_F(AppBarGeminiTaskIndicatorTrackerTest, TestNoFlickerOnFailure) {
+  const ActorTaskId task_id = StartTask();
+  ChangeTaskState(task_id, ActorTaskState::kWaitingOnUser);
+  [delegate_ clearRecordedStates];
+  StopTask(task_id, ActorTaskStoppedReason::kModelError);
+  EXPECT_EQ(tracker_.state, State::kInputNeeded);
+  EXPECT_TRUE(delegate_.recordedStates.empty());
+}
+
+// Tests that a new task replaces an unseen completion even if cancelled.
+TEST_F(AppBarGeminiTaskIndicatorTrackerTest, TestNewTaskClearsCompletion) {
+  const ActorTaskId first_task = StartTask();
+  StopTask(first_task, ActorTaskStoppedReason::kTaskComplete);
+  EXPECT_EQ(tracker_.state, State::kDone);
+  const ActorTaskId second_task = StartTask();
+  EXPECT_EQ(tracker_.state, State::kRunning);
+  StopTask(second_task, ActorTaskStoppedReason::kStoppedByUser);
+  EXPECT_EQ(tracker_.state, State::kNone);
+}
+
+// Tests that a new task replaces an unseen failure with its own result.
+TEST_F(AppBarGeminiTaskIndicatorTrackerTest, TestNewTaskClearsFailure) {
+  const ActorTaskId first_task = StartTask();
+  StopTask(first_task, ActorTaskStoppedReason::kModelError);
+  EXPECT_EQ(tracker_.state, State::kInputNeeded);
+  const ActorTaskId second_task = StartTask();
+  EXPECT_EQ(tracker_.state, State::kRunning);
+  StopTask(second_task, ActorTaskStoppedReason::kTaskComplete);
+  EXPECT_EQ(tracker_.state, State::kDone);
+}
+
+// Tests that showing Gemini clears unseen results but not active tasks.
+TEST_F(AppBarGeminiTaskIndicatorTrackerTest, TestResultsClearWhenVisible) {
+  const ActorTaskId first_task = StartTask();
+  tracker_.geminiVisible = YES;
+  tracker_.geminiVisible = NO;
+  EXPECT_EQ(tracker_.state, State::kRunning);
+  StopTask(first_task, ActorTaskStoppedReason::kTaskComplete);
+  EXPECT_EQ(tracker_.state, State::kDone);
+  tracker_.geminiVisible = YES;
+  EXPECT_EQ(tracker_.state, State::kNone);
+  tracker_.geminiVisible = NO;
+  EXPECT_EQ(tracker_.state, State::kNone);
+
+  const ActorTaskId second_task = StartTask();
+  StopTask(second_task, ActorTaskStoppedReason::kModelError);
+  EXPECT_EQ(tracker_.state, State::kInputNeeded);
+  tracker_.geminiVisible = YES;
+  tracker_.geminiVisible = NO;
+  EXPECT_EQ(tracker_.state, State::kNone);
+}
+
+// Tests that Gemini hides active tasks and acknowledges both completions and
+// failures while visible.
+TEST_F(AppBarGeminiTaskIndicatorTrackerTest, TestHiddenWhileVisible) {
+  const ActorTaskId first_task = StartTask();
+  tracker_.geminiVisible = YES;
+  EXPECT_EQ(tracker_.state, State::kNone);
+  ChangeTaskState(first_task, ActorTaskState::kWaitingOnUser);
+  EXPECT_EQ(tracker_.state, State::kNone);
+  tracker_.geminiVisible = NO;
+  EXPECT_EQ(tracker_.state, State::kInputNeeded);
+  tracker_.geminiVisible = YES;
+  StopTask(first_task, ActorTaskStoppedReason::kTaskComplete);
+  tracker_.geminiVisible = NO;
+  EXPECT_EQ(tracker_.state, State::kNone);
+
+  const ActorTaskId second_task = StartTask();
+  tracker_.geminiVisible = YES;
+  StopTask(second_task, ActorTaskStoppedReason::kModelError);
+  tracker_.geminiVisible = NO;
+  EXPECT_EQ(tracker_.state, State::kNone);
+}
+
+// Tests that unseen results and late failures don't cross accounts, and a
+// redundant reset emits no delegate notification.
+TEST_F(AppBarGeminiTaskIndicatorTrackerTest,
+       TestAccountChangeClearsResultsAndIgnoresLateFailures) {
+  const ActorTaskId first_task = StartTask();
+  StopTask(first_task, ActorTaskStoppedReason::kTaskComplete);
+  [tracker_ resetForAccountChange];
+  EXPECT_EQ(tracker_.state, State::kNone);
+  [delegate_ clearRecordedStates];
+  [tracker_ resetForAccountChange];
+  EXPECT_TRUE(delegate_.recordedStates.empty());
+
+  const ActorTaskId second_task = StartTask();
+  [tracker_ resetForAccountChange];
+  EXPECT_EQ(tracker_.state, State::kNone);
+  StopTask(second_task, ActorTaskStoppedReason::kModelError);
+  EXPECT_EQ(tracker_.state, State::kNone);
+  StartTask();
+  EXPECT_EQ(tracker_.state, State::kRunning);
+}
+
+// Tests that resetting discards queued starts from the previous account.
+TEST_F(AppBarGeminiTaskIndicatorTrackerTest,
+       TestAccountChangeSkipsQueuedStart) {
+  CreateTask();
+  actor::RunAlreadyPostedTasks();
+  [tracker_ resetForAccountChange];
+  actor::FlushCurrentSequence();
+  EXPECT_EQ(tracker_.state, State::kNone);
+  EXPECT_TRUE(delegate_.recordedStates.empty());
+
+  StartTask();
+  EXPECT_EQ(tracker_.state, State::kRunning);
+}
+
 }  // namespace

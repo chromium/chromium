@@ -24,6 +24,7 @@ class ActorService;
 @end
 
 // Tracks only the latest Gemini task for the App Bar assistant button.
+// Each window marks task results as seen independently.
 @interface AppBarGeminiTaskIndicatorTracker : NSObject
 
 // Delegate to be notified of state changes.
@@ -33,10 +34,17 @@ class ActorService;
 // The current state of the Gemini task indicator.
 @property(nonatomic, readonly) AppBarGeminiTaskIndicatorState state;
 
+// Whether Gemini is visible at any detent. Defaults to `NO`. Showing Gemini
+// marks the latest task result as seen.
+@property(nonatomic, assign, getter=isGeminiVisible) BOOL geminiVisible;
+
 // Initializes the tracker to observe new tasks from `actorService`.
 - (instancetype)initWithActorService:(actor::ActorService*)actorService
     NS_DESIGNATED_INITIALIZER;
 - (instancetype)init NS_UNAVAILABLE;
+
+// Discards the previous account's tasks, results and queued notifications.
+- (void)resetForAccountChange;
 
 // Stops observing the actor service. Must be called before destruction.
 - (void)disconnect;
