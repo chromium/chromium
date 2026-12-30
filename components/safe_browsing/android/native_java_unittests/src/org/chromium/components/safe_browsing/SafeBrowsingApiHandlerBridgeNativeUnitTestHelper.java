@@ -5,6 +5,7 @@
 package org.chromium.components.safe_browsing;
 
 import org.jni_zero.CalledByNative;
+import org.jni_zero.JniType;
 import org.junit.Assert;
 
 import org.chromium.base.ResettersForTesting;
@@ -236,23 +237,25 @@ public class SafeBrowsingApiHandlerBridgeNativeUnitTestHelper {
     }
 
     @CalledByNative
-    static void setCsdAllowlistMatch(String uri, boolean match) {
+    static void setCsdAllowlistMatch(@JniType("std::string") String uri, boolean match) {
         sInstance.mSafetyNetHandler.mCsdAllowlistMap.put(uri, match);
     }
 
     @CalledByNative
-    static void setCsdDownloadAllowlistMatch(String uri, boolean match) {
+    static void setCsdDownloadAllowlistMatch(@JniType("std::string") String uri, boolean match) {
         sInstance.mSafetyNetHandler.mCsdDownloadAllowlistMap.put(uri, match);
     }
 
     @CalledByNative
     static void setSafeBrowsingApiHandlerResponse(
-            String uri,
-            int[] expectedThreatTypes,
+            @JniType("std::string") String uri,
+            @JniType("std::vector<safe_browsing::SafeBrowsingJavaThreatType>")
+                    int[] expectedThreatTypes,
             int expectedProtocol,
             int returnedLookupResult,
             int returnedThreatType,
-            int[] returnedThreatAttributes,
+            @JniType("std::vector<safe_browsing::SafeBrowsingJavaThreatAttribute>")
+                    int[] returnedThreatAttributes,
             int returnedResponseStatus) {
         sInstance.mSafeBrowsingHandler.setUrlCheckDoneValues(
                 uri,

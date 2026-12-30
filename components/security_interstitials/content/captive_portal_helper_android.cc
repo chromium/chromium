@@ -35,8 +35,7 @@ void ReportNetworkConnectivity(JNIEnv* env) {
 }
 
 std::string GetCaptivePortalServerUrl(JNIEnv* env) {
-  return base::android::ConvertJavaStringToUTF8(
-      CaptivePortalHelperJni::getCaptivePortalServerUrl(env));
+  return CaptivePortalHelperJni::getCaptivePortalServerUrl(env);
 }
 
 bool IsBehindCaptivePortal() {

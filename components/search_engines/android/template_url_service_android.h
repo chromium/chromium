@@ -6,6 +6,8 @@
 #define COMPONENTS_SEARCH_ENGINES_ANDROID_TEMPLATE_URL_SERVICE_ANDROID_H_
 
 #include <optional>
+#include <string>
+#include <vector>
 
 #include "base/gtest_prod_util.h"
 #include "base/memory/raw_ptr.h"
@@ -34,61 +36,47 @@ class TemplateUrlServiceAndroid : public TemplateURLServiceObserver {
 
   jni_zero::ScopedJavaLocalRef<JTemplateUrlService> GetJavaObject();
   void Load();
-  void SetUserSelectedDefaultSearchProvider(JNIEnv* env,
-                                            jni_zero::JavaRef<jstring> jkeyword,
+  void SetUserSelectedDefaultSearchProvider(const std::u16string& keyword,
                                             int32_t choice_made_location);
   bool IsLoaded() const;
   bool IsDefaultSearchManaged();
   bool IsSearchByImageAvailable();
   bool DoesDefaultSearchEngineHaveLogo();
   bool IsDefaultSearchEngineGoogle();
-  bool IsSearchResultsPageFromDefaultSearchProvider(
-      JNIEnv* env,
-      jni_zero::JavaRef<JGURL> jurl);
-  jni_zero::ScopedJavaLocalRef<jstring> GetUrlForSearchQuery(
-      JNIEnv* env,
-      jni_zero::JavaRef<jstring> jquery,
-      jni_zero::JavaRef<JArray<jstring>> jsearch_params);
-  jni_zero::ScopedJavaLocalRef<jstring> GetSearchQueryForUrl(
-      JNIEnv* env,
-      jni_zero::JavaRef<JGURL> jurl);
-  jni_zero::ScopedJavaLocalRef<JGURL> GetUrlForVoiceSearchQuery(
-      JNIEnv* env,
-      jni_zero::JavaRef<jstring> jquery);
+  bool IsSearchResultsPageFromDefaultSearchProvider(const GURL& url);
+  std::string GetUrlForSearchQuery(
+      const std::u16string& query,
+      const std::vector<std::string>& search_params);
+  std::u16string GetSearchQueryForUrl(const GURL& url);
+  GURL GetUrlForVoiceSearchQuery(const std::u16string& query);
   jni_zero::ScopedJavaLocalRef<JGURL> GetComposeplateUrl(
       JNIEnv* env,
       jni_zero::JavaRef<JTemplateUrlService> obj);
   GURL ExpandUrlTemplate(const std::string& url_template,
                          const std::u16string& query);
-  jni_zero::ScopedJavaLocalRef<JGURL> GetUrlForContextualSearchQuery(
-      JNIEnv* env,
-      jni_zero::JavaRef<jstring> jquery,
-      jni_zero::JavaRef<jstring> jalternate_term,
-      bool jshould_prefetch,
-      jni_zero::JavaRef<jstring> jprotocol_version);
+  GURL GetUrlForContextualSearchQuery(const std::u16string& query,
+                                      const std::string& alternate_term,
+                                      bool should_prefetch,
+                                      const std::string& protocol_version);
   jni_zero::ScopedJavaLocalRef<JTemplateUrl> GetTemplateUrlForKeyword(
       JNIEnv* env,
       const std::u16string& keyword);
-  jni_zero::ScopedJavaLocalRef<jstring> GetSearchEngineUrlFromTemplateUrl(
-      JNIEnv* env,
-      jni_zero::JavaRef<jstring> jkeyword);
-  int GetSearchEngineTypeFromTemplateUrl(JNIEnv* env,
-                                         jni_zero::JavaRef<jstring> jkeyword);
+  std::string GetSearchEngineUrlFromTemplateUrl(const std::u16string& keyword);
+  int GetSearchEngineTypeFromTemplateUrl(const std::u16string& keyword);
   std::u16string GetFullNameFromTemplateUrl(const std::u16string& keyword);
 
   // Adds a search engine, set by Play API. Sets it as DSE if possible.
   // Returns true if search engine was successfully added, false if search
   // engine from Play API with such keyword already existed (e.g. from previous
   // attempt to set search engine).
-  bool SetPlayAPISearchEngine(JNIEnv* env,
-                              jni_zero::JavaRef<jstring> jname,
-                              jni_zero::JavaRef<jstring> jkeyword,
-                              jni_zero::JavaRef<jstring> jsearch_url,
-                              jni_zero::JavaRef<jstring> jsuggest_url,
-                              jni_zero::JavaRef<jstring> jfavicon_url,
-                              jni_zero::JavaRef<jstring> jnew_tab_url,
-                              jni_zero::JavaRef<jstring> jimage_url,
-                              jni_zero::JavaRef<jstring> jimage_url_post_params,
+  bool SetPlayAPISearchEngine(const std::u16string& name,
+                              const std::u16string& keyword,
+                              const std::string& search_url,
+                              const std::string& suggest_url,
+                              const std::string& favicon_url,
+                              const std::string& new_tab_url,
+                              const std::string& image_url,
+                              const std::string& image_url_post_params,
                               std::optional<int> prepopulated_id);
 
   // Removes the search engine with the given keyword. Returns true if the
@@ -134,12 +122,10 @@ class TemplateUrlServiceAndroid : public TemplateURLServiceObserver {
   bool IsSearchEngineUrlValidToEdit(const std::string& new_url,
                                     const std::u16string& current_keyword);
 
-  // Adds a custom search engine, sets |jkeyword| as its short_name and keyword,
+  // Adds a custom search engine, sets |keyword| as its short_name and keyword,
   // and sets its date_created as |age_in_days| days before the current time.
-  jni_zero::ScopedJavaLocalRef<jstring> AddSearchEngineForTesting(
-      JNIEnv* env,
-      jni_zero::JavaRef<jstring> jkeyword,
-      int32_t age_in_days);
+  std::u16string AddSearchEngineForTesting(const std::u16string& keyword,
+                                           int32_t age_in_days);
 
   // Finds the search engine whose keyword matches |jkeyword| and sets its
   // last_visited time as the current time.
@@ -164,8 +150,7 @@ class TemplateUrlServiceAndroid : public TemplateURLServiceObserver {
   std::u16string GetDisplayUrl(int64_t template_url_ptr);
 
   // Get the image search url and the post content.
-  jni_zero::ScopedJavaLocalRef<JArray<jstring>> GetImageUrlAndPostContent(
-      JNIEnv* env);
+  std::vector<std::string> GetImageUrlAndPostContent();
 
   // Activates the search engine with the given keyword.
   void ActivateSearchEngine(const std::u16string& keyword);

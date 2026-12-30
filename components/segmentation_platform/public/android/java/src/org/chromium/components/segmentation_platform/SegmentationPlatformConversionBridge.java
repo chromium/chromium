@@ -6,6 +6,7 @@ package org.chromium.components.segmentation_platform;
 
 import org.jni_zero.CalledByNative;
 import org.jni_zero.JNINamespace;
+import org.jni_zero.JniType;
 
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.components.segmentation_platform.proto.SegmentationProto.SegmentId;
@@ -25,7 +26,9 @@ public class SegmentationPlatformConversionBridge {
 
     @CalledByNative
     private static ClassificationResult createClassificationResult(
-            int status, String[] orderedLabels, long requestId) {
+            int status,
+            @JniType("std::vector<std::string>") String[] orderedLabels,
+            long requestId) {
         return new ClassificationResult(status, orderedLabels, requestId);
     }
 }

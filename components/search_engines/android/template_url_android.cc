@@ -39,27 +39,19 @@ TemplateURL* ToTemplateURL(JNIEnv* env, JavaRef<JTemplateUrl> j_template_url) {
   return reinterpret_cast<TemplateURL*>(j_template_url->getNativePtr(env));
 }
 
-static ScopedJavaLocalRef<jstring> JNI_TemplateUrl_GetShortName(
-    JNIEnv* env,
-    int64_t template_url_ptr) {
+static std::u16string JNI_TemplateUrl_GetShortName(int64_t template_url_ptr) {
   TemplateURL* template_url = ToTemplateURL(template_url_ptr);
-  return base::android::ConvertUTF16ToJavaString(env,
-                                                 template_url->short_name());
+  return template_url->short_name();
 }
 
-static ScopedJavaLocalRef<jstring> JNI_TemplateUrl_GetKeyword(
-    JNIEnv* env,
-    int64_t template_url_ptr) {
+static std::u16string JNI_TemplateUrl_GetKeyword(int64_t template_url_ptr) {
   TemplateURL* template_url = ToTemplateURL(template_url_ptr);
-  return base::android::ConvertUTF16ToJavaString(env, template_url->keyword());
+  return template_url->keyword();
 }
 
-static ScopedJavaLocalRef<JGURL> JNI_TemplateUrl_GetFaviconURL(
-    JNIEnv* env,
-    int64_t template_url_ptr) {
+static GURL JNI_TemplateUrl_GetFaviconURL(int64_t template_url_ptr) {
   TemplateURL* template_url = ToTemplateURL(template_url_ptr);
-
-  return url::GURLAndroid::FromNativeGURL(env, template_url->favicon_url());
+  return template_url->favicon_url();
 }
 
 static bool JNI_TemplateUrl_IsPrepopulatedOrProgramProvided(
@@ -104,19 +96,14 @@ ScopedJavaLocalRef<JTemplateUrl> CreateTemplateUrlAndroid(
   return TemplateUrlJni::create(env, reinterpret_cast<intptr_t>(template_url));
 }
 
-static ScopedJavaLocalRef<jstring> JNI_TemplateUrl_GetURL(
-    JNIEnv* env,
-    int64_t template_url_ptr) {
+static std::string JNI_TemplateUrl_GetURL(int64_t template_url_ptr) {
   TemplateURL* template_url = ToTemplateURL(template_url_ptr);
-  return base::android::ConvertUTF8ToJavaString(env, template_url->url());
+  return template_url->url();
 }
 
-static ScopedJavaLocalRef<jstring> JNI_TemplateUrl_GetNewTabURL(
-    JNIEnv* env,
-    int64_t template_url_ptr) {
+static std::string JNI_TemplateUrl_GetNewTabURL(int64_t template_url_ptr) {
   TemplateURL* template_url = ToTemplateURL(template_url_ptr);
-  return base::android::ConvertUTF8ToJavaString(env,
-                                                template_url->new_tab_url());
+  return template_url->new_tab_url();
 }
 
 static std::string JNI_TemplateUrl_GetProvidingExtensionId(

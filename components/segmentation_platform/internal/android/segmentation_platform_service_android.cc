@@ -5,11 +5,13 @@
 #include "components/segmentation_platform/internal/android/segmentation_platform_service_android.h"
 
 #include <memory>
+#include <set>
+#include <utility>
 
 #include "base/android/callback_android.h"
-#include "base/android/jni_array.h"
 #include "base/android/jni_string.h"
 #include "base/functional/bind.h"
+#include "base/functional/callback.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/metrics/histogram_base.h"
 #include "components/segmentation_platform/public/android/input_context_android.h"
@@ -58,15 +60,6 @@ void RunGetClassificationResultCallback(
       j_callback,
       SegmentationPlatformConversionBridge::CreateJavaClassificationResult(
           env, result));
-}
-
-void RunInputKeysForModelCallback(
-    JavaRef<JCallback<JArray<jstring>>> j_callback,
-    std::set<std::string> input_keys) {
-  JNIEnv* env = AttachCurrentThread();
-  std::vector<std::string> inputs_vector(input_keys.begin(), input_keys.end());
-  base::android::RunObjectCallbackAndroid(
-      j_callback, base::android::ToJavaArrayOfStrings(env, inputs_vector));
 }
 
 }  // namespace
@@ -146,12 +139,9 @@ SegmentationPlatformServiceAndroid::GetCachedSegmentResult(
 
 void SegmentationPlatformServiceAndroid::GetInputKeysForModel(
     const std::string& segmentation_key,
-    JavaRef<JCallback<JArray<jstring>>> j_callback) {
-  segmentation_platform_service_->GetInputKeysForModel(
-      segmentation_key,
-      base::BindOnce(
-          &RunInputKeysForModelCallback,
-          ScopedJavaGlobalRef<JCallback<JArray<jstring>>>(j_callback)));
+    InputContextKeysCallback callback) {
+  segmentation_platform_service_->GetInputKeysForModel(segmentation_key,
+                                                       std::move(callback));
 }
 
 void SegmentationPlatformServiceAndroid::CollectTrainingData(

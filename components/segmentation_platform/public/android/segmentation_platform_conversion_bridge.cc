@@ -4,10 +4,11 @@
 
 #include "components/segmentation_platform/public/android/segmentation_platform_conversion_bridge.h"
 
-#include "base/android/jni_array.h"
+#include "base/android/jni_string.h"
 #include "base/memory/scoped_refptr.h"
 #include "components/segmentation_platform/public/prediction_options.h"
 #include "components/segmentation_platform/public/segment_selection_result.h"
+#include "third_party/jni_zero/default_conversions.h"
 #include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
@@ -34,8 +35,7 @@ SegmentationPlatformConversionBridge::CreateJavaClassificationResult(
     JNIEnv* env,
     const ClassificationResult& result) {
   return SegmentationPlatformConversionBridgeJni::createClassificationResult(
-      env, static_cast<int>(result.status),
-      base::android::ToJavaArrayOfStrings(env, result.ordered_labels),
+      env, static_cast<int>(result.status), result.ordered_labels,
       static_cast<int>(result.request_id.value()));
 }
 

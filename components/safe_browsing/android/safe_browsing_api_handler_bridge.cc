@@ -10,13 +10,12 @@
 #include <memory>
 #include <string>
 #include <utility>
+#include <vector>
 
-#include "base/android/jni_array.h"
 #include "base/android/jni_string.h"
 #include "base/callback_list.h"
 #include "base/command_line.h"
 #include "base/containers/flat_set.h"
-#include "base/containers/heap_array.h"
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/metrics/histogram_functions.h"
@@ -33,18 +32,14 @@
 #include "components/safe_browsing/core/common/safebrowsing_switches.h"
 #include "content/public/browser/browser_task_traits.h"
 #include "content/public/browser/browser_thread.h"
+#include "third_party/jni_zero/default_conversions.h"
 #include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "components/safe_browsing/android/jni_headers/SafeBrowsingApiBridge_jni.h"
 
-using base::android::ConvertUTF8ToJavaString;
-using base::android::JavaIntArrayToIntVector;
-using base::android::ToJavaIntArray;
 using content::BrowserThread;
 using jni_zero::AttachCurrentThread;
-using jni_zero::JavaRef;
-using jni_zero::ScopedJavaLocalRef;
 
 namespace safe_browsing {
 
@@ -359,30 +354,26 @@ SafeBrowsingJavaThreatType SBThreatTypeToSafeBrowsingApiJavaThreatType(
   }
 }
 
-// Convert a vector of SBThreatTypes to JavaIntArray of SafeBrowsing API's
-// threat types.
-ScopedJavaLocalRef<JArray<int32_t>> SBThreatTypeSetToSafeBrowsingJavaArray(
-    JNIEnv* env,
+// Convert a set of SBThreatTypes to a vector of SafeBrowsing API's threat
+// types.
+std::vector<int32_t> SBThreatTypeSetToSafeBrowsingJavaThreatTypes(
     const SBThreatTypeSet& threat_types) {
   DCHECK_LT(0u, threat_types.size());
-  size_t threat_type_size =
-      threat_types.Has(SBThreatType::SB_THREAT_TYPE_SUBRESOURCE_FILTER)
-          ? threat_types.size() + 1
-          : threat_types.size();
-  auto int_threat_types = base::HeapArray<int>::WithSize(threat_type_size);
-  auto itr = int_threat_types.begin();
+  std::vector<int32_t> int_threat_types;
+  // `SB_THREAT_TYPE_SUBRESOURCE_FILTER` expands to two entries at most once.
+  int_threat_types.reserve(threat_types.size() + 1);
   for (auto threat_type : threat_types) {
     if (threat_type == SBThreatType::SB_THREAT_TYPE_SUBRESOURCE_FILTER) {
-      *itr++ = static_cast<int>(
-          SafeBrowsingJavaThreatType::ABUSIVE_EXPERIENCE_VIOLATION);
-      *itr++ =
-          static_cast<int>(SafeBrowsingJavaThreatType::BETTER_ADS_VIOLATION);
+      int_threat_types.push_back(static_cast<int32_t>(
+          SafeBrowsingJavaThreatType::ABUSIVE_EXPERIENCE_VIOLATION));
+      int_threat_types.push_back(static_cast<int32_t>(
+          SafeBrowsingJavaThreatType::BETTER_ADS_VIOLATION));
     } else {
-      *itr++ = static_cast<int>(
-          SBThreatTypeToSafeBrowsingApiJavaThreatType(threat_type));
+      int_threat_types.push_back(static_cast<int32_t>(
+          SBThreatTypeToSafeBrowsingApiJavaThreatType(threat_type)));
     }
   }
-  return ToJavaIntArray(env, int_threat_types);
+  return int_threat_types;
 }
 
 // Customized struct to hold a callback to the SafeBrowsing API and the protocol
@@ -491,10 +482,8 @@ bool StartAllowlistCheck(const GURL& url, SafetyNetJavaThreatType threat_type) {
     return false;
   }
 
-  ScopedJavaLocalRef<jstring> j_url = ConvertUTF8ToJavaString(env, url.spec());
-  int j_threat_type = static_cast<int>(threat_type);
-  return SafeBrowsingApiBridgeJni::startAllowlistLookup(env, j_url,
-                                                        j_threat_type);
+  return SafeBrowsingApiBridgeJni::startAllowlistLookup(
+      env, url.spec(), static_cast<int>(threat_type));
 }
 
 }  // namespace
@@ -557,32 +546,29 @@ void OnUrlCheckDoneBySafeBrowsingApi(
           GetThreatMetadataFromSafeBrowsingApi(threat_type, threat_attributes));
 }
 
-// Java->Native call, invoked when a SafeBrowsing check is done. |env| is the
-// JNI environment that stores local pointers. |callback_id| is a key into the
-// |pending_safe_browsing_callbacks| map, whose value is a ::ResponseCallback
-// that will be called and then deleted on the IO thread. |j_lookup_result| is a
-// @LookupResult from SafeBrowsingApiHandler.java. |j_threat_type| is the threat
-// type that matched against the URL. |j_threat_attributes| is the threat
-// attributes that matched against the URL. |j_response_status| reflects how the
-// API gets the response. |check_delta_microseconds| is the number of
-// microseconds it took to look up the URL reputation from GmsCore.
+// Java->Native call, invoked when a SafeBrowsing check is done. |callback_id|
+// is a key into the |pending_safe_browsing_callbacks| map, whose value is a
+// ::ResponseCallback that will be called and then deleted on the IO thread.
+// |j_lookup_result| is a @LookupResult from SafeBrowsingApiHandler.java.
+// |j_threat_type| is the threat type that matched against the URL.
+// |threat_attributes| is the threat attributes that matched against the URL.
+// |j_response_status| reflects how the API gets the response.
+// |check_delta_microseconds| is the number of microseconds it took to look up
+// the URL reputation from GmsCore.
 //
 // Careful note: this can be called on multiple threads, so make sure there is
 // nothing thread unsafe happening here.
 static void JNI_SafeBrowsingApiBridge_OnUrlCheckDoneBySafeBrowsingApi(
-    JNIEnv* env,
     int64_t callback_id,
     int32_t j_lookup_result,
     int32_t j_threat_type,
-    JavaRef<JArray<int32_t>> j_threat_attributes,
+    std::vector<int32_t>&& threat_attributes,
     int32_t j_response_status,
     int64_t check_delta_microseconds) {
   SafeBrowsingApiLookupResult lookup_result =
       static_cast<SafeBrowsingApiLookupResult>(j_lookup_result);
   SafeBrowsingJavaThreatType threat_type =
       static_cast<SafeBrowsingJavaThreatType>(j_threat_type);
-  std::vector<int> threat_attributes;
-  JavaIntArrayToIntVector(env, j_threat_attributes, &threat_attributes);
   SafeBrowsingJavaResponseStatus response_status =
       static_cast<SafeBrowsingJavaResponseStatus>(j_response_status);
   TakeCustomCallbackTaskRunnerOrDefault(callback_id)
@@ -654,12 +640,9 @@ void OnGetSafetyNetIdDone(const std::string& result) {
 }
 
 static void JNI_SafeBrowsingApiBridge_OnGetSafetyNetIdDone(
-    JNIEnv* env,
-    JavaRef<jstring> result) {
+    std::string&& result) {
   content::GetUIThreadTaskRunner({})->PostTask(
-      FROM_HERE, base::BindOnce(&OnGetSafetyNetIdDone,
-                                base::android::ConvertJavaStringToUTF8(
-                                    env, result.obj())));
+      FROM_HERE, base::BindOnce(&OnGetSafetyNetIdDone, std::move(result)));
 }
 
 //
@@ -760,13 +743,10 @@ void SafeBrowsingApiHandlerBridge::StartUrlCheckBySafeBrowsing(
 
   DCHECK(!threat_types.empty());
 
-  ScopedJavaLocalRef<jstring> j_url = ConvertUTF8ToJavaString(env, url.spec());
-  ScopedJavaLocalRef<JArray<int32_t>> j_threat_types =
-      SBThreatTypeSetToSafeBrowsingJavaArray(env, threat_types);
-  int j_int_protocol = static_cast<int>(protocol);
-
   SafeBrowsingApiBridgeJni::startUriLookupBySafeBrowsingApi(
-      env, callback_id, j_url, j_threat_types, j_int_protocol);
+      env, callback_id, url.spec(),
+      SBThreatTypeSetToSafeBrowsingJavaThreatTypes(threat_types),
+      static_cast<int>(protocol));
 }
 
 bool SafeBrowsingApiHandlerBridge::StartCSDAllowlistCheck(const GURL& url) {

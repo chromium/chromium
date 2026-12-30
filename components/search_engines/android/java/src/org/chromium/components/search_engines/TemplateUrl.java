@@ -167,8 +167,10 @@ public class TemplateUrl {
 
     @NativeMethods
     public interface Natives {
+        @JniType("std::u16string")
         String getShortName(long templateUrlPtr);
 
+        @JniType("std::u16string")
         String getKeyword(long templateUrlPtr);
 
         boolean isPrepopulatedOrProgramProvided(long templateUrlPtr);
@@ -182,10 +184,13 @@ public class TemplateUrl {
         @StarterPackId
         int getStarterPackId(long templateUrlPtr);
 
+        @JniType("std::string")
         String getURL(long templateUrlPtr);
 
+        @JniType("std::string")
         String getNewTabURL(long templateUrlPtr);
 
+        @JniType("GURL")
         GURL getFaviconURL(long templateUrlPtr);
 
         boolean requiresRemovalConfirmation(long templateUrlPtr);

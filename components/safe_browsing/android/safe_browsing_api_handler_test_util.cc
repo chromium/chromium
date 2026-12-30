@@ -4,12 +4,11 @@
 
 #include "components/safe_browsing/android/safe_browsing_api_handler_test_util.h"
 
-#include "base/android/jni_array.h"
 #include "base/android/jni_string.h"
-#include "base/containers/heap_array.h"
 #include "base/run_loop.h"
 #include "components/safe_browsing/android/safe_browsing_api_handler_bridge.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/jni_zero/default_conversions.h"
 #include "third_party/jni_zero/jni_zero.h"
 #include "url/gurl.h"
 
@@ -60,15 +59,12 @@ void WithMockSafeBrowsingApiHandler::AddLocalAllowlistEntry(
     const GURL& url,
     bool is_download_allowlist,
     bool is_match) {
-  jni_zero::ScopedJavaLocalRef<jstring> j_url =
-      base::android::ConvertUTF8ToJavaString(env_, url.spec());
-
   if (is_download_allowlist) {
     SafeBrowsingApiHandlerBridgeNativeUnitTestHelperJni::
-        setCsdDownloadAllowlistMatch(env_, j_url, is_match);
+        setCsdDownloadAllowlistMatch(env_, url.spec(), is_match);
   } else {
     SafeBrowsingApiHandlerBridgeNativeUnitTestHelperJni::setCsdAllowlistMatch(
-        env_, j_url, is_match);
+        env_, url.spec(), is_match);
   }
 }
 
@@ -81,27 +77,12 @@ void WithMockSafeBrowsingApiHandler::AddSafeBrowsingResponse(
     const SafeBrowsingJavaResponseStatus& returned_response_status,
     const std::vector<SafeBrowsingJavaThreatType>& expected_threat_types,
     const SafeBrowsingJavaProtocol& expected_protocol) {
-  jni_zero::ScopedJavaLocalRef<jstring> j_url =
-      base::android::ConvertUTF8ToJavaString(env_, url.spec());
-  auto int_threat_types =
-      base::HeapArray<int>::WithSize(expected_threat_types.size());
-  auto itr = int_threat_types.begin();
-  for (auto expected_threat_type : expected_threat_types) {
-    *itr++ = static_cast<int>(expected_threat_type);
-  }
-  auto int_threat_attributes =
-      base::HeapArray<int>::WithSize(returned_threat_attributes.size());
-  itr = int_threat_attributes.begin();
-  for (auto returned_threat_attribute : returned_threat_attributes) {
-    *itr++ = static_cast<int>(returned_threat_attribute);
-  }
   SafeBrowsingApiHandlerBridgeNativeUnitTestHelperJni::
       setSafeBrowsingApiHandlerResponse(
-          env_, j_url, base::android::ToJavaIntArray(env_, int_threat_types),
+          env_, url.spec(), expected_threat_types,
           static_cast<int>(expected_protocol),
           static_cast<int>(returned_lookup_result),
-          static_cast<int>(returned_threat_type),
-          base::android::ToJavaIntArray(env_, int_threat_attributes),
+          static_cast<int>(returned_threat_type), returned_threat_attributes,
           static_cast<int>(returned_response_status));
 }
 

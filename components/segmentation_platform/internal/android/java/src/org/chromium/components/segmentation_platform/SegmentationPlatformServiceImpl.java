@@ -108,7 +108,8 @@ public class SegmentationPlatformServiceImpl implements SegmentationPlatformServ
         void getInputKeysForModel(
                 long nativeSegmentationPlatformServiceAndroid,
                 @JniType("std::string") String segmentationKey,
-                Callback<String[]> callback);
+                @JniType("base::OnceCallback<void(std::set<std::string>)>")
+                        Callback<String[]> callback);
 
         void collectTrainingData(
                 long nativeSegmentationPlatformServiceAndroid,

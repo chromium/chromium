@@ -295,20 +295,18 @@ public class TemplateUrlService {
     }
 
     /**
-     * Finds the default search engine for the default provider and returns the url query
-     * {@link String} for {@code query}.
+     * Finds the default search engine for the default provider and returns the url query {@link
+     * String} for {@code query}.
+     *
      * @param query The {@link String} that represents the text query the search url should
-     *              represent.
+     *     represent.
      * @param searchParams A list of search params to be appended to the query.
-     * @return      A {@link String} that contains the url of the default search engine with
-     *              {@code query} inserted as the search parameter.
+     * @return A {@link String} that contains the url of the default search engine with {@code
+     *     query} inserted as the search parameter.
      */
     public String getUrlForSearchQuery(String query, @Nullable List<String> searchParams) {
         return TemplateUrlServiceJni.get()
-                .getUrlForSearchQuery(
-                        mNativeTemplateUrlServiceAndroid,
-                        query,
-                        searchParams == null ? null : searchParams.toArray(new String[0]));
+                .getUrlForSearchQuery(mNativeTemplateUrlServiceAndroid, query, searchParams);
     }
 
     /**
@@ -668,7 +666,9 @@ public class TemplateUrlService {
         boolean isLoaded(long nativeTemplateUrlServiceAndroid);
 
         void setUserSelectedDefaultSearchProvider(
-                long nativeTemplateUrlServiceAndroid, String selectedKeyword, int choiceLocation);
+                long nativeTemplateUrlServiceAndroid,
+                @JniType("std::u16string") String selectedKeyword,
+                int choiceLocation);
 
         boolean removeSearchEngine(
                 long nativeTemplateUrlServiceAndroid, @JniType("std::u16string") String keyword);
@@ -708,7 +708,7 @@ public class TemplateUrlService {
         boolean isDefaultSearchManaged(long nativeTemplateUrlServiceAndroid);
 
         boolean isSearchResultsPageFromDefaultSearchProvider(
-                long nativeTemplateUrlServiceAndroid, GURL url);
+                long nativeTemplateUrlServiceAndroid, @JniType("GURL") GURL url);
 
         boolean isSearchByImageAvailable(long nativeTemplateUrlServiceAndroid);
 
@@ -716,14 +716,19 @@ public class TemplateUrlService {
 
         boolean isDefaultSearchEngineGoogle(long nativeTemplateUrlServiceAndroid);
 
+        @JniType("std::string")
         String getUrlForSearchQuery(
                 long nativeTemplateUrlServiceAndroid,
-                String query,
-                String @Nullable [] searchParams);
+                @JniType("std::u16string") String query,
+                @JniType("std::vector<std::string>") @Nullable List<String> searchParams);
 
-        String getSearchQueryForUrl(long nativeTemplateUrlServiceAndroid, GURL url);
+        @JniType("std::u16string")
+        String getSearchQueryForUrl(
+                long nativeTemplateUrlServiceAndroid, @JniType("GURL") GURL url);
 
-        GURL getUrlForVoiceSearchQuery(long nativeTemplateUrlServiceAndroid, String query);
+        @JniType("GURL")
+        GURL getUrlForVoiceSearchQuery(
+                long nativeTemplateUrlServiceAndroid, @JniType("std::u16string") String query);
 
         GURL getComposeplateUrl(long nativeTemplateUrlServiceAndroid, TemplateUrlService caller);
 
@@ -733,39 +738,44 @@ public class TemplateUrlService {
                 @JniType("std::string") String urlTemplate,
                 @JniType("std::u16string") String query);
 
+        @JniType("GURL")
         GURL getUrlForContextualSearchQuery(
                 long nativeTemplateUrlServiceAndroid,
-                @Nullable String query,
-                @Nullable String alternateTerm,
+                @JniType("std::u16string") @Nullable String query,
+                @JniType("std::string") @Nullable String alternateTerm,
                 boolean shouldPrefetch,
-                String protocolVersion);
+                @JniType("std::string") String protocolVersion);
 
         TemplateUrl getTemplateUrlForKeyword(
                 long nativeTemplateUrlServiceAndroid, @JniType("std::u16string") String keyword);
 
+        @JniType("std::string")
         String getSearchEngineUrlFromTemplateUrl(
-                long nativeTemplateUrlServiceAndroid, String keyword);
+                long nativeTemplateUrlServiceAndroid, @JniType("std::u16string") String keyword);
 
         int getSearchEngineTypeFromTemplateUrl(
-                long nativeTemplateUrlServiceAndroid, String keyword);
+                long nativeTemplateUrlServiceAndroid, @JniType("std::u16string") String keyword);
 
         @JniType("std::u16string")
         String getFullNameFromTemplateUrl(
                 long nativeTemplateUrlServiceAndroid, @JniType("std::u16string") String keyword);
 
+        @JniType("std::u16string")
         String addSearchEngineForTesting(
-                long nativeTemplateUrlServiceAndroid, String keyword, int offset);
+                long nativeTemplateUrlServiceAndroid,
+                @JniType("std::u16string") String keyword,
+                int offset);
 
         boolean setPlayAPISearchEngine(
                 long nativeTemplateUrlServiceAndroid,
-                String name,
-                String keyword,
-                String searchUrl,
-                @Nullable String suggestUrl,
-                @Nullable String faviconUrl,
-                @Nullable String newTabUrl,
-                @Nullable String imageUrl,
-                @Nullable String imageUrlPostParams,
+                @JniType("std::u16string") String name,
+                @JniType("std::u16string") String keyword,
+                @JniType("std::string") String searchUrl,
+                @JniType("std::string") @Nullable String suggestUrl,
+                @JniType("std::string") @Nullable String faviconUrl,
+                @JniType("std::string") @Nullable String newTabUrl,
+                @JniType("std::string") @Nullable String imageUrl,
+                @JniType("std::string") @Nullable String imageUrlPostParams,
                 @JniType("std::optional<int>") @Nullable Integer prepopulatedId);
 
         void getTemplateUrls(long nativeTemplateUrlServiceAndroid, List<TemplateUrl> templateUrls);
@@ -778,6 +788,7 @@ public class TemplateUrlService {
         @JniType("std::u16string")
         String getDisplayUrl(long nativeTemplateUrlServiceAndroid, long templateUrlPtr);
 
+        @JniType("std::vector<std::string>")
         String[] getImageUrlAndPostContent(long nativeTemplateUrlServiceAndroid);
 
         void activateSearchEngine(

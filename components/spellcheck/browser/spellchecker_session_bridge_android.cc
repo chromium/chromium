@@ -8,7 +8,6 @@
 
 #include <utility>
 
-#include "base/android/jni_array.h"
 #include "base/android/jni_string.h"
 #include "base/feature_list.h"
 #include "base/logging.h"
@@ -19,12 +18,11 @@
 #include "content/public/browser/browser_thread.h"
 #include "content/public/browser/render_process_host.h"
 #include "third_party/blink/public/common/features.h"
+#include "third_party/jni_zero/default_conversions.h"
 #include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "components/spellcheck/browser/android/jni_headers/SpellCheckerSessionBridge_jni.h"
-
-using jni_zero::JavaRef;
 
 SpellCheckerSessionBridge::SpellCheckerSessionBridge()
     : java_object_initialization_failed_(false) {}
@@ -87,41 +85,23 @@ void SpellCheckerSessionBridge::RequestTextCheck(
   active_request_ = std::move(incoming_request);
 
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  java_object_->requestTextCheck(
-      env, base::android::ConvertUTF16ToJavaString(env, text),
-      spelling_markers);
+  java_object_->requestTextCheck(env, text, spelling_markers);
 }
 
 void SpellCheckerSessionBridge::ProcessSpellCheckResults(
     JNIEnv* env,
-    JavaRef<JArray<int32_t>> offset_array,
-    JavaRef<JArray<int32_t>> length_array,
-    JavaRef<JArray<JArray<jstring>>> suggestions_array,
-    JavaRef<JArray<int32_t>> spellcheck_result_decorations_array,
-    JavaRef<JArray<bool>> hide_suggestion_menu_booleans_array) {
+    const std::vector<int32_t>& offsets,
+    const std::vector<int32_t>& lengths,
+    const std::vector<std::vector<std::u16string>>& suggestions,
+    const std::vector<int32_t>& spellcheck_result_decorations,
+    const std::vector<bool>& hide_suggestion_menu_booleans) {
   DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
-  std::vector<int> offsets;
-  std::vector<int> lengths;
-  std::vector<int> spellcheck_result_decorations;
-  std::vector<bool> hide_suggestion_menu_booleans;
-
-  base::android::JavaIntArrayToIntVector(env, offset_array, &offsets);
-  base::android::JavaIntArrayToIntVector(env, length_array, &lengths);
-  base::android::JavaIntArrayToIntVector(
-      env, spellcheck_result_decorations_array, &spellcheck_result_decorations);
-  base::android::JavaBooleanArrayToBoolVector(
-      env, hide_suggestion_menu_booleans_array, &hide_suggestion_menu_booleans);
 
   std::vector<SpellCheckResult> results;
   for (size_t i = 0; i < offsets.size(); i++) {
-    auto suggestions_for_word_array = suggestions_array.Get(env, i);
-    std::vector<std::u16string> suggestions_for_word;
-    base::android::AppendJavaStringArrayToStringVector(
-        env, suggestions_for_word_array, &suggestions_for_word);
     spellcheck::Decoration decoration =
         static_cast<spellcheck::Decoration>(spellcheck_result_decorations[i]);
-    results.emplace_back(decoration, offsets[i], lengths[i],
-                         suggestions_for_word,
+    results.emplace_back(decoration, offsets[i], lengths[i], suggestions[i],
                          hide_suggestion_menu_booleans[i]);
   }
 
@@ -129,10 +109,8 @@ void SpellCheckerSessionBridge::ProcessSpellCheckResults(
 
   active_request_ = std::move(pending_request_);
   if (active_request_) {
-    java_object_->requestTextCheck(
-        env,
-        base::android::ConvertUTF16ToJavaString(env, active_request_->text_),
-        active_request_->spelling_markers_);
+    java_object_->requestTextCheck(env, active_request_->text_,
+                                   active_request_->spelling_markers_);
   }
 }
 

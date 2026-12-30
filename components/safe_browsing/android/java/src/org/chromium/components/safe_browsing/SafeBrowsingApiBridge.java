@@ -8,6 +8,7 @@ import androidx.annotation.GuardedBy;
 
 import org.jni_zero.CalledByNative;
 import org.jni_zero.JNINamespace;
+import org.jni_zero.JniType;
 import org.jni_zero.NativeMethods;
 
 import org.chromium.base.Log;
@@ -297,7 +298,8 @@ public final class SafeBrowsingApiBridge {
      * @return true iff the uri is in the allowlist.
      */
     @CalledByNative
-    private static boolean startAllowlistLookup(String uri, int threatType) {
+    private static boolean startAllowlistLookup(
+            @JniType("std::string") String uri, int threatType) {
         synchronized (sSafetyNetApiHandlerLock) {
             assert sSafetyNetApiHandlerInitCalled;
             assert sSafetyNetApiHandler != null;
@@ -308,13 +310,13 @@ public final class SafeBrowsingApiBridge {
         }
     }
 
-    /**
-     * Starts a Safe Browsing check through SafeBrowsing API.
-     *
-     */
+    /** Starts a Safe Browsing check through SafeBrowsing API. */
     @CalledByNative
     private static void startUriLookupBySafeBrowsingApi(
-            long callbackId, String uri, int[] threatTypes, int protocol) {
+            long callbackId,
+            @JniType("std::string") String uri,
+            @JniType("std::vector<int32_t>") int[] threatTypes,
+            int protocol) {
         synchronized (sSafeBrowsingApiHandlerLock) {
             if (sSafeBrowsingApiHandler == null) {
                 // sSafeBrowsingApiHandler can only be null in tests.
@@ -405,7 +407,7 @@ public final class SafeBrowsingApiBridge {
                 long callbackId,
                 int lookupResult,
                 int threatType,
-                int[] threatAttributes,
+                @JniType("std::vector<int32_t>") int[] threatAttributes,
                 int responseStatus,
                 long checkDeltaUs);
 
@@ -413,6 +415,6 @@ public final class SafeBrowsingApiBridge {
 
         void onHasHarmfulAppsDone(long callbackId, int result, int numberOfApps, int statusCode);
 
-        void onGetSafetyNetIdDone(String result);
+        void onGetSafetyNetIdDone(@JniType("std::string") String result);
     }
 }

@@ -136,7 +136,7 @@ public class SpellCheckerSessionBridge implements SpellCheckerSessionListener {
     @CalledByNative
     @VisibleForTesting
     protected void requestTextCheck(
-            String text,
+            @JniType("std::u16string") String text,
             @JniType("std::vector<spellcheck::SpellingMarker>") SpellingMarker[] spellingMarkers) {
         // SpellCheckerSession thinks that any word ending with a period is a typo.
         // We trim the period off before sending the text for spellchecking in order to avoid
@@ -318,10 +318,10 @@ public class SpellCheckerSessionBridge implements SpellCheckerSessionListener {
     interface Natives {
         void processSpellCheckResults(
                 JniPtr<NativeSpellCheckerSessionBridge> self,
-                int[] offsets,
-                int[] lengths,
-                String[][] suggestions,
-                int[] spellCheckDecorations,
-                boolean[] hideSuggestionMenuBooleans);
+                @JniType("std::vector<int32_t>") int[] offsets,
+                @JniType("std::vector<int32_t>") int[] lengths,
+                @JniType("std::vector<std::vector<std::u16string>>") String[][] suggestions,
+                @JniType("std::vector<int32_t>") int[] spellCheckDecorations,
+                @JniType("std::vector<bool>") boolean[] hideSuggestionMenuBooleans);
     }
 }

@@ -45,11 +45,11 @@ class SpellCheckerSessionBridge {
   // of text, processes these and sends them to the renderer.
   void ProcessSpellCheckResults(
       JNIEnv* env,
-      jni_zero::JavaRef<JArray<int32_t>> offset_array,
-      jni_zero::JavaRef<JArray<int32_t>> length_array,
-      jni_zero::JavaRef<JArray<JArray<jstring>>> suggestions_array,
-      jni_zero::JavaRef<JArray<int32_t>> spellcheck_result_decorations,
-      jni_zero::JavaRef<JArray<bool>> hide_suggestion_menu_booleans_array);
+      const std::vector<int32_t>& offsets,
+      const std::vector<int32_t>& lengths,
+      const std::vector<std::vector<std::u16string>>& suggestions,
+      const std::vector<int32_t>& spellcheck_result_decorations,
+      const std::vector<bool>& hide_suggestion_menu_booleans);
 
   // Sets the handle to the Java SpellCheckerSessionBridge object to null,
   // marking the Java object for garbage collection.

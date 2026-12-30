@@ -10,6 +10,7 @@ import android.net.Network;
 
 import org.jni_zero.CalledByNative;
 import org.jni_zero.JNINamespace;
+import org.jni_zero.JniType;
 import org.jni_zero.NativeMethods;
 
 import org.chromium.base.ContextUtils;
@@ -30,7 +31,7 @@ public class CaptivePortalHelper {
     }
 
     @CalledByNative
-    private static String getCaptivePortalServerUrl() {
+    private static @JniType("std::string") String getCaptivePortalServerUrl() {
         // Since Android N MR2 it is possible that a captive portal was detected with a
         // different URL than getCaptivePortalServerUrl(). By default, Android uses the URL from
         // getCaptivePortalServerUrl() first, but there are also two additional fallback HTTP

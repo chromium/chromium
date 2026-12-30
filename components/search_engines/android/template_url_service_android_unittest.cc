@@ -8,7 +8,6 @@
 #include <string_view>
 #include <vector>
 
-#include "base/android/jni_string.h"
 #include "base/command_line.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/test/metrics/histogram_tester.h"
@@ -43,31 +42,15 @@ class TemplateUrlServiceAndroidUnitTest
 
     LoadedTemplateURLServiceUnitTestBase::SetUp();
 
-    env_ = jni_zero::AttachCurrentThread();
-
     template_url_service_android_ =
         std::make_unique<TemplateUrlServiceAndroid>(&template_url_service());
   }
-
-  jni_zero::ScopedJavaLocalRef<jstring> ToLocalJavaString(
-      std::string_view str) {
-    return base::android::ConvertUTF8ToJavaString(env_, str);
-  }
-
-  jni_zero::ScopedJavaLocalRef<jstring> ToLocalJavaString(
-      std::u16string_view str) {
-    return base::android::ConvertUTF16ToJavaString(env_, str);
-  }
-
-  JNIEnv* env() { return env_; }
 
   TemplateUrlServiceAndroid& template_url_service_android() {
     return *template_url_service_android_.get();
   }
 
  private:
-  raw_ptr<JNIEnv> env_ = nullptr;
-
   std::unique_ptr<TemplateUrlServiceAndroid> template_url_service_android_;
 };
 
@@ -75,22 +58,17 @@ TEST_F(TemplateUrlServiceAndroidUnitTest, SetPlayAPISearchEngine) {
   base::HistogramTester histogram_tester;
   const std::u16string keyword = u"chromium";
 
-  auto short_name = ToLocalJavaString(u"Chromium Search");
-  auto jkeyword = ToLocalJavaString(keyword);
-  auto search_url =
-      ToLocalJavaString("http://chromium.org/search?q={searchTerms}");
-  auto suggest_url = ToLocalJavaString("http://chromium.org/search/suggest");
-  auto favicon_url = ToLocalJavaString("http://chromium.org/search/favicon");
-  auto new_tab_url = ToLocalJavaString("https://chromium.org/search/newtab");
-  auto image_url = ToLocalJavaString("https://chromium.org/search/img");
-  auto image_url_post_params = ToLocalJavaString("param");
-
   ASSERT_NE(template_url_service().GetDefaultSearchProvider()->keyword(),
             keyword);
 
   template_url_service_android().SetPlayAPISearchEngine(
-      env(), short_name, jkeyword, search_url, suggest_url, favicon_url,
-      new_tab_url, image_url, image_url_post_params,
+      /*name=*/u"Chromium Search", keyword,
+      /*search_url=*/"http://chromium.org/search?q={searchTerms}",
+      /*suggest_url=*/"http://chromium.org/search/suggest",
+      /*favicon_url=*/"http://chromium.org/search/favicon",
+      /*new_tab_url=*/"https://chromium.org/search/newtab",
+      /*image_url=*/"https://chromium.org/search/img",
+      /*image_url_post_params=*/"param",
       /*prepopulated_id=*/std::nullopt);
 
   TemplateURL* t_url = template_url_service().GetTemplateURLForKeyword(keyword);

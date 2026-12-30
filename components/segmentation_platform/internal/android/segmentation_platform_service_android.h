@@ -12,6 +12,7 @@
 #include "base/memory/raw_ptr.h"
 #include "base/supports_user_data.h"
 #include "components/segmentation_platform/internal/jni_headers/SegmentationPlatformServiceImpl_shared_jni.h"
+#include "components/segmentation_platform/public/input_context.h"
 #include "components/segmentation_platform/public/segmentation_platform_service.h"
 #include "third_party/jni_zero/jni_zero.h"
 
@@ -40,9 +41,8 @@ class SegmentationPlatformServiceAndroid : public base::SupportsUserData::Data {
       JNIEnv* env,
       const std::string& segmentation_key);
 
-  void GetInputKeysForModel(
-      const std::string& segmentation_key,
-      jni_zero::JavaRef<JCallback<JArray<jstring>>> j_callback);
+  void GetInputKeysForModel(const std::string& segmentation_key,
+                            InputContextKeysCallback callback);
 
   void CollectTrainingData(JNIEnv* env,
                            int32_t j_segment_id,
