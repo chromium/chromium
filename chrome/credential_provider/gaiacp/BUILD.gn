@@ -242,6 +242,7 @@ source_set("gaiacp_lib") {
   ]
   libs = [
     "hid.lib",
+    "ntdll.lib",
     "setupapi.lib",
     "wevtapi.lib",
   ]

@@ -26,7 +26,6 @@
 #include "base/compiler_specific.h"
 #include "base/files/file_path.h"
 #include "base/process/launch.h"
-#include "base/scoped_native_library.h"
 #include "base/strings/strcat.h"
 #include "base/strings/strcat_win.h"
 #include "base/strings/utf_string_conversions.h"
@@ -39,10 +38,11 @@
 #include "chrome/credential_provider/gaiacp/logging.h"
 #include "chrome/credential_provider/gaiacp/scoped_handle.h"
 
-typedef NTSTATUS(FAR WINAPI* NtOpenDirectoryObjectPfn)(
-    OUT PHANDLE DirectoryHandle,
-    IN ACCESS_MASK DesiredAccess,
-    IN POBJECT_ATTRIBUTES ObjectAttributes);
+// Linked from ntdll.lib.
+extern "C" NTSTATUS NTAPI
+NtOpenDirectoryObject(OUT PHANDLE DirectoryHandle,
+                      IN ACCESS_MASK DesiredAccess,
+                      IN POBJECT_ATTRIBUTES ObjectAttributes);
 
 namespace credential_provider {
 
@@ -166,22 +166,6 @@ HRESULT AddAllowedACE(ACL* dacl,
 }
 
 HRESULT AllowLogonSIDOnLocalBasedNamedObjects(PSID sid) {
-  HMODULE ntdll = ::GetModuleHandleW(L"ntdll.dll");  // Don't close handle.
-  if (ntdll == nullptr) {
-    HRESULT hr = HRESULT_FROM_WIN32(::GetLastError());
-    LOGFN(ERROR) << "GetModuleHandleW hr=" << putHR(hr);
-    return hr;
-  }
-
-  NtOpenDirectoryObjectPfn NtOpenDirectoryObject =
-      reinterpret_cast<NtOpenDirectoryObjectPfn>(
-          ::GetProcAddress(ntdll, "NtOpenDirectoryObject"));
-  if (NtOpenDirectoryObject == nullptr) {
-    HRESULT hr = HRESULT_FROM_WIN32(::GetLastError());
-    LOGFN(ERROR) << "GetProcAddress hr=" << putHR(hr);
-    return hr;
-  }
-
   DWORD session_id;
   if (!::ProcessIdToSessionId(GetCurrentProcessId(), &session_id)) {
     HRESULT hr = HRESULT_FROM_WIN32(::GetLastError());
@@ -212,7 +196,7 @@ HRESULT AllowLogonSIDOnLocalBasedNamedObjects(PSID sid) {
   const ACCESS_MASK kDesiredAccess =
       DIRECTORY_TRAVERSE | READ_CONTROL | WRITE_DAC;
   base::win::ScopedHandle::Handle handle;
-  NTSTATUS sts = (*NtOpenDirectoryObject)(&handle, kDesiredAccess, &oa);
+  NTSTATUS sts = ::NtOpenDirectoryObject(&handle, kDesiredAccess, &oa);
   if (sts != STATUS_SUCCESS) {
     HRESULT hr = HRESULT_FROM_NT(sts);
     LOGFN(ERROR) << "NtOpenDirectoryObject hr=" << putHR(hr);
