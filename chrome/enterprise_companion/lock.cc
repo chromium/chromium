@@ -4,6 +4,8 @@
 
 #include "chrome/enterprise_companion/lock.h"
 
+#include <memory>
+
 #include "base/time/time.h"
 #include "build/build_config.h"
 #include "chrome/enterprise_companion/enterprise_companion_branding.h"
@@ -47,7 +49,9 @@ std::unique_ptr<ScopedLock> CreateScopedLock(base::TimeDelta timeout) {
 #elif BUILDFLAG(IS_WIN)
   base::win::SecurityDescriptor sd = GetAdminDaclSecurityDescriptor();
   SECURITY_DESCRIPTOR absolute_sd = sd.ToAbsolute();
-  SECURITY_ATTRIBUTES sa = {sizeof(sa), &absolute_sd, FALSE};
+  SECURITY_ATTRIBUTES sa = {.nLength = sizeof(sa),
+                            .lpSecurityDescriptor = &absolute_sd,
+                            .bInheritHandle = FALSE};
   return named_system_lock::ScopedLock::Create(kLockName, &sa, timeout);
 #endif
 }

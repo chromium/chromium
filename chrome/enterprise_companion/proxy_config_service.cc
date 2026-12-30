@@ -136,13 +136,13 @@ std::optional<ProxyConfigAndOverridePrecedence> GetProxyConfigFromCloudPolicy(
     return std::nullopt;
   }
 
-  ProxyConfigAndOverridePrecedence result;
-  result.config = *config;
-  if (omaha_settings.has_cloud_policy_overrides_platform_policy()) {
-    result.cloud_policy_overrides_platform_policy =
-        omaha_settings.cloud_policy_overrides_platform_policy();
-  }
-  return result;
+  return ProxyConfigAndOverridePrecedence{
+      .config = std::move(*config),
+      .cloud_policy_overrides_platform_policy =
+          omaha_settings.has_cloud_policy_overrides_platform_policy()
+              ? std::make_optional(
+                    omaha_settings.cloud_policy_overrides_platform_policy())
+              : std::nullopt};
 }
 
 std::optional<ProxyConfigAndOverridePrecedence>
@@ -188,7 +188,7 @@ GetProxyConfigFromSystemPolicy() {
   std::optional<net::ProxyConfig> config =
       GetProxyConfigFromPolicyValues(proxy_mode, pac_url, proxy_server);
   return config ? std::make_optional(ProxyConfigAndOverridePrecedence{
-                      .config = *config,
+                      .config = std::move(*config),
                       .cloud_policy_overrides_platform_policy =
                           cloud_policy_overrides_platform_policy})
                 : std::nullopt;

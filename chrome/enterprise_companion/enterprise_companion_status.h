@@ -7,11 +7,12 @@
 
 #include <stddef.h>
 
-#include <ostream>
+#include <compare>
 #include <string>
 #include <utility>
 #include <variant>
 
+#include "base/functional/callback_forward.h"
 #include "chrome/enterprise_companion/constants.h"
 #include "chrome/enterprise_companion/mojom/enterprise_companion.mojom.h"
 #include "components/policy/core/common/cloud/cloud_policy_constants.h"
@@ -24,18 +25,10 @@ namespace enterprise_companion {
 // across an IPC or network boundary). The error may not be known to this
 // version of the application.
 struct PersistedError {
-  PersistedError(int space, int code, const std::string& description);
-  PersistedError(const PersistedError&);
-  PersistedError(PersistedError&&) noexcept;
-  ~PersistedError();
-
-  PersistedError& operator=(const PersistedError&);
-  PersistedError& operator=(PersistedError&&) noexcept;
-
   // The error space, as defined by `EnterpriseCompanionStatus`.
-  int space;
+  int space = 0;
   // The error code, as defined by `EnterpriseCompanionStatus`.
-  int code;
+  int code = 0;
   // A human readable description of the error.
   std::string description;
 
@@ -89,8 +82,9 @@ class EnterpriseCompanionStatus {
   std::string description() const;
 
   static EnterpriseCompanionStatus FromPersistedError(PersistedError error) {
-    return error.space == 0 ? Success()
-                            : EnterpriseCompanionStatus(StatusVariant(error));
+    return error.space == 0
+               ? Success()
+               : EnterpriseCompanionStatus(StatusVariant(std::move(error)));
   }
 
   mojom::StatusPtr ToMojomStatus() const {
@@ -98,8 +92,9 @@ class EnterpriseCompanionStatus {
   }
 
   static EnterpriseCompanionStatus FromMojomStatus(mojom::StatusPtr status) {
-    return FromPersistedError(
-        PersistedError(status->space, status->code, status->description));
+    return FromPersistedError({.space = status->space,
+                               .code = status->code,
+                               .description = std::move(status->description)});
   }
 
   bool operator==(const EnterpriseCompanionStatus& other) const {

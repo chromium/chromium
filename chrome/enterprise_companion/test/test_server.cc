@@ -128,9 +128,10 @@ Matcher CreateEventLogMatcher(
             [](const proto::EnterpriseCompanionEvent& event) {
               return std::make_pair(
                   event.event_case(),
-                  EnterpriseCompanionStatus::FromPersistedError(PersistedError(
-                      event.status().space(), event.status().code(),
-                      "<missing description>")));
+                  EnterpriseCompanionStatus::FromPersistedError(
+                      {.space = event.status().space(),
+                       .code = event.status().code(),
+                       .description = "<missing description>"}));
             });
       },
       test_server.event_logging_url(), std::move(expected_events));

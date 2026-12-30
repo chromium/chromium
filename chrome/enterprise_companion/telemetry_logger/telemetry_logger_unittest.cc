@@ -5,6 +5,7 @@
 #include "chrome/enterprise_companion/telemetry_logger/telemetry_logger.h"
 
 #include <algorithm>
+#include <array>
 #include <iterator>
 #include <list>
 #include <memory>
@@ -17,9 +18,12 @@
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
 #include "base/functional/callback_helpers.h"
+#include "base/location.h"
+#include "base/logging.h"
 #include "base/memory/ref_counted.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/run_loop.h"
+#include "base/sequence_checker.h"
 #include "base/strings/string_util.h"
 #include "base/strings/stringprintf.h"
 #include "base/task/sequenced_task_runner.h"
@@ -183,8 +187,10 @@ TEST_F(TelemetryLoggerTest, Upload) {
     auto logger = TelemetryLogger<TestEvent>::Create(
         std::make_unique<TestDelegate>(server),
         /*first_allowed_attempt_time=*/std::nullopt, /*auto_flush=*/false);
-    TestEvent events[] = {TestEvent(1, 2, "event 1"),
-                          TestEvent(2, 2, "event 2")};
+    auto events = std::to_array<TestEvent>({
+        {.type = 1, .code = 2, .description = "event 1"},
+        {.type = 2, .code = 2, .description = "event 2"},
+    });
     logger->Log(events[0]);
     logger->Log(events[1]);
     server->ExpectRequest(SerializeEvents(events),
@@ -202,7 +208,8 @@ TEST_F(TelemetryLoggerTest, LogsRetainedOnRetriableHTTPErrors) {
         std::make_unique<TestDelegate>(server),
         /*first_allowed_attempt_time=*/std::nullopt, /*auto_flush=*/false);
 
-    TestEvent events[] = {TestEvent(1, 2, "event 1")};
+    auto events = std::to_array<TestEvent>(
+        {{.type = 1, .code = 2, .description = "event 1"}});
     std::string events_str = SerializeEvents(events);
     logger->Log(events[0]);
     for (net::HttpStatusCode http_status :
@@ -227,7 +234,8 @@ TEST_F(TelemetryLoggerTest, LogsClearedOnDeterministicHTTPResult) {
         std::make_unique<TestDelegate>(server),
         /*first_allowed_attempt_time=*/std::nullopt, /*auto_flush=*/false);
 
-    TestEvent events[] = {TestEvent(1, 2, "event 1")};
+    auto events = std::to_array<TestEvent>(
+        {{.type = 1, .code = 2, .description = "event 1"}});
     std::string events_str = SerializeEvents(events);
     for (net::HttpStatusCode http_status :
          {net::HTTP_OK, net::HTTP_NOT_FOUND,
@@ -254,10 +262,15 @@ TEST_F(TelemetryLoggerTest, UploadCombinesPreviousEvents) {
     auto logger = TelemetryLogger<TestEvent>::Create(
         std::make_unique<TestDelegate>(server),
         /*first_allowed_attempt_time=*/std::nullopt, /*auto_flush=*/false);
-    TestEvent events[] = {
-        TestEvent(1, 3, "1st event"),
-        TestEvent(2, 2, "event happened after failed upload."),
-        TestEvent(3, 1, "more event happened after failed upload.")};
+    auto events = std::to_array<TestEvent>({
+        {.type = 1, .code = 3, .description = "1st event"},
+        {.type = 2,
+         .code = 2,
+         .description = "event happened after failed upload."},
+        {.type = 3,
+         .code = 1,
+         .description = "more event happened after failed upload."},
+    });
 
     logger->Log(events[0]);
     server->ExpectRequest(SerializeEvents(base::span(events).first<1>()),
@@ -298,7 +311,8 @@ TEST_F(TelemetryLoggerTest, DelayedUpload) {
         std::make_unique<TestDelegate>(server),
         /*first_allowed_attempt_time=*/std::nullopt, /*auto_flush=*/false);
 
-    TestEvent event_batch1[] = {TestEvent(1, 0, "e1")};
+    auto event_batch1 =
+        std::to_array<TestEvent>({{.type = 1, .code = 0, .description = "e1"}});
     telemetry_logger::proto::LogResponse response;
     response.set_next_request_wait_millis(20000);
     server->ExpectRequest(
@@ -308,8 +322,10 @@ TEST_F(TelemetryLoggerTest, DelayedUpload) {
     FlushSync(logger);
     WaitForExpectedRequests(server);
 
-    TestEvent event_batch2[] = {TestEvent(1, 2, "event 1"),
-                                TestEvent(2, 2, "event 2")};
+    auto event_batch2 = std::to_array<TestEvent>({
+        {.type = 1, .code = 2, .description = "event 1"},
+        {.type = 2, .code = 2, .description = "event 2"},
+    });
     server->ExpectRequest(
         SerializeEvents(event_batch2),
         std::make_pair(net::HTTP_OK, response.SerializeAsString()));
@@ -332,7 +348,8 @@ TEST_F(TelemetryLoggerTest, CooldownTime) {
         std::make_unique<TestDelegate>(server),
         /*first_allowed_attempt_time=*/std::nullopt, /*auto_flush=*/false);
 
-    TestEvent event_batch1[] = {TestEvent(1, 0, "e1")};
+    auto event_batch1 =
+        std::to_array<TestEvent>({{.type = 1, .code = 0, .description = "e1"}});
     telemetry_logger::proto::LogResponse response;
     response.set_next_request_wait_millis(5000);
     server->ExpectRequest(
@@ -343,9 +360,12 @@ TEST_F(TelemetryLoggerTest, CooldownTime) {
     WaitForExpectedRequests(server);
 
     // Upload won't happen during cool down period.
-    TestEvent event_batch2[] = {
-        TestEvent(2, 0, "e2"),
-        TestEvent(333, 20, "an event with a long description.")};
+    auto event_batch2 = std::to_array<TestEvent>({
+        {.type = 2, .code = 0, .description = "e2"},
+        {.type = 333,
+         .code = 20,
+         .description = "an event with a long description."},
+    });
     logger->Log(event_batch2[0]);
     logger->Log(event_batch2[1]);
     FlushSync(logger);
@@ -382,8 +402,12 @@ TEST_F(TelemetryLoggerTest, InitialCooldownTimeFromPreviousRun) {
         /*first_allowed_attempt_time=*/base::Time::Now() + base::Seconds(60),
         /*auto_flush=*/false);
 
-    TestEvent events[] = {TestEvent(1, 0, "initial event"),
-                          TestEvent(2, 10, "event happened after some time.")};
+    auto events = std::to_array<TestEvent>({
+        {.type = 1, .code = 0, .description = "initial event"},
+        {.type = 2,
+         .code = 10,
+         .description = "event happened after some time."},
+    });
     server->ExpectRequest(SerializeEvents(events),
                           std::make_pair(net::HTTP_OK, ""));
 
@@ -425,7 +449,8 @@ TEST_F(TelemetryLoggerTest, FlushCallbackIsCalledOnCallerSequence) {
     }
 
     // Callback is called after upload.
-    TestEvent events[] = {TestEvent(1, 0, "any event")};
+    auto events = std::to_array<TestEvent>(
+        {{.type = 1, .code = 0, .description = "any event"}});
     logger->Log(events[0]);
     server->ExpectRequest(SerializeEvents(events),
                           std::make_pair(net::HTTP_OK, ""));
@@ -449,8 +474,10 @@ TEST_F(TelemetryLoggerTest, AutoFlush) {
         std::make_unique<TestDelegate>(server),
         /*first_allowed_attempt_time=*/base::Time::Now() + base::Seconds(10),
         /*auto_flush=*/true);
-    TestEvent events[] = {TestEvent(1, 2, "event 1"),
-                          TestEvent(2, 2, "event 2")};
+    auto events = std::to_array<TestEvent>({
+        {.type = 1, .code = 2, .description = "event 1"},
+        {.type = 2, .code = 2, .description = "event 2"},
+    });
     logger->Log(events[0]);
     logger->Log(events[1]);
     server->ExpectRequest(SerializeEvents(events),
@@ -469,7 +496,8 @@ TEST_F(TelemetryLoggerTest, AutoFlushRetriesHttpErrors) {
         std::make_unique<TestDelegate>(server),
         /*first_allowed_attempt_time=*/std::nullopt, /*auto_flush=*/true);
 
-    TestEvent events[] = {TestEvent(1, 2, "event 1")};
+    auto events = std::to_array<TestEvent>(
+        {{.type = 1, .code = 2, .description = "event 1"}});
     std::string events_str = SerializeEvents(events);
     logger->Log(events[0]);
     for (net::HttpStatusCode http_status :

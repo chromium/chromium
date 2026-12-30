@@ -10,6 +10,7 @@
 #include <optional>
 #include <string>
 #include <utility>
+#include <vector>
 
 #include "base/files/file_path.h"
 #include "base/files/scoped_temp_dir.h"
@@ -256,7 +257,9 @@ TEST_F(PolicyFetchResponseProcessorTest, ValidationFailureReturnsDetails) {
         policy::CloudPolicyValidatorBase::VALIDATION_BAD_SIGNATURE;
     validation_result->policy_token = kPolicyToken;
     validation_result->value_validation_issues.push_back(
-        {"policy_name", policy::ValueValidationIssue::kError, "bad value"});
+        {.policy_name = "policy_name",
+         .severity = policy::ValueValidationIssue::kError,
+         .message = "bad value"});
     return validation_result;
   });
   EXPECT_CALL(*dm_storage_, PersistPolicies).Times(0);

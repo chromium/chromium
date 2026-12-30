@@ -4,6 +4,7 @@
 
 #include "chrome/enterprise_companion/dm_client.h"
 
+#include <stddef.h>
 #include <stdint.h>
 
 #include <memory>
@@ -282,7 +283,8 @@ class TestEventLogger : public EnterpriseCompanionEventLogger {
       proto::BrowserDmTokenRenewalEvent::Outcome outcome,
       const EnterpriseCompanionStatus& status) override {
     EXPECT_FALSE(start_time.is_null());
-    browser_dm_token_renewal_events_.push_back({outcome, status});
+    browser_dm_token_renewal_events_.push_back(
+        {.outcome = outcome, .status = status});
   }
 
   void Flush(base::OnceClosure callback) override {
@@ -1448,8 +1450,8 @@ TEST_F(DMClientTest,
             new_policy_data.SerializeAsString());
   EXPECT_THAT(test_event_logger_->browser_dm_token_renewal_events(),
               ElementsAre(TestEventLogger::RenewalEvent{
-                  proto::BrowserDmTokenRenewalEvent::SUCCESS,
-                  EnterpriseCompanionStatus::Success()}));
+                  .outcome = proto::BrowserDmTokenRenewalEvent::SUCCESS,
+                  .status = EnterpriseCompanionStatus::Success()}));
   EXPECT_EQ(test_event_logger_->flush_count(), 1);
 }
 
@@ -1495,8 +1497,9 @@ TEST_F(DMClientTest, TokenRenewalManagerFailsIfRenewDmTokenFails) {
   EXPECT_THAT(
       test_event_logger_->browser_dm_token_renewal_events(),
       ElementsAre(TestEventLogger::RenewalEvent{
-          proto::BrowserDmTokenRenewalEvent::RENEW_DM_TOKEN_REQUEST_FAILED,
-          EnterpriseCompanionStatus::FromDeviceManagementStatus(
+          .outcome =
+              proto::BrowserDmTokenRenewalEvent::RENEW_DM_TOKEN_REQUEST_FAILED,
+          .status = EnterpriseCompanionStatus::FromDeviceManagementStatus(
               policy::DM_STATUS_REQUEST_FAILED)}));
   EXPECT_EQ(test_event_logger_->flush_count(), 1);
 }
@@ -1543,8 +1546,9 @@ TEST_F(DMClientTest,
   EXPECT_THAT(
       test_event_logger_->browser_dm_token_renewal_events(),
       ElementsAre(TestEventLogger::RenewalEvent{
-          proto::BrowserDmTokenRenewalEvent::RENEW_DM_TOKEN_REQUEST_FAILED,
-          EnterpriseCompanionStatus::FromDeviceManagementStatus(
+          .outcome =
+              proto::BrowserDmTokenRenewalEvent::RENEW_DM_TOKEN_REQUEST_FAILED,
+          .status = EnterpriseCompanionStatus::FromDeviceManagementStatus(
               policy::DM_STATUS_RESPONSE_DECODING_ERROR)}));
   EXPECT_EQ(test_event_logger_->flush_count(), 1);
 }
@@ -1604,11 +1608,12 @@ TEST_F(DMClientTest, TokenRenewalManagerFailsIfDedicatedFetchFails) {
   environment_.RunUntilIdle();
 
   EXPECT_NE(dm_storage_->GetDmToken(), kNewDmToken);
-  EXPECT_THAT(test_event_logger_->browser_dm_token_renewal_events(),
-              ElementsAre(TestEventLogger::RenewalEvent{
-                  proto::BrowserDmTokenRenewalEvent::POLICY_FETCH_FAILED,
-                  EnterpriseCompanionStatus::FromDeviceManagementStatus(
-                      policy::DM_STATUS_REQUEST_FAILED)}));
+  EXPECT_THAT(
+      test_event_logger_->browser_dm_token_renewal_events(),
+      ElementsAre(TestEventLogger::RenewalEvent{
+          .outcome = proto::BrowserDmTokenRenewalEvent::POLICY_FETCH_FAILED,
+          .status = EnterpriseCompanionStatus::FromDeviceManagementStatus(
+              policy::DM_STATUS_REQUEST_FAILED)}));
   EXPECT_EQ(test_event_logger_->flush_count(), 1);
 }
 
@@ -1687,8 +1692,9 @@ TEST_F(DMClientTest, TokenRenewalManagerFailsIfValidationFails) {
   EXPECT_THAT(
       test_event_logger_->browser_dm_token_renewal_events(),
       ElementsAre(TestEventLogger::RenewalEvent{
-          proto::BrowserDmTokenRenewalEvent::POLICY_VALIDATION_FAILED,
-          EnterpriseCompanionStatus::FromCloudPolicyValidationResult(
+          .outcome =
+              proto::BrowserDmTokenRenewalEvent::POLICY_VALIDATION_FAILED,
+          .status = EnterpriseCompanionStatus::FromCloudPolicyValidationResult(
               policy::CloudPolicyValidatorBase::VALIDATION_BAD_SIGNATURE)}));
   EXPECT_EQ(test_event_logger_->flush_count(), 1);
 }
@@ -1750,11 +1756,12 @@ TEST_F(DMClientTest, TokenRenewalManagerFailsIfResponsesEmpty) {
   environment_.RunUntilIdle();
 
   EXPECT_NE(dm_storage_->GetDmToken(), kNewDmToken);
-  EXPECT_THAT(test_event_logger_->browser_dm_token_renewal_events(),
-              ElementsAre(TestEventLogger::RenewalEvent{
-                  proto::BrowserDmTokenRenewalEvent::POLICY_FETCH_FAILED,
-                  EnterpriseCompanionStatus::FromDeviceManagementStatus(
-                      policy::DM_STATUS_RESPONSE_DECODING_ERROR)}));
+  EXPECT_THAT(
+      test_event_logger_->browser_dm_token_renewal_events(),
+      ElementsAre(TestEventLogger::RenewalEvent{
+          .outcome = proto::BrowserDmTokenRenewalEvent::POLICY_FETCH_FAILED,
+          .status = EnterpriseCompanionStatus::FromDeviceManagementStatus(
+              policy::DM_STATUS_RESPONSE_DECODING_ERROR)}));
   EXPECT_EQ(test_event_logger_->flush_count(), 1);
 }
 
@@ -1813,11 +1820,12 @@ TEST_F(DMClientTest, TokenRenewalManagerFailsIfDedicatedFetchReturnsDmError) {
   environment_.RunUntilIdle();
 
   EXPECT_NE(dm_storage_->GetDmToken(), kNewDmToken);
-  EXPECT_THAT(test_event_logger_->browser_dm_token_renewal_events(),
-              ElementsAre(TestEventLogger::RenewalEvent{
-                  proto::BrowserDmTokenRenewalEvent::POLICY_FETCH_FAILED,
-                  EnterpriseCompanionStatus::FromDeviceManagementStatus(
-                      policy::DM_STATUS_REQUEST_FAILED)}));
+  EXPECT_THAT(
+      test_event_logger_->browser_dm_token_renewal_events(),
+      ElementsAre(TestEventLogger::RenewalEvent{
+          .outcome = proto::BrowserDmTokenRenewalEvent::POLICY_FETCH_FAILED,
+          .status = EnterpriseCompanionStatus::FromDeviceManagementStatus(
+              policy::DM_STATUS_REQUEST_FAILED)}));
   EXPECT_EQ(test_event_logger_->flush_count(), 1);
 }
 
@@ -1884,11 +1892,13 @@ TEST_F(DMClientTest, TokenRenewalManagerFailsIfPersistPoliciesFails) {
   environment_.RunUntilIdle();
 
   EXPECT_NE(dm_storage_->GetDmToken(), kNewDmToken);
-  EXPECT_THAT(test_event_logger_->browser_dm_token_renewal_events(),
-              ElementsAre(TestEventLogger::RenewalEvent{
-                  proto::BrowserDmTokenRenewalEvent::POLICY_PERSISTENCE_FAILED,
-                  EnterpriseCompanionStatus(
-                      ApplicationError::kPolicyPersistenceFailed)}));
+  EXPECT_THAT(
+      test_event_logger_->browser_dm_token_renewal_events(),
+      ElementsAre(TestEventLogger::RenewalEvent{
+          .outcome =
+              proto::BrowserDmTokenRenewalEvent::POLICY_PERSISTENCE_FAILED,
+          .status = EnterpriseCompanionStatus(
+              ApplicationError::kPolicyPersistenceFailed)}));
   EXPECT_EQ(test_event_logger_->flush_count(), 1);
 }
 
@@ -1962,8 +1972,9 @@ TEST_F(DMClientTest, TokenRenewalManagerFailsIfStoreDmTokenFails) {
   EXPECT_THAT(
       test_event_logger_->browser_dm_token_renewal_events(),
       ElementsAre(TestEventLogger::RenewalEvent{
-          proto::BrowserDmTokenRenewalEvent::DM_TOKEN_PERSISTENCE_FAILED,
-          EnterpriseCompanionStatus(
+          .outcome =
+              proto::BrowserDmTokenRenewalEvent::DM_TOKEN_PERSISTENCE_FAILED,
+          .status = EnterpriseCompanionStatus(
               ApplicationError::kDmTokenPersistenceFailed)}));
   EXPECT_EQ(test_event_logger_->flush_count(), 1);
 }
@@ -2078,8 +2089,9 @@ TEST_F(DMClientTest,
   EXPECT_THAT(
       test_event_logger_->browser_dm_token_renewal_events(),
       ElementsAre(TestEventLogger::RenewalEvent{
-          proto::BrowserDmTokenRenewalEvent::RENEW_DM_TOKEN_REQUEST_FAILED,
-          EnterpriseCompanionStatus::FromDeviceManagementStatus(
+          .outcome =
+              proto::BrowserDmTokenRenewalEvent::RENEW_DM_TOKEN_REQUEST_FAILED,
+          .status = EnterpriseCompanionStatus::FromDeviceManagementStatus(
               policy::DM_STATUS_REQUEST_FAILED)}));
 }
 
@@ -2224,8 +2236,8 @@ TEST_F(DMClientTest, FetchPoliciesTokenRenewalReusesUpdatedCachedPolicyInfo) {
   EXPECT_EQ(raw_replacement_client->public_key_version_, kPublicKey1Version);
   EXPECT_THAT(test_event_logger_->browser_dm_token_renewal_events(),
               ElementsAre(TestEventLogger::RenewalEvent{
-                  proto::BrowserDmTokenRenewalEvent::SUCCESS,
-                  EnterpriseCompanionStatus::Success()}));
+                  .outcome = proto::BrowserDmTokenRenewalEvent::SUCCESS,
+                  .status = EnterpriseCompanionStatus::Success()}));
 }
 
 TEST_F(DMClientTest,
@@ -2349,8 +2361,8 @@ TEST_F(DMClientTest,
   EXPECT_EQ(test_event_logger_->flush_count(), 2);
   EXPECT_THAT(test_event_logger_->flushed_browser_dm_token_renewal_events(),
               ElementsAre(TestEventLogger::RenewalEvent{
-                  proto::BrowserDmTokenRenewalEvent::SUCCESS,
-                  EnterpriseCompanionStatus::Success()}));
+                  .outcome = proto::BrowserDmTokenRenewalEvent::SUCCESS,
+                  .status = EnterpriseCompanionStatus::Success()}));
   EXPECT_EQ(dm_storage_->GetDmToken(), kNewDmToken);
 }
 

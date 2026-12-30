@@ -6,9 +6,10 @@
 
 #include <algorithm>
 #include <utility>
+#include <vector>
 
+#include "chrome/enterprise_companion/constants.h"
 #include "chrome/enterprise_companion/mojom/enterprise_companion.mojom.h"
-#include "chrome/enterprise_companion/proto/enterprise_companion_event.pb.h"
 #include "components/policy/core/common/cloud/cloud_policy_constants.h"
 #include "components/policy/core/common/cloud/cloud_policy_validator.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -107,13 +108,13 @@ TEST(EnterpriseCompanionStatusTest, FromMojomStatusEqualsOtherType) {
 
 TEST(EnterpriseCompanionStatusTest, FromPersistedErrorStatusSuccess) {
   EnterpriseCompanionStatus status =
-      EnterpriseCompanionStatus::FromPersistedError(PersistedError(0, 0, {}));
+      EnterpriseCompanionStatus::FromPersistedError({.space = 0, .code = 0});
   EXPECT_TRUE(status.ok());
 }
 
 TEST(EnterpriseCompanionStatusTest, FromProtoStatusError) {
   EnterpriseCompanionStatus status =
-      EnterpriseCompanionStatus::FromPersistedError(PersistedError(2, 0, {}));
+      EnterpriseCompanionStatus::FromPersistedError({.space = 2, .code = 0});
   EXPECT_FALSE(status.ok());
   EXPECT_EQ(status.space(), 2);
   EXPECT_EQ(status.code(), 0);
@@ -121,21 +122,18 @@ TEST(EnterpriseCompanionStatusTest, FromProtoStatusError) {
 
 TEST(EnterpriseCompanionStatusTest, FromPersistedErrorEqual) {
   EnterpriseCompanionStatus status_1 =
-      EnterpriseCompanionStatus::FromPersistedError(
-          PersistedError(777, 42, {}));
+      EnterpriseCompanionStatus::FromPersistedError({.space = 777, .code = 42});
   EnterpriseCompanionStatus status_2 =
-      EnterpriseCompanionStatus::FromPersistedError(
-          PersistedError(777, 42, {}));
+      EnterpriseCompanionStatus::FromPersistedError({.space = 777, .code = 42});
   EXPECT_EQ(status_1, status_2);
 }
 
 TEST(EnterpriseCompanionStatusTest, FromPersistedErrorEqualsOtherType) {
   EnterpriseCompanionStatus status_1 =
-      EnterpriseCompanionStatus::FromPersistedError(PersistedError(
-          3, std::to_underlying(ApplicationError::kCannotAcquireLock), {}));
-  EnterpriseCompanionStatus status_2 =
-      EnterpriseCompanionStatus::FromPersistedError(PersistedError(
-          3, std::to_underlying(ApplicationError::kCannotAcquireLock), {}));
+      EnterpriseCompanionStatus::FromPersistedError(
+          {.space = 3,
+           .code = std::to_underlying(ApplicationError::kCannotAcquireLock)});
+  EnterpriseCompanionStatus status_2(ApplicationError::kCannotAcquireLock);
   EXPECT_EQ(status_1, status_2);
 }
 

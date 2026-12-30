@@ -307,8 +307,8 @@ TEST_F(ProxyConfigServiceTest, UnparsableOmahaSettings_Fallback) {
 }
 
 TEST_F(ProxyConfigServiceTest, ConfigFromLocalPolicy) {
-  system_policy_config_ = ProxyConfigAndOverridePrecedence();
-  system_policy_config_->config = net::ProxyConfig::CreateDirect();
+  system_policy_config_ = ProxyConfigAndOverridePrecedence{
+      .config = net::ProxyConfig::CreateDirect()};
   EXPECT_CALL(*mock_fallback_, GetLatestProxyConfig).Times(0);
   std::unique_ptr<net::ProxyConfigService> proxy_config_service =
       CreateService();
@@ -324,8 +324,8 @@ TEST_F(ProxyConfigServiceTest, LocalPolicyOverridesByDefault) {
   fake_dm_storage_->SetProxyPolicies("direct",
                                      /*pac_url=*/std::nullopt,
                                      /*proxy_server=*/std::nullopt);
-  system_policy_config_ = ProxyConfigAndOverridePrecedence();
-  system_policy_config_->config = net::ProxyConfig::CreateAutoDetect();
+  system_policy_config_ = ProxyConfigAndOverridePrecedence{
+      .config = net::ProxyConfig::CreateAutoDetect()};
   std::unique_ptr<net::ProxyConfigService> proxy_config_service =
       CreateService();
 
@@ -340,9 +340,9 @@ TEST_F(ProxyConfigServiceTest, CloudPolicyOverridesPlatformPolicy_ByLocal) {
   fake_dm_storage_->SetProxyPolicies("direct",
                                      /*pac_url=*/std::nullopt,
                                      /*proxy_server=*/std::nullopt);
-  system_policy_config_ = ProxyConfigAndOverridePrecedence();
-  system_policy_config_->config = net::ProxyConfig::CreateAutoDetect();
-  system_policy_config_->cloud_policy_overrides_platform_policy = true;
+  system_policy_config_ = ProxyConfigAndOverridePrecedence{
+      .config = net::ProxyConfig::CreateAutoDetect(),
+      .cloud_policy_overrides_platform_policy = true};
   std::unique_ptr<net::ProxyConfigService> proxy_config_service =
       CreateService();
 
@@ -359,8 +359,8 @@ TEST_F(ProxyConfigServiceTest, CloudPolicyOverridesPlatformPolicy_ByCloud) {
       /*pac_url=*/std::nullopt,
       /*proxy_server=*/std::nullopt,
       /*cloud_policy_overrides_platform_policy=*/true);
-  system_policy_config_ = ProxyConfigAndOverridePrecedence();
-  system_policy_config_->config = net::ProxyConfig::CreateAutoDetect();
+  system_policy_config_ = ProxyConfigAndOverridePrecedence{
+      .config = net::ProxyConfig::CreateAutoDetect()};
   std::unique_ptr<net::ProxyConfigService> proxy_config_service =
       CreateService();
 
@@ -380,9 +380,9 @@ TEST_F(ProxyConfigServiceTest,
       /*pac_url=*/std::nullopt,
       /*proxy_server=*/std::nullopt,
       /*cloud_policy_overrides_platform_policy=*/true);
-  system_policy_config_ = ProxyConfigAndOverridePrecedence();
-  system_policy_config_->config = net::ProxyConfig::CreateAutoDetect();
-  system_policy_config_->cloud_policy_overrides_platform_policy = false;
+  system_policy_config_ = ProxyConfigAndOverridePrecedence{
+      .config = net::ProxyConfig::CreateAutoDetect(),
+      .cloud_policy_overrides_platform_policy = false};
   std::unique_ptr<net::ProxyConfigService> proxy_config_service =
       CreateService();
 
