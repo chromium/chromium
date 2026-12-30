@@ -2116,6 +2116,210 @@ suite('ComposeboxMixinTest', () => {
         searchboxHandler.getArgs('setActiveModelMode')[0][0]);
   });
 
+  test(
+      'updateState applies model and AI Mode before querying autocomplete',
+      async () => {
+        element.showZps = true;
+        element.dynamicAimFulfillmentEnabled = true;
+        element.onInputStateChanged(new MockInputState({
+          allowedModels: [ModelMode.kGeminiRegular, ModelMode.kGeminiPro],
+          activeModel: ModelMode.kUnspecified,
+          willFulfillInAim: false,
+        }));
+        await element.updateComplete;
+
+        const callOrder: string[] = [];
+        searchboxHandler.setResultMapperFor(
+            'setActiveModelMode', (model: number) => {
+              callOrder.push(`setActiveModelMode:${model}`);
+            });
+        searchboxHandler.setResultMapperFor('queryAutocomplete', () => {
+          callOrder.push('queryAutocomplete');
+        });
+
+        await element.updateState({
+          text: '',
+          files: [],
+          mode: ToolMode.kUnspecified,
+          model: ModelMode.kUnspecified,
+          enterAimMode: true,
+          // <if expr="not is_android">
+          smartTabSharingActive: false,
+          // </if>
+        });
+        assertDeepEquals(
+            [
+              `setActiveModelMode:${ModelMode.kGeminiRegular}`,
+              'queryAutocomplete',
+            ],
+            callOrder);
+
+        // Also applies an explicit model before querying autocomplete when
+        // dynamic AIM fulfillment is off.
+        callOrder.length = 0;
+        element.dynamicAimFulfillmentEnabled = false;
+        await element.updateState({
+          text: '',
+          files: [],
+          mode: ToolMode.kUnspecified,
+          model: ModelMode.kGeminiPro,
+          // <if expr="not is_android">
+          smartTabSharingActive: false,
+          // </if>
+        });
+        assertDeepEquals(
+            [
+              `setActiveModelMode:${ModelMode.kGeminiPro}`,
+              'queryAutocomplete',
+            ],
+            callOrder);
+      });
+
+  test(
+      'onAimButtonClick ENTER refreshes ZPS after entering AI Mode when ' +
+          'showZps is enabled',
+      async () => {
+        element.showZps = true;
+        element.dynamicAimFulfillmentEnabled = true;
+        element.onInputStateChanged(new MockInputState({
+          allowedModels: [ModelMode.kGeminiRegular, ModelMode.kGeminiPro],
+          activeModel: ModelMode.kUnspecified,
+          willFulfillInAim: false,
+        }));
+        await element.updateComplete;
+
+        const callOrder: string[] = [];
+        searchboxHandler.setResultMapperFor(
+            'setActiveModelMode', (model: number) => {
+              callOrder.push(`setActiveModelMode:${model}`);
+            });
+        searchboxHandler.setResultMapperFor(
+            'stopAutocomplete', (clearResult: boolean) => {
+              callOrder.push(`stopAutocomplete:${clearResult}`);
+            });
+        searchboxHandler.setResultMapperFor('queryAutocomplete', () => {
+          callOrder.push('queryAutocomplete');
+        });
+
+        element.onAimButtonClick(new CustomEvent('aim-button-click', {
+          detail: new MouseEvent('click'),
+        }));
+        assertDeepEquals(
+            [
+              `setActiveModelMode:${ModelMode.kGeminiRegular}`,
+              'stopAutocomplete:true',
+              'queryAutocomplete',
+            ],
+            callOrder);
+
+        // When showZps is disabled, ENTER still enters AI Mode without
+        // querying autocomplete.
+        callOrder.length = 0;
+        element.showZps = false;
+        element.onAimButtonClick(new CustomEvent('aim-button-click', {
+          detail: new MouseEvent('click'),
+        }));
+        assertDeepEquals(
+            [`setActiveModelMode:${ModelMode.kGeminiRegular}`], callOrder);
+      });
+
+  test(
+      'onModelClick refreshes autocomplete only when entering AI Mode from ' +
+          'SRP and suggestions are applicable',
+      async () => {
+        element.showZps = true;
+        element.dynamicAimFulfillmentEnabled = true;
+        element.onInputStateChanged(new MockInputState({
+          allowedModels: [ModelMode.kGeminiRegular, ModelMode.kGeminiPro],
+          activeModel: ModelMode.kUnspecified,
+          willFulfillInAim: false,
+        }));
+        await element.updateComplete;
+
+        const callOrder: string[] = [];
+        searchboxHandler.setResultMapperFor(
+            'setActiveModelMode', (model: number) => {
+              callOrder.push(`setActiveModelMode:${model}`);
+            });
+        searchboxHandler.setResultMapperFor(
+            'stopAutocomplete', (clearResult: boolean) => {
+              callOrder.push(`stopAutocomplete:${clearResult}`);
+            });
+        searchboxHandler.setResultMapperFor('queryAutocomplete', () => {
+          callOrder.push('queryAutocomplete');
+        });
+
+        // Picking a model while in SRP mode enters AI Mode, then clears and
+        // re-queries ZPS.
+        element.onModelClick(new CustomEvent('model-click', {
+          detail: {model: ModelMode.kGeminiRegular},
+        }));
+        assertDeepEquals(
+            [
+              `setActiveModelMode:${ModelMode.kGeminiRegular}`,
+              'stopAutocomplete:true',
+              'queryAutocomplete',
+            ],
+            callOrder);
+
+        // Switching models while already in AI Mode (including when dynamic
+        // AIM fulfillment is disabled) does not re-query autocomplete.
+        element.onInputStateChanged(new MockInputState({
+          allowedModels: [ModelMode.kGeminiRegular, ModelMode.kGeminiPro],
+          activeModel: ModelMode.kGeminiRegular,
+          willFulfillInAim: true,
+        }));
+        await element.updateComplete;
+        callOrder.length = 0;
+        element.onModelClick(new CustomEvent('model-click', {
+          detail: {model: ModelMode.kGeminiPro},
+        }));
+        assertDeepEquals(
+            [`setActiveModelMode:${ModelMode.kGeminiPro}`], callOrder);
+
+        // Back in SRP mode with showZps disabled and empty input, entering AI
+        // Mode does not query autocomplete.
+        element.onInputStateChanged(new MockInputState({
+          allowedModels: [ModelMode.kGeminiRegular, ModelMode.kGeminiPro],
+          activeModel: ModelMode.kUnspecified,
+          willFulfillInAim: false,
+        }));
+        await element.updateComplete;
+        callOrder.length = 0;
+        element.showZps = false;
+        element.input = '';
+        element.onModelClick(new CustomEvent('model-click', {
+          detail: {model: ModelMode.kGeminiRegular},
+        }));
+        assertDeepEquals(
+            [`setActiveModelMode:${ModelMode.kGeminiRegular}`], callOrder);
+
+        // In SRP mode with showZps disabled and non-empty input, entering AI
+        // Mode refreshes typed autocomplete.
+        callOrder.length = 0;
+        element.input = 'hello';
+        element.onModelClick(new CustomEvent('model-click', {
+          detail: {model: ModelMode.kGeminiRegular},
+        }));
+        assertDeepEquals(
+            [
+              `setActiveModelMode:${ModelMode.kGeminiRegular}`,
+              'stopAutocomplete:true',
+              'queryAutocomplete',
+            ],
+            callOrder);
+
+        // While submitting, entering AI Mode does not query autocomplete.
+        callOrder.length = 0;
+        element.showZps = true;
+        element.submitting = true;
+        element.onModelClick(new CustomEvent('model-click', {
+          detail: {model: ModelMode.kGeminiRegular},
+        }));
+        assertDeepEquals(
+            [`setActiveModelMode:${ModelMode.kGeminiRegular}`], callOrder);
+      });
+
   test('empty input computes canSubmitFilesAndInput as false', async () => {
     await simulateUserTextInput(element.getInputElement(), '');
     assertFalse(element.canSubmitFilesAndInput);

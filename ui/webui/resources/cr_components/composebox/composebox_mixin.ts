@@ -1491,7 +1491,13 @@ export const ComposeboxEmbedderMixin =
         onModelClick(e: CustomEvent<{model: number}>) {
           recordModelModeSelection(
               e.detail.model, this.composeboxSource, 'AimPopup');
+          const isEnteringAim = !this.willFulfillInAim &&
+              e.detail.model !== ModelMode.kUnspecified;
           this.selectModelMode(e.detail.model);
+          if (isEnteringAim && !this.submitting &&
+              (this.showZps || !!this.input)) {
+            this.queryAutocomplete(/* clearMatches= */ true);
+          }
         }
 
         // Records and applies a tool the user selected.
@@ -1937,9 +1943,6 @@ export const ComposeboxEmbedderMixin =
           }
           const isToolChanging = mode !== ToolMode.kUnspecified &&
               mode !== this.inputState?.activeTool;
-          if (this.showZps && files.length === 0 && !isToolChanging) {
-            this.queryAutocomplete(/* clearMatches= */ false);
-          }
           if (files.length > 0 || state.error !== undefined) {
             const dataTransfer = new DataTransfer();
             const driveUploads: DriveUpload[] = [];
@@ -1983,6 +1986,12 @@ export const ComposeboxEmbedderMixin =
             // a composebox with content.
             this.getSearchboxHandler().setActiveModelMode(
                 model, /*isSetByAim=*/ false);
+          }
+          // Query autocomplete after applying tool/model state so that on the
+          // FIFO `searchboxHandler` pipe, `QueryAutocomplete` sees the updated
+          // `InputState` (`will_fulfill_in_aim` and `active_model`).
+          if (this.showZps && files.length === 0 && !isToolChanging) {
+            this.queryAutocomplete(/* clearMatches= */ false);
           }
           this.updateInputPlaceholder();
         }
@@ -2205,6 +2214,9 @@ export const ComposeboxEmbedderMixin =
             case AimButtonMode.ENTER:
               this.pendingAimEntryFocus_ = true;
               this.enterAimMode_();
+              if (this.showZps) {
+                this.queryAutocomplete(/* clearMatches= */ true);
+              }
               return;
             case AimButtonMode.EXIT:
               // Closes the composebox directly. `onCancelClick()` is not reused
