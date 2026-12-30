@@ -38,14 +38,6 @@ ChromeCoordinator* CreateVoiceSearchCoordinator(
     id<VoiceSearchCoordinatorDelegate> delegate,
     VoiceSearchEntryPoint entry_point);
 
-// Creates a coordinator presenting the Voice Plate on `base_view_controller`.
-// The outcome of the session is reported to `delegate`.
-// TODO(crbug.com/571185104): Remove once callers migrate to the 4-arg overload.
-ChromeCoordinator* CreateVoiceSearchCoordinator(
-    UIViewController* base_view_controller,
-    Browser* browser,
-    id<VoiceSearchCoordinatorDelegate> delegate);
-
 }  // namespace provider
 }  // namespace ios
 
