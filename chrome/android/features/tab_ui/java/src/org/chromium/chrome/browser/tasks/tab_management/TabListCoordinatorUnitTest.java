@@ -29,6 +29,7 @@ import org.junit.runner.RunWith;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 
 import org.chromium.base.supplier.ObservableSuppliers;
 import org.chromium.base.supplier.SettableNullableObservableSupplier;
@@ -59,7 +60,8 @@ public class TabListCoordinatorUnitTest {
     private static final int TAB_ID = 1;
     private static final int RECYCLER_VIEW_SIZE_PX = 800;
 
-    @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
+    @Rule
+    public final MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
 
     @Rule
     public ActivityScenarioRule<TestActivity> mActivityScenarioRule =
@@ -80,8 +82,6 @@ public class TabListCoordinatorUnitTest {
 
     @Before
     public void setUp() {
-        when(mDataProvider.supportsReorder()).thenReturn(true);
-
         mTabModel = new MockTabModel(mProfile, /* delegate= */ null);
 
         mActivityScenarioRule.getScenario().onActivity(activity -> mActivity = activity);
@@ -95,6 +95,9 @@ public class TabListCoordinatorUnitTest {
     }
 
     private TabListCoordinator createCoordinator(@Nullable TabListDataProvider dataProvider) {
+        if (dataProvider != null) {
+            when(dataProvider.supportsReorder()).thenReturn(true);
+        }
         FrameLayout parentView = new FrameLayout(mActivity);
         mActivity.setContentView(parentView);
         return new TabListCoordinator(

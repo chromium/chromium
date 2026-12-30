@@ -10,36 +10,55 @@ import static android.view.KeyEvent.KEYCODE_PAGE_UP;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.anyInt;
-import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
 
 import android.view.KeyEvent;
 
+import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 
 import org.chromium.base.test.BaseRobolectricTestRunner;
+import org.chromium.build.annotations.Nullable;
+import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.tab.Tab;
-import org.chromium.chrome.browser.tabmodel.TabModel;
+import org.chromium.chrome.test.util.browser.tabmodel.MockTabModel;
 import org.chromium.components.tab_groups.TabGroupId;
 
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 /** Unit tests for {@link TabKeyEventHandler}. */
 @RunWith(BaseRobolectricTestRunner.class)
 public class TabKeyEventHandlerUnitTest {
-    @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
+    @Rule
+    public final MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
 
-    @Mock private TabModel mTabModel;
+    @Mock private Profile mProfile;
 
+    private MockTabModel mTabModel;
+    private final Map<TabGroupId, List<Tab>> mTabGroups = new HashMap<>();
     private int mNextTabId = 2748;
-    private int mTabCount;
+
+    @Before
+    public void setUp() {
+        mTabModel =
+                spy(
+                        new MockTabModel(mProfile, /* delegate= */ null) {
+                            @Override
+                            public List<Tab> getTabsInGroup(@Nullable TabGroupId tabGroupId) {
+                                return mTabGroups.getOrDefault(tabGroupId, List.of());
+                            }
+                        });
+    }
 
     @Test
     public void testMoveForwardSingleTab() {
@@ -203,14 +222,7 @@ public class TabKeyEventHandlerUnitTest {
     }
 
     private Tab addTab() {
-        Tab tab = mock(Tab.class);
-        int tabId = mNextTabId++;
-        when(tab.getId()).thenReturn(tabId);
-        when(mTabModel.getTabById(tabId)).thenReturn(tab);
-        int index = mTabCount++;
-        when(mTabModel.indexOf(tab)).thenReturn(index);
-        when(mTabModel.getTabAt(index)).thenReturn(tab);
-        return tab;
+        return mTabModel.addTab(mNextTabId++);
     }
 
     private List<Tab> addTabGroup() {
@@ -218,11 +230,11 @@ public class TabKeyEventHandlerUnitTest {
         Tab tab1 = addTab();
 
         TabGroupId tabGroupId = TabGroupId.generateNew();
-        when(tab0.getTabGroupId()).thenReturn(tabGroupId);
-        when(tab1.getTabGroupId()).thenReturn(tabGroupId);
+        tab0.setTabGroupId(tabGroupId);
+        tab1.setTabGroupId(tabGroupId);
 
         List<Tab> tabs = List.of(tab0, tab1);
-        when(mTabModel.getTabsInGroup(tabGroupId)).thenReturn(tabs);
+        mTabGroups.put(tabGroupId, tabs);
         return tabs;
     }
 }

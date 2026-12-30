@@ -8,7 +8,6 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.times;
@@ -25,6 +24,7 @@ import org.mockito.Captor;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 import org.robolectric.RuntimeEnvironment;
 
 import org.chromium.base.test.BaseRobolectricTestRunner;
@@ -54,7 +54,8 @@ import java.util.Set;
 /** Unit tests for {@link TabListEditorUngroupAction}. */
 @RunWith(BaseRobolectricTestRunner.class)
 public class TabListEditorUngroupActionUnitTest {
-    @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
+    @Rule
+    public final MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
 
     @Mock private SelectionDelegate<TabListEditorItemSelectionId> mSelectionDelegate;
     @Mock private TabUngrouper mTabUngrouper;
@@ -76,7 +77,6 @@ public class TabListEditorUngroupActionUnitTest {
                         ButtonType.TEXT,
                         IconPosition.START);
         mTabModel = spy(new MockTabModel(mProfile, null));
-        when(mTabModel.getTabUngrouper()).thenReturn(mTabUngrouper);
         mAction.configure(() -> mTabModel, mSelectionDelegate, mDelegate, TabListLayoutType.FLAT);
     }
 
@@ -124,7 +124,7 @@ public class TabListEditorUngroupActionUnitTest {
         for (int id : tabIds) {
             tabs.add(mTabModel.addTab(id));
         }
-        when(mTabModel.getRelatedTabList(anyInt())).thenReturn(tabs);
+        when(mTabModel.getTabUngrouper()).thenReturn(mTabUngrouper);
         Set<TabListEditorItemSelectionId> itemIdsSet = new LinkedHashSet<>(itemIds);
         when(mSelectionDelegate.getSelectedItems()).thenReturn(itemIdsSet);
 
