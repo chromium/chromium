@@ -209,6 +209,11 @@ group("metrics_python_tests") {
     "//tools/metrics/python_support/quote_checker.py",
     "//tools/metrics/python_support/quote_checker_test.py",
     "//tools/metrics/python_support/script_checker_test.py",
+
+    # Team-specific presubmit tests (and the PRESUBMIT.py scripts they load)
+    # should go here.
+    "//tools/metrics/histograms/metadata/signin/PRESUBMIT.py",
+    "//tools/metrics/histograms/metadata/signin/PRESUBMIT_test.py",
   ]
 
   data += JSON_TO_STRUCT_FILES + JSON_TO_STRUCT_TEST_FILES
