@@ -37,6 +37,8 @@ OptionButtonBase::OptionButtonBase(int button_width,
                                    /*highlight_on_hover=*/false,
                                    /*highlight_on_focus=*/false);
   SetImageLabelSpacing(image_label_spacing_);
+  SetEnabledTextColors(cros_tokens::kCrosSysOnSurface);
+  SetTextColor(ButtonState::STATE_DISABLED, KColorAshTextDisabledColor);
   views::InstallRectHighlightPathGenerator(this);
   auto* focus_ring = views::FocusRing::Get(this);
   focus_ring->SetOutsetFocusRingDisabled(true);
@@ -88,7 +90,7 @@ gfx::Size OptionButtonBase::GetMinimumSize() const {
 }
 
 void OptionButtonBase::SetLabelColorId(ui::ColorId color_id) {
-  label()->SetEnabledColor(color_id);
+  SetEnabledTextColors(color_id);
 }
 
 void OptionButtonBase::Layout(PassKey) {
@@ -121,12 +123,6 @@ void OptionButtonBase::Layout(PassKey) {
   LayoutSuperclass<Button>(this);
 }
 
-void OptionButtonBase::OnThemeChanged() {
-  views::Button::OnThemeChanged();
-  UpdateImage();
-  UpdateTextColor();
-}
-
 void OptionButtonBase::NotifyClick(const ui::Event& event) {
   switch (click_behavior_) {
     case ClickBehavior::kNone:
@@ -149,11 +145,6 @@ SkColor OptionButtonBase::GetIconImageColor() const {
       selected_ ? kColorAshIconPrimaryDisabledColor
                 : kColorAshIconSecondaryDisabledColor);
   return GetEnabled() ? active_color : disabled_color;
-}
-
-void OptionButtonBase::UpdateTextColor() {
-  SetEnabledTextColors(cros_tokens::kCrosSysOnSurface);
-  SetTextColor(ButtonState::STATE_DISABLED, KColorAshTextDisabledColor);
 }
 
 void OptionButtonBase::SetAndUpdateAccessibleDefaultActionVerb() {

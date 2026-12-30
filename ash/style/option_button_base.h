@@ -69,7 +69,6 @@ class ASH_EXPORT OptionButtonBase : public views::LabelButton {
       const views::SizeBounds& available_size) const override;
   gfx::Size GetMinimumSize() const override;
   void Layout(PassKey) override;
-  void OnThemeChanged() override;
   void NotifyClick(const ui::Event& event) override;
 
  protected:
@@ -83,9 +82,6 @@ class ASH_EXPORT OptionButtonBase : public views::LabelButton {
   virtual bool IsIconOnTheLeftSide() = 0;
 
  private:
-  // Update the label's color based on the enable state.
-  void UpdateTextColor();
-
   void SetAndUpdateAccessibleDefaultActionVerb();
 
   const int min_width_;
