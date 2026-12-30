@@ -2946,7 +2946,7 @@
 <translation id="4137923333452716643">ไฮไลต์ข้อความที่คุณต้องการเปิดในโหมดการอ่าน</translation>
 <translation id="413915106327509564"><ph name="WINDOW_TITLE" /> - เชื่อมต่ออุปกรณ์ HID แล้ว</translation>
 <translation id="4142827529465076053">เก็บ <ph name="PRESET_NAME" /> ไว้แล้ว</translation>
-<translation id="4146026355784316281">เปิดด้วยโปรแกรมดูของระบบทุกครั้ง</translation>
+<translation id="4146026355784316281">เปิดด้วยเครื่องมือดูระบบทุกครั้ง</translation>
 <translation id="4148957013307229264">กำลังติดตั้ง...</translation>
 <translation id="4150201353443180367">การแสดงผล</translation>
 <translation id="4152011295694446843">คุณจะเห็นบุ๊กมาร์กที่นี่</translation>
@@ -3789,7 +3789,7 @@
 <translation id="5057480703570202545">ประวัติการดาวน์โหลด</translation>
 <translation id="5058771692413403640"><ph name="SITE" /> ต้องการยืนยันว่าเป็นคุณ</translation>
 <translation id="5059526285558225588">เลือกสิ่งที่จะแชร์</translation>
-<translation id="5060419232449737386">การตั้งค่าคำบรรยาย</translation>
+<translation id="5060419232449737386">การตั้งค่าคำบรรยายแทนเสียง</translation>
 <translation id="5061347216700970798">{NUM_BOOKMARKS,plural, =1{โฟลเดอร์นี้มีบุ๊กมาร์ก คุณแน่ใจไหมว่าต้องการลบโฟลเดอร์}other{โฟลเดอร์นี้มี # บุ๊กมาร์ก คุณแน่ใจไหมว่าต้องการลบโฟลเดอร์}}</translation>
 <translation id="5061531353537614467">ทุ่งหญ้าทุนดรา</translation>
 <translation id="5062863364865466276">การเคลื่อนไหว</translation>
@@ -5959,7 +5959,7 @@
 <translation id="7419426517282923105">{NUM_ATTEMPTS,plural, =1{PIN ไม่ถูกต้อง พยายามได้อีก 1 ครั้ง}other{PIN ไม่ถูกต้อง พยายามได้อีก # ครั้ง}}</translation>
 <translation id="7419565702166471774">ใช้การเชื่อมต่อที่ปลอดภัยทุกครั้ง</translation>
 <translation id="7421293530411019405">ออกจากกลุ่มแท็บใช่ไหม</translation>
-<translation id="7421925624202799674">&amp;ดูแหล่งที่มาของหน้า</translation>
+<translation id="7421925624202799674">&amp;ดูซอร์สโค้ดของหน้าเว็บ</translation>
 <translation id="7422192691352527311">ค่ากำหนด...</translation>
 <translation id="7425037327577270384">ช่วยฉันเขียน</translation>
 <translation id="7427729970025360383">โปรไฟล์นี้ได้รับการจัดการ</translation>

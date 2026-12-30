@@ -584,7 +584,7 @@
 <translation id="3237087289225714896">標準預先載入模式：</translation>
 <translation id="3242123554343253302">新增 Chrome 設定檔</translation>
 <translation id="3243650379537999343">繪圖</translation>
-<translation id="3244271242291266297">月</translation>
+<translation id="3244271242291266297">MM</translation>
 <translation id="3245429137663807393">如果你一併提供 Chrome 使用報告，這些報告中會包含你造訪的網址</translation>
 <translation id="3248185426436836442">待處理</translation>
 <translation id="3250563604907490871">圖片說明功能將在你連線至 Wi-Fi 後恢復運作</translation>
@@ -849,7 +849,7 @@
 <translation id="4291407919474070700"><ph name="BEGIN_LINK" />在 Android 設定中開啟螢幕鎖定功能<ph name="END_LINK" /></translation>
 <translation id="4293154608148215505">手機</translation>
 <translation id="4295640788982898778">擴充功能已儲存到 Google 帳戶，但系統可能會刪除這部裝置上儲存的相關資料</translation>
-<translation id="4296252229500326964">新增無痕分頁</translation>
+<translation id="4296252229500326964">新無痕分頁</translation>
 <translation id="4298161202289999785"><ph name="TAB_TITLE" />，多選的無痕分頁</translation>
 <translation id="4298388696830689168">連結的網站</translation>
 <translation id="4300632303535881174">前往上一頁</translation>
@@ -1025,7 +1025,7 @@
 <translation id="4923173329789776645">貴機構不建議下載</translation>
 <translation id="4924398189611529766">如果使用無痕模式上網，這部裝置的其他使用者就看不到你的活動，隱私更有保障。<ph name="BEGIN_LINK" />瞭解詳情<ph name="END_LINK" /></translation>
 <translation id="4925120120285606924">螢幕截圖 <ph name="CURRENT_DATE_ISO" /></translation>
-<translation id="4926901776383726965">你可以儲存圖片和檔案，方便離線查看或分享到其他應用程式</translation>
+<translation id="4926901776383726965">你可以儲存圖片和檔案，以離線查看或分享到其他應用程式</translation>
 <translation id="492699891214363151">{BOOKMARKS_COUNT,plural, =1{這 1 個書籤和其他項目只會儲存在這部裝置上。如要在其他裝置上使用，請儲存到 Google 帳戶。}other{這 # 個書籤和其他項目只會儲存在這部裝置上。如要在其他裝置上使用，請儲存到 Google 帳戶。}}</translation>
 <translation id="4932733599132424254">日期</translation>
 <translation id="4943703118917034429">虛擬實境</translation>
@@ -1108,7 +1108,7 @@
 <translation id="5222676887888702881">登出</translation>
 <translation id="5226378907213531272">每次使用車輛時都要解鎖螢幕</translation>
 <translation id="5227554086496586518">輕觸即可查看搜尋結果</translation>
-<translation id="5233638681132016545">新增分頁</translation>
+<translation id="5233638681132016545">新分頁</translation>
 <translation id="5235196193381275927">登入時發生問題</translation>
 <translation id="5246093389635966745">編輯工具列捷徑</translation>
 <translation id="5257142004843671642">調整側邊面板大小</translation>
@@ -1175,7 +1175,7 @@
 <translation id="5532536403031755365">強化防護功能可多添一層安全保障，有效防範線上威脅</translation>
 <translation id="5540127996007641535">{NUM_BOOKMARKS,plural, =1{開啟書籤}other{開啟所有書籤 (#)}}</translation>
 <translation id="5548606607480005320">安全檢查</translation>
-<translation id="5554520618550346933">如果你使用的密碼已公布在網路上，Chrome 就會發出警告。在比對過程中，系統會加密你的密碼和使用者名稱，因此任何人 (包括 Google) 都無法讀取。</translation>
+<translation id="5554520618550346933">如果你使用的密碼已公布在網路上，Chrome 就會發出警告。在這項檢查過程中，系統會加密你的密碼和使用者名稱，因此任何人 (包括 Google) 都無法讀取。</translation>
 <translation id="5555525474779371165">選擇安全瀏覽防護設定</translation>
 <translation id="5556459405103347317">重新載入</translation>
 <translation id="555671485580955310">同步歷史記錄和分頁</translation>
@@ -1190,7 +1190,7 @@
 <translation id="5594132774273121146">使用者與帳戶</translation>
 <translation id="5596627076506792578">更多選項</translation>
 <translation id="5599455543593328020">無痕模式</translation>
-<translation id="5601180634394228718">如需其他會運用資料提升 Chrome 使用體驗的設定，請前往 <ph name="BEGIN_LINK" />Google 服務<ph name="END_LINK" />。</translation>
+<translation id="5601180634394228718">如需瞭解更多設定，查看哪些會運用資料提升 Chrome 體驗，請前往 <ph name="BEGIN_LINK" />Google 服務<ph name="END_LINK" />。</translation>
 <translation id="5601924940067278327">在所有裝置上存取分頁和其他資料</translation>
 <translation id="5611398002774823980">儲存到帳戶</translation>
 <translation id="5614625640221885312">登入帳戶後，就能在所有裝置上存取你的書籤、密碼等資訊</translation>
@@ -1837,7 +1837,7 @@
 <translation id="7951102827450076904">一律開啟下載好的 PDF</translation>
 <translation id="7952148074468405586">進一步瞭解<ph name="BEGIN_LINK" />貴機構可查看或管理的資訊<ph name="END_LINK" /></translation>
 <translation id="7952479614398473176">如要開啟新視窗，請將使用中視窗的總數減少到 <ph name="MAX_WINDOW_COUNT_MINUS_ONE" /> 個以下。</translation>
-<translation id="7956713633345437162">行動版書籤</translation>
+<translation id="7956713633345437162">行動裝置書籤</translation>
 <translation id="7957413488482743710">虛擬卡片可隱藏真正的卡片，協助防範潛在詐欺活動。<ph name="BEGIN_LINK1" />進一步瞭解虛擬卡片<ph name="END_LINK1" /></translation>
 <translation id="7959485987650214982">這部裝置上的分頁</translation>
 <translation id="7959802829514004148">無法下載 PDF</translation>
@@ -1884,7 +1884,7 @@
 <translation id="8079031581361219619">要重新載入網站嗎？</translation>
 <translation id="8084285576995584326">控管 Google 帳戶資料</translation>
 <translation id="8084864785646838999">這裡可能沒有顯示所有歷史記錄，請開啟完整的 Chrome 歷史記錄，才能查看所有記錄。此外，Google 帳戶可能會儲存其他形式的瀏覽記錄，請參閱 <ph name="BEGIN_LINK" />myactivity.google.com<ph name="END_LINK" />。</translation>
-<translation id="8088176524274673045">如要與附近的使用者分享，請讓對方掃描這個 QR 圖碼</translation>
+<translation id="8088176524274673045">如要與附近的使用者分享，請讓對方掃描這個 QR code</translation>
 <translation id="8090732854597034573">如需協助，請找家長幫忙</translation>
 <translation id="8101414242770404289"><ph name="TIME_PERIOD" />期間沒有要關閉的分頁</translation>
 <translation id="810433609302852">提示通知功能宣傳內容和使用步驟的底部功能表</translation>
@@ -2006,7 +2006,7 @@
 <translation id="8493948351860045254">釋出空間</translation>
 <translation id="8497480609928300907">隱私權指南說明</translation>
 <translation id="8505766168025405649">查看下載狀態通知</translation>
-<translation id="8506357771923193001">這裡會顯示你的下載內容</translation>
+<translation id="8506357771923193001">這裡會顯示下載的檔案</translation>
 <translation id="8512053371384421952">你不會再收到「<ph name="DOMAIN" />」的通知。</translation>
 <translation id="8516012719330875537">圖片編輯器</translation>
 <translation id="8517759303731677493">編輯…</translation>
