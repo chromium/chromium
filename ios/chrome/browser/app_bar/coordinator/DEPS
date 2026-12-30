@@ -1,5 +1,6 @@
 include_rules = [
   # keep-sorted start
+  "+components/actor/core/task_source_info.h",
   "+components/search/search.h",
   "+components/signin/public/base/signin_metrics.h",
   "+components/signin/public/identity_manager",
@@ -13,8 +14,8 @@ include_rules = [
   "+ios/chrome/browser/fullscreen/model",
   "+ios/chrome/browser/fullscreen/public",
   "+ios/chrome/browser/fullscreen/ui_bundled",
-  "+ios/chrome/browser/intelligence/actor/model/actor_tab_helper.h",
-  "+ios/chrome/browser/intelligence/actor/public/actor_control_state.h",
+  "+ios/chrome/browser/intelligence/actor/model",
+  "+ios/chrome/browser/intelligence/actor/public",
   "+ios/chrome/browser/intelligence/bwg/metrics",
   "+ios/chrome/browser/intelligence/bwg/model",
   "+ios/chrome/browser/intelligence/bwg/utils",
@@ -32,3 +33,11 @@ include_rules = [
   "+ios/chrome/browser/web/model",
   # keep-sorted end
 ]
+
+specific_include_rules = {
+  r"app_bar_gemini_task_indicator_tracker_unittest\.mm": [
+    # keep-sorted start
+    "+ios/chrome/browser/intelligence/actor/util/actor_test_utils.h",
+    # keep-sorted end
+  ],
+}
