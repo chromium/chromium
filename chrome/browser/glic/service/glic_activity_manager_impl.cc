@@ -19,7 +19,6 @@
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/time/time.h"
-#include "chrome/browser/actor/actor_keyed_service.h"
 #include "chrome/browser/actor/actor_task.h"
 #include "chrome/browser/actor/ui/actor_ui_state_manager.h"
 #include "chrome/browser/glic/host/glic.mojom.h"
@@ -34,6 +33,7 @@
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/common/chrome_features.h"
 #include "chrome/grit/generated_resources.h"
+#include "components/actor/core/task_source_info.h"
 #include "ui/base/l10n/l10n_util.h"
 
 #if !BUILDFLAG(IS_ANDROID)
@@ -755,8 +755,8 @@ bool GlicActivityManagerImpl::MigrateStandaloneTasksToConversations() {
 
 void GlicActivityManagerImpl::SyncActiveActorTaskForConversation(
     const GlicInstance& instance) {
-  auto* actor_service = actor::ActorKeyedService::Get(profile_);
-  if (!actor_service) {
+  auto* ui_state_manager = actor::ui::ActorUiStateManager::Get(profile_);
+  if (!ui_state_manager) {
     return;
   }
 
@@ -765,12 +765,16 @@ void GlicActivityManagerImpl::SyncActiveActorTaskForConversation(
     return;
   }
 
-  const auto active_tasks = actor_service->GetActiveTasks();
-  for (const auto& [task_id, task] : std::views::reverse(active_tasks)) {
-    if (task->GetState() == actor::ActorTask::State::kCreated) {
+  const std::vector<actor::TaskId> active_task_ids =
+      ui_state_manager->GetActiveTaskIds();
+  for (actor::TaskId task_id : std::views::reverse(active_task_ids)) {
+    if (ui_state_manager->GetActorTaskState(task_id) ==
+        actor::ActorTask::State::kCreated) {
       continue;
     }
-    if (GetGeminiConversationId(task->source_info()) == *conv_id) {
+    std::optional<actor::TaskSourceInfo> source_info =
+        ui_state_manager->GetActorTaskSourceInfo(task_id);
+    if (source_info && GetGeminiConversationId(*source_info) == *conv_id) {
       OnActorTaskStateUpdate(task_id);
       return;
     }

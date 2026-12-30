@@ -17,6 +17,8 @@
 #include "chrome/browser/actor/actor_keyed_service_factory.h"
 #include "chrome/browser/actor/actor_keyed_service_fake.h"
 #include "chrome/browser/actor/actor_task.h"
+#include "chrome/browser/actor/actor_task_options.h"
+#include "chrome/browser/actor/actor_test_util.h"
 #include "chrome/browser/actor/ui/actor_ui_state_manager.h"
 #include "chrome/browser/glic/glic_profile_manager.h"
 #include "chrome/browser/glic/host/glic.mojom.h"
@@ -1993,6 +1995,90 @@ TEST_F(GlicUnifiedActivityManagerTest,
   auto error = mojom::ConversationStatus::NewError(std::monostate{});
   manager()->OnInstanceConversationStatusChanged(instance, *error);
   EXPECT_EQ(manager()->activities().at(key).state, GlicActivityState::kFailed);
+}
+
+TEST_F(GlicUnifiedActivityManagerTest,
+       SyncActiveActorTaskSkipsTaskWithoutActivityUi) {
+  testing::NiceMock<MockGlicInstance> instance;
+  const InstanceId instance_id("inst_hidden");
+  ON_CALL(instance, id()).WillByDefault(testing::ReturnRef(instance_id));
+  ON_CALL(instance, conversation_id())
+      .WillByDefault(testing::Return("conv_hidden"));
+  ON_CALL(instance, conversation_title())
+      .WillByDefault(testing::Return("Hidden Task Chat"));
+  ON_CALL(instance, IsShowing()).WillByDefault(testing::Return(false));
+
+  manager()->OnInstanceConversationRegistered(instance);
+  manager()->OnInstanceResponseStarted(instance);
+
+  const actor::TaskSourceInfo source_info(
+      actor::TaskSourceInfo::Client::kGlic,
+      actor::TaskSourceInfo::Conversation{
+          actor::TaskSourceInfo::Conversation::Provider::kGemini,
+          "conv_hidden"});
+  actor::FakeActorFlowDelegate hidden_flow_delegate(
+      {.show_in_task_activity_ui = false});
+  actor::ActorTaskOptions hidden_options;
+  hidden_options.flow_delegate = hidden_flow_delegate.GetWeakPtr();
+  TaskId hidden_task_id = actor_service()->CreateTaskForTesting(
+      source_info, std::move(hidden_options));
+  actor_service()
+      ->GetTask(hidden_task_id)
+      ->Interrupt(
+          /*retain_user_control=*/false,
+          actor::ActorTask::InterruptReason::kWaitingUserConfirmation);
+
+  manager()->OnInstanceResponseStopped(instance,
+                                       mojom::ResponseStopCause::kUnknown);
+
+  const GlicActivityKey key{GlicActivityType::kConversationResponse,
+                            "conv_hidden"};
+  ASSERT_TRUE(manager()->activities().contains(key));
+  EXPECT_FALSE(manager()->activities().at(key).has_actor_task());
+}
+
+TEST_F(GlicUnifiedActivityManagerTest,
+       SyncActiveActorTaskFindsOlderVisibleTaskWhenNewerTaskIsHidden) {
+  testing::NiceMock<MockGlicInstance> instance;
+  const InstanceId instance_id("inst_mixed");
+  ON_CALL(instance, id()).WillByDefault(testing::ReturnRef(instance_id));
+  ON_CALL(instance, conversation_id())
+      .WillByDefault(testing::Return("conv_mixed"));
+  ON_CALL(instance, conversation_title())
+      .WillByDefault(testing::Return("Mixed Task Chat"));
+  ON_CALL(instance, IsShowing()).WillByDefault(testing::Return(false));
+
+  manager()->OnInstanceConversationRegistered(instance);
+  manager()->OnInstanceResponseStarted(instance);
+
+  const actor::TaskSourceInfo source_info(
+      actor::TaskSourceInfo::Client::kGlic,
+      actor::TaskSourceInfo::Conversation{
+          actor::TaskSourceInfo::Conversation::Provider::kGemini,
+          "conv_mixed"});
+  TaskId visible_task_id = actor_service()->CreateTaskForTesting(source_info);
+  actor_service()
+      ->GetTask(visible_task_id)
+      ->Interrupt(
+          /*retain_user_control=*/false,
+          actor::ActorTask::InterruptReason::kWaitingUserConfirmation);
+  actor::FakeActorFlowDelegate hidden_flow_delegate(
+      {.show_in_task_activity_ui = false});
+  actor::ActorTaskOptions hidden_options;
+  hidden_options.flow_delegate = hidden_flow_delegate.GetWeakPtr();
+  TaskId hidden_task_id = actor_service()->CreateTaskForTesting(
+      source_info, std::move(hidden_options));
+  actor_service()
+      ->GetTask(hidden_task_id)
+      ->SetState(actor::ActorTask::State::kActing);
+
+  manager()->OnInstanceResponseStopped(instance,
+                                       mojom::ResponseStopCause::kUnknown);
+
+  const GlicActivityKey key{GlicActivityType::kConversationResponse,
+                            "conv_mixed"};
+  ASSERT_TRUE(manager()->activities().contains(key));
+  EXPECT_EQ(manager()->activities().at(key).task_id, visible_task_id);
 }
 
 namespace {

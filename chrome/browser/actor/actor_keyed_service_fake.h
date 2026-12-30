@@ -25,7 +25,8 @@ class ActorKeyedServiceFake : public ActorKeyedService {
   ~ActorKeyedServiceFake() override;
 
   // Creates a task created by `source_info`. Uses default-duration options
-  // if `options` is not set.
+  // if `options` is not set. When `options` does not specify `flow_delegate`,
+  // defaults to a delegate with `show_in_task_activity_ui` enabled.
   TaskId CreateTaskForTesting(
       const TaskSourceInfo& source_info = TestTaskSourceInfo(),
       std::optional<ActorTaskOptions> options = std::nullopt);
@@ -54,6 +55,10 @@ class ActorKeyedServiceFake : public ActorKeyedService {
 
   MockPolicyChecker no_enterprise_policy_checker_{
       EnterprisePolicyChecker::UrlBlockReason::kNotBlocked};
+
+  // Used by CreateTaskForTesting() when options do not specify a flow delegate.
+  FakeActorFlowDelegate default_flow_delegate_{
+      {.show_browser_ui = true, .show_in_task_activity_ui = true}};
 
   raw_ptr<Profile> profile_;
 

@@ -1211,4 +1211,17 @@ ScopedUnmanagedForTesting::ScopedUnmanagedForTesting(Profile* profile)
 
 ScopedUnmanagedForTesting::~ScopedUnmanagedForTesting() = default;
 
+FakeActorFlowDelegate::FakeActorFlowDelegate(ActorTaskUiOptions ui_options)
+    : ui_options_(ui_options) {}
+
+FakeActorFlowDelegate::~FakeActorFlowDelegate() = default;
+
+ActorTaskUiOptions FakeActorFlowDelegate::GetUiOptions() const {
+  return ui_options_;
+}
+
+base::WeakPtr<ActorFlowDelegate> FakeActorFlowDelegate::GetWeakPtr() {
+  return weak_ptr_factory_.GetWeakPtr();
+}
+
 }  // namespace actor

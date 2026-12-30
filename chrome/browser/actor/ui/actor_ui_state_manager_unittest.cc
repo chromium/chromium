@@ -9,6 +9,7 @@
 #include "chrome/browser/actor/actor_keyed_service_factory.h"
 #include "chrome/browser/actor/actor_keyed_service_fake.h"
 #include "chrome/browser/actor/actor_surface_registry.h"
+#include "chrome/browser/actor/actor_task_options.h"
 #include "chrome/browser/actor/actor_test_util.h"
 #include "chrome/browser/actor/ui/actor_ui_state_manager_interface.h"
 #include "chrome/browser/actor/ui/test_support/mock_actor_ui_tab_controller.h"
@@ -221,6 +222,36 @@ TEST_F(ActorUiStateManagerTest, SingleTask_RapidTaskStateChanges_Debounced) {
 
   task_environment().FastForwardBy(kProfileScopedUiUpdateDebounceDelay);
   EXPECT_EQ(callback_count, 1);
+}
+
+TEST_F(ActorUiStateManagerTest,
+       GetActiveTaskIds_ReturnsOnlyActivityUiTasksInAscendingOrder) {
+  FakeActorFlowDelegate visible_flow_delegate(
+      {.show_in_task_activity_ui = true});
+  auto create_visible_task = [&]() {
+    ActorTaskOptions options;
+    options.flow_delegate = visible_flow_delegate.GetWeakPtr();
+    return actor_keyed_service()->CreateTaskWithOptionsForTesting(
+        TestTaskSourceInfo(), NoEnterprisePolicyChecker(), std::move(options));
+  };
+
+  TaskId visible_1 = create_visible_task();
+  actor_keyed_service()->CreateTaskWithOptionsForTesting(
+      TestTaskSourceInfo(), NoEnterprisePolicyChecker(), {});
+  TaskId visible_2 = create_visible_task();
+
+  EXPECT_EQ(actor_ui_state_manager()->GetActiveTaskIds(),
+            (std::vector<TaskId>{visible_1, visible_2}));
+}
+
+TEST_F(ActorUiStateManagerTest, GetActiveTaskIds_ExcludesStoppedTask) {
+  TaskId task_id = actor_keyed_service()->CreateTaskForTesting();
+  ASSERT_EQ(actor_ui_state_manager()->GetActiveTaskIds(),
+            std::vector<TaskId>{task_id});
+  StopActorTask(task_id);
+  ASSERT_TRUE(actor_ui_state_manager()->GetActorTaskState(task_id).has_value());
+
+  EXPECT_TRUE(actor_ui_state_manager()->GetActiveTaskIds().empty());
 }
 
 TEST_F(ActorUiStateManagerTest, OnActorTaskState_kCreatedNewStateCrashes) {

@@ -17,11 +17,13 @@
 
 #include "base/base64.h"
 #include "base/callback_list.h"
+#include "base/memory/weak_ptr.h"
 #include "base/scoped_observation.h"
 #include "base/strings/strcat.h"
 #include "base/test/test_future.h"
 #include "base/time/time.h"
 #include "base/types/expected.h"
+#include "chrome/browser/actor/actor_flow_delegate.h"
 #include "chrome/browser/actor/actor_proto_conversion.h"
 #include "chrome/browser/actor/actor_surface_tab_helper.h"
 #include "chrome/browser/actor/actor_task.h"
@@ -640,6 +642,23 @@ class ScopedUnmanagedForTesting {
       platform_override_;
   std::unique_ptr<policy::ScopedManagementServiceOverrideForTesting>
       profile_override_;
+};
+
+// Flow delegate for tests that returns configured UI options.
+class FakeActorFlowDelegate final : public ActorFlowDelegate {
+ public:
+  explicit FakeActorFlowDelegate(ActorTaskUiOptions ui_options = {});
+  FakeActorFlowDelegate(const FakeActorFlowDelegate&) = delete;
+  FakeActorFlowDelegate& operator=(const FakeActorFlowDelegate&) = delete;
+  ~FakeActorFlowDelegate() override;
+
+  // ActorFlowDelegate:
+  ActorTaskUiOptions GetUiOptions() const override;
+  base::WeakPtr<ActorFlowDelegate> GetWeakPtr() override;
+
+ private:
+  const ActorTaskUiOptions ui_options_;
+  base::WeakPtrFactory<FakeActorFlowDelegate> weak_ptr_factory_{this};
 };
 
 }  // namespace actor

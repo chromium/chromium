@@ -4,6 +4,7 @@
 
 #include "chrome/browser/actor/ui/actor_ui_state_manager.h"
 
+#include <algorithm>
 #include <utility>
 
 #include "base/logging.h"
@@ -118,6 +119,10 @@ void LogUiChangeError(bool result) {
     LOG(DFATAL)
         << "Unexpected error when trying to update actor ui components.";
   }
+}
+
+bool ShouldTaskShowInActivityUi(const ActorTask& task) {
+  return task.ui_options().show_in_task_activity_ui;
 }
 
 #if !BUILDFLAG(SKIP_ANDROID_UNMIGRATED_ACTOR_FILES)
@@ -535,6 +540,13 @@ std::optional<actor::ActorTask::InterruptReason>
 ActorUiStateManager::GetActorTaskInterruptReason(TaskId id) {
   ActorTask* task = actor_service_->GetTask(id);
   return task ? task->GetInterruptReason() : std::nullopt;
+}
+
+std::vector<TaskId> ActorUiStateManager::GetActiveTaskIds() const {
+  std::vector<TaskId> task_ids =
+      actor_service_->FindTaskIdsInActive(&ShouldTaskShowInActivityUi);
+  std::ranges::sort(task_ids);
+  return task_ids;
 }
 
 size_t ActorUiStateManager::GetInactiveTaskCount() {

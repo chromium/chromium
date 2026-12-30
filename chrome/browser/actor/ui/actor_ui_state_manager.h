@@ -132,6 +132,10 @@ class ActorUiStateManager : public ActorUiStateManagerInterface,
   // Gets the source info of a given task, including recently stopped tasks.
   std::optional<TaskSourceInfo> GetActorTaskSourceInfo(TaskId id);
 
+  // Returns the IDs of active tasks with `show_in_task_activity_ui` in
+  // ascending TaskId order.
+  std::vector<TaskId> GetActiveTaskIds() const;
+
   // Gets the number of inactive tasks (finished and failed). Cancelled tasks
   // are not included in this count.
   size_t GetInactiveTaskCount();

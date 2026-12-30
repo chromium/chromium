@@ -97,6 +97,10 @@ TaskId ActorKeyedServiceFake::CreateTaskForTesting(  // IN-TEST
           base::BindRepeating(MakeOkResult,
                               /*requires_page_stabilization=*/true)));
 
+  if (!options->flow_delegate) {
+    options->flow_delegate = default_flow_delegate_.GetWeakPtr();
+  }
+
   return ActorKeyedService::CreateTaskForTesting(  // IN-TEST
       std::move(ui_event_dispatcher), source_info,
       &no_enterprise_policy_checker_, std::move(*options));
