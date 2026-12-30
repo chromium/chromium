@@ -99,105 +99,6 @@ dictionary TaskPermissions {
   sequence<DOMString> allowedOrigins;
 };
 
-// Identifies who granted permission for an agent to navigate to an origin.
-enum OriginPermissionSource {
-  // Explicitly granted by the user (for example, via a permission prompt or
-  // browser settings).
-  "user",
-  // Granted automatically by Chrome (for example, via auto-approve settings).
-  "chrome",
-  // Granted by the agent's own self-critic review.
-  "agent",
-  // Granted by an enterprise policy.
-  "enterprise_policy"
-};
-
-// ============================================================================
-// PROTOTYPE ONLY -- SECURITY REVIEW REQUIRED BEFORE ANY FEATURE FLAG FLIP
-//
-// The per-agent origin-settings and writeable-tab navigation review APIs
-// (`AgentOriginSettings`, `getOriginSettings`, `setOriginSettings`,
-// `getTaskAllowedOrigins`, `onNavigationReviewRequested`, and
-// `respondToNavigationReview`) exist strictly for prototyping and figuring out
-// the trust boundary across the four origin-control layers (user, enterprise
-// policy, Chrome, and agent), gated behind disabled-by-default feature flags
-// (`features::kAgents`, `features::kAgentsOriginGating`, and
-// `extensions_features::kApiAgent`). They MUST undergo a dedicated security
-// review prior to any feature flag flip or rollout.
-//
-// Trust boundary note: `getOriginSettings()` and `setOriginSettings()` are
-// scoped strictly to the calling agent's own per-agent origin settings and can
-// never read or modify global user settings (`chrome://settings/ai/agents`),
-// enterprise policy, or Chrome-level navigation policy checks.
-// ============================================================================
-
-// Per-agent always-allowed and always-disallowed HTTP(S) origin lists owned by
-// the calling agent.
-dictionary AgentOriginSettings {
-  // Canonical HTTP(S) origins this agent prefers to allow without invoking its
-  // per-navigation self-critic (still subject to enterprise policy, global
-  // user disallow settings, and Chrome's navigation policy checks).
-  sequence<DOMString> alwaysAllowedOrigins;
-
-  // Canonical HTTP(S) origins this agent disallows navigating to. Takes
-  // precedence over <code>alwaysAllowedOrigins</code>.
-  sequence<DOMString> alwaysDisallowedOrigins;
-};
-
-// An origin an agent task is allowed to navigate to, together with who granted
-// permission.
-dictionary AllowedOrigin {
-  // Canonical serialized HTTP(S) origin (for example,
-  // <code>"https://example.com"</code>).
-  required DOMString origin;
-
-  // Entity that granted permission for this origin.
-  required OriginPermissionSource grantedBy;
-};
-
-// Decision returned by an agent's self-critic for a writeable-tab navigation
-// review request.
-enum NavigationReviewDecision {
-  // Allow the navigation and grant its origin to the active task for the rest
-  // of the task.
-  // TODO(crbug.com/593046030): Evaluate whether to add a per-navigation allow
-  // decision in addition to origin-scoped task grants.
-  "allow",
-  // Block and cancel the navigation.
-  "deny",
-  // Ask the user via Chrome's permission banner/prompt before allowing.
-  "prompt"
-};
-
-// Details of a pending navigation in a writeable tab forwarded to the owning
-// agent for self-critic review.
-dictionary NavigationReviewRequest {
-  // Opaque identifier to pass back to
-  // <code>chrome.agent.respondToNavigationReview()</code>.
-  required DOMString requestId;
-
-  // Conversation owning the active task that has write access to the tab.
-  required DOMString conversationId;
-
-  // Browser tab ID of the navigating writeable tab.
-  required long tabId;
-
-  // Destination URL of the navigation or redirect.
-  required DOMString url;
-
-  // Last committed URL of the tab before this navigation, if any.
-  DOMString sourceUrl;
-
-  // Whether this review is for a server redirect rather than the initial
-  // request.
-  required boolean isRedirect;
-
-  // Whether the navigation was initiated via a browser automation / extension
-  // API such as BiDi or <code>chrome.tabs.update()</code>
-  // (<code>true</code>) or by the page renderer (<code>false</code>).
-  required boolean isApiInitiated;
-};
-
 // Result of <code>chrome.agent.queryTaskPermissions()</code>, partitioning the
 // queried permissions into those that are already granted or can be granted
 // without prompting and those that are not. All three lists in each
@@ -300,15 +201,6 @@ interface OnFlyoutActionEvent : ExtensionEvent {
   static boolean hasListener(OnFlyoutActionListener listener);
 };
 
-callback OnNavigationReviewRequestedListener = undefined (
-    NavigationReviewRequest request);
-
-interface OnNavigationReviewRequestedEvent : ExtensionEvent {
-  static undefined addListener(OnNavigationReviewRequestedListener listener);
-  static undefined removeListener(OnNavigationReviewRequestedListener listener);
-  static boolean hasListener(OnNavigationReviewRequestedListener listener);
-};
-
 // Use the <code>chrome.agent</code> API to surface agent state in the browser
 // UI.
 interface Agent {
@@ -349,55 +241,6 @@ interface Agent {
   // |Returns|: Resolves once the task permissions have been updated.
   static Promise<undefined> setTaskPermissions(DOMString conversationId,
                                                TaskPermissions permissions);
-
-  // Returns the calling agent's own per-agent origin settings (never global
-  // user settings).
-  // |Returns|: Resolves with the calling agent's canonicalized origin lists.
-  // |PromiseValue|: settings
-  static Promise<AgentOriginSettings> getOriginSettings();
-
-  // Updates the calling agent's own per-agent origin settings. Omitted fields
-  // are left unchanged; provided lists replace the corresponding stored list
-  // for this agent only (never global user settings). Disallowed origins take
-  // precedence over allowed origins. Rejects if any entry is not a valid
-  // HTTP(S) origin or exceeds the list limit.
-  // |settings|: The per-agent origin lists to update.
-  // |Returns|: Resolves with the resulting canonicalized origin settings.
-  // |PromiseValue|: settings
-  static Promise<AgentOriginSettings> setOriginSettings(
-      AgentOriginSettings settings);
-
-  // Returns the list of origins the task in <code>conversationId</code> is
-  // allowed to navigate to (combining enterprise policy, profile-wide user
-  // always-allowed settings, task-scoped grants, and per-agent always-allowed
-  // settings, minus any disallowed origins), along with who granted each
-  // permission. While a task is active, returns live origins; after
-  // <code>stopTask()</code>, returns the in-memory snapshot captured when the
-  // most recent task stopped (retained for the browser session alongside
-  // conversation state until a new task starts in the conversation).
-  // TODO(crbug.com/593046030): Decide before launch whether this getter should
-  // only return origins this task requested or was granted instead of exposing
-  // the shared profile-wide always-allowed list across agents or revealing
-  // global user/policy always-disallowed origins by filtering out per-agent
-  // entries (and align prompt skipping in startTask/setTaskPermissions with
-  // that decision).
-  // |conversationId|: Identifies the conversation. Must be non-empty, at most
-  // 256 characters, and match an existing conversation with an active or
-  // previously stopped task.
-  // |Returns|: Resolves with the allowed origins and their grant sources.
-  // |PromiseValue|: origins
-  static Promise<sequence<AllowedOrigin>> getTaskAllowedOrigins(
-      DOMString conversationId);
-
-  // Responds to a pending <code>onNavigationReviewRequested</code> event from
-  // the agent's self-critic.
-  // |requestId|: Opaque <code>requestId</code> from the review event.
-  // |decision|: Whether to allow the navigation, deny it, or show Chrome's
-  // permission prompt/banner.
-  // |Returns|: Resolves once the decision has been accepted.
-  static Promise<undefined> respondToNavigationReview(
-      DOMString requestId,
-      NavigationReviewDecision decision);
 
   // Queries which of <code>permissions</code> are already granted or can be
   // granted without prompting for <code>conversationId</code> (including active
@@ -459,12 +302,6 @@ interface Agent {
   // browser UI. Only the agent whose menu it is receives the event.
   static attribute OnFlyoutActionEvent onFlyoutAction;
 
-  // Fired when a writeable tab in an active task attempts a navigation to an
-  // unlisted origin after passing Chrome's navigation policy check, allowing
-  // the agent's self-critic to allow, deny, or request a user prompt via
-  // <code>chrome.agent.respondToNavigationReview()</code>.
-  static attribute OnNavigationReviewRequestedEvent
-      onNavigationReviewRequested;
 };
 
 partial interface Browser {

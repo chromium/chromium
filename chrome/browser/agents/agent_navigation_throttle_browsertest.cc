@@ -830,19 +830,18 @@ IN_PROC_BROWSER_TEST_F(
     "agent": {}
   })");
   dir->WriteFile(FILE_PATH_LITERAL("background.js"), R"(
-    chrome.agent.onNavigationReviewRequested.addListener((request) => {
+    chrome.agent.tasks.onNavigationReviewRequested.addListener((request) => {
       const url = new URL(request.url);
       let decision = 'deny';
-      if (url.hostname === 'critic-allow.example' && request.isApiInitiated) {
+      if (url.hostname === 'critic-allow.example' &&
+          request.initiator === 'agent') {
         decision = 'allow';
-      } else if (url.hostname === 'critic-prompt-ok.example' ||
-                 url.hostname === 'critic-prompt-no.example') {
-        decision = 'prompt';
       } else if (url.hostname === 'redirect-deny.example' &&
-                 request.isRedirect && request.isApiInitiated) {
-        decision = 'deny';
+                 request.initiator === 'agent') {
+        decision = request.isRedirect ? 'deny' : 'allow';
       }
-      chrome.agent.respondToNavigationReview(request.requestId, decision);
+      chrome.agent.tasks.respondToNavigationReview(
+          request.requestId, decision);
     });
     chrome.test.sendMessage('critic-ready');
   )");
@@ -856,10 +855,6 @@ IN_PROC_BROWSER_TEST_F(
       embedded_test_server()->GetURL("critic-allow.example", "/empty.html");
   const GURL deny_url =
       embedded_test_server()->GetURL("critic-deny.example", "/empty.html");
-  const GURL prompt_ok_url =
-      embedded_test_server()->GetURL("critic-prompt-ok.example", "/empty.html");
-  const GURL prompt_no_url =
-      embedded_test_server()->GetURL("critic-prompt-no.example", "/empty.html");
   const GURL redirect_target =
       embedded_test_server()->GetURL("redirect-deny.example", "/empty.html");
   const GURL redirect_url = embedded_test_server()->GetURL(
@@ -872,16 +867,6 @@ IN_PROC_BROWSER_TEST_F(
   ASSERT_NO_FATAL_FAILURE(
       StartTaskForExtension(ext->id(), std::move(permissions)));
 
-  int banner_calls = 0;
-  service()->SetNavigationPermissionBannerCallback(
-      base::BindLambdaForTesting([&](const NavigationReviewRequest& request,
-                                     base::OnceCallback<void(bool)> callback) {
-        ++banner_calls;
-        std::move(callback).Run(request.destination_url.host() ==
-                                "critic-prompt-ok.example");
-        return base::OnceClosure();
-      }));
-
   // 1) Self-critic "allow" permits API navigation and grants kAgent origin.
   EXPECT_EQ(net::OK, NavigateFromApi(allow_url));
   EXPECT_EQ(allow_url, web_contents()->GetLastCommittedURL());
@@ -890,30 +875,20 @@ IN_PROC_BROWSER_TEST_F(
   EXPECT_FALSE(content::NavigateToURLFromRenderer(web_contents(), deny_url));
   EXPECT_EQ(allow_url, web_contents()->GetLastCommittedURL());
 
-  // 3) Self-critic "prompt" triggers Chrome permission banner stub.
-  EXPECT_EQ(net::ERR_ABORTED, NavigateFromApi(prompt_no_url));
-  EXPECT_EQ(1, banner_calls);
-  EXPECT_TRUE(
-      content::NavigateToURLFromRenderer(web_contents(), prompt_ok_url));
-  EXPECT_EQ(2, banner_calls);
-  EXPECT_EQ(prompt_ok_url, web_contents()->GetLastCommittedURL());
-
-  // 4) Server redirect from allowed origin to denied origin is caught by
+  // 3) Server redirect from allowed origin to denied origin is caught by
   // self-critic with `isRedirect: true`.
   EXPECT_EQ(net::ERR_ABORTED, NavigateFromApi(redirect_url));
-  EXPECT_EQ(prompt_ok_url, web_contents()->GetLastCommittedURL());
+  EXPECT_EQ(allow_url, web_contents()->GetLastCommittedURL());
 
-  // 5) Verify provenance recorded in `GetTaskAllowedOrigins()`.
+  // 4) Verify provenance recorded in `GetTaskAllowedOrigins()`.
   std::optional<std::vector<AllowedOriginEntry>> allowed =
       service()->GetTaskAllowedOrigins(ext->id(), "conv-1");
   ASSERT_TRUE(allowed.has_value());
-  ASSERT_EQ(2u, allowed->size());
+  ASSERT_EQ(1u, allowed->size());
   EXPECT_EQ(url::Origin::Create(allow_url), (*allowed)[0].origin);
   EXPECT_EQ(OriginPermissionSource::kAgent, (*allowed)[0].granted_by);
-  EXPECT_EQ(url::Origin::Create(prompt_ok_url), (*allowed)[1].origin);
-  EXPECT_EQ(OriginPermissionSource::kUser, (*allowed)[1].granted_by);
 
-  // 6) Pausing actuation lets user renderer navigations proceed even to
+  // 5) Pausing actuation lets user renderer navigations proceed even to
   // origins the self-critic would deny.
   ASSERT_TRUE(service()->PauseTabActuation(active_tab_handle()));
   EXPECT_TRUE(content::NavigateToURLFromRenderer(web_contents(), deny_url));
@@ -986,7 +961,7 @@ IN_PROC_BROWSER_TEST_F(
   ASSERT_TRUE(service()->StopTask(no_listener_ext->id(), "conv-1"));
 
   // 2) With a self-critic listener, `chrome.tabs.update()` arrives with
-  // `isApiInitiated === true` and is blocked while actuation is paused.
+  // `initiator === 'agent'` and is blocked while actuation is paused.
   ExtensionTestMessageListener ready_listener("tabs-update-critic-ready");
   auto dir = std::make_unique<extensions::TestExtensionDir>();
   dir->WriteManifest(R"({
@@ -998,12 +973,12 @@ IN_PROC_BROWSER_TEST_F(
     "agent": {}
   })");
   dir->WriteFile(FILE_PATH_LITERAL("background.js"), R"(
-    chrome.agent.onNavigationReviewRequested.addListener((request) => {
+    chrome.agent.tasks.onNavigationReviewRequested.addListener((request) => {
       const url = new URL(request.url);
-      const allow = request.isApiInitiated === true &&
+      const allow = request.initiator === 'agent' &&
           (url.hostname === 'tabs-update-allow.example' ||
            url.hostname === 'tabs-update-allow-2.example');
-      chrome.agent.respondToNavigationReview(
+      chrome.agent.tasks.respondToNavigationReview(
           request.requestId, allow ? 'allow' : 'deny');
     });
     chrome.test.sendMessage('tabs-update-critic-ready');
@@ -1052,11 +1027,11 @@ IN_PROC_BROWSER_TEST_F(
   })");
   dir->WriteFile(FILE_PATH_LITERAL("panel.html"), "<!doctype html>panel");
   dir->WriteFile(FILE_PATH_LITERAL("background.js"), R"(
-    chrome.agent.onNavigationReviewRequested.addListener((request) => {
+    chrome.agent.tasks.onNavigationReviewRequested.addListener((request) => {
       const url = new URL(request.url);
       const allow = url.hostname === 'critic-allow.example' ||
                     url.hostname === 'critic-allow-2.example';
-      chrome.agent.respondToNavigationReview(
+      chrome.agent.tasks.respondToNavigationReview(
           request.requestId, allow ? 'allow' : 'deny');
     });
     chrome.test.sendMessage('cobrowse-critic-ready');
@@ -1143,10 +1118,6 @@ IN_PROC_BROWSER_TEST_F(AgentNavigationThrottleBrowserTest,
   })");
   dir->WriteFile(FILE_PATH_LITERAL("background.js"), R"(
     const seen = [];
-    // Legacy listener must be skipped when a v4 listener is registered.
-    chrome.agent.onNavigationReviewRequested.addListener(() => {
-      seen.push('legacy');
-    });
     chrome.agent.tasks.onNavigationReviewRequested.addListener((request) => {
       const host = new URL(request.url).hostname;
       seen.push(`${host}:${request.initiator}`);

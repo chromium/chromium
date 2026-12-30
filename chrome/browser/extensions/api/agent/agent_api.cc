@@ -104,11 +104,6 @@ constexpr char kConversationNotFoundError[] = "Conversation not found: *.";
 constexpr char kTaskAlreadyActiveError[] =
     "Conversation already has an active task: *.";
 constexpr char kNoActiveTaskError[] = "Conversation has no active task: *.";
-constexpr char kNoTaskAllowedOriginsError[] =
-    "Conversation has no active or completed task: *.";
-constexpr char kNavigationReviewNotFoundError[] =
-    "Navigation review request not found: *.";
-constexpr char kInvalidOriginSettingsError[] = "Invalid origin settings.";
 constexpr char kSessionAttachFailedError[] =
     "Session not found or already attached: *.";
 constexpr char kInvalidLastActivityTimeError[] =
@@ -356,70 +351,6 @@ base::expected<agents::Agent::Conversation::Task, std::string> ParseTask(
   task.description = std::move(description);
   task.permissions = std::move(permissions);
   return task;
-}
-
-api::agent::AgentOriginSettings ToApiAgentOriginSettings(
-    const agents::AgentOriginSettings& settings) {
-  api::agent::AgentOriginSettings api_settings;
-  api_settings.always_allowed_origins.emplace();
-  api_settings.always_allowed_origins->reserve(
-      settings.always_allowed_origins.size());
-  for (const url::Origin& origin : settings.always_allowed_origins) {
-    api_settings.always_allowed_origins->push_back(origin.Serialize());
-  }
-  api_settings.always_disallowed_origins.emplace();
-  api_settings.always_disallowed_origins->reserve(
-      settings.always_disallowed_origins.size());
-  for (const url::Origin& origin : settings.always_disallowed_origins) {
-    api_settings.always_disallowed_origins->push_back(origin.Serialize());
-  }
-  return api_settings;
-}
-
-base::expected<std::vector<url::Origin>, std::string> ParsePerAgentOriginList(
-    const std::vector<std::string>& raw_origins) {
-  if (raw_origins.size() > agents::kMaxPerAgentOriginListSize) {
-    return base::unexpected(ErrorUtils::FormatErrorMessage(
-        kTooManyOriginsError,
-        base::NumberToString(agents::kMaxPerAgentOriginListSize)));
-  }
-  std::vector<url::Origin> origins;
-  origins.reserve(raw_origins.size());
-  for (const std::string& raw : raw_origins) {
-    ASSIGN_OR_RETURN(url::Origin parsed, ParseOrigin(raw));
-    origins.push_back(std::move(parsed));
-  }
-  return origins;
-}
-
-api::agent::OriginPermissionSource ToApiOriginPermissionSource(
-    agents::OriginPermissionSource source) {
-  switch (source) {
-    case agents::OriginPermissionSource::kUser:
-      return api::agent::OriginPermissionSource::kUser;
-    case agents::OriginPermissionSource::kChrome:
-      return api::agent::OriginPermissionSource::kChrome;
-    case agents::OriginPermissionSource::kAgent:
-      return api::agent::OriginPermissionSource::kAgent;
-    case agents::OriginPermissionSource::kEnterprisePolicy:
-      return api::agent::OriginPermissionSource::kEnterprisePolicy;
-  }
-  NOTREACHED();
-}
-
-agents::NavigationReviewDecision FromApiNavigationReviewDecision(
-    api::agent::NavigationReviewDecision decision) {
-  switch (decision) {
-    case api::agent::NavigationReviewDecision::kAllow:
-      return agents::NavigationReviewDecision::kAllow;
-    case api::agent::NavigationReviewDecision::kDeny:
-      return agents::NavigationReviewDecision::kDeny;
-    case api::agent::NavigationReviewDecision::kPrompt:
-      return agents::NavigationReviewDecision::kPrompt;
-    case api::agent::NavigationReviewDecision::kNone:
-      break;
-  }
-  NOTREACHED();
 }
 
 api::agent::FlyoutActionType ToApiFlyoutActionType(
@@ -682,14 +613,8 @@ void AgentAPI::Shutdown() {
 agents::NavigationReviewDispatchResult
 AgentAPI::DispatchNavigationReviewRequest(
     const agents::NavigationReviewRequest& request) {
-  EventRouter* event_router = EventRouter::Get(browser_context_);
-  CHECK(event_router);
-  const bool has_v4_listener = HasAgentTasksNavigationReviewListener(
-      browser_context_, request.extension_id);
-  if (!has_v4_listener &&
-      !event_router->ExtensionHasEventListener(
-          request.extension_id,
-          api::agent::OnNavigationReviewRequested::kEventName)) {
+  if (!HasAgentTasksNavigationReviewListener(browser_context_,
+                                             request.extension_id)) {
     return agents::NavigationReviewDispatchResult::kNoListener;
   }
   std::optional<int> tab_id = request.headless_tab_id
@@ -698,33 +623,8 @@ AgentAPI::DispatchNavigationReviewRequest(
   if (!tab_id) {
     return agents::NavigationReviewDispatchResult::kFailed;
   }
-
-  // Prefer the v4 listener when both are registered so they do not race on the
-  // same `request_id`.
-  if (has_v4_listener) {
-    DispatchAgentTasksNavigationReviewRequested(browser_context_, request,
-                                                *tab_id);
-  } else {
-    api::agent::NavigationReviewRequest api_request;
-    api_request.request_id = request.request_id;
-    api_request.conversation_id = request.conversation_id;
-    api_request.tab_id = *tab_id;
-    api_request.url = request.destination_url.spec();
-    if (!request.source_url.is_empty()) {
-      api_request.source_url = request.source_url.spec();
-    }
-    api_request.is_redirect = request.is_redirect;
-    api_request.is_api_initiated = request.is_api_initiated;
-
-    auto event = std::make_unique<Event>(
-        events::AGENT_ON_NAVIGATION_REVIEW_REQUESTED,
-        api::agent::OnNavigationReviewRequested::kEventName,
-        base::MakeRefCounted<EventArgs>(
-            api::agent::OnNavigationReviewRequested::Create(api_request)),
-        browser_context_);
-    event_router->DispatchEventToExtension(request.extension_id,
-                                           std::move(event));
-  }
+  DispatchAgentTasksNavigationReviewRequested(browser_context_, request,
+                                              *tab_id);
   return agents::NavigationReviewDispatchResult::kDispatched;
 }
 
@@ -1194,146 +1094,6 @@ void AgentSetTaskPermissionsFunction::OnPermissionDecision(
   RefreshCommittedPersistedPermissions(*context->service, extension_id(),
                                        implicit_permissions);
   Respond(NoArguments());
-}
-
-AgentGetOriginSettingsFunction::AgentGetOriginSettingsFunction() = default;
-AgentGetOriginSettingsFunction::~AgentGetOriginSettingsFunction() = default;
-
-ExtensionFunction::ResponseAction AgentGetOriginSettingsFunction::Run() {
-  EXTENSION_FUNCTION_VALIDATE(extension());
-
-  agents::AgentService* service = agents::AgentServiceFactory::GetForProfile(
-      Profile::FromBrowserContext(browser_context()));
-  if (!service) {
-    return RespondNow(Error(kAgentsNotAvailableError));
-  }
-  std::optional<agents::AgentOriginSettings> settings =
-      service->GetAgentOriginSettings(extension_id());
-  if (!settings.has_value()) {
-    return RespondNow(Error(kAgentsNotAvailableError));
-  }
-  return RespondNow(ArgumentList(api::agent::GetOriginSettings::Results::Create(
-      ToApiAgentOriginSettings(*settings))));
-}
-
-AgentSetOriginSettingsFunction::AgentSetOriginSettingsFunction() = default;
-AgentSetOriginSettingsFunction::~AgentSetOriginSettingsFunction() = default;
-
-ExtensionFunction::ResponseAction AgentSetOriginSettingsFunction::Run() {
-  EXTENSION_FUNCTION_VALIDATE(extension());
-  std::optional<api::agent::SetOriginSettings::Params> params =
-      api::agent::SetOriginSettings::Params::Create(args());
-  EXTENSION_FUNCTION_VALIDATE(params);
-
-  ASSIGN_OR_RETURN(
-      agents::AgentService * service,
-      ResolveAgentService(browser_context(), extension_id()),
-      [&](std::string error) { return RespondNow(Error(std::move(error))); });
-
-  std::optional<std::vector<url::Origin>> always_allowed;
-  if (params->settings.always_allowed_origins) {
-    base::expected<std::vector<url::Origin>, std::string> parsed =
-        ParsePerAgentOriginList(*params->settings.always_allowed_origins);
-    if (!parsed.has_value()) {
-      return RespondNow(Error(std::move(parsed.error())));
-    }
-    always_allowed = std::move(*parsed);
-  }
-
-  std::optional<std::vector<url::Origin>> always_disallowed;
-  if (params->settings.always_disallowed_origins) {
-    base::expected<std::vector<url::Origin>, std::string> parsed =
-        ParsePerAgentOriginList(*params->settings.always_disallowed_origins);
-    if (!parsed.has_value()) {
-      return RespondNow(Error(std::move(parsed.error())));
-    }
-    always_disallowed = std::move(*parsed);
-  }
-
-  std::optional<agents::AgentOriginSettings> updated =
-      service->SetAgentOriginSettings(extension_id(), always_allowed,
-                                      always_disallowed);
-  if (!updated.has_value()) {
-    return RespondNow(Error(kInvalidOriginSettingsError));
-  }
-  return RespondNow(ArgumentList(api::agent::SetOriginSettings::Results::Create(
-      ToApiAgentOriginSettings(*updated))));
-}
-
-AgentGetTaskAllowedOriginsFunction::AgentGetTaskAllowedOriginsFunction() =
-    default;
-AgentGetTaskAllowedOriginsFunction::~AgentGetTaskAllowedOriginsFunction() =
-    default;
-
-ExtensionFunction::ResponseAction AgentGetTaskAllowedOriginsFunction::Run() {
-  EXTENSION_FUNCTION_VALIDATE(extension());
-  std::optional<api::agent::GetTaskAllowedOrigins::Params> params =
-      api::agent::GetTaskAllowedOrigins::Params::Create(args());
-  EXTENSION_FUNCTION_VALIDATE(params);
-
-  base::expected<AgentCallContext, std::string> context =
-      ResolveAgentCallContext(browser_context(), extension_id(),
-                              params->conversation_id);
-  if (!context.has_value()) {
-    return RespondNow(Error(std::move(context.error())));
-  }
-
-  const agents::Agent::Conversation* conversation =
-      FindConversation(*context->agent, context->conversation_id);
-  if (!conversation) {
-    return RespondNow(
-        Error(kConversationNotFoundError, context->conversation_id));
-  }
-
-  std::optional<std::vector<agents::AllowedOriginEntry>> origins =
-      context->service->GetTaskAllowedOrigins(extension_id(),
-                                              context->conversation_id);
-  if (!origins.has_value()) {
-    return RespondNow(
-        Error(kNoTaskAllowedOriginsError, context->conversation_id));
-  }
-
-  std::vector<api::agent::AllowedOrigin> api_origins;
-  api_origins.reserve(origins->size());
-  for (const agents::AllowedOriginEntry& entry : *origins) {
-    api::agent::AllowedOrigin api_entry;
-    api_entry.origin = entry.origin.Serialize();
-    api_entry.granted_by = ToApiOriginPermissionSource(entry.granted_by);
-    api_origins.push_back(std::move(api_entry));
-  }
-  return RespondNow(ArgumentList(
-      api::agent::GetTaskAllowedOrigins::Results::Create(api_origins)));
-}
-
-AgentRespondToNavigationReviewFunction::
-    AgentRespondToNavigationReviewFunction() = default;
-AgentRespondToNavigationReviewFunction::
-    ~AgentRespondToNavigationReviewFunction() = default;
-
-ExtensionFunction::ResponseAction
-AgentRespondToNavigationReviewFunction::Run() {
-  EXTENSION_FUNCTION_VALIDATE(extension());
-  std::optional<api::agent::RespondToNavigationReview::Params> params =
-      api::agent::RespondToNavigationReview::Params::Create(args());
-  EXTENSION_FUNCTION_VALIDATE(params);
-
-  ASSIGN_OR_RETURN(
-      agents::AgentService * service,
-      ResolveAgentService(browser_context(), extension_id()),
-      [&](std::string error) { return RespondNow(Error(std::move(error))); });
-
-  base::expected<std::string, std::string> request_id =
-      ParseId(params->request_id);
-  if (!request_id.has_value()) {
-    return RespondNow(Error(std::move(request_id.error())));
-  }
-
-  if (!service->RespondToNavigationReview(
-          extension_id(), *request_id,
-          FromApiNavigationReviewDecision(params->decision))) {
-    return RespondNow(Error(kNavigationReviewNotFoundError, *request_id));
-  }
-  return RespondNow(NoArguments());
 }
 
 AgentQueryTaskPermissionsFunction::AgentQueryTaskPermissionsFunction() =

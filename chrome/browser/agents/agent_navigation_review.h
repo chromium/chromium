@@ -16,7 +16,8 @@
 namespace agents {
 
 // Decision returned either by Chrome's pre-critic navigation policy check or by
-// the owning agent's self-critic (`chrome.agent.respondToNavigationReview()`).
+// the owning agent's self-critic
+// (`chrome.agent.tasks.respondToNavigationReview()`).
 enum class NavigationReviewDecision {
   // Allow the navigation. When returned by Chrome's policy check, the request
   // proceeds to the agent self-critic. When returned by the agent self-critic,
@@ -42,7 +43,7 @@ struct NavigationReviewRequest {
   ~NavigationReviewRequest();
 
   // Opaque identifier matching this review in `AgentService` and
-  // `chrome.agent.respondToNavigationReview()`.
+  // `chrome.agent.tasks.respondToNavigationReview()`.
   std::string request_id;
   // Extension ID of the owning agent whose active task has write access to
   // `tab`.
@@ -93,7 +94,7 @@ using NavigationPermissionBannerCallback =
         base::OnceCallback<void(bool)> callback)>;
 
 // Result of attempting to dispatch a navigation review event to the owning
-// agent's `chrome.agent.onNavigationReviewRequested` listener.
+// agent's `chrome.agent.tasks.onNavigationReviewRequested` listener.
 enum class NavigationReviewDispatchResult {
   // The extension has a listener and the review event was dispatched.
   kDispatched,

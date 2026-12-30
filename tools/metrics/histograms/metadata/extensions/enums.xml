@@ -836,7 +836,7 @@ Called by update_extension_histograms.py.-->
   <int value="591" label="ACCESSIBILITY_PRIVATE_ON_HOVER_TEXT_POINT_UPDATED"/>
   <int value="592" label="ACCESSIBILITY_PRIVATE_ON_HOVER_TEXT_KEY_EVENT"/>
   <int value="593" label="DELETED_AGENT_ON_PANE_PRESENTATION_CHANGED"/>
-  <int value="594" label="AGENT_ON_NAVIGATION_REVIEW_REQUESTED"/>
+  <int value="594" label="DELETED_AGENT_ON_NAVIGATION_REVIEW_REQUESTED"/>
   <int value="595" label="AGENT_PANES_ON_PANE_PRESENTATION_CHANGED"/>
   <int value="596" label="AGENT_ACTION_ON_ENTRY_POINT_ACTION"/>
   <int value="597" label="AGENT_NOTIFICATIONS_ON_CLICKED"/>
@@ -3008,11 +3008,11 @@ Called by update_extension_histograms.py.-->
   <int value="2032" label="DELETED_AGENT_CLOSEPANE"/>
   <int value="2033" label="APCPRIVATE_GETAPCSNAPSHOT"/>
   <int value="2034" label="DELETED_AGENT_SHOWASPIP"/>
-  <int value="2035" label="AGENT_GETTASKALLOWEDORIGINS"/>
-  <int value="2036" label="AGENT_RESPONDTONAVIGATIONREVIEW"/>
+  <int value="2035" label="DELETED_AGENT_GETTASKALLOWEDORIGINS"/>
+  <int value="2036" label="DELETED_AGENT_RESPONDTONAVIGATIONREVIEW"/>
   <int value="2037" label="AGENT_QUERYTASKPERMISSIONS"/>
-  <int value="2038" label="AGENT_GETORIGINSETTINGS"/>
-  <int value="2039" label="AGENT_SETORIGINSETTINGS"/>
+  <int value="2038" label="DELETED_AGENT_GETORIGINSETTINGS"/>
+  <int value="2039" label="DELETED_AGENT_SETORIGINSETTINGS"/>
   <int value="2040" label="AGENT_ACTION_SETFLYOUT"/>
   <int value="2041" label="AGENT_ACTION_SETBADGE"/>
   <int value="2042" label="AGENT_ACTION_CLEARBADGE"/>

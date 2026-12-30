@@ -759,7 +759,7 @@ class AgentService : public KeyedService,
   void CancelPendingNavigationReview(std::string_view request_id);
 
   // Registers the extension-layer dispatcher used to forward self-critic
-  // reviews to `chrome.agent.onNavigationReviewRequested`. Pass a null
+  // reviews to `chrome.agent.tasks.onNavigationReviewRequested`. Pass a null
   // callback to unregister (e.g. during `AgentAPI::Shutdown()`).
   void SetNavigationReviewDispatchCallback(
       NavigationReviewDispatchCallback callback);
