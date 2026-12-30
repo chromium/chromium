@@ -9,6 +9,7 @@
 
 #include <string>
 #include <string_view>
+#include <utility>
 
 #include "base/containers/span.h"
 #include "base/memory/raw_ptr.h"
@@ -18,6 +19,7 @@
 
 class AutocompleteInput;
 class AutocompleteProviderClient;
+class TemplateURL;
 class TemplateURLService;
 class AutocompleteResult;
 
@@ -72,12 +74,15 @@ class FeaturedSearchProvider : public AutocompleteProvider {
   void AddFeaturedEnterpriseSearchMatch(const TemplateURL& template_url,
                                         const AutocompleteInput& input);
 
-  // Pools already-emitted built-in agent starter pack matches (at
-  // `pooled_starter_pack_indices` in `matches_`) with matching enabled agent
-  // extensions, sorting, capping, and scoring them together.
+  // Pools already-emitted built-in agent starter pack matches (each paired as
+  // `{index_in_matches_, template_url}`) with matching enabled agent
+  // extensions, sorting, capping, and scoring them together. Passes each
+  // `TemplateURL` directly because `GetTemplateURLForKeyword()` can return a
+  // colliding policy engine from the keyword multimap instead.
   void AddFeaturedAgentMatches(
       const AutocompleteInput& input,
-      base::span<const size_t> pooled_starter_pack_indices);
+      base::span<const std::pair<size_t, const TemplateURL*>>
+          pooled_starter_packs);
 
   // Shared helper to construct a featured search match for enterprise or
   // extension keywords and add it to `matches_`.

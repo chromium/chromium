@@ -37,6 +37,7 @@
 #include "components/omnibox/browser/autocomplete_result.h"
 #include "components/omnibox/browser/fake_autocomplete_provider.h"
 #include "components/omnibox/browser/fake_autocomplete_provider_client.h"
+#include "components/omnibox/browser/featured_agent_frecency.h"
 #include "components/omnibox/browser/omnibox_prefs.h"
 #include "components/omnibox/browser/test_scheme_classifier.h"
 #include "components/omnibox/common/omnibox_feature_configs.h"
@@ -45,6 +46,7 @@
 #include "components/prefs/testing_pref_service.h"
 #include "components/search_engines/template_url.h"
 #include "components/search_engines/template_url_data.h"
+#include "components/search_engines/template_url_id.h"
 #include "components/search_engines/template_url_service.h"
 #include "components/search_engines/template_url_starter_pack_data.h"
 #include "components/strings/grit/components_strings.h"
@@ -163,6 +165,35 @@ std::vector<std::pair<std::u16string, int>> SortedFillsAndRelevances(
   std::ranges::stable_sort(
       result, [](const auto& a, const auto& b) { return a.second > b.second; });
   return result;
+}
+
+using RankedMatch = std::pair<std::u16string, int>;
+
+std::vector<RankedMatch> ExpectedAtMatches(
+    std::initializer_list<std::u16string_view> pool) {
+  std::vector<RankedMatch> out = {{u"@corp", 1470}};
+  int relevance = 1466;
+  for (std::u16string_view keyword : pool) {
+    out.emplace_back(keyword, relevance--);
+  }
+  out.insert(out.end(), {{u"@aimode", 1460},
+                         {u"@history", 1458},
+                         {u"@bookmarks", 1457},
+                         {u"@tabs", 1455}});
+  return out;
+}
+
+void RecordAgentUsage(PrefService& prefs,
+                      TemplateURLService* turl_service,
+                      std::u16string_view keyword,
+                      int count,
+                      base::Time when) {
+  const TemplateURL* turl =
+      turl_service->GetTemplateURLForKeyword(std::u16string(keyword));
+  ASSERT_TRUE(turl) << base::UTF16ToUTF8(keyword);
+  for (int i = 0; i < count; ++i) {
+    omnibox::RecordFeaturedAgentUsageForTesting(prefs, *turl, when);
+  }
 }
 
 }  // namespace
@@ -1608,19 +1639,6 @@ TEST_F(FeaturedSearchProviderTest, FeaturedAgentSearch_PoolsGemini) {
   RegisterAgentTURL(turl_service, "ext_at_gemini", "@gemini", "@gemini");
   fake_client->set_enabled_agent_extensions({"ext_alpha"});
 
-  using RankedMatch = std::pair<std::u16string, int>;
-  auto expected_at = [](std::initializer_list<std::u16string_view> pool) {
-    std::vector<RankedMatch> out = {{u"@corp", 1470}};
-    int relevance = 1466;
-    for (std::u16string_view keyword : pool) {
-      out.emplace_back(keyword, relevance--);
-    }
-    out.insert(out.end(), {{u"@aimode", 1460},
-                           {u"@history", 1458},
-                           {u"@bookmarks", 1457},
-                           {u"@tabs", 1455}});
-    return out;
-  };
   const std::vector<RankedMatch> legacy = {
       {u"@corp", 1470},    {u"@aimode", 1460},    {u"@gemini", 1459},
       {u"@history", 1458}, {u"@bookmarks", 1457}, {u"@tabs", 1455}};
@@ -1654,7 +1672,7 @@ TEST_F(FeaturedSearchProviderTest, FeaturedAgentSearch_PoolsGemini) {
             {kAiModeUrl, kBookmarksUrl, kCorpUrl, kGeminiUrl, kHistoryUrl,
              kTabsUrl}}});
   EXPECT_EQ(SortedFillsAndRelevances(provider_->matches()),
-            expected_at({u"@gemini"}));
+            ExpectedAtMatches({u"@gemini"}));
   const AutocompleteMatch* gemini =
       FindMatchByFill(provider_->matches(), u"@gemini");
   ASSERT_TRUE(gemini);
@@ -1664,7 +1682,7 @@ TEST_F(FeaturedSearchProviderTest, FeaturedAgentSearch_PoolsGemini) {
   fake_client->set_enabled_agent_extensions({"ext_alpha", "ext_zeta"});
   provider_->Start(MakeTypedInput(u"@"), false);
   EXPECT_EQ(SortedFillsAndRelevances(provider_->matches()),
-            expected_at({u"@alpha", u"@gemini", u"@zeta"}));
+            ExpectedAtMatches({u"@alpha", u"@gemini", u"@zeta"}));
   gemini = FindMatchByFill(provider_->matches(), u"@gemini");
   ASSERT_TRUE(gemini);
   EXPECT_EQ(gemini->type, omnibox::AutocompleteMatchType::kStarterPack);
@@ -1677,8 +1695,8 @@ TEST_F(FeaturedSearchProviderTest, FeaturedAgentSearch_PoolsGemini) {
                                              "ext_echo", "ext_zeta"});
   provider_->Start(MakeTypedInput(u"@"), false);
   EXPECT_EQ(SortedFillsAndRelevances(provider_->matches()),
-            expected_at({u"@alpha", u"@beta", u"@charlie", u"@delta", u"@echo",
-                         u"@gemini"}));
+            ExpectedAtMatches({u"@alpha", u"@beta", u"@charlie", u"@delta",
+                               u"@echo", u"@gemini"}));
 
   // Colliding "gemini" and "@gemini" extensions are suppressed before the cap
   // of 6, so @zeta keeps the 6th slot.
@@ -1687,8 +1705,8 @@ TEST_F(FeaturedSearchProviderTest, FeaturedAgentSearch_PoolsGemini) {
        "ext_at_gemini", "ext_zeta"});
   provider_->Start(MakeTypedInput(u"@"), false);
   EXPECT_EQ(SortedFillsAndRelevances(provider_->matches()),
-            expected_at({u"@alpha", u"@beta", u"@charlie", u"@delta",
-                         u"@gemini", u"@zeta"}));
+            ExpectedAtMatches({u"@alpha", u"@beta", u"@charlie", u"@delta",
+                               u"@gemini", u"@zeta"}));
   gemini = FindMatchByFill(provider_->matches(), u"@gemini");
   ASSERT_TRUE(gemini);
   EXPECT_EQ(gemini->destination_url, GURL(kGeminiUrl));
@@ -1700,8 +1718,8 @@ TEST_F(FeaturedSearchProviderTest, FeaturedAgentSearch_PoolsGemini) {
        "ext_foxtrot", "ext_gemini2"});
   provider_->Start(MakeTypedInput(u"@"), false);
   EXPECT_EQ(SortedFillsAndRelevances(provider_->matches()),
-            expected_at({u"@alpha", u"@beta", u"@charlie", u"@delta", u"@echo",
-                         u"@foxtrot"}));
+            ExpectedAtMatches({u"@alpha", u"@beta", u"@charlie", u"@delta",
+                               u"@echo", u"@foxtrot"}));
   for (const char16_t* query : {u"@g", u"@gemini"}) {
     SCOPED_TRACE(base::UTF16ToUTF8(query));
     provider_->Start(MakeTypedInput(query), false);
@@ -1730,7 +1748,7 @@ TEST_F(FeaturedSearchProviderTest, FeaturedAgentSearch_PoolsGemini) {
   fake_client->set_enabled_agent_extensions({"ext_alpha", "ext_beta",
                                              "ext_charlie", "ext_delta",
                                              "ext_echo", "ext_zeta"});
-  const std::vector<RankedMatch> all_six = expected_at(
+  const std::vector<RankedMatch> all_six = ExpectedAtMatches(
       {u"@alpha", u"@beta", u"@charlie", u"@delta", u"@echo", u"@zeta"});
   {
     base::test::ScopedFeatureList no_gemini;
@@ -1758,15 +1776,204 @@ TEST_F(FeaturedSearchProviderTest, FeaturedAgentSearch_PoolsGemini) {
                                              "ext_gemini", "ext_zeta"});
   provider_->Start(MakeTypedInput(u"@"), false);
   EXPECT_EQ(SortedFillsAndRelevances(provider_->matches()),
-            expected_at({u"@alpha", u"@beta", u"@charlie", u"@delta",
-                         u"@gemdup", u"@zeta"}));
+            ExpectedAtMatches({u"@alpha", u"@beta", u"@charlie", u"@delta",
+                               u"@gemdup", u"@zeta"}));
   fake_client->set_enabled_agent_extensions({"ext_alpha", "ext_beta",
                                              "ext_charlie", "ext_delta",
                                              "ext_echo", "ext_foxtrot"});
   provider_->Start(MakeTypedInput(u"@"), false);
   EXPECT_EQ(SortedFillsAndRelevances(provider_->matches()),
-            expected_at({u"@alpha", u"@beta", u"@charlie", u"@delta", u"@echo",
-                         u"@foxtrot"}));
+            ExpectedAtMatches({u"@alpha", u"@beta", u"@charlie", u"@delta",
+                               u"@echo", u"@foxtrot"}));
+}
+
+// Verifies frecency ranking, tie-breaking, 6-slot capping, and exact-match
+// precedence for the pooled '@' agent list.
+TEST_F(FeaturedSearchProviderTest, FeaturedAgentSearch_FrecencyRanking) {
+  using testing::ElementsAre;
+  using testing::Pair;
+
+  auto* fake_client =
+      static_cast<FakeAutocompleteProviderClient*>(client_.get());
+  AddStarterPackEntriesToTemplateUrlService();
+  TemplateURLService* turl_service = client_->GetTemplateURLService();
+  turl_service->Load();
+  AddFeaturedEnterpriseSearchEngine(u"@corp",
+                                    "https://corp.example.com/?q={searchTerms}",
+                                    TemplateURLData::PolicyOrigin::kSiteSearch);
+  for (const char* kw : {"alpha", "beta", "charlie", "delta", "echo", "foxtrot",
+                         "gemini2", "zeta"}) {
+    RegisterAgentTURL(turl_service, std::string("ext_") + kw, kw, kw);
+  }
+  fake_client->set_enabled_agent_extensions(
+      {"ext_alpha", "ext_beta", "ext_charlie", "ext_delta", "ext_echo",
+       "ext_foxtrot", "ext_gemini2", "ext_zeta"});
+
+  PrefService* prefs = client_->GetPrefs();
+  // Scores at `now` (7-day half-life): @gemini2=3.0, @gemini=1.5,
+  // @delta=@zeta=1.0 (non-zero tie), @foxtrot=0.5, others=0.0 (zero tie).
+  const base::Time now = base::Time::Now();
+  RecordAgentUsage(*prefs, turl_service, u"@gemini2", 3, now);
+  RecordAgentUsage(*prefs, turl_service, u"@gemini", 3, now - base::Days(7));
+  RecordAgentUsage(*prefs, turl_service, u"@delta", 1, now);
+  RecordAgentUsage(*prefs, turl_service, u"@zeta", 1, now);
+  RecordAgentUsage(*prefs, turl_service, u"@foxtrot", 2, now - base::Days(14));
+
+  // Flag off ignores stored scores and keeps alphabetical ordering.
+  {
+    base::test::ScopedFeatureList disabled;
+    disabled.InitWithFeatures(
+        {omnibox::kStarterPackExpansion, omnibox::kAiModeStartPack,
+         omnibox::kFeaturedAgentExtensionSearch},
+        {omnibox::kFeaturedAgentFrecencyRanking});
+    provider_->Start(MakeTypedInput(u"@"), false);
+    EXPECT_EQ(SortedFillsAndRelevances(provider_->matches()),
+              ExpectedAtMatches({u"@alpha", u"@beta", u"@charlie", u"@delta",
+                                 u"@echo", u"@foxtrot"}));
+  }
+
+  base::test::ScopedFeatureList features;
+  features.InitWithFeatures(
+      {omnibox::kStarterPackExpansion, omnibox::kAiModeStartPack,
+       omnibox::kFeaturedAgentExtensionSearch,
+       omnibox::kFeaturedAgentFrecencyRanking},
+      {});
+
+  // Flag on interleaves @gemini and 3P agents by decayed score, breaks both
+  // non-zero and zero ties alphabetically by '@' keyword, and keeps @corp
+  // (1470) and @aimode (1460) fixed.
+  provider_->Start(MakeTypedInput(u"@"), false);
+  EXPECT_EQ(SortedFillsAndRelevances(provider_->matches()),
+            ExpectedAtMatches({u"@gemini2", u"@gemini", u"@delta", u"@zeta",
+                               u"@foxtrot", u"@alpha"}));
+
+  // Typed prefix keeps frecency; exact match beats a higher-scored prefix.
+  provider_->Start(MakeTypedInput(u"@g"), false);
+  EXPECT_THAT(SortedFillsAndRelevances(provider_->matches()),
+              ElementsAre(Pair(u"@gemini2", 1466), Pair(u"@gemini", 1465)));
+  provider_->Start(MakeTypedInput(u"@gemini"), false);
+  EXPECT_THAT(SortedFillsAndRelevances(provider_->matches()),
+              ElementsAre(Pair(u"@gemini", 1466), Pair(u"@gemini2", 1465)));
+
+  // A 6th scored agent (@echo=0.25) drops unused @alpha from the 6-slot cap.
+  RecordAgentUsage(*prefs, turl_service, u"@echo", 1, now - base::Days(14));
+  provider_->Start(MakeTypedInput(u"@"), false);
+  EXPECT_EQ(SortedFillsAndRelevances(provider_->matches()),
+            ExpectedAtMatches({u"@gemini2", u"@gemini", u"@delta", u"@zeta",
+                               u"@foxtrot", u"@echo"}));
+
+  // Six extensions outscoring @gemini (1.5) drop @gemini from the 6-slot pool.
+  for (std::u16string_view kw :
+       {u"@delta", u"@zeta", u"@foxtrot", u"@echo", u"@beta"}) {
+    RecordAgentUsage(*prefs, turl_service, kw, 2, now);
+  }
+  provider_->Start(MakeTypedInput(u"@"), false);
+  EXPECT_EQ(SortedFillsAndRelevances(provider_->matches()),
+            ExpectedAtMatches({u"@delta", u"@gemini2", u"@zeta", u"@foxtrot",
+                               u"@echo", u"@beta"}));
+
+  // Case-insensitive exact extension match still beats a higher-scored prefix.
+  // Split @zeta2's uses across separate days (48h apart for DST safety) so it
+  // stays strictly above @zeta (3.0) under a per-day submit cap.
+  RegisterAgentTURL(turl_service, "ext_zeta2", "zeta2", "zeta2");
+  RecordAgentUsage(*prefs, turl_service, u"@zeta2", 2, now - base::Days(2));
+  RecordAgentUsage(*prefs, turl_service, u"@zeta2", 3, now);
+  const TemplateURL* zeta_turl =
+      turl_service->GetTemplateURLForKeyword(u"@zeta");
+  const TemplateURL* zeta2_turl =
+      turl_service->GetTemplateURLForKeyword(u"@zeta2");
+  ASSERT_TRUE(zeta_turl && zeta2_turl);
+  EXPECT_GT(omnibox::GetFeaturedAgentFrecencyScore(*prefs, *zeta2_turl, now),
+            omnibox::GetFeaturedAgentFrecencyScore(*prefs, *zeta_turl, now));
+  fake_client->set_enabled_agent_extensions({"ext_zeta", "ext_zeta2"});
+  provider_->Start(MakeTypedInput(u"@ZETA"), false);
+  EXPECT_THAT(SortedFillsAndRelevances(provider_->matches()),
+              ElementsAre(Pair(u"@zeta", 1466), Pair(u"@zeta2", 1465)));
+}
+
+// Verifies Sync-duplicated and policy-colliding @gemini entries preserve
+// kGemini's frecency score and single-slot deduplication.
+TEST_F(FeaturedSearchProviderTest,
+       FeaturedAgentSearch_FrecencyDuplicateAndCollidingGemini) {
+  base::test::ScopedFeatureList features;
+  features.InitWithFeatures(
+      {omnibox::kStarterPackExpansion, omnibox::kAiModeStartPack,
+       omnibox::kFeaturedAgentExtensionSearch,
+       omnibox::kFeaturedAgentFrecencyRanking},
+      {});
+  AddStarterPackEntriesToTemplateUrlService();
+  TemplateURLService* turl_service = client_->GetTemplateURLService();
+  turl_service->Load();
+  AddFeaturedEnterpriseSearchEngine(u"@corp",
+                                    "https://corp.example.com/?q={searchTerms}",
+                                    TemplateURLData::PolicyOrigin::kSiteSearch);
+  for (const char* kw : {"alpha", "beta", "charlie", "delta", "gemini2"}) {
+    RegisterAgentTURL(turl_service, std::string("ext_") + kw, kw, kw);
+  }
+  static_cast<FakeAutocompleteProviderClient*>(client_.get())
+      ->set_enabled_agent_extensions(
+          {"ext_alpha", "ext_beta", "ext_charlie", "ext_delta", "ext_gemini2"});
+
+  PrefService* prefs = client_->GetPrefs();
+  const base::Time now = base::Time::Now();
+  RecordAgentUsage(*prefs, turl_service, u"@gemini2", 3, now);
+  RecordAgentUsage(*prefs, turl_service, u"@gemini", 3, now - base::Days(7));
+  RecordAgentUsage(*prefs, turl_service, u"@alpha", 1, now);
+
+  // A Sync-duplicated @gemini shares kGemini's score (1.5) and takes one slot.
+  TemplateURL* gemini_turl = turl_service->FindStarterPackTemplateURL(
+      template_url_starter_pack_data::StarterPackId::kGemini);
+  ASSERT_TRUE(gemini_turl);
+  TemplateURLData dup_gemini = gemini_turl->data();
+  dup_gemini.id = kInvalidTemplateURLID;
+  dup_gemini.SetKeyword(u"@gemdup");
+  dup_gemini.sync_guid = "dup-gemini-guid";
+  TemplateURL* dup_turl =
+      turl_service->Add(std::make_unique<TemplateURL>(dup_gemini));
+  ASSERT_TRUE(dup_turl);
+  provider_->Start(MakeTypedInput(u"@"), false);
+  EXPECT_EQ(SortedFillsAndRelevances(provider_->matches()),
+            ExpectedAtMatches({u"@gemini2", u"@gemdup", u"@alpha", u"@beta",
+                               u"@charlie", u"@delta"}));
+  turl_service->Remove(dup_turl);
+
+  // A colliding policy engine sharing @gemini does not hide kGemini's score.
+  AddFeaturedEnterpriseSearchEngine(
+      u"@gemini", "https://policy.example.com/?q={searchTerms}",
+      TemplateURLData::PolicyOrigin::kSiteSearch);
+  EXPECT_NE(turl_service->GetTemplateURLForKeyword(u"@gemini"), gemini_turl);
+  provider_->Start(MakeTypedInput(u"@"), false);
+  auto gemini_it = std::ranges::find_if(
+      provider_->matches(), [](const AutocompleteMatch& m) {
+        return m.type == omnibox::AutocompleteMatchType::kStarterPack &&
+               m.fill_into_edit == u"@gemini";
+      });
+  ASSERT_NE(gemini_it, provider_->matches().end());
+  EXPECT_EQ(gemini_it->relevance, 1465);
+}
+
+// Verifies a null PrefService falls back to alphabetical ordering.
+TEST_F(FeaturedSearchProviderTest, FeaturedAgentSearch_FrecencyNullPrefs) {
+  base::test::ScopedFeatureList features;
+  features.InitWithFeatures({omnibox::kFeaturedAgentExtensionSearch,
+                             omnibox::kFeaturedAgentFrecencyRanking},
+                            {});
+  class NullPrefsClient : public FakeAutocompleteProviderClient {
+   public:
+    PrefService* GetPrefs() const override { return nullptr; }
+  };
+  NullPrefsClient null_prefs_client;
+  TemplateURLService* null_turls = null_prefs_client.GetTemplateURLService();
+  null_turls->Load();
+  RegisterAgentTURL(null_turls, "ext_alpha", "Alpha", "alpha");
+  RegisterAgentTURL(null_turls, "ext_zeta", "Zeta", "zeta");
+  null_prefs_client.set_enabled_agent_extensions({"ext_alpha", "ext_zeta"});
+  auto null_provider = base::MakeRefCounted<FeaturedSearchProvider>(
+      &null_prefs_client, /*show_iph_matches=*/false);
+  null_provider->Start(MakeTypedInput(u"@"), false);
+  EXPECT_THAT(SortedFillsAndRelevances(null_provider->matches()),
+              testing::ElementsAre(testing::Pair(u"@alpha", 1466),
+                                   testing::Pair(u"@zeta", 1465)));
 }
 
 #if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
@@ -1811,6 +2018,48 @@ TEST_F(FeaturedSearchProviderTest, FeaturedAgentSearch_ControllerOrdering) {
                            u"@", u"@corp", u"@alpha", u"@gemini", u"@zeta",
                            u"@aimode", u"@history", u"@bookmarks", u"@tabs"));
   }
+}
+
+// Verifies AutocompleteController preserves frecency ordering across sorting
+// and culling when `kFeaturedAgentFrecencyRanking` is enabled.
+TEST_F(FeaturedSearchProviderTest,
+       FeaturedAgentSearch_ControllerFrecencyOrdering) {
+  base::test::ScopedFeatureList features;
+  features.InitWithFeatures(
+      {omnibox::kStarterPackExpansion, omnibox::kAiModeStartPack,
+       omnibox::kFeaturedAgentExtensionSearch,
+       omnibox::kFeaturedAgentFrecencyRanking},
+      {});
+  TemplateURLService* turl_service = client_->GetTemplateURLService();
+  turl_service->Load();
+  AddStarterPackEntriesToTemplateUrlService();
+  AddFeaturedEnterpriseSearchEngine(u"@corp",
+                                    "https://corp.example.com/?q={searchTerms}",
+                                    TemplateURLData::PolicyOrigin::kSiteSearch);
+  static_cast<FakeAutocompleteProviderClient*>(client_.get())
+      ->set_enabled_agent_extensions({"ext_alpha", "ext_zeta"});
+  RegisterAgentTURL(turl_service, "ext_alpha", "Alpha", "alpha");
+  RegisterAgentTURL(turl_service, "ext_zeta", "Zeta", "zeta");
+  RecordAgentUsage(*client_->GetPrefs(), turl_service, u"@zeta", 1,
+                   base::Time::Now());
+
+  // Release `provider_` before transferring `client_` to `controller`.
+  provider_ = nullptr;
+  AutocompleteController controller(
+      std::move(client_),
+      AutocompleteControllerConfig{
+          .provider_types =
+              static_cast<int>(AutocompleteProvider::Type::kSearch |
+                               AutocompleteProvider::Type::kKeyword |
+                               AutocompleteProvider::Type::kFeaturedSearch)});
+  controller.Start(MakeTypedInput(u"@"));
+  std::vector<std::u16string> fills;
+  for (const auto& match : controller.result()) {
+    fills.push_back(match.fill_into_edit);
+  }
+  EXPECT_THAT(fills, testing::ElementsAre(u"@", u"@corp", u"@zeta", u"@alpha",
+                                          u"@gemini", u"@aimode", u"@history",
+                                          u"@bookmarks", u"@tabs"));
 }
 #endif  // !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
 

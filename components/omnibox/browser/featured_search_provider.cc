@@ -24,6 +24,7 @@
 #include "base/notreached.h"
 #include "base/strings/string_util.h"
 #include "base/strings/utf_string_conversions.h"
+#include "base/time/time.h"
 #include "build/build_config.h"
 #include "components/omnibox/browser/aim_eligibility_service.h"
 #include "components/omnibox/browser/autocomplete_input.h"
@@ -32,6 +33,7 @@
 #include "components/omnibox/browser/autocomplete_match_type.h"
 #include "components/omnibox/browser/autocomplete_provider_client.h"
 #include "components/omnibox/browser/autocomplete_result.h"
+#include "components/omnibox/browser/featured_agent_frecency.h"
 #include "components/omnibox/browser/in_memory_url_index_types.h"
 #include "components/omnibox/browser/keyword_provider.h"
 #include "components/omnibox/browser/omnibox_field_trial.h"
@@ -85,8 +87,8 @@ constexpr int kFeaturedEnterpriseSearchRelevance = 1470;
 // policy-configured enterprise search engines rank first, and above
 // `StarterPackRelevance()` (max 1460) and non-default URL/search suggestions
 // (including `HistoryURLProvider`). Decremented by 1 per slot (1466..1461 for
-// `kMaxAgentSuggestions == 6`) to preserve exact-match-first alphabetical
-// order across `AutocompleteResult::Sort()`.
+// `kMaxAgentSuggestions == 6`) to preserve the order from
+// `AddFeaturedAgentMatches()` across `AutocompleteResult::Sort()`.
 constexpr int kFeaturedAgentSearchRelevance = 1466;
 
 // Returns relevance for starter pack suggestions.
@@ -320,7 +322,7 @@ void FeaturedSearchProvider::AddFeaturedKeywordMatches(
   }
 
   size_t enterprise_count = 0;
-  std::vector<size_t> pooled_starter_pack_indices;
+  std::vector<std::pair<size_t, const TemplateURL*>> pooled_starter_packs;
   TemplateURLService::TemplateURLVector turls;
   template_url_service_->AddMatchingKeywords(input.text(), false, &turls);
   for (TemplateURL* turl : turls) {
@@ -355,7 +357,7 @@ void FeaturedSearchProvider::AddFeaturedKeywordMatches(
       AddStarterPackMatch(*turl, input);
       if (turl->starter_pack_id() ==
           template_url_starter_pack_data::StarterPackId::kGemini) {
-        pooled_starter_pack_indices.push_back(matches_.size() - 1);
+        pooled_starter_packs.emplace_back(matches_.size() - 1, turl);
       }
     } else if (turl->featured_by_policy() &&
                IsEnterpriseSearchAggregatorTemplateURLEnabled(
@@ -368,12 +370,13 @@ void FeaturedSearchProvider::AddFeaturedKeywordMatches(
     }
   }
 
-  AddFeaturedAgentMatches(input, pooled_starter_pack_indices);
+  AddFeaturedAgentMatches(input, pooled_starter_packs);
 }
 
 void FeaturedSearchProvider::AddFeaturedAgentMatches(
     const AutocompleteInput& input,
-    base::span<const size_t> pooled_starter_pack_indices) {
+    base::span<const std::pair<size_t, const TemplateURL*>>
+        pooled_starter_packs) {
   if (!client_->IsFeaturedAgentSearchEnabled()) {
     return;
   }
@@ -384,7 +387,7 @@ void FeaturedSearchProvider::AddFeaturedAgentMatches(
   const bool can_add_extensions =
       !input.in_keyword_mode() && !input.allow_exact_keyword_match() &&
       input.text().find(u' ') == std::u16string::npos;
-  if (!can_add_extensions && pooled_starter_pack_indices.empty()) {
+  if (!can_add_extensions && pooled_starter_packs.empty()) {
     return;
   }
 
@@ -414,19 +417,36 @@ void FeaturedSearchProvider::AddFeaturedAgentMatches(
     matching_extensions.push_back(turl);
   }
 
+  if (pooled_starter_packs.empty() && matching_extensions.empty()) {
+    return;
+  }
+
+  // Capture `now` once so all candidates decay to the same instant and equal
+  // entries tie deterministically.
+  const PrefService* prefs =
+      base::FeatureList::IsEnabled(omnibox::kFeaturedAgentFrecencyRanking)
+          ? client_->GetPrefs()
+          : nullptr;
+  const base::Time now = prefs ? base::Time::Now() : base::Time();
+  auto get_score = [&](const TemplateURL& turl) {
+    return prefs ? omnibox::GetFeaturedAgentFrecencyScore(*prefs, turl, now)
+                 : 0.0;
+  };
+
   struct AgentCandidate {
     std::u16string scoped_keyword;
     std::optional<size_t> starter_pack_index;
     raw_ptr<const TemplateURL> extension_turl = nullptr;
+    bool is_exact = false;
+    double score = 0.0;
   };
   std::vector<AgentCandidate> candidates;
-  candidates.reserve(pooled_starter_pack_indices.size() +
-                     matching_extensions.size());
+  candidates.reserve(pooled_starter_packs.size() + matching_extensions.size());
   // Deduplicate pooled starter packs by destination URL (e.g., duplicate
   // @gemini entries from Sync) so they consume one slot before
   // AutocompleteResult merges them; AddMatchingKeywords() sorts by keyword.
   std::vector<size_t> dropped_indices;
-  for (size_t index : pooled_starter_pack_indices) {
+  for (const auto& [index, turl] : pooled_starter_packs) {
     if (std::ranges::any_of(candidates, [&](const AgentCandidate& c) {
           return matches_[*c.starter_pack_index].destination_url ==
                  matches_[index].destination_url;
@@ -434,18 +454,29 @@ void FeaturedSearchProvider::AddFeaturedAgentMatches(
       dropped_indices.push_back(index);
       continue;
     }
-    candidates.push_back({matches_[index].keyword, index, nullptr});
+    const std::u16string& keyword = matches_[index].keyword;
+    candidates.push_back(
+        {keyword, index, nullptr, keyword == lower_input, get_score(*turl)});
   }
   for (const TemplateURL* turl : matching_extensions) {
-    candidates.push_back({turl->keyword(), std::nullopt, turl});
-  }
-  if (candidates.empty()) {
-    return;
+    const std::u16string& keyword = turl->keyword();
+    candidates.push_back({keyword, std::nullopt, turl, keyword == lower_input,
+                          get_score(*turl)});
   }
 
-  // Sort alphabetically by `scoped_keyword` so exact matches precede longer
-  // prefixes and the cap is deterministic (matching `AddMatchingKeywords`).
-  std::ranges::sort(candidates, {}, &AgentCandidate::scoped_keyword);
+  // Keep exact keyword matches ahead of longer prefixes, then rank by decayed
+  // frecency score (all 0.0 when disabled or without prefs), breaking ties
+  // alphabetically by `scoped_keyword` to match existing '@' menu behavior.
+  std::ranges::sort(candidates,
+                    [](const AgentCandidate& a, const AgentCandidate& b) {
+                      if (a.is_exact != b.is_exact) {
+                        return a.is_exact;
+                      }
+                      if (a.score != b.score) {
+                        return a.score > b.score;
+                      }
+                      return a.scoped_keyword < b.scoped_keyword;
+                    });
   const size_t count = std::min(candidates.size(), kMaxAgentSuggestions);
   for (size_t i = 0; i < count; ++i) {
     if (candidates[i].starter_pack_index.has_value()) {
