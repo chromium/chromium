@@ -23,6 +23,7 @@
 #include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
 #include "base/test/with_feature_override.h"
+#include "base/version_info/channel.h"
 #include "build/branding_buildflags.h"
 #include "build/build_config.h"
 #include "chrome/app/chrome_command_ids.h"
@@ -66,6 +67,7 @@
 #include "chrome/browser/ui/webui/intro/intro_ui.h"
 #include "chrome/browser/ui/webui/signin/signin_ui_error.h"
 #include "chrome/browser/ui/webui/whats_new/whats_new_fetcher.h"
+#include "chrome/common/channel_info.h"
 #include "chrome/common/chrome_features.h"
 #include "chrome/common/webui_url_constants.h"
 #include "chrome/grit/branded_strings.h"
@@ -321,14 +323,16 @@ class FirstRunInteractiveUiBaseTest
   explicit FirstRunInteractiveUiBaseTest(
       const TestParam& params = TestParam(),
       const std::vector<base::test::FeatureRefAndParams>&
-          fixture_enabled_features = {})
+          fixture_enabled_features = {},
+      const std::vector<base::test::FeatureRef>& fixture_disabled_features = {})
       : InteractiveFeaturePromoTestMixin<FirstRunServiceBrowserTestBase>(
             UseDefaultTrackerAllowingPromos(
                 {feature_engagement::kIPHSupervisedUserProfileSigninFeature})),
         params_(params) {
     std::vector<base::test::FeatureRefAndParams> enabled_features =
         fixture_enabled_features;
-    std::vector<base::test::FeatureRef> disabled_features;
+    std::vector<base::test::FeatureRef> disabled_features =
+        fixture_disabled_features;
     std::visit(
         absl::Overload{
             [&](FirstRunVersion::Legacy) {
@@ -2136,6 +2140,23 @@ const HatsTestParams kHatsTestParams[] = {
      .test_suffix = "PreFirstRunRefreshNoFeatureShowcaseSurvey",
      .forced_showcase_steps = {}}};
 
+namespace {
+
+// Disable all other FRE HaTS survey features so fieldtrial testing configs do
+// not trigger an unrelated survey.
+std::vector<base::test::FeatureRef> GetDisabledHatsFeatures(
+    base::test::FeatureRef enabled_hats_feature) {
+  std::vector<base::test::FeatureRef> disabled_features;
+  for (const auto& param : kHatsTestParams) {
+    if (param.hats_feature != enabled_hats_feature) {
+      disabled_features.push_back(param.hats_feature);
+    }
+  }
+  return disabled_features;
+}
+
+}  // namespace
+
 class FirstRunWithHatsInteractiveUiTest
     : public WithParamInterface<HatsTestParams>,
       public FirstRunInteractiveUiBaseTest {
@@ -2143,7 +2164,9 @@ class FirstRunWithHatsInteractiveUiTest
   FirstRunWithHatsInteractiveUiTest()
       : FirstRunInteractiveUiBaseTest(
             TestParam{.flow_version = GetParam().flow_version},
-            {{*GetParam().hats_feature, {}}}) {}
+            /*fixture_enabled_features=*/{{*GetParam().hats_feature, {}}},
+            /*fixture_disabled_features=*/
+            GetDisabledHatsFeatures(GetParam().hats_feature)) {}
 
   void SetUpOnMainThread() override {
     FirstRunInteractiveUiBaseTest::SetUpOnMainThread();
@@ -2180,15 +2203,8 @@ class FirstRunWithHatsInteractiveUiTest
   raw_ptr<MockHatsService> mock_hats_service_ = nullptr;
 };
 
-// TODO(crbug.com/366082752): Re-enable this test once the issue is fixed.
-#if BUILDFLAG(IS_WIN)
-#define MAYBE_DoNotLaunchHatsIfDeclineSignIn \
-  DISABLED_DoNotLaunchHatsIfDeclineSignIn
-#else
-#define MAYBE_DoNotLaunchHatsIfDeclineSignIn DoNotLaunchHatsIfDeclineSignIn
-#endif
 IN_PROC_BROWSER_TEST_P(FirstRunWithHatsInteractiveUiTest,
-                       MAYBE_DoNotLaunchHatsIfDeclineSignIn) {
+                       DoNotLaunchHatsIfDeclineSignIn) {
   ASSERT_TRUE(IsProfileNameDefault());
   ASSERT_TRUE(fre_service()->ShouldOpenFirstRun());
 
@@ -2205,6 +2221,10 @@ IN_PROC_BROWSER_TEST_P(FirstRunWithHatsInteractiveUiTest,
       If([this] { return UsePreFirstRunRefreshedView(); },
          Then(CompleteWelcomeStep())),
       CompleteIntroStep(/*sign_in=*/false),
+#if BUILDFLAG(IS_WIN)
+      If([this]() { return !UseRevampedView(); },
+         Then(SkipDefaultBrowserStep())),
+#endif  // BUILDFLAG(IS_WIN)
       If([this]() { return UseRevampedView(); },
          Then(If(
              [this]() { return IsFeatureShowcaseEligible(); },
@@ -2259,19 +2279,14 @@ INSTANTIATE_TEST_SUITE_P(,
 using FirstRunWithHatsInteractiveUiTestWithSyncService =
     WithTestSyncServiceMixin<FirstRunWithHatsInteractiveUiTest>;
 
-// TODO(crbug.com/366082752): Re-enable this test once the issue is fixed.
-#if BUILDFLAG(IS_WIN)
-#define MAYBE_LaunchHats DISABLED_LaunchHats
-#else
-#define MAYBE_LaunchHats LaunchHats
-#endif
 IN_PROC_BROWSER_TEST_P(FirstRunWithHatsInteractiveUiTestWithSyncService,
-                       MAYBE_LaunchHats) {
+                       LaunchHats) {
   ASSERT_TRUE(IsProfileNameDefault());
   ASSERT_TRUE(fre_service()->ShouldOpenFirstRun());
 
   const std::map<std::string, std::string> survey_data = {
-      {"Channel", "unknown"}};
+      {"Channel",
+       std::string(version_info::GetChannelString(chrome::GetChannel()))}};
   EXPECT_CALL(mock_hats_service(),
               LaunchDelayedSurvey(hats_trigger(), _, _, Eq(survey_data)));
   // No other survey should be launched (e.g. permanent identity FRE survey).
@@ -2308,6 +2323,10 @@ IN_PROC_BROWSER_TEST_P(FirstRunWithHatsInteractiveUiTestWithSyncService,
              GURL(chrome::kChromeUIIntroURL)
                  .Resolve(chrome::kChromeUIIntroSignInCelebrationSubPage)))),
       DeclineHistorySync(),
+#if BUILDFLAG(IS_WIN)
+      If([this]() { return !UseRevampedView(); },
+         Then(SkipDefaultBrowserStep())),
+#endif  // BUILDFLAG(IS_WIN)
       If([this]() { return UseRevampedView(); },
          Then(If(
              [this]() { return IsFeatureShowcaseEligible(); },
@@ -2324,15 +2343,8 @@ IN_PROC_BROWSER_TEST_P(FirstRunWithHatsInteractiveUiTestWithSyncService,
   ExpectStepHistograms(Step::kFinishFlow, /*shown=*/true, /*with_exit=*/true);
 }
 
-// TODO(crbug.com/366082752): Re-enable this test once the issue is fixed.
-#if BUILDFLAG(IS_WIN)
-#define MAYBE_DoNotLaunchHatsIfEnterpriseUser \
-  DISABLED_DoNotLaunchHatsIfEnterpriseUser
-#else
-#define MAYBE_DoNotLaunchHatsIfEnterpriseUser DoNotLaunchHatsIfEnterpriseUser
-#endif
 IN_PROC_BROWSER_TEST_P(FirstRunWithHatsInteractiveUiTestWithSyncService,
-                       MAYBE_DoNotLaunchHatsIfEnterpriseUser) {
+                       DoNotLaunchHatsIfEnterpriseUser) {
   ASSERT_TRUE(IsProfileNameDefault());
   ASSERT_TRUE(fre_service()->ShouldOpenFirstRun());
 
@@ -2391,6 +2403,10 @@ IN_PROC_BROWSER_TEST_P(FirstRunWithHatsInteractiveUiTestWithSyncService,
       EnsurePresent(kWebContentsId, GetAcceptManagementButtonQuery()),
       PressJsButton(kWebContentsId, GetAcceptManagementButtonQuery()),
       DeclineHistorySync(),
+#if BUILDFLAG(IS_WIN)
+      If([this]() { return !UseRevampedView(); },
+         Then(SkipDefaultBrowserStep())),
+#endif  // BUILDFLAG(IS_WIN)
       If([this]() { return UseRevampedView(); },
          Then(If(
              [this]() { return IsFeatureShowcaseEligible(); },
@@ -2417,14 +2433,8 @@ INSTANTIATE_TEST_SUITE_P(,
 using FirstRunWithHatsAndUnrelatedFeatureSetInteractiveUiTest =
     FirstRunWithHatsInteractiveUiTestWithSyncService;
 
-// TODO(crbug.com/366082752): Re-enable this test once the issue is fixed.
-#if BUILDFLAG(IS_WIN)
-#define MAYBE_DoNotLaunchHats DISABLED_DoNotLaunchHats
-#else
-#define MAYBE_DoNotLaunchHats DoNotLaunchHats
-#endif
 IN_PROC_BROWSER_TEST_P(FirstRunWithHatsAndUnrelatedFeatureSetInteractiveUiTest,
-                       MAYBE_DoNotLaunchHats) {
+                       DoNotLaunchHats) {
   ASSERT_TRUE(IsProfileNameDefault());
   ASSERT_TRUE(fre_service()->ShouldOpenFirstRun());
 
@@ -2458,6 +2468,10 @@ IN_PROC_BROWSER_TEST_P(FirstRunWithHatsAndUnrelatedFeatureSetInteractiveUiTest,
              GURL(chrome::kChromeUIIntroURL)
                  .Resolve(chrome::kChromeUIIntroSignInCelebrationSubPage)))),
       DeclineHistorySync(),
+#if BUILDFLAG(IS_WIN)
+      If([this]() { return !UseRevampedView(); },
+         Then(SkipDefaultBrowserStep())),
+#endif  // BUILDFLAG(IS_WIN)
       If([this]() { return UseRevampedView(); },
          Then(If(
              [this]() { return IsFeatureShowcaseEligible(); },
