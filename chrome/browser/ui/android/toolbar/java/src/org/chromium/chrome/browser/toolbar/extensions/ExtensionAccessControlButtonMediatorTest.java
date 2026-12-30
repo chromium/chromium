@@ -18,9 +18,8 @@ import android.content.Context;
 import android.content.res.ColorStateList;
 import android.content.res.Resources;
 import android.graphics.Color;
-import android.view.Display;
+import android.util.DisplayMetrics;
 import android.view.View.OnClickListener;
-import android.view.WindowManager;
 
 import org.junit.After;
 import org.junit.Before;
@@ -54,10 +53,8 @@ import org.chromium.components.url_formatter.UrlFormatter;
 import org.chromium.components.url_formatter.UrlFormatterJni;
 import org.chromium.content_public.browser.WebContents;
 import org.chromium.ui.base.WindowAndroid;
-import org.chromium.ui.display.DisplayAndroid;
 import org.chromium.ui.modelutil.PropertyModel;
 
-import java.lang.ref.WeakReference;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Supplier;
 
@@ -85,6 +82,7 @@ public class ExtensionAccessControlButtonMediatorTest {
 
     private ExtensionAccessControlButtonMediator mMediator;
     private PropertyModel mModel;
+    private DisplayMetrics mDisplayMetrics;
 
     @Before
     public void setUp() {
@@ -93,19 +91,14 @@ public class ExtensionAccessControlButtonMediatorTest {
         when(mIsWindowCompactSupplier.get()).thenReturn(false);
         when(mWebContents.getTopLevelNativeWindow()).thenReturn(mWindowAndroid);
         when(mWindowAndroid.getUnownedUserDataHost()).thenReturn(new UnownedUserDataHost());
-        when(mWindowAndroid.getContext()).thenReturn(new WeakReference<>(mContext));
-        DisplayAndroid displayAndroid = mock(DisplayAndroid.class);
-        when(displayAndroid.getDipScale()).thenReturn(1.0f);
-        when(mWindowAndroid.getDisplay()).thenReturn(displayAndroid);
-        DisplayAndroid.setNonMultiDisplayForTesting(displayAndroid);
 
         Resources resources = mock(Resources.class);
+        mDisplayMetrics = new DisplayMetrics();
+        mDisplayMetrics.density = 1.0f;
+        mDisplayMetrics.densityDpi = DisplayMetrics.DENSITY_DEFAULT;
         when(mContext.getResources()).thenReturn(resources);
-        when(resources.getDimensionPixelSize(anyInt())).thenReturn(10);
-        WindowManager windowManager = mock(WindowManager.class);
-        when(mContext.getSystemService(Context.WINDOW_SERVICE)).thenReturn(windowManager);
-        Display display = mock(Display.class);
-        when(windowManager.getDefaultDisplay()).thenReturn(display);
+        when(resources.getDisplayMetrics()).thenReturn(mDisplayMetrics);
+        when(resources.getDimension(anyInt())).thenReturn(10f);
 
         MessagesFactory.attachMessageDispatcher(mWindowAndroid, mMessageDispatcher);
 
@@ -403,9 +396,8 @@ public class ExtensionAccessControlButtonMediatorTest {
 
     @Test
     public void testRequestAccessButtonVisibility_CompactWindow_HighDipScale() {
-        DisplayAndroid displayAndroid = mock(DisplayAndroid.class);
-        when(displayAndroid.getDipScale()).thenReturn(2.0f);
-        when(mWindowAndroid.getDisplay()).thenReturn(displayAndroid);
+        mDisplayMetrics.density = 2.0f;
+        mDisplayMetrics.densityDpi = DisplayMetrics.DENSITY_XHIGH;
 
         ExtensionsToolbarBridge.Observer observer = mToolbarObserverCaptor.getValue();
         when(mIsWindowCompactSupplier.get()).thenReturn(true);

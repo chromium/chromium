@@ -7,6 +7,7 @@ package org.chromium.chrome.browser.toolbar.extensions;
 import android.app.Activity;
 import android.content.Context;
 import android.content.res.ColorStateList;
+import android.graphics.Bitmap;
 import android.graphics.Rect;
 import android.os.Handler;
 import android.os.Looper;
@@ -501,8 +502,10 @@ public class ExtensionsMenuCoordinator
                 mExtensionsToolbarBridge.getMenuButtonState(
                         webContents, iconSizeDp, iconSizeDp, density, color);
 
-        if (state.getIcon() != null) {
-            mExtensionsMenuButton.setImageBitmap(state.getIcon());
+        Bitmap icon = state.getIcon();
+        if (icon != null) {
+            ExtensionActionIconUtil.applyWindowDensity(mContext, icon);
+            mExtensionsMenuButton.setImageBitmap(icon);
         } else {
             // Fallback just in case.
             int iconResId = R.drawable.chrome_extension;

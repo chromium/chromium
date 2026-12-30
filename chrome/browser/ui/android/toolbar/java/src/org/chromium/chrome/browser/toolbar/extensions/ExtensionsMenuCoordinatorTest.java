@@ -24,7 +24,9 @@ import static org.mockito.Mockito.when;
 
 import android.app.Activity;
 import android.content.res.ColorStateList;
+import android.graphics.Bitmap;
 import android.graphics.Color;
+import android.util.DisplayMetrics;
 import android.view.View;
 
 import androidx.appcompat.app.AppCompatActivity;
@@ -661,6 +663,35 @@ public class ExtensionsMenuCoordinatorTest {
         mCurrentTabSupplier.set(anotherTab);
         verify(mExtensionsToolbarBridge, times(5))
                 .getMenuButtonState(eq(newWebContents), anyInt(), anyInt(), anyFloat(), anyInt());
+    }
+
+    @Test
+    public void testUpdateButtonState_SetsBitmapDensityToContextDensity() {
+        DisplayMetrics displayMetrics = mContext.getResources().getDisplayMetrics();
+        int originalDensityDpi = displayMetrics.densityDpi;
+        float originalDensity = displayMetrics.density;
+        try {
+            displayMetrics.densityDpi = 360;
+            displayMetrics.density = 2.25f;
+
+            // Simulate a bitmap rasterized at 360 dpi pixels whose default density was stamped
+            // with a lower-density external display (149 dpi).
+            Bitmap icon = Bitmap.createBitmap(54, 54, Bitmap.Config.ARGB_8888);
+            icon.setDensity(149);
+            WebContents mockWebContents = mock(WebContents.class);
+            when(mExtensionsToolbarBridge.getMenuButtonState(
+                            eq(mockWebContents), eq(24), eq(24), eq(2.25f), anyInt()))
+                    .thenReturn(new ExtensionsMenuButtonState("tooltip", "accessible_text", icon));
+
+            mExtensionsMenuCoordinator.onActiveWebContentsChanged(mockWebContents);
+
+            assertEquals(360, icon.getDensity());
+            assertEquals(54, mExtensionsMenuButton.getDrawable().getIntrinsicWidth());
+            assertEquals(54, mExtensionsMenuButton.getDrawable().getIntrinsicHeight());
+        } finally {
+            displayMetrics.densityDpi = originalDensityDpi;
+            displayMetrics.density = originalDensity;
+        }
     }
 
     @Test

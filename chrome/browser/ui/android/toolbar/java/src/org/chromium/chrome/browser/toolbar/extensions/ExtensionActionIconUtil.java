@@ -5,63 +5,31 @@
 package org.chromium.chrome.browser.toolbar.extensions;
 
 import android.content.Context;
+import android.content.res.Resources;
 import android.graphics.Bitmap;
 
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.ui.extensions.ExtensionsToolbarBridge;
 import org.chromium.content_public.browser.WebContents;
-import org.chromium.ui.base.WindowAndroid;
-import org.chromium.ui.display.DisplayAndroid;
-import org.chromium.ui.display.DisplayUtil;
 
 /** A utility class for handling extension action icons. */
 @NullMarked
 public class ExtensionActionIconUtil {
     /**
-     * The dimension and scaling calculations required to render extension action icons in the C++
-     * layer.
+     * Marks {@code bitmap} with {@code context}'s current display density so {@link
+     * android.graphics.drawable.BitmapDrawable} does not rescale a native-rasterized bitmap against
+     * Android's process-global default bitmap density (which can belong to a window on another
+     * display).
      */
-    private static class ExtensionIconSpec {
-        public final int widthDp;
-        public final int heightDp;
-        public final float scaleFactor;
-
-        /* The C++ rendering engine uses dp for its layout and size calculations. Therefore, we
-         * convert the icon and badge dimensions from px to dp on Android before passing them to
-         * the C++ layer. We also provide the device's display density to C++ to enable accurate
-         * scaling and improve resolution. */
-        public ExtensionIconSpec(Context context, @Nullable WindowAndroid windowAndroid) {
-            DisplayAndroid display =
-                    (windowAndroid != null && windowAndroid.getDisplay() != null)
-                            ? windowAndroid.getDisplay()
-                            : DisplayAndroid.getNonMultiDisplay(context);
-
-            int widthPx =
-                    context.getResources()
-                            .getDimensionPixelSize(R.dimen.extension_action_icon_canvas_width);
-            int heightPx =
-                    context.getResources()
-                            .getDimensionPixelSize(R.dimen.extension_action_icon_canvas_height);
-
-            if (display != null) {
-                this.scaleFactor = display.getDipScale();
-                this.widthDp = DisplayUtil.pxToDp(display, widthPx);
-                this.heightDp = DisplayUtil.pxToDp(display, heightPx);
-            } else {
-                // Fallback for testing or cases where display is not available.
-                this.scaleFactor = 1.0f;
-                this.widthDp = widthPx;
-                this.heightDp = heightPx;
-            }
-        }
+    static void applyWindowDensity(Context context, Bitmap bitmap) {
+        bitmap.setDensity(context.getResources().getDisplayMetrics().densityDpi);
     }
 
     /**
      * Retrieves the icon for a given extension action with {@link ExtensionsToolbarBridge}.
      *
      * @param context The context to use for accessing resources.
-     * @param windowAndroid The WindowAndroid to use for display metrics.
      * @param extensionsToolbarBridge The JNI bridge to the extension actions.
      * @param actionId The ID of the extension action to get the icon for.
      * @param webContents The webContents of the tab.
@@ -70,12 +38,28 @@ public class ExtensionActionIconUtil {
     @Nullable
     public static Bitmap getIcon(
             Context context,
-            @Nullable WindowAndroid windowAndroid,
             ExtensionsToolbarBridge extensionsToolbarBridge,
             String actionId,
             @Nullable WebContents webContents) {
-        ExtensionIconSpec spec = new ExtensionIconSpec(context, windowAndroid);
-        return extensionsToolbarBridge.getIcon(
-                actionId, webContents, spec.widthDp, spec.heightDp, spec.scaleFactor);
+        Resources resources = context.getResources();
+        // The C++ rendering engine uses dp for its layout and size calculations. Derive dp
+        // dimensions and scale factor from the same DisplayMetrics that BitmapDrawable will render
+        // against so display transitions cannot produce a mismatched canvas size.
+        float scaleFactor = resources.getDisplayMetrics().density;
+        int widthDp =
+                Math.round(
+                        resources.getDimension(R.dimen.extension_action_icon_canvas_width)
+                                / scaleFactor);
+        int heightDp =
+                Math.round(
+                        resources.getDimension(R.dimen.extension_action_icon_canvas_height)
+                                / scaleFactor);
+        Bitmap icon =
+                extensionsToolbarBridge.getIcon(
+                        actionId, webContents, widthDp, heightDp, scaleFactor);
+        if (icon != null) {
+            applyWindowDensity(context, icon);
+        }
+        return icon;
     }
 }

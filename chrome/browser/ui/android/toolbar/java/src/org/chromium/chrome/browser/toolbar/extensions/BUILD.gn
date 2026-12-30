@@ -95,6 +95,7 @@ robolectric_library("junit") {
     "ExtensionAccessControlButtonViewBinderTest.java",
     "ExtensionActionButtonViewBinderTest.java",
     "ExtensionActionDragHelperTest.java",
+    "ExtensionActionIconUtilTest.java",
     "ExtensionActionListMediatorTest.java",
     "ExtensionsMenuCoordinatorTest.java",
     "ExtensionsMenuMediatorTest.java",

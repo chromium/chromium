@@ -140,8 +140,6 @@ public class ExtensionsToolbarCoordinatorImpl
     private PrefService mPrefService;
     private PrefChangeRegistrar mPrefChangeRegistrar;
     private @Nullable NullableObservableSupplier<Tab> mCurrentTabSupplier;
-    private int mLastDensityDpi;
-    private int mLastIconWidthPx;
     private @Nullable Runnable mOnFeatureRemoved;
     private boolean mIsWebApp;
 
@@ -237,10 +235,6 @@ public class ExtensionsToolbarCoordinatorImpl
         mWasWindowCompact =
                 context.getResources().getConfiguration().screenWidthDp
                         < COMPACT_WINDOW_THRESHOLD_DP;
-        mLastDensityDpi = context.getResources().getConfiguration().densityDpi;
-        mLastIconWidthPx =
-                context.getResources()
-                        .getDimensionPixelSize(R.dimen.extension_action_icon_canvas_width);
         updateMenuIconVisibility();
     }
 
@@ -315,26 +309,6 @@ public class ExtensionsToolbarCoordinatorImpl
             mWasWindowCompact = isWindowCompact;
             mExtensionAccessControlButtonCoordinator.requestVisibilityUpdate();
         }
-
-        int densityDpi = newConfig.densityDpi;
-        int iconWidthPx =
-                mContainer
-                        .getContext()
-                        .getResources()
-                        .getDimensionPixelSize(R.dimen.extension_action_icon_canvas_width);
-        if (densityDpi != mLastDensityDpi || iconWidthPx != mLastIconWidthPx) {
-            mLastDensityDpi = densityDpi;
-            mLastIconWidthPx = iconWidthPx;
-            if (mCurrentTabSupplier != null) {
-                Tab currentTab = mCurrentTabSupplier.get();
-                if (currentTab != null && currentTab.getWebContents() != null) {
-                    mExtensionActionListCoordinator.updateAllIcons(currentTab.getWebContents());
-                }
-            }
-        }
-        // Force layout refresh to pick up new dimensions if density changed.
-        ViewUtils.requestLayout(
-                mContainer, "ExtensionsToolbarCoordinatorImpl.onConfigurationChanged");
     }
 
     @Override
