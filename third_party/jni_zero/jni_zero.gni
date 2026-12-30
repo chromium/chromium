@@ -601,10 +601,6 @@ template("generate_jni_impl") {
         outputs += [ _resolved_types_path ]
       }
 
-      if (defined(invoker.split_name)) {
-        args += [ "--split-name=${invoker.split_name}" ]
-      }
-
       foreach(_name, _input_names) {
         _name = string_replace(get_path_info(_name, "name"), "\$", "__")
         _shared_header_name = _name + "_shared_jni.h"

@@ -156,9 +156,6 @@ def _add_codegen_args(parser, *, is_final=False, is_javap=False):
                        action='store_true',
                        help='Whether to maintain ForTesting JNI methods.')
   elif not is_javap:
-    group.add_argument(
-        '--split-name',
-        help='Split name that the Java classes should be loaded from.')
     group.add_argument('--allow-private-called-by-natives',
                        action='store_true',
                        help='Whether to allow private @CalledByNative symbols.')

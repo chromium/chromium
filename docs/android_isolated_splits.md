@@ -272,9 +272,12 @@ that Chrome could use to resolve the target class:
 1) JNI API: [JNIEnv::FindClass()]
 2) Java Reflection API:`ClassLoader.loadClass())`
 
-Chrome uses #2. For methods within feature splits, `generate_jni()` targets
-use `split_name = "foo"` to make the generated JNI code use the split's
-ClassLoader.
+Chrome uses #2. When the chrome split uses a separate ClassLoader,
+`SplitChromeApplication` passes `BundleUtils.getSplitCompatClassLoader()` to
+`JniZero.setJniClassLoader()`, so JNI class lookups search the chrome split and
+any split ClassLoaders registered via
+`BundleUtils.registerSplitClassLoaderForInflation()` (or
+`createContextForInflation()`).
 
 [JNIEnv::FindClass()]: https://docs.oracle.com/javase/7/docs/technotes/guides/jni/spec/functions.html#wp16027
 
