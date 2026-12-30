@@ -218,7 +218,7 @@ crbug.com/1416920 [ win debug ] GpuCrash_SoftwareFallbackDisabled [ Failure ]
 
 
 crbug.com/575550007 [ mac apple-angle-metal-renderer:-apple-m1 ] ContextLost_WebGLContextNotLostFromFullscreenChange [ RetryOnFailure ]
-crbug.com/587932082 [ mac amd ] ContextLost_WebGLContextNotLostFromFullscreenChange [ Failure ]
+crbug.com/587932082 [ amd-0x7340 mac ] ContextLost_WebGLContextNotLostFromFullscreenChange [ Failure ]
 
 ###############################
 # Permanent Slow Expectations #
