@@ -235,8 +235,31 @@ if (!is_android) {
         sources += [
           "dice_migration_service_interactive_uitest.cc",
           "dice_migration_service_pixel_browsertest.cc",
+          "promos/cross_device_signin_qr_promo_interactive_uitest.cc",
         ]
-        deps += [ "//chrome/browser/ui/toasts" ]
+        deps += [
+          "//chrome/browser/signin",
+          "//chrome/browser/sync",
+          "//chrome/browser/ui:browser_actions",
+          "//chrome/browser/ui/actions:actions_headers",
+          "//chrome/browser/ui/autofill",
+          "//chrome/browser/ui/autofill/payments",
+          "//chrome/browser/ui/toasts",
+          "//chrome/browser/ui/views/frame:browser_view_header",
+          "//chrome/browser/ui/views/page_action:page_action_test_support",
+          "//chrome/test/base:interactive_test_utils",
+          "//components/autofill/core/browser",
+          "//components/autofill/core/common:test_support",
+          "//components/signin/public/base:signin_switches",
+          "//components/sync/base",
+          "//components/sync/service",
+          "//components/tabs:public",
+          "//testing/gtest",
+          "//ui/actions",
+          "//ui/gfx:animation_scale",
+          "//ui/gfx/geometry",
+          "//ui/views",
+        ]
 
         # TODO(crbug.com/40031409): Fix code that adds exit-time destructors and
         # enable the diagnostic by removing this line.
