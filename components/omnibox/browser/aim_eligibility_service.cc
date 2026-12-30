@@ -197,6 +197,26 @@ bool IsToolAllowed(const omnibox::SearchboxConfig& config,
   return false;
 }
 
+// Returns true if `tool_config` is disallowed in off-the-record profiles.
+// Expects `omnibox::FillMissingKeys()` to have already populated `tool_key`.
+// TODO(crbug.com/587400824): Replace hardcoded tool checks with a generic
+// server-driven off-the-record field on `ToolConfig`.
+bool IsToolConfigDisallowedOffTheRecord(
+    const omnibox::ToolConfig& tool_config) {
+  CHECK(tool_config.tool_key() != omnibox::kUnspecifiedToolKey ||
+        tool_config.tool() == omnibox::ToolMode::TOOL_MODE_UNSPECIFIED);
+  switch (tool_config.tool_key()) {
+    case omnibox::ToolMode::TOOL_MODE_IMAGE_GEN:
+    case omnibox::ToolMode::TOOL_MODE_IMAGE_GEN_UPLOAD:
+    case omnibox::ToolMode::TOOL_MODE_IMAGE_GEN_SELFIE:
+    case omnibox::ToolMode::TOOL_MODE_AIM_GEN_PROMPT:
+    case omnibox::ToolMode::TOOL_MODE_GEMINI_PRO:
+      return true;
+    default:
+      return false;
+  }
+}
+
 // Determines whether the specified input type is permitted based on the
 // allowed input types list within the `SearchboxConfig`.
 bool IsInputTypeAllowed(const omnibox::SearchboxConfig& config,
@@ -475,6 +495,8 @@ bool AimEligibilityService::IsDeepSearchEligible() const {
 }
 
 bool AimEligibilityService::IsCreateImagesEligible() const {
+  // Kept for when `kAimServerEligibilityEnabled` is disabled; otherwise
+  // `NormalizeResponseForProfile()` strips `TOOL_MODE_IMAGE_GEN`.
   if (configuration_.is_off_the_record) {
     return false;
   }
@@ -1001,17 +1023,15 @@ void AimEligibilityService::UpdateMostRecentResponse(
     AuthenticationMethod auth_method) {
   const omnibox::AimEligibilityResponse old_response =
       std::exchange(most_recent_response_, response_proto);
-  if (most_recent_response_.has_searchbox_config()) {
-    omnibox::FillMissingKeys(*most_recent_response_.mutable_searchbox_config());
-  }
+  NormalizeResponseForProfile(most_recent_response_);
   const EligibilityResponseSource old_source =
       std::exchange(most_recent_response_source_, response_source);
   most_recent_response_auth_method_ = auth_method;
 
-  // Check whether the post-`FillMissingKeys()` response changed first so
-  // identical refreshes avoid base64-encoding, writing to prefs, and notifying
-  // observers. Still update and notify on the first response if none was loaded
-  // from `response_prefs_`, even if it equals the default proto.
+  // Check whether the normalized response changed first so identical refreshes
+  // avoid base64-encoding, writing to prefs, and notifying observers. Still
+  // update and notify on the first response if none was loaded from
+  // `response_prefs_`, even if it equals the default proto.
   const bool should_update =
       old_source == EligibilityResponseSource::kDefault ||
       most_recent_response_.SerializeAsString() !=
@@ -1076,9 +1096,7 @@ void AimEligibilityService::LoadMostRecentResponse() {
   }
 
   most_recent_response_ = std::move(*stored_response);
-  if (most_recent_response_.has_searchbox_config()) {
-    omnibox::FillMissingKeys(*most_recent_response_.mutable_searchbox_config());
-  }
+  NormalizeResponseForProfile(most_recent_response_);
   most_recent_response_source_ = EligibilityResponseSource::kPrefs;
 }
 
@@ -1113,6 +1131,34 @@ bool AimEligibilityService::SaveResponseToPrefs(
   }
   response_prefs_->SetString(kResponsePrefName, encoded_response);
   return true;
+}
+
+void AimEligibilityService::NormalizeResponseForProfile(
+    omnibox::AimEligibilityResponse& response) const {
+  omnibox::SearchboxConfig* config = response.has_searchbox_config()
+                                         ? response.mutable_searchbox_config()
+                                         : nullptr;
+  // Populate `*_key` fields first so off-the-record filtering can inspect
+  // `tool_key()` for legacy enum-only responses.
+  if (config) {
+    omnibox::FillMissingKeys(*config);
+  }
+  if (!configuration_.is_off_the_record) {
+    return;
+  }
+  response.clear_is_image_generation_eligible();
+  response.clear_session_index();
+  if (!config) {
+    return;
+  }
+  // Deprecated `rule_set.allowed_tools` and `rule_set.tool_rules` have no
+  // production readers (consumers read `tool_configs` and
+  // `tool_config.rule()`), so only `tool_configs` needs filtering here.
+  google::protobuf::erase_if(*config->mutable_tool_configs(),
+                             IsToolConfigDisallowedOffTheRecord);
+  config->clear_personalized_hint_text();
+  config->clear_account_check_token();
+  config->clear_account_check_timestamp();
 }
 
 GURL AimEligibilityService::GetRequestUrl(
@@ -1463,7 +1509,7 @@ void AimEligibilityService::ProcessServerEligibilityResponse(
   LogEligibilityResponseAccountMismatch(response_account_mismatch,
                                         request_source);
 
-  LogEligibilityResponse(request_source);
+  LogEligibilityResponse(request_source, response_proto);
 }
 
 std::string AimEligibilityService::GetHistogramNameSlicedByRequestSource(
@@ -1556,44 +1602,45 @@ void AimEligibilityService::LogEligibilityRequestResponseCode(
 }
 
 void AimEligibilityService::LogEligibilityResponse(
-    RequestSource request_source) const {
+    RequestSource request_source,
+    const omnibox::AimEligibilityResponse& response) const {
   const auto& prefix = kEligibilityResponseHistogramPrefix;
   const auto& sliced_prefix =
       GetHistogramNameSlicedByRequestSource(prefix, request_source);
   base::UmaHistogramBoolean(base::StrCat({prefix, ".is_eligible"}),
-                            most_recent_response_.is_eligible());
+                            response.is_eligible());
   base::UmaHistogramBoolean(base::StrCat({sliced_prefix, ".is_eligible"}),
-                            most_recent_response_.is_eligible());
+                            response.is_eligible());
   base::UmaHistogramBoolean(base::StrCat({prefix, ".is_pdf_upload_eligible"}),
-                            most_recent_response_.is_pdf_upload_eligible());
+                            response.is_pdf_upload_eligible());
   base::UmaHistogramBoolean(
       base::StrCat({sliced_prefix, ".is_pdf_upload_eligible"}),
-      most_recent_response_.is_pdf_upload_eligible());
+      response.is_pdf_upload_eligible());
   base::UmaHistogramSparse(base::StrCat({prefix, ".session_index"}),
-                           most_recent_response_.session_index());
+                           response.session_index());
   base::UmaHistogramSparse(base::StrCat({sliced_prefix, ".session_index"}),
-                           most_recent_response_.session_index());
+                           response.session_index());
   base::UmaHistogramBoolean(base::StrCat({prefix, ".is_deep_search_eligible"}),
-                            most_recent_response_.is_deep_search_eligible());
+                            response.is_deep_search_eligible());
   base::UmaHistogramBoolean(
       base::StrCat({sliced_prefix, ".is_deep_search_eligible"}),
-      most_recent_response_.is_deep_search_eligible());
+      response.is_deep_search_eligible());
   base::UmaHistogramBoolean(
       base::StrCat({prefix, ".is_image_generation_eligible"}),
-      most_recent_response_.is_image_generation_eligible());
+      response.is_image_generation_eligible());
   base::UmaHistogramBoolean(
       base::StrCat({sliced_prefix, ".is_image_generation_eligible"}),
-      most_recent_response_.is_image_generation_eligible());
+      response.is_image_generation_eligible());
   base::UmaHistogramBoolean(
       base::StrCat({sliced_prefix, ".is_cobrowse_eligible"}),
-      most_recent_response_.is_cobrowse_eligible());
+      response.is_cobrowse_eligible());
   base::UmaHistogramBoolean(base::StrCat({prefix, ".is_cobrowse_eligible"}),
-                            most_recent_response_.is_cobrowse_eligible());
+                            response.is_cobrowse_eligible());
   base::UmaHistogramBoolean(
       base::StrCat({sliced_prefix, ".is_fusebox_eligible"}),
-      most_recent_response_.is_fusebox_eligible());
+      response.is_fusebox_eligible());
   base::UmaHistogramBoolean(base::StrCat({prefix, ".is_fusebox_eligible"}),
-                            most_recent_response_.is_fusebox_eligible());
+                            response.is_fusebox_eligible());
 }
 
 void AimEligibilityService::LogEligibilityResponseChanges(

@@ -482,34 +482,16 @@ TEST_F(InputStateModelTest, GetAllowedTools) {
   hidden_config->set_tool_key(omnibox::ToolMode::TOOL_MODE_CANVAS);
   hidden_config->set_hide_from_menu(true);
 
-  // Hidden tools and `TOOL_MODE_IMAGE_GEN_UPLOAD` are never allowed.
-  EXPECT_THAT(
-      InputStateModel::GetAllowedTools(config, /*is_off_the_record=*/false),
-      testing::ElementsAre(omnibox::ToolMode::TOOL_MODE_DEEP_SEARCH,
-                           omnibox::ToolMode::TOOL_MODE_IMAGE_GEN,
-                           omnibox::ToolMode::TOOL_MODE_GEMINI_PRO));
-  // `TOOL_MODE_IMAGE_GEN` and `TOOL_MODE_GEMINI_PRO` are not allowed off the
-  // record.
-  EXPECT_THAT(
-      InputStateModel::GetAllowedTools(config, /*is_off_the_record=*/true),
-      testing::ElementsAre(omnibox::ToolMode::TOOL_MODE_DEEP_SEARCH));
-
-  // Matches the allowed tools of models built from the same config.
+  // Hidden tools and `TOOL_MODE_IMAGE_GEN_UPLOAD` are excluded from
+  // `allowed_tools`.
   input_state_model_ = std::make_unique<InputStateModel>(
       session_handle_, config, active_url_, /*is_off_the_record=*/false,
       /*is_signed_in=*/true,
       /*browser_identity_matches_aim_identity=*/true);
-  EXPECT_EQ(
-      input_state_model_->get_state_for_testing().allowed_tools,
-      InputStateModel::GetAllowedTools(config, /*is_off_the_record=*/false));
-
-  input_state_model_ = std::make_unique<InputStateModel>(
-      session_handle_, config, active_url_, /*is_off_the_record=*/true,
-      /*is_signed_in=*/false,
-      /*browser_identity_matches_aim_identity=*/false);
-  EXPECT_EQ(
-      input_state_model_->get_state_for_testing().allowed_tools,
-      InputStateModel::GetAllowedTools(config, /*is_off_the_record=*/true));
+  EXPECT_THAT(input_state_model_->get_state_for_testing().allowed_tools,
+              testing::ElementsAre(omnibox::ToolMode::TOOL_MODE_DEEP_SEARCH,
+                                   omnibox::ToolMode::TOOL_MODE_IMAGE_GEN,
+                                   omnibox::ToolMode::TOOL_MODE_GEMINI_PRO));
 }
 
 // Tests that the model reads the numeric keys, which are all the server sends
@@ -1687,24 +1669,6 @@ TEST_F(InputStateModelTest, ImageGenUploadActive) {
   state = input_state_model_->get_state_for_testing();
   EXPECT_EQ(state.active_tool, omnibox::ToolMode::TOOL_MODE_DEEP_SEARCH);
   EXPECT_FALSE(state.image_gen_upload_active);
-}
-
-TEST_F(InputStateModelTest, FiltersImageGenInIncognito) {
-  omnibox::SearchboxConfig config;
-  config.add_tool_configs()->set_tool(omnibox::ToolMode::TOOL_MODE_IMAGE_GEN);
-  config.add_tool_configs()->set_tool(omnibox::ToolMode::TOOL_MODE_DEEP_SEARCH);
-
-  // Initialize with is_off_the_record = true.
-  input_state_model_ = std::make_unique<InputStateModel>(
-      session_handle_, config, active_url_, /*is_off_the_record=*/true,
-      /*is_signed_in=*/false,
-      /*browser_identity_matches_aim_identity=*/false);
-  const auto& state = input_state_model_->get_state_for_testing();
-
-  // Verify that IMAGE_GEN is filtered out but DEEP_SEARCH remains.
-  EXPECT_THAT(
-      state.allowed_tools,
-      testing::UnorderedElementsAre(omnibox::ToolMode::TOOL_MODE_DEEP_SEARCH));
 }
 
 // Regression test for crbug.com/487677445. Ensures that the model doesn't crash

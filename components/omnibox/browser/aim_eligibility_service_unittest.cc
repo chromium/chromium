@@ -1784,3 +1784,276 @@ TEST_F(AimEligibilityServiceTest,
       test_url_loader_factory_.GetSafeWeakWrapper());
   EXPECT_FALSE(disabled_service.IsAimEligible());
 }
+
+namespace {
+
+omnibox::AimEligibilityResponse BuildUnsanitizedOffTheRecordResponse() {
+  omnibox::AimEligibilityResponse response;
+  response.set_is_eligible(true);
+  response.set_is_image_generation_eligible(true);
+  response.set_session_index(2);
+  auto* config = response.mutable_searchbox_config();
+  config->set_hint_text("Ask anything");
+  config->set_personalized_hint_text("Hi Alex");
+  config->set_account_check_token("tok");
+  config->set_account_check_timestamp("123");
+  // Mix deprecated `tool` enum entries (normalized via `FillMissingKeys()`)
+  // and `tool_key`-only entries.
+  config->add_tool_configs()->set_tool(omnibox::ToolMode::TOOL_MODE_CANVAS);
+  config->add_tool_configs()->set_tool(omnibox::ToolMode::TOOL_MODE_IMAGE_GEN);
+  config->add_tool_configs()->set_tool_key(
+      omnibox::ToolMode::TOOL_MODE_IMAGE_GEN_UPLOAD);
+  config->add_tool_configs()->set_tool_key(
+      omnibox::ToolMode::TOOL_MODE_IMAGE_GEN_SELFIE);
+  config->add_tool_configs()->set_tool_key(
+      omnibox::ToolMode::TOOL_MODE_AIM_GEN_PROMPT);
+  config->add_tool_configs()->set_tool_key(
+      omnibox::ToolMode::TOOL_MODE_GEMINI_PRO);
+  return response;
+}
+
+void ExpectSanitizedOffTheRecordState(const AimEligibilityService& service) {
+  EXPECT_FALSE(service.GetMostRecentResponse().is_image_generation_eligible());
+  EXPECT_FALSE(service.IsCreateImagesEligible());
+  EXPECT_EQ(service.GetMostRecentResponse().session_index(), 0);
+  EXPECT_EQ(service.GetSearchboxConfig()->hint_text(), "Ask anything");
+  EXPECT_TRUE(service.GetSearchboxConfig()->personalized_hint_text().empty());
+  EXPECT_TRUE(service.GetSearchboxConfig()->account_check_token().empty());
+  EXPECT_TRUE(service.GetSearchboxConfig()->account_check_timestamp().empty());
+  EXPECT_THAT(service.GetAllowedTools(),
+              testing::ElementsAre(omnibox::ToolMode::TOOL_MODE_CANVAS));
+  ASSERT_EQ(service.GetSearchboxConfig()->tool_configs_size(), 1);
+  EXPECT_EQ(service.GetSearchboxConfig()->tool_configs(0).tool_key(),
+            omnibox::ToolMode::TOOL_MODE_CANVAS);
+}
+
+}  // namespace
+
+TEST_F(AimEligibilityServiceTest,
+       RegularProfile_PreservesToolsAndSignedInFields) {
+  aim_eligibility_service_.reset();
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures(
+      {omnibox::kAimEnabled, omnibox::kAimServerEligibilityEnabled,
+       omnibox::kAimEligibilityIsolateOffTheRecordPrefs},
+      {});
+
+  CreateService();
+  aim_eligibility_service_->SetAimEligibilityResponse(
+      BuildUnsanitizedOffTheRecordResponse());
+  EXPECT_TRUE(aim_eligibility_service_->IsCreateImagesEligible());
+  EXPECT_TRUE(aim_eligibility_service_->GetMostRecentResponse()
+                  .is_image_generation_eligible());
+  EXPECT_EQ(aim_eligibility_service_->GetMostRecentResponse().session_index(),
+            2);
+  EXPECT_EQ(
+      aim_eligibility_service_->GetSearchboxConfig()->personalized_hint_text(),
+      "Hi Alex");
+  EXPECT_EQ(
+      aim_eligibility_service_->GetSearchboxConfig()->account_check_token(),
+      "tok");
+  EXPECT_EQ(
+      aim_eligibility_service_->GetSearchboxConfig()->account_check_timestamp(),
+      "123");
+  ASSERT_EQ(aim_eligibility_service_->GetSearchboxConfig()->tool_configs_size(),
+            6);
+  EXPECT_EQ(aim_eligibility_service_->GetSearchboxConfig()
+                ->tool_configs(0)
+                .tool_key(),
+            omnibox::ToolMode::TOOL_MODE_CANVAS);
+  EXPECT_EQ(aim_eligibility_service_->GetSearchboxConfig()
+                ->tool_configs(1)
+                .tool_key(),
+            omnibox::ToolMode::TOOL_MODE_IMAGE_GEN);
+  EXPECT_EQ(aim_eligibility_service_->GetSearchboxConfig()
+                ->tool_configs(4)
+                .tool_key(),
+            omnibox::ToolMode::TOOL_MODE_AIM_GEN_PROMPT);
+  EXPECT_EQ(aim_eligibility_service_->GetSearchboxConfig()
+                ->tool_configs(5)
+                .tool_key(),
+            omnibox::ToolMode::TOOL_MODE_GEMINI_PRO);
+}
+
+TEST_F(AimEligibilityServiceTest,
+       OffTheRecord_SanitizesServerResponseAndPreservesRawTelemetry) {
+  aim_eligibility_service_.reset();
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures(
+      {omnibox::kAimEnabled, omnibox::kAimServerEligibilityEnabled,
+       omnibox::kAimEligibilityIsolateOffTheRecordPrefs},
+      {});
+
+  const omnibox::AimEligibilityResponse response =
+      BuildUnsanitizedOffTheRecordResponse();
+  std::unique_ptr<PrefService> incognito_prefs =
+      CreateIncognitoPrefs(search_engines_test_environment_.pref_service());
+  MockAimEligibilityServiceForInterception otr_service(
+      *incognito_prefs, search_engines_test_environment_.template_url_service(),
+      test_url_loader_factory_.GetSafeWeakWrapper(),
+      OffTheRecordConfiguration());
+
+  base::HistogramTester histogram_tester;
+  std::string serialized_response;
+  ASSERT_TRUE(response.SerializeToString(&serialized_response));
+  test_url_loader_factory_.pending_requests()->clear();
+  otr_service.FetchEligibility(
+      AimEligibilityService::RequestSource::kAimUrlNavigation);
+  ASSERT_EQ(test_url_loader_factory_.NumPending(), 1);
+  test_url_loader_factory_.SimulateResponseForPendingRequest(
+      test_url_loader_factory_.GetPendingRequest(0)->request.url.spec(),
+      serialized_response, net::HTTP_OK);
+
+  ExpectSanitizedOffTheRecordState(otr_service);
+
+  // Raw server telemetry logs the server value (`true`), while response-change
+  // telemetry compares sanitized states (`false` -> `false`).
+  histogram_tester.ExpectUniqueSample(
+      "Omnibox.AimEligibility.EligibilityResponse.is_image_generation_eligible",
+      true, 1);
+  histogram_tester.ExpectUniqueSample(
+      "Omnibox.AimEligibility.EligibilityResponseChange."
+      "is_image_generation_eligible",
+      false, 1);
+}
+
+TEST_F(AimEligibilityServiceTest, OffTheRecord_SanitizesDebugOverrideResponse) {
+  aim_eligibility_service_.reset();
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures(
+      {omnibox::kAimEnabled, omnibox::kAimServerEligibilityEnabled,
+       omnibox::kAimEligibilityIsolateOffTheRecordPrefs},
+      {});
+
+  std::unique_ptr<PrefService> incognito_prefs =
+      CreateIncognitoPrefs(search_engines_test_environment_.pref_service());
+  MockAimEligibilityServiceForInterception otr_service(
+      *incognito_prefs, search_engines_test_environment_.template_url_service(),
+      test_url_loader_factory_.GetSafeWeakWrapper(),
+      OffTheRecordConfiguration());
+
+  EXPECT_TRUE(otr_service.SetEligibilityResponseForDebugging(
+      EncodeResponse(BuildUnsanitizedOffTheRecordResponse())));
+  ExpectSanitizedOffTheRecordState(otr_service);
+}
+
+TEST_F(AimEligibilityServiceTest,
+       OffTheRecord_DoesNotRenotifyWhenOnlySanitizedFieldsChange) {
+  aim_eligibility_service_.reset();
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures(
+      {omnibox::kAimEnabled, omnibox::kAimServerEligibilityEnabled,
+       omnibox::kAimEligibilityIsolateOffTheRecordPrefs},
+      {});
+  std::unique_ptr<PrefService> incognito_prefs =
+      CreateIncognitoPrefs(search_engines_test_environment_.pref_service());
+  MockAimEligibilityServiceForInterception otr_service(
+      *incognito_prefs, search_engines_test_environment_.template_url_service(),
+      test_url_loader_factory_.GetSafeWeakWrapper(),
+      OffTheRecordConfiguration());
+  int notification_count = 0;
+  auto subscription = otr_service.RegisterEligibilityChangedCallback(
+      base::BindLambdaForTesting([&]() { ++notification_count; }));
+
+  omnibox::AimEligibilityResponse response1;
+  response1.set_is_eligible(true);
+  response1.set_is_image_generation_eligible(true);
+  response1.set_session_index(1);
+  auto* config1 = response1.mutable_searchbox_config();
+  config1->set_personalized_hint_text("Hi Alex");
+  config1->set_account_check_token("tok1");
+  config1->add_tool_configs()->set_tool_key(
+      omnibox::ToolMode::TOOL_MODE_CANVAS);
+  config1->add_tool_configs()->set_tool_key(
+      omnibox::ToolMode::TOOL_MODE_IMAGE_GEN);
+
+  otr_service.SetAimEligibilityResponse(response1);
+  EXPECT_EQ(notification_count, 1);
+
+  // Identical refresh does not re-notify.
+  otr_service.SetAimEligibilityResponse(response1);
+  EXPECT_EQ(notification_count, 1);
+
+  // Refresh differing only in sanitized fields/tools does not re-notify.
+  omnibox::AimEligibilityResponse response2;
+  response2.set_is_eligible(true);
+  response2.set_is_image_generation_eligible(false);
+  response2.set_session_index(3);
+  auto* config2 = response2.mutable_searchbox_config();
+  config2->set_personalized_hint_text("Hi Sam");
+  config2->set_account_check_token("tok2");
+  config2->add_tool_configs()->set_tool_key(
+      omnibox::ToolMode::TOOL_MODE_CANVAS);
+  config2->add_tool_configs()->set_tool_key(
+      omnibox::ToolMode::TOOL_MODE_GEMINI_PRO);
+  otr_service.SetAimEligibilityResponse(response2);
+  EXPECT_EQ(notification_count, 1);
+
+  // Adding an allowed tool notifies.
+  response2.mutable_searchbox_config()->add_tool_configs()->set_tool_key(
+      omnibox::ToolMode::TOOL_MODE_DEEP_BROWSE);
+  otr_service.SetAimEligibilityResponse(response2);
+  EXPECT_EQ(notification_count, 2);
+}
+
+TEST_F(AimEligibilityServiceTest,
+       OffTheRecord_ClearsFieldsWithoutSearchboxConfig) {
+  aim_eligibility_service_.reset();
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures(
+      {omnibox::kAimEnabled, omnibox::kAimServerEligibilityEnabled,
+       omnibox::kAimEligibilityIsolateOffTheRecordPrefs},
+      {});
+  std::unique_ptr<PrefService> incognito_prefs =
+      CreateIncognitoPrefs(search_engines_test_environment_.pref_service());
+  MockAimEligibilityServiceForInterception otr_service(
+      *incognito_prefs, search_engines_test_environment_.template_url_service(),
+      test_url_loader_factory_.GetSafeWeakWrapper(),
+      OffTheRecordConfiguration());
+
+  omnibox::AimEligibilityResponse response;
+  response.set_is_eligible(true);
+  response.set_is_image_generation_eligible(true);
+  response.set_session_index(3);
+  otr_service.SetAimEligibilityResponse(response);
+
+  EXPECT_FALSE(
+      otr_service.GetMostRecentResponse().is_image_generation_eligible());
+  EXPECT_EQ(otr_service.GetMostRecentResponse().session_index(), 0);
+  EXPECT_FALSE(otr_service.GetMostRecentResponse().has_searchbox_config());
+}
+
+TEST_F(AimEligibilityServiceTest,
+       OffTheRecord_KillSwitchStillSanitizesPrefFallback) {
+  aim_eligibility_service_.reset();
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures(
+      {omnibox::kAimEnabled, omnibox::kAimServerEligibilityEnabled},
+      {omnibox::kAimEligibilityIsolateOffTheRecordPrefs});
+  sync_preferences::TestingPrefServiceSyncable& regular_prefs =
+      search_engines_test_environment_.pref_service();
+
+  const omnibox::AimEligibilityResponse response =
+      BuildUnsanitizedOffTheRecordResponse();
+  regular_prefs.SetString(kResponsePrefName, EncodeResponse(response));
+
+  std::unique_ptr<PrefService> incognito_prefs =
+      CreateIncognitoPrefs(regular_prefs);
+  MockAimEligibilityServiceForInterception otr_service(
+      *incognito_prefs, search_engines_test_environment_.template_url_service(),
+      test_url_loader_factory_.GetSafeWeakWrapper(),
+      OffTheRecordConfiguration());
+
+  EXPECT_EQ(otr_service.GetMostRecentResponseSource(),
+            AimEligibilityService::EligibilityResponseSource::kPrefs);
+  EXPECT_TRUE(otr_service.IsAimEligible());
+  ExpectSanitizedOffTheRecordState(otr_service);
+
+  // Delivering the same unsanitized response matches the pref-loaded
+  // normalized proto and does not notify.
+  int notification_count = 0;
+  auto subscription = otr_service.RegisterEligibilityChangedCallback(
+      base::BindLambdaForTesting([&]() { ++notification_count; }));
+  otr_service.SetAimEligibilityResponse(response);
+  EXPECT_EQ(notification_count, 0);
+}

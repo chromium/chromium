@@ -60,6 +60,10 @@
 #include "extensions/common/extension_features.h"
 #endif
 
+#if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_CHROMEOS)
+#include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
+#endif
+
 // Helper function to provide eligibility response for intercepted requests.
 // This function can also simulate network failures by using the optional
 // `request_counter` and `max_failures` parameters.
@@ -1241,6 +1245,64 @@ class ChromeAimEligibilityServiceOffTheRecordIsolationBrowserTest
     AimEligibilityTestBase::SetUpOnMainThread();
   }
 
+  omnibox::AimEligibilityResponse BuildSanitizationTestResponse() const {
+    omnibox::AimEligibilityResponse response;
+    response.set_is_eligible(true);
+    response.set_is_image_generation_eligible(true);
+    response.set_session_index(2);
+    auto* config = response.mutable_searchbox_config();
+    config->set_hint_text("Ask anything");
+    config->set_personalized_hint_text("Hi Alex");
+    config->set_account_check_token("tok");
+    config->set_account_check_timestamp("123");
+    config->add_tool_configs()->set_tool_key(
+        omnibox::ToolMode::TOOL_MODE_CANVAS);
+    config->add_tool_configs()->set_tool_key(
+        omnibox::ToolMode::TOOL_MODE_IMAGE_GEN);
+    config->add_tool_configs()->set_tool_key(
+        omnibox::ToolMode::TOOL_MODE_AIM_GEN_PROMPT);
+    config->add_tool_configs()->set_tool_key(
+        omnibox::ToolMode::TOOL_MODE_GEMINI_PRO);
+    return response;
+  }
+
+  void FetchEligibilityWithResponse(
+      AimEligibilityService* service,
+      const omnibox::AimEligibilityResponse& response) {
+    base::test::TestFuture<bool> request_handled_future;
+    auto request_handled_callback =
+        request_handled_future.GetSequenceBoundRepeatingCallback();
+    content::URLLoaderInterceptor url_loader_interceptor(
+        base::BindLambdaForTesting(
+            [&](content::URLLoaderInterceptor::RequestParams* params) {
+              return OnRequest(params, std::make_optional(response),
+                               request_handled_callback);
+            }));
+
+    base::test::TestFuture<void> eligibility_changed;
+    auto sub = service->RegisterEligibilityChangedCallback(
+        eligibility_changed.GetRepeatingCallback());
+    service->FetchEligibility(
+        AimEligibilityService::RequestSource::kAimUrlNavigation);
+    EXPECT_TRUE(request_handled_future.Take());
+    EXPECT_TRUE(eligibility_changed.Wait());
+  }
+
+  void ExpectSanitizedOffTheRecordResponse(
+      const AimEligibilityService& service) const {
+    EXPECT_FALSE(
+        service.GetMostRecentResponse().is_image_generation_eligible());
+    EXPECT_EQ(service.GetMostRecentResponse().session_index(), 0);
+    EXPECT_EQ(service.GetSearchboxConfig()->hint_text(), "Ask anything");
+    EXPECT_TRUE(service.GetSearchboxConfig()->personalized_hint_text().empty());
+    EXPECT_TRUE(service.GetSearchboxConfig()->account_check_token().empty());
+    EXPECT_TRUE(
+        service.GetSearchboxConfig()->account_check_timestamp().empty());
+    ASSERT_EQ(service.GetSearchboxConfig()->tool_configs_size(), 1);
+    EXPECT_EQ(service.GetSearchboxConfig()->tool_configs(0).tool_key(),
+              omnibox::ToolMode::TOOL_MODE_CANVAS);
+  }
+
  private:
   base::test::ScopedFeatureList feature_list_;
 };
@@ -1276,6 +1338,55 @@ IN_PROC_BROWSER_TEST_F(
   GetProfile()->GetPrefs()->SetInteger(omnibox::kAIModeSettings, 1);
   EXPECT_FALSE(otr_service->IsAimAllowedByFeatureAndPolicy());
 }
+
+IN_PROC_BROWSER_TEST_F(
+    ChromeAimEligibilityServiceOffTheRecordIsolationBrowserTest,
+    OffTheRecordSanitizesServerResponse) {
+  const omnibox::AimEligibilityResponse response =
+      BuildSanitizationTestResponse();
+
+  // Regular profile keeps all server fields and tools intact.
+  auto* service = GetAimEligibilityService(GetProfile());
+  ASSERT_TRUE(service);
+  FetchEligibilityWithResponse(service, response);
+  EXPECT_TRUE(service->GetMostRecentResponse().is_image_generation_eligible());
+  EXPECT_EQ(service->GetSearchboxConfig()->personalized_hint_text(), "Hi Alex");
+  EXPECT_EQ(service->GetSearchboxConfig()->tool_configs_size(), 4);
+
+  // Off-the-record profile strips disallowed tools and signed-in fields.
+  Profile* otr_profile = GetProfile()->GetPrimaryOTRProfile(
+      /*create_if_needed=*/true);
+  auto* otr_service = GetAimEligibilityService(otr_profile);
+  ASSERT_TRUE(otr_service);
+  FetchEligibilityWithResponse(otr_service, response);
+  ExpectSanitizedOffTheRecordResponse(*otr_service);
+}
+
+#if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_CHROMEOS)
+IN_PROC_BROWSER_TEST_F(
+    ChromeAimEligibilityServiceOffTheRecordIsolationBrowserTest,
+    GuestProfileSanitizesServerResponse) {
+  const omnibox::AimEligibilityResponse response =
+      BuildSanitizationTestResponse();
+
+  BrowserWindowInterface* guest_browser = CreateGuestBrowser();
+  ASSERT_TRUE(guest_browser);
+  Profile* guest_profile = guest_browser->GetProfile();
+  ASSERT_TRUE(guest_profile->IsGuestSession());
+  SetUpDefaultSearchEngine(guest_profile->GetOriginalProfile(),
+                           /*is_google_dse=*/true);
+
+  // `AimEligibilityServiceFactory` redirects Guest profiles to the parent
+  // Guest profile; initialize the testing factory on the parent profile and
+  // query via the Guest OTR profile as production callers do.
+  ASSERT_TRUE(GetAimEligibilityService(guest_profile->GetOriginalProfile()));
+  auto* guest_service =
+      AimEligibilityServiceFactory::GetForProfile(guest_profile);
+  ASSERT_TRUE(guest_service);
+  FetchEligibilityWithResponse(guest_service, response);
+  ExpectSanitizedOffTheRecordResponse(*guest_service);
+}
+#endif
 
 class ChromeAimEligibilityServiceOAuthBrowserTest
     : public AimEligibilityTestBase {

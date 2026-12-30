@@ -40,6 +40,25 @@ using omnibox::ToolKey;
 
 namespace {
 
+// Returns the tools from `config` that should be offered to the user. Expects
+// `config` to already have missing keys filled and be profile-sanitized by
+// `AimEligibilityService`.
+std::vector<ToolKey> GetAllowedTools(const SearchboxConfig& config) {
+  std::vector<ToolKey> allowed_tools;
+  allowed_tools.reserve(config.tool_configs().size());
+  for (const auto& tool_config : config.tool_configs()) {
+    if (tool_config.hide_from_menu()) {
+      continue;
+    }
+    if (tool_config.tool_key() ==
+        omnibox::ToolMode::TOOL_MODE_IMAGE_GEN_UPLOAD) {
+      continue;
+    }
+    allowed_tools.push_back(tool_config.tool_key());
+  }
+  return allowed_tools;
+}
+
 // Populates `InputTypeRule` for `omnibox::INPUT_TYPE_BROWSER_TAB` if it does
 // not exist.
 void MaybePopulateBrowserTabInputTypeRule(omnibox::SearchboxConfig* config) {
@@ -322,7 +341,7 @@ void InputStateModel::PopulateConfig(const SearchboxConfig& config) {
   if (mutable_config.has_rule_set()) {
     rule_set_ = mutable_config.rule_set();
 
-    state_.allowed_tools = GetAllowedTools(mutable_config, is_off_the_record_);
+    state_.allowed_tools = GetAllowedTools(mutable_config);
     state_.allowed_models.clear();
     state_.allowed_models.reserve(mutable_config.model_configs().size());
     for (const auto& model_config : mutable_config.model_configs()) {
@@ -470,32 +489,6 @@ bool InputStateModel::IsConfigPopulated(
   return config && (config->has_rule_set() || !config->tool_configs().empty() ||
                     !config->model_configs().empty() ||
                     !config->input_type_configs().empty());
-}
-
-// static
-std::vector<ToolKey> InputStateModel::GetAllowedTools(
-    const omnibox::SearchboxConfig& config,
-    bool is_off_the_record) {
-  std::vector<ToolKey> allowed_tools;
-  allowed_tools.reserve(config.tool_configs().size());
-  for (const auto& tool_config : config.tool_configs()) {
-    if (tool_config.hide_from_menu()) {
-      continue;
-    }
-    if (tool_config.tool_key() ==
-        omnibox::ToolMode::TOOL_MODE_IMAGE_GEN_UPLOAD) {
-      continue;
-    }
-    // TODO(crbug.com/587400824): Remove the `TOOL_MODE_GEMINI_PRO` check once
-    // off-the-record AIM eligibility pref isolation sticks.
-    if (is_off_the_record &&
-        (tool_config.tool_key() == omnibox::ToolMode::TOOL_MODE_IMAGE_GEN ||
-         tool_config.tool_key() == omnibox::ToolMode::TOOL_MODE_GEMINI_PRO)) {
-      continue;
-    }
-    allowed_tools.push_back(tool_config.tool_key());
-  }
-  return allowed_tools;
 }
 
 // static

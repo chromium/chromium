@@ -66,7 +66,10 @@ std::unique_ptr<KeyedService> BuildServiceInstance(
       profile->GetDefaultStoragePartition()
           ->GetURLLoaderFactoryForBrowserProcess(),
       IdentityManagerFactory::GetForProfile(profile),
-      CreateConfiguration(profile->IsOffTheRecord()));
+      // Guest profiles redirect to the non-OTR parent Guest profile, so treat
+      // Guest sessions as off-the-record here as well.
+      CreateConfiguration(profile->IsOffTheRecord() ||
+                          profile->IsGuestSession()));
 }
 
 }  // namespace

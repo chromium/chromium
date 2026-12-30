@@ -261,7 +261,9 @@ class AimEligibilityService
   // present.
   virtual bool HasNoCobrowseParams(const GURL& url) const;
 
-  // Returns the most recent eligibility response proto.
+  // Returns the most recent eligibility response proto, normalized for this
+  // profile (missing `*_key` fields filled, and off-the-record-disallowed
+  // tools and signed-in fields stripped).
   virtual const omnibox::AimEligibilityResponse& GetMostRecentResponse() const;
 
   // Returns the source of the most recent eligibility response.
@@ -277,7 +279,8 @@ class AimEligibilityService
   // Returns the authentication method of the most recent eligibility response.
   AuthenticationMethod GetMostRecentResponseAuthMethod() const;
 
-  // Returns the `SearchboxConfig` from the AIMEligibilityResponse.
+  // Returns the profile-normalized `SearchboxConfig` from
+  // `GetMostRecentResponse()`.
   virtual const omnibox::SearchboxConfig* GetSearchboxConfig() const;
 
   // Returns the allowed AI Mode tool keys (`ToolConfig::tool_key()`) and input
@@ -420,6 +423,12 @@ class AimEligibilityService
   // `pref_change_registrar_`, or false if it already held the same value.
   bool SaveResponseToPrefs(const omnibox::AimEligibilityResponse& response);
 
+  // Normalizes `response` for this profile's mode: fills missing tool/model
+  // keys and, for off-the-record profiles, strips tools and fields that are
+  // disallowed off the record so all consumers observe a profile-safe response.
+  void NormalizeResponseForProfile(
+      omnibox::AimEligibilityResponse& response) const;
+
   // Returns whether the primary account is valid and can be used for OAuth.
   bool HasValidPrimaryAccount() const;
 
@@ -544,8 +553,11 @@ class AimEligibilityService
   // Record total and sliced histograms for eligibility request response code.
   void LogEligibilityRequestResponseCode(int response_code,
                                          RequestSource request_source) const;
-  // Record total and sliced histograms for eligibility response.
-  void LogEligibilityResponse(RequestSource request_source) const;
+  // Record total and sliced histograms for the raw server eligibility
+  // response (prior to off-the-record sanitization).
+  void LogEligibilityResponse(
+      RequestSource request_source,
+      const omnibox::AimEligibilityResponse& response) const;
   // Record histograms for eligibility response changes.
   void LogEligibilityResponseChanges(
       const omnibox::AimEligibilityResponse& old_response,
