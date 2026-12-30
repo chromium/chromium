@@ -15,6 +15,7 @@
 #include "ash/test/pixel/ash_pixel_test_init_params.h"
 #include "ash/test/pixel/ash_pixel_test_variant_builder.h"
 #include "base/check.h"
+#include "base/notreached.h"
 #include "base/strings/strcat.h"
 #include "base/test/scoped_feature_list.h"
 #include "chromeos/constants/chromeos_features.h"
@@ -30,6 +31,7 @@
 #include "ui/views/view.h"
 #include "ui/views/widget/widget.h"
 #include "ui/views/widget/widget_delegate.h"
+#include "ui/wm/core/shadow_types.h"
 #include "ui/wm/core/window_util.h"
 
 namespace ash {
@@ -44,6 +46,19 @@ constexpr gfx::Rect kWindowBounds(250, 140, 300, 200);
 
 std::string_view CornerRadiusName(bool use_large_rounded_corners) {
   return use_large_rounded_corners ? "Radius12" : "Radius2";
+}
+
+std::string_view HighlightBorderTypeName(wm::HighlightBorderType type) {
+  switch (type) {
+    case wm::HighlightBorderType::kInside:
+      return "Inside";
+    case wm::HighlightBorderType::kCentered:
+      return "Centered";
+    case wm::HighlightBorderType::kOutside:
+      return "Outside";
+    case wm::HighlightBorderType::kNone:
+      NOTREACHED();
+  }
 }
 
 gfx::Rect GetCaptureRect(aura::Window* window) {
@@ -152,6 +167,64 @@ TEST_P(WindowDecorationDropShadowPixelTest, DropShadow) {
 
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
       "drop_shadow", /*revision_number=*/0, GetCaptureRect(window.get())));
+}
+
+// Highlight border pixel tests ------------------------------------------------
+
+struct HighlightBorderParams {
+  bool use_large_rounded_corners = false;
+  wm::HighlightBorderType border_type = wm::HighlightBorderType::kInside;
+};
+
+class WindowDecorationHighlightBorderPixelTest
+    : public AshPixelTestBaseT<WindowDecorationPixelTestBase,
+                               HighlightBorderParams> {
+ public:
+  WindowDecorationHighlightBorderPixelTest()
+      : AshPixelTestBaseT(GetExtraParam().use_large_rounded_corners) {}
+
+ protected:
+  void VerifyHighlightBorder(int shadow_elevation,
+                             const std::string& screenshot_name) {
+    const wm::HighlightBorderType border_type = GetExtraParam().border_type;
+    auto window = CreateTopLevelWindow(kWindowBounds, u"Highlight Border",
+                                       /*show_active=*/false);
+    wm::SetShadowElevation(window.get(), shadow_elevation);
+    window->SetProperty(wm::kWindowHighlightBorderKey, border_type);
+
+    EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
+        screenshot_name, /*revision_number=*/0, GetCaptureRect(window.get())));
+  }
+};
+
+INSTANTIATE_ASH_PIXEL_TEST_SUITE_WITH_PARAMS_P(
+    WindowDecorationHighlightBorderPixelTest,
+    pixel_test::CombineVariants(
+        WindowDecorationPixelTestBase::CreateBaseVariants(),
+        pixel_test::ParamBuilder<HighlightBorderParams>()
+            .WithBool(&HighlightBorderParams::use_large_rounded_corners)
+            .With(&HighlightBorderParams::border_type,
+                  {wm::HighlightBorderType::kInside,
+                   wm::HighlightBorderType::kCentered,
+                   wm::HighlightBorderType::kOutside})
+            .Build()),
+    [](const HighlightBorderParams& params) {
+      return base::StrCat({CornerRadiusName(params.use_large_rounded_corners),
+                           "_", HighlightBorderTypeName(params.border_type)});
+    });
+
+// Verifies highlight borders with an inactive drop shadow (`kInside`,
+// `kCentered`, `kOutside`).
+TEST_P(WindowDecorationHighlightBorderPixelTest, WithShadow) {
+  VerifyHighlightBorder(wm::kShadowElevationInactiveWindow,
+                        "highlight_border_with_shadow");
+}
+
+// Verifies highlight borders without a drop shadow, exercising the
+// shadow-dependent border color token.
+TEST_P(WindowDecorationHighlightBorderPixelTest, WithoutShadow) {
+  VerifyHighlightBorder(wm::kShadowElevationNone,
+                        "highlight_border_without_shadow");
 }
 
 }  // namespace
