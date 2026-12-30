@@ -9,6 +9,7 @@
 #import "base/ios/block_types.h"
 #import "base/notreached.h"
 #import "ios/chrome/browser/fullscreen/model/fullscreen_browser_agent.h"
+#import "ios/chrome/browser/fullscreen/public/fullscreen_metrics.h"
 #import "ios/chrome/browser/fullscreen/ui_bundled/scoped_fullscreen_disabler.h"
 #import "ios/chrome/browser/shared/coordinator/layout_guide/layout_guide_util.h"
 #import "ios/chrome/browser/shared/ui/util/layout_guide_names.h"
@@ -547,9 +548,12 @@ const CGFloat kIpadTabSwipeDistance = 100;
 // Handles page swipes.
 - (void)handleSwipeToNavigate:(SideSwipeGestureRecognizer*)gesture {
   if (gesture.state == UIGestureRecognizerStateBegan) {
-    // Make sure the Toolbar is visible by disabling Fullscreen.
-    _fullscreenDisabler =
-        std::make_unique<ScopedFullscreenDisabler>(self.fullscreenHandler);
+    // Disable fullscreen for the duration of the gesture so the toolbar is
+    // visible and simultaneous vertical scroll pan movement cannot re-collapse
+    // it mid-swipe.
+    _fullscreenDisabler = std::make_unique<ScopedFullscreenDisabler>(
+        self.fullscreenHandler,
+        FullscreenModeTransitionTrigger::kDisabledBySideSwipe);
 
     _inSwipe = YES;
     [_sideSwipeUIControllerDelegate
@@ -682,9 +686,13 @@ const CGFloat kIpadTabSwipeDistance = 100;
       return;
     }
 
-    // Disable fullscreen while the side swipe gesture is occurring.
+    // Disable fullscreen for the duration of the gesture so simultaneous
+    // vertical scroll pan movement cannot collapse the toolbar while swiping
+    // between tabs.
     _fullscreenDisabler = std::make_unique<ScopedFullscreenDisabler>(
-        self.fullscreenHandler, /*animated=*/false);
+        self.fullscreenHandler,
+        FullscreenModeTransitionTrigger::kDisabledBySideSwipe,
+        /*animated=*/false);
 
     // Latch the starting tab synchronously before requesting an async snapshot
     // update so early Changed events cannot observe a stale index.

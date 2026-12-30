@@ -1041,23 +1041,7 @@ std::unique_ptr<net::test_server::HttpResponse> NotFoundResponse() {
 // Tests that presenting a JavaScript dialog overlay while in fullscreen exits
 // fullscreen and records `kDisabledByOverlay`.
 - (void)testOverlayExitsFullscreen {
-  _responses["/tallpage"] =
-      base::StringPrintf("<p style='height:%dem'>Tall page</p>", kPageHeightEM);
-
-  const GURL URL = self.testServer->GetURL("/tallpage");
-  [ChromeEarlGrey loadURL:URL withTimeout:kWaitForPageLoadTimeout];
-  [ChromeEarlGreyUI waitForToolbarVisible:YES];
-  [ChromeEarlGrey waitForPageToFinishLoading];
-
-  HideToolbarUsingUI();
-  [ChromeEarlGreyUI waitForToolbarVisible:NO];
-
-  GREYAssertNil([MetricsAppInterface setupHistogramTester],
-                @"Failed to set up histogram tester.");
-  [self addTeardownBlock:^{
-    GREYAssertNil([MetricsAppInterface releaseHistogramTester],
-                  @"Failed to release histogram tester.");
-  }];
+  [self enterFullscreenOnTallPageWithHistogramTester];
 
   // Defer `alert()` to the next macrotask so `evaluateJavaScriptForSideEffect:`
   // returns instead of blocking on the modal JavaScript dialog.
@@ -1083,33 +1067,7 @@ std::unique_ptr<net::test_server::HttpResponse> NotFoundResponse() {
 // Tests that presenting an infobar banner while in fullscreen exits fullscreen
 // and records `kDisabledByInfobar`.
 - (void)testInfobarExitsFullscreen {
-  _responses["/tallpage"] =
-      base::StringPrintf("<p style='height:%dem'>Tall page</p>", kPageHeightEM);
-
-  const GURL URL = self.testServer->GetURL("/tallpage");
-  [ChromeEarlGrey loadURL:URL withTimeout:kWaitForPageLoadTimeout];
-  [ChromeEarlGreyUI waitForToolbarVisible:YES];
-  [ChromeEarlGrey waitForPageToFinishLoading];
-  [ChromeEarlGrey waitForWebStateContainingText:"Tall page"];
-
-  // Wait for WebKit to commit the tall page's content size to the scroll view
-  // before swiping to enter fullscreen.
-  GREYAssertTrue(WaitUntilConditionOrTimeout(
-                     kWaitForPageLoadTimeout,
-                     ^bool {
-                       return ![FullscreenAppInterface isScrolledToBottom];
-                     }),
-                 @"Page content height was not initialized.");
-
-  HideToolbarUsingUI();
-  [ChromeEarlGreyUI waitForToolbarVisible:NO];
-
-  GREYAssertNil([MetricsAppInterface setupHistogramTester],
-                @"Failed to set up histogram tester.");
-  [self addTeardownBlock:^{
-    GREYAssertNil([MetricsAppInterface releaseHistogramTester],
-                  @"Failed to release histogram tester.");
-  }];
+  [self enterFullscreenOnTallPageWithHistogramTester];
 
   GREYAssertTrue([InfobarManagerAppInterface
                      addTestInfoBarToCurrentTabWithMessage:@"TestInfoBar"],
@@ -1133,6 +1091,30 @@ std::unique_ptr<net::test_server::HttpResponse> NotFoundResponse() {
   [ChromeEarlGrey
       waitForUIElementToDisappearWithMatcher:grey_accessibilityID(
                                                  kInfobarBannerViewIdentifier)];
+}
+
+// Tests that a side-swipe back navigation gesture from a webpage back to the
+// NTP disables fullscreen and records `kDisabledBySideSwipe`.
+- (void)testSideSwipeExitsFullscreen {
+  [self enterFullscreenOnTallPageWithHistogramTester];
+
+  // Edge swipe back to the NTP (uses SideSwipeUIController's custom gesture).
+  // Wait for the NTP fake omnibox rather than `waitForToolbarVisible:YES`
+  // because the NTP hides the regular toolbars.
+  [[EarlGrey selectElementWithMatcher:WebStateScrollViewMatcher()]
+      performAction:grey_swipeFastInDirectionWithStartPoint(kGREYDirectionRight,
+                                                            0.01, 0.5)];
+  [ChromeEarlGrey
+      waitForUIElementToAppearWithMatcher:chrome_test_util::FakeOmnibox()];
+
+  NSError* exitError = [MetricsAppInterface
+      expectUniqueSampleWithCount:1
+                        forBucket:static_cast<int>(
+                                      FullscreenModeTransitionTrigger::
+                                          kDisabledBySideSwipe)
+                     forHistogram:
+                         @(kExitFullscreenModeTransitionTriggerHistogram)];
+  GREYAssertNil(exitError, @"Histogram error: %@", exitError);
 }
 
 // Tests that tapping on the collapsed primary toolbar exits force fullscreen
@@ -1853,19 +1835,7 @@ std::unique_ptr<net::test_server::HttpResponse> NotFoundResponse() {
 // Tests that opening the Tab Grid while in fullscreen exits fullscreen and
 // records `kTabGrid`.
 - (void)testOpenTabGridExitsFullscreen {
-  _responses["/tallpage"] =
-      base::StringPrintf("<p style='height:%dem'>a</p><p>b</p>", kPageHeightEM);
-
-  const GURL URL = self.testServer->GetURL("/tallpage");
-  [ChromeEarlGrey loadURL:URL withTimeout:kWaitForPageLoadTimeout];
-  [ChromeEarlGreyUI waitForToolbarVisible:YES];
-  [ChromeEarlGrey waitForPageToFinishLoading];
-
-  HideToolbarUsingUI();
-  [ChromeEarlGreyUI waitForToolbarVisible:NO];
-
-  GREYAssertNil([MetricsAppInterface setupHistogramTester],
-                @"Failed to set up histogram tester.");
+  [self enterFullscreenOnTallPageWithHistogramTester];
 
   [ChromeEarlGrey showTabSwitcherInWindowWithNumber:0];
   [ChromeEarlGrey waitForSufficientlyVisibleElementWithMatcher:
@@ -1881,9 +1851,41 @@ std::unique_ptr<net::test_server::HttpResponse> NotFoundResponse() {
 
   [ChromeEarlGrey hideTabSwitcher];
   [ChromeEarlGreyUI waitForToolbarVisible:YES];
+}
 
-  GREYAssertNil([MetricsAppInterface releaseHistogramTester],
-                @"Failed to release histogram tester.");
+#pragma mark - Private
+
+// Loads a tall page, waits for its scrollable content height to initialize,
+// collapses the toolbars into fullscreen, and sets up the histogram tester
+// (with automatic teardown).
+- (void)enterFullscreenOnTallPageWithHistogramTester {
+  _responses["/tallpage"] =
+      base::StringPrintf("<p style='height:%dem'>Tall page</p>", kPageHeightEM);
+
+  const GURL URL = self.testServer->GetURL("/tallpage");
+  [ChromeEarlGrey loadURL:URL withTimeout:kWaitForPageLoadTimeout];
+  [ChromeEarlGreyUI waitForToolbarVisible:YES];
+  [ChromeEarlGrey waitForPageToFinishLoading];
+  [ChromeEarlGrey waitForWebStateContainingText:"Tall page"];
+
+  // Wait for WebKit to commit the tall page's content size to the scroll view
+  // before swiping to enter fullscreen.
+  GREYAssertTrue(WaitUntilConditionOrTimeout(
+                     kWaitForPageLoadTimeout,
+                     ^bool {
+                       return ![FullscreenAppInterface isScrolledToBottom];
+                     }),
+                 @"Page content height was not initialized.");
+
+  HideToolbarUsingUI();
+  [ChromeEarlGreyUI waitForToolbarVisible:NO];
+
+  GREYAssertNil([MetricsAppInterface setupHistogramTester],
+                @"Failed to set up histogram tester.");
+  [self addTeardownBlock:^{
+    GREYAssertNil([MetricsAppInterface releaseHistogramTester],
+                  @"Failed to release histogram tester.");
+  }];
 }
 
 @end

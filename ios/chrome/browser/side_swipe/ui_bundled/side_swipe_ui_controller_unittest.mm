@@ -123,7 +123,7 @@ class SideSwipeUIControllerIPadTabSwipeTest : public SideSwipeUIControllerTest {
     int* disable_count = &fullscreen_handler_disable_count_;
     OCMStub([fullscreen_handler_
                 disableFullscreenWithTrigger:FullscreenModeTransitionTrigger::
-                                                 kForcedByCode
+                                                 kDisabledBySideSwipe
                                     animated:NO])
         .andDo(^(NSInvocation* invocation) {
           ++(*disable_count);
