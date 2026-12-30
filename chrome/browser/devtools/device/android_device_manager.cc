@@ -92,18 +92,6 @@ static void PostCommandCallback(
       FROM_HERE, base::BindOnce(std::move(callback), result, response));
 }
 
-static void PostHttpUpgradeCallback(
-    scoped_refptr<base::SingleThreadTaskRunner> response_task_runner,
-    AndroidDeviceManager::HttpUpgradeCallback callback,
-    int result,
-    const std::string& extensions,
-    const std::string& body_head,
-    std::unique_ptr<net::StreamSocket> socket) {
-  response_task_runner->PostTask(
-      FROM_HERE, base::BindOnce(std::move(callback), result, extensions,
-                                body_head, std::move(socket)));
-}
-
 class HttpRequest {
  public:
   typedef AndroidDeviceManager::CommandCallback CommandCallback;
@@ -481,20 +469,6 @@ void AndroidDeviceManager::Device::SendJsonRequest(
           &DeviceProvider::SendJsonRequest, provider_, serial_, socket_name,
           request,
           base::BindOnce(&PostCommandCallback,
-                         base::SingleThreadTaskRunner::GetCurrentDefault(),
-                         std::move(callback))));
-}
-
-void AndroidDeviceManager::Device::HttpUpgrade(const std::string& socket_name,
-                                               const std::string& path,
-                                               const std::string& extensions,
-                                               HttpUpgradeCallback callback) {
-  task_runner_->PostTask(
-      FROM_HERE,
-      base::BindOnce(
-          &DeviceProvider::HttpUpgrade, provider_, serial_, socket_name, path,
-          extensions,
-          base::BindOnce(&PostHttpUpgradeCallback,
                          base::SingleThreadTaskRunner::GetCurrentDefault(),
                          std::move(callback))));
 }

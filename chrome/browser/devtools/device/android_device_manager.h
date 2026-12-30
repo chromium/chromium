@@ -17,6 +17,7 @@
 #include "base/no_destructor.h"
 #include "base/sequence_checker.h"
 #include "base/task/single_thread_task_runner.h"
+#include "base/threading/sequence_bound.h"
 #include "base/threading/thread.h"
 #include "base/types/pass_key.h"
 #include "content/public/browser/browser_thread.h"
@@ -110,15 +111,12 @@ class AndroidDeviceManager {
         const std::string& socket_name,
         const std::string& path,
         AndroidWebSocket::Delegate* delegate);
-    void Connected(int result,
-                   const std::string& extensions,
-                   const std::string& body_head,
-                   std::unique_ptr<net::StreamSocket> socket);
+    void OnSocketOpened();
     void OnFrameRead(const std::string& message);
     void OnSocketClosed();
 
     scoped_refptr<Device> device_;
-    std::unique_ptr<WebSocketImpl, base::OnTaskRunnerDeleter> socket_impl_;
+    base::SequenceBound<WebSocketImpl> socket_impl_;
     raw_ptr<Delegate> delegate_;
     base::WeakPtrFactory<AndroidWebSocket> weak_factory_{this};
   };
@@ -143,10 +141,6 @@ class AndroidDeviceManager {
                          const std::string& request,
                          CommandCallback callback);
 
-    void HttpUpgrade(const std::string& socket_name,
-                     const std::string& path,
-                     const std::string& extensions,
-                     HttpUpgradeCallback callback);
     AndroidWebSocket* CreateWebSocket(
         const std::string& socket_name,
         const std::string& path,

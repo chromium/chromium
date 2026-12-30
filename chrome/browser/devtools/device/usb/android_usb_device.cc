@@ -15,6 +15,7 @@
 #include "base/functional/bind.h"
 #include "base/memory/ref_counted_memory.h"
 #include "base/no_destructor.h"
+#include "base/not_fatal_until.h"
 #include "base/numerics/byte_conversions.h"
 #include "base/strings/string_util.h"
 #include "base/strings/stringprintf.h"
@@ -263,9 +264,7 @@ AndroidUsbDevice::~AndroidUsbDevice() {
 }
 
 void AndroidUsbDevice::Queue(std::unique_ptr<AdbMessage> message) {
-  // TODO(crbug.com/585036856): CHECK-exclusion: Convert to a CHECK once we are
-  // confident it won't be triggered.
-  DCHECK(task_runner_->BelongsToCurrentThread());
+  CHECK(task_runner_->BelongsToCurrentThread(), base::NotFatalUntil::M166);
 
   // Queue header.
   std::vector<uint32_t> header;

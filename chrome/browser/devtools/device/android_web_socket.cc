@@ -9,6 +9,7 @@
 #include "base/memory/weak_ptr.h"
 #include "base/rand_util.h"
 #include "base/task/single_thread_task_runner.h"
+#include "base/threading/sequence_bound.h"
 #include "base/threading/thread_checker.h"
 #include "chrome/browser/devtools/device/android_device_manager.h"
 #include "content/public/browser/browser_thread.h"
@@ -57,30 +58,21 @@ class AndroidDeviceManager::AndroidWebSocket::WebSocketImpl {
   WebSocketImpl(
       scoped_refptr<base::SingleThreadTaskRunner> response_task_runner,
       base::WeakPtr<AndroidWebSocket> weak_socket,
-      const std::string& extensions,
-      const std::string& body_head,
-      std::unique_ptr<net::StreamSocket> socket)
-      : response_task_runner_(response_task_runner),
-        weak_socket_(weak_socket),
-        socket_(std::move(socket)),
-        encoder_(net::WebSocketEncoder::CreateClient(extensions)),
-        response_buffer_(body_head) {
-    thread_checker_.DetachFromThread();
+      scoped_refptr<DeviceProvider> provider,
+      const std::string& serial,
+      const std::string& socket_name,
+      const std::string& path)
+      : response_task_runner_(std::move(response_task_runner)),
+        weak_socket_(std::move(weak_socket)) {
+    provider->HttpUpgrade(
+        serial, socket_name, path, net::WebSocketEncoder::kClientExtensions,
+        base::BindOnce(&WebSocketImpl::Connected, weak_factory_.GetWeakPtr()));
   }
 
   WebSocketImpl(const WebSocketImpl&) = delete;
   WebSocketImpl& operator=(const WebSocketImpl&) = delete;
 
-  void StartListening() {
-    CHECK(thread_checker_.CalledOnValidThread(), base::NotFatalUntil::M161);
-    CHECK(socket_, base::NotFatalUntil::M161);
-
-    auto buffer = base::MakeRefCounted<net::IOBufferWithSize>(kBufferSize);
-    if (!response_buffer_.empty())
-      ProcessResponseBuffer(buffer);
-    else
-      Read(buffer);
-  }
+  ~WebSocketImpl() { CHECK(thread_checker_.CalledOnValidThread()); }
 
   void SendFrame(const std::string& message) {
     CHECK(thread_checker_.CalledOnValidThread(), base::NotFatalUntil::M161);
@@ -92,11 +84,37 @@ class AndroidDeviceManager::AndroidWebSocket::WebSocketImpl {
     SendData(encoded_frame);
   }
 
-  base::WeakPtr<WebSocketImpl> GetWeakPtr() {
-    return weak_factory_.GetWeakPtr();
+ private:
+  void Connected(int result,
+                 const std::string& extensions,
+                 const std::string& body_head,
+                 std::unique_ptr<net::StreamSocket> socket) {
+    CHECK(thread_checker_.CalledOnValidThread());
+    if (result != net::OK || !socket) {
+      Disconnect();
+      return;
+    }
+    socket_ = std::move(socket);
+    encoder_ = net::WebSocketEncoder::CreateClient(extensions);
+    response_buffer_ = body_head;
+    response_task_runner_->PostTask(
+        FROM_HERE,
+        base::BindOnce(&AndroidWebSocket::OnSocketOpened, weak_socket_));
+    StartListening();
   }
 
- private:
+  void StartListening() {
+    CHECK(thread_checker_.CalledOnValidThread(), base::NotFatalUntil::M161);
+    CHECK(socket_, base::NotFatalUntil::M161);
+
+    auto buffer = base::MakeRefCounted<net::IOBufferWithSize>(kBufferSize);
+    if (!response_buffer_.empty()) {
+      ProcessResponseBuffer(buffer);
+    } else {
+      Read(buffer);
+    }
+  }
+
   void Read(scoped_refptr<net::IOBuffer> io_buffer) {
     int result =
         socket_->Read(io_buffer.get(), kBufferSize,
@@ -192,15 +210,14 @@ AndroidDeviceManager::AndroidWebSocket::AndroidWebSocket(
     const std::string& socket_name,
     const std::string& path,
     Delegate* delegate)
-    : device_(device),
-      socket_impl_(nullptr, base::OnTaskRunnerDeleter(device->task_runner_)),
-      delegate_(delegate) {
+    : device_(device), delegate_(delegate) {
   CHECK_CURRENTLY_ON(BrowserThread::UI, base::NotFatalUntil::M161);
   CHECK(delegate_, base::NotFatalUntil::M161);
   CHECK(device_, base::NotFatalUntil::M161);
-  device_->HttpUpgrade(
-      socket_name, path, net::WebSocketEncoder::kClientExtensions,
-      base::BindOnce(&AndroidWebSocket::Connected, weak_factory_.GetWeakPtr()));
+  socket_impl_.emplace(device_->task_runner_,
+                       base::SingleThreadTaskRunner::GetCurrentDefault(),
+                       weak_factory_.GetWeakPtr(), device_->provider_,
+                       device_->serial_, socket_name, path);
 }
 
 AndroidDeviceManager::AndroidWebSocket::~AndroidWebSocket() = default;
@@ -209,28 +226,11 @@ void AndroidDeviceManager::AndroidWebSocket::SendFrame(
     const std::string& message) {
   CHECK_CURRENTLY_ON(BrowserThread::UI, base::NotFatalUntil::M161);
   CHECK(socket_impl_, base::NotFatalUntil::M161);
-  CHECK(device_, base::NotFatalUntil::M161);
-  device_->task_runner_->PostTask(
-      FROM_HERE, base::BindOnce(&WebSocketImpl::SendFrame,
-                                socket_impl_->GetWeakPtr(), message));
+  socket_impl_.AsyncCall(&WebSocketImpl::SendFrame).WithArgs(message);
 }
 
-void AndroidDeviceManager::AndroidWebSocket::Connected(
-    int result,
-    const std::string& extensions,
-    const std::string& body_head,
-    std::unique_ptr<net::StreamSocket> socket) {
+void AndroidDeviceManager::AndroidWebSocket::OnSocketOpened() {
   CHECK_CURRENTLY_ON(BrowserThread::UI, base::NotFatalUntil::M161);
-  if (result != net::OK || !socket.get()) {
-    OnSocketClosed();
-    return;
-  }
-  socket_impl_.reset(new WebSocketImpl(
-      base::SingleThreadTaskRunner::GetCurrentDefault(),
-      weak_factory_.GetWeakPtr(), extensions, body_head, std::move(socket)));
-  device_->task_runner_->PostTask(FROM_HERE,
-                                  base::BindOnce(&WebSocketImpl::StartListening,
-                                                 socket_impl_->GetWeakPtr()));
   delegate_->OnSocketOpened();
 }
 
