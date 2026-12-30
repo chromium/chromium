@@ -2311,18 +2311,18 @@ public class PdfCoordinator
                             closeQuietly(finalPfd);
                             return;
                         }
-                        Uri oldUri = null;
                         boolean uriUpdated = false;
                         if (finalPfd != null) {
                             // Give the descriptor itself to PdfContentProvider, which takes
                             // ownership of it. Do not register a "/proc/self/fd/N" path: N only
                             // names a descriptor number, which the process can reuse for an
                             // unrelated file after N is closed.
+                            // createContentUri() evicts any previously registered
+                            // PdfContentProvider stream for mTabId before returning the new URI.
                             Uri newUri =
                                     PdfContentProvider.createContentUri(
                                             mTabId, /* filePath= */ null, finalPfd, mTitle);
                             if (newUri != null) {
-                                oldUri = mUri;
                                 mPdfFilePath = newUri.toString();
                                 mUri = newUri;
                                 uriUpdated = true;
@@ -2340,9 +2340,6 @@ public class PdfCoordinator
                             return;
                         }
                         applySavedPdfToFragment(/* shouldUpdate= */ true, onDone);
-                        if (oldUri != null && !oldUri.equals(mUri)) {
-                            PdfContentProvider.removeContentUri(oldUri.toString());
-                        }
                     });
         } else {
             if (tempFile == null) {
