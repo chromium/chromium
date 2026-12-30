@@ -630,9 +630,9 @@ void WorkerScriptFetcher::CreateScriptLoader(
                           std::move(service_worker_context));
 
   const bool capture_devtools_record =
+      DevToolsSession::GetRootSessionCount() > 0 &&
       base::FeatureList::IsEnabled(
-          network::features::kDevToolsNetworkEventsInBrowser) &&
-      DevToolsSession::GetRootSessionCount() > 0;
+          network::features::kDevToolsNetworkEventsInBrowser);
   // Request load timing and SSLInfo so the browser-side worker main script
   // store can populate connection and security fields even when the creator
   // target has no enabled NetworkHandler. Strip SSLInfo before forwarding to

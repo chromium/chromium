@@ -1397,14 +1397,15 @@ class DevToolsResponseRecordRegistry
                        const network::mojom::URLResponseHead& response_head) {
     DCHECK_CURRENTLY_ON(BrowserThread::UI);
     if (request_id.empty() || !url.SchemeIsHTTPOrHTTPS() ||
-        response_head.was_fetched_via_service_worker ||
-        !base::FeatureList::IsEnabled(
-            network::features::kDevToolsNetworkEventsInBrowser)) {
+        response_head.was_fetched_via_service_worker) {
       return;
     }
-    if (auto* store = GetStore(process_id)) {
-      store->Add(request_id, url, BuildResponseRecord(url, response_head));
+    auto* store = GetStore(process_id);
+    if (!store || !base::FeatureList::IsEnabled(
+                      network::features::kDevToolsNetworkEventsInBrowser)) {
+      return;
     }
+    store->Add(request_id, url, BuildResponseRecord(url, response_head));
   }
 
   DevToolsResponseStore* GetWorkerMainScriptStore() {

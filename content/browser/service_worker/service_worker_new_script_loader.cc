@@ -163,9 +163,9 @@ ServiceWorkerNewScriptLoader::ServiceWorkerNewScriptLoader(
     options |= network::mojom::kURLLoadOptionSendSSLInfoWithResponse;
     resource_request.headers.SetHeader("Service-Worker", "script");
     if (should_update_policy_container_ &&
+        DevToolsSession::GetRootSessionCount() > 0 &&
         base::FeatureList::IsEnabled(
-            network::features::kDevToolsNetworkEventsInBrowser) &&
-        DevToolsSession::GetRootSessionCount() > 0) {
+            network::features::kDevToolsNetworkEventsInBrowser)) {
       // Populate load_timing so the browser-side worker main script store can
       // report connectionReused and connectionId for installing service worker
       // main scripts.

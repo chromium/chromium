@@ -2190,9 +2190,9 @@ void URLLoader::MaybeSendDevToolsResponseRecord() {
   // directly. The renderer does not report it, so no report reads a record.
   if (!devtools_request_id() ||
       (options_ & mojom::kURLLoadOptionAsCorsPreflight) ||
+      !context_->DevToolsResponseRecordsEnabled() ||
       !base::FeatureList::IsEnabled(
-          features::kDevToolsNetworkEventsInBrowser) ||
-      !context_->DevToolsResponseRecordsEnabled()) {
+          features::kDevToolsNetworkEventsInBrowser)) {
     return;
   }
 

@@ -165,9 +165,9 @@ ServiceWorkerSingleScriptUpdateChecker::ServiceWorkerSingleScriptUpdateChecker(
     // by this service worker.
     options |= network::mojom::kURLLoadOptionSendSSLInfoWithResponse;
   }
-  if (base::FeatureList::IsEnabled(
-          network::features::kDevToolsNetworkEventsInBrowser) &&
-      DevToolsSession::GetRootSessionCount() > 0) {
+  if (DevToolsSession::GetRootSessionCount() > 0 &&
+      base::FeatureList::IsEnabled(
+          network::features::kDevToolsNetworkEventsInBrowser)) {
     // Request SSLInfo and load_timing so the browser-side response store
     // (NetworkHandler::RecordResponseHead()) can report security and
     // connection metadata for updated service worker main and imported

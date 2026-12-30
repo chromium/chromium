@@ -2967,9 +2967,9 @@ void OnServiceWorkerMainScriptResponseReceived(
     int64_t version_id,
     const GURL& url,
     const network::mojom::URLResponseHead& response_head) {
-  if (!base::FeatureList::IsEnabled(
-          network::features::kDevToolsNetworkEventsInBrowser) ||
-      DevToolsSession::GetRootSessionCount() == 0) {
+  if (DevToolsSession::GetRootSessionCount() == 0 ||
+      !base::FeatureList::IsEnabled(
+          network::features::kDevToolsNetworkEventsInBrowser)) {
     return;
   }
   ServiceWorkerDevToolsAgentHost* agent_host =
@@ -3060,9 +3060,9 @@ void OnWorkerMainScriptResponseReceived(
     const GURL& initial_request_url,
     const GURL& final_response_url,
     const blink::mojom::WorkerMainScriptLoadParams& load_params) {
-  if (!base::FeatureList::IsEnabled(
-          network::features::kDevToolsNetworkEventsInBrowser) ||
-      DevToolsSession::GetRootSessionCount() == 0) {
+  if (DevToolsSession::GetRootSessionCount() == 0 ||
+      !base::FeatureList::IsEnabled(
+          network::features::kDevToolsNetworkEventsInBrowser)) {
     return;
   }
   const size_t redirect_count =
