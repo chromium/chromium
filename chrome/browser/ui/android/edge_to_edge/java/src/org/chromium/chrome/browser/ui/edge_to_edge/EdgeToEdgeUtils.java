@@ -6,15 +6,24 @@ package org.chromium.chrome.browser.ui.edge_to_edge;
 
 import android.app.Activity;
 import android.content.Context;
+import android.graphics.Canvas;
+import android.graphics.ColorFilter;
+import android.graphics.Paint;
+import android.graphics.PixelFormat;
+import android.graphics.Rect;
+import android.graphics.drawable.Drawable;
 import android.os.Build;
 import android.os.Build.VERSION_CODES;
+import android.view.View;
 import android.view.Window;
 
+import androidx.annotation.ColorInt;
 import androidx.annotation.IntDef;
 import androidx.annotation.VisibleForTesting;
 import androidx.core.graphics.Insets;
 import androidx.core.view.WindowInsetsCompat;
 
+import org.chromium.base.CommandLine;
 import org.chromium.base.DeviceInfo;
 import org.chromium.base.ResettersForTesting;
 import org.chromium.base.metrics.RecordHistogram;
@@ -29,6 +38,7 @@ import org.chromium.chrome.browser.ui.native_page.NativePage;
 import org.chromium.components.browser_ui.display_cutout.DisplayCutoutController;
 import org.chromium.components.browser_ui.display_cutout.DisplayCutoutController.SafeAreaInsetsTracker;
 import org.chromium.components.embedder_support.util.UrlUtilities;
+import org.chromium.ui.UiSwitches;
 import org.chromium.ui.base.DeviceFormFactor;
 import org.chromium.ui.display.DisplayUtil;
 import org.chromium.ui.edge_to_edge.EdgeToEdgeSupplier.EdgeToEdgeDrawMode;
@@ -934,5 +944,52 @@ public class EdgeToEdgeUtils {
                 && !tab.isIncognito()
                 && tab.getUrl() != null
                 && UrlUtilities.isNtpUrl(tab.getUrl());
+    }
+
+    /**
+     * Attaches a semi-transparent debug overlay to {@code view}'s foreground when {@link
+     * UiSwitches#ENABLE_EDGE_TO_EDGE_DEBUG_LAYERS} is set.
+     *
+     * @param view The view to decorate.
+     * @param color The ARGB fill color for the debug overlay.
+     * @param widthFraction Fraction of {@code view}'s width to cover from the left edge (0..1].
+     */
+    public static void maybeAttachDebugForeground(
+            View view, @ColorInt int color, float widthFraction) {
+        if (!CommandLine.isInitialized()
+                || !CommandLine.getInstance()
+                        .hasSwitch(UiSwitches.ENABLE_EDGE_TO_EDGE_DEBUG_LAYERS)) {
+            return;
+        }
+        view.setForeground(createDebugOverlayDrawable(color, widthFraction));
+    }
+
+    /** Creates a {@link Drawable} filling the left {@code widthFraction} of its bounds. */
+    private static Drawable createDebugOverlayDrawable(@ColorInt int color, float widthFraction) {
+        Paint paint = new Paint();
+        paint.setColor(color);
+        return new Drawable() {
+            @Override
+            public void draw(Canvas canvas) {
+                Rect bounds = getBounds();
+                canvas.drawRect(
+                        bounds.left,
+                        bounds.top,
+                        bounds.left + bounds.width() * widthFraction,
+                        bounds.bottom,
+                        paint);
+            }
+
+            @Override
+            public void setAlpha(int alpha) {}
+
+            @Override
+            public void setColorFilter(@Nullable ColorFilter colorFilter) {}
+
+            @Override
+            public int getOpacity() {
+                return PixelFormat.TRANSLUCENT;
+            }
+        };
     }
 }

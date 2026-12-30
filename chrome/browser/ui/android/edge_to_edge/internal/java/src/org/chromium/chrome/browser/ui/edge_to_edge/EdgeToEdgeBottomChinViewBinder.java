@@ -25,6 +25,9 @@ import org.chromium.ui.modelutil.PropertyModel;
 @NullMarked
 class EdgeToEdgeBottomChinViewBinder {
     static class ViewHolder {
+        private static final int DEBUG_CHIN_COLOR = 0x8000FFFF; // 50% alpha cyan.
+        private static final float DEBUG_CHIN_WIDTH_FRACTION = 0.25f;
+
         /**
          * The Android view acting as a placeholder for the composited bottom chin. This Android
          * view adapts to match the same height as the bottom chin, to extend over the default
@@ -49,6 +52,10 @@ class EdgeToEdgeBottomChinViewBinder {
         public ViewHolder(View androidView, EdgeToEdgeBottomChinSceneLayer layer) {
             mAndroidView = androidView;
             mSceneLayer = layer;
+            if (BrowserControlsUtils.isBrowserPositioningControls()) {
+                EdgeToEdgeUtils.maybeAttachDebugForeground(
+                        mAndroidView, DEBUG_CHIN_COLOR, DEBUG_CHIN_WIDTH_FRACTION);
+            }
         }
     }
 
