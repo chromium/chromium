@@ -107,6 +107,12 @@ public class TabModelImplTest {
                         mActivityTestRule.getActivity().getTabModelSelector().getModel(false);
     }
 
+    private ChromeTabbedActivity waitForTabStateInitialized() {
+        ChromeTabbedActivity activity = mActivityTestRule.getActivity();
+        CriteriaHelper.pollUiThread(activity.getTabModelSelector()::isTabStateInitialized);
+        return activity;
+    }
+
     @Test
     @SmallTest
     public void validIndexAfterRestored_FromColdStart() {
@@ -121,23 +127,23 @@ public class TabModelImplTest {
 
     @Test
     @SmallTest
-    @DisabledTest(message = "https://crbug.com/410945407")
+    // TODO(crbug.com/457847264): Change to @Restriction(DeviceFormFactor.PHONE) after launch
+    @DisableFeatures(ChromeFeatureList.ANDROID_OPEN_INCOGNITO_AS_WINDOW)
     public void validIndexAfterRestored_FromColdStart_WithIncognitoTabs() {
         mPage = Journeys.createIncognitoTabsWithWebPages(mPage, List.of(mTestUrl));
 
         ApplicationTestUtils.finishActivity(mPage.getActivity());
 
         mActivityTestRule.getActivityTestRule().startMainActivityOnBlankPage();
+        ChromeTabbedActivity newActivity = waitForTabStateInitialized();
 
-        TabModel normalTabModel =
-                mActivityTestRule.getActivity().getTabModelSelector().getModel(false);
+        TabModel normalTabModel = newActivity.getTabModelSelector().getModel(false);
         // Tab count is 2, because startMainActivityOnBlankPage() is called twice.
         assertEquals(2, getTabCountOnUiThread(normalTabModel));
         assertNotEquals(TabModel.INVALID_TAB_INDEX, getIndexOnUiThread(normalTabModel));
 
         // No incognito tabs are restored from a cold start.
-        TabModel incognitoTabModel =
-                mActivityTestRule.getActivity().getTabModelSelector().getModel(true);
+        TabModel incognitoTabModel = newActivity.getTabModelSelector().getModel(true);
         assertEquals(0, getTabCountOnUiThread(incognitoTabModel));
         assertEquals(TabModel.INVALID_TAB_INDEX, getIndexOnUiThread(incognitoTabModel));
     }
@@ -169,8 +175,7 @@ public class TabModelImplTest {
         mActivityTestRule.recreateActivity();
         mActivityTestRule.waitForActivityNativeInitializationComplete();
         mActivityTestRule.waitForActivityCompletelyLoaded();
-        ChromeTabbedActivity newActivity = mActivityTestRule.getActivity();
-        CriteriaHelper.pollUiThread(newActivity.getTabModelSelector()::isTabStateInitialized);
+        ChromeTabbedActivity newActivity = waitForTabStateInitialized();
 
         TabModel normalTabModel = newActivity.getTabModelSelector().getModel(false);
         assertEquals(1, getTabCountOnUiThread(normalTabModel));
