@@ -4,6 +4,7 @@
 
 #include "chrome/browser/actor/actor_keyed_service.h"
 
+#include <algorithm>
 #include <memory>
 #include <optional>
 #include <string>
@@ -861,6 +862,8 @@ TaskId ActorKeyedService::CreateTaskImpl(
         options.webui_task_options->actuation_tab_id.value());
   }
   if (initial_actor_surface.is_null() &&
+      std::ranges::all_of(options.initial_actor_surfaces,
+                          &ActorSurfaceHandle::is_null) &&
       options.execution_mode == proto::TargetSurface::HEADLESS &&
       SupportsHeadlessSurfaceCreation()) {
     ScopedHeadlessActorSurface headless_surface = CreateHeadlessActorSurface();
@@ -881,6 +884,13 @@ TaskId ActorKeyedService::CreateTaskImpl(
   if (!initial_actor_surface.is_null()) {
     task.AddActorSurface(initial_actor_surface,
                          /*stop_task_on_detach=*/true, base::DoNothing());
+  }
+  for (ActorSurfaceHandle actor_surface_handle :
+       options.initial_actor_surfaces) {
+    if (!actor_surface_handle.is_null()) {
+      task.AddActorSurface(actor_surface_handle,
+                           /*stop_task_on_detach=*/true, base::DoNothing());
+    }
   }
 
 #if !BUILDFLAG(IS_ANDROID)

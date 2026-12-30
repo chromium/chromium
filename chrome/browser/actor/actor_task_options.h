@@ -8,12 +8,14 @@
 #include <cstdint>
 #include <optional>
 #include <string>
+#include <vector>
 
 #include "base/memory/weak_ptr.h"
 #include "chrome/browser/actor/actuation_flow_logger.h"
 #include "chrome/browser/actor/execution_engine.h"
 #include "chrome/common/actor_webui.mojom-forward.h"
 #include "chrome/common/glic_enums.mojom.h"
+#include "components/actor/core/actor_surface_handle.h"
 #include "components/actor/transport/proto/actuation_transport.pb.h"
 #include "components/optimization_guide/proto/features/common_quality_data.pb.h"
 
@@ -34,6 +36,10 @@ struct ActorTaskOptions {
   // Optional task options from a WebUI client (e.g. title, duration, feature
   // mode, actuation tab ID).
   webui::mojom::TaskOptionsPtr webui_task_options;
+
+  // Surfaces the task binds at creation, after the surface in
+  // `webui_task_options->actuation_tab_id`, if any.
+  std::vector<ActorSurfaceHandle> initial_actor_surfaces;
 
   // Optional delegate for handling user interventions and task events.
   base::WeakPtr<ActorTaskDelegate> delegate;

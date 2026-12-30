@@ -412,6 +412,92 @@ TEST_F(ActorKeyedServiceTest, InitialHeadlessSurfaceAssociationOnCreate) {
   EXPECT_TRUE(task->IsActingOnActorSurface(handle));
 }
 
+// A task binds `initial_actor_surfaces` along with `actuation_tab_id`, and a
+// HEADLESS task that has them gets no new headless surface.
+TEST_F(ActorKeyedServiceTest, InitialActorSurfacesAssociationOnCreate) {
+  auto allow_headless = SetSupportsHeadlessSurfaceCreationForTesting(true);
+  auto* actor_service = ActorKeyedService::Get(profile());
+  std::unique_ptr<tabs::MockTabInterface> mock_tab = CreateMockTab();
+  const ActorSurfaceHandle tab_handle =
+      ActorSurfaceHandle::From(mock_tab->GetHandle());
+  ScopedHeadlessActorSurface headless =
+      actor_service->CreateHeadlessActorSurface();
+  const ActorSurfaceHandle headless_handle = headless.actor_surface_handle();
+  ActorTaskOptions options;
+  options.webui_task_options = webui::mojom::TaskOptions::New();
+  options.webui_task_options->actuation_tab_id = tab_handle.raw_value();
+  options.initial_actor_surfaces = {headless_handle};
+  options.execution_mode = proto::TargetSurface::HEADLESS;
+
+  TaskId id = actor_service->CreateTaskWithOptions(
+      TestTaskSourceInfo(), NoEnterprisePolicyChecker(), ui_state_manager(),
+      std::move(options));
+
+  ActorTask* task = actor_service->GetTask(id);
+  ASSERT_TRUE(task);
+  EXPECT_EQ(task->GetActorSurfaces().size(), 2u);
+  EXPECT_TRUE(task->IsActingOnActorSurface(tab_handle));
+  EXPECT_TRUE(task->IsActingOnActorSurface(headless_handle));
+}
+
+// Passing `initial_actor_surfaces` without `actuation_tab_id` skips creating a
+// new headless surface even in HEADLESS mode, skips null handles, and leaves
+// caller-owned surfaces alive when the task stops.
+TEST_F(ActorKeyedServiceTest,
+       InitialActorSurfacesWithoutWebuiTabSkipsHeadlessCreation) {
+  auto allow_headless = SetSupportsHeadlessSurfaceCreationForTesting(true);
+  auto* actor_service = ActorKeyedService::Get(profile());
+  std::unique_ptr<tabs::MockTabInterface> mock_tab = CreateMockTab();
+  const ActorSurfaceHandle tab_handle =
+      ActorSurfaceHandle::From(mock_tab->GetHandle());
+  ScopedHeadlessActorSurface headless =
+      actor_service->CreateHeadlessActorSurface();
+  const ActorSurfaceHandle headless_handle = headless.actor_surface_handle();
+
+  ActorTaskOptions options;
+  options.initial_actor_surfaces = {tab_handle, ActorSurfaceHandle::Null(),
+                                    headless_handle};
+  options.execution_mode = proto::TargetSurface::HEADLESS;
+
+  TaskId id = actor_service->CreateTaskWithOptions(
+      TestTaskSourceInfo(), NoEnterprisePolicyChecker(), ui_state_manager(),
+      std::move(options));
+
+  ActorTask* task = actor_service->GetTask(id);
+  ASSERT_TRUE(task);
+  EXPECT_EQ(task->GetActorSurfaces().size(), 2u);
+  EXPECT_TRUE(task->IsActingOnActorSurface(tab_handle));
+  EXPECT_TRUE(task->IsActingOnActorSurface(headless_handle));
+
+  actor_service->StopTask(id, ActorTask::StoppedReason::kTaskComplete);
+  EXPECT_NE(actor_service->GetSurfaceRegistry().Get(headless_handle), nullptr);
+}
+
+// Passing only null handles in `initial_actor_surfaces` still creates a new
+// headless surface in HEADLESS mode, matching the null `actuation_tab_id` path.
+TEST_F(ActorKeyedServiceTest,
+       InitialActorSurfacesWithOnlyNullHandlesCreatesHeadlessSurface) {
+  auto allow_headless = SetSupportsHeadlessSurfaceCreationForTesting(true);
+  auto* actor_service = ActorKeyedService::Get(profile());
+
+  ActorTaskOptions options;
+  options.initial_actor_surfaces = {ActorSurfaceHandle::Null()};
+  options.execution_mode = proto::TargetSurface::HEADLESS;
+
+  TaskId id = actor_service->CreateTaskWithOptions(
+      TestTaskSourceInfo(), NoEnterprisePolicyChecker(), ui_state_manager(),
+      std::move(options));
+
+  ActorTask* task = actor_service->GetTask(id);
+  ASSERT_TRUE(task);
+  ASSERT_EQ(task->GetActorSurfaces().size(), 1u);
+  const ActorSurfaceHandle handle = *task->GetActorSurfaces().begin();
+  const ActorSurface* surface = actor_service->GetSurfaceRegistry().Get(handle);
+  ASSERT_TRUE(surface);
+  EXPECT_FALSE(surface->IsTab());
+  EXPECT_TRUE(task->IsActingOnActorSurface(handle));
+}
+
 // The journal identifies a tab by its tab ID and a headless surface, which has
 // no tab, by its surface ID.
 TEST_F(ActorKeyedServiceTest, JournalDetailsAddActorSurface) {

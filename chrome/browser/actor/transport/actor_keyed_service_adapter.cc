@@ -10,6 +10,7 @@
 #include <optional>
 #include <string>
 #include <utility>
+#include <vector>
 
 #include "base/check.h"
 #include "base/check_deref.h"
@@ -399,45 +400,54 @@ void ActorKeyedServiceAdapter::StartTask(const proto::StartTaskRequest& request,
   const TaskSourceInfo source_info = BuildTaskSourceInfo(request);
 
   proto::StartTaskResponse response;
-  // TODO(crbug.com/576384635): Support binding multiple initial target surfaces
-  // and failing task creation on unbindable tabs in ActorKeyedService.
-  if (!request.target_surfaces().empty()) {
-    const proto::TargetSurface& surface = request.target_surfaces(0);
+  auto fail_before_create = [&](proto::StartTaskResponse::Status status) {
+    // No task exists yet, so log the failed creation with a temporary logger.
+    if (auto flow_logger = ActuationFlowLogger::MaybeCreate(
+            source_info, transport_session_id_, /*task_id=*/std::nullopt,
+            flow_log_sink_)) {
+      flow_logger->LogCreateTask(initial_turn_index);
+      flow_logger->LogActuationFailed(
+          ActuationFlowLogger::ActuationTurnMetadata::CREATE_TASK_FAILED);
+    }
+    response.set_status(status);
+    std::move(callback).Run(TaskId(), std::move(response));
+  };
+
+  // The existing surfaces to bind, deduplicated in request order.
+  std::vector<ActorSurfaceHandle> actor_surface_handles;
+  ActorTask::ActorSurfaceHandleSet seen_surfaces;
+  for (const proto::TargetSurface& surface : request.target_surfaces()) {
     // `tab_id` holds an actor surface ID, so it can name a tab-backed or a
     // headless surface. An unset or 0 ID asks Chrome to create a surface.
-    // ActorKeyedService creates one only for HEADLESS targets. For other modes,
-    // the registry lookup below finds no surface.
+    // ActorKeyedService creates one only for a HEADLESS target that is the
+    // only target. For other modes, the registry lookup below finds no surface.
     if (surface.tab_id() == 0 &&
         surface.execution_mode() == proto::TargetSurface::HEADLESS) {
-      if (!SupportsHeadlessSurfaceCreation()) {
-        response.set_status(
+      if (request.target_surfaces_size() > 1 ||
+          !SupportsHeadlessSurfaceCreation()) {
+        fail_before_create(
             proto::StartTaskResponse::STATUS_TARGET_TAB_NOT_FOUND);
-        std::move(callback).Run(TaskId(), std::move(response));
         return;
       }
       options.execution_mode = proto::TargetSurface::HEADLESS;
     } else {
       // Caller specified a target surface (tab or headless); validate it
-      // exists.
-      const proto::StartTaskResponse::Status status = ValidateExistingSurface(
-          *actor_service_, ActorSurfaceHandle::FromRawValue(surface.tab_id()));
+      // exists. Duplicate IDs already passed validation when first seen.
+      const ActorSurfaceHandle actor_surface_handle =
+          ActorSurfaceHandle::FromRawValue(surface.tab_id());
+      if (!seen_surfaces.insert(actor_surface_handle).second) {
+        continue;
+      }
+      const proto::StartTaskResponse::Status status =
+          ValidateExistingSurface(*actor_service_, actor_surface_handle);
       if (status != proto::StartTaskResponse::STATUS_OK) {
-        // No task exists yet, so log the failed creation with a temporary
-        // logger.
-        if (auto flow_logger = ActuationFlowLogger::MaybeCreate(
-                source_info, transport_session_id_, /*task_id=*/std::nullopt,
-                flow_log_sink_)) {
-          flow_logger->LogCreateTask(initial_turn_index);
-          flow_logger->LogActuationFailed(
-              ActuationFlowLogger::ActuationTurnMetadata::CREATE_TASK_FAILED);
-        }
-        response.set_status(status);
-        std::move(callback).Run(TaskId(), std::move(response));
+        fail_before_create(status);
         return;
       }
-      options.webui_task_options->actuation_tab_id = surface.tab_id();
+      actor_surface_handles.push_back(actor_surface_handle);
     }
   }
+  options.initial_actor_surfaces = actor_surface_handles;
 
   options.delegate = task_delegate_.GetWeakPtr();
   options.flow_delegate = flow_delegate_.GetWeakPtr();
@@ -459,30 +469,36 @@ void ActorKeyedServiceAdapter::StartTask(const proto::StartTaskRequest& request,
   if (!request.target_surfaces().empty()) {
     ActorTask* task = actor_service_->GetTask(task_id);
     CHECK(task);
-    // A new task's last actuated surface is the surface it bound at creation:
-    // the surface in `tab_id` or a new headless surface.
-    const ActorSurfaceHandle bound_handle = task->GetLastActuatedActorSurface();
-    const ActorSurface* bound_actor_surface =
-        actor_service_->GetSurfaceRegistry().Get(bound_handle);
-    if (!bound_actor_surface) {
-      if (ActuationFlowLogger* flow_logger = task->flow_logger()) {
-        flow_logger->SetPendingFailure(ActuationFlowLogger::FailureDetails{
-            .reason = ActuationFlowLogger::ActuationTurnMetadata::
-                CREATE_TASK_FAILED});
-      }
-      actor_service_->StopTask(task_id,
-                               ActorTask::StoppedReason::kChromeFailure);
-      response.set_status(
-          proto::StartTaskResponse::STATUS_TARGET_TAB_NOT_FOUND);
-      std::move(callback).Run(TaskId(), std::move(response));
-      return;
+    // Without existing surfaces, the only target asked for a new headless
+    // surface. A new task's last actuated surface is that surface, if the task
+    // bound one.
+    if (actor_surface_handles.empty()) {
+      actor_surface_handles.push_back(task->GetLastActuatedActorSurface());
     }
-    proto::StartTaskResponse::BoundSurface* bound_surface =
-        response.add_bound_surfaces();
-    bound_surface->set_tab_id(bound_handle.raw_value());
-    bound_surface->set_execution_mode(bound_actor_surface->IsTab()
-                                          ? proto::TargetSurface::HEADED
-                                          : proto::TargetSurface::HEADLESS);
+    for (ActorSurfaceHandle bound_handle : actor_surface_handles) {
+      const ActorSurface* bound_actor_surface =
+          actor_service_->GetSurfaceRegistry().Get(bound_handle);
+      if (!bound_actor_surface || !task->HasActorSurface(bound_handle)) {
+        if (ActuationFlowLogger* flow_logger = task->flow_logger()) {
+          flow_logger->SetPendingFailure(ActuationFlowLogger::FailureDetails{
+              .reason = ActuationFlowLogger::ActuationTurnMetadata::
+                  CREATE_TASK_FAILED});
+        }
+        actor_service_->StopTask(task_id,
+                                 ActorTask::StoppedReason::kChromeFailure);
+        response.clear_bound_surfaces();
+        response.set_status(
+            proto::StartTaskResponse::STATUS_TARGET_TAB_NOT_FOUND);
+        std::move(callback).Run(TaskId(), std::move(response));
+        return;
+      }
+      proto::StartTaskResponse::BoundSurface* bound_surface =
+          response.add_bound_surfaces();
+      bound_surface->set_tab_id(bound_handle.raw_value());
+      bound_surface->set_execution_mode(bound_actor_surface->IsTab()
+                                            ? proto::TargetSurface::HEADED
+                                            : proto::TargetSurface::HEADLESS);
+    }
   }
 
   if (request.capture_yield_screenshots()) {

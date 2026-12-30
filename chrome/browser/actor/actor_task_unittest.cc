@@ -1535,6 +1535,53 @@ TEST_F(ActorTaskTest, TabManagement) {
   RemoveTabAndVerify(mock_tab);
 }
 
+TEST_F(ActorTaskTest,
+       AddActorSurfaceSkipsUiNotificationWhenTaskStopsBeforeDispatch) {
+  tabs::MockTabInterface mock_tab;
+  ON_CALL(mock_tab, GetProfile)
+      .WillByDefault(::testing::Return(profile_.get()));
+  registry().OnTabCreated(mock_tab);
+
+  EXPECT_CALL(
+      *mock_ui_event_dispatcher_,
+      OnActorTaskAsyncChange(VariantWith<ui::UiEventDispatcher::AddTab>(_), _))
+      .Times(0);
+  ExpectTabRemovedNotification(mock_tab.GetHandle());
+  ExpectStopNotification(ActorTask::State::kFailed);
+
+  base::test::TestFuture<mojom::ActionResultPtr> add_future;
+  task_->AddActorSurface(ActorSurfaceHandle::From(mock_tab.GetHandle()),
+                         /*stop_task_on_detach=*/true,
+                         add_future.GetCallback());
+  task_->Stop(ActorTask::StoppedReason::kChromeFailure);
+
+  EXPECT_EQ(add_future.Get()->code, mojom::ActionResultCode::kTaskWentAway);
+}
+
+TEST_F(ActorTaskTest,
+       AddActorSurfaceSkipsUiNotificationWhenSurfaceRemovedBeforeDispatch) {
+  tabs::MockTabInterface mock_tab;
+  ON_CALL(mock_tab, GetProfile)
+      .WillByDefault(::testing::Return(profile_.get()));
+  registry().OnTabCreated(mock_tab);
+
+  EXPECT_CALL(
+      *mock_ui_event_dispatcher_,
+      OnActorTaskAsyncChange(VariantWith<ui::UiEventDispatcher::AddTab>(_), _))
+      .Times(0);
+  ExpectTabRemovedNotification(mock_tab.GetHandle());
+
+  const ActorSurfaceHandle handle =
+      ActorSurfaceHandle::From(mock_tab.GetHandle());
+  base::test::TestFuture<mojom::ActionResultPtr> add_future;
+  task_->AddActorSurface(handle, /*stop_task_on_detach=*/true,
+                         add_future.GetCallback());
+  task_->RemoveActorSurface(handle);
+
+  EXPECT_FALSE(task_->IsCompleted());
+  EXPECT_EQ(add_future.Get()->code, mojom::ActionResultCode::kTabWentAway);
+}
+
 TEST_F(ActorTaskTest, ObserveActorSurfaceOnceAndActing) {
   tabs::MockTabInterface mock_tab;
 

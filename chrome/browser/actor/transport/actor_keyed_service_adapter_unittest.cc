@@ -735,6 +735,89 @@ TEST_F(ActorKeyedServiceAdapterTest, StartTaskReportsHeadedForTabTarget) {
             proto::TargetSurface::HEADED);
 }
 
+// `StartTask()` binds every target surface and reports them in request order.
+TEST_F(ActorKeyedServiceAdapterTest, StartTaskBindsMultipleSurfaces) {
+  std::unique_ptr<tabs::MockTabInterface> mock_tab =
+      CreateMockTab(/*contents=*/nullptr);
+  const ActorSurfaceHandle tab_handle =
+      ActorSurfaceHandle::From(mock_tab->GetHandle());
+  ScopedHeadlessActorSurface headless =
+      actor_service_->CreateHeadlessActorSurface();
+  const ActorSurfaceHandle headless_handle = headless.actor_surface_handle();
+
+  proto::StartTaskRequest request;
+  request.add_target_surfaces()->set_tab_id(tab_handle.raw_value());
+  request.add_target_surfaces()->set_tab_id(headless_handle.raw_value());
+  base::test::TestFuture<TaskId, proto::StartTaskResponse> future;
+  adapter_.StartTask(request, future.GetCallback());
+
+  const auto& [task_id, response] = future.Get();
+  EXPECT_EQ(response.status(), proto::StartTaskResponse::STATUS_OK);
+  ASSERT_EQ(response.bound_surfaces_size(), 2);
+  EXPECT_EQ(response.bound_surfaces(0).tab_id(), tab_handle.raw_value());
+  EXPECT_EQ(response.bound_surfaces(0).execution_mode(),
+            proto::TargetSurface::HEADED);
+  EXPECT_EQ(response.bound_surfaces(1).tab_id(), headless_handle.raw_value());
+  EXPECT_EQ(response.bound_surfaces(1).execution_mode(),
+            proto::TargetSurface::HEADLESS);
+  ActorTask* task = actor_service_->GetTask(task_id);
+  ASSERT_TRUE(task);
+  EXPECT_EQ(task->GetActorSurfaces().size(), 2u);
+  EXPECT_TRUE(task->HasActorSurface(tab_handle));
+  EXPECT_TRUE(task->HasActorSurface(headless_handle));
+}
+
+// Duplicate target surfaces in `StartTaskRequest` are deduplicated while
+// preserving first-seen request order.
+TEST_F(ActorKeyedServiceAdapterTest, StartTaskDeduplicatesTargetSurfaces) {
+  std::unique_ptr<tabs::MockTabInterface> mock_tab =
+      CreateMockTab(/*contents=*/nullptr);
+  const ActorSurfaceHandle tab_handle =
+      ActorSurfaceHandle::From(mock_tab->GetHandle());
+  ScopedHeadlessActorSurface headless =
+      actor_service_->CreateHeadlessActorSurface();
+  const ActorSurfaceHandle headless_handle = headless.actor_surface_handle();
+
+  proto::StartTaskRequest request;
+  request.add_target_surfaces()->set_tab_id(tab_handle.raw_value());
+  request.add_target_surfaces()->set_tab_id(headless_handle.raw_value());
+  request.add_target_surfaces()->set_tab_id(tab_handle.raw_value());
+  base::test::TestFuture<TaskId, proto::StartTaskResponse> future;
+  adapter_.StartTask(request, future.GetCallback());
+
+  const auto& [task_id, response] = future.Get();
+  EXPECT_EQ(response.status(), proto::StartTaskResponse::STATUS_OK);
+  ASSERT_EQ(response.bound_surfaces_size(), 2);
+  EXPECT_EQ(response.bound_surfaces(0).tab_id(), tab_handle.raw_value());
+  EXPECT_EQ(response.bound_surfaces(1).tab_id(), headless_handle.raw_value());
+  ActorTask* task = actor_service_->GetTask(task_id);
+  ASSERT_TRUE(task);
+  EXPECT_EQ(task->GetActorSurfaces().size(), 2u);
+}
+
+// `StartTask()` fails without creating a task if any target surface can't be
+// bound, and leaves the other target surfaces unbound.
+TEST_F(ActorKeyedServiceAdapterTest, StartTaskFailsWhenAnySurfaceIsNotFound) {
+  ScopedHeadlessActorSurface headless =
+      actor_service_->CreateHeadlessActorSurface();
+  const ActorSurfaceHandle headless_handle = headless.actor_surface_handle();
+
+  proto::StartTaskRequest request;
+  request.add_target_surfaces()->set_tab_id(headless_handle.raw_value());
+  request.add_target_surfaces()->set_tab_id(
+      ActorSurfaceHandle::CreateForTesting().raw_value());
+  base::test::TestFuture<TaskId, proto::StartTaskResponse> future;
+  adapter_.StartTask(request, future.GetCallback());
+
+  const auto& [task_id, response] = future.Get();
+  EXPECT_FALSE(task_id);
+  EXPECT_EQ(response.status(),
+            proto::StartTaskResponse::STATUS_TARGET_TAB_NOT_FOUND);
+  EXPECT_TRUE(response.bound_surfaces().empty());
+  EXPECT_EQ(actor_service_->GetActiveTasksCount(), 0u);
+  EXPECT_FALSE(actor_service_->GetTaskFromActorSurface(headless_handle));
+}
+
 // StartTask() fails without creating a task, and the owner task keeps the
 // surface.
 TEST_F(ActorKeyedServiceAdapterTest, StartTaskFailsWhenAnotherTaskOwnsSurface) {
@@ -813,6 +896,119 @@ TEST_F(ActorKeyedServiceAdapterTest,
             proto::StartTaskResponse::STATUS_TARGET_TAB_NOT_FOUND);
   EXPECT_TRUE(response.bound_surfaces().empty());
   EXPECT_EQ(actor_service_->GetActiveTasksCount(), 0u);
+}
+
+// `StartTask()` stops the task and clears earlier `bound_surfaces` entries if a
+// later surface is no longer bound after task creation.
+TEST_F(ActorKeyedServiceAdapterTest,
+       StartTaskRollsBackAndClearsBoundSurfacesIfLaterSurfaceUnbound) {
+  ScopedHeadlessActorSurface headless1 =
+      actor_service_->CreateHeadlessActorSurface();
+  ScopedHeadlessActorSurface headless2 =
+      actor_service_->CreateHeadlessActorSurface();
+  const ActorSurfaceHandle handle1 = headless1.actor_surface_handle();
+  const ActorSurfaceHandle handle2 = headless2.actor_surface_handle();
+
+  bool removed = false;
+  base::CallbackListSubscription sub =
+      actor_service_->AddTaskStateChangedCallback(
+          base::BindLambdaForTesting([&removed, handle2](ActorTask& task) {
+            if (!removed && task.HasActorSurface(handle2)) {
+              removed = true;
+              task.RemoveActorSurface(handle2);
+            }
+          }));
+
+  proto::StartTaskRequest request;
+  request.add_target_surfaces()->set_tab_id(handle1.raw_value());
+  request.add_target_surfaces()->set_tab_id(handle2.raw_value());
+  base::test::TestFuture<TaskId, proto::StartTaskResponse> future;
+  adapter_.StartTask(request, future.GetCallback());
+
+  const auto& [task_id, response] = future.Get();
+  EXPECT_TRUE(removed);
+  EXPECT_FALSE(task_id);
+  EXPECT_EQ(response.status(),
+            proto::StartTaskResponse::STATUS_TARGET_TAB_NOT_FOUND);
+  EXPECT_TRUE(response.bound_surfaces().empty());
+  EXPECT_EQ(actor_service_->GetActiveTasksCount(), 0u);
+  EXPECT_FALSE(actor_service_->GetTaskFromActorSurface(handle1));
+  EXPECT_FALSE(actor_service_->GetTaskFromActorSurface(handle2));
+}
+
+// `StartTask()` fails without creating a task when a second target surface is
+// owned by another task, leaving the first surface unbound.
+TEST_F(ActorKeyedServiceAdapterTest,
+       StartTaskFailsWhenSecondSurfaceOwnedByAnotherTask) {
+  ScopedHeadlessActorSurface unowned =
+      actor_service_->CreateHeadlessActorSurface();
+  ScopedHeadlessActorSurface owned =
+      actor_service_->CreateHeadlessActorSurface();
+  const ActorSurfaceHandle unowned_handle = unowned.actor_surface_handle();
+  const ActorSurfaceHandle owned_handle = owned.actor_surface_handle();
+
+  proto::StartTaskRequest owner_request;
+  owner_request.add_target_surfaces()->set_tab_id(owned_handle.raw_value());
+  base::test::TestFuture<TaskId, proto::StartTaskResponse> owner_future;
+  adapter_.StartTask(owner_request, owner_future.GetCallback());
+  ActorTask* owner_task = actor_service_->GetTask(owner_future.Get<TaskId>());
+  ASSERT_TRUE(owner_task);
+  ASSERT_TRUE(owner_task->HasActorSurface(owned_handle));
+
+  proto::StartTaskRequest request;
+  request.add_target_surfaces()->set_tab_id(unowned_handle.raw_value());
+  request.add_target_surfaces()->set_tab_id(owned_handle.raw_value());
+  base::test::TestFuture<TaskId, proto::StartTaskResponse> future;
+  adapter_.StartTask(request, future.GetCallback());
+
+  const auto& [task_id, response] = future.Get();
+  EXPECT_FALSE(task_id);
+  EXPECT_EQ(response.status(),
+            proto::StartTaskResponse::STATUS_TARGET_TAB_OWNED_BY_ANOTHER_TASK);
+  EXPECT_TRUE(response.bound_surfaces().empty());
+  EXPECT_EQ(actor_service_->GetActiveTasksCount(), 1u);
+  EXPECT_FALSE(actor_service_->GetTaskFromActorSurface(unowned_handle));
+  EXPECT_TRUE(owner_task->HasActorSurface(owned_handle));
+}
+
+// `ActorKeyedService` creates a headless surface only for a task without other
+// initial surfaces, so `StartTask()` fails any `HEADLESS` target without an ID
+// when more than one target is requested.
+TEST_F(ActorKeyedServiceAdapterTest,
+       StartTaskFailsHeadlessTargetWithoutIdAmongOtherTargets) {
+  auto allow_headless = SetSupportsHeadlessSurfaceCreationForTesting(true);
+  ScopedHeadlessActorSurface headless =
+      actor_service_->CreateHeadlessActorSurface();
+  const int32_t existing_id = headless.actor_surface_handle().raw_value();
+
+  proto::StartTaskRequest existing_then_headless;
+  existing_then_headless.add_target_surfaces()->set_tab_id(existing_id);
+  existing_then_headless.add_target_surfaces()->set_execution_mode(
+      proto::TargetSurface::HEADLESS);
+
+  proto::StartTaskRequest headless_then_existing;
+  headless_then_existing.add_target_surfaces()->set_execution_mode(
+      proto::TargetSurface::HEADLESS);
+  headless_then_existing.add_target_surfaces()->set_tab_id(existing_id);
+
+  proto::StartTaskRequest two_headless;
+  two_headless.add_target_surfaces()->set_execution_mode(
+      proto::TargetSurface::HEADLESS);
+  two_headless.add_target_surfaces()->set_execution_mode(
+      proto::TargetSurface::HEADLESS);
+
+  for (const proto::StartTaskRequest* request :
+       {&existing_then_headless, &headless_then_existing, &two_headless}) {
+    base::test::TestFuture<TaskId, proto::StartTaskResponse> future;
+    adapter_.StartTask(*request, future.GetCallback());
+
+    const auto& [task_id, response] = future.Get();
+    EXPECT_FALSE(task_id);
+    EXPECT_EQ(response.status(),
+              proto::StartTaskResponse::STATUS_TARGET_TAB_NOT_FOUND);
+    EXPECT_TRUE(response.bound_surfaces().empty());
+    EXPECT_EQ(actor_service_->GetActiveTasksCount(), 0u);
+  }
 }
 
 TEST_F(ActorKeyedServiceAdapterTest,

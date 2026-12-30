@@ -297,8 +297,7 @@ ActorTask::ActorTask(base::PassKey<ActorKeyedService, ActorTask>,
       can_interrupt_for_focus_(options.can_interrupt_for_focus),
       policy_checker_(*policy_checker),
       delegate_(options.delegate),
-      flow_delegate_(options.flow_delegate),
-      ui_weak_ptr_factory_(ui_event_dispatcher_.get()) {
+      flow_delegate_(options.flow_delegate) {
   CHECK(policy_checker);
   CHECK(!id_.is_null());
   flow_logger_ = ActuationFlowLogger::MaybeCreate(
@@ -331,6 +330,7 @@ std::unique_ptr<ActorTask> ActorTask::CreateForTesting(
   CHECK(!options.agent_container_config.has_value());
   CHECK(!options.webui_task_options ||
         !options.webui_task_options->actuation_tab_id.has_value());
+  CHECK(options.initial_actor_surfaces.empty());
   return std::make_unique<ActorTask>(base::PassKey<ActorTask>(), service, id,
                                      std::move(ui_event_dispatcher),
                                      source_info, policy_checker, options);
@@ -1216,7 +1216,7 @@ void ActorTask::AddActorSurface(ActorSurfaceHandle actor_surface_handle,
   // TODO(b/567721071): UI actually cares about visible tabs - determine how UI
   // events should be sent when in headless.
   if (actor_surface->IsTab()) {
-    NotifyUiOfAddedTab(tab_handle, std::move(callback));
+    NotifyUiOfAddedTab(actor_surface_handle, tab_handle, std::move(callback));
   } else {
     base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
         FROM_HERE, base::BindOnce(std::move(callback), MakeOkResult()));
@@ -1299,19 +1299,35 @@ void ActorTask::OnActorSurfacePromoted(
   service_->NotifyTaskSurfacesChanged(*this);
 }
 
-void ActorTask::NotifyUiOfAddedTab(tabs::TabHandle tab_handle,
+void ActorTask::NotifyUiOfAddedTab(ActorSurfaceHandle actor_surface_handle,
+                                   tabs::TabHandle tab_handle,
                                    AddTabCallback callback) {
   base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
-      FROM_HERE, base::BindOnce(&ui::UiEventDispatcher::OnActorTaskAsyncChange,
-                                ui_weak_ptr_factory_.GetWeakPtr(),
-                                ui::UiEventDispatcher::AddTab{
-                                    .task_id = id_, .handle = tab_handle},
-                                std::move(callback)));
+      FROM_HERE,
+      base::BindOnce(&ActorTask::DispatchUiAddTab,
+                     weak_ptr_factory_.GetWeakPtr(), actor_surface_handle,
+                     tab_handle, std::move(callback)));
   if (flow_delegate_) {
     base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
         FROM_HERE, base::BindOnce(&ActorTask::NotifyFlowDelegateOfAddedTab,
                                   weak_ptr_factory_.GetWeakPtr(), tab_handle));
   }
+}
+
+void ActorTask::DispatchUiAddTab(ActorSurfaceHandle actor_surface_handle,
+                                 tabs::TabHandle tab_handle,
+                                 AddTabCallback callback) {
+  if (IsCompleted()) {
+    std::move(callback).Run(MakeResult(mojom::ActionResultCode::kTaskWentAway));
+    return;
+  }
+  if (!HasActorSurface(actor_surface_handle)) {
+    std::move(callback).Run(MakeResult(mojom::ActionResultCode::kTabWentAway));
+    return;
+  }
+  ui_event_dispatcher_->OnActorTaskAsyncChange(
+      ui::UiEventDispatcher::AddTab{.task_id = id_, .handle = tab_handle},
+      std::move(callback));
 }
 
 void ActorTask::NotifyUiOfPromotedTab(tabs::TabHandle tab_handle) {

@@ -87,8 +87,8 @@ profile shutdown are destroyed by `ActorKeyedService::Shutdown()`.
 initial surface to `ActorKeyedService::CreateTaskWithOptions()`.
 `ActorKeyedService` then creates a headless surface for the task, holds its
 `ScopedHeadlessActorSurface`, and destroys the surface when the task completes.
-`ActorKeyedServiceAdapter::StartTask()` does this for a HEADLESS target without
-a surface ID.
+`ActorKeyedServiceAdapter::StartTask()` does this when a HEADLESS target
+without a surface ID is the request's only target.
 
 **Not tied to the page or a window.** Unlike a tab, a headless page can't close
 itself: `window.close()` is ignored, and the surface and its `WebContents`

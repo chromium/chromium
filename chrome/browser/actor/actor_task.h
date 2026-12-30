@@ -624,7 +624,12 @@ class ActorTask : public base::SupportsUserData {
 
   // Tells the UI that `tab_handle` was added to this task. `callback` runs once
   // the UI is done.
-  void NotifyUiOfAddedTab(tabs::TabHandle tab_handle, AddTabCallback callback);
+  void NotifyUiOfAddedTab(ActorSurfaceHandle actor_surface_handle,
+                          tabs::TabHandle tab_handle,
+                          AddTabCallback callback);
+  void DispatchUiAddTab(ActorSurfaceHandle actor_surface_handle,
+                        tabs::TabHandle tab_handle,
+                        AddTabCallback callback);
 
   // Returns the task state to report to `UiEventDispatcher`, rewriting
   // user-controlled `WaitingOnUser` states to `kPausedByActor`.
@@ -850,7 +855,6 @@ class ActorTask : public base::SupportsUserData {
 
   base::WeakPtr<ActorNavigationThrottle::Delegate> navigation_delegate_;
 
-  base::WeakPtrFactory<ui::UiEventDispatcher> ui_weak_ptr_factory_;
   base::WeakPtrFactory<ActorTask> weak_ptr_factory_{this};
 };
 
