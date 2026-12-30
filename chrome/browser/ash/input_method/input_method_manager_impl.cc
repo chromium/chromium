@@ -14,13 +14,11 @@
 #include <string_view>
 #include <utility>
 
-#include "ash/constants/ash_features.h"
 #include "ash/constants/ash_pref_names.h"
 #include "base/check.h"
 #include "base/check_deref.h"
 #include "base/compiler_specific.h"
 #include "base/containers/span.h"
-#include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/hash/hash.h"
 #include "base/i18n/language_tag.h"
@@ -36,7 +34,6 @@
 #include "base/system/sys_info.h"
 #include "base/time/time.h"
 #include "base/trace_event/trace_event.h"
-#include "build/branding_buildflags.h"
 #include "chrome/browser/ash/input_method/assistive_window_controller.h"
 #include "chrome/browser/ash/input_method/candidate_window_controller.h"
 #include "chrome/browser/ash/input_method/input_method_persistence.h"
@@ -79,60 +76,8 @@ constexpr auto kNonPositionalLayouts = std::to_array<std::string_view>({
     "us(workman-intl)",
 });
 
-enum InputMethodCategory {
-  INPUT_METHOD_CATEGORY_UNKNOWN = 0,
-  INPUT_METHOD_CATEGORY_XKB,   // XKB input methods
-  INPUT_METHOD_CATEGORY_ZH,    // Chinese input methods
-  INPUT_METHOD_CATEGORY_JA,    // Japanese input methods
-  INPUT_METHOD_CATEGORY_KO,    // Korean input methods
-  INPUT_METHOD_CATEGORY_M17N,  // Multilingualization input methods
-  INPUT_METHOD_CATEGORY_T13N,  // Transliteration input methods
-  INPUT_METHOD_CATEGORY_ARC,   // ARC input methods
-  INPUT_METHOD_CATEGORY_MAX
-};
-
 const ImeKeyset kKeysets[] = {ImeKeyset::kEmoji, ImeKeyset::kHandwriting,
                               ImeKeyset::kVoice};
-
-InputMethodCategory GetInputMethodCategory(const std::string& input_method_id) {
-  const std::string component_id =
-      extension_ime_util::GetComponentIDByInputMethodID(input_method_id);
-  InputMethodCategory category = INPUT_METHOD_CATEGORY_UNKNOWN;
-  if (base::StartsWith(component_id, "xkb:", base::CompareCase::SENSITIVE)
-#if BUILDFLAG(GOOGLE_CHROME_BRANDING)
-      || (input_method_id ==
-              extension_ime_util::GetComponentInputMethodID(
-                  extension_ime_util::kXkbExtensionId, "vkd_th_tis") &&
-          base::FeatureList::IsEnabled(
-              features::kUseDirectXkbLayoutForThaiTisInputMethod)) ||
-      (input_method_id == extension_ime_util::GetComponentInputMethodID(
-                              extension_ime_util::kXkbExtensionId, "vkd_th") &&
-       base::FeatureList::IsEnabled(
-           features::kUseDirectXkbLayoutForThaiKedmaneeInputMethod))
-#endif
-  ) {
-    category = INPUT_METHOD_CATEGORY_XKB;
-  } else if (base::StartsWith(component_id, "zh-",
-                              base::CompareCase::SENSITIVE)) {
-    category = INPUT_METHOD_CATEGORY_ZH;
-  } else if (base::StartsWith(component_id, "nacl_mozc_",
-                              base::CompareCase::SENSITIVE)) {
-    category = INPUT_METHOD_CATEGORY_JA;
-  } else if (base::StartsWith(component_id, "hangul_",
-                              base::CompareCase::SENSITIVE) ||
-             component_id == "ko-t-i0-und") {
-    category = INPUT_METHOD_CATEGORY_KO;
-  } else if (base::StartsWith(component_id, "vkd_",
-                              base::CompareCase::SENSITIVE)) {
-    category = INPUT_METHOD_CATEGORY_M17N;
-  } else if (component_id.find("-t-i0-") != std::string::npos) {
-    category = INPUT_METHOD_CATEGORY_T13N;
-  } else if (extension_ime_util::IsArcIME(input_method_id)) {
-    category = INPUT_METHOD_CATEGORY_ARC;
-  }
-
-  return category;
-}
 
 std::string KeysetToString(ImeKeyset keyset) {
   switch (keyset) {
@@ -604,7 +549,9 @@ void InputMethodManagerImpl::StateImpl::ChangeInputMethod(
                                                        notify_menu);
   }
 
-  manager_->RecordInputMethodUsage(current_input_method_.id());
+  base::UmaHistogramSparse(
+      "InputMethod.ID2",
+      static_cast<int32_t>(base::PersistentHash(current_input_method_.id())));
 }
 
 void InputMethodManagerImpl::StateImpl::ChangeInputMethodToJpKeyboard() {
@@ -1143,16 +1090,6 @@ InputMethodManagerImpl::~InputMethodManagerImpl() {
   if (candidate_window_controller_.get()) {
     candidate_window_controller_->RemoveObserver(this);
   }
-}
-
-void InputMethodManagerImpl::RecordInputMethodUsage(
-    const std::string& input_method_id) {
-  UMA_HISTOGRAM_ENUMERATION("InputMethod.Category",
-                            GetInputMethodCategory(input_method_id),
-                            INPUT_METHOD_CATEGORY_MAX);
-  base::UmaHistogramSparse(
-      "InputMethod.ID2",
-      static_cast<int32_t>(base::PersistentHash(input_method_id)));
 }
 
 void InputMethodManagerImpl::AddObserver(

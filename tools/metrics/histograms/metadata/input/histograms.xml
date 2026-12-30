@@ -871,16 +871,6 @@ chromium-metrics-reviews@google.com.
   <summary>The auto-correction level for suggestion engine.</summary>
 </histogram>
 
-<histogram name="InputMethod.Category" enum="InputMethodCategory"
-    expires_after="2025-01-05">
-  <owner>shend@chromium.org</owner>
-  <owner>essential-inputs-team@google.com</owner>
-  <summary>
-    The breakdown of input method usage by input method category. Recorded when
-    the system changes the current input method.
-  </summary>
-</histogram>
-
 <histogram name="InputMethod.CharactersPerSession{InputModality}"
     units="characters" expires_after="2027-12-01">
   <owner>curtismcmullan@chromium.org</owner>

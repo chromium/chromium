@@ -415,17 +415,6 @@ Unsupported non-ascii characters will cause issues with xml presubmits.
   <int value="4" label="DeleteSurroundingText"/>
 </enum>
 
-<enum name="InputMethodCategory">
-  <int value="0" label="Unkown"/>
-  <int value="1" label="XKB">XKeyboard</int>
-  <int value="2" label="Chinese"/>
-  <int value="3" label="Japanese"/>
-  <int value="4" label="Korean"/>
-  <int value="5" label="M17n">Multilingualization</int>
-  <int value="6" label="T13n">Transliteration</int>
-  <int value="7" label="ARC"/>
-</enum>
-
 <enum name="InputMethodID2">
 <!--
     Mappings for input method IDs of first-party Chrome OS IME extension ONLY

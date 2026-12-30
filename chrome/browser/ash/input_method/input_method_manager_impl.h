@@ -14,7 +14,6 @@
 
 #include "base/containers/flat_set.h"
 #include "base/containers/span.h"
-#include "base/gtest_prod_util.h"
 #include "base/memory/raw_ptr.h"
 #include "base/observer_list.h"
 #include "base/threading/thread_checker.h"
@@ -295,13 +294,6 @@ class InputMethodManagerImpl : public InputMethodManager,
   // (after list of enabled input methods has been updated).
   // If state is active, current (active) input method is updated.
   void ReconfigureIMFramework(StateImpl* state);
-
-  // Record input method usage histograms.
-  void RecordInputMethodUsage(const std::string& input_method_id);
-  FRIEND_TEST_ALL_PREFIXES(InputMethodManagerImplTest,
-                           RecordInputMethodUsageThaiTisCategory);
-  FRIEND_TEST_ALL_PREFIXES(InputMethodManagerImplTest,
-                           RecordInputMethodUsageThaiKedmaneeCategory);
 
   // Notifies the current input method or the list of enabled input method IDs
   // changed.
