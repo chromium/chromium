@@ -2753,7 +2753,7 @@ deps = {
   },
 
   'src/third_party/material_color_utilities/src': {
-      'url': Var('chromium_git') + '/external/github.com/material-foundation/material-color-utilities.git' + '@' + 'e7dd2e6b54aa20d9a820aa11598a020e04ff9aa1',
+      'url': Var('chromium_git') + '/external/github.com/material-foundation/material-color-utilities.git' + '@' + '8423f34a2301508615a2e010e9f05c20bcc8d769',
   },
 
   'src/third_party/microsoft_dxheaders/src': {
