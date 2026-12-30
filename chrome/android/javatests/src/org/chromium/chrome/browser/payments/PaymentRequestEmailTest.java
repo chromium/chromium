@@ -15,7 +15,6 @@ import org.junit.runner.RunWith;
 
 import org.chromium.base.test.util.Batch;
 import org.chromium.base.test.util.DisableIf;
-import org.chromium.base.test.util.DisabledTest;
 import org.chromium.base.test.util.Feature;
 import org.chromium.base.test.util.HistogramWatcher;
 import org.chromium.chrome.R;
@@ -130,7 +129,6 @@ public class PaymentRequestEmailTest {
     /** Provide the existing valid email address to the merchant. */
     @Test
     @MediumTest
-    @DisabledTest(message = "crbug.com/40170709")
     @Feature({"Payments"})
     public void testPay() throws TimeoutException {
         mPaymentRequestTestRule.triggerUiAndWait("buy", mPaymentRequestTestRule.getReadyToPay());
@@ -202,7 +200,6 @@ public class PaymentRequestEmailTest {
      */
     @Test
     @MediumTest
-    @DisabledTest(message = "crbug.com/40170709")
     @Feature({"Payments"})
     public void testPaymentRequestEventsMetric() throws TimeoutException {
         int expectedSample =
@@ -212,7 +209,6 @@ public class PaymentRequestEmailTest {
                         | Event2.HAD_INITIAL_FORM_OF_PAYMENT
                         | Event2.REQUEST_PAYER_DATA
                         | Event2.REQUEST_PAYER_EMAIL
-                        | Event2.REQUEST_METHOD_BASIC_CARD
                         | Event2.REQUEST_METHOD_OTHER
                         | Event2.SELECTED_OTHER;
         HistogramWatcher watcher =
