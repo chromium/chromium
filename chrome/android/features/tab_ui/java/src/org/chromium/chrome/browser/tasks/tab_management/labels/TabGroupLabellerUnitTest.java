@@ -26,6 +26,7 @@ import org.mockito.Captor;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 
 import org.chromium.base.supplier.ObservableSuppliers;
 import org.chromium.base.supplier.SettableNullableObservableSupplier;
@@ -51,7 +52,8 @@ import java.util.Map;
 public class TabGroupLabellerUnitTest {
     private static final TabGroupId GROUP_ID1 = TabGroupId.generateNew();
 
-    @Rule public final MockitoRule mMockitoRule = MockitoJUnit.rule();
+    @Rule
+    public final MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
 
     @Mock private Profile mProfile;
     @Mock private TabListNotificationHandler mTabListNotificationHandler;
@@ -72,7 +74,6 @@ public class TabGroupLabellerUnitTest {
         MessagingBackendServiceFactory.setForTesting(mMessagingBackendService);
         mContext = ApplicationProvider.getApplicationContext();
         mTabModelSupplier.set(mTabModel);
-        when(mTabModel.containsTabGroup(GROUP_ID1)).thenReturn(true);
         mTabGroupLabeller =
                 new TabGroupLabeller(mProfile, mTabListNotificationHandler, mTabModelSupplier);
     }
@@ -111,6 +112,7 @@ public class TabGroupLabellerUnitTest {
 
     @Test
     public void testShowAll_Added() {
+        when(mTabModel.containsTabGroup(GROUP_ID1)).thenReturn(true);
         List<PersistentMessage> messageList = List.of(makeStandardMessage());
         when(mMessagingBackendService.getMessages(anyInt())).thenReturn(messageList);
 
@@ -174,6 +176,7 @@ public class TabGroupLabellerUnitTest {
 
     @Test
     public void testDisplayPersistentMessage() {
+        when(mTabModel.containsTabGroup(GROUP_ID1)).thenReturn(true);
         verify(mMessagingBackendService)
                 .addPersistentMessageObserver(mPersistentMessageObserverCaptor.capture());
         mPersistentMessageObserverCaptor.getValue().displayPersistentMessage(makeStandardMessage());
@@ -184,6 +187,7 @@ public class TabGroupLabellerUnitTest {
 
     @Test
     public void testHidePersistentMessage() {
+        when(mTabModel.containsTabGroup(GROUP_ID1)).thenReturn(true);
         verify(mMessagingBackendService)
                 .addPersistentMessageObserver(mPersistentMessageObserverCaptor.capture());
         mPersistentMessageObserverCaptor.getValue().hidePersistentMessage(makeStandardMessage());
@@ -194,6 +198,7 @@ public class TabGroupLabellerUnitTest {
 
     @Test
     public void testOnMessagingBackendServiceInitialized() {
+        when(mTabModel.containsTabGroup(GROUP_ID1)).thenReturn(true);
         List<PersistentMessage> messageList = List.of(makeStandardMessage());
         when(mMessagingBackendService.getMessages(anyInt())).thenReturn(messageList);
 

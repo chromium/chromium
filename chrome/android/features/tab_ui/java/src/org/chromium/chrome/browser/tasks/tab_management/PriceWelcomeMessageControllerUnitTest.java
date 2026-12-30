@@ -27,6 +27,7 @@ import org.mockito.Captor;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 
 import org.chromium.base.supplier.ObservableSuppliers;
 import org.chromium.base.supplier.SettableMonotonicObservableSupplier;
@@ -53,7 +54,7 @@ public class PriceWelcomeMessageControllerUnitTest {
     private static final int TAB_ID = 123;
     private static final int OTHER_TAB_ID = 456;
 
-    @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
+    @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
 
     @Mock private Context mContext;
     @Mock private TabSwitcherMessageManager mTabSwitcherMessageManager;
@@ -101,7 +102,6 @@ public class PriceWelcomeMessageControllerUnitTest {
         PriceTrackingUtilities.setTrackPricesOnTabsEnabled(mProfile, true);
 
         doNothing().when(mTabModel).addObserver(mTabModelObserverCaptor.capture());
-        when(mTabModel.getCurrentTabSupplier()).thenReturn(mCurrentTabSupplier);
         mTabModelSupplier.set(mTabModel);
         mTabListCoordinatorSupplier.set(mTabListCoordinator);
         mActionProviderSupplier.set(mActionProvider);
@@ -126,6 +126,7 @@ public class PriceWelcomeMessageControllerUnitTest {
     @Test
     public void testShowPriceWelcomeMessage() {
         int index = 5;
+        when(mTabModel.getCurrentTabSupplier()).thenReturn(mCurrentTabSupplier);
         when(mPriceMessageService.preparePriceMessage(anyInt(), any())).thenReturn(true);
         mCurrentTabSupplier.set(mTab);
         when(mTabListCoordinator.getIndexFromTabId(TAB_ID)).thenReturn(index);

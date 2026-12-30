@@ -32,6 +32,7 @@ import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.chrome.R;
@@ -67,7 +68,7 @@ public class TabGroupListBottomSheetCoordinatorUnitTest {
     private static final TabGroupId TAB_GROUP_ID = TabGroupId.generateNew();
     private static final String TAB_GROUP_ID_STRING = TAB_GROUP_ID.toString();
 
-    @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
+    @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
     @Mock private BottomSheetController mBottomSheetController;
     @Mock private TabModel mTabModel;
     @Mock private TabGroupSyncService mTabGroupSyncService;
@@ -90,9 +91,6 @@ public class TabGroupListBottomSheetCoordinatorUnitTest {
         DataSharingServiceFactory.setForTesting(mDataSharingService);
 
         mSavedTabGroup.savedTabs = new ArrayList<>(List.of(mSavedTabGroupTab));
-        when(mTabGroupSyncService.getAllGroupIds()).thenReturn(new String[] {TAB_GROUP_ID_STRING});
-        when(mTabGroupSyncService.getGroup(TAB_GROUP_ID_STRING)).thenReturn(mSavedTabGroup);
-        when(mTabModel.getProfile()).thenReturn(mProfile);
 
         mContext =
                 new ContextThemeWrapper(
@@ -112,8 +110,15 @@ public class TabGroupListBottomSheetCoordinatorUnitTest {
                         mTabGroupUiActionHandler);
     }
 
+    private void setUpSavedTabGroup() {
+        when(mTabGroupSyncService.getAllGroupIds()).thenReturn(new String[] {TAB_GROUP_ID_STRING});
+        when(mTabGroupSyncService.getGroup(TAB_GROUP_ID_STRING)).thenReturn(mSavedTabGroup);
+        when(mTabModel.getProfile()).thenReturn(mProfile);
+    }
+
     @Test
     public void testRequestShowContent() {
+        setUpSavedTabGroup();
         when(mBottomSheetController.requestShowContentWithResult(
                         any(TabGroupListBottomSheetView.class), eq(true)))
                 .thenReturn(ShowContentResult.SHOWN);
@@ -129,6 +134,7 @@ public class TabGroupListBottomSheetCoordinatorUnitTest {
 
     @Test
     public void testRequestShowContent_queued_retractsAndRemovesObserver() {
+        setUpSavedTabGroup();
         when(mBottomSheetController.requestShowContentWithResult(
                         any(TabGroupListBottomSheetView.class), eq(true)))
                 .thenReturn(ShowContentResult.QUEUED);
@@ -151,6 +157,7 @@ public class TabGroupListBottomSheetCoordinatorUnitTest {
 
     @Test
     public void testRequestShowContent_queued_destroyOnHide_retractsAndDestroys() {
+        setUpSavedTabGroup();
         TabGroupListBottomSheetCoordinator coordinator =
                 new TabGroupListBottomSheetCoordinator(
                         mContext,
@@ -182,6 +189,7 @@ public class TabGroupListBottomSheetCoordinatorUnitTest {
 
     @Test
     public void testRequestShowContent_failed_removesObserverWithoutHiding() {
+        setUpSavedTabGroup();
         when(mBottomSheetController.requestShowContentWithResult(
                         any(TabGroupListBottomSheetView.class), eq(true)))
                 .thenReturn(ShowContentResult.FAILED);
@@ -261,6 +269,7 @@ public class TabGroupListBottomSheetCoordinatorUnitTest {
 
     @Test
     public void testOnActivityPaused_closesSheetIfHostContent() {
+        setUpSavedTabGroup();
         verify(mWindowAndroid).addActivityStateObserver(mActivityStateObserverCaptor.capture());
         ActivityStateObserver observer = mActivityStateObserverCaptor.getValue();
 

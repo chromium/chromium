@@ -24,6 +24,7 @@ import org.junit.runner.RunWith;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.chrome.browser.data_sharing.ui.versioning.VersioningModalDialog;
@@ -41,7 +42,7 @@ import org.chromium.ui.modelutil.PropertyModel;
 /** Unit tests for {@link PersistentVersioningMessageMediator}. */
 @RunWith(BaseRobolectricTestRunner.class)
 public class PersistentVersioningMessageMediatorUnitTest {
-    @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
+    @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
 
     @Mock private Profile mProfile;
     @Mock private TabGroupSyncService mTabGroupSyncService;
@@ -62,8 +63,6 @@ public class PersistentVersioningMessageMediatorUnitTest {
         mModelList = new ModelList();
 
         TabGroupSyncServiceFactory.setForTesting(mTabGroupSyncService);
-        when(mTabGroupSyncService.getVersioningMessageController())
-                .thenReturn(mVersioningMessageController);
 
         mMediator =
                 new PersistentVersioningMessageMediator(
@@ -82,6 +81,8 @@ public class PersistentVersioningMessageMediatorUnitTest {
 
     @Test
     public void testBuild() {
+        when(mTabGroupSyncService.getVersioningMessageController())
+                .thenReturn(mVersioningMessageController);
         assertNotNull(
                 PersistentVersioningMessageMediator.build(
                         mContext, mProfile, mModelList, mModalDialogManager));

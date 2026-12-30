@@ -33,6 +33,7 @@ import org.junit.runner.RunWith;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 import org.robolectric.Shadows;
 import org.robolectric.shadows.ShadowDrawable;
 
@@ -51,7 +52,7 @@ public class TabListEmptyCoordinatorUnitTest {
     private static final int MESSAGE_CARD_HEIGHT = 50;
     private static final int MESSAGE_CARD_TOP = 5;
 
-    @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
+    @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
 
     @Rule
     public ActivityScenarioRule<TestActivity> mActivityScenarioRule =
@@ -74,6 +75,12 @@ public class TabListEmptyCoordinatorUnitTest {
         mRootView.layout(0, 0, 100, 100);
         mRecyclerView = new TabListRecyclerView(mContext, /* attributeSet= */ null);
 
+        mCoordinator =
+                new TabListEmptyCoordinator(
+                        mRecyclerView, mRootView, mModel, mRunOnItemAnimatorFinished);
+    }
+
+    private void stubRunOnItemAnimatorFinished() {
         // Immediately execute runnables passed to mRunOnItemAnimatorFinished.
         doAnswer(
                         invocation -> {
@@ -83,10 +90,6 @@ public class TabListEmptyCoordinatorUnitTest {
                         })
                 .when(mRunOnItemAnimatorFinished)
                 .onResult(any());
-
-        mCoordinator =
-                new TabListEmptyCoordinator(
-                        mRecyclerView, mRootView, mModel, mRunOnItemAnimatorFinished);
     }
 
     @Test
@@ -119,6 +122,7 @@ public class TabListEmptyCoordinatorUnitTest {
 
     @Test
     public void testEmptyStateVisibility_EmptyModel() {
+        stubRunOnItemAnimatorFinished();
         mCoordinator.initializeEmptyStateView(
                 R.drawable.phone_tab_switcher_empty_state_illustration_static,
                 R.string.tabswitcher_no_tabs_empty_state,
@@ -156,6 +160,7 @@ public class TabListEmptyCoordinatorUnitTest {
 
     @Test
     public void testEmptyStateVisibility_OnlyArchivedMessage() {
+        stubRunOnItemAnimatorFinished();
         mCoordinator.initializeEmptyStateView(
                 R.drawable.phone_tab_switcher_empty_state_illustration_static,
                 R.string.tabswitcher_no_tabs_empty_state,
@@ -195,6 +200,7 @@ public class TabListEmptyCoordinatorUnitTest {
 
     @Test
     public void testEmptyStateVisibility_NoArchivedMessage() {
+        stubRunOnItemAnimatorFinished();
         mCoordinator.initializeEmptyStateView(
                 R.drawable.phone_tab_switcher_empty_state_illustration_static,
                 R.string.tabswitcher_no_tabs_empty_state,
@@ -231,6 +237,7 @@ public class TabListEmptyCoordinatorUnitTest {
 
     @Test
     public void testLayoutChangeListener() {
+        stubRunOnItemAnimatorFinished();
         mCoordinator.initializeEmptyStateView(
                 R.drawable.phone_tab_switcher_empty_state_illustration_static,
                 R.string.tabswitcher_no_tabs_empty_state,
@@ -257,6 +264,7 @@ public class TabListEmptyCoordinatorUnitTest {
 
     @Test
     public void testObserverUpdatesVisibility() {
+        stubRunOnItemAnimatorFinished();
         mCoordinator.initializeEmptyStateView(
                 R.drawable.phone_tab_switcher_empty_state_illustration_static,
                 R.string.tabswitcher_no_tabs_empty_state,

@@ -34,6 +34,7 @@ import org.mockito.Captor;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 
 import org.chromium.base.MathUtils;
 import org.chromium.base.test.BaseRobolectricTestRunner;
@@ -62,7 +63,7 @@ public class TabGroupColorViewProviderUnitTest {
     private static final TabGroupId INCOGNITO_TAB_GROUP_ID = TabGroupId.generateNew();
     private static final TabGroupId OTHER_TAB_GROUP_ID = TabGroupId.generateNew();
 
-    @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
+    @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
 
     @Rule
     public ActivityScenarioRule<TestActivity> mActivityScenarioRule =
@@ -84,7 +85,6 @@ public class TabGroupColorViewProviderUnitTest {
     public void setUp() {
         when(mServiceStatus.isAllowedToJoin()).thenReturn(true);
         when(mCollaborationService.getServiceStatus()).thenReturn(mServiceStatus);
-        when(mDataSharingService.getUiDelegate()).thenReturn(mDataSharingUiDelegate);
 
         mActivityScenarioRule.getScenario().onActivity(this::onActivityCreated);
     }
@@ -144,7 +144,7 @@ public class TabGroupColorViewProviderUnitTest {
     public void testHasCollaborationId() {
         assertFalse(mRegularColorViewProvider.hasCollaborationId());
 
-        createCollaboration();
+        createCollaboration(/* stubSharedImageTiles= */ false);
         assertTrue(mRegularColorViewProvider.hasCollaborationId());
 
         // Shouldn't crash even though it is an effective no-op.
@@ -173,7 +173,7 @@ public class TabGroupColorViewProviderUnitTest {
                 TabGroupColorId.RED,
                 TabGroupColorId.CYAN);
 
-        createCollaboration();
+        createCollaboration(/* stubSharedImageTiles= */ true);
 
         verifyColorViewCollaboration(TabGroupColorId.CYAN);
 
@@ -196,7 +196,7 @@ public class TabGroupColorViewProviderUnitTest {
                 TabGroupColorId.RED,
                 TabGroupColorId.CYAN);
 
-        createCollaboration();
+        createCollaboration(/* stubSharedImageTiles= */ true);
 
         verifyColorViewCollaboration(TabGroupColorId.CYAN);
 
@@ -223,7 +223,7 @@ public class TabGroupColorViewProviderUnitTest {
                 TabGroupColorId.RED,
                 TabGroupColorId.CYAN);
 
-        createCollaboration();
+        createCollaboration(/* stubSharedImageTiles= */ true);
         assertFalse(mRegularColorViewProvider.hasCollaborationId());
 
         mRegularColorViewProvider.setTabGroupId(
@@ -235,7 +235,7 @@ public class TabGroupColorViewProviderUnitTest {
 
     @Test
     public void testColorView_Shared_NotCreatedYet() {
-        createCollaboration();
+        createCollaboration(/* stubSharedImageTiles= */ true);
 
         verifyColorViewCollaboration(TabGroupColorId.RED);
 
@@ -250,15 +250,18 @@ public class TabGroupColorViewProviderUnitTest {
                 TabGroupColorId.PINK);
     }
 
-    private void createCollaboration() {
+    private void createCollaboration(boolean stubSharedImageTiles) {
         SavedTabGroup savedTabGroup = new SavedTabGroup();
         savedTabGroup.collaborationId = COLLABORATION_ID1;
         when(mTabGroupSyncService.getGroup(new LocalTabGroupId(REGULAR_TAB_GROUP_ID)))
                 .thenReturn(savedTabGroup);
         var groupData =
                 SharedGroupTestHelper.newGroupData(COLLABORATION_ID1, GROUP_MEMBER1, GROUP_MEMBER2);
+        if (stubSharedImageTiles) {
+            when(mDataSharingService.getUiDelegate()).thenReturn(mDataSharingUiDelegate);
+            when(mCollaborationService.getGroupData(COLLABORATION_ID1)).thenReturn(groupData);
+        }
         mSharingObserverCaptor.getValue().onGroupAdded(groupData);
-        when(mCollaborationService.getGroupData(COLLABORATION_ID1)).thenReturn(groupData);
     }
 
     private void verifyColorView(
