@@ -19,6 +19,7 @@ import android.widget.TextView;
 import androidx.appcompat.widget.Toolbar.OnMenuItemClickListener;
 import androidx.recyclerview.widget.LinearLayoutManager;
 
+import org.chromium.base.Callback;
 import org.chromium.base.supplier.NonNullObservableSupplier;
 import org.chromium.base.supplier.ObservableSuppliers;
 import org.chromium.base.supplier.SettableMonotonicObservableSupplier;
@@ -99,6 +100,7 @@ public class HistoryManager
 
     private final SettableNonNullObservableSupplier<Boolean> mBackPressStateSupplier =
             ObservableSuppliers.createNonNull(false);
+    private final Callback<Boolean> mBackPressStateObserver = _ -> onBackPressStateChanged();
 
     private final Profile mProfile;
     private final boolean mIsLargeFormFactorDevice;
@@ -370,7 +372,7 @@ public class HistoryManager
         mRootView.addView(mContentView);
         mSelectableListLayout
                 .getHandleBackPressChangedSupplier()
-                .addSyncObserverAndPostIfNonNull(_ -> onBackPressStateChanged());
+                .addSyncObserverAndPostIfNonNull(mBackPressStateObserver);
 
         onBackPressStateChanged(); // Initialize back press State.
         mContentManager.maybeQueryApps();
@@ -588,7 +590,14 @@ public class HistoryManager
             mDesktopNavigationCoordinator = null;
         }
 
+        if (mSelectionDelegate != null) {
+            mSelectionDelegate.removeObserver(this);
+        }
+
         if (mSelectableListLayout != null) {
+            mSelectableListLayout
+                    .getHandleBackPressChangedSupplier()
+                    .removeObserver(mBackPressStateObserver);
             mSelectableListLayout.onDestroyed();
             assumeNonNull(mContentManager).onDestroyed();
         }

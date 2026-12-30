@@ -191,6 +191,13 @@ public class HistoryContentManager implements SignInStateObserver, PrefObserver 
     private final @Nullable SigninPromoCoordinator mHistorySyncPromoCoordinator;
     private final HistoryAdapter mHistoryAdapter;
     private final RecyclerView mRecyclerView;
+    private final OnScrollListener mOnScrollListener =
+            new OnScrollListener() {
+                @Override
+                public void onScrolled(RecyclerView recyclerView, int dx, int dy) {
+                    onRecyclerViewScrolled(dy);
+                }
+            };
     private final Handler mHandler = new Handler(Looper.getMainLooper());
     private final Runnable mMaybeLoadMoreItemsRunnable = this::maybeLoadMoreItems;
     private LargeIconBridge mLargeIconBridge;
@@ -602,13 +609,7 @@ public class HistoryContentManager implements SignInStateObserver, PrefObserver 
         mLargeIconBridge.createCache(maxSize);
 
         // Add the scroll listener for the recycler view.
-        mRecyclerView.addOnScrollListener(
-                new OnScrollListener() {
-                    @Override
-                    public void onScrolled(RecyclerView recyclerView, int dx, int dy) {
-                        onRecyclerViewScrolled(dy);
-                    }
-                });
+        mRecyclerView.addOnScrollListener(mOnScrollListener);
 
         // Create header and footer.
         mHistoryAdapter.generateHeaderItems();
@@ -795,6 +796,7 @@ public class HistoryContentManager implements SignInStateObserver, PrefObserver 
     public void onDestroyed() {
         mIsDestroyed = true;
         mHandler.removeCallbacks(mMaybeLoadMoreItemsRunnable);
+        mRecyclerView.removeOnScrollListener(mOnScrollListener);
         mHistoryAdapter.onDestroyed();
         mLargeIconBridge.destroy();
         mLargeIconBridge = null;

@@ -496,6 +496,34 @@ public class HistoryContentManagerUnitTest {
         verify(mSyncService).removeSyncStateChangedListener(mSyncListenerCaptor.getValue());
     }
 
+    @Test
+    public void testOnDestroyed_removesRecyclerViewScrollListener() {
+        HistoryContentManager.setScrollToLoadDisabledForTesting(false);
+        HistoryAdapter adapter = mHistoryContentManager.getAdapter();
+        RecyclerView recyclerView = mHistoryContentManager.getRecyclerView();
+
+        List<HistoryItem> items = new ArrayList<>();
+        for (int i = 0; i < 30; i++) {
+            items.add(createHistoryItem(i));
+        }
+        mHistoryContentManager.startLoadingItems();
+        adapter.onQueryHistoryComplete(items, /* hasMorePotentialMatches= */ true);
+        recyclerView.measure(
+                View.MeasureSpec.makeMeasureSpec(600, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(200, View.MeasureSpec.EXACTLY));
+        recyclerView.layout(0, 0, 600, 200);
+
+        clearInvocations(mObserver);
+        recyclerView.scrollBy(0, 10);
+        verify(mObserver).onScrolledCallback(anyBoolean());
+
+        clearInvocations(mObserver);
+        mHistoryContentManager.onDestroyed();
+
+        recyclerView.scrollBy(0, 10);
+        verify(mObserver, never()).onScrolledCallback(anyBoolean());
+    }
+
     private static HistoryItem createHistoryItem(int index) {
         GURL url = new GURL("https://example.com/" + index);
         long timestamp = 1_000_000L - index * 1_000L;

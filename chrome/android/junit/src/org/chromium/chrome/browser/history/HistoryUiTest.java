@@ -115,7 +115,9 @@ import org.chromium.components.browser_ui.widget.MoreProgressButton;
 import org.chromium.components.browser_ui.widget.gesture.BackPressHandler;
 import org.chromium.components.browser_ui.widget.selectable_list.SelectableItemViewBase;
 import org.chromium.components.browser_ui.widget.selectable_list.SelectableItemViewHolder;
+import org.chromium.components.browser_ui.widget.selectable_list.SelectableListLayout;
 import org.chromium.components.browser_ui.widget.selectable_list.SelectableListToolbar.NavigationButton;
+import org.chromium.components.browser_ui.widget.selectable_list.SelectionDelegate;
 import org.chromium.components.critical_actions.ActionType;
 import org.chromium.components.critical_actions.OpenConversationResult;
 import org.chromium.components.embedder_support.util.UrlConstants;
@@ -2133,6 +2135,43 @@ public class HistoryUiTest {
 
         verify(mHistoryProviderSupplier, never()).get();
         verify(mUserPrefsJni, never()).get(any());
+    }
+
+    @Test
+    public void testOnDestroyed_UnregistersSelectionObserver() {
+        SelectionDelegate<HistoryItem> selectionDelegate =
+                mHistoryManager.getSelectionDelegateForTests();
+        HistoryItemView itemView = (HistoryItemView) getItemView(2);
+        assertNotNull(selectionDelegate);
+        assertEquals(View.VISIBLE, itemView.getRemoveButtonForTests().getVisibility());
+
+        mHistoryManager.onDestroyed();
+        mCreatedHistoryManagers.remove(mHistoryManager);
+
+        // SelectionDelegate notifications after teardown must not reach the destroyed manager.
+        selectionDelegate.toggleSelectionForItem(mItem1);
+        assertEquals(View.VISIBLE, itemView.getRemoveButtonForTests().getVisibility());
+    }
+
+    @Test
+    public void testOnDestroyed_UnregistersBackPressObserver() {
+        SelectableListLayout<HistoryItem> selectableListLayout =
+                mHistoryManager.getSelectableListLayout();
+        SelectionDelegate<HistoryItem> selectionDelegate =
+                mHistoryManager.getSelectionDelegateForTests();
+        assertNotNull(selectableListLayout);
+        assertNotNull(selectionDelegate);
+        assertFalse(mHistoryManager.getHandleBackPressChangedSupplier().get());
+
+        mHistoryManager.onDestroyed();
+        mCreatedHistoryManagers.remove(mHistoryManager);
+
+        // Back-press supplier updates from SelectableListLayout after teardown must not propagate
+        // to the destroyed manager.
+        selectionDelegate.toggleSelectionForItem(mItem1);
+        selectableListLayout.onSelectionStateChange(selectionDelegate.getSelectedItemsAsList());
+        assertTrue(selectableListLayout.getHandleBackPressChangedSupplier().get());
+        assertFalse(mHistoryManager.getHandleBackPressChangedSupplier().get());
     }
 
     private @Nullable ValueAnimator getCriticalActionsAnimator(HistoryItemView view) {
