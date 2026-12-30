@@ -66,6 +66,7 @@
 #include "ui/menus/simple_menu_model.h"
 #include "ui/views/animation/animation_builder.h"
 #include "ui/views/animation/ink_drop.h"
+#include "ui/views/animation/ink_drop_state.h"
 #include "ui/views/background.h"
 #include "ui/views/controls/button/button.h"
 #include "ui/views/controls/button/label_button.h"
@@ -988,10 +989,9 @@ class GlicButton : public GlicBaseShim<T>,
     if (!glic_panel_is_open_) {
       views::InkDrop* ink_drop =
           views::InkDrop::Get(this->ink_drop_view())->GetInkDrop();
+      // Hide the highlight too (`SnapToHidden` won't), then recreate to clear.
+      ink_drop->AnimateToState(views::InkDropState::HIDDEN);
       ink_drop->SnapToHidden();
-      // `SnapToHidden()` only hides the ripple. The highlight starts its own
-      // fade out, which would flash once the layers are opaque again.
-      // Recreating the ink drop drops it, since it isn't fading in.
       ink_drop->HostViewThemeChanged();
     }
     // The ink drop reuses these layers for hover and later highlights, so make
