@@ -1531,6 +1531,38 @@ TEST_F(RenderTextTest, ObscuredTextMultilineNewline) {
   EXPECT_EQ(display_text[2], '\n');
 }
 
+TEST_F(RenderTextTest, ObscuredMultilineNewlineLineSelectionAndCaret) {
+  SetGlyphWidth(10);
+  RenderText* render_text = GetRenderText();
+  render_text->SetDisplayRect({200, 100});
+  render_text->SetMultiline(true);
+  render_text->SetObscured(true);
+
+  // A 2-code-unit emoji collapses to a single 1-code-unit bullet in display
+  // text while '\n' is preserved in multiline mode, shifting '\n' from index 2
+  // in text() to index 1 in GetDisplayText().
+  for (const auto direction_mode :
+       {DIRECTIONALITY_FORCE_LTR, DIRECTIONALITY_FORCE_RTL}) {
+    SCOPED_TRACE(direction_mode);
+    render_text->SetDirectionalityMode(direction_mode);
+    render_text->SetText(u"\U0001F600\nabc");
+    ASSERT_EQ(2u, render_text->GetNumLines());
+
+    // A caret right after '\n' (start of "abc") must resolve to line 1.
+    render_text->SetCursorPosition(3);
+    EXPECT_EQ(1u, GetLineContainingCaret());
+
+    // Moving to the logical end of line 0 must stop before '\n' (index 2),
+    // not jump onto line 1 (index 3).
+    render_text->SetCursorPosition(0);
+    const VisualCursorDirection end_direction =
+        direction_mode == DIRECTIONALITY_FORCE_RTL ? CURSOR_LEFT : CURSOR_RIGHT;
+    render_text->MoveCursor(LINE_BREAK, end_direction, SELECTION_NONE);
+    EXPECT_EQ(SelectionModel(2, CURSOR_BACKWARD),
+              render_text->selection_model());
+  }
+}
+
 TEST_F(RenderTextTest, RevealObscuredText) {
   const std::u16string seuss = u"hop on pop";
   const std::u16string no_seuss = GetObscuredString(seuss.length());
@@ -6724,6 +6756,38 @@ TEST_F(RenderTextTest, NewlineWithoutMultilineFlag) {
 
     EXPECT_EQ(1U, test_api()->lines().size());
   }
+}
+
+TEST_F(RenderTextTest, SingleLineLeadingNewlineCursorAndBounds) {
+  constexpr int kGlyphWidth = 10;
+  SetGlyphWidth(kGlyphWidth);
+  RenderText* render_text = GetRenderText();
+  render_text->SetDisplayRect({200, 100});
+  render_text->SetMultiline(false);
+
+  // In single-line mode, '\n' is rewritten to a drawn space in display text;
+  // FindCursorPosition must not treat it as a hidden newline segment.
+  render_text->SetText(u"\n");
+  EXPECT_EQ(u" ", render_text->GetDisplayText());
+  EXPECT_EQ(SelectionModel(0, CURSOR_FORWARD),
+            render_text->FindCursorPosition({2, GetCursorYForTesting()}));
+
+  // With multiple segments on the line, GetSubstringBounds must not shift
+  // line_start_x past the leading rewritten space.
+  render_text->SetText(u"\na");
+  render_text->ApplyStyle(TEXT_STYLE_ITALIC, true, {1, 2});
+  ASSERT_EQ(2u, test_api()->lines()[0].segments.size());
+
+  const std::vector<Rect> space_bounds =
+      render_text->GetSubstringBounds({0, 1});
+  ASSERT_EQ(1u, space_bounds.size());
+  EXPECT_EQ(0, space_bounds[0].x());
+  EXPECT_EQ(kGlyphWidth, space_bounds[0].width());
+
+  const std::vector<Rect> char_bounds = render_text->GetSubstringBounds({1, 2});
+  ASSERT_EQ(1u, char_bounds.size());
+  EXPECT_EQ(kGlyphWidth, char_bounds[0].x());
+  EXPECT_EQ(kGlyphWidth, char_bounds[0].width());
 }
 
 TEST_F(RenderTextTest, ControlCharacterReplacement) {

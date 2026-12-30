@@ -1770,6 +1770,7 @@ std::vector<Rect> RenderText::GetSubstringBounds(const Range& range) {
 
   internal::TextRunList* run_list = GetRunList();
   const internal::ShapedText* shaped_text = GetShapedText();
+  const std::u16string_view display_text = GetDisplayText();
   for (size_t line_index = 0; line_index < shaped_text->lines().size();
        ++line_index) {
     const internal::Line& line = shaped_text->lines()[line_index];
@@ -1790,7 +1791,7 @@ std::vector<Rect> RenderText::GetSubstringBounds(const Range& range) {
     // start x is the x coordinate of the first non-newline segment in the
     // line.
     if (line.segments.size() > 1 &&
-        internal::IsNewlineSegment(text_, line.segments[0])) {
+        internal::IsNewlineSegment(display_text, line.segments[0])) {
       line_start_x += line.segments[0].width();
     }
 
@@ -1874,12 +1875,13 @@ size_t RenderText::GetLineContainingCaret(const SelectionModel& caret) {
   size_t layout_position = TextIndexToDisplayIndex(caret.caret_pos());
   LogicalCursorDirection affinity = caret.caret_affinity();
   const internal::ShapedText* shaped_text = GetShapedText();
+  const std::u16string_view display_text = GetDisplayText();
   for (size_t line_index = 0; line_index < shaped_text->lines().size();
        ++line_index) {
     const internal::Line& line = shaped_text->lines()[line_index];
     for (const internal::LineSegment& segment : line.segments) {
       if (RangeContainsCaret(segment.char_range, layout_position, affinity))
-        return LineIndexForNewline(line_index, text(), segment, caret);
+        return LineIndexForNewline(line_index, display_text, segment, caret);
     }
   }
 

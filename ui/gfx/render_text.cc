@@ -1144,7 +1144,7 @@ SelectionModel RenderText::FindCursorPosition(const Point& view_point,
   // coordinate because it's not drawn.
   Vector2d newline_offset;
   if (line.segments.size() >= 1 &&
-      internal::IsNewlineSegment(text_, line.segments.front())) {
+      internal::IsNewlineSegment(GetDisplayText(), line.segments.front())) {
     newline_offset.set_x(line.segments.front().width());
   }
 
@@ -1605,7 +1605,7 @@ SelectionModel RenderText::LineSelectionModel(size_t line_index,
   }
 
   DCHECK_GT(GetNumLines(), 1U);
-  Range line_range = GetLineRange(text(), line);
+  Range line_range = GetLineRange(GetDisplayText(), line);
 
   // Cursor affinity should be the opposite of visual direction to preserve the
   // line number of the cursor in multiline text.
