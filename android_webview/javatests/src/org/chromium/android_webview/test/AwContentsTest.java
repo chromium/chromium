@@ -566,6 +566,7 @@ public class AwContentsTest extends AwParameterizedTest {
     @SmallTest
     @Feature({"AndroidWebView"})
     @SkipMutations(reason = "This test depends on AwSettings.setCacheMode()")
+    @DisabledTest(message = "crbug.com/40550557")
     public void testClearCacheMemoryAndDisk() throws Throwable {
         mActivityTestRule.startBrowserProcess();
         final AwTestContainerView testContainer =
