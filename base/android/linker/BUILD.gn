@@ -12,6 +12,7 @@ source_set("ashmem") {
     "ashmem.cc",
     "ashmem.h",
   ]
+  deps = [ "//base:compiler_specific" ]
 }
 
 shared_library("chromium_android_linker") {

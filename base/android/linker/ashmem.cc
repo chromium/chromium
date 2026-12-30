@@ -36,6 +36,8 @@
 #include <cstdlib>
 #include <cstring>
 
+#include "base/compiler_specific.h"
+
 #define ASHMEM_DEVICE "/dev/ashmem"
 #define LOG_E(...) \
   ((void)__android_log_print(ANDROID_LOG_ERROR, "chromium-ashmem", __VA_ARGS__))
@@ -152,19 +154,27 @@ pthread_once_t s_ashmem_funcs_once = PTHREAD_ONCE_INIT;
 int MemfdCreateRegion(const char* name, size_t size) {
   int fd = syscall(__NR_memfd_create, name, MFD_CLOEXEC | MFD_ALLOW_SEALING);
   if (fd < 0) {
-    LOG_E("memfd_create(%s, %zd) failed: %m", name, size);
+    // SAFETY: Caller contract (matching ASharedMemory_create()) requires `name`
+    // to be NUL-terminated when non-null; null is replaced with "(null)".
+    UNSAFE_BUFFERS(LOG_E("memfd_create(%s, %zd) failed: %m",
+                         name ? name : "(null)", size));
     return fd;
   }
 
   int ret = ftruncate(fd, size);
   if (ret < 0) {
-    LOG_E("ftruncate(%s, %zd) failed: %m", name, size);
+    // SAFETY: `memfd_create` succeeded above, so `name` is a valid
+    // NUL-terminated string.
+    UNSAFE_BUFFERS(LOG_E("ftruncate(%s, %zd) failed: %m", name, size));
     goto error;
   }
 
   ret = fcntl(fd, F_ADD_SEALS, F_SEAL_GROW | F_SEAL_SHRINK);
   if (ret < 0) {
-    LOG_E("memfd_create(%s, %zd) fcntl(F_ADD_SEALS) failed: %m", name, size);
+    // SAFETY: `memfd_create` succeeded above, so `name` is a valid
+    // NUL-terminated string.
+    UNSAFE_BUFFERS(LOG_E("memfd_create(%s, %zd) fcntl(F_ADD_SEALS) failed: %m",
+                         name, size));
     goto error;
   }
 

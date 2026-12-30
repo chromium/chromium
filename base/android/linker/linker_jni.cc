@@ -79,11 +79,16 @@ void ReserveAddressWithHint(uintptr_t hint, uintptr_t* address, size_t* size) {
   }
 }
 
+// Scans `buf[0..length)` for the WebView reservation line. Callers must ensure
+// `buf[length]` is NUL-terminated (for `sscanf()` and `strstr()`).
 bool ScanRegionInBuffer(const char* buf,
                         size_t length,
                         uintptr_t* out_address,
                         size_t* out_size) {
-  const char* position = strstr(buf, "[anon:libwebview reservation]");
+  // SAFETY: FindRegionInOpenFile() (the sole caller) populates `buf[0..length)`
+  // and NUL-terminates `buf[length]`. The pattern is a string literal.
+  const char* position =
+      UNSAFE_BUFFERS(strstr(buf, "[anon:libwebview reservation]"));
   if (!position) {
     return false;
   }
@@ -110,7 +115,10 @@ bool ScanRegionInBuffer(const char* buf,
     return false;
   }
 
-  if (strcmp(permissions, "---p")) {
+  // SAFETY: `permissions` is a zero-initialized `char[5]` and `%4c` above
+  // writes 4 bytes when `sscanf()` returns 3, so `permissions[4]` is always
+  // NUL. `"---p"` is a string literal.
+  if (UNSAFE_BUFFERS(strcmp(permissions, "---p"))) {
     return false;
   }
 
@@ -141,7 +149,6 @@ bool FindRegionInOpenFile(int fd, uintptr_t* out_address, size_t* out_size) {
   char buf[kReadSize + kMaxLineLength + 1];
 #pragma clang diagnostic pop
 
-  buf[kReadSize + kMaxLineLength] = '\0';  // Stop strstr().
   size_t pos = 0;
   size_t bytes_requested = kReadSize + kMaxLineLength;
   bool reached_end = false;
@@ -160,6 +167,11 @@ bool FindRegionInOpenFile(int fd, uintptr_t* out_address, size_t* out_size) {
       }
       bytes_read += rv;
     } while (!reached_end && (bytes_read < bytes_requested));
+
+    // SAFETY: `read()` returns at most `bytes_requested - bytes_read` (and
+    // `rv < 0` returns early), so `pos + bytes_read <= pos + bytes_requested ==
+    // kReadSize + kMaxLineLength`, strictly within `buf`.
+    UNSAFE_BUFFERS(buf[pos + bytes_read] = '\0');  // Stop strstr().
 
     // Return results if the buffer contains the pattern.
     if (ScanRegionInBuffer(buf, pos + bytes_read, out_address, out_size)) {
@@ -200,7 +212,11 @@ bool AndroidDlopenExt(void* mapping_start,
 
   void* rv = android_dlopen_ext(filename, RTLD_NOW, &dlextinfo);
   if (rv == nullptr) {
-    LOG_ERROR("android_dlopen_ext: %s", dlerror());
+    const char* error = dlerror();
+    // SAFETY: dlerror() returns a per-thread NUL-terminated error string (or
+    // nullptr, replaced with "(null)") valid until the next dl* call.
+    UNSAFE_BUFFERS(
+        LOG_ERROR("android_dlopen_ext: %s", error ? error : "(null)"));
     return false;
   }
 
@@ -275,7 +291,7 @@ String::String(JNIEnv* env, jstring str) {
   // For more: see
   //   https://crbug.com/508876
   env->GetStringUTFRegion(str, 0, len, ptr_);
-  ptr_[size_] = '\0';
+  UNSAFE_TODO(ptr_[size_] = '\0');
 }
 
 bool IsValidAddress(int64_t address) {
@@ -293,7 +309,9 @@ bool IsValidAddress(int64_t address) {
 bool InitClassReference(JNIEnv* env, const char* class_name, jclass* clazz) {
   *clazz = env->FindClass(class_name);
   if (!*clazz) {
-    LOG_ERROR("Could not find class for %s", class_name);
+    // SAFETY: Caller contract (matching JNI FindClass()); all callers pass
+    // NUL-terminated string literals.
+    UNSAFE_BUFFERS(LOG_ERROR("Could not find class for %s", class_name));
     return false;
   }
   return true;
@@ -310,10 +328,14 @@ bool InitFieldId(JNIEnv* env,
                  jfieldID* field_id) {
   *field_id = env->GetFieldID(clazz, field_name, field_sig);
   if (!*field_id) {
-    LOG_ERROR("Could not find ID for field '%s'", field_name);
+    // SAFETY: Caller contract (matching JNI GetFieldID()); all callers pass
+    // NUL-terminated string literals.
+    UNSAFE_BUFFERS(LOG_ERROR("Could not find ID for field '%s'", field_name));
     return false;
   }
-  LOG_INFO("Found ID %p for field '%s'", *field_id, field_name);
+  // SAFETY: Caller contract (matching JNI GetFieldID()); all callers pass
+  // NUL-terminated string literals.
+  UNSAFE_BUFFERS(LOG_INFO("Found ID %p for field '%s'", *field_id, field_name));
   return true;
 }
 
@@ -329,10 +351,9 @@ bool FindWebViewReservation(uintptr_t* out_address, size_t* out_size) {
   // * Modification of the range is done only after this function exits
   // * The use of the range is avoided if it is not sufficient in size, which
   //   might happen if it gets split
-  const char kFileName[] = "/proc/self/maps";
-  int fd = HANDLE_EINTR(open(kFileName, O_RDONLY));
+  int fd = HANDLE_EINTR(open("/proc/self/maps", O_RDONLY));
   if (fd == -1) {
-    PLOG_ERROR("open %s", kFileName);
+    PLOG_ERROR("open /proc/self/maps");
     return false;
   }
 
@@ -477,7 +498,9 @@ bool NativeLibInfo::LoadWithDlopenExt(const String& path, void** handle) {
   if (!FindRelroAndLibraryRangesInElf()) {
     // Fail early if PT_GNU_RELRO is not found. It likely indicates a
     // build misconfiguration.
-    LOG_ERROR("Could not find RELRO in the loaded library: %s", path.c_str());
+    // SAFETY: `String::c_str()` always returns a NUL-terminated string.
+    UNSAFE_BUFFERS(LOG_ERROR("Could not find RELRO in the loaded library: %s",
+                             path.c_str()));
     abort();
   }
 
@@ -583,7 +606,9 @@ bool NativeLibInfo::LoadLibrary(const String& library_path,
   // Load the library.
   void* handle = nullptr;
   if (!LoadWithDlopenExt(library_path, &handle)) {
-    LOG_ERROR("Failed to load native library: %s", library_path.c_str());
+    // SAFETY: `String::c_str()` always returns a NUL-terminated string.
+    UNSAFE_BUFFERS(
+        LOG_ERROR("Failed to load native library: %s", library_path.c_str()));
     return false;
   }
   if (!CallJniOnLoad(handle)) {
