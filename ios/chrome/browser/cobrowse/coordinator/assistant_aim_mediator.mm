@@ -5,6 +5,8 @@
 #import "ios/chrome/browser/cobrowse/coordinator/assistant_aim_mediator.h"
 
 #import <algorithm>
+#import <optional>
+#import <string_view>
 
 #import "base/check.h"
 #import "base/functional/bind.h"
@@ -13,6 +15,7 @@
 #import "base/strings/string_number_conversions.h"
 #import "base/strings/string_util.h"
 #import "base/strings/sys_string_conversions.h"
+#import "base/strings/utf_string_conversions.h"
 #import "base/timer/timer.h"
 #import "base/uuid.h"
 #import "components/content_settings/core/browser/host_content_settings_map.h"
@@ -21,6 +24,8 @@
 #import "components/contextual_tasks/public/features.h"
 #import "components/google/core/common/google_util.h"
 #import "components/search_engines/util.h"
+#import "components/signin/public/base/consent_level.h"
+#import "components/signin/public/identity_manager/account_info.h"
 #import "components/signin/public/identity_manager/identity_manager.h"
 #import "components/strings/grit/components_strings.h"
 #import "ios/chrome/browser/assistant/coordinator/assistant_container_commands.h"
@@ -41,7 +46,6 @@
 #import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/chrome/browser/shared/public/features/system_flags.h"
 #import "ios/chrome/browser/signin/model/authentication_service.h"
-#import "ios/chrome/browser/signin/model/system_identity.h"
 #import "ios/chrome/browser/url_loading/model/url_loading_browser_agent.h"
 #import "ios/chrome/browser/url_loading/model/url_loading_params.h"
 #import "ios/chrome/browser/web/model/blocked_popup_tab_helper.h"
@@ -101,7 +105,7 @@
   raw_ptr<AuthenticationService> _authenticationService;
   // The content settings map used for media permission decisions.
   raw_ptr<HostContentSettingsMap> _hostContentSettingsMap;
-  // The identity manager used to check parental control status.
+  // The identity manager.
   raw_ptr<signin::IdentityManager> _identityManager;
   // Whether dark mode is currently active.
   BOOL _isDarkMode;
@@ -563,11 +567,12 @@
   NSString* greeting = l10n_util::GetNSString(
       IDS_AI_MODE_FRIENDLY_ZERO_STATE_TITLE_WITHOUT_NAME);
 
-  if (_authenticationService) {
-    id<SystemIdentity> identity = _authenticationService->GetPrimaryIdentity();
-    if (identity.userGivenName.length > 0) {
-      std::u16string userName =
-          base::SysNSStringToUTF16(identity.userGivenName);
+  if (_identityManager) {
+    const AccountInfo accountInfo = _identityManager->FindExtendedAccountInfo(
+        _identityManager->GetPrimaryAccountInfo(signin::ConsentLevel::kSignin));
+    if (std::optional<std::string_view> givenName =
+            accountInfo.GetGivenName()) {
+      std::u16string userName = base::UTF8ToUTF16(*givenName);
       std::u16string message = l10n_util::GetStringFUTF16(
           IDS_AI_MODE_FRIENDLY_ZERO_STATE_TITLE, {userName});
       greeting = base::SysUTF16ToNSString(message);
