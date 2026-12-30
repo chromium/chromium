@@ -275,6 +275,54 @@ TEST_F(PageActionModelTest, ShouldAnimateIn) {
   EXPECT_EQ(model_.GetShouldAnimateChipIn(), true);
 }
 
+TEST_F(PageActionModelTest, ChipDoesNotAnimateInOnTabActivation) {
+  base::test::ScopedFeatureList enabled_feature{
+      features::kPageActionsElevatedToolbar};
+  model_.SetSuggestionChipConfig(PassKey(), {.should_animate = true});
+  model_.SetShouldShowSuggestionChip(PassKey(), true);
+  ASSERT_TRUE(model_.GetShouldAnimateChipIn());
+
+  model_.SetTabActive(PassKey(), true);
+  EXPECT_TRUE(model_.GetShouldAnimateChipIn());
+
+  model_.SetTabActive(PassKey(), false);
+  model_.SetShouldShowSuggestionChip(PassKey(), false);
+  model_.SetActionItemProperties(
+      PassKey(),
+      ActionItem::Builder().SetEnabled(true).SetVisible(true).Build().get());
+  model_.SetShowRequested(PassKey(), true);
+
+  model_.SetTabActive(PassKey(), true);
+  ASSERT_TRUE(model_.GetVisible());
+  EXPECT_TRUE(model_.GetShouldAnimateChipIn());
+
+  model_.SetShouldShowSuggestionChip(PassKey(), true);
+  ASSERT_TRUE(model_.GetShouldAnimateChipIn());
+  model_.SetTabActive(PassKey(), false);
+  EXPECT_TRUE(model_.GetShouldAnimateChipIn());
+
+  model_.SetTabActive(PassKey(), true);
+  ASSERT_TRUE(model_.GetVisible());
+  EXPECT_FALSE(model_.GetShouldAnimateChipIn());
+}
+
+TEST_F(PageActionModelTest,
+       ChipAnimatesInOnTabActivationWhenElevatedToolbarDisabled) {
+  base::test::ScopedFeatureList disabled_feature;
+  disabled_feature.InitAndDisableFeature(features::kPageActionsElevatedToolbar);
+  model_.SetSuggestionChipConfig(PassKey(), {.should_animate = true});
+  model_.SetActionItemProperties(
+      PassKey(),
+      ActionItem::Builder().SetEnabled(true).SetVisible(true).Build().get());
+  model_.SetShowRequested(PassKey(), true);
+  model_.SetShouldShowSuggestionChip(PassKey(), true);
+  ASSERT_TRUE(model_.GetShouldAnimateChipIn());
+
+  model_.SetTabActive(PassKey(), true);
+  ASSERT_TRUE(model_.GetVisible());
+  EXPECT_TRUE(model_.GetShouldAnimateChipIn());
+}
+
 TEST_F(PageActionModelTest, OverrideText) {
   EXPECT_CALL(observer_, OnPageActionModelChanged).Times(2);
 

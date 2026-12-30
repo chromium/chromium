@@ -81,6 +81,10 @@ void PageActionModel::SetTabActive(PageActionPassKey, bool is_active) {
   is_tab_active_ = is_active;
   if (is_active && IsRequestedVisible()) {
     did_animate_visibility_ = true;
+    if (should_show_suggestion_chip_ &&
+        features::IsPageActionsElevatedToolbarEnabled()) {
+      did_show_chip_ = true;
+    }
   }
   NotifyChange(Property::kTabActive);
 }

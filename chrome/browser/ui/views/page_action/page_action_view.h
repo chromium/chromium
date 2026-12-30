@@ -291,7 +291,9 @@ class PageActionView : public IconLabelBubbleView,
   bool declared_visible_ = false;
   // Ensures each hide notifies `animate_out_finished_callbacks_` at most once.
   bool is_shown_or_exiting_ = false;
-  bool suppress_visibility_animation_ = false;
+  // Suppresses visibility and suggestion-chip slide animations during
+  // `OnNewActiveController()`.
+  bool suppress_animations_ = false;
   gfx::SlideAnimation visibility_animation_{this};
 
   // Used to record click event histogram. It's initialized to base::DoNothing()

@@ -2084,5 +2084,128 @@ TEST_F(PageActionViewTest,
   page_action_view()->SetAnchoredMessageCloseCallback(base::DoNothing());
 }
 
+TEST_F(PageActionViewWithControllerTest, ChipSlideSnapsOnControllerSwitch) {
+  base::test::ScopedFeatureList feature_list{
+      features::kPageActionsElevatedToolbar};
+  gfx::ScopedAnimationDurationScaleMode normal_duration(
+      gfx::ScopedAnimationDurationScaleMode::NORMAL_DURATION);
+
+  action_item()->SetEnabled(true);
+  action_item()->SetVisible(true);
+  action_item()->SetText(u"Chip");
+
+  AlwaysActiveTabInterface tab1;
+  auto controller1 = NewPageActionController(tab1);
+  controller1->Show(kTestPageActionId);
+  controller1->ShowSuggestionChip(kTestPageActionId, {.should_animate = true});
+
+  AlwaysActiveTabInterface tab2;
+  auto controller2 = NewPageActionController(tab2);
+  controller2->Show(kTestPageActionId);
+
+  page_action_view()->OnNewActiveController(controller1.get());
+  EXPECT_FALSE(page_action_view()->is_animating_label());
+  EXPECT_TRUE(page_action_view()->IsChipVisible());
+
+  page_action_view()->OnNewActiveController(controller2.get());
+  EXPECT_FALSE(page_action_view()->is_animating_label());
+  EXPECT_FALSE(page_action_view()->IsChipVisible());
+}
+
+TEST_F(PageActionViewWithControllerTest,
+       ChipSlideAnimatesOnControllerSwitchWhenElevatedToolbarDisabled) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(features::kPageActionsElevatedToolbar);
+  gfx::ScopedAnimationDurationScaleMode normal_duration(
+      gfx::ScopedAnimationDurationScaleMode::NORMAL_DURATION);
+
+  action_item()->SetEnabled(true);
+  action_item()->SetVisible(true);
+  action_item()->SetText(u"Chip");
+
+  AlwaysActiveTabInterface tab1;
+  auto controller1 = NewPageActionController(tab1);
+  controller1->Show(kTestPageActionId);
+  controller1->ShowSuggestionChip(kTestPageActionId, {.should_animate = true});
+
+  AlwaysActiveTabInterface tab2;
+  auto controller2 = NewPageActionController(tab2);
+  controller2->Show(kTestPageActionId);
+
+  page_action_view()->OnNewActiveController(controller1.get());
+  EXPECT_TRUE(page_action_view()->is_animating_label());
+  EXPECT_TRUE(page_action_view()->GetSlideAnimationForTesting().IsShowing());
+
+  page_action_view()->GetSlideAnimationForTesting().End();
+  ASSERT_FALSE(page_action_view()->is_animating_label());
+  ASSERT_TRUE(page_action_view()->IsChipVisible());
+
+  page_action_view()->OnNewActiveController(controller2.get());
+  EXPECT_TRUE(page_action_view()->is_animating_label());
+  EXPECT_TRUE(page_action_view()->GetSlideAnimationForTesting().IsClosing());
+}
+
+TEST_F(PageActionViewWithControllerTest, ChipSlideSnapsOnTabSwitch) {
+  base::test::ScopedFeatureList feature_list{
+      features::kPageActionsElevatedToolbar};
+  gfx::ScopedAnimationDurationScaleMode normal_duration(
+      gfx::ScopedAnimationDurationScaleMode::NORMAL_DURATION);
+
+  action_item()->SetEnabled(true);
+  action_item()->SetVisible(true);
+  action_item()->SetText(u"Chip");
+
+  FakeTabInterface tab1(/*testing_profile=*/nullptr);
+  tab1.Activate();
+  auto controller1 = NewPageActionController(tab1);
+  page_action_view()->OnNewActiveController(controller1.get());
+  controller1->Show(kTestPageActionId);
+  controller1->ShowSuggestionChip(kTestPageActionId, {.should_animate = true});
+  ASSERT_TRUE(page_action_view()->is_animating_label());
+
+  FakeTabInterface tab2(/*testing_profile=*/nullptr);
+  auto controller2 = NewPageActionController(tab2);
+  controller2->Show(kTestPageActionId);
+  controller2->ShowSuggestionChip(kTestPageActionId, {.should_animate = true});
+
+  FakeTabInterface tab3(/*testing_profile=*/nullptr);
+  auto controller3 = NewPageActionController(tab3);
+  controller3->Show(kTestPageActionId);
+
+  tab1.Deactivate();
+  page_action_view()->OnNewActiveController(controller2.get());
+  tab2.Activate();
+  EXPECT_TRUE(page_action_view()->GetVisible());
+  EXPECT_TRUE(page_action_view()->IsChipVisible());
+  EXPECT_FALSE(page_action_view()->is_animating_label());
+
+  tab2.Deactivate();
+  page_action_view()->OnNewActiveController(controller3.get());
+  tab3.Activate();
+  EXPECT_TRUE(page_action_view()->GetVisible());
+  EXPECT_FALSE(page_action_view()->IsChipVisible());
+  EXPECT_FALSE(page_action_view()->is_animating_label());
+
+  tab3.Deactivate();
+  page_action_view()->OnNewActiveController(controller1.get());
+  tab1.Activate();
+  EXPECT_TRUE(page_action_view()->GetVisible());
+  EXPECT_TRUE(page_action_view()->IsChipVisible());
+  EXPECT_FALSE(page_action_view()->is_animating_label());
+
+  controller1->HideSuggestionChip(kTestPageActionId);
+  EXPECT_TRUE(page_action_view()->is_animating_label());
+  EXPECT_TRUE(page_action_view()->GetSlideAnimationForTesting().IsClosing());
+
+  page_action_view()->GetSlideAnimationForTesting().End();
+  ASSERT_FALSE(page_action_view()->is_animating_label());
+  ASSERT_FALSE(page_action_view()->IsChipVisible());
+
+  controller1->ShowSuggestionChip(kTestPageActionId, {.should_animate = true});
+  EXPECT_TRUE(page_action_view()->IsChipVisible());
+  EXPECT_TRUE(page_action_view()->is_animating_label());
+  EXPECT_TRUE(page_action_view()->GetSlideAnimationForTesting().IsShowing());
+}
+
 }  // namespace
 }  // namespace page_actions

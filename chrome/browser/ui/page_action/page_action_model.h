@@ -359,7 +359,8 @@ class PageActionModel : public PageActionModelInterface {
   // animation is completed). Therefore, it should not be animating.
   bool is_chip_showing_ = false;
 
-  // Whether the chip was shown for a given `SetShouldShowSuggestion` request.
+  // Whether the chip entrance for the current `SetShouldShowSuggestionChip`
+  // request was already shown or suppressed on tab activation.
   bool did_show_chip_ = false;
 
   // Represents whether suggestion chips should be announced by a screen

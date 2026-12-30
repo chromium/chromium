@@ -202,7 +202,8 @@ void PageActionView::OnNewActiveController(PageActionController* controller) {
     anchored_message_widget_->Close();
   }
   if (controller) {
-    base::AutoReset<bool> suppress(&suppress_visibility_animation_, true);
+    base::AutoReset<bool> suppress(
+        &suppress_animations_, features::IsPageActionsElevatedToolbarEnabled());
     controller->RegisterCallbacks(PassKey(),
                                   action_item_->GetActionId().value(), this);
 
@@ -294,18 +295,19 @@ void PageActionView::HandleSlideAndCrossfadeTransition(
 
 void PageActionView::HandleSuggestionChipTransition(
     const PageActionModelInterface& model) {
-  if (model.ShouldShowSuggestionChip()) {
-    if (model.GetShouldAnimateChipIn()) {
-      AnimateIn(/*string_id=*/std::nullopt);
-    } else {
-      ResetSlideAnimation(/*show=*/true);
-      NotifyIsChipShowingChange();
-    }
-  } else if (model.GetShouldAnimateChipOut()) {
-    AnimateOut();
-  } else {
-    ResetSlideAnimation(/*show=*/false);
+  const bool show_chip = model.ShouldShowSuggestionChip();
+  const bool should_animate =
+      !suppress_animations_ && (show_chip ? model.GetShouldAnimateChipIn()
+                                          : model.GetShouldAnimateChipOut());
+  if (!should_animate) {
+    ResetSlideAnimation(/*show=*/show_chip);
     NotifyIsChipShowingChange();
+    return;
+  }
+  if (show_chip) {
+    AnimateIn(/*string_id=*/std::nullopt);
+  } else {
+    AnimateOut();
   }
 }
 
@@ -362,7 +364,7 @@ void PageActionView::UpdateVisibility(const PageActionModelInterface& model) {
 }
 
 bool PageActionView::ShouldAnimateVisibility() const {
-  return !suppress_visibility_animation_ &&
+  return !suppress_animations_ &&
          features::IsPageActionsElevatedToolbarEnabled() &&
          !gfx::Animation::PrefersReducedMotion() &&
          !gfx::ScopedAnimationDurationScaleMode::is_zero();
