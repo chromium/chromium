@@ -120,13 +120,6 @@ class VIZ_COMMON_EXPORT BeginFrameObserverBase : public BeginFrameObserver {
   bool wants_animate_only_begin_frames_ = false;
 };
 
-class VIZ_COMMON_EXPORT DynamicBeginFrameDeadlineOffsetSource {
- public:
-  virtual ~DynamicBeginFrameDeadlineOffsetSource() = default;
-
-  virtual base::TimeDelta GetDeadlineOffset(base::TimeDelta interval) const = 0;
-};
-
 // Interface for a class which produces BeginFrame calls to a
 // BeginFrameObserver.
 //

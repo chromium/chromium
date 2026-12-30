@@ -114,7 +114,6 @@ class VIZ_SERVICE_EXPORT OverlayProcessorUsingStrategy
   raw_ptr<OverlayProcessorStrategy> last_successful_strategy_ = nullptr;
 
   gfx::Rect overlay_damage_rect_;
-  gfx::Rect previous_frame_overlay_rect_;
 
   struct OverlayPrioritizationConfig {
     // Threshold criteria required for a proposed candidate to be considered for

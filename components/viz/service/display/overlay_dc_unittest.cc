@@ -2241,7 +2241,7 @@ class OverlayProcessorWinStaticTest : public testing::Test {
       DCLayerOverlayProcessor::RenderPassOverlayDataMap
           surface_content_render_passes,
       OverlayCandidateList& candidates) {
-    std::ignore = OverlayProcessorWin::
+    OverlayProcessorWin::
         InsertSurfaceContentOverlaysAndSetPlaneZOrderForTesting(
             std::move(surface_content_render_passes), candidates);
 

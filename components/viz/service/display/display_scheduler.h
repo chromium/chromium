@@ -33,7 +33,6 @@ class HintSessionFactory;
 
 class VIZ_SERVICE_EXPORT DisplayScheduler
     : public DisplaySchedulerBase,
-      public DynamicBeginFrameDeadlineOffsetSource,
       public BeginFrameSource::SchedulerClient {
  public:
   // `max_pending_swaps_120hz`, if positive, is used as the number of pending
@@ -80,9 +79,6 @@ class VIZ_SERVICE_EXPORT DisplayScheduler
   void OnDisplayDamaged(SurfaceId surface_id, BeginFrameId frame_id) override;
   void OnRootFrameMissing(bool missing) override;
   void OnPendingSurfacesChanged() override;
-
-  // DynamicBeginFrameDeadlineOffsetSource:
-  base::TimeDelta GetDeadlineOffset(base::TimeDelta interval) const override;
 
   // BeginFrameSource::SchedulerClient implementation.
   void OnBeginFrameForScheduling(const BeginFrameArgs& args) override;

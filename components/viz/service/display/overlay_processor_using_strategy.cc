@@ -549,13 +549,11 @@ void OverlayProcessorUsingStrategy::UpdateDamageRect(
   // Remove all damage caused by these overlays, and any damage they occlude.
   damage_rect =
       ComputeDamageExcludingOverlays(surface_damage_rect_list, damage_rect);
-  previous_frame_overlay_rect_ = gfx::Rect();
 
   for (auto& [key, status] : curr_overlays_) {
     if (!status.is_underlay) {
       overlay_damage_rect_.Union(status.overlay_rect);
     }
-    previous_frame_overlay_rect_.Union(status.overlay_rect);
 
     // Our current overlays need to damage the primary plane in these cases:
     //  - A previous overlay became an Underlay this frame

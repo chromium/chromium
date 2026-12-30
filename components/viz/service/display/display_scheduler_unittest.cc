@@ -1453,7 +1453,8 @@ TEST_F(DisplaySchedulerMultipleSwapsperVsyncTest,
   // --- VSYNC 2 (Idle VSync) ---
   // Send BF2.
   const base::TimeDelta interval = last_begin_frame_args_.interval;
-  const base::TimeDelta draw_time = scheduler_->GetDeadlineOffset(interval);
+  const base::TimeDelta draw_time =
+      BeginFrameArgs::DefaultEstimatedDisplayDrawTime(interval);
   const base::TimeDelta epsilon = base::Milliseconds(2);
   const base::TimeDelta latch_delta = interval + draw_time + epsilon;
   const base::TimeDelta present_delta = latch_delta + interval;
@@ -1681,7 +1682,8 @@ TEST_F(DisplaySchedulerMultipleSwapsperVsyncTest,
   EXPECT_EQ(1, client().draw_and_swap_count());
 
   // Advance time explicitly past BF2 latch.
-  const base::TimeDelta draw_time = scheduler_->GetDeadlineOffset(interval);
+  const base::TimeDelta draw_time =
+      BeginFrameArgs::DefaultEstimatedDisplayDrawTime(interval);
   now_src().Advance(latch_delta - draw_time + base::Milliseconds(1));
 
   // Late damage for BF2 arrives.
@@ -1712,7 +1714,8 @@ TEST_F(DisplaySchedulerMultipleSwapsperVsyncTest,
 
   // --- VSYNC 2 (Idle VSync) ---
   const base::TimeDelta interval = last_begin_frame_args_.interval;
-  const base::TimeDelta draw_time = scheduler_->GetDeadlineOffset(interval);
+  const base::TimeDelta draw_time =
+      BeginFrameArgs::DefaultEstimatedDisplayDrawTime(interval);
   const base::TimeDelta epsilon = base::Milliseconds(2);
   const base::TimeDelta latch_delta = interval + draw_time + epsilon;
   const base::TimeDelta present_delta = latch_delta + interval;

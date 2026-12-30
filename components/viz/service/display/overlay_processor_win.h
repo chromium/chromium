@@ -77,7 +77,7 @@ class VIZ_SERVICE_EXPORT OverlayProcessorWin
   void SetUsingDCLayersForTesting(AggregatedRenderPassId render_pass_id,
                                   bool value);
 
-  static gfx::Rect InsertSurfaceContentOverlaysAndSetPlaneZOrderForTesting(
+  static void InsertSurfaceContentOverlaysAndSetPlaneZOrderForTesting(
       DCLayerOverlayProcessor::RenderPassOverlayDataMap
           surface_content_render_passes,
       OverlayCandidateList& candidates);
@@ -190,10 +190,9 @@ class VIZ_SERVICE_EXPORT OverlayProcessorWin
   // Insert overlay candidates from |surface_content_render_passes| into
   // |candidates|, assigning correct plane z-order in the process. |candidates|
   // is assumed to be in back-to-front. The resulting candidates list is not
-  // sorted. Returns the union rect of overlays in
-  // |surface_content_render_passes|.
+  // sorted.
   // TODO(crbug.com/324460866): Used for partially delegated compositing.
-  static gfx::Rect InsertSurfaceContentOverlaysAndSetPlaneZOrder(
+  static void InsertSurfaceContentOverlaysAndSetPlaneZOrder(
       DCLayerOverlayProcessor::RenderPassOverlayDataMap
           surface_content_render_passes,
       OverlayCandidateList& candidates);
@@ -227,12 +226,6 @@ class VIZ_SERVICE_EXPORT OverlayProcessorWin
   // a binary of "full damage needed" or "no full damage needed" for the primary
   // plane.
   gfx::Rect overlay_damage_rect_;
-
-  // The union of the current frame's overlays that were promoted from surface
-  // content passes to be read on the subsequent frame. This is used to
-  // correctly damage surface content backings if we had previously removed
-  // damage due to overlay occlusion.
-  gfx::Rect previous_frame_overlay_rect_;
 };
 
 }  // namespace viz

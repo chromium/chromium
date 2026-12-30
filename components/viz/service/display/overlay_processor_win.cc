@@ -309,9 +309,8 @@ DelegationStatus OverlayProcessorWin::ProcessOverlaysForDelegation(
         }
       }
 
-      previous_frame_overlay_rect_ =
-          InsertSurfaceContentOverlaysAndSetPlaneZOrder(
-              std::move(surface_content_render_passes), delegated_candidates);
+      InsertSurfaceContentOverlaysAndSetPlaneZOrder(
+          std::move(surface_content_render_passes), delegated_candidates);
     } else {
       // We're doing full delegated compositing so we don't have to keep track
       // of any surfaces for render passes. If we fall out of delegated
@@ -320,9 +319,8 @@ DelegationStatus OverlayProcessorWin::ProcessOverlaysForDelegation(
 
       // The candidates are already in back-to-front order, but we will
       // explicitly set their z-index because DCLayerTree expects it.
-      previous_frame_overlay_rect_ =
-          InsertSurfaceContentOverlaysAndSetPlaneZOrder(
-              /*surface_content_render_passes=*/{}, delegated_candidates);
+      InsertSurfaceContentOverlaysAndSetPlaneZOrder(
+          /*surface_content_render_passes=*/{}, delegated_candidates);
     }
 
     RemovePrimaryPlane(*render_passes->back(), *root_damage_rect);
@@ -814,12 +812,10 @@ DCLayerOverlayProcessor::RenderPassOverlayDataMap OverlayProcessorWin::
 }
 
 // static
-gfx::Rect OverlayProcessorWin::InsertSurfaceContentOverlaysAndSetPlaneZOrder(
+void OverlayProcessorWin::InsertSurfaceContentOverlaysAndSetPlaneZOrder(
     DCLayerOverlayProcessor::RenderPassOverlayDataMap
         surface_content_render_passes,
     OverlayCandidateList& candidates) {
-  gfx::Rect overlay_union_rect;
-
   // Returns the entry in |surface_content_render_passes| corresponding to
   // |candidate| if it is a RPDQ candidate that had child overlays promoted from
   // it. Returns nullptr otherwise.
@@ -936,9 +932,6 @@ gfx::Rect OverlayProcessorWin::InsertSurfaceContentOverlaysAndSetPlaneZOrder(
       InheritOverlayPropertiesFromParent(surface_bounds_in_root,
                                          /*rpdq_parent=*/candidates[rpdq_index],
                                          /*child=*/candidates.back());
-
-      overlay_union_rect.Union(gfx::ToEnclosingRect(
-          OverlayCandidate::DisplayRectInTargetSpace(overlay)));
     }
     if (!rpdq_handled) {
       // Handle fencepost problem: insert the RPDQ candidate in the case that
@@ -946,18 +939,16 @@ gfx::Rect OverlayProcessorWin::InsertSurfaceContentOverlaysAndSetPlaneZOrder(
       candidates[rpdq_index].plane_z_order = current_z_index++;
     }
   }
-
-  return overlay_union_rect;
 }
 
 // static
-gfx::Rect
-OverlayProcessorWin::InsertSurfaceContentOverlaysAndSetPlaneZOrderForTesting(
-    DCLayerOverlayProcessor::RenderPassOverlayDataMap
-        surface_content_render_passes,
-    OverlayCandidateList& candidates) {
+void OverlayProcessorWin::
+    InsertSurfaceContentOverlaysAndSetPlaneZOrderForTesting(
+        DCLayerOverlayProcessor::RenderPassOverlayDataMap
+            surface_content_render_passes,
+        OverlayCandidateList& candidates) {
   CHECK_IS_TEST();
-  return InsertSurfaceContentOverlaysAndSetPlaneZOrder(
+  InsertSurfaceContentOverlaysAndSetPlaneZOrder(
       std::move(surface_content_render_passes), candidates);
 }
 

@@ -199,11 +199,6 @@ void DisplayScheduler::OnPendingSurfacesChanged() {
     ScheduleBeginFrameDeadline();
 }
 
-base::TimeDelta DisplayScheduler::GetDeadlineOffset(
-    base::TimeDelta interval) const {
-  return BeginFrameArgs::DefaultEstimatedDisplayDrawTime(interval);
-}
-
 // This is used to force an immediate swap before a resize.
 void DisplayScheduler::ForceImmediateSwapIfPossible() {
   TRACE_EVENT0("viz", "DisplayScheduler::ForceImmediateSwapIfPossible");
@@ -699,7 +694,8 @@ bool DisplayScheduler::CanDrawForPreviousFrame(
 
   base::TimeTicks latch_time =
       begin_frame_args.frame_time + selected_deadline.latch_delta;
-  base::TimeDelta draw_time = GetDeadlineOffset(begin_frame_args.interval);
+  base::TimeDelta draw_time = BeginFrameArgs::DefaultEstimatedDisplayDrawTime(
+      begin_frame_args.interval);
 
   if (NowTicks() + draw_time >= latch_time) {
     return false;
