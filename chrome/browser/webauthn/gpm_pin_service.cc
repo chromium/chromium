@@ -106,8 +106,7 @@ bool GpmPinService::IsCurrentPrimaryAccount(
   }
   CoreAccountInfo primary =
       identity_manager_->GetPrimaryAccountInfo(signin::ConsentLevel::kSignin);
-  return !primary.gaia.empty() && !primary.account_id.empty() &&
-         primary.gaia == account.gaia &&
+  return primary.gaia == account.gaia &&
          primary.account_id == account.account_id;
 }
 
