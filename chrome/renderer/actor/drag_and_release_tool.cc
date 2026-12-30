@@ -395,19 +395,22 @@ ValidationResult DragAndReleaseTool::Validate() {
   CHECK(frame_->GetWebFrame());
   CHECK(frame_->GetWebFrame()->FrameWidget());
 
-  const mojom::ToolTargetPtr& from_target = target_;
   const mojom::ToolTargetPtr& to_target = action_->to_target;
 
-  CHECK(from_target);
+  CHECK(target_);
   CHECK(to_target);
 
-  ResolveResult resolved_from = ResolveTarget(*from_target);
-  ResolveResult resolved_to = ResolveTarget(*to_target);
-
+  // Only the "from" target is checked for time-of-use validity since it's the
+  // target the browser matched against the last observation. For the "to"
+  // target, coordinates often have no meaningful node under them (e.g. a point
+  // along a slider track), and element drop targets may only appear or become
+  // uncovered after dragging starts, so both skip pre-drag checks.
+  ResolveResult resolved_from = ValidateAndResolveTarget();
   if (!resolved_from.has_value()) {
     return ValidationResult(std::move(resolved_from.error()));
   }
 
+  ResolveResult resolved_to = ResolveTarget(*to_target);
   if (!resolved_to.has_value()) {
     return ValidationResult(std::move(resolved_to.error()));
   }
@@ -422,9 +425,6 @@ ValidationResult DragAndReleaseTool::Validate() {
                                        /*requires_page_stabilization=*/false,
                                        kErrorMessage));
   }
-
-  // TODO(b/450018073): This should be checking the targets for time-of-use
-  // validity.
 
   validated_drag_params_ =
       DragParams{resolved_from.value(), resolved_to.value()};

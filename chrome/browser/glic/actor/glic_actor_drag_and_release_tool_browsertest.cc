@@ -92,6 +92,7 @@ IN_PROC_BROWSER_TEST_P(GlicActorDragDSFTest, Events) {
               .scrollIntoView({block: 'start', inline: 'start'});
         }
       )js"),
+      GetPageContextForActorTab(),
       CheckJsResult(kNewActorTabId, "() => event_log.join(',')", ""),
       ExecuteAction(std::move(drag_provider)),
       CheckJsResult(kNewActorTabId, "() => event_log.join(',')",
@@ -145,6 +146,7 @@ IN_PROC_BROWSER_TEST_F(GlicActorUiTest, DragAndReleaseTool_Offscreen) {
           document.getElementById('offscreenRange').scrollIntoView();
         }
       )js"),
+      GetPageContextForActorTab(),
 
       // Try to drag the range again - it should succeed now.
       GetClientRect(kNewActorTabId, "offscreenRange", range_rect),

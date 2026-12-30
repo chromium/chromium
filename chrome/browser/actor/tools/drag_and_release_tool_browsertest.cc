@@ -6,6 +6,7 @@
 
 #include "base/strings/strcat.h"
 #include "base/test/run_until.h"
+#include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
 #include "build/build_config.h"
 #include "chrome/browser/actor/actor_test_util.h"
@@ -13,6 +14,7 @@
 #include "chrome/browser/actor/tools/tool_request.h"
 #include "chrome/browser/actor/tools/tools_test_util.h"
 #include "chrome/common/actor.mojom.h"
+#include "chrome/common/chrome_features.h"
 #include "components/actor/core/actor_surface_handle.h"
 #include "components/actor/public/mojom/actor_types.mojom.h"
 #include "content/public/browser/render_widget_host_view.h"
@@ -30,7 +32,6 @@
 #endif
 
 #if BUILDFLAG(IS_CHROMEOS)
-#include "base/test/scoped_feature_list.h"
 #include "chromeos/constants/chromeos_features.h"
 #endif  // BUILDFLAG(IS_CHROMEOS)
 
@@ -88,6 +89,18 @@ class ActorDragAndReleaseToolBrowserTest : public ActorToolsTest {
 #if BUILDFLAG(IS_CHROMEOS)
   base::test::ScopedFeatureList scoped_feature_list_;
 #endif  // BUILDFLAG(IS_CHROMEOS)
+};
+
+class ActorDragAndReleaseToolToctouBrowserTest
+    : public ActorDragAndReleaseToolBrowserTest {
+ public:
+  ActorDragAndReleaseToolToctouBrowserTest() {
+    feature_list_.InitAndEnableFeature(features::kGlicActorToctouValidation);
+  }
+  ~ActorDragAndReleaseToolToctouBrowserTest() override = default;
+
+ private:
+  base::test::ScopedFeatureList feature_list_;
 };
 
 // Test the drag and release tool by moving the thumb on a range slider control.
@@ -457,6 +470,134 @@ IN_PROC_BROWSER_TEST_F(ActorDragAndReleaseToolBrowserTest,
             EvalJs(web_contents(), "html5_dropped_data"));
   EXPECT_EQ("dragstart,dragenter,dragover,drop,dragend:copy",
             EvalJs(web_contents(), "html5_drag_log.join(',')"));
+}
+
+// Ensure a drag passes the time-of-use check when the node at the "from"
+// coordinate matches the last observation.
+IN_PROC_BROWSER_TEST_F(ActorDragAndReleaseToolToctouBrowserTest,
+                       DragAndReleaseTool_FromTargetUnchanged) {
+  const GURL url =
+      embedded_https_test_server().GetURL("example.com", "/actor/drag.html");
+  ASSERT_TRUE(content::NavigateToURL(web_contents(), url));
+  GetPageApc();
+
+  gfx::RectF range_rect = GetBoundingClientRect(*main_frame(), "#range");
+  const int thumb_padding = range_rect.height() / 2;
+  gfx::Point start(range_rect.x() + thumb_padding,
+                   range_rect.y() + thumb_padding);
+  gfx::Point end = gfx::ToFlooredPoint(range_rect.CenterPoint());
+
+  std::unique_ptr<ToolRequest> action =
+      MakeDragAndReleaseRequest(*active_tab(), start, end);
+  ActResultFuture result;
+  actor_task().Act(ToRequestList(action), result.GetCallback());
+  ExpectOkResult(result);
+
+  EXPECT_EQ(50, GetRangeValue(*main_frame(), "#range"));
+}
+
+// Ensure a drag still succeeds when only the "to" coordinate changes after
+// the last observation, locking in that the drop point skips TOCTOU checks.
+IN_PROC_BROWSER_TEST_F(ActorDragAndReleaseToolToctouBrowserTest,
+                       DragAndReleaseTool_ToTargetChanged) {
+  const GURL url =
+      embedded_https_test_server().GetURL("example.com", "/actor/drag.html");
+  ASSERT_TRUE(content::NavigateToURL(web_contents(), url));
+  GetPageApc();
+
+  gfx::RectF range_rect = GetBoundingClientRect(*main_frame(), "#range");
+  const int thumb_padding = range_rect.height() / 2;
+  gfx::Point start(range_rect.x() + thumb_padding,
+                   range_rect.y() + thumb_padding);
+  gfx::Point end = gfx::ToFlooredPoint(range_rect.CenterPoint());
+
+  // Cover only the drop point (leaving the start thumb uncovered) with an
+  // element that isn't in the saved APC.
+  ASSERT_TRUE(ExecJs(web_contents(), content::JsReplace(
+                                         R"JS(
+            const overlay = document.createElement('div');
+            overlay.style.cssText = `position: fixed; left: ${$1 - 5}px;
+                top: ${$2 - 5}px; width: 10px; height: 10px;`;
+            document.body.appendChild(overlay);
+          )JS",
+                                         end.x(), end.y())));
+
+  std::unique_ptr<ToolRequest> action =
+      MakeDragAndReleaseRequest(*active_tab(), start, end);
+  ActResultFuture result;
+  actor_task().Act(ToRequestList(action), result.GetCallback());
+  ExpectOkResult(result);
+
+  EXPECT_EQ(50, GetRangeValue(*main_frame(), "#range"));
+}
+
+// Ensure a drag fails the time-of-use check when the node at the "from"
+// coordinate changed since the last observation.
+IN_PROC_BROWSER_TEST_F(ActorDragAndReleaseToolToctouBrowserTest,
+                       DragAndReleaseTool_FromTargetChanged) {
+  const GURL url =
+      embedded_https_test_server().GetURL("example.com", "/actor/drag.html");
+  ASSERT_TRUE(content::NavigateToURL(web_contents(), url));
+  GetPageApc();
+
+  // Cover the range with an element that isn't in the saved APC.
+  ASSERT_TRUE(ExecJs(web_contents(), R"JS(
+    const range_rect = document.getElementById('range').getBoundingClientRect();
+    const overlay = document.createElement('div');
+    overlay.style.cssText = `position: fixed; left: ${range_rect.left}px;
+        top: ${range_rect.top}px; width: ${range_rect.width}px;
+        height: ${range_rect.height}px;`;
+    document.body.appendChild(overlay);
+  )JS"));
+
+  gfx::RectF range_rect = GetBoundingClientRect(*main_frame(), "#range");
+  const int thumb_padding = range_rect.height() / 2;
+  gfx::Point start(range_rect.x() + thumb_padding,
+                   range_rect.y() + thumb_padding);
+  gfx::Point end = gfx::ToFlooredPoint(range_rect.CenterPoint());
+
+  std::unique_ptr<ToolRequest> action =
+      MakeDragAndReleaseRequest(*active_tab(), start, end);
+  ActResultFuture result;
+  actor_task().Act(ToRequestList(action), result.GetCallback());
+  ExpectErrorResult(result,
+                    mojom::ActionResultCode::kObservedTargetElementChanged);
+
+  EXPECT_EQ(0, GetRangeValue(*main_frame(), "#range"));
+}
+
+// Ensure a drag with a `DomNode` "from" target fails the time-of-use check when
+// the target node is obscured by an overlay added after the last observation.
+IN_PROC_BROWSER_TEST_F(ActorDragAndReleaseToolToctouBrowserTest,
+                       DragAndReleaseTool_FromDomNodeObscured) {
+  const GURL url =
+      embedded_https_test_server().GetURL("example.com", "/actor/drag.html");
+  ASSERT_TRUE(content::NavigateToURL(web_contents(), url));
+  std::optional<DomNode> range_node = GetDomNodeOnPage(*main_frame(), "#range");
+  ASSERT_TRUE(range_node.has_value());
+  GetPageApc();
+
+  ASSERT_TRUE(ExecJs(web_contents(), R"JS(
+    const range_rect = document.getElementById('range').getBoundingClientRect();
+    const overlay = document.createElement('div');
+    overlay.style.cssText = `position: fixed; left: ${range_rect.left}px;
+        top: ${range_rect.top}px; width: ${range_rect.width}px;
+        height: ${range_rect.height}px;`;
+    document.body.appendChild(overlay);
+  )JS"));
+
+  gfx::RectF range_rect = GetBoundingClientRect(*main_frame(), "#range");
+  gfx::Point end = gfx::ToFlooredPoint(range_rect.CenterPoint());
+  std::unique_ptr<ToolRequest> action =
+      std::make_unique<DragAndReleaseToolRequest>(
+          ActorSurfaceHandle::From(active_tab()->GetHandle()),
+          PageTarget(*range_node), PageTarget(end));
+  ActResultFuture result;
+  actor_task().Act(ToRequestList(action), result.GetCallback());
+  ExpectErrorResult(
+      result, mojom::ActionResultCode::kTargetNodeInteractionPointObscured);
+
+  EXPECT_EQ(0, GetRangeValue(*main_frame(), "#range"));
 }
 
 }  // namespace
