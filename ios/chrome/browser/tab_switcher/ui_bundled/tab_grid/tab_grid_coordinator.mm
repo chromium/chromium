@@ -633,42 +633,9 @@ bool FindNavigatorShouldBePresentedInBrowser(Browser* browser) {
   // on top of the tab switcher) transition has completed.
   // Finally, the launch mask view should be removed.
   ProceduralBlock extendedCompletion = ^{
-    __strong __typeof(weakSelf) strongSelf = weakSelf;
-    if (!strongSelf) {
-      return;
-    }
-
-    [strongSelf.delegate tabGridDismissTransitionDidEnd:strongSelf];
-    [strongSelf showPage:strongSelf->_viewController.activePage animated:NO];
-    // In search mode, the tabgrid mode is not reset before the animation so
-    // the animation can start from the correct cell. Once the animation is
-    // complete, reset the tab grid mode.
-    [strongSelf setActiveMode:TabGridMode::kNormal];
-    Browser* browser =
-        incognito ? strongSelf.incognitoBrowser : strongSelf.regularBrowser;
-    if (completion) {
-      completion();
-    }
-
-    // Only restore the browser view controller as fallback responder when
-    // dismissing an active Tab Grid. During initial startup presentation,
-    // initial UI setup (e.g. Omnibox or web page focus) manages responder
-    // state, and synchronously forcing responder activation on `bvc` can
-    // trigger an infinite traversal in UIKit (crbug.com/562461210).
-    if (!strongSelf.firstPresentation) {
-      UIViewController* bvc =
-          strongSelf.browserLayoutViewController.browserViewController;
-      UIWindowScene* windowScene = bvc.view.window.windowScene;
-      if (!bvc.isFirstResponder &&
-          !GetFirstResponderInWindowScene(windowScene) &&
-          !FindNavigatorShouldBePresentedInBrowser(browser)) {
-        [bvc becomeFirstResponder];
-      }
-    }
-    strongSelf.firstPresentation = NO;
-
-    strongSelf.transitionHandler = nil;
-    strongSelf.transitionInProgress = NO;
+    [weakSelf
+        handleShowBrowserLayoutTransitionCompletionWithIncognito:incognito
+                                                      completion:completion];
   };
 
   _viewController.childViewControllerForStatusBarStyle =
@@ -714,6 +681,42 @@ bool FindNavigatorShouldBePresentedInBrowser(Browser* browser) {
 - (void)guidedTourStepCompleted {
   [_guidedTourBubbleCoordinator stop];
   _guidedTourBubbleCoordinator = nil;
+}
+
+// Handles completion of a Tab Grid to Browser transition.
+- (void)handleShowBrowserLayoutTransitionCompletionWithIncognito:(BOOL)incognito
+                                                      completion:
+                                                          (ProceduralBlock)
+                                                              completion {
+  [self.delegate tabGridDismissTransitionDidEnd:self];
+  [self showPage:_viewController.activePage animated:NO];
+  // In search mode, the tabgrid mode is not reset before the animation so
+  // the animation can start from the correct cell. Once the animation is
+  // complete, reset the tab grid mode.
+  [self setActiveMode:TabGridMode::kNormal];
+  Browser* browser = incognito ? self.incognitoBrowser : self.regularBrowser;
+  if (completion) {
+    completion();
+  }
+
+  // Only restore the browser view controller as fallback responder when
+  // dismissing an active Tab Grid. During initial startup presentation,
+  // initial UI setup (e.g. Omnibox or web page focus) manages responder
+  // state, and synchronously forcing responder activation on `bvc` can
+  // trigger an infinite traversal in UIKit (crbug.com/562461210).
+  if (!self.firstPresentation) {
+    UIViewController* bvc =
+        self.browserLayoutViewController.browserViewController;
+    UIWindowScene* windowScene = bvc.view.window.windowScene;
+    if (!bvc.isFirstResponder && !GetFirstResponderInWindowScene(windowScene) &&
+        !FindNavigatorShouldBePresentedInBrowser(browser)) {
+      [bvc becomeFirstResponder];
+    }
+  }
+  self.firstPresentation = NO;
+
+  self.transitionHandler = nil;
+  self.transitionInProgress = NO;
 }
 
 // Performs cleanup after transitioning from the tab grid to a browser layout.
