@@ -23,6 +23,7 @@ import org.chromium.base.metrics.RecordUserAction;
 import org.chromium.base.supplier.OneshotSupplierImpl;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
+import org.chromium.chrome.browser.bookmarks.BookmarkModel.PartnerBookmarkIteratorProvider;
 import org.chromium.chrome.browser.partnerbookmarks.PartnerBookmark.BookmarkIterator;
 import org.chromium.chrome.browser.partnerbookmarks.PartnerBookmarksShim;
 import org.chromium.chrome.browser.profiles.Profile;
@@ -42,8 +43,9 @@ import java.util.List;
  */
 @NullMarked
 class BookmarkBridge {
-    private static OneshotSupplierImpl<BookmarkModel.PartnerBookmarkIteratorProvider>
-            sPartnerBookmarkIteratorSupplier = new OneshotSupplierImpl<>();
+    // Lazily initialized on the UI thread.
+    private static @Nullable OneshotSupplierImpl<PartnerBookmarkIteratorProvider>
+            sPartnerBookmarkIteratorSupplier;
 
     private final ObserverList<BookmarkModelObserver> mObservers = new ObserverList<>();
     private final Profile mProfile;
@@ -83,10 +85,19 @@ class BookmarkBridge {
         return new BookmarkModel(nativeBookmarkBridge, profile);
     }
 
+    private static OneshotSupplierImpl<PartnerBookmarkIteratorProvider>
+            getPartnerBookmarkIteratorSupplier() {
+        ThreadUtils.assertOnUiThread();
+        if (sPartnerBookmarkIteratorSupplier == null) {
+            sPartnerBookmarkIteratorSupplier = new OneshotSupplierImpl<>();
+        }
+        return sPartnerBookmarkIteratorSupplier;
+    }
+
     /** Sets a pre-configured runnable which loads the parter bookmarks shim. */
     public static void setPartnerBookmarkIteratorProvider(
-            BookmarkModel.PartnerBookmarkIteratorProvider provider) {
-        sPartnerBookmarkIteratorSupplier.set(provider);
+            PartnerBookmarkIteratorProvider provider) {
+        getPartnerBookmarkIteratorSupplier().set(provider);
     }
 
     BookmarkBridge(long nativeBookmarkBridge, Profile profile) {
@@ -171,22 +182,25 @@ class BookmarkBridge {
         if (mInitializedPartnerBookmarks) return;
 
         mInitializedPartnerBookmarks = true;
-        assert sPartnerBookmarkIteratorSupplier.get() != null;
-        sPartnerBookmarkIteratorSupplier.runSyncOrOnAvailable(
-                (provider) -> {
-                    // Don't attempt to load partner bookmarks if the bridge has been deleted.
-                    if (mNativeBookmarkBridge == 0) return;
+        getPartnerBookmarkIteratorSupplier()
+                .runSyncOrOnAvailable(
+                        (provider) -> {
+                            // Don't attempt to load partner bookmarks if the bridge has been
+                            // deleted.
+                            if (mNativeBookmarkBridge == 0) return;
 
-                    provider.getIterator(
-                            (BookmarkIterator iterator) -> {
-                                if (mNativeBookmarkBridge == 0) {
-                                    if (iterator != null) iterator.close();
-                                    return;
-                                }
-                                PartnerBookmarksShim.kickOffReading(
-                                        ContextUtils.getApplicationContext(), mProfile, iterator);
-                            });
-                });
+                            provider.getIterator(
+                                    (BookmarkIterator iterator) -> {
+                                        if (mNativeBookmarkBridge == 0) {
+                                            if (iterator != null) iterator.close();
+                                            return;
+                                        }
+                                        PartnerBookmarksShim.kickOffReading(
+                                                ContextUtils.getApplicationContext(),
+                                                mProfile,
+                                                iterator);
+                                    });
+                        });
     }
 
     /**
@@ -1024,8 +1038,8 @@ class BookmarkBridge {
     }
 
     static void setPartnerBookmarkIteratorProviderForTesting(
-            BookmarkModel.PartnerBookmarkIteratorProvider provider) {
-        OneshotSupplierImpl<BookmarkModel.PartnerBookmarkIteratorProvider> oldSupplier =
+            PartnerBookmarkIteratorProvider provider) {
+        @Nullable OneshotSupplierImpl<PartnerBookmarkIteratorProvider> oldSupplier =
                 sPartnerBookmarkIteratorSupplier;
         sPartnerBookmarkIteratorSupplier = new OneshotSupplierImpl<>();
         sPartnerBookmarkIteratorSupplier.set(provider);
