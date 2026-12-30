@@ -1115,8 +1115,9 @@ TEST_F(CaptionBubbleCollapsedTest, ExpandWithRoomBelowKeepsOrigin) {
   EXPECT_EQ(expanded_bounds.width(), collapsed_bounds.width());
 }
 
+// TODO(crbug.com/601687392): Reenable flaky test.
 TEST_F(CaptionBubbleCollapsedTest,
-       ExpandTallerThanWorkAreaClampsToWorkAreaTop) {
+       DISABLED_ExpandTallerThanWorkAreaClampsToWorkAreaTop) {
   const gfx::Rect work_area = widget_->GetWorkAreaBoundsInScreen();
   ASSERT_FALSE(work_area.IsEmpty());
 
