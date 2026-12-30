@@ -6,13 +6,14 @@ package org.chromium.url;
 
 import org.jni_zero.CalledByNative;
 import org.jni_zero.JNINamespace;
+import org.jni_zero.JniType;
 import org.jni_zero.NativeMethods;
 
 /** Helpers for GURLJavaTest that need to call into native code. */
 @JNINamespace("url")
 public class GURLJavaTestHelper {
     @CalledByNative
-    public static GURL createGURL(String uri) {
+    public static @JniType("GURL") GURL createGURL(@JniType("std::string_view") String uri) {
         return new GURL(uri);
     }
 

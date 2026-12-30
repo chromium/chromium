@@ -5,6 +5,7 @@
 #include <stddef.h>
 
 #include <sstream>
+#include <string_view>
 
 #include "base/android/callback_android.h"
 #include "base/android/jni_string.h"
@@ -59,10 +60,7 @@ static void JNI_GURLJavaTestHelper_TestGURLEquivalence(JNIEnv* env) {
   };
   for (const char* uri : cases) {
     GURL gurl(uri);
-    jni_zero::ScopedJavaLocalRef<JGURL> j_gurl =
-        GURLJavaTestHelperJni::createGURL(
-            env, base::android::ConvertUTF8ToJavaString(env, uri));
-    GURL gurl2 = GURLAndroid::ToNativeGURL(env, j_gurl);
+    GURL gurl2 = GURLJavaTestHelperJni::createGURL(env, uri);
     if (gurl != gurl2) {
       std::stringstream ss;
       ss << "GURL not equivalent: " << gurl << ", " << gurl2;

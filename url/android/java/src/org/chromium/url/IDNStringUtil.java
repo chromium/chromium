@@ -9,6 +9,7 @@ import android.os.Build;
 
 import org.jni_zero.CalledByNative;
 import org.jni_zero.JNINamespace;
+import org.jni_zero.JniType;
 
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
@@ -71,7 +72,8 @@ public class IDNStringUtil {
     }
 
     @CalledByNative
-    private static @Nullable String nativeIdnToASCII(String src) {
+    private static @JniType("std::optional<std::u16string>") @Nullable String nativeIdnToASCII(
+            @JniType("std::u16string_view") String src) {
         try {
             return idnToASCII(src);
         } catch (Exception e) {

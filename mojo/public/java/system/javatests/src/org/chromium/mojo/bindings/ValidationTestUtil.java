@@ -6,7 +6,10 @@ package org.chromium.mojo.bindings;
 
 import org.jni_zero.CalledByNative;
 import org.jni_zero.JNINamespace;
+import org.jni_zero.JniType;
 import org.jni_zero.NativeMethods;
+
+import org.chromium.build.annotations.Nullable;
 
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
@@ -49,7 +52,10 @@ public class ValidationTestUtil {
     }
 
     @CalledByNative
-    private static Data buildData(ByteBuffer data, int handlesCount, String errorMessage) {
+    private static Data buildData(
+            ByteBuffer data,
+            int handlesCount,
+            @JniType("std::optional<std::string_view>") @Nullable String errorMessage) {
         if (data != null) {
             data.order(ByteOrder.LITTLE_ENDIAN);
         }
@@ -58,6 +64,6 @@ public class ValidationTestUtil {
 
     @NativeMethods
     interface Natives {
-        Data parseData(String dataAsString);
+        Data parseData(@JniType("std::string") String dataAsString);
     }
 }

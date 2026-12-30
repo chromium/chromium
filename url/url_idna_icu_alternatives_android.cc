@@ -4,17 +4,17 @@
 
 #include <string.h>
 
+#include <optional>
 #include <string>
 #include <string_view>
 
 #include "base/android/jni_string.h"
+#include "third_party/jni_zero/default_conversions.h"
 #include "third_party/jni_zero/jni_zero.h"
 #include "url/url_canon_internal.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "url/url_jni_headers/IDNStringUtil_jni.h"
-
-using jni_zero::ScopedJavaLocalRef;
 
 namespace url {
 
@@ -24,17 +24,14 @@ bool IDNToASCII(std::u16string_view src, CanonOutputW* output) {
   DCHECK_EQ(0u, output->length());  // Output buffer is assumed empty.
 
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  ScopedJavaLocalRef<jstring> java_src =
-      base::android::ConvertUTF16ToJavaString(env, src);
-  ScopedJavaLocalRef<jstring> java_result =
-      IDNStringUtilJni::nativeIdnToASCII(env, java_src);
-  // NULL indicates failure.
-  if (java_result.is_null())
+  std::optional<std::u16string> utf16_result =
+      IDNStringUtilJni::nativeIdnToASCII(env, src);
+  // std::nullopt (Java null) indicates failure.
+  if (!utf16_result) {
     return false;
+  }
 
-  std::u16string utf16_result =
-      base::android::ConvertJavaStringToUTF16(java_result);
-  output->Append(utf16_result);
+  output->Append(*utf16_result);
   return true;
 }
 

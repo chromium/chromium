@@ -5,6 +5,7 @@
 package org.chromium.native_test;
 
 import org.jni_zero.JNINamespace;
+import org.jni_zero.JniType;
 import org.jni_zero.NativeMethods;
 
 /**
@@ -25,6 +26,6 @@ public final class MainRunner {
 
     @NativeMethods
     interface Natives {
-        int runMain(String[] commandLine);
+        int runMain(@JniType("std::vector<std::string>") String[] commandLine);
     }
 }

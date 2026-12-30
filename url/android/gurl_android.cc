@@ -5,6 +5,7 @@
 #include "url/android/gurl_android.h"
 
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -14,6 +15,7 @@
 #include "base/memory/ptr_util.h"
 #include "base/no_destructor.h"
 #include "base/strings/string_util.h"
+#include "third_party/jni_zero/default_conversions.h"
 #include "url/android/parsed_android.h"
 #include "url/third_party/mozilla/url_parse.h"
 //
@@ -99,33 +101,26 @@ static void JNI_GURL_InitNative(const std::string& spec,
   *gurl = GURL(spec, *parsed, is_valid);
 }
 
-static void JNI_GURL_ReplaceComponents(JNIEnv* env,
-                                       const GURL& gurl,
-                                       JavaRef<jstring> j_username_replacement,
-                                       bool clear_username,
-                                       JavaRef<jstring> j_password_replacement,
-                                       bool clear_password,
-                                       JavaRef<JGURL> j_result) {
+static void JNI_GURL_ReplaceComponents(
+    JNIEnv* env,
+    const GURL& gurl,
+    const std::optional<std::string>& username_replacement,
+    bool clear_username,
+    const std::optional<std::string>& password_replacement,
+    bool clear_password,
+    JavaRef<JGURL> j_result) {
   GURL::Replacements replacements;
-
-  // Replacement strings must remain in scope for ReplaceComponents().
-  std::string username;
-  std::string password;
 
   if (clear_username) {
     replacements.ClearUsername();
-  } else if (j_username_replacement) {
-    username =
-        base::android::ConvertJavaStringToUTF8(env, j_username_replacement);
-    replacements.SetUsernameStr(username);
+  } else if (username_replacement) {
+    replacements.SetUsernameStr(*username_replacement);
   }
 
   if (clear_password) {
     replacements.ClearPassword();
-  } else if (j_password_replacement) {
-    password =
-        base::android::ConvertJavaStringToUTF8(env, j_password_replacement);
-    replacements.SetPasswordStr(password);
+  } else if (password_replacement) {
+    replacements.SetPasswordStr(*password_replacement);
   }
 
   InitFromGURL(env, gurl.ReplaceComponents(replacements), j_result);

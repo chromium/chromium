@@ -455,9 +455,9 @@ public class GURL {
          */
         void replaceComponents(
                 @JniType("GURL") GURL self,
-                @Nullable String username,
+                @JniType("std::optional<std::string>") @Nullable String username,
                 boolean clearUsername,
-                @Nullable String password,
+                @JniType("std::optional<std::string>") @Nullable String password,
                 boolean clearPassword,
                 GURL result);
     }

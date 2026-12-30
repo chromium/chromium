@@ -14,6 +14,7 @@ import android.system.ErrnoException;
 import android.system.Os;
 
 import org.jni_zero.JNINamespace;
+import org.jni_zero.JniType;
 import org.jni_zero.NativeMethods;
 
 import org.chromium.base.Log;
@@ -186,9 +187,9 @@ public class NativeTest {
     @NativeMethods
     interface Natives {
         void runTests(
-                String commandLineFlags,
-                String commandLineFilePath,
-                String stdoutFilePath,
-                String testDataDir);
+                @JniType("std::string") String commandLineFlags,
+                @JniType("std::string") String commandLineFilePath,
+                @JniType("std::string") String stdoutFilePath,
+                @JniType("std::string") String testDataDir);
     }
 }

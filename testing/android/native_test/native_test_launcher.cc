@@ -37,7 +37,6 @@
 #include "base/threading/thread_restrictions.h"
 #include "gtest/gtest.h"
 #include "testing/android/native_test/main_runner.h"
-#include "testing/android/native_test/native_test_jni/NativeTest_jni.h"
 #include "testing/android/native_test/native_test_util.h"
 #include "third_party/jni_zero/jni_zero.h"
 
@@ -45,12 +44,13 @@
 #include "base/test/clang_profiling.h"
 #endif
 
+// Must come after headers that provide symbols used by @JniType.
+#include "testing/android/native_test/native_test_jni/NativeTest_jni.h"
+
 #if defined(__ANDROID_CLANG_COVERAGE__)
 // This is only used by Cronet in AOSP.
 extern "C" int __llvm_profile_dump(void);
 #endif
-
-using jni_zero::JavaRef;
 
 // The main function of the program to be wrapped as a test apk.
 extern int main(int argc, char** argv);
@@ -77,11 +77,10 @@ void AndroidLog(int priority, const std::string& message) {
 
 }  // namespace
 
-static void JNI_NativeTest_RunTests(JNIEnv* env,
-                                    JavaRef<jstring> jcommand_line_flags,
-                                    JavaRef<jstring> jcommand_line_file_path,
-                                    JavaRef<jstring> jstdout_file_path,
-                                    JavaRef<jstring> jtest_data_dir) {
+static void JNI_NativeTest_RunTests(const std::string& command_line_flags,
+                                    const std::string& command_line_file_path,
+                                    const std::string& stdout_file_path,
+                                    const std::string& test_data_dir) {
   base::ScopedAllowBlockingForTesting allow;
 
   // Required for DEATH_TESTS.
@@ -93,15 +92,11 @@ static void JNI_NativeTest_RunTests(JNIEnv* env,
 
   std::vector<std::string> args;
 
-  const std::string command_line_file_path(
-      base::android::ConvertJavaStringToUTF8(env, jcommand_line_file_path));
   if (command_line_file_path.empty())
     args.push_back("_");
   else
     ParseArgsFromCommandLineFile(command_line_file_path.c_str(), &args);
 
-  const std::string command_line_flags(
-      base::android::ConvertJavaStringToUTF8(env, jcommand_line_flags));
   ParseArgsFromString(command_line_flags, &args);
 
   std::vector<char*> argv;
@@ -113,9 +108,6 @@ static void JNI_NativeTest_RunTests(JNIEnv* env,
   const base::CommandLine& command_line =
       *base::CommandLine::ForCurrentProcess();
 
-  base::FilePath stdout_file_path(
-      base::android::ConvertJavaStringToUTF8(env, jstdout_file_path));
-
   // A few options, such "--gtest_list_tests", will just use printf directly
   // Always redirect stdout to a known file.
   //
@@ -125,14 +117,12 @@ static void JNI_NativeTest_RunTests(JNIEnv* env,
   // aborts when stdio takes ownership of fd 1. dup2() replaces fd 1
   // atomically, so it is never free.
   fflush(stdout);
-  int stdout_fd =
-      HANDLE_EINTR(open(stdout_file_path.value().c_str(),
-                        O_RDWR | O_CREAT | O_APPEND | O_CLOEXEC, 0666));
+  int stdout_fd = HANDLE_EINTR(open(
+      stdout_file_path.c_str(), O_RDWR | O_CREAT | O_APPEND | O_CLOEXEC, 0666));
   if (stdout_fd < 0 || HANDLE_EINTR(dup2(stdout_fd, STDOUT_FILENO)) < 0) {
-    AndroidLog(
-        ANDROID_LOG_ERROR,
-        base::StringPrintf("Failed to redirect stream to file: %s: %s\n",
-                           stdout_file_path.value().c_str(), strerror(errno)));
+    AndroidLog(ANDROID_LOG_ERROR,
+               base::StringPrintf("Failed to redirect stream to file: %s: %s\n",
+                                  stdout_file_path.c_str(), strerror(errno)));
     exit(EXIT_FAILURE);
   }
   if (stdout_fd != STDOUT_FILENO) {
@@ -141,7 +131,7 @@ static void JNI_NativeTest_RunTests(JNIEnv* env,
   // TODO(jbudorick): Remove this after resolving crbug.com/726880
   AndroidLog(ANDROID_LOG_INFO,
              base::StringPrintf("Redirecting stdout to file: %s\n",
-                                stdout_file_path.value().c_str()));
+                                stdout_file_path.c_str()));
   dup2(STDOUT_FILENO, STDERR_FILENO);
   setvbuf(UNSAFE_BUFFERS(stdout), nullptr, _IOLBF, 0);
 
@@ -153,9 +143,7 @@ static void JNI_NativeTest_RunTests(JNIEnv* env,
     base::debug::WaitForDebugger(24 * 60 * 60, true);
   }
 
-  base::FilePath test_data_dir(
-      base::android::ConvertJavaStringToUTF8(env, jtest_data_dir));
-  base::InitAndroidTestPaths(test_data_dir);
+  base::InitAndroidTestPaths(base::FilePath(test_data_dir));
 
   ScopedMainEntryLogger scoped_main_entry_logger;
 #if BUILDFLAG(USE_FUZZING_ENGINE)
