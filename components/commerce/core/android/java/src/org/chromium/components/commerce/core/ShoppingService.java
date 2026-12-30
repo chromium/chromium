@@ -393,7 +393,8 @@ public class ShoppingService {
 
     @CalledByNative
     private static void runGetAllPriceTrackedBookmarksCallback(
-            Callback<List<BookmarkId>> callback, long[] trackedBookmarkIds) {
+            Callback<List<BookmarkId>> callback,
+            @JniType("std::vector<int64_t>") long[] trackedBookmarkIds) {
         ArrayList<BookmarkId> bookmarks = new ArrayList<>();
         for (int i = 0; i < trackedBookmarkIds.length; i++) {
             // All product bookmarks will have a "Normal" type.
@@ -442,15 +443,15 @@ public class ShoppingService {
 
     @CalledByNative
     private static ProductInfo createProductInfo(
-            String title,
-            GURL imageUrl,
+            @JniType("std::string") String title,
+            @JniType("GURL") GURL imageUrl,
             boolean hasProductClusterId,
             long productClusterId,
             boolean hasOfferId,
             long offerId,
-            String currencyCode,
+            @JniType("std::string") String currencyCode,
             long amountMicros,
-            String countryCode,
+            @JniType("std::string") String countryCode,
             boolean hasPreviousPrice,
             long previousAmountMicros) {
         Long offer = !hasOfferId ? null : offerId;
@@ -500,7 +501,7 @@ public class ShoppingService {
 
     @CalledByNative
     private static List<PricePoint> createPricePointAndAddToList(
-            List<PricePoint> points, String date, long price) {
+            List<PricePoint> points, @JniType("std::string") String date, long price) {
         if (points == null) {
             points = new ArrayList<>();
         }
@@ -513,23 +514,19 @@ public class ShoppingService {
     private static PriceInsightsInfo createPriceInsightsInfo(
             boolean hasProductClusterId,
             long productClusterId,
-            String currencyCode,
+            @JniType("std::string") String currencyCode,
             boolean hasTypicalLowPrice,
             long typicalLowPriceMicros,
             boolean hasTypicalHighPrice,
             long typicalHighPriceMicros,
-            boolean hasCatalogAttributes,
-            String catalogAttributes,
+            @JniType("std::optional<std::string>") @Nullable String catalogAttributes,
             List<PricePoint> catalogHistoryPrices,
-            boolean hasJackpotUrl,
-            GURL jackpotUrl,
+            @JniType("std::optional<GURL>") @Nullable GURL jackpotUrl,
             int priceBucket,
             boolean hasMultipleCatalogs) {
         Long clusterId = hasProductClusterId ? productClusterId : null;
         Long lowPrice = hasTypicalLowPrice ? typicalLowPriceMicros : null;
         Long highPrice = hasTypicalHighPrice ? typicalHighPriceMicros : null;
-        String attributes = hasCatalogAttributes ? catalogAttributes : null;
-        GURL jackpot = hasJackpotUrl ? jackpotUrl : null;
 
         if (catalogHistoryPrices == null) {
             catalogHistoryPrices = new ArrayList<>();
@@ -540,9 +537,9 @@ public class ShoppingService {
                 currencyCode,
                 lowPrice,
                 highPrice,
-                attributes,
+                catalogAttributes,
                 catalogHistoryPrices,
-                jackpot,
+                jackpotUrl,
                 priceBucket,
                 hasMultipleCatalogs);
     }
@@ -562,7 +559,7 @@ public class ShoppingService {
 
     @CalledByNative
     private static CommerceSubscription createSubscription(
-            int type, int idType, int managementType, String id) {
+            int type, int idType, int managementType, @JniType("std::string") String id) {
         return new CommerceSubscription(type, idType, id, managementType, null);
     }
 

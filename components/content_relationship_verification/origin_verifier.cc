@@ -5,8 +5,11 @@
 #include "components/content_relationship_verification/origin_verifier.h"
 
 #include <memory>
+#include <optional>
+#include <string>
+#include <utility>
+#include <vector>
 
-#include "base/android/jni_array.h"
 #include "base/android/jni_string.h"
 #include "base/functional/bind.h"
 #include "components/content_relationship_verification/digital_asset_links_handler.h"
@@ -16,6 +19,7 @@
 #include "content/public/browser/storage_partition.h"
 #include "content/public/browser/web_contents.h"
 #include "services/network/public/cpp/simple_url_loader.h"
+#include "third_party/jni_zero/default_conversions.h"
 #include "third_party/jni_zero/jni_zero.h"
 #include "url/gurl.h"
 #include "url/origin.h"
@@ -23,8 +27,6 @@
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "components/content_relationship_verification/android/jni_headers/OriginVerifier_jni.h"
 
-using base::android::AppendJavaStringArrayToStringVector;
-using base::android::ConvertJavaStringToUTF8;
 using content_relationship_verification::RelationshipCheckResult;
 using jni_zero::JavaRef;
 
@@ -41,22 +43,20 @@ OriginVerifier::OriginVerifier(
 
 OriginVerifier::~OriginVerifier() = default;
 
-bool OriginVerifier::VerifyOrigin(JNIEnv* env,
-                                  JavaRef<jstring> j_package_name,
-                                  JavaRef<JArray<jstring>> j_fingerprints,
-                                  JavaRef<jstring> j_origin,
-                                  JavaRef<jstring> j_relationship,
-                                  JavaRef<JWebContents> jweb_contents) {
-  if (!j_package_name || !j_fingerprints || !j_origin || !j_relationship) {
+bool OriginVerifier::VerifyOrigin(
+    const std::string& package_name,
+    std::optional<std::vector<std::string>>&& fingerprints,
+    std::string&& origin,
+    const std::string& relationship,
+    content::WebContents* web_contents) {
+  // Java null strings convert to "" (e.g. an invalid relation in non-assert
+  // builds), and none of these fields can validly be empty. `fingerprints`
+  // remains optional so a null Java array is rejected instead of becoming an
+  // empty vector, preserving the existing null-vs-empty distinction.
+  if (package_name.empty() || !fingerprints || origin.empty() ||
+      relationship.empty()) {
     return false;
   }
-  raw_ptr<content::WebContents> web_contents =
-      content::WebContents::FromJavaWebContents(jweb_contents);
-  std::string package_name = ConvertJavaStringToUTF8(env, j_package_name);
-  std::vector<std::string> fingerprints;
-  AppendJavaStringArrayToStringVector(env, j_fingerprints, &fingerprints);
-  std::string origin = ConvertJavaStringToUTF8(env, j_origin);
-  std::string relationship = ConvertJavaStringToUTF8(env, j_relationship);
 
   DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
 
@@ -66,12 +66,13 @@ bool OriginVerifier::VerifyOrigin(JNIEnv* env,
 
   auto* asset_link_handler_ptr = asset_link_handler.get();
 
+  // Compute `web_domain` before moving `origin` into the callback.
+  url::Origin web_domain = url::Origin::Create(GURL(origin));
   return asset_link_handler_ptr->CheckDigitalAssetLinkRelationshipForAndroidApp(
-      url::Origin::Create(GURL(origin)), relationship, std::move(fingerprints),
-      package_name,
+      web_domain, relationship, std::move(*fingerprints), package_name,
       base::BindOnce(&OriginVerifier::OnRelationshipCheckComplete,
                      weak_ptr_factory_.GetWeakPtr(),
-                     std::move(asset_link_handler), origin));
+                     std::move(asset_link_handler), std::move(origin)));
 }
 
 void OriginVerifier::OnRelationshipCheckComplete(
@@ -80,10 +81,7 @@ void OriginVerifier::OnRelationshipCheckComplete(
     const std::string& origin,
     RelationshipCheckResult result) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-
-  auto j_origin = base::android::ConvertUTF8ToJavaString(env, origin);
-
-  jobject_->onOriginVerificationResult(env, j_origin,
+  jobject_->onOriginVerificationResult(env, origin,
                                        static_cast<int32_t>(result));
 }
 

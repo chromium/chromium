@@ -21,6 +21,7 @@ import androidx.annotation.VisibleForTesting;
 
 import org.jni_zero.CalledByNative;
 import org.jni_zero.JNINamespace;
+import org.jni_zero.JniType;
 
 import org.chromium.base.TimeUtils;
 import org.chromium.base.metrics.RecordHistogram;
@@ -52,7 +53,9 @@ public class DeviceDelegate {
     private DeviceDelegate() {}
 
     @CalledByNative
-    static ResolveInfo[] getSupportedPaymentApps(GURL paymentLinkUrl, WindowAndroid windowAndroid) {
+    static ResolveInfo[] getSupportedPaymentApps(
+            @JniType("GURL") GURL paymentLinkUrl,
+            @JniType("ui::WindowAndroid*") @Nullable WindowAndroid windowAndroid) {
         if (windowAndroid == null) {
             return new ResolveInfo[0];
         }
@@ -80,11 +83,11 @@ public class DeviceDelegate {
      */
     @CalledByNative
     static boolean invokePaymentApp(
-            String packageName,
-            String activityName,
-            String paymentLinkScheme,
-            GURL paymentLinkUrl,
-            WindowAndroid windowAndroid) {
+            @JniType("std::string_view") String packageName,
+            @JniType("std::string_view") String activityName,
+            @JniType("std::string") String paymentLinkScheme,
+            @JniType("GURL") GURL paymentLinkUrl,
+            @JniType("ui::WindowAndroid*") @Nullable WindowAndroid windowAndroid) {
         if (windowAndroid == null) {
             return false;
         }
@@ -112,7 +115,8 @@ public class DeviceDelegate {
      * @return True if Gboard is the current IME, false otherwise.
      */
     @CalledByNative
-    static boolean isPixSupportAvailableViaGboard(WindowAndroid windowAndroid) {
+    static boolean isPixSupportAvailableViaGboard(
+            @JniType("ui::WindowAndroid*") @Nullable WindowAndroid windowAndroid) {
         // For versions below Android T, Pix is not supported via Gboard.
         if (!isAtLeastT()) {
             return false;

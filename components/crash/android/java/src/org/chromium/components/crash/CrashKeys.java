@@ -75,13 +75,16 @@ public class CrashKeys {
 
     /**
      * Sets a given crash key to the given value, or clears it. The value will either be stored in
-     * Java (for use by pure-Java exception reporting), or forwarded to the native CrashKeys.
-     * This method should only be called on the UI thread.
+     * Java (for use by pure-Java exception reporting), or forwarded to the native CrashKeys. This
+     * method should only be called on the UI thread.
+     *
      * @param keyIndex The {@link CrashKeyIndex} of a crash key.
      * @param value The value for the given key, or null to clear it.
      */
     @CalledByNative
-    public void set(@CrashKeyIndex int keyIndex, @Nullable String value) {
+    public void set(
+            @CrashKeyIndex int keyIndex,
+            @JniType("std::optional<std::string_view>") @Nullable String value) {
         ThreadUtils.assertOnUiThread();
         if (mFlushed) {
             CrashKeysJni.get().set(keyIndex, value);

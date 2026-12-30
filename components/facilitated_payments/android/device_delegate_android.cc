@@ -76,8 +76,7 @@ DeviceDelegateAndroid::GetSupportedPaymentApps(const GURL& payment_link_url) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
   jni_zero::ScopedJavaLocalRef<JArray<JResolveInfo>> raw_array =
       DeviceDelegateJni::getSupportedPaymentApps(
-          env, url::GURLAndroid::FromNativeGURL(env, payment_link_url),
-          web_contents_->GetTopLevelNativeWindow()->GetJavaObject());
+          env, payment_link_url, web_contents_->GetTopLevelNativeWindow());
   return std::make_unique<FacilitatedPaymentsAppInfoListAndroid>(
       std::move(raw_array));
 }
@@ -88,12 +87,9 @@ bool DeviceDelegateAndroid::InvokePaymentApp(std::string_view package_name,
   PaymentLinkValidator validator;
   JNIEnv* env = jni_zero::AttachCurrentThread();
   return DeviceDelegateJni::invokePaymentApp(
-      env, base::android::ConvertUTF8ToJavaString(env, package_name),
-      base::android::ConvertUTF8ToJavaString(env, activity_name),
-      base::android::ConvertUTF8ToJavaString(
-          env, SchemeToString(validator.GetScheme(payment_link_url))),
-      url::GURLAndroid::FromNativeGURL(env, payment_link_url),
-      web_contents_->GetTopLevelNativeWindow()->GetJavaObject());
+      env, package_name, activity_name,
+      SchemeToString(validator.GetScheme(payment_link_url)), payment_link_url,
+      web_contents_->GetTopLevelNativeWindow());
 }
 
 bool DeviceDelegateAndroid::IsPixSupportAvailableViaGboard() const {
@@ -103,7 +99,7 @@ bool DeviceDelegateAndroid::IsPixSupportAvailableViaGboard() const {
   }
   JNIEnv* env = jni_zero::AttachCurrentThread();
   return DeviceDelegateJni::isPixSupportAvailableViaGboard(
-      env, web_contents_->GetTopLevelNativeWindow()->GetJavaObject());
+      env, web_contents_->GetTopLevelNativeWindow());
 }
 
 }  // namespace payments::facilitated

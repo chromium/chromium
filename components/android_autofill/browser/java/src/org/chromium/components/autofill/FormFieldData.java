@@ -80,7 +80,7 @@ public class FormFieldData {
     // after the object instantiated.
     private String mServerType;
     private String mOverallType;
-    private String[] mServerPredictions;
+    private String @Nullable [] mServerPredictions;
     private @Nullable AutofillId mAutofillId;
 
     private FormFieldData(
@@ -97,7 +97,7 @@ public class FormFieldData {
             String heuristicType,
             String serverType,
             String overallType,
-            String[] serverPredictions,
+            String @Nullable [] serverPredictions,
             float left,
             float top,
             float right,
@@ -159,7 +159,7 @@ public class FormFieldData {
      * @return value of field.
      */
     @CalledByNative
-    public String getValue() {
+    public @JniType("std::u16string") String getValue() {
         return mValue;
     }
 
@@ -181,7 +181,7 @@ public class FormFieldData {
 
     @CalledByNative
     @VisibleForTesting
-    void updateValue(String value) {
+    void updateValue(@JniType("std::u16string_view") String value) {
         mValue = value;
         mAutofilledListIndex = INVALID_LIST_INDEX;
         updateAutofillState(false);
@@ -206,7 +206,10 @@ public class FormFieldData {
 
     @CalledByNative
     private void updateFieldTypes(
-            String serverType, String overallType, String[] serverPredictions) {
+            @JniType("std::string_view") String serverType,
+            @JniType("std::string") String overallType,
+            @JniType("std::optional<std::vector<std::string_view>>")
+                    String @Nullable [] serverPredictions) {
         mServerType = serverType;
         mOverallType = overallType;
         mServerPredictions = serverPredictions;
@@ -220,7 +223,7 @@ public class FormFieldData {
         return mOverallType;
     }
 
-    public String[] getServerPredictions() {
+    public String @Nullable [] getServerPredictions() {
         return mServerPredictions;
     }
 
@@ -249,20 +252,21 @@ public class FormFieldData {
     @CalledByNative
     @VisibleForTesting
     public static FormFieldData createFormFieldData(
-            String name,
-            String label,
-            String value,
-            String autocompleteAttr,
+            @JniType("std::u16string") String name,
+            @JniType("std::u16string") String label,
+            @JniType("std::u16string") String value,
+            @JniType("std::string") String autocompleteAttr,
             boolean shouldAutocomplete,
-            String placeholder,
-            String type,
-            String id,
+            @JniType("std::u16string") String placeholder,
+            @JniType("std::string_view") String type,
+            @JniType("std::u16string") String id,
             @JniType("std::vector<autofill::SelectOption>") List<SelectOption> options,
             int maxLength,
-            String heuristicType,
-            String serverType,
-            String overallType,
-            String[] serverPredictions,
+            @JniType("std::string_view") String heuristicType,
+            @JniType("std::string_view") String serverType,
+            @JniType("std::string") String overallType,
+            @JniType("std::optional<std::vector<std::string_view>>")
+                    String @Nullable [] serverPredictions,
             float left,
             float top,
             float right,
@@ -272,7 +276,7 @@ public class FormFieldData {
             boolean visible,
             boolean isAutofilled,
             boolean isStateOrCountryField,
-            String origin) {
+            @JniType("std::string") String origin) {
         return new FormFieldData(
                 name,
                 label,

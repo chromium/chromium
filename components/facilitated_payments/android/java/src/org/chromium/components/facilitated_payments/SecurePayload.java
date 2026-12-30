@@ -37,7 +37,8 @@ class SecurePayload {
      */
     @CalledByNative
     public static @Nullable SecurePayload create(
-            byte[] actionToken, @JniType("std::vector") List<SecureData> secureData) {
+            @JniType("std::vector<uint8_t>") byte[] actionToken,
+            @JniType("std::vector") List<SecureData> secureData) {
         if (actionToken == null || secureData == null) {
             return null;
         }

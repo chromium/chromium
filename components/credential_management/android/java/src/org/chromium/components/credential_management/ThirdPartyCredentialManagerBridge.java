@@ -56,12 +56,13 @@ class ThirdPartyCredentialManagerBridge {
     @SuppressWarnings("CredentialManagerMisuse")
     @CalledByNative
     void get(
-            @Nullable WebContents webContents,
+            @JniType("content::WebContents*") @Nullable WebContents webContents,
             boolean isAutoSelectAllowed,
             boolean includePasswords,
-            @JniType("std::vector") List<GURL> federations,
-            String origin,
-            Callback<PasswordCredentialResponse> callback) {
+            @JniType("std::vector<GURL>") List<GURL> federations,
+            @JniType("std::string") String origin,
+            @JniType("base::OnceCallback<void(PasswordCredentialResponse)>&&")
+                    Callback<PasswordCredentialResponse> callback) {
         // TODO(crbug.com/419810756): Add support for federated credentials.
         Activity activity = getActivity(webContents);
         if (activity == null) {
@@ -120,11 +121,11 @@ class ThirdPartyCredentialManagerBridge {
 
     @CalledByNative
     void store(
-            @Nullable WebContents webContents,
-            String username,
-            String password,
-            String origin,
-            Callback<Boolean> callback) {
+            @JniType("content::WebContents*") @Nullable WebContents webContents,
+            @JniType("std::u16string") String username,
+            @JniType("std::u16string") String password,
+            @JniType("std::string") String origin,
+            @JniType("base::OnceCallback<void(bool)>&&") Callback<Boolean> callback) {
         Activity activity = getActivity(webContents);
         if (activity == null) {
             callback.onResult(false);

@@ -4,12 +4,14 @@
 
 #include "components/content_capture/android/onscreen_content_provider_android.h"
 
+#include <optional>
+#include <string_view>
 #include <utility>
 
-#include "base/android/jni_array.h"
 #include "base/android/jni_string.h"
 #include "components/content_capture/common/content_capture_features.h"
 #include "content/public/browser/web_contents.h"
+#include "third_party/jni_zero/default_conversions.h"
 #include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
@@ -17,9 +19,6 @@
 #include "components/content_capture/android/jni_headers/ContentCaptureFrame_jni.h"
 #include "components/content_capture/android/jni_headers/OnscreenContentProvider_jni.h"
 
-using base::android::ConvertUTF16ToJavaString;
-using base::android::ConvertUTF8ToJavaString;
-using base::android::ToJavaLongArray;
 using jni_zero::AttachCurrentThread;
 using jni_zero::JavaRef;
 using jni_zero::ScopedJavaLocalRef;
@@ -36,11 +35,9 @@ ScopedJavaLocalRef<JContentCaptureData> ToJavaObjectOfContentCaptureData(
     const ContentCaptureData& data,
     JavaRef<jobject> parent,
     int content_offset_top) {
-  ScopedJavaLocalRef<jstring> jvalue =
-      ConvertUTF16ToJavaString(env, data.value);
   ScopedJavaLocalRef<JContentCaptureData> jdata =
       ContentCaptureDataJni::createContentCaptureData(
-          env, parent, data.id, jvalue, data.bounds.x(),
+          env, parent, data.id, data.value, data.bounds.x(),
           data.bounds.y() + content_offset_top, data.bounds.width(),
           data.bounds.height());
   if (jdata.is_null())
@@ -55,20 +52,23 @@ ScopedJavaLocalRef<JContentCaptureFrame> ToJavaObjectOfContentCaptureFrame(
     JNIEnv* env,
     const ContentCaptureFrame& data,
     int content_offset_top) {
-  ScopedJavaLocalRef<jstring> jurl = ConvertUTF16ToJavaString(env, data.url);
-  ScopedJavaLocalRef<jstring> jtitle;
-  if (!data.title.empty())
-    jtitle = ConvertUTF16ToJavaString(env, data.title);
+  // Empty title and favicon must map to Java null because callers and tests
+  // distinguish null from "" (e.g. omitting the favicon Bundle extra).
+  std::optional<std::u16string_view> title;
+  if (!data.title.empty()) {
+    title = data.title;
+  }
 
-  ScopedJavaLocalRef<jstring> jfavicon;
-  if (!data.favicon.empty())
-    jfavicon = ConvertUTF8ToJavaString(env, data.favicon);
+  std::optional<std::string_view> favicon;
+  if (!data.favicon.empty()) {
+    favicon = data.favicon;
+  }
 
   ScopedJavaLocalRef<JContentCaptureFrame> jdata =
       ContentCaptureFrameJni::createContentCaptureFrame(
-          env, data.id, jurl, data.bounds.x(),
+          env, data.id, data.url, data.bounds.x(),
           data.bounds.y() + content_offset_top, data.bounds.width(),
-          data.bounds.height(), jtitle, jfavicon);
+          data.bounds.height(), title, favicon);
   if (jdata.is_null())
     return jdata;
   for (const auto& child : data.children) {
@@ -188,7 +188,7 @@ void OnscreenContentProviderAndroid::DidRemoveContent(
       java_ref_->getContentOffsetTop(env, web_contents->GetJavaWebContents());
   java_ref_->didRemoveContent(
       env, ToJavaArrayOfContentCaptureFrame(env, session, content_offset_top),
-      ToJavaLongArray(env, data));
+      data);
 }
 
 void OnscreenContentProviderAndroid::DidRemoveSession(
@@ -242,8 +242,7 @@ void OnscreenContentProviderAndroid::DidUpdateSensitivityScore(
   JNIEnv* env = AttachCurrentThread();
   DCHECK(java_ref_.obj());
 
-  java_ref_->didUpdateSensitivityScore(env,
-                                       ConvertUTF8ToJavaString(env, url.spec()),
+  java_ref_->didUpdateSensitivityScore(env, url.spec(),
                                        static_cast<float>(sensitivity_score));
 }
 
@@ -256,10 +255,8 @@ void OnscreenContentProviderAndroid::DidUpdateLanguageDetails(
     return;
   }
 
-  java_ref_->didUpdateLanguageDetails(
-      env, base::android::ConvertUTF8ToJavaString(env, url.spec()),
-      base::android::ConvertUTF8ToJavaString(env, detected_language),
-      static_cast<float>(language_confidence));
+  java_ref_->didUpdateLanguageDetails(env, url.spec(), detected_language,
+                                      static_cast<float>(language_confidence));
 }
 
 void OnscreenContentProviderAndroid::ClearContentCaptureMetadata() {
@@ -273,8 +270,7 @@ void OnscreenContentProviderAndroid::ClearContentCaptureMetadata() {
 
 bool OnscreenContentProviderAndroid::ShouldCapture(const GURL& url) {
   JNIEnv* env = AttachCurrentThread();
-  return java_ref_->shouldCapture(env,
-                                  ConvertUTF8ToJavaString(env, url.spec()));
+  return java_ref_->shouldCapture(env, url.spec());
 }
 
 void OnscreenContentProviderAndroid::OnWebContentsChanged(

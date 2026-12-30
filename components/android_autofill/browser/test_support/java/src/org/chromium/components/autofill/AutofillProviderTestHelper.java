@@ -5,6 +5,7 @@
 package org.chromium.components.autofill;
 
 import org.jni_zero.JNINamespace;
+import org.jni_zero.JniType;
 import org.jni_zero.NativeMethods;
 
 import org.chromium.content_public.browser.WebContents;
@@ -47,9 +48,13 @@ public class AutofillProviderTestHelper {
     @NativeMethods
     interface Natives {
         boolean simulateMainFrameAutofillServerResponseForTesting(
-                WebContents webContents, String[] fieldIds, int[] fieldTypes);
+                @JniType("content::WebContents*") WebContents webContents,
+                @JniType("std::vector<std::u16string>") String[] fieldIds,
+                @JniType("std::vector<int32_t>") int[] fieldTypes);
 
         boolean simulateMainFramePredictionsAutofillServerResponseForTesting(
-                WebContents webContents, String[] fieldIds, int[][] fieldTypes);
+                @JniType("content::WebContents*") WebContents webContents,
+                @JniType("std::vector<std::u16string>") String[] fieldIds,
+                @JniType("std::vector<std::vector<int32_t>>") int[][] fieldTypes);
     }
 }

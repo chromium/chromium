@@ -171,7 +171,7 @@ public class OnscreenContentProvider {
     }
 
     @CalledByNative
-    private void didRemoveContent(Object[] session, long[] data) {
+    private void didRemoveContent(Object[] session, @JniType("std::vector<int64_t>") long[] data) {
         FrameSession frameSession = toFrameSession(session);
         String[] urls = buildUrls(frameSession, null);
         for (ContentCaptureConsumer consumer : mContentCaptureConsumers) {
@@ -225,7 +225,8 @@ public class OnscreenContentProvider {
     }
 
     @CalledByNative
-    private void didUpdateSensitivityScore(String url, float sensitivityScore) {
+    private void didUpdateSensitivityScore(
+            @JniType("std::string") String url, float sensitivityScore) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
             return;
         }
@@ -242,7 +243,9 @@ public class OnscreenContentProvider {
 
     @CalledByNative
     private void didUpdateLanguageDetails(
-            String url, String detectedLanguage, float languageConfidence) {
+            @JniType("std::string") String url,
+            @JniType("std::string") String detectedLanguage,
+            float languageConfidence) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
             return;
         }
@@ -275,7 +278,7 @@ public class OnscreenContentProvider {
     }
 
     @CalledByNative
-    private boolean shouldCapture(String url) {
+    private boolean shouldCapture(@JniType("std::string") String url) {
         String[] urls = new String[] {url};
         for (ContentCaptureConsumer consumer : mContentCaptureConsumers) {
             if (consumer.shouldCapture(urls)) return true;

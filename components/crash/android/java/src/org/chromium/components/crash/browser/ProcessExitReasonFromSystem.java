@@ -14,6 +14,7 @@ import androidx.annotation.RequiresApi;
 import androidx.annotation.VisibleForTesting;
 
 import org.jni_zero.CalledByNative;
+import org.jni_zero.JniType;
 
 import org.chromium.base.ContextUtils;
 import org.chromium.base.metrics.RecordHistogram;
@@ -104,7 +105,7 @@ public class ProcessExitReasonFromSystem {
     }
 
     @CalledByNative
-    private static void recordExitReasonToUma(int pid, String umaName) {
+    private static void recordExitReasonToUma(int pid, @JniType("std::string") String umaName) {
         recordAsEnumHistogram(umaName, getExitReason(pid));
     }
 

@@ -6,6 +6,7 @@ package org.chromium.components.facilitated_payments;
 
 import org.jni_zero.CalledByNative;
 import org.jni_zero.JNINamespace;
+import org.jni_zero.JniType;
 
 import org.chromium.build.annotations.NullMarked;
 
@@ -17,7 +18,7 @@ public class SecureData {
     private final String mValue;
 
     @CalledByNative
-    public SecureData(int key, String value) {
+    public SecureData(int key, @JniType("std::string") String value) {
         this.mKey = key;
         this.mValue = value;
     }

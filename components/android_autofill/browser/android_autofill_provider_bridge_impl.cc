@@ -5,14 +5,15 @@
 #include "components/android_autofill/browser/android_autofill_provider_bridge_impl.h"
 
 #include <string>
+#include <vector>
 
-#include "base/android/jni_array.h"
 #include "base/android/jni_string.h"
 #include "base/containers/span.h"
 #include "base/memory/raw_ref.h"
 #include "components/android_autofill/browser/android_autofill_provider.h"
 #include "components/android_autofill/browser/form_data_android.h"
 #include "content/public/browser/web_contents.h"
+#include "third_party/jni_zero/default_conversions.h"
 #include "third_party/jni_zero/jni_zero.h"
 #include "ui/gfx/geometry/rect_f.h"
 
@@ -21,8 +22,6 @@
 
 namespace autofill {
 
-using base::android::ToJavaArrayOfStrings;
-using base::android::ToJavaIntArray;
 using jni_zero::AttachCurrentThread;
 using jni_zero::JavaRef;
 using jni_zero::ScopedJavaLocalRef;
@@ -133,9 +132,8 @@ void AndroidAutofillProviderBridgeImpl::ShowDatalistPopup(
     labels.push_back(option.text);
   }
 
-  obj->showDatalistPopup(env, ToJavaArrayOfStrings(env, values),
-                         ToJavaArrayOfStrings(env, labels), bounds.x(),
-                         bounds.y(), bounds.width(), bounds.height(), is_rtl);
+  obj->showDatalistPopup(env, values, labels, bounds.x(), bounds.y(),
+                         bounds.width(), bounds.height(), is_rtl);
 }
 
 void AndroidAutofillProviderBridgeImpl::HideDatalistPopup() {
@@ -169,7 +167,7 @@ void AndroidAutofillProviderBridgeImpl::OnFormFieldVisibilitiesDidChange(
     return;
   }
 
-  obj->onFormFieldVisibilitiesDidChange(env, ToJavaIntArray(env, indices));
+  obj->onFormFieldVisibilitiesDidChange(env, indices);
 }
 
 void AndroidAutofillProviderBridgeImpl::OnFormSubmitted(

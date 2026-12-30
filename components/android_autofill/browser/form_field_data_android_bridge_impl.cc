@@ -4,15 +4,18 @@
 
 #include "components/android_autofill/browser/form_field_data_android_bridge_impl.h"
 
+#include <optional>
 #include <string>
 #include <string_view>
+#include <vector>
 
-#include "base/android/jni_array.h"
 #include "base/android/jni_string.h"
+#include "base/containers/to_vector.h"
 #include "components/android_autofill/browser/select_option_android.h"
 #include "components/autofill/core/browser/field_types.h"
 #include "components/autofill/core/common/autofill_util.h"
 #include "components/autofill/core/common/form_field_data.h"
+#include "third_party/jni_zero/default_conversions.h"
 #include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
@@ -22,27 +25,19 @@ namespace autofill {
 
 namespace {
 
-using base::android::ConvertJavaStringToUTF16;
-using base::android::ConvertUTF16ToJavaString;
-using base::android::ConvertUTF8ToJavaString;
-using base::android::ToJavaArrayOfStrings;
 using jni_zero::AttachCurrentThread;
 using jni_zero::ScopedJavaLocalRef;
 
-// Converts the `FieldType`s to strings and returns a Java array of strings.
-// Returns `nullptr` instead if `server_predictions` is empty.
-ScopedJavaLocalRef<JArray<jstring>> ToJavaArrayOfPredictionStrings(
-    JNIEnv* env,
+// Converts the `FieldType`s to strings. Returns `std::nullopt` (Java null) if
+// `server_predictions` is empty because external AutofillHintsService clients
+// check `ViewType.getServerPredictions() != null`.
+std::optional<std::vector<std::string_view>> ToPredictionStrings(
     const std::vector<FieldType>& server_predictions) {
-  if (!server_predictions.empty()) {
-    std::vector<std::string> server_prediction_array;
-    server_prediction_array.reserve(server_predictions.size());
-    for (const auto& p : server_predictions) {
-      server_prediction_array.emplace_back(FieldTypeToString(p));
-    }
-    return ToJavaArrayOfStrings(env, server_prediction_array);
+  if (server_predictions.empty()) {
+    return std::nullopt;
   }
-  return nullptr;
+  return base::ToVector(server_predictions,
+                        [](FieldType p) { return FieldTypeToStringView(p); });
 }
 
 }  // namespace
@@ -63,30 +58,25 @@ FormFieldDataAndroidBridgeImpl::GetOrCreateJavaPeer(
 
   ScopedJavaLocalRef<JFormFieldData> obj =
       FormFieldDataJni::createFormFieldData(
-          env, ConvertUTF16ToJavaString(env, field.name()),
-          ConvertUTF16ToJavaString(env, field.label()),
-          ConvertUTF16ToJavaString(env, field.value()),
-          ConvertUTF8ToJavaString(env, field.autocomplete_attribute()),
-          field.should_autocomplete(),
-          ConvertUTF16ToJavaString(env, field.placeholder()),
-          ConvertUTF8ToJavaString(
-              env, FormControlTypeToString(field.form_control_type())),
-          ConvertUTF16ToJavaString(env, field.id_attribute()), field.options(),
-          field.max_length(),
+          env, field.name(), field.label(), field.value(),
+          field.autocomplete_attribute(), field.should_autocomplete(),
+          field.placeholder(),
+          FormControlTypeToString(field.form_control_type()),
+          field.id_attribute(), field.options(), field.max_length(),
+          // Pass "" for UNKNOWN_TYPE to match FormFieldData's non-null
+          // mHeuristicType; all Java readers treat "" and null identically.
           /*heuristicType=*/field_types.heuristic_type == UNKNOWN_TYPE
-              ? nullptr
-              : ConvertUTF8ToJavaString(
-                    env, FieldTypeToStringView(field_types.heuristic_type)),
-          ConvertUTF8ToJavaString(
-              env, FieldTypeToStringView(field_types.server_type)),
-          ConvertUTF8ToJavaString(env, field_types.overall_type),
-          ToJavaArrayOfPredictionStrings(env, field_types.server_predictions),
+              ? std::string_view()
+              : FieldTypeToStringView(field_types.heuristic_type),
+          FieldTypeToStringView(field_types.server_type),
+          field_types.overall_type,
+          ToPredictionStrings(field_types.server_predictions),
           field.bounds().x(), field.bounds().y(), field.bounds().right(),
           field.bounds().bottom(), field.datalist_options(),
           field.is_focusable(), field.is_visible(),
           field.is_autofilled_according_to_renderer(),
           FormFieldDataAndroid::IsStateOrCountryField(field, field_types),
-          ConvertUTF8ToJavaString(env, field.origin().Serialize()));
+          field.origin().Serialize());
   java_ref_ = jni_zero::ScopedJavaGlobalWeakRef<JFormFieldData>(env, obj);
   return obj;
 }
@@ -103,10 +93,7 @@ void FormFieldDataAndroidBridgeImpl::UpdateFieldFromJava(FormFieldData& field) {
   // set here so that the form is sent to the renderer and the renderer is able
   // to fill them and update the background accordingly.
   field.set_is_autofilled_according_to_renderer(obj->isAutofilled(env));
-  if (ScopedJavaLocalRef<jstring> jvalue = obj->getValue(env);
-      !jvalue.is_null()) {
-    field.set_value(ConvertJavaStringToUTF16(env, jvalue));
-  }
+  field.set_value(obj->getValue(env));
 }
 
 void FormFieldDataAndroidBridgeImpl::UpdateFieldTypes(
@@ -118,12 +105,9 @@ void FormFieldDataAndroidBridgeImpl::UpdateFieldTypes(
     return;
   }
 
-  obj->updateFieldTypes(
-      env,
-      ConvertUTF8ToJavaString(env,
-                              FieldTypeToStringView(field_types.server_type)),
-      ConvertUTF8ToJavaString(env, field_types.overall_type),
-      ToJavaArrayOfPredictionStrings(env, field_types.server_predictions));
+  obj->updateFieldTypes(env, FieldTypeToStringView(field_types.server_type),
+                        field_types.overall_type,
+                        ToPredictionStrings(field_types.server_predictions));
 }
 
 void FormFieldDataAndroidBridgeImpl::UpdateValue(std::u16string_view value) {
@@ -133,7 +117,7 @@ void FormFieldDataAndroidBridgeImpl::UpdateValue(std::u16string_view value) {
     return;
   }
 
-  obj->updateValue(env, ConvertUTF16ToJavaString(env, value));
+  obj->updateValue(env, value);
 }
 
 void FormFieldDataAndroidBridgeImpl::UpdateFocusable(bool visible) {

@@ -40,19 +40,15 @@ static void JNI_ContentCaptureTestSupport_DisableGetFaviconFromWebContents() {
 }
 
 static void JNI_ContentCaptureTestSupport_SimulateDidUpdateFaviconURL(
-    JNIEnv* env,
-    jni_zero::JavaRef<JWebContents> jwebContents,
-    jni_zero::JavaRef<jstring> jfaviconJson) {
-  content::WebContents* web_contents =
-      content::WebContents::FromJavaWebContents(jwebContents);
+    content::WebContents* web_contents,
+    const std::string& favicon_json) {
   CHECK(web_contents);
   OnscreenContentProvider* provider =
       OnscreenContentProvider::FromWebContents(web_contents);
   CHECK(provider);
 
-  std::string json = base::android::ConvertJavaStringToUTF8(env, jfaviconJson);
-  std::optional<base::Value> root =
-      base::JSONReader::Read(json, base::JSON_PARSE_CHROMIUM_EXTENSIONS);
+  std::optional<base::Value> root = base::JSONReader::Read(
+      favicon_json, base::JSON_PARSE_CHROMIUM_EXTENSIONS);
   CHECK(root);
   CHECK(root->is_list());
   std::vector<blink::mojom::FaviconURLPtr> favicon_urls;

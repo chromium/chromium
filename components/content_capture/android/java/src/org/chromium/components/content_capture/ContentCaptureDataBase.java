@@ -47,8 +47,10 @@ public abstract class ContentCaptureDataBase {
         mChildren.add(data);
     }
 
-    /** @return the text shall be set to ViewStructure.setText(). */
-    public abstract String getText();
+    /**
+     * @return the text shall be set to ViewStructure.setText().
+     */
+    public abstract @Nullable String getText();
 
     @Override
     public String toString() {

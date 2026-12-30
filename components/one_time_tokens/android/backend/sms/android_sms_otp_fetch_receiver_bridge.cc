@@ -5,6 +5,7 @@
 #include "components/one_time_tokens/android/backend/sms/android_sms_otp_fetch_receiver_bridge.h"
 
 #include <string>
+#include <utility>
 
 #include "base/android/jni_string.h"
 #include "base/memory/ptr_util.h"
@@ -72,15 +73,13 @@ void AndroidSmsOtpFetchReceiverBridge::SetConsumer(
 }
 
 void AndroidSmsOtpFetchReceiverBridge::OnOtpValueRetrieved(
-    JNIEnv* env,
-    jni_zero::JavaRef<jstring> otp_value) {
+    std::string&& otp_value) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(main_sequence_checker_);
 
   if (!consumer_) {
     return;
   }
-  consumer_->OnOtpValueRetrieved(
-      base::android::ConvertJavaStringToUTF8(env, otp_value));
+  consumer_->OnOtpValueRetrieved(std::move(otp_value));
 }
 
 void AndroidSmsOtpFetchReceiverBridge::OnOtpValueRetrievalError(

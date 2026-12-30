@@ -4,6 +4,7 @@
 package org.chromium.components.content_capture;
 
 import org.jni_zero.JNINamespace;
+import org.jni_zero.JniType;
 import org.jni_zero.NativeMethods;
 
 import org.chromium.content_public.browser.WebContents;
@@ -23,6 +24,8 @@ public class ContentCaptureTestSupport {
     interface Natives {
         void disableGetFaviconFromWebContents();
 
-        void simulateDidUpdateFaviconURL(WebContents webContents, String faviconJson);
+        void simulateDidUpdateFaviconURL(
+                @JniType("content::WebContents*") WebContents webContents,
+                @JniType("std::string") String faviconJson);
     }
 }

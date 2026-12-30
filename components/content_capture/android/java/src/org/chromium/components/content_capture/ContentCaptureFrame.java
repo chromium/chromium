@@ -9,27 +9,31 @@ import android.graphics.Rect;
 import androidx.annotation.VisibleForTesting;
 
 import org.jni_zero.CalledByNative;
+import org.jni_zero.JniType;
 
 import org.chromium.build.annotations.NullMarked;
+import org.chromium.build.annotations.Nullable;
 
-/** The class is Java's representative of components/content_capture/browser/content_capture_frame.h */
+/**
+ * The class is Java's representative of components/content_capture/browser/content_capture_frame.h
+ */
 @NullMarked
 public class ContentCaptureFrame extends ContentCaptureDataBase {
     private final String mUrl;
-    private final String mTitle;
-    private final String mFavicon;
+    private final @Nullable String mTitle;
+    private final @Nullable String mFavicon;
 
     @CalledByNative
     @VisibleForTesting
     public static ContentCaptureFrame createContentCaptureFrame(
             long id,
-            String value,
+            @JniType("std::u16string") String value,
             int x,
             int y,
             int width,
             int height,
-            String title,
-            String favicon) {
+            @JniType("std::optional<std::u16string_view>") @Nullable String title,
+            @JniType("std::optional<std::string_view>") @Nullable String favicon) {
         return new ContentCaptureFrame(id, value, x, y, width, height, title, favicon);
     }
 
@@ -40,8 +44,8 @@ public class ContentCaptureFrame extends ContentCaptureDataBase {
             int y,
             int width,
             int height,
-            String title,
-            String favicon) {
+            @Nullable String title,
+            @Nullable String favicon) {
         super(id, new Rect(x, y, x + width, y + height));
         mUrl = value;
         mTitle = title;
@@ -52,11 +56,11 @@ public class ContentCaptureFrame extends ContentCaptureDataBase {
         return mUrl;
     }
 
-    public String getTitle() {
+    public @Nullable String getTitle() {
         return mTitle;
     }
 
-    public String getFavicon() {
+    public @Nullable String getFavicon() {
         return mFavicon;
     }
 
@@ -71,7 +75,7 @@ public class ContentCaptureFrame extends ContentCaptureDataBase {
     }
 
     @Override
-    public String getText() {
+    public @Nullable String getText() {
         return getTitle();
     }
 }

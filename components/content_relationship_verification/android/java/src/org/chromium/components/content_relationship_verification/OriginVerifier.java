@@ -273,7 +273,8 @@ public abstract class OriginVerifier {
     /** Called asynchronously by OriginVerifierJni.get().verifyOrigin. */
     @VisibleForTesting
     @CalledByNative
-    public void onOriginVerificationResult(String originAsString, int result) {
+    public void onOriginVerificationResult(
+            @JniType("std::string") String originAsString, int result) {
         Origin origin = Origin.createOrThrow(originAsString);
         switch (result) {
             case RelationshipCheckResult.SUCCESS:
@@ -411,10 +412,11 @@ public abstract class OriginVerifier {
 
         boolean verifyOrigin(
                 JniPtr<NativeOriginVerifier> self,
-                String packageName,
-                String @Nullable [] signatureFingerprint,
-                String origin,
-                String relationship,
-                @Nullable WebContents webContents);
+                @JniType("std::string") String packageName,
+                @JniType("std::optional<std::vector<std::string>>")
+                        String @Nullable [] signatureFingerprint,
+                @JniType("std::string") String origin,
+                @JniType("std::string") String relationship,
+                @JniType("content::WebContents*") @Nullable WebContents webContents);
     }
 }

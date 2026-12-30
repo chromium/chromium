@@ -6,6 +6,7 @@
 #define COMPONENTS_ONE_TIME_TOKENS_ANDROID_BACKEND_SMS_ANDROID_SMS_OTP_FETCH_RECEIVER_BRIDGE_H_
 
 #include <memory>
+#include <string>
 
 #include "base/memory/weak_ptr.h"
 #include "base/sequence_checker.h"
@@ -35,7 +36,7 @@ class AndroidSmsOtpFetchReceiverBridge
   void SetConsumer(base::WeakPtr<Consumer> consumer) override;
 
   // Called via JNI on the UI thread when OTP retrieval succeeds.
-  void OnOtpValueRetrieved(JNIEnv* env, jni_zero::JavaRef<jstring> otp_value);
+  void OnOtpValueRetrieved(std::string&& otp_value);
 
   // Called via JNI on the UI thread when OTP retrieval fails.
   void OnOtpValueRetrievalError(int32_t api_error_code);

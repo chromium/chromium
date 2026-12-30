@@ -53,7 +53,7 @@ public abstract class PlatformAPIWrapper {
             ContentCaptureSession session, AutofillId autofillId, long[] ids);
 
     public abstract void notifyViewTextChanged(
-            ContentCaptureSession session, AutofillId autofillId, String newContent);
+            ContentCaptureSession session, AutofillId autofillId, @Nullable String newContent);
 
     public abstract void notifyFaviconUpdated(
             ContentCaptureSession session, @Nullable String favicon);

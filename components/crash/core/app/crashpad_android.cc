@@ -15,8 +15,10 @@
 #include <array>
 #include <optional>
 #include <set>
+#include <string>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 #include "base/android/android_info.h"
 #include "base/android/apk_info.h"
@@ -62,6 +64,7 @@
 #include "third_party/crashpad/crashpad/util/linux/scoped_pr_set_dumpable.h"
 #include "third_party/crashpad/crashpad/util/misc/from_pointer_cast.h"
 #include "third_party/crashpad/crashpad/util/posix/signals.h"
+#include "third_party/jni_zero/default_conversions.h"
 #include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
@@ -365,14 +368,11 @@ void MakePackagePaths(bool use_64_bit,
                       std::string* libpath) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
 
-  jni_zero::ScopedJavaLocalRef<jstring> arch =
-      base::android::ConvertUTF8ToJavaString(
-          env, std::string_view(GetTargetAbi(use_64_bit)));
-  jni_zero::ScopedJavaLocalRef<JArray<jstring>> paths =
-      PackagePathsJni::makePackagePaths(env, arch, is_same_bitness);
+  std::vector<std::string> paths = PackagePathsJni::makePackagePaths(
+      env, GetTargetAbi(use_64_bit), is_same_bitness);
 
-  *classpath = base::android::ConvertJavaStringToUTF8(env, paths.Get(env, 0));
-  *libpath = base::android::ConvertJavaStringToUTF8(env, paths.Get(env, 1));
+  *classpath = std::move(paths[0]);
+  *libpath = std::move(paths[1]);
 }
 
 void BuildHandlerArgs(CrashReporterClient* crash_reporter_client,

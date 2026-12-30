@@ -7,12 +7,12 @@
 #include <optional>
 
 #include "base/android/callback_android.h"
-#include "base/android/jni_array.h"
 #include "base/android/jni_string.h"
 #include "base/functional/bind.h"
 #include "components/bookmarks/browser/bookmark_node.h"
 #include "components/commerce/core/feature_utils.h"
 #include "components/commerce/core/subscriptions/commerce_subscription.h"
+#include "third_party/jni_zero/default_conversions.h"
 #include "third_party/jni_zero/jni_zero.h"
 #include "url/android/gurl_android.h"
 #include "url/gurl.h"
@@ -21,7 +21,6 @@
 #include "components/commerce/core/android/core_jni/DiscountInfo_jni.h"
 #include "components/commerce/core/android/core_jni/ShoppingService_jni.h"
 
-using base::android::ConvertUTF8ToJavaString;
 using base::android::RunBooleanCallbackAndroid;
 using jni_zero::JavaRef;
 using jni_zero::ScopedJavaGlobalRef;
@@ -36,29 +35,16 @@ ScopedJavaLocalRef<JCommerceSubscription> ToJavaObject(
     const CommerceSubscription& sub) {
   return ShoppingServiceJni::createSubscription(
       env, static_cast<int>(sub.type), static_cast<int>(sub.id_type),
-      static_cast<int>(sub.management_type),
-      ConvertUTF8ToJavaString(env, sub.id));
+      static_cast<int>(sub.management_type), sub.id);
 }
 
 ScopedJavaLocalRef<JDiscountInfo> ConvertToJavaDiscountInfo(
     JNIEnv* env,
     const DiscountInfo& info) {
-  ScopedJavaLocalRef<jstring> terms_and_conditions_java_string =
-      info.terms_and_conditions.has_value()
-          ? ConvertUTF8ToJavaString(env, info.terms_and_conditions.value())
-          : nullptr;
-  ScopedJavaLocalRef<jstring> discount_code_java_string =
-      info.discount_code.has_value()
-          ? ConvertUTF8ToJavaString(env, info.discount_code.value())
-          : nullptr;
-
   return DiscountInfoJni::New(
       env, static_cast<int>(info.cluster_type), static_cast<int>(info.type),
-      ConvertUTF8ToJavaString(env, info.language_code),
-      ConvertUTF8ToJavaString(env, info.description_detail),
-      terms_and_conditions_java_string,
-      ConvertUTF8ToJavaString(env, info.value_in_text),
-      discount_code_java_string, info.id, info.is_merchant_wide,
+      info.language_code, info.description_detail, info.terms_and_conditions,
+      info.value_in_text, info.discount_code, info.id, info.is_merchant_wide,
       info.expiry_time_sec.has_value(), info.expiry_time_sec.value_or(0),
       info.offer_id);
 }
@@ -125,14 +111,10 @@ ShoppingServiceAndroid::GetAvailableProductInfoForUrl(JNIEnv* env,
   ScopedJavaLocalRef<JShoppingService_ProductInfo> info_java_object(nullptr);
   if (info.has_value()) {
     info_java_object = ShoppingServiceJni::createProductInfo(
-        env, ConvertUTF8ToJavaString(env, info->title),
-        url::GURLAndroid::FromNativeGURL(env, GURL(info->image_url)),
-        info->product_cluster_id.has_value(),
+        env, info->title, info->image_url, info->product_cluster_id.has_value(),
         info->product_cluster_id.value_or(0), info->offer_id.has_value(),
-        info->offer_id.value_or(0),
-        ConvertUTF8ToJavaString(env, info->currency_code), info->amount_micros,
-        ConvertUTF8ToJavaString(env, info->country_code),
-        info->previous_amount_micros.has_value(),
+        info->offer_id.value_or(0), info->currency_code, info->amount_micros,
+        info->country_code, info->previous_amount_micros.has_value(),
         info->previous_amount_micros.value_or(0));
   }
 
@@ -147,14 +129,10 @@ void ShoppingServiceAndroid::HandleProductInfoCallback(
   ScopedJavaLocalRef<JShoppingService_ProductInfo> info_java_object(nullptr);
   if (info.has_value()) {
     info_java_object = ShoppingServiceJni::createProductInfo(
-        env, ConvertUTF8ToJavaString(env, info->title),
-        url::GURLAndroid::FromNativeGURL(env, GURL(info->image_url)),
-        info->product_cluster_id.has_value(),
+        env, info->title, info->image_url, info->product_cluster_id.has_value(),
         info->product_cluster_id.value_or(0), info->offer_id.has_value(),
-        info->offer_id.value_or(0),
-        ConvertUTF8ToJavaString(env, info->currency_code), info->amount_micros,
-        ConvertUTF8ToJavaString(env, info->country_code),
-        info->previous_amount_micros.has_value(),
+        info->offer_id.value_or(0), info->currency_code, info->amount_micros,
+        info->country_code, info->previous_amount_micros.has_value(),
         info->previous_amount_micros.value_or(0));
   }
 
@@ -227,24 +205,18 @@ void ShoppingServiceAndroid::HandlePriceInsightsInfoCallback(
         nullptr;
     for (const auto& point : info->catalog_history_prices) {
       j_price_points = ShoppingServiceJni::createPricePointAndAddToList(
-          env, j_price_points, ConvertUTF8ToJavaString(env, std::get<0>(point)),
-          std::get<1>(point));
+          env, j_price_points, std::get<0>(point), std::get<1>(point));
     }
 
     info_java_object = ShoppingServiceJni::createPriceInsightsInfo(
         env, info->product_cluster_id.has_value(),
-        info->product_cluster_id.value_or(0),
-        ConvertUTF8ToJavaString(env, info->currency_code),
+        info->product_cluster_id.value_or(0), info->currency_code,
         info->typical_low_price_micros.has_value(),
         info->typical_low_price_micros.value_or(0),
         info->typical_high_price_micros.has_value(),
-        info->typical_high_price_micros.value_or(0),
-        info->catalog_attributes.has_value(),
-        ConvertUTF8ToJavaString(env, info->catalog_attributes.value_or("")),
-        j_price_points, info->jackpot_url.has_value(),
-        url::GURLAndroid::FromNativeGURL(env,
-                                         info->jackpot_url.value_or(GURL())),
-        static_cast<int>(info->price_bucket), info->has_multiple_catalogs);
+        info->typical_high_price_micros.value_or(0), info->catalog_attributes,
+        j_price_points, info->jackpot_url, static_cast<int>(info->price_bucket),
+        info->has_multiple_catalogs);
   }
 
   ShoppingServiceJni::runPriceInsightsInfoCallback(
@@ -405,7 +377,7 @@ void ShoppingServiceAndroid::GetAllPriceTrackedBookmarks(
           ids.push_back(bookmark->id());
         }
         ShoppingServiceJni::runGetAllPriceTrackedBookmarksCallback(
-            env, callback, base::android::ToJavaLongArray(env, ids));
+            env, callback, ids);
       },
       ScopedJavaGlobalRef<JCallback<JList<JBookmarkId>>>(j_callback)));
 }

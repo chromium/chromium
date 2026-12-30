@@ -67,7 +67,7 @@ public class PlatformAPIWrapperImpl extends PlatformAPIWrapper {
 
     @Override
     public void notifyViewTextChanged(
-            ContentCaptureSession session, AutofillId autofillId, String newContent) {
+            ContentCaptureSession session, AutofillId autofillId, @Nullable String newContent) {
         session.notifyViewTextChanged(autofillId, newContent);
     }
 

@@ -9,6 +9,7 @@ import android.graphics.Rect;
 import androidx.annotation.VisibleForTesting;
 
 import org.jni_zero.CalledByNative;
+import org.jni_zero.JniType;
 
 import org.chromium.build.annotations.NullMarked;
 
@@ -20,7 +21,13 @@ public class ContentCaptureData extends ContentCaptureDataBase {
     @CalledByNative
     @VisibleForTesting
     public static ContentCaptureData createContentCaptureData(
-            Object parent, long id, String value, int x, int y, int width, int height) {
+            Object parent,
+            long id,
+            @JniType("std::u16string") String value,
+            int x,
+            int y,
+            int width,
+            int height) {
         ContentCaptureData data = new ContentCaptureData(id, value, x, y, width, height);
         if (parent != null) {
             ((ContentCaptureDataBase) parent).addChild(data);

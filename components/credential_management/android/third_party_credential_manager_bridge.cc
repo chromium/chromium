@@ -7,6 +7,7 @@
 #include <jni.h>
 
 #include <memory>
+#include <utility>
 #include <variant>
 
 #include "base/android/callback_android.h"
@@ -15,6 +16,7 @@
 #include "base/functional/bind.h"
 #include "content/public/browser/browser_thread.h"
 #include "content/public/browser/web_contents.h"
+#include "third_party/jni_zero/default_conversions.h"
 #include "third_party/jni_zero/jni_zero.h"
 #include "url/android/gurl_android.h"
 #include "url/gurl.h"
@@ -24,7 +26,6 @@
 
 namespace credential_management {
 
-using base::android::ConvertJavaStringToUTF8;
 using JniDelegate = ThirdPartyCredentialManagerBridge::JniDelegate;
 
 void OnPasswordCredentialReceived(
@@ -71,18 +72,9 @@ class JniDelegateImpl : public JniDelegate {
            base::OnceCallback<void(PasswordCredentialResponse)>
                completion_callback) override {
     JNIEnv* env = jni_zero::AttachCurrentThread();
-    std::vector<jni_zero::ScopedJavaLocalRef<JGURL>> federations_array;
-    federations_array.reserve(federations.size());
-    for (const GURL& federation : federations) {
-      federations_array.push_back(
-          url::GURLAndroid::FromNativeGURL(env, federation));
-    }
-    GetOrCreateBridge()->get(
-        env, web_contents.GetJavaWebContents(), is_auto_select_allowed,
-        include_passwords, federations_array,
-        base::android::ConvertUTF8ToJavaString(env, origin),
-        jni_zero::ToJniType<JCallback<JPasswordCredentialResponse>>(
-            std::move(completion_callback)));
+    GetOrCreateBridge()->get(env, &web_contents, is_auto_select_allowed,
+                             include_passwords, federations, origin,
+                             std::move(completion_callback));
   }
 
   void Store(content::WebContents& web_contents,
@@ -91,13 +83,8 @@ class JniDelegateImpl : public JniDelegate {
              const std::string& origin,
              base::OnceCallback<void(bool)> completion_callback) override {
     JNIEnv* env = jni_zero::AttachCurrentThread();
-    GetOrCreateBridge()->store(
-        env, web_contents.GetJavaWebContents(),
-        base::android::ConvertUTF16ToJavaString(env, username),
-        base::android::ConvertUTF16ToJavaString(env, password),
-        base::android::ConvertUTF8ToJavaString(env, origin),
-        jni_zero::ToJniType<JCallback<JBoolean>>(
-            std::move(completion_callback)));
+    GetOrCreateBridge()->store(env, &web_contents, username, password, origin,
+                               std::move(completion_callback));
   }
 
   void Cancel() override {

@@ -3,12 +3,13 @@
 // found in the LICENSE file.
 
 #include <algorithm>
+#include <cstdint>
 #include <iterator>
 #include <memory>
 #include <string>
 #include <vector>
 
-#include "base/android/jni_array.h"
+#include "base/android/jni_string.h"
 #include "base/base64.h"
 #include "base/containers/to_vector.h"
 #include "components/android_autofill/browser/autofill_provider.h"
@@ -20,6 +21,7 @@
 #include "components/autofill/core/browser/foundations/autofill_manager_test_api.h"
 #include "components/autofill/core/browser/test_utils/autofill_test_util.h"
 #include "content/public/browser/web_contents.h"
+#include "third_party/jni_zero/default_conversions.h"
 #include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
@@ -40,24 +42,6 @@ AutofillManager* GetAutofillManager(content::WebContents* web_contents,
     }
   }
   return nullptr;
-}
-
-AutofillManager* ToMainFrameAutofillManager(
-    jni_zero::JavaRef<JWebContents> jweb_contents) {
-  content::WebContents* web_contents =
-      content::WebContents::FromJavaWebContents(jweb_contents);
-  CHECK(web_contents);
-  return GetAutofillManager(web_contents, web_contents->GetPrimaryMainFrame());
-}
-
-std::vector<std::u16string> ToFieldIds(
-    JNIEnv* env,
-    jni_zero::JavaRef<JArray<jstring>> jfield_ids) {
-  std::vector<std::u16string> field_ids;
-  for (int32_t i = 0; i < jfield_ids.GetLength(env); ++i) {
-    field_ids.push_back(jfield_ids.GetAs<std::u16string>(env, i));
-  }
-  return field_ids;
 }
 
 // Returns the first form cached by `manager` that has a field for each id of
@@ -88,11 +72,13 @@ const FormStructure* FindFormWithFieldIds(
 // AutofillManager has not parsed a form with all `field_ids` yet. Callers are
 // expected to retry until this returns true.
 bool SimulateServerResponse(
-    jni_zero::JavaRef<JWebContents> jweb_contents,
+    content::WebContents* web_contents,
     const std::vector<std::u16string>& field_ids,
     const std::vector<std::vector<FieldType>>& field_predictions) {
   CHECK_EQ(field_ids.size(), field_predictions.size());
-  AutofillManager* autofill_manager = ToMainFrameAutofillManager(jweb_contents);
+  CHECK(web_contents);
+  AutofillManager* autofill_manager =
+      GetAutofillManager(web_contents, web_contents->GetPrimaryMainFrame());
   if (!autofill_manager) {
     return false;
   }
@@ -127,36 +113,29 @@ bool SimulateServerResponse(
 
 static bool
 JNI_AutofillProviderTestHelper_SimulateMainFrameAutofillServerResponseForTesting(
-    JNIEnv* env,
-    jni_zero::JavaRef<JWebContents> jweb_contents,
-    jni_zero::JavaRef<JArray<jstring>> jfield_ids,
-    jni_zero::JavaRef<JArray<int32_t>> jfield_types) {
+    content::WebContents* web_contents,
+    const std::vector<std::u16string>& field_ids,
+    const std::vector<int32_t>& field_types) {
   std::vector<std::vector<FieldType>> field_predictions =
-      base::ToVector(jfield_types.CreateViewCritical(env), [](int32_t type) {
+      base::ToVector(field_types, [](int32_t type) {
         return std::vector<FieldType>{
             ToSafeFieldType(type).value_or(NO_SERVER_DATA)};
       });
-  return SimulateServerResponse(jweb_contents, ToFieldIds(env, jfield_ids),
-                                field_predictions);
+  return SimulateServerResponse(web_contents, field_ids, field_predictions);
 }
 
 static bool
 JNI_AutofillProviderTestHelper_SimulateMainFramePredictionsAutofillServerResponseForTesting(
-    JNIEnv* env,
-    jni_zero::JavaRef<JWebContents> jweb_contents,
-    jni_zero::JavaRef<JArray<jstring>> jfield_ids,
-    jni_zero::JavaRef<JArray<JArray<int32_t>>> jfield_types) {
-  std::vector<std::vector<FieldType>> field_predictions;
-  for (int32_t i = 0; i < jfield_types.GetLength(env); ++i) {
-    jni_zero::ScopedJavaLocalRef<JArray<int32_t>> field_types_jarray =
-        jfield_types.Get(env, i);
-    field_predictions.push_back(base::ToVector(
-        field_types_jarray.CreateViewCritical(env), [](int32_t type) {
+    content::WebContents* web_contents,
+    const std::vector<std::u16string>& field_ids,
+    const std::vector<std::vector<int32_t>>& field_types) {
+  std::vector<std::vector<FieldType>> field_predictions =
+      base::ToVector(field_types, [](const std::vector<int32_t>& types) {
+        return base::ToVector(types, [](int32_t type) {
           return ToSafeFieldType(type).value_or(NO_SERVER_DATA);
-        }));
-  }
-  return SimulateServerResponse(jweb_contents, ToFieldIds(env, jfield_ids),
-                                field_predictions);
+        });
+      });
+  return SimulateServerResponse(web_contents, field_ids, field_predictions);
 }
 
 }  // namespace autofill

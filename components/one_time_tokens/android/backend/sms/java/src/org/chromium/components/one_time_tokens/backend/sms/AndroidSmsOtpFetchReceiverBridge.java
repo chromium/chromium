@@ -11,6 +11,7 @@ import com.google.android.gms.common.api.CommonStatusCodes;
 
 import org.jni_zero.CalledByNative;
 import org.jni_zero.JNINamespace;
+import org.jni_zero.JniType;
 import org.jni_zero.NativeClassQualifiedName;
 import org.jni_zero.NativeMethods;
 
@@ -82,7 +83,9 @@ class AndroidSmsOtpFetchReceiverBridge {
     @NativeMethods
     interface Natives {
         @NativeClassQualifiedName("one_time_tokens::AndroidSmsOtpFetchReceiverBridge")
-        void onOtpValueRetrieved(long nativeAndroidSmsOtpFetchReceiverBridge, String otpValue);
+        void onOtpValueRetrieved(
+                long nativeAndroidSmsOtpFetchReceiverBridge,
+                @JniType("std::string") String otpValue);
 
         @NativeClassQualifiedName("one_time_tokens::AndroidSmsOtpFetchReceiverBridge")
         void onOtpValueRetrievalError(

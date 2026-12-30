@@ -9,6 +9,7 @@ import android.content.pm.PackageManager;
 import android.text.TextUtils;
 
 import org.jni_zero.CalledByNative;
+import org.jni_zero.JniType;
 
 import org.chromium.base.PackageUtils;
 import org.chromium.build.annotations.NullMarked;
@@ -34,7 +35,8 @@ public abstract class PackagePaths {
      *     wrong-bitness system libraries.
      */
     @CalledByNative
-    public static String[] makePackagePaths(String arch, boolean isSameBitness) {
+    public static @JniType("std::vector<std::string>") String[] makePackagePaths(
+            @JniType("std::string_view") String arch, boolean isSameBitness) {
         PackageInfo pi =
                 PackageUtils.getApplicationPackageInfo(
                         PackageManager.GET_SHARED_LIBRARY_FILES

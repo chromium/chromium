@@ -5,6 +5,7 @@
 package org.chromium.components.commerce.core;
 
 import org.jni_zero.CalledByNative;
+import org.jni_zero.JniType;
 
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
@@ -31,11 +32,11 @@ public final class DiscountInfo {
     public DiscountInfo(
             @DiscountClusterType int clusterType,
             @DiscountType int type,
-            String languageCode,
-            String descriptionDetail,
-            @Nullable String termsAndConditions,
-            String valueInText,
-            @Nullable String discountCode,
+            @JniType("std::string") String languageCode,
+            @JniType("std::string") String descriptionDetail,
+            @JniType("std::optional<std::string>") @Nullable String termsAndConditions,
+            @JniType("std::string") String valueInText,
+            @JniType("std::optional<std::string>") @Nullable String discountCode,
             long id,
             boolean isMerchantWide,
             boolean hasExpiryTime,

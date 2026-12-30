@@ -6,6 +6,7 @@
 
 #include <array>
 #include <optional>
+#include <string_view>
 
 #include "base/android/jni_string.h"
 #include "components/crash/core/common/crash_key.h"
@@ -38,15 +39,13 @@ JavaCrashKey& GetCrashKey(int32_t index) {
 
 void SetAndroidCrashKey(CrashKeyIndex index, const std::string& value) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  CrashKeysJni::getInstance(env)->set(
-      env, static_cast<int32_t>(index),
-      base::android::ConvertUTF8ToJavaString(env, value));
+  CrashKeysJni::getInstance(env)->set(env, static_cast<int32_t>(index), value);
 }
 
 void ClearAndroidCrashKey(CrashKeyIndex index) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
   CrashKeysJni::getInstance(env)->set(env, static_cast<int32_t>(index),
-                                      /*value=*/nullptr);
+                                      /*value=*/std::nullopt);
 }
 
 void FlushAndroidCrashKeys() {

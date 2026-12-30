@@ -469,7 +469,8 @@ public class AutofillProvider {
      * @param indices the indices of the fields with visibility changes.
      */
     @CalledByNative
-    private void onFormFieldVisibilitiesDidChange(int[] indices) {
+    private void onFormFieldVisibilitiesDidChange(
+            @JniType("base::span<const int32_t>") int[] indices) {
         if (mRequest == null || indices.length == 0) return;
 
         mAutofillUMA.onFieldChangedVisibility();
@@ -640,8 +641,8 @@ public class AutofillProvider {
 
     @CalledByNative
     protected void showDatalistPopup(
-            String[] datalistValues,
-            String[] datalistLabels,
+            @JniType("std::vector<std::u16string>") String[] datalistValues,
+            @JniType("std::vector<std::u16string>") String[] datalistLabels,
             float x,
             float y,
             float width,

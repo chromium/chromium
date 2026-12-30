@@ -31,7 +31,7 @@ public class ViewType implements Parcelable {
     /** The type computed overall type. The valid types are the same as for mServerType. */
     public final String mOverallType;
 
-    private final String[] mServerPredictions;
+    private final String @Nullable [] mServerPredictions;
 
     public static final Parcelable.Creator<ViewType> CREATOR =
             new Parcelable.Creator<>() {
@@ -50,7 +50,7 @@ public class ViewType implements Parcelable {
             @Nullable AutofillId id,
             String serverType,
             String overallType,
-            String[] serverPredictions) {
+            String @Nullable [] serverPredictions) {
         mAutofillId = id;
         mServerType = serverType;
         mOverallType = overallType;
@@ -61,7 +61,7 @@ public class ViewType implements Parcelable {
         mAutofillId = AutofillId.CREATOR.createFromParcel(in);
         mServerType = assertNonNull(in.readString());
         mOverallType = assertNonNull(in.readString());
-        mServerPredictions = assertNonNull(in.createStringArray());
+        mServerPredictions = in.createStringArray();
     }
 
     @Override
@@ -82,9 +82,9 @@ public class ViewType implements Parcelable {
 
     /**
      * @return the server predictions, they are in the order of the confidence. The mServerType
-     * shall be used if the server predictions aren't available.
+     *     shall be used if the server predictions aren't available.
      */
-    public String[] getServerPredictions() {
+    public String @Nullable [] getServerPredictions() {
         return mServerPredictions;
     }
 }
