@@ -260,6 +260,9 @@ BASE_DECLARE_FEATURE(kStarterPackExpansion);
 BASE_DECLARE_FEATURE(kStarterPackIPH);
 BASE_DECLARE_FEATURE(kAiModeStartPack);
 BASE_DECLARE_FEATURE(kFeaturedAgentExtensionSearch);
+BASE_DECLARE_FEATURE(kFeaturedAgentFrecencyRanking);
+inline constexpr base::FeatureParam<int> kFeaturedAgentFrecencyHalfLifeDays{
+    &kFeaturedAgentFrecencyRanking, "half_life_days", 7};
 
 // Search and Suggest requests and params.
 BASE_DECLARE_FEATURE(kAblateSearchProviderWarmup);

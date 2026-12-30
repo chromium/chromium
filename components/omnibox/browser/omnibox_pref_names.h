@@ -49,6 +49,12 @@ inline constexpr char kDismissedGeminiIph[] = "omnibox.dismissed_gemini_iph";
 inline constexpr char kDismissedHistoryScopePromo[] =
     "omnibox.dismissed_history_scope_promo";
 
+// A non-syncable dictionary pref storing per-agent frecency state (decayed
+// score and last-used timestamp, keyed by stable starter pack or extension ID)
+// for ranking the featured '@' agent pool. Stores no prompts, URLs, or
+// keywords.
+inline constexpr char kFeaturedAgentUsage[] = "omnibox.featured_agent_usage";
+
 inline constexpr char kFocusedSrpWebCount[] = "omnibox.focused_srp_web_count";
 
 // Boolean that specifies whether the omnibox should be positioned at the bottom

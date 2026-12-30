@@ -49,6 +49,8 @@ void RegisterProfilePrefs(PrefRegistrySimple* registry) {
   registry->RegisterIntegerPref(kAimHintLastImpressionDay, 0);
   registry->RegisterIntegerPref(kAimHintDailyImpressionsCount, 0);
   registry->RegisterIntegerPref(kAimHintTotalImpressions, 0);
+
+  registry->RegisterDictionaryPref(kFeaturedAgentUsage);
 }
 
 void RegisterLocalStatePrefs(PrefRegistrySimple* registry) {

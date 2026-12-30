@@ -560,6 +560,10 @@ BASE_FEATURE(kAiModeStartPack, base::FEATURE_DISABLED_BY_DEFAULT);
 // OMNIBOX_API_EXTENSION keywords.
 BASE_FEATURE(kFeaturedAgentExtensionSearch, base::FEATURE_DISABLED_BY_DEFAULT);
 
+// Ranks the shared featured agent pool (@gemini and featured agent extensions)
+// in FeaturedSearchProvider by exponentially decayed usage frecency.
+BASE_FEATURE(kFeaturedAgentFrecencyRanking, base::FEATURE_DISABLED_BY_DEFAULT);
+
 // If enabled, |SearchProvider| will not function in Zero Suggest.
 BASE_FEATURE(kAblateSearchProviderWarmup, base::FEATURE_DISABLED_BY_DEFAULT);
 
