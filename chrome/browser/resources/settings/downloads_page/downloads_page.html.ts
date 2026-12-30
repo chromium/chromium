@@ -4,6 +4,8 @@
 
 import {html} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 
+import {SettingId} from '../setting_id.mojom-webui.js';
+
 import type {SettingsDownloadsPageElement} from './downloads_page.js';
 
 export function getHtml(this: SettingsDownloadsPageElement) {
@@ -27,6 +29,7 @@ export function getHtml(this: SettingsDownloadsPageElement) {
     </div>
     <div class="separator"></div>
     <controlled-button id="changeDownloadsPath"
+        data-setting-id="${SettingId.kDownloadLocation}"
         label="$i18n{changeDownloadLocation}"
         aria-labelledby="locationLabel defaultDownloadPath"
         @click="${this.onChangeDownloadsPathClick_}"
@@ -34,6 +37,7 @@ export function getHtml(this: SettingsDownloadsPageElement) {
     </controlled-button>
   </div>
   <settings-toggle-button class="hr" pref-key="download.prompt_for_download"
+      data-setting-id="${SettingId.kPromptForDownload}"
       label="$i18n{promptForDownload}">
   </settings-toggle-button>
   ${this.autoOpenDownloads_ ? html`
@@ -41,6 +45,7 @@ export function getHtml(this: SettingsDownloadsPageElement) {
       <div class="flex">$i18n{openFileTypesAutomatically}</div>
       <div class="separator"></div>
       <cr-button id="resetAutoOpenFileTypes"
+          data-setting-id="${SettingId.kAutoOpenFileTypes}"
           @click="${this.onClearAutoOpenFileTypesClick_}">
         $i18n{clear}
       </cr-button>
@@ -48,6 +53,7 @@ export function getHtml(this: SettingsDownloadsPageElement) {
   ` : ''}
   ${this.downloadBubblePartialViewControlledByPref_ ? html`
     <settings-toggle-button id="showDownloadsToggle" class="hr"
+        data-setting-id="${SettingId.kShowDownloadsWhenFinished}"
         pref-key="download_bubble.partial_view_enabled"
         label="$i18n{showDownloadsWhenFinished}">
     </settings-toggle-button>

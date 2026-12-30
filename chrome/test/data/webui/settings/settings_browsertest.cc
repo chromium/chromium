@@ -219,7 +219,13 @@ IN_PROC_BROWSER_TEST_F(SettingsTest, DoNotTrackToggle) {
 }
 
 IN_PROC_BROWSER_TEST_F(SettingsTest, DownloadsPage) {
-  RunTest("settings/downloads_page_test.js", "mocha.run()");
+  RunTest("settings/downloads_page_test.js",
+          "runMochaSuite('DownloadsHandler')");
+}
+
+IN_PROC_BROWSER_TEST_F(SettingsTest, DownloadsPageWithBubblePartialView) {
+  RunTest("settings/downloads_page_test.js",
+          "runMochaSuite('DownloadsHandlerWithBubblePartialView')");
 }
 
 IN_PROC_BROWSER_TEST_F(SettingsTest, DropdownMenu) {

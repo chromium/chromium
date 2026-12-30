@@ -4,6 +4,8 @@
 
 import {html} from '//resources/lit/v3_0/lit.rollup.js';
 
+import {SettingId} from '../setting_id.mojom-webui.js';
+
 import type {SettingsStartupUrlsPageElement} from './startup_urls_page.js';
 
 export function getHtml(this: SettingsStartupUrlsPageElement) {
@@ -24,12 +26,15 @@ export function getHtml(this: SettingsStartupUrlsPageElement) {
 <div id="editOptions" class="list-frame">
   ${this.shouldAllowUrlsEdit_() ? html`
     <div class="list-item" id="addPage">
-      <a is="action-link" class="list-button" @click="${this.onAddPageClick_}">
+      <a is="action-link" class="list-button"
+          data-setting-id="${SettingId.kOnStartupAddNewPage}"
+          @click="${this.onAddPageClick_}">
         $i18n{onStartupAddNewPage}
       </a>
     </div>
     <div class="list-item" id="useCurrentPages">
       <a is="action-link" class="list-button"
+          data-setting-id="${SettingId.kOnStartupUseCurrentPages}"
           @click="${this.onUseCurrentPagesClick_}">
         $i18n{onStartupUseCurrent}
       </a>

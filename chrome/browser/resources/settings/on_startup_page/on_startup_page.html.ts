@@ -4,6 +4,8 @@
 
 import {html} from '//resources/lit/v3_0/lit.rollup.js';
 
+import {SettingId} from '../setting_id.mojom-webui.js';
+
 import type {SettingsOnStartupPageElement} from './on_startup_page.js';
 import {PrefValues} from './on_startup_page.js';
 
@@ -15,6 +17,7 @@ export function getHtml(this: SettingsOnStartupPageElement) {
   <div id="startupOptions">
     <div class="${this.settingsRefresh2026Enabled_ ? '' : 'cr-row first'}">
       <settings-radio-group id="onStartupRadioGroup" class="flex"
+          data-setting-id="${SettingId.kOnStartup}"
           pref-key="session.restore_on_startup"
           group-aria-label="$i18n{onStartup}" nested-selectable>
         <div class="settings-row-group">
@@ -54,6 +57,7 @@ export function getHtml(this: SettingsOnStartupPageElement) {
 <if expr="is_win">
   ${this.isForegroundLaunchFeatureEnabled_ ? html`
     <settings-toggle-button class="hr" id="foregroundLaunchOnStartup"
+        data-setting-id="${SettingId.kLaunchChromeOnWindowsStartup}"
         pref-key="launch_on_login.foreground.enabled"
         label="$i18n{onStartupForegroundLaunchOnStartupLabel}"
         sub-label="$i18n{onStartupForegroundLaunchOnStartupSubLabel}">

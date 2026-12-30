@@ -2,7 +2,9 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import {html} from '//resources/lit/v3_0/lit.rollup.js';
+import {html, nothing} from '//resources/lit/v3_0/lit.rollup.js';
+
+import {SettingId} from '../setting_id.mojom-webui.js';
 
 import type {SettingsSystemPageElement} from './system_page.js';
 
@@ -13,6 +15,7 @@ export function getHtml(this: SettingsSystemPageElement) {
         this.settingsRefresh2026Enabled_ ? '' : 'cr-centered-card-container'}">
 <if expr="not is_macosx">
   <settings-toggle-button pref-key="background_mode.enabled"
+      data-setting-id="${SettingId.kBackgroundApps}"
       label="$i18n{backgroundAppsLabel}">
   </settings-toggle-button>
   ${!this.settingsRefresh2026Enabled_ ? html`
@@ -20,6 +23,7 @@ export function getHtml(this: SettingsSystemPageElement) {
   ` : ''}
 </if>
   <settings-toggle-button id="hardwareAcceleration"
+      data-setting-id="${SettingId.kHardwareAcceleration}"
       pref-key="hardware_acceleration_mode.enabled"
       label="$i18n{hardwareAccelerationLabel}">
     ${this.shouldShowRestart_() ? html`
@@ -34,6 +38,7 @@ export function getHtml(this: SettingsSystemPageElement) {
       <div class="hr"></div>
     ` : ''}
     <settings-toggle-button id="isolationState"
+        data-setting-id="${SettingId.kProcessIsolation}"
         pref-key="isolation_state.enabled" label="$i18n{isolationStateLabel}"
         sub-label="$i18n{isolationStateSubLabel}"
         learn-more-url="$i18n{isolationStateLearnMoreUrl}">
@@ -52,6 +57,7 @@ export function getHtml(this: SettingsSystemPageElement) {
       <div class="hr"></div>
     ` : ''}
     <settings-toggle-button id="featureNotificationsEnabled"
+        data-setting-id="${SettingId.kFeatureNotifications}"
         @settings-boolean-control-change="${
             this.onFeatureNotificationsSettingsBooleanControlChange_}"
         pref-key="feature_notifications_enabled"
@@ -62,6 +68,8 @@ export function getHtml(this: SettingsSystemPageElement) {
 
   <div class="settings-row-group">
     <div id="proxy" class="cr-row" @click="${this.onProxyClick_}"
+        data-setting-id="${
+            this.isProxyDefault_ ? nothing : SettingId.kProxySettings}"
         ?actionable="${this.isProxyDefault_}">
       <div id="proxy-single-source-container"
           ?hidden="${this.isProxyEnforcedByMultipleSources_}">
@@ -77,6 +85,7 @@ export function getHtml(this: SettingsSystemPageElement) {
           $i18n{proxySettingsPolicyLabel}
         </div>
         <cr-icon-button class="icon-external" ?hidden="${!this.isProxyDefault_}"
+            data-setting-id="${SettingId.kProxySettings}"
             aria-label="$i18n{proxySettingsLabel}">
         </cr-icon-button>
         ${this.isProxyEnforcedByPolicy_ ? html`
@@ -99,6 +108,7 @@ export function getHtml(this: SettingsSystemPageElement) {
           $i18n{proxySettingsYourDevice}
         </div>
         <cr-icon-button class="icon-external" ?hidden="${!this.isProxyDefault_}"
+            data-setting-id="${SettingId.kProxySettings}"
             aria-label="$i18n{proxySettingsLabel}">
         </cr-icon-button>
       </div>

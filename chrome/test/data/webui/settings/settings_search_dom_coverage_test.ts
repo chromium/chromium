@@ -179,6 +179,13 @@ suite('SettingsSearchDomCoverage', function() {
       },
     });
   });
+
+  test('General', async function() {
+    await assertRouteDomCoverage(routes.GENERAL, {
+      // Page-level entry.
+      skipIds: [SettingId.kGeneral],
+    });
+  });
 });
 
 window.setRegisteredSettingIds = (byRoute: RegisteredByRoute) => {

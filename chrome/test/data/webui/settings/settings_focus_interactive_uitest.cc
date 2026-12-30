@@ -27,6 +27,11 @@ IN_PROC_BROWSER_TEST_F(SettingsFocusTest, DeepLink) {
   RunTest("settings/deep_link_test.js", "mocha.run()");
 }
 
+IN_PROC_BROWSER_TEST_F(SettingsFocusTest, DownloadsPage) {
+  RunTest("settings/downloads_page_test.js",
+          "runMochaSuite('DownloadsPageFocus')");
+}
+
 IN_PROC_BROWSER_TEST_F(SettingsFocusTest, FocusListContainer) {
   RunTest("settings/focus_list_container_test.js", "mocha.run()");
 }

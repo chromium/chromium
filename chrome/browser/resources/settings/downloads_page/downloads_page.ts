@@ -15,10 +15,11 @@ import '../settings_page/settings_section.js';
 import {PrefServiceObserverMixinLit} from '/shared/settings/prefs2/pref_service_observer_mixin_lit.js';
 import {WebUiListenerMixinLit} from 'chrome://resources/cr_elements/web_ui_listener_mixin_lit.js';
 import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
-import type {PropertyValues} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 
 import {loadTimeData} from '../i18n_setup.js';
+import {getDeepLinkSettingId, showDeepLinkedSetting} from '../search/deep_link.js';
 import {getSearchManager} from '../search_settings.js';
+import {SettingId} from '../setting_id.mojom-webui.js';
 import type {SettingsPlugin} from '../settings_main/settings_plugin.js';
 
 import type {DownloadsBrowserProxy} from './downloads_browser_proxy.js';
@@ -99,13 +100,20 @@ export class SettingsDownloadsPageElement extends
       });
     });
     // </if>
-  }
 
-  override firstUpdated(changedProperties: PropertyValues<this>) {
-    super.firstUpdated(changedProperties);
+    let initialized = false;
     this.addWebUiListener(
         'auto-open-downloads-changed', (autoOpen: boolean) => {
           this.autoOpenDownloads_ = autoOpen;
+          // The auto-open clear button is hidden until initializeDownloads()
+          // fires this event, so settings-main may have looked too early.
+          if (!initialized) {
+            initialized = true;
+            if (autoOpen &&
+                getDeepLinkSettingId() === SettingId.kAutoOpenFileTypes) {
+              showDeepLinkedSetting(this);
+            }
+          }
         });
 
     this.browserProxy_.initializeDownloads();

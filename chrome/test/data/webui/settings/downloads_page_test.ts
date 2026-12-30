@@ -2,21 +2,16 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-// clang-format off
+import {webUIListenerCallback} from 'chrome://resources/js/cr.js';
+import {getDeepActiveElement} from 'chrome://resources/js/util.js';
 import type {ControlledButtonElement, DownloadsBrowserProxy, SettingsDownloadsPageElement} from 'chrome://settings/lazy_load.js';
 import {DownloadsBrowserProxyImpl} from 'chrome://settings/lazy_load.js';
-import {loadTimeData, PrefService, PrefsBrowserProxy} from 'chrome://settings/settings.js';
-import {assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
-import {webUIListenerCallback} from 'chrome://resources/js/cr.js';
+import {loadTimeData, PrefsBrowserProxy, PrefService, resetRouterForTesting, Router, routes, SettingId} from 'chrome://settings/settings.js';
+import {assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
 import {TestBrowserProxy} from 'chrome://webui-test/test_browser_proxy.js';
 import {microtasksFinished} from 'chrome://webui-test/test_util.js';
-// <if expr="is_chromeos">
-import {assertEquals} from 'chrome://webui-test/chai_assert.js';
-
-// </if>
 
 import {TestPrefsBrowserProxy} from './test_prefs_browser_proxy.js';
-// clang-format on
 
 class TestDownloadsBrowserProxy extends TestBrowserProxy implements
     DownloadsBrowserProxy {
@@ -100,7 +95,8 @@ suite('DownloadsHandler', function() {
     document.body.appendChild(downloadsPage);
 
     // Page element must call 'initializeDownloads' upon attachment to the DOM.
-    return downloadsBrowserProxy.whenCalled('initializeDownloads');
+    await downloadsBrowserProxy.whenCalled('initializeDownloads');
+    await microtasksFinished();
   });
 
   test('select downloads location', function() {
@@ -209,7 +205,8 @@ suite('DownloadsHandlerWithBubblePartialView', function() {
     document.body.appendChild(downloadsPage);
 
     // Page element must call 'initializeDownloads' upon attachment to the DOM.
-    return downloadsBrowserProxy.whenCalled('initializeDownloads');
+    await downloadsBrowserProxy.whenCalled('initializeDownloads');
+    await microtasksFinished();
   });
 
   test('showDownloadsToggleShown', function() {
@@ -234,5 +231,71 @@ suite('DownloadsHandlerWithBubblePartialView', function() {
     assertTrue(
         prefService.getPref<boolean>('download_bubble.partial_view_enabled')
             .value);
+  });
+});
+
+suite('DownloadsPageFocus', function() {
+  let downloadsBrowserProxy: TestDownloadsBrowserProxy;
+
+  setup(async function() {
+    assertTrue(document.hasFocus());
+    document.body.replaceChildren();
+    loadTimeData.overrideValues({
+      enableSettingsSearch2026: true,
+      settingsRefresh2026: 'settings-refresh-2026',
+    });
+    resetRouterForTesting();
+
+    downloadsBrowserProxy = new TestDownloadsBrowserProxy();
+    DownloadsBrowserProxyImpl.setInstance(downloadsBrowserProxy);
+
+    const prefsBrowserProxy = new TestPrefsBrowserProxy(getInitialPrefs());
+    PrefsBrowserProxy.setInstance(prefsBrowserProxy);
+    PrefService.resetInstanceForTesting();
+    await PrefService.getInstance().whenInitialized();
+  });
+
+  test('DeepLinkAutoOpenFileTypesBeforeEventFires', async function() {
+    Router.getInstance().navigateTo(
+        routes.GENERAL,
+        new URLSearchParams({settingId: `${SettingId.kAutoOpenFileTypes}`}));
+
+    const downloadsPage = document.createElement('settings-downloads-page');
+    document.body.appendChild(downloadsPage);
+    await downloadsBrowserProxy.whenCalled('initializeDownloads');
+    await microtasksFinished();
+    assertFalse(
+        !!downloadsPage.shadowRoot.querySelector('#resetAutoOpenFileTypes'));
+    assertEquals(document.body, getDeepActiveElement());
+
+    webUIListenerCallback('auto-open-downloads-changed', true);
+    await microtasksFinished();
+    // Wait for showDeepLinkedSetting()'s animation frame.
+    await new Promise(resolve => requestAnimationFrame(resolve));
+
+    const button =
+        downloadsPage.shadowRoot.querySelector('#resetAutoOpenFileTypes');
+    assertTrue(!!button);
+    assertEquals(button, getDeepActiveElement());
+  });
+
+  test('DoesNotRefocusOnSubsequentAutoOpenEvent', async function() {
+    Router.getInstance().navigateTo(
+        routes.GENERAL,
+        new URLSearchParams({settingId: `${SettingId.kAutoOpenFileTypes}`}));
+
+    const downloadsPage = document.createElement('settings-downloads-page');
+    document.body.appendChild(downloadsPage);
+    await downloadsBrowserProxy.whenCalled('initializeDownloads');
+    webUIListenerCallback('auto-open-downloads-changed', false);
+    await microtasksFinished();
+    assertEquals(document.body, getDeepActiveElement());
+
+    webUIListenerCallback('auto-open-downloads-changed', true);
+    await microtasksFinished();
+    await new Promise(resolve => requestAnimationFrame(resolve));
+    assertTrue(
+        !!downloadsPage.shadowRoot.querySelector('#resetAutoOpenFileTypes'));
+    assertEquals(document.body, getDeepActiveElement());
   });
 });

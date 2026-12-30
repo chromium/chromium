@@ -252,6 +252,7 @@ export function getHtml(this: SettingsAppearancePageV2Element) {
         label="$i18n{tabsToLinks}">
     </settings-toggle-button>
     <settings-toggle-button class="hr" pref-key="browser.confirm_to_quit"
+        data-setting-id="${SettingId.kWarnBeforeQuitting}"
         label="$i18n{warnBeforeQuitting}">
     </settings-toggle-button>
 </if>
