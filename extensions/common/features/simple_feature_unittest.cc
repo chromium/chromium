@@ -1715,6 +1715,7 @@ TEST(SimpleFeatureUnitTest, EmptyContextsRestrictsAllContexts) {
       mojom::ContextType::kUntrustedWebUi,
       mojom::ContextType::kOffscreenExtension,
       mojom::ContextType::kUserScript,
+      mojom::ContextType::kAgentPage,
       mojom::ContextType::kUnspecified,
   });
   static_assert(kAllContexts.size() ==

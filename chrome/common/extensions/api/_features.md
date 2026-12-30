@@ -220,7 +220,8 @@ property.
 
 Accepted values are a list of strings from `privileged_extension`,
 `privileged_web_page`, `content_script`, `extension_service_worker`,
-`web_page`, `webui`, `webui_untrusted`, and `unprivileged_extension`.
+`web_page`, `webui`, `webui_untrusted`, `unprivileged_extension`, and
+`agent_page`.
 
 The `lock_screen_extension` context is used instead of `privileged_extension`
 context for extensions on the Chrome OS lock screen. Other extensions related
@@ -481,6 +482,15 @@ the (untrusted) embedder and the extension frame, relatively few features are
 exposed in these contexts. Note that with [site isolation](https://www.chromium.org/developers/design-documents/site-isolation),
 extension frames (even those embedded in web pages) run in the trusted
 extension process, and become privileged extension contexts.
+
+### Agent Page Contexts
+
+The `agent_page` context refers to an experimental JavaScript context in the
+main frame of an isolated agent pane that shows the agent's website. The page is
+part of the agent's UI, so it acts on behalf of the agent extension, but it has
+a web origin and doesn't run in an extension process. In subframes, and in tabs
+that the user opened, the same website is a `web_page` context instead. Note
+that these contexts are unaffected by the `matches` property.
 
 ## Compilation
 

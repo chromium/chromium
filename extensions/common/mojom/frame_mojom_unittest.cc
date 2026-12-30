@@ -2,6 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include <optional>
 #include <string>
 #include <utility>
 
@@ -39,6 +40,8 @@ class TestFrameImpl : public mojom::LocalFrame, public mojom::LocalFrameHost {
   void SetTabId(int32_t tab_id) override {}
   void AppWindowClosed(bool send_onclosed) override {}
   void NotifyRenderViewType(mojom::ViewType view_type) override {}
+  void SetAgentPageExtensionId(
+      const std::optional<ExtensionId>& extension_id) override {}
   void MessageInvoke(const ExtensionId& extension_id,
                      const std::string& module_name,
                      const std::string& function_name,

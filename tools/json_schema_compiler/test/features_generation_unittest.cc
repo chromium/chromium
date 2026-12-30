@@ -342,7 +342,8 @@ TEST(FeaturesGenerationTest, FeaturesTest) {
     const SimpleFeature* feature = GetAsSimpleFeature("allEnum");
     FeatureComparator comparator("allEnum");
     comparator.contexts = std::vector<mojom::ContextType>(
-        {mojom::ContextType::kPrivilegedExtension,
+        {mojom::ContextType::kAgentPage,
+         mojom::ContextType::kPrivilegedExtension,
          mojom::ContextType::kPrivilegedWebPage,
          mojom::ContextType::kContentScript,
          mojom::ContextType::kOffscreenExtension,

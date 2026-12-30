@@ -123,6 +123,8 @@ std::string_view GetDisplayName(mojom::ContextType context) {
       return "offscreen document";
     case mojom::ContextType::kUserScript:
       return "user script";
+    case mojom::ContextType::kAgentPage:
+      return "agent page";
   }
   NOTREACHED();
 }

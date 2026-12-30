@@ -27,6 +27,7 @@
 #include "content/public/browser/storage_partition_config.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/common/child_process_id.h"
+#include "extensions/browser/agent_page_data.h"
 #include "extensions/browser/extension_host.h"
 #include "extensions/browser/extension_management_client.h"
 #include "extensions/browser/extension_prefs.h"
@@ -733,6 +734,12 @@ bool CanRendererActOnBehalfOfExtension(
     // GuestViews to spoof the extension id of their host.
     if (!site_instance.GetSecurityPrincipal().IsGuest() &&
         extension_id == util::GetExtensionIdForSiteInstance(site_instance)) {
+      return true;
+    }
+
+    // An agent page has a web origin, but acts on behalf of its extension. This
+    // doesn't apply to other frames in the same process.
+    if (AgentPageData::IsAgentPageOf(*render_frame_host, extension_id)) {
       return true;
     }
   }

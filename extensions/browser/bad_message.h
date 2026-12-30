@@ -84,6 +84,7 @@ enum BadMessageReason {
   MS_EMPTY_ANDROID_CERTIFICATES_FOR_PACKED_EXTENSION = 44,
   EMF_INVALID_CHANNEL_TYPE = 45,
   EMF_NON_OPENER_PORT_ID = 46,
+  EMF_INVALID_EXTERNAL_EXTENSION_ID_FOR_AGENT_PAGE = 47,
   // Please add new elements here. The naming convention is abbreviated class
   // name (e.g. ExtensionHost becomes EH) plus a unique description of the
   // reason. After making changes, you MUST update histograms.xml by running:

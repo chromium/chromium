@@ -651,6 +651,7 @@ void NativeExtensionBindingsSystem::UpdateBindingsForContext(
     case mojom::ContextType::kContentScript:
     case mojom::ContextType::kWebUi:
     case mojom::ContextType::kUntrustedWebUi:
+    case mojom::ContextType::kAgentPage:
       is_webpage = false;
   }
 

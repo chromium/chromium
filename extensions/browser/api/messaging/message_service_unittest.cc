@@ -262,6 +262,8 @@ class FakeLocalFrame : public mojom::LocalFrame {
   void SetTabId(int32_t tab_id) override {}
   void AppWindowClosed(bool send_onclosed) override {}
   void NotifyRenderViewType(mojom::ViewType view_type) override {}
+  void SetAgentPageExtensionId(
+      const std::optional<ExtensionId>& extension_id) override {}
   void MessageInvoke(const ExtensionId& extension_id,
                      const std::string& module_name,
                      const std::string& function_name,

@@ -28,6 +28,7 @@
 #include "content/public/browser/child_process_security_policy.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/render_process_host.h"
+#include "extensions/browser/agent_page_data.h"
 #include "extensions/browser/bad_message.h"
 #include "extensions/browser/browser_process_context_data.h"
 #include "extensions/browser/extension_function_dispatcher.h"
@@ -124,7 +125,8 @@ bool CanRendererLogAPIForExtension(const Extension& extension,
   for (auto context :
        {mojom::ContextType::kContentScript, mojom::ContextType::kUserScript,
         mojom::ContextType::kUnprivilegedExtension,
-        mojom::ContextType::kPrivilegedWebPage}) {
+        mojom::ContextType::kPrivilegedWebPage,
+        mojom::ContextType::kAgentPage}) {
     if (process_map->CanProcessHostContextType(&extension, process, context) &&
         is_available(context)) {
       return true;
@@ -785,7 +787,13 @@ BrowserContext* RendererStartupHelper::GetContextForActivityLog(
                         *extension, process->GetBrowserContext())) {
     return nullptr;
   }
-  if (!IsRendererAssociatedWithExtension(*extension_id, *process)) {
+  // Agent pages log API activity, but never DOM actions. The frame isn't known
+  // here, so check whether the process has hosted one.
+  const bool allow_agent_page =
+      !is_dom_action &&
+      AgentPageData::DidProcessHostAgentPage(*process, *extension_id);
+  if (!allow_agent_page &&
+      !IsRendererAssociatedWithExtension(*extension_id, *process)) {
     ReportUnauthorizedExtensionMessage(
         *process, *extension_id, call_name,
         UnauthorizedMessageAction::kTerminateRenderer);

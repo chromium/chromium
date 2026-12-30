@@ -1420,6 +1420,17 @@ This is emitted for two scenarios when a worker may be unregistered:
   </summary>
 </histogram>
 
+<histogram name="Extensions.DidCreateScriptContext_AgentPage" units="ms"
+    expires_after="2027-12-01">
+  <owner>andreaorru@chromium.org</owner>
+  <owner>extensions-core@chromium.org</owner>
+  <summary>
+    Part of the suite of Extensions.DidCreateScriptContext_* metrics. Records
+    the time taken to install Extension JavaScript bindings per agent page
+    context (an agent's website in an isolated agent pane).
+  </summary>
+</histogram>
+
 <histogram name="Extensions.DidCreateScriptContext_Blessed" units="ms"
     expires_after="2027-05-30">
   <owner>rdevlin.cronin@chromium.org</owner>

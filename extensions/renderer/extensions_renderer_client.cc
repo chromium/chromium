@@ -158,6 +158,7 @@ bool ExtensionsRendererClient::AllowPopup() {
     case mojom::ContextType::kUntrustedWebUi:
     case mojom::ContextType::kOffscreenExtension:
     case mojom::ContextType::kUserScript:
+    case mojom::ContextType::kAgentPage:
       return false;
     case mojom::ContextType::kPrivilegedExtension:
       return !current_context->IsForServiceWorker() &&
@@ -190,6 +191,7 @@ ExtensionsRendererClient::GetProtocolHandlerSecurityLevel() {
     case mojom::ContextType::kWebUi:
     case mojom::ContextType::kUntrustedWebUi:
     case mojom::ContextType::kWebPage:
+    case mojom::ContextType::kAgentPage:
       return blink::ProtocolHandlerSecurityLevel::kStrict;
     case mojom::ContextType::kPrivilegedExtension:
       return blink::ProtocolHandlerSecurityLevel::kExtensionFeatures;

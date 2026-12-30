@@ -8,6 +8,10 @@
 #include "content/public/browser/document_user_data.h"
 #include "extensions/common/extension_id.h"
 
+namespace content {
+class RenderProcessHost;
+}  // namespace content
+
 namespace extensions {
 
 // Marks a document as an agent page: the main document of an isolated agent
@@ -23,12 +27,25 @@ namespace extensions {
 //   extension APIs in ordinary tabs.
 //
 // Only the code that isolates the pane should create this, when the document
-// commits.
+// commits. This also records the extension on the process, for
+// `DidProcessHostAgentPage()`.
 class AgentPageData : public content::DocumentUserData<AgentPageData> {
  public:
   AgentPageData(const AgentPageData&) = delete;
   AgentPageData& operator=(const AgentPageData&) = delete;
   ~AgentPageData() override;
+
+  // Returns true if the current document of `frame` is an agent page of the
+  // extension with `extension_id`.
+  static bool IsAgentPageOf(const content::RenderFrameHost& frame,
+                            const ExtensionId& extension_id);
+
+  // Returns true if `process` has hosted an agent page of the extension with
+  // `extension_id`. Only use this if the document isn't known, because the
+  // process can also host other frames, such as same-origin subframes. This
+  // stays true after the page is gone, so that its last messages are accepted.
+  static bool DidProcessHostAgentPage(const content::RenderProcessHost& process,
+                                      const ExtensionId& extension_id);
 
   const ExtensionId& extension_id() const { return extension_id_; }
 

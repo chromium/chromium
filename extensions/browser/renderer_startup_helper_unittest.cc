@@ -22,6 +22,7 @@
 #include "content/public/test/navigation_simulator.h"
 #include "content/public/test/test_browser_context.h"
 #include "content/public/test/web_contents_tester.h"
+#include "extensions/browser/agent_page_data.h"
 #include "extensions/browser/extension_mojo_binder_registry.h"
 #include "extensions/browser/extension_mojo_binder_registry_factory.h"
 #include "extensions/browser/extension_prefs.h"
@@ -560,6 +561,29 @@ TEST_P(RendererActivityLogTest, CommittedExtensionOrigin) {
   client().actions.clear();
 }
 
+// Tests that a process with an agent page can log API activity for the
+// extension, but not DOM actions, which agent pages never log.
+TEST_P(RendererActivityLogTest, AgentPage) {
+  auto contents = content::WebContentsTester::CreateTestWebContents(
+      browser_context(), nullptr);
+  content::NavigationSimulator::NavigateAndCommitFromBrowser(
+      contents.get(), GURL("https://example.com/"));
+  content::RenderFrameHost* frame = contents->GetPrimaryMainFrame();
+  AgentPageData::CreateForCurrentDocument(frame, extension_->id());
+  switch (GetParam()) {
+    case ActivityKind::kAPI:
+      ExpectAllowed(*frame->GetProcess(), extension_->id());
+      break;
+    case ActivityKind::kEvent:
+      // `runtime.onMessage` isn't available to agent pages.
+      ExpectDropped(*frame->GetProcess(), extension_->id());
+      break;
+    case ActivityKind::kDOM:
+      ExpectRejected(*frame->GetProcess(), extension_->id());
+      break;
+  }
+}
+
 TEST_P(RendererActivityLogTest, SandboxedExtensionOrigin) {
   auto contents = content::WebContentsTester::CreateTestWebContents(
       browser_context(), nullptr);
@@ -834,6 +858,17 @@ TEST_F(RendererMessageBundleTest, ExtensionAndContentScript) {
   ScriptInjectionTracker::AddExtensionThatRanContentScriptsInProcessForTesting(
       *render_process_host_, other->id());
   ExpectBundle(*render_process_host_, other->id());
+}
+
+TEST_F(RendererMessageBundleTest, AgentPage) {
+  AddExtensionToRegistry(extension_);
+  auto contents = content::WebContentsTester::CreateTestWebContents(
+      browser_context(), nullptr);
+  content::NavigationSimulator::NavigateAndCommitFromBrowser(
+      contents.get(), GURL("https://example.com/"));
+  content::RenderFrameHost* frame = contents->GetPrimaryMainFrame();
+  AgentPageData::CreateForCurrentDocument(frame, extension_->id());
+  ExpectRejected(*frame->GetProcess(), extension_->id());
 }
 
 TEST_F(RendererMessageBundleTest, UnassociatedAndUnloadedExtension) {

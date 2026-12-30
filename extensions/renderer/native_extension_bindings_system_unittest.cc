@@ -8,6 +8,7 @@
 
 #include "base/command_line.h"
 #include "base/containers/span.h"
+#include "base/strings/strcat.h"
 #include "base/strings/stringprintf.h"
 #include "base/test/bind.h"
 #include "base/test/scoped_command_line.h"
@@ -1570,6 +1571,44 @@ TEST_F(NativeExtensionBindingsSystemBrowserUnittest,
                                                  .AddAPIPermission("debugger")
                                                  .Build();
   Verify(extension);
+}
+
+// Tests that an agent page only has the APIs that are exposed to `agent_page`
+// contexts, and that an ordinary page with the same URL doesn't have them.
+TEST_F(NativeExtensionBindingsSystemUnittest, AgentPageApis) {
+  scoped_refptr<const Extension> extension = ExtensionBuilder("agent")
+                                                 .SetManifestVersion(3)
+                                                 .AddAPIPermission("storage")
+                                                 .Build();
+  RegisterExtension(extension);
+  // The main context isn't used.
+  set_allow_unregistered_contexts(true);
+
+  v8::HandleScope handle_scope(isolate());
+  const GURL url("https://agent.example/");
+
+  v8::Local<v8::Context> web_page = AddContext();
+  ScriptContext* web_page_script_context =
+      CreateScriptContext(web_page, nullptr, mojom::ContextType::kWebPage);
+  web_page_script_context->set_url(url);
+  bindings_system()->UpdateBindingsForContext(web_page_script_context);
+  EXPECT_FALSE(PropertyExists(web_page, "chrome.runtime"));
+
+  v8::Local<v8::Context> agent_page = AddContext();
+  ScriptContext* agent_page_script_context = CreateScriptContext(
+      agent_page, extension.get(), mojom::ContextType::kAgentPage);
+  agent_page_script_context->set_url(url);
+  bindings_system()->UpdateBindingsForContext(agent_page_script_context);
+  for (const char* name : {"chrome", "browser"}) {
+    SCOPED_TRACE(name);
+    const std::string prefix = base::StrCat({name, "."});
+    EXPECT_TRUE(PropertyExists(agent_page, prefix + "runtime.connect"));
+    EXPECT_TRUE(PropertyExists(agent_page, prefix + "runtime.id"));
+    EXPECT_TRUE(PropertyExists(agent_page, prefix + "runtime.sendMessage"));
+    EXPECT_FALSE(PropertyExists(agent_page, prefix + "runtime.getURL"));
+    EXPECT_FALSE(PropertyExists(agent_page, prefix + "runtime.onMessage"));
+    EXPECT_FALSE(PropertyExists(agent_page, prefix + "storage"));
+  }
 }
 
 // Regression test for crbug.com/593541690: verifies that

@@ -15,6 +15,7 @@
 #include "content/public/browser/render_process_host.h"
 #include "content/public/common/child_process_id.h"
 #include "content/public/common/url_constants.h"
+#include "extensions/browser/agent_page_data.h"
 #include "extensions/browser/extension_registry.h"
 #include "extensions/browser/extension_util.h"
 #include "extensions/browser/process_map_factory.h"
@@ -174,6 +175,9 @@ bool ProcessMap::CanProcessHostContextType(
       return extension && extension->is_hosted_app() &&
              extension->location() != mojom::ManifestLocation::kComponent &&
              Contains(extension->id(), process_id);
+    case mojom::ContextType::kAgentPage:
+      return extension &&
+             AgentPageData::DidProcessHostAgentPage(process, extension->id());
     case mojom::ContextType::kUntrustedWebUi:
       // Unfortunately, we have no way of checking if a *process* can host
       // untrusted webui contexts. Callers should look at (ideally, the
@@ -242,6 +246,8 @@ mojom::ContextType ProcessMap::GetMostLikelyContextType(
 
     // Otherwise, it's a content script (the context in which an extension can
     // run in an unassociated, non-webview process).
+    // TODO(crbug.com/601536458): Return `kAgentPage` for agent pages before
+    // exposing events to them.
     return mojom::ContextType::kContentScript;
   }
 

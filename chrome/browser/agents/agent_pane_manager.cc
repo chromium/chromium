@@ -43,16 +43,19 @@
 #include "chrome/common/chrome_features.h"
 #include "components/tabs/public/tab_interface.h"
 #include "content/public/browser/navigation_controller.h"
+#include "content/public/browser/navigation_handle.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_contents_observer.h"
 #include "extensions/browser/agent_page_data.h"
 #include "extensions/browser/extension_registry.h"
+#include "extensions/browser/extension_web_contents_observer.h"
 #include "extensions/browser/view_type_utils.h"
 #include "extensions/common/constants.h"
 #include "extensions/common/extension.h"
 #include "extensions/common/extension_id.h"
 #include "extensions/common/manifest.h"
+#include "extensions/common/mojom/frame.mojom.h"
 #include "extensions/common/mojom/view_type.mojom.h"
 #include "net/base/url_util.h"
 #include "ui/base/base_window.h"
@@ -333,6 +336,12 @@ class AgentPaneManager::PaneWebContentsObserver
   void Reobserve(content::WebContents* web_contents) { Observe(web_contents); }
 
   // content::WebContentsObserver:
+  void ReadyToCommitNavigation(content::NavigationHandle* handle) override {
+    if (handle->IsInPrimaryMainFrame()) {
+      manager_->OnPaneReadyToCommitNavigation(pane_id_, *handle);
+    }
+  }
+
   void PrimaryPageChanged(content::Page& page) override {
     manager_->OnPaneNavigationCommitted(pane_id_);
   }
@@ -664,6 +673,9 @@ base::expected<AgentPaneInfo, std::string> AgentPaneManager::CreatePaneFromTab(
   CHECK(tab_contents);
   if (web_contents_to_pane_id_.contains(tab_contents)) {
     return base::unexpected("Tab is already managed as an agent pane.");
+  }
+  if (tab_contents->IsPrivileged()) {
+    return base::unexpected("Tab is already isolated for an agent.");
   }
   if (!IsWebContentsUrlAllowedForAgent(*agent, tab_contents)) {
     return base::unexpected(
@@ -2076,6 +2088,27 @@ void AgentPaneManager::OnHostedTabClosed(const std::string& pane_id) {
   PostPanePresentationChanged(MakePresentationChange(
       BuildClosedPaneInfo(*entry, last_url), previous_mode,
       AgentPaneChangeReason::kUserAction));
+}
+
+void AgentPaneManager::OnPaneReadyToCommitNavigation(
+    const std::string& pane_id,
+    content::NavigationHandle& navigation_handle) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  auto it = panes_.find(pane_id);
+  CHECK(it != panes_.end());
+  const PaneEntry& entry = *it->second;
+  if (!entry.web_contents->IsPrivileged()) {
+    return;
+  }
+  // Error pages and sandboxed documents have an opaque origin.
+  const bool is_agent_page = !navigation_handle.GetOriginToCommit()->opaque();
+  // The renderer needs to know this before it commits the document, because it
+  // determines which APIs the document has.
+  extensions::ExtensionWebContentsObserver::GetForWebContents(
+      entry.web_contents)
+      ->GetLocalFrameChecked(navigation_handle.GetRenderFrameHost())
+      .SetAgentPageExtensionId(
+          is_agent_page ? std::make_optional(entry.agent_id) : std::nullopt);
 }
 
 void AgentPaneManager::OnPaneNavigationCommitted(const std::string& pane_id) {

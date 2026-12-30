@@ -16,6 +16,9 @@ enum ContextType {
   kOffscreenExtension,
   kUserScript,
 
+  // An agent's website in an isolated agent pane. See `AgentPageData`.
+  kAgentPage,
+
   // An unspecified context type. Note that this should never be used in real-
   // world scenarios.
   // TODO(crbug.com/40947006): Remove this.

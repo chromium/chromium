@@ -14,6 +14,7 @@
 #include "content/public/browser/render_process_host.h"
 #include "content/public/browser/security_principal.h"
 #include "content/public/browser/site_instance.h"
+#include "extensions/browser/agent_page_data.h"
 #include "extensions/browser/api/messaging/channel_endpoint.h"
 #include "extensions/browser/api/messaging/extension_message_port.h"
 #include "extensions/browser/api/messaging/message_service.h"
@@ -113,6 +114,19 @@ bool CanProcessHostExtensionMessaging(RenderProcessHost& process,
          !frame->GetSiteInstance()->GetSecurityPrincipal().IsSandboxed();
 }
 
+// Returns true if `context` corresponds to an agent page of the extension with
+// `extension_id`.
+bool IsPortContextAgentPageOf(RenderProcessHost& process,
+                              const PortContext& context,
+                              const ExtensionId& extension_id) {
+  if (!context.is_for_render_frame()) {
+    return false;
+  }
+  content::RenderFrameHost* frame = content::RenderFrameHost::FromID(
+      process.GetDeprecatedID(), context.frame->routing_id);
+  return frame && AgentPageData::IsAgentPageOf(*frame, extension_id);
+}
+
 // Returns true if `source_endpoint_type` and `source_endpoint_extension_id` can
 // be legitimately claimed/used by `process`.  Otherwise reports a bad IPC
 // message and returns false (expecting the caller to not take any action based
@@ -120,7 +134,7 @@ bool CanProcessHostExtensionMessaging(RenderProcessHost& process,
 // additional information about the source, such as whether it refers to a frame
 // or a worker. `allow_unprivileged_context` indicates whether unprivileged
 // extension contexts (such as webviews loading webview-accessible extension
-// resources) are allowed.
+// resources, or agent pages) are allowed.
 bool IsValidMessagingSource(
     RenderProcessHost& process,
     mojom::MessagingEndpointType source_endpoint_type,
@@ -155,6 +169,13 @@ bool IsValidMessagingSource(
         bad_message::ReceivedBadMessage(
             &process, bad_message::EMF_NO_EXTENSION_ID_FOR_EXTENSION_SOURCE);
         return false;
+      }
+      // An agent page acts on behalf of the extension, but has a web origin and
+      // isn't in the extension's process, so the checks below don't apply.
+      if (allow_unprivileged_context &&
+          IsPortContextAgentPageOf(process, source_context,
+                                   *source_endpoint_extension_id)) {
+        return true;
       }
       if (!util::CanRendererHostExtensionOrigin(
               process.GetDeprecatedID(), source_endpoint_extension_id.value(),
@@ -227,10 +248,23 @@ bool IsValidMessagingSource(
 
 bool IsValidMessagingTarget(RenderProcessHost& process,
                             const MessagingEndpoint& source_endpoint,
+                            const PortContext& source_context,
                             const ExtensionId& target_id) {
   switch (source_endpoint.type) {
-    case MessagingEndpoint::Type::kNativeApp:
     case MessagingEndpoint::Type::kExtension:
+      // Agent pages can only target their own extension. Other extension
+      // contexts can target any extension.
+      if (source_endpoint.extension_id &&
+          source_endpoint.extension_id != target_id &&
+          IsPortContextAgentPageOf(process, source_context,
+                                   *source_endpoint.extension_id)) {
+        bad_message::ReceivedBadMessage(
+            &process,
+            bad_message::EMF_INVALID_EXTERNAL_EXTENSION_ID_FOR_AGENT_PAGE);
+        return false;
+      }
+      return true;
+    case MessagingEndpoint::Type::kNativeApp:
     case MessagingEndpoint::Type::kWebPage:
     case MessagingEndpoint::Type::kContentScript:
       // The API allows these to target any source. The connection may be
@@ -536,7 +570,8 @@ void MessageService::OpenChannelToExtension(
                               info.source_endpoint.extension_id,
                               source.port_context(),
                               /*allow_unprivileged_context=*/true) ||
-      !IsValidMessagingTarget(*process, info.source_endpoint, info.target_id) ||
+      !IsValidMessagingTarget(*process, info.source_endpoint,
+                              source.port_context(), info.target_id) ||
       !IsValidSourceUrl(*process, info.source_url, source.port_context()) ||
       !IsValidSourceContext(*process, source.port_context())) {
     // No need to call ReceivedBadMessage here, because it will be called (when

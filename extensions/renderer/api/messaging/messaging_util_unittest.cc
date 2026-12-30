@@ -313,6 +313,42 @@ TEST_F(MessagingUtilWithSystemTest, TestGetTargetIdFromUserScriptContext) {
   }
 }
 
+TEST_F(MessagingUtilWithSystemTest, TestGetTargetIdFromAgentPageContext) {
+  v8::HandleScope handle_scope(isolate());
+  v8::Local<v8::Context> context = MainContext();
+
+  scoped_refptr<const Extension> extension = ExtensionBuilder("foo").Build();
+  RegisterExtension(extension);
+
+  ScriptContext* script_context = CreateScriptContext(
+      context, extension.get(), mojom::ContextType::kAgentPage);
+  script_context->set_url(GURL("https://example.com"));
+
+  std::string other_id(32, 'a');
+  const auto test_cases = std::to_array<TestCase>({
+      // If the extension ID is not provided, the bindings use the extension
+      // that this is an agent page of.
+      {v8::Null(isolate()), extension->id(), true},
+      {gin::StringToV8(isolate(), ""), extension->id(), true},
+      {gin::StringToV8(isolate(), extension->id()), extension->id(), true},
+      // Agent pages may not target other extensions.
+      {gin::StringToV8(isolate(), other_id), std::string_view(), false},
+  });
+
+  for (size_t i = 0; i < std::size(test_cases); ++i) {
+    SCOPED_TRACE(base::StringPrintf("Test Case: %d", static_cast<int>(i)));
+    const auto& test_case = test_cases[i];
+    std::string target;
+    std::string error;
+    EXPECT_EQ(test_case.should_pass,
+              messaging_util::GetTargetExtensionId(
+                  script_context, test_case.passed_id, "runtime.sendMessage",
+                  &target, &error));
+    EXPECT_EQ(test_case.expected_id, target);
+    EXPECT_EQ(test_case.should_pass, error.empty()) << error;
+  }
+}
+
 // Tests that trying to serialize a top-level JS `SharedArrayBuffer` directly
 // fails synchronously and returns an error to the sender.
 TEST_F(MessagingUtilTest, TestTopLevelSharedArrayBufferFailsSerialization) {

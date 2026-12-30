@@ -690,7 +690,8 @@
       "offscreen_extension",
       "unprivileged_extension",
       "user_script",
-      "web_page"
+      "web_page",
+      "agent_page"
     ],
     "matches": ["<all_urls>"]
   },{
@@ -732,7 +733,8 @@
       "privileged_extension",
       "offscreen_extension",
       "unprivileged_extension",
-      "content_script"
+      "content_script",
+      "agent_page"
     ]
   },
   "runtime.lastError": {
@@ -801,7 +803,8 @@
       "offscreen_extension",
       "unprivileged_extension",
       "user_script",
-      "web_page"
+      "web_page",
+      "agent_page"
     ],
     "matches": ["<all_urls>"]
   },{

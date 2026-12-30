@@ -5,6 +5,7 @@
 #ifndef EXTENSIONS_RENDERER_EXTENSION_FRAME_HELPER_H_
 #define EXTENSIONS_RENDERER_EXTENSION_FRAME_HELPER_H_
 
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -109,6 +110,11 @@ class ExtensionFrameHelper
   mojom::ViewType view_type() const { return view_type_; }
   int tab_id() const { return tab_id_; }
   int browser_window_id() const { return browser_window_id_; }
+  // The extension that this frame's document is an agent page of, if any (see
+  // `mojom::ContextType::kAgentPage`).
+  const std::optional<ExtensionId>& agent_page_extension_id() const {
+    return agent_page_extension_id_;
+  }
   bool did_create_current_document_element() const {
     return did_create_current_document_element_;
   }
@@ -119,6 +125,8 @@ class ExtensionFrameHelper
   void SetTabId(int32_t id) override;
   void AppWindowClosed(bool send_onclosed) override;
   void NotifyRenderViewType(mojom::ViewType view_type) override;
+  void SetAgentPageExtensionId(
+      const std::optional<ExtensionId>& extension_id) override;
   void MessageInvoke(const ExtensionId& extension_id,
                      const std::string& module_name,
                      const std::string& function_name,
@@ -210,6 +218,12 @@ class ExtensionFrameHelper
 
   // The id of the browser window the render frame is attached to.
   int browser_window_id_ = -1;
+
+  // See `agent_page_extension_id()`.
+  std::optional<ExtensionId> agent_page_extension_id_;
+
+  // The value of `agent_page_extension_id_` for the next document to commit.
+  std::optional<ExtensionId> pending_agent_page_extension_id_;
 
   raw_ptr<Dispatcher> extension_dispatcher_;
 

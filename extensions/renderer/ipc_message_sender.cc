@@ -205,6 +205,7 @@ class MainThreadIPCMessageSender : public IPCMessageSender {
             case mojom::ContextType::kPrivilegedExtension:
             case mojom::ContextType::kUnprivilegedExtension:
             case mojom::ContextType::kOffscreenExtension:
+            case mojom::ContextType::kAgentPage:
               info->source_endpoint =
                   MessagingEndpoint::ForExtension(extension->id());
               break;

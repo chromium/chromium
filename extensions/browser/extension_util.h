@@ -206,7 +206,8 @@ bool CanRendererHostExtensionOrigin(int render_process_id,
 
 // Returns `true` if `render_process_host` can legitimately claim to send IPC
 // messages on behalf of `extension_id`.  `render_frame_host` parameter is
-// needed to account for scenarios involving a Chrome Web Store frame.
+// needed to account for scenarios involving a Chrome Web Store frame or an
+// agent page (see `AgentPageData`).
 bool CanRendererActOnBehalfOfExtension(
     const ExtensionId& extension_id,
     content::RenderFrameHost* render_frame_host,

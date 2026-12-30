@@ -191,6 +191,7 @@ FEATURE_GRAMMAR = {
   'contexts': {
     list: {
       'enum_map': {
+        'agent_page': 'mojom::ContextType::kAgentPage',
         'privileged_extension': 'mojom::ContextType::kPrivilegedExtension',
         'privileged_web_page': 'mojom::ContextType::kPrivilegedWebPage',
         'content_script': 'mojom::ContextType::kContentScript',

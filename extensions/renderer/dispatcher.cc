@@ -484,6 +484,10 @@ void Dispatcher::DidCreateScriptContext(
       // extension context time, while user script context initialization is
       // very similar to content script initialization.
       break;
+    case mojom::ContextType::kAgentPage:
+      UMA_HISTOGRAM_TIMES("Extensions.DidCreateScriptContext_AgentPage",
+                          elapsed);
+      break;
   }
 
   VLOG(1) << "Num tracked contexts: " << script_context_set_->size();

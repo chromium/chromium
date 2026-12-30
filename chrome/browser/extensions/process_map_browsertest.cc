@@ -497,6 +497,7 @@ class ProcessMapBrowserTest : public ExtensionBrowserTest {
         mojom::ContextType::kUntrustedWebUi,
         mojom::ContextType::kOffscreenExtension,
         mojom::ContextType::kUserScript,
+        mojom::ContextType::kAgentPage,
     };
 
     for (auto context_type : all_types) {

@@ -83,6 +83,8 @@ std::string_view GetContextTypeDescriptionString(
       return "OFFSCREEN_EXTENSION_CONTEXT";
     case mojom::ContextType::kUserScript:
       return "USER_SCRIPT_CONTEXT";
+    case mojom::ContextType::kAgentPage:
+      return "AGENT_PAGE";
   }
   NOTREACHED();
 }

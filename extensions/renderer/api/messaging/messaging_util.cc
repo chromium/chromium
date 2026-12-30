@@ -420,6 +420,15 @@ bool GetTargetExtensionId(ScriptContext* script_context,
     }
   }
 
+  if (script_context->context_type() == mojom::ContextType::kAgentPage) {
+    // Agent pages should *always* have an associated extension.
+    CHECK(script_context->extension());
+    if (script_context->extension()->id() != target_id) {
+      *error_out = "Agent pages may not message external extensions.";
+      return false;
+    }
+  }
+
   *target_out = std::move(target_id);
   return true;
 }

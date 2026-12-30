@@ -40,6 +40,7 @@ class Profile;
 class TabStripModel;
 
 namespace content {
+class NavigationHandle;
 class WebContents;
 }  // namespace content
 
@@ -624,6 +625,9 @@ class AgentPaneManager : public ProfileObserver {
                                       content::WebContents* old_contents,
                                       content::WebContents* new_contents);
   void OnHostedTabClosed(const std::string& pane_id);
+  void OnPaneReadyToCommitNavigation(
+      const std::string& pane_id,
+      content::NavigationHandle& navigation_handle);
   void OnPaneNavigationCommitted(const std::string& pane_id);
   void HandlePaneNavigatedAway(const std::string& pane_id);
 

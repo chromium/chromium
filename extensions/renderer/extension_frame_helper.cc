@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <set>
+#include <utility>
 
 #include "base/auto_reset.h"
 #include "base/containers/map_util.h"
@@ -374,6 +375,10 @@ ExtensionFrameHelper::GetRendererAutomationRegistry() {
 
 void ExtensionFrameHelper::ReadyToCommitNavigation(
     blink::WebDocumentLoader* document_loader) {
+  // Do this before creating a script context below, which depends on it.
+  agent_page_extension_id_ =
+      std::exchange(pending_agent_page_extension_id_, std::nullopt);
+
   blink::WebLocalFrame* web_frame = render_frame()->GetWebFrame();
   // New window created by chrome.app.window.create() must not start parsing the
   // document immediately. The chrome.app.window.create() callback (if any)
@@ -522,6 +527,11 @@ void ExtensionFrameHelper::NotifyRenderViewType(mojom::ViewType type) {
   // TODO(devlin): It'd be really nice to be able to
   // DCHECK_EQ(mojom::ViewType::kInvalid, view_type_) here.
   view_type_ = type;
+}
+
+void ExtensionFrameHelper::SetAgentPageExtensionId(
+    const std::optional<ExtensionId>& extension_id) {
+  pending_agent_page_extension_id_ = extension_id;
 }
 
 void ExtensionFrameHelper::MessageInvoke(const ExtensionId& extension_id,

@@ -2711,6 +2711,32 @@ TEST_F(AgentPaneManagerPwcTest, RemovingAgentClosesPwcTab) {
   EXPECT_EQ(1, window.tab_strip_model.count());
 }
 
+TEST_F(AgentPaneManagerPwcTest, CannotDockPageThatOutlivedItsPane) {
+  const GURL url("https://agent-a.example/chat");
+  AddAgent(kAgentB, url);
+  TestWindow window(profile(), next_seq());
+  tabs::TabInterface* target_tab = window.AppendTab(profile());
+  const AgentPaneInfo pane =
+      CreatePaneOrDie(AgentPaneMode::kTab, url, {}, &window.browser);
+  content::WebContents* web_contents = manager()->GetWebContents(pane.pane_id);
+
+  // Moving the `WebContents` to a new tab closes the pane, but not the page.
+  TabStripModel& tab_strip = window.tab_strip_model;
+  tab_strip.AppendWebContents(
+      tab_strip.DetachWebContentsAtForInsertion(
+          tab_strip.GetIndexOfWebContents(web_contents)),
+      /*foreground=*/true);
+  ASSERT_TRUE(manager()->GetPanes(PaneFilter()).empty());
+
+  CreatePaneFromTabOptions options;
+  options.target_tabs = {target_tab->GetHandle()};
+  auto docked = manager()->CreatePaneFromTab(
+      kAgentB, tabs::TabInterface::GetFromContents(web_contents)->GetHandle(),
+      std::move(options));
+  ASSERT_FALSE(docked.has_value());
+  EXPECT_EQ("Tab is already isolated for an agent.", docked.error());
+}
+
 TEST_F(AgentPaneManagerPwcTest, DisallowedPageClosesPane) {
   TestWindow window(profile(), next_seq());
   tabs::TabInterface* tab = window.AppendTab(profile());

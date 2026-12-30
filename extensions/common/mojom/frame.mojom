@@ -104,6 +104,11 @@ interface LocalFrame {
   // Tells the renderer which type this view is.
   NotifyRenderViewType(ViewType view_type);
 
+  // Tells the renderer whether the next document to commit in this frame is an
+  // agent page (see `ContextType.kAgentPage`). `extension_id` is the extension
+  // that it is an agent page of, or null if it isn't one.
+  SetAgentPageExtensionId(ExtensionId? extension_id);
+
   // Asks the renderer to invoke |function_name| with |args| in |module_name|.
   // If |extension_id| is non-empty, the function will be invoked only in
   // contexts owned by the extension. |args| is a list of primitive Value types

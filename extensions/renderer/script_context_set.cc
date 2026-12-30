@@ -66,6 +66,7 @@ mojom::ContextType ClassifyJavaScriptContext(
     const blink::WebSecurityOrigin& origin,
     mojom::ViewType view_type,
     bool is_webview,
+    bool is_agent_page,
     const ExtensionIdSet& active_extension_ids);
 
 struct ContextClassification {
@@ -86,6 +87,7 @@ ContextClassification ClassifyContext(
   const Extension* effective_extension =
       GetExtensionFromFrameAndWorld(frame, world_id, true);
 
+  bool is_agent_page = false;
   mojom::ViewType view_type = mojom::ViewType::kInvalid;
   content::RenderFrame* render_frame =
       content::RenderFrame::FromWebFrame(frame);
@@ -96,16 +98,30 @@ ContextClassification ClassifyContext(
         ExtensionFrameHelper::Get(render_frame);
     DCHECK(frame_helper);
     view_type = frame_helper->view_type();
+
+    // The browser decides which documents are agent pages. The URL isn't
+    // enough, because the same website can also be open in an ordinary tab.
+    if (world_id == blink::kMainDOMWorldId &&
+        frame_helper->agent_page_extension_id()) {
+      if (const Extension* agent_extension =
+              RendererExtensionRegistry::Get()->GetByID(
+                  *frame_helper->agent_page_extension_id())) {
+        // Don't change `effective_extension`, which would also give the page
+        // permissions of the extension, such as reading the clipboard.
+        extension = agent_extension;
+        is_agent_page = true;
+      }
+    }
   }
   GURL frame_url = ScriptContext::GetDocumentLoaderURLForFrame(frame);
   mojom::ContextType context_type = ClassifyJavaScriptContext(
       extension, world_id, frame_url, frame->GetDocument().GetSecurityOrigin(),
-      view_type, is_webview, active_extension_ids);
+      view_type, is_webview, is_agent_page, active_extension_ids);
   mojom::ContextType effective_context_type = ClassifyJavaScriptContext(
       effective_extension, world_id,
       ScriptContext::GetEffectiveDocumentURLForContext(frame, frame_url, true),
       frame->GetDocument().GetSecurityOrigin(), view_type, is_webview,
-      active_extension_ids);
+      is_agent_page, active_extension_ids);
 
   mojom::HostID host_id;
   RendererFrameContextData context_data = RendererFrameContextData(frame);
@@ -353,6 +369,7 @@ mojom::ContextType ClassifyJavaScriptContext(
     const blink::WebSecurityOrigin& origin,
     mojom::ViewType view_type,
     bool is_webview,
+    bool is_agent_page,
     const ExtensionIdSet& active_extension_ids) {
   // WARNING: This logic must match `ProcessMap::GetMostLikelyContextType()`
   // as much as possible.
@@ -377,6 +394,10 @@ mojom::ContextType ClassifyJavaScriptContext(
     return extension ?  // TODO(kalman): when does this happen?
                mojom::ContextType::kContentScript
                      : mojom::ContextType::kUnspecified;
+  }
+
+  if (is_agent_page) {
+    return mojom::ContextType::kAgentPage;
   }
 
   // We have an explicit check for sandboxed pages before checking whether the
