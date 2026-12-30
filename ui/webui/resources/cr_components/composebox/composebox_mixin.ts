@@ -1865,16 +1865,7 @@ export const ComposeboxEmbedderMixin =
           this.shareTabsFlyoutOpen = true;
           await this.refreshTabSuggestions(true);
           await this.updateComplete;
-          await contextEntrypoint.updateComplete;
-          const entrypointButton =
-              contextEntrypoint.shadowRoot?.querySelector<CrLitElement>(
-                  '#entrypointButton');
-          if (entrypointButton) {
-            await entrypointButton.updateComplete;
-          }
-          entrypointButton?.shadowRoot
-              ?.querySelector<HTMLElement>('#entrypoint')
-              ?.click();
+          (await contextEntrypoint.getEntrypoint())?.click();
         }
 
         async updateState(state: Partial<ComposeboxState>) {
