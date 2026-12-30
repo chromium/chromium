@@ -136,18 +136,18 @@ class AutofillSettingsProfileEditTableViewControllerTest
     EXPECT_EQ(expected_values.size(), totalItems);
     size_t section = 0;
     size_t indexOfItemInSection = 0;
-    for (size_t i = 0; i < expected_values.size(); i++) {
+    for (const auto& [field_type, expected_value] : expected_values) {
       if (indexOfItemInSection ==
           (size_t)[model numberOfItemsInSection:section]) {
         section++;
         indexOfItemInSection = 0;
       }
 
-      if (expected_values[i].first == autofill::ADDRESS_HOME_COUNTRY) {
+      if (field_type == autofill::ADDRESS_HOME_COUNTRY) {
         TableViewMultiDetailTextItem* countryCell =
             static_cast<TableViewMultiDetailTextItem*>(
                 GetTableViewItem(section, indexOfItemInSection));
-        EXPECT_NSEQ(base::SysUTF16ToNSString(expected_values[i].second),
+        EXPECT_NSEQ(base::SysUTF16ToNSString(expected_value),
                     countryCell.trailingDetailText);
         indexOfItemInSection++;
         continue;
@@ -155,7 +155,7 @@ class AutofillSettingsProfileEditTableViewControllerTest
 
       TableViewTextEditItem* cell = static_cast<TableViewTextEditItem*>(
           GetTableViewItem(section, indexOfItemInSection));
-      EXPECT_NSEQ(base::SysUTF16ToNSString(expected_values[i].second),
+      EXPECT_NSEQ(base::SysUTF16ToNSString(expected_value),
                   cell.textFieldValue);
       indexOfItemInSection++;
     }
