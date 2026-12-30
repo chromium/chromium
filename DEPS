@@ -2483,7 +2483,7 @@ deps = {
     Var('chromium_git') + '/chromium/deps/hunspell_dictionaries.git' + '@' + '7829d0c2864eb4a17d3d28e09160621ed1f76728',
 
   'src/third_party/icu':
-    Var('chromium_git') + '/chromium/deps/icu.git' + '@' + 'd3c612f4414600bd06a68db89944df130b5bc248',
+    Var('chromium_git') + '/chromium/deps/icu.git' + '@' + 'a5e4892463cf0a74ad82131b0285ad3eb8b218f1',
 
   'src/third_party/icu4j/cipd': {
       'packages': [
