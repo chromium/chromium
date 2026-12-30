@@ -164,7 +164,7 @@ class DeviceSignalsDisclaimerModalPixelTest
 
 IN_PROC_BROWSER_TEST_P(DeviceSignalsDisclaimerModalPixelTest,
                        InvokeUi_default) {
-  set_baseline("8481376");
+  set_baseline("b598162322");
   ShowAndVerifyUi();
 }
 
@@ -273,7 +273,7 @@ class DeviceSignalsDisclaimerProfilePickerPixelTest
 
     const testing::TestInfo* test_info =
         testing::UnitTest::GetInstance()->current_test_info();
-    const std::string baseline = "8481376";
+    const std::string baseline = "b598162322";
     const std::string screenshot_name =
         base::StrCat({"_", test_info->name(), "_", baseline});
 
