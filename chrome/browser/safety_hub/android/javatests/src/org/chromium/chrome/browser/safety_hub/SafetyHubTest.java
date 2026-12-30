@@ -4,6 +4,7 @@
 
 package org.chromium.chrome.browser.safety_hub;
 
+import static androidx.test.espresso.Espresso.onIdle;
 import static androidx.test.espresso.Espresso.onView;
 import static androidx.test.espresso.Espresso.openActionBarOverflowOrOptionsMenu;
 import static androidx.test.espresso.Espresso.pressBack;
@@ -46,6 +47,7 @@ import android.view.View;
 
 import androidx.preference.Preference;
 import androidx.preference.PreferenceGroup;
+import androidx.recyclerview.widget.RecyclerView;
 import androidx.test.espresso.contrib.RecyclerViewActions;
 import androidx.test.espresso.intent.Intents;
 import androidx.test.espresso.intent.matcher.IntentMatchers;
@@ -1825,6 +1827,7 @@ public final class SafetyHubTest {
     public void testSafetyTipsPreferenceExpand() {
         mSafetyHubFragmentTestRule.startSettingsActivity();
         SafetyHubFragment safetyHubFragment = mSafetyHubFragmentTestRule.getFragment();
+        waitForSafetyHubModulesSettled(safetyHubFragment);
 
         // Verify the safety tips module is displayed.
         String safetyTipsTitle =
@@ -1840,13 +1843,18 @@ public final class SafetyHubTest {
 
         // Click on expand button.
         expandPreferenceWithText(safetyTipsTitle);
-        scrollToLastPosition();
 
         // Verify the child preferences are now visible.
+        scrollToPreference(withText(R.string.safety_hub_safety_tips_safety_tools_title));
+        waitForView(withText(R.string.safety_hub_safety_tips_safety_tools_title));
         onView(withText(R.string.safety_hub_safety_tips_safety_tools_title))
                 .check(matches(isDisplayed()));
+        scrollToPreference(withText(R.string.safety_hub_safety_tips_incognito_title));
+        waitForView(withText(R.string.safety_hub_safety_tips_incognito_title));
         onView(withText(R.string.safety_hub_safety_tips_incognito_title))
                 .check(matches(isDisplayed()));
+        scrollToPreference(withText(R.string.safety_hub_safety_tips_safe_browsing_title));
+        waitForView(withText(R.string.safety_hub_safety_tips_safe_browsing_title));
         onView(withText(R.string.safety_hub_safety_tips_safe_browsing_title))
                 .check(matches(isDisplayed()));
     }
@@ -1861,6 +1869,7 @@ public final class SafetyHubTest {
                 HistogramWatcher.newSingleRecordWatcher(
                         DASHBOARD_INTERACTIONS_HISTOGRAM_NAME,
                         DashboardInteractions.OPEN_SAFETY_TOOLS_INFO);
+        waitForSafetyHubModulesSettled(safetyHubFragment);
         scrollToLastPosition();
 
         String safetyTipsTitle =
@@ -1870,7 +1879,6 @@ public final class SafetyHubTest {
         // The module should be collapsed in it's initial state and the children are hidden.
         // Click on expand button.
         expandPreferenceWithText(safetyTipsTitle);
-        scrollToLastPosition();
 
         // The module should be expanded in it's initial state and all its children are visible.
         // Verify the Safety tools preference is displayed and clicking on it opens the correct
@@ -1879,7 +1887,7 @@ public final class SafetyHubTest {
                 mSafetyHubFragmentTestRule
                         .getActivity()
                         .getString(R.string.safety_hub_safety_tips_safety_tools_title);
-        onView(withText(safetyToolsTitle)).check(matches(isDisplayed()));
+        scrollToPreference(withText(safetyToolsTitle));
         clickOnPreferenceWithTextAndWaitForActivity(
                 withText(safetyToolsTitle), SafetyHubFragment.SAFETY_TOOLS_LEARN_MORE_URL);
         pressBack();
@@ -1897,6 +1905,7 @@ public final class SafetyHubTest {
                 HistogramWatcher.newSingleRecordWatcher(
                         DASHBOARD_INTERACTIONS_HISTOGRAM_NAME,
                         DashboardInteractions.OPEN_INCOGNITO_INFO);
+        waitForSafetyHubModulesSettled(safetyHubFragment);
         scrollToLastPosition();
 
         String safetyTipsTitle =
@@ -1906,7 +1915,6 @@ public final class SafetyHubTest {
         // The module should be collapsed in it's initial state and the children are hidden.
         // Click on expand button.
         expandPreferenceWithText(safetyTipsTitle);
-        scrollToLastPosition();
 
         // The module should be expanded in it's initial state and all its children are visible.
         // Verify the Incognito preference is displayed and clicking on it opens the correct
@@ -1915,7 +1923,7 @@ public final class SafetyHubTest {
                 mSafetyHubFragmentTestRule
                         .getActivity()
                         .getString(R.string.safety_hub_safety_tips_incognito_title);
-        waitForView(withText(incognitoTitle));
+        scrollToPreference(withText(incognitoTitle));
         clickOnPreferenceWithTextAndWaitForActivity(
                 withText(incognitoTitle), SafetyHubFragment.INCOGNITO_LEARN_MORE_URL);
         pressBack();
@@ -1933,6 +1941,7 @@ public final class SafetyHubTest {
                 HistogramWatcher.newSingleRecordWatcher(
                         DASHBOARD_INTERACTIONS_HISTOGRAM_NAME,
                         DashboardInteractions.OPEN_SAFE_BROWSING_INFO);
+        waitForSafetyHubModulesSettled(safetyHubFragment);
         scrollToLastPosition();
 
         String safetyTipsTitle =
@@ -1942,7 +1951,6 @@ public final class SafetyHubTest {
         // The module should be collapsed in it's initial state and the children are hidden.
         // Click on expand button.
         expandPreferenceWithText(safetyTipsTitle);
-        scrollToLastPosition();
 
         // Verify the Safe browsing preference is displayed and clicking on it opens the correct
         // link in CCT.
@@ -1950,7 +1958,7 @@ public final class SafetyHubTest {
                 mSafetyHubFragmentTestRule
                         .getActivity()
                         .getString(R.string.safety_hub_safety_tips_safe_browsing_title);
-        onView(withText(safeBrowsingTitle)).check(matches(isDisplayed()));
+        scrollToPreference(withText(safeBrowsingTitle));
         clickOnPreferenceWithTextAndWaitForActivity(
                 withText(safeBrowsingTitle), SafetyHubFragment.SAFE_BROWSING_LEARN_MORE_URL);
         pressBack();
@@ -2129,11 +2137,22 @@ public final class SafetyHubTest {
 
     private void clickOnPreferenceWithTextAndWaitForActivity(
             Matcher<View> matcher, String expectedUrl) {
-        CustomTabActivity cta =
-                ActivityTestUtils.waitForActivity(
-                        InstrumentationRegistry.getInstrumentation(),
-                        CustomTabActivity.class,
-                        () -> onView(matcher).perform(click()));
+        var target = waitForView(matcher);
+        CustomTabActivity cta;
+        try {
+            cta =
+                    ActivityTestUtils.waitForActivity(
+                            InstrumentationRegistry.getInstrumentation(),
+                            CustomTabActivity.class,
+                            () -> {
+                                target.click();
+                                return null;
+                            });
+        } catch (RuntimeException e) {
+            throw e;
+        } catch (Exception e) {
+            throw new RuntimeException(e);
+        }
 
         CriteriaHelper.pollUiThread(
                 () -> {
@@ -2186,6 +2205,23 @@ public final class SafetyHubTest {
         View view = waitForView(withText(text)).getView().getRootView();
         ThreadUtils.runOnUiThreadBlocking(() -> RenderTestRule.sanitize(view));
         return view;
+    }
+
+    private void waitForSafetyHubModulesSettled(SafetyHubFragment fragment) {
+        String unavailable = fragment.getString(R.string.safety_hub_update_unavailable_title);
+        CriteriaHelper.pollUiThread(
+                () -> {
+                    Preference updateCheck = fragment.findPreference("update_check");
+                    Criteria.checkThat(updateCheck, Matchers.notNullValue());
+                    Criteria.checkThat(
+                            String.valueOf(updateCheck.getTitle()), not(is(unavailable)));
+                    Criteria.checkThat(fragment.getView(), Matchers.notNullValue());
+                    RecyclerView listView = fragment.getListView();
+                    Criteria.checkThat(listView, Matchers.notNullValue());
+                    Criteria.checkThat(listView.hasPendingAdapterUpdates(), is(false));
+                    Criteria.checkThat(listView.isLayoutRequested(), is(false));
+                });
+        onIdle();
     }
 
     private void scrollToPreference(Matcher<View> matcher) {
