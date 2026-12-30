@@ -2288,6 +2288,7 @@ crbug.com/601839228 [ Webview ] external/wpt/mst-content-hint/idlharness.window.
 [ Android ] external/wpt/visual-viewport/viewport-unscaled-size.html [ Failure Pass ]
 crbug.com/429202003 [ Android ] external/wpt/visual-viewport/viewport-unscaled-scale.html [ Failure Pass ]
 [ Webview ] external/wpt/largest-contentful-paint/idlharness.html [ Pass Timeout ]
+crbug.com/601827762 [ Webview ] external/wpt/paint-timing/idlharness.window.html [ Failure Pass ]
 [ Webview ] external/wpt/storage/idlharness.https.any.worker.html [ Failure Pass ]
 [ Webview ] external/wpt/streams/idlharness.any.worker.html [ Failure Pass Timeout ]
 [ Webview ] external/wpt/visual-viewport/viewport-scrollbars-cause-resize-in-iframe.html [ Failure Pass ]
