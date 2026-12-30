@@ -70,6 +70,9 @@ class TrustedVaultServiceFactory : public ProfileKeyedServiceFactory {
   // BrowserContextKeyedServiceFactory:
   std::unique_ptr<KeyedService> BuildServiceInstanceForBrowserContext(
       content::BrowserContext* context) const override;
+#if !BUILDFLAG(IS_ANDROID)
+  void BrowserContextShutdown(content::BrowserContext* context) override;
+#endif
   bool ServiceIsNULLWhileTesting() const override;
 };
 

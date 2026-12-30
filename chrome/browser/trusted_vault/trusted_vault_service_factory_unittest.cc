@@ -168,6 +168,30 @@ TEST_F(TrustedVaultServiceFactoryTest,
 }
 
 TEST_F(TrustedVaultServiceFactoryTest,
+       GetFrontendForProfileReturnsNullAfterTestingFactoryReplaced) {
+  std::unique_ptr<TestingProfile> profile = BuildProfileWithDefaultFactory();
+  // Retain a reference to the original frontend so its WeakPtr stays alive
+  // across `SetTestingFactory()`.
+  scoped_refptr<trusted_vault::StandaloneTrustedVaultFrontend> old_frontend =
+      TrustedVaultServiceFactory::GetFrontendForProfile(profile.get());
+  ASSERT_TRUE(old_frontend);
+
+  TrustedVaultServiceFactory::GetInstance()->SetTestingFactory(
+      profile.get(),
+      base::BindRepeating(
+          [](content::BrowserContext*) -> std::unique_ptr<KeyedService> {
+            return std::make_unique<trusted_vault::TrustedVaultService>(
+                std::make_unique<trusted_vault::FakeTrustedVaultClient>(),
+                /*passkeys_security_domain_client=*/nullptr);
+          }));
+
+  ASSERT_TRUE(TrustedVaultServiceFactory::GetForProfile(profile.get()));
+  EXPECT_FALSE(
+      TrustedVaultServiceFactory::GetFrontendForProfile(profile.get()));
+  old_frontend.reset();
+}
+
+TEST_F(TrustedVaultServiceFactoryTest,
        BuildServiceWithFrontendForTestingAssociatesFrontendWithProfile) {
   base::WeakPtr<trusted_vault::StandaloneTrustedVaultFrontend> created_frontend;
 

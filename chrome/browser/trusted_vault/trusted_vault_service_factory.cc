@@ -32,6 +32,7 @@
 #include "components/trusted_vault/features.h"
 #include "components/trusted_vault/standalone_trusted_vault_client.h"
 #include "components/trusted_vault/standalone_trusted_vault_frontend.h"
+#include "content/public/browser/browser_context.h"
 #include "content/public/browser/storage_partition.h"
 #endif
 
@@ -211,6 +212,17 @@ TrustedVaultServiceFactory::BuildServiceInstanceForBrowserContext(
     content::BrowserContext* context) const {
   return BuildTrustedVaultService(context);
 }
+
+#if !BUILDFLAG(IS_ANDROID)
+void TrustedVaultServiceFactory::BrowserContextShutdown(
+    content::BrowserContext* context) {
+  // `TrustedVaultService` (and external `scoped_refptr` holders) can keep the
+  // frontend alive past shutdown start or `SetTestingFactory()` replacement, so
+  // stop exposing it via `UserData` as soon as shutdown begins.
+  context->RemoveUserData(kStandaloneFrontendUserDataKey);
+  BrowserContextKeyedServiceFactory::BrowserContextShutdown(context);
+}
+#endif
 
 bool TrustedVaultServiceFactory::ServiceIsNULLWhileTesting() const {
   return true;
