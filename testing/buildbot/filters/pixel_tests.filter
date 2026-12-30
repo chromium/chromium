@@ -186,6 +186,7 @@ TabGroupEditorBubbleViewPixelBrowserTest.*
 TabGroupShortcutsInteractiveTest.Screenshot*
 TabHoverCardBubbleViewDialogBrowserTest.*
 TabSearchBubbleUIBrowserTest.*
+TabsFromOtherDevicesSettingsMenuInteractiveUiTest.*
 TabsFromOtherDevicesSidePanelInteractiveUiTest.ShowAndScreenshot
 *TailoredSecurityDesktopDialogManagerTest.InvokeUi_*
 TranslateBubbleVisualTest.InvokeUi_*

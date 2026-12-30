@@ -9232,6 +9232,28 @@ Keep your key file in a safe place. You will need it to create new versions of y
       <message name="IDS_SIDE_PANEL_HEADER_SETTINGS_BUTTON_TOOLTIP" desc="Tooltip for the settings button in the side panel header.">
         Settings
       </message>
+      <if expr="use_titlecase">
+        <message name="IDS_SIDE_PANEL_TABS_FROM_OTHER_DEVICES_MANAGE_DEVICES" desc="In Title Case: Menu item label in the 'Other device tabs' side panel settings menu that opens the user's Google Account devices page.">
+          Manage Devices
+        </message>
+        <message name="IDS_SIDE_PANEL_TABS_FROM_OTHER_DEVICES_TAB_VISIBILITY" desc="In Title Case: Menu item label in the 'Other device tabs' side panel settings menu that opens the device tab visibility settings page.">
+          Tab Visibility
+        </message>
+      </if>
+      <if expr="not use_titlecase">
+        <message name="IDS_SIDE_PANEL_TABS_FROM_OTHER_DEVICES_MANAGE_DEVICES" desc="Menu item label in the 'Other device tabs' side panel settings menu that opens the user's Google Account devices page.">
+          Manage devices
+        </message>
+        <message name="IDS_SIDE_PANEL_TABS_FROM_OTHER_DEVICES_TAB_VISIBILITY" desc="Menu item label in the 'Other device tabs' side panel settings menu that opens the device tab visibility settings page.">
+          Tab visibility
+        </message>
+      </if>
+      <message name="IDS_SIDE_PANEL_TABS_FROM_OTHER_DEVICES_MANAGE_DEVICES_SUBTITLE" desc="Subtitle below the 'Manage devices' menu item in the 'Other device tabs' side panel settings menu.">
+        Opens your Google Account
+      </message>
+      <message name="IDS_SIDE_PANEL_TABS_FROM_OTHER_DEVICES_TAB_VISIBILITY_SUBTITLE" desc="Subtitle below the 'Tab visibility' menu item in the 'Other device tabs' side panel settings menu. 'here' refers to the side panel.">
+        Choose which devices' tabs show here
+      </message>
 
       <!-- Agents flyout strings -->
       <if expr="not is_android">

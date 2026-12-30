@@ -107,6 +107,7 @@ source_set("side_panel") {
     "//chrome/browser/ui:browser_command_controller",
     "//chrome/browser/ui:browser_element_identifiers",
     "//chrome/browser/ui:browser_window_header",
+    "//chrome/browser/ui:chrome_pages",
     "//chrome/browser/ui:tab_ui_helper",
     "//chrome/browser/ui:ui_features",
     "//chrome/browser/ui/actions",
@@ -114,6 +115,7 @@ source_set("side_panel") {
     "//chrome/browser/ui/bookmarks",
     "//chrome/browser/ui/browser_window",
     "//chrome/browser/ui/extensions",
+    "//chrome/browser/ui/send_tab_to_self",
     "//chrome/browser/ui/side_panel",
     "//chrome/browser/ui/tabs:tab_strip",
     "//chrome/browser/ui/tabs:tabs_public",
@@ -150,6 +152,7 @@ source_set("side_panel") {
     "//components/search",
     "//components/strings:components_strings",
     "//components/strings:components_strings_grit",
+    "//components/sync_sessions",
     "//components/translate/core/browser",
     "//components/translate/core/common",
     "//components/user_education/common",
@@ -168,6 +171,7 @@ source_set("side_panel") {
     "//ui/compositor",
     "//ui/gfx:color_utils",
     "//ui/gfx/geometry:geometry_skia",
+    "//ui/menus",
     "//ui/webui",
   ]
 
@@ -216,8 +220,10 @@ source_set("browser_tests") {
     "//chrome/browser/ui:browser_commands",
     "//chrome/browser/ui:browser_tabstrip",
     "//chrome/browser/ui:browser_window_header",
+    "//chrome/browser/ui:chrome_pages",
     "//chrome/browser/ui/animation",
     "//chrome/browser/ui/extensions:test_support",
+    "//chrome/browser/ui/side_panel",
     "//chrome/browser/ui/side_panel:side_panel_views_dependent",
     "//chrome/browser/ui/tabs",
     "//chrome/browser/ui/views:layout_provider",
@@ -236,6 +242,7 @@ source_set("browser_tests") {
     "//chrome/browser/ui/webui/side_panel/tabs_from_other_devices",
     "//chrome/browser/ui/webui/side_panel/tabs_from_other_devices:mojo_bindings",
     "//chrome/browser/web_applications:web_applications_test_support",
+    "//chrome/common:constants",
     "//chrome/test/base:chrome_test_scoped_utils",
     "//chrome/test/base:in_process_browser_test",
     "//chrome/test/base:ui_test_utils",
@@ -248,12 +255,16 @@ source_set("browser_tests") {
     "//components/send_tab_to_self",
     "//components/send_tab_to_self:test_support",
     "//components/stream_transport/public",
+    "//components/sync/base:features",
     "//components/sync_device_info",
     "//extensions:test_support",
     "//extensions/browser:test_support",
     "//testing/gmock",
     "//testing/gtest",
+    "//ui/base",
     "//ui/gfx:test_support",
+    "//ui/gfx/geometry",
+    "//ui/views",
   ]
 }
 
@@ -267,6 +278,8 @@ source_set("interactive_ui_tests") {
   ]
   deps = [
     ":side_panel",
+    "//base/test:test_support",
+    "//chrome/app:generated_resources",
     "//chrome/browser/extensions:test_support",
     "//chrome/browser/sync",
     "//chrome/browser/tab_group_sync:factories",
@@ -294,6 +307,7 @@ source_set("interactive_ui_tests") {
     "//components/enterprise/isolated_mode:test_support",
     "//components/keyed_service/content",
     "//components/signin/public/identity_manager:test_support",
+    "//components/sync/base:features",
     "//components/sync_sessions:test_support",
     "//components/zoom",
     "//content/test:test_support",
@@ -301,6 +315,9 @@ source_set("interactive_ui_tests") {
     "//net:test_support",
     "//testing/gmock",
     "//testing/gtest",
+    "//ui/base",
+    "//ui/views",
+    "//ui/views:test_support",
   ]
 }
 

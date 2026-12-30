@@ -17,10 +17,14 @@
 #include "chrome/browser/ui/browser_commands.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_features.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
+#include "chrome/browser/ui/chrome_pages.h"
 #include "chrome/browser/ui/side_panel/side_panel_action_callback.h"
+#include "chrome/browser/ui/side_panel/side_panel_entry.h"
 #include "chrome/browser/ui/side_panel/side_panel_entry_id.h"
 #include "chrome/browser/ui/side_panel/side_panel_entry_key.h"
 #include "chrome/browser/ui/side_panel/side_panel_enums.h"
+#include "chrome/browser/ui/side_panel/side_panel_registry.h"
+#include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/ui_features.h"
 #include "chrome/browser/ui/views/frame/browser_view.h"
 #include "chrome/browser/ui/views/side_panel/side_panel.h"
@@ -29,6 +33,8 @@
 #include "chrome/browser/ui/views/side_panel/side_panel_web_ui_view.h"
 #include "chrome/browser/ui/webui/side_panel/tabs_from_other_devices/tabs_from_other_devices.mojom.h"
 #include "chrome/browser/ui/webui/side_panel/tabs_from_other_devices/tabs_from_other_devices_side_panel_ui.h"
+#include "chrome/common/url_constants.h"
+#include "chrome/common/webui_url_constants.h"
 #include "chrome/grit/generated_resources.h"
 #include "chrome/test/base/in_process_browser_test.h"
 #include "chrome/test/base/ui_test_utils.h"
@@ -36,6 +42,7 @@
 #include "components/keyed_service/core/keyed_service.h"
 #include "components/send_tab_to_self/fake_send_tab_to_self_model.h"
 #include "components/send_tab_to_self/stub_send_tab_to_self_sync_service.h"
+#include "components/sync/base/features.h"
 #include "components/sync_device_info/device_info.h"
 #include "components/sync_device_info/remote_device_info.h"
 #include "content/public/browser/browser_context.h"
@@ -54,6 +61,10 @@
 #include "third_party/blink/public/mojom/browser_interface_broker.mojom.h"
 #include "ui/actions/actions.h"
 #include "ui/base/l10n/l10n_util.h"
+#include "ui/base/models/image_model.h"
+#include "ui/base/models/menu_model.h"
+#include "ui/gfx/geometry/point.h"
+#include "ui/views/controls/button/image_button.h"
 #include "ui/views/controls/label.h"
 #include "ui/views/controls/webview/webview.h"
 #include "ui/views/view_utils.h"
@@ -300,4 +311,115 @@ IN_PROC_BROWSER_TEST_F(TabsFromOtherDevicesSidePanelBrowserTest,
                 "import('chrome://resources/js/load_time_data.js').then(m => "
                 "m.loadTimeData.getString('noSearchResults'))"),
             l10n_util::GetStringUTF8(IDS_SEARCH_NO_RESULTS));
+}
+
+class TabsFromOtherDevicesSidePanelVisibilityEnabledBrowserTest
+    : public TabsFromOtherDevicesSidePanelBrowserTest {
+ public:
+  TabsFromOtherDevicesSidePanelVisibilityEnabledBrowserTest() {
+    visibility_features_.InitAndEnableFeature(
+        syncer::kDeviceTabVisibilitySettings);
+  }
+  ~TabsFromOtherDevicesSidePanelVisibilityEnabledBrowserTest() override =
+      default;
+
+ private:
+  base::test::ScopedFeatureList visibility_features_;
+};
+
+class TabsFromOtherDevicesSidePanelVisibilityDisabledBrowserTest
+    : public TabsFromOtherDevicesSidePanelBrowserTest {
+ public:
+  TabsFromOtherDevicesSidePanelVisibilityDisabledBrowserTest() {
+    visibility_features_.InitAndDisableFeature(
+        syncer::kDeviceTabVisibilitySettings);
+  }
+  ~TabsFromOtherDevicesSidePanelVisibilityDisabledBrowserTest() override =
+      default;
+
+ private:
+  base::test::ScopedFeatureList visibility_features_;
+};
+
+IN_PROC_BROWSER_TEST_F(
+    TabsFromOtherDevicesSidePanelVisibilityEnabledBrowserTest,
+    SettingsMenuShowsBothItemsAndExecutesCommands) {
+  SidePanelEntry* entry = SidePanelRegistry::From(browser())->GetEntryForKey(
+      SidePanelEntry::Key(SidePanelEntry::Id::kTabsFromOtherDevices));
+  ASSERT_NE(entry, nullptr);
+  EXPECT_TRUE(entry->SupportsMoreInfoButton());
+
+  coordinator()->SetNoDelaysForTesting(true);
+  coordinator()->Show(SidePanelEntryId::kTabsFromOtherDevices);
+  ASSERT_TRUE(
+      base::test::RunUntil([&]() { return GetSidePanel()->GetVisible(); }));
+
+  SidePanelHeader* header = GetSidePanel()->GetHeaderView<SidePanelHeader>();
+  ASSERT_NE(header, nullptr);
+  views::ImageButton* button = header->header_more_info_button();
+  ASSERT_NE(button, nullptr);
+  EXPECT_TRUE(button->GetVisible());
+  EXPECT_EQ(
+      button->GetRenderedTooltipText(gfx::Point()),
+      l10n_util::GetStringUTF16(IDS_SIDE_PANEL_HEADER_SETTINGS_BUTTON_TOOLTIP));
+
+  std::unique_ptr<ui::MenuModel> menu_model = entry->GetMoreInfoMenuModel();
+  ASSERT_NE(menu_model, nullptr);
+  ASSERT_EQ(menu_model->GetItemCount(), 2u);
+  EXPECT_EQ(menu_model->GetLabelAt(0),
+            l10n_util::GetStringUTF16(
+                IDS_SIDE_PANEL_TABS_FROM_OTHER_DEVICES_MANAGE_DEVICES));
+  EXPECT_EQ(
+      menu_model->GetSecondaryLabelAt(0),
+      l10n_util::GetStringUTF16(
+          IDS_SIDE_PANEL_TABS_FROM_OTHER_DEVICES_MANAGE_DEVICES_SUBTITLE));
+  EXPECT_EQ(menu_model->GetLabelAt(1),
+            l10n_util::GetStringUTF16(
+                IDS_SIDE_PANEL_TABS_FROM_OTHER_DEVICES_TAB_VISIBILITY));
+  EXPECT_EQ(
+      menu_model->GetSecondaryLabelAt(1),
+      l10n_util::GetStringUTF16(
+          IDS_SIDE_PANEL_TABS_FROM_OTHER_DEVICES_TAB_VISIBILITY_SUBTITLE));
+  EXPECT_FALSE(menu_model->GetIconAt(0).IsEmpty());
+  EXPECT_FALSE(menu_model->GetIconAt(1).IsEmpty());
+
+  TabStripModel* const tab_strip_model = browser()->GetTabStripModel();
+  ASSERT_EQ(tab_strip_model->count(), 1);
+  menu_model->ActivatedAt(0);
+  EXPECT_EQ(tab_strip_model->count(), 2);
+  EXPECT_EQ(tab_strip_model->GetActiveWebContents()->GetVisibleURL(),
+            GURL(chrome::kGoogleAccountDeviceActivityURL));
+
+  menu_model->ActivatedAt(1);
+  EXPECT_EQ(tab_strip_model->count(), 3);
+  EXPECT_EQ(tab_strip_model->GetActiveWebContents()->GetVisibleURL(),
+            chrome::GetSettingsUrl(chrome::kDeviceTabVisibilitySubPage));
+}
+
+IN_PROC_BROWSER_TEST_F(
+    TabsFromOtherDevicesSidePanelVisibilityDisabledBrowserTest,
+    SettingsMenuShowsOnlyManageDevicesAndExecutesCommand) {
+  SidePanelEntry* entry = SidePanelRegistry::From(browser())->GetEntryForKey(
+      SidePanelEntry::Key(SidePanelEntry::Id::kTabsFromOtherDevices));
+  ASSERT_NE(entry, nullptr);
+  EXPECT_TRUE(entry->SupportsMoreInfoButton());
+
+  std::unique_ptr<ui::MenuModel> menu_model = entry->GetMoreInfoMenuModel();
+  ASSERT_NE(menu_model, nullptr);
+  ASSERT_EQ(menu_model->GetItemCount(), 1u);
+  EXPECT_EQ(menu_model->GetLabelAt(0),
+            l10n_util::GetStringUTF16(
+                IDS_SIDE_PANEL_TABS_FROM_OTHER_DEVICES_MANAGE_DEVICES));
+  EXPECT_EQ(
+      menu_model->GetSecondaryLabelAt(0),
+      l10n_util::GetStringUTF16(
+          IDS_SIDE_PANEL_TABS_FROM_OTHER_DEVICES_MANAGE_DEVICES_SUBTITLE));
+  EXPECT_FALSE(menu_model->GetIconAt(0).IsEmpty());
+
+  TabStripModel* const tab_strip_model = browser()->GetTabStripModel();
+  ASSERT_EQ(tab_strip_model->count(), 1);
+  menu_model->ActivatedAt(0);
+  EXPECT_EQ(tab_strip_model->count(), 2);
+  EXPECT_EQ(tab_strip_model->GetActiveWebContents()->GetVisibleURL(),
+            GURL(chrome::kGoogleAccountDeviceActivityURL));
 }
