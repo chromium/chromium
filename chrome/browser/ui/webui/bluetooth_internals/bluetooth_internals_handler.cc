@@ -8,6 +8,7 @@
 
 #include <optional>
 #include <string>
+#include <utility>
 
 #include "base/feature_list.h"
 #include "base/files/file_util.h"
@@ -26,7 +27,13 @@
 #if BUILDFLAG(IS_CHROMEOS)
 #include "ash/public/cpp/bluetooth_config_service.h"
 #include "chrome/browser/ash/bluetooth/debug_logs_manager.h"
+#include "chrome/browser/profiles/profile.h"
+#include "chromeos/ash/components/browser_context_helper/annotated_account_id.h"
 #include "chromeos/ash/components/dbus/debug_daemon/debug_daemon_client.h"
+#include "chromeos/ash/services/bluetooth_config/public/mojom/cros_bluetooth_config.mojom.h"
+#include "components/account_id/account_id.h"
+#include "components/session_manager/core/session.h"
+#include "components/session_manager/core/session_manager.h"
 #include "device/bluetooth/chromeos_platform_features.h"
 #endif  // BUILDFLAG(IS_CHROMEOS)
 
@@ -39,6 +46,7 @@ using content::RenderFrameHost;
 using content::WebContents;
 
 #if BUILDFLAG(IS_CHROMEOS)
+using ash::bluetooth_config::mojom::BluetoothModificationState;
 using ash::bluetooth_config::mojom::BluetoothSystemState;
 
 constexpr char kBtsnoopFileName[] = "capture.btsnoop";
@@ -82,7 +90,9 @@ BluetoothInternalsHandler::BluetoothInternalsHandler(
 
 BluetoothInternalsHandler::~BluetoothInternalsHandler() {
 #if BUILDFLAG(IS_CHROMEOS)
-  if (!turning_bluetooth_off_ && !turning_bluetooth_on_) {
+  const bool needs_restore = turning_bluetooth_off_ || turning_bluetooth_on_ ||
+                             restore_state_ == RestoreState::kPending;
+  if (!needs_restore || !CanModifyBluetooth()) {
     return;
   }
 
@@ -184,14 +194,24 @@ void BluetoothInternalsHandler::RequestLocationServices(
 }
 
 #if BUILDFLAG(IS_CHROMEOS)
+void BluetoothInternalsHandler::FlushForTesting() {
+  cros_system_properties_observer_receiver_.FlushForTesting();  // IN-TEST
+  remote_cros_bluetooth_config_.FlushForTesting();              // IN-TEST
+  cros_system_properties_observer_receiver_.FlushForTesting();  // IN-TEST
+}
+
 void BluetoothInternalsHandler::RestartSystemBluetooth(
     RestartSystemBluetoothCallback callback) {
-  if (bluetooth_system_state_ == BluetoothSystemState::kUnavailable) {
+  if (bluetooth_system_state_ == BluetoothSystemState::kUnavailable ||
+      turning_bluetooth_off_ || turning_bluetooth_on_ ||
+      !CanModifyBluetooth()) {
     std::move(callback).Run();
     return;
   }
 
+  const bool restoring = restore_state_ != RestoreState::kNone;
   restart_system_bluetooth_callback_ = std::move(callback);
+  restore_state_ = RestoreState::kNone;
   bool enable = false;
   turning_bluetooth_off_ = true;
 
@@ -202,14 +222,33 @@ void BluetoothInternalsHandler::RestartSystemBluetooth(
     turning_bluetooth_off_ = false;
   }
 
-  bluetooth_initial_state_ = !enable;
+  // Keep the original pre-restart state when superseding a deferred restore.
+  if (!restoring) {
+    bluetooth_initial_state_ = !enable;
+  }
   remote_cros_bluetooth_config_->SetBluetoothEnabledState(enable);
 }
 
 void BluetoothInternalsHandler::OnPropertiesUpdated(
     ash::bluetooth_config::mojom::BluetoothSystemPropertiesPtr properties) {
   bluetooth_system_state_ = properties->system_state;
+  const bool can_modify = properties->modification_state ==
+                              BluetoothModificationState::kCanModifyBluetooth &&
+                          CanModifyBluetooth();
+  if (!can_modify) {
+    HandleUnmodifiableState();
+    return;
+  }
+
   if (bluetooth_system_state_ == BluetoothSystemState::kUnavailable) {
+    if (restore_state_ == RestoreState::kInFlight) {
+      restore_state_ = RestoreState::kPending;
+    }
+    return;
+  }
+
+  if (restore_state_ != RestoreState::kNone) {
+    HandleDeferredRestore();
     return;
   }
 
@@ -235,6 +274,53 @@ void BluetoothInternalsHandler::OnPropertiesUpdated(
     turning_bluetooth_on_ = false;
     turning_bluetooth_off_ = false;
     std::move(restart_system_bluetooth_callback_).Run();
+  }
+}
+
+bool BluetoothInternalsHandler::CanModifyBluetooth() const {
+  auto* session_manager = session_manager::SessionManager::Get();
+  if (!session_manager || !session_manager->IsSessionStarted() ||
+      session_manager->IsScreenLocked()) {
+    return false;
+  }
+  const session_manager::Session* active = session_manager->GetActiveSession();
+  const session_manager::Session* primary =
+      session_manager->GetPrimarySession();
+  if (!active || active != primary) {
+    return false;
+  }
+  Profile* profile =
+      Profile::FromBrowserContext(render_frame_host_->GetBrowserContext());
+  const AccountId* account_id =
+      ash::AnnotatedAccountId::Get(profile->GetOriginalProfile());
+  return account_id && *account_id == primary->account_id();
+}
+
+void BluetoothInternalsHandler::HandleUnmodifiableState() {
+  if (turning_bluetooth_off_ || turning_bluetooth_on_) {
+    turning_bluetooth_off_ = false;
+    turning_bluetooth_on_ = false;
+    restore_state_ = RestoreState::kPending;
+    if (restart_system_bluetooth_callback_) {
+      std::move(restart_system_bluetooth_callback_).Run();
+    }
+  } else if (restore_state_ == RestoreState::kInFlight) {
+    restore_state_ = RestoreState::kPending;
+  }
+}
+
+void BluetoothInternalsHandler::HandleDeferredRestore() {
+  const BluetoothSystemState target_state =
+      bluetooth_initial_state_ ? BluetoothSystemState::kEnabled
+                               : BluetoothSystemState::kDisabled;
+  if (bluetooth_system_state_ == target_state) {
+    restore_state_ = RestoreState::kNone;
+    return;
+  }
+  if (restore_state_ == RestoreState::kPending) {
+    restore_state_ = RestoreState::kInFlight;
+    remote_cros_bluetooth_config_->SetBluetoothEnabledState(
+        bluetooth_initial_state_);
   }
 }
 #endif  // BUILDFLAG(IS_CHROMEOS)

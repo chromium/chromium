@@ -27,9 +27,6 @@ import {fakeAdapterInfo, fakeCharacteristicInfo1, fakeDeviceInfo1, fakeDeviceInf
 
 suite('bluetooth_internals', function() {
   const whenSetupDone = new PromiseResolver<void>();
-  // <if expr="is_chromeos">
-  let whenNextHandlerCreated: PromiseResolver<void>|null = null;
-  // </if>
   let internalsHandler: TestBluetoothInternalsHandler;
   let adapterFieldSet: ObjectFieldsetElement;
   let deviceTable: HTMLElement;
@@ -59,12 +56,6 @@ suite('bluetooth_internals', function() {
 
       internalsHandler.setAdapterForTesting(testAdapter);
       whenSetupDone.resolve();
-      // <if expr="is_chromeos">
-      if (whenNextHandlerCreated) {
-        whenNextHandlerCreated.resolve();
-        whenNextHandlerCreated = null;
-      }
-      // </if>
     };
     internalsHandlerInterceptor.start();
     bluetoothInternalsHandlerRemote = BluetoothInternalsHandler.getRemote();
@@ -782,13 +773,7 @@ suite('bluetooth_internals', function() {
     assertEquals(
         getRestartBluetoothBtn().textContent, 'Restart system Bluetooth');
 
-    // Clicking the restart button calls BluetoothInternalsHandler.getRemote(),
-    // which opens a new Mojo pipe and asynchronously triggers
-    // `oninterfacerequest`, replacing `internalsHandler`. Wait for the new
-    // handler before calling `whenCalled` on it.
-    whenNextHandlerCreated = new PromiseResolver<void>();
     getRestartBluetoothBtn().click();
-    await whenNextHandlerCreated.promise;
     await internalsHandler.whenCalled('restartSystemBluetooth');
 
     assertEquals(

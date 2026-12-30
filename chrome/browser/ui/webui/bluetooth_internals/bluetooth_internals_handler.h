@@ -52,6 +52,9 @@ class BluetoothInternalsHandler
       ash::bluetooth::DebugLogsManager* debug_logs_manager) {
     debug_logs_manager_ = debug_logs_manager;
   }
+
+  // Flushes Mojo bindings so pending `CrosBluetoothConfig` calls complete.
+  void FlushForTesting();
 #endif
 
   // mojom::BluetoothInternalsHandler:
@@ -75,10 +78,17 @@ class BluetoothInternalsHandler
                     scoped_refptr<device::BluetoothAdapter> adapter);
 
 #if BUILDFLAG(IS_CHROMEOS)
-  // bluetooth_config::mojom::SystemPropertiesObserver
+  // bluetooth_config::mojom::SystemPropertiesObserver:
   void OnPropertiesUpdated(
       ash::bluetooth_config::mojom::BluetoothSystemPropertiesPtr properties)
       override;
+
+  // Returns true if the active session and owning profile can modify Bluetooth.
+  bool CanModifyBluetooth() const;
+  // Cancels any in-flight restart when modification becomes disallowed.
+  void HandleUnmodifiableState();
+  // Re-applies the deferred initial Bluetooth state once modifiable again.
+  void HandleDeferredRestore();
 
   void StopBtsnoop(mojom::BluetoothBtsnoop::StopCallback callback);
   void OnStartBtsnoopResp(StartBtsnoopCallback callback, bool success);
@@ -91,11 +101,23 @@ class BluetoothInternalsHandler
   mojo::Receiver<mojom::BluetoothInternalsHandler> receiver_;
 
 #if BUILDFLAG(IS_CHROMEOS)
+  // Tracks a deferred restore of `bluetooth_initial_state_` after an in-flight
+  // restart is interrupted by an unmodifiable session state.
+  enum class RestoreState {
+    kNone,
+    // Restore still needs to be issued once modifiable and available.
+    kPending,
+    // Restore request was issued; re-arm to `kPending` if interrupted by
+    // `kUnavailable` or an unmodifiable state before reaching the target.
+    kInFlight,
+  };
+
   raw_ptr<ash::bluetooth::DebugLogsManager> debug_logs_manager_ = nullptr;
 
   bool turning_bluetooth_off_ = false;
   bool turning_bluetooth_on_ = false;
   bool bluetooth_initial_state_ = false;
+  RestoreState restore_state_ = RestoreState::kNone;
 
   RestartSystemBluetoothCallback restart_system_bluetooth_callback_;
 

@@ -21,6 +21,7 @@ source_set("bluetooth_internals") {
     "//chrome/browser/profiles:profile",
     "//chrome/browser/resources/bluetooth_internals:resources",
     "//chrome/common",
+    "//components/account_id",
     "//content/public/browser",
     "//device/bluetooth",
     "//ui/webui",
@@ -30,8 +31,10 @@ source_set("bluetooth_internals") {
     deps += [
       "//ash/public/cpp",
       "//chrome/browser/ash/bluetooth",
+      "//chromeos/ash/components/browser_context_helper",
       "//chromeos/ash/components/dbus/debug_daemon",
       "//chromeos/ash/services/bluetooth_config/public/mojom",
+      "//components/session_manager/core",
     ]
   }
 
@@ -49,4 +52,31 @@ mojom("mojo_bindings") {
 
   deps =
       [ "//device/bluetooth/public/mojom:deprecated_experimental_interfaces" ]
+}
+
+if (is_chromeos) {
+  source_set("unit_tests") {
+    testonly = true
+
+    sources = [ "bluetooth_internals_handler_unittest.cc" ]
+
+    deps = [
+      ":bluetooth_internals",
+      "//base/test:test_support",
+      "//chrome/test/base:chrome_render_view_host_test_harness",
+      "//chromeos/ash/components/browser_context_helper",
+      "//chromeos/ash/services/bluetooth_config:test_support",
+      "//chromeos/ash/services/bluetooth_config/public/mojom",
+      "//components/account_id",
+      "//components/account_id:test_support",
+      "//components/prefs:test_support",
+      "//components/session_manager:base",
+      "//components/session_manager/core",
+      "//components/session_manager/test:test_support",
+      "//device/bluetooth",
+      "//google_apis",
+      "//mojo/public/cpp/bindings",
+      "//testing/gtest",
+    ]
+  }
 }
