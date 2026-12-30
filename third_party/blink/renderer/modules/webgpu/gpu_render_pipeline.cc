@@ -240,8 +240,8 @@ void GPUVertexStateAsWGPUVertexState(GPUDevice* device,
   *dawn_vertex->dawn_desc = {};
 
   GPUProgrammableStageAsWGPUProgrammableStage(descriptor, dawn_vertex);
-  dawn_vertex->dawn_desc->constantCount = dawn_vertex->constantCount;
-  dawn_vertex->dawn_desc->constants = dawn_vertex->constants.get();
+  dawn_vertex->dawn_desc->constantCount = dawn_vertex->constants.size();
+  dawn_vertex->dawn_desc->constants = dawn_vertex->constants.data();
   dawn_vertex->dawn_desc->module = descriptor->module()->GetHandle();
   dawn_vertex->dawn_desc->entryPoint =
       dawn_vertex->entry_point ? dawn_vertex->entry_point->c_str() : nullptr;
@@ -273,8 +273,8 @@ void GPUFragmentStateAsWGPUFragmentState(GPUDevice* device,
   dawn_fragment->dawn_desc = {};
 
   GPUProgrammableStageAsWGPUProgrammableStage(descriptor, dawn_fragment);
-  dawn_fragment->dawn_desc.constantCount = dawn_fragment->constantCount;
-  dawn_fragment->dawn_desc.constants = dawn_fragment->constants.get();
+  dawn_fragment->dawn_desc.constantCount = dawn_fragment->constants.size();
+  dawn_fragment->dawn_desc.constants = dawn_fragment->constants.data();
   dawn_fragment->dawn_desc.module = descriptor->module()->GetHandle();
   dawn_fragment->dawn_desc.entryPoint =
       dawn_fragment->entry_point ? dawn_fragment->entry_point->c_str()

@@ -34,8 +34,8 @@ wgpu::ComputePipelineDescriptor AsDawnType(
   GPUProgrammableStage* programmable_stage_desc = webgpu_desc->compute();
   GPUProgrammableStageAsWGPUProgrammableStage(programmable_stage_desc,
                                               computeStage);
-  dawn_desc.compute.constantCount = computeStage->constantCount;
-  dawn_desc.compute.constants = computeStage->constants.get();
+  dawn_desc.compute.constantCount = computeStage->constants.size();
+  dawn_desc.compute.constants = computeStage->constants.data();
   dawn_desc.compute.module = programmable_stage_desc->module()->GetHandle();
   dawn_desc.compute.entryPoint =
       computeStage->entry_point ? computeStage->entry_point->c_str() : nullptr;
