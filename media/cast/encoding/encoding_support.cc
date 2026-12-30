@@ -242,6 +242,25 @@ bool IsHardwareEnabled(
                                    config->max_profile, requested_resolution);
 }
 
+bool IsHardwareCapable(
+    VideoCodec codec,
+    const std::vector<VideoEncodeAccelerator::SupportedProfile>& profiles,
+    gfx::Size requested_resolution) {
+  auto config = GetHardwareCodecParameters(codec);
+  if (!config) {
+    return false;
+  }
+
+  const base::CommandLine& command_line =
+      *base::CommandLine::ForCurrentProcess();
+  if (command_line.HasSwitch(config->force_disable_switch)) {
+    return false;
+  }
+
+  return IsHardwareEncodingEnabled(profiles, config->min_profile,
+                                   config->max_profile, requested_resolution);
+}
+
 bool IsHardwareDenyListed(VideoCodec codec) {
   return GetHardwareCodecDenyList().test(static_cast<size_t>(codec));
 }

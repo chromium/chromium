@@ -562,6 +562,21 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram
+    name="CastStreaming.Sender.Video.AverageEncoderUtilization.Hardware.HevcEligible"
+    units="%" expires_after="2027-07-01">
+  <owner>jophba@chromium.org</owner>
+  <owner>openscreen-eng@google.com</owner>
+  <summary>
+    Subset of CastStreaming.Sender.Video.AverageEncoderUtilization.Hardware
+    recorded only for HEVC-eligible mirroring sessions (sender has a hardware
+    HEVC encoder and receiver advertises HEVC capability, independent of
+    kCastStreamingHardwareHevc). Recorded when the session stops, once per
+    hardware video sender that encoded at least one frame. See
+    crbug.com/409635909.
+  </summary>
+</histogram>
+
+<histogram
     name="CastStreaming.Sender.Video.AverageEncoderUtilization.{EncoderType}"
     units="%" expires_after="2027-08-01">
   <owner>jophba@chromium.org</owner>
@@ -597,6 +612,33 @@ chromium-metrics-reviews@google.com.
   </token>
 </histogram>
 
+<histogram name="CastStreaming.Sender.Video.AverageEncodeTime.HevcEligible"
+    units="ms" expires_after="2027-07-01">
+  <owner>jophba@chromium.org</owner>
+  <owner>openscreen-eng@google.com</owner>
+  <summary>
+    Subset of CastStreaming.Sender.Video.AverageEncodeTime recorded only for
+    HEVC-eligible mirroring sessions (sender has a hardware HEVC encoder and
+    receiver advertises HEVC capability, independent of
+    kCastStreamingHardwareHevc). Recorded at the end of a mirroring session. See
+    crbug.com/409635909.
+  </summary>
+</histogram>
+
+<histogram
+    name="CastStreaming.Sender.Video.AverageEndToEndLatency.HevcEligible"
+    units="ms" expires_after="2027-07-01">
+  <owner>jophba@chromium.org</owner>
+  <owner>openscreen-eng@google.com</owner>
+  <summary>
+    Subset of CastStreaming.Sender.Video.AverageEndToEndLatency recorded only
+    for HEVC-eligible mirroring sessions (sender has a hardware HEVC encoder and
+    receiver advertises HEVC capability, independent of
+    kCastStreamingHardwareHevc). Recorded at the end of a mirroring session. See
+    crbug.com/409635909.
+  </summary>
+</histogram>
+
 <histogram name="CastStreaming.Sender.Video.AverageLossiness" units="units"
     expires_after="2027-08-01">
   <owner>jophba@chromium.org</owner>
@@ -630,6 +672,19 @@ chromium-metrics-reviews@google.com.
     frame rate, so it includes periods of static content such as a document.
     Recorded once when the video sender is destroyed, if a target bitrate was
     ever set. See crbug.com/572902679.
+  </summary>
+</histogram>
+
+<histogram name="CastStreaming.Sender.Video.AverageTargetBitrate.HevcEligible"
+    units="kbps" expires_after="2027-07-01">
+  <owner>jophba@chromium.org</owner>
+  <owner>openscreen-eng@google.com</owner>
+  <summary>
+    Subset of CastStreaming.Sender.Video.AverageTargetBitrate recorded only for
+    HEVC-eligible mirroring sessions (sender has a hardware HEVC encoder and
+    receiver advertises HEVC capability, independent of
+    kCastStreamingHardwareHevc). Recorded when the session stops, once per video
+    sender that had a target bitrate set. See crbug.com/409635909.
   </summary>
 </histogram>
 
@@ -676,12 +731,63 @@ chromium-metrics-reviews@google.com.
   </summary>
 </histogram>
 
+<histogram name="CastStreaming.Sender.Video.HevcEligibility"
+    enum="CastStreamingHevcEligibility" expires_after="2027-07-01">
+  <owner>jophba@chromium.org</owner>
+  <owner>openscreen-eng@google.com</owner>
+  <summary>
+    Records whether a Cast Streaming mirroring session with video had both a
+    sender hardware HEVC encoder and a receiver advertising HEVC capability,
+    evaluated identically regardless of kCastStreamingHardwareHevc or runtime
+    hardware codec denylisting. Recorded once when the mirroring session stops
+    after asynchronous GPU initialization completes. See crbug.com/409635909.
+  </summary>
+</histogram>
+
+<histogram name="CastStreaming.Sender.Video.LateFramesPercentage.HevcEligible"
+    units="%" expires_after="2027-07-01">
+  <owner>jophba@chromium.org</owner>
+  <owner>openscreen-eng@google.com</owner>
+  <summary>
+    Subset of CastStreaming.Sender.Video.LateFramesPercentage recorded only for
+    HEVC-eligible mirroring sessions (sender has a hardware HEVC encoder and
+    receiver advertises HEVC capability, independent of
+    kCastStreamingHardwareHevc). Recorded at the end of a mirroring session. See
+    crbug.com/409635909.
+  </summary>
+</histogram>
+
 <histogram name="CastStreaming.Sender.Video.NegotiatedCodec" enum="VideoCodec"
     expires_after="2027-08-01">
   <owner>jophba@chromium.org</owner>
   <owner>openscreen-eng@google.com</owner>
   <summary>
     Records which video codec was negotiated during a mirroring session.
+  </summary>
+</histogram>
+
+<histogram name="CastStreaming.Sender.Video.NegotiatedCodec.HevcEligible"
+    enum="VideoCodec" expires_after="2027-07-01">
+  <owner>jophba@chromium.org</owner>
+  <owner>openscreen-eng@google.com</owner>
+  <summary>
+    Records the first video codec negotiated for mirroring in HEVC-eligible
+    sessions (sender has a hardware HEVC encoder and receiver advertises HEVC
+    capability, independent of kCastStreamingHardwareHevc). Recorded once when
+    the session stops. See crbug.com/409635909.
+  </summary>
+</histogram>
+
+<histogram name="CastStreaming.Sender.Video.PercentDroppedFrames.HevcEligible"
+    units="%" expires_after="2027-07-01">
+  <owner>jophba@chromium.org</owner>
+  <owner>openscreen-eng@google.com</owner>
+  <summary>
+    Subset of CastStreaming.Sender.Video.PercentDroppedFrames recorded only for
+    HEVC-eligible mirroring sessions (sender has a hardware HEVC encoder and
+    receiver advertises HEVC capability, independent of
+    kCastStreamingHardwareHevc). Recorded when the session stops, once per video
+    sender. See crbug.com/409635909.
   </summary>
 </histogram>
 
@@ -10536,6 +10642,19 @@ chromium-metrics-reviews@google.com.
   </summary>
 </histogram>
 
+<histogram name="MediaRouter.CastStreaming.Session.Length.HevcEligible"
+    units="ms" expires_after="2027-07-01">
+  <owner>jophba@chromium.org</owner>
+  <owner>openscreen-eng@google.com</owner>
+  <summary>
+    Subset of MediaRouter.CastStreaming.Session.Length recorded only for
+    HEVC-eligible mirroring sessions (sender has a hardware HEVC encoder and
+    receiver advertises HEVC capability, independent of
+    kCastStreamingHardwareHevc). Recorded when the mirroring activity is
+    destroyed. See crbug.com/409635909.
+  </summary>
+</histogram>
+
 <histogram name="MediaRouter.CastStreaming.Session.Length.OffscreenTab"
     units="ms" expires_after="2027-08-01">
   <owner>jophba@chromium.org</owner>
@@ -10653,6 +10772,20 @@ chromium-metrics-reviews@google.com.
   </summary>
 </histogram>
 
+<histogram
+    name="MediaRouter.MirroringService.DisabledHardwareCodecAndRenegotiated.HevcEligible"
+    enum="VideoCodec" expires_after="2027-07-01">
+  <owner>jophba@chromium.org</owner>
+  <owner>openscreen-eng@google.com</owner>
+  <summary>
+    Subset of MediaRouter.MirroringService.DisabledHardwareCodecAndRenegotiated
+    recorded only for HEVC-eligible mirroring sessions (sender has a hardware
+    HEVC encoder and receiver advertises HEVC capability, independent of
+    kCastStreamingHardwareHevc). Recorded when the session stops, once per
+    denylisted hardware codec. See crbug.com/409635909.
+  </summary>
+</histogram>
+
 <histogram name="MediaRouter.MirroringService.GpuFactoryContextLost"
     enum="VideoCodec" expires_after="2027-08-01">
   <owner>jophba@chromium.org</owner>
@@ -10683,6 +10816,19 @@ chromium-metrics-reviews@google.com.
     Records errors encountered by the Mirroring Service. If an error occurs
     while media remoting, the service attempts to revert to mirroring. Otherwise
     mirroring is terminated.
+  </summary>
+</histogram>
+
+<histogram name="MediaRouter.MirroringService.SessionError.HevcEligible"
+    enum="MirroringServiceErrorType" expires_after="2027-07-01">
+  <owner>jophba@chromium.org</owner>
+  <owner>openscreen-eng@google.com</owner>
+  <summary>
+    Subset of MediaRouter.MirroringService.SessionError recorded only for
+    HEVC-eligible mirroring sessions (sender has a hardware HEVC encoder and
+    receiver advertises HEVC capability, independent of
+    kCastStreamingHardwareHevc). Recorded when the session stops, once per error
+    reported during the session. See crbug.com/409635909.
   </summary>
 </histogram>
 

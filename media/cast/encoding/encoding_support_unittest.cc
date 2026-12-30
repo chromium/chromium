@@ -112,6 +112,27 @@ TEST(EncodingSupportTest, EnablesHevcHardwareEncoderWithForceSwitch) {
   EXPECT_TRUE(IsHardwareEnabled(VideoCodec::kHEVC, GetValidProfiles(), k1080p));
 }
 
+TEST(EncodingSupportTest, IsHardwareCapableIgnoresFeatureFlagAndDenyList) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(kCastStreamingHardwareHevc);
+
+  EXPECT_FALSE(
+      IsHardwareEnabled(VideoCodec::kHEVC, GetValidProfiles(), k1080p));
+  EXPECT_TRUE(IsHardwareCapable(VideoCodec::kHEVC, GetValidProfiles(), k1080p));
+
+  DenyListHardwareCodec(VideoCodec::kHEVC);
+  EXPECT_TRUE(IsHardwareCapable(VideoCodec::kHEVC, GetValidProfiles(), k1080p));
+  ClearHardwareCodecDenyListForTesting();
+
+  EXPECT_FALSE(IsHardwareCapable(VideoCodec::kHEVC, {}, k1080p));
+
+  base::test::ScopedCommandLine scoped_command_line;
+  scoped_command_line.GetProcessCommandLine()->AppendSwitch(
+      switches::kCastStreamingForceDisableHardwareHevc);
+  EXPECT_FALSE(
+      IsHardwareCapable(VideoCodec::kHEVC, GetValidProfiles(), k1080p));
+}
+
 TEST(EncodingSupportTest, DenyListedHardwareEncoderNotOffered) {
   EXPECT_TRUE(IsHardwareEnabled(VideoCodec::kVP8, GetValidProfiles(), k1080p));
   EXPECT_FALSE(IsHardwareDenyListed(VideoCodec::kVP8));

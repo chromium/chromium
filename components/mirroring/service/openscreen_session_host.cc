@@ -95,6 +95,11 @@ constexpr base::TimeDelta kStartRemotePlaybackTimeOut = base::Seconds(5);
 
 constexpr char kLogPrefix[] = "OpenscreenSessionHost";
 
+// Key in the GetMirroringStats() dictionary indicating that both sender and
+// receiver support HEVC. Read by MirroringActivity to emit browser-side
+// `.HevcEligible` histograms.
+constexpr char kHevcEligibleStatsKey[] = "HEVC_ELIGIBLE";
+
 // Note: listed in order of priority. Support must also be determined using
 // the encoding_support logic.
 constexpr std::array kSupportedVideoCodecs{
@@ -256,6 +261,7 @@ OpenscreenSessionHost::OpenscreenSessionHost(
   openscreen_platform::EventTraceLoggingPlatform::GetInstance();
 
   mirror_settings_.SetMaxResolutionConstraints(max_resolution);
+  initial_max_resolution_ = mirror_settings_.max_resolution();
   resource_provider_->GetSocketFactory(
       socket_factory_.BindNewPipeAndPassReceiver());
 
@@ -473,6 +479,10 @@ void OpenscreenSessionHost::OnNegotiated(
   }
 
   if (senders.video_sender) {
+    if (!first_mirroring_video_codec_) {
+      first_mirroring_video_codec_ = video_codec;
+    }
+
     mojo::PendingRemote<media::mojom::VideoEncoderMetricsProvider>
         metrics_provider_pending_remote;
     resource_provider_->GetVideoEncoderMetricsProvider(
@@ -611,6 +621,12 @@ void OpenscreenSessionHost::OnCapabilitiesDetermined(
   if (state_ == State::kStopped) {
     return;
   }
+
+  receiver_hevc_support_ =
+      std::ranges::contains(capabilities.video,
+                            openscreen::cast::VideoCapability::kHevc)
+          ? ReceiverHevcSupport::kSupported
+          : ReceiverHevcSupport::kNotSupported;
 
   InitMediaRemoter(capabilities);
 }
@@ -829,6 +845,7 @@ void OpenscreenSessionHost::SwitchSourceTab() {
 void OpenscreenSessionHost::OnAsyncInitialized(
     const SupportedProfiles& profiles) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  async_initialized_ = true;
   if (profiles.empty()) {
     // HW encoding is not supported.
     gpu_.reset();
@@ -848,6 +865,7 @@ void OpenscreenSessionHost::OnAsyncInitialized(
 void OpenscreenSessionHost::ReportAndLogError(SessionError error,
                                               std::string message) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  session_errors_.push_back(error);
   base::UmaHistogramEnumeration("MediaRouter.MirroringService.SessionError",
                                 error);
   logger_.LogError(error, message);
@@ -905,6 +923,9 @@ void OpenscreenSessionHost::StopStreaming() {
   PauseCapturingVideo();
   audio_sender_.reset();
   RecordBandwidthMetrics();
+  if (video_sender_) {
+    completed_video_metrics_.push_back(video_sender_->ComputeSessionMetrics());
+  }
   // Both deletions run on the video thread. Queue the encoder's deletion
   // first since it holds a raw pointer to the GPU factories.
   video_sender_.reset();
@@ -928,6 +949,7 @@ void OpenscreenSessionHost::StopSession() {
   remoting_offer_cancelled_ = false;
   offering_fallback_codecs_ = false;
   StopStreaming();
+  RecordHevcEligibleMetrics();
 
   bandwidth_update_timer_.Stop();
 
@@ -1628,6 +1650,11 @@ base::DictValue OpenscreenSessionHost::GetMirroringStats() const {
     stats.EnsureDict("audio")->Merge(std::move(audio_stats));
   }
 
+  if (async_initialized_ && session_params_.type != SessionType::AUDIO_ONLY &&
+      GetHevcEligibility() == HevcEligibility::kEligible) {
+    stats.Set(kHevcEligibleStatsKey, true);
+  }
+
   return stats;
 }
 
@@ -1675,6 +1702,7 @@ void OpenscreenSessionHost::MaybeDenylistHardwareCodecAndRenegotiate(
   // Only denylist and restart negotiation for this hardware codec once.
   if (!media::cast::encoding_support::IsHardwareDenyListed(codec)) {
     media::cast::encoding_support::DenyListHardwareCodec(codec);
+    disabled_hardware_codecs_.push_back(codec);
     StopStreaming();
     if (state_ == State::kMirroring &&
         pending_offer_mode_ != PendingOfferMode::kRemoting) {
@@ -1683,6 +1711,75 @@ void OpenscreenSessionHost::MaybeDenylistHardwareCodecAndRenegotiate(
     base::UmaHistogramEnumeration(
         "MediaRouter.MirroringService."
         "DisabledHardwareCodecAndRenegotiated",
+        codec);
+  }
+}
+
+OpenscreenSessionHost::HevcEligibility
+OpenscreenSessionHost::GetHevcEligibility() const {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  if (!media::cast::encoding_support::IsHardwareCapable(
+          media::VideoCodec::kHEVC, supported_profiles_,
+          initial_max_resolution_)) {
+    return HevcEligibility::kNoHwEncoder;
+  }
+  switch (receiver_hevc_support_) {
+    case ReceiverHevcSupport::kUnknown:
+      return HevcEligibility::kReceiverUnknown;
+    case ReceiverHevcSupport::kNotSupported:
+      return HevcEligibility::kReceiverNoHevc;
+    case ReceiverHevcSupport::kSupported:
+      return HevcEligibility::kEligible;
+  }
+}
+
+void OpenscreenSessionHost::RecordHevcEligibleMetrics() {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  if (!async_initialized_ || session_params_.type == SessionType::AUDIO_ONLY) {
+    return;
+  }
+
+  const HevcEligibility eligibility = GetHevcEligibility();
+  base::UmaHistogramEnumeration("CastStreaming.Sender.Video.HevcEligibility",
+                                eligibility);
+  if (eligibility != HevcEligibility::kEligible) {
+    return;
+  }
+
+  if (first_mirroring_video_codec_) {
+    base::UmaHistogramEnumeration(
+        "CastStreaming.Sender.Video.NegotiatedCodec.HevcEligible",
+        *first_mirroring_video_codec_);
+  }
+
+  for (const auto& metrics : completed_video_metrics_) {
+    base::UmaHistogramPercentage(
+        "CastStreaming.Sender.Video.PercentDroppedFrames.HevcEligible",
+        metrics.percent_dropped_frames);
+    if (metrics.is_hardware_encoder &&
+        metrics.average_encoder_utilization_percent) {
+      base::UmaHistogramExactLinear(
+          "CastStreaming.Sender.Video.AverageEncoderUtilization.Hardware."
+          "HevcEligible",
+          *metrics.average_encoder_utilization_percent,
+          media::cast::VideoSender::kMaxEncoderUtilizationPercent + 1);
+    }
+    if (metrics.average_target_bitrate_kbps) {
+      base::UmaHistogramCounts100000(
+          "CastStreaming.Sender.Video.AverageTargetBitrate.HevcEligible",
+          *metrics.average_target_bitrate_kbps);
+    }
+  }
+
+  for (const SessionError error : session_errors_) {
+    base::UmaHistogramEnumeration(
+        "MediaRouter.MirroringService.SessionError.HevcEligible", error);
+  }
+
+  for (const media::VideoCodec codec : disabled_hardware_codecs_) {
+    base::UmaHistogramEnumeration(
+        "MediaRouter.MirroringService."
+        "DisabledHardwareCodecAndRenegotiated.HevcEligible",
         codec);
   }
 }

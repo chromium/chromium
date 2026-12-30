@@ -585,6 +585,17 @@ chromium-metrics-reviews@google.com.
 
 <!-- LINT.ThenChange(//media/cast/constants.h:CastStreamingFrameDropReason) -->
 
+<!-- LINT.IfChange(CastStreamingHevcEligibility) -->
+
+<enum name="CastStreamingHevcEligibility">
+  <int value="0" label="No hardware HEVC encoder"/>
+  <int value="1" label="Receiver capabilities unknown"/>
+  <int value="2" label="Receiver does not support HEVC"/>
+  <int value="3" label="Eligible"/>
+</enum>
+
+<!-- LINT.ThenChange(//components/mirroring/service/openscreen_session_host.h:CastStreamingHevcEligibility) -->
+
 <!-- LINT.IfChange(CastStreamingVideoEncoderType) -->
 
 <enum name="CastStreamingVideoEncoderType">

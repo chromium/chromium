@@ -81,6 +81,8 @@ constexpr char kHistogramSessionLaunch[] =
     "MediaRouter.CastStreaming.Session.Launch";
 constexpr char kHistogramSessionLength[] =
     "MediaRouter.CastStreaming.Session.Length";
+constexpr char kHistogramSessionLengthHevcEligible[] =
+    "MediaRouter.CastStreaming.Session.Length.HevcEligible";
 constexpr char kHistogramSessionLengthOffscreenTab[] =
     "MediaRouter.CastStreaming.Session.Length.OffscreenTab";
 constexpr char kHistogramSessionLengthScreen[] =
@@ -95,6 +97,10 @@ const char kHistogramTypeVideo[] = "Video";
 
 constexpr char kLoggerComponent[] = "MirroringService";
 
+// Set by OpenscreenSessionHost::GetMirroringStats() when both sender and
+// receiver support HEVC.
+constexpr char kHevcEligibleStatsKey[] = "HEVC_ELIGIBLE";
+
 enum class HistogramType { kBitrateKbps, kLatency, kPercentage };
 
 struct HistogramStatistic {
@@ -104,6 +110,10 @@ struct HistogramStatistic {
 
   // Percentage statistics have a secondary statistic (the denominator).
   std::optional<CastStat> secondary_stat = std::nullopt;
+
+  // When true, also emit a `.HevcEligible` variant for video stats when the
+  // session is HEVC-eligible.
+  bool record_hevc_eligible = false;
 };
 
 constexpr std::array kHistograms = std::to_array<HistogramStatistic>({
@@ -112,13 +122,15 @@ constexpr std::array kHistograms = std::to_array<HistogramStatistic>({
      .type = HistogramType::kBitrateKbps},
     {.stat = CastStat::AVG_ENCODE_TIME_MS,
      .name = "AverageEncodeTime",
-     .type = HistogramType::kLatency},
+     .type = HistogramType::kLatency,
+     .record_hevc_eligible = true},
     {.stat = CastStat::AVG_CAPTURE_LATENCY_MS,
      .name = "AverageCaptureLatency",
      .type = HistogramType::kLatency},
     {.stat = CastStat::AVG_E2E_LATENCY_MS,
      .name = "AverageEndToEndLatency",
-     .type = HistogramType::kLatency},
+     .type = HistogramType::kLatency,
+     .record_hevc_eligible = true},
     {.stat = CastStat::AVG_NETWORK_LATENCY_MS,
      .name = "AverageNetworkLatency",
      .type = HistogramType::kLatency},
@@ -129,7 +141,8 @@ constexpr std::array kHistograms = std::to_array<HistogramStatistic>({
     {.stat = CastStat::NUM_FRAMES_LATE,
      .name = "LateFramesPercentage",
      .type = HistogramType::kPercentage,
-     .secondary_stat = CastStat::NUM_FRAMES_CAPTURED},
+     .secondary_stat = CastStat::NUM_FRAMES_CAPTURED,
+     .record_hevc_eligible = true},
 });
 
 std::string_view GetMirroringNamespace(const base::DictValue& message) {
@@ -266,23 +279,17 @@ void MaybeRecordPercentageHistogram(std::string_view name,
   }
 }
 
-void MaybeRecordHistogram(const base::DictValue& statistics,
-                          std::string_view streaming_type,
-                          const HistogramStatistic& histogram) {
-  const std::optional<double> value = statistics.FindDouble(
-      StatsEventSubscriber::CastStatToString(histogram.stat));
-  if (!value) {
-    return;
-  }
-
-  std::string histogram_name = GetHistogramName(streaming_type, histogram.name);
+void RecordHistogramSample(std::string_view histogram_name,
+                           const base::DictValue& statistics,
+                           const HistogramStatistic& histogram,
+                           double value) {
   switch (histogram.type) {
     case HistogramType::kBitrateKbps:
-      base::UmaHistogramCounts100000(histogram_name, *value);
+      base::UmaHistogramCounts100000(histogram_name, value);
       break;
 
     case HistogramType::kLatency:
-      base::UmaHistogramTimes(histogram_name, base::Milliseconds(*value));
+      base::UmaHistogramTimes(histogram_name, base::Milliseconds(value));
       break;
 
     case HistogramType::kPercentage: {
@@ -294,21 +301,41 @@ void MaybeRecordHistogram(const base::DictValue& statistics,
   }
 }
 
+void MaybeRecordHistogram(const base::DictValue& statistics,
+                          std::string_view streaming_type,
+                          const HistogramStatistic& histogram,
+                          bool record_hevc_eligible) {
+  const std::optional<double> value = statistics.FindDouble(
+      StatsEventSubscriber::CastStatToString(histogram.stat));
+  if (!value) {
+    return;
+  }
+
+  std::string histogram_name = GetHistogramName(streaming_type, histogram.name);
+  RecordHistogramSample(histogram_name, statistics, histogram, *value);
+  if (record_hevc_eligible && histogram.record_hevc_eligible) {
+    RecordHistogramSample(base::StrCat({histogram_name, ".HevcEligible"}),
+                          statistics, histogram, *value);
+  }
+}
+
 void RecordCastStreamingSenderUma(const base::DictValue& all_mirroring_stats,
                                   std::string_view stats_dict_key,
-                                  int64_t target_playout_delay) {
+                                  int64_t target_playout_delay,
+                                  bool hevc_eligible) {
   const base::DictValue* mirroring_stats =
       all_mirroring_stats.FindDict(stats_dict_key);
   if (!mirroring_stats) {
     return;
   }
+  const bool is_video =
+      stats_dict_key != StatsEventSubscriber::kAudioStatsDictKey;
   const char* streaming_type =
-      stats_dict_key == StatsEventSubscriber::kAudioStatsDictKey
-          ? kHistogramTypeAudio
-          : kHistogramTypeVideo;
+      is_video ? kHistogramTypeVideo : kHistogramTypeAudio;
 
   for (const auto& histogram : kHistograms) {
-    MaybeRecordHistogram(*mirroring_stats, streaming_type, histogram);
+    MaybeRecordHistogram(*mirroring_stats, streaming_type, histogram,
+                         is_video && hevc_eligible);
   }
 
   // The network latency histogram is a special case due to requiring additional
@@ -428,13 +455,21 @@ MirroringActivity::~MirroringActivity() {
       base::Time::Now() - *did_start_mirroring_timestamp_;
   base::UmaHistogramLongTimes(kHistogramSessionLength, cast_duration);
 
+  const bool hevc_eligible =
+      most_recent_mirroring_stats_.FindBool(kHevcEligibleStatsKey)
+          .value_or(false);
+  if (hevc_eligible) {
+    base::UmaHistogramLongTimes(kHistogramSessionLengthHevcEligible,
+                                cast_duration);
+  }
+
   const int64_t target_playout_delay_ms =
       target_playout_delay_.value_or(media::cast::kDefaultTargetPlayoutDelay)
           .InMilliseconds();
   for (auto key : {StatsEventSubscriber::kAudioStatsDictKey,
                    StatsEventSubscriber::kVideoStatsDictKey}) {
     RecordCastStreamingSenderUma(most_recent_mirroring_stats_, key,
-                                 target_playout_delay_ms);
+                                 target_playout_delay_ms, hevc_eligible);
   }
 
   if (mirroring_type_.has_value()) {

@@ -94,9 +94,6 @@ constexpr char kHistogramPercentFramesEncoderOverutilizedHardware[] =
 constexpr char kHistogramPercentFramesEncoderOverutilizedSoftware[] =
     "CastStreaming.Sender.Video.PercentFramesEncoderOverutilized.Software";
 
-// Encoder utilization is clamped to [0.0, 2.0], i.e. [0, 200] percent.
-constexpr int kMaxEncoderUtilizationPercent = 200;
-
 // UMA histogram for the session-average lossiness of encoded frames, multiplied
 // by 100. Lossiness is clamped to [0.0, 5.0], so the recorded value is in
 // [0, 500].
@@ -181,23 +178,49 @@ VideoSender::~VideoSender() {
   RecordSessionMetrics();
 }
 
+VideoSender::SessionMetrics VideoSender::ComputeSessionMetrics() {
+  SessionMetrics metrics;
+  metrics.percent_dropped_frames =
+      (GetFramesDropped() * 100) / std::max(1, number_of_frames_inserted_);
+  metrics.is_hardware_encoder = is_hardware_encoder_;
+
+  if (encoder_utilization_samples_ > 0) {
+    const int average_utilization_percent = base::ClampRound(
+        encoder_utilization_sum_ * 100 / encoder_utilization_samples_);
+    metrics.average_encoder_utilization_percent =
+        std::min(average_utilization_percent, kMaxEncoderUtilizationPercent);
+  }
+
+  // The bitrate is first set when a frame is sent to the encoder, so this is
+  // null if no frame was ever sent to the encoder.
+  if (!last_bitrate_change_time_.is_null()) {
+    AccumulateBitrateTime();
+    if (time_with_bitrate_.is_positive()) {
+      const double seconds = time_with_bitrate_.InSecondsF();
+      metrics.average_target_bitrate_kbps =
+          base::ClampRound(bitrate_seconds_sum_ / seconds / 1000);
+    }
+  }
+
+  return metrics;
+}
+
 void VideoSender::RecordSessionMetrics() {
+  const SessionMetrics metrics = ComputeSessionMetrics();
+
   // Record the number of frames dropped during this session.
-  base::UmaHistogramPercentage(
-      kHistogramDroppedFrames,
-      (GetFramesDropped() * 100) / std::max(1, number_of_frames_inserted_));
+  base::UmaHistogramPercentage(kHistogramDroppedFrames,
+                               metrics.percent_dropped_frames);
 
   // Record the encoder utilization during this session. Only frames that were
   // actually encoded have a utilization value, so frames dropped before
   // encoding are not included here; they are covered by the dropped frame
   // histograms above.
-  if (encoder_utilization_samples_ > 0) {
-    const int average_utilization_percent = base::ClampRound(
-        encoder_utilization_sum_ * 100 / encoder_utilization_samples_);
+  if (metrics.average_encoder_utilization_percent) {
     base::UmaHistogramExactLinear(
         is_hardware_encoder_ ? kHistogramAverageEncoderUtilizationHardware
                              : kHistogramAverageEncoderUtilizationSoftware,
-        std::min(average_utilization_percent, kMaxEncoderUtilizationPercent),
+        *metrics.average_encoder_utilization_percent,
         kMaxEncoderUtilizationPercent + 1);
     base::UmaHistogramPercentage(
         is_hardware_encoder_
@@ -215,19 +238,12 @@ void VideoSender::RecordSessionMetrics() {
         kMaxScaledLossiness, 50);
   }
 
-  // The bitrate is first set when a frame is sent to the encoder, so this is
-  // null if no frame was ever sent to the encoder.
-  if (!last_bitrate_change_time_.is_null()) {
-    AccumulateBitrateTime();
-    if (time_with_bitrate_.is_positive()) {
-      const double seconds = time_with_bitrate_.InSecondsF();
-      base::UmaHistogramCounts100000(
-          kHistogramAverageTargetBitrate,
-          base::ClampRound(bitrate_seconds_sum_ / seconds / 1000));
-      base::UmaHistogramPercentage(
-          kHistogramPercentTimeAtMaxBitrate,
-          base::ClampRound(time_at_max_bitrate_ / time_with_bitrate_ * 100));
-    }
+  if (metrics.average_target_bitrate_kbps) {
+    base::UmaHistogramCounts100000(kHistogramAverageTargetBitrate,
+                                   *metrics.average_target_bitrate_kbps);
+    base::UmaHistogramPercentage(
+        kHistogramPercentTimeAtMaxBitrate,
+        base::ClampRound(time_at_max_bitrate_ / time_with_bitrate_ * 100));
   }
 }
 

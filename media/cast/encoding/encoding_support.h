@@ -40,6 +40,16 @@ bool IsHardwareEnabled(
         profiles,
     gfx::Size requested_resolution);
 
+// Returns true if the sender's VEA `profiles` can hardware-encode `codec` at
+// `requested_resolution`, ignoring feature flags and the runtime hardware
+// codec deny list. Respects the force-disable command-line switch.
+COMPONENT_EXPORT(MEDIA_CAST_ENCODING_SUPPORT)
+bool IsHardwareCapable(
+    VideoCodec codec,
+    const std::vector<media::VideoEncodeAccelerator::SupportedProfile>&
+        profiles,
+    gfx::Size requested_resolution);
+
 // Should be called before calling DenyListHardwareCodec() to ensure that we
 // don't attempt to disable the codec multiple times.
 COMPONENT_EXPORT(MEDIA_CAST_ENCODING_SUPPORT)

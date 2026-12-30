@@ -38,6 +38,7 @@
 #include "media/capture/video_capture_types.h"
 #include "media/cast/cast_environment.h"
 #include "media/cast/constants.h"
+#include "media/cast/sender/video_sender.h"
 #include "media/mojo/mojom/video_encode_accelerator.mojom.h"
 #include "mojo/public/cpp/bindings/pending_receiver.h"
 #include "mojo/public/cpp/bindings/pending_remote.h"
@@ -51,7 +52,6 @@ namespace media {
 class AudioInputDevice;
 namespace cast {
 class AudioSender;
-class VideoSender;
 }  // namespace cast
 }  // namespace media
 
@@ -107,6 +107,29 @@ class COMPONENT_EXPORT(MIRRORING_SERVICE) OpenscreenSessionHost final
     kMaxValue = kMarkedWithReceiverSupport,
   };
   // LINT.ThenChange(//tools/metrics/histograms/metadata/media/enums.xml:CastStreamingDscpOutcome)
+
+  // Whether a mirroring session with video could use hardware HEVC encoding
+  // (sender hardware capability and receiver HEVC capability), evaluated
+  // identically in control and treatment arms. These values are persisted to
+  // logs. Entries should not be renumbered and numeric values should never be
+  // reused.
+  //
+  // LINT.IfChange(CastStreamingHevcEligibility)
+  enum class HevcEligibility {
+    // The sender does not have a hardware HEVC encoder for the session's
+    // resolution (or hardware HEVC is force-disabled by switch).
+    kNoHwEncoder = 0,
+    // The sender has a hardware HEVC encoder, but the receiver did not report
+    // capabilities (e.g. remoting unsupported or session stopped first).
+    kReceiverUnknown = 1,
+    // The sender has a hardware HEVC encoder, and the receiver reported
+    // capabilities without HEVC.
+    kReceiverNoHevc = 2,
+    // Both sender and receiver support HEVC.
+    kEligible = 3,
+    kMaxValue = kEligible,
+  };
+  // LINT.ThenChange(//tools/metrics/histograms/metadata/media/enums.xml:CastStreamingHevcEligibility)
 
   // NOTE: some notes on constructor arguments:
   //    `session_params`: connection information for the receiver.
@@ -305,6 +328,15 @@ class COMPONENT_EXPORT(MIRRORING_SERVICE) OpenscreenSessionHost final
   // session, if it has not already been disabled.
   void MaybeDenylistHardwareCodecAndRenegotiate(media::VideoCodec codec);
 
+  // Computes HEVC eligibility for this session independent of the
+  // kCastStreamingHardwareHevc feature flag and runtime hardware deny list.
+  HevcEligibility GetHevcEligibility() const;
+
+  // Records `CastStreaming.Sender.Video.HevcEligibility` and, when eligible,
+  // the `.HevcEligible` session quality histograms. Called once from
+  // StopSession().
+  void RecordHevcEligibleMetrics();
+
   // Initial parameters provided by client; `type` may fall back from
   // AUDIO_AND_VIDEO to VIDEO_ONLY on an audio permissions error.
   mojom::SessionParameters session_params_;
@@ -500,6 +532,30 @@ class COMPONENT_EXPORT(MIRRORING_SERVICE) OpenscreenSessionHost final
   // An optional stats client for fetching quality statistics from an Openscreen
   // casting session.
   std::unique_ptr<OpenscreenStatsClient> stats_client_;
+
+  // Initial maximum resolution used when determining sender HEVC hardware
+  // capability, latched before receiver constraints can shrink it.
+  gfx::Size initial_max_resolution_;
+
+  // Set once OnAsyncInitialized() has received VEA profiles.
+  bool async_initialized_ = false;
+
+  // Whether the receiver reported HEVC support in CAPABILITIES_RESPONSE.
+  enum class ReceiverHevcSupport {
+    kUnknown,
+    kNotSupported,
+    kSupported,
+  };
+  ReceiverHevcSupport receiver_hevc_support_ = ReceiverHevcSupport::kUnknown;
+
+  // First video codec negotiated for mirroring, plus session-level events and
+  // VideoSender summaries buffered until StopSession() so `.HevcEligible`
+  // histograms can be recorded once receiver capabilities are known.
+  std::optional<media::VideoCodec> first_mirroring_video_codec_;
+  std::vector<media::cast::VideoSender::SessionMetrics>
+      completed_video_metrics_;
+  std::vector<mojom::SessionError> session_errors_;
+  std::vector<media::VideoCodec> disabled_hardware_codecs_;
 
   // Callback invoked once this instance and all of its resources are released.
   base::OnceClosure deletion_cb_;

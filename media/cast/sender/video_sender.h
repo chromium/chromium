@@ -44,6 +44,17 @@ class VideoSender : public FrameSender::Client {
   using PlayoutDelayChangeCB = base::RepeatingCallback<void(base::TimeDelta)>;
   using GetVideoNetworkBandwidthCB = base::RepeatingCallback<uint32_t()>;
 
+  // Encoder utilization is clamped to [0.0, 2.0], i.e. [0, 200] percent.
+  static constexpr int kMaxEncoderUtilizationPercent = 200;
+
+  // Session-level summary metrics recorded when the sender stops.
+  struct SessionMetrics {
+    int percent_dropped_frames = 0;
+    bool is_hardware_encoder = false;
+    std::optional<int> average_encoder_utilization_percent;
+    std::optional<int> average_target_bitrate_kbps;
+  };
+
   // NOTE: Since the `Sender` instance is destroyed when renegotiation is
   // complete, `this` is also invalid and should be immediately torn down.
   VideoSender(std::unique_ptr<VideoEncoder> video_encoder,
@@ -83,6 +94,9 @@ class VideoSender : public FrameSender::Client {
   virtual int GetFramesDroppedAfterEncoding() const;
   // Frames dropped by the encoder itself, e.g. due to rate control.
   virtual int GetFramesDroppedByEncoder() const;
+
+  // Computes session-level summary metrics for UMA reporting.
+  virtual SessionMetrics ComputeSessionMetrics();
 
   base::WeakPtr<VideoSender> AsWeakPtr();
 

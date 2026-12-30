@@ -59,6 +59,8 @@ constexpr char kPresentationId[] = "thePresentationId";
 // Metrics constants.
 constexpr char kHistogramSessionLength[] =
     "MediaRouter.CastStreaming.Session.Length";
+constexpr char kHistogramSessionLengthHevcEligible[] =
+    "MediaRouter.CastStreaming.Session.Length.HevcEligible";
 constexpr char kHistogramSessionLengthDesktop[] =
     "MediaRouter.CastStreaming.Session.Length.Screen";
 constexpr char kHistogramSessionLengthOffscreenTab[] =
@@ -98,6 +100,12 @@ constexpr char kHistogramVideoExceededPlayoutDelayPacketsPercentage[] =
     "CastStreaming.Sender.Video.ExceededPlayoutDelayPacketsPercentage";
 constexpr char kHistogramVideoLateFramesPercentage[] =
     "CastStreaming.Sender.Video.LateFramesPercentage";
+constexpr char kHistogramVideoAverageEncodeTimeHevcEligible[] =
+    "CastStreaming.Sender.Video.AverageEncodeTime.HevcEligible";
+constexpr char kHistogramVideoAverageEndToEndLatencyHevcEligible[] =
+    "CastStreaming.Sender.Video.AverageEndToEndLatency.HevcEligible";
+constexpr char kHistogramVideoLateFramesPercentageHevcEligible[] =
+    "CastStreaming.Sender.Video.LateFramesPercentage.HevcEligible";
 
 class MockMirroringServiceHostFactory
     : public mirroring::MirroringServiceHostFactory {
@@ -960,6 +968,74 @@ TEST_F(MirroringActivityTest, CastStreamingSenderUma) {
   EXPECT_EQ(uma_recorder.GetTotalSum(
                 kHistogramVideoExceededPlayoutDelayPacketsPercentage),
             20);
+
+  // Without HEVC_ELIGIBLE in mirroring stats, no .HevcEligible histograms
+  // should be recorded.
+  uma_recorder.ExpectTotalCount(kHistogramSessionLengthHevcEligible, 0);
+  uma_recorder.ExpectTotalCount(kHistogramVideoAverageEncodeTimeHevcEligible,
+                                0);
+  uma_recorder.ExpectTotalCount(
+      kHistogramVideoAverageEndToEndLatencyHevcEligible, 0);
+  uma_recorder.ExpectTotalCount(kHistogramVideoLateFramesPercentageHevcEligible,
+                                0);
+}
+
+TEST_F(MirroringActivityTest, CastStreamingSenderUmaHevcEligible) {
+  base::HistogramTester uma_recorder;
+  static constexpr char kJsonStats[] = R"({
+    "HEVC_ELIGIBLE": true,
+    "audio": {
+      "AVG_ENCODE_TIME_MS": 13.4,
+      "AVG_E2E_LATENCY_MS": 398.1,
+      "NUM_FRAMES_CAPTURED": 500.0,
+      "NUM_FRAMES_LATE": 20.0
+    },
+    "video": {
+      "AVG_ENCODE_TIME_MS": 9.7,
+      "AVG_E2E_LATENCY_MS": 403.1,
+      "NUM_FRAMES_CAPTURED": 600.0,
+      "NUM_FRAMES_LATE": 30.0
+    }
+  })";
+  std::optional<base::Value> stats =
+      base::JSONReader::Read(kJsonStats, base::JSON_PARSE_CHROMIUM_EXTENSIONS);
+  ASSERT_TRUE(stats.has_value());
+
+  MediaSource source = MediaSource::ForDesktop(kDesktopMediaId, true);
+  MakeActivity(source, kFrameTreeNodeId, CastDiscoveryType::kMdns, true);
+  activity_->DidStart();
+
+  EXPECT_CALL(*mirroring_service_, GetMirroringStats(_))
+      .WillRepeatedly(
+          [&stats](base::OnceCallback<void(const base::Value)> callback) {
+            std::move(callback).Run(stats->Clone());
+          });
+
+  base::RunLoop stats_loop;
+  EXPECT_CALL(mock_debugger_, OnMirroringStats)
+      .WillOnce([&stats_loop](const base::Value) { stats_loop.Quit(); });
+
+  task_environment_.FastForwardBy(media::cast::kRtcpReportInterval);
+  stats_loop.Run();
+  activity_.reset();
+
+  uma_recorder.ExpectTotalCount(kHistogramSessionLengthHevcEligible, 1);
+  EXPECT_EQ(
+      uma_recorder.GetTotalSum(kHistogramVideoAverageEncodeTimeHevcEligible),
+      9);
+  EXPECT_EQ(uma_recorder.GetTotalSum(
+                kHistogramVideoAverageEndToEndLatencyHevcEligible),
+            403);
+  EXPECT_EQ(
+      uma_recorder.GetTotalSum(kHistogramVideoLateFramesPercentageHevcEligible),
+      5);
+  // Audio histograms do not have .HevcEligible variants.
+  uma_recorder.ExpectTotalCount(
+      "CastStreaming.Sender.Audio.AverageEncodeTime.HevcEligible", 0);
+  uma_recorder.ExpectTotalCount(
+      "CastStreaming.Sender.Audio.AverageEndToEndLatency.HevcEligible", 0);
+  uma_recorder.ExpectTotalCount(
+      "CastStreaming.Sender.Audio.LateFramesPercentage.HevcEligible", 0);
 }
 
 TEST_F(MirroringActivityTest, ActionsBeforeHostCreatedDoNotCrash) {

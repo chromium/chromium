@@ -184,10 +184,22 @@ class FakeVideoSender : public media::cast::VideoSender {
     return inserted_frame_timestamps_;
   }
 
+  SessionMetrics ComputeSessionMetrics() override {
+    if (session_metrics_) {
+      return *session_metrics_;
+    }
+    return VideoSender::ComputeSessionMetrics();
+  }
+
+  void set_session_metrics(SessionMetrics metrics) {
+    session_metrics_ = metrics;
+  }
+
  private:
   int frames_dropped_before_encoding_ = 0;
   int frames_dropped_after_encoding_ = 0;
   std::vector<base::TimeDelta> inserted_frame_timestamps_;
+  std::optional<SessionMetrics> session_metrics_;
 };
 
 // Returns the expected usable bandwidth before any estimate is available. This
@@ -567,16 +579,18 @@ class OpenscreenSessionHostTest : public mojom::ResourceProvider,
         openscreen::Error(openscreen::Error::Code::kNoStreamSelected));
   }
 
-  void SendRemotingCapabilities() {
-    static const openscreen::cast::RemotingCapabilities capabilities{
+  void SendRemotingCapabilities(bool supports_hevc = true) {
+    openscreen::cast::RemotingCapabilities capabilities{
         {openscreen::cast::AudioCapability::kBaselineSet,
          openscreen::cast::AudioCapability::kAac,
          openscreen::cast::AudioCapability::kOpus},
         {openscreen::cast::VideoCapability::kSupports4k,
          openscreen::cast::VideoCapability::kVp8,
          openscreen::cast::VideoCapability::kVp9,
-         openscreen::cast::VideoCapability::kH264,
-         openscreen::cast::VideoCapability::kHevc}};
+         openscreen::cast::VideoCapability::kH264}};
+    if (supports_hevc) {
+      capabilities.video.push_back(openscreen::cast::VideoCapability::kHevc);
+    }
 
     EXPECT_CALL(*this, OnConnectToRemotingSource());
     EXPECT_CALL(remoting_source_, OnSinkAvailable(_));
@@ -2917,6 +2931,183 @@ TEST_F(OpenscreenSessionHostTest,
   Mock::VerifyAndClearExpectations(&remoting_source_);
 
   StopSession();
+}
+
+TEST_F(OpenscreenSessionHostTest, HevcEligibilitySkippedForAudioOnly) {
+  base::HistogramTester histogram_tester;
+  CreateSession(SessionType::AUDIO_ONLY);
+  StartSession();
+  SendRemotingCapabilities(/*supports_hevc=*/true);
+  EXPECT_FALSE(session_host().GetMirroringStats().contains("HEVC_ELIGIBLE"));
+  StopSession();
+
+  histogram_tester.ExpectTotalCount(
+      "CastStreaming.Sender.Video.HevcEligibility", 0);
+}
+
+TEST_F(OpenscreenSessionHostTest, HevcEligibilityNoHwEncoder) {
+  base::HistogramTester histogram_tester;
+  CreateSession(SessionType::VIDEO_ONLY);
+  StartSession();
+  SendRemotingCapabilities(/*supports_hevc=*/true);
+  EXPECT_FALSE(session_host().GetMirroringStats().contains("HEVC_ELIGIBLE"));
+  StopSession();
+
+  histogram_tester.ExpectUniqueSample(
+      "CastStreaming.Sender.Video.HevcEligibility",
+      OpenscreenSessionHost::HevcEligibility::kNoHwEncoder, 1);
+  histogram_tester.ExpectTotalCount(
+      "CastStreaming.Sender.Video.NegotiatedCodec.HevcEligible", 0);
+  histogram_tester.ExpectTotalCount(
+      "CastStreaming.Sender.Video.PercentDroppedFrames.HevcEligible", 0);
+}
+
+TEST_F(OpenscreenSessionHostTest, HevcEligibilityReceiverUnknown) {
+  base::HistogramTester histogram_tester;
+  CreateSession(SessionType::VIDEO_ONLY);
+  SetSupportedProfiles({media::VideoEncodeAccelerator::SupportedProfile(
+      media::VideoCodecProfile::HEVCPROFILE_MAIN, gfx::Size{1920, 1080})});
+  StartSession();
+  EXPECT_FALSE(session_host().GetMirroringStats().contains("HEVC_ELIGIBLE"));
+  StopSession();
+
+  histogram_tester.ExpectUniqueSample(
+      "CastStreaming.Sender.Video.HevcEligibility",
+      OpenscreenSessionHost::HevcEligibility::kReceiverUnknown, 1);
+  histogram_tester.ExpectTotalCount(
+      "CastStreaming.Sender.Video.NegotiatedCodec.HevcEligible", 0);
+}
+
+TEST_F(OpenscreenSessionHostTest, HevcEligibilityReceiverNoHevc) {
+  base::HistogramTester histogram_tester;
+  CreateSession(SessionType::VIDEO_ONLY);
+  SetSupportedProfiles({media::VideoEncodeAccelerator::SupportedProfile(
+      media::VideoCodecProfile::HEVCPROFILE_MAIN, gfx::Size{1920, 1080})});
+  StartSession();
+  SendRemotingCapabilities(/*supports_hevc=*/false);
+  EXPECT_FALSE(session_host().GetMirroringStats().contains("HEVC_ELIGIBLE"));
+  StopSession();
+
+  histogram_tester.ExpectUniqueSample(
+      "CastStreaming.Sender.Video.HevcEligibility",
+      OpenscreenSessionHost::HevcEligibility::kReceiverNoHevc, 1);
+  histogram_tester.ExpectTotalCount(
+      "CastStreaming.Sender.Video.NegotiatedCodec.HevcEligible", 0);
+}
+
+TEST_F(OpenscreenSessionHostTest, HevcEligibleMetricsRecordedInControlArm) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures(
+      {}, {media::kCastStreamingHardwareHevc, media::kCastStreamingAv1});
+  base::HistogramTester histogram_tester;
+
+  CreateSession(SessionType::VIDEO_ONLY);
+  SetSupportedProfiles({media::VideoEncodeAccelerator::SupportedProfile(
+      media::VideoCodecProfile::HEVCPROFILE_MAIN, gfx::Size{1920, 1080})});
+  StartSession();
+  SendRemotingCapabilities(/*supports_hevc=*/true);
+
+  EXPECT_EQ(session_host().GetMirroringStats().FindBool("HEVC_ELIGIBLE"), true);
+
+  auto fake_sender = std::make_unique<FakeVideoSender>();
+  fake_sender->set_session_metrics({
+      .percent_dropped_frames = 12,
+      .is_hardware_encoder = true,
+      .average_encoder_utilization_percent = 65,
+      .average_target_bitrate_kbps = 4200,
+  });
+  SetVideoSender(std::move(fake_sender));
+
+  StopSession();
+
+  histogram_tester.ExpectUniqueSample(
+      "CastStreaming.Sender.Video.HevcEligibility",
+      OpenscreenSessionHost::HevcEligibility::kEligible, 1);
+  histogram_tester.ExpectUniqueSample(
+      "CastStreaming.Sender.Video.NegotiatedCodec.HevcEligible",
+      media::VideoCodec::kVP9, 1);
+  histogram_tester.ExpectUniqueSample(
+      "CastStreaming.Sender.Video.PercentDroppedFrames.HevcEligible", 12, 1);
+  histogram_tester.ExpectUniqueSample(
+      "CastStreaming.Sender.Video.AverageEncoderUtilization.Hardware."
+      "HevcEligible",
+      65, 1);
+  histogram_tester.ExpectUniqueSample(
+      "CastStreaming.Sender.Video.AverageTargetBitrate.HevcEligible", 4200, 1);
+  histogram_tester.ExpectTotalCount(
+      "MediaRouter.MirroringService.SessionError.HevcEligible", 0);
+  histogram_tester.ExpectTotalCount(
+      "MediaRouter.MirroringService.DisabledHardwareCodecAndRenegotiated."
+      "HevcEligible",
+      0);
+}
+
+TEST_F(OpenscreenSessionHostTest,
+       HevcEligibleMetricsIntentToTreatAfterDenylistAndError) {
+  base::test::ScopedFeatureList feature_list(media::kCastStreamingHardwareHevc);
+  base::HistogramTester histogram_tester;
+
+  CreateSession(SessionType::VIDEO_ONLY);
+  SetSupportedProfiles({media::VideoEncodeAccelerator::SupportedProfile(
+      media::VideoCodecProfile::HEVCPROFILE_MAIN, gfx::Size{1920, 1080})});
+
+  base::RunLoop offer_loop;
+  EXPECT_CALL(*this, OnOutboundMessage(SenderMessage::Type::kOffer))
+      .WillOnce(InvokeWithoutArgs(&offer_loop, &base::RunLoop::Quit));
+  NegotiateMirroring();
+  offer_loop.Run();
+  AssertCodecWasOffered(media::VideoCodec::kHEVC,
+                        /*use_hardware_encoder=*/true);
+
+  StartSession();
+  SendRemotingCapabilities(/*supports_hevc=*/true);
+
+  // Trigger a hardware HEVC encoder failure, denylisting HEVC and renegotiating
+  // to software VP8.
+  FrameSenderConfig hevc_config;
+  hevc_config.use_hardware_encoder = true;
+  hevc_config.video_codec_params =
+      media::cast::VideoCodecParams{media::VideoCodec::kHEVC};
+  base::RunLoop renegotiate_loop;
+  EXPECT_CALL(*this, OnOutboundMessage(SenderMessage::Type::kOffer))
+      .WillOnce(InvokeWithoutArgs(&renegotiate_loop, &base::RunLoop::Quit));
+  PushVideoEncoderStatus(
+      hevc_config, media::cast::OperationalStatus::STATUS_CODEC_INIT_FAILED);
+  renegotiate_loop.Run();
+  EXPECT_TRUE(media::cast::encoding_support::IsHardwareDenyListed(
+      media::VideoCodec::kHEVC));
+
+  // Renegotiation completes with a fallback codec, then a fatal error stops
+  // the session.
+  base::RunLoop resume_loop;
+  EXPECT_CALL(*this, OnGetVideoCaptureHost()).Times(0);
+  EXPECT_CALL(*video_host_, OnResumed())
+      .WillOnce(InvokeWithoutArgs(&resume_loop, &base::RunLoop::Quit));
+  GenerateAndReplyWithAnswer();
+  resume_loop.Run();
+
+  // Even after HEVC was denylisted, eligibility stays true (intent-to-treat).
+  EXPECT_EQ(session_host().GetMirroringStats().FindBool("HEVC_ELIGIBLE"), true);
+
+  SignalAnswerTimeout();
+
+  histogram_tester.ExpectUniqueSample(
+      "CastStreaming.Sender.Video.HevcEligibility",
+      OpenscreenSessionHost::HevcEligibility::kEligible, 1);
+  // First negotiated mirroring codec remains HEVC even after fallback.
+  histogram_tester.ExpectUniqueSample(
+      "CastStreaming.Sender.Video.NegotiatedCodec.HevcEligible",
+      media::VideoCodec::kHEVC, 1);
+  histogram_tester.ExpectUniqueSample(
+      "MediaRouter.MirroringService.DisabledHardwareCodecAndRenegotiated."
+      "HevcEligible",
+      media::VideoCodec::kHEVC, 1);
+  histogram_tester.ExpectUniqueSample(
+      "MediaRouter.MirroringService.SessionError.HevcEligible",
+      SessionError::ANSWER_TIME_OUT, 1);
+  // Two video senders ran (initial HEVC + fallback).
+  histogram_tester.ExpectTotalCount(
+      "CastStreaming.Sender.Video.PercentDroppedFrames.HevcEligible", 2);
 }
 
 }  // namespace mirroring
