@@ -1556,6 +1556,21 @@ TEST_F(FullscreenMediatorTest,
     drag_to(scroll_view, 30.0, 1550.0);
     EXPECT_EQ(agent_->State(), FullscreenState::kUICollapsed);
     EXPECT_EQ(agent_->top_progress(), 0.0);
+
+    // Landing directly on `maxOffset` (1520.0) from bottom overscroll must also
+    // keep toolbars collapsed.
+    drag_to(scroll_view, 60.0, 1520.0);
+    EXPECT_EQ(agent_->State(), FullscreenState::kUICollapsed);
+    EXPECT_EQ(agent_->top_progress(), 0.0);
+
+    // Crossing from bottom overscroll into the scrollable range only applies
+    // the in-bounds delta (1520.0 -> 1510.0 = 10pt, not 1550.0 -> 1510.0).
+    const CGFloat top_delta =
+        agent_->max_insets().top - agent_->min_insets().top;
+    ASSERT_GE(top_delta, 40.0);
+    drag_to(scroll_view, 30.0, 1550.0);
+    drag_to(scroll_view, 70.0, 1510.0);
+    EXPECT_NEAR(agent_->top_progress(), 10.0 / top_delta, 1e-4);
   }
 }
 

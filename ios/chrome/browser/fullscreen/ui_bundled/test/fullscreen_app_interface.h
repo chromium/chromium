@@ -45,6 +45,11 @@ typedef NS_ENUM(NSInteger, GREYDirection);
 // unavailable.
 + (CGFloat)secondaryToolbarTopInWindow;
 
+// Returns whether the active web view's `contentSize.height` exceeds its scroll
+// view's frame height (i.e. WebKit has committed a vertically scrollable layout
+// for the document).
++ (BOOL)isWebViewVerticallyScrollable;
+
 // Returns the current vertical `contentOffset.y` of the active web view's
 // scroll view, or `NAN` if unavailable.
 + (CGFloat)webViewContentOffsetY;

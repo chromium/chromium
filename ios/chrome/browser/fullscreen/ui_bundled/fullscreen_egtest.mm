@@ -87,6 +87,33 @@ constexpr CGFloat kScrollbarPreScrubScrollAmount = 200.0;
 // scrollbar scrub moved the page.
 constexpr CGFloat kMinScrollbarScrubOffsetDelta = 500.0;
 
+// Returns the expected initial `contentOffset.y` to make room for the toolbar.
+// Starting from iOS 26, `CRWWebViewContentView` uses
+// `WebViewResizingType::kContentInset`, so the content offset starts at the
+// negative top viewport inset. Below iOS 26, it uses `kFrame` and places the
+// web view frame below the toolbar, so the content offset starts at 0.
+CGFloat ExpectedInitialYOffset() {
+  if (@available(iOS 26, *)) {
+    CGFloat expected_y_offset =
+        -[FullscreenAppInterface currentViewportInsets].top;
+    // On iPhone Duo folded, there is no top safe area inset and the vertical
+    // sidebar hosts the toolbar buttons, so with the bottom omnibox, the top
+    // toolbar is empty and the top viewport inset is zero.
+    bool has_empty_top_toolbar =
+        [ChromeEarlGrey isDuoFoldedLayout] &&
+        [ChromeEarlGrey
+            localStateBooleanPref:omnibox::kIsOmniboxInBottomPosition];
+    if (has_empty_top_toolbar) {
+      GREYAssert(expected_y_offset == 0, @"Top viewport inset should be zero");
+    } else {
+      GREYAssert(expected_y_offset < 0,
+                 @"Top viewport inset should be non-zero");
+    }
+    return expected_y_offset;
+  }
+  return 0;
+}
+
 // Hides the toolbar by scrolling down.
 void HideToolbarUsingUI() {
   [[EarlGrey selectElementWithMatcher:WebStateScrollViewMatcher()]
@@ -237,27 +264,15 @@ std::unique_ptr<net::test_server::HttpResponse> NotFoundResponse() {
 
 // Verifies that the content offset of the web view is set up at the correct
 // initial value when initially displaying a PDF.
-// TODO(crbug.com/499969010): Re-enable once PDFs display properly with the
-// `FullscreenBrowserAgent` implementation.
-- (void)DISABLED_testLongPDFInitialState {
+- (void)testLongPDFInitialState {
   GURL URL = self.testServer->GetURL("/two_pages.pdf");
   [ChromeEarlGrey loadURL:URL];
   WaitforPDFExtensionView();
   [ChromeEarlGreyUI waitForToolbarVisible:YES];
 
-  // Initial y scroll positions are set to make room for the toolbar.
-  // Starting from iOS 26, PDFs are using the framing resizing strategy. The
-  // webView frame starts below the toolbar. Since the container itself is
-  // already positioned correctly on the screen, the content offset should be 0
-  // to show the start of the document.
-  CGFloat expectedYOffset = 0;
-  if (!@available(iOS 26, *)) {
-    expectedYOffset = -[FullscreenAppInterface currentViewportInsets].top;
-    DCHECK_LT(expectedYOffset, 0);
-  }
   [[EarlGrey selectElementWithMatcher:WebStateScrollViewMatcher()]
       assertWithMatcher:grey_scrollViewContentOffset(
-                            CGPointMake(0, expectedYOffset))];
+                            CGPointMake(0, ExpectedInitialYOffset()))];
 }
 
 // Verifies that the toolbar is not hidden when scrolling a short pdf, as the
@@ -279,12 +294,20 @@ std::unique_ptr<net::test_server::HttpResponse> NotFoundResponse() {
 
 // Verifies that the toolbar properly appears/disappears when scrolling up/down
 // on a PDF that is long in length and wide in width.
-// TODO(crbug.com/499969010): Re-enable once PDFs display properly with the
-// `FullscreenBrowserAgent` implementation.
-- (void)DISABLED_testLongPDFScroll {
+- (void)testLongPDFScroll {
   GURL URL = self.testServer->GetURL("/two_pages.pdf");
   [ChromeEarlGrey loadURL:URL];
   WaitforPDFExtensionView();
+  [ChromeEarlGreyUI waitForToolbarVisible:YES];
+  // On iOS 26+, `WaitforPDFExtensionView()` only waits for page load, which can
+  // finish before WebKit lays out the PDF's `contentSize`.
+  GREYAssertTrue(
+      WaitUntilConditionOrTimeout(
+          kWaitForPageLoadTimeout,
+          ^bool {
+            return [FullscreenAppInterface isWebViewVerticallyScrollable];
+          }),
+      @"PDF content height was not initialized.");
 
   // Test that the toolbar is hidden after a user swipes up.
   [[EarlGrey selectElementWithMatcher:chrome_test_util::WebViewMatcher()]
@@ -1716,25 +1739,7 @@ std::unique_ptr<net::test_server::HttpResponse> NotFoundResponse() {
   [ChromeEarlGrey waitForWebStateContainingText:"Top"];
   [ChromeEarlGreyUI waitForToolbarVisible:YES];
 
-  CGFloat expectedYOffset = 0;
-  if (@available(iOS 26, *)) {
-    expectedYOffset = -[FullscreenAppInterface currentViewportInsets].top;
-    // On iPhone Duo folded, there is no top safe area inset and the vertical
-    // sidebar hosts the toolbar buttons, so with the bottom omnibox, the top
-    // toolbar is empty and the top viewport inset is zero.
-    BOOL hasEmptyTopToolbar =
-        [ChromeEarlGrey isDuoFoldedLayout] &&
-        [ChromeEarlGrey
-            localStateBooleanPref:omnibox::kIsOmniboxInBottomPosition];
-    if (hasEmptyTopToolbar) {
-      GREYAssertTrue(expectedYOffset == 0,
-                     @"Top viewport inset should be zero");
-    } else {
-      GREYAssertTrue(expectedYOffset < 0,
-                     @"Top viewport inset should be non-zero");
-    }
-  }
-
+  const CGFloat expectedYOffset = ExpectedInitialYOffset();
   [[EarlGrey selectElementWithMatcher:WebStateScrollViewMatcher()]
       assertWithMatcher:grey_scrollViewContentOffset(
                             CGPointMake(0, expectedYOffset))];

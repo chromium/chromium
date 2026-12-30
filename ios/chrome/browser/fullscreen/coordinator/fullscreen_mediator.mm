@@ -437,6 +437,15 @@ bool IsAnimatingViewportInsets(const FullscreenBrowserAgent* browser_agent) {
   if (contentOffset > maxOffset && (delta > 0 || maxOffset > minOffset)) {
     return;
   }
+  // Exclude bottom overscroll when returning to or into the scrollable range so
+  // clamping or rubber-banding back to `maxOffset` does not emit a spurious
+  // upward scroll delta.
+  if (previousContentOffset > maxOffset && maxOffset > minOffset) {
+    delta = contentOffset - maxOffset;
+    if (delta == 0) {
+      return;
+    }
+  }
 
   // Ignore programmatic `contentOffset` adjustments triggered by WebKit layer
   // tree commits (e.g., `adjustMainFrameDelegatedScrollPosition`) while a drag

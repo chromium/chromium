@@ -136,6 +136,12 @@ UIScrollView* ActiveWebStateScrollView() {
       .origin.y;
 }
 
++ (BOOL)isWebViewVerticallyScrollable {
+  UIScrollView* scrollView = ActiveWebStateScrollView();
+  return scrollView &&
+         scrollView.contentSize.height > CGRectGetHeight(scrollView.frame);
+}
+
 + (CGFloat)webViewContentOffsetY {
   UIScrollView* scrollView = ActiveWebStateScrollView();
   return scrollView ? scrollView.contentOffset.y : NAN;
