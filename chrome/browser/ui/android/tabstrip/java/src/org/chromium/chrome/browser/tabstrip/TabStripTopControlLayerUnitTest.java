@@ -28,6 +28,7 @@ import org.mockito.junit.MockitoRule;
 import org.chromium.base.ContextUtils;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.util.CallbackHelper;
+import org.chromium.chrome.browser.browser_controls.BrowserControlsOffsetTagsInfo;
 import org.chromium.chrome.browser.browser_controls.BrowserControlsStateProvider;
 import org.chromium.chrome.browser.browser_controls.BrowserControlsUtils;
 import org.chromium.chrome.browser.browser_controls.TopControlsStacker;
@@ -123,6 +124,44 @@ public class TabStripTopControlLayerUnitTest {
         mTabStripTopControlLayer.onBrowserControlsOffsetUpdate(0, /* reachRestingPosition= */ true);
         verify(mTabStripSceneLayerHolder).onLayerYOffsetChanged(0, 0);
         verify(mTabStripSceneLayerHolder).onHeightTransitionFinished(true);
+    }
+
+    @Test
+    public void testContentOffsetTagOwnershipAcrossHideAndShow() {
+        mTabStripTopControlLayer.set(100);
+        mTabStripTopControlLayer.updateOffsetTag(new BrowserControlsOffsetTagsInfo());
+        requestTransition(0, true);
+        mTabStripTopControlLayer.prepForHeightAdjustmentAnimation(0);
+        clearInvocations(mTabStripSceneLayerHolder);
+
+        // Restoring the cached tags here would prevent StaticLayout from applying new tags
+        // while the strip is hidden.
+        mTabStripTopControlLayer.onBrowserControlsOffsetUpdate(0, /* reachRestingPosition= */ true);
+        verify(mTabStripSceneLayerHolder).updateOffsetTagsInfo(null);
+
+        // The stacker passes the latest tags to the strip when it becomes visible again.
+        var newTags = new BrowserControlsOffsetTagsInfo();
+        requestTransition(100, true);
+        mTabStripTopControlLayer.updateOffsetTag(newTags);
+        mTabStripTopControlLayer.prepForHeightAdjustmentAnimation(0);
+        mTabStripTopControlLayer.onBrowserControlsOffsetUpdate(0, /* reachRestingPosition= */ true);
+        verify(mTabStripSceneLayerHolder).updateOffsetTagsInfo(newTags);
+    }
+
+    @Test
+    public void testReapplySameOffsetTagsAfterHiding() {
+        var tags = new BrowserControlsOffsetTagsInfo();
+        mTabStripTopControlLayer.set(100);
+        mTabStripTopControlLayer.updateOffsetTag(tags);
+        requestTransition(0, true);
+        mTabStripTopControlLayer.prepForHeightAdjustmentAnimation(0);
+        mTabStripTopControlLayer.onBrowserControlsOffsetUpdate(0, /* reachRestingPosition= */ true);
+        clearInvocations(mTabStripSceneLayerHolder);
+
+        // Show the strip without a transition so only updateOffsetTag() can restore the tags.
+        mTabStripTopControlLayer.set(100);
+        mTabStripTopControlLayer.updateOffsetTag(tags);
+        verify(mTabStripSceneLayerHolder).updateOffsetTagsInfo(tags);
     }
 
     @Test

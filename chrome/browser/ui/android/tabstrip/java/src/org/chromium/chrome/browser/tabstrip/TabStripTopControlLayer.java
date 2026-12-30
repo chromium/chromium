@@ -333,7 +333,11 @@ public class TabStripTopControlLayer implements TopControlLayer, TabStripTransit
     private void handleTransitionFinished() {
         if (!isInTransition()) return;
 
-        // Once transition is finished, put the offset tags back so layers can scroll as intended.
+        // Leave the content offset tag on StaticLayout while the strip is hidden. Clear the
+        // cache so updateOffsetTag() can reapply the same tags when the strip becomes visible.
+        if (mTransitionState.targetHeight == 0) {
+            mOffsetTagsInfo = null;
+        }
         if (mTabStrip != null) {
             mTabStrip.updateOffsetTagsInfo(mOffsetTagsInfo);
         } else {
