@@ -32,6 +32,7 @@ import android.widget.ImageView;
 import android.widget.ListView;
 
 import androidx.test.filters.MediumTest;
+import androidx.test.runner.lifecycle.Stage;
 
 import org.junit.Assert;
 import org.junit.Before;
@@ -48,6 +49,7 @@ import org.mockito.junit.MockitoRule;
 import org.chromium.base.ThreadUtils;
 import org.chromium.base.test.BaseActivityTestRule;
 import org.chromium.base.test.BaseJUnit4ClassRunner;
+import org.chromium.base.test.util.ApplicationTestUtils;
 import org.chromium.base.test.util.Batch;
 import org.chromium.base.test.util.CriteriaHelper;
 import org.chromium.base.test.util.DisabledTest;
@@ -100,6 +102,7 @@ public class MessageBannerViewTest {
                     sContentView = new FrameLayout(sActivity);
                     sActivity.setContentView(sContentView);
                 });
+        ApplicationTestUtils.waitForActivityState(sActivity, Stage.RESUMED);
     }
 
     @Before
@@ -121,6 +124,9 @@ public class MessageBannerViewTest {
                             mMessageBannerView.findViewById(
                                     R.id.message_primary_progress_indicator);
                 });
+        CriteriaHelper.pollUiThread(
+                () -> sActivity.getWindow().getDecorView().hasWindowFocus(),
+                "Activity window did not gain focus.");
     }
 
     @Test
@@ -259,7 +265,6 @@ public class MessageBannerViewTest {
      */
     @Test
     @MediumTest
-    @DisabledTest(message = "crbug.com/349396848")
     public void testSecondaryActionDirectCallback() {
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
