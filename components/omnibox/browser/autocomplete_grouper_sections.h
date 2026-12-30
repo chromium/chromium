@@ -337,7 +337,7 @@ class DesktopLensMultimodalZpsSection : public ZpsSection {
       size_t max_suggestions);
 };
 
-class AndroidComposeboxZpsSection : public ZpsSection {
+class AndroidComposeboxZpsSection : public ZpsSectionWithLocalHistory {
  public:
   explicit AndroidComposeboxZpsSection(
       const omnibox::GroupConfigMap& group_configs,
@@ -347,7 +347,7 @@ class AndroidComposeboxZpsSection : public ZpsSection {
       size_t num_contextual_attachments = 0);
 };
 
-class IOSComposeboxZpsSection : public ZpsSection {
+class IOSComposeboxZpsSection : public ZpsSectionWithLocalHistory {
  public:
   explicit IOSComposeboxZpsSection(const omnibox::GroupConfigMap& group_configs,
                                    size_t max_suggestions,
