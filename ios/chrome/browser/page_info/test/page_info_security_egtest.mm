@@ -6,6 +6,7 @@
 #import <XCTest/XCTest.h>
 
 #import "base/strings/sys_string_conversions.h"
+#import "base/test/ios/wait_util.h"
 #import "components/page_info/core/page_info_action.h"
 #import "components/strings/grit/components_branded_strings.h"
 #import "components/strings/grit/components_strings.h"
@@ -21,6 +22,9 @@
 #import "ios/testing/earl_grey/matchers.h"
 #import "net/test/embedded_test_server/embedded_test_server.h"
 #import "ui/base/l10n/l10n_util.h"
+
+using base::test::ios::kWaitForPageLoadTimeout;
+using base::test::ios::WaitUntilConditionOrTimeout;
 
 @interface PageInfoSecurityTestCase : ChromeTestCase
 @end
@@ -98,10 +102,19 @@
                                           IDS_LEARN_MORE))]
       performAction:grey_tap()];
 
-  // Check that the help center article was opened.
-  GREYAssertEqual(std::string("support.google.com"),
-                  [ChromeEarlGrey webStateVisibleURL].GetHost(),
-                  @"Did not navigate to the help center article.");
+  // Check that the help center article was opened in a new tab. The new tab
+  // and its navigation may not be visible yet when the tap returns, notably on
+  // physical iPhones, so poll instead of checking once.
+  [ChromeEarlGrey waitForMainTabCount:2];
+  bool helpCenterOpened =
+      WaitUntilConditionOrTimeout(kWaitForPageLoadTimeout, ^{
+        return [ChromeEarlGrey webStateVisibleURL].GetHost() ==
+               "support.google.com";
+      });
+  GREYAssertTrue(
+      helpCenterOpened,
+      @"Did not navigate to the help center article, visible URL: %s",
+      [ChromeEarlGrey webStateVisibleURL].spec().c_str());
 
   GREYAssertNil(
       [MetricsAppInterface
