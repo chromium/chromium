@@ -85,7 +85,7 @@ class WindowDecorationPixelTestBase : public AshTestBase {
   static std::vector<pixel_test::InitParams> CreateBaseVariants() {
     return pixel_test::VariantBuilder()
         .WithColorModes()
-        .WithDisplaySpecs({"800x600", "1600x1200*2"})
+        .WithDisplaySpecs({"800x600", "1064x798*1.33", "1600x1200*2"})
         .Build();
   }
 
