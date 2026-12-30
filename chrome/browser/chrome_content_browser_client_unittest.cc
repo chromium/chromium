@@ -1878,8 +1878,7 @@ TEST_F(ChromeContentSettingsRedirectTest, RedirectSettingsRefresh2026URLs) {
 
   {
     base::test::ScopedFeatureList enabled_feature_list;
-    enabled_feature_list.InitWithFeatures(
-        {features::kWebuiRefresh2026, features::kSettingsRefresh2026}, {});
+    enabled_feature_list.InitAndEnableFeature(features::kSettingsRefresh2026);
     for (const auto& test_case : kTestCases) {
       GURL dest_url(test_case.source_url);
       test_content_browser_client.HandleWebUI(&dest_url, &profile_);

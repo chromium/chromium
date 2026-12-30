@@ -4011,10 +4011,6 @@ inline constexpr char kWebUiOmniboxAskGAboutThisPageDescription[] =
     "If enabled, the 'Ask Google about this page' action will route to "
     "cobrowse.";
 
-inline constexpr char kWebuiRefresh2026Name[] = "WebUI Refresh 2026";
-inline constexpr char kWebuiRefresh2026Description[] =
-    "Enables the WebUI Refresh 2026 feature.";
-
 inline constexpr char kOmniboxDynamicMaxAutocompleteName[] =
     "Omnibox Dynamic Max Autocomplete";
 inline constexpr char kOmniboxDynamicMaxAutocompleteDescription[] =

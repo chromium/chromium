@@ -9631,10 +9631,6 @@ const FeatureEntry kFeatureEntries[] = {
                                     kMenuSimplificationVariations,
                                     "MenuSimplification")},
 
-    {"webui-refresh-2026", flag_descriptions::kWebuiRefresh2026Name,
-     flag_descriptions::kWebuiRefresh2026Description, kOsDesktop,
-     FEATURE_VALUE_TYPE(features::kWebuiRefresh2026)},
-
     {"settings-refresh-2026", flag_descriptions::kSettingsRefresh2026Name,
      flag_descriptions::kSettingsRefresh2026Description, kOsDesktop,
      FEATURE_VALUE_TYPE(features::kSettingsRefresh2026)},

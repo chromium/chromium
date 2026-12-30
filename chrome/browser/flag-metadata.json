@@ -10156,11 +10156,6 @@
     "expiry_milestone": 164
   },
   {
-    "name": "webui-refresh-2026",
-    "owners": [ "mickeyburks@chromium.org", "top-chrome-desktop-ui@google.com" ],
-    "expiry_milestone": 165
-  },
-  {
     "name": "webui-rounded-icons",
     "owners": [ "emshack@chromium.org", "top-chrome-desktop-ui@google.com" ],
     "expiry_milestone": 165

@@ -126,7 +126,6 @@ BASE_FEATURE_PARAM(bool,
                    kMenuSimplificationGlicSearchAboveSaveAndPrint,
                    &kMenuSimplification,
                    false);
-BASE_FEATURE(kWebuiRefresh2026, base::FEATURE_ENABLED_BY_DEFAULT);
 BASE_FEATURE(kAppMenuGlowUp, base::FEATURE_ENABLED_BY_DEFAULT);
 // Enables the redesigned Settings 2026 refresh features and search UX.
 BASE_FEATURE(kSettingsRefresh2026, base::FEATURE_DISABLED_BY_DEFAULT);
@@ -182,13 +181,8 @@ bool IsMenuSimplificationEnabled() {
   return base::FeatureList::IsEnabled(kMenuSimplification);
 }
 
-bool IsWebuiRefresh2026Enabled() {
-  return base::FeatureList::IsEnabled(kWebuiRefresh2026);
-}
-
 bool IsSettingsRefresh2026Enabled() {
-  return IsWebuiRefresh2026Enabled() &&
-         base::FeatureList::IsEnabled(kSettingsRefresh2026);
+  return base::FeatureList::IsEnabled(kSettingsRefresh2026);
 }
 
 bool IsSettingsSearch2026Enabled() {
@@ -197,8 +191,7 @@ bool IsSettingsSearch2026Enabled() {
 }
 
 bool IsHistoryPageRefreshEnabled() {
-  return IsWebuiRefresh2026Enabled() &&
-         base::FeatureList::IsEnabled(kHistoryPageRefresh);
+  return base::FeatureList::IsEnabled(kHistoryPageRefresh);
 }
 
 #if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
