@@ -135,11 +135,10 @@ public class FullscreenSigninCoordinator implements IdentityManager.Observer {
         }
 
         /**
-         * Returns {@code true} if the screen should show its welcome version without sign-in when
-         * the device has no accounts and doesn't allow adding one. Otherwise the screen doesn't
-         * change in that case.
+         * Returns {@code true} if the screen has a welcome version without sign-in. Otherwise, the
+         * flow is aborted when sign-in stops being supported.
          */
-        default boolean shouldShowWelcomeScreenWhenNoAccountCanBeAdded() {
+        default boolean isWelcomeScreenSupported() {
             return false;
         }
 

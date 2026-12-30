@@ -454,6 +454,7 @@ public class SigninFirstRunFragmentTest {
     @Restriction({DeviceRestriction.RESTRICTION_TYPE_NON_AUTO})
     public void testFragmentWhenSigninErrorOccurs() {
         IdentityServicesProvider.setSigninManagerForTesting(mSigninManagerMock);
+        when(mSigninManagerMock.isSigninSupported(anyBoolean())).thenReturn(true);
         mSigninTestRule.addAccount(TestAccounts.ACCOUNT1);
         doCallback(/* index= */ 2, (SignInCallback callback) -> callback.onSignInAborted())
                 .when(mSigninManagerMock)
@@ -1187,6 +1188,7 @@ public class SigninFirstRunFragmentTest {
     public void testSignInFailureUIReversion_XplatSyncedSetup() {
         mSigninTestRule.addAccount(TestAccounts.ACCOUNT1);
         IdentityServicesProvider.setSigninManagerForTesting(mSigninManagerMock);
+        when(mSigninManagerMock.isSigninSupported(anyBoolean())).thenReturn(true);
         doCallback(
                         /* index= */ 2,
                         (SignInCallback callback) -> {
@@ -1997,6 +1999,7 @@ public class SigninFirstRunFragmentTest {
      */
     private void setUpManagedAccountSignin() {
         IdentityServicesProvider.setSigninManagerForTesting(mSigninManagerMock);
+        when(mSigninManagerMock.isSigninSupported(anyBoolean())).thenReturn(true);
         mSigninTestRule.addAccount(TestAccounts.MANAGED_ACCOUNT);
         doCallback(/* index= */ 1, (Callback<Boolean> callback) -> callback.onResult(true))
                 .when(mSigninManagerMock)
