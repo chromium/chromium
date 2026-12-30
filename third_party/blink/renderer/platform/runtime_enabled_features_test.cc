@@ -4,12 +4,17 @@
 
 #include "third_party/blink/renderer/platform/runtime_enabled_features.h"
 
+#include <atomic>
+#include <cstdint>
 #include <cstdlib>
 #include <string_view>
 
 #include "base/command_line.h"
 #include "base/containers/span.h"
+#include "base/memory/raw_ptr.h"
+#include "base/synchronization/waitable_event.h"
 #include "base/test/gtest_util.h"
+#include "base/threading/platform_thread.h"
 #include "build/build_config.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/common/features.h"
@@ -495,5 +500,51 @@ TEST(RuntimeEnabledFeaturesMojoJSDeathTest, SetButNotAllowed) {
   });
 }
 #endif  // defined(GTEST_HAS_DEATH_TEST) && !BUILDFLAG(IS_ANDROID)
+
+TEST_F(RuntimeEnabledFeaturesTest, ConcurrentReadAndWrite) {
+  constexpr int kIterations = 10000;
+  base::WaitableEvent started;
+  std::atomic<bool> done{false};
+
+  class ReaderThread : public base::PlatformThread::Delegate {
+   public:
+    // `started` and `done` must be non-null and outlive this object.
+    ReaderThread(base::WaitableEvent* started, const std::atomic<bool>* done)
+        : started_(started), done_(done) {}
+
+    void ThreadMain() override {
+      started_->Signal();
+      do {
+        if (RuntimeEnabledFeatures::TestFeatureEnabled()) {
+          ++enabled_count_;
+        }
+        ++read_count_;
+      } while (!done_->load(std::memory_order_acquire));
+    }
+
+    uint64_t enabled_count() const { return enabled_count_; }
+    uint64_t read_count() const { return read_count_; }
+
+   private:
+    const raw_ptr<base::WaitableEvent> started_;
+    const raw_ptr<const std::atomic<bool>> done_;
+    uint64_t enabled_count_ = 0;
+    uint64_t read_count_ = 0;
+  };
+
+  ReaderThread reader(&started, &done);
+  base::PlatformThreadHandle thread_handle;
+  ASSERT_TRUE(base::PlatformThread::Create(0, &reader, &thread_handle));
+  started.Wait();
+
+  for (int i = 0; i < kIterations; ++i) {
+    SetTestFeatureEnabled((i % 2) == 0);
+  }
+
+  done.store(true, std::memory_order_release);
+  base::PlatformThread::Join(thread_handle);
+  EXPECT_GT(reader.read_count(), uint64_t{0});
+  EXPECT_LE(reader.enabled_count(), reader.read_count());
+}
 
 }  // namespace blink

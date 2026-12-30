@@ -4,6 +4,7 @@
 {{source_files_for_generated_file(template_file, input_files)}}
 
 #include <algorithm>
+#include <atomic>
 #include <iterator>
 #include <limits>
 #include <optional>
@@ -25,14 +26,17 @@
 namespace blink {
 
 RuntimeEnabledFeaturesBase::Backup::Backup() {
-  std::copy(std::begin(RuntimeEnabledFeaturesBase::feature_states_),
-            std::end(RuntimeEnabledFeaturesBase::feature_states_),
-            feature_states_);
+  for (size_t i = 0; i < kFlagIndexCount; ++i) {
+    feature_states_[i] = RuntimeEnabledFeaturesBase::feature_states_[i].load(
+        std::memory_order_relaxed);
+  }
 }
 
 void RuntimeEnabledFeaturesBase::Backup::Restore() {
-  std::copy(std::begin(feature_states_), std::end(feature_states_),
-            RuntimeEnabledFeaturesBase::feature_states_);
+  for (size_t i = 0; i < kFlagIndexCount; ++i) {
+    RuntimeEnabledFeaturesBase::feature_states_[i].store(
+        feature_states_[i], std::memory_order_relaxed);
+  }
 }
 
 {% for feature_set in feature_sets %}
@@ -130,7 +134,7 @@ void RuntimeEnabledFeaturesBase::SetFeatureEnabledFromString(
   // coordinate configuration for a feature with a `custom_enable_check`.
   std::optional<uint16_t> flag_index = FindFeatureFlagIndex(name);
   if (flag_index.has_value())
-    feature_states_[*flag_index] = enable;
+    feature_states_[*flag_index].store(enable, std::memory_order_relaxed);
   else
     DLOG(ERROR) << "RuntimeEnabledFeature not recognized: " << name;
 }
@@ -160,7 +164,7 @@ bool RuntimeEnabledFeaturesBase::IsFeatureEnabledFromString(
         return {{feature.name}}Enabled();
       {% endfor %}
       [[likely]] default:
-        return feature_states_[*flag_index];
+        return feature_states_[*flag_index].load(std::memory_order_relaxed);
     }
   } else {
     // TODO(crbug.com/477806715): This will get hit for features controlled by origin trials.
@@ -202,11 +206,15 @@ void RuntimeEnabledFeaturesBase::UpdateStatusFromBaseFeatures() {
     const bool is_overridden =
         base::FeatureList::GetStateIfOverridden(feature).has_value();
     if (kCopyIfOverridden[i]) {
-      if (is_overridden)
-        feature_states_[kFlagIndices[i]] = feature_enabled;
+      if (is_overridden) {
+        feature_states_[kFlagIndices[i]].store(feature_enabled,
+                                               std::memory_order_relaxed);
+      }
     } else {
-      if (feature_enabled || is_overridden)
-        feature_states_[kFlagIndices[i]] = feature_enabled;
+      if (feature_enabled || is_overridden) {
+        feature_states_[kFlagIndices[i]].store(feature_enabled,
+                                               std::memory_order_relaxed);
+      }
     }
   }
 }
@@ -251,7 +259,7 @@ bool RuntimeEnabledFeaturesBase::{{feature.name}}Enabled(const FeatureContext* c
   if (RuntimeEnabledFeaturesBase::{{implied_by}}Enabled(context))
     return true;
   {% endfor %}
-  if (feature_states_[k{{feature.name}}FlagIndex])
+  if (GetFlag(k{{feature.name}}FlagIndex))
     return true;
   {% if not feature.origin_trial_feature_name %}
   // The feature does not have an origin trial name and its runtime flag
@@ -266,7 +274,7 @@ bool RuntimeEnabledFeaturesBase::{{feature.name}}Enabled(const FeatureContext* c
 
 // Platform-dependent entries resolve their initial value with a
 // BUILDFLAG(...) ternary chain, falling back to the 'default' status.
-bool RuntimeEnabledFeaturesBase::feature_states_[kFlagIndexCount] = {
+constinit std::atomic<bool> RuntimeEnabledFeaturesBase::feature_states_[kFlagIndexCount] = {
 {% for feature in features %}
   // k{{feature.name}}FlagIndex
 {% if feature.status_type == 'str' %}

@@ -8,6 +8,7 @@
 
 #include <stdint.h>
 
+#include <atomic>
 #include <optional>
 #include <string_view>
 
@@ -26,6 +27,11 @@ namespace blink {
 class FeatureContext;
 
 // A class that stores static enablers for all experimental features.
+//
+// Flags may be read and written from any thread. Each flag is accessed
+// atomically with relaxed ordering, so a write doesn't synchronize other data.
+// Operations on several flags (`implied_by` checks, `Backup`, etc.) are not
+// atomic as a whole.
 
 class PLATFORM_EXPORT RuntimeEnabledFeaturesBase {
   STATIC_ONLY(RuntimeEnabledFeaturesBase);
@@ -40,7 +46,15 @@ class PLATFORM_EXPORT RuntimeEnabledFeaturesBase {
     {% endfor %}
     kFlagIndexCount,
   };
-  static bool feature_states_[kFlagIndexCount];
+  static std::atomic<bool> feature_states_[kFlagIndexCount];
+  static_assert(std::atomic<bool>::is_always_lock_free);
+
+  static bool GetFlag(FlagIndex index) {
+    return feature_states_[index].load(std::memory_order_relaxed);
+  }
+  static void SetFlag(FlagIndex index, bool enabled) {
+    feature_states_[index].store(enabled, std::memory_order_relaxed);
+  }
 
  public:
   class PLATFORM_EXPORT Backup {
@@ -62,7 +76,7 @@ class PLATFORM_EXPORT RuntimeEnabledFeaturesBase {
     {% if feature.custom_enable_check %}
     // Guarded features may not use `implied_by` or `depends_on`, no need to
     // handle either case here.
-    if (!feature_states_[k{{feature.name}}FlagIndex]) {
+    if (!GetFlag(k{{feature.name}}FlagIndex)) {
       return false;
     }
     return {{feature.custom_enable_check}}();
@@ -71,7 +85,7 @@ class PLATFORM_EXPORT RuntimeEnabledFeaturesBase {
     if ({{implied_by}}Enabled())
       return true;
     {% endfor %}
-    return feature_states_[k{{feature.name}}FlagIndex];
+    return GetFlag(k{{feature.name}}FlagIndex);
     {% endif %}
   }
 
@@ -113,7 +127,7 @@ class PLATFORM_EXPORT RuntimeEnabledFeaturesBase {
   static void UpdateStatusFromBaseFeatures();
 
   {% for feature in features %}
-  static void Set{{feature.name}}Enabled(bool enabled) { feature_states_[k{{feature.name}}FlagIndex] = enabled; }
+  static void Set{{feature.name}}Enabled(bool enabled) { SetFlag(k{{feature.name}}FlagIndex, enabled); }
   {% endfor %}
 
  private:

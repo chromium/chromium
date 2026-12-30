@@ -235,7 +235,7 @@ features may name the same check. The feature's generated accessor becomes:
 
 ```cpp
 static bool MyPrivilegedFeatureEnabled() {
-  if (!feature_states_[kMyPrivilegedFeatureFlagIndex]) {
+  if (!GetFlag(kMyPrivilegedFeatureFlagIndex)) {
     return false;
   }
   return CanEnableMyPrivilegedFeature();

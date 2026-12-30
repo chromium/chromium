@@ -6,6 +6,7 @@
 #ifndef {{header_guard}}
 #define {{header_guard}}
 
+#include <atomic>
 #include <cstddef>
 
 #include "base/check_op.h"
@@ -26,12 +27,17 @@ class RuntimeEnabledFeaturesTestHelpers {
    public:
     ScopedRuntimeEnabledFeature(bool enabled)
         : enabled_(enabled),
-          original_(RuntimeEnabledFeaturesBase::feature_states_[index]) {
-      RuntimeEnabledFeaturesBase::feature_states_[index] = enabled;
+          original_(RuntimeEnabledFeaturesBase::feature_states_[index].load(
+              std::memory_order_relaxed)) {
+      RuntimeEnabledFeaturesBase::feature_states_[index].store(
+          enabled, std::memory_order_relaxed);
     }
     ~ScopedRuntimeEnabledFeature() {
-      CHECK_EQ(enabled_, RuntimeEnabledFeaturesBase::feature_states_[index]);
-      RuntimeEnabledFeaturesBase::feature_states_[index] = original_;
+      CHECK_EQ(enabled_,
+               RuntimeEnabledFeaturesBase::feature_states_[index].load(
+                   std::memory_order_relaxed));
+      RuntimeEnabledFeaturesBase::feature_states_[index].store(
+          original_, std::memory_order_relaxed);
     }
    private:
     bool enabled_;
