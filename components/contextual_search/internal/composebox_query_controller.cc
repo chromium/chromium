@@ -469,8 +469,10 @@ ComposeboxQueryController::MaybeCreateC2paBypassImageData(
       !base::FeatureList::IsEnabled(
           lens::features::kLensBypassCompressionForC2pa) ||
       !IsSupportedC2paMimeType(mime_type_string) ||
-      width * height > kMaxC2paPixels ||
-      !HasC2paMetadata(original_image_bytes)) {
+      !HasC2paMetadata(original_image_bytes) ||
+      (static_cast<int64_t>(width) * height > kMaxC2paPixels &&
+       !base::FeatureList::IsEnabled(
+           lens::features::kLensBypassCompressionForC2paIgnorePixelLimit))) {
     return std::nullopt;
   }
 
@@ -2411,9 +2413,8 @@ void ComposeboxQueryController::ProcessDecodedImageAndContinue(
   // destroyed before it is used, make a copy of the bitmap.
   SkBitmap bitmap_copy = bitmap;
 
-  // If the image fits within the 3MP max dimension, and the bypass compression
-  // feature is enabled, check if the raw bytes contain C2PA metadata. If they
-  // do, skip downscaling and encoding.
+  // If the image qualifies for C2PA compression bypass, skip downscaling and
+  // encoding.
   if (original_image_data) {
     if (std::optional<lens::ImageData> image_data_proto =
             MaybeCreateC2paBypassImageData(original_image_data->data,

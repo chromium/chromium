@@ -12,6 +12,7 @@ suite('NewTabPageImageProcessorTest', () => {
   setup(() => {
     loadTimeData.overrideValues({
       lensBypassCompressionForC2pa: true,
+      lensBypassCompressionForC2paIgnorePixelLimit: true,
       lensDesktopImageUploadParamsEnabled: false,
     });
   });
@@ -113,17 +114,37 @@ suite('NewTabPageImageProcessorTest', () => {
         assertEquals(imageHeight, 250);
       });
 
-  test('does not bypass compression when C2PA image exceeds 3MP', async () => {
-    // 2000x1600 = 3,200,000 pixels (> 3,000,000 max C2PA pixels).
-    const originalFile =
-        await generateTestC2paImageFile(2000, 1600, 'image/png');
-    const {processedFile, imageWidth, imageHeight} =
-        await processFile(originalFile, 100);
+  test(
+      'does not bypass compression when C2PA > 3MP and kill switch is off',
+      async () => {
+        loadTimeData.overrideValues({
+          lensBypassCompressionForC2paIgnorePixelLimit: false,
+        });
 
-    assertNotEquals(processedFile, originalFile);
-    assertLE(imageWidth!, 100);
-    assertLE(imageHeight!, 100);
-  });
+        // 2000x1600 = 3,200,000 pixels (> 3,000,000 max C2PA pixels).
+        const originalFile =
+            await generateTestC2paImageFile(2000, 1600, 'image/png');
+        const {processedFile, imageWidth, imageHeight} =
+            await processFile(originalFile, 100);
+
+        assertNotEquals(processedFile, originalFile);
+        assertLE(imageWidth!, 100);
+        assertLE(imageHeight!, 100);
+      });
+
+  test(
+      'bypasses compression when C2PA image exceeds 3MP by default',
+      async () => {
+        // 2000x1600 = 3,200,000 pixels (> 3,000,000 max C2PA pixels).
+        const originalFile =
+            await generateTestC2paImageFile(2000, 1600, 'image/png');
+        const {processedFile, imageWidth, imageHeight} =
+            await processFile(originalFile, 100);
+
+        assertEquals(processedFile, originalFile);
+        assertEquals(imageWidth, 1600);
+        assertEquals(imageHeight, 2000);
+      });
 
   test(
       'does not bypass compression for unsupported C2PA mime type',

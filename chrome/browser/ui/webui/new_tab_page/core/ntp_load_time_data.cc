@@ -804,6 +804,9 @@ base::DictValue BuildLoadTimeData(Profile* profile,
   dict.Set("lensBypassCompressionForC2pa",
            base::FeatureList::IsEnabled(
                lens::features::kLensBypassCompressionForC2pa));
+  dict.Set("lensBypassCompressionForC2paIgnorePixelLimit",
+           base::FeatureList::IsEnabled(
+               lens::features::kLensBypassCompressionForC2paIgnorePixelLimit));
   dict.Set("lensDesktopImageUploadParamsEnabled",
            lens::features::IsLensDesktopImageUploadParamsEnabled());
   dict.Set("lensDesktopImageUploadJpegQuality",

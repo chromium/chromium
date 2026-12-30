@@ -2195,6 +2195,47 @@ TEST_F(ComposeboxQueryControllerTest, UploadImageRequestC2paFlagDisabled) {
   histogram_tester.ExpectUniqueSample(
       "Lens.Composebox.ImageUpload.File.C2paDetected", true, 1);
 }
+
+TEST_F(ComposeboxQueryControllerTest,
+       MaybeCreateC2paBypassImageDataExceedsPixelLimit) {
+  base::test::ScopedFeatureList local_feature_list;
+  local_feature_list.InitWithFeatures(
+      /*enabled_features=*/{lens::features::kLensBypassCompressionForC2pa},
+      /*disabled_features=*/{
+          lens::features::kLensBypassCompressionForC2paIgnorePixelLimit});
+
+  std::vector<uint8_t> image_bytes = CreateJPGBytes(100, 100);
+  std::string c2pa_str = "urn:c2pa:";
+  image_bytes.insert(image_bytes.end(), c2pa_str.begin(), c2pa_str.end());
+
+  // 2000x1600 = 3,200,000 pixels (> 3,000,000 kMaxC2paPixels).
+  EXPECT_FALSE(ComposeboxQueryController::MaybeCreateC2paBypassImageData(
+                   image_bytes, /*width=*/2000, /*height=*/1600, "image/jpeg")
+                   .has_value());
+}
+
+TEST_F(ComposeboxQueryControllerTest,
+       MaybeCreateC2paBypassImageDataIgnorePixelLimitEnabled) {
+  base::test::ScopedFeatureList local_feature_list;
+  local_feature_list.InitWithFeatures(
+      /*enabled_features=*/
+      {lens::features::kLensBypassCompressionForC2pa,
+       lens::features::kLensBypassCompressionForC2paIgnorePixelLimit},
+      /*disabled_features=*/{});
+
+  std::vector<uint8_t> image_bytes = CreateJPGBytes(100, 100);
+  std::string c2pa_str = "urn:c2pa:";
+  image_bytes.insert(image_bytes.end(), c2pa_str.begin(), c2pa_str.end());
+
+  // 4080x3072 = 12.5MP (> 3,000,000 kMaxC2paPixels).
+  std::optional<lens::ImageData> result =
+      ComposeboxQueryController::MaybeCreateC2paBypassImageData(
+          image_bytes, /*width=*/4080, /*height=*/3072, "image/jpeg");
+  ASSERT_TRUE(result.has_value());
+  EXPECT_EQ(result->image_metadata().width(), 4080);
+  EXPECT_EQ(result->image_metadata().height(), 3072);
+  EXPECT_EQ(result->payload().image_bytes().size(), image_bytes.size());
+}
 #endif
 
 TEST_F(ComposeboxQueryControllerTest, UploadDriveFileRequestSuccess) {

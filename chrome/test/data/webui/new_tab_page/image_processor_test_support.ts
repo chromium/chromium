@@ -80,10 +80,49 @@ export function generateTestImageFile(
 export async function generateTestC2paImageFile(
     height: number, width: number, fileType: string): Promise<File> {
   const baseFile = await generateTestImageFile(height, width, fileType);
-  const buffer = await baseFile.arrayBuffer();
+  const bytes = new Uint8Array(await baseFile.arrayBuffer());
   const marker = new TextEncoder().encode('urn:c2pa:');
-  const merged = new Uint8Array(buffer.byteLength + marker.byteLength);
-  merged.set(new Uint8Array(buffer), 0);
-  merged.set(marker, buffer.byteLength);
+
+  // Inject the marker near the start of the file (within MAX_C2PA_SEARCH_BYTES)
+  // while keeping the image decodable.
+  if (fileType === 'image/png' && bytes.byteLength >= 33) {
+    // Insert a PNG tEXt chunk immediately after the 8-byte signature + 25-byte
+    // IHDR chunk. CRC is left as 0 since Chromium's decoder ignores ancillary
+    // chunk CRCs, or we can compute a valid chunk structure.
+    const chunkData = new Uint8Array(2 + marker.byteLength);
+    chunkData[0] = 0x63;  // 'c'
+    chunkData[1] = 0x00;  // null separator
+    chunkData.set(marker, 2);
+    const chunk = new Uint8Array(12 + chunkData.byteLength);
+    const view = new DataView(chunk.buffer);
+    view.setUint32(0, chunkData.byteLength, false);
+    chunk.set(new TextEncoder().encode('tEXt'), 4);
+    chunk.set(chunkData, 8);
+    const merged = new Uint8Array(bytes.byteLength + chunk.byteLength);
+    merged.set(bytes.subarray(0, 33), 0);
+    merged.set(chunk, 33);
+    merged.set(bytes.subarray(33), 33 + chunk.byteLength);
+    return new File([merged], 'test-c2pa-image', {type: fileType});
+  }
+
+  if (fileType === 'image/jpeg' && bytes.byteLength >= 2) {
+    // Insert a JPEG COM (0xFF 0xFE) segment immediately after SOI (0xFF 0xD8).
+    const segment = new Uint8Array(4 + marker.byteLength);
+    segment[0] = 0xff;
+    segment[1] = 0xfe;
+    const segLen = 2 + marker.byteLength;
+    segment[2] = (segLen >> 8) & 0xff;
+    segment[3] = segLen & 0xff;
+    segment.set(marker, 4);
+    const merged = new Uint8Array(bytes.byteLength + segment.byteLength);
+    merged.set(bytes.subarray(0, 2), 0);
+    merged.set(segment, 2);
+    merged.set(bytes.subarray(2), 2 + segment.byteLength);
+    return new File([merged], 'test-c2pa-image', {type: fileType});
+  }
+
+  const merged = new Uint8Array(bytes.byteLength + marker.byteLength);
+  merged.set(bytes, 0);
+  merged.set(marker, bytes.byteLength);
   return new File([merged], 'test-c2pa-image', {type: fileType});
 }

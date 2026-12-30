@@ -73,6 +73,11 @@ BASE_DECLARE_FEATURE(kLensOverlayUploadChunking);
 COMPONENT_EXPORT(LENS_FEATURES)
 BASE_DECLARE_FEATURE(kLensBypassCompressionForC2pa);
 
+// Ignores the 3MP pixel limit when bypassing image compression for C2PA
+// uploads.
+COMPONENT_EXPORT(LENS_FEATURES)
+BASE_DECLARE_FEATURE(kLensBypassCompressionForC2paIgnorePixelLimit);
+
 // Enables the updated image downscaling and JPEG quality params for Desktop
 // image uploads, to align with the params used on web and mobile.
 COMPONENT_EXPORT(LENS_FEATURES)

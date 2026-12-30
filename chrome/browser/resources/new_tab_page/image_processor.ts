@@ -81,8 +81,11 @@ export async function processFile(
 
   const isC2paBypassEnabled =
       loadTimeData.getBoolean('lensBypassCompressionForC2pa');
+  const ignoreC2paPixelLimit =
+      loadTimeData.getBoolean('lensBypassCompressionForC2paIgnorePixelLimit');
   if (isC2paBypassEnabled && SUPPORTED_C2PA_FILE_TYPES.includes(file.type) &&
-      (originalImageWidth * originalImageHeight <= MAX_C2PA_PIXELS)) {
+      (ignoreC2paPixelLimit ||
+       originalImageWidth * originalImageHeight <= MAX_C2PA_PIXELS)) {
     if (await hasC2paMetadata(file)) {
       return {
         processedFile: file,
