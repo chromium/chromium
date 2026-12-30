@@ -66,6 +66,10 @@ CONTENT_EXPORT
 // pressed after a fullscreen transition.
 @property(nonatomic, copy) BOOL (^isKeyDownForTesting)(unsigned short);
 
+// Overrides CGEventSourceFlagsState() when checking whether modifier keys are
+// still pressed during modifier key-up reconciliation.
+- (void)setModifierFlagsForTesting:(std::optional<NSEventModifierFlags>)flags;
+
 // Inject a magnify event. Identical to the processing that happens with the
 // -magnifyWithEvent: message, but if `injected` is set to YES, then the pinch
 // threshold is bypassed.

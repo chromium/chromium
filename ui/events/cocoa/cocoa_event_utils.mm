@@ -47,15 +47,16 @@ bool IsMiddleButtonEvent(NSEvent* event) {
 // state of |eitherKeyMask| (which should be the corresponding ""official"
 // flag). If they are consistent, it tests |target_key_mask|; otherwise it tests
 // |either_key_mask|.
-inline bool IsModifierKeyUp(unsigned int flags,
-                            unsigned int target_key_mask,
-                            unsigned int other_key_mask,
-                            unsigned int either_key_mask) {
+inline bool IsModifierBitUp(NSEventModifierFlags flags,
+                            NSEventModifierFlags target_key_mask,
+                            NSEventModifierFlags other_key_mask,
+                            NSEventModifierFlags either_key_mask) {
   bool either_key_down = (flags & either_key_mask) != 0;
   bool target_key_down = (flags & target_key_mask) != 0;
   bool other_key_down = (flags & other_key_mask) != 0;
-  if (either_key_down != (target_key_down || other_key_down))
+  if (either_key_down != (target_key_down || other_key_down)) {
     return !either_key_down;
+  }
   return !target_key_down;
 }
 
@@ -114,47 +115,53 @@ int EventFlagsFromNSEventWithModifiers(NSEvent* event, NSUInteger modifiers) {
   return flags;
 }
 
+bool IsModifierKeyUp(unsigned short key_code,
+                     NSEventModifierFlags modifier_flags) {
+  switch (key_code) {
+    case kVK_Command:
+      return IsModifierBitUp(modifier_flags, NX_DEVICELCMDKEYMASK,
+                             NX_DEVICERCMDKEYMASK, NSEventModifierFlagCommand);
+    case kVK_RightCommand:
+      return IsModifierBitUp(modifier_flags, NX_DEVICERCMDKEYMASK,
+                             NX_DEVICELCMDKEYMASK, NSEventModifierFlagCommand);
+
+    case kVK_CapsLock:
+      return (modifier_flags & NSEventModifierFlagCapsLock) == 0;
+
+    case kVK_Shift:
+      return IsModifierBitUp(modifier_flags, NX_DEVICELSHIFTKEYMASK,
+                             NX_DEVICERSHIFTKEYMASK, NSEventModifierFlagShift);
+    case kVK_RightShift:
+      return IsModifierBitUp(modifier_flags, NX_DEVICERSHIFTKEYMASK,
+                             NX_DEVICELSHIFTKEYMASK, NSEventModifierFlagShift);
+
+    case kVK_Option:
+      return IsModifierBitUp(modifier_flags, NX_DEVICELALTKEYMASK,
+                             NX_DEVICERALTKEYMASK, NSEventModifierFlagOption);
+    case kVK_RightOption:
+      return IsModifierBitUp(modifier_flags, NX_DEVICERALTKEYMASK,
+                             NX_DEVICELALTKEYMASK, NSEventModifierFlagOption);
+
+    case kVK_Control:
+      return IsModifierBitUp(modifier_flags, NX_DEVICELCTLKEYMASK,
+                             NX_DEVICERCTLKEYMASK, NSEventModifierFlagControl);
+    case kVK_RightControl:
+      return IsModifierBitUp(modifier_flags, NX_DEVICERCTLKEYMASK,
+                             NX_DEVICELCTLKEYMASK, NSEventModifierFlagControl);
+
+    case kVK_Function:
+      return (modifier_flags & NSEventModifierFlagFunction) == 0;
+
+    default:
+      return false;
+  }
+}
+
 bool IsKeyUpEvent(NSEvent* event) {
   if (event.type != NSEventTypeFlagsChanged) {
     return event.type == NSEventTypeKeyUp;
   }
-
-  switch (event.keyCode) {
-    case kVK_Command:
-      return IsModifierKeyUp(event.modifierFlags, NX_DEVICELCMDKEYMASK,
-                             NX_DEVICERCMDKEYMASK, NSEventModifierFlagCommand);
-    case kVK_RightCommand:
-      return IsModifierKeyUp([event modifierFlags], NX_DEVICERCMDKEYMASK,
-                             NX_DEVICELCMDKEYMASK, NSEventModifierFlagCommand);
-
-    case kVK_CapsLock:
-      return (event.modifierFlags & NSEventModifierFlagCapsLock) == 0;
-
-    case kVK_Shift:
-      return IsModifierKeyUp(event.modifierFlags, NX_DEVICELSHIFTKEYMASK,
-                             NX_DEVICERSHIFTKEYMASK, NSEventModifierFlagShift);
-    case kVK_RightShift:
-      return IsModifierKeyUp(event.modifierFlags, NX_DEVICERSHIFTKEYMASK,
-                             NX_DEVICELSHIFTKEYMASK, NSEventModifierFlagShift);
-
-    case kVK_Option:
-      return IsModifierKeyUp(event.modifierFlags, NX_DEVICELALTKEYMASK,
-                             NX_DEVICERALTKEYMASK, NSEventModifierFlagOption);
-    case kVK_RightOption:
-      return IsModifierKeyUp(event.modifierFlags, NX_DEVICERALTKEYMASK,
-                             NX_DEVICELALTKEYMASK, NSEventModifierFlagOption);
-
-    case kVK_Control:
-      return IsModifierKeyUp(event.modifierFlags, NX_DEVICELCTLKEYMASK,
-                             NX_DEVICERCTLKEYMASK, NSEventModifierFlagControl);
-    case kVK_RightControl:
-      return IsModifierKeyUp(event.modifierFlags, NX_DEVICERCTLKEYMASK,
-                             NX_DEVICELCTLKEYMASK, NSEventModifierFlagControl);
-
-    case kVK_Function:
-      return (event.modifierFlags & NSEventModifierFlagFunction) == 0;
-  }
-  return false;
+  return IsModifierKeyUp(event.keyCode, event.modifierFlags);
 }
 
 std::vector<uint8_t> EventToData(NSEvent* event) {

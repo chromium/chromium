@@ -4,6 +4,7 @@
 
 #import <Carbon/Carbon.h>
 #import <Cocoa/Cocoa.h>
+#include <IOKit/hidsystem/IOLLEvent.h>
 #include <stdint.h>
 
 #include <memory>
@@ -669,6 +670,37 @@ TEST_F(EventsMacTest, EventTimeFromNSEvent) {
   EXPECT_TRUE(
       EventTimeFromNSEvent(make_key_event(EventTimeStampToSeconds(future_time)))
           .is_null());
+}
+
+TEST_F(EventsMacTest, IsModifierKeyUp) {
+  // Device-dependent left/right flags distinguish left vs right keys.
+  const NSEventModifierFlags left_shift =
+      NSEventModifierFlagShift | NX_DEVICELSHIFTKEYMASK;
+  const NSEventModifierFlags right_shift =
+      NSEventModifierFlagShift | NX_DEVICERSHIFTKEYMASK;
+  const NSEventModifierFlags both_shifts = NSEventModifierFlagShift |
+                                           NX_DEVICELSHIFTKEYMASK |
+                                           NX_DEVICERSHIFTKEYMASK;
+
+  EXPECT_FALSE(IsModifierKeyUp(kVK_Shift, left_shift));
+  EXPECT_TRUE(IsModifierKeyUp(kVK_RightShift, left_shift));
+  EXPECT_TRUE(IsModifierKeyUp(kVK_Shift, right_shift));
+  EXPECT_FALSE(IsModifierKeyUp(kVK_RightShift, right_shift));
+  EXPECT_FALSE(IsModifierKeyUp(kVK_Shift, both_shifts));
+  EXPECT_FALSE(IsModifierKeyUp(kVK_RightShift, both_shifts));
+  EXPECT_TRUE(IsModifierKeyUp(kVK_Shift, 0));
+  EXPECT_TRUE(IsModifierKeyUp(kVK_RightShift, 0));
+
+  // Device-independent fallback when device-dependent bits are absent.
+  EXPECT_FALSE(IsModifierKeyUp(kVK_Command, NSEventModifierFlagCommand));
+  EXPECT_FALSE(IsModifierKeyUp(kVK_RightCommand, NSEventModifierFlagCommand));
+  EXPECT_TRUE(IsModifierKeyUp(kVK_Command, 0));
+  EXPECT_TRUE(IsModifierKeyUp(kVK_RightCommand, 0));
+
+  // CapsLock and unrecognized key codes.
+  EXPECT_FALSE(IsModifierKeyUp(kVK_CapsLock, NSEventModifierFlagCapsLock));
+  EXPECT_TRUE(IsModifierKeyUp(kVK_CapsLock, 0));
+  EXPECT_FALSE(IsModifierKeyUp(kVK_ANSI_A, 0));
 }
 
 }  // namespace ui

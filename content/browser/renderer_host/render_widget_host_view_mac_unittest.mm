@@ -7,6 +7,7 @@
 #include <Carbon/Carbon.h>
 #include <Cocoa/Cocoa.h>
 #include <Foundation/Foundation.h>
+#include <IOKit/hidsystem/IOLLEvent.h>
 #import <objc/runtime.h>
 #include <stddef.h>
 #include <stdint.h>
@@ -95,6 +96,8 @@
 #include "testing/gtest/include/gtest/gtest.h"
 #include "testing/gtest_mac.h"
 #include "third_party/blink/public/common/input/synthetic_web_input_event_builders.h"
+#include "third_party/blink/public/common/input/web_input_event.h"
+#include "third_party/blink/public/common/input/web_keyboard_event.h"
 #import "third_party/ocmock/OCMock/OCMock.h"
 #import "third_party/ocmock/ocmock_extensions.h"
 #include "ui/base/cocoa/drag_coordinator.h"
@@ -1238,6 +1241,560 @@ TEST_F(RenderWidgetHostViewMacTest,
 
   EXPECT_TRUE([rwhv_cocoa_ suppressNextKeyUpForTesting:kVK_ANSI_F]);
   EXPECT_FALSE([rwhv_cocoa_ suppressNextKeyUpForTesting:kVK_ANSI_A]);
+}
+
+class RenderWidgetHostViewMacModifierSynthesisTest
+    : public RenderWidgetHostViewMacTest {
+ public:
+  RenderWidgetHostViewMacModifierSynthesisTest() {
+    feature_list_.InitAndEnableFeature(
+        features::kSynthesizeMissingModifierKeyUps);
+  }
+
+ private:
+  base::test::ScopedFeatureList feature_list_;
+};
+
+// Regression test for https://crbug.com/40758208: when a screenshot shortcut
+// (e.g., Cmd+Shift+4) invokes screencaptureui, WindowServer routes
+// FlagsChanged events to the key thief so Chrome never sees the Shift/Command
+// releases. Verify that balancing KeyUp events are synthesized once
+// NSWindowDidBecomeKeyNotification fires, and any late duplicate real
+// FlagsChanged key-up is suppressed once.
+TEST_F(RenderWidgetHostViewMacModifierSynthesisTest,
+       SynthesizesMissingModifierKeyUpsOnWindowDidBecomeKey) {
+  const NSEventModifierFlags left_cmd =
+      NSEventModifierFlagCommand | NX_DEVICELCMDKEYMASK;
+  const NSEventModifierFlags left_cmd_shift =
+      left_cmd | NSEventModifierFlagShift | NX_DEVICELSHIFTKEYMASK;
+  [rwhv_cocoa_ setModifierFlagsForTesting:left_cmd_shift];
+  host_->GetAndResetDispatchedMessages();
+
+  [rwhv_cocoa_ keyEvent:cocoa_test_event_utils::KeyEventWithModifierOnly(
+                            kVK_Command, left_cmd)];
+  [rwhv_cocoa_ keyEvent:cocoa_test_event_utils::KeyEventWithModifierOnly(
+                            kVK_Shift, left_cmd_shift)];
+  EXPECT_EQ("RawKeyDown RawKeyDown",
+            GetMessageNames(host_->GetAndResetDispatchedMessages()));
+
+  // Both modifiers are released while screencaptureui holds stolen key focus.
+  [rwhv_cocoa_ setModifierFlagsForTesting:0];
+  [[NSNotificationCenter defaultCenter]
+      postNotificationName:NSWindowDidBecomeKeyNotification
+                    object:window_];
+
+  MockWidgetInputHandler::MessageVector events =
+      host_->GetAndResetDispatchedMessages();
+  ASSERT_EQ("KeyUp KeyUp", GetMessageNames(events));
+  ASSERT_TRUE(events[0]->ToEvent());
+  ASSERT_TRUE(events[1]->ToEvent());
+
+  const auto& meta_up = static_cast<const blink::WebKeyboardEvent&>(
+      events[0]->ToEvent()->Event()->Event());
+  EXPECT_EQ(ui::VKEY_LWIN, meta_up.windows_key_code);
+  EXPECT_EQ(kVK_Command, meta_up.native_key_code);
+  EXPECT_EQ(static_cast<int>(ui::DomCode::META_LEFT), meta_up.dom_code);
+  EXPECT_EQ(ui::DomKey::META, meta_up.dom_key);
+  EXPECT_EQ(0, meta_up.GetModifiers() & (blink::WebInputEvent::kMetaKey |
+                                         blink::WebInputEvent::kShiftKey));
+
+  const auto& shift_up = static_cast<const blink::WebKeyboardEvent&>(
+      events[1]->ToEvent()->Event()->Event());
+  EXPECT_EQ(ui::VKEY_SHIFT, shift_up.windows_key_code);
+  EXPECT_EQ(kVK_Shift, shift_up.native_key_code);
+  EXPECT_EQ(static_cast<int>(ui::DomCode::SHIFT_LEFT), shift_up.dom_code);
+  EXPECT_EQ(ui::DomKey::SHIFT, shift_up.dom_key);
+  EXPECT_EQ(0, shift_up.GetModifiers() & (blink::WebInputEvent::kMetaKey |
+                                          blink::WebInputEvent::kShiftKey));
+
+  // Late queued real FlagsChanged key-ups must be suppressed once.
+  [rwhv_cocoa_
+      keyEvent:cocoa_test_event_utils::KeyEventWithModifierOnly(kVK_Shift, 0)];
+  [rwhv_cocoa_ keyEvent:cocoa_test_event_utils::KeyEventWithModifierOnly(
+                            kVK_Command, 0)];
+  EXPECT_TRUE(host_->GetAndResetDispatchedMessages().empty());
+
+  // Subsequent normal press and release of Shift still works.
+  const NSEventModifierFlags left_shift =
+      NSEventModifierFlagShift | NX_DEVICELSHIFTKEYMASK;
+  [rwhv_cocoa_ setModifierFlagsForTesting:left_shift];
+  [rwhv_cocoa_ keyEvent:cocoa_test_event_utils::KeyEventWithModifierOnly(
+                            kVK_Shift, left_shift)];
+  [rwhv_cocoa_ setModifierFlagsForTesting:0];
+  [rwhv_cocoa_
+      keyEvent:cocoa_test_event_utils::KeyEventWithModifierOnly(kVK_Shift, 0)];
+  EXPECT_EQ("RawKeyDown KeyUp",
+            GetMessageNames(host_->GetAndResetDispatchedMessages()));
+}
+
+// Verify that modifiers still physically held when key focus returns are not
+// prematurely released, and still receive their real KeyUp when released later.
+TEST_F(RenderWidgetHostViewMacModifierSynthesisTest,
+       DoesNotSynthesizeModifierKeyUpWhileStillHeldOnWindowDidBecomeKey) {
+  const NSEventModifierFlags left_cmd =
+      NSEventModifierFlagCommand | NX_DEVICELCMDKEYMASK;
+  const NSEventModifierFlags left_shift =
+      NSEventModifierFlagShift | NX_DEVICELSHIFTKEYMASK;
+  const NSEventModifierFlags left_cmd_shift = left_cmd | left_shift;
+  [rwhv_cocoa_ setModifierFlagsForTesting:left_cmd_shift];
+  host_->GetAndResetDispatchedMessages();
+
+  [rwhv_cocoa_ keyEvent:cocoa_test_event_utils::KeyEventWithModifierOnly(
+                            kVK_Command, left_cmd)];
+  [rwhv_cocoa_ keyEvent:cocoa_test_event_utils::KeyEventWithModifierOnly(
+                            kVK_Shift, left_cmd_shift)];
+  ASSERT_EQ("RawKeyDown RawKeyDown",
+            GetMessageNames(host_->GetAndResetDispatchedMessages()));
+
+  // Command was released while focus was stolen, but Shift is still held.
+  [rwhv_cocoa_ setModifierFlagsForTesting:left_shift];
+  [[NSNotificationCenter defaultCenter]
+      postNotificationName:NSWindowDidBecomeKeyNotification
+                    object:window_];
+
+  MockWidgetInputHandler::MessageVector events =
+      host_->GetAndResetDispatchedMessages();
+  ASSERT_EQ("KeyUp", GetMessageNames(events));
+  ASSERT_TRUE(events[0]->ToEvent());
+
+  const auto& meta_up = static_cast<const blink::WebKeyboardEvent&>(
+      events[0]->ToEvent()->Event()->Event());
+  EXPECT_EQ(kVK_Command, meta_up.native_key_code);
+  EXPECT_NE(0, meta_up.GetModifiers() & blink::WebInputEvent::kShiftKey);
+  EXPECT_EQ(0, meta_up.GetModifiers() & blink::WebInputEvent::kMetaKey);
+
+  // Releasing Shift later dispatches the real KeyUp normally.
+  [rwhv_cocoa_ setModifierFlagsForTesting:0];
+  [rwhv_cocoa_
+      keyEvent:cocoa_test_event_utils::KeyEventWithModifierOnly(kVK_Shift, 0)];
+  events = host_->GetAndResetDispatchedMessages();
+  ASSERT_EQ("KeyUp", GetMessageNames(events));
+  const auto& shift_up = static_cast<const blink::WebKeyboardEvent&>(
+      events[0]->ToEvent()->Event()->Event());
+  EXPECT_EQ(kVK_Shift, shift_up.native_key_code);
+}
+
+// Verify that device-dependent flags distinguish left vs right modifier keys
+// (such as kVK_RightShift, which CGEventSourceKeyState does not track).
+TEST_F(RenderWidgetHostViewMacModifierSynthesisTest,
+       SynthesizesMissingRightModifierKeyUpUsingDeviceDependentFlags) {
+  const NSEventModifierFlags left_shift =
+      NSEventModifierFlagShift | NX_DEVICELSHIFTKEYMASK;
+  const NSEventModifierFlags both_shifts = left_shift | NX_DEVICERSHIFTKEYMASK;
+  [rwhv_cocoa_ setModifierFlagsForTesting:both_shifts];
+  host_->GetAndResetDispatchedMessages();
+
+  [rwhv_cocoa_ keyEvent:cocoa_test_event_utils::KeyEventWithModifierOnly(
+                            kVK_Shift, left_shift)];
+  [rwhv_cocoa_ keyEvent:cocoa_test_event_utils::KeyEventWithModifierOnly(
+                            kVK_RightShift, both_shifts)];
+  ASSERT_EQ("RawKeyDown RawKeyDown",
+            GetMessageNames(host_->GetAndResetDispatchedMessages()));
+
+  // Right Shift was released while Left Shift remains held.
+  [rwhv_cocoa_ setModifierFlagsForTesting:left_shift];
+  [[NSNotificationCenter defaultCenter]
+      postNotificationName:NSWindowDidBecomeKeyNotification
+                    object:window_];
+
+  MockWidgetInputHandler::MessageVector events =
+      host_->GetAndResetDispatchedMessages();
+  ASSERT_EQ("KeyUp", GetMessageNames(events));
+  ASSERT_TRUE(events[0]->ToEvent());
+
+  const auto& right_shift_up = static_cast<const blink::WebKeyboardEvent&>(
+      events[0]->ToEvent()->Event()->Event());
+  EXPECT_EQ(ui::VKEY_SHIFT, right_shift_up.windows_key_code);
+  EXPECT_EQ(kVK_RightShift, right_shift_up.native_key_code);
+  EXPECT_EQ(static_cast<int>(ui::DomCode::SHIFT_RIGHT),
+            right_shift_up.dom_code);
+  EXPECT_EQ(ui::DomKey::SHIFT, right_shift_up.dom_key);
+  EXPECT_NE(0, right_shift_up.GetModifiers() & blink::WebInputEvent::kShiftKey);
+  EXPECT_NE(0, right_shift_up.GetModifiers() & blink::WebInputEvent::kIsRight);
+
+  // Left Shift is still tracked and delivers its real KeyUp when released.
+  [rwhv_cocoa_ setModifierFlagsForTesting:0];
+  [rwhv_cocoa_
+      keyEvent:cocoa_test_event_utils::KeyEventWithModifierOnly(kVK_Shift, 0)];
+  events = host_->GetAndResetDispatchedMessages();
+  ASSERT_EQ("KeyUp", GetMessageNames(events));
+  const auto& left_shift_up = static_cast<const blink::WebKeyboardEvent&>(
+      events[0]->ToEvent()->Event()->Event());
+  EXPECT_EQ(kVK_Shift, left_shift_up.native_key_code);
+  EXPECT_EQ(static_cast<int>(ui::DomCode::SHIFT_LEFT), left_shift_up.dom_code);
+}
+
+// Verify that FlagsChanged with keyCode == 0 never forwards VKEY_A (preserving
+// https://crbug.com/41417449), never synthesizes key-downs, and only
+// synthesizes key-ups for tracked modifiers confirmed up in both event and
+// system flags.
+TEST_F(RenderWidgetHostViewMacModifierSynthesisTest,
+       FlagsChangedWithZeroKeyCodeSynthesizesOnlyTrackedReleasedModifiers) {
+  [rwhv_cocoa_ setModifierFlagsForTesting:0];
+  host_->GetAndResetDispatchedMessages();
+
+  // AppleScript-style synthetic FlagsChanged with keyCode == 0 and no tracked
+  // modifiers must be completely ignored.
+  [rwhv_cocoa_ keyEvent:cocoa_test_event_utils::KeyEventWithModifierOnly(
+                            0, NSEventModifierFlagCommand)];
+  EXPECT_TRUE(host_->GetAndResetDispatchedMessages().empty());
+
+  const NSEventModifierFlags left_cmd =
+      NSEventModifierFlagCommand | NX_DEVICELCMDKEYMASK;
+  const NSEventModifierFlags left_shift =
+      NSEventModifierFlagShift | NX_DEVICELSHIFTKEYMASK;
+  const NSEventModifierFlags left_cmd_shift = left_cmd | left_shift;
+  [rwhv_cocoa_ setModifierFlagsForTesting:left_cmd_shift];
+  [rwhv_cocoa_ keyEvent:cocoa_test_event_utils::KeyEventWithModifierOnly(
+                            kVK_Command, left_cmd)];
+  [rwhv_cocoa_ keyEvent:cocoa_test_event_utils::KeyEventWithModifierOnly(
+                            kVK_Shift, left_cmd_shift)];
+  ASSERT_EQ("RawKeyDown RawKeyDown",
+            GetMessageNames(host_->GetAndResetDispatchedMessages()));
+
+  // If Shift is still physically held when a synthetic keyCode == 0, flags == 0
+  // arrives, only Command (which is actually up) is released.
+  [rwhv_cocoa_ setModifierFlagsForTesting:left_shift];
+  [rwhv_cocoa_ keyEvent:cocoa_test_event_utils::KeyEventWithModifierOnly(0, 0)];
+  MockWidgetInputHandler::MessageVector events =
+      host_->GetAndResetDispatchedMessages();
+  ASSERT_EQ("KeyUp", GetMessageNames(events));
+  const auto& meta_up = static_cast<const blink::WebKeyboardEvent&>(
+      events[0]->ToEvent()->Event()->Event());
+  EXPECT_EQ(kVK_Command, meta_up.native_key_code);
+  EXPECT_EQ(ui::DomKey::META, meta_up.dom_key);
+
+  // Once Shift is also up, keyCode == 0, flags == 0 synthesizes Shift KeyUp.
+  [rwhv_cocoa_ setModifierFlagsForTesting:0];
+  [rwhv_cocoa_ keyEvent:cocoa_test_event_utils::KeyEventWithModifierOnly(0, 0)];
+  events = host_->GetAndResetDispatchedMessages();
+  ASSERT_EQ("KeyUp", GetMessageNames(events));
+  const auto& shift_up = static_cast<const blink::WebKeyboardEvent&>(
+      events[0]->ToEvent()->Event()->Event());
+  EXPECT_EQ(kVK_Shift, shift_up.native_key_code);
+  EXPECT_EQ(ui::DomKey::SHIFT, shift_up.dom_key);
+}
+
+// Verify that fullscreen transitions synthesize missing non-modifier KeyUps
+// before modifier KeyUps (preserving chord modifiers on the non-modifier
+// KeyUp), and also reconcile modifiers when no non-modifier key-downs are
+// unmatched.
+TEST_F(RenderWidgetHostViewMacModifierSynthesisTest,
+       SynthesizesMissingModifierKeyUpsAfterFullScreenTransition) {
+  const NSEventModifierFlags left_cmd =
+      NSEventModifierFlagCommand | NX_DEVICELCMDKEYMASK;
+  const NSEventModifierFlags left_cmd_ctrl =
+      left_cmd | NSEventModifierFlagControl | NX_DEVICELCTLKEYMASK;
+  rwhv_cocoa_.isKeyDownForTesting = ^(unsigned short key_code) {
+    return NO;
+  };
+  [rwhv_cocoa_ setModifierFlagsForTesting:left_cmd_ctrl];
+  host_->GetAndResetDispatchedMessages();
+
+  // Press Cmd + F and release both during a fullscreen transition.
+  [rwhv_cocoa_ keyEvent:cocoa_test_event_utils::KeyEventWithModifierOnly(
+                            kVK_Command, left_cmd)];
+  [rwhv_cocoa_ keyEvent:cocoa_test_event_utils::SynthesizeKeyEvent(
+                            window_, /*keyDown=*/true, ui::VKEY_F, left_cmd)];
+  ASSERT_FALSE(host_->GetAndResetDispatchedMessages().empty());
+
+  [rwhv_cocoa_ setModifierFlagsForTesting:0];
+  [[NSNotificationCenter defaultCenter]
+      postNotificationName:NSWindowDidEnterFullScreenNotification
+                    object:window_];
+
+  MockWidgetInputHandler::MessageVector events =
+      host_->GetAndResetDispatchedMessages();
+  ASSERT_EQ("KeyUp KeyUp", GetMessageNames(events));
+  const auto& f_up = static_cast<const blink::WebKeyboardEvent&>(
+      events[0]->ToEvent()->Event()->Event());
+  const auto& cmd_up = static_cast<const blink::WebKeyboardEvent&>(
+      events[1]->ToEvent()->Event()->Event());
+  EXPECT_EQ(kVK_ANSI_F, f_up.native_key_code);
+  EXPECT_NE(0, f_up.GetModifiers() & blink::WebInputEvent::kMetaKey);
+  EXPECT_EQ(kVK_Command, cmd_up.native_key_code);
+  EXPECT_EQ(0, cmd_up.GetModifiers() & blink::WebInputEvent::kMetaKey);
+
+  // Also verify modifier-only reconciliation when _unmatchedKeyDownEvents is
+  // empty.
+  [rwhv_cocoa_ setModifierFlagsForTesting:left_cmd_ctrl];
+  [rwhv_cocoa_ keyEvent:cocoa_test_event_utils::KeyEventWithModifierOnly(
+                            kVK_Command, left_cmd)];
+  [rwhv_cocoa_ keyEvent:cocoa_test_event_utils::KeyEventWithModifierOnly(
+                            kVK_Control, left_cmd_ctrl)];
+  ASSERT_EQ("RawKeyDown RawKeyDown",
+            GetMessageNames(host_->GetAndResetDispatchedMessages()));
+
+  [rwhv_cocoa_ setModifierFlagsForTesting:0];
+  [[NSNotificationCenter defaultCenter]
+      postNotificationName:NSWindowDidExitFullScreenNotification
+                    object:window_];
+
+  events = host_->GetAndResetDispatchedMessages();
+  ASSERT_EQ("KeyUp KeyUp", GetMessageNames(events));
+  const auto& meta_up = static_cast<const blink::WebKeyboardEvent&>(
+      events[0]->ToEvent()->Event()->Event());
+  const auto& ctrl_up = static_cast<const blink::WebKeyboardEvent&>(
+      events[1]->ToEvent()->Event()->Event());
+  EXPECT_EQ(kVK_Command, meta_up.native_key_code);
+  EXPECT_EQ(kVK_Control, ctrl_up.native_key_code);
+}
+
+// Verify that if a modifier release is dropped without a focus notification
+// (e.g., a non-focus-stealing sticky hotkey), subsequent mouse or key events
+// reconcile and dispatch the missing modifier KeyUp before the new event,
+// without falsely releasing on crossing events or when the event itself still
+// carries the modifier.
+TEST_F(RenderWidgetHostViewMacModifierSynthesisTest,
+       SynthesizesMissingModifierKeyUpsBeforeNextMouseAndKeyEvents) {
+  const NSEventModifierFlags left_shift =
+      NSEventModifierFlagShift | NX_DEVICELSHIFTKEYMASK;
+  [rwhv_cocoa_ setModifierFlagsForTesting:0];
+  host_->GetAndResetDispatchedMessages();
+
+  [rwhv_cocoa_ keyEvent:cocoa_test_event_utils::KeyEventWithModifierOnly(
+                            kVK_Shift, left_shift)];
+  ASSERT_EQ("RawKeyDown",
+            GetMessageNames(host_->GetAndResetDispatchedMessages()));
+
+  // A mouse move that still carries Shift must not prematurely release Shift
+  // even if physical hardware flags are 0 (e.g., synthetic tests).
+  NSEvent* shifted_move = [NSEvent mouseEventWithType:NSEventTypeMouseMoved
+                                             location:NSMakePoint(10, 10)
+                                        modifierFlags:NSEventModifierFlagShift
+                                            timestamp:1.0
+                                         windowNumber:window_.windowNumber
+                                              context:nil
+                                          eventNumber:0
+                                           clickCount:0
+                                             pressure:0];
+  [rwhv_cocoa_ mouseEvent:shifted_move];
+  EXPECT_EQ("MouseMove",
+            GetMessageNames(host_->GetAndResetDispatchedMessages()));
+
+  // Crossing events (such as BaseView's synthetic mouseExited with
+  // modifierFlags == 0 on hide) must not prematurely release Shift.
+  [rwhv_cocoa_ mouseEvent:cocoa_test_event_utils::ExitEvent(NSMakePoint(10, 10),
+                                                            window_)];
+  EXPECT_THAT(GetMessageNames(host_->GetAndResetDispatchedMessages()),
+              ::testing::Not(::testing::HasSubstr("KeyUp")));
+
+  // Once a mouse move arrives with Shift cleared (matching system flags == 0),
+  // Shift KeyUp is synthesized before the MouseMove.
+  NSEvent* unshifted_move = [NSEvent mouseEventWithType:NSEventTypeMouseMoved
+                                               location:NSMakePoint(20, 20)
+                                          modifierFlags:0
+                                              timestamp:2.0
+                                           windowNumber:window_.windowNumber
+                                                context:nil
+                                            eventNumber:0
+                                             clickCount:0
+                                               pressure:0];
+  [rwhv_cocoa_ mouseEvent:unshifted_move];
+  MockWidgetInputHandler::MessageVector events =
+      host_->GetAndResetDispatchedMessages();
+  ASSERT_EQ("KeyUp MouseMove", GetMessageNames(events));
+  const auto& shift_up = static_cast<const blink::WebKeyboardEvent&>(
+      events[0]->ToEvent()->Event()->Event());
+  EXPECT_EQ(kVK_Shift, shift_up.native_key_code);
+
+  // Same defensive reconciliation before the next keyDown.
+  const NSEventModifierFlags left_cmd =
+      NSEventModifierFlagCommand | NX_DEVICELCMDKEYMASK;
+  [rwhv_cocoa_ keyEvent:cocoa_test_event_utils::KeyEventWithModifierOnly(
+                            kVK_Command, left_cmd)];
+  ASSERT_EQ("RawKeyDown",
+            GetMessageNames(host_->GetAndResetDispatchedMessages()));
+
+  [rwhv_cocoa_ keyEvent:cocoa_test_event_utils::SynthesizeKeyEvent(
+                            window_, /*keyDown=*/true, ui::VKEY_A, 0)];
+  events = host_->GetAndResetDispatchedMessages();
+  ASSERT_GE(events.size(), 2U);
+  EXPECT_EQ("KeyUp", events[0]->name());
+  const auto& meta_up = static_cast<const blink::WebKeyboardEvent&>(
+      events[0]->ToEvent()->Event()->Event());
+  EXPECT_EQ(kVK_Command, meta_up.native_key_code);
+  EXPECT_EQ("RawKeyDown", events[1]->name());
+
+  // When a real FlagsChanged key-up arrives for Shift after Command's release
+  // was dropped, Command KeyUp is synthesized first and Shift's own real
+  // FlagsChanged key-up is forwarded natively (not duplicated).
+  const NSEventModifierFlags left_cmd_shift = left_cmd | left_shift;
+  [rwhv_cocoa_ setModifierFlagsForTesting:left_cmd_shift];
+  [rwhv_cocoa_ keyEvent:cocoa_test_event_utils::KeyEventWithModifierOnly(
+                            kVK_Command, left_cmd)];
+  [rwhv_cocoa_ keyEvent:cocoa_test_event_utils::KeyEventWithModifierOnly(
+                            kVK_Shift, left_cmd_shift)];
+  ASSERT_EQ("RawKeyDown RawKeyDown",
+            GetMessageNames(host_->GetAndResetDispatchedMessages()));
+
+  [rwhv_cocoa_ setModifierFlagsForTesting:0];
+  [rwhv_cocoa_
+      keyEvent:cocoa_test_event_utils::KeyEventWithModifierOnly(kVK_Shift, 0)];
+  events = host_->GetAndResetDispatchedMessages();
+  ASSERT_EQ("KeyUp KeyUp", GetMessageNames(events));
+  EXPECT_EQ(kVK_Command, static_cast<const blink::WebKeyboardEvent&>(
+                             events[0]->ToEvent()->Event()->Event())
+                             .native_key_code);
+  EXPECT_EQ(kVK_Shift, static_cast<const blink::WebKeyboardEvent&>(
+                           events[1]->ToEvent()->Event()->Event())
+                           .native_key_code);
+}
+
+// Verify that resigning first responder clears tracked modifiers so focus
+// moving to another view (such as the omnibox) does not later synthesize stale
+// modifier KeyUps into this view.
+TEST_F(RenderWidgetHostViewMacModifierSynthesisTest,
+       ResignFirstResponderClearsTrackedModifierKeyDowns) {
+  const NSEventModifierFlags left_shift =
+      NSEventModifierFlagShift | NX_DEVICELSHIFTKEYMASK;
+  [rwhv_cocoa_ setModifierFlagsForTesting:left_shift];
+  host_->GetAndResetDispatchedMessages();
+
+  [rwhv_cocoa_ keyEvent:cocoa_test_event_utils::KeyEventWithModifierOnly(
+                            kVK_Shift, left_shift)];
+  ASSERT_EQ("RawKeyDown",
+            GetMessageNames(host_->GetAndResetDispatchedMessages()));
+
+  [rwhv_cocoa_ resignFirstResponder];
+  [rwhv_cocoa_ setModifierFlagsForTesting:0];
+  [[NSNotificationCenter defaultCenter]
+      postNotificationName:NSWindowDidBecomeKeyNotification
+                    object:window_];
+  EXPECT_TRUE(host_->GetAndResetDispatchedMessages().empty());
+}
+
+// Verify that hiding the view (e.g., tab switch / BFCache) clears tracked
+// modifiers, and that NSWindowDidBecomeKeyNotification when the window is not
+// actually key (e.g., a tab-modal dialog stole key status) defers synthesis
+// until the window truly becomes key.
+TEST_F(RenderWidgetHostViewMacModifierSynthesisTest,
+       ViewHideAndNonKeyWindowSuppressStaleModifierSynthesis) {
+  const NSEventModifierFlags left_shift =
+      NSEventModifierFlagShift | NX_DEVICELSHIFTKEYMASK;
+  [rwhv_cocoa_ setModifierFlagsForTesting:left_shift];
+  host_->GetAndResetDispatchedMessages();
+
+  // When a tab-modal dialog steals key status, isKeyTrackingWindowKey is NO;
+  // neither windowDidBecomeKey: nor mouseMoved: should consume and drop the
+  // tracked Shift KeyUp before the window becomes key again.
+  [rwhv_cocoa_ keyEvent:cocoa_test_event_utils::KeyEventWithModifierOnly(
+                            kVK_Shift, left_shift)];
+  ASSERT_EQ("RawKeyDown",
+            GetMessageNames(host_->GetAndResetDispatchedMessages()));
+
+  window_.pretendIsKeyWindow = NO;
+  [rwhv_cocoa_ setModifierFlagsForTesting:0];
+  [[NSNotificationCenter defaultCenter]
+      postNotificationName:NSWindowDidBecomeKeyNotification
+                    object:window_];
+  EXPECT_TRUE(host_->GetAndResetDispatchedMessages().empty());
+
+  NSEvent* unshifted_move = [NSEvent mouseEventWithType:NSEventTypeMouseMoved
+                                               location:NSMakePoint(20, 20)
+                                          modifierFlags:0
+                                              timestamp:2.0
+                                           windowNumber:window_.windowNumber
+                                                context:nil
+                                            eventNumber:0
+                                             clickCount:0
+                                               pressure:0];
+  [rwhv_cocoa_ mouseEvent:unshifted_move];
+  EXPECT_THAT(GetMessageNames(host_->GetAndResetDispatchedMessages()),
+              ::testing::Not(::testing::HasSubstr("KeyUp")));
+
+  // Once the window actually becomes key, the tracked Shift KeyUp is
+  // synthesized.
+  window_.pretendIsKeyWindow = YES;
+  [[NSNotificationCenter defaultCenter]
+      postNotificationName:NSWindowDidBecomeKeyNotification
+                    object:window_];
+  ASSERT_EQ("KeyUp", GetMessageNames(host_->GetAndResetDispatchedMessages()));
+
+  // Hiding the view clears tracked modifier state so hidden/BFCached views do
+  // not synthesize stale KeyUps on later window activation, even after being
+  // shown again.
+  [rwhv_cocoa_ setModifierFlagsForTesting:left_shift];
+  [rwhv_cocoa_ keyEvent:cocoa_test_event_utils::KeyEventWithModifierOnly(
+                            kVK_Shift, left_shift)];
+  ASSERT_EQ("RawKeyDown",
+            GetMessageNames(host_->GetAndResetDispatchedMessages()));
+
+  rwhv_cocoa_.hidden = YES;
+  [rwhv_cocoa_ setModifierFlagsForTesting:0];
+  [[NSNotificationCenter defaultCenter]
+      postNotificationName:NSWindowDidBecomeKeyNotification
+                    object:window_];
+  EXPECT_TRUE(host_->GetAndResetDispatchedMessages().empty());
+
+  rwhv_cocoa_.hidden = NO;
+  [[NSNotificationCenter defaultCenter]
+      postNotificationName:NSWindowDidBecomeKeyNotification
+                    object:window_];
+  EXPECT_TRUE(host_->GetAndResetDispatchedMessages().empty());
+}
+
+// Verify that a real key-window resignation clears one-shot duplicate-release
+// suppression so a real modifier release in the next focus session is not
+// swallowed.
+TEST_F(RenderWidgetHostViewMacModifierSynthesisTest,
+       WindowDidResignKeyClearsSuppressedModifierKeyUps) {
+  const NSEventModifierFlags left_shift =
+      NSEventModifierFlagShift | NX_DEVICELSHIFTKEYMASK;
+  [rwhv_cocoa_ setModifierFlagsForTesting:left_shift];
+  host_->GetAndResetDispatchedMessages();
+
+  [rwhv_cocoa_ keyEvent:cocoa_test_event_utils::KeyEventWithModifierOnly(
+                            kVK_Shift, left_shift)];
+  ASSERT_EQ("RawKeyDown",
+            GetMessageNames(host_->GetAndResetDispatchedMessages()));
+
+  // Synthesize Shift KeyUp on windowDidBecomeKey: (adds Shift to the
+  // suppression set).
+  [rwhv_cocoa_ setModifierFlagsForTesting:0];
+  [[NSNotificationCenter defaultCenter]
+      postNotificationName:NSWindowDidBecomeKeyNotification
+                    object:window_];
+  ASSERT_EQ("KeyUp", GetMessageNames(host_->GetAndResetDispatchedMessages()));
+
+  // Real key-window resignation clears the suppression set.
+  window_.pretendIsKeyWindow = NO;
+  [rwhv_cocoa_
+      windowDidResignKey:
+          [NSNotification notificationWithName:NSWindowDidResignKeyNotification
+                                        object:window_]];
+  window_.pretendIsKeyWindow = YES;
+
+  // A real modifier release in the next focus session (e.g., Shift held while
+  // clicking back into Chrome, then released) must not be swallowed.
+  [rwhv_cocoa_
+      keyEvent:cocoa_test_event_utils::KeyEventWithModifierOnly(kVK_Shift, 0)];
+  EXPECT_EQ("KeyUp", GetMessageNames(host_->GetAndResetDispatchedMessages()));
+}
+
+// Verify that disabling the kill switch restores original behavior (no
+// synthesized modifier KeyUps).
+TEST_F(RenderWidgetHostViewMacTest,
+       ModifierKeyUpSynthesisDisabledByFeatureFlag) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(
+      features::kSynthesizeMissingModifierKeyUps);
+
+  const NSEventModifierFlags left_shift =
+      NSEventModifierFlagShift | NX_DEVICELSHIFTKEYMASK;
+  [rwhv_cocoa_ setModifierFlagsForTesting:left_shift];
+  host_->GetAndResetDispatchedMessages();
+
+  [rwhv_cocoa_ keyEvent:cocoa_test_event_utils::KeyEventWithModifierOnly(
+                            kVK_Shift, left_shift)];
+  ASSERT_EQ("RawKeyDown",
+            GetMessageNames(host_->GetAndResetDispatchedMessages()));
+
+  [rwhv_cocoa_ setModifierFlagsForTesting:0];
+  [[NSNotificationCenter defaultCenter]
+      postNotificationName:NSWindowDidBecomeKeyNotification
+                    object:window_];
+  EXPECT_TRUE(host_->GetAndResetDispatchedMessages().empty());
 }
 
 TEST_P(RenderWidgetHostViewMacCachedFirstRectTest,

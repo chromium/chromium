@@ -22,7 +22,9 @@
 #include <vector>
 
 #import "base/apple/foundation_util.h"
+#include "base/containers/flat_set.h"
 #include "base/debug/crash_logging.h"
+#include "base/feature_list.h"
 #include "base/functional/bind.h"
 #import "base/mac/mac_util.h"
 #include "base/memory/raw_ptr.h"
@@ -30,6 +32,7 @@
 #include "base/strings/string_util.h"
 #include "base/strings/sys_string_conversions.h"
 #include "base/trace_event/trace_event.h"
+#include "components/input/native_web_keyboard_event.h"
 #include "components/input/web_input_event_builders_mac.h"
 #import "components/remote_cocoa/app_shim/bridged_content_view.h"
 #include "components/remote_cocoa/app_shim/immersive_mode_controller_cocoa.h"
@@ -62,6 +65,7 @@
 #include "ui/display/display.h"
 #include "ui/display/screen.h"
 #include "ui/events/base_event_utils.h"
+#import "ui/events/cocoa/cocoa_event_utils.h"
 #include "ui/events/event_utils.h"
 #include "ui/events/keycodes/dom/dom_code.h"
 #include "ui/events/keycodes/dom/keycode_converter.h"
@@ -70,6 +74,7 @@
 #include "ui/gfx/geometry/clamp_float_geometry.h"
 #include "ui/gfx/mac/coordinate_conversion.h"
 #include "ui/gfx/native_ui_types.h"
+#include "ui/latency/latency_info.h"
 
 using blink::WebGestureEvent;
 using blink::WebInputEvent;
@@ -179,6 +184,40 @@ NSEvent* CreateKeyUpEvent(NSEvent* key_down_event, NSWindow* window) {
                            keyCode:key_down_event.keyCode];
 }
 
+bool IsTrackedModifierKeyCode(unsigned short key_code) {
+  switch (key_code) {
+    case kVK_Command:
+    case kVK_RightCommand:
+    case kVK_Shift:
+    case kVK_RightShift:
+    case kVK_Option:
+    case kVK_RightOption:
+    case kVK_Control:
+    case kVK_RightControl:
+    case kVK_CapsLock:
+      return true;
+    default:
+      return false;
+  }
+}
+
+NSEvent* CreateModifierKeyUpEvent(NSEvent* key_down_event,
+                                  NSEventModifierFlags modifier_flags,
+                                  NSWindow* window) {
+  return [NSEvent keyEventWithType:NSEventTypeFlagsChanged
+                          location:key_down_event.locationInWindow
+                     modifierFlags:modifier_flags
+                         timestamp:ui::EventTimeStampToSeconds(
+                                       ui::EventTimeForNow())
+                      windowNumber:window ? window.windowNumber
+                                          : key_down_event.windowNumber
+                           context:nil
+                        characters:@""
+       charactersIgnoringModifiers:@""
+                         isARepeat:NO
+                           keyCode:key_down_event.keyCode];
+}
+
 // Extract underline information from an attributed string. Inspired by
 // `extractUnderlines` in
 // https://github.com/WebKit/WebKit/blob/main/Source/WebKitLegacy/mac/WebView/WebHTMLView.mm
@@ -277,6 +316,14 @@ void ExtractUnderlines(NSAttributedString* string,
 - (void)windowDidBecomeKey:(NSNotification*)notification;
 - (void)windowDidResignKey:(NSNotification*)notification;
 - (void)windowDidTransitionFullScreen:(NSNotification*)notification;
+- (NSEventModifierFlags)currentModifierFlags;
+- (void)clearTrackedModifierState;
+- (void)forwardSynthesizedModifierKeyUp:(NSEvent*)keyUpEvent;
+- (void)synthesizeMissingModifierKeyUpsWithEventFlags:
+            (std::optional<NSEventModifierFlags>)eventFlags
+                                      excludedKeyCode:
+                                          (std::optional<unsigned short>)
+                                              excludedKeyCode;
 - (void)sendViewBoundsInWindowToHost;
 - (void)requestTextSubstitutions;
 - (void)didGetRect:(const std::optional<gfx::Rect>&)rect
@@ -646,6 +693,21 @@ gfx::PointF GetSanitizedFlippedPoint(NSPoint point, CGFloat height) {
   // NSEventTypeKeyUp events and to synthesize missing key up events if keys
   // are released during a macOS fullscreen transition.
   std::map<unsigned short, NSEvent*> _unmatchedKeyDownEvents;
+
+  // Maps modifier key codes from NSEventTypeFlagsChanged key-down events that
+  // have not yet seen a matching key-up event to the originating NSEvent. Used
+  // to synthesize missing modifier key-up events when AppKit/WindowServer drops
+  // them (for example, when screencaptureui steals key focus on Cmd+Shift+4).
+  // See https://crbug.com/40758208.
+  std::map<unsigned short, NSEvent*> _unmatchedModifierKeyDownEvents;
+
+  // Modifier key codes for which a key-up was synthesized and a subsequent
+  // duplicate real NSEventTypeFlagsChanged key-up (if already queued before
+  // reconciliation ran) should be suppressed once.
+  base::flat_set<unsigned short> _suppressedModifierKeyUps;
+
+  // Overrides CGEventSourceFlagsState() in tests when set.
+  std::optional<NSEventModifierFlags> _modifierFlagsForTesting;
 
   // The filter used to guide touch events towards a horizontal or vertical
   // orientation.
@@ -1312,6 +1374,7 @@ static NSWindow* __weak _deferredResignKeyWindow;
   _host = _dummyHost.get();
   _hostHelper = _dummyHostHelper.get();
   _unmatchedKeyDownEvents.clear();
+  [self clearTrackedModifierState];
   _directTouchEventBuilder.CancelAllActiveTouches();
   _directTouchGestureRecognizer.enabled = NO;
   if (_endWheelMonitor) {
@@ -1622,6 +1685,20 @@ static NSWindow* __weak _deferredResignKeyWindow;
     return;
   }
 
+  // Reconcile any tracked modifier keys that were released while WindowServer
+  // swallowed FlagsChanged (for example, during a non-focus-stealing sticky
+  // hotkey) before forwarding the next mouse event. Skip enter/exit events
+  // since BaseView synthesizes mouseExited with modifierFlags == 0 on hide.
+  if (!_unmatchedModifierKeyDownEvents.empty() &&
+      type != NSEventTypeMouseEntered && type != NSEventTypeMouseExited) {
+    NS_VALID_UNTIL_END_OF_SCOPE RenderWidgetHostViewCocoa* keepSelfAlive = self;
+    [self synthesizeMissingModifierKeyUpsWithEventFlags:theEvent.modifierFlags
+                                        excludedKeyCode:std::nullopt];
+    if ([self hostIsDisconnected]) {
+      return;
+    }
+  }
+
   // After re-centering the cursor for pointer lock, macOS folds the
   // re-centering distance into the delta of the first real mouse-move. Suppress
   // locked move/crossing events until that movement is absorbed so the spurious
@@ -1926,21 +2003,64 @@ static NSWindow* __weak _deferredResignKeyWindow;
   // launched, then it is possible that a formerly reserved system hotkey is no
   // longer reserved. The hotkey would have skipped the renderer, but would
   // also have not been handled by the system. If this is the case, immediately
-  // return.
+  // return. https://crbug.com/40370048
+  //
   // TODO(erikchen): SystemHotkeyHelperMac should use the File System Events
   // api to monitor changes to system hotkeys. This logic will have to be
   // updated.
-  // http://crbug.com/383558.
-  if (EventIsReservedBySystem(theEvent))
+  if (EventIsReservedBySystem(theEvent)) {
     return;
+  }
 
   if (eventType == NSEventTypeFlagsChanged) {
+    if (!keyCode) {
+      // macOS sometimes sends a FlagsChanged event with keyCode == 0 (for
+      // example when clearing modifier state after a system hotkey or
+      // AppleScript synthetic event). Never forward keyCode == 0 directly
+      // (it maps to kVK_ANSI_A; see https://crbug.com/41417449), but use it as
+      // a cue to synthesize key-ups for any previously pressed modifiers that
+      // are no longer held.
+      [self synthesizeMissingModifierKeyUpsWithEventFlags:modifierFlags
+                                          excludedKeyCode:std::nullopt];
+      return;
+    }
     // Ignore NSEventTypeFlagsChanged events from the NumLock and Fn keys as
     // Safari does in -[WebHTMLView flagsChanged:] (of "WebHTMLView.mm").
     // Also ignore unsupported |keyCode| (255) generated by Convert, NonConvert
     // and KanaMode from JIS PC keyboard.
-    if (!keyCode || keyCode == 10 || keyCode == 63 || keyCode == 255)
+    if (keyCode == 10 || keyCode == 63 || keyCode == 255) {
       return;
+    }
+  }
+
+  NS_VALID_UNTIL_END_OF_SCOPE RenderWidgetHostViewCocoa* keepSelfAlive = self;
+
+  if (!_unmatchedModifierKeyDownEvents.empty()) {
+    std::optional<unsigned short> excludedKeyCode;
+    if (eventType == NSEventTypeFlagsChanged) {
+      excludedKeyCode = static_cast<unsigned short>(keyCode);
+    }
+    [self synthesizeMissingModifierKeyUpsWithEventFlags:modifierFlags
+                                        excludedKeyCode:excludedKeyCode];
+    if ([self hostIsDisconnected]) {
+      return;
+    }
+  }
+
+  if (eventType == NSEventTypeFlagsChanged &&
+      IsTrackedModifierKeyCode(static_cast<unsigned short>(keyCode)) &&
+      base::FeatureList::IsEnabled(
+          features::kSynthesizeMissingModifierKeyUps)) {
+    const unsigned short unsignedKeyCode = static_cast<unsigned short>(keyCode);
+    if (ui::IsKeyUpEvent(theEvent)) {
+      _unmatchedModifierKeyDownEvents.erase(unsignedKeyCode);
+      if (_suppressedModifierKeyUps.erase(unsignedKeyCode) > 0) {
+        return;
+      }
+    } else {
+      _suppressedModifierKeyUps.erase(unsignedKeyCode);
+      _unmatchedModifierKeyDownEvents[unsignedKeyCode] = theEvent;
+    }
   }
 
   // Don't cancel child popups; the key events are probably what's triggering
@@ -1988,8 +2108,6 @@ static NSWindow* __weak _deferredResignKeyWindow;
     _host->EndKeyboardEvent();
     return;
   }
-
-  NS_VALID_UNTIL_END_OF_SCOPE RenderWidgetHostViewCocoa* keepSelfAlive = self;
 
   // Records the current marked text state, so that we can know if the marked
   // text was deleted or not after handling the key down event.
@@ -2425,6 +2543,7 @@ static NSWindow* __weak _deferredResignKeyWindow;
 
 - (void)viewDidHide {
   [self cancelActiveDirectTouches];
+  [self clearTrackedModifierState];
   [super viewDidHide];
 }
 
@@ -2432,6 +2551,7 @@ static NSWindow* __weak _deferredResignKeyWindow;
   NSWindow* oldWindow = [self window];
   if (oldWindow != newWindow) {
     [self cancelActiveDirectTouches];
+    [self clearTrackedModifierState];
   }
   NSWindow* oldKeyTrackingWindow = [self keyTrackingWindow];
 
@@ -2619,11 +2739,21 @@ static NSWindow* __weak _deferredResignKeyWindow;
 - (void)windowDidBecomeKey:(NSNotification*)notification {
   DCHECK([self keyTrackingWindow]);
   DCHECK_EQ([self keyTrackingWindow], [notification object]);
+  NS_VALID_UNTIL_END_OF_SCOPE RenderWidgetHostViewCocoa* keepSelfAlive = self;
   [self performDeferredResignKeyWindow];
-  if ([_responderDelegate respondsToSelector:@selector(windowDidBecomeKey)])
+  if ([_responderDelegate respondsToSelector:@selector(windowDidBecomeKey)]) {
     [_responderDelegate windowDidBecomeKey];
+  }
   if ([self isKeyTrackingWindowKey]) {
     _host->OnWindowIsKeyChanged(true);
+    // When another process steals and releases key focus (such as
+    // screencaptureui on Cmd+Shift+4/5, Spotlight, or a menu extra),
+    // WindowServer routes FlagsChanged events to the key thief while focus is
+    // stolen and never delivers the modifier key-ups to this view. Reconcile
+    // tracked modifiers against the current session flags now that key focus
+    // has returned. See https://crbug.com/40758208.
+    [self synthesizeMissingModifierKeyUpsWithEventFlags:std::nullopt
+                                        excludedKeyCode:std::nullopt];
   }
 }
 
@@ -2650,6 +2780,11 @@ static NSWindow* __weak _deferredResignKeyWindow;
   }
   RenderWidgetHostViewCocoa.deferredResignKeyWindow = nil;
 
+  // Bound one-shot duplicate-release suppression to the current focus session
+  // so stale entries cannot swallow a real modifier key-up after returning
+  // from another app (e.g., toggling CapsLock off or holding Shift on return).
+  _suppressedModifierKeyUps.clear();
+
   // AppKit keeps delivering active touches to a window that is no longer key,
   // even after the app is deactivated.
   [self cancelActiveDirectTouches];
@@ -2658,6 +2793,100 @@ static NSWindow* __weak _deferredResignKeyWindow;
           features::kCancelCompositionWhenWindowLosesFocus)) {
     // Cancel any ongoing composition when the window loses focus.
     [self cancelComposition];
+  }
+}
+
+- (void)setModifierFlagsForTesting:(std::optional<NSEventModifierFlags>)flags {
+  _modifierFlagsForTesting = flags;
+}
+
+- (NSEventModifierFlags)currentModifierFlags {
+  if (_modifierFlagsForTesting.has_value()) {
+    return *_modifierFlagsForTesting;
+  }
+  // Use CGEventSourceFlagsState() rather than CGEventSourceKeyState() or
+  // +[NSEvent modifierFlags]: WindowServer's key-state scoreboard does not
+  // track right-side modifier keyCodes, and +[NSEvent modifierFlags] strips
+  // device-dependent left/right bits. CGEventSourceFlagsState() reads the full
+  // 32-bit flags (including left/right device masks) directly from the
+  // shared-memory scoreboard updated at HID ingestion.
+  return CGEventSourceFlagsState(kCGEventSourceStateCombinedSessionState);
+}
+
+- (void)clearTrackedModifierState {
+  _unmatchedModifierKeyDownEvents.clear();
+  _suppressedModifierKeyUps.clear();
+}
+
+- (void)forwardSynthesizedModifierKeyUp:(NSEvent*)keyUpEvent {
+  NativeWebKeyboardEvent event((ui::OwnedNSEvent(keyUpEvent)));
+  ui::LatencyInfo latencyInfo;
+  latencyInfo.AddLatencyNumber(ui::INPUT_EVENT_LATENCY_UI_COMPONENT);
+
+  if ([self isKeyLocked:keyUpEvent]) {
+    event.skip_if_unhandled = true;
+  }
+
+  _host->BeginKeyboardEvent();
+  _hostHelper->ForwardKeyboardEvent(event, latencyInfo);
+  _host->EndKeyboardEvent();
+}
+
+// Synthesizes missing NSEventTypeFlagsChanged key-up events for tracked
+// modifier keys that are no longer pressed. When `eventFlags` is provided
+// (from an incoming NSEvent), a modifier is only considered released if both
+// `eventFlags` and the current system modifier flags agree it is up, avoiding
+// false releases from synthetic/AppleScript events. `excludedKeyCode`, if set,
+// is skipped so a real FlagsChanged event handles its own keyCode natively.
+- (void)synthesizeMissingModifierKeyUpsWithEventFlags:
+            (std::optional<NSEventModifierFlags>)eventFlags
+                                      excludedKeyCode:
+                                          (std::optional<unsigned short>)
+                                              excludedKeyCode {
+  if (!base::FeatureList::IsEnabled(
+          features::kSynthesizeMissingModifierKeyUps) ||
+      _unmatchedModifierKeyDownEvents.empty() || [self hostIsDisconnected] ||
+      ![self isKeyTrackingWindowKey] || self.isHiddenOrHasHiddenAncestor) {
+    return;
+  }
+
+  const NSEventModifierFlags currentFlags = [self currentModifierFlags];
+  std::vector<NSEvent*> releasedModifierEvents;
+  for (const auto& [keyCode, keyDownEvent] : _unmatchedModifierKeyDownEvents) {
+    if (excludedKeyCode && keyCode == *excludedKeyCode) {
+      continue;
+    }
+    if (!ui::IsModifierKeyUp(keyCode, currentFlags)) {
+      continue;
+    }
+    if (eventFlags && !ui::IsModifierKeyUp(keyCode, *eventFlags)) {
+      continue;
+    }
+    releasedModifierEvents.push_back(keyDownEvent);
+  }
+
+  if (releasedModifierEvents.empty()) {
+    return;
+  }
+
+  NS_VALID_UNTIL_END_OF_SCOPE RenderWidgetHostViewCocoa* keepSelfAlive = self;
+  for (NSEvent* keyDownEvent : releasedModifierEvents) {
+    if ([self hostIsDisconnected] || ![self isKeyTrackingWindowKey] ||
+        self.isHiddenOrHasHiddenAncestor) {
+      break;
+    }
+    const unsigned short keyCode = keyDownEvent.keyCode;
+    auto it = _unmatchedModifierKeyDownEvents.find(keyCode);
+    if (it == _unmatchedModifierKeyDownEvents.end() ||
+        it->second != keyDownEvent) {
+      continue;
+    }
+    if (NSEvent* keyUpEvent = CreateModifierKeyUpEvent(
+            keyDownEvent, currentFlags, [self window])) {
+      _unmatchedModifierKeyDownEvents.erase(it);
+      _suppressedModifierKeyUps.insert(keyCode);
+      [self forwardSynthesizedModifierKeyUp:keyUpEvent];
+    }
   }
 }
 
@@ -2676,30 +2905,35 @@ static NSWindow* __weak _deferredResignKeyWindow;
 - (void)windowDidTransitionFullScreen:(NSNotification*)notification {
   DCHECK([self keyTrackingWindow]);
   DCHECK_EQ([self keyTrackingWindow], [notification object]);
-  if (_unmatchedKeyDownEvents.empty() || [self hostIsDisconnected]) {
-    return;
-  }
-
-  std::vector<NSEvent*> releasedKeyDownEvents;
-  for (const auto& [keyCode, keyDownEvent] : _unmatchedKeyDownEvents) {
-    if (![self isKeyDown:keyCode]) {
-      releasedKeyDownEvents.push_back(keyDownEvent);
-    }
-  }
-
-  if (releasedKeyDownEvents.empty()) {
+  if ([self hostIsDisconnected]) {
     return;
   }
 
   NS_VALID_UNTIL_END_OF_SCOPE RenderWidgetHostViewCocoa* keepSelfAlive = self;
-  for (NSEvent* keyDownEvent : releasedKeyDownEvents) {
-    if ([self hostIsDisconnected]) {
-      break;
+
+  // Synthesize non-modifier key-ups before modifier key-ups so that chord
+  // key-up events (e.g., Ctrl+Cmd+F) retain their original modifier bits
+  // before the modifiers themselves are released.
+  if (!_unmatchedKeyDownEvents.empty()) {
+    std::vector<NSEvent*> releasedKeyDownEvents;
+    for (const auto& [keyCode, keyDownEvent] : _unmatchedKeyDownEvents) {
+      if (![self isKeyDown:keyCode]) {
+        releasedKeyDownEvents.push_back(keyDownEvent);
+      }
     }
-    if (NSEvent* keyUpEvent = CreateKeyUpEvent(keyDownEvent, [self window])) {
-      [self keyEvent:keyUpEvent wasKeyEquivalent:NO];
+
+    for (NSEvent* keyDownEvent : releasedKeyDownEvents) {
+      if ([self hostIsDisconnected]) {
+        break;
+      }
+      if (NSEvent* keyUpEvent = CreateKeyUpEvent(keyDownEvent, [self window])) {
+        [self keyEvent:keyUpEvent wasKeyEquivalent:NO];
+      }
     }
   }
+
+  [self synthesizeMissingModifierKeyUpsWithEventFlags:std::nullopt
+                                      excludedKeyCode:std::nullopt];
 }
 
 - (void)windowWillClose:(NSNotification*)notification {
@@ -2777,10 +3011,12 @@ static NSWindow* __weak _deferredResignKeyWindow;
 }
 
 - (BOOL)resignFirstResponder {
+  [self clearTrackedModifierState];
   [self synchronizeFirstResponderWithKeyTrackingWindow:NO];
 
-  if ([_responderDelegate respondsToSelector:@selector(resignFirstResponder)])
+  if ([_responderDelegate respondsToSelector:@selector(resignFirstResponder)]) {
     [_responderDelegate resignFirstResponder];
+  }
 
   _host->OnFirstResponderChanged(false);
   if (_closeOnDeactivate) {

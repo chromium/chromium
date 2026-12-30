@@ -29,6 +29,13 @@ EVENTS_EXPORT int EventFlagsFromModifiers(NSUInteger modifiers);
 EVENTS_EXPORT int EventFlagsFromNSEventWithModifiers(NSEvent* event,
                                                      NSUInteger modifiers);
 
+// Returns true if the modifier key identified by `key_code` is up (not pressed)
+// according to `modifier_flags`, using device-dependent left/right masks when
+// consistent with the device-independent mask. Returns false for unrecognized
+// key codes.
+EVENTS_EXPORT bool IsModifierKeyUp(unsigned short key_code,
+                                   NSEventModifierFlags modifier_flags);
+
 // Returns true for |NSEventTypeKeyUp| and for |NSEventTypeFlagsChanged| when
 // modifier key was released.
 EVENTS_EXPORT bool IsKeyUpEvent(NSEvent* event);

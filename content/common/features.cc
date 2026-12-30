@@ -1001,6 +1001,14 @@ BASE_FEATURE_PARAM(bool,
                    &kSubresourceLoaderProxyTaskQueue,
                    false);
 
+#if BUILDFLAG(IS_MAC)
+// Kill switch for synthesizing missing modifier key-up events on macOS when
+// AppKit/WindowServer drops FlagsChanged releases (e.g., during Cmd+Shift+4
+// screencaptureui focus theft). See https://crbug.com/40758208.
+BASE_FEATURE(kSynthesizeMissingModifierKeyUps,
+             base::FEATURE_ENABLED_BY_DEFAULT);
+#endif  // BUILDFLAG(IS_MAC)
+
 // Allows swipe left/right from touchpad change browser navigation.
 // On platforms that don't have this enabled by default, the overscroll gesture
 // is handled at a different level and not through the interpretation of scroll
