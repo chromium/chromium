@@ -17,6 +17,8 @@ source_set("sync") {
     "chrome_sync_client.h",
     "chrome_sync_controller_builder.cc",
     "chrome_sync_controller_builder.h",
+    "cross_device_tabs_service_factory.cc",
+    "cross_device_tabs_service_factory.h",
     "cross_device_theme_tracker_factory.cc",
     "cross_device_theme_tracker_factory.h",
     "device_info_sync_client_impl.cc",
@@ -314,6 +316,7 @@ source_set("unit_tests") {
 
   sources = [
     "chrome_sync_client_unittest.cc",
+    "cross_device_tabs_service_factory_unittest.cc",
     "session_sync_service_factory_unittest.cc",
     "sessions/sync_sessions_web_contents_router_unittest.cc",
     "sync_service_factory_unittest.cc",
@@ -349,6 +352,7 @@ source_set("unit_tests") {
     "//components/sync:test_support",
     "//components/sync/base",
     "//components/sync_device_info:test_support",
+    "//components/sync_sessions",
     "//components/tabs:public",
     "//components/tabs:test_support",
     "//components/themes/cross_device",

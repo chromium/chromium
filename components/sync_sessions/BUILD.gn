@@ -80,6 +80,8 @@ static_library("sync_sessions") {
 static_library("test_support") {
   testonly = true
   sources = [
+    "fake_cross_device_tabs_service.cc",
+    "fake_cross_device_tabs_service.h",
     "fake_open_tabs_ui_delegate.cc",
     "fake_open_tabs_ui_delegate.h",
     "fake_session_sync_service.cc",
