@@ -151,6 +151,7 @@
 #include "components/send_tab_to_self/stub_send_tab_to_self_sync_service.h"
 #include "components/services/app_service/public/cpp/app_launch_params.h"
 #include "components/sessions/content/session_tab_helper.h"
+#include "components/signin/public/base/signin_switches.h"
 #include "components/supervised_user/core/browser/supervised_user_service.h"
 #include "components/supervised_user/core/common/pref_names.h"
 #include "components/supervised_user/test_support/kids_management_api_server_mock.h"
@@ -5526,8 +5527,16 @@ IN_PROC_BROWSER_TEST_F(SendTabToSelfContextMenuLinkDisabledBrowserTest,
 class SendTabToSelfNoTargetDeviceBrowserTest : public ContextMenuBrowserTest {
  public:
   SendTabToSelfNoTargetDeviceBrowserTest() {
+#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
+    feature_list_.InitWithFeatures(
+        /*enabled_features=*/{send_tab_to_self::
+                                  kSendTabToSelfEnhancedDesktopUIv2},
+        /*disabled_features=*/{
+            switches::kCrossDeviceSigninFromDesktopFollowup});
+#else
     feature_list_.InitAndEnableFeature(
         send_tab_to_self::kSendTabToSelfEnhancedDesktopUIv2);
+#endif
   }
 
   void SetUpInProcessBrowserTestFixture() override {

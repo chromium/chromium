@@ -7162,6 +7162,30 @@
             ]
         }
     ],
+    "CrossDeviceSigninFromDesktopFollowup": [
+        {
+            "platforms": [
+                "linux",
+                "mac",
+                "windows"
+            ],
+            "experiments": [
+                {
+                    "name": "Enabled",
+                    "params": {
+                        "address_save": "true",
+                        "bookmark_save": "true",
+                        "password_save": "true",
+                        "payment_save": "true",
+                        "whats_new": "true"
+                    },
+                    "enable_features": [
+                        "CrossDeviceSigninFromDesktopFollowup"
+                    ]
+                }
+            ]
+        }
+    ],
     "CrossWindowTabGroupOperations": [
         {
             "platforms": [

@@ -453,6 +453,7 @@ if (!is_android) {
       "//components/send_tab_to_self:features",
       "//components/send_tab_to_self:test_support",
       "//components/sessions",
+      "//components/signin/public/base",
       "//components/spellcheck/browser",
       "//content/public/browser",
       "//content/test:test_support",

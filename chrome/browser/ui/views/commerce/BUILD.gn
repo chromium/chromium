@@ -161,6 +161,7 @@ if (!is_chromeos_device) {
       "//components/commerce/core:feature_list",
       "//components/commerce/core:shopping_service_test_support",
       "//components/feature_engagement/test:test_support",
+      "//components/signin/public/base",
       "//components/tabs:public",
       "//components/ukm:test_support",
       "//ui/base/clipboard:clipboard_test_support",

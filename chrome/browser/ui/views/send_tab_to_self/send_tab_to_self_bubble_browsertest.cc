@@ -131,7 +131,12 @@ class StubSendTabToSelfBubbleController : public SendTabToSelfBubbleController {
 
 class SendTabToSelfBubbleTest : public DialogBrowserTest {
  public:
-  SendTabToSelfBubbleTest() = default;
+  SendTabToSelfBubbleTest() {
+#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
+    feature_list_.InitAndDisableFeature(
+        switches::kCrossDeviceSigninFromDesktopFollowup);
+#endif
+  }
 
   SendTabToSelfBubbleTest(const SendTabToSelfBubbleTest&) = delete;
   SendTabToSelfBubbleTest& operator=(const SendTabToSelfBubbleTest&) = delete;
@@ -203,6 +208,11 @@ class SendTabToSelfBubbleTest : public DialogBrowserTest {
  protected:
   raw_ptr<StubSendTabToSelfBubbleController> controller_ = nullptr;
   base::CallbackListSubscription create_services_subscription_;
+
+ private:
+#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
+  base::test::ScopedFeatureList feature_list_;
+#endif
 };
 
 // Verifies that the no-target-device promo bubble renders and matches the

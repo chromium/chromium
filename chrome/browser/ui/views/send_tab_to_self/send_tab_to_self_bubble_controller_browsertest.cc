@@ -2350,7 +2350,17 @@ class SendTabToSelfContextMenuParamsTest
     : public SendTabToSelfBubbleControllerBrowserTest,
       public WithParamInterface<EntryPointDisplayReason> {
  public:
-  SendTabToSelfContextMenuParamsTest() = default;
+  SendTabToSelfContextMenuParamsTest() {
+#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
+    feature_list_.InitAndDisableFeature(
+        switches::kCrossDeviceSigninFromDesktopFollowup);
+#endif
+  }
+
+ private:
+#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
+  base::test::ScopedFeatureList feature_list_;
+#endif
 };
 
 // Verifies that the context menu offers a submenu or command item according to
