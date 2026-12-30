@@ -149,15 +149,19 @@ id<GREYMatcher> LanguageEntryDeleteButton() {
   // Test accessibility on the Language Settings's main page.
   [ChromeEarlGreyUI tapSettingsMenuButton:LanguageSettingsButton()];
 
-  [[EarlGrey selectElementWithMatcher:LanguageSettingsTableView()]
-      assertWithMatcher:grey_notNil()];
+  [ChromeEarlGrey
+      waitForSufficientlyVisibleElementWithMatcher:LanguageSettingsTableView()];
+  [ChromeEarlGreyUI waitForAppToIdle];
   [ChromeEarlGrey verifyAccessibilityForCurrentScreen];
 
   // Test accessibility on the Add Language page.
+  [ChromeEarlGrey
+      waitForSufficientlyVisibleElementWithMatcher:AddLanguageButton()];
   [[EarlGrey selectElementWithMatcher:AddLanguageButton()]
       performAction:grey_tap()];
-  [[EarlGrey selectElementWithMatcher:AddLanguageTableView()]
-      assertWithMatcher:grey_notNil()];
+  [ChromeEarlGrey
+      waitForSufficientlyVisibleElementWithMatcher:AddLanguageTableView()];
+  [ChromeEarlGreyUI waitForAppToIdle];
   [ChromeEarlGrey verifyAccessibilityForCurrentScreen];
 
   // Navigate back.
@@ -168,10 +172,14 @@ id<GREYMatcher> LanguageEntryDeleteButton() {
   NSString* languageEntryLabel =
       [NSString stringWithFormat:kLanguageEntryTwoLabelsTemplate, kEnglishLabel,
                                  kEnglishLabel];
+  [ChromeEarlGrey
+      waitForSufficientlyVisibleElementWithMatcher:LanguageEntry(
+                                                       languageEntryLabel)];
   [[EarlGrey selectElementWithMatcher:LanguageEntry(languageEntryLabel)]
       performAction:grey_tap()];
-  [[EarlGrey selectElementWithMatcher:LanguageDetailsTableView()]
-      assertWithMatcher:grey_notNil()];
+  [ChromeEarlGrey
+      waitForSufficientlyVisibleElementWithMatcher:LanguageDetailsTableView()];
+  [ChromeEarlGreyUI waitForAppToIdle];
   [ChromeEarlGrey verifyAccessibilityForCurrentScreen];
 }
 
