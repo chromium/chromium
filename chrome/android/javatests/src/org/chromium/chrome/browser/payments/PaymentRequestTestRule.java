@@ -416,14 +416,19 @@ import java.util.function.Supplier;
 
     private void clickWhenAcceptingInputAndWait(Runnable clickAction, CallbackHelper helper)
             throws TimeoutException {
-        int callCount = helper.getCallCount();
+        int[] callCount = new int[1];
         CriteriaHelper.pollUiThread(
                 () -> {
-                    boolean canClick = mUi.isAcceptingUserInput();
-                    if (canClick) clickAction.run();
+                    boolean canClick = mUi != null && mUi.isAcceptingUserInput();
+                    if (canClick) {
+                        // Read the call count only once input is accepted so a ReadyForInput
+                        // fired by an opening animation cannot satisfy this wait before the click.
+                        callCount[0] = helper.getCallCount();
+                        clickAction.run();
+                    }
                     Criteria.checkThat(canClick, Matchers.is(true));
                 });
-        helper.waitForCallback(callCount);
+        helper.waitForCallback(callCount[0]);
     }
 
     /** Clicks on an element in the payments UI. */
@@ -434,36 +439,31 @@ import java.util.function.Supplier;
 
     /** Clicks on an element in the "Order summary" section of the payments UI. */
     /* package */ void clickInOrderSummaryAndWait(CallbackHelper helper) throws TimeoutException {
-        int callCount = helper.getCallCount();
-        ThreadUtils.runOnUiThreadBlocking(
-                () -> {
-                    mUi.getOrderSummarySectionForTest()
-                            .findViewById(R.id.payments_section)
-                            .performClick();
-                });
-        helper.waitForCallback(callCount);
+        clickWhenAcceptingInputAndWait(
+                () ->
+                        mUi.getOrderSummarySectionForTest()
+                                .findViewById(R.id.payments_section)
+                                .performClick(),
+                helper);
     }
 
     /** Clicks on an element in the "Shipping address" section of the payments UI. */
     /* package */ void clickInShippingAddressAndWait(final int resourceId, CallbackHelper helper)
             throws TimeoutException {
-        int callCount = helper.getCallCount();
-        ThreadUtils.runOnUiThreadBlocking(
-                () -> {
-                    mUi.getShippingAddressSectionForTest().findViewById(resourceId).performClick();
-                });
-        helper.waitForCallback(callCount);
+        clickWhenAcceptingInputAndWait(
+                () ->
+                        mUi.getShippingAddressSectionForTest()
+                                .findViewById(resourceId)
+                                .performClick(),
+                helper);
     }
 
     /** Clicks on an element in the "Payment" section of the payments UI. */
     /* package */ void clickInPaymentMethodAndWait(final int resourceId, CallbackHelper helper)
             throws TimeoutException {
-        int callCount = helper.getCallCount();
-        ThreadUtils.runOnUiThreadBlocking(
-                () -> {
-                    mUi.getPaymentMethodSectionForTest().findViewById(resourceId).performClick();
-                });
-        helper.waitForCallback(callCount);
+        clickWhenAcceptingInputAndWait(
+                () -> mUi.getPaymentMethodSectionForTest().findViewById(resourceId).performClick(),
+                helper);
     }
 
     /** Clicks on an element in the "Contact Info" section of the payments UI. */
@@ -700,14 +700,12 @@ import java.util.function.Supplier;
             final int suggestionIndex, CallbackHelper helper) throws TimeoutException {
         Assert.assertTrue(suggestionIndex < getNumberOfShippingAddressSuggestions());
 
-        int callCount = helper.getCallCount();
-        ThreadUtils.runOnUiThreadBlocking(
-                () -> {
-                    ((OptionSection) mUi.getShippingAddressSectionForTest())
-                            .getOptionLabelsForTest(suggestionIndex)
-                            .performClick();
-                });
-        helper.waitForCallback(callCount);
+        clickWhenAcceptingInputAndWait(
+                () ->
+                        ((OptionSection) mUi.getShippingAddressSectionForTest())
+                                .getOptionLabelsForTest(suggestionIndex)
+                                .performClick(),
+                helper);
     }
 
     /**
@@ -718,14 +716,12 @@ import java.util.function.Supplier;
             final int suggestionIndex, CallbackHelper helper) throws TimeoutException {
         Assert.assertTrue(suggestionIndex < getNumberOfPaymentApps());
 
-        int callCount = helper.getCallCount();
-        ThreadUtils.runOnUiThreadBlocking(
-                () -> {
-                    ((OptionSection) mUi.getPaymentMethodSectionForTest())
-                            .getOptionLabelsForTest(suggestionIndex)
-                            .performClick();
-                });
-        helper.waitForCallback(callCount);
+        clickWhenAcceptingInputAndWait(
+                () ->
+                        ((OptionSection) mUi.getPaymentMethodSectionForTest())
+                                .getOptionLabelsForTest(suggestionIndex)
+                                .performClick(),
+                helper);
     }
 
     /**
@@ -736,14 +732,12 @@ import java.util.function.Supplier;
             final int suggestionIndex, CallbackHelper helper) throws TimeoutException {
         Assert.assertTrue(suggestionIndex < getNumberOfContactDetailSuggestions());
 
-        int callCount = helper.getCallCount();
-        ThreadUtils.runOnUiThreadBlocking(
-                () -> {
-                    ((OptionSection) mUi.getContactDetailsSectionForTest())
-                            .getOptionLabelsForTest(suggestionIndex)
-                            .performClick();
-                });
-        helper.waitForCallback(callCount);
+        clickWhenAcceptingInputAndWait(
+                () ->
+                        ((OptionSection) mUi.getContactDetailsSectionForTest())
+                                .getOptionLabelsForTest(suggestionIndex)
+                                .performClick(),
+                helper);
     }
 
     /**
@@ -754,15 +748,13 @@ import java.util.function.Supplier;
             final int suggestionIndex, CallbackHelper helper) throws TimeoutException {
         Assert.assertTrue(suggestionIndex < getNumberOfPaymentApps());
 
-        int callCount = helper.getCallCount();
-        ThreadUtils.runOnUiThreadBlocking(
-                () -> {
-                    ((OptionSection) mUi.getPaymentMethodSectionForTest())
-                            .getOptionRowAtIndex(suggestionIndex)
-                            .getEditIconForTest()
-                            .performClick();
-                });
-        helper.waitForCallback(callCount);
+        clickWhenAcceptingInputAndWait(
+                () ->
+                        ((OptionSection) mUi.getPaymentMethodSectionForTest())
+                                .getOptionRowAtIndex(suggestionIndex)
+                                .getEditIconForTest()
+                                .performClick(),
+                helper);
     }
 
     /** Returns the summary text of the shipping address section. */

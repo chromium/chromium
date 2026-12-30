@@ -331,6 +331,7 @@ public class PaymentRequestUi
     private boolean mIsShowingSpinner;
     private boolean mIsEditingPaymentItem;
     private boolean mIsClosing;
+    private int mPendingSectionUpdateCount;
 
     private @MonotonicNonNull SectionInformation mPaymentMethodSectionInformation;
     private @MonotonicNonNull SectionInformation mShippingAddressSectionInformation;
@@ -380,7 +381,7 @@ public class PaymentRequestUi
                 new NotifierForTest(
                         () -> {
                             if (sPaymentRequestObserverForTest != null
-                                    && isAcceptingUserInput()
+                                    && isReadyForInputNotification()
                                     && mPayButton.isEnabled()) {
                                 sPaymentRequestObserverForTest.onPaymentRequestReadyToPay(
                                         PaymentRequestUi.this);
@@ -1126,10 +1127,12 @@ public class PaymentRequestUi
         // Update the section contents when they're selected.
         mSelectedSection = section;
         if (mSelectedSection == mOrderSummarySection) {
+            mPendingSectionUpdateCount++;
             mClient.getShoppingCart(
                     (ShoppingCart result) -> {
                         updateOrderSummarySection(result);
                         updateSectionVisibility();
+                        mPendingSectionUpdateCount--;
                     });
         } else if (mSelectedSection == mShippingAddressSection) {
             mClient.getSectionInformation(
@@ -1208,9 +1211,11 @@ public class PaymentRequestUi
     }
 
     private Callback<SectionInformation> createUpdateSectionCallback(@DataType final int type) {
+        mPendingSectionUpdateCount++;
         return (SectionInformation result) -> {
             updateSection(type, result);
             updateSectionVisibility();
+            mPendingSectionUpdateCount--;
         };
     }
 
@@ -1496,8 +1501,15 @@ public class PaymentRequestUi
         return mContactDetailsSection;
     }
 
+    // Keep mPendingSectionUpdateCount out of isAcceptingUserInput(): clicks like Cancel
+    // immediately after Edit (e.g. testAbortMetrics_AbortedByUser_CancelButton) must still be
+    // accepted while the asynchronous section update from expand() is in flight.
+    private boolean isReadyForInputNotification() {
+        return isAcceptingUserInput() && mPendingSectionUpdateCount == 0;
+    }
+
     private void notifyReadyForInput() {
-        if (sPaymentRequestObserverForTest != null && isAcceptingUserInput()) {
+        if (sPaymentRequestObserverForTest != null && isReadyForInputNotification()) {
             sPaymentRequestObserverForTest.onPaymentRequestReadyForInput(this);
         }
     }
