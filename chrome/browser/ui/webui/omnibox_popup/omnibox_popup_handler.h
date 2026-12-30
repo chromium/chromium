@@ -5,6 +5,7 @@
 #ifndef CHROME_BROWSER_UI_WEBUI_OMNIBOX_POPUP_OMNIBOX_POPUP_HANDLER_H_
 #define CHROME_BROWSER_UI_WEBUI_OMNIBOX_POPUP_OMNIBOX_POPUP_HANDLER_H_
 
+#include <optional>
 #include <string>
 
 #include "base/memory/raw_ptr.h"
@@ -19,6 +20,7 @@
 #include "mojo/public/cpp/bindings/receiver.h"
 #include "mojo/public/cpp/bindings/remote.h"
 #include "ui/base/ime/input_method_observer.h"
+#include "ui/gfx/geometry/point.h"
 #include "ui/gfx/range/range.h"
 
 class GURL;
@@ -112,6 +114,9 @@ class OmniboxPopupHandler : public omnibox_popup::mojom::PageHandler,
   void FocusSearchWithDefaultSearchEngineKeywordMode();
   void ClearAutocompleteMatches();
   void ClearPopup(base::OnceClosure callback);
+  // Sends `origin`, the page's origin in screen DIPs, unless it's the one
+  // last sent to this page.
+  void SetScreenOrigin(const gfx::Point& origin);
 
   // TemplateURLServiceObserver:
   void OnTemplateURLServiceChanged() override;
@@ -159,6 +164,9 @@ class OmniboxPopupHandler : public omnibox_popup::mojom::PageHandler,
   // Monotonically increasing sequence number sent to the WebUI to reject stale
   // selection reports that arrive asynchronously.
   uint32_t current_sequence_number_ = 0;
+  // The screen origin last sent to the page, if any. A page bound to a new
+  // handler, e.g. after a reload, gets the origin again.
+  std::optional<gfx::Point> last_screen_origin_;
 };
 
 #endif  // CHROME_BROWSER_UI_WEBUI_OMNIBOX_POPUP_OMNIBOX_POPUP_HANDLER_H_

@@ -54,6 +54,7 @@
 #include "ui/base/models/menu_model.h"
 #include "ui/color/color_provider.h"
 #include "ui/gfx/color_utils.h"
+#include "ui/gfx/geometry/point.h"
 #include "ui/views/widget/widget.h"
 #include "url/gurl.h"
 
@@ -417,6 +418,14 @@ void OmniboxPopupHandler::ClearAutocompleteMatches() {
 
 void OmniboxPopupHandler::ClearPopup(base::OnceClosure callback) {
   page_->ClearPopup(std::move(callback));
+}
+
+void OmniboxPopupHandler::SetScreenOrigin(const gfx::Point& origin) {
+  if (!page_.is_bound() || last_screen_origin_ == origin) {
+    return;
+  }
+  last_screen_origin_ = origin;
+  page_->SetScreenOrigin(origin);
 }
 
 void OmniboxPopupHandler::OnTemplateURLServiceChanged() {

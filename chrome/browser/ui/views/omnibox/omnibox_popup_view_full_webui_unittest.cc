@@ -28,6 +28,7 @@
 #include "mojo/public/cpp/bindings/receiver.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "ui/gfx/geometry/point.h"
 #include "ui/views/test/views_test_base.h"
 
 #if BUILDFLAG(IS_LINUX)
@@ -450,6 +451,7 @@ class OmniboxPopupViewFullWebUITabTest
 
     // omnibox_popup::mojom::Page:
     void OnShow() override {}
+    void SetScreenOrigin(const gfx::Point& origin) override {}
     void OnContextMenuClosed() override {}
     void SetInputState(
         omnibox_popup::mojom::OmniboxInputStatePtr state) override {

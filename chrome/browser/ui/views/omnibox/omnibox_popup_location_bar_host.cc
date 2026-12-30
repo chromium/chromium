@@ -34,12 +34,14 @@
 #include "chrome/browser/ui/views/omnibox/omnibox_popup_webui_pool_client.h"
 #include "chrome/browser/ui/views/omnibox/omnibox_popup_webui_pool_host.h"
 #include "chrome/browser/ui/views/tabs/dragging/tab_drag_controller.h"
+#include "chrome/browser/ui/webui/omnibox_popup/omnibox_popup_handler.h"
 #include "chrome/browser/ui/webui/omnibox_popup/omnibox_popup_ui.h"
 #include "chrome/browser/ui/webui/top_chrome/top_chrome_webui_user_profile.h"
 #include "chrome/browser/ui/webui/top_chrome/webui_contents_wrapper.h"
 #include "components/omnibox/common/omnibox_metrics_utils.h"
 #include "content/public/browser/web_contents.h"
 #include "ui/compositor/compositor.h"
+#include "ui/gfx/geometry/rect.h"
 #include "ui/gfx/presentation_feedback.h"
 #include "ui/views/focus/focus_manager.h"
 #include "ui/views/view.h"
@@ -69,6 +71,8 @@ OmniboxPopupLocationBarHost::~OmniboxPopupLocationBarHost() {
   // of its kind.
   pool_client_.reset();
   Observe(nullptr);
+  widget_observations_.RemoveAllObservations();
+  location_bar_observation_.Reset();
   content_observation_.Reset();
   host_view_observation_.Reset();
   if (OmniboxFullPopupWebUIContent* content = content_) {
@@ -100,6 +104,7 @@ OmniboxPopupLocationBarHost::GetOrCreateWebUIContentForTesting() {
 void OmniboxPopupLocationBarHost::Show() {
   EnsureWebUIContent();
   const bool was_shown = IsShown();
+  ObserveWidgets();
   content_->SetVisible(true);
   if (!was_shown) {
     is_content_presented_ = false;
@@ -138,6 +143,7 @@ void OmniboxPopupLocationBarHost::Show() {
       widget->LayoutRootViewIfNecessary();
     }
   }
+  SendScreenOrigin();
 }
 
 void OmniboxPopupLocationBarHost::OnContentPresented(
@@ -254,6 +260,10 @@ bool OmniboxPopupLocationBarHost::DeferReshowPopup() {
   return false;
 }
 
+void OmniboxPopupLocationBarHost::OnPopupHandlerReady() {
+  SendScreenOrigin();
+}
+
 OmniboxPopupState OmniboxPopupLocationBarHost::GetSharedPopupKind() const {
   return OmniboxPopupState::kFull;
 }
@@ -323,9 +333,22 @@ OmniboxController* OmniboxPopupLocationBarHost::GetOmniboxController() {
   return &controller_.get();
 }
 
+void OmniboxPopupLocationBarHost::OnLocationBarBoundsChanged() {
+  SendScreenOrigin();
+}
+
 void OmniboxPopupLocationBarHost::OnViewBoundsChanged(
     views::View* observed_view) {
   UpdateLayout();
+}
+
+void OmniboxPopupLocationBarHost::OnViewAddedToWidget(
+    views::View* observed_view) {
+  if (observed_view != &*host_view_ || !IsShown()) {
+    return;
+  }
+  ObserveWidgets();
+  SendScreenOrigin();
 }
 
 void OmniboxPopupLocationBarHost::OnViewBlurred(views::View* observed_view) {
@@ -377,6 +400,7 @@ OmniboxPopupLocationBarHost::OmniboxPopupLocationBarHost(
       controller_(CHECK_DEREF(controller)),
       on_blurred_by_deactivation_(std::move(on_blurred_by_deactivation)) {
   host_view_observation_.Observe(host_view);
+  location_bar_observation_.Observe(location_bar);
 }
 
 void OmniboxPopupLocationBarHost::Initialize() {
@@ -606,6 +630,38 @@ void OmniboxPopupLocationBarHost::UpdateLayout() {
   // Keep `content_` above children that `host_view_` adds later.
   host_view_->ReorderChildView(content_, -1);
   content_->SetBoundsRect(bounds);
+  // `host_view_` may have moved within the browser window.
+  SendScreenOrigin();
+}
+
+void OmniboxPopupLocationBarHost::OnWidgetBoundsChanged(
+    views::Widget* widget,
+    const gfx::Rect& new_bounds) {
+  SendScreenOrigin();
+}
+
+void OmniboxPopupLocationBarHost::OnWidgetDestroying(views::Widget* widget) {
+  widget_observations_.RemoveObservation(widget);
+}
+
+void OmniboxPopupLocationBarHost::ObserveWidgets() {
+  widget_observations_.RemoveAllObservations();
+  for (views::Widget* widget : {host_view_->GetWidget(), GetBrowserWidget()}) {
+    if (widget && !widget_observations_.IsObservingSource(widget)) {
+      widget_observations_.AddObservation(widget);
+    }
+  }
+}
+
+void OmniboxPopupLocationBarHost::SendScreenOrigin() {
+  // Without a widget, `GetBoundsInScreen()` returns view-relative bounds.
+  if (!IsShown() || !content_->GetWidget()) {
+    return;
+  }
+  // The handler drops origins that the page already has.
+  if (OmniboxPopupHandler* handler = content_->popup_handler()) {
+    handler->SetScreenOrigin(content_->GetBoundsInScreen().origin());
+  }
 }
 
 std::unique_ptr<WebUIContentsWrapperT<OmniboxPopupUI>>

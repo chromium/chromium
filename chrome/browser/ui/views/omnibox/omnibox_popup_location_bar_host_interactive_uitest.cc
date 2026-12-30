@@ -61,6 +61,8 @@
 #include "components/omnibox/browser/aim_eligibility_service.h"
 #include "components/omnibox/browser/autocomplete_controller.h"
 #include "components/omnibox/common/omnibox_features.h"
+#include "content/public/browser/navigation_controller.h"
+#include "content/public/browser/reload_type.h"
 #include "content/public/browser/render_widget_host_view.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_ui.h"
@@ -367,17 +369,9 @@ class OmniboxPopupLocationBarHostTest : public InProcessBrowserTest {
     return WaitForJs(content::JsReplace("input.value === $1", value));
   }
 
-  // Focuses the omnibox and waits until the embedded WebUI is bound, its input
-  // is focused and it shows the native omnibox text.
-  content::WebContents* FocusAndWaitForPopup() {
-    chrome::FocusLocationBar(browser());
-    EXPECT_TRUE(base::test::RunUntil(
-        [&] { return popup_view()->IsOpen() && popup_contents(); }));
-    content::WebContents* contents = popup_contents();
-    if (!contents) {
-      ADD_FAILURE() << "No popup WebContents";
-      return nullptr;
-    }
+  // Waits until `contents` finishes loading, binds its popup handler, and
+  // renders the searchbox input.
+  void WaitForPopupPageReady(content::WebContents* contents) {
     EXPECT_TRUE(content::WaitForLoadStop(contents));
     EXPECT_TRUE(base::test::RunUntil([&] {
       return static_cast<OmniboxPopupView*>(popup_view())
@@ -397,6 +391,20 @@ class OmniboxPopupLocationBarHostTest : public InProcessBrowserTest {
       }
       return true;
     })())"));
+  }
+
+  // Focuses the omnibox and waits until the embedded WebUI is bound, its input
+  // is focused and it shows the native omnibox text.
+  content::WebContents* FocusAndWaitForPopup() {
+    chrome::FocusLocationBar(browser());
+    EXPECT_TRUE(base::test::RunUntil(
+        [&] { return popup_view()->IsOpen() && popup_contents(); }));
+    content::WebContents* contents = popup_contents();
+    if (!contents) {
+      ADD_FAILURE() << "No popup WebContents";
+      return nullptr;
+    }
+    WaitForPopupPageReady(contents);
     EXPECT_TRUE(WaitForJs(content::JsReplace(
         "sb.shadowRoot.activeElement === crInput && input.value === $1",
         base::UTF16ToUTF8(omnibox_view()->GetText()))));
@@ -936,6 +944,105 @@ IN_PROC_BROWSER_TEST_F(OmniboxPopupLocationBarHostTest,
   EXPECT_TRUE(web_view()->GetVisible());
   EXPECT_EQ(location_bar()->GetLocalBounds(), web_view()->bounds());
   EXPECT_EQ(web_view(), location_bar()->children().back());
+}
+
+// The page gets its origin in screen coordinates, which `window.screenX` and
+// `window.screenY` don't give in the location bar, on show, when an ancestor
+// moves the location bar, when the browser window moves, and after reload.
+IN_PROC_BROWSER_TEST_F(OmniboxPopupLocationBarHostTest,
+                       SendsScreenOriginToPage) {
+  NavigateTo("/title1.html");
+  content::WebContents* contents = FocusAndWaitForPopup();
+  ASSERT_TRUE(contents);
+  // Waits until the page has the content's current origin.
+  auto wait_for_page_origin = [&] {
+    const gfx::Point origin = web_view()->GetBoundsInScreen().origin();
+    return WaitForJs(content::JsReplace(
+        "(origin => !!origin && origin.x === $1 && origin.y === $2)("
+        "sb.shadowRoot.querySelector('omnibox-popup-contextual-entrypoint')"
+        "?.screenOrigin_)",
+        origin.x(), origin.y()));
+  };
+  EXPECT_TRUE(wait_for_page_origin());
+  // The page's origin is the location bar's, not the browser window's.
+  EXPECT_NE(web_view()->GetBoundsInScreen().origin(),
+            browser_view()->GetWidget()->GetWindowBoundsInScreen().origin());
+
+  // Moving an ancestor shifts the location bar on screen without changing its
+  // local bounds. Record updates because
+  // `NativeViewHost::OnVisibleBoundsChanged()` invalidates layout, so
+  // `BrowserView` moves the toolbar back before the next JS poll.
+  views::test::RunScheduledLayout(browser_view());
+  ASSERT_EQ(true, Eval(R"(
+    const ep =
+        sb.shadowRoot.querySelector('omnibox-popup-contextual-entrypoint');
+    const desc = Object.getOwnPropertyDescriptor(
+        Object.getPrototypeOf(ep), 'screenOrigin_');
+    window.seenOrigins = [];
+    Object.defineProperty(ep, 'screenOrigin_', {
+      configurable: true,
+      get() { return desc.get.call(this); },
+      set(v) { window.seenOrigins.push(v); desc.set.call(this, v); },
+    });
+    return true;
+  )"));
+  views::View* toolbar = browser_view()->toolbar();
+  const gfx::Rect old_toolbar_bounds = toolbar->bounds();
+  const gfx::Rect old_local_bounds = location_bar()->bounds();
+  const gfx::Point origin_before_toolbar_move =
+      web_view()->GetBoundsInScreen().origin();
+  toolbar->SetPosition(old_toolbar_bounds.origin() + gfx::Vector2d(0, 12));
+  const gfx::Point moved_origin = web_view()->GetBoundsInScreen().origin();
+  EXPECT_EQ(old_local_bounds, location_bar()->bounds());
+  EXPECT_NE(origin_before_toolbar_move, moved_origin);
+  EXPECT_TRUE(WaitForJs(content::JsReplace(
+      "window.seenOrigins.some(o => o && o.x === $1 && o.y === $2)",
+      moved_origin.x(), moved_origin.y())));
+  toolbar->SetBoundsRect(old_toolbar_bounds);
+  views::test::RunScheduledLayout(browser_view());
+  EXPECT_TRUE(wait_for_page_origin());
+
+  bool can_move_window = true;
+#if BUILDFLAG(IS_OZONE)
+  // Wayland doesn't let a client position its window.
+  can_move_window = !ui::OzonePlatform::RunningOnWaylandForTest();
+#endif
+  if (can_move_window) {
+    const gfx::Point old_origin = web_view()->GetBoundsInScreen().origin();
+    gfx::Rect window_bounds =
+        browser_view()->GetWidget()->GetWindowBoundsInScreen();
+    window_bounds.Offset(40, 30);
+    browser_view()->GetWidget()->SetBounds(window_bounds);
+    ASSERT_TRUE(base::test::RunUntil([&] {
+      return web_view()->GetBoundsInScreen().origin() != old_origin;
+    }));
+    EXPECT_TRUE(wait_for_page_origin());
+  }
+
+  // Reloading binds a new handler, which resends the origin via
+  // `OnPopupHandlerReady()` without another `Show()`. Keep the popup shown
+  // unfocused with a draft first: on macOS, RenderDocument swaps the main
+  // frame's RenderWidgetHostView and hides the old first-responder NSView
+  // before focusing the new one, so AppKit walks the key-view loop to the
+  // active tab's WebView, blurring and hiding a focused, draft-free popup.
+  ASSERT_NO_FATAL_FAILURE(TypeAndWaitForDropdown("draft"));
+  ASSERT_TRUE(edit_model()->HasDraft());
+  ASSERT_NO_FATAL_FAILURE(BlurToWebContents());
+  ASSERT_TRUE(base::test::RunUntil([&] {
+    return !edit_model()->has_focus() &&
+           (!contents->GetRenderWidgetHostView() ||
+            !contents->GetRenderWidgetHostView()->HasFocus());
+  }));
+  ASSERT_TRUE(web_view()->GetVisible());
+  ASSERT_TRUE(WaitForJs(kDropdownClosed));
+  content::TestNavigationObserver reload_observer(contents);
+  contents->GetController().Reload(content::ReloadType::NORMAL,
+                                   /*check_for_repost=*/false);
+  reload_observer.Wait();
+  ASSERT_TRUE(web_view()->GetVisible());
+  WaitForPopupPageReady(contents);
+  ASSERT_TRUE(web_view()->GetVisible());
+  EXPECT_TRUE(wait_for_page_origin());
 }
 
 // `RequestFocus()` on a hidden host doesn't attach the page or reopen the

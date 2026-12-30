@@ -22,6 +22,7 @@
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/base/mojom/window_open_disposition.mojom-forward.h"
+#include "ui/gfx/geometry/point.h"
 #include "ui/gfx/geometry/size.h"
 
 #if !BUILDFLAG(IS_ANDROID)
@@ -190,6 +191,7 @@ class MockOmniboxPopupPage : public omnibox_popup::mojom::Page {
               FocusSearchWithDefaultSearchEngineKeywordMode,
               (),
               (override));
+  MOCK_METHOD(void, SetScreenOrigin, (const gfx::Point& origin), (override));
 };
 #endif
 

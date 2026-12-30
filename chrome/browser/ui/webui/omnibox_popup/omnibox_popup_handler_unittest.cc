@@ -279,6 +279,18 @@ TEST_F(OmniboxPopupHandlerTest, OnInputLocaleChanged) {
   page_.FlushForTesting();
 }
 
+TEST_F(OmniboxPopupHandlerTest, SetScreenOriginSendsOnlyChanges) {
+  testing::InSequence sequence;
+  EXPECT_CALL(page_, SetScreenOrigin(gfx::Point(0, 0)));
+  EXPECT_CALL(page_, SetScreenOrigin(gfx::Point(-100, 20)));
+  // An initial (0, 0) origin is still sent, not treated as unset.
+  handler_->SetScreenOrigin(gfx::Point(0, 0));
+  // The page already has this origin.
+  handler_->SetScreenOrigin(gfx::Point(0, 0));
+  handler_->SetScreenOrigin(gfx::Point(-100, 20));
+  page_.FlushForTesting();
+}
+
 // Sends an input state with `latency_journey` and returns the journey that
 // the page received with it.
 omnibox_popup::mojom::LatencyJourneyPtr SendInputStateWithLatencyJourney(

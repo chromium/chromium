@@ -918,6 +918,79 @@ suite('OmniboxPopupContextualEntrypointWebUIMenuTest', () => {
     assertFalse(menu.useScreenBounds);
   });
 
+  test('PassesScreenOriginFromBrowserToMenu', async () => {
+    const menu = getMenu();
+    // Without an origin from the browser, the menu uses the window's.
+    assertEquals(null, menu.screenOrigin);
+
+    popupCallbackRouter.setScreenOrigin({x: 120, y: 80});
+    await microtasksFinished();
+    assertDeepEquals({x: 120, y: 80}, menu.screenOrigin);
+    assertDeepEquals({x: 120, y: 80}, menu.$.menu.screenOrigin);
+
+    popupCallbackRouter.setScreenOrigin({x: 300, y: 80});
+    await microtasksFinished();
+    assertDeepEquals({x: 300, y: 80}, menu.$.menu.screenOrigin);
+  });
+
+  test('RepositionsOpenMenuWhenScreenOriginChanges', async () => {
+    element.webuiShadowEnabled = false;
+    const host = document.createElement('div');
+    host.setAttribute('unbounded', '');
+    host.style.position = 'relative';
+    host.style.top = '40px';
+    host.style.left = '60px';
+    host.style.width = '400px';
+    document.body.appendChild(host);
+    host.appendChild(element);
+    await microtasksFinished();
+
+    const origScreen = window.screen;
+    let menu: ContextualEntrypointAndMenuElement|null = null;
+    try {
+      Object.defineProperty(window, 'screen', {
+        configurable: true,
+        value: {
+          availLeft: 0,
+          availTop: 0,
+          availWidth: 1200,
+          availHeight: 800,
+        },
+      });
+
+      // Near the top of the screen: plenty of room below the anchor.
+      popupCallbackRouter.setScreenOrigin({x: 100, y: 100});
+      await microtasksFinished();
+
+      menu = await openMenu();
+      const anchor = menu.getMenuAnchor()!;
+      const dialog = menu.$.menu.getDialog();
+      assertTrue(isVisible(dialog));
+      let anchorRect = anchor.getBoundingClientRect();
+      let dialogRect = dialog.getBoundingClientRect();
+      assertTrue(dialogRect.top >= anchorRect.bottom - 1);
+
+      // Shifting `screenOrigin` near the bottom of the screen without resizing
+      // repositions the open menu above the anchor.
+      popupCallbackRouter.setScreenOrigin({x: 100, y: 720});
+      await microtasksFinished();
+      await menu.updateComplete;
+      await microtasksFinished();
+
+      assertTrue(menu.$.menu.open);
+      assertTrue(isVisible(dialog));
+      anchorRect = anchor.getBoundingClientRect();
+      dialogRect = dialog.getBoundingClientRect();
+      assertTrue(dialogRect.bottom <= anchorRect.top + 1);
+    } finally {
+      menu?.closeMenu();
+      Object.defineProperty(window, 'screen', {
+        configurable: true,
+        value: origScreen,
+      });
+    }
+  });
+
   test('UnboundedHostOpensMenuInPlace', async () => {
     // The omnibox hosted in an unbounded element, e.g. in the location bar.
     // The unbounded host draws its own shadow, so `webuiShadowEnabled` is

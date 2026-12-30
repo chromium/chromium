@@ -76,6 +76,7 @@ export class OmniboxPopupContextualEntrypointElement extends
       tabSuggestionsState_: {type: Number},
       recentTabId_: {type: Number},
       inUnboundedHost_: {type: Boolean},
+      screenOrigin_: {type: Object},
     };
   }
 
@@ -102,6 +103,10 @@ export class OmniboxPopupContextualEntrypointElement extends
   private readonly webuiContextMenuEnabled_: boolean =
       getLoadTimeBoolean('webuiContextMenuEnabled', false);
   protected accessor inUnboundedHost_: boolean = false;
+  // The page's origin in screen coordinates, if the browser sent it, e.g.
+  // when the page is hosted in the location bar. See
+  // `ContextualActionMenuElement.screenOrigin`.
+  protected accessor screenOrigin_: {x: number, y: number}|null = null;
 
   private menuExpander_: ContextMenuExpander = new ContextMenuExpander();
   // The unbounded element that hosts the omnibox, if any, e.g. when the
@@ -153,6 +158,14 @@ export class OmniboxPopupContextualEntrypointElement extends
     this.popupListenerIds_ = [
       this.browserProxy_.callbackRouter.onShow.addListener(
           this.onShow_.bind(this)),
+      this.browserProxy_.callbackRouter.setScreenOrigin.addListener(
+          (origin: {x: number, y: number}) => {
+            if (this.screenOrigin_?.x === origin.x &&
+                this.screenOrigin_.y === origin.y) {
+              return;
+            }
+            this.screenOrigin_ = {x: origin.x, y: origin.y};
+          }),
     ];
 
     const callbackRouter = this.searchboxBrowserProxy_.callbackRouter;
@@ -257,6 +270,10 @@ export class OmniboxPopupContextualEntrypointElement extends
         (!this.dropdownIsVisible || !this.showContextEntrypoint_ ||
          !this.showWebUIContextMenu_())) {
       this.menuExpander_.dispose();
+    }
+    if (changedPrivateProperties.has('screenOrigin_') &&
+        this.inUnboundedHost_) {
+      this.repositionOpenMenuForScreenOrigin_();
     }
   }
 
@@ -479,6 +496,24 @@ export class OmniboxPopupContextualEntrypointElement extends
 
   protected onWebUIContextMenuClosed_() {
     this.menuExpander_.onMenuClosed();
+  }
+
+  private repositionOpenMenuForScreenOrigin_() {
+    const entrypoint = this.getContextEntrypointElement();
+    if (!(entrypoint instanceof ContextualEntrypointAndMenuElement) ||
+        !entrypoint.$.menu.open) {
+      return;
+    }
+    // `ContextualActionMenuElement.screenOrigin` isn't reactive, so updating it
+    // doesn't move an already-open menu. Wait for `entrypoint` to push the new
+    // origin down to `entrypoint.$.menu` before repositioning.
+    const screenOrigin = this.screenOrigin_;
+    void entrypoint.updateComplete.then(() => {
+      if (this.isConnected && this.screenOrigin_ === screenOrigin &&
+          entrypoint.isConnected) {
+        entrypoint.repositionMenu();
+      }
+    });
   }
 
   protected onWebUIMenuAddTabContext_(e: CustomEvent<{id: number}>) {

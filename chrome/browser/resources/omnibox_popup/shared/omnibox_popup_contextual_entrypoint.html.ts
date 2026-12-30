@@ -17,7 +17,7 @@ ${this.showContextEntrypoint_ ? html`
           disable-auto-reposition .keepOpenOnResize="${true}"
           .nonModal="${this.inUnboundedHost_}"
           .useScreenBounds="${this.inUnboundedHost_}"
-          .inputState="${this.inputState}"
+          .screenOrigin="${this.screenOrigin_}" .inputState="${this.inputState}"
           .applyContextButtonBackground="${!this.isLensChipShown_}"
           .isOblongShape="${true}"
           .searchboxLayoutMode="${this.searchboxLayoutMode_}"

@@ -275,4 +275,13 @@ interface Page {
   // Focuses the searchbox and enters keyword mode for the default search
   // provider (e.g. via Ctrl+K / Ctrl+E / Cmd+Option+F).
   FocusSearchWithDefaultSearchEngineKeywordMode();
+
+  // Called by the browser with the page's origin in screen DIPs when the
+  // popup is hosted in a view of the browser window (see
+  // `OmniboxPopupLocationBarHost`), and again when it moves. There,
+  // `window.screenX` and `window.screenY` are the browser window's origin,
+  // so the page uses this one to measure the screen space around its
+  // elements, e.g. to place the WebUI context menu. Not called for hosts
+  // whose window the page fills.
+  SetScreenOrigin(gfx.mojom.Point origin);
 };

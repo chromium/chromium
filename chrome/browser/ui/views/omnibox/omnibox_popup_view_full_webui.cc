@@ -803,6 +803,7 @@ bool OmniboxPopupViewFullWebUI::RequestWebUIContextMenu(
 }
 
 void OmniboxPopupViewFullWebUI::OnPopupHandlerReady() {
+  popup_host()->OnPopupHandlerReady();
   if (on_ready_callback_) {
     on_ready_callback_.Run();
   }

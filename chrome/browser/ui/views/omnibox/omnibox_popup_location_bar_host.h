@@ -15,17 +15,19 @@
 #include "base/memory/raw_ptr.h"
 #include "base/memory/raw_ref.h"
 #include "base/memory/weak_ptr.h"
+#include "base/scoped_multi_source_observation.h"
 #include "base/scoped_observation.h"
 #include "base/time/time.h"
 #include "build/build_config.h"
+#include "chrome/browser/ui/location_bar/location_bar.h"
 #include "chrome/browser/ui/views/omnibox/omnibox_popup_content_delegate.h"
 #include "chrome/browser/ui/views/omnibox/omnibox_popup_host.h"
 #include "chrome/browser/ui/views/omnibox/omnibox_popup_webui_pool_host.h"
 #include "content/public/browser/web_contents_observer.h"
 #include "ui/views/view.h"
 #include "ui/views/view_observer.h"
+#include "ui/views/widget/widget_observer.h"
 
-class LocationBar;
 class OmniboxController;
 class OmniboxFullPopupWebUIContent;
 class OmniboxPopupUI;
@@ -41,6 +43,7 @@ class ScopedClosureRunner;
 }  // namespace base
 
 namespace gfx {
+class Rect;
 struct PresentationFeedback;
 }  // namespace gfx
 
@@ -59,8 +62,10 @@ class Widget;
 class OmniboxPopupLocationBarHost final : public OmniboxPopupHost,
                                           public OmniboxPopupContentDelegate,
                                           public OmniboxPopupWebUIPoolHost,
+                                          public LocationBar::Observer,
                                           public content::WebContentsObserver,
-                                          public views::ViewObserver {
+                                          public views::ViewObserver,
+                                          public views::WidgetObserver {
  public:
   // Creates and initializes an `OmniboxPopupLocationBarHost` hosting the
   // content in `host_view`, joining the profile's popup pool and prewarming
@@ -106,6 +111,8 @@ class OmniboxPopupLocationBarHost final : public OmniboxPopupHost,
   void DeactivateAndKillFocus() override;
   // Never defers: the content has no window of its own.
   bool DeferReshowPopup() override;
+  // Sends the page its screen origin, which the new handler hasn't sent yet.
+  void OnPopupHandlerReady() override;
 
   // OmniboxPopupWebUIPoolHost:
   OmniboxPopupState GetSharedPopupKind() const override;
@@ -139,8 +146,16 @@ class OmniboxPopupLocationBarHost final : public OmniboxPopupHost,
       const gfx::Size& prompt_size) override {}
   OmniboxController* GetOmniboxController() override;
 
+  // LocationBar::Observer:
+  // Sends the page its new screen origin when an ancestor moves the location
+  // bar within the widget without changing `host_view_`'s local bounds.
+  void OnLocationBarBoundsChanged() override;
+
   // views::ViewObserver:
   void OnViewBoundsChanged(views::View* observed_view) override;
+  // Re-observes widgets and sends the new screen origin when `host_view_` is
+  // reparented while shown (e.g. entering macOS immersive fullscreen).
+  void OnViewAddedToWidget(views::View* observed_view) override;
   // Runs the Full popup's blur sequence (`OmniboxPopupViewFullWebUI::
   // BlurOmnibox()`) when focus leaves the content, including when the window
   // is deactivated (on Linux, once activation settles; see
@@ -148,6 +163,14 @@ class OmniboxPopupLocationBarHost final : public OmniboxPopupHost,
   void OnViewBlurred(views::View* observed_view) override;
   // Clears views focus that lands on the content while it's hidden.
   void OnViewFocused(views::View* observed_view) override;
+
+  // views::WidgetObserver:
+  // Sends the page its new screen origin when the browser window, or the
+  // widget of `host_view_` if that's another one (e.g. the macOS fullscreen
+  // overlay), moves.
+  void OnWidgetBoundsChanged(views::Widget* widget,
+                             const gfx::Rect& new_bounds) override;
+  void OnWidgetDestroying(views::Widget* widget) override;
 
   // Runs the task that `BlurForFocusLoss()` posts after a deactivation blurs
   // the omnibox, so tests can set up the focus state it sees.
@@ -169,6 +192,13 @@ class OmniboxPopupLocationBarHost final : public OmniboxPopupHost,
   // Sizes the content to `host_view_`'s local bounds and keeps it above the
   // host view's other children.
   void UpdateLayout();
+  // Observes the widget of `host_view_` and its top-level widget, whose moves
+  // move the page on screen, replacing any previously observed widgets.
+  void ObserveWidgets();
+  // While shown, sends the page its origin in screen DIPs. In this host the
+  // page's window is the browser window, so `window.screenX` and
+  // `window.screenY` don't give the page's origin.
+  void SendScreenOrigin();
   // Blurs the omnibox if it's still focused while views focus is outside it.
   void BlurIfFocusLeftOmnibox();
   // Runs the Full popup's blur sequence for views focus leaving the omnibox.
@@ -248,10 +278,14 @@ class OmniboxPopupLocationBarHost final : public OmniboxPopupHost,
   // Active `BlockReleaseForTesting()` scopes.
   size_t release_blockers_for_testing_ = 0;
 
+  base::ScopedObservation<LocationBar, LocationBar::Observer>
+      location_bar_observation_{this};
   base::ScopedObservation<views::View, views::ViewObserver>
       host_view_observation_{this};
   base::ScopedObservation<views::View, views::ViewObserver>
       content_observation_{this};
+  base::ScopedMultiSourceObservation<views::Widget, views::WidgetObserver>
+      widget_observations_{this};
 
   // Set when this host shares its popup with the profile's other windows.
   // Destroyed explicitly before `content_` is cleared in the destructor.

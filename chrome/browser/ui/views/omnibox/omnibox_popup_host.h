@@ -77,6 +77,10 @@ class OmniboxPopupHost {
   // dialog, which belongs to the previous tab's omnibox.
   virtual void OnTabChanged() {}
 
+  // Called once the page's `OmniboxPopupHandler` exists, e.g. after the page
+  // loads or reloads, so the host can send the page state that it pushes.
+  virtual void OnPopupHandlerReady() {}
+
   // Called by `OmniboxPopupView::ReshowPopup()` before it reopens the popup
   // for a draft. Returns true if the host can't show the popup yet, in which
   // case the host calls `ReshowPopup()` again once it can.
