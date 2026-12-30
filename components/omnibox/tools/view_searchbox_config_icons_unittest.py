@@ -4,6 +4,7 @@
 # found in the LICENSE file.
 """Unit tests for view_searchbox_config_icons.py."""
 
+import base64
 import contextlib
 import io
 import json
@@ -388,7 +389,7 @@ if (document.documentElement.hasAttribute('rounded-icons')) {
                 100: {'name': 'BANANA', 'comment': 'Banana emoji icon'},
                 109: {'name': 'PTM_TOOL', 'comment': 'PTM tool icon'},
             }
-            html_out = viewer.generate_html(name, icons, proto_map)
+            html_out = viewer.generate_html(name, icons, proto_map, src_root='')
 
             self.assertIn('searchbox_config Icons Viewer', html_out)
             self.assertIn('id="icons-grid"', html_out)
@@ -451,7 +452,7 @@ if (document.documentElement.hasAttribute('rounded-icons')) {
                 },
             }
         }
-        html_out = viewer.generate_html(tricky_name, icons, {})
+        html_out = viewer.generate_html(tricky_name, icons, {}, src_root='')
 
         self.assertIn(
             '<title>a&amp;b&#x27;c&quot;d`e\\${x}{{JSON_PAYLOAD}}'
@@ -482,7 +483,11 @@ if (document.documentElement.hasAttribute('rounded-icons')) {
             )
             output_path = os.path.join(temp_dir, 'my icons #1 %20.html')
             stdout = io.StringIO()
-            with contextlib.redirect_stdout(stdout):
+            stderr = io.StringIO()
+            with (
+                contextlib.redirect_stdout(stdout),
+                contextlib.redirect_stderr(stderr),
+            ):
                 rc = viewer.main(
                     [
                         '--file',
@@ -568,6 +573,189 @@ if (document.documentElement.hasAttribute('rounded-icons')) {
             self.assertEqual(rc, 0)
             expected_uri = pathlib.Path(os.path.abspath(output_path)).as_uri()
             open_mock.assert_called_once_with(expected_uri)
+
+    def test_generate_html_inlines_appended_resource_images(self):
+        light_svg = (
+            '<svg xmlns="http://www.w3.org/2000/svg"><circle r="10"/></svg>'
+        )
+        dark_svg = (
+            '<svg xmlns="http://www.w3.org/2000/svg"><rect width="10"/></svg>'
+        )
+
+        with tempfile.TemporaryDirectory() as src_root:
+            realbox_dir = os.path.join(
+                src_root, 'chrome', 'app', 'theme', 'google_chrome', 'realbox'
+            )
+            os.makedirs(realbox_dir)
+            _write_temp_file(realbox_dir, 'ptm_tool_light.svg', light_svg)
+            _write_temp_file(realbox_dir, 'ptm_tool_dark.svg', dark_svg)
+
+            iconset_path = _write_temp_file(
+                src_root, 'searchbox_config_icons.html.ts', SAMPLE_ICONSET
+            )
+
+            name, icons = viewer.parse_iconset_file(iconset_path)
+            original_svg = icons['109']['variants']['rounded']['svg']
+            html_out = viewer.generate_html(name, icons, {}, src_root=src_root)
+
+            # Input icons dictionary should not be mutated in place.
+            self.assertEqual(
+                icons['109']['variants']['rounded']['svg'], original_svg
+            )
+
+            payload = _extract_html_payload(html_out)
+            ptm_entry = next(item for item in payload if item['id'] == '109')
+            self.assertEqual(ptm_entry['name'], 'PTM_TOOL')
+
+            expected_light = 'data:image/svg+xml;base64,' + base64.b64encode(
+                light_svg.encode('utf-8')
+            ).decode('ascii')
+            expected_dark = 'data:image/svg+xml;base64,' + base64.b64encode(
+                dark_svg.encode('utf-8')
+            ).decode('ascii')
+            for variant_name in ('rounded', 'default'):
+                svg = ptm_entry['variants'][variant_name]['svg']
+                self.assertNotIn('//resources/', svg)
+                self.assertIn(expected_light, svg)
+                self.assertIn(expected_dark, svg)
+
+    def test_inline_resource_hrefs_handles_webui_and_missing_assets(self):
+        standard_svg = (
+            '<svg xmlns="http://www.w3.org/2000/svg"><path d="M0 0"/></svg>'
+        )
+        logo_svg = (
+            '<svg xmlns="http://www.w3.org/2000/svg"><circle r="5"/></svg>'
+        )
+        with tempfile.TemporaryDirectory() as src_root:
+            webui_dir = os.path.join(
+                src_root, 'ui', 'webui', 'resources', 'images'
+            )
+            os.makedirs(webui_dir)
+            _write_temp_file(webui_dir, 'sample.svg', standard_svg)
+
+            realbox_dir = os.path.join(
+                src_root, 'chrome', 'app', 'theme', 'google_chrome', 'realbox'
+            )
+            os.makedirs(realbox_dir)
+            _write_temp_file(realbox_dir, 'logo.svg', logo_svg)
+
+            svg_in = (
+                '<image href="//resources/images/sample.svg"/>'
+                "<image xlink:href='chrome://resources/"
+                "cr_components/searchbox/icons/logo.svg?v=1#icon'/>"
+                '<image href="//resources/images/missing.svg"/>'
+                '<image href="//resources/../../etc/passwd"/>'
+            )
+            stderr = io.StringIO()
+            warned_urls = set()
+            with contextlib.redirect_stderr(stderr):
+                svg_out = viewer.inline_resource_hrefs(
+                    svg_in, src_root, warned_urls=warned_urls
+                )
+                # Second call with same warned_urls deduplicates stderr output.
+                viewer.inline_resource_hrefs(
+                    '<image href="//resources/images/missing.svg"/>',
+                    src_root,
+                    warned_urls=warned_urls,
+                )
+
+            expected_std = 'data:image/svg+xml;base64,' + base64.b64encode(
+                standard_svg.encode('utf-8')
+            ).decode('ascii')
+            expected_logo = 'data:image/svg+xml;base64,' + base64.b64encode(
+                logo_svg.encode('utf-8')
+            ).decode('ascii')
+            self.assertIn(f'href="{expected_std}"', svg_out)
+            self.assertIn(f"xlink:href='{expected_logo}'", svg_out)
+            self.assertIn('href="//resources/images/missing.svg"', svg_out)
+            self.assertIn('href="//resources/../../etc/passwd"', svg_out)
+            self.assertEqual(
+                stderr.getvalue().count('//resources/images/missing.svg'), 1
+            )
+            self.assertIn('//resources/../../etc/passwd', stderr.getvalue())
+
+    def test_resolve_resource_path_rejects_escapes(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            src_root = os.path.join(temp_dir, 'src')
+            ui_dir = os.path.join(src_root, 'ui')
+            images_dir = os.path.join(ui_dir, 'webui', 'resources', 'images')
+            os.makedirs(images_dir)
+            # Real files outside the replacement directories, so that only the
+            # checks in resolve_resource_path() keep them from resolving.
+            _write_temp_file(ui_dir, 'secret.svg', '<svg/>')
+            outside = _write_temp_file(temp_dir, 'outside.svg', '<svg/>')
+
+            for url in (
+                '//resources/../../secret.svg',
+                '//resources/images/../../../secret.svg',
+            ):
+                with self.subTest(url=url):
+                    self.assertIsNone(
+                        viewer.resolve_resource_path(url, src_root)
+                    )
+
+            try:
+                os.symlink(outside, os.path.join(images_dir, 'link.svg'))
+            except (OSError, NotImplementedError) as e:
+                self.skipTest(f'Cannot create symlinks: {e}')
+            self.assertIsNone(
+                viewer.resolve_resource_path(
+                    '//resources/images/link.svg', src_root
+                )
+            )
+
+    def test_generate_html_warns_once_per_unresolved_resource(self):
+        with tempfile.TemporaryDirectory() as src_root:
+            iconset_path = _write_temp_file(
+                src_root, 'searchbox_config_icons.html.ts', SAMPLE_ICONSET
+            )
+            name, icons = viewer.parse_iconset_file(iconset_path)
+            stderr = io.StringIO()
+            with contextlib.redirect_stderr(stderr):
+                html_out = viewer.generate_html(
+                    name, icons, {}, src_root=src_root
+                )
+
+        payload = _extract_html_payload(html_out)
+        ptm_entry = next(item for item in payload if item['id'] == '109')
+        # The icon is rendered into both variants, but each unresolved URL is
+        # reported once and stays in the output as-is.
+        for file_name in ('ptm_tool_light.svg', 'ptm_tool_dark.svg'):
+            url = f'//resources/cr_components/searchbox/icons/{file_name}'
+            self.assertEqual(stderr.getvalue().count(url), 1)
+            for variant_name in ('rounded', 'default'):
+                self.assertIn(url, ptm_entry['variants'][variant_name]['svg'])
+
+    def test_resolve_resource_path_falls_back_to_webui_resources(self):
+        with tempfile.TemporaryDirectory() as src_root:
+            icons_subpath = ('cr_components', 'searchbox', 'icons')
+            realbox_dir = os.path.join(
+                src_root, 'chrome', 'app', 'theme', 'google_chrome', 'realbox'
+            )
+            webui_icons_dir = os.path.join(
+                src_root, 'ui', 'webui', 'resources', *icons_subpath
+            )
+            os.makedirs(realbox_dir)
+            os.makedirs(webui_icons_dir)
+            branded = _write_temp_file(realbox_dir, 'branded.svg', '<svg/>')
+            public = _write_temp_file(webui_icons_dir, 'public.svg', '<svg/>')
+            # Present in both directories; the Chrome-branded copy wins.
+            both = _write_temp_file(realbox_dir, 'both.svg', '<svg/>')
+            _write_temp_file(webui_icons_dir, 'both.svg', '<svg/>')
+
+            url_dir = '//resources/' + '/'.join(icons_subpath)
+            for file_name, expected in (
+                ('branded.svg', branded),
+                ('public.svg', public),
+                ('both.svg', both),
+                ('missing.svg', None),
+            ):
+                resolved = viewer.resolve_resource_path(
+                    f'{url_dir}/{file_name}', src_root
+                )
+                self.assertEqual(
+                    resolved, expected and os.path.realpath(expected)
+                )
 
 
 if __name__ == '__main__':

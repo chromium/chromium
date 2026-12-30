@@ -11,11 +11,14 @@ inspect and verify icons.
 """
 
 import argparse
+import base64
 import html
 import html.parser
 import json
+import mimetypes
 import os
 import pathlib
+import posixpath
 import re
 import sys
 import tempfile
@@ -25,6 +28,44 @@ DEFAULT_ICONSET_PATH = (
     'ui/webui/resources/cr_components/composebox/searchbox_config_icons.html.ts'
 )
 DEFAULT_PROTO_PATH = 'third_party/omnibox_proto/icon_resource_ids.proto'
+
+# (URL path prefix, src-relative directory) pairs used to find the source file
+# behind a WebUI //resources/ URL. For each pair whose prefix matches, the
+# prefix is replaced with the directory; the first pair that yields an existing
+# file wins, so specific prefixes must precede the '' catch-all.
+#
+# //resources/ URLs mirror ui/webui/resources/, except where
+# ui/webui/resources/cr_components/searchbox/icons/BUILD.gn serves files from
+# another directory. The only such files the icon set references today are the
+# Chrome-branded PTM_TOOL images, which chrome_branded_build_grdp serves from
+# chrome/app/theme/google_chrome/realbox. That directory exists only in
+# src-internal checkouts; elsewhere those hrefs stay unresolved. Add a pair
+# only if the icon set starts referencing a file that BUILD.gn serves from yet
+# another directory. Hrefs that do not resolve are left untouched and reported
+# on stderr.
+RESOURCE_PATH_PREFIX_REPLACEMENTS = (
+    (
+        'cr_components/searchbox/icons/',
+        'chrome/app/theme/google_chrome/realbox',
+    ),
+    ('', 'ui/webui/resources'),
+)
+
+_MIME_TYPES = {
+    '.svg': 'image/svg+xml',
+    '.png': 'image/png',
+    '.webp': 'image/webp',
+    '.jpg': 'image/jpeg',
+    '.jpeg': 'image/jpeg',
+    '.gif': 'image/gif',
+}
+
+_RESOURCE_HREF_RE = re.compile(
+    r'''(?P<attr>(?:xlink:)?href\s*=\s*)'''
+    r'''(?P<quote>["'])'''
+    r'''(?P<url>(?:chrome:)?//resources/[^"']+)'''
+    r'''(?P=quote)'''
+)
 
 # Matches TS/JS comments (skipped) or getTrustedHTML template literals.
 _TS_TOKEN_RE = re.compile(
@@ -101,6 +142,80 @@ def parse_proto_enums(proto_path):
             comment_lines = []
 
     return id_to_name
+
+
+def resolve_resource_path(resource_url, src_root):
+    """Resolves a WebUI //resources/ URL to a local file under src_root.
+
+    Returns None if the URL does not name a file inside one of the
+    RESOURCE_PATH_PREFIX_REPLACEMENTS directories.
+    """
+    if not src_root:
+        return None
+
+    prefix_match = re.match(r'^(?:chrome:)?//resources/(.+)$', resource_url)
+    if not prefix_match:
+        return None
+
+    rel_path = prefix_match.group(1).split('?', 1)[0].split('#', 1)[0]
+    normalized = posixpath.normpath(rel_path)
+    # Reject lexical escapes before touching the filesystem.
+    if normalized.startswith('/') or '..' in normalized.split('/'):
+        return None
+
+    for url_prefix, src_dir in RESOURCE_PATH_PREFIX_REPLACEMENTS:
+        if not normalized.startswith(url_prefix):
+            continue
+        subpath = normalized[len(url_prefix) :]
+        base_dir = os.path.realpath(os.path.join(src_root, src_dir))
+        candidate = os.path.realpath(
+            os.path.join(base_dir, *subpath.split('/'))
+        )
+        # realpath + commonpath also rejects symlinks that point outside
+        # base_dir. commonpath raises ValueError across Windows drives, so
+        # compare drives first.
+        if (
+            os.path.splitdrive(base_dir)[0] == os.path.splitdrive(candidate)[0]
+            and os.path.commonpath([base_dir, candidate]) == base_dir
+            and os.path.isfile(candidate)
+        ):
+            return candidate
+
+    return None
+
+
+def inline_resource_hrefs(svg_content, src_root, warned_urls=None):
+    """Replaces //resources/ image hrefs in SVG markup with inline data URIs."""
+    if not src_root or '//resources/' not in svg_content:
+        return svg_content
+
+    def _replace_match(match):
+        url = match.group('url')
+        file_path = resolve_resource_path(url, src_root)
+        if not file_path:
+            if warned_urls is None or url not in warned_urls:
+                if warned_urls is not None:
+                    warned_urls.add(url)
+                print(
+                    f'Warning: Could not resolve WebUI resource: {url}',
+                    file=sys.stderr,
+                )
+            return match.group(0)
+
+        ext = os.path.splitext(file_path)[1].lower()
+        mime_type = (
+            _MIME_TYPES.get(ext)
+            or mimetypes.guess_type(file_path)[0]
+            or 'application/octet-stream'
+        )
+        with open(file_path, 'rb') as f:
+            encoded = base64.b64encode(f.read()).decode('ascii')
+
+        attr = match.group('attr')
+        quote = match.group('quote')
+        return f'{attr}{quote}data:{mime_type};base64,{encoded}{quote}'
+
+    return _RESOURCE_HREF_RE.sub(_replace_match, svg_content)
 
 
 class _IconsetGroupParser(html.parser.HTMLParser):
@@ -364,7 +479,7 @@ def parse_iconset_file(file_path):
     return iconset_name, icons
 
 
-def _build_icons_data(icons, proto_map, camel_case=False):
+def _build_icons_data(icons, proto_map, camel_case=False, src_root=None):
     """Builds sorted, resolved icon metadata dicts for output."""
 
     def _sort_key(item):
@@ -374,6 +489,7 @@ def _build_icons_data(icons, proto_map, camel_case=False):
         return (1, 0, icon_id)
 
     id_key = 'intId' if camel_case else 'int_id'
+    warned_urls = set()
     icons_data = []
     for icon_id, d in sorted(icons.items(), key=_sort_key):
         name = icon_id
@@ -386,13 +502,15 @@ def _build_icons_data(icons, proto_map, camel_case=False):
             if c_match:
                 name = c_match.group(1)
 
-        rendered_variants = {
-            variant_name: {
+        rendered_variants = {}
+        for variant_name, variant in d['variants'].items():
+            svg = inline_resource_hrefs(
+                variant['svg'], src_root, warned_urls=warned_urls
+            )
+            rendered_variants[variant_name] = {
                 'viewBox': variant['viewBox'],
-                'svg': variant['svg'],
+                'svg': svg,
             }
-            for variant_name, variant in d['variants'].items()
-        }
 
         icons_data.append(
             {
@@ -407,7 +525,9 @@ def _build_icons_data(icons, proto_map, camel_case=False):
     return icons_data
 
 
-def generate_html(iconset_name, icons, proto_map=None, template_path=None):
+def generate_html(
+    iconset_name, icons, proto_map=None, template_path=None, src_root=None
+):
     """Generates a self-contained, interactive HTML icon viewer.
 
     Args:
@@ -416,6 +536,9 @@ def generate_html(iconset_name, icons, proto_map=None, template_path=None):
       proto_map: Optional dictionary mapping integer IDs to proto enum names.
       template_path: Optional path to an HTML template file. Defaults to
         view_searchbox_config_icons_template.html in the same directory.
+      src_root: Optional Chromium src root used to inline //resources/ assets
+        as data URIs for offline viewing. Defaults to the checkout containing
+        this script. Pass '' to disable inlining.
 
     Returns:
       HTML string for the viewer page.
@@ -429,13 +552,18 @@ def generate_html(iconset_name, icons, proto_map=None, template_path=None):
             'view_searchbox_config_icons_template.html',
         )
 
+    if src_root is None:
+        src_root = _DEFAULT_SRC_ROOT
+
     if not os.path.isfile(template_path):
         raise FileNotFoundError(f'Template file not found: {template_path}')
 
     with open(template_path, 'r', encoding='utf-8') as f:
         template = f.read()
 
-    icons_data = _build_icons_data(icons, proto_map, camel_case=True)
+    icons_data = _build_icons_data(
+        icons, proto_map, camel_case=True, src_root=src_root
+    )
     all_variants = {v for d in icons_data for v in d['variants']}
     has_variants = len(all_variants) > 1
 
@@ -524,7 +652,9 @@ def main(argv=None):
         print(json.dumps(output_dict, indent=2))
         return 0
 
-    html_content = generate_html(iconset_name, icons, proto_map)
+    html_content = generate_html(
+        iconset_name, icons, proto_map, src_root=src_root
+    )
 
     output_path = args.output
     if not output_path:
