@@ -13,6 +13,7 @@
 #include "base/containers/flat_set.h"
 #include "base/functional/callback.h"
 #include "base/functional/callback_helpers.h"
+#include "base/functional/function_ref.h"
 #include "base/types/expected.h"
 #include "base/unguessable_token.h"
 #include "build/build_config.h"
@@ -58,6 +59,7 @@ namespace mojom {
 class Page;
 }  // namespace mojom
 
+class ContextualTasksUIBase;
 class ContextualTasksUIInterface;
 class ContextualTasksService;
 class ContextualTasksWebContentsUserData;
@@ -442,6 +444,36 @@ content::WebContents* OpenURLFromSidePanel(
     const content::OpenURLParams& params,
     base::OnceCallback<void(content::NavigationHandle&)>
         navigation_handle_callback);
+
+// Synchronizes `toolbar_ui` with `wc`'s visible or last-committed URL (or
+// resets it when `wc` is null or showing an error document).
+void UpdateToolbarStateFromWebContents(BrowserWindowInterface* browser_window,
+                                       content::WebContents* wc,
+                                       ContextualTasksUIBase* toolbar_ui,
+                                       bool use_last_committed_url = false);
+
+// Updates `toolbar_ui`'s thread title when the synced title changes for `wc`.
+void UpdateToolbarThreadTitleFromWebContents(
+    BrowserWindowInterface* browser_window,
+    content::WebContents* wc,
+    ContextualTasksUIBase* toolbar_ui);
+
+// Returns whether the task associated with `wc` is currently waiting for its
+// initial thread URL to be generated.
+bool IsTaskWaitingForUrl(BrowserWindowInterface* browser_window,
+                         content::WebContents* wc);
+
+// Shared `WebContentsObserver::DidFinishNavigation()` handler for side panel
+// hosts. Returns true when a non-error primary main-frame navigation committed
+// and updated `toolbar_ui`.
+bool HandleSidePanelDidFinishNavigation(
+    content::NavigationHandle* navigation_handle,
+    BrowserWindowInterface* browser_window,
+    content::WebContents* wc,
+    ContextualTasksUIBase* toolbar_ui,
+    bool& ignore_next_stop_loading_for_about_blank,
+    base::FunctionRef<void()> hide_ghost_loader);
+
 }  // namespace contextual_tasks
 
 #endif  // CHROME_BROWSER_CONTEXTUAL_TASKS_CONTEXTUAL_TASKS_UTILS_H_

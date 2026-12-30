@@ -12,6 +12,7 @@
 #include "base/check.h"
 #include "base/containers/fixed_flat_map.h"
 #include "base/feature_list.h"
+#include "base/functional/function_ref.h"
 #include "base/logging.h"
 #include "base/memory/weak_ptr.h"
 #include "base/metrics/histogram_functions.h"
@@ -25,15 +26,18 @@
 #include "base/uuid.h"
 #include "build/build_config.h"
 #include "chrome/browser/autocomplete/aim_eligibility_service_factory.h"
+#include "chrome/browser/contextual_search/contextual_search_web_contents_helper.h"
 #include "chrome/browser/contextual_tasks/aim_message_poster.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks.mojom.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_eligibility_manager.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_panel_controller.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_panel_host.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_ui.h"
+#include "chrome/browser/contextual_tasks/contextual_tasks_ui_base.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_ui_interface.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_ui_service.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_ui_service_factory.h"
+#include "chrome/browser/contextual_tasks/contextual_tasks_web_contents_user_data.h"
 #include "chrome/browser/contextual_tasks/entry_point_eligibility_manager.h"
 #include "chrome/browser/contextual_tasks/site_exclusion_detail.h"
 #include "chrome/browser/profiles/profile.h"
@@ -61,7 +65,6 @@
 #if !BUILDFLAG(IS_ANDROID)
 #include "build/branding_buildflags.h"
 #include "chrome/browser/contextual_tasks/active_task_context_provider.h"
-#include "chrome/browser/contextual_tasks/contextual_tasks_web_contents_user_data.h"
 #include "chrome/browser/ui/actions/chrome_action_id.h"
 #include "chrome/browser/ui/browser_actions.h"
 #include "chrome/browser/ui/contextual_search/tab_contextualization_controller.h"
@@ -1515,6 +1518,171 @@ content::WebContents* OpenURLFromSidePanel(
     return new_contents;
   }
   return nullptr;
+}
+
+namespace {
+
+std::optional<std::string> ResolveToolbarThreadTitle(content::WebContents* wc,
+                                                     const GURL& url,
+                                                     bool is_ai_url) {
+  if (!is_ai_url || !wc) {
+    return std::nullopt;
+  }
+  if (url == wc->GetLastCommittedURL()) {
+    if (auto* user_data =
+            ContextualTasksWebContentsUserData::FromWebContents(wc)) {
+      if (std::optional<std::string> synced_title =
+              user_data->GetSyncedThreadTitle()) {
+        return synced_title;
+      }
+      if (user_data->GetPageState() ==
+          ContextualTasksWebContentsUserData::PageState::kZeroState) {
+        return std::nullopt;
+      }
+    }
+  }
+  std::string query_value;
+  if (net::GetValueForKeyInQuery(url, "q", &query_value)) {
+    std::string trimmed = base::UTF16ToUTF8(
+        base::TrimWhitespace(base::UTF8ToUTF16(query_value), base::TRIM_ALL));
+    if (!trimmed.empty()) {
+      return trimmed;
+    }
+  }
+  return std::nullopt;
+}
+
+void UpdateToolbarStateForUrl(content::WebContents* wc,
+                              const GURL& url,
+                              ContextualTasksUiService* ui_service,
+                              ContextualTasksUIBase* toolbar_ui) {
+  const bool is_ai_url = ui_service && ui_service->IsAiUrl(url);
+  toolbar_ui->SetIsAiPage(is_ai_url);
+  toolbar_ui->UpdateProfileIndicator(url);
+  toolbar_ui->SetThreadTitle(ResolveToolbarThreadTitle(wc, url, is_ai_url));
+}
+
+}  // namespace
+
+void UpdateToolbarStateFromWebContents(BrowserWindowInterface* browser_window,
+                                       content::WebContents* wc,
+                                       ContextualTasksUIBase* toolbar_ui,
+                                       bool use_last_committed_url) {
+  if (!toolbar_ui) {
+    return;
+  }
+
+  if (!wc || !browser_window || !browser_window->GetProfile()) {
+    toolbar_ui->SetIsAiPage(false);
+    toolbar_ui->SetThreadTitle(std::nullopt);
+    toolbar_ui->UpdateProfileIndicator(GURL());
+    return;
+  }
+
+  const GURL& url =
+      use_last_committed_url ? wc->GetLastCommittedURL() : wc->GetVisibleURL();
+  if (url == wc->GetLastCommittedURL() && wc->GetPrimaryMainFrame() &&
+      wc->GetPrimaryMainFrame()->IsErrorDocument()) {
+    toolbar_ui->SetIsAiPage(false);
+    toolbar_ui->SetThreadTitle(std::nullopt);
+    toolbar_ui->UpdateProfileIndicator(GURL());
+    return;
+  }
+
+  auto* ui_service = ContextualTasksUiServiceFactory::GetForBrowserContext(
+      browser_window->GetProfile());
+  UpdateToolbarStateForUrl(wc, url, ui_service, toolbar_ui);
+}
+
+void UpdateToolbarThreadTitleFromWebContents(
+    BrowserWindowInterface* browser_window,
+    content::WebContents* wc,
+    ContextualTasksUIBase* toolbar_ui) {
+  if (!toolbar_ui || !wc || !browser_window || !browser_window->GetProfile()) {
+    return;
+  }
+  if (wc->GetPrimaryMainFrame() &&
+      wc->GetPrimaryMainFrame()->IsErrorDocument()) {
+    toolbar_ui->SetThreadTitle(std::nullopt);
+    return;
+  }
+  auto* ui_service = ContextualTasksUiServiceFactory::GetForBrowserContext(
+      browser_window->GetProfile());
+  const GURL& url = wc->GetLastCommittedURL();
+  const bool is_ai_url = ui_service && ui_service->IsAiUrl(url);
+  toolbar_ui->SetThreadTitle(ResolveToolbarThreadTitle(wc, url, is_ai_url));
+}
+
+bool IsTaskWaitingForUrl(BrowserWindowInterface* browser_window,
+                         content::WebContents* wc) {
+  if (!browser_window || !browser_window->GetProfile() || !wc) {
+    return false;
+  }
+  auto* ui_service = ContextualTasksUiServiceFactory::GetForBrowserContext(
+      browser_window->GetProfile());
+  auto* helper = ContextualSearchWebContentsHelper::FromWebContents(wc);
+  return ui_service && helper && helper->task_id().has_value() &&
+         ui_service->IsTaskWaitingForUrl(helper->task_id().value());
+}
+
+bool HandleSidePanelDidFinishNavigation(
+    content::NavigationHandle* navigation_handle,
+    BrowserWindowInterface* browser_window,
+    content::WebContents* wc,
+    ContextualTasksUIBase* toolbar_ui,
+    bool& ignore_next_stop_loading_for_about_blank,
+    base::FunctionRef<void()> hide_ghost_loader) {
+  if (!navigation_handle->IsInPrimaryMainFrame()) {
+    return false;
+  }
+
+  if (!navigation_handle->IsSameDocument()) {
+    const GURL& url = navigation_handle->GetURL();
+    if (url.is_empty() || url.IsAboutBlank()) {
+      ignore_next_stop_loading_for_about_blank = true;
+      return false;
+    }
+  }
+
+  if (!navigation_handle->HasCommitted()) {
+    if (!navigation_handle->IsSameDocument()) {
+      UpdateToolbarStateFromWebContents(browser_window, wc, toolbar_ui,
+                                        /*use_last_committed_url=*/true);
+      if (IsTaskWaitingForUrl(browser_window, wc)) {
+        return false;
+      }
+      hide_ghost_loader();
+    }
+    return false;
+  }
+
+  if (navigation_handle->IsErrorPage()) {
+    if (toolbar_ui) {
+      toolbar_ui->SetIsAiPage(false);
+      toolbar_ui->SetThreadTitle(std::nullopt);
+      toolbar_ui->UpdateProfileIndicator(GURL());
+    }
+    if (IsTaskWaitingForUrl(browser_window, wc)) {
+      return false;
+    }
+    hide_ghost_loader();
+    return false;
+  }
+
+  if (!toolbar_ui) {
+    return false;
+  }
+
+  ContextualTasksUiService* ui_service = nullptr;
+  if (browser_window && browser_window->GetProfile()) {
+    ui_service = ContextualTasksUiServiceFactory::GetForBrowserContext(
+        browser_window->GetProfile());
+  }
+
+  UpdateToolbarStateForUrl(wc, navigation_handle->GetURL(), ui_service,
+                           toolbar_ui);
+  toolbar_ui->MaybeTriggerPinningPromo();
+  return true;
 }
 
 }  // namespace contextual_tasks
