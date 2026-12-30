@@ -54,6 +54,7 @@
 #include "content/public/test/browser_task_environment.h"
 #include "crypto/process_bound_string.h"
 #include "device/fido/public/features.h"
+#include "google_apis/gaia/core_account_id.h"
 #include "google_apis/gaia/gaia_id.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -684,7 +685,17 @@ TEST_F(GpmPinServiceTest, SetPinChecksNonNullCallback) {
   service.Shutdown();
 }
 
-std::vector<CoreAccountInfo> MakeIncompleteAccounts(
+struct AccountCase {
+  const char* label;
+  CoreAccountInfo account;
+};
+
+// `IdentityManager` enforces non-empty `gaia` and `account_id` on desktop
+// (`kGaiaAccountIdEnforcement` / `PrimaryAccountManager`), so these cases test
+// caller-side incomplete `CoreAccountInfo` and mismatched `account_id`
+// rejection, while the `empty()` guards in `IsCurrentPrimaryAccount()` provide
+// defense-in-depth if `IdentityManager` ever returns an incomplete account.
+std::vector<AccountCase> MakeInvalidOrMismatchedAccounts(
     const CoreAccountInfo& primary) {
   CoreAccountInfo missing_gaia;
   missing_gaia.account_id = primary.account_id;
@@ -694,10 +705,19 @@ std::vector<CoreAccountInfo> MakeIncompleteAccounts(
   missing_account_id.gaia = primary.gaia;
   missing_account_id.email = primary.email;
 
-  return {missing_gaia, missing_account_id};
+  CoreAccountInfo mismatched_account_id = primary;
+  mismatched_account_id.account_id =
+      CoreAccountId::FromGaiaId(GaiaId("other-account-id"));
+
+  return {
+      {"MissingGaia", std::move(missing_gaia)},
+      {"MissingAccountId", std::move(missing_account_id)},
+      {"MismatchedAccountId", std::move(mismatched_account_id)},
+  };
 }
 
-TEST_F(GpmPinServiceTest, HasCachedPinReturnsNulloptForIncompleteAccount) {
+TEST_F(GpmPinServiceTest,
+       HasCachedPinReturnsNulloptForIncompleteOrMismatchedAccount) {
   signin::IdentityTestEnvironment identity_env;
   identity_env.MakePrimaryAccountAvailable("user@example.com",
                                            signin::ConsentLevel::kSignin);
@@ -709,10 +729,11 @@ TEST_F(GpmPinServiceTest, HasCachedPinReturnsNulloptForIncompleteAccount) {
   raw_client->SetCachedPinState(primary.gaia, MakePinState());
   GpmPinService service(identity_env.identity_manager(), std::move(client));
 
-  for (const CoreAccountInfo& account : MakeIncompleteAccounts(primary)) {
-    SCOPED_TRACE(account.gaia.empty() ? "MissingGaia" : "MissingAccountId");
+  for (const AccountCase& test_case :
+       MakeInvalidOrMismatchedAccounts(primary)) {
+    SCOPED_TRACE(test_case.label);
     base::test::TestFuture<std::optional<bool>> future;
-    service.HasCachedPin(account, future.GetCallback());
+    service.HasCachedPin(test_case.account, future.GetCallback());
     EXPECT_FALSE(future.IsReady());
     EXPECT_EQ(future.Take(), std::nullopt);
   }
@@ -721,7 +742,7 @@ TEST_F(GpmPinServiceTest, HasCachedPinReturnsNulloptForIncompleteAccount) {
   service.Shutdown();
 }
 
-TEST_F(GpmPinServiceTest, SetPinReturnsFalseForIncompleteAccount) {
+TEST_F(GpmPinServiceTest, SetPinReturnsFalseForIncompleteOrMismatchedAccount) {
   signin::IdentityTestEnvironment identity_env;
   identity_env.MakePrimaryAccountAvailable("user@example.com",
                                            signin::ConsentLevel::kSignin);
@@ -731,10 +752,12 @@ TEST_F(GpmPinServiceTest, SetPinReturnsFalseForIncompleteAccount) {
   GpmPinService service(identity_env.identity_manager(),
                         /*trusted_vault_gpm_pin_client=*/nullptr);
 
-  for (const CoreAccountInfo& account : MakeIncompleteAccounts(primary)) {
-    SCOPED_TRACE(account.gaia.empty() ? "MissingGaia" : "MissingAccountId");
+  for (const AccountCase& test_case :
+       MakeInvalidOrMismatchedAccounts(primary)) {
+    SCOPED_TRACE(test_case.label);
     base::test::TestFuture<bool> future;
-    service.SetPin(account, GpmPin(crypto::ProcessBoundString("123456")),
+    service.SetPin(test_case.account,
+                   GpmPin(crypto::ProcessBoundString("123456")),
                    future.GetCallback());
     EXPECT_FALSE(future.IsReady());
     EXPECT_FALSE(future.Take());
