@@ -4,7 +4,9 @@
 
 #include "content/browser/android/text_suggestion_host_android.h"
 
-#include "base/android/jni_array.h"
+#include <string>
+#include <vector>
+
 #include "base/android/jni_string.h"
 #include "base/functional/bind.h"
 #include "content/browser/android/text_suggestion_host_mojo_impl_android.h"
@@ -14,6 +16,7 @@
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/web_contents.h"
 #include "services/service_manager/public/cpp/interface_provider.h"
+#include "third_party/jni_zero/default_conversions.h"
 #include "third_party/jni_zero/jni_zero.h"
 #include "ui/gfx/android/view_configuration.h"
 
@@ -22,9 +25,6 @@
 #include "content/public/android/content_jni_headers/TextSuggestionHost_jni.h"
 #include "content/public/android/content_jni_headers/TextSuggestionPopupController_jni.h"
 
-using base::android::ConvertJavaStringToUTF8;
-using base::android::ConvertUTF8ToJavaString;
-using base::android::ToJavaArrayOfStrings;
 using jni_zero::AttachCurrentThread;
 using jni_zero::JavaRef;
 using jni_zero::ScopedJavaLocalRef;
@@ -85,14 +85,12 @@ TextSuggestionHostAndroid::EnsureJavaHost(JNIEnv* env,
 }
 
 void TextSuggestionHostAndroid::ApplySpellCheckSuggestion(
-    JNIEnv* env,
-    JavaRef<jstring> replacement) {
+    const std::string& replacement) {
   const mojo::Remote<blink::mojom::TextSuggestionBackend>&
       text_suggestion_backend = GetTextSuggestionBackend();
   if (!text_suggestion_backend)
     return;
-  text_suggestion_backend->ApplySpellCheckSuggestion(
-      ConvertJavaStringToUTF8(env, replacement));
+  text_suggestion_backend->ApplySpellCheckSuggestion(replacement);
 }
 
 void TextSuggestionHostAndroid::ApplyTextSuggestion(int marker_tag,
@@ -113,14 +111,12 @@ void TextSuggestionHostAndroid::DeleteActiveSuggestionRange() {
 }
 
 void TextSuggestionHostAndroid::OnNewWordAddedToDictionary(
-    JNIEnv* env,
-    JavaRef<jstring> word) {
+    const std::string& word) {
   const mojo::Remote<blink::mojom::TextSuggestionBackend>&
       text_suggestion_backend = GetTextSuggestionBackend();
   if (!text_suggestion_backend)
     return;
-  text_suggestion_backend->OnNewWordAddedToDictionary(
-      ConvertJavaStringToUTF8(env, word));
+  text_suggestion_backend->OnNewWordAddedToDictionary(word);
 }
 
 void TextSuggestionHostAndroid::OnSuggestionMenuClosed() {
@@ -161,9 +157,8 @@ void TextSuggestionHostAndroid::ShowSpellCheckSuggestionMenu(
     return;
   }
   TextSuggestionPopupControllerJni::showSpellCheckSuggestionMenu(
-      env, jweb_contents, host, caret_x, caret_y,
-      ConvertUTF8ToJavaString(env, marked_text),
-      ToJavaArrayOfStrings(env, suggestion_strings));
+      env, jweb_contents, host, caret_x, caret_y, marked_text,
+      suggestion_strings);
 }
 
 void TextSuggestionHostAndroid::ShowTextSuggestionMenu(
@@ -201,15 +196,13 @@ void TextSuggestionHostAndroid::ShowTextSuggestionMenu(
     const blink::mojom::TextSuggestionPtr& suggestion_ptr = suggestions[i];
     SuggestionInfoJni::createSuggestionInfoAndPutInArray(
         env, jsuggestion_infos, i, suggestion_ptr->marker_tag,
-        suggestion_ptr->suggestion_index,
-        ConvertUTF8ToJavaString(env, suggestion_ptr->prefix),
-        ConvertUTF8ToJavaString(env, suggestion_ptr->suggestion),
-        ConvertUTF8ToJavaString(env, suggestion_ptr->suffix));
+        suggestion_ptr->suggestion_index, suggestion_ptr->prefix,
+        suggestion_ptr->suggestion, suggestion_ptr->suffix);
   }
 
   TextSuggestionPopupControllerJni::showTextSuggestionMenu(
-      env, jweb_contents, host, caret_x, caret_y,
-      ConvertUTF8ToJavaString(env, marked_text), jsuggestion_infos);
+      env, jweb_contents, host, caret_x, caret_y, marked_text,
+      jsuggestion_infos);
 }
 
 void TextSuggestionHostAndroid::StartSuggestionMenuTimer() {

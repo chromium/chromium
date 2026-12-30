@@ -10,6 +10,7 @@ import androidx.annotation.VisibleForTesting;
 
 import org.jni_zero.CalledByNative;
 import org.jni_zero.JNINamespace;
+import org.jni_zero.JniType;
 
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
@@ -111,14 +112,14 @@ public class DropDataAndroid {
     @VisibleForTesting
     @CalledByNative
     static DropDataAndroid create(
-            @Nullable String text,
-            @Nullable GURL gurl,
-            byte @Nullable [] imageContent,
-            @Nullable String imageContentExtension,
-            @Nullable String imageFilename,
-            @Nullable String customData,
-            @Nullable String effectAllowed,
-            @Nullable String dragId) {
+            @JniType("std::optional<std::u16string_view>") @Nullable String text,
+            @JniType("const GURL*") @Nullable GURL gurl,
+            @JniType("std::optional<base::span<const uint8_t>>") byte @Nullable [] imageContent,
+            @JniType("std::optional<std::string_view>") @Nullable String imageContentExtension,
+            @JniType("std::optional<std::string>") @Nullable String imageFilename,
+            @JniType("std::optional<std::string>") @Nullable String customData,
+            @JniType("std::optional<std::u16string>") @Nullable String effectAllowed,
+            @JniType("std::optional<std::string>") @Nullable String dragId) {
         return new DropDataAndroid(
                 text,
                 gurl,

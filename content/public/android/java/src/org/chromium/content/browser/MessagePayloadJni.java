@@ -9,6 +9,7 @@ import android.system.ErrnoException;
 import org.jni_zero.CalledByNative;
 import org.jni_zero.CalledByNativeForTesting;
 import org.jni_zero.JNINamespace;
+import org.jni_zero.JniType;
 
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
@@ -29,17 +30,18 @@ final class MessagePayloadJni {
     }
 
     @CalledByNative
-    private static MessagePayload createFromString(@Nullable String string) {
+    private static MessagePayload createFromString(@JniType("std::u16string") String string) {
         return new MessagePayload(string);
     }
 
     @CalledByNative
-    private static @Nullable String getAsString(MessagePayload payload) {
+    private static @JniType("std::u16string") @Nullable String getAsString(MessagePayload payload) {
         return payload.getAsString();
     }
 
     @CalledByNative
-    private static MessagePayload createFromArrayBuffer(byte[] arrayBuffer) {
+    private static MessagePayload createFromArrayBuffer(
+            @JniType("base::span<const uint8_t>") byte[] arrayBuffer) {
         return new MessagePayload(arrayBuffer);
     }
 
@@ -49,8 +51,8 @@ final class MessagePayloadJni {
     }
 
     @CalledByNativeForTesting
-    private static MessagePayload createFromSharedArrayBufferForTesting(byte[] arrayBuffer)
-            throws ErrnoException {
+    private static MessagePayload createFromSharedArrayBufferForTesting(
+            @JniType("base::span<const uint8_t>") byte[] arrayBuffer) throws ErrnoException {
         SharedArrayBuffer sab = SharedArrayBuffer.allocate(null, arrayBuffer.length);
         sab.mapAndCreateByteBuffer().put(arrayBuffer);
         return new MessagePayload(sab);

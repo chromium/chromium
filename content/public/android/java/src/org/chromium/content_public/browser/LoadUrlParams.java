@@ -7,6 +7,7 @@ package org.chromium.content_public.browser;
 import androidx.annotation.VisibleForTesting;
 
 import org.jni_zero.JNINamespace;
+import org.jni_zero.JniType;
 import org.jni_zero.NativeMethods;
 
 import org.chromium.base.UserDataHost;
@@ -712,10 +713,7 @@ public class LoadUrlParams {
 
     @NativeMethods
     interface Natives {
-        /**
-         * Parses |url| as a GURL on the native side, and
-         * returns true if it's scheme is data:.
-         */
-        boolean isDataScheme(@Nullable String url);
+        /** Parses |url| as a GURL on the native side, and returns true if it's scheme is data:. */
+        boolean isDataScheme(@JniType("std::string") @Nullable String url);
     }
 }

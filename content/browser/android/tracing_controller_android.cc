@@ -4,9 +4,9 @@
 
 #include "content/browser/android/tracing_controller_android.h"
 
+#include <set>
 #include <string>
 
-#include "base/android/jni_array.h"
 #include "base/android/jni_string.h"
 #include "base/compiler_specific.h"
 #include "base/containers/span.h"
@@ -21,6 +21,7 @@
 #include "services/tracing/public/cpp/perfetto/perfetto_config.h"
 #include "services/tracing/public/cpp/perfetto/perfetto_session.h"
 #include "services/tracing/public/cpp/perfetto/trace_packet_tokenizer.h"
+#include "third_party/jni_zero/default_conversions.h"
 #include "third_party/jni_zero/jni_zero.h"
 #include "third_party/perfetto/include/perfetto/ext/tracing/core/trace_packet.h"
 #include "third_party/perfetto/include/perfetto/tracing/tracing.h"
@@ -87,20 +88,15 @@ TracingControllerAndroid::TracingControllerAndroid(
 
 TracingControllerAndroid::~TracingControllerAndroid() {}
 
-bool TracingControllerAndroid::StartTracing(JNIEnv* env,
-                                            JavaRef<jstring> jcategories,
-                                            JavaRef<jstring> jtraceoptions,
+bool TracingControllerAndroid::StartTracing(const std::string& categories,
+                                            const std::string& trace_options,
                                             bool use_protobuf) {
   CHECK_CURRENTLY_ON(content::BrowserThread::UI, base::NotFatalUntil::M159);
-  std::string categories =
-      base::android::ConvertJavaStringToUTF8(env, jcategories);
-  std::string options =
-      base::android::ConvertJavaStringToUTF8(env, jtraceoptions);
 
   // This log is required by adb_profile_chrome.py.
   LOG(WARNING) << "Logging performance trace to file";
 
-  base::trace_event::TraceConfig trace_config(categories, options);
+  base::trace_event::TraceConfig trace_config(categories, trace_options);
   perfetto::TraceConfig perfetto_config = tracing::GetDefaultPerfettoConfig(
       base::trace_event::TraceConfig(), /*privacy_filtering_enabled=*/false,
       /*convert_to_legacy_json=*/!use_protobuf);
@@ -114,13 +110,12 @@ bool TracingControllerAndroid::StartTracing(JNIEnv* env,
 }
 
 void TracingControllerAndroid::StopTracing(JNIEnv* env,
-                                           JavaRef<jstring> jfilepath,
+                                           const std::string& filepath,
                                            bool compress_file,
                                            bool use_protobuf,
                                            JavaRef<JCallback<JVoid>> callback) {
   CHECK_CURRENTLY_ON(content::BrowserThread::UI, base::NotFatalUntil::M159);
-  base::FilePath file_path(
-      base::android::ConvertJavaStringToUTF8(env, jfilepath));
+  base::FilePath file_path(filepath);
   ScopedJavaGlobalRef<JCallback<JVoid>> global_callback(env, callback);
   auto endpoint = TracingController::CreateFileEndpoint(
       file_path, base::BindOnce(&TracingControllerAndroid::OnTracingStopped,
@@ -211,19 +206,13 @@ void TracingControllerAndroid::OnKnownCategoriesReceived(
   ScopedJavaLocalRef<JTracingControllerAndroidImpl> obj =
       weak_java_object_.get(env);
   if (obj.obj()) {
-    std::vector<std::string> category_vector(categories_received.begin(),
-                                             categories_received.end());
-    ScopedJavaLocalRef<JArray<jstring>> jcategories =
-        base::android::ToJavaArrayOfStrings(env, category_vector);
-    obj->onKnownCategoriesReceived(env, jcategories, callback);
+    obj->onKnownCategoriesReceived(env, categories_received, callback);
   }
 }
 
-static ScopedJavaLocalRef<jstring>
-JNI_TracingControllerAndroidImpl_GetDefaultCategories(JNIEnv* env) {
+static std::string JNI_TracingControllerAndroidImpl_GetDefaultCategories() {
   base::trace_event::TraceConfig trace_config;
-  return base::android::ConvertUTF8ToJavaString(
-      env, trace_config.ToCategoryFilterString());
+  return trace_config.ToCategoryFilterString();
 }
 
 bool TracingControllerAndroid::GetTraceBufferUsageAsync(

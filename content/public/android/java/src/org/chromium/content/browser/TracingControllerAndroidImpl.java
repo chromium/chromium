@@ -282,11 +282,12 @@ public class TracingControllerAndroidImpl implements TracingControllerAndroid {
      *
      * @param categories The set of category names.
      * @param callback The callback that was provided to
-     *         TracingControllerAndroidImplJni.get().getKnownCategoriesAsync.
+     *     TracingControllerAndroidImplJni.get().getKnownCategoriesAsync.
      */
     @CalledByNative
     @SuppressWarnings("unchecked")
-    public void onKnownCategoriesReceived(String[] categories, Object callback) {
+    public void onKnownCategoriesReceived(
+            @JniType("std::set<std::string>") String[] categories, Object callback) {
         if (callback != null) {
             ((Callback<String[]>) callback).onResult(categories);
         }
@@ -389,13 +390,13 @@ public class TracingControllerAndroidImpl implements TracingControllerAndroid {
 
         boolean startTracing(
                 JniPtr<NativeTracingControllerAndroid> self,
-                String categories,
-                String traceOptions,
+                @JniType("std::string") String categories,
+                @JniType("std::string") String traceOptions,
                 boolean useProtobuf);
 
         void stopTracing(
                 JniPtr<NativeTracingControllerAndroid> self,
-                @Nullable String filename,
+                @JniType("std::string") @Nullable String filename,
                 boolean compressFile,
                 boolean useProtobuf,
                 @Nullable Callback<Void> callback);
@@ -403,6 +404,7 @@ public class TracingControllerAndroidImpl implements TracingControllerAndroid {
         boolean getKnownCategoriesAsync(
                 JniPtr<NativeTracingControllerAndroid> self, @Nullable Callback<String[]> callback);
 
+        @JniType("std::string")
         String getDefaultCategories();
 
         boolean getTraceBufferUsageAsync(

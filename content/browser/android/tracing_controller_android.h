@@ -31,12 +31,11 @@ class TracingControllerAndroid {
 
   ~TracingControllerAndroid();
 
-  bool StartTracing(JNIEnv* env,
-                    jni_zero::JavaRef<jstring> categories,
-                    jni_zero::JavaRef<jstring> trace_options,
+  bool StartTracing(const std::string& categories,
+                    const std::string& trace_options,
                     bool use_protobuf);
   void StopTracing(JNIEnv* env,
-                   jni_zero::JavaRef<jstring> jfilepath,
+                   const std::string& filepath,
                    bool compress_file,
                    bool use_protobuf,
                    jni_zero::JavaRef<JCallback<JVoid>> callback);

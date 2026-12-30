@@ -571,13 +571,13 @@ public class SelectionPopupControllerImpl extends ActionModeCallbackHelper
             int handleHeight,
             boolean isEditable,
             boolean isPasswordType,
-            String selectionText,
+            @JniType("std::u16string") String selectionText,
             int selectionStartOffset,
             boolean canSelectAll,
             boolean canRichlyEdit,
             boolean shouldSuggest,
             int sourceType,
-            RenderFrameHost renderFrameHost,
+            @JniType("content::RenderFrameHost*") RenderFrameHost renderFrameHost,
             MenuModelBridge menuModelBridge) {
         ensureView();
         mShowMenuStartTimeMs = SystemClock.elapsedRealtime();
@@ -1896,7 +1896,7 @@ public class SelectionPopupControllerImpl extends ActionModeCallbackHelper
 
     @VisibleForTesting
     @CalledByNative
-    /* package */ void onSelectionChanged(String text) {
+    /* package */ void onSelectionChanged(@JniType("std::string") String text) {
         final boolean unSelected = TextUtils.isEmpty(text) && hasSelection();
         if (unSelected || mIsProcessingSelectAll) {
             if (mSmartSelectionEventProcessor != null) {

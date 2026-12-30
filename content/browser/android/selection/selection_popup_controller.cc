@@ -16,6 +16,7 @@
 #include "content/common/features.h"
 #include "content/public/browser/android/selection_popup_delegate.h"
 #include "content/public/browser/context_menu_params.h"
+#include "content/public/browser/render_frame_host.h"
 #include "content/public/common/content_features.h"
 #include "third_party/blink/public/common/context_menu_data/edit_flags.h"
 #include "third_party/blink/public/common/features.h"
@@ -32,8 +33,6 @@
 #include "content/public/android/content_jni_headers/SelectionPopupControllerImpl_jni.h"
 #include "ui/android/ui_jar_jni/Rect_jni.h"
 
-using base::android::ConvertUTF16ToJavaString;
-using base::android::ConvertUTF8ToJavaString;
 using jni_zero::AttachCurrentThread;
 using jni_zero::ScopedJavaLocalRef;
 
@@ -249,8 +248,7 @@ void SelectionPopupController::OnSelectionChanged(const std::string& text) {
   if (obj.is_null()) {
     return;
   }
-  ScopedJavaLocalRef<jstring> jtext = ConvertUTF8ToJavaString(env, text);
-  obj->onSelectionChanged(env, jtext);
+  obj->onSelectionChanged(env, text);
 }
 
 bool SelectionPopupController::ShowSelectionMenu(
@@ -309,8 +307,6 @@ bool SelectionPopupController::ShowSelectionMenu(
       }
     }
   }
-  const ScopedJavaLocalRef<jstring> jselected_text =
-      ConvertUTF16ToJavaString(env, params.selection_text);
   const bool should_suggest =
       params.source_type == ui::mojom::MenuSourceType::kTouch ||
       params.source_type == ui::mojom::MenuSourceType::kLongPress;
@@ -330,10 +326,9 @@ bool SelectionPopupController::ShowSelectionMenu(
       env, params.x, params.y, params.selection_rect.x(),
       params.selection_rect.y(), params.selection_rect.right(),
       params.selection_rect.bottom(), handle_height, params.is_editable,
-      is_password_type, jselected_text, params.selection_start_offset,
+      is_password_type, params.selection_text, params.selection_start_offset,
       can_select_all, can_edit_richly, should_suggest,
-      static_cast<int>(params.source_type),
-      render_frame_host->GetJavaRenderFrameHost(),
+      static_cast<int>(params.source_type), render_frame_host,
       menu_model_bridge_->GetJavaObject());
   return true;
 }

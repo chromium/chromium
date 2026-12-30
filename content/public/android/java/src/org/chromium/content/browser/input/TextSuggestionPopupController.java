@@ -14,6 +14,7 @@ import androidx.annotation.VisibleForTesting;
 import org.jni_zero.CalledByNative;
 import org.jni_zero.JNINamespace;
 import org.jni_zero.JniRawPtr;
+import org.jni_zero.JniType;
 
 import org.chromium.base.Callback;
 import org.chromium.base.UserData;
@@ -193,8 +194,8 @@ public class TextSuggestionPopupController implements WindowEventObserver, Hidea
             TextSuggestionHost textSuggestionHost,
             double caretXPx,
             double caretYPx,
-            String markedText,
-            String[] suggestions) {
+            @JniType("std::string") String markedText,
+            @JniType("std::vector<std::string>") String[] suggestions) {
         TextSuggestionPopupController controller = fromWebContents(webContents);
         if (controller == null) return;
         controller.showSpellCheckSuggestionMenu(
@@ -237,7 +238,7 @@ public class TextSuggestionPopupController implements WindowEventObserver, Hidea
             TextSuggestionHost textSuggestionHost,
             double caretXPx,
             double caretYPx,
-            String markedText,
+            @JniType("std::string") String markedText,
             SuggestionInfo[] suggestions) {
         TextSuggestionPopupController controller = fromWebContents(webContents);
         if (controller == null) return;

@@ -7901,7 +7901,8 @@ class SitePerProcessAndroidImeTest : public SitePerProcessBrowserTest {
 
     // Simulating a native call from Java side. JNI mirror types have a flat
     // hierarchy, and `String` implements `CharSequence`.
-    ime_adapter()->CommitText(env, caller, jtext.As<JCharSequence>(), jtext,
+    ime_adapter()->CommitText(env, caller, jtext.As<JCharSequence>(),
+                              base::UTF8ToUTF16(text),
                               /*relative_cursor_pos=*/0);
   }
 

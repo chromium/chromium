@@ -5,6 +5,8 @@
 #ifndef CONTENT_BROWSER_ANDROID_JAVASCRIPT_INJECTOR_H_
 #define CONTENT_BROWSER_ANDROID_JAVASCRIPT_INJECTOR_H_
 
+#include <string>
+
 #include "components/origin_matcher/origin_matcher.h"
 #include "content/public/android/content_jni_headers/JavascriptInjectorImpl_shared_jni.h"
 #include "content/public/browser/web_contents_user_data.h"
@@ -30,13 +32,12 @@ class JavascriptInjector : public WebContentsUserData<JavascriptInjector> {
   void SetAllowInspection(bool allow);
 
   // See GinJavaBridgeDispatcherHost::AddNamedObject more information.
-  void AddInterface(JNIEnv* env,
-                    jni_zero::JavaRef<jobject> object,
-                    jni_zero::JavaRef<jstring> name,
+  void AddInterface(jni_zero::JavaRef<jobject> object,
+                    const std::string& name,
                     jni_zero::JavaRef<jclass> safe_annotation_clazz,
                     origin_matcher::OriginMatcher matcher);
 
-  void RemoveInterface(JNIEnv* env, jni_zero::JavaRef<jstring> name);
+  void RemoveInterface(const std::string& name);
 
  private:
   friend class content::WebContentsUserData<JavascriptInjector>;

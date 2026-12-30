@@ -117,7 +117,10 @@ public class JavascriptInjectorImpl implements JavascriptInjector, UserData {
 
     @NativeMethods
     interface Natives {
-        void init(JavascriptInjectorImpl self, WebContents webContents, Object retainedObjects);
+        void init(
+                JavascriptInjectorImpl self,
+                @JniType("content::WebContents*") WebContents webContents,
+                Object retainedObjects);
 
         void setAllowInspection(
                 @JniType("content::WebContents*") WebContents webContents, boolean allow);
@@ -125,11 +128,12 @@ public class JavascriptInjectorImpl implements JavascriptInjector, UserData {
         void addInterface(
                 @JniType("content::WebContents*") WebContents webContents,
                 Object object,
-                String name,
+                @JniType("std::string") String name,
                 @Nullable Class requiredAnnotation,
                 @JniType("origin_matcher::OriginMatcher") OriginMatcher matcher);
 
         void removeInterface(
-                @JniType("content::WebContents*") WebContents webContents, String name);
+                @JniType("content::WebContents*") WebContents webContents,
+                @JniType("std::string") String name);
     }
 }

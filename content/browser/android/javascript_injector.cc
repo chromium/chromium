@@ -4,6 +4,7 @@
 
 #include "content/browser/android/javascript_injector.h"
 
+#include <string>
 #include <vector>
 
 #include "base/android/jni_string.h"
@@ -19,7 +20,6 @@
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "content/public/android/content_jni_headers/JavascriptInjectorImpl_jni.h"
 
-using base::android::ConvertJavaStringToUTF8;
 using jni_zero::AttachCurrentThread;
 using jni_zero::JavaRef;
 using jni_zero::ScopedJavaLocalRef;
@@ -51,9 +51,8 @@ void JavascriptInjector::SetAllowInspection(bool allow) {
   java_bridge_dispatcher_host_->SetAllowObjectContentsInspection(allow);
 }
 
-void JavascriptInjector::AddInterface(JNIEnv* env,
-                                      JavaRef<jobject> object,
-                                      JavaRef<jstring> name,
+void JavascriptInjector::AddInterface(JavaRef<jobject> object,
+                                      const std::string& name,
                                       JavaRef<jclass> safe_annotation_clazz,
                                       origin_matcher::OriginMatcher matcher) {
   CHECK(java_bridge_dispatcher_host_, base::NotFatalUntil::M159);
@@ -71,11 +70,10 @@ void JavascriptInjector::AddInterface(JNIEnv* env,
       PrerenderFinalStatus::kJavaScriptInterfaceAdded);
 
   java_bridge_dispatcher_host_->AddNamedObject(
-      ConvertJavaStringToUTF8(env, name), object, safe_annotation_clazz,
-      std::move(matcher));
+      name, object, safe_annotation_clazz, std::move(matcher));
 }
 
-void JavascriptInjector::RemoveInterface(JNIEnv* env, JavaRef<jstring> name) {
+void JavascriptInjector::RemoveInterface(const std::string& name) {
   CHECK(java_bridge_dispatcher_host_, base::NotFatalUntil::M159);
 
   GetWebContents().GetController().GetBackForwardCache().Flush(
@@ -84,8 +82,7 @@ void JavascriptInjector::RemoveInterface(JNIEnv* env, JavaRef<jstring> name) {
   GetWebContentsImpl().GetPrerenderHostRegistry()->CancelAllHosts(
       PrerenderFinalStatus::kJavaScriptInterfaceRemoved);
 
-  java_bridge_dispatcher_host_->RemoveNamedObject(
-      ConvertJavaStringToUTF8(env, name));
+  java_bridge_dispatcher_host_->RemoveNamedObject(name);
 }
 
 WebContentsImpl& JavascriptInjector::GetWebContentsImpl() {
@@ -95,9 +92,8 @@ WebContentsImpl& JavascriptInjector::GetWebContentsImpl() {
 static void JNI_JavascriptInjectorImpl_Init(
     JNIEnv* env,
     JavaRef<JJavascriptInjectorImpl> obj,
-    JavaRef<JWebContents> jweb_contents,
+    WebContents* web_contents,
     JavaRef<jobject> retained_objects) {
-  auto* web_contents = WebContents::FromJavaWebContents(jweb_contents);
   CHECK(web_contents) << "Should be created with a valid WebContents.";
   CHECK(!JavascriptInjector::FromWebContents(web_contents),
         base::NotFatalUntil::M159);
@@ -118,30 +114,28 @@ static void JNI_JavascriptInjectorImpl_SetAllowInspection(
 }
 
 static void JNI_JavascriptInjectorImpl_AddInterface(
-    JNIEnv* env,
     WebContents* web_contents,
     JavaRef<jobject> object,
-    JavaRef<jstring> name,
+    const std::string& name,
     JavaRef<jclass> safe_annotation_clazz,
     origin_matcher::OriginMatcher matcher) {
   if (!web_contents) {
     return;
   }
   if (auto* injector = JavascriptInjector::FromWebContents(web_contents)) {
-    injector->AddInterface(env, object, name, safe_annotation_clazz,
+    injector->AddInterface(object, name, safe_annotation_clazz,
                            std::move(matcher));
   }
 }
 
 static void JNI_JavascriptInjectorImpl_RemoveInterface(
-    JNIEnv* env,
     WebContents* web_contents,
-    JavaRef<jstring> name) {
+    const std::string& name) {
   if (!web_contents) {
     return;
   }
   if (auto* injector = JavascriptInjector::FromWebContents(web_contents)) {
-    injector->RemoveInterface(env, name);
+    injector->RemoveInterface(name);
   }
 }
 

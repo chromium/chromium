@@ -6,8 +6,13 @@
 
 #include <stdint.h>
 
+#include <optional>
+#include <string>
+#include <string_view>
+
 #include "base/android/jni_array.h"
 #include "base/android/jni_string.h"
+#include "base/containers/span.h"
 #include "base/files/file_path.h"
 #include "base/json/json_reader.h"
 #include "base/json/json_writer.h"
@@ -26,9 +31,6 @@
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "ui/android/ui_android_jni_headers/DropDataAndroid_jni.h"
 
-using base::android::ConvertUTF16ToJavaString;
-using base::android::ConvertUTF8ToJavaString;
-using base::android::ToJavaByteArray;
 using jni_zero::AttachCurrentThread;
 using jni_zero::ScopedJavaLocalRef;
 
@@ -39,45 +41,38 @@ namespace content {
 // function will need updates to keep in sync.
 ScopedJavaLocalRef<JDropDataAndroid> ToJavaDropData(const DropData& drop_data) {
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jstring> jtext;
-  if (drop_data.text) {
-    jtext = ConvertUTF16ToJavaString(env, *drop_data.text);
-  }
-
-  ScopedJavaLocalRef<JGURL> jgurl;
+  std::optional<std::u16string_view> text = drop_data.text;
+  const GURL* gurl = nullptr;
   if (!drop_data.url_infos.empty()) {
     const ui::ClipboardUrlInfo& url_info = drop_data.url_infos.front();
-    jgurl = url::GURLAndroid::FromNativeGURL(env, url_info.url);
-    jtext = ConvertUTF16ToJavaString(env, url_info.title);
+    gurl = &url_info.url;
+    text = url_info.title;
   }
 
   // If file_contents is not empty, user is trying to drag image out of the
   // web contents. If the image contains a link, the link URL, represented by
-  // |jgurl|, will be ignored.
+  // `gurl`, will be ignored.
   // drop_data.file_contents_source_url represents the image source URL.
-  ScopedJavaLocalRef<JArray<int8_t>> jimage_bytes;
-  ScopedJavaLocalRef<jstring> jimage_extension;
-  ScopedJavaLocalRef<jstring> jimage_filename;
+  std::optional<base::span<const uint8_t>> image_bytes;
+  std::optional<std::string_view> image_extension;
+  std::optional<std::string> image_filename;
   if (!drop_data.file_contents.empty()) {
-    jimage_bytes = ToJavaByteArray(env, drop_data.file_contents);
-    jimage_extension = ConvertUTF8ToJavaString(
-        env, drop_data.file_contents_filename_extension);
+    image_bytes = base::span(drop_data.file_contents);
+    image_extension = drop_data.file_contents_filename_extension;
     std::optional<base::FilePath> filename =
         drop_data.GetSafeFilenameForImageFileContents();
     if (filename) {
-      jimage_filename =
-          ConvertUTF16ToJavaString(env, filename->LossyDisplayName());
+      image_filename = filename->value();
     } else {
       // Use the current timestamp as the image file name in case the file name
       // is not retrieved from the source.
-      jimage_filename = ConvertUTF8ToJavaString(
-          env, base::NumberToString(
-                   base::Time::Now().since_origin().InMilliseconds()) +
-                   "." + drop_data.file_contents_filename_extension);
+      image_filename = base::NumberToString(
+                           base::Time::Now().since_origin().InMilliseconds()) +
+                       "." + drop_data.file_contents_filename_extension;
     }
   }
 
-  ScopedJavaLocalRef<jstring> jcustom_data;
+  std::optional<std::string> custom_data;
   if (!drop_data.custom_data.empty()) {
     base::DictValue custom_data_dict;
     for (const auto& pair : drop_data.custom_data) {
@@ -85,27 +80,17 @@ ScopedJavaLocalRef<JDropDataAndroid> ToJavaDropData(const DropData& drop_data) {
       // Value can remain UTF-16 as there is a specific overload for it.
       custom_data_dict.Set(base::UTF16ToUTF8(pair.first), pair.second);
     }
-    std::optional<std::string> custom_data_json =
-        base::WriteJson(base::Value(std::move(custom_data_dict)));
-    if (custom_data_json) {
-      jcustom_data = ConvertUTF8ToJavaString(env, *custom_data_json);
-    }
+    custom_data = base::WriteJson(custom_data_dict);
   }
 
-  ScopedJavaLocalRef<jstring> jeffect_allowed;
-  if (drop_data.source_effect_allowed) {
-    jeffect_allowed =
-        ConvertUTF16ToJavaString(env, *drop_data.source_effect_allowed);
-  }
-
-  ScopedJavaLocalRef<jstring> jdrag_id;
+  std::optional<std::string> drag_id;
   if (drop_data.drag_id) {
-    jdrag_id = ConvertUTF8ToJavaString(env, drop_data.drag_id->ToString());
+    drag_id = drop_data.drag_id->ToString();
   }
 
-  return DropDataAndroidJni::create(env, jtext, jgurl, jimage_bytes,
-                                    jimage_extension, jimage_filename,
-                                    jcustom_data, jeffect_allowed, jdrag_id);
+  return DropDataAndroidJni::create(
+      env, text, gurl, image_bytes, image_extension, image_filename,
+      custom_data, drop_data.source_effect_allowed, drag_id);
 }  // ToJavaDropData
 
 std::optional<base::Value> ParseCustomDataFromEvent(

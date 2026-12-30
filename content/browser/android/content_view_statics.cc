@@ -4,7 +4,6 @@
 
 #include <set>
 
-#include "base/android/jni_string.h"
 #include "base/check.h"
 #include "base/lazy_instance.h"
 #include "content/browser/renderer_host/render_process_host_impl.h"
@@ -14,9 +13,6 @@
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "content/public/android/content_jni_headers/ContentViewStaticsImpl_jni.h"
-
-using base::android::ConvertJavaStringToUTF16;
-using base::android::ConvertUTF16ToJavaString;
 
 namespace {
 

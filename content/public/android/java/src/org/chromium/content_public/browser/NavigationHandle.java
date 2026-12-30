@@ -173,7 +173,7 @@ public class NavigationHandle {
     @CalledByNative
     NavigationHandle(
             @Nullable JniRawPtr<NativeNavigationHandle> nativeNavigationHandle,
-            GURL url,
+            @JniType("GURL") GURL url,
             boolean isRendererInitiated,
             boolean isReload,
             boolean isHistory,
@@ -195,12 +195,12 @@ public class NavigationHandle {
 
     @CalledByNative
     private void didStart(
-            GURL referrerUrl,
+            @JniType("GURL") GURL referrerUrl,
             int referrerPolicy,
-            GURL baseUrlForDataUrl,
+            @JniType("GURL") GURL baseUrlForDataUrl,
             boolean isInPrimaryMainFrame,
             boolean isSameDocument,
-            @Nullable Origin initiatorOrigin,
+            @JniType("std::optional<url::Origin>") @Nullable Origin initiatorOrigin,
             @PageTransition int transition,
             boolean isPost,
             boolean hasUserGesture,
@@ -209,9 +209,9 @@ public class NavigationHandle {
             long navigationId,
             boolean isPageActivation,
             boolean isPdf,
-            String mimeType,
+            @JniType("std::string") String mimeType,
             long navigationStartMs,
-            @Nullable WebContents webContents) {
+            @JniType("content::WebContents*") @Nullable WebContents webContents) {
         mReferrerUrl = referrerUrl;
         mReferrerPolicy = referrerPolicy;
         mBaseUrlForDataUrl = baseUrlForDataUrl;

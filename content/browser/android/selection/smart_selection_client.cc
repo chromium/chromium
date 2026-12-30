@@ -14,7 +14,6 @@
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "content/public/android/content_jni_headers/SmartSelectionClient_jni.h"
 
-using base::android::ConvertUTF16ToJavaString;
 using jni_zero::AttachCurrentThread;
 using jni_zero::ScopedJavaLocalRef;
 
@@ -123,8 +122,7 @@ void SmartSelectionClient::OnSurroundingTextReceived(int callback_data,
   JNIEnv* env = AttachCurrentThread();
   ScopedJavaLocalRef<JSmartSelectionClient> obj = GetJavaObject(env);
   if (!obj.is_null()) {
-    ScopedJavaLocalRef<jstring> j_text = ConvertUTF16ToJavaString(env, text);
-    obj->onSurroundingTextReceived(env, callback_data, j_text, start, end);
+    obj->onSurroundingTextReceived(env, callback_data, text, start, end);
   }
 }
 

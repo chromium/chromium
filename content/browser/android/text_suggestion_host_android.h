@@ -5,6 +5,8 @@
 #ifndef CONTENT_BROWSER_ANDROID_TEXT_SUGGESTION_HOST_ANDROID_H_
 #define CONTENT_BROWSER_ANDROID_TEXT_SUGGESTION_HOST_ANDROID_H_
 
+#include <string>
+
 #include "base/memory/raw_ptr.h"
 #include "components/input/timeout_monitor.h"
 #include "content/public/android/content_jni_headers/TextSuggestionHost_shared_jni.h"
@@ -30,8 +32,7 @@ class TextSuggestionHostAndroid
 
   // Called from the Java text suggestion menu to have Blink apply a spell
   // check suggestion.
-  void ApplySpellCheckSuggestion(JNIEnv*,
-                                 jni_zero::JavaRef<jstring> replacement);
+  void ApplySpellCheckSuggestion(const std::string& replacement);
   // Called from the Java text suggestion menu to have Blink apply a text
   // suggestion.
   void ApplyTextSuggestion(int marker_tag, int suggestion_index);
@@ -42,7 +43,7 @@ class TextSuggestionHostAndroid
   // Called from the Java text suggestion menu to tell Blink that a word is
   // being added to the dictionary (so Blink can clear the spell check markers
   // for that word).
-  void OnNewWordAddedToDictionary(JNIEnv*, jni_zero::JavaRef<jstring> word);
+  void OnNewWordAddedToDictionary(const std::string& word);
   // Called from the Java text suggestion menu to tell Blink that the user
   // closed the menu without performing one of the available actions, so Blink
   // can re-show the insertion caret and remove the suggestion range highlight.

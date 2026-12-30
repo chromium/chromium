@@ -11,6 +11,7 @@ import android.view.ViewGroup;
 
 import org.jni_zero.CalledByNative;
 import org.jni_zero.JNINamespace;
+import org.jni_zero.JniType;
 import org.jni_zero.NativeMethods;
 
 import org.chromium.base.UserData;
@@ -141,10 +142,10 @@ public class SelectPopup
     private void show(
             View anchorView,
             long nativeSelectPopupSourceFrame,
-            String[] items,
-            int[] enabled,
+            @JniType("std::vector<std::string>") String[] items,
+            @JniType("std::vector<int32_t>") int[] enabled,
             boolean multiple,
-            int[] selectedIndices,
+            @JniType("std::vector<int32_t>") int[] selectedIndices,
             boolean rightAligned,
             int itemHeight,
             double fontSize) {

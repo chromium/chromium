@@ -11,6 +11,7 @@
 #include <string>
 #include <utility>
 #include <variant>
+#include <vector>
 
 #include "base/android/jni_array.h"
 #include "base/android/jni_string.h"
@@ -23,6 +24,7 @@
 #include "third_party/abseil-cpp/absl/functional/overload.h"
 #include "third_party/blink/public/common/messaging/string_message_codec.h"
 #include "third_party/blink/public/common/messaging/transferable_message.h"
+#include "third_party/jni_zero/default_conversions.h"
 #include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
@@ -73,28 +75,20 @@ jni_zero::ScopedJavaLocalRef<JMessagePayload> ConvertWebMessagePayloadToJava(
   return std::visit(
       absl::Overload{
           [env](const std::u16string& str) {
-            return MessagePayloadJniJni::createFromString(
-                env, base::android::ConvertUTF16ToJavaString(env, str));
+            return MessagePayloadJniJni::createFromString(env, str);
           },
           [env](const std::unique_ptr<blink::WebMessageArrayBufferPayload>&
                     array_buffer) {
             // Data is from renderer process, copy it first before use.
-            jni_zero::ScopedJavaLocalRef<JArray<int8_t>> j_byte_array;
-
-            auto span_optional = array_buffer->GetAsSpanIfPossible();
-            if (span_optional) {
-              j_byte_array =
-                  base::android::ToJavaByteArray(env, span_optional.value());
-            } else {
-              // The ArrayBufferPayload impl does not support |GetArrayBuffer|.
-              // Fallback to allocate a temporary buffer and copy the data.
-              std::vector<uint8_t> data(array_buffer->GetLength());
-              array_buffer->CopyInto(data);
-              j_byte_array = base::android::ToJavaByteArray(env, data);
+            if (auto span_optional = array_buffer->GetAsSpanIfPossible()) {
+              return MessagePayloadJniJni::createFromArrayBuffer(
+                  env, *span_optional);
             }
-
-            return MessagePayloadJniJni::createFromArrayBuffer(env,
-                                                               j_byte_array);
+            // The ArrayBufferPayload impl does not support |GetArrayBuffer|.
+            // Fallback to allocate a temporary buffer and copy the data.
+            std::vector<uint8_t> data(array_buffer->GetLength());
+            array_buffer->CopyInto(data);
+            return MessagePayloadJniJni::createFromArrayBuffer(env, data);
           },
           [](const base::UnsafeSharedMemoryRegion& shared_memory)
               -> jni_zero::ScopedJavaLocalRef<JMessagePayload> {
@@ -151,8 +145,7 @@ blink::WebMessagePayload ConvertToWebMessagePayloadFromJava(
       MessagePayloadJniJni::getType(env, java_message));
   switch (type) {
     case MessagePayloadType::kString: {
-      return base::android::ConvertJavaStringToUTF16(
-          MessagePayloadJniJni::getAsString(env, java_message));
+      return MessagePayloadJniJni::getAsString(env, java_message);
     }
     case MessagePayloadType::kArrayBuffer: {
       auto byte_array =

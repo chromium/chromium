@@ -6,6 +6,7 @@ package org.chromium.content.browser.input;
 
 import org.jni_zero.CalledByNative;
 import org.jni_zero.JNINamespace;
+import org.jni_zero.JniType;
 
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.ui.mojom.ImeTextSpanType;
@@ -72,7 +73,7 @@ public class ImeTextSpan {
     private static ImeTextSpan create(
             int startOffset,
             int endOffset,
-            String[] suggestions,
+            @JniType("std::vector<std::string>") String[] suggestions,
             @ImeTextSpanType.EnumType int type,
             boolean shouldHideeSuggestionMenu) {
         return new ImeTextSpan(

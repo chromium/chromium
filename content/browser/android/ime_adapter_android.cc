@@ -7,6 +7,8 @@
 #include <android/input.h>
 
 #include <algorithm>
+#include <string>
+#include <string_view>
 #include <vector>
 
 #include "base/android/jni_bytebuffer.h"
@@ -35,14 +37,12 @@
 #include "third_party/blink/public/mojom/input/ime_host.mojom.h"
 #include "third_party/blink/public/mojom/input/stylus_writing_gesture.mojom.h"
 #include "third_party/blink/public/platform/web_text_input_type.h"
+#include "third_party/jni_zero/default_conversions.h"
 #include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "content/public/android/content_jni_headers/ImeAdapterImpl_jni.h"
 
-using base::android::AppendJavaStringArrayToStringVector;
-using base::android::ConvertJavaStringToUTF16;
-using base::android::ConvertUTF16ToJavaString;
 using jni_zero::AttachCurrentThread;
 using jni_zero::JavaRef;
 using jni_zero::ScopedJavaLocalRef;
@@ -123,7 +123,6 @@ static void JNI_ImeAdapterImpl_AppendForegroundColorSpan(
 // Callback from Java to convert SuggestionSpan data to a
 // ui::ImeTextSpan instance, and append it to |ime_text_spans_ptr|.
 static void JNI_ImeAdapterImpl_AppendSuggestionSpan(
-    JNIEnv* env,
     int64_t ime_text_spans_ptr,
     int32_t start,
     int32_t end,
@@ -131,7 +130,7 @@ static void JNI_ImeAdapterImpl_AppendSuggestionSpan(
     bool remove_on_finish_composing,
     int32_t underline_color,
     int32_t suggestion_highlight_color,
-    JavaRef<JArray<jstring>> suggestions,
+    const std::vector<std::string>& suggestions,
     bool should_hide_suggestion_menu) {
   CHECK_GE(start, 0, base::NotFatalUntil::M159);
   CHECK_GE(end, 0, base::NotFatalUntil::M159);
@@ -142,13 +141,11 @@ static void JNI_ImeAdapterImpl_AppendSuggestionSpan(
 
   std::vector<ui::ImeTextSpan>* ime_text_spans =
       reinterpret_cast<std::vector<ui::ImeTextSpan>*>(ime_text_spans_ptr);
-  std::vector<std::string> suggestions_vec;
-  AppendJavaStringArrayToStringVector(env, suggestions, &suggestions_vec);
   ui::ImeTextSpan ime_text_span = ui::ImeTextSpan(
       ui_type, static_cast<unsigned>(start), static_cast<unsigned>(end),
       ui::ImeTextSpan::Thickness::kThick,
       ui::ImeTextSpan::UnderlineStyle::kSolid, SK_ColorTRANSPARENT,
-      static_cast<unsigned>(suggestion_highlight_color), suggestions_vec,
+      static_cast<unsigned>(suggestion_highlight_color), suggestions,
       SK_ColorTRANSPARENT, should_hide_suggestion_menu);
   ime_text_span.remove_on_finish_composing = remove_on_finish_composing;
   ime_text_span.underline_color = static_cast<unsigned>(underline_color);
@@ -219,18 +216,17 @@ void ImeAdapterAndroid::UpdateState(const ui::mojom::TextInputState& state) {
     j_ime_text_spans = ToImeTextSpanJniArray(env, state.ime_text_spans_info);
   }
 
-  ScopedJavaLocalRef<jstring> jstring_text =
-      ConvertUTF16ToJavaString(env, state.value.value_or(std::u16string()));
-  obj->updateState(env, static_cast<int>(state.type), state.flags, state.mode,
-                   static_cast<int>(state.action), state.show_ime_if_needed,
-                   state.always_hide_ime, jstring_text, state.selection.start(),
-                   state.selection.end(),
-                   state.composition ? state.composition.value().start() : -1,
-                   state.composition ? state.composition.value().end() : -1,
-                   state.reply_to_request,
-                   static_cast<int>(state.last_vk_visibility_request),
-                   static_cast<int>(state.vk_policy), state.node_id,
-                   j_ime_text_spans);
+  obj->updateState(
+      env, static_cast<int>(state.type), state.flags, state.mode,
+      static_cast<int>(state.action), state.show_ime_if_needed,
+      state.always_hide_ime,
+      state.value ? std::u16string_view(*state.value) : std::u16string_view(),
+      state.selection.start(), state.selection.end(),
+      state.composition ? state.composition.value().start() : -1,
+      state.composition ? state.composition.value().end() : -1,
+      state.reply_to_request,
+      static_cast<int>(state.last_vk_visibility_request),
+      static_cast<int>(state.vk_policy), state.node_id, j_ime_text_spans);
 }
 
 void ImeAdapterAndroid::UpdateOnTouchDown() {
@@ -304,14 +300,12 @@ bool ImeAdapterAndroid::SendKeyEvent(JNIEnv* env,
 void ImeAdapterAndroid::SetComposingText(JNIEnv* env,
                                          JavaRef<JImeAdapterImpl> obj,
                                          JavaRef<JCharSequence> text,
-                                         JavaRef<jstring> text_str,
+                                         const std::u16string& text_str,
                                          int relative_cursor_pos,
                                          bool is_text_suggestion_selected) {
   RenderWidgetHostImpl* rwhi = GetFocusedWidget();
   if (!rwhi)
     return;
-
-  std::u16string text16 = ConvertJavaStringToUTF16(env, text_str);
 
   std::vector<ui::ImeTextSpan> ime_text_spans =
       GetImeTextSpansFromJava(env, obj, text);
@@ -319,7 +313,7 @@ void ImeAdapterAndroid::SetComposingText(JNIEnv* env,
   // Default to plain underline if we didn't find any span that we care about.
   if (ime_text_spans.empty()) {
     ime_text_spans.push_back(ui::ImeTextSpan(
-        ui::ImeTextSpan::Type::kComposition, 0, text16.length(),
+        ui::ImeTextSpan::Type::kComposition, 0, text_str.length(),
         ui::ImeTextSpan::Thickness::kThin,
         ui::ImeTextSpan::UnderlineStyle::kSolid, SK_ColorTRANSPARENT,
         SK_ColorTRANSPARENT, std::vector<std::string>()));
@@ -329,9 +323,9 @@ void ImeAdapterAndroid::SetComposingText(JNIEnv* env,
   // InputConnection#setComposingText, whereas the parameters for
   // ImeSetComposition are relative to the start of the composition.
   if (relative_cursor_pos > 0)
-    relative_cursor_pos = text16.length() + relative_cursor_pos - 1;
+    relative_cursor_pos = text_str.length() + relative_cursor_pos - 1;
 
-  rwhi->ImeSetComposition(text16, ime_text_spans, gfx::Range::InvalidRange(),
+  rwhi->ImeSetComposition(text_str, ime_text_spans, gfx::Range::InvalidRange(),
                           relative_cursor_pos, relative_cursor_pos,
                           is_text_suggestion_selected
                               ? blink::mojom::ImeState::kTextSuggestionSelected
@@ -341,13 +335,11 @@ void ImeAdapterAndroid::SetComposingText(JNIEnv* env,
 void ImeAdapterAndroid::CommitText(JNIEnv* env,
                                    JavaRef<JImeAdapterImpl> obj,
                                    JavaRef<JCharSequence> text,
-                                   JavaRef<jstring> text_str,
+                                   const std::u16string& text_str,
                                    int relative_cursor_pos) {
   RenderWidgetHostImpl* rwhi = GetFocusedWidget();
   if (!rwhi)
     return;
-
-  std::u16string text16 = ConvertJavaStringToUTF16(env, text_str);
 
   std::vector<ui::ImeTextSpan> ime_text_spans =
       GetImeTextSpansFromJava(env, obj, text);
@@ -358,9 +350,9 @@ void ImeAdapterAndroid::CommitText(JNIEnv* env,
   if (relative_cursor_pos > 0)
     relative_cursor_pos--;
   else
-    relative_cursor_pos -= text16.length();
+    relative_cursor_pos -= text_str.length();
 
-  rwhi->ImeCommitText(text16, ime_text_spans, gfx::Range::InvalidRange(),
+  rwhi->ImeCommitText(text_str, ime_text_spans, gfx::Range::InvalidRange(),
                       relative_cursor_pos);
 }
 
@@ -369,14 +361,12 @@ void ImeAdapterAndroid::ReplaceText(JNIEnv* env,
                                     int start,
                                     int end,
                                     JavaRef<JCharSequence> text,
-                                    JavaRef<jstring> text_str,
+                                    const std::u16string& text_str,
                                     int relative_cursor_pos) {
   RenderWidgetHostImpl* rwhi = GetFocusedWidget();
   if (!rwhi) {
     return;
   }
-
-  std::u16string text16 = ConvertJavaStringToUTF16(env, text_str);
 
   std::vector<ui::ImeTextSpan> ime_text_spans =
       GetImeTextSpansFromJava(env, obj, text);
@@ -387,10 +377,10 @@ void ImeAdapterAndroid::ReplaceText(JNIEnv* env,
   if (relative_cursor_pos > 0) {
     relative_cursor_pos--;
   } else {
-    relative_cursor_pos -= text16.length();
+    relative_cursor_pos -= text_str.length();
   }
 
-  rwhi->ImeCommitText(text16, ime_text_spans, gfx::Range(start, end),
+  rwhi->ImeCommitText(text_str, ime_text_spans, gfx::Range(start, end),
                       relative_cursor_pos);
 }
 
@@ -406,7 +396,7 @@ bool ImeAdapterAndroid::InsertMediaFromBytes(JNIEnv* env,
                                              int render_process_id,
                                              int render_frame_id,
                                              JavaRef<JArray<int8_t>> bytes,
-                                             JavaRef<jstring> extension) {
+                                             const std::string& extension) {
   RenderFrameHost* target_rfh =
       RenderFrameHost::FromID(render_process_id, render_frame_id);
   if (!target_rfh || GetFocusedFrame() != target_rfh) {
@@ -430,9 +420,7 @@ bool ImeAdapterAndroid::InsertMediaFromBytes(JNIEnv* env,
   mojo_base::BigBuffer big_buffer(size);
   bytes.CopyTo(env, big_buffer.data(), size);
 
-  input_handler->PasteFromImageBytes(
-      std::move(big_buffer),
-      base::android::ConvertJavaStringToUTF8(env, extension));
+  input_handler->PasteFromImageBytes(std::move(big_buffer), extension);
   return true;
 }
 

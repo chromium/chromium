@@ -11,13 +11,14 @@
 #include <variant>
 #include <vector>
 
-#include "base/android/jni_array.h"
+#include "base/android/jni_string.h"
 #include "base/containers/span.h"
 #include "base/memory/shared_memory_mapping.h"
 #include "base/memory/unsafe_shared_memory_region.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/common/messaging/string_message_codec.h"
 #include "third_party/blink/public/common/messaging/transferable_message.h"
+#include "third_party/jni_zero/default_conversions.h"
 #include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
@@ -78,8 +79,7 @@ TEST(MessagePayloadTest, SelfTest_SharedArrayBuffer) {
   const std::vector<uint8_t> data = {0x12, 0x34, 0x56, 0x78,
                                      0x9a, 0xbc, 0xde, 0xf0};
   jni_zero::ScopedJavaLocalRef<JMessagePayload> java_message =
-      MessagePayloadJniJni::createFromSharedArrayBufferForTesting(
-          env, base::android::ToJavaByteArray(env, data));
+      MessagePayloadJniJni::createFromSharedArrayBufferForTesting(env, data);
   auto generated_message =
       android::ConvertToWebMessagePayloadFromJava(java_message);
   ASSERT_TRUE(std::holds_alternative<base::UnsafeSharedMemoryRegion>(

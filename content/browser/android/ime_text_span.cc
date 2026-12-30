@@ -6,9 +6,11 @@
 
 #include <jni.h>
 
+#include <string>
 #include <vector>
 
-#include "base/android/jni_array.h"
+#include "base/android/jni_string.h"
+#include "third_party/jni_zero/default_conversions.h"
 #include "third_party/jni_zero/jni_zero.h"
 #include "ui/base/ime/ime_text_span.h"
 #include "ui/base/ime/mojom/text_input_state.mojom.h"
@@ -28,11 +30,8 @@ jni_zero::ScopedJavaLocalRef<JArray<JImeTextSpan>> ToImeTextSpanJniArray(
   int i = 0;
   for (const auto& span_info_ptr : mojo_spans) {
     const auto& span_ptr = span_info_ptr->span;
-    jni_zero::ScopedJavaLocalRef<JArray<jstring>> j_suggestions =
-        base::android::ToJavaArrayOfStrings(env, span_ptr.suggestions);
-
     jni_zero::ScopedJavaLocalRef<JImeTextSpan> j_info = ImeTextSpanJni::create(
-        env, span_ptr.start_offset, span_ptr.end_offset, j_suggestions,
+        env, span_ptr.start_offset, span_ptr.end_offset, span_ptr.suggestions,
         static_cast<int32_t>(span_ptr.type),
         span_ptr.should_hide_suggestion_menu);
 

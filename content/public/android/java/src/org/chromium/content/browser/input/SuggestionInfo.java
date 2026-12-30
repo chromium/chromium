@@ -5,6 +5,7 @@
 package org.chromium.content.browser.input;
 
 import org.jni_zero.CalledByNative;
+import org.jni_zero.JniType;
 
 import org.chromium.build.annotations.NullMarked;
 
@@ -75,9 +76,9 @@ public class SuggestionInfo {
             int index,
             int markerTag,
             int suggestionIndex,
-            String prefix,
-            String suggestion,
-            String suffix) {
+            @JniType("std::string") String prefix,
+            @JniType("std::string") String suggestion,
+            @JniType("std::string") String suffix) {
         SuggestionInfo suggestionInfo =
                 new SuggestionInfo(markerTag, suggestionIndex, prefix, suggestion, suffix);
         suggestionInfos[index] = suggestionInfo;

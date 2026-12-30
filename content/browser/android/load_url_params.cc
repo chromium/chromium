@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include <jni.h>
+#include <string>
 
 #include "base/android/jni_string.h"
 #include "content/public/browser/navigation_controller.h"
@@ -12,13 +12,10 @@
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "content/public/android/content_jni_headers/LoadUrlParams_jni.h"
 
-using jni_zero::JavaRef;
-
 namespace content {
 
-static bool JNI_LoadUrlParams_IsDataScheme(JNIEnv* env, JavaRef<jstring> jurl) {
-  GURL url(base::android::ConvertJavaStringToUTF8(env, jurl));
-  return url.SchemeIs(url::kDataScheme);
+static bool JNI_LoadUrlParams_IsDataScheme(const std::string& url) {
+  return GURL(url).SchemeIs(url::kDataScheme);
 }
 
 }  // namespace content

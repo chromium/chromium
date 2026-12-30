@@ -5,6 +5,7 @@
 package org.chromium.content.browser;
 
 import org.jni_zero.JNINamespace;
+import org.jni_zero.JniType;
 import org.jni_zero.NativeMethods;
 
 import org.chromium.blink.mojom.PaymentOptions;
@@ -41,13 +42,14 @@ public class ClientDataJsonImpl {
 
     @NativeMethods
     public interface Natives {
+        @JniType("std::string")
         String buildClientDataJson(
                 @ClientDataRequestType int clientDataRequestType,
-                String callerOrigin,
-                byte[] challenge,
+                @JniType("std::string") String callerOrigin,
+                @JniType("std::vector<uint8_t>") byte[] challenge,
                 boolean isCrossOrigin,
                 @Nullable ByteBuffer optionsByteBuffer,
-                @Nullable String relyingPartyId,
+                @JniType("std::string") @Nullable String relyingPartyId,
                 @Nullable Origin topOrigin);
     }
 }

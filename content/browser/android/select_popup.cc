@@ -4,17 +4,22 @@
 
 #include "content/browser/android/select_popup.h"
 
+#include <stdint.h>
+
+#include <string>
+#include <vector>
+
 #include "base/android/jni_string.h"
-#include "base/containers/heap_array.h"
 #include "content/browser/web_contents/web_contents_impl.h"
 #include "content/browser/web_contents/web_contents_view_android.h"
+#include "content/public/browser/content_browser_client.h"
+#include "content/public/common/content_client.h"
+#include "third_party/jni_zero/default_conversions.h"
 #include "third_party/jni_zero/jni_zero.h"
 #include "ui/gfx/geometry/rect_f.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "content/public/android/content_jni_headers/SelectPopup_jni.h"
-#include "content/public/browser/content_browser_client.h"
-#include "content/public/common/content_client.h"
 
 using jni_zero::AttachCurrentThread;
 using jni_zero::JavaRef;
@@ -83,38 +88,28 @@ void SelectPopup::ShowMenu(
   // For multi-select list popups we find the list of previous selections by
   // iterating through the items. But for single selection popups we take the
   // given |selected_item| as is.
-  ScopedJavaLocalRef<JArray<int32_t>> selected_array;
+  std::vector<int32_t> selected_indices;
   if (multiple) {
-    auto native_selected_array =
-        base::HeapArray<int32_t>::WithSize(items.size());
-    size_t selected_count = 0;
     for (size_t i = 0; i < items.size(); ++i) {
-      if (items[i]->checked)
-        native_selected_array[selected_count++] = i;
+      if (items[i]->checked) {
+        selected_indices.push_back(static_cast<int32_t>(i));
+      }
     }
-
-    selected_array = jni_zero::AdoptRef(env, env->NewIntArray(selected_count));
-    env->SetIntArrayRegion(selected_array.obj(), 0, selected_count,
-                           native_selected_array.data());
   } else {
-    selected_array = jni_zero::AdoptRef(env, env->NewIntArray(1));
-    int32_t value = selected_item;
-    env->SetIntArrayRegion(selected_array.obj(), 0, 1, &value);
+    selected_indices.push_back(selected_item);
   }
 
-  auto enabled_array = jni_zero::AdoptRef(env, env->NewIntArray(items.size()));
+  std::vector<int32_t> enabled_array;
+  enabled_array.reserve(items.size());
   std::vector<std::string> labels;
   labels.reserve(items.size());
-  for (size_t i = 0; i < items.size(); ++i) {
-    labels.push_back(items[i]->label.value_or(""));
-    int32_t enabled = (items[i]->type == blink::mojom::MenuItem::Type::kGroup
-                           ? POPUP_ITEM_TYPE_GROUP
-                           : (items[i]->enabled ? POPUP_ITEM_TYPE_ENABLED
-                                                : POPUP_ITEM_TYPE_DISABLED));
-    env->SetIntArrayRegion(enabled_array.obj(), i, 1, &enabled);
+  for (const auto& item : items) {
+    labels.push_back(item->label.value_or(""));
+    enabled_array.push_back(item->type == blink::mojom::MenuItem::Type::kGroup
+                                ? POPUP_ITEM_TYPE_GROUP
+                                : (item->enabled ? POPUP_ITEM_TYPE_ENABLED
+                                                 : POPUP_ITEM_TYPE_DISABLED));
   }
-  ScopedJavaLocalRef<JArray<jstring>> items_array(
-      base::android::ToJavaArrayOfStrings(env, labels));
   ui::ViewAndroid* view = web_contents_->GetNativeView();
   popup_view_ = view->AcquireAnchorView();
   const ScopedJavaLocalRef<JView> popup_view = popup_view_.view();
@@ -133,8 +128,8 @@ void SelectPopup::ShowMenu(
   int item_height = std::round(bounds.height() * dip_scale);
   double font_size_px = item_font_size * dip_scale;
   j_obj->show(env, popup_view, reinterpret_cast<int64_t>(popup_client_.get()),
-              items_array, enabled_array, multiple, selected_array,
-              right_aligned, item_height, font_size_px);
+              labels, enabled_array, multiple, selected_indices, right_aligned,
+              item_height, font_size_px);
 }
 
 void SelectPopup::HideMenu() {

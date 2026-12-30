@@ -30,8 +30,6 @@
 #include "content/public/android/content_jni_headers/LoadCommittedDetails_jni.h"
 #include "content/public/android/content_jni_headers/WebContentsObserverProxy_jni.h"
 
-using base::android::ConvertUTF16ToJavaString;
-using base::android::ConvertUTF8ToJavaString;
 using jni_zero::AttachCurrentThread;
 using jni_zero::ScopedJavaLocalRef;
 
@@ -274,9 +272,8 @@ void WebContentsObserverProxy::OnVisibilityChanged(
 
 void WebContentsObserverProxy::TitleWasSet(NavigationEntry* entry) {
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jstring> jstring_title = ConvertUTF8ToJavaString(
+  GetJavaObjectChecked(env)->titleWasSet(
       env, base::UTF16ToUTF8(web_contents()->GetTitle()));
-  GetJavaObjectChecked(env)->titleWasSet(env, jstring_title);
 }
 
 bool WebContentsObserverProxy::SetToBaseURLForDataURLIfNeeded(GURL* url) {

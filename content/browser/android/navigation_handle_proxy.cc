@@ -4,6 +4,9 @@
 
 #include "content/browser/android/navigation_handle_proxy.h"
 
+#include <optional>
+#include <string>
+
 #include "base/android/jni_string.h"
 #include "base/containers/flat_map.h"
 #include "content/public/browser/navigation_handle.h"
@@ -12,9 +15,11 @@
 #include "content/public/common/content_client.h"
 #include "net/http/http_response_headers.h"
 #include "third_party/blink/public/mojom/loader/referrer.mojom.h"
+#include "third_party/jni_zero/default_conversions.h"
 #include "third_party/jni_zero/jni_zero.h"
 #include "url/android/gurl_android.h"
 #include "url/gurl.h"
+#include "url/origin.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "content/public/android/content_public_browser_jni/NavigationHandle_jni.h"
@@ -76,7 +81,7 @@ NavigationHandleProxy::NavigationHandleProxy(
 
   java_navigation_handle_ = NavigationHandleJni::New(
       env, jni_zero::MakeRaw(cpp_navigation_handle),
-      url::GURLAndroid::FromNativeGURL(env, cpp_navigation_handle_->GetURL()),
+      cpp_navigation_handle_->GetURL(),
       cpp_navigation_handle_->IsRendererInitiated(),
       cpp_navigation_handle_->GetReloadType() != content::ReloadType::NONE,
       cpp_navigation_handle_->IsHistory(),
@@ -93,17 +98,12 @@ void NavigationHandleProxy::DidStart() {
 
   // Set all these methods on the Java side over JNI with a new JNI method.
   java_navigation_handle_->didStart(
-      env,
-      url::GURLAndroid::FromNativeGURL(
-          env, cpp_navigation_handle_->GetReferrer().url),
+      env, cpp_navigation_handle_->GetReferrer().url,
       static_cast<jint>(cpp_navigation_handle_->GetReferrer().policy),
-      url::GURLAndroid::FromNativeGURL(
-          env, cpp_navigation_handle_->GetBaseURLForDataURL()),
+      cpp_navigation_handle_->GetBaseURLForDataURL(),
       cpp_navigation_handle_->IsInPrimaryMainFrame(),
       cpp_navigation_handle_->IsSameDocument(),
-      cpp_navigation_handle_->GetInitiatorOrigin()
-          ? cpp_navigation_handle_->GetInitiatorOrigin()->ToJavaObject(env)
-          : nullptr,
+      cpp_navigation_handle_->GetInitiatorOrigin(),
       cpp_navigation_handle_->GetPageTransition(),
       cpp_navigation_handle_->IsPost(),
       cpp_navigation_handle_->HasUserGesture(),
@@ -111,10 +111,9 @@ void NavigationHandleProxy::DidStart() {
       cpp_navigation_handle_->IsExternalProtocol(),
       cpp_navigation_handle_->GetNavigationId(),
       cpp_navigation_handle_->IsPageActivation(),
-      cpp_navigation_handle_->IsPdf(),
-      base::android::ConvertUTF8ToJavaString(env, GetMimeType()),
+      cpp_navigation_handle_->IsPdf(), GetMimeType(),
       cpp_navigation_handle_->NavigationStart().ToUptimeMillis(),
-      cpp_navigation_handle_->GetWebContents()->GetJavaWebContents());
+      cpp_navigation_handle_->GetWebContents());
 }
 
 void NavigationHandleProxy::DidRedirect() {

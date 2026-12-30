@@ -183,7 +183,10 @@ public class SmartSelectionClient implements SelectionClient, UserData {
 
     @CalledByNative
     private void onSurroundingTextReceived(
-            @RequestType int callbackData, String text, int start, int end) {
+            @RequestType int callbackData,
+            @JniType("std::u16string") String text,
+            int start,
+            int end) {
         for (SurroundingTextCallback observer : mSurroundingTextReceivedListeners) {
             observer.onSurroundingTextReceived(text, start, end);
         }

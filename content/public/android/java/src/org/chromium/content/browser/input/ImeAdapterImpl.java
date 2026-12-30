@@ -747,7 +747,7 @@ public class ImeAdapterImpl
             int textInputAction,
             boolean showIfNeeded,
             boolean alwaysHide,
-            String text,
+            @JniType("std::u16string_view") String text,
             int selectionStart,
             int selectionEnd,
             int compositionStart,
@@ -2199,14 +2199,14 @@ public class ImeAdapterImpl
                 boolean removeOnFinishComposing,
                 int underlineColor,
                 int suggestionHighlightColor,
-                String[] suggestions,
+                @JniType("std::vector<std::string>") String[] suggestions,
                 boolean shouldHideSuggestionMenu);
 
         void setComposingText(
                 long nativeImeAdapterAndroid,
                 ImeAdapterImpl self,
                 CharSequence text,
-                String textStr,
+                @JniType("std::u16string") String textStr,
                 int newCursorPosition,
                 boolean isTextSuggestionSelected);
 
@@ -2214,7 +2214,7 @@ public class ImeAdapterImpl
                 long nativeImeAdapterAndroid,
                 ImeAdapterImpl self,
                 CharSequence text,
-                String textStr,
+                @JniType("std::u16string") String textStr,
                 int newCursorPosition);
 
         void replaceText(
@@ -2223,7 +2223,7 @@ public class ImeAdapterImpl
                 int start,
                 int end,
                 CharSequence text,
-                String textStr,
+                @JniType("std::u16string") String textStr,
                 int newCursorPosition);
 
         boolean insertMediaFromBytes(
@@ -2231,7 +2231,7 @@ public class ImeAdapterImpl
                 int renderProcessId,
                 int renderFrameId,
                 byte[] bytes,
-                String extension);
+                @JniType("std::string") String extension);
 
         void finishComposingText(long nativeImeAdapterAndroid);
 

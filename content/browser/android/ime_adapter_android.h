@@ -8,6 +8,7 @@
 #include <jni.h>
 #include <stdint.h>
 
+#include <string>
 #include <vector>
 
 #include "base/memory/raw_ptr.h"
@@ -64,20 +65,20 @@ class CONTENT_EXPORT ImeAdapterAndroid : public RenderWidgetHostConnector {
   void SetComposingText(JNIEnv* env,
                         jni_zero::JavaRef<JImeAdapterImpl> obj,
                         jni_zero::JavaRef<JCharSequence> text,
-                        jni_zero::JavaRef<jstring> text_str,
+                        const std::u16string& text_str,
                         int relative_cursor_pos,
                         bool is_text_suggestion_selected);
   void CommitText(JNIEnv* env,
                   jni_zero::JavaRef<JImeAdapterImpl> obj,
                   jni_zero::JavaRef<JCharSequence> text,
-                  jni_zero::JavaRef<jstring> text_str,
+                  const std::u16string& text_str,
                   int relative_cursor_pos);
   void ReplaceText(JNIEnv* env,
                    jni_zero::JavaRef<JImeAdapterImpl> obj,
                    int start,
                    int end,
                    jni_zero::JavaRef<JCharSequence> text,
-                   jni_zero::JavaRef<jstring> text_str,
+                   const std::u16string& text_str,
                    int relative_cursor_pos);
   void FinishComposingText();
   void SetEditableSelectionOffsets(int start, int end);
@@ -122,7 +123,7 @@ class CONTENT_EXPORT ImeAdapterAndroid : public RenderWidgetHostConnector {
                             int render_process_id,
                             int render_frame_id,
                             jni_zero::JavaRef<JArray<int8_t>> bytes,
-                            jni_zero::JavaRef<jstring> extension);
+                            const std::string& extension);
 
   jni_zero::ScopedJavaLocalRef<JImeAdapterImpl> java_ime_adapter_for_testing(
       JNIEnv* env);

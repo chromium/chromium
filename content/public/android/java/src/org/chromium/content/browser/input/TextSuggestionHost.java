@@ -88,7 +88,8 @@ public class TextSuggestionHost {
     @NativeMethods
     interface Natives {
         void applySpellCheckSuggestion(
-                JniPtr<NativeTextSuggestionHostAndroid> self, String suggestion);
+                JniPtr<NativeTextSuggestionHostAndroid> self,
+                @JniType("std::string") String suggestion);
 
         void applyTextSuggestion(
                 JniPtr<NativeTextSuggestionHostAndroid> self, int markerTag, int suggestionIndex);
@@ -96,7 +97,8 @@ public class TextSuggestionHost {
         void deleteActiveSuggestionRange(JniPtr<NativeTextSuggestionHostAndroid> self);
 
         void onNewWordAddedToDictionary(
-                JniPtr<NativeTextSuggestionHostAndroid> self, @Nullable String word);
+                JniPtr<NativeTextSuggestionHostAndroid> self,
+                @JniType("std::string") @Nullable String word);
 
         void onSuggestionMenuClosed(JniPtr<NativeTextSuggestionHostAndroid> self);
     }
