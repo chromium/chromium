@@ -83,26 +83,17 @@ void CastCrashUploaderAndroid::UploadDumps(
   }
 
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  jni_zero::ScopedJavaLocalRef<jstring> crash_dump_path_java =
-      base::android::ConvertUTF8ToJavaString(env, crash_dump_path.value());
-  jni_zero::ScopedJavaLocalRef<jstring> reports_path_java =
-      base::android::ConvertUTF8ToJavaString(env, crash_reports_path.value());
-  jni_zero::ScopedJavaLocalRef<jstring> uuid_java =
-      base::android::ConvertUTF8ToJavaString(env, uuid);
-  jni_zero::ScopedJavaLocalRef<jstring> application_feedback_java =
-      base::android::ConvertUTF8ToJavaString(env, application_feedback);
   // TODO(servolk): Remove the UploadToStaging param and clean up Java code, if
   // dev crash uploading to prod server works fine (b/113130776)
-
   if (can_send_usage_stats) {
-    CastCrashHandlerJni::uploadOnce(env, crash_dump_path_java,
-                                    reports_path_java, uuid_java,
-                                    application_feedback_java,
+    CastCrashHandlerJni::uploadOnce(env, crash_dump_path.value(),
+                                    crash_reports_path.value(), uuid,
+                                    application_feedback,
                                     /* uploadCrashToStaging = */ false);
   } else {
-    CastCrashHandlerJni::removeCrashDumps(env, crash_dump_path_java,
-                                          reports_path_java, uuid_java,
-                                          application_feedback_java,
+    CastCrashHandlerJni::removeCrashDumps(env, crash_dump_path.value(),
+                                          crash_reports_path.value(), uuid,
+                                          application_feedback,
                                           /* uploadCrashToStaging = */ false);
   }
 }

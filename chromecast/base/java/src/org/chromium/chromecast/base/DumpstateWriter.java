@@ -6,6 +6,7 @@ package org.chromium.chromecast.base;
 
 import org.jni_zero.CalledByNative;
 import org.jni_zero.JNINamespace;
+import org.jni_zero.JniType;
 
 import org.chromium.base.Log;
 
@@ -35,7 +36,8 @@ public final class DumpstateWriter {
     }
 
     @CalledByNative
-    private static void addDumpValue(String name, String value) {
+    private static void addDumpValue(
+            @JniType("std::string") String name, @JniType("std::string") String value) {
         if (sDumpstateWriter == null) {
             Log.w(TAG, "DumpstateWriter must be created before adding values: %s: %s", name, value);
             return;

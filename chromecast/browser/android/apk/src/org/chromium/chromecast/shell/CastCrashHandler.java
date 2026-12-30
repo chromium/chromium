@@ -6,6 +6,7 @@ package org.chromium.chromecast.shell;
 
 import org.jni_zero.CalledByNative;
 import org.jni_zero.JNINamespace;
+import org.jni_zero.JniType;
 
 /** JNI wrapper class for accessing CastCrashHandler. */
 @JNINamespace("chromecast")
@@ -14,10 +15,10 @@ public final class CastCrashHandler {
 
     @CalledByNative
     public static void uploadOnce(
-            String crashDumpPath,
-            String crashReportsPath,
-            String uuid,
-            String applicationFeedback,
+            @JniType("std::string") String crashDumpPath,
+            @JniType("std::string") String crashReportsPath,
+            @JniType("std::string") String uuid,
+            @JniType("std::string") String applicationFeedback,
             boolean uploadCrashToStaging) {
         CastCrashUploader uploader =
                 CastCrashUploaderFactory.createCastCrashUploader(
@@ -31,10 +32,10 @@ public final class CastCrashHandler {
 
     @CalledByNative
     public static void removeCrashDumps(
-            String crashDumpPath,
-            String crashReportsPath,
-            String uuid,
-            String applicationFeedback,
+            @JniType("std::string") String crashDumpPath,
+            @JniType("std::string") String crashReportsPath,
+            @JniType("std::string") String uuid,
+            @JniType("std::string") String applicationFeedback,
             boolean uploadCrashToStaging) {
         CastCrashUploader uploader =
                 CastCrashUploaderFactory.createCastCrashUploader(

@@ -48,7 +48,7 @@ public class CastContentWindowAndroid
             boolean enableTouchInput,
             boolean turnOnScreen,
             boolean keepScreenOn,
-            String sessionId) {
+            @JniType("std::string") String sessionId) {
         return new CastContentWindowAndroid(
                 nativeCastContentWindowAndroid,
                 enableTouchInput,
@@ -78,7 +78,8 @@ public class CastContentWindowAndroid
     @SuppressWarnings("unused")
     @CalledByNative
     private void createWindowForWebContents(
-            WebContents webContents, boolean shouldRequestAudioFocus) {
+            @JniType("content::WebContents*") WebContents webContents,
+            boolean shouldRequestAudioFocus) {
         Log.d(
                 TAG,
                 "Creating window for WebContents: sessionId=%s, audioFocus=%b",

@@ -13,6 +13,7 @@ import androidx.core.content.ContextCompat;
 
 import org.jni_zero.CalledByNative;
 import org.jni_zero.JNINamespace;
+import org.jni_zero.JniType;
 
 import org.chromium.base.ContextUtils;
 
@@ -27,7 +28,7 @@ public final class CastSysInfoAndroid {
 
     @SuppressLint({"HardwareIds", "MissingPermission"})
     @CalledByNative
-    public static String getSerialNumber() {
+    public static @JniType("std::string") String getSerialNumber() {
         String serialNumber = Build.SERIAL;
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             Context context = ContextUtils.getApplicationContext();
@@ -41,7 +42,7 @@ public final class CastSysInfoAndroid {
 
     @SuppressLint("HardwareIds")
     @CalledByNative
-    private static String getBoard() {
+    private static @JniType("std::string") String getBoard() {
         return Build.BOARD;
     }
 }

@@ -15,8 +15,6 @@
 
 namespace chromecast {
 
-using base::android::ConvertUTF8ToJavaString;
-
 namespace {
 
 jni_zero::ScopedJavaLocalRef<JCastContentWindowAndroid> CreateJavaWindow(
@@ -28,7 +26,7 @@ jni_zero::ScopedJavaLocalRef<JCastContentWindowAndroid> CreateJavaWindow(
   JNIEnv* env = jni_zero::AttachCurrentThread();
   return CastContentWindowAndroidJni::create(
       env, jni_zero::MakeRaw(native_window), enable_touch_input, turn_on_screen,
-      keep_screen_on, ConvertUTF8ToJavaString(env, session_id));
+      keep_screen_on, session_id);
 }
 
 bool ShouldRequestAudioFocus(bool is_remote_control_mode,
@@ -67,11 +65,8 @@ void CastContentWindowAndroid::CreateWindow(
   }
   JNIEnv* env = jni_zero::AttachCurrentThread();
 
-  jni_zero::ScopedJavaLocalRef<JWebContents> java_web_contents =
-      cast_web_contents()->web_contents()->GetJavaWebContents();
-
   java_window_->createWindowForWebContents(
-      env, java_web_contents,
+      env, cast_web_contents()->web_contents(),
       ShouldRequestAudioFocus(params_->is_remote_control_mode,
                               cast_web_contents()->media_blocker()));
   web_contents_attached_ = true;
