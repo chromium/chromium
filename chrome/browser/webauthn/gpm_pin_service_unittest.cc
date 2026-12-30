@@ -83,6 +83,34 @@ trusted_vault::GpmPinState MakePinState() {
 
 class GpmPinServiceTest : public testing::Test {
  protected:
+  GpmPinServiceTest()
+      : GpmPinServiceTest(
+            /*enabled_features=*/
+            {device::kWebAuthnLocalGpmPasskeys,
+             trusted_vault::kTrustedVaultSharedRecoveryFactorsAndEncryption},
+            /*disabled_features=*/{}) {}
+
+  GpmPinServiceTest(
+      const std::vector<base::test::FeatureRef>& enabled_features,
+      const std::vector<base::test::FeatureRef>& disabled_features)
+      : feature_list_(enabled_features, disabled_features) {}
+
+  // testing::Test:
+  void TearDown() override {
+    base::ThreadPoolInstance::Get()->FlushForTesting();
+  }
+
+  std::unique_ptr<TestingProfile> BuildProfileWithDefaultFactory(
+      bool is_guest = false) {
+    TestingProfile::Builder builder;
+    if (is_guest) {
+      builder.SetGuestSession();
+    }
+    builder.AddTestingFactory(TrustedVaultServiceFactory::GetInstance(),
+                              TrustedVaultServiceFactory::GetDefaultFactory());
+    return builder.Build();
+  }
+
 #if BUILDFLAG(IS_MAC)
   // Needed on macOS by
   // `FactorySharesFrontendWithTrustedVaultServiceAndWiresGpmPinClient`, which
@@ -91,30 +119,39 @@ class GpmPinServiceTest : public testing::Test {
   // outlives background backend teardown.
   crypto::apple::ScopedFakeKeychainV2 fake_keychain_{kKeychainAccessGroup};
 #endif
-  base::test::ScopedFeatureList feature_list_{
-      {device::kWebAuthnLocalGpmPasskeys,
-       trusted_vault::kTrustedVaultSharedRecoveryFactorsAndEncryption}};
+  // Declared before `task_environment_` so feature overrides are installed
+  // before `BrowserTaskEnvironment` starts worker threads and torn down after
+  // they stop.
+  base::test::ScopedFeatureList feature_list_;
   content::BrowserTaskEnvironment task_environment_;
 };
 
-TEST_F(GpmPinServiceTest, NullWhenLocalGpmPasskeysDisabled) {
-  base::test::ScopedFeatureList disabled;
-  disabled.InitAndDisableFeature(device::kWebAuthnLocalGpmPasskeys);
-  TestingProfile::Builder builder;
-  builder.AddTestingFactory(TrustedVaultServiceFactory::GetInstance(),
-                            TrustedVaultServiceFactory::GetDefaultFactory());
-  std::unique_ptr<TestingProfile> profile = builder.Build();
+class GpmPinServiceLocalGpmPasskeysDisabledTest : public GpmPinServiceTest {
+ protected:
+  GpmPinServiceLocalGpmPasskeysDisabledTest()
+      : GpmPinServiceTest(
+            /*enabled_features=*/
+            {trusted_vault::kTrustedVaultSharedRecoveryFactorsAndEncryption},
+            /*disabled_features=*/{device::kWebAuthnLocalGpmPasskeys}) {}
+};
+
+class GpmPinServiceSharedStorageDisabledTest : public GpmPinServiceTest {
+ protected:
+  GpmPinServiceSharedStorageDisabledTest()
+      : GpmPinServiceTest(
+            /*enabled_features=*/{device::kWebAuthnLocalGpmPasskeys},
+            /*disabled_features=*/
+            {trusted_vault::kTrustedVaultSharedRecoveryFactorsAndEncryption}) {}
+};
+
+TEST_F(GpmPinServiceLocalGpmPasskeysDisabledTest,
+       NullWhenLocalGpmPasskeysDisabled) {
+  std::unique_ptr<TestingProfile> profile = BuildProfileWithDefaultFactory();
   EXPECT_FALSE(GpmPinServiceFactory::GetForProfile(profile.get()));
 }
 
-TEST_F(GpmPinServiceTest, NullWhenSharedStorageDisabled) {
-  base::test::ScopedFeatureList disabled;
-  disabled.InitAndDisableFeature(
-      trusted_vault::kTrustedVaultSharedRecoveryFactorsAndEncryption);
-  TestingProfile::Builder builder;
-  builder.AddTestingFactory(TrustedVaultServiceFactory::GetInstance(),
-                            TrustedVaultServiceFactory::GetDefaultFactory());
-  std::unique_ptr<TestingProfile> profile = builder.Build();
+TEST_F(GpmPinServiceSharedStorageDisabledTest, NullWhenSharedStorageDisabled) {
+  std::unique_ptr<TestingProfile> profile = BuildProfileWithDefaultFactory();
   EXPECT_FALSE(GpmPinServiceFactory::GetForProfile(profile.get()));
 }
 
@@ -124,23 +161,15 @@ TEST_F(GpmPinServiceTest, NullWhenFrontendUnavailable) {
 }
 
 TEST_F(GpmPinServiceTest, NullForOffTheRecordProfile) {
-  TestingProfile::Builder builder;
-  builder.AddTestingFactory(TrustedVaultServiceFactory::GetInstance(),
-                            TrustedVaultServiceFactory::GetDefaultFactory());
-  std::unique_ptr<TestingProfile> profile = builder.Build();
+  std::unique_ptr<TestingProfile> profile = BuildProfileWithDefaultFactory();
   ASSERT_TRUE(GpmPinServiceFactory::GetForProfile(profile.get()));
   EXPECT_FALSE(GpmPinServiceFactory::GetForProfile(
       profile->GetPrimaryOTRProfile(/*create_if_needed=*/true)));
-  profile.reset();
-  base::ThreadPoolInstance::Get()->FlushForTesting();
 }
 
 TEST_F(GpmPinServiceTest, NullForGuestProfile) {
-  TestingProfile::Builder builder;
-  builder.SetGuestSession();
-  builder.AddTestingFactory(TrustedVaultServiceFactory::GetInstance(),
-                            TrustedVaultServiceFactory::GetDefaultFactory());
-  std::unique_ptr<TestingProfile> guest = builder.Build();
+  std::unique_ptr<TestingProfile> guest =
+      BuildProfileWithDefaultFactory(/*is_guest=*/true);
   EXPECT_FALSE(GpmPinServiceFactory::GetForProfile(guest.get()));
 }
 
@@ -518,7 +547,6 @@ TEST_F(GpmPinServiceTest,
   }
 
   EXPECT_FALSE(shared_frontend);
-  base::ThreadPoolInstance::Get()->FlushForTesting();
 }
 
 TEST_F(GpmPinServiceTest, SetPinResolvesTrueForPrimaryAccount) {
