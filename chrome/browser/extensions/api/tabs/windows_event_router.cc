@@ -29,6 +29,11 @@
 
 #if BUILDFLAG(IS_MAC)
 #include "chrome/browser/browser_process_platform_part.h"
+#elif defined(TOOLKIT_VIEWS)
+#include "base/location.h"
+#include "base/task/sequenced_task_runner.h"
+#include "ui/base/base_window.h"
+#include "ui/views/widget/widget.h"  // nogncheck
 #endif
 
 static_assert(BUILDFLAG(ENABLE_EXTENSIONS_CORE));
@@ -181,13 +186,15 @@ WindowsEventRouter::WindowsEventRouter(Profile* profile)
   // Needed for when no suitable window can be passed to an extension as the
   // currently focused window. On Mac (even in a toolkit-views build) always
   // rely on the notification sent by AppControllerMac after AppKit sends
-  // NSWindowDidBecomeKeyNotification and there is no [NSApp keyWindo7w]. This
-  // allows windows not created by toolkit-views to be tracked.
+  // NSWindowDidBecomeKeyNotification and there is no [NSApp keyWindow]. This
+  // allows windows not created by toolkit-views to be tracked. On other
+  // toolkit-views platforms, OnActiveWindowChanged() subscribes to tree
+  // activation changes on the currently focused widget instead.
 #if BUILDFLAG(IS_MAC)
   observed_key_window_notifier_.Observe(
       &g_browser_process->platform_part()->key_window_notifier());
 #elif defined(TOOLKIT_VIEWS)
-  views::NativeViewFocusManager::GetInstance()->AddFocusChangeListener(this);
+  // See comment above.
 #elif BUILDFLAG(IS_ANDROID)
   // TODO(https://crbug.com/424857039): Add focus support.
 #else
@@ -195,11 +202,7 @@ WindowsEventRouter::WindowsEventRouter(Profile* profile)
 #endif
 }
 
-WindowsEventRouter::~WindowsEventRouter() {
-#if defined(TOOLKIT_VIEWS) && !BUILDFLAG(IS_MAC)
-  views::NativeViewFocusManager::GetInstance()->RemoveFocusChangeListener(this);
-#endif
-}
+WindowsEventRouter::~WindowsEventRouter() = default;
 
 void WindowsEventRouter::OnWindowControllerAdded(
     WindowController* window_controller) {
@@ -221,6 +224,17 @@ void WindowsEventRouter::OnWindowControllerAdded(
 
 void WindowsEventRouter::OnWindowControllerRemoved(
     WindowController* window_controller) {
+#if defined(TOOLKIT_VIEWS) && !BUILDFLAG(IS_MAC)
+  // Widget suppresses tree-activation notifications once closing starts, so
+  // schedule a focus-loss check if the focused window itself is removed.
+  if (profile_->IsSameOrParent(window_controller->profile()) &&
+      focused_window_id_ == window_controller->GetWindowId()) {
+    focused_widget_tree_active_subscription_ = {};
+    focused_widget_.reset();
+    ScheduleClearFocusedWindow();
+  }
+#endif
+
   if (!HasEventListener(windows::OnRemoved::kEventName) ||
       !ShouldDispatchWindowEvent(profile_, window_controller)) {
     return;
@@ -271,10 +285,40 @@ void WindowsEventRouter::OnWindowFocusChanged(
 }
 
 #if defined(TOOLKIT_VIEWS) && !BUILDFLAG(IS_MAC)
-void WindowsEventRouter::OnNativeFocusChanged(gfx::NativeView focused_now) {
-  if (!focused_now) {
-    OnActiveWindowChanged(nullptr);
+void WindowsEventRouter::OnFocusedWidgetTreeActiveChanged() {
+  if (focused_widget_ && focused_widget_->IsTreeActive()) {
+    clear_focused_window_callback_.Cancel();
+    return;
   }
+
+  ScheduleClearFocusedWindow();
+}
+
+void WindowsEventRouter::ScheduleClearFocusedWindow() {
+  if (!clear_focused_window_callback_.IsCancelled()) {
+    return;
+  }
+
+  // Defer clearing `focused_window_id_` to the next task so synchronous focus
+  // handoffs to another Chrome window or a child widget (see
+  // crbug.com/592773288) can cancel it instead of emitting a transient
+  // WINDOW_ID_NONE.
+  clear_focused_window_callback_.Reset(
+      base::BindOnce(&WindowsEventRouter::ClearFocusedWindowIfInactive,
+                     base::Unretained(this)));
+  base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+      FROM_HERE, clear_focused_window_callback_.callback());
+}
+
+void WindowsEventRouter::ClearFocusedWindowIfInactive() {
+  // OnActiveWindowChanged() cancels this callback before updating
+  // `focused_window_id_`, and OnFocusedWidgetTreeActiveChanged() cancels it
+  // when tree activation returns; re-check defensively in case the widget
+  // recovered before notifying.
+  if (focused_widget_ && focused_widget_->IsTreeActive()) {
+    return;
+  }
+  OnActiveWindowChanged(nullptr);
 }
 #endif
 
@@ -292,11 +336,32 @@ void WindowsEventRouter::OnActiveWindowChanged(
     window_id = window_controller->GetWindowId();
   }
 
+#if defined(TOOLKIT_VIEWS) && !BUILDFLAG(IS_MAC)
+  clear_focused_window_callback_.Cancel();
+#endif
+
   if (focused_window_id_ == window_id) {
     return;
   }
 
   focused_window_id_ = window_id;
+
+#if defined(TOOLKIT_VIEWS) && !BUILDFLAG(IS_MAC)
+  focused_widget_tree_active_subscription_ = {};
+  focused_widget_.reset();
+  if (window_id != extension_misc::kUnknownWindowId) {
+    if (ui::BaseWindow* base_window = window_controller->window()) {
+      if (views::Widget* widget = views::Widget::GetWidgetForNativeWindow(
+              base_window->GetNativeWindow())) {
+        focused_widget_ = widget->GetWeakPtr();
+        focused_widget_tree_active_subscription_ =
+            widget->RegisterTreeActiveChangedCallback(base::BindRepeating(
+                &WindowsEventRouter::OnFocusedWidgetTreeActiveChanged,
+                base::Unretained(this)));
+      }
+    }
+  }
+#endif
 
   if (!HasEventListener(windows::OnFocusChanged::kEventName)) {
     return;

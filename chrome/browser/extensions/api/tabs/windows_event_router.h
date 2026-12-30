@@ -23,7 +23,9 @@
 #endif
 
 #if defined(TOOLKIT_VIEWS) && !BUILDFLAG(IS_MAC)
-#include "ui/views/focus/native_view_focus_manager.h"  // nogncheck
+#include "base/callback_list.h"
+#include "base/cancelable_callback.h"
+#include "base/memory/weak_ptr.h"
 #endif
 
 #if BUILDFLAG(IS_MAC)
@@ -34,6 +36,12 @@ static_assert(BUILDFLAG(ENABLE_EXTENSIONS_CORE));
 
 class Profile;
 
+#if defined(TOOLKIT_VIEWS) && !BUILDFLAG(IS_MAC)
+namespace views {
+class Widget;
+}  // namespace views
+#endif
+
 namespace extensions {
 
 // The WindowsEventRouter sends chrome.windows.* events to listeners
@@ -43,8 +51,6 @@ namespace extensions {
 class WindowsEventRouter :
 #if BUILDFLAG(IS_MAC)
     public KeyWindowNotifier::Observer,
-#elif defined(TOOLKIT_VIEWS)
-    public views::NativeViewFocusChangeListener,
 #endif
     public WindowControllerListObserver {
  public:
@@ -67,7 +73,14 @@ class WindowsEventRouter :
                             bool has_focus) override;
 
 #if defined(TOOLKIT_VIEWS) && !BUILDFLAG(IS_MAC)
-  void OnNativeFocusChanged(gfx::NativeView focused_now) override;
+  // Schedules or cancels `clear_focused_window_callback_` when the focused
+  // widget's tree-activation state changes.
+  void OnFocusedWidgetTreeActiveChanged();
+  // Schedules a deferred check to clear `focused_window_id_` if none is
+  // pending.
+  void ScheduleClearFocusedWindow();
+  // Clears `focused_window_id_` if `focused_widget_` is still inactive or gone.
+  void ClearFocusedWindowIfInactive();
 #endif
 
 #if BUILDFLAG(IS_MAC)
@@ -99,6 +112,16 @@ class WindowsEventRouter :
 #if BUILDFLAG(IS_MAC)
   base::ScopedObservation<KeyWindowNotifier, KeyWindowNotifier::Observer>
       observed_key_window_notifier_{this};
+#elif defined(TOOLKIT_VIEWS)
+  // Tracks tree-activation changes on the widget backing `focused_window_id_`
+  // so focus loss is observed even when keyboard focus is in a descendant
+  // native view (e.g. web contents) rather than the widget's content window,
+  // and moving focus between the two does not emit a spurious WINDOW_ID_NONE.
+  base::WeakPtr<views::Widget> focused_widget_;
+  base::CallbackListSubscription focused_widget_tree_active_subscription_;
+  // Pending deferred clear posted when `focused_widget_` becomes tree-inactive
+  // or is removed, cancelled by any subsequent activation.
+  base::CancelableOnceClosure clear_focused_window_callback_;
 #endif
 };
 

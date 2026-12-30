@@ -2,22 +2,39 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include "chrome/common/extensions/api/windows.h"
+
 #include <stddef.h>
 
+#include <memory>
+#include <optional>
+#include <utility>
+#include <vector>
+
 #include "apps/test/app_window_waiter.h"
+#include "base/location.h"
 #include "base/memory/raw_ptr.h"
+#include "base/memory/scoped_refptr.h"
 #include "base/run_loop.h"
+#include "base/scoped_observation.h"
 #include "base/strings/pattern.h"
 #include "base/strings/stringprintf.h"
+#include "base/task/sequenced_task_runner.h"
+#include "base/test/run_until.h"
 #include "base/values.h"
 #include "build/build_config.h"
 #include "build/chromeos_buildflags.h"
 #include "chrome/browser/apps/platform_apps/app_browsertest_util.h"
 #include "chrome/browser/devtools/devtools_window_testing.h"
 #include "chrome/browser/extensions/api/tabs/tabs_constants.h"
+#include "chrome/browser/extensions/api/tabs/tabs_windows_api.h"
 #include "chrome/browser/extensions/api/tabs/windows_api.h"
+#include "chrome/browser/extensions/api/tabs/windows_event_router.h"
+#include "chrome/browser/extensions/browser_extension_window_controller.h"
 #include "chrome/browser/extensions/extension_apitest.h"
 #include "chrome/browser/extensions/extension_tab_util.h"
+#include "chrome/browser/extensions/test_standalone_window_controller.h"
+#include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/browser_commands.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/browser_window/public/create_browser_window.h"
@@ -28,17 +45,29 @@
 #include "chrome/test/base/in_process_browser_test.h"
 #include "chrome/test/base/interactive_test_utils.h"
 #include "chrome/test/base/ui_test_utils.h"
+#include "components/sessions/core/session_id.h"
+#include "content/public/browser/render_frame_host.h"
+#include "content/public/browser/render_widget_host_view.h"
+#include "content/public/browser/web_contents.h"
 #include "content/public/test/browser_test.h"
 #include "extensions/browser/api_test_utils.h"
+#include "extensions/browser/event_router.h"
 #include "extensions/common/constants.h"
+#include "extensions/common/extension.h"
 #include "extensions/common/extension_builder.h"
+#include "extensions/common/mojom/context_type.mojom.h"
+#include "extensions/common/mojom/event_dispatcher.mojom.h"
 #include "extensions/test/extension_test_message_listener.h"
 #include "extensions/test/result_catcher.h"
 #include "extensions/test/test_extension_dir.h"
+#include "testing/gmock/include/gmock/gmock.h"
 #include "ui/base/ozone_buildflags.h"
 #include "ui/base/page_transition_types.h"
+#include "ui/gfx/geometry/rect.h"
+#include "ui/views/test/widget_activation_waiter.h"
 #include "ui/views/test/widget_test.h"
 #include "ui/views/widget/widget.h"
+#include "ui/views/widget/widget_delegate.h"
 #include "ui/views/widget/widget_observer.h"
 
 #if BUILDFLAG(IS_OZONE)
@@ -521,5 +550,338 @@ IN_PROC_BROWSER_TEST_F(WindowsApiInteractiveTest,
   // browser's z-order is reset.
   EXPECT_EQ(ui::ZOrderLevel::kNormal, browser()->GetWindow()->GetZOrderLevel());
 }
+
+#if defined(TOOLKIT_VIEWS) && !BUILDFLAG(IS_MAC)
+namespace {
+
+// Registers a `windows.onFocusChanged` listener for `extension` and records the
+// resolved window ID for each broadcast event in dispatch order.
+class WindowFocusChangedObserver : public EventRouter::TestObserver {
+ public:
+  WindowFocusChangedObserver(EventRouter* event_router,
+                             Profile* profile,
+                             content::RenderProcessHost* process,
+                             scoped_refptr<const Extension> extension)
+      : event_router_(event_router),
+        profile_(profile),
+        process_(process),
+        extension_(std::move(extension)) {
+    event_router_->AddEventListenerForURL(
+        api::windows::OnFocusChanged::kEventName, process_, extension_->url());
+    observation_.Observe(event_router_);
+  }
+
+  ~WindowFocusChangedObserver() override {
+    event_router_->RemoveEventListenerForURL(
+        api::windows::OnFocusChanged::kEventName, process_, extension_->url());
+  }
+
+  void Clear() { window_ids_.clear(); }
+  const std::vector<int>& window_ids() const { return window_ids_; }
+
+  // EventRouter::TestObserver:
+  void OnWillDispatchEvent(const Event& event) override {
+    if (event.event_name != api::windows::OnFocusChanged::kEventName) {
+      return;
+    }
+    std::optional<base::ListValue> args_out;
+    mojom::EventFilteringInfoPtr event_filtering_info_out;
+    if (!event.will_dispatch_callback.Run(
+            profile_, mojom::ContextType::kPrivilegedExtension,
+            extension_.get(), /*listener_filter=*/nullptr, args_out,
+            event_filtering_info_out,
+            /*dispatch_separate_event_out=*/nullptr) ||
+        !args_out || args_out->empty()) {
+      return;
+    }
+    if (std::optional<int> window_id = (*args_out)[0].GetIfInt()) {
+      window_ids_.push_back(*window_id);
+    }
+  }
+  void OnDidDispatchEventToProcess(const Event& event,
+                                   int process_id) override {}
+
+ private:
+  raw_ptr<EventRouter> event_router_;
+  raw_ptr<Profile> profile_;
+  raw_ptr<content::RenderProcessHost> process_;
+  scoped_refptr<const Extension> extension_;
+  std::vector<int> window_ids_;
+  base::ScopedObservation<EventRouter, EventRouter::TestObserver> observation_{
+      this};
+};
+
+// Runs tasks already queued on the current sequence so any deferred
+// `WindowsEventRouter` focus-loss task executes before negative assertions.
+void FlushCurrentTaskRunner() {
+  base::RunLoop run_loop;
+  base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+      FROM_HERE, run_loop.QuitClosure());
+  run_loop.Run();
+}
+
+// Activates `browser` and seeds `WindowsEventRouter` with it as the focused
+// window. A `windows.onFocusChanged` listener must already be registered.
+// Returns the widget for `browser`, or null on failure.
+views::Widget* ActivateAndSeedFocusedBrowser(BrowserWindowInterface* browser) {
+  // Adding the listener lazily initializes `TabsEventRouter`, which forwards
+  // `GlobalBrowserCollection::OnBrowserActivated()` to `WindowsEventRouter`.
+  TabsWindowsAPI* tabs_windows_api = TabsWindowsAPI::Get(browser->GetProfile());
+  if (!tabs_windows_api->tabs_event_router()) {
+    return nullptr;
+  }
+
+  views::Widget* widget =
+      BrowserView::GetBrowserViewForBrowser(browser)->GetWidget();
+  if (!widget) {
+    return nullptr;
+  }
+
+  browser->GetWindow()->Activate();
+  views::test::WaitForWidgetActive(widget, true);
+  // Seed `WindowsEventRouter` in case `browser` was already active before
+  // `TabsEventRouter` was created.
+  tabs_windows_api->windows_event_router()->OnActiveWindowChanged(
+      BrowserExtensionWindowController::From(browser));
+  return widget;
+}
+
+}  // namespace
+
+// Regression test for https://crbug.com/592702495.
+// Verifies that `chrome.windows.onFocusChanged` does not emit a spurious
+// WINDOW_ID_NONE when keyboard focus moves from the address bar into web
+// contents, reliably fires when switching to and from a non-browser window
+// (including on repeated switches while focus remains inside web contents), and
+// keeps focus on the browser while a parented child widget is active.
+IN_PROC_BROWSER_TEST_F(WindowsApiInteractiveTest,
+                       OnFocusChangedWithWebContentsFocused) {
+  ASSERT_TRUE(StartEmbeddedTestServer());
+  ASSERT_TRUE(NavigateToURL(GetActiveWebContents(),
+                            embedded_test_server()->GetURL("/title1.html")));
+
+  WindowFocusChangedObserver observer(
+      EventRouter::Get(GetProfile()), GetProfile(),
+      GetActiveWebContents()->GetPrimaryMainFrame()->GetProcess(),
+      ExtensionBuilder("WindowsFocusTest").Build());
+
+  views::Widget* browser_widget = ActivateAndSeedFocusedBrowser(browser());
+  ASSERT_TRUE(browser_widget);
+  const int browser_window_id = ExtensionTabUtil::GetWindowId(browser());
+
+  // Weston lacks xdg-activation, so Activate() cannot switch between two
+  // already-shown windows; create and close a fresh non-browser window on
+  // Wayland instead. Elsewhere (including X11/Openbox, where destroying the
+  // focused window can briefly bounce activation back through WINDOW_ID_NONE),
+  // keep a single window open and switch with Activate().
+  bool close_other_to_return = false;
+#if BUILDFLAG(IS_OZONE)
+  close_other_to_return = ui::OzonePlatform::RunningOnWaylandForTest();
+#endif
+
+  struct OwnedWidget {
+    std::unique_ptr<views::WidgetDelegate> delegate;
+    std::unique_ptr<views::Widget> widget;
+  };
+  std::optional<OwnedWidget> other;
+  auto activate_other_widget = [&]() {
+    if (!other) {
+      other = OwnedWidget{std::make_unique<views::WidgetDelegate>(),
+                          std::make_unique<views::Widget>()};
+      views::Widget::InitParams params(
+          views::Widget::InitParams::CLIENT_OWNS_WIDGET,
+          views::Widget::InitParams::TYPE_WINDOW);
+      params.delegate = other->delegate.get();
+      params.context = browser_widget->GetNativeWindow();
+      params.bounds = gfx::Rect(50, 50, 200, 200);
+      other->widget->Init(std::move(params));
+      other->widget->Show();
+    }
+    other->widget->Activate();
+  };
+
+  content::RenderWidgetHostView* rwhv =
+      GetActiveWebContents()->GetRenderWidgetHostView();
+  ASSERT_TRUE(rwhv);
+
+  // Move focus from the address bar into the page; the browser remains active,
+  // so no WINDOW_ID_NONE should fire.
+  chrome::FocusLocationBar(browser());
+  ASSERT_TRUE(base::test::RunUntil([&]() { return !rwhv->HasFocus(); }));
+  observer.Clear();
+
+  GetActiveWebContents()->Focus();
+  ASSERT_TRUE(base::test::RunUntil([&]() { return rwhv->HasFocus(); }));
+  FlushCurrentTaskRunner();
+  EXPECT_THAT(observer.window_ids(), testing::IsEmpty());
+
+  // Repeatedly switch away to a non-browser window and back while keyboard
+  // focus stays in the page.
+  for (int i = 0; i < 2; ++i) {
+    SCOPED_TRACE(i);
+    observer.Clear();
+    activate_other_widget();
+    views::test::WaitForWidgetActive(browser_widget, false);
+    ASSERT_TRUE(base::test::RunUntil([&]() {
+      return observer.window_ids() ==
+             std::vector<int>{extension_misc::kUnknownWindowId};
+    })) << testing::PrintToString(observer.window_ids());
+
+    observer.Clear();
+    if (close_other_to_return) {
+      other.reset();
+    }
+    // Only request activation if closing `other` did not already reactivate
+    // `browser_widget` synchronously (calling Activate() on an already-active
+    // DesktopNativeWidgetAura moves focus back to `content_window_`).
+    if (!browser_widget->IsActive()) {
+      browser()->GetWindow()->Activate();
+    }
+    views::test::WaitForWidgetActive(browser_widget, true);
+    ASSERT_TRUE(base::test::RunUntil([&]() {
+      return observer.window_ids() == std::vector<int>{browser_window_id};
+    })) << testing::PrintToString(observer.window_ids());
+    ASSERT_TRUE(base::test::RunUntil([&]() { return rwhv->HasFocus(); }));
+  }
+
+  // Activating a parented child widget bounces `browser_widget` through
+  // tree-inactive and back in the same task, cancelling the deferred clear so
+  // no WINDOW_ID_NONE is emitted.
+  auto child_delegate = std::make_unique<views::WidgetDelegate>();
+  auto child_widget = std::make_unique<views::Widget>();
+  views::Widget::InitParams child_params(
+      views::Widget::InitParams::CLIENT_OWNS_WIDGET,
+      views::Widget::InitParams::TYPE_WINDOW);
+  child_params.delegate = child_delegate.get();
+  child_params.parent = browser_widget->GetNativeView();
+  child_params.bounds = gfx::Rect(100, 100, 200, 200);
+  child_widget->Init(std::move(child_params));
+
+  observer.Clear();
+  child_widget->Show();
+  child_widget->Activate();
+  views::test::WaitForWidgetActive(child_widget.get(), true);
+  ASSERT_TRUE(browser_widget->IsTreeActive());
+  FlushCurrentTaskRunner();
+  EXPECT_THAT(observer.window_ids(), testing::IsEmpty());
+
+  // Moving activation from the child widget to an unrelated window clears focus
+  // once the browser's widget tree becomes inactive.
+  observer.Clear();
+  activate_other_widget();
+  views::test::WaitForWidgetActive(child_widget.get(), false);
+  ASSERT_TRUE(
+      base::test::RunUntil([&]() { return !browser_widget->IsTreeActive(); }));
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return observer.window_ids() ==
+           std::vector<int>{extension_misc::kUnknownWindowId};
+  })) << testing::PrintToString(observer.window_ids());
+}
+
+// Verifies that switching to a second browser window and closing it while its
+// web contents are focused updates `chrome.windows.onFocusChanged`.
+IN_PROC_BROWSER_TEST_F(WindowsApiInteractiveTest,
+                       OnFocusChangedOnFocusedBrowserClosed) {
+  WindowFocusChangedObserver observer(
+      EventRouter::Get(GetProfile()), GetProfile(),
+      GetActiveWebContents()->GetPrimaryMainFrame()->GetProcess(),
+      ExtensionBuilder("WindowsFocusCloseTest").Build());
+
+  views::Widget* browser_widget = ActivateAndSeedFocusedBrowser(browser());
+  ASSERT_TRUE(browser_widget);
+  const int browser_window_id = ExtensionTabUtil::GetWindowId(browser());
+
+  observer.Clear();
+  BrowserWindowInterface* second_browser = CreateBrowser(GetProfile());
+  views::Widget* second_widget =
+      BrowserView::GetBrowserViewForBrowser(second_browser)->GetWidget();
+  ASSERT_TRUE(second_widget);
+  const int second_window_id = ExtensionTabUtil::GetWindowId(second_browser);
+  views::test::WaitForWidgetActive(second_widget, true);
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return !observer.window_ids().empty() &&
+           observer.window_ids().back() == second_window_id;
+  })) << testing::PrintToString(observer.window_ids());
+#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_CHROMEOS)
+  // Activation moves synchronously between windows, cancelling any pending
+  // WINDOW_ID_NONE from the deactivated browser.
+  EXPECT_THAT(observer.window_ids(), testing::ElementsAre(second_window_id));
+#endif
+
+  content::WebContents* second_contents =
+      second_browser->GetTabStripModel()->GetActiveWebContents();
+  ASSERT_TRUE(second_contents);
+  second_contents->Focus();
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return second_contents->GetRenderWidgetHostView()->HasFocus();
+  }));
+
+  observer.Clear();
+  CloseBrowserSynchronously(second_browser);
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    if (observer.window_ids().empty()) {
+      return false;
+    }
+    return browser_widget->IsTreeActive()
+               ? observer.window_ids().back() == browser_window_id
+               : observer.window_ids().back() ==
+                     extension_misc::kUnknownWindowId;
+  })) << testing::PrintToString(observer.window_ids());
+}
+
+// Verifies that removing the focused window emits WINDOW_ID_NONE once pending
+// tasks drain when no other window activates, and that synchronously activating
+// another window cancels the pending WINDOW_ID_NONE. Kept in
+// `interactive_ui_tests` because it runs the message loop and asserts exact
+// event sequences without interference from concurrent browser activations.
+IN_PROC_BROWSER_TEST_F(WindowsApiInteractiveTest,
+                       OnFocusChangedWhenFocusedWindowRemoved) {
+  WindowFocusChangedObserver observer(
+      EventRouter::Get(GetProfile()), GetProfile(),
+      GetActiveWebContents()->GetPrimaryMainFrame()->GetProcess(),
+      ExtensionBuilder("WindowsFocusRemovalTest").Build());
+
+  // Removing the focused window with no replacement emits WINDOW_ID_NONE.
+  {
+    const SessionID window_id_1 = SessionID::NewUnique();
+    TestStandaloneWindowController controller_1(
+        /*base_window=*/nullptr, GetProfile(), window_id_1,
+        /*web_contents=*/nullptr);
+    controller_1.NotifyWindowFocusChanged(/*has_focus=*/true);
+    observer.Clear();
+  }
+  FlushCurrentTaskRunner();
+  EXPECT_THAT(observer.window_ids(),
+              testing::ElementsAre(extension_misc::kUnknownWindowId));
+
+  // Removing the focused window followed synchronously by focusing another
+  // window cancels the pending WINDOW_ID_NONE.
+  const SessionID window_id_3 = SessionID::NewUnique();
+  TestStandaloneWindowController controller_3(
+      /*base_window=*/nullptr, GetProfile(), window_id_3,
+      /*web_contents=*/nullptr);
+  {
+    const SessionID window_id_2 = SessionID::NewUnique();
+    TestStandaloneWindowController controller_2(
+        /*base_window=*/nullptr, GetProfile(), window_id_2,
+        /*web_contents=*/nullptr);
+    controller_2.NotifyWindowFocusChanged(/*has_focus=*/true);
+    observer.Clear();
+  }
+  controller_3.NotifyWindowFocusChanged(/*has_focus=*/true);
+  FlushCurrentTaskRunner();
+  EXPECT_THAT(observer.window_ids(), testing::ElementsAre(window_id_3.id()));
+
+  // Removing an unfocused window does not emit WINDOW_ID_NONE.
+  observer.Clear();
+  {
+    TestStandaloneWindowController unfocused_controller(
+        /*base_window=*/nullptr, GetProfile(), SessionID::NewUnique(),
+        /*web_contents=*/nullptr);
+  }
+  FlushCurrentTaskRunner();
+  EXPECT_THAT(observer.window_ids(), testing::IsEmpty());
+}
+#endif  // defined(TOOLKIT_VIEWS) && !BUILDFLAG(IS_MAC)
 
 }  // namespace extensions
