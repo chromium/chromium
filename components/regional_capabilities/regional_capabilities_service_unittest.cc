@@ -1119,6 +1119,34 @@ TEST_F(RegionalCapabilitiesServiceTest, MayShowLinkedGoogleServicesSetting) {
   EXPECT_TRUE(service->MayShowLinkedGoogleServicesSetting());
 }
 
+TEST_F(RegionalCapabilitiesServiceTest, MayShowPostChoiceReminders) {
+  static constexpr ProgramSettings kWithoutReminders{
+      .program = Program::kWaffle,
+      .has_post_choice_reminders = false,
+      .choice_screen_eligibility_config = ChoiceScreenEligibilityConfig{},
+  };
+  static constexpr ProgramSettings kWithReminders{
+      .program = Program::kWaffle,
+      .has_post_choice_reminders = true,
+      .choice_screen_eligibility_config = ChoiceScreenEligibilityConfig{},
+  };
+  static constexpr ProgramSettings kWithoutEligibilityConfig{
+      .program = Program::kWaffle,
+      .has_post_choice_reminders = true,
+      .choice_screen_eligibility_config = std::nullopt,
+  };
+
+  std::unique_ptr<RegionalCapabilitiesService> service = InitService();
+  service->SetCacheForTesting(kWithoutReminders);
+  EXPECT_FALSE(service->MayShowPostChoiceReminders());
+
+  service->SetCacheForTesting(kWithReminders);
+  EXPECT_TRUE(service->MayShowPostChoiceReminders());
+
+  service->SetCacheForTesting(kWithoutEligibilityConfig);
+  EXPECT_FALSE(service->MayShowPostChoiceReminders());
+}
+
 TEST_F(RegionalCapabilitiesServiceTest, IsInEeaCountry) {
   std::unique_ptr<RegionalCapabilitiesService> service =
       InitService(kBelgiumCountryId

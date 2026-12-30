@@ -24,6 +24,7 @@ constexpr ProgramSettings kWaffleSettings{
         kEeaChoiceCountriesIds.end()),
     .search_engine_list_type = SearchEngineListType::kShuffled,
     .selection_from_settings_counts_as_choice_screen_choice = true,
+    .has_post_choice_reminders = false,
     .choice_screen_eligibility_config =
         ChoiceScreenEligibilityConfig{
             .managed_users_can_be_eligible = true,
@@ -50,6 +51,7 @@ constexpr ProgramSettings kTaiyakiSettings{
     .associated_countries = base::span_from_ref(kTaiyakiCountry),
     .search_engine_list_type = SearchEngineListType::kShuffled,
     .selection_from_settings_counts_as_choice_screen_choice = false,
+    .has_post_choice_reminders = false,
     .choice_screen_eligibility_config =
         ChoiceScreenEligibilityConfig{
             .managed_users_can_be_eligible = false,
@@ -68,6 +70,7 @@ constexpr ProgramSettings kDefaultSettings{
     .associated_countries = base::raw_span<const country_codes::CountryId>(),
     .search_engine_list_type = SearchEngineListType::kTopN,
     .selection_from_settings_counts_as_choice_screen_choice = false,
+    .has_post_choice_reminders = false,
     .choice_screen_eligibility_config = std::nullopt,
 };
 

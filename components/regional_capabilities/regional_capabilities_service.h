@@ -163,6 +163,12 @@ class RegionalCapabilitiesService : public KeyedService {
 
   bool ShouldRecordSearchEngineChoicesMadeFromSettings();
 
+  // Returns whether post-choice default search engine reminders may be shown
+  // for the active regional program. Requires the program to also have a
+  // choice screen eligibility config; whether a reminder is actually shown also
+  // depends on feature flags, completion state, and other eligibility checks.
+  bool MayShowPostChoiceReminders();
+
   // Returns whether the "Linked Google Services" setting may be shown in
   // Sync/Account personalization settings for the active regional program.
   // Whether the setting is actually displayed also depends on the account

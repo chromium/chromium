@@ -91,6 +91,11 @@ struct ProgramSettings {
   // way a choice from a choice screen with the same provided options would.
   bool selection_from_settings_counts_as_choice_screen_choice;
 
+  // Indicates whether clients may show post-choice reminders that the default
+  // search engine can be changed in Settings. Only applies to programs with
+  // `choice_screen_eligibility_config`.
+  bool has_post_choice_reminders = false;
+
   // Indicates how the choice screen eligibility is affected by the active
   // program.
   // When `std::nullopt`, it means the program does not involve choice screens.
