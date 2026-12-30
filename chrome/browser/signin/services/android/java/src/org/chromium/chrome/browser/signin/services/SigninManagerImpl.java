@@ -97,9 +97,6 @@ class SigninManagerImpl implements SigninManager, AccountsChangeObserver {
     /** Set during sign-out process and nulled out once complete. */
     private @Nullable Runnable mSignOutCallback;
 
-    /** Tracks whether deletion of browsing data is in progress. */
-    private boolean mWipeUserDataInProgress;
-
     /**
      * Called by native to create an instance of SigninManager.
      *
@@ -483,7 +480,7 @@ class SigninManagerImpl implements SigninManager, AccountsChangeObserver {
      */
     private boolean isOperationInProgress() {
         ThreadUtils.assertOnUiThread();
-        return mSignInState != null || mSignOutCallback != null || mWipeUserDataInProgress;
+        return mSignInState != null || mSignOutCallback != null;
     }
 
     /**
@@ -628,21 +625,6 @@ class SigninManagerImpl implements SigninManager, AccountsChangeObserver {
     }
 
     @Override
-    public void wipeSyncUserData(Runnable wipeDataCallback) {
-        assert !mWipeUserDataInProgress;
-        mWipeUserDataInProgress = true;
-
-        SigninManagerImplJni.get()
-                .wipeProfileData(
-                        mNativeSigninManagerAndroid,
-                        () -> {
-                            mWipeUserDataInProgress = false;
-                            wipeDataCallback.run();
-                            notifyCallbacksWaitingForOperation();
-                        });
-    }
-
-    @Override
     public void setUserAcceptedAccountManagement(boolean acceptedAccountManagement) {
         SigninManagerImplJni.get()
                 .setUserAcceptedAccountManagement(
@@ -732,10 +714,6 @@ class SigninManagerImpl implements SigninManager, AccountsChangeObserver {
                 @JniType("base::RepeatingClosure") Runnable callback);
 
         void stopApplyingCloudPolicy(long nativeSigninManagerAndroid);
-
-        void wipeProfileData(
-                long nativeSigninManagerAndroid,
-                @JniType("base::RepeatingClosure") Runnable callback);
 
         void wipeGoogleServiceWorkerCaches(
                 long nativeSigninManagerAndroid,

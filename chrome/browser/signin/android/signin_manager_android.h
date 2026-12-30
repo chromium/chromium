@@ -33,15 +33,6 @@ class PrefService;
 class Profile;
 class SigninClient;
 
-// TODO(crbug.com/469293318): Merge this enum with DataWipeOption in
-// SigninManager.
-enum class ClearedTypes {
-  // Clear the service worker caches for Google domains.
-  kGoogleServiceWorkerCaches,
-  // Clear all the profile data.
-  kAllData
-};
-
 // Android wrapper of Chrome's C++ identity management code which provides
 // access from the Java layer. Note that on Android, there's only a single
 // profile, and therefore a single instance of this wrapper. The name of the
@@ -75,9 +66,6 @@ class SigninManagerAndroid : public KeyedService {
                                 const base::RepeatingClosure& callback);
 
   void StopApplyingCloudPolicy();
-
-  // Delete all data for this profile.
-  void WipeProfileData(const base::RepeatingClosure& callback);
 
   // Delete service worker caches for google.<eTLD>.
   void WipeGoogleServiceWorkerCaches(const base::RepeatingClosure& callback);
@@ -142,9 +130,8 @@ class SigninManagerAndroid : public KeyedService {
 
   void OnUsernamePatternChanged();
 
-  static void WipeData(Profile* profile,
-                       ClearedTypes cleared_types,
-                       base::OnceClosure callback);
+  static void WipeGoogleServiceWorkerCachesImpl(Profile* profile,
+                                                base::OnceClosure callback);
 
   const raw_ref<Profile> profile_;
   const raw_ref<signin::IdentityManager> identity_manager_;

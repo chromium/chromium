@@ -13,7 +13,6 @@ import static org.junit.Assert.assertTrue;
 import static org.mockito.Mockito.any;
 import static org.mockito.Mockito.anyBoolean;
 import static org.mockito.Mockito.anyLong;
-import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -658,47 +657,6 @@ public class SigninManagerImplTest {
 
         verify(mNativeMock).wipeGoogleServiceWorkerCaches(anyLong(), any());
         verify(mSignInStateObserver).onSignedOut();
-        assertNull(mSigninTestRule.getPrimaryAccount());
-        histogramWatcher.assertExpected();
-    }
-
-    @Test
-    @MediumTest
-    public void testDefersSignOutWhileWipeUserDataInProgress() {
-        mSigninTestRule.addAccountThenSignin(TestAccounts.ACCOUNT1);
-        SigninManagerImplJni.setInstanceForTesting(mNativeMock);
-        doAnswer(
-                        invocation -> {
-                            invocation.<Runnable>getArgument(1).run();
-                            return null;
-                        })
-                .when(mNativeMock)
-                .wipeGoogleServiceWorkerCaches(anyLong(), any());
-        HistogramWatcher histogramWatcher =
-                HistogramWatcher.newSingleRecordWatcher(
-                        "Signin.SignOut.Completed", SignoutReason.PREF_CHANGED);
-        ArgumentCaptor<Runnable> wipeProfileCallbackCaptor =
-                ArgumentCaptor.forClass(Runnable.class);
-
-        ThreadUtils.runOnUiThreadBlocking(
-                () -> {
-                    mSigninManager.wipeSyncUserData(() -> {});
-                    UserPrefs.get(mActivityTestRule.getProfile(false))
-                            .setBoolean(Pref.SIGNIN_ALLOWED, false);
-                });
-        verify(mNativeMock).wipeProfileData(anyLong(), wipeProfileCallbackCaptor.capture());
-
-        // Drain UI_DEFAULT tasks; runAfterOperationInProgress() must defer sign-out while
-        // wipeSyncUserData is still running.
-        ThreadUtils.runOnUiThreadBlocking(() -> {});
-        ThreadUtils.runOnUiThreadBlocking(() -> assertTrue(mIdentityManager.hasPrimaryAccount()));
-        verify(mSignInStateObserver, never()).onSignedOut();
-
-        ThreadUtils.runOnUiThreadBlocking(() -> wipeProfileCallbackCaptor.getValue().run());
-
-        CriteriaHelper.pollUiThread(() -> !mIdentityManager.hasPrimaryAccount());
-        verify(mSignInStateObserver, timeout(CriteriaHelper.DEFAULT_MAX_TIME_TO_POLL))
-                .onSignedOut();
         assertNull(mSigninTestRule.getPrimaryAccount());
         histogramWatcher.assertExpected();
     }

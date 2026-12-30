@@ -172,9 +172,8 @@ public interface SigninManager {
     void turnOnSyncForTesting(CoreAccountInfo coreAccountInfo, @SigninAccessPoint int accessPoint);
 
     /**
-     * Schedules the runnable to be invoked after all sign-in, sign-out, or sync data wipe operation
-     * is finished. If there's no operation is progress, posts the callback to the UI thread right
-     * away.
+     * Schedules the runnable to be invoked after all sign-in or sign-out operations are finished.
+     * If there's no operation in progress, posts the callback to the UI thread right away.
      */
     @MainThread
     void runAfterOperationInProgress(Runnable runnable);
@@ -218,20 +217,6 @@ public interface SigninManager {
      *     otherwise.
      */
     void isAccountManaged(CoreAccountInfo accountInfo, Callback<Boolean> callback);
-
-    /**
-     * Wipes the user's bookmarks and sync data.
-     *
-     * <p>TODO(crbug.com/506130502): This API doesn't belong here and has weird behavior, replace
-     * with direct calls to BrowsingDataBridge.
-     *
-     * <p>Callers should make this call within a runAfterOperationInProgress() call in order to
-     * ensure serialization of wipe operations.
-     *
-     * @param wipeDataCallback A callback which will be called once the data is wiped.
-     */
-    @Deprecated
-    void wipeSyncUserData(Runnable wipeDataCallback);
 
     /** Records that the user has accepted signing into a Managed Account. */
     void setUserAcceptedAccountManagement(boolean acceptedAccountManagement);

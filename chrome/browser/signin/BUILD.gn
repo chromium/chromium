@@ -704,7 +704,6 @@ source_set("unit_tests") {
       "//chrome/browser/bookmarks",
       "//chrome/browser/content_settings:content_settings_factory",
       "//chrome/browser/offline_pages",
-      "//chrome/browser/password_manager/factories",
       "//chrome/browser/policy",
       "//chrome/browser/reading_list",
       "//chrome/browser/ui/android/tab_model:test_support",

@@ -48,47 +48,32 @@
 
 namespace {
 
-// A BrowsingDataRemover::Observer that clears Profile data and then invokes
-// a callback and deletes itself. It can be configured to delete all data
-// (for enterprise users) or only Google's service workers (for all users).
+// A BrowsingDataRemover::Observer that clears Google's service worker caches
+// for a Profile and then invokes a callback and deletes itself.
 class ProfileDataRemover : public content::BrowsingDataRemover::Observer {
  public:
-  ProfileDataRemover(Profile* profile,
-                     ClearedTypes cleared_types,
-                     base::OnceClosure callback)
+  ProfileDataRemover(Profile* profile, base::OnceClosure callback)
       : callback_(std::move(callback)),
         origin_runner_(base::SingleThreadTaskRunner::GetCurrentDefault()),
         remover_(profile->GetBrowsingDataRemover()) {
     remover_->AddObserver(this);
 
-    switch (cleared_types) {
-      case ClearedTypes::kGoogleServiceWorkerCaches: {
-        std::unique_ptr<content::BrowsingDataFilterBuilder> google_tld_filter =
-            content::BrowsingDataFilterBuilder::Create(
-                content::BrowsingDataFilterBuilder::Mode::kDelete);
+    std::unique_ptr<content::BrowsingDataFilterBuilder> google_tld_filter =
+        content::BrowsingDataFilterBuilder::Create(
+            content::BrowsingDataFilterBuilder::Mode::kDelete);
 
-        // TODO(msramek): BrowsingDataFilterBuilder was not designed for
-        // large filters. Optimize it.
-        for (const std::string& domain :
-             google_util::GetGoogleRegistrableDomains()) {
-          google_tld_filter->AddRegisterableDomain(domain);
-        }
-
-        remover_->RemoveWithFilterAndReply(
-            base::Time(), base::Time::Max(),
-            content::BrowsingDataRemover::DATA_TYPE_CACHE_STORAGE,
-            chrome_browsing_data_remover::ALL_ORIGIN_TYPES,
-            std::move(google_tld_filter), this);
-        break;
-      }
-      case ClearedTypes::kAllData: {
-        remover_->RemoveAndReply(base::Time(), base::Time::Max(),
-                                 chrome_browsing_data_remover::ALL_DATA_TYPES,
-                                 chrome_browsing_data_remover::ALL_ORIGIN_TYPES,
-                                 this);
-        break;
-      }
+    // TODO(msramek): BrowsingDataFilterBuilder was not designed for
+    // large filters. Optimize it.
+    for (const std::string& domain :
+         google_util::GetGoogleRegistrableDomains()) {
+      google_tld_filter->AddRegisterableDomain(domain);
     }
+
+    remover_->RemoveWithFilterAndReply(
+        base::Time(), base::Time::Max(),
+        content::BrowsingDataRemover::DATA_TYPE_CACHE_STORAGE,
+        chrome_browsing_data_remover::ALL_ORIGIN_TYPES,
+        std::move(google_tld_filter), this);
   }
 
   ProfileDataRemover(const ProfileDataRemover&) = delete;
@@ -241,14 +226,9 @@ void SigninManagerAndroid::FetchPolicyBeforeSignIn(
                      std::move(policy_callback)));
 }
 
-void SigninManagerAndroid::WipeProfileData(
-    const base::RepeatingClosure& callback) {
-  WipeData(&profile_.get(), ClearedTypes::kAllData, callback);
-}
-
 void SigninManagerAndroid::WipeGoogleServiceWorkerCaches(
     const base::RepeatingClosure& callback) {
-  WipeData(&profile_.get(), ClearedTypes::kGoogleServiceWorkerCaches, callback);
+  WipeGoogleServiceWorkerCachesImpl(&profile_.get(), callback);
 }
 
 void SigninManagerAndroid::SetUninstallAccountExtensionsOnSignout(
@@ -273,11 +253,11 @@ bool SigninManagerAndroid::HasSignedInAccountExtensions() {
 }
 
 // static
-void SigninManagerAndroid::WipeData(Profile* profile,
-                                    ClearedTypes cleared_types,
-                                    base::OnceClosure callback) {
+void SigninManagerAndroid::WipeGoogleServiceWorkerCachesImpl(
+    Profile* profile,
+    base::OnceClosure callback) {
   // The ProfileDataRemover deletes itself once done.
-  new ProfileDataRemover(profile, cleared_types, std::move(callback));
+  new ProfileDataRemover(profile, std::move(callback));
 }
 
 static std::string JNI_SigninManagerImpl_ExtractDomainName(

@@ -9,18 +9,14 @@
 #include <string_view>
 #include <utility>
 
-#include "base/android/device_info.h"
 #include "base/functional/bind.h"
 #include "base/run_loop.h"
-#include "base/strings/string_number_conversions.h"
 #include "base/test/scoped_feature_list.h"
 #include "chrome/browser/bookmarks/bookmark_model_factory.h"
 #include "chrome/browser/download/chrome_download_manager_delegate.h"
 #include "chrome/browser/download/download_core_service.h"
 #include "chrome/browser/download/download_core_service_factory.h"
 #include "chrome/browser/offline_pages/offline_page_model_factory.h"
-#include "chrome/browser/password_manager/factories/account_password_store_factory.h"
-#include "chrome/browser/password_manager/factories/profile_password_store_factory.h"
 #include "chrome/browser/policy/cloud/user_policy_signin_service_factory.h"
 #include "chrome/browser/profiles/profile_key.h"
 #include "chrome/browser/signin/identity_test_environment_profile_adaptor.h"
@@ -28,15 +24,8 @@
 #include "components/bookmarks/browser/bookmark_model.h"
 #include "components/bookmarks/test/bookmark_test_helpers.h"
 #include "components/keyed_service/core/keyed_service.h"
-#include "components/keyed_service/core/service_access_type.h"
 #include "components/keyed_service/core/simple_factory_key.h"
 #include "components/offline_pages/core/stub_offline_page_model.h"
-#include "components/password_manager/core/browser/password_form.h"
-#include "components/password_manager/core/browser/password_manager_test_utils.h"
-#include "components/password_manager/core/browser/password_store/password_form_converters.h"
-#include "components/password_manager/core/browser/password_store/test_password_store.h"
-#include "components/password_manager/core/browser/password_string.h"
-#include "components/password_manager/core/browser/split_stores_and_local_upm.h"
 #include "components/prefs/pref_change_registrar.h"
 #include "components/prefs/pref_registry_simple.h"
 #include "components/prefs/testing_pref_service.h"
@@ -46,20 +35,13 @@
 #include "components/signin/public/identity_manager/identity_manager.h"
 #include "components/signin/public/identity_manager/identity_test_environment.h"
 #include "components/signin/public/identity_manager/identity_utils.h"
-#include "content/public/browser/browser_context.h"
 #include "content/public/test/background_tracing.h"
 #include "content/public/test/browser_task_environment.h"
 #include "google_apis/gaia/core_account_id.h"
 #include "google_apis/gaia/gaia_id.h"
 #include "services/tracing/public/cpp/background_tracing/background_tracing_manager.h"
-#include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "url/gurl.h"
-
-using ::testing::IsEmpty;
-using ::testing::Pair;
-using ::testing::SizeIs;
-using ::testing::UnorderedElementsAre;
 
 namespace {
 
@@ -80,12 +62,7 @@ std::unique_ptr<KeyedService> BuildOfflinePageModel(SimpleFactoryKey* key) {
 
 class SigninManagerAndroidTest : public ::testing::Test {
  public:
-  SigninManagerAndroidTest() {
-    // Override the GMS version to be big enough for split stores UPM support,
-    // so DoNotWipePasswordsIfLocalUpmOn still passes on bots with outdated GMS.
-    base::android::device_info::set_gms_version_code_for_test(
-        base::NumberToString(password_manager::GetSplitStoresUpmMinVersion()));
-  }
+  SigninManagerAndroidTest() = default;
 
   SigninManagerAndroidTest(const SigninManagerAndroidTest&) = delete;
   SigninManagerAndroidTest& operator=(const SigninManagerAndroidTest&) = delete;
@@ -94,22 +71,9 @@ class SigninManagerAndroidTest : public ::testing::Test {
 
   void SetUp() override {
     TestingProfile::Builder profile_builder;
-    profile_builder.AddTestingFactories(
-        {TestingProfile::TestingFactory{
-             BookmarkModelFactory::GetInstance(),
-             BookmarkModelFactory::GetDefaultFactory()},
-         TestingProfile::TestingFactory{
-             ProfilePasswordStoreFactory::GetInstance(),
-             base::BindRepeating(&password_manager::BuildPasswordStore<
-                                 content::BrowserContext,
-                                 password_manager::TestPasswordStore>)},
-         TestingProfile::TestingFactory{
-             AccountPasswordStoreFactory::GetInstance(),
-             base::BindRepeating(&password_manager::BuildPasswordStoreWithArgs<
-                                     content::BrowserContext,
-                                     password_manager::TestPasswordStore,
-                                     password_manager::IsAccountStore>,
-                                 password_manager::IsAccountStore(true))}});
+    profile_builder.AddTestingFactories({TestingProfile::TestingFactory{
+        BookmarkModelFactory::GetInstance(),
+        BookmarkModelFactory::GetDefaultFactory()}});
     profile_ = profile_builder.Build();
 
     background_tracing_manager_ =
@@ -131,20 +95,6 @@ class SigninManagerAndroidTest : public ::testing::Test {
 
   TestingProfile* profile() { return profile_.get(); }
 
-  password_manager::TestPasswordStore* profile_password_store() {
-    return static_cast<password_manager::TestPasswordStore*>(
-        ProfilePasswordStoreFactory::GetForProfile(
-            profile_.get(), ServiceAccessType::EXPLICIT_ACCESS)
-            .get());
-  }
-
-  password_manager::TestPasswordStore* account_password_store() {
-    return static_cast<password_manager::TestPasswordStore*>(
-        AccountPasswordStoreFactory::GetForProfile(
-            profile_.get(), ServiceAccessType::EXPLICIT_ACCESS)
-            .get());
-  }
-
   // Adds two testing bookmarks to |profile_|.
   bookmarks::BookmarkModel* AddTestBookmarks() {
     bookmarks::BookmarkModel* bookmark_model =
@@ -159,12 +109,13 @@ class SigninManagerAndroidTest : public ::testing::Test {
     return bookmark_model;
   }
 
-  // Calls SigninManager::WipeData(|all_data|) and waits for its completion.
-  void WipeData(ClearedTypes data_to_be_cleared) {
-    std::unique_ptr<base::RunLoop> run_loop = std::make_unique<base::RunLoop>();
-    SigninManagerAndroid::WipeData(profile(), data_to_be_cleared,
-                                   run_loop->QuitClosure());
-    run_loop->Run();
+  // Calls `SigninManagerAndroid::WipeGoogleServiceWorkerCaches()` and waits for
+  // its completion.
+  void WipeGoogleServiceWorkerCaches() {
+    base::RunLoop run_loop;
+    SigninManagerAndroid::WipeGoogleServiceWorkerCachesImpl(
+        profile(), run_loop.QuitClosure());
+    run_loop.Run();
   }
 
  private:
@@ -174,45 +125,14 @@ class SigninManagerAndroidTest : public ::testing::Test {
       background_tracing_manager_;
 };
 
-// Tests that wiping all data also deletes bookmarks.
-TEST_F(SigninManagerAndroidTest, DeleteBookmarksWhenWipingAllData) {
-  bookmarks::BookmarkModel* bookmark_model = AddTestBookmarks();
-  ASSERT_GE(bookmark_model->bookmark_bar_node()->children().size(), 0u);
-  WipeData(ClearedTypes::kAllData);
-  EXPECT_EQ(0u, bookmark_model->bookmark_bar_node()->children().size());
-}
-
 // Tests that wiping Google service worker caches does not delete bookmarks.
 TEST_F(SigninManagerAndroidTest, DontDeleteBookmarksWhenDeletingSWCaches) {
   bookmarks::BookmarkModel* bookmark_model = AddTestBookmarks();
   size_t num_bookmarks = bookmark_model->bookmark_bar_node()->children().size();
   ASSERT_GE(num_bookmarks, 0u);
-  WipeData(ClearedTypes::kGoogleServiceWorkerCaches);
+  WipeGoogleServiceWorkerCaches();
   EXPECT_EQ(num_bookmarks,
             bookmark_model->bookmark_bar_node()->children().size());
-}
-
-TEST_F(SigninManagerAndroidTest, WipeLocalPasswords) {
-  password_manager::PasswordForm profile_store_form;
-  profile_store_form.username_value = u"username";
-  profile_store_form.password_value =
-      password_manager::PasswordString(u"password");
-  profile_store_form.signon_realm = "https://local.com";
-  password_manager::PasswordForm account_store_form = profile_store_form;
-  account_store_form.signon_realm = "htts://account.com";
-  profile_password_store()->AddLogin(
-      password_manager::FromPasswordForm(profile_store_form));
-  ASSERT_TRUE(account_password_store());
-  account_password_store()->AddLogin(
-      password_manager::FromPasswordForm(account_store_form));
-
-  WipeData(ClearedTypes::kAllData);
-
-  EXPECT_THAT(GetAllLoginsSync(profile_password_store()), IsEmpty());
-  // TODO(crbug.com/506130502): This is weird, this API should be removed.
-  EXPECT_THAT(
-      GetAllLoginsSync(account_password_store()),
-      UnorderedElementsAre(Pair(account_store_form.signon_realm, SizeIs(1))));
 }
 
 namespace {

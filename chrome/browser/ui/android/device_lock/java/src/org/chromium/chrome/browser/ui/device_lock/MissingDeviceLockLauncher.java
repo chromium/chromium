@@ -15,6 +15,10 @@ import org.chromium.build.annotations.EnsuresNonNull;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.autofill.PersonalDataManagerFactory;
+import org.chromium.chrome.browser.bookmarks.BookmarkModel;
+import org.chromium.chrome.browser.browsing_data.BrowsingDataBridge;
+import org.chromium.chrome.browser.browsing_data.BrowsingDataType;
+import org.chromium.chrome.browser.browsing_data.TimePeriod;
 import org.chromium.chrome.browser.password_manager.PasswordStoreBridge;
 import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
 import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
@@ -26,13 +30,26 @@ import org.chromium.components.signin.metrics.SignoutReason;
 import org.chromium.ui.modaldialog.DialogDismissalCause;
 import org.chromium.ui.modaldialog.ModalDialogManager;
 
+import java.util.concurrent.atomic.AtomicInteger;
+
 @NullMarked
 public class MissingDeviceLockLauncher {
+    // Excludes `BrowsingDataType.TABS` to match the previous `ALL_DATA_TYPES` wipe behavior.
+    private static final int[] BROWSING_DATA_TYPES_TO_CLEAR = {
+        BrowsingDataType.HISTORY,
+        BrowsingDataType.CACHE,
+        BrowsingDataType.SITE_DATA,
+        BrowsingDataType.PASSWORDS,
+        BrowsingDataType.FORM_DATA,
+        BrowsingDataType.SITE_SETTINGS,
+    };
+
     private final Context mContext;
     private final Profile mProfile;
     private final ModalDialogManager mModalDialogManager;
     private @Nullable MissingDeviceLockCoordinator mMissingDeviceLockCoordinator;
     private @Nullable PasswordStoreBridge mPasswordStoreBridge;
+    private boolean mWipeInProgress;
 
     /**
      * Launcher to show and handle the Missing Device Lock dialog to the user to prompt them to
@@ -40,8 +57,8 @@ public class MissingDeviceLockLauncher {
      *
      * @param context The context hosting the current activity.
      * @param profile The profile to clear data from.
-     * @param modalDialogManager The {@link ModalDialogManager} to host the
-     *        Missing Device Lock dialog.
+     * @param modalDialogManager The {@link ModalDialogManager} to host the Missing Device Lock
+     *     dialog.
      */
     public MissingDeviceLockLauncher(
             Context context, Profile profile, ModalDialogManager modalDialogManager) {
@@ -105,9 +122,11 @@ public class MissingDeviceLockLauncher {
      *
      * @param wipeDataCallback Callback to run after the data has been wiped.
      * @param wipeAllData Whether or not to wipe all personal data. If false, only passwords and
-     *         credit cards will be deleted.
+     *     credit cards will be deleted.
      */
     void ensureSignOutAndDeleteSensitiveData(Runnable wipeDataCallback, boolean wipeAllData) {
+        if (mWipeInProgress || mProfile.shutdownStarted()) return;
+        mWipeInProgress = true;
         SigninManager signinManager = IdentityServicesProvider.get().getSigninManager(mProfile);
         IdentityManager identityManager =
                 IdentityServicesProvider.get().getIdentityManager(mProfile);
@@ -116,12 +135,16 @@ public class MissingDeviceLockLauncher {
 
         signinManager.runAfterOperationInProgress(
                 () -> {
+                    if (mProfile.shutdownStarted()) {
+                        mWipeInProgress = false;
+                        return;
+                    }
                     if (identityManager.getPrimaryAccountInfo() != null) {
                         signinManager.signOut(
                                 SignoutReason.DEVICE_LOCK_REMOVED_ON_AUTOMOTIVE,
-                                () -> wipeData(signinManager, wipeAllData, wipeDataCallback));
+                                () -> wipeData(identityManager, wipeAllData, wipeDataCallback));
                     } else {
-                        wipeData(signinManager, wipeAllData, wipeDataCallback);
+                        wipeData(identityManager, wipeAllData, wipeDataCallback);
                     }
                     ChromeSharedPreferences.getInstance()
                             .writeBoolean(
@@ -130,13 +153,43 @@ public class MissingDeviceLockLauncher {
     }
 
     private void wipeData(
-            SigninManager signinManager, boolean wipeAllData, Runnable wipeDataCallback) {
-        if (wipeAllData) {
-            signinManager.wipeSyncUserData(wipeDataCallback);
-        } else {
-            deletePasswordsAndCreditCards();
-            wipeDataCallback.run();
+            IdentityManager identityManager, boolean wipeAllData, Runnable wipeDataCallback) {
+        if (mProfile.shutdownStarted()) {
+            mWipeInProgress = false;
+            return;
         }
+        if (!wipeAllData) {
+            deletePasswordsAndCreditCards();
+            mWipeInProgress = false;
+            wipeDataCallback.run();
+            return;
+        }
+        // `BrowsingDataBridge` does not support deleting bookmarks or reading list entries on
+        // Android, so clear both via `BookmarkModel` in parallel and invoke `wipeDataCallback` once
+        // both operations complete.
+        AtomicInteger remainingTasks = new AtomicInteger(2);
+        Runnable onTaskComplete =
+                () -> {
+                    if (remainingTasks.decrementAndGet() == 0) {
+                        mWipeInProgress = false;
+                        wipeDataCallback.run();
+                    }
+                };
+        BrowsingDataBridge.getForProfile(mProfile)
+                .clearBrowsingData(
+                        onTaskComplete::run, BROWSING_DATA_TYPES_TO_CLEAR, TimePeriod.ALL_TIME);
+        BookmarkModel bookmarkModel = BookmarkModel.getForProfile(mProfile);
+        bookmarkModel.finishLoadingBookmarkModel(
+                () -> {
+                    // Re-check sign-in state because `removeAllUserBookmarks()` also deletes
+                    // account-scoped bookmarks and reading list entries if another flow signed in
+                    // while waiting for the model to load.
+                    if (!mProfile.shutdownStarted()
+                            && identityManager.getPrimaryAccountInfo() == null) {
+                        bookmarkModel.removeAllUserBookmarks();
+                    }
+                    onTaskComplete.run();
+                });
     }
 
     void setPasswordStoreBridgeForTesting(PasswordStoreBridge passwordStoreBridge) {
