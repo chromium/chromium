@@ -5,6 +5,7 @@
 package org.chromium.net;
 
 import org.jni_zero.JNINamespace;
+import org.jni_zero.JniType;
 import org.jni_zero.NativeMethods;
 
 import org.chromium.base.test.util.UrlUtils;
@@ -40,7 +41,10 @@ public class MockCertVerifier {
 
     @NativeMethods
     interface Natives {
-        long createMockCertVerifier(String[] certs, boolean knownRoot, String testDataDir);
+        long createMockCertVerifier(
+                @JniType("std::vector<std::string>") String[] certs,
+                boolean knownRoot,
+                @JniType("std::string") String testDataDir);
 
         long createFreeForAllMockCertVerifier();
     }

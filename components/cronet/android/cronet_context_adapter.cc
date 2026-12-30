@@ -4,6 +4,7 @@
 
 #include "components/cronet/android/cronet_context_adapter.h"
 
+#include <jni.h>
 #include <limits.h>
 #include <stddef.h>
 #include <stdint.h>
@@ -11,6 +12,7 @@
 #include <limits>
 #include <map>
 #include <set>
+#include <string>
 #include <utility>
 #include <vector>
 
@@ -208,19 +210,14 @@ bool CronetContextAdapter::IsOnNetworkThread() const {
   return context_->IsOnNetworkThread();
 }
 
-bool CronetContextAdapter::StartNetLogToFile(JNIEnv* env,
-                                             JavaRef<jstring> jfile_name,
+bool CronetContextAdapter::StartNetLogToFile(const std::string& file_name,
                                              bool jlog_all) {
-  std::string file_name(
-      base::android::ConvertJavaStringToUTF8(env, jfile_name));
   return context_->StartNetLogToFile(file_name, jlog_all == JNI_TRUE);
 }
 
-void CronetContextAdapter::StartNetLogToDisk(JNIEnv* env,
-                                             JavaRef<jstring> jdir_name,
+void CronetContextAdapter::StartNetLogToDisk(const std::string& dir_name,
                                              bool jlog_all,
                                              int32_t jmax_size) {
-  std::string dir_name(base::android::ConvertJavaStringToUTF8(env, jdir_name));
   context_->StartNetLogToDisk(dir_name, jlog_all == JNI_TRUE, jmax_size);
 }
 
@@ -284,21 +281,19 @@ static int64_t JNI_CronetUrlRequestContext_CreateRequestContextConfig(
 
 // Add a QUIC hint to a URLRequestContextConfig.
 static void JNI_CronetUrlRequestContext_AddQuicHint(
-    JNIEnv* env,
     int64_t jurl_request_context_config,
-    JavaRef<jstring> jhost,
+    const std::string& host,
     int32_t jport,
     int32_t jalternate_port) {
   URLRequestContextConfig* config =
       reinterpret_cast<URLRequestContextConfig*>(jurl_request_context_config);
   config->quic_hints.push_back(
-      std::make_unique<URLRequestContextConfig::QuicHint>(
-          base::android::ConvertJavaStringToUTF8(env, jhost), jport,
-          jalternate_port));
+      std::make_unique<URLRequestContextConfig::QuicHint>(host, jport,
+                                                          jalternate_port));
 }
 
 // Add a public key pin to URLRequestContextConfig.
-// |jhost| is the host to apply the pin to.
+// |host| is the host to apply the pin to.
 // |jhashes| is an array of int8_t[32] representing SHA256 key hashes.
 // |jinclude_subdomains| indicates if pin should be applied to subdomains.
 // |jexpiration_time| is the time that the pin expires, in milliseconds since
@@ -306,7 +301,7 @@ static void JNI_CronetUrlRequestContext_AddQuicHint(
 static void JNI_CronetUrlRequestContext_AddPkp(
     JNIEnv* env,
     int64_t jurl_request_context_config,
-    JavaRef<jstring> jhost,
+    const std::string& host,
     JavaRef<JArray<JArray<int8_t>>> jhashes,
     bool jinclude_subdomains,
     int64_t jexpiration_time) {
@@ -314,8 +309,7 @@ static void JNI_CronetUrlRequestContext_AddPkp(
       reinterpret_cast<URLRequestContextConfig*>(jurl_request_context_config);
   std::unique_ptr<URLRequestContextConfig::Pkp> pkp(
       new URLRequestContextConfig::Pkp(
-          base::android::ConvertJavaStringToUTF8(env, jhost),
-          jinclude_subdomains,
+          host, jinclude_subdomains,
           base::Time::UnixEpoch() + base::Milliseconds(jexpiration_time)));
   for (auto bytes_array : jhashes.CreateView(env)) {
     static_assert(std::is_trivially_copyable<net::SHA256HashValue>::value,

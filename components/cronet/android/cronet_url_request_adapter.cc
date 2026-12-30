@@ -4,12 +4,15 @@
 
 #include "components/cronet/android/cronet_url_request_adapter.h"
 
+#include <stddef.h>
 #include <stdint.h>
 
 #include <limits>
+#include <string>
 #include <utility>
 #include <vector>
 
+#include "base/android/jni_string.h"
 #include "base/functional/bind.h"
 #include "base/location.h"
 #include "base/logging.h"
@@ -35,21 +38,20 @@
 #include "net/third_party/quiche/src/quiche/quic/core/quic_packets.h"
 #include "net/url_request/redirect_info.h"
 #include "net/url_request/url_request_context.h"
+#include "third_party/jni_zero/default_conversions.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "components/cronet/android/cronet_jni_headers/CronetUrlRequest_jni.h"
 
-using base::android::ConvertUTF8ToJavaString;
 using jni_zero::JavaRef;
 
 namespace cronet {
 namespace {
 
-jni_zero::ScopedJavaLocalRef<JArray<jstring>> ConvertResponseHeadersToJava(
-    JNIEnv* env,
+std::vector<std::string> ConvertResponseHeadersToVector(
     const net::HttpResponseHeaders* headers) {
   std::vector<std::string> response_headers;
-  // Returns an empty array if |headers| is nullptr.
+  // Returns an empty vector if |headers| is nullptr.
   if (headers != nullptr) {
     size_t iter = 0;
     std::string header_name;
@@ -59,7 +61,7 @@ jni_zero::ScopedJavaLocalRef<JArray<jstring>> ConvertResponseHeadersToJava(
       response_headers.push_back(header_value);
     }
   }
-  return base::android::ToJavaArrayOfStrings(env, response_headers);
+  return response_headers;
 }
 
 }  // namespace
@@ -68,7 +70,7 @@ static int64_t JNI_CronetUrlRequest_CreateRequestAdapter(
     JNIEnv* env,
     JavaRef<JCronetUrlRequest> jurl_request,
     int64_t jurl_request_context_adapter,
-    JavaRef<jstring> jurl_string,
+    const std::string& url_string,
     int32_t jpriority,
     bool jdisable_cache,
     bool jdisable_connection_migration,
@@ -88,7 +90,7 @@ static int64_t JNI_CronetUrlRequest_CreateRequestAdapter(
       reinterpret_cast<CronetContextAdapter*>(jurl_request_context_adapter);
   DCHECK(context_adapter);
 
-  GURL url(base::android::ConvertJavaStringToUTF8(env, jurl_string));
+  GURL url(url_string);
 
   VLOG(1) << "New chromium network request_adapter: "
           << url.possibly_invalid_spec();
@@ -145,17 +147,12 @@ CronetURLRequestAdapter::CronetURLRequestAdapter(
 CronetURLRequestAdapter::~CronetURLRequestAdapter() {
 }
 
-bool CronetURLRequestAdapter::SetHttpMethod(JNIEnv* env,
-                                            JavaRef<jstring> jmethod) {
-  std::string method(base::android::ConvertJavaStringToUTF8(env, jmethod));
+bool CronetURLRequestAdapter::SetHttpMethod(const std::string& method) {
   return request_->SetHttpMethod(method) ? JNI_TRUE : JNI_FALSE;
 }
 
-bool CronetURLRequestAdapter::AddRequestHeader(JNIEnv* env,
-                                               JavaRef<jstring> jname,
-                                               JavaRef<jstring> jvalue) {
-  std::string name(base::android::ConvertJavaStringToUTF8(env, jname));
-  std::string value(base::android::ConvertJavaStringToUTF8(env, jvalue));
+bool CronetURLRequestAdapter::AddRequestHeader(const std::string& name,
+                                               const std::string& value) {
   return request_->AddRequestHeader(name, value) ? JNI_TRUE : JNI_FALSE;
 }
 
@@ -214,12 +211,10 @@ void CronetURLRequestAdapter::OnReceivedRedirect(
     int64_t received_byte_count) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
   owner_->onRedirectReceived(
-      env, ConvertUTF8ToJavaString(env, new_location), http_status_code,
-      ConvertUTF8ToJavaString(env, http_status_text),
-      ConvertResponseHeadersToJava(env, headers),
-      was_cached ? JNI_TRUE : JNI_FALSE,
-      ConvertUTF8ToJavaString(env, negotiated_protocol),
-      ConvertUTF8ToJavaString(env, proxy_server), received_byte_count);
+      env, new_location, http_status_code, http_status_text,
+      ConvertResponseHeadersToVector(headers),
+      was_cached ? JNI_TRUE : JNI_FALSE, negotiated_protocol, proxy_server,
+      received_byte_count);
 }
 
 void CronetURLRequestAdapter::OnResponseStarted(
@@ -232,12 +227,10 @@ void CronetURLRequestAdapter::OnResponseStarted(
     int64_t received_byte_count,
     bool is_proxied) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  owner_->onResponseStarted(env, http_status_code,
-                            ConvertUTF8ToJavaString(env, http_status_text),
-                            ConvertResponseHeadersToJava(env, headers),
+  owner_->onResponseStarted(env, http_status_code, http_status_text,
+                            ConvertResponseHeadersToVector(headers),
                             was_cached ? JNI_TRUE : JNI_FALSE,
-                            ConvertUTF8ToJavaString(env, negotiated_protocol),
-                            ConvertUTF8ToJavaString(env, proxy_server),
+                            negotiated_protocol, proxy_server,
                             received_byte_count, is_proxied);
 }
 
@@ -265,8 +258,7 @@ void CronetURLRequestAdapter::OnError(int net_error,
                                       int64_t received_byte_count) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
   owner_->onError(env, NetErrorToUrlRequestError(net_error), net_error,
-                  quic_error, (int)NetSourceToJavaSource(source),
-                  ConvertUTF8ToJavaString(env, error_string),
+                  quic_error, (int)NetSourceToJavaSource(source), error_string,
                   received_byte_count);
 }
 

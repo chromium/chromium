@@ -12,6 +12,7 @@
 #include <cstring>
 #include <memory>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -70,8 +71,6 @@
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "components/cronet/android/cronet_jni_headers/CronetLibraryLoader_jni.h"
-
-using jni_zero::ScopedJavaLocalRef;
 
 namespace cronet {
 namespace {
@@ -872,9 +871,8 @@ JNI_CronetLibraryLoader_GetTraceNetLogCaptureModeForTesting() {
   return g_trace_net_log_capture_mode.value();
 }
 
-static ScopedJavaLocalRef<jstring> JNI_CronetLibraryLoader_GetCronetVersion(
-    JNIEnv* env) {
-  return base::android::ConvertUTF8ToJavaString(env, CRONET_VERSION);
+static std::string_view JNI_CronetLibraryLoader_GetCronetVersion() {
+  return CRONET_VERSION;
 }
 
 static void JNI_CronetLibraryLoader_SetMinLogLevel(int32_t jlog_level) {
@@ -943,8 +941,7 @@ std::string CreateDefaultUserAgent(const std::string& partial_user_agent) {
   cronet::EnsureInitialized();
 
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  std::string user_agent = base::android::ConvertJavaStringToUTF8(
-      CronetLibraryLoaderJni::getDefaultUserAgent(env));
+  std::string user_agent = CronetLibraryLoaderJni::getDefaultUserAgent(env);
   if (!partial_user_agent.empty())
     user_agent.insert(user_agent.size() - 1, "; " + partial_user_agent);
   return user_agent;

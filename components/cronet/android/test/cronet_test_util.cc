@@ -4,7 +4,9 @@
 
 #include "components/cronet/android/test/cronet_test_util.h"
 
-#include "base/android/jni_array.h"
+#include <string>
+#include <vector>
+
 #include "base/android/jni_string.h"
 #include "base/check.h"
 #include "base/functional/bind.h"
@@ -21,13 +23,14 @@
 #include "net/http/http_server_properties.h"
 #include "net/quic/quic_context.h"
 #include "net/socket/socket_test_util.h"
+#include "net/third_party/quiche/src/quiche/quic/core/quic_tag.h"
 #include "net/url_request/url_request.h"
 #include "net/url_request/url_request_context.h"
+#include "third_party/jni_zero/default_conversions.h"
 #include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "components/cronet/android/cronet_test_apk_jni/CronetTestUtil_jni.h"
-#include "net/third_party/quiche/src/quiche/quic/core/quic_tag.h"
 
 namespace cronet {
 namespace {
@@ -52,25 +55,24 @@ static bool JNI_CronetTestUtil_URLRequestContextExistsForTesting(
       ->contains(jnetwork_handle);
 }
 
-static jni_zero::ScopedJavaLocalRef<JArray<jstring>>
-JNI_CronetTestUtil_GetClientConnectionOptions(JNIEnv* env,
-                                              int64_t jcontext_adapter) {
+static std::vector<std::string> JNI_CronetTestUtil_GetClientConnectionOptions(
+    int64_t jcontext_adapter) {
   std::vector<std::string> quic_tags;
   for (auto tag : TestUtil::GetDefaultURLRequestQuicParams(jcontext_adapter)
                       .client_connection_options) {
     quic_tags.push_back(quic::QuicTagToString(tag));
   }
-  return base::android::ToJavaArrayOfStrings(env, std::move(quic_tags));
+  return quic_tags;
 }
 
-static jni_zero::ScopedJavaLocalRef<JArray<jstring>>
-JNI_CronetTestUtil_GetConnectionOptions(JNIEnv* env, int64_t jcontext_adapter) {
+static std::vector<std::string> JNI_CronetTestUtil_GetConnectionOptions(
+    int64_t jcontext_adapter) {
   std::vector<std::string> quic_tags;
   for (auto tag : TestUtil::GetDefaultURLRequestQuicParams(jcontext_adapter)
                       .connection_options) {
     quic_tags.push_back(quic::QuicTagToString(tag));
   }
-  return base::android::ToJavaArrayOfStrings(env, std::move(quic_tags));
+  return quic_tags;
 }
 
 // static

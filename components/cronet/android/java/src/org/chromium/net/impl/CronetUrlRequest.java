@@ -12,6 +12,7 @@ import androidx.annotation.VisibleForTesting;
 
 import org.jni_zero.CalledByNative;
 import org.jni_zero.JNINamespace;
+import org.jni_zero.JniType;
 import org.jni_zero.NativeClassQualifiedName;
 import org.jni_zero.NativeMethods;
 
@@ -591,26 +592,26 @@ public final class CronetUrlRequest extends ExperimentalUrlRequest {
     ////////////////////////////////////////////////
 
     /**
-     * Called before following redirects. The redirect will only be followed if
-     * {@link #followRedirect()} is called. If the redirect response has a body, it will be ignored.
-     * This will only be called between start and onResponseStarted.
+     * Called before following redirects. The redirect will only be followed if {@link
+     * #followRedirect()} is called. If the redirect response has a body, it will be ignored. This
+     * will only be called between start and onResponseStarted.
      *
      * @param newLocation Location where request is redirected.
      * @param httpStatusCode from redirect response
      * @param receivedByteCount count of bytes received for redirect response
-     * @param headers an array of response headers with keys at the even indices
-     *         followed by the corresponding values at the odd indices.
+     * @param headers an array of response headers with keys at the even indices followed by the
+     *     corresponding values at the odd indices.
      */
     @SuppressWarnings("unused")
     @CalledByNative
     private void onRedirectReceived(
-            final String newLocation,
+            final @JniType("std::string") String newLocation,
             int httpStatusCode,
-            String httpStatusText,
-            String[] headers,
+            @JniType("std::string") String httpStatusText,
+            @JniType("std::vector<std::string>") String[] headers,
             boolean wasCached,
-            String negotiatedProtocol,
-            String proxyServer,
+            @JniType("std::string") String negotiatedProtocol,
+            @JniType("std::string") String proxyServer,
             long receivedByteCount) {
         final UrlResponseInfoImpl responseInfo =
                 prepareResponseInfoOnNetworkThread(
@@ -660,11 +661,11 @@ public final class CronetUrlRequest extends ExperimentalUrlRequest {
     @CalledByNative
     private void onResponseStarted(
             int httpStatusCode,
-            String httpStatusText,
-            String[] headers,
+            @JniType("std::string") String httpStatusText,
+            @JniType("std::vector<std::string>") String[] headers,
             boolean wasCached,
-            String negotiatedProtocol,
-            String proxyServer,
+            @JniType("std::string") String negotiatedProtocol,
+            @JniType("std::string") String proxyServer,
             long receivedByteCount,
             boolean isProxied) {
         mResponseInfo =
@@ -786,7 +787,7 @@ public final class CronetUrlRequest extends ExperimentalUrlRequest {
             int nativeError,
             int nativeQuicError,
             @ConnectionCloseSource int source,
-            String errorString,
+            @JniType("std::string") String errorString,
             long receivedByteCount) {
         if (mResponseInfo != null) {
             mResponseInfo.setReceivedByteCount(receivedByteCount);
@@ -1070,7 +1071,7 @@ public final class CronetUrlRequest extends ExperimentalUrlRequest {
         long createRequestAdapter(
                 CronetUrlRequest self,
                 long urlRequestContextAdapter,
-                String url,
+                @JniType("std::string") String url,
                 int priority,
                 boolean disableCache,
                 boolean disableConnectionMigration,
@@ -1088,10 +1089,13 @@ public final class CronetUrlRequest extends ExperimentalUrlRequest {
                 long networkHandle);
 
         @NativeClassQualifiedName("CronetURLRequestAdapter")
-        boolean setHttpMethod(long nativePtr, String method);
+        boolean setHttpMethod(long nativePtr, @JniType("std::string") String method);
 
         @NativeClassQualifiedName("CronetURLRequestAdapter")
-        boolean addRequestHeader(long nativePtr, String name, String value);
+        boolean addRequestHeader(
+                long nativePtr,
+                @JniType("std::string") String name,
+                @JniType("std::string") String value);
 
         @NativeClassQualifiedName("CronetURLRequestAdapter")
         void start(long nativePtr);

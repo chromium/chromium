@@ -11,7 +11,9 @@
 #include <utility>
 #include <vector>
 
+#include "base/android/jni_string.h"
 #include "base/compiler_specific.h"
+#include "base/containers/span.h"
 #include "base/functional/bind.h"
 #include "base/location.h"
 #include "base/logging.h"
@@ -35,16 +37,14 @@
 #include "net/ssl/ssl_info.h"
 #include "net/third_party/quiche/src/quiche/quic/core/quic_packets.h"
 #include "net/url_request/url_request_context.h"
+#include "third_party/jni_zero/default_conversions.h"
 #include "url/gurl.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "components/cronet/android/cronet_jni_headers/CronetBidirectionalStream_jni.h"
 #include "components/cronet/android/cronet_jni_headers/CronetMetrics_jni.h"
 
-using base::android::ConvertJavaStringToUTF8;
-using base::android::ConvertUTF8ToJavaString;
 using jni_zero::JavaRef;
-using jni_zero::ScopedJavaLocalRef;
 
 namespace cronet {
 
@@ -139,32 +139,29 @@ void CronetBidirectionalStreamAdapter::SendRequestHeaders() {
 }
 
 int32_t CronetBidirectionalStreamAdapter::Start(
-    JNIEnv* env,
-    JavaRef<jstring> jurl,
+    const std::string& url,
     int32_t jpriority,
-    JavaRef<jstring> jmethod,
-    JavaRef<JArray<jstring>> jheaders,
+    std::string&& method,
+    std::vector<std::string>&& headers,
     bool jend_of_stream) {
   // Prepare request info here to be able to return the error.
   std::unique_ptr<net::BidirectionalStreamRequestInfo> request_info(
       new net::BidirectionalStreamRequestInfo());
-  request_info->url = GURL(ConvertJavaStringToUTF8(env, jurl));
+  request_info->url = GURL(url);
   request_info->priority = static_cast<net::RequestPriority>(jpriority);
   // Http method is a token, just as header name.
-  request_info->method = ConvertJavaStringToUTF8(env, jmethod);
+  request_info->method = std::move(method);
   if (!net::HttpUtil::IsValidHeaderName(request_info->method))
     return -1;
 
-  std::vector<std::string> headers;
-  base::android::AppendJavaStringArrayToStringVector(env, jheaders, &headers);
   for (size_t i = 0; i < headers.size(); i += 2) {
-    std::string name(headers[i]);
-    std::string value(headers[i + 1]);
+    const std::string& name = headers[i];
+    std::string& value = headers[i + 1];
     if (!net::HttpUtil::IsValidHeaderName(name) ||
         !net::HttpUtil::IsValidHeaderValue(value)) {
       return i + 1;
     }
-    request_info->extra_headers.SetHeader(name, value);
+    request_info->extra_headers.SetHeader(name, std::move(value));
   }
   request_info->end_stream_on_headers = jend_of_stream;
   if (traffic_stats_tag_set_ || traffic_stats_uid_set_) {
@@ -295,9 +292,8 @@ void CronetBidirectionalStreamAdapter::OnHeadersReceived(
   const net::ProxyChain& proxy_chain = used_proxy_info.is_empty()
                                            ? invalid_proxy_chain
                                            : used_proxy_info.proxy_chain();
-  owner_->onResponseHeadersReceived(env, http_status_code,
-                                    ConvertUTF8ToJavaString(env, protocol),
-                                    GetHeadersArray(env, response_headers),
+  owner_->onResponseHeadersReceived(env, http_status_code, protocol,
+                                    GetHeadersArray(response_headers),
                                     bidi_stream_->GetTotalReceivedBytes(),
                                     metrics_util::GetProxy(proxy_chain),
                                     metrics_util::IsProxied(proxy_chain));
@@ -334,8 +330,7 @@ void CronetBidirectionalStreamAdapter::OnTrailersReceived(
     const quiche::HttpHeaderBlock& response_trailers) {
   DCHECK(context_->IsOnNetworkThread());
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  owner_->onResponseTrailersReceived(env,
-                                     GetHeadersArray(env, response_trailers));
+  owner_->onResponseTrailersReceived(env, GetHeadersArray(response_trailers));
 }
 
 void CronetBidirectionalStreamAdapter::OnFailed(int error) {
@@ -347,7 +342,7 @@ void CronetBidirectionalStreamAdapter::OnFailed(int error) {
   owner_->onError(env, NetErrorToUrlRequestError(error), error,
                   net_error_details.quic_connection_error,
                   (int)NetSourceToJavaSource(net_error_details.source),
-                  ConvertUTF8ToJavaString(env, net::ErrorToString(error)),
+                  net::ErrorToString(error),
                   bidi_stream_->GetTotalReceivedBytes());
 }
 
@@ -452,9 +447,7 @@ void CronetBidirectionalStreamAdapter::DestroyOnNetworkThreadThenCallback() {
   delete this;
 }
 
-ScopedJavaLocalRef<JArray<jstring>>
-CronetBidirectionalStreamAdapter::GetHeadersArray(
-    JNIEnv* env,
+std::vector<std::string> CronetBidirectionalStreamAdapter::GetHeadersArray(
     const quiche::HttpHeaderBlock& header_block) {
   DCHECK(context_->IsOnNetworkThread());
 
@@ -477,7 +470,7 @@ CronetBidirectionalStreamAdapter::GetHeadersArray(
       start = end + 1;
     } while (end != value.npos);
   }
-  return base::android::ToJavaArrayOfStrings(env, headers);
+  return headers;
 }
 
 std::optional<CronetMetrics> CronetBidirectionalStreamAdapter::GetMetrics() {

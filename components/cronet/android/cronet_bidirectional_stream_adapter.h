@@ -9,9 +9,9 @@
 #include <stdint.h>
 
 #include <memory>
+#include <string>
+#include <vector>
 
-#include "base/android/jni_array.h"
-#include "base/android/jni_string.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/scoped_refptr.h"
 #include "components/cronet/android/cronet_jni_headers/CronetBidirectionalStream_shared_jni.h"
@@ -106,14 +106,13 @@ class CronetBidirectionalStreamAdapter
   // |jend_of_stream| is true, then stream is half-closed after sending header
   // frame and no data is expected to be written.
   // Returns 0 if request is valid and started successfully,
-  // Returns -1 if |jmethod| is not valid HTTP method name.
-  // Returns position of invalid header value in |jheaders| if header name is
+  // Returns -1 if |method| is not valid HTTP method name.
+  // Returns position of invalid header value in |headers| if header name is
   // not valid.
-  int32_t Start(JNIEnv* env,
-                jni_zero::JavaRef<jstring> jurl,
+  int32_t Start(const std::string& url,
                 int32_t jpriority,
-                jni_zero::JavaRef<jstring> jmethod,
-                jni_zero::JavaRef<JArray<jstring>> jheaders,
+                std::string&& method,
+                std::vector<std::string>&& headers,
                 bool jend_of_stream);
 
   // Sends request headers to server.
@@ -172,9 +171,8 @@ class CronetBidirectionalStreamAdapter
   void WritevDataOnNetworkThread(
       std::unique_ptr<PendingWriteData> pending_write_data);
   void DestroyOnNetworkThreadThenCallback();
-  // Gets headers as a Java array.
-  jni_zero::ScopedJavaLocalRef<JArray<jstring>> GetHeadersArray(
-      JNIEnv* env,
+  // Gets headers as a flat vector of alternating names and values.
+  std::vector<std::string> GetHeadersArray(
       const quiche::HttpHeaderBlock& header_block);
   // Passes metrics to the Java layer if the stream existed (didn't fail to
   // start). Must be called on the network thread.

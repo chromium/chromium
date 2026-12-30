@@ -19,6 +19,7 @@ import androidx.test.filters.MediumTest;
 import androidx.test.filters.SmallTest;
 
 import org.jni_zero.JNINamespace;
+import org.jni_zero.JniType;
 import org.jni_zero.NativeMethods;
 import org.json.JSONObject;
 import org.junit.After;
@@ -637,7 +638,7 @@ public class ExperimentalOptionsTest {
     interface Natives {
         // Sets a host cache entry with hostname "host-cache-test-host" and an AddressList
         // containing the provided address.
-        void writeToHostCache(long adapter, String address);
+        void writeToHostCache(long adapter, @JniType("std::string") String address);
 
         // Whether Cronet engine creation can fail due to failure during experimental options
         // parsing.

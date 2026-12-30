@@ -1276,11 +1276,15 @@ public class CronetUrlRequestContext extends CronetEngineBase {
     interface Natives {
         long createRequestContextConfig(byte[] serializedRequestContextConfigOptions);
 
-        void addQuicHint(long urlRequestContextConfig, String host, int port, int alternatePort);
+        void addQuicHint(
+                long urlRequestContextConfig,
+                @JniType("std::string") String host,
+                int port,
+                int alternatePort);
 
         void addPkp(
                 long urlRequestContextConfig,
-                String host,
+                @JniType("std::string") String host,
                 byte[][] hashes,
                 boolean includeSubdomains,
                 long expirationTime);
@@ -1291,10 +1295,15 @@ public class CronetUrlRequestContext extends CronetEngineBase {
         void destroy(long nativePtr);
 
         @NativeClassQualifiedName("CronetContextAdapter")
-        boolean startNetLogToFile(long nativePtr, String fileName, boolean logAll);
+        boolean startNetLogToFile(
+                long nativePtr, @JniType("std::string") String fileName, boolean logAll);
 
         @NativeClassQualifiedName("CronetContextAdapter")
-        void startNetLogToDisk(long nativePtr, String dirPath, boolean logAll, int maxSize);
+        void startNetLogToDisk(
+                long nativePtr,
+                @JniType("std::string") String dirPath,
+                boolean logAll,
+                int maxSize);
 
         @NativeClassQualifiedName("CronetContextAdapter")
         void stopNetLog(long nativePtr);

@@ -9,6 +9,7 @@ import static com.google.common.truth.Truth.assertWithMessage;
 import android.net.Network;
 
 import org.jni_zero.JNINamespace;
+import org.jni_zero.JniType;
 import org.jni_zero.NativeMethods;
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -132,8 +133,10 @@ public class CronetTestUtil {
 
         boolean uRLRequestContextExistsForTesting(long contextAdapter, long networkHandle);
 
+        @JniType("std::vector<std::string>")
         String[] getClientConnectionOptions(long contextAdapter);
 
+        @JniType("std::vector<std::string>")
         String[] getConnectionOptions(long contextAdapter);
     }
 }

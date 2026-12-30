@@ -617,8 +617,8 @@ public class CronetBidirectionalStream extends ExperimentalBidirectionalStream {
     @CalledByNative
     private void onResponseHeadersReceived(
             int httpStatusCode,
-            String negotiatedProtocol,
-            String[] headers,
+            @JniType("std::string") String negotiatedProtocol,
+            @JniType("std::vector<std::string>") String[] headers,
             long receivedByteCount,
             @JniType("std::string") String proxyServer,
             @JniType("bool") boolean isProxied) {
@@ -722,7 +722,8 @@ public class CronetBidirectionalStream extends ExperimentalBidirectionalStream {
 
     @SuppressWarnings("unused")
     @CalledByNative
-    private void onResponseTrailersReceived(String[] trailers) {
+    private void onResponseTrailersReceived(
+            @JniType("std::vector<std::string>") String[] trailers) {
         final UrlResponseInfo.HeaderBlock trailersBlock =
                 new UrlResponseInfoImpl.HeaderBlockImpl(headersListFromStrings(trailers));
         postTaskToExecutor(
@@ -752,7 +753,7 @@ public class CronetBidirectionalStream extends ExperimentalBidirectionalStream {
             int nativeError,
             int nativeQuicError,
             @ConnectionCloseSource int source,
-            String errorString,
+            @JniType("std::string") String errorString,
             long receivedByteCount) {
         if (mResponseInfo != null) {
             mResponseInfo.setReceivedByteCount(receivedByteCount);
@@ -1156,10 +1157,10 @@ public class CronetBidirectionalStream extends ExperimentalBidirectionalStream {
         @NativeClassQualifiedName("CronetBidirectionalStreamAdapter")
         int start(
                 long nativePtr,
-                String url,
+                @JniType("std::string") String url,
                 int priority,
-                String method,
-                String[] headers,
+                @JniType("std::string") String method,
+                @JniType("std::vector<std::string>") String[] headers,
                 boolean endOfStream);
 
         @NativeClassQualifiedName("CronetBidirectionalStreamAdapter")

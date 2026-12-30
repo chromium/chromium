@@ -345,7 +345,7 @@ public class CronetLibraryLoader {
      * CronetEngine.Builder.build().
      */
     @CalledByNative
-    private static String getDefaultUserAgent() {
+    private static @JniType("std::string") String getDefaultUserAgent() {
         return UserAgent.from(
                 ContextUtils.getApplicationContext(),
                 NativeCronetEngineBuilderImpl.getCronetSource(),
@@ -391,6 +391,7 @@ public class CronetLibraryLoader {
         @JniType("net::NetLogCaptureMode")
         int getTraceNetLogCaptureModeForTesting(); // IN-TEST
 
+        @JniType("std::string_view")
         String getCronetVersion();
 
         void setMinLogLevel(int loggingLevel);

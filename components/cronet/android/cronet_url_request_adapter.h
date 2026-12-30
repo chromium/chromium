@@ -10,8 +10,6 @@
 #include <memory>
 #include <string>
 
-#include "base/android/jni_array.h"
-#include "base/android/jni_string.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/time/time.h"
@@ -68,12 +66,10 @@ class CronetURLRequestAdapter : public CronetURLRequest::Callback {
   // Methods called prior to Start are never called on network thread.
 
   // Sets the request method GET, POST etc.
-  bool SetHttpMethod(JNIEnv* env, jni_zero::JavaRef<jstring> jmethod);
+  bool SetHttpMethod(const std::string& method);
 
   // Adds a header to the request before it starts.
-  bool AddRequestHeader(JNIEnv* env,
-                        jni_zero::JavaRef<jstring> jname,
-                        jni_zero::JavaRef<jstring> jvalue);
+  bool AddRequestHeader(const std::string& name, const std::string& value);
 
   // Adds a request body to the request before it starts.
   void SetUpload(std::unique_ptr<net::UploadDataStream> upload);

@@ -2,7 +2,8 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include <jni.h>
+#include <string>
+#include <utility>
 
 #include "base/android/jni_string.h"
 #include "base/functional/bind.h"
@@ -22,8 +23,6 @@
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "components/cronet/android/cronet_tests_jni_headers/ExperimentalOptionsTest_jni.h"
-
-using jni_zero::JavaRef;
 
 namespace cronet {
 
@@ -56,13 +55,11 @@ void WriteToHostCacheOnNetworkThread(int64_t jcontext_adapter,
 }  // namespace
 
 static void JNI_ExperimentalOptionsTest_WriteToHostCache(
-    JNIEnv* env,
     int64_t jcontext_adapter,
-    JavaRef<jstring> jaddress) {
+    std::string&& address) {
   TestUtil::RunAfterContextInit(
-      jcontext_adapter,
-      base::BindOnce(&WriteToHostCacheOnNetworkThread, jcontext_adapter,
-                     base::android::ConvertJavaStringToUTF8(env, jaddress)));
+      jcontext_adapter, base::BindOnce(&WriteToHostCacheOnNetworkThread,
+                                       jcontext_adapter, std::move(address)));
 }
 
 static bool

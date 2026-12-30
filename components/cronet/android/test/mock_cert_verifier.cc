@@ -8,7 +8,6 @@
 #include <string_view>
 #include <vector>
 
-#include "base/android/jni_array.h"
 #include "base/android/jni_string.h"
 #include "base/containers/span.h"
 #include "base/test/test_support_android.h"
@@ -21,12 +20,11 @@
 #include "net/cert/x509_util.h"
 #include "net/test/cert_test_util.h"
 #include "net/test/test_data_directory.h"
+#include "third_party/jni_zero/default_conversions.h"
 #include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "components/cronet/android/cronet_test_apk_jni/MockCertVerifier_jni.h"
-
-using jni_zero::JavaRef;
 
 namespace cronet {
 
@@ -52,16 +50,11 @@ static bool CalculatePublicKeySha256(const net::X509Certificate& cert,
 }  // namespace
 
 static int64_t JNI_MockCertVerifier_CreateMockCertVerifier(
-    JNIEnv* env,
-    JavaRef<JArray<jstring>> jcerts,
+    const std::vector<std::string>& certs,
     const bool jknown_root,
-    JavaRef<jstring> jtest_data_dir) {
-  base::FilePath test_data_dir(
-      base::android::ConvertJavaStringToUTF8(env, jtest_data_dir));
-  base::InitAndroidTestPaths(test_data_dir);
+    const std::string& test_data_dir) {
+  base::InitAndroidTestPaths(base::FilePath(test_data_dir));
 
-  std::vector<std::string> certs;
-  base::android::AppendJavaStringArrayToStringVector(env, jcerts, &certs);
   net::MockCertVerifier* mock_cert_verifier = new net::MockCertVerifier();
   for (const auto& cert : certs) {
     net::CertVerifyResult verify_result;

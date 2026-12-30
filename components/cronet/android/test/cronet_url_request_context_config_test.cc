@@ -4,7 +4,7 @@
 
 #include "cronet_url_request_context_config_test.h"
 
-#include <jni.h>
+#include <string>
 
 #include "base/android/jni_string.h"
 #include "base/check_op.h"
@@ -15,17 +15,14 @@
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "components/cronet/android/cronet_tests_jni_headers/CronetUrlRequestContextTest_jni.h"
 
-using jni_zero::JavaRef;
-
 namespace cronet {
 
 // Verifies that all the configuration options set by
 // CronetUrlRequestContextTest.testCronetEngineBuilderConfig
 // made it from the CronetEngine.Builder to the URLRequestContextConfig.
 static void JNI_CronetUrlRequestContextTest_VerifyUrlRequestContextConfig(
-    JNIEnv* env,
     int64_t jurl_request_context_config,
-    JavaRef<jstring> jstorage_path) {
+    const std::string& storage_path) {
   URLRequestContextConfig* config =
       reinterpret_cast<URLRequestContextConfig*>(jurl_request_context_config);
   CHECK_EQ(config->enable_spdy, false);
@@ -40,8 +37,7 @@ static void JNI_CronetUrlRequestContextTest_VerifyUrlRequestContextConfig(
   CHECK_EQ(config->http_cache_max_size, 54321);
   CHECK_EQ(config->user_agent, "efgh");
   CHECK(config->effective_experimental_options.empty());
-  CHECK_EQ(config->storage_path,
-           base::android::ConvertJavaStringToUTF8(env, jstorage_path));
+  CHECK_EQ(config->storage_path, storage_path);
 }
 
 // Verify that QUIC can be turned off in CronetEngine.Builder.
@@ -49,9 +45,8 @@ static void JNI_CronetUrlRequestContextTest_VerifyUrlRequestContextConfig(
 // create an expected config in the JAVA package.
 static void
 JNI_CronetUrlRequestContextTest_VerifyUrlRequestContextQuicOffConfig(
-    JNIEnv* env,
     int64_t jurl_request_context_config,
-    JavaRef<jstring> jstorage_path) {
+    const std::string& storage_path) {
   URLRequestContextConfig* config =
       reinterpret_cast<URLRequestContextConfig*>(jurl_request_context_config);
   CHECK_EQ(config->enable_spdy, false);
@@ -62,8 +57,7 @@ JNI_CronetUrlRequestContextTest_VerifyUrlRequestContextQuicOffConfig(
   CHECK_EQ(config->http_cache_max_size, 54321);
   CHECK_EQ(config->user_agent, "efgh");
   CHECK(config->effective_experimental_options.empty());
-  CHECK_EQ(config->storage_path,
-           base::android::ConvertJavaStringToUTF8(env, jstorage_path));
+  CHECK_EQ(config->storage_path, storage_path);
 }
 
 }  // namespace cronet

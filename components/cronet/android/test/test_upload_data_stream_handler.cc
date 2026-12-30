@@ -162,8 +162,8 @@ void TestUploadDataStreamHandler::NotifyJavaReadCompleted() {
   std::string data_read = "";
   if (read_buffer_.get() && bytes_read_ > 0)
     data_read = std::string(read_buffer_->data(), bytes_read_);
-  jtest_upload_data_stream_handler_->onReadCompleted(
-      env, bytes_read_, base::android::ConvertUTF8ToJavaString(env, data_read));
+  jtest_upload_data_stream_handler_->onReadCompleted(env, bytes_read_,
+                                                     data_read);
 }
 
 static int64_t

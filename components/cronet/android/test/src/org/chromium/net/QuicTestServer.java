@@ -7,6 +7,7 @@ package org.chromium.net;
 import android.content.Context;
 
 import org.jni_zero.JNINamespace;
+import org.jni_zero.JniType;
 import org.jni_zero.NativeMethods;
 
 import org.chromium.base.ContextUtils;
@@ -89,7 +90,9 @@ public final class QuicTestServer {
         /*
          * Runs a quic test server synchronously.
          */
-        void startQuicTestServer(String filePath, String testDataDir);
+        void startQuicTestServer(
+                @JniType("std::string") String filePath,
+                @JniType("std::string") String testDataDir);
 
         /*
          * Shutdowns the quic test-server synchronously.
@@ -108,7 +111,7 @@ public final class QuicTestServer {
          * mechanism that allows the caller to unblock the request. This would require changes all
          * the way down to QUICHE though.
          */
-        void delayResponse(String path, int delayInSeconds);
+        void delayResponse(@JniType("std::string") String path, int delayInSeconds);
 
         /*
          * The server will send a CONNECTION_CLOSE packet to the client upon receiving a connection
@@ -116,6 +119,7 @@ public final class QuicTestServer {
          *
          * The expected error code is QUIC_NO_ERROR.
          */
+        @JniType("std::string")
         String getConnectionClosePath();
 
         /*

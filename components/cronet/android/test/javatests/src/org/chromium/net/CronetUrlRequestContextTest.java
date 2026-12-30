@@ -28,6 +28,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.filters.SmallTest;
 
 import org.jni_zero.JNINamespace;
+import org.jni_zero.JniType;
 import org.jni_zero.NativeMethods;
 import org.json.JSONObject;
 import org.junit.After;
@@ -2961,10 +2962,11 @@ public class CronetUrlRequestContextTest {
     interface Natives {
         // Verifies that CronetEngine.Builder config from testCronetEngineBuilderConfig() is
         // properly translated to a native UrlRequestContextConfig.
-        void verifyUrlRequestContextConfig(long config, String storagePath);
+        void verifyUrlRequestContextConfig(long config, @JniType("std::string") String storagePath);
 
         // Verifies that CronetEngine.Builder config from testCronetEngineQuicOffConfig() is
         // properly translated to a native UrlRequestContextConfig and QUIC is turned off.
-        void verifyUrlRequestContextQuicOffConfig(long config, String storagePath);
+        void verifyUrlRequestContextQuicOffConfig(
+                long config, @JniType("std::string") String storagePath);
     }
 }

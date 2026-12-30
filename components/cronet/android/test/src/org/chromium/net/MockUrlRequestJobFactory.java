@@ -7,6 +7,7 @@ package org.chromium.net;
 import static com.google.common.truth.Truth.assertThat;
 
 import org.jni_zero.JNINamespace;
+import org.jni_zero.JniType;
 import org.jni_zero.NativeMethods;
 
 import org.chromium.net.impl.CronetUrlRequestContext;
@@ -88,14 +89,19 @@ public final class MockUrlRequestJobFactory {
 
         void removeUrlInterceptorJobFactory(long interceptorHandle);
 
+        @JniType("std::string")
         String getMockUrlWithFailure(int phase, int netError);
 
-        String getMockUrlForData(String data, int dataRepeatCount);
+        @JniType("std::string")
+        String getMockUrlForData(@JniType("std::string") String data, int dataRepeatCount);
 
+        @JniType("std::string")
         String getMockUrlForClientCertificateRequest();
 
+        @JniType("std::string")
         String getMockUrlForSSLCertificateError();
 
+        @JniType("std::string")
         String getMockUrlForHangingRead();
     }
 }

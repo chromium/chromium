@@ -3,6 +3,8 @@
 // found in the LICENSE file.
 
 #include <memory>
+#include <string>
+#include <utility>
 
 #include "base/android/jni_string.h"
 #include "base/android/path_utils.h"
@@ -27,9 +29,6 @@
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "components/cronet/android/cronet_test_apk_jni/QuicTestServer_jni.h"
-
-using jni_zero::JavaRef;
-using jni_zero::ScopedJavaLocalRef;
 
 namespace cronet {
 
@@ -124,28 +123,24 @@ void ShutdownOnServerThread() {
 // Quic server is currently hardcoded to run on port 6121 of the localhost on
 // the device.
 static void JNI_QuicTestServer_StartQuicTestServer(
-    JNIEnv* env,
-    JavaRef<jstring> jtest_files_root,
-    JavaRef<jstring> jtest_data_dir) {
+    const std::string& test_files_root,
+    const std::string& test_data_dir) {
   CHECK(!g_quic_server_thread);
-  base::FilePath test_data_dir(
-      base::android::ConvertJavaStringToUTF8(env, jtest_data_dir));
-  base::InitAndroidTestPaths(test_data_dir);
+  base::FilePath test_data_dir_path(test_data_dir);
+  base::InitAndroidTestPaths(test_data_dir_path);
   g_quic_server_thread = std::make_unique<base::Thread>("quic server thread");
   base::Thread::Options thread_options;
   thread_options.message_pump_type = base::MessagePumpType::IO;
   bool started =
       g_quic_server_thread->StartWithOptions(std::move(thread_options));
   CHECK(started);
-  base::FilePath test_files_root(
-      base::android::ConvertJavaStringToUTF8(env, jtest_files_root));
   ExecuteSynchronouslyOnServerThread(
-      base::BindOnce(&StartOnServerThread, test_files_root, test_data_dir));
+      base::BindOnce(&StartOnServerThread, base::FilePath(test_files_root),
+                     std::move(test_data_dir_path)));
 }
 
-static ScopedJavaLocalRef<jstring> JNI_QuicTestServer_GetConnectionClosePath(
-    JNIEnv* env) {
-  return base::android::ConvertUTF8ToJavaString(env, kConnectionClosePath);
+static std::string JNI_QuicTestServer_GetConnectionClosePath() {
+  return kConnectionClosePath;
 }
 
 static void JNI_QuicTestServer_ShutdownQuicTestServer() {
@@ -158,14 +153,12 @@ static int JNI_QuicTestServer_GetServerPort() {
   return kServerPort;
 }
 
-static void JNI_QuicTestServer_DelayResponse(JNIEnv* env,
-                                             JavaRef<jstring> jpath,
+static void JNI_QuicTestServer_DelayResponse(std::string&& path,
                                              int delayInSeconds) {
   CHECK(!g_quic_server_thread->task_runner()->BelongsToCurrentThread());
-  std::string path = base::android::ConvertJavaStringToUTF8(env, jpath);
   base::TimeDelta delay = base::Seconds(delayInSeconds);
   ExecuteSynchronouslyOnServerThread(
-      base::BindOnce(&SetResponseDelayOnServerThread, path, delay));
+      base::BindOnce(&SetResponseDelayOnServerThread, std::move(path), delay));
 }
 
 static int JNI_QuicTestServer_NumSessions() {

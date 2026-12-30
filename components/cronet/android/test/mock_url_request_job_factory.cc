@@ -2,6 +2,8 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include <string>
+
 #include "base/android/jni_string.h"
 #include "base/functional/bind.h"
 #include "base/memory/raw_ptr.h"
@@ -18,9 +20,6 @@
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "components/cronet/android/cronet_test_apk_jni/MockUrlRequestJobFactory_jni.h"
-
-using jni_zero::JavaRef;
-using jni_zero::ScopedJavaLocalRef;
 
 namespace cronet {
 
@@ -97,43 +96,38 @@ static void JNI_MockUrlRequestJobFactory_RemoveUrlInterceptorJobFactory(
       ->ShutDown();
 }
 
-static ScopedJavaLocalRef<jstring>
-JNI_MockUrlRequestJobFactory_GetMockUrlWithFailure(JNIEnv* jenv,
-                                                   int32_t jphase,
-                                                   int32_t jnet_error) {
+static std::string JNI_MockUrlRequestJobFactory_GetMockUrlWithFailure(
+    int32_t jphase,
+    int32_t jnet_error) {
   GURL url(net::URLRequestFailedJob::GetMockHttpUrlWithFailurePhase(
       static_cast<net::URLRequestFailedJob::FailurePhase>(jphase),
       static_cast<int>(jnet_error)));
-  return base::android::ConvertUTF8ToJavaString(jenv, url.spec());
+  return url.spec();
 }
 
-static ScopedJavaLocalRef<jstring>
-JNI_MockUrlRequestJobFactory_GetMockUrlForData(JNIEnv* jenv,
-                                               JavaRef<jstring> jdata,
-                                               int32_t jdata_repeat_count) {
-  std::string data(base::android::ConvertJavaStringToUTF8(jenv, jdata));
+static std::string JNI_MockUrlRequestJobFactory_GetMockUrlForData(
+    const std::string& data,
+    int32_t jdata_repeat_count) {
   GURL url(net::URLRequestMockDataJob::GetMockHttpUrl(data,
                                                       jdata_repeat_count));
-  return base::android::ConvertUTF8ToJavaString(jenv, url.spec());
+  return url.spec();
 }
 
-static ScopedJavaLocalRef<jstring>
-JNI_MockUrlRequestJobFactory_GetMockUrlForSSLCertificateError(JNIEnv* jenv) {
+static std::string
+JNI_MockUrlRequestJobFactory_GetMockUrlForSSLCertificateError() {
   GURL url(net::SSLCertificateErrorJob::GetMockUrl());
-  return base::android::ConvertUTF8ToJavaString(jenv, url.spec());
+  return url.spec();
 }
 
-static ScopedJavaLocalRef<jstring>
-JNI_MockUrlRequestJobFactory_GetMockUrlForClientCertificateRequest(
-    JNIEnv* jenv) {
+static std::string
+JNI_MockUrlRequestJobFactory_GetMockUrlForClientCertificateRequest() {
   GURL url(net::URLRequestMockDataJob::GetMockUrlForClientCertificateRequest());
-  return base::android::ConvertUTF8ToJavaString(jenv, url.spec());
+  return url.spec();
 }
 
-static ScopedJavaLocalRef<jstring>
-JNI_MockUrlRequestJobFactory_GetMockUrlForHangingRead(JNIEnv* jenv) {
+static std::string JNI_MockUrlRequestJobFactory_GetMockUrlForHangingRead() {
   GURL url(net::URLRequestHangingReadJob::GetMockHttpUrl());
-  return base::android::ConvertUTF8ToJavaString(jenv, url.spec());
+  return url.spec();
 }
 
 }  // namespace cronet

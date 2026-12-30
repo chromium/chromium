@@ -5,10 +5,10 @@
 #ifndef COMPONENTS_CRONET_ANDROID_CRONET_CONTEXT_ADAPTER_H_
 #define COMPONENTS_CRONET_ANDROID_CRONET_CONTEXT_ADAPTER_H_
 
-#include <jni.h>
 #include <stdint.h>
 
 #include <memory>
+#include <string>
 
 #include "base/containers/queue.h"
 #include "base/functional/callback.h"
@@ -71,15 +71,12 @@ class CronetContextAdapter : public CronetContext::Callback {
   // TODO(xunjieli): Keep only one version of StartNetLog().
 
   // Starts NetLog logging to file. This can be called on any thread.
-  // Return false if |jfile_name| cannot be opened.
-  bool StartNetLogToFile(JNIEnv* env,
-                         jni_zero::JavaRef<jstring> jfile_name,
-                         bool jlog_all);
+  // Return false if |file_name| cannot be opened.
+  bool StartNetLogToFile(const std::string& file_name, bool jlog_all);
 
   // Starts NetLog logging to disk with a bounded amount of disk space. This
   // can be called on any thread.
-  void StartNetLogToDisk(JNIEnv* env,
-                         jni_zero::JavaRef<jstring> jdir_name,
+  void StartNetLogToDisk(const std::string& dir_name,
                          bool jlog_all,
                          int32_t jmax_size);
 
