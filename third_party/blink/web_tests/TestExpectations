@@ -6639,6 +6639,7 @@ crbug.com/1455314 external/wpt/longtask-timing/longtask-in-childiframe-crossorig
 crbug.com/1413770 wpt_internal/storage/estimate-usage-details-filesystem.https.tentative.any.html [ Failure Pass ]
 
 crbug.com/1455984 external/wpt/longtask-timing/longtask-attributes.html [ Failure Pass ]
+crbug.com/601837917 [ Android ] external/wpt/longtask-timing/idlharness.window.html [ Failure Pass ]
 
 # Sheriff 2023-06-21
 crbug.com/1464993 [ Linux ] fast/forms/accent-color/range-accent-color-hover-dark-appearance.html [ Failure Pass ]
