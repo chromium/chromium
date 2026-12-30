@@ -14,10 +14,13 @@
 #include <array>
 #include <memory>
 #include <utility>
+#include <vector>
 
 #include "base/compiler_specific.h"
 #include "base/containers/span.h"
 #include "base/functional/bind.h"
+#include "base/functional/callback.h"
+#include "base/functional/function_ref.h"
 #include "base/logging.h"
 #include "base/memory/raw_ptr.h"
 #include "base/task/current_thread.h"
@@ -34,12 +37,11 @@ namespace ui {
 
 namespace {
 
-using DrmEventHandler =
-    base::RepeatingCallback<void(uint32_t /* frame */,
-                                 base::TimeTicks /* timestamp */,
-                                 uint64_t /* id */)>;
+using DrmEventHandler = base::FunctionRef<void(uint32_t /* frame */,
+                                               base::TimeTicks /* timestamp */,
+                                               uint64_t /* id */)>;
 
-bool ProcessDrmEvent(int fd, const DrmEventHandler& callback) {
+bool ProcessDrmEvent(int fd, DrmEventHandler callback) {
   std::array<char, 1024> buffer;
   int len = read(fd, buffer.data(), buffer.size());
   if (len == 0)
@@ -84,7 +86,7 @@ bool ProcessDrmEvent(int fd, const DrmEventHandler& callback) {
             base::Microseconds(static_cast<int64_t>(vblank.tv_sec) *
                                    base::Time::kMicrosecondsPerSecond +
                                vblank.tv_usec);
-        callback.Run(vblank.sequence, timestamp, vblank.user_data);
+        callback(vblank.sequence, timestamp, vblank.user_data);
       } break;
       case DRM_EVENT_VBLANK:
         break;
@@ -109,7 +111,14 @@ class DrmDevice::PageFlipManager {
 
   ~PageFlipManager() = default;
 
-  void OnPageFlip(uint32_t frame, base::TimeTicks timestamp, uint64_t id) {
+  // Handles a page flip event. Once all the events of the page flip `id` have
+  // arrived, its callback is appended to `out_ready_callbacks`. It is not
+  // run here because it may hold the last reference to DrmDevice, so running
+  // it can synchronously delete `this`.
+  void OnPageFlip(uint32_t frame,
+                  base::TimeTicks timestamp,
+                  uint64_t id,
+                  std::vector<base::OnceClosure>& out_ready_callbacks) {
     auto it = std::ranges::find(callbacks_, id, &PageFlip::id);
     if (it == callbacks_.end()) {
       LOG(WARNING) << "Could not find callback for page flip id=" << id;
@@ -122,7 +131,15 @@ class DrmDevice::PageFlipManager {
 
     DrmDevice::PageFlipCallback callback = std::move(it->callback);
     callbacks_.erase(it);
-    std::move(callback).Run(frame, timestamp);
+    out_ready_callbacks.push_back(
+        base::BindOnce(std::move(callback), frame, timestamp));
+  }
+
+  void ClearCallbacks() {
+    // Move `callbacks_` out before destroying its elements: a pending callback
+    // may hold the last reference to DrmDevice, so destroying it can
+    // synchronously delete `this`.
+    std::vector<PageFlip> callbacks = std::exchange(callbacks_, {});
   }
 
   uint64_t GetNextId() { return next_id_++; }
@@ -175,10 +192,26 @@ class DrmDevice::IOWatcher : public base::MessagePumpEpoll::FdWatcher {
     CHECK(base::CurrentIOThread::IsSet(), base::NotFatalUntil::M163);
     TRACE_EVENT1("drm", "OnDrmEvent", "socket", fd);
 
-    if (!ProcessDrmEvent(
-            fd, base::BindRepeating(&DrmDevice::PageFlipManager::OnPageFlip,
-                                    base::Unretained(page_flip_manager_))))
+    // A page flip callback may drop the last reference to DrmDevice, which
+    // synchronously destroys both `page_flip_manager_` and `this`. So collect
+    // the ready callbacks while processing the events, and run them afterwards.
+    std::vector<base::OnceClosure> ready_callbacks;
+    if (!ProcessDrmEvent(fd, [&](uint32_t frame, base::TimeTicks timestamp,
+                                 uint64_t id) {
+          page_flip_manager_->OnPageFlip(frame, timestamp, id, ready_callbacks);
+        })) {
       Unregister();
+      // No more events are read after this, so pending callbacks would never
+      // run and could keep DrmDevice alive forever. Release them. This may
+      // synchronously destroy `this` (via DrmDevice).
+      page_flip_manager_->ClearCallbacks();
+      return;
+    }
+
+    // Do not touch `this` or `page_flip_manager_` below this point.
+    for (base::OnceClosure& callback : ready_callbacks) {
+      std::move(callback).Run();
+    }
   }
 
   void OnFileCanWriteWithoutBlocking(int fd) override { NOTREACHED(); }
@@ -239,6 +272,15 @@ void DrmDevice::StartPageFlipWatcher() {
   CHECK(owning_task_runner()->RunsTasksInCurrentSequence());
   CHECK(!watcher_);
   watcher_ = std::make_unique<IOWatcher>(GetFd(), page_flip_manager_.get());
+}
+
+uint64_t DrmDevice::RegisterPageFlipCallbackForTesting(
+    uint64_t pending_calls,
+    PageFlipCallback callback) {
+  CHECK(owning_task_runner()->RunsTasksInCurrentSequence());
+  const uint64_t id = page_flip_manager_->GetNextId();
+  page_flip_manager_->RegisterCallback(id, pending_calls, std::move(callback));
+  return id;
 }
 
 bool DrmDevice::SetCrtc(uint32_t crtc_id,

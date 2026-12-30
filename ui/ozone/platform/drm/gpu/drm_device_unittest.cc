@@ -4,14 +4,20 @@
 
 #include "ui/ozone/platform/drm/gpu/drm_device.h"
 
+#include <drm.h>
 #include <unistd.h>
 
+#include <array>
+#include <cstdint>
 #include <memory>
 #include <optional>
 #include <utility>
 
+#include "base/containers/span.h"
 #include "base/files/file_path.h"
+#include "base/files/file_util.h"
 #include "base/files/scoped_file.h"
+#include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ptr.h"
 #include "base/message_loop/message_pump_type.h"
 #include "base/synchronization/waitable_event.h"
@@ -19,6 +25,7 @@
 #include "base/test/bind.h"
 #include "base/test/task_environment.h"
 #include "base/threading/thread.h"
+#include "base/time/time.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/gfx/linux/test/mock_gbm_device.h"
 #include "ui/ozone/platform/drm/gpu/fake_drm_device.h"
@@ -41,6 +48,8 @@ class DestructionTrackingDrmDevice : public FakeDrmDevice {
         drm_task_runner_(std::move(drm_task_runner)),
         destroyed_on_drm_thread_(destroyed_on_drm_thread) {}
 
+  using DrmDevice::RegisterPageFlipCallbackForTesting;
+
  private:
   ~DestructionTrackingDrmDevice() override {
     *destroyed_on_drm_thread_ = drm_task_runner_->RunsTasksInCurrentSequence();
@@ -49,6 +58,14 @@ class DestructionTrackingDrmDevice : public FakeDrmDevice {
   const scoped_refptr<base::SingleThreadTaskRunner> drm_task_runner_;
   const raw_ptr<std::optional<bool>> destroyed_on_drm_thread_;
 };
+
+drm_event_vblank MakeFlipCompleteEvent(uint64_t id) {
+  drm_event_vblank event = {};
+  event.base.type = DRM_EVENT_FLIP_COMPLETE;
+  event.base.length = sizeof(event);
+  event.user_data = id;
+  return event;
+}
 
 }  // namespace
 
@@ -85,6 +102,28 @@ class DrmDeviceTest : public testing::Test {
         }));
     event.Wait();
     return device;
+  }
+
+  // Registers `callback` on the DRM thread and returns its page flip id.
+  uint64_t RegisterPageFlip(DestructionTrackingDrmDevice& device,
+                            DrmDevice::PageFlipCallback callback) {
+    uint64_t id = 0;
+    drm_thread_.task_runner()->PostTask(
+        FROM_HERE, base::BindLambdaForTesting([&]() {
+          id = device.RegisterPageFlipCallbackForTesting(/*pending_calls=*/1,
+                                                         std::move(callback));
+        }));
+    drm_thread_.FlushForTesting();
+    return id;
+  }
+
+  // Waits until the DRM thread has handled pending events on `drm_read_fd_`.
+  void FlushFdEvents() {
+    // This task may run before the message pump polls the fd.
+    drm_thread_.FlushForTesting();
+    // The pump polls the fd between tasks, so the events have been handled by
+    // the time this second task runs.
+    drm_thread_.FlushForTesting();
   }
 
   base::test::SingleThreadTaskEnvironment task_environment_;
@@ -135,6 +174,48 @@ TEST_F(DrmDeviceTest, LastRefDroppedOnDrmThread) {
         EXPECT_EQ(destroyed_on_drm_thread_, true);
       }));
   drm_thread_.FlushForTesting();
+
+  EXPECT_EQ(destroyed_on_drm_thread_, true);
+}
+
+// A page flip callback can hold the last reference to the device. Other events
+// from the same read must still be handled safely.
+TEST_F(DrmDeviceTest, PageFlipCallbackDropsLastRef) {
+  scoped_refptr<DestructionTrackingDrmDevice> device =
+      CreateDeviceWithWatcherOnDrmThread();
+  bool second_callback_ran = false;
+  const uint64_t first_id =
+      RegisterPageFlip(*device, base::DoNothingWithBoundArgs(device));
+  const uint64_t second_id = RegisterPageFlip(
+      *device, base::BindLambdaForTesting([&](unsigned int, base::TimeTicks) {
+        second_callback_ran = true;
+      }));
+  device.reset();
+  ASSERT_FALSE(destroyed_on_drm_thread_.has_value());
+
+  // Use a single write so that both events are read together.
+  const std::array<drm_event_vblank, 2> events = {
+      MakeFlipCompleteEvent(first_id), MakeFlipCompleteEvent(second_id)};
+  ASSERT_TRUE(base::WriteFileDescriptor(drm_write_fd_.get(),
+                                        base::as_byte_span(events)));
+  FlushFdEvents();
+
+  EXPECT_TRUE(second_callback_ran);
+  EXPECT_EQ(destroyed_on_drm_thread_, true);
+}
+
+// Pending callbacks are dropped without running when the fd hits EOF.
+TEST_F(DrmDeviceTest, EofReleasesPendingPageFlipCallback) {
+  scoped_refptr<DestructionTrackingDrmDevice> device =
+      CreateDeviceWithWatcherOnDrmThread();
+  RegisterPageFlip(
+      *device, base::BindLambdaForTesting(
+                   [device](unsigned int, base::TimeTicks) { ADD_FAILURE(); }));
+  device.reset();
+  ASSERT_FALSE(destroyed_on_drm_thread_.has_value());
+
+  drm_write_fd_.reset();
+  FlushFdEvents();
 
   EXPECT_EQ(destroyed_on_drm_thread_, true);
 }

@@ -96,6 +96,11 @@ class DrmDevice : public DrmWrapper,
   // called on the owning sequence, which must have an IO message pump.
   void StartPageFlipWatcher();
 
+  // Registers a page flip callback and returns its assigned page flip ID.
+  // Must be called on the owning sequence.
+  uint64_t RegisterPageFlipCallbackForTesting(uint64_t pending_calls,
+                                              PageFlipCallback callback);
+
   std::unique_ptr<HardwareDisplayPlaneManager> plane_manager_;
 
  private:
