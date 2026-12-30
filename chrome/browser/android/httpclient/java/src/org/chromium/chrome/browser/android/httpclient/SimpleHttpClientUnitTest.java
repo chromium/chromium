@@ -86,4 +86,43 @@ public class SimpleHttpClientUnitTest {
                         eq(NetworkTrafficAnnotationTag.TRAFFIC_ANNOTATION_FOR_TESTS.getHashCode()),
                         any());
     }
+
+    @Test
+    public void testAnnotatedClientIgnoresRequestDuringProfileShutdown() {
+        Profile shuttingDownProfile = Mockito.mock(Profile.class);
+        Mockito.when(shuttingDownProfile.isNativeInitialized()).thenReturn(true);
+        Mockito.when(shuttingDownProfile.shutdownStarted()).thenReturn(true);
+
+        AnnotatedSimpleHttpClient annotatedClient =
+                new AnnotatedSimpleHttpClient(
+                        shuttingDownProfile,
+                        NetworkTrafficAnnotationTag.TRAFFIC_ANNOTATION_FOR_TESTS);
+        annotatedClient.send(
+                JUnitTestGURLs.BLUE_1.getSpec(),
+                "GET",
+                new byte[] {},
+                Map.of(),
+                (responseCode, body, headers) -> {});
+
+        Mockito.verify(mNativeMock, Mockito.never()).init(shuttingDownProfile);
+        Mockito.verify(mNativeMock, Mockito.never())
+                .sendNetworkRequest(any(), any(), any(), any(), any(), Mockito.anyInt(), any());
+    }
+
+    @Test
+    public void testSendAfterDestroyDoesNotCallNative() {
+        mHttpClient.destroy();
+        Mockito.verify(mNativeBridge).destroy();
+
+        mHttpClient.send(
+                JUnitTestGURLs.BLUE_1,
+                "GET",
+                new byte[] {},
+                Map.of(),
+                NetworkTrafficAnnotationTag.TRAFFIC_ANNOTATION_FOR_TESTS,
+                (response) -> {});
+
+        Mockito.verify(mNativeMock, Mockito.never())
+                .sendNetworkRequest(any(), any(), any(), any(), any(), Mockito.anyInt(), any());
+    }
 }

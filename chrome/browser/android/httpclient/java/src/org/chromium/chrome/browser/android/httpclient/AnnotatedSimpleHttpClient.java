@@ -46,7 +46,11 @@ public class AnnotatedSimpleHttpClient implements ChromeHttpClient {
         PostTask.runOrPostTask(
                 TaskTraits.UI_DEFAULT,
                 () -> {
-                    if (mProfile == null || !mProfile.isNativeInitialized()) {
+                    // Check shutdownStarted() too: isNativeInitialized() stays true until native
+                    // teardown completes, while ProfileKeyedMap rejects shutting-down profiles.
+                    if (mProfile == null
+                            || !mProfile.isNativeInitialized()
+                            || mProfile.shutdownStarted()) {
                         return;
                     }
 

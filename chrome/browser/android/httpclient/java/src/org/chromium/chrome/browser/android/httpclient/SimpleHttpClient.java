@@ -108,7 +108,7 @@ public class SimpleHttpClient implements Destroyable {
      * @param body The request body in byte array for the HTTP request.
      * @param headers The request headers for the HTTP request.
      * @param responseConsumer The {@link Consumer} which will be invoked after the request is send
-     *         when some response comes back.
+     *     when some response comes back.
      */
     public void send(
             GURL gurl,
@@ -117,22 +117,25 @@ public class SimpleHttpClient implements Destroyable {
             Map<String, String> headers,
             NetworkTrafficAnnotationTag annotation,
             Callback<HttpResponse> responseConsumer) {
-        assert mNativeBridge != null;
         assert gurl.isValid();
 
-        JniUniquePtr<NativeHttpClientBridge> nativeBridge = mNativeBridge;
         PostTask.runOrPostTask(
                 TaskTraits.UI_DEFAULT,
-                () ->
-                        SimpleHttpClientJni.get()
-                                .sendNetworkRequest(
-                                        nativeBridge,
-                                        gurl,
-                                        requestType,
-                                        body,
-                                        headers,
-                                        annotation.getHashCode(),
-                                        responseConsumer));
+                () -> {
+                    // Read mNativeBridge on the UI thread to avoid racing with destroy(), which
+                    // clears it on the UI thread.
+                    JniUniquePtr<NativeHttpClientBridge> nativeBridge = mNativeBridge;
+                    if (nativeBridge == null) return;
+                    SimpleHttpClientJni.get()
+                            .sendNetworkRequest(
+                                    nativeBridge,
+                                    gurl,
+                                    requestType,
+                                    body,
+                                    headers,
+                                    annotation.getHashCode(),
+                                    responseConsumer);
+                });
     }
 
     /**
