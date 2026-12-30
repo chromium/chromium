@@ -153,7 +153,7 @@ class ManifestSolutionFactory {
   bool IsSolutionReady(const Manifest::SolutionRecipeId& solution_id) const;
 
   // Attempts to construct a Solution for `solution_id` implementing
-  // `use_case_name`.
+  // `use_case_name`. Assumes session access has already been verified.
   ModelBrokerImpl::MaybeSolution TryCreateSolutionForRecipe(
       const std::string& use_case_name,
       const Manifest::SolutionRecipeId& solution_id);
@@ -180,10 +180,6 @@ class ManifestSolutionFactory {
   void LoadSolutionConfig(const std::string& solution_id,
                           const base::FilePath& config_path,
                           base::OnceClosure on_complete);
-
-  // Creates a solution for the given use case, if possible.
-  ModelBrokerImpl::MaybeSolution CreateSolutionForUseCase(
-      const std::string& use_case_name);
 
   // Resolves the base model recipe ID for a given solution recipe ID,
   // unwrapping adaptations and postprocessed models.

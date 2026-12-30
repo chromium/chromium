@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <memory>
 #include <optional>
+#include <utility>
 #include <vector>
 
 #include "base/barrier_closure.h"
@@ -27,6 +28,7 @@
 #include "base/strings/string_util.h"
 #include "base/task/thread_pool.h"
 #include "base/trace_event/trace_event.h"
+#include "base/types/expected.h"
 #include "components/optimization_guide/core/model_execution/manifest_broker/disk_space_status.h"
 #include "components/optimization_guide/core/model_execution/manifest_broker/solution_states.h"
 #include "components/optimization_guide/core/model_execution/on_device_model_feature_adapter.h"
@@ -653,9 +655,16 @@ bool ManifestSolutionFactory::ShouldEvictCaches(
 void ManifestSolutionFactory::UpdateSolutions() {
   TRACE_EVENT("optimization_guide", "ManifestSolutionFactory::UpdateSolutions");
   const auto& use_cases = manifest_->GetDeviceCategoryConfig().use_cases();
-  for (const auto& [use_case_name, _] : use_cases) {
+  const OnDeviceModelEligibilityReason session_reason =
+      access_controller_->ShouldStartNewSession();
+  for (const auto& [use_case_name, use_case] : use_cases) {
+    ModelBrokerImpl::MaybeSolution solution = base::unexpected(session_reason);
+    if (session_reason == OnDeviceModelEligibilityReason::kSuccess) {
+      solution = TryCreateSolutionForRecipe(use_case_name,
+                                            use_case.solution_recipe_id());
+    }
     broker_impl_->GetSolutionProvider(use_case_name)
-        .Update(CreateSolutionForUseCase(use_case_name));
+        .Update(std::move(solution));
   }
   for (auto feature : OnDeviceFeatureSet::All()) {
     std::string use_case_name = ToUseCaseName(feature);
@@ -898,24 +907,6 @@ ManifestSolutionFactory::TryCreateSolutionForRecipe(
   // Everything is available, create the solution.
   return std::make_unique<Solution>(weak_ptr_factory_.GetWeakPtr(),
                                     solution_id);
-}
-
-ModelBrokerImpl::MaybeSolution
-ManifestSolutionFactory::CreateSolutionForUseCase(
-    const std::string& use_case_name) {
-  auto reason = access_controller_->ShouldStartNewSession();
-  if (reason != OnDeviceModelEligibilityReason::kSuccess) {
-    return base::unexpected(reason);
-  }
-  auto use_case_it =
-      manifest_->GetDeviceCategoryConfig().use_cases().find(use_case_name);
-  if (use_case_it == manifest_->GetDeviceCategoryConfig().use_cases().end()) {
-    // Use case not found in manifest.
-    return base::unexpected(
-        OnDeviceModelEligibilityReason::kFeatureExecutionNotEnabled);
-  }
-  return TryCreateSolutionForRecipe(use_case_name,
-                                    use_case_it->second.solution_recipe_id());
 }
 
 const std::string& ManifestSolutionFactory::GetBaseModelRecipeId(
