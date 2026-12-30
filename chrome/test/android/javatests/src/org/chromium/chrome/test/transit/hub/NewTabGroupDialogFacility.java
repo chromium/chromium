@@ -15,6 +15,7 @@ import static org.hamcrest.CoreMatchers.allOf;
 import static org.hamcrest.CoreMatchers.not;
 
 import static org.chromium.base.ThreadUtils.runOnUiThreadBlocking;
+import static org.chromium.base.test.transit.Condition.whether;
 import static org.chromium.base.test.transit.ViewElement.displayingAtLeastOption;
 import static org.chromium.base.test.transit.ViewElement.unscopedOption;
 import static org.chromium.base.test.transit.ViewSpec.viewSpec;
@@ -27,8 +28,11 @@ import androidx.annotation.Nullable;
 
 import org.hamcrest.Matcher;
 
+import org.chromium.base.test.transit.ActivityElement;
+import org.chromium.base.test.transit.Condition;
 import org.chromium.base.test.transit.Element;
 import org.chromium.base.test.transit.Facility;
+import org.chromium.base.test.transit.SimpleConditions;
 import org.chromium.base.test.transit.ViewElement;
 import org.chromium.base.test.transit.ViewSpec;
 import org.chromium.chrome.R;
@@ -195,7 +199,10 @@ public class NewTabGroupDialogFacility<
     /** Press "Done" to confirm the tab group name and color. */
     public TabSwitcherGroupCardFacility pressDone() {
         ensureSoftKeyboardClosed();
-        return doneButtonElement.clickTo().replaceFacility(createGroupCard());
+        return doneButtonElement
+                .clickTo()
+                .waitForAnd(hostWindowFocusedCondition())
+                .replaceFacility(createGroupCard());
     }
 
     /**
@@ -218,7 +225,7 @@ public class NewTabGroupDialogFacility<
      */
     public void pressDoneToExit() {
         ensureSoftKeyboardClosed();
-        doneButtonElement.clickTo().exitFacility();
+        doneButtonElement.clickTo().waitForAnd(hostWindowFocusedCondition()).exitFacility();
     }
 
     /** Press "Done" to confirm the tab group name and color, but no-op from an invalid title. */
@@ -236,7 +243,9 @@ public class NewTabGroupDialogFacility<
     /** Press the system backpress to confirm the tab group name and color. */
     public TabSwitcherGroupCardFacility pressBack() {
         ensureSoftKeyboardClosed();
-        return pressBackTo().replaceFacility(createGroupCard());
+        return pressBackTo()
+                .waitForAnd(hostWindowFocusedCondition())
+                .replaceFacility(createGroupCard());
     }
 
     /** The card of the group created, shown once the dialog closes. */
@@ -259,5 +268,14 @@ public class NewTabGroupDialogFacility<
             throw new IllegalArgumentException(
                     "SoftKeyboardFacility is in phase " + mSoftKeyboard.getPhase());
         }
+    }
+
+    private Condition hostWindowFocusedCondition() {
+        ActivityElement<ChromeTabbedActivity> activityElement = mHostStation.getActivityElement();
+        assert activityElement != null;
+        return SimpleConditions.uiThreadCondition(
+                "Host activity window has focus",
+                activityElement,
+                activity -> whether(activity.getWindow().getDecorView().hasWindowFocus()));
     }
 }

@@ -13,6 +13,9 @@ import static androidx.test.espresso.matcher.ViewMatchers.withText;
 
 import static org.hamcrest.CoreMatchers.allOf;
 
+import static org.chromium.base.test.transit.Condition.whether;
+import static org.chromium.base.test.transit.SimpleConditions.uiThreadCondition;
+
 import android.view.View;
 
 import androidx.annotation.CallSuper;
@@ -55,6 +58,21 @@ public abstract class TabSwitcherCardFacility extends Facility<TabSwitcherStatio
         // Matcher<View>.
         cardViewElement =
                 declareView(isAssignableFrom(TabGridView.class), hasDescendant(cardTitleMatcher));
+
+        declareEnterCondition(
+                uiThreadCondition(
+                        "Tab switcher RecyclerView animations and adapter updates finished",
+                        mHostStation.recyclerViewElement,
+                        recyclerView -> {
+                            boolean isAnimating = recyclerView.isAnimating();
+                            boolean hasPendingAdapterUpdates =
+                                    recyclerView.hasPendingAdapterUpdates();
+                            return whether(
+                                    !isAnimating && !hasPendingAdapterUpdates,
+                                    "isAnimating=%b, hasPendingAdapterUpdates=%b",
+                                    isAnimating,
+                                    hasPendingAdapterUpdates);
+                        }));
 
         if (mCardIndex != null) {
             declareEnterCondition(
