@@ -21,6 +21,9 @@ anybody can regenerate or update the file in the future.
 ### four-colors.png
 Generated using MSPaint like a true professional.
 
+### four-colors-interlaced.png
+Same as four-colors.png but Adam7 interlaced, with each pass in its own IDAT chunk.
+
 ### four-colors.avif
 Lossless encoding must be used to ensure colors are perfect.
 ```
