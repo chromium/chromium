@@ -59,9 +59,6 @@ public abstract class WebContentsObserver {
      */
     public void renderFrameCreated(GlobalRenderFrameHostId id) {}
 
-    /** Called when a RenderFrame for renderFrameHost is deleted in the renderer process. */
-    public void renderFrameDeleted(GlobalRenderFrameHostId id) {}
-
     /**
      * Called when a new Page has been committed as the primary page.
      *
@@ -150,9 +147,6 @@ public abstract class WebContentsObserver {
      * @param title The updated title.
      */
     public void titleWasSet(String title) {}
-
-    /** Called once the window.document object of the main frame was created. */
-    public void primaryMainDocumentElementAvailable() {}
 
     /**
      * Notifies that a load has finished for the primary main frame.

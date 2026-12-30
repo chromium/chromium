@@ -116,21 +116,6 @@ class WebContentsObserverProxy extends WebContentsObserver {
         finishObserverCall();
     }
 
-    @CalledByNative
-    public void renderFrameDeleted(int renderProcessId, int renderFrameId) {
-        renderFrameDeleted(new GlobalRenderFrameHostId(renderProcessId, renderFrameId));
-    }
-
-    @Override
-    public void renderFrameDeleted(GlobalRenderFrameHostId id) {
-        handleObserverCall();
-        Iterator<WebContentsObserver> observersIterator = mObservers.iterator();
-        for (; observersIterator.hasNext(); ) {
-            observersIterator.next().renderFrameDeleted(id);
-        }
-        finishObserverCall();
-    }
-
     @Override
     @CalledByNative
     public void primaryPageChanged(Page page) {
@@ -278,17 +263,6 @@ class WebContentsObserverProxy extends WebContentsObserver {
         Iterator<WebContentsObserver> observersIterator = mObservers.iterator();
         for (; observersIterator.hasNext(); ) {
             observersIterator.next().titleWasSet(title);
-        }
-        finishObserverCall();
-    }
-
-    @Override
-    @CalledByNative
-    public void primaryMainDocumentElementAvailable() {
-        handleObserverCall();
-        Iterator<WebContentsObserver> observersIterator = mObservers.iterator();
-        for (; observersIterator.hasNext(); ) {
-            observersIterator.next().primaryMainDocumentElementAvailable();
         }
         finishObserverCall();
     }

@@ -63,14 +63,6 @@ void WebContentsObserverProxy::RenderFrameCreated(
       render_frame_host->GetRoutingID());
 }
 
-void WebContentsObserverProxy::RenderFrameDeleted(
-    RenderFrameHost* render_frame_host) {
-  JNIEnv* env = AttachCurrentThread();
-  GetJavaObjectChecked(env)->renderFrameDeleted(
-      env, render_frame_host->GetProcess()->GetDeprecatedID(),
-      render_frame_host->GetRoutingID());
-}
-
 void WebContentsObserverProxy::PrimaryPageChanged(content::Page& page) {
   JNIEnv* env = AttachCurrentThread();
   GetJavaObjectChecked(env)->primaryPageChanged(env, page.GetJavaPage());
@@ -118,11 +110,6 @@ void WebContentsObserverProxy::DidFailLoad(RenderFrameHost* render_frame_host,
 void WebContentsObserverProxy::DidChangeVisibleSecurityState() {
   JNIEnv* env = AttachCurrentThread();
   GetJavaObjectChecked(env)->didChangeVisibleSecurityState(env);
-}
-
-void WebContentsObserverProxy::PrimaryMainDocumentElementAvailable() {
-  JNIEnv* env = AttachCurrentThread();
-  GetJavaObjectChecked(env)->primaryMainDocumentElementAvailable(env);
 }
 
 void WebContentsObserverProxy::DidStartNavigation(
