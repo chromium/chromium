@@ -542,6 +542,7 @@ tflite_static_library("litert_c") {
     "src/litert/c/options/litert_runtime_options.cc",
     "src/litert/c/options/litert_samsung_options.cc",
     "src/litert/c/options/litert_webnn_options.cc",
+    "src/litert/c/options/litert_weight_streaming_options.cc",
   ]
   deps = [ ":litert_headers" ]
   conditional_deps = [
@@ -697,6 +698,7 @@ tflite_static_library("litert_runtime") {
     "src/litert/runtime/tensor_buffer_registry.cc",
     "src/litert/runtime/tensor_buffer_requirements.cc",
     "src/litert/runtime/tfl_utils.cc",
+    "src/litert/runtime/weight_stream_sources.cc",
     "src/weight_loader/external_weight_loader_litert.cc",
   ]
   if (is_android) {

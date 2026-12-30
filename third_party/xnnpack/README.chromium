@@ -2,7 +2,7 @@ Name: XNNPACK
 Short Name: xnnpack
 URL: https://github.com/google/xnnpack
 Version: N/A
-Revision: b3cda45b630740f00a04beca7b8411e53c620bdc
+Revision: 3203f18a7912277d0da7d35f455fd3fbd2561315
 Update Mechanism: Manual
 License: BSD-3-Clause
 License File: src/LICENSE
