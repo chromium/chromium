@@ -186,9 +186,19 @@
       </message>
 
       <!-- The default value for |WebPreference::math_font_family| -->
-      <message name="IDS_MATH_FONT_FAMILY" use_name_for_id="true" translateable="false">
-        ,Latin Modern Math,STIX Two Math,DejaVu Math TeX Gyre,DejaVu Serif
-      </message>
+      <if expr="is_android">
+        <!-- Android shares this file with Linux; keep a single font name so
+             PrefsTabHelper::RegisterProfilePrefs does not eagerly initialize
+             SkFontMgr and scan system fonts during startup. -->
+        <message name="IDS_MATH_FONT_FAMILY" use_name_for_id="true" translateable="false">
+          Latin Modern Math
+        </message>
+      </if>
+      <if expr="not is_android">
+        <message name="IDS_MATH_FONT_FAMILY" use_name_for_id="true" translateable="false">
+          ,Latin Modern Math,STIX Two Math,DejaVu Math TeX Gyre,DejaVu Serif
+        </message>
+      </if>
 
       <!-- The default value for |WebPreference::fixed_font_family_map| for
            Japanese script. -->
