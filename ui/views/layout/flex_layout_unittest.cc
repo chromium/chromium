@@ -17,6 +17,7 @@
 #include "base/logging.h"
 #include "base/memory/raw_ptr.h"
 #include "base/numerics/safe_conversions.h"
+#include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/base/metadata/metadata_header_macros.h"
 #include "ui/base/metadata/metadata_impl_macros.h"
@@ -177,39 +178,95 @@ class FlexLayoutTest : public testing::Test {
   static constexpr Size kChild3Size = Size(17, 13);
 
   // Use preferred size, but adjust height for width.
-  static const FlexSpecification kPreferredAdjustHeight;
+  const FlexSpecification preferred_adjust_height_ =
+      FlexSpecification(MinimumFlexSizeRule::kPreferred,
+                        MaximumFlexSizeRule::kPreferred,
+                        true)
+          .WithWeight(0);
 
   // Preferred size or drop out.
-  static const FlexSpecification kDropOut;
-  static const FlexSpecification kDropOutHighPriority;
+  const FlexSpecification drop_out_ =
+      FlexSpecification(MinimumFlexSizeRule::kPreferredSnapToZero,
+                        MaximumFlexSizeRule::kPreferred)
+          .WithWeight(0)
+          .WithOrder(2);
+  const FlexSpecification drop_out_high_priority_ = drop_out_.WithOrder(1);
 
   // Scale from preferred down to minimum or zero.
-  static const FlexSpecification kFlex1ScaleToMinimum;
-  static const FlexSpecification kFlex2ScaleToMinimum;
-  static const FlexSpecification kFlex1ScaleToMinimumHighPriority;
-  static const FlexSpecification kFlex1ScaleToZero;
+  const FlexSpecification flex1_scale_to_minimum_ =
+      FlexSpecification(MinimumFlexSizeRule::kScaleToMinimum,
+                        MaximumFlexSizeRule::kPreferred)
+          .WithOrder(2);
+  const FlexSpecification flex2_scale_to_minimum_ =
+      flex1_scale_to_minimum_.WithWeight(2);
+  const FlexSpecification flex1_scale_to_minimum_high_priority_ =
+      flex1_scale_to_minimum_.WithOrder(1);
+  const FlexSpecification flex1_scale_to_zero_ =
+      FlexSpecification(MinimumFlexSizeRule::kScaleToZero,
+                        MaximumFlexSizeRule::kPreferred)
+          .WithOrder(2);
 
   // Scale from a minimum value up to infinity.
-  static const FlexSpecification kUnbounded;
-  static const FlexSpecification kUnboundedSnapToMinimum;
-  static const FlexSpecification kUnboundedSnapToZero;
-  static const FlexSpecification kUnboundedScaleToMinimumSnapToZero;
-  static const FlexSpecification kUnboundedScaleToZero;
-  static const FlexSpecification kUnboundedScaleToZeroAdjustHeight;
-  static const FlexSpecification kUnboundedScaleToMinimum;
-  static const FlexSpecification kUnboundedScaleToMinimumHighPriority;
+  const FlexSpecification unbounded_ =
+      FlexSpecification(MinimumFlexSizeRule::kPreferred,
+                        MaximumFlexSizeRule::kUnbounded)
+          .WithOrder(2);
+  const FlexSpecification unbounded_snap_to_minimum_ =
+      FlexSpecification(MinimumFlexSizeRule::kPreferredSnapToMinimum,
+                        MaximumFlexSizeRule::kUnbounded)
+          .WithOrder(2);
+  const FlexSpecification unbounded_snap_to_zero_ =
+      FlexSpecification(MinimumFlexSizeRule::kPreferredSnapToZero,
+                        MaximumFlexSizeRule::kUnbounded)
+          .WithOrder(2);
+  const FlexSpecification unbounded_scale_to_minimum_snap_to_zero_ =
+      FlexSpecification(MinimumFlexSizeRule::kScaleToMinimumSnapToZero,
+                        MaximumFlexSizeRule::kUnbounded)
+          .WithOrder(2);
+  const FlexSpecification unbounded_scale_to_zero_ =
+      FlexSpecification(MinimumFlexSizeRule::kScaleToZero,
+                        MaximumFlexSizeRule::kUnbounded)
+          .WithOrder(2);
+  const FlexSpecification unbounded_scale_to_zero_adjust_height_ =
+      FlexSpecification(MinimumFlexSizeRule::kScaleToZero,
+                        MaximumFlexSizeRule::kUnbounded,
+                        true)
+          .WithOrder(2);
+  const FlexSpecification unbounded_scale_to_minimum_high_priority_{
+      MinimumFlexSizeRule::kScaleToMinimum, MaximumFlexSizeRule::kUnbounded};
+  const FlexSpecification unbounded_scale_to_minimum_ =
+      unbounded_scale_to_minimum_high_priority_.WithOrder(2);
 
   // Scale from a minimum value up to infinity, but only on the horizontal axis.
-  static const FlexSpecification kUnboundedSnapToMinimumHorizontal;
-  static const FlexSpecification kUnboundedScaleToMinimumSnapToZeroHorizontal;
-  static const FlexSpecification kUnboundedScaleToZeroHorizontal;
+  const FlexSpecification unbounded_snap_to_minimum_horizontal_ =
+      FlexSpecification(LayoutOrientation::kHorizontal,
+                        MinimumFlexSizeRule::kPreferredSnapToMinimum,
+                        MaximumFlexSizeRule::kUnbounded)
+          .WithOrder(2);
+  const FlexSpecification unbounded_scale_to_minimum_snap_to_zero_horizontal_ =
+      FlexSpecification(LayoutOrientation::kHorizontal,
+                        MinimumFlexSizeRule::kScaleToMinimumSnapToZero,
+                        MaximumFlexSizeRule::kUnbounded)
+          .WithOrder(2);
+  const FlexSpecification unbounded_scale_to_zero_horizontal_ =
+      FlexSpecification(LayoutOrientation::kHorizontal,
+                        MinimumFlexSizeRule::kScaleToZero,
+                        MaximumFlexSizeRule::kUnbounded)
+          .WithOrder(2);
 
   // Scale from a minimum value up to a maximum value.
-  static const FlexSpecification kScaleToMaximum;
+  const FlexSpecification scale_to_maximum_ =
+      FlexSpecification(MinimumFlexSizeRule::kPreferred,
+                        MaximumFlexSizeRule::kScaleToMaximum)
+          .WithOrder(2);
 
   // Custom flex which scales step-wise.
-  static const FlexSpecification kCustomFlex;
-  static const FlexSpecification kCustomFlexSnapToZero;
+  const FlexSpecification custom_flex_ =
+      FlexSpecification(base::BindRepeating(&CustomFlexImpl, false))
+          .WithOrder(2);
+  const FlexSpecification custom_flex_snap_to_zero_ =
+      FlexSpecification(base::BindRepeating(&CustomFlexImpl, true))
+          .WithOrder(2);
 
   std::unique_ptr<View> host_;
   raw_ptr<FlexLayout> layout_;
@@ -222,88 +279,6 @@ constexpr Insets FlexLayoutTest::kLargeInsets;
 constexpr Size FlexLayoutTest::kChild1Size;
 constexpr Size FlexLayoutTest::kChild2Size;
 constexpr Size FlexLayoutTest::kChild3Size;
-
-const FlexSpecification FlexLayoutTest::kPreferredAdjustHeight =
-    FlexSpecification(MinimumFlexSizeRule::kPreferred,
-                      MaximumFlexSizeRule::kPreferred,
-                      true)
-        .WithWeight(0);
-const FlexSpecification FlexLayoutTest::kDropOut =
-    FlexSpecification(MinimumFlexSizeRule::kPreferredSnapToZero,
-                      MaximumFlexSizeRule::kPreferred)
-        .WithWeight(0)
-        .WithOrder(2);
-const FlexSpecification FlexLayoutTest::kDropOutHighPriority =
-    FlexLayoutTest::kDropOut.WithOrder(1);
-const FlexSpecification FlexLayoutTest::kFlex1ScaleToZero =
-    FlexSpecification(MinimumFlexSizeRule::kScaleToZero,
-                      MaximumFlexSizeRule::kPreferred)
-        .WithOrder(2);
-const FlexSpecification FlexLayoutTest::kFlex1ScaleToMinimum =
-    FlexSpecification(MinimumFlexSizeRule::kScaleToMinimum,
-                      MaximumFlexSizeRule::kPreferred)
-        .WithOrder(2);
-const FlexSpecification FlexLayoutTest::kFlex2ScaleToMinimum =
-    FlexLayoutTest::kFlex1ScaleToMinimum.WithWeight(2);
-const FlexSpecification FlexLayoutTest::kFlex1ScaleToMinimumHighPriority =
-    FlexLayoutTest::kFlex1ScaleToMinimum.WithOrder(1);
-const FlexSpecification FlexLayoutTest::kUnbounded =
-    FlexSpecification(MinimumFlexSizeRule::kPreferred,
-                      MaximumFlexSizeRule::kUnbounded)
-        .WithOrder(2);
-const FlexSpecification FlexLayoutTest::kUnboundedSnapToMinimum =
-    FlexSpecification(MinimumFlexSizeRule::kPreferredSnapToMinimum,
-                      MaximumFlexSizeRule::kUnbounded)
-        .WithOrder(2);
-const FlexSpecification FlexLayoutTest::kUnboundedSnapToZero =
-    FlexSpecification(MinimumFlexSizeRule::kPreferredSnapToZero,
-                      MaximumFlexSizeRule::kUnbounded)
-        .WithOrder(2);
-const FlexSpecification FlexLayoutTest::kUnboundedScaleToMinimumSnapToZero =
-    FlexSpecification(MinimumFlexSizeRule::kScaleToMinimumSnapToZero,
-                      MaximumFlexSizeRule::kUnbounded)
-        .WithOrder(2);
-const FlexSpecification FlexLayoutTest::kUnboundedScaleToZero =
-    FlexSpecification(MinimumFlexSizeRule::kScaleToZero,
-                      MaximumFlexSizeRule::kUnbounded)
-        .WithOrder(2);
-const FlexSpecification FlexLayoutTest::kUnboundedScaleToZeroAdjustHeight =
-    FlexSpecification(MinimumFlexSizeRule::kScaleToZero,
-                      MaximumFlexSizeRule::kUnbounded,
-                      true)
-        .WithOrder(2);
-const FlexSpecification FlexLayoutTest::kUnboundedScaleToMinimumHighPriority(
-    MinimumFlexSizeRule::kScaleToMinimum,
-    MaximumFlexSizeRule::kUnbounded);
-const FlexSpecification FlexLayoutTest::kUnboundedScaleToMinimum =
-    kUnboundedScaleToMinimumHighPriority.WithOrder(2);
-
-const FlexSpecification FlexLayoutTest::kUnboundedSnapToMinimumHorizontal =
-    FlexSpecification(LayoutOrientation::kHorizontal,
-                      MinimumFlexSizeRule::kPreferredSnapToMinimum,
-                      MaximumFlexSizeRule::kUnbounded)
-        .WithOrder(2);
-const FlexSpecification
-    FlexLayoutTest::kUnboundedScaleToMinimumSnapToZeroHorizontal =
-        FlexSpecification(LayoutOrientation::kHorizontal,
-                          MinimumFlexSizeRule::kScaleToMinimumSnapToZero,
-                          MaximumFlexSizeRule::kUnbounded)
-            .WithOrder(2);
-const FlexSpecification FlexLayoutTest::kUnboundedScaleToZeroHorizontal =
-    FlexSpecification(LayoutOrientation::kHorizontal,
-                      MinimumFlexSizeRule::kScaleToZero,
-                      MaximumFlexSizeRule::kUnbounded)
-        .WithOrder(2);
-
-const FlexSpecification FlexLayoutTest::kScaleToMaximum =
-    FlexSpecification(MinimumFlexSizeRule::kPreferred,
-                      MaximumFlexSizeRule::kScaleToMaximum)
-        .WithOrder(2);
-
-const FlexSpecification FlexLayoutTest::kCustomFlex =
-    FlexSpecification(base::BindRepeating(&CustomFlexImpl, false)).WithOrder(2);
-const FlexSpecification FlexLayoutTest::kCustomFlexSnapToZero =
-    FlexSpecification(base::BindRepeating(&CustomFlexImpl, true)).WithOrder(2);
 
 }  // namespace
 
@@ -484,7 +459,7 @@ TEST_F(FlexLayoutTest,
   View* child1 = AddChild(kChild1Size);
   View* child2 = AddChild(kChild2Size);
   View* child3 = AddChild(kChild3Size);
-  child2->SetProperty(views::kFlexBehaviorKey, kDropOut);
+  child2->SetProperty(views::kFlexBehaviorKey, drop_out_);
 
   // Layout makes child view invisible due to flex rule.
   host_->SetSize(Size(40, 25));
@@ -840,7 +815,7 @@ TEST_F(FlexLayoutTest, HeightForWidth_Vertical_CrossStart) {
   layout_->SetMainAxisAlignment(LayoutAlignment::kStart);
   layout_->SetCrossAxisAlignment(LayoutAlignment::kStart);
   layout_->SetDefault(kMarginsKey, gfx::Insets(5));
-  layout_->SetDefault(kFlexBehaviorKey, kPreferredAdjustHeight);
+  layout_->SetDefault(kFlexBehaviorKey, preferred_adjust_height_);
   AddChild({10, 10})->set_size_mode(MockView::SizeMode::kFixedArea);
   AddChild({10, 10});
 
@@ -867,7 +842,7 @@ TEST_F(FlexLayoutTest,
   layout_->SetMainAxisAlignment(LayoutAlignment::kStart);
   layout_->SetCrossAxisAlignment(LayoutAlignment::kStretch);
   layout_->SetDefault(kMarginsKey, gfx::Insets(5));
-  layout_->SetDefault(kFlexBehaviorKey, kPreferredAdjustHeight);
+  layout_->SetDefault(kFlexBehaviorKey, preferred_adjust_height_);
   AddChild({10, 10})->set_size_mode(MockView::SizeMode::kFixedArea);
   AddChild({10, 10});
 
@@ -898,7 +873,7 @@ TEST_F(FlexLayoutTest, HeightForWidth_Vertical_CrossStretch_FlexPreferredSize) {
   layout_->SetMainAxisAlignment(LayoutAlignment::kStart);
   layout_->SetCrossAxisAlignment(LayoutAlignment::kStretch);
   layout_->SetDefault(kMarginsKey, gfx::Insets(5));
-  layout_->SetDefault(kFlexBehaviorKey, kUnboundedScaleToZeroAdjustHeight);
+  layout_->SetDefault(kFlexBehaviorKey, unbounded_scale_to_zero_adjust_height_);
   AddChild({10, 10})->set_size_mode(MockView::SizeMode::kFixedArea);
   AddChild({10, 10});
 
@@ -918,7 +893,7 @@ TEST_F(FlexLayoutTest, HeightForWidth_Vertical_CrossStretch_FlexLarger) {
   layout_->SetMainAxisAlignment(LayoutAlignment::kStart);
   layout_->SetCrossAxisAlignment(LayoutAlignment::kStretch);
   layout_->SetDefault(kMarginsKey, gfx::Insets(5));
-  layout_->SetDefault(kFlexBehaviorKey, kUnboundedScaleToZeroAdjustHeight);
+  layout_->SetDefault(kFlexBehaviorKey, unbounded_scale_to_zero_adjust_height_);
   AddChild({10, 10})->set_size_mode(MockView::SizeMode::kFixedArea);
   AddChild({10, 10});
 
@@ -943,7 +918,7 @@ TEST_F(FlexLayoutTest, HeightForWidth_Vertical_CrossStretch_FlexSmaller) {
   layout_->SetMainAxisAlignment(LayoutAlignment::kStart);
   layout_->SetCrossAxisAlignment(LayoutAlignment::kStretch);
   layout_->SetDefault(kMarginsKey, gfx::Insets(5));
-  layout_->SetDefault(kFlexBehaviorKey, kUnboundedScaleToZeroAdjustHeight);
+  layout_->SetDefault(kFlexBehaviorKey, unbounded_scale_to_zero_adjust_height_);
   AddChild({10, 10})->set_size_mode(MockView::SizeMode::kFixedArea);
   AddChild({10, 10});
 
@@ -972,7 +947,7 @@ TEST_F(FlexLayoutTest, HeightForWidth_Horizontal_PreferredSize) {
   layout_->SetOrientation(LayoutOrientation::kVertical);
   layout_->SetMainAxisAlignment(LayoutAlignment::kStart);
   layout_->SetCrossAxisAlignment(LayoutAlignment::kStart);
-  layout_->SetDefault(kFlexBehaviorKey, kUnboundedScaleToZeroAdjustHeight);
+  layout_->SetDefault(kFlexBehaviorKey, unbounded_scale_to_zero_adjust_height_);
   MockView* const child = AddChild({10, 10});
   child->set_size_mode(MockView::SizeMode::kFixedArea);
 
@@ -1350,7 +1325,7 @@ TEST_F(FlexLayoutTest, Layout_AddDroppedMargins) {
   View* child2 = AddChild(Size(10, 10));
   View* child3 = AddChild(Size(10, 10));
   child2->SetProperty(views::kMarginsKey, Insets(1));
-  child2->SetProperty(views::kFlexBehaviorKey, kDropOut);
+  child2->SetProperty(views::kFlexBehaviorKey, drop_out_);
   EXPECT_EQ(Size(30, 20), host_->GetMinimumSize());
 
   host_->SetSize(Size(100, 50));
@@ -1411,7 +1386,7 @@ TEST_F(FlexLayoutTest, Layout_IgnoreMinimumSize_DropViews) {
                                 Rect(51, 5, 17, 13)};
   EXPECT_EQ(expected, GetChildBounds());
 
-  child1->SetProperty(views::kFlexBehaviorKey, kDropOut);
+  child1->SetProperty(views::kFlexBehaviorKey, drop_out_);
   host_->InvalidateLayout();
   EXPECT_EQ(Size(77, 32), host_->GetPreferredSize({}));
   EXPECT_EQ(Size(47, 25), host_->GetMinimumSize());
@@ -1423,7 +1398,7 @@ TEST_F(FlexLayoutTest, Layout_IgnoreMinimumSize_DropViews) {
   EXPECT_EQ(Rect(21, 5, 17, 13), child3->bounds());
 
   child1->ClearProperty(views::kFlexBehaviorKey);
-  child2->SetProperty(views::kFlexBehaviorKey, kDropOut);
+  child2->SetProperty(views::kFlexBehaviorKey, drop_out_);
   host_->InvalidateLayout();
   EXPECT_EQ(Size(77, 32), host_->GetPreferredSize({}));
   EXPECT_EQ(Size(62, 32), host_->GetMinimumSize());
@@ -1435,7 +1410,7 @@ TEST_F(FlexLayoutTest, Layout_IgnoreMinimumSize_DropViews) {
   EXPECT_EQ(Rect(36, 5, 17, 13), child3->bounds());
 
   child2->ClearProperty(views::kFlexBehaviorKey);
-  child3->SetProperty(views::kFlexBehaviorKey, kDropOut);
+  child3->SetProperty(views::kFlexBehaviorKey, drop_out_);
   host_->InvalidateLayout();
   EXPECT_EQ(Size(77, 32), host_->GetPreferredSize({}));
   EXPECT_EQ(Size(58, 32), host_->GetMinimumSize());
@@ -1461,9 +1436,9 @@ TEST_F(FlexLayoutTest, Layout_IgnoreMinimumSize_DropInOrder) {
   child2->SetProperty(views::kMarginsKey, Insets(1));
   child3->SetProperty(views::kMarginsKey, Insets(2));
   // Set flex separately; we'll test default flex later.
-  child1->SetProperty(views::kFlexBehaviorKey, kDropOut);
-  child2->SetProperty(views::kFlexBehaviorKey, kDropOut);
-  child3->SetProperty(views::kFlexBehaviorKey, kDropOut);
+  child1->SetProperty(views::kFlexBehaviorKey, drop_out_);
+  child2->SetProperty(views::kFlexBehaviorKey, drop_out_);
+  child3->SetProperty(views::kFlexBehaviorKey, drop_out_);
   EXPECT_EQ(Size(9, 7), host_->GetMinimumSize());
 
   host_->SetSize(Size(100, 50));
@@ -1512,7 +1487,7 @@ TEST_F(FlexLayoutTest, Layout_IgnoreMinimumSize_DropInOrder_DefaultFlex) {
   child1->SetProperty(views::kMarginsKey, Insets(kLargeInsets));
   child2->SetProperty(views::kMarginsKey, Insets(1));
   child3->SetProperty(views::kMarginsKey, Insets(2));
-  layout_->SetDefault(views::kFlexBehaviorKey, kDropOut);
+  layout_->SetDefault(views::kFlexBehaviorKey, drop_out_);
   EXPECT_EQ(Size(9, 7), host_->GetMinimumSize());
 
   host_->SetSize(Size(100, 50));
@@ -1560,8 +1535,8 @@ TEST_F(FlexLayoutTest, Layout_IgnoreMinimumSize_DropByPriority) {
   child1->SetProperty(views::kMarginsKey, Insets(kLargeInsets));
   child2->SetProperty(views::kMarginsKey, Insets(1));
   child3->SetProperty(views::kMarginsKey, Insets(2));
-  layout_->SetDefault(views::kFlexBehaviorKey, kDropOut);
-  child3->SetProperty(views::kFlexBehaviorKey, kDropOutHighPriority);
+  layout_->SetDefault(views::kFlexBehaviorKey, drop_out_);
+  child3->SetProperty(views::kFlexBehaviorKey, drop_out_high_priority_);
   EXPECT_EQ(Size(9, 7), host_->GetMinimumSize());
 
   host_->SetSize(Size(100, 50));
@@ -1685,7 +1660,7 @@ TEST_F(FlexLayoutTest, Layout_Flex_OneViewScales) {
   layout_->SetDefault(views::kMarginsKey, gfx::Insets(5));
   View* child1 = AddChild(Size(10, 20), Size(5, 5));
   View* child2 = AddChild(Size(10, 10));
-  child1->SetProperty(views::kFlexBehaviorKey, kFlex1ScaleToMinimum);
+  child1->SetProperty(views::kFlexBehaviorKey, flex1_scale_to_minimum_);
 
   host_->SetSize(Size(20, 50));
   test::RunScheduledLayout(host_.get());
@@ -1712,7 +1687,7 @@ TEST_F(FlexLayoutTest, Layout_Flex_OneViewScales_BelowMinimum) {
   layout_->SetDefault(views::kMarginsKey, gfx::Insets(5));
   View* child1 = AddChild(Size(10, 20), Size(5, 5));
   View* child2 = AddChild(Size(10, 10));
-  child1->SetProperty(views::kFlexBehaviorKey, kFlex1ScaleToMinimum);
+  child1->SetProperty(views::kFlexBehaviorKey, flex1_scale_to_minimum_);
 
   host_->SetSize(Size(20, 20));
   test::RunScheduledLayout(host_.get());
@@ -1730,8 +1705,8 @@ TEST_F(FlexLayoutTest,
   layout_->SetDefault(views::kMarginsKey, gfx::Insets(5));
   View* child1 = AddChild(Size(10, 20), Size(5, 5));
   View* child2 = AddChild(Size(10, 10), Size(5, 5));
-  child1->SetProperty(views::kFlexBehaviorKey, kFlex1ScaleToMinimum);
-  child2->SetProperty(views::kFlexBehaviorKey, kDropOut);
+  child1->SetProperty(views::kFlexBehaviorKey, flex1_scale_to_minimum_);
+  child2->SetProperty(views::kFlexBehaviorKey, drop_out_);
 
   host_->SetSize(Size(20, 20));
   test::RunScheduledLayout(host_.get());
@@ -1749,8 +1724,8 @@ TEST_F(FlexLayoutTest,
   layout_->SetDefault(views::kMarginsKey, gfx::Insets(5));
   View* child1 = AddChild(Size(10, 20), Size(5, 5));
   View* child2 = AddChild(Size(10, 10), Size(5, 5));
-  child1->SetProperty(views::kFlexBehaviorKey, kFlex1ScaleToMinimum);
-  child2->SetProperty(views::kFlexBehaviorKey, kFlex1ScaleToZero);
+  child1->SetProperty(views::kFlexBehaviorKey, flex1_scale_to_minimum_);
+  child2->SetProperty(views::kFlexBehaviorKey, flex1_scale_to_zero_);
 
   host_->SetSize(Size(20, 19));
   test::RunScheduledLayout(host_.get());
@@ -1765,7 +1740,7 @@ TEST_F(FlexLayoutTest, Layout_Flex_TwoChildViews_EqualWeight) {
   layout_->SetMainAxisAlignment(LayoutAlignment::kStart);
   layout_->SetCrossAxisAlignment(LayoutAlignment::kStart);
   layout_->SetDefault(views::kMarginsKey, gfx::Insets(5));
-  layout_->SetDefault(views::kFlexBehaviorKey, kFlex1ScaleToMinimum);
+  layout_->SetDefault(views::kFlexBehaviorKey, flex1_scale_to_minimum_);
   View* child1 = AddChild(Size(20, 10), Size(5, 5));
   View* child2 = AddChild(Size(20, 10), Size(5, 5));
 
@@ -1787,7 +1762,7 @@ TEST_F(FlexLayoutTest, Layout_Flex_TwoChildViews_DefaultFlex) {
   layout_->SetMainAxisAlignment(LayoutAlignment::kStart);
   layout_->SetCrossAxisAlignment(LayoutAlignment::kStart);
   layout_->SetDefault(views::kMarginsKey, gfx::Insets(5));
-  layout_->SetDefault(views::kFlexBehaviorKey, kFlex1ScaleToMinimum);
+  layout_->SetDefault(views::kFlexBehaviorKey, flex1_scale_to_minimum_);
   View* child1 = AddChild(Size(20, 10), Size(5, 5));
   View* child2 = AddChild(Size(20, 10), Size(5, 5));
 
@@ -1812,8 +1787,8 @@ TEST_F(FlexLayoutTest,
   layout_->SetDefault(views::kMarginsKey, gfx::Insets(5));
   View* child1 = AddChild(Size(20, 10), Size(5, 5));
   View* child2 = AddChild(Size(20, 10), Size(5, 5));
-  child1->SetProperty(views::kFlexBehaviorKey, kFlex2ScaleToMinimum);
-  child2->SetProperty(views::kFlexBehaviorKey, kFlex1ScaleToMinimum);
+  child1->SetProperty(views::kFlexBehaviorKey, flex2_scale_to_minimum_);
+  child2->SetProperty(views::kFlexBehaviorKey, flex1_scale_to_minimum_);
 
   // Deficit of 5 is allocated 2:1, but rounding gives us -3, -2.
   host_->SetSize(Size(50, 20));
@@ -1836,8 +1811,8 @@ TEST_F(FlexLayoutTest,
   layout_->SetDefault(views::kMarginsKey, gfx::Insets(5));
   View* child1 = AddChild(Size(20, 10), Size(5, 5));
   View* child2 = AddChild(Size(20, 10), Size(5, 5));
-  child1->SetProperty(views::kFlexBehaviorKey, kFlex1ScaleToMinimum);
-  child2->SetProperty(views::kFlexBehaviorKey, kFlex2ScaleToMinimum);
+  child1->SetProperty(views::kFlexBehaviorKey, flex1_scale_to_minimum_);
+  child2->SetProperty(views::kFlexBehaviorKey, flex2_scale_to_minimum_);
 
   // Deficit of 5 is allocated 1:2, but rounding gives us -2, -3.
   host_->SetSize(Size(50, 20));
@@ -1862,8 +1837,8 @@ TEST_F(FlexLayoutTest, Layout_Flex_TwoChildViews_UnequalWeight_OneHitsMinimum) {
   layout_->SetDefault(views::kMarginsKey, gfx::Insets(5));
   View* child1 = AddChild(Size(20, 10), Size(5, 5));
   View* child2 = AddChild(Size(20, 10), Size(5, 5));
-  child1->SetProperty(views::kFlexBehaviorKey, kFlex1ScaleToMinimum);
-  child2->SetProperty(views::kFlexBehaviorKey, kFlex2ScaleToMinimum);
+  child1->SetProperty(views::kFlexBehaviorKey, flex1_scale_to_minimum_);
+  child2->SetProperty(views::kFlexBehaviorKey, flex2_scale_to_minimum_);
 
   // Deficit of 20 divides up as -7 and -13.
   host_->SetSize(Size(35, 20));
@@ -1892,9 +1867,9 @@ TEST_F(
   View* child1 = AddChild(Size(20, 10), Size(15, 10));
   View* child2 = AddChild(Size(20, 10), Size(15, 10));
   child1->SetProperty(views::kFlexBehaviorKey,
-                      kUnboundedScaleToMinimumSnapToZero);
+                      unbounded_scale_to_minimum_snap_to_zero_);
   child2->SetProperty(views::kFlexBehaviorKey,
-                      kUnboundedScaleToMinimumSnapToZero.WithWeight(4));
+                      unbounded_scale_to_minimum_snap_to_zero_.WithWeight(4));
 
   host_->SetSize(Size(45, 20));
   std::vector<gfx::Rect> expected = {{5, 5, 35, 10}, {}};
@@ -1913,7 +1888,7 @@ TEST_F(FlexLayoutTest, Layout_Flex_TwoChildViews_FirstViewFillsAvailableSpace) {
   layout_->SetDefault(views::kMarginsKey, gfx::Insets(5));
   View* child1 = AddChild(Size(20, 10));
   View* child2 = AddChild(Size(20, 10));
-  child1->SetProperty(views::kFlexBehaviorKey, kUnbounded);
+  child1->SetProperty(views::kFlexBehaviorKey, unbounded_);
   child2->SetProperty(views::kFlexBehaviorKey,
                       FlexSpecification(MinimumFlexSizeRule::kPreferred,
                                         MaximumFlexSizeRule::kPreferred));
@@ -2045,9 +2020,9 @@ TEST_F(FlexLayoutTest, Layout_Flex_TwoChildViews_Priority) {
   layout_->SetDefault(views::kMarginsKey, gfx::Insets(5));
   View* child1 = AddChild(Size(20, 10), Size(5, 5));
   View* child2 = AddChild(Size(20, 10), Size(5, 5));
-  child1->SetProperty(views::kFlexBehaviorKey, kFlex1ScaleToMinimum);
+  child1->SetProperty(views::kFlexBehaviorKey, flex1_scale_to_minimum_);
   child2->SetProperty(views::kFlexBehaviorKey,
-                      kFlex1ScaleToMinimumHighPriority);
+                      flex1_scale_to_minimum_high_priority_);
 
   host_->SetSize(Size(50, 20));
   test::RunScheduledLayout(host_.get());
@@ -2070,9 +2045,9 @@ TEST_F(FlexLayoutTest,
   layout_->SetDefault(views::kMarginsKey, gfx::Insets(5));
   View* child1 = AddChild(Size(20, 10), Size(5, 5));
   View* child2 = AddChild(Size(20, 10), Size(5, 5));
-  child1->SetProperty(views::kFlexBehaviorKey, kFlex1ScaleToZero);
+  child1->SetProperty(views::kFlexBehaviorKey, flex1_scale_to_zero_);
   child2->SetProperty(views::kFlexBehaviorKey,
-                      kFlex1ScaleToMinimumHighPriority);
+                      flex1_scale_to_minimum_high_priority_);
 
   host_->SetSize(Size(35, 20));
   test::RunScheduledLayout(host_.get());
@@ -2088,7 +2063,7 @@ TEST_F(FlexLayoutTest, Layout_FlexRule_UnboundedSnapToMinimum) {
   layout_->SetCrossAxisAlignment(LayoutAlignment::kStart);
   layout_->SetDefault(views::kMarginsKey, gfx::Insets(5));
   View* child = AddChild(Size(20, 10), Size(5, 5));
-  child->SetProperty(views::kFlexBehaviorKey, kUnboundedSnapToMinimum);
+  child->SetProperty(views::kFlexBehaviorKey, unbounded_snap_to_minimum_);
 
   host_->SetSize(Size(35, 25));
   EXPECT_EQ(Size(25, 15), child->size());
@@ -2117,7 +2092,7 @@ TEST_F(FlexLayoutTest, Layout_FlexRule_UnboundedScaleToMinimumSnapToZero) {
   layout_->SetDefault(views::kMarginsKey, gfx::Insets(5));
   View* child = AddChild(Size(20, 10), Size(5, 5));
   child->SetProperty(views::kFlexBehaviorKey,
-                     kUnboundedScaleToMinimumSnapToZero);
+                     unbounded_scale_to_minimum_snap_to_zero_);
 
   host_->SetSize(Size(35, 25));
   EXPECT_EQ(Size(25, 15), child->size());
@@ -2154,7 +2129,7 @@ TEST_F(FlexLayoutTest, Layout_FlexRule_UnboundedScaleToZero) {
   // Because we are using a flex rule that scales all the way to zero, ensure
   // that the child view's minimum size is *not* respected.
   View* child = AddChild(Size(20, 10), Size(5, 5));
-  child->SetProperty(views::kFlexBehaviorKey, kUnboundedScaleToZero);
+  child->SetProperty(views::kFlexBehaviorKey, unbounded_scale_to_zero_);
 
   host_->SetSize(Size(35, 25));
   EXPECT_EQ(Size(25, 15), child->size());
@@ -2193,7 +2168,7 @@ TEST_F(FlexLayoutTest, Layout_FlexRule_UnboundedSnapToMinimum1D) {
   layout_->SetDefault(views::kMarginsKey, gfx::Insets(5));
   View* child = AddChild(Size(20, 10), Size(5, 5));
   child->SetProperty(views::kFlexBehaviorKey,
-                     kUnboundedSnapToMinimumHorizontal);
+                     unbounded_snap_to_minimum_horizontal_);
 
   host_->SetSize(Size(35, 25));
   EXPECT_EQ(Size(25, 10), child->size());
@@ -2222,7 +2197,7 @@ TEST_F(FlexLayoutTest, Layout_FlexRule_UnboundedScaleToMinimumSnapToZero1D) {
   layout_->SetDefault(views::kMarginsKey, gfx::Insets(5));
   View* child = AddChild(Size(20, 10), Size(5, 5));
   child->SetProperty(views::kFlexBehaviorKey,
-                     kUnboundedScaleToMinimumSnapToZeroHorizontal);
+                     unbounded_scale_to_minimum_snap_to_zero_horizontal_);
 
   host_->SetSize(Size(35, 25));
   EXPECT_EQ(Size(25, 10), child->size());
@@ -2257,7 +2232,8 @@ TEST_F(FlexLayoutTest, Layout_FlexRule_UnboundedScaleToZero1D) {
   // Because we are using a flex rule that scales all the way to zero, ensure
   // that the child view's minimum size is *not* respected.
   View* child = AddChild(Size(20, 10), Size(5, 5));
-  child->SetProperty(views::kFlexBehaviorKey, kUnboundedScaleToZeroHorizontal);
+  child->SetProperty(views::kFlexBehaviorKey,
+                     unbounded_scale_to_zero_horizontal_);
 
   host_->SetSize(Size(35, 25));
   EXPECT_EQ(Size(25, 10), child->size());
@@ -2289,13 +2265,13 @@ TEST_F(FlexLayoutTest, Layout_FlexRule_UnboundedScaleToZero1D) {
 TEST_F(FlexLayoutTest, Layout_FlexRule_ScaleToMaximum) {
   auto* const child1 = AddChild(Size(10, 10));
   child1->SetMaximumSize(Size(20, 20));
-  child1->SetProperty(kFlexBehaviorKey, kScaleToMaximum);
+  child1->SetProperty(kFlexBehaviorKey, scale_to_maximum_);
   auto* const child2 = AddChild(Size(10, 10));
   child2->SetMaximumSize(Size(20, 20));
-  child2->SetProperty(kFlexBehaviorKey, kScaleToMaximum);
+  child2->SetProperty(kFlexBehaviorKey, scale_to_maximum_);
   auto* const child3 = AddChild(Size(10, 10));
   child3->SetMaximumSize(Size(20, 20));
-  child3->SetProperty(kFlexBehaviorKey, kScaleToMaximum);
+  child3->SetProperty(kFlexBehaviorKey, scale_to_maximum_);
 
   host_->SetSize(Size(20, 10));
   test::RunScheduledLayout(host_.get());
@@ -2333,13 +2309,13 @@ TEST_F(FlexLayoutTest, Layout_FlexRule_ScaleToMaximum) {
 TEST_F(FlexLayoutTest, Layout_FlexRule_ScaleToMaximum_WithOrder) {
   auto* const child1 = AddChild(Size(10, 10));
   child1->SetMaximumSize(Size(20, 20));
-  child1->SetProperty(kFlexBehaviorKey, kScaleToMaximum.WithOrder(1));
+  child1->SetProperty(kFlexBehaviorKey, scale_to_maximum_.WithOrder(1));
   auto* const child2 = AddChild(Size(10, 10));
   child2->SetMaximumSize(Size(20, 20));
-  child2->SetProperty(kFlexBehaviorKey, kScaleToMaximum.WithOrder(2));
+  child2->SetProperty(kFlexBehaviorKey, scale_to_maximum_.WithOrder(2));
   auto* const child3 = AddChild(Size(10, 10));
   child3->SetMaximumSize(Size(20, 20));
-  child3->SetProperty(kFlexBehaviorKey, kScaleToMaximum.WithOrder(3));
+  child3->SetProperty(kFlexBehaviorKey, scale_to_maximum_.WithOrder(3));
 
   host_->SetSize(Size(20, 10));
   test::RunScheduledLayout(host_.get());
@@ -2385,9 +2361,9 @@ TEST_F(FlexLayoutTest,
   layout_->SetCrossAxisAlignment(LayoutAlignment::kStart);
   View* child1 = AddChild(kLargeSize, kSmallSize);
   child1->SetProperty(views::kFlexBehaviorKey,
-                      kUnboundedScaleToMinimumHighPriority);
+                      unbounded_scale_to_minimum_high_priority_);
   View* child2 = AddChild(kSmallSize);
-  child2->SetProperty(views::kFlexBehaviorKey, kDropOut);
+  child2->SetProperty(views::kFlexBehaviorKey, drop_out_);
 
   // When there is no room for the second view, it drops out.
   host_->SetSize(Size(4, 5));
@@ -2424,9 +2400,9 @@ TEST_F(FlexLayoutTest, Layout_FlexRule_TwoPassScaling_StopAtPreferredSize) {
   layout_->SetCrossAxisAlignment(LayoutAlignment::kStart);
   View* child1 = AddChild(kLargeSize, kSmallSize);
   child1->SetProperty(views::kFlexBehaviorKey,
-                      kUnboundedScaleToMinimumHighPriority);
+                      unbounded_scale_to_minimum_high_priority_);
   View* child2 = AddChild(kSmallSize);
-  child2->SetProperty(views::kFlexBehaviorKey, kDropOut);
+  child2->SetProperty(views::kFlexBehaviorKey, drop_out_);
 
   constexpr Size kEnoughSpace(kSmallSize.width() + kLargeSize.width(),
                               kLargeSize.height());
@@ -2448,9 +2424,9 @@ TEST_F(FlexLayoutTest, Layout_FlexRule_TwoPassScaling_GrowPastPreferredSize) {
   layout_->SetCrossAxisAlignment(LayoutAlignment::kStart);
   View* child1 = AddChild(kLargeSize, kSmallSize);
   child1->SetProperty(views::kFlexBehaviorKey,
-                      kUnboundedScaleToMinimumHighPriority);
+                      unbounded_scale_to_minimum_high_priority_);
   View* child2 = AddChild(kSmallSize);
-  child2->SetProperty(views::kFlexBehaviorKey, kDropOut);
+  child2->SetProperty(views::kFlexBehaviorKey, drop_out_);
 
   constexpr int kExtra = 7;
   constexpr Size kExtraSpace(kSmallSize.width() + kLargeSize.width() + kExtra,
@@ -2476,10 +2452,10 @@ TEST_F(FlexLayoutTest,
   // that the child view's minimum size is *not* respected.
   View* child1 = AddChild(kLargeSize, kSmallSize);
   child1->SetProperty(views::kFlexBehaviorKey,
-                      kUnboundedScaleToMinimumHighPriority);
+                      unbounded_scale_to_minimum_high_priority_);
   View* child2 = AddChild(kLargeSize, kSmallSize);
   child2->SetProperty(views::kFlexBehaviorKey,
-                      kUnboundedScaleToMinimumHighPriority);
+                      unbounded_scale_to_minimum_high_priority_);
 
   constexpr int kExtra = 8;
   constexpr Size kExtraSpace(2 * kLargeSize.width() + kExtra,
@@ -2506,9 +2482,9 @@ TEST_F(FlexLayoutTest,
   // that the child view's minimum size is *not* respected.
   View* child1 = AddChild(kLargeSize, kSmallSize);
   child1->SetProperty(views::kFlexBehaviorKey,
-                      kUnboundedScaleToMinimumHighPriority);
+                      unbounded_scale_to_minimum_high_priority_);
   View* child2 = AddChild(kLargeSize, kSmallSize);
-  child2->SetProperty(views::kFlexBehaviorKey, kUnboundedScaleToMinimum);
+  child2->SetProperty(views::kFlexBehaviorKey, unbounded_scale_to_minimum_);
 
   constexpr int kExtra = 8;
   constexpr Size kExtraSpace(2 * kLargeSize.width() + kExtra,
@@ -2529,7 +2505,7 @@ TEST_F(FlexLayoutTest, Layout_Flex_TwoChildViews_FlexAlignment_Start) {
   View* child1 = AddChild(Size(10, 10));
   AddChild(Size(10, 10));
   child1->SetProperty(views::kFlexBehaviorKey,
-                      kUnbounded.WithAlignment(LayoutAlignment::kStart));
+                      unbounded_.WithAlignment(LayoutAlignment::kStart));
 
   host_->SetSize(Size(50, 20));
   const std::vector<Rect> expected_bounds = {{5, 5, 10, 10}, {35, 5, 10, 10}};
@@ -2546,7 +2522,7 @@ TEST_F(FlexLayoutTest, Layout_Flex_TwoChildViews_FlexAlignment_End) {
   View* child1 = AddChild(Size(10, 10));
   AddChild(Size(10, 10));
   child1->SetProperty(views::kFlexBehaviorKey,
-                      kUnbounded.WithAlignment(LayoutAlignment::kEnd));
+                      unbounded_.WithAlignment(LayoutAlignment::kEnd));
 
   host_->SetSize(Size(50, 20));
   const std::vector<Rect> expected_bounds = {{20, 5, 10, 10}, {35, 5, 10, 10}};
@@ -2563,7 +2539,7 @@ TEST_F(FlexLayoutTest, Layout_Flex_TwoChildViews_FlexAlignment_Center) {
   View* child1 = AddChild(Size(10, 10));
   AddChild(Size(10, 10));
   child1->SetProperty(views::kFlexBehaviorKey,
-                      kUnbounded.WithAlignment(LayoutAlignment::kCenter));
+                      unbounded_.WithAlignment(LayoutAlignment::kCenter));
 
   host_->SetSize(Size(50, 20));
   const std::vector<Rect> expected_bounds = {{12, 5, 10, 10}, {35, 5, 10, 10}};
@@ -2581,7 +2557,7 @@ TEST_F(FlexLayoutTest, Layout_FlexRule_CustomFlexRule) {
   layout_->SetCrossAxisAlignment(LayoutAlignment::kStart);
   layout_->SetDefault(views::kMarginsKey, gfx::Insets(5));
   View* child = AddChild(Size(kFullSize, kFullSize));
-  child->SetProperty(views::kFlexBehaviorKey, kCustomFlex);
+  child->SetProperty(views::kFlexBehaviorKey, custom_flex_);
 
   host_->SetSize(Size(100, 100));
   test::RunScheduledLayout(host_.get());
@@ -2617,7 +2593,7 @@ TEST_F(FlexLayoutTest, Layout_FlexRule_CustomFlexRule_WithNonFlex) {
   layout_->SetDefault(views::kMarginsKey, gfx::Insets(5));
   View* child = AddChild(Size(kFullSize, kFullSize));
   AddChild(Size(10, 10));
-  child->SetProperty(views::kFlexBehaviorKey, kCustomFlex);
+  child->SetProperty(views::kFlexBehaviorKey, custom_flex_);
 
   host_->SetSize(Size(100, 100));
   test::RunScheduledLayout(host_.get());
@@ -2647,7 +2623,7 @@ TEST_F(FlexLayoutTest, Layout_FlexRule_CustomFlexRule_ShrinkToZero) {
   layout_->SetCrossAxisAlignment(LayoutAlignment::kStart);
   layout_->SetDefault(views::kMarginsKey, gfx::Insets(5));
   View* child = AddChild(Size(kFullSize, kFullSize));
-  child->SetProperty(views::kFlexBehaviorKey, kCustomFlexSnapToZero);
+  child->SetProperty(views::kFlexBehaviorKey, custom_flex_snap_to_zero_);
 
   host_->SetSize(Size(100, 100));
   test::RunScheduledLayout(host_.get());
@@ -2679,9 +2655,9 @@ TEST_F(FlexLayoutTest, Layout_OnlyCallsSetViewVisibilityWhenNecessary) {
   layout_->SetDefault(views::kMarginsKey, gfx::Insets(5));
   MockView* child1 = AddChild(Size(20, 10), Size(5, 5));
   MockView* child2 = AddChild(Size(20, 10), Size(5, 5));
-  child1->SetProperty(views::kFlexBehaviorKey, kFlex1ScaleToZero);
+  child1->SetProperty(views::kFlexBehaviorKey, flex1_scale_to_zero_);
   child2->SetProperty(views::kFlexBehaviorKey,
-                      kFlex1ScaleToMinimumHighPriority);
+                      flex1_scale_to_minimum_high_priority_);
 
   child1->ResetCounts();
   child2->ResetCounts();
@@ -2826,9 +2802,9 @@ TEST_F(FlexLayoutTest, GetAvailableSize_Flex_AllSameSize) {
   MockView* const child1 = AddChild(Size(20, 10));
   MockView* const child2 = AddChild(Size(10, 5));
   MockView* const child3 = AddChild(Size(5, 5));
-  child3->SetProperty(kFlexBehaviorKey, kUnboundedScaleToZero);
+  child3->SetProperty(kFlexBehaviorKey, unbounded_scale_to_zero_);
   MockView* const child4 = AddChild(Size(5, 5));
-  child4->SetProperty(kFlexBehaviorKey, kUnboundedScaleToZero);
+  child4->SetProperty(kFlexBehaviorKey, unbounded_scale_to_zero_);
 
   host_->SizeToPreferredSize();
   // Each of these views can expand into both the view space and the margins for
@@ -2856,9 +2832,9 @@ TEST_F(FlexLayoutTest, GetAvailableSize_Flex_VariedMinimumSizes) {
   MockView* const child1 = AddChild(Size(20, 10));
   MockView* const child2 = AddChild(Size(10, 5));
   MockView* const child3 = AddChild(Size(10, 10), Size(7, 7));
-  child3->SetProperty(kFlexBehaviorKey, kUnboundedScaleToMinimum);
+  child3->SetProperty(kFlexBehaviorKey, unbounded_scale_to_minimum_);
   MockView* const child4 = AddChild(Size(12, 12), Size(5, 5));
-  child4->SetProperty(kFlexBehaviorKey, kUnboundedScaleToMinimum);
+  child4->SetProperty(kFlexBehaviorKey, unbounded_scale_to_minimum_);
 
   host_->SizeToPreferredSize();
   // Since the third and fourth views can only shrink a certain amount, the
@@ -2887,9 +2863,9 @@ TEST_F(FlexLayoutTest, GetAvailableSize_Flex_HiddenViews) {
   MockView* const child1 = AddChild(Size(20, 10));
   MockView* const child2 = AddChild(Size(10, 5));
   MockView* const child3 = AddChild(Size(5, 5));
-  child3->SetProperty(kFlexBehaviorKey, kDropOut);
+  child3->SetProperty(kFlexBehaviorKey, drop_out_);
   MockView* const child4 = AddChild(Size(5, 5));
-  child4->SetProperty(kFlexBehaviorKey, kDropOut);
+  child4->SetProperty(kFlexBehaviorKey, drop_out_);
 
   // Make the second child invisible. This should exclude it from the layout.
   child2->SetVisible(false);
@@ -2928,9 +2904,9 @@ TEST_F(FlexLayoutTest, GetAvailableSize_Flex_DifferentWeights) {
   MockView* const child1 = AddChild(Size(20, 10));
   MockView* const child2 = AddChild(Size(10, 5));
   MockView* const child3 = AddChild(Size(12, 12), Size(7, 7));
-  child3->SetProperty(kFlexBehaviorKey, kFlex1ScaleToMinimumHighPriority);
+  child3->SetProperty(kFlexBehaviorKey, flex1_scale_to_minimum_high_priority_);
   MockView* const child4 = AddChild(Size(8, 8), Size(4, 4));
-  child4->SetProperty(kFlexBehaviorKey, kFlex1ScaleToMinimum);
+  child4->SetProperty(kFlexBehaviorKey, flex1_scale_to_minimum_);
 
   host_->SetSize({80, 25});
   const int excess = host_->width() - host_->GetPreferredSize({}).width();
@@ -2991,7 +2967,7 @@ TEST_F(FlexLayoutTest, GetAvailableSize_Flex_DifferentWeights) {
 
 TEST_F(FlexLayoutTest, FlexAllocationOrderNormal) {
   layout_->SetOrientation(LayoutOrientation::kHorizontal);
-  layout_->SetDefault(kFlexBehaviorKey, kDropOut.WithWeight(0));
+  layout_->SetDefault(kFlexBehaviorKey, drop_out_.WithWeight(0));
   layout_->SetFlexAllocationOrder(FlexAllocationOrder::kNormal);
   View* const v1 = AddChild({10, 10});
   View* const v2 = AddChild({10, 10});
@@ -3015,7 +2991,7 @@ TEST_F(FlexLayoutTest, FlexAllocationOrderNormal) {
 
 TEST_F(FlexLayoutTest, FlexAllocationOrderReverse) {
   layout_->SetOrientation(LayoutOrientation::kHorizontal);
-  layout_->SetDefault(kFlexBehaviorKey, kDropOut.WithWeight(0));
+  layout_->SetDefault(kFlexBehaviorKey, drop_out_.WithWeight(0));
   layout_->SetFlexAllocationOrder(FlexAllocationOrder::kReverse);
   View* const v1 = AddChild({10, 10});
   View* const v2 = AddChild({10, 10});
@@ -3039,7 +3015,7 @@ TEST_F(FlexLayoutTest, FlexAllocationOrderReverse) {
 
 TEST_F(FlexLayoutTest, FlexAllocationOrderNormalWithExcess) {
   layout_->SetOrientation(LayoutOrientation::kHorizontal);
-  layout_->SetDefault(kFlexBehaviorKey, kUnbounded.WithWeight(0));
+  layout_->SetDefault(kFlexBehaviorKey, unbounded_.WithWeight(0));
   layout_->SetFlexAllocationOrder(FlexAllocationOrder::kNormal);
   View* const v1 = AddChild({10, 10});
   View* const v2 = AddChild({10, 10});
@@ -3058,7 +3034,7 @@ TEST_F(FlexLayoutTest, FlexAllocationOrderNormalWithExcess) {
 
 TEST_F(FlexLayoutTest, FlexAllocationOrderReverseWithExcess) {
   layout_->SetOrientation(LayoutOrientation::kHorizontal);
-  layout_->SetDefault(kFlexBehaviorKey, kUnbounded.WithWeight(0));
+  layout_->SetDefault(kFlexBehaviorKey, unbounded_.WithWeight(0));
   layout_->SetFlexAllocationOrder(FlexAllocationOrder::kReverse);
   View* const v1 = AddChild({10, 10});
   View* const v2 = AddChild({10, 10});
@@ -3090,7 +3066,7 @@ TEST_F(FlexLayoutTest, FlexRuleContradictsPreferredSize) {
   View* const v1 = AddChild(gfx::Size(7, 7));
   View* const v2 = AddChild(gfx::Size(7, 7));
   v1->SetProperty(kFlexBehaviorKey, custom_spec.WithOrder(1));
-  v2->SetProperty(kFlexBehaviorKey, kUnboundedScaleToZero);
+  v2->SetProperty(kFlexBehaviorKey, unbounded_scale_to_zero_);
 
   host_->SetSize({200, 100});
   std::vector<gfx::Rect> expected = {{0, 0, 100, 100}, {100, 0, 100, 100}};
@@ -3115,7 +3091,7 @@ TEST_F(FlexLayoutTest, FlexRuleContradictsPreferredSize) {
 
 // Test case (and example code) for crbug.com/1012136:
 // "FlexLayout makes children with preferred main axis size 0 invisible even if
-//  they are kUnbounded"
+//  they are unbounded_"
 TEST_F(FlexLayoutTest, PreferredSizeZeroPreventsFlex_Horizontal) {
   layout_->SetOrientation(LayoutOrientation::kHorizontal);
 
@@ -3123,8 +3099,8 @@ TEST_F(FlexLayoutTest, PreferredSizeZeroPreventsFlex_Horizontal) {
   AddChild(gfx::Size(10, 10));
   View* const v1 = AddChild(gfx::Size(0, 10));
   View* const v2 = AddChild(gfx::Size(0, 10));
-  v1->SetProperty(kFlexBehaviorKey, kUnboundedScaleToZero);
-  v2->SetProperty(kFlexBehaviorKey, kUnboundedSnapToZero);
+  v1->SetProperty(kFlexBehaviorKey, unbounded_scale_to_zero_);
+  v2->SetProperty(kFlexBehaviorKey, unbounded_snap_to_zero_);
 
   host_->SetSize({30, 15});
   std::vector<gfx::Rect> expected = {
@@ -3139,7 +3115,7 @@ TEST_F(FlexLayoutTest, PreferredSizeZeroPreventsFlex_Horizontal) {
 
 // Test case (and example code) for crbug.com/1012136:
 // "FlexLayout makes children with preferred main axis size 0 invisible even if
-//  they are kUnbounded"
+//  they are unbounded_"
 TEST_F(FlexLayoutTest, PreferredSizeZeroPreventsFlex_Vertical) {
   layout_->SetOrientation(LayoutOrientation::kVertical);
 
@@ -3147,8 +3123,8 @@ TEST_F(FlexLayoutTest, PreferredSizeZeroPreventsFlex_Vertical) {
   AddChild(gfx::Size(10, 10));
   View* const v1 = AddChild(gfx::Size(10, 0));
   View* const v2 = AddChild(gfx::Size(10, 0));
-  v1->SetProperty(kFlexBehaviorKey, kUnboundedScaleToZero);
-  v2->SetProperty(kFlexBehaviorKey, kUnboundedSnapToZero);
+  v1->SetProperty(kFlexBehaviorKey, unbounded_scale_to_zero_);
+  v2->SetProperty(kFlexBehaviorKey, unbounded_snap_to_zero_);
 
   host_->SetSize({15, 30});
   std::vector<gfx::Rect> expected = {
@@ -3519,7 +3495,7 @@ TEST_F(FlexLayoutTest, PreferredSizeMutationTest) {
   v1->SetProperty(kFlexBehaviorKey, custom_spec.WithOrder(2));
   View* const v2 = AddChild(gfx::Size(24, 24));
   v2->SetProperty(kFlexBehaviorKey,
-                  kUnbounded.WithAlignment(views::LayoutAlignment::kEnd));
+                  unbounded_.WithAlignment(views::LayoutAlignment::kEnd));
 
   EXPECT_EQ(gfx::Size(324, 24), host_->GetPreferredSize({}));
 
@@ -3555,7 +3531,7 @@ TEST_F(FlexLayoutTest, PreferredSizeMutationTest2) {
   v1->SetProperty(kFlexBehaviorKey, custom_spec.WithOrder(2));
   View* const v2 = AddChild(gfx::Size(24, 24));
   v2->SetProperty(kFlexBehaviorKey,
-                  kUnbounded.WithAlignment(views::LayoutAlignment::kCenter));
+                  unbounded_.WithAlignment(views::LayoutAlignment::kCenter));
   View* const v3 = AddChild(gfx::Size(10, 24));
   v3->SetProperty(kFlexBehaviorKey, custom_spec.WithOrder(2));
 
@@ -3670,7 +3646,7 @@ TEST_F(FlexLayoutTest, CalculateMainAxisSpaceAvailableToView_InputPriority) {
 
   View* peer =
       AddChild(/*preferred_size=*/Size(40, 10), /*minimum_size=*/Size(15, 10));
-  peer->SetProperty(kFlexBehaviorKey, kFlex1ScaleToMinimum.WithOrder(2));
+  peer->SetProperty(kFlexBehaviorKey, flex1_scale_to_minimum_.WithOrder(2));
   View* target = AddChild(Size(20, 10));
 
   // With a `flex_order` of 1, `target` should have a higher priority than
@@ -4025,24 +4001,24 @@ TEST_F(NestedFlexLayoutTest, Layout_Flex) {
       .SetCrossAxisAlignment(LayoutAlignment::kStart)
       .SetDefault(views::kMarginsKey, gfx::Insets(2))
       .SetInteriorMargin(gfx::Insets(2));
-  child(1)->SetProperty(views::kFlexBehaviorKey, kFlex1ScaleToZero);
-  child(2)->SetProperty(views::kFlexBehaviorKey, kFlex1ScaleToZero);
+  child(1)->SetProperty(views::kFlexBehaviorKey, flex1_scale_to_zero_);
+  child(2)->SetProperty(views::kFlexBehaviorKey, flex1_scale_to_zero_);
 
   layout(1)
       ->SetOrientation(LayoutOrientation::kHorizontal)
       .SetCollapseMargins(true)
       .SetDefault(views::kMarginsKey, gfx::Insets(2))
       .SetInteriorMargin(gfx::Insets(2));
-  grandchild(1, 1)->SetProperty(views::kFlexBehaviorKey, kFlex1ScaleToZero);
-  grandchild(1, 2)->SetProperty(views::kFlexBehaviorKey, kFlex1ScaleToZero);
+  grandchild(1, 1)->SetProperty(views::kFlexBehaviorKey, flex1_scale_to_zero_);
+  grandchild(1, 2)->SetProperty(views::kFlexBehaviorKey, flex1_scale_to_zero_);
 
   layout(2)
       ->SetOrientation(LayoutOrientation::kHorizontal)
       .SetCollapseMargins(true)
       .SetDefault(views::kMarginsKey, gfx::Insets(2))
       .SetInteriorMargin(gfx::Insets(2));
-  grandchild(2, 1)->SetProperty(views::kFlexBehaviorKey, kFlex1ScaleToZero);
-  grandchild(2, 2)->SetProperty(views::kFlexBehaviorKey, kFlex1ScaleToZero);
+  grandchild(2, 1)->SetProperty(views::kFlexBehaviorKey, flex1_scale_to_zero_);
+  grandchild(2, 2)->SetProperty(views::kFlexBehaviorKey, flex1_scale_to_zero_);
 
   EXPECT_EQ(gfx::Size(40, 14), host_->GetPreferredSize({}));
 
@@ -4084,9 +4060,9 @@ TEST_F(NestedFlexLayoutTest, UsingDefaultFlexRule) {
       FlexSpecification(layout(1)->GetDefaultFlexRule()).WithOrder(2));
   child(2)->SetProperty(kFlexBehaviorKey,
                         FlexSpecification(layout(2)->GetDefaultFlexRule()));
-  grandchild(1, 1)->SetProperty(kFlexBehaviorKey, kUnboundedScaleToZero);
-  grandchild(2, 1)->SetProperty(kFlexBehaviorKey, kDropOut);
-  grandchild(2, 2)->SetProperty(kFlexBehaviorKey, kDropOut);
+  grandchild(1, 1)->SetProperty(kFlexBehaviorKey, unbounded_scale_to_zero_);
+  grandchild(2, 1)->SetProperty(kFlexBehaviorKey, drop_out_);
+  grandchild(2, 2)->SetProperty(kFlexBehaviorKey, drop_out_);
 
   // Extra flex space is allocated to the first child view.
   host_->SetSize(gfx::Size(17, 5));
@@ -4135,10 +4111,11 @@ TEST_F(NestedFlexLayoutTest, UsingDefaultFlexRule) {
 
 TEST_F(NestedFlexLayoutTest, UnboundedZeroSize) {
   AddChildren(1);
-  child(1)->SetProperty(views::kFlexBehaviorKey, kUnboundedScaleToZero);
+  child(1)->SetProperty(views::kFlexBehaviorKey, unbounded_scale_to_zero_);
 
   AddGrandchild(1, gfx::Size(0, 5));
-  grandchild(1, 1)->SetProperty(views::kFlexBehaviorKey, kUnboundedScaleToZero);
+  grandchild(1, 1)->SetProperty(views::kFlexBehaviorKey,
+                                unbounded_scale_to_zero_);
 
   EXPECT_EQ(5, child(1)->GetPreferredSize({}).height());
   host_->SetSize(gfx::Size(100, 5));
@@ -4161,7 +4138,7 @@ struct DirectionalFlexRuleTestParam {
   LayoutOrientation orientation;
   DirectionalFlexRuleTestParamRules rules;
   gfx::Size size;
-  std::vector<gfx::Rect> expected;
+  std::pair<gfx::Rect, gfx::Rect> expected;
 
   std::string ToString() const {
     std::ostringstream oss;
@@ -4172,25 +4149,25 @@ struct DirectionalFlexRuleTestParam {
 };
 
 // No flex in cross-axis direction.
-static const DirectionalFlexRuleTestParamRules kNoCrossFlex = {
+constexpr DirectionalFlexRuleTestParamRules kNoCrossFlex = {
     "Main unbounded scale to minimum snap to zero, cross no flex.",
     MinimumFlexSizeRule::kScaleToMinimumSnapToZero,
     MaximumFlexSizeRule::kUnbounded};
 
 // Drop out on main axis, flex on cross axis.
-static const DirectionalFlexRuleTestParamRules kMainDropOutCrossFlex = {
+constexpr DirectionalFlexRuleTestParamRules kMainDropOutCrossFlex = {
     "Main preferred snap to zero, cross unbounded scale to zero.",
     MinimumFlexSizeRule::kPreferredSnapToZero, MaximumFlexSizeRule::kPreferred,
     false, MinimumFlexSizeRule::kScaleToZero};
 
 // Preferred height-for-width on main axis, scale to minimum snap to zero on
 // cross axis. (Note: Vertical only!)
-static const DirectionalFlexRuleTestParamRules kFlexUseHeightForWidth = {
+constexpr DirectionalFlexRuleTestParamRules kFlexUseHeightForWidth = {
     "Cross scale to minimum snap to zero, main use height for width.",
     MinimumFlexSizeRule::kPreferred, MaximumFlexSizeRule::kPreferred, true,
     MinimumFlexSizeRule::kScaleToMinimumSnapToZero};
 
-const DirectionalFlexRuleTestParam DirectionalFlexRuleTestParamList[] = {
+constexpr DirectionalFlexRuleTestParam DirectionalFlexRuleTestParamList[] = {
     {LayoutOrientation::kHorizontal,
      kNoCrossFlex,
      gfx::Size(20, 10),
@@ -4499,7 +4476,8 @@ TEST_P(FlexLayoutDirectionalRuleTest, TestRules) {
   }
 
   host_->SetSize(param.size);
-  EXPECT_EQ(param.expected, GetChildBounds())
+  EXPECT_THAT(GetChildBounds(),
+              testing::ElementsAre(param.expected.first, param.expected.second))
       << " Params: " << param.ToString();
 }
 
