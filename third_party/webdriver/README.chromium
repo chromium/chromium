@@ -2,7 +2,7 @@ Name: WebDriver
 Short Name: selenium
 URL: https://github.com/SeleniumHQ/selenium/tree/trunk/py
 Version: N/A
-Revision: 8b3cc999561ba47dc483dcb993801e5a73127bb2
+Revision: 9785c92bd7168a0e5bceae100d42d27399d93344
 Update Mechanism: Autoroll
 Security Critical: no
 Shipped: no
