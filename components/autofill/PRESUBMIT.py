@@ -297,6 +297,36 @@ def CheckRegexTranspilerGoldenFiles(input_api, output_api):
     return []
 
 
+# Runs unit tests when the address parsing rules parser changes.
+def CheckAddressParsingRulesTests(input_api, output_api):
+    if not (
+        IsComponentsAutofillFileAffected(
+            input_api, 'address_parsing_rules_parser.py'
+        )
+        or IsComponentsAutofillFileAffected(
+            input_api, 'address_parsing_rules_parser_unittest.py'
+        )
+    ):
+        return []
+    test_path = input_api.os_path.join(
+        input_api.PresubmitLocalPath(),
+        'core',
+        'browser',
+        'form_parsing',
+        'address_parsing_rules_parser_unittest.py',
+    )
+    return input_api.RunTests(
+        [
+            input_api.Command(
+                name='address_parsing_rules_parser_unittest',
+                cmd=[input_api.python3_executable, test_path],
+                kwargs={},
+                message=output_api.PresubmitError,
+            )
+        ]
+    )
+
+
 def CheckAutofillAiSchema(input_api, output_api):
     """Reminds to run update_autofill_enums.py when the schema changes."""
     if IsComponentsAutofillFileAffected(input_api, "entity_schema.json"):
