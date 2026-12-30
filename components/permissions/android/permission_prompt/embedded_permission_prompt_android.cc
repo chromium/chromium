@@ -6,7 +6,6 @@
 
 #include <variant>
 
-#include "base/android/jni_string.h"
 #include "base/memory/weak_ptr.h"
 #include "components/content_settings/core/common/content_settings_types.h"
 #include "components/permissions/android/permission_prompt/permission_dialog_delegate.h"
@@ -24,7 +23,6 @@
 namespace permissions {
 
 using Variant = EmbeddedPermissionPromptFlowModel::Variant;
-using base::android::ConvertUTF16ToJavaString;
 
 EmbeddedPermissionPromptAndroid::EmbeddedPermissionPromptAndroid(
     content::WebContents* web_contents,

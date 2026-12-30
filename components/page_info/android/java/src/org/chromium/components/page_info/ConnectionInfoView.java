@@ -114,11 +114,14 @@ public class ConnectionInfoView implements OnClickListener {
      */
     @CalledByNative
     private void addCertificateSection(
-            int iconId, String description, String label, int iconColorId) {
+            int iconId,
+            @JniType("std::string") String description,
+            @JniType("std::u16string") String label,
+            int iconColorId) {
         View section = addSection(iconId, description, iconColorId);
         assert mCertificateLayout == null;
         mCertificateLayout = (ViewGroup) section.findViewById(R.id.connection_info_text_layout);
-        if (label != null && !label.isEmpty()) {
+        if (!label.isEmpty()) {
             setCertificateViewer(label);
         }
     }
@@ -128,7 +131,8 @@ public class ConnectionInfoView implements OnClickListener {
      * description is empty
      */
     @CalledByNative
-    private void addDescriptionSection(int iconId, String description, int iconColorId) {
+    private void addDescriptionSection(
+            int iconId, @JniType("std::string") String description, int iconColorId) {
         View section = addSection(iconId, description, iconColorId);
         assert mDescriptionLayout == null;
         mDescriptionLayout = section.findViewById(R.id.connection_info_text_layout);
@@ -178,7 +182,7 @@ public class ConnectionInfoView implements OnClickListener {
     }
 
     @CalledByNative
-    private void addResetCertDecisionsButton(String label) {
+    private void addResetCertDecisionsButton(@JniType("std::u16string") String label) {
         assert mResetCertDecisionsButton == null;
 
         mResetCertDecisionsButton = new ButtonCompat(mContext, R.style.FilledButtonThemeOverlay);
@@ -193,7 +197,7 @@ public class ConnectionInfoView implements OnClickListener {
     }
 
     @CalledByNative
-    private void addMoreInfoLink(String linkText) {
+    private void addMoreInfoLink(@JniType("std::string") String linkText) {
         mMoreInfoLink = new AppCompatTextView(mContext);
         mLinkUrl = HELP_URL;
 
@@ -349,7 +353,9 @@ public class ConnectionInfoView implements OnClickListener {
     @NativeMethods
     interface Natives {
         JniUniquePtr<NativeConnectionInfoViewAndroid> init(
-                ConnectionInfoView popup, WebContents webContents, @PageInfoSurface int surface);
+                ConnectionInfoView popup,
+                @JniType("content::WebContents*") WebContents webContents,
+                @PageInfoSurface int surface);
 
         void resetCertDecisions(
                 JniPtr<NativeConnectionInfoViewAndroid> self, WebContents webContents);

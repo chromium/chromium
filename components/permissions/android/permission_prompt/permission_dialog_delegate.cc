@@ -26,8 +26,6 @@
 #include "components/permissions/android/jni_headers/PermissionDialogDelegate_jni.h"
 #include "components/permissions/android/permission_prompt/permission_dialog_controller.h"
 
-using base::android::ConvertUTF16ToJavaString;
-
 namespace permissions {
 
 PermissionDialogJavaDelegate::PermissionDialogJavaDelegate(

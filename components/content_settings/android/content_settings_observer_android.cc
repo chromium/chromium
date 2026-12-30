@@ -14,7 +14,6 @@
 
 namespace content_settings {
 
-using base::android::ConvertUTF8ToJavaString;
 using jni_zero::JavaRef;
 
 AndroidObserver::AndroidObserver(

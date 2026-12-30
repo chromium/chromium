@@ -14,6 +14,7 @@ import org.jni_zero.NativeMethods;
 import org.chromium.base.Callback;
 import org.chromium.base.FeatureList;
 import org.chromium.build.annotations.NullMarked;
+import org.chromium.build.annotations.Nullable;
 import org.chromium.components.content_settings.ContentSetting;
 import org.chromium.components.content_settings.ContentSettingSource;
 import org.chromium.components.content_settings.ContentSettingsType;
@@ -68,8 +69,8 @@ public class WebsitePreferenceBridge {
     private static void insertPermissionInfoIntoList(
             @ContentSettingsType.EnumType int type,
             List<PermissionInfo> list,
-            String origin,
-            String embedder,
+            @JniType("std::string_view") String origin,
+            @JniType("std::optional<std::string>") @Nullable String embedder,
             boolean isEmbargoed) {
         if (type == ContentSettingsType.MEDIASTREAM_CAMERA
                 || type == ContentSettingsType.MEDIASTREAM_MIC) {
@@ -84,7 +85,8 @@ public class WebsitePreferenceBridge {
     }
 
     @CalledByNative
-    private static void insertStorageInfoIntoList(List<StorageInfo> list, String host, long size) {
+    private static void insertStorageInfoIntoList(
+            List<StorageInfo> list, @JniType("std::string") String host, long size) {
         list.add(new StorageInfo(host, size));
     }
 
@@ -100,7 +102,10 @@ public class WebsitePreferenceBridge {
 
     @CalledByNative
     private static void insertLocalStorageInfoIntoMap(
-            Map<String, LocalStorageInfo> map, String origin, long size, boolean important) {
+            Map<String, LocalStorageInfo> map,
+            @JniType("std::string") String origin,
+            long size,
+            boolean important) {
         map.put(origin, new LocalStorageInfo(origin, size, important));
     }
 
@@ -112,7 +117,10 @@ public class WebsitePreferenceBridge {
     @SuppressWarnings("unchecked")
     @CalledByNative
     private static void insertSharedDictionaryInfoIntoList(
-            List<SharedDictionaryInfo> list, String origin, String topFrameSite, long size) {
+            List<SharedDictionaryInfo> list,
+            @JniType("std::string") String origin,
+            @JniType("std::string") String topFrameSite,
+            long size) {
         list.add(new SharedDictionaryInfo(origin, topFrameSite, size));
     }
 
@@ -122,7 +130,8 @@ public class WebsitePreferenceBridge {
     }
 
     @CalledByNative
-    private static void insertCookieIntoMap(Map<String, CookiesInfo> map, String origin) {
+    private static void insertCookieIntoMap(
+            Map<String, CookiesInfo> map, @JniType("std::string") String origin) {
         CookiesInfo cookiesInfo = map.get(origin);
         if (cookiesInfo == null) {
             cookiesInfo = new CookiesInfo();
@@ -197,9 +206,9 @@ public class WebsitePreferenceBridge {
     private static void insertChosenObjectInfoIntoList(
             List<ChosenObjectInfo> list,
             @ContentSettingsType.EnumType int contentSettingsType,
-            String origin,
-            String name,
-            String object,
+            @JniType("std::string") String origin,
+            @JniType("std::u16string") String name,
+            @JniType("std::string") String object,
             boolean isManaged) {
         list.add(new ChosenObjectInfo(contentSettingsType, origin, name, object, isManaged));
     }
@@ -223,8 +232,8 @@ public class WebsitePreferenceBridge {
     private static void addContentSettingExceptionToList(
             List<ContentSettingException> list,
             @ContentSettingsType.EnumType int contentSettingsType,
-            String primaryPattern,
-            String secondaryPattern,
+            @JniType("std::string") String primaryPattern,
+            @JniType("std::optional<std::string>") @Nullable String secondaryPattern,
             int contentSetting,
             @ProviderType.EnumType int source,
             final boolean hasExpiration,
@@ -605,31 +614,36 @@ public class WebsitePreferenceBridge {
     @NativeMethods
     public interface Natives {
         boolean isNotificationEmbargoedForOrigin(
-                BrowserContextHandle browserContextHandle, String origin);
+                BrowserContextHandle browserContextHandle, @JniType("std::string") String origin);
 
         void reportNotificationRevokedForOrigin(
-                BrowserContextHandle browserContextHandle, String origin, int newSettingValue);
+                BrowserContextHandle browserContextHandle,
+                @JniType("std::string") String origin,
+                int newSettingValue);
 
-        void clearBannerData(BrowserContextHandle browserContextHandle, String origin);
+        void clearBannerData(
+                BrowserContextHandle browserContextHandle, @JniType("std::string") String origin);
 
-        void clearMediaLicenses(BrowserContextHandle browserContextHandle, String origin);
+        void clearMediaLicenses(
+                BrowserContextHandle browserContextHandle, @JniType("std::string") String origin);
 
-        void clearCookieData(BrowserContextHandle browserContextHandle, String path);
+        void clearCookieData(
+                BrowserContextHandle browserContextHandle, @JniType("std::string") String path);
 
         void clearLocalStorageData(
                 BrowserContextHandle browserContextHandle,
-                String path,
+                @JniType("std::string") String path,
                 StorageInfoClearedCallback callback);
 
         void clearSharedDictionary(
                 BrowserContextHandle browserContextHandle,
-                String origin,
-                String topLevelSite,
+                @JniType("std::string") String origin,
+                @JniType("std::string") String topLevelSite,
                 StorageInfoClearedCallback callback);
 
         void clearStorageData(
                 BrowserContextHandle browserContextHandle,
-                String origin,
+                @JniType("std::string") String origin,
                 StorageInfoClearedCallback callback);
 
         void getChosenObjects(
@@ -642,12 +656,13 @@ public class WebsitePreferenceBridge {
         void revokeObjectPermission(
                 BrowserContextHandle browserContextHandle,
                 @ContentSettingsType.EnumType int type,
-                String origin,
-                String object);
+                @JniType("std::string") String origin,
+                @JniType("std::string") String object);
 
-        boolean isContentSettingsPatternValid(String pattern);
+        boolean isContentSettingsPatternValid(@JniType("std::string") String pattern);
 
-        boolean urlMatchesContentSettingsPattern(String url, String pattern);
+        boolean urlMatchesContentSettingsPattern(
+                @JniType("std::string") String url, @JniType("std::string") String pattern);
 
         void fetchCookiesInfo(
                 BrowserContextHandle browserContextHandle,
@@ -674,14 +689,14 @@ public class WebsitePreferenceBridge {
         PermissionSetting getPermissionSettingWithEmbargo(
                 BrowserContextHandle browserContextHandle,
                 @ContentSettingsType.EnumType int contentSettingsType,
-                String origin,
-                String embedder);
+                @JniType("std::string") String origin,
+                @JniType("std::string") String embedder);
 
         void setPermissionSettingForOrigin(
                 BrowserContextHandle browserContextHandle,
                 @ContentSettingsType.EnumType int contentSettingsType,
-                String origin,
-                String embedder,
+                @JniType("std::string") String origin,
+                @JniType("std::string") String embedder,
                 @ContentSetting int value);
 
         boolean canAddExceptionsForJavascriptOptimizerSetting();
@@ -689,37 +704,44 @@ public class WebsitePreferenceBridge {
         void setGeolocationSettingForOrigin(
                 BrowserContextHandle browserContextHandle,
                 @ContentSettingsType.EnumType int contentSettingsType,
-                String origin,
-                String embedder,
+                @JniType("std::string") String origin,
+                @JniType("std::string") String embedder,
                 @ContentSetting int approximate,
                 @ContentSetting int precise);
 
         void setEphemeralGrantForTesting( // IN-TEST
                 BrowserContextHandle browserContextHandle,
                 @ContentSettingsType.EnumType int contentSettingsType,
-                GURL origin,
-                GURL embedder);
+                @JniType("GURL") GURL origin,
+                @JniType("GURL") GURL embedder);
 
         void setGeolocationEphemeralGrantForTesting( // IN-TEST
                 BrowserContextHandle browserContextHandle,
-                GURL origin,
+                @JniType("GURL") GURL origin,
                 @JniType("GeolocationSetting") GeolocationSetting geolocationSetting);
 
         boolean hasHeuristicDataForTesting( // IN-TEST
-                BrowserContextHandle browserContextHandle, String origin, int type);
+                BrowserContextHandle browserContextHandle,
+                @JniType("std::string") String origin,
+                int type);
 
         void recordHeuristicActionForTesting( // IN-TEST
-                BrowserContextHandle browserContextHandle, String origin, int type, int action);
+                BrowserContextHandle browserContextHandle,
+                @JniType("std::string") String origin,
+                int type,
+                int action);
 
         boolean isDseOrigin(
                 BrowserContextHandle browserContextHandle, @JniType("GURL") GURL origin);
 
-        boolean getAdBlockingActivated(BrowserContextHandle browserContextHandle, String origin);
+        boolean getAdBlockingActivated(
+                BrowserContextHandle browserContextHandle, @JniType("std::string") String origin);
 
         boolean isContentSettingEnabled(
                 BrowserContextHandle browserContextHandle, int contentSettingType);
 
-        boolean isCookieDeletionDisabled(BrowserContextHandle browserContextHandle, String origin);
+        boolean isCookieDeletionDisabled(
+                BrowserContextHandle browserContextHandle, @JniType("std::string") String origin);
 
         void setContentSettingEnabled(
                 BrowserContextHandle browserContextHandle, int contentSettingType, boolean allow);
@@ -733,27 +755,27 @@ public class WebsitePreferenceBridge {
         int getContentSetting(
                 BrowserContextHandle browserContextHandle,
                 @ContentSettingsType.EnumType int contentSettingType,
-                GURL primaryUrl,
-                GURL secondaryUrl);
+                @JniType("GURL") GURL primaryUrl,
+                @JniType("GURL") GURL secondaryUrl);
 
         boolean isContentSettingGlobal(
                 BrowserContextHandle browserContextHandle,
                 @ContentSettingsType.EnumType int contentSettingType,
-                GURL primaryUrl,
-                GURL secondaryUrl);
+                @JniType("GURL") GURL primaryUrl,
+                @JniType("GURL") GURL secondaryUrl);
 
         void setContentSettingDefaultScope(
                 BrowserContextHandle browserContextHandle,
                 @ContentSettingsType.EnumType int contentSettingType,
-                GURL primaryUrl,
-                GURL secondaryUrl,
+                @JniType("GURL") GURL primaryUrl,
+                @JniType("GURL") GURL secondaryUrl,
                 @ContentSetting int setting);
 
         void setContentSettingCustomScope(
                 BrowserContextHandle browserContextHandle,
                 @ContentSettingsType.EnumType int contentSettingType,
-                String primaryPattern,
-                String secondaryPattern,
+                @JniType("std::string") String primaryPattern,
+                @JniType("std::string") String secondaryPattern,
                 @ContentSetting int setting);
 
         @ContentSetting
@@ -778,9 +800,11 @@ public class WebsitePreferenceBridge {
 
         boolean getLocationAllowedByPolicy(BrowserContextHandle browserContextHandle);
 
-        String toDomainWildcardPattern(String pattern);
+        @JniType("std::string")
+        String toDomainWildcardPattern(@JniType("std::string") String pattern);
 
-        String toHostOnlyPattern(String pattern);
+        @JniType("std::string")
+        String toHostOnlyPattern(@JniType("std::string") String pattern);
 
         void recordContentSettingsHistogram(
                 @JniType("std::string") String histogramName,

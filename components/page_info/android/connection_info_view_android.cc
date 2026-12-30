@@ -7,6 +7,7 @@
 #include <jni.h>
 
 #include <cstdint>
+#include <string>
 
 #include "base/android/jni_array.h"
 #include "base/android/jni_string.h"
@@ -29,21 +30,16 @@
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "components/page_info/android/jni_headers/ConnectionInfoView_jni.h"
 
-using base::android::ConvertUTF16ToJavaString;
-using base::android::ConvertUTF8ToJavaString;
 using content::WebContents;
 using jni_zero::JavaRef;
-using jni_zero::ScopedJavaLocalRef;
 
 // static
 static jni_zero::JniUniquePtr<ConnectionInfoViewAndroid>
 JNI_ConnectionInfoView_Init(JavaRef<JConnectionInfoView> obj,
-                            JavaRef<JWebContents> java_web_contents,
+                            WebContents* web_contents,
                             int32_t surface) {
   CHECK_GE(surface, 0);
   CHECK_LE(surface, static_cast<int32_t>(PageInfo::Surface::kMaxValue));
-  content::WebContents* web_contents =
-      content::WebContents::FromJavaWebContents(java_web_contents);
   DCHECK(web_contents);
 
   return jni_zero::MakeUnique<ConnectionInfoViewAndroid>(
@@ -90,8 +86,6 @@ void ConnectionInfoViewAndroid::SetIdentityInfo(
 
     // The certificate dialog link of the site's identity
     // section is displayed only if the site's identity was verified.
-    ScopedJavaLocalRef<jstring> description = ConvertUTF8ToJavaString(
-        env, identity_info.identity_status_description_android);
     std::u16string certificate_label;
 
     // Only show the certificate viewer link if the connection actually used a
@@ -103,27 +97,22 @@ void ConnectionInfoViewAndroid::SetIdentityInfo(
     }
 
     popup_jobject_->addCertificateSection(
-        env, icon_id, description,
-        ConvertUTF16ToJavaString(env, certificate_label), icon_color_id);
+        env, icon_id, identity_info.identity_status_description_android,
+        certificate_label, icon_color_id);
 
     if (identity_info.show_ssl_decision_revoke_button) {
-      std::u16string reset_button_label = l10n_util::GetStringUTF16(
-          IDS_PAGE_INFO_RESET_INVALID_CERTIFICATE_DECISIONS_BUTTON);
       popup_jobject_->addResetCertDecisionsButton(
-          env, ConvertUTF16ToJavaString(env, reset_button_label));
+          env, l10n_util::GetStringUTF16(
+                   IDS_PAGE_INFO_RESET_INVALID_CERTIFICATE_DECISIONS_BUTTON));
     }
   }
 
-  {
-    ScopedJavaLocalRef<jstring> description = ConvertUTF8ToJavaString(
-        env, identity_info.connection_status_description);
-    popup_jobject_->addDescriptionSection(env, /*iconId=*/0, description,
-                                          /*iconColorId=*/0);
-  }
+  popup_jobject_->addDescriptionSection(
+      env, /*iconId=*/0, identity_info.connection_status_description,
+      /*iconColorId=*/0);
 
   popup_jobject_->addMoreInfoLink(
-      env, ConvertUTF8ToJavaString(
-               env, l10n_util::GetStringUTF8(IDS_PAGE_INFO_HELP_CENTER_LINK)));
+      env, l10n_util::GetStringUTF8(IDS_PAGE_INFO_HELP_CENTER_LINK));
   popup_jobject_->onReady(env);
 }
 

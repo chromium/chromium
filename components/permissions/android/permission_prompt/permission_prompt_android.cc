@@ -10,7 +10,6 @@
 #include <vector>
 
 #include "base/android/jni_array.h"
-#include "base/android/jni_string.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
 #include "base/notimplemented.h"
@@ -24,8 +23,6 @@
 #include "ui/strings/grit/ui_strings.h"
 
 namespace permissions {
-
-using base::android::ConvertUTF16ToJavaString;
 
 PermissionPromptAndroid::PermissionPromptAndroid(
     content::WebContents* web_contents,

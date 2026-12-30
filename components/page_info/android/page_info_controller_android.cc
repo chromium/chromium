@@ -50,19 +50,15 @@
 #include "device/vr/public/cpp/features.h"
 #endif
 
-using base::android::ConvertUTF16ToJavaString;
-using base::android::ConvertUTF8ToJavaString;
 using jni_zero::JavaRef;
 
 // static
 static jni_zero::JniUniquePtr<PageInfoControllerAndroid>
 JNI_PageInfoController_Init(JavaRef<JPageInfoController> obj,
-                            JavaRef<JWebContents> java_web_contents,
+                            content::WebContents* web_contents,
                             int32_t surface) {
   CHECK_GE(surface, 0);
   CHECK_LE(surface, static_cast<int32_t>(PageInfo::Surface::kMaxValue));
-  content::WebContents* web_contents =
-      content::WebContents::FromJavaWebContents(java_web_contents);
 
   // Important to use GetVisibleEntry to match what's showing in the omnibox.
   content::NavigationEntry* nav_entry =
@@ -124,15 +120,14 @@ void PageInfoControllerAndroid::SetIdentityInfo(
   } else if (is_suspicious_site_) {
     // Have the controller set security description and configure suspicious
     // site UI directly.
-    controller_jobject_->setSuspiciousSiteUi(
-        env, ConvertUTF16ToJavaString(env, security_description->summary),
-        ConvertUTF16ToJavaString(env, security_description->details));
+    controller_jobject_->setSuspiciousSiteUi(env, security_description->summary,
+                                             security_description->details);
   } else if (security_description->summary_style ==
              SecuritySummaryColor::GREEN) {
     // Have the controller set up the button that will show the connection
     // security subpage.
     controller_jobject_->showOpenSecurityPageButton(
-        env, ConvertUTF16ToJavaString(env, security_description->summary));
+        env, security_description->summary);
   } else {
     // Have the controller add the connection security UI directly to the page
     // info UI.
@@ -278,8 +273,7 @@ void PageInfoControllerAndroid::SetPermissionInfo(
           PageInfoUI::PermissionTypeToUIStringMidSentence(permission);
 
       controller_jobject_->addPermissionSection(
-          env, ConvertUTF16ToJavaString(env, setting_title),
-          ConvertUTF16ToJavaString(env, setting_title_mid_sentence),
+          env, setting_title, setting_title_mid_sentence,
           static_cast<int32_t>(permission),
           user_specified_settings_to_display[permission],
           requested_notifications);
@@ -292,8 +286,7 @@ void PageInfoControllerAndroid::SetPermissionInfo(
             ->GetObjectDisplayNameForUI(chosen_object->chooser_object->value);
 
     controller_jobject_->addPermissionSection(
-        env, ConvertUTF16ToJavaString(env, object_title),
-        ConvertUTF16ToJavaString(env, object_title),
+        env, object_title, object_title,
         static_cast<int32_t>(chosen_object->ui_info->content_settings_type),
         static_cast<int32_t>(CONTENT_SETTING_ALLOW), requested_notifications);
   }

@@ -5,8 +5,11 @@
 #include <jni.h>
 
 #include <algorithm>
+#include <optional>
 #include <set>
 #include <string>
+#include <string_view>
+#include <utility>
 #include <variant>
 #include <vector>
 
@@ -66,6 +69,7 @@
 #include "storage/browser/quota/quota_manager.h"
 #include "third_party/blink/public/common/storage_key/storage_key.h"
 #include "third_party/blink/public/mojom/quota/quota_types.mojom.h"
+#include "third_party/jni_zero/default_conversions.h"
 #include "third_party/jni_zero/jni_zero.h"
 #include "url/android/gurl_android.h"
 #include "url/origin.h"
@@ -75,9 +79,6 @@
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "components/browser_ui/site_settings/android/site_settings_jni_headers/WebsitePreferenceBridge_jni.h"
 
-using base::android::ConvertJavaStringToUTF8;
-using base::android::ConvertUTF16ToJavaString;
-using base::android::ConvertUTF8ToJavaString;
 using content::BrowserContext;
 using content::BrowserThread;
 using content_settings::CookieControlsUtil;
@@ -153,10 +154,8 @@ void ResetHeuristicData(BrowserContext* browser_context,
   }
 }
 
-ScopedJavaLocalRef<jstring> ConvertOriginToJavaString(
-    JNIEnv* env,
-    const std::string& origin) {
-  // The string |jorigin| is used to group permissions together in the Site
+std::string_view StripDefaultOriginSuffix(std::string_view origin) {
+  // The returned string is used to group permissions together in the Site
   // Settings list. In order to group sites with the same origin, remove any
   // standard port from the end of the URL if it's present (i.e. remove :443
   // for HTTPS sites and :80 for HTTP sites).
@@ -168,22 +167,19 @@ ScopedJavaLocalRef<jstring> ConvertOriginToJavaString(
                        base::CompareCase::INSENSITIVE_ASCII) &&
       base::EndsWith(origin, kHttpsPortSuffix,
                      base::CompareCase::INSENSITIVE_ASCII)) {
-    return ConvertUTF8ToJavaString(
-        env, origin.substr(0, origin.size() - strlen(kHttpsPortSuffix)));
+    return origin.substr(0, origin.size() - strlen(kHttpsPortSuffix));
   } else if (base::StartsWith(origin, kHttpPrefix,
                               base::CompareCase::INSENSITIVE_ASCII) &&
              base::EndsWith(origin, kHttpPortSuffix,
                             base::CompareCase::INSENSITIVE_ASCII)) {
-    return ConvertUTF8ToJavaString(
-        env, origin.substr(0, origin.size() - strlen(kHttpPortSuffix)));
+    return origin.substr(0, origin.size() - strlen(kHttpPortSuffix));
   } else if (base::StartsWith(origin, kExtensionPrefix,
                               base::CompareCase::INSENSITIVE_ASCII) &&
              base::EndsWith(origin, kExtensionSlashSuffix,
                             base::CompareCase::INSENSITIVE_ASCII)) {
-    return ConvertUTF8ToJavaString(
-        env, origin.substr(0, origin.size() - strlen(kExtensionSlashSuffix)));
+    return origin.substr(0, origin.size() - strlen(kExtensionSlashSuffix));
   } else {
-    return ConvertUTF8ToJavaString(env, origin);
+    return origin;
   }
 }
 
@@ -216,27 +212,26 @@ void GetOrigins(JNIEnv* env,
       continue;
     }
 
-    const std::string embedder = settings_it.secondary_pattern.ToString();
-
-    ScopedJavaLocalRef<jstring> jembedder;
-    if (embedder != origin) {
-      jembedder = ConvertUTF8ToJavaString(env, embedder);
+    std::optional<std::string> embedder =
+        settings_it.secondary_pattern.ToString();
+    if (embedder == origin) {
+      // PermissionInfo treats null (not "") as defaulting to the origin.
+      embedder.reset();
     }
 
     seen_origins.push_back(origin);
     WebsitePreferenceBridgeJni::insertPermissionInfoIntoList(
         env, static_cast<int>(content_type), list,
-        ConvertOriginToJavaString(env, origin), jembedder,
+        StripDefaultOriginSuffix(origin), embedder,
         /*isEmbargoed=*/false);
   }
 
   // Add any origins which have a default content setting value (thus skipped
   // above), but have been automatically blocked for this permission type.
-  // We use an empty embedder since embargo doesn't care about it.
+  // We use a null embedder since embargo doesn't care about it.
   PermissionDecisionAutoBlocker* auto_blocker =
       permissions::PermissionsClient::Get()->GetPermissionDecisionAutoBlocker(
           unwrap(jbrowser_context_handle));
-  ScopedJavaLocalRef<jstring> jembedder;
 
   for (const auto& settings_it : embargo_settings) {
     const std::string origin = settings_it.primary_pattern.ToString();
@@ -249,7 +244,7 @@ void GetOrigins(JNIEnv* env,
       seen_origins.push_back(origin);
       WebsitePreferenceBridgeJni::insertPermissionInfoIntoList(
           env, static_cast<int>(content_type), list,
-          ConvertOriginToJavaString(env, origin), jembedder,
+          StripDefaultOriginSuffix(origin), /*embedder=*/std::nullopt,
           /*isEmbargoed=*/true);
     }
   }
@@ -282,15 +277,13 @@ PermissionSetting GetPermissionSettingWithEmbargo(
 }
 
 void SetPermissionSettingForOrigin(
-    JNIEnv* env,
     JavaRef<JBrowserContextHandle> jbrowser_context_handle,
     ContentSettingsType content_type,
-    JavaRef<jstring> origin,
-    JavaRef<jstring> embedder,
+    std::string_view origin,
+    std::string_view embedder,
     ContentSetting setting) {
-  GURL origin_url(ConvertJavaStringToUTF8(env, origin));
-  GURL embedder_url =
-      embedder ? GURL(ConvertJavaStringToUTF8(env, embedder)) : GURL();
+  GURL origin_url(origin);
+  GURL embedder_url(embedder);
   BrowserContext* browser_context = unwrap(jbrowser_context_handle);
 
   // FILE_SYSTEM_WRITE_GUARD only allows ASK and BLOCK.
@@ -365,30 +358,27 @@ bool IsContentSettingUserModifiable(
 }
 
 void SetEphemeralGrantForTesting(  // IN-TEST
-    JNIEnv* env,
     JavaRef<JBrowserContextHandle> jbrowser_context_handle,
     ContentSettingsType content_settings_type,
-    JavaRef<JGURL> jprimary_url,
-    JavaRef<JGURL> jsecondary_url,
+    const GURL& primary_url,
+    const GURL& secondary_url,
     const PermissionSetting& setting) {
   BrowserContext* browser_context = unwrap(jbrowser_context_handle);
   content_settings::ContentSettingConstraints constraints;
   constraints.set_session_model(
       content_settings::mojom::SessionModel::ONE_TIME);
   GetHostContentSettingsMap(browser_context)
-      ->SetPermissionSettingDefaultScope(
-          url::GURLAndroid::ToNativeGURL(env, jprimary_url),
-          url::GURLAndroid::ToNativeGURL(env, jsecondary_url),
-          content_settings_type, setting, constraints);
+      ->SetPermissionSettingDefaultScope(primary_url, secondary_url,
+                                         content_settings_type, setting,
+                                         constraints);
 }
 
 }  // anonymous namespace
 
 static bool JNI_WebsitePreferenceBridge_IsNotificationEmbargoedForOrigin(
-    JNIEnv* env,
     JavaRef<JBrowserContextHandle> jbrowser_context_handle,
-    JavaRef<jstring> origin) {
-  GURL origin_url(ConvertJavaStringToUTF8(env, origin));
+    const std::string& origin) {
+  GURL origin_url(origin);
   BrowserContext* browser_context = unwrap(jbrowser_context_handle);
   PermissionDecisionAutoBlocker* auto_blocker =
       GetPermissionDecisionAutoBlocker(browser_context);
@@ -398,9 +388,8 @@ static bool JNI_WebsitePreferenceBridge_IsNotificationEmbargoedForOrigin(
 }
 
 static void SetNotificationSettingForOrigin(
-    JNIEnv* env,
     JavaRef<JBrowserContextHandle> jbrowser_context_handle,
-    JavaRef<jstring> origin,
+    const std::string& origin,
     int32_t value) {
   // Note: For Android O+, SetNotificationSettingForOrigin is only called when:
   //  1) the "Clear & Reset" button in Site Settings is pressed,
@@ -413,7 +402,7 @@ static void SetNotificationSettingForOrigin(
   // Note: Web Notification permission behaves differently from all other
   // permission types. See https://crbug.com/416894.
   BrowserContext* browser_context = unwrap(jbrowser_context_handle);
-  GURL url = GURL(ConvertJavaStringToUTF8(env, origin));
+  GURL url(origin);
   ContentSetting setting = static_cast<ContentSetting>(value);
 
   GetPermissionDecisionAutoBlocker(browser_context)
@@ -432,11 +421,10 @@ static void SetNotificationSettingForOrigin(
 // In Android O+, Android is responsible for revoking notification settings--
 // We detect this change and explicitly report it back for UMA reporting.
 static void JNI_WebsitePreferenceBridge_ReportNotificationRevokedForOrigin(
-    JNIEnv* env,
     JavaRef<JBrowserContextHandle> jbrowser_context_handle,
-    JavaRef<jstring> origin,
+    const std::string& origin,
     int32_t new_setting_value) {
-  GURL url = GURL(ConvertJavaStringToUTF8(env, origin));
+  GURL url(origin);
 
   ContentSetting setting = static_cast<ContentSetting>(new_setting_value);
   DCHECK_NE(setting, CONTENT_SETTING_ALLOW);
@@ -452,17 +440,16 @@ JNI_WebsitePreferenceBridge_GetPermissionSettingWithEmbargo(
     JNIEnv* env,
     JavaRef<JBrowserContextHandle> jbrowser_context_handle,
     int32_t content_settings_type,
-    JavaRef<jstring> origin,
-    JavaRef<jstring> embedder) {
+    const std::string& origin,
+    const std::string& embedder) {
   ContentSettingsType type =
       static_cast<ContentSettingsType>(content_settings_type);
   CHECK(content_settings::PermissionSettingsRegistry::GetInstance()->Get(type))
       << type;
 
-  GURL requesting_origin(ConvertJavaStringToUTF8(env, origin));
-  std::string embedder_str = ConvertJavaStringToUTF8(env, embedder);
+  GURL requesting_origin(origin);
   GURL embedding_origin =
-      (embedder_str == "*") ? requesting_origin : GURL(embedder_str);
+      (embedder == "*") ? requesting_origin : GURL(embedder);
 
   content_settings::SettingInfo info;
   PermissionSetting setting = GetPermissionSettingWithEmbargo(
@@ -489,11 +476,10 @@ JNI_WebsitePreferenceBridge_GetPermissionSettingWithEmbargo(
 }
 
 static void JNI_WebsitePreferenceBridge_SetPermissionSettingForOrigin(
-    JNIEnv* env,
     JavaRef<JBrowserContextHandle> jbrowser_context_handle,
     int32_t content_settings_type,
-    JavaRef<jstring> origin,
-    JavaRef<jstring> embedder,
+    const std::string& origin,
+    const std::string& embedder,
     int32_t value) {
   ContentSettingsType type =
       static_cast<ContentSettingsType>(content_settings_type);
@@ -502,15 +488,15 @@ static void JNI_WebsitePreferenceBridge_SetPermissionSettingForOrigin(
 
   switch (type) {
     case ContentSettingsType::NOTIFICATIONS:
-      return SetNotificationSettingForOrigin(env, jbrowser_context_handle,
-                                             origin, value);
+      return SetNotificationSettingForOrigin(jbrowser_context_handle, origin,
+                                             value);
     case ContentSettingsType::MEDIASTREAM_MIC:
     case ContentSettingsType::MEDIASTREAM_CAMERA:
-      return SetPermissionSettingForOrigin(env, jbrowser_context_handle, type,
-                                           origin, nullptr,
+      return SetPermissionSettingForOrigin(jbrowser_context_handle, type,
+                                           origin, /*embedder=*/"",
                                            static_cast<ContentSetting>(value));
     default:
-      SetPermissionSettingForOrigin(env, jbrowser_context_handle, type, origin,
+      SetPermissionSettingForOrigin(jbrowser_context_handle, type, origin,
                                     embedder,
                                     static_cast<ContentSetting>(value));
   }
@@ -526,16 +512,14 @@ JNI_WebsitePreferenceBridge_CanAddExceptionsForJavascriptOptimizerSetting() {
 }
 
 static void JNI_WebsitePreferenceBridge_SetGeolocationSettingForOrigin(
-    JNIEnv* env,
     JavaRef<JBrowserContextHandle> jbrowser_context_handle,
     int32_t content_settings_type,
-    JavaRef<jstring> origin,
-    JavaRef<jstring> embedder,
+    const std::string& origin,
+    const std::string& embedder,
     int32_t approximate,
     int32_t precise) {
-  GURL origin_url(ConvertJavaStringToUTF8(env, origin));
-  GURL embedder_url =
-      embedder ? GURL(ConvertJavaStringToUTF8(env, embedder)) : GURL();
+  GURL origin_url(origin);
+  GURL embedder_url(embedder);
   ContentSettingsType type =
       static_cast<ContentSettingsType>(content_settings_type);
 
@@ -574,34 +558,31 @@ static void JNI_WebsitePreferenceBridge_SetGeolocationSettingForOrigin(
 }
 
 static void JNI_WebsitePreferenceBridge_SetEphemeralGrantForTesting(  // IN-TEST
-    JNIEnv* env,
     JavaRef<JBrowserContextHandle> jbrowser_context_handle,
     int32_t content_settings_type,
-    JavaRef<JGURL> jprimary_url,
-    JavaRef<JGURL> jsecondary_url) {
+    const GURL& primary_url,
+    const GURL& secondary_url) {
   SetEphemeralGrantForTesting(  // IN-TEST
-      env, jbrowser_context_handle,
-      static_cast<ContentSettingsType>(content_settings_type), jprimary_url,
-      jsecondary_url, ContentSetting::CONTENT_SETTING_ALLOW);
+      jbrowser_context_handle,
+      static_cast<ContentSettingsType>(content_settings_type), primary_url,
+      secondary_url, ContentSetting::CONTENT_SETTING_ALLOW);
 }
 
 static void
 JNI_WebsitePreferenceBridge_SetGeolocationEphemeralGrantForTesting(  // IN-TEST
-    JNIEnv* env,
     JavaRef<JBrowserContextHandle> jbrowser_context_handle,
-    JavaRef<JGURL> jorigin,
+    const GURL& origin,
     const GeolocationSetting& geolocation_setting) {
-  SetEphemeralGrantForTesting(env, jbrowser_context_handle,  // IN-TEST
+  SetEphemeralGrantForTesting(jbrowser_context_handle,  // IN-TEST
                               ContentSettingsType::GEOLOCATION_WITH_OPTIONS,
-                              jorigin, jorigin, geolocation_setting);
+                              origin, origin, geolocation_setting);
 }
 
 static bool JNI_WebsitePreferenceBridge_HasHeuristicDataForTesting(  // IN-TEST
-    JNIEnv* env,
     JavaRef<JBrowserContextHandle> jbrowser_context_handle,
-    JavaRef<jstring> jorigin,
+    const std::string& origin,
     int32_t content_settings_type) {
-  GURL origin_url(ConvertJavaStringToUTF8(env, jorigin));
+  GURL origin_url(origin);
   ContentSettingsType type =
       static_cast<ContentSettingsType>(content_settings_type);
   return GetPermissionActionsHistory(unwrap(jbrowser_context_handle))
@@ -610,12 +591,11 @@ static bool JNI_WebsitePreferenceBridge_HasHeuristicDataForTesting(  // IN-TEST
 
 static void
 JNI_WebsitePreferenceBridge_RecordHeuristicActionForTesting(  // IN-TEST
-    JNIEnv* env,
     JavaRef<JBrowserContextHandle> jbrowser_context_handle,
-    JavaRef<jstring> jorigin,
+    const std::string& origin,
     int32_t content_settings_type,
     int32_t action) {
-  GURL origin_url(ConvertJavaStringToUTF8(env, jorigin));
+  GURL origin_url(origin);
   ContentSettingsType type =
       static_cast<ContentSettingsType>(content_settings_type);
   GetPermissionActionsHistory(unwrap(jbrowser_context_handle))
@@ -634,20 +614,14 @@ static void JNI_WebsitePreferenceBridge_GetOriginsForPermission(
 }
 
 static bool JNI_WebsitePreferenceBridge_IsContentSettingsPatternValid(
-    JNIEnv* env,
-    JavaRef<jstring> pattern) {
-  return ContentSettingsPattern::FromString(
-             ConvertJavaStringToUTF8(env, pattern))
-      .IsValid();
+    const std::string& pattern) {
+  return ContentSettingsPattern::FromString(pattern).IsValid();
 }
 
 static bool JNI_WebsitePreferenceBridge_UrlMatchesContentSettingsPattern(
-    JNIEnv* env,
-    JavaRef<jstring> jurl,
-    JavaRef<jstring> jpattern) {
-  ContentSettingsPattern pattern = ContentSettingsPattern::FromString(
-      ConvertJavaStringToUTF8(env, jpattern));
-  return pattern.Matches(GURL(ConvertJavaStringToUTF8(env, jurl)));
+    const std::string& url,
+    const std::string& pattern) {
+  return ContentSettingsPattern::FromString(pattern).Matches(GURL(url));
 }
 
 static void JNI_WebsitePreferenceBridge_GetChosenObjects(
@@ -670,38 +644,29 @@ static void JNI_WebsitePreferenceBridge_GetChosenObjects(
     if (origin.opaque()) {
       continue;
     }
-    ScopedJavaLocalRef<jstring> jorigin =
-        ConvertUTF8ToJavaString(env, origin.Serialize());
-
-    ScopedJavaLocalRef<jstring> jname = ConvertUTF16ToJavaString(
-        env, context->GetObjectDisplayNameForUI(object->value));
-
     std::string serialized;
     bool written = base::JSONWriter::Write(object->value, &serialized);
     DCHECK(written);
-    ScopedJavaLocalRef<jstring> jserialized =
-        ConvertUTF8ToJavaString(env, serialized);
 
     bool jis_managed =
         object->source == content_settings::SettingSource::kPolicy;
 
     WebsitePreferenceBridgeJni::insertChosenObjectInfoIntoList(
-        env, list, content_settings_type, jorigin, jname, jserialized,
+        env, list, content_settings_type, origin.Serialize(),
+        context->GetObjectDisplayNameForUI(object->value), serialized,
         jis_managed);
   }
 }
 
 static void JNI_WebsitePreferenceBridge_RevokeObjectPermission(
-    JNIEnv* env,
     JavaRef<JBrowserContextHandle> jbrowser_context_handle,
     int32_t content_settings_type,
-    JavaRef<jstring> jorigin,
-    JavaRef<jstring> j_object) {
-  GURL origin(ConvertJavaStringToUTF8(env, jorigin));
+    const std::string& origin_str,
+    const std::string& object_str) {
+  GURL origin(origin_str);
   DCHECK(origin.is_valid());
   std::optional<base::Value> object =
-      base::JSONReader::Read(ConvertJavaStringToUTF8(env, j_object),
-                             base::JSON_PARSE_CHROMIUM_EXTENSIONS);
+      base::JSONReader::Read(object_str, base::JSON_PARSE_CHROMIUM_EXTENSIONS);
   DCHECK(object && object->is_dict());
   permissions::ObjectPermissionContextBase* context = GetChooserContext(
       jbrowser_context_handle,
@@ -731,12 +696,11 @@ void OnCookiesInfoReady(
       WebsitePreferenceBridgeJni::createCookiesInfoMap(env);
 
   for (const net::CanonicalCookie& cookie : entries) {
-    std::string origin = net::cookie_util::CookieOriginToURL(
-                             cookie.Domain(), cookie.SecureAttribute())
-                             .spec();
-    ScopedJavaLocalRef<jstring> java_origin =
-        ConvertUTF8ToJavaString(env, origin);
-    WebsitePreferenceBridgeJni::insertCookieIntoMap(env, map, java_origin);
+    WebsitePreferenceBridgeJni::insertCookieIntoMap(
+        env, map,
+        net::cookie_util::CookieOriginToURL(cookie.Domain(),
+                                            cookie.SecureAttribute())
+            .spec());
   }
 
   base::android::RunObjectCallbackAndroid(java_callback, map);
@@ -754,9 +718,7 @@ void OnStorageInfoReady(
     if (i->usage <= 0) {
       continue;
     }
-    ScopedJavaLocalRef<jstring> host = ConvertUTF8ToJavaString(env, i->host);
-
-    WebsitePreferenceBridgeJni::insertStorageInfoIntoList(env, list, host,
+    WebsitePreferenceBridgeJni::insertStorageInfoIntoList(env, list, i->host,
                                                           i->usage);
   }
 
@@ -804,10 +766,8 @@ void OnLocalStorageModelInfoLoaded(
 
   int i = 0;
   for (const content::StorageUsageInfo& info : local_storage_info) {
-    ScopedJavaLocalRef<jstring> java_origin =
-        ConvertUTF8ToJavaString(env, info.storage_key.origin().Serialize());
     WebsitePreferenceBridgeJni::insertLocalStorageInfoIntoMap(
-        env, map, java_origin, info.total_size_bytes,
+        env, map, info.storage_key.origin().Serialize(), info.total_size_bytes,
         important_notations[i++].second);
   }
 
@@ -824,12 +784,9 @@ void OnSharedDictionaryInfoLoaded(
   ScopedJavaLocalRef<JList<JSharedDictionaryInfo>> list =
       WebsitePreferenceBridgeJni::createSharedDictionaryInfoList(env);
   for (const auto& info : shared_dictionary_info) {
-    ScopedJavaLocalRef<jstring> java_origin = ConvertUTF8ToJavaString(
-        env, info.isolation_key.frame_origin().Serialize());
-    ScopedJavaLocalRef<jstring> java_top_frame_site = ConvertUTF8ToJavaString(
-        env, info.isolation_key.top_frame_site().Serialize());
     WebsitePreferenceBridgeJni::insertSharedDictionaryInfoIntoList(
-        env, list, java_origin, java_top_frame_site, info.total_size_bytes);
+        env, list, info.isolation_key.frame_origin().Serialize(),
+        info.isolation_key.top_frame_site().Serialize(), info.total_size_bytes);
   }
   base::android::RunObjectCallbackAndroid(java_callback, list);
 }
@@ -897,14 +854,12 @@ static void JNI_WebsitePreferenceBridge_FetchSharedDictionaryInfo(
 }
 
 static void JNI_WebsitePreferenceBridge_ClearLocalStorageData(
-    JNIEnv* env,
     JavaRef<JBrowserContextHandle> jbrowser_context_handle,
-    JavaRef<jstring> jorigin,
+    const std::string& origin,
     JavaRef<JWebsitePreferenceBridge_StorageInfoClearedCallback>
         java_callback) {
   ClearLocalStorageHelper::ClearLocalStorage(
-      unwrap(jbrowser_context_handle),
-      url::Origin::Create(GURL(ConvertJavaStringToUTF8(env, jorigin))),
+      unwrap(jbrowser_context_handle), url::Origin::Create(GURL(origin)),
       base::BindOnce(&OnLocalStorageCleared,
                      ScopedJavaGlobalRef<
                          JWebsitePreferenceBridge_StorageInfoClearedCallback>(
@@ -912,10 +867,9 @@ static void JNI_WebsitePreferenceBridge_ClearLocalStorageData(
 }
 
 static void JNI_WebsitePreferenceBridge_ClearSharedDictionary(
-    JNIEnv* env,
     JavaRef<JBrowserContextHandle> jbrowser_context_handle,
-    JavaRef<jstring> jorigin,
-    JavaRef<jstring> jtop_level_site,
+    const std::string& origin,
+    const std::string& top_level_site,
     JavaRef<JWebsitePreferenceBridge_StorageInfoClearedCallback>
         java_callback) {
   BrowserContext* browser_context = unwrap(jbrowser_context_handle);
@@ -923,9 +877,8 @@ static void JNI_WebsitePreferenceBridge_ClearSharedDictionary(
       ->GetNetworkContext()
       ->ClearSharedDictionaryCacheForIsolationKey(
           net::SharedDictionaryIsolationKey(
-              url::Origin::Create(GURL(ConvertJavaStringToUTF8(env, jorigin))),
-              net::SchemefulSite(
-                  GURL(ConvertJavaStringToUTF8(env, jtop_level_site)))),
+              url::Origin::Create(GURL(origin)),
+              net::SchemefulSite(GURL(top_level_site))),
           base::BindOnce(
               [](const ScopedJavaGlobalRef<
                   JWebsitePreferenceBridge_StorageInfoClearedCallback>&
@@ -939,13 +892,11 @@ static void JNI_WebsitePreferenceBridge_ClearSharedDictionary(
 }
 
 static void JNI_WebsitePreferenceBridge_ClearStorageData(
-    JNIEnv* env,
     JavaRef<JBrowserContextHandle> jbrowser_context_handle,
-    JavaRef<jstring> jhost,
+    const std::string& host,
     JavaRef<JWebsitePreferenceBridge_StorageInfoClearedCallback>
         java_callback) {
   BrowserContext* browser_context = unwrap(jbrowser_context_handle);
-  std::string host = ConvertJavaStringToUTF8(env, jhost);
 
   auto storage_info_fetcher =
       base::MakeRefCounted<browser_ui::StorageInfoFetcher>(browser_context);
@@ -958,11 +909,10 @@ static void JNI_WebsitePreferenceBridge_ClearStorageData(
 }
 
 static void JNI_WebsitePreferenceBridge_ClearCookieData(
-    JNIEnv* env,
     JavaRef<JBrowserContextHandle> jbrowser_context_handle,
-    JavaRef<jstring> jorigin) {
+    const std::string& origin) {
   BrowserContext* browser_context = unwrap(jbrowser_context_handle);
-  GURL url(ConvertJavaStringToUTF8(env, jorigin));
+  GURL url(origin);
 
   auto* storage_partition = browser_context->GetDefaultStoragePartition();
   auto* cookie_manager = storage_partition->GetCookieManagerForBrowserProcess();
@@ -971,22 +921,18 @@ static void JNI_WebsitePreferenceBridge_ClearCookieData(
 }
 
 static void JNI_WebsitePreferenceBridge_ClearBannerData(
-    JNIEnv* env,
     JavaRef<JBrowserContextHandle> jbrowser_context_handle,
-    JavaRef<jstring> jorigin) {
+    const std::string& origin) {
   GetHostContentSettingsMap(jbrowser_context_handle)
       ->SetWebsiteSettingDefaultScope(
-          GURL(ConvertJavaStringToUTF8(env, jorigin)), GURL(),
-          ContentSettingsType::APP_BANNER, base::Value());
+          GURL(origin), GURL(), ContentSettingsType::APP_BANNER, base::Value());
 }
 
 static void JNI_WebsitePreferenceBridge_ClearMediaLicenses(
-    JNIEnv* env,
     JavaRef<JBrowserContextHandle> jbrowser_context_handle,
-    JavaRef<jstring> jorigin) {
+    const std::string& origin_str) {
   BrowserContext* browser_context = unwrap(jbrowser_context_handle);
-  url::Origin origin =
-      url::Origin::Create(GURL(ConvertJavaStringToUTF8(env, jorigin)));
+  url::Origin origin = url::Origin::Create(GURL(origin_str));
   cdm::MediaDrmStorageImpl::ClearMatchingLicenses(
       user_prefs::UserPrefs::Get(browser_context), base::Time(),
       base::Time::Max(), base::BindRepeating(&OriginMatcher, origin),
@@ -1001,12 +947,10 @@ static bool JNI_WebsitePreferenceBridge_IsDseOrigin(
 }
 
 static bool JNI_WebsitePreferenceBridge_GetAdBlockingActivated(
-    JNIEnv* env,
     JavaRef<JBrowserContextHandle> jbrowser_context_handle,
-    JavaRef<jstring> jorigin) {
-  GURL url(ConvertJavaStringToUTF8(env, jorigin));
+    const std::string& origin) {
   return permissions::PermissionsClient::Get()->IsSubresourceFilterActivated(
-      unwrap(jbrowser_context_handle), url);
+      unwrap(jbrowser_context_handle), GURL(origin));
 }
 
 // On Android O+ notification channels are not stored in the Chrome profile
@@ -1018,10 +962,8 @@ static void JNI_WebsitePreferenceBridge_ResetNotificationsSettingsForTest(
 }
 
 static bool JNI_WebsitePreferenceBridge_IsCookieDeletionDisabled(
-    JNIEnv* env,
     JavaRef<JBrowserContextHandle> jbrowser_context_handle,
-    JavaRef<jstring> jorigin) {
-  std::string origin = ConvertJavaStringToUTF8(env, jorigin);
+    const std::string& origin) {
   return permissions::PermissionsClient::Get()->IsCookieDeletionDisabled(
       unwrap(jbrowser_context_handle), GURL(origin));
 }
@@ -1112,13 +1054,11 @@ static void JNI_WebsitePreferenceBridge_SetContentSettingEnabled(
 }
 
 static void JNI_WebsitePreferenceBridge_SetContentSettingDefaultScope(
-    JNIEnv* env,
     JavaRef<JBrowserContextHandle> jbrowser_context_handle,
     int content_settings_type,
-    JavaRef<JGURL> jprimary_url,
-    JavaRef<JGURL> jsecondary_url,
+    const GURL& primary_url,
+    const GURL& secondary_url,
     int setting) {
-  GURL primary_url = url::GURLAndroid::ToNativeGURL(env, jprimary_url);
   if (setting != CONTENT_SETTING_BLOCK) {
     GetPermissionDecisionAutoBlocker(unwrap(jbrowser_context_handle))
         ->RemoveEmbargoAndResetCounts(
@@ -1133,21 +1073,18 @@ static void JNI_WebsitePreferenceBridge_SetContentSettingDefaultScope(
 
   GetHostContentSettingsMap(jbrowser_context_handle)
       ->SetContentSettingDefaultScope(
-          primary_url, url::GURLAndroid::ToNativeGURL(env, jsecondary_url),
+          primary_url, secondary_url,
           static_cast<ContentSettingsType>(content_settings_type),
           static_cast<ContentSetting>(setting));
 }
 
 static void JNI_WebsitePreferenceBridge_SetContentSettingCustomScope(
-    JNIEnv* env,
     JavaRef<JBrowserContextHandle> jbrowser_context_handle,
     int content_settings_type,
-    JavaRef<jstring> primary_pattern,
-    JavaRef<jstring> secondary_pattern,
+    const std::string& primary_pattern,
+    const std::string& secondary_pattern,
     int setting) {
-  std::string primary_pattern_string =
-      ConvertJavaStringToUTF8(env, primary_pattern);
-  GURL primary_url(primary_pattern_string);
+  GURL primary_url(primary_pattern);
   if (setting != CONTENT_SETTING_BLOCK && primary_url.is_valid()) {
     GetPermissionDecisionAutoBlocker(unwrap(jbrowser_context_handle))
         ->RemoveEmbargoAndResetCounts(
@@ -1160,42 +1097,36 @@ static void JNI_WebsitePreferenceBridge_SetContentSettingCustomScope(
                        static_cast<ContentSettingsType>(content_settings_type));
   }
 
-  std::string secondary_pattern_string =
-      ConvertJavaStringToUTF8(env, secondary_pattern);
   GetHostContentSettingsMap(jbrowser_context_handle)
       ->SetContentSettingCustomScope(
-          ContentSettingsPattern::FromString(primary_pattern_string),
-          secondary_pattern_string.empty()
+          ContentSettingsPattern::FromString(primary_pattern),
+          secondary_pattern.empty()
               ? ContentSettingsPattern::Wildcard()
-              : ContentSettingsPattern::FromString(secondary_pattern_string),
+              : ContentSettingsPattern::FromString(secondary_pattern),
           static_cast<ContentSettingsType>(content_settings_type),
           static_cast<ContentSetting>(setting));
 }
 
 static int JNI_WebsitePreferenceBridge_GetContentSetting(
-    JNIEnv* env,
     JavaRef<JBrowserContextHandle> jbrowser_context_handle,
     int content_settings_type,
-    JavaRef<JGURL> jprimary_url,
-    JavaRef<JGURL> jsecondary_url) {
+    const GURL& primary_url,
+    const GURL& secondary_url) {
   return GetHostContentSettingsMap(jbrowser_context_handle)
       ->GetContentSetting(
-          url::GURLAndroid::ToNativeGURL(env, jprimary_url),
-          url::GURLAndroid::ToNativeGURL(env, jsecondary_url),
+          primary_url, secondary_url,
           static_cast<ContentSettingsType>(content_settings_type));
 }
 
 static bool JNI_WebsitePreferenceBridge_IsContentSettingGlobal(
-    JNIEnv* env,
     JavaRef<JBrowserContextHandle> jbrowser_context_handle,
     int content_settings_type,
-    JavaRef<JGURL> jprimary_url,
-    JavaRef<JGURL> jsecondary_url) {
+    const GURL& primary_url,
+    const GURL& secondary_url) {
   content_settings::SettingInfo setting_info;
   GetHostContentSettingsMap(jbrowser_context_handle)
       ->GetContentSetting(
-          url::GURLAndroid::ToNativeGURL(env, jprimary_url),
-          url::GURLAndroid::ToNativeGURL(env, jsecondary_url),
+          primary_url, secondary_url,
           static_cast<ContentSettingsType>(content_settings_type),
           &setting_info);
   return setting_info.primary_pattern == ContentSettingsPattern::Wildcard() &&
@@ -1221,20 +1152,19 @@ static void JNI_WebsitePreferenceBridge_GetContentSettingsExceptions(
                                       entry.metadata.expiration())
                                 : -1;
     WebsitePreferenceBridgeJni::addContentSettingExceptionToList(
-        env, list, content_settings_type, ConvertUTF8ToJavaString(env, origin),
-        ConvertUTF8ToJavaString(env, entry.secondary_pattern.ToString()),
-        entry.GetContentSetting(), static_cast<int>(entry.source),
-        hasExpiration, expirationInDays,
+        env, list, content_settings_type, origin,
+        entry.secondary_pattern.ToString(), entry.GetContentSetting(),
+        static_cast<int>(entry.source), hasExpiration, expirationInDays,
         /*is_embargoed=*/false);
   }
 
   // Add any origins which have been automatically blocked for this content
-  // setting. We use an empty embedder since embargo doesn't care about it.
+  // setting. We use a null secondary pattern since embargo doesn't care about
+  // it, and ContentSettingException maps null (not "") to the wildcard.
   std::set<GURL> embargoed_origins =
       GetPermissionDecisionAutoBlocker(browser_context)
           ->GetEmbargoedOrigins(
               static_cast<ContentSettingsType>(content_settings_type));
-  ScopedJavaLocalRef<jstring> jembedder;
   for (const GURL& embargoed_origin : embargoed_origins) {
     if (std::ranges::contains(seen_origins, embargoed_origin.spec())) {
       continue;
@@ -1242,9 +1172,8 @@ static void JNI_WebsitePreferenceBridge_GetContentSettingsExceptions(
     std::string embargoed_origin_pattern =
         ContentSettingsPattern::FromURLNoWildcard(embargoed_origin).ToString();
     WebsitePreferenceBridgeJni::addContentSettingExceptionToList(
-        env, list, content_settings_type,
-        ConvertUTF8ToJavaString(env, embargoed_origin_pattern), jembedder,
-        CONTENT_SETTING_BLOCK,
+        env, list, content_settings_type, embargoed_origin_pattern,
+        /*secondaryPattern=*/std::nullopt, CONTENT_SETTING_BLOCK,
         static_cast<int>(content_settings::ProviderType::kNone),
         /*isTemporary=*/false,
         /*expiration=*/0, /*is_embargoed=*/true);
@@ -1322,41 +1251,35 @@ static bool JNI_WebsitePreferenceBridge_GetLocationAllowedByPolicy(
           ->GetDefaultPermissionSetting(type, nullptr));
 }
 
-static ScopedJavaLocalRef<jstring>
-JNI_WebsitePreferenceBridge_ToDomainWildcardPattern(JNIEnv* env,
-                                                    JavaRef<jstring> pattern) {
-  std::string pattern_string = ConvertJavaStringToUTF8(env, pattern);
+static std::string JNI_WebsitePreferenceBridge_ToDomainWildcardPattern(
+    std::string&& pattern) {
   ContentSettingsPattern original_pattern =
-      ContentSettingsPattern::FromString(pattern_string);
+      ContentSettingsPattern::FromString(pattern);
   if (!original_pattern.IsValid()) {
-    return ScopedJavaLocalRef<jstring>(pattern);
+    return std::move(pattern);
   }
   ContentSettingsPattern domain_wildcard_pattern =
       ContentSettingsPattern::ToDomainWildcardPattern(original_pattern);
   if (domain_wildcard_pattern.IsValid()) {
-    return ConvertUTF8ToJavaString(env, domain_wildcard_pattern.ToString());
+    return domain_wildcard_pattern.ToString();
   }
   ContentSettingsPattern host_only_pattern =
       ContentSettingsPattern::ToHostOnlyPattern(original_pattern);
-  return host_only_pattern.IsValid()
-             ? ConvertUTF8ToJavaString(env, host_only_pattern.ToString())
-             : ScopedJavaLocalRef<jstring>(pattern);
+  return host_only_pattern.IsValid() ? host_only_pattern.ToString()
+                                     : std::move(pattern);
 }
 
-static ScopedJavaLocalRef<jstring>
-JNI_WebsitePreferenceBridge_ToHostOnlyPattern(JNIEnv* env,
-                                              JavaRef<jstring> pattern) {
-  std::string pattern_string = ConvertJavaStringToUTF8(env, pattern);
+static std::string JNI_WebsitePreferenceBridge_ToHostOnlyPattern(
+    std::string&& pattern) {
   ContentSettingsPattern original_pattern =
-      ContentSettingsPattern::FromString(pattern_string);
+      ContentSettingsPattern::FromString(pattern);
   if (!original_pattern.IsValid()) {
-    return ScopedJavaLocalRef<jstring>(pattern);
+    return std::move(pattern);
   }
   ContentSettingsPattern host_only_pattern =
       ContentSettingsPattern::ToHostOnlyPattern(original_pattern);
-  return host_only_pattern.IsValid()
-             ? ConvertUTF8ToJavaString(env, host_only_pattern.ToString())
-             : ScopedJavaLocalRef<jstring>(pattern);
+  return host_only_pattern.IsValid() ? host_only_pattern.ToString()
+                                     : std::move(pattern);
 }
 
 static void JNI_WebsitePreferenceBridge_RecordContentSettingsHistogram(

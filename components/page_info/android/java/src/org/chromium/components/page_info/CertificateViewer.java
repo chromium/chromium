@@ -21,6 +21,7 @@ import android.widget.TextView;
 
 import androidx.appcompat.widget.AppCompatTextView;
 
+import org.jni_zero.JniType;
 import org.jni_zero.NativeMethods;
 
 import org.chromium.base.JavaUtils;
@@ -327,32 +328,46 @@ public class CertificateViewer implements OnItemSelectedListener {
 
     @NativeMethods
     interface Natives {
+        @JniType("std::string")
         String getCertIssuedToText();
 
+        @JniType("std::string")
         String getCertInfoCommonNameText();
 
+        @JniType("std::string")
         String getCertInfoOrganizationText();
 
+        @JniType("std::string")
         String getCertInfoSerialNumberText();
 
+        @JniType("std::string")
         String getCertInfoOrganizationUnitText();
 
+        @JniType("std::string")
         String getCertIssuedByText();
 
+        @JniType("std::string")
         String getCertValidityText();
 
+        @JniType("std::string")
         String getCertIssuedOnText();
 
+        @JniType("std::string")
         String getCertExpiresOnText();
 
+        @JniType("std::string")
         String getCertFingerprintsText();
 
+        @JniType("std::string")
         String getCertSHA256FingerprintText();
 
+        @JniType("std::string")
         String getCertSHA256SPKIFingerprintText();
 
+        @JniType("std::string")
         String getCertExtensionText();
 
+        @JniType("std::string")
         String getCertSANText();
     }
 }

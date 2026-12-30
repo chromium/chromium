@@ -144,13 +144,13 @@ public class PageInfoConnectionSecurityController implements PageInfoSubpageCont
     public void setSecurityDescription(
             int iconResId,
             int iconTint,
-            String summary,
-            String details,
+            @JniType("std::u16string") String summary,
+            @JniType("std::u16string") String details,
             boolean showResetDecisionsLabel,
             @JniType("std::vector<std::string>") byte[][] certChain,
             boolean isCert1Qwac,
             @JniType("std::vector<std::string>") byte[][] twoQwacCertChain,
-            String qwacIdentity) {
+            @JniType("std::u16string") String qwacIdentity) {
         mViewParams.iconResId = iconResId;
         mViewParams.iconTint = iconTint;
 
@@ -224,7 +224,7 @@ public class PageInfoConnectionSecurityController implements PageInfoSubpageCont
     public interface Natives {
         JniUniquePtr<NativeConnectionSecurityControllerAndroid> init(
                 PageInfoConnectionSecurityController controller,
-                WebContents webContents,
+                @JniType("content::WebContents*") WebContents webContents,
                 @PageInfoSurface int surface);
 
         void loadIdentityInfo(JniPtr<NativeConnectionSecurityControllerAndroid> self);

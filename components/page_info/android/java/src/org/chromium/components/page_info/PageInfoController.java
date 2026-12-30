@@ -422,7 +422,11 @@ public class PageInfoController
      */
     @CalledByNative
     private void addPermissionSection(
-            String name, String nameMidSentence, int type, boolean allowed, boolean requested) {
+            @JniType("std::u16string") String name,
+            @JniType("std::u16string") String nameMidSentence,
+            int type,
+            boolean allowed,
+            boolean requested) {
         mPermissionParamsListBuilder.addPermissionEntry(
                 name, nameMidSentence, type, allowed, requested);
     }
@@ -441,7 +445,8 @@ public class PageInfoController
      * configures the suspicious site UI.
      */
     @CalledByNative
-    public void setSuspiciousSiteUi(String summary, String details) {
+    public void setSuspiciousSiteUi(
+            @JniType("std::u16string") String summary, @JniType("std::u16string") String details) {
         mIsSuspiciousSite = true;
         mConnectionController.setSuspiciousSiteDescription(summary, details);
         // Synchronize suspicious site state to native controller. In production this is set by
@@ -482,7 +487,7 @@ public class PageInfoController
      * info.
      */
     @CalledByNative
-    private void showOpenSecurityPageButton(String summary) {
+    private void showOpenSecurityPageButton(@JniType("std::u16string") String summary) {
         mConnectionSecurityController.showSecurityPageButton(summary);
     }
 
@@ -731,7 +736,7 @@ public class PageInfoController
     interface Natives {
         @Nullable JniUniquePtr<NativePageInfoControllerAndroid> init(
                 PageInfoController controller,
-                WebContents webContents,
+                @JniType("content::WebContents*") WebContents webContents,
                 @PageInfoSurface int surface);
 
         void recordPageInfoAction(JniPtr<NativePageInfoControllerAndroid> self, int action);

@@ -28,7 +28,6 @@
 #include "components/page_info/android/jni_headers/PageInfoConnectionSecurityController_jni.h"
 #include "ui/base/l10n/l10n_util.h"
 
-using base::android::ConvertUTF16ToJavaString;
 using jni_zero::JavaRef;
 using net::x509_util::CryptoBufferAsStringPiece;
 
@@ -36,12 +35,10 @@ using net::x509_util::CryptoBufferAsStringPiece;
 static jni_zero::JniUniquePtr<ConnectionSecurityControllerAndroid>
 JNI_PageInfoConnectionSecurityController_Init(
     JavaRef<JPageInfoConnectionSecurityController> obj,
-    JavaRef<JWebContents> java_web_contents,
+    content::WebContents* web_contents,
     int32_t surface) {
   CHECK_GE(surface, 0);
   CHECK_LE(surface, static_cast<int32_t>(PageInfo::Surface::kMaxValue));
-  content::WebContents* web_contents =
-      content::WebContents::FromJavaWebContents(java_web_contents);
   return jni_zero::MakeUnique<ConnectionSecurityControllerAndroid>(
       obj, web_contents, static_cast<PageInfo::Surface>(surface));
 }
@@ -126,11 +123,10 @@ void ConnectionSecurityControllerAndroid::SetIdentityInfo(
   }
 
   controller_jobject_->setSecurityDescription(
-      env, icon_id, icon_color_id,
-      ConvertUTF16ToJavaString(env, security_description->summary),
-      ConvertUTF16ToJavaString(env, security_description->details),
+      env, icon_id, icon_color_id, security_description->summary,
+      security_description->details,
       identity_info.show_ssl_decision_revoke_button, cert_chain, is_1qwac,
-      two_qwac_chain, ConvertUTF16ToJavaString(env, qwac_identity));
+      two_qwac_chain, qwac_identity);
 }
 
 void ConnectionSecurityControllerAndroid::ResetCertDecisions() {

@@ -4,7 +4,6 @@
 
 #include "components/permissions/android/permission_prompt/permission_dialog.h"
 
-#include "base/android/jni_string.h"
 #include "components/permissions/android/permission_prompt/permission_dialog_delegate.h"
 #include "components/permissions/permission_prompt_observer.h"
 #include "components/strings/grit/components_strings.h"
@@ -12,8 +11,6 @@
 #include "ui/strings/grit/ui_strings.h"
 
 namespace permissions {
-
-using base::android::ConvertUTF16ToJavaString;
 
 PermissionDialog::PermissionDialog(content::WebContents* web_contents,
                                    Delegate* delegate)
