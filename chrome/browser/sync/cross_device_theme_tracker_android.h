@@ -17,7 +17,6 @@
 #include "components/sync/protocol/theme_android_specifics.pb.h"
 #include "components/themes/cross_device/cross_device_theme_tracker.h"
 #include "third_party/jni_zero/jni_zero.h"
-#include "third_party/jni_zero/system_jni/List_shared_jni.h"
 #include "third_party/skia/include/core/SkColor.h"
 
 namespace themes {

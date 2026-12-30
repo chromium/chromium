@@ -20,8 +20,7 @@
 #include "build/build_config.h"
 
 #if BUILDFLAG(IS_ANDROID)
-// Provides JParcelFileDescriptor (ParcelFileDescriptor.class cannot be added
-// to system_jni yet due to a Java_ParcelFileDescriptor_dup collision).
+// Provides JParcelFileDescriptor.
 #include "base/content_uri_utils_jni/ContentUriUtils_shared_jni.h"
 #include "third_party/jni_zero/jni_zero.h"
 #endif

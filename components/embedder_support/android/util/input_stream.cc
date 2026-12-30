@@ -47,7 +47,7 @@ int InputStream::GetIntermediateBufferSize() {
   return kBufferSize.Get();
 }
 
-// TODO: Use unsafe version for all Java_InputStream methods in this file
+// TODO: Use unsafe version for all InputStreamUtilJni methods in this file
 // once BUG 157880 is fixed and implement graceful exception handling.
 
 InputStream::InputStream() = default;

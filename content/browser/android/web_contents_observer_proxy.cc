@@ -145,7 +145,7 @@ void WebContentsObserverProxy::DidRedirectNavigation(
 void WebContentsObserverProxy::DidFinishNavigation(
     NavigationHandle* navigation_handle) {
   // Remove after fixing https://crbug/905461.
-  TRACE_EVENT0("browser", "Java_WebContentsObserverProxy_didFinishNavigation");
+  TRACE_EVENT("browser", "WebContentsObserverProxy::DidFinishNavigation");
 
   if (navigation_handle->IsInPrimaryMainFrame()) {
     base::trace_event::EmitNamedTrigger("did-finish-navigation-in-pmf");

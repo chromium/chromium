@@ -17,7 +17,6 @@
 #include "third_party/abseil-cpp/absl/functional/overload.h"
 #include "third_party/jni_zero/default_conversions.h"
 #include "third_party/jni_zero/jni_zero.h"
-#include "third_party/jni_zero/system_jni/List_jni.h"
 #include "third_party/skia/include/core/SkColor.h"
 #include "ui/base/mojom/themes.mojom-shared.h"
 
