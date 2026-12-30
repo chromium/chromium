@@ -509,6 +509,15 @@ bool EditableCombobox::GetNeedsNotificationWhenVisibleBoundsChange() const {
 }
 
 void EditableCombobox::OnVisibleBoundsChanged() {
+  if (!menu_runner_) {
+    return;
+  }
+  // This is also called when an ancestor's bounds change without moving this
+  // view, e.g. when a sibling of an ancestor is shown.
+  if (GetWidget() &&
+      GetVisibleBoundsInScreen() == menu_visible_bounds_in_screen_) {
+    return;
+  }
   CloseMenu();
 }
 
@@ -675,12 +684,19 @@ void EditableCombobox::ShowDropDownMenu(ui::mojom::MenuSourceType source_type) {
   View::ConvertPointToScreen(this, &menu_position);
   gfx::Rect bounds(menu_position, local_bounds.size());
 
+  menu_visible_bounds_in_screen_ = GetVisibleBoundsInScreen();
   menu_runner_ = std::make_unique<MenuRunner>(
       menu_model_.get(), MenuRunner::EDITABLE_COMBOBOX,
       base::BindRepeating(&EditableCombobox::CloseMenu,
                           base::Unretained(this)));
   menu_runner_->RunMenuAt(GetWidget(), nullptr, bounds,
                           MenuAnchorPosition::kTopLeft, source_type);
+}
+
+gfx::Rect EditableCombobox::GetVisibleBoundsInScreen() const {
+  gfx::Rect bounds = GetVisibleBounds();
+  ConvertRectToScreen(this, &bounds);
+  return bounds;
 }
 
 void EditableCombobox::UpdateTextfieldInsets() {

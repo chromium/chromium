@@ -465,6 +465,30 @@ TEST_F(EditableComboboxTest, RemovingParentOfControlWhileMenuOpenClosesMenu) {
   parent_of_combobox_ = nullptr;
 }
 
+TEST_F(EditableComboboxTest, ResizingParentWithoutMovingControlKeepsMenuOpen) {
+  InitEditableCombobox();
+  ClickArrow();
+  ASSERT_TRUE(IsMenuOpen());
+
+  // The parent grows, but the combobox stays where it is.
+  parent_of_combobox_->SetBoundsRect(gfx::Rect(0, 0, 600, 100));
+  EXPECT_TRUE(IsMenuOpen());
+
+  // Moving the parent moves the combobox, which closes the menu.
+  parent_of_combobox_->SetBoundsRect(gfx::Rect(0, 50, 600, 100));
+  EXPECT_FALSE(IsMenuOpen());
+}
+
+TEST_F(EditableComboboxTest, ClippingControlClosesMenu) {
+  InitEditableCombobox();
+  ClickArrow();
+  ASSERT_TRUE(IsMenuOpen());
+
+  // The parent shrinks and clips the combobox without moving it.
+  parent_of_combobox_->SetBoundsRect(gfx::Rect(0, 0, 200, 40));
+  EXPECT_FALSE(IsMenuOpen());
+}
+
 TEST_F(EditableComboboxTest, LeftOrRightKeysMoveInTextfield) {
   InitEditableCombobox();
   FocusTextfield();

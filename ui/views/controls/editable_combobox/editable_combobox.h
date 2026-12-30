@@ -21,6 +21,7 @@
 #include "ui/base/models/combobox_model.h"
 #include "ui/base/models/image_model.h"
 #include "ui/base/mojom/menu_source_type.mojom.h"
+#include "ui/gfx/geometry/rect.h"
 #include "ui/views/controls/textfield/textfield_controller.h"
 #include "ui/views/layout/animating_layout_manager.h"
 #include "ui/views/layout/box_layout_view.h"
@@ -176,6 +177,8 @@ class VIEWS_EXPORT EditableCombobox : public View,
   // controls container.
   void UpdateTextfieldInsets();
 
+  gfx::Rect GetVisibleBoundsInScreen() const;
+
   // These are for unit tests to get data from private implementation classes.
   const ui::MenuModel* GetMenuModelForTesting() const;
   std::u16string GetItemTextForTesting(size_t index) const;
@@ -237,6 +240,10 @@ class VIEWS_EXPORT EditableCombobox : public View,
 
   // Set while the drop-down is showing.
   std::unique_ptr<MenuRunner> menu_runner_;
+
+  // The visible bounds of this view in screen coordinates when the drop-down
+  // was shown.
+  gfx::Rect menu_visible_bounds_in_screen_;
 
   base::RepeatingClosure content_changed_callback_;
 
