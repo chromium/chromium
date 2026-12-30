@@ -138,6 +138,10 @@ ASH_EXPORT std::vector<ui::LayerAnimationSequence*>
 CreateBrightnessGrayscaleAnimationSequence(float target_value,
                                            base::TimeDelta duration);
 
+// Minimum scale of the minimize animation's target transform. Keeps the
+// transform invertible when the target rect has zero width or height.
+inline constexpr float kMinimizeAnimationMinScale = 0.001f;
+
 // Returns the approximate bounds to which |window| will be animated when it
 // is minimized. The bounds are approximate because the minimize animation
 // involves rotation.

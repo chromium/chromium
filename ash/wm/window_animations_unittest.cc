@@ -10,8 +10,12 @@
 #include "ash/constants/ash_features.h"
 #include "ash/public/cpp/keyboard/keyboard_switches.h"
 #include "ash/public/cpp/shelf_config.h"
+#include "ash/public/cpp/shelf_model.h"
+#include "ash/public/cpp/shelf_types.h"
 #include "ash/public/cpp/shell_window_ids.h"
+#include "ash/public/cpp/test/test_shelf_item_delegate.h"
 #include "ash/public/cpp/window_animation_types.h"
+#include "ash/public/cpp/window_properties.h"
 #include "ash/shell.h"
 #include "ash/test/ash_test_base.h"
 #include "ash/wm/window_state.h"
@@ -30,6 +34,7 @@
 #include "ui/base/mojom/window_show_state.mojom.h"
 #include "ui/compositor/compositor.h"
 #include "ui/compositor/layer.h"
+#include "ui/compositor/layer_animation_element.h"
 #include "ui/compositor/layer_animation_observer.h"
 #include "ui/compositor/layer_animation_sequence.h"
 #include "ui/compositor/layer_animator.h"
@@ -41,9 +46,15 @@
 #include "ui/compositor/test/test_utils.h"
 #include "ui/gfx/animation/animation_test_api.h"
 #include "ui/gfx/animation/tween.h"
+#include "ui/gfx/geometry/decomposed_transform.h"
+#include "ui/gfx/geometry/rect_f.h"
+#include "ui/gfx/geometry/test/geometry_util.h"
+#include "ui/gfx/geometry/transform.h"
+#include "ui/gfx/geometry/transform_util.h"
 #include "ui/gfx/scoped_animation_duration_scale_mode.h"
 #include "ui/views/widget/unique_widget_ptr.h"
 #include "ui/views/widget/widget.h"
+#include "ui/wm/core/coordinate_conversion.h"
 #include "ui/wm/core/scoped_animation_disabler.h"
 #include "ui/wm/core/window_animations.h"
 #include "ui/wm/core/window_util.h"
@@ -1292,6 +1303,111 @@ TEST_F(WindowAnimationsTest, ShowAfterHideWithScopedAnimationDisabler) {
   window->Show();
   EXPECT_TRUE(window->layer()->visible());
   EXPECT_EQ(1.0f, window->layer()->opacity());
+}
+
+namespace {
+
+// Minimizes and unminimizes `window`, and verifies that both use a threaded
+// transform animation, that minimize animates to `expected_transform`, and that
+// unminimize animates from `expected_transform` back to identity.
+void MinimizeAndUnminimizeAndVerifyTransform(
+    aura::Window* window,
+    const gfx::Transform& expected_transform) {
+  constexpr float kTolerance = 1e-4f;
+  // Threaded transform animations require a decomposable transform.
+  ASSERT_TRUE(expected_transform.Decompose().has_value());
+
+  // Minimize: the detached hiding layer animates to `expected_transform`.
+  ui::Layer* hiding_layer = window->layer();
+  WindowState::Get(window)->Minimize();
+  ASSERT_NE(hiding_layer, window->layer());
+  {
+    ui::LayerAnimatorTestController controller(hiding_layer->GetAnimator());
+    ui::LayerAnimationSequence* sequence =
+        controller.GetRunningSequence(ui::LayerAnimationElement::TRANSFORM);
+    ASSERT_TRUE(sequence);
+    EXPECT_TRUE(sequence->IsFirstElementThreaded(hiding_layer));
+
+    ui::LayerAnimationElement::TargetValue target(hiding_layer);
+    sequence->GetTargetValue(&target);
+    EXPECT_TRANSFORM_NEAR(expected_transform, target.transform, kTolerance);
+    // The transform is reset to identity after the minimize animation.
+    EXPECT_TRUE(hiding_layer->GetTargetTransform().IsIdentity());
+  }
+  hiding_layer->GetAnimator()->StopAnimating();
+
+  // Unminimize: starts from `expected_transform` and animates to identity.
+  WindowState::Get(window)->Unminimize();
+  ui::Layer* layer = window->layer();
+  {
+    ui::LayerAnimatorTestController controller(layer->GetAnimator());
+    ui::LayerAnimationSequence* sequence =
+        controller.GetRunningSequence(ui::LayerAnimationElement::TRANSFORM);
+    ASSERT_TRUE(sequence);
+    EXPECT_TRUE(sequence->IsFirstElementThreaded(layer));
+    EXPECT_TRANSFORM_NEAR(expected_transform, layer->transform(), kTolerance);
+    EXPECT_TRUE(layer->GetTargetTransform().IsIdentity());
+  }
+  layer->GetAnimator()->StopAnimating();
+  EXPECT_TRUE(layer->transform().IsIdentity());
+  EXPECT_EQ(1.0f, layer->opacity());
+}
+
+}  // namespace
+
+// Verifies that minimize and unminimize use threaded transform animations and
+// clamp the scale so the transform stays decomposable when the target shelf
+// rect is empty (e.g. no shelf item).
+TEST_F(WindowAnimationsTest, MinimizeAndUnminimizeToEmptyTarget) {
+  gfx::ScopedAnimationDurationScaleMode animation_scale_mode(
+      gfx::ScopedAnimationDurationScaleMode::NORMAL_DURATION);
+
+  std::unique_ptr<aura::Window> window(CreateTestWindowInShell(
+      {.bounds = {100, 100, 400, 300}, .window_id = 0}));
+  window->Show();
+  window->layer()->GetAnimator()->StopAnimating();
+
+  gfx::Rect target_bounds =
+      GetMinimizeAnimationTargetBoundsInScreen(window.get());
+  ASSERT_TRUE(target_bounds.IsEmpty());
+  ::wm::ConvertRectFromScreen(window->parent(), &target_bounds);
+
+  gfx::Transform expected_transform;
+  expected_transform.Translate(target_bounds.origin() -
+                               window->bounds().origin());
+  expected_transform.Scale(kMinimizeAnimationMinScale,
+                           kMinimizeAnimationMinScale);
+  MinimizeAndUnminimizeAndVerifyTransform(window.get(), expected_transform);
+}
+
+// Verifies that minimize and unminimize animate to and from a visible shelf
+// icon using threaded transform animations.
+TEST_F(WindowAnimationsTest, MinimizeAndUnminimizeToShelfIcon) {
+  gfx::ScopedAnimationDurationScaleMode animation_scale_mode(
+      gfx::ScopedAnimationDurationScaleMode::NORMAL_DURATION);
+
+  std::unique_ptr<aura::Window> window(CreateTestWindowInShell(
+      {.bounds = {100, 100, 400, 300}, .window_id = 0}));
+  const ShelfID shelf_id("test_app");
+  window->SetProperty(kShelfIDKey, shelf_id.Serialize());
+  ShelfItem item;
+  item.id = shelf_id;
+  item.type = TYPE_APP;
+  item.status = STATUS_RUNNING;
+  item.title = u"Test";
+  ShelfModel::Get()->Add(item,
+                         std::make_unique<TestShelfItemDelegate>(item.id));
+  window->Show();
+  window->layer()->GetAnimator()->StopAnimating();
+
+  gfx::Rect target_bounds =
+      GetMinimizeAnimationTargetBoundsInScreen(window.get());
+  ASSERT_FALSE(target_bounds.IsEmpty());
+  ::wm::ConvertRectFromScreen(window->parent(), &target_bounds);
+
+  MinimizeAndUnminimizeAndVerifyTransform(
+      window.get(), gfx::TransformBetweenRects(gfx::RectF(window->bounds()),
+                                               gfx::RectF(target_bounds)));
 }
 
 }  // namespace ash

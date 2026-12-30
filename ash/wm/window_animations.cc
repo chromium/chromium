@@ -50,10 +50,10 @@
 #include "ui/display/display.h"
 #include "ui/display/screen.h"
 #include "ui/gfx/geometry/point.h"
+#include "ui/gfx/geometry/rect_f.h"
 #include "ui/gfx/geometry/transform.h"
 #include "ui/gfx/geometry/transform_util.h"
 #include "ui/gfx/geometry/vector2d_f.h"
-#include "ui/gfx/interpolated_transform.h"
 #include "ui/wm/core/coordinate_conversion.h"
 #include "ui/wm/core/shadow_types.h"
 #include "ui/wm/core/window_animations.h"
@@ -429,52 +429,33 @@ void CrossFadeAnimationInternal(
   }
 }
 
-}  // namespace
-
-void SetTransformForScaleAnimation(ui::Layer* layer,
-                                   LayerScaleAnimationDirection type) {
-  // Scales for windows above and below the current workspace.
-  constexpr float kLayerScaleAboveSize = 1.1f;
-  constexpr float kLayerScaleBelowSize = .9f;
-
-  const float scale = type == LAYER_SCALE_ANIMATION_ABOVE
-                          ? kLayerScaleAboveSize
-                          : kLayerScaleBelowSize;
-  gfx::Transform transform;
-  transform.Translate(-layer->bounds().width() * (scale - 1.0f) / 2,
-                      -layer->bounds().height() * (scale - 1.0f) / 2);
-  transform.Scale(scale, scale);
-  layer->SetTransform(transform);
-}
-
-void AddLayerAnimationsForMinimize(aura::Window* window, bool show) {
-  // Recalculate the transform at restore time since the launcher item may have
-  // moved while the window was minimized.
-  gfx::Rect bounds = window->bounds();
+gfx::Transform ComputeMinimizeTransform(aura::Window* window) {
+  const gfx::RectF bounds(window->bounds());
+  if (bounds.IsEmpty()) {
+    return gfx::Transform();
+  }
   gfx::Rect target_bounds = GetMinimizeAnimationTargetBoundsInScreen(window);
   ::wm::ConvertRectFromScreen(window->parent(), &target_bounds);
 
-  float scale_x = static_cast<float>(target_bounds.width()) / bounds.width();
-  float scale_y = static_cast<float>(target_bounds.height()) / bounds.height();
+  // Clamp the target size so the transform remains invertible and
+  // `gfx::Transform::Decompose()` succeeds for threaded transform animations
+  // even when `target_bounds` has zero width or height (e.g. auto-hidden shelf
+  // or no shelf item).
+  gfx::RectF target(target_bounds);
+  target.set_width(
+      std::max(target.width(), bounds.width() * kMinimizeAnimationMinScale));
+  target.set_height(
+      std::max(target.height(), bounds.height() * kMinimizeAnimationMinScale));
+  return gfx::TransformBetweenRects(bounds, target);
+}
 
-  std::unique_ptr<ui::InterpolatedTransform> scale =
-      std::make_unique<ui::InterpolatedScale>(
-          gfx::Point3F(1, 1, 1), gfx::Point3F(scale_x, scale_y, 1));
-
-  std::unique_ptr<ui::InterpolatedTransform> translation =
-      std::make_unique<ui::InterpolatedTranslation>(
-          gfx::PointF(), gfx::PointF(target_bounds.x() - bounds.x(),
-                                     target_bounds.y() - bounds.y()));
-
-  scale->SetChild(std::move(translation));
-  scale->SetReversed(show);
-
+void AddLayerAnimationsForMinimize(aura::Window* window, bool show) {
   base::TimeDelta duration =
       window->layer()->GetAnimator()->GetTransitionDuration();
 
   std::unique_ptr<ui::LayerAnimationElement> transition =
-      ui::LayerAnimationElement::CreateInterpolatedTransformElement(
-          std::move(scale), duration);
+      ui::LayerAnimationElement::CreateTransformElement(
+          show ? gfx::Transform() : ComputeMinimizeTransform(window), duration);
 
   transition->set_tween_type(show ? gfx::Tween::EASE_IN
                                   : gfx::Tween::EASE_IN_OUT);
@@ -497,14 +478,37 @@ void AddLayerAnimationsForMinimize(aura::Window* window, bool show) {
                                                           duration / 4)));
 
   // Reset the transform to identity when the minimize animation is completed.
-  window->layer()->GetAnimator()->ScheduleAnimation(
-      new ui::LayerAnimationSequence(
-          ui::LayerAnimationElement::CreateTransformElement(
-              gfx::Transform(), base::TimeDelta())));
+  if (!show) {
+    window->layer()->GetAnimator()->ScheduleAnimation(
+        new ui::LayerAnimationSequence(
+            ui::LayerAnimationElement::CreateTransformElement(
+                gfx::Transform(), base::TimeDelta())));
+  }
+}
+
+}  // namespace
+
+void SetTransformForScaleAnimation(ui::Layer* layer,
+                                   LayerScaleAnimationDirection type) {
+  // Scales for windows above and below the current workspace.
+  constexpr float kLayerScaleAboveSize = 1.1f;
+  constexpr float kLayerScaleBelowSize = .9f;
+
+  const float scale = type == LAYER_SCALE_ANIMATION_ABOVE
+                          ? kLayerScaleAboveSize
+                          : kLayerScaleBelowSize;
+  gfx::Transform transform;
+  transform.Translate(-layer->bounds().width() * (scale - 1.0f) / 2,
+                      -layer->bounds().height() * (scale - 1.0f) / 2);
+  transform.Scale(scale, scale);
+  layer->SetTransform(transform);
 }
 
 void AnimateShowWindow_Minimize(aura::Window* window) {
   window->layer()->SetOpacity(kWindowAnimation_HideOpacity);
+  // Recalculate the transform at restore time since the launcher item may have
+  // moved while the window was minimized.
+  window->layer()->SetTransform(ComputeMinimizeTransform(window));
   ui::ScopedLayerAnimationSettings settings(window->layer()->GetAnimator());
   ui::AnimationThroughputReporter reporter(
       settings.GetAnimator(),
