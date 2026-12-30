@@ -539,6 +539,62 @@ private let MojoGoldenObserverRouterListenerGenerator = CodeGenerator(
     b.callMethod("addListener", on: listenerHost, withArgs: [callback])
 }
 
+/// Converts a pending remote into a callable `Remote` using the bind builtin
+/// (which only changes its Fuzzilli type), and hides the pending remote so
+/// Fuzzilli does not re-bind it or send it (consuming the aliased endpoint).
+private let MojoBindGoldenPrimaryPendingRemoteGenerator = CodeGenerator(
+    "MojoBindGoldenPrimaryPendingRemoteGenerator",
+) { b in
+    guard let pendingRemote = b.randomVariable(
+        ofType: .jsGoldenPrimaryPendingRemote) else { return }
+    b.callFunction(
+        b.createNamedVariable(forBuiltin: "bindGoldenPrimaryPendingRemote"),
+        withArgs: [pendingRemote])
+    b.hide(pendingRemote)
+}
+
+/// Converts a pending remote into a callable `Remote` using the bind builtin
+/// (which only changes its Fuzzilli type), and hides the pending remote so
+/// Fuzzilli does not re-bind it or send it (consuming the aliased endpoint).
+private let MojoBindGoldenMiddlePendingRemoteGenerator = CodeGenerator(
+    "MojoBindGoldenMiddlePendingRemoteGenerator",
+) { b in
+    guard let pendingRemote = b.randomVariable(
+        ofType: .jsGoldenMiddlePendingRemote) else { return }
+    b.callFunction(
+        b.createNamedVariable(forBuiltin: "bindGoldenMiddlePendingRemote"),
+        withArgs: [pendingRemote])
+    b.hide(pendingRemote)
+}
+
+/// Converts a pending remote into a callable `Remote` using the bind builtin
+/// (which only changes its Fuzzilli type), and hides the pending remote so
+/// Fuzzilli does not re-bind it or send it (consuming the aliased endpoint).
+private let MojoBindGoldenLeafPendingRemoteGenerator = CodeGenerator(
+    "MojoBindGoldenLeafPendingRemoteGenerator",
+) { b in
+    guard let pendingRemote = b.randomVariable(
+        ofType: .jsGoldenLeafPendingRemote) else { return }
+    b.callFunction(
+        b.createNamedVariable(forBuiltin: "bindGoldenLeafPendingRemote"),
+        withArgs: [pendingRemote])
+    b.hide(pendingRemote)
+}
+
+/// Converts a pending remote into a callable `Remote` using the bind builtin
+/// (which only changes its Fuzzilli type), and hides the pending remote so
+/// Fuzzilli does not re-bind it or send it (consuming the aliased endpoint).
+private let MojoBindGoldenNonPrimaryRootPendingRemoteGenerator = CodeGenerator(
+    "MojoBindGoldenNonPrimaryRootPendingRemoteGenerator",
+) { b in
+    guard let pendingRemote = b.randomVariable(
+        ofType: .jsGoldenNonPrimaryRootPendingRemote) else { return }
+    b.callFunction(
+        b.createNamedVariable(forBuiltin: "bindGoldenNonPrimaryRootPendingRemote"),
+        withArgs: [pendingRemote])
+    b.hide(pendingRemote)
+}
+
 /// Awaits a call to `method` on `remote` and returns the remote at `path` in
 /// the reply. Replies may hold null structs, unset union fields and null
 /// remotes, so the call and the property retrievals use optional chaining: the
@@ -695,6 +751,14 @@ private let mojoBuiltins: [String: ILType] = [
        .constructor([] => .jsGoldenMiddleRemote),
     "golden.LeafRemote":
        .constructor([] => .jsGoldenLeafRemote),
+    "bindGoldenPrimaryPendingRemote":
+       .function([.plain(.jsGoldenPrimaryPendingRemote)] => .jsGoldenPrimaryRemote),
+    "bindGoldenMiddlePendingRemote":
+       .function([.plain(.jsGoldenMiddlePendingRemote)] => .jsGoldenMiddleRemote),
+    "bindGoldenLeafPendingRemote":
+       .function([.plain(.jsGoldenLeafPendingRemote)] => .jsGoldenLeafRemote),
+    "bindGoldenNonPrimaryRootPendingRemote":
+       .function([.plain(.jsGoldenNonPrimaryRootPendingRemote)] => .jsGoldenNonPrimaryRootRemote),
     "golden.ObserverCallbackRouter":
        .constructor([] => .jsGoldenObserverCallbackRouter),
 ]
@@ -747,6 +811,10 @@ let mojoPrimaryProfile = Profile(
                 }
                 return undefined;
             };
+        function bindGoldenPrimaryPendingRemote(pendingRemote) { return pendingRemote; }
+        function bindGoldenMiddlePendingRemote(pendingRemote) { return pendingRemote; }
+        function bindGoldenLeafPendingRemote(pendingRemote) { return pendingRemote; }
+        function bindGoldenNonPrimaryRootPendingRemote(pendingRemote) { return pendingRemote; }
         // --- End program prefix ---
         """,
     codeSuffix: """
@@ -790,6 +858,10 @@ let mojoPrimaryProfile = Profile(
         (MojoMethodCallGenerator, 10000),
         (MojoPropertyRetrievalGenerator, 10000),
         (MojoGoldenObserverRouterListenerGenerator, 5000),
+        (MojoBindGoldenPrimaryPendingRemoteGenerator, 1250),
+        (MojoBindGoldenMiddlePendingRemoteGenerator, 1250),
+        (MojoBindGoldenLeafPendingRemoteGenerator, 1250),
+        (MojoBindGoldenNonPrimaryRootPendingRemoteGenerator, 1250),
         (MojoReplyChain1Generator, 833),
         (MojoReplyChain2Generator, 833),
         (MojoReplyChain3Generator, 833),

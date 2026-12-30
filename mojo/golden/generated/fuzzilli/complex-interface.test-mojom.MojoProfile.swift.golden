@@ -2023,6 +2023,118 @@ private let MojoGoldenReceiverFromBrowserRouterListenerGenerator = CodeGenerator
     b.callMethod("addListener", on: listenerHost, withArgs: [callback])
 }
 
+/// Converts a pending remote into a callable `Remote` using the bind builtin
+/// (which only changes its Fuzzilli type), and hides the pending remote so
+/// Fuzzilli does not re-bind it or send it (consuming the aliased endpoint).
+private let MojoBindGoldenRemoteFromBrowserViaRemoteFromJsPendingRemoteGenerator = CodeGenerator(
+    "MojoBindGoldenRemoteFromBrowserViaRemoteFromJsPendingRemoteGenerator",
+) { b in
+    guard let pendingRemote = b.randomVariable(
+        ofType: .jsGoldenRemoteFromBrowserViaRemoteFromJsPendingRemote) else { return }
+    b.callFunction(
+        b.createNamedVariable(forBuiltin: "bindGoldenRemoteFromBrowserViaRemoteFromJsPendingRemote"),
+        withArgs: [pendingRemote])
+    b.hide(pendingRemote)
+}
+
+/// Converts a pending remote into a callable `Remote` using the bind builtin
+/// (which only changes its Fuzzilli type), and hides the pending remote so
+/// Fuzzilli does not re-bind it or send it (consuming the aliased endpoint).
+private let MojoBindGoldenRemoteFromBrowserViaReceiverFromJsPendingRemoteGenerator = CodeGenerator(
+    "MojoBindGoldenRemoteFromBrowserViaReceiverFromJsPendingRemoteGenerator",
+) { b in
+    guard let pendingRemote = b.randomVariable(
+        ofType: .jsGoldenRemoteFromBrowserViaReceiverFromJsPendingRemote) else { return }
+    b.callFunction(
+        b.createNamedVariable(forBuiltin: "bindGoldenRemoteFromBrowserViaReceiverFromJsPendingRemote"),
+        withArgs: [pendingRemote])
+    b.hide(pendingRemote)
+}
+
+/// Converts a pending remote into a callable `Remote` using the bind builtin
+/// (which only changes its Fuzzilli type), and hides the pending remote so
+/// Fuzzilli does not re-bind it or send it (consuming the aliased endpoint).
+private let MojoBindGoldenRemoteFromBrowserPendingRemoteGenerator = CodeGenerator(
+    "MojoBindGoldenRemoteFromBrowserPendingRemoteGenerator",
+) { b in
+    guard let pendingRemote = b.randomVariable(
+        ofType: .jsGoldenRemoteFromBrowserPendingRemote) else { return }
+    b.callFunction(
+        b.createNamedVariable(forBuiltin: "bindGoldenRemoteFromBrowserPendingRemote"),
+        withArgs: [pendingRemote])
+    b.hide(pendingRemote)
+}
+
+/// Converts a pending remote into a callable `Remote` using the bind builtin
+/// (which only changes its Fuzzilli type), and hides the pending remote so
+/// Fuzzilli does not re-bind it or send it (consuming the aliased endpoint).
+private let MojoBindGoldenRemoteFromBrowserViaRemoteFromBrowserPendingRemoteGenerator = CodeGenerator(
+    "MojoBindGoldenRemoteFromBrowserViaRemoteFromBrowserPendingRemoteGenerator",
+) { b in
+    guard let pendingRemote = b.randomVariable(
+        ofType: .jsGoldenRemoteFromBrowserViaRemoteFromBrowserPendingRemote) else { return }
+    b.callFunction(
+        b.createNamedVariable(forBuiltin: "bindGoldenRemoteFromBrowserViaRemoteFromBrowserPendingRemote"),
+        withArgs: [pendingRemote])
+    b.hide(pendingRemote)
+}
+
+/// Converts a pending remote into a callable `Remote` using the bind builtin
+/// (which only changes its Fuzzilli type), and hides the pending remote so
+/// Fuzzilli does not re-bind it or send it (consuming the aliased endpoint).
+private let MojoBindGoldenRemoteFromBrowserViaReceiverFromBrowserPendingRemoteGenerator = CodeGenerator(
+    "MojoBindGoldenRemoteFromBrowserViaReceiverFromBrowserPendingRemoteGenerator",
+) { b in
+    guard let pendingRemote = b.randomVariable(
+        ofType: .jsGoldenRemoteFromBrowserViaReceiverFromBrowserPendingRemote) else { return }
+    b.callFunction(
+        b.createNamedVariable(forBuiltin: "bindGoldenRemoteFromBrowserViaReceiverFromBrowserPendingRemote"),
+        withArgs: [pendingRemote])
+    b.hide(pendingRemote)
+}
+
+/// Converts a pending remote into a callable `Remote` using the bind builtin
+/// (which only changes its Fuzzilli type), and hides the pending remote so
+/// Fuzzilli does not re-bind it or send it (consuming the aliased endpoint).
+private let MojoBindGoldenMixedRemotePendingRemoteGenerator = CodeGenerator(
+    "MojoBindGoldenMixedRemotePendingRemoteGenerator",
+) { b in
+    guard let pendingRemote = b.randomVariable(
+        ofType: .jsGoldenMixedRemotePendingRemote) else { return }
+    b.callFunction(
+        b.createNamedVariable(forBuiltin: "bindGoldenMixedRemotePendingRemote"),
+        withArgs: [pendingRemote])
+    b.hide(pendingRemote)
+}
+
+/// Converts a pending remote into a callable `Remote` using the bind builtin
+/// (which only changes its Fuzzilli type), and hides the pending remote so
+/// Fuzzilli does not re-bind it or send it (consuming the aliased endpoint).
+private let MojoBindGoldenMixedRemotePendingAssociatedRemoteGenerator = CodeGenerator(
+    "MojoBindGoldenMixedRemotePendingAssociatedRemoteGenerator",
+) { b in
+    guard let pendingRemote = b.randomVariable(
+        ofType: .jsGoldenMixedRemotePendingAssociatedRemote) else { return }
+    b.callFunction(
+        b.createNamedVariable(forBuiltin: "bindGoldenMixedRemotePendingAssociatedRemote"),
+        withArgs: [pendingRemote])
+    b.hide(pendingRemote)
+}
+
+/// Converts a pending remote into a callable `Remote` using the bind builtin
+/// (which only changes its Fuzzilli type), and hides the pending remote so
+/// Fuzzilli does not re-bind it or send it (consuming the aliased endpoint).
+private let MojoBindGoldenMixedAssociatedRemotePendingAssociatedRemoteGenerator = CodeGenerator(
+    "MojoBindGoldenMixedAssociatedRemotePendingAssociatedRemoteGenerator",
+) { b in
+    guard let pendingRemote = b.randomVariable(
+        ofType: .jsGoldenMixedAssociatedRemotePendingAssociatedRemote) else { return }
+    b.callFunction(
+        b.createNamedVariable(forBuiltin: "bindGoldenMixedAssociatedRemotePendingAssociatedRemote"),
+        withArgs: [pendingRemote])
+    b.hide(pendingRemote)
+}
+
 /// Awaits a call to `method` on `remote` and returns the remote at `path` in
 /// the reply. Replies may hold null structs, unset union fields and null
 /// remotes, so the call and the property retrievals use optional chaining: the
@@ -2323,6 +2435,22 @@ private let mojoBuiltins: [String: ILType] = [
        .constructor([] => .jsGoldenJsRemoteJsReceiverRemote),
     "golden.JsReceiverBrowserAssociatedReceiverRemote":
        .constructor([] => .jsGoldenJsReceiverBrowserAssociatedReceiverRemote),
+    "bindGoldenRemoteFromBrowserViaRemoteFromJsPendingRemote":
+       .function([.plain(.jsGoldenRemoteFromBrowserViaRemoteFromJsPendingRemote)] => .jsGoldenRemoteFromBrowserViaRemoteFromJsRemote),
+    "bindGoldenRemoteFromBrowserViaReceiverFromJsPendingRemote":
+       .function([.plain(.jsGoldenRemoteFromBrowserViaReceiverFromJsPendingRemote)] => .jsGoldenRemoteFromBrowserViaReceiverFromJsRemote),
+    "bindGoldenRemoteFromBrowserPendingRemote":
+       .function([.plain(.jsGoldenRemoteFromBrowserPendingRemote)] => .jsGoldenRemoteFromBrowserRemote),
+    "bindGoldenRemoteFromBrowserViaRemoteFromBrowserPendingRemote":
+       .function([.plain(.jsGoldenRemoteFromBrowserViaRemoteFromBrowserPendingRemote)] => .jsGoldenRemoteFromBrowserViaRemoteFromBrowserRemote),
+    "bindGoldenRemoteFromBrowserViaReceiverFromBrowserPendingRemote":
+       .function([.plain(.jsGoldenRemoteFromBrowserViaReceiverFromBrowserPendingRemote)] => .jsGoldenRemoteFromBrowserViaReceiverFromBrowserRemote),
+    "bindGoldenMixedRemotePendingRemote":
+       .function([.plain(.jsGoldenMixedRemotePendingRemote)] => .jsGoldenMixedRemoteRemote),
+    "bindGoldenMixedRemotePendingAssociatedRemote":
+       .function([.plain(.jsGoldenMixedRemotePendingAssociatedRemote)] => .jsGoldenMixedRemoteRemote),
+    "bindGoldenMixedAssociatedRemotePendingAssociatedRemote":
+       .function([.plain(.jsGoldenMixedAssociatedRemotePendingAssociatedRemote)] => .jsGoldenMixedAssociatedRemoteRemote),
     "golden.RemoteFromJsCallbackRouter":
        .constructor([] => .jsGoldenRemoteFromJsCallbackRouter),
     "golden.ReceiverFromBrowserViaRemoteFromJsCallbackRouter":
@@ -2405,6 +2533,14 @@ let mojoPrimaryProfile = Profile(
                 }
                 return undefined;
             };
+        function bindGoldenRemoteFromBrowserViaRemoteFromJsPendingRemote(pendingRemote) { return pendingRemote; }
+        function bindGoldenRemoteFromBrowserViaReceiverFromJsPendingRemote(pendingRemote) { return pendingRemote; }
+        function bindGoldenRemoteFromBrowserPendingRemote(pendingRemote) { return pendingRemote; }
+        function bindGoldenRemoteFromBrowserViaRemoteFromBrowserPendingRemote(pendingRemote) { return pendingRemote; }
+        function bindGoldenRemoteFromBrowserViaReceiverFromBrowserPendingRemote(pendingRemote) { return pendingRemote; }
+        function bindGoldenMixedRemotePendingRemote(pendingRemote) { return pendingRemote; }
+        function bindGoldenMixedRemotePendingAssociatedRemote(pendingRemote) { return pendingRemote; }
+        function bindGoldenMixedAssociatedRemotePendingAssociatedRemote(pendingRemote) { return pendingRemote; }
         // --- End program prefix ---
         """,
     codeSuffix: """
@@ -2449,6 +2585,14 @@ let mojoPrimaryProfile = Profile(
         (MojoPropertyRetrievalGenerator, 10000),
         (MojoGoldenRemoteFromJsRouterListenerGenerator, 2500),
         (MojoGoldenReceiverFromBrowserRouterListenerGenerator, 2500),
+        (MojoBindGoldenRemoteFromBrowserViaRemoteFromJsPendingRemoteGenerator, 625),
+        (MojoBindGoldenRemoteFromBrowserViaReceiverFromJsPendingRemoteGenerator, 625),
+        (MojoBindGoldenRemoteFromBrowserPendingRemoteGenerator, 625),
+        (MojoBindGoldenRemoteFromBrowserViaRemoteFromBrowserPendingRemoteGenerator, 625),
+        (MojoBindGoldenRemoteFromBrowserViaReceiverFromBrowserPendingRemoteGenerator, 625),
+        (MojoBindGoldenMixedRemotePendingRemoteGenerator, 625),
+        (MojoBindGoldenMixedRemotePendingAssociatedRemoteGenerator, 625),
+        (MojoBindGoldenMixedAssociatedRemotePendingAssociatedRemoteGenerator, 625),
         (MojoReplyChain1Generator, 555),
         (MojoReplyChain2Generator, 555),
         (MojoReplyChain3Generator, 555),

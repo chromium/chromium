@@ -157,6 +157,24 @@ private let Mojo{{receiver|format_unique_name}}RouterListenerGenerator = CodeGen
 }
     {%- endif %}
 {%- endfor %}
+{%- for remote, associated in browser_pending_remotes %}
+    {%- set pending = "PendingAssociatedRemote" if associated else "PendingRemote" %}
+    {%- set generator_name = remote|bind_remote_generator_name(associated=associated) %}
+
+/// Converts a pending remote into a callable `Remote` using the bind builtin
+/// (which only changes its Fuzzilli type), and hides the pending remote so
+/// Fuzzilli does not re-bind it or send it (consuming the aliased endpoint).
+private let {{generator_name}} = CodeGenerator(
+    "{{generator_name}}",
+) { b in
+    guard let pendingRemote = b.randomVariable(
+        ofType: .js{{remote|format_unique_name}}{{pending}}) else { return }
+    b.callFunction(
+        b.createNamedVariable(forBuiltin: "{{remote|bind_remote_function_name(associated=associated)}}"),
+        withArgs: [pendingRemote])
+    b.hide(pendingRemote)
+}
+{%- endfor %}
 {%- if mojo_response_chains %}
 
 /// Awaits a call to `method` on `remote` and returns the remote at `path` in

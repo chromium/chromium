@@ -408,6 +408,20 @@ private let MojoPropertyRetrievalGenerator = CodeGenerator(
     b.getProperty(propertyName, of: obj)
 }
 
+/// Converts a pending remote into a callable `Remote` using the bind builtin
+/// (which only changes its Fuzzilli type), and hides the pending remote so
+/// Fuzzilli does not re-bind it or send it (consuming the aliased endpoint).
+private let MojoBindGoldenRemoteFromBrowserPendingRemoteGenerator = CodeGenerator(
+    "MojoBindGoldenRemoteFromBrowserPendingRemoteGenerator",
+) { b in
+    guard let pendingRemote = b.randomVariable(
+        ofType: .jsGoldenRemoteFromBrowserPendingRemote) else { return }
+    b.callFunction(
+        b.createNamedVariable(forBuiltin: "bindGoldenRemoteFromBrowserPendingRemote"),
+        withArgs: [pendingRemote])
+    b.hide(pendingRemote)
+}
+
 /// Awaits a call to `method` on `remote` and returns the remote at `path` in
 /// the reply. Replies may hold null structs, unset union fields and null
 /// remotes, so the call and the property retrievals use optional chaining: the
@@ -513,6 +527,8 @@ private let mojoBuiltins: [String: ILType] = [
     "mojoAsyncFunctionPromises": .object(withMethods: ["push"]),
     "golden.ReceiverFromJsRemote":
        .constructor([] => .jsGoldenReceiverFromJsRemote),
+    "bindGoldenRemoteFromBrowserPendingRemote":
+       .function([.plain(.jsGoldenRemoteFromBrowserPendingRemote)] => .jsGoldenRemoteFromBrowserRemote),
     "golden.RemoteFromJsCallbackRouter":
        .constructor([] => .jsGoldenRemoteFromJsCallbackRouter),
     "golden.ReceiverFromBrowserCallbackRouter":
@@ -567,6 +583,7 @@ let mojoPrimaryProfile = Profile(
                 }
                 return undefined;
             };
+        function bindGoldenRemoteFromBrowserPendingRemote(pendingRemote) { return pendingRemote; }
         // --- End program prefix ---
         """,
     codeSuffix: """
@@ -609,6 +626,7 @@ let mojoPrimaryProfile = Profile(
     additionalCodeGenerators: [
         (MojoMethodCallGenerator, 10000),
         (MojoPropertyRetrievalGenerator, 10000),
+        (MojoBindGoldenRemoteFromBrowserPendingRemoteGenerator, 5000),
         (MojoReplyChain1Generator, 1666),
         (MojoReplyChain2Generator, 1666),
         (MojoReplyChain3Generator, 1666),

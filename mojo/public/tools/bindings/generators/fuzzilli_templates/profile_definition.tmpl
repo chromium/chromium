@@ -62,6 +62,15 @@ private let mojoBuiltins: [String: ILType] = [
        .constructor([] => .{{remote|format_il_type}}),
     {%- endif %}
 {%- endfor %}
+{#- Declared in `codePrefix`. Bind the pending remotes that the browser passes,
+    so that Fuzzilli can call their methods. #}
+{%- for remote, associated in browser_pending_remotes %}
+    {%- set pending = "PendingAssociatedRemote" if associated else "PendingRemote" %}
+    {#- TODO(crbug.com/595711120): Fix bug where Fuzzilli can call this directly, bypassing
+        the binding generator that also hides the pending remote. #}
+    "{{remote|bind_remote_function_name(associated=associated)}}":
+       .function([.plain(.js{{remote|format_unique_name}}{{pending}})] => .{{remote|format_il_type}}),
+{%- endfor %}
 {%- for use in interface_uses if use.js_implements %}
 {%- set receiver = use.interface %}
     "{{receiver|fully_qualified_name}}CallbackRouter":
@@ -126,6 +135,11 @@ let mojo{{primary.name}}Profile = Profile(
                 }
                 return undefined;
             };
+{#- MojoJS decodes the pending remotes that the browser passes as remotes
+    that are already bound, so binding them only changes their Fuzzilli type. #}
+{%- for remote, associated in browser_pending_remotes %}
+        function {{remote|bind_remote_function_name(associated=associated)}}(pendingRemote) { return pendingRemote; }
+{%- endfor %}
         // --- End program prefix ---
         """,
     codeSuffix: """
@@ -172,6 +186,10 @@ let mojo{{primary.name}}Profile = Profile(
     JS-implemented interfaces do not spend most of the generation on listeners. #}
 {%- for use in interface_uses if use.js_implements and use.interface.methods %}
         (Mojo{{use.interface|format_unique_name}}RouterListenerGenerator, {{5000 // loop.length}}),
+{%- endfor %}
+{#- The bind generators share one weight as well. #}
+{%- for remote, associated in browser_pending_remotes %}
+        ({{remote|bind_remote_generator_name(associated=associated)}}, {{5000 // loop.length}}),
 {%- endfor %}
 {%- for array in js_arrays %}
         (Mojo{{array|format_unique_name}}Generator, 1),

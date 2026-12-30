@@ -238,6 +238,8 @@ class Generator(generator.Generator):
 
   def GetFilters(self):
     return {
+      "bind_remote_function_name": self._FormatBindRemoteFunctionName,
+      "bind_remote_generator_name": self._FormatBindRemoteGeneratorName,
       "callback_receiver_name": self._FormatCallbackReceiverName,
       "format_il_type": self._ILTypeName,
       "format_unique_name": self._FormatUniqueName,
@@ -264,6 +266,17 @@ class Generator(generator.Generator):
       "primary": self.primary_interface,
       # `InterfaceUse`s of all interfaces.
       "interface_uses": list(self.interface_uses.values()),
+      # `(interface, associated)` of the pending remotes that the browser
+      # passes, which Fuzzilli binds to call their methods.
+      "browser_pending_remotes": [
+        (use.interface, endpoint == PendingEndpoint.ASSOCIATED_REMOTE)
+        for use in self.interface_uses.values()
+        for endpoint in (
+          PendingEndpoint.REMOTE,
+          PendingEndpoint.ASSOCIATED_REMOTE,
+        )
+        if endpoint in use.browser_sent_endpoints
+      ],
       "js_arrays": list(self.js_arrays.values()),
       # Union of `js_arrays` and `browser_arrays`
       "arrays": list((self.js_arrays | self.browser_arrays).values()),
@@ -715,6 +728,18 @@ class Generator(generator.Generator):
       or mojom.IsEnumKind(kind)
       or mojom.IsUnionKind(kind)
     )
+
+  # Returns the name of the builtin that binds a pending remote, or a pending
+  # associated remote, of `interface` that the browser passes to JS.
+  def _FormatBindRemoteFunctionName(self, interface, associated):
+    kind = "PendingAssociatedRemote" if associated else "PendingRemote"
+    return f"bind{self._FormatUniqueName(interface)}{kind}"
+
+  # Returns the name of the CodeGenerator that binds a pending remote, or a
+  # pending associated remote, of `interface` that the browser passes to JS.
+  def _FormatBindRemoteGeneratorName(self, interface, associated):
+    kind = "PendingAssociatedRemote" if associated else "PendingRemote"
+    return f"MojoBind{self._FormatUniqueName(interface)}{kind}Generator"
 
   def _FormatCallbackReceiverName(self, method):
     return (
