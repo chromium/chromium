@@ -196,6 +196,9 @@
       <message translateable="false" name="IDS_COMBOBOX_NAME_2">
         Combo Box 2
       </message>
+      <message translateable="false" name="IDS_COMBOBOX_NAME_3">
+        Editable Combo Box
+      </message>
 
       <!-- designer example -->
       <message translateable="false" name="IDS_DESIGNER_SELECT_LABEL">

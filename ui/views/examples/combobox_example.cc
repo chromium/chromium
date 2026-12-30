@@ -63,12 +63,13 @@ void ComboboxExample::CreateExampleView(View* container) {
                       l10n_util::GetStringUTF16(IDS_COMBOBOX_NAME_2))
                   .SetCallback(base::BindRepeating(
                       &ComboboxExample::ValueChanged, base::Unretained(this))),
-              Builder<EditableCombobox>()
+              Builder<EditableCombobox>(
+                  std::make_unique<EditableCombobox>(
+                      std::make_unique<ComboboxModelExample>(),
+                      /*filter_on_edit=*/true))
                   .CopyAddressTo(&editable_combobox_)
-                  .SetModel(std::make_unique<ComboboxModelExample>())
-                  .SetEnabled(true)
                   .SetAccessibleName(
-                      l10n_util::GetStringUTF16(IDS_COMBOBOX_NAME_2))
+                      l10n_util::GetStringUTF16(IDS_COMBOBOX_NAME_3))
                   .SetCallback(base::BindRepeating(
                       &ComboboxExample::EditableValueChanged,
                       base::Unretained(this)))))
