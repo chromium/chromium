@@ -165,6 +165,11 @@ void MultiContentsViewMiniToolbar::UpdateContents() {
   }
 
   TabUIHelper* const tab_ui_helper = TabUIHelper::From(interface);
+  // `tab_ui_helper` can be null if TabFeatures has already been destroyed
+  // during tab closure before this mini toolbar is notified and cleared.
+  if (!tab_ui_helper) {
+    return;
+  }
 
   const GURL domain_url = tab_ui_helper->GetLastCommittedURL().is_valid()
                               ? tab_ui_helper->GetLastCommittedURL()
