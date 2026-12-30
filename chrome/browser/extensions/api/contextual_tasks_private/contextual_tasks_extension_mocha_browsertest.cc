@@ -46,6 +46,7 @@
 #include "net/test/embedded_test_server/http_response.h"
 #include "services/network/public/cpp/network_switches.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/omnibox_proto/chrome_aim_entry_point.pb.h"
 #include "ui/base/mojom/window_open_disposition.mojom-shared.h"
 #include "url/gurl.h"
 
@@ -230,10 +231,10 @@ class ContextualTasksExtensionMochaTest : public ExtensionMochaBrowserTest {
     return true;
   }
 
-  // Creates a WebContents navigated to the stand-in Search results page and
+  // Creates a WebContents navigated to the stand-in Search results page,
   // transfers it into the Contextual Tasks side panel for a new task
-  // associated with the active tab. Returns the panel WebContents, or null on
-  // failure.
+  // associated with the active tab, and opens the panel. Returns the panel
+  // WebContents, or null on failure.
   content::WebContents* OpenSearchPageInSidePanel() {
     content::WebContents* active_contents = GetActiveWebContents();
     auto* tasks_service =
@@ -262,8 +263,14 @@ class ContextualTasksExtensionMochaTest : public ExtensionMochaBrowserTest {
     content::WebContents* raw_panel_contents = panel_contents.get();
     panel_controller->TransferWebContentsFromTab(task.GetTaskId(),
                                                  std::move(panel_contents));
+    panel_controller->Show(
+        /*transition_from_tab=*/false,
+        omnibox::ChromeAimEntryPoint::UNKNOWN_AIM_ENTRY_POINT,
+        /*use_no_animation=*/true);
     if (!contextual_tasks::ContextualTasksPanelController::IsWebContentsInPanel(
-            raw_panel_contents)) {
+            raw_panel_contents) ||
+        !panel_controller->IsPanelOpenForContextualTask() ||
+        panel_controller->GetActiveWebContents() != raw_panel_contents) {
       return nullptr;
     }
     return raw_panel_contents;

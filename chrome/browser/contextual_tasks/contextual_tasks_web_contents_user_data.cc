@@ -20,6 +20,7 @@
 #include "base/functional/function_ref.h"
 #include "base/memory/raw_ref.h"
 #include "base/memory/scoped_refptr.h"
+#include "base/memory/weak_ptr.h"
 #include "base/metrics/field_trial_params.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/metrics/user_metrics.h"
@@ -2071,6 +2072,35 @@ void ContextualTasksWebContentsUserData::OnLensThumbnailCreated(
   model->SetLensCrop(thumbnail_uri);
 }
 
+bool ContextualTasksWebContentsUserData::IsActiveSidePanelWebContents() {
+  BrowserWindowInterface* browser_window = GetBrowserWindowInterface();
+  auto* panel_controller =
+      browser_window ? ContextualTasksPanelController::From(browser_window)
+                     : nullptr;
+  // Only the contextual task `WebContents` shown in an open side panel is
+  // considered active (not one outside the panel, in a closed panel, or cached
+  // for another task after a thread switch).
+  return panel_controller && panel_controller->IsPanelOpenForContextualTask() &&
+         ContextualTasksPanelController::IsWebContentsInPanel(
+             &GetWebContents()) &&
+         panel_controller->GetActiveWebContents() == &GetWebContents();
+}
+
+#if !BUILDFLAG(IS_ANDROID)
+void ContextualTasksWebContentsUserData::OnLensThumbnailCreatedForController(
+    base::WeakPtr<LensSearchController> source_controller,
+    const std::string& thumbnail_uri) {
+  if (!source_controller || source_controller->IsClosing() ||
+      source_controller->invocation_source() !=
+          lens::LensOverlayInvocationSource::kContextualTasksComposebox ||
+      source_controller.get() != GetLensSearchController() ||
+      !IsActiveSidePanelWebContents()) {
+    return;
+  }
+  OnLensThumbnailCreated(thumbnail_uri);
+}
+#endif
+
 void ContextualTasksWebContentsUserData::RemoveLensCrop() {
   auto model = GetOrCreateInputStateModel();
   if (!model || !model->lens_crop().has_value()) {
@@ -2456,10 +2486,7 @@ LensSearchController*
 ContextualTasksWebContentsUserData::GetLensSearchController() const {
   tabs::TabInterface* active_tab =
       ResolveActiveBrowserTab(GetBrowserWindowInterface());
-  if (!active_tab || !active_tab->GetContents()) {
-    return nullptr;
-  }
-  return LensSearchController::FromTabWebContents(active_tab->GetContents());
+  return LensSearchController::From(active_tab);
 }
 #endif
 
@@ -2903,12 +2930,12 @@ void ContextualTasksWebContentsUserData::ClearInputPlateState() {
 
 void ContextualTasksWebContentsUserData::UpdateImplicitTabContext() {
   UpdateTabPickerVisibility();
-  BrowserWindowInterface* browser_window = GetBrowserWindowInterface();
-  if (!OwnsImplicitTab(browser_window)) {
+  if (!IsActiveSidePanelWebContents()) {
     RemoveImplicitTabContext();
     return;
   }
 
+  BrowserWindowInterface* browser_window = GetBrowserWindowInterface();
   contextual_search::ContextualSearchSessionHandle* session_handle =
       GetOrCreateContextualSessionHandle();
   auto* tab_list =
@@ -3856,23 +3883,6 @@ void ContextualTasksWebContentsUserData::ForEachContextLibraryTab(
     }
     callback(tab, tab_handle, /*is_restored=*/true);
   }
-}
-
-bool ContextualTasksWebContentsUserData::OwnsImplicitTab(
-    BrowserWindowInterface* browser_window) {
-  auto* panel_controller =
-      browser_window ? ContextualTasksPanelController::From(browser_window)
-                     : nullptr;
-  // Only the contextual task `WebContents` shown in an open side panel owns the
-  // implicit tab. A `WebContents` outside the panel, one in a closed panel, or
-  // a cached `WebContents` for another task (e.g. after a thread switch) drops
-  // any stale suggestion.
-  const content::WebContents* active_panel_web_contents =
-      panel_controller ? panel_controller->GetActiveWebContents() : nullptr;
-  return panel_controller && panel_controller->IsPanelOpenForContextualTask() &&
-         ContextualTasksPanelController::IsWebContentsInPanel(
-             &GetWebContents()) &&
-         active_panel_web_contents == &GetWebContents();
 }
 
 bool ContextualTasksWebContentsUserData::CanAttachImplicitTab(

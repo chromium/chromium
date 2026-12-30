@@ -298,6 +298,17 @@ class ContextualTasksWebContentsUserData
   bool ResetSmartTabSharing();
 
   void OnLensThumbnailCreated(const std::string& thumbnail_uri);
+  // Returns true if this WebContents is hosted as the active WebContents in an
+  // open Contextual Tasks side panel.
+  bool IsActiveSidePanelWebContents();
+#if !BUILDFLAG(IS_ANDROID)
+  // Forwards `thumbnail_uri` to `OnLensThumbnailCreated()` if
+  // `source_controller` is still the active, non-closing composebox Lens
+  // controller and this WebContents is the active open side panel.
+  void OnLensThumbnailCreatedForController(
+      base::WeakPtr<LensSearchController> source_controller,
+      const std::string& thumbnail_uri);
+#endif
   void RemoveLensCrop();
 
   contextual_search::ContextualSearchSessionHandle*
@@ -560,9 +571,6 @@ class ContextualTasksWebContentsUserData
       base::FunctionRef<void(const contextual_search::TabInfo&,
                              std::optional<tabs::TabHandle> tab_handle,
                              bool is_restored)> callback);
-  // Returns true if this `WebContents` is the active one in an open contextual
-  // task side panel and therefore owns the implicit tab suggestion.
-  bool OwnsImplicitTab(BrowserWindowInterface* browser_window);
   // Returns true if `session_id` / `url` / `title` is eligible to be attached
   // as the implicit tab and is not already represented in task or session
   // context.

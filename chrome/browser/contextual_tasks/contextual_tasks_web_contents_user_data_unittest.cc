@@ -63,6 +63,7 @@
 #include "components/contextual_search/contextual_search_service.h"
 #include "components/contextual_search/contextual_search_session_handle.h"
 #include "components/contextual_search/contextual_search_types.h"
+#include "components/contextual_search/input_state_model.h"
 #include "components/contextual_search/mock_contextual_search_context_controller.h"
 #include "components/contextual_search/mock_contextual_search_session_handle.h"
 #include "components/contextual_search/pref_names.h"
@@ -111,6 +112,11 @@
 #include "url/gurl.h"
 #include "url/origin.h"
 
+#if !BUILDFLAG(IS_ANDROID)
+#include "chrome/browser/ui/lens/lens_search_controller.h"
+#include "components/lens/lens_overlay_invocation_source.h"
+#endif  // !BUILDFLAG(IS_ANDROID)
+
 namespace contextual_tasks {
 
 class MockActiveTaskContextProvider : public ActiveTaskContextProvider {
@@ -132,6 +138,37 @@ class MockActiveTaskContextProvider : public ActiveTaskContextProvider {
               (override));
   MOCK_METHOD(void, ClearAllLocalTabUnderlines, (), (override));
 };
+
+#if !BUILDFLAG(IS_ANDROID)
+namespace {
+
+class TestLensSearchController : public LensSearchController {
+ public:
+  explicit TestLensSearchController(tabs::TabInterface* tab)
+      : LensSearchController(tab) {}
+  ~TestLensSearchController() override = default;
+
+  LensOverlayController* lens_overlay_controller() override { return nullptr; }
+  bool IsClosing() override { return is_closing_; }
+  std::optional<lens::LensOverlayInvocationSource> invocation_source()
+      override {
+    return invocation_source_;
+  }
+
+  void set_is_closing(bool is_closing) { is_closing_ = is_closing; }
+  void set_invocation_source(
+      std::optional<lens::LensOverlayInvocationSource> invocation_source) {
+    invocation_source_ = invocation_source;
+  }
+
+ private:
+  bool is_closing_ = false;
+  std::optional<lens::LensOverlayInvocationSource> invocation_source_ =
+      lens::LensOverlayInvocationSource::kContextualTasksComposebox;
+};
+
+}  // namespace
+#endif  // !BUILDFLAG(IS_ANDROID)
 
 std::unique_ptr<KeyedService> BuildTestSigninClient(
     content::BrowserContext* context) {
@@ -4979,6 +5016,182 @@ TEST_F(
   EXPECT_EQ(token3, user_data->GetLensOverlayToken());
   user_data->RemoveLensCrop();
   EXPECT_EQ(std::nullopt, user_data->GetLensOverlayToken());
+}
+
+TEST_F(ContextualTasksWebContentsUserDataTest,
+       GetLensSearchController_HandlesNullBrowserAndTabWithoutController) {
+  auto* user_data =
+      ContextualTasksWebContentsUserData::GetOrCreateForWebContents(
+          web_contents_);
+  ASSERT_NE(user_data, nullptr);
+
+  // Null BrowserWindowInterface returns nullptr.
+  EXPECT_EQ(user_data->GetLensSearchController(), nullptr);
+
+  tabs::MockTabInterface tab_without_controller;
+  ui::UnownedUserDataHost unowned_user_data_host;
+  testing::NiceMock<MockBrowserWindowInterface> mock_browser_window;
+  ON_CALL(mock_browser_window, GetUnownedUserDataHost())
+      .WillByDefault(testing::ReturnRef(unowned_user_data_host));
+  ON_CALL(mock_browser_window, GetProfile())
+      .WillByDefault(testing::Return(profile_.get()));
+  ON_CALL(testing::Const(mock_browser_window), GetProfile())
+      .WillByDefault(testing::Return(profile_.get()));
+  ON_CALL(mock_browser_window, GetActiveTabInterface())
+      .WillByDefault(testing::Return(&tab_without_controller));
+
+  webui::SetBrowserWindowInterface(web_contents_, &mock_browser_window);
+  base::ScopedClosureRunner clear_browser_window(
+      base::BindOnce(&webui::SetBrowserWindowInterface,
+                     base::Unretained(web_contents_), nullptr));
+
+  // Non-null active tab with no attached LensSearchController returns nullptr.
+  EXPECT_EQ(user_data->GetLensSearchController(), nullptr);
+}
+
+TEST_F(ContextualTasksWebContentsUserDataTest,
+       OnLensThumbnailCreatedForController_ValidatesOriginatingController) {
+  tabs::MockTabInterface tab_a;
+  tabs::MockTabInterface tab_b;
+  auto controller_a = std::make_unique<TestLensSearchController>(&tab_a);
+  TestLensSearchController controller_b(&tab_b);
+  tabs::TabInterface* active_tab = &tab_b;
+  bool is_panel_open = true;
+  content::WebContents* active_panel_contents = web_contents_;
+  std::vector<content::WebContents*> cached_panel_contents = {web_contents_};
+
+  ui::UnownedUserDataHost unowned_user_data_host;
+  testing::NiceMock<MockBrowserWindowInterface> mock_browser_window;
+  ON_CALL(mock_browser_window, GetUnownedUserDataHost())
+      .WillByDefault(testing::ReturnRef(unowned_user_data_host));
+  ON_CALL(mock_browser_window, GetProfile())
+      .WillByDefault(testing::Return(profile_.get()));
+  ON_CALL(testing::Const(mock_browser_window), GetProfile())
+      .WillByDefault(testing::Return(profile_.get()));
+  testing::NiceMock<MockTabListInterface> mock_tab_list;
+  ui::ScopedUnownedUserData<TabListInterface> tab_list_registration(
+      unowned_user_data_host, mock_tab_list);
+  testing::NiceMock<MockContextualTasksPanelController> mock_panel_controller(
+      &mock_browser_window);
+
+  ON_CALL(mock_browser_window, GetActiveTabInterface())
+      .WillByDefault([&active_tab]() { return active_tab; });
+  ON_CALL(mock_tab_list, GetActiveTab()).WillByDefault([&active_tab]() {
+    return active_tab;
+  });
+  ON_CALL(mock_panel_controller, IsPanelOpenForContextualTask())
+      .WillByDefault([&is_panel_open]() { return is_panel_open; });
+  ON_CALL(mock_panel_controller, GetActiveWebContents())
+      .WillByDefault(
+          [&active_panel_contents]() { return active_panel_contents; });
+  ON_CALL(mock_panel_controller, GetPanelWebContentsList())
+      .WillByDefault(
+          [&cached_panel_contents]() { return cached_panel_contents; });
+
+  webui::SetBrowserWindowInterface(web_contents_, &mock_browser_window);
+  base::ScopedClosureRunner clear_browser_window(
+      base::BindOnce(&webui::SetBrowserWindowInterface,
+                     base::Unretained(web_contents_), nullptr));
+
+  auto session_handle = std::make_unique<testing::NiceMock<
+      contextual_search::MockContextualSearchSessionHandle>>();
+  ContextualSearchWebContentsHelper::GetOrCreateForWebContents(web_contents_)
+      ->SetTaskSession(std::nullopt, std::move(session_handle),
+                       /*input_state_model=*/nullptr);
+
+  auto* user_data =
+      ContextualTasksWebContentsUserData::GetOrCreateForWebContents(
+          web_contents_);
+  ASSERT_NE(user_data, nullptr);
+  base::WeakPtr<contextual_search::InputStateModel> model =
+      user_data->GetOrCreateInputStateModel();
+  ASSERT_TRUE(model);
+
+  // A stale callback from backgrounded Tab A before any crop exists leaves the
+  // model empty.
+  EXPECT_EQ(user_data->GetLensSearchController(), &controller_b);
+  user_data->OnLensThumbnailCreatedForController(
+      controller_a->GetWeakPtr(), "data:image/png;base64,initial_stale_crop");
+  EXPECT_FALSE(model->lens_crop().has_value());
+
+  // Matching originating controller on the active open side panel applies the
+  // thumbnail crop.
+  active_tab = &tab_a;
+  EXPECT_EQ(user_data->GetLensSearchController(), controller_a.get());
+  user_data->OnLensThumbnailCreatedForController(
+      controller_a->GetWeakPtr(), "data:image/png;base64,tab_a_crop");
+  ASSERT_TRUE(model->lens_crop().has_value());
+  EXPECT_EQ(model->lens_crop()->data_uri, "data:image/png;base64,tab_a_crop");
+  const uint64_t seq_after_tab_a = model->lens_crop_sequence();
+
+  // Callbacks arriving while the controller is closing are ignored.
+  controller_a->set_is_closing(true);
+  user_data->OnLensThumbnailCreatedForController(
+      controller_a->GetWeakPtr(), "data:image/png;base64,closing_crop");
+  EXPECT_EQ(model->lens_crop()->data_uri, "data:image/png;base64,tab_a_crop");
+  EXPECT_EQ(model->lens_crop_sequence(), seq_after_tab_a);
+  controller_a->set_is_closing(false);
+
+  // Callbacks from a non-composebox invocation source are ignored.
+  controller_a->set_invocation_source(
+      lens::LensOverlayInvocationSource::kAppMenu);
+  user_data->OnLensThumbnailCreatedForController(
+      controller_a->GetWeakPtr(), "data:image/png;base64,other_source_crop");
+  EXPECT_EQ(model->lens_crop()->data_uri, "data:image/png;base64,tab_a_crop");
+  EXPECT_EQ(model->lens_crop_sequence(), seq_after_tab_a);
+  controller_a->set_invocation_source(
+      lens::LensOverlayInvocationSource::kContextualTasksComposebox);
+
+  // Callbacks are ignored when the side panel is closed or showing another
+  // WebContents (cached thread or expanded to full tab).
+  is_panel_open = false;
+  user_data->OnLensThumbnailCreatedForController(
+      controller_a->GetWeakPtr(), "data:image/png;base64,closed_panel_crop");
+  EXPECT_EQ(model->lens_crop()->data_uri, "data:image/png;base64,tab_a_crop");
+  EXPECT_EQ(model->lens_crop_sequence(), seq_after_tab_a);
+  is_panel_open = true;
+
+  active_panel_contents = nullptr;
+  user_data->OnLensThumbnailCreatedForController(
+      controller_a->GetWeakPtr(), "data:image/png;base64,cached_panel_crop");
+  EXPECT_EQ(model->lens_crop()->data_uri, "data:image/png;base64,tab_a_crop");
+  EXPECT_EQ(model->lens_crop_sequence(), seq_after_tab_a);
+  active_panel_contents = web_contents_;
+
+  // After switching to Tab B, a late callback from Tab A is ignored.
+  active_tab = &tab_b;
+  EXPECT_EQ(user_data->GetLensSearchController(), &controller_b);
+  user_data->OnLensThumbnailCreatedForController(
+      controller_a->GetWeakPtr(), "data:image/png;base64,stale_tab_a_crop");
+  ASSERT_TRUE(model->lens_crop().has_value());
+  EXPECT_EQ(model->lens_crop()->data_uri, "data:image/png;base64,tab_a_crop");
+  EXPECT_EQ(model->lens_crop_sequence(), seq_after_tab_a);
+
+  // When no active tab is present, late callbacks are ignored.
+  active_tab = nullptr;
+  EXPECT_EQ(user_data->GetLensSearchController(), nullptr);
+  user_data->OnLensThumbnailCreatedForController(
+      controller_a->GetWeakPtr(), "data:image/png;base64,no_active_tab_crop");
+  EXPECT_EQ(model->lens_crop()->data_uri, "data:image/png;base64,tab_a_crop");
+  EXPECT_EQ(model->lens_crop_sequence(), seq_after_tab_a);
+
+  // A destroyed originating controller is safely ignored even when active tab
+  // is also null (both WeakPtr::get() and GetLensSearchController() are null).
+  base::WeakPtr<LensSearchController> destroyed_controller =
+      controller_a->GetWeakPtr();
+  controller_a.reset();
+  user_data->OnLensThumbnailCreatedForController(
+      destroyed_controller, "data:image/png;base64,destroyed_crop");
+  EXPECT_EQ(model->lens_crop()->data_uri, "data:image/png;base64,tab_a_crop");
+  EXPECT_EQ(model->lens_crop_sequence(), seq_after_tab_a);
+
+  // A callback from the currently active Tab B controller succeeds.
+  active_tab = &tab_b;
+  user_data->OnLensThumbnailCreatedForController(
+      controller_b.GetWeakPtr(), "data:image/png;base64,tab_b_crop");
+  ASSERT_TRUE(model->lens_crop().has_value());
+  EXPECT_EQ(model->lens_crop()->data_uri, "data:image/png;base64,tab_b_crop");
+  EXPECT_GT(model->lens_crop_sequence(), seq_after_tab_a);
 }
 #endif  // !BUILDFLAG(IS_ANDROID)
 

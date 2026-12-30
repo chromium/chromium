@@ -353,7 +353,11 @@ void ContextualTasksExtensionHandler::OnLensThumbnailCreated(
 // composebox::mojom::PageHandler:
 void ContextualTasksExtensionHandler::HandleLensButtonClick() {
 #if !BUILDFLAG(IS_ANDROID)
-  if (!IsEmbeddedInSidePanel()) {
+  if (!render_frame_host().IsActive()) {
+    return;
+  }
+  auto* user_data = GetOrCreateWebContentsUserData();
+  if (!user_data || !user_data->IsActiveSidePanelWebContents()) {
     return;
   }
 
@@ -361,20 +365,13 @@ void ContextualTasksExtensionHandler::HandleLensButtonClick() {
       "ContextualTasks.Composebox.UserAction.LensButtonClicked"));
   base::UmaHistogramBoolean(
       "ContextualTasks.Composebox.UserAction.LensButtonClicked", true);
-
-  auto* user_data = GetOrCreateWebContentsUserData();
-  if (user_data) {
-    base::UmaHistogramEnumeration(
-        "ContextualTasks.Composebox.UserAction.LensButtonClicked.PageState",
-        user_data->GetPageState());
-  }
+  base::UmaHistogramEnumeration(
+      "ContextualTasks.Composebox.UserAction.LensButtonClicked.PageState",
+      user_data->GetPageState());
 
   if (auto* controller = GetLensSearchController()) {
-    if (user_data) {
-      controller->SetThumbnailCreatedCallback(base::BindRepeating(
-          &contextual_tasks::ContextualTasksWebContentsUserData::
-              OnLensThumbnailCreated,
-          user_data->AsWeakPtr()));
+    if (controller->IsClosing()) {
+      return;
     }
     if (controller->IsShowingUI()) {
       if (controller->invocation_source() ==
@@ -398,6 +395,10 @@ void ContextualTasksExtensionHandler::HandleLensButtonClick() {
             lens::LensOverlayInvocationSource::kContextualTasksComposebox);
       }
     }
+    controller->SetThumbnailCreatedCallback(base::BindRepeating(
+        &contextual_tasks::ContextualTasksWebContentsUserData::
+            OnLensThumbnailCreatedForController,
+        user_data->AsWeakPtr(), controller->GetWeakPtr()));
     controller->OpenLensOverlay(
         lens::LensOverlayInvocationSource::kContextualTasksComposebox);
   }

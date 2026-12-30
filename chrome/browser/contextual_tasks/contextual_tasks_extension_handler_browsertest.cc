@@ -13,7 +13,9 @@
 
 #include "base/base64.h"
 #include "base/functional/bind.h"
+#include "base/functional/callback.h"
 #include "base/functional/callback_helpers.h"
+#include "base/memory/weak_ptr.h"
 #include "base/observer_list.h"
 #include "base/run_loop.h"
 #include "base/strings/utf_string_conversions.h"
@@ -166,6 +168,7 @@ class MockLensSearchController : public LensSearchController {
               (lens::LensOverlayDismissalSource dismissal_source),
               (override));
   MOCK_METHOD(bool, IsShowingUI, (), (override));
+  MOCK_METHOD(bool, IsClosing, (), (override));
   MOCK_METHOD(std::optional<lens::LensOverlayInvocationSource>,
               invocation_source,
               (),
@@ -183,8 +186,25 @@ class MockLensSearchController : public LensSearchController {
 
   MockLensQueryFlowRouter* mock_router() { return mock_router_.get(); }
 
+  void SetThumbnailCreatedCallback(
+      base::RepeatingCallback<void(const std::string&)> callback) override {
+    ++set_thumbnail_created_callback_calls_;
+    thumbnail_created_callback_ = std::move(callback);
+  }
+
+  const base::RepeatingCallback<void(const std::string&)>&
+  thumbnail_created_callback() const {
+    return thumbnail_created_callback_;
+  }
+
+  int set_thumbnail_created_callback_calls() const {
+    return set_thumbnail_created_callback_calls_;
+  }
+
  private:
   std::unique_ptr<MockLensQueryFlowRouter> mock_router_;
+  base::RepeatingCallback<void(const std::string&)> thumbnail_created_callback_;
+  int set_thumbnail_created_callback_calls_ = 0;
 };
 
 class MockLensOverlayController : public LensOverlayController {
@@ -629,6 +649,7 @@ IN_PROC_BROWSER_TEST_F(ContextualTasksExtensionHandlerBrowserTest,
 IN_PROC_BROWSER_TEST_F(ContextualTasksExtensionHandlerBrowserTest,
                        HandleLensButtonClick) {
   EmbedHandlerInSidePanel();
+  ShowSidePanel();
   base::UserActionTester user_action_tester;
 
   ASSERT_TRUE(mock_lens_controller_);
@@ -658,6 +679,7 @@ IN_PROC_BROWSER_TEST_F(ContextualTasksExtensionHandlerBrowserTest,
       "ContextualTasks.Composebox.UserAction.LensButtonClicked.PageState";
 
   EmbedHandlerInSidePanel();
+  ShowSidePanel();
   base::HistogramTester histogram_tester;
 
   ASSERT_TRUE(mock_lens_controller_);
@@ -747,6 +769,7 @@ IN_PROC_BROWSER_TEST_F(
     ContextualTasksExtensionHandlerBrowserTest,
     HandleLensButtonClick_OverlayOpenFromComposebox_ClosesOverlay) {
   EmbedHandlerInSidePanel();
+  ShowSidePanel();
   base::UserActionTester user_action_tester;
 
   ASSERT_TRUE(mock_lens_controller_);
@@ -767,34 +790,258 @@ IN_PROC_BROWSER_TEST_F(
   composebox_handler_remote_->HandleLensButtonClick();
   run_loop.Run();
 
+  EXPECT_EQ(mock_lens_controller_->set_thumbnail_created_callback_calls(), 0);
+  EXPECT_FALSE(mock_lens_controller_->thumbnail_created_callback());
   EXPECT_EQ(1, user_action_tester.GetActionCount(
                    "ContextualTasks.Composebox.UserAction.LensButtonClicked"));
+}
+
+IN_PROC_BROWSER_TEST_F(ContextualTasksExtensionHandlerBrowserTest,
+                       HandleLensButtonClick_ClosingOverlay_DoesNothing) {
+  EmbedHandlerInSidePanel();
+  ShowSidePanel();
+
+  ASSERT_TRUE(mock_lens_controller_);
+  ASSERT_TRUE(composebox_handler_remote_.is_bound());
+
+  EXPECT_CALL(*mock_lens_controller_, IsClosing()).WillRepeatedly(Return(true));
+  EXPECT_CALL(*mock_lens_controller_, OpenLensOverlay(_, _)).Times(0);
+  EXPECT_CALL(*mock_lens_controller_, CloseLensAsync(_)).Times(0);
+
+  composebox_handler_remote_->HandleLensButtonClick();
+  composebox_handler_remote_.FlushForTesting();
+
+  EXPECT_EQ(mock_lens_controller_->set_thumbnail_created_callback_calls(), 0);
+}
+
+IN_PROC_BROWSER_TEST_F(
+    ContextualTasksExtensionHandlerBrowserTest,
+    HandleLensButtonClick_IgnoresLateThumbnailFromBackgroundedOrClosedTab) {
+  EmbedHandlerInSidePanel();
+  ShowSidePanel();
+
+  ASSERT_TRUE(mock_lens_controller_);
+  ASSERT_TRUE(composebox_handler_remote_.is_bound());
+  auto* panel_user_data =
+      ContextualTasksWebContentsUserData::GetOrCreateForWebContents(
+          panel_web_contents_.get());
+  ASSERT_NE(panel_user_data, nullptr);
+  base::WeakPtr<contextual_search::InputStateModel> model =
+      panel_user_data->GetOrCreateInputStateModel();
+  ASSERT_TRUE(model);
+
+  EXPECT_CALL(*mock_lens_controller_, IsShowingUI())
+      .WillRepeatedly(Return(false));
+  EXPECT_CALL(*mock_lens_controller_, invocation_source())
+      .WillRepeatedly(Return(
+          lens::LensOverlayInvocationSource::kContextualTasksComposebox));
+  EXPECT_CALL(
+      *mock_lens_controller_,
+      OpenLensOverlay(
+          lens::LensOverlayInvocationSource::kContextualTasksComposebox, true))
+      .Times(1);
+
+  composebox_handler_remote_->HandleLensButtonClick();
+  composebox_handler_remote_.FlushForTesting();
+
+  base::RepeatingCallback<void(const std::string&)> tab_a_callback =
+      mock_lens_controller_->thumbnail_created_callback();
+  ASSERT_TRUE(tab_a_callback);
+
+  // Thumbnail from the active Tab A is applied and forwarded to the page.
+  EXPECT_CALL(mock_panel_page_,
+              OnLensCropUpdated(GURL("data:image/png;base64,tab_a_crop")))
+      .Times(1);
+  tab_a_callback.Run("data:image/png;base64,tab_a_crop");
+  mock_panel_page_.FlushForTesting();
+  ASSERT_TRUE(model->lens_crop().has_value());
+  EXPECT_EQ(model->lens_crop()->data_uri, "data:image/png;base64,tab_a_crop");
+  const uint64_t seq_after_tab_a = model->lens_crop_sequence();
+
+  // Open a new foreground Tab B associated with the same side-panel task so
+  // the panel remains open and active while Tab A is backgrounded.
+  ASSERT_TRUE(ui_test_utils::NavigateToURLWithDisposition(
+      browser(), GURL(chrome::kChromeUIVersionURL),
+      ui::mojom::WindowOpenDisposition::kNewForegroundTab,
+      ui_test_utils::BROWSER_TEST_WAIT_FOR_LOAD_STOP));
+  tabs::TabInterface* tab_b = TabListInterface::From(browser())->GetActiveTab();
+  ASSERT_NE(tab_b, nullptr);
+  auto* tasks_service = ContextualTasksServiceFactory::GetForProfile(
+      Profile::FromBrowserContext(web_contents_->GetBrowserContext()));
+  ASSERT_NE(tasks_service, nullptr);
+  tasks_service->AssociateTabWithTask(
+      *side_panel_task_id_,
+      sessions::SessionTabHelper::IdForTab(tab_b->GetContents()));
+  ShowSidePanel();
+
+  auto* tab_b_controller =
+      static_cast<MockLensSearchController*>(LensSearchController::From(tab_b));
+  ASSERT_NE(tab_b_controller, nullptr);
+  ASSERT_NE(tab_b_controller, mock_lens_controller_.get());
+
+  // Late thumbnail from backgrounded Tab A is ignored even with panel active.
+  EXPECT_CALL(mock_panel_page_, OnLensCropUpdated(_)).Times(0);
+  tab_a_callback.Run("data:image/png;base64,stale_tab_a_crop");
+  mock_panel_page_.FlushForTesting();
+  ASSERT_TRUE(model->lens_crop().has_value());
+  EXPECT_EQ(model->lens_crop()->data_uri, "data:image/png;base64,tab_a_crop");
+  EXPECT_EQ(model->lens_crop_sequence(), seq_after_tab_a);
+
+  // Open Lens on active Tab B, apply its thumbnail, then close Tab B.
+  EXPECT_CALL(*tab_b_controller, IsShowingUI()).WillRepeatedly(Return(false));
+  EXPECT_CALL(*tab_b_controller, invocation_source())
+      .WillRepeatedly(Return(
+          lens::LensOverlayInvocationSource::kContextualTasksComposebox));
+  EXPECT_CALL(
+      *tab_b_controller,
+      OpenLensOverlay(
+          lens::LensOverlayInvocationSource::kContextualTasksComposebox, true))
+      .Times(1);
+
+  composebox_handler_remote_->HandleLensButtonClick();
+  composebox_handler_remote_.FlushForTesting();
+
+  base::RepeatingCallback<void(const std::string&)> tab_b_callback =
+      tab_b_controller->thumbnail_created_callback();
+  ASSERT_TRUE(tab_b_callback);
+
+  EXPECT_CALL(mock_panel_page_,
+              OnLensCropUpdated(GURL("data:image/png;base64,tab_b_crop")))
+      .Times(1);
+  tab_b_callback.Run("data:image/png;base64,tab_b_crop");
+  mock_panel_page_.FlushForTesting();
+  ASSERT_TRUE(model->lens_crop().has_value());
+  EXPECT_EQ(model->lens_crop()->data_uri, "data:image/png;base64,tab_b_crop");
+  const uint64_t seq_after_tab_b = model->lens_crop_sequence();
+
+  // Closing Tab B destroys its LensSearchController; firing its saved callback
+  // afterwards is a safe no-op.
+  base::WeakPtr<LensSearchController> tab_b_weak =
+      tab_b_controller->GetWeakPtr();
+  const tabs::TabHandle tab_b_handle = tab_b->GetHandle();
+  tab_b = nullptr;
+  tab_b_controller = nullptr;
+  TabListInterface::From(browser())->CloseTab(tab_b_handle);
+  EXPECT_FALSE(tab_b_weak);
+
+  EXPECT_CALL(mock_panel_page_, OnLensCropUpdated(_)).Times(0);
+  tab_b_callback.Run("data:image/png;base64,closed_tab_b_crop");
+  mock_panel_page_.FlushForTesting();
+  ASSERT_TRUE(model->lens_crop().has_value());
+  EXPECT_EQ(model->lens_crop()->data_uri, "data:image/png;base64,tab_b_crop");
+  EXPECT_EQ(model->lens_crop_sequence(), seq_after_tab_b);
+
+  // Closing the side panel keeps the cached WebContents associated with the
+  // browser window, yet rejects late thumbnails even though Tab A is active
+  // again and matches the originating controller.
+  composebox_handler_remote_.reset();
+  handler_ = nullptr;
+  auto* panel_controller = ContextualTasksPanelController::From(browser());
+  panel_controller->Close();
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return !panel_controller->IsPanelOpenForContextualTask(); }));
+  EXPECT_EQ(panel_user_data->GetLensSearchController(),
+            mock_lens_controller_.get());
+  EXPECT_FALSE(panel_user_data->IsActiveSidePanelWebContents());
+
+  EXPECT_CALL(mock_panel_page_, OnLensCropUpdated(_)).Times(0);
+  tab_a_callback.Run("data:image/png;base64,closed_panel_crop");
+  mock_panel_page_.FlushForTesting();
+  ASSERT_TRUE(model);
+  ASSERT_TRUE(model->lens_crop().has_value());
+  EXPECT_EQ(model->lens_crop()->data_uri, "data:image/png;base64,tab_b_crop");
+  EXPECT_EQ(model->lens_crop_sequence(), seq_after_tab_b);
+}
+
+IN_PROC_BROWSER_TEST_F(
+    ContextualTasksExtensionHandlerBrowserTest,
+    HandleLensButtonClick_IgnoresLateThumbnailAfterPanelDestroyed) {
+  EmbedHandlerInSidePanel();
+  ShowSidePanel();
+
+  ASSERT_TRUE(mock_lens_controller_);
+  ASSERT_TRUE(composebox_handler_remote_.is_bound());
+  auto* panel_user_data =
+      ContextualTasksWebContentsUserData::GetOrCreateForWebContents(
+          panel_web_contents_.get());
+  ASSERT_NE(panel_user_data, nullptr);
+  base::WeakPtr<ContextualTasksWebContentsUserData> user_data_weak =
+      panel_user_data->AsWeakPtr();
+
+  EXPECT_CALL(*mock_lens_controller_, IsShowingUI())
+      .WillRepeatedly(Return(false));
+  EXPECT_CALL(*mock_lens_controller_, invocation_source())
+      .WillRepeatedly(Return(
+          lens::LensOverlayInvocationSource::kContextualTasksComposebox));
+  EXPECT_CALL(
+      *mock_lens_controller_,
+      OpenLensOverlay(
+          lens::LensOverlayInvocationSource::kContextualTasksComposebox, true))
+      .Times(1);
+
+  composebox_handler_remote_->HandleLensButtonClick();
+  composebox_handler_remote_.FlushForTesting();
+
+  base::RepeatingCallback<void(const std::string&)> tab_a_callback =
+      mock_lens_controller_->thumbnail_created_callback();
+  ASSERT_TRUE(tab_a_callback);
+
+  panel_user_data->SetSearchMessageDispatcherForTesting(base::NullCallback());
+  panel_user_data = nullptr;
+  composebox_handler_remote_.reset();
+  handler_ = nullptr;
+  panel_web_contents_ = nullptr;
+  mock_session_handle_ = nullptr;
+  if (auto* tasks_service = ContextualTasksServiceFactory::GetForProfile(
+          browser()->GetProfile())) {
+    tasks_service->DisassociateAllTabsFromTask(*side_panel_task_id_);
+  }
+  ContextualTasksPanelController::From(browser())->CleanUpUnusedWebContents();
+  side_panel_task_id_.reset();
+
+  EXPECT_FALSE(user_data_weak);
+  tab_a_callback.Run("data:image/png;base64,after_panel_destroyed");
 }
 
 IN_PROC_BROWSER_TEST_F(
     ContextualTasksExtensionHandlerBrowserTest,
     HandleLensButtonClick_OverlayOpenFromOtherSource_UpdatesInvocationSourceAndOpens) {
   EmbedHandlerInSidePanel();
+  ShowSidePanel();
   base::UserActionTester user_action_tester;
 
   ASSERT_TRUE(mock_lens_controller_);
   ASSERT_TRUE(composebox_handler_remote_.is_bound());
+  auto* panel_user_data =
+      ContextualTasksWebContentsUserData::GetOrCreateForWebContents(
+          panel_web_contents_.get());
+  ASSERT_NE(panel_user_data, nullptr);
+  base::WeakPtr<contextual_search::InputStateModel> model =
+      panel_user_data->GetOrCreateInputStateModel();
+  ASSERT_TRUE(model);
 
   EXPECT_CALL(*mock_lens_controller_, IsShowingUI())
       .WillRepeatedly(Return(true));
   EXPECT_CALL(*mock_lens_controller_, invocation_source())
-      .WillRepeatedly(Return(lens::LensOverlayInvocationSource::kAppMenu));
-
-  base::RunLoop run_loop;
+      .WillOnce(Return(lens::LensOverlayInvocationSource::kAppMenu))
+      .WillRepeatedly([this]() {
+        return mock_lens_controller_->LensSearchController::invocation_source();
+      });
   EXPECT_CALL(
       *mock_lens_controller_,
       OpenLensOverlay(
           lens::LensOverlayInvocationSource::kContextualTasksComposebox, true))
-      .WillOnce(base::test::RunClosure(run_loop.QuitClosure()));
+      .Times(1);
 
   composebox_handler_remote_->HandleLensButtonClick();
-  run_loop.Run();
+  composebox_handler_remote_.FlushForTesting();
 
+  ASSERT_TRUE(mock_lens_controller_->thumbnail_created_callback());
+  mock_lens_controller_->thumbnail_created_callback().Run(
+      "data:image/png;base64,takeover_crop");
+  ASSERT_TRUE(model->lens_crop().has_value());
+  EXPECT_EQ(model->lens_crop()->data_uri,
+            "data:image/png;base64,takeover_crop");
   EXPECT_EQ(1, user_action_tester.GetActionCount(
                    "ContextualTasks.Composebox.UserAction.LensButtonClicked"));
 }
