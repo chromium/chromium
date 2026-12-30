@@ -4,6 +4,7 @@
 
 #include "ui/views/paint_info.h"
 
+#include <array>
 #include <memory>
 #include <vector>
 
@@ -27,7 +28,8 @@ constexpr float DSF150 = 1.5f;
 constexpr float DSF160 = 1.6f;
 constexpr float DSF166 = 1.66f;
 
-const std::vector<float> kDsfList = {DSF100, DSF125, DSF150, DSF160, DSF166};
+constexpr std::array<float, 5> kDsfList = {DSF100, DSF125, DSF150, DSF160,
+                                           DSF166};
 
 constexpr gfx::Size kLayerSize(123, 456);
 

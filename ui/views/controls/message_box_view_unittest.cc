@@ -30,7 +30,7 @@ namespace views {
 namespace {
 // The default mesage width same as defined in message_box_view.cc.
 constexpr int kDefaultMessageWidth = 400;
-const std::u16string kDefaultMessage =
+constexpr char16_t kDefaultMessage[] =
     u"This is a test message for MessageBoxView.";
 }  // namespace
 

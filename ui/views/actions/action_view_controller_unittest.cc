@@ -68,8 +68,8 @@ class TestActionButton : public views::Button {
 BEGIN_METADATA(TestActionButton)
 END_METADATA
 
-const std::u16string kActionTextDisabled = u"Test Action Disabled";
-const std::u16string kActionTextEnabled = u"Test Action Enabled";
+constexpr char16_t kActionTextDisabled[] = u"Test Action Disabled";
+constexpr char16_t kActionTextEnabled[] = u"Test Action Enabled";
 constexpr int kTestActionIdDisabled = 0;
 constexpr int kTestActionIdEnabled = 1;
 

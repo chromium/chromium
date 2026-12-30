@@ -5,6 +5,7 @@
 #include "ui/views/layout/animating_layout_manager.h"
 
 #include <algorithm>
+#include <array>
 #include <memory>
 #include <utility>
 #include <vector>
@@ -286,8 +287,15 @@ class AnimatingLayoutManagerTest : public testing::Test {
 
   virtual bool UseContainerTestApi() const { return true; }
 
-  static const FlexSpecification kDropOut;
-  static const FlexSpecification kFlex;
+ protected:
+  const FlexSpecification drop_out_ =
+      FlexSpecification(MinimumFlexSizeRule::kPreferredSnapToZero,
+                        MaximumFlexSizeRule::kPreferred)
+          .WithWeight(0);
+  const FlexSpecification flex_ =
+      FlexSpecification(MinimumFlexSizeRule::kScaleToZero,
+                        MaximumFlexSizeRule::kUnbounded)
+          .WithOrder(2);
 
  private:
   const bool enable_animations_;
@@ -299,16 +307,6 @@ class AnimatingLayoutManagerTest : public testing::Test {
   std::unique_ptr<gfx::AnimationContainerTestApi> container_test_api_;
   gfx::AnimationTestApi::RenderModeResetter render_mode_lock_;
 };
-
-const FlexSpecification AnimatingLayoutManagerTest::kDropOut =
-    FlexSpecification(MinimumFlexSizeRule::kPreferredSnapToZero,
-                      MaximumFlexSizeRule::kPreferred)
-        .WithWeight(0);
-
-const FlexSpecification AnimatingLayoutManagerTest::kFlex =
-    FlexSpecification(MinimumFlexSizeRule::kScaleToZero,
-                      MaximumFlexSizeRule::kUnbounded)
-        .WithOrder(2);
 
 TEST_F(AnimatingLayoutManagerTest, SetLayoutManager_NoAnimation) {
   auto test_layout = std::make_unique<TestLayoutManager>();
@@ -900,7 +898,7 @@ TEST_F(AnimatingLayoutManagerTest,
   flex_layout->SetDefault(kMarginsKey, gfx::Insets(5))
       .SetCollapseMargins(true)
       .SetOrientation(LayoutOrientation::kVertical)
-      .SetDefault(kFlexBehaviorKey, kDropOut);
+      .SetDefault(kFlexBehaviorKey, drop_out_);
   view()->SetSize({20, 35});
   layout()->ResetLayout();
   test::RunScheduledLayout(view());
@@ -944,7 +942,7 @@ TEST_F(AnimatingLayoutManagerTest,
   flex_layout->SetDefault(kMarginsKey, gfx::Insets(5))
       .SetCollapseMargins(true)
       .SetOrientation(LayoutOrientation::kVertical)
-      .SetDefault(kFlexBehaviorKey, kDropOut);
+      .SetDefault(kFlexBehaviorKey, drop_out_);
   view()->SetSize({20, 35});
   layout()->ResetLayout();
   test::RunScheduledLayout(view());
@@ -981,7 +979,7 @@ TEST_F(AnimatingLayoutManagerTest,
   flex_layout->SetDefault(kMarginsKey, gfx::Insets(5))
       .SetCollapseMargins(true)
       .SetOrientation(LayoutOrientation::kVertical)
-      .SetDefault(kFlexBehaviorKey, kDropOut);
+      .SetDefault(kFlexBehaviorKey, drop_out_);
   view()->SetSize({20, 35});
   layout()->ResetLayout();
   test::RunScheduledLayout(view());
@@ -1514,7 +1512,7 @@ TEST_F(AnimatingLayoutManagerTest, FlexLayout_RemoveFadingViewDoesNotCrash) {
   flex_layout->SetCollapseMargins(true);
   flex_layout->SetCrossAxisAlignment(LayoutAlignment::kStart);
   flex_layout->SetDefault(kMarginsKey, kChildMargins);
-  flex_layout->SetDefault(kFlexBehaviorKey, kDropOut);
+  flex_layout->SetDefault(kFlexBehaviorKey, drop_out_);
 
   const ProposedLayout expected_start{
       {50, 20},
@@ -1561,7 +1559,7 @@ TEST_F(AnimatingLayoutManagerTest, FlexLayout_RemoveShowingViewDoesNotCrash) {
   flex_layout->SetCollapseMargins(true);
   flex_layout->SetCrossAxisAlignment(LayoutAlignment::kStart);
   flex_layout->SetDefault(kMarginsKey, kChildMargins);
-  flex_layout->SetDefault(kFlexBehaviorKey, kDropOut);
+  flex_layout->SetDefault(kFlexBehaviorKey, drop_out_);
 
   // Set up the initial state of the host view and children.
   SizeAndLayout();
@@ -1738,7 +1736,7 @@ TEST_F(AnimatingLayoutManagerTest,
   flex_layout->SetOrientation(LayoutOrientation::kHorizontal);
   flex_layout->SetCollapseMargins(true);
   flex_layout->SetCrossAxisAlignment(LayoutAlignment::kStart);
-  flex_layout->SetDefault(kFlexBehaviorKey, kDropOut);
+  flex_layout->SetDefault(kFlexBehaviorKey, drop_out_);
 
   layout()->ResetLayout();
   SizeAndLayout();
@@ -1778,7 +1776,7 @@ TEST_F(AnimatingLayoutManagerTest,
   flex_layout->SetOrientation(LayoutOrientation::kHorizontal);
   flex_layout->SetCollapseMargins(true);
   flex_layout->SetCrossAxisAlignment(LayoutAlignment::kStart);
-  flex_layout->SetDefault(kFlexBehaviorKey, kDropOut);
+  flex_layout->SetDefault(kFlexBehaviorKey, drop_out_);
 
   view()->SetSize({20, 10});
   layout()->ResetLayout();
@@ -1819,7 +1817,7 @@ TEST_F(AnimatingLayoutManagerTest,
   flex_layout->SetOrientation(LayoutOrientation::kHorizontal);
   flex_layout->SetCollapseMargins(true);
   flex_layout->SetCrossAxisAlignment(LayoutAlignment::kStart);
-  flex_layout->SetDefault(kFlexBehaviorKey, kDropOut);
+  flex_layout->SetDefault(kFlexBehaviorKey, drop_out_);
 
   view()->SetSize({20, 10});
   layout()->ResetLayout();
@@ -2906,17 +2904,14 @@ class AnimatingLayoutManagerNoAnimationsTest
     return layout()->SetTargetLayoutManager(std::make_unique<FlexLayout>());
   }
 
-  static const std::vector<
-      std::pair<AnimatingLayoutManager::FadeInOutMode, const char*>>
-      kFadeModes;
-};
-
-const std::vector<std::pair<AnimatingLayoutManager::FadeInOutMode, const char*>>
-    AnimatingLayoutManagerNoAnimationsTest::kFadeModes = {
-        {AnimatingLayoutManager::FadeInOutMode::kHide, "Hide"},
-        {AnimatingLayoutManager::FadeInOutMode::kScaleFromZero, "Scale"},
-        {AnimatingLayoutManager::FadeInOutMode::kSlideFromTrailingEdge,
-         "Slide"},
+  static constexpr std::
+      array<std::pair<AnimatingLayoutManager::FadeInOutMode, const char*>, 3>
+          kFadeModes = {{
+              {AnimatingLayoutManager::FadeInOutMode::kHide, "Hide"},
+              {AnimatingLayoutManager::FadeInOutMode::kScaleFromZero, "Scale"},
+              {AnimatingLayoutManager::FadeInOutMode::kSlideFromTrailingEdge,
+               "Slide"},
+          }};
 };
 
 TEST_F(AnimatingLayoutManagerNoAnimationsTest, ResetNoAnimation) {
@@ -3241,7 +3236,7 @@ TEST_F(AnimatingLayoutManagerAvailableSizeTest, AvailableSize_LimitsExpansion) {
   flex_layout->SetCollapseMargins(true);
   flex_layout->SetCrossAxisAlignment(LayoutAlignment::kStart);
   flex_layout->SetDefault(kMarginsKey, kChildMargins);
-  flex_layout->SetDefault(kFlexBehaviorKey, kDropOut);
+  flex_layout->SetDefault(kFlexBehaviorKey, drop_out_);
   InitRootView();
 
   child(1)->SetVisible(false);
@@ -3290,7 +3285,7 @@ TEST_F(AnimatingLayoutManagerAvailableSizeTest,
   flex_layout->SetCollapseMargins(true);
   flex_layout->SetCrossAxisAlignment(LayoutAlignment::kStart);
   flex_layout->SetDefault(kMarginsKey, kChildMargins);
-  flex_layout->SetDefault(kFlexBehaviorKey, kDropOut);
+  flex_layout->SetDefault(kFlexBehaviorKey, drop_out_);
   InitRootView();
 
   child(1)->SetVisible(false);
@@ -3333,7 +3328,7 @@ TEST_F(AnimatingLayoutManagerAvailableSizeTest,
   flex_layout->SetCollapseMargins(true);
   flex_layout->SetCrossAxisAlignment(LayoutAlignment::kStart);
   flex_layout->SetDefault(kMarginsKey, kChildMargins);
-  flex_layout->SetDefault(kFlexBehaviorKey, kDropOut);
+  flex_layout->SetDefault(kFlexBehaviorKey, drop_out_);
   InitRootView();
 
   child(1)->SetVisible(false);
@@ -3387,7 +3382,7 @@ TEST_F(AnimatingLayoutManagerAvailableSizeTest,
   flex_layout->SetCollapseMargins(true);
   flex_layout->SetCrossAxisAlignment(LayoutAlignment::kStart);
   flex_layout->SetDefault(kMarginsKey, kChildMargins);
-  flex_layout->SetDefault(kFlexBehaviorKey, kDropOut);
+  flex_layout->SetDefault(kFlexBehaviorKey, drop_out_);
   InitRootView();
 
   child(1)->SetVisible(false);
@@ -3433,7 +3428,7 @@ TEST_F(AnimatingLayoutManagerAvailableSizeTest, AvailableSize_StopsAnimation) {
   flex_layout->SetCollapseMargins(true);
   flex_layout->SetCrossAxisAlignment(LayoutAlignment::kStart);
   flex_layout->SetDefault(kMarginsKey, kChildMargins);
-  flex_layout->SetDefault(kFlexBehaviorKey, kDropOut);
+  flex_layout->SetDefault(kFlexBehaviorKey, drop_out_);
   InitRootView();
 
   child(1)->SetVisible(false);
@@ -3473,7 +3468,7 @@ TEST_F(AnimatingLayoutManagerAvailableSizeTest, AvailableSize_ImmediateResize) {
   flex_layout->SetCollapseMargins(true);
   flex_layout->SetCrossAxisAlignment(LayoutAlignment::kStart);
   flex_layout->SetDefault(kMarginsKey, kChildMargins);
-  flex_layout->SetDefault(kFlexBehaviorKey, kDropOut);
+  flex_layout->SetDefault(kFlexBehaviorKey, drop_out_);
   InitRootView();
   layout()->ResetLayout();
   view()->InvalidateLayout();
@@ -3502,7 +3497,7 @@ TEST_F(AnimatingLayoutManagerAvailableSizeTest, AvailableSize_StepDownStepUp) {
   flex_layout->SetCollapseMargins(true);
   flex_layout->SetCrossAxisAlignment(LayoutAlignment::kStart);
   flex_layout->SetDefault(kMarginsKey, kChildMargins);
-  flex_layout->SetDefault(kFlexBehaviorKey, kDropOut);
+  flex_layout->SetDefault(kFlexBehaviorKey, drop_out_);
   InitRootView();
   layout()->ResetLayout();
   view()->InvalidateLayout();
@@ -3545,7 +3540,7 @@ TEST_F(AnimatingLayoutManagerAvailableSizeTest,
   flex_layout->SetCollapseMargins(true);
   flex_layout->SetCrossAxisAlignment(LayoutAlignment::kStart);
   flex_layout->SetDefault(kMarginsKey, kChildMargins);
-  flex_layout->SetDefault(kFlexBehaviorKey, kDropOut);
+  flex_layout->SetDefault(kFlexBehaviorKey, drop_out_);
   InitRootView();
   layout()->ResetLayout();
   view()->InvalidateLayout();
@@ -3586,8 +3581,8 @@ TEST_F(AnimatingLayoutManagerAvailableSizeTest,
   flex_layout->SetCollapseMargins(true);
   flex_layout->SetCrossAxisAlignment(LayoutAlignment::kStart);
   flex_layout->SetDefault(kMarginsKey, kChildMargins);
-  flex_layout->SetDefault(kFlexBehaviorKey, kDropOut);
-  child(1)->SetProperty(kFlexBehaviorKey, kFlex);
+  flex_layout->SetDefault(kFlexBehaviorKey, drop_out_);
+  child(1)->SetProperty(kFlexBehaviorKey, flex_);
   InitRootView();
 
   child(1)->SetVisible(false);
@@ -3637,8 +3632,8 @@ TEST_F(AnimatingLayoutManagerAvailableSizeTest,
   flex_layout->SetCollapseMargins(true);
   flex_layout->SetCrossAxisAlignment(LayoutAlignment::kStart);
   flex_layout->SetDefault(kMarginsKey, kChildMargins);
-  flex_layout->SetDefault(kFlexBehaviorKey, kDropOut);
-  child(1)->SetProperty(kFlexBehaviorKey, kFlex);
+  flex_layout->SetDefault(kFlexBehaviorKey, drop_out_);
+  child(1)->SetProperty(kFlexBehaviorKey, flex_);
   InitRootView();
 
   child(1)->SetVisible(false);
@@ -3681,8 +3676,8 @@ TEST_F(AnimatingLayoutManagerAvailableSizeTest,
   flex_layout->SetCollapseMargins(true);
   flex_layout->SetCrossAxisAlignment(LayoutAlignment::kStart);
   flex_layout->SetDefault(kMarginsKey, kChildMargins);
-  flex_layout->SetDefault(kFlexBehaviorKey, kDropOut);
-  child(1)->SetProperty(kFlexBehaviorKey, kFlex);
+  flex_layout->SetDefault(kFlexBehaviorKey, drop_out_);
+  child(1)->SetProperty(kFlexBehaviorKey, flex_);
   InitRootView();
 
   child(1)->SetVisible(false);
@@ -3730,8 +3725,8 @@ TEST_F(AnimatingLayoutManagerAvailableSizeTest,
   flex_layout->SetCollapseMargins(true);
   flex_layout->SetCrossAxisAlignment(LayoutAlignment::kStart);
   flex_layout->SetDefault(kMarginsKey, kChildMargins);
-  flex_layout->SetDefault(kFlexBehaviorKey, kDropOut);
-  child(1)->SetProperty(kFlexBehaviorKey, kFlex);
+  flex_layout->SetDefault(kFlexBehaviorKey, drop_out_);
+  child(1)->SetProperty(kFlexBehaviorKey, flex_);
   InitRootView();
 
   child(1)->SetVisible(false);
@@ -3772,8 +3767,8 @@ TEST_F(AnimatingLayoutManagerAvailableSizeTest,
   flex_layout->SetCollapseMargins(true);
   flex_layout->SetCrossAxisAlignment(LayoutAlignment::kStart);
   flex_layout->SetDefault(kMarginsKey, kChildMargins);
-  flex_layout->SetDefault(kFlexBehaviorKey, kDropOut);
-  child(1)->SetProperty(kFlexBehaviorKey, kFlex);
+  flex_layout->SetDefault(kFlexBehaviorKey, drop_out_);
+  child(1)->SetProperty(kFlexBehaviorKey, flex_);
   InitRootView();
   layout()->ResetLayout();
   view()->InvalidateLayout();
@@ -3803,7 +3798,7 @@ TEST_F(AnimatingLayoutManagerAvailableSizeTest,
   flex_layout->SetCollapseMargins(true);
   flex_layout->SetCrossAxisAlignment(LayoutAlignment::kStart);
   flex_layout->SetDefault(kMarginsKey, kChildMargins);
-  flex_layout->SetDefault(kFlexBehaviorKey, kDropOut);
+  flex_layout->SetDefault(kFlexBehaviorKey, drop_out_);
   InitRootView();
   layout()->ResetLayout();
   view()->InvalidateLayout();
@@ -3846,8 +3841,8 @@ TEST_F(AnimatingLayoutManagerAvailableSizeTest,
   flex_layout->SetCollapseMargins(true);
   flex_layout->SetCrossAxisAlignment(LayoutAlignment::kStart);
   flex_layout->SetDefault(kMarginsKey, kChildMargins);
-  flex_layout->SetDefault(kFlexBehaviorKey, kDropOut);
-  child(1)->SetProperty(kFlexBehaviorKey, kFlex);
+  flex_layout->SetDefault(kFlexBehaviorKey, drop_out_);
+  child(1)->SetProperty(kFlexBehaviorKey, flex_);
   InitRootView();
   layout()->ResetLayout();
   test::RunScheduledLayout(root_view());
@@ -4244,28 +4239,26 @@ class AnimatingLayoutManagerFlexRuleTest : public AnimatingLayoutManagerTest {
     return flex_rule_.Run(view(), bounds);
   }
 
-  static const FlexSpecification kScaleToMinimumSnapToZero;
+ protected:
+  const FlexSpecification scale_to_minimum_snap_to_zero_ =
+      FlexSpecification(MinimumFlexSizeRule::kScaleToMinimumSnapToZero,
+                        MaximumFlexSizeRule::kUnbounded,
+                        true)
+          .WithOrder(2);
 
  private:
   FlexRule flex_rule_;
 };
 
-const FlexSpecification
-    AnimatingLayoutManagerFlexRuleTest::kScaleToMinimumSnapToZero =
-        FlexSpecification(MinimumFlexSizeRule::kScaleToMinimumSnapToZero,
-                          MaximumFlexSizeRule::kUnbounded,
-                          true)
-            .WithOrder(2);
-
 TEST_F(AnimatingLayoutManagerFlexRuleTest, ReturnsPreferredSize) {
-  InitLayout(LayoutOrientation::kHorizontal, kScaleToMinimumSnapToZero,
+  InitLayout(LayoutOrientation::kHorizontal, scale_to_minimum_snap_to_zero_,
              gfx::Size(5, 5), false);
   EXPECT_EQ(flex_layout()->GetPreferredSize(view()), RunFlexRule(SizeBounds()));
 }
 
 TEST_F(AnimatingLayoutManagerFlexRuleTest,
        VerticalBounded_ReturnsPreferredSize) {
-  InitLayout(LayoutOrientation::kVertical, kScaleToMinimumSnapToZero,
+  InitLayout(LayoutOrientation::kVertical, scale_to_minimum_snap_to_zero_,
              gfx::Size(5, 5), true);
   const gfx::Size preferred = flex_layout()->GetPreferredSize(view());
   const gfx::Size result =
@@ -4276,7 +4269,7 @@ TEST_F(AnimatingLayoutManagerFlexRuleTest,
 
 TEST_F(AnimatingLayoutManagerFlexRuleTest,
        VerticalBounded_ReturnsHeightForWidth) {
-  InitLayout(LayoutOrientation::kVertical, kScaleToMinimumSnapToZero,
+  InitLayout(LayoutOrientation::kVertical, scale_to_minimum_snap_to_zero_,
              gfx::Size(5, 5), true);
 
   const gfx::Size preferred = flex_layout()->GetPreferredSize(view());
@@ -4290,7 +4283,7 @@ TEST_F(AnimatingLayoutManagerFlexRuleTest,
 }
 
 TEST_F(AnimatingLayoutManagerFlexRuleTest, HorizontalBounded_FlexToSize) {
-  InitLayout(LayoutOrientation::kHorizontal, kScaleToMinimumSnapToZero,
+  InitLayout(LayoutOrientation::kHorizontal, scale_to_minimum_snap_to_zero_,
              gfx::Size(5, 5), false);
 
   const gfx::Size preferred = flex_layout()->GetPreferredSize(view());
@@ -4303,7 +4296,7 @@ TEST_F(AnimatingLayoutManagerFlexRuleTest, HorizontalBounded_FlexToSize) {
 }
 
 TEST_F(AnimatingLayoutManagerFlexRuleTest, HorizontalBounded_DropOut) {
-  InitLayout(LayoutOrientation::kHorizontal, kDropOut, {}, false);
+  InitLayout(LayoutOrientation::kHorizontal, drop_out_, {}, false);
 
   const gfx::Size preferred = flex_layout()->GetPreferredSize(view());
   const gfx::Size actual(preferred.width() - 5, preferred.height());
@@ -4315,7 +4308,7 @@ TEST_F(AnimatingLayoutManagerFlexRuleTest, HorizontalBounded_DropOut) {
 }
 
 TEST_F(AnimatingLayoutManagerFlexRuleTest, VerticalBounded_FlexToSize) {
-  InitLayout(LayoutOrientation::kVertical, kScaleToMinimumSnapToZero,
+  InitLayout(LayoutOrientation::kVertical, scale_to_minimum_snap_to_zero_,
              gfx::Size(5, 5), false);
 
   const gfx::Size preferred = flex_layout()->GetPreferredSize(view());
@@ -4328,7 +4321,7 @@ TEST_F(AnimatingLayoutManagerFlexRuleTest, VerticalBounded_FlexToSize) {
 }
 
 TEST_F(AnimatingLayoutManagerFlexRuleTest, VerticalBounded_DropOut) {
-  InitLayout(LayoutOrientation::kVertical, kDropOut, {}, false);
+  InitLayout(LayoutOrientation::kVertical, drop_out_, {}, false);
 
   const gfx::Size preferred = flex_layout()->GetPreferredSize(view());
   const gfx::Size actual(preferred.width(), preferred.height() - 5);
@@ -4340,7 +4333,7 @@ TEST_F(AnimatingLayoutManagerFlexRuleTest, VerticalBounded_DropOut) {
 }
 
 TEST_F(AnimatingLayoutManagerFlexRuleTest, HorizontalDoubleBounded_DropOut) {
-  InitLayout(LayoutOrientation::kHorizontal, kScaleToMinimumSnapToZero,
+  InitLayout(LayoutOrientation::kHorizontal, scale_to_minimum_snap_to_zero_,
              gfx::Size(10, 5), true);
 
   const gfx::Size preferred = flex_layout()->GetPreferredSize(view());
@@ -4354,7 +4347,7 @@ TEST_F(AnimatingLayoutManagerFlexRuleTest, HorizontalDoubleBounded_DropOut) {
 }
 
 TEST_F(AnimatingLayoutManagerFlexRuleTest, VerticalDoubleBounded_DropOut) {
-  InitLayout(LayoutOrientation::kVertical, kScaleToMinimumSnapToZero,
+  InitLayout(LayoutOrientation::kVertical, scale_to_minimum_snap_to_zero_,
              gfx::Size(5, 10), true);
 
   const gfx::Size preferred = flex_layout()->GetPreferredSize(view());
@@ -4368,7 +4361,7 @@ TEST_F(AnimatingLayoutManagerFlexRuleTest, VerticalDoubleBounded_DropOut) {
 }
 
 TEST_F(AnimatingLayoutManagerFlexRuleTest, HorizontalMinimumSize) {
-  InitLayout(LayoutOrientation::kHorizontal, kScaleToMinimumSnapToZero,
+  InitLayout(LayoutOrientation::kHorizontal, scale_to_minimum_snap_to_zero_,
              gfx::Size(5, 5), true);
 
   const gfx::Size minimum = flex_layout()->GetMinimumSize(view());
@@ -4380,7 +4373,7 @@ TEST_F(AnimatingLayoutManagerFlexRuleTest, HorizontalMinimumSize) {
 }
 
 TEST_F(AnimatingLayoutManagerFlexRuleTest, VerticalMinimumSize) {
-  InitLayout(LayoutOrientation::kVertical, kScaleToMinimumSnapToZero,
+  InitLayout(LayoutOrientation::kVertical, scale_to_minimum_snap_to_zero_,
              gfx::Size(5, 5), true);
 
   const gfx::Size minimum = flex_layout()->GetMinimumSize(view());
@@ -4419,7 +4412,7 @@ class AnimatingLayoutManagerInFlexLayoutTest
         .SetCrossAxisAlignment(LayoutAlignment::kStart)
         .SetCollapseMargins(true)
         .SetDefault(kMarginsKey, gfx::Insets(5))
-        .SetDefault(kFlexBehaviorKey, kDropOut);
+        .SetDefault(kFlexBehaviorKey, drop_out_);
     other_view_ = root_view()->AddChildView(std::make_unique<TestView>());
   }
 
