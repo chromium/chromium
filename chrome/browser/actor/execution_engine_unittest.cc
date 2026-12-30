@@ -13,10 +13,14 @@
 #include <vector>
 
 #include "base/files/scoped_temp_dir.h"
+#include "base/functional/callback_helpers.h"
+#include "base/memory/weak_ptr.h"
 #include "base/run_loop.h"
 #include "base/strings/strcat.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/utf_string_conversions.h"
+#include "base/task/current_thread.h"
+#include "base/task/task_observer.h"
 #include "base/test/bind.h"
 #include "base/test/gmock_callback_support.h"
 #include "base/test/gmock_expected_support.h"
@@ -41,10 +45,12 @@
 #include "chrome/browser/actor/tools/history_tool_request.h"
 #include "chrome/browser/actor/tools/script_tool_request.h"
 #include "chrome/browser/actor/tools/select_tool_request.h"
+#include "chrome/browser/actor/tools/sensitive_data_taint.h"
 #include "chrome/browser/actor/tools/tool_controller.h"
 #include "chrome/browser/actor/tools/tool_request.h"
 #include "chrome/browser/actor/tools/tool_result.h"
 #include "chrome/browser/actor/tools/wait_tool.h"
+#include "chrome/browser/actor/tools/wait_tool_request.h"
 #include "chrome/browser/actor/ui/event_dispatcher.h"
 #include "chrome/browser/actor/ui/test_support/mock_event_dispatcher.h"
 #include "chrome/browser/optimization_guide/mock_optimization_guide_keyed_service.h"
@@ -63,6 +69,9 @@
 #include "components/actor/core/shared_types.h"
 #include "components/actor/public/mojom/actor_types.mojom.h"
 #include "components/autofill/core/browser/integrators/actor/actor_form_filling_types.h"
+#include "components/javascript_dialogs/tab_modal_dialog_manager.h"
+#include "components/javascript_dialogs/tab_modal_dialog_manager_delegate.h"
+#include "components/javascript_dialogs/tab_modal_dialog_view.h"
 #include "components/optimization_guide/content/browser/page_content_proto_provider.h"
 #include "components/optimization_guide/core/filters/optimization_hints_component_update_listener.h"
 #include "components/optimization_guide/core/optimization_guide_features.h"
@@ -124,6 +133,106 @@ constexpr char kActorTaskDurationNotVisibleCompletedHistogram[] =
 
 actor::mojom::ActionResultPtr MakeNotImplementedResult() {
   return MakeResult(::actor::mojom::ActionResultCode::kNotImplemented);
+}
+
+class FakeTabModalDialogView : public javascript_dialogs::TabModalDialogView {
+ public:
+  // javascript_dialogs::TabModalDialogView:
+  void CloseDialogWithoutCallback() override {}
+  std::u16string GetUserInput() override { return std::u16string(); }
+
+  base::WeakPtr<javascript_dialogs::TabModalDialogView> GetWeakPtr() {
+    return weak_ptr_factory_.GetWeakPtr();
+  }
+
+ private:
+  base::WeakPtrFactory<FakeTabModalDialogView> weak_ptr_factory_{this};
+};
+
+class FakeTabModalDialogManagerDelegate
+    : public javascript_dialogs::TabModalDialogManagerDelegate {
+ public:
+  // javascript_dialogs::TabModalDialogManagerDelegate:
+  base::WeakPtr<javascript_dialogs::TabModalDialogView> CreateNewDialog(
+      content::WebContents* alerting_web_contents,
+      const std::u16string& title,
+      content::JavaScriptDialogType dialog_type,
+      const std::u16string& message_text,
+      const std::u16string& default_prompt_text,
+      content::JavaScriptDialogManager::DialogClosedCallback dialog_callback,
+      base::OnceClosure dialog_closed_callback) override {
+    // Return a live view so a pending dialog promoted when
+    // `IncrementCapturerCount()` changes visibility stays tracked by
+    // `TabModalDialogManager::HasDialogOrPendingDialog()`.
+    return dialog_view_.GetWeakPtr();
+  }
+  void WillRunDialog() override {}
+  void DidCloseDialog() override {
+    if (on_did_close_) {
+      // Move to a local in case the callback destroys the owning WebContents
+      // and `this`.
+      std::move(on_did_close_).Run();
+    }
+  }
+  void SetTabNeedsAttention(bool attention) override {}
+  bool IsWebContentsForemost() override { return false; }
+  bool IsApp() override { return false; }
+  bool CanShowModalUI() override { return true; }
+
+  void set_on_did_close(base::OnceClosure callback) {
+    on_did_close_ = std::move(callback);
+  }
+
+ private:
+  FakeTabModalDialogView dialog_view_;
+  base::OnceClosure on_did_close_;
+};
+
+// Runs tasks on the current thread and quits immediately after the first task
+// for which `predicate` becomes true, without draining subsequently queued
+// tasks (unlike `base::test::RunUntil`, which waits for idle).
+class QuitOnPredicateTaskObserver : public base::TaskObserver {
+ public:
+  QuitOnPredicateTaskObserver(base::RepeatingCallback<bool()> predicate,
+                              base::OnceClosure quit_closure)
+      : predicate_(std::move(predicate)),
+        quit_closure_(std::move(quit_closure)) {
+    base::CurrentThread::Get().AddTaskObserver(this);
+  }
+  ~QuitOnPredicateTaskObserver() override {
+    base::CurrentThread::Get().RemoveTaskObserver(this);
+  }
+
+  // base::TaskObserver:
+  void WillProcessTask(const base::PendingTask& /*pending_task*/,
+                       bool /*was_blocked_or_low_priority*/) override {}
+  void DidProcessTask(const base::PendingTask& /*pending_task*/) override {
+    if (quit_closure_ && predicate_.Run()) {
+      std::move(quit_closure_).Run();
+    }
+  }
+
+ private:
+  base::RepeatingCallback<bool()> predicate_;
+  base::OnceClosure quit_closure_;
+};
+
+void RunUntilAfterTask(base::RepeatingCallback<bool()> predicate) {
+  if (predicate.Run()) {
+    return;
+  }
+  base::RunLoop run_loop;
+  QuitOnPredicateTaskObserver observer(std::move(predicate),
+                                       run_loop.QuitClosure());
+  run_loop.Run();
+}
+
+std::unique_ptr<ToolRequest> MakeExecuteJsRequest(
+    ActorSurfaceHandle surface,
+    const base::UnguessableToken& document_id,
+    const std::string& script_code) {
+  return std::make_unique<ExecuteJsToolRequest>(surface, document_id,
+                                                script_code);
 }
 
 class MockAutofillSelectionDialogEventHandler
@@ -231,6 +340,7 @@ class FakeChromeRenderFrame : public chrome::mojom::ChromeRenderFrame {
   }
   void ExecuteTool(const actor::TaskId& task_id,
                    ExecuteToolCallback callback) override {
+    ++executed_tool_count_;
     RunNextToolHook();
     std::move(callback).Run(TakeToolResult());
   }
@@ -242,6 +352,7 @@ class FakeChromeRenderFrame : public chrome::mojom::ChromeRenderFrame {
 
   void InvokeTool(actor::mojom::ToolInvocationPtr request,
                   InvokeToolCallback callback) override {
+    ++executed_tool_count_;
     if (on_invoke_tool_) {
       on_invoke_tool_.Run(std::move(request), std::move(callback));
       return;
@@ -298,6 +409,8 @@ class FakeChromeRenderFrame : public chrome::mojom::ChromeRenderFrame {
     return page_stability_monitor_count_;
   }
 
+  int executed_tool_count() const { return executed_tool_count_; }
+
   const std::vector<bool>& monitor_paint_stability_flags() const {
     return monitor_paint_stability_flags_;
   }
@@ -342,6 +455,7 @@ class FakeChromeRenderFrame : public chrome::mojom::ChromeRenderFrame {
       on_invoke_tool_;
   mojom::ActionResultPtr next_tool_result_;
   base::OnceClosure next_tool_hook_;
+  int executed_tool_count_ = 0;
   int page_stability_monitor_count_ = 0;
   std::vector<bool> monitor_paint_stability_flags_;
   bool bind_page_stability_monitors_ = false;
@@ -979,26 +1093,29 @@ TEST_F(ExecutionEngineTest,
 
   constexpr size_t kParentDialogs = 35;
   constexpr size_t kFollowupDialogs = 25;
-  std::unique_ptr<ToolRequest> request = std::make_unique<FakeToolRequest>(
+  auto request = std::make_unique<FakeToolRequest>(
       base::BindLambdaForTesting([&](DeprecatedToolCallback callback) {
-        task_->GetExecutionEngine().EnqueueFollowupAction(
-            std::make_unique<FakeToolRequest>(
-                base::BindLambdaForTesting(
-                    [&](DeprecatedToolCallback followup_callback) {
-                      emit_dialogs("followup-", kFollowupDialogs);
-                      std::move(followup_callback)
-                          .Run(MakeOkResult(
-                              /*requires_page_stabilization=*/false));
-                    }),
-                base::DoNothing(), surface));
+        auto followup = std::make_unique<FakeToolRequest>(
+            base::BindLambdaForTesting(
+                [&](DeprecatedToolCallback followup_callback) {
+                  emit_dialogs("followup-", kFollowupDialogs);
+                  std::move(followup_callback)
+                      .Run(MakeOkResult(
+                          /*requires_page_stabilization=*/false));
+                }),
+            base::DoNothing(), surface);
+        followup->set_intercepts_javascript_dialogs(true);
+        task_->GetExecutionEngine().EnqueueFollowupAction(std::move(followup));
         emit_dialogs("parent-", kParentDialogs);
         std::move(callback).Run(
             MakeOkResult(/*requires_page_stabilization=*/false));
       }),
       base::DoNothing(), surface);
+  request->set_intercepts_javascript_dialogs(true);
 
   ActResultFuture result;
-  task_->Act(ToRequestList(std::move(request)), result.GetCallback());
+  task_->Act(ToRequestList(std::unique_ptr<ToolRequest>(std::move(request))),
+             result.GetCallback());
   ExpectOkResult(result);
   ASSERT_EQ(result.Get().size(), 1u);
   const auto& dialogs = result.Get()[0].javascript_dialogs;
@@ -1044,7 +1161,7 @@ TEST_F(ExecutionEngineTest,
         &suppressed);
   };
 
-  std::unique_ptr<ToolRequest> request = std::make_unique<FakeToolRequest>(
+  auto request = std::make_unique<FakeToolRequest>(
       base::BindLambdaForTesting([&](DeprecatedToolCallback callback) {
         emit_dialog(u"during-tool");
         task_->Interrupt(/*retain_user_control=*/false,
@@ -1053,13 +1170,15 @@ TEST_F(ExecutionEngineTest,
             MakeOkResult(/*requires_page_stabilization=*/false));
       }),
       base::DoNothing(), surface);
+  request->set_intercepts_javascript_dialogs(true);
 
   base::RunLoop tool_invoke_complete_loop;
   task_->GetExecutionEngine().set_tool_invoke_complete_callback_for_testing(
       tool_invoke_complete_loop.QuitClosure());
 
   ActResultFuture result;
-  task_->Act(ToRequestList(std::move(request)), result.GetCallback());
+  task_->Act(ToRequestList(std::unique_ptr<ToolRequest>(std::move(request))),
+             result.GetCallback());
   tool_invoke_complete_loop.Run();
   EXPECT_FALSE(result.IsReady());
   EXPECT_EQ(task_->GetState(), ActorTask::State::kWaitingOnUser);
@@ -1098,25 +1217,27 @@ TEST_F(ExecutionEngineTest,
   const ActorSurfaceHandle surface =
       ActorSurfaceHandle::From(GetTab()->GetHandle());
 
-  std::unique_ptr<ToolRequest> request = std::make_unique<FakeToolRequest>(
+  auto request = std::make_unique<FakeToolRequest>(
       base::BindLambdaForTesting([&](DeprecatedToolCallback callback) {
-        task_->GetExecutionEngine().EnqueueFollowupAction(
-            std::make_unique<FakeToolRequest>(
-                base::BindLambdaForTesting(
-                    [&](DeprecatedToolCallback followup_callback) {
-                      EmitJavaScriptDialog("followup-failure");
-                      std::move(followup_callback)
-                          .Run(MakeNotImplementedResult());
-                    }),
-                base::DoNothing(), surface));
+        auto followup = std::make_unique<FakeToolRequest>(
+            base::BindLambdaForTesting(
+                [&](DeprecatedToolCallback followup_callback) {
+                  EmitJavaScriptDialog("followup-failure");
+                  std::move(followup_callback).Run(MakeNotImplementedResult());
+                }),
+            base::DoNothing(), surface);
+        followup->set_intercepts_javascript_dialogs(true);
+        task_->GetExecutionEngine().EnqueueFollowupAction(std::move(followup));
         EmitJavaScriptDialog("parent-ok");
         std::move(callback).Run(
             MakeOkResult(/*requires_page_stabilization=*/false));
       }),
       base::DoNothing(), surface);
+  request->set_intercepts_javascript_dialogs(true);
 
   ActResultFuture result;
-  task_->Act(ToRequestList(std::move(request)), result.GetCallback());
+  task_->Act(ToRequestList(std::unique_ptr<ToolRequest>(std::move(request))),
+             result.GetCallback());
   ExpectErrorResult(result, mojom::ActionResultCode::kNotImplemented);
   ASSERT_EQ(result.Get().size(), 1u);
   const auto& dialogs = result.Get()[0].javascript_dialogs;
@@ -1140,7 +1261,7 @@ TEST_F(ExecutionEngineTest,
   const ActorSurfaceHandle surface =
       ActorSurfaceHandle::From(GetTab()->GetHandle());
 
-  std::unique_ptr<ToolRequest> request = std::make_unique<FakeToolRequest>(
+  auto request = std::make_unique<FakeToolRequest>(
       base::BindLambdaForTesting([&](DeprecatedToolCallback callback) {
         EmitJavaScriptDialog("before-external-failure");
         task_->GetExecutionEngine().FailCurrentTool(
@@ -1149,9 +1270,11 @@ TEST_F(ExecutionEngineTest,
             MakeOkResult(/*requires_page_stabilization=*/false));
       }),
       base::DoNothing(), surface);
+  request->set_intercepts_javascript_dialogs(true);
 
   ActResultFuture result;
-  task_->Act(ToRequestList(std::move(request)), result.GetCallback());
+  task_->Act(ToRequestList(std::unique_ptr<ToolRequest>(std::move(request))),
+             result.GetCallback());
   ExpectErrorResult(result, mojom::ActionResultCode::kUrlBlocked);
   ASSERT_EQ(result.Get().size(), 1u);
   const auto& dialogs = result.Get()[0].javascript_dialogs;
@@ -1180,17 +1303,19 @@ TEST_F(ExecutionEngineTest,
   ExpectOkResult(*add_result.Get());
   ASSERT_EQ(task_->GetLastActuatedActorSurface(), surface);
 
-  std::unique_ptr<ToolRequest> request = std::make_unique<FakeToolRequest>(
+  auto request = std::make_unique<FakeToolRequest>(
       base::BindLambdaForTesting([&](DeprecatedToolCallback callback) {
         EmitJavaScriptDialog("fallback-surface");
         std::move(callback).Run(
             MakeOkResult(/*requires_page_stabilization=*/false));
       }),
       base::DoNothing(), ActorSurfaceHandle::Null());
+  request->set_intercepts_javascript_dialogs(true);
   ASSERT_TRUE(request->GetActorSurfaceForValidation().is_null());
 
   ActResultFuture result;
-  task_->Act(ToRequestList(std::move(request)), result.GetCallback());
+  task_->Act(ToRequestList(std::unique_ptr<ToolRequest>(std::move(request))),
+             result.GetCallback());
   ExpectOkResult(result);
   ASSERT_EQ(result.Get().size(), 1u);
   const auto& dialogs = result.Get()[0].javascript_dialogs;
@@ -1242,11 +1367,15 @@ TEST_F(ExecutionEngineTest, MAYBE_ExecuteJsTimeoutPreservesInterceptedDialogs) {
   task_->Act(ToRequestList(std::move(request)), result.GetCallback());
   invoke_loop.Run();
   EXPECT_FALSE(result.IsReady());
+  EXPECT_TRUE(task_->GetExecutionEngine().IsInterceptingJavaScriptDialogs(
+      *web_contents()));
 
   // Advance mock time past the 1000ms script timeout plus renderer slack so
   // ExecuteJsToolHost deterministically triggers kExecuteJsTimeout.
   task_environment()->FastForwardBy(base::Seconds(3));
   ExpectErrorResult(result, mojom::ActionResultCode::kExecuteJsTimeout);
+  EXPECT_FALSE(task_->GetExecutionEngine().IsInterceptingJavaScriptDialogs(
+      *web_contents()));
 
   ASSERT_EQ(result.Get().size(), 1u);
   EXPECT_EQ(result.Get()[0].tool_name, ExecuteJsToolRequest::kName);
@@ -1269,6 +1398,714 @@ TEST_F(ExecutionEngineTest, MAYBE_ExecuteJsTimeoutPreservesInterceptedDialogs) {
             ProtoDialog::TYPE_ALERT);
   EXPECT_EQ(execute_js_result.javascript_dialogs(0).dialog_message(),
             "before timeout");
+}
+
+// TODO(crbug.com/480230075): Crashing on Android.
+#if BUILDFLAG(SKIP_ANDROID_UNMIGRATED_ACTOR_FILES)
+#define MAYBE_InterceptsJavaScriptDialogsOnlyWhileExecuteJsIsInvoked \
+  DISABLED_InterceptsJavaScriptDialogsOnlyWhileExecuteJsIsInvoked
+#define MAYBE_ExecuteJsThenNonExecuteJsClosesWindowBetweenActions \
+  DISABLED_ExecuteJsThenNonExecuteJsClosesWindowBetweenActions
+#define MAYBE_NonExecuteJsActionDoesNotClearOrDrainInterceptedDialogs \
+  DISABLED_NonExecuteJsActionDoesNotClearOrDrainInterceptedDialogs
+#define MAYBE_CancelOngoingActClosesWindowAndClearsBuffer \
+  DISABLED_CancelOngoingActClosesWindowAndClearsBuffer
+#define MAYBE_ExecuteJsDismissesExistingDialogOnlyOnInvoke \
+  DISABLED_ExecuteJsDismissesExistingDialogOnlyOnInvoke
+#else
+#define MAYBE_InterceptsJavaScriptDialogsOnlyWhileExecuteJsIsInvoked \
+  InterceptsJavaScriptDialogsOnlyWhileExecuteJsIsInvoked
+#define MAYBE_ExecuteJsThenNonExecuteJsClosesWindowBetweenActions \
+  ExecuteJsThenNonExecuteJsClosesWindowBetweenActions
+#define MAYBE_NonExecuteJsActionDoesNotClearOrDrainInterceptedDialogs \
+  NonExecuteJsActionDoesNotClearOrDrainInterceptedDialogs
+#define MAYBE_CancelOngoingActClosesWindowAndClearsBuffer \
+  CancelOngoingActClosesWindowAndClearsBuffer
+#define MAYBE_ExecuteJsDismissesExistingDialogOnlyOnInvoke \
+  ExecuteJsDismissesExistingDialogOnlyOnInvoke
+#endif
+
+TEST_F(ExecutionEngineTest,
+       MAYBE_InterceptsJavaScriptDialogsOnlyWhileExecuteJsIsInvoked) {
+  base::test::ScopedFeatureList features(kGlicDeferActUntilUninterrupted);
+  content::NavigationSimulator::NavigateAndCommitFromBrowser(
+      web_contents(), GURL("http://localhost/"));
+  const ActorSurfaceHandle surface =
+      ActorSurfaceHandle::From(GetTab()->GetHandle());
+  std::unique_ptr<content::WebContents> other_contents =
+      CreateTestWebContents();
+  std::unique_ptr<content::WebContents> replacement_contents =
+      CreateTestWebContents();
+  ExecutionEngine& engine = task_->GetExecutionEngine();
+
+  EXPECT_FALSE(engine.IsInterceptingJavaScriptDialogs(*web_contents()));
+
+  bool saw_pre_tool = false;
+  EXPECT_CALL(*mock_ui_event_dispatcher_, OnPreTool)
+      .WillOnce([&](const ToolRequest&,
+                    ui::UiEventDispatcher::UiCompleteCallback callback) {
+        saw_pre_tool = true;
+        EXPECT_FALSE(engine.IsInterceptingJavaScriptDialogs(*web_contents()));
+        std::move(callback).Run(MakeOkResult());
+      });
+
+  FakeChromeRenderFrame::InvokeToolCallback held_invoke_callback;
+  FakeChromeRenderFrame fake_chrome_render_frame;
+  base::RunLoop invoke_loop;
+  fake_chrome_render_frame.set_on_invoke_tool(base::BindLambdaForTesting(
+      [&](actor::mojom::ToolInvocationPtr,
+          FakeChromeRenderFrame::InvokeToolCallback callback) {
+        held_invoke_callback = std::move(callback);
+        invoke_loop.Quit();
+      }));
+  fake_chrome_render_frame.OverrideBinder(main_rfh());
+
+  const base::UnguessableToken document_id =
+      optimization_guide::DocumentIdentifierUserData::
+          GetOrCreateForCurrentDocument(main_rfh())
+              ->token();
+  ActResultFuture result;
+  task_->Act(ToRequestList(MakeExecuteJsRequest(surface, document_id, "1 + 1")),
+             result.GetCallback());
+  invoke_loop.Run();
+  EXPECT_TRUE(saw_pre_tool);
+
+  EXPECT_TRUE(engine.IsInterceptingJavaScriptDialogs(*web_contents()));
+  EXPECT_FALSE(engine.IsInterceptingJavaScriptDialogs(*other_contents));
+
+  // If the tab's WebContents is swapped (e.g. discard/replacement), the pinned
+  // WeakPtr must not match the replacement WebContents.
+  ON_CALL(*GetTab(), GetContents)
+      .WillByDefault(testing::Return(replacement_contents.get()));
+  EXPECT_FALSE(engine.IsInterceptingJavaScriptDialogs(*replacement_contents));
+  EXPECT_TRUE(engine.IsInterceptingJavaScriptDialogs(*web_contents()));
+  ON_CALL(*GetTab(), GetContents)
+      .WillByDefault(testing::Return(web_contents()));
+
+  // Interrupt without user control so FinishedToolInvoke defers in
+  // kWaitingOnUser under kGlicDeferActUntilUninterrupted.
+  task_->Interrupt(/*retain_user_control=*/false,
+                   ActorTask::InterruptReason::kWaitingUserConfirmation);
+
+  bool tool_invoke_complete_ran = false;
+  base::RunLoop complete_loop;
+  engine.set_tool_invoke_complete_callback_for_testing(
+      base::BindLambdaForTesting([&]() {
+        tool_invoke_complete_ran = true;
+        EXPECT_FALSE(engine.IsInterceptingJavaScriptDialogs(*web_contents()));
+        complete_loop.Quit();
+      }));
+
+  std::move(held_invoke_callback)
+      .Run(MakeOkResult(/*requires_page_stabilization=*/false));
+
+  // The window closes synchronously inside OnToolInvoked / CompleteToolRequest,
+  // before the posted FinishedToolInvoke task executes.
+  RunUntilAfterTask(base::BindLambdaForTesting([&]() {
+    return !engine.IsInterceptingJavaScriptDialogs(*web_contents());
+  }));
+  EXPECT_FALSE(engine.IsInterceptingJavaScriptDialogs(*web_contents()));
+  EXPECT_FALSE(tool_invoke_complete_ran);
+  EXPECT_EQ(engine.state(), ExecutionEngine::State::kToolInvoke);
+
+  complete_loop.Run();
+  EXPECT_TRUE(tool_invoke_complete_ran);
+  EXPECT_FALSE(result.IsReady());
+  EXPECT_EQ(task_->GetState(), ActorTask::State::kWaitingOnUser);
+  EXPECT_FALSE(engine.IsInterceptingJavaScriptDialogs(*web_contents()));
+
+  task_->Uninterrupt(ActorTask::State::kActing);
+  ExpectOkResult(result);
+  EXPECT_FALSE(engine.IsInterceptingJavaScriptDialogs(*web_contents()));
+}
+
+TEST_F(ExecutionEngineTest,
+       MAYBE_ExecuteJsThenNonExecuteJsClosesWindowBetweenActions) {
+  content::NavigationSimulator::NavigateAndCommitFromBrowser(
+      web_contents(), GURL("http://localhost/"));
+  const ActorSurfaceHandle surface =
+      ActorSurfaceHandle::From(GetTab()->GetHandle());
+  ExecutionEngine& engine = task_->GetExecutionEngine();
+
+  bool first_intercepting = false;
+  FakeChromeRenderFrame fake_chrome_render_frame;
+  fake_chrome_render_frame.set_on_invoke_tool(base::BindLambdaForTesting(
+      [&](actor::mojom::ToolInvocationPtr,
+          FakeChromeRenderFrame::InvokeToolCallback callback) {
+        first_intercepting =
+            engine.IsInterceptingJavaScriptDialogs(*web_contents());
+        std::move(callback).Run(
+            MakeOkResult(/*requires_page_stabilization=*/false));
+      }));
+  fake_chrome_render_frame.OverrideBinder(main_rfh());
+
+  const base::UnguessableToken document_id =
+      optimization_guide::DocumentIdentifierUserData::
+          GetOrCreateForCurrentDocument(main_rfh())
+              ->token();
+  bool second_ran = false;
+  bool second_intercepting = true;
+  auto second_request = std::make_unique<FakeToolRequest>(
+      base::BindLambdaForTesting([&](DeprecatedToolCallback callback) {
+        second_ran = true;
+        second_intercepting =
+            engine.IsInterceptingJavaScriptDialogs(*web_contents());
+        std::move(callback).Run(
+            MakeOkResult(/*requires_page_stabilization=*/false));
+      }),
+      base::DoNothing(), surface);
+
+  ActResultFuture result;
+  task_->Act(
+      ToRequestList(MakeExecuteJsRequest(surface, document_id, "1 + 1"),
+                    std::unique_ptr<ToolRequest>(std::move(second_request))),
+      result.GetCallback());
+  ExpectOkResult(result);
+  EXPECT_TRUE(first_intercepting);
+  EXPECT_TRUE(second_ran);
+  EXPECT_FALSE(second_intercepting);
+  EXPECT_FALSE(engine.IsInterceptingJavaScriptDialogs(*web_contents()));
+}
+
+TEST_F(ExecutionEngineTest,
+       MAYBE_NonExecuteJsActionDoesNotClearOrDrainInterceptedDialogs) {
+  content::NavigationSimulator::NavigateAndCommitFromBrowser(
+      web_contents(), GURL("http://localhost/"));
+  const ActorSurfaceHandle surface =
+      ActorSurfaceHandle::From(GetTab()->GetHandle());
+  ExecutionEngine& engine = task_->GetExecutionEngine();
+
+  EmitJavaScriptDialog("pre-buffered");
+
+  // Default (non-intercepting) FakeToolRequest leaves the buffer untouched.
+  {
+    std::unique_ptr<ToolRequest> request = std::make_unique<FakeToolRequest>(
+        base::BindLambdaForTesting([&](DeprecatedToolCallback callback) {
+          EXPECT_FALSE(engine.IsInterceptingJavaScriptDialogs(*web_contents()));
+          std::move(callback).Run(
+              MakeOkResult(/*requires_page_stabilization=*/false));
+        }),
+        base::DoNothing(), surface);
+    ActResultFuture result;
+    task_->Act(ToRequestList(std::move(request)), result.GetCallback());
+    ExpectOkResult(result);
+    ASSERT_EQ(result.Get().size(), 1u);
+    EXPECT_TRUE(result.Get()[0].javascript_dialogs.empty());
+  }
+
+  // A second task running an observe-only WaitToolRequest on the same surface
+  // must not clear or steal the buffered dialog.
+  {
+    MockPolicyChecker other_policy_checker(
+        EnterprisePolicyChecker::UrlBlockReason::kNotBlocked);
+    std::unique_ptr<ui::UiEventDispatcher> other_ui_dispatcher =
+        ui::NewMockUiEventDispatcher();
+    auto* dispatcher =
+        static_cast<ui::MockUiEventDispatcher*>(other_ui_dispatcher.get());
+    ON_CALL(*dispatcher, OnPreTool)
+        .WillByDefault(
+            UiEventDispatcherCallback<ToolRequest>(base::BindRepeating(
+                MakeOkResult, /*requires_page_stabilization=*/true)));
+    ON_CALL(*dispatcher, OnPostTool)
+        .WillByDefault(
+            UiEventDispatcherCallback<ToolRequest>(base::BindRepeating(
+                MakeOkResult, /*requires_page_stabilization=*/true)));
+    ON_CALL(*dispatcher, OnActorTaskAsyncChange)
+        .WillByDefault(UiEventDispatcherCallback<
+                       ui::UiEventDispatcher::ActorTaskAsyncChange>(
+            base::BindRepeating(MakeOkResult,
+                                /*requires_page_stabilization=*/true)));
+    ActorTaskOptions options;
+    options.delegate = mock_actor_task_delegate_.GetWeakPtr();
+    std::unique_ptr<ActorTask> other_task = ActorTask::CreateForTesting(
+        *ActorKeyedService::Get(profile()), TaskId(2),
+        std::move(other_ui_dispatcher), TestTaskSourceInfo(),
+        &other_policy_checker, options);
+    ActResultFuture result;
+    std::unique_ptr<ToolRequest> wait_request =
+        std::make_unique<WaitToolRequest>(base::Milliseconds(0), surface);
+    other_task->Act(ToRequestList(std::move(wait_request)),
+                    result.GetCallback());
+    ExpectOkResult(result);
+    ASSERT_EQ(result.Get().size(), 1u);
+    EXPECT_TRUE(result.Get()[0].javascript_dialogs.empty());
+    other_task->Stop(kTaskComplete);
+  }
+
+  const std::vector<InterceptedJavaScriptDialog> remaining =
+      JavaScriptDialogInterceptor::TakeInterceptedDialogs(*web_contents());
+  ASSERT_EQ(remaining.size(), 1u);
+  EXPECT_EQ(remaining[0].dialog_message, "pre-buffered");
+}
+
+TEST_F(ExecutionEngineTest, MAYBE_CancelOngoingActClosesWindowAndClearsBuffer) {
+  content::NavigationSimulator::NavigateAndCommitFromBrowser(
+      web_contents(), GURL("http://localhost/"));
+  const ActorSurfaceHandle surface =
+      ActorSurfaceHandle::From(GetTab()->GetHandle());
+  const base::UnguessableToken document_id =
+      optimization_guide::DocumentIdentifierUserData::
+          GetOrCreateForCurrentDocument(main_rfh())
+              ->token();
+  ExecutionEngine& engine = task_->GetExecutionEngine();
+
+  // Case 1: Cancel mid-invoke.
+  {
+    FakeChromeRenderFrame::InvokeToolCallback held_callback;
+    FakeChromeRenderFrame fake_frame;
+    base::RunLoop invoke_loop;
+    fake_frame.set_on_invoke_tool(base::BindLambdaForTesting(
+        [&](actor::mojom::ToolInvocationPtr,
+            FakeChromeRenderFrame::InvokeToolCallback callback) {
+          EmitJavaScriptDialog("mid-invoke");
+          held_callback = std::move(callback);
+          invoke_loop.Quit();
+        }));
+    fake_frame.OverrideBinder(main_rfh());
+
+    ActResultFuture result;
+    task_->Act(ToRequestList(MakeExecuteJsRequest(surface, document_id,
+                                                  "new Promise(() => {})")),
+               result.GetCallback());
+    invoke_loop.Run();
+    ASSERT_TRUE(engine.IsInterceptingJavaScriptDialogs(*web_contents()));
+
+    task_->CancelOngoingActions(mojom::ActionResultCode::kActionsCancelled);
+    EXPECT_FALSE(engine.IsInterceptingJavaScriptDialogs(*web_contents()));
+    EXPECT_TRUE(
+        JavaScriptDialogInterceptor::TakeInterceptedDialogs(*web_contents())
+            .empty());
+    ExpectErrorResult(result, mojom::ActionResultCode::kActionsCancelled);
+  }
+
+  // Case 2: Cancel in the post-OnToolInvoked PostResponseTask gap before
+  // FinishedToolInvoke runs.
+  {
+    FakeChromeRenderFrame::InvokeToolCallback held_callback;
+    FakeChromeRenderFrame fake_frame;
+    base::RunLoop invoke_loop;
+    fake_frame.set_on_invoke_tool(base::BindLambdaForTesting(
+        [&](actor::mojom::ToolInvocationPtr,
+            FakeChromeRenderFrame::InvokeToolCallback callback) {
+          EmitJavaScriptDialog("in-gap");
+          held_callback = std::move(callback);
+          invoke_loop.Quit();
+        }));
+    fake_frame.OverrideBinder(main_rfh());
+
+    bool tool_invoke_complete_ran = false;
+    engine.set_tool_invoke_complete_callback_for_testing(
+        base::BindLambdaForTesting([&]() { tool_invoke_complete_ran = true; }));
+    base::ScopedClosureRunner clear_callback(base::BindOnce(
+        &ExecutionEngine::set_tool_invoke_complete_callback_for_testing,
+        base::Unretained(&engine), base::NullCallback()));
+
+    ActResultFuture result;
+    task_->Act(
+        ToRequestList(MakeExecuteJsRequest(surface, document_id, "1 + 1")),
+        result.GetCallback());
+    invoke_loop.Run();
+
+    std::move(held_callback)
+        .Run(MakeOkResult(/*requires_page_stabilization=*/false));
+    RunUntilAfterTask(base::BindLambdaForTesting([&]() {
+      return !engine.IsInterceptingJavaScriptDialogs(*web_contents());
+    }));
+    ASSERT_FALSE(tool_invoke_complete_ran);
+
+    task_->CancelOngoingActions(mojom::ActionResultCode::kActionsCancelled);
+    EXPECT_FALSE(engine.IsInterceptingJavaScriptDialogs(*web_contents()));
+    EXPECT_TRUE(
+        JavaScriptDialogInterceptor::TakeInterceptedDialogs(*web_contents())
+            .empty());
+    ExpectErrorResult(result, mojom::ActionResultCode::kActionsCancelled);
+    EXPECT_FALSE(tool_invoke_complete_ran);
+  }
+
+  // Case 3: Pause() mid-invoke.
+  {
+    FakeChromeRenderFrame::InvokeToolCallback held_callback;
+    FakeChromeRenderFrame fake_frame;
+    base::RunLoop invoke_loop;
+    fake_frame.set_on_invoke_tool(base::BindLambdaForTesting(
+        [&](actor::mojom::ToolInvocationPtr,
+            FakeChromeRenderFrame::InvokeToolCallback callback) {
+          EmitJavaScriptDialog("before-pause");
+          held_callback = std::move(callback);
+          invoke_loop.Quit();
+        }));
+    fake_frame.OverrideBinder(main_rfh());
+
+    ActResultFuture result;
+    task_->Act(ToRequestList(MakeExecuteJsRequest(surface, document_id,
+                                                  "new Promise(() => {})")),
+               result.GetCallback());
+    invoke_loop.Run();
+    ASSERT_TRUE(engine.IsInterceptingJavaScriptDialogs(*web_contents()));
+
+    task_->Pause(/*from_actor=*/false);
+    EXPECT_FALSE(engine.IsInterceptingJavaScriptDialogs(*web_contents()));
+    EXPECT_TRUE(
+        JavaScriptDialogInterceptor::TakeInterceptedDialogs(*web_contents())
+            .empty());
+    ExpectErrorResult(result, mojom::ActionResultCode::kTaskPaused);
+  }
+}
+
+TEST_F(ExecutionEngineTest,
+       MAYBE_ExecuteJsDismissesExistingDialogOnlyOnInvoke) {
+  base::test::ScopedFeatureList enabled(kActorInterceptJavaScriptDialogs);
+  content::NavigationSimulator::NavigateAndCommitFromBrowser(
+      web_contents(), GURL("http://localhost/"));
+  const ActorSurfaceHandle surface =
+      ActorSurfaceHandle::From(GetTab()->GetHandle());
+  const base::UnguessableToken document_id =
+      optimization_guide::DocumentIdentifierUserData::
+          GetOrCreateForCurrentDocument(main_rfh())
+              ->token();
+
+  FakeChromeRenderFrame fake_frame;
+  fake_frame.OverrideBinder(main_rfh());
+
+  javascript_dialogs::TabModalDialogManager::CreateForWebContents(
+      web_contents(), std::make_unique<FakeTabModalDialogManagerDelegate>());
+  auto* tab_modal_manager =
+      javascript_dialogs::TabModalDialogManager::FromWebContents(
+          web_contents());
+  ASSERT_TRUE(tab_modal_manager);
+
+  bool suppressed = true;
+  tab_modal_manager->RunJavaScriptDialog(
+      web_contents(), main_rfh(), content::JAVASCRIPT_DIALOG_TYPE_ALERT,
+      u"pending alert", u"", base::DoNothing(), &suppressed);
+  ASSERT_TRUE(tab_modal_manager->HasDialogOrPendingDialog());
+
+  // Rejected TOCTOU (stale document ID) leaves the pending dialog open.
+  {
+    ActResultFuture result;
+    task_->Act(ToRequestList(MakeExecuteJsRequest(
+                   surface, base::UnguessableToken::Create(), "1 + 1")),
+               result.GetCallback());
+    ExpectErrorResult(result, mojom::ActionResultCode::kFrameWentAway);
+    EXPECT_TRUE(tab_modal_manager->HasDialogOrPendingDialog());
+  }
+
+  // Feature disabled: valid ExecuteJs leaves the pending dialog open.
+  {
+    base::test::ScopedFeatureList disabled;
+    disabled.InitAndDisableFeature(kActorInterceptJavaScriptDialogs);
+    ActResultFuture result;
+    task_->Act(
+        ToRequestList(MakeExecuteJsRequest(surface, document_id, "1 + 1")),
+        result.GetCallback());
+    ExpectOkResult(result);
+    EXPECT_TRUE(tab_modal_manager->HasDialogOrPendingDialog());
+  }
+
+  // Feature enabled: still open during OnPreTool, dismissed on valid Invoke.
+  bool saw_pre_tool = false;
+  EXPECT_CALL(*mock_ui_event_dispatcher_, OnPreTool)
+      .WillOnce([&](const ToolRequest&,
+                    ui::UiEventDispatcher::UiCompleteCallback callback) {
+        saw_pre_tool = true;
+        EXPECT_TRUE(tab_modal_manager->HasDialogOrPendingDialog());
+        std::move(callback).Run(MakeOkResult());
+      });
+
+  ActResultFuture result;
+  task_->Act(ToRequestList(MakeExecuteJsRequest(surface, document_id, "1 + 1")),
+             result.GetCallback());
+  ExpectOkResult(result);
+  EXPECT_TRUE(saw_pre_tool);
+  EXPECT_FALSE(tab_modal_manager->HasDialogOrPendingDialog());
+  ASSERT_EQ(result.Get().size(), 1u);
+  EXPECT_TRUE(result.Get()[0].javascript_dialogs.empty());
+}
+
+// Fixture for testing synchronous re-entrancy while `execute_js` dismisses a
+// pre-existing tab-modal JavaScript dialog.
+class ExecutionEngineExecuteJsDialogReentrancyTest
+    : public ExecutionEngineTest {
+ public:
+  ExecutionEngineExecuteJsDialogReentrancyTest() {
+    dialog_feature_list_.InitAndEnableFeature(kActorInterceptJavaScriptDialogs);
+  }
+
+  // ExecutionEngineTest:
+  void SetUp() override {
+    ExecutionEngineTest::SetUp();
+    content::NavigationSimulator::NavigateAndCommitFromBrowser(
+        web_contents(), GURL("http://localhost/"));
+    fake_chrome_render_frame_.OverrideBinder(main_rfh());
+  }
+
+  void TearDown() override {
+    // Clear any unconsumed dismiss callback before `ExecutionEngineTest` resets
+    // `task_` and destroys `web_contents()` (which runs `CloseDialog()`).
+    if (auto* manager =
+            javascript_dialogs::TabModalDialogManager::FromWebContents(
+                web_contents())) {
+      manager->SetDialogDismissedCallbackForTesting(base::NullCallback());
+    }
+    ExecutionEngineTest::TearDown();
+  }
+
+ protected:
+  static FakeTabModalDialogManagerDelegate* AttachFakeTabModalDialogManager(
+      content::WebContents* contents) {
+    auto delegate_owner = std::make_unique<FakeTabModalDialogManagerDelegate>();
+    FakeTabModalDialogManagerDelegate* delegate = delegate_owner.get();
+    javascript_dialogs::TabModalDialogManager::CreateForWebContents(
+        contents, std::move(delegate_owner));
+    return delegate;
+  }
+
+  static void QueuePendingAlert(content::WebContents* contents) {
+    javascript_dialogs::TabModalDialogManager* manager =
+        javascript_dialogs::TabModalDialogManager::FromWebContents(contents);
+    ASSERT_TRUE(manager);
+    bool suppressed = true;
+    manager->RunJavaScriptDialog(contents, contents->GetPrimaryMainFrame(),
+                                 content::JAVASCRIPT_DIALOG_TYPE_ALERT,
+                                 u"pending", u"", base::DoNothing(),
+                                 &suppressed);
+    ASSERT_TRUE(manager->HasDialogOrPendingDialog());
+  }
+
+  static base::UnguessableToken GetDocumentId(content::RenderFrameHost* rfh) {
+    return optimization_guide::DocumentIdentifierUserData::
+        GetOrCreateForCurrentDocument(rfh)
+            ->token();
+  }
+
+  ActorSurfaceHandle surface() {
+    return ActorSurfaceHandle::From(GetTab()->GetHandle());
+  }
+
+  [[nodiscard]] base::ScopedClosureRunner SetToolInvokeCallback(
+      base::OnceClosure callback) {
+    ExecutionEngine& engine = task_->GetExecutionEngine();
+    engine.set_tool_invoke_callback_for_testing(std::move(callback));
+    return base::ScopedClosureRunner(
+        base::BindOnce(&ExecutionEngine::set_tool_invoke_callback_for_testing,
+                       base::Unretained(&engine), base::NullCallback()));
+  }
+
+ private:
+  base::test::ScopedFeatureList dialog_feature_list_;
+};
+
+// Synchronously cancelling the act during dismissal destroys the tool host,
+// skips InvokeTool, and skips tool_invoke_callback_for_testing_.
+// TODO(crbug.com/480230075): Crashing on Android.
+#if BUILDFLAG(SKIP_ANDROID_UNMIGRATED_ACTOR_FILES)
+#define MAYBE_CancelActDuringDismiss DISABLED_CancelActDuringDismiss
+#define MAYBE_TaintDocumentDuringDismiss DISABLED_TaintDocumentDuringDismiss
+#define MAYBE_NavigateDuringDismiss DISABLED_NavigateDuringDismiss
+#define MAYBE_SwapWebContentsDuringDismiss DISABLED_SwapWebContentsDuringDismiss
+#define MAYBE_DestroySurfaceAndWebContentsDuringDismiss \
+  DISABLED_DestroySurfaceAndWebContentsDuringDismiss
+#else
+#define MAYBE_CancelActDuringDismiss CancelActDuringDismiss
+#define MAYBE_TaintDocumentDuringDismiss TaintDocumentDuringDismiss
+#define MAYBE_NavigateDuringDismiss NavigateDuringDismiss
+#define MAYBE_SwapWebContentsDuringDismiss SwapWebContentsDuringDismiss
+#define MAYBE_DestroySurfaceAndWebContentsDuringDismiss \
+  DestroySurfaceAndWebContentsDuringDismiss
+#endif
+
+TEST_F(ExecutionEngineExecuteJsDialogReentrancyTest,
+       MAYBE_CancelActDuringDismiss) {
+  ExecutionEngine& engine = task_->GetExecutionEngine();
+  AttachFakeTabModalDialogManager(web_contents());
+  ASSERT_NO_FATAL_FAILURE(QueuePendingAlert(web_contents()));
+  auto* tab_modal_manager =
+      javascript_dialogs::TabModalDialogManager::FromWebContents(
+          web_contents());
+  tab_modal_manager->SetDialogDismissedCallbackForTesting(
+      base::BindLambdaForTesting(
+          [&](javascript_dialogs::TabModalDialogManager::DismissalCause) {
+            EmitJavaScriptDialog("before-cancel");
+            task_->CancelOngoingActions(
+                mojom::ActionResultCode::kActionsCancelled);
+            EXPECT_FALSE(
+                engine.IsInterceptingJavaScriptDialogs(*web_contents()));
+          }));
+  bool invoke_callback_ran = false;
+  base::ScopedClosureRunner clear_invoke_callback = SetToolInvokeCallback(
+      base::BindLambdaForTesting([&]() { invoke_callback_ran = true; }));
+
+  ActResultFuture result;
+  task_->Act(ToRequestList(MakeExecuteJsRequest(
+                 surface(), GetDocumentId(main_rfh()), "1 + 1")),
+             result.GetCallback());
+  ExpectErrorResult(result, mojom::ActionResultCode::kActionsCancelled);
+  EXPECT_FALSE(invoke_callback_ran);
+  EXPECT_EQ(fake_chrome_render_frame_.executed_tool_count(), 0);
+  EXPECT_FALSE(engine.IsInterceptingJavaScriptDialogs(*web_contents()));
+  EXPECT_TRUE(
+      JavaScriptDialogInterceptor::TakeInterceptedDialogs(*web_contents())
+          .empty());
+}
+
+// Tainting the document during dismissal aborts synchronously, closes the
+// interception window immediately, clears any continuation dialog, and does not
+// send InvokeTool.
+TEST_F(ExecutionEngineExecuteJsDialogReentrancyTest,
+       MAYBE_TaintDocumentDuringDismiss) {
+  ExecutionEngine& engine = task_->GetExecutionEngine();
+  AttachFakeTabModalDialogManager(web_contents());
+  ASSERT_NO_FATAL_FAILURE(QueuePendingAlert(web_contents()));
+  auto* tab_modal_manager =
+      javascript_dialogs::TabModalDialogManager::FromWebContents(
+          web_contents());
+  tab_modal_manager->SetDialogDismissedCallbackForTesting(
+      base::BindLambdaForTesting(
+          [&](javascript_dialogs::TabModalDialogManager::DismissalCause) {
+            EmitJavaScriptDialog("continuation-taint");
+            TaintDocument(*main_rfh());
+          }));
+  bool checked_after_invoke = false;
+  base::ScopedClosureRunner clear_invoke_callback =
+      SetToolInvokeCallback(base::BindLambdaForTesting([&]() {
+        checked_after_invoke = true;
+        EXPECT_FALSE(engine.IsInterceptingJavaScriptDialogs(*web_contents()));
+      }));
+
+  ActResultFuture result;
+  task_->Act(ToRequestList(MakeExecuteJsRequest(
+                 surface(), GetDocumentId(main_rfh()), "1 + 1")),
+             result.GetCallback());
+  ExpectErrorResult(result, mojom::ActionResultCode::kExecuteJsDocumentTainted);
+  EXPECT_TRUE(checked_after_invoke);
+  EXPECT_EQ(fake_chrome_render_frame_.executed_tool_count(), 0);
+  ASSERT_EQ(result.Get().size(), 1u);
+  EXPECT_TRUE(result.Get()[0].javascript_dialogs.empty());
+  EXPECT_TRUE(
+      JavaScriptDialogInterceptor::TakeInterceptedDialogs(*web_contents())
+          .empty());
+}
+
+// Navigating (invalidating the target document) during dismissal aborts
+// synchronously with kFrameWentAway.
+TEST_F(ExecutionEngineExecuteJsDialogReentrancyTest,
+       MAYBE_NavigateDuringDismiss) {
+  ExecutionEngine& engine = task_->GetExecutionEngine();
+  FakeTabModalDialogManagerDelegate* delegate =
+      AttachFakeTabModalDialogManager(web_contents());
+  ASSERT_NO_FATAL_FAILURE(QueuePendingAlert(web_contents()));
+  delegate->set_on_did_close(base::BindLambdaForTesting([&]() {
+    EmitJavaScriptDialog("continuation-nav");
+    content::NavigationSimulator::NavigateAndCommitFromBrowser(
+        web_contents(), GURL("http://localhost/navigated"));
+  }));
+  base::ScopedClosureRunner clear_on_did_close(
+      base::BindOnce(&FakeTabModalDialogManagerDelegate::set_on_did_close,
+                     base::Unretained(delegate), base::NullCallback()));
+  bool checked_after_invoke = false;
+  base::ScopedClosureRunner clear_invoke_callback =
+      SetToolInvokeCallback(base::BindLambdaForTesting([&]() {
+        checked_after_invoke = true;
+        EXPECT_FALSE(engine.IsInterceptingJavaScriptDialogs(*web_contents()));
+      }));
+
+  ActResultFuture result;
+  task_->Act(ToRequestList(MakeExecuteJsRequest(
+                 surface(), GetDocumentId(main_rfh()), "1 + 1")),
+             result.GetCallback());
+  ExpectErrorResult(result, mojom::ActionResultCode::kFrameWentAway);
+  EXPECT_TRUE(checked_after_invoke);
+  EXPECT_EQ(fake_chrome_render_frame_.executed_tool_count(), 0);
+  ASSERT_EQ(result.Get().size(), 1u);
+  EXPECT_TRUE(result.Get()[0].javascript_dialogs.empty());
+  EXPECT_TRUE(
+      JavaScriptDialogInterceptor::TakeInterceptedDialogs(*web_contents())
+          .empty());
+}
+
+// Swapping the surface's WebContents during dismissal aborts synchronously with
+// kTabWentAway.
+TEST_F(ExecutionEngineExecuteJsDialogReentrancyTest,
+       MAYBE_SwapWebContentsDuringDismiss) {
+  ExecutionEngine& engine = task_->GetExecutionEngine();
+  AttachFakeTabModalDialogManager(web_contents());
+  std::unique_ptr<content::WebContents> replacement_contents =
+      CreateTestWebContents();
+  ASSERT_NO_FATAL_FAILURE(QueuePendingAlert(web_contents()));
+  auto* tab_modal_manager =
+      javascript_dialogs::TabModalDialogManager::FromWebContents(
+          web_contents());
+  tab_modal_manager->SetDialogDismissedCallbackForTesting(
+      base::BindLambdaForTesting(
+          [&](javascript_dialogs::TabModalDialogManager::DismissalCause) {
+            EmitJavaScriptDialog("continuation-swap");
+            ON_CALL(*GetTab(), GetContents)
+                .WillByDefault(testing::Return(replacement_contents.get()));
+          }));
+  base::ScopedClosureRunner restore_contents(base::BindLambdaForTesting([&]() {
+    ON_CALL(*GetTab(), GetContents)
+        .WillByDefault(testing::Return(web_contents()));
+  }));
+  bool checked_after_invoke = false;
+  base::ScopedClosureRunner clear_invoke_callback =
+      SetToolInvokeCallback(base::BindLambdaForTesting([&]() {
+        checked_after_invoke = true;
+        EXPECT_FALSE(engine.IsInterceptingJavaScriptDialogs(*web_contents()));
+        EXPECT_FALSE(
+            engine.IsInterceptingJavaScriptDialogs(*replacement_contents));
+      }));
+
+  ActResultFuture result;
+  task_->Act(ToRequestList(MakeExecuteJsRequest(
+                 surface(), GetDocumentId(main_rfh()), "1 + 1")),
+             result.GetCallback());
+  ExpectErrorResult(result, mojom::ActionResultCode::kTabWentAway);
+  EXPECT_TRUE(checked_after_invoke);
+  EXPECT_EQ(fake_chrome_render_frame_.executed_tool_count(), 0);
+  ASSERT_EQ(result.Get().size(), 1u);
+  EXPECT_TRUE(result.Get()[0].javascript_dialogs.empty());
+  EXPECT_TRUE(
+      JavaScriptDialogInterceptor::TakeInterceptedDialogs(*web_contents())
+          .empty());
+}
+
+// Destroying both the surface and its WebContents during dismissal (from
+// DidCloseDialog, the tail of CloseDialog) returns kTabWentAway rather than
+// treating nullptr == nullptr as a match and falling through to kFrameWentAway.
+TEST_F(ExecutionEngineExecuteJsDialogReentrancyTest,
+       MAYBE_DestroySurfaceAndWebContentsDuringDismiss) {
+  std::unique_ptr<content::WebContents> secondary_contents =
+      CreateTestWebContents();
+  content::NavigationSimulator::NavigateAndCommitFromBrowser(
+      secondary_contents.get(), GURL("http://localhost/secondary"));
+  auto secondary_tab = std::make_unique<TestTabState>(secondary_contents.get());
+  const ActorSurfaceHandle secondary_surface =
+      ActorSurfaceHandle::From(secondary_tab->tab.GetHandle());
+  base::test::TestFuture<mojom::ActionResultPtr> add_result;
+  task_->AddActorSurface(secondary_surface, /*stop_task_on_detach=*/false,
+                         add_result.GetCallback());
+  ExpectOkResult(*add_result.Get());
+
+  FakeTabModalDialogManagerDelegate* secondary_delegate =
+      AttachFakeTabModalDialogManager(secondary_contents.get());
+  ASSERT_NO_FATAL_FAILURE(QueuePendingAlert(secondary_contents.get()));
+
+  const base::UnguessableToken secondary_doc_id =
+      GetDocumentId(secondary_contents->GetPrimaryMainFrame());
+  fake_chrome_render_frame_.OverrideBinder(
+      secondary_contents->GetPrimaryMainFrame());
+  secondary_delegate->set_on_did_close(base::BindLambdaForTesting([&]() {
+    secondary_tab.reset();
+    secondary_contents.reset();
+  }));
+
+  ActResultFuture result;
+  task_->Act(ToRequestList(MakeExecuteJsRequest(secondary_surface,
+                                                secondary_doc_id, "1 + 1")),
+             result.GetCallback());
+  ExpectErrorResult(result, mojom::ActionResultCode::kTabWentAway);
+  EXPECT_EQ(secondary_contents, nullptr);
+  EXPECT_EQ(fake_chrome_render_frame_.executed_tool_count(), 0);
 }
 
 // TODO(crbug.com/480230075): Crashing on Android.

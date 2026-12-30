@@ -227,8 +227,8 @@ void CopyExecuteJsResults(
             ? static_cast<bool>(response)
             : IsExecuteJsToolName(action_results[i].tool_name);
     if (!is_execute_js_action) {
-      // TODO(b/586645337): Surface dialogs intercepted during non-ExecuteJs
-      // actions (e.g. Click) in ActionsResult.
+      // Only ExecuteJsTool actions intercept JavaScript dialogs and emit
+      // ExecuteJsResult entries.
       continue;
     }
 
