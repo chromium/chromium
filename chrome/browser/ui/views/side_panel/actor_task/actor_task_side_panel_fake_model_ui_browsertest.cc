@@ -23,6 +23,7 @@
 #include <array>
 #include <cstddef>
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -208,6 +209,7 @@ class ActorTaskSidePanelFakeModelUiTest : public UiBrowserTest {
       fake_model_->SetUserRequest(
           id,
           UserRequest{.kind = UserRequest::Kind::kConfirmation,
+                      .title = "Approve password update",
                       .message = "Approve submitting the updated password?"},
           Controls({Control::kStop}));
     } else if (name == "SignIn") {
@@ -220,7 +222,9 @@ class ActorTaskSidePanelFakeModelUiTest : public UiBrowserTest {
       fake_model_->SetUserRequest(
           id,
           UserRequest{.kind = UserRequest::Kind::kSignIn,
-                      .message = "Sign in to your account to continue."},
+                      .title = "Sign in to continue",
+                      .message = "Sign in to your account to continue.",
+                      .options = {"alex@example.com", "alex.work@example.com"}},
           Controls({Control::kStop, Control::kTakeOver, Control::kResume}));
     } else if (name == "Reply") {
       TaskView view;
@@ -232,7 +236,10 @@ class ActorTaskSidePanelFakeModelUiTest : public UiBrowserTest {
       fake_model_->SetUserRequest(
           id,
           UserRequest{.kind = UserRequest::Kind::kReply,
-                      .message = "Which shipping address should I use?"},
+                      .title = "Choose shipping address",
+                      .message = "Which shipping address should I use?",
+                      .options = {"123 Main St", "456 Market St"},
+                      .allows_free_text = true},
           Controls({Control::kStop}));
     } else if (name == "MultiTask") {
       const base::Time now = base::Time::Now();
@@ -255,6 +262,7 @@ class ActorTaskSidePanelFakeModelUiTest : public UiBrowserTest {
       fake_model_->SetUserRequest(
           needs_user_id,
           UserRequest{.kind = UserRequest::Kind::kConfirmation,
+                      .title = "Confirm checkout",
                       .message = "Confirm checkout total?"},
           Controls({Control::kStop}));
 
@@ -308,6 +316,9 @@ class ActorTaskSidePanelFakeModelUiTest : public UiBrowserTest {
       if (tasks.size() == 3u) {
         EXPECT_EQ(tasks[0].lifecycle, Lifecycle::kRunning);
         EXPECT_EQ(tasks[1].lifecycle, Lifecycle::kNeedsUser);
+        ExpectAnswerableUserRequest(tasks[1].user_request,
+                                    UserRequest::Kind::kConfirmation,
+                                    "Confirm checkout");
         EXPECT_EQ(tasks[2].lifecycle, Lifecycle::kSucceeded);
         EXPECT_EQ(tasks[2].outcome_code, "password_updated");
       }
@@ -333,31 +344,46 @@ class ActorTaskSidePanelFakeModelUiTest : public UiBrowserTest {
       }
     } else if (current_scenario_ == "Confirmation") {
       EXPECT_EQ(task.lifecycle, Lifecycle::kNeedsUser);
-      EXPECT_TRUE(task.user_request.has_value());
-      if (task.user_request.has_value()) {
-        EXPECT_EQ(task.user_request->kind, UserRequest::Kind::kConfirmation);
-      }
+      ExpectAnswerableUserRequest(task.user_request,
+                                  UserRequest::Kind::kConfirmation,
+                                  "Approve password update");
       EXPECT_EQ(task.allowed_controls, Controls({Control::kStop}));
     } else if (current_scenario_ == "SignIn") {
       EXPECT_EQ(task.lifecycle, Lifecycle::kNeedsUser);
-      EXPECT_TRUE(task.user_request.has_value());
-      if (task.user_request.has_value()) {
-        EXPECT_EQ(task.user_request->kind, UserRequest::Kind::kSignIn);
-      }
+      ExpectAnswerableUserRequest(task.user_request, UserRequest::Kind::kSignIn,
+                                  "Sign in to continue",
+                                  {"alex@example.com", "alex.work@example.com"});
       EXPECT_TRUE(task.allowed_controls.Has(Control::kTakeOver));
       EXPECT_TRUE(task.allowed_controls.Has(Control::kResume));
     } else if (current_scenario_ == "Reply") {
       EXPECT_EQ(task.lifecycle, Lifecycle::kNeedsUser);
-      EXPECT_TRUE(task.user_request.has_value());
-      if (task.user_request.has_value()) {
-        EXPECT_EQ(task.user_request->kind, UserRequest::Kind::kReply);
-      }
+      ExpectAnswerableUserRequest(task.user_request, UserRequest::Kind::kReply,
+                                  "Choose shipping address",
+                                  {"123 Main St", "456 Market St"},
+                                  /*allows_free_text=*/true);
       EXPECT_EQ(task.allowed_controls, Controls({Control::kStop}));
     } else {
       ADD_FAILURE() << "Unknown scenario: " << current_scenario_;
       return false;
     }
     return !testing::Test::HasFailure();
+  }
+
+  static void ExpectAnswerableUserRequest(
+      const std::optional<UserRequest>& request,
+      UserRequest::Kind kind,
+      std::string_view title,
+      std::vector<std::string> options = {},
+      bool allows_free_text = false) {
+    EXPECT_TRUE(request.has_value());
+    if (!request.has_value()) {
+      return;
+    }
+    EXPECT_FALSE(request->id.is_null());
+    EXPECT_EQ(request->kind, kind);
+    EXPECT_EQ(request->title, title);
+    EXPECT_EQ(request->options, options);
+    EXPECT_EQ(request->allows_free_text, allows_free_text);
   }
 
   void WaitForUserDismissal() override {
