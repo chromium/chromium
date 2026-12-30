@@ -9,6 +9,7 @@
 #include "base/metrics/histogram_macros.h"
 #include "base/rand_util.h"
 #include "base/task/single_thread_task_runner.h"
+#include "build/build_config.h"
 #include "net/base/features.h"
 #include "net/base/net_errors.h"
 #include "net/quic/address_utils.h"
@@ -25,8 +26,14 @@ namespace {
 const size_t kReadBufferSize =
     static_cast<size_t>(quic::kMaxIncomingPacketSize + 1);
 
-// Maximum number of packets to read per ReadMultiple call.
+// Only Linux, ChromeOS, and Android implement batched recvmmsg(); other
+// platforms read a single datagram per call, so allocate a single-packet
+// buffer.
+#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_ANDROID)
 constexpr size_t kNumPacketsToRead = 16;
+#else
+constexpr size_t kNumPacketsToRead = 1;
+#endif
 }  // namespace
 
 quic::QuicConnection* QuicChromiumPacketReader::Visitor::GetQuicConnection() {
@@ -235,9 +242,11 @@ bool QuicChromiumPacketReader::ProcessReadMultipleResult(
   auto& datagrams = result.value();
   CHECK(!datagrams.empty());
 
-  if (base::ShouldRecordSubsampledMetric(0.1)) {
-    UMA_HISTOGRAM_EXACT_LINEAR("Net.QuicSession.ReadMultipleNumPackets",
-                               datagrams.size(), kNumPacketsToRead + 1);
+  if constexpr (kNumPacketsToRead > 1) {
+    if (base::ShouldRecordSubsampledMetric(0.1)) {
+      UMA_HISTOGRAM_EXACT_LINEAR("Net.QuicSession.ReadMultipleNumPackets",
+                                 datagrams.size(), kNumPacketsToRead + 1);
+    }
   }
 
   for (auto& datagram : datagrams) {

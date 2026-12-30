@@ -23,6 +23,7 @@
 #include "base/test/test_future.h"
 #include "base/threading/thread.h"
 #include "base/time/time.h"
+#include "base/types/expected.h"
 #include "build/build_config.h"
 #include "net/base/features.h"
 #include "net/base/io_buffer.h"
@@ -37,6 +38,7 @@
 #include "net/log/net_log_source.h"
 #include "net/log/test_net_log.h"
 #include "net/log/test_net_log_util.h"
+#include "net/socket/diff_serv_code_point.h"
 #include "net/socket/socket_test_util.h"
 #include "net/socket/udp_client_socket.h"
 #include "net/socket/udp_server_socket.h"
@@ -2639,12 +2641,9 @@ TEST_F(UDPSocketTest, SSMSourceFilteringMultiNICIPv6) {
   EXPECT_THAT(socket.LeaveSourceGroup(group_address, source_address2), IsOk());
 }
 
-// ReadMultiple is only implemented on POSIX and Fuchsia platforms. On Windows,
-// UDPSocketWin::ReadMultiple is not implemented and will hit NOTREACHED().
-// On POSIX platforms that do not support recvmmsg (e.g., macOS, iOS, or
-// Fuchsia), the implementation falls back to calling recvmsg (via
-// InternalRecvFrom).
-#if BUILDFLAG(IS_POSIX) || BUILDFLAG(IS_FUCHSIA)
+// On Linux, ChromeOS, and Android, ReadMultiple() uses recvmmsg(). On other
+// platforms (macOS, iOS, Fuchsia, and Windows), it falls back to reading a
+// single datagram per call.
 TEST_F(UDPSocketTest, ReadMultiple) {
 #if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_ANDROID)
   base::MetricsSubSampler::ScopedAlwaysSampleForTesting scoped_always_sample;
@@ -2680,11 +2679,21 @@ TEST_F(UDPSocketTest, ReadMultiple) {
     DiffServCodePoint dscp;
     EcnCodePoint ecn;
   };
+#if BUILDFLAG(IS_WIN)
+  // Do not exercise outgoing DSCP (requires a mock Qwave API) or ECN_CE
+  // (disallowed by WSASendMsg), matching VerifyDscpAndEcnExchangeDualStack.
+  std::vector<PacketToSend> packets = {
+      {"packet_1", DSCP_NO_CHANGE, ECN_ECT1},
+      {"packet_2_longer", DSCP_NO_CHANGE, ECN_ECT0},
+      {"pkt3", DSCP_NO_CHANGE, ECN_NOT_ECT},
+  };
+#else
   std::vector<PacketToSend> packets = {
       {"packet_1", DSCP_CS1, ECN_ECT1},
       {"packet_2_longer", DSCP_CS2, ECN_ECT0},
       {"pkt3", DSCP_CS3, ECN_CE},
   };
+#endif
 
   // Send packets sequentially.
   for (const auto& packet : packets) {
@@ -2730,7 +2739,13 @@ TEST_F(UDPSocketTest, ReadMultiple) {
     EXPECT_EQ(actual.offset, i * static_cast<size_t>(kMaxPacketSize));
 
     // Verify TOS/ECN.
+#if BUILDFLAG(IS_WIN)
+    // The DSCP value is not populated on Windows; see
+    // UDPSocketWin::GetLastTos().
+    uint8_t expected_tos = DscpAndEcnToTos(DSCP_DEFAULT, expected.ecn);
+#else
     uint8_t expected_tos = (expected.dscp << 2) | expected.ecn;
+#endif
     EXPECT_EQ(actual.tos, expected_tos);
 
     // Verify data content.
@@ -2851,9 +2866,11 @@ TEST_F(UDPSocketTest, ReadMultiple_TooBig) {
                                receiver_addr, write_callback.callback());
   ASSERT_EQ(write_callback.GetResult(write_rv), write_buf->size());
 
-  // Receiver reads with max packet size smaller than send size.
+  // Receiver reads with a buffer larger than the packet (80 bytes) but a max
+  // packet size smaller than the packet (40 bytes) to verify
+  // maximum_packet_size (not buf_len) caps each read.
   constexpr size_t kMaxPacketSize = 40;
-  auto read_buf = base::MakeRefCounted<IOBufferWithSize>(kMaxPacketSize);
+  auto read_buf = base::MakeRefCounted<IOBufferWithSize>(2 * kMaxPacketSize);
 
   base::expected<DatagramsMetadata, Error> read_result =
       ReadMultipleExpectedCount(&receiver, read_buf.get(),
@@ -2893,6 +2910,9 @@ TEST_F(UDPSocketTest, ReadMultiple_Async) {
   IPEndPoint receiver_addr;
   ASSERT_THAT(receiver.GetLocalAddress(&receiver_addr), IsOk());
 
+  // Enable TOS/ECN propagation on receiver.
+  ASSERT_THAT(receiver.SetRecvTos(), IsOk());
+
   // Receiver calls ReadMultiple when NO data is available yet.
   constexpr size_t kMaxPacketSize = 100;
   auto read_buf = base::MakeRefCounted<IOBufferWithSize>(kMaxPacketSize);
@@ -2906,7 +2926,9 @@ TEST_F(UDPSocketTest, ReadMultiple_Async) {
   ASSERT_FALSE(rv_read.has_value());
   ASSERT_EQ(rv_read.error(), ERR_IO_PENDING);
 
-  // Now sender sends data.
+  // Now sender sends data with an ECN mark supported on all platforms (leaving
+  // DSCP unchanged to avoid requiring a mock Qwave API on Windows).
+  ASSERT_THAT(sender.SetTos(DSCP_NO_CHANGE, ECN_ECT1), IsOk());
   std::string packet("async_packet");
   auto write_buf = base::MakeRefCounted<StringIOBuffer>(packet);
   TestCompletionCallback write_callback;
@@ -2918,9 +2940,11 @@ TEST_F(UDPSocketTest, ReadMultiple_Async) {
   base::expected<DatagramsMetadata, Error> read_result = future.Get();
 
   ASSERT_TRUE(read_result.has_value());
-  ASSERT_GE(read_result.value().size(), 1u);
+  ASSERT_EQ(read_result.value().size(), 1u);
   EXPECT_EQ(read_result.value()[0].length, packet.size());
   EXPECT_EQ(read_result.value()[0].offset, 0u);
+  EXPECT_EQ(read_result.value()[0].tos,
+            DscpAndEcnToTos(DSCP_DEFAULT, ECN_ECT1));
 
   auto packet_span = read_buf->span().subspan(read_result.value()[0].offset,
                                               read_result.value()[0].length);
@@ -2949,6 +2973,92 @@ TEST_F(UDPSocketTest, ReadMultiple_ClosedSocket) {
   ASSERT_FALSE(rv_read.has_value());
   EXPECT_EQ(rv_read.error(), ERR_INVALID_HANDLE);
 }
+
+#if BUILDFLAG(IS_WIN)
+TEST_F(UDPSocketTest, ReadMultiple_NonBlockingIO) {
+  bool close_callback_called = false;
+  UDPSocket sender(DatagramSocket::DEFAULT_BIND, nullptr, NetLogSource());
+  UDPSocket receiver(DatagramSocket::DEFAULT_BIND, nullptr, NetLogSource());
+  receiver.UseNonBlockingIO();
+
+  IPEndPoint local_address(IPAddress::IPv4Localhost(), 0);
+  ASSERT_THAT(sender.Open(ADDRESS_FAMILY_IPV4), IsOk());
+  ASSERT_THAT(sender.Bind(local_address), IsOk());
+  IPEndPoint sender_addr;
+  ASSERT_THAT(sender.GetLocalAddress(&sender_addr), IsOk());
+
+  ASSERT_THAT(receiver.Open(ADDRESS_FAMILY_IPV4), IsOk());
+  ASSERT_THAT(receiver.Connect(sender_addr), IsOk());
+  IPEndPoint receiver_addr;
+  ASSERT_THAT(receiver.GetLocalAddress(&receiver_addr), IsOk());
+  ASSERT_THAT(receiver.SetRecvTos(), IsOk());
+
+  // Async read with ECN propagation via OnReadSignaled().
+  constexpr size_t kMaxPacketSize = 100;
+  auto read_buf = base::MakeRefCounted<IOBufferWithSize>(kMaxPacketSize);
+  base::test::TestFuture<base::expected<DatagramsMetadata, Error>> future;
+  ASSERT_EQ(receiver.ReadMultiple(read_buf.get(), read_buf->span().size(),
+                                  kMaxPacketSize, future.GetCallback()),
+            base::unexpected(ERR_IO_PENDING));
+  ASSERT_THAT(sender.SetTos(DSCP_NO_CHANGE, ECN_ECT1), IsOk());
+  const std::string async_packet = "async_packet";
+  ASSERT_EQ(SendToSocket(&sender, async_packet, receiver_addr),
+            static_cast<int>(async_packet.size()));
+  base::expected<DatagramsMetadata, Error> async_result = future.Take();
+  ASSERT_TRUE(async_result.has_value());
+  ASSERT_EQ(async_result->size(), 1u);
+  EXPECT_EQ((*async_result)[0].offset, 0u);
+  EXPECT_EQ((*async_result)[0].tos, DscpAndEcnToTos(DSCP_DEFAULT, ECN_ECT1));
+  EXPECT_EQ(base::as_string_view(read_buf->span().subspan(
+                (*async_result)[0].offset, (*async_result)[0].length)),
+            async_packet);
+
+  // Queued read with ECN reset back to ECN_NOT_ECT.
+  ASSERT_THAT(sender.SetTos(DSCP_NO_CHANGE, ECN_NOT_ECT), IsOk());
+  const std::string queued_packet = "queued_packet";
+  ASSERT_EQ(SendToSocket(&sender, queued_packet, receiver_addr),
+            static_cast<int>(queued_packet.size()));
+  base::expected<DatagramsMetadata, Error> queued_result =
+      ReadMultipleExpectedCount(&receiver, read_buf.get(),
+                                read_buf->span().size(), kMaxPacketSize, 1);
+  ASSERT_TRUE(queued_result.has_value());
+  ASSERT_EQ(queued_result->size(), 1u);
+  EXPECT_EQ((*queued_result)[0].offset, 0u);
+  EXPECT_EQ((*queued_result)[0].tos,
+            DscpAndEcnToTos(DSCP_DEFAULT, ECN_NOT_ECT));
+  EXPECT_EQ(base::as_string_view(read_buf->span().subspan(
+                (*queued_result)[0].offset, (*queued_result)[0].length)),
+            queued_packet);
+
+  // Oversized async datagram capped by maximum_packet_size, not buf_len.
+  constexpr size_t kSmallMaxPacketSize = 40;
+  auto small_buf =
+      base::MakeRefCounted<IOBufferWithSize>(2 * kSmallMaxPacketSize);
+  ASSERT_EQ(receiver.ReadMultiple(small_buf.get(), small_buf->span().size(),
+                                  kSmallMaxPacketSize, future.GetCallback()),
+            base::unexpected(ERR_IO_PENDING));
+  const std::string large_packet(50, 'a');
+  ASSERT_EQ(SendToSocket(&sender, large_packet, receiver_addr),
+            static_cast<int>(large_packet.size()));
+  EXPECT_EQ(future.Take(), base::unexpected(ERR_MSG_TOO_BIG));
+
+  // Closing with a pending ReadMultiple cancels without invoking the callback.
+  ASSERT_EQ(
+      receiver.ReadMultiple(
+          read_buf.get(), read_buf->span().size(), kMaxPacketSize,
+          base::BindOnce(
+              [](bool* called_out, base::expected<DatagramsMetadata, Error>) {
+                *called_out = true;
+              },
+              &close_callback_called)),
+      base::unexpected(ERR_IO_PENDING));
+  receiver.Close();
+  // We cannot wait for a specific event here because we are verifying that
+  // closing the socket never invokes the canceled read callback.
+  RunUntilIdle();
+  EXPECT_FALSE(close_callback_called);
+}
+#endif  // BUILDFLAG(IS_WIN)
 
 #if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_ANDROID)
 TEST_F(UDPSocketTest, ReadMultiple_CapsAt16Packets) {
@@ -3125,6 +3235,5 @@ TEST_F(UDPSocketTest, AsyncCloseSkipsExplicitlyBoundSocket) {
   }
 }
 #endif  // BUILDFLAG(IS_ANDROID)
-#endif  // BUILDFLAG(IS_POSIX) || BUILDFLAG(IS_FUCHSIA)
 
 }  // namespace net

@@ -8147,7 +8147,10 @@ chromium-metrics-reviews@google.com.
     The number of UDP packets successfully read in a single batch read
     (`ReadMultiple` / `recvmmsg`) operation on a QUIC UDP socket. Recorded each
     time `QuicChromiumPacketReader` processes a successful multi-packet read
-    result when the `QuicUseReadMultiple` feature is enabled.
+    result when the `QuicUseReadMultiple` feature is enabled. Only recorded on
+    platforms that support batched reads (Linux, ChromeOS, and Android); not
+    emitted on platforms that read a single datagram per call (Windows, macOS,
+    iOS, and Fuchsia).
 
     Note: Because packet reading occurs at high frequency, this metric is
     subsampled and recorded for 10% of successful read operations.

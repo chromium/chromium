@@ -10,7 +10,9 @@
 
 #include <memory>
 #include <type_traits>
+#include <utility>
 
+#include "base/check.h"
 #include "base/check_op.h"
 #include "base/containers/span.h"
 #include "base/functional/bind.h"
@@ -20,8 +22,10 @@
 #include "base/metrics/histogram_macros.h"
 #include "base/notimplemented.h"
 #include "base/notreached.h"
+#include "base/numerics/safe_conversions.h"
 #include "base/rand_util.h"
 #include "base/task/thread_pool.h"
+#include "base/types/expected.h"
 #include "net/base/io_buffer.h"
 #include "net/base/ip_address.h"
 #include "net/base/ip_address_util.h"
@@ -36,6 +40,8 @@
 #include "net/log/net_log_event_type.h"
 #include "net/log/net_log_source.h"
 #include "net/log/net_log_source_type.h"
+#include "net/socket/datagram_client_socket.h"
+#include "net/socket/diff_serv_code_point.h"
 #include "net/socket/socket_descriptor.h"
 #include "net/socket/socket_options.h"
 #include "net/socket/socket_tag.h"
@@ -92,6 +98,20 @@ group_source_req CreateSourceGroupRequest(const IPAddress& group_address,
   }
   return CreateIPv6SourceGroupRequest(group_address, source_address,
                                       interface_index);
+}
+
+base::expected<DatagramsMetadata, Error> BuildSingleDatagramResult(
+    int rv,
+    DscpAndEcn last_tos) {
+  CHECK_NE(rv, ERR_IO_PENDING);
+  if (rv < 0) {
+    return base::unexpected(static_cast<Error>(rv));
+  }
+  return DatagramsMetadata{DatagramMetadata{
+      .offset = 0,
+      .length = static_cast<size_t>(rv),
+      .tos = DscpAndEcnToTos(last_tos.dscp, last_tos.ecn),
+  }};
 }
 
 }  // namespace
@@ -382,6 +402,7 @@ void UDPSocketWin::Close() {
 
   // Zero out any pending read/write callback state.
   read_callback_.Reset();
+  read_multiple_callback_.Reset();
   recv_from_address_ = nullptr;
   write_callback_.Reset();
 
@@ -469,7 +490,33 @@ base::expected<DatagramsMetadata, Error> UDPSocketWin::ReadMultiple(
     size_t maximum_packet_size,
     base::OnceCallback<void(base::expected<DatagramsMetadata, Error>)>
         callback) {
-  NOTREACHED();
+  DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
+  // Matches UDPSocketPosix::ReadMultiple(): return an explicit error when
+  // resuming reading on a socket closed asynchronously during a yield window
+  // (see https://crbug.com/533224376).
+  if (socket_ == INVALID_SOCKET) {
+    return base::unexpected(ERR_INVALID_HANDLE);
+  }
+  // Concurrent reads are not supported.
+  CHECK(read_callback_.is_null());
+  CHECK(read_multiple_callback_.is_null());
+  CHECK(!recv_from_address_);
+  CHECK(!callback.is_null());  // Synchronous operation not supported.
+  CHECK(buffer);
+  CHECK_GT(maximum_packet_size, 0u);
+  CHECK_GE(buf_len, maximum_packet_size);
+  CHECK_GE(buffer->span().size(), buf_len);
+
+  const int max_packet_len = base::checked_cast<int>(maximum_packet_size);
+  int nread =
+      core_ ? InternalRecvFromOverlapped(buffer, max_packet_len, nullptr)
+            : InternalRecvFromNonBlocking(buffer, max_packet_len, nullptr);
+  if (nread != ERR_IO_PENDING) {
+    return BuildSingleDatagramResult(nread, last_tos_);
+  }
+
+  read_multiple_callback_ = std::move(callback);
+  return base::unexpected(ERR_IO_PENDING);
 }
 
 int UDPSocketWin::RecvFrom(IOBuffer* buf,
@@ -479,6 +526,7 @@ int UDPSocketWin::RecvFrom(IOBuffer* buf,
   DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
   DCHECK_NE(INVALID_SOCKET, socket_);
   CHECK(read_callback_.is_null());
+  CHECK(read_multiple_callback_.is_null());
   DCHECK(!recv_from_address_);
   DCHECK(!callback.is_null());  // Synchronous operation not supported.
   DCHECK_GT(buf_len, 0);
@@ -772,6 +820,14 @@ int UDPSocketWin::AllowAddressSharingForMulticast() {
 
 void UDPSocketWin::DoReadCallback(int rv) {
   DCHECK_NE(rv, ERR_IO_PENDING);
+  if (!read_multiple_callback_.is_null()) {
+    CHECK(read_callback_.is_null());
+    // Since Run may result in Read or ReadMultiple being called, clear
+    // read_multiple_callback_ up front.
+    std::move(read_multiple_callback_)
+        .Run(BuildSingleDatagramResult(rv, last_tos_));
+    return;
+  }
   DCHECK(!read_callback_.is_null());
 
   // since Run may result in Read being called, clear read_callback_ up front.

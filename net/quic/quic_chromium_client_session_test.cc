@@ -5270,9 +5270,15 @@ TEST_P(QuicChromiumClientSessionTest, ReadMultiplePackets) {
     return session_->connection()->GetStats().packets_received == 2u;
   }));
 
-  // Verify that the histogram logged 2 packets read.
-  histogram_tester.ExpectUniqueSample("Net.QuicSession.ReadMultipleNumPackets",
-                                      2, 1);
+  if constexpr (BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS) ||
+                BUILDFLAG(IS_ANDROID)) {
+    // Verify that the histogram logged 2 packets read.
+    histogram_tester.ExpectUniqueSample(
+        "Net.QuicSession.ReadMultipleNumPackets", 2, 1);
+  } else {
+    histogram_tester.ExpectTotalCount("Net.QuicSession.ReadMultipleNumPackets",
+                                      0);
+  }
 
   // Verify that both packets were processed.
   EXPECT_EQ(session_->connection()->GetStats().packets_received, 2u);
@@ -5321,9 +5327,15 @@ TEST_P(QuicChromiumClientSessionTest, ReadMultiplePacketsWithError) {
   // Verify that the connection is closed due to the error.
   EXPECT_FALSE(session_->connection()->connected());
 
-  // Verify that the histogram logged the 2 packets read before the error.
-  histogram_tester.ExpectUniqueSample("Net.QuicSession.ReadMultipleNumPackets",
-                                      2, 1);
+  if constexpr (BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS) ||
+                BUILDFLAG(IS_ANDROID)) {
+    // Verify that the histogram logged the 2 packets read before the error.
+    histogram_tester.ExpectUniqueSample(
+        "Net.QuicSession.ReadMultipleNumPackets", 2, 1);
+  } else {
+    histogram_tester.ExpectTotalCount("Net.QuicSession.ReadMultipleNumPackets",
+                                      0);
+  }
 
   // Verify that only 2 packets were processed (packet 3 was an error).
   EXPECT_EQ(session_->connection()->GetStats().packets_received, 2u);
@@ -5571,19 +5583,37 @@ TEST_P(QuicChromiumClientSessionTest, DaopFlushesAckOnYieldAndResumesBatching) {
   int peer_packet_num = 1;
   quic_data.AddWrite(SYNCHRONOUS,
                      client_maker_.MakeInitialSettingsPacket(packet_num++));
-  // Queue 8 packets in one ReadMultiple batch with yield_after_packets = 3 so
-  // the reader yields after packet 4 (flushing ACK 1..4) and resumes in
+  // Queue 8 packets with yield_after_packets = 3 so the reader yields after
+  // packet 4 (flushing ACK 1..4) and resumes via
   // ResumeProcessingPendingPackets() for packets 5..8 (flushing ACK 1..8).
+  // Platforms with recvmmsg() read all 8 packets in one ReadMultiple() call
+  // before yielding, so ACK 1..4 is written after packet 8 is read. Other
+  // platforms read a single datagram per call, so ACK 1..4 is written before
+  // packet 5 is read.
+  constexpr bool kBatchedReadMultiple =
+      BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_ANDROID);
   quic_data.AddRead(
       ASYNC, server_maker_.Packet(peer_packet_num++).AddPingFrame().Build());
-  for (int i = 0; i < 7; ++i) {
+  for (int i = 0; i < 3; ++i) {
     quic_data.AddRead(
         SYNCHRONOUS,
         server_maker_.Packet(peer_packet_num++).AddPingFrame().Build());
   }
-  quic_data.AddWrite(
-      SYNCHRONOUS,
-      client_maker_.Packet(packet_num++).AddAckFrame(1, 4, 1).Build());
+  if constexpr (!kBatchedReadMultiple) {
+    quic_data.AddWrite(
+        SYNCHRONOUS,
+        client_maker_.Packet(packet_num++).AddAckFrame(1, 4, 1).Build());
+  }
+  for (int i = 0; i < 4; ++i) {
+    quic_data.AddRead(
+        SYNCHRONOUS,
+        server_maker_.Packet(peer_packet_num++).AddPingFrame().Build());
+  }
+  if constexpr (kBatchedReadMultiple) {
+    quic_data.AddWrite(
+        SYNCHRONOUS,
+        client_maker_.Packet(packet_num++).AddAckFrame(1, 4, 1).Build());
+  }
   quic_data.AddWrite(
       SYNCHRONOUS,
       client_maker_.Packet(packet_num++).AddAckFrame(1, 8, 1).Build());

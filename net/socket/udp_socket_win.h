@@ -8,6 +8,7 @@
 #include <winsock2.h>
 
 #include <qos2.h>
+#include <stddef.h>
 #include <stdint.h>
 
 // Must be after winsock2.h:
@@ -17,16 +18,19 @@
 #include <memory>
 #include <set>
 
+#include "base/functional/callback.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/memory/weak_ptr.h"
 #include "base/threading/thread_checker.h"
+#include "base/types/expected.h"
 #include "base/win/object_watcher.h"
 #include "base/win/scoped_handle.h"
 #include "net/base/address_family.h"
 #include "net/base/completion_once_callback.h"
 #include "net/base/io_buffer.h"
 #include "net/base/ip_endpoint.h"
+#include "net/base/net_errors.h"
 #include "net/base/net_export.h"
 #include "net/base/network_handle.h"
 #include "net/base/sockaddr_storage.h"
@@ -238,6 +242,10 @@ class NET_EXPORT UDPSocketWin : public base::win::ObjectWatcher::Delegate {
                IPEndPoint* address,
                CompletionOnceCallback callback);
 
+  // Reads a single datagram per call for
+  // `DatagramClientSocket::ReadMultiple()`. DSCP is always `DSCP_DEFAULT` (see
+  // `GetLastTos()`). Returns `ERR_INVALID_HANDLE` if closed, and retains `buf`
+  // while `ERR_IO_PENDING`.
   base::expected<DatagramsMetadata, Error> ReadMultiple(
       IOBuffer* buf,
       size_t buf_len,
@@ -562,6 +570,8 @@ class NET_EXPORT UDPSocketWin : public base::win::ObjectWatcher::Delegate {
 
   // External callback; called when read is complete.
   CompletionOnceCallback read_callback_;
+  base::OnceCallback<void(base::expected<DatagramsMetadata, Error>)>
+      read_multiple_callback_;
 
   // External callback; called when write is complete.
   CompletionOnceCallback write_callback_;
