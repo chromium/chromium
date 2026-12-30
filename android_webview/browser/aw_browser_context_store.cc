@@ -10,11 +10,11 @@
 #include <string>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 #include "android_webview/browser/aw_browser_context.h"
 #include "android_webview/browser/aw_browser_process.h"
 #include "android_webview/common/aw_features.h"
-#include "base/android/jni_array.h"
 #include "base/android/jni_string.h"
 #include "base/check_deref.h"
 #include "base/check_op.h"
@@ -36,6 +36,7 @@
 #include "content/public/browser/browser_thread.h"
 #include "content/public/browser/render_process_host.h"
 #include "content/public/browser/spare_render_process_host_manager.h"
+#include "third_party/jni_zero/default_conversions.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "android_webview/browser_jni_headers/AwBrowserContextStore_jni.h"
@@ -302,12 +303,9 @@ static std::string JNI_AwBrowserContextStore_GetNamedContextPathForTesting(
   return path.value();
 }
 
-static jni_zero::ScopedJavaLocalRef<JArray<jstring>>
-JNI_AwBrowserContextStore_ListAllContexts(JNIEnv* env) {
+static std::vector<std::string> JNI_AwBrowserContextStore_ListAllContexts() {
   DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
-  const std::vector<std::string> names =
-      AwBrowserContextStore::GetInstance()->List();
-  return base::android::ToJavaArrayOfStrings(env, names);
+  return AwBrowserContextStore::GetInstance()->List();
 }
 
 // static

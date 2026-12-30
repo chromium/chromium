@@ -4,6 +4,8 @@
 
 #include "android_webview/browser/aw_web_contents_delegate.h"
 
+#include <optional>
+#include <string_view>
 #include <utility>
 
 #include "android_webview/browser/aw_browser_context.h"
@@ -50,8 +52,6 @@
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "android_webview/browser_jni_headers/AwWebContentsDelegate_jni.h"
 
-using base::android::ConvertUTF16ToJavaString;
-using base::android::ConvertUTF8ToJavaString;
 using blink::mojom::FileChooserFileInfo;
 using blink::mojom::FileChooserFileInfoPtr;
 using blink::mojom::FileChooserParams;
@@ -181,15 +181,17 @@ void AwWebContentsDelegate::RunFileChooser(
   DCHECK(!file_select_listener_)
       << "Multiple concurrent FileChooser requests are not supported.";
   file_select_listener_ = std::move(listener);
+  // WebChromeClient.FileChooserParams exposes null rather than empty strings
+  // for an unset title or filename hint.
   java_delegate->runFileChooser(
       env, render_frame_host->GetProcess()->GetDeprecatedID(),
       render_frame_host->GetRoutingID(), params.mode, params.open_writable,
       base::JoinString(params.accept_types, u","),
-      params.title.empty() ? nullptr
-                           : ConvertUTF16ToJavaString(env, params.title),
+      params.title.empty() ? std::nullopt
+                           : std::optional<std::u16string_view>(params.title),
       params.default_file_name.empty()
-          ? nullptr
-          : ConvertUTF8ToJavaString(env, params.default_file_name.value()),
+          ? std::nullopt
+          : std::optional<std::string_view>(params.default_file_name.value()),
       params.use_media_capture);
 }
 

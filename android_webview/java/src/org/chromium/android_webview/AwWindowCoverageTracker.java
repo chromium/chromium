@@ -11,6 +11,7 @@ import android.view.View;
 import androidx.annotation.VisibleForTesting;
 
 import org.jni_zero.JNINamespace;
+import org.jni_zero.JniType;
 import org.jni_zero.NativeMethods;
 
 import org.chromium.android_webview.gfx.RectUtils;
@@ -169,14 +170,14 @@ public class AwWindowCoverageTracker {
         }
 
         AwWindowCoverageTrackerJni.get()
-                .updateScreenCoverage(
-                        globalPercentage,
-                        schemes.toArray(new String[schemes.size()]),
-                        toIntArray(schemePercentages));
+                .updateScreenCoverage(globalPercentage, schemes, toIntArray(schemePercentages));
     }
 
     @NativeMethods
     interface Natives {
-        void updateScreenCoverage(int globalPercentage, String[] schemes, int[] schemePercentages);
+        void updateScreenCoverage(
+                int globalPercentage,
+                @JniType("std::vector<std::string>") List<String> schemes,
+                @JniType("std::vector<int32_t>") int[] schemePercentages);
     }
 }

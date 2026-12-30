@@ -8,6 +8,7 @@ import android.content.res.Resources;
 
 import org.jni_zero.CalledByNative;
 import org.jni_zero.JNINamespace;
+import org.jni_zero.JniType;
 
 import org.chromium.build.annotations.Initializer;
 import org.chromium.build.annotations.NullMarked;
@@ -37,7 +38,7 @@ public class AwResource {
     }
 
     @CalledByNative
-    private static String[] getConfigKeySystemUuidMapping() {
+    private static @JniType("std::vector<std::string>") String[] getConfigKeySystemUuidMapping() {
         // No need to cache, since this should be called only once.
         return sResources.getStringArray(sStringArrayConfigKeySystemUUIDMapping);
     }

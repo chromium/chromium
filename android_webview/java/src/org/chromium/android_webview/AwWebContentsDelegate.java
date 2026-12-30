@@ -32,8 +32,8 @@ public abstract class AwWebContentsDelegate extends WebContentsDelegateAndroid {
                     int blinkFileChooserParamsMode,
             boolean openWritable,
             @JniType("std::u16string") String acceptTypes,
-            @Nullable String title,
-            @Nullable String defaultFilename,
+            @JniType("std::optional<std::u16string_view>") @Nullable String title,
+            @JniType("std::optional<std::string_view>") @Nullable String defaultFilename,
             boolean capture);
 
     // See //android_webview/docs/how-does-on-create-window-work.md for more details.

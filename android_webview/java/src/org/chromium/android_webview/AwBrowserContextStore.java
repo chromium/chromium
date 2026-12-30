@@ -12,7 +12,6 @@ import org.chromium.android_webview.common.Lifetime;
 import org.chromium.base.TraceEvent;
 import org.chromium.base.lifetime.LifetimeAssert;
 
-import java.util.Arrays;
 import java.util.List;
 
 /** Java side of the Browser Context Store */
@@ -70,7 +69,7 @@ public class AwBrowserContextStore {
     /** List all contexts. */
     public static List<String> listAllContexts() {
         try (TraceEvent event = TraceEvent.scoped("WebView.ProfileStore.LIST_ALL_CONTEXTS")) {
-            return Arrays.asList(AwBrowserContextStoreJni.get().listAllContexts());
+            return AwBrowserContextStoreJni.get().listAllContexts();
         }
     }
 
@@ -96,7 +95,8 @@ public class AwBrowserContextStore {
 
         boolean deleteNamedContext(@JniType("std::string") String name);
 
-        String[] listAllContexts();
+        @JniType("std::vector<std::string>")
+        List<String> listAllContexts();
 
         boolean checkNamedContextExists(@JniType("std::string") String name);
     }
