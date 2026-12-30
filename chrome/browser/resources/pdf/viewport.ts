@@ -80,6 +80,12 @@ function getIntersectionArea(rect1: ViewportRect, rect2: ViewportRect): number {
   return (right - left) * (bottom - top);
 }
 
+/** @return Whether `point` lies within half-open `rect` bounds. */
+function isPointInRect(point: Point, rect: ViewportRect): boolean {
+  return point.x >= rect.x && point.x < rect.x + rect.width &&
+      point.y >= rect.y && point.y < rect.y + rect.height;
+}
+
 /** @return The vector between the two points. */
 function vectorDelta(p1: Point, p2: Point): Point {
   return {x: p2.x - p1.x, y: p2.y - p1.y};
@@ -842,72 +848,6 @@ export class Viewport {
     const nextPage = this.pageDimensions_[pageAtY + 1]!;
     return getIntersectionArea(viewportRect, nextPage) > 0 ? pageAtY + 1 :
                                                              pageAtY;
-  }
-
-  /**
-   * @return The page at |point|, or -1 if there is no page at |point|.
-   */
-  getPageAtPoint(point: Point) {
-    const zoom = this.getZoom();
-    const position = this.position;
-    const size = this.size;
-    const documentWidth = this.getDocumentDimensions().width * zoom;
-    const y = position.y + point.y;
-    const pageDimensions = this.pageDimensions_;
-
-    // Checks if y is actually on `page`, and not just closer to it than other
-    // pages.
-    function yOnPage(page: number): boolean {
-      const minY = pageDimensions[page]!.y * zoom;
-      const maxY = pageDimensions[page]!.height * zoom + minY;
-      return y >= minY && y <= maxY;
-    }
-
-    if (!this.twoUpViewEnabled()) {
-      const page = this.getPageAtY_(y / zoom);
-      if (!yOnPage(page)) {
-        // The point is in the space between pages.
-        return -1;
-      }
-
-      const outerWidth = Math.max(size.width, documentWidth);
-      const pageWidth = pageDimensions[page]!.width * zoom;
-      if (pageWidth >= outerWidth) {
-        return page;
-      }
-
-      const minX = (outerWidth - pageWidth) / 2;
-      const maxX = outerWidth - minX;
-      const x = point.x + position.x;
-      return x >= minX && x <= maxX ? page : -1;
-    }
-
-    // Handle two-up view.
-    const pageAtY = this.getTwoUpPageAtY_(y / zoom);
-    const pageX = pageDimensions[pageAtY]!.x * zoom;
-    const x = point.x + position.x;
-    const documentMargin = Math.max(0, (size.width - documentWidth) / 2);
-    const minX = pageX + documentMargin;
-    if (x < minX) {
-      // The point is outside the left page boundary.
-      return -1;
-    }
-
-    const boundaryX = minX + pageDimensions[pageAtY]!.width * zoom;
-    if (x <= boundaryX) {
-      // x is in range for the left page. Check that y is actually on the page.
-      return yOnPage(pageAtY) ? pageAtY : -1;
-    }
-
-    if (pageAtY === pageDimensions.length - 1) {
-      // x is out of bounds for the left page, and there is no right page.
-      return -1;
-    }
-
-    // Check if x is in bounds for the right side of the right page, and y is on
-    // the page.
-    const maxX = pageDimensions[pageAtY + 1]!.width * zoom + boundaryX;
-    return x <= maxX && yOnPage(pageAtY + 1) ? pageAtY + 1 : -1;
   }
 
   /**
@@ -1698,6 +1638,50 @@ export class Viewport {
       width: insetDimensions.width * zoom,
       height: insetDimensions.height * zoom,
     };
+  }
+
+  /**
+   * @return The 0-based page index and screen rect of the page contents
+   *     (excluding page shadow) at `point`, or null if there is no page at
+   *     `point`.
+   */
+  getPageScreenRectAtPoint(point: Point):
+      {pageIndex: number, rect: ViewportRect}|null {
+    // A zero-sized viewport (e.g., hidden iframe) computes zoom === 0.
+    const zoom = this.getZoom();
+    if (zoom === 0 || this.pageDimensions_.length === 0) {
+      return null;
+    }
+
+    const y = this.position.y + point.y;
+    if (y < 0) {
+      return null;
+    }
+
+    // Convert scrolled screen Y to unzoomed document Y for row lookup.
+    const docY = y / zoom;
+    if (!this.twoUpViewEnabled()) {
+      const pageIndex = this.getPageAtY_(docY);
+      const rect = this.getPageScreenRect(pageIndex);
+      return isPointInRect(point, rect) ? {pageIndex, rect} : null;
+    }
+
+    // In two-up view, check the left page of the pair, then its right sibling.
+    const leftPage = this.getTwoUpPageAtY_(docY);
+    const leftRect = this.getPageScreenRect(leftPage);
+    if (isPointInRect(point, leftRect)) {
+      return {pageIndex: leftPage, rect: leftRect};
+    }
+
+    const rightPage = leftPage + 1;
+    if (rightPage >= this.pageDimensions_.length) {
+      return null;
+    }
+
+    const rightRect = this.getPageScreenRect(rightPage);
+    return isPointInRect(point, rightRect) ?
+        {pageIndex: rightPage, rect: rightRect} :
+        null;
   }
 
   /**

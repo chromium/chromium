@@ -122,12 +122,14 @@ export class Ink2Manager extends EventTarget {
     assert(this.viewport_);
 
     const isMouse = !!location;
-    const page = location ? this.viewport_.getPageAtPoint(location) :
-                            this.viewport_.getMostVisiblePage();
-    if (page === -1) {
+    const pageHit =
+        location ? this.viewport_.getPageScreenRectAtPoint(location) : null;
+    if (location && !pageHit) {
       // Don't initialize an annotation if the click isn't on the PDF itself.
       return false;
     }
+    const page =
+        pageHit ? pageHit.pageIndex : this.viewport_.getMostVisiblePage();
 
     if (location) {
       const annotationsMap = this.annotations_.get(page);
@@ -158,7 +160,8 @@ export class Ink2Manager extends EventTarget {
       return false;
     }
 
-    const pageDimensions = this.viewport_.getPageScreenRect(page);
+    const pageDimensions =
+        pageHit ? pageHit.rect : this.viewport_.getPageScreenRect(page);
     // Enough space for 1 line of text. Default line height is around 1.2.
     const newBoxHeight = Math.max(
         MIN_TEXTBOX_SIZE_PX,
