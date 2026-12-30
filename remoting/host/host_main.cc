@@ -449,11 +449,9 @@ int HostMain(int argc, char** argv) {
 #endif  // BUILDFLAG(IS_WIN)
 
 #if defined(REMOTING_ENABLE_CRASH_REPORTING)
-  // Initialize crash reporting as early as possible. On Mac the command-line
-  // needs to be initialized first, so that the preference for crash-reporting
-  // can be looked up in the config file.
-  // Note that we enable crash reporting only if the user has opted in to having
-  // the crash reports uploaded.
+  // Initialize crash reporting as early as possible. Note that we enable crash
+  // reporting only if the user has opted in to having the crash reports
+  // uploaded.
   if (IsUsageStatsAllowed()) {
 #if BUILDFLAG(IS_LINUX)
     if (command_line->HasSwitch(kCrashpadHandlerSocketFd)) {

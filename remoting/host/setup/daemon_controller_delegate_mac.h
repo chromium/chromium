@@ -41,6 +41,10 @@ class DaemonControllerDelegateMac : public DaemonController::Delegate {
   DaemonController::UsageStatsConsent GetUsageStatsConsent() override;
   bool is_privileged() const override;
 
+  // Returns the usage stats consent for unit tests without initializing macOS
+  // resource bundles or the helper IO thread.
+  static DaemonController::UsageStatsConsent GetUsageStatsConsentForTesting();
+
  private:
   std::unique_ptr<mac::PermissionWizard> permission_wizard_;
 

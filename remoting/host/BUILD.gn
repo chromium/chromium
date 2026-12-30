@@ -1107,6 +1107,7 @@ source_set("unit_tests") {
       "input_monitor/local_keyboard_input_monitor_mac_unittest.cc",
       "input_monitor/local_mouse_input_monitor_mac_unittest.cc",
       "privacy_overlay_mac_unittest.mm",
+      "usage_stats_consent_mac_unittest.cc",
     ]
     data = [ "$root_out_dir/remoting/resources/en.lproj/locale.pak" ]
     deps += [

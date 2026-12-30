@@ -14,6 +14,7 @@
 #include "base/apple/bridging.h"
 #include "base/apple/foundation_util.h"
 #include "base/apple/osstatus_logging.h"
+#include "base/check_is_test.h"
 #include "base/command_line.h"
 #include "base/compiler_specific.h"
 #include "base/files/file_path.h"
@@ -36,6 +37,7 @@
 #include "remoting/host/mac/permission_checker.h"
 #include "remoting/host/mac/permission_wizard.h"
 #include "remoting/host/resources.h"
+#include "remoting/host/usage_stats_consent.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/base/l10n/l10n_util_mac.h"
 
@@ -231,6 +233,25 @@ void ElevateAndStopHost(DaemonController::CompletionCallback done) {
   std::move(done).Run(DaemonController::RESULT_OK);
 }
 
+DaemonController::UsageStatsConsent ReadUsageStatsConsent() {
+  DaemonController::UsageStatsConsent consent;
+  consent.supported = true;
+  // Default to enabled for the host setup UI when no host config exists yet
+  // (unlike runtime IsUsageStatsAllowed(), which fails closed to false).
+  consent.allowed = true;
+  // set_by_policy is not yet supported.
+  consent.set_by_policy = false;
+
+  bool allowed = false;
+  bool set_by_policy = false;
+  if (remoting::GetUsageStatsConsent(&allowed, &set_by_policy)) {
+    consent.allowed = allowed;
+    consent.set_by_policy = set_by_policy;
+  }
+
+  return consent;
+}
+
 }  // namespace
 
 DaemonControllerDelegateMac::DaemonControllerDelegateMac()
@@ -318,24 +339,14 @@ void DaemonControllerDelegateMac::Stop(
 
 DaemonController::UsageStatsConsent
 DaemonControllerDelegateMac::GetUsageStatsConsent() {
-  DaemonController::UsageStatsConsent consent;
-  consent.supported = true;
-  consent.allowed = true;
-  // set_by_policy is not yet supported.
-  consent.set_by_policy = false;
+  return ReadUsageStatsConsent();
+}
 
-  base::FilePath config_file_path(kHostConfigFilePath);
-  std::optional<base::DictValue> host_config(
-      HostConfigFromJsonFile(config_file_path));
-  if (host_config.has_value()) {
-    std::optional<bool> host_config_value =
-        host_config->FindBool(kUsageStatsConsentConfigPath);
-    if (host_config_value.has_value()) {
-      consent.allowed = *host_config_value;
-    }
-  }
-
-  return consent;
+// static
+DaemonController::UsageStatsConsent
+DaemonControllerDelegateMac::GetUsageStatsConsentForTesting() {
+  CHECK_IS_TEST();
+  return ReadUsageStatsConsent();
 }
 
 bool DaemonControllerDelegateMac::is_privileged() const {

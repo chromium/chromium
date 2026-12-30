@@ -103,9 +103,7 @@ int Me2MeNativeMessagingHostMain(int argc, char** argv) {
   base::i18n::InitializeICU();
 
 #if defined(REMOTING_ENABLE_CRASH_REPORTING)
-  // Initialize crash reporting as early as possible. On Mac the command-line
-  // needs to be initialized first, so that the preference for crash-reporting
-  // can be looked up in the config file.
+  // Initialize crash reporting as early as possible.
   if (IsUsageStatsAllowed()) {
 #if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_WIN)
     InitializeCrashpadReporting();
