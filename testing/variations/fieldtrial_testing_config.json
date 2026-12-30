@@ -9120,22 +9120,6 @@
             ]
         }
     ],
-    "EnableDrDc": [
-        {
-            "platforms": [
-                "mac"
-            ],
-            "experiments": [
-                {
-                    "name": "EnabledGraphiteContextThreadSafe",
-                    "enable_features": [
-                        "EnableDrDc",
-                        "GraphiteContextIsThreadSafe"
-                    ]
-                }
-            ]
-        }
-    ],
     "EnableDynamicRouteFetching": [
         {
             "platforms": [
