@@ -64,6 +64,22 @@ public interface CoBrowseComponentProvider {
     }
 
     /**
+     * Instantiates an optional native overlay scrim view (for example, a ghost loader or error
+     * state) shown above the web UI. Unlike {@link #createLoadingPlaceholderView}, the underlying
+     * web UI stays {@link View#VISIBLE} so it can continue painting while the scrim blocks pointer,
+     * focus, and accessibility interaction.
+     *
+     * @param context The {@link Context} used to construct the scrim view.
+     * @param backgroundColor The background color of the container.
+     * @param placeholderElemColor The fill color for skeleton placeholder elements.
+     * @return A custom scrim {@link View}, or null if unsupported.
+     */
+    default @Nullable View createScrimView(
+            Context context, @ColorInt int backgroundColor, @ColorInt int placeholderElemColor) {
+        return null;
+    }
+
+    /**
      * Instantiates a new instance of {@link ResizingPlaceholderCoordinator}.
      *
      * @param context The {@link Context} used to inflate placeholder views.

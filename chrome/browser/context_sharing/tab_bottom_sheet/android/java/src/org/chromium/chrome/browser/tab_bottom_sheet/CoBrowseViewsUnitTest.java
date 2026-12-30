@@ -11,14 +11,19 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import android.app.Activity;
 import android.content.Context;
 import android.graphics.Color;
+import android.view.DragEvent;
+import android.view.InputDevice;
 import android.view.LayoutInflater;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.ViewGroup.MarginLayoutParams;
@@ -34,6 +39,8 @@ import org.mockito.Captor;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.robolectric.Robolectric;
+import org.robolectric.util.ReflectionHelpers;
 
 import org.chromium.base.Callback;
 import org.chromium.base.CallbackUtils;
@@ -722,5 +729,213 @@ public class CoBrowseViewsUnitTest {
         View contentContainer = rootView.findViewById(R.id.content_container);
         assertEquals(0, ((MarginLayoutParams) contentContainer.getLayoutParams()).topMargin);
         coBrowseViews.destroy();
+    }
+
+    @Test
+    public void testScrimView_LazyAddLifecycleAndFocusSuppression() {
+        View scrimView = new View(mContext);
+        when(mMockContentProvider.createScrimView(any(), eq(Color.WHITE), eq(Color.LTGRAY)))
+                .thenReturn(scrimView);
+
+        View rootView = LayoutInflater.from(mContext).inflate(R.layout.tab_bottom_sheet, null);
+        Robolectric.buildActivity(Activity.class).setup().get().setContentView(rootView);
+        CoBrowseViews coBrowseViews =
+                new CoBrowseViews(
+                        rootView,
+                        TabBottomSheetClientType.CONTEXTUAL_TASKS,
+                        CoBrowseContainerType.SIDE_PANEL,
+                        mWebUi,
+                        mToolbarHost,
+                        Color.WHITE,
+                        Color.LTGRAY,
+                        mMockContentProvider,
+                        SupplierUtils.ofNull(),
+                        CallbackUtils.emptyRunnable());
+
+        // Scrim view is not created or added until shown.
+        ViewGroup contentContainer = rootView.findViewById(R.id.content_container);
+        ViewGroup webUiContainer = rootView.findViewById(R.id.web_ui_container);
+        int initialChildCount = contentContainer.getChildCount();
+        assertNull(scrimView.getParent());
+        assertFalse(coBrowseViews.isScrimVisibleForTesting());
+        verify(mMockContentProvider, never()).createScrimView(any(), anyInt(), anyInt());
+
+        mWebUiView.setFocusable(true);
+        mWebUiView.setFocusableInTouchMode(true);
+        assertTrue(mWebUiView.requestFocus());
+        assertTrue(webUiContainer.hasFocus());
+
+        // Showing adds scrimView directly above web_ui_container, keeps web_ui_container VISIBLE so
+        // it can continue painting, clears existing focus, and blocks focus and accessibility.
+        coBrowseViews.setScrimVisible(true);
+        assertEquals(initialChildCount + 1, contentContainer.getChildCount());
+        assertEquals(
+                contentContainer.indexOfChild(webUiContainer) + 1,
+                contentContainer.indexOfChild(scrimView));
+        assertEquals(View.VISIBLE, scrimView.getVisibility());
+        assertTrue(coBrowseViews.isScrimVisibleForTesting());
+        assertEquals(View.VISIBLE, webUiContainer.getVisibility());
+        assertFalse(webUiContainer.hasFocus());
+        assertEquals(ViewGroup.FOCUS_BLOCK_DESCENDANTS, webUiContainer.getDescendantFocusability());
+        assertEquals(
+                View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS,
+                webUiContainer.getImportantForAccessibility());
+
+        // While the scrim is visible, setWebContents suppresses requestFocus.
+        coBrowseViews.setWebContents(mWebContents, /* requestFocus= */ true);
+        verify(mWebUi).setWebContents(mWebContents, /* requestFocus= */ false);
+
+        // Hiding hides the scrim view and restores focus/accessibility.
+        coBrowseViews.setScrimVisible(false);
+        assertEquals(View.GONE, scrimView.getVisibility());
+        assertFalse(coBrowseViews.isScrimVisibleForTesting());
+        assertEquals(
+                ViewGroup.FOCUS_BEFORE_DESCENDANTS, webUiContainer.getDescendantFocusability());
+        assertEquals(
+                View.IMPORTANT_FOR_ACCESSIBILITY_AUTO,
+                webUiContainer.getImportantForAccessibility());
+
+        // Showing again reuses the existing scrim view.
+        coBrowseViews.setScrimVisible(true);
+        assertEquals(View.VISIBLE, scrimView.getVisibility());
+        verify(mMockContentProvider).createScrimView(any(), eq(Color.WHITE), eq(Color.LTGRAY));
+
+        // Destroy removes the scrim view and restores focus/accessibility.
+        coBrowseViews.destroy();
+        assertNull(scrimView.getParent());
+        assertEquals(initialChildCount, contentContainer.getChildCount());
+        assertFalse(coBrowseViews.isScrimVisibleForTesting());
+        assertEquals(
+                ViewGroup.FOCUS_BEFORE_DESCENDANTS, webUiContainer.getDescendantFocusability());
+        assertEquals(
+                View.IMPORTANT_FOR_ACCESSIBILITY_AUTO,
+                webUiContainer.getImportantForAccessibility());
+
+        // Subsequent calls after destroy are ignored.
+        coBrowseViews.setScrimVisible(true);
+        assertNull(scrimView.getParent());
+        assertFalse(coBrowseViews.isScrimVisibleForTesting());
+    }
+
+    @Test
+    public void testScrimView_BlocksPointerGenericMotionAndDrag() {
+        View scrimView = new View(mContext);
+        when(mMockContentProvider.createScrimView(any(), eq(Color.WHITE), eq(Color.LTGRAY)))
+                .thenReturn(scrimView);
+        View rootView = LayoutInflater.from(mContext).inflate(R.layout.tab_bottom_sheet, null);
+        // Attach to an Activity so View.dispatchDragEvent() has a ViewRootImpl on ACTION_DROP.
+        Robolectric.buildActivity(Activity.class).setup().get().setContentView(rootView);
+        CoBrowseViews coBrowseViews =
+                new CoBrowseViews(
+                        rootView,
+                        TabBottomSheetClientType.CONTEXTUAL_TASKS,
+                        CoBrowseContainerType.SIDE_PANEL,
+                        mWebUi,
+                        mToolbarHost,
+                        Color.WHITE,
+                        Color.LTGRAY,
+                        mMockContentProvider,
+                        SupplierUtils.ofNull(),
+                        CallbackUtils.emptyRunnable());
+        coBrowseViews.setScrimVisible(true);
+
+        assertTrue(scrimView.isClickable());
+        assertFalse(scrimView.isFocusable());
+        assertEquals(View.IMPORTANT_FOR_ACCESSIBILITY_NO, scrimView.getImportantForAccessibility());
+        assertFalse(scrimView.isContextClickable());
+
+        MotionEvent scrollEvent = MotionEvent.obtain(0, 0, MotionEvent.ACTION_SCROLL, 50, 50, 0);
+        scrollEvent.setSource(InputDevice.SOURCE_MOUSE);
+        MotionEvent buttonPressEvent =
+                MotionEvent.obtain(0, 0, MotionEvent.ACTION_BUTTON_PRESS, 50, 50, 0);
+        buttonPressEvent.setSource(InputDevice.SOURCE_MOUSE);
+        // Use real DragEvent instances because View.dispatchDragEvent() reads `mAction` directly.
+        DragEvent dragStarted = createDragEvent(DragEvent.ACTION_DRAG_STARTED);
+        DragEvent dragDrop = createDragEvent(DragEvent.ACTION_DROP);
+        try {
+            assertTrue(scrimView.dispatchGenericMotionEvent(scrollEvent));
+            assertTrue(scrimView.dispatchGenericMotionEvent(buttonPressEvent));
+            assertTrue(scrimView.dispatchDragEvent(dragStarted));
+            assertFalse(scrimView.dispatchDragEvent(dragDrop));
+        } finally {
+            scrollEvent.recycle();
+            buttonPressEvent.recycle();
+        }
+        coBrowseViews.destroy();
+    }
+
+    @Test
+    public void testScrimView_DefaultProviderIsNoOp() {
+        CoBrowseComponentProvider defaultProvider = new CoBrowseComponentProvider() {};
+        View rootView = LayoutInflater.from(mContext).inflate(R.layout.tab_bottom_sheet, null);
+        CoBrowseViews coBrowseViews =
+                new CoBrowseViews(
+                        rootView,
+                        TabBottomSheetClientType.CONTEXTUAL_TASKS,
+                        CoBrowseContainerType.SIDE_PANEL,
+                        mWebUi,
+                        mToolbarHost,
+                        Color.WHITE,
+                        Color.LTGRAY,
+                        defaultProvider,
+                        SupplierUtils.ofNull(),
+                        CallbackUtils.emptyRunnable());
+        ViewGroup contentContainer = rootView.findViewById(R.id.content_container);
+        ViewGroup webUiContainer = rootView.findViewById(R.id.web_ui_container);
+        int initialChildCount = contentContainer.getChildCount();
+
+        coBrowseViews.setScrimVisible(true);
+        assertEquals(initialChildCount, contentContainer.getChildCount());
+        assertFalse(coBrowseViews.isScrimVisibleForTesting());
+        assertEquals(
+                ViewGroup.FOCUS_BEFORE_DESCENDANTS, webUiContainer.getDescendantFocusability());
+        assertEquals(
+                View.IMPORTANT_FOR_ACCESSIBILITY_AUTO,
+                webUiContainer.getImportantForAccessibility());
+        coBrowseViews.destroy();
+    }
+
+    @Test
+    public void testScrimView_SyncsTopMarginWithWebUiContainerOnBottomSheet() {
+        View scrimView = new View(mContext);
+        when(mMockContentProvider.createScrimView(any(), eq(Color.WHITE), eq(Color.LTGRAY)))
+                .thenReturn(scrimView);
+        View rootView = LayoutInflater.from(mContext).inflate(R.layout.tab_bottom_sheet, null);
+        CoBrowseViews coBrowseViews =
+                new CoBrowseViews(
+                        rootView,
+                        TabBottomSheetClientType.GLIC,
+                        CoBrowseContainerType.BOTTOM_SHEET,
+                        mWebUi,
+                        mToolbarHost,
+                        Color.WHITE,
+                        Color.LTGRAY,
+                        mMockContentProvider,
+                        SupplierUtils.ofNull(),
+                        CallbackUtils.emptyRunnable());
+        View webUiContainer = rootView.findViewById(R.id.web_ui_container);
+        MarginLayoutParams webUiParams = (MarginLayoutParams) webUiContainer.getLayoutParams();
+        int expectedTopMargin =
+                mContext.getResources()
+                        .getDimensionPixelSize(R.dimen.tab_bottom_sheet_web_ui_top_margin);
+        assertEquals(expectedTopMargin, webUiParams.topMargin);
+
+        coBrowseViews.setScrimVisible(true);
+        assertEquals(
+                expectedTopMargin, ((MarginLayoutParams) scrimView.getLayoutParams()).topMargin);
+
+        // Re-showing picks up updated topMargin (e.g. edge-to-edge mode clearing it to 0).
+        coBrowseViews.setScrimVisible(false);
+        webUiParams.topMargin = 0;
+        webUiContainer.setLayoutParams(webUiParams);
+        coBrowseViews.setScrimVisible(true);
+        assertEquals(0, ((MarginLayoutParams) scrimView.getLayoutParams()).topMargin);
+        coBrowseViews.destroy();
+    }
+
+    private static DragEvent createDragEvent(int action) {
+        DragEvent event = ReflectionHelpers.callStaticMethod(DragEvent.class, "obtain");
+        ReflectionHelpers.setField(event, "mAction", action);
+        return event;
     }
 }

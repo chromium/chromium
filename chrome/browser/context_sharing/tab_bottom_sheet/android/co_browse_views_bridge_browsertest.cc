@@ -29,6 +29,8 @@
 #include "content/public/test/browser_test.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/jni_zero/jni_zero.h"
+#include "ui/android/view_android.h"
+#include "url/gurl.h"
 
 namespace context_sharing {
 
@@ -395,6 +397,100 @@ IN_PROC_BROWSER_TEST_F(CoBrowseViewsBridgeBrowserTest,
   EXPECT_TRUE(views_bridge.HasJavaToolbarWebContentsForTesting());
   toolbar_wc.reset();
   EXPECT_FALSE(views_bridge.HasJavaToolbarWebContentsForTesting());
+}
+
+IN_PROC_BROWSER_TEST_F(CoBrowseViewsBridgeBrowserTest,
+                       ScrimReplaysOnCreateSuppressesFocusAndWindowMove) {
+  TabListInterface* tab_list1 = GetTabListInterface();
+  ASSERT_TRUE(tab_list1);
+  tabs::TabInterface* tab1 = tab_list1->GetActiveTab();
+  ASSERT_TRUE(tab1);
+  ASSERT_TRUE(base::test::RunUntil([tab1]() {
+    return tab1->GetContents()->GetTopLevelNativeWindow() != nullptr;
+  }));
+  // Ensure `tab1` hosts a regular ContentView (not a native NTP) and holds
+  // focus before creating `window2`, so the focus-suppression check runs
+  // against the active window.
+  ASSERT_TRUE(chrome_test_utils::NavigateToURL(tab1->GetContents(),
+                                               GURL("about:blank")));
+  ui::ViewAndroid* tab1_view = tab1->GetContents()->GetNativeView();
+  ASSERT_TRUE(tab1_view);
+  tab1_view->RequestFocus();
+  ASSERT_TRUE(
+      base::test::RunUntil([tab1_view]() { return tab1_view->HasFocus(); }));
+
+  JNIEnv* env = jni_zero::AttachCurrentThread();
+  TestCoBrowseComponentProviderJni::setUseScrimForTesting(env, true);
+  base::ScopedClosureRunner reset_scrim(base::BindOnce([]() {
+    TestCoBrowseComponentProviderJni::setUseScrimForTesting(
+        jni_zero::AttachCurrentThread(), false);
+  }));
+  jni_zero::ScopedJavaLocalRef<JCoBrowseComponentProvider> provider =
+      CreateTestProvider(env);
+
+  std::unique_ptr<content::WebContents> main_wc = content::WebContents::Create(
+      content::WebContents::CreateParams(GetProfile()));
+  CoBrowseViewsBridge views_bridge(
+      *tab1, TabBottomSheetClientType::kContextualTasks,
+      CoBrowseContainerType::kSidePanel, provider,
+      /*enable_pinch_to_zoom=*/false, kColorSidePanelContentBackground,
+      ui::kColorSysSurface1);
+
+  // Setting scrim visibility before views are created replays on creation and
+  // suppresses `request_focus=true` so `main_wc` does not steal or clear focus
+  // from `tab1`'s active ContentView.
+  views_bridge.SetScrimVisible(true);
+  views_bridge.SetWebContents(main_wc.get(), /*request_focus=*/true);
+  jni_zero::ScopedJavaLocalRef<JCoBrowseViews> j_views_before =
+      views_bridge.GetCoBrowseViews();
+  ASSERT_FALSE(j_views_before.is_null());
+  EXPECT_TRUE(views_bridge.IsJavaScrimVisibleForTesting());
+  EXPECT_TRUE(tab1_view->HasFocus());
+  ASSERT_TRUE(main_wc->GetNativeView());
+  EXPECT_FALSE(main_wc->GetNativeView()->HasFocus());
+
+  // Keep a second tab in window 1 so moving tab1 to window 2 does not close
+  // window 1.
+  std::unique_ptr<content::WebContents> wc2 = content::WebContents::Create(
+      content::WebContents::CreateParams(GetProfile()));
+  tabs::TabInterface* tab2 = tab_list1->InsertWebContentsAt(
+      /*index=*/1, std::move(wc2), /*should_pin=*/false, std::nullopt);
+  ASSERT_TRUE(tab2);
+
+  base::test::TestFuture<BrowserWindowInterface*> future;
+  chrome_test_utils::CreateBrowserWindowForTesting(
+      BrowserWindowCreateParams(*GetProfile(), /*from_user_gesture=*/false),
+      future.GetCallback());
+  BrowserWindowInterface* window2 = future.Get();
+  ASSERT_TRUE(window2);
+
+  // Moving tab1 to window2 recreates CoBrowseViews and preserves scrim
+  // visibility.
+  tab_list1->MoveTabToWindow(tab1->GetHandle(), window2->GetSessionID(), 0);
+  jni_zero::ScopedJavaLocalRef<JCoBrowseViews> j_views_after =
+      views_bridge.GetCoBrowseViews();
+  ASSERT_FALSE(j_views_after.is_null());
+  EXPECT_FALSE(j_views_before.IsSameObject(env, j_views_after));
+  EXPECT_TRUE(views_bridge.IsJavaScrimVisibleForTesting());
+
+  views_bridge.SetScrimVisible(false);
+  EXPECT_FALSE(views_bridge.IsJavaScrimVisibleForTesting());
+  views_bridge.SetWebContents(nullptr, /*request_focus=*/false);
+
+  // When a non-null provider declines to create a scrim (returns null), the
+  // scrim stays hidden.
+  TestCoBrowseComponentProviderJni::setUseScrimForTesting(env, false);
+  jni_zero::ScopedJavaLocalRef<JCoBrowseComponentProvider> no_scrim_provider =
+      CreateTestProvider(env);
+  CoBrowseViewsBridge no_scrim_bridge(
+      *tab1, TabBottomSheetClientType::kContextualTasks,
+      CoBrowseContainerType::kSidePanel, no_scrim_provider,
+      /*enable_pinch_to_zoom=*/false, kColorSidePanelContentBackground,
+      ui::kColorSysSurface1);
+  no_scrim_bridge.SetScrimVisible(true);
+  no_scrim_bridge.SetWebContents(main_wc.get(), /*request_focus=*/true);
+  EXPECT_FALSE(no_scrim_bridge.IsJavaScrimVisibleForTesting());
+  no_scrim_bridge.SetWebContents(nullptr, /*request_focus=*/false);
 }
 
 }  // namespace context_sharing

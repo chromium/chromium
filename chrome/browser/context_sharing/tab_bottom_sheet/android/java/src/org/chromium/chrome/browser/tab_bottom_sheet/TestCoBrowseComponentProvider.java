@@ -27,6 +27,7 @@ import org.chromium.components.browser_ui.widget.text.TextViewWithCompoundDrawab
 @NullMarked
 public class TestCoBrowseComponentProvider implements CoBrowseComponentProvider {
     static boolean sUsePlaceholder;
+    static boolean sUseScrim;
     static @Nullable PeekViewManager sPeekViewManager;
     static @Nullable ResizingPlaceholderCoordinator sResizingPlaceholderCoordinator;
     static @Nullable Runnable sLastLoadingCloseCallback;
@@ -35,6 +36,12 @@ public class TestCoBrowseComponentProvider implements CoBrowseComponentProvider 
     public static void setUsePlaceholderForTesting(boolean usePlaceholder) {
         ResettersForTesting.register(() -> sUsePlaceholder = false);
         sUsePlaceholder = usePlaceholder;
+    }
+
+    @CalledByNative
+    public static void setUseScrimForTesting(boolean useScrim) {
+        ResettersForTesting.register(() -> sUseScrim = false);
+        sUseScrim = useScrim;
     }
 
     public static void setPeekViewManager(@Nullable PeekViewManager peekViewManager) {
@@ -73,6 +80,12 @@ public class TestCoBrowseComponentProvider implements CoBrowseComponentProvider 
         ResettersForTesting.register(() -> sLastLoadingCloseCallback = null);
         sLastLoadingCloseCallback = onCloseClicked;
         return new View(context);
+    }
+
+    @Override
+    public @Nullable View createScrimView(
+            Context context, @ColorInt int backgroundColor, @ColorInt int placeholderElemColor) {
+        return sUseScrim ? new View(context) : null;
     }
 
     @Override

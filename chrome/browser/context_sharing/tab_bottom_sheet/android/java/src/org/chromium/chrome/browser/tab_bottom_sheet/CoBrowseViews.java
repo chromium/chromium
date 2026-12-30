@@ -6,6 +6,7 @@ package org.chromium.chrome.browser.tab_bottom_sheet;
 
 import static org.chromium.build.NullUtil.assertNonNull;
 
+import android.view.DragEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.ViewGroup.MarginLayoutParams;
@@ -57,7 +58,7 @@ public class CoBrowseViews {
             this::onPlaceholderAllowedChanged;
     private final Callback<@Nullable WebContents> mWebContentsObserver = this::onWebContentsChanged;
 
-    private final View mContentContainer;
+    private final ViewGroup mContentContainer;
     private @Nullable ViewStub mToolbarContainerStub;
     private @Nullable ViewGroup mToolbarContainer;
     private final TabBottomSheetWebUiContainer mWebUiContainer;
@@ -69,9 +70,12 @@ public class CoBrowseViews {
     private @Nullable View mPeekView;
     private boolean mIsPlaceholderSetUp;
     private boolean mIsLoading;
+    private boolean mIsScrimVisible;
+    private boolean mIsDestroyed;
     private boolean mIsTabActive = true;
     private @Nullable View mPlaceholderView;
     private @Nullable View mLoadingPlaceholderView;
+    private @Nullable View mScrimView;
     private @Nullable NullableObservableSupplier<Boolean> mPlaceholderAllowedSupplier;
     private final @Nullable CoBrowseCloseWatcherBackPressHandler mCloseWatcherHandler;
 
@@ -222,7 +226,7 @@ public class CoBrowseViews {
             boolean requestFocus) {
         if (mWebUi != null) {
             View oldView = mWebUi.getWebUiView();
-            mWebUi.setWebContents(webContents, requestFocus);
+            mWebUi.setWebContents(webContents, requestFocus && !mIsScrimVisible);
             mWebContentsSupplier.set(webContents);
             View newView = mWebUi.getWebUiView();
             if (oldView != newView) {
@@ -277,6 +281,71 @@ public class CoBrowseViews {
         updateContentTopMargin(visible);
     }
 
+    /**
+     * Toggles visibility of the optional native overlay scrim provided by {@link
+     * CoBrowseComponentProvider#createScrimView}. While shown, it also blocks input, focus, and
+     * accessibility on the web UI (without restoring focus on hide). No-ops when the provider
+     * returns null.
+     */
+    @CalledByNative
+    public void setScrimVisible(boolean visible) {
+        if (mIsDestroyed || mContentProvider == null || mIsScrimVisible == visible) {
+            return;
+        }
+        if (visible) {
+            if (mScrimView == null) {
+                View scrimView =
+                        mContentProvider.createScrimView(
+                                mContainerView.getContext(),
+                                mBackgroundColor,
+                                mPlaceholderElemColor);
+                if (scrimView == null) {
+                    return;
+                }
+                detachFromParent(scrimView);
+                // Absorb touches/hover, unhandled generic motion (wheel/trackpad scroll and
+                // secondary/middle button presses), and new drags without exposing the scrim
+                // itself as a focus or accessibility stop.
+                scrimView.setClickable(true);
+                scrimView.setFocusable(false);
+                scrimView.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+                scrimView.setOnGenericMotionListener((v, event) -> true);
+                scrimView.setOnDragListener(
+                        (v, event) -> event.getAction() == DragEvent.ACTION_DRAG_STARTED);
+                int insertIndex = mContentContainer.indexOfChild(mWebUiContainer) + 1;
+                mContentContainer.addView(
+                        scrimView,
+                        insertIndex,
+                        new FrameLayout.LayoutParams(
+                                ViewGroup.LayoutParams.MATCH_PARENT,
+                                ViewGroup.LayoutParams.MATCH_PARENT));
+                mScrimView = scrimView;
+            }
+            mIsScrimVisible = true;
+            View scrimView = assertNonNull(mScrimView);
+            MarginLayoutParams scrimParams = (MarginLayoutParams) scrimView.getLayoutParams();
+            int topMargin = ((MarginLayoutParams) mWebUiContainer.getLayoutParams()).topMargin;
+            if (scrimParams.topMargin != topMargin) {
+                scrimParams.topMargin = topMargin;
+                scrimView.setLayoutParams(scrimParams);
+            }
+            scrimView.setVisibility(View.VISIBLE);
+            mWebUiContainer.setDescendantFocusability(ViewGroup.FOCUS_BLOCK_DESCENDANTS);
+            if (mWebUiContainer.hasFocus()) {
+                mWebUiContainer.clearFocus();
+            }
+            mWebUiContainer.setImportantForAccessibility(
+                    View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
+        } else {
+            mIsScrimVisible = false;
+            if (mScrimView != null) {
+                mScrimView.setVisibility(View.GONE);
+            }
+            mWebUiContainer.setDescendantFocusability(ViewGroup.FOCUS_BEFORE_DESCENDANTS);
+            mWebUiContainer.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_AUTO);
+        }
+    }
+
     /** Updates whether the native loading placeholder should be shown. */
     @CalledByNative
     public void setIsLoading(boolean isLoading) {
@@ -325,6 +394,7 @@ public class CoBrowseViews {
     @CalledByNative
     @VisibleForTesting
     void destroy() {
+        mIsDestroyed = true;
         mWebContentsSupplier.removeObserver(mWebContentsObserver);
         if (mCloseWatcherHandler != null) {
             mWebUiContainer.setVisibilityAggregatedListener(null);
@@ -352,6 +422,15 @@ public class CoBrowseViews {
         updateContentTopMargin(/* toolbarVisible= */ false);
         if (mToolbarHost != null) {
             mToolbarHost.destroy();
+        }
+        if (mScrimView != null) {
+            mContentContainer.removeView(mScrimView);
+            mScrimView = null;
+        }
+        if (mIsScrimVisible) {
+            mIsScrimVisible = false;
+            mWebUiContainer.setDescendantFocusability(ViewGroup.FOCUS_BEFORE_DESCENDANTS);
+            mWebUiContainer.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_AUTO);
         }
         if (mWebUi != null) {
             mWebUiContainer.removeAllViews();
@@ -435,6 +514,11 @@ public class CoBrowseViews {
     @CalledByNativeForTesting
     @Nullable WebContents getToolbarWebContentsForTesting() {
         return mToolbarHost != null ? mToolbarHost.getWebContents() : null;
+    }
+
+    @CalledByNativeForTesting
+    boolean isScrimVisibleForTesting() {
+        return mIsScrimVisible;
     }
 
     private void updateContentTopMargin(boolean toolbarVisible) {

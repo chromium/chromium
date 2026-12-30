@@ -74,6 +74,14 @@ class CoBrowseViewsBridge : public content::WebContentsObserver {
   // without taking ownership and automatically detached if destroyed.
   void SetToolbarWebContents(content::WebContents* web_contents);
 
+  // Shows or hides the optional native overlay scrim above the web UI (keeping
+  // it visible so it can keep painting). While shown, it blocks input, clears
+  // and blocks focus (without restoring it on hide), and hides the web UI from
+  // accessibility. When true, CreateCoBrowseViews() still suppresses
+  // request_focus even if the provider or scrim is null (existing views still
+  // honor it).
+  void SetScrimVisible(bool visible);
+
   // Updates whether the native loading placeholder is shown. While loading, the
   // placeholder covers the web UI even if a `WebContents` is attached.
   void SetIsLoading(bool is_loading);
@@ -88,6 +96,9 @@ class CoBrowseViewsBridge : public content::WebContentsObserver {
   // Returns true if the Java CoBrowseViews currently holds a non-null toolbar
   // WebContents reference.
   bool HasJavaToolbarWebContentsForTesting() const;
+
+  // Returns true if the Java CoBrowseViews currently shows the overlay scrim.
+  bool IsJavaScrimVisibleForTesting() const;
 
   // Returns true if the Java CoBrowseViews currently shows the empty
   // placeholder.
@@ -128,6 +139,7 @@ class CoBrowseViewsBridge : public content::WebContentsObserver {
   const ui::ColorId placeholder_elem_color_id_;
   base::RepeatingClosure close_callback_;
   bool is_loading_ = false;
+  bool is_scrim_visible_ = false;
   bool is_tab_active_ = false;
   AuxiliaryWebContentsObserver toolbar_web_contents_observer_;
   jni_zero::ScopedJavaGlobalRef<JCoBrowseViews> java_co_browse_views_;

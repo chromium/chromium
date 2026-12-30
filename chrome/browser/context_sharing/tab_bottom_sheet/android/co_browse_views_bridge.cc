@@ -161,12 +161,15 @@ bool CoBrowseViewsBridge::CreateCoBrowseViews(
   java_co_browse_views_.Reset(CoBrowseViewFactoryJni::buildCoBrowseViews(
       env, window_android, web_contents, background_color,
       placeholder_elem_color, static_cast<int>(client_type_),
-      static_cast<int>(container_type_), request_focus,
+      static_cast<int>(container_type_), request_focus && !is_scrim_visible_,
       bottom_sheet_content_provider_,
       close_callback_ ? close_callback_ : base::DoNothing()));
   if (is_loading_ && !java_co_browse_views_.is_null()) {
     java_co_browse_views_->setIsLoading(env,
                                         /*isLoading=*/true);
+  }
+  if (is_scrim_visible_ && !java_co_browse_views_.is_null()) {
+    java_co_browse_views_->setScrimVisible(env, /*visible=*/true);
   }
   if (!is_tab_active_ && !java_co_browse_views_.is_null()) {
     java_co_browse_views_->setIsTabActive(env,
@@ -238,6 +241,14 @@ void CoBrowseViewsBridge::SetToolbarWebContents(
   }
 }
 
+void CoBrowseViewsBridge::SetScrimVisible(bool visible) {
+  is_scrim_visible_ = visible;
+  if (!java_co_browse_views_.is_null()) {
+    JNIEnv* env = AttachCurrentThread();
+    java_co_browse_views_->setScrimVisible(env, visible);
+  }
+}
+
 void CoBrowseViewsBridge::SetIsLoading(bool is_loading) {
   is_loading_ = is_loading;
   if (!java_co_browse_views_.is_null()) {
@@ -267,6 +278,14 @@ bool CoBrowseViewsBridge::HasJavaToolbarWebContentsForTesting() const {
   return !java_co_browse_views_
               ->getToolbarWebContentsForTesting(env)  // IN-TEST
               .is_null();
+}
+
+bool CoBrowseViewsBridge::IsJavaScrimVisibleForTesting() const {
+  if (!java_co_browse_views_) {
+    return false;
+  }
+  JNIEnv* env = AttachCurrentThread();
+  return java_co_browse_views_->isScrimVisibleForTesting(env);  // IN-TEST
 }
 
 bool CoBrowseViewsBridge::IsEmptyPlaceholderVisibleForTesting() const {
