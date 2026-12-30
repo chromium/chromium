@@ -4,7 +4,7 @@
 
 package org.chromium.chrome.browser.usage_stats;
 
-import org.chromium.base.CallbackUtils;
+import org.chromium.base.Callback;
 import org.chromium.base.Promise;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
@@ -13,8 +13,11 @@ import org.chromium.chrome.browser.usage_stats.WebsiteEventProtos.Timestamp;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Iterator;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Consumer;
 import java.util.function.Function;
 
 /**
@@ -24,22 +27,24 @@ import java.util.function.Function;
 @NullMarked
 public class EventTracker {
     private final UsageStatsBridge mBridge;
-    private final Promise<List<WebsiteEvent>> mRootPromise;
+    private Promise<List<WebsiteEvent>> mStatePromise;
+    private final Set<Promise<@Nullable Void>> mPendingWrites = new LinkedHashSet<>();
+    private final Set<Promise<List<WebsiteEvent>>> mPendingStates = new LinkedHashSet<>();
     private boolean mIsDestroyed;
 
     public EventTracker(UsageStatsBridge bridge) {
         mBridge = bridge;
-        mRootPromise = new Promise<>();
-        // We need to add a placeholder exception handler so that Promise doesn't complain when we
-        // call variants of then() that don't take a single callback. These variants set an
-        // exception handler on the returned promise, so they expect there to be one on the root
-        // promise.
-        mRootPromise.except(CallbackUtils.<@Nullable Exception>emptyCallback());
+        Promise<List<WebsiteEvent>> initialPromise = new Promise<>();
+        mStatePromise = initialPromise;
+        mPendingStates.add(initialPromise);
         mBridge.getAllEvents(
                 (result) -> {
-                    if (!mRootPromise.isPending()) return;
                     if (isDestroyed()) {
-                        mRootPromise.fulfill(new ArrayList<>());
+                        fulfillState(initialPromise, new ArrayList<>());
+                        return;
+                    }
+                    if (!initialPromise.isPending()) {
+                        mPendingStates.remove(initialPromise);
                         return;
                     }
                     List<WebsiteEvent> events = new ArrayList<>(result.size());
@@ -50,15 +55,25 @@ public class EventTracker {
                                         protoEvent.getFqdn(),
                                         protoEvent.getType().getNumber()));
                     }
-                    mRootPromise.fulfill(events);
+                    fulfillState(initialPromise, events);
                 });
     }
 
-    /** Marks this tracker as destroyed and settles any pending initial load. */
+    /** Marks this tracker as destroyed and settles any pending operations. */
     void destroy() {
         mIsDestroyed = true;
-        if (mRootPromise.isPending()) {
-            mRootPromise.fulfill(new ArrayList<>());
+        List<Promise<@Nullable Void>> pendingWrites = new ArrayList<>(mPendingWrites);
+        mPendingWrites.clear();
+        List<Promise<List<WebsiteEvent>>> pendingStates = new ArrayList<>(mPendingStates);
+        mPendingStates.clear();
+        try {
+            for (Promise<@Nullable Void> writePromise : pendingWrites) {
+                if (writePromise.isPending()) writePromise.reject();
+            }
+        } finally {
+            for (Promise<List<WebsiteEvent>> statePromise : pendingStates) {
+                if (statePromise.isPending()) statePromise.fulfill(new ArrayList<>());
+            }
         }
     }
 
@@ -70,7 +85,7 @@ public class EventTracker {
     public Promise<List<WebsiteEvent>> queryWebsiteEvents(long start, long end) {
         assert start < end;
         if (isDestroyed()) return Promise.fulfilled(new ArrayList<>());
-        return mRootPromise.then(
+        return mStatePromise.then(
                 (Function<List<WebsiteEvent>, List<WebsiteEvent>>)
                         (result) -> {
                             if (isDestroyed()) return new ArrayList<>();
@@ -89,105 +104,101 @@ public class EventTracker {
      * succeeds, and rejected if persistence fails.
      */
     public Promise<@Nullable Void> addWebsiteEvent(WebsiteEvent event) {
-        if (isDestroyed()) return Promise.rejected();
-        final Promise<@Nullable Void> writePromise = new Promise<>();
-        mRootPromise.then(
-                (result) -> {
-                    if (isDestroyed()) {
-                        writePromise.reject();
-                        return;
-                    }
-                    List<WebsiteEventProtos.WebsiteEvent> eventsList =
-                            Collections.singletonList(getProtoEvent(event));
-                    mBridge.addEvents(
-                            eventsList,
-                            (didSucceed) -> {
-                                if (didSucceed) {
-                                    result.add(event);
-                                    writePromise.fulfill(null);
-                                } else {
-                                    writePromise.reject();
-                                }
-                            });
-                },
-                CallbackUtils.<@Nullable Exception>emptyCallback());
-
-        return writePromise;
+        return enqueueWrite(
+                (callback) ->
+                        mBridge.addEvents(
+                                Collections.singletonList(getProtoEvent(event)), callback),
+                (events) -> events.add(event));
     }
 
     /** Remove every item in the list of events. */
     public Promise<@Nullable Void> clearAll() {
-        if (isDestroyed()) return Promise.rejected();
-        final Promise<@Nullable Void> writePromise = new Promise<>();
-        mRootPromise.then(
-                (result) -> {
-                    if (isDestroyed()) {
-                        writePromise.reject();
-                        return;
-                    }
-                    mBridge.deleteAllEvents(
-                            (didSucceed) -> {
-                                if (didSucceed) {
-                                    result.clear();
-                                    writePromise.fulfill(null);
-                                } else {
-                                    writePromise.reject();
-                                }
-                            });
-                },
-                CallbackUtils.<@Nullable Exception>emptyCallback());
-        return writePromise;
+        return enqueueWrite(mBridge::deleteAllEvents, List::clear);
     }
 
     /** Removes items in the list in the half-open range [startTimeMs, endTimeMs). */
     public Promise<@Nullable Void> clearRange(long startTimeMs, long endTimeMs) {
-        if (isDestroyed()) return Promise.rejected();
-        final Promise<@Nullable Void> writePromise = new Promise<>();
-        mRootPromise.then(
-                (result) -> {
-                    if (isDestroyed()) {
-                        writePromise.reject();
-                        return;
-                    }
-                    mBridge.deleteEventsInRange(
-                            startTimeMs,
-                            endTimeMs,
-                            (didSucceed) -> {
-                                if (didSucceed) {
-                                    sublistFromTimeRange(startTimeMs, endTimeMs, result).clear();
-                                    writePromise.fulfill(null);
-                                } else {
-                                    writePromise.reject();
-                                }
-                            });
-                },
-                CallbackUtils.<@Nullable Exception>emptyCallback());
-        return writePromise;
+        return enqueueWrite(
+                (callback) -> mBridge.deleteEventsInRange(startTimeMs, endTimeMs, callback),
+                (events) -> sublistFromTimeRange(startTimeMs, endTimeMs, events).clear());
     }
 
     /** Clear any events that have a domain in fqdns. */
     public Promise<@Nullable Void> clearDomains(List<String> fqdns) {
+        return enqueueWrite(
+                (callback) ->
+                        mBridge.deleteEventsWithMatchingDomains(
+                                fqdns.toArray(new String[fqdns.size()]), callback),
+                (events) -> filterMatchingDomains(fqdns, events));
+    }
+
+    private Promise<@Nullable Void> enqueueWrite(
+            Consumer<Callback<Boolean>> bridgeWrite, Consumer<List<WebsiteEvent>> onSuccess) {
         if (isDestroyed()) return Promise.rejected();
-        final Promise<@Nullable Void> writePromise = new Promise<>();
-        mRootPromise.then(
-                (result) -> {
+        Promise<@Nullable Void> resultPromise = new Promise<>();
+        Promise<List<WebsiteEvent>> nextStatePromise = new Promise<>();
+        mPendingWrites.add(resultPromise);
+        mPendingStates.add(nextStatePromise);
+        mStatePromise.then(
+                (events) -> {
                     if (isDestroyed()) {
-                        writePromise.reject();
+                        try {
+                            rejectWrite(resultPromise);
+                        } finally {
+                            fulfillState(nextStatePromise, events);
+                        }
                         return;
                     }
-                    mBridge.deleteEventsWithMatchingDomains(
-                            fqdns.toArray(new String[fqdns.size()]),
+                    bridgeWrite.accept(
                             (didSucceed) -> {
-                                if (didSucceed) {
-                                    filterMatchingDomains(fqdns, result);
-                                    writePromise.fulfill(null);
-                                } else {
-                                    writePromise.reject();
+                                try {
+                                    if (isDestroyed()) {
+                                        rejectWrite(resultPromise);
+                                    } else if (didSucceed) {
+                                        onSuccess.accept(events);
+                                        fulfillWrite(resultPromise);
+                                    } else {
+                                        rejectWrite(resultPromise);
+                                    }
+                                } finally {
+                                    fulfillState(nextStatePromise, events);
                                 }
                             });
                 },
-                CallbackUtils.<@Nullable Exception>emptyCallback());
-        return writePromise;
+                (e) -> {
+                    try {
+                        rejectWrite(resultPromise, e);
+                    } finally {
+                        rejectState(nextStatePromise, e);
+                    }
+                });
+
+        mStatePromise = nextStatePromise;
+        return resultPromise;
+    }
+
+    private void fulfillWrite(Promise<@Nullable Void> writePromise) {
+        mPendingWrites.remove(writePromise);
+        if (writePromise.isPending()) writePromise.fulfill(null);
+    }
+
+    private void rejectWrite(Promise<@Nullable Void> writePromise) {
+        rejectWrite(writePromise, null);
+    }
+
+    private void rejectWrite(Promise<@Nullable Void> writePromise, @Nullable Exception reason) {
+        mPendingWrites.remove(writePromise);
+        if (writePromise.isPending()) writePromise.reject(reason);
+    }
+
+    private void fulfillState(Promise<List<WebsiteEvent>> statePromise, List<WebsiteEvent> events) {
+        mPendingStates.remove(statePromise);
+        if (statePromise.isPending()) statePromise.fulfill(events);
+    }
+
+    private void rejectState(Promise<List<WebsiteEvent>> statePromise, @Nullable Exception reason) {
+        mPendingStates.remove(statePromise);
+        if (statePromise.isPending()) statePromise.reject(reason);
     }
 
     private WebsiteEventProtos.WebsiteEvent getProtoEvent(WebsiteEvent event) {

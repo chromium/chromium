@@ -10,6 +10,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.atLeast;
+import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -32,6 +33,7 @@ import org.chromium.base.test.RobolectricUtil;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -227,6 +229,133 @@ public class EventTrackerTest {
         verify(mBridge, never()).deleteAllEvents(any());
     }
 
+    @Test
+    public void testDestroy_settlesQueuedWritesAndQueriesWithInFlightWrite() {
+        resolveLoadCallback();
+
+        Promise<Void> firstAdd =
+                mEventTracker.addWebsiteEvent(
+                        new WebsiteEvent(10L, "a.com", WebsiteEvent.EventType.START));
+        Promise<Void> secondAdd =
+                mEventTracker.addWebsiteEvent(
+                        new WebsiteEvent(20L, "b.com", WebsiteEvent.EventType.START));
+        Promise<List<WebsiteEvent>> queryPromise = mEventTracker.queryWebsiteEvents(0L, 30L);
+        RobolectricUtil.runAllBackgroundAndUi();
+
+        verify(mBridge, times(1)).addEvents(any(), mWriteCallbackCaptor.capture());
+        clearInvocations(mBridge);
+        assertTrue(firstAdd.isPending());
+        assertTrue(secondAdd.isPending());
+        assertTrue(queryPromise.isPending());
+
+        when(mBridge.isDestroyed()).thenReturn(true);
+        mEventTracker.destroy();
+        RobolectricUtil.runAllBackgroundAndUi();
+
+        assertTrue(firstAdd.isRejected());
+        assertTrue(secondAdd.isRejected());
+        assertTrue(queryPromise.isFulfilled());
+        assertTrue(queryPromise.getResult().isEmpty());
+        verify(mBridge, never()).addEvents(any(), any());
+
+        // A late callback from the in-flight write should be ignored without crashing.
+        resolveWriteCallback(/* didSucceed= */ true);
+        verify(mBridge, never()).addEvents(any(), any());
+    }
+
+    @Test
+    public void testQueryWaitsForInFlightAddWebsiteEvent() {
+        resolveLoadCallback();
+        addEntries(1, 1L, 10L, "a.com");
+
+        Promise<Void> addPromise =
+                mEventTracker.addWebsiteEvent(
+                        new WebsiteEvent(20L, "b.com", WebsiteEvent.EventType.START));
+        Promise<List<WebsiteEvent>> queryPromise = mEventTracker.queryWebsiteEvents(0L, 30L);
+        RobolectricUtil.runAllBackgroundAndUi();
+
+        verify(mBridge, times(2)).addEvents(any(), mWriteCallbackCaptor.capture());
+        assertTrue(addPromise.isPending());
+        assertTrue(queryPromise.isPending());
+
+        resolveWriteCallback();
+
+        assertTrue(addPromise.isFulfilled());
+        assertTrue(queryPromise.isFulfilled());
+        List<WebsiteEvent> result = queryPromise.getResult();
+        assertEquals(2, result.size());
+        assertEquals("a.com", result.get(0).getFqdn());
+        assertEquals(10L, result.get(0).getTimestamp());
+        assertEquals("b.com", result.get(1).getFqdn());
+        assertEquals(20L, result.get(1).getTimestamp());
+    }
+
+    @Test
+    public void testConcurrentWritesSerialized() {
+        resolveLoadCallback();
+
+        Promise<Void> addPromise =
+                mEventTracker.addWebsiteEvent(
+                        new WebsiteEvent(10L, "a.com", WebsiteEvent.EventType.START));
+        Promise<Void> clearPromise = mEventTracker.clearDomains(Collections.singletonList("a.com"));
+        RobolectricUtil.runAllBackgroundAndUi();
+
+        verify(mBridge, times(1)).addEvents(any(), mWriteCallbackCaptor.capture());
+        verify(mBridge, never()).deleteEventsWithMatchingDomains(any(), any());
+        assertTrue(addPromise.isPending());
+        assertTrue(clearPromise.isPending());
+
+        resolveWriteCallback();
+
+        assertTrue(addPromise.isFulfilled());
+        verify(mBridge, times(1))
+                .deleteEventsWithMatchingDomains(any(), mDeleteCallbackCaptor.capture());
+        assertTrue(clearPromise.isPending());
+
+        resolveDeleteCallback();
+        assertTrue(clearPromise.isFulfilled());
+
+        Promise<List<WebsiteEvent>> queryPromise = mEventTracker.queryWebsiteEvents(0L, 100L);
+        RobolectricUtil.runAllBackgroundAndUi();
+        assertTrue(queryPromise.isFulfilled());
+        assertEquals(0, queryPromise.getResult().size());
+    }
+
+    @Test
+    public void testFailedWriteDoesNotBlockSubsequentWritesOrQueries() {
+        resolveLoadCallback();
+
+        Promise<Void> failedAdd =
+                mEventTracker.addWebsiteEvent(
+                        new WebsiteEvent(10L, "a.com", WebsiteEvent.EventType.START));
+        Promise<Void> secondAdd =
+                mEventTracker.addWebsiteEvent(
+                        new WebsiteEvent(20L, "b.com", WebsiteEvent.EventType.START));
+        Promise<List<WebsiteEvent>> queryPromise = mEventTracker.queryWebsiteEvents(0L, 30L);
+        RobolectricUtil.runAllBackgroundAndUi();
+
+        verify(mBridge, times(1)).addEvents(any(), mWriteCallbackCaptor.capture());
+        assertTrue(failedAdd.isPending());
+        assertTrue(secondAdd.isPending());
+        assertTrue(queryPromise.isPending());
+
+        resolveWriteCallback(/* didSucceed= */ false);
+
+        assertTrue(failedAdd.isRejected());
+        verify(mBridge, times(2)).addEvents(any(), mWriteCallbackCaptor.capture());
+        assertTrue(secondAdd.isPending());
+        assertTrue(queryPromise.isPending());
+
+        resolveWriteCallback(/* didSucceed= */ true);
+
+        assertTrue(secondAdd.isFulfilled());
+        assertTrue(queryPromise.isFulfilled());
+        List<WebsiteEvent> result = queryPromise.getResult();
+        assertEquals(1, result.size());
+        assertEquals("b.com", result.get(0).getFqdn());
+        assertEquals(20L, result.get(0).getTimestamp());
+    }
+
     private void addEntries(int quantity, long stepSize, long startTime, String fqdn) {
         for (int i = 0; i < quantity; i++) {
             mEventTracker.addWebsiteEvent(
@@ -245,7 +374,11 @@ public class EventTrackerTest {
     }
 
     private void resolveWriteCallback() {
-        mWriteCallbackCaptor.getValue().onResult(true);
+        resolveWriteCallback(/* didSucceed= */ true);
+    }
+
+    private void resolveWriteCallback(boolean didSucceed) {
+        mWriteCallbackCaptor.getValue().onResult(didSucceed);
         RobolectricUtil.runAllBackgroundAndUi();
     }
 
