@@ -9,6 +9,7 @@
 
 #include <memory>
 #include <utility>
+#include <vector>
 
 #include "base/containers/heap_array.h"
 #include "base/functional/callback_helpers.h"
@@ -18,10 +19,12 @@
 #include "base/strings/string_number_conversions.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/test/bind.h"
+#include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
 #include "base/test/test_future.h"
 #include "base/threading/thread.h"
+#include "base/time/default_tick_clock.h"
 #include "media/base/media_switches.h"
 #include "media/base/media_util.h"
 #include "media/base/mock_filters.h"
@@ -3153,6 +3156,512 @@ TEST_F(MultiBufferDataSourceTest,
   EXPECT_TRUE(is_local_source());
   EXPECT_FALSE(data_source_->IsStreaming());
   Stop();
+}
+
+namespace {
+
+constexpr char kSrcOutcomeHistogram[] = "Media.UrlIndex.SharingOutcome.SRC";
+constexpr char kHlsOutcomeHistogram[] = "Media.UrlIndex.SharingOutcome.HLS";
+constexpr char kSimpleConcurrencyHistogram[] =
+    "Media.UrlIndex.SharedLoadConcurrency.Simple";
+constexpr char kOtherConcurrencyHistogram[] =
+    "Media.UrlIndex.SharedLoadConcurrency.Other";
+
+void DeliverBytes(TestMultiBufferDataProvider* provider, int size) {
+  auto data = base::HeapArray<char>::Uninit(size);
+  std::ranges::fill(data, 0xA5);
+  provider->DidReceiveData(data);
+}
+
+TestMultiBufferDataProvider* FindAddedProvider(
+    const std::set<TestMultiBufferDataProvider*>& before) {
+  TestMultiBufferDataProvider* added = nullptr;
+  for (TestMultiBufferDataProvider* provider : test_data_providers) {
+    if (!before.contains(provider)) {
+      EXPECT_EQ(added, nullptr);
+      added = provider;
+    }
+  }
+  return added;
+}
+
+void FollowRedirect(TestMultiBufferDataProvider* provider,
+                    const char* from_url,
+                    const char* to_url,
+                    bool via_service_worker = false) {
+  WebURLResponse redirect{KURL(from_url)};
+  redirect.SetHttpStatusCode(302);
+  if (via_service_worker) {
+    redirect.SetWasFetchedViaServiceWorker(true);
+  }
+  ASSERT_TRUE(provider->WillFollowRedirect(WebURL(KURL(to_url)), redirect));
+}
+
+}  // namespace
+
+class MultiBufferDataSourceSharingMetricsTest
+    : public MultiBufferDataSourceTest {
+ protected:
+  using Outcome = MultiBufferDataSource::SharingOutcome;
+
+  void SetUp() override {
+    security_origin_ = SecurityOrigin::CreateFromString(kHttpUrl);
+  }
+
+  void TearDown() override { StopAndClearSources(); }
+
+  TestMultiBufferDataProvider* StartSource(
+      const char* url,
+      base::test::TestFuture<bool>* init,
+      UrlData::CorsMode cors_mode = UrlData::CORS_UNSPECIFIED,
+      UrlData::CacheMode cache_mode = UrlData::kNormal) {
+    const auto before = test_data_providers;
+    sources_.push_back(std::make_unique<MockMultiBufferDataSource>(
+        task_runner_,
+        url_index_.GetByUrl(KURL(url), cors_mode, cache_mode, security_origin_),
+        &sharing_media_log_, &sharing_host_));
+    sources_.back()->Initialize(init->GetCallback());
+    return FindAddedProvider(before);
+  }
+
+  TestMultiBufferDataProvider* SeedLoad(
+      const char* url,
+      const WebURLResponse& response,
+      bool finish = false,
+      UrlData::CorsMode cors_mode = UrlData::CORS_UNSPECIFIED,
+      UrlData::CacheMode cache_mode = UrlData::kNormal) {
+    base::test::TestFuture<bool> init;
+    TestMultiBufferDataProvider* provider =
+        StartSource(url, &init, cors_mode, cache_mode);
+    EXPECT_TRUE(provider);
+    if (!provider) {
+      return nullptr;
+    }
+    provider->DidReceiveResponse(response);
+    DeliverBytes(provider, kDataSize);
+    if (finish) {
+      provider->DidFinishLoading();
+    }
+    base::RunLoop().RunUntilIdle();
+    EXPECT_TRUE(init.Get());
+    return provider;
+  }
+
+  void ExpectCacheHit(const char* url,
+                      UrlData::CorsMode cors_mode = UrlData::CORS_UNSPECIFIED) {
+    base::test::TestFuture<bool> init;
+    EXPECT_EQ(StartSource(url, &init, cors_mode), nullptr);
+    base::RunLoop().RunUntilIdle();
+    EXPECT_TRUE(init.Get());
+  }
+
+  void StopAndClearSources() {
+    for (const auto& source : sources_) {
+      source->Stop();
+    }
+    base::RunLoop().RunUntilIdle();
+    sources_.clear();
+  }
+
+  NiceMock<media::MockMediaLog> sharing_media_log_;
+  NiceMock<MockBufferedDataSourceHost> sharing_host_;
+  std::vector<std::unique_ptr<MockMultiBufferDataSource>> sources_;
+  base::HistogramTester histograms_;
+};
+
+TEST_F(MultiBufferDataSourceSharingMetricsTest,
+       HitPartialSnapshottedBeforeFullyCached) {
+  TestResponseGenerator generator(KURL(kHttpUrl), kDataSize * 2);
+  TestMultiBufferDataProvider* provider1 =
+      SeedLoad(kHttpUrl, generator.Generate206(0));
+  ASSERT_TRUE(provider1);
+  scoped_refptr<UrlData> shared_entry = url_index_.last_url_data();
+
+  // Attach while only block 0 of 2 is present, then finish block 1 before the
+  // posted `StartCallback()` runs to verify `HitPartial` is snapshotted at
+  // construction time.
+  base::test::TestFuture<bool> init2;
+  EXPECT_EQ(StartSource(kHttpUrl, &init2), nullptr);
+  DeliverBytes(provider1, kDataSize);
+  provider1->DidFinishLoading();
+  ASSERT_TRUE(shared_entry->FullyCached());
+  base::RunLoop().RunUntilIdle();
+  EXPECT_TRUE(init2.Get());
+
+  ExpectCacheHit(kHttpUrl);
+
+  EXPECT_THAT(
+      histograms_.GetAllSamples(kSrcOutcomeHistogram),
+      testing::ElementsAre(base::Bucket(Outcome::kNotShared, 1),
+                           base::Bucket(Outcome::kHitFullyCachedSameOrigin, 1),
+                           base::Bucket(Outcome::kHitPartialSameOrigin, 1)));
+  EXPECT_THAT(histograms_.GetAllSamples(kSimpleConcurrencyHistogram),
+              testing::ElementsAre(base::Bucket(2, 1), base::Bucket(3, 1)));
+  histograms_.ExpectTotalCount(kOtherConcurrencyHistogram, 0);
+  histograms_.ExpectTotalCount(kHlsOutcomeHistogram, 0);
+}
+
+TEST_F(MultiBufferDataSourceSharingMetricsTest, SequentialReuseAfterDetach) {
+  TestResponseGenerator generator(KURL(kHttpUrl), kDataSize);
+  SeedLoad(kHttpUrl, generator.Generate206(0), /*finish=*/true);
+  scoped_refptr<UrlData> shared_entry = url_index_.last_url_data();
+
+  StopAndClearSources();
+  EXPECT_EQ(shared_entry->active_consumer_count(), 0);
+
+  ExpectCacheHit(kHttpUrl);
+  StopAndClearSources();
+  EXPECT_EQ(shared_entry->active_consumer_count(), 0);
+
+  EXPECT_THAT(histograms_.GetAllSamples(kSrcOutcomeHistogram),
+              testing::ElementsAre(
+                  base::Bucket(Outcome::kNotShared, 1),
+                  base::Bucket(Outcome::kHitFullyCachedSameOrigin, 1)));
+  histograms_.ExpectUniqueSample(kSimpleConcurrencyHistogram, 1, 1);
+  histograms_.ExpectTotalCount(kOtherConcurrencyHistogram, 0);
+}
+
+TEST_F(MultiBufferDataSourceSharingMetricsTest,
+       ConcurrentDirectLoadsJoinOnResponse) {
+  TestResponseGenerator generator(KURL(kHttpUrl), kFileSize);
+  base::test::TestFuture<bool> init1;
+  base::test::TestFuture<bool> init2;
+  TestMultiBufferDataProvider* prov1 = StartSource(kHttpUrl, &init1);
+  TestMultiBufferDataProvider* prov2 = StartSource(kHttpUrl, &init2);
+  ASSERT_TRUE(prov1);
+  ASSERT_TRUE(prov2);
+
+  // `p1` must stay NotShared even though `p2` merges onto `p1`'s entry before
+  // `p1`'s `StartCallback()` runs. `MultiBuffer::AddProvider()` replaces
+  // `prov1` with `prov2` at block 0.
+  prov1->DidReceiveResponse(generator.Generate206(0));
+  prov2->DidReceiveResponse(generator.Generate206(0));
+  DeliverBytes(prov2, kDataSize);
+  base::RunLoop().RunUntilIdle();
+  EXPECT_TRUE(init1.Get());
+  EXPECT_TRUE(init2.Get());
+
+  EXPECT_THAT(histograms_.GetAllSamples(kSrcOutcomeHistogram),
+              testing::ElementsAre(
+                  base::Bucket(Outcome::kNotShared, 1),
+                  base::Bucket(Outcome::kJoinedOnResponseSameOrigin, 1)));
+  histograms_.ExpectUniqueSample(kSimpleConcurrencyHistogram, 2, 1);
+  histograms_.ExpectTotalCount(kOtherConcurrencyHistogram, 0);
+}
+
+TEST_F(MultiBufferDataSourceSharingMetricsTest,
+       NonServiceWorkerRedirectsJoinAndStayIsolatedFromDirect) {
+  constexpr char kRedirect1[] = "http://localhost/r1.webm";
+  constexpr char kRedirect2[] = "http://localhost/r2.webm";
+  constexpr char kFinalUrl[] = "http://localhost/final.webm";
+  TestResponseGenerator final_gen(KURL(kFinalUrl), kFileSize);
+
+  // `TryInsert()` runs before `RedirectTo()`, so `r1` must still record
+  // NotShared while `r2` records JoinedOnResponseRedirected.
+  base::test::TestFuture<bool> init_r1;
+  TestMultiBufferDataProvider* prov_r1 = StartSource(kRedirect1, &init_r1);
+  ASSERT_TRUE(prov_r1);
+  FollowRedirect(prov_r1, kRedirect1, kFinalUrl);
+  prov_r1->DidReceiveResponse(final_gen.Generate206(0));
+  DeliverBytes(prov_r1, kDataSize);
+  base::RunLoop().RunUntilIdle();
+  EXPECT_TRUE(init_r1.Get());
+
+  base::test::TestFuture<bool> init_r2;
+  TestMultiBufferDataProvider* prov_r2 = StartSource(kRedirect2, &init_r2);
+  ASSERT_TRUE(prov_r2);
+  FollowRedirect(prov_r2, kRedirect2, kFinalUrl);
+  prov_r2->DidReceiveResponse(final_gen.Generate206(0));
+  base::RunLoop().RunUntilIdle();
+  EXPECT_TRUE(init_r2.Get());
+
+  // A direct load uses `ServiceWorkerMode::kAllow` and misses the `kSkip` entry
+  // created by `r1`.
+  SeedLoad(kFinalUrl, final_gen.Generate206(0));
+
+  EXPECT_THAT(histograms_.GetAllSamples(kSrcOutcomeHistogram),
+              testing::ElementsAre(
+                  base::Bucket(Outcome::kNotShared, 2),
+                  base::Bucket(Outcome::kJoinedOnResponseRedirected, 1)));
+  histograms_.ExpectTotalCount(kSimpleConcurrencyHistogram, 0);
+  histograms_.ExpectUniqueSample(kOtherConcurrencyHistogram, 2, 1);
+}
+
+TEST_F(MultiBufferDataSourceSharingMetricsTest,
+       ServiceWorkerRedirectTakesPrecedenceOverRedirected) {
+  TestResponseGenerator generator(KURL(kHttpUrl), kFileSize);
+  SeedLoad(kHttpUrl, generator.Generate206(0));
+
+  base::test::TestFuture<bool> init_redir;
+  TestMultiBufferDataProvider* prov_redir =
+      StartSource(kHttpDifferentPathUrl, &init_redir);
+  ASSERT_TRUE(prov_redir);
+  FollowRedirect(prov_redir, kHttpDifferentPathUrl, kHttpUrl,
+                 /*via_service_worker=*/true);
+  prov_redir->DidReceiveResponse(generator.Generate206(0));
+  base::RunLoop().RunUntilIdle();
+  EXPECT_TRUE(init_redir.Get());
+
+  ExpectCacheHit(kHttpUrl);
+
+  EXPECT_THAT(histograms_.GetAllSamples(kSrcOutcomeHistogram),
+              testing::ElementsAre(
+                  base::Bucket(Outcome::kNotShared, 1),
+                  base::Bucket(Outcome::kHitPartialServiceWorker, 1),
+                  base::Bucket(Outcome::kJoinedOnResponseServiceWorker, 1)));
+  histograms_.ExpectTotalCount(kSimpleConcurrencyHistogram, 0);
+  EXPECT_THAT(histograms_.GetAllSamples(kOtherConcurrencyHistogram),
+              testing::ElementsAre(base::Bucket(2, 1), base::Bucket(3, 1)));
+}
+
+TEST_F(MultiBufferDataSourceSharingMetricsTest, DirectCorsHit) {
+  WebURLResponse response =
+      TestResponseGenerator(KURL(kHttpDifferentOriginUrl), kFileSize)
+          .Generate206(0);
+  response.SetType(network::mojom::blink::FetchResponseType::kCors);
+  SeedLoad(kHttpDifferentOriginUrl, response, /*finish=*/false,
+           UrlData::CORS_ANONYMOUS);
+  ExpectCacheHit(kHttpDifferentOriginUrl, UrlData::CORS_ANONYMOUS);
+
+  EXPECT_THAT(
+      histograms_.GetAllSamples(kSrcOutcomeHistogram),
+      testing::ElementsAre(base::Bucket(Outcome::kNotShared, 1),
+                           base::Bucket(Outcome::kHitPartialDirectCors, 1)));
+  histograms_.ExpectUniqueSample(kSimpleConcurrencyHistogram, 2, 1);
+  histograms_.ExpectTotalCount(kOtherConcurrencyHistogram, 0);
+}
+
+TEST_F(MultiBufferDataSourceSharingMetricsTest, BlobFullyCachedHit) {
+  constexpr char kBlobUrl[] = "blob:http://localhost/video-id";
+  WebURLResponse response{KURL(kBlobUrl)};
+  response.SetExpectedContentLength(kDataSize);
+  response.SetType(network::mojom::blink::FetchResponseType::kBasic);
+  SeedLoad(kBlobUrl, response, /*finish=*/true);
+  ExpectCacheHit(kBlobUrl);
+
+  EXPECT_THAT(
+      histograms_.GetAllSamples(kSrcOutcomeHistogram),
+      testing::ElementsAre(base::Bucket(Outcome::kNotShared, 1),
+                           base::Bucket(Outcome::kHitFullyCachedBlob, 1)));
+  histograms_.ExpectUniqueSample(kSimpleConcurrencyHistogram, 2, 1);
+  histograms_.ExpectTotalCount(kOtherConcurrencyHistogram, 0);
+}
+
+TEST_F(MultiBufferDataSourceSharingMetricsTest, NonHttpFileHitIsOther) {
+  WebURLResponse response =
+      TestResponseGenerator(KURL(kFileUrl), kDataSize).GenerateFileResponse(0);
+  SeedLoad(kFileUrl, response, /*finish=*/true);
+  ExpectCacheHit(kFileUrl);
+
+  EXPECT_THAT(
+      histograms_.GetAllSamples(kSrcOutcomeHistogram),
+      testing::ElementsAre(base::Bucket(Outcome::kNotShared, 1),
+                           base::Bucket(Outcome::kHitFullyCachedOther, 1)));
+  histograms_.ExpectTotalCount(kSimpleConcurrencyHistogram, 0);
+  histograms_.ExpectUniqueSample(kOtherConcurrencyHistogram, 2, 1);
+}
+
+TEST_F(MultiBufferDataSourceSharingMetricsTest,
+       CrossOriginNonCorsNonOpaqueHitIsOther) {
+  WebURLResponse response =
+      TestResponseGenerator(KURL(kHttpDifferentOriginUrl), kFileSize)
+          .Generate206(0);
+  response.SetType(network::mojom::blink::FetchResponseType::kBasic);
+  SeedLoad(kHttpDifferentOriginUrl, response);
+  ExpectCacheHit(kHttpDifferentOriginUrl);
+
+  EXPECT_THAT(histograms_.GetAllSamples(kSrcOutcomeHistogram),
+              testing::ElementsAre(base::Bucket(Outcome::kNotShared, 1),
+                                   base::Bucket(Outcome::kHitPartialOther, 1)));
+  histograms_.ExpectTotalCount(kSimpleConcurrencyHistogram, 0);
+  histograms_.ExpectUniqueSample(kOtherConcurrencyHistogram, 2, 1);
+}
+
+TEST_F(MultiBufferDataSourceSharingMetricsTest,
+       CacheDisabledAndSubsequentNormalHit) {
+  // `TryInsert()` still indexes a `kCacheDisabled` entry into an empty slot, so
+  // a later `kNormal` load hitting it must record HitPartialSameOrigin rather
+  // than CacheDisabled.
+  SeedLoad(
+      kHttpUrl, TestResponseGenerator(KURL(kHttpUrl), kFileSize).Generate206(0),
+      /*finish=*/false, UrlData::CORS_UNSPECIFIED, UrlData::kCacheDisabled);
+  ExpectCacheHit(kHttpUrl);
+
+  EXPECT_THAT(
+      histograms_.GetAllSamples(kSrcOutcomeHistogram),
+      testing::ElementsAre(base::Bucket(Outcome::kCacheDisabled, 1),
+                           base::Bucket(Outcome::kHitPartialSameOrigin, 1)));
+  histograms_.ExpectUniqueSample(kSimpleConcurrencyHistogram, 2, 1);
+  histograms_.ExpectTotalCount(kOtherConcurrencyHistogram, 0);
+}
+
+TEST_F(MultiBufferDataSourceSharingMetricsTest,
+       OpaqueRedirectRecordedAsNotShared) {
+  base::test::TestFuture<bool> init;
+  TestMultiBufferDataProvider* provider = StartSource(kHttpUrl, &init);
+  ASSERT_TRUE(provider);
+  FollowRedirect(provider, kHttpUrl, kHttpDifferentOriginUrl);
+
+  WebURLResponse opaque_resp =
+      TestResponseGenerator(KURL(kHttpDifferentOriginUrl), kFileSize)
+          .Generate206(0);
+  opaque_resp.SetType(network::mojom::blink::FetchResponseType::kOpaque);
+  provider->DidReceiveResponse(opaque_resp);
+  EXPECT_EQ(url_index_.last_url_data()->cache_lookup_mode(),
+            UrlData::kCacheDisabled);
+  DeliverBytes(provider, kDataSize);
+  base::RunLoop().RunUntilIdle();
+  EXPECT_TRUE(init.Get());
+
+  histograms_.ExpectUniqueSample(kSrcOutcomeHistogram, Outcome::kNotShared, 1);
+  histograms_.ExpectTotalCount(kSimpleConcurrencyHistogram, 0);
+  histograms_.ExpectTotalCount(kOtherConcurrencyHistogram, 0);
+}
+
+TEST_F(MultiBufferDataSourceSharingMetricsTest,
+       FailedRedirectAndStoppedLoadOmitted) {
+  TestResponseGenerator generator(KURL(kHttpUrl), kFileSize);
+  SeedLoad(kHttpUrl, generator.Generate206(0));
+  scoped_refptr<UrlData> entry = url_index_.last_url_data();
+
+  // SW redirect hits `entry` during lookup before failing validation on 404.
+  base::test::TestFuture<bool> init_failed;
+  TestMultiBufferDataProvider* prov_failed =
+      StartSource(kHttpDifferentPathUrl, &init_failed);
+  ASSERT_TRUE(prov_failed);
+  FollowRedirect(prov_failed, kHttpDifferentPathUrl, kHttpUrl,
+                 /*via_service_worker=*/true);
+  prov_failed->DidReceiveResponse(generator.Generate404());
+  base::RunLoop().RunUntilIdle();
+  EXPECT_FALSE(init_failed.Get());
+  EXPECT_EQ(entry->active_consumer_count(), 1);
+
+  base::test::TestFuture<bool> init_stopped;
+  ASSERT_TRUE(StartSource("http://localhost/stopped.webm", &init_stopped));
+  sources_.back()->Stop();
+  base::RunLoop().RunUntilIdle();
+  EXPECT_FALSE(init_stopped.IsReady());
+
+  histograms_.ExpectUniqueSample(kSrcOutcomeHistogram, Outcome::kNotShared, 1);
+  histograms_.ExpectTotalCount(kSimpleConcurrencyHistogram, 0);
+  histograms_.ExpectTotalCount(kOtherConcurrencyHistogram, 0);
+}
+
+TEST_F(MultiBufferDataSourceSharingMetricsTest,
+       RacingNonRangeResponsesStayNotShared) {
+  // `DidFinishLoading()` discards the return value of `TryInsert()`, so racing
+  // non-range loads both record NotShared and a third load sees concurrency 2.
+  WebURLResponse ok_no_range{KURL(kHttpUrl)};
+  ok_no_range.SetHttpStatusCode(200);
+  ok_no_range.SetExpectedContentLength(kDataSize);
+
+  base::test::TestFuture<bool> init1;
+  base::test::TestFuture<bool> init2;
+  TestMultiBufferDataProvider* prov1 = StartSource(kHttpUrl, &init1);
+  TestMultiBufferDataProvider* prov2 = StartSource(kHttpUrl, &init2);
+  ASSERT_TRUE(prov1);
+  ASSERT_TRUE(prov2);
+  prov1->DidReceiveResponse(ok_no_range);
+  prov2->DidReceiveResponse(ok_no_range);
+  DeliverBytes(prov1, kDataSize);
+  DeliverBytes(prov2, kDataSize);
+  prov1->DidFinishLoading();
+  prov2->DidFinishLoading();
+  base::RunLoop().RunUntilIdle();
+  EXPECT_TRUE(init1.Get());
+  EXPECT_TRUE(init2.Get());
+
+  ExpectCacheHit(kHttpUrl);
+
+  EXPECT_THAT(histograms_.GetAllSamples(kSrcOutcomeHistogram),
+              testing::ElementsAre(
+                  base::Bucket(Outcome::kNotShared, 2),
+                  base::Bucket(Outcome::kHitFullyCachedSameOrigin, 1)));
+  histograms_.ExpectUniqueSample(kSimpleConcurrencyHistogram, 2, 1);
+  histograms_.ExpectTotalCount(kOtherConcurrencyHistogram, 0);
+}
+
+TEST_F(MultiBufferDataSourceSharingMetricsTest,
+       HlsUsesHlsHistogramAndSkipsConcurrency) {
+  MultiBufferDataSource::Factory factory(
+      std::make_unique<NiceMock<media::MockMediaLog>>(),
+      base::BindRepeating(
+          [](UrlIndex* url_index,
+             scoped_refptr<const SecurityOrigin> security_origin,
+             const GURL& url, media::DataSource::CacheMode cache_mode,
+             media::DataSource::EncodingMode encoding_mode,
+             media::DataSource::CorsMode cors_mode,
+             media::DataSource::FrameOriginPolicy frame_origin_policy,
+             base::OnceCallback<void(scoped_refptr<UrlData>)> cb) {
+            std::move(cb).Run(url_index->GetByUrl(
+                KURL(url), UrlData::CORS_UNSPECIFIED,
+                cache_mode == media::DataSource::CacheMode::kBypassCache
+                    ? UrlData::kCacheDisabled
+                    : UrlData::kNormal,
+                std::move(security_origin), encoding_mode,
+                UrlData::ServiceWorkerMode::kAllow, frame_origin_policy));
+          },
+          base::Unretained(&url_index_), security_origin_),
+      /*is_audio_element=*/false, media::DataSource::AUTO, base::DoNothing(),
+      base::DefaultTickClock::GetInstance(), task_runner_);
+
+  std::vector<std::unique_ptr<media::CrossOriginDataSource>> hls_sources;
+  auto create_and_init = [&](const char* url,
+                             media::DataSource::CacheMode cache_mode,
+                             base::test::TestFuture<bool>* init) {
+    base::test::TestFuture<std::unique_ptr<media::CrossOriginDataSource>>
+        created;
+    factory.Create(
+        GURL(url), cache_mode, media::DataSource::EncodingMode::kIdentity,
+        media::DataSource::CorsMode::kDefault,
+        media::DataSource::FrameOriginPolicy::kAllow, created.GetCallback());
+    hls_sources.push_back(created.Take());
+    const auto before = test_data_providers;
+    hls_sources.back()->Initialize(init->GetCallback());
+    return FindAddedProvider(before);
+  };
+
+  constexpr char kManifestUrl[] = "http://localhost/playlist.m3u8";
+  base::test::TestFuture<bool> init_manifest;
+  TestMultiBufferDataProvider* prov_manifest = create_and_init(
+      kManifestUrl, media::DataSource::CacheMode::kBypassCache, &init_manifest);
+  ASSERT_TRUE(prov_manifest);
+  prov_manifest->DidReceiveResponse(
+      TestResponseGenerator(KURL(kManifestUrl), kFileSize).Generate206(0));
+  DeliverBytes(prov_manifest, kDataSize);
+  base::RunLoop().RunUntilIdle();
+  EXPECT_TRUE(init_manifest.Get());
+
+  base::test::TestFuture<bool> init_seg1;
+  TestMultiBufferDataProvider* prov_seg1 = create_and_init(
+      kHttpUrl, media::DataSource::CacheMode::kHitCache, &init_seg1);
+  ASSERT_TRUE(prov_seg1);
+  prov_seg1->DidReceiveResponse(
+      TestResponseGenerator(KURL(kHttpUrl), kFileSize).Generate206(0));
+  DeliverBytes(prov_seg1, kDataSize);
+  base::RunLoop().RunUntilIdle();
+  EXPECT_TRUE(init_seg1.Get());
+
+  base::test::TestFuture<bool> init_seg2;
+  EXPECT_EQ(create_and_init(kHttpUrl, media::DataSource::CacheMode::kHitCache,
+                            &init_seg2),
+            nullptr);
+  base::RunLoop().RunUntilIdle();
+  EXPECT_TRUE(init_seg2.Get());
+
+  for (const auto& source : hls_sources) {
+    source->Stop();
+  }
+  base::RunLoop().RunUntilIdle();
+
+  EXPECT_THAT(
+      histograms_.GetAllSamples(kHlsOutcomeHistogram),
+      testing::ElementsAre(base::Bucket(Outcome::kCacheDisabled, 1),
+                           base::Bucket(Outcome::kNotShared, 1),
+                           base::Bucket(Outcome::kHitPartialSameOrigin, 1)));
+  histograms_.ExpectTotalCount(kSrcOutcomeHistogram, 0);
+  histograms_.ExpectTotalCount(kSimpleConcurrencyHistogram, 0);
+  histograms_.ExpectTotalCount(kOtherConcurrencyHistogram, 0);
 }
 
 }  // namespace blink

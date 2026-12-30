@@ -8734,6 +8734,59 @@ chromium-metrics-reviews@google.com.
   </token>
 </histogram>
 
+<histogram name="Media.UrlIndex.SharedLoadConcurrency.{Category}"
+    units="players" expires_after="2027-07-01">
+  <owner>dalecurtis@chromium.org</owner>
+  <owner>media-dev-uma@chromium.org</owner>
+  <summary>
+    Number of live MultiBufferDataSource consumers currently attached to a
+    shared {Category} UrlData entry (including the load itself) when
+    initialization succeeds in StartCallback. Recorded once per successfully
+    initialized, shared SRC load (excludes HLS, CacheDisabled, NotShared, failed
+    loads, and loads stopped before initialization completes). This reflects
+    live players and any other MultiBufferDataSource sharing the entry, not only
+    elements currently on screen: elements removed from the DOM are only paused
+    and retain their player until garbage collection, and a quick reload in one
+    element can report 2 because teardown runs asynchronously across the media
+    thread. A value of 1 indicates sequential reuse after prior consumers were
+    destroyed; values above 1 indicate multiple live attached consumers. Samples
+    are load-weighted rather than per-entry peaks.
+  </summary>
+  <token key="Category">
+    <variant name="Other"
+        summary="redirected, Service Worker, or other non-simple"/>
+    <variant name="Simple" summary="same-origin, direct CORS, or blob"/>
+  </token>
+</histogram>
+
+<histogram name="Media.UrlIndex.SharingOutcome.{PlaybackType}"
+    enum="UrlIndexSharingOutcome" expires_after="2027-07-01">
+  <owner>dalecurtis@chromium.org</owner>
+  <owner>media-dev-uma@chromium.org</owner>
+  <summary>
+    UrlIndex sharing outcome for {PlaybackType} loads. Recorded once per
+    successfully initialized MultiBufferDataSource in StartCallback; failed
+    loads and loads stopped before initialization completes are omitted.
+    CacheDisabled and lookup-hit state (HitFullyCached vs. HitPartial) are
+    snapshotted when the consumer attaches in the constructor, while
+    JoinedOnResponse records loads that started unshared and later migrated onto
+    an entry that already had a consumer. Shared entries are classified in
+    priority order: ServiceWorker, Redirected, Other (opaque, non-HTTP non-blob,
+    or cross-origin without CORS), Blob, SameOrigin, and DirectCors.
+    Non-Service-Worker redirects use ServiceWorkerMode::kSkip, so redirected
+    lookup hits are omitted (falling into Other if
+    kDisallowMixedOpaqueMediaResponses is disabled). For HLS, each segment
+    creates its own MultiBufferDataSource without a byte range and initializes
+    at byte 0, so a single player playing a byte-range playlist packed into one
+    file records a hit for nearly every segment after the first; HLS hits
+    therefore do not necessarily represent duplicate players.
+  </summary>
+  <token key="PlaybackType">
+    <variant name="HLS" summary="HLS manifest, key, or media segment"/>
+    <variant name="SRC" summary="direct media element"/>
+  </token>
+</histogram>
+
 <histogram name="Media.URLScheme2" enum="URLSchemeForHistogram"
     expires_after="never">
 <!-- expires-never: Codec support planning metric. -->

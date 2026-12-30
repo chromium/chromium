@@ -223,6 +223,8 @@ bool UrlData::MergeFrom(const scoped_refptr<UrlData>& other) {
   }
   has_unverified_opaque_service_worker_response_ |=
       other->has_unverified_opaque_service_worker_response_;
+  was_fetched_via_service_worker_ |= other->was_fetched_via_service_worker_;
+  had_redirect_ |= other->had_redirect_;
   if (!opaque_request_include_credentials_.has_value()) {
     opaque_request_include_credentials_ =
         other->opaque_request_include_credentials_;
@@ -325,6 +327,12 @@ void UrlData::RedirectTo(const scoped_refptr<UrlData>& url_data) {
   if (has_opaque_service_worker_response_) {
     url_data->has_opaque_service_worker_response_ = true;
   }
+  if (was_fetched_via_service_worker_) {
+    url_data->was_fetched_via_service_worker_ = true;
+  }
+  if (had_redirect_) {
+    url_data->had_redirect_ = true;
+  }
   if (has_opaque_service_worker_substitution_) {
     url_data->has_opaque_service_worker_substitution_ = true;
   }
@@ -373,6 +381,30 @@ void UrlData::CrossOriginFail() {
 void UrlData::OnRedirect(RedirectCB cb) {
   DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
   redirect_callbacks_.push_back(std::move(cb));
+}
+
+void UrlData::set_had_redirect() {
+  DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
+  had_redirect_ = true;
+}
+
+bool UrlData::AttachConsumer() {
+  DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
+  ++active_consumer_count_;
+  const bool had_prior_consumer = has_had_consumer_;
+  has_had_consumer_ = true;
+  return had_prior_consumer;
+}
+
+void UrlData::DetachConsumer() {
+  DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
+  DCHECK_GT(active_consumer_count_, 0);
+  --active_consumer_count_;
+}
+
+int UrlData::active_consumer_count() const {
+  DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
+  return active_consumer_count_;
 }
 
 void UrlData::Use() {
@@ -495,6 +527,7 @@ void UrlData::SetDataOrigin(const DataOriginInfo& info) {
   // response cannot clear the latched state.
   set_is_cors_cross_origin(info.is_cors_cross_origin);
   has_cross_origin_redirect_ |= info.has_cross_origin_redirect;
+  was_fetched_via_service_worker_ |= info.was_fetched_via_service_worker;
   has_opaque_service_worker_response_ |=
       info.is_cors_cross_origin && info.was_fetched_via_service_worker;
   has_unverified_opaque_service_worker_response_ |=

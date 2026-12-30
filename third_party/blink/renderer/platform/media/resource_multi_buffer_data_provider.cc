@@ -652,7 +652,8 @@ void ResourceMultiBufferDataProvider::DidReceiveResponse(
     }
   }
 
-  if (!redirect_state_.redirects_to.IsEmpty()) {
+  const bool had_redirect = !redirect_state_.redirects_to.IsEmpty();
+  if (had_redirect) {
     const KURL redirects_to = std::move(redirect_state_.redirects_to);
     redirect_state_.redirects_to = KURL();
     const net::OriginRelation final_relation = net::GetOriginRelation(
@@ -904,6 +905,9 @@ void ResourceMultiBufferDataProvider::DidReceiveResponse(
 
   bool cacheable = GetReasonsForUncacheability(response) == 0;
   destination_url_data->set_cacheable(cacheable);
+  if (had_redirect) {
+    destination_url_data->set_had_redirect();
+  }
 
   destination_url_data->set_passed_timing_allow_origin_check(
       response.TimingAllowPassed());

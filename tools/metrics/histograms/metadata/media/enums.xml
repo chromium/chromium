@@ -2977,6 +2977,31 @@ chromium-metrics-reviews@google.com.
   <int value="1" label="kStreamTexture"/>
 </enum>
 
+<!-- LINT.IfChange(UrlIndexSharingOutcome) -->
+
+<enum name="UrlIndexSharingOutcome">
+  <int value="0" label="CacheDisabled"/>
+  <int value="1" label="NotShared"/>
+  <int value="2" label="HitFullyCachedSameOrigin"/>
+  <int value="3" label="HitFullyCachedDirectCors"/>
+  <int value="4" label="HitFullyCachedBlob"/>
+  <int value="5" label="HitFullyCachedServiceWorker"/>
+  <int value="6" label="HitFullyCachedOther"/>
+  <int value="7" label="HitPartialSameOrigin"/>
+  <int value="8" label="HitPartialDirectCors"/>
+  <int value="9" label="HitPartialBlob"/>
+  <int value="10" label="HitPartialServiceWorker"/>
+  <int value="11" label="HitPartialOther"/>
+  <int value="12" label="JoinedOnResponseSameOrigin"/>
+  <int value="13" label="JoinedOnResponseDirectCors"/>
+  <int value="14" label="JoinedOnResponseBlob"/>
+  <int value="15" label="JoinedOnResponseServiceWorker"/>
+  <int value="16" label="JoinedOnResponseOther"/>
+  <int value="17" label="JoinedOnResponseRedirected"/>
+</enum>
+
+<!-- LINT.ThenChange(//third_party/blink/renderer/platform/media/multi_buffer_data_source.h:UrlIndexSharingOutcome) -->
+
 <enum name="URLSchemeForHistogram">
   <int value="0" label="kUnknown"/>
   <int value="1" label="kMissing"/>

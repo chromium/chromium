@@ -218,6 +218,29 @@ class PLATFORM_EXPORT UrlData : public RefCounted<UrlData> {
   // replayed on follow-up range requests (e.g. a cross-origin bounce-back).
   bool has_cross_origin_redirect() const { return has_cross_origin_redirect_; }
 
+  // True if any response establishing or merged into this UrlData involved a
+  // service worker (opaque or non-opaque). Used for sharing metrics.
+  bool was_fetched_via_service_worker() const {
+    return was_fetched_via_service_worker_;
+  }
+
+  // True if any redirect led to or was merged into this UrlData. Used for
+  // sharing metrics because `has_cross_origin_redirect()` is cleared on
+  // indexed redirect destinations.
+  bool had_redirect() const { return had_redirect_; }
+  void set_had_redirect();
+
+  // Registers a `MultiBufferDataSource` consumer attaching to this `UrlData`
+  // and returns true if any consumer had previously attached (whether still
+  // active or already detached).
+  bool AttachConsumer();
+
+  // Unregisters a `MultiBufferDataSource` consumer previously registered via
+  // `AttachConsumer()`.
+  void DetachConsumer();
+
+  int active_consumer_count() const;
+
   // True if this UrlData received an opaque response that was fetched via a
   // service worker.
   bool HasOpaqueServiceWorkerResponse() const {
@@ -436,6 +459,22 @@ class PLATFORM_EXPORT UrlData : public RefCounted<UrlData> {
   // True if loading this UrlData traversed a cross-origin redirect that must be
   // replayed on follow-up range requests.
   bool has_cross_origin_redirect_ = false;
+
+  // True if any response establishing or merged into this UrlData involved a
+  // service worker (opaque or non-opaque). Used for sharing metrics.
+  bool was_fetched_via_service_worker_ = false;
+
+  // True if any redirect led to or was merged into this UrlData. Used for
+  // sharing metrics.
+  bool had_redirect_ = false;
+
+  // True once at least one `MultiBufferDataSource` has attached to this
+  // `UrlData`. Used for sharing metrics.
+  bool has_had_consumer_ = false;
+
+  // Number of `MultiBufferDataSource` consumers currently attached to this
+  // `UrlData`. Used for sharing metrics.
+  int active_consumer_count_ = 0;
 
   // True if any response establishing or merged into this UrlData was an
   // opaque response fetched via a service worker.

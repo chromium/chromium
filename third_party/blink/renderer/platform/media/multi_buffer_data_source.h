@@ -49,6 +49,38 @@ class PLATFORM_EXPORT MultiBufferDataSource
  public:
   using DownloadingCB = base::RepeatingCallback<void(bool)>;
 
+  // Source kind recorded by `Media.UrlIndex.SharingOutcome.*`.
+  enum class LoadType {
+    kSrc,
+    kHls,
+  };
+
+  // These values are persisted to logs. Entries should not be renumbered and
+  // numeric values should never be reused.
+  // LINT.IfChange(UrlIndexSharingOutcome)
+  enum class SharingOutcome {
+    kCacheDisabled = 0,
+    kNotShared = 1,
+    kHitFullyCachedSameOrigin = 2,
+    kHitFullyCachedDirectCors = 3,
+    kHitFullyCachedBlob = 4,
+    kHitFullyCachedServiceWorker = 5,
+    kHitFullyCachedOther = 6,
+    kHitPartialSameOrigin = 7,
+    kHitPartialDirectCors = 8,
+    kHitPartialBlob = 9,
+    kHitPartialServiceWorker = 10,
+    kHitPartialOther = 11,
+    kJoinedOnResponseSameOrigin = 12,
+    kJoinedOnResponseDirectCors = 13,
+    kJoinedOnResponseBlob = 14,
+    kJoinedOnResponseServiceWorker = 15,
+    kJoinedOnResponseOther = 16,
+    kJoinedOnResponseRedirected = 17,
+    kMaxValue = kJoinedOnResponseRedirected,
+  };
+  // LINT.ThenChange(//tools/metrics/histograms/metadata/media/enums.xml:UrlIndexSharingOutcome)
+
   class PLATFORM_EXPORT Factory : public media::CrossOriginDataSource::Factory {
    public:
     using UrlDataCb = base::RepeatingCallback<void(
@@ -107,7 +139,8 @@ class PLATFORM_EXPORT MultiBufferDataSource
       scoped_refptr<UrlData> url_data,
       media::MediaLog* media_log,
       BufferedDataSourceHost* host,
-      DownloadingCB downloading_cb);
+      DownloadingCB downloading_cb,
+      LoadType load_type = LoadType::kSrc);
   MultiBufferDataSource(const MultiBufferDataSource&) = delete;
   MultiBufferDataSource& operator=(const MultiBufferDataSource&) = delete;
   ~MultiBufferDataSource() override;
@@ -206,6 +239,10 @@ class PLATFORM_EXPORT MultiBufferDataSource
   // Tells |reader_| the bitrate of the media.
   void SetBitrateTask(int bitrate);
 
+  // Records `Media.UrlIndex.SharingOutcome.*` and, for shared SRC loads,
+  // `Media.UrlIndex.SharedLoadConcurrency.*` once initialization succeeds.
+  void RecordSharingMetrics() const;
+
   // BufferedResourceLoader::Start() callback for initial load.
   void StartCallback();
 
@@ -251,10 +288,22 @@ class PLATFORM_EXPORT MultiBufferDataSource
   // True if a failure has occured.
   bool failed_ = false;
 
+  // How this consumer attached to its `UrlData`, snapshotted at attach time.
+  enum class SharingMode {
+    kNotShared,
+    kCacheDisabled,
+    kHitFullyCached,
+    kHitPartial,
+    kJoinedOnResponse,
+  };
+
   // Records whether this DataSource had a redirect, minimizing the need to
   // call `GetUrlAfterRedirects` in some cases. It must never be set to false
   // once true.
   bool did_redirect_ = false;
+
+  const LoadType load_type_;
+  SharingMode sharing_mode_ = SharingMode::kNotShared;
 
   // The task runner of the render thread.
   const scoped_refptr<base::SingleThreadTaskRunner> render_task_runner_;

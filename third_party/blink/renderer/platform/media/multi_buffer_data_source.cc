@@ -14,6 +14,8 @@
 #include "base/functional/callback_helpers.h"
 #include "base/location.h"
 #include "base/memory/raw_span.h"
+#include "base/metrics/histogram_functions.h"
+#include "base/notreached.h"
 #include "base/numerics/safe_conversions.h"
 #include "base/task/single_thread_task_runner.h"
 #include "media/base/media_log.h"
@@ -71,6 +73,93 @@ const int kUpdateBufferSizeFrequency = 32;
 // How long to we delay a seek after a read?
 constexpr base::TimeDelta kSeekDelay = base::Milliseconds(20);
 
+enum class SharedEntryCategory {
+  kSameOrigin = 0,
+  kDirectCors = 1,
+  kBlob = 2,
+  kServiceWorker = 3,
+  kOther = 4,
+  kRedirected = 5,
+};
+
+SharedEntryCategory ClassifySharedEntry(const UrlData& url_data) {
+  // Check Service Worker before redirects so non-opaque Service Worker
+  // synthetic redirects (which keep `ServiceWorkerMode::kAllow`) stay distinct
+  // from non-Service-Worker redirects (which use `ServiceWorkerMode::kSkip`).
+  if (url_data.was_fetched_via_service_worker()) {
+    return SharedEntryCategory::kServiceWorker;
+  }
+  if (url_data.had_redirect()) {
+    return SharedEntryCategory::kRedirected;
+  }
+  if (url_data.is_cors_cross_origin()) {
+    return SharedEntryCategory::kOther;
+  }
+  const KURL& url = url_data.url();
+  if (url.ProtocolIs("blob")) {
+    return SharedEntryCategory::kBlob;
+  }
+  if (!url.ProtocolIsInHttpFamily()) {
+    return SharedEntryCategory::kOther;
+  }
+  if (url_data.security_origin()->IsSameOriginWith(
+          SecurityOrigin::Create(url).get())) {
+    return SharedEntryCategory::kSameOrigin;
+  }
+  return url_data.cors_mode() != UrlData::CORS_UNSPECIFIED
+             ? SharedEntryCategory::kDirectCors
+             : SharedEntryCategory::kOther;
+}
+
+bool IsSimpleCategory(SharedEntryCategory category) {
+  return category == SharedEntryCategory::kSameOrigin ||
+         category == SharedEntryCategory::kDirectCors ||
+         category == SharedEntryCategory::kBlob;
+}
+
+constexpr bool HasContiguousCategoryLayout(
+    MultiBufferDataSource::SharingOutcome same_origin,
+    MultiBufferDataSource::SharingOutcome direct_cors,
+    MultiBufferDataSource::SharingOutcome blob,
+    MultiBufferDataSource::SharingOutcome service_worker,
+    MultiBufferDataSource::SharingOutcome other) {
+  const int base = std::to_underlying(same_origin);
+  return std::to_underlying(direct_cors) == base + 1 &&
+         std::to_underlying(blob) == base + 2 &&
+         std::to_underlying(service_worker) == base + 3 &&
+         std::to_underlying(other) == base + 4;
+}
+
+MultiBufferDataSource::SharingOutcome OutcomeForCategory(
+    MultiBufferDataSource::SharingOutcome same_origin_base,
+    SharedEntryCategory category) {
+  using Outcome = MultiBufferDataSource::SharingOutcome;
+  static_assert(HasContiguousCategoryLayout(
+      Outcome::kHitFullyCachedSameOrigin, Outcome::kHitFullyCachedDirectCors,
+      Outcome::kHitFullyCachedBlob, Outcome::kHitFullyCachedServiceWorker,
+      Outcome::kHitFullyCachedOther));
+  static_assert(HasContiguousCategoryLayout(
+      Outcome::kHitPartialSameOrigin, Outcome::kHitPartialDirectCors,
+      Outcome::kHitPartialBlob, Outcome::kHitPartialServiceWorker,
+      Outcome::kHitPartialOther));
+  static_assert(HasContiguousCategoryLayout(
+      Outcome::kJoinedOnResponseSameOrigin,
+      Outcome::kJoinedOnResponseDirectCors, Outcome::kJoinedOnResponseBlob,
+      Outcome::kJoinedOnResponseServiceWorker,
+      Outcome::kJoinedOnResponseOther));
+  if (category == SharedEntryCategory::kRedirected) {
+    if (same_origin_base == Outcome::kJoinedOnResponseSameOrigin) {
+      return Outcome::kJoinedOnResponseRedirected;
+    }
+    // Non-Service-Worker redirects use `ServiceWorkerMode::kSkip` while direct
+    // lookups use `kAllow`; a redirected lookup hit is only reachable if
+    // `kDisallowMixedOpaqueMediaResponses` is disabled.
+    category = SharedEntryCategory::kOther;
+  }
+  return static_cast<Outcome>(std::to_underlying(same_origin_base) +
+                              std::to_underlying(category));
+}
+
 }  // namespace
 
 class MultiBufferDataSource::ReadOperation {
@@ -120,8 +209,10 @@ MultiBufferDataSource::MultiBufferDataSource(
     scoped_refptr<UrlData> url_data_arg,
     media::MediaLog* media_log,
     BufferedDataSourceHost* host,
-    DownloadingCB downloading_cb)
-    : render_task_runner_(task_runner),
+    DownloadingCB downloading_cb,
+    LoadType load_type)
+    : load_type_(load_type),
+      render_task_runner_(task_runner),
       url_data_(std::move(url_data_arg)),
       media_log_(media_log->Clone()),
       host_(host),
@@ -132,12 +223,24 @@ MultiBufferDataSource::MultiBufferDataSource(
   DCHECK(render_task_runner_->BelongsToCurrentThread());
   CHECK(url_data_);
   url_data_->Use();
+  // Snapshot lookup-hit, full-cache, and cache-disabled state here rather than
+  // in `StartCallback()`: `StartCallback()` runs asynchronously (so a partial
+  // hit can finish downloading first), opaque redirects swap `url_data_` to a
+  // `kCacheDisabled` destination, and a `kNormal` lookup can hit an entry that
+  // an earlier `kCacheDisabled` load inserted into an empty index slot.
+  if (url_data_->AttachConsumer()) {
+    sharing_mode_ = url_data_->FullyCached() ? SharingMode::kHitFullyCached
+                                             : SharingMode::kHitPartial;
+  } else if (url_data_->cache_lookup_mode() == UrlData::kCacheDisabled) {
+    sharing_mode_ = SharingMode::kCacheDisabled;
+  }
   url_data_->OnRedirect(
       blink::BindOnce(&MultiBufferDataSource::OnRedirected, weak_ptr_));
 }
 
 MultiBufferDataSource::~MultiBufferDataSource() {
   DCHECK(render_task_runner_->BelongsToCurrentThread());
+  url_data_->DetachConsumer();
 }
 
 bool MultiBufferDataSource::media_has_played() const {
@@ -252,7 +355,16 @@ void MultiBufferDataSource::OnRedirected(
     return;
   }
   SetReader(nullptr);
-  url_data_ = std::move(new_destination);
+  if (new_destination != url_data_) {
+    url_data_->DetachConsumer();
+    url_data_ = new_destination;
+    // `TryInsert()` runs before `RedirectTo()`, so check whether the
+    // destination already had a consumer rather than whether it is indexed.
+    if (url_data_->AttachConsumer() &&
+        sharing_mode_ == SharingMode::kNotShared) {
+      sharing_mode_ = SharingMode::kJoinedOnResponse;
+    }
+  }
 
   url_data_->OnRedirect(
       blink::BindOnce(&MultiBufferDataSource::OnRedirected, weak_ptr_));
@@ -629,6 +741,49 @@ void MultiBufferDataSource::SetBitrateTask(int bitrate) {
   UpdateBufferSizes();
 }
 
+void MultiBufferDataSource::RecordSharingMetrics() const {
+  const char* outcome_histogram = load_type_ == LoadType::kHls
+                                      ? "Media.UrlIndex.SharingOutcome.HLS"
+                                      : "Media.UrlIndex.SharingOutcome.SRC";
+  if (sharing_mode_ == SharingMode::kCacheDisabled) {
+    base::UmaHistogramEnumeration(outcome_histogram,
+                                  SharingOutcome::kCacheDisabled);
+    return;
+  }
+  if (sharing_mode_ == SharingMode::kNotShared) {
+    base::UmaHistogramEnumeration(outcome_histogram,
+                                  SharingOutcome::kNotShared);
+    return;
+  }
+
+  const SharedEntryCategory category = ClassifySharedEntry(*url_data_);
+  SharingOutcome same_origin_base;
+  switch (sharing_mode_) {
+    case SharingMode::kHitFullyCached:
+      same_origin_base = SharingOutcome::kHitFullyCachedSameOrigin;
+      break;
+    case SharingMode::kHitPartial:
+      same_origin_base = SharingOutcome::kHitPartialSameOrigin;
+      break;
+    case SharingMode::kJoinedOnResponse:
+      same_origin_base = SharingOutcome::kJoinedOnResponseSameOrigin;
+      break;
+    case SharingMode::kCacheDisabled:
+    case SharingMode::kNotShared:
+      NOTREACHED();
+  }
+  base::UmaHistogramEnumeration(outcome_histogram,
+                                OutcomeForCategory(same_origin_base, category));
+
+  if (load_type_ == LoadType::kSrc) {
+    base::UmaHistogramCounts1000(
+        IsSimpleCategory(category)
+            ? "Media.UrlIndex.SharedLoadConcurrency.Simple"
+            : "Media.UrlIndex.SharedLoadConcurrency.Other",
+        url_data_->active_consumer_count());
+  }
+}
+
 /////////////////////////////////////////////////////////////////////////////
 // BufferedResourceLoader callback methods.
 void MultiBufferDataSource::StartCallback() {
@@ -674,6 +829,7 @@ void MultiBufferDataSource::StartCallback() {
 
     media_log_->SetProperty<media::MediaLogProperty::kIsRangeHeaderSupported>(
         url_data_->range_supported());
+    RecordSharingMetrics();
   }
 
   if (notify_tainted_cb_ && WouldTaintOrigin()) {
@@ -876,9 +1032,10 @@ void MultiBufferDataSource::Factory::OnUrlData(
     scoped_refptr<UrlData> data) {
   DCHECK(main_task_runner_->BelongsToCurrentThread());
   CHECK(media_log_);
+  // `Factory` is only instantiated by `WebMediaPlayerImpl` for HLS.
   auto data_source = std::make_unique<MultiBufferDataSource>(
       main_task_runner_, std::move(data), media_log_.get(),
-      buffered_data_source_host_.get(), std::move(download_cb));
+      buffered_data_source_host_.get(), std::move(download_cb), LoadType::kHls);
   data_source->SetIsClientAudioElement(is_audio_element_);
   data_source->SetPreload(preload_);
   data_source->SetTaintedCallback(tainted_source_cb_);
