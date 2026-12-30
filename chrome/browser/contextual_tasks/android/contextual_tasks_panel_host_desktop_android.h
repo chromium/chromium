@@ -102,6 +102,10 @@ class ContextualTasksPanelHostDesktopAndroid
   // the bridge. Returns true if the bridge exists.
   bool MaybeCreateBridge();
 
+  // Lazily creates the persistent toolbar WebContents when
+  // `kContextualTasksSidePanelRearchitecture` is enabled.
+  void EnsureToolbarWebContentsCreated();
+
   void NotifySurfaceStateChanged(
       ContextualTasksPanelHost::SurfaceState state,
       ContextualTasksPanelHost::StateChangeReason reason);
@@ -120,6 +124,7 @@ class ContextualTasksPanelHostDesktopAndroid
       side_panel_entry_observation_{this};
 
   raw_ptr<content::WebContents> web_contents_ = nullptr;
+  std::unique_ptr<content::WebContents> toolbar_web_contents_;
   base::WeakPtr<tabs::TabInterface> tab_ref_;
   std::unique_ptr<context_sharing::CoBrowseViewsBridge> co_browse_views_bridge_;
 

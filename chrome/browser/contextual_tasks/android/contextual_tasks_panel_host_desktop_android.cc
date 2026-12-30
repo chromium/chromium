@@ -4,6 +4,7 @@
 
 #include "chrome/browser/contextual_tasks/android/contextual_tasks_panel_host_desktop_android.h"
 
+#include <string>
 #include <utility>
 
 #include "base/check.h"
@@ -17,6 +18,7 @@
 #include "chrome/browser/contextual_tasks/contextual_tasks_utils.h"
 #include "chrome/browser/file_select_helper.h"
 #include "chrome/browser/media/webrtc/media_capture_devices_dispatcher.h"
+#include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/tab_list/tab_list_interface.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/color/chrome_color_id.h"
@@ -26,20 +28,27 @@
 #include "chrome/browser/ui/side_panel/side_panel_enums.h"
 #include "chrome/browser/ui/side_panel/side_panel_registry.h"
 #include "chrome/browser/ui/side_panel/side_panel_ui.h"
+#include "chrome/browser/ui/webui/webui_embedding_context.h"
+#include "chrome/common/webui_url_constants.h"
+#include "components/contextual_tasks/public/features.h"
 #include "components/input/native_web_keyboard_event.h"
 #include "components/strings/grit/components_strings.h"
 #include "components/tabs/public/tab_interface.h"
 #include "content/public/browser/file_select_listener.h"
+#include "content/public/browser/navigation_controller.h"
 #include "content/public/browser/navigation_handle.h"
 #include "content/public/browser/page_navigator.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/web_contents.h"
+#include "content/public/common/referrer.h"
 #include "third_party/blink/public/mojom/choosers/file_chooser.mojom.h"
 #include "third_party/blink/public/mojom/mediastream/media_stream.mojom.h"
 #include "third_party/jni_zero/jni_zero.h"
 #include "ui/android/window_android.h"
 #include "ui/base/base_window.h"
 #include "ui/base/l10n/l10n_util.h"
+#include "ui/base/page_transition_types.h"
+#include "url/gurl.h"
 #include "url/origin.h"
 
 namespace {
@@ -58,6 +67,11 @@ ContextualTasksPanelHostDesktopAndroid::ContextualTasksPanelHostDesktopAndroid(
 
 ContextualTasksPanelHostDesktopAndroid::
     ~ContextualTasksPanelHostDesktopAndroid() {
+  co_browse_views_bridge_.reset();
+  if (toolbar_web_contents_) {
+    webui::SetBrowserWindowInterface(toolbar_web_contents_.get(), nullptr);
+    toolbar_web_contents_.reset();
+  }
   if (web_contents_) {
     web_contents_->SetDelegate(nullptr);
     web_contents_ = nullptr;
@@ -143,7 +157,31 @@ content::WebContents* ContextualTasksPanelHostDesktopAndroid::GetWebContents() {
 
 content::WebContents*
 ContextualTasksPanelHostDesktopAndroid::GetToolbarWebContents() {
+  if (IsContextualTasksSidePanelRearchitectureEnabled()) {
+    return toolbar_web_contents_.get();
+  }
   return GetWebContents();
+}
+
+void ContextualTasksPanelHostDesktopAndroid::EnsureToolbarWebContentsCreated() {
+  if (!IsContextualTasksSidePanelRearchitectureEnabled() || !browser_window_ ||
+      !browser_window_->GetProfile()) {
+    return;
+  }
+  Profile* profile = browser_window_->GetProfile();
+  if (!toolbar_web_contents_) {
+    content::WebContents::CreateParams toolbar_params(profile);
+    toolbar_web_contents_ = content::WebContents::Create(toolbar_params);
+    webui::SetBrowserWindowInterface(toolbar_web_contents_.get(),
+                                     browser_window_);
+    toolbar_web_contents_->GetController().LoadURL(
+        GURL(chrome::kChromeUIContextualTasksToolbarURL), content::Referrer(),
+        ui::PAGE_TRANSITION_AUTO_TOPLEVEL, std::string());
+    if (co_browse_views_bridge_ && tab_ref_) {
+      co_browse_views_bridge_->SetToolbarWebContents(
+          toolbar_web_contents_.get());
+    }
+  }
 }
 
 bool ContextualTasksPanelHostDesktopAndroid::MaybeCreateBridge() {
@@ -168,6 +206,13 @@ bool ContextualTasksPanelHostDesktopAndroid::MaybeCreateBridge() {
           /*bottom_sheet_content_provider=*/nullptr,
           /*enable_pinch_to_zoom=*/true, kColorSidePanelContentBackground,
           ui::kColorSysSurface1);
+  if (co_browse_views_bridge_ &&
+      IsContextualTasksSidePanelRearchitectureEnabled()) {
+    if (toolbar_web_contents_) {
+      co_browse_views_bridge_->SetToolbarWebContents(
+          toolbar_web_contents_.get());
+    }
+  }
   return co_browse_views_bridge_ != nullptr;
 }
 
@@ -183,6 +228,7 @@ void ContextualTasksPanelHostDesktopAndroid::SetWebContents(
 
   if (web_contents_) {
     web_contents_->SetDelegate(this);
+    EnsureToolbarWebContentsCreated();
   }
 
   if (MaybeCreateBridge()) {
@@ -255,6 +301,7 @@ SidePanelUI* ContextualTasksPanelHostDesktopAndroid::GetSidePanelUI() const {
 
 SidePanelNativeView ContextualTasksPanelHostDesktopAndroid::CreateView(
     SidePanelEntryScope& scope) {
+  EnsureToolbarWebContentsCreated();
   if (!MaybeCreateBridge()) {
     return nullptr;
   }

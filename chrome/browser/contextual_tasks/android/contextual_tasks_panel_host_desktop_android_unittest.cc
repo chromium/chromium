@@ -34,6 +34,7 @@
 #include "chrome/browser/ui/side_panel/side_panel_entry.h"
 #include "chrome/browser/ui/side_panel/side_panel_enums.h"
 #include "chrome/browser/ui/side_panel/side_panel_registry.h"
+#include "chrome/browser/ui/webui/webui_embedding_context.h"
 #include "chrome/common/webui_url_constants.h"
 #include "chrome/test/base/testing_profile.h"
 #include "components/content_settings/core/browser/host_content_settings_map.h"
@@ -960,6 +961,96 @@ TEST_F(ContextualTasksPanelHostDesktopAndroidOpenURLTest,
 
   host_->OpenURLFromTab(panel_contents_.get(), params, base::NullCallback());
   EXPECT_EQ(1, active_tab_delegate_.open_url_call_count());
+}
+
+class ContextualTasksPanelHostDesktopAndroidToolbarScrimTest
+    : public testing::Test {
+ public:
+  void TearDown() override {
+    host_.reset();
+    second_panel_contents_.reset();
+    panel_contents_.reset();
+    tab_list_registration_.reset();
+    profile_.reset();
+    rvh_test_enabler_.reset();
+    task_environment_.reset();
+  }
+
+  void InitHost(bool enable_rearchitecture) {
+    if (enable_rearchitecture) {
+      feature_list_.InitAndEnableFeature(
+          kContextualTasksSidePanelRearchitecture);
+    } else {
+      feature_list_.InitAndDisableFeature(
+          kContextualTasksSidePanelRearchitecture);
+    }
+    // Initialize BrowserTaskEnvironment after ScopedFeatureList to avoid TSAN
+    // races with ThreadPool worker threads.
+    task_environment_.emplace();
+    rvh_test_enabler_.emplace();
+    profile_ = TestingProfile::Builder().Build();
+
+    ON_CALL(mock_browser_, GetProfile())
+        .WillByDefault(Return(profile_.get()));
+    ON_CALL(mock_browser_, GetUnownedUserDataHost())
+        .WillByDefault(ReturnRef(unowned_user_data_host_));
+    ON_CALL(mock_tab_list_, GetActiveTab()).WillByDefault(Return(nullptr));
+    tab_list_registration_.emplace(unowned_user_data_host_, mock_tab_list_);
+
+    panel_contents_ = content::WebContentsTester::CreateTestWebContents(
+        profile_.get(), nullptr);
+    second_panel_contents_ = content::WebContentsTester::CreateTestWebContents(
+        profile_.get(), nullptr);
+    host_ =
+        std::make_unique<ContextualTasksPanelHostDesktopAndroid>(&mock_browser_);
+  }
+
+ protected:
+  base::test::ScopedFeatureList feature_list_;
+  std::optional<content::BrowserTaskEnvironment> task_environment_;
+  std::optional<content::RenderViewHostTestEnabler> rvh_test_enabler_;
+  std::unique_ptr<TestingProfile> profile_;
+  ui::UnownedUserDataHost unowned_user_data_host_;
+  NiceMock<MockBrowserWindowInterface> mock_browser_;
+  NiceMock<MockTabListInterface> mock_tab_list_;
+  std::optional<ui::ScopedUnownedUserData<TabListInterface>>
+      tab_list_registration_;
+  std::unique_ptr<content::WebContents> panel_contents_;
+  std::unique_ptr<content::WebContents> second_panel_contents_;
+  std::unique_ptr<ContextualTasksPanelHostDesktopAndroid> host_;
+};
+
+TEST_F(ContextualTasksPanelHostDesktopAndroidToolbarScrimTest,
+       GetToolbarWebContents_ReturnsContentWhenRearchDisabled) {
+  InitHost(/*enable_rearchitecture=*/false);
+  host_->SetWebContents(panel_contents_.get());
+
+  EXPECT_EQ(panel_contents_.get(), host_->GetToolbarWebContents());
+}
+
+TEST_F(ContextualTasksPanelHostDesktopAndroidToolbarScrimTest,
+       GetToolbarWebContents_LazilyCreatedAndPersistentWhenRearchOn) {
+  InitHost(/*enable_rearchitecture=*/true);
+
+  // Toolbar WebContents is not eagerly created at construction time.
+  EXPECT_EQ(nullptr, host_->GetToolbarWebContents());
+
+  host_->SetWebContents(panel_contents_.get());
+
+  content::WebContents* toolbar_wc = host_->GetToolbarWebContents();
+  ASSERT_NE(nullptr, toolbar_wc);
+  EXPECT_NE(panel_contents_.get(), toolbar_wc);
+  EXPECT_EQ(&mock_browser_, webui::GetBrowserWindowInterface(toolbar_wc));
+  EXPECT_EQ(GURL(chrome::kChromeUIContextualTasksToolbarURL),
+            toolbar_wc->GetVisibleURL());
+
+  // Toolbar WebContents persists across detach and task swap.
+  host_->SetWebContents(nullptr);
+  EXPECT_EQ(toolbar_wc, host_->GetToolbarWebContents());
+  EXPECT_EQ(&mock_browser_, webui::GetBrowserWindowInterface(toolbar_wc));
+
+  host_->SetWebContents(second_panel_contents_.get());
+  EXPECT_EQ(toolbar_wc, host_->GetToolbarWebContents());
 }
 
 }  // namespace
