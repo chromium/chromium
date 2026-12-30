@@ -7,6 +7,7 @@
 #include <string_view>
 #include <vector>
 
+#include "ash/public/cpp/resize_shadow_type.h"
 #include "ash/public/cpp/shell_window_ids.h"
 #include "ash/shell.h"
 #include "ash/test/ash_test_base.h"
@@ -14,6 +15,8 @@
 #include "ash/test/pixel/ash_pixel_test_base.h"
 #include "ash/test/pixel/ash_pixel_test_init_params.h"
 #include "ash/test/pixel/ash_pixel_test_variant_builder.h"
+#include "ash/wm/resize_shadow.h"
+#include "ash/wm/resize_shadow_controller.h"
 #include "base/check.h"
 #include "base/notreached.h"
 #include "base/strings/strcat.h"
@@ -23,7 +26,10 @@
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/aura/client/aura_constants.h"
 #include "ui/aura/window.h"
+#include "ui/aura/window_tree_host.h"
+#include "ui/base/hit_test.h"
 #include "ui/chromeos/styles/cros_tokens_color_mappings.h"
+#include "ui/events/test/event_generator.h"
 #include "ui/gfx/geometry/outsets.h"
 #include "ui/gfx/geometry/rect.h"
 #include "ui/gfx/geometry/rounded_corners_f.h"
@@ -225,6 +231,64 @@ TEST_P(WindowDecorationHighlightBorderPixelTest, WithShadow) {
 TEST_P(WindowDecorationHighlightBorderPixelTest, WithoutShadow) {
   VerifyHighlightBorder(wm::kShadowElevationNone,
                         "highlight_border_without_shadow");
+}
+
+// Resize shadow pixel tests ---------------------------------------------------
+
+class WindowDecorationResizeShadowPixelTest
+    : public AshPixelTestBaseT<WindowDecorationPixelTestBase,
+                               /*use_large_rounded_corners=*/bool> {
+ public:
+  WindowDecorationResizeShadowPixelTest()
+      : AshPixelTestBaseT(GetExtraParam()) {}
+
+ protected:
+  void VerifyResizeShadowHover(aura::Window* window,
+                               const gfx::Point& point,
+                               int expected_hit_test,
+                               const std::string& screenshot_name) {
+    // `EventGenerator::MoveMouseTo` dispatches coordinates directly into
+    // `WindowTreeHost` without scaling for `device_scale_factor`, so convert
+    // DIP to host pixels explicitly for HiDPI variants.
+    gfx::Point point_in_host = point;
+    Shell::GetPrimaryRootWindow()->GetHost()->ConvertDIPToPixels(
+        &point_in_host);
+    GetEventGenerator()->MoveMouseToInHost(point_in_host);
+
+    ResizeShadow* resize_shadow =
+        Shell::Get()->resize_shadow_controller()->GetShadowForWindowForTest(
+            window);
+    ASSERT_TRUE(resize_shadow);
+    EXPECT_EQ(ResizeShadowType::kUnlock, resize_shadow->type());
+    EXPECT_TRUE(resize_shadow->visible());
+    EXPECT_EQ(expected_hit_test, resize_shadow->GetLastHitTestForTest());
+    EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
+        screenshot_name, /*revision_number=*/0, GetCaptureRect(window)));
+  }
+};
+
+INSTANTIATE_ASH_PIXEL_TEST_SUITE_WITH_PARAMS_P(
+    WindowDecorationResizeShadowPixelTest,
+    pixel_test::CombineVariants(
+        WindowDecorationPixelTestBase::CreateBaseVariants(),
+        testing::Bool()),
+    [](bool use_large_rounded_corners) {
+      return CornerRadiusName(use_large_rounded_corners);
+    });
+
+// Verifies unlock (hover) resize shadows along a window edge and around
+// top-left and bottom-right corners for 2dip and 12dip rounded windows.
+TEST_P(WindowDecorationResizeShadowPixelTest, Hover) {
+  auto window = CreateTopLevelWindow(kWindowBounds, u"Resize Shadow");
+  wm::ActivateWindow(window.get());
+
+  const gfx::Rect bounds = window->GetBoundsInScreen();
+  VerifyResizeShadowHover(window.get(), bounds.right_center(), HTRIGHT,
+                          "resize_shadow_right_edge");
+  VerifyResizeShadowHover(window.get(), bounds.origin(), HTTOPLEFT,
+                          "resize_shadow_top_left_corner");
+  VerifyResizeShadowHover(window.get(), bounds.bottom_right(), HTBOTTOMRIGHT,
+                          "resize_shadow_bottom_right_corner");
 }
 
 }  // namespace
