@@ -116,27 +116,27 @@ function getActiveTasks(tasks: LaunchpadTask[]): LaunchpadTask[] {
       .sort(compareTasks);
 }
 
-// Formats `date` as a compact relative status string (e.g., "Updated just now",
-// "Updated 5m ago"), clamping future clock skew to 0.
+// Formats `date` as a compact relative age string (e.g., "just now", "5m ago"),
+// clamping future clock skew to 0.
 // TODO(b/585642638): Localize relative timestamp strings once UX copy is
 // finalized.
 // TODO(b/585642152): Move to a shared location so Context Hub and NTP can
 // reuse this helper.
-function formatRelativeTime(date: Date, nowMs: number): string {
+function formatRelativeAge(date: Date, nowMs: number): string {
   const diffMs = Math.max(0, nowMs - date.getTime());
   const diffMin = Math.floor(diffMs / 60000);
   if (diffMin < 1) {
-    return 'Updated just now';
+    return 'just now';
   }
   const diffHours = Math.floor(diffMin / 60);
   if (diffHours < 1) {
-    return `Updated ${diffMin}m ago`;
+    return `${diffMin}m ago`;
   }
   const diffDays = Math.floor(diffHours / 24);
   if (diffDays < 1) {
-    return `Updated ${diffHours}h ago`;
+    return `${diffHours}h ago`;
   }
-  return `Updated ${diffDays}d ago`;
+  return `${diffDays}d ago`;
 }
 
 export interface LaunchpadWidgetElement {
@@ -156,6 +156,7 @@ export interface LaunchpadWidgetElement {
     greetingRow: HTMLElement,
     headerActions: HTMLElement,
     moduleHeader: ModuleHeaderElement,
+    previewBadge: HTMLElement,
     refreshButton: CrIconButtonElement,
     refreshSpinner: HTMLElement,
     refreshingStatus: HTMLElement,
@@ -194,7 +195,7 @@ export class LaunchpadWidgetElement extends LaunchpadWidgetElementBase {
       isAwaitingInitialLoad_: {type: Boolean},
       isRefreshing_: {type: Boolean},
       isRunningInitialGeneration_: {type: Boolean},
-      lastUpdatedText_: {type: String},
+      lastUpdatedAge_: {type: String},
       showSampleTasks_: {type: Boolean},
       totalActiveTaskCount_: {type: Number},
       visibleTasks_: {type: Array},
@@ -209,7 +210,7 @@ export class LaunchpadWidgetElement extends LaunchpadWidgetElementBase {
   // Initial or cold-cache generation replaces the header actions, greeting,
   // and body with the full-card shimmer state.
   protected accessor isRunningInitialGeneration_: boolean = false;
-  protected accessor lastUpdatedText_: string = '';
+  protected accessor lastUpdatedAge_: string = '';
   private accessor showSampleTasks_: boolean = false;
   private accessor totalActiveTaskCount_: number = 0;
   private accessor visibleTasks_: LaunchpadTask[] = [];
@@ -415,6 +416,15 @@ export class LaunchpadWidgetElement extends LaunchpadWidgetElementBase {
         'See all Chrome Launchpad to-dos';
   }
 
+  protected getErrorStatusText_(): string {
+    return this.lastUpdatedAge_ ? `Couldn’t refresh · ${this.lastUpdatedAge_}` :
+                                  'Couldn’t refresh';
+  }
+
+  protected getUpdatedText_(): string {
+    return this.lastUpdatedAge_ ? `Updated ${this.lastUpdatedAge_}` : '';
+  }
+
   protected getMenuItems_(): MenuItem[] {
     return [
       {
@@ -568,17 +578,18 @@ export class LaunchpadWidgetElement extends LaunchpadWidgetElementBase {
     }
   }
 
-  // Recomputes `lastUpdatedText_` relative to current wall-clock time, or
-  // clears it when no server generation timestamp is available.
+  // Recomputes `lastUpdatedAge_` relative to current wall-clock time, or clears
+  // it when no server generation timestamp is available.
   private updateLastUpdatedText_() {
-    this.lastUpdatedText_ = this.lastGenerationTime_ ?
-        formatRelativeTime(
-            this.lastGenerationTime_,
-            WindowProxy.getInstance().currentTimeMs()) :
-        '';
+    if (!this.lastGenerationTime_) {
+      this.lastUpdatedAge_ = '';
+      return;
+    }
+    this.lastUpdatedAge_ = formatRelativeAge(
+        this.lastGenerationTime_, WindowProxy.getInstance().currentTimeMs());
   }
 
-  // Schedules a self-repeating 60s timer to keep `lastUpdatedText_` current
+  // Schedules a self-repeating 60s timer to keep `lastUpdatedAge_` current
   // while connected with a valid server generation timestamp.
   private scheduleRelativeTimeTimer_() {
     this.clearRelativeTimeTimer_();

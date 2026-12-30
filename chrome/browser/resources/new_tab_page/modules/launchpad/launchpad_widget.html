@@ -5,18 +5,34 @@
     more-actions-text="${this.i18nRecursive(
         '', 'modulesMoreActions', 'modulesLaunchpadTitle')}"
     @disable-button-click="${this.onDisableButtonClick_}">
-  <!-- TODO(b/585642638): Localize header refresh strings once UX copy is
-       finalized. -->
+  <!-- TODO(b/585642638): Localize header preview and refresh strings once UX
+       copy is finalized. -->
+  <span id="previewBadge" slot="title-badge"
+      ?hidden="${!this.isShowingSampleTasks_()}">
+    <cr-icon id="previewBadgeIcon" icon="launchpad:visibility"
+        aria-hidden="true">
+    </cr-icon>
+    <span>PREVIEW</span>
+  </span>
   <div id="headerActions" slot="title-actions"
       ?hidden="${this.isHeaderActionsHidden_()}">
     <div id="refreshingStatus" ?hidden="${!this.isRefreshing_}">
       <span id="refreshSpinner" class="spinner" aria-hidden="true"></span>
       <span id="refreshingText">Refreshing…</span>
     </div>
+    <div id="errorStatus" role="img"
+        title="${this.getErrorStatusText_()}"
+        aria-label="${this.getErrorStatusText_()}"
+        ?hidden="${this.isErrorStatusHidden_()}">
+      <cr-icon id="errorStatusIcon" icon="cr:error" aria-hidden="true">
+      </cr-icon>
+      <span id="errorStatusText">${this.getErrorStatusText_()}</span>
+    </div>
     <span id="updatedText"
         ?hidden="${this.isRefreshing_ || this.isRunningInitialGeneration_ ||
-            !this.lastUpdatedText_}">
-      ${this.lastUpdatedText_}
+            this.isShowingSampleTasks_() || !this.isErrorStatusHidden_() ||
+            !this.lastUpdatedAge_}">
+      ${this.getUpdatedText_()}
     </span>
     <cr-icon-button id="refreshButton" class="icon-refresh no-overlap"
         title="Refresh to-dos" aria-label="Refresh to-dos"
@@ -26,10 +42,6 @@
     </cr-icon-button>
   </div>
 </ntp-module-header>
-<!-- TODO(b/585642638): Localize error status once UX copy is finalized. -->
-<p id="errorStatus" ?hidden="${this.isErrorStatusHidden_()}">
-  Failed to update
-</p>
 <!-- TODO(b/585642638): Localize greeting, feedback, generating, and empty state
      strings once UX copy is finalized, and clean up the unused
      modulesLaunchpadZeroStateGreeting /

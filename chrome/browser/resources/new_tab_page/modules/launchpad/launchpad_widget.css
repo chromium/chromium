@@ -47,6 +47,41 @@ ntp-module-header {
   margin: 8px 8px 4px;
 }
 
+#previewBadge {
+  align-items: center;
+  background-color: var(--color-button-background-tonal,
+      var(--cr-fallback-color-tonal-container));
+  border-radius: 6px;
+  box-sizing: border-box;
+  color: var(--color-button-foreground-tonal,
+      var(--cr-fallback-color-on-tonal-container));
+  display: inline-flex;
+  flex-shrink: 0;
+  font-size: 9px;
+  font-weight: 700;
+  gap: 3px;
+  height: 18px;
+  letter-spacing: 0.4px;
+  line-height: 12px;
+  margin-inline: 8px;
+  padding-inline: 4px 6px;
+}
+
+#previewBadgeIcon {
+  --iron-icon-height: 12px;
+  --iron-icon-width: 12px;
+  display: inline-flex;
+  flex-shrink: 0;
+  height: 12px;
+  width: 12px;
+}
+
+#errorStatusIcon {
+  --iron-icon-height: 14px;
+  --iron-icon-width: 14px;
+  flex-shrink: 0;
+}
+
 #headerActions {
   align-items: center;
   display: flex;
@@ -76,6 +111,11 @@ ntp-module-header {
   font-weight: 400;
   line-height: 16px;
   min-width: 0;
+}
+
+#refreshingText,
+#updatedText,
+#errorStatusText {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -91,12 +131,14 @@ ntp-module-header {
 }
 
 #errorStatus {
-  color: var(--color-new-tab-page-module-launchpad-error-foreground);
-  flex-shrink: 0;
-  font-size: 12px;
+  align-items: center;
+  color: var(--color-new-tab-page-secondary-foreground);
+  display: flex;
+  font-size: 11px;
   font-weight: 400;
+  gap: 4px;
   line-height: 16px;
-  margin: 0 20px 6px;
+  min-width: 0;
 }
 
 #greetingRow {
@@ -469,7 +511,8 @@ ntp-module-header {
   }
 
   #refreshingText,
-  #updatedText {
+  #updatedText,
+  #errorStatusText {
     display: none;
   }
 }
@@ -485,6 +528,10 @@ ntp-module-header {
   #refreshSpinner {
     background-color: CanvasText;
     forced-color-adjust: none;
+  }
+
+  #previewBadge {
+    outline: var(--cr-border-hcm);
   }
 
   #emptyStateCard,
@@ -518,8 +565,8 @@ ntp-module-header {
   margin: 0;
 }
 
-:host-context([widget-platform-enabled]) #errorStatus {
-  margin-inline: 0;
+:host-context([widget-platform-enabled]) #previewBadge {
+  margin-inline-start: 0;
 }
 
 :host-context([widget-platform-enabled]) #generatingTitle {

@@ -659,6 +659,27 @@ suite('NewTabPageModulesLaunchpadWidgetTest', () => {
         await microtasksFinished();
         assertEquals('Updated 1m ago', normalizeText(module.$.updatedText));
 
+        // #errorStatus also updates on the 60s timer when hasError is true.
+        const initialGenerationTime = createMojoTime(FIXED_NOW_MS);
+        await pushMetadata({
+          hasError: true,
+          lastGenerationTime: initialGenerationTime,
+        });
+        assertEquals(
+            'Couldn’t refresh · 1m ago', normalizeText(module.$.errorStatus));
+        const errorTickTimer =
+            findTimeoutCall(RELATIVE_TIME_UPDATE_INTERVAL_MS);
+        assertTrue(!!errorTickTimer);
+        windowProxy.setResultFor('currentTimeMs', FIXED_NOW_MS + 120 * 1000);
+        errorTickTimer[0]();
+        await microtasksFinished();
+        assertEquals(
+            'Couldn’t refresh · 2m ago', normalizeText(module.$.errorStatus));
+        await pushMetadata({
+          hasError: false,
+          lastGenerationTime: initialGenerationTime,
+        });
+
         // Hour and day formatting.
         windowProxy.setResultFor('currentTimeMs', FIXED_NOW_MS);
         await pushMetadata({
@@ -906,6 +927,7 @@ suite('NewTabPageModulesLaunchpadWidgetTest', () => {
         module.$.sampleBackLink.click();
         await microtasksFinished();
         assertTrue(isVisible(module.$.errorStateCard));
+        assertFalse(isVisible(module.$.previewBadge));
         assertFalse(isVisible(module.$.taskList));
         assertTrue(isVisible(module.$.seeSampleTodosLink));
         assertFalse(isVisible(module.$.sampleBackLink));
@@ -1106,21 +1128,35 @@ suite('NewTabPageModulesLaunchpadWidgetTest', () => {
         failGen.resolve({success: false});
         await microtasksFinished();
 
-        assertTrue(isVisible(module.$.updatedText));
-        assertEquals('Updated 2m ago', normalizeText(module.$.updatedText));
+        assertFalse(isVisible(module.$.updatedText));
         assertTrue(isVisible(module.$.refreshButton));
         assertFalse(module.$.refreshButton.disabled);
         assertTrue(isVisible(module.$.taskList));
         assertTrue(isVisible(module.$.errorStatus));
-        assertEquals('Failed to update', normalizeText(module.$.errorStatus));
+        assertEquals('img', module.$.errorStatus.getAttribute('role'));
+        assertEquals(
+            'Couldn’t refresh · 2m ago',
+            module.$.errorStatus.getAttribute('title'));
+        assertEquals(
+            'Couldn’t refresh · 2m ago',
+            module.$.errorStatus.getAttribute('aria-label'));
+        assertEquals(
+            'Couldn’t refresh · 2m ago', normalizeText(module.$.errorStatus));
         await assertAnnounced(errorAnnounced, ['Failed to update to-dos']);
 
-        // Error status remains visible and within bounds at 1-column widths
-        // (< 460px) where #updatedText is hidden.
+        // Error status icon remains visible and within bounds at 1-column
+        // widths (< 460px) while status text and #updatedText are hidden.
         for (const width of ['459px', '360px', '312px']) {
           module.style.width = width;
           assertTrue(isVisible(module.$.errorStatus));
-          assertEquals('Failed to update', normalizeText(module.$.errorStatus));
+          assertEquals(
+              'Couldn’t refresh · 2m ago',
+              module.$.errorStatus.getAttribute('title'));
+          assertEquals(
+              'Couldn’t refresh · 2m ago',
+              module.$.errorStatus.getAttribute('aria-label'));
+          assertFalse(
+              isVisible(module.shadowRoot.querySelector('#errorStatusText')));
           assertFalse(isVisible(module.$.updatedText));
           assertTrue(isVisible(module.$.refreshButton));
           const moduleRect = module.getBoundingClientRect();
@@ -1145,11 +1181,28 @@ suite('NewTabPageModulesLaunchpadWidgetTest', () => {
           lastGenerationTime: createMojoTime(FIXED_NOW_MS - 2 * 60 * 1000),
         });
         assertTrue(isVisible(module.$.errorStatus));
-        assertEquals('Failed to update', normalizeText(module.$.errorStatus));
-        assertEquals('Updated 2m ago', normalizeText(module.$.updatedText));
+        assertEquals(
+            'Couldn’t refresh · 2m ago', normalizeText(module.$.errorStatus));
+        assertFalse(isVisible(module.$.updatedText));
         assertTrue(isVisible(module.$.taskList));
         await assertAnnounced(
             remoteErrorAnnounced, ['Failed to update to-dos']);
+
+        // With cached tasks and no lastGenerationTime, error status omits the
+        // relative age suffix.
+        await pushMetadata({
+          isGenerating: false,
+          hasError: true,
+          lastGenerationTime: null,
+        });
+        assertTrue(isVisible(module.$.errorStatus));
+        assertEquals('Couldn’t refresh', normalizeText(module.$.errorStatus));
+        assertEquals(
+            'Couldn’t refresh', module.$.errorStatus.getAttribute('title'));
+        assertEquals(
+            'Couldn’t refresh',
+            module.$.errorStatus.getAttribute('aria-label'));
+        assertFalse(isVisible(module.$.updatedText));
 
         // Successful retry clears error immediately on RPC success and updates
         // timestamp once observer metadata arrives.
@@ -1196,13 +1249,15 @@ suite('NewTabPageModulesLaunchpadWidgetTest', () => {
             {isGenerating: false, hasError: true, lastGenerationTime});
         assertFalse(isVisible(module.$.refreshingStatus));
         assertTrue(isVisible(module.$.errorStatus));
-        assertEquals('Failed to update', normalizeText(module.$.errorStatus));
+        assertEquals(
+            'Couldn’t refresh · just now', normalizeText(module.$.errorStatus));
         assertTrue(isVisible(module.$.refreshButton));
 
         gen1Resolver.resolve({success: true});
         await microtasksFinished();
         assertTrue(isVisible(module.$.errorStatus));
-        assertEquals('Failed to update', normalizeText(module.$.errorStatus));
+        assertEquals(
+            'Couldn’t refresh · just now', normalizeText(module.$.errorStatus));
 
         // User can start a new refresh as soon as observer reports completion,
         // and the previous cycle's late failure reply does not interfere.
@@ -1391,7 +1446,8 @@ suite('NewTabPageModulesLaunchpadWidgetTest', () => {
         }));
         const module = await createLaunchpadWidget();
         assertTrue(isVisible(module.$.errorStatus));
-        assertEquals('Failed to update', normalizeText(module.$.errorStatus));
+        assertEquals(
+            'Couldn’t refresh · 2m ago', normalizeText(module.$.errorStatus));
         await assertAnnounced(
             hydratedErrorAnnounced, ['Failed to update to-dos']);
 
@@ -1465,8 +1521,9 @@ suite('NewTabPageModulesLaunchpadWidgetTest', () => {
         rejectGen.reject(new Error('Mojo pipe closed'));
         await microtasksFinished();
         assertTrue(isVisible(module.$.errorStatus));
-        assertEquals('Failed to update', normalizeText(module.$.errorStatus));
-        assertEquals('Updated 2m ago', normalizeText(module.$.updatedText));
+        assertEquals(
+            'Couldn’t refresh · 2m ago', normalizeText(module.$.errorStatus));
+        assertFalse(isVisible(module.$.updatedText));
         assertFalse(module.$.refreshButton.disabled);
         assertTrue(isVisible(module.$.taskList));
         await assertAnnounced(errorAnnounced, ['Failed to update to-dos']);
@@ -1496,10 +1553,11 @@ suite('NewTabPageModulesLaunchpadWidgetTest', () => {
           await microtasksFinished();
           assertFalse(isVisible(module.$.refreshingStatus));
           assertTrue(isVisible(module.$.errorStatus));
-          assertEquals('Failed to update', normalizeText(module.$.errorStatus));
+          assertEquals(
+              'Couldn’t refresh · 2m ago', normalizeText(module.$.errorStatus));
           assertTrue(isVisible(module.$.refreshButton));
           assertFalse(module.$.refreshButton.disabled);
-          assertEquals('Updated 2m ago', normalizeText(module.$.updatedText));
+          assertFalse(isVisible(module.$.updatedText));
           assertTrue(isVisible(module.$.taskList));
           await assertAnnounced(
               midGenErrorAnnounced, ['Failed to update to-dos']);
@@ -3140,6 +3198,7 @@ suite('NewTabPageModulesLaunchpadWidgetTest', () => {
         assertTrue(isVisible(module.$.seeSampleTodosLink));
         assertEquals(
             'See sample to-dos', normalizeText(module.$.seeSampleTodosLink));
+        assertFalse(isVisible(module.$.previewBadge));
         assertFalse(isVisible(module.$.taskList));
 
         const usageFired = eventToPromise('usage', module);
@@ -3149,6 +3208,22 @@ suite('NewTabPageModulesLaunchpadWidgetTest', () => {
 
         assertFalse(isVisible(module.$.errorStateCard));
         assertFalse(isVisible(module.$.emptyStateCard));
+        assertTrue(isVisible(module.$.previewBadge));
+        assertEquals('PREVIEW', normalizeText(module.$.previewBadge));
+
+        // Preview badge and header actions fit within 1-column widths without
+        // overlapping or overflowing the module bounds.
+        for (const width of ['459px', '360px', '312px']) {
+          module.style.width = width;
+          assertTrue(isVisible(module.$.previewBadge));
+          assertTrue(isVisible(module.$.refreshButton));
+          const moduleRect = module.getBoundingClientRect();
+          const badgeRect = module.$.previewBadge.getBoundingClientRect();
+          const actionsRect = module.$.headerActions.getBoundingClientRect();
+          assertTrue(badgeRect.right <= actionsRect.left + 1);
+          assertTrue(actionsRect.right <= moduleRect.right + 1);
+        }
+        module.style.width = '728px';
         assertTrue(isVisible(module.$.greetingRow));
         assertEquals(
             'Here’s what your to-dos could look like',
@@ -3201,16 +3276,25 @@ suite('NewTabPageModulesLaunchpadWidgetTest', () => {
         module.$.sampleBackLink.click();
         await microtasksFinished();
         assertTrue(isVisible(module.$.errorStateCard));
+        assertFalse(isVisible(module.$.previewBadge));
         assertFalse(isVisible(module.$.taskList));
         assertFalse(isVisible(module.$.sampleBackLink));
         assertEquals(
             module.$.seeSampleTodosLink, module.shadowRoot.activeElement);
 
-        // Re-enter sample mode, then receiving real active tasks exits sample
-        // mode and re-enables controls.
+        // Re-enter sample mode with a populated lastGenerationTime: #updatedText
+        // is hidden while #previewBadge is shown, then receiving real active
+        // tasks exits sample mode and re-enables controls.
+        await pushMetadata({
+          hasError: true,
+          lastGenerationTime: createMojoTime(FIXED_NOW_MS - 2 * 60 * 1000),
+        });
         module.$.seeSampleTodosLink.click();
         await microtasksFinished();
+        assertTrue(isVisible(module.$.previewBadge));
+        assertFalse(isVisible(module.$.updatedText));
         await pushTasks([createTask({id: 'real-1'})]);
+        assertFalse(isVisible(module.$.previewBadge));
         assertTrue(isVisible(module.$.taskList));
         assertTrue(isVisible(module.$.seeMore));
         assertTrue(isVisible(module.$.seeMoreLink));
@@ -3351,6 +3435,7 @@ suite('NewTabPageModulesLaunchpadWidgetTest', () => {
         module.$.seeSampleTodosLink.click();
         await microtasksFinished();
         await pushTasks([createTask({id: 'real-1'})]);
+        assertFalse(isVisible(module.$.previewBadge));
         assertTrue(isVisible(module.$.taskList));
 
         await pushMetadata({hasError: false});
