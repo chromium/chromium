@@ -6,6 +6,7 @@
 #define EXTENSIONS_COMMON_FEATURES_SIMPLE_FEATURE_H_
 
 #include <stddef.h>
+#include <stdint.h>
 
 #include <array>
 #include <initializer_list>
@@ -55,7 +56,7 @@ class StaticSpan {
   RAW_PTR_EXCLUSION base::span<const T> span_;
 };
 
-enum class SimpleFeatureLocation {
+enum class SimpleFeatureLocation : uint8_t {
   kComponent,
   kExternalComponent,
   kPolicy,
@@ -66,6 +67,9 @@ enum class SimpleFeatureLocation {
 // initialize this with designated initializers, so the member order must match
 // SIMPLE_FEATURE_CONFIG_FIELD_ORDER in
 // tools/json_schema_compiler/feature_compiler.py.
+//
+// Small scalar fields are intentionally grouped at the end to minimize padding.
+// Keep new ones there.
 struct SimpleFeatureConfig {
   StaticSpan<std::string_view> blocklist;
   StaticSpan<std::string_view> allowlist;
@@ -75,17 +79,17 @@ struct SimpleFeatureConfig {
   std::optional<StaticSpan<mojom::ContextType>> contexts;
   StaticSpan<Feature::Platform> platforms;
   StaticSpan<std::string_view> match_patterns;
-  std::optional<SimpleFeatureLocation> location;
-  std::optional<int> min_manifest_version;
-  std::optional<int> max_manifest_version;
   StaticCString command_line_switch;
   StaticCString feature_flag;
   std::optional<version_info::Channel> channel;
-  bool component_extensions_auto_granted = true;
-  bool is_internal = false;
-  bool requires_delegated_availability_check = false;
-  bool developer_mode_only = false;
-  bool disallow_for_service_workers = false;
+  std::optional<SimpleFeatureLocation> location;
+  std::optional<uint8_t> min_manifest_version;
+  std::optional<uint8_t> max_manifest_version;
+  bool component_extensions_auto_granted : 1 = true;
+  bool is_internal : 1 = false;
+  bool requires_delegated_availability_check : 1 = false;
+  bool developer_mode_only : 1 = false;
+  bool disallow_for_service_workers : 1 = false;
 };
 
 struct SimpleFeatureData {
