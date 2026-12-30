@@ -360,7 +360,7 @@ public class ImeAdapterImpl
 
     @Override
     public @Nullable InputConnection onCreateInputConnection(EditorInfo outAttrs) {
-        boolean allowKeyboardLearning = mWebContents != null && !mWebContents.isIncognito();
+        boolean allowKeyboardLearning = !mWebContents.isIncognito();
         InputConnection inputConnection = onCreateInputConnection(outAttrs, allowKeyboardLearning);
 
         if (mWebContents.getStylusWritingHandler() != null) {
@@ -708,7 +708,7 @@ public class ImeAdapterImpl
     /** Retrieves the focused frame's GlobalRenderFrameHostId, or null if none is focused. */
     @Nullable GlobalRenderFrameHostId getFocusedFrameId() {
         ImeUtils.checkOnUiThread();
-        RenderFrameHost rfh = mWebContents != null ? mWebContents.getFocusedFrame() : null;
+        RenderFrameHost rfh = mWebContents.getFocusedFrame();
         return rfh != null ? rfh.getGlobalRenderFrameHostId() : null;
     }
 
