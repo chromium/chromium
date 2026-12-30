@@ -114,6 +114,7 @@
   _navigationController = nil;
 
   _mediator.consumer = nil;
+  [_mediator disconnect];
   _mediator = nil;
 }
 
