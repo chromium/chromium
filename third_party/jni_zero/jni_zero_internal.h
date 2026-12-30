@@ -7,6 +7,7 @@
 
 #include <jni.h>
 
+#include <atomic>
 #include <cstdarg>
 #include <cstdint>
 #include <type_traits>
@@ -115,6 +116,20 @@ inline void InitializeFieldID(JNIEnv* env,
   FieldID::LazyGet<type>(env, clazz, field_name, jni_signature,
                          atomic_field_id);
 }
+
+// Returns a shared jmethodID cache slot for the |kIndex|-th method of
+// |ErasedClass| so generic wrapper instantiations share one lookup and remain
+// ICF-mergeable.
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wunique-object-duplication"
+template <typename ErasedClass, int kIndex>
+inline std::atomic<jmethodID>* CachedMethodId() {
+  // Function-local static rather than an inline variable so uncalled methods
+  // (e.g. from-jar wrappers) do not emit .bss symbols.
+  static std::atomic<jmethodID> cached_method_id(nullptr);
+  return &cached_method_id;
+}
+#pragma clang diagnostic pop
 
 struct CalledByNativeDescriptor {
   uint16_t class_index;

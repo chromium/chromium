@@ -398,7 +398,11 @@ public class Debug.MemoryInfo {
     jni_obj = jni_generator.JniObject(parsed_file, from_javap=True)
     sb = common.StringBuilder()
     called_by_native_header.called_by_natives_specialization(
-        sb, jni_obj.jni_classes[0], is_static=True)
+        sb,
+        jni_obj.jni_classes[0],
+        is_static=True,
+        omit_legacy_called_by_natives=False,
+        is_muxing=False)
     rendered = sb.to_string()
     for name, literal in cases:
       self.assertIn(f'static inline constexpr char {name}[] = {literal};',

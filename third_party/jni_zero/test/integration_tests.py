@@ -83,6 +83,7 @@ class CliOptions:
     self.dep_jni_pickles = None
     self.dep_jni_pickles_file = None
     self.weak_called_by_natives = False
+    self.omit_legacy_called_by_natives = False
     self.package_prefix = None
     self.package_prefix_filter = None
     self.use_proxy_hash = False
@@ -109,6 +110,8 @@ class CliOptions:
       ret.append('--enable-jni-multiplexing')
     if self.weak_called_by_natives:
       ret.append('--weak-called-by-natives')
+    if self.omit_legacy_called_by_natives:
+      ret.append('--omit-legacy-called-by-natives')
     if self.package_prefix:
       ret += ['--package-prefix', self.package_prefix]
     if self.package_prefix_filter:
@@ -512,6 +515,14 @@ class Tests(BaseTest):
 
   def testFromClassFile(self):
     self._TestGenerateJni(['JavapClass.class'])
+
+  def testOmitLegacyCalledByNativesGenerics(self):
+    self._TestGenerateJni(['SampleGenerics.java'],
+                          omit_legacy_called_by_natives=True)
+
+  def testOmitLegacyCalledByNativesFromClassFile(self):
+    self._TestGenerateJni(['JavapClass.class'],
+                          omit_legacy_called_by_natives=True)
 
   def testJavaUtilList(self):
     self._TestGenerateJni(['List.class'])
@@ -1058,6 +1069,134 @@ class MyFile {
       # have different C++ arities, so neither needs mangling.
       self.assertEqual(header.count('static void Java_Overloads_distinct('), 2)
       self.assertNotIn('Java_Overloads_distinct__', header)
+
+  def testOmitLegacyCalledByNativesModes(self):
+    source = ('package foo;\n'
+              'import org.jni_zero.CalledByNative;\n'
+              'import org.jni_zero.CalledByNativeUnchecked;\n'
+              'import org.jni_zero.JNINamespace;\n'
+              'import org.jni_zero.JniPtr;\n'
+              'import org.jni_zero.JniType;\n'
+              'import org.jni_zero.JniTypeToken;\n'
+              'import org.jni_zero.JniUniquePtr;\n'
+              '@JNINamespace("test_ns::inner")\n'
+              'public class Modes {\n'
+              '  @JniType("::test_ns::inner::Obj")\n'
+              '  interface ObjToken extends JniTypeToken {}\n'
+              '  @CalledByNative Modes() {}\n'
+              '  @CalledByNativeUnchecked void unchecked() {}\n'
+              '  @CalledByNative Modes withFrame(\n'
+              '      @JniType("std::string") String a,\n'
+              '      @JniType("std::string") String b,\n'
+              '      @JniType("std::string") String c) { return null; }\n'
+              '  @CalledByNative static void takePtrs(\n'
+              '      JniPtr<ObjToken> p, JniUniquePtr<ObjToken> u) {}\n'
+              '  @CalledByNative <T> T echo(T x) { return x; }\n'
+              '  @CalledByNative <T> T echoForTesting(T x) { return x; }\n'
+              '  static class Inner {\n'
+              '    @CalledByNative static Inner create() { return null; }\n'
+              '  }\n'
+              '}\n')
+    with tempfile.TemporaryDirectory() as tdir:
+      java_file = pathlib.Path(tdir) / 'Modes.java'
+      java_file.write_text(source, encoding='utf-8')
+
+      def generate(**kwargs):
+        out_dir = tempfile.mkdtemp(dir=tdir)
+        options = CliOptions(input_files=[str(java_file)],
+                             output_dir=out_dir,
+                             shared_header_files=['Modes_shared_jni.h'],
+                             unshared_header_files=['Modes_jni.h'],
+                             enable_safe_pointers=True,
+                             omit_legacy_called_by_natives=True,
+                             **kwargs)
+        subprocess.check_call(options.to_args())
+        return pathlib.Path(out_dir, 'Modes_jni.h').read_text(encoding='utf-8')
+
+      echo_cache = 'CachedMethodId<::JNI::foo::JModes, 1>()'
+      echo_test_cache = 'CachedMethodId<::JNI::foo::JModes, 2>()'
+      prefixed = generate(package_prefix='pref')
+      self.assertNotIn('Java_Modes_', prefixed)
+      self.assertNotIn('Java_Inner_', prefixed)
+      self.assertNotIn('As<', prefixed)
+      self.assertIn('namespace test_ns::inner {\n}', prefixed)
+      self.assertIn('using namespace ::test_ns::inner;', prefixed)
+      self.assertIn('ScopedJavaLocalFrame _local_frame;', prefixed)
+      self.assertIn('_ret = _local_frame.Pop(_ret);', prefixed)
+      self.assertIn('ReleaseJavaJniPtr(', prefixed)
+      self.assertIn('CreateJavaJniUniquePtr(', prefixed)
+      self.assertIn('JniJavaCallContext<false>', prefixed)
+      self.assertIn(echo_cache, prefixed)
+      self.assertIn(echo_test_cache, prefixed)
+      self.assertIn(
+          'ScopedJavaLocalRef<::JNI::foo::JModes_Inner>::Adopt(env, _ret2)',
+          prefixed)
+
+      muxed = generate(enable_jni_multiplexing=True)
+      self.assertNotIn('Java_Modes_', muxed)
+      self.assertNotIn('Java_Inner_', muxed)
+      self.assertIn('CallStaticMethodMuxed<', muxed)
+      self.assertIn('CallInstanceMethodMuxed<', muxed)
+      self.assertIn('kCbnIdx_foo_Modes_echo__T', muxed)
+      self.assertNotIn(echo_cache, muxed)
+      # ForTesting methods stay non-muxed, so generic ones still share a cache.
+      self.assertIn(echo_test_cache, muxed)
+
+      weak = generate(enable_jni_multiplexing=True, weak_called_by_natives=True)
+      self.assertNotIn('Java_Modes_', weak)
+      self.assertNotIn('Java_Inner_', weak)
+      self.assertIn('::JniWeak_foo_Modes_unchecked(env, this_obj->obj())', weak)
+      self.assertNotIn(echo_cache, weak)
+      self.assertIn(echo_test_cache, weak)
+
+      # Without @JNINamespace, no empty namespace or using-directive is emitted.
+      java_file.write_text(source.replace('@JNINamespace("test_ns::inner")\n',
+                                          ''),
+                           encoding='utf-8')
+      no_ns = generate()
+      self.assertNotIn('namespace {\n}', no_ns)
+      self.assertNotIn('namespace  {', no_ns)
+      self.assertNotIn('using namespace ::', no_ns)
+
+      # Natives-only files still declare @JNINamespace for DEFINE_JNI_FOR_*().
+      java_file.write_text(
+          'package foo;\n'
+          'import org.jni_zero.JNINamespace;\n'
+          'import org.jni_zero.NativeMethods;\n'
+          '@JNINamespace("test_ns::inner")\n'
+          'public class Modes {\n'
+          '  @NativeMethods\n'
+          '  interface Natives {\n'
+          '    void ping();\n'
+          '  }\n'
+          '}\n',
+          encoding='utf-8')
+      natives_only = generate()
+      self.assertIn('namespace test_ns::inner {\n}', natives_only)
+      self.assertIn('using namespace test_ns::inner;', natives_only)
+      self.assertNotIn('namespace jni_zero_internal', natives_only)
+
+      # from-jar omits both JNI_<Class> and an explicit --namespace.
+      jar_path = os.path.join(tdir, 'input.jar')
+      with zipfile.ZipFile(jar_path, 'w') as z:
+        z.write(os.path.join(_JAVA_SRC_DIR, 'JavapClass.class'),
+                'JavapClass.class')
+      jar_out = tempfile.mkdtemp(dir=tdir)
+      jar_opts = CliOptions(is_javap=True,
+                            jar_file=jar_path,
+                            input_files=['JavapClass.class'],
+                            output_dir=jar_out,
+                            shared_header_files=['JavapClass_shared_jni.h'],
+                            unshared_header_files=['JavapClass_jni.h'],
+                            omit_legacy_called_by_natives=True)
+      subprocess.check_call(jar_opts.to_args() +
+                            ['--unchecked-exceptions', '--namespace=custom_ns'])
+      jar_header = pathlib.Path(jar_out,
+                                'JavapClass_jni.h').read_text(encoding='utf-8')
+      self.assertNotIn('Java_JavapClass_', jar_header)
+      self.assertNotIn('JNI_JavapClass', jar_header)
+      self.assertNotIn('custom_ns', jar_header)
+      self.assertIn('JniJavaCallContext<false>', jar_header)
 
   def testSubcommandHelp(self):
     jni_zero_py = os.path.join(_SCRIPT_DIR, os.pardir, 'jni_zero.py')

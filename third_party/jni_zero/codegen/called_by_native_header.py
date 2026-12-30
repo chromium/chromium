@@ -328,7 +328,7 @@ def _muxed_call_expr(cbn, receiver_obj, param_args):
   return callee, args
 
 
-def _call_context(sb, cbn, receiver_obj):
+def _call_context(sb, cbn, receiver_obj, *, method_id_expr=None):
   java_class = cbn.java_class
   checked_str = 'false' if cbn.unchecked else 'true'
   if cbn.static and not cbn.is_constructor:
@@ -336,7 +336,9 @@ def _call_context(sb, cbn, receiver_obj):
   else:
     method_id_type = 'TYPE_INSTANCE'
 
-  sb('static std::atomic<jmethodID> cached_method_id(nullptr);\n')
+  if method_id_expr is None:
+    sb('static std::atomic<jmethodID> cached_method_id(nullptr);\n')
+    method_id_expr = '&cached_method_id'
   class_accessor = header_common.class_accessor_expression(java_class)
   receiver_arg = 'clazz' if cbn.static else receiver_obj
 
@@ -347,7 +349,7 @@ def _call_context(sb, cbn, receiver_obj):
     sb(f'call_context.Init<::jni_zero::MethodID::{method_id_type}>')
     sb.param_list([
         'env', 'clazz', f'"{cbn.name}"', f'"{cbn.signature.to_descriptor()}"',
-        '&cached_method_id'
+        method_id_expr
     ])
   return receiver_arg
 
@@ -405,13 +407,9 @@ def method_definition(sb,
                       cbn,
                       *,
                       is_muxing=False,
-                      use_weak_called_by_natives=False,
                       allow_unused=False):
-  if not is_muxing:
-    use_weak_called_by_natives = False
   java_class = jni_class.java_class
   return_type = cbn.return_type
-  is_void = return_type.is_void()
   func_name = f'Java_{java_class.nested_name}_{cbn.method_id_function_name}'
   return_type_cpp = _return_type_cpp_non_mirror(return_type)
 
@@ -430,113 +428,130 @@ def method_definition(sb,
                  for p in cbn.params)
 
   with sb.block(after='\n'):
-    sb('::jni_zero::internal::AssumeThreadEnv(env);\n')
-    converted_obj_count = sum(
-        1 for p in cbn.params
-        if p.java_type.converted_type and not p.java_type.is_primitive()
-        and not p.java_type.is_safe_pointer())
-    # Push a local frame only when there are at least 3 locally-created object
-    # params (converted objects or safe pointers) and none are move-only (&&)
-    # params: below 3, PushLocalFrame + PopLocalFrame costs more binary size
-    # than the per-parameter ScopedJavaLocalRef destructors it replaces.
-    # Skipping && params lets ToJniInFrame take `const&` so types like
-    # `std::optional<ScopedJavaLocalRef<T>>` create a new local ref inside the
-    # active frame instead of moving an outer-frame ref whose `.Release()`
-    # would leak it past PopLocalFrame.
-    local_ref_count = converted_obj_count + sum(
-        1 for p in cbn.params if p.java_type.is_safe_pointer())
-    has_rvalue_converted = any(
-        p.java_type.converted_type and not p.java_type.is_primitive()
-        and not p.java_type.is_safe_pointer()
-        and p.java_type.converted_type.endswith('&&') for p in cbn.params)
-    use_local_frame = local_ref_count >= 3 and not has_rvalue_converted
-    has_obj_return = not is_void and not return_type.is_primitive()
-    if use_local_frame:
-      # Add 2 slots of headroom for transient local refs (e.g. ArrayToList/Map,
-      # CreationContextToJava) under -Xcheck:jni.
-      frame_slots = local_ref_count + (1 if has_obj_return else 0) + 2
-      # LINT.IfChange(kDefaultLocalFrameCapacity)
-      cap_arg = f'({frame_slots})' if frame_slots > 16 else ''
-      # LINT.ThenChange(//third_party/jni_zero/java_refs.cc:kDefaultLocalFrameCapacity)
-      sb(f'::jni_zero::ScopedJavaLocalFrame _local_frame{cap_arg};\n')
-    param_args = [
-        _prep_param(sb, java_class, cbn, p, in_local_frame=use_local_frame)
-        for p in cbn.params
-    ]
-    return_rvalue = '_ret'
+    _method_body(sb,
+                 cbn,
+                 receiver_obj=None if cbn.static else 'obj.obj()',
+                 is_muxing=is_muxing)
 
-    if is_muxing:
-      if use_weak_called_by_natives:
-        callee = f'::JniWeak_{cbn.muxed_name}'
-        call_args = ['env']
-        if not cbn.static:
-          call_args.append('obj.obj()')
-        call_args.extend(param_args)
-      else:
-        callee, call_args = _muxed_call_expr(cbn, 'obj.obj()', param_args)
+
+def _method_body(sb,
+                 cbn,
+                 *,
+                 receiver_obj,
+                 is_muxing,
+                 return_jobject_type=None,
+                 method_id_expr=None):
+  return_type = cbn.return_type
+  is_void = return_type.is_void()
+  sb('::jni_zero::internal::AssumeThreadEnv(env);\n')
+  converted_obj_count = sum(
+      1 for p in cbn.params if p.java_type.converted_type
+      and not p.java_type.is_primitive() and not p.java_type.is_safe_pointer())
+  # Push a local frame only when there are at least 3 locally-created object
+  # params (converted objects or safe pointers) and none are move-only (&&)
+  # params: below 3, PushLocalFrame + PopLocalFrame costs more binary size
+  # than the per-parameter ScopedJavaLocalRef destructors it replaces.
+  # Skipping && params lets ToJniInFrame take `const&` so types like
+  # `std::optional<ScopedJavaLocalRef<T>>` create a new local ref inside the
+  # active frame instead of moving an outer-frame ref whose `.Release()`
+  # would leak it past PopLocalFrame.
+  local_ref_count = converted_obj_count + sum(
+      1 for p in cbn.params if p.java_type.is_safe_pointer())
+  has_rvalue_converted = any(
+      p.java_type.converted_type and not p.java_type.is_primitive() and not p.
+      java_type.is_safe_pointer() and p.java_type.converted_type.endswith('&&')
+      for p in cbn.params)
+  use_local_frame = local_ref_count >= 3 and not has_rvalue_converted
+  has_obj_return = not is_void and not return_type.is_primitive()
+  if use_local_frame:
+    # Add 2 slots of headroom for transient local refs (e.g. ArrayToList/Map,
+    # CreationContextToJava) under -Xcheck:jni.
+    frame_slots = local_ref_count + (1 if has_obj_return else 0) + 2
+    # LINT.IfChange(kDefaultLocalFrameCapacity)
+    cap_arg = f'({frame_slots})' if frame_slots > 16 else ''
+    # LINT.ThenChange(//third_party/jni_zero/java_refs.cc:kDefaultLocalFrameCapacity)
+    sb(f'::jni_zero::ScopedJavaLocalFrame _local_frame{cap_arg};\n')
+  param_args = [
+      _prep_param(sb, cbn.java_class, cbn, p, in_local_frame=use_local_frame)
+      for p in cbn.params
+  ]
+  return_rvalue = '_ret'
+
+  if is_muxing:
+    if cbn.is_weak:
+      callee = f'::JniWeak_{cbn.muxed_name}'
+      call_args = ['env']
+      if not cbn.static:
+        call_args.append(receiver_obj)
+      call_args.extend(param_args)
+    else:
+      callee, call_args = _muxed_call_expr(cbn, receiver_obj, param_args)
+    if not is_void:
+      sb('auto _ret = ')
+    with sb.statement():
+      sb(callee)
+      sb.param_list(call_args)
+  else:
+    if not is_void:
+      raw_ret_type = (f'j{return_type.primitive_name}'
+                      if return_type.is_primitive() else 'jobject')
+      sb(f'{raw_ret_type} _ret;\n')
+    with sb.block():
+      receiver_arg = _call_context(sb,
+                                   cbn,
+                                   receiver_obj,
+                                   method_id_expr=method_id_expr)
+      call_args = [receiver_arg, 'call_context.method_id()'] + param_args
       if not is_void:
-        sb('auto _ret = ')
+        sb('_ret = ')
       with sb.statement():
-        sb(callee)
+        sb(f'env->{_jni_function_name(cbn)}')
         sb.param_list(call_args)
-    else:
-      if not is_void:
-        raw_ret_type = (f'j{return_type.primitive_name}'
-                        if return_type.is_primitive() else 'jobject')
-        sb(f'{raw_ret_type} _ret;\n')
-      with sb.block():
-        receiver_arg = _call_context(sb, cbn, 'obj.obj()')
-        call_args = [receiver_arg, 'call_context.method_id()'] + param_args
-        if not is_void:
-          sb('_ret = ')
-        with sb.statement():
-          sb(f'env->{_jni_function_name(cbn)}')
-          sb.param_list(call_args)
 
-    for p in cbn.params:
-      if (p.java_type.is_safe_pointer()
-          and p.java_type.class_without_prefix == java_types.JNI_PTR_CLASS):
-        ptr_arg = (f'::jni_zero::CreateLeaky(env, converted_{p.name})'
-                   if use_local_frame else f'converted_{p.name}')
-        sb(f'::jni_zero::internal::ReleaseJavaJniPtr(env, {ptr_arg});\n')
+  for p in cbn.params:
+    if (p.java_type.is_safe_pointer()
+        and p.java_type.class_without_prefix == java_types.JNI_PTR_CLASS):
+      ptr_arg = (f'::jni_zero::CreateLeaky(env, converted_{p.name})'
+                 if use_local_frame else f'converted_{p.name}')
+      sb(f'::jni_zero::internal::ReleaseJavaJniPtr(env, {ptr_arg});\n')
 
-    if use_local_frame and has_obj_return:
-      sb('_ret = _local_frame.Pop(_ret);\n')
+  if use_local_frame and has_obj_return:
+    sb('_ret = _local_frame.Pop(_ret);\n')
 
-    if is_void:
-      return
+  if is_void:
+    return
 
-    if return_type.is_safe_pointer():
-      inner_type = return_type.generics[0]
-      inner_cpp = inner_type.converted_type or inner_type.to_backend_cpp_type()
-      raw = (f'reinterpret_cast<{inner_cpp}*>('
-             f'::jni_zero::internal::GetJavaJniPtrRawValue('
-             f'env, ::jni_zero::AdoptRef(env, {return_rvalue})))')
-      if return_type.class_without_prefix != java_types.JNI_PTR_CLASS:
-        raise ValueError(
-            f'{return_type.java_class.name} cannot be a @CalledByNative '
-            f'return type; this should have been rejected during parsing.')
-      with sb.statement():
-        sb(f'return {raw}')
-    elif return_type.is_primitive() or return_type.converted_type:
-      with sb.statement():
-        sb('return ')
-        if return_type.converted_type:
-          convert_type.from_jni_expression(sb,
-                                           return_rvalue,
-                                           return_type,
-                                           release_ref=True)
-        else:
-          sb(return_rvalue)
-    else:
-      jobject_type = return_type.to_cpp()
-      if jobject_type != 'jobject':
-        return_rvalue = '_ret2'
-        sb(f'{jobject_type} _ret2 = static_cast<{jobject_type}>(_ret);\n')
+  if return_type.is_safe_pointer():
+    inner_type = return_type.generics[0]
+    inner_cpp = inner_type.converted_type or inner_type.to_backend_cpp_type()
+    raw = (f'reinterpret_cast<{inner_cpp}*>('
+           f'::jni_zero::internal::GetJavaJniPtrRawValue('
+           f'env, ::jni_zero::AdoptRef(env, {return_rvalue})))')
+    if return_type.class_without_prefix != java_types.JNI_PTR_CLASS:
+      raise ValueError(
+          f'{return_type.java_class.name} cannot be a @CalledByNative '
+          f'return type; this should have been rejected during parsing.')
+    with sb.statement():
+      sb(f'return {raw}')
+  elif return_type.is_primitive() or return_type.converted_type:
+    with sb.statement():
+      sb('return ')
+      if return_type.converted_type:
+        convert_type.from_jni_expression(sb,
+                                         return_rvalue,
+                                         return_type,
+                                         release_ref=True)
+      else:
+        sb(return_rvalue)
+  else:
+    jobject_type = return_jobject_type or return_type.to_cpp()
+    if jobject_type != 'jobject':
+      return_rvalue = '_ret2'
+      sb(f'{jobject_type} _ret2 = static_cast<{jobject_type}>(_ret);\n')
 
-      with sb.statement():
-        sb(f'return ::jni_zero::ScopedJavaLocalRef<{jobject_type}>::'
-           f'Adopt(env, {return_rvalue})')
+    with sb.statement():
+      sb(f'return ::jni_zero::ScopedJavaLocalRef<{jobject_type}>::'
+         f'Adopt(env, {return_rvalue})')
 
 
 def _global_class_alias(sb, namespace, name):
@@ -598,7 +613,8 @@ def called_by_natives_alias(sb, jni_class):
   _global_class_alias(sb, java_class.mirror_namespace, name)
 
 
-def called_by_natives_specialization(sb, jni_class, *, is_static):
+def called_by_natives_specialization(sb, jni_class, *, is_static,
+                                     omit_legacy_called_by_natives, is_muxing):
   java_class = jni_class.java_class
   java_type = jni_class.java_type
   # Static methods in java classes do not use class type params.
@@ -609,11 +625,11 @@ def called_by_natives_specialization(sb, jni_class, *, is_static):
   else:
     sb('template<>\n')
 
-  if is_static and jni_class.type_params:
-    template_arglist = '<%s>' % ', '.join('jobject'
-                                          for p in jni_class.type_params)
-
-  qualified = java_class.to_mirror_cpp() + template_arglist
+  erased_arglist = ('<%s>' % ', '.join('jobject' for _ in jni_class.type_params)
+                    if jni_class.type_params else '')
+  erased_qualified = java_class.to_mirror_cpp() + erased_arglist
+  qualified = (erased_qualified if is_static else java_class.to_mirror_cpp() +
+               template_arglist)
   class_suffix = 'Statics' if is_static else ''
   sb(f'class _CalledByNatives{class_suffix}<{qualified}>')
   with sb.block(after=';'):
@@ -630,10 +646,25 @@ def called_by_natives_specialization(sb, jni_class, *, is_static):
         _mirrored_field_getter(sb, java_type, f)
         if not f.final:
           _mirrored_field_setter(sb, java_type, f)
-    for cbn in jni_class.called_by_natives:
-      if cbn.static == is_static:
-        _mirrored_cpp_function(sb, java_type, cbn)
-        sb('\n')
+    # Enumerate before filtering on cbn.static so static and instance methods
+    # receive distinct CachedMethodId indices.
+    for idx, cbn in enumerate(jni_class.called_by_natives):
+      if cbn.static != is_static:
+        continue
+      method_id_expr = None
+      if type_params or cbn.type_params:
+        # Key by erased class and method index rather than muxed_name so
+        # generic instantiations share one cache without name collisions.
+        method_id_expr = (f'::jni_zero::internal::CachedMethodId<'
+                          f'{erased_qualified}, {idx}>()')
+      _mirrored_cpp_function(
+          sb,
+          java_type,
+          cbn,
+          omit_legacy_called_by_natives=omit_legacy_called_by_natives,
+          is_muxing=is_muxing and not cbn.is_test_only,
+          method_id_expr=method_id_expr)
+      sb('\n')
   sb('\n')
 
 
@@ -738,7 +769,8 @@ def _mirrored_field_setter(sb, java_type, field):
          f'field_id, {param_rvalue})')
 
 
-def _mirrored_cpp_function(sb, java_type, cbn):
+def _mirrored_cpp_function(sb, java_type, cbn, *, omit_legacy_called_by_natives,
+                           is_muxing, method_id_expr):
   jobject_type = java_type.to_mirror_cpp()
 
   template_decl, _ = _gen_t_names(cbn.type_params)
@@ -768,6 +800,15 @@ def _mirrored_cpp_function(sb, java_type, cbn):
     if not cbn.static:
       sb('auto this_obj = reinterpret_cast')
       sb(f'<const ::jni_zero::JavaRef<{jobject_type}>*>(this);\n')
+
+    if omit_legacy_called_by_natives:
+      _method_body(sb,
+                   cbn,
+                   receiver_obj=None if cbn.static else 'this_obj->obj()',
+                   is_muxing=is_muxing,
+                   return_jobject_type=return_jobject_type,
+                   method_id_expr=method_id_expr)
+      return
 
     with sb.statement():
       if not cbn.return_type.is_void():

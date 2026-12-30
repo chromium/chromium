@@ -346,8 +346,9 @@ void Example() {
 
 Calling methods like: `Java_ClassName_methodName(env, ...)`.
 
-This syntax still works, but support will be dropped when all usages are
-migrated. It does not use `jobject` subclasses.
+This syntax is deprecated and does not use `jobject` subclasses. Pass
+`--omit-legacy-called-by-natives` to `from-source` and `from-jar` to stop
+emitting these functions. Support will be dropped once all usages are migrated.
 
 ### Accessing Java Fields
 

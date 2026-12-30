@@ -203,13 +203,19 @@ def _add_codegen_args(parser, *, is_final=False, is_javap=False):
 
   if not is_final:
     if is_javap:
-      instead_msg = 'instead of the javap class name.'
+      instead_msg = ('instead of the javap class name. Ignored when '
+                     '--omit-legacy-called-by-natives is set.')
     else:
       instead_msg = 'when there is no @JNINamespace set'
 
     group.add_argument('--namespace',
                        help='Uses as a namespace in the generated header ' +
                        instead_msg)
+    group.add_argument(
+        '--omit-legacy-called-by-natives',
+        action='store_true',
+        help='Do not emit legacy Java_<Class>_<method>() free functions; emit '
+        'call bodies directly in _CalledByNatives / _CalledByNativesStatics.')
 
 
 def _maybe_relaunch_with_newer_python():

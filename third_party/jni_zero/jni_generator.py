@@ -502,6 +502,7 @@ def _generate_headers(jni_mode,
                       unshared_header_file,
                       *,
                       include_path_prefix,
+                      omit_legacy_called_by_natives,
                       extra_includes=None,
                       add_natives_macro_definition=True):
   if os.path.isabs(shared_header_file):
@@ -573,8 +574,14 @@ def _generate_headers(jni_mode,
     else:
       called_by_native_header.index_decls(sb, jni_obj.jni_classes)
 
-  with sb.namespace(jni_obj.jni_namespace):
-    if has_called_by_natives:
+  # from-jar's namespace (JNI_<Class> or --namespace) only wraps legacy Java_*
+  # functions. from-source keeps @JNINamespace declared (even when empty) so
+  # `using namespace` in DEFINE_JNI_FOR_*() and jni_zero_internal compiles when
+  # the includer has not opened it yet.
+  jni_namespace = (None if omit_legacy_called_by_natives and jni_obj.from_javap
+                   else jni_obj.jni_namespace)
+  with sb.namespace(jni_namespace, skip_newline=omit_legacy_called_by_natives):
+    if has_called_by_natives and not omit_legacy_called_by_natives:
       with sb.section('Native to Java functions'):
         for jni_class in jni_obj.jni_classes:
           for cbn in jni_class.called_by_natives:
@@ -583,20 +590,23 @@ def _generate_headers(jni_mode,
                 jni_class,
                 cbn,
                 is_muxing=jni_mode.is_muxing and not cbn.is_test_only,
-                use_weak_called_by_natives=jni_obj.use_weak_called_by_natives,
                 allow_unused=jni_obj.from_javap)
 
   if jni_obj.jni_classes:
     with sb.section('jobject-subclass-aware definitions:'):
       with sb.namespace('jni_zero_internal'):
-        if jni_obj.jni_namespace:
-          sb(f'using namespace ::{jni_obj.jni_namespace};\n\n')
+        if jni_namespace:
+          sb(f'using namespace ::{jni_namespace};\n\n')
 
         for jni_class in jni_obj.jni_classes:
           for is_static in (True, False):
             if jni_class.has_any_statics(is_static=is_static):
               called_by_native_header.called_by_natives_specialization(
-                  sb, jni_class, is_static=is_static)
+                  sb,
+                  jni_class,
+                  is_static=is_static,
+                  omit_legacy_called_by_natives=omit_legacy_called_by_natives,
+                  is_muxing=jni_mode.is_muxing)
       sb('\n')
 
       for jni_class in jni_obj.jni_classes:
@@ -748,6 +758,7 @@ def _WriteHeaders(jni_mode,
                   output_dir,
                   *,
                   include_path_prefix,
+                  omit_legacy_called_by_natives,
                   gen_jni_class=None,
                   extra_includes=None,
                   add_natives_macro_definition=True):
@@ -763,6 +774,7 @@ def _WriteHeaders(jni_mode,
           shared_header_file,
           unshared_header_file,
           include_path_prefix=include_path_prefix,
+          omit_legacy_called_by_natives=omit_legacy_called_by_natives,
           extra_includes=extra_includes,
           add_natives_macro_definition=add_natives_macro_definition)
     except Exception as e:
@@ -887,14 +899,16 @@ def GenerateFromSource(parser, args, jni_mode):
         package_prefix=args.package_prefix,
         package_prefix_filter=args.package_prefix_filter)
 
-    _WriteHeaders(jni_mode,
-                  jni_objs,
-                  args.shared_header_names,
-                  args.unshared_header_names,
-                  args.output_dir,
-                  include_path_prefix=args.include_path_prefix,
-                  gen_jni_class=gen_jni_class,
-                  extra_includes=args.extra_includes)
+    _WriteHeaders(
+        jni_mode,
+        jni_objs,
+        args.shared_header_names,
+        args.unshared_header_names,
+        args.output_dir,
+        include_path_prefix=args.include_path_prefix,
+        omit_legacy_called_by_natives=args.omit_legacy_called_by_natives,
+        gen_jni_class=gen_jni_class,
+        extra_includes=args.extra_includes)
 
   jni_objs_with_proxy_natives = [x for x in jni_objs if x.proxy_natives]
   # Write .srcjar
@@ -947,11 +961,13 @@ def GenerateFromJar(parser, args, jni_mode):
     sys.stderr.write(f'{e}\n')
     sys.exit(1)
 
-  _WriteHeaders(jni_mode,
-                jni_objs,
-                args.shared_header_names,
-                args.unshared_header_names,
-                args.output_dir,
-                include_path_prefix=args.include_path_prefix,
-                extra_includes=args.extra_includes,
-                add_natives_macro_definition=False)
+  _WriteHeaders(
+      jni_mode,
+      jni_objs,
+      args.shared_header_names,
+      args.unshared_header_names,
+      args.output_dir,
+      include_path_prefix=args.include_path_prefix,
+      omit_legacy_called_by_natives=args.omit_legacy_called_by_natives,
+      extra_includes=args.extra_includes,
+      add_natives_macro_definition=False)
