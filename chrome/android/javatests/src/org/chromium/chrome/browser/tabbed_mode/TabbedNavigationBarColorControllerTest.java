@@ -27,6 +27,7 @@ import androidx.core.graphics.ColorUtils;
 import androidx.test.filters.MediumTest;
 import androidx.test.filters.SmallTest;
 
+import org.hamcrest.Matchers;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -36,6 +37,7 @@ import org.mockito.Mockito;
 import org.chromium.base.ThreadUtils;
 import org.chromium.base.test.util.Batch;
 import org.chromium.base.test.util.CallbackHelper;
+import org.chromium.base.test.util.Criteria;
 import org.chromium.base.test.util.CriteriaHelper;
 import org.chromium.base.test.util.DisabledTest;
 import org.chromium.base.test.util.Features;
@@ -71,6 +73,7 @@ import org.chromium.ui.test.util.DeviceRestriction;
 
 import java.util.List;
 import java.util.concurrent.TimeoutException;
+import java.util.function.IntSupplier;
 
 /** Tests for {@link TabbedNavigationBarColorController}. */
 @RunWith(ChromeJUnit4ClassRunner.class)
@@ -126,32 +129,38 @@ public class TabbedNavigationBarColorControllerTest {
                 : mWindow.getNavigationBarColor();
     }
 
+    private void assertNavigationBarColor(
+            IntSupplier expectedColorSupplier, String failureMessage) {
+        CriteriaHelper.pollUiThread(
+                () ->
+                        Criteria.checkThat(
+                                failureMessage,
+                                getNavigationBarColor(),
+                                Matchers.is(expectedColorSupplier.getAsInt())));
+    }
+
     @Test
     @SmallTest
-    @DisabledTest(message = "crbug.com/419391905")
     public void testToggleOverview() {
         initialize();
 
-        assertEquals(
-                "Navigation bar should match the tab background before entering overview mode.",
-                mActivityTestRule.getActivityTab().getBackgroundColor(),
-                getNavigationBarColor());
+        assertNavigationBarColor(
+                () -> mActivityTestRule.getActivityTab().getBackgroundColor(),
+                "Navigation bar should match the tab background before entering overview mode.");
 
         LayoutTestUtils.startShowingAndWaitForLayout(
                 mActivityTestRule.getActivity().getLayoutManager(), LayoutType.HUB, false);
 
-        assertEquals(
-                "Navigation bar should be colorSurface in overview mode.",
-                mRegularNavigationColor,
-                getNavigationBarColor());
+        assertNavigationBarColor(
+                () -> mRegularNavigationColor,
+                "Navigation bar should be colorSurface in overview mode.");
 
         LayoutTestUtils.startShowingAndWaitForLayout(
                 mActivityTestRule.getActivity().getLayoutManager(), LayoutType.BROWSING, false);
 
-        assertEquals(
-                "Navigation bar should match the tab background after exiting overview mode.",
-                mActivityTestRule.getActivityTab().getBackgroundColor(),
-                getNavigationBarColor());
+        assertNavigationBarColor(
+                () -> mActivityTestRule.getActivityTab().getBackgroundColor(),
+                "Navigation bar should match the tab background after exiting overview mode.");
     }
 
     @Test
@@ -259,8 +268,7 @@ public class TabbedNavigationBarColorControllerTest {
 
         double regularBrightness = ColorUtils.calculateLuminance(mRegularNavigationColor);
         @ColorInt int withScrim = mWindow.getNavigationBarColor();
-        assertNotEquals(
-                mActivityTestRule.getActivityTab().getBackgroundColor(), withScrim);
+        assertNotEquals(mActivityTestRule.getActivityTab().getBackgroundColor(), withScrim);
         assertTrue(regularBrightness > ColorUtils.calculateLuminance(withScrim));
 
         ThreadUtils.runOnUiThreadBlocking(
