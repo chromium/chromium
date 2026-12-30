@@ -106,6 +106,11 @@ BASE_DECLARE_FEATURE(kAimEligibilityServiceDebounce);
 extern const base::FeatureParam<base::TimeDelta>
     kAimEligibilityServiceDebounceDelay;
 
+// If enabled, off-the-record profiles keep cached AIM eligibility responses and
+// manual overrides strictly in memory instead of reading or writing the
+// overlaid regular-profile `PrefService`.
+BASE_DECLARE_FEATURE(kAimEligibilityIsolateOffTheRecordPrefs);
+
 }  // namespace omnibox
 
 #endif  // COMPONENTS_OMNIBOX_BROWSER_AIM_ELIGIBILITY_SERVICE_FEATURES_H_

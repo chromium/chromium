@@ -18,6 +18,7 @@
 #include "base/memory/scoped_refptr.h"
 #include "base/memory/weak_ptr.h"
 #include "base/scoped_observation.h"
+#include "base/time/time.h"
 #include "base/timer/timer.h"
 #include "components/contextual_tasks/public/host_override.h"
 #include "components/keyed_service/core/keyed_service.h"
@@ -398,14 +399,26 @@ class AimEligibilityService
   void OnEligibilityResponseChanged();
 
  private:
-  // Updates `most_recent_response_` and the prefs with `response_proto`.
+  // Updates `most_recent_response_` with `response_proto`, persists it to
+  // `response_prefs_` when non-null, and notifies observers if it changed or is
+  // the first response and none was loaded from `response_prefs_`.
   void UpdateMostRecentResponse(
       const omnibox::AimEligibilityResponse& response_proto,
       EligibilityResponseSource response_source,
       AuthenticationMethod auth_method);
 
-  // Loads `most_recent_response_` from the prefs, if valid.
+  // Loads `most_recent_response_` from `response_prefs_`, if present.
   void LoadMostRecentResponse();
+
+  // Loads the cached eligibility response from `response_prefs_`, or returns
+  // `std::nullopt` when `response_prefs_` is null (isolated off-the-record
+  // profiles) or unset/invalid.
+  std::optional<omnibox::AimEligibilityResponse> LoadResponseFromPrefs() const;
+
+  // Persists `response` to `response_prefs_` (which must be non-null). Returns
+  // true if `kResponsePrefName` changed and will notify observers via
+  // `pref_change_registrar_`, or false if it already held the same value.
+  bool SaveResponseToPrefs(const omnibox::AimEligibilityResponse& response);
 
   // Returns whether the primary account is valid and can be used for OAuth.
   bool HasValidPrimaryAccount() const;
@@ -428,6 +441,20 @@ class AimEligibilityService
   // Returns true if the manual override is active and has not expired.
   // Clears the override if it has expired.
   bool IsManualOverrideActive();
+
+  // Returns the manual override timestamp if active and not expired; clears the
+  // override and returns `std::nullopt` if it has expired.
+  std::optional<base::Time> GetActiveManualOverrideTime();
+
+  // Returns the stored manual override timestamp from `response_prefs_` when
+  // non-null, or from `manual_override_time_` for isolated off-the-record
+  // profiles.
+  std::optional<base::Time> GetManualOverrideTime() const;
+
+  // Sets or clears (`std::nullopt`) the manual override in `response_prefs_`
+  // when non-null, or in `manual_override_time_` for isolated off-the-record
+  // profiles.
+  void SetManualOverride(std::optional<base::Time> override_time);
 
   // Queues a request if the last active account changed.
   void ScheduleServerEligibilityRequestIfNeeded(RequestSource source);
@@ -534,7 +561,15 @@ class AimEligibilityService
       bool response_account_mismatch,
       RequestSource request_source) const;
 
-  const raw_ref<PrefService, DanglingUntriaged> pref_service_;
+  // Read-only view used only for policy prefs (`kAIModeSettings`,
+  // `kThirdPartyAiChatSettings`), which off-the-record profiles intentionally
+  // inherit from the regular profile. Cached eligibility state and manual
+  // overrides are persisted exclusively through `response_prefs_`.
+  const raw_ref<const PrefService, DanglingUntriaged> pref_service_;
+  // Mutable prefs for cached eligibility responses and manual overrides. Null
+  // for isolated off-the-record profiles (active state stays in memory on
+  // `AimEligibilityService`), preventing `OverlayUserPrefStore` bleed-through.
+  raw_ptr<PrefService, DanglingUntriaged> response_prefs_ = nullptr;
   // Outlives `this` due to BCKSF dependency. Can be nullptr in tests.
   raw_ptr<TemplateURLService> template_url_service_;
   const scoped_refptr<network::SharedURLLoaderFactory> url_loader_factory_;
@@ -543,6 +578,10 @@ class AimEligibilityService
 
   bool is_dse_google_ = false;
 
+  // Always observes policy prefs; also observes `kResponsePrefName` when
+  // `response_prefs_` is non-null. Isolated off-the-record profiles skip
+  // `kResponsePrefName` observation and notify directly from
+  // `UpdateMostRecentResponse()`.
   PrefChangeRegistrar pref_change_registrar_;
   base::CallbackListSubscription template_url_service_subscription_;
   base::ScopedObservation<signin::IdentityManager,
@@ -557,6 +596,10 @@ class AimEligibilityService
       EligibilityResponseSource::kDefault;
   AuthenticationMethod most_recent_response_auth_method_ =
       AuthenticationMethod::kNone;
+
+  // In-memory manual override timestamp used only when `response_prefs_` is
+  // null (isolated off-the-record profiles), or `std::nullopt` if inactive.
+  std::optional<base::Time> manual_override_time_;
 
   // The account associated with the most recent response.
   GaiaId most_recent_response_account_;

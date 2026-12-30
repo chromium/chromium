@@ -98,4 +98,7 @@ BASE_FEATURE(kAimEligibilityServiceDebounce, base::FEATURE_ENABLED_BY_DEFAULT);
 const base::FeatureParam<base::TimeDelta> kAimEligibilityServiceDebounceDelay{
     &kAimEligibilityServiceDebounce, "delay", base::Milliseconds(100)};
 
+BASE_FEATURE(kAimEligibilityIsolateOffTheRecordPrefs,
+             base::FEATURE_ENABLED_BY_DEFAULT);
+
 }  // namespace omnibox

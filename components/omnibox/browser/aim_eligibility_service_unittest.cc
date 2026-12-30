@@ -13,26 +13,32 @@
 #include "base/memory/raw_ptr.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/utf_string_conversions.h"
+#include "base/test/bind.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
+#include "base/time/time.h"
 #include "components/contextual_tasks/public/features.h"
 #include "components/contextual_tasks/public/host_override.h"
 #include "components/country_codes/country_codes.h"
 #include "components/google/core/common/search_host_override.h"
 #include "components/omnibox/browser/aim_eligibility_service_features.h"
+#include "components/omnibox/browser/omnibox_prefs.h"
 #include "components/omnibox/common/input_state.h"
+#include "components/prefs/pref_service.h"
 #include "components/prefs/testing_pref_service.h"
 #include "components/search/search.h"
 #include "components/search_engines/search_engines_test_environment.h"
 #include "components/search_engines/template_url_service.h"
 #include "components/signin/public/identity_manager/identity_test_environment.h"
+#include "components/sync_preferences/testing_pref_service_syncable.h"
 #include "components/variations/pref_names.h"
 #include "components/variations/scoped_variations_ids_provider.h"
 #include "google_apis/gaia/google_service_auth_error.h"
 #include "net/base/load_flags.h"
 #include "net/base/url_util.h"
 #include "net/cookies/site_for_cookies.h"
+#include "net/http/http_status_code.h"
 #include "services/network/public/cpp/shared_url_loader_factory.h"
 #include "services/network/public/cpp/weak_wrapper_shared_url_loader_factory.h"
 #include "services/network/test/test_url_loader_factory.h"
@@ -102,6 +108,33 @@ omnibox::AimEligibilityResponse::QueryParam CreateQueryParam(
   param.set_key(key);
   param.set_value(value);
   return param;
+}
+
+constexpr char kResponsePrefName[] =
+    "aim_eligibility_service.aim_eligibility_response";
+constexpr char kManualOverridePrefName[] =
+    "aim_eligibility_service.aim_eligibility_manual_override";
+constexpr char kManualOverrideTimestampPrefName[] =
+    "aim_eligibility_service.aim_eligibility_manual_override_timestamp";
+
+std::string EncodeResponse(const omnibox::AimEligibilityResponse& response) {
+  std::string response_string;
+  response.SerializeToString(&response_string);
+  return base::Base64Encode(response_string);
+}
+
+AimEligibilityService::Configuration OffTheRecordConfiguration() {
+  AimEligibilityService::Configuration configuration;
+  configuration.is_off_the_record = true;
+  return configuration;
+}
+
+// Returns an off-the-record overlay of `regular_prefs`, as Incognito uses.
+std::unique_ptr<PrefService> CreateIncognitoPrefs(
+    sync_preferences::TestingPrefServiceSyncable& regular_prefs) {
+  return regular_prefs.CreateIncognitoPrefService(
+      /*incognito_extension_pref_store=*/nullptr,
+      /*persistent_pref_names=*/{});
 }
 
 }  // namespace
@@ -735,8 +768,16 @@ TEST_F(AimEligibilityServiceTest, ManualOverrideBlocksAutomaticRequests) {
   aim_eligibility_service_->StartServerEligibilityRequestForDebugging();
   EXPECT_EQ(test_url_loader_factory_.NumPending(), 1);
 
-  // After starting a manual request, the override should be cleared,
-  // so subsequent automatic requests should go through.
+  // After starting a manual request, the override should be cleared in memory
+  // and in prefs, so automatic requests go through now and after a restart.
+  EXPECT_FALSE(search_engines_test_environment_.pref_service().GetBoolean(
+      kManualOverridePrefName));
+  test_url_loader_factory_.pending_requests()->clear();
+  aim_eligibility_service_->FetchEligibility(
+      AimEligibilityService::RequestSource::kAimUrlNavigation);
+  EXPECT_EQ(test_url_loader_factory_.NumPending(), 1);
+
+  CreateService();
   test_url_loader_factory_.pending_requests()->clear();
   aim_eligibility_service_->FetchEligibility(
       AimEligibilityService::RequestSource::kAimUrlNavigation);
@@ -766,8 +807,36 @@ TEST_F(AimEligibilityServiceTest, ManualOverrideExpires) {
   EXPECT_EQ(test_url_loader_factory_.NumPending(), 0);
 
   // Fast forward time by another 2 hours (total 25 hours, > 24 hours).
-  // The override should expire and the request should go through.
+  // The override should expire, clear prefs, and allow requests across restart.
   task_environment_.FastForwardBy(base::Hours(2));
+  aim_eligibility_service_->FetchEligibility(
+      AimEligibilityService::RequestSource::kAimUrlNavigation);
+  EXPECT_EQ(test_url_loader_factory_.NumPending(), 1);
+  EXPECT_FALSE(search_engines_test_environment_.pref_service().GetBoolean(
+      kManualOverridePrefName));
+
+  CreateService();
+  test_url_loader_factory_.pending_requests()->clear();
+  aim_eligibility_service_->FetchEligibility(
+      AimEligibilityService::RequestSource::kAimUrlNavigation);
+  EXPECT_EQ(test_url_loader_factory_.NumPending(), 1);
+}
+
+TEST_F(AimEligibilityServiceTest, ExpiredManualOverrideClearedOnRestart) {
+  omnibox::AimEligibilityResponse response;
+  response.set_is_eligible(true);
+  EXPECT_TRUE(aim_eligibility_service_->SetEligibilityResponseForDebugging(
+      EncodeResponse(response)));
+  ASSERT_TRUE(search_engines_test_environment_.pref_service().GetBoolean(
+      kManualOverridePrefName));
+
+  // Fast forward past expiry and restart so the constructor handles expiry.
+  task_environment_.FastForwardBy(base::Hours(25));
+  CreateService();
+
+  EXPECT_FALSE(search_engines_test_environment_.pref_service().GetBoolean(
+      kManualOverridePrefName));
+  test_url_loader_factory_.pending_requests()->clear();
   aim_eligibility_service_->FetchEligibility(
       AimEligibilityService::RequestSource::kAimUrlNavigation);
   EXPECT_EQ(test_url_loader_factory_.NumPending(), 1);
@@ -1305,4 +1374,413 @@ TEST_F(AimEligibilityServiceTest, GetAllowedToolsAndInputs) {
   EXPECT_THAT(aim_eligibility_service_->GetAllowedInputs(),
               testing::ElementsAre(omnibox::InputType::INPUT_TYPE_LENS_IMAGE,
                                    omnibox::InputType::INPUT_TYPE_LENS_FILE));
+}
+
+TEST_F(AimEligibilityServiceTest, NotifiesOnFirstResponseEvenIfDefault) {
+  int notification_count = 0;
+  bool observed_eligible = false;
+  auto subscription =
+      aim_eligibility_service_->RegisterEligibilityChangedCallback(
+          base::BindLambdaForTesting([&]() {
+            ++notification_count;
+            observed_eligible =
+                aim_eligibility_service_->GetMostRecentResponse().is_eligible();
+          }));
+
+  // An empty first response still notifies so observers stop waiting.
+  aim_eligibility_service_->SetAimEligibilityResponse({});
+  EXPECT_EQ(notification_count, 1);
+  EXPECT_FALSE(observed_eligible);
+
+  // An unchanged response does not notify again.
+  aim_eligibility_service_->SetAimEligibilityResponse({});
+  EXPECT_EQ(notification_count, 1);
+
+  // A subsequent differing response notifies with updated state visible.
+  omnibox::AimEligibilityResponse eligible_response;
+  eligible_response.set_is_eligible(true);
+  aim_eligibility_service_->SetAimEligibilityResponse(eligible_response);
+  EXPECT_EQ(notification_count, 2);
+  EXPECT_TRUE(observed_eligible);
+}
+
+TEST_F(AimEligibilityServiceTest,
+       DoesNotRenotifyWhenFillMissingKeysMatchesPreviousResponse) {
+  int notification_count = 0;
+  auto subscription =
+      aim_eligibility_service_->RegisterEligibilityChangedCallback(
+          base::BindLambdaForTesting([&]() { ++notification_count; }));
+
+  // Set only the deprecated `tool` enum so `FillMissingKeys()` populates
+  // `tool_key` in memory.
+  omnibox::AimEligibilityResponse response;
+  response.set_is_eligible(true);
+  response.mutable_searchbox_config()->add_tool_configs()->set_tool(
+      omnibox::ToolMode::TOOL_MODE_GEMINI_PRO);
+
+  aim_eligibility_service_->SetAimEligibilityResponse(response);
+  EXPECT_EQ(notification_count, 1);
+
+  // Setting the same response again should not trigger a duplicate callback.
+  aim_eligibility_service_->SetAimEligibilityResponse(response);
+  EXPECT_EQ(notification_count, 1);
+
+  // A differing response should notify.
+  response.mutable_searchbox_config()->add_tool_configs()->set_tool(
+      omnibox::ToolMode::TOOL_MODE_DEEP_SEARCH);
+  aim_eligibility_service_->SetAimEligibilityResponse(response);
+  EXPECT_EQ(notification_count, 2);
+}
+
+TEST_F(AimEligibilityServiceTest, PersistsResponseAcrossRestart) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures(
+      {omnibox::kAimEnabled, omnibox::kAimServerEligibilityEnabled}, {});
+  CreateService();
+
+  omnibox::AimEligibilityResponse response;
+  response.set_is_eligible(true);
+  response.mutable_searchbox_config()->add_tool_configs()->set_tool(
+      omnibox::ToolMode::TOOL_MODE_DEEP_SEARCH);
+  aim_eligibility_service_->SetAimEligibilityResponse(response);
+
+  // A new service, as after a restart, restores the response from prefs.
+  CreateService();
+  EXPECT_TRUE(aim_eligibility_service_->IsAimEligible());
+  EXPECT_EQ(aim_eligibility_service_->GetMostRecentResponseSource(),
+            AimEligibilityService::EligibilityResponseSource::kPrefs);
+
+  int notification_count = 0;
+  auto subscription =
+      aim_eligibility_service_->RegisterEligibilityChangedCallback(
+          base::BindLambdaForTesting([&]() { ++notification_count; }));
+
+  // An identical refresh matching the pref-loaded response does not notify or
+  // rewrite the pref (even if raw fields differ only by explicit `tool_key`
+  // already filled by `FillMissingKeys()`).
+  const std::string saved_pref =
+      search_engines_test_environment_.pref_service().GetString(
+          kResponsePrefName);
+  omnibox::AimEligibilityResponse key_equivalent_response = response;
+  key_equivalent_response.mutable_searchbox_config()
+      ->mutable_tool_configs(0)
+      ->set_tool_key(omnibox::ToolMode::TOOL_MODE_DEEP_SEARCH);
+  ASSERT_NE(EncodeResponse(key_equivalent_response), saved_pref);
+  aim_eligibility_service_->SetAimEligibilityResponse(key_equivalent_response);
+  EXPECT_EQ(notification_count, 0);
+  EXPECT_EQ(search_engines_test_environment_.pref_service().GetString(
+                kResponsePrefName),
+            saved_pref);
+
+  // A differing refresh notifies.
+  response.set_is_eligible(false);
+  aim_eligibility_service_->SetAimEligibilityResponse(response);
+  EXPECT_EQ(notification_count, 1);
+}
+
+TEST_F(AimEligibilityServiceTest, OffTheRecord_IgnoresRegularProfileState) {
+  aim_eligibility_service_.reset();
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures(
+      {omnibox::kAimEnabled, omnibox::kAimServerEligibilityEnabled,
+       omnibox::kAimEligibilityIsolateOffTheRecordPrefs},
+      {});
+  sync_preferences::TestingPrefServiceSyncable& regular_prefs =
+      search_engines_test_environment_.pref_service();
+  omnibox::AimEligibilityResponse response;
+  response.set_is_eligible(true);
+  regular_prefs.SetString(kResponsePrefName, EncodeResponse(response));
+  regular_prefs.SetBoolean(kManualOverridePrefName, true);
+  regular_prefs.SetTime(kManualOverrideTimestampPrefName, base::Time::Now());
+
+  std::unique_ptr<PrefService> incognito_prefs =
+      CreateIncognitoPrefs(regular_prefs);
+  ASSERT_TRUE(incognito_prefs->GetBoolean(kManualOverridePrefName));
+  MockAimEligibilityServiceForInterception otr_service(
+      *incognito_prefs, search_engines_test_environment_.template_url_service(),
+      test_url_loader_factory_.GetSafeWeakWrapper(),
+      OffTheRecordConfiguration());
+  int notification_count = 0;
+  auto subscription = otr_service.RegisterEligibilityChangedCallback(
+      base::BindLambdaForTesting([&]() { ++notification_count; }));
+
+  // The cached response and manual override are not used.
+  EXPECT_FALSE(otr_service.IsAimEligible());
+  EXPECT_EQ(otr_service.GetMostRecentResponseSource(),
+            AimEligibilityService::EligibilityResponseSource::kDefault);
+  test_url_loader_factory_.pending_requests()->clear();
+  otr_service.FetchEligibility(
+      AimEligibilityService::RequestSource::kAimUrlNavigation);
+  EXPECT_EQ(test_url_loader_factory_.NumPending(), 1);
+
+  // Later regular profile updates are not observed.
+  response.set_is_fusebox_eligible(true);
+  regular_prefs.SetString(kResponsePrefName, EncodeResponse(response));
+  ASSERT_EQ(incognito_prefs->GetString(kResponsePrefName),
+            EncodeResponse(response));
+  EXPECT_EQ(notification_count, 0);
+  EXPECT_FALSE(otr_service.IsAimEligible());
+}
+
+TEST_F(AimEligibilityServiceTest, OffTheRecord_KeepsStateInMemory) {
+  aim_eligibility_service_.reset();
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures(
+      {omnibox::kAimEnabled, omnibox::kAimServerEligibilityEnabled,
+       omnibox::kAimEligibilityIsolateOffTheRecordPrefs},
+      {});
+  std::unique_ptr<PrefService> incognito_prefs =
+      CreateIncognitoPrefs(search_engines_test_environment_.pref_service());
+  MockAimEligibilityServiceForInterception otr_service(
+      *incognito_prefs, search_engines_test_environment_.template_url_service(),
+      test_url_loader_factory_.GetSafeWeakWrapper(),
+      OffTheRecordConfiguration());
+  int notification_count = 0;
+  bool observed_eligible = false;
+  auto subscription = otr_service.RegisterEligibilityChangedCallback(
+      base::BindLambdaForTesting([&]() {
+        ++notification_count;
+        observed_eligible = otr_service.IsAimEligible();
+      }));
+
+  // A debug override updates eligibility and blocks automatic requests.
+  omnibox::AimEligibilityResponse response;
+  response.set_is_eligible(true);
+  EXPECT_TRUE(
+      otr_service.SetEligibilityResponseForDebugging(EncodeResponse(response)));
+  EXPECT_EQ(notification_count, 1);
+  EXPECT_TRUE(observed_eligible);
+  EXPECT_TRUE(otr_service.IsAimEligible());
+  test_url_loader_factory_.pending_requests()->clear();
+  otr_service.FetchEligibility(
+      AimEligibilityService::RequestSource::kAimUrlNavigation);
+  EXPECT_EQ(test_url_loader_factory_.NumPending(), 0);
+
+  // An unchanged response does not notify again.
+  otr_service.SetAimEligibilityResponse(response);
+  EXPECT_EQ(notification_count, 1);
+
+  // A differing response notifies with the updated in-memory state.
+  response.set_is_eligible(false);
+  otr_service.SetAimEligibilityResponse(response);
+  EXPECT_EQ(notification_count, 2);
+  EXPECT_FALSE(observed_eligible);
+  EXPECT_FALSE(otr_service.IsAimEligible());
+
+  // A manual request clears the override.
+  otr_service.StartServerEligibilityRequestForDebugging();
+  EXPECT_EQ(test_url_loader_factory_.NumPending(), 1);
+  test_url_loader_factory_.pending_requests()->clear();
+  otr_service.FetchEligibility(
+      AimEligibilityService::RequestSource::kAimUrlNavigation);
+  EXPECT_EQ(test_url_loader_factory_.NumPending(), 1);
+
+  // Nothing was written. The overlay reads through, so this also covers the
+  // regular profile's prefs.
+  EXPECT_FALSE(incognito_prefs->HasPrefPath(kResponsePrefName));
+  EXPECT_FALSE(incognito_prefs->HasPrefPath(kManualOverridePrefName));
+  EXPECT_FALSE(incognito_prefs->HasPrefPath(kManualOverrideTimestampPrefName));
+}
+
+TEST_F(AimEligibilityServiceTest, OffTheRecord_InheritsAndObservesPolicyPrefs) {
+  aim_eligibility_service_.reset();
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures(
+      {omnibox::kAimEnabled, omnibox::kAimServerEligibilityEnabled,
+       omnibox::kAimEligibilityIsolateOffTheRecordPrefs},
+      {});
+  sync_preferences::TestingPrefServiceSyncable& regular_prefs =
+      search_engines_test_environment_.pref_service();
+  std::unique_ptr<PrefService> incognito_prefs =
+      CreateIncognitoPrefs(regular_prefs);
+  MockAimEligibilityServiceForInterception otr_service(
+      *incognito_prefs, search_engines_test_environment_.template_url_service(),
+      test_url_loader_factory_.GetSafeWeakWrapper(),
+      OffTheRecordConfiguration());
+
+  omnibox::AimEligibilityResponse response;
+  response.set_is_eligible(true);
+  otr_service.SetAimEligibilityResponse(response);
+  ASSERT_TRUE(otr_service.IsAimEligible());
+  ASSERT_TRUE(otr_service.IsAimAllowedByFeatureAndPolicy());
+  ASSERT_TRUE(otr_service.IsAimAllowedByThirdPartyPolicy());
+
+  int notification_count = 0;
+  auto subscription = otr_service.RegisterEligibilityChangedCallback(
+      base::BindLambdaForTesting([&]() { ++notification_count; }));
+
+  // Policy changes on the regular profile propagate to off-the-record via
+  // `pref_service_` and fire observer callbacks.
+  regular_prefs.SetInteger(omnibox::kAIModeSettings, 1);
+  EXPECT_EQ(notification_count, 1);
+  EXPECT_FALSE(otr_service.IsAimAllowedByFeatureAndPolicy());
+  EXPECT_FALSE(otr_service.IsAimEligible());
+
+  regular_prefs.SetInteger(omnibox::kThirdPartyAiChatSettings, 1);
+  EXPECT_EQ(notification_count, 2);
+  EXPECT_FALSE(otr_service.IsAimAllowedByThirdPartyPolicy());
+}
+
+TEST_F(AimEligibilityServiceTest,
+       OffTheRecord_ServerResponseLogsChangesAgainstInMemoryState) {
+  aim_eligibility_service_.reset();
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures(
+      {omnibox::kAimEnabled, omnibox::kAimServerEligibilityEnabled,
+       omnibox::kAimEligibilityIsolateOffTheRecordPrefs},
+      {});
+  sync_preferences::TestingPrefServiceSyncable& regular_prefs =
+      search_engines_test_environment_.pref_service();
+  omnibox::AimEligibilityResponse cached_regular_response;
+  cached_regular_response.set_is_eligible(true);
+  const std::string original_regular_pref =
+      EncodeResponse(cached_regular_response);
+  regular_prefs.SetString(kResponsePrefName, original_regular_pref);
+
+  std::unique_ptr<PrefService> incognito_prefs =
+      CreateIncognitoPrefs(regular_prefs);
+  MockAimEligibilityServiceForInterception otr_service(
+      *incognito_prefs, search_engines_test_environment_.template_url_service(),
+      test_url_loader_factory_.GetSafeWeakWrapper(),
+      OffTheRecordConfiguration());
+  int notification_count = 0;
+  auto subscription = otr_service.RegisterEligibilityChangedCallback(
+      base::BindLambdaForTesting([&]() { ++notification_count; }));
+
+  base::HistogramTester histogram_tester;
+  omnibox::AimEligibilityResponse server_response;
+  server_response.set_is_eligible(true);
+  std::string serialized_response;
+  server_response.SerializeToString(&serialized_response);
+
+  // First OTR server response compares against OTR's default false state, not
+  // the regular profile's cached pref.
+  test_url_loader_factory_.pending_requests()->clear();
+  otr_service.FetchEligibility(
+      AimEligibilityService::RequestSource::kAimUrlNavigation);
+  ASSERT_EQ(test_url_loader_factory_.NumPending(), 1);
+  test_url_loader_factory_.SimulateResponseForPendingRequest(
+      test_url_loader_factory_.GetPendingRequest(0)->request.url.spec(),
+      serialized_response, net::HTTP_OK);
+
+  EXPECT_EQ(otr_service.GetMostRecentResponseSource(),
+            AimEligibilityService::EligibilityResponseSource::kServer);
+  EXPECT_TRUE(otr_service.IsAimEligible());
+  EXPECT_EQ(notification_count, 1);
+  histogram_tester.ExpectBucketCount(
+      "Omnibox.AimEligibility.EligibilityResponseChange.is_eligible", true, 1);
+  histogram_tester.ExpectBucketCount(
+      "Omnibox.AimEligibility.EligibilityResponseChange.is_eligible", false, 0);
+  EXPECT_EQ(regular_prefs.GetString(kResponsePrefName), original_regular_pref);
+
+  // A second identical OTR server response compares against OTR's in-memory
+  // true state and does not re-notify.
+  test_url_loader_factory_.pending_requests()->clear();
+  otr_service.FetchEligibility(
+      AimEligibilityService::RequestSource::kAimUrlNavigation);
+  ASSERT_EQ(test_url_loader_factory_.NumPending(), 1);
+  test_url_loader_factory_.SimulateResponseForPendingRequest(
+      test_url_loader_factory_.GetPendingRequest(0)->request.url.spec(),
+      serialized_response, net::HTTP_OK);
+
+  EXPECT_EQ(notification_count, 1);
+  histogram_tester.ExpectBucketCount(
+      "Omnibox.AimEligibility.EligibilityResponseChange.is_eligible", true, 1);
+  histogram_tester.ExpectBucketCount(
+      "Omnibox.AimEligibility.EligibilityResponseChange.is_eligible", false, 1);
+}
+
+TEST_F(AimEligibilityServiceTest, OffTheRecord_KillSwitchRestoresPrefFallback) {
+  aim_eligibility_service_.reset();
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures(
+      {omnibox::kAimEnabled, omnibox::kAimServerEligibilityEnabled},
+      {omnibox::kAimEligibilityIsolateOffTheRecordPrefs});
+  sync_preferences::TestingPrefServiceSyncable& regular_prefs =
+      search_engines_test_environment_.pref_service();
+  omnibox::AimEligibilityResponse response;
+  response.set_is_eligible(true);
+  regular_prefs.SetString(kResponsePrefName, EncodeResponse(response));
+  regular_prefs.SetBoolean(kManualOverridePrefName, true);
+  regular_prefs.SetTime(kManualOverrideTimestampPrefName, base::Time::Now());
+
+  std::unique_ptr<PrefService> incognito_prefs =
+      CreateIncognitoPrefs(regular_prefs);
+  MockAimEligibilityServiceForInterception otr_service(
+      *incognito_prefs, search_engines_test_environment_.template_url_service(),
+      test_url_loader_factory_.GetSafeWeakWrapper(),
+      OffTheRecordConfiguration());
+
+  EXPECT_TRUE(otr_service.IsAimEligible());
+  EXPECT_EQ(otr_service.GetMostRecentResponseSource(),
+            AimEligibilityService::EligibilityResponseSource::kPrefs);
+  test_url_loader_factory_.pending_requests()->clear();
+  otr_service.FetchEligibility(
+      AimEligibilityService::RequestSource::kAimUrlNavigation);
+  EXPECT_EQ(test_url_loader_factory_.NumPending(), 0);
+
+  // Live `kResponsePrefName` observation is also restored on kill-switch
+  // rollback.
+  int notification_count = 0;
+  auto subscription = otr_service.RegisterEligibilityChangedCallback(
+      base::BindLambdaForTesting([&]() { ++notification_count; }));
+  response.set_is_fusebox_eligible(true);
+  regular_prefs.SetString(kResponsePrefName, EncodeResponse(response));
+  EXPECT_EQ(notification_count, 1);
+
+  // Live manual-override pref reads are also restored (clearing the pref after
+  // construction immediately re-enables automatic fetches).
+  regular_prefs.SetBoolean(kManualOverridePrefName, false);
+  test_url_loader_factory_.pending_requests()->clear();
+  otr_service.FetchEligibility(
+      AimEligibilityService::RequestSource::kAimUrlNavigation);
+  EXPECT_EQ(test_url_loader_factory_.NumPending(), 1);
+}
+
+TEST_F(AimEligibilityServiceTest,
+       NotifiesOnFirstDefaultResponseWhenEmptyPrefExists) {
+  aim_eligibility_service_.reset();
+  sync_preferences::TestingPrefServiceSyncable& prefs =
+      search_engines_test_environment_.pref_service();
+  // Simulate a prior run that persisted an empty default proto (`""`).
+  prefs.SetString(kResponsePrefName, "");
+
+  MockAimEligibilityServiceForInterception service(
+      prefs, search_engines_test_environment_.template_url_service(),
+      test_url_loader_factory_.GetSafeWeakWrapper());
+  EXPECT_EQ(service.GetMostRecentResponseSource(),
+            AimEligibilityService::EligibilityResponseSource::kDefault);
+
+  int notification_count = 0;
+  auto subscription = service.RegisterEligibilityChangedCallback(
+      base::BindLambdaForTesting([&]() { ++notification_count; }));
+
+  // First response equals the default proto (`""` == existing pref), so
+  // `PrefChangeRegistrar` will not fire, yet observers must still be notified.
+  service.SetAimEligibilityResponse(omnibox::AimEligibilityResponse());
+  EXPECT_EQ(notification_count, 1);
+  EXPECT_EQ(service.GetMostRecentResponseSource(),
+            AimEligibilityService::EligibilityResponseSource::kUser);
+
+  // A subsequent identical default response does not re-notify.
+  service.SetAimEligibilityResponse(omnibox::AimEligibilityResponse());
+  EXPECT_EQ(notification_count, 1);
+}
+
+TEST_F(AimEligibilityServiceTest,
+       SkipsPrefReadsWithoutTemplateUrlServiceOrWhenDisabled) {
+  TestingPrefServiceSimple unregistered_prefs;
+  MockAimEligibilityServiceForInterception null_turl_service(
+      unregistered_prefs, /*template_url_service=*/nullptr,
+      test_url_loader_factory_.GetSafeWeakWrapper());
+  EXPECT_EQ(null_turl_service.GetMostRecentResponseSource(),
+            AimEligibilityService::EligibilityResponseSource::kDefault);
+
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(omnibox::kAimEnabled);
+  MockAimEligibilityServiceForInterception disabled_service(
+      unregistered_prefs,
+      search_engines_test_environment_.template_url_service(),
+      test_url_loader_factory_.GetSafeWeakWrapper());
+  EXPECT_FALSE(disabled_service.IsAimEligible());
 }

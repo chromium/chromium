@@ -8,8 +8,10 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <utility>
 
 #include "base/base64.h"
+#include "base/check.h"
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/logging.h"
@@ -183,24 +185,6 @@ bool ParseResponseString(const std::string& response_string,
   return true;
 }
 
-// Reads `kResponsePrefName` and parses it into `response_proto`. Does not
-// modify `response_proto` if parsing fails. Returns false on failure.
-bool GetResponseFromPrefs(const PrefService* prefs,
-                          omnibox::AimEligibilityResponse* response_proto) {
-  std::string encoded_response = prefs->GetString(kResponsePrefName);
-  if (encoded_response.empty()) {
-    return false;
-  }
-  std::string response_string;
-  if (!base::Base64Decode(encoded_response, &response_string)) {
-    return false;
-  }
-  if (!ParseResponseString(response_string, response_proto)) {
-    return false;
-  }
-  return true;
-}
-
 // Determines whether the specified tool mode is permitted based on the
 // allowed tools list within the `SearchboxConfig`.
 bool IsToolAllowed(const omnibox::SearchboxConfig& config,
@@ -328,19 +312,27 @@ AimEligibilityService::AimEligibilityService(
       url_loader_factory_(url_loader_factory),
       identity_manager_(identity_manager),
       configuration_(std::move(configuration)) {
-  if (!base::FeatureList::IsEnabled(omnibox::kAimEnabled)) {
+  if (!base::FeatureList::IsEnabled(omnibox::kAimEnabled) ||
+      !template_url_service_) {
     return;
   }
 
-  if (!template_url_service_) {
-    return;
+  const bool isolate_otr_prefs =
+      configuration_.is_off_the_record &&
+      base::FeatureList::IsEnabled(
+          omnibox::kAimEligibilityIsolateOffTheRecordPrefs);
+  if (!isolate_otr_prefs) {
+    response_prefs_ = &pref_service;
   }
 
-  pref_change_registrar_.Init(&pref_service_.get());
-  pref_change_registrar_.Add(
-      kResponsePrefName,
-      base::BindRepeating(&AimEligibilityService::OnEligibilityResponseChanged,
-                          weak_factory_.GetWeakPtr()));
+  pref_change_registrar_.Init(&pref_service);
+  if (response_prefs_) {
+    pref_change_registrar_.Add(
+        kResponsePrefName,
+        base::BindRepeating(
+            &AimEligibilityService::OnEligibilityResponseChanged,
+            weak_factory_.GetWeakPtr()));
+  }
   pref_change_registrar_.Add(
       omnibox::kAIModeSettings,
       base::BindRepeating(&AimEligibilityService::OnPolicyChanged,
@@ -355,12 +347,10 @@ AimEligibilityService::AimEligibilityService(
 
   LoadMostRecentResponse();
 
-  if (IsManualOverrideActive()) {
-    base::Time override_time =
-        pref_service_->GetTime(kManualOverrideTimestampPrefName);
+  if (std::optional<base::Time> override_time = GetActiveManualOverrideTime()) {
     LOG(WARNING) << "AIM eligibility manual override is active. "
                  << "Automatic background requests are disabled. "
-                 << "It will expire on " << (override_time + base::Hours(24));
+                 << "It will expire on " << (*override_time + base::Hours(24));
   }
 
   bool startup_request_enabled =
@@ -785,8 +775,7 @@ AimEligibilityService::GetMostRecentResponseAuthMethod() const {
 }
 
 void AimEligibilityService::StartServerEligibilityRequestForDebugging() {
-  pref_service_->SetBoolean(kManualOverridePrefName, false);
-  pref_service_->SetTime(kManualOverrideTimestampPrefName, base::Time());
+  SetManualOverride(std::nullopt);
   StartServerEligibilityRequest(RequestSource::kUser, GetLocale());
 }
 
@@ -804,10 +793,9 @@ bool AimEligibilityService::SetEligibilityResponseForDebugging(
   if (!ParseResponseString(response_string, &response_proto)) {
     return false;
   }
+  SetManualOverride(base::Time::Now());
   UpdateMostRecentResponse(response_proto, EligibilityResponseSource::kUser,
                            AuthenticationMethod::kNone);
-  pref_service_->SetBoolean(kManualOverridePrefName, true);
-  pref_service_->SetTime(kManualOverrideTimestampPrefName, base::Time::Now());
   return true;
 }
 
@@ -1011,55 +999,120 @@ void AimEligibilityService::UpdateMostRecentResponse(
     const omnibox::AimEligibilityResponse& response_proto,
     EligibilityResponseSource response_source,
     AuthenticationMethod auth_method) {
-  // Read the old response from prefs before updating it to log changes below.
-  omnibox::AimEligibilityResponse old_response;
-  GetResponseFromPrefs(&pref_service_.get(), &old_response);
-
-  // Update the in-memory state before updating the prefs. Writing to prefs may
-  // notify subscribers synchronously. This ensures the in-memory state is
-  // correct.
-  most_recent_response_ = response_proto;
+  const omnibox::AimEligibilityResponse old_response =
+      std::exchange(most_recent_response_, response_proto);
   if (most_recent_response_.has_searchbox_config()) {
     omnibox::FillMissingKeys(*most_recent_response_.mutable_searchbox_config());
   }
-  most_recent_response_source_ = response_source;
+  const EligibilityResponseSource old_source =
+      std::exchange(most_recent_response_source_, response_source);
   most_recent_response_auth_method_ = auth_method;
 
-  // Update the prefs.
-  std::string response_string;
-  response_proto.SerializeToString(&response_string);
-  std::string encoded_response = base::Base64Encode(response_string);
-  pref_service_->SetString(kResponsePrefName, encoded_response);
+  // Check whether the post-`FillMissingKeys()` response changed first so
+  // identical refreshes avoid base64-encoding, writing to prefs, and notifying
+  // observers. Still update and notify on the first response if none was loaded
+  // from `response_prefs_`, even if it equals the default proto.
+  const bool should_update =
+      old_source == EligibilityResponseSource::kDefault ||
+      most_recent_response_.SerializeAsString() !=
+          old_response.SerializeAsString();
+  if (should_update) {
+    // Writing a changed value to `kResponsePrefName` fires
+    // `OnEligibilityResponseChanged()` synchronously via
+    // `pref_change_registrar_`; notify directly if `response_prefs_` is null
+    // or already held the exact encoded value (e.g., an existing empty pref).
+    if (!response_prefs_ || !SaveResponseToPrefs(response_proto)) {
+      OnEligibilityResponseChanged();
+    }
+  }
 
   // Log changes.
-  LogEligibilityResponseChanges(old_response, response_proto);
+  LogEligibilityResponseChanges(old_response, most_recent_response_);
 }
 
 bool AimEligibilityService::IsManualOverrideActive() {
-  if (!pref_service_->GetBoolean(kManualOverridePrefName)) {
-    return false;
+  return GetActiveManualOverrideTime().has_value();
+}
+
+std::optional<base::Time> AimEligibilityService::GetActiveManualOverrideTime() {
+  std::optional<base::Time> override_time = GetManualOverrideTime();
+  if (!override_time) {
+    return std::nullopt;
   }
-  base::Time override_time =
-      pref_service_->GetTime(kManualOverrideTimestampPrefName);
-  if (base::Time::Now() - override_time > base::Hours(24)) {
-    pref_service_->SetBoolean(kManualOverridePrefName, false);
-    pref_service_->SetTime(kManualOverrideTimestampPrefName, base::Time());
-    return false;
+  if (base::Time::Now() - *override_time > base::Hours(24)) {
+    SetManualOverride(std::nullopt);
+    return std::nullopt;
   }
-  return true;
+  return override_time;
+}
+
+std::optional<base::Time> AimEligibilityService::GetManualOverrideTime() const {
+  if (!response_prefs_) {
+    return manual_override_time_;
+  }
+  if (!response_prefs_->GetBoolean(kManualOverridePrefName)) {
+    return std::nullopt;
+  }
+  return response_prefs_->GetTime(kManualOverrideTimestampPrefName);
+}
+
+void AimEligibilityService::SetManualOverride(
+    std::optional<base::Time> override_time) {
+  if (!response_prefs_) {
+    manual_override_time_ = override_time;
+    return;
+  }
+  response_prefs_->SetBoolean(kManualOverridePrefName,
+                              override_time.has_value());
+  response_prefs_->SetTime(kManualOverrideTimestampPrefName,
+                           override_time.value_or(base::Time()));
 }
 
 void AimEligibilityService::LoadMostRecentResponse() {
-  omnibox::AimEligibilityResponse prefs_response;
-  if (!GetResponseFromPrefs(&pref_service_.get(), &prefs_response)) {
+  std::optional<omnibox::AimEligibilityResponse> stored_response =
+      LoadResponseFromPrefs();
+  if (!stored_response) {
     return;
   }
 
-  most_recent_response_ = prefs_response;
+  most_recent_response_ = std::move(*stored_response);
   if (most_recent_response_.has_searchbox_config()) {
     omnibox::FillMissingKeys(*most_recent_response_.mutable_searchbox_config());
   }
   most_recent_response_source_ = EligibilityResponseSource::kPrefs;
+}
+
+std::optional<omnibox::AimEligibilityResponse>
+AimEligibilityService::LoadResponseFromPrefs() const {
+  if (!response_prefs_) {
+    return std::nullopt;
+  }
+  const std::string& encoded_response =
+      response_prefs_->GetString(kResponsePrefName);
+  std::string response_string;
+  omnibox::AimEligibilityResponse response_proto;
+  if (encoded_response.empty() ||
+      !base::Base64Decode(encoded_response, &response_string) ||
+      !ParseResponseString(response_string, &response_proto)) {
+    return std::nullopt;
+  }
+  return response_proto;
+}
+
+bool AimEligibilityService::SaveResponseToPrefs(
+    const omnibox::AimEligibilityResponse& response) {
+  CHECK(response_prefs_);
+  std::string response_string;
+  response.SerializeToString(&response_string);
+  std::string encoded_response = base::Base64Encode(response_string);
+  const bool pref_unchanged =
+      response_prefs_->HasPrefPath(kResponsePrefName) &&
+      response_prefs_->GetString(kResponsePrefName) == encoded_response;
+  if (pref_unchanged) {
+    return false;
+  }
+  response_prefs_->SetString(kResponsePrefName, encoded_response);
+  return true;
 }
 
 GURL AimEligibilityService::GetRequestUrl(

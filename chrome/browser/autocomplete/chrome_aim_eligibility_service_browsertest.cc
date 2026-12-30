@@ -11,6 +11,7 @@
 #include <tuple>
 #include <vector>
 
+#include "base/base64.h"
 #include "base/callback_list.h"
 #include "base/check.h"
 #include "base/functional/bind.h"
@@ -1213,6 +1214,67 @@ IN_PROC_BROWSER_TEST_F(ChromeAimEligibilityServiceOffTheRecordBrowserTest,
   ASSERT_TRUE(otr_service);
   EXPECT_NE(service, otr_service);
   EXPECT_FALSE(otr_service->IsCreateImagesEligible());
+}
+
+class ChromeAimEligibilityServiceOffTheRecordIsolationBrowserTest
+    : public AimEligibilityTestBase {
+ public:
+  ChromeAimEligibilityServiceOffTheRecordIsolationBrowserTest() = default;
+  ~ChromeAimEligibilityServiceOffTheRecordIsolationBrowserTest() override =
+      default;
+
+ protected:
+  void SetUp() override {
+    feature_list_.InitWithFeatures(
+        // Enabled features.
+        {omnibox::kAimEnabled, omnibox::kAimServerEligibilityEnabled,
+         omnibox::kAimEligibilityIsolateOffTheRecordPrefs},
+        // Disabled features.
+        {contextual_tasks::kContextualTasks,
+         omnibox::kAimServerRequestOnStartupEnabled});
+    InProcessBrowserTest::SetUp();
+  }
+
+  void SetUpOnMainThread() override {
+    SetUpDefaultSearchEngine(GetProfile(), /*is_google_dse=*/true);
+
+    AimEligibilityTestBase::SetUpOnMainThread();
+  }
+
+ private:
+  base::test::ScopedFeatureList feature_list_;
+};
+
+IN_PROC_BROWSER_TEST_F(
+    ChromeAimEligibilityServiceOffTheRecordIsolationBrowserTest,
+    OffTheRecordDoesNotInheritCachedEligibilityFromRegularProfile) {
+  auto* service = GetAimEligibilityService(GetProfile());
+  ASSERT_TRUE(service);
+
+  omnibox::AimEligibilityResponse response;
+  response.set_is_eligible(true);
+  std::string serialized;
+  ASSERT_TRUE(response.SerializeToString(&serialized));
+  ASSERT_TRUE(service->SetEligibilityResponseForDebugging(
+      base::Base64Encode(serialized)));
+  ASSERT_TRUE(service->IsAimEligible());
+
+  Profile* otr_profile = GetProfile()->GetPrimaryOTRProfile(
+      /*create_if_needed=*/true);
+  auto* otr_service = GetAimEligibilityService(otr_profile);
+  ASSERT_TRUE(otr_service);
+  EXPECT_NE(service, otr_service);
+
+  // Off-the-record does not inherit the regular profile's cached eligibility.
+  EXPECT_EQ(otr_service->GetMostRecentResponseSource(),
+            AimEligibilityService::EligibilityResponseSource::kDefault);
+  EXPECT_FALSE(otr_service->IsAimEligible());
+
+  // Off-the-record still inherits enterprise policy prefs from the regular
+  // profile.
+  EXPECT_TRUE(otr_service->IsAimAllowedByFeatureAndPolicy());
+  GetProfile()->GetPrefs()->SetInteger(omnibox::kAIModeSettings, 1);
+  EXPECT_FALSE(otr_service->IsAimAllowedByFeatureAndPolicy());
 }
 
 class ChromeAimEligibilityServiceOAuthBrowserTest
