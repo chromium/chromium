@@ -237,8 +237,8 @@ export class ContextualEntrypointAndMenuElement extends
 
   /**
    * Synchronously returns the `#entrypoint` button the menu is anchored to, or
-   * null if not rendered yet. Prefer `getEntrypoint()` when awaiting initial
-   * render.
+   * null if not rendered yet. Must be called after the element is connected.
+   * Prefer `getEntrypoint()` when awaiting initial render.
    */
   getMenuAnchor(): HTMLElement|null {
     return this.getEntrypointElements_().entrypoint || null;
@@ -300,7 +300,7 @@ export class ContextualEntrypointAndMenuElement extends
 
   private getEntrypointElements_(): EntrypointElements {
     const entrypointButton =
-        this.shadowRoot?.querySelector<ContextualEntrypointButtonElement>(
+        this.shadowRoot.querySelector<ContextualEntrypointButtonElement>(
             '#entrypointButton');
     const entrypoint =
         entrypointButton?.shadowRoot?.querySelector<HTMLElement>('#entrypoint');

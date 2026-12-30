@@ -327,7 +327,7 @@ export class ComposeboxMatchElement extends CrLitElement {
   }
 
   isRemoveButtonFocused(): boolean {
-    return this.shadowRoot?.activeElement === this.$.remove;
+    return this.shadowRoot.activeElement === this.$.remove;
   }
 
   /**

@@ -190,7 +190,7 @@ export class ComposeboxElement extends ComposeboxEmbedderMixin
   }
 
   override getActiveElement(): Element|null {
-    return this.shadowRoot?.activeElement || null;
+    return this.shadowRoot.activeElement;
   }
 
   override getPageHandler(): PageHandlerRemote {
@@ -207,14 +207,13 @@ export class ComposeboxElement extends ComposeboxEmbedderMixin
 
   override getContextEntrypointElement(): ContextualEntrypointButtonElement|
       ContextualEntrypointAndMenuElement|null {
-    return this.shadowRoot?.querySelector<ContextualEntrypointButtonElement|
-                                          ContextualEntrypointAndMenuElement>(
-               '#contextEntrypoint') ||
-        null;
+    return this.shadowRoot.querySelector<ContextualEntrypointButtonElement|
+                                         ContextualEntrypointAndMenuElement>(
+        '#contextEntrypoint');
   }
 
   override getLensButtonElement(): HTMLElement|null {
-    return this.shadowRoot?.querySelector('#lensIcon') || null;
+    return this.shadowRoot.querySelector('#lensIcon');
   }
 
   override getInputElement(): ComposeboxInputElement {

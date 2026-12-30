@@ -257,7 +257,7 @@ export class
   }
 
   override getActiveElement(): Element|null {
-    return this.shadowRoot?.activeElement || null;
+    return this.shadowRoot.activeElement;
   }
 
   override getInputElement(): ComposeboxInputElement {
@@ -270,13 +270,12 @@ export class
 
   override getContextEntrypointElement(): ContextualEntrypointAndMenuElement|
       null {
-    return this.shadowRoot?.querySelector<ContextualEntrypointAndMenuElement>(
-               '#contextEntrypoint') ||
-        null;
+    return this.shadowRoot.querySelector<ContextualEntrypointAndMenuElement>(
+        '#contextEntrypoint');
   }
 
   override getLensButtonElement(): HTMLElement|null {
-    return this.shadowRoot?.querySelector('#lensIcon') || null;
+    return this.shadowRoot.querySelector('#lensIcon');
   }
 
   override computeVoiceSearchCoherenceEnabled(): boolean {
@@ -359,7 +358,7 @@ export class
   private syncCarouselResizeObserver_() {
     this.tearDownCarouselResizeObserver_();
     const carousel =
-        this.shadowRoot?.querySelector<ComposeboxFileCarouselElement>(
+        this.shadowRoot.querySelector<ComposeboxFileCarouselElement>(
             '#carousel');
     if (!this.isConnected || !carousel) {
       return;
@@ -753,7 +752,7 @@ export class
       return null;
     }
     const carousel =
-        this.shadowRoot?.querySelector<ComposeboxFileCarouselElement>(
+        this.shadowRoot.querySelector<ComposeboxFileCarouselElement>(
             '#carousel');
     if (!carousel) {
       return null;

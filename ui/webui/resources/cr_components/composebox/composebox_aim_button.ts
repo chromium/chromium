@@ -86,11 +86,11 @@ export class ComposeboxAimButtonElement extends CrLitElement {
   }
 
   override focus() {
-    this.$.button?.focus();
+    this.$.button.focus();
   }
 
   override blur() {
-    this.$.button?.blur();
+    this.$.button.blur();
   }
 
   // Enter state (even with X configured) and exit state without X show the

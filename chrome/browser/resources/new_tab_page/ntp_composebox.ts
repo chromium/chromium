@@ -173,7 +173,7 @@ export class NtpComposeboxElement extends ComposeboxEmbedderMixin
   }
 
   override getActiveElement(): Element|null {
-    return this.shadowRoot?.activeElement || null;
+    return this.shadowRoot.activeElement;
   }
 
   override getInputElement(): ComposeboxInputElement {
@@ -186,9 +186,8 @@ export class NtpComposeboxElement extends ComposeboxEmbedderMixin
 
   override getContextEntrypointElement(): ContextualEntrypointAndMenuElement|
       null {
-    return this.shadowRoot?.querySelector<ContextualEntrypointAndMenuElement>(
-               '#contextEntrypoint') ||
-        null;
+    return this.shadowRoot.querySelector<ContextualEntrypointAndMenuElement>(
+        '#contextEntrypoint');
   }
 
   override getFileInputsElement(): ComposeboxFileInputsElement|null {

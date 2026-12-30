@@ -191,7 +191,7 @@ export class ComposeboxInputElement extends I18nMixinLit
           } else {
             inputEl.innerText = text;
           }
-          if (this.shadowRoot?.activeElement === inputEl) {
+          if (this.shadowRoot.activeElement === inputEl) {
             setCaretToEnd(inputEl, this.shadowRoot);
           }
         }
@@ -209,7 +209,7 @@ export class ComposeboxInputElement extends I18nMixinLit
       }
       if (changedProperties.has('disableCaretColorAnimation') &&
           !this.disableCaretColorAnimation &&
-          this.shadowRoot?.activeElement === inputEl) {
+          this.shadowRoot.activeElement === inputEl) {
         this.shadowRoot.getElementById('caret')?.classList.add('caret-visible');
       }
       this.updateMirrorAndCaret_();
@@ -745,7 +745,7 @@ export class ComposeboxInputElement extends I18nMixinLit
       return this.input ? this.input.length : 0;
     }
     const input = this.inputElement;
-    const isFocused = this.shadowRoot?.activeElement === input;
+    const isFocused = this.shadowRoot.activeElement === input;
     if (!isFocused) {
       return this.input ? this.input.length : 0;
     }

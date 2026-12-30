@@ -415,7 +415,7 @@ export class OmniboxComposeboxElement extends ComposeboxEmbedderMixin
   }
 
   override getActiveElement(): Element|null {
-    return this.shadowRoot?.activeElement || null;
+    return this.shadowRoot.activeElement;
   }
 
   override getDropdownElement(): ComposeboxDropdownElement {
@@ -440,10 +440,9 @@ export class OmniboxComposeboxElement extends ComposeboxEmbedderMixin
 
   override getContextEntrypointElement(): ContextualEntrypointButtonElement|
       ContextualEntrypointAndMenuElement|null {
-    return this.shadowRoot?.querySelector<ContextualEntrypointButtonElement|
-                                          ContextualEntrypointAndMenuElement>(
-               '#contextEntrypoint') ||
-        null;
+    return this.shadowRoot.querySelector<ContextualEntrypointButtonElement|
+                                         ContextualEntrypointAndMenuElement>(
+        '#contextEntrypoint');
   }
 
   // ===========================================================================

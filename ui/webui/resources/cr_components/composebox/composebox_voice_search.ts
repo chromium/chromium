@@ -481,7 +481,7 @@ export class ComposeboxVoiceSearchElement extends
     if (changedProperties.has('transcript_') ||
         changedProperties.has('audioWaveEnabled') ||
         changedProperties.has('liveTranscriptEnabled')) {
-      const input = this.shadowRoot?.querySelector<HTMLElement>('#input');
+      const input = this.shadowRoot.querySelector<HTMLElement>('#input');
       if (input && this.audioWaveEnabled && this.liveTranscriptEnabled) {
         input.scrollTop = input.scrollHeight;
         const lines = !this.transcript_ ?

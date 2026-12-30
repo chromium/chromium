@@ -46,14 +46,14 @@ export class ComposeboxFileInputsElement extends CrLitElement {
     if (this.disableFileInputs) {
       return;
     }
-    this.shadowRoot?.querySelector<HTMLInputElement>('#fileInput')?.click();
+    this.shadowRoot.querySelector<HTMLInputElement>('#fileInput')?.click();
   }
 
   openImagePicker() {
     if (this.disableFileInputs) {
       return;
     }
-    this.shadowRoot?.querySelector<HTMLInputElement>('#imageInput')?.click();
+    this.shadowRoot.querySelector<HTMLInputElement>('#imageInput')?.click();
   }
 
   protected onFileChange_(e: Event) {

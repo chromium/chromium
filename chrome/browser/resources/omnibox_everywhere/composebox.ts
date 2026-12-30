@@ -223,7 +223,7 @@ export class OmniboxEverywhereComposeboxElement extends
     super.firstUpdated(changedProperties);
     this.focusInput();
     const lensButton =
-        this.shadowRoot?.querySelector<HTMLElement>('#lensSearchButton');
+        this.shadowRoot.querySelector<HTMLElement>('#lensSearchButton');
     if (lensButton) {
       this.registerHelpBubble(
           'kOmniboxEverywhereLensButtonElementId', lensButton, {
@@ -417,9 +417,8 @@ export class OmniboxEverywhereComposeboxElement extends
   }
 
   private getScreenshotMenu_(): CrActionMenuElement|null {
-    return this.shadowRoot?.querySelector<CrActionMenuElement>(
-               '#screenshotMenu') ||
-        null;
+    return this.shadowRoot.querySelector<CrActionMenuElement>(
+        '#screenshotMenu');
   }
 
   private closeContextMenu_() {
@@ -466,7 +465,7 @@ export class OmniboxEverywhereComposeboxElement extends
   }
 
   override getActiveElement(): Element|null {
-    return this.shadowRoot?.activeElement || null;
+    return this.shadowRoot.activeElement;
   }
 
   override getDropdownElement(): ComposeboxDropdownElement {
@@ -491,10 +490,9 @@ export class OmniboxEverywhereComposeboxElement extends
 
   override getContextEntrypointElement(): ContextualEntrypointAndMenuElement
       |ContextualEntrypointButtonElement|null {
-    return this.shadowRoot?.querySelector<ContextualEntrypointAndMenuElement|
-                                          ContextualEntrypointButtonElement>(
-               '#contextEntrypoint') ||
-        null;
+    return this.shadowRoot.querySelector<ContextualEntrypointAndMenuElement|
+                                         ContextualEntrypointButtonElement>(
+        '#contextEntrypoint');
   }
 
   // File inputs remain active even when `showMenuOnClick` is false (native

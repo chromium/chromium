@@ -861,10 +861,10 @@ export const ComposeboxEmbedderMixin =
         onVoicePermissionChanged(e: CustomEvent<VoicePermissionPromptState>) {
           e.preventDefault();
           const voiceSearchElement =
-              this.shadowRoot?.querySelector<ComposeboxVoiceSearchElement>(
+              this.shadowRoot.querySelector<ComposeboxVoiceSearchElement>(
                   '#voiceSearch');
           const audioAnimation =
-              this.shadowRoot?.querySelector<SearchAnimatedGlowElement>(
+              this.shadowRoot.querySelector<SearchAnimatedGlowElement>(
                   '#animatedSearchElement');
 
           this.isVoicePermissionPromptOpen = e.detail.isOpened;
@@ -901,10 +901,10 @@ export const ComposeboxEmbedderMixin =
 
         private clearVoicePermissionPromptDom_() {
           const voiceSearchElement =
-              this.shadowRoot?.querySelector<ComposeboxVoiceSearchElement>(
+              this.shadowRoot.querySelector<ComposeboxVoiceSearchElement>(
                   '#voiceSearch');
           const audioAnimation =
-              this.shadowRoot?.querySelector<SearchAnimatedGlowElement>(
+              this.shadowRoot.querySelector<SearchAnimatedGlowElement>(
                   '#animatedSearchElement');
 
           if (audioAnimation) {
@@ -923,7 +923,7 @@ export const ComposeboxEmbedderMixin =
         private clearVoicePermissionPromptState_() {
           this.clearVoicePermissionPromptDom_();
           const voiceSearchElement =
-              this.shadowRoot?.querySelector<ComposeboxVoiceSearchElement>(
+              this.shadowRoot.querySelector<ComposeboxVoiceSearchElement>(
                   '#voiceSearch');
           if (voiceSearchElement) {
             voiceSearchElement.isPermissionPromptOpen = false;
@@ -2054,7 +2054,7 @@ export const ComposeboxEmbedderMixin =
           this.animationState = GlowAnimationState.LISTENING;
           this.onVoiceSearchStarted();
           this.shadowRoot
-              ?.querySelector<ComposeboxVoiceSearchElement>(
+              .querySelector<ComposeboxVoiceSearchElement>(
                   'cr-composebox-voice-search')
               ?.start();
         }
