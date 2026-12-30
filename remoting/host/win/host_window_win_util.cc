@@ -54,6 +54,7 @@ int* g_hotkey_unregister_count_for_testing = nullptr;
 std::optional<double> g_text_scale_override_for_testing;
 std::optional<UINT> g_dialog_template_dpi_override_for_testing;
 const std::vector<std::wstring>* g_ui_languages_override_for_testing = nullptr;
+const std::vector<RECT>* g_monitor_rects_override_for_testing = nullptr;
 
 // Returns the SDDL SID of the user logged on to this process's WTS session if
 // `WTSQueryUserToken()` succeeds. In Me2Me sessions, `remoting_desktop.exe`
@@ -639,6 +640,11 @@ base::AutoReset<int*> ScopedCountHotKeyUnregistrationsForTesting(int* count) {
 }
 
 std::vector<RECT> GetActiveMonitorRects() {
+  if (g_monitor_rects_override_for_testing) {
+    CHECK_IS_TEST();
+    return *g_monitor_rects_override_for_testing;
+  }
+
   std::vector<RECT> monitor_rects;
   EnumDisplayMonitors(nullptr, nullptr, &EnumMonitorsCallback,
                       reinterpret_cast<LPARAM>(&monitor_rects));
@@ -659,6 +665,13 @@ std::vector<RECT> GetActiveMonitorRects() {
     }
   }
   return monitor_rects;
+}
+
+base::AutoReset<const std::vector<RECT>*>
+ScopedOverrideActiveMonitorRectsForTesting(const std::vector<RECT>* rects) {
+  CHECK(rects);
+  return base::AutoReset<const std::vector<RECT>*>(
+      &g_monitor_rects_override_for_testing, rects);
 }
 
 bool GetWindowTextString(HWND hwnd, std::wstring* text) {

@@ -257,6 +257,13 @@ base::AutoReset<int*> ScopedCountHotKeyUnregistrationsForTesting(int* count);
 // if `EnumDisplayMonitors()` returns no monitors (e.g. on headless bots).
 std::vector<RECT> GetActiveMonitorRects();
 
+// Overrides the rectangles returned by `GetActiveMonitorRects()` in unit tests.
+// An empty `rects` simulates a host with no usable display (the system metrics
+// fallback is not used). `rects` must be non-null and outlive the returned
+// `AutoReset`.
+base::AutoReset<const std::vector<RECT>*>
+ScopedOverrideActiveMonitorRectsForTesting(const std::vector<RECT>* rects);
+
 // Retrieves the full localized text of `hwnd` without fixed-buffer truncation.
 bool GetWindowTextString(HWND hwnd, std::wstring* text);
 

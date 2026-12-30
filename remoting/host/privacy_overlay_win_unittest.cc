@@ -44,6 +44,7 @@
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/webrtc/modules/desktop_capture/desktop_geometry.h"
 #include "ui/events/event.h"
+#include "ui/gfx/geometry/rect.h"
 
 namespace remoting {
 
@@ -78,6 +79,22 @@ std::wstring GetWindowTextOrEmpty(HWND hwnd) {
   std::wstring text;
   GetWindowTextString(hwnd, &text);
   return text;
+}
+
+// Returns the screen bounds of `hwnd`, or an empty rectangle on failure.
+gfx::Rect GetWindowBounds(HWND hwnd) {
+  RECT rect = {};
+  GetWindowRect(hwnd, &rect);
+  return gfx::Rect(rect);
+}
+
+// Removes and returns the next `WM_DISPLAYCHANGE` posted to `hwnd`, if any.
+std::optional<MSG> TakePostedDisplayChange(HWND hwnd) {
+  MSG msg = {};
+  if (PeekMessage(&msg, hwnd, WM_DISPLAYCHANGE, WM_DISPLAYCHANGE, PM_REMOVE)) {
+    return msg;
+  }
+  return std::nullopt;
 }
 
 // Returns true if `top_hwnd` precedes `bottom_hwnd` in the Win32 Z-order chain
@@ -557,6 +574,98 @@ TEST_F(PrivacyOverlayWinTest, DisconnectsWhenBackdropCaptureExclusionFails) {
   OverlayThreadWindows windows = FindOverlayThreadWindows();
   EXPECT_EQ(windows.button_hwnd, nullptr);
   EXPECT_TRUE(windows.backdrop_hwnds.empty());
+}
+
+TEST_F(PrivacyOverlayWinTest,
+       UpdatesBackdropsWhenMonitorsAreAddedResizedAndRemoved) {
+  std::vector<RECT> monitor_rects = {{0, 0, 400, 300}};
+  base::AutoReset<const std::vector<RECT>*> monitor_rects_override =
+      ScopedOverrideActiveMonitorRectsForTesting(&monitor_rects);
+  EXPECT_CALL(client_session_control_, DisconnectSession(_, _, _)).Times(0);
+  StartOverlay();
+
+  OverlayThreadWindows windows = FindOverlayThreadWindows();
+  ASSERT_NE(windows.button_hwnd, nullptr);
+  ASSERT_EQ(windows.backdrop_hwnds.size(), 1u);
+  HWND first_backdrop = windows.backdrop_hwnds.front();
+  EXPECT_EQ(GetWindowBounds(first_backdrop), gfx::Rect(monitor_rects[0]));
+
+  // Resize the first monitor and attach a second one to its left. The existing
+  // backdrop is resized in place and the new monitor gets its own backdrop.
+  monitor_rects = {{0, 0, 600, 450}, {-320, 50, 0, 290}};
+  SendMessage(windows.button_hwnd, WM_DISPLAYCHANGE, 0, 0);
+  windows = FindOverlayThreadWindows();
+  ASSERT_NE(windows.button_hwnd, nullptr);
+  ASSERT_EQ(windows.backdrop_hwnds.size(), 2u);
+  ASSERT_TRUE(IsWindow(first_backdrop));
+  EXPECT_EQ(GetWindowBounds(first_backdrop), gfx::Rect(monitor_rects[0]));
+  HWND second_backdrop = windows.backdrop_hwnds[0] == first_backdrop
+                             ? windows.backdrop_hwnds[1]
+                             : windows.backdrop_hwnds[0];
+  EXPECT_EQ(GetWindowBounds(second_backdrop), gfx::Rect(monitor_rects[1]));
+  EXPECT_TRUE(IsWindowVisible(second_backdrop));
+  EXPECT_TRUE(IsWindowAbove(windows.button_hwnd, first_backdrop));
+  EXPECT_TRUE(IsWindowAbove(windows.button_hwnd, second_backdrop));
+
+  // Detach the first monitor, so the second moves to the origin as the only
+  // monitor. One backdrop must remain and cover it.
+  monitor_rects = {{0, 0, 320, 240}};
+  SendMessage(windows.button_hwnd, WM_DISPLAYCHANGE, 0, 0);
+  windows = FindOverlayThreadWindows();
+  ASSERT_NE(windows.button_hwnd, nullptr);
+  ASSERT_EQ(windows.backdrop_hwnds.size(), 1u);
+  EXPECT_EQ(GetWindowBounds(windows.backdrop_hwnds.front()),
+            gfx::Rect(monitor_rects[0]));
+  EXPECT_TRUE(IsWindowVisible(windows.backdrop_hwnds.front()));
+}
+
+TEST_F(PrivacyOverlayWinTest, DisconnectsWhenNoMonitorsRemain) {
+  std::vector<RECT> monitor_rects = {{0, 0, 400, 300}};
+  base::AutoReset<const std::vector<RECT>*> monitor_rects_override =
+      ScopedOverrideActiveMonitorRectsForTesting(&monitor_rects);
+  StartOverlay();
+
+  OverlayThreadWindows windows = FindOverlayThreadWindows();
+  ASSERT_NE(windows.button_hwnd, nullptr);
+  ASSERT_EQ(windows.backdrop_hwnds.size(), 1u);
+
+  monitor_rects.clear();
+  EXPECT_CALL(client_session_control_,
+              DisconnectSession(ErrorCode::HOST_CONFIGURATION_ERROR, _, _))
+      .Times(1);
+  SendMessage(windows.button_hwnd, WM_DISPLAYCHANGE, 0, 0);
+  testing::Mock::VerifyAndClearExpectations(&client_session_control_);
+
+  windows = FindOverlayThreadWindows();
+  EXPECT_EQ(windows.button_hwnd, nullptr);
+  EXPECT_TRUE(windows.backdrop_hwnds.empty());
+}
+
+TEST_F(PrivacyOverlayWinTest, UpdatesBackdropsAfterBackdropDpiChange) {
+  std::vector<RECT> monitor_rects = {{0, 0, 400, 300}};
+  base::AutoReset<const std::vector<RECT>*> monitor_rects_override =
+      ScopedOverrideActiveMonitorRectsForTesting(&monitor_rects);
+  StartOverlay();
+
+  OverlayThreadWindows windows = FindOverlayThreadWindows();
+  ASSERT_NE(windows.button_hwnd, nullptr);
+  ASSERT_EQ(windows.backdrop_hwnds.size(), 1u);
+  HWND backdrop_hwnd = windows.backdrop_hwnds.front();
+  while (TakePostedDisplayChange(windows.button_hwnd)) {
+  }
+
+  // Windows sends `WM_DPICHANGED` to the backdrop, not the button, when only
+  // the backdrop's monitor changes DPI. The backdrop posts the update to the
+  // button dialog rather than running it inside the notification.
+  const gfx::Rect old_bounds(monitor_rects[0]);
+  monitor_rects = {{0, 0, 600, 450}};
+  SendMessage(backdrop_hwnd, WM_DPICHANGED, MAKEWPARAM(144, 144), 0);
+  EXPECT_EQ(GetWindowBounds(backdrop_hwnd), old_bounds);
+
+  std::optional<MSG> posted = TakePostedDisplayChange(windows.button_hwnd);
+  ASSERT_TRUE(posted.has_value());
+  DispatchMessage(&*posted);
+  EXPECT_EQ(GetWindowBounds(backdrop_hwnd), gfx::Rect(monitor_rects[0]));
 }
 
 TEST_F(PrivacyOverlayWinTest,
@@ -1327,15 +1436,7 @@ TEST_F(PrivacyOverlayWinTest,
   ASSERT_NE(windows.button_hwnd, nullptr);
   HWND button_hwnd = windows.button_hwnd;
 
-  auto take_posted_display_change = [button_hwnd]() -> std::optional<MSG> {
-    MSG msg = {};
-    if (PeekMessage(&msg, button_hwnd, WM_DISPLAYCHANGE, WM_DISPLAYCHANGE,
-                    PM_REMOVE)) {
-      return msg;
-    }
-    return std::nullopt;
-  };
-  while (take_posted_display_change()) {
+  while (TakePostedDisplayChange(button_hwnd)) {
   }
 
   SendMessage(button_hwnd, WM_DPICHANGED, MAKEWPARAM(96, 96), 0);
@@ -1372,7 +1473,7 @@ TEST_F(PrivacyOverlayWinTest,
   pass2_nested = NestedMessage{WM_DPICHANGED, MAKEWPARAM(192, 192)};
   SendMessage(button_hwnd, WM_DPICHANGED, MAKEWPARAM(96, 96), 0);
   EXPECT_EQ(passes, 2);
-  EXPECT_FALSE(take_posted_display_change().has_value());
+  EXPECT_FALSE(TakePostedDisplayChange(button_hwnd).has_value());
 
   // A topology change nested inside pass 2 does not run a synchronous 3rd
   // pass; instead it is posted and handled as a top-level message afterwards.
@@ -1382,7 +1483,7 @@ TEST_F(PrivacyOverlayWinTest,
   SendMessage(button_hwnd, WM_DPICHANGED, MAKEWPARAM(96, 96), 0);
   EXPECT_EQ(passes, 2);
 
-  std::optional<MSG> posted = take_posted_display_change();
+  std::optional<MSG> posted = TakePostedDisplayChange(button_hwnd);
   ASSERT_TRUE(posted.has_value());
   DispatchMessage(&*posted);
   EXPECT_EQ(passes, 3);
@@ -1542,15 +1643,7 @@ TEST_F(PrivacyOverlayWinTest,
   const UINT dpi = GetMonitorDpi(
       MonitorFromWindow(button_hwnd, MONITOR_DEFAULTTONEAREST), button_hwnd);
 
-  auto take_posted_display_change = [button_hwnd]() -> std::optional<MSG> {
-    MSG msg = {};
-    if (PeekMessage(&msg, button_hwnd, WM_DISPLAYCHANGE, WM_DISPLAYCHANGE,
-                    PM_REMOVE)) {
-      return msg;
-    }
-    return std::nullopt;
-  };
-  while (take_posted_display_change()) {
+  while (TakePostedDisplayChange(button_hwnd)) {
   }
 
   // Lay the hidden button out at a different DPI so that activation, which
@@ -1578,7 +1671,7 @@ TEST_F(PrivacyOverlayWinTest,
   key_pressed_callback_.Run(0x04);
   EXPECT_EQ(moves, 1);
   EXPECT_TRUE(IsWindowVisible(button_hwnd));
-  EXPECT_FALSE(take_posted_display_change().has_value());
+  EXPECT_FALSE(TakePostedDisplayChange(button_hwnd).has_value());
 
   // A nested `WM_DPICHANGED` for a different DPI does not update the backdrops
   // inside activation; it is posted as `WM_DISPLAYCHANGE` and handled as a
@@ -1592,7 +1685,7 @@ TEST_F(PrivacyOverlayWinTest,
   EXPECT_EQ(moves, 1);
   EXPECT_TRUE(IsWindowVisible(button_hwnd));
 
-  std::optional<MSG> posted = take_posted_display_change();
+  std::optional<MSG> posted = TakePostedDisplayChange(button_hwnd);
   ASSERT_TRUE(posted.has_value());
   DispatchMessage(&*posted);
   EXPECT_EQ(moves, 2);

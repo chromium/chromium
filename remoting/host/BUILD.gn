@@ -1177,6 +1177,8 @@ source_set("unit_tests") {
       "//remoting/host/win:remoting_windows_resources",
       "//remoting/host/win:unit_tests",
       "//ui/events:dom_keycode_converter",
+      "//ui/gfx:test_support",
+      "//ui/gfx/geometry",
     ]
   }
 
