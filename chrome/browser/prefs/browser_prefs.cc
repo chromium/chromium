@@ -59,6 +59,7 @@
 #include "chrome/browser/notifications/notification_display_service_impl.h"
 #include "chrome/browser/notifications/notifier_state_tracker.h"
 #include "chrome/browser/notifications/platform_notification_service_impl.h"
+#include "chrome/browser/permissions/google_search_host_override_permissions.h"
 #include "chrome/browser/permissions/quiet_notification_permission_ui_state.h"
 #include "chrome/browser/platform_experience/prefs.h"
 #include "chrome/browser/prefs/chrome_pref_service_factory.h"
@@ -2438,6 +2439,7 @@ void RegisterProfilePrefs(user_prefs::PrefRegistrySyncable* registry,
   password_manager::PasswordManager::RegisterProfilePrefs(registry);
   payments::RegisterProfilePrefs(registry);
   performance_manager::user_tuning::prefs::RegisterProfilePrefs(registry);
+  permissions::RegisterGoogleSearchHostOverridePermissionsPrefs(*registry);
   permissions::RegisterProfilePrefs(registry);
   content_settings::RegisterMediaCaptureProfilePrefs(registry);
   PlatformNotificationServiceImpl::RegisterProfilePrefs(registry);

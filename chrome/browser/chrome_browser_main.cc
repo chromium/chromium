@@ -58,6 +58,7 @@
 #include "chrome/browser/net/system_network_context_manager.h"
 #include "chrome/browser/performance_manager/public/chrome_browser_main_extra_parts_performance_manager.h"
 #include "chrome/browser/performance_monitor/chrome_browser_main_extra_parts_performance_monitor.h"
+#include "chrome/browser/permissions/google_search_host_override_permissions.h"
 #include "chrome/browser/policy/chrome_browser_policy_connector.h"
 #include "chrome/browser/profiles/chrome_browser_main_extra_parts_profiles.h"
 #include "chrome/browser/profiles/profile.h"
@@ -1699,6 +1700,8 @@ void ChromeBrowserMainParts::PostProfileInit(Profile* profile,
   for (auto& chrome_extra_part : chrome_extra_parts_) {
     chrome_extra_part->PostProfileInit(profile, is_initial_profile);
   }
+
+  permissions::CopyGoogleSearchPermissionsToOverrideHost(*profile);
 
 #if BUILDFLAG(IS_WIN)
   // Verify that the profile is not on a network share and if so prepare to show

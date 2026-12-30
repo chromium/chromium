@@ -18,6 +18,8 @@ source_set("permissions") {
     "crowd_deny_preload_data.h",
     "crowd_deny_safe_browsing_request.cc",
     "crowd_deny_safe_browsing_request.h",
+    "google_search_host_override_permissions.cc",
+    "google_search_host_override_permissions.h",
     "notifications_engagement_service_factory.cc",
     "notifications_engagement_service_factory.h",
     "notifications_permission_revocation_config.cc",
@@ -119,6 +121,7 @@ source_set("permissions") {
     "//components/contextual_tasks/public:feature_list",
     "//components/embedder_support:permissions",
     "//components/google/core/common",
+    "//components/google/core/common:search_host_override",
     "//components/infobars/content",
     "//components/keyed_service/content",
     "//components/language_detection/core",
@@ -279,7 +282,10 @@ source_set("unit_tests") {
   ]
 
   if (!is_android) {
-    sources += [ "one_time_permissions_tracker_unittest.cc" ]
+    sources += [
+      "google_search_host_override_permissions_unittest.cc",
+      "one_time_permissions_tracker_unittest.cc",
+    ]
   }
 
   if (safe_browsing_mode != 0) {
@@ -343,6 +349,8 @@ source_set("unit_tests") {
       "//chrome/browser/ui/hats",
       "//chrome/browser/ui/page_info",
       "//chrome/browser/ui/views:layout_provider",
+      "//components/google/core/common:search_host_override",
+      "//components/sync_preferences:test_support",
       "//components/tabs:public",
     ]
     if (enable_extensions) {
@@ -378,6 +386,7 @@ if (!is_android) {
     sources = [
       "device_sensor_browsertest.cc",
       "geolocation_element_browsertest.cc",
+      "google_search_host_override_permissions_browsertest.cc",
       "one_time_permissions_browsertest.cc",
       "permission_delegation_browsertest.cc",
       "permission_element_browsertest.cc",
@@ -404,10 +413,12 @@ if (!is_android) {
       "//chrome/browser/ui/browser_window",
       "//chrome/browser/ui/views/permissions",
       "//chrome/test:test_support",
+      "//chrome/test/base:chrome_test_utils",
       "//chrome/test/base:web_feature_histogram_tester",
       "//chrome/test/permissions",
       "//components/back_forward_cache",
       "//components/contextual_tasks/public",
+      "//components/google/core/common:search_host_override",
       "//components/omnibox/common",
       "//components/optimization_guide/core:test_support",
       "//components/passage_embeddings/core:test_support",
