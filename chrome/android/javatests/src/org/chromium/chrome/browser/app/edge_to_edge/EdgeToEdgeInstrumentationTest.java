@@ -331,7 +331,6 @@ public class EdgeToEdgeInstrumentationTest {
 
     @Test
     @MediumTest
-    @DisabledTest(message = "crbug.com/41492043")
     public void testUnfold() {
         activateFeatureToEdge();
         assertEquals(
@@ -347,9 +346,9 @@ public class EdgeToEdgeInstrumentationTest {
         // Use an orientation change to trigger new insets.
         int targetOrientation = Configuration.ORIENTATION_LANDSCAPE;
         rotate(targetOrientation);
-        assertFalse(
-                "Should exit ToEdge when device no longer supported",
-                mEdgeToEdgeController.isDrawingToEdge());
+        CriteriaHelper.pollUiThread(
+                () -> !mEdgeToEdgeController.isDrawingToEdge(),
+                "Should exit ToEdge when device no longer supported");
     }
 
     @Test
