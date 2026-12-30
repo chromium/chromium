@@ -45,8 +45,7 @@ public protocol FirstRunLiveActivityControllerDelegate: AnyObject {
     _ controller: any FirstRunLiveActivityController
   )
 
-  // Called when starting the Live Activity fails with `errorDescription` from
-  // `ActivityKit`.
+  // Called when starting the Live Activity fails. `errorDescription` says why.
   @objc(firstRunLiveActivityController:didFailToStartWithErrorDescription:)
   func firstRunLiveActivityController(
     _ controller: any FirstRunLiveActivityController,

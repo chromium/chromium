@@ -15,7 +15,7 @@ private let kFirstRunStepNone = 0
 // LINT.ThenChange(//ios/chrome/browser/first_run/live_activity/public/first_run_live_activity_constants.h:IOSFirstRunLiveActivityStep)
 
 // Manages the First Run Live Activity with ActivityKit. It is staged while
-// Chrome is open, and becomes active when Chrome enters the background.
+// Chrome is open, and starts when Chrome enters the background.
 @objc(FirstRunLiveActivityControllerImpl)
 @objcMembers
 @MainActor
@@ -25,8 +25,16 @@ public final class FirstRunLiveActivityControllerImpl: NSObject, FirstRunLiveAct
     // The ID that ActivityKit gave to the Live Activity.
     let id: String
 
-    // When the Live Activity becomes stale, or `nil` until it is active.
+    // When the Live Activity becomes stale, or `nil` until it starts.
+    // It is stored here because `Activity.content` is not updated immediately.
     var staleDate: Date?
+  }
+
+  // Whether ActivityKit applied a change to a Live Activity.
+  private enum ActivityUpdateResult {
+    case applied
+    // The Live Activity had already ended or been removed.
+    case unavailable
   }
 
   // The name of the `ProfileIOS` that starts the Live Activity.
@@ -46,6 +54,10 @@ public final class FirstRunLiveActivityControllerImpl: NSObject, FirstRunLiveAct
   // The last task that `enqueue(_:)` added. The next one waits for it.
   private var lastQueuedTask: Task<Void, Never>?
 
+  // The task that starts the Live Activity. It can run for several seconds, so
+  // it must be canceled before a removal is queued behind it.
+  private var startTask: Task<Void, Never>?
+
   // Initializes the controller for `profileName`. Stays lightweight because it
   // runs synchronously during profile startup.
   public init(profileName: String) {
@@ -59,7 +71,6 @@ public final class FirstRunLiveActivityControllerImpl: NSObject, FirstRunLiveAct
     guard let step = FirstRunActivityStep(rawValue: step) else {
       return
     }
-    let content = FirstRunContent(state: .init(currentStep: step), staleDate: nil)
 
     // If a Live Activity is already staged, only its step is updated. If the
     // user or iOS removed it, a new one is staged below.
@@ -67,15 +78,16 @@ public final class FirstRunLiveActivityControllerImpl: NSObject, FirstRunLiveAct
       Self.findActivity(id: trackedActivity.id)?.activityState == .active
     {
       stagedStep = step
-      enqueue { await Self.update(id: trackedActivity.id, content: content) }
+      enqueue { await Self.updateStagedStep(id: trackedActivity.id, step: step) }
       return
     }
 
     stopTracking()
     endAllActivities()
-    // Stages a new Live Activity. If iOS refuses, nothing is reported because
-    // the user has not left Chrome yet.
+    // Stages a new Live Activity. If iOS refuses, `startActivity()` reports the
+    // failure.
     let attributes = FirstRunActivityAttributes(profileName: profileName)
+    let content = FirstRunContent(state: .init(currentStep: step), staleDate: nil)
     if let activity = try? FirstRunActivity.request(attributes: attributes, content: content) {
       stagedStep = step
       track(activity)
@@ -83,7 +95,27 @@ public final class FirstRunLiveActivityControllerImpl: NSObject, FirstRunLiveAct
   }
 
   public func startActivity(config: FirstRunLiveActivityConfig) {
-    // TODO(crbug.com/590506647): Activate the staged activity.
+    guard let step = stagedStep, let id = trackedActivity?.id else {
+      // Nothing is staged, for example because iOS refused the request. A new
+      // request is only allowed while Chrome is open.
+      notifyFailure()
+      return
+    }
+    stagedStep = nil
+
+    let staleDate = Date().addingTimeInterval(config.lockScreenDuration)
+    let content = FirstRunContent(state: .init(currentStep: step), staleDate: staleDate)
+    let backgroundTask = LiveActivityBackgroundTask(name: "ChromeLiveActivityStart")
+    startTask = enqueue { [weak self] in
+      await backgroundTask.run {
+        guard let self, !Task.isCancelled else {
+          // This is not a failure. For example, the user returned to Chrome.
+          return
+        }
+        await self.start(
+          id: id, content: content, config: config, backgroundTask: backgroundTask)
+      }
+    }
   }
 
   @discardableResult
@@ -139,6 +171,75 @@ public final class FirstRunLiveActivityControllerImpl: NSObject, FirstRunLiveAct
     stopTracking()
   }
 
+  // MARK: - Starting
+
+  // Starts the Live Activity, and later dismisses it from the Dynamic Island if
+  // needed.
+  private func start(
+    id: String, content: FirstRunContent, config: FirstRunLiveActivityConfig,
+    backgroundTask: LiveActivityBackgroundTask
+  ) async {
+    // Whether the activity should also show in the Dynamic Island.
+    let showInDynamicIsland = config.timeoutBehavior == .dim || config.dynamicIslandDuration > 0
+    // Whether the activity should be dismissed from the Dynamic Island later.
+    let dismissFromDynamicIslandLater = config.timeoutBehavior == .dismiss && showInDynamicIsland
+
+    let result = await Self.startStagedActivity(
+      id: id, content: content, showInDynamicIsland: showInDynamicIsland)
+    if Task.isCancelled {
+      // Canceled, for example because the user returned to Chrome.
+      return
+    }
+    guard result == .applied else {
+      // The user or iOS had already removed the staged Live Activity. Tracking
+      // stops first, so that only the failure is reported.
+      stopTracking()
+      notifyFailure()
+      return
+    }
+    // Saves when the activity becomes stale, and reports that it started.
+    trackedActivity?.staleDate = content.staleDate
+    delegate?.firstRunLiveActivityControllerDidStart(self)
+
+    if dismissFromDynamicIslandLater {
+      // Waits, dismisses it from the Dynamic Island, and reports the result.
+      let outcome = await dismissFromDynamicIsland(
+        id: id, content: content, after: config.dynamicIslandDuration,
+        backgroundTask: backgroundTask)
+      delegate?.firstRunLiveActivityController(
+        self, didFinishDynamicIslandDismissalWithOutcome: outcome)
+    }
+  }
+
+  // Waits up to `duration`, then dismisses the Live Activity from the Dynamic
+  // Island. It stays on the Lock Screen until it becomes stale.
+  private func dismissFromDynamicIsland(
+    id: String, content: FirstRunContent, after duration: TimeInterval,
+    backgroundTask: LiveActivityBackgroundTask
+  ) async -> DynamicIslandDismissalOutcome {
+    // If background time runs out, canceling `startTask` ends the wait below.
+    let currentTask = startTask
+    backgroundTask.onExpiration = { currentTask?.cancel() }
+
+    // Dismissing takes a moment, so the wait ends 5 seconds before iOS suspends
+    // Chrome, or 1 second before the activity becomes stale.
+    let timeUntilStale = content.staleDate?.timeIntervalSinceNow ?? 0
+    let delay = min(duration, backgroundTask.timeRemaining - 5, timeUntilStale - 1)
+    try? await Task.sleep(for: .seconds(max(0, delay)))
+
+    // Background time can also run out before `onExpiration` is set above.
+    let canDismiss = !Task.isCancelled && !backgroundTask.isExpired
+    if canDismiss, await Self.transitionToLockScreenOnly(id: id, content: content) == .applied {
+      return .dismissedAsScheduled
+    }
+    if backgroundTask.isExpired {
+      // The activity stays in the Dynamic Island and dims later.
+      return .failedTimeoutWillDimInstead
+    }
+    // The user returned to Chrome or removed the activity.
+    return .noLongerNeeded
+  }
+
   // MARK: - Tracking
 
   // Starts tracking `activity` and observing its state.
@@ -156,9 +257,11 @@ public final class FirstRunLiveActivityControllerImpl: NSObject, FirstRunLiveAct
     }
   }
 
-  // Returns the Live Activity that was tracked.
+  // Cancels `startTask`, and returns the Live Activity that was tracked.
   @discardableResult
   private func stopTracking() -> TrackedActivity? {
+    startTask?.cancel()
+    startTask = nil
     stateObserver?.cancel()
     stateObserver = nil
     stagedStep = nil
@@ -170,17 +273,18 @@ public final class FirstRunLiveActivityControllerImpl: NSObject, FirstRunLiveAct
   // Reports that the user or iOS removed the Live Activity.
   private func handleRemovalByUserOrSystem() async {
     let backgroundTask = LiveActivityBackgroundTask(name: "ChromeLiveActivityRemovalCheck")
-    defer { backgroundTask.end() }
-    // Saved first, because the stale date can pass during the check below.
-    let removalDate = Date()
-    let isEnabled = await Self.areActivitiesEnabled()
-    // Canceled, for example because the user returned to Chrome.
-    if Task.isCancelled {
-      return
+    await backgroundTask.run {
+      // Saved first, because the stale date can pass during the check below.
+      let removalDate = Date()
+      let isEnabled = await Self.areActivitiesEnabled()
+      // Canceled, for example because the user returned to Chrome.
+      if Task.isCancelled {
+        return
+      }
+      let previous = stopTracking()
+      notifyRemoval(
+        at: removalDate, staleDate: previous?.staleDate, areActivitiesEnabled: isEnabled)
     }
-    let previous = stopTracking()
-    notifyRemoval(
-      at: removalDate, staleDate: previous?.staleDate, areActivitiesEnabled: isEnabled)
   }
 
   // Notifies the delegate that the Live Activity was removed. If it was stale,
@@ -197,16 +301,25 @@ public final class FirstRunLiveActivityControllerImpl: NSObject, FirstRunLiveAct
     delegate?.firstRunLiveActivityController(self, didChangeState: state)
   }
 
+  // Notifies the delegate that the Live Activity could not start.
+  private func notifyFailure() {
+    delegate?.firstRunLiveActivityController(
+      self, didFailToStartWithErrorDescription: "No staged Live Activity to start")
+  }
+
   // MARK: - ActivityKit
 
   // Runs `work` after the tasks that are already queued. ActivityKit updates
   // can be applied in the wrong order if they run at the same time.
-  private func enqueue(_ work: @escaping @MainActor () async -> Void) {
+  @discardableResult
+  private func enqueue(_ work: @escaping @MainActor () async -> Void) -> Task<Void, Never> {
     let previousTask = lastQueuedTask
-    lastQueuedTask = Task {
+    let task = Task {
       await previousTask?.value
       await work()
     }
+    lastQueuedTask = task
+    return task
   }
 
   // Ends all First Run Live Activities, even those from a previous session.
@@ -220,14 +333,44 @@ public final class FirstRunLiveActivityControllerImpl: NSObject, FirstRunLiveAct
   private func queueRemoval(id: String) {
     let backgroundTask = LiveActivityBackgroundTask(name: "ChromeLiveActivityRemoval")
     enqueue {
-      defer { backgroundTask.end() }
-      await Self.remove(id: id)
+      await backgroundTask.run { await Self.remove(id: id) }
     }
   }
 
-  // Updates the Live Activity with `content`.
-  private nonisolated static func update(id: String, content: FirstRunContent) async {
+  // Updates the step of the staged Live Activity.
+  private nonisolated static func updateStagedStep(id: String, step: FirstRunActivityStep) async {
+    let content = FirstRunContent(state: .init(currentStep: step), staleDate: nil)
     await findActivity(id: id)?.update(content)
+  }
+
+  // Starts the staged Live Activity on the Lock Screen, and also in the Dynamic
+  // Island if `showInDynamicIsland`.
+  private nonisolated static func startStagedActivity(
+    id: String, content: FirstRunContent, showInDynamicIsland: Bool
+  ) async -> ActivityUpdateResult {
+    guard showInDynamicIsland else {
+      return await transitionToLockScreenOnly(id: id, content: content)
+    }
+    let activity = findActivity(id: id)
+    await activity?.update(content)
+    return activity?.activityState == .active ? .applied : .unavailable
+  }
+
+  // Shows the Live Activity only on the Lock Screen, until it becomes stale.
+  private nonisolated static func transitionToLockScreenOnly(
+    id: String, content: FirstRunContent
+  ) async -> ActivityUpdateResult {
+    // A Live Activity that has already ended cannot be updated.
+    guard let staleDate = content.staleDate,
+      let activity = findActivity(id: id),
+      activity.activityState == .active
+    else {
+      return .unavailable
+    }
+    // Ending a Live Activity removes it from the Dynamic Island, but iOS keeps
+    // it on the Lock Screen until `staleDate`.
+    await activity.end(content, dismissalPolicy: .after(staleDate))
+    return activity.activityState != .dismissed ? .applied : .unavailable
   }
 
   // Removes the Live Activity from the Dynamic Island and the Lock Screen.

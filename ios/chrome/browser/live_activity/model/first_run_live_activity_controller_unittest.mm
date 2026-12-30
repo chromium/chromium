@@ -30,6 +30,15 @@ class FirstRunLiveActivityControllerTest : public PlatformTest {
     PlatformTest::TearDown();
   }
 
+  // Starts the staged activity, with 20 seconds in the Dynamic Island and one
+  // hour on the Lock Screen.
+  void StartActivity() {
+    [controller_
+        startActivityWithConfig:[FirstRunLiveActivityConfig
+                                    configDismissingDynamicIslandAfter:20
+                                                       lockScreenAfter:3600]];
+  }
+
   FirstRunLiveActivityControllerImpl* controller_ = nil;
   OCMockObject<FirstRunLiveActivityControllerDelegate>* delegate_ = nil;
 };
@@ -46,11 +55,26 @@ TEST_F(FirstRunLiveActivityControllerTest, StagingIsSilentWhenRefused) {
   EXPECT_EQ([controller_ endActivityImmediately], LiveActivityEndResultNone);
 }
 
-// Tests that `-shutdown` clears the delegate.
-TEST_F(FirstRunLiveActivityControllerTest, ShutdownClearsDelegate) {
+// Tests that starting reports a failure when no activity is staged, because the
+// step is invalid or iOS refused the request.
+TEST_F(FirstRunLiveActivityControllerTest, StartingWithoutActivityFails) {
+  for (NSInteger step : {-1, 0, 1, 5}) {
+    SCOPED_TRACE(step);
+    [controller_ stageActivityInForegroundWithStep:step];
+    OCMExpect([delegate_ firstRunLiveActivityController:controller_
+                     didFailToStartWithErrorDescription:[OCMArg any]]);
+    StartActivity();
+    EXPECT_OCMOCK_VERIFY(delegate_);
+  }
+}
+
+// Tests that `-shutdown` clears the delegate and stops all callbacks.
+TEST_F(FirstRunLiveActivityControllerTest, ShutdownStopsCallbacks) {
   ASSERT_EQ(controller_.delegate, delegate_);
+  [controller_ stageActivityInForegroundWithStep:1];
   [controller_ shutdown];
   EXPECT_EQ(controller_.delegate, nil);
+  StartActivity();
 }
 
 }  // namespace
