@@ -10,102 +10,71 @@
 #include "base/functional/callback.h"
 #include "chrome/browser/signin/cross_device_signin_promo_manager.h"
 #include "ui/base/interaction/element_identifier.h"
-#include "ui/views/bubble/bubble_anchor.h"
-#include "ui/views/widget/widget.h"
 #include "url/gurl.h"
 
 class BrowserWindowInterface;
 
 namespace views {
-class BubbleDialogDelegate;
-class BubbleDialogModelHost;
+class Widget;
 }  // namespace views
 
 DECLARE_ELEMENT_IDENTIFIER_VALUE(kCrossDeviceSigninQrBubbleWebViewElementId);
 
-// Encapsulates anchor-specific behavior (anchor resolution, button/action-item
-// state, deactivation/tab-switch closing, and cleanup) for the cross-device
-// sign-in QR code bubble.
-class CrossDeviceSigninQrBubbleAnchor {
+// Owns one cross-device sign-in QR code bubble: its anchor resolution (the
+// avatar button for standard entry points, or an omnibox page action for
+// post-save promos), its widget, and any omnibox anchor cleanup deferred by a
+// focus-loss close until the widget is destroyed.
+//
+// Destroying the handle closes the bubble with `ClosedReason::kUnspecified` (or
+// cancels its pending anchor resolution, running `closing_callback`) and
+// synchronously flushes any deferred anchor cleanup, so a replacement bubble
+// opened in the same task keeps its own anchor state.
+//
+// Implemented in
+// chrome/browser/ui/views/profiles/cross_device_signin_qr_bubble_views.cc
+class CrossDeviceSigninQrBubbleHandle {
  public:
-  virtual ~CrossDeviceSigninQrBubbleAnchor() = default;
+  // Resolves the anchor for `entry_point` in `browser` and shows the bubble
+  // for `qr_code_url` once the WebUI has loaded. If the anchor resolves to
+  // nothing (e.g. in a popup window without a toolbar), the bubble floats
+  // centered on `browser`'s window. `browser` must be non-null and outlive the
+  // returned handle.
+  //
+  // `closing_callback` runs when the bubble closes for any reason (including
+  // failing to show), and may run synchronously before `Show()` returns.
+  // `explicit_dismissal_callback` runs only if the user explicitly dismisses
+  // the bubble (close button or Escape key).
+  //
+  // Returns nullptr if showing the bubble failed synchronously (after running
+  // `closing_callback`).
+  [[nodiscard]] static std::unique_ptr<CrossDeviceSigninQrBubbleHandle> Show(
+      BrowserWindowInterface* browser,
+      GURL qr_code_url,
+      base::OnceClosure closing_callback,
+      CrossDeviceSigninPromoEntryPoint entry_point,
+      base::OnceClosure explicit_dismissal_callback);
 
-  // Resolves the bubble anchor and invokes `on_resolved` once ready
-  // (synchronously, or asynchronously while popping out an overflowed avatar
-  // button). Destroying this object cancels any pending resolution.
-  virtual void ResolveAnchor(base::OnceClosure on_resolved) = 0;
+  CrossDeviceSigninQrBubbleHandle(const CrossDeviceSigninQrBubbleHandle&) =
+      delete;
+  CrossDeviceSigninQrBubbleHandle& operator=(
+      const CrossDeviceSigninQrBubbleHandle&) = delete;
 
-  // Returns the anchor to pass to `views::BubbleDialogModelHost`, or a null
-  // anchor if the anchor button is unavailable (e.g. in a popup window).
-  virtual views::BubbleAnchor GetBubbleAnchor() const = 0;
+  virtual ~CrossDeviceSigninQrBubbleHandle();
 
-  // Returns whether the bubble should close automatically on focus loss.
-  virtual bool ShouldCloseOnDeactivate() const = 0;
+  // Returns whether this handle is still resolving its anchor or owns an open
+  // (not yet closing) bubble widget.
+  virtual bool IsShowingOrPending() const = 0;
 
-  // Applies anchor-specific configuration to `bubble` (e.g. highlighted element
-  // or explicit toolbar button state) after construction.
-  virtual void ConfigureBubble(views::BubbleDialogModelHost& bubble,
-                               views::BubbleAnchor anchor) {}
+  // Returns whether `widget` is this handle's open (not yet closing) bubble
+  // widget.
+  virtual bool IsShowingWidget(const views::Widget* widget) const = 0;
 
-  // Attaches anchor-specific observers (e.g. originating tab deactivation or
-  // detachment) that invoke `close_bubble` when the anchor is no longer valid.
-  virtual void AttachToBubble(base::OnceClosure close_bubble) {}
+  // Returns whether this handle's bubble widget is visible and hovered by the
+  // mouse.
+  virtual bool IsMouseHovered() const = 0;
 
-  // Called right before showing the bubble widget after WebUI load/auto-resize.
-  // Returns false if the bubble should be closed instead of shown (e.g. another
-  // bubble claimed the anchor while loading).
-  virtual bool OnBeforeShow() = 0;
-
-  // Called synchronously when the widget starts closing, before deferred widget
-  // destruction (`DeleteSoon()`).
-  virtual void OnWidgetClosing(views::Widget::ClosedReason reason) {}
-
-  // Releases any anchor-specific UI state and observers. Idempotent.
-  virtual void ReleaseState() {}
+ protected:
+  CrossDeviceSigninQrBubbleHandle() = default;
 };
-
-// Result of `CreateCrossDeviceSigninQrBubble()`.
-struct CrossDeviceSigninQrBubble {
-  CrossDeviceSigninQrBubble(
-      std::unique_ptr<views::BubbleDialogDelegate> delegate,
-      base::OnceCallback<void(views::Widget::ClosedReason)> on_widget_closing,
-      base::OnceClosure flush_anchor_state);
-  CrossDeviceSigninQrBubble(CrossDeviceSigninQrBubble&&) noexcept;
-  CrossDeviceSigninQrBubble& operator=(CrossDeviceSigninQrBubble&&) noexcept;
-  ~CrossDeviceSigninQrBubble();
-
-  std::unique_ptr<views::BubbleDialogDelegate> delegate;
-  // Must be run synchronously when the bubble's `views::Widget` starts closing,
-  // before deferred widget destruction (`DeleteSoon()`), so anchor state is
-  // released before a replacement bubble can claim it in the same task.
-  base::OnceCallback<void(views::Widget::ClosedReason)> on_widget_closing;
-  // Synchronously flushes any omnibox anchor state whose cleanup was deferred
-  // after `ClosedReason::kLostFocus`, so a replacement bubble opening before
-  // `DeleteSoon()` runs does not have its anchor state clobbered on widget
-  // destruction. Safe to run after widget destruction (no-op).
-  base::OnceClosure flush_anchor_state;
-};
-
-// Creates the anchor delegate for `entry_point` (the avatar button for standard
-// entry points, or an omnibox page action for post-save promos).
-// Implemented in
-// chrome/browser/ui/views/profiles/cross_device_signin_qr_bubble_views.cc
-std::unique_ptr<CrossDeviceSigninQrBubbleAnchor>
-CreateCrossDeviceSigninQrBubbleAnchor(
-    BrowserWindowInterface* browser,
-    CrossDeviceSigninPromoEntryPoint entry_point);
-
-// Creates the delegate, synchronous widget-closing hook, and deferred
-// anchor-cleanup flush hook for the cross-device sign-in QR code bubble using
-// a resolved `anchor`. If `anchor` resolves to a null `views::BubbleAnchor`,
-// the bubble floats centered on `browser`'s window.
-// Implemented in
-// chrome/browser/ui/views/profiles/cross_device_signin_qr_bubble_views.cc
-CrossDeviceSigninQrBubble CreateCrossDeviceSigninQrBubble(
-    BrowserWindowInterface* browser,
-    std::unique_ptr<CrossDeviceSigninQrBubbleAnchor> anchor,
-    GURL qr_code_url,
-    base::OnceClosure closing_callback,
-    CrossDeviceSigninPromoEntryPoint entry_point);
 
 #endif  // CHROME_BROWSER_UI_SIGNIN_CROSS_DEVICE_SIGNIN_QR_BUBBLE_H_

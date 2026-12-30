@@ -11,11 +11,15 @@
 #include "base/callback_list.h"
 #include "base/cancelable_callback.h"
 #include "base/check.h"
+#include "base/check_deref.h"
 #include "base/functional/callback.h"
 #include "base/functional/callback_helpers.h"
+#include "base/location.h"
 #include "base/memory/raw_ptr.h"
+#include "base/memory/raw_ref.h"
 #include "base/memory/weak_ptr.h"
 #include "base/scoped_observation.h"
+#include "base/task/single_thread_task_runner.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/signin/identity_manager_factory.h"
 #include "chrome/browser/ui/actions/chrome_action_id.h"
@@ -40,6 +44,7 @@
 #include "content/public/browser/render_widget_host_view.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_contents_delegate.h"
+#include "google_apis/gaia/core_account_id.h"
 #include "third_party/skia/include/core/SkColor.h"
 #include "ui/actions/actions.h"
 #include "ui/base/interaction/element_identifier.h"
@@ -47,11 +52,14 @@
 #include "ui/base/models/dialog_model.h"
 #include "ui/gfx/geometry/insets.h"
 #include "ui/gfx/geometry/size.h"
+#include "ui/views/bubble/bubble_anchor.h"
 #include "ui/views/bubble/bubble_dialog_delegate_view.h"
 #include "ui/views/bubble/bubble_dialog_model_host.h"
 #include "ui/views/controls/webview/webview.h"
+#include "ui/views/view.h"
 #include "ui/views/view_class_properties.h"
 #include "ui/views/widget/widget.h"
+#include "ui/views/widget/widget_delegate.h"
 #include "url/gurl.h"
 
 DEFINE_ELEMENT_IDENTIFIER_VALUE(kCrossDeviceSigninQrBubbleWebViewElementId);
@@ -61,6 +69,47 @@ namespace {
 constexpr int kDialogWidth = 370;
 constexpr int kHorizontalPadding = 40;
 constexpr int kWebViewWidth = kDialogWidth - kHorizontalPadding;
+
+// Encapsulates anchor-specific behavior (anchor resolution, button/action-item
+// state, deactivation/tab-switch closing, and cleanup) for the cross-device
+// sign-in QR code bubble.
+class CrossDeviceSigninQrBubbleAnchor {
+ public:
+  virtual ~CrossDeviceSigninQrBubbleAnchor() = default;
+
+  // Resolves the bubble anchor and invokes `on_resolved` once ready
+  // (synchronously, or asynchronously while popping out an overflowed avatar
+  // button). Destroying this object cancels any pending resolution.
+  virtual void ResolveAnchor(base::OnceClosure on_resolved) = 0;
+
+  // Returns the anchor to pass to `views::BubbleDialogModelHost`, or a null
+  // anchor if the anchor button is unavailable (e.g. in a popup window).
+  virtual views::BubbleAnchor GetBubbleAnchor() const = 0;
+
+  // Returns whether the bubble should close automatically on focus loss.
+  virtual bool ShouldCloseOnDeactivate() const = 0;
+
+  // Applies anchor-specific configuration to `bubble` (e.g. highlighted element
+  // or explicit toolbar button state) after construction.
+  virtual void ConfigureBubble(views::BubbleDialogModelHost& bubble,
+                               views::BubbleAnchor anchor) {}
+
+  // Attaches anchor-specific observers (e.g. originating tab deactivation or
+  // detachment) that invoke `close_bubble` when the anchor is no longer valid.
+  virtual void AttachToBubble(base::OnceClosure close_bubble) {}
+
+  // Called right before showing the bubble widget after WebUI load/auto-resize.
+  // Returns false if the bubble should be closed instead of shown (e.g. another
+  // bubble claimed the anchor while loading).
+  virtual bool OnBeforeShow() = 0;
+
+  // Called synchronously when the widget starts closing, before deferred widget
+  // destruction (`DeleteSoon()`).
+  virtual void OnWidgetClosing(views::Widget::ClosedReason reason) {}
+
+  // Releases any anchor-specific UI state and observers. Idempotent.
+  virtual void ReleaseState() {}
+};
 
 // Post-save promos anchor the QR code bubble to the omnibox page action of the
 // saved data type, and close it when it loses focus.
@@ -338,7 +387,6 @@ class CrossDeviceSigninQrWebView : public views::WebView,
       std::unique_ptr<CrossDeviceSigninQrBubbleAnchor> anchor)
       : views::WebView(browser->GetProfile()),
         profile_(browser->GetProfile()),
-        browser_(browser->GetWeakPtr()),
         anchor_(std::move(anchor)) {
     CHECK(anchor_);
     if (signin::IdentityManager* identity_manager =
@@ -446,11 +494,6 @@ class CrossDeviceSigninQrWebView : public views::WebView,
     if (is_closing_ || !widget || widget->IsClosed() || widget->IsVisible()) {
       return;
     }
-    SigninViewController* controller =
-        browser_ ? SigninViewController::From(browser_.get()) : nullptr;
-    if (!controller || !controller->IsShowingBubbleWidget(widget)) {
-      return;
-    }
     if (!anchor_->OnBeforeShow()) {
       CloseWidget();
       return;
@@ -475,7 +518,6 @@ class CrossDeviceSigninQrWebView : public views::WebView,
   }
 
   raw_ptr<Profile> profile_;
-  base::WeakPtr<BrowserWindowInterface> browser_;
   std::unique_ptr<CrossDeviceSigninQrBubbleAnchor> anchor_;
   bool is_closing_ = false;
   base::ScopedObservation<signin::IdentityManager,
@@ -485,22 +527,15 @@ class CrossDeviceSigninQrWebView : public views::WebView,
   base::WeakPtrFactory<CrossDeviceSigninQrWebView> weak_ptr_factory_{this};
 };
 
-}  // namespace
+// Result of `CreateCrossDeviceSigninQrBubble()`.
+struct CrossDeviceSigninQrBubble {
+  std::unique_ptr<views::BubbleDialogDelegate> delegate;
+  // The bubble's web view, which owns the anchor delegate.
+  base::WeakPtr<CrossDeviceSigninQrWebView> web_view;
+};
 
-CrossDeviceSigninQrBubble::CrossDeviceSigninQrBubble(
-    std::unique_ptr<views::BubbleDialogDelegate> delegate,
-    base::OnceCallback<void(views::Widget::ClosedReason)> on_widget_closing,
-    base::OnceClosure flush_anchor_state)
-    : delegate(std::move(delegate)),
-      on_widget_closing(std::move(on_widget_closing)),
-      flush_anchor_state(std::move(flush_anchor_state)) {}
-
-CrossDeviceSigninQrBubble::CrossDeviceSigninQrBubble(
-    CrossDeviceSigninQrBubble&&) noexcept = default;
-CrossDeviceSigninQrBubble& CrossDeviceSigninQrBubble::operator=(
-    CrossDeviceSigninQrBubble&&) noexcept = default;
-CrossDeviceSigninQrBubble::~CrossDeviceSigninQrBubble() = default;
-
+// Creates the anchor delegate for `entry_point` (the avatar button for standard
+// entry points, or an omnibox page action for post-save promos).
 std::unique_ptr<CrossDeviceSigninQrBubbleAnchor>
 CreateCrossDeviceSigninQrBubbleAnchor(
     BrowserWindowInterface* browser,
@@ -513,6 +548,9 @@ CreateCrossDeviceSigninQrBubbleAnchor(
   return std::make_unique<AvatarQrBubbleAnchor>(browser);
 }
 
+// Creates the delegate for the cross-device sign-in QR code bubble using a
+// resolved `anchor_delegate`. If it resolves to a null `views::BubbleAnchor`,
+// the bubble floats centered on `browser`'s window.
 CrossDeviceSigninQrBubble CreateCrossDeviceSigninQrBubble(
     BrowserWindowInterface* browser,
     std::unique_ptr<CrossDeviceSigninQrBubbleAnchor> anchor_delegate,
@@ -530,12 +568,6 @@ CrossDeviceSigninQrBubble CreateCrossDeviceSigninQrBubble(
   CrossDeviceSigninQrWebView* raw_web_view = web_view.get();
   base::WeakPtr<CrossDeviceSigninQrWebView> weak_web_view =
       web_view->GetWeakPtr();
-
-  base::OnceCallback<void(views::Widget::ClosedReason)> on_widget_closing =
-      base::BindOnce(&CrossDeviceSigninQrWebView::OnWidgetClosingSynchronously,
-                     weak_web_view);
-  base::OnceClosure flush_anchor_state = base::BindOnce(
-      &CrossDeviceSigninQrWebView::ReleaseAnchorState, weak_web_view);
 
   base::OnceClosure cleanup_closure = base::BindOnce(
       [](base::WeakPtr<CrossDeviceSigninQrWebView> web_view,
@@ -595,7 +627,215 @@ CrossDeviceSigninQrBubble CreateCrossDeviceSigninQrBubble(
   bubble->set_margins(gfx::Insets());
   bubble->set_fixed_width(kDialogWidth);
 
-  return CrossDeviceSigninQrBubble(std::move(bubble),
-                                   std::move(on_widget_closing),
-                                   std::move(flush_anchor_state));
+  return CrossDeviceSigninQrBubble{.delegate = std::move(bubble),
+                                   .web_view = std::move(weak_web_view)};
+}
+
+// Hides `widget` and defers its destruction to prevent re-entrancy crashes
+// during native Views teardown. Disables `close_on_deactivate` first so that
+// hiding an active bubble does not re-entrantly call
+// `Widget::CloseWithReason(kLostFocus)` past the consumed synchronous close
+// callback.
+void HideAndDeleteWidgetSoon(std::unique_ptr<views::Widget> widget) {
+  if (!widget->IsClosed()) {
+    if (views::WidgetDelegate* delegate = widget->widget_delegate()) {
+      if (views::BubbleDialogDelegate* bubble_delegate =
+              delegate->AsBubbleDialogDelegate()) {
+        bubble_delegate->set_close_on_deactivate(false);
+      }
+    }
+    widget->Hide();
+  }
+  base::SingleThreadTaskRunner::GetCurrentDefault()->DeleteSoon(
+      FROM_HERE, std::move(widget));
+}
+
+class CrossDeviceSigninQrBubbleHandleImpl
+    : public CrossDeviceSigninQrBubbleHandle {
+ public:
+  CrossDeviceSigninQrBubbleHandleImpl(BrowserWindowInterface* browser,
+                                      base::OnceClosure closing_callback)
+      : browser_(CHECK_DEREF(browser)),
+        pending_closing_callback_(std::move(closing_callback)) {}
+
+  CrossDeviceSigninQrBubbleHandleImpl(
+      const CrossDeviceSigninQrBubbleHandleImpl&) = delete;
+  CrossDeviceSigninQrBubbleHandleImpl& operator=(
+      const CrossDeviceSigninQrBubbleHandleImpl&) = delete;
+
+  ~CrossDeviceSigninQrBubbleHandleImpl() override {
+    // Cancel any pending anchor resolution and detach `OnWidgetClosing()` from
+    // this handle, so closing the widget below does not call back into it.
+    weak_ptr_factory_.InvalidateWeakPtrs();
+    pending_anchor_.reset();
+    base::OnceClosure closing_callback = std::move(pending_closing_callback_);
+    if (bubble_widget_) {
+      std::unique_ptr<views::Widget> widget = std::move(bubble_widget_);
+      widget->CloseWithReason(views::Widget::ClosedReason::kUnspecified);
+      HideAndDeleteWidgetSoon(std::move(widget));
+    }
+    // Synchronously flush any anchor cleanup deferred by a `kLostFocus` close
+    // until `DeleteSoon()` destroys the widget, so that a replacement bubble
+    // opened in the meantime keeps its own anchor state. No-op if the anchor
+    // state was already released.
+    if (web_view_) {
+      web_view_->ReleaseAnchorState();
+    }
+    if (closing_callback) {
+      std::move(closing_callback).Run();
+    }
+  }
+
+  // Resolves the anchor for `entry_point`, then creates the bubble widget.
+  void Start(GURL qr_code_url,
+             CrossDeviceSigninPromoEntryPoint entry_point,
+             base::OnceClosure explicit_dismissal_callback) {
+    signin::IdentityManager* identity_manager =
+        IdentityManagerFactory::GetForProfile(browser_->GetProfile());
+    const CoreAccountId expected_account_id =
+        identity_manager ? identity_manager->GetPrimaryAccountId(
+                               signin::ConsentLevel::kSignin)
+                         : CoreAccountId();
+    pending_anchor_ =
+        CreateCrossDeviceSigninQrBubbleAnchor(&browser_.get(), entry_point);
+    pending_anchor_->ResolveAnchor(base::BindOnce(
+        &CrossDeviceSigninQrBubbleHandleImpl::OnAnchorResolved,
+        weak_ptr_factory_.GetWeakPtr(), std::move(qr_code_url), entry_point,
+        expected_account_id, std::move(explicit_dismissal_callback)));
+  }
+
+  // Returns whether this handle is still resolving its anchor or owns a bubble
+  // (open, or closing until `DeleteSoon()` destroys it). False if showing the
+  // bubble failed, after `closing_callback` ran.
+  bool IsActive() const {
+    return pending_anchor_ || bubble_widget_ || web_view_;
+  }
+
+  // CrossDeviceSigninQrBubbleHandle:
+  bool IsShowingOrPending() const override {
+    return pending_anchor_ || bubble_widget_ ||
+           !pending_closing_callback_.is_null();
+  }
+
+  bool IsShowingWidget(const views::Widget* widget) const override {
+    return widget && bubble_widget_.get() == widget;
+  }
+
+  bool IsMouseHovered() const override {
+    return bubble_widget_ && !bubble_widget_->IsClosed() &&
+           bubble_widget_->IsVisible() && bubble_widget_->GetRootView() &&
+           bubble_widget_->GetRootView()->IsMouseHovered();
+  }
+
+ private:
+  void OnAnchorResolved(GURL qr_code_url,
+                        CrossDeviceSigninPromoEntryPoint entry_point,
+                        const CoreAccountId& expected_account_id,
+                        base::OnceClosure explicit_dismissal_callback) {
+    std::unique_ptr<CrossDeviceSigninQrBubbleAnchor> anchor =
+        std::move(pending_anchor_);
+    // Anchor resolution can complete asynchronously (e.g. while an overflowed
+    // avatar button pops out). Re-verify that the same primary account is
+    // still signed in with a valid refresh token (matching
+    // `CrossDeviceSigninQrWebView` `IdentityManager::Observer` checks) before
+    // creating the bubble.
+    signin::IdentityManager* identity_manager =
+        IdentityManagerFactory::GetForProfile(browser_->GetProfile());
+    if (!identity_manager || expected_account_id.empty() ||
+        identity_manager->GetPrimaryAccountId(signin::ConsentLevel::kSignin) !=
+            expected_account_id ||
+        !identity_manager->HasAccountWithRefreshToken(expected_account_id) ||
+        identity_manager->HasAccountWithRefreshTokenInPersistentErrorState(
+            expected_account_id)) {
+      anchor.reset();
+      // Running `closing_callback` may destroy this handle.
+      if (base::OnceClosure closing_callback =
+              std::move(pending_closing_callback_)) {
+        std::move(closing_callback).Run();
+      }
+      return;
+    }
+    CrossDeviceSigninQrBubble qr_bubble = CreateCrossDeviceSigninQrBubble(
+        &browser_.get(), std::move(anchor), std::move(qr_code_url),
+        std::move(pending_closing_callback_), entry_point);
+    web_view_ = qr_bubble.web_view;
+    bubble_widget_ = views::BubbleDialogDelegate::CreateBubble(
+        qr_bubble.delegate.release(),
+        base::BindOnce(&CrossDeviceSigninQrBubbleHandleImpl::OnWidgetClosing,
+                       weak_ptr_factory_.GetWeakPtr(), web_view_,
+                       std::move(explicit_dismissal_callback)));
+  }
+
+  // Runs synchronously when the bubble widget starts closing, before deferred
+  // widget destruction (`DeleteSoon()`). Static so that `web_view` and
+  // `explicit_dismissal_callback` are still notified after `handle` is
+  // destroyed (e.g. when destroying the handle closes the widget).
+  static void OnWidgetClosing(
+      base::WeakPtr<CrossDeviceSigninQrBubbleHandleImpl> handle,
+      base::WeakPtr<CrossDeviceSigninQrWebView> web_view,
+      base::OnceClosure explicit_dismissal_callback,
+      views::Widget::ClosedReason reason) {
+    // Release anchor state before a replacement bubble can claim it in the same
+    // task (deferred until widget destruction for `kLostFocus`).
+    if (web_view) {
+      web_view->OnWidgetClosingSynchronously(reason);
+    }
+    if (handle) {
+      handle->ReleaseClosingWidget();
+    }
+    // Run last, since it may destroy `handle`.
+    if (explicit_dismissal_callback &&
+        (reason == views::Widget::ClosedReason::kCloseButtonClicked ||
+         reason == views::Widget::ClosedReason::kEscKeyPressed)) {
+      std::move(explicit_dismissal_callback).Run();
+    }
+  }
+
+  // Hands the closing widget over to `DeleteSoon()` to prevent re-entrancy
+  // crashes during the native Views teardown. `web_view_` is kept so that
+  // destroying this handle before then flushes any deferred anchor cleanup.
+  void ReleaseClosingWidget() {
+    if (bubble_widget_) {
+      HideAndDeleteWidgetSoon(std::move(bubble_widget_));
+    }
+  }
+
+  const raw_ref<BrowserWindowInterface> browser_;
+
+  // Pending state while waiting for the anchor to resolve.
+  base::OnceClosure pending_closing_callback_;
+  std::unique_ptr<CrossDeviceSigninQrBubbleAnchor> pending_anchor_;
+
+  // The open bubble widget, reset as soon as it starts closing.
+  std::unique_ptr<views::Widget> bubble_widget_;
+
+  // The bubble's web view, which owns its anchor delegate. Valid until the
+  // widget is destroyed, including while a `kLostFocus` close defers widget
+  // destruction to `DeleteSoon()`.
+  base::WeakPtr<CrossDeviceSigninQrWebView> web_view_;
+
+  base::WeakPtrFactory<CrossDeviceSigninQrBubbleHandleImpl> weak_ptr_factory_{
+      this};
+};
+
+}  // namespace
+
+CrossDeviceSigninQrBubbleHandle::~CrossDeviceSigninQrBubbleHandle() = default;
+
+// static
+std::unique_ptr<CrossDeviceSigninQrBubbleHandle>
+CrossDeviceSigninQrBubbleHandle::Show(
+    BrowserWindowInterface* browser,
+    GURL qr_code_url,
+    base::OnceClosure closing_callback,
+    CrossDeviceSigninPromoEntryPoint entry_point,
+    base::OnceClosure explicit_dismissal_callback) {
+  auto handle = std::make_unique<CrossDeviceSigninQrBubbleHandleImpl>(
+      browser, std::move(closing_callback));
+  handle->Start(std::move(qr_code_url), entry_point,
+                std::move(explicit_dismissal_callback));
+  if (!handle->IsActive()) {
+    return nullptr;
+  }
+  return handle;
 }

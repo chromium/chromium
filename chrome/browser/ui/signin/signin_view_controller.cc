@@ -31,7 +31,6 @@
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/dialogs/browser_dialogs.h"
 #include "chrome/browser/ui/profiles/signin_intercept_first_run_experience_dialog.h"
-#include "chrome/browser/ui/signin/cross_device_signin_qr_bubble.h"
 #include "chrome/browser/ui/signin/signin_modal_dialog.h"
 #include "chrome/browser/ui/signin/signin_modal_dialog_impl.h"
 #include "chrome/browser/ui/signin/signin_view_controller_delegate.h"
@@ -59,10 +58,7 @@
 #include "google_apis/gaia/gaia_id.h"
 #include "ui/base/mojom/window_open_disposition.mojom-shared.h"
 #include "ui/base/page_transition_types.h"
-#include "ui/views/bubble/bubble_dialog_delegate_view.h"
-#include "ui/views/view.h"
 #include "ui/views/widget/widget.h"
-#include "ui/views/widget/widget_observer.h"
 
 #if BUILDFLAG(ENABLE_DICE_SUPPORT)
 #include "base/strings/utf_string_conversions.h"
@@ -87,6 +83,7 @@
 #include "chrome/browser/ui/signin/account_switching_confirmation_bubble.h"
 #include "chrome/browser/ui/signin/account_switching_switch_back_confirmation_dialog.h"
 #include "chrome/browser/ui/signin/chrome_signout_confirmation_prompt.h"
+#include "chrome/browser/ui/signin/cross_device_signin_qr_bubble.h"
 #include "chrome/browser/ui/singleton_tabs.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/views/frame/browser_view.h"
@@ -591,7 +588,11 @@ SigninViewController::SigninViewController(BrowserWindowInterface* browser,
       profile_(CHECK_DEREF(profile)),
       tab_strip_model_(CHECK_DEREF(tab_strip_model)) {}
 
-SigninViewController::~SigninViewController() = default;
+SigninViewController::~SigninViewController() {
+#if BUILDFLAG(ENABLE_DICE_SUPPORT)
+  CloseCrossDeviceSigninQrBubble();
+#endif
+}
 
 void SigninViewController::TearDownPreBrowserWindowDestruction() {
   CloseModalSignin();
@@ -821,91 +822,15 @@ void SigninViewController::ShowCrossDeviceSigninQrBubble(
     CrossDeviceSigninPromoEntryPoint entry_point,
     base::OnceClosure explicit_dismissal_callback) {
   CloseActiveBubbles();
-  pending_qr_bubble_closing_callback_ = std::move(closing_callback);
-  signin::IdentityManager* identity_manager =
-      IdentityManagerFactory::GetForProfile(GetProfile());
-  const CoreAccountId expected_account_id =
-      identity_manager
-          ? identity_manager->GetPrimaryAccountId(signin::ConsentLevel::kSignin)
-          : CoreAccountId();
-  pending_qr_bubble_anchor_ =
-      ::CreateCrossDeviceSigninQrBubbleAnchor(&*browser_, entry_point);
-  is_showing_qr_bubble_ = true;
-  pending_qr_bubble_anchor_->ResolveAnchor(base::BindOnce(
-      &SigninViewController::OnCrossDeviceSigninQrBubbleAnchorResolved,
-      weak_ptr_factory_.GetWeakPtr(), std::move(qr_code_url), entry_point,
-      expected_account_id, std::move(explicit_dismissal_callback)));
-}
-
-void SigninViewController::OnCrossDeviceSigninQrBubbleAnchorResolved(
-    GURL qr_code_url,
-    CrossDeviceSigninPromoEntryPoint entry_point,
-    const CoreAccountId& expected_account_id,
-    base::OnceClosure explicit_dismissal_callback) {
-  std::unique_ptr<CrossDeviceSigninQrBubbleAnchor> anchor =
-      std::move(pending_qr_bubble_anchor_);
-  // Anchor resolution can complete asynchronously (e.g. while an overflowed
-  // avatar button pops out). Re-verify that the same primary account is still
-  // signed in with a valid refresh token (matching `CrossDeviceSigninQrWebView`
-  // `IdentityManager::Observer` checks) before creating the bubble.
-  signin::IdentityManager* identity_manager =
-      IdentityManagerFactory::GetForProfile(GetProfile());
-  const CoreAccountId primary_account_id =
-      identity_manager
-          ? identity_manager->GetPrimaryAccountId(signin::ConsentLevel::kSignin)
-          : CoreAccountId();
-  if (expected_account_id.empty() ||
-      primary_account_id != expected_account_id ||
-      !HasValidRefreshToken(identity_manager, primary_account_id)) {
-    anchor.reset();
-    is_showing_qr_bubble_ = false;
-    base::OnceClosure closing_callback =
-        std::move(pending_qr_bubble_closing_callback_);
-    if (closing_callback) {
-      std::move(closing_callback).Run();
-    }
-    return;
+  std::unique_ptr<CrossDeviceSigninQrBubbleHandle> handle =
+      CrossDeviceSigninQrBubbleHandle::Show(
+          &browser_.get(), std::move(qr_code_url), std::move(closing_callback),
+          entry_point, std::move(explicit_dismissal_callback));
+  // `Show()` may run `closing_callback` synchronously (e.g. if the eligibility
+  // re-check fails), which may re-enter this method and populate `qr_bubble_`.
+  if (handle && !qr_bubble_) {
+    qr_bubble_ = std::move(handle);
   }
-  CrossDeviceSigninQrBubble qr_bubble = ::CreateCrossDeviceSigninQrBubble(
-      &*browser_, std::move(anchor), std::move(qr_code_url),
-      std::move(pending_qr_bubble_closing_callback_), entry_point);
-  is_showing_qr_bubble_ = true;
-  bubble_widget_ = views::BubbleDialogDelegate::CreateBubble(
-      qr_bubble.delegate.release(),
-      base::BindOnce(&SigninViewController::OnCrossDeviceSigninQrBubbleClosing,
-                     AsWeakPtr(), std::move(explicit_dismissal_callback),
-                     std::move(qr_bubble.on_widget_closing),
-                     std::move(qr_bubble.flush_anchor_state)));
-}
-
-// static
-void SigninViewController::OnCrossDeviceSigninQrBubbleClosing(
-    base::WeakPtr<SigninViewController> controller,
-    base::OnceClosure explicit_dismissal_callback,
-    base::OnceCallback<void(views::Widget::ClosedReason)> on_widget_closing,
-    base::OnceClosure flush_anchor_state,
-    views::Widget::ClosedReason reason) {
-  if (explicit_dismissal_callback &&
-      (reason == views::Widget::ClosedReason::kCloseButtonClicked ||
-       reason == views::Widget::ClosedReason::kEscKeyPressed)) {
-    std::move(explicit_dismissal_callback).Run();
-  }
-  if (on_widget_closing) {
-    std::move(on_widget_closing).Run(reason);
-  }
-  if (!controller) {
-    return;
-  }
-  if (reason == views::Widget::ClosedReason::kLostFocus) {
-    // Keep the deferred anchor cleanup so a replacement bubble opening before
-    // `DeleteSoon()` runs can flush it synchronously.
-    if (controller->flush_closing_qr_bubble_anchor_state_) {
-      std::move(controller->flush_closing_qr_bubble_anchor_state_).Run();
-    }
-    controller->flush_closing_qr_bubble_anchor_state_ =
-        std::move(flush_anchor_state);
-  }
-  controller->OnBubbleClosed(reason);
 }
 
 base::ScopedClosureRunner SigninViewController::ShowAccountSwitchingBubble(
@@ -1270,9 +1195,6 @@ void SigninViewController::CloseActiveBubbles() {
 #endif  // BUILDFLAG(ENABLE_DICE_SUPPORT)
 
 void SigninViewController::OnBubbleClosed(views::Widget::ClosedReason reason) {
-#if BUILDFLAG(ENABLE_DICE_SUPPORT)
-  is_showing_qr_bubble_ = false;
-#endif
   if (bubble_widget_) {
     auto widget = std::move(bubble_widget_);
     if (!widget->IsClosed()) {
@@ -1334,8 +1256,7 @@ bool SigninViewController::ShowsOrHasPendingBubble() const {
     return true;
   }
 #if BUILDFLAG(ENABLE_DICE_SUPPORT)
-  if (pending_qr_bubble_anchor_ || is_showing_qr_bubble_ ||
-      !pending_qr_bubble_closing_callback_.is_null() ||
+  if ((qr_bubble_ && qr_bubble_->IsShowingOrPending()) ||
       !pending_account_switching_bubble_callback_.is_null() ||
       is_pending_account_switching_confirmation_bubble_ ||
       pending_intercept_bubble_ || intercept_bubble_) {
@@ -1370,13 +1291,10 @@ void SigninViewController::CloseModalSignin() {
 
 void SigninViewController::CloseBubbleSignin() {
 #if BUILDFLAG(ENABLE_DICE_SUPPORT)
-  pending_qr_bubble_anchor_.reset();
-  is_showing_qr_bubble_ = false;
-  base::OnceClosure closing_callback =
-      std::move(pending_qr_bubble_closing_callback_);
-  if (flush_closing_qr_bubble_anchor_state_) {
-    std::move(flush_closing_qr_bubble_anchor_state_).Run();
-  }
+  // Extract all bubble state before running any callback, so that re-entrant
+  // calls (e.g. from `closing_callback`) observe a fully closed controller.
+  std::unique_ptr<CrossDeviceSigninQrBubbleHandle> qr_bubble =
+      std::move(qr_bubble_);
   account_switching_bubble_weak_factory_.InvalidateWeakPtrs();
   if (std::exchange(is_pending_account_switching_confirmation_bubble_, false)) {
     signin::RecordAccountSwitchingConfirmationBubbleEvent(
@@ -1397,9 +1315,11 @@ void SigninViewController::CloseBubbleSignin() {
         FROM_HERE, std::move(widget));
   }
 #if BUILDFLAG(ENABLE_DICE_SUPPORT)
-  if (closing_callback) {
-    std::move(closing_callback).Run();
-  }
+  // Destroying the handle cancels any pending anchor resolution (running its
+  // `closing_callback` synchronously) or closes an open widget (whose
+  // `closing_callback` runs when `DeleteSoon()` destroys the dialog), and
+  // flushes any deferred `kLostFocus` anchor cleanup.
+  qr_bubble.reset();
   if (account_switching_callback) {
     std::move(account_switching_callback)
         .Run(signin::AccountSwitchingPromoResult::kNotDisplayedOther);
@@ -1409,25 +1329,27 @@ void SigninViewController::CloseBubbleSignin() {
 
 #if BUILDFLAG(ENABLE_DICE_SUPPORT)
 void SigninViewController::CloseCrossDeviceSigninQrBubble() {
-  if (flush_closing_qr_bubble_anchor_state_) {
-    std::move(flush_closing_qr_bubble_anchor_state_).Run();
-  }
-  if (is_showing_qr_bubble_) {
-    CloseBubbleSignin();
-  }
+  // `reset()` nulls `qr_bubble_` before destroying the handle, so re-entrant
+  // calls from its `closing_callback` observe no QR bubble.
+  qr_bubble_.reset();
 }
 
 bool SigninViewController::IsCrossDeviceSigninQrBubbleHovered() const {
-  return is_showing_qr_bubble_ && bubble_widget_ &&
-         !bubble_widget_->IsClosed() && bubble_widget_->IsVisible() &&
-         bubble_widget_->GetRootView() &&
-         bubble_widget_->GetRootView()->IsMouseHovered();
+  return qr_bubble_ && qr_bubble_->IsMouseHovered();
 }
 #endif
 
 bool SigninViewController::IsShowingBubbleWidget(
     const views::Widget* widget) const {
-  return widget && bubble_widget_.get() == widget;
+  if (widget && bubble_widget_.get() == widget) {
+    return true;
+  }
+#if BUILDFLAG(ENABLE_DICE_SUPPORT)
+  if (qr_bubble_ && qr_bubble_->IsShowingWidget(widget)) {
+    return true;
+  }
+#endif
+  return false;
 }
 
 void SigninViewController::SetModalSigninHeight(int height) {

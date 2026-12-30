@@ -46,7 +46,6 @@
 
 class AccountInfo;
 class BrowserWindowInterface;
-class CrossDeviceSigninQrBubbleAnchor;
 class Profile;
 class SigninUIError;
 class TabStripModel;
@@ -65,6 +64,7 @@ enum class SourceForRefreshTokenOperation;
 }  // namespace signin_metrics
 
 #if BUILDFLAG(ENABLE_DICE_SUPPORT)
+class CrossDeviceSigninQrBubbleHandle;
 class DiceWebSigninInterceptionBubbleView;
 struct AccountSwitchingBubbleData;
 namespace signin {
@@ -311,7 +311,7 @@ class SigninViewController {
   bool IsCrossDeviceSigninQrBubbleHovered() const;
 #endif
 
-  // Returns whether `widget` is the currently open sign-in bubble widget.
+  // Returns whether `widget` is a currently open sign-in bubble widget.
   bool IsShowingBubbleWidget(const views::Widget* widget) const;
 
   // Sets the height of the modal signin dialog.
@@ -319,10 +319,6 @@ class SigninViewController {
 
   // Called by a `dialog_`' when it closes.
   void OnModalDialogClosed();
-
-  // Called when `bubble_widget_` is closed. Defers C++ object destruction
-  // to prevent re-entrancy crashes during the native Views teardown.
-  void OnBubbleClosed(views::Widget::ClosedReason reason);
 
   base::WeakPtr<SigninViewController> AsWeakPtr();
 
@@ -377,23 +373,6 @@ class SigninViewController {
       size_t unsynced_data_count,
       SignoutConfirmationCallback callback);
 
-  void OnCrossDeviceSigninQrBubbleAnchorResolved(
-      GURL qr_code_url,
-      CrossDeviceSigninPromoEntryPoint entry_point,
-      const CoreAccountId& expected_account_id,
-      base::OnceClosure explicit_dismissal_callback);
-
-  // Runs synchronously when the cross-device sign-in QR code bubble widget
-  // closes. Static so `explicit_dismissal_callback` and `on_widget_closing` run
-  // even after `controller` is destroyed. On `kLostFocus`, retains
-  // `flush_anchor_state` until the widget is destroyed by `DeleteSoon()`.
-  static void OnCrossDeviceSigninQrBubbleClosing(
-      base::WeakPtr<SigninViewController> controller,
-      base::OnceClosure explicit_dismissal_callback,
-      base::OnceCallback<void(views::Widget::ClosedReason)> on_widget_closing,
-      base::OnceClosure flush_anchor_state,
-      views::Widget::ClosedReason reason);
-
   void OnAccountSwitchingBubbleAnchorResolved(
       const AccountSwitchingBubbleData& bubble_data,
       base::ScopedClosureRunner reset_pending,
@@ -430,6 +409,10 @@ class SigninViewController {
   void CloseActiveBubbles();
 #endif  // BUILDFLAG(ENABLE_DICE_SUPPORT)
 
+  // Called when `bubble_widget_` is closed. Defers C++ object destruction
+  // to prevent re-entrancy crashes during the native Views teardown.
+  void OnBubbleClosed(views::Widget::ClosedReason reason);
+
   // Helper to create an on close callback for `SigninModalDialog`.
   base::OnceClosure GetOnModalDialogClosedCallback();
 
@@ -445,10 +428,10 @@ class SigninViewController {
   // Currently displayed modal dialog, or nullptr if none is displayed.
   std::unique_ptr<SigninModalDialog> dialog_;
 
-  // Stores the active bubble widget, if one is currently shown.
-  // New bubble promos/UIs should use this widget, whereas modal dialogs should
-  // use `dialog_`. Note that bubbles managed by this widget are completely
-  // decoupled from the modal dialogs.
+  // Stores the widget of the active bubble managed directly by this controller
+  // (e.g. the account-switching bubble), if one is currently shown. Bubbles
+  // managed by this widget are completely decoupled from the modal dialogs,
+  // which use `dialog_`.
   std::unique_ptr<views::Widget> bubble_widget_;
 
 #if BUILDFLAG(ENABLE_DICE_SUPPORT)
@@ -457,20 +440,13 @@ class SigninViewController {
 
   std::unique_ptr<NewTabWebContentsObserver> new_tab_web_contents_observer_;
 
-  // TODO(crbug.com/564793759): Encapsulate QR bubble state and lifetime into a
-  // dedicated helper.
-  // Pending state while waiting for the QR bubble anchor to resolve.
-  base::OnceClosure pending_qr_bubble_closing_callback_;
-  std::unique_ptr<CrossDeviceSigninQrBubbleAnchor> pending_qr_bubble_anchor_;
-  // Whether a cross-device sign-in QR code bubble owned by this controller is
-  // open or resolving its anchor.
-  bool is_showing_qr_bubble_ = false;
-  // Weak-bound callback retained when a `kLostFocus` close defers widget
-  // destruction to `DeleteSoon()`, so `CloseBubbleSignin()` /
-  // `CloseCrossDeviceSigninQrBubble()` can flush its omnibox anchor state
-  // synchronously before a replacement bubble claims it. May be stale (a
-  // no-op) once the widget has been destroyed.
-  base::OnceClosure flush_closing_qr_bubble_anchor_state_;
+  // The current or most recent cross-device sign-in QR code bubble shown by
+  // this controller, if any. Retained across a `kLostFocus` close so that
+  // destroying it synchronously flushes the deferred omnibox anchor cleanup if
+  // a replacement bubble opens before `DeleteSoon()` destroys the widget.
+  // Destroying it also closes an open bubble (or cancels its pending anchor
+  // resolution).
+  std::unique_ptr<CrossDeviceSigninQrBubbleHandle> qr_bubble_;
 
   // Pending callback while waiting for the avatar anchor of the Smart Account
   // Switching prompt bubble.
