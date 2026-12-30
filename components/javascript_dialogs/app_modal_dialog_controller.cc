@@ -4,6 +4,7 @@
 
 #include "components/javascript_dialogs/app_modal_dialog_controller.h"
 
+#include <optional>
 #include <utility>
 
 #include "base/check_op.h"
@@ -12,6 +13,7 @@
 #include "components/javascript_dialogs/app_modal_dialog_manager.h"
 #include "components/javascript_dialogs/app_modal_dialog_queue.h"
 #include "components/javascript_dialogs/app_modal_dialog_view.h"
+#include "content/public/browser/web_contents.h"
 #include "ui/gfx/text_elider.h"
 
 namespace javascript_dialogs {
@@ -128,6 +130,9 @@ void AppModalDialogController::ShowModalDialog(
   // view and with it `this`.
   base::WeakPtr<AppModalDialogController> weak_this =
       weak_ptr_factory_.GetWeakPtr();
+  if (auto* contents = web_contents()) {
+    scoped_ignore_input_events_ = contents->IgnoreInputEvents(std::nullopt);
+  }
   view_ = AppModalDialogManager::GetInstance()->view_factory()->Run(
       std::move(controller));
   view_->ShowAppModalDialog();
@@ -180,6 +185,7 @@ void AppModalDialogController::Invalidate() {
   }
 
   valid_ = false;
+  scoped_ignore_input_events_.reset();
 
   // The closed callback can synchronously re-enter the dialog machinery: for
   // example, closing a beforeunload dialog can resume a deferred prerender
@@ -271,6 +277,7 @@ void AppModalDialogController::NotifyDelegate(bool success,
   // return early. On Views, we can also end up coming through this code path a
   // second time asynchronously (see https://crbug.com/40085084).
   valid_ = false;
+  scoped_ignore_input_events_.reset();
 
   // The close callback can destroy `this`, e.g. by closing the dialog and
   // letting the dialog queue delete it. See https://crbug.com/560439699.

@@ -14,6 +14,7 @@
 #include "base/files/file_path.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
+#include "base/memory/ptr_util.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/notreached.h"
 #include "base/strings/utf_string_conversions.h"
@@ -38,6 +39,7 @@
 #include "ui/base/dragdrop/os_exchange_data.h"
 #include "ui/base/metadata/metadata_header_macros.h"
 #include "ui/base/metadata/metadata_impl_macros.h"
+#include "ui/base/mojom/ui_base_types.mojom-shared.h"
 #include "ui/compositor/layer_type.h"
 #include "ui/events/event.h"
 #include "ui/events/event_utils.h"
@@ -51,6 +53,7 @@
 #include "ui/views/views_delegate.h"
 #include "ui/views/widget/desktop_aura/desktop_native_widget_aura.h"
 #include "ui/views/widget/desktop_aura/desktop_window_tree_host_platform.h"
+#include "ui/views/window/dialog_delegate.h"
 #include "url/gurl.h"
 
 namespace views {
@@ -1042,6 +1045,92 @@ TEST_F(DesktopDragDropClientOzoneTest, TouchDragForwardsTouchId) {
             StartDragAndDrop(ui::DragDropTypes::DRAG_COPY,
                              ui::mojom::DragEventSource::kTouch));
   EXPECT_EQ(std::nullopt, platform_window_->last_touch_id());
+}
+
+TEST_F(DesktopDragDropClientOzoneTest, IgnoresTargetBlockedByModalTransient) {
+  aura::Window* const root_window =
+      widget()->GetNativeWindow()->GetRootWindow();
+  FakePlatformWindow platform_window;
+  DesktopDragDropClientOzone root_client(root_window,
+                                         ui::GetWmDragHandler(platform_window));
+  SetWmDropHandler(&platform_window, &root_client);
+
+  auto make_data = []() {
+    auto data = std::make_unique<ui::OSExchangeData>();
+    data->SetString(u"Test");
+    return data;
+  };
+
+  constexpr gfx::PointF kParentPoint(20, 20);
+  constexpr gfx::PointF kDialogPoint(150, 150);
+
+  dragdrop_delegate_->SetOperation(DragOperation::kCopy);
+  platform_window.OnDragEnter(kParentPoint, make_data(),
+                              ui::DragDropTypes::DRAG_COPY);
+  EXPECT_EQ(1, dragdrop_delegate_->num_enters());
+  EXPECT_EQ(
+      ui::DragDropTypes::DRAG_COPY,
+      platform_window.OnDragMotion(kParentPoint, ui::DragDropTypes::DRAG_COPY));
+  EXPECT_EQ(1, dragdrop_delegate_->num_updates());
+
+  FakeDragDropDelegate dialog_drop_delegate;
+  dialog_drop_delegate.SetOperation(DragOperation::kCopy);
+  auto dialog_delegate = std::make_unique<DialogDelegate>();
+  dialog_delegate->SetModalType(ui::mojom::ModalType::kWindow);
+  dialog_delegate->SetOwnershipOfNewWidget(
+      Widget::InitParams::CLIENT_OWNS_WIDGET);
+  std::unique_ptr<Widget> modal_dialog =
+      base::WrapUnique(DialogDelegate::CreateDialogWidget(
+          dialog_delegate.get(), nullptr, widget()->GetNativeWindow()));
+  modal_dialog->SetBounds(gfx::Rect(
+      widget()->GetWindowBoundsInScreen().origin() + gfx::Vector2d(100, 100),
+      gfx::Size(100, 100)));
+  aura::client::SetDragDropDelegate(modal_dialog->GetNativeWindow(),
+                                    &dialog_drop_delegate);
+  modal_dialog->Show();
+
+  // If a drop arrives immediately after the modal dialog appears (even without
+  // an intervening motion), it exits the prior target and does not drop.
+  platform_window.OnDragDrop();
+  EXPECT_EQ(1, dragdrop_delegate_->num_exits());
+  EXPECT_EQ(0, dragdrop_delegate_->num_drops());
+  platform_window.OnDragLeave();
+
+  // Subsequent drags over the blocked parent window are also ignored.
+  platform_window.OnDragEnter(kParentPoint, make_data(),
+                              ui::DragDropTypes::DRAG_COPY);
+  EXPECT_EQ(1, dragdrop_delegate_->num_enters());
+  EXPECT_EQ(
+      ui::DragDropTypes::DRAG_NONE,
+      platform_window.OnDragMotion(kParentPoint, ui::DragDropTypes::DRAG_COPY));
+  EXPECT_EQ(1, dragdrop_delegate_->num_updates());
+  platform_window.OnDragDrop();
+  EXPECT_EQ(0, dragdrop_delegate_->num_drops());
+  platform_window.OnDragLeave();
+
+  // The modal dialog itself still accepts drops.
+  platform_window.OnDragEnter(kDialogPoint, make_data(),
+                              ui::DragDropTypes::DRAG_COPY);
+  EXPECT_EQ(
+      ui::DragDropTypes::DRAG_COPY,
+      platform_window.OnDragMotion(kDialogPoint, ui::DragDropTypes::DRAG_COPY));
+  platform_window.OnDragDrop();
+  EXPECT_EQ(1, dialog_drop_delegate.num_drops());
+  platform_window.OnDragLeave();
+
+  // Once the modal dialog closes, the parent window accepts drops again.
+  modal_dialog->CloseNow();
+  modal_dialog.reset();
+  platform_window.OnDragEnter(kParentPoint, make_data(),
+                              ui::DragDropTypes::DRAG_COPY);
+  EXPECT_EQ(
+      ui::DragDropTypes::DRAG_COPY,
+      platform_window.OnDragMotion(kParentPoint, ui::DragDropTypes::DRAG_COPY));
+  platform_window.OnDragDrop();
+  EXPECT_EQ(1, dragdrop_delegate_->num_drops());
+  platform_window.OnDragLeave();
+
+  SetWmDropHandler(&platform_window, nullptr);
 }
 
 }  // namespace views

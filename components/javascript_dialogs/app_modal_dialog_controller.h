@@ -7,6 +7,7 @@
 
 #include <map>
 #include <memory>
+#include <optional>
 
 #include "base/compiler_specific.h"
 #include "base/functional/callback.h"
@@ -14,6 +15,7 @@
 #include "base/memory/weak_ptr.h"
 #include "base/sequence_checker.h"
 #include "content/public/browser/javascript_dialog_manager.h"
+#include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_contents_observer.h"
 
 namespace javascript_dialogs {
@@ -155,6 +157,11 @@ class AppModalDialogController : public content::WebContentsObserver {
   // False if the dialog should no longer be shown, e.g. because the underlying
   // tab navigated away while the dialog was queued.
   bool valid_ GUARDED_BY_CONTEXT(sequence_checker_) = true;
+
+  // Blocks input events (including drag-and-drop) to the dialog's WebContents
+  // while the app-modal dialog is showing.
+  std::optional<content::WebContents::ScopedIgnoreInputEvents>
+      scoped_ignore_input_events_ GUARDED_BY_CONTEXT(sequence_checker_);
 
   // A map of extra Chrome-only data associated with the delegate_. Can be
   // inspected via |extra_data_map_[web_contents_]|.

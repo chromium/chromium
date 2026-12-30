@@ -35,6 +35,7 @@
 #include "ui/ozone/public/ozone_platform.h"
 #include "ui/views/controls/image_view.h"
 #include "ui/views/widget/widget.h"
+#include "ui/wm/core/window_modality_controller.h"
 
 namespace views {
 namespace {
@@ -513,7 +514,7 @@ DesktopDragDropClientOzone::UpdateTargetAndCreateDropEvent() {
   aura::Window* window = root_window_->GetEventHandlerForPoint(
       gfx::ToFlooredPoint(drag_location_));
 
-  if (!window) {
+  if (!window || wm::GetModalTransient(window)) {
     ResetDragDropTarget();
     return nullptr;
   }

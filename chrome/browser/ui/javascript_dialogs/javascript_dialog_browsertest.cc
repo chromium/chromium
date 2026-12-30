@@ -242,6 +242,35 @@ IN_PROC_BROWSER_TEST_F(JavaScriptDialogTest, HandleJavaScriptDialog) {
   ASSERT_EQ(value1, callback_helper.last_input());
 }
 
+IN_PROC_BROWSER_TEST_F(JavaScriptDialogTest, AppModalDialogIgnoresInputEvents) {
+  content::WebContents* tab1 = tab_strip_model()->GetActiveWebContents();
+  chrome::NewTab(browser(), NewTabTypes::kNoUserAction);
+  ASSERT_NE(tab1, tab_strip_model()->GetActiveWebContents());
+  ASSERT_FALSE(tab1->ShouldIgnoreInputEventsForTesting());
+
+  javascript_dialogs::TabModalDialogManager* js_helper =
+      javascript_dialogs::TabModalDialogManager::FromWebContents(tab1);
+
+  // Showing a beforeunload dialog from a background tab activates the tab and
+  // blocks input events to its WebContents until dismissed.
+  js_helper->RunBeforeUnloadDialog(tab1, tab1->GetPrimaryMainFrame(),
+                                   /*is_reload=*/false, base::DoNothing());
+  EXPECT_EQ(tab1, tab_strip_model()->GetActiveWebContents());
+  EXPECT_TRUE(tab1->ShouldIgnoreInputEventsForTesting());
+
+  ASSERT_TRUE(js_helper->HandleJavaScriptDialog(tab1, /*accept=*/false,
+                                                /*prompt_override=*/nullptr));
+  EXPECT_FALSE(tab1->ShouldIgnoreInputEventsForTesting());
+
+  // Cancelling an active app-modal dialog also releases the input block.
+  js_helper->RunBeforeUnloadDialog(tab1, tab1->GetPrimaryMainFrame(),
+                                   /*is_reload=*/false, base::DoNothing());
+  EXPECT_TRUE(tab1->ShouldIgnoreInputEventsForTesting());
+
+  js_helper->CancelDialogs(tab1, /*reset_state=*/false);
+  EXPECT_FALSE(tab1->ShouldIgnoreInputEventsForTesting());
+}
+
 IN_PROC_BROWSER_TEST_F(JavaScriptDialogTest, JavascriptDialogFollowsModalUI) {
   content::WebContents* tab_web_contents =
       browser()->tab_strip_model()->GetActiveWebContents();
