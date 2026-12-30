@@ -16,6 +16,7 @@
 #import "components/safe_browsing/core/common/phishing_classifier/scorer.h"
 #import "components/safe_browsing/core/common/proto/csd.pb.h"
 #import "components/safe_browsing/ios/browser/client_side_detection/client_side_detection_feature_cache.h"
+#import "components/safe_browsing/ios/browser/safe_browsing_url_allow_list.h"
 #import "ios/chrome/browser/safe_browsing/model/client_side_detection/client_side_detection_host_ios.h"
 #import "ios/chrome/browser/safe_browsing/model/client_side_detection/client_side_detection_service.h"
 #import "ios/chrome/browser/safe_browsing/model/client_side_detection/client_side_detection_service_factory.h"
@@ -263,6 +264,20 @@ GetBrandingPretender() {
 
 + (void)tearDownGoogleChromeBrandingForTesting {
   GetBrandingPretender().reset();
+}
+
++ (BOOL)hasPendingUnsafeNavigationDecisionForURL:(NSString*)URL {
+  web::WebState* web_state = chrome_test_util::GetCurrentWebState();
+  if (!web_state) {
+    return NO;
+  }
+  SafeBrowsingUrlAllowList* allow_list =
+      SafeBrowsingUrlAllowList::FromWebState(web_state);
+  if (!allow_list) {
+    return NO;
+  }
+  return allow_list->IsUnsafeNavigationDecisionPending(
+      GURL(base::SysNSStringToUTF8(URL)));
 }
 
 @end

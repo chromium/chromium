@@ -154,10 +154,10 @@ class SafeBrowsingCoordinatorTest : public PlatformTest {
   void TriggerAndCommitSuspiciousNavigation(const GURL& url) {
     web_state_->WasShown();
 
-    web::FakeNavigationContext start_context;
-    start_context.SetUrl(url);
-    start_context.SetIsSameDocument(false);
-    web_state_->OnNavigationStarted(&start_context);
+    web::FakeNavigationContext context;
+    context.SetUrl(url);
+    context.SetIsSameDocument(false);
+    web_state_->OnNavigationStarted(&context);
 
     const web::WebStatePolicyDecider::RequestInfo request_info(
         ui::PageTransition::PAGE_TRANSITION_TYPED,
@@ -202,11 +202,8 @@ class SafeBrowsingCoordinatorTest : public PlatformTest {
         navigation_manager_->GetItemCount() - 1);
     web_state_->SetCurrentURL(url);
 
-    web::FakeNavigationContext finish_context;
-    finish_context.SetUrl(url);
-    finish_context.SetHasCommitted(true);
-    finish_context.SetIsSameDocument(false);
-    web_state_->OnNavigationFinished(&finish_context);
+    context.SetHasCommitted(true);
+    web_state_->OnNavigationFinished(&context);
   }
 
   // Waits until `base_view_controller_` finishes presenting its modal.

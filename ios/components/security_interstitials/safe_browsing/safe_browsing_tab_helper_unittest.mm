@@ -6,9 +6,13 @@
 
 #import <Foundation/Foundation.h>
 
+#import <memory>
 #import <optional>
+#import <vector>
 
 #import "base/memory/raw_ptr.h"
+#import "base/memory/weak_ptr.h"
+#import "base/strings/string_number_conversions.h"
 #import "base/test/bind.h"
 #import "base/test/run_until.h"
 #import "base/test/scoped_feature_list.h"
@@ -227,6 +231,26 @@ class SafeBrowsingTabHelperTest
     }
   }
 
+  // Posts a task to run all pending sync callbacks stored on `client_`.
+  void PostRunSyncCallbacks() {
+    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+        FROM_HERE, base::BindOnce(&SafeBrowsingTabHelperTest::RunSyncCallbacks,
+                                  weak_factory_.GetWeakPtr()));
+  }
+
+  // Posts a task to run all pending sync callbacks stored on `client_` and,
+  // when Safe Browsing decisions arrive before `ShouldAllowResponse()`, waits
+  // until all sync callbacks have run.
+  [[nodiscard]] bool PostRunSyncCallbacksAndWaitIfBeforeResponse() {
+    PostRunSyncCallbacks();
+    return !SafeBrowsingDecisionArrivesBeforeResponse() ||
+           base::test::RunUntil(
+               [&] { return client_.sync_completion_callbacks_.empty(); });
+  }
+
+  // Runs all pending sync callbacks stored on `client_`.
+  void RunSyncCallbacks() { client_.run_sync_callbacks(); }
+
   // Waits until the unsafe verdict for `url` has been processed and recorded
   // as a pending decision in `SafeBrowsingUrlAllowList`. Unsafe verdicts reach
   // `SafeBrowsingTabHelper` through a posted task that displays the blocking
@@ -300,6 +324,118 @@ class SafeBrowsingTabHelperTest
     return future.Take();
   }
 
+  // Simulates the web layer committing `context` to `url`.
+  void CommitNavigation(
+      web::FakeNavigationContext* context,
+      const GURL& url,
+      ui::PageTransition transition = ui::PAGE_TRANSITION_LINK) {
+    navigation_manager_->AddItem(url, transition);
+    navigation_manager_->SetLastCommittedItem(
+        navigation_manager_->GetItemAtIndex(
+            navigation_manager_->GetItemCount() - 1));
+    context->SetHasCommitted(true);
+    web_state_.OnNavigationFinished(context);
+  }
+
+  // Simulates `context` finishing without committing.
+  void CancelNavigation(web::FakeNavigationContext* context) {
+    context->SetHasCommitted(false);
+    context->SetIsSameDocument(false);
+    web_state_.OnNavigationFinished(context);
+  }
+
+  // Exercises clearing `pending_main_frame_redirect_chain_` when `WebState` is
+  // destroyed synchronously by a discarded query's `response_callback` on a
+  // sync-unsafe response, either immediately in `ShouldAllowResponse()` or
+  // delayed in `OnMainFrameUrlSyncQueryDecided()`.
+  void VerifySyncUnsafeRedirectClearDestroyingWebState(
+      bool deliver_sync_before_response) {
+    GURL url_a("http://chromium-a.test");
+    GURL url_b("http://" + FakeSafeBrowsingService::kUnsafeHost);
+    bool a_callback_called = false;
+    web::WebStatePolicyDecider::PolicyDecision a_decision =
+        web::WebStatePolicyDecider::PolicyDecision::Allow();
+    base::test::TestFuture<web::WebStatePolicyDecider::PolicyDecision> b_future;
+    std::unique_ptr<PolicyDeciderCapturingFakeWebState> local_web_state =
+        CreateWebState();
+    base::WeakPtr<web::WebState> weak_web_state = local_web_state->GetWeakPtr();
+
+    web::WebStatePolicyDecider* policy_decider =
+        local_web_state->policy_decider();
+    ASSERT_TRUE(policy_decider);
+    web::WebStateObserver* observer = local_web_state->web_state_observer();
+    ASSERT_TRUE(observer);
+
+    // Navigation A stores a pending `response_callback` on
+    // `pending_main_frame_query_` while its sync check is still incomplete.
+    EXPECT_TRUE(ShouldAllowRequestUrlForWebState(local_web_state.get(), url_a)
+                    .ShouldAllowNavigation());
+    NSURLResponse* response_a =
+        [[NSURLResponse alloc] initWithURL:net::NSURLWithGURL(url_a)
+                                  MIMEType:@"text/html"
+                     expectedContentLength:0
+                          textEncodingName:nil];
+    policy_decider->ShouldAllowResponse(
+        response_a,
+        web::WebStatePolicyDecider::ResponseInfo(/*for_main_frame=*/true),
+        base::BindLambdaForTesting(
+            [&](web::WebStatePolicyDecider::PolicyDecision decision) {
+              a_decision = decision;
+              a_callback_called = true;
+              local_web_state.reset();
+            }));
+    ASSERT_FALSE(a_callback_called);
+
+    // Navigation B starts and redirects, moving `url_a` (with its live
+    // `response_callback`) into `pending_main_frame_redirect_chain_`.
+    EXPECT_TRUE(ShouldAllowRequestUrlForWebState(local_web_state.get(), url_b)
+                    .ShouldAllowNavigation());
+    web::FakeNavigationContext context_b;
+    context_b.SetUrl(url_b);
+    observer->DidRedirectNavigation(local_web_state.get(), &context_b);
+
+    if (deliver_sync_before_response) {
+      client_.run_sync_callbacks();
+      SafeBrowsingUrlAllowList* allow_list =
+          SafeBrowsingUrlAllowList::FromWebState(local_web_state.get());
+      ASSERT_TRUE(allow_list);
+      ASSERT_TRUE(base::test::RunUntil([&] {
+        return allow_list->IsUnsafeNavigationDecisionPending(url_b);
+      }));
+    }
+    ASSERT_TRUE(weak_web_state);
+    ASSERT_FALSE(a_callback_called);
+
+    NSURLResponse* response_b =
+        [[NSURLResponse alloc] initWithURL:net::NSURLWithGURL(url_b)
+                                  MIMEType:@"text/html"
+                     expectedContentLength:0
+                          textEncodingName:nil];
+    policy_decider->ShouldAllowResponse(
+        response_b,
+        web::WebStatePolicyDecider::ResponseInfo(/*for_main_frame=*/true),
+        b_future.GetCallback());
+
+    if (!deliver_sync_before_response) {
+      ASSERT_FALSE(b_future.IsReady());
+      client_.run_sync_callbacks();
+    }
+
+    web::WebStatePolicyDecider::PolicyDecision b_decision = b_future.Take();
+    EXPECT_FALSE(weak_web_state);
+    EXPECT_TRUE(a_callback_called);
+    EXPECT_TRUE(a_decision.ShouldCancelNavigation());
+    EXPECT_FALSE(a_decision.ShouldDisplayError());
+    EXPECT_TRUE(b_decision.ShouldCancelNavigation());
+    EXPECT_FALSE(b_decision.ShouldDisplayError());
+    if (!deliver_sync_before_response) {
+      EXPECT_FALSE(client_.main_frame_cancellation_decided_called());
+    }
+  }
+
+  static constexpr size_t kMaxInFlightNavigations =
+      SafeBrowsingTabHelper::kMaxInFlightNavigations;
+
   base::test::ScopedFeatureList feature_list_;
   web::WebTaskEnvironment task_environment_{
       web::WebTaskEnvironment::MainThreadType::IO};
@@ -307,6 +443,7 @@ class SafeBrowsingTabHelperTest
   web::FakeWebState web_state_;
   raw_ptr<web::FakeNavigationManager> navigation_manager_ = nullptr;
   FakeSafeBrowsingClient client_;
+  base::WeakPtrFactory<SafeBrowsingTabHelperTest> weak_factory_{this};
 };
 
 // Tests the case of a single navigation request and response, for a URL that is
@@ -2133,6 +2270,114 @@ TEST_P(SafeBrowsingTabHelperTest,
             static_cast<int>(last_params->transition_type));
 }
 
+// Tests that a navigation whose response was allowed but which never commits
+// does not leave state behind that corrupts a later navigation which fails
+// before its own response. Navigation A is abandoned post-response (a
+// download, a 204/205, a stopped load, or preemption), then navigation B
+// starts and fails before `ShouldAllowResponse()`, committing an error page.
+// Because `ShouldAllowRequest()` for B does not discard
+// `to_be_committed_redirect_chain_`, A's late unsafe async verdict flags
+// `reload_on_commit` on A's to-be-committed query. When B's error page
+// commits, it must commit B's pending query and discard A's stale
+// to-be-committed chain rather than adopting A's chain and triggering a
+// reload. Intentionally omits `OnNavigationStarted()` to cover the
+// unknown-owner fallback path (complementing the known-owner
+// `SafeBrowsingTabHelperStaleReloadTest` error-page tests).
+TEST_P(SafeBrowsingTabHelperTest,
+       AllowedResponseNeverCommitsThenNextNavigationFailsPreResponse) {
+  GURL url_a("http://" + FakeSafeBrowsingService::kAsyncUnsafeHost);
+  GURL url_b("http://chromium-b.test");
+
+  // Navigation A: request and response both allowed, which moves the query
+  // into `to_be_committed_redirect_chain_`.
+  EXPECT_TRUE(ShouldAllowRequestUrl(url_a).ShouldAllowNavigation());
+
+  ASSERT_TRUE(PostRunSyncCallbacksAndWaitIfBeforeResponse());
+  EXPECT_TRUE(ShouldAllowResponseUrl(url_a).ShouldAllowNavigation());
+
+  // Navigation A is abandoned before committing. No non-committed finish fires,
+  // so `to_be_committed_redirect_chain_` still holds A.
+
+  // Navigation B starts, populating `pending_main_frame_query_`.
+  // `ShouldAllowRequest()` does not discard `to_be_committed_redirect_chain_`.
+  EXPECT_TRUE(ShouldAllowRequestUrl(url_b).ShouldAllowNavigation());
+
+  // Navigation A's async unsafe verdict completes while A is still in
+  // `to_be_committed_redirect_chain_`, setting `reload_on_commit` on A's query.
+  client_.run_async_callbacks();
+  ASSERT_TRUE(WaitForPendingUnsafeNavigationDecision(url_a));
+
+  // Navigation B fails before its response (e.g. the host cannot be found),
+  // committing an error page without `ShouldAllowResponse()` ever running.
+  navigation_manager_->AddItem(url_b, ui::PAGE_TRANSITION_LINK);
+  web::NavigationItem* item_b = navigation_manager_->GetItemAtIndex(
+      navigation_manager_->GetItemCount() - 1);
+  navigation_manager_->SetLastCommittedItem(item_b);
+
+  web::FakeNavigationContext error_context;
+  error_context.SetUrl(url_b);
+  error_context.SetHasCommitted(true);
+  error_context.SetError([NSError errorWithDomain:NSURLErrorDomain
+                                             code:NSURLErrorCannotFindHost
+                                         userInfo:nil]);
+  web_state_.OnNavigationFinished(&error_context);
+
+  // Navigation B's commit must adopt B's pending query and discard A's stale
+  // to-be-committed chain rather than adopting A's chain or triggering a
+  // reload.
+  SafeBrowsingTabHelper* tab_helper =
+      SafeBrowsingTabHelper::FromWebState(&web_state_);
+  ASSERT_TRUE(tab_helper);
+  EXPECT_EQ(tab_helper->GetRedirectChain(), std::vector<GURL>({url_b}));
+  EXPECT_FALSE(tab_helper->IsUrlInCurrentOrPendingNavigation(url_a));
+  EXPECT_FALSE(navigation_manager_->LoadURLWithParamsWasCalled());
+  EXPECT_FALSE(navigation_manager_->ReloadWasCalled());
+}
+
+// Tests that a superseded navigation's pending redirect chain is not spliced
+// into an error page committed by a subsequent navigation that fails before its
+// response. Navigation A redirects (A1 -> A2), leaving A1 in the pending
+// redirect chain and A2 as the pending query. Navigation B starts before A's
+// response, superseding A2, but without a redirect notification. If B then
+// fails pre-response and commits an error page, A1 must not be spliced into the
+// error page's committed redirect chain.
+TEST_P(SafeBrowsingTabHelperTest,
+       SupersededRedirectChainNotSplicedWhenNextNavigationFailsPreResponse) {
+  GURL url_a1("http://chromium-a1.test");
+  GURL url_a2("http://chromium-a2.test");
+  GURL url_b("http://chromium-b.test");
+
+  // Navigation A starts with `url_a1`.
+  EXPECT_TRUE(ShouldAllowRequestUrl(url_a1).ShouldAllowNavigation());
+  client_.run_sync_callbacks();
+  client_.run_async_callbacks();
+
+  // Navigation A redirects to `url_a2`.
+  EXPECT_TRUE(ShouldAllowRequestUrl(url_a2).ShouldAllowNavigation());
+  client_.run_sync_callbacks();
+  client_.run_async_callbacks();
+  SimulateMainFrameRedirect();
+
+  // Navigation B starts without a redirect notification, superseding A.
+  EXPECT_TRUE(ShouldAllowRequestUrl(url_b).ShouldAllowNavigation());
+  client_.run_sync_callbacks();
+  client_.run_async_callbacks();
+
+  // Navigation B fails before response and commits an error page.
+  web::FakeNavigationContext error_context;
+  error_context.SetUrl(url_b);
+  error_context.SetHasCommitted(true);
+  error_context.SetError([NSError errorWithDomain:NSURLErrorDomain
+                                             code:NSURLErrorCannotFindHost
+                                         userInfo:nil]);
+  web_state_.OnNavigationFinished(&error_context);
+
+  SafeBrowsingTabHelper* tab_helper =
+      SafeBrowsingTabHelper::FromWebState(&web_state_);
+  ASSERT_TRUE(tab_helper);
+  EXPECT_EQ(tab_helper->GetRedirectChain(), std::vector<GURL>({url_b}));
+}
+
 // Tests that a post-commit error page matching the committed navigation ID
 // preserves the committed redirect chain even if an uncommitted navigation
 // started and populated `pending_main_frame_query_` in the interim.
@@ -2192,6 +2437,57 @@ TEST_P(SafeBrowsingTabHelperTest,
   EXPECT_EQ(url_a, last_params->url);
 }
 
+// Tests that committing an unchecked URL (e.g. `about:blank`) without
+// `ShouldAllowResponse()` clears uncommitted query state in
+// `SetCommittedRedirectChain()` so late async verdicts for an abandoned
+// navigation do not trigger reloads.
+TEST_P(SafeBrowsingTabHelperTest,
+       UncheckedUrlNavigationClearsUncommittedRedirectChain) {
+  GURL url_a("http://" + FakeSafeBrowsingService::kAsyncUnsafeHost);
+  GURL about_blank("about:blank");
+
+  // Navigation A starts and gets allowed through response, populating
+  // `to_be_committed_redirect_chain_` and `to_be_committed_navigation_id_`,
+  // but does not commit.
+  EXPECT_TRUE(ShouldAllowRequestUrl(url_a).ShouldAllowNavigation());
+  web::FakeNavigationContext context_a;
+  context_a.SetUrl(url_a);
+  web_state_.OnNavigationStarted(&context_a);
+  ASSERT_TRUE(PostRunSyncCallbacksAndWaitIfBeforeResponse());
+  EXPECT_TRUE(ShouldAllowResponseUrl(url_a).ShouldAllowNavigation());
+
+  // Navigation B to an unchecked URL starts and commits without calling
+  // `ShouldAllowResponse()`, exercising `SetCommittedRedirectChain()`'s clear
+  // path directly.
+  EXPECT_TRUE(ShouldAllowRequestUrl(about_blank).ShouldAllowNavigation());
+  web::FakeNavigationContext about_context;
+  about_context.SetUrl(about_blank);
+  web_state_.OnNavigationStarted(&about_context);
+
+  navigation_manager_->AddItem(about_blank, ui::PAGE_TRANSITION_TYPED);
+  web::NavigationItem* about_item = navigation_manager_->GetItemAtIndex(
+      navigation_manager_->GetItemCount() - 1);
+  navigation_manager_->SetLastCommittedItem(about_item);
+
+  about_context.SetHasCommitted(true);
+  web_state_.OnNavigationFinished(&about_context);
+
+  SafeBrowsingTabHelper* tab_helper =
+      SafeBrowsingTabHelper::FromWebState(&web_state_);
+  ASSERT_TRUE(tab_helper);
+  EXPECT_TRUE(tab_helper->GetRedirectChain().empty());
+  EXPECT_FALSE(tab_helper->IsUrlInCurrentOrPendingNavigation(url_a));
+
+  // A late async verdict for uncommitted navigation A arrives.
+  client_.run_async_callbacks();
+  ASSERT_TRUE(WaitForPendingUnsafeNavigationDecision(url_a));
+
+  // The uncommitted chain was discarded when navigation B committed, so no
+  // reload should be triggered.
+  EXPECT_FALSE(navigation_manager_->LoadURLWithParamsWasCalled());
+  EXPECT_FALSE(navigation_manager_->ReloadWasCalled());
+}
+
 // Tests that a late async unsafe verdict for a navigation whose response was
 // allowed but never committed (e.g. a download or HTTP 204 No Content) does
 // not trigger a reload once a later navigation's response replaces the
@@ -2220,6 +2516,11 @@ TEST_P(SafeBrowsingTabHelperTest,
   aborted_context.SetIsSameDocument(false);
   web_state_.OnNavigationFinished(&aborted_context);
 
+  SafeBrowsingTabHelper* tab_helper =
+      SafeBrowsingTabHelper::FromWebState(&web_state_);
+  ASSERT_TRUE(tab_helper);
+  EXPECT_FALSE(tab_helper->IsUrlInCurrentOrPendingNavigation(url_a));
+
   // A late async verdict for the aborted navigation arrives.
   client_.run_async_callbacks();
   ASSERT_TRUE(WaitForPendingUnsafeNavigationDecision(url_a));
@@ -2241,10 +2542,6 @@ TEST_P(SafeBrowsingTabHelperTest,
 
   // Navigation A's late unsafe verdict must not reload navigation B's page.
   EXPECT_FALSE(navigation_manager_->LoadURLWithParamsWasCalled());
-
-  SafeBrowsingTabHelper* tab_helper =
-      SafeBrowsingTabHelper::FromWebState(&web_state_);
-  ASSERT_TRUE(tab_helper);
   EXPECT_EQ(tab_helper->GetRedirectChain(), std::vector<GURL>({safe_url}));
 }
 
@@ -2478,6 +2775,34 @@ TEST_P(
   EXPECT_EQ(unsafe_url_1, last_params->url);
   EXPECT_EQ(static_cast<int>(ui::PAGE_TRANSITION_RELOAD),
             static_cast<int>(last_params->transition_type));
+}
+
+// Tests that an abandoned navigation finishing does not clear pending main
+// frame state for a newer navigation.
+TEST_P(SafeBrowsingTabHelperTest,
+       AbandonedNavigationFinishDoesNotClearNewerPendingQuery) {
+  GURL url_a("http://chromium-a.test");
+  EXPECT_TRUE(ShouldAllowRequestUrl(url_a).ShouldAllowNavigation());
+
+  GURL url_c("http://" + FakeSafeBrowsingService::kUnsafeHost);
+  EXPECT_TRUE(ShouldAllowRequestUrl(url_c).ShouldAllowNavigation());
+
+  web::FakeNavigationContext context_a;
+  context_a.SetUrl(url_a);
+  context_a.SetHasCommitted(false);
+  context_a.SetIsSameDocument(false);
+  web_state_.OnNavigationFinished(&context_a);
+
+  RunSyncCallbacksThenAsyncCallbacks();
+
+  web::WebStatePolicyDecider::PolicyDecision response_decision =
+      ShouldAllowResponseUrl(url_c);
+  EXPECT_TRUE(response_decision.ShouldCancelNavigation());
+
+  NSError* decision_error = response_decision.GetDisplayError();
+  EXPECT_NSEQ(decision_error.domain, kSafeBrowsingErrorDomain);
+  EXPECT_EQ(static_cast<SafeBrowsingErrorCode>(decision_error.code),
+            SafeBrowsingErrorCode::kUnsafeResource);
 }
 
 // Tests that a post-commit error page does not clear pending main frame state
@@ -3930,6 +4255,1324 @@ TEST_P(SafeBrowsingTabHelperTest,
   EXPECT_FALSE(response_decision.ShouldDisplayError());
 }
 
+// Tests that synchronously destroying the `WebState` from a discarded
+// `MainFrameUrlQuery`'s `response_callback` during `ShouldAllowResponse()` for
+// an uncheckable URL (`about:blank`) cancels the response cleanly without
+// using freed memory.
+TEST_P(SafeBrowsingTabHelperTest,
+       UncheckableResponseDiscardingQueryDestroyingWebStateCancelsResponse) {
+  GURL pending_url("http://chromium-pending.test");
+  GURL about_blank("about:blank");
+  bool pending_response_callback_called = false;
+  web::WebStatePolicyDecider::PolicyDecision pending_response_decision =
+      web::WebStatePolicyDecider::PolicyDecision::Allow();
+  base::test::TestFuture<web::WebStatePolicyDecider::PolicyDecision> future;
+  std::unique_ptr<PolicyDeciderCapturingFakeWebState> local_web_state =
+      CreateWebState();
+  base::WeakPtr<web::WebState> weak_web_state = local_web_state->GetWeakPtr();
+
+  EXPECT_TRUE(
+      ShouldAllowRequestUrlForWebState(local_web_state.get(), pending_url)
+          .ShouldAllowNavigation());
+
+  // Store a pending `response_callback` on `pending_main_frame_query_` while
+  // its sync check is still incomplete.
+  web::WebStatePolicyDecider* policy_decider =
+      local_web_state->policy_decider();
+  ASSERT_TRUE(policy_decider);
+  NSURLResponse* pending_response =
+      [[NSURLResponse alloc] initWithURL:net::NSURLWithGURL(pending_url)
+                                MIMEType:@"text/html"
+                   expectedContentLength:0
+                        textEncodingName:nil];
+  policy_decider->ShouldAllowResponse(
+      pending_response,
+      web::WebStatePolicyDecider::ResponseInfo(/*for_main_frame=*/true),
+      base::BindLambdaForTesting(
+          [&](web::WebStatePolicyDecider::PolicyDecision decision) {
+            pending_response_decision = decision;
+            pending_response_callback_called = true;
+            local_web_state.reset();
+          }));
+  ASSERT_FALSE(pending_response_callback_called);
+
+  // An uncheckable response clears `pending_main_frame_query_`, whose
+  // destructor cancels the stored `response_callback` and destroys
+  // `local_web_state`. `ShouldAllowResponse()` must cancel cleanly without
+  // accessing freed member state.
+  NSURLResponse* about_response =
+      [[NSURLResponse alloc] initWithURL:net::NSURLWithGURL(about_blank)
+                                MIMEType:@"text/html"
+                   expectedContentLength:0
+                        textEncodingName:nil];
+  policy_decider->ShouldAllowResponse(
+      about_response,
+      web::WebStatePolicyDecider::ResponseInfo(/*for_main_frame=*/true),
+      future.GetCallback());
+
+  web::WebStatePolicyDecider::PolicyDecision about_decision = future.Take();
+  EXPECT_FALSE(weak_web_state);
+  EXPECT_TRUE(pending_response_callback_called);
+  EXPECT_TRUE(pending_response_decision.ShouldCancelNavigation());
+  EXPECT_FALSE(pending_response_decision.ShouldDisplayError());
+  EXPECT_TRUE(about_decision.ShouldCancelNavigation());
+  EXPECT_FALSE(about_decision.ShouldDisplayError());
+}
+
+// Tests that synchronously destroying the `WebState` from a replaced
+// `to_be_committed_redirect_chain_` query's pending `response_callback` inside
+// `UpdateToBeCommittedRedirectChain()` cancels the replacement response cleanly
+// without using freed memory, both when the Safe Browsing decision arrives
+// before and after `ShouldAllowResponse()`.
+TEST_P(SafeBrowsingTabHelperTest,
+       ReplacedToBeCommittedChainDestroyingWebStateCancelsResponse) {
+  GURL url_a("http://chromium-a.test");
+  GURL url_b("http://chromium-b.test");
+  GURL url_c("http://chromium-c.test");
+  bool a_callback_called = false;
+  web::WebStatePolicyDecider::PolicyDecision a_decision =
+      web::WebStatePolicyDecider::PolicyDecision::Allow();
+  base::test::TestFuture<web::WebStatePolicyDecider::PolicyDecision> c_future;
+  std::unique_ptr<PolicyDeciderCapturingFakeWebState> local_web_state =
+      CreateWebState();
+  base::WeakPtr<web::WebState> weak_web_state = local_web_state->GetWeakPtr();
+
+  web::WebStatePolicyDecider* policy_decider =
+      local_web_state->policy_decider();
+  ASSERT_TRUE(policy_decider);
+  web::WebStateObserver* observer = local_web_state->web_state_observer();
+  ASSERT_TRUE(observer);
+
+  // Navigation A stores a pending `response_callback` on
+  // `pending_main_frame_query_` while its sync check is still incomplete.
+  EXPECT_TRUE(ShouldAllowRequestUrlForWebState(local_web_state.get(), url_a)
+                  .ShouldAllowNavigation());
+  NSURLResponse* response_a =
+      [[NSURLResponse alloc] initWithURL:net::NSURLWithGURL(url_a)
+                                MIMEType:@"text/html"
+                   expectedContentLength:0
+                        textEncodingName:nil];
+  policy_decider->ShouldAllowResponse(
+      response_a,
+      web::WebStatePolicyDecider::ResponseInfo(/*for_main_frame=*/true),
+      base::BindLambdaForTesting(
+          [&](web::WebStatePolicyDecider::PolicyDecision decision) {
+            a_decision = decision;
+            a_callback_called = true;
+            local_web_state.reset();
+          }));
+  ASSERT_FALSE(a_callback_called);
+
+  // Navigation B starts and redirects, moving `url_a` (with its live
+  // `response_callback`) from `previous_main_frame_query_` into
+  // `pending_main_frame_redirect_chain_`.
+  EXPECT_TRUE(ShouldAllowRequestUrlForWebState(local_web_state.get(), url_b)
+                  .ShouldAllowNavigation());
+  web::FakeNavigationContext context_b;
+  context_b.SetUrl(url_b);
+  observer->DidRedirectNavigation(local_web_state.get(), &context_b);
+
+  // Complete sync checks for A and B, then allow B's response so `[url_a,
+  // url_b]` (including `url_a`'s live `response_callback`) moves into
+  // `to_be_committed_redirect_chain_`.
+  ASSERT_EQ(client_.sync_completion_callbacks_.size(), 2u);
+  PostRunSyncCallbacks();
+  ASSERT_TRUE(base::test::RunUntil(
+      [&] { return client_.sync_completion_callbacks_.empty(); }));
+  EXPECT_TRUE(ShouldAllowResponseUrlForWebState(local_web_state.get(), url_b)
+                  .ShouldAllowNavigation());
+  ASSERT_TRUE(weak_web_state);
+  ASSERT_FALSE(a_callback_called);
+
+  // Navigation C replaces `to_be_committed_redirect_chain_` via
+  // `UpdateToBeCommittedRedirectChain()`, destroying `url_a` and running its
+  // `response_callback` (which destroys `local_web_state`). Depending on
+  // `SafeBrowsingDecisionArrivesBeforeResponse()`, this exercises both
+  // `ShouldAllowResponse()` and `OnMainFrameUrlSyncQueryDecided()`.
+  EXPECT_TRUE(ShouldAllowRequestUrlForWebState(local_web_state.get(), url_c)
+                  .ShouldAllowNavigation());
+  ASSERT_FALSE(client_.sync_completion_callbacks_.empty());
+  ASSERT_TRUE(PostRunSyncCallbacksAndWaitIfBeforeResponse());
+
+  NSURLResponse* response_c =
+      [[NSURLResponse alloc] initWithURL:net::NSURLWithGURL(url_c)
+                                MIMEType:@"text/html"
+                   expectedContentLength:0
+                        textEncodingName:nil];
+  policy_decider->ShouldAllowResponse(
+      response_c,
+      web::WebStatePolicyDecider::ResponseInfo(/*for_main_frame=*/true),
+      c_future.GetCallback());
+
+  web::WebStatePolicyDecider::PolicyDecision c_decision = c_future.Take();
+  EXPECT_FALSE(weak_web_state);
+  EXPECT_TRUE(a_callback_called);
+  EXPECT_TRUE(a_decision.ShouldCancelNavigation());
+  EXPECT_FALSE(a_decision.ShouldDisplayError());
+  EXPECT_TRUE(c_decision.ShouldCancelNavigation());
+  EXPECT_FALSE(c_decision.ShouldDisplayError());
+}
+
+// Tests that synchronously destroying the `WebState` from a discarded
+// `previous_main_frame_query_`'s pending `response_callback` during
+// `ShouldAllowResponse()` cancels the new response cleanly without using freed
+// memory.
+TEST_P(SafeBrowsingTabHelperTest,
+       DiscardedPreviousQueryDestroyingWebStateCancelsResponse) {
+  GURL url_a("http://chromium-a.test");
+  GURL url_b("http://chromium-b.test");
+  bool a_callback_called = false;
+  web::WebStatePolicyDecider::PolicyDecision a_decision =
+      web::WebStatePolicyDecider::PolicyDecision::Allow();
+  base::test::TestFuture<web::WebStatePolicyDecider::PolicyDecision> b_future;
+  std::unique_ptr<PolicyDeciderCapturingFakeWebState> local_web_state =
+      CreateWebState();
+  base::WeakPtr<web::WebState> weak_web_state = local_web_state->GetWeakPtr();
+
+  web::WebStatePolicyDecider* policy_decider =
+      local_web_state->policy_decider();
+  ASSERT_TRUE(policy_decider);
+
+  // Navigation A stores a pending `response_callback` on
+  // `pending_main_frame_query_` while its sync check is still incomplete.
+  EXPECT_TRUE(ShouldAllowRequestUrlForWebState(local_web_state.get(), url_a)
+                  .ShouldAllowNavigation());
+  NSURLResponse* response_a =
+      [[NSURLResponse alloc] initWithURL:net::NSURLWithGURL(url_a)
+                                MIMEType:@"text/html"
+                   expectedContentLength:0
+                        textEncodingName:nil];
+  policy_decider->ShouldAllowResponse(
+      response_a,
+      web::WebStatePolicyDecider::ResponseInfo(/*for_main_frame=*/true),
+      base::BindLambdaForTesting(
+          [&](web::WebStatePolicyDecider::PolicyDecision decision) {
+            a_decision = decision;
+            a_callback_called = true;
+            local_web_state.reset();
+          }));
+  ASSERT_FALSE(a_callback_called);
+
+  // Navigation B starts, shifting `url_a` (with its live `response_callback`)
+  // into `previous_main_frame_query_`.
+  EXPECT_TRUE(ShouldAllowRequestUrlForWebState(local_web_state.get(), url_b)
+                  .ShouldAllowNavigation());
+  ASSERT_TRUE(weak_web_state);
+  ASSERT_FALSE(a_callback_called);
+
+  // Navigation B's response discards `previous_main_frame_query_`, destroying
+  // `url_a` and running its `response_callback` (which destroys
+  // `local_web_state`). `ShouldAllowResponse()` must cancel cleanly without
+  // accessing freed member state.
+  NSURLResponse* response_b =
+      [[NSURLResponse alloc] initWithURL:net::NSURLWithGURL(url_b)
+                                MIMEType:@"text/html"
+                   expectedContentLength:0
+                        textEncodingName:nil];
+  policy_decider->ShouldAllowResponse(
+      response_b,
+      web::WebStatePolicyDecider::ResponseInfo(/*for_main_frame=*/true),
+      b_future.GetCallback());
+
+  web::WebStatePolicyDecider::PolicyDecision b_decision = b_future.Take();
+  EXPECT_FALSE(weak_web_state);
+  EXPECT_TRUE(a_callback_called);
+  EXPECT_TRUE(a_decision.ShouldCancelNavigation());
+  EXPECT_FALSE(a_decision.ShouldDisplayError());
+  EXPECT_TRUE(b_decision.ShouldCancelNavigation());
+  EXPECT_FALSE(b_decision.ShouldDisplayError());
+}
+
+// Tests that synchronously destroying the `WebState` from a discarded
+// `pending_main_frame_redirect_chain_` query's pending `response_callback`
+// during `OnMainFrameUrlAsyncQueryDecided()` cancels the waiting response
+// callback cleanly instead of running it with an error decision or using freed
+// memory.
+TEST_P(
+    SafeBrowsingTabHelperTest,
+    AsyncUnsafeDecisionDestroyingWebStateDuringRedirectChainClearCancelsResponse) {
+  GURL url_a("http://chromium-a.test");
+  GURL url_b("http://" + FakeSafeBrowsingService::kAsyncUnsafeHost);
+  bool a_callback_called = false;
+  web::WebStatePolicyDecider::PolicyDecision a_decision =
+      web::WebStatePolicyDecider::PolicyDecision::Allow();
+  base::test::TestFuture<web::WebStatePolicyDecider::PolicyDecision> b_future;
+  std::unique_ptr<PolicyDeciderCapturingFakeWebState> local_web_state =
+      CreateWebState();
+  base::WeakPtr<web::WebState> weak_web_state = local_web_state->GetWeakPtr();
+
+  web::WebStatePolicyDecider* policy_decider =
+      local_web_state->policy_decider();
+  ASSERT_TRUE(policy_decider);
+  web::WebStateObserver* observer = local_web_state->web_state_observer();
+  ASSERT_TRUE(observer);
+
+  // Navigation A stores a pending `response_callback` on
+  // `pending_main_frame_query_` while its sync check is still incomplete.
+  EXPECT_TRUE(ShouldAllowRequestUrlForWebState(local_web_state.get(), url_a)
+                  .ShouldAllowNavigation());
+  NSURLResponse* response_a =
+      [[NSURLResponse alloc] initWithURL:net::NSURLWithGURL(url_a)
+                                MIMEType:@"text/html"
+                   expectedContentLength:0
+                        textEncodingName:nil];
+  policy_decider->ShouldAllowResponse(
+      response_a,
+      web::WebStatePolicyDecider::ResponseInfo(/*for_main_frame=*/true),
+      base::BindLambdaForTesting(
+          [&](web::WebStatePolicyDecider::PolicyDecision decision) {
+            a_decision = decision;
+            a_callback_called = true;
+            local_web_state.reset();
+          }));
+  ASSERT_FALSE(a_callback_called);
+
+  // Navigation B starts and redirects, moving `url_a` (with its live
+  // `response_callback`) from `previous_main_frame_query_` into
+  // `pending_main_frame_redirect_chain_`.
+  EXPECT_TRUE(ShouldAllowRequestUrlForWebState(local_web_state.get(), url_b)
+                  .ShouldAllowNavigation());
+  web::FakeNavigationContext context_b;
+  context_b.SetUrl(url_b);
+  observer->DidRedirectNavigation(local_web_state.get(), &context_b);
+
+  // Navigation B's response waits on the incomplete sync checks, storing its
+  // `response_callback` on `pending_main_frame_query_`.
+  NSURLResponse* response_b =
+      [[NSURLResponse alloc] initWithURL:net::NSURLWithGURL(url_b)
+                                MIMEType:@"text/html"
+                   expectedContentLength:0
+                        textEncodingName:nil];
+  policy_decider->ShouldAllowResponse(
+      response_b,
+      web::WebStatePolicyDecider::ResponseInfo(/*for_main_frame=*/true),
+      b_future.GetCallback());
+  ASSERT_FALSE(b_future.IsReady());
+  ASSERT_TRUE(weak_web_state);
+  ASSERT_FALSE(a_callback_called);
+
+  // Deliver the async verdicts while sync checks remain pending. The unsafe
+  // async verdict for `url_b` clears `pending_main_frame_redirect_chain_`,
+  // destroying `url_a` and running its `response_callback` (which destroys
+  // `local_web_state`). `b_future` must receive a plain cancellation rather
+  // than an error decision.
+  ASSERT_EQ(client_.async_completion_callbacks_.size(), 2u);
+  client_.run_async_callbacks();
+
+  web::WebStatePolicyDecider::PolicyDecision b_decision = b_future.Take();
+  EXPECT_FALSE(weak_web_state);
+  EXPECT_TRUE(a_callback_called);
+  EXPECT_TRUE(a_decision.ShouldCancelNavigation());
+  EXPECT_FALSE(a_decision.ShouldDisplayError());
+  EXPECT_TRUE(b_decision.ShouldCancelNavigation());
+  EXPECT_FALSE(b_decision.ShouldDisplayError());
+  EXPECT_FALSE(client_.main_frame_cancellation_decided_called());
+}
+
+// Tests that `ShouldAllowResponse()` for an uncheckable URL (`about:blank`)
+// allows the response and clears both pending and to-be-committed main frame
+// state (including `to_be_committed_navigation_id_`), so a subsequent commit
+// or late unsafe verdict for an earlier navigation does not reload.
+TEST_P(SafeBrowsingTabHelperTest,
+       UncheckableResponseClearsPendingAndToBeCommittedState) {
+  GURL url_a("http://" + FakeSafeBrowsingService::kAsyncUnsafeHost);
+  GURL url_b("http://chromium-b.test");
+  GURL about_blank("about:blank");
+
+  // Navigation A populates `to_be_committed_redirect_chain_` and
+  // `to_be_committed_navigation_id_`.
+  EXPECT_TRUE(ShouldAllowRequestUrl(url_a).ShouldAllowNavigation());
+  web::FakeNavigationContext context_a;
+  context_a.SetUrl(url_a);
+  web_state_.OnNavigationStarted(&context_a);
+  ASSERT_TRUE(PostRunSyncCallbacksAndWaitIfBeforeResponse());
+  EXPECT_TRUE(ShouldAllowResponseUrl(url_a).ShouldAllowNavigation());
+
+  // Navigation B populates `pending_main_frame_query_`.
+  EXPECT_TRUE(ShouldAllowRequestUrl(url_b).ShouldAllowNavigation());
+
+  SafeBrowsingTabHelper* tab_helper =
+      SafeBrowsingTabHelper::FromWebState(&web_state_);
+  ASSERT_TRUE(tab_helper);
+  ASSERT_TRUE(tab_helper->IsUrlInCurrentOrPendingNavigation(url_a));
+  ASSERT_TRUE(tab_helper->IsUrlInCurrentOrPendingNavigation(url_b));
+
+  // An uncheckable response clears all uncommitted state and allows navigation.
+  EXPECT_TRUE(ShouldAllowResponseUrl(about_blank).ShouldAllowNavigation());
+  EXPECT_FALSE(tab_helper->IsUrlInCurrentOrPendingNavigation(url_a));
+  EXPECT_FALSE(tab_helper->IsUrlInCurrentOrPendingNavigation(url_b));
+
+  // A late unsafe verdict for A followed by A's commit must not adopt A's
+  // cleared to-be-committed chain or trigger a reload.
+  client_.run_async_callbacks();
+  ASSERT_TRUE(WaitForPendingUnsafeNavigationDecision(url_a));
+
+  navigation_manager_->AddItem(url_a, ui::PAGE_TRANSITION_LINK);
+  web::NavigationItem* item_a = navigation_manager_->GetItemAtIndex(
+      navigation_manager_->GetItemCount() - 1);
+  navigation_manager_->SetLastCommittedItem(item_a);
+  context_a.SetHasCommitted(true);
+  context_a.SetError(nil);
+  web_state_.OnNavigationFinished(&context_a);
+
+  EXPECT_TRUE(tab_helper->GetRedirectChain().empty());
+  EXPECT_FALSE(navigation_manager_->LoadURLWithParamsWasCalled());
+  EXPECT_FALSE(navigation_manager_->ReloadWasCalled());
+}
+
+// Tests that an abandoned navigation finishing uncommitted does not clear the
+// reload-on-commit flag on a newer pending query when the async unsafe verdict
+// arrived pre-response and an error page commits.
+TEST_P(SafeBrowsingTabHelperTest,
+       AbandonedNavigationFinishKeepsNewerPendingReloadOnCommit) {
+  GURL url_a("http://chromium-a.test");
+  GURL url_c("http://" + FakeSafeBrowsingService::kAsyncUnsafeHost);
+
+  EXPECT_TRUE(ShouldAllowRequestUrl(url_a).ShouldAllowNavigation());
+  EXPECT_TRUE(ShouldAllowRequestUrl(url_c).ShouldAllowNavigation());
+
+  // Deliver async unsafe verdict for url_c while pending pre-response.
+  RunSyncCallbacksThenAsyncCallbacks();
+  ASSERT_TRUE(WaitForPendingUnsafeNavigationDecision(url_c));
+
+  // Older navigation finishes uncommitted.
+  web::FakeNavigationContext context_a;
+  context_a.SetUrl(url_a);
+  context_a.SetHasCommitted(false);
+  context_a.SetIsSameDocument(false);
+  web_state_.OnNavigationFinished(&context_a);
+
+  // The navigation fails provisionally and commits an error page, which
+  // bypasses ShouldAllowResponse(); the flag on the pending query is the only
+  // thing that surfaces the interstitial.
+  navigation_manager_->AddItem(url_c, ui::PAGE_TRANSITION_LINK);
+  web::NavigationItem* item = navigation_manager_->GetItemAtIndex(
+      navigation_manager_->GetItemCount() - 1);
+  navigation_manager_->SetLastCommittedItem(item);
+
+  web::FakeNavigationContext commit_context;
+  commit_context.SetUrl(url_c);
+  commit_context.SetHasCommitted(true);
+  commit_context.SetError([NSError errorWithDomain:NSURLErrorDomain
+                                              code:NSURLErrorCannotFindHost
+                                          userInfo:nil]);
+  web_state_.OnNavigationFinished(&commit_context);
+
+  EXPECT_TRUE(navigation_manager_->LoadURLWithParamsWasCalled());
+  auto last_params = navigation_manager_->GetLastLoadURLWithParams();
+  ASSERT_TRUE(last_params.has_value());
+  EXPECT_EQ(url_c, last_params->url);
+}
+
+// Tests that committing a navigation whose response was allowed (populating
+// `to_be_committed_redirect_chain_`) does not clear pending main frame query
+// state belonging to a newer in-flight navigation, ensuring the newer
+// navigation's response is blocked if it is unsafe. Intentionally omits
+// `OnNavigationStarted()` to cover the unknown-owner fallback path
+// (complementing
+// `OverlappingNavigationCommitAdoptsOwnerChainAndKeepsNewerPendingQuery`).
+TEST_P(SafeBrowsingTabHelperTest,
+       ToBeCommittedChainCommitDoesNotClearNewerPendingQuery) {
+  GURL url_a("http://chromium-a.test");
+  GURL url_b("http://" + FakeSafeBrowsingService::kUnsafeHost);
+
+  // Navigation A starts and response is allowed before async check completes,
+  // moving `url_a` into `to_be_committed_redirect_chain_`.
+  EXPECT_TRUE(ShouldAllowRequestUrl(url_a).ShouldAllowNavigation());
+  ASSERT_TRUE(PostRunSyncCallbacksAndWaitIfBeforeResponse());
+  EXPECT_TRUE(ShouldAllowResponseUrl(url_a).ShouldAllowNavigation());
+
+  // Navigation B starts, populating `pending_main_frame_query_` with `url_b`.
+  EXPECT_TRUE(ShouldAllowRequestUrl(url_b).ShouldAllowNavigation());
+
+  // Navigation A commits normally.
+  navigation_manager_->AddItem(url_a, ui::PAGE_TRANSITION_LINK);
+  web::NavigationItem* item_a = navigation_manager_->GetItemAtIndex(
+      navigation_manager_->GetItemCount() - 1);
+  navigation_manager_->SetLastCommittedItem(item_a);
+
+  web::FakeNavigationContext context_a;
+  context_a.SetUrl(url_a);
+  context_a.SetHasCommitted(true);
+  context_a.SetError(nil);
+  web_state_.OnNavigationFinished(&context_a);
+
+  SafeBrowsingTabHelper* tab_helper =
+      SafeBrowsingTabHelper::FromWebState(&web_state_);
+  ASSERT_TRUE(tab_helper);
+  EXPECT_EQ(tab_helper->GetRedirectChain(), std::vector<GURL>({url_a}));
+
+  // Run Safe Browsing checks for navigation B.
+  RunSyncCallbacksThenAsyncCallbacks();
+
+  // Navigation B's response must be cancelled and display an unsafe resource
+  // error, rather than being erroneously allowed due to cleared pending state.
+  web::WebStatePolicyDecider::PolicyDecision response_decision =
+      ShouldAllowResponseUrl(url_b);
+  EXPECT_TRUE(response_decision.ShouldCancelNavigation());
+
+  NSError* decision_error = response_decision.GetDisplayError();
+  EXPECT_NSEQ(decision_error.domain, kSafeBrowsingErrorDomain);
+  EXPECT_EQ(static_cast<SafeBrowsingErrorCode>(decision_error.code),
+            SafeBrowsingErrorCode::kUnsafeResource);
+}
+
+// Tests that when a live unsafe verdict for a URL has already stored an unsafe
+// resource in `SafeBrowsingUnsafeResourceContainer`, a subsequent stale async
+// unsafe verdict for another URL records its pending decision in
+// `SafeBrowsingUrlAllowList` but does not overwrite the container's stored
+// resource.
+TEST_P(SafeBrowsingTabHelperTest,
+       StaleAsyncUnsafeVerdictDoesNotOverwritePendingUnsafeResource) {
+  GURL url_x("http://" + FakeSafeBrowsingService::kAsyncUnsafeHost + "/stale");
+  GURL url_y("http://" + FakeSafeBrowsingService::kUnsafeHost + "/live");
+
+  // Navigation to `url_x` starts; sync check passes while async check remains
+  // in flight.
+  EXPECT_TRUE(ShouldAllowRequestUrl(url_x).ShouldAllowNavigation());
+  ASSERT_FALSE(client_.sync_completion_callbacks_.empty());
+  ASSERT_TRUE(PostRunSyncCallbacksAndWaitIfBeforeResponse());
+  EXPECT_TRUE(ShouldAllowResponseUrl(url_x).ShouldAllowNavigation());
+
+  // `url_x` commits.
+  navigation_manager_->AddItem(url_x, ui::PAGE_TRANSITION_LINK);
+  web::NavigationItem* item_x = navigation_manager_->GetItemAtIndex(
+      navigation_manager_->GetItemCount() - 1);
+  navigation_manager_->SetLastCommittedItem(item_x);
+  web::FakeNavigationContext context_x;
+  context_x.SetUrl(url_x);
+  context_x.SetHasCommitted(true);
+  context_x.SetError(nil);
+  web_state_.OnNavigationFinished(&context_x);
+
+  SafeBrowsingTabHelper* tab_helper =
+      SafeBrowsingTabHelper::FromWebState(&web_state_);
+  ASSERT_TRUE(tab_helper);
+  EXPECT_EQ(tab_helper->GetRedirectChain(), std::vector<GURL>({url_x}));
+
+  // Navigation to `url_y` starts and is identified as unsafe by sync checks.
+  EXPECT_TRUE(ShouldAllowRequestUrl(url_y).ShouldAllowNavigation());
+  ASSERT_FALSE(client_.sync_completion_callbacks_.empty());
+  ASSERT_TRUE(PostRunSyncCallbacksAndWaitIfBeforeResponse());
+
+  // Fulfill `url_y`'s async check while leaving `url_x`'s async check pending.
+  ASSERT_EQ(2u, client_.async_completion_callbacks_.size());
+  auto y_async_callback = std::move(client_.async_completion_callbacks_.back());
+  client_.async_completion_callbacks_.pop_back();
+  std::move(y_async_callback).Run();
+
+  // `url_y` response is blocked due to unsafe resource.
+  web::WebStatePolicyDecider::PolicyDecision response_decision =
+      ShouldAllowResponseUrl(url_y);
+  EXPECT_TRUE(response_decision.ShouldCancelNavigation());
+  EXPECT_TRUE(response_decision.ShouldDisplayError());
+
+  // `url_y` commits an error page with a new navigation ID, clearing `url_x`
+  // from the committed redirect chain and making `url_x`'s query stale.
+  navigation_manager_->AddItem(url_y, ui::PAGE_TRANSITION_LINK);
+  web::NavigationItem* item_y = navigation_manager_->GetItemAtIndex(
+      navigation_manager_->GetItemCount() - 1);
+  navigation_manager_->SetLastCommittedItem(item_y);
+  web::FakeNavigationContext context_y;
+  context_y.SetUrl(url_y);
+  context_y.SetHasCommitted(true);
+  context_y.SetError([NSError
+      errorWithDomain:kSafeBrowsingErrorDomain
+                 code:static_cast<NSInteger>(
+                          SafeBrowsingErrorCode::kUnsafeResource)
+             userInfo:nil]);
+  ASSERT_NE(context_x.GetNavigationId(), context_y.GetNavigationId());
+  web_state_.OnNavigationFinished(&context_y);
+
+  EXPECT_TRUE(tab_helper->GetRedirectChain().empty());
+
+  // Verify that `url_y` has stored a live main frame unsafe resource.
+  SafeBrowsingUnsafeResourceContainer* container =
+      SafeBrowsingUnsafeResourceContainer::FromWebState(&web_state_);
+  ASSERT_TRUE(container);
+  const security_interstitials::UnsafeResource* main_frame_resource =
+      container->GetMainFrameUnsafeResource();
+  ASSERT_TRUE(main_frame_resource);
+  EXPECT_EQ(main_frame_resource->url, url_y);
+
+  // Deliver the late async verdict for `url_x`. Because `url_x` is no longer in
+  // any redirect chain or pending query, it is stale.
+  client_.run_async_callbacks();
+  ASSERT_TRUE(WaitForPendingUnsafeNavigationDecision(url_x));
+
+  // The stored resource in the container must still refer to `url_y` and not be
+  // overwritten by the stale verdict for `url_x`.
+  main_frame_resource = container->GetMainFrameUnsafeResource();
+  ASSERT_TRUE(main_frame_resource);
+  EXPECT_EQ(main_frame_resource->url, url_y);
+
+  // The allow list must still record the pending unsafe decision for `url_x`.
+  SafeBrowsingUrlAllowList* allow_list =
+      SafeBrowsingUrlAllowList::FromWebState(&web_state_);
+  ASSERT_TRUE(allow_list);
+  EXPECT_TRUE(allow_list->IsUnsafeNavigationDecisionPending(url_x));
+}
+
+// Tests that a bfcache back/forward navigation (which skips
+// `ShouldAllowResponse()`) does not adopt a stale to-be-committed redirect
+// chain left behind by an earlier uncommitted navigation whose finish was not
+// observed (e.g. an opened Universal Link).
+TEST_P(SafeBrowsingTabHelperTest,
+       BfcacheNavigationDoesNotAdoptStaleToBeCommittedChain) {
+  GURL url_x("http://" + FakeSafeBrowsingService::kAsyncUnsafeHost);
+  GURL url_y("http://chromium-safe.test");
+
+  // Navigation X starts, is allowed at response time, and receives an async
+  // unsafe verdict, but never finishes (e.g. an opened Universal Link).
+  EXPECT_TRUE(ShouldAllowRequestUrl(url_x).ShouldAllowNavigation());
+  web::FakeNavigationContext context_x;
+  context_x.SetUrl(url_x);
+  web_state_.OnNavigationStarted(&context_x);
+
+  ASSERT_TRUE(PostRunSyncCallbacksAndWaitIfBeforeResponse());
+  EXPECT_TRUE(ShouldAllowResponseUrl(url_x).ShouldAllowNavigation());
+
+  client_.run_async_callbacks();
+  ASSERT_TRUE(WaitForPendingUnsafeNavigationDecision(url_x));
+
+  // A bfcache back navigation to Y issues `ShouldAllowRequest()` and starts,
+  // then commits without calling `ShouldAllowResponse()`.
+  EXPECT_TRUE(ShouldAllowRequestUrl(url_y, /*for_main_frame=*/true,
+                                    ui::PAGE_TRANSITION_FORWARD_BACK)
+                  .ShouldAllowNavigation());
+  web::FakeNavigationContext context_y;
+  context_y.SetUrl(url_y);
+  context_y.SetPageTransition(ui::PAGE_TRANSITION_FORWARD_BACK);
+  web_state_.OnNavigationStarted(&context_y);
+
+  navigation_manager_->AddItem(url_y, ui::PAGE_TRANSITION_FORWARD_BACK);
+  web::NavigationItem* item_y = navigation_manager_->GetItemAtIndex(
+      navigation_manager_->GetItemCount() - 1);
+  navigation_manager_->SetLastCommittedItem(item_y);
+
+  context_y.SetHasCommitted(true);
+  context_y.SetError(nil);
+  web_state_.OnNavigationFinished(&context_y);
+
+  SafeBrowsingTabHelper* tab_helper =
+      SafeBrowsingTabHelper::FromWebState(&web_state_);
+  ASSERT_TRUE(tab_helper);
+  EXPECT_EQ(tab_helper->GetRedirectChain(), std::vector<GURL>({url_y}));
+  EXPECT_FALSE(tab_helper->IsUrlInCurrentOrPendingNavigation(url_x));
+  EXPECT_FALSE(navigation_manager_->LoadURLWithParamsWasCalled());
+  EXPECT_FALSE(navigation_manager_->ReloadWasCalled());
+}
+
+// Tests that a navigation whose response was allowed and that subsequently
+// fails provisionally before committing still adopts its own to-be-committed
+// redirect chain and reloads when a late unsafe verdict arrives, even when a
+// newer navigation has already started and populated
+// `pending_main_frame_query_`.
+TEST_P(SafeBrowsingTabHelperTest,
+       AllowedResponseFailingBeforeCommitAdoptsOwnChainAndReloads) {
+  GURL url_a("http://" + FakeSafeBrowsingService::kAsyncUnsafeHost);
+  GURL url_b("http://chromium-b.test");
+
+  EXPECT_TRUE(ShouldAllowRequestUrl(url_a).ShouldAllowNavigation());
+  web::FakeNavigationContext context_a;
+  context_a.SetUrl(url_a);
+  web_state_.OnNavigationStarted(&context_a);
+
+  ASSERT_TRUE(PostRunSyncCallbacksAndWaitIfBeforeResponse());
+  EXPECT_TRUE(ShouldAllowResponseUrl(url_a).ShouldAllowNavigation());
+
+  // A newer navigation B starts before A's provisional error page commits.
+  EXPECT_TRUE(ShouldAllowRequestUrl(url_b).ShouldAllowNavigation());
+  web::FakeNavigationContext context_b;
+  context_b.SetUrl(url_b);
+  web_state_.OnNavigationStarted(&context_b);
+
+  // Navigation A fails provisionally with the same navigation ID.
+  navigation_manager_->AddItem(url_a, ui::PAGE_TRANSITION_LINK);
+  web::NavigationItem* item_a = navigation_manager_->GetItemAtIndex(
+      navigation_manager_->GetItemCount() - 1);
+  navigation_manager_->SetLastCommittedItem(item_a);
+
+  context_a.SetHasCommitted(true);
+  context_a.SetError([NSError errorWithDomain:NSURLErrorDomain
+                                         code:NSURLErrorNetworkConnectionLost
+                                     userInfo:nil]);
+  web_state_.OnNavigationFinished(&context_a);
+
+  SafeBrowsingTabHelper* tab_helper =
+      SafeBrowsingTabHelper::FromWebState(&web_state_);
+  ASSERT_TRUE(tab_helper);
+  EXPECT_EQ(tab_helper->GetRedirectChain(), std::vector<GURL>({url_a}));
+  // Navigation B's pending query must survive A's error page commit.
+  EXPECT_TRUE(tab_helper->IsUrlInCurrentOrPendingNavigation(url_b));
+
+  // A late async unsafe verdict for A arrives and triggers a reload, which
+  // clears tracked queries (including B's pending query) before loading the
+  // interstitial for A.
+  client_.run_async_callbacks();
+  ASSERT_TRUE(WaitForPendingUnsafeNavigationDecision(url_a));
+  ASSERT_TRUE(base::test::RunUntil(
+      [&] { return navigation_manager_->LoadURLWithParamsWasCalled(); }));
+  auto last_params = navigation_manager_->GetLastLoadURLWithParams();
+  ASSERT_TRUE(last_params.has_value());
+  EXPECT_EQ(url_a, last_params->url);
+  EXPECT_TRUE(tab_helper->GetRedirectChain().empty());
+  EXPECT_FALSE(tab_helper->IsUrlInCurrentOrPendingNavigation(url_b));
+}
+
+// Tests that when navigation A's response is allowed and navigation B starts
+// before A commits, A's commit adopts A's chain while preserving B's pending
+// query so B can later commit its own chain.
+TEST_P(SafeBrowsingTabHelperTest,
+       OverlappingNavigationCommitAdoptsOwnerChainAndKeepsNewerPendingQuery) {
+  GURL url_a("http://chromium-a.test");
+  GURL url_b("http://chromium-b.test");
+
+  EXPECT_TRUE(ShouldAllowRequestUrl(url_a).ShouldAllowNavigation());
+  web::FakeNavigationContext context_a;
+  context_a.SetUrl(url_a);
+  web_state_.OnNavigationStarted(&context_a);
+
+  ASSERT_TRUE(PostRunSyncCallbacksAndWaitIfBeforeResponse());
+  EXPECT_TRUE(ShouldAllowResponseUrl(url_a).ShouldAllowNavigation());
+
+  // Navigation B starts while A is waiting to commit.
+  EXPECT_TRUE(ShouldAllowRequestUrl(url_b).ShouldAllowNavigation());
+  web::FakeNavigationContext context_b;
+  context_b.SetUrl(url_b);
+  web_state_.OnNavigationStarted(&context_b);
+  ASSERT_TRUE(PostRunSyncCallbacksAndWaitIfBeforeResponse());
+
+  // Navigation A commits.
+  navigation_manager_->AddItem(url_a, ui::PAGE_TRANSITION_LINK);
+  web::NavigationItem* item_a = navigation_manager_->GetItemAtIndex(
+      navigation_manager_->GetItemCount() - 1);
+  navigation_manager_->SetLastCommittedItem(item_a);
+
+  context_a.SetHasCommitted(true);
+  context_a.SetError(nil);
+  web_state_.OnNavigationFinished(&context_a);
+
+  SafeBrowsingTabHelper* tab_helper =
+      SafeBrowsingTabHelper::FromWebState(&web_state_);
+  ASSERT_TRUE(tab_helper);
+  EXPECT_EQ(tab_helper->GetRedirectChain(), std::vector<GURL>({url_a}));
+
+  // Navigation B's response is allowed and B commits.
+  EXPECT_TRUE(ShouldAllowResponseUrl(url_b).ShouldAllowNavigation());
+  navigation_manager_->AddItem(url_b, ui::PAGE_TRANSITION_LINK);
+  web::NavigationItem* item_b = navigation_manager_->GetItemAtIndex(
+      navigation_manager_->GetItemCount() - 1);
+  navigation_manager_->SetLastCommittedItem(item_b);
+
+  context_b.SetHasCommitted(true);
+  context_b.SetError(nil);
+  web_state_.OnNavigationFinished(&context_b);
+
+  EXPECT_EQ(tab_helper->GetRedirectChain(), std::vector<GURL>({url_b}));
+  client_.run_async_callbacks();
+}
+
+// Tests that a superseded navigation finishing without committing does not
+// discard the to-be-committed redirect chain owned by a newer navigation.
+TEST_P(SafeBrowsingTabHelperTest,
+       SupersededNonOwnerFinishDoesNotDiscardOwnerToBeCommittedChain) {
+  GURL url_a("http://chromium-a.test");
+  GURL url_b("http://chromium-b.test");
+
+  // Navigation A starts.
+  EXPECT_TRUE(ShouldAllowRequestUrl(url_a).ShouldAllowNavigation());
+  web::FakeNavigationContext context_a;
+  context_a.SetUrl(url_a);
+  web_state_.OnNavigationStarted(&context_a);
+
+  // Navigation B starts and its response is allowed.
+  EXPECT_TRUE(ShouldAllowRequestUrl(url_b).ShouldAllowNavigation());
+  web::FakeNavigationContext context_b;
+  context_b.SetUrl(url_b);
+  web_state_.OnNavigationStarted(&context_b);
+
+  ASSERT_TRUE(PostRunSyncCallbacksAndWaitIfBeforeResponse());
+  EXPECT_TRUE(ShouldAllowResponseUrl(url_b).ShouldAllowNavigation());
+
+  // Superseded navigation A finishes without committing.
+  context_a.SetHasCommitted(false);
+  context_a.SetIsSameDocument(false);
+  web_state_.OnNavigationFinished(&context_a);
+
+  // Navigation B commits and should still have its to-be-committed chain.
+  navigation_manager_->AddItem(url_b, ui::PAGE_TRANSITION_LINK);
+  web::NavigationItem* item_b = navigation_manager_->GetItemAtIndex(
+      navigation_manager_->GetItemCount() - 1);
+  navigation_manager_->SetLastCommittedItem(item_b);
+
+  context_b.SetHasCommitted(true);
+  context_b.SetError(nil);
+  web_state_.OnNavigationFinished(&context_b);
+
+  SafeBrowsingTabHelper* tab_helper =
+      SafeBrowsingTabHelper::FromWebState(&web_state_);
+  ASSERT_TRUE(tab_helper);
+  EXPECT_EQ(tab_helper->GetRedirectChain(), std::vector<GURL>({url_b}));
+}
+
+// Tests that when navigation A redirects while another navigation B is in
+// flight, A's response for the redirect target is attributed to A so A's commit
+// adopts the full redirect chain including the redirect hop.
+TEST_P(SafeBrowsingTabHelperTest,
+       RedirectedNavigationAttributedToOwnerWhileOtherInFlight) {
+  GURL url_a1("http://chromium-a1.test");
+  GURL url_a2("http://chromium-a2.test");
+  GURL url_b("http://chromium-b.test");
+
+  // Navigation A starts at `url_a1` and redirects to `url_a2`.
+  EXPECT_TRUE(ShouldAllowRequestUrl(url_a1).ShouldAllowNavigation());
+  web::FakeNavigationContext context_a;
+  context_a.SetUrl(url_a1);
+  web_state_.OnNavigationStarted(&context_a);
+  RunSyncCallbacksThenAsyncCallbacks();
+
+  EXPECT_TRUE(ShouldAllowRequestUrl(url_a2).ShouldAllowNavigation());
+  context_a.SetUrl(url_a2);
+  web_state_.OnNavigationRedirected(&context_a);
+  RunSyncCallbacksThenAsyncCallbacks();
+
+  // Another navigation B is in flight with a newer navigation ID.
+  web::FakeNavigationContext context_b;
+  context_b.SetUrl(url_b);
+  web_state_.OnNavigationStarted(&context_b);
+
+  // A's response for `url_a2` is attributed to A, and A's commit adopts
+  // `{url_a1, url_a2}`.
+  EXPECT_TRUE(ShouldAllowResponseUrl(url_a2).ShouldAllowNavigation());
+  navigation_manager_->AddItem(url_a2, ui::PAGE_TRANSITION_LINK);
+  web::NavigationItem* item_a = navigation_manager_->GetItemAtIndex(
+      navigation_manager_->GetItemCount() - 1);
+  navigation_manager_->SetLastCommittedItem(item_a);
+
+  context_a.SetHasCommitted(true);
+  context_a.SetError(nil);
+  web_state_.OnNavigationFinished(&context_a);
+
+  SafeBrowsingTabHelper* tab_helper =
+      SafeBrowsingTabHelper::FromWebState(&web_state_);
+  ASSERT_TRUE(tab_helper);
+  EXPECT_EQ(tab_helper->GetRedirectChain(),
+            std::vector<GURL>({url_a1, url_a2}));
+}
+
+// Tests that when `to_be_committed_redirect_chain_` has an unknown owner
+// (e.g. `DidStartNavigation()` was not observed for navigation A), a newer
+// navigation B that starts and finishes without committing does not discard
+// A's to-be-committed chain, so A's commit still adopts it and reloads on a
+// late unsafe verdict.
+TEST_P(
+    SafeBrowsingTabHelperTest,
+    NewerInFlightNavigationFinishDoesNotDiscardUnknownOwnerToBeCommittedChain) {
+  GURL url_a("http://" + FakeSafeBrowsingService::kAsyncUnsafeHost);
+  GURL url_b("http://chromium-b.test");
+
+  // Navigation A's request and response are allowed without
+  // `OnNavigationStarted()`, leaving `to_be_committed_navigation_id_` unset.
+  EXPECT_TRUE(ShouldAllowRequestUrl(url_a).ShouldAllowNavigation());
+  ASSERT_TRUE(PostRunSyncCallbacksAndWaitIfBeforeResponse());
+  EXPECT_TRUE(ShouldAllowResponseUrl(url_a).ShouldAllowNavigation());
+
+  // A newer navigation B starts (entering `in_flight_navigations_`) and
+  // finishes without committing.
+  web::FakeNavigationContext context_b;
+  context_b.SetUrl(url_b);
+  web_state_.OnNavigationStarted(&context_b);
+  context_b.SetHasCommitted(false);
+  context_b.SetIsSameDocument(false);
+  web_state_.OnNavigationFinished(&context_b);
+
+  // Navigation A commits and should still adopt its to-be-committed chain.
+  navigation_manager_->AddItem(url_a, ui::PAGE_TRANSITION_LINK);
+  web::NavigationItem* item_a = navigation_manager_->GetItemAtIndex(
+      navigation_manager_->GetItemCount() - 1);
+  navigation_manager_->SetLastCommittedItem(item_a);
+
+  web::FakeNavigationContext context_a;
+  context_a.SetUrl(url_a);
+  context_a.SetHasCommitted(true);
+  context_a.SetError(nil);
+  web_state_.OnNavigationFinished(&context_a);
+
+  SafeBrowsingTabHelper* tab_helper =
+      SafeBrowsingTabHelper::FromWebState(&web_state_);
+  ASSERT_TRUE(tab_helper);
+  EXPECT_EQ(tab_helper->GetRedirectChain(), std::vector<GURL>({url_a}));
+
+  // Deliver A's late async unsafe verdict and verify it triggers a reload for
+  // `url_a`.
+  client_.run_async_callbacks();
+  ASSERT_TRUE(WaitForPendingUnsafeNavigationDecision(url_a));
+  ASSERT_TRUE(base::test::RunUntil(
+      [&] { return navigation_manager_->LoadURLWithParamsWasCalled(); }));
+  auto last_params = navigation_manager_->GetLastLoadURLWithParams();
+  ASSERT_TRUE(last_params.has_value());
+  EXPECT_EQ(url_a, last_params->url);
+}
+
+// Tests that `in_flight_navigations_` evicts the oldest-started navigation
+// once more than `kMaxInFlightNavigations` navigations have started, while
+// retaining the surviving entries up to the limit.
+TEST_P(SafeBrowsingTabHelperTest, EvictsOldestInFlightNavigationPastLimit) {
+  std::vector<GURL> urls;
+  std::vector<web::FakeNavigationContext> contexts(kMaxInFlightNavigations + 1);
+  urls.reserve(kMaxInFlightNavigations + 1);
+  for (size_t i = 0; i <= kMaxInFlightNavigations; ++i) {
+    urls.emplace_back("http://chromium-" + base::NumberToString(i) + ".test");
+    contexts[i].SetUrl(urls.back());
+    web_state_.OnNavigationStarted(&contexts[i]);
+  }
+
+  SafeBrowsingTabHelper* tab_helper =
+      SafeBrowsingTabHelper::FromWebState(&web_state_);
+  ASSERT_TRUE(tab_helper);
+
+  // `contexts[0]` was evicted when `contexts[kMaxInFlightNavigations]` started,
+  // so allowing a response for `urls[0]` leaves
+  // `to_be_committed_navigation_id_` unset and an untracked finish discards the
+  // chain.
+  EXPECT_TRUE(ShouldAllowRequestUrl(urls[0]).ShouldAllowNavigation());
+  ASSERT_TRUE(PostRunSyncCallbacksAndWaitIfBeforeResponse());
+  EXPECT_TRUE(ShouldAllowResponseUrlForWebState(&web_state_, urls[0])
+                  .ShouldAllowNavigation());
+  web::FakeNavigationContext untracked_context_0;
+  CancelNavigation(&untracked_context_0);
+  EXPECT_FALSE(tab_helper->IsUrlInCurrentOrPendingNavigation(urls[0]));
+  client_.run_async_callbacks();
+
+  // `contexts[1]` is the oldest surviving entry and must remain tracked so
+  // `urls[1]` is attributed to `contexts[1]` across an unrelated finish.
+  EXPECT_TRUE(ShouldAllowRequestUrl(urls[1]).ShouldAllowNavigation());
+  ASSERT_TRUE(PostRunSyncCallbacksAndWaitIfBeforeResponse());
+  EXPECT_TRUE(ShouldAllowResponseUrlForWebState(&web_state_, urls[1])
+                  .ShouldAllowNavigation());
+  web::FakeNavigationContext untracked_context_1;
+  CancelNavigation(&untracked_context_1);
+  EXPECT_TRUE(tab_helper->IsUrlInCurrentOrPendingNavigation(urls[1]));
+
+  CommitNavigation(&contexts[1], urls[1]);
+  EXPECT_EQ(tab_helper->GetRedirectChain(), std::vector<GURL>({urls[1]}));
+  client_.run_async_callbacks();
+}
+
+// Tests that committing a navigation prunes earlier abandoned in-flight
+// navigations from `in_flight_navigations_`.
+TEST_P(SafeBrowsingTabHelperTest,
+       CommitPrunesEarlierAbandonedInFlightNavigation) {
+  GURL url_abandoned("http://chromium-abandoned.test");
+  GURL url_committed("http://chromium-committed.test");
+
+  web::FakeNavigationContext abandoned_context;
+  abandoned_context.SetUrl(url_abandoned);
+  web_state_.OnNavigationStarted(&abandoned_context);
+
+  web::FakeNavigationContext committed_context;
+  committed_context.SetUrl(url_committed);
+  EXPECT_TRUE(ShouldAllowRequestUrl(url_committed).ShouldAllowNavigation());
+  web_state_.OnNavigationStarted(&committed_context);
+  ASSERT_TRUE(PostRunSyncCallbacksAndWaitIfBeforeResponse());
+  EXPECT_TRUE(ShouldAllowResponseUrlForWebState(&web_state_, url_committed)
+                  .ShouldAllowNavigation());
+  CommitNavigation(&committed_context, url_committed);
+  client_.run_async_callbacks();
+
+  // `abandoned_context` was pruned when `committed_context` committed, so a
+  // later unstarted response for `url_abandoned` has an unknown owner and is
+  // discarded when an untracked navigation finishes.
+  EXPECT_TRUE(ShouldAllowRequestUrl(url_abandoned).ShouldAllowNavigation());
+  ASSERT_TRUE(PostRunSyncCallbacksAndWaitIfBeforeResponse());
+  EXPECT_TRUE(ShouldAllowResponseUrlForWebState(&web_state_, url_abandoned)
+                  .ShouldAllowNavigation());
+
+  SafeBrowsingTabHelper* tab_helper =
+      SafeBrowsingTabHelper::FromWebState(&web_state_);
+  ASSERT_TRUE(tab_helper);
+  EXPECT_TRUE(tab_helper->IsUrlInCurrentOrPendingNavigation(url_abandoned));
+
+  web::FakeNavigationContext untracked_context;
+  CancelNavigation(&untracked_context);
+  EXPECT_FALSE(tab_helper->IsUrlInCurrentOrPendingNavigation(url_abandoned));
+  client_.run_async_callbacks();
+}
+
+// Tests that committing an earlier-started navigation preserves a later-started
+// in-flight navigation in start order even when the later-started navigation
+// has a smaller numeric navigation ID.
+TEST_P(SafeBrowsingTabHelperTest,
+       CommitPreservesLaterStartedInFlightNavigationWithSmallerId) {
+  GURL url_older("http://chromium-older.test");
+  GURL url_newer("http://chromium-newer.test");
+
+  web::FakeNavigationContext context_newer;
+  web::FakeNavigationContext context_older;
+  ASSERT_LT(context_newer.GetNavigationId(), context_older.GetNavigationId());
+  context_older.SetUrl(url_older);
+  context_newer.SetUrl(url_newer);
+
+  web_state_.OnNavigationStarted(&context_older);
+  web_state_.OnNavigationStarted(&context_newer);
+
+  EXPECT_TRUE(ShouldAllowRequestUrl(url_older).ShouldAllowNavigation());
+  ASSERT_TRUE(PostRunSyncCallbacksAndWaitIfBeforeResponse());
+  EXPECT_TRUE(ShouldAllowResponseUrlForWebState(&web_state_, url_older)
+                  .ShouldAllowNavigation());
+  CommitNavigation(&context_older, url_older);
+  client_.run_async_callbacks();
+
+  // `context_newer` started after `context_older` and must still be tracked so
+  // its response is attributed to `context_newer` despite its smaller ID.
+  EXPECT_TRUE(ShouldAllowRequestUrl(url_newer).ShouldAllowNavigation());
+  ASSERT_TRUE(PostRunSyncCallbacksAndWaitIfBeforeResponse());
+  EXPECT_TRUE(ShouldAllowResponseUrlForWebState(&web_state_, url_newer)
+                  .ShouldAllowNavigation());
+
+  SafeBrowsingTabHelper* tab_helper =
+      SafeBrowsingTabHelper::FromWebState(&web_state_);
+  ASSERT_TRUE(tab_helper);
+  web::FakeNavigationContext untracked_context;
+  CancelNavigation(&untracked_context);
+  EXPECT_TRUE(tab_helper->IsUrlInCurrentOrPendingNavigation(url_newer));
+
+  CommitNavigation(&context_newer, url_newer);
+  EXPECT_EQ(tab_helper->GetRedirectChain(), std::vector<GURL>({url_newer}));
+  client_.run_async_callbacks();
+}
+
+// Tests that an unattributed response for a URL does not inherit an unrelated
+// valid-URL in-flight navigation's ID, so that unrelated navigation finishing
+// without committing does not discard the response's chain.
+TEST_P(SafeBrowsingTabHelperTest,
+       UnmatchedResponseDoesNotInheritUnrelatedInFlightNavigationId) {
+  GURL url_a("http://chromium-a.test");
+  GURL url_b("http://chromium-b.test");
+
+  web::FakeNavigationContext context_a;
+  context_a.SetUrl(url_a);
+  web_state_.OnNavigationStarted(&context_a);
+
+  EXPECT_TRUE(ShouldAllowRequestUrl(url_b).ShouldAllowNavigation());
+  ASSERT_TRUE(PostRunSyncCallbacksAndWaitIfBeforeResponse());
+  EXPECT_TRUE(ShouldAllowResponseUrlForWebState(&web_state_, url_b)
+                  .ShouldAllowNavigation());
+
+  // `context_a` finishing without committing must not discard `url_b`'s
+  // to-be-committed chain because `url_b` was not attributed to `context_a`.
+  CancelNavigation(&context_a);
+
+  SafeBrowsingTabHelper* tab_helper =
+      SafeBrowsingTabHelper::FromWebState(&web_state_);
+  ASSERT_TRUE(tab_helper);
+  EXPECT_TRUE(tab_helper->IsUrlInCurrentOrPendingNavigation(url_b));
+
+  web::FakeNavigationContext context_b;
+  context_b.SetUrl(url_b);
+  CommitNavigation(&context_b, url_b);
+  EXPECT_EQ(tab_helper->GetRedirectChain(), std::vector<GURL>({url_b}));
+  client_.run_async_callbacks();
+}
+
+// Tests that a response for an unannounced server redirect matches its earlier
+// hop in `pending_main_frame_redirect_chain_` to attribute ownership to the
+// redirecting navigation rather than a newer unrelated in-flight navigation.
+TEST_P(SafeBrowsingTabHelperTest,
+       UnannouncedServerRedirectResponseAttributedViaEarlierHop) {
+  GURL url_a1("http://chromium-a1.test");
+  GURL url_a2("http://chromium-a2.test");
+  GURL url_b("http://chromium-b.test");
+
+  EXPECT_TRUE(ShouldAllowRequestUrl(url_a1).ShouldAllowNavigation());
+  web::FakeNavigationContext context_a;
+  context_a.SetUrl(url_a1);
+  web_state_.OnNavigationStarted(&context_a);
+  client_.run_sync_callbacks();
+  client_.run_async_callbacks();
+
+  // Start an unrelated newer navigation so `in_flight_navigations_` has a newer
+  // entry with a valid unrelated URL.
+  web::FakeNavigationContext context_b;
+  context_b.SetUrl(url_b);
+  web_state_.OnNavigationStarted(&context_b);
+
+  // Deliver a response for `url_a2` without a prior `ShouldAllowRequest()` or
+  // `OnNavigationRedirected()` notification.
+  NSURLResponse* response_a2 =
+      [[NSURLResponse alloc] initWithURL:net::NSURLWithGURL(url_a2)
+                                MIMEType:@"text/html"
+                   expectedContentLength:0
+                        textEncodingName:nil];
+  base::test::TestFuture<web::WebStatePolicyDecider::PolicyDecision>
+      response_future;
+  web_state_.ShouldAllowResponse(
+      response_a2,
+      web::WebStatePolicyDecider::ResponseInfo(/*for_main_frame=*/true),
+      response_future.GetCallback());
+  ASSERT_FALSE(response_future.IsReady());
+  client_.run_sync_callbacks();
+  EXPECT_TRUE(response_future.Take().ShouldAllowNavigation());
+  client_.run_async_callbacks();
+
+  // Finishing `context_b` or an untracked navigation without committing must
+  // not discard A's chain because `url_a2` was attributed to `context_a`.
+  CancelNavigation(&context_b);
+  web::FakeNavigationContext untracked_context;
+  CancelNavigation(&untracked_context);
+
+  SafeBrowsingTabHelper* tab_helper =
+      SafeBrowsingTabHelper::FromWebState(&web_state_);
+  ASSERT_TRUE(tab_helper);
+  EXPECT_TRUE(tab_helper->IsUrlInCurrentOrPendingNavigation(url_a2));
+
+  context_a.SetUrl(url_a2);
+  CommitNavigation(&context_a, url_a2);
+
+  EXPECT_EQ(tab_helper->GetRedirectChain(),
+            std::vector<GURL>({url_a1, url_a2}));
+}
+
+// Tests that when `to_be_committed_redirect_chain_` has an unknown owner, a
+// BFCache commit to a different URL does not adopt the stale chain or trigger a
+// reload.
+TEST_P(SafeBrowsingTabHelperTest,
+       UnknownOwnerBfcacheCommitWithMismatchedUrlDropsStaleChain) {
+  GURL url_a("http://" + FakeSafeBrowsingService::kAsyncUnsafeHost);
+  GURL url_b("http://chromium-safe.test");
+
+  // Navigation A's request and response are allowed without
+  // `OnNavigationStarted()`, leaving `to_be_committed_navigation_id_` unset.
+  EXPECT_TRUE(ShouldAllowRequestUrl(url_a).ShouldAllowNavigation());
+  ASSERT_TRUE(PostRunSyncCallbacksAndWaitIfBeforeResponse());
+  EXPECT_TRUE(ShouldAllowResponseUrlForWebState(&web_state_, url_a)
+                  .ShouldAllowNavigation());
+  client_.run_async_callbacks();
+  ASSERT_TRUE(WaitForPendingUnsafeNavigationDecision(url_a));
+
+  // A BFCache back/forward commit to `url_b` skips both `ShouldAllowRequest()`
+  // and `ShouldAllowResponse()`.
+  web::FakeNavigationContext context_b;
+  context_b.SetUrl(url_b);
+  context_b.SetPageTransition(ui::PAGE_TRANSITION_FORWARD_BACK);
+  web_state_.OnNavigationStarted(&context_b);
+  context_b.SetError(nil);
+  CommitNavigation(&context_b, url_b, ui::PAGE_TRANSITION_FORWARD_BACK);
+
+  SafeBrowsingTabHelper* tab_helper =
+      SafeBrowsingTabHelper::FromWebState(&web_state_);
+  ASSERT_TRUE(tab_helper);
+  EXPECT_TRUE(tab_helper->GetRedirectChain().empty());
+  EXPECT_FALSE(tab_helper->IsUrlInCurrentOrPendingNavigation(url_a));
+  EXPECT_FALSE(navigation_manager_->LoadURLWithParamsWasCalled());
+  EXPECT_FALSE(navigation_manager_->ReloadWasCalled());
+}
+
+// Tests that when discarding `previous_main_frame_query_` in
+// `ShouldAllowResponse()` re-entrantly replaces `pending_main_frame_query_`
+// with a new request without destroying `WebState`, `ShouldAllowResponse()`
+// cancels the stale response and leaves the new pending query intact.
+TEST_P(SafeBrowsingTabHelperTest,
+       DiscardedPreviousQueryReplacingPendingQueryCancelsResponse) {
+  GURL url_a("http://chromium-a.test");
+  GURL url_b("http://" + FakeSafeBrowsingService::kUnsafeHost);
+  bool a_callback_called = false;
+  web::WebStatePolicyDecider::PolicyDecision a_decision =
+      web::WebStatePolicyDecider::PolicyDecision::Allow();
+  base::test::TestFuture<web::WebStatePolicyDecider::PolicyDecision> b_future;
+  std::unique_ptr<PolicyDeciderCapturingFakeWebState> local_web_state =
+      CreateWebState();
+  base::WeakPtr<web::WebState> weak_web_state = local_web_state->GetWeakPtr();
+
+  web::WebStatePolicyDecider* policy_decider =
+      local_web_state->policy_decider();
+  ASSERT_TRUE(policy_decider);
+
+  // Navigation A stores a pending `response_callback` on
+  // `pending_main_frame_query_` that re-entrantly starts another request to
+  // `url_b`.
+  EXPECT_TRUE(ShouldAllowRequestUrlForWebState(local_web_state.get(), url_a)
+                  .ShouldAllowNavigation());
+  NSURLResponse* response_a =
+      [[NSURLResponse alloc] initWithURL:net::NSURLWithGURL(url_a)
+                                MIMEType:@"text/html"
+                   expectedContentLength:0
+                        textEncodingName:nil];
+  policy_decider->ShouldAllowResponse(
+      response_a,
+      web::WebStatePolicyDecider::ResponseInfo(/*for_main_frame=*/true),
+      base::BindLambdaForTesting(
+          [&](web::WebStatePolicyDecider::PolicyDecision decision) {
+            a_decision = decision;
+            a_callback_called = true;
+            if (local_web_state) {
+              EXPECT_TRUE(
+                  ShouldAllowRequestUrlForWebState(local_web_state.get(), url_b)
+                      .ShouldAllowNavigation());
+            }
+          }));
+  ASSERT_FALSE(a_callback_called);
+
+  // Navigation B starts, shifting `url_a` into `previous_main_frame_query_`.
+  EXPECT_TRUE(ShouldAllowRequestUrlForWebState(local_web_state.get(), url_b)
+                  .ShouldAllowNavigation());
+
+  // Navigation B's response discards `previous_main_frame_query_`, running A's
+  // callback which replaces `pending_main_frame_query_` with a new query for
+  // `url_b` with a distinct `query_id`.
+  NSURLResponse* response_b =
+      [[NSURLResponse alloc] initWithURL:net::NSURLWithGURL(url_b)
+                                MIMEType:@"text/html"
+                   expectedContentLength:0
+                        textEncodingName:nil];
+  policy_decider->ShouldAllowResponse(
+      response_b,
+      web::WebStatePolicyDecider::ResponseInfo(/*for_main_frame=*/true),
+      b_future.GetCallback());
+
+  ASSERT_TRUE(b_future.IsReady());
+  web::WebStatePolicyDecider::PolicyDecision b_decision = b_future.Take();
+  EXPECT_TRUE(weak_web_state);
+  EXPECT_TRUE(a_callback_called);
+  EXPECT_TRUE(a_decision.ShouldCancelNavigation());
+  EXPECT_FALSE(a_decision.ShouldDisplayError());
+  EXPECT_TRUE(b_decision.ShouldCancelNavigation());
+  EXPECT_FALSE(b_decision.ShouldDisplayError());
+
+  // The re-entrant `url_b` pending query remains intact and receives its own
+  // unsafe decision.
+  ASSERT_TRUE(PostRunSyncCallbacksAndWaitIfBeforeResponse());
+  web::WebStatePolicyDecider::PolicyDecision second_b_decision =
+      ShouldAllowResponseUrlForWebState(local_web_state.get(), url_b);
+  EXPECT_TRUE(second_b_decision.ShouldCancelNavigation());
+  EXPECT_TRUE(second_b_decision.ShouldDisplayError());
+  client_.run_async_callbacks();
+}
+
+// Tests that when an untracked navigation commits,
+// `OnMainFrameNavigationCommitted()` prunes in-flight entries with IDs
+// smaller than or equal to the committed ID while preserving entries with
+// strictly larger IDs.
+TEST_P(SafeBrowsingTabHelperTest,
+       UntrackedCommitPrunesOnlySmallerOrEqualInFlightNavigationIds) {
+  GURL url_a("http://chromium-a.test");
+  GURL url_c("http://chromium-c.test");
+  GURL url_b("http://chromium-b.test");
+
+  web::FakeNavigationContext context_a;
+  web::FakeNavigationContext context_c;
+  web::FakeNavigationContext context_b;
+  ASSERT_LT(context_a.GetNavigationId(), context_c.GetNavigationId());
+  ASSERT_LT(context_c.GetNavigationId(), context_b.GetNavigationId());
+  context_a.SetUrl(url_a);
+  context_c.SetUrl(url_c);
+  context_b.SetUrl(url_b);
+
+  web_state_.OnNavigationStarted(&context_a);
+  web_state_.OnNavigationStarted(&context_b);
+
+  // Commit `context_c` without calling `OnNavigationStarted(&context_c)`,
+  // exercising the `entry.first <= navigation_id` pruning fallback.
+  EXPECT_TRUE(ShouldAllowRequestUrl(url_c).ShouldAllowNavigation());
+  ASSERT_TRUE(PostRunSyncCallbacksAndWaitIfBeforeResponse());
+  EXPECT_TRUE(ShouldAllowResponseUrlForWebState(&web_state_, url_c)
+                  .ShouldAllowNavigation());
+  CommitNavigation(&context_c, url_c);
+  client_.run_async_callbacks();
+
+  SafeBrowsingTabHelper* tab_helper =
+      SafeBrowsingTabHelper::FromWebState(&web_state_);
+  ASSERT_TRUE(tab_helper);
+
+  // `context_a` (ID < `context_c` ID) was pruned, so an unstarted response for
+  // `url_a` has an unknown owner and is discarded on an untracked cancel.
+  EXPECT_TRUE(ShouldAllowRequestUrl(url_a).ShouldAllowNavigation());
+  ASSERT_TRUE(PostRunSyncCallbacksAndWaitIfBeforeResponse());
+  EXPECT_TRUE(ShouldAllowResponseUrlForWebState(&web_state_, url_a)
+                  .ShouldAllowNavigation());
+  web::FakeNavigationContext untracked_context_1;
+  CancelNavigation(&untracked_context_1);
+  EXPECT_FALSE(tab_helper->IsUrlInCurrentOrPendingNavigation(url_a));
+  client_.run_async_callbacks();
+
+  // `context_b` (ID > `context_c` ID) survived pruning, so `url_b` is still
+  // attributed to `context_b` across an untracked cancel.
+  EXPECT_TRUE(ShouldAllowRequestUrl(url_b).ShouldAllowNavigation());
+  ASSERT_TRUE(PostRunSyncCallbacksAndWaitIfBeforeResponse());
+  EXPECT_TRUE(ShouldAllowResponseUrlForWebState(&web_state_, url_b)
+                  .ShouldAllowNavigation());
+  web::FakeNavigationContext untracked_context_2;
+  CancelNavigation(&untracked_context_2);
+  EXPECT_TRUE(tab_helper->IsUrlInCurrentOrPendingNavigation(url_b));
+
+  CommitNavigation(&context_b, url_b);
+  EXPECT_EQ(tab_helper->GetRedirectChain(), std::vector<GURL>({url_b}));
+  client_.run_async_callbacks();
+}
+
+// Tests that when `to_be_committed_redirect_chain_` has an unknown owner and
+// its final URL matches a subsequent navigation's URL, a pre-response error
+// page for that subsequent navigation still rejects the stale chain rather than
+// adopting it and reloading the flagged earlier hop.
+TEST_P(SafeBrowsingTabHelperTest,
+       UnknownOwnerPreResponseErrorPageMatchingRedirectTargetDropsStaleChain) {
+  GURL url_a1("http://" + FakeSafeBrowsingService::kAsyncUnsafeHost);
+  GURL url_a2("http://chromium-a2.test");
+
+  // Unstarted navigation A redirects `url_a1 -> url_a2` and is allowed at
+  // response, leaving `to_be_committed_navigation_id_` unset and `url_a2` as
+  // the chain's final URL.
+  EXPECT_TRUE(ShouldAllowRequestUrl(url_a1).ShouldAllowNavigation());
+  EXPECT_TRUE(ShouldAllowRequestUrl(url_a2).ShouldAllowNavigation());
+  SimulateMainFrameRedirect();
+  ASSERT_TRUE(PostRunSyncCallbacksAndWaitIfBeforeResponse());
+  EXPECT_TRUE(ShouldAllowResponseUrlForWebState(&web_state_, url_a2)
+                  .ShouldAllowNavigation());
+  client_.run_async_callbacks();
+  ASSERT_TRUE(WaitForPendingUnsafeNavigationDecision(url_a1));
+
+  // Navigation B requests `url_a2` and commits a pre-response error page for
+  // `url_a2`. Even though the URL matches `to_be_committed_redirect_chain_`'s
+  // back entry, the pre-response error-page guard must commit only B's pending
+  // query and discard A's chain without reloading `url_a1`.
+  EXPECT_TRUE(ShouldAllowRequestUrl(url_a2).ShouldAllowNavigation());
+  web::FakeNavigationContext error_context;
+  error_context.SetUrl(url_a2);
+  error_context.SetError([NSError errorWithDomain:NSURLErrorDomain
+                                             code:NSURLErrorCannotFindHost
+                                         userInfo:nil]);
+  CommitNavigation(&error_context, url_a2);
+
+  SafeBrowsingTabHelper* tab_helper =
+      SafeBrowsingTabHelper::FromWebState(&web_state_);
+  ASSERT_TRUE(tab_helper);
+  EXPECT_EQ(tab_helper->GetRedirectChain(), std::vector<GURL>({url_a2}));
+  EXPECT_FALSE(tab_helper->IsUrlInCurrentOrPendingNavigation(url_a1));
+  EXPECT_FALSE(navigation_manager_->LoadURLWithParamsWasCalled());
+  EXPECT_FALSE(navigation_manager_->ReloadWasCalled());
+}
+
+// Tests that synchronously destroying the `WebState` from a discarded
+// `pending_main_frame_redirect_chain_` query's pending `response_callback`
+// during an immediate sync-unsafe `ShouldAllowResponse()` cancels the new
+// response cleanly without using freed memory.
+TEST_P(SafeBrowsingTabHelperTest,
+       ImmediateSyncUnsafeResponseDestroyingWebStateCancelsResponse) {
+  ASSERT_NO_FATAL_FAILURE(VerifySyncUnsafeRedirectClearDestroyingWebState(
+      /*deliver_sync_before_response=*/true));
+}
+
+// Tests that synchronously destroying the `WebState` from a discarded
+// `pending_main_frame_redirect_chain_` query's pending `response_callback`
+// during `OnMainFrameUrlSyncQueryDecided()` cancels the waiting response
+// callback cleanly without using freed memory.
+TEST_P(SafeBrowsingTabHelperTest,
+       DelayedSyncUnsafeDecisionDestroyingWebStateCancelsResponse) {
+  ASSERT_NO_FATAL_FAILURE(VerifySyncUnsafeRedirectClearDestroyingWebState(
+      /*deliver_sync_before_response=*/false));
+}
+
 INSTANTIATE_TEST_SUITE_P(
     All,
     SafeBrowsingTabHelperTest,
@@ -3948,26 +5591,6 @@ INSTANTIATE_TEST_SUITE_P(
 // redirect chain must be recorded.
 class SafeBrowsingTabHelperStaleReloadTest : public SafeBrowsingTabHelperTest {
  protected:
-  // Simulates the web layer committing the navigation tracked by `context` to
-  // `url`.
-  void CommitNavigation(web::FakeNavigationContext* context, const GURL& url) {
-    navigation_manager_->AddItem(url, ui::PAGE_TRANSITION_LINK);
-    navigation_manager_->SetLastCommittedItem(
-        navigation_manager_->GetItemAtIndex(
-            navigation_manager_->GetItemCount() - 1));
-    context->SetHasCommitted(true);
-    web_state_.OnNavigationFinished(context);
-  }
-
-  // Simulates the provisional navigation tracked by `context` being cancelled
-  // (e.g. by `window.stop()` or by a newer navigation). The web layer loads no
-  // error page for `NSURLErrorCancelled` and reports the navigation as
-  // finished without having committed.
-  void CancelNavigation(web::FakeNavigationContext* context) {
-    context->SetHasCommitted(false);
-    web_state_.OnNavigationFinished(context);
-  }
-
   // Starts a main frame navigation to `url` tracked by `context`, and delivers
   // its safe sync verdict and its unsafe async verdict while no response has
   // been received, so that the flagged query is still the pending query.
@@ -3990,14 +5613,7 @@ class SafeBrowsingTabHelperStaleReloadTest : public SafeBrowsingTabHelperTest {
     context->SetUrl(url);
     EXPECT_TRUE(ShouldAllowRequestUrl(url).ShouldAllowNavigation());
     web_state_.OnNavigationStarted(context);
-    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
-        FROM_HERE, base::BindOnce(^() {
-          client_.run_sync_callbacks();
-        }));
-    if (SafeBrowsingDecisionArrivesBeforeResponse()) {
-      ASSERT_TRUE(base::test::RunUntil(
-          [&] { return client_.sync_completion_callbacks_.empty(); }));
-    }
+    ASSERT_TRUE(PostRunSyncCallbacksAndWaitIfBeforeResponse());
     EXPECT_TRUE(ShouldAllowResponseUrl(url).ShouldAllowNavigation());
     client_.run_async_callbacks();
     ASSERT_TRUE(WaitForPendingUnsafeNavigationDecision(url));
@@ -4040,6 +5656,23 @@ class SafeBrowsingTabHelperStaleReloadTest : public SafeBrowsingTabHelperTest {
     context.SetError([NSError errorWithDomain:NSURLErrorDomain
                                          code:NSURLErrorCannotFindHost
                                      userInfo:nil]);
+    CommitNavigation(&context, url);
+  }
+
+  // Simulates a main frame navigation to the safe `url` whose request is
+  // allowed and which then commits a document without `ShouldAllowResponse()`
+  // being called for it. If `superseded_context` is not null, the navigation
+  // it tracks is cancelled once the request for `url` has been allowed.
+  void LoadSafePageWithoutResponse(
+      const GURL& url,
+      web::FakeNavigationContext* superseded_context = nullptr) {
+    web::FakeNavigationContext context;
+    context.SetUrl(url);
+    EXPECT_TRUE(ShouldAllowRequestUrl(url).ShouldAllowNavigation());
+    if (superseded_context) {
+      CancelNavigation(superseded_context);
+    }
+    web_state_.OnNavigationStarted(&context);
     CommitNavigation(&context, url);
   }
 
@@ -4326,6 +5959,168 @@ TEST_P(SafeBrowsingTabHelperStaleReloadTest,
       << "Forced navigation to " << ForcedLoadUrl();
   EXPECT_FALSE(navigation_manager_->ReloadWasCalled());
   EXPECT_EQ(tab_helper()->GetRedirectChain(), std::vector<GURL>({victim_url_}));
+}
+
+// Tests that when a navigation flagged after its response was allowed is
+// stopped without committing, an unrelated navigation that fails before its
+// response and commits an error page is not reloaded into the flagged URL and
+// records its own redirect chain.
+TEST_P(SafeBrowsingTabHelperStaleReloadTest,
+       StoppedNavigationFlaggedAfterResponseThenErrorPage) {
+  ASSERT_TRUE(tab_helper());
+  LoadSafePage(attacker_url_);
+  ASSERT_EQ(tab_helper()->GetRedirectChain(),
+            std::vector<GURL>({attacker_url_}));
+
+  web::FakeNavigationContext flagged_context;
+  ASSERT_NO_FATAL_FAILURE(
+      StartNavigationFlaggedAfterResponse(&flagged_context, flagged_url_));
+  CancelNavigation(&flagged_context);
+  ASSERT_FALSE(navigation_manager_->LoadURLWithParamsWasCalled());
+
+  LoadPageFailingBeforeResponse(victim_url_);
+  FlushPendingTasks();
+
+  EXPECT_FALSE(navigation_manager_->LoadURLWithParamsWasCalled())
+      << "Forced navigation to " << ForcedLoadUrl();
+  EXPECT_FALSE(navigation_manager_->ReloadWasCalled());
+  EXPECT_EQ(tab_helper()->GetRedirectChain(), std::vector<GURL>({victim_url_}));
+}
+
+// Tests that when a navigation flagged after its response was allowed is
+// superseded by an unrelated navigation that fails before its response and
+// commits an error page, that commit is not reloaded into the flagged URL and
+// records its own redirect chain.
+TEST_P(SafeBrowsingTabHelperStaleReloadTest,
+       SupersededNavigationFlaggedAfterResponseThenErrorPage) {
+  ASSERT_TRUE(tab_helper());
+  LoadSafePage(attacker_url_);
+  ASSERT_EQ(tab_helper()->GetRedirectChain(),
+            std::vector<GURL>({attacker_url_}));
+
+  web::FakeNavigationContext flagged_context;
+  ASSERT_NO_FATAL_FAILURE(
+      StartNavigationFlaggedAfterResponse(&flagged_context, flagged_url_));
+  ASSERT_FALSE(navigation_manager_->LoadURLWithParamsWasCalled());
+
+  LoadPageFailingBeforeResponse(victim_url_, &flagged_context);
+  FlushPendingTasks();
+
+  EXPECT_FALSE(navigation_manager_->LoadURLWithParamsWasCalled())
+      << "Forced navigation to " << ForcedLoadUrl();
+  EXPECT_FALSE(navigation_manager_->ReloadWasCalled());
+  EXPECT_EQ(tab_helper()->GetRedirectChain(), std::vector<GURL>({victim_url_}));
+}
+
+// Tests that when a navigation flagged after its response was allowed is
+// stopped without committing, an unrelated navigation that commits without
+// `ShouldAllowResponse()` being called is not reloaded into the flagged URL
+// and records its own redirect chain.
+TEST_P(SafeBrowsingTabHelperStaleReloadTest,
+       StoppedNavigationFlaggedAfterResponseThenCommitWithoutResponse) {
+  ASSERT_TRUE(tab_helper());
+  LoadSafePage(attacker_url_);
+  ASSERT_EQ(tab_helper()->GetRedirectChain(),
+            std::vector<GURL>({attacker_url_}));
+
+  web::FakeNavigationContext flagged_context;
+  ASSERT_NO_FATAL_FAILURE(
+      StartNavigationFlaggedAfterResponse(&flagged_context, flagged_url_));
+  CancelNavigation(&flagged_context);
+  ASSERT_FALSE(navigation_manager_->LoadURLWithParamsWasCalled());
+
+  LoadSafePageWithoutResponse(victim_url_);
+  FlushPendingTasks();
+
+  EXPECT_FALSE(navigation_manager_->LoadURLWithParamsWasCalled())
+      << "Forced navigation to " << ForcedLoadUrl();
+  EXPECT_FALSE(navigation_manager_->ReloadWasCalled());
+  EXPECT_EQ(tab_helper()->GetRedirectChain(), std::vector<GURL>({victim_url_}));
+}
+
+// Tests that when a navigation flagged after its response was allowed is
+// superseded by an unrelated navigation that commits without
+// `ShouldAllowResponse()` being called, that commit is not reloaded into the
+// flagged URL and records its own redirect chain.
+TEST_P(SafeBrowsingTabHelperStaleReloadTest,
+       SupersededNavigationFlaggedAfterResponseThenCommitWithoutResponse) {
+  ASSERT_TRUE(tab_helper());
+  LoadSafePage(attacker_url_);
+  ASSERT_EQ(tab_helper()->GetRedirectChain(),
+            std::vector<GURL>({attacker_url_}));
+
+  web::FakeNavigationContext flagged_context;
+  ASSERT_NO_FATAL_FAILURE(
+      StartNavigationFlaggedAfterResponse(&flagged_context, flagged_url_));
+  ASSERT_FALSE(navigation_manager_->LoadURLWithParamsWasCalled());
+
+  LoadSafePageWithoutResponse(victim_url_, &flagged_context);
+  FlushPendingTasks();
+
+  EXPECT_FALSE(navigation_manager_->LoadURLWithParamsWasCalled())
+      << "Forced navigation to " << ForcedLoadUrl();
+  EXPECT_FALSE(navigation_manager_->ReloadWasCalled());
+  EXPECT_EQ(tab_helper()->GetRedirectChain(), std::vector<GURL>({victim_url_}));
+}
+
+// Tests that when a navigation flagged after its response was allowed is
+// superseded by an unrelated navigation that commits without
+// `ShouldAllowResponse()` being called, and the flagged navigation's
+// cancellation is never reported, that commit is not reloaded into the flagged
+// URL and records its own redirect chain.
+TEST_P(SafeBrowsingTabHelperStaleReloadTest,
+       UnreportedSupersedeFlaggedAfterResponseThenCommitWithoutResponse) {
+  ASSERT_TRUE(tab_helper());
+  LoadSafePage(attacker_url_);
+  ASSERT_EQ(tab_helper()->GetRedirectChain(),
+            std::vector<GURL>({attacker_url_}));
+
+  web::FakeNavigationContext flagged_context;
+  ASSERT_NO_FATAL_FAILURE(
+      StartNavigationFlaggedAfterResponse(&flagged_context, flagged_url_));
+  ASSERT_FALSE(navigation_manager_->LoadURLWithParamsWasCalled());
+
+  LoadSafePageWithoutResponse(victim_url_);
+  FlushPendingTasks();
+
+  EXPECT_FALSE(navigation_manager_->LoadURLWithParamsWasCalled())
+      << "Forced navigation to " << ForcedLoadUrl();
+  EXPECT_FALSE(navigation_manager_->ReloadWasCalled());
+  EXPECT_EQ(tab_helper()->GetRedirectChain(), std::vector<GURL>({victim_url_}));
+}
+
+// Tests that when a navigation flagged before any response is stopped without
+// committing, a subsequent unrelated navigation that commits without reaching
+// `ShouldAllowRequest()` (for example, an error page short-circuited by an
+// earlier policy decider or a bfcache restore) does not adopt the stopped
+// navigation's pending query or reload into it.
+TEST_P(SafeBrowsingTabHelperStaleReloadTest,
+       StoppedNavigationFlaggedBeforeResponseThenCommitWithoutRequest) {
+  ASSERT_TRUE(tab_helper());
+  LoadSafePage(attacker_url_);
+  ASSERT_EQ(tab_helper()->GetRedirectChain(),
+            std::vector<GURL>({attacker_url_}));
+
+  web::FakeNavigationContext flagged_context;
+  ASSERT_NO_FATAL_FAILURE(
+      StartNavigationFlaggedBeforeResponse(&flagged_context, flagged_url_));
+  CancelNavigation(&flagged_context);
+  ASSERT_FALSE(navigation_manager_->LoadURLWithParamsWasCalled());
+
+  web::FakeNavigationContext victim_context;
+  victim_context.SetUrl(victim_url_);
+  victim_context.SetError([NSError errorWithDomain:NSURLErrorDomain
+                                              code:NSURLErrorCannotFindHost
+                                          userInfo:nil]);
+  web_state_.OnNavigationStarted(&victim_context);
+  CommitNavigation(&victim_context, victim_url_);
+  FlushPendingTasks();
+
+  EXPECT_FALSE(navigation_manager_->LoadURLWithParamsWasCalled())
+      << "Forced navigation to " << ForcedLoadUrl();
+  EXPECT_FALSE(navigation_manager_->ReloadWasCalled());
+  EXPECT_TRUE(tab_helper()->GetRedirectChain().empty());
+  EXPECT_FALSE(tab_helper()->IsUrlInCurrentOrPendingNavigation(flagged_url_));
 }
 
 INSTANTIATE_TEST_SUITE_P(

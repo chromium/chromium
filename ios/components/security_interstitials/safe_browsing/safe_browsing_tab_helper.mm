@@ -7,6 +7,9 @@
 #import <Foundation/Foundation.h>
 
 #import <algorithm>
+#import <iterator>
+#import <utility>
+#import <vector>
 
 #import "base/feature_list.h"
 #import "base/functional/bind.h"
@@ -292,23 +295,33 @@ void SafeBrowsingTabHelper::PolicyDecider::SetCommittedRedirectChain(
   const bool can_check_committed_url =
       !committed_url.is_valid() ||
       client_->GetSafeBrowsingService()->CanCheckUrl(canonical_committed_url);
-  const GURL& effective_committed_url =
-      committed_url.is_valid()
-          ? committed_url
-          : (!to_be_committed_redirect_chain_.empty()
-                 ? to_be_committed_redirect_chain_.back().url
-                 : (pending_main_frame_query_ ? pending_main_frame_query_->url
-                                              : committed_url));
   const bool is_error_page = navigation_context.GetError() != nil;
   const bool is_safe_browsing_error_page =
       IsSafeBrowsingError(navigation_context.GetError());
+  const bool owns_to_be_committed = OwnsToBeCommittedRedirectChain(
+      navigation_id, canonical_committed_url, is_error_page);
+  // Require `pending_main_frame_query_` to match `canonical_committed_url`
+  // when valid so a commit that bypassed `ShouldAllowRequest()` does not adopt
+  // a different navigation's pending query.
+  // TODO(crbug.com/574569480): Track per-query navigation IDs on pending
+  // queries so non-response commits can verify ownership by ID and preserve
+  // pending queries belonging to strictly newer navigations.
+  const bool matches_pending_query =
+      pending_main_frame_query_ &&
+      (!canonical_committed_url.is_valid() ||
+       pending_main_frame_query_->url == canonical_committed_url);
+  const GURL& effective_committed_url =
+      committed_url.is_valid()
+          ? committed_url
+          : (owns_to_be_committed
+                 ? to_be_committed_redirect_chain_.back().url
+                 : (matches_pending_query ? pending_main_frame_query_->url
+                                          : committed_url));
   // A request cancelled immediately in `ShouldAllowRequest()` via a
   // pre-existing `UnsafeResource` has `has_sync_check == false`.
   const bool is_cancelled_request_commit =
-      can_check_committed_url && to_be_committed_redirect_chain_.empty() &&
-      pending_main_frame_query_ && !pending_main_frame_query_->has_sync_check &&
-      (!canonical_committed_url.is_valid() ||
-       pending_main_frame_query_->url == canonical_committed_url);
+      can_check_committed_url && !owns_to_be_committed &&
+      matches_pending_query && !pending_main_frame_query_->has_sync_check;
 
   const url::Origin new_origin =
       (!is_error_page && !is_cancelled_request_commit &&
@@ -320,51 +333,42 @@ void SafeBrowsingTabHelper::PolicyDecider::SetCommittedRedirectChain(
                                     navigation_context.IsRendererInitiated(),
                                     new_origin);
 
-  // Move replaced and discarded query containers onto the stack so all member
-  // updates finish before any `MainFrameUrlQuery` destructor invokes a pending
+  // Move `committed_redirect_chain_` onto the stack so all member updates
+  // finish before any `MainFrameUrlQuery` destructor invokes a pending
   // `response_callback`.
   std::list<MainFrameUrlQuery> old_committed_redirect_chain =
       std::move(committed_redirect_chain_);
   committed_redirect_chain_.clear();
+  committed_origin_ = new_origin;
 
-  if (!is_safe_browsing_error_page && !is_cancelled_request_commit &&
-      can_check_committed_url && !to_be_committed_redirect_chain_.empty()) {
+  const bool can_commit_chain = !is_safe_browsing_error_page &&
+                                !is_cancelled_request_commit &&
+                                can_check_committed_url;
+  if (can_commit_chain && owns_to_be_committed) {
     committed_navigation_id_ = navigation_id;
     committed_redirect_chain_ = std::move(to_be_committed_redirect_chain_);
-  } else if (!is_safe_browsing_error_page && !is_cancelled_request_commit &&
-             can_check_committed_url && pending_main_frame_query_ &&
+    // When the committed chain is taken from `to_be_committed_redirect_chain_`,
+    // any pending main frame query state belongs to a newer navigation that
+    // started after `ShouldAllowResponse()`, so keep pending state and only
+    // discard the to-be-committed state.
+    DiscardToBeCommittedState();
+  } else if (can_commit_chain && matches_pending_query &&
              pending_main_frame_query_->has_sync_check) {
-    // If a navigation finishes without `ShouldAllowResponse()` being called
-    // (e.g., due to a DNS resolution error), `pending_main_frame_query_` is
-    // still present and `to_be_committed_redirect_chain_` is empty. Only
-    // include `pending_main_frame_redirect_chain_` when
-    // `previous_main_frame_query_` is unset; otherwise it belongs to a
-    // superseded prior navigation.
     committed_navigation_id_ = navigation_id;
     if (!previous_main_frame_query_) {
+      // Only include `pending_main_frame_redirect_chain_` when
+      // `previous_main_frame_query_` is unset; otherwise it belongs to a
+      // superseded prior navigation.
       committed_redirect_chain_ = std::move(pending_main_frame_redirect_chain_);
     }
     committed_redirect_chain_.push_back(std::move(*pending_main_frame_query_));
+    ClearUncommittedMainFrameState();
   } else {
     // No checked query is associated with the committed navigation, so the
     // previous document's chain must not outlive it.
     committed_navigation_id_.reset();
+    ClearUncommittedMainFrameState();
   }
-
-  committed_origin_ = new_origin;
-
-  std::optional<MainFrameUrlQuery> discarded_pending_query =
-      std::move(pending_main_frame_query_);
-  std::optional<MainFrameUrlQuery> discarded_previous_query =
-      std::move(previous_main_frame_query_);
-  std::list<MainFrameUrlQuery> discarded_pending_redirect_chain =
-      std::move(pending_main_frame_redirect_chain_);
-  std::list<MainFrameUrlQuery> discarded_to_be_committed_redirect_chain =
-      std::move(to_be_committed_redirect_chain_);
-  pending_main_frame_query_.reset();
-  previous_main_frame_query_.reset();
-  pending_main_frame_redirect_chain_.clear();
-  to_be_committed_redirect_chain_.clear();
 }
 
 void SafeBrowsingTabHelper::PolicyDecider::MaybeUpdatePreviousMainFrameQuery(
@@ -649,6 +653,151 @@ void SafeBrowsingTabHelper::PolicyDecider::UpdateForMainFrameServerRedirect() {
   }
 }
 
+void SafeBrowsingTabHelper::PolicyDecider::OnMainFrameNavigationStarted(
+    int64_t navigation_id,
+    const GURL& url) {
+  const GURL canonical_url = url.is_valid() ? GetCanonicalizedUrl(url) : url;
+  std::erase_if(in_flight_navigations_, [navigation_id](const auto& entry) {
+    return entry.first == navigation_id;
+  });
+  in_flight_navigations_.emplace_back(navigation_id, canonical_url);
+  if (in_flight_navigations_.size() > kMaxInFlightNavigations) {
+    in_flight_navigations_.erase(in_flight_navigations_.begin());
+  }
+}
+
+void SafeBrowsingTabHelper::PolicyDecider::OnMainFrameNavigationRedirected(
+    int64_t navigation_id,
+    const GURL& url) {
+  auto it = std::ranges::find_if(in_flight_navigations_,
+                                 [navigation_id](const auto& entry) {
+                                   return entry.first == navigation_id;
+                                 });
+  if (it != in_flight_navigations_.end()) {
+    it->second = url.is_valid() ? GetCanonicalizedUrl(url) : url;
+  }
+}
+
+void SafeBrowsingTabHelper::PolicyDecider::OnMainFrameNavigationCommitted(
+    int64_t navigation_id) {
+  auto it = std::ranges::find_if(in_flight_navigations_,
+                                 [navigation_id](const auto& entry) {
+                                   return entry.first == navigation_id;
+                                 });
+  if (it != in_flight_navigations_.end()) {
+    in_flight_navigations_.erase(in_flight_navigations_.begin(), std::next(it));
+    return;
+  }
+  std::erase_if(in_flight_navigations_, [navigation_id](const auto& entry) {
+    return entry.first <= navigation_id;
+  });
+}
+
+void SafeBrowsingTabHelper::PolicyDecider::
+    OnMainFrameNavigationFinishedWithoutCommit(int64_t navigation_id) {
+  // Any navigation present in `in_flight_navigations_` when
+  // `to_be_committed_navigation_id_` is unknown did not match
+  // `ShouldAllowResponse()`'s lookup, so it cannot own the chain.
+  // TODO(crbug.com/574569480): Once pending queries are stamped with their
+  // owning navigation ID on start/redirect, also discard any pending or
+  // previous query owned by `navigation_id` here without disturbing a newer
+  // navigation's request.
+  const bool was_in_flight =
+      std::erase_if(in_flight_navigations_, [navigation_id](const auto& entry) {
+        return entry.first == navigation_id;
+      }) > 0;
+  if ((to_be_committed_navigation_id_.has_value() &&
+       *to_be_committed_navigation_id_ == navigation_id) ||
+      (!to_be_committed_navigation_id_.has_value() && !was_in_flight)) {
+    DiscardToBeCommittedState();
+  }
+}
+
+std::optional<int64_t>
+SafeBrowsingTabHelper::PolicyDecider::FindInFlightNavigationId(
+    const GURL& response_url) const {
+  auto find_latest = [this](auto predicate) -> std::optional<int64_t> {
+    for (auto it = in_flight_navigations_.rbegin();
+         it != in_flight_navigations_.rend(); ++it) {
+      if (predicate(*it)) {
+        return it->first;
+      }
+    }
+    return std::nullopt;
+  };
+
+  if (std::optional<int64_t> exact_match =
+          find_latest([&response_url](const auto& entry) {
+            return entry.second == response_url;
+          })) {
+    return exact_match;
+  }
+  for (auto hop_it = pending_main_frame_redirect_chain_.rbegin();
+       hop_it != pending_main_frame_redirect_chain_.rend(); ++hop_it) {
+    if (std::optional<int64_t> hop_match =
+            find_latest([&hop_it](const auto& entry) {
+              return entry.second == hop_it->url;
+            })) {
+      return hop_match;
+    }
+  }
+  return std::nullopt;
+}
+
+bool SafeBrowsingTabHelper::PolicyDecider::OwnsToBeCommittedRedirectChain(
+    int64_t navigation_id,
+    const GURL& canonical_committed_url,
+    bool is_error_page) const {
+  if (to_be_committed_redirect_chain_.empty()) {
+    return false;
+  }
+  if (to_be_committed_navigation_id_.has_value()) {
+    return *to_be_committed_navigation_id_ == navigation_id;
+  }
+  if (pending_main_frame_query_ && is_error_page) {
+    return false;
+  }
+  return !canonical_committed_url.is_valid() ||
+         to_be_committed_redirect_chain_.back().url == canonical_committed_url;
+}
+
+void SafeBrowsingTabHelper::PolicyDecider::DiscardToBeCommittedState() {
+  std::list<MainFrameUrlQuery> discarded_to_be_committed_redirect_chain =
+      std::move(to_be_committed_redirect_chain_);
+  to_be_committed_redirect_chain_.clear();
+  to_be_committed_navigation_id_.reset();
+}
+
+void SafeBrowsingTabHelper::PolicyDecider::DiscardPendingMainFrameState() {
+  std::optional<MainFrameUrlQuery> discarded_pending_query =
+      std::move(pending_main_frame_query_);
+  std::list<MainFrameUrlQuery> discarded_pending_redirect_chain =
+      std::move(pending_main_frame_redirect_chain_);
+  pending_main_frame_query_.reset();
+  pending_main_frame_redirect_chain_.clear();
+}
+
+void SafeBrowsingTabHelper::PolicyDecider::ClearUncommittedMainFrameState() {
+  // Move discarded query containers onto the stack so all member updates
+  // finish before any `MainFrameUrlQuery` destructor invokes a pending
+  // `response_callback`. Destroying these locals at scope exit may
+  // synchronously destroy `web_state()` (and therefore `this`), so callers must
+  // not access members afterward without checking a `WeakPtr` to `web_state()`.
+  std::optional<MainFrameUrlQuery> discarded_pending_query =
+      std::move(pending_main_frame_query_);
+  std::optional<MainFrameUrlQuery> discarded_previous_query =
+      std::move(previous_main_frame_query_);
+  std::list<MainFrameUrlQuery> discarded_pending_redirect_chain =
+      std::move(pending_main_frame_redirect_chain_);
+  std::list<MainFrameUrlQuery> discarded_to_be_committed_redirect_chain =
+      std::move(to_be_committed_redirect_chain_);
+  pending_main_frame_query_.reset();
+  previous_main_frame_query_.reset();
+  pending_main_frame_redirect_chain_.clear();
+  to_be_committed_redirect_chain_.clear();
+  to_be_committed_navigation_id_.reset();
+}
+
 #pragma mark web::WebStatePolicyDecider
 
 void SafeBrowsingTabHelper::PolicyDecider::ShouldAllowRequest(
@@ -668,7 +817,6 @@ void SafeBrowsingTabHelper::PolicyDecider::ShouldAllowRequest(
 
   SafeBrowsingService* safe_browsing_service =
       client_->GetSafeBrowsingService();
-  client_->GetSafeBrowsingService();
   if (!safe_browsing_service->CanCheckUrl(request_url)) {
     return std::move(callback).Run(
         web::WebStatePolicyDecider::PolicyDecision::Allow());
@@ -731,10 +879,15 @@ void SafeBrowsingTabHelper::PolicyDecider::ShouldAllowResponse(
       net::GURLWithNSURL(response.URL));
 
   if (!safe_browsing_service->CanCheckUrl(response_url)) {
-    pending_main_frame_query_.reset();
-    previous_main_frame_query_.reset();
-    pending_main_frame_redirect_chain_.clear();
-    to_be_committed_redirect_chain_.clear();
+    // Discarded `MainFrameUrlQuery` destructors may synchronously run pending
+    // `response_callback`s and destroy `web_state()`.
+    base::WeakPtr<web::WebState> weak_web_state = web_state()->GetWeakPtr();
+    ClearUncommittedMainFrameState();
+    if (!weak_web_state) {
+      std::move(callback).Run(
+          web::WebStatePolicyDecider::PolicyDecision::Cancel());
+      return;
+    }
     return std::move(callback).Run(
         web::WebStatePolicyDecider::PolicyDecision::Allow());
   }
@@ -790,10 +943,34 @@ void SafeBrowsingTabHelper::PolicyDecider::ShouldAllowResponse(
   // redirection target.
   if (previous_main_frame_query_) {
     // The previous query was never added to a redirect chain, so the current
-    // query is not a redirect.
-    previous_main_frame_query_ = std::nullopt;
-    pending_main_frame_redirect_chain_.clear();
+    // query is not a redirect. Move discarded queries onto the stack so member
+    // state is cleared before any `MainFrameUrlQuery` destructor invokes a
+    // pending `response_callback`.
+    base::WeakPtr<web::WebState> weak_web_state = web_state()->GetWeakPtr();
+    const std::optional<size_t> pending_query_id =
+        pending_main_frame_query_->query_id;
+    const GURL pending_url = pending_main_frame_query_->url;
+    {
+      std::optional<MainFrameUrlQuery> discarded_previous_query =
+          std::move(previous_main_frame_query_);
+      std::list<MainFrameUrlQuery> discarded_pending_redirect_chain =
+          std::move(pending_main_frame_redirect_chain_);
+      previous_main_frame_query_.reset();
+      pending_main_frame_redirect_chain_.clear();
+    }
+    if (!weak_web_state || !pending_main_frame_query_ ||
+        pending_main_frame_query_->query_id != pending_query_id ||
+        pending_main_frame_query_->url != pending_url) {
+      std::move(callback).Run(
+          web::WebStatePolicyDecider::PolicyDecision::Cancel());
+      return;
+    }
   }
+
+  // Record the owning navigation ID before the response callback can run so
+  // `UpdateToBeCommittedRedirectChain()` can tie the chain to its navigation.
+  pending_main_frame_query_->navigation_id =
+      FindInFlightNavigationId(response_url);
 
   // Logic only needs to check if sync queries in the redirect chain are
   // completed since async queries can respond after navigation.
@@ -803,12 +980,17 @@ void SafeBrowsingTabHelper::PolicyDecider::ShouldAllowResponse(
 
   if (decision) {
     RecordCheckCompletedOnResponseMetric(/*check_completed=*/true);
+    base::WeakPtr<web::WebState> weak_web_state = web_state()->GetWeakPtr();
     if (decision->ShouldAllowNavigation()) {
       UpdateToBeCommittedRedirectChain();
     } else {
-      pending_main_frame_query_.reset();
+      DiscardPendingMainFrameState();
     }
-    pending_main_frame_redirect_chain_.clear();
+    if (!weak_web_state) {
+      std::move(callback).Run(
+          web::WebStatePolicyDecider::PolicyDecision::Cancel());
+      return;
+    }
     std::move(callback).Run(*decision);
   } else {
     RecordCheckCompletedOnResponseMetric(/*check_completed=*/false);
@@ -1013,6 +1195,7 @@ void SafeBrowsingTabHelper::PolicyDecider::OnMainFrameUrlSyncQueryDecided(
       // `pending_main_frame_query_`.
       web::WebStatePolicyDecider::PolicyDecisionCallback response_callback =
           std::move(pending_main_frame_query_->response_callback);
+      base::WeakPtr<web::WebState> weak_web_state = web_state()->GetWeakPtr();
       if (sync_decision->ShouldAllowNavigation()) {
         RecordTotalDelayMetricForDelayedAllowedNavigation(
             pending_main_frame_query_->delay_start_time, performed_check);
@@ -1021,10 +1204,13 @@ void SafeBrowsingTabHelper::PolicyDecider::OnMainFrameUrlSyncQueryDecided(
         base::TimeDelta delay = base::TimeTicks::Now() -
                                 pending_main_frame_query_->delay_start_time;
         RecordTotalDelay2MetricForNavigation(delay, performed_check);
-        pending_main_frame_query_.reset();
+        DiscardPendingMainFrameState();
       }
-      pending_main_frame_redirect_chain_.clear();
-      base::WeakPtr<web::WebState> weak_web_state = web_state()->GetWeakPtr();
+      if (!weak_web_state) {
+        std::move(response_callback)
+            .Run(web::WebStatePolicyDecider::PolicyDecision::Cancel());
+        return;
+      }
       std::move(response_callback).Run(*sync_decision);
       if (!weak_web_state) {
         return;
@@ -1093,8 +1279,12 @@ void SafeBrowsingTabHelper::PolicyDecider::OnMainFrameUrlAsyncQueryDecided(
     if (!response_callback_was_null && decision.ShouldDisplayError()) {
       web::WebStatePolicyDecider::PolicyDecisionCallback response_callback =
           std::move(pending_main_frame_query_->response_callback);
-      pending_main_frame_query_.reset();
-      pending_main_frame_redirect_chain_.clear();
+      DiscardPendingMainFrameState();
+      if (!weak_web_state) {
+        std::move(response_callback)
+            .Run(web::WebStatePolicyDecider::PolicyDecision::Cancel());
+        return;
+      }
       std::move(response_callback).Run(decision);
       if (!weak_web_state) {
         return;
@@ -1245,7 +1435,14 @@ SafeBrowsingTabHelper::PolicyDecider::QueryDecisionFromFilter(
 }
 
 void SafeBrowsingTabHelper::PolicyDecider::UpdateToBeCommittedRedirectChain() {
+  // Move replaced queries onto the stack so all member updates finish before
+  // any `MainFrameUrlQuery` destructor invokes a pending `response_callback`.
+  std::list<MainFrameUrlQuery> old_to_be_committed_redirect_chain =
+      std::move(to_be_committed_redirect_chain_);
   to_be_committed_redirect_chain_.clear();
+  to_be_committed_navigation_id_ =
+      pending_main_frame_query_ ? pending_main_frame_query_->navigation_id
+                                : std::nullopt;
   for (auto& query : pending_main_frame_redirect_chain_) {
     to_be_committed_redirect_chain_.push_back(std::move(query));
   }
@@ -1316,6 +1513,7 @@ void SafeBrowsingTabHelper::PolicyDecider::ClearTrackedQueriesForReload() {
   previous_main_frame_query_.reset();
   pending_main_frame_redirect_chain_.clear();
   to_be_committed_redirect_chain_.clear();
+  to_be_committed_navigation_id_.reset();
   committed_redirect_chain_.clear();
 
   superseded_committed_async_queries_.clear();
@@ -1440,22 +1638,45 @@ SafeBrowsingTabHelper::NavigationObserver::NavigationObserver(
 
 SafeBrowsingTabHelper::NavigationObserver::~NavigationObserver() = default;
 
+void SafeBrowsingTabHelper::NavigationObserver::DidStartNavigation(
+    web::WebState* web_state,
+    web::NavigationContext* navigation_context) {
+  if (!navigation_context->IsSameDocument()) {
+    policy_decider_->OnMainFrameNavigationStarted(
+        navigation_context->GetNavigationId(), navigation_context->GetUrl());
+  }
+}
+
 void SafeBrowsingTabHelper::NavigationObserver::DidRedirectNavigation(
     web::WebState* web_state,
     web::NavigationContext* navigation_context) {
+  policy_decider_->OnMainFrameNavigationRedirected(
+      navigation_context->GetNavigationId(), navigation_context->GetUrl());
   policy_decider_->UpdateForMainFrameServerRedirect();
 }
 
 void SafeBrowsingTabHelper::NavigationObserver::DidFinishNavigation(
     web::WebState* web_state,
     web::NavigationContext* navigation_context) {
-  if (navigation_context->HasCommitted() &&
-      !navigation_context->IsSameDocument()) {
+  if (navigation_context->IsSameDocument()) {
+    return;
+  }
+
+  int64_t navigation_id = navigation_context->GetNavigationId();
+  if (navigation_context->HasCommitted()) {
+    // Prune in-flight navigations before `UpdateForMainFrameDocumentChange()`
+    // may start a reload, so that tracking is settled before re-entering the
+    // navigation manager.
+    policy_decider_->OnMainFrameNavigationCommitted(navigation_id);
     // A non-null error means the web layer committed an error page. A
     // post-commit error page reuses the initial navigation's context, whose
     // queries were already committed, while a provisional failure still has
     // its checked request in `pending_main_frame_query_`.
     policy_decider_->UpdateForMainFrameDocumentChange(*navigation_context);
+  } else {
+    // A superseded navigation's finish can arrive after a newer navigation's
+    // `ShouldAllowRequest()`, so pending request state is left intact.
+    policy_decider_->OnMainFrameNavigationFinishedWithoutCommit(navigation_id);
   }
 }
 

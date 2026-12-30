@@ -2,12 +2,15 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#import <atomic>
 #import <memory>
 #import <string>
 #import <string_view>
 #import <vector>
 
 #import "base/check.h"
+#import "base/functional/bind.h"
+#import "base/memory/ref_counted.h"
 #import "base/strings/strcat.h"
 #import "base/strings/string_util.h"
 #import "base/strings/sys_string_conversions.h"
@@ -106,14 +109,26 @@ constexpr base::TimeDelta kReportUploadTimeout = base::Seconds(15);
 // default action timeouts.
 constexpr base::TimeDelta kClassificationVerdictTimeout = base::Seconds(60);
 
+// Path for `_safeURL1`.
+constexpr std::string_view kSafePagePath = "/echo_safe_page";
+
 // Path for a page that closes the connection after sending partial content,
 // triggering a post-commit navigation failure.
 constexpr std::string_view kPostCommitFailurePath = "/post_commit_failure";
 
+// Path handled by `EmbeddedTestServer`'s default handlers for an HTTP 204 No
+// Content response.
+constexpr std::string_view kNoContentPath = "/nocontent";
+
+// Path handled by `EmbeddedTestServer`'s default handlers to close the socket
+// before sending any response headers.
+constexpr std::string_view kCloseSocketPath = "/close-socket";
+
 // Request handler for net::EmbeddedTestServer that returns a truncated HTTP
-// response for `kPostCommitFailurePath`, or the request URL's path as the body
-// of the response if the request URL's path starts with "/echo". Otherwise,
-// returns nullptr to allow other handlers to handle the request.
+// response for `kPostCommitFailurePath`, or returns the request URL's path as
+// the body of the response if the request URL's path starts with "/echo".
+// Otherwise, returns nullptr to allow other handlers (including default
+// handlers) to handle the request.
 std::unique_ptr<net::test_server::HttpResponse> HandleRequest(
     const net::test_server::HttpRequest& request) {
   if (request.relative_url == kPostCommitFailurePath) {
@@ -132,6 +147,17 @@ std::unique_ptr<net::test_server::HttpResponse> HandleRequest(
   http_response->set_content(request.relative_url);
   http_response->set_content_type("text/html");
   return http_response;
+}
+
+// Increments `request_count` whenever the server receives a request for
+// `expected_path`.
+void MonitorRequestsForPath(
+    const std::string& expected_path,
+    scoped_refptr<base::RefCountedData<std::atomic<int>>> request_count,
+    const net::test_server::HttpRequest& request) {
+  if (request.GetURL().GetPath() == expected_path) {
+    request_count->data.fetch_add(1, std::memory_order_relaxed);
+  }
 }
 
 // Earl Grey matcher for the Enhanced Safe Browsing Infobar.
@@ -170,6 +196,8 @@ void EnableEnterpriseUrlFilteringPrefs() {
   std::string _realTimePhishingContent;
   // A URL that commits a partial response and then fails mid-body.
   GURL _postCommitFailureURL;
+  // A URL that returns an HTTP 204 No Content response.
+  GURL _noContentURL;
   // A URL that is flagged by Enterprise real-time lookups.
   GURL _enterpriseWarnURL;
   // Text that is found in the page flagged by Enterprise lookups.
@@ -206,6 +234,9 @@ void EnableEnterpriseUrlFilteringPrefs() {
   BOOL _proceedAnywayDisabledPrefDefault;
   // Fake servers for testing enterprise security event reporting.
   std::unique_ptr<RealtimeReportingTestEnvironment> _reportingEnvironment;
+  // Counts network requests received by the embedded test server for
+  // `_safeURL1`, shared with the server's request monitor callback.
+  scoped_refptr<base::RefCountedData<std::atomic<int>>> _safeURL1RequestCount;
 }
 @end
 
@@ -295,6 +326,13 @@ void EnableEnterpriseUrlFilteringPrefs() {
     config.additional_args.push_back(
         std::string("--mark_as_real_time_phishing=") +
         _postCommitFailureURL.spec());
+  } else if (
+      [self isRunningTest:@selector(testNoContentFollowedByConnectionClosed)] ||
+      [self isRunningTest:
+                @selector(
+                    testNoContentLateAsyncVerdictDoesNotAffectBackForward)]) {
+    config.additional_args.push_back(
+        std::string("--mark_as_real_time_phishing=") + _noContentURL.spec());
   } else {
     config.additional_args.push_back(
         std::string("--mark_as_real_time_phishing=") +
@@ -332,7 +370,12 @@ void EnableEnterpriseUrlFilteringPrefs() {
 }
 
 - (void)setUp {
+  _safeURL1RequestCount =
+      base::MakeRefCounted<base::RefCountedData<std::atomic<int>>>();
   self.testServer->RegisterRequestHandler(base::BindRepeating(&HandleRequest));
+  self.testServer->RegisterRequestMonitor(
+      base::BindRepeating(&MonitorRequestsForPath, std::string(kSafePagePath),
+                          _safeURL1RequestCount));
   bool started = self.testServer->Start();
   _phishingURL = self.testServer->GetURL("/echo_phishing_page");
   _phishingContent = "phishing_page";
@@ -353,7 +396,7 @@ void EnableEnterpriseUrlFilteringPrefs() {
       self.testServer->GetURL("/iframe?" + _phishingURL.spec());
   _iframeWithPhishingContent = _phishingContent;
 
-  _safeURL1 = self.testServer->GetURL("/echo_safe_page");
+  _safeURL1 = self.testServer->GetURL(kSafePagePath);
   _safeContent1 = "safe_page";
 
   _safeURL2 = self.testServer->GetURL("/echo_also_safe");
@@ -362,6 +405,7 @@ void EnableEnterpriseUrlFilteringPrefs() {
   _scamURL = self.testServer->GetURL("/echo_scam_page");
 
   _postCommitFailureURL = self.testServer->GetURL(kPostCommitFailurePath);
+  _noContentURL = self.testServer->GetURL(kNoContentPath);
 
   // Artificial verdict caching for hash prefix real time causes URLs with the
   // same host to be seen as unsafe. Replacing the host string with localhost
@@ -1625,6 +1669,58 @@ TAG_SMOKE_TEST(SafeBrowsingTestCase, testPhishingPage);
   [ChromeEarlGrey waitForWebStateContainingText:_safeContent1];
 }
 
+// Tests that a late unsafe async Safe Browsing verdict for an uncommitted
+// HTTP 204 navigation does not cause a subsequent navigation that fails before
+// receiving a response (`ERR_CONNECTION_CLOSED`) to reload into a Safe Browsing
+// interstitial.
+- (void)testNoContentFollowedByConnectionClosed {
+  [ChromeEarlGrey setBoolValue:YES forUserPref:prefs::kSafeBrowsingEnhanced];
+
+  GURL::Replacements replacements;
+  replacements.SetHostStr("localhost");
+  GURL closeSocketURL =
+      self.testServer->GetURL(kCloseSocketPath).ReplaceComponents(replacements);
+
+  [ChromeEarlGrey loadURL:_safeURL1];
+  [ChromeEarlGrey waitForWebStateContainingText:_safeContent1];
+
+  // Pause async queries so that the 204 response is allowed before the late
+  // unsafe verdict is delivered.
+  GREYAssertTrue([SafeBrowsingAppInterface pauseAsyncQueriesForTesting],
+                 @"Failed to pause async Safe Browsing queries.");
+
+  // Navigate to a 204 No Content URL, whose response is allowed by Safe
+  // Browsing but aborted by the web view without committing.
+  [ChromeEarlGrey loadURL:_noContentURL];
+  [ChromeEarlGrey waitForWebStateContainingText:_safeContent1];
+  [ChromeEarlGrey waitForWebStateVisibleURL:_safeURL1];
+
+  // Resume the paused async query and wait for the late unsafe verdict for the
+  // uncommitted 204 navigation to be recorded.
+  [SafeBrowsingAppInterface resumeAsyncQueriesForTesting];
+  NSString* noContentURLSpec = base::SysUTF8ToNSString(_noContentURL.spec());
+  GREYAssertTrue(
+      base::test::ios::WaitUntilConditionOrTimeout(
+          base::test::ios::kWaitForActionTimeout,
+          ^{
+            return [SafeBrowsingAppInterface
+                hasPendingUnsafeNavigationDecisionForURL:noContentURLSpec];
+          }),
+      @"Timed out waiting for pending unsafe navigation decision.");
+
+  // Navigate to a URL that closes the socket before responding, committing an
+  // error page before a response is received. It must show the connection
+  // error rather than reloading the 204 URL into an interstitial.
+  [ChromeEarlGrey loadURL:closeSocketURL];
+  [ChromeEarlGrey
+      waitForWebStateContainingText:net::ErrorToShortString(
+                                        net::ERR_CONNECTION_CLOSED)];
+  [ChromeEarlGrey waitForWebStateVisibleURL:closeSocketURL];
+  [ChromeEarlGrey
+      waitForWebStateNotContainingText:l10n_util::GetStringUTF8(
+                                           IDS_SAFEBROWSING_HEADING)];
+}
+
 // Tests that when a navigation suffers a post-commit failure while an
 // asynchronous real-time Safe Browsing check is in flight, the late unsafe
 // verdict reloads the page and presents the Safe Browsing interstitial.
@@ -1746,6 +1842,58 @@ TAG_SMOKE_TEST(SafeBrowsingTestCase, testPhishingPage);
       selectElementWithMatcher:chrome_test_util::ButtonWithAccessibilityLabelId(
                                    IDS_SUSPICIOUS_SITE_PROCEED_BUTTON)]
       performAction:grey_tap()];
+}
+
+// Tests that a late unsafe async Safe Browsing verdict for an uncommitted
+// HTTP 204 navigation does not affect a subsequent back navigation to a cached
+// safe page.
+- (void)testNoContentLateAsyncVerdictDoesNotAffectBackForward {
+  [ChromeEarlGrey setBoolValue:YES forUserPref:prefs::kSafeBrowsingEnhanced];
+
+  [ChromeEarlGrey loadURL:_safeURL1];
+  [ChromeEarlGrey waitForWebStateContainingText:_safeContent1];
+  GREYAssertEqual(1,
+                  _safeURL1RequestCount->data.load(std::memory_order_relaxed),
+                  @"Expected one initial network request for the safe page.");
+
+  [ChromeEarlGrey loadURL:_safeURL2];
+  [ChromeEarlGrey waitForWebStateContainingText:_safeContent2];
+
+  // Pause async queries so that the 204 response is allowed before the late
+  // unsafe verdict is delivered.
+  GREYAssertTrue([SafeBrowsingAppInterface pauseAsyncQueriesForTesting],
+                 @"Failed to pause async Safe Browsing queries.");
+
+  [ChromeEarlGrey loadURL:_noContentURL];
+  [ChromeEarlGrey waitForWebStateContainingText:_safeContent2];
+  [ChromeEarlGrey waitForWebStateVisibleURL:_safeURL2];
+
+  // Resume the paused async query and wait for the late unsafe verdict for the
+  // uncommitted 204 navigation to be recorded.
+  [SafeBrowsingAppInterface resumeAsyncQueriesForTesting];
+  NSString* noContentURLSpec = base::SysUTF8ToNSString(_noContentURL.spec());
+  GREYAssertTrue(
+      base::test::ios::WaitUntilConditionOrTimeout(
+          base::test::ios::kWaitForActionTimeout,
+          ^{
+            return [SafeBrowsingAppInterface
+                hasPendingUnsafeNavigationDecisionForURL:noContentURLSpec];
+          }),
+      @"Timed out waiting for pending unsafe navigation decision.");
+
+  // Navigate back to the cached safe page. It commits without
+  // `ShouldAllowResponse()`, and must not trigger a spurious reload or
+  // interstitial from the uncommitted 204 navigation's late unsafe verdict.
+  [ChromeEarlGrey goBack];
+  [ChromeEarlGrey waitForWebStateContainingText:_safeContent1];
+  [ChromeEarlGrey waitForWebStateVisibleURL:_safeURL1];
+  [ChromeEarlGrey
+      waitForWebStateNotContainingText:l10n_util::GetStringUTF8(
+                                           IDS_SAFEBROWSING_HEADING)];
+  GREYAssertEqual(
+      1, _safeURL1RequestCount->data.load(std::memory_order_relaxed),
+      @"Expected back navigation to restore the safe page from BFCache "
+      @"without refetching it.");
 }
 
 @end

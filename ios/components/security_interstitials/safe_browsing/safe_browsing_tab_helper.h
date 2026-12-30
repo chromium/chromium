@@ -11,6 +11,7 @@
 #include <list>
 #include <map>
 #include <optional>
+#include <utility>
 #include <vector>
 
 #include "base/containers/unique_ptr_adapters.h"
@@ -107,7 +108,15 @@ class SafeBrowsingTabHelper
   }
 
  private:
+  friend class SafeBrowsingTabHelperTest;
   friend class web::WebStateUserData<SafeBrowsingTabHelper>;
+
+  // The maximum number of in-flight main-frame navigations tracked to attribute
+  // responses to their navigations. Navigations that never finish (e.g. opened
+  // Universal Links or superseded provisional failures) are pruned on the next
+  // commit, so this only bounds pathological sequences of uncommitted
+  // navigations.
+  static constexpr size_t kMaxInFlightNavigations = 16;
 
   SafeBrowsingTabHelper(web::WebState* web_state, SafeBrowsingClient* client);
 
@@ -132,11 +141,17 @@ class SafeBrowsingTabHelper
     // `committed_redirect_chain_` and records `navigation_context`'s ID as its
     // owner in `committed_navigation_id_` when the committed URL can be checked
     // by Safe Browsing and is not a Safe Browsing error page or cancelled
-    // request commit (clearing both otherwise). Incomplete asynchronous queries
-    // from an uncancelled outgoing committed chain are retained in
-    // `superseded_committed_async_queries_` across renderer-initiated,
-    // non-opaque, same-origin cross-document navigations; otherwise retained
-    // queries are cleared. Pending and to-be-committed state is always reset.
+    // request commit (clearing both otherwise). Adopts
+    // `to_be_committed_redirect_chain_` when `navigation_context`'s ID owns it
+    // (or when its owner is unknown, `pending_main_frame_query_` is not a
+    // pre-response error page, and the chain's final URL matches the canonical
+    // committed URL when valid), preserving any newer pending query; otherwise
+    // commits `pending_main_frame_query_` if present and matching the canonical
+    // committed URL (when valid), discarding all uncommitted state. Incomplete
+    // asynchronous queries from an uncancelled outgoing committed chain are
+    // retained in `superseded_committed_async_queries_` across
+    // renderer-initiated, non-opaque, same-origin cross-document navigations;
+    // otherwise retained queries are cleared.
     void SetCommittedRedirectChain(
         const web::NavigationContext& navigation_context);
 
@@ -203,9 +218,60 @@ class SafeBrowsingTabHelper
     // a server redirect of the previous main frame query.
     void UpdateForMainFrameServerRedirect();
 
+    // Records that a main-frame navigation with `navigation_id` has started at
+    // `url`.
+    void OnMainFrameNavigationStarted(int64_t navigation_id, const GURL& url);
+
+    // Updates the latest URL for an in-flight main-frame navigation with
+    // `navigation_id` after a server redirect to `url`.
+    void OnMainFrameNavigationRedirected(int64_t navigation_id,
+                                         const GURL& url);
+
+    // Records that `navigation_id` has committed, pruning it and any
+    // earlier-started in-flight navigations (or those with ID <=
+    // `navigation_id` if untracked) that can no longer commit.
+    void OnMainFrameNavigationCommitted(int64_t navigation_id);
+
+    // Records that `navigation_id` finished without committing, discarding
+    // `to_be_committed_redirect_chain_` if `navigation_id` owns it, or if its
+    // owner is unknown and `navigation_id` was not tracked as an in-flight
+    // navigation.
+    void OnMainFrameNavigationFinishedWithoutCommit(int64_t navigation_id);
+
     SafeBrowsingClient* client() const { return client_; }
 
    private:
+    // Discards the to-be-committed main frame state
+    // (`to_be_committed_redirect_chain_` and `to_be_committed_navigation_id_`)
+    // without clearing pending queries for subsequent in-flight navigations.
+    // Moves `to_be_committed_redirect_chain_` onto the stack before clearing
+    // member state so all member updates finish before any `MainFrameUrlQuery`
+    // destructor invokes a pending `response_callback`. Destroying that local
+    // may synchronously destroy `web_state()` (and therefore `this`), so
+    // callers must not access members afterward without checking a `WeakPtr` to
+    // `web_state()`.
+    void DiscardToBeCommittedState();
+
+    // Discards `pending_main_frame_query_` and
+    // `pending_main_frame_redirect_chain_` without clearing
+    // `previous_main_frame_query_` or to-be-committed state. Moves discarded
+    // queries onto the stack before resetting/clearing member state so all
+    // member updates finish before any `MainFrameUrlQuery` destructor invokes a
+    // pending `response_callback`. Destroying those locals may synchronously
+    // destroy `web_state()` (and therefore `this`), so callers must not access
+    // members afterward without checking a `WeakPtr` to `web_state()`.
+    void DiscardPendingMainFrameState();
+
+    // Clears all uncommitted main frame state (`pending_main_frame_query_`,
+    // `previous_main_frame_query_`, `pending_main_frame_redirect_chain_`,
+    // `to_be_committed_redirect_chain_`, and `to_be_committed_navigation_id_`),
+    // moving containers onto the stack so member state is reset before any
+    // `MainFrameUrlQuery` destructor invokes a pending `response_callback`.
+    // Destroying those locals may synchronously destroy `web_state()` (and
+    // therefore `this`), so callers must not access members afterward without
+    // checking a `WeakPtr` to `web_state()`.
+    void ClearUncommittedMainFrameState();
+
     // Represents a single Safe Browsing query URL, along with the corresponding
     // decision once it's received, the callback to invoke once the decision
     // is known, and tracks if the async or sync check for the respective query
@@ -244,6 +310,10 @@ class SafeBrowsingTabHelper
       // that the interstitial is shown by reloading once the navigation
       // commits.
       bool reload_on_commit = false;
+
+      // The navigation ID of the in-flight navigation that owns this query, if
+      // known when `ShouldAllowResponse()` runs.
+      std::optional<int64_t> navigation_id;
 
       // The time at which a navigation was delayed waiting for the result of
       // this query.
@@ -391,8 +461,13 @@ class SafeBrowsingTabHelper
         std::optional<web::WebStatePolicyDecider::PolicyDecision> decision,
         RedirectChainFilter filter);
 
-    // Moves `pending_main_frame_redirect_chain_` to
-    // `to_be_committed_redirect_chain_`.
+    // Moves `pending_main_frame_redirect_chain_` and
+    // `pending_main_frame_query_` to `to_be_committed_redirect_chain_`, moving
+    // replaced queries onto the stack so all member updates finish before any
+    // `MainFrameUrlQuery` destructor invokes a pending `response_callback`.
+    // Destroying those replaced queries may synchronously destroy `web_state()`
+    // (and therefore `this`), so callers must check a `WeakPtr` to
+    // `web_state()` before accessing members afterward.
     void UpdateToBeCommittedRedirectChain();
 
     // Retains incomplete asynchronous queries from an uncancelled
@@ -409,6 +484,23 @@ class SafeBrowsingTabHelper
     // interstitial reload, moving callback-bearing queries onto the stack so
     // member state is cleared before any pending response callback runs.
     void ClearTrackedQueriesForReload();
+
+    // Returns the most recently started in-flight navigation ID whose URL
+    // matches `response_url` or matches an earlier hop in
+    // `pending_main_frame_redirect_chain_` (for unnotified server redirects),
+    // or `std::nullopt` if no such navigation is in flight.
+    std::optional<int64_t> FindInFlightNavigationId(
+        const GURL& response_url) const;
+
+    // Returns whether `navigation_id` owns `to_be_committed_redirect_chain_`.
+    // When the owner is unknown (e.g. if `DidStartNavigation()` was not
+    // observed), requires both that the commit is not a pre-response error page
+    // and that the chain's final URL matches `canonical_committed_url` (when
+    // valid), so an unattributed commit such as a BFCache restore to a
+    // different URL does not adopt a stale chain.
+    bool OwnsToBeCommittedRedirectChain(int64_t navigation_id,
+                                        const GURL& canonical_committed_url,
+                                        bool is_error_page) const;
 
     // The associated web state.
     raw_ptr<web::WebState> web_state_;
@@ -427,6 +519,12 @@ class SafeBrowsingTabHelper
     // A list of queries corresponding to the redirect chain saved at
     // `ShouldAllowResponse()` and before `DidFinishNavigation()`.
     std::list<MainFrameUrlQuery> to_be_committed_redirect_chain_;
+    // The navigation ID of the navigation that owns
+    // `to_be_committed_redirect_chain_`, if known.
+    std::optional<int64_t> to_be_committed_navigation_id_;
+    // In-flight main-frame `(navigation_id, canonical_url)` pairs in start
+    // order, bounded to `kMaxInFlightNavigations`.
+    std::vector<std::pair<int64_t, GURL>> in_flight_navigations_;
     // A list of queries corresponding to the redirect chain saved after
     // DidFinishNavigation() is called.
     std::list<MainFrameUrlQuery> committed_redirect_chain_;
@@ -470,10 +568,10 @@ class SafeBrowsingTabHelper
         scoped_observation_{this};
   };
 
-  // Helper object that resets state for the policy decider when a navigation is
-  // finished, and notifies the policy decider about navigation redirects so
-  // that the decider can associate queries that are part of a redirection
-  // chain.
+  // Helper object that tells the policy decider when main frame navigations
+  // start, redirect, and finish, so that the decider can associate queries that
+  // are part of a redirection chain, attribute responses to the navigations
+  // that own them, and reset state once a navigation is finished.
   class NavigationObserver : public web::WebStateObserver {
    public:
     NavigationObserver(web::WebState* web_state, PolicyDecider* policy_decider);
@@ -481,6 +579,9 @@ class SafeBrowsingTabHelper
 
    private:
     // web::WebStateObserver:
+    void DidStartNavigation(
+        web::WebState* web_state,
+        web::NavigationContext* navigation_context) override;
     void DidRedirectNavigation(
         web::WebState* web_state,
         web::NavigationContext* navigation_context) override;

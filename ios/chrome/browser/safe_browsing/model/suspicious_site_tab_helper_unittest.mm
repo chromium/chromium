@@ -10,6 +10,7 @@
 #import <optional>
 #import <string>
 #import <string_view>
+#import <utility>
 
 #import "base/memory/raw_ptr.h"
 #import "base/test/metrics/histogram_tester.h"
@@ -144,10 +145,10 @@ class SuspiciousSiteTabHelperTest : public PlatformTest {
   // Starts a main-frame policy request for `url` and notifies `web_state_` that
   // the navigation started.
   void StartMainFrameNavigation(const GURL& url) {
-    web::FakeNavigationContext context;
-    context.SetUrl(url);
-    context.SetIsSameDocument(false);
-    web_state_->OnNavigationStarted(&context);
+    navigation_context_ = std::make_unique<web::FakeNavigationContext>();
+    navigation_context_->SetUrl(url);
+    navigation_context_->SetIsSameDocument(false);
+    web_state_->OnNavigationStarted(navigation_context_.get());
 
     const web::WebStatePolicyDecider::RequestInfo request_info(
         ui::PageTransition::PAGE_TRANSITION_TYPED,
@@ -185,11 +186,15 @@ class SuspiciousSiteTabHelperTest : public PlatformTest {
     navigation_manager_->SetLastCommittedItemIndex(last_index);
     web_state_->SetCurrentURL(url);
 
-    web::FakeNavigationContext context;
-    context.SetUrl(url);
-    context.SetHasCommitted(true);
-    context.SetIsSameDocument(false);
-    web_state_->OnNavigationFinished(&context);
+    std::unique_ptr<web::FakeNavigationContext> context =
+        std::move(navigation_context_);
+    if (!context) {
+      context = std::make_unique<web::FakeNavigationContext>();
+    }
+    context->SetUrl(url);
+    context->SetHasCommitted(true);
+    context->SetIsSameDocument(false);
+    web_state_->OnNavigationFinished(context.get());
   }
 
   // Runs a full main-frame navigation to `url` where both sync and async Safe
@@ -205,6 +210,7 @@ class SuspiciousSiteTabHelperTest : public PlatformTest {
   std::unique_ptr<TestProfileIOS> profile_;
   FakeSafeBrowsingClient client_;
   std::unique_ptr<web::FakeWebState> web_state_;
+  std::unique_ptr<web::FakeNavigationContext> navigation_context_;
   raw_ptr<TestNavigationManager> navigation_manager_ = nullptr;
   FakeSuspiciousSiteTabHelperDelegate* delegate_ = nil;
 };
@@ -300,10 +306,10 @@ TEST_F(SuspiciousSiteTabHelperTest,
   // shown prematurely against the previous navigation's committed state.
   EXPECT_EQ(delegate_.showCount, 0u);
 
-  web::FakeNavigationContext context;
-  context.SetUrl(url);
-  context.SetIsSameDocument(false);
-  web_state_->OnNavigationStarted(&context);
+  navigation_context_ = std::make_unique<web::FakeNavigationContext>();
+  navigation_context_->SetUrl(url);
+  navigation_context_->SetIsSameDocument(false);
+  web_state_->OnNavigationStarted(navigation_context_.get());
 
   CommitMainFrameNavigation(url);
   EXPECT_EQ(delegate_.showCount, 1u);
@@ -647,9 +653,8 @@ TEST_F(SuspiciousSiteTabHelperTest, SuppressesWarningOnCrossHostRedirect) {
       [NSURLRequest requestWithURL:net::NSURLWithGURL(clean_url)], request_info,
       decision_future.GetCallback());
   EXPECT_TRUE(decision_future.Wait());
-  web::FakeNavigationContext redirect_context;
-  redirect_context.SetUrl(clean_url);
-  web_state_->OnNavigationRedirected(&redirect_context);
+  navigation_context_->SetUrl(clean_url);
+  web_state_->OnNavigationRedirected(navigation_context_.get());
   client_.run_sync_callbacks();
   client_.run_async_callbacks();
 
@@ -694,9 +699,8 @@ TEST_F(SuspiciousSiteTabHelperTest, ShowsWarningOnSameHostSchemeRedirect) {
       [NSURLRequest requestWithURL:net::NSURLWithGURL(upgraded_url)],
       request_info, decision_future.GetCallback());
   EXPECT_TRUE(decision_future.Wait());
-  web::FakeNavigationContext redirect_context;
-  redirect_context.SetUrl(upgraded_url);
-  web_state_->OnNavigationRedirected(&redirect_context);
+  navigation_context_->SetUrl(upgraded_url);
+  web_state_->OnNavigationRedirected(navigation_context_.get());
   client_.run_sync_callbacks();
   client_.run_async_callbacks();
 
@@ -738,9 +742,8 @@ TEST_F(SuspiciousSiteTabHelperTest,
       [NSURLRequest requestWithURL:net::NSURLWithGURL(hop2_url)], request_info,
       decision_future.GetCallback());
   EXPECT_TRUE(decision_future.Wait());
-  web::FakeNavigationContext redirect_context;
-  redirect_context.SetUrl(hop2_url);
-  web_state_->OnNavigationRedirected(&redirect_context);
+  navigation_context_->SetUrl(hop2_url);
+  web_state_->OnNavigationRedirected(navigation_context_.get());
 
   // Sync checks finish and the navigation commits while both async checks are
   // still in flight.
@@ -800,9 +803,8 @@ TEST_F(SuspiciousSiteTabHelperTest,
       [NSURLRequest requestWithURL:net::NSURLWithGURL(flagged_url)],
       request_info, decision_future.GetCallback());
   EXPECT_TRUE(decision_future.Wait());
-  web::FakeNavigationContext redirect_context;
-  redirect_context.SetUrl(flagged_url);
-  web_state_->OnNavigationRedirected(&redirect_context);
+  navigation_context_->SetUrl(flagged_url);
+  web_state_->OnNavigationRedirected(navigation_context_.get());
   tab_helper()->OnSuspiciousSiteWarningTriggered(
       MakeSuspiciousResource(flagged_url));
   client_.run_sync_callbacks();

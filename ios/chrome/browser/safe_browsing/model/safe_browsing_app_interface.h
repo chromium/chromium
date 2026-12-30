@@ -76,6 +76,10 @@ NS_ASSUME_NONNULL_BEGIN
 // Resets the Google Chrome branding override for testing.
 + (void)tearDownGoogleChromeBrandingForTesting;
 
+// Returns YES if the current `WebState`'s `SafeBrowsingUrlAllowList` has a
+// pending unsafe navigation decision for `URL`.
++ (BOOL)hasPendingUnsafeNavigationDecisionForURL:(NSString*)URL;
+
 @end
 
 NS_ASSUME_NONNULL_END
