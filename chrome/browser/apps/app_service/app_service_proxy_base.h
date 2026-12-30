@@ -197,12 +197,12 @@ class AppServiceProxyBase : public KeyedService,
                         WindowInfoPtr window_info = nullptr,
                         LaunchCallback callback = base::DoNothing());
 
-  // Launches an app for the given `params.app_id`. The `params` can also
-  // contain other param such as launch container, window diposition, etc.
-  // Currently the return value in the callback will only be filled up for
-  // Chrome OS web apps and Chrome apps.
+  // apps::AppService:
+  // The using-declaration keeps the one-argument overload visible; the
+  // override below would otherwise hide it.
+  using AppService::LaunchAppWithParams;
   void LaunchAppWithParams(AppLaunchParams&& params,
-                           LaunchCallback callback = base::DoNothing());
+                           LaunchCallback callback) override;
 
   // Sets |permission| for the app identified by |app_id|.
   void SetPermission(const std::string& app_id, PermissionPtr permission);

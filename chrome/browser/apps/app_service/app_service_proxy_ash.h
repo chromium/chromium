@@ -81,7 +81,9 @@ class AppServiceProxyAsh : public AppServiceProxyBase,
   AppServiceProxyAsh& operator=(const AppServiceProxyAsh&) = delete;
   ~AppServiceProxyAsh() override;
 
-  apps::InstanceRegistry& InstanceRegistry();
+  // apps::AppService:
+  apps::InstanceRegistry& InstanceRegistry() override;
+
   apps::AppPlatformMetrics* AppPlatformMetrics();
   apps::AppPlatformMetricsService* AppPlatformMetricsService();
 
