@@ -48,7 +48,13 @@ public final class BottomSheetSigninAndHistorySyncConfig {
         /** Show the "expanded" sign-in bottom sheet containing the accounts list. */
         int CHOOSE_ACCOUNT_BOTTOM_SHEET = 1;
 
-        /** Sign-in immediately without displaying the intermediate sign-in bottom sheet. */
+        /**
+         * Sign in immediately without showing the intermediate sign-in bottom sheet.
+         *
+         * <p>Use {@link Builder#useSeamlessWithAccountSignin(CoreAccountId)} to configure this
+         * mode. See {@code //chrome/browser/ui/android/signin/seamless_signin.md} for eligibility
+         * and requirements.
+         */
         int SEAMLESS_SIGNIN = 2;
     }
 
@@ -102,8 +108,9 @@ public final class BottomSheetSigninAndHistorySyncConfig {
         }
 
         /**
-         * @param selectedCoreAccountId The account that should be displayed in the intermediate
-         *     sign-in bottom sheet.
+         * @param selectedCoreAccountId The account pre-selected in the intermediate sign-in bottom
+         *     sheet. Must not be used for {@link WithAccountSigninMode#SEAMLESS_SIGNIN}; use {@link
+         *     #useSeamlessWithAccountSignin(CoreAccountId)} instead.
          */
         public Builder selectedCoreAccountId(CoreAccountId selectedCoreAccountId) {
             mSelectedCoreAccountId = selectedCoreAccountId;
@@ -111,8 +118,13 @@ public final class BottomSheetSigninAndHistorySyncConfig {
         }
 
         /**
-         * @param selectedCoreAccountId In {@link WithAccountSigninMode#SEAMLESS_SIGNIN} mode, the
-         *     bottom sheet is bypassed, and automatic sign-in with this account is triggered.
+         * Enables {@link WithAccountSigninMode#SEAMLESS_SIGNIN} and the required post-sign-in Undo
+         * snackbar ({@code shouldShowSigninSnackbar = true}) for {@code selectedCoreAccountId}.
+         *
+         * <p>See {@code //chrome/browser/ui/android/signin/seamless_signin.md} for entry point
+         * eligibility requirements and setup.
+         *
+         * @param selectedCoreAccountId The exact account displayed in the entry point.
          */
         public Builder useSeamlessWithAccountSignin(CoreAccountId selectedCoreAccountId) {
             mSelectedCoreAccountId = selectedCoreAccountId;
@@ -122,9 +134,8 @@ public final class BottomSheetSigninAndHistorySyncConfig {
         }
 
         /**
-         * @param shouldShowSigninSnackbar If true, a snackbar will be shown after a successful
-         *     sign-in, informing the user they have signed and allows the user to undo the sign-in
-         *     by clicking the "Undo" button.
+         * @param shouldShowSigninSnackbar If true, shows a post-sign-in snackbar with an "Undo"
+         *     action. Required for {@link WithAccountSigninMode#SEAMLESS_SIGNIN}.
          */
         public Builder shouldShowSigninSnackbar(boolean shouldShowSigninSnackbar) {
             mShouldShowSigninSnackbar = shouldShowSigninSnackbar;

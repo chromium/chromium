@@ -28,7 +28,12 @@ import org.chromium.chrome.browser.ui.signin.history_sync.HistorySyncConfig;
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
 
-/** A delegate object that provides necessary information to customize sign-in promo. */
+/**
+ * A delegate object that provides necessary information to customize a sign-in promo.
+ *
+ * <p>All new sign-in promos must use seamless sign-in by default. See {@code
+ * //chrome/browser/ui/android/signin/seamless_signin.md}.
+ */
 @NullMarked
 public abstract class SigninPromoDelegate {
     protected final Context mContext;
@@ -104,7 +109,15 @@ public abstract class SigninPromoDelegate {
     /** Returns the background color for the account picker in seamless sign-in layout `compact` */
     abstract @ColorInt int getAccountPickerBackgroundColor();
 
-    /** Returns whether this entry point supports seamless sign-in. */
+    /**
+     * Returns whether this entry point uses seamless sign-in when an account is available for
+     * sign-in; when {@code false} or when no account is available, the standard sign-in bottom
+     * sheet (including the 0-account sheet) is used instead.
+     *
+     * <p>Defaults to {@code true}. New sign-in promos must be seamless by default; overriding this
+     * to {@code false} is an exception (e.g., {@link HistoryPageSigninPromoDelegate}) and should be
+     * avoided. See {@code //chrome/browser/ui/android/signin/seamless_signin.md}.
+     */
     boolean isSeamlessSigninAllowed() {
         return true;
     }

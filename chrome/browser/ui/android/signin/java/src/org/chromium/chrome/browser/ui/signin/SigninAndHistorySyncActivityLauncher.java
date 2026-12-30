@@ -90,6 +90,9 @@ public interface SigninAndHistorySyncActivityLauncher {
      * handle in-flight activity result if the activity holding the coordinator is killed by the OS.
      * See {@link ActivityResultTracker} for more details.
      *
+     * <p>Does not start the sign-in flow; call {@link
+     * BottomSheetSigninAndHistorySyncCoordinator#startSigninFlow} to start it.
+     *
      * @param windowAndroid The {@link WindowAndroid} for the current window.
      * @param activity The hosting {@link Activity}.
      * @param activityResultTracker The {@link ActivityResultTracker} for launching new activities
@@ -102,7 +105,8 @@ public interface SigninAndHistorySyncActivityLauncher {
      *     show the sign-in bottom sheet.
      * @param modalDialogManagerSupplier The supplier of the {@link ModalDialogManager}.
      * @param snackbarManagerSupplier The supplier of the {@link SnackbarManager} to show
-     *     sign-in/sign-out snackbars.
+     *     sign-in/sign-out snackbars. Must return non-null when {@link
+     *     BottomSheetSigninAndHistorySyncConfig#shouldShowSigninSnackbar} is enabled.
      * @param signinAccessPoint The entry point for the sign-in flow.
      */
     @MainThread

@@ -344,6 +344,9 @@ public class BottomSheetSigninAndHistorySyncCoordinator extends SigninAndHistory
      * "add account" activity callback or initialize the coordinator internals, this method is what
      * launches the flow with the given configuration.
      *
+     * <p>See {@code //chrome/browser/ui/android/signin/seamless_signin.md} for seamless sign-in
+     * requirements and overview.
+     *
      * @param config The configuration for the bottom sheet.
      */
     @Initializer
