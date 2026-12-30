@@ -19,9 +19,7 @@
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "content/shell/android/content_shell_jni_headers/Shell_jni.h"
 
-using base::android::ConvertUTF8ToJavaString;
 using jni_zero::AttachCurrentThread;
-using jni_zero::ScopedJavaLocalRef;
 
 namespace content {
 
@@ -94,8 +92,7 @@ void ShellPlatformDelegate::SetAddressBarURL(Shell* shell, const GURL& url) {
   DCHECK(shell_data_map_.contains(shell));
   ShellData& shell_data = shell_data_map_[shell];
 
-  ScopedJavaLocalRef<jstring> j_url = ConvertUTF8ToJavaString(env, url.spec());
-  shell_data.java_object->onUpdateUrl(env, j_url);
+  shell_data.java_object->onUpdateUrl(env, url.spec());
 }
 
 void ShellPlatformDelegate::SetIsLoading(Shell* shell, bool loading) {

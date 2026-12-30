@@ -5,6 +5,7 @@
 #include "content/browser/contacts/contacts_provider_android.h"
 
 #include <memory>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -17,6 +18,7 @@
 #include "content/browser/renderer_host/render_frame_host_impl.h"
 #include "content/public/browser/contacts_picker_properties.h"
 #include "content/public/browser/web_contents.h"
+#include "third_party/jni_zero/default_conversions.h"
 #include "third_party/jni_zero/jni_zero.h"
 #include "third_party/jni_zero/system_jni_unchecked_exceptions/ByteBuffer_jni.h"
 #include "url/origin.h"
@@ -65,44 +67,18 @@ void ContactsProviderAndroid::Select(bool multiple,
   callback_ = std::move(callback);
 
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  dialog_->showDialog(
-      env, multiple, include_names, include_emails, include_tel,
-      include_addresses, include_icons,
-      base::android::ConvertUTF16ToJavaString(env, formatted_origin_));
+  dialog_->showDialog(env, multiple, include_names, include_emails, include_tel,
+                      include_addresses, include_icons, formatted_origin_);
 }
 
 void ContactsProviderAndroid::AddContact(
     JNIEnv* env,
-    jni_zero::JavaRef<JArray<jstring>> names_java,
-    jni_zero::JavaRef<JArray<jstring>> emails_java,
-    jni_zero::JavaRef<JArray<jstring>> tel_java,
+    std::optional<std::vector<std::string>>&& names,
+    std::optional<std::vector<std::string>>&& emails,
+    std::optional<std::vector<std::string>>&& tel,
     jni_zero::JavaRef<JArray<JByteBuffer>> addresses_java,
     jni_zero::JavaRef<JArray<JByteBuffer>> icons_java) {
   CHECK(callback_, base::NotFatalUntil::M159);
-
-  std::optional<std::vector<std::string>> names;
-  if (names_java) {
-    std::vector<std::string> names_vector;
-    base::android::AppendJavaStringArrayToStringVector(env, names_java,
-                                                       &names_vector);
-    names = std::move(names_vector);
-  }
-
-  std::optional<std::vector<std::string>> emails;
-  if (emails_java) {
-    std::vector<std::string> emails_vector;
-    base::android::AppendJavaStringArrayToStringVector(env, emails_java,
-                                                       &emails_vector);
-    emails = std::move(emails_vector);
-  }
-
-  std::optional<std::vector<std::string>> tel;
-  if (tel_java) {
-    std::vector<std::string> tel_vector;
-    base::android::AppendJavaStringArrayToStringVector(env, tel_java,
-                                                       &tel_vector);
-    tel = std::move(tel_vector);
-  }
 
   std::optional<std::vector<payments::mojom::PaymentAddressPtr>> addresses;
   if (addresses_java) {

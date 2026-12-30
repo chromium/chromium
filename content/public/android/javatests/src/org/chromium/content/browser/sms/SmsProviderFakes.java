@@ -20,6 +20,7 @@ import com.google.android.gms.tasks.Tasks;
 
 import org.jni_zero.CalledByNative;
 import org.jni_zero.JNINamespace;
+import org.jni_zero.JniType;
 
 import org.chromium.base.Log;
 
@@ -40,7 +41,7 @@ class SmsProviderFakes {
         }
 
         @CalledByNative
-        private void triggerVerificationSms(String sms) {
+        private void triggerVerificationSms(@JniType("std::string") String sms) {
             Intent intent = new Intent(SmsCodeRetriever.SMS_CODE_RETRIEVED_ACTION);
             Bundle bundle = new Bundle();
             bundle.putParcelable(
@@ -55,7 +56,7 @@ class SmsProviderFakes {
         }
 
         @CalledByNative
-        private void triggerUserConsentSms(String sms) {
+        private void triggerUserConsentSms(@JniType("std::string") String sms) {
             Intent intent = new Intent(SmsRetriever.SMS_RETRIEVED_ACTION);
             Bundle bundle = new Bundle();
             bundle.putParcelable(SmsRetriever.EXTRA_STATUS, new Status(CommonStatusCodes.SUCCESS));
@@ -130,7 +131,7 @@ class SmsProviderFakes {
         }
 
         @CalledByNative
-        private void triggerFailure(String type, boolean isLocalRequest) {
+        private void triggerFailure(@JniType("std::string") String type, boolean isLocalRequest) {
             Wrappers.WebOTPServiceContext context = super.getContext();
             assert context != null;
 

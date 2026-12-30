@@ -4,6 +4,8 @@
 
 #include "content/shell/android/shell_manager.h"
 
+#include <string>
+
 #include "base/android/jni_string.h"
 #include "base/functional/bind.h"
 #include "base/lazy_instance.h"
@@ -49,11 +51,11 @@ static void JNI_ShellManager_Init(JavaRef<JShellManager> obj) {
   g_global_state.Get().j_shell_manager.Reset(obj);
 }
 
-static void JNI_ShellManager_LaunchShell(JNIEnv* env, JavaRef<jstring> jurl) {
+static void JNI_ShellManager_LaunchShell(const std::string& url) {
   ShellBrowserContext* browserContext =
       ShellContentBrowserClient::Get()->browser_context();
-  GURL url(base::android::ConvertJavaStringToUTF8(env, jurl));
-  Shell::CreateNewWindow(browserContext, url, nullptr, gfx::Size());
+  Shell::CreateNewWindow(browserContext, GURL(url), /*site_instance=*/nullptr,
+                         gfx::Size());
 }
 
 void DestroyShellManager() {

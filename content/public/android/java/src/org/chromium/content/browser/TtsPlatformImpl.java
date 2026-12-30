@@ -14,6 +14,7 @@ import androidx.annotation.VisibleForTesting;
 
 import org.jni_zero.CalledByNative;
 import org.jni_zero.JNINamespace;
+import org.jni_zero.JniType;
 import org.jni_zero.NativeMethods;
 
 import org.chromium.base.Callback;
@@ -415,7 +416,7 @@ class TtsPlatformImpl {
      * @return the name of the voice at a given index.
      */
     @CalledByNative
-    private String getVoiceName(int voiceIndex) {
+    private @JniType("std::string") String getVoiceName(int voiceIndex) {
         assert mDefaultTtsEngine.isInitialized();
         return mDefaultTtsEngine.getVoices().get(voiceIndex).mName;
     }
@@ -424,7 +425,7 @@ class TtsPlatformImpl {
      * @return the language of the voice at a given index.
      */
     @CalledByNative
-    private String getVoiceLanguage(int voiceIndex) {
+    private @JniType("std::string") String getVoiceLanguage(int voiceIndex) {
         assert mDefaultTtsEngine.isInitialized();
         return mDefaultTtsEngine.getVoices().get(voiceIndex).mLanguage;
     }
@@ -447,9 +448,9 @@ class TtsPlatformImpl {
     @CalledByNative
     boolean speak(
             int utteranceId,
-            String text,
-            String lang,
-            String engineId,
+            @JniType("std::string") String text,
+            @JniType("std::string") String lang,
+            @JniType("std::string") String engineId,
             float rate,
             float pitch,
             float volume) {

@@ -15,7 +15,6 @@
 #include "content/public/test/android/content_test_jni/NavigationControllerUtil_jni.h"
 #include "content/public/test/android/content_test_jni/NavigationEntrySimple_jni.h"
 
-using base::android::ConvertUTF8ToJavaString;
 using jni_zero::JavaRef;
 using jni_zero::ScopedJavaLocalRef;
 
@@ -38,8 +37,7 @@ JNI_NavigationControllerUtil_GetNavigationHistorySimple(
     content::NavigationEntry* entry = controller.GetEntryAtIndex(i);
     if (entry) {
       j_objs.push_back(NavigationEntrySimpleJni::New(
-          env, ConvertUTF8ToJavaString(env, entry->GetURL().spec()),
-          ConvertUTF8ToJavaString(env, entry->GetExtraHeaders())));
+          env, entry->GetURL().spec(), entry->GetExtraHeaders()));
     }
   }
 

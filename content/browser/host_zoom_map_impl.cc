@@ -8,6 +8,7 @@
 #include <cmath>
 #include <memory>
 #include <optional>
+#include <string>
 #include <utility>
 
 #include "base/strings/utf_string_conversions.h"
@@ -662,9 +663,8 @@ static void JNI_HostZoomMapImpl_SetZoomLevel(
 }
 
 static void JNI_HostZoomMapImpl_SetZoomLevelForHost(
-    JNIEnv* env,
     jni_zero::JavaRef<JBrowserContextHandle> j_context,
-    jni_zero::JavaRef<jstring> j_host,
+    const std::string& host,
     double level) {
   CHECK_CURRENTLY_ON(BrowserThread::UI, base::NotFatalUntil::M160);
 
@@ -676,7 +676,6 @@ static void JNI_HostZoomMapImpl_SetZoomLevelForHost(
   HostZoomMap* host_zoom_map =
       HostZoomMap::GetDefaultForBrowserContext(context);
 
-  std::string host(base::android::ConvertJavaStringToUTF8(env, j_host));
   host_zoom_map->SetZoomLevelForHost(host, level);
 }
 

@@ -11,6 +11,7 @@ import com.google.android.gms.common.GoogleApiAvailability;
 
 import org.jni_zero.CalledByNative;
 import org.jni_zero.JNINamespace;
+import org.jni_zero.JniType;
 import org.jni_zero.NativeMethods;
 
 import org.chromium.base.ContextUtils;
@@ -230,7 +231,10 @@ public class SmsProviderGms {
 
     @NativeMethods
     interface Natives {
-        void onReceive(long nativeSmsProviderGms, @Nullable String sms, @GmsBackend int backend);
+        void onReceive(
+                long nativeSmsProviderGms,
+                @JniType("std::string") @Nullable String sms,
+                @GmsBackend int backend);
 
         void onTimeout(long nativeSmsProviderGms);
 

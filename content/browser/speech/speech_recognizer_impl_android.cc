@@ -8,8 +8,9 @@
 
 #include <algorithm>
 #include <cmath>
+#include <string>
+#include <vector>
 
-#include "base/android/jni_array.h"
 #include "base/android/jni_string.h"
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
@@ -21,16 +22,13 @@
 #include "content/public/browser/speech_recognition_session_config.h"
 #include "content/public/common/content_features.h"
 #include "media/mojo/mojom/speech_recognition_result.mojom.h"
+#include "third_party/jni_zero/default_conversions.h"
 #include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "content/public/android/content_jni_headers/SpeechRecognitionImpl_jni.h"
 
-using base::android::AppendJavaStringArrayToStringVector;
-using base::android::ConvertUTF8ToJavaString;
-using base::android::JavaFloatArrayToFloatVector;
 using jni_zero::AttachCurrentThread;
-using jni_zero::JavaRef;
 
 namespace content {
 
@@ -73,9 +71,8 @@ class SpeechRecognizerImplAndroid::UiPeer {
     }
     j_recognition_.Reset(SpeechRecognitionImplJni::createSpeechRecognition(
         env, jni_zero::MakeRaw(this)));
-    j_recognition_->startRecognition(env,
-                                     ConvertUTF8ToJavaString(env, language),
-                                     continuous, interim_results);
+    j_recognition_->startRecognition(env, language, continuous,
+                                     interim_results);
   }
 
   void AbortRecognition() {
@@ -128,17 +125,10 @@ class SpeechRecognizerImplAndroid::UiPeer {
                        recognizer_));
   }
 
-  void OnRecognitionResults(JNIEnv* env,
-                            JavaRef<JArray<jstring>> strings,
-                            JavaRef<JArray<float>> floats,
+  void OnRecognitionResults(const std::vector<std::u16string>& options,
+                            const std::vector<float>& scores,
                             bool provisional) {
     CHECK_CURRENTLY_ON(BrowserThread::UI);
-    std::vector<std::u16string> options;
-    AppendJavaStringArrayToStringVector(env, strings, &options);
-    std::vector<float> scores(options.size(), 0.0);
-    if (!floats.is_null()) {
-      JavaFloatArrayToFloatVector(env, floats, &scores);
-    }
     std::vector<media::mojom::WebSpeechRecognitionResultPtr> results;
     results.push_back(media::mojom::WebSpeechRecognitionResult::New());
     media::mojom::WebSpeechRecognitionResultPtr& result = results.back();

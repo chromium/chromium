@@ -196,7 +196,8 @@ public class WebContentsUtils {
     }
 
     @CalledByNative
-    private static void onEvaluateJavaScriptResult(String jsonResult, JavaScriptCallback callback) {
+    private static void onEvaluateJavaScriptResult(
+            @JniType("std::string") String jsonResult, JavaScriptCallback callback) {
         callback.handleJavaScriptResult(jsonResult);
     }
 
@@ -277,7 +278,9 @@ public class WebContentsUtils {
         RenderFrameHost getFocusedFrame(WebContents webContents);
 
         void evaluateJavaScriptWithUserGesture(
-                WebContents webContents, String script, @Nullable JavaScriptCallback callback);
+                @JniType("content::WebContents*") WebContents webContents,
+                @JniType("std::u16string") String script,
+                @Nullable JavaScriptCallback callback);
 
         void crashTab(WebContents webContents);
 

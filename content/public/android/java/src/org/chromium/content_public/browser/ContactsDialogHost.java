@@ -85,7 +85,7 @@ public class ContactsDialogHost implements ContactsPickerListener {
             boolean includeTel,
             boolean includeAddresses,
             boolean includeIcons,
-            String formattedOrigin) {
+            @JniType("std::u16string") String formattedOrigin) {
         mFlowActive = true;
         if (sContactsPermissionProvider == null) {
             Log.e(TAG, "Permission provider not set");
@@ -156,17 +156,9 @@ public class ContactsDialogHost implements ContactsPickerListener {
                     ContactsDialogHostJni.get()
                             .addContact(
                                     mNativeContactsProviderAndroid,
-                                    contact.names != null
-                                            ? contact.names.toArray(
-                                                    new String[contact.names.size()])
-                                            : null,
-                                    contact.emails != null
-                                            ? contact.emails.toArray(
-                                                    new String[contact.emails.size()])
-                                            : null,
-                                    contact.tel != null
-                                            ? contact.tel.toArray(new String[contact.tel.size()])
-                                            : null,
+                                    contact.names,
+                                    contact.emails,
+                                    contact.tel,
                                     contact.serializedAddresses != null
                                             ? contact.serializedAddresses.toArray(
                                                     new ByteBuffer
@@ -194,9 +186,9 @@ public class ContactsDialogHost implements ContactsPickerListener {
     interface Natives {
         void addContact(
                 JniPtr<NativeContactsProviderAndroid> self,
-                String @Nullable [] names,
-                String @Nullable [] emails,
-                String @Nullable [] tel,
+                @JniType("std::optional<std::vector<std::string>>") @Nullable List<String> names,
+                @JniType("std::optional<std::vector<std::string>>") @Nullable List<String> emails,
+                @JniType("std::optional<std::vector<std::string>>") @Nullable List<String> tel,
                 ByteBuffer @Nullable [] addresses,
                 ByteBuffer @Nullable [] icons);
 

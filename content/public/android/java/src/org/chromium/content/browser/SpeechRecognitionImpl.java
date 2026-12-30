@@ -555,7 +555,7 @@ public class SpeechRecognitionImpl {
             if (TextUtils.isEmpty(results[0])) return false;
 
             float[] scores = bundle.getFloatArray(SpeechRecognizer.CONFIDENCE_SCORES);
-            if (!hasConfidenceScores(scores, results.length)) {
+            if (scores == null || !hasConfidenceScores(scores, results.length)) {
                 // The recognizer did not estimate its confidence (the on-device recognizer
                 // reports 0 for every hypothesis in that case). Report full confidence, like
                 // Chrome's own on-device recognition engines do, rather than no confidence. The
@@ -625,8 +625,8 @@ public class SpeechRecognitionImpl {
      * recognizers populate the array with 0.0f for all hypotheses, while other recognizers may use
      * negative values when confidence is unavailable.
      */
-    private static boolean hasConfidenceScores(float @Nullable [] scores, int resultCount) {
-        if (scores == null || scores.length != resultCount) return false;
+    private static boolean hasConfidenceScores(float[] scores, int resultCount) {
+        if (scores.length != resultCount) return false;
         boolean hasPositiveScore = false;
         for (float score : scores) {
             if (!(score >= 0.0f && score <= 1.0f)) return false;
@@ -804,7 +804,8 @@ public class SpeechRecognitionImpl {
 
     @CalledByNative
     @VisibleForTesting
-    void startRecognition(String language, boolean continuous, boolean interimResults) {
+    void startRecognition(
+            @JniType("std::string") String language, boolean continuous, boolean interimResults) {
         if (mRecognizer == null) return;
 
         mContinuous = continuous;
@@ -996,8 +997,8 @@ public class SpeechRecognitionImpl {
 
         void onRecognitionResults(
                 JniPtr<NativeUiPeer> self,
-                String[] results,
-                float @Nullable [] scores,
+                @JniType("std::vector<std::u16string>") String[] results,
+                @JniType("std::vector<float>") float[] scores,
                 boolean provisional);
 
         void onRecognitionError(JniPtr<NativeUiPeer> self, int error);

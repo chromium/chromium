@@ -51,7 +51,6 @@ import android.os.Bundle;
 import android.os.SystemClock;
 import android.text.ParcelableSpan;
 import android.text.SpannableString;
-import android.text.TextUtils;
 import android.text.style.AbsoluteSizeSpan;
 import android.text.style.BackgroundColorSpan;
 import android.text.style.ForegroundColorSpan;
@@ -73,6 +72,7 @@ import androidx.core.view.accessibility.AccessibilityNodeInfoCompat.SelectionPos
 
 import org.jni_zero.CalledByNative;
 import org.jni_zero.JNINamespace;
+import org.jni_zero.JniType;
 
 import org.chromium.ax.mojom.TextPosition;
 import org.chromium.ax.mojom.TextStyle;
@@ -393,9 +393,9 @@ public class AccessibilityNodeInfoBuilder {
             String className,
             String role,
             String roleDescription,
-            String hint,
-            String tooltipText,
-            String targetUrl,
+            @JniType("std::u16string") String hint,
+            @JniType("std::u16string") String tooltipText,
+            @JniType("std::u16string") String targetUrl,
             boolean canOpenPopup,
             boolean multiLine,
             int inputType,
@@ -403,11 +403,11 @@ public class AccessibilityNodeInfoBuilder {
             String errorMessage,
             int clickableScore,
             String display,
-            String brailleLabel,
+            @JniType("std::u16string") String brailleLabel,
             String brailleRoleDescription,
             int expandedState,
             int checked,
-            int[] labelledByIds) {
+            @JniType("std::vector<int32_t>") int[] labelledByIds) {
         node.setUniqueId(String.valueOf(virtualViewId));
         node.setClassName(className);
 
@@ -472,17 +472,17 @@ public class AccessibilityNodeInfoBuilder {
     @CalledByNative
     protected void setAccessibilityNodeInfoText(
             AccessibilityNodeInfoCompat node,
-            String text,
-            String targetUrl,
+            @JniType("std::u16string") String text,
+            @JniType("std::u16string") String targetUrl,
             boolean annotateAsLink,
             String language,
             int[] suggestionStarts,
             int[] suggestionEnds,
             String[] suggestions,
-            String stateDescription,
-            String containerTitle,
-            String contentDescription,
-            String supplementalDescription) {
+            @JniType("std::u16string") String stateDescription,
+            @JniType("std::u16string") String containerTitle,
+            @JniType("std::u16string") String contentDescription,
+            @JniType("std::u16string") String supplementalDescription) {
         long now = SystemClock.elapsedRealtimeNanos() / 1000;
 
         CharSequence computedText =
@@ -533,12 +533,12 @@ public class AccessibilityNodeInfoBuilder {
     @CalledByNative
     protected void setAccessibilityNodeInfoText(
             AccessibilityNodeInfoCompat node,
-            String text,
+            @JniType("std::u16string") String text,
             boolean annotateAsLink,
-            String stateDescription,
-            String containerTitle,
-            String contentDescription,
-            String supplementalDescription,
+            @JniType("std::u16string") String stateDescription,
+            @JniType("std::u16string") String containerTitle,
+            @JniType("std::u16string") String contentDescription,
+            @JniType("std::u16string") String supplementalDescription,
             Map<String, int[][]> suggestions,
             Map<String, int[][]> links,
             Map<Float, int[][]> textSizes,
@@ -708,13 +708,14 @@ public class AccessibilityNodeInfoBuilder {
 
     @CalledByNative
     protected void setAccessibilityNodeInfoViewIdResourceName(
-            AccessibilityNodeInfoCompat node, String viewIdResourceName) {
+            AccessibilityNodeInfoCompat node,
+            @JniType("std::u16string") String viewIdResourceName) {
         node.setViewIdResourceName(viewIdResourceName);
     }
 
     @CalledByNative
     protected void setAccessibilityNodeInfoPaneTitle(
-            AccessibilityNodeInfoCompat node, String title) {
+            AccessibilityNodeInfoCompat node, @JniType("std::u16string") String title) {
         node.setPaneTitle(title);
     }
 
@@ -1089,9 +1090,9 @@ public class AccessibilityNodeInfoBuilder {
     @CalledByNative
     private void setAccessibilityNodeInfoMathAttributes(
             AccessibilityNodeInfoCompat node,
-            String mathHtmlTag,
-            @Nullable String mathIntent,
-            @Nullable String mathArg) {
+            @JniType("std::string") String mathHtmlTag,
+            @JniType("std::string") String mathIntent,
+            @JniType("std::string") String mathArg) {
         String androidMathTag = getAndroidMathTagFromHtmlTag(mathHtmlTag);
 
         // If the role is not a supported math tag, do nothing.
@@ -1100,12 +1101,12 @@ public class AccessibilityNodeInfoBuilder {
         AccessibilityNodeInfoCompat.MathInfoCompat mathInfo =
                 new AccessibilityNodeInfoCompat.MathInfoCompat(androidMathTag);
 
-        if (!TextUtils.isEmpty(mathIntent)) {
+        if (!mathIntent.isEmpty()) {
             mathInfo.putAttribute(
                     AccessibilityNodeInfoCompat.MathInfoCompat.MATH_ATTRIBUTE_INTENT, mathIntent);
         }
 
-        if (!TextUtils.isEmpty(mathArg)) {
+        if (!mathArg.isEmpty()) {
             mathInfo.putAttribute(
                     AccessibilityNodeInfoCompat.MathInfoCompat.MATH_ATTRIBUTE_ARG, mathArg);
         }

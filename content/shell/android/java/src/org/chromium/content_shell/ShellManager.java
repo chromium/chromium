@@ -12,6 +12,7 @@ import android.widget.FrameLayout;
 import org.jni_zero.CalledByNative;
 import org.jni_zero.JNINamespace;
 import org.jni_zero.JniRawPtr;
+import org.jni_zero.JniType;
 import org.jni_zero.NativeMethods;
 
 import org.chromium.base.ThreadUtils;
@@ -146,6 +147,6 @@ public class ShellManager extends FrameLayout {
     interface Natives {
         void init(ShellManager shellManagerInstance);
 
-        void launchShell(String url);
+        void launchShell(@JniType("std::string") String url);
     }
 }

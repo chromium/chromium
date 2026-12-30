@@ -5,6 +5,8 @@
 #ifndef CONTENT_BROWSER_ACCESSIBILITY_CAPTIONING_CONTROLLER_H_
 #define CONTENT_BROWSER_ACCESSIBILITY_CAPTIONING_CONTROLLER_H_
 
+#include <string>
+
 #include "content/public/android/content_jni_headers/CaptioningController_shared_jni.h"
 #include "content/public/browser/web_contents_observer.h"
 #include "content/public/browser/web_contents_user_data.h"
@@ -23,15 +25,14 @@ class CaptioningController : public WebContentsObserver,
   CaptioningController(const CaptioningController&) = delete;
   CaptioningController& operator=(const CaptioningController&) = delete;
 
-  void SetTextTrackSettings(JNIEnv* env,
-                            bool textTracksEnabled,
-                            jni_zero::JavaRef<jstring> textTrackBackgroundColor,
-                            jni_zero::JavaRef<jstring> textTrackFontFamily,
-                            jni_zero::JavaRef<jstring> textTrackFontStyle,
-                            jni_zero::JavaRef<jstring> textTrackFontVariant,
-                            jni_zero::JavaRef<jstring> textTrackTextColor,
-                            jni_zero::JavaRef<jstring> textTrackTextShadow,
-                            jni_zero::JavaRef<jstring> textTrackTextSize);
+  void SetTextTrackSettings(bool textTracksEnabled,
+                            const std::string& textTrackBackgroundColor,
+                            const std::string& textTrackFontFamily,
+                            const std::string& textTrackFontStyle,
+                            const std::string& textTrackFontVariant,
+                            const std::string& textTrackTextColor,
+                            const std::string& textTrackTextShadow,
+                            const std::string& textTrackTextSize);
 
  private:
   explicit CaptioningController(WebContents* web_contents);

@@ -278,7 +278,7 @@ public class Shell extends LinearLayout {
 
     @SuppressWarnings("unused")
     @CalledByNative
-    private void onUpdateUrl(String url) {
+    private void onUpdateUrl(@JniType("std::string") String url) {
         mUrlTextView.setText(url);
     }
 

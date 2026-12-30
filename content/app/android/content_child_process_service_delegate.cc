@@ -2,7 +2,12 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "base/android/jni_array.h"
+#include <stdint.h>
+
+#include <string>
+#include <vector>
+
+#include "base/android/jni_string.h"
 #include "base/android/library_loader/library_loader_hooks.h"
 #include "base/android/memory_pressure_listener_android.h"
 #include "base/android/unguessable_token_android.h"
@@ -19,6 +24,7 @@
 #include "content/public/common/content_switches.h"
 #include "gpu/command_buffer/service/texture_owner.h"
 #include "gpu/ipc/common/gpu_surface_lookup.h"
+#include "third_party/jni_zero/default_conversions.h"
 #include "third_party/jni_zero/jni_zero.h"
 #include "ui/gl/android/scoped_java_surface.h"
 #include "ui/gl/android/scoped_java_surface_control.h"
@@ -141,7 +147,7 @@ JNI_ContentChildProcessServiceDelegate_RetrieveFileDescriptorsIdsToKeys(
       base::CommandLine::ForCurrentProcess()->GetSwitchValueASCII(
           switches::kSharedFiles);
 
-  std::vector<int> ids;
+  std::vector<int32_t> ids;
   std::vector<std::string> keys;
   if (!file_switch_value.empty()) {
     std::optional<std::map<int, std::string>> ids_to_keys_from_command_line =
@@ -154,9 +160,7 @@ JNI_ContentChildProcessServiceDelegate_RetrieveFileDescriptorsIdsToKeys(
     }
   }
 
-  obj->setFileDescriptorsIdsToKeys(
-      env, base::android::ToJavaIntArray(env, ids),
-      base::android::ToJavaArrayOfStrings(env, keys));
+  obj->setFileDescriptorsIdsToKeys(env, ids, keys);
 }
 
 }  // namespace content

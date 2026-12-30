@@ -6,6 +6,7 @@
 
 #include <string>
 
+#include "base/android/jni_string.h"
 #include "base/command_line.h"
 #include "base/functional/bind.h"
 #include "content/public/browser/render_frame_host.h"
@@ -18,7 +19,6 @@
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "content/public/android/content_jni_headers/SmsProviderGms_jni.h"
 
-using base::android::ConvertJavaStringToUTF8;
 using jni_zero::AttachCurrentThread;
 
 namespace content {
@@ -82,16 +82,13 @@ void SmsProviderGms::Retrieve(RenderFrameHost* render_frame_host,
   j_sms_provider_->listen(env, j_window, fetch_type == SmsFetchType::kLocal);
 }
 
-void SmsProviderGms::OnReceive(JNIEnv* env,
-                               jni_zero::JavaRef<jstring> message,
-                               int32_t backend) {
+void SmsProviderGms::OnReceive(const std::string& message, int32_t backend) {
   GmsBackend b = static_cast<GmsBackend>(backend);
   auto consent_requirement = UserConsent::kNotObtained;
   if (b == GmsBackend::kUserConsent)
     consent_requirement = UserConsent::kObtained;
 
-  std::string sms = ConvertJavaStringToUTF8(env, message);
-  NotifyReceive(sms, consent_requirement);
+  NotifyReceive(message, consent_requirement);
 }
 
 void SmsProviderGms::OnTimeout() {

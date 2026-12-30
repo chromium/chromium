@@ -38,6 +38,7 @@
 #include "content/public/common/content_features.h"
 #include "net/base/data_url.h"
 #include "third_party/abseil-cpp/absl/container/flat_hash_map.h"
+#include "third_party/jni_zero/default_conversions.h"
 #include "third_party/jni_zero/jni_zero.h"
 #include "ui/accessibility/accessibility_features.h"
 #include "ui/accessibility/accessibility_prefs.h"
@@ -1473,8 +1474,7 @@ WebContentsAccessibilityHelper::GenerateAccessibilityNodeInfoString(
     return {};
   }
 
-  return base::android::ConvertJavaStringToUTF16(
-      obj->generateAccessibilityNodeInfoString(env, unique_id));
+  return obj->generateAccessibilityNodeInfoString(env, unique_id);
 }
 
 ScopedJavaLocalRef<jstring>
@@ -1720,18 +1720,15 @@ void WebContentsAccessibilityHelper::
       GetCanonicalJNIString(env, node->GetClassName()),
       GetCanonicalJNIString(env, node->GetRoleString()),
       GetCanonicalJNIString(env, node->GetAndroidRoleDescription()),
-      base::android::ConvertUTF16ToJavaString(env, node->GetAndroidHint()),
-      base::android::ConvertUTF16ToJavaString(env,
-                                              node->GetAndroidTooltipText()),
-      base::android::ConvertUTF16ToJavaString(env, node->GetTargetUrl()),
-      node->CanOpenPopup(), node->IsMultiLine(), node->AndroidInputType(),
-      node->AndroidLiveRegionType(),
+      node->GetAndroidHint(), node->GetAndroidTooltipText(),
+      node->GetTargetUrl(), node->CanOpenPopup(), node->IsMultiLine(),
+      node->AndroidInputType(), node->AndroidLiveRegionType(),
       GetCanonicalJNIString(env, node->GetAndroidContentInvalidErrorMessage()),
       node->ClickableScore(), GetCanonicalJNIString(env, node->GetCSSDisplay()),
-      base::android::ConvertUTF16ToJavaString(env, node->GetBrailleLabel()),
+      node->GetBrailleLabel(),
       GetCanonicalJNIString(env, node->GetBrailleRoleDescription()),
       node->ExpandedState(), node->GetChecked(),
-      base::android::ToJavaIntArray(env, node->GetLabelledByAndroidIds()));
+      node->GetLabelledByAndroidIds());
 }
 
 void WebContentsAccessibilityHelper::
@@ -1794,18 +1791,11 @@ void WebContentsAccessibilityHelper::
 
   recorder.StartTimer(TextFormattingMetric::kSetAniTextDuration);
   obj->setAccessibilityNodeInfoText(
-      env, info, base::android::ConvertUTF16ToJavaString(env, text), is_link,
-      base::android::ConvertUTF16ToJavaString(
-          env, node->GetAndroidStateDescription()),
-      base::android::ConvertUTF16ToJavaString(env,
-                                              node->GetAndroidContainerTitle()),
-      base::android::ConvertUTF16ToJavaString(
-          env, node->GetAndroidContentDescription()),
-      base::android::ConvertUTF16ToJavaString(
-          env, node->GetAndroidSupplementalDescription()),
-      java_suggestions, java_links, java_text_sizes, java_text_styles,
-      java_text_positions, java_fg_colors, java_bg_colors, java_font_families,
-      java_locales);
+      env, info, text, is_link, node->GetAndroidStateDescription(),
+      node->GetAndroidContainerTitle(), node->GetAndroidContentDescription(),
+      node->GetAndroidSupplementalDescription(), java_suggestions, java_links,
+      java_text_sizes, java_text_styles, java_text_positions, java_fg_colors,
+      java_bg_colors, java_font_families, java_locales);
   recorder.StopTimer(TextFormattingMetric::kSetAniTextDuration);
   recorder.StopTimer(TextFormattingMetric::kTotalDuration);
 
@@ -1861,22 +1851,14 @@ void WebContentsAccessibilityHelper::
 
   recorder.StartTimer(TextFormattingMetric::kSetAniTextDuration);
   obj->setAccessibilityNodeInfoText(
-      env, info, base::android::ConvertUTF16ToJavaString(env, text),
-      is_link
-          ? base::android::ConvertUTF16ToJavaString(env, node->GetTargetUrl())
-          : base::android::ConvertUTF16ToJavaString(env, std::u16string()),
+      env, info, text, is_link ? node->GetTargetUrl() : std::u16string(),
       is_link,
       GetCanonicalJNIString(env, node->GetInheritedString16Attribute(
                                      ax::mojom::StringAttribute::kLanguage)),
       java_suggestion_starts, java_suggestion_ends, java_suggestion_text,
-      base::android::ConvertUTF16ToJavaString(
-          env, node->GetAndroidStateDescription()),
-      base::android::ConvertUTF16ToJavaString(env,
-                                              node->GetAndroidContainerTitle()),
-      base::android::ConvertUTF16ToJavaString(
-          env, node->GetAndroidContentDescription()),
-      base::android::ConvertUTF16ToJavaString(
-          env, node->GetAndroidSupplementalDescription()));
+      node->GetAndroidStateDescription(), node->GetAndroidContainerTitle(),
+      node->GetAndroidContentDescription(),
+      node->GetAndroidSupplementalDescription());
   recorder.StopTimer(TextFormattingMetric::kSetAniTextDuration);
   recorder.StopTimer(TextFormattingMetric::kTotalDuration);
 
@@ -1905,8 +1887,7 @@ void WebContentsAccessibilityHelper::
   std::u16string element_id;
   if (node->GetString16Attribute(ax::mojom::StringAttribute::kHtmlId,
                                  &element_id)) {
-    obj->setAccessibilityNodeInfoViewIdResourceName(
-        env, info, base::android::ConvertUTF16ToJavaString(env, element_id));
+    obj->setAccessibilityNodeInfoViewIdResourceName(env, info, element_id);
   }
 }
 
@@ -1976,10 +1957,8 @@ void WebContentsAccessibilityHelper::PopulateAccessibilityNodeInfoPaneTitle(
   CHECK(!obj.is_null());
 
   if (node->ShouldUsePaneTitle()) {
-    obj->setAccessibilityNodeInfoPaneTitle(
-        env, info,
-        base::android::ConvertUTF16ToJavaString(env,
-                                                node->GetAndroidPaneTitle()));
+    obj->setAccessibilityNodeInfoPaneTitle(env, info,
+                                           node->GetAndroidPaneTitle());
   }
 }
 
@@ -2040,9 +2019,7 @@ void WebContentsAccessibilityHelper::
   }
 
   obj->setAccessibilityNodeInfoMathAttributes(
-      env, info, base::android::ConvertUTF8ToJavaString(env, math_tag),
-      base::android::ConvertUTF8ToJavaString(env, node->GetMathIntent()),
-      base::android::ConvertUTF8ToJavaString(env, node->GetMathArg()));
+      env, info, math_tag, node->GetMathIntent(), node->GetMathArg());
 }
 
 ScopedJavaLocalRef<JArray<int32_t>>
@@ -2254,10 +2231,9 @@ bool WebContentsAccessibilityHelper::PopulateAccessibilityEvent(
         removed_count = 0;
       }
 
-      obj->setAccessibilityEventTextChangedAttrs(
-          env, event, from_index, added_count, removed_count,
-          base::android::ConvertUTF16ToJavaString(env, before_text),
-          base::android::ConvertUTF16ToJavaString(env, text));
+      obj->setAccessibilityEventTextChangedAttrs(env, event, from_index,
+                                                 added_count, removed_count,
+                                                 before_text, text);
       break;
     }
     case ANDROID_ACCESSIBILITY_EVENT_TEXT_SELECTION_CHANGED: {
@@ -2274,8 +2250,7 @@ bool WebContentsAccessibilityHelper::PopulateAccessibilityEvent(
         }
         obj->setAccessibilityEventSelectionAttrs(
             env, event, selection_start, selection_end,
-            node->GetEditableTextLength(),
-            base::android::ConvertUTF16ToJavaString(env, text));
+            node->GetEditableTextLength(), text);
       }
       break;
     }
@@ -2386,16 +2361,15 @@ bool WebContentsAccessibilityHelper::ScrollToMakeNodeVisible(
   return true;
 }
 
-bool WebContentsAccessibilityHelper::SetTextFieldValue(JNIEnv* env,
-                                                       int32_t unique_id,
-                                                       JavaRef<jstring> value) {
+bool WebContentsAccessibilityHelper::SetTextFieldValue(
+    int32_t unique_id,
+    const std::string& value) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   BrowserAccessibilityAndroid* node = GetAXFromUniqueID(unique_id);
   if (!node) {
     return false;
   }
-  node->manager()->SetValue(*node,
-                            base::android::ConvertJavaStringToUTF8(env, value));
+  node->manager()->SetValue(*node, value);
   return true;
 }
 
@@ -2809,9 +2783,7 @@ bool WebContentsAccessibilityHelper::MoveAtGranularity(JNIEnv* env,
     if (obj.is_null()) {
       return false;
     }
-    obj->finishGranularityMove(env,
-                               base::android::ConvertUTF16ToJavaString(
-                                   env, node->GetTextContentUTF16()),
+    obj->finishGranularityMove(env, node->GetTextContentUTF16(),
                                extend_selection, start_index, end_index,
                                forwards);
     return true;

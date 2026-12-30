@@ -87,12 +87,9 @@ bool TtsPlatformImplAndroid::StartSpeakingNow(
     return false;
 
   JNIEnv* env = AttachCurrentThread();
-  const bool did_start = java_ref_->speak(
-      env, utterance_id,
-      base::android::ConvertUTF8ToJavaString(env, parsed_utterance),
-      base::android::ConvertUTF8ToJavaString(env, lang),
-      base::android::ConvertUTF8ToJavaString(env, engine_id), params.rate,
-      params.pitch, params.volume);
+  const bool did_start =
+      java_ref_->speak(env, utterance_id, parsed_utterance, lang, engine_id,
+                       params.rate, params.pitch, params.volume);
   if (!did_start)
     return false;
 
@@ -130,10 +127,8 @@ void TtsPlatformImplAndroid::GetVoices(std::vector<VoiceData>* out_voices) {
     out_voices->push_back(VoiceData());
     VoiceData& data = out_voices->back();
     data.native = true;
-    data.name =
-        base::android::ConvertJavaStringToUTF8(java_ref_->getVoiceName(env, i));
-    data.lang = base::android::ConvertJavaStringToUTF8(
-        java_ref_->getVoiceLanguage(env, i));
+    data.name = java_ref_->getVoiceName(env, i);
+    data.lang = java_ref_->getVoiceLanguage(env, i);
     data.events.insert(TTS_EVENT_START);
     data.events.insert(TTS_EVENT_END);
     data.events.insert(TTS_EVENT_ERROR);

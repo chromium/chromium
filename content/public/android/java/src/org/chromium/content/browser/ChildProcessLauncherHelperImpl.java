@@ -404,7 +404,7 @@ public final class ChildProcessLauncherHelperImpl {
     @CalledByNative
     static ChildProcessLauncherHelperImpl createAndStart(
             long nativePointer,
-            String[] commandLine,
+            @JniType("std::vector<std::string>") String[] commandLine,
             IFileDescriptorInfo[] filesToBeMapped,
             boolean canUseWarmUpConnection,
             boolean isSpareRenderer,

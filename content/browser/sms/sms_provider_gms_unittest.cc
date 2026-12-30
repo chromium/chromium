@@ -102,14 +102,12 @@ class SmsProviderGmsBaseTest : public RenderViewHostTestHarness {
 
   void TriggerSmsForUserConsent(const std::string& sms) {
     JNIEnv* env = AttachCurrentThread();
-    j_fake_sms_retriever_client_->triggerUserConsentSms(
-        env, base::android::ConvertUTF8ToJavaString(env, sms));
+    j_fake_sms_retriever_client_->triggerUserConsentSms(env, sms);
   }
 
   void TriggerSmsForVerification(const std::string& sms) {
     JNIEnv* env = AttachCurrentThread();
-    j_fake_sms_retriever_client_->triggerVerificationSms(
-        env, base::android::ConvertUTF8ToJavaString(env, sms));
+    j_fake_sms_retriever_client_->triggerVerificationSms(env, sms);
   }
 
   void TriggerTimeout() {
@@ -139,8 +137,7 @@ class SmsProviderGmsBaseTest : public RenderViewHostTestHarness {
                          SmsFetchType fetch_type = SmsFetchType::kLocal) {
     JNIEnv* env = AttachCurrentThread();
     j_fake_sms_retriever_client_->triggerFailure(
-        env, base::android::ConvertUTF8ToJavaString(env, failure_type),
-        fetch_type == SmsFetchType::kLocal);
+        env, failure_type, fetch_type == SmsFetchType::kLocal);
   }
 
   SmsProviderGms* provider() { return provider_.get(); }

@@ -5,7 +5,8 @@
 #ifndef CONTENT_BROWSER_SMS_SMS_PROVIDER_GMS_H_
 #define CONTENT_BROWSER_SMS_SMS_PROVIDER_GMS_H_
 
-#include "base/android/jni_string.h"
+#include <string>
+
 #include "content/browser/sms/sms_provider.h"
 #include "content/common/content_export.h"
 #include "content/public/android/content_jni_headers/SmsProviderGms_shared_jni.h"
@@ -35,7 +36,7 @@ class CONTENT_EXPORT SmsProviderGms : public SmsProvider {
 
   // Implementation of corresponding JNI methods in SmsProviderGms.Natives.*
 
-  void OnReceive(JNIEnv*, jni_zero::JavaRef<jstring> message, int32_t backend);
+  void OnReceive(const std::string& message, int32_t backend);
   void OnTimeout();
   void OnCancel();
   void OnNotAvailable();

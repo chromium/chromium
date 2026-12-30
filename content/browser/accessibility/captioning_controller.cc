@@ -4,6 +4,8 @@
 
 #include "content/browser/accessibility/captioning_controller.h"
 
+#include <string>
+
 #include "base/android/jni_string.h"
 #include "content/browser/web_contents/web_contents_impl.h"
 #include "third_party/blink/public/common/web_preferences/web_preferences.h"
@@ -11,9 +13,7 @@
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "content/public/android/content_jni_headers/CaptioningController_jni.h"
 
-using base::android::ConvertJavaStringToUTF8;
 using jni_zero::AttachCurrentThread;
-using jni_zero::JavaRef;
 using jni_zero::ScopedJavaLocalRef;
 
 namespace content {
@@ -24,7 +24,7 @@ namespace {
 // styles added by the video author or by a user stylesheet. This is because in
 // Chrome, there is an option to turn off captions styles, so any time the
 // captions are on, the styles should take priority.
-std::string AddCSSImportant(std::string css_string) {
+std::string AddCSSImportant(const std::string& css_string) {
   return css_string + " !important";
 }
 
@@ -52,31 +52,24 @@ void CaptioningController::RenderViewReady() {
 }
 
 void CaptioningController::SetTextTrackSettings(
-    JNIEnv* env,
     bool textTracksEnabled,
-    JavaRef<jstring> textTrackBackgroundColor,
-    JavaRef<jstring> textTrackFontFamily,
-    JavaRef<jstring> textTrackFontStyle,
-    JavaRef<jstring> textTrackFontVariant,
-    JavaRef<jstring> textTrackTextColor,
-    JavaRef<jstring> textTrackTextShadow,
-    JavaRef<jstring> textTrackTextSize) {
+    const std::string& textTrackBackgroundColor,
+    const std::string& textTrackFontFamily,
+    const std::string& textTrackFontStyle,
+    const std::string& textTrackFontVariant,
+    const std::string& textTrackTextColor,
+    const std::string& textTrackTextShadow,
+    const std::string& textTrackTextSize) {
   auto web_prefs = web_contents()->GetOrCreateWebPreferences();
   web_prefs.text_tracks_enabled = textTracksEnabled;
   web_prefs.text_track_background_color =
-      AddCSSImportant(ConvertJavaStringToUTF8(env, textTrackBackgroundColor));
-  web_prefs.text_track_font_family =
-      AddCSSImportant(ConvertJavaStringToUTF8(env, textTrackFontFamily));
-  web_prefs.text_track_font_style =
-      AddCSSImportant(ConvertJavaStringToUTF8(env, textTrackFontStyle));
-  web_prefs.text_track_font_variant =
-      AddCSSImportant(ConvertJavaStringToUTF8(env, textTrackFontVariant));
-  web_prefs.text_track_text_color =
-      AddCSSImportant(ConvertJavaStringToUTF8(env, textTrackTextColor));
-  web_prefs.text_track_text_shadow =
-      AddCSSImportant(ConvertJavaStringToUTF8(env, textTrackTextShadow));
-  web_prefs.text_track_text_size =
-      AddCSSImportant(ConvertJavaStringToUTF8(env, textTrackTextSize));
+      AddCSSImportant(textTrackBackgroundColor);
+  web_prefs.text_track_font_family = AddCSSImportant(textTrackFontFamily);
+  web_prefs.text_track_font_style = AddCSSImportant(textTrackFontStyle);
+  web_prefs.text_track_font_variant = AddCSSImportant(textTrackFontVariant);
+  web_prefs.text_track_text_color = AddCSSImportant(textTrackTextColor);
+  web_prefs.text_track_text_shadow = AddCSSImportant(textTrackTextShadow);
+  web_prefs.text_track_text_size = AddCSSImportant(textTrackTextSize);
   web_contents()->SetWebPreferences(web_prefs);
 }
 
@@ -92,22 +85,21 @@ static void JNI_CaptioningController_Init(WebContents* web_contents) {
 }
 
 static void JNI_CaptioningController_SetTextTrackSettings(
-    JNIEnv* env,
     WebContents* web_contents,
     bool textTracksEnabled,
-    JavaRef<jstring> textTrackBackgroundColor,
-    JavaRef<jstring> textTrackFontFamily,
-    JavaRef<jstring> textTrackFontStyle,
-    JavaRef<jstring> textTrackFontVariant,
-    JavaRef<jstring> textTrackTextColor,
-    JavaRef<jstring> textTrackTextShadow,
-    JavaRef<jstring> textTrackTextSize) {
+    const std::string& textTrackBackgroundColor,
+    const std::string& textTrackFontFamily,
+    const std::string& textTrackFontStyle,
+    const std::string& textTrackFontVariant,
+    const std::string& textTrackTextColor,
+    const std::string& textTrackTextShadow,
+    const std::string& textTrackTextSize) {
   if (!web_contents) {
     return;
   }
   if (auto* controller = CaptioningController::FromWebContents(web_contents)) {
     controller->SetTextTrackSettings(
-        env, textTracksEnabled, textTrackBackgroundColor, textTrackFontFamily,
+        textTracksEnabled, textTrackBackgroundColor, textTrackFontFamily,
         textTrackFontStyle, textTrackFontVariant, textTrackTextColor,
         textTrackTextShadow, textTrackTextSize);
   }

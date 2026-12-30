@@ -6,6 +6,8 @@
 
 #include <stddef.h>
 
+#include <string>
+
 #include "base/android/jni_string.h"
 #include "base/i18n/char_iterator.h"
 #include "base/i18n/unicodestring.h"
@@ -21,9 +23,6 @@
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "content/public/android/content_jni_headers/DateTimeChooserAndroid_jni.h"
 
-using base::android::ConvertJavaStringToUTF16;
-using base::android::ConvertUTF16ToJavaString;
-using base::android::ConvertUTF8ToJavaString;
 using jni_zero::AttachCurrentThread;
 using jni_zero::ScopedJavaLocalRef;
 
@@ -79,12 +78,10 @@ void DateTimeChooserAndroid::OpenPlatformDialog(
     for (size_t i = 0; i < value->suggestions.size(); ++i) {
       const blink::mojom::DateTimeSuggestionPtr suggestion =
           std::move(value->suggestions[i]);
-      ScopedJavaLocalRef<jstring> localized_value = ConvertUTF16ToJavaString(
-          env, SanitizeSuggestionString(suggestion->localized_value));
-      ScopedJavaLocalRef<jstring> label = ConvertUTF16ToJavaString(
-          env, SanitizeSuggestionString(suggestion->label));
       DateTimeChooserAndroidJni::setDateTimeSuggestionAt(
-          env, suggestions_array, i, suggestion->value, localized_value, label);
+          env, suggestions_array, i, suggestion->value,
+          SanitizeSuggestionString(suggestion->localized_value),
+          SanitizeSuggestionString(suggestion->label));
     }
   }
 

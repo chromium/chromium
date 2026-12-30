@@ -145,8 +145,8 @@ class DateTimeChooserAndroid implements WindowEventObserver {
             DateTimeSuggestion[] array,
             int index,
             double value,
-            String localizedValue,
-            String label) {
+            @JniType("std::u16string") String localizedValue,
+            @JniType("std::u16string") String label) {
         array[index] = new DateTimeSuggestion(value, localizedValue, label);
     }
 

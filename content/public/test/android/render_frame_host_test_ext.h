@@ -5,12 +5,13 @@
 #ifndef CONTENT_PUBLIC_TEST_ANDROID_RENDER_FRAME_HOST_TEST_EXT_H_
 #define CONTENT_PUBLIC_TEST_ANDROID_RENDER_FRAME_HOST_TEST_EXT_H_
 
-#include <jni.h>
+#include <stdint.h>
 
-#include "base/callback_jni/Callback_shared_jni.h"
+#include <string>
+
+#include "base/functional/callback_forward.h"
 #include "base/memory/raw_ptr.h"
 #include "base/supports_user_data.h"
-#include "third_party/jni_zero/jni_zero.h"
 
 namespace content {
 
@@ -20,13 +21,12 @@ class RenderFrameHostTestExt : public base::SupportsUserData::Data {
  public:
   explicit RenderFrameHostTestExt(RenderFrameHostImpl* rfhi);
 
-  void ExecuteJavaScript(JNIEnv* env,
-                         jni_zero::JavaRef<jstring> jscript,
-                         jni_zero::JavaRef<JCallback<jstring>> jcallback,
+  void ExecuteJavaScript(const std::u16string& script,
+                         base::OnceCallback<void(std::string)> callback,
                          bool with_user_gesture);
   // This calls InsertVisualStateCallback(). See it for details on the return
   // value.
-  void UpdateVisualState(jni_zero::JavaRef<JCallback<JBoolean>> jcallback);
+  void UpdateVisualState(base::OnceCallback<void(bool)> callback);
 
   void NotifyVirtualKeyboardOverlayRect(int32_t x,
                                         int32_t y,

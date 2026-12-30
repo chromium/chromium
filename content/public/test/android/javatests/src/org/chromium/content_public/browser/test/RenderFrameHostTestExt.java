@@ -5,6 +5,7 @@
 package org.chromium.content_public.browser.test;
 
 import org.jni_zero.JNINamespace;
+import org.jni_zero.JniType;
 import org.jni_zero.NativeMethods;
 
 import org.chromium.base.Callback;
@@ -54,11 +55,13 @@ public class RenderFrameHostTestExt {
 
         void executeJavaScript(
                 long nativeRenderFrameHostTestExt,
-                String script,
-                Callback<String> callback,
+                @JniType("std::u16string") String script,
+                @JniType("base::OnceCallback<void(std::string)>") Callback<String> callback,
                 boolean withUserGesture);
 
-        void updateVisualState(long nativeRenderFrameHostTestExt, Callback<Boolean> callback);
+        void updateVisualState(
+                long nativeRenderFrameHostTestExt,
+                @JniType("base::OnceCallback<void(bool)>") Callback<Boolean> callback);
 
         void notifyVirtualKeyboardOverlayRect(
                 long nativeRenderFrameHostTestExt, int x, int y, int width, int height);

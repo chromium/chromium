@@ -5,6 +5,7 @@
 #include "content/browser/child_process_launcher_helper.h"
 
 #include <memory>
+#include <string>
 #include <tuple>
 #include <utility>
 #include <vector>
@@ -12,7 +13,7 @@
 #include "base/android/android_info.h"
 #include "base/android/apk_assets.h"
 #include "base/android/application_status_listener.h"
-#include "base/android/jni_array.h"
+#include "base/android/jni_string.h"
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/i18n/icu_util.h"
@@ -37,11 +38,11 @@
 #include "gpu/config/gpu_finch_features.h"
 #include "sandbox/policy/features.h"
 #include "sandbox/policy/switches.h"
+#include "third_party/jni_zero/default_conversions.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "content/public/android/content_jni_headers/ChildProcessLauncherHelperImpl_jni.h"
 
-using base::android::ToJavaArrayOfStrings;
 using jni_zero::AttachCurrentThread;
 using jni_zero::ScopedJavaLocalRef;
 
@@ -132,10 +133,6 @@ ChildProcessLauncherHelper::LaunchProcessOnLauncherThread(
   JNIEnv* env = AttachCurrentThread();
   CHECK(env, base::NotFatalUntil::M159);
 
-  // Create the Command line String[]
-  ScopedJavaLocalRef<JArray<jstring>> j_argv =
-      ToJavaArrayOfStrings(env, command_line()->argv());
-
   size_t file_count = files_to_register->GetMappingSize();
   CHECK(file_count > 0, base::NotFatalUntil::M159);
 
@@ -166,8 +163,8 @@ ChildProcessLauncherHelper::LaunchProcessOnLauncherThread(
 
   AddRef();  // Balanced by OnChildProcessStarted.
   java_peer_.Reset(ChildProcessLauncherHelperImplJni::createAndStart(
-      env, reinterpret_cast<intptr_t>(this), j_argv, j_file_infos,
-      can_use_warm_up_connection, is_spare_renderer,
+      env, reinterpret_cast<intptr_t>(this), command_line()->argv(),
+      j_file_infos, can_use_warm_up_connection, is_spare_renderer,
       is_for_outermost_main_frame));
 
   client_task_runner_->PostTask(

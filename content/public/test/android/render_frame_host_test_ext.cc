@@ -6,10 +6,12 @@
 
 #include <optional>
 #include <string>
+#include <utility>
 
 #include "base/android/callback_android.h"
 #include "base/android/jni_string.h"
 #include "base/functional/bind.h"
+#include "base/functional/callback.h"
 #include "base/json/json_writer.h"
 #include "base/memory/ptr_util.h"
 #include "content/browser/renderer_host/render_frame_host_android.h"
@@ -21,20 +23,18 @@
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "content/public/test/android/content_test_jni/RenderFrameHostTestExt_jni.h"
 
-using jni_zero::JavaRef;
-
 namespace content {
 
 namespace {
 
 const void* const kRenderFrameHostTestExtKey = &kRenderFrameHostTestExtKey;
 
-void OnExecuteJavaScriptResult(JavaRef<JCallback<jstring>> jcallback,
+void OnExecuteJavaScriptResult(base::OnceCallback<void(std::string)> callback,
                                base::Value value) {
   std::optional<std::string> result = base::WriteJsonWithOptions(
       value, base::JSONWriter::OPTIONS_OMIT_BINARY_VALUES);
   DCHECK(result);
-  base::android::RunStringCallbackAndroid(jcallback, *result);
+  std::move(callback).Run(std::move(*result));
 }
 
 }  // namespace
@@ -55,29 +55,23 @@ RenderFrameHostTestExt::RenderFrameHostTestExt(RenderFrameHostImpl* rfhi)
 }
 
 void RenderFrameHostTestExt::ExecuteJavaScript(
-    JNIEnv* env,
-    JavaRef<jstring> jscript,
-    JavaRef<JCallback<jstring>> jcallback,
+    const std::u16string& script,
+    base::OnceCallback<void(std::string)> callback,
     bool with_user_gesture) {
-  std::u16string script(base::android::ConvertJavaStringToUTF16(env, jscript));
-  auto callback = base::BindOnce(
-      &OnExecuteJavaScriptResult,
-      jni_zero::ScopedJavaGlobalRef<JCallback<jstring>>(env, jcallback));
+  auto result_callback =
+      base::BindOnce(&OnExecuteJavaScriptResult, std::move(callback));
   if (with_user_gesture) {
     render_frame_host_->ExecuteJavaScriptWithUserGestureForTests(
-        script, std::move(callback), ISOLATED_WORLD_ID_GLOBAL);
+        script, std::move(result_callback), ISOLATED_WORLD_ID_GLOBAL);
   } else {
-    render_frame_host_->ExecuteJavaScriptForTests(script, std::move(callback),
-                                                  ISOLATED_WORLD_ID_GLOBAL);
+    render_frame_host_->ExecuteJavaScriptForTests(
+        script, std::move(result_callback), ISOLATED_WORLD_ID_GLOBAL);
   }
 }
 
 void RenderFrameHostTestExt::UpdateVisualState(
-    JavaRef<JCallback<JBoolean>> jcallback) {
-  auto result_callback = base::BindOnce(
-      &base::android::RunBooleanCallbackAndroid,
-      jni_zero::ScopedJavaGlobalRef<JCallback<JBoolean>>(jcallback));
-  render_frame_host_->InsertVisualStateCallback(std::move(result_callback));
+    base::OnceCallback<void(bool)> callback) {
+  render_frame_host_->InsertVisualStateCallback(std::move(callback));
 }
 
 void RenderFrameHostTestExt::NotifyVirtualKeyboardOverlayRect(int32_t x,

@@ -5,9 +5,10 @@
 #ifndef CONTENT_BROWSER_CONTACTS_CONTACTS_PROVIDER_ANDROID_H_
 #define CONTENT_BROWSER_CONTACTS_CONTACTS_PROVIDER_ANDROID_H_
 
+#include <optional>
 #include <string>
+#include <vector>
 
-#include "base/android/jni_array.h"
 #include "content/browser/contacts/contacts_provider.h"
 #include "content/public/android/content_jni_headers/ContactsDialogHost_shared_jni.h"
 #include "third_party/blink/public/mojom/contacts/contacts_manager.mojom.h"
@@ -40,9 +41,9 @@ class ContactsProviderAndroid : public ContactsProvider {
   // (or EndWithPermissionDenied) must be called to signal the end of the
   // construction of the contacts list.
   void AddContact(JNIEnv* env,
-                  jni_zero::JavaRef<JArray<jstring>> names_java,
-                  jni_zero::JavaRef<JArray<jstring>> emails_java,
-                  jni_zero::JavaRef<JArray<jstring>> tel_java,
+                  std::optional<std::vector<std::string>>&& names,
+                  std::optional<std::vector<std::string>>&& emails,
+                  std::optional<std::vector<std::string>>&& tel,
                   jni_zero::JavaRef<JArray<JByteBuffer>> addresses_java,
                   jni_zero::JavaRef<JArray<JByteBuffer>> icons_java);
 

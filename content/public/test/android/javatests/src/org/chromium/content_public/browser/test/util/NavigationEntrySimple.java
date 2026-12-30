@@ -8,6 +8,7 @@ import com.google.common.collect.ImmutableMap;
 
 import org.jni_zero.CalledByNative;
 import org.jni_zero.JNINamespace;
+import org.jni_zero.JniType;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -22,7 +23,8 @@ public class NavigationEntrySimple {
     private final ImmutableMap<String, String> mExtraHeaders;
 
     @CalledByNative
-    public NavigationEntrySimple(String url, String extraHeaders) {
+    public NavigationEntrySimple(
+            @JniType("std::string") String url, @JniType("std::string") String extraHeaders) {
         mUrl = url;
         mExtraHeaders = ImmutableMap.copyOf(parseExtraHeadersString(extraHeaders));
     }

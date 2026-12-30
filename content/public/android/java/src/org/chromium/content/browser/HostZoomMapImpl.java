@@ -225,7 +225,8 @@ public class HostZoomMapImpl {
         @JniType("std::vector")
         SiteZoomInfo[] getAllHostZoomLevels(BrowserContextHandle context);
 
-        void setZoomLevelForHost(BrowserContextHandle context, String host, double level);
+        void setZoomLevelForHost(
+                BrowserContextHandle context, @JniType("std::string") String host, double level);
 
         long addZoomLevelObserver(BrowserContextHandle context, Callback<SiteZoomInfo> callback);
 

@@ -19,6 +19,7 @@ import androidx.annotation.RequiresApi;
 
 import org.jni_zero.CalledByNative;
 import org.jni_zero.JNINamespace;
+import org.jni_zero.JniType;
 import org.jni_zero.NativeMethods;
 
 import org.chromium.base.Log;
@@ -146,7 +147,9 @@ public class ContentChildProcessServiceDelegate implements ChildProcessServiceDe
     }
 
     @CalledByNative
-    private void setFileDescriptorsIdsToKeys(int[] ids, String[] keys) {
+    private void setFileDescriptorsIdsToKeys(
+            @JniType("std::vector<int32_t>") int[] ids,
+            @JniType("std::vector<std::string>") String[] keys) {
         assert ids.length == keys.length;
         assert mFdsIdsToKeys == null;
         mFdsIdsToKeys = new SparseArray<>();

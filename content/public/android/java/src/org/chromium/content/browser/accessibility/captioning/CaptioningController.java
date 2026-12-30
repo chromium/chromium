@@ -88,12 +88,12 @@ public class CaptioningController
         void setTextTrackSettings(
                 @JniType("content::WebContents*") WebContents webContents,
                 boolean textTracksEnabled,
-                String textTrackBackgroundColor,
-                String textTrackFontFamily,
-                String textTrackFontStyle,
-                String textTrackFontVariant,
-                String textTrackTextColor,
-                String textTrackTextShadow,
-                String textTrackTextSize);
+                @JniType("std::string") String textTrackBackgroundColor,
+                @JniType("std::string") String textTrackFontFamily,
+                @JniType("std::string") String textTrackFontStyle,
+                @JniType("std::string") String textTrackFontVariant,
+                @JniType("std::string") String textTrackTextColor,
+                @JniType("std::string") String textTrackTextShadow,
+                @JniType("std::string") String textTrackTextSize);
     }
 }

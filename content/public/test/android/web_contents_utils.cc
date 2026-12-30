@@ -2,6 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include <string>
 #include <utility>
 
 #include "base/android/callback_android.h"
@@ -26,8 +27,6 @@
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "content/public/test/android/content_test_jni/WebContentsUtils_jni.h"
 
-using base::android::ConvertJavaStringToUTF16;
-using base::android::ConvertUTF8ToJavaString;
 using jni_zero::JavaRef;
 using jni_zero::ScopedJavaGlobalRef;
 using jni_zero::ScopedJavaLocalRef;
@@ -39,9 +38,8 @@ void JavaScriptResultCallback(
     const ScopedJavaGlobalRef<JJavaScriptCallback>& callback,
     base::Value result) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  std::string json = base::WriteJson(result).value_or("");
-  ScopedJavaLocalRef<jstring> j_json = ConvertUTF8ToJavaString(env, json);
-  WebContentsUtilsJni::onEvaluateJavaScriptResult(env, j_json, callback);
+  WebContentsUtilsJni::onEvaluateJavaScriptResult(
+      env, base::WriteJson(result).value_or(""), callback);
 }
 }  // namespace
 
@@ -66,15 +64,14 @@ JNI_WebContentsUtils_GetFocusedFrame(JavaRef<JWebContents> jweb_contents) {
 
 static void JNI_WebContentsUtils_EvaluateJavaScriptWithUserGesture(
     JNIEnv* env,
-    JavaRef<JWebContents> jweb_contents,
-    JavaRef<jstring> script,
+    WebContents* web_contents,
+    const std::u16string& script,
     JavaRef<JJavaScriptCallback> callback) {
-  WebContentsImpl* web_contents = static_cast<WebContentsImpl*>(
-      WebContents::FromJavaWebContents(jweb_contents));
   RenderViewHost* rvh = web_contents->GetRenderViewHost();
   DCHECK(rvh);
 
-  if (!web_contents->GetWebContentsAndroid()
+  if (!static_cast<WebContentsImpl*>(web_contents)
+           ->GetWebContentsAndroid()
            ->InitializeRenderFrameForJavaScript()) {
     return;
   }
@@ -82,9 +79,8 @@ static void JNI_WebContentsUtils_EvaluateJavaScriptWithUserGesture(
   if (!callback) {
     // No callback requested.
     web_contents->GetPrimaryMainFrame()
-        ->ExecuteJavaScriptWithUserGestureForTests(
-            ConvertJavaStringToUTF16(env, script), base::NullCallback(),
-            ISOLATED_WORLD_ID_GLOBAL);
+        ->ExecuteJavaScriptWithUserGestureForTests(script, base::NullCallback(),
+                                                   ISOLATED_WORLD_ID_GLOBAL);
     return;
   }
 
@@ -94,8 +90,7 @@ static void JNI_WebContentsUtils_EvaluateJavaScriptWithUserGesture(
   j_callback.Reset(env, callback);
 
   web_contents->GetPrimaryMainFrame()->ExecuteJavaScriptWithUserGestureForTests(
-      ConvertJavaStringToUTF16(env, script),
-      base::BindOnce(&JavaScriptResultCallback, std::move(j_callback)),
+      script, base::BindOnce(&JavaScriptResultCallback, std::move(j_callback)),
       ISOLATED_WORLD_ID_GLOBAL);
 }
 

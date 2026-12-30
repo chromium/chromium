@@ -101,6 +101,7 @@ import androidx.core.view.accessibility.AccessibilityNodeProviderCompat;
 import org.jni_zero.CalledByNative;
 import org.jni_zero.JNINamespace;
 import org.jni_zero.JniPtr;
+import org.jni_zero.JniType;
 import org.jni_zero.NativeMethods;
 
 import org.chromium.ax.mojom.Action;
@@ -1356,7 +1357,8 @@ public class WebContentsAccessibilityImpl extends AccessibilityNodeProviderCompa
     }
 
     @CalledByNative
-    public String generateAccessibilityNodeInfoString(int virtualViewId) {
+    public @JniType("std::u16string") String generateAccessibilityNodeInfoString(
+            int virtualViewId) {
         // If accessibility isn't enabled, all the AccessibilityNodeInfoCompat objects will be null,
         // so temporarily set the |mAccessibilityEnabledOverride| flag to true, then disable it.
         mAccessibilityEnabledOverride = true;
@@ -2210,7 +2212,7 @@ public class WebContentsAccessibilityImpl extends AccessibilityNodeProviderCompa
 
     @CalledByNative
     private void finishGranularityMove(
-            String text,
+            @JniType("std::u16string") String text,
             boolean extendSelection,
             int itemStartIndex,
             int itemEndIndex,
@@ -2942,8 +2944,8 @@ public class WebContentsAccessibilityImpl extends AccessibilityNodeProviderCompa
             int fromIndex,
             int addedCount,
             int removedCount,
-            String beforeText,
-            String text) {
+            @JniType("std::u16string") String beforeText,
+            @JniType("std::u16string") String text) {
         event.setFromIndex(fromIndex);
         event.setAddedCount(addedCount);
         event.setRemovedCount(removedCount);
@@ -2953,7 +2955,11 @@ public class WebContentsAccessibilityImpl extends AccessibilityNodeProviderCompa
 
     @CalledByNative
     private void setAccessibilityEventSelectionAttrs(
-            AccessibilityEvent event, int fromIndex, int toIndex, int itemCount, String text) {
+            AccessibilityEvent event,
+            int fromIndex,
+            int toIndex,
+            int itemCount,
+            @JniType("std::u16string") String text) {
         event.setFromIndex(fromIndex);
         event.setToIndex(toIndex);
         event.setItemCount(itemCount);
@@ -3157,7 +3163,9 @@ public class WebContentsAccessibilityImpl extends AccessibilityNodeProviderCompa
                 boolean isOnlyTalkbackEnabled);
 
         boolean setTextFieldValue(
-                long nativeWebContentsAccessibilityHelper, int id, String newValue);
+                long nativeWebContentsAccessibilityHelper,
+                int id,
+                @JniType("std::string") String newValue);
 
         boolean setSelection(long nativeWebContentsAccessibilityHelper, int id, int start, int end);
 

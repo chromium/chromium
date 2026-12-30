@@ -8,6 +8,7 @@
 #include <stdint.h>
 
 #include <optional>
+#include <string>
 
 #include "base/android/jni_string.h"
 #include "base/memory/raw_ref.h"
@@ -254,9 +255,7 @@ class CONTENT_EXPORT WebContentsAccessibilityHelper
 
   // Request the Blink set the text of node `id` to `value`. Returns false and
   // does not make the request if the node does not exist.
-  bool SetTextFieldValue(JNIEnv* env,
-                         int32_t id,
-                         jni_zero::JavaRef<jstring> value);
+  bool SetTextFieldValue(int32_t id, const std::string& value);
 
   // Request the Blink select the contents of node `id` between `start` and
   // `end`. Returns false and does not make the request if the node does not
