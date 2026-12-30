@@ -82,6 +82,11 @@ ProcessExitResult UnpackBinaryResources(HMODULE module,
                                         ResourceTypeString& archive_type,
                                         int& max_delete_attempts);
 
+// Waits for `process` to terminate and returns its exit code. Takes ownership
+// of `process` and closes it on every path. If waiting or querying the exit
+// code fails, returns `WAIT_FOR_PROCESS_FAILED` with the Windows error code.
+ProcessExitResult WaitForProcessExit(HANDLE process);
+
 // Main function for Chrome's mini_installer. First gets a working dir, unpacks
 // the resources, and finally executes setup.exe to do the install/update. Also
 // handles invoking a previous version's setup.exe to patch itself in the case

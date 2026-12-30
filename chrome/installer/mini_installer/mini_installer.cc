@@ -187,16 +187,23 @@ ProcessExitResult RunProcessAndWait(const wchar_t* exe_path,
 
   ::CloseHandle(pi.hThread);
 
+  return WaitForProcessExit(pi.hProcess);
+}
+
+ProcessExitResult WaitForProcessExit(HANDLE process) {
   DWORD exit_code = SUCCESS_EXIT_CODE;
-  DWORD wr = ::WaitForSingleObject(pi.hProcess, INFINITE);
-  if (WAIT_OBJECT_0 != wr || !::GetExitCodeProcess(pi.hProcess, &exit_code)) {
-    // Note:  We've assumed that WAIT_OBJCT_0 != wr means a failure.  The call
-    // could return a different object but since we never spawn more than one
-    // sub-process at a time that case should never happen.
-    return ProcessExitResult(WAIT_FOR_PROCESS_FAILED, ::GetLastError());
+  // Note:  We've assumed that WAIT_OBJECT_0 != wr means a failure.  The call
+  // could return a different object but since we never spawn more than one
+  // sub-process at a time that case should never happen.
+  DWORD wr = ::WaitForSingleObject(process, INFINITE);
+  if (WAIT_OBJECT_0 != wr || !::GetExitCodeProcess(process, &exit_code)) {
+    // Capture the error before CloseHandle, which may overwrite it.
+    const DWORD last_error = ::GetLastError();
+    ::CloseHandle(process);
+    return ProcessExitResult(WAIT_FOR_PROCESS_FAILED, last_error);
   }
 
-  ::CloseHandle(pi.hProcess);
+  ::CloseHandle(process);
 
   return ProcessExitResult(exit_code);
 }

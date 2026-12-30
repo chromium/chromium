@@ -4,6 +4,8 @@
 
 #include "chrome/installer/mini_installer/mini_installer.h"
 
+#include <windows.h>
+
 #include <string>
 
 #include "base/base_paths.h"
@@ -13,10 +15,12 @@
 #include "base/files/scoped_temp_dir.h"
 #include "base/path_service.h"
 #include "base/scoped_native_library.h"
+#include "base/strings/string_number_conversions_win.h"
 #include "base/test/test_reg_util_win.h"
 #include "base/win/registry.h"
 #include "chrome/install_static/install_details.h"
 #include "chrome/installer/mini_installer/configuration.h"
+#include "chrome/installer/mini_installer/exit_code.h"
 #include "chrome/installer/mini_installer/mini_installer_constants.h"
 #include "chrome/installer/mini_installer/path_string.h"
 #include "chrome/installer/util/util_constants.h"
@@ -25,6 +29,19 @@
 namespace mini_installer {
 
 namespace {
+
+// Returns ERROR_SUCCESS if an event named `name` exists, or the Windows error
+// code from trying to open it. A named event is destroyed when its last handle
+// is closed, after which this returns ERROR_FILE_NOT_FOUND.
+DWORD ProbeEvent(const std::wstring& name) {
+  HANDLE event =
+      ::OpenEventW(SYNCHRONIZE, /*bInheritHandle=*/FALSE, name.c_str());
+  if (!event) {
+    return ::GetLastError();
+  }
+  ::CloseHandle(event);
+  return ERROR_SUCCESS;
+}
 
 base::FilePath GetTestFileRootPath() {
   base::FilePath test_data_root;
@@ -71,6 +88,44 @@ TEST(MiniInstallerTest, GetModuleDir) {
   ASSERT_NE(directory.length(), 0U);
   EXPECT_LT(directory.length(), directory.capacity());
   EXPECT_EQ(UNSAFE_TODO(directory.get()[directory.length() - 1]), L'\\');
+}
+
+TEST(MiniInstallerTest, WaitForProcessExitReturnsExitCode) {
+  wchar_t command_line[] = L"cmd.exe /c exit 7";
+  STARTUPINFOW si = {sizeof(si)};
+  PROCESS_INFORMATION pi = {};
+  ASSERT_TRUE(::CreateProcessW(nullptr, command_line, nullptr, nullptr,
+                               /*bInheritHandles=*/FALSE, CREATE_NO_WINDOW,
+                               nullptr, nullptr, &si, &pi));
+  ::CloseHandle(pi.hThread);
+
+  ProcessExitResult result = WaitForProcessExit(pi.hProcess);
+  EXPECT_EQ(result.exit_code, 7U);
+}
+
+// Tests that the handle is closed when waiting on it fails.
+TEST(MiniInstallerTest, WaitForProcessExitClosesHandleOnWaitFailure) {
+  // The process ID keeps the name unique across concurrent test processes.
+  const std::wstring event_name =
+      L"MiniInstallerTest-WaitForProcessExit-" +
+      base::NumberToWString(::GetCurrentProcessId());
+  HANDLE event = ::CreateEventW(nullptr, /*bManualReset=*/TRUE,
+                                /*bInitialState=*/FALSE, event_name.c_str());
+  ASSERT_NE(event, nullptr);
+
+  // Replace the handle with one that lacks SYNCHRONIZE so that the wait fails.
+  HANDLE limited = nullptr;
+  ASSERT_TRUE(::DuplicateHandle(
+      ::GetCurrentProcess(), event, ::GetCurrentProcess(), &limited,
+      EVENT_MODIFY_STATE, /*bInheritHandle=*/FALSE, DUPLICATE_CLOSE_SOURCE));
+  ASSERT_EQ(ProbeEvent(event_name), static_cast<DWORD>(ERROR_SUCCESS));
+
+  ProcessExitResult result = WaitForProcessExit(limited);
+  EXPECT_EQ(result.exit_code, static_cast<DWORD>(WAIT_FOR_PROCESS_FAILED));
+  EXPECT_EQ(result.windows_error, static_cast<DWORD>(ERROR_ACCESS_DENIED));
+
+  // The event is gone because its only handle was closed.
+  EXPECT_EQ(ProbeEvent(event_name), static_cast<DWORD>(ERROR_FILE_NOT_FOUND));
 }
 
 struct UnpackParams {
