@@ -30,6 +30,7 @@
 #include "base/test/gmock_callback_support.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/mock_callback.h"
+#include "base/test/run_until.h"
 #include "base/test/scoped_command_line.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/scoped_path_override.h"
@@ -53,6 +54,7 @@
 #include "components/on_device_translation/public/pref_names.h"
 #include "components/prefs/pref_registry_simple.h"
 #include "components/prefs/testing_pref_service.h"
+#include "components/update_client/cancellation.h"
 #include "components/update_client/crx_update_item.h"
 #include "components/update_client/update_client.h"
 #include "components/update_client/update_client_errors.h"
@@ -243,6 +245,28 @@ class OnDeviceTranslationInstallerTest : public ::testing::Test {
     installer_->InstallLanguagePack(key);
     loop.Run();
     return update_cb;
+  }
+
+  void ExpectOnDemandUpdateAndQuit(LanguagePackKey key, base::RunLoop& loop) {
+    EXPECT_CALL(mock_ondemand_updater_,
+                OnDemandUpdate(GetPackComponentId(key), _, _))
+        .WillOnce([&loop](const std::string&,
+                          component_updater::OnDemandUpdater::Priority,
+                          component_updater::Callback cb) {
+          std::move(cb).Run(update_client::Error::NONE);
+          loop.Quit();
+        });
+  }
+
+  void RunStartupRegistrationOnNextGetComponentIDs(bool& started) {
+    EXPECT_CALL(*mock_cus_, GetComponentIDs())
+        .WillOnce([this, &started]() {
+          started = true;
+          installer_->language_pack_manager().RegisterComponentsForUpdate(
+              mock_cus_, local_state_, /*resume_unfinished_downloads=*/true);
+          return RegisteredComponentIds();
+        })
+        .WillRepeatedly([this]() { return RegisteredComponentIds(); });
   }
 
   void InitLibrary() {
@@ -1473,6 +1497,165 @@ TEST_F(OnDeviceTranslationInstallerTest,
 }
 
 TEST_F(OnDeviceTranslationInstallerTest,
+       InstallDuringDelayedUnregisterQueuesBehindUninstall) {
+  InitLibrary();
+  const std::string pack_id = GetPackComponentId(LanguagePackKey::kEn_Es);
+  component_updater::Callback in_flight_update_cb =
+      StartInstallAndCaptureUpdate(LanguagePackKey::kEn_Es);
+  ASSERT_TRUE(registered_installers_.contains(pack_id));
+
+  // Simulate `CrxUpdateService` delaying unregistration while the update runs.
+  scoped_refptr<update_client::CrxInstaller> delayed_installer;
+  bool listed_in_cus = true;
+  EXPECT_CALL(*mock_cus_, GetComponentIDs())
+      .WillRepeatedly([&listed_in_cus, &pack_id]() {
+        return listed_in_cus ? std::vector<std::string>{pack_id}
+                             : std::vector<std::string>{};
+      });
+  EXPECT_CALL(
+      *mock_cus_,
+      Cancel(pack_id, update_client::CancelMode::kDeletePartialDownload))
+      .WillOnce(Return(true));
+  EXPECT_CALL(*mock_cus_, UnregisterComponent(pack_id))
+      .WillOnce([this, &delayed_installer](const std::string& id) {
+        delayed_installer = registered_installers_.at(id);
+        return true;
+      });
+
+  installer_->UnInstallLanguagePack(LanguagePackKey::kEn_Es);
+  ASSERT_TRUE(installer_->language_pack_manager().IsUninstalling(
+      LanguagePackKey::kEn_Es));
+
+  // Re-requesting while `pack_id` is still listed queues behind uninstall;
+  // cancelling that queued download clears tracking so a follow-up install can
+  // queue and run once unregistration completes.
+  const LanguagePackComponentConfig& config =
+      GetLanguagePackComponentConfig(LanguagePackKey::kEn_Es);
+  EXPECT_CALL(mock_ondemand_updater_, OnDemandUpdate).Times(0);
+  installer_->InstallLanguagePack(LanguagePackKey::kEn_Es);
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return local_state_->GetBoolean(GetRegisteredFlagPrefName(config));
+  }));
+  installer_->UnInstallLanguagePack(LanguagePackKey::kEn_Es);
+  EXPECT_FALSE(local_state_->GetBoolean(GetRegisteredFlagPrefName(config)));
+
+  installer_->InstallLanguagePack(LanguagePackKey::kEn_Es);
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return local_state_->GetBoolean(GetRegisteredFlagPrefName(config));
+  }));
+  testing::Mock::VerifyAndClearExpectations(&mock_ondemand_updater_);
+
+  // Complete the cancelled update and trigger delayed unregistration.
+  std::move(in_flight_update_cb).Run(update_client::Error::NONE);
+  listed_in_cus = false;
+  registered_installers_.erase(pack_id);
+  delayed_installer->Uninstall();
+  delayed_installer.reset();
+
+  base::RunLoop retry_update_loop;
+  ExpectOnDemandUpdateAndQuit(LanguagePackKey::kEn_Es, retry_update_loop);
+  retry_update_loop.Run();
+  EXPECT_FALSE(installer_->language_pack_manager().IsUninstalling(
+      LanguagePackKey::kEn_Es));
+  testing::Mock::VerifyAndClearExpectations(mock_cus_);
+}
+
+TEST_F(OnDeviceTranslationInstallerTest,
+       StaleStartupUninstallDoesNotWedgeQueuedLanguagePackDownload) {
+  InitLibrary();
+  testing::NiceMock<MockObserver> observer;
+  installer_->AddObserver(&observer);
+  const LanguagePackComponentConfig& config =
+      GetLanguagePackComponentConfig(LanguagePackKey::kEn_Es);
+  local_state_->SetBoolean(GetRegisteredFlagPrefName(config), true);
+  local_state_->SetFilePath(GetComponentPathPrefName(config),
+                            install_dir_.GetPath().AppendASCII("missing"));
+
+  bool startup_started = false;
+  RunStartupRegistrationOnNextGetComponentIDs(startup_started);
+  EXPECT_CALL(mock_ondemand_updater_, OnDemandUpdate).Times(0);
+  EXPECT_CALL(observer, OnLanguagePackInstallFailed(LanguagePackKey::kEn_Es,
+                                                    InstallError::kFailed))
+      .Times(1);
+
+  installer_->InstallLanguagePack(LanguagePackKey::kEn_Es);
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return startup_started &&
+           !installer_->InstalledLanguagePacks().Has(LanguagePackKey::kEn_Es) &&
+           !installer_->language_pack_manager().IsUninstalling(
+               LanguagePackKey::kEn_Es);
+  }));
+  testing::Mock::VerifyAndClearExpectations(&mock_ondemand_updater_);
+  testing::Mock::VerifyAndClearExpectations(&observer);
+
+  // `kCancelled` must clear in-progress tracking so a retry runs on demand.
+  base::RunLoop update_loop;
+  ExpectOnDemandUpdateAndQuit(LanguagePackKey::kEn_Es, update_loop);
+  installer_->InstallLanguagePack(LanguagePackKey::kEn_Es);
+  update_loop.Run();
+  installer_->RemoveObserver(&observer);
+}
+
+TEST_F(OnDeviceTranslationInstallerTest,
+       UninstallCancelsInFlightPreDownloadChecks) {
+  InitLibrary();
+  EXPECT_CALL(*mock_cus_, RegisterComponent(_)).Times(0);
+  EXPECT_CALL(mock_ondemand_updater_, OnDemandUpdate).Times(0);
+
+  installer_->InstallLanguagePack(LanguagePackKey::kEn_Es);
+  installer_->UnInstallLanguagePack(LanguagePackKey::kEn_Es);
+  task_environment_.RunUntilIdle();
+
+  const LanguagePackComponentConfig& config =
+      GetLanguagePackComponentConfig(LanguagePackKey::kEn_Es);
+  EXPECT_FALSE(local_state_->GetBoolean(GetRegisteredFlagPrefName(config)));
+}
+
+TEST_F(OnDeviceTranslationInstallerTest,
+       QueuedDownloadAlreadyRegisteredHandlesInstalledAndUninstalledStates) {
+  InitLibrary();
+
+  // 1. Installed case: startup registration installs `kEn_Es`, so the queued
+  // download receives `kAlreadyRegistered` and does not call `OnDemandUpdate`.
+  const LanguagePackComponentConfig& es_config =
+      GetLanguagePackComponentConfig(LanguagePackKey::kEn_Es);
+  CreateFakeLanguagePackInstallation(install_dir_.GetPath(),
+                                     {LanguagePackKey::kEn_Es});
+  local_state_->SetBoolean(GetRegisteredFlagPrefName(es_config), true);
+  local_state_->SetFilePath(GetComponentPathPrefName(es_config),
+                            install_dir_.GetPath().AppendASCII("en_es"));
+
+  bool es_startup_started = false;
+  RunStartupRegistrationOnNextGetComponentIDs(es_startup_started);
+  EXPECT_CALL(mock_ondemand_updater_, OnDemandUpdate).Times(0);
+
+  installer_->InstallLanguagePack(LanguagePackKey::kEn_Es);
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return es_startup_started &&
+           registered_installers_.contains(
+               GetPackComponentId(LanguagePackKey::kEn_Es)) &&
+           installer_->InstalledLanguagePacks().Has(LanguagePackKey::kEn_Es);
+  }));
+  task_environment_.RunUntilIdle();
+  testing::Mock::VerifyAndClearExpectations(&mock_ondemand_updater_);
+
+  // 2. Uninstalled case: startup registers unfinished `kEn_Ja` without
+  // installing it, so `kAlreadyRegistered` still triggers `OnDemandUpdate`.
+  const LanguagePackComponentConfig& ja_config =
+      GetLanguagePackComponentConfig(LanguagePackKey::kEn_Ja);
+  local_state_->SetBoolean(GetRegisteredFlagPrefName(ja_config), true);
+
+  bool ja_startup_started = false;
+  RunStartupRegistrationOnNextGetComponentIDs(ja_startup_started);
+  base::RunLoop ja_update_loop;
+  ExpectOnDemandUpdateAndQuit(LanguagePackKey::kEn_Ja, ja_update_loop);
+
+  installer_->InstallLanguagePack(LanguagePackKey::kEn_Ja);
+  ja_update_loop.Run();
+  EXPECT_TRUE(ja_startup_started);
+}
+
+TEST_F(OnDeviceTranslationInstallerTest,
        ShutdownClearsActiveStateAndAllowsObserverRemoval) {
   InitLibrary();
   testing::NiceMock<MockObserver> observer;
@@ -1481,9 +1664,17 @@ TEST_F(OnDeviceTranslationInstallerTest,
   component_updater::Callback in_flight_update_cb =
       StartInstallAndCaptureUpdate(LanguagePackKey::kEn_Es);
 
+  EXPECT_CALL(*mock_cus_, UnregisterComponent(_)).WillRepeatedly(Return(false));
+  installer_->language_pack_manager().Uninstall(mock_cus_, local_state_,
+                                                LanguagePackKey::kEn_Ja);
+  ASSERT_TRUE(installer_->language_pack_manager().IsUninstalling(
+      LanguagePackKey::kEn_Ja));
+
   // `Shutdown()` drops `ComponentUpdateService` and Local State references
   // while keeping the observer list alive for late profile teardown.
   installer_->Shutdown();
+  EXPECT_FALSE(installer_->language_pack_manager().IsUninstalling(
+      LanguagePackKey::kEn_Ja));
 
   registered_installers_.clear();
   mock_cus_ = nullptr;

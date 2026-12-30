@@ -581,12 +581,17 @@ void OnDeviceTranslationInstallerImpl::InstallLanguagePack(
   language_pack_checks_in_progress_.Put(language_pack);
   CheckOnline(base::BindOnce(
       &OnDeviceTranslationInstallerImpl::OnLanguagePackOnlineChecked,
-      weak_ptr_factory_.GetWeakPtr(), language_pack));
+      weak_ptr_factory_.GetWeakPtr(), language_pack,
+      language_pack_install_generations_[language_pack]));
 }
 
 void OnDeviceTranslationInstallerImpl::OnLanguagePackOnlineChecked(
     LanguagePackKey language_pack,
+    uint64_t install_generation,
     bool online) {
+  if (language_pack_install_generations_[language_pack] != install_generation) {
+    return;
+  }
   std::optional<InstallError> error =
       online ? CheckSyncLanguagePackDownloadBlockers()
              : std::optional(InstallError::kOffline);
@@ -624,14 +629,18 @@ void OnDeviceTranslationInstallerImpl::OnLanguagePackOnlineChecked(
       base::BindOnce(&GetAvailableDiskSpace),
       base::BindOnce(
           &OnDeviceTranslationInstallerImpl::OnLanguagePackDiskSpaceChecked,
-          weak_ptr_factory_.GetWeakPtr(), language_pack,
+          weak_ptr_factory_.GetWeakPtr(), language_pack, install_generation,
           min_free_disk_space_mb));
 }
 
 void OnDeviceTranslationInstallerImpl::OnLanguagePackDiskSpaceChecked(
     LanguagePackKey language_pack,
+    uint64_t install_generation,
     size_t min_free_disk_space_mb,
     std::optional<base::ByteSize> available) {
+  if (language_pack_install_generations_[language_pack] != install_generation) {
+    return;
+  }
   language_pack_checks_in_progress_.Remove(language_pack);
   if (InstalledLanguagePacks().Has(language_pack)) {
     DownloadLanguagePack(language_pack);
@@ -676,26 +685,40 @@ void OnDeviceTranslationInstallerImpl::DownloadLanguagePack(
                         GetTargetLanguageCode(language_pack));
   notifier_->StartProgressTracking(cus, language_pack, {component_id});
   language_pack_updates_in_progress_.Put(language_pack);
+  const uint64_t install_generation =
+      language_pack_install_generations_[language_pack];
   language_pack_manager_.Register(
       cus, g_browser_process->local_state(), language_pack,
       base::BindOnce(
           [](base::WeakPtr<OnDeviceTranslationInstallerImpl> installer,
-             LanguagePackKey language_pack,
+             LanguagePackKey language_pack, uint64_t install_generation,
              component_updater::TranslateKitLanguagePackComponentManager::
                  RegistrationResult result) {
-            if (!installer) {
+            if (!installer ||
+                installer->language_pack_install_generations_[language_pack] !=
+                    install_generation) {
               return;
             }
             installer->language_pack_updates_in_progress_.Remove(language_pack);
-            if (result ==
-                component_updater::TranslateKitLanguagePackComponentManager::
-                    RegistrationResult::kCancelled) {
+            using RegistrationResult = component_updater::
+                TranslateKitLanguagePackComponentManager::RegistrationResult;
+            if (result == RegistrationResult::kCancelled) {
+              if (!installer->InstalledLanguagePacks().Has(language_pack)) {
+                installer->notifier_->NotifyLanguagePackInstallFailed(
+                    language_pack, InstallError::kFailed);
+              } else {
+                installer->notifier_->StopProgressTracking(language_pack);
+              }
+              return;
+            }
+            if (result == RegistrationResult::kAlreadyRegistered &&
+                installer->InstalledLanguagePacks().Has(language_pack)) {
               installer->notifier_->StopProgressTracking(language_pack);
               return;
             }
             installer->UpdateLanguagePackOnDemand(language_pack);
           },
-          weak_ptr_factory_.GetWeakPtr(), language_pack),
+          weak_ptr_factory_.GetWeakPtr(), language_pack, install_generation),
       base::BindRepeating(
           &OnDeviceTranslationInstallerImpl::Notifier::OnLanguagePackInstalled,
           notifier_->GetWeakPtr(), language_pack));
@@ -712,12 +735,17 @@ void OnDeviceTranslationInstallerImpl::UpdateLanguagePackOnDemand(
           GetComponentUpdater(), language_pack,
           base::BindOnce(
               &OnDeviceTranslationInstallerImpl::OnLanguagePackUpdateFinished,
-              weak_ptr_factory_.GetWeakPtr(), language_pack));
+              weak_ptr_factory_.GetWeakPtr(), language_pack,
+              language_pack_install_generations_[language_pack]));
 }
 
 void OnDeviceTranslationInstallerImpl::OnLanguagePackUpdateFinished(
     LanguagePackKey language_pack,
+    uint64_t install_generation,
     update_client::Error error) {
+  if (language_pack_install_generations_[language_pack] != install_generation) {
+    return;
+  }
   language_pack_updates_in_progress_.Remove(language_pack);
   const bool is_installed = InstalledLanguagePacks().Has(language_pack);
   std::optional<InstallError> install_error = GetOnDemandUpdateError(
@@ -736,6 +764,10 @@ void OnDeviceTranslationInstallerImpl::OnLanguagePackUpdateFinished(
 
 void OnDeviceTranslationInstallerImpl::UnInstallLanguagePack(
     LanguagePackKey language_pack) {
+  ++language_pack_install_generations_[language_pack];
+  language_pack_checks_in_progress_.Remove(language_pack);
+  language_pack_updates_in_progress_.Remove(language_pack);
+  notifier_->StopProgressTracking(language_pack);
   // Uninstalls the TranslateKit language pack component.
   language_pack_manager_.Uninstall(
       GetComponentUpdater(), g_browser_process->local_state(), language_pack);

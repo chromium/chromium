@@ -6,6 +6,7 @@
 #define CHROME_BROWSER_ON_DEVICE_TRANSLATION_INSTALLER_IMPL_H_
 
 #include <cstddef>
+#include <cstdint>
 #include <map>
 #include <memory>
 #include <optional>
@@ -93,8 +94,11 @@ class OnDeviceTranslationInstallerImpl
 
   // Checks connectivity and free disk space before `DownloadLanguagePack()`
   // starts a download.
-  void OnLanguagePackOnlineChecked(LanguagePackKey language_pack, bool online);
+  void OnLanguagePackOnlineChecked(LanguagePackKey language_pack,
+                                   uint64_t install_generation,
+                                   bool online);
   void OnLanguagePackDiskSpaceChecked(LanguagePackKey language_pack,
+                                      uint64_t install_generation,
                                       size_t min_free_disk_space_mb,
                                       std::optional<base::ByteSize> available);
   void DownloadLanguagePack(LanguagePackKey language_pack);
@@ -104,6 +108,7 @@ class OnDeviceTranslationInstallerImpl
   // Ends the library install that `Init()` started with `error`.
   void FailLibraryInstall(InstallError error);
   void OnLanguagePackUpdateFinished(LanguagePackKey language_pack,
+                                    uint64_t install_generation,
                                     update_client::Error error);
 
   LanguagePackKeySet GetLanguagePackKeysFromCommandLine() const;
@@ -126,6 +131,9 @@ class OnDeviceTranslationInstallerImpl
 
   // Language packs that wait for the checks before the download.
   LanguagePackKeySet language_pack_checks_in_progress_;
+  // Per-pack generation bumped on uninstall to ignore stale pre-download check,
+  // registration, and on-demand update callbacks.
+  std::map<LanguagePackKey, uint64_t> language_pack_install_generations_;
   component_updater::TranslateKitLanguagePackComponentManager
       language_pack_manager_;
   // We hide away the logic to notify observers.
