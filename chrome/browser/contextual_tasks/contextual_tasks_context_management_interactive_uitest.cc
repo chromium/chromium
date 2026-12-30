@@ -95,9 +95,10 @@ class ContextualTasksContextManagementInteractiveUiTest
 
   const DeepQuery kThreadFrame = {"contextual-tasks-app", "#threadFrame"};
 
-  // Verifies whether `#imageUpload`, `#fileUpload`, tool buttons, and the
-  // incompatible model (`MODEL_MODE_GEMINI_REGULAR`) in the `+` context menu
-  // match `expected_disabled`.
+  // Verifies whether `#imageUpload`, `#fileUpload`, the configured tool buttons
+  // (`TOOL_MODE_DEEP_SEARCH` and `TOOL_MODE_CANVAS`), and the incompatible
+  // model (`MODEL_MODE_GEMINI_REGULAR`) in the `+` context menu match
+  // `expected_disabled`.
   auto VerifyIncompatibleMenuItemsDisabled(
       const ui::ElementIdentifier& contents_id,
       bool expected_disabled) {
@@ -110,21 +111,26 @@ class ContextualTasksContextManagementInteractiveUiTest
           const root = el.shadowRoot || el;
           const imageUpload = root.querySelector('#imageUpload');
           const fileUpload = root.querySelector('#fileUpload');
-          const toolBtns = Array.from(
-              root.querySelectorAll('button.dropdown-item[data-mode]'));
+          const deepSearchBtn = root.querySelector(
+              'button.dropdown-item[data-mode="%d"]');
+          const canvasBtn = root.querySelector(
+              'button.dropdown-item[data-mode="%d"]');
           const regularModelBtn = root.querySelector(
               'button.dropdown-item[data-model="%d"]');
-          if (!imageUpload || !fileUpload || toolBtns.length === 0 ||
+          if (!imageUpload || !fileUpload || !deepSearchBtn || !canvasBtn ||
               !regularModelBtn) {
             return false;
           }
           const expected = %s;
           return imageUpload.disabled === expected &&
                  fileUpload.disabled === expected &&
-                 toolBtns.every(btn => btn.disabled === expected) &&
+                 deepSearchBtn.disabled === expected &&
+                 canvasBtn.disabled === expected &&
                  regularModelBtn.disabled === expected;
         }
         )",
+        static_cast<int>(omnibox::ToolMode::TOOL_MODE_DEEP_SEARCH),
+        static_cast<int>(omnibox::ToolMode::TOOL_MODE_CANVAS),
         static_cast<int>(omnibox::ModelMode::MODEL_MODE_GEMINI_REGULAR),
         expected_disabled ? "true" : "false");
     state.event = kMenuItemsDisabledReadyEvent;

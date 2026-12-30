@@ -122,27 +122,30 @@ class ContextualTasksPixelTestBase : public WebUIComposeBoxPixelTest {
           ON_CALL(*service, IsAimEligible())
               .WillByDefault(testing::Return(true));
 
-          static base::NoDestructor<omnibox::AimEligibilityResponse> response;
-          response->set_is_eligible(true);
-          response->set_is_fusebox_eligible(true);
-          response->set_is_cobrowse_eligible(true);
-          auto* config = response->mutable_searchbox_config();
-          auto* tool_config = config->add_tool_configs();
-          tool_config->set_tool_key(omnibox::TOOL_MODE_DEEP_SEARCH);
-          tool_config->mutable_rule()->set_allow_all_input_types(true);
+          static const base::NoDestructor<omnibox::AimEligibilityResponse>
+              response([] {
+                omnibox::AimEligibilityResponse r;
+                r.set_is_eligible(true);
+                r.set_is_fusebox_eligible(true);
+                r.set_is_cobrowse_eligible(true);
+                auto* config = r.mutable_searchbox_config();
+                auto* tool_config = config->add_tool_configs();
+                tool_config->set_tool_key(omnibox::TOOL_MODE_DEEP_SEARCH);
+                tool_config->mutable_rule()->set_allow_all_input_types(true);
 
-          auto* input_config1 = config->add_input_type_configs();
-          input_config1->set_input_type(omnibox::INPUT_TYPE_LENS_IMAGE);
-          auto* input_config2 = config->add_input_type_configs();
-          input_config2->set_input_type(omnibox::INPUT_TYPE_LENS_FILE);
-          auto* input_config3 = config->add_input_type_configs();
-          input_config3->set_input_type(omnibox::INPUT_TYPE_BROWSER_TAB);
+                auto* input_config1 = config->add_input_type_configs();
+                input_config1->set_input_type(omnibox::INPUT_TYPE_LENS_IMAGE);
+                auto* input_config2 = config->add_input_type_configs();
+                input_config2->set_input_type(omnibox::INPUT_TYPE_LENS_FILE);
+                auto* input_config3 = config->add_input_type_configs();
+                input_config3->set_input_type(omnibox::INPUT_TYPE_BROWSER_TAB);
+                return r;
+              }());
 
           ON_CALL(*service, GetMostRecentResponse())
               .WillByDefault(testing::ReturnRef(*response));
           ON_CALL(*service, GetSearchboxConfig())
-              .WillByDefault(
-                  testing::Return(response->mutable_searchbox_config()));
+              .WillByDefault(testing::Return(&response->searchbox_config()));
           return service;
         }));
 
