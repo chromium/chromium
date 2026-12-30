@@ -170,8 +170,9 @@ should be marked as medium severity.
 * V8 Heap Sandbox bypasses demonstrating out-of-sandbox write access
   (reproducible with `--run-as-sandbox-security-poc`). Out-of-sandbox read-only
   access is not considered a security bug.
-* Vulnerabilities confined to the sandboxed WebNN Compiler process on Windows
-  (`kWebNNModelCompilation`).
+* Vulnerabilities confined to the sandboxed WebNN Compiler process
+  (`kWebNNModelCompilation`), or GPU process vulnerabilities that assume a
+  compromised WebNN compiler process.
 * Memory corruption that requires a specific extension to be installed
 ([313743](https://crbug.com/313743)).
 * Memory corruption in the browser process, requiring a non-standard flag and
