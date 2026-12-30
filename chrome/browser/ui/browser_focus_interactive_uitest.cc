@@ -1178,9 +1178,9 @@ IN_PROC_BROWSER_TEST_F(BrowserFocusTest, NoFocusForBackgroundNTP) {
   // Open a second tab from the test page.
   const GURL new_url = embedded_test_server()->GetURL("/title2.html");
   const std::string open_script = "window.open('" + new_url.spec() + "');";
-  content::WebContentsAddedObserver open_observer;
+  ui_test_utils::TabAddedWaiter tab_waiter(browser());
   ASSERT_TRUE(content::ExecJs(opener_web_contents, open_script));
-  WebContents* new_web_contents = open_observer.GetWebContents();
+  WebContents* new_web_contents = tab_waiter.Wait();
 
   // Tell the first (non-selected) tab to go back.  This should not give the
   // omnibox focus, since the navigation occurred in a different tab.  Otherwise
