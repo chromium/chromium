@@ -433,12 +433,48 @@ void OnGetLauncherUnitPath(scoped_refptr<dbus::Bus> bus,
       base::BindOnce(&ParseStringArrayProperty, kSystemdBindsToProp), barrier);
 }
 
-void OnDedicatedUnitTypeChecked(scoped_refptr<dbus::Bus> bus,
-                                base::FilePath proc_dir,
-                                pid_t pid,
-                                SystemdUnitCallback callback,
-                                DedicatedSystemdUnitType unit_type) {
-  if (unit_type == DedicatedSystemdUnitType::kNone) {
+// Returns the cgroup v2 path of `pid`, or an empty string.
+std::string GetCgroupPath(const base::FilePath& proc_dir, pid_t pid) {
+  std::string contents;
+  if (!base::ReadFileToString(
+          proc_dir.Append(base::NumberToString(pid)).Append("cgroup"),
+          &contents)) {
+    return "";
+  }
+  for (std::string_view line : base::SplitStringPiece(
+           contents, "\n", base::TRIM_WHITESPACE, base::SPLIT_WANT_NONEMPTY)) {
+    if (line.starts_with("0::")) {
+      return std::string(line.substr(3));
+    }
+  }
+  return "";
+}
+
+// Returns the dedicated unit type of `pid`, or nullopt if it is bound to a VRF.
+// `ip vrf exec NAME` moves the process to a "<original cgroup>/vrf/NAME" cgroup
+// with a BPF program that binds new sockets to the VRF device.
+std::optional<DedicatedSystemdUnitType> GetUnitTypeUnlessBoundToVrf(
+    const base::FilePath& proc_dir,
+    pid_t pid,
+    pid_t ppid) {
+  if (GetCgroupPath(proc_dir, pid).contains("/vrf/")) {
+    return std::nullopt;
+  }
+  return internal::GetDedicatedSystemdUnitType(proc_dir, pid, ppid);
+}
+
+void OnDedicatedUnitTypeChecked(
+    scoped_refptr<dbus::Bus> bus,
+    base::FilePath proc_dir,
+    pid_t pid,
+    SystemdUnitCallback callback,
+    std::optional<DedicatedSystemdUnitType> unit_type) {
+  if (!unit_type.has_value()) {
+    std::move(callback).Run(SystemdUnitStatus::kBoundToVrf);
+    return;
+  }
+
+  if (*unit_type == DedicatedSystemdUnitType::kNone) {
     StartScopeUnit(std::move(bus), std::move(proc_dir), pid,
                    std::move(callback), {});
     return;
@@ -449,10 +485,10 @@ void OnDedicatedUnitTypeChecked(scoped_refptr<dbus::Bus> bus,
   dbus::MethodCall method_call(kInterfaceSystemdManager, kMethodGetUnitByPID);
   dbus::MessageWriter writer(&method_call);
   writer.AppendUint32(static_cast<uint32_t>(pid));
-  systemd->CallMethod(
-      &method_call, dbus::ObjectProxy::TIMEOUT_USE_DEFAULT,
-      base::BindOnce(&OnGetLauncherUnitPath, std::move(bus),
-                     std::move(proc_dir), pid, unit_type, std::move(callback)));
+  systemd->CallMethod(&method_call, dbus::ObjectProxy::TIMEOUT_USE_DEFAULT,
+                      base::BindOnce(&OnGetLauncherUnitPath, std::move(bus),
+                                     std::move(proc_dir), pid, *unit_type,
+                                     std::move(callback)));
 }
 
 void OnNameHasOwnerResponse(scoped_refptr<dbus::Bus> bus,
@@ -474,8 +510,7 @@ void OnNameHasOwnerResponse(scoped_refptr<dbus::Bus> bus,
       FROM_HERE,
       {base::MayBlock(), base::TaskPriority::USER_VISIBLE,
        base::TaskShutdownBehavior::CONTINUE_ON_SHUTDOWN},
-      base::BindOnce(&internal::GetDedicatedSystemdUnitType, proc_dir, pid,
-                     getppid()),
+      base::BindOnce(&GetUnitTypeUnlessBoundToVrf, proc_dir, pid, getppid()),
       base::BindOnce(&OnDedicatedUnitTypeChecked, std::move(bus), proc_dir, pid,
                      std::move(callback)));
 }
@@ -588,25 +623,7 @@ DedicatedSystemdUnitType GetDedicatedSystemdUnitType(
     const base::FilePath& proc_dir,
     pid_t pid,
     pid_t ppid) {
-  // Returns the cgroup v2 path of `p`, or an empty string.
-  auto get_cgroup = [&proc_dir](pid_t p) -> std::string {
-    std::string contents;
-    if (!base::ReadFileToString(
-            proc_dir.Append(base::NumberToString(p)).Append("cgroup"),
-            &contents)) {
-      return "";
-    }
-    for (std::string_view line :
-         base::SplitStringPiece(contents, "\n", base::TRIM_WHITESPACE,
-                                base::SPLIT_WANT_NONEMPTY)) {
-      if (line.starts_with("0::")) {
-        return std::string(line.substr(3));
-      }
-    }
-    return "";
-  };
-
-  const std::string cgroup = get_cgroup(pid);
+  const std::string cgroup = GetCgroupPath(proc_dir, pid);
   const auto [unit_cgroup, unit_type] = GetUserSystemdUnit(cgroup);
   if (unit_type == DedicatedSystemdUnitType::kNone) {
     return DedicatedSystemdUnitType::kNone;
@@ -614,7 +631,7 @@ DedicatedSystemdUnitType GetDedicatedSystemdUnitType(
 
   // A process spawned by another process in the same unit (e.g. by a shell in
   // a terminal's scope) inherited the unit rather than getting its own.
-  const std::string parent_cgroup = get_cgroup(ppid);
+  const std::string parent_cgroup = GetCgroupPath(proc_dir, ppid);
   if (parent_cgroup.empty()) {
     return DedicatedSystemdUnitType::kNone;
   }
