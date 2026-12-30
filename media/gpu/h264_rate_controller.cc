@@ -183,6 +183,7 @@ H264RateController::Layer::Layer(H264RateControllerLayerSettings settings,
   DCHECK_GT(settings.hrd_buffer_size, 0u);
   DCHECK_GT(settings.avg_bitrate, 0u);
   DCHECK_GT(expected_fps, 0.0f);
+  DCHECK_GE(settings.min_qp, h264_rate_control_util::kQPMin);
 }
 
 H264RateController::Layer::~Layer() = default;
@@ -308,13 +309,15 @@ H264RateController::H264RateController(H264RateControllerSettings settings)
       static_cast<int>(5.0f * base::Time::kMillisecondsPerSecond / target_fps_),
       300));
   // Set long-term window to 3 x HRD buffer size. Use uint64_t, as it might
-  // overflow uint32_t.
-  base::TimeDelta long_term_window_size = base::Milliseconds(
+  // overflow uint32_t. The minimum window size of the frame size estimators
+  // limits the window to at least 1 ms.
+  base::TimeDelta long_term_window_size = base::Milliseconds(std::max<uint64_t>(
       3 *
-      static_cast<uint64_t>(
-          settings.layer_settings[kBaseLayerIndex].hrd_buffer_size * 8) *
-      base::Time::kMillisecondsPerSecond /
-      settings.layer_settings[kBaseLayerIndex].avg_bitrate);
+          static_cast<uint64_t>(
+              settings.layer_settings[kBaseLayerIndex].hrd_buffer_size * 8) *
+          base::Time::kMillisecondsPerSecond /
+          settings.layer_settings[kBaseLayerIndex].avg_bitrate,
+      1));
   const bool cap_buffer_fullness =
       content_type_ == VideoEncodeAccelerator::Config::ContentType::kDisplay;
   for (auto& tls : settings.layer_settings) {
@@ -723,6 +726,10 @@ size_t H264RateController::GetTargetBytesForInterFrame(
                         static_cast<int>(frame_size_budget)) *
                            (1 - frame_size_compress));
 
+  // A degenerate long-term size estimate can truncate the target to zero.
+  // Keep at least one byte, like the budget above.
+  frame_size_target = std::max(frame_size_target, 1);
+
   DCHECK_GT(frame_size_target, 0);
 
   // Correct the target frame size based on current buffer level.
@@ -749,26 +756,38 @@ size_t H264RateController::GetTargetBytesForInterFrame(
       base::Time::kMillisecondsPerSecond);
 
   int size_correction = 0;
+  // Bound the correction so the outer clamp below can still reach its whole
+  // [1/5x, 5x] window, and the float-to-int conversion stays in range.
   if (buffer_level_current + frame_size_target >
       static_cast<int>(buffer_target_high)) {
     // Windowed overshoot prevention.
     uint32_t win = buffer_duration.InMilliseconds() * 2;
     size_correction_window = std::min(size_correction_window, win);
+    // A degenerate buffer duration truncates the window to zero, which
+    // would divide by zero below. Keep at least one millisecond.
+    size_correction_window = std::max(size_correction_window, 1u);
     size_correction = static_cast<int>(
-        -(static_cast<int>(buffer_level_current) + frame_size_target -
-          static_cast<int>(buffer_target_high)) /
-        static_cast<float>(size_correction_window) / frame_rate *
-        base::Time::kMillisecondsPerSecond);
+        std::clamp(-(static_cast<int>(buffer_level_current) +
+                     frame_size_target - static_cast<int>(buffer_target_high)) /
+                       static_cast<float>(size_correction_window) / frame_rate *
+                       base::Time::kMillisecondsPerSecond,
+                   -static_cast<float>(frame_size_target),
+                   4.0f * static_cast<float>(frame_size_target)));
   } else if (buffer_level_current + frame_size_target <
              static_cast<int>(buffer_target_low)) {
     // Windowed undershoot prevention.
     uint32_t win = buffer_duration.InMilliseconds();
     size_correction_window = std::min(size_correction_window, win);
-    size_correction =
-        static_cast<int>((static_cast<int>(buffer_target_low) -
-                          buffer_level_current - frame_size_target) /
-                         static_cast<float>(size_correction_window) /
-                         frame_rate * base::Time::kMillisecondsPerSecond);
+    // A degenerate buffer duration truncates the window to zero, which
+    // would divide by zero below. Keep at least one millisecond.
+    size_correction_window = std::max(size_correction_window, 1u);
+    size_correction = static_cast<int>(
+        std::clamp((static_cast<int>(buffer_target_low) - buffer_level_current -
+                    frame_size_target) /
+                       static_cast<float>(size_correction_window) / frame_rate *
+                       base::Time::kMillisecondsPerSecond,
+                   -static_cast<float>(frame_size_target),
+                   4.0f * static_cast<float>(frame_size_target)));
   }
 
   frame_size_target = std::clamp(frame_size_target + size_correction,
@@ -1008,6 +1027,12 @@ uint32_t H264RateController::ClipInterFrameQP(uint32_t curr_qp,
                  h264_rate_control_util::kQPMax);
     min_qp = std::clamp(min_qp, lower_bound, h264_rate_control_util::kQPMax);
   }
+
+  // The coupling between temporal layers can raise min_qp above the QP
+  // maximum. Bring it back into range so that the repair of max_qp below
+  // keeps valid clamp bounds.
+  min_qp = std::clamp(min_qp, h264_rate_control_util::kQPMin,
+                      h264_rate_control_util::kQPMax);
 
   // Min QP may have been raised. Need to make sure max_qp >= min_qp. Also,
   // avoid too low maximum QP value.

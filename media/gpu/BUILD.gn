@@ -638,6 +638,7 @@ source_set("unit_tests") {
     "frame_size_estimator_unittest.cc",
     "h264_decoder_unittest.cc",
     "h264_rate_control_util_unittest.cc",
+    "h264_rate_controller_fuzztest.cc",
     "h264_rate_controller_unittest.cc",
     "h264_ratectrl_rtc_unittest.cc",
     "hrd_buffer_unittest.cc",

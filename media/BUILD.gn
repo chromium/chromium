@@ -198,6 +198,7 @@ test("media_unittests") {
   use_xvfb = use_xvfb_in_this_config
 
   fuzztests = [ "ContainerNamesTest.DetermineContainerDoesNotCrash" ]
+  fuzztests += [ "H264RateControllerFuzzTest.SettingsAndFramesDoNotCrash" ]
   if (media_use_libvpx && enable_dav1d_decoder) {
     fuzztests += [ "SoftwareVideoDecoderFuzzTest.OperationsDoNotCrash" ]
   }
