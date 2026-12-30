@@ -27,7 +27,6 @@ import androidx.test.core.app.ApplicationProvider;
 import androidx.test.filters.LargeTest;
 import androidx.test.filters.MediumTest;
 import androidx.test.filters.SmallTest;
-import androidx.test.platform.app.InstrumentationRegistry;
 import androidx.test.runner.lifecycle.Stage;
 
 import com.google.common.collect.Lists;
@@ -829,20 +828,20 @@ public class ChromeTabbedActivityTest {
     @MediumTest
     // Intentionally not batched due to recreating activity.
     @RequiresRestart
-    @DisabledTest(
-            message = "crbug.com/40754249 This doesn't work with FeedV2 and crbug.com/40136142")
     public void testActivityCanBeGarbageCollectedAfterFinished() {
-        WeakReference<ChromeTabbedActivity> activityRef =
-                new WeakReference<>(mActivityTestRule.getActivity());
+        WeakReference<ChromeTabbedActivity> activityRef = new WeakReference<>(mActivity);
 
-        ChromeTabbedActivity activity =
-                ApplicationTestUtils.recreateActivity(mActivityTestRule.getActivity());
-        InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+        mPage = mPage.recreateActivityTo().reach(WebPageStation.newBuilder().inRecreatedActivity());
+        mActivity = mPage.getActivity();
+        Mockito.reset(mMockTabWindowManager);
 
-        mActivityTestRule.getActivityTestRule().setActivity(activity);
+        waitForGarbageCollection(activityRef);
+    }
 
-        CriteriaHelper.pollUiThread(
-                () -> GarbageCollectionTestUtils.canBeGarbageCollected(activityRef));
+    private static void waitForGarbageCollection(WeakReference<?> ref) {
+        CriteriaHelper.pollInstrumentationThread(
+                () -> GarbageCollectionTestUtils.canBeGarbageCollected(ref),
+                "Object was not garbage collected.");
     }
 
     @Test
