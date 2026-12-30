@@ -133,6 +133,9 @@ suite('CardsTest', () => {
             assertCardCheckedStatus(cards, 'foo name', true);
             assertCardCheckedStatus(cards, 'bar name', true);
             assertCardCheckedStatus(cards, 'baz name', false);
+            assertFalse(cards.get('foo name')!.hasAttribute('has-description'));
+            assertTrue(cards.get('bar name')!.hasAttribute('has-description'));
+            assertFalse(cards.get('baz name')!.hasAttribute('has-description'));
           }
         });
 
@@ -447,6 +450,8 @@ suite('CardsTest', () => {
         assertEquals(null, titleEl.labelDescription);
         assertFalse(isVisible(titleEl.$.labelDescription));
         assertFalse(getToggleElement().hasAttribute('aria-description'));
+        assertFalse(customizeCards.$.showToggleContainer.hasAttribute(
+            'has-description'));
       });
 
   test(
@@ -467,6 +472,8 @@ suite('CardsTest', () => {
             description, titleEl.$.labelDescription.textContent.trim());
         assertEquals(
             description, getToggleElement().getAttribute('aria-description'));
+        assertTrue(customizeCards.$.showToggleContainer.hasAttribute(
+            'has-description'));
       });
 
   test('hides show cards description when managed by policy', async () => {
@@ -480,6 +487,8 @@ suite('CardsTest', () => {
     assertEquals(null, titleEl.labelDescription);
     assertFalse(isVisible(titleEl.$.labelDescription));
     assertFalse(getToggleElement().hasAttribute('aria-description'));
+    assertFalse(
+        customizeCards.$.showToggleContainer.hasAttribute('has-description'));
   });
 
   test(

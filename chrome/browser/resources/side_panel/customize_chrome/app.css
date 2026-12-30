@@ -239,9 +239,9 @@ customize-chrome-appearance {
     min-height: 36px;
   }
 
-  /* Like the AL spec, the section title lines up with the text inside the
-   * card. */
-  #shortcuts > sp-heading {
+  /* Like the AL spec, the titles of sections with contained cards line up with
+   * the text inside the cards. */
+  :is(#shortcuts, #modules) > sp-heading {
     padding-inline: calc(2 * var(--sp-card-inline-padding));
   }
 
@@ -256,10 +256,11 @@ customize-chrome-appearance {
     white-space: normal;
   }
 
-  /* The list sits in one surface-container-low card (matching the AL spec),
+  /* Each list sits in one surface-container-low card (matching the AL spec),
    * lined up with the controls above, with its rows clipped to the 12px card
    * corners. */
-  customize-chrome-shortcuts {
+  customize-chrome-shortcuts,
+  customize-chrome-cards {
     background-color: var(--customize-chrome-list-item-background);
     border: var(--customize-chrome-list-item-border);
     border-radius: 12px;

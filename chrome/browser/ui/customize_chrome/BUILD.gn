@@ -61,6 +61,7 @@ if (is_android) {
       "//base",
       "//chrome/browser/android:window_color_provider_delegate",
       "//chrome/browser/android/thin_webview",
+      "//chrome/browser/new_tab_page",
       "//chrome/browser/profiles:profile",
       "//chrome/browser/tab_list",
       "//chrome/browser/ui/browser_window",

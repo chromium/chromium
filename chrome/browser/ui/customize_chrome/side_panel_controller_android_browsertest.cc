@@ -33,6 +33,7 @@
 #include "base/values.h"
 #include "chrome/browser/android/chrome_window_color_provider_delegate.h"
 #include "chrome/browser/android/thin_webview/tab_thin_web_view_host.h"
+#include "chrome/browser/new_tab_page/modules/modules_constants.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/tab_list/tab_list_interface.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
@@ -896,11 +897,14 @@ base::Value GetLongTitleLayout(content::WebContents* contents,
                                std::initializer_list<std::string_view> path,
                                std::string_view row) {
   static constexpr char kGetLongTitleLayoutJs[] = R"(
-      (title, rowSelector) => {
+      async (title, rowSelector) => {
         const row = title.closest(rowSelector);
-        const text = title.textContent;
+        // A customize-chrome-button-label renders its `label`.
+        const property = 'label' in title ? 'label' : 'textContent';
+        const text = title[property];
         const oneLineHeight = title.getBoundingClientRect().height;
-        title.textContent = 'W'.repeat(100);
+        title[property] = 'W'.repeat(100);
+        await title.updateComplete;
         const titleRect = title.getBoundingClientRect();
         const rowRect = row.getBoundingClientRect();
         const layout = {
@@ -918,7 +922,8 @@ base::Value GetLongTitleLayout(content::WebContents* contents,
                        (rowRect.top + rowRect.height / 2)) < 1;
           layout.toggleGap = Math.round(toggleRect.left - titleRect.right);
         }
-        title.textContent = text;
+        title[property] = text;
+        await title.updateComplete;
         return layout;
       })";
   return EvalJsValue(
@@ -989,7 +994,8 @@ base::Value DescribeListCard(content::WebContents* contents,
         const controlsRect = controls.getBoundingClientRect();
         const divider = card.shadowRoot.querySelector('.sp-hr');
         const rows = [...card.shadowRoot.querySelectorAll(
-            '#showToggleContainer, .option')].filter((row) => !row.hidden);
+            '#showToggleContainer, .option, .card')]
+                .filter((row) => !row.hidden);
         return {
           background: style.backgroundColor,
           corners: style.borderRadius,
@@ -999,7 +1005,7 @@ base::Value DescribeListCard(content::WebContents* contents,
           dividerHeight: Math.round(divider.getBoundingClientRect().height),
           contentInset: [
             card.previousElementSibling.querySelector('[slot=heading]'),
-            divider,
+            ...(divider.checkVisibility() ? [divider] : []),
             ...rows.map((row) => row.firstElementChild),
           ].every((element) => near(
               element.getBoundingClientRect().left - rect.left,
@@ -1029,7 +1035,7 @@ void WaitForShownListItems(content::WebContents* contents,
           // cr-collapse animates its height until it adds this class.
           const expanded = !!root.querySelector('.collapse-opened');
           const shownItems =
-              root.querySelectorAll('.option:not([hidden])').length;
+              root.querySelectorAll(':is(.option, .card):not([hidden])').length;
           if ((expanded && shownItems === count) ||
               performance.now() >= deadline) {
             return {expanded, shownItems};
@@ -1104,7 +1110,7 @@ IN_PROC_BROWSER_TEST_P(CustomizeChromeRefreshAndroidBrowserTest,
     {
       // With the refresh, the page has the background of the AL spec, and its
       // sections sit directly on it instead of in cards, on the overview page
-      // and on subpages alike. Only the Shortcuts list sits in a card.
+      // and on subpages alike. Only lists sit in cards.
       SCOPED_TRACE("surfaces");
       ASSERT_NO_FATAL_FAILURE(AssertShowsNewTabPageSections(contents));
       const std::string page =
@@ -1326,10 +1332,19 @@ INSTANTIATE_TEST_SUITE_P(All,
 
 // Starts with unscaled text. Runs with the refresh only, like the base fixture:
 // its CSS applies under the same attribute as the colors, whose test covers the
-// page without the refresh.
+// page without the refresh. Shows the Cards section with the Tab Groups card.
 class CustomizeChromeRefreshFontScaleAndroidBrowserTest
     : public CustomizeChromeSidePanelAndroidBrowserTest {
  protected:
+  CustomizeChromeRefreshFontScaleAndroidBrowserTest() {
+    cards_feature_list_.InitWithFeatureStates(
+        {{ntp_features::kNtpTabGroupsModule, true},
+         // Shows cards without a signed-in account.
+         {ntp_features::kNtpModuleSignInRequirement, true},
+         // Would replace the cards with widgets.
+         {ntp_features::kNtpWidgetPlatform, false}});
+  }
+
   void SetUpOnMainThread() override {
     CustomizeChromeSidePanelAndroidBrowserTest::SetUpOnMainThread();
     // Pins the font scale instead of following the device's, so that the
@@ -1366,6 +1381,9 @@ class CustomizeChromeRefreshFontScaleAndroidBrowserTest
                           TestTimeouts::action_timeout().InMilliseconds()))))
         << "The text did not scale.";
   }
+
+ private:
+  base::test::ScopedFeatureList cards_feature_list_;
 };
 
 // With the refresh, the page lays out like native Android settings, also with
@@ -1479,23 +1497,66 @@ IN_PROC_BROWSER_TEST_F(CustomizeChromeRefreshFontScaleAndroidBrowserTest,
                 base::test::DictionaryHasValues(wraps_next_to_toggle.Clone()));
   }
 
+  // A list sits in one card that lines up with the controls above it, with an
+  // inset divider below its toggle row.
+  const base::DictValue list_card = base::DictValue()
+                                        .Set("background", container)
+                                        .Set("corners", "12px")
+                                        .Set("overflow", "clip")
+                                        .Set("linedUp", true)
+                                        .Set("dividerHeight", 1)
+                                        .Set("contentInset", true);
+
   {
     SCOPED_TRACE("shortcuts_list");
-    // The list sits in one card that lines up with the controls above it, with
-    // an inset divider below its toggle row.
-    const base::DictValue list_card = base::DictValue()
-                                          .Set("background", container)
-                                          .Set("corners", "12px")
-                                          .Set("overflow", "clip")
-                                          .Set("linedUp", true)
-                                          .Set("dividerHeight", 1)
-                                          .Set("contentInset", true);
     // The options show once the page has the settings from the browser.
     ASSERT_NO_FATAL_FAILURE(
         WaitForShownListItems(contents, "customize-chrome-shortcuts", 2));
     EXPECT_THAT(DescribeListCard(contents, "customize-chrome-shortcuts"),
                 base::test::DictionaryHasValues(
                     list_card.Clone().Set("rowPaddings", "16px,12px,12px")));
+  }
+
+  {
+    SCOPED_TRACE("cards_list");
+    ASSERT_NO_FATAL_FAILURE(
+        WaitForShownListItems(contents, "customize-chrome-cards", 1));
+    EXPECT_THAT(DescribeListCard(contents, "customize-chrome-cards"),
+                base::test::DictionaryHasValues(
+                    list_card.Clone().Set("rowPaddings", "16px,16px")));
+    EXPECT_THAT(GetLongTitleLayout(
+                    contents, {"customize-chrome-cards", "#showToggleTitle"},
+                    "#showToggleContainer"),
+                base::test::DictionaryHasValues(wraps_next_to_toggle.Clone()));
+    EXPECT_THAT(
+        GetLongTitleLayout(
+            contents, {"customize-chrome-cards", ".card .card-label"}, ".card"),
+        base::test::DictionaryHasValues(wraps.Clone()));
+
+    // Rows with a description. cards_test.ts covers which rows these are.
+    EXPECT_EQ("12px,12px",
+              content::EvalJs(
+                  contents,
+                  base::StrCat({"[...", QueryJs({"customize-chrome-cards"}), R"(
+                .shadowRoot.querySelectorAll('#showToggleContainer, .card')]
+                    .map((row) => {
+                      row.toggleAttribute('has-description', true);
+                      const padding = getComputedStyle(row).paddingBlock;
+                      row.toggleAttribute('has-description', false);
+                      return padding;
+                    }).join())"})));
+
+    // Without cards to show, the divider hides too.
+    browser_->GetProfile()->GetPrefs()->SetList(
+        prefs::kNtpHiddenModules,
+        base::ListValue().Append(ntp_modules::kTabGroupsModuleId));
+    ASSERT_NO_FATAL_FAILURE(
+        WaitForShownListItems(contents, "customize-chrome-cards", 0));
+    EXPECT_THAT(
+        DescribeListCard(contents, "customize-chrome-cards"),
+        base::test::DictionaryHasValues(list_card.Clone()
+                                            .Set("dividerHeight", 0)
+                                            .Set("rowPaddings", "16px")));
   }
 
   {

@@ -8,7 +8,9 @@ import type {CardsElement} from './cards.js';
 
 export function getHtml(this: CardsElement) {
   return html`<!--_html_template_start_-->
-<div id="showToggleContainer" @click="${this.onShowToggleClick_}">
+<div id="showToggleContainer"
+    ?has-description="${Boolean(this.computeShowCardsToggleDescription_())}"
+    @click="${this.onShowToggleClick_}">
   <customize-chrome-button-label id="showToggleTitle"
       label="$i18n{showCardsToggleTitle}"
       .labelDescription="${this.computeShowCardsToggleDescription_()}">
@@ -27,8 +29,9 @@ export function getHtml(this: CardsElement) {
   <cr-collapse ?opened="${this.show_}" ?no-animation="${!this.initialized_}">
     <hr class="sp-hr">
     ${this.modules_.map((item, index) => html`
-      <div class="card" data-index="${index}" @click="${this.onCardClick_}"
-          ?hidden="${!item.visible}">
+      <div class="card" data-index="${index}"
+          ?has-description="${Boolean(item.description)}"
+          @click="${this.onCardClick_}" ?hidden="${!item.visible}">
         <cr-checkbox class="card-checkbox label-first" data-index="${index}"
             ?checked="${item.enabled}" ?disabled="${this.managedByPolicy_}"
             title="${item.name}" @change="${this.onCardCheckboxChange_}">
