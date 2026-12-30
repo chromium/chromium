@@ -328,15 +328,6 @@ COMPONENT_EXPORT(SIGNIN_SWITCHES)
 BASE_DECLARE_FEATURE(kEnableAccountMenu);
 #endif  // BUILDFLAG(IS_ANDROID)
 
-COMPONENT_EXPORT(SIGNIN_SWITCHES)
-BASE_DECLARE_FEATURE(kEnableAccountPreviewDataFetchOptimizations);
-COMPONENT_EXPORT(SIGNIN_SWITCHES)
-BASE_DECLARE_FEATURE_PARAM(bool, kAccountPreviewDataReducedTypes);
-COMPONENT_EXPORT(SIGNIN_SWITCHES)
-BASE_DECLARE_FEATURE_PARAM(bool, kAccountPreviewDataPreconnect);
-COMPONENT_EXPORT(SIGNIN_SWITCHES)
-BASE_DECLARE_FEATURE_PARAM(bool, kAccountPreviewDataMediumPriority);
-
 // Controls whether storing and exposing the preferred account when offering
 // signed-out users to sign in is enabled.
 COMPONENT_EXPORT(SIGNIN_SWITCHES)

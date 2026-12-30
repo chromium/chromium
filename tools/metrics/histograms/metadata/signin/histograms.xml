@@ -5381,23 +5381,15 @@ kept as long as profile signout is possible -->
     {AccountIndex}
   </summary>
   <token key="CountDataPoint">
-    <variant name=".APP" summary="apps used in Chrome and ChromeOS"/>
     <variant name=".AUTOFILL"
         summary="addresses and more (information entered into online forms
                  like phone numbers and emails)"/>
-    <variant name=".AUTOFILL_WALLET_CREDENTIAL"
-        summary="autofill wallet credentials"/>
     <variant name=".BOOKMARK" summary="pages bookmarked in Chrome"/>
-    <variant name=".DEVICE_INFO" summary="device info"/>
     <variant name=".EXTENSION" summary="extensions from the Chrome Web Store"/>
     <variant name=".PASSWORD"
         summary="passwords and passkeys saved in Google Account"/>
-    <variant name=".PREFERENCE" summary="settings in Chrome and ChromeOS"/>
     <variant name=".READING_LIST"
         summary="pages added to reading list in Chrome"/>
-    <variant name=".SESSION"
-        summary="tabs currently open in Chrome on one of your devices"/>
-    <variant name=".THEME" summary="themes from settings or Chrome Web Store"/>
     <variant name=".WALLET_METADATA"
         summary="payment methods (wallet metadata)"/>
   </token>

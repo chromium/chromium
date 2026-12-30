@@ -276,29 +276,6 @@ BASE_FEATURE(kDisableFirstRunAnimationsForTesting,
 BASE_FEATURE(kEnableAccountMenu, base::FEATURE_DISABLED_BY_DEFAULT);
 #endif  // BUILDFLAG(IS_ANDROID)
 
-// Controls optimizations for fetching account preview data.
-BASE_FEATURE(kEnableAccountPreviewDataFetchOptimizations,
-             base::FEATURE_ENABLED_BY_DEFAULT);
-// Controls whether only the reduced set of data types (required for heuristics
-// and string personalization) is requested and recorded for account preview
-// data.
-BASE_FEATURE_PARAM(bool,
-                   kAccountPreviewDataReducedTypes,
-                   &kEnableAccountPreviewDataFetchOptimizations,
-                   true);
-// Controls whether sockets are preconnected to the Sync Preview server before
-// fetching account preview data.
-BASE_FEATURE_PARAM(bool,
-                   kAccountPreviewDataPreconnect,
-                   &kEnableAccountPreviewDataFetchOptimizations,
-                   true);
-// Controls whether account preview data network requests use `net::MEDIUM`
-// priority instead of the default `net::IDLE` priority.
-BASE_FEATURE_PARAM(bool,
-                   kAccountPreviewDataMediumPriority,
-                   &kEnableAccountPreviewDataFetchOptimizations,
-                   true);
-
 // Controls whether storing and exposing the preferred account when offering
 // signed-out users to sign in is enabled.
 // ChromeOS does not create `AccountPreviewDataService`, so this flag has no

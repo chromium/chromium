@@ -10,7 +10,6 @@
 #include <vector>
 
 #include "base/containers/flat_set.h"
-#include "base/containers/span.h"
 #include "base/functional/callback.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/scoped_refptr.h"
@@ -45,24 +44,6 @@ inline constexpr syncer::DataType kRequestedDataTypes[] = {
     syncer::EXTENSIONS,
 #endif
 };
-
-// Legacy list of data types requested when
-// `switches::kEnableAccountPreviewDataFetchOptimizations` or
-// `switches::kAccountPreviewDataReducedTypes` is disabled.
-inline constexpr syncer::DataType kLegacyRequestedDataTypes[] = {
-    syncer::AUTOFILL,     syncer::BOOKMARKS,
-    syncer::PREFERENCES,  syncer::THEMES,
-    syncer::PASSWORDS,    syncer::EXTENSIONS,
-    syncer::APPS,         syncer::SESSIONS,
-    syncer::DEVICE_INFO,  syncer::AUTOFILL_WALLET_METADATA,
-    syncer::READING_LIST, syncer::AUTOFILL_WALLET_CREDENTIAL,
-};
-
-// Returns the list of data types to request from the statistics API and record
-// metrics for, based on
-// `switches::kEnableAccountPreviewDataFetchOptimizations` and
-// `switches::kAccountPreviewDataReducedTypes`.
-base::span<const syncer::DataType> GetRequestedDataTypes();
 
 // Helper class to fetch account preview data from the Sync Preview API.
 // Fetches both statistics and entities previews in parallel (after acquiring a

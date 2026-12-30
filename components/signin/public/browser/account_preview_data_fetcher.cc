@@ -17,7 +17,6 @@
 #include "base/time/time.h"
 #include "base/values.h"
 #include "components/signin/public/base/oauth_consumer_id.h"
-#include "components/signin/public/base/signin_switches.h"
 #include "components/signin/public/identity_manager/access_token_info.h"
 #include "components/signin/public/identity_manager/identity_manager.h"
 #include "components/sync/base/data_type.h"
@@ -230,15 +229,6 @@ std::string_view GetBaseUrl(version_info::Channel channel) {
 
 }  // namespace
 
-base::span<const syncer::DataType> GetRequestedDataTypes() {
-  if (base::FeatureList::IsEnabled(
-          switches::kEnableAccountPreviewDataFetchOptimizations) &&
-      switches::kAccountPreviewDataReducedTypes.Get()) {
-    return kRequestedDataTypes;
-  }
-  return kLegacyRequestedDataTypes;
-}
-
 // static
 net::NetworkTrafficAnnotationTag
 AccountPreviewDataFetcher::GetTrafficAnnotation() {
@@ -290,7 +280,7 @@ GURL AccountPreviewDataFetcher::GetStatsUrlForChannel(
     version_info::Channel channel) {
   GURL url(
       base::StrCat({GetBaseUrl(channel), "/dataTypes/-/dataTypesStatistics"}));
-  for (syncer::DataType data_type : GetRequestedDataTypes()) {
+  for (syncer::DataType data_type : kRequestedDataTypes) {
     url = net::AppendQueryParameter(
         url, "dataTypes",
         base::NumberToString(
@@ -389,10 +379,7 @@ void AccountPreviewDataFetcher::StartNetworkRequests(
   // waiting on preview data—as well as startup/periodic refreshes—receive
   // timely responses without delaying promos or causing the displayed preferred
   // account to change shortly after startup.
-  const bool use_medium_priority =
-      base::FeatureList::IsEnabled(
-          switches::kEnableAccountPreviewDataFetchOptimizations) &&
-      switches::kAccountPreviewDataMediumPriority.Get();
+  constexpr net::RequestPriority kRequestPriority = net::MEDIUM;
 
   // 1. Stats Request
   // Note: `kCredentialsMode` and the default browser-process `IsolationInfo`
@@ -402,9 +389,7 @@ void AccountPreviewDataFetcher::StartNetworkRequests(
   stats_request->url = GetStatsUrlForChannel(channel_);
   stats_request->method = "GET";
   stats_request->credentials_mode = kCredentialsMode;
-  if (use_medium_priority) {
-    stats_request->priority = net::MEDIUM;
-  }
+  stats_request->priority = kRequestPriority;
   stats_request->headers.SetHeader(net::HttpRequestHeaders::kAuthorization,
                                    base::StrCat({"Bearer ", access_token}));
 
@@ -421,9 +406,7 @@ void AccountPreviewDataFetcher::StartNetworkRequests(
   previews_request->url = GetPreviewsUrlForChannel(channel_);
   previews_request->method = "GET";
   previews_request->credentials_mode = kCredentialsMode;
-  if (use_medium_priority) {
-    previews_request->priority = net::MEDIUM;
-  }
+  previews_request->priority = kRequestPriority;
   previews_request->headers.SetHeader(net::HttpRequestHeaders::kAuthorization,
                                       base::StrCat({"Bearer ", access_token}));
 

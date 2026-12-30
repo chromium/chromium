@@ -1122,12 +1122,6 @@ void AccountPreviewDataServiceImpl::StartFetch(const GaiaId& gaia_id) {
 }
 
 void AccountPreviewDataServiceImpl::MaybePreconnectSockets() {
-  if (!base::FeatureList::IsEnabled(
-          switches::kEnableAccountPreviewDataFetchOptimizations) ||
-      !switches::kAccountPreviewDataPreconnect.Get()) {
-    return;
-  }
-
   // Only preconnect if no other fetcher in the current batch has started yet,
   // avoiding redundant PreconnectSockets IPCs when fetching multiple accounts.
   if (std::ranges::any_of(active_fetchers_, [](const auto& pair) {

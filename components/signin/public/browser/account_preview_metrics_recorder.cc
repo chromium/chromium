@@ -11,7 +11,6 @@
 #include <string_view>
 
 #include "base/check.h"
-#include "base/feature_list.h"
 #include "base/notreached.h"
 #include "base/numerics/safe_conversions.h"
 #include "base/strings/strcat.h"
@@ -23,7 +22,6 @@
 #include "components/signin/public/base/signin_metrics.h"
 #include "components/signin/public/base/signin_pref_names.h"
 #include "components/signin/public/base/signin_prefs.h"
-#include "components/signin/public/base/signin_switches.h"
 #include "components/signin/public/browser/account_metrics_id_allocator.h"
 #include "components/signin/public/browser/account_preview_data.h"
 #include "components/signin/public/browser/account_preview_heuristic.h"
@@ -53,35 +51,8 @@ std::optional<CountScale> GetScaleForDataType(syncer::DataType type) {
     case syncer::AUTOFILL_WALLET_METADATA:
       return CountScale::k100;
     default:
-      break;
+      return std::nullopt;
   }
-
-  if (!base::FeatureList::IsEnabled(
-          switches::kEnableAccountPreviewDataFetchOptimizations) ||
-      !switches::kAccountPreviewDataReducedTypes.Get()) {
-    switch (type) {
-      case syncer::APPS:
-        return CountScale::k100;
-      case syncer::AUTOFILL_WALLET_CREDENTIAL:
-        return CountScale::k100;
-#if !BUILDFLAG(ENABLE_DICE_SUPPORT)
-      case syncer::EXTENSIONS:
-        return CountScale::k100;
-#endif
-      case syncer::PREFERENCES:
-        return CountScale::k1000;
-      case syncer::SESSIONS:
-        return CountScale::k10000;
-      case syncer::THEMES:
-        return CountScale::k100;
-      case syncer::DEVICE_INFO:
-        return CountScale::k1000;
-      default:
-        break;
-    }
-  }
-
-  return std::nullopt;
 }
 
 // LINT.IfChange(GetBlessedAccountStatusSuffix)

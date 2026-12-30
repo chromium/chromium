@@ -136,7 +136,6 @@ class AccountPreviewDataServiceTest : public testing::Test {
       bool enable_restrict_signin_to_pattern = true)
       : identity_test_env_(&test_url_loader_factory_) {
     std::vector<base::test::FeatureRef> enabled_features = {
-        switches::kEnableAccountPreviewDataFetchOptimizations,
         switches::kEnableAccountPreviewPreferredAccount,
         switches::kEnableAccountPreviewSwitchingAccount};
     std::vector<base::test::FeatureRef> disabled_features;
@@ -4280,37 +4279,6 @@ TEST_F(AccountPreviewDataServiceTest, PreconnectsSocketsOnFetch) {
     identity_test_env_.MakeAccountAvailable("account3@gmail.com");
     waiter.Wait();
   }
-}
-
-TEST_F(AccountPreviewDataServiceTest,
-       DoesNotPreconnectWhenFetchOptimizationsDisabled) {
-  base::test::ScopedFeatureList scoped_feature_list;
-  scoped_feature_list.InitAndDisableFeature(
-      switches::kEnableAccountPreviewDataFetchOptimizations);
-
-  EXPECT_CALL(*mock_network_context_, PreconnectSockets).Times(0);
-
-  MockSuccessfulFetch(&test_url_loader_factory_);
-  base::RunLoop run_loop;
-  service_->SetFetchCompleteCallbackForTesting(run_loop.QuitClosure());
-  identity_test_env_.MakeAccountAvailable("account@gmail.com");
-  run_loop.Run();
-}
-
-TEST_F(AccountPreviewDataServiceTest,
-       DoesNotPreconnectWhenPreconnectParamDisabled) {
-  base::test::ScopedFeatureList scoped_feature_list;
-  scoped_feature_list.InitAndEnableFeatureWithParameters(
-      switches::kEnableAccountPreviewDataFetchOptimizations,
-      {{switches::kAccountPreviewDataPreconnect.name, "false"}});
-
-  EXPECT_CALL(*mock_network_context_, PreconnectSockets).Times(0);
-
-  MockSuccessfulFetch(&test_url_loader_factory_);
-  base::RunLoop run_loop;
-  service_->SetFetchCompleteCallbackForTesting(run_loop.QuitClosure());
-  identity_test_env_.MakeAccountAvailable("account@gmail.com");
-  run_loop.Run();
 }
 
 TEST_F(

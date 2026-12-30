@@ -5,7 +5,6 @@
 #include "base/strings/strcat.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/test/metrics/histogram_tester.h"
-#include "base/test/scoped_feature_list.h"
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/profiles/profile_attributes_entry.h"
@@ -18,7 +17,6 @@
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "components/prefs/pref_service.h"
 #include "components/signin/public/base/signin_prefs.h"
-#include "components/signin/public/base/signin_switches.h"
 #include "components/signin/public/browser/account_metrics_id_allocator.h"
 #include "components/signin/public/browser/account_preview_data_fetcher.h"
 #include "components/signin/public/browser/account_preview_data_service_impl.h"
@@ -33,10 +31,7 @@ namespace {
 
 class AccountPreviewDataServiceBrowserTest : public SigninBrowserTestBase {
  public:
-  AccountPreviewDataServiceBrowserTest() {
-    feature_list_.InitAndEnableFeature(
-        switches::kEnableAccountPreviewDataFetchOptimizations);
-  }
+  AccountPreviewDataServiceBrowserTest() = default;
   ~AccountPreviewDataServiceBrowserTest() override = default;
 
   std::unique_ptr<content::URLLoaderInterceptor>
@@ -44,7 +39,7 @@ class AccountPreviewDataServiceBrowserTest : public SigninBrowserTestBase {
     return std::make_unique<content::URLLoaderInterceptor>(base::BindRepeating(
         [](content::URLLoaderInterceptor::RequestParams* params) {
           std::string expected_query;
-          for (syncer::DataType data_type : signin::GetRequestedDataTypes()) {
+          for (syncer::DataType data_type : signin::kRequestedDataTypes) {
             expected_query +=
                 (expected_query.empty() ? "" : "&") +
                 std::string("dataTypes=") +
@@ -96,9 +91,6 @@ class AccountPreviewDataServiceBrowserTest : public SigninBrowserTestBase {
           return false;
         }));
   }
-
- private:
-  base::test::ScopedFeatureList feature_list_;
 };
 
 IN_PROC_BROWSER_TEST_F(AccountPreviewDataServiceBrowserTest, LogMetrics) {

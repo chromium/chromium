@@ -12,11 +12,9 @@
 #include "base/functional/bind.h"
 #include "base/strings/stringprintf.h"
 #include "base/test/metrics/histogram_tester.h"
-#include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
 #include "base/test/test_future.h"
 #include "base/version_info/channel.h"
-#include "components/signin/public/base/signin_switches.h"
 #include "components/signin/public/browser/account_preview_data.h"
 #include "components/signin/public/browser/account_preview_data_test_util.h"
 #include "components/signin/public/identity_manager/identity_test_environment.h"
@@ -54,17 +52,11 @@ using FetchState = AccountPreviewDataFetcher::FetchState;
 
 class AccountPreviewDataFetcherTest : public testing::Test {
  public:
-  AccountPreviewDataFetcherTest() {
-    feature_list_.InitAndEnableFeature(
-        switches::kEnableAccountPreviewDataFetchOptimizations);
-  }
-
   void SetUp() override {
     identity_test_env_.SetAutomaticIssueOfAccessTokens(true);
   }
 
  protected:
-  base::test::ScopedFeatureList feature_list_;
   base::test::TaskEnvironment task_environment_{
       base::test::TaskEnvironment::TimeSource::MOCK_TIME};
   network::TestURLLoaderFactory test_url_loader_factory_;
@@ -209,28 +201,6 @@ TEST_F(AccountPreviewDataFetcherTest, FetchDurationTimingFailure) {
   histogram_tester_.ExpectTotalCount(kFetchDurationSuccessHistogram, 0);
 }
 
-TEST_F(AccountPreviewDataFetcherTest, GetRequestedDataTypes) {
-  EXPECT_EQ(GetRequestedDataTypes(),
-            base::span<const syncer::DataType>(kRequestedDataTypes));
-
-  {
-    base::test::ScopedFeatureList scoped_feature_list;
-    scoped_feature_list.InitAndEnableFeatureWithParameters(
-        switches::kEnableAccountPreviewDataFetchOptimizations,
-        {{switches::kAccountPreviewDataReducedTypes.name, "false"}});
-    EXPECT_EQ(GetRequestedDataTypes(),
-              base::span<const syncer::DataType>(kLegacyRequestedDataTypes));
-  }
-
-  {
-    base::test::ScopedFeatureList scoped_feature_list;
-    scoped_feature_list.InitAndDisableFeature(
-        switches::kEnableAccountPreviewDataFetchOptimizations);
-    EXPECT_EQ(GetRequestedDataTypes(),
-              base::span<const syncer::DataType>(kLegacyRequestedDataTypes));
-  }
-}
-
 TEST_F(AccountPreviewDataFetcherTest, RequestPriorityMedium) {
   AccountInfo account_info =
       identity_test_env_.MakeAccountAvailable("user@gmail.com");
@@ -247,62 +217,6 @@ TEST_F(AccountPreviewDataFetcherTest, RequestPriorityMedium) {
   for (const auto& pending : *test_url_loader_factory_.pending_requests()) {
     EXPECT_EQ(net::MEDIUM, pending.request.priority);
   }
-}
-
-TEST_F(AccountPreviewDataFetcherTest, RequestPriorityIdleWhenParamDisabled) {
-  base::test::ScopedFeatureList scoped_feature_list;
-  scoped_feature_list.InitAndEnableFeatureWithParameters(
-      switches::kEnableAccountPreviewDataFetchOptimizations,
-      {{switches::kAccountPreviewDataMediumPriority.name, "false"}});
-
-  AccountInfo account_info =
-      identity_test_env_.MakeAccountAvailable("user@gmail.com");
-
-  auto fetcher = std::make_unique<AccountPreviewDataFetcher>(
-      account_info.GetGaiaId(), identity_test_env_.identity_manager(),
-      test_url_loader_factory_.GetSafeWeakWrapper(),
-      version_info::Channel::UNKNOWN,
-      /*current_device_cache_guids=*/base::flat_set<std::string>(),
-      base::DoNothing());
-  fetcher->Start();
-
-  ASSERT_EQ(2, test_url_loader_factory_.NumPending());
-  for (const auto& pending : *test_url_loader_factory_.pending_requests()) {
-    EXPECT_EQ(net::IDLE, pending.request.priority);
-  }
-}
-
-TEST_F(AccountPreviewDataFetcherTest, SuccessWithLegacyDataTypes) {
-  base::test::ScopedFeatureList scoped_feature_list;
-  scoped_feature_list.InitAndEnableFeatureWithParameters(
-      switches::kEnableAccountPreviewDataFetchOptimizations,
-      {{switches::kAccountPreviewDataReducedTypes.name, "false"}});
-
-  AccountInfo account_info =
-      identity_test_env_.MakeAccountAvailable("user@gmail.com");
-
-  MockSuccessfulStatsFetch(
-      &test_url_loader_factory_,
-      {.bookmark_count = 10, .password_count = 20, .history_count = 30});
-  MockSuccessfulPreviewsFetch(&test_url_loader_factory_, /*devices=*/{});
-
-  base::test::TestFuture<const GaiaId&, std::optional<AccountPreviewData>, bool>
-      future;
-  auto fetcher = std::make_unique<AccountPreviewDataFetcher>(
-      account_info.GetGaiaId(), identity_test_env_.identity_manager(),
-      test_url_loader_factory_.GetSafeWeakWrapper(),
-      version_info::Channel::UNKNOWN,
-      /*current_device_cache_guids=*/base::flat_set<std::string>(),
-      future.GetCallback());
-  fetcher->Start();
-
-  auto [gaia_id, result_data, hit_429] = future.Take();
-  EXPECT_EQ(account_info.GetGaiaId(), gaia_id);
-  EXPECT_FALSE(hit_429);
-  ASSERT_TRUE(result_data.has_value());
-  EXPECT_EQ(10U, result_data->counts[syncer::BOOKMARKS]);
-  EXPECT_EQ(20U, result_data->counts[syncer::PASSWORDS]);
-  EXPECT_EQ(30U, result_data->counts[syncer::HISTORY]);
 }
 
 TEST_F(AccountPreviewDataFetcherTest, SuccessEmpty) {
