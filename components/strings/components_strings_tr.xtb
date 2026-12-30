@@ -1401,7 +1401,6 @@ Sonra ödeme seçeneklerini gizlemek için <ph name="BEGIN_LINK" />ödeme ayarla
 <translation id="3338095232262050444">Güvenli</translation>
 <translation id="3339446062576134663">Bulut (Ash)</translation>
 <translation id="3340978935015468852">ayarlar</translation>
-<translation id="3349610303043713601">Yapay zeka ile göz atın</translation>
 <translation id="3349952286488694786">SRA2</translation>
 <translation id="3350450887151703713">10 saniyesini tekrar oynat</translation>
 <translation id="335809815767823">Dışa aktarıldı</translation>
@@ -2691,7 +2690,6 @@ Sonra ödeme seçeneklerini gizlemek için <ph name="BEGIN_LINK" />ödeme ayarla
 <translation id="5457082343331641453">Aramanıza ekleyin</translation>
 <translation id="5458150163479425638">{CONTACT,plural, =0{<ph name="CONTACT_PREVIEW" />}=1{<ph name="CONTACT_PREVIEW" /> ve <ph name="NUMBER_OF_ADDITIONAL_CONTACTS" /> kişi daha}other{<ph name="CONTACT_PREVIEW" /> ve <ph name="NUMBER_OF_ADDITIONAL_CONTACTS" /> kişi daha}}</translation>
 <translation id="5463625433003343978">Cihazlar bulunuyor...</translation>
-<translation id="5465128270485645058">Bu penceredeki açık sekmeler bu sohbet dizisiyle alakalıysa sekmeleri otomatik paylaşarak daha kişiselleştirilmiş yanıtlar alın.</translation>
 <translation id="5465724643247062031">Cam (Opak)</translation>
 <translation id="5466018172325111652">Kodunuz gelmedi mi? <ph name="BEGIN_LINK" />Yeni kod al<ph name="END_LINK" /></translation>
 <translation id="5466818462212249084">Ödeme uygulamaları</translation>
@@ -2914,7 +2912,6 @@ Sonra ödeme seçeneklerini gizlemek için <ph name="BEGIN_LINK" />ödeme ayarla
 <translation id="5841007907672481419"><ph name="TYPE_1" /> sitesinden</translation>
 <translation id="5843987376989109187">Bu dil henüz desteklenmiyor.
     <ph name="BEGIN_LINK" />Daha fazla bilgi<ph name="END_LINK" /></translation>
-<translation id="5847430652732393677">Kuruluşunuz ağ trafiğini izliyor</translation>
 <translation id="5848445080378515710">Siparişinizi inceledikten sonra bir <ph name="BNPL_ISSUER_NAME" /> hesabında oturum açmanız veya hesap oluşturmanız gerekir. Bu hesap, Google Cüzdan'a otomatik olarak bağlanacaktır.</translation>
 <translation id="5848916806551637625">Pix hesabı <ph name="ACCOUNT_EMAIL" /> hesabına bağlanacak. Pix kodu algılamayı devre dışı bırakmak için <ph name="BEGIN_LINK1" />Chrome Ayarları<ph name="END_LINK1" />'na gidin.</translation>
 <translation id="5851548754964597211">Sekme listesi</translation>

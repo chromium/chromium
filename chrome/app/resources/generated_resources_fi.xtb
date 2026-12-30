@@ -74,7 +74,6 @@
 <translation id="1070357312245925724">Navigoinnin pikanäppäin</translation>
 <translation id="1070705170564860382">Avataan toisessa selaimessa <ph name="COUNTDOWN_SECONDS" /> sekunnin päästä</translation>
 <translation id="1071661533099313342">Erilliset näkymät</translation>
-<translation id="1075535527496902840">Ei vielä viimeaikaisia välilehtiä</translation>
 <translation id="1076176485976385390">Siirry sivuilla tekstikohdistimen avulla</translation>
 <translation id="1076730357641144594">Voit katsoa ja ylläpitää tänne tallennettuja avainkoodejasi: <ph name="GOOGLE_PASSWORD_MANAGER" /></translation>
 <translation id="1076818208934827215">Microsoft Internet Explorer</translation>
@@ -471,7 +470,6 @@
 <translation id="1500297251995790841">Tuntematon laite [<ph name="VENDOR_ID" />:<ph name="PRODUCT_ID" />]</translation>
 <translation id="1500801317528437432">Lue lisää ei-tuetuista Chrome-sovelluksista</translation>
 <translation id="1501480321619201731">Poista ryhmä</translation>
-<translation id="1501778651322630490">Täältä näet välilehdet, joilla olet käynyt viime aikoina eri laitteilla</translation>
 <translation id="150411034776756821">Poista <ph name="SITE" /></translation>
 <translation id="1504253885059472207">Kiinnitä jaettu näkymä</translation>
 <translation id="1505494256539862015">vie salasanat</translation>
@@ -2058,6 +2056,7 @@
 <translation id="3224803532980286809">Google näkee vain sen, mitä sinä näet</translation>
 <translation id="3225741048815287955"><ph name="BEGIN_BOLD_1" />Välilehdet jaetaan, jotta saat relevantimpia vastauksia.<ph name="END_BOLD_1" /> Google käyttää jaettujen välilehtien sisältöä ja URL-osoitteita. Nykyinen välilehti jaetaan uusissa keskusteluissa. Voit muuttaa asetusta milloin tahansa. <ph name="BEGIN_BOLD_2" />Organisaation data pysyy yksityisenä ja suojattuna.<ph name="END_BOLD_2" /> Sitä ei käytetä generatiivisten tekoälymallien parantamiseen.</translation>
 <translation id="3226249862705569834">Käytössä olevat anturit</translation>
+<translation id="3226991577105957773">+<ph name="COUNT" /> muuta</translation>
 <translation id="3227137524299004712">Mikrofoni</translation>
 <translation id="3227701057281907159">Korjataan</translation>
 <translation id="3228962656492373217">Sulje alla olevat välilehdet</translation>
@@ -5711,6 +5710,7 @@ Sinulla on vielä # vaarantunutta salasanaa. Google Salasanat suosittelee, että
 <translation id="7188508872042490670">Laitepohjainen sivustodata</translation>
 <translation id="7188755083797868960">Avaa lukutila nopeammin pikakuvakkeella. Laita lukutila päälle tai pois päältä painamalla Alt + vaihto + R.</translation>
 <translation id="7189234443051076392">Varmista, että laitteellasi on tarpeeksi tilaa.</translation>
+<translation id="7189780294200335055">Myöntää pysyvän pääsyn dataasi tällä sivustolla</translation>
 <translation id="7191063546666816478">Jotkin tuetut linkit avautuvat edelleen näissä sovelluksissa: <ph name="APP_NAME" />, <ph name="APP_NAME_2" />, <ph name="APP_NAME_3" /> ja <ph name="NUMBER_OF_OTHER_APPS" /> muussa sovelluksessa.</translation>
 <translation id="7191631508323321927">Käytävä</translation>
 <translation id="7191632649590906354">Perheenjäsenesi voivat nyt käyttää käyttäjätunnustasi ja salasanaasi, kun he käyttävät Google Salasanoja. Pyydä heitä kirjautumaan sisään osoitteessa <ph name="WEBSITE" />.</translation>
@@ -6823,7 +6823,6 @@ Tallenna avaintiedosto suojattuun sijaintiin. Tarvitset sitä, jos haluat luoda 
 <translation id="8387361103813440603">Sijainnin tarkastelu kielletty</translation>
 <translation id="8387617938027387193">Todenna henkilöllisyytesi</translation>
 <translation id="8389492867173948260">Salli tämän laajennuksen lukea ja muuttaa kaikkea dataasi avatuilla verkkosivustoilla:</translation>
-<translation id="8389638407792712197">Avaa uusi ikkuna</translation>
 <translation id="8390449457866780408">Palvelin ei ole käytettävissä.</translation>
 <translation id="8391172837960094276">Jos haluat nähdä salasanat ja muuttaa niitä, <ph name="BEGIN_LINK" />vahvista henkilöllisyytesi<ph name="END_LINK" />.</translation>
 <translation id="8391218455464584335">Vinyyli</translation>

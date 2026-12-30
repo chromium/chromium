@@ -1399,7 +1399,6 @@ A későbbi fizetési lehetőségek elrejtéséhez lépjen a <ph name="BEGIN_LIN
 <translation id="3338095232262050444">Biztonságos</translation>
 <translation id="3339446062576134663">Felhőszolgáltatás (Ash)</translation>
 <translation id="3340978935015468852">beállítások</translation>
-<translation id="3349610303043713601">Böngészés AI segítségével</translation>
 <translation id="3349952286488694786">SRA2</translation>
 <translation id="3350450887151703713">10 másodperc megismétlése</translation>
 <translation id="335809815767823">Exportálva</translation>
@@ -2688,7 +2687,6 @@ A későbbi fizetési lehetőségek elrejtéséhez lépjen a <ph name="BEGIN_LIN
 <translation id="5457082343331641453">Hozzáadás a kereséshez</translation>
 <translation id="5458150163479425638">{CONTACT,plural, =0{<ph name="CONTACT_PREVIEW" />}=1{<ph name="CONTACT_PREVIEW" /> és további <ph name="NUMBER_OF_ADDITIONAL_CONTACTS" />}other{<ph name="CONTACT_PREVIEW" /> és további <ph name="NUMBER_OF_ADDITIONAL_CONTACTS" />}}</translation>
 <translation id="5463625433003343978">Eszközök keresése…</translation>
-<translation id="5465128270485645058">Személyre szabottabb válaszokat kaphat, ha automatikusan megosztja a megnyitott lapokat ebben az ablakban, ha azok kapcsolódnak ehhez az üzenetszálhoz.</translation>
 <translation id="5465724643247062031">Üveg (átlátszatlan)</translation>
 <translation id="5466018172325111652">Nem kapta meg a kódot? <ph name="BEGIN_LINK" />Igényeljen újat<ph name="END_LINK" />.</translation>
 <translation id="5466818462212249084">Fizetési alkalmazások</translation>
@@ -2911,7 +2909,6 @@ A későbbi fizetési lehetőségek elrejtéséhez lépjen a <ph name="BEGIN_LIN
 <translation id="5841007907672481419">Forrás: <ph name="TYPE_1" /></translation>
 <translation id="5843987376989109187">Ez a nyelv még nem támogatott.
     <ph name="BEGIN_LINK" />További információ<ph name="END_LINK" />.</translation>
-<translation id="5847430652732393677">A szervezete figyeli a hálózati forgalmat</translation>
 <translation id="5848445080378515710">A megrendelés ellenőrzését követően be kell jelentkeznie <ph name="BNPL_ISSUER_NAME" />-fiókjába, vagy létre kell hoznia egy újat. Ezt a fiókot automatikusan összekapcsoljuk a Google Wallet szolgáltatásban.</translation>
 <translation id="5848916806551637625">A Pix-fiók össze lesz kapcsolva a következővel: <ph name="ACCOUNT_EMAIL" />. A Pix-kód észlelésének kikapcsolásához nyissa meg a <ph name="BEGIN_LINK1" />Chrome-beállításokat<ph name="END_LINK1" />.</translation>
 <translation id="5851548754964597211">Laplista</translation>

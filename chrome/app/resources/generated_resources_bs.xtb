@@ -74,7 +74,6 @@
 <translation id="1070357312245925724">Prečica za navigaciju</translation>
 <translation id="1070705170564860382">Otvaranje u alternativnom pregledniku za <ph name="COUNTDOWN_SECONDS" /> s</translation>
 <translation id="1071661533099313342">Razdvoji prikaze</translation>
-<translation id="1075535527496902840">Još nema nedavnih kartica</translation>
 <translation id="1076176485976385390">Navigiranje stranicama pomoću kursora za tekst</translation>
 <translation id="1076730357641144594">Možete pregledati pristupne ključeve sačuvane na usluzi <ph name="GOOGLE_PASSWORD_MANAGER" /> i upravljati njima</translation>
 <translation id="1076818208934827215">Microsoft Internet Explorer</translation>
@@ -469,7 +468,6 @@ Otvorite <ph name="GOOGLE_PASSWORD_MANAGER" /> da bilo kada provjerite lozinke.<
 <translation id="1500297251995790841">Nepoznat uređaj [<ph name="VENDOR_ID" />:<ph name="PRODUCT_ID" />]</translation>
 <translation id="1500801317528437432">Saznajte više o nepodržanim Chromeovim aplikacijama</translation>
 <translation id="1501480321619201731">Izbriši grupu</translation>
-<translation id="1501778651322630490">Ovdje se prikazuju kartice koje ste nedavno otvorili na svojim uređajima</translation>
 <translation id="150411034776756821">Ukloni <ph name="SITE" /></translation>
 <translation id="1504253885059472207">Zakači podijeljeni prikaz</translation>
 <translation id="1505494256539862015">izvesti lozinke</translation>
@@ -2052,6 +2050,7 @@ Otvorite <ph name="GOOGLE_PASSWORD_MANAGER" /> da bilo kada provjerite lozinke.<
 <translation id="3224803532980286809">Google će vidjeti samo ono što je vidljivo vama</translation>
 <translation id="3225741048815287955"><ph name="BEGIN_BOLD_1" />Kartice se dijele radi relevantnijih odgovora.<ph name="END_BOLD_1" /> Google koristi sadržaj i URL dijeljenih kartica. Trenutna kartica se dijeli u novim chatovima. Možete promijeniti ovu postavku bilo kada. <ph name="BEGIN_BOLD_2" />Podaci vaše organizacije su privatni i zaštićeni.<ph name="END_BOLD_2" /> Neće se koristiti za poboljšavanje generativnih AI modela.</translation>
 <translation id="3226249862705569834">Senzori koji se koriste</translation>
+<translation id="3226991577105957773">i još <ph name="COUNT" /></translation>
 <translation id="3227137524299004712">Mikrofon</translation>
 <translation id="3227701057281907159">Primjena zakrpe</translation>
 <translation id="3228962656492373217">Zatvori kartice u nastavku</translation>
@@ -5708,6 +5707,7 @@ Imate još # ugroženih lozinki. Googleov Upravitelj lozinki preporučuje da odm
 <translation id="7188508872042490670">Podaci web lokacije na uređaju</translation>
 <translation id="7188755083797868960">Brže otvaranje načina rada za čitanje putem prečice. Uključivanje/isključivanje načina rada za čitanje pritiskom na Alt + Shift + R.</translation>
 <translation id="7189234443051076392">Provjerite ima li na uređaju dovoljno slobodnog prostora</translation>
+<translation id="7189780294200335055">Omogućuje trajni pristup vašim podacima na ovoj web-lokaciji</translation>
 <translation id="7191063546666816478">Neki podržani linkovi će se i dalje otvarati u aplikacijama <ph name="APP_NAME" />, <ph name="APP_NAME_2" />, <ph name="APP_NAME_3" /> i njih još <ph name="NUMBER_OF_OTHER_APPS" />.</translation>
 <translation id="7191631508323321927">Hodnik</translation>
 <translation id="7191632649590906354">Članovi porodice sada mogu koristiti vaše korisničko ime i lozinku kada koriste Google upravitelj lozinki. Recite im da odu na <ph name="WEBSITE" /> da se prijave.</translation>
@@ -6819,7 +6819,6 @@ Fajl ključa: <ph name="KEY_FILE" />
 <translation id="8387361103813440603">Nije dozvoljen pregled vaše lokacije</translation>
 <translation id="8387617938027387193">Potvrdite identitet</translation>
 <translation id="8389492867173948260">Omogućite ovu ekstenziju da čitate i izmijenite sve svoje podatke na web lokacijama koje posjetite:</translation>
-<translation id="8389638407792712197">Otvori novi prozor</translation>
 <translation id="8390449457866780408">Server je nedostupan.</translation>
 <translation id="8391172837960094276">Da pregledate lozinke i upravljate njima, <ph name="BEGIN_LINK" />potvrdite identitet<ph name="END_LINK" />.</translation>
 <translation id="8391218455464584335">Vinil</translation>

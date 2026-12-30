@@ -8451,11 +8451,6 @@ Als je dit beleid instelt op een lege lijst of niet instelt, zijn er geen URL's 
 <translation id="6254498834449523938">Gebruiker niet toestaan Safe Browsing-waarschuwingen over te slaan</translation>
 <translation id="625580680776945310">De modus voor hoge efficiëntie wordt aangezet.</translation>
 <translation id="6258314216623064461">Instellingen voor Help me met schrijven</translation>
-<translation id="6258502079038650092">Bepaalt of gebruikers Chrome for Testing mogen gebruiken.
-
-      Als je dit beleid toepast of niet instelt, kunnen gebruikers Chrome for Testing installeren en uitvoeren.
-
-      Als je dit beleid niet toepast, kunnen gebruikers Chrome for Testing niet uitvoeren. Gebruikers kunnen Chrome for Testing nog steeds installeren, maar de functie wordt niet uitgevoerd met de profielen waarvoor dit beleid niet wordt toegepast.</translation>
 <translation id="6258658183356534534">De GREASE-updatefunctie voor User-Agent Client Hints beheren.</translation>
 <translation id="6262668203803408414">Als je het beleid instelt op True, worden alle invoermethoden uit het beleid <ph name="ALLOWED_INPUT_METHODS_POLICY_NAME" /> aangezet in <ph name="PRODUCT_OS_NAME" />-sessies.
 Er kunnen geen andere invoermethoden worden aangezet in de gebruikerssessies.

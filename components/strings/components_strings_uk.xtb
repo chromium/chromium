@@ -1401,7 +1401,6 @@
 <translation id="3338095232262050444">Надійне</translation>
 <translation id="3339446062576134663">Хмара (Ash)</translation>
 <translation id="3340978935015468852">налаштування</translation>
-<translation id="3349610303043713601">Переглянути за допомогою ШІ</translation>
 <translation id="3349952286488694786">SRA2</translation>
 <translation id="3350450887151703713">Повторно відтворити останні 10 секунд</translation>
 <translation id="335809815767823">Експортовано</translation>
@@ -2691,7 +2690,6 @@
 <translation id="5457082343331641453">Додати в пошуковий запит</translation>
 <translation id="5458150163479425638">{CONTACT,plural, =0{<ph name="CONTACT_PREVIEW" />}=1{<ph name="CONTACT_PREVIEW" /> і ще <ph name="NUMBER_OF_ADDITIONAL_CONTACTS" />}one{<ph name="CONTACT_PREVIEW" /> і ще <ph name="NUMBER_OF_ADDITIONAL_CONTACTS" />}few{<ph name="CONTACT_PREVIEW" /> і ще <ph name="NUMBER_OF_ADDITIONAL_CONTACTS" />}many{<ph name="CONTACT_PREVIEW" /> і ще <ph name="NUMBER_OF_ADDITIONAL_CONTACTS" />}other{<ph name="CONTACT_PREVIEW" /> і ще <ph name="NUMBER_OF_ADDITIONAL_CONTACTS" />}}</translation>
 <translation id="5463625433003343978">Пошук пристроїв…</translation>
-<translation id="5465128270485645058">Щоб отримувати персоналізовані відповіді, автоматично надавайте доступ до відкритих вкладок у цьому вікні, якщо вони пов’язані з поточним ланцюжком.</translation>
 <translation id="5465724643247062031">Скло (непрозоре)</translation>
 <translation id="5466018172325111652">Не отримали код? <ph name="BEGIN_LINK" />Отримати новий<ph name="END_LINK" /></translation>
 <translation id="5466818462212249084">Додатки для оплати</translation>
@@ -2914,7 +2912,6 @@
 <translation id="5841007907672481419">З <ph name="TYPE_1" /></translation>
 <translation id="5843987376989109187">Ця мова ще не підтримується.
     <ph name="BEGIN_LINK" />Докладніше<ph name="END_LINK" /></translation>
-<translation id="5847430652732393677">Ваша організація відстежує мережевий трафік</translation>
 <translation id="5848445080378515710">Переглянувши замовлення, увійдіть в обліковий запис <ph name="BNPL_ISSUER_NAME" /> або створіть новий. Цей обліковий запис буде автоматично зв’язано в Google Гаманці.</translation>
 <translation id="5848916806551637625">Рахунок Pix буде зв’язано з обліковим записом <ph name="ACCOUNT_EMAIL" />. Щоб вимкнути визначення коду Pix, перейдіть у <ph name="BEGIN_LINK1" />налаштування Chrome<ph name="END_LINK1" />.</translation>
 <translation id="5851548754964597211">Список вкладок</translation>

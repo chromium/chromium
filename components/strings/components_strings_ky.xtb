@@ -1401,7 +1401,6 @@
 <translation id="3338095232262050444">Корголгон</translation>
 <translation id="3339446062576134663">Булут (Боз)</translation>
 <translation id="3340978935015468852">жөндөөлөр</translation>
-<translation id="3349610303043713601">ЖИ менен карап чыгуу</translation>
 <translation id="3349952286488694786">SRA2</translation>
 <translation id="3350450887151703713">10 секундду кайталоо</translation>
 <translation id="335809815767823">Экспорттолду</translation>
@@ -2690,7 +2689,6 @@
 <translation id="5457082343331641453">Издөө сурамына кошуу</translation>
 <translation id="5458150163479425638">{CONTACT,plural, =0{<ph name="CONTACT_PREVIEW" />}=1{<ph name="CONTACT_PREVIEW" /> жана дагы <ph name="NUMBER_OF_ADDITIONAL_CONTACTS" /> байланыш}other{<ph name="CONTACT_PREVIEW" /> жана дагы <ph name="NUMBER_OF_ADDITIONAL_CONTACTS" /> байланыш}}</translation>
 <translation id="5463625433003343978">Түзмөктөр изделүүдө…</translation>
-<translation id="5465128270485645058">Кыйла пайдалуу жоопторду алып туруу үчүн ушул терезедеги ачык өтмөктөр ушул маекке тийиштүү болсо, автоматтык түрдө бөлүшүүгө уруксат бериңиз.</translation>
 <translation id="5465724643247062031">Айнек (бүдөмүк)</translation>
 <translation id="5466018172325111652">Код жөнөтүлгөн жокпу? <ph name="BEGIN_LINK" />Жаңы код алуу<ph name="END_LINK" /></translation>
 <translation id="5466818462212249084">Төлөм колдонмолору</translation>
@@ -2913,7 +2911,6 @@
 <translation id="5841007907672481419"><ph name="TYPE_1" /> баштап</translation>
 <translation id="5843987376989109187">Бул тил азырынча колдоого алынбайт.
     <ph name="BEGIN_LINK" />Кеңири маалымат<ph name="END_LINK" /></translation>
-<translation id="5847430652732393677">Уюмуңуз тармак трафигин көзөмөлдөйт</translation>
 <translation id="5848445080378515710">Буйрутмаңызды карап чыккандан кийин, <ph name="BNPL_ISSUER_NAME" /> аккаунтуна кирип же түзүшүңүз керек. Бул аккаунт Google Капчык менен автоматтык түрдө байланыштырылат.</translation>
 <translation id="5848916806551637625">Pix аккаунту <ph name="ACCOUNT_EMAIL" /> менен байланыштырылат. Pix кодун аныктоону өчүрүү үчүн <ph name="BEGIN_LINK1" />Chrome параметрлерине<ph name="END_LINK1" /> өтүңүз.</translation>
 <translation id="5851548754964597211">Өтмөк тизмеси</translation>

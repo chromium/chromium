@@ -74,7 +74,6 @@
 <translation id="1070357312245925724">Acceso directo de navegación</translation>
 <translation id="1070705170564860382">Abriendo en otro navegador en <ph name="COUNTDOWN_SECONDS" /> segundos</translation>
 <translation id="1071661533099313342">Vistas separadas</translation>
-<translation id="1075535527496902840">Aún no hay pestañas recientes</translation>
 <translation id="1076176485976385390">Navegar páginas con un cursor de texto</translation>
 <translation id="1076730357641144594">Puedes ver y administrar las llaves de acceso guardadas en <ph name="GOOGLE_PASSWORD_MANAGER" /></translation>
 <translation id="1076818208934827215">Microsoft Internet Explorer</translation>
@@ -468,7 +467,6 @@ Puedes revisar las contraseñas en cualquier momento, en <ph name="GOOGLE_PASSWO
 <translation id="1500297251995790841">Dispositivo desconocido [<ph name="VENDOR_ID" />:<ph name="PRODUCT_ID" />]</translation>
 <translation id="1500801317528437432">Más información sobre las Apps de Chrome no compatibles</translation>
 <translation id="1501480321619201731">Borrar grupo</translation>
-<translation id="1501778651322630490">Las pestañas que visitaste recientemente en tus dispositivos aparecen aquí</translation>
 <translation id="150411034776756821">Quitar <ph name="SITE" /></translation>
 <translation id="1504253885059472207">Fijar vista dividida</translation>
 <translation id="1505494256539862015">exportar contraseñas</translation>
@@ -2042,6 +2040,7 @@ Puedes revisar las contraseñas en cualquier momento, en <ph name="GOOGLE_PASSWO
 <translation id="3224803532980286809">Google solo verá lo que tú puedes ver</translation>
 <translation id="3225741048815287955"><ph name="BEGIN_BOLD_1" />Las pestañas se comparten para brindar respuestas más pertinentes.<ph name="END_BOLD_1" /> Google usa el contenido y la URL de las pestañas compartidas. La pestaña actual se comparte en los chats nuevos. Puedes cambiar este parámetro de configuración en cualquier momento. <ph name="BEGIN_BOLD_2" />Los datos de tu organización se mantienen privados y seguros.<ph name="END_BOLD_2" /> No se usarán para mejorar los modelos de IA generativa.</translation>
 <translation id="3226249862705569834">Sensores en uso</translation>
+<translation id="3226991577105957773"><ph name="COUNT" /> más</translation>
 <translation id="3227137524299004712">Micrófono</translation>
 <translation id="3227701057281907159">Aplicando parches</translation>
 <translation id="3228962656492373217">Cerrar las pestañas de abajo</translation>
@@ -6805,7 +6804,6 @@ Mantén el archivo de clave en un lugar seguro. Debes crear las nuevas versiones
 <translation id="8387361103813440603">No puede ver tu ubicación</translation>
 <translation id="8387617938027387193">Verifica que eres tú</translation>
 <translation id="8389492867173948260">Permitir que esta extensión lea y cambie todos tus datos en los sitios web que visitas:</translation>
-<translation id="8389638407792712197">Abrir una ventana nueva</translation>
 <translation id="8390449457866780408">El servidor no está disponible.</translation>
 <translation id="8391172837960094276">Para ver y administrar tus contraseñas, <ph name="BEGIN_LINK" />verifica tu identidad<ph name="END_LINK" />.</translation>
 <translation id="8391218455464584335">Vinilo</translation>

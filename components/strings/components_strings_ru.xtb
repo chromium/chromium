@@ -1400,7 +1400,6 @@
 <translation id="3338095232262050444">Защищено</translation>
 <translation id="3339446062576134663">Облако (Ash)</translation>
 <translation id="3340978935015468852">настройки</translation>
-<translation id="3349610303043713601">Поиск с помощью ИИ</translation>
 <translation id="3349952286488694786">SRA2</translation>
 <translation id="3350450887151703713">Перемотать на 10 секунд назад</translation>
 <translation id="335809815767823">Экспорт завершен</translation>
@@ -2690,7 +2689,6 @@
 <translation id="5457082343331641453">Дополните запрос</translation>
 <translation id="5458150163479425638">{CONTACT,plural, =0{<ph name="CONTACT_PREVIEW" />}=1{<ph name="CONTACT_PREVIEW" /> и ещё <ph name="NUMBER_OF_ADDITIONAL_CONTACTS" /> контакт}one{<ph name="CONTACT_PREVIEW" /> и ещё <ph name="NUMBER_OF_ADDITIONAL_CONTACTS" /> контакт}few{<ph name="CONTACT_PREVIEW" /> и ещё <ph name="NUMBER_OF_ADDITIONAL_CONTACTS" /> контакта}many{<ph name="CONTACT_PREVIEW" /> и ещё <ph name="NUMBER_OF_ADDITIONAL_CONTACTS" /> контактов}other{<ph name="CONTACT_PREVIEW" /> и ещё <ph name="NUMBER_OF_ADDITIONAL_CONTACTS" /> контакта}}</translation>
 <translation id="5463625433003343978">Поиск устройств…</translation>
-<translation id="5465128270485645058">Чтобы получать более полезные ответы, разрешите автоматически делиться открытыми вкладками в этом окне, если они связаны с текущим чатом.</translation>
 <translation id="5465724643247062031">Стекло (непрозрачное)</translation>
 <translation id="5466018172325111652">Вам не пришел код? <ph name="BEGIN_LINK" />Получить новый<ph name="END_LINK" /></translation>
 <translation id="5466818462212249084">Платежные приложения</translation>
@@ -2913,7 +2911,6 @@
 <translation id="5841007907672481419">Источник: <ph name="TYPE_1" /></translation>
 <translation id="5843987376989109187">Этот язык пока не поддерживается.
     <ph name="BEGIN_LINK" />Подробнее…<ph name="END_LINK" /></translation>
-<translation id="5847430652732393677">Ваша организация отслеживает сетевой трафик.</translation>
 <translation id="5848445080378515710">После проверки заказа войдите в аккаунт <ph name="BNPL_ISSUER_NAME" /> или создайте его. Этот аккаунт будет автоматически связан с Google Кошельком.</translation>
 <translation id="5848916806551637625">Аккаунт Pix будет связан с <ph name="ACCOUNT_EMAIL" />. Чтобы отключить распознавание кода Pix, перейдите в <ph name="BEGIN_LINK1" />настройки Chrome<ph name="END_LINK1" />.</translation>
 <translation id="5851548754964597211">Список вкладок</translation>

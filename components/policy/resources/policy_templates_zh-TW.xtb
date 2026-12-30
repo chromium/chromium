@@ -8295,11 +8295,6 @@ IP 位址空間覆寫有兩種形式：
 <translation id="6254498834449523938">不允許使用者略過安全瀏覽警告</translation>
 <translation id="625580680776945310">系統將啟用高效率模式。</translation>
 <translation id="6258314216623064461">「幫我寫」設定</translation>
-<translation id="6258502079038650092">控管使用者能否使用 Chrome for Testing。
-
-      如果將這項政策設為啟用或未設定，使用者將可安裝並執行 Chrome for Testing。
-
-      如果將這項政策設為停用，使用者就無法執行 Chrome for Testing。雖然使用者仍可安裝 Chrome for Testing，但無法在這項政策設為停用的設定檔上執行。</translation>
 <translation id="6258658183356534534">控制 User-Agent Client Hints GREASE Update 功能。</translation>
 <translation id="6262668203803408414">如果將這項政策設為 True，<ph name="PRODUCT_OS_NAME" /> 工作階段中就會強制啟用 <ph name="ALLOWED_INPUT_METHODS_POLICY_NAME" /> 政策允許的所有輸入法。
 使用者工作階段中無法啟用其他輸入法。
@@ -9463,6 +9458,9 @@ Origin-Agent-Cluster HTTP 標頭會控制文件要在 origin-keyed 代理程式�
 如果設為「delete」，系統會刪除現有的本機檔案。</translation>
 <translation id="6969949359984470271">禁止 Kiosk 網頁應用程式離線</translation>
 <translation id="6972540544240464302">選取工作排程器設定</translation>
+<translation id="6973944533741658436">你可以透過這項政策，指定支援 <ph name="HTTP_NEGOTIATE" /> 驗證 (例如 Kerberos 驗證) 的 Android 驗證應用程式所提供的帳戶類型。驗證應用程式的供應商應可提供這類資訊。詳情請參閱 Chromium 專案 (https://www.chromium.org/developers/design-documents/http-authentication/writing-a-spnego-authenticator-for-chrome-on-android/)。
+
+      如果未設定這項政策，系統會關閉 Android 裝置上的 <ph name="HTTP_NEGOTIATE" /> 驗證功能。</translation>
 <translation id="6975533677426693807">一律使用內部 PDF 檢視器開啟 PDF 檔案</translation>
 <translation id="6986172482189158664">瀏覽資料生命週期設定</translation>
 <translation id="6988791975283483023">停用 WiFi</translation>

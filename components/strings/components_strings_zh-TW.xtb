@@ -249,7 +249,7 @@
 <translation id="1407135791313364759">全部開啟</translation>
 <translation id="1408787208417187241">三釘 (頂端)</translation>
 <translation id="1410306713026702438"><ph name="SUGGESTION_TITLE" />，<ph name="SUGGESTION_DESCRIPTION" />，<ph name="SUGGESTION_TYPE" />。「<ph name="GROUP_HEADER" />」群組的第 <ph name="MATCH_POSITION" /> 個項目，共 <ph name="NUM_MATCHES_IN_GROUP" /> 個項目。</translation>
-<translation id="1410365862999780287">這部裝置的其他使用者不會看到你的活動，瀏覽網路時更能保障隱私。無痕模式不會影響網站與相關服務 (包括 Google) 收集資料的方式。系統依然會儲存下載內容、書籤及閱讀清單中的項目。</translation>
+<translation id="1410365862999780287">這部裝置的其他使用者不會看到你的活動，瀏覽網路時更能保障隱私。無痕模式不會影響造訪網站與相關服務 (包括 Google) 蒐集資料的方式。系統依然會儲存下載內容、書籤及閱讀清單項目。</translation>
 <translation id="1410941016594047814">Envelope Invite</translation>
 <translation id="1413235258620101697">為加快結帳速度，這張卡片的驗證碼會加密儲存在 Google 錢包中</translation>
 <translation id="1413809658975081374">隱私權設定發生錯誤</translation>
@@ -508,7 +508,7 @@
 <translation id="1838374766361614909">清除搜尋</translation>
 <translation id="1839331950812095887">用幾個字詞歸納想法</translation>
 <translation id="1839551713262164453">發生錯誤，政策值驗證失敗</translation>
-<translation id="184153295865602321">使用自動填入功能付款時，建議一律使用指紋、臉孔或其他螢幕鎖定功能驗證，多添一層防護</translation>
+<translation id="184153295865602321">使用自動填入功能付款時，請一律用指紋、臉孔或其他螢幕鎖定方式驗證，多添一層防護</translation>
 <translation id="1842969606798536927">支付</translation>
 <translation id="184517536440397176">你必須取得家長或監護人許可，才能造訪這個網站。在你向他們提出要求前，我們必須先確認你的身分。</translation>
 <translation id="1846432862466000825">塑膠 (典藏用)</translation>
@@ -675,7 +675,7 @@
 <translation id="2132825047782982803">下方搜尋引擎是以隨機方式排列，你隨時可以變更預設設定。</translation>
 <translation id="2134584557120247184">機票</translation>
 <translation id="2137891579555018930">正在等待許可...</translation>
-<translation id="213826338245044447">行動版書籤</translation>
+<translation id="213826338245044447">行動裝置書籤</translation>
 <translation id="2141000681034340397">編輯輸入內容</translation>
 <translation id="2141475438898772664">分 4 期或月付</translation>
 <translation id="214556005048008348">取消付款</translation>
@@ -1399,7 +1399,6 @@
 <translation id="3338095232262050444">安全</translation>
 <translation id="3339446062576134663">Cloud (Ash)</translation>
 <translation id="3340978935015468852">設定</translation>
-<translation id="3349610303043713601">使用 AI 瀏覽</translation>
 <translation id="3349952286488694786">SRA2</translation>
 <translation id="3350450887151703713">重播 10 秒</translation>
 <translation id="335809815767823">匯出完成</translation>
@@ -2103,7 +2102,7 @@
 <translation id="4477350412780666475">下一首曲目</translation>
 <translation id="4480760608050410381">MP4 影片</translation>
 <translation id="4489023393592172404">Envelope Kaku 4</translation>
-<translation id="4489977488133295402">先驗證身分再自動填入付款方式</translation>
+<translation id="4489977488133295402">驗證身分才能自動填入付款方式</translation>
 <translation id="4490717597759821841">A7</translation>
 <translation id="449126573531210296">使用 Google 帳戶為已同步的密碼加密</translation>
 <translation id="4493480324863638523">網址無效。網址必須採用標準架構，例如 http://example.com 或 https://example.com。</translation>
@@ -2250,7 +2249,7 @@
 <translation id="4749620353539006322">賺取最高回饋</translation>
 <translation id="4749924365937394956">伺服器驗證</translation>
 <translation id="4750671009706599284">這支手機</translation>
-<translation id="4750917950439032686">你傳送給這個網站的資訊 (例如密碼或信用卡號碼) 不會外洩。</translation>
+<translation id="4750917950439032686">你的資訊 (例如密碼或信用卡號碼) 傳送至這個網站時已加密。</translation>
 <translation id="4754461935447132332">禁止用於不安全的網站</translation>
 <translation id="4756501505996488486">PRC 16K</translation>
 <translation id="4757119894147311267">選取優惠碼欄位，即可查看並填入已儲存的優惠</translation>
@@ -2689,7 +2688,6 @@
 <translation id="5457082343331641453">加入搜尋字詞</translation>
 <translation id="5458150163479425638">{CONTACT,plural, =0{<ph name="CONTACT_PREVIEW" />}=1{「<ph name="CONTACT_PREVIEW" />」和另外 <ph name="NUMBER_OF_ADDITIONAL_CONTACTS" /> 項聯絡資訊}other{「<ph name="CONTACT_PREVIEW" />」和另外 <ph name="NUMBER_OF_ADDITIONAL_CONTACTS" /> 項聯絡資訊}}</translation>
 <translation id="5463625433003343978">正在尋找裝置…</translation>
-<translation id="5465128270485645058">自動分享此視窗中與對話相關的開啟分頁，讓回覆更貼近需求。</translation>
 <translation id="5465724643247062031">玻璃 (不透明)</translation>
 <translation id="5466018172325111652">沒有收到動態密碼嗎？<ph name="BEGIN_LINK" />取得新的動態密碼<ph name="END_LINK" /></translation>
 <translation id="5466818462212249084">付款應用程式</translation>
@@ -2753,7 +2751,7 @@
 <translation id="555037537507405574">進階印表機功能</translation>
 <translation id="555146886889455303">JPEG 圖片</translation>
 <translation id="5551890439174915351">100 x 200 公釐</translation>
-<translation id="5554520618550346933">如果你使用的密碼已公布在網路上，Chrome 就會發出警告。在比對過程中，系統會加密你的密碼和使用者名稱，因此任何人 (包括 Google) 都無法讀取。</translation>
+<translation id="5554520618550346933">如果你使用的密碼已公布在網路上，Chrome 就會發出警告。在這項檢查過程中，系統會加密你的密碼和使用者名稱，因此任何人 (包括 Google) 都無法讀取。</translation>
 <translation id="5556459405103347317">重新載入</translation>
 <translation id="5559311991468302423">刪除地址</translation>
 <translation id="5561747310506483298">身分證件</translation>
@@ -2912,7 +2910,6 @@
 <translation id="5841007907672481419">來自 <ph name="TYPE_1" /></translation>
 <translation id="5843987376989109187">目前尚不支援這個語言。
     <ph name="BEGIN_LINK" />瞭解詳情<ph name="END_LINK" /></translation>
-<translation id="5847430652732393677">貴機構會監控網路流量</translation>
 <translation id="5848445080378515710">確認訂單後，你必須登入「<ph name="BNPL_ISSUER_NAME" />」或建立帳戶。這個帳戶會自動連結至 Google 錢包。</translation>
 <translation id="5848916806551637625">Pix 帳戶將連結到 <ph name="ACCOUNT_EMAIL" />。如要關閉 Pix 碼偵測功能，請前往 <ph name="BEGIN_LINK1" />Chrome 設定<ph name="END_LINK1" />。</translation>
 <translation id="5851548754964597211">分頁清單</translation>
@@ -3297,7 +3294,7 @@
 <translation id="6453646205942063831">系統會使用你開啟的分頁標題和網址，提供相關建議</translation>
 <translation id="6456955391422100996">已移除廣告。</translation>
 <translation id="6457206614190510200">騎馬訂</translation>
-<translation id="6458519747993638565">目前在線上</translation>
+<translation id="6458519747993638565">使用中</translation>
 <translation id="6458606150257356946">仍要貼上</translation>
 <translation id="6462438303393708881">取消上傳</translation>
 <translation id="6464094930452079790">圖片</translation>
@@ -4027,7 +4024,7 @@
 <translation id="7684683146428206649">金屬</translation>
 <translation id="7684817988830401358">「刪除瀏覽資料」按鈕，啟動後即可在 Chrome 設定中刪除瀏覽記錄、Cookie、快取和其他資料</translation>
 <translation id="7684928361160505327">{0,plural, =1{「<ph name="FILE_NAME" />」因政策而遭封鎖}other{這 <ph name="FILE_COUNT" /> 個檔案因政策而遭封鎖}}</translation>
-<translation id="7687186412095877299">在付款表單中填入已儲存的付款方式</translation>
+<translation id="7687186412095877299">在付款表單填入已儲存的付款方式</translation>
 <translation id="7687305263118037187">重試逾時</translation>
 <translation id="7689605946980652287">正在將檔案上傳至 Microsoft OneDrive</translation>
 <translation id="7690647519407127574">Oufuku Hagaki (回郵明信片)</translation>
@@ -4188,7 +4185,7 @@
 <translation id="7953236668995583915">重新載入這個頁面，將更新後的設定套用到此網站</translation>
 <translation id="7953569069500808819">邊緣裝訂 (右側)</translation>
 <translation id="7955105108888461311">當面詢問</translation>
-<translation id="7956713633345437162">行動版書籤</translation>
+<translation id="7956713633345437162">行動裝置書籤</translation>
 <translation id="7961015016161918242">一律不要</translation>
 <translation id="7961493403319780137">進一步瞭解這項功能 - 自動填入 Gmail 提供的驗證碼</translation>
 <translation id="7962467575542381659">平台機器</translation>

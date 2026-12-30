@@ -74,7 +74,6 @@
 <translation id="1070357312245925724">Shkurtorja e navigimit</translation>
 <translation id="1070705170564860382">Po hapet në shfletuesin alternativ në <ph name="COUNTDOWN_SECONDS" /> sekonda</translation>
 <translation id="1071661533099313342">Ndaj pamjet</translation>
-<translation id="1075535527496902840">Nuk ka ende skeda të fundit</translation>
 <translation id="1076176485976385390">Navigoji faqet me një kursor teksti</translation>
 <translation id="1076730357641144594">Mund të shohësh dhe menaxhosh çelësat e kalimit të ruajtur te "<ph name="GOOGLE_PASSWORD_MANAGER" />"</translation>
 <translation id="1076818208934827215">Microsoft Internet Explorer</translation>
@@ -468,7 +467,6 @@ Kontrolloji fjalëkalimet e tua në çdo kohë te <ph name="GOOGLE_PASSWORD_MANA
 <translation id="1500297251995790841">Pajisje e panjohur [<ph name="VENDOR_ID" />:<ph name="PRODUCT_ID" />]</translation>
 <translation id="1500801317528437432">Mëso më shumë rreth aplikacioneve të pambështetura të Chrome</translation>
 <translation id="1501480321619201731">Fshi grupin</translation>
-<translation id="1501778651322630490">Skedat që ke vizituar së fundi në të gjitha pajisjet e tua shfaqen këtu</translation>
 <translation id="150411034776756821">Hiq <ph name="SITE" /></translation>
 <translation id="1504253885059472207">Gozhdo pamjen e ndarë</translation>
 <translation id="1505494256539862015">të eksportojë fjalëkalimet</translation>
@@ -2042,6 +2040,7 @@ Për ndihmë lidhur me zgjidhjen e problemeve të transmetimit, drejtohu te <ph 
 <translation id="3224803532980286809">Google do të shikojë vetëm atë që është e dukshme për ty</translation>
 <translation id="3225741048815287955"><ph name="BEGIN_BOLD_1" />Skedat ndahen për përgjigje më të përshtatshme.<ph name="END_BOLD_1" /> Google përdor përmbajtjen dhe URL-në e skedave të ndara. Skeda jote aktuale ndahet në bisedat e reja. Mund ta ndryshosh këtë cilësim në çdo kohë. <ph name="BEGIN_BOLD_2" />Të dhënat e organizatës sate janë private dhe të sigurta.<ph name="END_BOLD_2" /> Ato nuk do të përdoren për të përmirësuar modelet e IA-së gjeneruese.</translation>
 <translation id="3226249862705569834">Sensorët në përdorim</translation>
+<translation id="3226991577105957773">+<ph name="COUNT" /> më shumë</translation>
 <translation id="3227137524299004712">Mikrofoni</translation>
 <translation id="3227701057281907159">Po korrigjohet</translation>
 <translation id="3228962656492373217">Mbyll skedat më poshtë</translation>
@@ -5691,6 +5690,7 @@ Ke edhe # fjalëkalime të tjera të komprometuara. "Menaxheri i fjalëkalimeve 
 <translation id="7188508872042490670">Të dhënat e sajteve në pajisje</translation>
 <translation id="7188755083797868960">Hap modalitetin e leximit më shpejt me një shkurtore. Shtyp Alt + Shift + R për të aktivizuar/çaktivizuar modalitetin e leximit.</translation>
 <translation id="7189234443051076392">Sigurohu që ka hapësirë ​​të mjaftueshme në pajisjen tënde</translation>
+<translation id="7189780294200335055">Jep qasje të përhershme te të dhënat e tua në këtë sajt</translation>
 <translation id="7191063546666816478">Disa lidhje të mbështetura do të vazhdojnë të hapen në <ph name="APP_NAME" />, <ph name="APP_NAME_2" />, <ph name="APP_NAME_3" /> dhe <ph name="NUMBER_OF_OTHER_APPS" /> aplikacione të tjera.</translation>
 <translation id="7191631508323321927">Korridor</translation>
 <translation id="7191632649590906354">Anëtarët e familjes mund të përdorin tani emrin e përdoruesit dhe fjalëkalimin tënd kur përdorin "Menaxherin e fjalëkalimeve të Google". Thuaju që të shkojnë te <ph name="WEBSITE" /> për t'u identifikuar.</translation>
@@ -6802,7 +6802,6 @@ Mbaje skedarin e çelësit tënd në një vend të sigurt. Do të të duhet për
 <translation id="8387361103813440603">Nuk lejohen të shikojnë vendndodhjen tënde</translation>
 <translation id="8387617938027387193">Verifiko që je ti</translation>
 <translation id="8389492867173948260">Lejo që kjo shtesë të lexojë dhe të ndryshojë të gjitha të dhënat në faqet që viziton:</translation>
-<translation id="8389638407792712197">Hap dritaren e re</translation>
 <translation id="8390449457866780408">Serveri është jashtë shërbimit.</translation>
 <translation id="8391172837960094276">Për të shikuar dhe menaxhuar fjalëkalimet e tua, <ph name="BEGIN_LINK" />verifiko që je ti<ph name="END_LINK" />.</translation>
 <translation id="8391218455464584335">Disk gramafoni</translation>

@@ -1401,7 +1401,6 @@ Uruchamianie aplikacji może potrwać dłużej niż zwykle.</translation>
 <translation id="3338095232262050444">Bezpieczna</translation>
 <translation id="3339446062576134663">Chmura (Ash)</translation>
 <translation id="3340978935015468852">ustawienia</translation>
-<translation id="3349610303043713601">Przeglądaj z pomocą AI</translation>
 <translation id="3349952286488694786">SRA2</translation>
 <translation id="3350450887151703713">Przewiń do tyłu o 10 sekund</translation>
 <translation id="335809815767823">Wyeksportowano</translation>
@@ -2691,7 +2690,6 @@ Uruchamianie aplikacji może potrwać dłużej niż zwykle.</translation>
 <translation id="5457082343331641453">Dodaj do wyszukiwania</translation>
 <translation id="5458150163479425638">{CONTACT,plural, =0{<ph name="CONTACT_PREVIEW" />}=1{<ph name="CONTACT_PREVIEW" /> i jeszcze <ph name="NUMBER_OF_ADDITIONAL_CONTACTS" />}few{<ph name="CONTACT_PREVIEW" /> i jeszcze <ph name="NUMBER_OF_ADDITIONAL_CONTACTS" />}many{<ph name="CONTACT_PREVIEW" /> i jeszcze <ph name="NUMBER_OF_ADDITIONAL_CONTACTS" />}other{<ph name="CONTACT_PREVIEW" /> i jeszcze <ph name="NUMBER_OF_ADDITIONAL_CONTACTS" />}}</translation>
 <translation id="5463625433003343978">Szukam urządzeń...</translation>
-<translation id="5465128270485645058">Otrzymuj lepiej dopasowane odpowiedzi dzięki automatycznemu udostępnianiu otwartych kart w tym oknie, jeśli są powiązane z tym wątkiem.</translation>
 <translation id="5465724643247062031">Szkło (nieprzezroczyste)</translation>
 <translation id="5466018172325111652">Kod nie dotarł? <ph name="BEGIN_LINK" />Uzyskaj nowy kod<ph name="END_LINK" /></translation>
 <translation id="5466818462212249084">Aplikacje płatnicze</translation>
@@ -2914,7 +2912,6 @@ Uruchamianie aplikacji może potrwać dłużej niż zwykle.</translation>
 <translation id="5841007907672481419">Źródło: <ph name="TYPE_1" /></translation>
 <translation id="5843987376989109187">Ten język nie jest jeszcze obsługiwany.
     <ph name="BEGIN_LINK" />Więcej informacji<ph name="END_LINK" /></translation>
-<translation id="5847430652732393677">Twoja organizacja monitoruje ruch w sieci</translation>
 <translation id="5848445080378515710">Po sprawdzeniu zamówienia musisz zalogować się na konto <ph name="BNPL_ISSUER_NAME" /> lub je utworzyć. To konto zostanie automatycznie połączone w Portfelu Google.</translation>
 <translation id="5848916806551637625">Konto Pix zostanie połączone z adresem <ph name="ACCOUNT_EMAIL" />. Aby wyłączyć wykrywanie kodu Pix, otwórz <ph name="BEGIN_LINK1" />Ustawienia Chrome<ph name="END_LINK1" />.</translation>
 <translation id="5851548754964597211">Lista kart</translation>

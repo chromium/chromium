@@ -1402,7 +1402,6 @@
 <translation id="3338095232262050444">Бяспечны сайт</translation>
 <translation id="3339446062576134663">Воблака (Ash)</translation>
 <translation id="3340978935015468852">налады</translation>
-<translation id="3349610303043713601">Праглядзець з дапамогай AI</translation>
 <translation id="3349952286488694786">SRA2</translation>
 <translation id="3350450887151703713">Пераматаць на 10 секунд назад</translation>
 <translation id="335809815767823">Экспарт завершаны</translation>
@@ -2690,7 +2689,6 @@
 <translation id="5457082343331641453">Дадайце да пошукавага запыту</translation>
 <translation id="5458150163479425638">{CONTACT,plural, =0{<ph name="CONTACT_PREVIEW" />}=1{<ph name="CONTACT_PREVIEW" /> і яшчэ <ph name="NUMBER_OF_ADDITIONAL_CONTACTS" />}one{<ph name="CONTACT_PREVIEW" /> і яшчэ <ph name="NUMBER_OF_ADDITIONAL_CONTACTS" />}few{<ph name="CONTACT_PREVIEW" /> і яшчэ <ph name="NUMBER_OF_ADDITIONAL_CONTACTS" />}many{<ph name="CONTACT_PREVIEW" /> і яшчэ <ph name="NUMBER_OF_ADDITIONAL_CONTACTS" />}other{<ph name="CONTACT_PREVIEW" /> і яшчэ <ph name="NUMBER_OF_ADDITIONAL_CONTACTS" />}}</translation>
 <translation id="5463625433003343978">Ідзе пошук прылад...</translation>
-<translation id="5465128270485645058">Абагульвайце адкрытыя ўкладкі ў гэтым акне, калі яны звязаны з гэтым ланцужком, і атрымлівайце больш персаналізаваныя адказы.</translation>
 <translation id="5465724643247062031">Непразрыстае шкло</translation>
 <translation id="5466018172325111652">Не атрымалі код? Паспрабуйце <ph name="BEGIN_LINK" />атрымаць новы<ph name="END_LINK" /></translation>
 <translation id="5466818462212249084">Плацежныя праграмы</translation>
@@ -2913,7 +2911,6 @@
 <translation id="5841007907672481419">Крыніца: <ph name="TYPE_1" /></translation>
 <translation id="5843987376989109187">Гэта мова пакуль што не падтрымліваецца.
     <ph name="BEGIN_LINK" />Даведацца больш<ph name="END_LINK" /></translation>
-<translation id="5847430652732393677">Ваша арганізацыя адсочвае сеткавы трафік</translation>
 <translation id="5848445080378515710">Пасля таго як вы прагледзіце заказ, трэба будзе ўвайсці ва ўліковы запіс сэрвісу "<ph name="BNPL_ISSUER_NAME" />" або стварыць новы, калі ў вас яго няма. Гэты ўліковы запіс будзе аўтаматычна прывязаны ў Google Кашальку.</translation>
 <translation id="5848916806551637625">Уліковы запіс Pix будзе прывязаны да ўліковага запісу <ph name="ACCOUNT_EMAIL" />. Каб выключыць выяўленне кода Pix, перайдзіце ў <ph name="BEGIN_LINK1" />налады Chrome<ph name="END_LINK1" />.</translation>
 <translation id="5851548754964597211">Спіс укладак</translation>

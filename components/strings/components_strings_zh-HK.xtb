@@ -1401,7 +1401,6 @@
 <translation id="3338095232262050444">安全</translation>
 <translation id="3339446062576134663">雲端 (Ash)</translation>
 <translation id="3340978935015468852">設定</translation>
-<translation id="3349610303043713601">使用 AI 瀏覽</translation>
 <translation id="3349952286488694786">SRA2</translation>
 <translation id="3350450887151703713">重播 10 秒</translation>
 <translation id="335809815767823">匯出咗</translation>
@@ -2690,7 +2689,6 @@
 <translation id="5457082343331641453">加入更多搜尋字詞</translation>
 <translation id="5458150163479425638">{CONTACT,plural, =0{<ph name="CONTACT_PREVIEW" />}=1{「<ph name="CONTACT_PREVIEW" />」和另外 <ph name="NUMBER_OF_ADDITIONAL_CONTACTS" /> 項聯絡資料}other{「<ph name="CONTACT_PREVIEW" />」和另外 <ph name="NUMBER_OF_ADDITIONAL_CONTACTS" /> 項聯絡資料}}</translation>
 <translation id="5463625433003343978">正在尋找裝置…</translation>
-<translation id="5465128270485645058">如果此視窗中開啟的分頁與此對話串相關，便自動分享以獲得更合適的答覆。</translation>
 <translation id="5465724643247062031">玻璃 (不透明)</translation>
 <translation id="5466018172325111652">沒有收到驗證碼嗎？<ph name="BEGIN_LINK" />取得新的驗證碼<ph name="END_LINK" /></translation>
 <translation id="5466818462212249084">付款應用程式</translation>
@@ -2913,7 +2911,6 @@
 <translation id="5841007907672481419">來自 <ph name="TYPE_1" /></translation>
 <translation id="5843987376989109187">目前不支援此語言。
     <ph name="BEGIN_LINK" />瞭解詳情<ph name="END_LINK" /></translation>
-<translation id="5847430652732393677">你的機構會監察網絡流量</translation>
 <translation id="5848445080378515710">檢查訂單後，你必須登入或建立 <ph name="BNPL_ISSUER_NAME" /> 帳戶。此帳戶會自動連結至「Google 錢包」。</translation>
 <translation id="5848916806551637625">Pix 帳戶會連結 <ph name="ACCOUNT_EMAIL" />。如要關閉 Pix 代碼偵測，請前往 <ph name="BEGIN_LINK1" />Chrome 設定<ph name="END_LINK1" />。</translation>
 <translation id="5851548754964597211">分頁清單</translation>

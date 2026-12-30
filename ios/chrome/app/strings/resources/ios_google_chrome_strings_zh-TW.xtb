@@ -180,7 +180,7 @@
 <translation id="4925322001044117929">把 Chrome 設為 iPad 的預設瀏覽器</translation>
 <translation id="496747131578053942">Chrome 提示：使用 Google 智慧鏡頭搜尋你的視界</translation>
 <translation id="498985224078955265">如要將這個分頁傳送到另一部裝置，請在這兩部裝置上登入 Chrome。</translation>
-<translation id="5030102366287574140">Chrome 可防範資料侵害事件、封鎖不安全的網站或採取其他措施，協助提升網路安全。</translation>
+<translation id="5030102366287574140">Chrome 可確保安全，防範資料侵害事件、封鎖不安全的網站等。</translation>
 <translation id="5085038751173179818">登入這個網站和 Chrome，即可在所有裝置上存取書籤和其他設定。</translation>
 <translation id="5109169629909011627">查看 Chrome 書籤</translation>
 <translation id="5112925986883715005">查看 Chrome 閱讀清單</translation>
@@ -203,8 +203,8 @@
 <translation id="5460571915754665838">4. 選取「Chrome」</translation>
 <translation id="5492504007368565877">Google 密碼管理工具無法檢查你的密碼。</translation>
 <translation id="5527026824954593399">輕觸「在 Chrome 中使用 Google 地圖查看」。</translation>
-<translation id="5554520618550346933">如果你使用的密碼已公布在網路上，Chrome 就會發出警告。在比對過程中，系統會加密你的密碼和使用者名稱，因此任何人 (包括 Google) 都無法讀取。</translation>
-<translation id="5601180634394228718">如需其他會運用資料提升 Chrome 使用體驗的設定，請前往 <ph name="BEGIN_LINK" />Google 服務<ph name="END_LINK" />。</translation>
+<translation id="5554520618550346933">如果你使用的密碼已公布在網路上，Chrome 就會發出警告。在這項檢查過程中，系統會加密你的密碼和使用者名稱，因此任何人 (包括 Google) 都無法讀取。</translation>
+<translation id="5601180634394228718">如需瞭解更多設定，查看哪些會運用資料提升 Chrome 體驗，請前往 <ph name="BEGIN_LINK" />Google 服務<ph name="END_LINK" />。</translation>
 <translation id="5639704535586432836">請前往 [設定] &gt; [隱私權] &gt; [相機] &gt; [Google Chrome]，並開啟相機。</translation>
 <translation id="5642200033778930880">Google Chrome 無法在分割模式中使用你的相機</translation>
 <translation id="5661521615548540542">Google 密碼管理工具無法檢查所有密碼，請稍後再試。</translation>
@@ -274,7 +274,7 @@
 <translation id="7056826488869329999">在 Chrome 中開啟並執行安全檢查。</translation>
 <translation id="7067302528015227615">將 Chrome 設為預設瀏覽器，即可更輕鬆快速地切換應用程式。</translation>
 <translation id="7095110968493193530">儲存到 <ph name="EMAIL" /> 的 Google 密碼管理工具</translation>
-<translation id="7124339256045485976">確保使用最新版本的 Chrome</translation>
+<translation id="7124339256045485976">使用最新版本的 Chrome</translation>
 <translation id="7135936755418321901">如要與網站分享位置資訊，請輕觸「設定」，允許 Chrome 存取你的位置資訊。</translation>
 <translation id="7145599899567697473">在 Chrome 中儲存及自動填寫密碼</translation>
 <translation id="7161390184744336561">Google Chrome 版本過舊</translation>
@@ -385,7 +385,7 @@
 <translation id="8855781063981781621">如要停用 Chrome 的鎖定模式，請在 iPad 上將該模式關閉。</translation>
 <translation id="8857676124663337448">Google 密碼管理工具無法檢查所有密碼，請明天再試。</translation>
 <translation id="8865415417596392024">帳戶中的 Chrome 資料</translation>
-<translation id="8874688701962049679">可協助你充分運用 Chrome 的各項提示。</translation>
+<translation id="8874688701962049679">可協助你充分運用 Chrome。</translation>
 <translation id="8897749957032330183">密碼會儲存至這部裝置的 Google 密碼管理工具。</translation>
 <translation id="898288749595466683">無需再複製網址！將 Chrome 設為預設瀏覽器，即可直接載入網頁。</translation>
 <translation id="9004772704776174843">你已登出 Chrome</translation>

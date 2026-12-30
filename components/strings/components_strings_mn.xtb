@@ -1402,7 +1402,6 @@
 <translation id="3338095232262050444">Аюулгүй</translation>
 <translation id="3339446062576134663">Үүл (Үнсэн саарал)</translation>
 <translation id="3340978935015468852">тохиргоо</translation>
-<translation id="3349610303043713601">ХОУ-аар үзэх</translation>
 <translation id="3349952286488694786">SRA2</translation>
 <translation id="3350450887151703713">10 секунд дахин тоглуулах</translation>
 <translation id="335809815767823">Экспорт хийлээ</translation>
@@ -2692,7 +2691,6 @@
 <translation id="5457082343331641453">Хайлтдаа нэмэх</translation>
 <translation id="5458150163479425638">{CONTACT,plural, =0{<ph name="CONTACT_PREVIEW" />}=1{<ph name="CONTACT_PREVIEW" /> болон бусад <ph name="NUMBER_OF_ADDITIONAL_CONTACTS" />}other{<ph name="CONTACT_PREVIEW" /> болон бусад <ph name="NUMBER_OF_ADDITIONAL_CONTACTS" />}}</translation>
 <translation id="5463625433003343978">Төхөөрөмжүүдийг хайж байна...</translation>
-<translation id="5465128270485645058">Энэ цонхны нээлттэй таб энэ уялдаатай холбоотой бол автоматаар хуваалцаж илүү тохируулсан хариулт аваарай.</translation>
 <translation id="5465724643247062031">Шил (тунгалаг бус)</translation>
 <translation id="5466018172325111652">Кодоо хүлээн аваагүй юу? <ph name="BEGIN_LINK" />Шинэ код авах<ph name="END_LINK" /></translation>
 <translation id="5466818462212249084">Төлбөрийн апп</translation>
@@ -2915,7 +2913,6 @@
 <translation id="5841007907672481419"><ph name="TYPE_1" />-с</translation>
 <translation id="5843987376989109187">Энэ хэлийг одоогоор дэмждэггүй.
     <ph name="BEGIN_LINK" />Нэмэлт мэдээлэл авах<ph name="END_LINK" /></translation>
-<translation id="5847430652732393677">Танай байгууллага сүлжээний ачааллыг хянадаг</translation>
 <translation id="5848445080378515710">Та захиалгаа хянасны дараа <ph name="BNPL_ISSUER_NAME" /> бүртгэлд нэвтрэх эсвэл тухайн бүртгэлийг үүсгэх ёстой. Энэ бүртгэлийг Google Wallet-д автоматаар холбоно.</translation>
 <translation id="5848916806551637625">Pix бүртгэлийг <ph name="ACCOUNT_EMAIL" />-д холбоно. Pix код илрүүлэхийг унтраахын тулд <ph name="BEGIN_LINK1" />Chrome-н тохиргоо<ph name="END_LINK1" /> руу очно уу.</translation>
 <translation id="5851548754964597211">Цонхны жагсаалт</translation>

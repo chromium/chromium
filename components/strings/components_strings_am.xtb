@@ -1400,7 +1400,6 @@
 <translation id="3338095232262050444">ደህንነቱ የተጠበቀ ነው</translation>
 <translation id="3339446062576134663">ደመና (Ash)</translation>
 <translation id="3340978935015468852">ቅንብሮች</translation>
-<translation id="3349610303043713601">በሰው ሠራሽ አስተውሎት አስስ</translation>
 <translation id="3349952286488694786">SRA2</translation>
 <translation id="3350450887151703713">10 ሰከንዶችን ዳግም አጫውት</translation>
 <translation id="335809815767823">ወደ ውጭ ተልኳል</translation>
@@ -2690,7 +2689,6 @@
 <translation id="5457082343331641453">ወደ ፍለጋዎ ያክሉ</translation>
 <translation id="5458150163479425638">{CONTACT,plural, =0{<ph name="CONTACT_PREVIEW" />}=1{<ph name="CONTACT_PREVIEW" /> እና <ph name="NUMBER_OF_ADDITIONAL_CONTACTS" /> ተጨማሪ}one{<ph name="CONTACT_PREVIEW" /> እና <ph name="NUMBER_OF_ADDITIONAL_CONTACTS" /> ተጨማሪ}other{<ph name="CONTACT_PREVIEW" /> እና <ph name="NUMBER_OF_ADDITIONAL_CONTACTS" /> ተጨማሪ}}</translation>
 <translation id="5463625433003343978">መሣሪያዎችን በማግኘት ላይ...</translation>
-<translation id="5465128270485645058">በዚህ መስኮት ውስጥ ክፍት ትሮች ከዚህ ተከታታይ ጋር የሚዛመዱ ከሆነ በራስ-ሰር በማጋራት ይበልጥ የተበጁ ምላሾችን ያግኙ።</translation>
 <translation id="5465724643247062031">መስታወት (ብርሃን የማያሳልፍ)</translation>
 <translation id="5466018172325111652">ኮድ አልደረሰዎትም? <ph name="BEGIN_LINK" />አዲስ ኮድ ያግኙ<ph name="END_LINK" /></translation>
 <translation id="5466818462212249084">የክፍያዎች መተግበሪያ</translation>
@@ -2913,7 +2911,6 @@
 <translation id="5841007907672481419">ከ<ph name="TYPE_1" /></translation>
 <translation id="5843987376989109187">ይህ ቋንቋ ገና አይደገፍም።
     <ph name="BEGIN_LINK" />የበለጠ ለመረዳት<ph name="END_LINK" /></translation>
-<translation id="5847430652732393677">ድርጅትዎ የአውታረ መረብ ትራፊክን ይከታተላል</translation>
 <translation id="5848445080378515710">ትዕዛዝዎን ከገመገሙ በኋላ፣ በመለያ መግባት ወይም በ<ph name="BNPL_ISSUER_NAME" /> መለያ መፍጠር አለብዎት። ይህ መለያ በGoogle Wallet ውስጥ በራስ-ሰር ይገናኛል።</translation>
 <translation id="5848916806551637625">የPix መለያ ከ<ph name="ACCOUNT_EMAIL" /> ጋር ይገናኛል። የPix ኮድ ማወቂያን ለማጥፋት ወደ <ph name="BEGIN_LINK1" />Chrome ቅንብሮች<ph name="END_LINK1" /> ይሂዱ።</translation>
 <translation id="5851548754964597211">የትር ዝርዝር</translation>

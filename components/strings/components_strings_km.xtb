@@ -1404,7 +1404,6 @@
 <translation id="3338095232262050444">សុវត្ថិភាព</translation>
 <translation id="3339446062576134663">ពពក (ប្រផេះ)</translation>
 <translation id="3340978935015468852">ការកំណត់</translation>
-<translation id="3349610303043713601">រុករក​ដោយប្រើ AI</translation>
 <translation id="3349952286488694786">SRA2</translation>
 <translation id="3350450887151703713">ចាក់​ឡើងវិញ 10 វិនាទី</translation>
 <translation id="335809815767823">បាន​នាំចេញ</translation>
@@ -2695,7 +2694,6 @@
 <translation id="5457082343331641453">បញ្ចូលទៅការស្វែងរករបស់អ្នក</translation>
 <translation id="5458150163479425638">{CONTACT,plural, =0{<ph name="CONTACT_PREVIEW" />}=1{<ph name="CONTACT_PREVIEW" /> និង <ph name="NUMBER_OF_ADDITIONAL_CONTACTS" /> ទៀត}other{<ph name="CONTACT_PREVIEW" /> និង <ph name="NUMBER_OF_ADDITIONAL_CONTACTS" /> ទៀត}}</translation>
 <translation id="5463625433003343978">កំពុង​ស្វែងរក​ឧបករណ៍...</translation>
-<translation id="5465128270485645058">ទទួលបាន​ការឆ្លើយតប​កាន់តែមាន​លក្ខណៈ​ផ្ទាល់ខ្លួន​ដោយ​ចែករំលែក​ផ្ទាំង​ដែលបើក​ដោយ​ស្វ័យប្រវត្តិ​នៅក្នុង​វិនដូនេះ ប្រសិនបើ​ផ្ទាំង​ទាំងនោះ​ពាក់ព័ន្ធនឹង​កម្រងសារ​នេះ។</translation>
 <translation id="5465724643247062031">កញ្ចក់ (ស្រអាប់)</translation>
 <translation id="5466018172325111652">មិន​បាន​ទទួល​លេខកូដ​របស់​អ្នក​ឬ? <ph name="BEGIN_LINK" />យកលេខកូដថ្មី<ph name="END_LINK" /></translation>
 <translation id="5466818462212249084">កម្មវិធី​ទូទាត់ប្រាក់</translation>
@@ -2918,7 +2916,6 @@
 <translation id="5841007907672481419">ពី <ph name="TYPE_1" /></translation>
 <translation id="5843987376989109187">មិនទាន់​អាចប្រើ​ភាសានេះ​បាននៅ​ឡើយទេ។
     <ph name="BEGIN_LINK" />ស្វែងយល់បន្ថែម<ph name="END_LINK" /></translation>
-<translation id="5847430652732393677">ស្ថាប័ន​របស់អ្នក​ឃ្លាំមើល​ចរាចរណ៍​បណ្ដាញ</translation>
 <translation id="5848445080378515710">បន្ទាប់ពីអ្នក​ពិនិត្យមើល​ការបញ្ជាទិញ​របស់អ្នក​រួច អ្នកត្រូវតែ​ចូល ឬ​បង្កើត​គណនីជាមួយ <ph name="BNPL_ISSUER_NAME" />។ គណនីនេះ​នឹងត្រូវបាន​ភ្ជាប់​នៅក្នុង Google Wallet ដោយ​ស្វ័យប្រវត្តិ។</translation>
 <translation id="5848916806551637625">គណនី Pix នឹងត្រូវបានភ្ជាប់ជាមួយ <ph name="ACCOUNT_EMAIL" />។ ដើម្បីបិទ​ការចាប់ដឹង​កូដ Pix សូមចូល​ទៅកាន់ <ph name="BEGIN_LINK1" />"ការ​កំណត់ Chrome"<ph name="END_LINK1" />។</translation>
 <translation id="5851548754964597211">បញ្ជីផ្ទាំង</translation>

@@ -74,7 +74,6 @@
 <translation id="1070357312245925724">Navigationsgenvej</translation>
 <translation id="1070705170564860382">Åbner en alternativ browser om <ph name="COUNTDOWN_SECONDS" /> sekunder</translation>
 <translation id="1071661533099313342">Adskil visninger</translation>
-<translation id="1075535527496902840">Der er ingen nylige faner endnu</translation>
 <translation id="1076176485976385390">Naviger på sider med en tekstmarkør</translation>
 <translation id="1076730357641144594">Du kan se og administrere dine gemte adgangsnøgler i <ph name="GOOGLE_PASSWORD_MANAGER" /></translation>
 <translation id="1076818208934827215">Microsoft Internet Explorer</translation>
@@ -471,7 +470,6 @@ Du kan til enhver tid tjekke dine adgangskoder i <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="1500297251995790841">Ukendt enhed [<ph name="VENDOR_ID" />:<ph name="PRODUCT_ID" />]</translation>
 <translation id="1500801317528437432">Få flere oplysninger om ikke-understøttede Chrome-apps</translation>
 <translation id="1501480321619201731">Slet gruppe</translation>
-<translation id="1501778651322630490">Faner, du har besøgt for nylig på dine enheder, vises her</translation>
 <translation id="150411034776756821">Fjern <ph name="SITE" /></translation>
 <translation id="1504253885059472207">Fastgør opdelt visning</translation>
 <translation id="1505494256539862015">eksportere adgangskoder</translation>
@@ -2060,6 +2058,7 @@ Du kan til enhver tid tjekke dine adgangskoder i <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="3224803532980286809">Google kan kun se det, der er synligt for dig</translation>
 <translation id="3225741048815287955"><ph name="BEGIN_BOLD_1" />Faner deles, så du kan få mere relevante svar.<ph name="END_BOLD_1" /> Google bruger indholdet på og webadressen for delte faner. Din aktuelle fane deles i nye chatsamtaler. Du kan til enhver tid ændre denne indstilling. <ph name="BEGIN_BOLD_2" />Din organisations data beskyttes og holdes fortrolige.<ph name="END_BOLD_2" /> De bruges ikke til at forbedre generative AI-modeller.</translation>
 <translation id="3226249862705569834">Sensorer i brug</translation>
+<translation id="3226991577105957773">+<ph name="COUNT" /> andre</translation>
 <translation id="3227137524299004712">Mikrofon</translation>
 <translation id="3227701057281907159">Retter program</translation>
 <translation id="3228962656492373217">Luk fanerne nedenfor</translation>
@@ -6831,7 +6830,6 @@ Opbevar din nøglefil på et sikkert sted. Du skal bruge den til at oprette nye 
 <translation id="8387361103813440603">Har ikke tilladelse til at se din lokation</translation>
 <translation id="8387617938027387193">Verificer din identitet</translation>
 <translation id="8389492867173948260">Tillad, at denne udvidelse læser og ændrer alle dine data på websites, du besøger:</translation>
-<translation id="8389638407792712197">Åbn et nyt vindue</translation>
 <translation id="8390449457866780408">Serveren er utilgængelig.</translation>
 <translation id="8391172837960094276"><ph name="BEGIN_LINK" />Verificer din identitet<ph name="END_LINK" /> for at se og administrere dine adgangskoder.</translation>
 <translation id="8391218455464584335">Vinylplade</translation>

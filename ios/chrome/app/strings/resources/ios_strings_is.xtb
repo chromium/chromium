@@ -1794,6 +1794,7 @@ Einnig þarf að vera kveikt á Handoff í hlutanum General í Settings og tæki
 <translation id="6527303717912515753">Deila</translation>
 <translation id="6529706885792457023">Þú flokkaðir rúmlega 15 flipa</translation>
 <translation id="6532106788206463496">Vista breytingar</translation>
+<translation id="653537759570214460">Heiti (A - Ö)</translation>
 <translation id="6536759809440150308">Opna „<ph name="GROUP_TITLE" />“, með <ph name="NUMBER_OF_TABS" />, <ph name="CREATION_TEXT" /></translation>
 <translation id="6537746030088321027">example.com</translation>
 <translation id="6538776393003671043">Chrome mun bjóðast til að vista þetta í Google-veski næst þegar þú notar það</translation>
@@ -2676,6 +2677,7 @@ Til að halda áfram í tölvunni skaltu skipta í <ph name="OTHER_EMAIL" />. Þ
 <translation id="9218430445555521422">Velja sem sjálfgefið</translation>
 <translation id="9219103736887031265">Myndir</translation>
 <translation id="9219154867334666734">Leita í flipum…</translation>
+<translation id="9220705856574453961">Heiti (Ö - A)</translation>
 <translation id="9223358826628549784">Hrunskýrsla send.</translation>
 <translation id="926455622548529175">Skipta um og eyða</translation>
 <translation id="927648083916327561"><ph name="USER_NAME" />, <ph name="EMAIL" />. <ph name="MANAGED_STATUS" />. <ph name="AI_TIER" />.</translation>

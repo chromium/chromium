@@ -1401,7 +1401,6 @@
 <translation id="3338095232262050444">સુરક્ષિત</translation>
 <translation id="3339446062576134663">ક્લાઉડ (ઍશ)</translation>
 <translation id="3340978935015468852">સેટિંગ</translation>
-<translation id="3349610303043713601">AI વડે બ્રાઉઝ કરો</translation>
 <translation id="3349952286488694786">SRA2</translation>
 <translation id="3350450887151703713">10 સેકન્ડ ફરીથી ચલાવો</translation>
 <translation id="335809815767823">નિકાસ કરી</translation>
@@ -2691,7 +2690,6 @@
 <translation id="5457082343331641453">તમારી શોધમાં ઉમેરો</translation>
 <translation id="5458150163479425638">{CONTACT,plural, =0{<ph name="CONTACT_PREVIEW" />}=1{<ph name="CONTACT_PREVIEW" /> અને <ph name="NUMBER_OF_ADDITIONAL_CONTACTS" /> વધુ}one{<ph name="CONTACT_PREVIEW" /> અને <ph name="NUMBER_OF_ADDITIONAL_CONTACTS" /> વધુ}other{<ph name="CONTACT_PREVIEW" /> અને <ph name="NUMBER_OF_ADDITIONAL_CONTACTS" /> વધુ}}</translation>
 <translation id="5463625433003343978">ડિવાઇસ શોધી રહ્યાં છીએ...</translation>
-<translation id="5465128270485645058">જો આ વિન્ડોમાંના ખુલ્લા ટૅબ આ થ્રેડ સાથે સંબંધિત હોય, તો તેને ઑટોમૅટિક રીતે શેર કરીને વધુ અનુકૂળ બનાવેલા જવાબો મેળવો.</translation>
 <translation id="5465724643247062031">કાચ (અપારદર્શક)</translation>
 <translation id="5466018172325111652">તમારો કોડ પ્રાપ્ત નથી થયો? <ph name="BEGIN_LINK" />નવો કોડ મેળવો<ph name="END_LINK" /></translation>
 <translation id="5466818462212249084">ચુકવણી ઍપ</translation>
@@ -2914,7 +2912,6 @@
 <translation id="5841007907672481419"><ph name="TYPE_1" /> તરફથી</translation>
 <translation id="5843987376989109187">હજુ પણ આ ભાષાને સપોર્ટ કરવામાં આવતો નથી.
     <ph name="BEGIN_LINK" />વધુ જાણો<ph name="END_LINK" /></translation>
-<translation id="5847430652732393677">તમારી સંસ્થા નેટવર્ક ટ્રાફિકનું નિરીક્ષણ કરે છે</translation>
 <translation id="5848445080378515710">તમે તમારા ઑર્ડરનો રિવ્યૂ કરી લો, પછી તમારે <ph name="BNPL_ISSUER_NAME" />માં સાઇન ઇન કરવું કે તેમાં નવું એકાઉન્ટ બનાવવું આવશ્યક છે. આ એકાઉન્ટ ઑટોમૅટિક રીતે Google Wallet સાથે લિંક થઈ જશે.</translation>
 <translation id="5848916806551637625">Pix એકાઉન્ટ <ph name="ACCOUNT_EMAIL" /> સાથે લિંક કરવામાં આવશે. Pix કોડની ભાળ મેળવવાની સુવિધા બંધ કરવા માટે, <ph name="BEGIN_LINK1" />Chromeના સેટિંગ<ph name="END_LINK1" />માં જાઓ.</translation>
 <translation id="5851548754964597211">ટેબ સૂચિ</translation>

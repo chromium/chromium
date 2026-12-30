@@ -74,7 +74,6 @@
 <translation id="1070357312245925724">नेभिगेसनको सर्टकट</translation>
 <translation id="1070705170564860382"><ph name="COUNTDOWN_SECONDS" /> सेकेन्डमा वैकल्पिक ब्राउजरमा खोल्दै</translation>
 <translation id="1071661533099313342">भ्यूहरू छुट्याउनुहोस्</translation>
-<translation id="1075535527496902840">हालसालै कुनै पनि ट्याब खोलिएको छैन</translation>
 <translation id="1076176485976385390">टेक्स्ट कर्सर प्रयोग गरी पृष्ठहरूमा नेभिगेट गर्नुहोस्</translation>
 <translation id="1076730357641144594">तपाईं <ph name="GOOGLE_PASSWORD_MANAGER" /> मा सेभ गरिएका आफ्ना पासकीहरू हेर्न तथा व्यवस्थापन गर्न सक्नुहुन्छ</translation>
 <translation id="1076818208934827215">Microsoft Internet Explorer</translation>
@@ -469,7 +468,6 @@
 <translation id="1500297251995790841">अज्ञात यन्त्र [<ph name="VENDOR_ID" />:<ph name="PRODUCT_ID" />]</translation>
 <translation id="1500801317528437432">Chrome का चलाउन नमिल्ने एपहरूका बारेमा थप जान्नुहोस्</translation>
 <translation id="1501480321619201731">समूह मेट्नुहोस्</translation>
-<translation id="1501778651322630490">तपाईंले हालसालै आफ्ना विभिन्न डिभाइसमा खोलेका ट्याबहरू यहाँ देखिन्छन्</translation>
 <translation id="150411034776756821"><ph name="SITE" /> हटाउनुहोस्</translation>
 <translation id="1504253885059472207">स्प्लिट भ्यू पिन गर्नुहोस्</translation>
 <translation id="1505494256539862015">पासवर्डहरू एक्स्पोर्ट गर्नुहोस्</translation>
@@ -2040,6 +2038,7 @@
 <translation id="3224803532980286809">Google ले तपाईंले देख्ने कुरा मात्र देख्ने छ</translation>
 <translation id="3225741048815287955"><ph name="BEGIN_BOLD_1" />अझ सान्दर्भिक जवाफहरू दिने प्रयोजनका लागि ट्याबहरू सेयर गरिन्छन्<ph name="END_BOLD_1" /> Google ले सेयर गरिएका ट्याबका कन्टेन्ट र URL प्रयोग गर्छ। तपाईंको हालको ट्याब नयाँ च्याटहरूमा सेयर गरिन्छ। तपाईं जुनसुकै बेला यो सेटिङ परिवर्तन गर्न सक्नुहुन्छ। <ph name="BEGIN_BOLD_2" />तपाईंको सङ्गठनको जानकारी गोप्य र सुरक्षित रहन्छ।<ph name="END_BOLD_2" /> यो जानकारी जेनेरेटिभ AI मोडेलहरूको गुणस्तर सुधार गर्ने प्रयोजनका लागि प्रयोग गरिने छैन।</translation>
 <translation id="3226249862705569834">प्रयोग भइरहेका सेन्सरहरू</translation>
+<translation id="3226991577105957773">+<ph name="COUNT" /> थप</translation>
 <translation id="3227137524299004712">माइक्रोफोन</translation>
 <translation id="3227701057281907159">प्याच गरिँदछ छ</translation>
 <translation id="3228962656492373217">तलका ट्याबहरू बन्द गर्नुहोस्</translation>
@@ -6799,7 +6798,6 @@
 <translation id="8387361103813440603">तपाईंको स्थान हेर्ने अनुमति नदिइएका साइटहरू</translation>
 <translation id="8387617938027387193">यो व्यक्ति तपाईं नै हो भन्ने कुरा पुष्टि गर्नुहोस्</translation>
 <translation id="8389492867173948260">यो विस्तारलाई तपाईं जाने वेबसाइटहरूको तपाईंका सबै डेटा पढ्न र परिवर्तन गर्न दिनुहोस्।</translation>
-<translation id="8389638407792712197">नयाँ विन्डो खोल्नुहोस्</translation>
 <translation id="8390449457866780408">सर्भर उपलब्ध छैन।</translation>
 <translation id="8391172837960094276">आफ्ना पासवर्डहरू हेर्न र व्यवस्थापन गर्न <ph name="BEGIN_LINK" />आफ्नो पहिचान पुष्टि गर्नुहोस्<ph name="END_LINK" />।</translation>
 <translation id="8391218455464584335">भाइनल</translation>

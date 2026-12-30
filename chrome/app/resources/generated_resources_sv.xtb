@@ -74,7 +74,6 @@
 <translation id="1070357312245925724">Navigeringsgenväg</translation>
 <translation id="1070705170564860382">Öppnas i en annan webbläsare om <ph name="COUNTDOWN_SECONDS" /> sekunder</translation>
 <translation id="1071661533099313342">Separera vyerna</translation>
-<translation id="1075535527496902840">Inga nya flikar än</translation>
 <translation id="1076176485976385390">Navigera på sidor med en textmarkör</translation>
 <translation id="1076730357641144594">Du kan se och hantera dina nycklar som har sparats i <ph name="GOOGLE_PASSWORD_MANAGER" /></translation>
 <translation id="1076818208934827215">Microsoft Internet Explorer</translation>
@@ -127,10 +126,12 @@ Du kan kontrollera dina lösenord när du vill i <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="1122656823581975100">{NUM_SITES,plural, =1{1 utsatt lösenord hittades}other{{NUM_SITES} utsatta lösenord hittades}}</translation>
 <translation id="1122960773616686544">Bokmärkets namn</translation>
 <translation id="1124772482545689468">Användare</translation>
+<translation id="112504423021028402">Med <ph name="BRAND" /> kan du</translation>
 <translation id="1125371304736839151">Visa Gemini högst upp i webbläsaren</translation>
 <translation id="1125816658532547876">Använd dina lösenord på <ph name="DEVICE_TYPE" /></translation>
 <translation id="1126475802377716263">{0,plural, =1{Delar 1 flik}other{Delar # flikar}}</translation>
 <translation id="1126696498560056882">Hantera konton på den här enheten</translation>
+<translation id="1127889482725146642">Flikar på datorn</translation>
 <translation id="1128591060186966949">Redigera sökmotor</translation>
 <translation id="1129348283834595293">Cyberpunk</translation>
 <translation id="1130116586186908674">Skapa delad vy</translation>
@@ -469,7 +470,6 @@ Du kan kontrollera dina lösenord när du vill i <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="1500297251995790841">Okänd enhet [<ph name="VENDOR_ID" />:<ph name="PRODUCT_ID" />]</translation>
 <translation id="1500801317528437432">Läs mer om Chrome-appar som inte stöds</translation>
 <translation id="1501480321619201731">Ta bort grupp</translation>
-<translation id="1501778651322630490">Flikar som du nyligen har besökt på dina enheter visas här</translation>
 <translation id="150411034776756821">Ta bort <ph name="SITE" /></translation>
 <translation id="1504253885059472207">Fäst delad vy</translation>
 <translation id="1505494256539862015">exportera lösenord</translation>
@@ -1630,6 +1630,7 @@ Du kan kontrollera dina lösenord när du vill i <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="2766006623206032690">Kl&amp;istra in och öppna</translation>
 <translation id="2766629385177215776">Fäst automatiskt nya flikgrupper som skapats på någon av dina enheter i bokmärkesfältet</translation>
 <translation id="2767127727915954024"><ph name="ORIGIN" /> har redigeringsbehörighet till <ph name="FILENAME" /> tills du stänger alla flikar för den här webbplatsen</translation>
+<translation id="2768127611706055192">Flikar på telefonen</translation>
 <translation id="2769174155451290427">Uppladdad bild</translation>
 <translation id="2770082596325051055">Pausa <ph name="FILE_NAME" /></translation>
 <translation id="2770690685823456775">Exportera lösenorden till en annan mapp</translation>
@@ -1671,6 +1672,7 @@ Du kan kontrollera dina lösenord när du vill i <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="2806891468525657116">Genvägen finns redan</translation>
 <translation id="2806942297059026841"><ph name="TITLE" />, <ph name="META" />. <ph name="ACTION" /></translation>
 <translation id="2807517655263062534">Filer som du laddar ned visas här</translation>
+<translation id="2814327371606997484">Importera lösenord</translation>
 <translation id="2814489978934728345">Sluta ladda den här sidan</translation>
 <translation id="281678554528702272">Obs! Dessa inställningar för webbplatsåtkomst kan åsidosättas av företagsprinciper eller kraftfulla API:er.</translation>
 <translation id="2817861546829549432">Om du aktiverar Spåra inte betyder det att en begäran kommer att ingå i din webbtrafik. Eventuella effekter beror på om webbplatsen svarar på begäran och hur begäran tolkas. Vissa webbplatser kan till exempel svara på begäran genom att visa annonser som inte bygger på andra webbplatser som du har besökt. Många webbplatser kommer ändå att samla in och använda din webbinformation – till exempel för att förbättra säkerheten, tillhandahålla innehåll, tjänster, annonser och rekommendationer på sina webbplatser samt generera rapportstatistik.</translation>
@@ -2055,6 +2057,7 @@ Du kan kontrollera dina lösenord när du vill i <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="3224803532980286809">Google ser bara det som är synligt för dig</translation>
 <translation id="3225741048815287955"><ph name="BEGIN_BOLD_1" />Flikar delas för mer relevanta svar.<ph name="END_BOLD_1" /> Google använder innehållet och webbadressen på delade flikar. Din aktuella flik delas i nya chattar. Du kan ändra den här inställningen när som helst. <ph name="BEGIN_BOLD_2" />Organisationens data hålls privat och säker.<ph name="END_BOLD_2" /> Den används inte för att förbättra generativa AI-modeller.</translation>
 <translation id="3226249862705569834">Sensorer som används</translation>
+<translation id="3226991577105957773">och <ph name="COUNT" /> till</translation>
 <translation id="3227137524299004712">Mikrofon</translation>
 <translation id="3227701057281907159">Programkorrigering</translation>
 <translation id="3228962656492373217">Stäng flikarna nedan</translation>
@@ -2184,6 +2187,7 @@ Du kan kontrollera dina lösenord när du vill i <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="3345886924813989455">Det gick inte att hitta någon webbläsare som stöds</translation>
 <translation id="3346306152660142597">Anpassa den här sidan med AI</translation>
 <translation id="3347086966102161372">K&amp;opiera bildadress</translation>
+<translation id="3347267986836681908">hantera alla dina lösenord och nycklar på ett ställe</translation>
 <translation id="3348973040180736882">Packar upp</translation>
 <translation id="3349933790966648062">Minnesanvändning</translation>
 <translation id="3354768182971982851">Äldre versioner av Chrome-appar öppnas inte på Mac-enheter efter december 2022. Du kan kolla om det finns en ny version tillgänglig.</translation>
@@ -4699,6 +4703,7 @@ Du kan kontrollera dina lösenord när du vill i <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="611080676871930948">Skicka feedback om läsläget</translation>
 <translation id="611445235536308485">Namnlös uppgift</translation>
 <translation id="6119008366402292080">Inga tillgängliga skrivare</translation>
+<translation id="6120007451237654364">Du hittar dina lösenord och nycklar här</translation>
 <translation id="6120683816534325867">Scrolla flikar bakåt</translation>
 <translation id="6121773125605585883">Visa lösenord med användarnamnet <ph name="USERNAME" /> för <ph name="WEBSITE" /></translation>
 <translation id="6122093587541546701">E-postadress (valfritt):</translation>
@@ -5045,6 +5050,7 @@ Du kan kontrollera dina lösenord när du vill i <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="6498249116389603658">&amp;Alla dina språk</translation>
 <translation id="6499143127267478107">Slår upp adress i proxyscript</translation>
 <translation id="6503077044568424649">Mest besökta</translation>
+<translation id="6503302667528705185"><ph name="DEVICE_MODEL" />-flikar</translation>
 <translation id="6504601948739128893">Har inte tillåtelse att använda fonter som har installerats på enheten</translation>
 <translation id="6505525633061207363">användaruppgifter, inloggning, nyckel, lås, arkiv, nycklar, logga in</translation>
 <translation id="6507194767856842483">{NUM_SUB_APP_INSTALLS,plural, =1{<ph name="APP_NAME" /> vill installera följande app på den här enheten:}other{<ph name="APP_NAME" /> vill installera följande appar på den här enheten:}}</translation>
@@ -5443,6 +5449,7 @@ Det finns # utsatta lösenord till. Du rekommenderas av Google Lösenordshanteri
 <translation id="6903619242902924848">Får åtkomst till andra appar och tjänster på den här enheten</translation>
 <translation id="6903916726032521638">Sök efter <ph name="QUERY_CLUSTER_NAME" /></translation>
 <translation id="6910190732484284349">Radera nyckeln för användarnamnet <ph name="USER_EMAIL" /></translation>
+<translation id="691020137070382347">logga in på alla konton från alla enheter.</translation>
 <translation id="6910211073230771657">Borttagen</translation>
 <translation id="6910274140210351823">Mörkt</translation>
 <translation id="691102290537033604">Tillägget kan köra kod som inte har granskats av Google. Detta kan vara osäkert och du bör bara aktivera tillägget om du vet vad du gör.</translation>
@@ -6787,6 +6794,7 @@ Spara nyckelfilen på ett säkert ställe. Den behövs om du ska skapa nya versi
 <translation id="8349305172487531364">Bokmärkesfältet</translation>
 <translation id="8349325309815489209">Tillägg tillåts på den här webbplatsen</translation>
 <translation id="8352287103893778223">Flikgruppens namn</translation>
+<translation id="8352421896414616155">Flikar på surfplattan</translation>
 <translation id="8356197132883132838"><ph name="TITLE" /> – <ph name="COUNT" /></translation>
 <translation id="8356409598322585307">Du har redan registrerat den här enheten. Du behöver inte registrera den igen.</translation>
 <translation id="8358685469073206162">Vill du återställa sidorna?</translation>
@@ -6818,7 +6826,6 @@ Spara nyckelfilen på ett säkert ställe. Den behövs om du ska skapa nya versi
 <translation id="8387361103813440603">Får inte se var du befinner dig</translation>
 <translation id="8387617938027387193">Verifiera din identitet</translation>
 <translation id="8389492867173948260">Tillåt det här tillägget att läsa och ändra all din data på webbplatser du besöker</translation>
-<translation id="8389638407792712197">Öppna nytt fönster</translation>
 <translation id="8390449457866780408">Servern är inte tillgänglig.</translation>
 <translation id="8391172837960094276"><ph name="BEGIN_LINK" />Verifiera din identitet<ph name="END_LINK" /> för att visa och hantera dina lösenord.</translation>
 <translation id="8391218455464584335">Vinylskiva</translation>

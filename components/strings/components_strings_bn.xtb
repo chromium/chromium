@@ -1402,7 +1402,6 @@
 <translation id="3338095232262050444">সুরক্ষিত</translation>
 <translation id="3339446062576134663">ক্লাউড (Ash)</translation>
 <translation id="3340978935015468852">সেটিংস</translation>
-<translation id="3349610303043713601">AI-এর সাহায্যে ব্রাউজ করুন</translation>
 <translation id="3349952286488694786">SRA2</translation>
 <translation id="3350450887151703713">১০ সেকেন্ডে রিপ্লে করুন</translation>
 <translation id="335809815767823">এক্সপোর্ট করা হয়েছে</translation>
@@ -2692,7 +2691,6 @@
 <translation id="5457082343331641453">আপনার সার্চে যোগ করুন</translation>
 <translation id="5458150163479425638">{CONTACT,plural, =0{<ph name="CONTACT_PREVIEW" />}=1{<ph name="CONTACT_PREVIEW" /> এবং আরও <ph name="NUMBER_OF_ADDITIONAL_CONTACTS" />টি}one{<ph name="CONTACT_PREVIEW" /> এবং আরও <ph name="NUMBER_OF_ADDITIONAL_CONTACTS" />টি}other{<ph name="CONTACT_PREVIEW" /> এবং আরও <ph name="NUMBER_OF_ADDITIONAL_CONTACTS" />টি}}</translation>
 <translation id="5463625433003343978">ডিভাইস খোঁজা হচ্ছে...</translation>
-<translation id="5465128270485645058">এই উইন্ডোতে খোলা ট্যাবগুলি এই থ্রেডের সাথে যুক্ত থাকলে, সেগুলি অটোমেটিক শেয়ার করার মাধ্যমে আরও বেশি কাস্টমাইজ করা উত্তর পান।</translation>
 <translation id="5465724643247062031">গ্লাস (ওপাক)</translation>
 <translation id="5466018172325111652">আপনি কি কোনও কোড পাননি? <ph name="BEGIN_LINK" />নতুন কোড পান<ph name="END_LINK" /></translation>
 <translation id="5466818462212249084">পেমেন্ট অ্যাপ</translation>
@@ -2915,7 +2913,6 @@
 <translation id="5841007907672481419"><ph name="TYPE_1" /> থেকে</translation>
 <translation id="5843987376989109187">এই ভাষায় এখনও ব্যবহারের সুবিধা নেই।
     <ph name="BEGIN_LINK" />আরও জানুন<ph name="END_LINK" /></translation>
-<translation id="5847430652732393677">আপনার সংস্থা নেটওয়ার্ক ট্রাফিক মনিটর করে</translation>
 <translation id="5848445080378515710">অর্ডার পর্যালোচনা করার পরে, আপনাকে সাইন-ইন করতে হবে অথবা একটি <ph name="BNPL_ISSUER_NAME" /> অ্যাকাউন্ট তৈরি করতে হবে। এই অ্যাকাউন্টটি Google Wallet-এ অটোমেটিক লিঙ্ক হয়ে যাবে।</translation>
 <translation id="5848916806551637625">Pix অ্যাকাউন্ট <ph name="ACCOUNT_EMAIL" />-এর সাথে লিঙ্ক করা হবে। Pix কোড শনাক্তকরণ বন্ধ করতে, <ph name="BEGIN_LINK1" />Chrome সেটিংসে<ph name="END_LINK1" /> যান।</translation>
 <translation id="5851548754964597211">ট্যাব তালিকা</translation>

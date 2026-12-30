@@ -8643,11 +8643,6 @@ Bu takviye 8 ile 32 karakter arasında bir dize olmalıdır.
 <translation id="6254498834449523938">Kullanıcının Güvenli Tarama uyarısını atlamasına izin verme</translation>
 <translation id="625580680776945310">Yüksek Verimlilik Modu etkinleştirilir.</translation>
 <translation id="6258314216623064461">Yazmama yardım et ayarları</translation>
-<translation id="6258502079038650092">Kullanıcıların Chrome for Testing'i kullanıp kullanamayacağını kontrol eder.
-
-      Bu politika, Etkin değerine ayarlanır veya ayarlanmadan bırakılırsa kullanıcılar Chrome for Testing'i yükleyip çalıştırabilir.
-
-      Bu politika, Devre Dışı değerine ayarlanırsa kullanıcıların Chrome for Testing'i çalıştırmasına izin verilmez. Kullanıcılar yine de Chrome for Testing'i yükleyebilir ancak bu politikanın Devre Dışı değerine ayarlandığı profillerde çalıştıramaz.</translation>
 <translation id="6258658183356534534">Kullanıcı aracısı istemci ipuçları GREASE güncelleme özelliğini kontrol et.</translation>
 <translation id="6262668203803408414">Politika, doğru değerine ayarlanırsa <ph name="ALLOWED_INPUT_METHODS_POLICY_NAME" /> politikasındaki tüm giriş yöntemlerinin <ph name="PRODUCT_OS_NAME" /> oturumlarında etkinleştirilmesi zorunlu kılınır.
 Kullanıcı oturumlarında başka giriş yöntemi etkinleştirilemez.

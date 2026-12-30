@@ -1794,6 +1794,7 @@ Trebuie să activezi Handoff în secțiunea General din Setări, iar dispozitive
 <translation id="6527303717912515753">Trimite</translation>
 <translation id="6529706885792457023">Ai organizat peste 15 file</translation>
 <translation id="6532106788206463496">Salvează modificările</translation>
+<translation id="653537759570214460">Nume (A – Z)</translation>
 <translation id="6536759809440150308">Deschide <ph name="GROUP_TITLE" />, grup de <ph name="NUMBER_OF_TABS" />, <ph name="CREATION_TEXT" /></translation>
 <translation id="6537746030088321027">example.com</translation>
 <translation id="6538776393003671043">Chrome îți va oferi opțiunea de a le salva în Portofelul Google data viitoare când le folosești</translation>
@@ -2676,6 +2677,7 @@ Poți reporni oricând.</translation>
 <translation id="9218430445555521422">Setează ca prestabilit</translation>
 <translation id="9219103736887031265">Imagini</translation>
 <translation id="9219154867334666734">Caută file…</translation>
+<translation id="9220705856574453961">Nume (Z – A)</translation>
 <translation id="9223358826628549784">Raportul de blocare a fost trimis.</translation>
 <translation id="926455622548529175">Comută și șterge</translation>
 <translation id="927648083916327561"><ph name="USER_NAME" />, <ph name="EMAIL" />. <ph name="MANAGED_STATUS" />. <ph name="AI_TIER" />.</translation>

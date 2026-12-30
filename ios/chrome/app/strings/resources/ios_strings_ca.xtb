@@ -1792,6 +1792,7 @@ Handoff també ha d'estar activat a la secció General de Configuració, i els v
 <translation id="6527303717912515753">Comparteix</translation>
 <translation id="6529706885792457023">Has organitzat més de 15 pestanyes</translation>
 <translation id="6532106788206463496">Desa els canvis</translation>
+<translation id="653537759570214460">Nom (A-Z)</translation>
 <translation id="6536759809440150308">Obre <ph name="GROUP_TITLE" />, grup de <ph name="NUMBER_OF_TABS" />, <ph name="CREATION_TEXT" /></translation>
 <translation id="6537746030088321027">exemple.cat</translation>
 <translation id="6538776393003671043">Chrome t'oferirà desar aquest element a Google Wallet la propera vegada que l'utilitzis</translation>
@@ -2673,6 +2674,7 @@ Pots reiniciar Level Up en qualsevol moment.</translation>
 <translation id="9218430445555521422">Defineix com a predeterminat</translation>
 <translation id="9219103736887031265">Imatges</translation>
 <translation id="9219154867334666734">Cerca pestanyes…</translation>
+<translation id="9220705856574453961">Nom (Z-A)</translation>
 <translation id="9223358826628549784">L'informe d'error s'ha enviat.</translation>
 <translation id="926455622548529175">Canvia i suprimeix</translation>
 <translation id="927648083916327561"><ph name="USER_NAME" />, <ph name="EMAIL" />. <ph name="MANAGED_STATUS" />. <ph name="AI_TIER" />.</translation>

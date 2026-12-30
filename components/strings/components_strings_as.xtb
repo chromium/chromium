@@ -1399,7 +1399,6 @@
 <translation id="3338095232262050444">সুৰক্ষিত</translation>
 <translation id="3339446062576134663">ক্লাউড (Ash)</translation>
 <translation id="3340978935015468852">ছেটিংসমূহ</translation>
-<translation id="3349610303043713601">AIৰ জৰিয়তে ব্ৰাউজ কৰক</translation>
 <translation id="3349952286488694786">SRA2</translation>
 <translation id="3350450887151703713">১০ ছেকেণ্ড পুনৰ প্লে’ কৰক</translation>
 <translation id="335809815767823">ৰপ্তানি কৰা হৈছে</translation>
@@ -2687,7 +2686,6 @@
 <translation id="5457082343331641453">আপোনাৰ সন্ধানত যোগ দিয়ক</translation>
 <translation id="5458150163479425638">{CONTACT,plural, =0{<ph name="CONTACT_PREVIEW" />}=1{<ph name="CONTACT_PREVIEW" /> আৰু <ph name="NUMBER_OF_ADDITIONAL_CONTACTS" />টা}one{<ph name="CONTACT_PREVIEW" /> আৰু <ph name="NUMBER_OF_ADDITIONAL_CONTACTS" />টা}other{<ph name="CONTACT_PREVIEW" /> আৰু <ph name="NUMBER_OF_ADDITIONAL_CONTACTS" />টা}}</translation>
 <translation id="5463625433003343978">ডিভাইচ বিচাৰি থকা হৈছে...</translation>
-<translation id="5465128270485645058">যদি এই ৱিণ্ড’ত খোলা টেবসমূহ এই থ্ৰেডটোৰ সৈতে সম্পৰ্কিত, তেন্তে সেইসমূহ স্বয়ংক্ৰিয়ভাৱে শ্বেয়াৰ কৰি অধিক উপযোগী সঁহাৰি লাভ কৰক।</translation>
 <translation id="5465724643247062031">কাচ (অস্বচ্ছ)</translation>
 <translation id="5466018172325111652">আপোনাৰ ক’ডটো পোৱা নাই নেকি? <ph name="BEGIN_LINK" />নতুন ক’ড পাওক<ph name="END_LINK" /></translation>
 <translation id="5466818462212249084">পৰিশোধৰ এপ্‌সমূহ</translation>
@@ -2910,7 +2908,6 @@
 <translation id="5841007907672481419"><ph name="TYPE_1" />ৰ পৰা</translation>
 <translation id="5843987376989109187">এই ভাষাটো এই পৰ্যন্ত সমৰ্থিত হোৱা নাই।
     <ph name="BEGIN_LINK" />অধিক জানক<ph name="END_LINK" /></translation>
-<translation id="5847430652732393677">আপোনাৰ প্ৰতিষ্ঠানে নেটৱৰ্ক ট্ৰেফিক নিৰীক্ষণ কৰে</translation>
 <translation id="5848445080378515710">আপোনাৰ অৰ্ডাৰটো পৰ্যালোচনা কৰাৰ পাছত আপুনি <ph name="BNPL_ISSUER_NAME" />ত ছাইন ইন কৰিবই লাগিব বা সেইটোৰ সৈতে এটা একাউণ্ট সৃষ্টি কৰিব লাগিব। এই একাউণ্টটো স্বয়ংক্ৰিয়ভাৱে Google Walletত লিংক কৰা হ’ব।</translation>
 <translation id="5848916806551637625">Pix একাউণ্টটো <ph name="ACCOUNT_EMAIL" />ৰ সৈতে লিংক কৰা হ’ব। Pixৰ ক’ড চিনাক্তকৰণ অফ কৰিবলৈ, <ph name="BEGIN_LINK1" />Chromeৰ ছেটিঙ<ph name="END_LINK1" />লৈ যাওক।</translation>
 <translation id="5851548754964597211">টেবৰ তালিকা</translation>

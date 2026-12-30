@@ -1401,7 +1401,6 @@ Gaan na <ph name="BEGIN_LINK" />betalinginstellings<ph name="END_LINK" /> om Bet
 <translation id="3338095232262050444">Veilig</translation>
 <translation id="3339446062576134663">Wolk (Ash)</translation>
 <translation id="3340978935015468852">instellings</translation>
-<translation id="3349610303043713601">Blaai met KI</translation>
 <translation id="3349952286488694786">SRA2</translation>
 <translation id="3350450887151703713">Herspeel 10 sekondes</translation>
 <translation id="335809815767823">Uitgevoer</translation>
@@ -2691,7 +2690,6 @@ Gaan na <ph name="BEGIN_LINK" />betalinginstellings<ph name="END_LINK" /> om Bet
 <translation id="5457082343331641453">Voeg by jou soektog</translation>
 <translation id="5458150163479425638">{CONTACT,plural, =0{<ph name="CONTACT_PREVIEW" />}=1{<ph name="CONTACT_PREVIEW" /> en nog <ph name="NUMBER_OF_ADDITIONAL_CONTACTS" />}other{<ph name="CONTACT_PREVIEW" /> en nog <ph name="NUMBER_OF_ADDITIONAL_CONTACTS" />}}</translation>
 <translation id="5463625433003343978">Soek tans toestelle …</translation>
-<translation id="5465128270485645058">Kry meer gepasmaakte antwoorde deur outomaties oop oortjies in hierdie venster te deel as hulle met hierdie gespreksdraad verband hou.</translation>
 <translation id="5465724643247062031">Glas (ondeursigtig)</translation>
 <translation id="5466018172325111652">Nie kode gekry nie? <ph name="BEGIN_LINK" />Kry nuwe kode<ph name="END_LINK" /></translation>
 <translation id="5466818462212249084">Betalingapps</translation>
@@ -2914,7 +2912,6 @@ Gaan na <ph name="BEGIN_LINK" />betalinginstellings<ph name="END_LINK" /> om Bet
 <translation id="5841007907672481419">Vanaf <ph name="TYPE_1" /></translation>
 <translation id="5843987376989109187">Hierdie taal word nog nie gesteun nie.
     <ph name="BEGIN_LINK" />Meer inligting<ph name="END_LINK" /></translation>
-<translation id="5847430652732393677">Jou organisasie monitor netwerkverkeer</translation>
 <translation id="5848445080378515710">Jy moet aanmeld by <ph name="BNPL_ISSUER_NAME" /> of ’n rekening by hulle skep nadat jy jou bestelling nagegaan het. Hierdie rekening sal outomaties in Google Wallet gekoppel word.</translation>
 <translation id="5848916806551637625">Pix-rekening sal aan <ph name="ACCOUNT_EMAIL" /> gekoppel word. Gaan na <ph name="BEGIN_LINK1" />Chrome-instellings<ph name="END_LINK1" /> om Pix-kodebespeuring af te skakel.</translation>
 <translation id="5851548754964597211">Oortjielys</translation>

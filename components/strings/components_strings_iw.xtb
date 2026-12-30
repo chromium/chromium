@@ -1401,7 +1401,6 @@
 <translation id="3338095232262050444">מאובטח</translation>
 <translation id="3339446062576134663">‏ענן (Ash)</translation>
 <translation id="3340978935015468852">הגדרות</translation>
-<translation id="3349610303043713601">‏גלישה עם AI</translation>
 <translation id="3349952286488694786">SRA2</translation>
 <translation id="3350450887151703713">הפעלה מחדש של 10 שניות</translation>
 <translation id="335809815767823">הייצוא בוצע</translation>
@@ -2695,7 +2694,6 @@ Del</translation>
 <translation id="5457082343331641453">הוספה טקסט לחיפוש</translation>
 <translation id="5458150163479425638">{CONTACT,plural, =0{<ph name="CONTACT_PREVIEW" />}=1{<ph name="CONTACT_PREVIEW" /> ועוד <ph name="NUMBER_OF_ADDITIONAL_CONTACTS" />}one{<ph name="CONTACT_PREVIEW" /> ועוד <ph name="NUMBER_OF_ADDITIONAL_CONTACTS" />}two{<ph name="CONTACT_PREVIEW" /> ועוד <ph name="NUMBER_OF_ADDITIONAL_CONTACTS" />}other{<ph name="CONTACT_PREVIEW" /> ועוד <ph name="NUMBER_OF_ADDITIONAL_CONTACTS" />}}</translation>
 <translation id="5463625433003343978">מתבצע חיפוש מכשירים…</translation>
-<translation id="5465128270485645058">כדי לקבל תשובות שמותאמות לך יותר אפשר לשתף אוטומטית כרטיסיות שפתוחות בחלון הזה, אם הן קשורות לשרשור.</translation>
 <translation id="5465724643247062031">Glass (Opaque)</translation>
 <translation id="5466018172325111652">לא קיבלת את הקוד? <ph name="BEGIN_LINK" />אני רוצה לקבל קוד חדש<ph name="END_LINK" /></translation>
 <translation id="5466818462212249084">אפליקציות תשלומים</translation>
@@ -2919,7 +2917,6 @@ Del</translation>
 <translation id="5841007907672481419">מ-<ph name="TYPE_1" /></translation>
 <translation id="5843987376989109187">עדיין אין תמיכה בשפה הזו.
     <ph name="BEGIN_LINK" />מידע נוסף<ph name="END_LINK" /></translation>
-<translation id="5847430652732393677">הארגון שלך עוקב אחרי התנועה ברשת</translation>
 <translation id="5848445080378515710">‏אחרי שבודקים את ההזמנה, צריך להיכנס לחשבון <ph name="BNPL_ISSUER_NAME" /> או ליצור חשבון חדש אצל הספק הזה. החשבון הזה יקושר באופן אוטומטי ב-Google Wallet.</translation>
 <translation id="5848916806551637625">‏החשבון ב-Pix יקושר אל <ph name="ACCOUNT_EMAIL" />. כדי להשבית את הזיהוי של קוד Pix, צריך לעבור <ph name="BEGIN_LINK1" />להגדרות של Chrome<ph name="END_LINK1" />.</translation>
 <translation id="5851548754964597211">רשימת כרטיסיות</translation>

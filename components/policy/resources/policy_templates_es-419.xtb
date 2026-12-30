@@ -8813,11 +8813,6 @@ En la versión 114 y en versiones posteriores, esta política es opcional si se 
 <translation id="6254498834449523938">No permitir que el usuario omita la advertencia de Navegación segura</translation>
 <translation id="625580680776945310">Se habilitará el modo de alta eficiencia</translation>
 <translation id="6258314216623064461">Configuración de Ayúdame a escribir</translation>
-<translation id="6258502079038650092">Controla si los usuarios pueden usar Chrome for Testing.
-
-      Si habilitas esta política o no la estableces, los usuarios podrán instalar y ejecutar Chrome for Testing.
-
-      Si la inhabilitas, los usuarios no podrán ejecutar Chrome for Testing. Los usuarios aún podrán instalar Chrome for Testing. Sin embargo, no se ejecutará con los perfiles en los que inhabilites esta política.</translation>
 <translation id="6258658183356534534">Controlar la función de actualización de GREASE de optimización del cliente de usuario-cliente</translation>
 <translation id="6262668203803408414">Si estableces la política como verdadera, se aplicarán de manera forzosa todos los métodos de entrada de la política <ph name="ALLOWED_INPUT_METHODS_POLICY_NAME" /> para que se habiliten en las sesiones de <ph name="PRODUCT_OS_NAME" />.
 No se pueden habilitar otros métodos de entrada en las sesiones de usuario.

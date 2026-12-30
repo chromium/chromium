@@ -8408,11 +8408,6 @@ IP 地址空间覆盖有两种形式：
 <translation id="6254498834449523938">不允许用户绕过安全浏览警告</translation>
 <translation id="625580680776945310">将启用高效模式。</translation>
 <translation id="6258314216623064461">“帮我写”的相关设置</translation>
-<translation id="6258502079038650092">控制用户能否使用 Chrome for Testing。
-
-      如果此政策已启用或未设置，用户便可安装并运行 Chrome for Testing。
-
-      如果此政策已停用，用户将无法运行 Chrome for Testing。用户仍然可以安装 Chrome for Testing，但无法在已停用此政策的个人资料中运行该版本。</translation>
 <translation id="6258658183356534534">控制 User-Agent Client Hints GREASE Update 功能。</translation>
 <translation id="6262668203803408414">如果此政策设为 true，系统会强制在 <ph name="PRODUCT_OS_NAME" /> 会话中启用 <ph name="ALLOWED_INPUT_METHODS_POLICY_NAME" /> 政策中的所有输入法。
 无法在用户会话中启用其他输入方法。
@@ -9614,6 +9609,9 @@ Related Website Set 中的所有网站都必须是采用 HTTPS 协议的可注�
 如果此政策设为“delete”，系统会删除现有的本地文件。</translation>
 <translation id="6969949359984470271">自助服务终端 Web 应用不支持离线功能</translation>
 <translation id="6972540544240464302">选择任务调度程序配置</translation>
+<translation id="6973944533741658436">如果设置此政策，您可以指定由支持 <ph name="HTTP_NEGOTIATE" /> 身份验证（例如 Kerberos 身份验证）的 Android 身份验证应用提供的账号类型。您应该可以从身份验证应用的供应商处获得此信息。如需更多详细信息，请查看“The Chromium Projects”页面 (https://www.chromium.org/developers/design-documents/http-authentication/writing-a-spnego-authenticator-for-chrome-on-android/)。
+
+      如果您未设置此政策，系统将在 Android 设备上停用 <ph name="HTTP_NEGOTIATE" /> 身份验证。</translation>
 <translation id="6975533677426693807">始终使用内部 PDF 查看器打开 PDF 文件</translation>
 <translation id="6986172482189158664">浏览数据生命周期设置</translation>
 <translation id="6988791975283483023">停用 Wi-Fi</translation>

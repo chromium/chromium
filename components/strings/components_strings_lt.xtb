@@ -1402,7 +1402,6 @@ Jei norite paslėpti mokėjimo vėliau parinktis, eikite į <ph name="BEGIN_LINK
 <translation id="3338095232262050444">Saugi</translation>
 <translation id="3339446062576134663">„Cloud“ („Ash“)</translation>
 <translation id="3340978935015468852">Nustatymai</translation>
-<translation id="3349610303043713601">Naršyti naudojant DI</translation>
 <translation id="3349952286488694786">SRA2</translation>
 <translation id="3350450887151703713">Iš naujo paleisti dešimt sekundžių</translation>
 <translation id="335809815767823">Eksportuota</translation>
@@ -2692,7 +2691,6 @@ Jei norite paslėpti mokėjimo vėliau parinktis, eikite į <ph name="BEGIN_LINK
 <translation id="5457082343331641453">Pridėkite prie paieškos</translation>
 <translation id="5458150163479425638">{CONTACT,plural, =0{<ph name="CONTACT_PREVIEW" />}=1{<ph name="CONTACT_PREVIEW" /> ir dar <ph name="NUMBER_OF_ADDITIONAL_CONTACTS" />}one{<ph name="CONTACT_PREVIEW" /> ir dar <ph name="NUMBER_OF_ADDITIONAL_CONTACTS" />}few{<ph name="CONTACT_PREVIEW" /> ir dar <ph name="NUMBER_OF_ADDITIONAL_CONTACTS" />}many{<ph name="CONTACT_PREVIEW" /> ir dar <ph name="NUMBER_OF_ADDITIONAL_CONTACTS" />}other{<ph name="CONTACT_PREVIEW" /> ir dar <ph name="NUMBER_OF_ADDITIONAL_CONTACTS" />}}</translation>
 <translation id="5463625433003343978">Ieškoma įrenginių...</translation>
-<translation id="5465128270485645058">Gaukite labiau pritaikytų atsakymų automatiškai bendrindami atidarytus skirtukus šiame lange, jei jie susiję su šia grupe.</translation>
 <translation id="5465724643247062031">Stiklas (nepermatomas)</translation>
 <translation id="5466018172325111652">Negavote kodo? <ph name="BEGIN_LINK" />Gaukite naują kodą<ph name="END_LINK" /></translation>
 <translation id="5466818462212249084">Mokėjimų programos</translation>
@@ -2915,7 +2913,6 @@ Jei norite paslėpti mokėjimo vėliau parinktis, eikite į <ph name="BEGIN_LINK
 <translation id="5841007907672481419">Iš <ph name="TYPE_1" /></translation>
 <translation id="5843987376989109187">Ši kalba dar nepalaikoma.
     <ph name="BEGIN_LINK" />Sužinokite daugiau<ph name="END_LINK" /></translation>
-<translation id="5847430652732393677">Jūsų organizacija stebi tinklo srautą</translation>
 <translation id="5848445080378515710">Peržiūrėjus užsakymą reikia prisijungti prie „<ph name="BNPL_ISSUER_NAME" />“ paskyros arba ją sukurti. Ši paskyra bus automatiškai susieta su „Google Wallet“.</translation>
 <translation id="5848916806551637625">„Pix“ paskyra bus susieta su <ph name="ACCOUNT_EMAIL" />. Jei norite išjungti „Pix“ kodo aptikimą, eikite į <ph name="BEGIN_LINK1" />„Chrome“ nustatymų skiltį<ph name="END_LINK1" />.</translation>
 <translation id="5851548754964597211">Skirtukų sąrašas</translation>

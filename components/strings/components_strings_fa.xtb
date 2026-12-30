@@ -1402,7 +1402,6 @@
 <translation id="3338095232262050444">ایمن</translation>
 <translation id="3339446062576134663">‏ابر (Ash)</translation>
 <translation id="3340978935015468852">تنظیمات</translation>
-<translation id="3349610303043713601">مرور با هوش مصنوعی</translation>
 <translation id="3349952286488694786">SRA2</translation>
 <translation id="3350450887151703713">‫۱۰ ثانیه پخش مجدد</translation>
 <translation id="335809815767823">صادر شد</translation>
@@ -2692,7 +2691,6 @@
 <translation id="5457082343331641453">افزودن به جستجو</translation>
 <translation id="5458150163479425638">{CONTACT,plural, =0{<ph name="CONTACT_PREVIEW" />}=1{<ph name="CONTACT_PREVIEW" /> و <ph name="NUMBER_OF_ADDITIONAL_CONTACTS" /> مخاطب دیگر}one{<ph name="CONTACT_PREVIEW" /> و <ph name="NUMBER_OF_ADDITIONAL_CONTACTS" /> مخاطب دیگر}other{<ph name="CONTACT_PREVIEW" /> و <ph name="NUMBER_OF_ADDITIONAL_CONTACTS" /> مخاطب دیگر}}</translation>
 <translation id="5463625433003343978">درحال پیدا کردن دستگاه‌ها…</translation>
-<translation id="5465128270485645058">با هم‌رسانی خودکار زبانه‌های باز در این پنجره (درصورت مربوط بودن به این رشته)، پاسخ‌های سفارشی‌شده‌تری دریافت کنید.</translation>
 <translation id="5465724643247062031">شیشه (مات)</translation>
 <translation id="5466018172325111652">کد را دریافت نکردید؟ <ph name="BEGIN_LINK" />کد جدید دریافت کنید<ph name="END_LINK" /></translation>
 <translation id="5466818462212249084">برنامه‌های پرداخت</translation>
@@ -2915,7 +2913,6 @@
 <translation id="5841007907672481419">از <ph name="TYPE_1" /></translation>
 <translation id="5843987376989109187">هنوز از این زبان پشتیبانی نمی‌شود.
     <ph name="BEGIN_LINK" />بیشتر بدانید<ph name="END_LINK" /></translation>
-<translation id="5847430652732393677">سازمانتان ترافیک شبکه را پایش می‌کند</translation>
 <translation id="5848445080378515710">‏پس‌از بررسی سفارشتان، باید به سیستم وارد شوید یا با <ph name="BNPL_ISSUER_NAME" /> حساب ایجاد کنید. این حساب به‌طور خودکار در «کیف پول Google» پیوند داده خواهد شد.</translation>
 <translation id="5848916806551637625">‏حساب Pix به <ph name="ACCOUNT_EMAIL" /> پیوند خواهد شد. برای خاموش کردن تشخیص کد Pix، به <ph name="BEGIN_LINK1" />تنظیمات Chrome<ph name="END_LINK1" /> بروید.</translation>
 <translation id="5851548754964597211">فهرست برگه</translation>

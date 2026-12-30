@@ -164,7 +164,6 @@ Neke funkcije su možda nedostupne i promene podešavanja neće biti sačuvane.
 <translation id="251329670120169391">vaša organizacija</translation>
 <translation id="2521391734665471391">Zatvori AI režim Google pretrage</translation>
 <translation id="2523048609826818526">Pisanje opšte namene</translation>
-<translation id="2523492931736391680">Vaš rad je bezbedan u Chrome-u</translation>
 <translation id="2534365042754120737">Da biste zaštitili podatke, dozvolite da Chrome uklanja dozvole sa sajtova koje duže niste posećivali. To ne zaustavlja obaveštenja.</translation>
 <translation id="2556847002339236023">Organizacija zatvara Chrome kada se ne koristi <ph name="TIMEOUT_DURATION" />. Podaci pregledanja su izbrisani. To može da obuhvata istoriju, automatsko popunjavanje i preuzimanja.</translation>
 <translation id="2563121210305478421">Želite ponovo da pokrenete Chrome?</translation>
@@ -382,7 +381,7 @@ Ako ova stranica ne radi na očekivani način, dozvolite optimizaciju.</translat
 <translation id="4720851490453439956">Interna usluga ažuriranja Google-a</translation>
 <translation id="4724676981607797757">Instalacija nije uspela zbog nepodržane greške protokola.</translation>
 <translation id="4728575227883772061">Instalacija nije uspela zbog neodređene greške. Ako je Google Chrome trenutno otvoren, zatvorite ga i pokušajte ponovo.</translation>
-<translation id="473367911429858317">Otvori pretragu pomoću Chrome-a (beta)</translation>
+<translation id="473367911429858317">Otvori pretragu pomoću Chrome-a (Beta)</translation>
 <translation id="4737281654364167024">Da biste nastavili, prijavite se u Chrome kao <ph name="EMAIL" />. Time se omogućava da se na nalog primenjuju smernice organizacije.</translation>
 <translation id="4741235124132242877">Zakačeno je. Ponovo koristite Google objektiv sa trake s alatkama</translation>
 <translation id="475321580758063259">Ažurirajte Chrome da biste nastavili da koristite Chrome podatke na Google nalogu, <ph name="ACCOUNT_EMAIL" /></translation>
@@ -825,7 +824,7 @@ Ne možete da sačuvate nove obeleživače na nalogu dok ne izbrišete neke. Ako
 <translation id="8656634243791296665">Otvorite Gemini u Chrome Dev-u</translation>
 <translation id="8669527147644353129">Google Chrome pomoćnik</translation>
 <translation id="8679801911857917785">Kontroliše i stranicu koja se prikazuje kada pokrenete Chrome.</translation>
-<translation id="8687492176758920082">Otvori pretragu pomoću Chrome-a (beta)</translation>
+<translation id="8687492176758920082">Otvori pretragu pomoću Chrome-a (Beta)</translation>
 <translation id="8689408573494410517">Dugme Google pretraga na bočnoj tabli na traci s alatkama ima novu ikonu. Kliknite na nju da biste postavljali pitanja dok pregledate pomoću Google pretrage na bočnoj tabli.</translation>
 <translation id="8699232386626916686">Ažurirajte Chrome da biste ostali bezbedni</translation>
 <translation id="8712637175834984815">Važi</translation>

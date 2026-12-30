@@ -1399,7 +1399,6 @@
 <translation id="3338095232262050444">ସୁରକ୍ଷିତ</translation>
 <translation id="3339446062576134663">କ୍ଲାଉଡ (Ash)</translation>
 <translation id="3340978935015468852">ସେଟିଂସ୍</translation>
-<translation id="3349610303043713601">AI ମାଧ୍ୟମରେ ବ୍ରାଉଜ କରନ୍ତୁ</translation>
 <translation id="3349952286488694786">SRA2</translation>
 <translation id="3350450887151703713">10 ସେକେଣ୍ଡ ପାଇଁ ରିପ୍ଲେ କରନ୍ତୁ</translation>
 <translation id="335809815767823">ରପ୍ତାନୀ ହୋଇଛି</translation>
@@ -2688,7 +2687,6 @@
 <translation id="5457082343331641453">ଆପଣଙ୍କ ସର୍ଚ୍ଚରେ ଯୋଗ କରନ୍ତୁ</translation>
 <translation id="5458150163479425638">{CONTACT,plural, =0{<ph name="CONTACT_PREVIEW" />}=1{<ph name="CONTACT_PREVIEW" /> ଏବଂ ଅଧିକ <ph name="NUMBER_OF_ADDITIONAL_CONTACTS" />ଜଣ}other{<ph name="CONTACT_PREVIEW" /> ଏବଂ ଅଧିକ <ph name="NUMBER_OF_ADDITIONAL_CONTACTS" />ଜଣ}}</translation>
 <translation id="5463625433003343978">ଡିଭାଇସ୍ ଖୋଜାଯାଉଛି…</translation>
-<translation id="5465128270485645058">ଯଦି ଏହି ୱିଣ୍ଡୋରେ ଖୋଲା ଟାବଗୁଡ଼ିକ ଏହି ଥ୍ରେଡ ସହ ସମ୍ବନ୍ଧିତ ଅଟେ, ତେବେ ସେଗୁଡ଼ିକୁ ସ୍ୱତଃ ସେୟାର କରି ଅଧିକ ଉପଯୋଗୀ ଉତ୍ତରଗୁଡ଼ିକ ପାଆନ୍ତୁ।</translation>
 <translation id="5465724643247062031">କାଚ (ଅସ୍ପଷ୍ଟ)</translation>
 <translation id="5466018172325111652">ଆପଣଙ୍କ କୋଡ ପାଇନାହାଁନ୍ତି? <ph name="BEGIN_LINK" />ନୂଆ କୋଡ ପାଆନ୍ତୁ<ph name="END_LINK" /></translation>
 <translation id="5466818462212249084">ପେମେଣ୍ଟ ଆପ୍ସ</translation>
@@ -2911,7 +2909,6 @@
 <translation id="5841007907672481419"><ph name="TYPE_1" />ରୁ</translation>
 <translation id="5843987376989109187">ଏହି ଭାଷା ଏପର୍ଯ୍ୟନ୍ତ ସମର୍ଥିତ ନୁହେଁ।
     <ph name="BEGIN_LINK" />ଅଧିକ ଜାଣନ୍ତୁ<ph name="END_LINK" /></translation>
-<translation id="5847430652732393677">ଆପଣଙ୍କ ସଂସ୍ଥା ନେଟୱାର୍କ ଟ୍ରାଫିକକୁ ମନିଟର କରେ</translation>
 <translation id="5848445080378515710">ଆପଣଙ୍କ ଅର୍ଡରର ରିଭ୍ୟୁ କରିବା ପରେ, ଆପଣ <ph name="BNPL_ISSUER_NAME" />ରେ ସାଇନ ଇନ କରିବା କିମ୍ବା ଏକ ଆକାଉଣ୍ଟ ତିଆରି କରିବା ଆବଶ୍ୟକ। ଏହି ଆକାଉଣ୍ଟ ସ୍ୱତଃ Google Wallet ସହ ଲିଙ୍କ ହୋଇଯିବ।</translation>
 <translation id="5848916806551637625">Pix ଆକାଉଣ୍ଟକୁ <ph name="ACCOUNT_EMAIL" /> ସହ ଲିଙ୍କ କରାଯିବ। Pix କୋଡ ଡିଟେକ୍ସନକୁ ବନ୍ଦ କରିବା ପାଇଁ <ph name="BEGIN_LINK1" />Chrome ସେଟିଂସ<ph name="END_LINK1" />କୁ ଯାଆନ୍ତୁ।</translation>
 <translation id="5851548754964597211">ଟାବ୍‍ର ତାଲିକା</translation>

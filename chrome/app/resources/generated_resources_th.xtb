@@ -74,7 +74,6 @@
 <translation id="1070357312245925724">ทางลัดการนำทาง</translation>
 <translation id="1070705170564860382">จะเปิดในเบราว์เซอร์สำรองใน <ph name="COUNTDOWN_SECONDS" /> วินาที</translation>
 <translation id="1071661533099313342">มุมมองแบบแยก</translation>
-<translation id="1075535527496902840">ยังไม่มีแท็บล่าสุด</translation>
 <translation id="1076176485976385390">ไปยังส่วนต่างๆ ของหน้าได้ด้วยเคอร์เซอร์ข้อความ</translation>
 <translation id="1076730357641144594">คุณดูและจัดการพาสคีย์ที่บันทึกไว้ใน<ph name="GOOGLE_PASSWORD_MANAGER" /> ได้</translation>
 <translation id="1076818208934827215">Microsoft Internet Explorer</translation>
@@ -468,7 +467,6 @@
 <translation id="1500297251995790841">อุปกรณ์ที่ไม่รู้จัก [<ph name="VENDOR_ID" />:<ph name="PRODUCT_ID" />]</translation>
 <translation id="1500801317528437432">ดูข้อมูลเพิ่มเติมเกี่ยวกับแอป Chrome ที่ไม่รองรับ</translation>
 <translation id="1501480321619201731">ลบกลุ่ม</translation>
-<translation id="1501778651322630490">แท็บที่คุณเข้าชมล่าสุดในอุปกรณ์ต่างๆ จะแสดงที่นี่</translation>
 <translation id="150411034776756821">นำ <ph name="SITE" /> ออก</translation>
 <translation id="1504253885059472207">ปักหมุดมุมมองแบบแยก</translation>
 <translation id="1505494256539862015">ส่งออกรหัสผ่าน</translation>
@@ -2040,6 +2038,7 @@
 <translation id="3224803532980286809">Google จะเห็นเฉพาะสิ่งที่คุณเห็นเท่านั้น</translation>
 <translation id="3225741048815287955"><ph name="BEGIN_BOLD_1" />ระบบจะแชร์แท็บเพื่อให้ได้คำตอบที่เกี่ยวข้องมากขึ้น<ph name="END_BOLD_1" /> Google จะใช้เนื้อหาและ URL ของแท็บที่แชร์ ระบบจะแชร์แท็บปัจจุบันในแชทใหม่ คุณเปลี่ยนแปลงการตั้งค่านี้ได้ทุกเมื่อ <ph name="BEGIN_BOLD_2" />ข้อมูลขององค์กรคุณจะปลอดภัยและเป็นส่วนตัว<ph name="END_BOLD_2" /> ระบบจะไม่นำข้อมูลดังกล่าวไปใช้เพื่อปรับปรุงโมเดล Generative AI</translation>
 <translation id="3226249862705569834">ใช้งานเซ็นเซอร์อยู่</translation>
+<translation id="3226991577105957773">และอีก <ph name="COUNT" /> รายการ</translation>
 <translation id="3227137524299004712">ไมโครโฟน</translation>
 <translation id="3227701057281907159">กำลังแพตช์</translation>
 <translation id="3228962656492373217">ปิดแท็บด้านล่าง</translation>
@@ -2928,7 +2927,7 @@
 <translation id="4137923333452716643">ไฮไลต์ข้อความที่คุณต้องการเปิดในโหมดการอ่าน</translation>
 <translation id="413915106327509564"><ph name="WINDOW_TITLE" /> - เชื่อมต่ออุปกรณ์ HID แล้ว</translation>
 <translation id="4142827529465076053">เก็บ <ph name="PRESET_NAME" /> ไว้แล้ว</translation>
-<translation id="4146026355784316281">เปิดด้วยโปรแกรมดูของระบบทุกครั้ง</translation>
+<translation id="4146026355784316281">เปิดด้วยเครื่องมือดูระบบทุกครั้ง</translation>
 <translation id="4148957013307229264">กำลังติดตั้ง...</translation>
 <translation id="4150201353443180367">การแสดงผล</translation>
 <translation id="4152011295694446843">คุณจะเห็นบุ๊กมาร์กที่นี่</translation>
@@ -3773,7 +3772,7 @@
 <translation id="5057480703570202545">ประวัติการดาวน์โหลด</translation>
 <translation id="5058771692413403640"><ph name="SITE" /> ต้องการยืนยันว่าเป็นคุณ</translation>
 <translation id="5059526285558225588">เลือกสิ่งที่จะแชร์</translation>
-<translation id="5060419232449737386">การตั้งค่าคำบรรยาย</translation>
+<translation id="5060419232449737386">การตั้งค่าคำบรรยายแทนเสียง</translation>
 <translation id="5061347216700970798">{NUM_BOOKMARKS,plural, =1{โฟลเดอร์นี้มีบุ๊กมาร์ก คุณแน่ใจไหมว่าต้องการลบโฟลเดอร์}other{โฟลเดอร์นี้มี # บุ๊กมาร์ก คุณแน่ใจไหมว่าต้องการลบโฟลเดอร์}}</translation>
 <translation id="5061531353537614467">ทุ่งหญ้าทุนดรา</translation>
 <translation id="5062863364865466276">การเคลื่อนไหว</translation>
@@ -5922,7 +5921,7 @@
 <translation id="7419142833919893307">ไม่ได้เพิ่มชื่อผู้ใช้</translation>
 <translation id="7419426517282923105">{NUM_ATTEMPTS,plural, =1{PIN ไม่ถูกต้อง พยายามได้อีก 1 ครั้ง}other{PIN ไม่ถูกต้อง พยายามได้อีก # ครั้ง}}</translation>
 <translation id="7419565702166471774">ใช้การเชื่อมต่อที่ปลอดภัยทุกครั้ง</translation>
-<translation id="7421925624202799674">&amp;ดูแหล่งที่มาของหน้า</translation>
+<translation id="7421925624202799674">&amp;ดูซอร์สโค้ดของหน้าเว็บ</translation>
 <translation id="7422192691352527311">ค่ากำหนด...</translation>
 <translation id="7425037327577270384">ช่วยฉันเขียน</translation>
 <translation id="7427729970025360383">โปรไฟล์นี้ได้รับการจัดการ</translation>
@@ -6798,7 +6797,6 @@
 <translation id="8387361103813440603">ไม่ได้รับอนุญาตให้ดูตำแหน่งของคุณ</translation>
 <translation id="8387617938027387193">ยืนยันว่าเป็นคุณ</translation>
 <translation id="8389492867173948260">อนุญาตให้ส่วนขยายนี้อ่านและเปลี่ยนแปลงข้อมูลทั้งหมดในเว็บไซต์ที่คุณเข้าชม</translation>
-<translation id="8389638407792712197">เปิดหน้าต่างใหม่</translation>
 <translation id="8390449457866780408">เซิร์ฟเวอร์ไม่พร้อมใช้งาน</translation>
 <translation id="8391172837960094276">หากต้องการดูและจัดการรหัสผ่าน โปรด<ph name="BEGIN_LINK" />ยืนยันว่าเป็นคุณ<ph name="END_LINK" /></translation>
 <translation id="8391218455464584335">แผ่นเสียง</translation>

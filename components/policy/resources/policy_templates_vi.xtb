@@ -8664,11 +8664,6 @@ Từ phiên bản 114 trở lên, bạn không bắt buộc phải đặt chính
 <translation id="6254498834449523938">Không cho phép người dùng bỏ qua cảnh báo Duyệt web an toàn</translation>
 <translation id="625580680776945310">Chế độ hiệu quả cao sẽ được bật.</translation>
 <translation id="6258314216623064461">Chế độ cài đặt cho tính năng Giúp tôi viết</translation>
-<translation id="6258502079038650092">Kiểm soát việc người dùng có thể sử dụng Chrome for Testing hay không.
-
-      Nếu bạn đặt chính sách này thành Enabled (Bật) hoặc không đặt thì người dùng có thể cài đặt và chạy Chrome for Testing.
-
-      Nếu bạn đặt chính sách này thành Disabled (Tắt) thì người dùng sẽ không được phép chạy Chrome for Testing. Người dùng vẫn có thể cài đặt Chrome for Testing. Tuy nhiên, phiên bản này sẽ không chạy với những hồ sơ mà bạn đặt chính sách này thành Disabled (Tắt).</translation>
 <translation id="6258658183356534534">Kiểm soát tính năng Cập nhật thuật toán GREASE trong User-Agent Client Hints.</translation>
 <translation id="6262668203803408414">Nếu bạn đặt chính sách này thành true, thì tất cả phương thức nhập trong chính sách <ph name="ALLOWED_INPUT_METHODS_POLICY_NAME" /> sẽ bắt buộc bật trong các phiên hoạt động trên <ph name="PRODUCT_OS_NAME" />.
 Các phương thức nhập khác không được bật trong các phiên hoạt động của người dùng.

@@ -1794,6 +1794,7 @@ Handoff'un ayrıca, Ayarlar'ın Genel bölümünde de etkinleştirilmesi ve ciha
 <translation id="6527303717912515753">Paylaş</translation>
 <translation id="6529706885792457023">15'ten fazla sekmeyi düzenlediniz</translation>
 <translation id="6532106788206463496">Değişiklikleri kaydet</translation>
+<translation id="653537759570214460">Ad (A - Z)</translation>
 <translation id="6536759809440150308"><ph name="NUMBER_OF_TABS" /> içeren <ph name="GROUP_TITLE" /> grubunu (<ph name="CREATION_TEXT" />) aç</translation>
 <translation id="6537746030088321027">example.com</translation>
 <translation id="6538776393003671043">Chrome, bir sonraki kullanımınızda bu bilgileri Google Cüzdan'a kaydetmeyi önerir</translation>
@@ -2676,6 +2677,7 @@ Bilgisayarınızdan devam etmek için <ph name="OTHER_EMAIL" /> hesabına geçin
 <translation id="9218430445555521422">Varsayılan olarak ayarla</translation>
 <translation id="9219103736887031265">Resimler</translation>
 <translation id="9219154867334666734">Sekme Ara…</translation>
+<translation id="9220705856574453961">Ad (Z - A)</translation>
 <translation id="9223358826628549784">Kilitlenme raporu gönderildi.</translation>
 <translation id="926455622548529175">Hesap Değiştir ve Sil</translation>
 <translation id="927648083916327561"><ph name="USER_NAME" />, <ph name="EMAIL" />. <ph name="MANAGED_STATUS" />. <ph name="AI_TIER" />.</translation>

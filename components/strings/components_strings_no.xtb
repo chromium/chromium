@@ -1401,7 +1401,6 @@ Gå til <ph name="BEGIN_LINK" />betalingsinnstillingene<ph name="END_LINK" /> fo
 <translation id="3338095232262050444">Sikker</translation>
 <translation id="3339446062576134663">Nettsky (Ash)</translation>
 <translation id="3340978935015468852">innstillinger</translation>
-<translation id="3349610303043713601">Bla med AI</translation>
 <translation id="3349952286488694786">SRA2</translation>
 <translation id="3350450887151703713">Spill av de siste 10 sekundene på nytt</translation>
 <translation id="335809815767823">Eksportert</translation>
@@ -2691,7 +2690,6 @@ Gå til <ph name="BEGIN_LINK" />betalingsinnstillingene<ph name="END_LINK" /> fo
 <translation id="5457082343331641453">Legg til i søket</translation>
 <translation id="5458150163479425638">{CONTACT,plural, =0{<ph name="CONTACT_PREVIEW" />}=1{<ph name="CONTACT_PREVIEW" /> og <ph name="NUMBER_OF_ADDITIONAL_CONTACTS" /> til}other{<ph name="CONTACT_PREVIEW" /> og <ph name="NUMBER_OF_ADDITIONAL_CONTACTS" /> til}}</translation>
 <translation id="5463625433003343978">Finner enheter …</translation>
-<translation id="5465128270485645058">Få mer skreddersydde svar ved å automatisk dele åpne faner i dette vinduet hvis de er relatert til denne tråden.</translation>
 <translation id="5465724643247062031">Glass (ugjennomsiktig)</translation>
 <translation id="5466018172325111652">Fikk du ingen kode? <ph name="BEGIN_LINK" />Få en ny kode<ph name="END_LINK" /></translation>
 <translation id="5466818462212249084">Betalingsapper</translation>
@@ -2914,7 +2912,6 @@ Gå til <ph name="BEGIN_LINK" />betalingsinnstillingene<ph name="END_LINK" /> fo
 <translation id="5841007907672481419">Fra <ph name="TYPE_1" /></translation>
 <translation id="5843987376989109187">Dette språket støttes ikke ennå.
     <ph name="BEGIN_LINK" />Finn ut mer<ph name="END_LINK" /></translation>
-<translation id="5847430652732393677">Organisasjonen din overvåker nettverkstrafikk</translation>
 <translation id="5848445080378515710">Når du har gjennomgått bestillingen, må du logge på eller opprette en konto hos <ph name="BNPL_ISSUER_NAME" />. Denne kontoen knyttes automatisk sammen med Google Wallet.</translation>
 <translation id="5848916806551637625">Pix-kontoen blir knyttet til <ph name="ACCOUNT_EMAIL" />. For å slå av gjenkjenning av Pix-koder, gå til <ph name="BEGIN_LINK1" />Chrome-innstillingene<ph name="END_LINK1" />.</translation>
 <translation id="5851548754964597211">Faneliste</translation>

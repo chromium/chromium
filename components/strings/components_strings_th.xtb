@@ -1016,7 +1016,7 @@
 <translation id="266935134738038806">ไปที่เว็บไซต์</translation>
 <translation id="2670682833829583790"><ph name="ITEM_LABEL" />, รายการในเมนู เลือกเพื่อเปิดการแชร์</translation>
 <translation id="2672201172023654893">เบราว์เซอร์ของคุณไม่มีการจัดการ</translation>
-<translation id="2674170444375937751">คุณแน่ใจหรือไม่ว่าต้องการนำออกหน้าเหล่านี้ออกจากประวัติการเข้าชมของคุณ</translation>
+<translation id="2674170444375937751">คุณแน่ใจไหมว่าต้องการนำหน้าเหล่านี้ออกจากประวัติการเข้าชมของคุณ</translation>
 <translation id="2675716371350192683">จะไม่มีการนำเนื้อหาของคุณไปใช้ปรับปรุง AI องค์กรของคุณอาจเปลี่ยนการตั้งค่าเหล่านี้ได้ทุกเมื่อ</translation>
 <translation id="26774279487328902">กลุ่มแท็บ <ph name="GROUP_COUNT" /> กลุ่มใช้งานไม่ได้อีกต่อไป</translation>
 <translation id="2677748264148917807">ออก</translation>
@@ -1401,7 +1401,6 @@
 <translation id="3338095232262050444">ปลอดภัย</translation>
 <translation id="3339446062576134663">ระบบคลาวด์ (Ash)</translation>
 <translation id="3340978935015468852">การตั้งค่า</translation>
-<translation id="3349610303043713601">ท่องเว็บด้วย AI</translation>
 <translation id="3349952286488694786">SRA2</translation>
 <translation id="3350450887151703713">เล่นซ้ำ 10 วินาที</translation>
 <translation id="335809815767823">ส่งออกแล้ว</translation>
@@ -2690,7 +2689,6 @@
 <translation id="5457082343331641453">เพิ่มไปยังการค้นหาของคุณ</translation>
 <translation id="5458150163479425638">{CONTACT,plural, =0{<ph name="CONTACT_PREVIEW" />}=1{<ph name="CONTACT_PREVIEW" /> และอีก <ph name="NUMBER_OF_ADDITIONAL_CONTACTS" /> รายการ}other{<ph name="CONTACT_PREVIEW" /> และอีก <ph name="NUMBER_OF_ADDITIONAL_CONTACTS" /> รายการ}}</translation>
 <translation id="5463625433003343978">กำลังค้นหาอุปกรณ์...</translation>
-<translation id="5465128270485645058">รับคำตอบที่ปรับให้เหมาะกับคุณมากขึ้นด้วยการแชร์แท็บที่เปิดอยู่ในหน้าต่างนี้โดยอัตโนมัติหากแท็บเหล่านั้นเกี่ยวข้องกับชุดข้อความนี้</translation>
 <translation id="5465724643247062031">กระจก (ทึบแสง)</translation>
 <translation id="5466018172325111652">หากไม่ได้รับรหัส ให้<ph name="BEGIN_LINK" />ขอรหัสใหม่<ph name="END_LINK" /></translation>
 <translation id="5466818462212249084">แอปการชำระเงิน</translation>
@@ -2913,7 +2911,6 @@
 <translation id="5841007907672481419">จาก <ph name="TYPE_1" /></translation>
 <translation id="5843987376989109187">ยังไม่รองรับภาษานี้
     <ph name="BEGIN_LINK" />ดูข้อมูลเพิ่มเติม<ph name="END_LINK" /></translation>
-<translation id="5847430652732393677">องค์กรของคุณตรวจสอบการจราจรของข้อมูลในเครือข่าย</translation>
 <translation id="5848445080378515710">หลังจากที่ตรวจสอบคำสั่งซื้อแล้ว คุณต้องลงชื่อเข้าใช้หรือสร้างบัญชีกับ <ph name="BNPL_ISSUER_NAME" /> ระบบจะลิงก์บัญชีนี้ใน Google Wallet โดยอัตโนมัติ</translation>
 <translation id="5848916806551637625">ระบบจะลิงก์บัญชี Pix กับ <ph name="ACCOUNT_EMAIL" /> หากต้องการปิดการตรวจหาโค้ด Pix ให้ไปที่<ph name="BEGIN_LINK1" />การตั้งค่า Chrome<ph name="END_LINK1" /></translation>
 <translation id="5851548754964597211">รายการแท็บ</translation>

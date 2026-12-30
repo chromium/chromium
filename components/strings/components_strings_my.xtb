@@ -1403,7 +1403,6 @@
 <translation id="3338095232262050444">လုံခြုံမှုရှိသည်</translation>
 <translation id="3339446062576134663">Cloud (Ash)</translation>
 <translation id="3340978935015468852">ဆက်တင်များ</translation>
-<translation id="3349610303043713601">AI ဖြင့် ဘရောက်စ်လုပ်ရန်</translation>
 <translation id="3349952286488694786">SRA2</translation>
 <translation id="3350450887151703713">၁၀ စက္ကန့် ပြန်ဖွင့်ရန်</translation>
 <translation id="335809815767823">ထုတ်ယူပြီးပါပြီ</translation>
@@ -2692,7 +2691,6 @@
 <translation id="5457082343331641453">သင့်ရှာဖွေမှုတွင် ထည့်ရန်</translation>
 <translation id="5458150163479425638">{CONTACT,plural, =0{<ph name="CONTACT_PREVIEW" />}=1{<ph name="CONTACT_PREVIEW" /> နှင့် နောက်ထပ် <ph name="NUMBER_OF_ADDITIONAL_CONTACTS" />}other{<ph name="CONTACT_PREVIEW" /> နှင့် နောက်ထပ် <ph name="NUMBER_OF_ADDITIONAL_CONTACTS" />}}</translation>
 <translation id="5463625433003343978">စက်များ ရှာနေသည်...</translation>
-<translation id="5465128270485645058">ဤဝင်းဒိုးရှိ ဖွင့်ထားသောတဘ်များသည် ဤစာတွဲနှင့် သက်ဆိုင်ပါက ၎င်းတို့ကို အလိုအလျောက်မျှဝေခြင်းဖြင့် ပိုမိုစိတ်ကြိုက်ပြင်ဆင်ထားသော တုံ့ပြန်မှုများ ရယူနိုင်သည်။</translation>
 <translation id="5465724643247062031">မှန် (အလင်းပိတ်)</translation>
 <translation id="5466018172325111652">ကုဒ်မရဘူးလား။ <ph name="BEGIN_LINK" />ကုဒ်အသစ် ရယူရန်<ph name="END_LINK" /></translation>
 <translation id="5466818462212249084">ငွေပေးချေသည့် အက်ပ်များ</translation>
@@ -2915,7 +2913,6 @@
 <translation id="5841007907672481419"><ph name="TYPE_1" /> မှ</translation>
 <translation id="5843987376989109187">ဤဘာသာစကားကို မပံ့ပိုးသေးပါ။
     <ph name="BEGIN_LINK" />ပိုမိုလေ့လာရန်<ph name="END_LINK" /></translation>
-<translation id="5847430652732393677">သင့်အဖွဲ့အစည်းသည် ကွန်ရက်ဒေတာ စီးဆင်းမှုကို စောင့်ကြည့်သည်</translation>
 <translation id="5848445080378515710">သင့်မှာယူမှုကို စစ်ပြီးပါက <ph name="BNPL_ISSUER_NAME" /> ဖြင့် အကောင့်သို့ လက်မှတ်ထိုးဝင်ရမည် (သို့) အကောင့်ဖွင့်ရမည်။ ဤအကောင့်ကို Google Wallet တွင် အလိုအလျောက် လင့်ခ်ချိတ်ပါမည်။</translation>
 <translation id="5848916806551637625">Pix အကောင့်ကို <ph name="ACCOUNT_EMAIL" /> နှင့် လင့်ခ်ချိတ်ပါမည်။ Pix ကုဒ် သိရှိစနစ်ကို ပိတ်ရန် <ph name="BEGIN_LINK1" />Chrome ဆက်တင်များ<ph name="END_LINK1" /> သို့ သွားပါ။</translation>
 <translation id="5851548754964597211">တဲပ် စာရင်း</translation>

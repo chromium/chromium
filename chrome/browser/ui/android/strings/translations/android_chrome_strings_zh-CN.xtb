@@ -1181,7 +1181,7 @@
 <translation id="5594132774273121146">用户和账号</translation>
 <translation id="5596627076506792578">更多选项</translation>
 <translation id="5599455543593328020">无痕模式</translation>
-<translation id="5601180634394228718">如需更多使用数据来提升 Chrome 体验的设置，请前往 <ph name="BEGIN_LINK" />Google 服务<ph name="END_LINK" />。</translation>
+<translation id="5601180634394228718">如需了解更多会使用数据来提升 Chrome 体验的设置，请前往 <ph name="BEGIN_LINK" />Google 服务<ph name="END_LINK" />。</translation>
 <translation id="5601924940067278327">在您的所有设备上获取标签页等信息</translation>
 <translation id="5611398002774823980">保存到账号</translation>
 <translation id="5614625640221885312">登录即可在所有设备上获取您保存的书签、密码等信息</translation>
@@ -1941,7 +1941,7 @@
 <translation id="8333026248928723981">书签和清单</translation>
 <translation id="834313815369870491">一律不翻译网站</translation>
 <translation id="8348215005712416247"><ph name="TAB_TITLE" />，已选择的多个固定无痕式标签页之一，正在录制内容</translation>
-<translation id="8348430946834215779">尽可能使用 HTTPS，并在加载不支持 HTTPS 的网站前收到警告</translation>
+<translation id="8348430946834215779">尽可能使用 HTTPS，并在加载不支持 HTTPS 的网站前发出警告</translation>
 <translation id="8349305172487531364">书签栏</translation>
 <translation id="8354977102499939946">使用语音快速搜索。若要修改该快捷方式，请前往“设置”部分。</translation>
 <translation id="8361737703487394103">跳转到特定标签页 (1–8)</translation>

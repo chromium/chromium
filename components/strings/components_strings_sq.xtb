@@ -1401,7 +1401,6 @@ Për të fshehur opsionet e "Paguaj më vonë", shko te <ph name="BEGIN_LINK" />
 <translation id="3338095232262050444">E sigurt</translation>
 <translation id="3339446062576134663">Reja kompjuterike (Ash)</translation>
 <translation id="3340978935015468852">cilësimet</translation>
-<translation id="3349610303043713601">Shfleto me IA-në</translation>
 <translation id="3349952286488694786">SRA2</translation>
 <translation id="3350450887151703713">Riluaj 10 sekonda</translation>
 <translation id="335809815767823">U eksportuan</translation>
@@ -2691,7 +2690,6 @@ Për të fshehur opsionet e "Paguaj më vonë", shko te <ph name="BEGIN_LINK" />
 <translation id="5457082343331641453">Shto në kërkimin tënd</translation>
 <translation id="5458150163479425638">{CONTACT,plural, =0{<ph name="CONTACT_PREVIEW" />}=1{<ph name="CONTACT_PREVIEW" /> dhe <ph name="NUMBER_OF_ADDITIONAL_CONTACTS" /> tjetër}other{<ph name="CONTACT_PREVIEW" /> dhe <ph name="NUMBER_OF_ADDITIONAL_CONTACTS" /> të tjerë}}</translation>
 <translation id="5463625433003343978">Po gjen pajisje...</translation>
-<translation id="5465128270485645058">Merr përgjigje më të personalizuara duke ndarë automatikisht skedat e hapura në këtë dritare nëse kanë lidhje me këtë bashkëbisedim.</translation>
 <translation id="5465724643247062031">Qelq (e patejdukshme)</translation>
 <translation id="5466018172325111652">Nuk e more kodin? <ph name="BEGIN_LINK" />Merr kod të ri<ph name="END_LINK" /></translation>
 <translation id="5466818462212249084">Aplikacionet për pagesa</translation>
@@ -2914,7 +2912,6 @@ Për të fshehur opsionet e "Paguaj më vonë", shko te <ph name="BEGIN_LINK" />
 <translation id="5841007907672481419">Nga <ph name="TYPE_1" /></translation>
 <translation id="5843987376989109187">Kjo gjuhë nuk mbështetet ende.
     <ph name="BEGIN_LINK" />Mëso më shumë<ph name="END_LINK" /></translation>
-<translation id="5847430652732393677">Organizata jote monitoron trafikun e rrjetit</translation>
 <translation id="5848445080378515710">Pasi të rishikosh porosinë, duhet të identifikohesh ose të krijosh një llogari me <ph name="BNPL_ISSUER_NAME" />. Kjo llogari do të lidhet automatikisht te "Portofoli i Google".</translation>
 <translation id="5848916806551637625">Llogaria e Pix do të lidhet me <ph name="ACCOUNT_EMAIL" />. Për të çaktivizuar zbulimin e kodit Pix, shko te <ph name="BEGIN_LINK1" />cilësimet e Chrome<ph name="END_LINK1" />.</translation>
 <translation id="5851548754964597211">Lista e skedave</translation>

@@ -1401,7 +1401,6 @@ Para i-hide ang mga opsyon sa pay later, pumunta sa <ph name="BEGIN_LINK" />mga 
 <translation id="3338095232262050444">Secure</translation>
 <translation id="3339446062576134663">Cloud (Ash)</translation>
 <translation id="3340978935015468852">mga setting</translation>
-<translation id="3349610303043713601">Mag-browse gamit ang AI</translation>
 <translation id="3349952286488694786">SRA2</translation>
 <translation id="3350450887151703713">I-replay nang 10 segundo</translation>
 <translation id="335809815767823">Na-export na</translation>
@@ -2691,7 +2690,6 @@ Para i-hide ang mga opsyon sa pay later, pumunta sa <ph name="BEGIN_LINK" />mga 
 <translation id="5457082343331641453">Idagdag sa paghahanap mo</translation>
 <translation id="5458150163479425638">{CONTACT,plural, =0{<ph name="CONTACT_PREVIEW" />}=1{<ph name="CONTACT_PREVIEW" /> at <ph name="NUMBER_OF_ADDITIONAL_CONTACTS" /> pa}one{<ph name="CONTACT_PREVIEW" /> at <ph name="NUMBER_OF_ADDITIONAL_CONTACTS" /> pa}other{<ph name="CONTACT_PREVIEW" /> at <ph name="NUMBER_OF_ADDITIONAL_CONTACTS" /> pa}}</translation>
 <translation id="5463625433003343978">Naghahanap ng mga device...</translation>
-<translation id="5465128270485645058">Makakuha ng mga mas nakaangkop na sagot sa pamamagitan ng awtomatikong pag-share ng mga nakabukas na tab sa window na ito kung nauugnay ang mga ito sa thread na ito.</translation>
 <translation id="5465724643247062031">Glass (Opaque)</translation>
 <translation id="5466018172325111652">Hindi natanggap ang iyong code? <ph name="BEGIN_LINK" />Kumuha ng bagong code<ph name="END_LINK" /></translation>
 <translation id="5466818462212249084">Mga app sa mga pagbabayad</translation>
@@ -2914,7 +2912,6 @@ Para i-hide ang mga opsyon sa pay later, pumunta sa <ph name="BEGIN_LINK" />mga 
 <translation id="5841007907672481419">Mula sa <ph name="TYPE_1" /></translation>
 <translation id="5843987376989109187">Hindi pa sinusuportahan ang wikang ito.
     <ph name="BEGIN_LINK" />Matuto pa<ph name="END_LINK" /></translation>
-<translation id="5847430652732393677">Sinusubaybayan ng iyong organisasyon ang trapiko sa network</translation>
 <translation id="5848445080378515710">Kapag nasuri mo na ang iyong order, dapat kang mag-sign in o gumawa ng account sa <ph name="BNPL_ISSUER_NAME" />. Awtomatikong ili-link ang account na ito sa Google Wallet.</translation>
 <translation id="5848916806551637625">Ili-link sa <ph name="ACCOUNT_EMAIL" /> ang Pix account. Para i-off ang pag-detect ng Pix code, pumunta sa <ph name="BEGIN_LINK1" />mga setting ng Chrome<ph name="END_LINK1" />.</translation>
 <translation id="5851548754964597211">Listahan ng tab</translation>

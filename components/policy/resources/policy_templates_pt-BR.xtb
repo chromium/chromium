@@ -8802,11 +8802,6 @@ Na versão 114 e mais recentes, esta política é opcional quando a <ph name="DO
 <translation id="6254498834449523938">Não permitir que o usuário ignore o aviso do recurso Navegação segura</translation>
 <translation id="625580680776945310">O modo de alta eficiência vai ser ativado.</translation>
 <translation id="6258314216623064461">Configurações do recurso "Me ajude a escrever"</translation>
-<translation id="6258502079038650092">Controla se os usuários podem usar o Chrome for Testing.
-
-      Se esta política for ativada ou deixada sem definição, os usuários poderão instalar e executar o Chrome for Testing.
-
-      Se for desativada, os usuários não terão permissão para executar o Chrome for Testing. Os usuários ainda poderão instalar o Chrome for Testing, mas ele não será executado nos perfis em que a política estiver desativada.</translation>
 <translation id="6258658183356534534">Controlar o recurso de atualização do User-Agent Client Hints GREASE.</translation>
 <translation id="6262668203803408414">Se a política for definida como verdadeira, todos os métodos de entrada da política <ph name="ALLOWED_INPUT_METHODS_POLICY_NAME" /> serão ativados nas sessões do <ph name="PRODUCT_OS_NAME" />.
 Não é possível ativar outros métodos de entrada nas sessões de usuário.

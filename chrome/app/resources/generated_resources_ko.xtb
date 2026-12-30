@@ -74,7 +74,6 @@
 <translation id="1070357312245925724">내비게이션 바로가기</translation>
 <translation id="1070705170564860382"><ph name="COUNTDOWN_SECONDS" />초 후 대체 브라우저에서 열림</translation>
 <translation id="1071661533099313342">뷰 분리</translation>
-<translation id="1075535527496902840">아직 최근 탭 없음</translation>
 <translation id="1076176485976385390">텍스트 커서로 페이지 탐색</translation>
 <translation id="1076730357641144594"><ph name="GOOGLE_PASSWORD_MANAGER" />에 저장된 패스키를 확인하고 관리할 수 있습니다</translation>
 <translation id="1076818208934827215">Microsoft Internet Explorer</translation>
@@ -469,7 +468,6 @@
 <translation id="1500297251995790841">알 수 없는 기기[<ph name="VENDOR_ID" />:<ph name="PRODUCT_ID" />]</translation>
 <translation id="1500801317528437432">지원되지 않는 Chrome 앱 자세히 알아보기</translation>
 <translation id="1501480321619201731">그룹 삭제</translation>
-<translation id="1501778651322630490">여러 기기에서 최근에 방문한 탭이 여기에 표시됩니다</translation>
 <translation id="150411034776756821"><ph name="SITE" /> 삭제</translation>
 <translation id="1504253885059472207">분할 뷰 고정</translation>
 <translation id="1505494256539862015">비밀번호 내보내기</translation>
@@ -2055,6 +2053,7 @@
 <translation id="3224803532980286809">Google은 사용자에게 표시되는 내용만 볼 수 있습니다.</translation>
 <translation id="3225741048815287955"><ph name="BEGIN_BOLD_1" />더 관련성 높은 대답을 제공하기 위해 탭이 공유됩니다.<ph name="END_BOLD_1" /> Google은 공유된 탭의 콘텐츠와 URL을 사용합니다. 새 채팅에서 현재 탭이 공유됩니다. 언제든지 이 설정을 변경할 수 있습니다. <ph name="BEGIN_BOLD_2" />조직의 데이터는 비공개로 안전하게 유지됩니다.<ph name="END_BOLD_2" /> 생성형 AI 모델을 개선하는 데 데이터가 사용되지 않습니다.</translation>
 <translation id="3226249862705569834">센서 사용 중</translation>
+<translation id="3226991577105957773">외 <ph name="COUNT" />개</translation>
 <translation id="3227137524299004712">마이크</translation>
 <translation id="3227701057281907159">패치</translation>
 <translation id="3228962656492373217">아래 탭 닫기</translation>
@@ -5705,6 +5704,7 @@
 <translation id="7188508872042490670">기기 내 사이트 데이터</translation>
 <translation id="7188755083797868960">단축키를 사용하여 더 빠르게 읽기 모드를 여세요. Alt + Shift + R을 누르면 읽기 모드로 전환됩니다.</translation>
 <translation id="7189234443051076392">기기 저장용량이 충분한지 확인합니다.</translation>
+<translation id="7189780294200335055">이 사이트의 데이터에 대한 영구 액세스 권한을 부여합니다</translation>
 <translation id="7191063546666816478">지원되는 링크 일부는 <ph name="APP_NAME" />, <ph name="APP_NAME_2" />, <ph name="APP_NAME_3" /> 외 <ph name="NUMBER_OF_OTHER_APPS" />개의 다른 앱에서 계속 열 수 있습니다.</translation>
 <translation id="7191631508323321927">복도</translation>
 <translation id="7191632649590906354">이제 가족 구성원이 Google 비밀번호 관리자를 사용할 때 내 사용자 이름과 비밀번호를 사용할 수 있습니다. <ph name="WEBSITE" /> 페이지로 이동하여 로그인하도록 안내하세요.</translation>
@@ -6816,7 +6816,6 @@
 <translation id="8387361103813440603">사용자 위치 확인이 허용되지 않음</translation>
 <translation id="8387617938027387193">본인 인증</translation>
 <translation id="8389492867173948260">이 확장 프로그램이 내가 방문하는 다음 웹사이트의 모든 데이터를 읽고 변경하도록 허용합니다.</translation>
-<translation id="8389638407792712197">새 창 열기</translation>
 <translation id="8390449457866780408">서버를 사용할 수 없습니다.</translation>
 <translation id="8391172837960094276">비밀번호를 확인하고 관리하려면 <ph name="BEGIN_LINK" />본인 인증<ph name="END_LINK" />을 진행하세요.</translation>
 <translation id="8391218455464584335">레코드판</translation>

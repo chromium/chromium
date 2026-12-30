@@ -1399,7 +1399,6 @@
 <translation id="3338095232262050444">安全</translation>
 <translation id="3339446062576134663">云端 (Ash)</translation>
 <translation id="3340978935015468852">设置</translation>
-<translation id="3349610303043713601">使用 AI 浏览</translation>
 <translation id="3349952286488694786">SRA2</translation>
 <translation id="3350450887151703713">回放 10 秒</translation>
 <translation id="335809815767823">已导出</translation>
@@ -2687,7 +2686,6 @@
 <translation id="5457082343331641453">添加更多搜索条件</translation>
 <translation id="5458150163479425638">{CONTACT,plural, =0{<ph name="CONTACT_PREVIEW" />}=1{<ph name="CONTACT_PREVIEW" />以及另外 <ph name="NUMBER_OF_ADDITIONAL_CONTACTS" /> 名联系人}other{<ph name="CONTACT_PREVIEW" />以及另外 <ph name="NUMBER_OF_ADDITIONAL_CONTACTS" /> 名联系人}}</translation>
 <translation id="5463625433003343978">正在查找设备…</translation>
-<translation id="5465128270485645058">如果此窗口中打开的标签页与此对话串相关，系统会自动分享这些标签页，从而提供更贴合需求的回答。</translation>
 <translation id="5465724643247062031">玻璃（不透明）</translation>
 <translation id="5466018172325111652">没收到验证码？<ph name="BEGIN_LINK" />获取新验证码<ph name="END_LINK" /></translation>
 <translation id="5466818462212249084">支付应用</translation>
@@ -2910,7 +2908,6 @@
 <translation id="5841007907672481419">来自 <ph name="TYPE_1" /></translation>
 <translation id="5843987376989109187">尚不支持此语言。
     <ph name="BEGIN_LINK" />了解详情<ph name="END_LINK" /></translation>
-<translation id="5847430652732393677">您的组织会监控网络流量</translation>
 <translation id="5848445080378515710">查看订单后，您必须登录或创建 <ph name="BNPL_ISSUER_NAME" /> 账号。该账号将自动关联至 Google 钱包。</translation>
 <translation id="5848916806551637625">Pix 账号将关联到 <ph name="ACCOUNT_EMAIL" />。如需关闭 Pix 代码检测，请前往 <ph name="BEGIN_LINK1" />Chrome 设置<ph name="END_LINK1" />。</translation>
 <translation id="5851548754964597211">标签列表</translation>

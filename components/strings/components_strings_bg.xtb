@@ -1401,7 +1401,6 @@
 <translation id="3338095232262050444">Има защита</translation>
 <translation id="3339446062576134663">Облак (Ash)</translation>
 <translation id="3340978935015468852">настройките</translation>
-<translation id="3349610303043713601">Сърфиране с AI</translation>
 <translation id="3349952286488694786">SRA2</translation>
 <translation id="3350450887151703713">Повтаряне на 10 секунди</translation>
 <translation id="335809815767823">Експортирани</translation>
@@ -2691,7 +2690,6 @@
 <translation id="5457082343331641453">Добавете към търсенето си</translation>
 <translation id="5458150163479425638">{CONTACT,plural, =0{<ph name="CONTACT_PREVIEW" />}=1{<ph name="CONTACT_PREVIEW" /> и още <ph name="NUMBER_OF_ADDITIONAL_CONTACTS" />}other{<ph name="CONTACT_PREVIEW" /> и още <ph name="NUMBER_OF_ADDITIONAL_CONTACTS" />}}</translation>
 <translation id="5463625433003343978">Търсят се устройства...</translation>
-<translation id="5465128270485645058">Получавайте по-персонализирани отговори, като автоматично споделяте отворените раздели в този прозорец, ако са свързани с този разговор.</translation>
 <translation id="5465724643247062031">Стъкло (непрозрачно)</translation>
 <translation id="5466018172325111652">Не получихте кода си? <ph name="BEGIN_LINK" />Получаване на нов код<ph name="END_LINK" /></translation>
 <translation id="5466818462212249084">Приложения за плащане</translation>
@@ -2914,7 +2912,6 @@
 <translation id="5841007907672481419">От <ph name="TYPE_1" /></translation>
 <translation id="5843987376989109187">Този език още не се поддържа.
     <ph name="BEGIN_LINK" />Научете повече<ph name="END_LINK" /></translation>
-<translation id="5847430652732393677">Организацията ви наблюдава трафика в мрежата</translation>
 <translation id="5848445080378515710">След като прегледате поръчката си, трябва да влезете в профила си в(ъв) <ph name="BNPL_ISSUER_NAME" /> или да си създадете такъв. Този профил автоматично ще бъде свързан в Google Wallet.</translation>
 <translation id="5848916806551637625">Профилът в Pix ще бъде свързан с(ъс) <ph name="ACCOUNT_EMAIL" />. За да изключите разпознаването на кода за Pix, отворете <ph name="BEGIN_LINK1" />настройките на Chrome<ph name="END_LINK1" />.</translation>
 <translation id="5851548754964597211">Списък с раздели</translation>

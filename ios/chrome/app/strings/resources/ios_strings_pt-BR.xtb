@@ -1794,6 +1794,7 @@ A "Transição" também deve ser ativada na seção "Geral" das configurações.
 <translation id="6527303717912515753">Compartilhar</translation>
 <translation id="6529706885792457023">Você organizou mais de 15 guias</translation>
 <translation id="6532106788206463496">Salvar alterações</translation>
+<translation id="653537759570214460">Nome (A–Z)</translation>
 <translation id="6536759809440150308">Abrir <ph name="GROUP_TITLE" />, grupo de <ph name="NUMBER_OF_TABS" />, <ph name="CREATION_TEXT" /></translation>
 <translation id="6537746030088321027">example.com</translation>
 <translation id="6538776393003671043">Quando você usar a Carteira do Google de novo, o Chrome vai oferecer a opção de salvar essas informações nela.</translation>
@@ -2676,6 +2677,7 @@ Você pode reiniciar a qualquer momento.</translation>
 <translation id="9218430445555521422">Definir como padrão</translation>
 <translation id="9219103736887031265">Imagens</translation>
 <translation id="9219154867334666734">Pesquisar guias…</translation>
+<translation id="9220705856574453961">Nome (Z–A)</translation>
 <translation id="9223358826628549784">Relatórios de erros enviados.</translation>
 <translation id="926455622548529175">Trocar e excluir</translation>
 <translation id="927648083916327561"><ph name="USER_NAME" />, <ph name="EMAIL" />. <ph name="MANAGED_STATUS" />. <ph name="AI_TIER" />.</translation>

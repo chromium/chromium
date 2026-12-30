@@ -99,7 +99,7 @@
 <translation id="1275718070701477396">選択中</translation>
 <translation id="1279024913354609713">許可しない</translation>
 <translation id="1285320974508926690">このサイトは翻訳しない</translation>
-<translation id="1291506870746876680"><ph name="BEGIN_BOLD" />「<ph name="SITE_NAME" />」<ph name="END_BOLD" />権限は、このサイトから離れるとオフにリセットされます。</translation>
+<translation id="1291506870746876680"><ph name="BEGIN_BOLD" />「<ph name="SITE_NAME" />」<ph name="END_BOLD" />の権限は、このサイトから離れるとオフにリセットされます。</translation>
 <translation id="1293491796138057740">お客様の情報は <ph name="USER_EMAIL" /> の Google ウォレットに保存されます。Google サービス全体でこの情報を使用して、フォームにすばやく入力できます。</translation>
 <translation id="1293556467332435079">ファイル</translation>
 <translation id="129553762522093515">最近閉じたタブ</translation>
@@ -368,7 +368,7 @@
 <translation id="2044681667265133332">アカウント（<ph name="USER_EMAIL" />）は <ph name="HOSTED_DOMAIN" /> によって管理されており、この組織は一部の情報を見ることができます。<ph name="BEGIN_LINK" />詳細<ph name="END_LINK" /></translation>
 <translation id="20485545164632846">新しいアイテム</translation>
 <translation id="2049727122989709386"><ph name="COUNT" /> 個のアカウントで同じパスワードを使用しています</translation>
-<translation id="205013082884273671">画面に表示されているものを検索</translation>
+<translation id="205013082884273671">画面に表示されているも⁠のを検索</translation>
 <translation id="2053311407685904414">住所を選択してください</translation>
 <translation id="2054044186557130763"><ph name="NAME" />（<ph name="EMAIL" />）としてログインします、組織によって管理されています。</translation>
 <translation id="2059166748188874810">市区町村</translation>
@@ -662,7 +662,7 @@
 <translation id="2989523299700148168">最近のアクセス</translation>
 <translation id="2989805286512600854">新しいタブで開く</translation>
 <translation id="2996291259634659425">パスフレーズの作成</translation>
-<translation id="3010025794097054078">データ侵害や安全でないウェブサイトなどから保護してください。</translation>
+<translation id="3010025794097054078">データ侵害や安全でないウェブサイトなどから保護されるようにします。</translation>
 <translation id="3012310354105716927">一部のデータがまだ保存されていません</translation>
 <translation id="3016518775797983090">ページを共有できません</translation>
 <translation id="3020183492814296499">ショートカット</translation>
@@ -935,7 +935,7 @@
 <translation id="3909222758573607742">アカウントにパスワードなどのアイテムを保存する</translation>
 <translation id="3913463964270756493">[Google レンズで画面を検索] を非表示にする</translation>
 <translation id="3914173277599553213">必須</translation>
-<translation id="3914640181019354363">アドレスを検出する</translation>
+<translation id="3914640181019354363">住所を検出する</translation>
 <translation id="391904960191284041">商品レビュー</translation>
 <translation id="3920165976616657606">「セーフ ブラウジング保護強化機能を確認する」が完了しました。</translation>
 <translation id="3921585859122905677">アドレスバーの位置</translation>
@@ -947,7 +947,7 @@
 <translation id="3934905113567851655">ピンチでサイズを変更</translation>
 <translation id="393732545649378031">アカウント</translation>
 <translation id="3939683043166875001">よく使用するサイトや Discover フィードなどの表示 / 非表示を切り替えることができます。</translation>
-<translation id="3940195383040445971">タブで価格をトラッキング</translation>
+<translation id="3940195383040445971">タブで価格をトラッキングする</translation>
 <translation id="3941941395924123592">{COUNT,plural, =1{{COUNT} 個のタブを閉じる}other{{COUNT} 個のタブを閉じる}}</translation>
 <translation id="3946483119107054883">CSV 形式でダウンロード</translation>
 <translation id="3948600256434252210">右にスワイプすると、シークレット モードでブラウジングできます。</translation>
@@ -1713,7 +1713,7 @@
 <translation id="6337234675334993532">暗号化</translation>
 <translation id="6337711171050747395">購入手続き時に後払いオプションを表示する</translation>
 <translation id="633809752005859102">エラーが発生しました。原因を調査します。</translation>
-<translation id="6339793034470834130">ウェブ インスペクタを使用するには、ケーブルを使用してパソコンで Safari に接続し、[開発] メニューから iPhone にアクセスします。[開発] メニューは、パソコンの Safari の [詳細] 設定で有効にできます。</translation>
+<translation id="6339793034470834130">ウェブ インスペクタを使用するには、ケーブルを使用してコンピュータの Safari に接続し、[開発] メニューから iPhone にアクセスします。[開発] メニューは、コンピュータの Safari の [詳細] 設定で有効にできます。</translation>
 <translation id="6340285871011301182">部分的な翻訳はご利用いただけません。</translation>
 <translation id="6340526405444716530">カスタマイズ</translation>
 <translation id="6341140761912903432">管理対象アカウントでログインすると、組織に関連するブラウジング（タブ、履歴、パスワードなど）を他のブラウジングと分けて管理できます。
@@ -1725,7 +1725,7 @@
 <translation id="634878792104344809">すべてのデバイスでパスワード、履歴、その他の設定を同期する</translation>
 <translation id="6350745006329795504">デバイスの管理</translation>
 <translation id="6351147166808964033">タブ切り替え機能を開始</translation>
-<translation id="63519665078626091">ウェブ インスペクタを使用するには、ケーブルを使用してパソコンで Safari に接続し、[開発] メニューから iPad にアクセスします。[開発] メニューは、パソコンの Safari の [詳細] 設定で有効にできます。</translation>
+<translation id="63519665078626091">ウェブ インスペクタを使用するには、ケーブルを使用してコンピュータの Safari に接続し、[開発] メニューから iPad にアクセスします。[開発] メニューは、コンピュータの Safari の [詳細] 設定で有効にできます。</translation>
 <translation id="6354695695659930684">パスワードを入力しています</translation>
 <translation id="6355632359041940003">タスクを引き継ぐ</translation>
 <translation id="6355820183143562453">価格トラッキング カードを非表示にする</translation>

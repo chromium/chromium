@@ -8655,11 +8655,6 @@ ArcEnabled 및 UnaffiliatedArcAllowed 정책에서 적용하는 제한사항과 
 <translation id="6254498834449523938">사용자의 세이프 브라우징 경고 무시를 허용하지 않음</translation>
 <translation id="625580680776945310">고효율 모드가 사용 설정됩니다.</translation>
 <translation id="6258314216623064461">작성 지원 기능 설정</translation>
-<translation id="6258502079038650092">사용자의 Chrome for Testing 사용 가능 여부를 제어합니다.
-
-      정책을 '사용'으로 설정하거나 설정하지 않으면 사용자가 Chrome for Testing을 설치하고 실행할 수 있습니다.
-
-      정책을 '사용 안함'으로 설정하면 사용자가 Chrome for Testing을 실행할 수 없습니다. 사용자는 여전히 Chrome for Testing을 설치할 수 있지만 정책이 '사용 안함'으로 설정된 프로필에서는 실행되지 않습니다.</translation>
 <translation id="6258658183356534534">User-Agent Client Hints GREASE 업데이트 기능을 제어합니다.</translation>
 <translation id="6262668203803408414">정책을 true로 설정하면 <ph name="PRODUCT_OS_NAME" /> 세션에서 <ph name="ALLOWED_INPUT_METHODS_POLICY_NAME" /> 정책의 모든 입력 방법이 시행됩니다.
 사용자 세션에서는 다른 입력 방법을 사용 설정할 수 없습니다.

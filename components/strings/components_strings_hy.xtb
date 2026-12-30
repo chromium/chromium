@@ -1401,7 +1401,6 @@
 <translation id="3338095232262050444">Անվտանգ է</translation>
 <translation id="3339446062576134663">Ամպ (Ash)</translation>
 <translation id="3340978935015468852">կարգավորումներում</translation>
-<translation id="3349610303043713601">Դիտարկել ԱԲ-ի միջոցով</translation>
 <translation id="3349952286488694786">SRA2</translation>
 <translation id="3350450887151703713">10 վայրկյան հետ գնալ</translation>
 <translation id="335809815767823">Արտահանվեցին</translation>
@@ -2690,7 +2689,6 @@
 <translation id="5457082343331641453">Ավելացրեք մանրամասներ</translation>
 <translation id="5458150163479425638">{CONTACT,plural, =0{<ph name="CONTACT_PREVIEW" />}=1{<ph name="CONTACT_PREVIEW" /> ու ևս <ph name="NUMBER_OF_ADDITIONAL_CONTACTS" /> կոնտակտ}one{<ph name="CONTACT_PREVIEW" /> ու ևս <ph name="NUMBER_OF_ADDITIONAL_CONTACTS" /> կոնտակտ}other{<ph name="CONTACT_PREVIEW" /> ու ևս <ph name="NUMBER_OF_ADDITIONAL_CONTACTS" /> կոնտակտ}}</translation>
 <translation id="5463625433003343978">Սարքերի որոնում…</translation>
-<translation id="5465128270485645058">Ավելի անհատականացված պատասխաններ ստանալու համար ավտոմատ կիսվեք այս պատուհանի բաց ներդիրներով, եթե դրանք կապված են այս զրուցաշարի հետ։</translation>
 <translation id="5465724643247062031">Ապակի (ոչ թափանցիկ)</translation>
 <translation id="5466018172325111652">Չե՞ք ստացել կոդը։ <ph name="BEGIN_LINK" />Ստանալ նոր կոդ<ph name="END_LINK" /></translation>
 <translation id="5466818462212249084">Վճարային հավելվածներ</translation>
@@ -2913,7 +2911,6 @@
 <translation id="5841007907672481419">Աղբյուրը՝ <ph name="TYPE_1" /></translation>
 <translation id="5843987376989109187">Այս լեզուն դեռ չի աջակցվում։
     <ph name="BEGIN_LINK" />Իմանալ ավելին<ph name="END_LINK" /></translation>
-<translation id="5847430652732393677">Ձեր կազմակերպությունը վերահսկում է ցանցի թրաֆիկը</translation>
 <translation id="5848445080378515710">Ձեր պատվերը ստուգելուց հետո դուք պետք է մուտք գործեք <ph name="BNPL_ISSUER_NAME" /> հաշիվ կամ ստեղծեք նորը։ Այս հաշիվն ավտոմատ կկապվի Google Wallet-ում։</translation>
 <translation id="5848916806551637625">Pix հաշիվը կկապվի <ph name="ACCOUNT_EMAIL" /> հաշվի հետ։ Pix կոդի հայտնաբերումն անջատելու համար անցեք <ph name="BEGIN_LINK1" />Chrome-ի կարգավորումներ<ph name="END_LINK1" />։</translation>
 <translation id="5851548754964597211">Ներդիրների ցանկ</translation>

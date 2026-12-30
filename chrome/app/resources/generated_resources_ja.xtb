@@ -74,7 +74,6 @@
 <translation id="1070357312245925724">ナビゲーション ショートカット</translation>
 <translation id="1070705170564860382"><ph name="COUNTDOWN_SECONDS" /> 秒後に代替ブラウザで開きます</translation>
 <translation id="1071661533099313342">ビューを分離</translation>
-<translation id="1075535527496902840">最近使用したタブはありません</translation>
 <translation id="1076176485976385390">テキスト カーソルを使ってページ内を移動する</translation>
 <translation id="1076730357641144594">保存したパスキーは <ph name="GOOGLE_PASSWORD_MANAGER" /> で確認、管理できます</translation>
 <translation id="1076818208934827215">Microsoft Internet Explorer</translation>
@@ -127,10 +126,12 @@
 <translation id="1122656823581975100">{NUM_SITES,plural, =1{不正使用されたパスワードが 1 件見つかりました}other{不正使用されたパスワードが {NUM_SITES} 件見つかりました}}</translation>
 <translation id="1122960773616686544">ブックマーク名</translation>
 <translation id="1124772482545689468">ユーザー</translation>
+<translation id="112504423021028402"><ph name="BRAND" /> では、次のことが可能です。</translation>
 <translation id="1125371304736839151">ブラウザの上部に Gemini を表示する</translation>
 <translation id="1125816658532547876"><ph name="DEVICE_TYPE" /> でパスワードを使用する</translation>
 <translation id="1126475802377716263">{0,plural, =1{1 個のタブを共有中}other{# 個のタブを共有中}}</translation>
 <translation id="1126696498560056882">このデバイスのアカウントを管理</translation>
+<translation id="1127889482725146642">パソコンのタブ</translation>
 <translation id="1128591060186966949">検索エンジンの編集</translation>
 <translation id="1129348283834595293">サイバーパンク</translation>
 <translation id="1130116586186908674">分割ビューを作成</translation>
@@ -468,7 +469,6 @@
 <translation id="1500297251995790841">不明なデバイス [<ph name="VENDOR_ID" />:<ph name="PRODUCT_ID" />]</translation>
 <translation id="1500801317528437432">サポートされていない Chrome アプリの詳細</translation>
 <translation id="1501480321619201731">グループを削除</translation>
-<translation id="1501778651322630490">他のデバイスで最近アクセスしたタブがここに表示されます</translation>
 <translation id="150411034776756821"><ph name="SITE" /> を削除</translation>
 <translation id="1504253885059472207">分割表示を固定</translation>
 <translation id="1505494256539862015">パスワードをエクスポート</translation>
@@ -1616,6 +1616,7 @@
 <translation id="2766006623206032690">貼り付けて移動(&amp;S)</translation>
 <translation id="2766629385177215776">他のデバイスで作成した新しいタブグループをブックマーク バーに自動的に固定する</translation>
 <translation id="2767127727915954024">このサイトのタブをすべて閉じるまでの間、<ph name="ORIGIN" /> は「<ph name="FILENAME" />」を編集できるようになります</translation>
+<translation id="2768127611706055192">スマートフォンのタブ</translation>
 <translation id="2769174155451290427">アップロードされた画像</translation>
 <translation id="2770082596325051055"><ph name="FILE_NAME" /> を一時停止</translation>
 <translation id="2770690685823456775">パスワードを別のフォルダにエクスポートしてください</translation>
@@ -1657,6 +1658,7 @@
 <translation id="2806891468525657116">ショートカットがすでに存在します</translation>
 <translation id="2806942297059026841"><ph name="TITLE" />、<ph name="META" />。<ph name="ACTION" /></translation>
 <translation id="2807517655263062534">ダウンロードしたファイルがここに表示されます</translation>
+<translation id="2814327371606997484">パスワードをインポート</translation>
 <translation id="2814489978934728345">このページの読み込みを停止します</translation>
 <translation id="281678554528702272">注: これらのサイトアクセスの設定は、エンタープライズ ポリシーまたは強力な API によってオーバーライドされる場合があります。</translation>
 <translation id="2817861546829549432">「トラッキング拒否」を有効にすると、リクエストが閲覧トラフィックに組み込まれます。その効果は、ウェブサイトがリクエストに応じるかどうか、およびリクエストがどう解釈されるかによって異なります。たとえば、一部のウェブサイトでは、その閲覧者のウェブサイト アクセス履歴を基にした広告表示を行わない、という対応をしています。トラッキングを拒否しても、多くのウェブサイトではユーザーの閲覧データが収集され利用されるのが現状です。たとえば、セキュリティの強化、コンテンツ、サービス、広告、ウェブサイトのおすすめ情報の提供、レポート統計情報の作成などにこれらのデータが利用されます。</translation>
@@ -2039,6 +2041,7 @@
 <translation id="3224803532980286809">画面に表示されている範囲のみが Google と共有されます</translation>
 <translation id="3225741048815287955"><ph name="BEGIN_BOLD_1" />より関連性の高い回答が得られるようにタブを共有します。<ph name="END_BOLD_1" />Google は、共有されたタブのコンテンツと URL を使用します。現在のタブが新しいチャットで共有されます。この設定はいつでも変更できます。<ph name="BEGIN_BOLD_2" />組織のデータはプライバシーと安全性が確保されます。<ph name="END_BOLD_2" />生成 AI モデルの改善に使用されることはありません。</translation>
 <translation id="3226249862705569834">センサーを使用中</translation>
+<translation id="3226991577105957773">他 <ph name="COUNT" /> 件</translation>
 <translation id="3227137524299004712">マイク</translation>
 <translation id="3227701057281907159">パッチ適用中</translation>
 <translation id="3228962656492373217">下のタブを閉じる</translation>
@@ -2168,6 +2171,7 @@
 <translation id="3345886924813989455">サポートされているブラウザが見つかりませんでした</translation>
 <translation id="3346306152660142597">AI でこのページをカスタマイズ</translation>
 <translation id="3347086966102161372">画像アドレスをコピー(&amp;C)</translation>
+<translation id="3347267986836681908">すべてのパスワードとパスキーを 1 か所で管理できます</translation>
 <translation id="3348973040180736882">解凍中</translation>
 <translation id="3349933790966648062">メモリ使用量</translation>
 <translation id="3354768182971982851">古いバージョンの Chrome アプリを Mac デバイスで使用できるのは、2022 年 12 月までです。新しいバージョンが利用可能かどうか確認してみてください。</translation>
@@ -4680,6 +4684,7 @@
 <translation id="611080676871930948">リーディング モードに関するフィードバックを送信</translation>
 <translation id="611445235536308485">無題のタスク</translation>
 <translation id="6119008366402292080">プリンタがありません</translation>
+<translation id="6120007451237654364">パスワードとパスキーはここに表示されます</translation>
 <translation id="6120683816534325867">前のタブへスクロール</translation>
 <translation id="6121773125605585883"><ph name="WEBSITE" /> のユーザー名 <ph name="USERNAME" /> のパスワードを表示します</translation>
 <translation id="6122093587541546701">メール（省略可）:</translation>
@@ -5026,6 +5031,7 @@
 <translation id="6498249116389603658">選択したすべての言語(&amp;A)</translation>
 <translation id="6499143127267478107">プロキシ スクリプト内のホストを解決しています...</translation>
 <translation id="6503077044568424649">よくアクセスするページ</translation>
+<translation id="6503302667528705185"><ph name="DEVICE_MODEL" /> のタブ</translation>
 <translation id="6504601948739128893">デバイスにインストールされたフォントの使用を許可しない</translation>
 <translation id="6505525633061207363">認証情報, ログイン, パスキー, ロック, 保管, 鍵, ログイン, ログ イン, サインイン</translation>
 <translation id="6507194767856842483">{NUM_SUB_APP_INSTALLS,plural, =1{「<ph name="APP_NAME" />」がこのデバイスに次のアプリをインストールしようとしています。}other{「<ph name="APP_NAME" />」がこのデバイスに次のアプリをインストールしようとしています。}}</translation>
@@ -5424,6 +5430,7 @@
 <translation id="6903619242902924848">このデバイス上の他のアプリやサービスへのアクセスを許可するサイト</translation>
 <translation id="6903916726032521638"><ph name="QUERY_CLUSTER_NAME" /> を検索</translation>
 <translation id="6910190732484284349">ユーザー名 <ph name="USER_EMAIL" /> のパスキーを削除</translation>
+<translation id="691020137070382347">お使いのあらゆるデバイスからすべてのアカウントにログインできます</translation>
 <translation id="6910211073230771657">削除済み</translation>
 <translation id="6910274140210351823">ダーク</translation>
 <translation id="691102290537033604">Google による審査を受けていないコードを拡張機能で実行できるようになります。安全でない可能性があるため、意図的に行う場合にのみ有効にしてください。</translation>
@@ -5688,6 +5695,7 @@
 <translation id="7188508872042490670">デバイス上のサイトデータ</translation>
 <translation id="7188755083797868960">ショートカットを使うとリーディング モードをすばやく開けます。Alt+Shift+R キーを押すと、リーディング モードに切り替わります。</translation>
 <translation id="7189234443051076392">デバイスに十分な空き容量があることを確認してください</translation>
+<translation id="7189780294200335055">このサイト上のデータへのアクセスを永続的に許可します</translation>
 <translation id="7191063546666816478">サポートされているリンクの一部は、引き続き <ph name="APP_NAME" />、<ph name="APP_NAME_2" />、<ph name="APP_NAME_3" />、その他 <ph name="NUMBER_OF_OTHER_APPS" /> 件のアプリで開かれます。</translation>
 <translation id="7191631508323321927">廊下</translation>
 <translation id="7191632649590906354">ファミリー メンバーが Google パスワード マネージャーを使用する際に、あなたのユーザー名とパスワードを使用できるようになりました。<ph name="WEBSITE" /> にアクセスしてログインするよう伝えてください。</translation>
@@ -6768,6 +6776,7 @@
 <translation id="8349305172487531364">ブックマーク バー</translation>
 <translation id="8349325309815489209">拡張機能はこのサイトで許可されています</translation>
 <translation id="8352287103893778223">タブグループのタイトル</translation>
+<translation id="8352421896414616155">タブレットのタブ</translation>
 <translation id="8356197132883132838"><ph name="TITLE" /> - <ph name="COUNT" /></translation>
 <translation id="8356409598322585307">このデバイスはすでに登録されています。再度登録する必要はありません。</translation>
 <translation id="8358685469073206162">ページを復元しますか？</translation>
@@ -6799,7 +6808,6 @@
 <translation id="8387361103813440603">位置情報の取得を許可しないサイト</translation>
 <translation id="8387617938027387193">本人確認</translation>
 <translation id="8389492867173948260">アクセスしたウェブサイト上にある自分の全データの読み取りと変更をこの拡張機能に許可します。</translation>
-<translation id="8389638407792712197">新しいウィンドウを開く</translation>
 <translation id="8390449457866780408">サーバーを使用できません。</translation>
 <translation id="8391172837960094276">パスワードを表示、管理するには、<ph name="BEGIN_LINK" />本人確認を行ってください<ph name="END_LINK" />。</translation>
 <translation id="8391218455464584335">レコード</translation>

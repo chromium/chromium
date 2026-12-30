@@ -164,7 +164,6 @@
 <translation id="251329670120169391">ваша организација</translation>
 <translation id="2521391734665471391">Затвори AI режим Google претраге</translation>
 <translation id="2523048609826818526">Писање опште намене</translation>
-<translation id="2523492931736391680">Ваш рад је безбедан у Chrome-у</translation>
 <translation id="2534365042754120737">Да бисте заштитили податке, дозволите да Chrome уклања дозволе са сајтова које дуже нисте посећивали. То не зауставља обавештења.</translation>
 <translation id="2556847002339236023">Организација затвара Chrome када се не користи <ph name="TIMEOUT_DURATION" />. Подаци прегледања су избрисани. То може да обухвата историју, аутоматско попуњавање и преузимања.</translation>
 <translation id="2563121210305478421">Желите поново да покренете Chrome?</translation>
@@ -382,7 +381,7 @@
 <translation id="4720851490453439956">Интерна услуга ажурирања Google-а</translation>
 <translation id="4724676981607797757">Инсталација није успела због неподржане грешке протокола.</translation>
 <translation id="4728575227883772061">Инсталација није успела због неодређене грешке. Ако је Google Chrome тренутно отворен, затворите га и покушајте поново.</translation>
-<translation id="473367911429858317">Отвори претрагу помоћу Chrome-а (бета)</translation>
+<translation id="473367911429858317">Отвори претрагу помоћу Chrome-а (Beta)</translation>
 <translation id="4737281654364167024">Да бисте наставили, пријавите се у Chrome као <ph name="EMAIL" />. Тиме се омогућава да се на налог примењују смернице организације.</translation>
 <translation id="4741235124132242877">Закачено је. Поново користите Google објектив са траке с алаткама</translation>
 <translation id="475321580758063259">Ажурирајте Chrome да бисте наставили да користите Chrome податке на Google налогу, <ph name="ACCOUNT_EMAIL" /></translation>
@@ -825,7 +824,7 @@ Google Chrome не може да врати подешавања.</translation>
 <translation id="8656634243791296665">Отворите Gemini у Chrome Dev-у</translation>
 <translation id="8669527147644353129">Google Chrome помоћник</translation>
 <translation id="8679801911857917785">Контролише и страницу која се приказује када покренете Chrome.</translation>
-<translation id="8687492176758920082">Отвори претрагу помоћу Chrome-а (бета)</translation>
+<translation id="8687492176758920082">Отвори претрагу помоћу Chrome-а (Beta)</translation>
 <translation id="8689408573494410517">Дугме Google претрага на бочној табли на траци с алаткама има нову икону. Кликните на њу да бисте постављали питања док прегледате помоћу Google претраге на бочној табли.</translation>
 <translation id="8699232386626916686">Ажурирајте Chrome да бисте остали безбедни</translation>
 <translation id="8712637175834984815">Важи</translation>

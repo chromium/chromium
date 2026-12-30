@@ -1398,7 +1398,6 @@
 <translation id="3338095232262050444">பாதுகாப்பானது</translation>
 <translation id="3339446062576134663">கிளவுட் (ஆஷ்)</translation>
 <translation id="3340978935015468852">அமைப்புகள்</translation>
-<translation id="3349610303043713601">AI மூலம் பிரவுசிங் செய்யுங்கள்</translation>
 <translation id="3349952286488694786">SRA2</translation>
 <translation id="3350450887151703713">10 வினாடிகளை மீண்டும் பிளே செய்</translation>
 <translation id="335809815767823">பதிவேற்றப்பட்டது</translation>
@@ -2687,7 +2686,6 @@
 <translation id="5457082343331641453">தேடலில் சேருங்கள்</translation>
 <translation id="5458150163479425638">{CONTACT,plural, =0{<ph name="CONTACT_PREVIEW" />}=1{<ph name="CONTACT_PREVIEW" />, மேலும் <ph name="NUMBER_OF_ADDITIONAL_CONTACTS" />}other{<ph name="CONTACT_PREVIEW" />, மேலும் <ph name="NUMBER_OF_ADDITIONAL_CONTACTS" />}}</translation>
 <translation id="5463625433003343978">சாதனங்களைத் தேடுகிறது...</translation>
-<translation id="5465128270485645058">இந்தச் சாளரத்தில் திறந்துள்ள பக்கங்கள் இந்த மெசேஜ் தொடருடன் தொடர்புடையதாக இருந்தால், அவற்றைத் தானாகப் பகிர்வதன் மூலம் மேலும் பிரத்தியேகமான பதில்களைப் பெறுங்கள்.</translation>
 <translation id="5465724643247062031">ஒபேக் கண்ணாடி</translation>
 <translation id="5466018172325111652">குறியீட்டைப் பெறவில்லையா? <ph name="BEGIN_LINK" />புதிய குறியீட்டைப் பெறுங்கள்<ph name="END_LINK" /></translation>
 <translation id="5466818462212249084">பேமெண்ட் ஆப்ஸ்</translation>
@@ -2910,7 +2908,6 @@
 <translation id="5841007907672481419">வழங்குவது: <ph name="TYPE_1" /></translation>
 <translation id="5843987376989109187">இந்த மொழி இன்னும் ஆதரிக்கப்படவில்லை.
     <ph name="BEGIN_LINK" />மேலும் அறிக<ph name="END_LINK" /></translation>
-<translation id="5847430652732393677">உங்கள் நிறுவனம் நெட்வொர்க் டிராஃபிக்கைக் கண்காணிக்கிறது</translation>
 <translation id="5848445080378515710">உங்கள் ஆர்டரைச் சரிபார்த்த பிறகு, நீங்கள் <ph name="BNPL_ISSUER_NAME" /> கணக்கின் மூலம் உள்நுழைய வேண்டும் அல்லது கணக்கை உருவாக்க வேண்டும். இந்தக் கணக்கு Google Walletடில் தானாகவே இணைக்கப்படும்.</translation>
 <translation id="5848916806551637625">Pix கணக்கு <ph name="ACCOUNT_EMAIL" /> உடன் இணைக்கப்படும். Pix குறியீடு கண்டறிதலை ஆஃப் செய்ய <ph name="BEGIN_LINK1" />Chrome அமைப்புகளுக்குச்<ph name="END_LINK1" /> செல்லுங்கள்.</translation>
 <translation id="5851548754964597211">தாவல் பட்டியல்</translation>

@@ -196,7 +196,7 @@
 <translation id="1545749641540134597">掃描 QR code</translation>
 <translation id="1547610699249301703">分享密碼</translation>
 <translation id="1554043146674176775">關閉 AI 模式</translation>
-<translation id="1554477036522844996">開啟新視窗</translation>
+<translation id="1554477036522844996">新視窗</translation>
 <translation id="1555014818414775661">新增圖片</translation>
 <translation id="1557806604681757705">電腦</translation>
 <translation id="1558391695376153246">關閉無痕分頁</translation>
@@ -206,7 +206,7 @@
 <translation id="1565371473877914088">新無痕分頁</translation>
 <translation id="1567960978791353852">顯示閱讀模式</translation>
 <translation id="1571780780926010134">無痕分頁</translation>
-<translation id="1580715474678097352">守護網頁瀏覽安全，有效防堵危險網站</translation>
+<translation id="1580715474678097352">守護網頁安全，防堵危險網站</translation>
 <translation id="1580783302095112590">已傳送郵件。</translation>
 <translation id="1582732959743469162">目前所有下載進度都會因此停止。</translation>
 <translation id="1594034544529347967">開始時間</translation>
@@ -505,7 +505,7 @@
 <translation id="2482878487686419369">通知</translation>
 <translation id="2484459871750294497">如何啟用這項功能？</translation>
 <translation id="2485534095078940149">附加檔案「{title}」</translation>
-<translation id="2493269659028026145">使用 <ph name="BIOMETRIC_AUTHENITCATION_TYPE" /> 立即鎖定</translation>
+<translation id="2493269659028026145">使用<ph name="BIOMETRIC_AUTHENITCATION_TYPE" />立即鎖定</translation>
 <translation id="2496180316473517155">瀏覽記錄</translation>
 <translation id="2496626742194544812">前往第一個分頁</translation>
 <translation id="2499505845365628575">你可以在<ph name="HISTORY_BUTTON_ACCESSIBILITY_LABEL" />中查看所有瀏覽記錄。</translation>
@@ -643,7 +643,7 @@
 <translation id="291754862089661335">將這個方框對準 QR 圖碼或條碼</translation>
 <translation id="2918688092312652908">標示為未閱讀</translation>
 <translation id="2922210239002704889">開啟首頁或鍵盤</translation>
-<translation id="2924940770243654951">在新無痕分頁中開啟</translation>
+<translation id="2924940770243654951">在新無痕分頁開啟</translation>
 <translation id="2934607171563543600">自從完成「請檢查你的密碼」後</translation>
 <translation id="2941680850471407949">查看來源</translation>
 <translation id="2952278131021475699">智慧鏡頭相機搜尋功能</translation>
@@ -740,7 +740,7 @@
 <translation id="3235242129752692527">編輯活動詳細資料，然後輕觸「儲存」。</translation>
 <translation id="323863549127671026">目前開啟的分頁和分頁群組</translation>
 <translation id="3240426699337459095">連結已複製</translation>
-<translation id="3244271242291266297">月</translation>
+<translation id="3244271242291266297">MM</translation>
 <translation id="3245744387817103524">無法儲存變更。</translation>
 <translation id="3254806613790954367">你在所有裝置最後開啟的分頁</translation>
 <translation id="325717987950204592">輕觸「隱私權和安全性」</translation>
@@ -981,7 +981,7 @@
 <translation id="4021931095789478915">將 ${url} 加入閱讀清單</translation>
 <translation id="4028871427853484857">儲存到帳戶…</translation>
 <translation id="4038354071007134711">這個裝置上沒有能開啟此檔案的應用程式。</translation>
-<translation id="4042870976416480368">在網頁中查找</translation>
+<translation id="4042870976416480368">在網頁尋找</translation>
 <translation id="4045441967987592849">重新開啟</translation>
 <translation id="4047337302138771011">分享密碼</translation>
 <translation id="4049419681095579435">已追蹤這個包裹</translation>
@@ -1371,7 +1371,7 @@
 <translation id="5225463052809312700">開啟攝影機</translation>
 <translation id="5229315183665181733">編輯網站</translation>
 <translation id="5233111790346066304">將檔案儲存到 Google 雲端硬碟就能隨時存取。</translation>
-<translation id="5233638681132016545">新增分頁</translation>
+<translation id="5233638681132016545">新分頁</translation>
 <translation id="5234094073825090254">{count,plural, =1{書籤已儲存到 Google 帳戶 ({email})。}other{書籤已儲存到 Google 帳戶 ({email})。}}</translation>
 <translation id="5234162151438379838">{COUNT,plural, =1{只能分享 1 個分頁。}other{只能分享 {COUNT} 個分頁。}}</translation>
 <translation id="5234764350956374838">關閉</translation>
@@ -1419,7 +1419,7 @@
 <translation id="5415289094036440596">無法分享密碼金鑰</translation>
 <translation id="5416455648658732408">移到分頁群組</translation>
 <translation id="542659109038405424">譯文</translation>
-<translation id="5429624150850059322">當你返回時，分頁會顯示模糊畫面，直到你輕觸後繼續操作</translation>
+<translation id="5429624150850059322">當你返回時，分頁會顯示模糊畫面，輕觸即可繼續操作</translation>
 <translation id="5431239785743546285">你看過的網頁</translation>
 <translation id="5431252637281434233">系統會將你登出</translation>
 <translation id="543338862236136125">修改密碼</translation>
@@ -1623,7 +1623,7 @@
 <translation id="6074656473835429958">接收通知</translation>
 <translation id="607620096698446287">無法上傳 <ph name="FILENAME" /> (<ph name="FILESIZE" />)</translation>
 <translation id="6076618233738284461">固定網站</translation>
-<translation id="6077126322656614846">已允許存取相機</translation>
+<translation id="6077126322656614846">已允許存取攝影機</translation>
 <translation id="6078236141387574983">重新調整功能表高度</translation>
 <translation id="6084848228346514841">選取分頁</translation>
 <translation id="6089212833343035912">Google 密碼管理工具 PIN 碼</translation>
@@ -1643,7 +1643,7 @@
 <translation id="6123514585040403489">你的分頁即將關閉</translation>
 <translation id="6136914049981179737">幾秒前</translation>
 <translation id="6138324221869147340">部分功能已無法使用</translation>
-<translation id="6140600850356225166">要求在無痕模式中開啟其他應用程式的連結</translation>
+<translation id="6140600850356225166">要求在無痕模式開啟其他應用程式的連結</translation>
 <translation id="6140948187512243695">顯示詳細資訊</translation>
 <translation id="6144589619057374135">在無痕模式中開啟 ${url}</translation>
 <translation id="6146563240635539929">影片</translation>
@@ -1729,7 +1729,7 @@
 <translation id="6354695695659930684">正在填入密碼</translation>
 <translation id="6355632359041940003">接手工作</translation>
 <translation id="6355820183143562453">隱藏「價格追蹤」資訊卡</translation>
-<translation id="6355820205320395730">低強度密碼容易讓人猜中，請務必設定高強度密碼。<ph name="BEGIN_LINK" />查看更多安全性提示<ph name="END_LINK" />。</translation>
+<translation id="6355820205320395730">低強度密碼容易猜中，請務必設定高強度密碼。<ph name="BEGIN_LINK" />查看更多安全性提示<ph name="END_LINK" />。</translation>
 <translation id="6357455205205567365">登入帳戶即可存取所有資料，例如密碼、書籤等。</translation>
 <translation id="6364268785720100355">在裝置上登入帳戶，就能存取密碼和其他資訊</translation>
 <translation id="6367853307713830174">Gemini 會顯示步驟，並在執行敏感操作前請你確認。你隨時可以停止或接手操作。</translation>
@@ -2181,7 +2181,7 @@
 <translation id="7733646263819020771"><ph name="BOOKMRK_NAME" />。僅在這部裝置上。</translation>
 <translation id="7737550920399185748">相片庫中的首頁相片不會在裝置間同步。</translation>
 <translation id="7738120385185846461">回報問題…</translation>
-<translation id="7744192722284567281">發生資料侵害事件</translation>
+<translation id="7744192722284567281">因資料侵害事件而外洩</translation>
 <translation id="7749790401023484470">未選取任何文字。</translation>
 <translation id="7753518506804173312">固定常用網站，方便之後存取</translation>
 <translation id="7757015014239760147">沒有使用者名稱 ••••••••</translation>
@@ -2515,7 +2515,7 @@
 <translation id="8717519179050551968">減少貼上操作，瀏覽更順暢</translation>
 <translation id="8717864919010420084">複製連結</translation>
 <translation id="8722229818691036192">這部裝置上的帳戶</translation>
-<translation id="8722649775263832315">輕觸或選取內容即可使用 Google 智慧鏡頭搜尋</translation>
+<translation id="8722649775263832315">輕觸或反白內容即可使用 Google 智慧鏡頭搜尋</translation>
 <translation id="8723088494871522141">隱藏「為你推薦的產品評論」</translation>
 <translation id="872371143724482722">{COUNT,plural, =1{{COUNT} 個分頁}other{{COUNT} 個分頁}}</translation>
 <translation id="8725066075913043281">再試一次</translation>
@@ -2645,7 +2645,7 @@
 <translation id="9099821309562615674">請確認要翻譯的文字清晰可見，而且在畫面之內。</translation>
 <translation id="9100610230175265781">請提供通關密語</translation>
 <translation id="91023216973987714">付款方式</translation>
-<translation id="9107664647686727385">檢查是否有遭外洩的密碼</translation>
+<translation id="9107664647686727385">檢查是否有密碼遭外洩</translation>
 <translation id="9115035712231910133">附加圖片「{title}」</translation>
 <translation id="9119764377203471454">無法新增附件</translation>
 <translation id="9124387962554796433">Google 可能會使用你的歷史記錄，為你提供個人化的 Google 搜尋和其他服務。</translation>

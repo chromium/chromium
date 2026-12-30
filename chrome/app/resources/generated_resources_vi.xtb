@@ -74,7 +74,6 @@
 <translation id="1070357312245925724">Phím tắt điều hướng</translation>
 <translation id="1070705170564860382">Sẽ mở trong trình duyệt thay thế sau <ph name="COUNTDOWN_SECONDS" /> giây</translation>
 <translation id="1071661533099313342">Huỷ phân tách dạng xem</translation>
-<translation id="1075535527496902840">Chưa có thẻ gần đây</translation>
 <translation id="1076176485976385390">Di chuyển giữa các trang bằng con trỏ văn bản</translation>
 <translation id="1076730357641144594">Bạn có thể xem và quản lý khoá truy cập đã lưu trong <ph name="GOOGLE_PASSWORD_MANAGER" /></translation>
 <translation id="1076818208934827215">Microsoft Internet Explorer</translation>
@@ -469,7 +468,6 @@ Bạn có thể kiểm tra mật khẩu bất cứ lúc nào trong <ph name="GOO
 <translation id="1500297251995790841">Thiết bị không xác định [<ph name="VENDOR_ID" />:<ph name="PRODUCT_ID" />]</translation>
 <translation id="1500801317528437432">Tìm hiểu thêm về ứng dụng Chrome không được hỗ trợ</translation>
 <translation id="1501480321619201731">Xoá nhóm</translation>
-<translation id="1501778651322630490">Các thẻ bạn vừa truy cập trên các thiết bị sẽ hiển thị ở đây</translation>
 <translation id="150411034776756821">Xóa <ph name="SITE" /></translation>
 <translation id="1504253885059472207">Ghim chế độ xem phân tách</translation>
 <translation id="1505494256539862015">xuất mật khẩu</translation>
@@ -2055,6 +2053,7 @@ Bạn có thể kiểm tra mật khẩu bất cứ lúc nào trong <ph name="GOO
 <translation id="3224803532980286809">Google sẽ chỉ thấy những gì bạn thấy</translation>
 <translation id="3225741048815287955"><ph name="BEGIN_BOLD_1" />Các thẻ được chia sẻ để Gemini có thể đưa ra câu trả lời phù hợp hơn.<ph name="END_BOLD_1" /> Google sử dụng nội dung và URL của các thẻ được chia sẻ. Thẻ hiện tại sẽ được chia sẻ trong các cuộc trò chuyện mới. Bạn có thể thay đổi chế độ cài đặt này bất cứ lúc nào. <ph name="BEGIN_BOLD_2" />Dữ liệu của tổ chức sẽ luôn được đảm bảo tính riêng tư và bảo mật.<ph name="END_BOLD_2" /> Dữ liệu này sẽ không được dùng để cải thiện các mô hình AI tạo sinh.</translation>
 <translation id="3226249862705569834">Cảm biến đang được sử dụng</translation>
+<translation id="3226991577105957773">+<ph name="COUNT" /> mục khác</translation>
 <translation id="3227137524299004712">Micrô</translation>
 <translation id="3227701057281907159">Đang vá</translation>
 <translation id="3228962656492373217">Đóng các thẻ bên dưới</translation>
@@ -6818,7 +6817,6 @@ Giữ tệp khóa của bạn ở nơi an toàn. Bạn sẽ cần tệp khóa đ
 <translation id="8387361103813440603">Không được phép xem vị trí của bạn</translation>
 <translation id="8387617938027387193">Xác minh danh tính của bạn</translation>
 <translation id="8389492867173948260">Cho phép tiện ích này đọc và thay đổi tất cả dữ liệu trên các trang web bạn truy cập:</translation>
-<translation id="8389638407792712197">Mở cửa sổ mới</translation>
 <translation id="8390449457866780408">Máy chủ không khả dụng.</translation>
 <translation id="8391172837960094276">Để xem và quản lý mật khẩu, hãy <ph name="BEGIN_LINK" />xác minh danh tính của bạn<ph name="END_LINK" />.</translation>
 <translation id="8391218455464584335">Vinyl</translation>

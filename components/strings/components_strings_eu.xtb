@@ -1398,7 +1398,6 @@ Geroago ordaintzeko aukerak ezkutatzeko, joan <ph name="BEGIN_LINK" />Ordainketa
 <translation id="3338095232262050444">Segurua da</translation>
 <translation id="3339446062576134663">Hodeia (Ash)</translation>
 <translation id="3340978935015468852">ezarpenak</translation>
-<translation id="3349610303043713601">Arakatu AA erabilita</translation>
 <translation id="3349952286488694786">SRA2</translation>
 <translation id="3350450887151703713">Erreproduzitu 10 segundo berriro</translation>
 <translation id="335809815767823">Esportatu dira</translation>
@@ -2687,7 +2686,6 @@ Geroago ordaintzeko aukerak ezkutatzeko, joan <ph name="BEGIN_LINK" />Ordainketa
 <translation id="5457082343331641453">Gehitu zerbait bilaketan</translation>
 <translation id="5458150163479425638">{CONTACT,plural, =0{<ph name="CONTACT_PREVIEW" />}=1{<ph name="CONTACT_PREVIEW" /> eta beste <ph name="NUMBER_OF_ADDITIONAL_CONTACTS" />}other{<ph name="CONTACT_PREVIEW" /> eta beste <ph name="NUMBER_OF_ADDITIONAL_CONTACTS" />}}</translation>
 <translation id="5463625433003343978">Gailuak bilatzen…</translation>
-<translation id="5465128270485645058">Lortu erantzun pertsonalizatuagoak leiho honetako irekitako fitxak automatikoki partekatuta, elkarrizketa-hari honekin erlazionatuta badaude.</translation>
 <translation id="5465724643247062031">Beira (opakua)</translation>
 <translation id="5466018172325111652">Ez duzu jaso kodea? <ph name="BEGIN_LINK" />Lortu beste kode bat<ph name="END_LINK" /></translation>
 <translation id="5466818462212249084">Ordainketa-aplikazioak</translation>
@@ -2910,7 +2908,6 @@ Geroago ordaintzeko aukerak ezkutatzeko, joan <ph name="BEGIN_LINK" />Ordainketa
 <translation id="5841007907672481419">Iturburua: <ph name="TYPE_1" /></translation>
 <translation id="5843987376989109187">Hizkuntza hau oraindik ez da onartzen.
     <ph name="BEGIN_LINK" />Lortu informazio gehiago<ph name="END_LINK" /></translation>
-<translation id="5847430652732393677">Zure erakundeak sareko trafikoa gainbegiratzen du</translation>
 <translation id="5848445080378515710">Eskaera berrikusi ondoren, saioa hasi beharko duzu, edo <ph name="BNPL_ISSUER_NAME" /> zerbitzuan kontu bat sortu. Kontu hori automatikoki lotuko da Google Wallet-en.</translation>
 <translation id="5848916806551637625">Pix-eko kontua <ph name="ACCOUNT_EMAIL" /> kontuarekin lotuko da. Pix-eko kodeak hautemateko eginbidea desaktibatzeko, joan <ph name="BEGIN_LINK1" />Chrome-ren ezarpenetara<ph name="END_LINK1" />.</translation>
 <translation id="5851548754964597211">Fitxen zerrenda</translation>

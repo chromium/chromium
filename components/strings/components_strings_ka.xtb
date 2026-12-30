@@ -1401,7 +1401,6 @@
 <translation id="3338095232262050444">დაცული</translation>
 <translation id="3339446062576134663">ღრუბელი (Ash)</translation>
 <translation id="3340978935015468852">პარამეტრები</translation>
-<translation id="3349610303043713601">დათვალიერება ხელოვნური ინტელექტის დახმარებით</translation>
 <translation id="3349952286488694786">SRA2</translation>
 <translation id="3350450887151703713">10 წამის ხელახლა დაკვრა</translation>
 <translation id="335809815767823">ექსპორტირებულია</translation>
@@ -2691,7 +2690,6 @@
 <translation id="5457082343331641453">დაამატეთ თქვენს ძიებაში</translation>
 <translation id="5458150163479425638">{CONTACT,plural, =0{<ph name="CONTACT_PREVIEW" />}=1{<ph name="CONTACT_PREVIEW" /> და <ph name="NUMBER_OF_ADDITIONAL_CONTACTS" /> სხვა}other{<ph name="CONTACT_PREVIEW" /> და <ph name="NUMBER_OF_ADDITIONAL_CONTACTS" /> სხვა}}</translation>
 <translation id="5463625433003343978">მიმდინარეობს მოწყობილობების პოვნა…</translation>
-<translation id="5465128270485645058">მიიღეთ უფრო მორგებული პასუხები ამ ფანჯარაში გახსნილი ჩანართების ავტომატურად გაზიარებით, თუ ისინი დაკავშირებულია ამ თემატურ საუბართან.</translation>
 <translation id="5465724643247062031">შუშა (გაუმჭვირვალე)</translation>
 <translation id="5466018172325111652">კოდი არ მიგიღიათ? <ph name="BEGIN_LINK" />მოითხოვეთ ახალი კოდი<ph name="END_LINK" /></translation>
 <translation id="5466818462212249084">გადახდის აპები</translation>
@@ -2914,7 +2912,6 @@
 <translation id="5841007907672481419"><ph name="TYPE_1" />-დან</translation>
 <translation id="5843987376989109187">ეს ენა არ არის ჯერჯერობით მხარდაჭერილი.
     <ph name="BEGIN_LINK" />შეიტყვეთ მეტი<ph name="END_LINK" /></translation>
-<translation id="5847430652732393677">თქვენი ორგანიზაცია მონიტორინგს უწევს ქსელის ტრაფიკს</translation>
 <translation id="5848445080378515710">შეკვეთის გადახედვის შემდეგ უნდა შეხვიდეთ <ph name="BNPL_ISSUER_NAME" /> ანგარიშში ან შექმნათ ახალი. ეს ანგარიში ავტომატურად მიებმება Google საფულეს.</translation>
 <translation id="5848916806551637625">Pix-ანგარიში მიებმება ელფოსტას <ph name="ACCOUNT_EMAIL" />. Pix კოდის ამოცნობის გამოსართავად გადადით <ph name="BEGIN_LINK1" />Chrome-ის პარამეტრებში<ph name="END_LINK1" />.</translation>
 <translation id="5851548754964597211">ჩანართების სია</translation>

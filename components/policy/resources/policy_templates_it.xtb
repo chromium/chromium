@@ -8626,11 +8626,6 @@ Dalla versione 114 in poi, questa policy è facoltativa se viene configurata la 
 <translation id="6254498834449523938">Non consentire agli utenti di bypassare l'avviso di Navigazione sicura</translation>
 <translation id="625580680776945310">La modalità ad alta efficienza verrà attivata.</translation>
 <translation id="6258314216623064461">Impostazioni per Aiutami a scrivere</translation>
-<translation id="6258502079038650092">Consente di stabilire se gli utenti possono utilizzare Chrome for Testing.
-
-      Se la policy viene attivata o se non viene configurata, gli utenti possono installare ed eseguire Chrome for Testing.
-
-      Se viene disattivata, gli utenti non possono eseguire Chrome for Testing. Gli utenti potranno comunque installare Chrome for Testing, ma non verrà eseguito con i profili per cui questa policy è disattivata.</translation>
 <translation id="6258658183356534534">Controlla la funzionalità di aggiornamento User-Agent Client Hints GREASE.</translation>
 <translation id="6262668203803408414">Se la policy viene impostata su true, tutti i metodi di immissione della policy <ph name="ALLOWED_INPUT_METHODS_POLICY_NAME" /> vengono abilitati nelle sessioni <ph name="PRODUCT_OS_NAME" />.
 Non è possibile abilitare altri metodi di immissione nelle sessioni utente.

@@ -1396,7 +1396,6 @@
 <translation id="3338095232262050444">సురక్షితం</translation>
 <translation id="3339446062576134663">క్లౌడ్ (యాష్)</translation>
 <translation id="3340978935015468852">సెట్టింగ్‌లు</translation>
-<translation id="3349610303043713601">AIతో బ్రౌజ్ చేయండి</translation>
 <translation id="3349952286488694786">SRA2</translation>
 <translation id="3350450887151703713">10 సెకన్లు రీప్లే చేయండి</translation>
 <translation id="335809815767823">ఎగుమతి చేయబడింది</translation>
@@ -2686,7 +2685,6 @@
 <translation id="5457082343331641453">మీ సెర్చ్‌కు జోడించండి</translation>
 <translation id="5458150163479425638">{CONTACT,plural, =0{<ph name="CONTACT_PREVIEW" />}=1{<ph name="CONTACT_PREVIEW" /> మరియు మరో <ph name="NUMBER_OF_ADDITIONAL_CONTACTS" />}other{<ph name="CONTACT_PREVIEW" /> మరియు మరో <ph name="NUMBER_OF_ADDITIONAL_CONTACTS" />}}</translation>
 <translation id="5463625433003343978">పరికరాలను కనుగొంటోంది...</translation>
-<translation id="5465128270485645058">ఈ విండోలో ఓపెన్ చేసి ఉన్న ట్యాబ్‌లు ఈ థ్రెడ్‌కు సంబంధించినవి అయితే, వాటిని ఆటోమేటిక్‌గా షేర్ చేయడం ద్వారా మీకు మరింత అనుకూలంగా ఉండే సమాధానాలను పొందండి.</translation>
 <translation id="5465724643247062031">గ్లాస్ (ఒపేక్)</translation>
 <translation id="5466018172325111652">మీ కోడ్ అందలేదా? <ph name="BEGIN_LINK" />కొత్త కోడ్‌ను పొందండి<ph name="END_LINK" /></translation>
 <translation id="5466818462212249084">పేమెంట్‌ల యాప్‌లు</translation>
@@ -2909,7 +2907,6 @@
 <translation id="5841007907672481419"><ph name="TYPE_1" /> నుండి</translation>
 <translation id="5843987376989109187">ఈ భాషకు ఇంకా సపోర్ట్ లేదు.
     <ph name="BEGIN_LINK" />మరింత తెలుసుకోండి<ph name="END_LINK" /></translation>
-<translation id="5847430652732393677">మీ సంస్థ నెట్‌వర్క్ ట్రాఫిక్‌ను మానిటర్ చేస్తుంది</translation>
 <translation id="5848445080378515710">మీ ఆర్డర్‌ను రివ్యూ చేసిన తర్వాత, మీరు తప్పనిసరిగా సైన్ ఇన్ చేయాలి లేదా <ph name="BNPL_ISSUER_NAME" /> ఖాతాను క్రియేట్ చేయాలి. ఈ ఖాతా ఆటోమేటిక్‌గా Google Walletలో లింక్ అవుతుంది.</translation>
 <translation id="5848916806551637625">Pix ఖాతా <ph name="ACCOUNT_EMAIL" />‌కు లింక్ అవుతుంది. Pix కోడ్ డిటెక్షన్‌ను (గుర్తింపును) నిలిపివేయడానికి, <ph name="BEGIN_LINK1" />Chrome సెట్టింగ్స్‌<ph name="END_LINK1" />కు వెళ్లండి.</translation>
 <translation id="5851548754964597211">ట్యాబ్ లిస్ట్‌</translation>

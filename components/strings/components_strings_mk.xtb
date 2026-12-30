@@ -1401,7 +1401,6 @@
 <translation id="3338095232262050444">Безбедно</translation>
 <translation id="3339446062576134663">Облак (Ash)</translation>
 <translation id="3340978935015468852">поставки</translation>
-<translation id="3349610303043713601">Прелистувајте со AI</translation>
 <translation id="3349952286488694786">SRA2</translation>
 <translation id="3350450887151703713">Пушти повторно 10 секунди</translation>
 <translation id="335809815767823">Извезено</translation>
@@ -2691,7 +2690,6 @@
 <translation id="5457082343331641453">Проширете го пребарувањето</translation>
 <translation id="5458150163479425638">{CONTACT,plural, =0{<ph name="CONTACT_PREVIEW" />}=1{<ph name="CONTACT_PREVIEW" /> и уште <ph name="NUMBER_OF_ADDITIONAL_CONTACTS" />}one{<ph name="CONTACT_PREVIEW" /> и уште <ph name="NUMBER_OF_ADDITIONAL_CONTACTS" />}other{<ph name="CONTACT_PREVIEW" /> и уште <ph name="NUMBER_OF_ADDITIONAL_CONTACTS" />}}</translation>
 <translation id="5463625433003343978">Се бараат уреди…</translation>
-<translation id="5465128270485645058">Добивајте поприспособени одговори така што автоматски ќе ги споделувате отворените картички во прозорецов ако се поврзани со нишкава.</translation>
 <translation id="5465724643247062031">Стакло (непроѕирно)</translation>
 <translation id="5466018172325111652">Не го примивте кодот? <ph name="BEGIN_LINK" />Побарајте нов код<ph name="END_LINK" /></translation>
 <translation id="5466818462212249084">Апликации за плаќање</translation>
@@ -2914,7 +2912,6 @@
 <translation id="5841007907672481419">Од <ph name="TYPE_1" /></translation>
 <translation id="5843987376989109187">Овој јазик сѐ уште не е поддржан.
     <ph name="BEGIN_LINK" />Дознајте повеќе<ph name="END_LINK" /></translation>
-<translation id="5847430652732393677">Вашата организација го следи мрежниот сообраќај</translation>
 <translation id="5848445080378515710">Откако ќе ја прегледате нарачката, мора да се најавите на сметката на <ph name="BNPL_ISSUER_NAME" /> или да ја создадете ако немате. Сметкава автоматски ќе се поврзе во Google Wallet.</translation>
 <translation id="5848916806551637625">Сметката на Pix ќе биде поврзана со <ph name="ACCOUNT_EMAIL" />. За да го исклучите откривањето Pix-код, одете во <ph name="BEGIN_LINK1" />поставките за Chrome<ph name="END_LINK1" />.</translation>
 <translation id="5851548754964597211">Список со картички</translation>

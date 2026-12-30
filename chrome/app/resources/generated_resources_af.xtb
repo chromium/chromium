@@ -74,7 +74,6 @@
 <translation id="1070357312245925724">Navigasiekortpad</translation>
 <translation id="1070705170564860382">Maak tans binne <ph name="COUNTDOWN_SECONDS" /> sekondes in alternatiewe blaaier oop</translation>
 <translation id="1071661533099313342">Skei aansigte</translation>
-<translation id="1075535527496902840">Nog geen onlangse oortjies nie</translation>
 <translation id="1076176485976385390">Navigeer deur bladsye met 'n tekspyltjie.</translation>
 <translation id="1076730357641144594">Jy kan jou toegangsleutels bekyk en bestuur wat in <ph name="GOOGLE_PASSWORD_MANAGER" /> gestoor is</translation>
 <translation id="1076818208934827215">Microsoft Internet Explorer</translation>
@@ -469,7 +468,6 @@ Gaan jou wagwoorde enige tyd na in <ph name="GOOGLE_PASSWORD_MANAGER" />.</trans
 <translation id="1500297251995790841">Onbekende toestel [<ph name="VENDOR_ID" />:<ph name="PRODUCT_ID" />]</translation>
 <translation id="1500801317528437432">Kom meer te wete oor ongesteunde Chrome-programme</translation>
 <translation id="1501480321619201731">Vee groep uit</translation>
-<translation id="1501778651322630490">Oortjies wat jy onlangs op jou toestelle besoek het, verskyn hier</translation>
 <translation id="150411034776756821">Verwyder <ph name="SITE" /></translation>
 <translation id="1504253885059472207">Speld verdeelde aansig vas</translation>
 <translation id="1505494256539862015">voer wagwoorde uit</translation>
@@ -2055,6 +2053,7 @@ Gaan jou wagwoorde enige tyd na in <ph name="GOOGLE_PASSWORD_MANAGER" />.</trans
 <translation id="3224803532980286809">Google sal net sien wat vir jou sigbaar is</translation>
 <translation id="3225741048815287955"><ph name="BEGIN_BOLD_1" />Oortjies word gedeel vir meer relevante antwoorde.<ph name="END_BOLD_1" /> Google gebruik die inhoud en URL van gedeelde oortjies. Jou huidige oortjie word in nuwe kletse gedeel. Jy kan hierdie instelling enige tyd verander. <ph name="BEGIN_BOLD_2" />Jou organisasie se data is privaat en veilig.<ph name="END_BOLD_2" /> Dit sal nie gebruik word om generatiewe-KI-modelle te verbeter nie.</translation>
 <translation id="3226249862705569834">Sensors word tans gebruik</translation>
+<translation id="3226991577105957773">+nog <ph name="COUNT" /></translation>
 <translation id="3227137524299004712">Mikrofoon</translation>
 <translation id="3227701057281907159">Besig om reg te stel</translation>
 <translation id="3228962656492373217">Maak oortjies hier onder toe</translation>
@@ -6818,7 +6817,6 @@ Hou jou sleutellêer op 'n veilige plek. Jy gaan dit nodig hê om nuwe weergawes
 <translation id="8387361103813440603">Mag nie jou ligging sien nie</translation>
 <translation id="8387617938027387193">Verifieer dat dit jy is</translation>
 <translation id="8389492867173948260">Laat hierdie uitbreiding toe om al jou data op webwerwe wat jy besoek te lees en te verander:</translation>
-<translation id="8389638407792712197">Maak nuwe venster oop</translation>
 <translation id="8390449457866780408">Bediener is nie beskikbaar nie.</translation>
 <translation id="8391172837960094276"><ph name="BEGIN_LINK" />Verifieer dat dit jy is<ph name="END_LINK" /> om jou wagwoorde te bekyk en te bestuur.</translation>
 <translation id="8391218455464584335">Viniel</translation>

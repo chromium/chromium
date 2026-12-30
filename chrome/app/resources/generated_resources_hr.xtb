@@ -74,7 +74,6 @@
 <translation id="1070357312245925724">Prečac navigacije</translation>
 <translation id="1070705170564860382">Otvaranje u zamjenskom pregledniku za <ph name="COUNTDOWN_SECONDS" /> sek.</translation>
 <translation id="1071661533099313342">Odvoji prikaze</translation>
-<translation id="1075535527496902840">Još nema nedavnih kartica</translation>
 <translation id="1076176485976385390">Kretanje stranicama pomoću pokazivača za tekst</translation>
 <translation id="1076730357641144594">Pristupne ključeve spremljene u aplikaciji <ph name="GOOGLE_PASSWORD_MANAGER" /> možete pregledati i upravljati njima</translation>
 <translation id="1076818208934827215">Microsoft Internet Explorer</translation>
@@ -468,7 +467,6 @@ Zaporke uvijek možete provjeriti u odjeljku <ph name="GOOGLE_PASSWORD_MANAGER" 
 <translation id="1500297251995790841">Nepoznati uređaj [<ph name="VENDOR_ID" />:<ph name="PRODUCT_ID" />]</translation>
 <translation id="1500801317528437432">Saznajte više o nepodržanim Chromeovim aplikacijama</translation>
 <translation id="1501480321619201731">Izbriši grupu</translation>
-<translation id="1501778651322630490">Ovdje se prikazuju kartice koje ste nedavno otvorili na svojim uređajima</translation>
 <translation id="150411034776756821">Ukloni <ph name="SITE" /></translation>
 <translation id="1504253885059472207">Prikvači podijeljeni prikaz</translation>
 <translation id="1505494256539862015">izvesti zaporke</translation>
@@ -2042,6 +2040,7 @@ Zaporke uvijek možete provjeriti u odjeljku <ph name="GOOGLE_PASSWORD_MANAGER" 
 <translation id="3224803532980286809">Google će vidjeti samo ono što je i vama vidljivo.</translation>
 <translation id="3225741048815287955"><ph name="BEGIN_BOLD_1" />Kartice se dijele da biste dobili relevantnije odgovore<ph name="END_BOLD_1" />. Google upotrebljava sadržaj i URL dijeljenih kartica. Vaša trenutačna kartica dijeli se u novim razgovorima. Tu postavku uvijek možete izmijeniti. <ph name="BEGIN_BOLD_2" />Podaci vaše organizacije privatni su i sigurni<ph name="END_BOLD_2" />. Neće se upotrebljavati za poboljšanje modela generativnog AI-ja.</translation>
 <translation id="3226249862705569834">Upotrebljavaju se senzori</translation>
+<translation id="3226991577105957773">Još <ph name="COUNT" /></translation>
 <translation id="3227137524299004712">Mikrofon</translation>
 <translation id="3227701057281907159">Primjena zakrpe</translation>
 <translation id="3228962656492373217">Zatvori kartice u nastavku</translation>
@@ -5693,6 +5692,7 @@ Imate još # ugroženih zaporki. Google upravitelj zaporki preporučuje da odmah
 <translation id="7188508872042490670">Podaci web-lokacije na uređaju</translation>
 <translation id="7188755083797868960">Brže otvorite prozor za čitanje pomoću prečaca. Pritisnite Alt + Shift + R da biste uključili ili isključili prozor za čitanje.</translation>
 <translation id="7189234443051076392">Provjerite ima li dovoljno prostora na uređaju</translation>
+<translation id="7189780294200335055">Omogućuje trajni pristup vašim podacima na ovoj web-lokaciji</translation>
 <translation id="7191063546666816478">Neke podržane veze i dalje će se otvarati u aplikacijama <ph name="APP_NAME" />, <ph name="APP_NAME_2" />, <ph name="APP_NAME_3" /> i njih još <ph name="NUMBER_OF_OTHER_APPS" />.</translation>
 <translation id="7191631508323321927">Hodnik</translation>
 <translation id="7191632649590906354">Članovi obitelji sada mogu koristiti vaše korisničko ime i zaporku kad upotrebljavaju Google upravitelj zaporki. Recite im da se prijave na <ph name="WEBSITE" />.</translation>
@@ -6804,7 +6804,6 @@ Ključnu datoteku čuvajte na sigurnom mjestu. Trebat će vam za stvaranje novih
 <translation id="8387361103813440603">Nije dopušten pregled vaše lokacije</translation>
 <translation id="8387617938027387193">Potvrdite da ste to vi</translation>
 <translation id="8389492867173948260">Dopustite ovom proširenju da čita i mijenja sve vaše podatke na web-lokacijama koje posjećujete:</translation>
-<translation id="8389638407792712197">Otvaranje novog prozora</translation>
 <translation id="8390449457866780408">Poslužitelj nije dostupan.</translation>
 <translation id="8391172837960094276">Da biste pregledali svoje zaporke i upravljali njima, <ph name="BEGIN_LINK" />potvrdite svoj identitet<ph name="END_LINK" />.</translation>
 <translation id="8391218455464584335">Vinil</translation>

@@ -1401,7 +1401,6 @@
 <translation id="3338095232262050444">සුරක්ෂිතයි</translation>
 <translation id="3339446062576134663">ක්ලවුඩ් (Ash)</translation>
 <translation id="3340978935015468852">සැකසීම්</translation>
-<translation id="3349610303043713601">AI සමග බ්‍රවුස් කරන්න</translation>
 <translation id="3349952286488694786">SRA2</translation>
 <translation id="3350450887151703713">තත්පර 10ක් යළි වාදනය</translation>
 <translation id="335809815767823">නිර්යාත කළා</translation>
@@ -2691,7 +2690,6 @@
 <translation id="5457082343331641453">ඔබේ සෙවීමට එක් කරන්න</translation>
 <translation id="5458150163479425638">{CONTACT,plural, =0{<ph name="CONTACT_PREVIEW" />}=1{<ph name="CONTACT_PREVIEW" /> සහ තව <ph name="NUMBER_OF_ADDITIONAL_CONTACTS" />}one{<ph name="CONTACT_PREVIEW" /> සහ තව <ph name="NUMBER_OF_ADDITIONAL_CONTACTS" />}other{<ph name="CONTACT_PREVIEW" /> සහ තව <ph name="NUMBER_OF_ADDITIONAL_CONTACTS" />}}</translation>
 <translation id="5463625433003343978">උපාංග සොයමින්...</translation>
-<translation id="5465128270485645058">මෙම කවුළුවේ විවෘත පටිති මෙම සංවාද පෙළට අදාළ නම් ඒවා ස්වයංක්‍රීයව බෙදා ගැනීමෙන් වඩාත් මනාව සැකසු ප්‍රතිචාර ලබා ගන්න.</translation>
 <translation id="5465724643247062031">වීදුරු (පාරාන්ධ)</translation>
 <translation id="5466018172325111652">ඔබේ කේතය නොලැබුණේ ද? <ph name="BEGIN_LINK" />නව කේතය ලබා ගන්න<ph name="END_LINK" /></translation>
 <translation id="5466818462212249084">ගෙවීම් යෙදුම්</translation>
@@ -2914,7 +2912,6 @@
 <translation id="5841007907672481419"><ph name="TYPE_1" /> සිට</translation>
 <translation id="5843987376989109187">මෙම භාෂාව තවමත් සහාය නොදක්වයි.
     <ph name="BEGIN_LINK" />තව දැන ගන්න<ph name="END_LINK" /></translation>
-<translation id="5847430652732393677">ඔබේ සංවිධානය ජාල තදබදය නිරීක්ෂණය කරයි</translation>
 <translation id="5848445080378515710">ඔබේ ඇණවුම සමාලෝචනය කිරීමෙන් පසු, ඔබ <ph name="BNPL_ISSUER_NAME" /> සමග පුරනය විය යුතු හෝ ගිණුමක් නිර්මාණය කළ යුතු යි. මෙම ගිණුම Google Wallet හි ස්වයංක්‍රීයව සම්බන්ධ වනු ඇත.</translation>
 <translation id="5848916806551637625">Pix ගිණුම <ph name="ACCOUNT_EMAIL" /> වෙත සම්බන්ධ කරනු ලැබේ. Pix කේත හඳුනාගැනීම ක්‍රියාවිරහිත කිරීමට, <ph name="BEGIN_LINK1" />Chrome සැකසුම්<ph name="END_LINK1" /> වෙත යන්න.</translation>
 <translation id="5851548754964597211">ටැබ ලැයිස්තුව</translation>

@@ -1401,7 +1401,6 @@
 <translation id="3338095232262050444">Ασφαλές</translation>
 <translation id="3339446062576134663">Cloud (Ash)</translation>
 <translation id="3340978935015468852">ρυθμίσεις</translation>
-<translation id="3349610303043713601">Περιήγηση με AI</translation>
 <translation id="3349952286488694786">SRA2</translation>
 <translation id="3350450887151703713">Επανάληψη 10 δευτερόλεπτα</translation>
 <translation id="335809815767823">Έγινε εξαγωγή</translation>
@@ -2692,7 +2691,6 @@
 <translation id="5457082343331641453">Προσθήκη στην αναζήτηση</translation>
 <translation id="5458150163479425638">{CONTACT,plural, =0{<ph name="CONTACT_PREVIEW" />}=1{<ph name="CONTACT_PREVIEW" /> και <ph name="NUMBER_OF_ADDITIONAL_CONTACTS" /> ακόμη}other{<ph name="CONTACT_PREVIEW" /> και <ph name="NUMBER_OF_ADDITIONAL_CONTACTS" /> ακόμη}}</translation>
 <translation id="5463625433003343978">Εύρεση συσκευών…</translation>
-<translation id="5465128270485645058">Λάβετε πιο προσαρμοσμένες απαντήσεις με αυτόματη κοινή χρήση των ανοιχτών καρτελών σε αυτό το παράθυρο, αν σχετίζονται με αυτό το νήμα.</translation>
 <translation id="5465724643247062031">Γυαλί (Αδιαφανές)</translation>
 <translation id="5466018172325111652">Δεν λάβατε τον κωδικό σας; <ph name="BEGIN_LINK" />Λήψη νέου κωδικού<ph name="END_LINK" /></translation>
 <translation id="5466818462212249084">Εφαρμογές πληρωμών</translation>
@@ -2915,7 +2913,6 @@
 <translation id="5841007907672481419">Από <ph name="TYPE_1" /></translation>
 <translation id="5843987376989109187">Αυτή η γλώσσα δεν υποστηρίζεται ακόμη.
     <ph name="BEGIN_LINK" />Μάθετε περισσότερα<ph name="END_LINK" /></translation>
-<translation id="5847430652732393677">Ο οργανισμός σας παρακολουθεί την επισκεψιμότητα δικτύου</translation>
 <translation id="5848445080378515710">Αφού ελέγξετε την παραγγελία σας, πρέπει να συνδεθείτε ή να δημιουργήσετε έναν λογαριασμό με τον εκδότη <ph name="BNPL_ISSUER_NAME" />. Ο συγκεκριμένος λογαριασμός θα συνδεθεί αυτόματα στο Πορτοφόλι Google.</translation>
 <translation id="5848916806551637625">Ο λογαριασμός Pix θα συνδεθεί με τη διεύθυνση <ph name="ACCOUNT_EMAIL" />. Για να απενεργοποιήσετε την ανίχνευση κωδικού Pix, μεταβείτε στις <ph name="BEGIN_LINK1" />ρυθμίσεις του Chrome<ph name="END_LINK1" />.</translation>
 <translation id="5851548754964597211">Λίστα καρτελών</translation>

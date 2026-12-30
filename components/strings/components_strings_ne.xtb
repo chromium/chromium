@@ -1398,7 +1398,6 @@
 <translation id="3338095232262050444">सुरक्षित छ</translation>
 <translation id="3339446062576134663">क्लाउड (Ash)</translation>
 <translation id="3340978935015468852">सेटिङहरू</translation>
-<translation id="3349610303043713601">AI प्रयोग गरी ब्राउज गर्नुहोस्</translation>
 <translation id="3349952286488694786">SRA2</translation>
 <translation id="3350450887151703713">१० सेकेन्ड रिप्ले गर्नुहोस्</translation>
 <translation id="335809815767823">एक्स्पोर्ट गरिएको छ</translation>
@@ -2689,7 +2688,6 @@
 <translation id="5457082343331641453">आफ्नो खोजमा हाल्नुहोस्</translation>
 <translation id="5458150163479425638">{CONTACT,plural, =0{<ph name="CONTACT_PREVIEW" />}=1{<ph name="CONTACT_PREVIEW" /> र थप <ph name="NUMBER_OF_ADDITIONAL_CONTACTS" />}other{<ph name="CONTACT_PREVIEW" /> र थप <ph name="NUMBER_OF_ADDITIONAL_CONTACTS" />}}</translation>
 <translation id="5463625433003343978">यन्त्रहरू पत्ता लगाइँदै छ...</translation>
-<translation id="5465128270485645058">यो विन्डोमा भएका खुला ट्याबहरू यो थ्रेडसँग सम्बन्धित छन् भने ती ट्याबहरू स्वतः सेयर गरेर अझ पर्सनलाइज गरिएका जवाफहरू प्राप्त गर्नुहोस्।</translation>
 <translation id="5465724643247062031">ग्लास (ओपाक)</translation>
 <translation id="5466018172325111652">आफ्नो कोड प्राप्त गर्नुभएन? <ph name="BEGIN_LINK" />नयाँ कोड प्राप्त गर्नुहोस्<ph name="END_LINK" /></translation>
 <translation id="5466818462212249084">भुक्तानी गर्न प्रयोग गरिने एपहरू</translation>
@@ -2912,7 +2910,6 @@
 <translation id="5841007907672481419"><ph name="TYPE_1" /> को</translation>
 <translation id="5843987376989109187">यो भाषा अझै पनि प्रयोग गर्न मिल्दैन।
     <ph name="BEGIN_LINK" />थप जान्नुहोस्<ph name="END_LINK" /></translation>
-<translation id="5847430652732393677">तपाईंको सङ्गठनले नेटवर्क ट्राफिकको निगरानी गर्छ</translation>
 <translation id="5848445080378515710">तपाईंले आफ्नो अर्डरको समीक्षा गरेपछि तपाईंले अनिवार्य रूपमा <ph name="BNPL_ISSUER_NAME" /> खातामा साइन इन गर्नु पर्ने हुन्छ वा यो खाता छैन भने नयाँ खाता बनाउनु पर्ने हुन्छ। यो खाता Google Wallet मा स्वतः लिंक गरिने छ।</translation>
 <translation id="5848916806551637625">Pix खाता <ph name="ACCOUNT_EMAIL" /> मा लिंक गरिने छ। Pix कोड पत्ता लगाउने सुविधा अफ गर्न <ph name="BEGIN_LINK1" />Chrome का सेटिङ<ph name="END_LINK1" />मा जानुहोस्।</translation>
 <translation id="5851548754964597211">ट्याब सूची</translation>

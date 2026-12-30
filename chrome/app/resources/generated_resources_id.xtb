@@ -74,7 +74,6 @@
 <translation id="1070357312245925724">Pintasan navigasi</translation>
 <translation id="1070705170564860382">Membuka browser alternatif dalam <ph name="COUNTDOWN_SECONDS" /> detik</translation>
 <translation id="1071661533099313342">Tampilan Terpisah</translation>
-<translation id="1075535527496902840">Belum ada tab terbaru</translation>
 <translation id="1076176485976385390">Buka halaman dengan kursor teks</translation>
 <translation id="1076730357641144594">Anda dapat melihat dan mengelola kunci sandi Anda yang disimpan di <ph name="GOOGLE_PASSWORD_MANAGER" /></translation>
 <translation id="1076818208934827215">Microsoft Internet Explorer</translation>
@@ -469,7 +468,6 @@ Periksa sandi Anda kapan saja di <ph name="GOOGLE_PASSWORD_MANAGER" />.</transla
 <translation id="1500297251995790841">Perangkat tidak dikenal [<ph name="VENDOR_ID" />:<ph name="PRODUCT_ID" />]</translation>
 <translation id="1500801317528437432">Pelajari lebih lanjut aplikasi Chrome yang tidak didukung</translation>
 <translation id="1501480321619201731">Hapus grup</translation>
-<translation id="1501778651322630490">Tab yang baru-baru ini Anda buka di seluruh perangkat akan muncul di sini</translation>
 <translation id="150411034776756821">Hapus <ph name="SITE" /></translation>
 <translation id="1504253885059472207">Sematkan tampilan terpisah</translation>
 <translation id="1505494256539862015">mengekspor sandi</translation>
@@ -541,7 +539,7 @@ Periksa sandi Anda kapan saja di <ph name="GOOGLE_PASSWORD_MANAGER" />.</transla
 <translation id="1574335334663388774"><ph name="APP_NAME" /> versi <ph name="APP_VERSION" /> telah diinstal di perangkat ini</translation>
 <translation id="1578488449637163638">Gelap</translation>
 <translation id="157931050206866263">Pelajari pemindaian malware lebih lanjut</translation>
-<translation id="1581962803218266616">Tampilkan di Penemu</translation>
+<translation id="1581962803218266616">Tampilkan di Finder</translation>
 <translation id="1586075235463145108">Pertama, aktifkan fitur penjelajahan otomatis Chrome untuk perangkat ini</translation>
 <translation id="1587275751631642843">Konsol &amp;JavaScript</translation>
 <translation id="1588438908519853928">Normal</translation>
@@ -2054,6 +2052,7 @@ Periksa sandi Anda kapan saja di <ph name="GOOGLE_PASSWORD_MANAGER" />.</transla
 <translation id="3224803532980286809">Google hanya akan melihat apa yang terlihat oleh Anda</translation>
 <translation id="3225741048815287955"><ph name="BEGIN_BOLD_1" />Tab dibagikan untuk menghasilkan jawaban yang lebih relevan.<ph name="END_BOLD_1" /> Google menggunakan konten dan URL tab yang dibagikan. Tab Anda saat ini dibagikan di percakapan baru. Anda dapat mengubah setelan ini kapan saja. <ph name="BEGIN_BOLD_2" />Privasi dan keamanan data organisasi Anda tetap terjaga.<ph name="END_BOLD_2" /> Data Anda tidak akan digunakan untuk meningkatkan kualitas model AI generatif.</translation>
 <translation id="3226249862705569834">Sensor yang sedang digunakan</translation>
+<translation id="3226991577105957773">+<ph name="COUNT" /> lagi</translation>
 <translation id="3227137524299004712">Mikrofon</translation>
 <translation id="3227701057281907159">Sedang memberikan patch</translation>
 <translation id="3228962656492373217">Tutup tab di bawah</translation>
@@ -6365,7 +6364,7 @@ Anda memiliki # sandi lainnya yang telah dibobol. Pengelola Sandi Google merekom
 <translation id="7921782882718083488">Ringkas halaman ini</translation>
 <translation id="7921901223958867679">Ekstensi ini dapat membaca dan mengubah <ph name="HOST" /></translation>
 <translation id="7922606348470480702">1 ekstensi</translation>
-<translation id="7925108652071887026">Mengisi otomatis data</translation>
+<translation id="7925108652071887026">Isi otomatis data</translation>
 <translation id="7925285046818567682">Menunggu <ph name="HOST_NAME" />...</translation>
 <translation id="7926423016278357561">Ini bukan saya.</translation>
 <translation id="7926975587469166629">Nama panggilan kartu</translation>
@@ -6783,7 +6782,7 @@ Simpan file kunci Anda di tempat yang aman. Anda akan membutuhkannya untuk membu
 <translation id="8347728744337089388">Kirim ke &amp;Perangkat Anda</translation>
 <translation id="8348430946834215779">Gunakan HTTPS jika memungkinkan dan dapatkan peringatan sebelum memuat situs yang tidak mendukungnya</translation>
 <translation id="8348896480272971199">Periksa internet Anda dan coba lagi.</translation>
-<translation id="8349305172487531364">Bilah bookmark</translation>
+<translation id="8349305172487531364">Kolom bookmark</translation>
 <translation id="8349325309815489209">Ekstensi diizinkan di situs ini</translation>
 <translation id="8352287103893778223">Judul grup tab</translation>
 <translation id="8356197132883132838"><ph name="TITLE" /> - <ph name="COUNT" /></translation>
@@ -6817,7 +6816,6 @@ Simpan file kunci Anda di tempat yang aman. Anda akan membutuhkannya untuk membu
 <translation id="8387361103813440603">Tidak diizinkan melihat lokasi Anda</translation>
 <translation id="8387617938027387193">Verifikasi diri Anda</translation>
 <translation id="8389492867173948260">Mengizinkan ekstensi ini membaca dan mengubah semua data Anda di situs yang dibuka:</translation>
-<translation id="8389638407792712197">Membuka jendela baru</translation>
 <translation id="8390449457866780408">Server tidak tersedia.</translation>
 <translation id="8391172837960094276">Untuk melihat dan mengelola sandi, <ph name="BEGIN_LINK" />verifikasi diri Anda<ph name="END_LINK" />.</translation>
 <translation id="8391218455464584335">Piringan hitam</translation>

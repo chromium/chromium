@@ -1401,7 +1401,6 @@ Da biste sakrili opcije za kasnije plaćanje, idite u <ph name="BEGIN_LINK" />p
 <translation id="3338095232262050444">Bezbedan</translation>
 <translation id="3339446062576134663">Klaud (Ash)</translation>
 <translation id="3340978935015468852">podešavanja</translation>
-<translation id="3349610303043713601">Pregledaj pomoću veštačke inteligencije</translation>
 <translation id="3349952286488694786">SRA2</translation>
 <translation id="3350450887151703713">Ponovo pusti 10 sekundi</translation>
 <translation id="335809815767823">Izvezeno je</translation>
@@ -2691,7 +2690,6 @@ Da biste sakrili opcije za kasnije plaćanje, idite u <ph name="BEGIN_LINK" />p
 <translation id="5457082343331641453">Dodajte u pretragu</translation>
 <translation id="5458150163479425638">{CONTACT,plural, =0{<ph name="CONTACT_PREVIEW" />}=1{<ph name="CONTACT_PREVIEW" /> i još <ph name="NUMBER_OF_ADDITIONAL_CONTACTS" />}one{<ph name="CONTACT_PREVIEW" /> i još <ph name="NUMBER_OF_ADDITIONAL_CONTACTS" />}few{<ph name="CONTACT_PREVIEW" /> i još <ph name="NUMBER_OF_ADDITIONAL_CONTACTS" />}other{<ph name="CONTACT_PREVIEW" /> i još <ph name="NUMBER_OF_ADDITIONAL_CONTACTS" />}}</translation>
 <translation id="5463625433003343978">Traže se uređaji…</translation>
-<translation id="5465128270485645058">Automatski delite otvorene kartice u ovom prozoru ako su povezane sa ovom konverzacijom da biste dobili prilagođenije odgovore.</translation>
 <translation id="5465724643247062031">Staklo (neprozirno)</translation>
 <translation id="5466018172325111652">Niste dobili kôd? <ph name="BEGIN_LINK" />Preuzmite nov kôd<ph name="END_LINK" /></translation>
 <translation id="5466818462212249084">Aplikacije za plaćanje</translation>
@@ -2914,7 +2912,6 @@ Da biste sakrili opcije za kasnije plaćanje, idite u <ph name="BEGIN_LINK" />p
 <translation id="5841007907672481419">Izvor: <ph name="TYPE_1" /></translation>
 <translation id="5843987376989109187">Ovaj jezik još nije podržan.
     <ph name="BEGIN_LINK" />Saznajte više<ph name="END_LINK" /></translation>
-<translation id="5847430652732393677">Organizacija nadgleda mrežni saobraćaj</translation>
 <translation id="5848445080378515710">Kada pregledate porudžbinu, morate da se prijavite na <ph name="BNPL_ISSUER_NAME" /> nalog ili da ga otvorite. Taj nalog će se automatski povezati u Google novčaniku.</translation>
 <translation id="5848916806551637625">Pix nalog će se povezati sa nalogom <ph name="ACCOUNT_EMAIL" />. Da biste isključili otkrivanje Pix koda, idite u <ph name="BEGIN_LINK1" />Podešavanja Chrome-a<ph name="END_LINK1" />.</translation>
 <translation id="5851548754964597211">Lista kartica</translation>

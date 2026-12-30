@@ -8832,11 +8832,6 @@ Di versi 114 dan yang lebih baru, kebijakan ini bersifat opsional jika kebijakan
 <translation id="6254498834449523938">Jangan izinkan pengguna mengabaikan peringatan Safe Browsing</translation>
 <translation id="625580680776945310">Mode Efisiensi Tinggi akan diaktifkan.</translation>
 <translation id="6258314216623064461">Setelan Bantu Menulis</translation>
-<translation id="6258502079038650092">Mengontrol apakah pengguna dapat menggunakan Chrome for Testing.
-
-      Jika kebijakan ini disetel ke Aktif atau tidak disetel, pengguna dapat menginstal dan menjalankan Chrome for Testing.
-
-      Jika kebijakan ini disetel ke Nonaktif, pengguna tidak akan diizinkan menjalankan Chrome for Testing. Pengguna tetap dapat menginstal Chrome for Testing, tetapi tidak akan dijalankan dengan profil yang menyetel kebijakan ini ke Nonaktif.</translation>
 <translation id="6258658183356534534">Mengontrol fitur Pembaruan GREASE Petunjuk Klien Agen Pengguna.</translation>
 <translation id="6262668203803408414">Jika kebijakan disetel ke benar (true), semua metode input dari kebijakan <ph name="ALLOWED_INPUT_METHODS_POLICY_NAME" /> akan diaktifkan dalam sesi <ph name="PRODUCT_OS_NAME" />.
 Tidak ada metode input lain yang dapat diaktifkan dalam sesi pengguna.

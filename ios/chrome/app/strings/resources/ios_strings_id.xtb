@@ -2050,7 +2050,7 @@ Anda dapat memulai ulang kapan saja.</translation>
 <translation id="7346922058131593019">Apa yang ingin Anda kerjakan, <ph name="USER_FIRST_NAME" />?</translation>
 <translation id="7352651011704765696">Terjadi error</translation>
 <translation id="736564850024123010">Ganti posisi kolom URL untuk mendapatkan pengalaman yang disesuaikan.</translation>
-<translation id="7366909168761621528">Data browsing</translation>
+<translation id="7366909168761621528">Data penjelajahan</translation>
 <translation id="7367530036083223701">Akses sandi Anda dengan aman dari layar utama dengan widget Pengelola Sandi.</translation>
 <translation id="73750335798090836">Sebagai perlindungan tambahan, selalu gunakan sidik jari, wajah, atau kunci layar lain saat Anda menggunakan info sensitif seperti dokumen perjalanan dan identitas</translation>
 <translation id="7380220816562673297">Untuk saat ini, Anda hanya dapat berbagi sandi dengan anggota keluarga. <ph name="BEGIN_LINK" />Buat grup keluarga<ph name="END_LINK" /> yang berisi hingga 6 anggota dan dapatkan lebih banyak manfaat dari produk dan langganan Anda di berbagai layanan Google.</translation>
@@ -2242,7 +2242,7 @@ Anda dapat memulai ulang kapan saja.</translation>
 <translation id="7918999344502274923">Sembunyikan detail <ph name="SEARCH_ENGINE_NAME" /></translation>
 <translation id="7921559948846049514">Pilih tema, warna, atau hal lainnya untuk latar belakang Anda</translation>
 <translation id="792357691529995513">Tidak ditemukan masalah</translation>
-<translation id="7925108652071887026">Mengisi otomatis data</translation>
+<translation id="7925108652071887026">Isi otomatis data</translation>
 <translation id="7926290435065552539">Jaga keamanan sandi Anda</translation>
 <translation id="7926975587469166629">Nama panggilan kartu</translation>
 <translation id="792762900715361006">Ambil Foto atau Video</translation>
@@ -2389,7 +2389,7 @@ Anda dapat memulai ulang kapan saja.</translation>
 <translation id="833647236762414178">Buat, simpan, dan kelola sandi &amp; kunci sandi Anda untuk login dengan mudah ke situs dan aplikasi. <ph name="BEGIN_LINK" />Pelajari lebih lanjut<ph name="END_LINK" /></translation>
 <translation id="8343993175958086504">Cadangkan data Anda dan gunakan di perangkat mana pun.</translation>
 <translation id="8348530355586151720">Ketuk menu tiga titik</translation>
-<translation id="8349305172487531364">Bilah bookmark</translation>
+<translation id="8349305172487531364">Kolom bookmark</translation>
 <translation id="8360164927489392419">Rekaman interaksi Anda dengan Live dan konten yang Anda bagikan selama interaksi disimpan dan diproses sesuai dengan <ph name="BEGIN_LINK" />Pemberitahuan Privasi Aplikasi Gemini<ph name="END_LINK" />. <ph name="BEGIN_LINK" />Pelajari lebih lanjut<ph name="END_LINK" /></translation>
 <translation id="8361189290032177785">{count,plural, =1{{count} bookmark diimpor}other{{count} bookmark diimpor}}</translation>
 <translation id="8363484128299778310">Pemulihan sementara jika terjadi masalah</translation>
