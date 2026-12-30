@@ -62,7 +62,8 @@ export function getHtml(this: TopToolbarElement) {
             'contextual_tasks:notes_spark-old'}"
         class="no-overlap" title="$i18n{threadHistoryTooltip}"
         aria-label="$i18n{threadHistoryTooltip}"
-        ?hidden="${!this.isAiPage || !this.isUserSignedIn ||
+        ?hidden="${!this.isAiPage ||
+            (!this.isSidePanelRearchitectureEnabled_ && !this.isUserSignedIn) ||
             this.contextualTasksEnableSpatialModelToolbarLayout_}">
     </cr-icon-button>
 

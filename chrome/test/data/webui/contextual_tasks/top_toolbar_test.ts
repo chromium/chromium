@@ -171,6 +171,29 @@ suite('TopToolbarTest', () => {
       assertTrue(historyButton.hidden);
     });
 
+    test(
+        'shows thread history button regardless of sign-in when ' +
+            'rearchitecture is enabled',
+        async () => {
+          loadTimeData.overrideValues({
+            contextualTasksSidePanelRearchitectureEnabled: true,
+          });
+          document.body.innerHTML = window.trustedTypes!.emptyHTML;
+          topToolbar = document.createElement('top-toolbar');
+          topToolbar.isAiPage = true;
+          topToolbar.isUserSignedIn = false;
+          document.body.appendChild(topToolbar);
+          await microtasksFinished();
+
+          const historyButton = topToolbar.$.threadHistoryButton;
+          assertTrue(!!historyButton);
+          assertFalse(historyButton.hidden);
+
+          topToolbar.isAiPage = false;
+          await microtasksFinished();
+          assertTrue(historyButton.hidden);
+        });
+
     test('handles close button click', async () => {
       const closeButton = topToolbar.$.closeButton;
       assertTrue(!!closeButton);
