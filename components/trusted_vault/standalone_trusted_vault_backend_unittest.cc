@@ -3177,6 +3177,46 @@ TEST_P(StandaloneTrustedVaultBackendGpmPinClearTest,
             !GetParam());
 }
 
+TEST_P(StandaloneTrustedVaultBackendGpmPinClearTest,
+       ShouldPreserveCachedGpmPinStateOnPasskeysRecoveryWithPrunedKeys) {
+  const CoreAccountInfo kAccount = SeedAccountWithCachedGpmPinAndKeys();
+  FakeLocalRecoveryFactor* recovery_factor =
+      GetOrCreateRecoveryFactor(kAccount);
+  recovery_factor->ExpectMaybeRegisterAndRunCallback(
+      TrustedVaultRegistrationStatus::kSuccess, /*key_version=*/1,
+      /*had_local_keys=*/true, SecurityDomainId::kPasskeys);
+  ASSERT_TRUE(recovery_factor->IsRegistered(SecurityDomainId::kPasskeys));
+
+  ASSERT_TRUE(
+      backend()->MarkLocalKeysAsStale(kAccount, SecurityDomainId::kPasskeys));
+  base::MockCallback<StandaloneTrustedVaultBackend::FetchKeysCallback> fetch_cb;
+  backend()->FetchKeys(kAccount, SecurityDomainId::kPasskeys, fetch_cb.Get());
+
+  const std::vector<uint8_t> kRotatedKey = {10, 11, 12};
+  EXPECT_CALL(fetch_cb,
+              Run(ElementsAre(TrustedVaultKeyAndVersion(kRotatedKey, 2))));
+  recovery_factor->ExpectAttemptRecoveryAndRunCallback(
+      LocalRecoveryFactor::RecoveryStatus::kSuccess, {kRotatedKey},
+      /*last_vault_key_version=*/2, SecurityDomainId::kPasskeys);
+
+  EXPECT_TRUE(HasCachedGpmPin(kAccount));
+}
+
+TEST_P(StandaloneTrustedVaultBackendGpmPinClearTest,
+       ShouldPreserveCachedGpmPinStateOnInitialPasskeysStoreKeys) {
+  const CoreAccountInfo kAccount = MakeAccountInfoWithGaiaId("user");
+  file_access()->SetStoredLocalDomainsData(
+      MakeLocalDataWithCachedGpmPin(kAccount));
+  backend()->ReadDataFromDisk();
+  SetPrimaryAccountWithUnknownAuthError(kAccount);
+  ASSERT_TRUE(HasCachedGpmPin(kAccount));
+
+  backend()->StoreKeys(kAccount.gaia, SecurityDomainId::kPasskeys, {{4, 5, 6}},
+                       /*last_key_version=*/1);
+
+  EXPECT_TRUE(HasCachedGpmPin(kAccount));
+}
+
 INSTANTIATE_TEST_SUITE_P(,
                          StandaloneTrustedVaultBackendGpmPinClearTest,
                          testing::Bool(),
