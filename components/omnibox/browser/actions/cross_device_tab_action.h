@@ -43,10 +43,6 @@ class CrossDeviceTabAction : public OmniboxAction {
 
   // The timestamp of the tab (when it was last active on the remote device).
   const base::Time tab_last_active_time_;
-
-#if BUILDFLAG(IS_ANDROID)
-  mutable jni_zero::ScopedJavaGlobalRef<JOmniboxAction> j_omnibox_action_;
-#endif
 };
 
 #endif  // COMPONENTS_OMNIBOX_BROWSER_ACTIONS_CROSS_DEVICE_TAB_ACTION_H_
