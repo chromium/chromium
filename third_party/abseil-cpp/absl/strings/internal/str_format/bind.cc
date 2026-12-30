@@ -265,15 +265,16 @@ int FprintF(std::FILE* output, const UntypedFormatSpecImpl format,
   return static_cast<int>(sink.count());
 }
 
-int SnprintF(char* output, size_t size, const UntypedFormatSpecImpl format,
-             absl::Span<const FormatArgImpl> args) {
-  BufferRawSink sink(output, size ? size - 1 : 0);
+int SpanPrintF(absl::Span<char> output, const UntypedFormatSpecImpl format,
+               absl::Span<const FormatArgImpl> args) {
+  BufferRawSink sink(output.data(), output.empty() ? 0 : output.size() - 1);
   if (!FormatUntyped(&sink, format, args)) {
+    if (!output.empty()) output[0] = '\0';
     errno = EINVAL;
     return -1;
   }
   size_t total = sink.total_written();
-  if (size) output[std::min(total, size - 1)] = 0;
+  if (!output.empty()) output[std::min(total, output.size() - 1)] = '\0';
   if (total > size_t{std::numeric_limits<int>::max()}) {
     errno = EFBIG;
     return -1;

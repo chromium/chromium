@@ -35,7 +35,7 @@ void Notification::Notify() {
     ABSL_RAW_LOG(
         FATAL,
         "Notify() method called more than once for Notification object %p",
-        static_cast<void *>(this));
+        static_cast<void*>(this));
   }
 #endif
 

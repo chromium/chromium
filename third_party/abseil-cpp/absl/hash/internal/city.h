@@ -55,19 +55,19 @@ ABSL_NAMESPACE_BEGIN
 namespace hash_internal {
 
 // Hash function for a byte array.
-uint64_t CityHash64(const char *s, size_t len);
+uint64_t CityHash64(const char* s, size_t len);
 
 // Hash function for a byte array.  For convenience, a 64-bit seed is also
 // hashed into the result.
-uint64_t CityHash64WithSeed(const char *s, size_t len, uint64_t seed);
+uint64_t CityHash64WithSeed(const char* s, size_t len, uint64_t seed);
 
 // Hash function for a byte array.  For convenience, two seeds are also
 // hashed into the result.
-uint64_t CityHash64WithSeeds(const char *s, size_t len, uint64_t seed0,
+uint64_t CityHash64WithSeeds(const char* s, size_t len, uint64_t seed0,
                              uint64_t seed1);
 
 // Hash function for a byte array.  Most useful in 32-bit binaries.
-uint32_t CityHash32(const char *s, size_t len);
+uint32_t CityHash32(const char* s, size_t len);
 
 }  // namespace hash_internal
 ABSL_NAMESPACE_END

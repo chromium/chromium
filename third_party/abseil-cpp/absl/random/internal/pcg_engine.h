@@ -111,7 +111,7 @@ class pcg_engine {
 
   template <class CharT, class Traits>
   friend typename std::enable_if_t<(sizeof(state_type) == 16),
-                                    std::basic_ostream<CharT, Traits>&>
+                                   std::basic_ostream<CharT, Traits>&>
   operator<<(
       std::basic_ostream<CharT, Traits>& os,  // NOLINT(runtime/references)
       const pcg_engine& engine) {
@@ -127,7 +127,7 @@ class pcg_engine {
 
   template <class CharT, class Traits>
   friend typename std::enable_if_t<(sizeof(state_type) <= 8),
-                                    std::basic_ostream<CharT, Traits>&>
+                                   std::basic_ostream<CharT, Traits>&>
   operator<<(
       std::basic_ostream<CharT, Traits>& os,  // NOLINT(runtime/references)
       const pcg_engine& engine) {
@@ -140,7 +140,7 @@ class pcg_engine {
 
   template <class CharT, class Traits>
   friend typename std::enable_if_t<(sizeof(state_type) == 16),
-                                    std::basic_istream<CharT, Traits>&>
+                                   std::basic_istream<CharT, Traits>&>
   operator>>(
       std::basic_istream<CharT, Traits>& is,  // NOLINT(runtime/references)
       pcg_engine& engine) {                   // NOLINT(runtime/references)
@@ -164,7 +164,7 @@ class pcg_engine {
 
   template <class CharT, class Traits>
   friend typename std::enable_if_t<(sizeof(state_type) <= 8),
-                                    std::basic_istream<CharT, Traits>&>
+                                   std::basic_istream<CharT, Traits>&>
   operator>>(
       std::basic_istream<CharT, Traits>& is,  // NOLINT(runtime/references)
       pcg_engine& engine) {                   // NOLINT(runtime/references)

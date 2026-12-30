@@ -166,18 +166,18 @@ TEST(Attributes, StackedNoSanitizeMemberFunctions) {
 #endif
 }
 
-ABSL_INTERNAL_PRESERVE_MOST ABSL_ATTRIBUTE_NOINLINE void
-PreserveMostVoidCallee(int* out, int x) {
+ABSL_INTERNAL_PRESERVE_MOST ABSL_ATTRIBUTE_NOINLINE void PreserveMostVoidCallee(
+    int* out, int x) {
   *out = x + 2;
 }
 
-ABSL_INTERNAL_PRESERVE_MOST ABSL_ATTRIBUTE_NOINLINE void
-PreserveMostVoidCaller(int* out, int x) {
+ABSL_INTERNAL_PRESERVE_MOST ABSL_ATTRIBUTE_NOINLINE void PreserveMostVoidCaller(
+    int* out, int x) {
   ABSL_INTERNAL_MUSTTAIL return PreserveMostVoidCallee(out, x);
 }
 
-ABSL_INTERNAL_PRESERVE_MOST ABSL_ATTRIBUTE_PURE_FUNCTION ABSL_ATTRIBUTE_NOINLINE
-    int
+ABSL_INTERNAL_PRESERVE_MOST ABSL_ATTRIBUTE_PURE_FUNCTION
+    ABSL_ATTRIBUTE_NOINLINE int
     PreserveMostCallee(int a, int b) {
   // Bitwise operations prevent folding into a single load-effective-address
   // instruction so the callee must preserve incoming parameter registers.

@@ -231,10 +231,10 @@ ABSL_FLAG(int, int_flag, 1, "");
 ABSL_FLAG(double, double_flag, 1.1, "");
 ABSL_FLAG(std::string, string_flag, "a", "");
 ABSL_FLAG(bool, bool_flag, false, "");
-ABSL_FLAG(std::vector<int64_t>, int64_vec_flag,
-          std::vector<int64_t>({1, 2}), "");
-ABSL_FLAG(std::vector<double>, double_vec_flag,
-          std::vector<double>({0.5, 1.5}), "");
+ABSL_FLAG(std::vector<int64_t>, int64_vec_flag, std::vector<int64_t>({1, 2}),
+          "");
+ABSL_FLAG(std::vector<double>, double_vec_flag, std::vector<double>({0.5, 1.5}),
+          "");
 ABSL_FLAG(UDT, udt_flag, -1, "");
 ABSL_RETIRED_FLAG(int, legacy_int, 1, "");
 ABSL_RETIRED_FLAG(bool, legacy_bool, false, "");
@@ -596,9 +596,10 @@ TEST_F(ParseDeathTest, TestInvalidBoolFlagFormat) {
       "testbin",
       "--nobool_flag=true",
   };
-  EXPECT_DEATH_IF_SUPPORTED(InvokeParse(in_args2),
-               "Negative form with assignment is not valid for the boolean "
-               "flag 'bool_flag'");
+  EXPECT_DEATH_IF_SUPPORTED(
+      InvokeParse(in_args2),
+      "Negative form with assignment is not valid for the boolean "
+      "flag 'bool_flag'");
 }
 
 // --------------------------------------------------------------------
@@ -608,15 +609,16 @@ TEST_F(ParseDeathTest, TestInvalidNonBoolFlagFormat) {
       "testbin",
       "--nostring_flag",
   };
-  EXPECT_DEATH_IF_SUPPORTED(InvokeParse(in_args1),
-               "Negative form is not valid for the flag 'string_flag'");
+  EXPECT_DEATH_IF_SUPPORTED(
+      InvokeParse(in_args1),
+      "Negative form is not valid for the flag 'string_flag'");
 
   const char* in_args2[] = {
       "testbin",
       "--int_flag",
   };
   EXPECT_DEATH_IF_SUPPORTED(InvokeParse(in_args2),
-               "Missing the value for the flag 'int_flag'");
+                            "Missing the value for the flag 'int_flag'");
 }
 
 // --------------------------------------------------------------------
@@ -626,18 +628,20 @@ TEST_F(ParseDeathTest, TestInvalidUDTFlagFormat) {
       "testbin",
       "--udt_flag=1",
   };
-  EXPECT_DEATH_IF_SUPPORTED(InvokeParse(in_args1),
-               "Illegal value '1' specified for flag 'udt_flag'; Use values A, "
-               "AAA instead");
+  EXPECT_DEATH_IF_SUPPORTED(
+      InvokeParse(in_args1),
+      "Illegal value '1' specified for flag 'udt_flag'; Use values A, "
+      "AAA instead");
 
   const char* in_args2[] = {
       "testbin",
       "--udt_flag",
       "AA",
   };
-  EXPECT_DEATH_IF_SUPPORTED(InvokeParse(in_args2),
-               "Illegal value 'AA' specified for flag 'udt_flag'; Use values "
-               "A, AAA instead");
+  EXPECT_DEATH_IF_SUPPORTED(
+      InvokeParse(in_args2),
+      "Illegal value 'AA' specified for flag 'udt_flag'; Use values "
+      "A, AAA instead");
 }
 
 // --------------------------------------------------------------------
@@ -764,7 +768,7 @@ TEST_F(ParseTest, TestFlagfileInFlagfile) {
 
   GetFlagfileFlag({{"parse_test.ff2", absl::MakeConstSpan(ff2_data)},
                    {"parse_test.ff1", absl::MakeConstSpan(ff1_data)}},
-                      flagfile_flag);
+                  flagfile_flag);
 
   const char* in_args1[] = {
       "testbin",
@@ -864,16 +868,15 @@ TEST_F(ParseDeathTest, TestInvalidFlagfiles) {
                       flagfile_flag),
   };
   EXPECT_DEATH_IF_SUPPORTED(InvokeParse(in_args3),
-               "Flagfile can't contain position arguments or --");
+                            "Flagfile can't contain position arguments or --");
 
   const char* in_args3_crlf[] = {
       "testbin",
-      GetFlagfileFlag(
-          {{"parse_test.crlf_ff6", absl::MakeConstSpan(ff6_data)}},
-          flagfile_flag, "\r\n"),
+      GetFlagfileFlag({{"parse_test.crlf_ff6", absl::MakeConstSpan(ff6_data)}},
+                      flagfile_flag, "\r\n"),
   };
   EXPECT_DEATH_IF_SUPPORTED(InvokeParse(in_args3_crlf),
-               "Flagfile can't contain position arguments or --");
+                            "Flagfile can't contain position arguments or --");
 
   const char* in_args4[] = {
       "testbin",
@@ -894,7 +897,7 @@ TEST_F(ParseDeathTest, TestInvalidFlagfiles) {
                       flagfile_flag),
   };
   EXPECT_DEATH_IF_SUPPORTED(InvokeParse(in_args5),
-               "Unexpected line 2 in the flagfile .*");
+                            "Unexpected line 2 in the flagfile .*");
 }
 
 // --------------------------------------------------------------------
@@ -916,7 +919,7 @@ TEST_F(ParseDeathTest, TestReadingUnsetRequiredFlagsFromEnv) {
   const char* in_args1[] = {"testbin", "--fromenv=int_flag"};
 
   EXPECT_DEATH_IF_SUPPORTED(InvokeParse(in_args1),
-               "FLAGS_int_flag not found in environment");
+                            "FLAGS_int_flag not found in environment");
 }
 
 // --------------------------------------------------------------------
@@ -1222,8 +1225,7 @@ TEST_F(ParseDeathTest, IsIndirectFlagExpansionEnabledWorks) {
 // --------------------------------------------------------------------
 
 TEST_F(ParseTest, TestValidNumericVectorArg) {
-  EXPECT_EQ(absl::GetFlag(FLAGS_int64_vec_flag),
-            (std::vector<int64_t>{1, 2}));
+  EXPECT_EQ(absl::GetFlag(FLAGS_int64_vec_flag), (std::vector<int64_t>{1, 2}));
   EXPECT_EQ(absl::GetFlag(FLAGS_double_vec_flag),
             (std::vector<double>{0.5, 1.5}));
 
@@ -1269,9 +1271,8 @@ TEST_F(ParseTest, TestValidNumericVectorArg) {
   };
   const char* in_args4[] = {
       "testbin",
-      GetFlagfileFlag(
-          {{"parse_test.vec_ff", absl::MakeConstSpan(vec_ff_data)}},
-          flagfile_flag, "\r\n"),
+      GetFlagfileFlag({{"parse_test.vec_ff", absl::MakeConstSpan(vec_ff_data)}},
+                      flagfile_flag, "\r\n"),
   };
   InvokeParse(in_args4);
   EXPECT_EQ(absl::GetFlag(FLAGS_int64_vec_flag),

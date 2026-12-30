@@ -47,7 +47,7 @@ using IsViewAndNotOwner =
 template <typename T>
 using IsOwnerAndNotView =
     std::conjunction<absl::type_traits_internal::IsOwner<T>,
-                      std::negation<absl::type_traits_internal::IsView<T>>>;
+                     std::negation<absl::type_traits_internal::IsView<T>>>;
 
 static_assert(
     IsOwnerAndNotView<std::pair<std::vector<int>, std::string>>::value,
@@ -509,8 +509,7 @@ TEST(ShouldPreferPassByValueOverRRef, Basic) {
       ShouldPreferPassByValueOverRRef<TrivialMoveNonTrivialCopy>::value);
   static_assert(
       !ShouldPreferPassByValueOverRRef<TrivialCopyNonTrivialMove>::value);
-  static_assert(
-      !ShouldPreferPassByValueOverRRef<TrivialCopyNoMove>::value);
+  static_assert(!ShouldPreferPassByValueOverRRef<TrivialCopyNoMove>::value);
   static_assert(!ShouldPreferPassByValueOverRRef<void>::value);
   static_assert(!ShouldPreferPassByValueOverRRef<char[3]>::value);
   static_assert(!ShouldPreferPassByValueOverRRef<char[4]>::value);
@@ -533,8 +532,7 @@ TEST(ShouldPreferPassByValueOverConstRef, Basic) {
       !ShouldPreferPassByValueOverConstRef<TrivialMoveNonTrivialCopy>::value);
   static_assert(
       !ShouldPreferPassByValueOverConstRef<TrivialCopyNonTrivialMove>::value);
-  static_assert(
-      !ShouldPreferPassByValueOverConstRef<TrivialCopyNoMove>::value);
+  static_assert(!ShouldPreferPassByValueOverConstRef<TrivialCopyNoMove>::value);
   static_assert(!ShouldPreferPassByValueOverConstRef<void>::value);
   static_assert(!ShouldPreferPassByValueOverConstRef<char[3]>::value);
   static_assert(!ShouldPreferPassByValueOverConstRef<char[4]>::value);

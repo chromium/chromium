@@ -57,9 +57,9 @@ static GraphId Get(const IdMap& id, int num) {
 // Return whether "to" is reachable from "from".
 static bool IsReachable(Edges* edges, int from, int to,
                         absl::flat_hash_set<int>* seen) {
-  seen->insert(from);     // we are investigating "from"; don't do it again
+  seen->insert(from);  // we are investigating "from"; don't do it again
   if (from == to) return true;
-  for (const auto &edge : *edges) {
+  for (const auto& edge : *edges) {
     if (edge.from == from) {
       if (edge.to == to) {  // success via edge directly
         return true;
@@ -72,9 +72,9 @@ static bool IsReachable(Edges* edges, int from, int to,
   return false;
 }
 
-static void PrintEdges(Edges *edges) {
+static void PrintEdges(Edges* edges) {
   LOG(INFO) << "EDGES (" << edges->size() << ")";
-  for (const auto &edge : *edges) {
+  for (const auto& edge : *edges) {
     int a = edge.from;
     int b = edge.to;
     LOG(INFO) << a << " " << b;
@@ -82,7 +82,7 @@ static void PrintEdges(Edges *edges) {
   LOG(INFO) << "---";
 }
 
-static void PrintGCEdges(Nodes *nodes, const IdMap &id, GraphCycles *gc) {
+static void PrintGCEdges(Nodes* nodes, const IdMap& id, GraphCycles* gc) {
   LOG(INFO) << "GC EDGES";
   for (int a : *nodes) {
     for (int b : *nodes) {
@@ -94,7 +94,7 @@ static void PrintGCEdges(Nodes *nodes, const IdMap &id, GraphCycles *gc) {
   LOG(INFO) << "---";
 }
 
-static void PrintTransitiveClosure(Nodes *nodes, Edges *edges) {
+static void PrintTransitiveClosure(Nodes* nodes, Edges* edges) {
   LOG(INFO) << "Transitive closure";
   for (int a : *nodes) {
     for (int b : *nodes) {
@@ -107,8 +107,8 @@ static void PrintTransitiveClosure(Nodes *nodes, Edges *edges) {
   LOG(INFO) << "---";
 }
 
-static void PrintGCTransitiveClosure(Nodes *nodes, const IdMap &id,
-                                     GraphCycles *gc) {
+static void PrintGCTransitiveClosure(Nodes* nodes, const IdMap& id,
+                                     GraphCycles* gc) {
   LOG(INFO) << "GC Transitive closure";
   for (int a : *nodes) {
     for (int b : *nodes) {
@@ -120,11 +120,11 @@ static void PrintGCTransitiveClosure(Nodes *nodes, const IdMap &id,
   LOG(INFO) << "---";
 }
 
-static void CheckTransitiveClosure(Nodes *nodes, Edges *edges, const IdMap &id,
-                                   GraphCycles *gc) {
+static void CheckTransitiveClosure(Nodes* nodes, Edges* edges, const IdMap& id,
+                                   GraphCycles* gc) {
   absl::flat_hash_set<int> seen;
-  for (const auto &a : *nodes) {
-    for (const auto &b : *nodes) {
+  for (const auto& a : *nodes) {
+    for (const auto& b : *nodes) {
       seen.clear();
       bool gc_reachable = gc->IsReachable(Get(id, a), Get(id, b));
       bool reachable = IsReachable(edges, a, b, &seen);
@@ -140,10 +140,10 @@ static void CheckTransitiveClosure(Nodes *nodes, Edges *edges, const IdMap &id,
   }
 }
 
-static void CheckEdges(Nodes *nodes, Edges *edges, const IdMap &id,
-                       GraphCycles *gc) {
+static void CheckEdges(Nodes* nodes, Edges* edges, const IdMap& id,
+                       GraphCycles* gc) {
   int count = 0;
-  for (const auto &edge : *edges) {
+  for (const auto& edge : *edges) {
     int a = edge.from;
     int b = edge.to;
     if (!gc->HasEdge(Get(id, a), Get(id, b))) {
@@ -152,8 +152,8 @@ static void CheckEdges(Nodes *nodes, Edges *edges, const IdMap &id,
       LOG(FATAL) << "!gc->HasEdge(" << a << ", " << b << ")";
     }
   }
-  for (const auto &a : *nodes) {
-    for (const auto &b : *nodes) {
+  for (const auto& a : *nodes) {
+    for (const auto& b : *nodes) {
       if (gc->HasEdge(Get(id, a), Get(id, b))) {
         count++;
       }
@@ -166,41 +166,41 @@ static void CheckEdges(Nodes *nodes, Edges *edges, const IdMap &id,
   }
 }
 
-static void CheckInvariants(const GraphCycles &gc) {
+static void CheckInvariants(const GraphCycles& gc) {
   CHECK(gc.CheckInvariants()) << "CheckInvariants";
 }
 
 // Returns the index of a randomly chosen node in *nodes.
 // Requires *nodes be non-empty.
-static int RandomNode(RandomEngine* rng, Nodes *nodes) {
-  std::uniform_int_distribution<int> uniform(0, nodes->size()-1);
+static int RandomNode(RandomEngine* rng, Nodes* nodes) {
+  std::uniform_int_distribution<int> uniform(0, nodes->size() - 1);
   return uniform(*rng);
 }
 
 // Returns the index of a randomly chosen edge in *edges.
 // Requires *edges be non-empty.
-static int RandomEdge(RandomEngine* rng, Edges *edges) {
-  std::uniform_int_distribution<int> uniform(0, edges->size()-1);
+static int RandomEdge(RandomEngine* rng, Edges* edges) {
+  std::uniform_int_distribution<int> uniform(0, edges->size() - 1);
   return uniform(*rng);
 }
 
 // Returns the index of edge (from, to) in *edges or -1 if it is not in *edges.
-static int EdgeIndex(Edges *edges, int from, int to) {
+static int EdgeIndex(Edges* edges, int from, int to) {
   int i = 0;
   while (i != edges->size() &&
          ((*edges)[i].from != from || (*edges)[i].to != to)) {
     i++;
   }
-  return i == edges->size()? -1 : i;
+  return i == edges->size() ? -1 : i;
 }
 
 TEST(GraphCycles, RandomizedTest) {
   int next_node = 0;
   Nodes nodes;
-  Edges edges;   // from, to
+  Edges edges;  // from, to
   IdMap id;
   GraphCycles graph_cycles;
-  static const int kMaxNodes = 7;  // use <= 7 nodes to keep test short
+  static const int kMaxNodes = 7;     // use <= 7 nodes to keep test short
   static const int kDataOffset = 17;  // an offset to the node-specific data
   int n = 100000;
   int op = 0;
@@ -212,110 +212,110 @@ TEST(GraphCycles, RandomizedTest) {
   };
 
   for (int iter = 0; iter != n; iter++) {
-    for (const auto &node : nodes) {
+    for (const auto& node : nodes) {
       ASSERT_EQ(graph_cycles.Ptr(Get(id, node)), ptr(node)) << " node " << node;
     }
     CheckEdges(&nodes, &edges, id, &graph_cycles);
     CheckTransitiveClosure(&nodes, &edges, id, &graph_cycles);
     op = uniform(rng);
     switch (op) {
-    case 0:     // Add a node
-      if (nodes.size() < kMaxNodes) {
-        int new_node = next_node++;
-        GraphId new_gnode = graph_cycles.GetId(ptr(new_node));
-        ASSERT_NE(new_gnode, InvalidGraphId());
-        id[new_node] = new_gnode;
-        ASSERT_EQ(ptr(new_node), graph_cycles.Ptr(new_gnode));
-        nodes.push_back(new_node);
-      }
-      break;
+      case 0:  // Add a node
+        if (nodes.size() < kMaxNodes) {
+          int new_node = next_node++;
+          GraphId new_gnode = graph_cycles.GetId(ptr(new_node));
+          ASSERT_NE(new_gnode, InvalidGraphId());
+          id[new_node] = new_gnode;
+          ASSERT_EQ(ptr(new_node), graph_cycles.Ptr(new_gnode));
+          nodes.push_back(new_node);
+        }
+        break;
 
-    case 1:    // Remove a node
-      if (!nodes.empty()) {
-        int node_index = RandomNode(&rng, &nodes);
-        int node = nodes[node_index];
-        nodes[node_index] = nodes.back();
-        nodes.pop_back();
-        graph_cycles.RemoveNode(ptr(node));
-        ASSERT_EQ(graph_cycles.Ptr(Get(id, node)), nullptr);
-        id.erase(node);
-        int i = 0;
-        while (i != edges.size()) {
-          if (edges[i].from == node || edges[i].to == node) {
-            edges[i] = edges.back();
-            edges.pop_back();
-          } else {
-            i++;
+      case 1:  // Remove a node
+        if (!nodes.empty()) {
+          int node_index = RandomNode(&rng, &nodes);
+          int node = nodes[node_index];
+          nodes[node_index] = nodes.back();
+          nodes.pop_back();
+          graph_cycles.RemoveNode(ptr(node));
+          ASSERT_EQ(graph_cycles.Ptr(Get(id, node)), nullptr);
+          id.erase(node);
+          int i = 0;
+          while (i != edges.size()) {
+            if (edges[i].from == node || edges[i].to == node) {
+              edges[i] = edges.back();
+              edges.pop_back();
+            } else {
+              i++;
+            }
           }
         }
-      }
-      break;
+        break;
 
-    case 2:   // Add an edge
-      if (!nodes.empty()) {
-        int from = RandomNode(&rng, &nodes);
-        int to = RandomNode(&rng, &nodes);
-        if (EdgeIndex(&edges, nodes[from], nodes[to]) == -1) {
-          if (graph_cycles.InsertEdge(id[nodes[from]], id[nodes[to]])) {
-            Edge new_edge;
-            new_edge.from = nodes[from];
-            new_edge.to = nodes[to];
-            edges.push_back(new_edge);
-          } else {
-            absl::flat_hash_set<int> seen;
-            ASSERT_TRUE(IsReachable(&edges, nodes[to], nodes[from], &seen))
-                << "Edge " << nodes[to] << "->" << nodes[from];
+      case 2:  // Add an edge
+        if (!nodes.empty()) {
+          int from = RandomNode(&rng, &nodes);
+          int to = RandomNode(&rng, &nodes);
+          if (EdgeIndex(&edges, nodes[from], nodes[to]) == -1) {
+            if (graph_cycles.InsertEdge(id[nodes[from]], id[nodes[to]])) {
+              Edge new_edge;
+              new_edge.from = nodes[from];
+              new_edge.to = nodes[to];
+              edges.push_back(new_edge);
+            } else {
+              absl::flat_hash_set<int> seen;
+              ASSERT_TRUE(IsReachable(&edges, nodes[to], nodes[from], &seen))
+                  << "Edge " << nodes[to] << "->" << nodes[from];
+            }
           }
         }
-      }
-      break;
+        break;
 
-    case 3:    // Remove an edge
-      if (!edges.empty()) {
-        int i = RandomEdge(&rng, &edges);
-        int from = edges[i].from;
-        int to = edges[i].to;
-        ASSERT_EQ(i, EdgeIndex(&edges, from, to));
-        edges[i] = edges.back();
-        edges.pop_back();
-        ASSERT_EQ(-1, EdgeIndex(&edges, from, to));
-        graph_cycles.RemoveEdge(id[from], id[to]);
-      }
-      break;
+      case 3:  // Remove an edge
+        if (!edges.empty()) {
+          int i = RandomEdge(&rng, &edges);
+          int from = edges[i].from;
+          int to = edges[i].to;
+          ASSERT_EQ(i, EdgeIndex(&edges, from, to));
+          edges[i] = edges.back();
+          edges.pop_back();
+          ASSERT_EQ(-1, EdgeIndex(&edges, from, to));
+          graph_cycles.RemoveEdge(id[from], id[to]);
+        }
+        break;
 
-    case 4:   // Check a path
-      if (!nodes.empty()) {
-        int from = RandomNode(&rng, &nodes);
-        int to = RandomNode(&rng, &nodes);
-        GraphId path[2*kMaxNodes];
-        int path_len = graph_cycles.FindPath(id[nodes[from]], id[nodes[to]],
-                                             std::size(path), path);
-        absl::flat_hash_set<int> seen;
-        bool reachable = IsReachable(&edges, nodes[from], nodes[to], &seen);
-        bool gc_reachable =
-            graph_cycles.IsReachable(Get(id, nodes[from]), Get(id, nodes[to]));
-        ASSERT_EQ(path_len != 0, reachable);
-        ASSERT_EQ(path_len != 0, gc_reachable);
-        // In the following line, we add one because a node can appear
-        // twice, if the path is from that node to itself, perhaps via
-        // every other node.
-        ASSERT_LE(path_len, kMaxNodes + 1);
-        if (path_len != 0) {
-          ASSERT_EQ(id[nodes[from]], path[0]);
-          ASSERT_EQ(id[nodes[to]], path[path_len-1]);
-          for (int i = 1; i < path_len; i++) {
-            ASSERT_TRUE(graph_cycles.HasEdge(path[i-1], path[i]));
+      case 4:  // Check a path
+        if (!nodes.empty()) {
+          int from = RandomNode(&rng, &nodes);
+          int to = RandomNode(&rng, &nodes);
+          GraphId path[2 * kMaxNodes];
+          int path_len = graph_cycles.FindPath(id[nodes[from]], id[nodes[to]],
+                                               std::size(path), path);
+          absl::flat_hash_set<int> seen;
+          bool reachable = IsReachable(&edges, nodes[from], nodes[to], &seen);
+          bool gc_reachable = graph_cycles.IsReachable(Get(id, nodes[from]),
+                                                       Get(id, nodes[to]));
+          ASSERT_EQ(path_len != 0, reachable);
+          ASSERT_EQ(path_len != 0, gc_reachable);
+          // In the following line, we add one because a node can appear
+          // twice, if the path is from that node to itself, perhaps via
+          // every other node.
+          ASSERT_LE(path_len, kMaxNodes + 1);
+          if (path_len != 0) {
+            ASSERT_EQ(id[nodes[from]], path[0]);
+            ASSERT_EQ(id[nodes[to]], path[path_len - 1]);
+            for (int i = 1; i < path_len; i++) {
+              ASSERT_TRUE(graph_cycles.HasEdge(path[i - 1], path[i]));
+            }
           }
         }
-      }
-      break;
+        break;
 
-    case 5:  // Check invariants
-      CheckInvariants(graph_cycles);
-      break;
+      case 5:  // Check invariants
+        CheckInvariants(graph_cycles);
+        break;
 
-    default:
-      LOG(FATAL) << "op " << op;
+      default:
+        LOG(FATAL) << "op " << op;
     }
 
     // Very rarely, test graph expansion by adding then removing many nodes.
@@ -329,7 +329,7 @@ TEST(GraphCycles, RandomizedTest) {
         ASSERT_NE(InvalidGraphId(), new_gnode);
         id[new_node] = new_gnode;
         ASSERT_EQ(ptr(new_node), graph_cycles.Ptr(new_gnode));
-        for (const auto &node : nodes) {
+        for (const auto& node : nodes) {
           ASSERT_NE(node, new_node);
         }
         nodes.push_back(new_node);
@@ -378,15 +378,13 @@ class GraphCyclesTest : public ::testing::Test {
     CheckInvariants(g_);
   }
 
-  bool AddEdge(int x, int y) {
-    return g_.InsertEdge(Get(id_, x), Get(id_, y));
-  }
+  bool AddEdge(int x, int y) { return g_.InsertEdge(Get(id_, x), Get(id_, y)); }
 
   void AddMultiples() {
     // For every node x > 0: add edge to 2*x, 3*x
     for (int x = 1; x < 25; x++) {
-      EXPECT_TRUE(AddEdge(x, 2*x)) << x;
-      EXPECT_TRUE(AddEdge(x, 3*x)) << x;
+      EXPECT_TRUE(AddEdge(x, 2 * x)) << x;
+      EXPECT_TRUE(AddEdge(x, 3 * x)) << x;
     }
     CheckInvariants(g_);
   }
@@ -455,11 +453,11 @@ TEST_F(GraphCyclesTest, ManyEdges) {
   const int N = 50;
   for (int i = 0; i < N; i++) {
     for (int j = 1; j < N; j++) {
-      ASSERT_TRUE(AddEdge(i, i+j));
+      ASSERT_TRUE(AddEdge(i, i + j));
     }
   }
   CheckInvariants(g_);
-  ASSERT_TRUE(AddEdge(2*N-1, 0));
+  ASSERT_TRUE(AddEdge(2 * N - 1, 0));
   CheckInvariants(g_);
   ASSERT_FALSE(AddEdge(10, 9));
   CheckInvariants(g_);

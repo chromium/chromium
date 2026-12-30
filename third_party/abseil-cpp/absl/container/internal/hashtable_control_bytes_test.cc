@@ -127,6 +127,27 @@ TEST(BitMask, LeadingTrailing) {
   EXPECT_EQ((BitMask<uint64_t, 8, 3>(0x8000000000000000).TrailingZeros()), 7);
 }
 
+TEST(BitMask, MaskFirstN) {
+  EXPECT_THAT((BitMask<uint8_t, 8>(0xFF).MaskFirstN(0)), ElementsAre());
+  EXPECT_THAT((BitMask<uint8_t, 8>(0xFF).MaskFirstN(3)), ElementsAre(0, 1, 2));
+  EXPECT_THAT((BitMask<uint8_t, 8>(0xFF).MaskFirstN(7)),
+              ElementsAre(0, 1, 2, 3, 4, 5, 6));
+  EXPECT_THAT((BitMask<uint32_t, 16>(0xFFFF).MaskFirstN(5)),
+              ElementsAre(0, 1, 2, 3, 4));
+  EXPECT_THAT((BitMask<uint32_t, 16>(0xFFFF).MaskFirstN(15)),
+              ElementsAre(0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14));
+  EXPECT_THAT((BitMask<uint64_t, 8, 3>(kMsbs8Bytes).MaskFirstN(0)),
+              ElementsAre());
+  EXPECT_THAT((BitMask<uint64_t, 8, 3>(kMsbs8Bytes).MaskFirstN(4)),
+              ElementsAre(0, 1, 2, 3));
+  EXPECT_THAT((BitMask<uint64_t, 8, 3>(kMsbs8Bytes).MaskFirstN(7)),
+              ElementsAre(0, 1, 2, 3, 4, 5, 6));
+  EXPECT_THAT((BitMask<uint64_t, 8, 3, /*NullifyBitsOnIteration=*/true>(
+                   kSome8BytesMaskAllOnes)
+                   .MaskFirstN(5)),
+              ElementsAre(1, 3, 4));
+}
+
 template <class GroupTypeParam>
 class GroupTest : public testing::Test {};
 using GroupTypes =

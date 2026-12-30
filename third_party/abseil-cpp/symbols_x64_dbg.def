@@ -4234,6 +4234,7 @@ EXPORTS
     ?MarkInitialized@SequenceLock@flags_internal@absl@@QEAAXXZ
     ?MaskEmpty@GroupSse2Impl@container_internal@absl@@QEBA?AV?$NonIterableBitMask@I$0BA@$0A@@23@XZ
     ?MaskEmptyOrDeleted@GroupSse2Impl@container_internal@absl@@QEBA?AV?$NonIterableBitMask@I$0BA@$0A@@23@XZ
+    ?MaskFirstN@?$BitMask@I$0BA@$0A@$0A@@container_internal@absl@@QEBA?AV123@_K@Z
     ?MaskFull@GroupSse2Impl@container_internal@absl@@QEBA?AV?$BitMask@I$0BA@$0A@$0A@@23@XZ
     ?Match@GroupSse2Impl@container_internal@absl@@QEBA?AV?$BitMask@I$0BA@$0A@$0A@@23@E@Z
     ?MatchesConversions@ParsedFormatBase@str_format_internal@absl@@AEBA_N_NV?$initializer_list@W4FormatConversionCharSet@absl@@@std@@@Z
@@ -4640,10 +4641,10 @@ EXPORTS
     ?SlowIsEnabled@VLogSite@log_internal@absl@@AEAA_NH@Z
     ?SlowLock@SpinLock@base_internal@absl@@AEAAXXZ
     ?SlowUnlock@SpinLock@base_internal@absl@@AEAAXI@Z
-    ?SnprintF@str_format_internal@absl@@YAHPEAD_KVUntypedFormatSpecImpl@12@V?$Span@$$CBVFormatArgImpl@str_format_internal@absl@@@2@@Z
     ?SooCapacity@container_internal@absl@@YA_KXZ
     ?SooControl@container_internal@absl@@YAPEAW4ctrl_t@12@XZ
     ?SooSlotIndex@container_internal@absl@@YA_KXZ
+    ?SpanPrintF@str_format_internal@absl@@YAHV?$Span@D@2@VUntypedFormatSpecImpl@12@V?$Span@$$CBVFormatArgImpl@str_format_internal@absl@@@2@@Z
     ?SpinLockDelay@base_internal@absl@@YAXPEAU?$atomic@I@__Cr@std@@IHW4SchedulingMode@12@@Z
     ?SpinLockLoop@SpinLock@base_internal@absl@@CAIPEBU?$atomic@I@__Cr@std@@H@Z
     ?SpinLockSuggestedDelayNS@base_internal@absl@@YAHH@Z

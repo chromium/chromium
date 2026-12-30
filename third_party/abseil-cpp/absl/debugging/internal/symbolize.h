@@ -52,8 +52,8 @@ bool ForEachSection(int fd,
 
 // Gets the section header for the given name, if it exists. Returns true on
 // success. Otherwise, returns false.
-bool GetSectionHeaderByName(int fd, const char *name, size_t name_len,
-                            ElfW(Shdr) *out);
+bool GetSectionHeaderByName(int fd, const char* name, size_t name_len,
+                            ElfW(Shdr) * out);
 
 }  // namespace debugging_internal
 ABSL_NAMESPACE_END
@@ -115,11 +115,9 @@ class SymbolDecorator {
   // not async-signal-safe. However, it does not have to be reentrant -- if it
   // is interrupted by a signal and the handler tries to symbolize, the request
   // will go to a new SymbolDecorator instance.
-  virtual void Decorate(
-      const void* pc,
-      ptrdiff_t relocation,
-      char* symbol_buf, size_t symbol_buf_size,
-      char* tmp_buf, size_t tmp_buf_size) const = 0;
+  virtual void Decorate(const void* pc, ptrdiff_t relocation, char* symbol_buf,
+                        size_t symbol_buf_size, char* tmp_buf,
+                        size_t tmp_buf_size) const = 0;
 };
 
 // Registers a new symbol decorator factory and returns the previous one.

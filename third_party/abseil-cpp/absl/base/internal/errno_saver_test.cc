@@ -27,7 +27,7 @@ using ::testing::Eq;
 struct ErrnoPrinter {
   int no;
 };
-std::ostream &operator<<(std::ostream &os, ErrnoPrinter ep) {
+std::ostream& operator<<(std::ostream& os, ErrnoPrinter ep) {
   return os << absl::base_internal::StrError(ep.no) << " [" << ep.no << "]";
 }
 bool operator==(ErrnoPrinter one, ErrnoPrinter two) { return one.no == two.no; }

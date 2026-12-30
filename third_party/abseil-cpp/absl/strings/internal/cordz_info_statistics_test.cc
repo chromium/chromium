@@ -141,7 +141,7 @@ double FairShareImpl(CordRep* rep, size_t ref) {
     children = FairShareImpl(rep->substring()->child, ref);
   } else if (rep->tag == BTREE) {
     self = SizeOf(rep->btree());
-    for (CordRep*edge : rep->btree()->Edges()) {
+    for (CordRep* edge : rep->btree()->Edges()) {
       children += FairShareImpl(edge, ref);
     }
   } else {

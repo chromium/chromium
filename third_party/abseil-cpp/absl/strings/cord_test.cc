@@ -333,7 +333,7 @@ TEST(CordRepFlat, MaxLargeFlatSize) {
 
 TEST(CordRepFlat, AllFlatSizes) {
   const size_t kMaxSize = 256 * 1024;
-  for (size_t size = 32; size <= kMaxSize; size *=2) {
+  for (size_t size = 32; size <= kMaxSize; size *= 2) {
     const size_t length = size - kFlatOverhead - 1;
     CordRepFlat* flat = CordRepFlat::New(CordRepFlat::Large(), length);
     EXPECT_GE(flat->Capacity(), length);
@@ -3366,15 +3366,12 @@ TEST_P(CordTest, CordMemoryUsageTotalMorePreciseMode) {
   // `fragmented` holds a Cord and a CordRepBtree. That tree points to two
   // copies of flat's internals, which we expect to dedup:
   EXPECT_EQ(fragmented.EstimatedMemoryUsage(kTotalMorePrecise),
-            sizeof(absl::Cord) +
-            sizeof(CordRepBtree) +
-            flat_internal_usage);
+            sizeof(absl::Cord) + sizeof(CordRepBtree) + flat_internal_usage);
 
   // This is a case where kTotal produces an overestimate:
-  EXPECT_EQ(fragmented.EstimatedMemoryUsage(),
-            sizeof(absl::Cord) +
-            sizeof(CordRepBtree) +
-            2 * flat_internal_usage);
+  EXPECT_EQ(
+      fragmented.EstimatedMemoryUsage(),
+      sizeof(absl::Cord) + sizeof(CordRepBtree) + 2 * flat_internal_usage);
 }
 
 TEST_P(CordTest, CordMemoryUsageTotalMorePreciseModeWithSubstring) {
@@ -3397,17 +3394,13 @@ TEST_P(CordTest, CordMemoryUsageTotalMorePreciseModeWithSubstring) {
   // `fragmented` holds a Cord and a CordRepBtree. That tree points to two
   // CordRepSubstrings, each pointing at flat's internals.
   EXPECT_EQ(fragmented.EstimatedMemoryUsage(kTotalMorePrecise),
-            sizeof(absl::Cord) +
-            sizeof(CordRepBtree) +
-            2 * sizeof(CordRepSubstring) +
-            flat_internal_usage);
+            sizeof(absl::Cord) + sizeof(CordRepBtree) +
+                2 * sizeof(CordRepSubstring) + flat_internal_usage);
 
   // This is a case where kTotal produces an overestimate:
   EXPECT_EQ(fragmented.EstimatedMemoryUsage(),
-            sizeof(absl::Cord) +
-            sizeof(CordRepBtree) +
-            2 * sizeof(CordRepSubstring) +
-            2 * flat_internal_usage);
+            sizeof(absl::Cord) + sizeof(CordRepBtree) +
+                2 * sizeof(CordRepSubstring) + 2 * flat_internal_usage);
 }
 
 TEST_P(CordTest, CordMemoryUsageSharedSubstringAllModes) {
@@ -3716,7 +3709,6 @@ TEST_P(CordTest, CordChunkIteratorOperations) {
   VerifyChunkIterator(subcords, 128);
 }
 
-
 TEST_P(CordTest, AdvanceAndReadOnDataEdge) {
   RandomEngine rng(GTEST_FLAG_GET(random_seed));
   const std::string data = RandomLowercaseString(&rng, 2000);
@@ -3959,7 +3951,6 @@ TEST_P(CordTest, CharIteratorAdvanceAndRead) {
 
   MaybeHarden(cord);
 
-
   for (size_t chunk_size :
        {kChunkSize1, kChunkSize2, kChunkSize3, kChunkSize4}) {
     absl::Cord::CharIterator it = cord.char_begin();
@@ -4116,9 +4107,8 @@ class AfterExitCordTester {
     return true;
   }
 
-  ~AfterExitCordTester() {
-    EXPECT_EQ(*cord_, expected_);
-  }
+  ~AfterExitCordTester() { EXPECT_EQ(*cord_, expected_); }
+
  private:
   absl::Cord* cord_;
   std::string_view expected_;
@@ -4182,7 +4172,6 @@ struct LongView {
                             SimpleStrlen("String that does not fit SSO."));
   }
 };
-
 
 TEST_P(CordTest, AfterExit) {
   TestAfterExit(absl::strings_internal::MakeStringConstant(ShortView{}));

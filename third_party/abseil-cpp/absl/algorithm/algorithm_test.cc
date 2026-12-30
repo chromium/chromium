@@ -38,7 +38,7 @@ TEST_F(LinearSearchTest, linear_search) {
 }
 
 TEST_F(LinearSearchTest, linear_searchConst) {
-  const std::vector<int> *const const_container = &container_;
+  const std::vector<int>* const const_container = &container_;
   EXPECT_TRUE(
       absl::linear_search(const_container->begin(), const_container->end(), 3));
   EXPECT_FALSE(

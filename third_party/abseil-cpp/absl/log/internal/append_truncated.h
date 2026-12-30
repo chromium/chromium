@@ -41,7 +41,7 @@ inline size_t AppendTruncated(std::string_view src, absl::Span<char>& dst) {
 //   treated as UTF-16.
 // - On platforms where `wchar_t` is 4 bytes (e.g., Linux, macOS), the input
 //   is treated as UTF-32.
-inline size_t AppendTruncated(std::wstring_view src, absl::Span<char> &dst) {
+inline size_t AppendTruncated(std::wstring_view src, absl::Span<char>& dst) {
   absl::strings_internal::ShiftState state;
   size_t total_bytes_written = 0;
   for (const wchar_t wc : src) {
@@ -62,7 +62,7 @@ inline size_t AppendTruncated(std::wstring_view src, absl::Span<char> &dst) {
   return total_bytes_written;
 }
 // Likewise, but `n` copies of `c`.
-inline size_t AppendTruncated(char c, size_t n, absl::Span<char> &dst) {
+inline size_t AppendTruncated(char c, size_t n, absl::Span<char>& dst) {
   if (n > dst.size()) n = dst.size();
   memset(dst.data(), c, n);
   dst.remove_prefix(n);

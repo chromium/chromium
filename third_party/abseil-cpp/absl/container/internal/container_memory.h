@@ -655,8 +655,8 @@ struct SlotEqFn {
 
   template <class Eq, class SearchKey>
   bool operator()(const Eq& eq, const void* slot, const SearchKey& key) const {
-    return EqualElement<SearchKey, Eq>{key, eq}(
-        DerefSlot<SlotKey, kDerefSlot>(slot));
+    return EqualElement<SearchKey, Eq>{
+        key, eq}(DerefSlot<SlotKey, kDerefSlot>(slot));
   }
 };
 

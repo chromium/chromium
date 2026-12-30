@@ -145,7 +145,13 @@ TEST(Format, Basics) {
 
   // Start with basic edge cases.
   EXPECT_EQ("", absl::time_internal::cctz::format("", tp, tz));
+  EXPECT_EQ("%", absl::time_internal::cctz::format("%", tp, tz));
   EXPECT_EQ(" ", absl::time_internal::cctz::format(" ", tp, tz));
+  EXPECT_EQ("%", absl::time_internal::cctz::format("%%", tp, tz));
+#if defined(__linux__) && defined(__GLIBC__)
+  // Depends upon strftime() behavior on "%E".
+  EXPECT_EQ("%E", absl::time_internal::cctz::format("%E", tp, tz));
+#endif
   EXPECT_EQ("  ", absl::time_internal::cctz::format("  ", tp, tz));
   EXPECT_EQ("xxx", absl::time_internal::cctz::format("xxx", tp, tz));
   std::string big(128, 'x');

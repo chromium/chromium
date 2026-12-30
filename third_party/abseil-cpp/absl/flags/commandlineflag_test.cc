@@ -256,9 +256,8 @@ constexpr flags::FlagHelpArg kCompatHelpArg{flags::FlagHelpMsg("help"),
                                             flags::FlagHelpKind::kLiteral};
 constexpr flags::FlagDefaultArg kCompatStringDefaultArg{
     flags::FlagDefaultSrc(&MakeEmptyString), flags::FlagDefaultKind::kGenFunc};
-constexpr absl::Flag<std::string> kCompat4ArgFlag{"compat4", "file",
-                                                  kCompatHelpArg,
-                                                  kCompatStringDefaultArg};
+constexpr absl::Flag<std::string> kCompat4ArgFlag{
+    "compat4", "file", kCompatHelpArg, kCompatStringDefaultArg};
 constexpr absl::Flag<std::string> kCompat5ArgCommonFlag{
     "compat5_common", "std::string", "file", kCompatHelpArg,
     kCompatStringDefaultArg};

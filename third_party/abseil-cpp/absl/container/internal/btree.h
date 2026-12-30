@@ -109,8 +109,8 @@ struct StringBtreeDefaultLess {
   StringBtreeDefaultLess() = default;
 
   // Compatibility constructor.
-  StringBtreeDefaultLess(std::less<std::string>) {}        // NOLINT
-  StringBtreeDefaultLess(std::less<std::string_view>) {}   // NOLINT
+  StringBtreeDefaultLess(std::less<std::string>) {}       // NOLINT
+  StringBtreeDefaultLess(std::less<std::string_view>) {}  // NOLINT
 
   // Allow converting to std::less for use in key_comp()/value_comp().
   explicit operator std::less<std::string>() const { return {}; }
@@ -141,8 +141,8 @@ struct StringBtreeDefaultGreater {
 
   StringBtreeDefaultGreater() = default;
 
-  StringBtreeDefaultGreater(std::greater<std::string>) {}        // NOLINT
-  StringBtreeDefaultGreater(std::greater<std::string_view>) {}   // NOLINT
+  StringBtreeDefaultGreater(std::greater<std::string>) {}       // NOLINT
+  StringBtreeDefaultGreater(std::greater<std::string_view>) {}  // NOLINT
 
   // Allow converting to std::greater for use in key_comp()/value_comp().
   explicit operator std::greater<std::string>() const { return {}; }

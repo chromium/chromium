@@ -35,15 +35,15 @@ namespace synchronization_internal {
 namespace {
 class PthreadMutexHolder {
  public:
-  explicit PthreadMutexHolder(pthread_mutex_t *mu) : mu_(mu) {
+  explicit PthreadMutexHolder(pthread_mutex_t* mu) : mu_(mu) {
     const int err = pthread_mutex_lock(mu_);
     if (err != 0) {
       ABSL_RAW_LOG(FATAL, "pthread_mutex_lock failed: %d", err);
     }
   }
 
-  PthreadMutexHolder(const PthreadMutexHolder &rhs) = delete;
-  PthreadMutexHolder &operator=(const PthreadMutexHolder &rhs) = delete;
+  PthreadMutexHolder(const PthreadMutexHolder& rhs) = delete;
+  PthreadMutexHolder& operator=(const PthreadMutexHolder& rhs) = delete;
 
   ~PthreadMutexHolder() {
     const int err = pthread_mutex_unlock(mu_);
@@ -53,7 +53,7 @@ class PthreadMutexHolder {
   }
 
  private:
-  pthread_mutex_t *mu_;
+  pthread_mutex_t* mu_;
 };
 }  // namespace
 

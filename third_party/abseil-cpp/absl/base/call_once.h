@@ -145,7 +145,7 @@ enum {
   // A very small constant is chosen for kOnceDone so that it fit in a single
   // compare with immediate instruction for most common ISAs.  This is verified
   // for x86, POWER and ARM.
-  kOnceDone = 221,    // Random Number
+  kOnceDone = 221,  // Random Number
 };
 
 inline constexpr SpinLockWaitTransition kCallOnceTransitions[] = {
@@ -154,17 +154,14 @@ inline constexpr SpinLockWaitTransition kCallOnceTransitions[] = {
     {kOnceDone, kOnceDone, true}};
 
 template <typename Callable, typename... Args>
-    void
-    CallOnceImpl(std::atomic<uint32_t>* absl_nonnull control,
-                 base_internal::SchedulingMode scheduling_mode, Callable&& fn,
-                 Args&&... args) {
+    void CallOnceImpl(std::atomic<uint32_t>* absl_nonnull control,
+                      base_internal::SchedulingMode scheduling_mode,
+                      Callable&& fn, Args&&... args) {
 #ifndef NDEBUG
   {
     uint32_t old_control = control->load(std::memory_order_relaxed);
-    if (old_control != kOnceInit &&
-        old_control != kOnceRunning &&
-        old_control != kOnceWaiter &&
-        old_control != kOnceDone) {
+    if (old_control != kOnceInit && old_control != kOnceRunning &&
+        old_control != kOnceWaiter && old_control != kOnceDone) {
       // Memory corruption may cause this error.
       ABSL_RAW_LOG(FATAL, "Unexpected value for control word: 0x%lx",
                    static_cast<unsigned long>(old_control));  // NOLINT
@@ -213,8 +210,7 @@ void LowLevelCallOnce(absl::once_flag* absl_nonnull flag, Callable&& fn,
 }  // namespace base_internal
 
 template <typename Callable, typename... Args>
-    void
-    call_once(absl::once_flag& flag, Callable&& fn, Args&&... args) {
+    void call_once(absl::once_flag& flag, Callable&& fn, Args&&... args) {
   std::atomic<uint32_t>* once = base_internal::ControlWord(&flag);
   uint32_t s = once->load(std::memory_order_acquire);
   if (ABSL_PREDICT_FALSE(s != base_internal::kOnceDone)) {

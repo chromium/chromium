@@ -84,14 +84,23 @@ TYPED_TEST(BetaDistributionInterfaceTest, SerializeTest) {
   constexpr int kCount = 1000;
   absl::InsecureBitGen gen;
   const TypeParam kValues[] = {
-      TypeParam(1e-20), TypeParam(1e-12), TypeParam(1e-8), TypeParam(1e-4),
-      TypeParam(1e-3), TypeParam(0.1), TypeParam(0.25),
+      TypeParam(1e-20),
+      TypeParam(1e-12),
+      TypeParam(1e-8),
+      TypeParam(1e-4),
+      TypeParam(1e-3),
+      TypeParam(0.1),
+      TypeParam(0.25),
       std::nextafter(TypeParam(0.5), TypeParam(0)),  // 0.5 - epsilon
       std::nextafter(TypeParam(0.5), TypeParam(1)),  // 0.5 + epsilon
-      TypeParam(0.5), TypeParam(1.0),                //
-      std::nextafter(TypeParam(1), TypeParam(0)),    // 1 - epsilon
-      std::nextafter(TypeParam(1), TypeParam(2)),    // 1 + epsilon
-      TypeParam(12.5), TypeParam(1e2), TypeParam(1e8), TypeParam(1e12),
+      TypeParam(0.5),
+      TypeParam(1.0),                              //
+      std::nextafter(TypeParam(1), TypeParam(0)),  // 1 - epsilon
+      std::nextafter(TypeParam(1), TypeParam(2)),  // 1 + epsilon
+      TypeParam(12.5),
+      TypeParam(1e2),
+      TypeParam(1e8),
+      TypeParam(1e12),
       TypeParam(1e20),                        //
       kSmallA,                                //
       std::nextafter(kSmallA, TypeParam(0)),  //

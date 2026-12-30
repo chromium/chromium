@@ -610,8 +610,8 @@ void Storage<T, N, A>::InitFrom(const Storage& other) {
 
 template <typename T, size_t N, typename A>
 template <typename ValueAdapter>
-auto Storage<T, N, A>::Initialize(ValueAdapter values,
-                                  SizeType<A> new_size) -> void {
+auto Storage<T, N, A>::Initialize(ValueAdapter values, SizeType<A> new_size)
+    -> void {
   // Only callable from constructors!
   ABSL_ASSERT(!GetIsAllocated());
   ABSL_ASSERT(GetSize() == 0);
@@ -642,8 +642,8 @@ auto Storage<T, N, A>::Initialize(ValueAdapter values,
 
 template <typename T, size_t N, typename A>
 template <typename ValueAdapter>
-auto Storage<T, N, A>::Assign(ValueAdapter values,
-                              SizeType<A> new_size) -> void {
+auto Storage<T, N, A>::Assign(ValueAdapter values, SizeType<A> new_size)
+    -> void {
   StorageView<A> storage_view = MakeStorageView();
 
   AllocationTransaction<A> allocation_tx(GetAllocator());
@@ -685,8 +685,8 @@ auto Storage<T, N, A>::Assign(ValueAdapter values,
 
 template <typename T, size_t N, typename A>
 template <typename ValueAdapter>
-auto Storage<T, N, A>::Resize(ValueAdapter values,
-                              SizeType<A> new_size) -> void {
+auto Storage<T, N, A>::Resize(ValueAdapter values, SizeType<A> new_size)
+    -> void {
   StorageView<A> storage_view = MakeStorageView();
   Pointer<A> const base = storage_view.data;
   const SizeType<A> size = storage_view.size;
@@ -864,8 +864,8 @@ auto Storage<T, N, A>::EmplaceBackSlow(Args&&... args) -> Reference<A> {
 }
 
 template <typename T, size_t N, typename A>
-auto Storage<T, N, A>::Erase(ConstIterator<A> from,
-                             ConstIterator<A> to) -> Iterator<A> {
+auto Storage<T, N, A>::Erase(ConstIterator<A> from, ConstIterator<A> to)
+    -> Iterator<A> {
   StorageView<A> storage_view = MakeStorageView();
 
   auto erase_size = static_cast<SizeType<A>>(std::distance(from, to));

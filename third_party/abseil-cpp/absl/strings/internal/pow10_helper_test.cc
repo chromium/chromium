@@ -28,9 +28,9 @@ namespace strings_internal {
 namespace {
 
 struct TestCase {
-  int power;           // Testing Pow10(power)
+  int power;             // Testing Pow10(power)
   uint64_t significand;  // Raw bits of the expected value
-  int radix;           // significand is adjusted by 2^radix
+  int radix;             // significand is adjusted by 2^radix
 };
 
 TEST(Pow10HelperTest, Works) {

@@ -148,7 +148,7 @@ TEST(StrReplaceAll, ManyReplacements) {
 }
 
 TEST(StrReplaceAll, ManyReplacementsInMap) {
-  std::map<const char *, const char *> replacements;
+  std::map<const char*, const char*> replacements;
   replacements["$who"] = "Bob";
   replacements["$count"] = "5";
   replacements["#Noun"] = "Apples";
@@ -168,9 +168,8 @@ TEST(StrReplaceAll, ManyReplacementsInArray) {
 TEST(StrReplaceAll, ReplacementsInPlace) {
   std::string s = std::string("$who bought $count #Noun. Thanks $who!");
   int count;
-  count = absl::StrReplaceAll({{"$count", absl::StrCat(5)},
-                              {"$who", "Bob"},
-                              {"#Noun", "Apples"}}, &s);
+  count = absl::StrReplaceAll(
+      {{"$count", absl::StrCat(5)}, {"$who", "Bob"}, {"#Noun", "Apples"}}, &s);
   EXPECT_EQ(count, 4);
   EXPECT_EQ("Bob bought 5 Apples. Thanks Bob!", s);
 }

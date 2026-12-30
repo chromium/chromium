@@ -38,7 +38,7 @@ auto* test_env [[maybe_unused]] = ::testing::AddGlobalTestEnvironment(
 
 // Abseil Logging library uses these by default, so we set them on the
 // `std::ostream` we compare against too.
-std::ios &LoggingDefaults(std::ios &str) {
+std::ios& LoggingDefaults(std::ios& str) {
   str.setf(std::ios_base::showbase | std::ios_base::boolalpha |
            std::ios_base::internal);
   return str;

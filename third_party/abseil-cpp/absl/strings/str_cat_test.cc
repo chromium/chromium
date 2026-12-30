@@ -114,19 +114,11 @@ TEST(StrCat, Basics) {
 
   std::string strs[] = {"Hello", "Cruel", "World"};
 
-  std::string stdstrs[] = {
-    "std::Hello",
-    "std::Cruel",
-    "std::World"
-  };
+  std::string stdstrs[] = {"std::Hello", "std::Cruel", "std::World"};
 
   std::string_view pieces[] = {"Hello", "Cruel", "World"};
 
-  const char* c_strs[] = {
-    "Hello",
-    "Cruel",
-    "World"
-  };
+  const char* c_strs[] = {"Hello", "Cruel", "World"};
 
   int32_t i32s[] = {'H', 'C', 'W'};
   uint64_t ui64s[] = {12345678910LL, 10987654321LL};
@@ -232,7 +224,7 @@ TEST(StrCat, CornerCases) {
 TEST(StrCat, StdStringView) {
   std::string_view pieces[] = {"Hello", ", ", "World", "!"};
   EXPECT_EQ(absl::StrCat(pieces[0], pieces[1], pieces[2], pieces[3]),
-                         "Hello, World!");
+            "Hello, World!");
 }
 
 TEST(StrCat, NullConstCharPtr) {
@@ -351,19 +343,11 @@ TEST(StrAppend, Basics) {
 
   std::string strs[] = {"Hello", "Cruel", "World"};
 
-  std::string stdstrs[] = {
-    "std::Hello",
-    "std::Cruel",
-    "std::World"
-  };
+  std::string stdstrs[] = {"std::Hello", "std::Cruel", "std::World"};
 
   std::string_view pieces[] = {"Hello", "Cruel", "World"};
 
-  const char* c_strs[] = {
-    "Hello",
-    "Cruel",
-    "World"
-  };
+  const char* c_strs[] = {"Hello", "Cruel", "World"};
 
   int32_t i32s[] = {'H', 'C', 'W'};
   uint64_t ui64s[] = {12345678910LL, 10987654321LL};
@@ -463,7 +447,7 @@ TEST(StrCat, VectorBoolReferenceTypes) {
   // Test that vector<bool>::reference and vector<bool>::const_reference
   // are handled as if the were really bool types and not the proxy types
   // they really are.
-  std::string result = absl::StrCat(v[0], v[1], cv[0], cv[1]); // NOLINT
+  std::string result = absl::StrCat(v[0], v[1], cv[0], cv[1]);  // NOLINT
   EXPECT_EQ(result, "1010");
 }
 
@@ -647,9 +631,7 @@ void TestFastPrints() {
   EXPECT_EQ("ffff", absl::StrCat(absl::Hex(minus_one_16bit)));
 }
 
-TEST(Numbers, TestFunctionsMovedOverFromNumbersMain) {
-  TestFastPrints();
-}
+TEST(Numbers, TestFunctionsMovedOverFromNumbersMain) { TestFastPrints(); }
 
 TEST(StrCat, HexAndDecValueCategoriesAndStringify) {
   absl::Hex hex(0xdeadbeef, absl::kZeroPad12);

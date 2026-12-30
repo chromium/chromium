@@ -1437,9 +1437,9 @@ absl::Span<const Implementation> SupportedImplementations() {
 void GenerateBlocks(const uint32_t (&key)[kKeyWords],
                     const uint32_t (&nonce)[kNonceWords], uint64_t counter,
                     size_t rounds, absl::Span<unsigned char> out) {
-  ABSL_RAW_CHECK(out.size() % kBlockBytes == 0 &&
-                     (out.empty() || out.data() != nullptr),
-                 "out size must be a multiple of kBlockBytes");
+  ABSL_RAW_CHECK(
+      out.size() % kBlockBytes == 0 && (out.empty() || out.data() != nullptr),
+      "out size must be a multiple of kBlockBytes");
   ABSL_RAW_CHECK(rounds >= 2 && (rounds & 1) == 0,
                  "rounds must be a positive even number");
   if (out.empty()) return;

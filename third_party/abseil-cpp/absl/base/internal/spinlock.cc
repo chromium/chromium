@@ -117,9 +117,9 @@ static constexpr double kNanosecondsPerSecond = 1e9;
 // Spins up to `iterations` times until `kSpinLockHeld` clears, returning the
 // last value read. Noinline so ProbeSpinLockLoop() times the same loop, and
 // 64-byte aligned so unrelated layout shifts don't skew loop timing.
-ABSL_ATTRIBUTE_FUNC_ALIGN(64) ABSL_ATTRIBUTE_NOINLINE uint32_t
-SpinLock::SpinLockLoop(const std::atomic<uint32_t>* absl_nonnull lockword,
-                       int iterations) {
+ABSL_ATTRIBUTE_FUNC_ALIGN(64)
+ABSL_ATTRIBUTE_NOINLINE uint32_t SpinLock::SpinLockLoop(
+    const std::atomic<uint32_t>* absl_nonnull lockword, int iterations) {
   uint32_t lock_value;
   do {
     SpinLoopPause();

@@ -41,19 +41,14 @@ TEST(LengthModTest, Names) {
   struct Expectation {
     int line;
     LengthMod mod;
-    const char *name;
+    const char* name;
   };
   const Expectation kExpect[] = {
-    {__LINE__, LengthMod::none, ""  },
-    {__LINE__, LengthMod::h,    "h" },
-    {__LINE__, LengthMod::hh,   "hh"},
-    {__LINE__, LengthMod::l,    "l" },
-    {__LINE__, LengthMod::ll,   "ll"},
-    {__LINE__, LengthMod::L,    "L" },
-    {__LINE__, LengthMod::j,    "j" },
-    {__LINE__, LengthMod::z,    "z" },
-    {__LINE__, LengthMod::t,    "t" },
-    {__LINE__, LengthMod::q,    "q" },
+      {__LINE__, LengthMod::none, ""}, {__LINE__, LengthMod::h, "h"},
+      {__LINE__, LengthMod::hh, "hh"}, {__LINE__, LengthMod::l, "l"},
+      {__LINE__, LengthMod::ll, "ll"}, {__LINE__, LengthMod::L, "L"},
+      {__LINE__, LengthMod::j, "j"},   {__LINE__, LengthMod::z, "z"},
+      {__LINE__, LengthMod::t, "t"},   {__LINE__, LengthMod::q, "q"},
   };
   EXPECT_EQ(std::size(kExpect), 10);
   for (auto e : kExpect) {
@@ -97,7 +92,7 @@ class ConsumeUnboundConversionTest : public ::testing::Test {
             std::string_view(p, src.data() + src.size() - p)};
   }
 
-  bool Run(const char *fmt, bool force_positional = false) {
+  bool Run(const char* fmt, bool force_positional = false) {
     int next = force_positional ? -1 : 0;
     o = UnboundConversion();  // refresh
     return ConsumeUnboundConversion(fmt, fmt + strlen(fmt), &o, &next) ==
@@ -114,22 +109,22 @@ TEST_F(ConsumeUnboundConversionTest, ConsumeSpecification) {
     std::string_view src_post;
   };
   const Expectation kExpect[] = {
-    {__LINE__, "",     "",     ""  },
-    {__LINE__, "b",    "",     "b" },  // 'b' is invalid
-    {__LINE__, "ba",   "",     "ba"},  // 'b' is invalid
-    {__LINE__, "l",    "",     "l" },  // just length mod isn't okay
-    {__LINE__, "d",    "d",    ""  },  // basic
-    {__LINE__, "v",    "v",    ""  },  // basic
-    {__LINE__, "d ",   "d",    " " },  // leave suffix
-    {__LINE__, "dd",   "d",    "d" },  // don't be greedy
-    {__LINE__, "d9",   "d",    "9" },  // leave non-space suffix
-    {__LINE__, "dzz",  "d",    "zz"},  // length mod as suffix
-    {__LINE__, "3v",   "",     "3v"},  // 'v' cannot have modifiers
-    {__LINE__, "hv",   "",     "hv"},  // 'v' cannot have modifiers
-    {__LINE__, "1$v",   "1$v",     ""},  // 'v' can have use posix syntax
-    {__LINE__, "1$*2$d", "1$*2$d", ""  },  // arg indexing and * allowed.
-    {__LINE__, "0-14.3hhd", "0-14.3hhd", ""},  // precision, width
-    {__LINE__, " 0-+#14.3hhd", " 0-+#14.3hhd", ""},  // flags
+      {__LINE__, "", "", ""},
+      {__LINE__, "b", "", "b"},            // 'b' is invalid
+      {__LINE__, "ba", "", "ba"},          // 'b' is invalid
+      {__LINE__, "l", "", "l"},            // just length mod isn't okay
+      {__LINE__, "d", "d", ""},            // basic
+      {__LINE__, "v", "v", ""},            // basic
+      {__LINE__, "d ", "d", " "},          // leave suffix
+      {__LINE__, "dd", "d", "d"},          // don't be greedy
+      {__LINE__, "d9", "d", "9"},          // leave non-space suffix
+      {__LINE__, "dzz", "d", "zz"},        // length mod as suffix
+      {__LINE__, "3v", "", "3v"},          // 'v' cannot have modifiers
+      {__LINE__, "hv", "", "hv"},          // 'v' cannot have modifiers
+      {__LINE__, "1$v", "1$v", ""},        // 'v' can have use posix syntax
+      {__LINE__, "1$*2$d", "1$*2$d", ""},  // arg indexing and * allowed.
+      {__LINE__, "0-14.3hhd", "0-14.3hhd", ""},        // precision, width
+      {__LINE__, " 0-+#14.3hhd", " 0-+#14.3hhd", ""},  // flags
   };
   for (const auto& e : kExpect) {
     SCOPED_TRACE(e.line);

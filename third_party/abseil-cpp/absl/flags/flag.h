@@ -138,7 +138,6 @@ const CommandLineFlag& GetFlagReflectionHandle(const absl::Flag<T>& f) {
 ABSL_NAMESPACE_END
 }  // namespace absl
 
-
 // ABSL_FLAG()
 //
 // This macro defines an `absl::Flag<T>` instance of a specified type `T`:
@@ -207,8 +206,10 @@ ABSL_NAMESPACE_END
 #define ABSL_FLAG_IMPL_FLAGNAME(txt) ""
 #define ABSL_FLAG_IMPL_TYPENAME(txt) ""
 #define ABSL_FLAG_IMPL_FILENAME() ""
-#define ABSL_FLAG_IMPL_NAME_ARG(name) \
-  absl::flags_internal::FlagNameArg{"", absl::flags_internal::kEmptyFlagTypeId}
+#define ABSL_FLAG_IMPL_NAME_ARG(name)          \
+  absl::flags_internal::FlagNameArg {          \
+    "", absl::flags_internal::kEmptyFlagTypeId \
+  }
 #define ABSL_FLAG_IMPL_DECLARE_NAME_METHODS(name, Type)
 #define ABSL_FLAG_IMPL_REGISTRAR(T, flag)                                      \
   absl::flags_internal::FlagRegistrar<T, false>(ABSL_FLAG_IMPL_FLAG_PTR(flag), \
@@ -278,16 +279,16 @@ ABSL_NAMESPACE_END
 // Note: Name of registrar object is not arbitrary. It is used to "grab"
 // global name for FLAGS_no<flag_name> symbol, thus preventing the possibility
 // of defining two flags with names foo and nofoo.
-#define ABSL_FLAG_IMPL(Type, name, default_value, help)              \
-  extern ::absl::Flag<Type> FLAGS_##name;                            \
-  namespace absl /* block flags in namespaces */ {}                  \
-  ABSL_FLAG_IMPL_DECLARE_DEF_VAL_WRAPPER(name, Type, default_value)  \
-  ABSL_FLAG_IMPL_DECLARE_HELP_WRAPPER(name, help)                    \
-  ABSL_CONST_INIT absl::Flag<Type> FLAGS_##name{                     \
-      ABSL_FLAG_IMPL_NAME_ARG(name), ABSL_FLAG_IMPL_HELP_ARG(name),  \
-      ABSL_FLAG_IMPL_DEFAULT_ARG(Type, name)};                       \
-  extern absl::flags_internal::FlagRegistrarEmpty FLAGS_no##name;    \
-  absl::flags_internal::FlagRegistrarEmpty FLAGS_no##name =          \
+#define ABSL_FLAG_IMPL(Type, name, default_value, help)             \
+  extern ::absl::Flag<Type> FLAGS_##name;                           \
+  namespace absl /* block flags in namespaces */ {}                 \
+  ABSL_FLAG_IMPL_DECLARE_DEF_VAL_WRAPPER(name, Type, default_value) \
+  ABSL_FLAG_IMPL_DECLARE_HELP_WRAPPER(name, help)                   \
+  ABSL_CONST_INIT absl::Flag<Type> FLAGS_##name{                    \
+      ABSL_FLAG_IMPL_NAME_ARG(name), ABSL_FLAG_IMPL_HELP_ARG(name), \
+      ABSL_FLAG_IMPL_DEFAULT_ARG(Type, name)};                      \
+  extern absl::flags_internal::FlagRegistrarEmpty FLAGS_no##name;   \
+  absl::flags_internal::FlagRegistrarEmpty FLAGS_no##name =         \
       ABSL_FLAG_IMPL_REGISTRAR(Type, FLAGS_##name)
 
 // ABSL_RETIRED_FLAG

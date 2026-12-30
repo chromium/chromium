@@ -48,7 +48,7 @@ TEST(CharFormatting, CharEnum) {
 #endif
 }
 
-enum class CharEnumClass: char {};
+enum class CharEnumClass : char {};
 TEST(CharFormatting, CharEnumClass) {
   auto v = static_cast<CharEnumClass>('A');
 

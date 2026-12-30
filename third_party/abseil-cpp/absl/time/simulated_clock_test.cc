@@ -558,8 +558,8 @@ class SimulatedClockTorturer {
 
     absl::BitGen gen;
     for (int i = 0; i < num_iterations_; ++i) {
-      auto& [mu, f] = mutex_and_flag_[absl::Uniform<size_t>(gen, size_t{0},
-                                         static_cast<size_t>(num_flags_))];
+      auto& [mu, f] = mutex_and_flag_[absl::Uniform<size_t>(
+          gen, size_t{0}, static_cast<size_t>(num_flags_))];
       absl::MutexLock lock(mu);
       absl::Time deadline = simclock_->TimeNow() + absl::Seconds(1);
       simclock_->AwaitWithDeadline(&mu, absl::Condition(&f), deadline);

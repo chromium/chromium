@@ -15,7 +15,7 @@
 # limitations under the License.
 """A script to do source transformations to create a new LTS release.
 
-   Usage: ./create_lts.py YYYYMMDD
+Usage: ./create_lts.py YYYYMMDD
 """
 
 import sys
@@ -43,7 +43,7 @@ def ReplaceStringsInFile(filename, replacement_dict):
     original = content
     content = content.replace(key, value)
     if content == original:
-      raise Exception('Failed to find {} in {}'.format(key, filename))
+      raise ValueError('Failed to find {} in {}'.format(key, filename))
 
   f = open(filename, 'w')
   f.write(content)
@@ -74,10 +74,12 @@ def StripContentBetweenTags(filename, strip_begin_tag, strip_end_tag):
       break
     end = content.find(strip_end_tag, begin + len(strip_begin_tag))
     if end == -1:
-      raise Exception('{}: imbalanced strip begin ({}) and '
-                      'end ({}) tags'.format(filename, strip_begin_tag,
-                                             strip_end_tag))
-    content = content.replace(content[begin:end + len(strip_end_tag)], '')
+      raise ValueError(
+          '{}: imbalanced strip begin ({}) and end ({}) tags'.format(
+              filename, strip_begin_tag, strip_end_tag
+          )
+      )
+    content = content.replace(content[begin : end + len(strip_end_tag)], '')
 
   f = open(filename, 'w')
   f.write(content)
@@ -91,30 +93,38 @@ def main(argv):
 
   datestamp = sys.argv[1]
   if len(datestamp) != 8 or not datestamp.isdigit():
-    raise Exception(
-        'datestamp={} is not in the YYYYMMDD format'.format(datestamp))
+    raise ValueError(
+        'datestamp={} is not in the YYYYMMDD format'.format(datestamp)
+    )
 
   # Replacement directives go here.
   ReplaceStringsInFile(
-      'MODULE.bazel', {
-          'version = "head"':
-              'version = "{}.0"'.format(datestamp)
-      })
+      'MODULE.bazel', {'version = "head"': 'version = "{}.0"'.format(datestamp)}
+  )
   ReplaceStringsInFile(
-      'absl/base/config.h', {
-          '#undef ABSL_LTS_RELEASE_VERSION':
-              '#define ABSL_LTS_RELEASE_VERSION {}'.format(datestamp),
-          '#undef ABSL_LTS_RELEASE_PATCH_LEVEL':
+      'absl/base/config.h',
+      {
+          '#undef ABSL_LTS_RELEASE_VERSION': (
+              '#define ABSL_LTS_RELEASE_VERSION {}'.format(datestamp)
+          ),
+          '#undef ABSL_LTS_RELEASE_PATCH_LEVEL': (
               '#define ABSL_LTS_RELEASE_PATCH_LEVEL 0'
-      })
+          ),
+      },
+  )
   ReplaceStringsInFile(
-      'absl/base/options.h', {
-          '#define ABSL_OPTION_USE_INLINE_NAMESPACE 0':
-              '#define ABSL_OPTION_USE_INLINE_NAMESPACE 1',
-          '#define ABSL_OPTION_INLINE_NAMESPACE_NAME head':
+      'absl/base/options.h',
+      {
+          '#define ABSL_OPTION_USE_INLINE_NAMESPACE 0': (
+              '#define ABSL_OPTION_USE_INLINE_NAMESPACE 1'
+          ),
+          '#define ABSL_OPTION_INLINE_NAMESPACE_NAME head': (
               '#define ABSL_OPTION_INLINE_NAMESPACE_NAME lts_{}'.format(
-                  datestamp)
-      })
+                  datestamp
+              )
+          ),
+      },
+  )
   ReplaceStringsInFile(
       'CMakeLists.txt',
       {
@@ -131,8 +141,9 @@ def main(argv):
           'ABSL_SOVERSION 0': 'ABSL_SOVERSION "{}.0.0"'.format(datestamp[2:6]),
       },
   )
-  StripContentBetweenTags('CMakeLists.txt', '# absl:lts-remove-begin',
-                          '# absl:lts-remove-end')
+  StripContentBetweenTags(
+      'CMakeLists.txt', '# absl:lts-remove-begin', '# absl:lts-remove-end'
+  )
 
 
 if __name__ == '__main__':

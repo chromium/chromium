@@ -118,7 +118,7 @@ TEST(CRC32C, ExtendByZeroesAllLengthBits) {
       {std::numeric_limits<uint64_t>::max(), absl::crc32c_t(0xf5bff489)},
       {0x12345678abcdefff, absl::crc32c_t(0xaa1ffb0b)},
   }};
-  for (const auto &test_case : kTestCases) {
+  for (const auto& test_case : kTestCases) {
     uint64_t length = std::get<0>(test_case);
     absl::crc32c_t expected_value = std::get<1>(test_case);
     SCOPED_TRACE(length);

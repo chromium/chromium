@@ -118,9 +118,8 @@ StatusOr<std::string> MarshalHashtableProfile(
     //
     // We compensate for the fixup done by AddSample by adjusting the address
     // here.
-    const void* kFakeStack[] = {
-      absl::bit_cast<void*>(
-          reinterpret_cast<uintptr_t>(&DroppedHashtableSample)+1)};
+    const void* kFakeStack[] = {absl::bit_cast<void*>(
+        reinterpret_cast<uintptr_t>(&DroppedHashtableSample) + 1)};
     builder.AddSample(static_cast<int64_t>(dropped), kFakeStack, {});
   }
   builder.AddCurrentMappings();

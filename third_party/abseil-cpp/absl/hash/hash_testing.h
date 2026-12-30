@@ -189,11 +189,9 @@ testing::AssertionResult VerifyTypeImplementsAbslHashCorrectly(
   for (const auto& value : values) {
     EqClass* c = nullptr;
     for (auto& eqclass : classes) {
-      if (std::visit(
-              [&](const auto* t, const auto* u) -> bool {
-                return equals(*t, *u);
-              },
-              value, eqclass[0].value)) {
+      if (std::visit([&](const auto* t,
+                         const auto* u) -> bool { return equals(*t, *u); },
+                     value, eqclass[0].value)) {
         c = &eqclass;
         break;
       }
@@ -254,9 +252,9 @@ testing::AssertionResult VerifyTypeImplementsAbslHashCorrectly(
                  << ";" << expected << ".";
         case SpyHashState::CompareResult::kASuffixB:
           return testing::AssertionFailure()
-                 << "Hash expansion of " << c[0].ToString() << ";"
-                 << expected << " is a suffix of the hash expansion of "
-                 << c2[0].ToString() << ";" << c2_hash << ".";
+                 << "Hash expansion of " << c[0].ToString() << ";" << expected
+                 << " is a suffix of the hash expansion of " << c2[0].ToString()
+                 << ";" << c2_hash << ".";
         case SpyHashState::CompareResult::kUnequal:
           break;
       }

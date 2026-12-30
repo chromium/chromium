@@ -73,8 +73,8 @@ inline bool IsSurrogate(char32_t c, std::string_view src,
                         std::string* absl_nullable error) {
   if (c >= 0xD800 && c <= 0xDFFF) {
     if (error) {
-      *error = absl::StrCat("invalid surrogate character (0xD800-DFFF): \\",
-                            src);
+      *error =
+          absl::StrCat("invalid surrogate character (0xD800-DFFF): \\", src);
     }
     return true;
   }
@@ -101,8 +101,8 @@ inline bool IsSurrogate(char32_t c, std::string_view src,
 bool CUnescapeInternal(std::string_view src, bool leave_nulls_escaped,
                        char* absl_nonnull dst, size_t* absl_nonnull dst_size,
                        std::string* absl_nullable error) {
-  std::string_view::size_type p = 0;   // Current src position.
-  size_t d = 0;                        // Current dst position.
+  std::string_view::size_type p = 0;  // Current src position.
+  size_t d = 0;                       // Current dst position.
 
   // When unescaping in-place, skip any prefix that does not have escaping.
   if (src.data() == dst) {
@@ -176,7 +176,7 @@ bool CUnescapeInternal(std::string_view src, bool leave_nulls_escaped,
             }
             return false;
           } else if (!absl::ascii_isxdigit(
-              static_cast<unsigned char>(src[p + 1]))) {
+                         static_cast<unsigned char>(src[p + 1]))) {
             if (error != nullptr) {
               *error = "\\x cannot be followed by a non-hex digit";
             }
@@ -331,12 +331,24 @@ std::string CEscapeInternal(std::string_view src, bool use_hex,
   for (char c : src) {
     bool is_hex_escape = false;
     switch (c) {
-      case '\n': dest.append("\\" "n"); break;
-      case '\r': dest.append("\\" "r"); break;
-      case '\t': dest.append("\\" "t"); break;
-      case '\"': dest.append("\\" "\""); break;
-      case '\'': dest.append("\\" "'"); break;
-      case '\\': dest.append("\\" "\\"); break;
+      case '\n':
+        dest.append("\\n");
+        break;
+      case '\r':
+        dest.append("\\r");
+        break;
+      case '\t':
+        dest.append("\\t");
+        break;
+      case '\"':
+        dest.append("\\\"");
+        break;
+      case '\'':
+        dest.append("\\'");
+        break;
+      case '\\':
+        dest.append("\\\\");
+        break;
       default: {
         // Note that if we emit \xNN and the src character after that is a hex
         // digit then that digit must be escaped too to prevent it being
@@ -346,7 +358,7 @@ std::string CEscapeInternal(std::string_view src, bool use_hex,
             (!absl::ascii_isprint(uc) ||
              (last_hex_escape && absl::ascii_isxdigit(uc)))) {
           if (use_hex) {
-            dest.append("\\" "x");
+            dest.append("\\x");
             dest.push_back(numbers_internal::kHexChar[uc / 16]);
             dest.push_back(numbers_internal::kHexChar[uc % 16]);
             is_hex_escape = true;

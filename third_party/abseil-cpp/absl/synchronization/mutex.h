@@ -645,8 +645,8 @@ class ABSL_SCOPED_LOCKABLE MutexLock {
   // Calls `mu->lock()` and returns when that call returns. That is, `*mu` is
   // guaranteed to be locked when this object is constructed. Requires that
   // `mu` be dereferenceable.
-  ABSL_REFACTOR_INLINE
-  explicit MutexLock(Mutex* absl_nonnull mu) ABSL_EXCLUSIVE_LOCK_FUNCTION(mu)
+  ABSL_REFACTOR_INLINE explicit MutexLock(Mutex* absl_nonnull mu)
+      ABSL_EXCLUSIVE_LOCK_FUNCTION(mu)
       : MutexLock(*mu) {}
 
   // Like above, but calls `mu.LockWhen(cond)` instead. That is, in addition to
@@ -659,8 +659,8 @@ class ABSL_SCOPED_LOCKABLE MutexLock {
   }
 
   [[deprecated("Use the constructor that takes a reference instead")]]
-  ABSL_REFACTOR_INLINE
-  explicit MutexLock(Mutex* absl_nonnull mu, const Condition& cond)
+  ABSL_REFACTOR_INLINE explicit MutexLock(Mutex* absl_nonnull mu,
+                                          const Condition& cond)
       ABSL_EXCLUSIVE_LOCK_FUNCTION(mu)
       : MutexLock(*mu, cond) {}
 
@@ -687,8 +687,8 @@ class ABSL_SCOPED_LOCKABLE ReaderMutexLock {
     mu.lock_shared();
   }
 
-  ABSL_REFACTOR_INLINE
-  explicit ReaderMutexLock(Mutex* absl_nonnull mu) ABSL_SHARED_LOCK_FUNCTION(mu)
+  ABSL_REFACTOR_INLINE explicit ReaderMutexLock(Mutex* absl_nonnull mu)
+      ABSL_SHARED_LOCK_FUNCTION(mu)
       : ReaderMutexLock(*mu) {}
 
   explicit ReaderMutexLock(Mutex& mu ABSL_INTERNAL_ATTRIBUTE_CAPTURED_BY_THIS,
@@ -698,8 +698,8 @@ class ABSL_SCOPED_LOCKABLE ReaderMutexLock {
   }
 
   [[deprecated("Use the constructor that takes a reference instead")]]
-  ABSL_REFACTOR_INLINE
-  explicit ReaderMutexLock(Mutex* absl_nonnull mu, const Condition& cond)
+  ABSL_REFACTOR_INLINE explicit ReaderMutexLock(Mutex* absl_nonnull mu,
+                                                const Condition& cond)
       ABSL_SHARED_LOCK_FUNCTION(mu)
       : ReaderMutexLock(*mu, cond) {}
 
@@ -726,8 +726,7 @@ class ABSL_SCOPED_LOCKABLE WriterMutexLock {
     mu.lock();
   }
 
-  ABSL_REFACTOR_INLINE
-  explicit WriterMutexLock(Mutex* absl_nonnull mu)
+  ABSL_REFACTOR_INLINE explicit WriterMutexLock(Mutex* absl_nonnull mu)
       ABSL_EXCLUSIVE_LOCK_FUNCTION(mu)
       : WriterMutexLock(*mu) {}
 
@@ -739,8 +738,8 @@ class ABSL_SCOPED_LOCKABLE WriterMutexLock {
   }
 
   [[deprecated("Use the constructor that takes a reference instead")]]
-  ABSL_REFACTOR_INLINE
-  explicit WriterMutexLock(Mutex* absl_nonnull mu, const Condition& cond)
+  ABSL_REFACTOR_INLINE explicit WriterMutexLock(Mutex* absl_nonnull mu,
+                                                const Condition& cond)
       ABSL_EXCLUSIVE_LOCK_FUNCTION(mu)
       : WriterMutexLock(*mu, cond) {}
 
@@ -840,8 +839,7 @@ class Condition {
   template <typename T, typename = void>
   Condition(
       bool (*absl_nonnull func)(T* absl_nullability_unknown),
-      typename absl::type_identity<T>::type* absl_nullability_unknown
-          arg);
+      typename absl::type_identity<T>::type* absl_nullability_unknown arg);
 
   // Templated version for invoking a method that returns a `bool`.
   //
@@ -852,16 +850,13 @@ class Condition {
   // methods to come from base classes. A simpler signature like
   // `Condition(T*, bool (T::*)())` does not suffice.
   template <typename T>
-  Condition(
-      T* absl_nonnull object,
-      bool (absl::type_identity<T>::type::* absl_nonnull method)());
+  Condition(T* absl_nonnull object,
+            bool (absl::type_identity<T>::type::* absl_nonnull method)());
 
   // Same as above, for const members
   template <typename T>
-  Condition(
-      const T* absl_nonnull object,
-      bool (absl::type_identity<T>::type::* absl_nonnull method)()
-          const);
+  Condition(const T* absl_nonnull object,
+            bool (absl::type_identity<T>::type::* absl_nonnull method)() const);
 
   // A Condition that returns the value of `*cond`
   explicit Condition(const bool* absl_nonnull cond);
@@ -1161,21 +1156,20 @@ class ABSL_SCOPED_LOCKABLE ReleasableMutexLock {
     this->mu_->lock();
   }
 
-  ABSL_REFACTOR_INLINE
-  explicit ReleasableMutexLock(Mutex* absl_nonnull mu)
+  ABSL_REFACTOR_INLINE explicit ReleasableMutexLock(Mutex* absl_nonnull mu)
       ABSL_EXCLUSIVE_LOCK_FUNCTION(mu)
       : ReleasableMutexLock(*mu) {}
 
   explicit ReleasableMutexLock(
-      Mutex& mu ABSL_INTERNAL_ATTRIBUTE_CAPTURED_BY_THIS,
-      const Condition& cond) ABSL_EXCLUSIVE_LOCK_FUNCTION(mu)
+      Mutex& mu ABSL_INTERNAL_ATTRIBUTE_CAPTURED_BY_THIS, const Condition& cond)
+      ABSL_EXCLUSIVE_LOCK_FUNCTION(mu)
       : mu_(&mu) {
     this->mu_->LockWhen(cond);
   }
 
   [[deprecated("Use the constructor that takes a reference instead")]]
-  ABSL_REFACTOR_INLINE
-  explicit ReleasableMutexLock(Mutex* absl_nonnull mu, const Condition& cond)
+  ABSL_REFACTOR_INLINE explicit ReleasableMutexLock(Mutex* absl_nonnull mu,
+                                                    const Condition& cond)
       ABSL_EXCLUSIVE_LOCK_FUNCTION(mu)
       : ReleasableMutexLock(*mu, cond) {}
 
@@ -1251,8 +1245,7 @@ inline Condition::Condition(
 template <typename T, typename>
 inline Condition::Condition(
     bool (*absl_nonnull func)(T* absl_nullability_unknown),
-    typename absl::type_identity<T>::type* absl_nullability_unknown
-        arg)
+    typename absl::type_identity<T>::type* absl_nullability_unknown arg)
     // Just delegate to the overload above.
     : Condition(func, arg) {}
 
@@ -1269,8 +1262,7 @@ inline Condition::Condition(
 template <typename T>
 inline Condition::Condition(
     const T* absl_nonnull object,
-    bool (absl::type_identity<T>::type::* absl_nonnull method)()
-        const)
+    bool (absl::type_identity<T>::type::* absl_nonnull method)() const)
     : eval_(&CastAndCallMethod<const T, decltype(method)>),
       arg_(reinterpret_cast<void*>(const_cast<T*>(object))) {
   StoreCallback(method);

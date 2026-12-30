@@ -86,21 +86,11 @@ absl::Time FarFuture() {
 // TODO(b/348224897): re-enabled when the flakiness is fixed.
 TEST(KernelTimeout, DISABLED_FiniteTimes) {
   constexpr absl::Duration kDurationsToTest[] = {
-    absl::ZeroDuration(),
-    absl::Nanoseconds(1),
-    absl::Microseconds(1),
-    absl::Milliseconds(1),
-    absl::Seconds(1),
-    absl::Minutes(1),
-    absl::Hours(1),
-    absl::Hours(1000),
-    -absl::Nanoseconds(1),
-    -absl::Microseconds(1),
-    -absl::Milliseconds(1),
-    -absl::Seconds(1),
-    -absl::Minutes(1),
-    -absl::Hours(1),
-    -absl::Hours(1000),
+      absl::ZeroDuration(),   absl::Nanoseconds(1),   absl::Microseconds(1),
+      absl::Milliseconds(1),  absl::Seconds(1),       absl::Minutes(1),
+      absl::Hours(1),         absl::Hours(1000),      -absl::Nanoseconds(1),
+      -absl::Microseconds(1), -absl::Milliseconds(1), -absl::Seconds(1),
+      -absl::Minutes(1),      -absl::Hours(1),        -absl::Hours(1000),
   };
 
   for (auto duration : kDurationsToTest) {
@@ -249,14 +239,9 @@ TEST(KernelTimeout, InfinitePast) {
 // TODO(b/348224897): re-enabled when the flakiness is fixed.
 TEST(KernelTimeout, DISABLED_FiniteDurations) {
   constexpr absl::Duration kDurationsToTest[] = {
-    absl::ZeroDuration(),
-    absl::Nanoseconds(1),
-    absl::Microseconds(1),
-    absl::Milliseconds(1),
-    absl::Seconds(1),
-    absl::Minutes(1),
-    absl::Hours(1),
-    absl::Hours(1000),
+      absl::ZeroDuration(),  absl::Nanoseconds(1), absl::Microseconds(1),
+      absl::Milliseconds(1), absl::Seconds(1),     absl::Minutes(1),
+      absl::Hours(1),        absl::Hours(1000),
   };
 
   for (auto duration : kDurationsToTest) {
@@ -296,15 +281,9 @@ TEST(KernelTimeout, DISABLED_FiniteDurations) {
 // TODO(b/348224897): re-enabled when the flakiness is fixed.
 TEST(KernelTimeout, DISABLED_NegativeDurations) {
   constexpr absl::Duration kDurationsToTest[] = {
-    -absl::ZeroDuration(),
-    -absl::Nanoseconds(1),
-    -absl::Microseconds(1),
-    -absl::Milliseconds(1),
-    -absl::Seconds(1),
-    -absl::Minutes(1),
-    -absl::Hours(1),
-    -absl::Hours(1000),
-    -absl::InfiniteDuration(),
+      -absl::ZeroDuration(),  -absl::Nanoseconds(1), -absl::Microseconds(1),
+      -absl::Milliseconds(1), -absl::Seconds(1),     -absl::Minutes(1),
+      -absl::Hours(1),        -absl::Hours(1000),    -absl::InfiniteDuration(),
   };
 
   for (auto duration : kDurationsToTest) {

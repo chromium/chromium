@@ -74,7 +74,7 @@ std::string LengthModToString(LengthMod v) {
 }
 
 struct ParsedFormatBase::ParsedFormatConsumer {
-  explicit ParsedFormatConsumer(ParsedFormatBase *parsedformat)
+  explicit ParsedFormatConsumer(ParsedFormatBase* parsedformat)
       : parsed(parsedformat), data_pos(parsedformat->data_.get()) {}
 
   bool Append(std::string_view s) {
@@ -104,7 +104,7 @@ struct ParsedFormatBase::ParsedFormatConsumer {
     return static_cast<size_t>(data_pos - parsed->data_.get());
   }
 
-  ParsedFormatBase *parsed;
+  ParsedFormatBase* parsed;
   char* data_pos;
 };
 

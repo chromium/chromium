@@ -149,7 +149,7 @@ class BinaryToDecimal {
     assert(exp <= std::numeric_limits<MaxFloatType>::max_exponent);
     static_assert(
         StackArray::kMaxCapacity >=
-            ChunksNeeded(std::numeric_limits<MaxFloatType>::max_exponent));
+        ChunksNeeded(std::numeric_limits<MaxFloatType>::max_exponent));
 
     StackArray::RunWithCapacity(
         ChunksNeeded(exp),
@@ -217,8 +217,7 @@ class BinaryToDecimal {
       }
 
       // If the highest chunk is now empty, remove it from view.
-      if (data_[after_chunk_index - 1] == 0)
-        --after_chunk_index;
+      if (data_[after_chunk_index - 1] == 0) --after_chunk_index;
 
       --decimal_start_;
       assert(decimal_start_ != after_chunk_index - 1);
@@ -266,11 +265,11 @@ class FractionalDigitGenerator {
     const int margin = Limits::digits + 128;
     assert(-exp >= Limits::min_exponent - margin);
     static_assert(StackArray::kMaxCapacity >=
-                      ChunksNeeded(margin - Limits::min_exponent));
-    StackArray::RunWithCapacity(
-        ChunksNeeded(exp), [=](absl::Span<uint32_t> input) {
-          f(FractionalDigitGenerator(input, v, exp));
-        });
+                  ChunksNeeded(margin - Limits::min_exponent));
+    StackArray::RunWithCapacity(ChunksNeeded(exp),
+                                [=](absl::Span<uint32_t> input) {
+                                  f(FractionalDigitGenerator(input, v, exp));
+                                });
   }
 
   // Returns true if there are any more non-zero digits left.
@@ -305,16 +304,14 @@ class FractionalDigitGenerator {
  private:
   // Return the next digit.
   char GetOneDigit() {
-    if (!after_chunk_index_)
-      return 0;
+    if (!after_chunk_index_) return 0;
 
     char carry = 0;
     for (size_t i = after_chunk_index_; i > 0; --i) {
       carry = MultiplyBy10WithCarry(&data_[i - 1], carry);
     }
     // If the lowest chunk is now empty, remove it from view.
-    if (data_[after_chunk_index_ - 1] == 0)
-      --after_chunk_index_;
+    if (data_[after_chunk_index_ - 1] == 0) --after_chunk_index_;
     return carry;
   }
 
@@ -349,7 +346,7 @@ int LeadingZeros(uint128 v) {
 // Round up the text digits starting at `p`.
 // The buffer must have an extra digit that is known to not need rounding.
 // This is done below by having an extra '0' digit on the left.
-void RoundUp(char *p) {
+void RoundUp(char* p) {
   while (*p == '9' || *p == '.') {
     if (*p == '9') *p = '0';
     --p;
@@ -359,14 +356,14 @@ void RoundUp(char *p) {
 
 // Check the previous digit and round up or down to follow the round-to-even
 // policy.
-void RoundToEven(char *p) {
+void RoundToEven(char* p) {
   if (*p == '.') --p;
   if (*p % 2 == 1) RoundUp(p);
 }
 
 // Simple integral decimal digit printing for values that fit in 64-bits.
 // Returns the pointer to the last written digit.
-char *PrintIntegralDigitsFromRightFast(uint64_t v, char *p) {
+char* PrintIntegralDigitsFromRightFast(uint64_t v, char* p) {
   do {
     *--p = DivideBy10WithCarry(&v, 0) + '0';
   } while (v != 0);
@@ -375,7 +372,7 @@ char *PrintIntegralDigitsFromRightFast(uint64_t v, char *p) {
 
 // Simple integral decimal digit printing for values that fit in 128-bits.
 // Returns the pointer to the last written digit.
-char *PrintIntegralDigitsFromRightFast(uint128 v, char *p) {
+char* PrintIntegralDigitsFromRightFast(uint128 v, char* p) {
   auto high = static_cast<uint64_t>(v >> 64);
   auto low = static_cast<uint64_t>(v);
 
@@ -391,11 +388,9 @@ char *PrintIntegralDigitsFromRightFast(uint128 v, char *p) {
 // shifting.
 // Performs rounding if necessary to fit within `precision`.
 // Returns the pointer to one after the last character written.
-char* PrintFractionalDigitsFast(uint64_t v,
-                                char* start,
-                                int exp,
+char* PrintFractionalDigitsFast(uint64_t v, char* start, int exp,
                                 size_t precision) {
-  char *p = start;
+  char* p = start;
   v <<= (64 - exp);
   while (precision > 0) {
     if (!v) return p;
@@ -420,11 +415,9 @@ char* PrintFractionalDigitsFast(uint64_t v,
 // after shifting.
 // Performs rounding if necessary to fit within `precision`.
 // Returns the pointer to one after the last character written.
-char* PrintFractionalDigitsFast(uint128 v,
-                                char* start,
-                                int exp,
+char* PrintFractionalDigitsFast(uint128 v, char* start, int exp,
                                 size_t precision) {
-  char *p = start;
+  char* p = start;
   v <<= (128 - exp);
   auto high = static_cast<uint64_t>(v >> 64);
   auto low = static_cast<uint64_t>(v);
@@ -529,8 +522,8 @@ FractionalDigitPrinterResult PrintFractionalDigitsScientific(
 struct FormatState {
   char sign_char;
   size_t precision;
-  const FormatConversionSpecImpl &conv;
-  FormatSinkImpl *sink;
+  const FormatConversionSpecImpl& conv;
+  FormatSinkImpl* sink;
 
   // In `alt` mode (flag #) we keep the `.` even if there are no fractional
   // digits. In non-alt mode, we strip it.
@@ -543,7 +536,7 @@ struct Padding {
   size_t right_spaces;
 };
 
-Padding ExtraWidthToPadding(size_t total_size, const FormatState &state) {
+Padding ExtraWidthToPadding(size_t total_size, const FormatState& state) {
   if (state.conv.width() < 0 ||
       static_cast<size_t>(state.conv.width()) <= total_size) {
     return {0, 0, 0};
@@ -590,7 +583,7 @@ void FinalPrint(const FormatState& state, std::string_view data,
 // type.
 // Prints `v*2^exp` with the options from `state`.
 template <typename Int>
-void FormatFFast(Int v, int exp, const FormatState &state) {
+void FormatFFast(Int v, int exp, const FormatState& state) {
   constexpr int input_bits = sizeof(Int) * 8;
 
   static constexpr size_t integral_size =
@@ -598,10 +591,10 @@ void FormatFFast(Int v, int exp, const FormatState &state) {
       /* decimal digits for uint128 */ 40 + 1;
   char buffer[integral_size + /* . */ 1 + /* max digits uint128 */ 128];
   buffer[integral_size] = '.';
-  char *const integral_digits_end = buffer + integral_size;
-  char *integral_digits_start;
-  char *const fractional_digits_start = buffer + integral_size + 1;
-  char *fractional_digits_end = fractional_digits_start;
+  char* const integral_digits_end = buffer + integral_size;
+  char* integral_digits_start;
+  char* const fractional_digits_start = buffer + integral_size + 1;
+  char* fractional_digits_end = fractional_digits_start;
 
   if (exp >= 0) {
     const int total_bits = input_bits - LeadingZeros(v) + exp;
@@ -658,8 +651,7 @@ void FormatFPositiveExpSlow(uint128 v, int exp, const FormatState& state,
         total_digits + (state.sign_char != '\0' ? 1 : 0), state);
 
     state.sink->Append(padding.left_spaces, ' ');
-    if (state.sign_char != '\0')
-      state.sink->Append(1, state.sign_char);
+    if (state.sign_char != '\0') state.sink->Append(1, state.sign_char);
     state.sink->Append(padding.zeros, '0');
 
     do {
@@ -753,7 +745,7 @@ void FormatFNegativeExpSlow(uint128 v, int exp, const FormatState& state,
 }
 
 template <typename Int>
-void FormatF(Int mantissa, int exp, const FormatState &state) {
+void FormatF(Int mantissa, int exp, const FormatState& state) {
   if (exp >= 0) {
     const int total_bits =
         static_cast<int>(sizeof(Int) * 8) - LeadingZeros(mantissa) + exp;
@@ -851,8 +843,7 @@ constexpr size_t HexFloatLeadingDigitSizeInBits() {
 // point that is not followed by 800000..., it disregards the parity and rounds
 // up if > 8 and rounds down if < 8.
 template <typename Int>
-bool HexFloatNeedsRoundUp(Int mantissa,
-                          size_t final_nibble_displayed,
+bool HexFloatNeedsRoundUp(Int mantissa, size_t final_nibble_displayed,
                           uint8_t leading) {
   // If the last nibble (hex digit) to be displayed is the lowest on in the
   // mantissa then that means that we don't have any further nibbles to inform
@@ -896,8 +887,8 @@ struct HexFloatTypeParams {
 // mantissa digits by iterating through them in the same way regardless of
 // whether a rounding happened.
 template <typename Int>
-void FormatARound(bool precision_specified, const FormatState &state,
-                  uint8_t *leading, Int *mantissa, int *exp) {
+void FormatARound(bool precision_specified, const FormatState& state,
+                  uint8_t* leading, Int* mantissa, int* exp) {
   constexpr size_t kTotalNibbles = sizeof(Int) * 8 / 4;
   // Index of the last nibble that we could display given precision.
   size_t final_nibble_displayed =
@@ -925,8 +916,8 @@ void FormatARound(bool precision_specified, const FormatState &state,
 }
 
 template <typename Int>
-void FormatANormalize(const HexFloatTypeParams float_traits, uint8_t *leading,
-                      Int *mantissa, int *exp) {
+void FormatANormalize(const HexFloatTypeParams float_traits, uint8_t* leading,
+                      Int* mantissa, int* exp) {
   constexpr size_t kIntBits = sizeof(Int) * 8;
   static const Int kHighIntBit = Int{1} << (kIntBits - 1);
   const size_t kLeadDigitBitsCount = float_traits.leading_digit_size_bits;
@@ -951,7 +942,7 @@ void FormatANormalize(const HexFloatTypeParams float_traits, uint8_t *leading,
 
 template <typename Int>
 void FormatA(const HexFloatTypeParams float_traits, Int mantissa, int exp,
-             bool uppercase, const FormatState &state) {
+             bool uppercase, const FormatState& state) {
   // Int properties.
   constexpr size_t kIntBits = sizeof(Int) * 8;
   constexpr size_t kTotalNibbles = sizeof(Int) * 8 / 4;
@@ -979,9 +970,9 @@ void FormatA(const HexFloatTypeParams float_traits, Int mantissa, int exp,
       + 1                                              // round up
       + 1;                                             // "." (dot)
   char digits_buffer[kBufSizeForHexFloatRepr];
-  char *digits_iter = digits_buffer;
-  const char *const digits =
-      static_cast<const char *>("0123456789ABCDEF0123456789abcdef") +
+  char* digits_iter = digits_buffer;
+  const char* const digits =
+      static_cast<const char*>("0123456789ABCDEF0123456789abcdef") +
       (uppercase ? 0 : 16);
 
   // =============== Hex Prefix ================
@@ -1038,13 +1029,13 @@ char* CopyStringTo(std::string_view v, char* out) {
 }
 
 template <typename Float>
-bool FallbackToSnprintf(const Float v, const FormatConversionSpecImpl &conv,
-                        FormatSinkImpl *sink) {
+bool FallbackToSnprintf(const Float v, const FormatConversionSpecImpl& conv,
+                        FormatSinkImpl* sink) {
   int w = conv.width() >= 0 ? conv.width() : 0;
   int p = conv.precision() >= 0 ? conv.precision() : -1;
   char fmt[32];
   {
-    char *fp = fmt;
+    char* fp = fmt;
     *fp++ = '%';
     fp = CopyStringTo(FormatConversionSpecImplFriend::FlagsToString(conv), fp);
     fp = CopyStringTo("*.*", fp);
@@ -1094,7 +1085,7 @@ struct Buffer {
     --end;
   }
 
-  char &back() const {
+  char& back() const {
     assert(begin < end);
     return end[-1];
   }
@@ -1104,8 +1095,8 @@ struct Buffer {
   size_t size() const { return static_cast<size_t>(end - begin); }
 
   char data[kBufferLength];
-  char *begin;
-  char *end;
+  char* begin;
+  char* end;
 };
 
 enum class FormatStyle { Fixed, Precision };
@@ -1114,8 +1105,8 @@ enum class FormatStyle { Fixed, Precision };
 // Otherwise, return false.
 template <typename Float>
 bool ConvertNonNumericFloats(char sign_char, Float v,
-                             const FormatConversionSpecImpl &conv,
-                             FormatSinkImpl *sink) {
+                             const FormatConversionSpecImpl& conv,
+                             FormatSinkImpl* sink) {
   char text[4], *ptr = text;
   if (sign_char != '\0') *ptr++ = sign_char;
   if (std::isnan(v)) {
@@ -1139,8 +1130,8 @@ bool ConvertNonNumericFloats(char sign_char, Float v,
 // It will carry over and potentially overflow. 'exp' will be adjusted in that
 // case.
 template <FormatStyle mode>
-void RoundUp(Buffer *buffer, int *exp) {
-  char *p = &buffer->back();
+void RoundUp(Buffer* buffer, int* exp) {
+  char* p = &buffer->back();
   while (p >= buffer->begin && (*p == '9' || *p == '.')) {
     if (*p == '9') *p = '0';
     --p;
@@ -1296,9 +1287,9 @@ void FormatEFast(Int v, int exp, bool uppercase, const FormatState& state) {
   size_t trailing_zeros = 0;
   bool has_more_non_zero = false;
 
-  auto check_integral_zeros =
-      [](char* const begin, char* const end,
-         const size_t precision, size_t digits_processed) -> bool {
+  auto check_integral_zeros = [](char* const begin, char* const end,
+                                 const size_t precision,
+                                 size_t digits_processed) -> bool {
     // When considering rounding to even, we care about the digits after the
     // round digit which means the total digits to move from the start is
     // precision + 2 since the first digit we print before the decimal point
@@ -1312,10 +1303,11 @@ void FormatEFast(Int v, int exp, bool uppercase, const FormatState& state) {
   };
 
   if (exp >= 0) {
-    integral_end = total_bits <= 64 ? numbers_internal::FastIntToBuffer(
-                               static_cast<uint64_t>(v) << exp, integral_start)
-                         : numbers_internal::FastIntToBuffer(
-                               static_cast<uint128>(v) << exp, integral_start);
+    integral_end = total_bits <= 64
+                       ? numbers_internal::FastIntToBuffer(
+                             static_cast<uint64_t>(v) << exp, integral_start)
+                       : numbers_internal::FastIntToBuffer(
+                             static_cast<uint128>(v) << exp, integral_start);
     *integral_end = '0';
     final_start = integral_start;
     // Integral is guaranteed to be non-zero at this point.
@@ -1427,8 +1419,7 @@ void FormatENegativeExpSlow(uint128 mantissa, int exp, bool uppercase,
   assert(exp < 0);
 
   FractionalDigitGenerator::RunConversion(
-      mantissa, -exp,
-      [&](FractionalDigitGenerator digit_gen) {
+      mantissa, -exp, [&](FractionalDigitGenerator digit_gen) {
         int first_digit = 0;
         size_t nines = 0;
         int num_leading_zeros = 0;
@@ -1543,120 +1534,117 @@ void FormatENegativeExpSlow(uint128 mantissa, int exp, bool uppercase,
 void FormatEPositiveExpSlow(uint128 mantissa, int exp, bool uppercase,
                             const FormatState& state,
                             size_t digits_to_trim = 0) {
-  BinaryToDecimal::RunConversion(
-      mantissa, exp, [&](BinaryToDecimal btd) {
-        int scientific_exp = static_cast<int>(btd.TotalDigits() - 1);
-        std::string_view digits_view = btd.CurrentDigits();
+  BinaryToDecimal::RunConversion(mantissa, exp, [&](BinaryToDecimal btd) {
+    int scientific_exp = static_cast<int>(btd.TotalDigits() - 1);
+    std::string_view digits_view = btd.CurrentDigits();
 
-        size_t digits_to_go = state.precision + 1;
-        auto [first_digit_opt, nines] = GetDigits(btd, digits_view);
-        if (!first_digit_opt.has_value() && nines == 0) {
-          return;
+    size_t digits_to_go = state.precision + 1;
+    auto [first_digit_opt, nines] = GetDigits(btd, digits_view);
+    if (!first_digit_opt.has_value() && nines == 0) {
+      return;
+    }
+
+    int first_digit = first_digit_opt.value_or(9);
+    if (!first_digit_opt) {
+      --nines;
+    }
+
+    // At this point we are guaranteed to have some sort of first digit
+    bool change_to_zeros = false;
+    if (nines + 1 >= digits_to_go) {
+      // Everything we need to print is in the first DigitRun
+      auto next_digit_opt = GetDigits(btd, digits_view).digit;
+      if (nines == state.precision) {
+        change_to_zeros = next_digit_opt.value_or(0) > 4;
+      } else {
+        change_to_zeros = true;
+      }
+      if (change_to_zeros) {
+        if (first_digit != 9) {
+          first_digit = first_digit + 1;
+        } else {
+          first_digit = 1;
+          ++scientific_exp;
         }
+      }
+    }
 
-        int first_digit = first_digit_opt.value_or(9);
-        if (!first_digit_opt) {
-          --nines;
+    char exp_buffer[numbers_internal::kFastToBufferSize];
+    char* exp_buffer_end =
+        numbers_internal::FastIntToBuffer(scientific_exp, exp_buffer);
+    const bool print_dot =
+        (state.precision > digits_to_trim) || state.conv.has_alt_flag();
+    const size_t exp_size = static_cast<size_t>(exp_buffer_end - exp_buffer) +
+                            2 + (scientific_exp < 10 ? 1 : 0);
+    const size_t total_digits_out =
+        1 + (print_dot ? 1 : 0) + (state.precision - digits_to_trim) + exp_size;
+
+    const auto padding = ExtraWidthToPadding(
+        total_digits_out + (state.sign_char != '\0' ? 1 : 0), state);
+
+    state.sink->Append(padding.left_spaces, ' ');
+    if (state.sign_char != '\0') {
+      state.sink->Append(1, state.sign_char);
+    }
+    state.sink->Append(padding.zeros, '0');
+    state.sink->Append(1, static_cast<char>(first_digit + '0'));
+    --digits_to_go;
+    if (print_dot) {
+      state.sink->Append(1, '.');
+    }
+
+    size_t remaining_to_print = state.precision - digits_to_trim;
+    auto append_with_trim = [&](size_t count, char c) {
+      size_t to_append = std::min(count, remaining_to_print);
+      if (to_append > 0) {
+        state.sink->Append(to_append, c);
+        remaining_to_print -= to_append;
+      }
+    };
+
+    size_t nines_to_append = std::min(digits_to_go, nines);
+    append_with_trim(nines_to_append, change_to_zeros ? '0' : '9');
+    digits_to_go -= nines_to_append;
+
+    while (digits_to_go > 0) {
+      auto [digit_opt, curr_nines] = GetDigits(btd, digits_view);
+      if (!digit_opt.has_value()) break;
+      int digit = *digit_opt;
+      if (curr_nines + 1 < digits_to_go) {
+        append_with_trim(1, static_cast<char>(digit + '0'));
+        append_with_trim(curr_nines, '9');
+        digits_to_go -= curr_nines + 1;
+      } else {
+        bool need_round_up = false;
+        auto next_digit_opt = GetDigits(btd, digits_view).digit;
+        if (digits_to_go == 1) {
+          need_round_up = curr_nines > 0 || next_digit_opt > 4;
+        } else if (digits_to_go == curr_nines + 1) {
+          // Only round if next digit is > 4
+          need_round_up = next_digit_opt.value_or(0) > 4;
+        } else {
+          // we know we need to round since nine is after precision ends
+          need_round_up = true;
         }
+        append_with_trim(1, static_cast<char>(digit + need_round_up + '0'));
+        append_with_trim(digits_to_go - 1, need_round_up ? '0' : '9');
+        digits_to_go = 0;
+      }
+    }
 
-        // At this point we are guaranteed to have some sort of first digit
-        bool change_to_zeros = false;
-        if (nines + 1 >= digits_to_go) {
-          // Everything we need to print is in the first DigitRun
-          auto next_digit_opt = GetDigits(btd, digits_view).digit;
-          if (nines == state.precision) {
-            change_to_zeros = next_digit_opt.value_or(0) > 4;
-          } else {
-            change_to_zeros = true;
-          }
-          if (change_to_zeros) {
-            if (first_digit != 9) {
-              first_digit = first_digit + 1;
-            } else {
-              first_digit = 1;
-              ++scientific_exp;
-            }
-          }
-        }
+    if (digits_to_go > 0) {
+      append_with_trim(digits_to_go, '0');
+    }
 
-        char exp_buffer[numbers_internal::kFastToBufferSize];
-        char* exp_buffer_end =
-            numbers_internal::FastIntToBuffer(scientific_exp, exp_buffer);
-        const bool print_dot =
-            (state.precision > digits_to_trim) || state.conv.has_alt_flag();
-        const size_t exp_size =
-            static_cast<size_t>(exp_buffer_end - exp_buffer) + 2 +
-            (scientific_exp < 10 ? 1 : 0);
-        const size_t total_digits_out = 1 + (print_dot ? 1 : 0) +
-                                        (state.precision - digits_to_trim) +
-                                        exp_size;
-
-        const auto padding = ExtraWidthToPadding(
-            total_digits_out + (state.sign_char != '\0' ? 1 : 0), state);
-
-        state.sink->Append(padding.left_spaces, ' ');
-        if (state.sign_char != '\0') {
-          state.sink->Append(1, state.sign_char);
-        }
-        state.sink->Append(padding.zeros, '0');
-        state.sink->Append(1, static_cast<char>(first_digit + '0'));
-        --digits_to_go;
-        if (print_dot) {
-          state.sink->Append(1, '.');
-        }
-
-        size_t remaining_to_print = state.precision - digits_to_trim;
-        auto append_with_trim = [&](size_t count, char c) {
-          size_t to_append = std::min(count, remaining_to_print);
-          if (to_append > 0) {
-            state.sink->Append(to_append, c);
-            remaining_to_print -= to_append;
-          }
-        };
-
-        size_t nines_to_append = std::min(digits_to_go, nines);
-        append_with_trim(nines_to_append, change_to_zeros ? '0' : '9');
-        digits_to_go -= nines_to_append;
-
-        while (digits_to_go > 0) {
-          auto [digit_opt, curr_nines] = GetDigits(btd, digits_view);
-          if (!digit_opt.has_value()) break;
-          int digit = *digit_opt;
-          if (curr_nines + 1 < digits_to_go) {
-            append_with_trim(1, static_cast<char>(digit + '0'));
-            append_with_trim(curr_nines, '9');
-            digits_to_go -= curr_nines + 1;
-          } else {
-            bool need_round_up = false;
-            auto next_digit_opt = GetDigits(btd, digits_view).digit;
-            if (digits_to_go == 1) {
-              need_round_up = curr_nines > 0 || next_digit_opt > 4;
-            } else if (digits_to_go == curr_nines + 1) {
-              // Only round if next digit is > 4
-              need_round_up = next_digit_opt.value_or(0) > 4;
-            } else {
-              // we know we need to round since nine is after precision ends
-              need_round_up = true;
-            }
-            append_with_trim(1, static_cast<char>(digit + need_round_up + '0'));
-            append_with_trim(digits_to_go - 1, need_round_up ? '0' : '9');
-            digits_to_go = 0;
-          }
-        }
-
-        if (digits_to_go > 0) {
-          append_with_trim(digits_to_go, '0');
-        }
-
-        state.sink->Append(1, uppercase ? 'E' : 'e');
-        state.sink->Append(1, scientific_exp >= 0 ? '+' : '-');
-        if (scientific_exp < 10) {
-          state.sink->Append(1, '0');
-        }
-        state.sink->Append(std::string_view(
-            exp_buffer, static_cast<size_t>(exp_buffer_end - exp_buffer)));
-        state.sink->Append(padding.right_spaces, ' ');
-      });
+    state.sink->Append(1, uppercase ? 'E' : 'e');
+    state.sink->Append(1, scientific_exp >= 0 ? '+' : '-');
+    if (scientific_exp < 10) {
+      state.sink->Append(1, '0');
+    }
+    state.sink->Append(std::string_view(
+        exp_buffer, static_cast<size_t>(exp_buffer_end - exp_buffer)));
+    state.sink->Append(padding.right_spaces, ' ');
+  });
 }
 
 //
@@ -2043,8 +2031,8 @@ void FormatGPositiveExpSlow(Int mantissa, int exp, bool uppercase,
 }
 
 template <typename Float>
-bool FloatToSink(const Float v, const FormatConversionSpecImpl &conv,
-                 FormatSinkImpl *sink) {
+bool FloatToSink(const Float v, const FormatConversionSpecImpl& conv,
+                 FormatSinkImpl* sink) {
   // Print the sign or the sign column.
   Float abs_v = v;
   char sign_char = 0;
@@ -2116,8 +2104,8 @@ bool FloatToSink(const Float v, const FormatConversionSpecImpl &conv,
 
 }  // namespace
 
-bool ConvertFloatImpl(long double v, const FormatConversionSpecImpl &conv,
-                      FormatSinkImpl *sink) {
+bool ConvertFloatImpl(long double v, const FormatConversionSpecImpl& conv,
+                      FormatSinkImpl* sink) {
   if (IsDoubleDouble()) {
     // This is the `double-double` representation of `long double`. We do not
     // handle it natively. Fallback to snprintf.
@@ -2127,13 +2115,13 @@ bool ConvertFloatImpl(long double v, const FormatConversionSpecImpl &conv,
   return FloatToSink(v, conv, sink);
 }
 
-bool ConvertFloatImpl(float v, const FormatConversionSpecImpl &conv,
-                      FormatSinkImpl *sink) {
+bool ConvertFloatImpl(float v, const FormatConversionSpecImpl& conv,
+                      FormatSinkImpl* sink) {
   return FloatToSink(static_cast<double>(v), conv, sink);
 }
 
-bool ConvertFloatImpl(double v, const FormatConversionSpecImpl &conv,
-                      FormatSinkImpl *sink) {
+bool ConvertFloatImpl(double v, const FormatConversionSpecImpl& conv,
+                      FormatSinkImpl* sink) {
   return FloatToSink(v, conv, sink);
 }
 

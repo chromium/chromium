@@ -53,9 +53,9 @@ using testing::AllOf;
 using testing::Each;
 using testing::ElementsAre;
 using testing::ElementsAreArray;
-using testing::IsEmpty;
 using testing::Eq;
 using testing::Gt;
+using testing::IsEmpty;
 using testing::Pointee;
 using testing::Pointwise;
 using testing::PrintToString;
@@ -2315,7 +2315,8 @@ TEST(IntVec, EraseIf) {
 
 TEST(IntVec, EraseIfMatchesNone) {
   IntVec v = {1, 2, 3};
-  EXPECT_EQ(absl::erase_if(v, [](int i) { return i > 10; }), 0u);;
+  EXPECT_EQ(absl::erase_if(v, [](int i) { return i > 10; }), 0u);
+  ;
   EXPECT_THAT(v, ElementsAre(1, 2, 3));
 }
 

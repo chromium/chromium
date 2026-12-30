@@ -310,8 +310,9 @@ const T& Detect(int);
 // list. Eg an unscoped enum that decays to `int` for printing.
 // We ask the overload set to give us the type we want to convert it to.
 template <typename T>
-decltype(detect_specialization::operator<<(
-    std::declval<std::ostream&>(), std::declval<const T&>())) Detect(char);
+decltype(detect_specialization::operator<<(std::declval<std::ostream&>(),
+                                           std::declval<const T&>()))
+Detect(char);
 
 // A sink for AbslStringify which redirects everything to a std::ostream.
 class StringifySink {
@@ -411,8 +412,8 @@ constexpr bool IsCharStarOrVoidStar() {
   } else {
     using U = std::remove_const_t<std::remove_pointer_t<T>>;
     return std::is_pointer_v<T> &&
-        (std::is_same_v<char, U> || std::is_same_v<unsigned char, U> ||
-         std::is_same_v<signed char, U> || std::is_void_v<U>);
+           (std::is_same_v<char, U> || std::is_same_v<unsigned char, U> ||
+            std::is_same_v<signed char, U> || std::is_void_v<U>);
   }
 }
 
@@ -483,21 +484,20 @@ ABSL_LOG_INTERNAL_DEFINE_MAKE_CHECK_OP_STRING_EXTERN(const void* absl_nonnull);
 // `(int, int)` override works around the issue that the compiler will not
 // instantiate the template version of the function on values of unnamed enum
 // type.
-#define ABSL_LOG_INTERNAL_CHECK_OP_IMPL(name, op)                          \
-  template <typename T1, typename T2>                                      \
-  ABSL_ATTRIBUTE_ALWAYS_INLINE inline constexpr const char* absl_nullable  \
-  name##Impl(const T1& v1, const T2& v2,                                   \
-             const char* absl_nonnull exprtext) {                          \
-    using U1 = CheckOpStreamType<T1, T2>;                                  \
-    using U2 = CheckOpStreamType<T2, T1>;                                  \
-    return ABSL_PREDICT_TRUE(v1 op v2)                                     \
-               ? nullptr                                                   \
-               : ABSL_LOG_INTERNAL_CHECK_OP_IMPL_RESULT(U1, U2, U1(v1),    \
-                                                        U2(v2), exprtext); \
-  }                                                                        \
-  ABSL_ATTRIBUTE_ALWAYS_INLINE inline constexpr const char* absl_nullable  \
-  name##Impl(int v1, int v2, const char* absl_nonnull exprtext) {          \
-    return name##Impl<int, int>(v1, v2, exprtext);                         \
+#define ABSL_LOG_INTERNAL_CHECK_OP_IMPL(name, op)                             \
+  template <typename T1, typename T2>                                         \
+  ABSL_ATTRIBUTE_ALWAYS_INLINE inline constexpr const char* absl_nullable     \
+  name##Impl(const T1& v1, const T2& v2, const char* absl_nonnull exprtext) { \
+    using U1 = CheckOpStreamType<T1, T2>;                                     \
+    using U2 = CheckOpStreamType<T2, T1>;                                     \
+    return ABSL_PREDICT_TRUE(v1 op v2)                                        \
+               ? nullptr                                                      \
+               : ABSL_LOG_INTERNAL_CHECK_OP_IMPL_RESULT(U1, U2, U1(v1),       \
+                                                        U2(v2), exprtext);    \
+  }                                                                           \
+  ABSL_ATTRIBUTE_ALWAYS_INLINE inline constexpr const char* absl_nullable     \
+  name##Impl(int v1, int v2, const char* absl_nonnull exprtext) {             \
+    return name##Impl<int, int>(v1, v2, exprtext);                            \
   }
 
 ABSL_LOG_INTERNAL_CHECK_OP_IMPL(Check_EQ, ==)

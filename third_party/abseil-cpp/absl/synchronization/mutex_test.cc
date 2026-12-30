@@ -66,9 +66,9 @@ CreateDefaultPool() {
 
 // Hack to schedule a function to run on a thread pool thread after a
 // duration has elapsed.
-static void ScheduleAfter(absl::synchronization_internal::ThreadPool *tp,
+static void ScheduleAfter(absl::synchronization_internal::ThreadPool* tp,
                           absl::Duration after,
-                          const std::function<void()> &func) {
+                          const std::function<void()>& func) {
   tp->Schedule([func, after] {
     absl::SleepFor(after);
     func();
@@ -100,13 +100,13 @@ static void SetInvariantChecked(bool new_value) {
   invariant_checked.store(new_value, std::memory_order_relaxed);
 }
 
-static void CheckSumG0G1(void *v) {
-  TestContext *cxt = static_cast<TestContext *>(v);
+static void CheckSumG0G1(void* v) {
+  TestContext* cxt = static_cast<TestContext*>(v);
   CHECK_EQ(cxt->g0, -cxt->g1) << "Error in CheckSumG0G1";
   SetInvariantChecked(true);
 }
 
-static void TestMu(TestContext *cxt, int c) {
+static void TestMu(TestContext* cxt, int c) {
   for (int i = 0; i != cxt->iterations; i++) {
     absl::MutexLock l(cxt->mu);
     int a = cxt->g0 + 1;
@@ -115,7 +115,7 @@ static void TestMu(TestContext *cxt, int c) {
   }
 }
 
-static void TestTry(TestContext *cxt, int c) {
+static void TestTry(TestContext* cxt, int c) {
   for (int i = 0; i != cxt->iterations; i++) {
     do {
       std::this_thread::yield();
@@ -127,7 +127,7 @@ static void TestTry(TestContext *cxt, int c) {
   }
 }
 
-static void TestR20ms(TestContext *cxt, int c) {
+static void TestR20ms(TestContext* cxt, int c) {
   for (int i = 0; i != cxt->iterations; i++) {
     absl::ReaderMutexLock l(cxt->mu);
     absl::SleepFor(absl::Milliseconds(20));
@@ -135,7 +135,7 @@ static void TestR20ms(TestContext *cxt, int c) {
   }
 }
 
-static void TestRW(TestContext *cxt, int c) {
+static void TestRW(TestContext* cxt, int c) {
   if ((c & 1) == 0) {
     for (int i = 0; i != cxt->iterations; i++) {
       absl::WriterMutexLock l(cxt->mu);
@@ -155,16 +155,16 @@ static void TestRW(TestContext *cxt, int c) {
 
 struct MyContext {
   int target;
-  TestContext *cxt;
+  TestContext* cxt;
   bool MyTurn();
 };
 
 bool MyContext::MyTurn() {
-  TestContext *cxt = this->cxt;
+  TestContext* cxt = this->cxt;
   return cxt->g0 == this->target || cxt->g0 == cxt->iterations;
 }
 
-static void TestAwait(TestContext *cxt, int c) {
+static void TestAwait(TestContext* cxt, int c) {
   MyContext mc;
   mc.target = c;
   mc.cxt = cxt;
@@ -182,7 +182,7 @@ static void TestAwait(TestContext *cxt, int c) {
   }
 }
 
-static void TestSignalAll(TestContext *cxt, int c) {
+static void TestSignalAll(TestContext* cxt, int c) {
   int target = c;
   absl::MutexLock l(cxt->mu);
   cxt->mu.AssertHeld();
@@ -199,7 +199,7 @@ static void TestSignalAll(TestContext *cxt, int c) {
   }
 }
 
-static void TestSignal(TestContext *cxt, int c) {
+static void TestSignal(TestContext* cxt, int c) {
   CHECK_EQ(cxt->threads, 2) << "TestSignal should use 2 threads";
   int target = c;
   absl::MutexLock l(cxt->mu);
@@ -217,7 +217,7 @@ static void TestSignal(TestContext *cxt, int c) {
   }
 }
 
-static void TestCVTimeout(TestContext *cxt, int c) {
+static void TestCVTimeout(TestContext* cxt, int c) {
   int target = c;
   absl::MutexLock l(cxt->mu);
   cxt->mu.AssertHeld();
@@ -234,9 +234,9 @@ static void TestCVTimeout(TestContext *cxt, int c) {
   }
 }
 
-static bool G0GE2(TestContext *cxt) { return cxt->g0 >= 2; }
+static bool G0GE2(TestContext* cxt) { return cxt->g0 >= 2; }
 
-static void TestTime(TestContext *cxt, int c, bool use_cv) {
+static void TestTime(TestContext* cxt, int c, bool use_cv) {
   CHECK_EQ(cxt->iterations, 1) << "TestTime should only use 1 iteration";
   CHECK_GT(cxt->threads, 2) << "TestTime should use more than 2 threads";
   const bool kFalse = false;
@@ -347,12 +347,12 @@ static void TestTime(TestContext *cxt, int c, bool use_cv) {
   }
 }
 
-static void TestMuTime(TestContext *cxt, int c) { TestTime(cxt, c, false); }
+static void TestMuTime(TestContext* cxt, int c) { TestTime(cxt, c, false); }
 
-static void TestCVTime(TestContext *cxt, int c) { TestTime(cxt, c, true); }
+static void TestCVTime(TestContext* cxt, int c) { TestTime(cxt, c, true); }
 
-static void EndTest(int *c0, int *c1, absl::Mutex *mu, absl::CondVar *cv,
-                    const std::function<void(int)> &cb) {
+static void EndTest(int* c0, int* c1, absl::Mutex* mu, absl::CondVar* cv,
+                    const std::function<void(int)>& cb) {
   mu->lock();
   int c = (*c0)++;
   mu->unlock();
@@ -363,7 +363,7 @@ static void EndTest(int *c0, int *c1, absl::Mutex *mu, absl::CondVar *cv,
 }
 
 // Code common to RunTest() and RunTestWithInvariantDebugging().
-static int RunTestCommon(TestContext *cxt, void (*test)(TestContext *cxt, int),
+static int RunTestCommon(TestContext* cxt, void (*test)(TestContext* cxt, int),
                          int threads, int iterations, int operations) {
   absl::Mutex mu2;
   absl::CondVar cv2;
@@ -388,7 +388,7 @@ static int RunTestCommon(TestContext *cxt, void (*test)(TestContext *cxt, int),
 }
 
 // Basis for the parameterized tests configured below.
-static int RunTest(void (*test)(TestContext *cxt, int), int threads,
+static int RunTest(void (*test)(TestContext* cxt, int), int threads,
                    int iterations, int operations) {
   TestContext cxt;
   return RunTestCommon(&cxt, test, threads, iterations, operations);
@@ -399,10 +399,10 @@ static int RunTest(void (*test)(TestContext *cxt, int), int threads,
 // will be passed the TestContext* as its arg and must call
 // SetInvariantChecked(true);
 #if !defined(ABSL_MUTEX_ENABLE_INVARIANT_DEBUGGING_NOT_IMPLEMENTED)
-static int RunTestWithInvariantDebugging(void (*test)(TestContext *cxt, int),
+static int RunTestWithInvariantDebugging(void (*test)(TestContext* cxt, int),
                                          int threads, int iterations,
                                          int operations,
-                                         void (*invariant)(void *)) {
+                                         void (*invariant)(void*)) {
   ScopedInvariantDebugging scoped_debugging;
   SetInvariantChecked(false);
   TestContext cxt;
@@ -421,13 +421,13 @@ struct TimeoutBugStruct {
   int a_waiter_count;
 };
 
-static void WaitForA(TimeoutBugStruct *x) {
+static void WaitForA(TimeoutBugStruct* x) {
   x->mu.LockWhen(absl::Condition(&x->a));
   x->a_waiter_count--;
   x->mu.unlock();
 }
 
-static bool NoAWaiters(TimeoutBugStruct *x) { return x->a_waiter_count == 0; }
+static bool NoAWaiters(TimeoutBugStruct* x) { return x->a_waiter_count == 0; }
 
 // Test that a CondVar.Wait(&mutex) can un-block a call to mutex.Await() in
 // another thread.
@@ -640,7 +640,7 @@ struct DequeueAllWakeableBugStruct {
 };
 
 // Test for regression of a bug in loop of DequeueAllWakeable()
-static void AcquireAsReader(DequeueAllWakeableBugStruct *x) {
+static void AcquireAsReader(DequeueAllWakeableBugStruct* x) {
   x->mu.lock_shared();
   x->mu2.lock();
   x->unfinished_count--;
@@ -690,14 +690,14 @@ struct LockWhenTestStruct {
   bool waiting = false;
 };
 
-static bool LockWhenTestIsCond(LockWhenTestStruct *s) {
+static bool LockWhenTestIsCond(LockWhenTestStruct* s) {
   s->mu2.lock();
   s->waiting = true;
   s->mu2.unlock();
   return s->cond;
 }
 
-static void LockWhenTestWaitForIsCond(LockWhenTestStruct *s) {
+static void LockWhenTestWaitForIsCond(LockWhenTestStruct* s) {
   s->mu1.LockWhen(absl::Condition(&LockWhenTestIsCond, s));
   s->mu1.unlock();
 }
@@ -722,8 +722,8 @@ TEST(Mutex, LockWhenGuard) {
   bool done = false;
 
   // We don't inline the lambda because the conversion is ambiguous in MSVC.
-  bool (*cond_eq_10)(int *) = [](int *p) { return *p == 10; };
-  bool (*cond_lt_10)(int *) = [](int *p) { return *p < 10; };
+  bool (*cond_eq_10)(int*) = [](int* p) { return *p == 10; };
+  bool (*cond_lt_10)(int*) = [](int* p) { return *p < 10; };
 
   std::thread t1([&mu, &n, &done, cond_eq_10]() {
     absl::ReaderMutexLock lock(mu, absl::Condition(cond_eq_10, &n));
@@ -731,7 +731,7 @@ TEST(Mutex, LockWhenGuard) {
   });
 
   std::thread t2[10];
-  for (std::thread &t : t2) {
+  for (std::thread& t : t2) {
     t = std::thread([&mu, &n, cond_lt_10]() {
       absl::WriterMutexLock lock(mu, absl::Condition(cond_lt_10, &n));
       ++n;
@@ -743,7 +743,7 @@ TEST(Mutex, LockWhenGuard) {
     n = 0;
   }
 
-  for (std::thread &t : t2) t.join();
+  for (std::thread& t : t2) t.join();
   t1.join();
 
   EXPECT_TRUE(done);
@@ -776,8 +776,8 @@ struct ReaderDecrementBugStruct {
 };
 
 // L >= mu, L < mu_waiting_on_cond
-static bool IsCond(void *v) {
-  ReaderDecrementBugStruct *x = reinterpret_cast<ReaderDecrementBugStruct *>(v);
+static bool IsCond(void* v) {
+  ReaderDecrementBugStruct* x = reinterpret_cast<ReaderDecrementBugStruct*>(v);
   x->mu2.lock();
   x->waiting_on_cond = true;
   x->mu2.unlock();
@@ -785,13 +785,13 @@ static bool IsCond(void *v) {
 }
 
 // L >= mu
-static bool AllDone(void *v) {
-  ReaderDecrementBugStruct *x = reinterpret_cast<ReaderDecrementBugStruct *>(v);
+static bool AllDone(void* v) {
+  ReaderDecrementBugStruct* x = reinterpret_cast<ReaderDecrementBugStruct*>(v);
   return x->done == 0;
 }
 
 // L={}
-static void WaitForCond(ReaderDecrementBugStruct *x) {
+static void WaitForCond(ReaderDecrementBugStruct* x) {
   absl::Mutex dummy;
   absl::MutexLock l(dummy);
   x->mu.LockWhen(absl::Condition(&IsCond, x));
@@ -800,7 +800,7 @@ static void WaitForCond(ReaderDecrementBugStruct *x) {
 }
 
 // L={}
-static void GetReadLock(ReaderDecrementBugStruct *x) {
+static void GetReadLock(ReaderDecrementBugStruct* x) {
   x->mu.lock_shared();
   x->mu2.lock();
   x->have_reader_lock = true;
@@ -880,22 +880,22 @@ TEST(Mutex, LockedMutexDestructionBug) ABSL_NO_THREAD_SAFETY_ANALYSIS {
 }
 
 // Some functions taking pointers to non-const.
-bool Equals42(int *p) { return *p == 42; }
-bool Equals43(int *p) { return *p == 43; }
+bool Equals42(int* p) { return *p == 42; }
+bool Equals43(int* p) { return *p == 43; }
 
 // Some functions taking pointers to const.
-bool ConstEquals42(const int *p) { return *p == 42; }
-bool ConstEquals43(const int *p) { return *p == 43; }
+bool ConstEquals42(const int* p) { return *p == 42; }
+bool ConstEquals43(const int* p) { return *p == 43; }
 
 // Some function templates taking pointers. Note it's possible for `T` to be
 // deduced as non-const or const, which creates the potential for ambiguity,
 // but which the implementation is careful to avoid.
 template <typename T>
-bool TemplateEquals42(T *p) {
+bool TemplateEquals42(T* p) {
   return *p == 42;
 }
 template <typename T>
-bool TemplateEquals43(T *p) {
+bool TemplateEquals43(T* p) {
   return *p == 43;
 }
 
@@ -943,12 +943,12 @@ struct Derived : Base {
 };
 
 // Some functions taking pointer to non-const `Base`.
-bool BaseEquals42(Base *p) { return p->value == 42; }
-bool BaseEquals43(Base *p) { return p->value == 43; }
+bool BaseEquals42(Base* p) { return p->value == 42; }
+bool BaseEquals43(Base* p) { return p->value == 43; }
 
 // Some functions taking pointer to const `Base`.
-bool ConstBaseEquals42(const Base *p) { return p->value == 42; }
-bool ConstBaseEquals43(const Base *p) { return p->value == 43; }
+bool ConstBaseEquals42(const Base* p) { return p->value == 42; }
+bool ConstBaseEquals43(const Base* p) { return p->value == 43; }
 
 TEST(Mutex, FunctionPointerConditionWithDerivedToBaseConversion) {
   // Some arguments.
@@ -972,7 +972,7 @@ TEST(Mutex, FunctionPointerConditionWithDerivedToBaseConversion) {
   EXPECT_FALSE(absl::Condition(ConstBaseEquals43, &const_derived).Eval());
 
   // Parameter derived, argument base is not well-formed.
-  bool (*derived_pred)(const Derived *) = [](const Derived *) { return true; };
+  bool (*derived_pred)(const Derived*) = [](const Derived*) { return true; };
   EXPECT_FALSE((
       std::is_constructible_v<absl::Condition, decltype(derived_pred), Base*>));
   EXPECT_FALSE((std::is_constructible_v<absl::Condition, decltype(derived_pred),
@@ -1079,8 +1079,8 @@ TEST(Mutex, ConditionSwap) {
 // introduced the case where Enqueue() returned with an empty queue, and this
 // case was handled incorrectly in one place.)
 
-static void ReaderForReaderOnCondVar(absl::Mutex *mu, absl::CondVar *cv,
-                                     int *running) {
+static void ReaderForReaderOnCondVar(absl::Mutex* mu, absl::CondVar* cv,
+                                     int* running) {
   absl::InsecureBitGen gen;
   std::uniform_int_distribution<int> random_millis(0, 15);
   mu->lock_shared();
@@ -1094,7 +1094,7 @@ static void ReaderForReaderOnCondVar(absl::Mutex *mu, absl::CondVar *cv,
   mu->unlock();
 }
 
-static bool IntIsZero(int *x) { return *x == 0; }
+static bool IntIsZero(int* x) { return *x == 0; }
 
 // Test for reader waiting condition variable when there are other readers
 // but no waiters.
@@ -1123,7 +1123,7 @@ struct AcquireFromConditionStruct {
   absl::Notification started;
 };
 
-static bool ConditionWithAcquire(AcquireFromConditionStruct *x) {
+static bool ConditionWithAcquire(AcquireFromConditionStruct* x) {
   x->value++;  // count times this function is called
 
   if (x->value == 1) {
@@ -1145,7 +1145,7 @@ static bool ConditionWithAcquire(AcquireFromConditionStruct *x) {
   return x->value == 2 || x->value == 3;
 }
 
-static void WaitForCond2(AcquireFromConditionStruct *x) {
+static void WaitForCond2(AcquireFromConditionStruct* x) {
   // wait for cond0 to become true
   x->mu0.LockWhen(absl::Condition(&ConditionWithAcquire, x));
   x->done = true;
@@ -1228,7 +1228,7 @@ class ScopedDisableBazelTestWarnings {
       SetEnvironmentVariableA(kVarName, nullptr);
     }
 #else
-    const char *file = getenv(kVarName);
+    const char* file = getenv(kVarName);
     if (file != nullptr) {
       warnings_output_file_ = file;
       unsetenv(kVarName);
@@ -1335,7 +1335,7 @@ TEST(Mutex, DeadlockIdBug) ABSL_NO_THREAD_SAFETY_ANALYSIS {
   // mutex is deleted.
   absl::SetMutexDeadlockDetectionMode(absl::OnDeadlockCycle::kAbort);
   // Mutex that will be destroyed while being held
-  absl::Mutex *a = new absl::Mutex;
+  absl::Mutex* a = new absl::Mutex;
   // Other mutexes needed by test
   absl::Mutex b, c;
 
@@ -1693,7 +1693,7 @@ static bool DelayIsWithinBounds(absl::Duration expected_delay,
 // Parameters for TimeoutTest, below.
 struct TimeoutTestParam {
   // The file and line number (used for logging purposes only).
-  const char *from_file;
+  const char* from_file;
   int from_line;
 
   // Should the absolute deadline API based on absl::Time be tested?  If false,
@@ -1723,7 +1723,7 @@ struct TimeoutTestParam {
 };
 
 // Print a `TimeoutTestParam` to a debug log.
-std::ostream &operator<<(std::ostream &os, const TimeoutTestParam &param) {
+std::ostream& operator<<(std::ostream& os, const TimeoutTestParam& param) {
   return os << "from: " << param.from_file << ":" << param.from_line
             << " use_absolute_deadline: "
             << (param.use_absolute_deadline ? "true" : "false")
@@ -1739,8 +1739,8 @@ std::ostream &operator<<(std::ostream &os, const TimeoutTestParam &param) {
 // b) Infinite delays are never scheduled.
 // c) Calls this test's `ScheduleAt` helper instead of using `pool` directly.
 static void RunAfterDelay(absl::Duration delay,
-                          absl::synchronization_internal::ThreadPool *pool,
-                          const std::function<void()> &callback) {
+                          absl::synchronization_internal::ThreadPool* pool,
+                          const std::function<void()>& callback) {
   if (delay <= absl::ZeroDuration()) {
     callback();  // immediate
   } else if (delay != absl::InfiniteDuration()) {
@@ -1769,7 +1769,9 @@ std::vector<TimeoutTestParam> MakeTimeoutTestParamValues() {
 
     // The condition is already true:
     values.push_back(TimeoutTestParam{
-        __FILE__, __LINE__, use_absolute_deadline,
+        __FILE__,
+        __LINE__,
+        use_absolute_deadline,
         negative,   // wait_timeout
         immediate,  // satisfy_condition_delay
         true,       // expected_result
@@ -1808,7 +1810,9 @@ std::vector<TimeoutTestParam> MakeTimeoutTestParamValues() {
 
     // The condition becomes true before the (infinite) expiry:
     values.push_back(TimeoutTestParam{
-        __FILE__, __LINE__, use_absolute_deadline,
+        __FILE__,
+        __LINE__,
+        use_absolute_deadline,
         never,   // wait_timeout
         finite,  // satisfy_condition_delay
         true,    // expected_result
@@ -2030,11 +2034,11 @@ TEST(Mutex, LoggingAddressReuse) {
   ScopedInvariantDebugging scoped_debugging;
   alignas(absl::Mutex) unsigned char storage[sizeof(absl::Mutex)];
   auto invariant =
-      +[](void *alive) { EXPECT_TRUE(*static_cast<bool *>(alive)); };
+      +[](void* alive) { EXPECT_TRUE(*static_cast<bool*>(alive)); };
   constexpr size_t kIters = 10;
   bool alive[kIters] = {};
   for (size_t i = 0; i < kIters; ++i) {
-    absl::Mutex *mu = new (storage) absl::Mutex;
+    absl::Mutex* mu = new (storage) absl::Mutex;
     alive[i] = true;
     mu->EnableDebugLog("Mutex");
     mu->EnableInvariantDebugging(invariant, &alive[i]);
@@ -2049,7 +2053,7 @@ TEST(Mutex, LoggingBankrupcy) {
   // Test the case with too many live Mutexes with debug logging.
   ScopedInvariantDebugging scoped_debugging;
   std::vector<absl::Mutex> mus(1 << 20);
-  for (auto &mu : mus) {
+  for (auto& mu : mus) {
     mu.EnableDebugLog("Mutex");
   }
 }
@@ -2064,7 +2068,7 @@ TEST(Mutex, SynchEventRace) {
       for (size_t j = 0; j < (1 << 17); j++) {
         {
           absl::Mutex mu;
-          mu.EnableInvariantDebugging([](void *) {}, nullptr);
+          mu.EnableInvariantDebugging([](void*) {}, nullptr);
           mu.lock();
           mu.unlock();
         }
@@ -2075,7 +2079,7 @@ TEST(Mutex, SynchEventRace) {
       }
     });
   }
-  for (auto &thread : threads) {
+  for (auto& thread : threads) {
     thread.join();
   }
 }
@@ -2225,7 +2229,7 @@ TEST(Mutex, SignalExitedThread) {
       }
     });
   }
-  for (auto &th : top) th.join();
+  for (auto& th : top) th.join();
 }
 
 TEST(Mutex, WriterPriority) {

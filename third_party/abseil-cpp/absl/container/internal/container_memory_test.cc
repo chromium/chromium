@@ -322,10 +322,9 @@ TEST(ApplyTest, TypeErasedApplyToSlotFn) {
   size_t* x_ptr = &x;
   auto fn = [](size_t v) { return v * 2; };
   const size_t expected = HashElement<decltype(fn), /*kIsAbsl=*/false>{fn}(x);
-  EXPECT_EQ(
-      (TypeErasedApplyToSlotFn<decltype(fn), size_t, /*kIsAbsl=*/false>(&fn,
-                                                                        &x)),
-      expected);
+  EXPECT_EQ((TypeErasedApplyToSlotFn<decltype(fn), size_t, /*kIsAbsl=*/false>(
+                &fn, &x)),
+            expected);
   EXPECT_EQ((TypeErasedApplyToSlotFn<decltype(fn), size_t, /*kIsAbsl=*/false,
                                      /*kDerefSlot=*/true>(&fn, &x_ptr)),
             expected);
@@ -377,9 +376,8 @@ TEST(EqSlotFnTest, SlotEqFnWorks) {
     std::string key = "a";
     SlotEqFn<std::string, /*kDerefSlot=*/false> eq_slot;
     static_assert(std::is_empty_v<decltype(eq_slot)>);
-    static_assert(
-        std::is_same_v<typename decltype(eq_slot)::SlotKeyType,
-                       const std::string>);
+    static_assert(std::is_same_v<typename decltype(eq_slot)::SlotKeyType,
+                                 const std::string>);
     std::string slot_match = "a";
     std::string slot_mismatch = "b";
     EXPECT_TRUE(eq_slot(eq, &slot_match, key));
@@ -387,9 +385,8 @@ TEST(EqSlotFnTest, SlotEqFnWorks) {
 
     SlotEqFn<std::string, /*kDerefSlot=*/true> eq_deref;
     static_assert(std::is_empty_v<decltype(eq_deref)>);
-    static_assert(
-        std::is_same_v<typename decltype(eq_deref)::SlotKeyType,
-                       const std::string>);
+    static_assert(std::is_same_v<typename decltype(eq_deref)::SlotKeyType,
+                                 const std::string>);
     std::string* slot_match_ptr = &slot_match;
     std::string* slot_mismatch_ptr = &slot_mismatch;
     EXPECT_TRUE(eq_deref(eq, &slot_match_ptr, key));

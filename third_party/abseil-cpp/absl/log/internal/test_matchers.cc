@@ -50,8 +50,7 @@ using ::testing::Truly;
 
 class AsStringImpl final : public MatcherInterface<std::string_view> {
  public:
-  explicit AsStringImpl(
-      const Matcher<const std::string&>& str_matcher)
+  explicit AsStringImpl(const Matcher<const std::string&>& str_matcher)
       : str_matcher_(str_matcher) {}
   bool MatchAndExplain(std::string_view actual,
                        MatchResultListener* listener) const override {
@@ -109,13 +108,11 @@ Matcher<const absl::LogEntry&> SourceBasename(
                   source_basename);
 }
 
-Matcher<const absl::LogEntry&> SourceLine(
-    const Matcher<int>& source_line) {
+Matcher<const absl::LogEntry&> SourceLine(const Matcher<int>& source_line) {
   return Property("source_line", &absl::LogEntry::source_line, source_line);
 }
 
-Matcher<const absl::LogEntry&> Prefix(
-    const Matcher<bool>& prefix) {
+Matcher<const absl::LogEntry&> Prefix(const Matcher<bool>& prefix) {
   return Property("prefix", &absl::LogEntry::prefix, prefix);
 }
 
@@ -124,8 +121,7 @@ Matcher<const absl::LogEntry&> LogSeverity(
   return Property("log_severity", &absl::LogEntry::log_severity, log_severity);
 }
 
-Matcher<const absl::LogEntry&> Timestamp(
-    const Matcher<absl::Time>& timestamp) {
+Matcher<const absl::LogEntry&> Timestamp(const Matcher<absl::Time>& timestamp) {
   return Property("timestamp", &absl::LogEntry::timestamp, timestamp);
 }
 
@@ -174,8 +170,7 @@ Matcher<const absl::LogEntry&> RawEncodedMessage(
                   raw_encoded_message);
 }
 
-Matcher<const absl::LogEntry&> Verbosity(
-    const Matcher<int>& verbosity) {
+Matcher<const absl::LogEntry&> Verbosity(const Matcher<int>& verbosity) {
   return Property("verbosity", &absl::LogEntry::verbosity, verbosity);
 }
 

@@ -139,9 +139,10 @@ class ProfileBuilder {
   };
 
   template <typename K, typename V>
-  using UnprofiledHashMap = absl::flat_hash_map<
-      K, V, DefaultHashContainerHash<K>, DefaultHashContainerEq<K>,
-      HashtablezBarrier<std::pair<const K, V>>>;
+  using UnprofiledHashMap =
+      absl::flat_hash_map<K, V, DefaultHashContainerHash<K>,
+                          DefaultHashContainerEq<K>,
+                          HashtablezBarrier<std::pair<const K, V>>>;
 
   UnprofiledHashMap<std::string, StringId> string_table_{{"", StringId(0)}};
   UnprofiledHashMap<uintptr_t, LocationId> location_table_;

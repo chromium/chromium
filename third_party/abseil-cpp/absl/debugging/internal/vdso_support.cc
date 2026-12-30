@@ -24,7 +24,7 @@
 #include "absl/base/config.h"
 #include "absl/debugging/internal/elf_mem_image.h"
 
-#ifdef ABSL_HAVE_VDSO_SUPPORT     // defined in vdso_support.h
+#ifdef ABSL_HAVE_VDSO_SUPPORT  // defined in vdso_support.h
 
 #include <errno.h>
 #include <fcntl.h>
@@ -71,7 +71,7 @@ ABSL_NAMESPACE_BEGIN
 namespace debugging_internal {
 
 ABSL_CONST_INIT
-std::atomic<const void *> VDSOSupport::vdso_base_(
+std::atomic<const void*> VDSOSupport::vdso_base_(
     debugging_internal::ElfMemImage::kInvalidBase);
 
 ABSL_CONST_INIT std::atomic<VDSOSupport::GetCpuFn> VDSOSupport::getcpu_fn_(
@@ -94,13 +94,13 @@ VDSOSupport::VDSOSupport()
 //
 // Finally, even if there is a race here, it is harmless, because
 // the operation should be idempotent.
-const void *VDSOSupport::Init() {
+const void* VDSOSupport::Init() {
   const auto kInvalidBase = debugging_internal::ElfMemImage::kInvalidBase;
 #ifdef ABSL_HAVE_GETAUXVAL
   if (vdso_base_.load(std::memory_order_relaxed) == kInvalidBase) {
     errno = 0;
-    const void *const sysinfo_ehdr =
-        reinterpret_cast<const void *>(getauxval(AT_SYSINFO_EHDR));
+    const void* const sysinfo_ehdr =
+        reinterpret_cast<const void*>(getauxval(AT_SYSINFO_EHDR));
     if (errno == 0) {
       vdso_base_.store(sysinfo_ehdr, std::memory_order_relaxed);
     }
@@ -118,10 +118,10 @@ const void *VDSOSupport::Init() {
     while (read(fd, &aux, sizeof(aux)) == sizeof(aux)) {
       if (aux.a_type == AT_SYSINFO_EHDR) {
 #if defined(__NetBSD__)
-        vdso_base_.store(reinterpret_cast<void *>(aux.a_v),
+        vdso_base_.store(reinterpret_cast<void*>(aux.a_v),
                          std::memory_order_relaxed);
 #else
-        vdso_base_.store(reinterpret_cast<void *>(aux.a_un.a_val),
+        vdso_base_.store(reinterpret_cast<void*>(aux.a_un.a_val),
                          std::memory_order_relaxed);
 #endif
         break;
@@ -138,7 +138,7 @@ const void *VDSOSupport::Init() {
     VDSOSupport vdso;
     SymbolInfo info;
     if (vdso.LookupSymbol("__vdso_getcpu", "LINUX_2.6", STT_FUNC, &info)) {
-      fn = reinterpret_cast<GetCpuFn>(const_cast<void *>(info.address));
+      fn = reinterpret_cast<GetCpuFn>(const_cast<void*>(info.address));
     }
   }
   // Subtle: this code runs outside of any locks; prevent compiler
@@ -147,10 +147,10 @@ const void *VDSOSupport::Init() {
   return vdso_base_.load(std::memory_order_relaxed);
 }
 
-const void *VDSOSupport::SetBase(const void *base) {
+const void* VDSOSupport::SetBase(const void* base) {
   ABSL_RAW_CHECK(base != debugging_internal::ElfMemImage::kInvalidBase,
                  "internal error");
-  const void *old_base = vdso_base_.load(std::memory_order_relaxed);
+  const void* old_base = vdso_base_.load(std::memory_order_relaxed);
   vdso_base_.store(base, std::memory_order_relaxed);
   image_.Init(base);
   // Also reset getcpu_fn_, so GetCPU could be tested with simulated VDSO.
@@ -158,21 +158,19 @@ const void *VDSOSupport::SetBase(const void *base) {
   return old_base;
 }
 
-bool VDSOSupport::LookupSymbol(const char *name,
-                               const char *version,
-                               int type,
-                               SymbolInfo *info) const {
+bool VDSOSupport::LookupSymbol(const char* name, const char* version, int type,
+                               SymbolInfo* info) const {
   return image_.LookupSymbol(name, version, type, info);
 }
 
-bool VDSOSupport::LookupSymbolByAddress(const void *address,
-                                        SymbolInfo *info_out) const {
+bool VDSOSupport::LookupSymbolByAddress(const void* address,
+                                        SymbolInfo* info_out) const {
   return image_.LookupSymbolByAddress(address, info_out);
 }
 
 // NOLINT on 'long' because this routine mimics kernel api.
-long VDSOSupport::GetCPUViaSyscall(unsigned *cpu,  // NOLINT(runtime/int)
-                                   void *, void *) {
+long VDSOSupport::GetCPUViaSyscall(unsigned* cpu,  // NOLINT(runtime/int)
+                                   void*, void*) {
 #ifdef SYS_getcpu
   return syscall(SYS_getcpu, cpu, nullptr, nullptr);
 #else
@@ -185,8 +183,8 @@ long VDSOSupport::GetCPUViaSyscall(unsigned *cpu,  // NOLINT(runtime/int)
 
 // Use fast __vdso_getcpu if available.
 ABSL_ATTRIBUTE_NO_SANITIZE_CFI
-long VDSOSupport::InitAndGetCPU(unsigned *cpu,  // NOLINT(runtime/int)
-                                void *x, void *y) {
+long VDSOSupport::InitAndGetCPU(unsigned* cpu,  // NOLINT(runtime/int)
+                                void* x, void* y) {
   Init();
   GetCpuFn fn = getcpu_fn_.load(std::memory_order_relaxed);
   ABSL_RAW_CHECK(fn != &InitAndGetCPU, "Init() did not set getcpu_fn_");

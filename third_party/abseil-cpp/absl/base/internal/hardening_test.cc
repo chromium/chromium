@@ -25,20 +25,18 @@ namespace {
 bool IsHardened() {
   bool hardened = false;
   ABSL_HARDENING_ASSERT([&hardened]() {
-      hardened = true;
-      return true;
-    }()
-  );
+    hardened = true;
+    return true;
+  }());
   return hardened;
 }
 
 bool IsHardenedSlow() {
   bool hardened = false;
   ABSL_HARDENING_ASSERT_SLOW([&hardened]() {
-      hardened = true;
-      return true;
-    }()
-  );
+    hardened = true;
+    return true;
+  }());
   return hardened;
 }
 
@@ -159,7 +157,7 @@ TEST(HardeningDeathTest, HardeningAssertNonNull) {
   if (IsHardened()) {
     // The underlying mechanism of termination varies, and may include SIGILL
     // or SIGABRT.
-    int *x = nullptr;
+    int* x = nullptr;
     EXPECT_DEATH(absl::base_internal::HardeningAssertNonNull(x), "");
   }
 #endif

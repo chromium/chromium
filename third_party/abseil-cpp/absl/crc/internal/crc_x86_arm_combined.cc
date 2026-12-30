@@ -300,9 +300,8 @@ class CRC32AcceleratedX86ARMCombinedMultipleStreamsBase
   // variable-sized copies, because it compiles to 2 simple loads and stores,
   // instead of branching on the value of `n` and it is easily inlined.
   template <size_t kBytesPerCopy>
-  ABSL_ATTRIBUTE_ALWAYS_INLINE static void CopyInTwoChunksInline(char* dst,
-                                                           const uint8_t* src,
-                                                           size_t n) {
+  ABSL_ATTRIBUTE_ALWAYS_INLINE static void CopyInTwoChunksInline(
+      char* dst, const uint8_t* src, size_t n) {
     ABSL_ASSERT(n <= 2 * kBytesPerCopy);
     ABSL_ASSERT(n >= kBytesPerCopy);
     std::memcpy(dst, src, kBytesPerCopy);
@@ -373,15 +372,15 @@ class CRC32AcceleratedX86ARMCombinedMultipleStreamsBase
     return crc;
   }
 
-  ABSL_ATTRIBUTE_ALWAYS_INLINE static void Xor16BytesPclmul(V128, V128,
-                                                            V128*) {}
+  ABSL_ATTRIBUTE_ALWAYS_INLINE static void Xor16BytesPclmul(V128, V128, V128*) {
+  }
 
   ABSL_ATTRIBUTE_ALWAYS_INLINE static uint64_t FinalizePclmulStream(V128*) {
     return 0;
   }
 #else
-  ABSL_ATTRIBUTE_ALWAYS_INLINE static void Xor16BytesPclmul(
-      V128 data, V128 tmp, V128* partialCRC) {
+  ABSL_ATTRIBUTE_ALWAYS_INLINE static void Xor16BytesPclmul(V128 data, V128 tmp,
+                                                            V128* partialCRC) {
     *partialCRC = V128_Xor(V128_Xor(tmp, *partialCRC), data);
   }
 
@@ -585,9 +584,8 @@ class CRC32AcceleratedX86ARMCombinedMultipleStreams
         // inline assembly block in functions containing non-temporal stores, so
         // non-temporal copies fall back to 128-bit PCLMUL intrinsics.
         CRC32AcceleratedX86ARMCombinedMultipleStreams<
-            num_crc_streams, num_pclmul_streams,
-            PclmulStreamType::PCLMUL>::template Extend<CopyType::kNonTemporal>(
-            crc, src, length, dst);
+            num_crc_streams, num_pclmul_streams, PclmulStreamType::PCLMUL>::
+            template Extend<CopyType::kNonTemporal>(crc, src, length, dst);
       } else {
         Extend<CopyType::kNonTemporal>(crc, src, length, dst);
       }
@@ -1077,9 +1075,9 @@ class CRC32AcceleratedX86ARMCombinedMultipleStreams
   // storing the low product in `partialCRC` and returning the high product,
   // which must be passed to `XorPclmulStream` to complete the fold.
   template <size_t kVpclmulBytes>
-  ABSL_INTERNAL_ATTRIBUTE_AVX ABSL_ATTRIBUTE_ALWAYS_INLINE static PclmulProduct<
-      kVpclmulBytes>
-  PclmulStream(V128* partialCRC) {
+  ABSL_INTERNAL_ATTRIBUTE_AVX
+      ABSL_ATTRIBUTE_ALWAYS_INLINE static PclmulProduct<kVpclmulBytes>
+      PclmulStream(V128* partialCRC) {
     if constexpr (pclmul_stream_type == PclmulStreamType::NONE ||
                   (kIsVpclmul && kVpclmulBytes == 0)) {
       return {};

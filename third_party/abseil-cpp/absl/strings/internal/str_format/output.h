@@ -15,7 +15,8 @@
 // Output extension hooks for the Format library.
 // `internal::InvokeFlush` calls the appropriate flush function for the
 // specified output argument.
-// `BufferRawSink` is a simple output sink for a char buffer. Used by SnprintF.
+// `BufferRawSink` is a simple output sink for a char buffer. Used by
+// SpanPrintF.
 // `FILERawSink` is a std::FILE* based sink. Used by PrintF and FprintF.
 
 #ifndef ABSL_STRINGS_INTERNAL_STR_FORMAT_OUTPUT_H_
@@ -36,7 +37,8 @@ namespace str_format_internal {
 
 // RawSink implementation that writes into a char* buffer.
 // It will not overflow the buffer, but will keep the total count of chars
-// that would have been written.
+// that would have been written, saturating at
+// `std::numeric_limits<size_t>::max()`.
 class BufferRawSink {
  public:
   BufferRawSink(char* buffer, size_t size) : buffer_(buffer), size_(size) {}

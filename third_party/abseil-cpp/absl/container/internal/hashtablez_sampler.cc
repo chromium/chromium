@@ -124,13 +124,8 @@ void HashtablezInfo::PrepareForSampling(int64_t stride,
 }
 
 static bool ShouldForceSampling() {
-  enum ForceState {
-    kDontForce,
-    kForce,
-    kUninitialized
-  };
-  ABSL_CONST_INIT static std::atomic<ForceState> global_state{
-      kUninitialized};
+  enum ForceState { kDontForce, kForce, kUninitialized };
+  ABSL_CONST_INIT static std::atomic<ForceState> global_state{kUninitialized};
   ForceState state = global_state.load(std::memory_order_relaxed);
   if (ABSL_PREDICT_TRUE(state == kDontForce)) return false;
 
@@ -146,9 +141,9 @@ static bool ShouldForceSampling() {
 #if defined(ABSL_INTERNAL_HASHTABLEZ_SAMPLE)
 HashtablezInfoHandle ForcedTrySample(const HashtableTypeInfo& info) {
   if (!info.is_hashtablez_enabled) return HashtablezInfoHandle(nullptr);
-  return HashtablezInfoHandle(
-      SampleSlow(global_next_sample, info.slot_size, info.key_size,
-                 info.value_size, info.soo_capacity()));
+  return HashtablezInfoHandle(SampleSlow(global_next_sample, info.slot_size,
+                                         info.key_size, info.value_size,
+                                         info.soo_capacity()));
 }
 void TestOnlyRefreshSamplingStateForCurrentThread() {
   global_next_sample.next_sample =

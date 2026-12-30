@@ -63,23 +63,23 @@ struct IsEqualityComparable<
 template <typename T, typename U>
 using IsConstructibleOrConvertibleFromStatusOr =
     std::disjunction<std::is_constructible<T, StatusOr<U>&>,
-                      std::is_constructible<T, const StatusOr<U>&>,
-                      std::is_constructible<T, StatusOr<U>&&>,
-                      std::is_constructible<T, const StatusOr<U>&&>,
-                      std::is_convertible<StatusOr<U>&, T>,
-                      std::is_convertible<const StatusOr<U>&, T>,
-                      std::is_convertible<StatusOr<U>&&, T>,
-                      std::is_convertible<const StatusOr<U>&&, T>>;
+                     std::is_constructible<T, const StatusOr<U>&>,
+                     std::is_constructible<T, StatusOr<U>&&>,
+                     std::is_constructible<T, const StatusOr<U>&&>,
+                     std::is_convertible<StatusOr<U>&, T>,
+                     std::is_convertible<const StatusOr<U>&, T>,
+                     std::is_convertible<StatusOr<U>&&, T>,
+                     std::is_convertible<const StatusOr<U>&&, T>>;
 
 // Detects whether `T` is constructible or convertible or assignable from
 // `StatusOr<U>`.
 template <typename T, typename U>
 using IsConstructibleOrConvertibleOrAssignableFromStatusOr =
     std::disjunction<IsConstructibleOrConvertibleFromStatusOr<T, U>,
-                      std::is_assignable<T&, StatusOr<U>&>,
-                      std::is_assignable<T&, const StatusOr<U>&>,
-                      std::is_assignable<T&, StatusOr<U>&&>,
-                      std::is_assignable<T&, const StatusOr<U>&&>>;
+                     std::is_assignable<T&, StatusOr<U>&>,
+                     std::is_assignable<T&, const StatusOr<U>&>,
+                     std::is_assignable<T&, StatusOr<U>&&>,
+                     std::is_assignable<T&, const StatusOr<U>&&>>;
 
 // Detects whether direct initializing `StatusOr<T>` from `U` is ambiguous, i.e.
 // when `U` is `StatusOr<V>` and `T` is constructible or convertible from `V`.
@@ -184,7 +184,7 @@ using IsAssignmentValid = std::conjunction<
     std::conditional_t<std::is_reference_v<T>,
                        IsReferenceConversionValid<T, U&&>,
                        std::conjunction<std::is_constructible<T, U&&>,
-                                         std::is_assignable<T&, U&&>>>,
+                                        std::is_assignable<T&, U&&>>>,
     std::disjunction<
         std::is_same<T, absl::remove_cvref_t<U>>,
         std::conjunction<
@@ -207,7 +207,7 @@ using IsConstructionFromStatusOrValid = std::conjunction<
     std::negation<std::is_same<T, U>>,
     // If `T` is a reference, then U must be a compatible one.
     std::disjunction<std::negation<std::is_reference<T>>,
-                      IsReferenceConversionValid<T, U>>,
+                     IsReferenceConversionValid<T, U>>,
     Equality<Lifetimebound,
              type_traits_internal::IsLifetimeBoundAssignment<T, U>>,
     std::is_constructible<T, UQ>,
@@ -227,7 +227,7 @@ template <typename T, typename U, bool Lifetimebound>
 using IsValueOrValid = std::conjunction<
     // If `T` is a reference, then U must be a compatible one.
     std::disjunction<std::negation<std::is_reference<T>>,
-                      IsReferenceConversionValid<T, U>>,
+                     IsReferenceConversionValid<T, U>>,
     Equality<Lifetimebound,
              std::disjunction<
                  std::is_reference<T>,
@@ -520,9 +520,7 @@ struct OperatorBase<T&> {
     return self().data_;
   }
 
-  T* absl_nonnull operator->() const {
-    return std::addressof(**this);
-  }
+  T* absl_nonnull operator->() const { return std::addressof(**this); }
 };
 
 // Helper base classes to allow implicitly deleted constructors and assignment

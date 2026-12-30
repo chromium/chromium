@@ -47,8 +47,7 @@ namespace container_internal {
 // however, the exact meaning of this number varies according to the container
 // type.
 template <typename C>
-size_t GetHashtableDebugNumProbes(
-    const C& c, const typename C::key_type& key) {
+size_t GetHashtableDebugNumProbes(const C& c, const typename C::key_type& key) {
   return absl::container_internal::hashtable_debug_internal::
       HashtableDebugAccess<C>::GetNumProbes(c, key);
 }

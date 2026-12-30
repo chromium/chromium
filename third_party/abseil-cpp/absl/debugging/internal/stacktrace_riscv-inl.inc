@@ -43,9 +43,9 @@ static constexpr ptrdiff_t kUnknownFrameSize = 0;
 // Compute the size of a stack frame in [low..high).  We assume that low < high.
 // Return size of kUnknownFrameSize.
 template <typename T>
-static inline ptrdiff_t ComputeStackFrameSize(const T *low, const T *high) {
-  const char *low_char_ptr = reinterpret_cast<const char *>(low);
-  const char *high_char_ptr = reinterpret_cast<const char *>(high);
+static inline ptrdiff_t ComputeStackFrameSize(const T* low, const T* high) {
+  const char* low_char_ptr = reinterpret_cast<const char*>(low);
+  const char* high_char_ptr = reinterpret_cast<const char*>(high);
   return low < high ? static_cast<ptrdiff_t>(high_char_ptr - low_char_ptr)
                     : kUnknownFrameSize;
 }
@@ -54,13 +54,14 @@ static inline ptrdiff_t ComputeStackFrameSize(const T *low, const T *high) {
 // or return null if no stackframe can be found. Perform sanity checks (the
 // strictness of which is controlled by the boolean parameter
 // "STRICT_UNWINDING") to reduce the chance that a bad pointer is returned.
+//
+// Disable sanitizers as this function may read random elements from stack.
 template <bool STRICT_UNWINDING, bool WITH_CONTEXT>
-ABSL_ATTRIBUTE_NO_SANITIZE_ADDRESS  // May read random elements from stack.
-ABSL_ATTRIBUTE_NO_SANITIZE_MEMORY   // May read random elements from stack.
-ABSL_ATTRIBUTE_NO_SANITIZE_THREAD   // May read random elements from stack.
-static void ** NextStackFrame(void **old_frame_pointer, const void *uc,
-                              const std::pair<size_t, size_t> range,
-                              bool has_known_stack_bounds) {
+ABSL_ATTRIBUTE_NO_SANITIZE_ADDRESS ABSL_ATTRIBUTE_NO_SANITIZE_MEMORY
+    ABSL_ATTRIBUTE_NO_SANITIZE_THREAD static void**
+    NextStackFrame(void** old_frame_pointer, const void* uc,
+                   const std::pair<size_t, size_t> range,
+                   bool has_known_stack_bounds) {
   //               .
   //               .
   //               .
@@ -77,20 +78,20 @@ static void ** NextStackFrame(void **old_frame_pointer, const void *uc,
   //       |   previous fp -|---+
   // $sp ->|      ...       |
   //       +----------------+
-  void **new_frame_pointer = reinterpret_cast<void **>(old_frame_pointer[-2]);
+  void** new_frame_pointer = reinterpret_cast<void**>(old_frame_pointer[-2]);
   uintptr_t frame_pointer = reinterpret_cast<uintptr_t>(new_frame_pointer);
 
   // The RISCV ELF psABI mandates that the stack pointer is always 16-byte
   // aligned.
   // TODO(#1236) this doesn't hold for ILP32E which only mandates a 4-byte
   // alignment.
-  if (frame_pointer <= 2 * sizeof(void *) || (frame_pointer & 15))
+  if (frame_pointer <= 2 * sizeof(void*) || (frame_pointer & 15))
     return nullptr;
 
   // If the new frame pointer matches the signal context, avoid terminating
   // early to deal with alternate signal stacks.
   if (WITH_CONTEXT)
-    if (const ucontext_t *ucv = static_cast<const ucontext_t *>(uc))
+    if (const ucontext_t* ucv = static_cast<const ucontext_t*>(uc))
       // RISCV ELF psABI has the frame pointer at x8/fp/s0.
       // -- RISCV psABI Table 18.2
       if (ucv->uc_mcontext.__gregs[8] == frame_pointer) {
@@ -100,7 +101,7 @@ static void ** NextStackFrame(void **old_frame_pointer, const void *uc,
         // returning it, since UnwindImpl will dereference [-1] and [-2].
         const bool inside_known_stack =
             has_known_stack_bounds &&
-            frame_pointer >= range.first + 2 * sizeof(void *) &&
+            frame_pointer >= range.first + 2 * sizeof(void*) &&
             frame_pointer <= range.second;
         if (inside_known_stack || absl::debugging_internal::AddressIsReadable(
                                       new_frame_pointer - 2)) {
@@ -115,8 +116,7 @@ static void ** NextStackFrame(void **old_frame_pointer, const void *uc,
   const ptrdiff_t frame_size =
       ComputeStackFrameSize(old_frame_pointer, new_frame_pointer);
   if (frame_size == kUnknownFrameSize) {
-    if (STRICT_UNWINDING)
-      return nullptr;
+    if (STRICT_UNWINDING) return nullptr;
 
     // In non-strict mode permit non-contiguous stacks (e.g. alternate signal
     // frame handling).
@@ -125,25 +125,22 @@ static void ** NextStackFrame(void **old_frame_pointer, const void *uc,
       return nullptr;
   }
 
-  if (frame_size > max_size)
-    return nullptr;
+  if (frame_size > max_size) return nullptr;
 
   return new_frame_pointer;
 }
 
+// Disable sanitizers as this function may read random elements from stack.
 template <bool IS_STACK_FRAMES, bool IS_WITH_CONTEXT>
-ABSL_ATTRIBUTE_NO_SANITIZE_ADDRESS  // May read random elements from stack.
-ABSL_ATTRIBUTE_NO_SANITIZE_MEMORY   // May read random elements from stack.
-ABSL_ATTRIBUTE_NO_SANITIZE_THREAD   // May read random elements from stack.
-ABSL_ATTRIBUTE_NOINLINE
-static int UnwindImpl(void **result, uintptr_t *frames, int *sizes,
-                      int max_depth, int skip_count, const void *ucp,
-                      int *min_dropped_frames) {
+ABSL_ATTRIBUTE_NO_SANITIZE_ADDRESS ABSL_ATTRIBUTE_NO_SANITIZE_MEMORY
+    ABSL_ATTRIBUTE_NO_SANITIZE_THREAD ABSL_ATTRIBUTE_NOINLINE static int
+    UnwindImpl(void** result, uintptr_t* frames, int* sizes, int max_depth,
+               int skip_count, const void* ucp, int* min_dropped_frames) {
   // The `frame_pointer` that is computed here points to the top of the frame.
   // The two words preceding the address are the return address and the previous
   // frame pointer.
 #if defined(__GNUC__)
-  void **frame_pointer = reinterpret_cast<void **>(__builtin_frame_address(0));
+  void** frame_pointer = reinterpret_cast<void**>(__builtin_frame_address(0));
 #else
 #error reading stack pointer not yet supported on this platform
 #endif
@@ -173,7 +170,7 @@ static int UnwindImpl(void **result, uintptr_t *frames, int *sizes,
     // informational context (the failure signal handler for example).  Use the
     // non-strict unwinding rules to produce a stack trace that is as complete
     // as possible (even if it contains a few bogus entries in some rare cases).
-    void **next_frame_pointer =
+    void** next_frame_pointer =
         NextStackFrame<!IS_STACK_FRAMES, IS_WITH_CONTEXT>(
             frame_pointer, ucp, stack, has_known_stack_bounds);
 

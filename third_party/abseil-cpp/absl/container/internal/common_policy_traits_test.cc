@@ -28,8 +28,8 @@ ABSL_NAMESPACE_BEGIN
 namespace container_internal {
 namespace {
 
-using ::testing::MockFunction;
 using ::testing::AnyNumber;
+using ::testing::MockFunction;
 using ::testing::ReturnRef;
 
 using Slot = int;

@@ -80,7 +80,6 @@ void BM_LargeFunctionRef(benchmark::State& state) {
 }
 BENCHMARK(BM_LargeFunctionRef);
 
-
 void BM_LargeAnyInvocable(benchmark::State& state) {
   ConstructAndCallFunctionBenchmark<AnyInvocable<void()>>(state,
                                                           LargeFunctor{});

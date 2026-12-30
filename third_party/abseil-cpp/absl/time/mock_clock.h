@@ -54,7 +54,7 @@ class MockClock : public absl::Clock {
   MOCK_METHOD(void, Sleep, (absl::Duration d), (override));
   MOCK_METHOD(void, SleepUntil, (absl::Time wakeup_time), (override));
   MOCK_METHOD(bool, AwaitWithDeadline,
-              (absl::Mutex* mu, const absl::Condition& cond,
+              (absl::Mutex * mu, const absl::Condition& cond,
                absl::Time wakeup_time),
               (override));
 

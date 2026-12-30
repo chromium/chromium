@@ -135,10 +135,10 @@ struct common_policy_traits {
       // TODO(b/247130232): remove casts after fixing warnings.
       // TODO(b/251814870): remove casts after fixing warnings.
       using MutableValue = std::remove_const_t<value_type>;
-      std::memcpy(static_cast<void*>(std::launder(
-                      const_cast<MutableValue*>(&element(new_slot)))),
-                  static_cast<const void*>(&element(old_slot)),
-                  sizeof(value_type));
+      std::memcpy(
+          static_cast<void*>(
+              std::launder(const_cast<MutableValue*>(&element(new_slot)))),
+          static_cast<const void*>(&element(old_slot)), sizeof(value_type));
       return std::true_type{};
     } else {
       construct(alloc, new_slot, std::move(element(old_slot)));

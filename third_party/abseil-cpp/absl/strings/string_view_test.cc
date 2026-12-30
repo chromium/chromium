@@ -28,7 +28,7 @@ TEST(StringViewTest, TruncSubstr) {
   EXPECT_EQ("hi", absl::ClippedSubstr(hi, 0));
   EXPECT_EQ("i", absl::ClippedSubstr(hi, 1));
   EXPECT_EQ("", absl::ClippedSubstr(hi, 2));
-  EXPECT_EQ("", absl::ClippedSubstr(hi, 3));  // truncation
+  EXPECT_EQ("", absl::ClippedSubstr(hi, 3));     // truncation
   EXPECT_EQ("", absl::ClippedSubstr(hi, 3, 2));  // truncation
 }
 

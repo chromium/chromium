@@ -59,7 +59,6 @@ struct TwoValues {
   U value2;
 };
 
-
 namespace absl {
 ABSL_NAMESPACE_BEGIN
 namespace container_internal {
@@ -155,7 +154,9 @@ TEST(CompressedTupleTest, OneMoveOnRValueConstructionWithIncompleteType) {
   InstanceTracker tracker;
   CopyableMovableInstance i1(1);
   Empty<0> empty;
-  struct DerivedType : IncompleteType {int value = 0;};
+  struct DerivedType : IncompleteType {
+    int value = 0;
+  };
   DerivedType fd;
   fd.value = 7;
 

@@ -61,8 +61,7 @@ bool FutexWaiter::Wait(KernelTimeout t) {
   while (true) {
     int32_t x = futex_.load(std::memory_order_relaxed);
     while (x != 0) {
-      if (!futex_.compare_exchange_weak(x, x - 1,
-                                        std::memory_order_acquire,
+      if (!futex_.compare_exchange_weak(x, x - 1, std::memory_order_acquire,
                                         std::memory_order_relaxed)) {
         continue;  // Raced with someone, retry.
       }

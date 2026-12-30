@@ -193,7 +193,6 @@ TEST(ExponentialBiasedTest, SampleDemoWithStride) {
   printf("Samples = %d (%f%%)\n", samples, 100.0 * samples / 10000000);
 }
 
-
 // Testing that NextRandom generates uniform random numbers. Applies the
 // Anderson-Darling test for uniformity
 TEST(ExponentialBiasedTest, TestNextRandom) {

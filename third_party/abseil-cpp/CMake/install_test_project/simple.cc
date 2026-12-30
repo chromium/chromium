@@ -12,8 +12,11 @@
 // WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 // See the License for the specific language governing permissions and
 // limitations under the License.
+//
+// SKIP_ABSL_INLINE_NAMESPACE_CHECK
 
 #include <iostream>
+
 #include "absl/base/config.h"
 #include "absl/strings/substitute.h"
 

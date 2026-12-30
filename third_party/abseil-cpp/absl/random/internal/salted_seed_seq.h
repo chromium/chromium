@@ -141,9 +141,8 @@ struct is_salted_seed_seq<
 // When provided with an existing SaltedSeedSeq, returns the input parameter,
 // otherwise constructs a new SaltedSeedSeq which embodies the original
 // non-salted seed parameters.
-template <
-    typename SSeq,  //
-    typename EnableIf = std::enable_if_t<is_salted_seed_seq<SSeq>::value>>
+template <typename SSeq,  //
+          typename EnableIf = std::enable_if_t<is_salted_seed_seq<SSeq>::value>>
 SSeq MakeSaltedSeedSeq(SSeq&& seq) {
   return SSeq(std::forward<SSeq>(seq));
 }

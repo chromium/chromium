@@ -94,7 +94,7 @@ TEST(BigUnsigned, ShiftLeft) {
     const BigUnsigned<84> zero(0u);
     const BigUnsigned<84> one(1u);
     // in bounds shifts
-    for (int i = 1; i < 84*32; ++i) {
+    for (int i = 1; i < 84 * 32; ++i) {
       // shifting all_bits_one to the left should result in a smaller number,
       // since the high bits rotate off and the low bits are replaced with
       // zeroes.
@@ -163,7 +163,7 @@ TEST(BigUnsigned, MultiplyByBigUnsigned) {
   }
   {
     // Multiply various powers of 10 together.
-    for (int a = 0 ; a < 700; a += 25) {
+    for (int a = 0; a < 700; a += 25) {
       SCOPED_TRACE(a);
       BigUnsigned<84> a_value("3" + std::string(a, '0'));
       for (int b = 0; b < (700 - a); b += 25) {
@@ -256,7 +256,6 @@ TEST(BigUnsigned, TenToTheNth) {
     }
   }
 }
-
 
 }  // namespace strings_internal
 ABSL_NAMESPACE_END

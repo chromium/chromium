@@ -78,8 +78,8 @@ class SimpleSemaphore {
 struct ThreadData {
   int num_iterations;                 // Number of replies to send.
   SimpleSemaphore identity2_written;  // Posted by thread writing identity2.
-  base_internal::ThreadIdentity *identity1;  // First Post()-er.
-  base_internal::ThreadIdentity *identity2;  // First Wait()-er.
+  base_internal::ThreadIdentity* identity1;  // First Post()-er.
+  base_internal::ThreadIdentity* identity2;  // First Wait()-er.
   KernelTimeout timeout;
 };
 
@@ -95,13 +95,14 @@ class PerThreadSemTest : public testing::Test {
     }
   }
 
-  void TestTiming(const char *msg, bool timeout) {
+  void TestTiming(const char* msg, bool timeout) {
     static const int kNumIterations = 100;
     ThreadData t;
     t.num_iterations = kNumIterations;
-    t.timeout = timeout ?
-        KernelTimeout(absl::Now() + absl::Seconds(10000))  // far in the future
-        : KernelTimeout::Never();
+    t.timeout = timeout
+                    ? KernelTimeout(absl::Now() +
+                                    absl::Seconds(10000))  // far in the future
+                    : KernelTimeout::Never();
     t.identity1 = GetOrCreateCurrentThreadIdentity();
 
     // We can't use the Thread class here because it uses the Mutex
@@ -131,19 +132,15 @@ class PerThreadSemTest : public testing::Test {
   }
 
  protected:
-  static void Post(base_internal::ThreadIdentity *id) {
+  static void Post(base_internal::ThreadIdentity* id) {
     PerThreadSem::Post(id);
   }
-  static bool Wait(KernelTimeout t) {
-    return PerThreadSem::Wait(t);
-  }
+  static bool Wait(KernelTimeout t) { return PerThreadSem::Wait(t); }
 
   // absl::Time overload, absolute expiry
-  static bool Wait(absl::Time t) {
-    return PerThreadSem::WaitAbsolute(t);
-  }
+  static bool Wait(absl::Time t) { return PerThreadSem::WaitAbsolute(t); }
 
-  static void Tick(base_internal::ThreadIdentity *identity) {
+  static void Tick(base_internal::ThreadIdentity* identity) {
     PerThreadSem::Tick(identity);
   }
 };
@@ -171,8 +168,8 @@ TEST_F(PerThreadSemTest, Timeouts) {
   slop = absl::Milliseconds(16);
 #endif
   EXPECT_LE(delay - slop, elapsed)
-      << "Wait returned " << delay - elapsed
-      << " early (with " << slop << " slop), start time was " << start;
+      << "Wait returned " << delay - elapsed << " early (with " << slop
+      << " slop), start time was " << start;
 
   absl::Time negative_timeout = absl::UnixEpoch() - absl::Milliseconds(100);
   EXPECT_FALSE(Wait(negative_timeout));

@@ -66,7 +66,6 @@ class SequenceLock {
     lock_.store(0, std::memory_order_release);
   }
 
-
   // Copy "size" bytes of data from "src" to "dst", protected as a read-side
   // critical section of the sequence lock.
   //
@@ -118,7 +117,6 @@ class SequenceLock {
     // RelaxedCopyToAtomic() can be reordered after the following modification.
     lock_.store(orig_seq + 2, std::memory_order_release);
   }
-
 
  private:
   // Perform the equivalent of "memcpy(dst, src, size)", but using relaxed

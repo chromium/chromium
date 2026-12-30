@@ -36,13 +36,13 @@
 #include "absl/debugging/stacktrace.h"
 
 #if defined(__linux__)
-#include <asm/ptrace.h>   // for PT_NIP.
-#include <ucontext.h>     // for ucontext_t
+#include <asm/ptrace.h>  // for PT_NIP.
+#include <ucontext.h>    // for ucontext_t
 #endif
 
 // Given a stack pointer, return the saved link register value.
 // Note that this is the link register for a callee.
-static inline void **StacktracePowerPCGetLRPtr(void **sp) {
+static inline void** StacktracePowerPCGetLRPtr(void** sp) {
   // PowerPC has 3 main ABIs, which say where in the stack the
   // Link Register is.  For DARWIN and AIX (used by apple and
   // linux ppc64), it's in sp[2].  For SYSV (used by linux ppc),
@@ -66,12 +66,13 @@ static inline void **StacktracePowerPCGetLRPtr(void **sp) {
 // stackframe, or return null if no stackframe can be found. Perform sanity
 // checks (the strictness of which is controlled by the boolean parameter
 // "STRICT_UNWINDING") to reduce the chance that a bad pointer is returned.
-template<bool STRICT_UNWINDING, bool IS_WITH_CONTEXT>
-ABSL_ATTRIBUTE_NO_SANITIZE_ADDRESS  // May read random elements from stack.
-ABSL_ATTRIBUTE_NO_SANITIZE_MEMORY   // May read random elements from stack.
-ABSL_ATTRIBUTE_NO_SANITIZE_THREAD   // May read random elements from stack.
-static void **NextStackFrame(void **old_sp, const void *uc) {
-  void **new_sp = (void **) *old_sp;
+//
+// Disable sanitizers as this function may read random elements from stack.
+template <bool STRICT_UNWINDING, bool IS_WITH_CONTEXT>
+ABSL_ATTRIBUTE_NO_SANITIZE_ADDRESS ABSL_ATTRIBUTE_NO_SANITIZE_MEMORY
+    ABSL_ATTRIBUTE_NO_SANITIZE_THREAD static void**
+    NextStackFrame(void** old_sp, const void* uc) {
+  void** new_sp = (void**)*old_sp;
   enum { kStackAlignment = 16 };
 
   // Check that the transition from frame pointer old_sp to frame
@@ -87,8 +88,8 @@ static void **NextStackFrame(void **old_sp, const void *uc) {
     // (alternate-signal-stacks for example).
     if (new_sp == old_sp) return nullptr;
     // And allow frames upto about 1MB.
-    if ((new_sp > old_sp)
-        && ((uintptr_t)new_sp - (uintptr_t)old_sp > 1000000)) return nullptr;
+    if ((new_sp > old_sp) && ((uintptr_t)new_sp - (uintptr_t)old_sp > 1000000))
+      return nullptr;
   }
   if ((uintptr_t)new_sp % kStackAlignment != 0) return nullptr;
 
@@ -101,14 +102,17 @@ static void **NextStackFrame(void **old_sp, const void *uc) {
 
 #if defined(__linux__)
   enum StackTraceKernelSymbolStatus {
-      kNotInitialized = 0, kAddressValid, kAddressInvalid };
+    kNotInitialized = 0,
+    kAddressValid,
+    kAddressInvalid
+  };
 
   if (IS_WITH_CONTEXT && uc != nullptr) {
     static StackTraceKernelSymbolStatus kernel_symbol_status =
         kNotInitialized;  // Sentinel: not computed yet.
     // Initialize with sentinel value: __kernel_rt_sigtramp_rt64 can not
     // possibly be there.
-    static const unsigned char *kernel_sigtramp_rt64_address = nullptr;
+    static const unsigned char* kernel_sigtramp_rt64_address = nullptr;
     if (kernel_symbol_status == kNotInitialized) {
       absl::debugging_internal::VDSOSupport vdso;
       if (vdso.IsPresent()) {
@@ -124,9 +128,8 @@ static void **NextStackFrame(void **old_sp, const void *uc) {
           assert(false && "VDSO is present, but doesn't have expected symbol");
           kernel_symbol_status = kAddressInvalid;
         } else {
-          kernel_sigtramp_rt64_address =
-              reinterpret_cast<const unsigned char *>(
-                  sigtramp_rt64_symbol_info.address);
+          kernel_sigtramp_rt64_address = reinterpret_cast<const unsigned char*>(
+              sigtramp_rt64_symbol_info.address);
           kernel_symbol_status = kAddressValid;
         }
       } else {
@@ -138,11 +141,11 @@ static void **NextStackFrame(void **old_sp, const void *uc) {
         *StacktracePowerPCGetLRPtr(new_sp) == kernel_sigtramp_rt64_address) {
       const ucontext_t* signal_context =
           reinterpret_cast<const ucontext_t*>(uc);
-      void **const sp_before_signal =
+      void** const sp_before_signal =
 #if defined(__PPC64__)
-          reinterpret_cast<void **>(signal_context->uc_mcontext.gp_regs[PT_R1]);
+          reinterpret_cast<void**>(signal_context->uc_mcontext.gp_regs[PT_R1]);
 #else
-          reinterpret_cast<void **>(
+          reinterpret_cast<void**>(
               signal_context->uc_mcontext.uc_regs->gregs[PT_R1]);
 #endif
       // Check that alleged sp before signal is nonnull and is reasonably
@@ -169,22 +172,21 @@ ABSL_ATTRIBUTE_NOINLINE static void AbslStacktracePowerPCDummyFunction() {
   ABSL_BLOCK_TAIL_CALL_OPTIMIZATION();
 }
 
+// Disable sanitizers as this function may read random elements from stack.
 template <bool IS_STACK_FRAMES, bool IS_WITH_CONTEXT>
-ABSL_ATTRIBUTE_NO_SANITIZE_ADDRESS  // May read random elements from stack.
-ABSL_ATTRIBUTE_NO_SANITIZE_MEMORY   // May read random elements from stack.
-ABSL_ATTRIBUTE_NO_SANITIZE_THREAD   // May read random elements from stack.
-static int UnwindImpl(void **result, uintptr_t *frames, int *sizes,
-                      int max_depth, int skip_count, const void *ucp,
-                      int *min_dropped_frames) {
-  void **sp;
+ABSL_ATTRIBUTE_NO_SANITIZE_ADDRESS ABSL_ATTRIBUTE_NO_SANITIZE_MEMORY
+    ABSL_ATTRIBUTE_NO_SANITIZE_THREAD static int
+    UnwindImpl(void** result, uintptr_t* frames, int* sizes, int max_depth,
+               int skip_count, const void* ucp, int* min_dropped_frames) {
+  void** sp;
   // Apple macOS uses an old version of gnu as -- both Darwin 7.9.0 (Panther)
   // and Darwin 8.8.1 (Tiger) use as 1.38.  This means we have to use a
   // different asm syntax.  I don't know quite the best way to discriminate
   // systems using the old as from the new one; I've gone with __APPLE__.
 #ifdef __APPLE__
-  __asm__ volatile ("mr %0,r1" : "=r" (sp));
+  __asm__ volatile("mr %0,r1" : "=r"(sp));
 #else
-  __asm__ volatile ("mr %0,1" : "=r" (sp));
+  __asm__ volatile("mr %0,1" : "=r"(sp));
 #endif
 
   // On PowerPC, the "Link Register" or "Link Record" (LR), is a stack
@@ -215,18 +217,18 @@ static int UnwindImpl(void **result, uintptr_t *frames, int *sizes,
   // Use the non-strict unwinding rules to produce a stack trace
   // that is as complete as possible (even if it contains a few
   // bogus entries in some rare cases).
-  void **next_sp = NextStackFrame<!IS_STACK_FRAMES, IS_WITH_CONTEXT>(sp, ucp);
+  void** next_sp = NextStackFrame<!IS_STACK_FRAMES, IS_WITH_CONTEXT>(sp, ucp);
 
   while (next_sp && n < max_depth) {
     if (skip_count > 0) {
       skip_count--;
     } else {
-      void **lr = StacktracePowerPCGetLRPtr(sp);
+      void** lr = StacktracePowerPCGetLRPtr(sp);
       result[n] = *lr;
       if (IS_STACK_FRAMES) {
         if (frames != nullptr) {
           frames[n] = absl::debugging_internal::StripPointerMetadata(lr) +
-                      1 * sizeof(void *) /* go past the return address */;
+                      1 * sizeof(void*) /* go past the return address */;
         }
         if (sizes != nullptr) {
           if (next_sp > sp) {
@@ -267,9 +269,7 @@ static int UnwindImpl(void **result, uintptr_t *frames, int *sizes,
 namespace absl {
 ABSL_NAMESPACE_BEGIN
 namespace debugging_internal {
-bool StackTraceWorksForTest() {
-  return true;
-}
+bool StackTraceWorksForTest() { return true; }
 }  // namespace debugging_internal
 ABSL_NAMESPACE_END
 }  // namespace absl

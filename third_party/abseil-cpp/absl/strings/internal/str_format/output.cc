@@ -17,7 +17,9 @@
 #include <errno.h>
 
 #include <algorithm>
+#include <cstddef>
 #include <cstdio>
+#include <limits>
 #include <string_view>
 
 #include "absl/algorithm/container.h"
@@ -44,7 +46,10 @@ void BufferRawSink::Write(std::string_view v) {
     buffer_ = absl::c_copy(prefix, buffer_);
     size_ -= to_write;
   }
-  total_written_ += v.size();
+  // Saturate rather than wrapping around `size_t`, so callers such as
+  // `SpanPrintF` still detect overflow on 32-bit platforms.
+  total_written_ +=
+      std::min(v.size(), std::numeric_limits<size_t>::max() - total_written_);
 }
 
 void FILERawSink::Write(std::string_view v) {

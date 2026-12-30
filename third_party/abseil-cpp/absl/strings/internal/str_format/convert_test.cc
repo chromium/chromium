@@ -167,13 +167,13 @@ std::string Esc(wchar_t v) {
 }
 
 template <typename T>
-std::string Esc(const T &v) {
+std::string Esc(const T& v) {
   std::ostringstream oss;
   oss << v;
   return oss.str();
 }
 
-void StrAppendV(std::string *dst, const char *format, va_list ap) {
+void StrAppendV(std::string* dst, const char* format, va_list ap) {
   // First try with a small fixed size buffer
   static const int kSpaceLength = 1024;
   char space[kSpaceLength];
@@ -200,7 +200,7 @@ void StrAppendV(std::string *dst, const char *format, va_list ap) {
   // Increase the buffer size to the size requested by vsnprintf,
   // plus one for the closing \0.
   size_t length = static_cast<size_t>(result) + 1;
-  char *buf = new char[length];
+  char* buf = new char[length];
 
   // Restore the va_list before we use it again
   va_copy(backup_ap, ap);
@@ -215,7 +215,7 @@ void StrAppendV(std::string *dst, const char *format, va_list ap) {
 }
 
 ABSL_PRINTF_ATTRIBUTE(2, 3) void StrAppend(std::string*, const char*, ...);
-void StrAppend(std::string *out, const char *format, ...) {
+void StrAppend(std::string* out, const char* format, ...) {
   va_list ap;
   va_start(ap, format);
   StrAppendV(out, format, ap);
@@ -223,7 +223,7 @@ void StrAppend(std::string *out, const char *format, ...) {
 }
 
 ABSL_PRINTF_ATTRIBUTE(1, 2) std::string StrPrint(const char*, ...);
-std::string StrPrint(const char *format, ...) {
+std::string StrPrint(const char* format, ...) {
   va_list ap;
   va_start(ap, format);
   std::string result;
@@ -284,35 +284,29 @@ NativePrintfTraits VerifyNativeImplementationImpl() {
   return result;
 }
 
-const NativePrintfTraits &VerifyNativeImplementation() {
+const NativePrintfTraits& VerifyNativeImplementation() {
   static NativePrintfTraits native_traits = VerifyNativeImplementationImpl();
   return native_traits;
 }
 
 bool IsNativeHexFloatConversion(char f) { return f == 'a' || f == 'A'; }
 
-class FormatConvertTest : public ::testing::Test { };
+class FormatConvertTest : public ::testing::Test {};
 
 template <typename T>
 void TestStringConvert(const T& str) {
   const FormatArgImpl args[] = {FormatArgImpl(str)};
   struct Expectation {
-    const char *out;
-    const char *fmt;
+    const char* out;
+    const char* fmt;
   };
   const Expectation kExpect[] = {
-    {"hello",  "%1$s"      },
-    {"",       "%1$.s"     },
-    {"",       "%1$.0s"    },
-    {"h",      "%1$.1s"    },
-    {"he",     "%1$.2s"    },
-    {"hello",  "%1$.10s"   },
-    {" hello", "%1$6s"     },
-    {"   he",  "%1$5.2s"   },
-    {"he   ",  "%1$-5.2s"  },
-    {"hello ", "%1$-6.10s" },
+      {"hello", "%1$s"},       {"", "%1$.s"},        {"", "%1$.0s"},
+      {"h", "%1$.1s"},         {"he", "%1$.2s"},     {"hello", "%1$.10s"},
+      {" hello", "%1$6s"},     {"   he", "%1$5.2s"}, {"he   ", "%1$-5.2s"},
+      {"hello ", "%1$-6.10s"},
   };
-  for (const Expectation &e : kExpect) {
+  for (const Expectation& e : kExpect) {
     UntypedFormatSpecImpl format(e.fmt);
     EXPECT_EQ(e.out, FormatPack(format, absl::MakeSpan(args)));
   }
@@ -423,7 +417,7 @@ MATCHER_P(MatchesPointerString, ptr, "") {
 
 TEST_F(FormatConvertTest, Pointer) {
   static int x = 0;
-  const int *xp = &x;
+  const int* xp = &x;
   const int* inil = nullptr;
 
   using VoidF = void (*)();
@@ -431,29 +425,29 @@ TEST_F(FormatConvertTest, Pointer) {
   VoidF fnil = nullptr;
 
   char c = 'h';
-  char *mcp = &c;
-  const char *cp = "hi";
-  const char *cnil = nullptr;
+  char* mcp = &c;
+  const char* cp = "hi";
+  const char* cnil = nullptr;
   volatile char vc;
   volatile char* vcp = &vc;
   volatile char* vcnil = nullptr;
 
 #if GTEST_HAS_STD_WSTRING
   wchar_t wc = L'h';
-  wchar_t *mwcp = &wc;
-  const wchar_t *wcp = L"hi";
-  const wchar_t *wcnil = nullptr;
+  wchar_t* mwcp = &wc;
+  const wchar_t* wcp = L"hi";
+  const wchar_t* wcnil = nullptr;
   volatile wchar_t vwc;
-  volatile wchar_t *vwcp = &vwc;
-  volatile wchar_t *vwcnil = nullptr;
+  volatile wchar_t* vwcp = &vwc;
+  volatile wchar_t* vwcnil = nullptr;
 #endif  // GTEST_HAS_STD_WSTRING
 
   const FormatArgImpl args_array[] = {
       FormatArgImpl(xp),   FormatArgImpl(inil),   FormatArgImpl(fp),
-      FormatArgImpl(fnil), FormatArgImpl(mcp),     FormatArgImpl(cp),
-      FormatArgImpl(cnil),  FormatArgImpl(vcp),    FormatArgImpl(vcnil),
+      FormatArgImpl(fnil), FormatArgImpl(mcp),    FormatArgImpl(cp),
+      FormatArgImpl(cnil), FormatArgImpl(vcp),    FormatArgImpl(vcnil),
 #if GTEST_HAS_STD_WSTRING
-      FormatArgImpl(mwcp),  FormatArgImpl(wcp),   FormatArgImpl(wcnil),
+      FormatArgImpl(mwcp), FormatArgImpl(wcp),    FormatArgImpl(wcnil),
       FormatArgImpl(vwcp), FormatArgImpl(vwcnil),
 #endif  // GTEST_HAS_STD_WSTRING
   };
@@ -525,7 +519,7 @@ TEST_F(FormatConvertTest, Pointer) {
   // volatile wchar_t*
   EXPECT_THAT(
       FormatPack(UntypedFormatSpecImpl("%13$p"), args),
-      MatchesPointerString(reinterpret_cast<volatile const void *>(vwcp)));
+      MatchesPointerString(reinterpret_cast<volatile const void*>(vwcp)));
   // null volatile wchar_t*
   EXPECT_THAT(FormatPack(UntypedFormatSpecImpl("%14$p"), args),
               MatchesPointerString(nullptr));
@@ -548,7 +542,7 @@ TEST_F(FormatConvertTest, Enum) {
 }
 
 template <typename T>
-class TypedFormatConvertTest : public FormatConvertTest { };
+class TypedFormatConvertTest : public FormatConvertTest {};
 
 TYPED_TEST_SUITE_P(TypedFormatConvertTest);
 
@@ -558,8 +552,7 @@ std::vector<std::string> AllFlagCombinations() {
   for (size_t fsi = 0; fsi < (1ull << ArraySize(kFlags)); ++fsi) {
     std::string flag_set;
     for (size_t fi = 0; fi < ArraySize(kFlags); ++fi)
-      if (fsi & (1ull << fi))
-        flag_set += kFlags[fi];
+      if (fsi & (1ull << fi)) flag_set += kFlags[fi];
     result.push_back(flag_set);
   }
   return result;
@@ -599,11 +592,11 @@ TYPED_TEST_P(TypedFormatConvertTest, AllIntsWithFlags) {
     for (size_t ci = 0; ci < ArraySize(kConvChars); ++ci) {
       const char conv_char = kConvChars[ci];
       for (size_t fsi = 0; fsi < flag_sets.size(); ++fsi) {
-        const std::string &flag_set = flag_sets[fsi];
+        const std::string& flag_set = flag_sets[fsi];
         for (size_t wi = 0; wi < ArraySize(kWid); ++wi) {
-          const std::string &wid = kWid[wi];
+          const std::string& wid = kWid[wi];
           for (size_t pi = 0; pi < ArraySize(kPrec); ++pi) {
-            const std::string &prec = kPrec[pi];
+            const std::string& prec = kPrec[pi];
 
             const bool is_signed_conv = (conv_char == 'd' || conv_char == 'i');
             const bool is_unsigned_to_signed =
@@ -849,18 +842,18 @@ TEST_F(FormatConvertTest, Uint128) {
 
 template <typename Floating>
 void TestWithMultipleFormatsHelper(Floating tested_float) {
-  const NativePrintfTraits &native_traits = VerifyNativeImplementation();
+  const NativePrintfTraits& native_traits = VerifyNativeImplementation();
   // Reserve the space to ensure we don't allocate memory in the output itself.
   std::string str_format_result;
   str_format_result.reserve(1 << 20);
   std::string string_printf_result;
   string_printf_result.reserve(1 << 20);
 
-  const char *const kFormats[] = {
+  const char* const kFormats[] = {
       "%",  "%.3", "%8.5", "%500",   "%.5000", "%.60", "%.30",   "%03",
       "%+", "% ",  "%-10", "%#15.3", "%#.0",   "%.0",  "%1$*2$", "%1$.*2$"};
 
-  for (const char *fmt : kFormats) {
+  for (const char* fmt : kFormats) {
     for (char f : {'f', 'F',  //
                    'g', 'G',  //
                    'a', 'A',  //
@@ -877,36 +870,36 @@ void TestWithMultipleFormatsHelper(Floating tested_float) {
           std::fpclassify(tested_float) == FP_SUBNORMAL) {
         continue;
       }
-        int i = -10;
-        FormatArgImpl args[2] = {FormatArgImpl(tested_float), FormatArgImpl(i)};
-        UntypedFormatSpecImpl format(fmt_str);
+      int i = -10;
+      FormatArgImpl args[2] = {FormatArgImpl(tested_float), FormatArgImpl(i)};
+      UntypedFormatSpecImpl format(fmt_str);
 
-        string_printf_result.clear();
-        StrAppend(&string_printf_result, fmt_str.c_str(), tested_float, i);
-        str_format_result.clear();
+      string_printf_result.clear();
+      StrAppend(&string_printf_result, fmt_str.c_str(), tested_float, i);
+      str_format_result.clear();
 
-        {
-          AppendPack(&str_format_result, format, absl::MakeSpan(args));
-        }
+      {
+        AppendPack(&str_format_result, format, absl::MakeSpan(args));
+      }
 
-        // For values that we know won't match the standard library
-        // implementation we skip verification, but still run the algorithm to
-        // catch asserts/sanitizer bugs.
+      // For values that we know won't match the standard library
+      // implementation we skip verification, but still run the algorithm to
+      // catch asserts/sanitizer bugs.
 #ifdef _MSC_VER
-        // MSVC has a different rounding policy than us so we can't test our
-        // implementation against the native one there.
-        continue;
+      // MSVC has a different rounding policy than us so we can't test our
+      // implementation against the native one there.
+      continue;
 #elif defined(__APPLE__)
-        // Apple formats NaN differently (+nan) vs. (nan)
-        if (std::isnan(tested_float)) continue;
+      // Apple formats NaN differently (+nan) vs. (nan)
+      if (std::isnan(tested_float)) continue;
 #endif
-        // We use ASSERT_EQ here because failures are usually correlated and a
-        // bug would print way too many failed expectations causing the test
-        // to time out.
-        ASSERT_EQ(string_printf_result, str_format_result)
-            << fmt_str << " " << StrPrint("%.18g", tested_float) << " "
-            << StrPrint("%a", tested_float) << " "
-            << StrPrint("%.50f", tested_float);
+      // We use ASSERT_EQ here because failures are usually correlated and a
+      // bug would print way too many failed expectations causing the test
+      // to time out.
+      ASSERT_EQ(string_printf_result, str_format_result)
+          << fmt_str << " " << StrPrint("%.18g", tested_float) << " "
+          << StrPrint("%a", tested_float) << " "
+          << StrPrint("%.50f", tested_float);
     }
   }
 }
@@ -1048,7 +1041,7 @@ TEST_F(FormatConvertTest, ScientificZeroPadding) {
 
 TEST_F(FormatConvertTest, DoubleRound) {
   std::string s;
-  const auto format = [&](const char *fmt, double d) -> std::string & {
+  const auto format = [&](const char* fmt, double d) -> std::string& {
     s.clear();
     FormatArgImpl args[1] = {FormatArgImpl(d)};
     AppendPack(&s, UntypedFormatSpecImpl(fmt), absl::MakeSpan(args));
@@ -1165,14 +1158,13 @@ TEST_F(FormatConvertTest, DoubleRound) {
   EXPECT_EQ(format("%.10g", std::ldexp(1.0, -77)), "6.6174449e-24");
 
   // FormatGPositiveExpSlow: 2^130 has total_bits > 128.
-  EXPECT_EQ(format("%.10g", std::ldexp(1.0, 130)),
-            "1.361129468e+39");
+  EXPECT_EQ(format("%.10g", std::ldexp(1.0, 130)), "1.361129468e+39");
 }
 
 TEST_F(FormatConvertTest, DoubleRoundA) {
-  const NativePrintfTraits &native_traits = VerifyNativeImplementation();
+  const NativePrintfTraits& native_traits = VerifyNativeImplementation();
   std::string s;
-  const auto format = [&](const char *fmt, double d) -> std::string & {
+  const auto format = [&](const char* fmt, double d) -> std::string& {
     s.clear();
     FormatArgImpl args[1] = {FormatArgImpl(d)};
     AppendPack(&s, UntypedFormatSpecImpl(fmt), absl::MakeSpan(args));
@@ -1281,9 +1273,9 @@ TEST_F(FormatConvertTest, LongDoubleRoundA) {
     // leading digit will be formatted differently.
     return;
   }
-  const NativePrintfTraits &native_traits = VerifyNativeImplementation();
+  const NativePrintfTraits& native_traits = VerifyNativeImplementation();
   std::string s;
-  const auto format = [&](const char *fmt, long double d) -> std::string & {
+  const auto format = [&](const char* fmt, long double d) -> std::string& {
     s.clear();
     FormatArgImpl args[1] = {FormatArgImpl(d)};
     AppendPack(&s, UntypedFormatSpecImpl(fmt), absl::MakeSpan(args));
@@ -1370,7 +1362,7 @@ bool FormatWithNullSink(std::string_view fmt, const T&... a) {
 }
 
 TEST_F(FormatConvertTest, ExtremeWidthPrecision) {
-  for (const char *fmt : {"f"}) {
+  for (const char* fmt : {"f"}) {
     for (double d : {1e-100, 1.0, 1e100}) {
       constexpr int max = std::numeric_limits<int>::max();
       EXPECT_TRUE(FormatWithNullSink(std::string("%.*") + fmt, max, d));
@@ -1382,8 +1374,8 @@ TEST_F(FormatConvertTest, ExtremeWidthPrecision) {
 }
 
 TEST_F(FormatConvertTest, LongDouble) {
-  const NativePrintfTraits &native_traits = VerifyNativeImplementation();
-  const char *const kFormats[] = {"%",    "%.3", "%8.5", "%9",  "%.5000",
+  const NativePrintfTraits& native_traits = VerifyNativeImplementation();
+  const char* const kFormats[] = {"%",    "%.3", "%8.5", "%9",  "%.5000",
                                   "%.60", "%+",  "% ",   "%-10"};
 
   std::vector<long double> doubles = {
@@ -1418,7 +1410,7 @@ TEST_F(FormatConvertTest, LongDouble) {
   // might be out of range.
   doubles.push_back(std::strtold("-0xf.ffffffb5feafffbp-16324L", nullptr));
 
-  for (const char *fmt : kFormats) {
+  for (const char* fmt : kFormats) {
     for (char f : {'f', 'F',  //
                    'g', 'G',  //
                    'a', 'A',  //
@@ -1455,20 +1447,18 @@ TEST_F(FormatConvertTest, LongDouble) {
 }
 
 TEST_F(FormatConvertTest, IntAsDouble) {
-  const NativePrintfTraits &native_traits = VerifyNativeImplementation();
+  const NativePrintfTraits& native_traits = VerifyNativeImplementation();
   const int kMin = std::numeric_limits<int>::min();
   const int kMax = std::numeric_limits<int>::max();
-  const int ia[] = {
-    1, 2, 3, 123,
-    -1, -2, -3, -123,
-    0, kMax - 1, kMax, kMin + 1, kMin };
+  const int ia[] = {1,    2, 3,        123,  -1,       -2,  -3,
+                    -123, 0, kMax - 1, kMax, kMin + 1, kMin};
   for (const int fx : ia) {
     SCOPED_TRACE(fx);
     const FormatArgImpl args[] = {FormatArgImpl(fx)};
     struct Expectation {
       int line;
       std::string out;
-      const char *fmt;
+      const char* fmt;
     };
     const double dx = static_cast<double>(fx);
     std::vector<Expectation> expect = {
@@ -1481,7 +1471,7 @@ TEST_F(FormatConvertTest, IntAsDouble) {
       Expectation ex = {__LINE__, StrPrint("%12a", dx), "%12a"};
       expect.push_back(ex);
     }
-    for (const Expectation &e : expect) {
+    for (const Expectation& e : expect) {
       SCOPED_TRACE(e.line);
       SCOPED_TRACE(e.fmt);
       UntypedFormatSpecImpl format(e.fmt);
@@ -1539,7 +1529,7 @@ TEST_F(FormatConvertTest, GlibcHasCorrectTraits) {
     GTEST_SKIP() << "Test does not support this platform";
   }
 
-  const NativePrintfTraits &native_traits = VerifyNativeImplementation();
+  const NativePrintfTraits& native_traits = VerifyNativeImplementation();
   // If one of the following tests break then it is either because the above PP
   // macro guards failed to exclude a new platform (likely) or because something
   // has changed in the implementation of glibc sprintf float formatting

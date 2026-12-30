@@ -35,8 +35,8 @@
 
 #ifdef ABSL_INTERNAL_CORDZ_ENABLED
 
-using testing::Eq;
 using testing::AnyOf;
+using testing::Eq;
 
 namespace absl {
 ABSL_NAMESPACE_BEGIN

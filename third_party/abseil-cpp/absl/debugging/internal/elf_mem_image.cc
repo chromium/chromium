@@ -49,12 +49,12 @@ namespace {
 
 #if __SIZEOF_POINTER__ == 4
 const int kElfClass = ELFCLASS32;
-int ElfBind(const ElfW(Sym) *symbol) { return ELF32_ST_BIND(symbol->st_info); }
-int ElfType(const ElfW(Sym) *symbol) { return ELF32_ST_TYPE(symbol->st_info); }
+int ElfBind(const ElfW(Sym) * symbol) { return ELF32_ST_BIND(symbol->st_info); }
+int ElfType(const ElfW(Sym) * symbol) { return ELF32_ST_TYPE(symbol->st_info); }
 #elif __SIZEOF_POINTER__ == 8
 const int kElfClass = ELFCLASS64;
-int ElfBind(const ElfW(Sym) *symbol) { return ELF64_ST_BIND(symbol->st_info); }
-int ElfType(const ElfW(Sym) *symbol) { return ELF64_ST_TYPE(symbol->st_info); }
+int ElfBind(const ElfW(Sym) * symbol) { return ELF64_ST_BIND(symbol->st_info); }
+int ElfType(const ElfW(Sym) * symbol) { return ELF64_ST_TYPE(symbol->st_info); }
 #else
 const int kElfClass = -1;
 int ElfBind(const ElfW(Sym) *) {
@@ -71,11 +71,10 @@ int ElfType(const ElfW(Sym) *) {
 // This is just a simple arithmetic and a glorified cast.
 // Callers are responsible for bounds checking.
 template <typename T>
-const T *GetTableElement(const ElfW(Ehdr) * ehdr, ElfW(Off) table_offset,
+const T* GetTableElement(const ElfW(Ehdr) * ehdr, ElfW(Off) table_offset,
                          ElfW(Word) element_size, size_t index) {
-  return reinterpret_cast<const T*>(reinterpret_cast<const char *>(ehdr)
-                                    + table_offset
-                                    + index * element_size);
+  return reinterpret_cast<const T*>(reinterpret_cast<const char*>(ehdr) +
+                                    table_offset + index * element_size);
 }
 
 }  // namespace
@@ -84,7 +83,7 @@ const T *GetTableElement(const ElfW(Ehdr) * ehdr, ElfW(Off) table_offset,
 // unique address.
 const int ElfMemImage::kInvalidBaseSentinel = 0;
 
-ElfMemImage::ElfMemImage(const void *base) {
+ElfMemImage::ElfMemImage(const void* base) {
   ABSL_RAW_CHECK(base != kInvalidBase, "bad pointer");
   Init(base);
 }
@@ -96,70 +95,69 @@ const ElfW(Sym) * ElfMemImage::GetDynsym(uint32_t index) const {
   return dynsym_ + index;
 }
 
-const ElfW(Versym) *ElfMemImage::GetVersym(uint32_t index) const {
+const ElfW(Versym) * ElfMemImage::GetVersym(uint32_t index) const {
   ABSL_RAW_CHECK(index < GetNumSymbols(), "index out of range");
   return versym_ + index;
 }
 
-const ElfW(Phdr) *ElfMemImage::GetPhdr(int index) const {
+const ElfW(Phdr) * ElfMemImage::GetPhdr(int index) const {
   ABSL_RAW_CHECK(index >= 0 && index < ehdr_->e_phnum, "index out of range");
   return GetTableElement<ElfW(Phdr)>(ehdr_, ehdr_->e_phoff, ehdr_->e_phentsize,
                                      static_cast<size_t>(index));
 }
 
-const char *ElfMemImage::GetDynstr(ElfW(Word) offset) const {
+const char* ElfMemImage::GetDynstr(ElfW(Word) offset) const {
   ABSL_RAW_CHECK(offset < strsize_, "offset out of range");
   return dynstr_ + offset;
 }
 
-const void *ElfMemImage::GetSymAddr(const ElfW(Sym) *sym) const {
+const void* ElfMemImage::GetSymAddr(const ElfW(Sym) * sym) const {
   if (sym->st_shndx == SHN_UNDEF || sym->st_shndx >= SHN_LORESERVE) {
     // Symbol corresponds to "special" (e.g. SHN_ABS) section.
-    return reinterpret_cast<const void *>(sym->st_value);
+    return reinterpret_cast<const void*>(sym->st_value);
   }
   ABSL_RAW_CHECK(link_base_ < sym->st_value, "symbol out of range");
   return GetTableElement<char>(ehdr_, 0, 1, sym->st_value - link_base_);
 }
 
-const ElfW(Verdef) *ElfMemImage::GetVerdef(int index) const {
+const ElfW(Verdef) * ElfMemImage::GetVerdef(int index) const {
   ABSL_RAW_CHECK(0 <= index && static_cast<size_t>(index) <= verdefnum_,
                  "index out of range");
-  const ElfW(Verdef) *version_definition = verdef_;
+  const ElfW(Verdef)* version_definition = verdef_;
   while (version_definition->vd_ndx < index && version_definition->vd_next) {
-    const char *const version_definition_as_char =
-        reinterpret_cast<const char *>(version_definition);
-    version_definition =
-        reinterpret_cast<const ElfW(Verdef) *>(version_definition_as_char +
-                                               version_definition->vd_next);
+    const char* const version_definition_as_char =
+        reinterpret_cast<const char*>(version_definition);
+    version_definition = reinterpret_cast<const ElfW(Verdef)*>(
+        version_definition_as_char + version_definition->vd_next);
   }
   return version_definition->vd_ndx == index ? version_definition : nullptr;
 }
 
-const ElfW(Verdaux) *ElfMemImage::GetVerdefAux(
-    const ElfW(Verdef) *verdef) const {
-  return reinterpret_cast<const ElfW(Verdaux) *>(verdef+1);
+const ElfW(Verdaux) *  //
+    ElfMemImage::GetVerdefAux(const ElfW(Verdef) * verdef) const {
+  return reinterpret_cast<const ElfW(Verdaux)*>(verdef + 1);
 }
 
-const char *ElfMemImage::GetVerstr(ElfW(Word) offset) const {
+const char* ElfMemImage::GetVerstr(ElfW(Word) offset) const {
   ABSL_RAW_CHECK(offset < strsize_, "offset out of range");
   return dynstr_ + offset;
 }
 
-void ElfMemImage::Init(const void *base) {
-  ehdr_      = nullptr;
-  dynsym_    = nullptr;
-  dynstr_    = nullptr;
-  versym_    = nullptr;
-  verdef_    = nullptr;
+void ElfMemImage::Init(const void* base) {
+  ehdr_ = nullptr;
+  dynsym_ = nullptr;
+  dynstr_ = nullptr;
+  versym_ = nullptr;
+  verdef_ = nullptr;
   num_syms_ = 0;
-  strsize_   = 0;
+  strsize_ = 0;
   verdefnum_ = 0;
   // Sentinel: PT_LOAD .p_vaddr can't possibly be this.
   link_base_ = ~ElfW(Addr){0};  // NOLINT(readability/braces)
   if (!base) {
     return;
   }
-  const char *const base_as_char = reinterpret_cast<const char *>(base);
+  const char* const base_as_char = reinterpret_cast<const char*>(base);
   if (base_as_char[EI_MAG0] != ELFMAG0 || base_as_char[EI_MAG1] != ELFMAG1 ||
       base_as_char[EI_MAG2] != ELFMAG2 || base_as_char[EI_MAG3] != ELFMAG3) {
     assert(false);
@@ -191,10 +189,10 @@ void ElfMemImage::Init(const void *base) {
     }
   }
 
-  ehdr_ = reinterpret_cast<const ElfW(Ehdr) *>(base);
-  const ElfW(Phdr) *dynamic_program_header = nullptr;
+  ehdr_ = reinterpret_cast<const ElfW(Ehdr)*>(base);
+  const ElfW(Phdr)* dynamic_program_header = nullptr;
   for (int i = 0; i < ehdr_->e_phnum; ++i) {
-    const ElfW(Phdr) *const program_header = GetPhdr(i);
+    const ElfW(Phdr)* const program_header = GetPhdr(i);
     switch (program_header->p_type) {
       case PT_LOAD:
         if (!~link_base_) {
@@ -213,32 +211,32 @@ void ElfMemImage::Init(const void *base) {
     return;
   }
   ptrdiff_t relocation =
-      base_as_char - reinterpret_cast<const char *>(link_base_);
+      base_as_char - reinterpret_cast<const char*>(link_base_);
   ElfW(Dyn)* dynamic_entry = reinterpret_cast<ElfW(Dyn)*>(
       static_cast<intptr_t>(dynamic_program_header->p_vaddr) + relocation);
-  uint32_t *sysv_hash = nullptr;
-  uint32_t *gnu_hash = nullptr;
+  uint32_t* sysv_hash = nullptr;
+  uint32_t* gnu_hash = nullptr;
   for (; dynamic_entry->d_tag != DT_NULL; ++dynamic_entry) {
     const auto value =
         static_cast<intptr_t>(dynamic_entry->d_un.d_val) + relocation;
     switch (dynamic_entry->d_tag) {
       case DT_HASH:
-        sysv_hash = reinterpret_cast<uint32_t *>(value);
+        sysv_hash = reinterpret_cast<uint32_t*>(value);
         break;
       case DT_GNU_HASH:
-        gnu_hash = reinterpret_cast<uint32_t *>(value);
+        gnu_hash = reinterpret_cast<uint32_t*>(value);
         break;
       case DT_SYMTAB:
-        dynsym_ = reinterpret_cast<ElfW(Sym) *>(value);
+        dynsym_ = reinterpret_cast<ElfW(Sym)*>(value);
         break;
       case DT_STRTAB:
-        dynstr_ = reinterpret_cast<const char *>(value);
+        dynstr_ = reinterpret_cast<const char*>(value);
         break;
       case DT_VERSYM:
-        versym_ = reinterpret_cast<ElfW(Versym) *>(value);
+        versym_ = reinterpret_cast<ElfW(Versym)*>(value);
         break;
       case DT_VERDEF:
-        verdef_ = reinterpret_cast<ElfW(Verdef) *>(value);
+        verdef_ = reinterpret_cast<ElfW(Verdef)*>(value);
         break;
       case DT_VERDEFNUM:
         verdefnum_ = static_cast<size_t>(dynamic_entry->d_un.d_val);
@@ -267,7 +265,7 @@ void ElfMemImage::Init(const void *base) {
     uint32_t nbuckets = gnu_hash[0];
     // The buckets array is located after the header (4 uint32) and the bloom
     // filter (size_t array of gnu_hash[2] elements).
-    uint32_t *buckets = gnu_hash + 4 + sizeof(size_t) / 4 * gnu_hash[2];
+    uint32_t* buckets = gnu_hash + 4 + sizeof(size_t) / 4 * gnu_hash[2];
     // Find the chain of the last non-empty bucket.
     uint32_t idx = 0;
     for (uint32_t i = nbuckets; i > 0;) {
@@ -277,7 +275,7 @@ void ElfMemImage::Init(const void *base) {
     if (idx != 0) {
       // Find the last element of the chain, which has an odd value.
       // Add one to get the number of symbols.
-      uint32_t *chain = buckets + nbuckets - gnu_hash[1];
+      uint32_t* chain = buckets + nbuckets - gnu_hash[1];
       while (chain[idx++] % 2 == 0) {
       }
     }
@@ -285,10 +283,8 @@ void ElfMemImage::Init(const void *base) {
   }
 }
 
-bool ElfMemImage::LookupSymbol(const char *name,
-                               const char *version,
-                               int type,
-                               SymbolInfo *info_out) const {
+bool ElfMemImage::LookupSymbol(const char* name, const char* version, int type,
+                               SymbolInfo* info_out) const {
   for (const SymbolInfo& info : *this) {
     if (strcmp(info.name, name) == 0 && strcmp(info.version, version) == 0 &&
         ElfType(info.symbol) == type) {
@@ -301,12 +297,12 @@ bool ElfMemImage::LookupSymbol(const char *name,
   return false;
 }
 
-bool ElfMemImage::LookupSymbolByAddress(const void *address,
-                                        SymbolInfo *info_out) const {
+bool ElfMemImage::LookupSymbolByAddress(const void* address,
+                                        SymbolInfo* info_out) const {
   for (const SymbolInfo& info : *this) {
-    const char *const symbol_start =
-        reinterpret_cast<const char *>(info.address);
-    const char *const symbol_end = symbol_start + info.symbol->st_size;
+    const char* const symbol_start =
+        reinterpret_cast<const char*>(info.address);
+    const char* const symbol_end = symbol_start + info.symbol->st_size;
     if (symbol_start <= address && address < symbol_end) {
       if (info_out) {
         // Client wants to know details for that symbol (the usual case).
@@ -327,11 +323,11 @@ bool ElfMemImage::LookupSymbolByAddress(const void *address,
   return false;
 }
 
-ElfMemImage::SymbolIterator::SymbolIterator(const void *const image,
+ElfMemImage::SymbolIterator::SymbolIterator(const void* const image,
                                             uint32_t index)
     : index_(index), image_(image) {}
 
-const ElfMemImage::SymbolInfo *ElfMemImage::SymbolIterator::operator->() const {
+const ElfMemImage::SymbolInfo* ElfMemImage::SymbolIterator::operator->() const {
   return &info_;
 }
 
@@ -339,15 +335,15 @@ const ElfMemImage::SymbolInfo& ElfMemImage::SymbolIterator::operator*() const {
   return info_;
 }
 
-bool ElfMemImage::SymbolIterator::operator==(const SymbolIterator &rhs) const {
+bool ElfMemImage::SymbolIterator::operator==(const SymbolIterator& rhs) const {
   return this->image_ == rhs.image_ && this->index_ == rhs.index_;
 }
 
-bool ElfMemImage::SymbolIterator::operator!=(const SymbolIterator &rhs) const {
+bool ElfMemImage::SymbolIterator::operator!=(const SymbolIterator& rhs) const {
   return !(*this == rhs);
 }
 
-ElfMemImage::SymbolIterator &ElfMemImage::SymbolIterator::operator++() {
+ElfMemImage::SymbolIterator& ElfMemImage::SymbolIterator::operator++() {
   this->Update(1);
   return *this;
 }
@@ -363,7 +359,7 @@ ElfMemImage::SymbolIterator ElfMemImage::end() const {
 }
 
 void ElfMemImage::SymbolIterator::Update(uint32_t increment) {
-  const ElfMemImage *image = reinterpret_cast<const ElfMemImage *>(image_);
+  const ElfMemImage* image = reinterpret_cast<const ElfMemImage*>(image_);
   ABSL_RAW_CHECK(image->IsPresent() || increment == 0, "");
   if (!image->IsPresent()) {
     return;
@@ -373,17 +369,17 @@ void ElfMemImage::SymbolIterator::Update(uint32_t increment) {
     index_ = image->GetNumSymbols();
     return;
   }
-  const ElfW(Sym)    *symbol = image->GetDynsym(index_);
-  const ElfW(Versym) *version_symbol = image->GetVersym(index_);
+  const ElfW(Sym)* symbol = image->GetDynsym(index_);
+  const ElfW(Versym)* version_symbol = image->GetVersym(index_);
   ABSL_RAW_CHECK(symbol && version_symbol, "");
-  const char *const symbol_name = image->GetDynstr(symbol->st_name);
+  const char* const symbol_name = image->GetDynstr(symbol->st_name);
 #if defined(__NetBSD__)
   const int version_index = version_symbol->vs_vers & VERSYM_VERSION;
 #else
   const ElfW(Versym) version_index = version_symbol[0] & VERSYM_VERSION;
 #endif
-  const ElfW(Verdef) *version_definition = nullptr;
-  const char *version_name = "";
+  const ElfW(Verdef)* version_definition = nullptr;
+  const char* version_name = "";
   if (symbol->st_shndx == SHN_UNDEF) {
     // Undefined symbols reference DT_VERNEED, not DT_VERDEF, and
     // version_index could well be greater than verdefnum_, so calling
@@ -397,13 +393,13 @@ void ElfMemImage::SymbolIterator::Update(uint32_t increment) {
     ABSL_RAW_CHECK(
         version_definition->vd_cnt == 1 || version_definition->vd_cnt == 2,
         "wrong number of entries");
-    const ElfW(Verdaux) *version_aux = image->GetVerdefAux(version_definition);
+    const ElfW(Verdaux)* version_aux = image->GetVerdefAux(version_definition);
     version_name = image->GetVerstr(version_aux->vda_name);
   }
-  info_.name    = symbol_name;
+  info_.name = symbol_name;
   info_.version = version_name;
   info_.address = image->GetSymAddr(symbol);
-  info_.symbol  = symbol;
+  info_.symbol = symbol;
 }
 
 }  // namespace debugging_internal

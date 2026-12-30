@@ -92,10 +92,10 @@ struct AllocList {
     uintptr_t magic;
 
     // Pointer to parent arena.
-    LowLevelAlloc::Arena *arena;
+    LowLevelAlloc::Arena* arena;
 
     // Aligns regions to 0 mod 2*sizeof(void*).
-    void *dummy_for_alignment;
+    void* dummy_for_alignment;
   } header;
 
   // Next two fields: in unallocated blocks: freelist skiplist data
@@ -106,7 +106,7 @@ struct AllocList {
 
   // Actually has levels elements. The AllocList node may not have room
   // for all kMaxLevel entries. See max_fit in LLA_SkiplistLevels().
-  AllocList *next[kMaxLevel];
+  AllocList* next[kMaxLevel];
 };
 }  // namespace
 
@@ -128,7 +128,7 @@ static int IntLog2(size_t size, size_t base) {
 }
 
 // Return a random integer n:  p(n)=1/(2**n) if 1 <= n; p(n)=0 if n < 1.
-static int Random(uint32_t *state) {
+static int Random(uint32_t* state) {
   uint32_t r = *state;
   int result = 1;
   while ((((r = r * 1103515245 + 12345) >> 30) & 1) == 0) {
@@ -146,11 +146,11 @@ static int Random(uint32_t *state) {
 // term, so first-fit searches touch fewer nodes.  "level" is clipped so
 // level<kMaxLevel and next[level-1] will fit in the node.
 // 0 < LLA_SkiplistLevels(x,y,false) <= LLA_SkiplistLevels(x,y,true) < kMaxLevel
-static int LLA_SkiplistLevels(size_t size, size_t base, uint32_t *random) {
+static int LLA_SkiplistLevels(size_t size, size_t base, uint32_t* random) {
   // max_fit is the maximum number of levels that will fit in a node for the
   // given size.   We can't return more than max_fit, no matter what the
   // random number generator says.
-  size_t max_fit = (size - offsetof(AllocList, next)) / sizeof(AllocList *);
+  size_t max_fit = (size - offsetof(AllocList, next)) / sizeof(AllocList*);
   int level = IntLog2(size, base) + (random != nullptr ? Random(random) : 1);
   if (static_cast<size_t>(level) > max_fit) level = static_cast<int>(max_fit);
   if (level > kMaxLevel - 1) level = kMaxLevel - 1;
@@ -162,11 +162,11 @@ static int LLA_SkiplistLevels(size_t size, size_t base, uint32_t *random) {
 // For 0 <= i < head->levels, set prev[i] to "no_greater", where no_greater
 // points to the last element at level i in the AllocList less than *e, or is
 // head if no such element exists.
-static AllocList *LLA_SkiplistSearch(AllocList *head, AllocList *e,
-                                     AllocList **prev) {
-  AllocList *p = head;
+static AllocList* LLA_SkiplistSearch(AllocList* head, AllocList* e,
+                                     AllocList** prev) {
+  AllocList* p = head;
   for (int level = head->levels - 1; level >= 0; level--) {
-    for (AllocList *n; (n = p->next[level]) != nullptr && n < e; p = n) {
+    for (AllocList* n; (n = p->next[level]) != nullptr && n < e; p = n) {
     }
     prev[level] = p;
   }
@@ -176,8 +176,8 @@ static AllocList *LLA_SkiplistSearch(AllocList *head, AllocList *e,
 // Insert element *e into AllocList *head.  Set prev[] as LLA_SkiplistSearch.
 // Requires that e->levels be previously set by the caller (using
 // LLA_SkiplistLevels())
-static void LLA_SkiplistInsert(AllocList *head, AllocList *e,
-                               AllocList **prev) {
+static void LLA_SkiplistInsert(AllocList* head, AllocList* e,
+                               AllocList** prev) {
   LLA_SkiplistSearch(head, e, prev);
   for (; head->levels < e->levels; head->levels++) {  // extend prev pointers
     prev[head->levels] = head;                        // to all *e's levels
@@ -191,9 +191,9 @@ static void LLA_SkiplistInsert(AllocList *head, AllocList *e,
 // Remove element *e from AllocList *head.  Set prev[] as LLA_SkiplistSearch().
 // Requires that e->levels be previous set by the caller (using
 // LLA_SkiplistLevels())
-static void LLA_SkiplistDelete(AllocList *head, AllocList *e,
-                               AllocList **prev) {
-  AllocList *found = LLA_SkiplistSearch(head, e, prev);
+static void LLA_SkiplistDelete(AllocList* head, AllocList* e,
+                               AllocList** prev) {
+  AllocList* found = LLA_SkiplistSearch(head, e, prev);
   ABSL_RAW_CHECK(e == found, "element not in freelist");
   for (int i = 0; i != e->levels && prev[i]->next[i] == e; i++) {
     prev[i]->next[i] = e->next[i];
@@ -230,9 +230,9 @@ struct LowLevelAlloc::Arena {
 
 // ---------------------------------------------------------------
 // An async-signal-safe arena for LowLevelAlloc
-static std::atomic<base_internal::LowLevelAlloc::Arena *> g_sig_safe_arena;
+static std::atomic<base_internal::LowLevelAlloc::Arena*> g_sig_safe_arena;
 
-base_internal::LowLevelAlloc::Arena *SigSafeArena() {
+base_internal::LowLevelAlloc::Arena* SigSafeArena() {
   return g_sig_safe_arena.load(std::memory_order_acquire);
 }
 
@@ -242,9 +242,9 @@ void InitSigSafeArena() {
 #ifndef ABSL_LOW_LEVEL_ALLOC_ASYNC_SIGNAL_SAFE_MISSING
     flags |= base_internal::LowLevelAlloc::kAsyncSignalSafe;
 #endif
-    base_internal::LowLevelAlloc::Arena *new_arena =
+    base_internal::LowLevelAlloc::Arena* new_arena =
         base_internal::LowLevelAlloc::NewArena(flags);
-    base_internal::LowLevelAlloc::Arena *old_value = nullptr;
+    base_internal::LowLevelAlloc::Arena* old_value = nullptr;
     if (!g_sig_safe_arena.compare_exchange_strong(old_value, new_arena,
                                                   std::memory_order_release,
                                                   std::memory_order_relaxed)) {
@@ -284,17 +284,17 @@ void CreateGlobalArenas() {
 
 // Returns a global arena that does not call into hooks.  Used by NewArena()
 // when kCallMallocHook is not set.
-LowLevelAlloc::Arena *UnhookedArena() {
+LowLevelAlloc::Arena* UnhookedArena() {
   base_internal::LowLevelCallOnce(&create_globals_once, CreateGlobalArenas);
-  return reinterpret_cast<LowLevelAlloc::Arena *>(&unhooked_arena_storage);
+  return reinterpret_cast<LowLevelAlloc::Arena*>(&unhooked_arena_storage);
 }
 
 #ifndef ABSL_LOW_LEVEL_ALLOC_ASYNC_SIGNAL_SAFE_MISSING
 // Returns a global arena that is async-signal safe.  Used by NewArena() when
 // kAsyncSignalSafe is set.
-LowLevelAlloc::Arena *UnhookedAsyncSigSafeArena() {
+LowLevelAlloc::Arena* UnhookedAsyncSigSafeArena() {
   base_internal::LowLevelCallOnce(&create_globals_once, CreateGlobalArenas);
-  return reinterpret_cast<LowLevelAlloc::Arena *>(
+  return reinterpret_cast<LowLevelAlloc::Arena*>(
       &unhooked_async_sig_safe_arena_storage);
 }
 #endif
@@ -302,9 +302,9 @@ LowLevelAlloc::Arena *UnhookedAsyncSigSafeArena() {
 }  // namespace
 
 // Returns the default arena, as used by LowLevelAlloc::Alloc() and friends.
-LowLevelAlloc::Arena *LowLevelAlloc::DefaultArena() {
+LowLevelAlloc::Arena* LowLevelAlloc::DefaultArena() {
   base_internal::LowLevelCallOnce(&create_globals_once, CreateGlobalArenas);
-  return reinterpret_cast<LowLevelAlloc::Arena *>(&default_arena_storage);
+  return reinterpret_cast<LowLevelAlloc::Arena*>(&default_arena_storage);
 }
 
 // magic numbers to identify allocated and unallocated blocks
@@ -314,7 +314,7 @@ static const uintptr_t kMagicUnallocated = ~kMagicAllocated;
 namespace {
 class ABSL_SCOPED_LOCKABLE ArenaLock {
  public:
-  explicit ArenaLock(LowLevelAlloc::Arena *arena)
+  explicit ArenaLock(LowLevelAlloc::Arena* arena)
       ABSL_EXCLUSIVE_LOCK_FUNCTION(arena->mu)
       : arena_(arena) {
 #ifndef ABSL_LOW_LEVEL_ALLOC_ASYNC_SIGNAL_SAFE_MISSING
@@ -346,15 +346,15 @@ class ABSL_SCOPED_LOCKABLE ArenaLock {
   bool mask_valid_ = false;
   sigset_t mask_;  // old mask of blocked signals
 #endif
-  LowLevelAlloc::Arena *arena_;
-  ArenaLock(const ArenaLock &) = delete;
-  ArenaLock &operator=(const ArenaLock &) = delete;
+  LowLevelAlloc::Arena* arena_;
+  ArenaLock(const ArenaLock&) = delete;
+  ArenaLock& operator=(const ArenaLock&) = delete;
 };
 }  // namespace
 
 // create an appropriate magic number for an object at "ptr"
 // "magic" should be kMagicAllocated or kMagicUnallocated
-inline static uintptr_t Magic(uintptr_t magic, AllocList::Header *ptr) {
+inline static uintptr_t Magic(uintptr_t magic, AllocList::Header* ptr) {
   return magic ^ reinterpret_cast<uintptr_t>(ptr);
 }
 
@@ -398,8 +398,8 @@ LowLevelAlloc::Arena::Arena(uint32_t flags_value)
 }
 
 // L < meta_data_arena->mu
-LowLevelAlloc::Arena *LowLevelAlloc::NewArena(uint32_t flags) {
-  Arena *meta_data_arena = DefaultArena();
+LowLevelAlloc::Arena* LowLevelAlloc::NewArena(uint32_t flags) {
+  Arena* meta_data_arena = DefaultArena();
 #ifndef ABSL_LOW_LEVEL_ALLOC_ASYNC_SIGNAL_SAFE_MISSING
   if ((flags & LowLevelAlloc::kAsyncSignalSafe) != 0) {
     meta_data_arena = UnhookedAsyncSigSafeArena();
@@ -408,13 +408,13 @@ LowLevelAlloc::Arena *LowLevelAlloc::NewArena(uint32_t flags) {
       if ((flags & LowLevelAlloc::kCallMallocHook) == 0) {
     meta_data_arena = UnhookedArena();
   }
-  Arena *result =
+  Arena* result =
       new (AllocWithArena(sizeof(*result), meta_data_arena)) Arena(flags);
   return result;
 }
 
 // L < arena->mu, L < arena->arena->mu
-bool LowLevelAlloc::DeleteArena(Arena *arena) {
+bool LowLevelAlloc::DeleteArena(Arena* arena) {
   ABSL_RAW_CHECK(
       arena != nullptr && arena != DefaultArena() && arena != UnhookedArena(),
       "may not delete default arena");
@@ -424,7 +424,7 @@ bool LowLevelAlloc::DeleteArena(Arena *arena) {
     return false;
   }
   while (arena->freelist.next[0] != nullptr) {
-    AllocList *region = arena->freelist.next[0];
+    AllocList* region = arena->freelist.next[0];
     size_t size = region->header.size;
     arena->freelist.next[0] = region->next[0];
     ABSL_RAW_CHECK(
@@ -483,10 +483,10 @@ static inline uintptr_t RoundUp(uintptr_t addr, uintptr_t align) {
 // that the freelist is in the correct order, that it
 // consists of regions marked "unallocated", and that no two regions
 // are adjacent in memory (they should have been coalesced).
-static AllocList *Next(int i, AllocList *prev, LowLevelAlloc::Arena *arena)
+static AllocList* Next(int i, AllocList* prev, LowLevelAlloc::Arena* arena)
     ABSL_EXCLUSIVE_LOCKS_REQUIRED(arena->mu) {
   ABSL_RAW_CHECK(i < prev->levels, "too few levels in Next()");
-  AllocList *next = prev->next[i];
+  AllocList* next = prev->next[i];
   if (next != nullptr) {
     ABSL_RAW_CHECK(
         next->header.magic == Magic(kMagicUnallocated, &next->header),
@@ -494,8 +494,8 @@ static AllocList *Next(int i, AllocList *prev, LowLevelAlloc::Arena *arena)
     ABSL_RAW_CHECK(next->header.arena == arena, "bad arena pointer in Next()");
     if (prev != &arena->freelist) {
       ABSL_RAW_CHECK(prev < next, "unordered freelist");
-      ABSL_RAW_CHECK(reinterpret_cast<char *>(prev) + prev->header.size <
-                         reinterpret_cast<char *>(next),
+      ABSL_RAW_CHECK(reinterpret_cast<char*>(prev) + prev->header.size <
+                         reinterpret_cast<char*>(next),
                      "malformed freelist");
     }
   }
@@ -503,16 +503,16 @@ static AllocList *Next(int i, AllocList *prev, LowLevelAlloc::Arena *arena)
 }
 
 // Coalesce list item "a" with its successor if they are adjacent.
-static void Coalesce(AllocList *a) {
-  AllocList *n = a->next[0];
-  if (n != nullptr && reinterpret_cast<char *>(a) + a->header.size ==
-                          reinterpret_cast<char *>(n)) {
-    LowLevelAlloc::Arena *arena = a->header.arena;
+static void Coalesce(AllocList* a) {
+  AllocList* n = a->next[0];
+  if (n != nullptr && reinterpret_cast<char*>(a) + a->header.size ==
+                          reinterpret_cast<char*>(n)) {
+    LowLevelAlloc::Arena* arena = a->header.arena;
     arena->mu.AssertHeld();
     a->header.size += n->header.size;
     n->header.magic = 0;
     n->header.arena = nullptr;
-    AllocList *prev[kMaxLevel];
+    AllocList* prev[kMaxLevel];
     LLA_SkiplistDelete(&arena->freelist, n, prev);
     LLA_SkiplistDelete(&arena->freelist, a, prev);
     a->levels =
@@ -522,17 +522,17 @@ static void Coalesce(AllocList *a) {
 }
 
 // Adds block at location "v" to the free list
-static void AddToFreelist(void *v, LowLevelAlloc::Arena *arena)
+static void AddToFreelist(void* v, LowLevelAlloc::Arena* arena)
     ABSL_EXCLUSIVE_LOCKS_REQUIRED(arena->mu) {
-  AllocList *f = reinterpret_cast<AllocList *>(reinterpret_cast<char *>(v) -
-                                               sizeof(f->header));
+  AllocList* f = reinterpret_cast<AllocList*>(reinterpret_cast<char*>(v) -
+                                              sizeof(f->header));
   ABSL_RAW_CHECK(f->header.magic == Magic(kMagicAllocated, &f->header),
                  "bad magic number in AddToFreelist()");
   ABSL_RAW_CHECK(f->header.arena == arena,
                  "bad arena pointer in AddToFreelist()");
   f->levels =
       LLA_SkiplistLevels(f->header.size, arena->min_size, &arena->random);
-  AllocList *prev[kMaxLevel];
+  AllocList* prev[kMaxLevel];
   LLA_SkiplistInsert(&arena->freelist, f, prev);
   f->header.magic = Magic(kMagicUnallocated, &f->header);
   Coalesce(f);        // maybe coalesce with successor
@@ -541,11 +541,11 @@ static void AddToFreelist(void *v, LowLevelAlloc::Arena *arena)
 
 // Frees storage allocated by LowLevelAlloc::Alloc().
 // L < arena->mu
-void LowLevelAlloc::Free(void *v) {
+void LowLevelAlloc::Free(void* v) {
   if (v != nullptr) {
-    AllocList *f = reinterpret_cast<AllocList *>(reinterpret_cast<char *>(v) -
-                                                 sizeof(f->header));
-    LowLevelAlloc::Arena *arena = f->header.arena;
+    AllocList* f = reinterpret_cast<AllocList*>(reinterpret_cast<char*>(v) -
+                                                sizeof(f->header));
+    LowLevelAlloc::Arena* arena = f->header.arena;
     ArenaLock section(arena);
     AddToFreelist(v, arena);
     ABSL_RAW_CHECK(arena->allocation_count > 0, "nothing in arena to free");
@@ -556,10 +556,10 @@ void LowLevelAlloc::Free(void *v) {
 
 // allocates and returns a block of size bytes, to be freed with Free()
 // L < arena->mu
-static void *DoAllocWithArena(size_t request, LowLevelAlloc::Arena *arena) {
-  void *result = nullptr;
+static void* DoAllocWithArena(size_t request, LowLevelAlloc::Arena* arena) {
+  void* result = nullptr;
   if (request != 0) {
-    AllocList *s;  // will point to region that satisfies request
+    AllocList* s;  // will point to region that satisfies request
     ArenaLock section(arena);
     // round up with header
     size_t req_rnd =
@@ -568,7 +568,7 @@ static void *DoAllocWithArena(size_t request, LowLevelAlloc::Arena *arena) {
       // find the minimum levels that a block of this size must have
       int i = LLA_SkiplistLevels(req_rnd, arena->min_size, nullptr) - 1;
       if (i < arena->freelist.levels) {        // potential blocks exist
-        AllocList *before = &arena->freelist;  // predecessor of s
+        AllocList* before = &arena->freelist;  // predecessor of s
         while ((s = Next(i, before, arena)) != nullptr &&
                s->header.size < req_rnd) {
           before = s;
@@ -583,7 +583,7 @@ static void *DoAllocWithArena(size_t request, LowLevelAlloc::Arena *arena) {
       // mmap generous 64K chunks to decrease
       // the chances/impact of fragmentation:
       size_t new_pages_size = RoundUp(req_rnd, arena->pagesize * 16);
-      void *new_pages;
+      void* new_pages;
 #ifdef _WIN32
       new_pages = VirtualAlloc(nullptr, new_pages_size,
                                MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE);
@@ -619,20 +619,20 @@ static void *DoAllocWithArena(size_t request, LowLevelAlloc::Arena *arena) {
 #endif  // __linux__
 #endif  // _WIN32
       arena->mu.lock();
-      s = reinterpret_cast<AllocList *>(new_pages);
+      s = reinterpret_cast<AllocList*>(new_pages);
       s->header.size = new_pages_size;
       // Pretend the block is allocated; call AddToFreelist() to free it.
       s->header.magic = Magic(kMagicAllocated, &s->header);
       s->header.arena = arena;
       AddToFreelist(&s->levels, arena);  // insert new region into free list
     }
-    AllocList *prev[kMaxLevel];
+    AllocList* prev[kMaxLevel];
     LLA_SkiplistDelete(&arena->freelist, s, prev);  // remove from free list
     // s points to the first free region that's big enough
     if (CheckedAdd(req_rnd, arena->min_size) <= s->header.size) {
       // big enough to split
-      AllocList *n =
-          reinterpret_cast<AllocList *>(req_rnd + reinterpret_cast<char *>(s));
+      AllocList* n =
+          reinterpret_cast<AllocList*>(req_rnd + reinterpret_cast<char*>(s));
       n->header.size = s->header.size - req_rnd;
       n->header.magic = Magic(kMagicAllocated, &n->header);
       n->header.arena = arena;
@@ -649,14 +649,14 @@ static void *DoAllocWithArena(size_t request, LowLevelAlloc::Arena *arena) {
   return result;
 }
 
-void *LowLevelAlloc::Alloc(size_t request) {
-  void *result = DoAllocWithArena(request, DefaultArena());
+void* LowLevelAlloc::Alloc(size_t request) {
+  void* result = DoAllocWithArena(request, DefaultArena());
   return result;
 }
 
-void *LowLevelAlloc::AllocWithArena(size_t request, Arena *arena) {
+void* LowLevelAlloc::AllocWithArena(size_t request, Arena* arena) {
   ABSL_RAW_CHECK(arena != nullptr, "must pass a valid arena");
-  void *result = DoAllocWithArena(request, arena);
+  void* result = DoAllocWithArena(request, arena);
   return result;
 }
 

@@ -43,7 +43,7 @@ struct SpinLockWaitTransition {
 // where !trans[i].done, but continue waiting.
 //
 // Wakeups for threads blocked on SpinLockWait do not respect priorities.
-uint32_t SpinLockWait(std::atomic<uint32_t> *w, int n,
+uint32_t SpinLockWait(std::atomic<uint32_t>* w, int n,
                       const SpinLockWaitTransition trans[],
                       SchedulingMode scheduling_mode);
 
@@ -51,13 +51,13 @@ uint32_t SpinLockWait(std::atomic<uint32_t> *w, int n,
 // is true, wake all such threads. On some systems, this may be a no-op; on
 // those systems, threads calling SpinLockDelay() will always wake eventually
 // even if SpinLockWake() is never called.
-void SpinLockWake(std::atomic<uint32_t> *w, bool all);
+void SpinLockWake(std::atomic<uint32_t>* w, bool all);
 
 // Wait for an appropriate spin delay on iteration "loop" of a
 // spin loop on location *w, whose previously observed value was "value".
 // SpinLockDelay() may do nothing, may yield the CPU, may sleep a clock tick,
 // or may wait for a call to SpinLockWake(w).
-void SpinLockDelay(std::atomic<uint32_t> *w, uint32_t value, int loop,
+void SpinLockDelay(std::atomic<uint32_t>* w, uint32_t value, int loop,
                    base_internal::SchedulingMode scheduling_mode);
 
 // Helper used by AbslInternalSpinLockDelay.
@@ -75,20 +75,20 @@ ABSL_NAMESPACE_END
 // By changing our extension points to be extern "C", we dodge this
 // check.
 extern "C" {
-void ABSL_INTERNAL_C_SYMBOL(AbslInternalSpinLockWake)(std::atomic<uint32_t> *w,
+void ABSL_INTERNAL_C_SYMBOL(AbslInternalSpinLockWake)(std::atomic<uint32_t>* w,
                                                       bool all);
 void ABSL_INTERNAL_C_SYMBOL(AbslInternalSpinLockDelay)(
-    std::atomic<uint32_t> *w, uint32_t value, int loop,
+    std::atomic<uint32_t>* w, uint32_t value, int loop,
     absl::base_internal::SchedulingMode scheduling_mode);
 }
 
-inline void absl::base_internal::SpinLockWake(std::atomic<uint32_t> *w,
+inline void absl::base_internal::SpinLockWake(std::atomic<uint32_t>* w,
                                               bool all) {
   ABSL_INTERNAL_C_SYMBOL(AbslInternalSpinLockWake)(w, all);
 }
 
 inline void absl::base_internal::SpinLockDelay(
-    std::atomic<uint32_t> *w, uint32_t value, int loop,
+    std::atomic<uint32_t>* w, uint32_t value, int loop,
     absl::base_internal::SchedulingMode scheduling_mode) {
   ABSL_INTERNAL_C_SYMBOL(AbslInternalSpinLockDelay)
   (w, value, loop, scheduling_mode);

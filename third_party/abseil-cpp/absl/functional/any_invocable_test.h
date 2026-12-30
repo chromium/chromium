@@ -1015,8 +1015,7 @@ TYPED_TEST_P(AnyInvTestCombinatoric, SwapEmptyLhsEmptyRhs) {
     EXPECT_FALSE(static_cast<bool>(fun));
     EXPECT_FALSE(static_cast<bool>(other));
 
-    EXPECT_TRUE(
-        std::is_nothrow_swappable_v<AnyInvType>);
+    EXPECT_TRUE(std::is_nothrow_swappable_v<AnyInvType>);
   }
 
   // Member swap
@@ -1050,8 +1049,7 @@ TYPED_TEST_P(AnyInvTestCombinatoric, SwapEmptyLhsNonemptyRhs) {
 
     EXPECT_EQ(29, TypeParam::ToThisParam(fun)(7, 8, 9).value);
 
-    EXPECT_TRUE(
-        std::is_nothrow_swappable_v<AnyInvType>);
+    EXPECT_TRUE(std::is_nothrow_swappable_v<AnyInvType>);
   }
 
   // Member swap
@@ -1087,8 +1085,7 @@ TYPED_TEST_P(AnyInvTestCombinatoric, SwapNonemptyLhsEmptyRhs) {
 
     EXPECT_EQ(29, TypeParam::ToThisParam(other)(7, 8, 9).value);
 
-    EXPECT_TRUE(
-        std::is_nothrow_swappable_v<AnyInvType>);
+    EXPECT_TRUE(std::is_nothrow_swappable_v<AnyInvType>);
   }
 
   // Member swap
@@ -1125,8 +1122,7 @@ TYPED_TEST_P(AnyInvTestCombinatoric, SwapNonemptyLhsNonemptyRhs) {
     EXPECT_EQ(30, TypeParam::ToThisParam(fun)(7, 8, 9).value);
     EXPECT_EQ(29, TypeParam::ToThisParam(other)(7, 8, 9).value);
 
-    EXPECT_TRUE(
-        std::is_nothrow_swappable_v<AnyInvType>);
+    EXPECT_TRUE(std::is_nothrow_swappable_v<AnyInvType>);
   }
 
   // Member swap

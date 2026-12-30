@@ -27,7 +27,7 @@ ABSL_NAMESPACE_BEGIN
 namespace {
 
 // Return whether int *arg is true.
-bool IsDone(void *arg) { return *reinterpret_cast<bool *>(arg); }
+bool IsDone(void* arg) { return *reinterpret_cast<bool*>(arg); }
 
 }  // namespace
 

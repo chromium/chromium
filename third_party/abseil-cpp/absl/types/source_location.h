@@ -112,7 +112,7 @@ class
   static constexpr SourceLocation current(
       PrivateTag = PrivateTag{}, std::uint_least32_t line = __builtin_LINE(),
       const char*
-          absl_nonnull file_name = __builtin_FILE()) {
+      absl_nonnull file_name = __builtin_FILE()) {
     return SourceLocation(line, file_name);
   }
 #else
@@ -152,7 +152,7 @@ class
   constexpr SourceLocation(
       std::uint_least32_t line,
       const char*
-          absl_nonnull file_name)
+      absl_nonnull file_name)
       : line_(line), file_name_(file_name) {}
 
   // We would use [[maybe_unused]] here, but it doesn't work on all supported

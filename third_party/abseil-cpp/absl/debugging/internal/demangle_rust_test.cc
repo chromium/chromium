@@ -39,8 +39,8 @@ std::string ResultOfDemangling(const char* mangled, size_t buffer_size) {
     return "Failed parse";
   }
   if (buffer[buffer_size] != kCanaryCharacter) {
-    return "Buffer overrun by output: " + buffer.substr(0, buffer_size + 1)
-        + "...";
+    return "Buffer overrun by output: " + buffer.substr(0, buffer_size + 1) +
+           "...";
   }
   return buffer.data();  // Not buffer itself: this trims trailing padding.
 }
@@ -55,31 +55,31 @@ std::string ResultOfDemangling(const char* mangled, size_t buffer_size) {
 // We test first with excess space so that if the algorithm just computes the
 // wrong answer, it will be clear from the error log that the bounds checks are
 // unlikely to be the code at fault.
-#define EXPECT_DEMANGLING(mangled, plaintext) \
-  do { \
-    [] { \
+#define EXPECT_DEMANGLING(mangled, plaintext)                     \
+  do {                                                            \
+    [] {                                                          \
       constexpr size_t plenty_of_space = sizeof(plaintext) + 128; \
-      constexpr size_t just_enough_space = sizeof(plaintext); \
-      constexpr size_t one_byte_too_few = sizeof(plaintext) - 1; \
-      const char* expected_plaintext = plaintext; \
-      const char* expected_error = "Failed parse"; \
-      ASSERT_EQ(ResultOfDemangling(mangled, plenty_of_space), \
-                expected_plaintext); \
-      ASSERT_EQ(ResultOfDemangling(mangled, just_enough_space), \
-                expected_plaintext); \
-      ASSERT_EQ(ResultOfDemangling(mangled, one_byte_too_few), \
-                expected_error); \
-    }(); \
+      constexpr size_t just_enough_space = sizeof(plaintext);     \
+      constexpr size_t one_byte_too_few = sizeof(plaintext) - 1;  \
+      const char* expected_plaintext = plaintext;                 \
+      const char* expected_error = "Failed parse";                \
+      ASSERT_EQ(ResultOfDemangling(mangled, plenty_of_space),     \
+                expected_plaintext);                              \
+      ASSERT_EQ(ResultOfDemangling(mangled, just_enough_space),   \
+                expected_plaintext);                              \
+      ASSERT_EQ(ResultOfDemangling(mangled, one_byte_too_few),    \
+                expected_error);                                  \
+    }();                                                          \
   } while (0)
 
 // Tests that DemangleRustSymbolEncoding rejects the given input (typically, a
 // truncation of a real Rust symbol name).
-#define EXPECT_DEMANGLING_FAILS(mangled) \
-    do { \
-      constexpr size_t plenty_of_space = 1024; \
-      const char* expected_error = "Failed parse"; \
-      EXPECT_EQ(ResultOfDemangling(mangled, plenty_of_space), expected_error); \
-    } while (0)
+#define EXPECT_DEMANGLING_FAILS(mangled)                                     \
+  do {                                                                       \
+    constexpr size_t plenty_of_space = 1024;                                 \
+    const char* expected_error = "Failed parse";                             \
+    EXPECT_EQ(ResultOfDemangling(mangled, plenty_of_space), expected_error); \
+  } while (0)
 
 // Piping grep -C 1 _R demangle_test.cc into your favorite c++filt
 // implementation allows you to verify that the goldens below are reasonable.
@@ -90,8 +90,8 @@ TEST(DemangleRust, EmptyDemangling) {
 
 TEST(DemangleRust, FunctionAtCrateLevel) {
   EXPECT_DEMANGLING("_RNvC10crate_name9func_name", "crate_name::func_name");
-  EXPECT_DEMANGLING(
-      "_RNvCs09azAZ_10crate_name9func_name", "crate_name::func_name");
+  EXPECT_DEMANGLING("_RNvCs09azAZ_10crate_name9func_name",
+                    "crate_name::func_name");
 }
 
 TEST(DemangleRust, TruncationsOfFunctionAtCrateLevel) {
@@ -137,9 +137,8 @@ TEST(DemangleRust, FunctionInFunction) {
 }
 
 TEST(DemangleRust, ClosureInFunction) {
-  EXPECT_DEMANGLING(
-      "_RNCNvCs09azAZ_10crate_name9func_name0",
-      "crate_name::func_name::{closure#0}");
+  EXPECT_DEMANGLING("_RNCNvCs09azAZ_10crate_name9func_name0",
+                    "crate_name::func_name::{closure#0}");
   EXPECT_DEMANGLING(
       "_RNCNvCs09azAZ_10crate_name9func_name0Cs123_12client_crate",
       "crate_name::func_name::{closure#0}");
@@ -229,9 +228,8 @@ TEST(DemangleRust, NestedUppercaseNamespaces) {
 }
 
 TEST(DemangleRust, TraitDefinition) {
-  EXPECT_DEMANGLING(
-      "_RNvYNtC7crate_a9my_structNtC7crate_b8my_trait1f",
-      "<crate_a::my_struct as crate_b::my_trait>::f");
+  EXPECT_DEMANGLING("_RNvYNtC7crate_a9my_structNtC7crate_b8my_trait1f",
+                    "<crate_a::my_struct as crate_b::my_trait>::f");
 }
 
 TEST(DemangleRust, BasicTypeNames) {
@@ -366,22 +364,23 @@ TEST(DemangleRust, ConstBackrefsDoNotRecurseDuringSilence) {
 
 TEST(DemangleRust, ReturnFromBackrefToInputPosition256) {
   // Show that we can resume at input positions that don't fit into a byte.
-  EXPECT_DEMANGLING("_RNvYNtC1c238very_long_type_"
-                    "ABCDEFGHIJabcdefghijABCDEFGHIJabcdefghij"
-                    "ABCDEFGHIJabcdefghijABCDEFGHIJabcdefghij"
-                    "ABCDEFGHIJabcdefghijABCDEFGHIJabcdefghij"
-                    "ABCDEFGHIJabcdefghijABCDEFGHIJabcdefghij"
-                    "ABCDEFGHIJabcdefghijABCDEFGHIJabcdefghij"
-                    "ABCDEFGHIJabcdefghijABC"
-                    "NtB4_1t1f",
-                    "<c::very_long_type_"
-                    "ABCDEFGHIJabcdefghijABCDEFGHIJabcdefghij"
-                    "ABCDEFGHIJabcdefghijABCDEFGHIJabcdefghij"
-                    "ABCDEFGHIJabcdefghijABCDEFGHIJabcdefghij"
-                    "ABCDEFGHIJabcdefghijABCDEFGHIJabcdefghij"
-                    "ABCDEFGHIJabcdefghijABCDEFGHIJabcdefghij"
-                    "ABCDEFGHIJabcdefghijABC"
-                    " as c::t>::f");
+  EXPECT_DEMANGLING(
+      "_RNvYNtC1c238very_long_type_"
+      "ABCDEFGHIJabcdefghijABCDEFGHIJabcdefghij"
+      "ABCDEFGHIJabcdefghijABCDEFGHIJabcdefghij"
+      "ABCDEFGHIJabcdefghijABCDEFGHIJabcdefghij"
+      "ABCDEFGHIJabcdefghijABCDEFGHIJabcdefghij"
+      "ABCDEFGHIJabcdefghijABCDEFGHIJabcdefghij"
+      "ABCDEFGHIJabcdefghijABC"
+      "NtB4_1t1f",
+      "<c::very_long_type_"
+      "ABCDEFGHIJabcdefghijABCDEFGHIJabcdefghij"
+      "ABCDEFGHIJabcdefghijABCDEFGHIJabcdefghij"
+      "ABCDEFGHIJabcdefghijABCDEFGHIJabcdefghij"
+      "ABCDEFGHIJabcdefghijABCDEFGHIJabcdefghij"
+      "ABCDEFGHIJabcdefghijABCDEFGHIJabcdefghij"
+      "ABCDEFGHIJabcdefghijABC"
+      " as c::t>::f");
 }
 
 TEST(DemangleRust, EmptyGenericArgs) {
@@ -546,15 +545,13 @@ TEST(DemangleRust, Unsafe) {
 TEST(DemangleRust, Binder) {
   EXPECT_DEMANGLING(
       // <for<'a> fn(&'a i32) -> &'a i32 as c::t>::f
-      "_RNvYFG_RL0_lEB5_NtC1c1t1f",
-      "<fn... as c::t>::f");
+      "_RNvYFG_RL0_lEB5_NtC1c1t1f", "<fn... as c::t>::f");
 }
 
 TEST(DemangleRust, AllFnSigFeaturesInOrder) {
   EXPECT_DEMANGLING(
       // <for<'a> unsafe extern "C" fn(&'a i32) -> &'a i32 as c::t>::f
-      "_RNvYFG_UKCRL0_lEB8_NtC1c1t1f",
-      "<fn... as c::t>::f");
+      "_RNvYFG_UKCRL0_lEB8_NtC1c1t1f", "<fn... as c::t>::f");
 }
 
 TEST(DemangleRust, LifetimeInGenericArgs) {
@@ -565,13 +562,11 @@ TEST(DemangleRust, LifetimeInGenericArgs) {
 TEST(DemangleRust, EmptyDynTrait) {
   // This shouldn't happen, but the grammar allows it and existing demanglers
   // accept it.
-  EXPECT_DEMANGLING("_RNvYDEL_NtC1c1t1f",
-                    "<dyn  as c::t>::f");
+  EXPECT_DEMANGLING("_RNvYDEL_NtC1c1t1f", "<dyn  as c::t>::f");
 }
 
 TEST(DemangleRust, SimpleDynTrait) {
-  EXPECT_DEMANGLING("_RNvYDNtC1c1tEL_NtC1d1u1f",
-                    "<dyn c::t as d::u>::f");
+  EXPECT_DEMANGLING("_RNvYDNtC1c1tEL_NtC1d1u1f", "<dyn c::t as d::u>::f");
 }
 
 TEST(DemangleRust, DynTraitWithOneAssociatedType) {
@@ -583,14 +578,12 @@ TEST(DemangleRust, DynTraitWithOneAssociatedType) {
 TEST(DemangleRust, DynTraitWithTwoAssociatedTypes) {
   EXPECT_DEMANGLING(
       // <dyn c::t<x = i32, y = u32> as d::u>::f
-      "_RNvYDNtC1c1tp1xlp1ymEL_NtC1d1u1f",
-      "<dyn c::t<> as d::u>::f");
+      "_RNvYDNtC1c1tp1xlp1ymEL_NtC1d1u1f", "<dyn c::t<> as d::u>::f");
 }
 
 TEST(DemangleRust, DynTraitPlusAutoTrait) {
-  EXPECT_DEMANGLING(
-      "_RNvYDNtC1c1tNtNtC3std6marker4SendEL_NtC1d1u1f",
-      "<dyn c::t + std::marker::Send as d::u>::f");
+  EXPECT_DEMANGLING("_RNvYDNtC1c1tNtNtC3std6marker4SendEL_NtC1d1u1f",
+                    "<dyn c::t + std::marker::Send as d::u>::f");
 }
 
 TEST(DemangleRust, DynTraitPlusTwoAutoTraits) {
@@ -602,8 +595,7 @@ TEST(DemangleRust, DynTraitPlusTwoAutoTraits) {
 TEST(DemangleRust, HigherRankedDynTrait) {
   EXPECT_DEMANGLING(
       // <dyn for<'a> c::t::<&'a i32> as d::u>::f
-      "_RNvYDG_INtC1c1tRL0_lEEL_NtC1d1u1f",
-      "<dyn c::t::<> as d::u>::f");
+      "_RNvYDG_INtC1c1tRL0_lEEL_NtC1d1u1f", "<dyn c::t::<> as d::u>::f");
 }
 
 }  // namespace

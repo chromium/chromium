@@ -369,11 +369,10 @@ TEST(HashtablezSamplerTest, Sample) {
   int64_t total = 0;
   double sample_rate = 0.0;
   for (int i = 0; i < 1000000; ++i) {
-    HashtablezInfoHandle h =
-        SampleForTesting(test_element_size,
-                         /*key_size=*/test_key_size,
-                         /*value_size=*/test_value_size,
-                         /*soo_capacity=*/0);
+    HashtablezInfoHandle h = SampleForTesting(test_element_size,
+                                              /*key_size=*/test_key_size,
+                                              /*value_size=*/test_value_size,
+                                              /*soo_capacity=*/0);
 
     ++total;
     if (h.IsSampled()) {
@@ -426,7 +425,6 @@ TEST(HashtablezSamplerTest, Handle) {
 }
 #endif
 
-
 TEST(HashtablezSamplerTest, Registration) {
   HashtablezSampler sampler;
   auto* info1 = Register(&sampler, 1);
@@ -474,49 +472,49 @@ TEST(HashtablezSamplerTest, MultiThreaded) {
     const size_t elt_size = 10 + i % 2;
     const size_t key_size = 12 + i % 4;
     const size_t value_size = 13 + i % 5;
-    pool.Schedule([&sampler, &stop, sampling_stride, elt_size, key_size,
-                   value_size]() {
-      absl::InsecureBitGen gen;
+    pool.Schedule(
+        [&sampler, &stop, sampling_stride, elt_size, key_size, value_size]() {
+          absl::InsecureBitGen gen;
 
-      std::vector<HashtablezInfo*> infoz;
-      while (!stop.HasBeenNotified()) {
-        if (infoz.empty()) {
-          infoz.push_back(sampler.Register(sampling_stride, elt_size,
-                                           /*key_size=*/key_size,
-                                           /*value_size=*/value_size,
-                                           /*soo_capacity=*/0));
-        }
-        switch (std::uniform_int_distribution<>(0, 2)(gen)) {
-          case 0: {
-            infoz.push_back(sampler.Register(sampling_stride, elt_size,
-                                             /*key_size=*/key_size,
-                                             /*value_size=*/value_size,
+          std::vector<HashtablezInfo*> infoz;
+          while (!stop.HasBeenNotified()) {
+            if (infoz.empty()) {
+              infoz.push_back(sampler.Register(sampling_stride, elt_size,
+                                               /*key_size=*/key_size,
+                                               /*value_size=*/value_size,
+                                               /*soo_capacity=*/0));
+            }
+            switch (std::uniform_int_distribution<>(0, 2)(gen)) {
+              case 0: {
+                infoz.push_back(sampler.Register(sampling_stride, elt_size,
+                                                 /*key_size=*/key_size,
+                                                 /*value_size=*/value_size,
 
-                                             /*soo_capacity=*/0));
-            break;
+                                                 /*soo_capacity=*/0));
+                break;
+              }
+              case 1: {
+                size_t p =
+                    std::uniform_int_distribution<>(0, infoz.size() - 1)(gen);
+                HashtablezInfo* info = infoz[p];
+                infoz[p] = infoz.back();
+                infoz.pop_back();
+                EXPECT_EQ(info->weight, sampling_stride);
+                sampler.Unregister(info);
+                break;
+              }
+              case 2: {
+                absl::Duration oldest = absl::ZeroDuration();
+                EXPECT_EQ(sampler.Iterate([&](const HashtablezInfo& info) {
+                  oldest = std::max(oldest, absl::Now() - info.create_time);
+                }),
+                          0);
+                ASSERT_GE(oldest, absl::ZeroDuration());
+                break;
+              }
+            }
           }
-          case 1: {
-            size_t p =
-                std::uniform_int_distribution<>(0, infoz.size() - 1)(gen);
-            HashtablezInfo* info = infoz[p];
-            infoz[p] = infoz.back();
-            infoz.pop_back();
-            EXPECT_EQ(info->weight, sampling_stride);
-            sampler.Unregister(info);
-            break;
-          }
-          case 2: {
-            absl::Duration oldest = absl::ZeroDuration();
-            EXPECT_EQ(sampler.Iterate([&](const HashtablezInfo& info) {
-              oldest = std::max(oldest, absl::Now() - info.create_time);
-            }),
-                      0);
-            ASSERT_GE(oldest, absl::ZeroDuration());
-            break;
-          }
-        }
-      }
-    });
+        });
   }
   // The threads will hammer away.  Give it a little bit of time for tsan to
   // spot errors.

@@ -78,7 +78,7 @@ static const int kMaxBytes = 10;
 // We use assert()s instead of DCHECK()s -- this is too low level
 // for DCHECK().
 
-static int CountPushInstructions(const unsigned char *const addr) {
+static int CountPushInstructions(const unsigned char* const addr) {
   int result = 0;
   for (int i = 0; i < kMaxBytes; ++i) {
     if (addr[i] == 0x89) {
@@ -117,17 +117,17 @@ static const int kMaxFrameBytes = 100000;
 // Stack end to use when we don't know the actual stack end
 // (effectively just the end of address space).
 constexpr uintptr_t kUnknownStackEnd =
-    std::numeric_limits<size_t>::max() - sizeof(void *);
+    std::numeric_limits<size_t>::max() - sizeof(void*);
 
 // Returns the stack frame pointer from signal context, 0 if unknown.
 // vuc is a ucontext_t *.  We use void* to avoid the use
 // of ucontext_t on non-POSIX systems.
-static uintptr_t GetFP(const void *vuc) {
+static uintptr_t GetFP(const void* vuc) {
 #if !defined(__linux__)
   static_cast<void>(vuc);  // Avoid an unused argument compiler warning.
 #else
   if (vuc != nullptr) {
-    auto *uc = reinterpret_cast<const ucontext_t *>(vuc);
+    auto* uc = reinterpret_cast<const ucontext_t*>(vuc);
 #if defined(__i386__)
     const auto bp = uc->uc_mcontext.gregs[REG_EBP];
     const auto sp = uc->uc_mcontext.gregs[REG_ESP];
@@ -162,13 +162,14 @@ static uintptr_t GetFP(const void *vuc) {
 // stackframe, or return null if no stackframe can be found. Perform sanity
 // checks (the strictness of which is controlled by the boolean parameter
 // "STRICT_UNWINDING") to reduce the chance that a bad pointer is returned.
+//
+// Disable sanitizers as this function may read random elements from stack.
 template <bool STRICT_UNWINDING, bool WITH_CONTEXT>
-ABSL_ATTRIBUTE_NO_SANITIZE_ADDRESS  // May read random elements from stack.
-ABSL_ATTRIBUTE_NO_SANITIZE_MEMORY   // May read random elements from stack.
-ABSL_ATTRIBUTE_NO_SANITIZE_THREAD   // May read random elements from stack.
-static void **NextStackFrame(void **old_fp, const void *uc,
-                             size_t stack_low, size_t stack_high) {
-  void **new_fp = (void **)*old_fp;
+ABSL_ATTRIBUTE_NO_SANITIZE_ADDRESS ABSL_ATTRIBUTE_NO_SANITIZE_MEMORY
+    ABSL_ATTRIBUTE_NO_SANITIZE_THREAD static void**
+    NextStackFrame(void** old_fp, const void* uc, size_t stack_low,
+                   size_t stack_high) {
+  void** new_fp = (void**)*old_fp;
 
 #if defined(__linux__) && defined(__i386__)
   if (WITH_CONTEXT && uc != nullptr) {
@@ -178,8 +179,8 @@ static void **NextStackFrame(void **old_fp, const void *uc,
     static int num_push_instructions = -1;  // Sentinel: not computed yet.
     // Initialize with sentinel value: __kernel_rt_sigreturn can not possibly
     // be there.
-    static const unsigned char *kernel_rt_sigreturn_address = nullptr;
-    static const unsigned char *kernel_vsyscall_address = nullptr;
+    static const unsigned char* kernel_rt_sigreturn_address = nullptr;
+    static const unsigned char* kernel_vsyscall_address = nullptr;
     if (num_push_instructions == -1) {
 #ifdef ABSL_HAVE_VDSO_SUPPORT
       absl::debugging_internal::VDSOSupport vdso;
@@ -198,47 +199,44 @@ static void **NextStackFrame(void **old_fp, const void *uc,
           assert(false && "VDSO is present, but doesn't have expected symbols");
           num_push_instructions = 0;
         } else {
-          kernel_rt_sigreturn_address =
-              reinterpret_cast<const unsigned char *>(
-                  rt_sigreturn_symbol_info.address);
-          kernel_vsyscall_address =
-              reinterpret_cast<const unsigned char *>(
-                  vsyscall_symbol_info.address);
+          kernel_rt_sigreturn_address = reinterpret_cast<const unsigned char*>(
+              rt_sigreturn_symbol_info.address);
+          kernel_vsyscall_address = reinterpret_cast<const unsigned char*>(
+              vsyscall_symbol_info.address);
           num_push_instructions =
               CountPushInstructions(kernel_vsyscall_address);
         }
       } else {
         num_push_instructions = 0;
       }
-#else  // ABSL_HAVE_VDSO_SUPPORT
+#else   // ABSL_HAVE_VDSO_SUPPORT
       num_push_instructions = 0;
 #endif  // ABSL_HAVE_VDSO_SUPPORT
     }
     if (num_push_instructions != 0 && kernel_rt_sigreturn_address != nullptr &&
         old_fp[1] == kernel_rt_sigreturn_address) {
-      const ucontext_t *ucv = static_cast<const ucontext_t *>(uc);
+      const ucontext_t* ucv = static_cast<const ucontext_t*>(uc);
       // This kernel does not use frame pointer in its VDSO code,
       // and so %ebp is not suitable for unwinding.
-      void **const reg_ebp =
-          reinterpret_cast<void **>(ucv->uc_mcontext.gregs[REG_EBP]);
-      const unsigned char *const reg_eip =
-          reinterpret_cast<unsigned char *>(ucv->uc_mcontext.gregs[REG_EIP]);
+      void** const reg_ebp =
+          reinterpret_cast<void**>(ucv->uc_mcontext.gregs[REG_EBP]);
+      const unsigned char* const reg_eip =
+          reinterpret_cast<unsigned char*>(ucv->uc_mcontext.gregs[REG_EIP]);
       if (new_fp == reg_ebp && kernel_vsyscall_address <= reg_eip &&
           reg_eip - kernel_vsyscall_address < kMaxBytes) {
         // We "stepped up" to __kernel_vsyscall, but %ebp is not usable.
         // Restore from 'ucv' instead.
-        void **const reg_esp =
-            reinterpret_cast<void **>(ucv->uc_mcontext.gregs[REG_ESP]);
+        void** const reg_esp =
+            reinterpret_cast<void**>(ucv->uc_mcontext.gregs[REG_ESP]);
         // Check that alleged %esp is not null and is reasonably aligned.
-        if (reg_esp &&
-            ((uintptr_t)reg_esp & (sizeof(reg_esp) - 1)) == 0) {
+        if (reg_esp && ((uintptr_t)reg_esp & (sizeof(reg_esp) - 1)) == 0) {
           // Check that alleged %esp is actually readable. This is to prevent
           // "double fault" in case we hit the first fault due to e.g. stack
           // corruption.
-          void *const reg_esp2 = reg_esp[num_push_instructions - 1];
+          void* const reg_esp2 = reg_esp[num_push_instructions - 1];
           if (AddressIsReadable(reg_esp2)) {
             // Alleged %esp is readable, use it for further unwinding.
-            new_fp = reinterpret_cast<void **>(reg_esp2);
+            new_fp = reinterpret_cast<void**>(reg_esp2);
           }
         }
       }
@@ -304,7 +302,7 @@ static void **NextStackFrame(void **old_fp, const void *uc,
     if (new_fp == old_fp) return nullptr;
   }
 
-  if (new_fp_u & (sizeof(void *) - 1)) return nullptr;
+  if (new_fp_u & (sizeof(void*) - 1)) return nullptr;
 #ifdef __i386__
   // On 32-bit machines, the stack pointer can be very close to
   // 0xffffffff, so we explicitly check for a pointer into the
@@ -332,28 +330,26 @@ static void **NextStackFrame(void **old_fp, const void *uc,
   return new_fp;
 }
 
+// Disable sanitizers as this function may read random elements from stack.
 template <bool IS_STACK_FRAMES, bool IS_WITH_CONTEXT>
-ABSL_ATTRIBUTE_NO_SANITIZE_ADDRESS  // May read random elements from stack.
-ABSL_ATTRIBUTE_NO_SANITIZE_MEMORY   // May read random elements from stack.
-ABSL_ATTRIBUTE_NO_SANITIZE_THREAD   // May read random elements from stack.
-ABSL_ATTRIBUTE_NOINLINE
-static int UnwindImpl(void **result, uintptr_t *frames, int *sizes,
-                      int max_depth, int skip_count, const void *ucp,
-                      int *min_dropped_frames) {
+ABSL_ATTRIBUTE_NO_SANITIZE_ADDRESS ABSL_ATTRIBUTE_NO_SANITIZE_MEMORY
+    ABSL_ATTRIBUTE_NO_SANITIZE_THREAD ABSL_ATTRIBUTE_NOINLINE static int
+    UnwindImpl(void** result, uintptr_t* frames, int* sizes, int max_depth,
+               int skip_count, const void* ucp, int* min_dropped_frames) {
   int n = 0;
-  void **fp = reinterpret_cast<void **>(__builtin_frame_address(0));
+  void** fp = reinterpret_cast<void**>(__builtin_frame_address(0));
 
   // Assume that the first page is not stack.
   size_t stack_low = static_cast<size_t>(getpagesize());
   size_t stack_high = kUnknownStackEnd;
 
   while (fp && n < max_depth) {
-    if (*(fp + 1) == reinterpret_cast<void *>(0)) {
+    if (*(fp + 1) == reinterpret_cast<void*>(0)) {
       // In 64-bit code, we often see a frame that
       // points to itself and has a return address of 0.
       break;
     }
-    void **next_fp = NextStackFrame<!IS_STACK_FRAMES, IS_WITH_CONTEXT>(
+    void** next_fp = NextStackFrame<!IS_STACK_FRAMES, IS_WITH_CONTEXT>(
         fp, ucp, stack_low, stack_high);
     if (skip_count > 0) {
       skip_count--;
@@ -362,7 +358,7 @@ static int UnwindImpl(void **result, uintptr_t *frames, int *sizes,
       if (IS_STACK_FRAMES) {
         if (frames) {
           frames[n] = absl::debugging_internal::StripPointerMetadata(fp) +
-                      2 * sizeof(void *) /* go past the return address */;
+                      2 * sizeof(void*) /* go past the return address */;
         }
         if (sizes) {
           if (next_fp > fp) {
@@ -401,9 +397,7 @@ static int UnwindImpl(void **result, uintptr_t *frames, int *sizes,
 namespace absl {
 ABSL_NAMESPACE_BEGIN
 namespace debugging_internal {
-bool StackTraceWorksForTest() {
-  return true;
-}
+bool StackTraceWorksForTest() { return true; }
 }  // namespace debugging_internal
 ABSL_NAMESPACE_END
 }  // namespace absl

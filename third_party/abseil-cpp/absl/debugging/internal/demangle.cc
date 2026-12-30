@@ -38,8 +38,8 @@ ABSL_NAMESPACE_BEGIN
 namespace debugging_internal {
 
 typedef struct {
-  const char *abbrev;
-  const char *real_name;
+  const char* abbrev;
+  const char* real_name;
   // Number of arguments in <expression> context, or 0 if disallowed.
   int arity;
 } AbbrevPair;
@@ -133,8 +133,8 @@ static const AbbrevPair kBuiltinTypeList[] = {
     {"g", "__float128", 0},
     {"z", "ellipsis", 0},
 
-    {"De", "decimal128", 0},      // IEEE 754r decimal floating point (128 bits)
-    {"Dd", "decimal64", 0},       // IEEE 754r decimal floating point (64 bits)
+    {"De", "decimal128", 0},  // IEEE 754r decimal floating point (128 bits)
+    {"Dd", "decimal64", 0},   // IEEE 754r decimal floating point (64 bits)
     {"Dc", "decltype(auto)", 0},
     {"Da", "auto", 0},
     {"Dn", "std::nullptr_t", 0},  // i.e., decltype(nullptr)
@@ -142,7 +142,7 @@ static const AbbrevPair kBuiltinTypeList[] = {
     {"Di", "char32_t", 0},
     {"Du", "char8_t", 0},
     {"Ds", "char16_t", 0},
-    {"Dh", "float16", 0},         // IEEE 754r half-precision float (16 bits)
+    {"Dh", "float16", 0},  // IEEE 754r half-precision float (16 bits)
     {nullptr, nullptr, 0},
 };
 
@@ -187,8 +187,8 @@ static_assert(sizeof(ParseState) == 4 * sizeof(int),
 // Only one copy of this exists for each call to Demangle, so the size of this
 // struct is nearly inconsequential.
 typedef struct {
-  const char *mangled_begin;  // Beginning of input string.
-  char *out;                  // Beginning of output string.
+  const char* mangled_begin;  // Beginning of input string.
+  char* out;                  // Beginning of output string.
   int out_end_idx;            // One past last allowed output character.
   int recursion_depth;        // For stack exhaustion prevention.
   int steps;               // Cap how much work we'll do, regardless of depth.
@@ -200,20 +200,20 @@ typedef struct {
   // Abseil's public interface.
 #ifdef ABSL_INTERNAL_DEMANGLE_RECORDS_HIGH_WATER_MARK
   int high_water_mark;  // Input position where parsing failed.
-  bool too_complex;  // True if any guard.IsTooComplex() call returned true.
+  bool too_complex;     // True if any guard.IsTooComplex() call returned true.
 #endif
 } State;
 
 namespace {
 
 #ifdef ABSL_INTERNAL_DEMANGLE_RECORDS_HIGH_WATER_MARK
-void UpdateHighWaterMark(State *state) {
+void UpdateHighWaterMark(State* state) {
   if (state->high_water_mark < state->parse_state.mangled_idx) {
     state->high_water_mark = state->parse_state.mangled_idx;
   }
 }
 
-void ReportHighWaterMark(State *state) {
+void ReportHighWaterMark(State* state) {
   // Write out the mangled name with the trouble point marked, provided that the
   // output buffer is large enough and the mangled name did not hit a complexity
   // limit (in which case the high water mark wouldn't point out an unparsable
@@ -233,15 +233,15 @@ void ReportHighWaterMark(State *state) {
   state->out[input_length + 5] = '\0';
 }
 #else
-void UpdateHighWaterMark(State *) {}
-void ReportHighWaterMark(State *) {}
+void UpdateHighWaterMark(State*) {}
+void ReportHighWaterMark(State*) {}
 #endif
 
 // Prevent deep recursion / stack exhaustion.
 // Also prevent unbounded handling of complex inputs.
 class ComplexityGuard {
  public:
-  explicit ComplexityGuard(State *state) : state_(state) {
+  explicit ComplexityGuard(State* state) : state_(state) {
     ++state->recursion_depth;
     ++state->steps;
   }
@@ -280,13 +280,13 @@ class ComplexityGuard {
   }
 
  private:
-  State *state_;
+  State* state_;
 };
 }  // namespace
 
 // We don't use strlen() in libc since it's not guaranteed to be async
 // signal safe.
-static size_t StrLen(const char *str) {
+static size_t StrLen(const char* str) {
   size_t len = 0;
   while (*str != '\0') {
     ++str;
@@ -296,7 +296,7 @@ static size_t StrLen(const char *str) {
 }
 
 // Returns true if "str" has at least "n" characters remaining.
-static bool AtLeastNumCharsRemaining(const char *str, size_t n) {
+static bool AtLeastNumCharsRemaining(const char* str, size_t n) {
   for (size_t i = 0; i < n; ++i) {
     if (str[i] == '\0') {
       return false;
@@ -306,7 +306,7 @@ static bool AtLeastNumCharsRemaining(const char *str, size_t n) {
 }
 
 // Returns true if "str" has "prefix" as a prefix.
-static bool StrPrefix(const char *str, const char *prefix) {
+static bool StrPrefix(const char* str, const char* prefix) {
   size_t i = 0;
   while (str[i] != '\0' && prefix[i] != '\0' && str[i] == prefix[i]) {
     ++i;
@@ -314,9 +314,7 @@ static bool StrPrefix(const char *str, const char *prefix) {
   return prefix[i] == '\0';  // Consumed everything in "prefix".
 }
 
-static void InitState(State* state,
-                      const char* mangled,
-                      char* out,
+static void InitState(State* state, const char* mangled, char* out,
                       size_t out_size) {
   state->mangled_begin = mangled;
   state->out = out;
@@ -336,14 +334,14 @@ static void InitState(State* state,
   state->parse_state.append = true;
 }
 
-static inline const char *RemainingInput(State *state) {
+static inline const char* RemainingInput(State* state) {
   return &state->mangled_begin[state->parse_state.mangled_idx];
 }
 
 // Returns true and advances "mangled_idx" if we find "one_char_token"
 // at "mangled_idx" position.  It is assumed that "one_char_token" does
 // not contain '\0'.
-static bool ParseOneCharToken(State *state, const char one_char_token) {
+static bool ParseOneCharToken(State* state, const char one_char_token) {
   ComplexityGuard guard(state);
   if (guard.IsTooComplex()) return false;
   if (RemainingInput(state)[0] == one_char_token) {
@@ -357,7 +355,7 @@ static bool ParseOneCharToken(State *state, const char one_char_token) {
 // Returns true and advances "mangled_idx" if we find "two_char_token"
 // at "mangled_idx" position.  It is assumed that "two_char_token" does
 // not contain '\0'.
-static bool ParseTwoCharToken(State *state, const char *two_char_token) {
+static bool ParseTwoCharToken(State* state, const char* two_char_token) {
   ComplexityGuard guard(state);
   if (guard.IsTooComplex()) return false;
   if (RemainingInput(state)[0] == two_char_token[0] &&
@@ -372,7 +370,7 @@ static bool ParseTwoCharToken(State *state, const char *two_char_token) {
 // Returns true and advances "mangled_idx" if we find "three_char_token"
 // at "mangled_idx" position.  It is assumed that "three_char_token" does
 // not contain '\0'.
-static bool ParseThreeCharToken(State *state, const char *three_char_token) {
+static bool ParseThreeCharToken(State* state, const char* three_char_token) {
   ComplexityGuard guard(state);
   if (guard.IsTooComplex()) return false;
   if (RemainingInput(state)[0] == three_char_token[0] &&
@@ -387,7 +385,7 @@ static bool ParseThreeCharToken(State *state, const char *three_char_token) {
 
 // Returns true and advances "mangled_idx" if we find a copy of the
 // NUL-terminated string "long_token" at "mangled_idx" position.
-static bool ParseLongToken(State *state, const char *long_token) {
+static bool ParseLongToken(State* state, const char* long_token) {
   ComplexityGuard guard(state);
   if (guard.IsTooComplex()) return false;
   int i = 0;
@@ -404,13 +402,13 @@ static bool ParseLongToken(State *state, const char *long_token) {
 
 // Returns true and advances "mangled_cur" if we find any character in
 // "char_class" at "mangled_cur" position.
-static bool ParseCharClass(State *state, const char *char_class) {
+static bool ParseCharClass(State* state, const char* char_class) {
   ComplexityGuard guard(state);
   if (guard.IsTooComplex()) return false;
   if (RemainingInput(state)[0] == '\0') {
     return false;
   }
-  const char *p = char_class;
+  const char* p = char_class;
   for (; *p != '\0'; ++p) {
     if (RemainingInput(state)[0] == *p) {
       ++state->parse_state.mangled_idx;
@@ -421,7 +419,7 @@ static bool ParseCharClass(State *state, const char *char_class) {
   return false;
 }
 
-static bool ParseDigit(State *state, int *digit) {
+static bool ParseDigit(State* state, int* digit) {
   char c = RemainingInput(state)[0];
   if (ParseCharClass(state, "0123456789")) {
     if (digit != nullptr) {
@@ -436,8 +434,8 @@ static bool ParseDigit(State *state, int *digit) {
 static bool Optional(bool /*status*/) { return true; }
 
 // This function is used for handling <non-terminal>+ syntax.
-typedef bool (*ParseFunc)(State *);
-static bool OneOrMore(ParseFunc parse_func, State *state) {
+typedef bool (*ParseFunc)(State*);
+static bool OneOrMore(ParseFunc parse_func, State* state) {
   if (parse_func(state)) {
     while (parse_func(state)) {
     }
@@ -450,7 +448,7 @@ static bool OneOrMore(ParseFunc parse_func, State *state) {
 // always returns true and must be followed by a termination token or a
 // terminating sequence not handled by parse_func (e.g.
 // ParseOneCharToken(state, 'E')).
-static bool ZeroOrMore(ParseFunc parse_func, State *state) {
+static bool ZeroOrMore(ParseFunc parse_func, State* state) {
   while (parse_func(state)) {
   }
   return true;
@@ -459,7 +457,7 @@ static bool ZeroOrMore(ParseFunc parse_func, State *state) {
 // Append "str" at "out_cur_idx".  If there is an overflow, out_cur_idx is
 // set to out_end_idx+1.  The output buffer is always terminated with '\0' if it
 // has nonzero length.
-static void Append(State *state, const char *const str, const size_t length) {
+static void Append(State* state, const char* const str, const size_t length) {
   if (length == 0) {
     return;
   }
@@ -498,14 +496,14 @@ static bool IsAlpha(char c) {
 
 static bool IsDigit(char c) { return c >= '0' && c <= '9'; }
 
-static bool EndsWith(State *state, const char chr) {
+static bool EndsWith(State* state, const char chr) {
   return state->parse_state.out_cur_idx > 0 &&
          state->parse_state.out_cur_idx < state->out_end_idx &&
          chr == state->out[state->parse_state.out_cur_idx - 1];
 }
 
 // Append "str" with some tweaks, iff "append" state is true.
-static void MaybeAppendWithLength(State *state, const char *const str,
+static void MaybeAppendWithLength(State* state, const char* const str,
                                   const size_t length) {
   if (state->parse_state.append && length > 0) {
     // Append a space if the output buffer ends with '<' and "str"
@@ -525,7 +523,7 @@ static void MaybeAppendWithLength(State *state, const char *const str,
 }
 
 // Appends a positive decimal number to the output if appending is enabled.
-static bool MaybeAppendDecimal(State *state, int val) {
+static bool MaybeAppendDecimal(State* state, int val) {
   // Max {32-64}-bit unsigned int is 20 digits.
   constexpr size_t kMaxLength = 20;
   char buf[kMaxLength];
@@ -535,7 +533,7 @@ static bool MaybeAppendDecimal(State *state, int val) {
   if (state->parse_state.append) {
     // We can't have a one-before-the-beginning pointer, so instead start with
     // one-past-the-end and manipulate one character before the pointer.
-    char *p = &buf[kMaxLength];
+    char* p = &buf[kMaxLength];
     do {  // val=0 is the only input that should write a leading zero digit.
       *--p = static_cast<char>((val % 10) + '0');
       val /= 10;
@@ -550,7 +548,7 @@ static bool MaybeAppendDecimal(State *state, int val) {
 
 // A convenient wrapper around MaybeAppendWithLength().
 // Returns true so that it can be placed in "if" conditions.
-static bool MaybeAppend(State *state, const char *const str) {
+static bool MaybeAppend(State* state, const char* const str) {
   if (state->parse_state.append) {
     size_t length = StrLen(str);
     MaybeAppendWithLength(state, str, length);
@@ -559,45 +557,45 @@ static bool MaybeAppend(State *state, const char *const str) {
 }
 
 // This function is used for handling nested names.
-static bool EnterNestedName(State *state) {
+static bool EnterNestedName(State* state) {
   state->parse_state.nest_level = 0;
   return true;
 }
 
 // This function is used for handling nested names.
-static bool LeaveNestedName(State *state, int16_t prev_value) {
+static bool LeaveNestedName(State* state, int16_t prev_value) {
   state->parse_state.nest_level = prev_value;
   return true;
 }
 
 // Disable the append mode not to print function parameters, etc.
-static bool DisableAppend(State *state) {
+static bool DisableAppend(State* state) {
   state->parse_state.append = false;
   return true;
 }
 
 // Restore the append mode to the previous state.
-static bool RestoreAppend(State *state, bool prev_value) {
+static bool RestoreAppend(State* state, bool prev_value) {
   state->parse_state.append = prev_value;
   return true;
 }
 
 // Increase the nest level for nested names.
-static void MaybeIncreaseNestLevel(State *state) {
+static void MaybeIncreaseNestLevel(State* state) {
   if (state->parse_state.nest_level > -1) {
     ++state->parse_state.nest_level;
   }
 }
 
 // Appends :: for nested names if necessary.
-static void MaybeAppendSeparator(State *state) {
+static void MaybeAppendSeparator(State* state) {
   if (state->parse_state.nest_level >= 1) {
     MaybeAppend(state, "::");
   }
 }
 
 // Cancel the last separator if necessary.
-static void MaybeCancelLastSeparator(State *state) {
+static void MaybeCancelLastSeparator(State* state) {
   if (state->parse_state.nest_level >= 1 && state->parse_state.append &&
       state->parse_state.out_cur_idx >= 2) {
     state->parse_state.out_cur_idx -= 2;
@@ -607,7 +605,7 @@ static void MaybeCancelLastSeparator(State *state) {
 
 // Returns true if the identifier of the given length pointed to by
 // "mangled_cur" is anonymous namespace.
-static bool IdentifierIsAnonymousNamespace(State *state, size_t length) {
+static bool IdentifierIsAnonymousNamespace(State* state, size_t length) {
   // Returns true if "anon_prefix" is a proper prefix of "mangled_cur".
   static const char anon_prefix[] = "_GLOBAL__N_";
   return (length > (sizeof(anon_prefix) - 1) &&
@@ -615,62 +613,62 @@ static bool IdentifierIsAnonymousNamespace(State *state, size_t length) {
 }
 
 // Forward declarations of our parsing functions.
-static bool ParseMangledName(State *state);
-static bool ParseEncoding(State *state);
-static bool ParseName(State *state);
-static bool ParseUnscopedName(State *state);
-static bool ParseNestedName(State *state);
-static bool ParsePrefix(State *state);
-static bool ParseUnqualifiedName(State *state);
-static bool ParseSourceName(State *state);
-static bool ParseLocalSourceName(State *state);
-static bool ParseUnnamedTypeName(State *state);
-static bool ParseNumber(State *state, int *number_out);
-static bool ParseFloatNumber(State *state);
-static bool ParseSeqId(State *state);
-static bool ParseIdentifier(State *state, size_t length);
-static bool ParseOperatorName(State *state, int *arity);
-static bool ParseConversionOperatorType(State *state);
-static bool ParseSpecialName(State *state);
-static bool ParseCallOffset(State *state);
-static bool ParseNVOffset(State *state);
-static bool ParseVOffset(State *state);
-static bool ParseAbiTags(State *state);
-static bool ParseCtorDtorName(State *state);
-static bool ParseDecltype(State *state);
-static bool ParseType(State *state);
-static bool ParseCVQualifiers(State *state);
-static bool ParseExtendedQualifier(State *state);
-static bool ParseBuiltinType(State *state);
-static bool ParseVendorExtendedType(State *state);
-static bool ParseFunctionType(State *state);
-static bool ParseBareFunctionType(State *state);
-static bool ParseOverloadAttribute(State *state);
-static bool ParseClassEnumType(State *state);
-static bool ParseArrayType(State *state);
-static bool ParsePointerToMemberType(State *state);
-static bool ParseTemplateParam(State *state);
-static bool ParseTemplateParamDecl(State *state);
-static bool ParseTemplateTemplateParam(State *state);
-static bool ParseTemplateArgs(State *state);
-static bool ParseTemplateArg(State *state);
-static bool ParseBaseUnresolvedName(State *state);
-static bool ParseUnresolvedName(State *state);
-static bool ParseUnresolvedQualifierLevel(State *state);
+static bool ParseMangledName(State* state);
+static bool ParseEncoding(State* state);
+static bool ParseName(State* state);
+static bool ParseUnscopedName(State* state);
+static bool ParseNestedName(State* state);
+static bool ParsePrefix(State* state);
+static bool ParseUnqualifiedName(State* state);
+static bool ParseSourceName(State* state);
+static bool ParseLocalSourceName(State* state);
+static bool ParseUnnamedTypeName(State* state);
+static bool ParseNumber(State* state, int* number_out);
+static bool ParseFloatNumber(State* state);
+static bool ParseSeqId(State* state);
+static bool ParseIdentifier(State* state, size_t length);
+static bool ParseOperatorName(State* state, int* arity);
+static bool ParseConversionOperatorType(State* state);
+static bool ParseSpecialName(State* state);
+static bool ParseCallOffset(State* state);
+static bool ParseNVOffset(State* state);
+static bool ParseVOffset(State* state);
+static bool ParseAbiTags(State* state);
+static bool ParseCtorDtorName(State* state);
+static bool ParseDecltype(State* state);
+static bool ParseType(State* state);
+static bool ParseCVQualifiers(State* state);
+static bool ParseExtendedQualifier(State* state);
+static bool ParseBuiltinType(State* state);
+static bool ParseVendorExtendedType(State* state);
+static bool ParseFunctionType(State* state);
+static bool ParseBareFunctionType(State* state);
+static bool ParseOverloadAttribute(State* state);
+static bool ParseClassEnumType(State* state);
+static bool ParseArrayType(State* state);
+static bool ParsePointerToMemberType(State* state);
+static bool ParseTemplateParam(State* state);
+static bool ParseTemplateParamDecl(State* state);
+static bool ParseTemplateTemplateParam(State* state);
+static bool ParseTemplateArgs(State* state);
+static bool ParseTemplateArg(State* state);
+static bool ParseBaseUnresolvedName(State* state);
+static bool ParseUnresolvedName(State* state);
+static bool ParseUnresolvedQualifierLevel(State* state);
 static bool ParseUnionSelector(State* state);
 static bool ParseFunctionParam(State* state);
-static bool ParseBracedExpression(State *state);
-static bool ParseExpression(State *state);
-static bool ParseInitializer(State *state);
-static bool ParseExprPrimary(State *state);
-static bool ParseExprCastValueAndTrailingE(State *state);
-static bool ParseQRequiresClauseExpr(State *state);
-static bool ParseRequirement(State *state);
-static bool ParseTypeConstraint(State *state);
-static bool ParseLocalName(State *state);
-static bool ParseLocalNameSuffix(State *state);
-static bool ParseDiscriminator(State *state);
-static bool ParseSubstitution(State *state, bool accept_std);
+static bool ParseBracedExpression(State* state);
+static bool ParseExpression(State* state);
+static bool ParseInitializer(State* state);
+static bool ParseExprPrimary(State* state);
+static bool ParseExprCastValueAndTrailingE(State* state);
+static bool ParseQRequiresClauseExpr(State* state);
+static bool ParseRequirement(State* state);
+static bool ParseTypeConstraint(State* state);
+static bool ParseLocalName(State* state);
+static bool ParseLocalNameSuffix(State* state);
+static bool ParseDiscriminator(State* state);
+static bool ParseSubstitution(State* state, bool accept_std);
 
 // Implementation note: the following code is a straightforward
 // translation of the Itanium C++ ABI defined in BNF with a couple of
@@ -704,7 +702,7 @@ static bool ParseSubstitution(State *state, bool accept_std);
 //   <https://itanium-cxx-abi.github.io/cxx-abi/abi.html#mangling>
 
 // <mangled-name> ::= _Z <encoding>
-static bool ParseMangledName(State *state) {
+static bool ParseMangledName(State* state) {
   ComplexityGuard guard(state);
   if (guard.IsTooComplex()) return false;
   return ParseTwoCharToken(state, "_Z") && ParseEncoding(state);
@@ -716,7 +714,7 @@ static bool ParseMangledName(State *state) {
 //            ::= <special-name>
 //
 // NOTE: Based on http://shortn/_Hoq9qG83rx
-static bool ParseEncoding(State *state) {
+static bool ParseEncoding(State* state) {
   ComplexityGuard guard(state);
   if (guard.IsTooComplex()) return false;
   // Since the first two productions both start with <name>, attempt
@@ -747,7 +745,7 @@ static bool ParseEncoding(State *state) {
 //        ::= <unscoped-template-name> <template-args>
 //        ::= <unscoped-name>
 //        ::= <local-name>
-static bool ParseName(State *state) {
+static bool ParseName(State* state) {
   ComplexityGuard guard(state);
   if (guard.IsTooComplex()) return false;
   if (ParseNestedName(state) || ParseLocalName(state)) {
@@ -777,7 +775,7 @@ static bool ParseName(State *state) {
 
 // <unscoped-name> ::= <unqualified-name>
 //                 ::= St <unqualified-name>
-static bool ParseUnscopedName(State *state) {
+static bool ParseUnscopedName(State* state) {
   ComplexityGuard guard(state);
   if (guard.IsTooComplex()) return false;
   if (ParseUnqualifiedName(state)) {
@@ -795,7 +793,7 @@ static bool ParseUnscopedName(State *state) {
 
 // <ref-qualifer> ::= R // lvalue method reference qualifier
 //                ::= O // rvalue method reference qualifier
-static inline bool ParseRefQualifier(State *state) {
+static inline bool ParseRefQualifier(State* state) {
   return ParseCharClass(state, "OR");
 }
 
@@ -803,7 +801,7 @@ static inline bool ParseRefQualifier(State *state) {
 //                   <unqualified-name> E
 //               ::= N [<CV-qualifiers>] [<ref-qualifier>] <template-prefix>
 //                   <template-args> E
-static bool ParseNestedName(State *state) {
+static bool ParseNestedName(State* state) {
   ComplexityGuard guard(state);
   if (guard.IsTooComplex()) return false;
   ParseState copy = state->parse_state;
@@ -831,7 +829,7 @@ static bool ParseNestedName(State *state) {
 //                   ::= <template-param>
 //                   ::= <substitution>
 //                   ::= <vendor-extended-type>
-static bool ParsePrefix(State *state) {
+static bool ParsePrefix(State* state) {
   ComplexityGuard guard(state);
   if (guard.IsTooComplex()) return false;
   bool has_something = false;
@@ -843,8 +841,7 @@ static bool ParsePrefix(State *state) {
         // shaped like Nu14__some_builtinIiE6memberE occur in practice, and it
         // is not clear what else a compiler is supposed to do when a
         // vendor-extended type has named members.
-        ParseVendorExtendedType(state) ||
-        ParseUnscopedName(state) ||
+        ParseVendorExtendedType(state) || ParseUnscopedName(state) ||
         (ParseOneCharToken(state, 'M') && ParseUnnamedTypeName(state))) {
       has_something = true;
       MaybeIncreaseNestLevel(state);
@@ -873,7 +870,7 @@ static bool ParsePrefix(State *state) {
 //
 // For the F notation for constrained friends, see
 // https://github.com/itanium-cxx-abi/cxx-abi/issues/24#issuecomment-1491130332.
-static bool ParseUnqualifiedName(State *state) {
+static bool ParseUnqualifiedName(State* state) {
   ComplexityGuard guard(state);
   if (guard.IsTooComplex()) return false;
   if (ParseOperatorName(state, nullptr) || ParseCtorDtorName(state) ||
@@ -903,7 +900,7 @@ static bool ParseUnqualifiedName(State *state) {
 
 // <abi-tags> ::= <abi-tag> [<abi-tags>]
 // <abi-tag>  ::= B <source-name>
-static bool ParseAbiTags(State *state) {
+static bool ParseAbiTags(State* state) {
   ComplexityGuard guard(state);
   if (guard.IsTooComplex()) return false;
 
@@ -925,7 +922,7 @@ static bool ParseAbiTags(State *state) {
 }
 
 // <source-name> ::= <positive length number> <identifier>
-static bool ParseSourceName(State *state) {
+static bool ParseSourceName(State* state) {
   ComplexityGuard guard(state);
   if (guard.IsTooComplex()) return false;
   ParseState copy = state->parse_state;
@@ -943,7 +940,7 @@ static bool ParseSourceName(State *state) {
 // References:
 //   https://gcc.gnu.org/bugzilla/show_bug.cgi?id=31775
 //   https://gcc.gnu.org/viewcvs?view=rev&revision=124467
-static bool ParseLocalSourceName(State *state) {
+static bool ParseLocalSourceName(State* state) {
   ComplexityGuard guard(state);
   if (guard.IsTooComplex()) return false;
   ParseState copy = state->parse_state;
@@ -963,7 +960,7 @@ static bool ParseLocalSourceName(State *state) {
 // For <template-param-decl>* in <lambda-sig> see:
 //
 // https://github.com/itanium-cxx-abi/cxx-abi/issues/31
-static bool ParseUnnamedTypeName(State *state) {
+static bool ParseUnnamedTypeName(State* state) {
   ComplexityGuard guard(state);
   if (guard.IsTooComplex()) return false;
   ParseState copy = state->parse_state;
@@ -1005,14 +1002,14 @@ static bool ParseUnnamedTypeName(State *state) {
 // <number> ::= [n] <non-negative decimal integer>
 // If "number_out" is non-null, then *number_out is set to the value of the
 // parsed number on success.
-static bool ParseNumber(State *state, int *number_out) {
+static bool ParseNumber(State* state, int* number_out) {
   ComplexityGuard guard(state);
   if (guard.IsTooComplex()) return false;
   bool negative = false;
   if (ParseOneCharToken(state, 'n')) {
     negative = true;
   }
-  const char *p = RemainingInput(state);
+  const char* p = RemainingInput(state);
   uint64_t number = 0;
   for (; *p != '\0'; ++p) {
     if (IsDigit(*p)) {
@@ -1042,10 +1039,10 @@ static bool ParseNumber(State *state, int *number_out) {
 
 // Floating-point literals are encoded using a fixed-length lowercase
 // hexadecimal string.
-static bool ParseFloatNumber(State *state) {
+static bool ParseFloatNumber(State* state) {
   ComplexityGuard guard(state);
   if (guard.IsTooComplex()) return false;
-  const char *p = RemainingInput(state);
+  const char* p = RemainingInput(state);
   for (; *p != '\0'; ++p) {
     if (!IsDigit(*p) && !(*p >= 'a' && *p <= 'f')) {
       break;
@@ -1062,10 +1059,10 @@ static bool ParseFloatNumber(State *state) {
 
 // The <seq-id> is a sequence number in base 36,
 // using digits and upper case letters
-static bool ParseSeqId(State *state) {
+static bool ParseSeqId(State* state) {
   ComplexityGuard guard(state);
   if (guard.IsTooComplex()) return false;
-  const char *p = RemainingInput(state);
+  const char* p = RemainingInput(state);
   for (; *p != '\0'; ++p) {
     if (!IsDigit(*p) && !(*p >= 'A' && *p <= 'Z')) {
       break;
@@ -1081,7 +1078,7 @@ static bool ParseSeqId(State *state) {
 }
 
 // <identifier> ::= <unqualified source code identifier> (of given length)
-static bool ParseIdentifier(State *state, size_t length) {
+static bool ParseIdentifier(State* state, size_t length) {
   ComplexityGuard guard(state);
   if (guard.IsTooComplex()) return false;
   if (!AtLeastNumCharsRemaining(RemainingInput(state), length)) {
@@ -1101,7 +1098,7 @@ static bool ParseIdentifier(State *state, size_t length) {
 //                 ::= cv <type>  # (cast)
 //                 ::= li <source-name>  # C++11 user-defined literal
 //                 ::= v  <digit> <source-name> # vendor extended operator
-static bool ParseOperatorName(State *state, int *arity) {
+static bool ParseOperatorName(State* state, int* arity) {
   ComplexityGuard guard(state);
   if (guard.IsTooComplex()) return false;
   if (!AtLeastNumCharsRemaining(RemainingInput(state), 2)) {
@@ -1140,7 +1137,7 @@ static bool ParseOperatorName(State *state, int *arity) {
     return false;
   }
   // We may want to perform a binary search if we really need speed.
-  const AbbrevPair *p;
+  const AbbrevPair* p;
   for (p = kOperatorList; p->abbrev != nullptr; ++p) {
     if (RemainingInput(state)[0] == p->abbrev[0] &&
         RemainingInput(state)[1] == p->abbrev[1]) {
@@ -1167,7 +1164,7 @@ static bool ParseOperatorName(State *state, int *arity) {
 // demangling (elsewhere they appear in function signatures or template
 // arguments, which we omit from the output).  We make reasonable efforts to
 // render simple cases accurately.
-static bool ParseConversionOperatorType(State *state) {
+static bool ParseConversionOperatorType(State* state) {
   ComplexityGuard guard(state);
   if (guard.IsTooComplex()) return false;
   ParseState copy = state->parse_state;
@@ -1177,7 +1174,8 @@ static bool ParseConversionOperatorType(State *state) {
   //
   // See `ParseType` and the `switch` below for the meaning of each char.
   const char* begin_simple_prefixes = RemainingInput(state);
-  while (ParseCharClass(state, "OPRCGrVK")) {}
+  while (ParseCharClass(state, "OPRCGrVK")) {
+  }
   const char* end_simple_prefixes = RemainingInput(state);
 
   // Emit the base type first.
@@ -1247,7 +1245,7 @@ static bool ParseConversionOperatorType(State *state) {
 // https://maskray.me/blog/2021-02-14-all-about-thread-local-storage
 //
 // For TA see https://github.com/itanium-cxx-abi/cxx-abi/issues/63.
-static bool ParseSpecialName(State *state) {
+static bool ParseSpecialName(State* state) {
   ComplexityGuard guard(state);
   if (guard.IsTooComplex()) return false;
   ParseState copy = state->parse_state;
@@ -1354,7 +1352,7 @@ static bool ParseSpecialName(State *state) {
 
 // <call-offset> ::= h <nv-offset> _
 //               ::= v <v-offset> _
-static bool ParseCallOffset(State *state) {
+static bool ParseCallOffset(State* state) {
   ComplexityGuard guard(state);
   if (guard.IsTooComplex()) return false;
   ParseState copy = state->parse_state;
@@ -1374,14 +1372,14 @@ static bool ParseCallOffset(State *state) {
 }
 
 // <nv-offset> ::= <(offset) number>
-static bool ParseNVOffset(State *state) {
+static bool ParseNVOffset(State* state) {
   ComplexityGuard guard(state);
   if (guard.IsTooComplex()) return false;
   return ParseNumber(state, nullptr);
 }
 
 // <v-offset>  ::= <(offset) number> _ <(virtual offset) number>
-static bool ParseVOffset(State *state) {
+static bool ParseVOffset(State* state) {
   ComplexityGuard guard(state);
   if (guard.IsTooComplex()) return false;
   ParseState copy = state->parse_state;
@@ -1400,13 +1398,13 @@ static bool ParseVOffset(State *state) {
 // #
 // https://github.com/gcc-mirror/gcc/blob/7ad17b583c3643bd4557f29b8391ca7ef08391f5/gcc/cp/mangle.c#L1847
 //                  ::= C4 | D4
-static bool ParseCtorDtorName(State *state) {
+static bool ParseCtorDtorName(State* state) {
   ComplexityGuard guard(state);
   if (guard.IsTooComplex()) return false;
   ParseState copy = state->parse_state;
   if (ParseOneCharToken(state, 'C')) {
     if (ParseCharClass(state, "1234")) {
-      const char *const prev_name =
+      const char* const prev_name =
           state->out + state->parse_state.prev_name_idx;
       MaybeAppendWithLength(state, prev_name,
                             state->parse_state.prev_name_length);
@@ -1419,7 +1417,7 @@ static bool ParseCtorDtorName(State *state) {
   state->parse_state = copy;
 
   if (ParseOneCharToken(state, 'D') && ParseCharClass(state, "0124")) {
-    const char *const prev_name = state->out + state->parse_state.prev_name_idx;
+    const char* const prev_name = state->out + state->parse_state.prev_name_idx;
     MaybeAppend(state, "~");
     MaybeAppendWithLength(state, prev_name,
                           state->parse_state.prev_name_length);
@@ -1432,7 +1430,7 @@ static bool ParseCtorDtorName(State *state) {
 // <decltype> ::= Dt <expression> E  # decltype of an id-expression or class
 //                                   # member access (C++0x)
 //            ::= DT <expression> E  # decltype of an expression (C++0x)
-static bool ParseDecltype(State *state) {
+static bool ParseDecltype(State* state) {
   ComplexityGuard guard(state);
   if (guard.IsTooComplex()) return false;
 
@@ -1466,7 +1464,7 @@ static bool ParseDecltype(State *state) {
 //        ::= Dv <(bytes) expression> _ <type>
 //        ::= Dk <type-constraint>  # constrained auto
 //
-static bool ParseType(State *state) {
+static bool ParseType(State* state) {
   ComplexityGuard guard(state);
   if (guard.IsTooComplex()) return false;
   ParseState copy = state->parse_state;
@@ -1555,7 +1553,7 @@ static bool ParseType(State *state) {
 //
 // We don't allow empty <CV-qualifiers> to avoid infinite loop in
 // ParseType().
-static bool ParseCVQualifiers(State *state) {
+static bool ParseCVQualifiers(State* state) {
   ComplexityGuard guard(state);
   if (guard.IsTooComplex()) return false;
   int num_cv_qualifiers = 0;
@@ -1567,7 +1565,7 @@ static bool ParseCVQualifiers(State *state) {
 }
 
 // <extended-qualifier> ::= U <source-name> [<template-args>]
-static bool ParseExtendedQualifier(State *state) {
+static bool ParseExtendedQualifier(State* state) {
   ComplexityGuard guard(state);
   if (guard.IsTooComplex()) return false;
   ParseState copy = state->parse_state;
@@ -1598,7 +1596,7 @@ static bool ParseExtendedQualifier(State *state) {
 //                ::= [DS] DA <fixed-point-size>
 //                ::= [DS] DR <fixed-point-size>
 // because real implementations of N1169 fixed-point are scant.
-static bool ParseBuiltinType(State *state) {
+static bool ParseBuiltinType(State* state) {
   ComplexityGuard guard(state);
   if (guard.IsTooComplex()) return false;
   ParseState copy = state->parse_state;
@@ -1659,7 +1657,7 @@ static bool ParseBuiltinType(State *state) {
     return false;
   }
 
-  for (const AbbrevPair *p = kBuiltinTypeList; p->abbrev != nullptr; ++p) {
+  for (const AbbrevPair* p = kBuiltinTypeList; p->abbrev != nullptr; ++p) {
     // Guaranteed only 1- or 2-character strings in kBuiltinTypeList.
     if (p->abbrev[1] == '\0') {
       if (ParseOneCharToken(state, p->abbrev[0])) {
@@ -1676,7 +1674,7 @@ static bool ParseBuiltinType(State *state) {
 }
 
 // <vendor-extended-type> ::= u <source-name> [<template-args>]
-static bool ParseVendorExtendedType(State *state) {
+static bool ParseVendorExtendedType(State* state) {
   ComplexityGuard guard(state);
   if (guard.IsTooComplex()) return false;
 
@@ -1696,7 +1694,7 @@ static bool ParseVendorExtendedType(State *state) {
 //                                           noexcept
 //                   ::= Dw <type>+ E      # dynamic exception specification
 //                                           with instantiation-dependent types
-static bool ParseExceptionSpec(State *state) {
+static bool ParseExceptionSpec(State* state) {
   ComplexityGuard guard(state);
   if (guard.IsTooComplex()) return false;
 
@@ -1721,7 +1719,7 @@ static bool ParseExceptionSpec(State *state) {
 //     [exception-spec] [Dx] F [Y] <bare-function-type> [<ref-qualifier>] E
 //
 // <ref-qualifier> ::= R | O
-static bool ParseFunctionType(State *state) {
+static bool ParseFunctionType(State* state) {
   ComplexityGuard guard(state);
   if (guard.IsTooComplex()) return false;
   ParseState copy = state->parse_state;
@@ -1748,7 +1746,7 @@ static bool ParseFunctionType(State *state) {
 //
 // The <overload-attribute>* prefix is nonstandard; see the comment on
 // ParseOverloadAttribute.
-static bool ParseBareFunctionType(State *state) {
+static bool ParseBareFunctionType(State* state) {
   ComplexityGuard guard(state);
   if (guard.IsTooComplex()) return false;
   ParseState copy = state->parse_state;
@@ -1771,7 +1769,7 @@ static bool ParseBareFunctionType(State *state) {
 // https://clang.llvm.org/docs/AttributeReference.html#enable-if and the
 // definition of CXXNameMangler::mangleFunctionEncodingBareType in Clang's
 // source code.
-static bool ParseOverloadAttribute(State *state) {
+static bool ParseOverloadAttribute(State* state) {
   ComplexityGuard guard(state);
   if (guard.IsTooComplex()) return false;
   ParseState copy = state->parse_state;
@@ -1788,7 +1786,7 @@ static bool ParseOverloadAttribute(State *state) {
 //                   ::= Te <name>  # enum Name
 //
 // See http://shortn/_W3YrltiEd0.
-static bool ParseClassEnumType(State *state) {
+static bool ParseClassEnumType(State* state) {
   ComplexityGuard guard(state);
   if (guard.IsTooComplex()) return false;
   ParseState copy = state->parse_state;
@@ -1804,7 +1802,7 @@ static bool ParseClassEnumType(State *state) {
 
 // <array-type> ::= A <(positive dimension) number> _ <(element) type>
 //              ::= A [<(dimension) expression>] _ <(element) type>
-static bool ParseArrayType(State *state) {
+static bool ParseArrayType(State* state) {
   ComplexityGuard guard(state);
   if (guard.IsTooComplex()) return false;
   ParseState copy = state->parse_state;
@@ -1823,7 +1821,7 @@ static bool ParseArrayType(State *state) {
 }
 
 // <pointer-to-member-type> ::= M <(class) type> <(member) type>
-static bool ParsePointerToMemberType(State *state) {
+static bool ParsePointerToMemberType(State* state) {
   ComplexityGuard guard(state);
   if (guard.IsTooComplex()) return false;
   ParseState copy = state->parse_state;
@@ -1838,7 +1836,7 @@ static bool ParsePointerToMemberType(State *state) {
 //                  ::= T <parameter-2 non-negative number> _
 //                  ::= TL <level-1> __
 //                  ::= TL <level-1> _ <parameter-2 non-negative number> _
-static bool ParseTemplateParam(State *state) {
+static bool ParseTemplateParam(State* state) {
   ComplexityGuard guard(state);
   if (guard.IsTooComplex()) return false;
   if (ParseTwoCharToken(state, "T_")) {
@@ -1880,7 +1878,7 @@ static bool ParseTemplateParam(State *state) {
 // NOTE: <concept name> is just a <name>: http://shortn/_MqJVyr0fc1
 // TODO(b/324066279): Implement optional suffix for `Tt`:
 // [Q <requires-clause expr>]
-static bool ParseTemplateParamDecl(State *state) {
+static bool ParseTemplateParamDecl(State* state) {
   ComplexityGuard guard(state);
   if (guard.IsTooComplex()) return false;
   ParseState copy = state->parse_state;
@@ -1918,7 +1916,7 @@ static bool ParseTemplateParamDecl(State *state) {
 
 // <template-template-param> ::= <template-param>
 //                           ::= <substitution>
-static bool ParseTemplateTemplateParam(State *state) {
+static bool ParseTemplateTemplateParam(State* state) {
   ComplexityGuard guard(state);
   if (guard.IsTooComplex()) return false;
   return (ParseTemplateParam(state) ||
@@ -1927,7 +1925,7 @@ static bool ParseTemplateTemplateParam(State *state) {
 }
 
 // <template-args> ::= I <template-arg>+ [Q <requires-clause expr>] E
-static bool ParseTemplateArgs(State *state) {
+static bool ParseTemplateArgs(State* state) {
   ComplexityGuard guard(state);
   if (guard.IsTooComplex()) return false;
   ParseState copy = state->parse_state;
@@ -1948,7 +1946,7 @@ static bool ParseTemplateArgs(State *state) {
 //                 ::= <expr-primary>
 //                 ::= J <template-arg>* E        # argument pack
 //                 ::= X <expression> E
-static bool ParseTemplateArg(State *state) {
+static bool ParseTemplateArg(State* state) {
   ComplexityGuard guard(state);
   if (guard.IsTooComplex()) return false;
   ParseState copy = state->parse_state;
@@ -2059,14 +2057,14 @@ static bool ParseTemplateArg(State *state) {
 // <unresolved-type> ::= <template-param> [<template-args>]
 //                   ::= <decltype>
 //                   ::= <substitution>
-static inline bool ParseUnresolvedType(State *state) {
+static inline bool ParseUnresolvedType(State* state) {
   // No ComplexityGuard because we don't copy the state in this stack frame.
   return (ParseTemplateParam(state) && Optional(ParseTemplateArgs(state))) ||
          ParseDecltype(state) || ParseSubstitution(state, /*accept_std=*/false);
 }
 
 // <simple-id> ::= <source-name> [<template-args>]
-static inline bool ParseSimpleId(State *state) {
+static inline bool ParseSimpleId(State* state) {
   // No ComplexityGuard because we don't copy the state in this stack frame.
 
   // Note: <simple-id> cannot be followed by a parameter pack; see comment in
@@ -2077,7 +2075,7 @@ static inline bool ParseSimpleId(State *state) {
 // <base-unresolved-name> ::= <source-name> [<template-args>]
 //                        ::= on <operator-name> [<template-args>]
 //                        ::= dn <destructor-name>
-static bool ParseBaseUnresolvedName(State *state) {
+static bool ParseBaseUnresolvedName(State* state) {
   ComplexityGuard guard(state);
   if (guard.IsTooComplex()) return false;
 
@@ -2114,7 +2112,7 @@ static bool ParseBaseUnresolvedName(State *state) {
 // able to decode; see demangle_test.cc for one such symbol name.  The shape
 // sr St <simple-id> <simple-id> was inferred by closed-box testing of the GNU
 // demangler.
-static bool ParseUnresolvedName(State *state) {
+static bool ParseUnresolvedName(State* state) {
   ComplexityGuard guard(state);
   if (guard.IsTooComplex()) return false;
 
@@ -2164,7 +2162,7 @@ static bool ParseUnresolvedName(State *state) {
 // has not converged:
 //
 // https://github.com/itanium-cxx-abi/cxx-abi/issues/38
-static bool ParseUnresolvedQualifierLevel(State *state) {
+static bool ParseUnresolvedQualifierLevel(State* state) {
   ComplexityGuard guard(state);
   if (guard.IsTooComplex()) return false;
 
@@ -2182,7 +2180,7 @@ static bool ParseUnresolvedQualifierLevel(State *state) {
 // <union-selector> ::= _ [<number>]
 //
 // https://github.com/itanium-cxx-abi/cxx-abi/issues/47
-static bool ParseUnionSelector(State *state) {
+static bool ParseUnionSelector(State* state) {
   return ParseOneCharToken(state, '_') && Optional(ParseNumber(state, nullptr));
 }
 
@@ -2191,7 +2189,7 @@ static bool ParseUnionSelector(State *state) {
 //                  ::= fL <number> p <(top-level) CV-qualifiers> _
 //                  ::= fL <number> p <(top-level) CV-qualifiers> <number> _
 //                  ::= fpT  # this
-static bool ParseFunctionParam(State *state) {
+static bool ParseFunctionParam(State* state) {
   ComplexityGuard guard(state);
   if (guard.IsTooComplex()) return false;
 
@@ -2219,7 +2217,7 @@ static bool ParseFunctionParam(State *state) {
 //                     ::= di <field source-name> <braced-expression>
 //                     ::= dx <index expression> <braced-expression>
 //                     ::= dX <expression> <expression> <braced-expression>
-static bool ParseBracedExpression(State *state) {
+static bool ParseBracedExpression(State* state) {
   ComplexityGuard guard(state);
   if (guard.IsTooComplex()) return false;
 
@@ -2237,9 +2235,8 @@ static bool ParseBracedExpression(State *state) {
   }
   state->parse_state = copy;
 
-  if (ParseTwoCharToken(state, "dX") &&
-      ParseExpression(state) && ParseExpression(state) &&
-      ParseBracedExpression(state)) {
+  if (ParseTwoCharToken(state, "dX") && ParseExpression(state) &&
+      ParseExpression(state) && ParseBracedExpression(state)) {
     return true;
   }
   state->parse_state = copy;
@@ -2295,7 +2292,7 @@ static bool ParseBracedExpression(State *state) {
 //              ::= u <source-name> <template-arg>* E  # vendor extension
 //              ::= rq <requirement>+ E
 //              ::= rQ <bare-function-type> _ <requirement>+ E
-static bool ParseExpression(State *state) {
+static bool ParseExpression(State* state) {
   ComplexityGuard guard(state);
   if (guard.IsTooComplex()) return false;
   if (ParseTemplateParam(state) || ParseExprPrimary(state)) {
@@ -2572,7 +2569,7 @@ static bool ParseExpression(State *state) {
 // The il ... E form is not in the ABI spec but is seen in practice for
 // braced-init-lists in new-expressions, which are standard syntax from C++11
 // on.
-static bool ParseInitializer(State *state) {
+static bool ParseInitializer(State* state) {
   ComplexityGuard guard(state);
   if (guard.IsTooComplex()) return false;
   ParseState copy = state->parse_state;
@@ -2618,7 +2615,7 @@ static bool ParseInitializer(State *state) {
 //
 // To resolve this, we just do what GCC's demangler does, and refuse to parse
 // casts to <local-name> types.
-static bool ParseExprPrimary(State *state) {
+static bool ParseExprPrimary(State* state) {
   ComplexityGuard guard(state);
   if (guard.IsTooComplex()) return false;
   ParseState copy = state->parse_state;
@@ -2676,7 +2673,7 @@ static bool ParseExprPrimary(State *state) {
 }
 
 // <number> or <float>, followed by 'E', as described above ParseExprPrimary.
-static bool ParseExprCastValueAndTrailingE(State *state) {
+static bool ParseExprCastValueAndTrailingE(State* state) {
   ComplexityGuard guard(state);
   if (guard.IsTooComplex()) return false;
   // We have to be able to backtrack after accepting a number because we could
@@ -2720,7 +2717,7 @@ static bool ParseExprCastValueAndTrailingE(State *state) {
 //
 // template <typename T>
 // int foo(T);
-static bool ParseQRequiresClauseExpr(State *state) {
+static bool ParseQRequiresClauseExpr(State* state) {
   ComplexityGuard guard(state);
   if (guard.IsTooComplex()) return false;
   ParseState copy = state->parse_state;
@@ -2744,7 +2741,7 @@ static bool ParseQRequiresClauseExpr(State *state) {
 // <constraint-expression> ::= <expression>
 //
 // https://github.com/itanium-cxx-abi/cxx-abi/issues/24
-static bool ParseRequirement(State *state) {
+static bool ParseRequirement(State* state) {
   ComplexityGuard guard(state);
   if (guard.IsTooComplex()) return false;
 
@@ -2769,9 +2766,7 @@ static bool ParseRequirement(State *state) {
 }
 
 // <type-constraint> ::= <name>
-static bool ParseTypeConstraint(State *state) {
-  return ParseName(state);
-}
+static bool ParseTypeConstraint(State* state) { return ParseName(state); }
 
 // <local-name> ::= Z <(function) encoding> E <(entity) name> [<discriminator>]
 //              ::= Z <(function) encoding> E s [<discriminator>]
@@ -2784,7 +2779,7 @@ static bool ParseTypeConstraint(State *state) {
 //                       ::= d [<(parameter) number>] _ <name>
 //                       ::= <name> [<discriminator>]
 
-static bool ParseLocalNameSuffix(State *state) {
+static bool ParseLocalNameSuffix(State* state) {
   ComplexityGuard guard(state);
   if (guard.IsTooComplex()) return false;
   ParseState copy = state->parse_state;
@@ -2835,7 +2830,7 @@ static bool ParseLocalNameSuffix(State *state) {
   return ParseOneCharToken(state, 's') && Optional(ParseDiscriminator(state));
 }
 
-static bool ParseLocalName(State *state) {
+static bool ParseLocalName(State* state) {
   ComplexityGuard guard(state);
   if (guard.IsTooComplex()) return false;
   ParseState copy = state->parse_state;
@@ -2849,7 +2844,7 @@ static bool ParseLocalName(State *state) {
 
 // <discriminator> := _ <digit>
 //                 := __ <number (>= 10)> _
-static bool ParseDiscriminator(State *state) {
+static bool ParseDiscriminator(State* state) {
   ComplexityGuard guard(state);
   if (guard.IsTooComplex()) return false;
   ParseState copy = state->parse_state;
@@ -2880,7 +2875,7 @@ static bool ParseDiscriminator(State *state) {
 // an unqualified name and re-parse the same template-args.  To block this
 // exponential backtracking, we disable it with 'accept_std=false' in
 // problematic contexts.
-static bool ParseSubstitution(State *state, bool accept_std) {
+static bool ParseSubstitution(State* state, bool accept_std) {
   ComplexityGuard guard(state);
   if (guard.IsTooComplex()) return false;
   if (ParseTwoCharToken(state, "S_")) {
@@ -2898,7 +2893,7 @@ static bool ParseSubstitution(State *state, bool accept_std) {
 
   // Expand abbreviations like "St" => "std".
   if (ParseOneCharToken(state, 'S')) {
-    const AbbrevPair *p;
+    const AbbrevPair* p;
     for (p = kSubstitutionList; p->abbrev != nullptr; ++p) {
       if (RemainingInput(state)[0] == p->abbrev[1] &&
           (accept_std || p->abbrev[1] != 't')) {
@@ -2919,7 +2914,7 @@ static bool ParseSubstitution(State *state, bool accept_std) {
 
 // Parse <mangled-name>, optionally followed by either a function-clone suffix
 // or version suffix.  Returns true only if all of "mangled_cur" was consumed.
-static bool ParseTopLevelMangledName(State *state) {
+static bool ParseTopLevelMangledName(State* state) {
   ComplexityGuard guard(state);
   if (guard.IsTooComplex()) return false;
   if (ParseMangledName(state)) {
@@ -2944,7 +2939,7 @@ static bool ParseTopLevelMangledName(State *state) {
   return false;
 }
 
-static bool Overflowed(const State *state) {
+static bool Overflowed(const State* state) {
   return state->parse_state.out_cur_idx >= state->out_end_idx;
 }
 

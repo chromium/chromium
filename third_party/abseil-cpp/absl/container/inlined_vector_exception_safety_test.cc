@@ -12,9 +12,8 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-#include "absl/container/inlined_vector.h"
-
 #include "absl/base/config.h"
+#include "absl/container/inlined_vector.h"
 
 #if defined(ABSL_HAVE_EXCEPTIONS)
 

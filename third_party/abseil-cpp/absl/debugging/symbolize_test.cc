@@ -136,7 +136,7 @@ static char try_symbolize_buffer[4096];
 // limit must be < sizeof(try_symbolize_buffer).  Returns null if
 // absl::Symbolize() returns false, otherwise returns try_symbolize_buffer with
 // the result of absl::Symbolize().
-static const char *TrySymbolizeWithLimit(void *pc, int limit) {
+static const char* TrySymbolizeWithLimit(void* pc, int limit) {
   CHECK_LE(limit, sizeof(try_symbolize_buffer))
       << "try_symbolize_buffer is too small";
 
@@ -157,7 +157,7 @@ static const char *TrySymbolizeWithLimit(void *pc, int limit) {
 }
 
 // A wrapper for TrySymbolizeWithLimit(), with a large limit.
-static const char *TrySymbolize(void *pc) {
+static const char* TrySymbolize(void* pc) {
   return TrySymbolizeWithLimit(pc, sizeof(try_symbolize_buffer));
 }
 
@@ -168,8 +168,8 @@ static const char *TrySymbolize(void *pc) {
 // Test with a return address.
 ABSL_ATTRIBUTE_NOINLINE static void TestWithReturnAddress() {
 #if defined(ABSL_HAVE_ATTRIBUTE_NOINLINE)
-  void *return_address = __builtin_return_address(0);
-  const char *symbol = TrySymbolize(return_address);
+  void* return_address = __builtin_return_address(0);
+  const char* symbol = TrySymbolize(return_address);
   ASSERT_NE(symbol, nullptr) << "TestWithReturnAddress failed";
   EXPECT_STREQ(symbol, "main") << "TestWithReturnAddress failed";
 #endif
@@ -227,9 +227,9 @@ TEST(Symbolize, SymbolizeSplitTextSections) {
 // Tests that verify that Symbolize stack footprint is within some limit.
 #ifdef ABSL_INTERNAL_HAVE_DEBUGGING_STACK_CONSUMPTION
 
-static void *g_pc_to_symbolize;
+static void* g_pc_to_symbolize;
 static char g_symbolize_buffer[4096];
-static char *g_symbolize_result;
+static char* g_symbolize_result;
 
 static void SymbolizeSignalHandler(int signo) {
   if (absl::Symbolize(g_pc_to_symbolize, g_symbolize_buffer,
@@ -241,7 +241,7 @@ static void SymbolizeSignalHandler(int signo) {
 }
 
 // Call Symbolize and figure out the stack footprint of this call.
-static const char *SymbolizeStackConsumption(void *pc, int *stack_consumed) {
+static const char* SymbolizeStackConsumption(void* pc, int* stack_consumed) {
   g_pc_to_symbolize = pc;
   *stack_consumed = absl::debugging_internal::GetSignalHandlerStackConsumption(
       SymbolizeSignalHandler);
@@ -262,15 +262,15 @@ static int GetStackConsumptionUpperLimit() {
 TEST(Symbolize, SymbolizeStackConsumption) {
   int stack_consumed = 0;
 
-  const char *symbol =
-      SymbolizeStackConsumption((void *)(&nonstatic_func), &stack_consumed);
+  const char* symbol =
+      SymbolizeStackConsumption((void*)(&nonstatic_func), &stack_consumed);
   EXPECT_STREQ("nonstatic_func", symbol);
   EXPECT_GT(stack_consumed, 0);
   EXPECT_LT(stack_consumed, GetStackConsumptionUpperLimit());
 
   // The name of an internal linkage symbol is not specified; allow either a
   // mangled or an unmangled name here.
-  symbol = SymbolizeStackConsumption((void *)(&static_func), &stack_consumed);
+  symbol = SymbolizeStackConsumption((void*)(&static_func), &stack_consumed);
   EXPECT_TRUE(strcmp("static_func", symbol) == 0 ||
               strcmp("static_func()", symbol) == 0);
   EXPECT_GT(stack_consumed, 0);
@@ -281,8 +281,8 @@ TEST(Symbolize, SymbolizeWithDemanglingStackConsumption) {
   Foo::func(100);
   int stack_consumed = 0;
 
-  const char *symbol =
-      SymbolizeStackConsumption((void *)(&Foo::func), &stack_consumed);
+  const char* symbol =
+      SymbolizeStackConsumption((void*)(&Foo::func), &stack_consumed);
 
   EXPECT_STREQ("Foo::func()", symbol);
   EXPECT_GT(stack_consumed, 0);
@@ -300,15 +300,15 @@ const size_t kPageSize = 64 << 10;
 ABSL_ATTRIBUTE_SECTION_VARIABLE(.text) const char kPadding0[kPageSize * 4] = "";
 ABSL_ATTRIBUTE_SECTION_VARIABLE(.text) const char kPadding1[kPageSize * 4] = "";
 
-static int FilterElfHeader(struct dl_phdr_info *info, size_t size, void *data) {
+static int FilterElfHeader(struct dl_phdr_info* info, size_t size, void* data) {
   for (int i = 0; i < info->dlpi_phnum; i++) {
     if (info->dlpi_phdr[i].p_type == PT_LOAD &&
         info->dlpi_phdr[i].p_flags == (PF_R | PF_X)) {
-      const void *const vaddr =
-          absl::bit_cast<void *>(info->dlpi_addr + info->dlpi_phdr[i].p_vaddr);
+      const void* const vaddr =
+          absl::bit_cast<void*>(info->dlpi_addr + info->dlpi_phdr[i].p_vaddr);
       const auto segsize = info->dlpi_phdr[i].p_memsz;
 
-      const char *self_exe;
+      const char* self_exe;
       if (info->dlpi_name != nullptr && info->dlpi_name[0] != '\0') {
         self_exe = info->dlpi_name;
       } else {
@@ -316,7 +316,7 @@ static int FilterElfHeader(struct dl_phdr_info *info, size_t size, void *data) {
       }
 
       absl::debugging_internal::RegisterFileMappingHint(
-          vaddr, reinterpret_cast<const char *>(vaddr) + segsize,
+          vaddr, reinterpret_cast<const char*>(vaddr) + segsize,
           info->dlpi_phdr[i].p_offset, self_exe);
 
       return 1;
@@ -347,20 +347,20 @@ TEST(Symbolize, SymbolizeWithMultipleMaps) {
   dl_iterate_phdr(FilterElfHeader, nullptr);
 
   // Reload at least one page out of kPadding0, kPadding1
-  const char *ptrs[] = {kPadding0, kPadding1};
+  const char* ptrs[] = {kPadding0, kPadding1};
 
-  for (const char *ptr : ptrs) {
+  for (const char* ptr : ptrs) {
     const int kMapFlags = MAP_ANONYMOUS | MAP_PRIVATE;
-    void *addr = mmap(nullptr, kPageSize, PROT_READ, kMapFlags, 0, 0);
+    void* addr = mmap(nullptr, kPageSize, PROT_READ, kMapFlags, 0, 0);
     ASSERT_NE(addr, MAP_FAILED);
 
     // kPadding[0-1] is full of zeroes, so we can remap anywhere within it, but
     // we ensure there is at least a full page of padding.
-    void *remapped = reinterpret_cast<void *>(
+    void* remapped = reinterpret_cast<void*>(
         reinterpret_cast<uintptr_t>(ptr + kPageSize) & ~(kPageSize - 1ULL));
 
     const int kMremapFlags = (MREMAP_MAYMOVE | MREMAP_FIXED);
-    void *ret = mremap(addr, kPageSize, kPageSize, kMremapFlags, remapped);
+    void* ret = mremap(addr, kPageSize, kPageSize, kMremapFlags, remapped);
     ASSERT_NE(ret, MAP_FAILED);
   }
 
@@ -368,7 +368,7 @@ TEST(Symbolize, SymbolizeWithMultipleMaps) {
   absl::debugging_internal::FlushSymbolizeAddressMap();
 
   // Verify we can still symbolize.
-  const char *expected[] = {"kPadding0", "kPadding1"};
+  const char* expected[] = {"kPadding0", "kPadding1"};
   const size_t offsets[] = {0, kPageSize, 2 * kPageSize, 3 * kPageSize};
 
   for (int i = 0; i < 2; i++) {
@@ -433,8 +433,7 @@ TEST(Symbolize, AddressMapCaching) {
   absl::debugging_internal::FlushSymbolizeAddressMap();
 
   // Warm the address map and initialize the main binary's ObjFile decorator.
-  EXPECT_STREQ("kPadding0 hello a",
-               TrySymbolize(const_cast<char*>(kPadding0)));
+  EXPECT_STREQ("kPadding0 hello a", TrySymbolize(const_cast<char*>(kPadding0)));
   EXPECT_EQ(factory_calls, 1);
 
   // Fast-rejected addresses (zeroth page, and non-zero top byte on 64-bit
@@ -459,8 +458,7 @@ TEST(Symbolize, AddressMapCaching) {
   // even a previously cached lookup to re-read /proc/self/maps and
   // re-initialize the ObjFile decorator.
   absl::debugging_internal::FlushSymbolizeAddressMap();
-  EXPECT_STREQ("kPadding0 hello a",
-               TrySymbolize(const_cast<char*>(kPadding0)));
+  EXPECT_STREQ("kPadding0 hello a", TrySymbolize(const_cast<char*>(kPadding0)));
   EXPECT_EQ(factory_calls, 2);
 
   // An unmapped valid user-space address (untagged stack address) misses in
@@ -625,8 +623,8 @@ TEST(Symbolize, InvalidSymtabEntSizeDoesNotCrash) {
 
 // x86 specific tests.  Uses some inline assembler.
 extern "C" {
-inline void *ABSL_ATTRIBUTE_ALWAYS_INLINE inline_func() {
-  void *pc = nullptr;
+inline void* ABSL_ATTRIBUTE_ALWAYS_INLINE inline_func() {
+  void* pc = nullptr;
 #if defined(__i386__)
   __asm__ __volatile__("call 1f;\n 1: pop %[PC]" : [PC] "=r"(pc));
 #elif defined(__x86_64__)
@@ -636,7 +634,7 @@ inline void *ABSL_ATTRIBUTE_ALWAYS_INLINE inline_func() {
 }
 
 ABSL_ATTRIBUTE_NOINLINE void* non_inline_func() {
-  void *pc = nullptr;
+  void* pc = nullptr;
 #if defined(__i386__)
   __asm__ __volatile__("call 1f;\n 1: pop %[PC]" : [PC] "=r"(pc));
 #elif defined(__x86_64__)
@@ -648,8 +646,8 @@ ABSL_ATTRIBUTE_NOINLINE void* non_inline_func() {
 ABSL_ATTRIBUTE_NOINLINE void TestWithPCInsideNonInlineFunction() {
 #if defined(ABSL_HAVE_ATTRIBUTE_NOINLINE) && \
     (defined(__i386__) || defined(__x86_64__))
-  void *pc = non_inline_func();
-  const char *symbol = TrySymbolize(pc);
+  void* pc = non_inline_func();
+  const char* symbol = TrySymbolize(pc);
   ASSERT_NE(symbol, nullptr) << "TestWithPCInsideNonInlineFunction failed";
   EXPECT_STREQ(symbol, "non_inline_func")
       << "TestWithPCInsideNonInlineFunction failed";
@@ -659,8 +657,8 @@ ABSL_ATTRIBUTE_NOINLINE void TestWithPCInsideNonInlineFunction() {
 ABSL_ATTRIBUTE_NOINLINE void TestWithPCInsideInlineFunction() {
 #if defined(ABSL_HAVE_ATTRIBUTE_ALWAYS_INLINE) && \
     (defined(__i386__) || defined(__x86_64__))
-  void *pc = inline_func();  // Must be inlined.
-  const char *symbol = TrySymbolize(pc);
+  void* pc = inline_func();  // Must be inlined.
+  const char* symbol = TrySymbolize(pc);
   ASSERT_NE(symbol, nullptr) << "TestWithPCInsideInlineFunction failed";
   EXPECT_STREQ(symbol, __FUNCTION__) << "TestWithPCInsideInlineFunction failed";
 #endif
@@ -702,7 +700,7 @@ __attribute__((target("arm"))) int ArmThumbOverlapArm(int x) {
 
 ABSL_ATTRIBUTE_NOINLINE void TestArmThumbOverlap() {
 #if defined(ABSL_HAVE_ATTRIBUTE_NOINLINE)
-  const char *symbol = TrySymbolize((void *)&ArmThumbOverlapArm);
+  const char* symbol = TrySymbolize((void*)&ArmThumbOverlapArm);
   ASSERT_NE(symbol, nullptr) << "TestArmThumbOverlap failed";
   EXPECT_STREQ("ArmThumbOverlapArm()", symbol) << "TestArmThumbOverlap failed";
 #endif
@@ -715,11 +713,11 @@ ABSL_ATTRIBUTE_NOINLINE void TestArmThumbOverlap() {
 #if !defined(ABSL_CONSUME_DLL)
 
 TEST(Symbolize, Basics) {
-  EXPECT_STREQ("nonstatic_func", TrySymbolize((void *)(&nonstatic_func)));
+  EXPECT_STREQ("nonstatic_func", TrySymbolize((void*)(&nonstatic_func)));
 
   // The name of an internal linkage symbol is not specified; allow either a
   // mangled or an unmangled name here.
-  const char *static_func_symbol = TrySymbolize((void *)(&static_func));
+  const char* static_func_symbol = TrySymbolize((void*)(&static_func));
   ASSERT_TRUE(static_func_symbol != nullptr);
   EXPECT_TRUE(strstr(static_func_symbol, "static_func") != nullptr);
 
@@ -729,24 +727,24 @@ TEST(Symbolize, Basics) {
 TEST(Symbolize, Truncation) {
   constexpr char kNonStaticFunc[] = "nonstatic_func";
   EXPECT_STREQ("nonstatic_func",
-               TrySymbolizeWithLimit((void *)(&nonstatic_func),
+               TrySymbolizeWithLimit((void*)(&nonstatic_func),
                                      strlen(kNonStaticFunc) + 1));
   EXPECT_STREQ("nonstatic_...",
-               TrySymbolizeWithLimit((void *)(&nonstatic_func),
+               TrySymbolizeWithLimit((void*)(&nonstatic_func),
                                      strlen(kNonStaticFunc) + 0));
   EXPECT_STREQ("nonstatic...",
-               TrySymbolizeWithLimit((void *)(&nonstatic_func),
+               TrySymbolizeWithLimit((void*)(&nonstatic_func),
                                      strlen(kNonStaticFunc) - 1));
-  EXPECT_STREQ("n...", TrySymbolizeWithLimit((void *)(&nonstatic_func), 5));
-  EXPECT_STREQ("...", TrySymbolizeWithLimit((void *)(&nonstatic_func), 4));
-  EXPECT_STREQ("..", TrySymbolizeWithLimit((void *)(&nonstatic_func), 3));
-  EXPECT_STREQ(".", TrySymbolizeWithLimit((void *)(&nonstatic_func), 2));
-  EXPECT_STREQ("", TrySymbolizeWithLimit((void *)(&nonstatic_func), 1));
-  EXPECT_EQ(nullptr, TrySymbolizeWithLimit((void *)(&nonstatic_func), 0));
+  EXPECT_STREQ("n...", TrySymbolizeWithLimit((void*)(&nonstatic_func), 5));
+  EXPECT_STREQ("...", TrySymbolizeWithLimit((void*)(&nonstatic_func), 4));
+  EXPECT_STREQ("..", TrySymbolizeWithLimit((void*)(&nonstatic_func), 3));
+  EXPECT_STREQ(".", TrySymbolizeWithLimit((void*)(&nonstatic_func), 2));
+  EXPECT_STREQ("", TrySymbolizeWithLimit((void*)(&nonstatic_func), 1));
+  EXPECT_EQ(nullptr, TrySymbolizeWithLimit((void*)(&nonstatic_func), 0));
 }
 
 TEST(Symbolize, SymbolizeWithDemangling) {
-  const char *result = TrySymbolize((void *)(&Foo::func));
+  const char* result = TrySymbolize((void*)(&Foo::func));
   ASSERT_TRUE(result != nullptr);
   EXPECT_TRUE(strstr(result, "Foo::func") != nullptr) << result;
 }
@@ -755,14 +753,14 @@ TEST(Symbolize, SymbolizeWithDemangling) {
 #else   // Symbolizer unimplemented
 TEST(Symbolize, Unimplemented) {
   char buf[64];
-  EXPECT_FALSE(absl::Symbolize((void *)(&nonstatic_func), buf, sizeof(buf)));
-  EXPECT_FALSE(absl::Symbolize((void *)(&static_func), buf, sizeof(buf)));
-  EXPECT_FALSE(absl::Symbolize((void *)(&Foo::func), buf, sizeof(buf)));
+  EXPECT_FALSE(absl::Symbolize((void*)(&nonstatic_func), buf, sizeof(buf)));
+  EXPECT_FALSE(absl::Symbolize((void*)(&static_func), buf, sizeof(buf)));
+  EXPECT_FALSE(absl::Symbolize((void*)(&Foo::func), buf, sizeof(buf)));
 }
 
 #endif
 
-int main(int argc, char **argv) {
+int main(int argc, char** argv) {
 #if !defined(__EMSCRIPTEN__)
   // Make sure kHpageTextPadding is linked into the binary.
   if (volatile_bool) {

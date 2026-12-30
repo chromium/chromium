@@ -103,7 +103,7 @@ absl::Cord FragmentedCord(size_t size) {
     chunks.push_back(std::string(size, 'a'));
   }
   absl::Cord result = absl::MakeFragmentedCord(chunks);
-  (void) orig_size;
+  (void)orig_size;
   assert(result.size() == orig_size);
   return result;
 }

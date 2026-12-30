@@ -50,8 +50,8 @@ class NonTemporalMemcpyTest : public testing::TestWithParam<TestParam> {
 };
 
 TEST_P(NonTemporalMemcpyTest, SSEEquality) {
-  uint8_t *src = a_.data() + GetParam().src_offset;
-  uint8_t *dst = b_.data() + GetParam().dst_offset;
+  uint8_t* src = a_.data() + GetParam().src_offset;
+  uint8_t* dst = b_.data() + GetParam().dst_offset;
   absl::crc_internal::non_temporal_store_memcpy(dst, src, GetParam().copy_size);
   for (size_t i = 0; i < GetParam().copy_size; i++) {
     EXPECT_EQ(src[i], dst[i]);

@@ -18,10 +18,9 @@
 // even when the lsan_interface (and LeakSanitizer) is not available. When
 // LeakSanitizer is not linked in, these functions become no-op stubs.
 
-#include "absl/debugging/leak_check.h"
-
 #include "absl/base/attributes.h"
 #include "absl/base/config.h"
+#include "absl/debugging/leak_check.h"
 
 #if defined(ABSL_HAVE_LEAK_SANITIZER)
 
@@ -36,9 +35,7 @@ ABSL_NAMESPACE_BEGIN
 bool HaveLeakSanitizer() { return true; }
 
 #if ABSL_HAVE_ATTRIBUTE_WEAK
-bool LeakCheckerIsActive() {
-  return __lsan_is_turned_off() == 0;
-}
+bool LeakCheckerIsActive() { return __lsan_is_turned_off() == 0; }
 #else
 bool LeakCheckerIsActive() { return true; }
 #endif
@@ -62,9 +59,9 @@ namespace absl {
 ABSL_NAMESPACE_BEGIN
 bool HaveLeakSanitizer() { return false; }
 bool LeakCheckerIsActive() { return false; }
-void DoIgnoreLeak(const void*) { }
-void RegisterLivePointers(const void*, size_t) { }
-void UnRegisterLivePointers(const void*, size_t) { }
+void DoIgnoreLeak(const void*) {}
+void RegisterLivePointers(const void*, size_t) {}
+void UnRegisterLivePointers(const void*, size_t) {}
 LeakCheckDisabler::LeakCheckDisabler() = default;
 LeakCheckDisabler::~LeakCheckDisabler() = default;
 ABSL_NAMESPACE_END

@@ -12,10 +12,13 @@
 // WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 // See the License for the specific language governing permissions and
 // limitations under the License.
+//
+// SKIP_ABSL_INLINE_NAMESPACE_CHECK
 
 // This file is used to test the mismatch of the flag type between definition
 // and declaration. These are definitions. flag_test.cc contains declarations.
 #include <string>
+
 #include "absl/flags/flag.h"
 
 ABSL_FLAG(int, mistyped_int_flag, 0, "");

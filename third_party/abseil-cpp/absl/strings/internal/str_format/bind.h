@@ -160,7 +160,7 @@ class FormatSpecTemplate
 
 #else  // ABSL_INTERNAL_ENABLE_FORMAT_CHECKER
 
-  FormatSpecTemplate(const char* s) : Base(s) {}  // NOLINT
+  FormatSpecTemplate(const char* s) : Base(s) {}       // NOLINT
   FormatSpecTemplate(std::string_view s) : Base(s) {}  // NOLINT
 
 #endif  // ABSL_INTERNAL_ENABLE_FORMAT_CHECKER
@@ -206,8 +206,8 @@ std::string FormatPack(UntypedFormatSpecImpl format,
 
 int FprintF(std::FILE* output, UntypedFormatSpecImpl format,
             absl::Span<const FormatArgImpl> args);
-int SnprintF(char* output, size_t size, UntypedFormatSpecImpl format,
-             absl::Span<const FormatArgImpl> args);
+int SpanPrintF(absl::Span<char> output, UntypedFormatSpecImpl format,
+               absl::Span<const FormatArgImpl> args);
 
 // Returned by Streamed(v). Converts via '%s' to the std::string created
 // by std::ostream << v.

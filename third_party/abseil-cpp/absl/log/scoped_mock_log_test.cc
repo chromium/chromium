@@ -36,6 +36,11 @@
 
 namespace {
 
+using absl::log_internal::SourceBasename;
+using absl::log_internal::SourceFilename;
+using absl::log_internal::SourceLine;
+using absl::log_internal::TextMessageWithPrefix;
+using absl::log_internal::ThreadID;
 using ::testing::_;
 using ::testing::AnyNumber;
 using ::testing::Eq;
@@ -43,11 +48,6 @@ using ::testing::HasSubstr;
 using ::testing::InSequence;
 using ::testing::Lt;
 using ::testing::Truly;
-using absl::log_internal::SourceBasename;
-using absl::log_internal::SourceFilename;
-using absl::log_internal::SourceLine;
-using absl::log_internal::TextMessageWithPrefix;
-using absl::log_internal::ThreadID;
 
 auto* test_env [[maybe_unused]] = ::testing::AddGlobalTestEnvironment(
     new absl::log_internal::LogTestEnvironment);
@@ -74,8 +74,9 @@ TEST(ScopedMockLogDeathTest, StopCapturingLogsCannotBeCalledWhenNotCapturing) {
 }
 
 TEST(ScopedMockLogDeathTest, FailsCheckIfStartCapturingLogsIsNeverCalled) {
-  EXPECT_DEATH({ absl::ScopedMockLog log; },
-               "Did you forget to call StartCapturingLogs");
+  EXPECT_DEATH(
+      { absl::ScopedMockLog log; },
+      "Did you forget to call StartCapturingLogs");
 }
 #endif
 

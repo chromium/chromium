@@ -35,9 +35,8 @@ absl::Mutex& UsageMessageMutex() {
   return *mutex;
 }
 
-ABSL_CONST_INIT std::string* program_usage_message
-    ABSL_GUARDED_BY(UsageMessageMutex())
-        ABSL_PT_GUARDED_BY(UsageMessageMutex()) = nullptr;
+ABSL_CONST_INIT std::string* program_usage_message ABSL_GUARDED_BY(
+    UsageMessageMutex()) ABSL_PT_GUARDED_BY(UsageMessageMutex()) = nullptr;
 
 }  // namespace
 }  // namespace flags_internal

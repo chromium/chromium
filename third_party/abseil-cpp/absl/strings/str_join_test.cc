@@ -395,7 +395,9 @@ TEST(StrJoin, Array) {
 }
 
 TEST(StrJoin, InitializerList) {
-  { EXPECT_EQ("a-b-c", absl::StrJoin({"a", "b", "c"}, "-")); }
+  {
+    EXPECT_EQ("a-b-c", absl::StrJoin({"a", "b", "c"}, "-"));
+  }
 
   {
     auto a = {"a", "b", "c"};

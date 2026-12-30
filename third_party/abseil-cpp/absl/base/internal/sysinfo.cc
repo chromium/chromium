@@ -83,7 +83,7 @@ namespace {
 
 // Returns number of bits set in `bitMask`
 DWORD Win32CountSetBits(ULONG_PTR bitMask) {
-  for (DWORD bitSetCount = 0; ; ++bitSetCount) {
+  for (DWORD bitSetCount = 0;; ++bitSetCount) {
     if (bitMask == 0) return bitSetCount;
     bitMask &= bitMask - 1;
   }
@@ -203,7 +203,9 @@ static double GetNominalCPUFrequency() {
 
 // Helper function for reading a long from a file. Returns true if successful
 // and the memory location pointed to by value is set to the value read.
-static bool ReadLongFromFile(const char *file, long *value) {
+static bool ReadLongFromFile(const char* file,
+                             // NOLINTNEXTLINE
+                             long* value) {
   bool ret = false;
 #if defined(_POSIX_C_SOURCE)
   const int file_mode = (O_RDONLY | O_CLOEXEC);
@@ -214,7 +216,7 @@ static bool ReadLongFromFile(const char *file, long *value) {
   int fd = open(file, file_mode);
   if (fd != -1) {
     char line[1024];
-    char *err;
+    char* err;
     memset(line, '\0', sizeof(line));
     ssize_t len;
     do {
@@ -291,7 +293,8 @@ static double MeasureTscFrequencyWithSleep(int sleep_nanoseconds) {
   struct timespec ts;
   ts.tv_sec = 0;
   ts.tv_nsec = sleep_nanoseconds;
-  while (nanosleep(&ts, &ts) != 0 && errno == EINTR) {}
+  while (nanosleep(&ts, &ts) != 0 && errno == EINTR) {
+  }
   auto t1 = GetTimeTscPair();
   double elapsed_ticks = t1.tsc - t0.tsc;
   double elapsed_time = (t1.time - t0.time) * 1e-9;
@@ -369,8 +372,8 @@ ABSL_CONST_INIT static int num_cpus = 0;
 // NumCPUs() may be called before main() and before malloc is properly
 // initialized, therefore this must not allocate memory.
 int NumCPUs() {
-  base_internal::LowLevelCallOnce(
-      &init_num_cpus_once, []() { num_cpus = GetNumCPUs(); });
+  base_internal::LowLevelCallOnce(&init_num_cpus_once,
+                                  []() { num_cpus = GetNumCPUs(); });
   return num_cpus;
 }
 
@@ -399,9 +402,7 @@ pid_t GetTID() { return pid_t{GetCurrentThreadId()}; }
 #endif
 
 #ifdef ABSL_INTERNAL_HAVE_GETTID
-pid_t GetTID() {
-  return static_cast<pid_t>(gettid());
-}
+pid_t GetTID() { return static_cast<pid_t>(gettid()); }
 #else
 #ifndef SYS_gettid
 #define SYS_gettid __NR_gettid

@@ -69,8 +69,13 @@ TYPED_TEST(GaussianDistributionInterfaceTest, SerializeTest) {
       std::nextafter(TypeParam(1), TypeParam(0)),  // 1 - epsilon
       std::nextafter(TypeParam(1), TypeParam(2)),  // 1 + epsilon
       // Arbitrary values.
-      TypeParam(1e-8), TypeParam(1e-4), TypeParam(2), TypeParam(1e4),
-      TypeParam(1e8), TypeParam(1e20), TypeParam(2.5),
+      TypeParam(1e-8),
+      TypeParam(1e-4),
+      TypeParam(2),
+      TypeParam(1e4),
+      TypeParam(1e8),
+      TypeParam(1e20),
+      TypeParam(2.5),
       // Boundary cases.
       std::numeric_limits<TypeParam>::infinity(),
       std::numeric_limits<TypeParam>::max(),

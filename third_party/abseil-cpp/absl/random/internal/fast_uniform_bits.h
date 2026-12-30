@@ -127,7 +127,7 @@ FastUniformBits<UIntType>::operator()(URBG& g) {  // NOLINT(runtime/references)
                 "URBG::max and URBG::min may not be equal.");
 
   using tag = std::conditional_t<IsPowerOfTwoOrZero(RangeSize<URBG>()),
-                                  SimplifiedLoopTag, RejectionLoopTag>;
+                                 SimplifiedLoopTag, RejectionLoopTag>;
   return Generate(g, tag{});
 }
 

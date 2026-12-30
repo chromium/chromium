@@ -40,7 +40,7 @@ namespace absl {
 ABSL_NAMESPACE_BEGIN
 namespace log_internal {
 namespace {
-void EncodeRawVarint(uint64_t value, size_t size, absl::Span<char> *buf) {
+void EncodeRawVarint(uint64_t value, size_t size, absl::Span<char>* buf) {
   for (size_t s = 0; s < size; s++) {
     (*buf)[s] = static_cast<char>((value & 0x7f) | (s + 1 == size ? 0 : 0x80));
     value >>= 7;
@@ -49,7 +49,7 @@ void EncodeRawVarint(uint64_t value, size_t size, absl::Span<char> *buf) {
 }
 }  // namespace
 
-bool EncodeVarint(uint64_t tag, uint64_t value, absl::Span<char> *buf) {
+bool EncodeVarint(uint64_t tag, uint64_t value, absl::Span<char>* buf) {
   const uint64_t tag_type = MakeTagType(tag, WireType::kVarint);
   const size_t tag_type_size = VarintSize(tag_type);
   const size_t value_size = VarintSize(value);
@@ -62,7 +62,7 @@ bool EncodeVarint(uint64_t tag, uint64_t value, absl::Span<char> *buf) {
   return true;
 }
 
-bool Encode64Bit(uint64_t tag, uint64_t value, absl::Span<char> *buf) {
+bool Encode64Bit(uint64_t tag, uint64_t value, absl::Span<char>* buf) {
   const uint64_t tag_type = MakeTagType(tag, WireType::k64Bit);
   const size_t tag_type_size = VarintSize(tag_type);
   if (tag_type_size + sizeof(value) > buf->size()) {
@@ -78,7 +78,7 @@ bool Encode64Bit(uint64_t tag, uint64_t value, absl::Span<char> *buf) {
   return true;
 }
 
-bool Encode32Bit(uint64_t tag, uint32_t value, absl::Span<char> *buf) {
+bool Encode32Bit(uint64_t tag, uint32_t value, absl::Span<char>* buf) {
   const uint64_t tag_type = MakeTagType(tag, WireType::k32Bit);
   const size_t tag_type_size = VarintSize(tag_type);
   if (tag_type_size + sizeof(value) > buf->size()) {
@@ -95,7 +95,7 @@ bool Encode32Bit(uint64_t tag, uint32_t value, absl::Span<char> *buf) {
 }
 
 bool EncodeBytes(uint64_t tag, absl::Span<const char> value,
-                 absl::Span<char> *buf) {
+                 absl::Span<char>* buf) {
   const uint64_t tag_type = MakeTagType(tag, WireType::kLengthDelimited);
   const size_t tag_type_size = VarintSize(tag_type);
   uint64_t length = value.size();
@@ -112,7 +112,7 @@ bool EncodeBytes(uint64_t tag, absl::Span<const char> value,
 }
 
 bool EncodeBytesTruncate(uint64_t tag, absl::Span<const char> value,
-                         absl::Span<char> *buf) {
+                         absl::Span<char>* buf) {
   const uint64_t tag_type = MakeTagType(tag, WireType::kLengthDelimited);
   const size_t tag_type_size = VarintSize(tag_type);
   uint64_t length = value.size();
@@ -137,7 +137,7 @@ bool EncodeBytesTruncate(uint64_t tag, absl::Span<const char> value,
 
 [[nodiscard]] absl::Span<char> EncodeMessageStart(uint64_t tag,
                                                   uint64_t max_size,
-                                                  absl::Span<char> *buf) {
+                                                  absl::Span<char>* buf) {
   const uint64_t tag_type = MakeTagType(tag, WireType::kLengthDelimited);
   const size_t tag_type_size = VarintSize(tag_type);
   max_size = std::min<uint64_t>(max_size, buf->size());
@@ -152,7 +152,7 @@ bool EncodeBytesTruncate(uint64_t tag, absl::Span<const char> value,
   return ret;
 }
 
-void EncodeMessageLength(absl::Span<char> msg, const absl::Span<char> *buf) {
+void EncodeMessageLength(absl::Span<char> msg, const absl::Span<char>* buf) {
   if (!msg.data()) return;
   assert(buf->data() >= msg.data());
   if (buf->data() < msg.data()) return;
@@ -162,7 +162,7 @@ void EncodeMessageLength(absl::Span<char> msg, const absl::Span<char> *buf) {
 }
 
 namespace {
-uint64_t DecodeVarint(absl::Span<const char> *buf) {
+uint64_t DecodeVarint(absl::Span<const char>* buf) {
   uint64_t value = 0;
   size_t s = 0;
   while (s < buf->size()) {
@@ -174,7 +174,7 @@ uint64_t DecodeVarint(absl::Span<const char> *buf) {
   return value;
 }
 
-uint64_t Decode64Bit(absl::Span<const char> *buf) {
+uint64_t Decode64Bit(absl::Span<const char>* buf) {
   uint64_t value = 0;
   size_t s = 0;
   while (s < buf->size()) {
@@ -186,7 +186,7 @@ uint64_t Decode64Bit(absl::Span<const char> *buf) {
   return value;
 }
 
-uint32_t Decode32Bit(absl::Span<const char> *buf) {
+uint32_t Decode32Bit(absl::Span<const char>* buf) {
   uint32_t value = 0;
   size_t s = 0;
   while (s < buf->size()) {
@@ -199,7 +199,7 @@ uint32_t Decode32Bit(absl::Span<const char> *buf) {
 }
 }  // namespace
 
-bool ProtoField::DecodeFrom(absl::Span<const char> *data) {
+bool ProtoField::DecodeFrom(absl::Span<const char>* data) {
   if (data->empty()) return false;
   const uint64_t tag_type = DecodeVarint(data);
   tag_ = tag_type >> 3;

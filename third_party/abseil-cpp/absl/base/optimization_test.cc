@@ -71,8 +71,8 @@ TEST(PredictTest, OperatorOrder) {
 
 TEST(PredictTest, Pointer) {
   const int x = 3;
-  const int *good_intptr = &x;
-  const int *null_intptr = nullptr;
+  const int* good_intptr = &x;
+  const int* null_intptr = nullptr;
   EXPECT_TRUE(ABSL_PREDICT_TRUE(good_intptr));
   EXPECT_FALSE(ABSL_PREDICT_TRUE(null_intptr));
   EXPECT_TRUE(ABSL_PREDICT_FALSE(good_intptr));

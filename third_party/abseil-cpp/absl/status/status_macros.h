@@ -272,16 +272,16 @@ ABSL_NAMESPACE_END
               .status(),                                                     \
           absl::SourceLocation::current()))
 
-#define ABSL_INTERNAL_STATUS_MACROS_IMPL_ASSIGN_OR_RETURN_3_(             \
-    return_keyword, lhs, rexpr, error_expression)                         \
-  ABSL_INTERNAL_STATUS_MACROS_IMPL_ASSIGN_OR_RETURN_(                     \
-      ABSL_INTERNAL_PP_CONCAT(_status_or_value, __LINE__), lhs,           \
-      rexpr, /* NOLINTNEXTLINE(misc-const-correctness) */                 \
-      absl::StatusBuilder _(                                              \
+#define ABSL_INTERNAL_STATUS_MACROS_IMPL_ASSIGN_OR_RETURN_3_(              \
+    return_keyword, lhs, rexpr, error_expression)                          \
+  ABSL_INTERNAL_STATUS_MACROS_IMPL_ASSIGN_OR_RETURN_(                      \
+      ABSL_INTERNAL_PP_CONCAT(_status_or_value, __LINE__), lhs,            \
+      rexpr, /* NOLINTNEXTLINE(misc-const-correctness) */                  \
+      absl::StatusBuilder _(                                               \
           std::move(ABSL_INTERNAL_PP_CONCAT(_status_or_value, __LINE__).v) \
-              .status(),                                                  \
-          absl::SourceLocation::current());                               \
-      (void)_; /* error_expression is allowed to not use this variable */ \
+              .status(),                                                   \
+          absl::SourceLocation::current());                                \
+      (void)_; /* error_expression is allowed to not use this variable */  \
       return_keyword(error_expression))
 
 // REQUIRES: `error_expression` must move the status out of `statusor_union.v`

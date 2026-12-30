@@ -6,38 +6,38 @@ diff --git a/third_party/abseil-cpp/absl/synchronization/mutex.h b/third_party/a
 index ad156d443d6c5..13e8e3ff58775 100644
 --- a/third_party/abseil-cpp/absl/synchronization/mutex.h
 +++ b/third_party/abseil-cpp/absl/synchronization/mutex.h
-@@ -630,7 +630,6 @@ class ABSL_SCOPED_LOCKABLE MutexLock {
+@@ -645,7 +645,6 @@ class ABSL_SCOPED_LOCKABLE MutexLock {
    // Calls `mu->lock()` and returns when that call returns. That is, `*mu` is
    // guaranteed to be locked when this object is constructed. Requires that
    // `mu` be dereferenceable.
 -  [[deprecated("Use the constructor that takes a reference instead")]]
-   ABSL_REFACTOR_INLINE
-   explicit MutexLock(Mutex* absl_nonnull mu) ABSL_EXCLUSIVE_LOCK_FUNCTION(mu)
+   ABSL_REFACTOR_INLINE explicit MutexLock(Mutex* absl_nonnull mu)
+       ABSL_EXCLUSIVE_LOCK_FUNCTION(mu)
        : MutexLock(*mu) {}
-@@ -672,7 +672,6 @@ class ABSL_SCOPED_LOCKABLE ReaderMutexLock {
+@@ -688,7 +687,6 @@ class ABSL_SCOPED_LOCKABLE ReaderMutexLock {
      mu.lock_shared();
    }
  
 -  [[deprecated("Use the constructor that takes a reference instead")]]
-   ABSL_REFACTOR_INLINE
-   explicit ReaderMutexLock(Mutex* absl_nonnull mu) ABSL_SHARED_LOCK_FUNCTION(mu)
+   ABSL_REFACTOR_INLINE explicit ReaderMutexLock(Mutex* absl_nonnull mu)
+       ABSL_SHARED_LOCK_FUNCTION(mu)
        : ReaderMutexLock(*mu) {}
-@@ -712,7 +711,6 @@ class ABSL_SCOPED_LOCKABLE WriterMutexLock {
+@@ -728,7 +726,6 @@ class ABSL_SCOPED_LOCKABLE WriterMutexLock {
      mu.lock();
    }
  
 -  [[deprecated("Use the constructor that takes a reference instead")]]
-   ABSL_REFACTOR_INLINE
-   explicit WriterMutexLock(Mutex* absl_nonnull mu)
+   ABSL_REFACTOR_INLINE explicit WriterMutexLock(Mutex* absl_nonnull mu)
        ABSL_EXCLUSIVE_LOCK_FUNCTION(mu)
-@@ -1148,7 +1147,6 @@ class ABSL_SCOPED_LOCKABLE ReleasableMutexLock {
+       : WriterMutexLock(*mu) {}
+@@ -1159,7 +1156,6 @@ class ABSL_SCOPED_LOCKABLE ReleasableMutexLock {
      this->mu_->lock();
    }
  
 -  [[deprecated("Use the constructor that takes a reference instead")]]
-   ABSL_REFACTOR_INLINE
-   explicit ReleasableMutexLock(Mutex* absl_nonnull mu)
+   ABSL_REFACTOR_INLINE explicit ReleasableMutexLock(Mutex* absl_nonnull mu)
        ABSL_EXCLUSIVE_LOCK_FUNCTION(mu)
+       : ReleasableMutexLock(*mu) {}
 diff --git a/third_party/abseil-cpp/absl/strings/escaping.h b/third_party/abseil-cpp/absl/strings/escaping.h
 index aaacc2899a28a..213a0ff23b96e 100644
 --- a/third_party/abseil-cpp/absl/strings/escaping.h

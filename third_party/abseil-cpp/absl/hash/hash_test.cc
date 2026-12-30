@@ -72,8 +72,7 @@ template <typename T>
 using TypeErasedVector = TypeErasedContainer<std::vector<T>>;
 
 template <typename T>
-class HashValueIntTest : public testing::Test {
-};
+class HashValueIntTest : public testing::Test {};
 TYPED_TEST_SUITE_P(HashValueIntTest);
 
 template <typename T>
@@ -120,7 +119,7 @@ TEST(HashValueTest, EnumAndBool) {
       std::make_tuple(true, false)));
 }
 
-TEST(HashValueTest, HashConsistentAcrossIntTypes){
+TEST(HashValueTest, HashConsistentAcrossIntTypes) {
   std::vector<size_t> hashes = {
       absl::Hash<int8_t>{}(1),  absl::Hash<uint8_t>{}(1),
       absl::Hash<int16_t>{}(1), absl::Hash<uint16_t>{}(1),
@@ -153,8 +152,8 @@ TEST(HashValueTest, FloatingPoint) {
 
 TEST(HashValueTest, Pointer) {
   EXPECT_TRUE((is_hashable<int*>::value));
-  EXPECT_TRUE((is_hashable<int(*)(char, float)>::value));
-  EXPECT_TRUE((is_hashable<void(*)(int, int, ...)>::value));
+  EXPECT_TRUE((is_hashable<int (*)(char, float)>::value));
+  EXPECT_TRUE((is_hashable<void (*)(int, int, ...)>::value));
 
   int i;
   int* ptr = &i;
@@ -176,8 +175,10 @@ TEST(HashValueTest, PointerAlignment) {
   int64_t test_count = 0;
   int64_t total_stuck_bit_count = 0;
 
-  for (size_t align = 1; align < kTotalSize / kNumValues;
-       align < 8 ? align += 1 : align < 1024 ? align += 8 : align += 32) {
+  for (size_t align = 1; align < kTotalSize / kNumValues;  //
+       align < 8      ? align += 1
+       : align < 1024 ? align += 8
+                      : align += 32) {
     SCOPED_TRACE(align);
     ASSERT_LE(align * kNumValues, kTotalSize);
 
@@ -230,14 +231,14 @@ TEST(HashValueTest, PointerToMember) {
     void f2() const {}
 
     int g1() & { return 0; }
-    int g2() const & { return 0; }
+    int g2() const& { return 0; }
     int g3() && { return 0; }
-    int g4() const && { return 0; }
+    int g4() const&& { return 0; }
 
     int h1() & { return 0; }
-    int h2() const & { return 0; }
+    int h2() const& { return 0; }
     int h3() && { return 0; }
-    int h4() const && { return 0; }
+    int h4() const&& { return 0; }
 
     int a;
     int b;
@@ -247,7 +248,7 @@ TEST(HashValueTest, PointerToMember) {
   };
 
   EXPECT_TRUE((is_hashable<float Foo::*>::value));
-  EXPECT_TRUE((is_hashable<double (Foo::*)(int, int)&&>::value));
+  EXPECT_TRUE((is_hashable<double (Foo::*)(int, int) &&>::value));
 
   EXPECT_TRUE(absl::VerifyTypeImplementsAbslHashCorrectly(
       std::make_tuple(&Foo::a, &Foo::b, static_cast<int Foo::*>(nullptr))));
@@ -256,23 +257,23 @@ TEST(HashValueTest, PointerToMember) {
       std::make_tuple(&Foo::c, &Foo::d, static_cast<const int Foo::*>(nullptr),
                       &Foo::a, &Foo::b)));
 
-  EXPECT_TRUE(absl::VerifyTypeImplementsAbslHashCorrectly(std::make_tuple(
-      &Foo::f1, static_cast<void (Foo::*)()>(nullptr))));
+  EXPECT_TRUE(absl::VerifyTypeImplementsAbslHashCorrectly(
+      std::make_tuple(&Foo::f1, static_cast<void (Foo::*)()>(nullptr))));
 
-  EXPECT_TRUE(absl::VerifyTypeImplementsAbslHashCorrectly(std::make_tuple(
-      &Foo::f2, static_cast<void (Foo::*)() const>(nullptr))));
+  EXPECT_TRUE(absl::VerifyTypeImplementsAbslHashCorrectly(
+      std::make_tuple(&Foo::f2, static_cast<void (Foo::*)() const>(nullptr))));
 
   EXPECT_TRUE(absl::VerifyTypeImplementsAbslHashCorrectly(std::make_tuple(
       &Foo::g1, &Foo::h1, static_cast<int (Foo::*)() &>(nullptr))));
 
   EXPECT_TRUE(absl::VerifyTypeImplementsAbslHashCorrectly(std::make_tuple(
-      &Foo::g2, &Foo::h2, static_cast<int (Foo::*)() const &>(nullptr))));
+      &Foo::g2, &Foo::h2, static_cast<int (Foo::*)() const&>(nullptr))));
 
   EXPECT_TRUE(absl::VerifyTypeImplementsAbslHashCorrectly(std::make_tuple(
       &Foo::g3, &Foo::h3, static_cast<int (Foo::*)() &&>(nullptr))));
 
   EXPECT_TRUE(absl::VerifyTypeImplementsAbslHashCorrectly(std::make_tuple(
-      &Foo::g4, &Foo::h4, static_cast<int (Foo::*)() const &&>(nullptr))));
+      &Foo::g4, &Foo::h4, static_cast<int (Foo::*)() const&&>(nullptr))));
 
   EXPECT_TRUE(absl::VerifyTypeImplementsAbslHashCorrectly(
       std::make_tuple(static_cast<void (Foo::*)()>(&Foo::vfa),
@@ -325,7 +326,7 @@ TEST(HashValueTest, CombineContiguousWorks) {
 
 struct DummyDeleter {
   template <typename T>
-  void operator() (T*) {}
+  void operator()(T*) {}
 };
 
 struct SmartPointerEq {
@@ -816,7 +817,7 @@ struct IsHashCallable : std::false_type {};
 
 template <typename T>
 struct IsHashCallable<T, std::void_t<decltype(std::declval<absl::Hash<T>>()(
-                            std::declval<const T&>()))>> : std::true_type {};
+                             std::declval<const T&>()))>> : std::true_type {};
 
 template <typename T, typename = void>
 struct IsAggregateInitializable : std::false_type {};
@@ -1026,8 +1027,7 @@ TEST(HashTest, NoOpsAreEquivalent) {
 }
 
 template <typename T>
-class HashIntTest : public testing::Test {
-};
+class HashIntTest : public testing::Test {};
 TYPED_TEST_SUITE_P(HashIntTest);
 
 TYPED_TEST_P(HashIntTest, BasicUsage) {
@@ -1125,8 +1125,7 @@ struct ConvertibleFromNoOp {
 };
 
 TEST(HashTest, HeterogeneousCall) {
-  EXPECT_NE(Hash<ConvertibleFromNoOp>()(NoOp()),
-            Hash<NoOp>()(NoOp()));
+  EXPECT_NE(Hash<ConvertibleFromNoOp>()(NoOp()), Hash<NoOp>()(NoOp()));
 }
 
 TEST(IsUniquelyRepresentedTest, SanityTest) {
@@ -1369,8 +1368,8 @@ TEST(SwisstableCollisions, LowEntropyStrings) {
       // Pre-reserve table capacity so the test measures hash distribution
       // quality under standard load factors, avoiding probe length spikes
       // caused by near-maximum load factors right before incremental resizing.
-      absl::flat_hash_set<std::string> set(
-          size_t{kMaxChar - kMinChar} * size_t{kMaxChar - kMinChar});
+      absl::flat_hash_set<std::string> set(size_t{kMaxChar - kMinChar} *
+                                           size_t{kMaxChar - kMinChar});
       std::string s(size, '\0');
       for (char c1 = kMinChar; c1 < kMaxChar; ++c1) {
         for (char c2 = kMinChar; c2 < kMaxChar; ++c2) {
@@ -1407,8 +1406,7 @@ TEST(SwisstableCollisions, LowEntropyInts) {
 
 enum class SaltPattern { kNoSalt, kSaltBefore, kSaltAfter };
 
-std::string SaltPatternName(
-    const testing::TestParamInfo<SaltPattern>& info) {
+std::string SaltPatternName(const testing::TestParamInfo<SaltPattern>& info) {
   switch (info.param) {
     case SaltPattern::kNoSalt:
       return "NoSalt";
@@ -1483,11 +1481,11 @@ TEST_P(ShardedHashTest, MultiLevelIndependence) {
                   testing::Gt(0u), testing::Lt(4 * kSamples / kBuckets))));
 }
 
-INSTANTIATE_TEST_SUITE_P(
-    SaltPatterns, ShardedHashTest,
-    testing::Values(SaltPattern::kNoSalt, SaltPattern::kSaltBefore,
-                    SaltPattern::kSaltAfter),
-    SaltPatternName);
+INSTANTIATE_TEST_SUITE_P(SaltPatterns, ShardedHashTest,
+                         testing::Values(SaltPattern::kNoSalt,
+                                         SaltPattern::kSaltBefore,
+                                         SaltPattern::kSaltAfter),
+                         SaltPatternName);
 
 struct NameView {
   std::string_view first;

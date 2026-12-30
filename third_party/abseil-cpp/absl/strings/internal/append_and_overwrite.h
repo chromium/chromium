@@ -80,5 +80,4 @@ void StringAppendAndOverwrite(T& str, typename T::size_type append_n,
 ABSL_NAMESPACE_END
 }  // namespace absl
 
-
 #endif  // ABSL_STRINGS_INTERNAL_APPEND_AND_OVERWRITE_H_

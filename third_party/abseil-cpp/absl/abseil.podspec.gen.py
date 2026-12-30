@@ -59,7 +59,8 @@ Pod::Spec.new do |s|
 
 # Rule object representing the rule of Bazel BUILD.
 Rule = collections.namedtuple(
-    "Rule", "type name package srcs hdrs textual_hdrs deps visibility testonly")
+    "Rule", "type name package srcs hdrs textual_hdrs deps visibility testonly"
+)
 
 
 def get_elem_value(elem, name):
@@ -94,13 +95,15 @@ def parse_rule(elem, package):
       textual_hdrs=normalize_paths(get_elem_value(elem, "textual_hdrs") or []),
       deps=get_elem_value(elem, "deps") or [],
       visibility=get_elem_value(elem, "visibility") or [],
-      testonly=get_elem_value(elem, "testonly") or False)
+      testonly=get_elem_value(elem, "testonly") or False,
+  )
 
 
 def read_build(package):
   """Runs bazel query on given package file and returns all cc rules."""
   result = subprocess.check_output(
-      ["bazel", "query", package + ":all", "--output", "xml"])
+      ["bazel", "query", package + ":all", "--output", "xml"]
+  )
   root = xml.etree.ElementTree.fromstring(result)
   return [
       parse_rule(elem, package)
@@ -123,11 +126,14 @@ def relevant_rule(rule):
   """Returns true if a given rule is relevant when generating a podspec."""
   return (
       # cc_library only (ignore cc_test, cc_binary)
-      rule.type == "cc_library" and
+      rule.type == "cc_library"
+      and
       # ignore empty rule
-      (rule.hdrs + rule.textual_hdrs + rule.srcs) and
+      (rule.hdrs + rule.textual_hdrs + rule.srcs)
+      and
       # ignore test-only rule
-      not rule.testonly)
+      not rule.testonly
+  )
 
 
 def get_spec_var(depth):
@@ -138,7 +144,8 @@ def get_spec_var(depth):
 def get_spec_name(label):
   """Converts the label of bazel rule to the name of podspec."""
   assert label.startswith("//absl/"), "{} doesn't start with //absl/".format(
-      label)
+      label
+  )
   # e.g. //absl/apple/banana -> abseil/apple/banana
   return "abseil/" + label[7:]
 
@@ -147,8 +154,9 @@ def write_podspec(f, rules, args):
   """Writes a podspec from given rules and args."""
   rule_dir = build_rule_directory(rules)["abseil"]
   # Write root part with given arguments
-  spec = re.sub(r"\$\{(\w+)\}", lambda x: args[x.group(1)],
-                SPEC_TEMPLATE).lstrip()
+  spec = re.sub(
+      r"\$\{(\w+)\}", lambda x: args[x.group(1)], SPEC_TEMPLATE
+  ).lstrip()
   f.write(spec)
   # Write all target rules
   write_podspec_map(f, rule_dir, 0)
@@ -170,11 +178,14 @@ def write_podspec_map(f, cur_map, depth):
   """Writes podspec from rule map recursively."""
   for key, value in sorted(cur_map.items()):
     indent = "  " * (depth + 1)
-    f.write("{indent}{var0}.subspec '{key}' do |{var1}|\n".format(
-        indent=indent,
-        key=key,
-        var0=get_spec_var(depth),
-        var1=get_spec_var(depth + 1)))
+    f.write(
+        "{indent}{var0}.subspec '{key}' do |{var1}|\n".format(
+            indent=indent,
+            key=key,
+            var0=get_spec_var(depth),
+            var1=get_spec_var(depth + 1),
+        )
+    )
     if isinstance(value, dict):
       write_podspec_map(f, value, depth + 1)
     else:
@@ -196,13 +207,18 @@ def write_podspec_rule(f, rule, depth):
       if not s.endswith("_win.cc")
   ]
   write_indented_list(
-      f, "{indent}{var}.source_files = ".format(indent=indent, var=spec_var),
-      srcs)
+      f,
+      "{indent}{var}.source_files = ".format(indent=indent, var=spec_var),
+      srcs,
+  )
   # Writes dependencies of this rule.
   for dep in sorted(rule.deps):
     name = get_spec_name(dep.replace(":", "/"))
-    f.write("{indent}{var}.dependency '{dep}'\n".format(
-        indent=indent, var=spec_var, dep=name))
+    f.write(
+        "{indent}{var}.dependency '{dep}'\n".format(
+            indent=indent, var=spec_var, dep=name
+        )
+    )
   # Writes dependency to xcprivacy
   f.write(
       "{indent}{var}.dependency '{dep}'\n".format(
@@ -227,19 +243,20 @@ def generate(args):
 
 def main():
   parser = argparse.ArgumentParser(
-      description="Generates abseil.podspec from BUILD.bazel")
+      description="Generates abseil.podspec from BUILD.bazel"
+  )
   parser.add_argument(
-      "-v", "--version", help="The version of podspec", required=True)
+      "-v", "--version", help="The version of podspec", required=True
+  )
   parser.add_argument(
-      "-t",
-      "--tag",
-      default=None,
-      help="The name of git tag (default: version)")
+      "-t", "--tag", default=None, help="The name of git tag (default: version)"
+  )
   parser.add_argument(
       "-o",
       "--output",
       default="abseil.podspec",
-      help="The name of output file (default: abseil.podspec)")
+      help="The name of output file (default: abseil.podspec)",
+  )
   args = parser.parse_args()
   if args.tag is None:
     args.tag = args.version

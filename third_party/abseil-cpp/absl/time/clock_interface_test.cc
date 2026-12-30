@@ -39,7 +39,6 @@ const char* kSkipFlakyReason =
 const char* kSkipFlakyReason = nullptr;
 #endif
 
-
 void AwaitWithDeadlineAndNotify(absl::Clock* clock, absl::Mutex* mu,
                                 absl::Condition* cond, absl::Time wakeup_time,
                                 absl::Notification* note, bool* return_val) {

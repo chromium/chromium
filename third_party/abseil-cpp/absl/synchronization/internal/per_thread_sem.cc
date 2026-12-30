@@ -31,19 +31,19 @@ namespace absl {
 ABSL_NAMESPACE_BEGIN
 namespace synchronization_internal {
 
-void PerThreadSem::SetThreadBlockedCounter(std::atomic<int> *counter) {
-  base_internal::ThreadIdentity *identity;
+void PerThreadSem::SetThreadBlockedCounter(std::atomic<int>* counter) {
+  base_internal::ThreadIdentity* identity;
   identity = GetOrCreateCurrentThreadIdentity();
   identity->blocked_count_ptr = counter;
 }
 
-std::atomic<int> *PerThreadSem::GetThreadBlockedCounter() {
-  base_internal::ThreadIdentity *identity;
+std::atomic<int>* PerThreadSem::GetThreadBlockedCounter() {
+  base_internal::ThreadIdentity* identity;
   identity = GetOrCreateCurrentThreadIdentity();
   return identity->blocked_count_ptr;
 }
 
-void PerThreadSem::Tick(base_internal::ThreadIdentity *identity) {
+void PerThreadSem::Tick(base_internal::ThreadIdentity* identity) {
   const int ticker =
       identity->ticker.fetch_add(1, std::memory_order_relaxed) + 1;
   const int wait_start = identity->wait_start.load(std::memory_order_relaxed);
@@ -61,25 +61,25 @@ ABSL_NAMESPACE_END
 extern "C" {
 
 ABSL_ATTRIBUTE_WEAK void ABSL_INTERNAL_C_SYMBOL(AbslInternalPerThreadSemInit)(
-    absl::base_internal::ThreadIdentity *identity) {
+    absl::base_internal::ThreadIdentity* identity) {
   new (absl::synchronization_internal::Waiter::GetWaiter(identity))
       absl::synchronization_internal::Waiter();
 }
 
 ABSL_ATTRIBUTE_WEAK void ABSL_INTERNAL_C_SYMBOL(AbslInternalPerThreadSemPost)(
-    absl::base_internal::ThreadIdentity *identity) {
+    absl::base_internal::ThreadIdentity* identity) {
   absl::synchronization_internal::Waiter::GetWaiter(identity)->Post();
 }
 
 ABSL_ATTRIBUTE_WEAK void ABSL_INTERNAL_C_SYMBOL(AbslInternalPerThreadSemPoke)(
-    absl::base_internal::ThreadIdentity *identity) {
+    absl::base_internal::ThreadIdentity* identity) {
   absl::synchronization_internal::Waiter::GetWaiter(identity)->Poke();
 }
 
 ABSL_ATTRIBUTE_WEAK bool ABSL_INTERNAL_C_SYMBOL(AbslInternalPerThreadSemWait)(
     absl::synchronization_internal::KernelTimeout t) {
   bool timeout = false;
-  absl::base_internal::ThreadIdentity *identity;
+  absl::base_internal::ThreadIdentity* identity;
   identity = absl::synchronization_internal::GetOrCreateCurrentThreadIdentity();
 
   // Ensure wait_start != 0.

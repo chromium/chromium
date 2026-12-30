@@ -27,7 +27,7 @@ static const size_t kUnknownFrameSize = 0;
 // Stack end to use when we don't know the actual stack end
 // (effectively just the end of address space).
 constexpr uintptr_t kUnknownStackEnd =
-    std::numeric_limits<size_t>::max() - sizeof(void *);
+    std::numeric_limits<size_t>::max() - sizeof(void*);
 
 #if defined(__linux__)
 // Returns the address of the VDSO __kernel_rt_sigreturn function, if present.
@@ -72,16 +72,16 @@ static const unsigned char* GetKernelRtSigreturnAddress() {
 
 // Compute the size of a stack frame in [low..high).  We assume that
 // low < high.  Return size of kUnknownFrameSize.
-template<typename T>
-static size_t ComputeStackFrameSize(const T* low,
-                                           const T* high) {
-  const char* low_char_ptr = reinterpret_cast<const char *>(low);
-  const char* high_char_ptr = reinterpret_cast<const char *>(high);
+template <typename T>
+static size_t ComputeStackFrameSize(const T* low, const T* high) {
+  const char* low_char_ptr = reinterpret_cast<const char*>(low);
+  const char* high_char_ptr = reinterpret_cast<const char*>(high);
   return low < high ? static_cast<size_t>(high_char_ptr - low_char_ptr)
                     : kUnknownFrameSize;
 }
 
-// Saves stack info that is expensive to calculate to avoid recalculating per frame.
+// Saves stack info that is expensive to calculate to avoid recalculating per
+// frame.
 struct StackInfo {
   uintptr_t stack_low;
   uintptr_t stack_high;
@@ -91,8 +91,7 @@ struct StackInfo {
 
 static bool InsideSignalStack(void** ptr, const StackInfo* stack_info) {
   uintptr_t comparable_ptr = reinterpret_cast<uintptr_t>(ptr);
-  if (stack_info->sig_stack_high == kUnknownStackEnd)
-    return false;
+  if (stack_info->sig_stack_high == kUnknownStackEnd) return false;
   return (comparable_ptr >= stack_info->sig_stack_low &&
           comparable_ptr < stack_info->sig_stack_high);
 }
@@ -101,21 +100,22 @@ static bool InsideSignalStack(void** ptr, const StackInfo* stack_info) {
 // stackframe, or return null if no stackframe can be found. Perform sanity
 // checks (the strictness of which is controlled by the boolean parameter
 // "STRICT_UNWINDING") to reduce the chance that a bad pointer is returned.
-template<bool STRICT_UNWINDING, bool WITH_CONTEXT>
-ABSL_ATTRIBUTE_NO_SANITIZE_ADDRESS  // May read random elements from stack.
-ABSL_ATTRIBUTE_NO_SANITIZE_MEMORY   // May read random elements from stack.
-ABSL_ATTRIBUTE_NO_SANITIZE_THREAD   // May read random elements from stack.
-static void **NextStackFrame(void **old_frame_pointer, const void *uc,
-                             const StackInfo *stack_info) {
-  void **new_frame_pointer = reinterpret_cast<void**>(*old_frame_pointer);
+//
+// Disable sanitizers as this function may read random elements from stack.
+template <bool STRICT_UNWINDING, bool WITH_CONTEXT>
+ABSL_ATTRIBUTE_NO_SANITIZE_ADDRESS ABSL_ATTRIBUTE_NO_SANITIZE_MEMORY
+    ABSL_ATTRIBUTE_NO_SANITIZE_THREAD static void**
+    NextStackFrame(void** old_frame_pointer, const void* uc,
+                   const StackInfo* stack_info) {
+  void** new_frame_pointer = reinterpret_cast<void**>(*old_frame_pointer);
 
 #if defined(__linux__)
   if (WITH_CONTEXT && uc != nullptr) {
     // Check to see if next frame's return address is __kernel_rt_sigreturn.
     // Strip pointer metadata (e.g. PAC-RET signature bits) before comparing
     // against the raw VDSO address.
-    const unsigned char *const return_address =
-        reinterpret_cast<const unsigned char *>(
+    const unsigned char* const return_address =
+        reinterpret_cast<const unsigned char*>(
             absl::debugging_internal::StripPointerMetadata(
                 old_frame_pointer[1]));
     // Check for null after stripping pointer metadata so both raw and
@@ -123,11 +123,11 @@ static void **NextStackFrame(void **old_frame_pointer, const void *uc,
     // GetKernelRtSigreturnAddress() returning nullptr when no VDSO is present.
     if (return_address == nullptr) return nullptr;
     if (return_address == GetKernelRtSigreturnAddress()) {
-      const ucontext_t *ucv = static_cast<const ucontext_t *>(uc);
+      const ucontext_t* ucv = static_cast<const ucontext_t*>(uc);
       // old_frame_pointer[0] is not suitable for unwinding, look at
       // ucontext to discover frame pointer before signal.
-      void **const pre_signal_frame_pointer =
-          reinterpret_cast<void **>(ucv->uc_mcontext.regs[29]);
+      void** const pre_signal_frame_pointer =
+          reinterpret_cast<void**>(ucv->uc_mcontext.regs[29]);
 
       // The most recent signal always needs special handling to find the frame
       // pointer, but a nested signal does not.  If pre_signal_frame_pointer is
@@ -142,8 +142,7 @@ static void **NextStackFrame(void **old_frame_pointer, const void *uc,
 #endif
 
   // The frame pointer should be 8-byte aligned.
-  if ((reinterpret_cast<uintptr_t>(new_frame_pointer) & 7) != 0)
-    return nullptr;
+  if ((reinterpret_cast<uintptr_t>(new_frame_pointer) & 7) != 0) return nullptr;
 
   uintptr_t new_fp_comparable = reinterpret_cast<uintptr_t>(new_frame_pointer);
   // Only check the size if both frames are in the same stack.
@@ -157,8 +156,7 @@ static void **NextStackFrame(void **old_frame_pointer, const void *uc,
     const size_t max_size = STRICT_UNWINDING ? 100000 : 1000000;
     const size_t frame_size =
         ComputeStackFrameSize(old_frame_pointer, new_frame_pointer);
-    if (frame_size == kUnknownFrameSize)
-       return nullptr;
+    if (frame_size == kUnknownFrameSize) return nullptr;
     // A very large frame may mean corrupt memory or an erroneous frame
     // pointer. But also maybe just a plain-old large frame.  Assume that if the
     // frame is within a known stack, then it is valid.
@@ -203,21 +201,19 @@ static void **NextStackFrame(void **old_frame_pointer, const void *uc,
 }
 
 template <bool IS_STACK_FRAMES, bool IS_WITH_CONTEXT>
-ABSL_ATTRIBUTE_NO_SANITIZE_ADDRESS  // May read random elements from stack.
-ABSL_ATTRIBUTE_NO_SANITIZE_MEMORY   // May read random elements from stack.
-ABSL_ATTRIBUTE_NO_SANITIZE_THREAD   // May read random elements from stack.
-// We count on the bottom frame being this one. See the comment
-// at prev_return_address
-ABSL_ATTRIBUTE_NOINLINE
-static int UnwindImpl(void **result, uintptr_t *frames, int *sizes,
-                      int max_depth, int skip_count, const void *ucp,
-                      int *min_dropped_frames) {
+// May read random elements from stack.
+// We count on the bottom frame being this one.
+// See the comment at prev_return_address.
+ABSL_ATTRIBUTE_NO_SANITIZE_ADDRESS ABSL_ATTRIBUTE_NO_SANITIZE_MEMORY
+    ABSL_ATTRIBUTE_NO_SANITIZE_THREAD ABSL_ATTRIBUTE_NOINLINE static int
+    UnwindImpl(void** result, uintptr_t* frames, int* sizes, int max_depth,
+               int skip_count, const void* ucp, int* min_dropped_frames) {
 #ifdef __GNUC__
-  void **frame_pointer = reinterpret_cast<void**>(__builtin_frame_address(0));
+  void** frame_pointer = reinterpret_cast<void**>(__builtin_frame_address(0));
 #else
-# error reading stack point not yet supported on this platform.
+#error reading stack point not yet supported on this platform.
 #endif
-  skip_count++;    // Skip the frame for this function.
+  skip_count++;  // Skip the frame for this function.
   int n = 0;
 
   // Assume that the first page is not stack.
@@ -252,17 +248,17 @@ static int UnwindImpl(void **result, uintptr_t *frames, int *sizes,
   // leaf frame, but this function is the leaf anyway, and we skip it.
   void** prev_frame_pointer = nullptr;
 
-   while (frame_pointer && n < max_depth) {
+  while (frame_pointer && n < max_depth) {
     if (skip_count > 0) {
       skip_count--;
     } else {
-      result[n] = reinterpret_cast<void *>(
+      result[n] = reinterpret_cast<void*>(
           absl::debugging_internal::StripPointerMetadata(prev_return_address));
       if (IS_STACK_FRAMES) {
         if (frames != nullptr) {
           frames[n] = absl::debugging_internal::StripPointerMetadata(
                           prev_frame_pointer) +
-                      2 * sizeof(void *) /* go past the return address */;
+                      2 * sizeof(void*) /* go past the return address */;
         }
         if (sizes != nullptr) {
           sizes[n] = static_cast<int>(
@@ -304,9 +300,7 @@ static int UnwindImpl(void **result, uintptr_t *frames, int *sizes,
 namespace absl {
 ABSL_NAMESPACE_BEGIN
 namespace debugging_internal {
-bool StackTraceWorksForTest() {
-  return true;
-}
+bool StackTraceWorksForTest() { return true; }
 }  // namespace debugging_internal
 ABSL_NAMESPACE_END
 }  // namespace absl

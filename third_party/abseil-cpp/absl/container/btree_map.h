@@ -910,18 +910,18 @@ struct map_params_impl
           map_params_impl>);
 
   template <typename V>
-  static auto key(const V &value ABSL_ATTRIBUTE_LIFETIME_BOUND)
+  static auto key(const V& value ABSL_ATTRIBUTE_LIFETIME_BOUND)
       -> decltype((value.first)) {
     return value.first;
   }
-  static const Key &key(const slot_type *s) { return slot_policy::key(s); }
-  static const Key &key(slot_type *s) { return slot_policy::key(s); }
+  static const Key& key(const slot_type* s) { return slot_policy::key(s); }
+  static const Key& key(slot_type* s) { return slot_policy::key(s); }
   // For use in node handle.
-  static auto mutable_key(slot_type *s)
+  static auto mutable_key(slot_type* s)
       -> decltype(slot_policy::mutable_key(s)) {
     return slot_policy::mutable_key(s);
   }
-  static mapped_type &value(value_type *value) { return value->second; }
+  static mapped_type& value(value_type* value) { return value->second; }
 };
 
 }  // namespace container_internal

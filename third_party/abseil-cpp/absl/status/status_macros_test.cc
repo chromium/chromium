@@ -456,8 +456,8 @@ TEST(AssignOrReturn, WorksWithStatusOrSubclass) {
 TEST(AssignOrReturn, WorksWithArrayReference) {
   int arr[2] = {10, 20};
   auto fn = [&]() -> absl::Status {
-    ABSL_ASSIGN_OR_RETURN(auto& ref, absl::StatusOr<int(&)[2]>(arr));
-    static_assert(std::is_same_v<decltype(ref), int(&)[2]>);
+    ABSL_ASSIGN_OR_RETURN(auto& ref, absl::StatusOr<int (&)[2]>(arr));
+    static_assert(std::is_same_v<decltype(ref), int (&)[2]>);
     EXPECT_EQ(ref[0], 10);
     EXPECT_EQ(ref[1], 20);
     return absl::OkStatus();

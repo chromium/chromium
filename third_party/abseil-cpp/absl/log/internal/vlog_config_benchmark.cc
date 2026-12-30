@@ -58,7 +58,7 @@ class SyntheticBinary {
       layout.PoisonPadding(buf.get());
       memcpy(layout.Pointer<0>(buf.get()), filename.c_str(),
              filename.size() + 1);
-      for (VLogSite &site : layout.Slice<1>(buf.get())) {
+      for (VLogSite& site : layout.Slice<1>(buf.get())) {
         sites[num_sites_++] =
             new (&site) VLogSite(layout.Pointer<0>(buf.get()));
         // The last one is a dangling pointer but will be fixed below.
@@ -69,8 +69,8 @@ class SyntheticBinary {
     }
     // Now link the files together back-to-front into a circular list.
     for (size_t i = 0; i < num_tus; i++) {
-      auto &tu = per_tu_data_[i];
-      auto &next_tu = per_tu_data_[(i + 1) % num_tus];
+      auto& tu = per_tu_data_[i];
+      auto& next_tu = per_tu_data_[(i + 1) % num_tus];
       tu.layout.Slice<1>(tu.buf.get())
           .back()
           .next_.store(next_tu.layout.Pointer<1>(next_tu.buf.get()),
@@ -88,7 +88,7 @@ class SyntheticBinary {
       const size_t cut_1 = std::min({cut_a, cut_b, cut_c});
       const size_t cut_3 = std::max({cut_a, cut_b, cut_c});
       const size_t cut_2 = cut_a ^ cut_b ^ cut_c ^ cut_1 ^ cut_3;
-      VLogSite *const tmp = sites[cut_1]->next_.load(std::memory_order_seq_cst);
+      VLogSite* const tmp = sites[cut_1]->next_.load(std::memory_order_seq_cst);
       sites[cut_1]->next_.store(
           sites[cut_2]->next_.load(std::memory_order_seq_cst),
           std::memory_order_seq_cst);
@@ -96,16 +96,16 @@ class SyntheticBinary {
           sites[cut_3]->next_.load(std::memory_order_seq_cst),
           std::memory_order_seq_cst);
       sites[cut_3]->next_.store(tmp, std::memory_order_seq_cst);
-      memcpy(&new_sites[0], &sites[0], sizeof(VLogSite *) * (cut_1 + 1));
+      memcpy(&new_sites[0], &sites[0], sizeof(VLogSite*) * (cut_1 + 1));
       memcpy(&new_sites[cut_1 + 1], &sites[cut_2 + 1],
-             sizeof(VLogSite *) * (cut_3 - cut_2));
+             sizeof(VLogSite*) * (cut_3 - cut_2));
       memcpy(&new_sites[cut_1 + 1 + cut_3 - cut_2], &sites[cut_1 + 1],
-             sizeof(VLogSite *) * (cut_2 - cut_1));
+             sizeof(VLogSite*) * (cut_2 - cut_1));
       memcpy(&new_sites[cut_3 + 1], &sites[cut_3 + 1],
-             sizeof(VLogSite *) * (num_sites_ - cut_3 - 1));
+             sizeof(VLogSite*) * (num_sites_ - cut_3 - 1));
       sites.swap(new_sites);
     }
-    const char *last_file = nullptr;
+    const char* last_file = nullptr;
     for (size_t i = 0; i < num_sites_; i++) {
       if (sites[i]->file_ == last_file) continue;
       last_file = sites[i]->file_;

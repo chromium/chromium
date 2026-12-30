@@ -127,9 +127,9 @@ template <class T, class Enable, class... Vs>
 struct TupleMoveConstructible : std::false_type {};
 
 template <class... Ts, class... Vs>
-struct TupleMoveConstructible<
-    CompressedTuple<Ts...>,
-    std::enable_if_t<sizeof...(Ts) == sizeof...(Vs)>, Vs...>
+struct TupleMoveConstructible<CompressedTuple<Ts...>,
+                              std::enable_if_t<sizeof...(Ts) == sizeof...(Vs)>,
+                              Vs...>
     : std::conjunction<TupleElementMoveConstructible<Ts, Vs&&>...> {};
 
 }  // namespace internal_compressed_tuple

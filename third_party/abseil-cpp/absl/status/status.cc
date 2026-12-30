@@ -384,7 +384,7 @@ StatusCode ErrnoToStatusCode(int error_number) {
     case EMLINK:   // Too many links
     case ENFILE:   // Too many open files in system
     case ENOBUFS:  // No buffer space available
-    case ENOMEM:   // Not enough space
+    case ENOMEM:  // Not enough space
 #ifdef EUSERS
     case EUSERS:  // Too many users
 #endif
@@ -428,7 +428,7 @@ StatusCode ErrnoToStatusCode(int error_number) {
     case ENETUNREACH:   // Network unreachable
     case ENOLCK:        // No locks available
 #ifdef ENOLINK
-    case ENOLINK:       // Link has been severed
+    case ENOLINK:  // Link has been severed
 #endif
 #ifdef ENONET
     case ENONET:  // Machine is not on the network

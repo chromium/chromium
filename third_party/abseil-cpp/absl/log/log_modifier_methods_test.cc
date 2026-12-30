@@ -177,7 +177,7 @@ TEST(TailCallsModifiesTest, WithThreadID) {
 TEST(TailCallsModifiesTest, WithMetadataFrom) {
   class ForwardingLogSink : public absl::LogSink {
    public:
-    void Send(const absl::LogEntry &entry) override {
+    void Send(const absl::LogEntry& entry) override {
       LOG(LEVEL(entry.log_severity())).WithMetadataFrom(entry)
           << "forwarded: " << entry.text_message();
     }

@@ -43,10 +43,8 @@ TEST_P(StringAppendAndOverwriteTest, StringAppendAndOverwrite) {
         return param.append_size;
       });
 
-  std::string expected =
-      std::string(param.initial_size, 'a') +
-      std::string(param.append_size,
-                  'b');
+  std::string expected = std::string(param.initial_size, 'a') +
+                         std::string(param.append_size, 'b');
 
   EXPECT_EQ(s, expected);
   EXPECT_EQ(s[s.size()], '\0');

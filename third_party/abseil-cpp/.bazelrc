@@ -48,7 +48,7 @@ common:windows-msvc --config=windows-base
 
 # Disallow static initializers and exit-time destructors outside of tests,
 # benchmarks, and the allowlisted flag-defining files.
-build:check-static-init --per_file_copt=+^absl/.*\.(cc|h)$,-_test\.(cc|h)$,-_test_[^/]*\.(cc|h)$,-_testing\.h$,-_benchmark\.cc$,-_benchmarks\.cc$,-/benchmarks\.cc$,-^absl/flags/parse\.cc$,-^absl/log/flags\.cc$@-Wglobal-constructors,-Wexit-time-destructors
+build:check-static-init --per_file_copt=+^absl/.*\.(cc|h)$,-_test\.(cc|h)$,-_test_[^/]*\.(cc|h)$,-_testing\.h$,-_benchmark\.cc$,-_benchmarks\.cc$,-/benchmarks\.cc$,-^absl/flags/parse\.cc$,-^absl/log/flags\.cc$,-^absl/time/internal/cctz/src/testdata_env.cc$@-Wglobal-constructors,-Wexit-time-destructors
 
 common:windows-clangcl --config=windows-base
 build:windows-clangcl --compiler=clang-cl

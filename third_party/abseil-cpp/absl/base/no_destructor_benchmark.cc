@@ -29,24 +29,27 @@ constexpr int kNumObjects = 1;  // set to 512 when doing benchmarks
 
 // Size of individual objects to benchmark static-NoDestructor-in-a-function
 // usage with.
-constexpr int kObjSize = sizeof(void*)*1;
+constexpr int kObjSize = sizeof(void*) * 1;
 
 // Simple object of kObjSize bytes (rounded to int).
 // We benchmark complete reading of its state via Verify().
 class BM_Blob {
  public:
-  BM_Blob(int val) { for (auto& d : data_) d = val; }
+  BM_Blob(int val) {
+    for (auto& d : data_) d = val;
+  }
   BM_Blob() : BM_Blob(-1) {}
   void Verify(int val) const {  // val must be the c-tor argument
     for (auto& d : data_) ABSL_INTERNAL_CHECK(d == val, "");
   }
+
  private:
   int data_[kObjSize / sizeof(int) > 0 ? kObjSize / sizeof(int) : 1];
 };
 
 // static-NoDestructor-in-a-function pattern instances.
 // We'll instantiate kNumObjects of them.
-template<int i>
+template <int i>
 const BM_Blob& NoDestrBlobFunc() {
   static absl::NoDestructor<BM_Blob> x(i);
   return *x;
@@ -54,7 +57,7 @@ const BM_Blob& NoDestrBlobFunc() {
 
 // static-heap-ptr-in-a-function pattern instances
 // We'll instantiate kNumObjects of them.
-template<int i>
+template <int i>
 const BM_Blob& OnHeapBlobFunc() {
   static BM_Blob* x = new BM_Blob(i);
   return *x;
@@ -101,25 +104,31 @@ enum BM_Type { kNoDestr, kOnHeap, kDirect };
 
 // BlobFunc<n>(t, i) returns the i-th function of type t.
 // n must be larger than i (we'll use kNumObjects for n).
-template<int n>
+template <int n>
 FuncType BlobFunc(BM_Type t, int i) {
   if (i == n) {
     switch (t) {
-      case kNoDestr:  return &NoDestrBlobFunc<n>;
-      case kOnHeap:   return &OnHeapBlobFunc<n>;
-      case kDirect:   return nullptr;
+      case kNoDestr:
+        return &NoDestrBlobFunc<n>;
+      case kOnHeap:
+        return &OnHeapBlobFunc<n>;
+      case kDirect:
+        return nullptr;
     }
   }
-  return BlobFunc<n-1>(t, i);
+  return BlobFunc<n - 1>(t, i);
 }
 
-template<>
+template <>
 FuncType BlobFunc<0>(BM_Type t, int i) {
   ABSL_INTERNAL_CHECK(i == 0, "");
   switch (t) {
-    case kNoDestr:  return &NoDestrBlobFunc<0>;
-    case kOnHeap:   return &OnHeapBlobFunc<0>;
-    case kDirect:   return nullptr;
+    case kNoDestr:
+      return &NoDestrBlobFunc<0>;
+    case kOnHeap:
+      return &OnHeapBlobFunc<0>;
+    case kDirect:
+      return nullptr;
   }
   return nullptr;
 }
@@ -139,7 +148,7 @@ template <BM_Type t>
 void BM_Many(benchmark::State& state) {
   FuncType funcs[kNumObjects];
   for (int i = 0; i < kNumObjects; ++i) {
-    funcs[i] = BlobFunc<kNumObjects-1>(t, i);
+    funcs[i] = BlobFunc<kNumObjects - 1>(t, i);
   }
   if (t == kDirect) {
     for (auto s : state) {

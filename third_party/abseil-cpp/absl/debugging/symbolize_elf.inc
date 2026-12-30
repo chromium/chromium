@@ -84,9 +84,9 @@ namespace absl {
 ABSL_NAMESPACE_BEGIN
 
 // Value of argv[0]. Used by MaybeInitializeObjFile().
-static char *argv0_value = nullptr;
+static char* argv0_value = nullptr;
 
-void InitializeSymbolizer(const char *argv0) {
+void InitializeSymbolizer(const char* argv0) {
 #ifdef ABSL_HAVE_VDSO_SUPPORT
   // We need to make sure VDSOSupport::Init() is called before any setuid or
   // chroot calls, so InitializeSymbolizer() should be called very early in the
@@ -141,16 +141,16 @@ inline constexpr bool kPlatformUsesOPDSections = false;
 
 // This works for PowerPC & IA64 only.  A function descriptor consist of two
 // pointers and the first one is the function's entry.
-const size_t kFunctionDescriptorSize = sizeof(void *) * 2;
+const size_t kFunctionDescriptorSize = sizeof(void*) * 2;
 
 std::atomic<SymbolDecorator::Factory*> g_decorator_factory = nullptr;
 std::atomic<size_t> g_addr_map_generation{0};
 
 struct FileMappingHint {
-  const void *start;
-  const void *end;
+  const void* start;
+  const void* end;
   uint64_t offset;
-  const char *filename;
+  const char* filename;
 };
 
 const int kMaxFileMappingHints = 8;
@@ -162,17 +162,17 @@ ABSL_CONST_INIT absl::base_internal::SpinLock g_file_mapping_mu(
 
 // Async-signal-safe function to zero a buffer.
 // memset() is not guaranteed to be async-signal-safe.
-static void SafeMemZero(void *p, size_t size) {
-  unsigned char *c = static_cast<unsigned char *>(p);
+static void SafeMemZero(void* p, size_t size) {
+  unsigned char* c = static_cast<unsigned char*>(p);
   while (size--) {
     *c++ = 0;
   }
 }
 
 struct ObjFile {
-  char *filename = nullptr;
-  const void *start_addr = nullptr;
-  const void *end_addr = nullptr;
+  char* filename = nullptr;
+  const void* start_addr = nullptr;
+  const void* end_addr = nullptr;
   uint64_t offset = 0;
 
   // The following fields are initialized on the first access to the
@@ -195,8 +195,8 @@ enum {
   ASSOCIATIVITY = 4,
 };
 struct SymbolCacheLine {
-  const void *pc[ASSOCIATIVITY];
-  char *name[ASSOCIATIVITY];
+  const void* pc[ASSOCIATIVITY];
+  char* name[ASSOCIATIVITY];
 
   // age[i] is incremented when a line is accessed. it's reset to zero if the
   // i'th entry is read.
@@ -211,16 +211,16 @@ class AddrMap {
   AddrMap() : size_(0), allocated_(0), obj_(nullptr) {}
   ~AddrMap() { base_internal::LowLevelAlloc::Free(obj_); }
   size_t Size() const { return size_; }
-  ObjFile *At(size_t i) { return &obj_[i]; }
-  ObjFile *Add();
+  ObjFile* At(size_t i) { return &obj_[i]; }
+  ObjFile* Add();
   void Clear();
 
  private:
   size_t size_;       // count of valid elements (<= allocated_)
   size_t allocated_;  // count of allocated elements
-  ObjFile *obj_;      // array of allocated_ elements
-  AddrMap(const AddrMap &) = delete;
-  AddrMap &operator=(const AddrMap &) = delete;
+  ObjFile* obj_;      // array of allocated_ elements
+  AddrMap(const AddrMap&) = delete;
+  AddrMap& operator=(const AddrMap&) = delete;
 };
 
 void AddrMap::Clear() {
@@ -230,11 +230,11 @@ void AddrMap::Clear() {
   size_ = 0;
 }
 
-ObjFile *AddrMap::Add() {
+ObjFile* AddrMap::Add() {
   if (size_ == allocated_) {
     size_t new_allocated = allocated_ * 2 + 50;
-    ObjFile *new_obj_ =
-        static_cast<ObjFile *>(base_internal::LowLevelAlloc::AllocWithArena(
+    ObjFile* new_obj_ =
+        static_cast<ObjFile*>(base_internal::LowLevelAlloc::AllocWithArena(
             new_allocated * sizeof(*new_obj_), base_internal::SigSafeArena()));
     if (obj_) {
       std::uninitialized_move_n(obj_, size_, new_obj_);
@@ -250,7 +250,7 @@ ObjFile *AddrMap::Add() {
 class CachingFile {
  public:
   // Setup reader for fd that uses buf[0, buf_size-1] as a cache.
-  CachingFile(int fd, char *buf, size_t buf_size)
+  CachingFile(int fd, char* buf, size_t buf_size)
       : fd_(fd),
         cache_(buf),
         cache_size_(buf_size),
@@ -258,14 +258,14 @@ class CachingFile {
         cache_limit_(0) {}
 
   int fd() const { return fd_; }
-  ssize_t ReadFromOffset(void *buf, size_t count, off_t offset);
-  bool ReadFromOffsetExact(void *buf, size_t count, off_t offset);
+  ssize_t ReadFromOffset(void* buf, size_t count, off_t offset);
+  bool ReadFromOffsetExact(void* buf, size_t count, off_t offset);
 
  private:
   // Bytes [cache_start_, cache_limit_-1] from fd_ are stored in
   // a prefix of cache_[0, cache_size_-1].
   int fd_;
-  char *cache_;
+  char* cache_;
   size_t cache_size_;
   off_t cache_start_;
   off_t cache_limit_;
@@ -279,39 +279,38 @@ class Symbolizer {
  public:
   Symbolizer();
   ~Symbolizer();
-  const char *GetSymbol(const void *const pc);
+  const char* GetSymbol(const void* const pc);
 
   void UpdateDecoratorsIfNeeded(SymbolDecorator::Factory* decorator_factory);
   void ClearAddrMapIfNeeded(size_t addr_map_generation);
 
  private:
-  char *CopyString(const char *s) {
+  char* CopyString(const char* s) {
     size_t len = strlen(s);
-    char *dst =
-        static_cast<char *>(base_internal::LowLevelAlloc::AllocWithArena(
-            len + 1, base_internal::SigSafeArena()));
+    char* dst = static_cast<char*>(base_internal::LowLevelAlloc::AllocWithArena(
+        len + 1, base_internal::SigSafeArena()));
     ABSL_RAW_CHECK(dst != nullptr, "out of memory");
     memcpy(dst, s, len + 1);
     return dst;
   }
   ABSL_ATTRIBUTE_NOINLINE ObjFile* FindObjFile(const void* const start,
                                                size_t size);
-  static bool RegisterObjFile(const char *filename,
-                              const void *const start_addr,
-                              const void *const end_addr, uint64_t offset,
-                              void *arg);
-  SymbolCacheLine *GetCacheLine(const void *const pc);
-  const char *FindSymbolInCache(const void *const pc);
-  const char *InsertSymbolInCache(const void *const pc, const char *name);
-  void AgeSymbols(SymbolCacheLine *line);
+  static bool RegisterObjFile(const char* filename,
+                              const void* const start_addr,
+                              const void* const end_addr, uint64_t offset,
+                              void* arg);
+  SymbolCacheLine* GetCacheLine(const void* const pc);
+  const char* FindSymbolInCache(const void* const pc);
+  const char* InsertSymbolInCache(const void* const pc, const char* name);
+  void AgeSymbols(SymbolCacheLine* line);
   void ClearSymbolCache();
   void ClearAddrMap();
-  FindSymbolResult GetSymbolFromObjectFile(const ObjFile &obj,
-                                           const void *const pc,
+  FindSymbolResult GetSymbolFromObjectFile(const ObjFile& obj,
+                                           const void* const pc,
                                            const ptrdiff_t relocation,
-                                           char *out, size_t out_size,
-                                           char *tmp_buf, size_t tmp_buf_size);
-  const char *GetUncachedSymbol(const void *pc);
+                                           char* out, size_t out_size,
+                                           char* tmp_buf, size_t tmp_buf_size);
+  const char* GetUncachedSymbol(const void* pc);
 
   enum {
     SYMBOL_BUF_SIZE = 3072,
@@ -343,7 +342,7 @@ class Symbolizer {
 
 // Protect against client code closing low-valued file descriptors it doesn't
 // actually own.
-int OpenReadOnlyWithHighFD(const char *fname) {
+int OpenReadOnlyWithHighFD(const char* fname) {
   static int high_fd = [] {
     struct rlimit rlim{};
     const int rc = getrlimit(RLIMIT_NOFILE, &rlim);
@@ -381,7 +380,7 @@ int OpenReadOnlyWithHighFD(const char *fname) {
   return open(fname, kOpenFlags);
 }
 
-static std::atomic<Symbolizer *> g_cached_symbolizer;
+static std::atomic<Symbolizer*> g_cached_symbolizer;
 
 }  // namespace
 
@@ -392,9 +391,9 @@ static size_t SymbolizerSize() {
 
 // Return (and set null) g_cached_symbolized_state if it is not null.
 // Otherwise return a new symbolizer.
-static Symbolizer *AllocateSymbolizer() {
+static Symbolizer* AllocateSymbolizer() {
   base_internal::InitSigSafeArena();
-  Symbolizer *symbolizer =
+  Symbolizer* symbolizer =
       g_cached_symbolizer.exchange(nullptr, std::memory_order_acquire);
   if (symbolizer == nullptr) {
     void* ptr = base_internal::LowLevelAlloc::AllocWithArena(
@@ -410,8 +409,8 @@ static Symbolizer *AllocateSymbolizer() {
 
 // Set g_cached_symbolize_state to s if it is null, otherwise
 // delete s.
-static void FreeSymbolizer(Symbolizer *s) {
-  Symbolizer *old_cached_symbolizer = nullptr;
+static void FreeSymbolizer(Symbolizer* s) {
+  Symbolizer* old_cached_symbolizer = nullptr;
   if (!g_cached_symbolizer.compare_exchange_strong(old_cached_symbolizer, s,
                                                    std::memory_order_release,
                                                    std::memory_order_relaxed)) {
@@ -421,7 +420,7 @@ static void FreeSymbolizer(Symbolizer *s) {
 }
 
 Symbolizer::Symbolizer() : ok_(true), addr_map_read_(false) {
-  for (SymbolCacheLine &symbol_cache_line : symbol_cache_) {
+  for (SymbolCacheLine& symbol_cache_line : symbol_cache_) {
     for (size_t j = 0; j < std::size(symbol_cache_line.name); ++j) {
       symbol_cache_line.pc[j] = nullptr;
       symbol_cache_line.name[j] = nullptr;
@@ -431,8 +430,8 @@ Symbolizer::Symbolizer() : ok_(true), addr_map_read_(false) {
 }
 
 Symbolizer::~Symbolizer() {
-  for (SymbolCacheLine &symbol_cache_line : symbol_cache_) {
-    for (char *s : symbol_cache_line.name) {
+  for (SymbolCacheLine& symbol_cache_line : symbol_cache_) {
+    for (char* s : symbol_cache_line.name) {
       base_internal::LowLevelAlloc::Free(s);
     }
   }
@@ -478,10 +477,10 @@ void Symbolizer::ClearAddrMapIfNeeded(size_t addr_map_generation) {
 // Read up to "count" bytes from file descriptor "fd" into the buffer
 // starting at "buf" while handling short reads and EINTR.  On
 // success, return the number of bytes read.  Otherwise, return -1.
-static ssize_t ReadPersistent(int fd, void *buf, size_t count) {
+static ssize_t ReadPersistent(int fd, void* buf, size_t count) {
   SAFE_ASSERT(fd >= 0);
   SAFE_ASSERT(count <= SSIZE_MAX);
-  char *buf0 = reinterpret_cast<char *>(buf);
+  char* buf0 = reinterpret_cast<char*>(buf);
   size_t num_bytes = 0;
   while (num_bytes < count) {
     ssize_t len;
@@ -502,13 +501,13 @@ static ssize_t ReadPersistent(int fd, void *buf, size_t count) {
 // Read up to "count" bytes from "offset" into the buffer starting at "buf",
 // while handling short reads and EINTR.  On success, return the number of bytes
 // read.  Otherwise, return -1.
-ssize_t CachingFile::ReadFromOffset(void *buf, size_t count, off_t offset) {
-  char *dst = static_cast<char *>(buf);
+ssize_t CachingFile::ReadFromOffset(void* buf, size_t count, off_t offset) {
+  char* dst = static_cast<char*>(buf);
   size_t read = 0;
   while (read < count) {
     // Look in cache first.
     if (offset >= cache_start_ && offset < cache_limit_) {
-      const char *hit_start = &cache_[offset - cache_start_];
+      const char* hit_start = &cache_[offset - cache_start_];
       const size_t n =
           std::min(count - read, static_cast<size_t>(cache_limit_ - offset));
       memcpy(dst, hit_start, n);
@@ -542,13 +541,13 @@ ssize_t CachingFile::ReadFromOffset(void *buf, size_t count, off_t offset) {
 // Try reading exactly "count" bytes from "offset" bytes into the buffer
 // starting at "buf" while handling short reads and EINTR.  On success, return
 // true. Otherwise, return false.
-bool CachingFile::ReadFromOffsetExact(void *buf, size_t count, off_t offset) {
+bool CachingFile::ReadFromOffsetExact(void* buf, size_t count, off_t offset) {
   ssize_t len = ReadFromOffset(buf, count, offset);
   return len >= 0 && static_cast<size_t>(len) == count;
 }
 
 // Returns elf_header.e_type if the file pointed by fd is an ELF binary.
-static int FileGetElfType(CachingFile *file) {
+static int FileGetElfType(CachingFile* file) {
   ElfW(Ehdr) elf_header;
   if (!file->ReadFromOffsetExact(&elf_header, sizeof(elf_header), 0)) {
     return -1;
@@ -567,7 +566,7 @@ static int FileGetElfType(CachingFile *file) {
 ABSL_ATTRIBUTE_NOINLINE static bool GetSectionHeaderByType(
     CachingFile* file, ElfW(Half) sh_num, const off_t sh_offset,
     ElfW(Word) type, ElfW(Shdr) * out, char* tmp_buf, size_t tmp_buf_size) {
-  ElfW(Shdr) *buf = reinterpret_cast<ElfW(Shdr) *>(tmp_buf);
+  ElfW(Shdr)* buf = reinterpret_cast<ElfW(Shdr)*>(tmp_buf);
   const size_t buf_entries = tmp_buf_size / sizeof(buf[0]);
   const size_t buf_bytes = buf_entries * sizeof(buf[0]);
 
@@ -663,7 +662,7 @@ bool ForEachSection(int fd,
 }
 
 // name_len should include terminating '\0'.
-bool GetSectionHeaderByName(int fd, const char *name, size_t name_len,
+bool GetSectionHeaderByName(int fd, const char* name, size_t name_len,
                             ElfW(Shdr) * out) {
   char header_name[kMaxSectionNameLen];
   if (sizeof(header_name) < name_len) {
@@ -751,19 +750,19 @@ static bool ShouldPickFirstSymbol(const ElfW(Sym) & symbol1,
 }
 
 // Return true if an address is inside a section.
-static bool InSection(const void *address, ptrdiff_t relocation,
+static bool InSection(const void* address, ptrdiff_t relocation,
                       const ElfW(Shdr) * section) {
-  const char *start = reinterpret_cast<const char *>(
+  const char* start = reinterpret_cast<const char*>(
       section->sh_addr + static_cast<ElfW(Addr)>(relocation));
   size_t size = static_cast<size_t>(section->sh_size);
   return start <= address && address < (start + size);
 }
 
-static const char *ComputeOffset(const char *base, ptrdiff_t offset) {
+static const char* ComputeOffset(const char* base, ptrdiff_t offset) {
   // Note: cast to intptr_t to avoid undefined behavior when base evaluates to
   // zero and offset is non-zero.
-  return reinterpret_cast<const char *>(reinterpret_cast<intptr_t>(base) +
-                                        offset);
+  return reinterpret_cast<const char*>(reinterpret_cast<intptr_t>(base) +
+                                       offset);
 }
 
 // Read a symbol table and look for the symbol containing the
@@ -803,7 +802,7 @@ ABSL_ATTRIBUTE_NOINLINE static FindSymbolResult FindSymbol(
   }
 
   // Read multiple symbols at once to save read() calls.
-  ElfW(Sym) *buf = reinterpret_cast<ElfW(Sym) *>(tmp_buf);
+  ElfW(Sym)* buf = reinterpret_cast<ElfW(Sym)*>(tmp_buf);
   const size_t buf_entries = tmp_buf_size / sizeof(buf[0]);
 
   const size_t num_symbols = symtab->sh_size / symtab->sh_entsize;
@@ -834,13 +833,13 @@ ABSL_ATTRIBUTE_NOINLINE static FindSymbolResult FindSymbol(
     const size_t num_symbols_in_buf = static_cast<size_t>(len) / sizeof(buf[0]);
     SAFE_ASSERT(num_symbols_in_buf <= entries_in_chunk);
     for (size_t j = 0; j < num_symbols_in_buf; ++j) {
-      const ElfW(Sym) &symbol = buf[j];
+      const ElfW(Sym) & symbol = buf[j];
 
       // For a DSO, a symbol address is relocated by the loading address.
       // We keep the original address for opd redirection below.
-      const char *const original_start_address =
-          reinterpret_cast<const char *>(symbol.st_value);
-      const char *start_address =
+      const char* const original_start_address =
+          reinterpret_cast<const char*>(symbol.st_value);
+      const char* start_address =
           ComputeOffset(original_start_address, relocation);
 
 #ifdef __arm__
@@ -849,7 +848,7 @@ ABSL_ATTRIBUTE_NOINLINE static FindSymbolResult FindSymbol(
       // whether the function contains ARM (0) or Thumb (1) code. We don't care
       // about what encoding is being used; we just want the real start address
       // of the function.
-      start_address = reinterpret_cast<const char *>(
+      start_address = reinterpret_cast<const char*>(
           reinterpret_cast<uintptr_t>(start_address) & ~1u);
 #endif
 
@@ -858,12 +857,12 @@ ABSL_ATTRIBUTE_NOINLINE static FindSymbolResult FindSymbol(
         // The opd section is mapped into memory.  Just dereference
         // start_address to get the first double word, which points to the
         // function entry.
-        start_address = *reinterpret_cast<const char *const *>(start_address);
+        start_address = *reinterpret_cast<const char* const*>(start_address);
       }
 
       // If pc is inside the .opd section, it points to a function descriptor.
       const size_t size = pc_in_opd ? kFunctionDescriptorSize : symbol.st_size;
-      const void *const end_address =
+      const void* const end_address =
           ComputeOffset(start_address, static_cast<ptrdiff_t>(size));
       if (symbol.st_value != 0 &&  // Skip null value symbols.
           symbol.st_shndx != 0 &&  // Skip undefined symbols.
@@ -918,12 +917,12 @@ ABSL_ATTRIBUTE_NOINLINE static FindSymbolResult FindSymbol(
 // both regular and dynamic symbol tables if necessary.
 // See FindSymbol() comment for description of return value.
 FindSymbolResult Symbolizer::GetSymbolFromObjectFile(
-    const ObjFile &obj, const void *const pc, const ptrdiff_t relocation,
-    char *out, size_t out_size, char *tmp_buf, size_t tmp_buf_size) {
+    const ObjFile& obj, const void* const pc, const ptrdiff_t relocation,
+    char* out, size_t out_size, char* tmp_buf, size_t tmp_buf_size) {
   ElfW(Shdr) symtab;
   ElfW(Shdr) strtab;
   ElfW(Shdr) opd;
-  ElfW(Shdr) *opd_ptr = nullptr;
+  ElfW(Shdr)* opd_ptr = nullptr;
 
   // On platforms using an .opd sections for function descriptor, read
   // the section header.  The .opd section is in data segment and should be
@@ -931,7 +930,7 @@ FindSymbolResult Symbolizer::GetSymbolFromObjectFile(
   if (kPlatformUsesOPDSections) {
     if (GetSectionHeaderByName(obj.fd, kOpdSectionName,
                                sizeof(kOpdSectionName) - 1, &opd) &&
-        FindObjFile(reinterpret_cast<const char *>(opd.sh_addr) + relocation,
+        FindObjFile(reinterpret_cast<const char*>(opd.sh_addr) + relocation,
                     opd.sh_size) != nullptr) {
       opd_ptr = &opd;
     } else {
@@ -972,8 +971,8 @@ namespace {
 class FileDescriptor {
  public:
   explicit FileDescriptor(int fd) : fd_(fd) {}
-  FileDescriptor(const FileDescriptor &) = delete;
-  FileDescriptor &operator=(const FileDescriptor &) = delete;
+  FileDescriptor(const FileDescriptor&) = delete;
+  FileDescriptor& operator=(const FileDescriptor&) = delete;
 
   ~FileDescriptor() {
     if (fd_ >= 0) {
@@ -994,7 +993,7 @@ class FileDescriptor {
 // and snprintf().
 class LineReader {
  public:
-  explicit LineReader(int fd, char *buf, size_t buf_len)
+  explicit LineReader(int fd, char* buf, size_t buf_len)
       : fd_(fd),
         buf_len_(buf_len),
         buf_(buf),
@@ -1002,15 +1001,15 @@ class LineReader {
         eol_(buf),
         eod_(buf) {}
 
-  LineReader(const LineReader &) = delete;
-  LineReader &operator=(const LineReader &) = delete;
+  LineReader(const LineReader&) = delete;
+  LineReader& operator=(const LineReader&) = delete;
 
   // Read '\n'-terminated line from file.  On success, modify "bol"
   // and "eol", then return true.  Otherwise, return false.
   //
   // Note: if the last line doesn't end with '\n', the line will be
   // dropped.  It's an intentional behavior to make the code simple.
-  bool ReadLine(const char **bol, const char **eol) {
+  bool ReadLine(const char** bol, const char** eol) {
     if (BufferIsEmpty()) {  // First time.
       const ssize_t num_bytes = ReadPersistent(fd_, buf_, buf_len_);
       if (num_bytes <= 0) {  // EOF or error.
@@ -1026,7 +1025,7 @@ class LineReader {
         // Move the trailing incomplete line to the beginning.
         memmove(buf_, bol_, incomplete_line_length);
         // Read text from file and append it.
-        char *const append_pos = buf_ + incomplete_line_length;
+        char* const append_pos = buf_ + incomplete_line_length;
         const size_t capacity_left = buf_len_ - incomplete_line_length;
         const ssize_t num_bytes =
             ReadPersistent(fd_, append_pos, capacity_left);
@@ -1049,8 +1048,8 @@ class LineReader {
   }
 
  private:
-  char *FindLineFeed() const {
-    return reinterpret_cast<char *>(
+  char* FindLineFeed() const {
+    return reinterpret_cast<char*>(
         memchr(bol_, '\n', static_cast<size_t>(eod_ - bol_)));
   }
 
@@ -1062,19 +1061,19 @@ class LineReader {
 
   const int fd_;
   const size_t buf_len_;
-  char *const buf_;
-  char *bol_;
-  char *eol_;
-  const char *eod_;  // End of data in "buf_".
+  char* const buf_;
+  char* bol_;
+  char* eol_;
+  const char* eod_;  // End of data in "buf_".
 };
 }  // namespace
 
 // Place the hex number read from "start" into "*hex".  The pointer to
 // the first non-hex character or "end" is returned.
-static const char *GetHex(const char *start, const char *end,
-                          uint64_t *const value) {
+static const char* GetHex(const char* start, const char* end,
+                          uint64_t* const value) {
   uint64_t hex = 0;
-  const char *p;
+  const char* p;
   for (p = start; p < end; ++p) {
     int ch = *p;
     if ((ch >= '0' && ch <= '9') || (ch >= 'A' && ch <= 'F') ||
@@ -1090,11 +1089,11 @@ static const char *GetHex(const char *start, const char *end,
   return p;
 }
 
-static const char *GetHex(const char *start, const char *end,
-                          const void **const addr) {
+static const char* GetHex(const char* start, const char* end,
+                          const void** const addr) {
   uint64_t hex = 0;
-  const char *p = GetHex(start, end, &hex);
-  *addr = reinterpret_cast<void *>(hex);
+  const char* p = GetHex(start, end, &hex);
+  *addr = reinterpret_cast<void*>(hex);
   return p;
 }
 
@@ -1102,7 +1101,7 @@ static const char *GetHex(const char *start, const char *end,
 // On the PowerPC, function pointers point to descriptors in the .opd
 // section.  The descriptors themselves are not executable code, so
 // we need to relax the check below to "r??".
-static bool ShouldUseMapping(const char *const flags) {
+static bool ShouldUseMapping(const char* const flags) {
   return flags[0] == 'r' && (kPlatformUsesOPDSections || flags[2] == 'x');
 }
 
@@ -1129,17 +1128,17 @@ ABSL_ATTRIBUTE_NOINLINE static bool ReadAddrMap(
 
   // Iterate over maps and look for the map containing the pc.  Then
   // look into the symbol tables inside.
-  LineReader reader(wrapped_maps_fd.get(), static_cast<char *>(tmp_buf),
+  LineReader reader(wrapped_maps_fd.get(), static_cast<char*>(tmp_buf),
                     tmp_buf_size);
   while (true) {
-    const char *cursor = nullptr;
-    const char *eol = nullptr;
+    const char* cursor = nullptr;
+    const char* eol = nullptr;
     if (!reader.ReadLine(&cursor, &eol)) {  // EOF or malformed line.
       break;
     }
 
-    const char *line = cursor;
-    const void *start_address;
+    const char* line = cursor;
+    const void* start_address;
     // Start parsing line in /proc/self/maps.  Here is an example:
     //
     // 08048000-0804c000 r-xp 00000000 08:01 2142121    /bin/cat
@@ -1156,7 +1155,7 @@ ABSL_ATTRIBUTE_NOINLINE static bool ReadAddrMap(
     ++cursor;  // Skip '-'.
 
     // Read end address.
-    const void *end_address;
+    const void* end_address;
     cursor = GetHex(cursor, eol, &end_address);
     if (cursor == eol || *cursor != ' ') {
       ABSL_RAW_LOG(WARNING, "Corrupt /proc/self/maps line: %s", line);
@@ -1165,7 +1164,7 @@ ABSL_ATTRIBUTE_NOINLINE static bool ReadAddrMap(
     ++cursor;  // Skip ' '.
 
     // Read flags.  Skip flags until we encounter a space or eol.
-    const char *const flags_start = cursor;
+    const char* const flags_start = cursor;
     while (cursor < eol && *cursor != ' ') {
       ++cursor;
     }
@@ -1237,7 +1236,7 @@ static bool IsImpossibleUserAddress(const void* addr) {
 }
 
 // Find the objfile mapped in address region containing [addr, addr + len).
-ObjFile *Symbolizer::FindObjFile(const void *const addr, size_t len) {
+ObjFile* Symbolizer::FindObjFile(const void* const addr, size_t len) {
   if (IsImpossibleUserAddress(addr)) return nullptr;
   for (int i = 0; i < 2; ++i) {
     if (!ok_) return nullptr;
@@ -1263,7 +1262,7 @@ ObjFile *Symbolizer::FindObjFile(const void *const addr, size_t len) {
       }
     }
     if (lo != addr_map_.Size()) {
-      ObjFile *obj = addr_map_.At(lo);
+      ObjFile* obj = addr_map_.At(lo);
       SAFE_ASSERT(obj->end_addr > addr);
       if (addr >= obj->start_addr &&
           len <= static_cast<size_t>(static_cast<const char*>(obj->end_addr) -
@@ -1283,7 +1282,7 @@ ObjFile *Symbolizer::FindObjFile(const void *const addr, size_t len) {
 
 void Symbolizer::ClearAddrMap() {
   for (size_t i = 0; i != addr_map_.Size(); i++) {
-    ObjFile *o = addr_map_.At(i);
+    ObjFile* o = addr_map_.At(i);
     base_internal::LowLevelAlloc::Free(o->filename);
     if (o->fd >= 0) {
       close(o->fd);
@@ -1294,17 +1293,17 @@ void Symbolizer::ClearAddrMap() {
 }
 
 // Callback for ReadAddrMap to register objfiles in an in-memory table.
-bool Symbolizer::RegisterObjFile(const char *filename,
-                                 const void *const start_addr,
-                                 const void *const end_addr, uint64_t offset,
-                                 void *arg) {
-  Symbolizer *impl = static_cast<Symbolizer *>(arg);
+bool Symbolizer::RegisterObjFile(const char* filename,
+                                 const void* const start_addr,
+                                 const void* const end_addr, uint64_t offset,
+                                 void* arg) {
+  Symbolizer* impl = static_cast<Symbolizer*>(arg);
 
   // Files are supposed to be added in the increasing address order.  Make
   // sure that's the case.
   size_t addr_map_size = impl->addr_map_.Size();
   if (addr_map_size != 0) {
-    ObjFile *old = impl->addr_map_.At(addr_map_size - 1);
+    ObjFile* old = impl->addr_map_.At(addr_map_size - 1);
     if (old->end_addr > end_addr) {
       ABSL_RAW_LOG(ERROR,
                    "Unsorted addr map entry: 0x%" PRIxPTR ": %s <-> 0x%" PRIxPTR
@@ -1332,7 +1331,7 @@ bool Symbolizer::RegisterObjFile(const char *filename,
       return true;
     }
   }
-  ObjFile *obj = impl->addr_map_.Add();
+  ObjFile* obj = impl->addr_map_.Add();
   obj->filename = impl->CopyString(filename);
   obj->start_addr = start_addr;
   obj->end_addr = end_addr;
@@ -1359,7 +1358,7 @@ ABSL_ATTRIBUTE_NOINLINE static void DemangleInplace(char* out, size_t out_size,
   }
 }
 
-SymbolCacheLine *Symbolizer::GetCacheLine(const void *const pc) {
+SymbolCacheLine* Symbolizer::GetCacheLine(const void* const pc) {
   uintptr_t pc0 = reinterpret_cast<uintptr_t>(pc);
   pc0 >>= 3;  // drop the low 3 bits
 
@@ -1368,16 +1367,16 @@ SymbolCacheLine *Symbolizer::GetCacheLine(const void *const pc) {
   return &symbol_cache_[pc0 % SYMBOL_CACHE_LINES];
 }
 
-void Symbolizer::AgeSymbols(SymbolCacheLine *line) {
-  for (uint32_t &age : line->age) {
+void Symbolizer::AgeSymbols(SymbolCacheLine* line) {
+  for (uint32_t& age : line->age) {
     ++age;
   }
 }
 
-const char *Symbolizer::FindSymbolInCache(const void *const pc) {
+const char* Symbolizer::FindSymbolInCache(const void* const pc) {
   if (pc == nullptr) return nullptr;
 
-  SymbolCacheLine *line = GetCacheLine(pc);
+  SymbolCacheLine* line = GetCacheLine(pc);
   for (size_t i = 0; i < std::size(line->pc); ++i) {
     if (line->pc[i] == pc) {
       AgeSymbols(line);
@@ -1388,11 +1387,11 @@ const char *Symbolizer::FindSymbolInCache(const void *const pc) {
   return nullptr;
 }
 
-const char *Symbolizer::InsertSymbolInCache(const void *const pc,
-                                            const char *name) {
+const char* Symbolizer::InsertSymbolInCache(const void* const pc,
+                                            const char* name) {
   SAFE_ASSERT(pc != nullptr);
 
-  SymbolCacheLine *line = GetCacheLine(pc);
+  SymbolCacheLine* line = GetCacheLine(pc);
   uint32_t max_age = 0;
   size_t oldest_index = 0;
   bool found_oldest_index = false;
@@ -1420,7 +1419,7 @@ const char *Symbolizer::InsertSymbolInCache(const void *const pc,
   return line->name[oldest_index];
 }
 
-static void MaybeOpenFdFromSelfExe(ObjFile *obj) {
+static void MaybeOpenFdFromSelfExe(ObjFile* obj) {
   if (memcmp(obj->start_addr, ELFMAG, SELFMAG) != 0) {
     return;
   }
@@ -1433,7 +1432,7 @@ static void MaybeOpenFdFromSelfExe(ObjFile *obj) {
   // the main executable, or for binaries that have the first PT_LOAD
   // segment smaller than 4K. We do it in four steps so that the
   // buffer is smaller and we don't consume too much stack space.
-  const char *mem = reinterpret_cast<const char *>(obj->start_addr);
+  const char* mem = reinterpret_cast<const char*>(obj->start_addr);
   for (int i = 0; i < 4; ++i) {
     char buf[1024];
     ssize_t n = read(fd, buf, sizeof(buf));
@@ -1542,9 +1541,9 @@ static bool MaybeInitializeObjFile(
 // they are called here as well.
 // To keep stack consumption low, we would like this function to not
 // get inlined.
-const char *Symbolizer::GetUncachedSymbol(const void *pc) {
+const char* Symbolizer::GetUncachedSymbol(const void* pc) {
   if (IsImpossibleUserAddress(pc)) return nullptr;
-  ObjFile *const obj = FindObjFile(pc, 1);
+  ObjFile* const obj = FindObjFile(pc, 1);
   ptrdiff_t relocation = 0;
   if (obj != nullptr) {
     if (MaybeInitializeObjFile(obj, decorator_factory_)) {
@@ -1558,9 +1557,9 @@ const char *Symbolizer::GetUncachedSymbol(const void *pc) {
 
         // Note: some binaries have multiple LOAD segments that can contain
         // function pointers. We must find the right one.
-        ElfW(Phdr) *phdr = nullptr;
+        ElfW(Phdr)* phdr = nullptr;
         for (size_t j = 0; j < obj->phdr.size(); j++) {
-          ElfW(Phdr) &p = obj->phdr[j];
+          ElfW(Phdr) & p = obj->phdr[j];
           if (p.p_type != PT_LOAD) {
             // We only expect PT_LOADs. This must be PT_NULL that we didn't
             // write over (i.e. we exhausted all interesting PT_LOADs).
@@ -1568,7 +1567,7 @@ const char *Symbolizer::GetUncachedSymbol(const void *pc) {
             break;
           }
           if (pc <
-              reinterpret_cast<void *>(start_addr + p.p_vaddr + p.p_memsz)) {
+              reinterpret_cast<void*>(start_addr + p.p_vaddr + p.p_memsz)) {
             phdr = &p;
             break;
           }
@@ -1622,8 +1621,8 @@ const char *Symbolizer::GetUncachedSymbol(const void *pc) {
   return InsertSymbolInCache(pc, symbol_buf_);
 }
 
-const char *Symbolizer::GetSymbol(const void *pc) {
-  const char *entry = FindSymbolInCache(pc);
+const char* Symbolizer::GetSymbol(const void* pc) {
+  const char* entry = FindSymbolInCache(pc);
   if (entry != nullptr) {
     return entry;
   }
@@ -1636,7 +1635,7 @@ const char *Symbolizer::GetSymbol(const void *pc) {
     // before trying to symbolize.
     const auto pc_bits = reinterpret_cast<uintptr_t>(pc);
     const auto address = pc_bits & ~0x3;
-    entry = GetUncachedSymbol(reinterpret_cast<const void *>(address));
+    entry = GetUncachedSymbol(reinterpret_cast<const void*>(address));
     if (entry != nullptr) {
       return entry;
     }
@@ -1648,7 +1647,7 @@ const char *Symbolizer::GetSymbol(const void *pc) {
     // address so far, try interpreting it as a cross-DSO function pointer and
     // see how that goes.
     if (pc_bits & 0x2) {
-      return GetUncachedSymbol(*reinterpret_cast<const void *const *>(address));
+      return GetUncachedSymbol(*reinterpret_cast<const void* const*>(address));
     }
 
     return nullptr;
@@ -1663,8 +1662,8 @@ SymbolDecorator::Factory* SetSymbolDecoratorFactory(
   return g_decorator_factory.exchange(factory, std::memory_order_acq_rel);
 }
 
-bool RegisterFileMappingHint(const void *start, const void *end,
-                             uint64_t offset, const char *filename) {
+bool RegisterFileMappingHint(const void* start, const void* end,
+                             uint64_t offset, const char* filename) {
   SAFE_ASSERT(start <= end);
   SAFE_ASSERT(filename != nullptr);
 
@@ -1680,13 +1679,12 @@ bool RegisterFileMappingHint(const void *start, const void *end,
   } else {
     // TODO(ckennelly): Move this into a string copy routine.
     size_t len = strlen(filename);
-    char *dst =
-        static_cast<char *>(base_internal::LowLevelAlloc::AllocWithArena(
-            len + 1, base_internal::SigSafeArena()));
+    char* dst = static_cast<char*>(base_internal::LowLevelAlloc::AllocWithArena(
+        len + 1, base_internal::SigSafeArena()));
     ABSL_RAW_CHECK(dst != nullptr, "out of memory");
     memcpy(dst, filename, len + 1);
 
-    auto &hint = g_file_mapping_hints[g_num_file_mapping_hints++];
+    auto& hint = g_file_mapping_hints[g_num_file_mapping_hints++];
     hint.start = start;
     hint.end = end;
     hint.offset = offset;
@@ -1697,8 +1695,8 @@ bool RegisterFileMappingHint(const void *start, const void *end,
   return ret;
 }
 
-bool GetFileMappingHint(const void **start, const void **end, uint64_t *offset,
-                        const char **filename) {
+bool GetFileMappingHint(const void** start, const void** end, uint64_t* offset,
+                        const char** filename) {
   if (!g_file_mapping_mu.try_lock()) {
     return false;
   }
@@ -1729,8 +1727,8 @@ bool GetFileMappingHint(const void **start, const void **end, uint64_t *offset,
 void FlushSymbolizeAddressMap() {
   g_addr_map_generation.fetch_add(1, std::memory_order_acq_rel);
   ABSL_ANNOTATE_IGNORE_READS_AND_WRITES_BEGIN();
-  if (Symbolizer* s = g_cached_symbolizer.exchange(
-          nullptr, std::memory_order_acquire)) {
+  if (Symbolizer* s =
+          g_cached_symbolizer.exchange(nullptr, std::memory_order_acquire)) {
     s->ClearAddrMapIfNeeded(
         g_addr_map_generation.load(std::memory_order_acquire));
     FreeSymbolizer(s);
@@ -1740,12 +1738,12 @@ void FlushSymbolizeAddressMap() {
 
 }  // namespace debugging_internal
 
-bool Symbolize(const void *pc, char *out, int out_size) {
+bool Symbolize(const void* pc, char* out, int out_size) {
   // Symbolization is very slow under tsan.
   ABSL_ANNOTATE_IGNORE_READS_AND_WRITES_BEGIN();
   SAFE_ASSERT(out_size >= 0);
-  debugging_internal::Symbolizer *s = debugging_internal::AllocateSymbolizer();
-  const char *name = s->GetSymbol(pc);
+  debugging_internal::Symbolizer* s = debugging_internal::AllocateSymbolizer();
+  const char* name = s->GetSymbol(pc);
   bool ok = false;
   if (name != nullptr && out_size > 0) {
     strncpy(out, name, static_cast<size_t>(out_size));

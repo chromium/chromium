@@ -215,8 +215,8 @@ TEST(SpinLock, WaitStartEncoding) {
   // A timestamp whose truncation is zero must not encode as "no waiter", and
   // decoding in the same tick must return zero rather than underflowing.
   EXPECT_NE(0u, SpinLockTest::EncodeWaitStart(0));
-  EXPECT_EQ(0, SpinLockTest::DecodeWaitCycles(SpinLockTest::EncodeWaitStart(0),
-                                              0));
+  EXPECT_EQ(
+      0, SpinLockTest::DecodeWaitCycles(SpinLockTest::EncodeWaitStart(0), 0));
   EXPECT_NE(0u, SpinLockTest::EncodeWaitStart(int64_t{1} << kWrapShift));
   EXPECT_EQ(0, SpinLockTest::DecodeWaitCycles(
                    SpinLockTest::EncodeWaitStart(int64_t{1} << kWrapShift),
@@ -315,9 +315,8 @@ TEST(SpinLockTest, CalibrateSpinIterationsClampsLow) {
     max_probe_iterations = std::max(max_probe_iterations, iterations);
     // Wait well past kMinProbeNanoseconds so calibration does not double
     // probe_iterations.
-    const auto deadline =
-        std::chrono::steady_clock::now() +
-        std::chrono::nanoseconds(kMinProbeNanoseconds) * 25;
+    const auto deadline = std::chrono::steady_clock::now() +
+                          std::chrono::nanoseconds(kMinProbeNanoseconds) * 25;
     while (std::chrono::steady_clock::now() < deadline) {
     }
   };

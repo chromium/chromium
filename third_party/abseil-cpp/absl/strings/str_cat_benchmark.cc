@@ -37,9 +37,7 @@ const char kStringTwo[] = "There was a string benchmark";
 
 // We want to include negative numbers in the benchmark, so this function
 // is used to count 0, 1, -1, 2, -2, 3, -3, ...
-inline int IncrementAlternatingSign(int i) {
-  return i > 0 ? -i : 1 - i;
-}
+inline int IncrementAlternatingSign(int i) { return i > 0 ? -i : 1 - i; }
 
 void BM_Sum_By_StrCat(benchmark::State& state) {
   int i = 0;
@@ -250,8 +248,7 @@ BENCHMARK(BM_StrAppendInt<int32_t>)->Apply(StrAppendConfig);
 BENCHMARK(BM_StrAppendInt<uint32_t>)->Apply(StrAppendConfig);
 
 template <typename... Chunks>
-void BM_StrCatImpl(benchmark::State& state,
-                      Chunks... chunks) {
+void BM_StrCatImpl(benchmark::State& state, Chunks... chunks) {
   for (auto s : state) {
     std::string result = absl::StrCat(chunks...);
     benchmark::DoNotOptimize(result);

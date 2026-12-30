@@ -75,7 +75,6 @@ TEST(CallOnceTest, ExecutionCount) {
     threads.emplace_back(ThreadBody);
   }
 
-
   // Wait until all ten threads have started, and WaitAndIncrement has been
   // invoked.
   counters_mu.LockWhen(Condition(ThreadsAreSetup, nullptr));

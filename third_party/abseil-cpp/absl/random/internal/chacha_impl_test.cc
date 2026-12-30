@@ -218,14 +218,12 @@ TEST(ChaChaImplDeathTest, GenerateBlocksRejectsInvalidArguments) {
   EXPECT_DEATH(GenerateBlocks(kKey, kNonce, 0, 20,
                               absl::MakeSpan(out).first(kBlockBytes + 1)),
                "");
-  EXPECT_DEATH(
-      GenerateBlocks(kKey, kNonce, 0, 20,
-                     absl::Span<unsigned char>(nullptr, kBlockBytes)),
-      "");
+  EXPECT_DEATH(GenerateBlocks(kKey, kNonce, 0, 20,
+                              absl::Span<unsigned char>(nullptr, kBlockBytes)),
+               "");
   for (const size_t bad_rounds : {size_t{0}, size_t{1}, size_t{19}}) {
-    EXPECT_DEATH(GenerateBlocks(kKey, kNonce, 0, bad_rounds,
-                                absl::MakeSpan(out)),
-                 "");
+    EXPECT_DEATH(
+        GenerateBlocks(kKey, kNonce, 0, bad_rounds, absl::MakeSpan(out)), "");
   }
 }
 
@@ -233,16 +231,15 @@ TEST(ChaChaImplDeathTest, FkeRefillAndRekeyRejectsInvalidArguments) {
   uint32_t key[kKeyWords] = {1, 2, 3, 4, 5, 6, 7, 8};
   std::vector<unsigned char> storage(2 * kBlockBytes, 0);
   EXPECT_DEATH(FkeRefillAndRekey(key, 20, absl::Span<unsigned char>()), "");
-  EXPECT_DEATH(FkeRefillAndRekey(key, 20,
-                                 absl::MakeSpan(storage).first(kBlockBytes - 1)),
+  EXPECT_DEATH(FkeRefillAndRekey(
+                   key, 20, absl::MakeSpan(storage).first(kBlockBytes - 1)),
                "");
-  EXPECT_DEATH(FkeRefillAndRekey(key, 20,
-                                 absl::MakeSpan(storage).first(kBlockBytes + 1)),
+  EXPECT_DEATH(FkeRefillAndRekey(
+                   key, 20, absl::MakeSpan(storage).first(kBlockBytes + 1)),
                "");
-  EXPECT_DEATH(
-      FkeRefillAndRekey(key, 20,
-                        absl::Span<unsigned char>(nullptr, kBlockBytes)),
-      "");
+  EXPECT_DEATH(FkeRefillAndRekey(
+                   key, 20, absl::Span<unsigned char>(nullptr, kBlockBytes)),
+               "");
   for (const size_t bad_rounds : {size_t{0}, size_t{1}, size_t{19}}) {
     EXPECT_DEATH(FkeRefillAndRekey(key, bad_rounds, absl::MakeSpan(storage)),
                  "");

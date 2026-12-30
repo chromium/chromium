@@ -61,7 +61,7 @@ namespace base_internal {
 
 class LowLevelAlloc {
  public:
-  struct Arena;       // an arena from which memory may be allocated
+  struct Arena;  // an arena from which memory may be allocated
 
   // Returns a pointer to a block of at least "request" bytes
   // that have been newly allocated from the specific arena.
@@ -104,24 +104,24 @@ class LowLevelAlloc {
   // the provided flags.  For example, the call NewArena(kAsyncSignalSafe)
   // is itself async-signal-safe, as well as generatating an arena that provides
   // async-signal-safe Alloc/Free.
-  static Arena *NewArena(uint32_t flags);
+  static Arena* NewArena(uint32_t flags);
 
   // Destroys an arena allocated by NewArena and returns true,
   // provided no allocated blocks remain in the arena.
   // If allocated blocks remain in the arena, does nothing and
   // returns false.
   // It is illegal to attempt to destroy the DefaultArena().
-  static bool DeleteArena(Arena *arena);
+  static bool DeleteArena(Arena* arena);
 
   // The default arena that always exists.
-  static Arena *DefaultArena();
+  static Arena* DefaultArena();
 
  private:
-  LowLevelAlloc();      // no instances
+  LowLevelAlloc();  // no instances
 };
 
 // Returns a global async-signal-safe arena for LowLevelAlloc.
-LowLevelAlloc::Arena *SigSafeArena();
+LowLevelAlloc::Arena* SigSafeArena();
 
 // Ensures the global async-signal-safe arena for LowLevelAlloc is initialized.
 void InitSigSafeArena();

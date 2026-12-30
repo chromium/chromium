@@ -50,15 +50,15 @@ constexpr size_t kCacheLineSize = ABSL_CACHELINE_SIZE;
 // If the objects overlap, the behavior is undefined. Uses regular memcpy
 // instead of non-temporal memcpy if the required CPU intrinsics are unavailable
 // at compile time.
-inline void *non_temporal_store_memcpy(void *__restrict dst,
-                                       const void *__restrict src, size_t len) {
+inline void* non_temporal_store_memcpy(void* __restrict dst,
+                                       const void* __restrict src, size_t len) {
 #if defined(__SSE3__) || defined(__aarch64__) || \
     (defined(_MSC_VER) && defined(__AVX__))
   // This implementation requires SSE3.
   // MSVC cannot target SSE3 directly, but when MSVC targets AVX,
   // SSE3 support is implied.
-  uint8_t *d = reinterpret_cast<uint8_t *>(dst);
-  const uint8_t *s = reinterpret_cast<const uint8_t *>(src);
+  uint8_t* d = reinterpret_cast<uint8_t*>(dst);
+  const uint8_t* s = reinterpret_cast<const uint8_t*>(src);
 
   // memcpy() the misaligned header. At the end of this if block, <d> is
   // aligned to a 64-byte cacheline boundary or <len> == 0.
@@ -76,8 +76,8 @@ inline void *non_temporal_store_memcpy(void *__restrict dst,
 
   if (len >= kCacheLineSize) {
     _mm_sfence();
-    __m128i *dst_cacheline = reinterpret_cast<__m128i *>(d);
-    const __m128i *src_cacheline = reinterpret_cast<const __m128i *>(s);
+    __m128i* dst_cacheline = reinterpret_cast<__m128i*>(d);
+    const __m128i* src_cacheline = reinterpret_cast<const __m128i*>(s);
     constexpr int kOpsPerCacheLine = kCacheLineSize / sizeof(__m128i);
     size_t loops = len / kCacheLineSize;
 
@@ -126,8 +126,8 @@ inline void *non_temporal_store_memcpy(void *__restrict dst,
 #ifdef ABSL_INTERNAL_CAN_FORCE_AVX
 [[gnu::target("avx")]]
 #endif
-inline void *non_temporal_store_memcpy_avx(void *__restrict dst,
-                                           const void *__restrict src,
+inline void* non_temporal_store_memcpy_avx(void* __restrict dst,
+                                           const void* __restrict src,
                                            size_t len) {
   // This function requires AVX. If possible we compile it with AVX even if the
   // translation unit isn't built with AVX support. This works because we only
@@ -136,8 +136,8 @@ inline void *non_temporal_store_memcpy_avx(void *__restrict dst,
 #if ((defined(__AVX__) || defined(ABSL_INTERNAL_CAN_FORCE_AVX)) && \
      defined(__SSE3__)) ||                                         \
     (defined(_MSC_VER) && defined(__AVX__))
-  uint8_t *d = reinterpret_cast<uint8_t *>(dst);
-  const uint8_t *s = reinterpret_cast<const uint8_t *>(src);
+  uint8_t* d = reinterpret_cast<uint8_t*>(dst);
+  const uint8_t* s = reinterpret_cast<const uint8_t*>(src);
 
   // memcpy() the misaligned header. At the end of this if block, <d> is
   // aligned to a 64-byte cacheline boundary or <len> == 0.
@@ -155,8 +155,8 @@ inline void *non_temporal_store_memcpy_avx(void *__restrict dst,
 
   if (len >= kCacheLineSize) {
     _mm_sfence();
-    __m256i *dst_cacheline = reinterpret_cast<__m256i *>(d);
-    const __m256i *src_cacheline = reinterpret_cast<const __m256i *>(s);
+    __m256i* dst_cacheline = reinterpret_cast<__m256i*>(d);
+    const __m256i* src_cacheline = reinterpret_cast<const __m256i*>(s);
     constexpr int kOpsPerCacheLine = kCacheLineSize / sizeof(__m256i);
     size_t loops = len / kCacheLineSize;
 

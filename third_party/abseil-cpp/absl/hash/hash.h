@@ -510,8 +510,7 @@ class HashState : public hash_internal::HashStateBase<HashState> {
     real_state = T::RunCombineUnordered(
         std::move(real_state), [&](auto inner_state, auto inner_cb) {
           f(HashState::Create(&inner_state), [&](HashState& inner_erased) {
-            inner_cb(
-                *static_cast<decltype(inner_state)*>(inner_erased.state_));
+            inner_cb(*static_cast<decltype(inner_state)*>(inner_erased.state_));
           });
         });
     return state;

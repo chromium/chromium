@@ -12,6 +12,8 @@
 // WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 // See the License for the specific language governing permissions and
 // limitations under the License.
+//
+// SKIP_ABSL_INLINE_NAMESPACE_CHECK
 
 // This file contains :int128 implementation details that depend on internal
 // representation when ABSL_HAVE_INTRINSIC_INT128 is defined. This file is
@@ -52,13 +54,12 @@ constexpr int64_t Int128High64(int128 v) {
 constexpr int128::int128(int64_t high, uint64_t low)
     // Initially cast to unsigned to prevent a left shift that overflows.
     : v_(int128_internal::BitCastToSigned(static_cast<unsigned __int128>(high)
-                                           << 64) |
+                                          << 64) |
          low) {}
-
 
 constexpr int128::int128(int v) : v_{v} {}
 
-constexpr int128::int128(long v) : v_{v} {}       // NOLINT(runtime/int)
+constexpr int128::int128(long v) : v_{v} {}  // NOLINT(runtime/int)
 
 constexpr int128::int128(long long v) : v_{v} {}  // NOLINT(runtime/int)
 

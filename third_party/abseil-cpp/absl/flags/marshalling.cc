@@ -305,7 +305,7 @@ std::string AbslUnparseFlag(const std::vector<unsigned long>& v) {  // NOLINT
 std::string AbslUnparseFlag(const std::vector<long long>& v) {  // NOLINT
   return UnparseFlagVectorImpl(v);
 }
-std::string AbslUnparseFlag(  // NOLINT
+std::string AbslUnparseFlag(                     // NOLINT
     const std::vector<unsigned long long>& v) {  // NOLINT
   return UnparseFlagVectorImpl(v);
 }

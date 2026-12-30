@@ -245,7 +245,6 @@ inline uint64_t PrepareEightDigits(uint32_t i) {
   return tens;
 }
 
-
 // Encodes v to buffer as 16 digits padded with leading zeros.
 // Pre-condition: v must be < 10^16.
 inline char* EncodePadded16(uint64_t v, char* absl_nonnull buffer) {
@@ -710,7 +709,7 @@ static char* absl_nonnull OutputNecessaryDigits(double lower_double,
       --out;
     } else {
       numbers_internal::PutTwoDigits((upper + lower + 10000000) / 20000000,
-                                      out - 2);
+                                     out - 2);
     }
     *out = '\0';
     return out;
@@ -729,7 +728,7 @@ static char* absl_nonnull OutputNecessaryDigits(double lower_double,
       --out;
     } else {
       numbers_internal::PutTwoDigits((upper + lower + 100000) / 200000,
-                                      out - 2);
+                                     out - 2);
     }
     *out = '\0';
     return out;
@@ -1355,13 +1354,13 @@ struct LookupTables {
 // An array initializer macro for X/base where base in [0, 36].
 // However, note that lookups for base in [0, 1] should never happen because
 // base has been validated to be in [2, 36] by safe_parse_sign_and_base().
-#define X_OVER_BASE_INITIALIZER(X)                                        \
-  {                                                                       \
-    0, 0, X / 2, X / 3, X / 4, X / 5, X / 6, X / 7, X / 8, X / 9, X / 10, \
-        X / 11, X / 12, X / 13, X / 14, X / 15, X / 16, X / 17, X / 18,   \
-        X / 19, X / 20, X / 21, X / 22, X / 23, X / 24, X / 25, X / 26,   \
-        X / 27, X / 28, X / 29, X / 30, X / 31, X / 32, X / 33, X / 34,   \
-        X / 35, X / 36,                                                   \
+#define X_OVER_BASE_INITIALIZER(X)                                    \
+  {                                                                   \
+      0,      0,      X / 2,  X / 3,  X / 4,  X / 5,  X / 6,  X / 7,  \
+      X / 8,  X / 9,  X / 10, X / 11, X / 12, X / 13, X / 14, X / 15, \
+      X / 16, X / 17, X / 18, X / 19, X / 20, X / 21, X / 22, X / 23, \
+      X / 24, X / 25, X / 26, X / 27, X / 28, X / 29, X / 30, X / 31, \
+      X / 32, X / 33, X / 34, X / 35, X / 36,                         \
   }
 
 // This kVmaxOverBase is generated with
@@ -1643,8 +1642,7 @@ inline bool safe_uint_internal(std::string_view text,
 namespace numbers_internal {
 
 // Digit conversion.
-ABSL_CONST_INIT ABSL_DLL const char kHexChar[] =
-    "0123456789abcdef";
+ABSL_CONST_INIT ABSL_DLL const char kHexChar[] = "0123456789abcdef";
 
 ABSL_CONST_INIT ABSL_DLL const char kHexTable[513] =
     "000102030405060708090a0b0c0d0e0f"

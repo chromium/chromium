@@ -619,9 +619,7 @@ class ABSL_ATTRIBUTE_TRIVIAL_ABI InlineData {
 
   // Initialize this instance to holding the tree value `rep`,
   // initializing the cordz_info to null, i.e.: 'not profiled'.
-  void make_tree(CordRep* rep) {
-    rep_.make_tree(rep);
-  }
+  void make_tree(CordRep* rep) { rep_.make_tree(rep); }
 
   // Set the tree value of this instance to 'rep`.
   // Requires the current instance to already hold a tree value.
@@ -638,9 +636,7 @@ class ABSL_ATTRIBUTE_TRIVIAL_ABI InlineData {
   // Sets the size of the inlined character data inside this instance.
   // Requires `size` to be <= kMaxInline.
   // See the documentation on 'as_chars()' for more information and examples.
-  void set_inline_size(size_t size) {
-    rep_.set_inline_size(size);
-  }
+  void set_inline_size(size_t size) { rep_.set_inline_size(size); }
 
   // Compares 'this' inlined data  with rhs. The comparison is a straightforward
   // lexicographic comparison. `Compare()` returns values as follows:

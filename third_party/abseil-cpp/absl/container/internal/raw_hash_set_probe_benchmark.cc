@@ -510,7 +510,7 @@ int main(int argc, char** argv) {
 
     // Any --benchmark flag turns on the mode.
     if (absl::ConsumePrefix(&arg, "--benchmark")) {
-      if (benchmarks.empty()) benchmarks="all";
+      if (benchmarks.empty()) benchmarks = "all";
     }
   }
 

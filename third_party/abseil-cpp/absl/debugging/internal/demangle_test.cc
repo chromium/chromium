@@ -240,8 +240,8 @@ TEST(Demangle, TypeNestedUnderTemplatedBuiltinType) {
   // builtin __remove_reference_t.  A full demangling might look like:
   //
   // __remove_reference_t<C const&>::type f<C const&>(C const&)
-  ASSERT_TRUE(Demangle("_Z1fIRK1CENu20__remove_reference_tIT_E4typeES3_",
-                       tmp, sizeof(tmp)));
+  ASSERT_TRUE(Demangle("_Z1fIRK1CENu20__remove_reference_tIT_E4typeES3_", tmp,
+                       sizeof(tmp)));
   EXPECT_STREQ("f<>()", tmp);
 }
 
@@ -287,8 +287,8 @@ TEST(Demangle, LambdaRequiresSimpleExpression) {
   char tmp[100];
 
   // auto $_0::operator()<int>(int) const requires 2 + 2 == 4
-  ASSERT_TRUE(Demangle("_ZNK3$_0clIiEEDaT_QeqplLi2ELi2ELi4E",
-                       tmp, sizeof(tmp)));
+  ASSERT_TRUE(
+      Demangle("_ZNK3$_0clIiEEDaT_QeqplLi2ELi2ELi4E", tmp, sizeof(tmp)));
   EXPECT_STREQ(tmp, "$_0::operator()<>()");
 }
 
@@ -305,8 +305,8 @@ TEST(Demangle, LambdaRequiresRequiresExpressionContainingConcept) {
 
   // auto $_0::operator()<int>(int) const
   // requires requires { std::same_as<decltype(fp), int>; }
-  ASSERT_TRUE(Demangle("_ZNK3$_0clIiEEDaT_QrqXsr3stdE7same_asIDtfp_EiEE",
-                       tmp, sizeof(tmp)));
+  ASSERT_TRUE(Demangle("_ZNK3$_0clIiEEDaT_QrqXsr3stdE7same_asIDtfp_EiEE", tmp,
+                       sizeof(tmp)));
   EXPECT_STREQ(tmp, "$_0::operator()<>()");
 }
 
@@ -361,8 +361,8 @@ TEST(Demangle, LambdaRequiresRequiresExpressionContainingTwoRequirements) {
 
   // auto $_0::operator()<int>(int) const
   // requires requires { requires true; requires 2 + 2 == 4; }
-  ASSERT_TRUE(Demangle("_ZNK3$_0clIiEEDaT_QrqXLb1EXeqplLi2ELi2ELi4EE",
-                       tmp, sizeof(tmp)));
+  ASSERT_TRUE(Demangle("_ZNK3$_0clIiEEDaT_QrqXLb1EXeqplLi2ELi2ELi4EE", tmp,
+                       sizeof(tmp)));
   EXPECT_STREQ(tmp, "$_0::operator()<>()");
 }
 
@@ -389,8 +389,8 @@ TEST(Demangle, LambdaWithExplicitTypeArgument) {
   //
   // auto int f<int>(int)::'lambda'<typename $T>(int)::
   // operator()<int>(int) const
-  ASSERT_TRUE(Demangle("_ZZ1fIiET_S0_ENKUlTyS0_E_clIiEEDaS0_",
-                       tmp, sizeof(tmp)));
+  ASSERT_TRUE(
+      Demangle("_ZZ1fIiET_S0_ENKUlTyS0_E_clIiEEDaS0_", tmp, sizeof(tmp)));
   EXPECT_STREQ(tmp, "f<>()::{lambda()#1}::operator()<>()");
 }
 
@@ -411,8 +411,8 @@ TEST(Demangle, LambdaWithExplicitPackArgument) {
   //
   // auto int f<int>(int)::'lambda'<typename ...$T>($T...)::
   // operator()<int>($T...) const
-  ASSERT_TRUE(Demangle("_ZZ1fIiET_S0_ENKUlTpTyDpT_E_clIJiEEEDaS2_",
-                       tmp, sizeof(tmp)));
+  ASSERT_TRUE(
+      Demangle("_ZZ1fIiET_S0_ENKUlTpTyDpT_E_clIJiEEEDaS2_", tmp, sizeof(tmp)));
   EXPECT_STREQ(tmp, "f<>()::{lambda()#1}::operator()<>()");
 }
 
@@ -449,25 +449,25 @@ TEST(Demangle, AvoidSignedOverflowForUnfortunateParameterNumbers) {
 
   // Here <number> + 2 fits in an int, but just barely.  (We expect no such
   // input in practice: real functions don't have billions of arguments.)
-  ASSERT_TRUE(Demangle("_ZZN1S1fEPFvvEEd2147483645_NKUlvE_clEv",
-                       tmp, sizeof(tmp)));
+  ASSERT_TRUE(
+      Demangle("_ZZN1S1fEPFvvEEd2147483645_NKUlvE_clEv", tmp, sizeof(tmp)));
   EXPECT_STREQ(tmp,
                "S::f()::{default arg#2147483647}::{lambda()#1}::operator()()");
 
   // Now <number> is an int, but <number> + 2 is not.
-  ASSERT_TRUE(Demangle("_ZZN1S1fEPFvvEEd2147483646_NKUlvE_clEv",
-                       tmp, sizeof(tmp)));
+  ASSERT_TRUE(
+      Demangle("_ZZN1S1fEPFvvEEd2147483646_NKUlvE_clEv", tmp, sizeof(tmp)));
   EXPECT_STREQ(tmp, "S::f()::{default arg#1}::{lambda()#1}::operator()()");
 
   // <number> is the largest int.
-  ASSERT_TRUE(Demangle("_ZZN1S1fEPFvvEEd2147483647_NKUlvE_clEv",
-                       tmp, sizeof(tmp)));
+  ASSERT_TRUE(
+      Demangle("_ZZN1S1fEPFvvEEd2147483647_NKUlvE_clEv", tmp, sizeof(tmp)));
   EXPECT_STREQ(tmp, "S::f()::{default arg#1}::{lambda()#1}::operator()()");
 
   // <number> itself does not fit into an int.  ParseNumber truncates the value
   // to int, yielding a large negative number, which we strain out.
-  ASSERT_TRUE(Demangle("_ZZN1S1fEPFvvEEd2147483648_NKUlvE_clEv",
-                       tmp, sizeof(tmp)));
+  ASSERT_TRUE(
+      Demangle("_ZZN1S1fEPFvvEEd2147483648_NKUlvE_clEv", tmp, sizeof(tmp)));
   EXPECT_STREQ(tmp, "S::f()::{default arg#1}::{lambda()#1}::operator()()");
 }
 
@@ -510,8 +510,8 @@ TEST(Demangle, SubstpackNotationForTroublesomeTemplatePack) {
   // template void A<>::f<>();
   //
   // LLVM can't demangle its own _SUBSTPACK_ notation.
-  ASSERT_TRUE(Demangle("_ZN1AIJEE1fIJEEEvDpO1BI_SUBSTPACK_T_E",
-                       tmp, sizeof(tmp)));
+  ASSERT_TRUE(
+      Demangle("_ZN1AIJEE1fIJEEEvDpO1BI_SUBSTPACK_T_E", tmp, sizeof(tmp)));
   EXPECT_STREQ(tmp, "A<>::f<>()");
 }
 
@@ -565,8 +565,8 @@ TEST(Demangle, Clones) {
   // Demangle suffixes produced by -funique-internal-linkage-names.
   EXPECT_TRUE(Demangle("_ZL3Foov.__uniq.12345", tmp, sizeof(tmp)));
   EXPECT_STREQ("Foo()", tmp);
-  EXPECT_TRUE(Demangle("_ZL3Foov.__uniq.12345.isra.2.constprop.18", tmp,
-                       sizeof(tmp)));
+  EXPECT_TRUE(
+      Demangle("_ZL3Foov.__uniq.12345.isra.2.constprop.18", tmp, sizeof(tmp)));
   EXPECT_STREQ("Foo()", tmp);
   // Suffixes without the number should also demangle.
   EXPECT_TRUE(Demangle("_ZL3Foov.clo", tmp, sizeof(tmp)));
@@ -581,8 +581,8 @@ TEST(Demangle, Clones) {
   EXPECT_TRUE(Demangle("_ZL3Foov.clone.123.456", tmp, sizeof(tmp)));
   EXPECT_STREQ("Foo()", tmp);
   // (a long valid suffix), should demangle.
-  EXPECT_TRUE(Demangle("_ZL3Foov.part.9.165493.constprop.775.31805", tmp,
-                       sizeof(tmp)));
+  EXPECT_TRUE(
+      Demangle("_ZL3Foov.part.9.165493.constprop.775.31805", tmp, sizeof(tmp)));
   EXPECT_STREQ("Foo()", tmp);
   // Other suffixes should demangle too.
   EXPECT_TRUE(Demangle("_ZL3Foov.", tmp, sizeof(tmp)));
@@ -684,8 +684,8 @@ TEST(Demangle, ComplexFloatingPointLiterals) {
   // void f<int>(char (&) [sizeof (double _Complex{sizeof (int)}+
   // ((double _Complex)0000000000000000_4010000000000000))])
   EXPECT_TRUE(Demangle(
-      "_Z1fIiEvRAszpltlCdstT_ELS0_0000000000000000_4010000000000000E_c",
-      tmp, sizeof(tmp)));
+      "_Z1fIiEvRAszpltlCdstT_ELS0_0000000000000000_4010000000000000E_c", tmp,
+      sizeof(tmp)));
   EXPECT_STREQ("f<>()", tmp);
 }
 
@@ -996,8 +996,8 @@ TEST(Demangle, TemplateParameterObject) {
   // LLVM demangling:
   //
   // void f<S{1, 2}, &template parameter object for S{1, 2}>()
-  EXPECT_TRUE(Demangle("_Z1fIXtl1SLi1ELi2EEEXadL_ZTAXtlS0_Li1ELi2EEEEEEvv",
-                       tmp, sizeof(tmp)));
+  EXPECT_TRUE(Demangle("_Z1fIXtl1SLi1ELi2EEEXadL_ZTAXtlS0_Li1ELi2EEEEEEvv", tmp,
+                       sizeof(tmp)));
   EXPECT_STREQ("f<>()", tmp);
 
   // The name of the object standing alone.
@@ -1025,8 +1025,8 @@ TEST(Demangle, EnableIfAttributeOnNamespaceScopeFunction) {
   // }  // namespace ns
   //
   // ns::f(long) [enable_if:fp >= 0]
-  EXPECT_TRUE(Demangle("_ZN2ns1fEUa9enable_ifIXgefL0p_Li0EEEl",
-              tmp, sizeof(tmp)));
+  EXPECT_TRUE(
+      Demangle("_ZN2ns1fEUa9enable_ifIXgefL0p_Li0EEEl", tmp, sizeof(tmp)));
   EXPECT_STREQ("ns::f()", tmp);
 }
 
@@ -1038,8 +1038,8 @@ TEST(Demangle, EnableIfAttributeOnFunctionTemplate) {
   // template int f<int>(int);
   //
   // int f<int>(int) [enable_if:fp >= int{}]
-  EXPECT_TRUE(Demangle("_Z1fIiEUa9enable_ifIXgefL0p_tliEEET_S0_",
-              tmp, sizeof(tmp)));
+  EXPECT_TRUE(
+      Demangle("_Z1fIiEUa9enable_ifIXgefL0p_tliEEET_S0_", tmp, sizeof(tmp)));
   EXPECT_STREQ("f<>()", tmp);
 }
 
@@ -1204,15 +1204,15 @@ TEST(Demangle, UnaryFoldExpressions) {
   // Full LLVM demangling of the instantiation of f:
   //
   // S<((sizeof (int) == 4, sizeof (long) == 4) || ...)> f<int, long>(int, long)
-  EXPECT_TRUE(Demangle("_Z1fIJilEE1SIXfrooeqstT_Li4EEEDpS1_",
-                       tmp, sizeof(tmp)));
+  EXPECT_TRUE(
+      Demangle("_Z1fIJilEE1SIXfrooeqstT_Li4EEEDpS1_", tmp, sizeof(tmp)));
   EXPECT_STREQ("f<>()", tmp);
 
   // The like with a left fold.
   //
   // S<(... || (sizeof (int) == 4, sizeof (long) == 4))> f<int, long>(int, long)
-  EXPECT_TRUE(Demangle("_Z1fIJilEE1SIXflooeqstT_Li4EEEDpS1_",
-                       tmp, sizeof(tmp)));
+  EXPECT_TRUE(
+      Demangle("_Z1fIJilEE1SIXflooeqstT_Li4EEEDpS1_", tmp, sizeof(tmp)));
   EXPECT_STREQ("f<>()", tmp);
 }
 
@@ -1234,16 +1234,16 @@ TEST(Demangle, BinaryFoldExpressions) {
   //
   // S<((sizeof (int) == 4, sizeof (long) == 4) || ... || false)>
   // f<int, long>(int, long)
-  EXPECT_TRUE(Demangle("_Z1fIJilEE1SIXfRooeqstT_Li4ELb0EEEDpS1_",
-                       tmp, sizeof(tmp)));
+  EXPECT_TRUE(
+      Demangle("_Z1fIJilEE1SIXfRooeqstT_Li4ELb0EEEDpS1_", tmp, sizeof(tmp)));
   EXPECT_STREQ("f<>()", tmp);
 
   // The like with a left fold.
   //
   // S<(false || ... || (sizeof (int) == 4, sizeof (long) == 4))>
   // f<int, long>(int, long)
-  EXPECT_TRUE(Demangle("_Z1fIJilEE1SIXfLooLb0EeqstT_Li4EEEDpS1_",
-                       tmp, sizeof(tmp)));
+  EXPECT_TRUE(
+      Demangle("_Z1fIJilEE1SIXfLooLb0EeqstT_Li4EEEDpS1_", tmp, sizeof(tmp)));
   EXPECT_STREQ("f<>()", tmp);
 }
 
@@ -1376,8 +1376,8 @@ TEST(Demangle, DirectListInitialization) {
   EXPECT_STREQ("g<>()", tmp);
 
   // decltype(XYZ{.x = 1, .y = 2, .z = 3}) h<XYZ>()
-  EXPECT_TRUE(Demangle("_Z1hI3XYZEDTtlT_di1xLi1Edi1yLi2Edi1zLi3EEEv",
-                       tmp, sizeof(tmp)));
+  EXPECT_TRUE(Demangle("_Z1hI3XYZEDTtlT_di1xLi1Edi1yLi2Edi1zLi3EEEv", tmp,
+                       sizeof(tmp)));
   EXPECT_STREQ("h<>()", tmp);
 
   // decltype(A{.a[2] = 42}) i<A>()
@@ -1385,8 +1385,8 @@ TEST(Demangle, DirectListInitialization) {
   EXPECT_STREQ("i<>()", tmp);
 
   // decltype(A{.a[1 ... 3] = 42}) j<A>()
-  EXPECT_TRUE(Demangle("_Z1jI1AEDTtlT_di1adXLi1ELi3ELi42EEEv",
-                       tmp, sizeof(tmp)));
+  EXPECT_TRUE(
+      Demangle("_Z1jI1AEDTtlT_di1adXLi1ELi3ELi42EEEv", tmp, sizeof(tmp)));
   EXPECT_STREQ("j<>()", tmp);
 }
 
@@ -1510,8 +1510,8 @@ TEST(Demangle, PlacementNewExpression) {
   // Full LLVM demangling of the instantiation of f:
   //
   // decltype(int{*(new(&fp) int(42))}) f<int>(int)
-  EXPECT_TRUE(Demangle("_Z1fIiEDTtlT_denwadfp__S0_piLi42EEEES0_",
-                       tmp, sizeof(tmp)));
+  EXPECT_TRUE(
+      Demangle("_Z1fIiEDTtlT_denwadfp__S0_piLi42EEEES0_", tmp, sizeof(tmp)));
   EXPECT_STREQ("f<>()", tmp);
 }
 
@@ -1635,8 +1635,8 @@ TEST(Demangle, ArrayNewExpressionWithTwoElementsInBraces) {
   // GNU demangling:
   //
   // decltype (int{*(new int{1, 2})}) f<int>()
-  EXPECT_TRUE(Demangle("_Z1fIiEDTtlT_dena_S0_ilLi1ELi2EEEEv",
-                       tmp, sizeof(tmp)));
+  EXPECT_TRUE(
+      Demangle("_Z1fIiEDTtlT_dena_S0_ilLi1ELi2EEEEv", tmp, sizeof(tmp)));
   EXPECT_STREQ("f<>()", tmp);
 }
 
@@ -1962,9 +1962,9 @@ TEST(Demangle, DemanglingNulTerminatesOnParsingFailure) {
     !defined(ABSL_HAVE_MEMORY_SANITIZER) &&                    \
     !defined(ABSL_HAVE_THREAD_SANITIZER)
 
-static const char *g_mangled;
+static const char* g_mangled;
 static char g_demangle_buffer[4096];
-static char *g_demangle_result;
+static char* g_demangle_result;
 
 static void DemangleSignalHandler(int signo) {
   if (Demangle(g_mangled, g_demangle_buffer, sizeof(g_demangle_buffer))) {
@@ -1975,8 +1975,8 @@ static void DemangleSignalHandler(int signo) {
 }
 
 // Call Demangle and figure out the stack footprint of this call.
-static const char *DemangleStackConsumption(const char *mangled,
-                                            int *stack_consumed) {
+static const char* DemangleStackConsumption(const char* mangled,
+                                            int* stack_consumed) {
   g_mangled = mangled;
   *stack_consumed = GetSignalHandlerStackConsumption(DemangleSignalHandler);
   LOG(INFO) << "Stack consumption of Demangle: " << *stack_consumed;
@@ -2008,36 +2008,36 @@ TEST(Demangle, DemangleStackConsumption) {
   // impact of any stack-saving changes made to the code for Demangle.
   int stack_consumed = 0;
 
-  const char *demangled =
+  const char* demangled =
       DemangleStackConsumption("_Z6foobarv", &stack_consumed);
   EXPECT_STREQ("foobar()", demangled);
   EXPECT_GT(stack_consumed, 0);
   EXPECT_LT(stack_consumed, kStackConsumptionUpperLimit);
 
   const std::string nested_mangled_name0 = NestedMangledName(0);
-  demangled = DemangleStackConsumption(nested_mangled_name0.c_str(),
-                                       &stack_consumed);
+  demangled =
+      DemangleStackConsumption(nested_mangled_name0.c_str(), &stack_consumed);
   EXPECT_STREQ("a", demangled);
   EXPECT_GT(stack_consumed, 0);
   EXPECT_LT(stack_consumed, kStackConsumptionUpperLimit);
 
   const std::string nested_mangled_name1 = NestedMangledName(1);
-  demangled = DemangleStackConsumption(nested_mangled_name1.c_str(),
-                                       &stack_consumed);
+  demangled =
+      DemangleStackConsumption(nested_mangled_name1.c_str(), &stack_consumed);
   EXPECT_STREQ("a<>", demangled);
   EXPECT_GT(stack_consumed, 0);
   EXPECT_LT(stack_consumed, kStackConsumptionUpperLimit);
 
   const std::string nested_mangled_name2 = NestedMangledName(2);
-  demangled = DemangleStackConsumption(nested_mangled_name2.c_str(),
-                                       &stack_consumed);
+  demangled =
+      DemangleStackConsumption(nested_mangled_name2.c_str(), &stack_consumed);
   EXPECT_STREQ("a<>", demangled);
   EXPECT_GT(stack_consumed, 0);
   EXPECT_LT(stack_consumed, kStackConsumptionUpperLimit);
 
   const std::string nested_mangled_name3 = NestedMangledName(3);
-  demangled = DemangleStackConsumption(nested_mangled_name3.c_str(),
-                                       &stack_consumed);
+  demangled =
+      DemangleStackConsumption(nested_mangled_name3.c_str(), &stack_consumed);
   EXPECT_STREQ("a<>", demangled);
   EXPECT_GT(stack_consumed, 0);
   EXPECT_LT(stack_consumed, kStackConsumptionUpperLimit);
@@ -2051,9 +2051,7 @@ static void TestOnInput(const char* input) {
   Demangle(input, out.get(), kOutSize);
 }
 
-TEST(DemangleRegression, NegativeLength) {
-  TestOnInput("_ZZn4");
-}
+TEST(DemangleRegression, NegativeLength) { TestOnInput("_ZZn4"); }
 
 TEST(DemangleRegression, DeeplyNestedArrayType) {
   const int depth = 100000;

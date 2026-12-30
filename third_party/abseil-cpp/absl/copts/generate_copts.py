@@ -14,9 +14,10 @@ from copts import COPT_VARS
 # Helper functions
 def file_header_lines():
   return [
-      "GENERATED! DO NOT MANUALLY EDIT THIS FILE.", "",
+      "GENERATED! DO NOT MANUALLY EDIT THIS FILE.",
+      "",
       "(1) Edit absl/copts/copts.py.",
-      "(2) Run `python <path_to_absl>/copts/generate_copts.py`."
+      "(2) Run `python <path_to_absl>/copts/generate_copts.py`.",
   ]
 
 
@@ -43,7 +44,7 @@ class CMakeStyle(object):
     return ")\n"
 
   def docstring(self):
-    return "\n".join((("# " + line).strip() for line in file_header_lines()))
+    return "\n".join(("# " + line).strip() for line in file_header_lines())
 
   def filename(self):
     return "GENERATED_AbseilCopts.cmake"
@@ -62,9 +63,10 @@ class StarlarkStyle(object):
     return "]\n"
 
   def docstring(self):
-    docstring_quotes = "\"\"\""
+    docstring_quotes = '"""'
     return docstring_quotes + "\n".join(
-        flatten(file_header_lines(), [docstring_quotes]))
+        flatten(file_header_lines(), [docstring_quotes])
+    )
 
   def filename(self):
     return "GENERATED_copts.bzl"
@@ -73,14 +75,16 @@ class StarlarkStyle(object):
 def copt_list(name, arg_list, style):
   """Copt file generation."""
 
-  make_line = lambda s: "    \"" + s + "\"" + style.separator()
+  make_line = lambda s: '    "' + s + '"' + style.separator()
   external_str_list = [make_line(s) for s in arg_list]
 
   return "\n".join(
       flatten(
           [style.list_introducer(name)],
           external_str_list,
-          [style.list_closer()]))
+          [style.list_closer()],
+      )
+  )
 
 
 def generate_copt_file(style):

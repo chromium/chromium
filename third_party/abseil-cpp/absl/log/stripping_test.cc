@@ -453,8 +453,8 @@ TEST_F(StrippingTest, CheckStrOp) {
   const std::string var_needle2 =
       absl::Base64Escape("StrippingTestCheckStrOpVar2");
   const std::string msg_needle = absl::Base64Escape("StrippingTest.CheckStrOp");
-  const char *volatile U3RyaXBwaW5nVGVzdENoZWNrU3RyT3BWYXIx = "FEED";
-  const char *volatile U3RyaXBwaW5nVGVzdENoZWNrU3RyT3BWYXIy = "CAFE";
+  const char* volatile U3RyaXBwaW5nVGVzdENoZWNrU3RyT3BWYXIx = "FEED";
+  const char* volatile U3RyaXBwaW5nVGVzdENoZWNrU3RyT3BWYXIy = "CAFE";
   if (kReallyDie) {
     CHECK_STREQ(U3RyaXBwaW5nVGVzdENoZWNrU3RyT3BWYXIx,
                 U3RyaXBwaW5nVGVzdENoZWNrU3RyT3BWYXIy)

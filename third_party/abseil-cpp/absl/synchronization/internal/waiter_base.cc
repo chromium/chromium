@@ -25,7 +25,7 @@ ABSL_NAMESPACE_BEGIN
 namespace synchronization_internal {
 
 void WaiterBase::MaybeBecomeIdle() {
-  base_internal::ThreadIdentity *identity =
+  base_internal::ThreadIdentity* identity =
       base_internal::CurrentThreadIdentityIfPresent();
   assert(identity != nullptr);
   const bool is_idle = identity->is_idle.load(std::memory_order_relaxed);

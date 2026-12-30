@@ -837,9 +837,9 @@ void TestSignedIntegralVectorParsing() {
   std::string err;
   std::vector<SignedIntType> value;
   EXPECT_TRUE(absl::ParseFlag("-1,-010,-0x10", &value, &err));
-  EXPECT_EQ(value, (std::vector<SignedIntType>{
-                       SignedIntType{-1}, SignedIntType{-10},
-                       SignedIntType{-16}}));
+  EXPECT_EQ(value,
+            (std::vector<SignedIntType>{SignedIntType{-1}, SignedIntType{-10},
+                                        SignedIntType{-16}}));
 }
 
 template <typename UnsignedIntType>
@@ -854,8 +854,8 @@ void TestUnsignedIntegralVectorParsing() {
 
 TEST(MarshallingTest, TestVectorOfIntegralTypesParsing) {
   // Fundamental integral types.
-  TestSignedIntegralVectorParsing<short>();                 // NOLINT
-  TestUnsignedIntegralVectorParsing<unsigned short>();      // NOLINT
+  TestSignedIntegralVectorParsing<short>();             // NOLINT
+  TestUnsignedIntegralVectorParsing<unsigned short>();  // NOLINT
   TestSignedIntegralVectorParsing<int>();
   TestUnsignedIntegralVectorParsing<unsigned int>();
   TestSignedIntegralVectorParsing<long>();                  // NOLINT
@@ -894,20 +894,17 @@ TEST(MarshallingTest, TestVectorOfIntegralTypesParsing) {
   EXPECT_FALSE(absl::ParseFlag("0xFFFFFFFFFFFFFFFFFF", &u64, &err));
 
   std::vector<absl::int128> i128;
-  EXPECT_TRUE(absl::ParseFlag(
-      "-0x10000000000000000,0xFFF0FFFFFFFFFFFFFFF", &i128, &err));
-  EXPECT_EQ(
-      i128,
-      (std::vector<absl::int128>{
-          absl::MakeInt128(-1, 0),
-          absl::MakeInt128(0x000000000000fff, 0xFFFFFFFFFFFFFFF)}));
+  EXPECT_TRUE(absl::ParseFlag("-0x10000000000000000,0xFFF0FFFFFFFFFFFFFFF",
+                              &i128, &err));
+  EXPECT_EQ(i128, (std::vector<absl::int128>{
+                      absl::MakeInt128(-1, 0),
+                      absl::MakeInt128(0x000000000000fff, 0xFFFFFFFFFFFFFFF)}));
 
   std::vector<absl::uint128> u128;
   EXPECT_TRUE(absl::ParseFlag("0,0xFFF0FFFFFFFFFFFFFFF", &u128, &err));
-  EXPECT_EQ(
-      u128,
-      (std::vector<absl::uint128>{
-          0, absl::MakeUint128(0x000000000000fff, 0xFFFFFFFFFFFFFFF)}));
+  EXPECT_EQ(u128,
+            (std::vector<absl::uint128>{
+                0, absl::MakeUint128(0x000000000000fff, 0xFFFFFFFFFFFFFFF)}));
 }
 
 // --------------------------------------------------------------------
@@ -922,15 +919,15 @@ void TestFloatingPointVectorParsing() {
 
   value = {FloatType{99}};
   EXPECT_TRUE(absl::ParseFlag("0.5, -1.25e-2, +0.25, 0x10p1", &value, &err));
-  EXPECT_THAT(value, ElementsAre(static_cast<FloatType>(0.5),
-                                 static_cast<FloatType>(-0.0125),
-                                 static_cast<FloatType>(0.25),
-                                 static_cast<FloatType>(32.0)));
+  EXPECT_THAT(
+      value,
+      ElementsAre(static_cast<FloatType>(0.5), static_cast<FloatType>(-0.0125),
+                  static_cast<FloatType>(0.25), static_cast<FloatType>(32.0)));
 
   EXPECT_TRUE(absl::ParseFlag("inf, -inf, NaN", &value, &err));
-  EXPECT_THAT(value, ElementsAre(std::numeric_limits<FloatType>::infinity(),
-                                 -std::numeric_limits<FloatType>::infinity(),
-                                 IsNan()));
+  EXPECT_THAT(
+      value, ElementsAre(std::numeric_limits<FloatType>::infinity(),
+                         -std::numeric_limits<FloatType>::infinity(), IsNan()));
 
   EXPECT_FALSE(absl::ParseFlag(" ", &value, &err));
   EXPECT_FALSE(absl::ParseFlag("   ", &value, &err));
@@ -1240,35 +1237,33 @@ TEST(MarshallingTest, TestVectorUnparsing) {
   EXPECT_EQ(absl::UnparseFlag(std::vector<std::string>{"a", "b", "c"}),
             "a,b,c");
 
-  EXPECT_EQ(absl::UnparseFlag(std::vector<short>{}), "");  // NOLINT
+  EXPECT_EQ(absl::UnparseFlag(std::vector<short>{}), "");     // NOLINT
   EXPECT_EQ(absl::UnparseFlag(std::vector<short>{-1, 0, 2}),  // NOLINT
             "-1,0,2");
-  EXPECT_EQ(absl::UnparseFlag(std::vector<unsigned short>{}), "");  // NOLINT
+  EXPECT_EQ(absl::UnparseFlag(std::vector<unsigned short>{}), "");    // NOLINT
   EXPECT_EQ(absl::UnparseFlag(std::vector<unsigned short>{0, 1, 2}),  // NOLINT
             "0,1,2");
   EXPECT_EQ(absl::UnparseFlag(std::vector<int>{}), "");
   EXPECT_EQ(absl::UnparseFlag(std::vector<int>{-10, 0, 20}), "-10,0,20");
   EXPECT_EQ(absl::UnparseFlag(std::vector<unsigned int>{}), "");
   EXPECT_EQ(absl::UnparseFlag(std::vector<unsigned int>{10, 20}), "10,20");
-  EXPECT_EQ(absl::UnparseFlag(std::vector<long>{}), "");  // NOLINT
+  EXPECT_EQ(absl::UnparseFlag(std::vector<long>{}), "");      // NOLINT
   EXPECT_EQ(absl::UnparseFlag(std::vector<long>{-100, 200}),  // NOLINT
             "-100,200");
-  EXPECT_EQ(absl::UnparseFlag(std::vector<unsigned long>{}), "");  // NOLINT
+  EXPECT_EQ(absl::UnparseFlag(std::vector<unsigned long>{}), "");     // NOLINT
   EXPECT_EQ(absl::UnparseFlag(std::vector<unsigned long>{100, 200}),  // NOLINT
             "100,200");
-  EXPECT_EQ(absl::UnparseFlag(std::vector<long long>{}), "");  // NOLINT
+  EXPECT_EQ(absl::UnparseFlag(std::vector<long long>{}), "");        // NOLINT
   EXPECT_EQ(absl::UnparseFlag(std::vector<long long>{-1000, 2000}),  // NOLINT
             "-1000,2000");
-  EXPECT_EQ(
-      absl::UnparseFlag(std::vector<unsigned long long>{}),  // NOLINT
-      "");
+  EXPECT_EQ(absl::UnparseFlag(std::vector<unsigned long long>{}),  // NOLINT
+            "");
   EXPECT_EQ(
       absl::UnparseFlag(std::vector<unsigned long long>{1000, 2000}),  // NOLINT
       "1000,2000");
   EXPECT_EQ(absl::UnparseFlag(std::vector<absl::int128>{}), "");
   EXPECT_EQ(
-      absl::UnparseFlag(
-          std::vector<absl::int128>{-1, absl::MakeInt128(-1, 0)}),
+      absl::UnparseFlag(std::vector<absl::int128>{-1, absl::MakeInt128(-1, 0)}),
       "-1,-18446744073709551616");
   EXPECT_EQ(absl::UnparseFlag(std::vector<absl::uint128>{}), "");
   EXPECT_EQ(absl::UnparseFlag(std::vector<absl::uint128>{
@@ -1479,15 +1474,14 @@ TEST(MarshallingTest, TestDoubleRoundTrip) {
 
 TEST(MarshallingTest, TestVectorNumericRoundTrip) {
   TestRoundtrip(std::vector<int64_t>{});
-  TestRoundtrip(std::vector<int64_t>{
-      std::numeric_limits<int64_t>::min(), -1, 0, 1,
-      std::numeric_limits<int64_t>::max()});
+  TestRoundtrip(std::vector<int64_t>{std::numeric_limits<int64_t>::min(), -1, 0,
+                                     1, std::numeric_limits<int64_t>::max()});
   TestRoundtrip(std::vector<float>{});
-  TestRoundtrip(std::vector<float>{
-      0.12345678f, 0.12345678e20f, 0.12345678e-20f,
-      std::numeric_limits<float>::min(), std::numeric_limits<float>::max(),
-      std::numeric_limits<float>::lowest(),
-      std::numeric_limits<float>::denorm_min()});
+  TestRoundtrip(std::vector<float>{0.12345678f, 0.12345678e20f, 0.12345678e-20f,
+                                   std::numeric_limits<float>::min(),
+                                   std::numeric_limits<float>::max(),
+                                   std::numeric_limits<float>::lowest(),
+                                   std::numeric_limits<float>::denorm_min()});
   TestRoundtrip(std::vector<double>{});
   TestRoundtrip(std::vector<double>{
       0.12345678912345678, 0.12345678912345678e50, 0.12345678912345678e-50,

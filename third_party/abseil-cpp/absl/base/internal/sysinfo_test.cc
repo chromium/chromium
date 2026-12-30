@@ -34,8 +34,7 @@ namespace base_internal {
 namespace {
 
 TEST(SysinfoTest, NumCPUs) {
-  EXPECT_NE(NumCPUs(), 0)
-      << "NumCPUs() should not have the default value of 0";
+  EXPECT_NE(NumCPUs(), 0) << "NumCPUs() should not have the default value of 0";
 }
 
 TEST(SysinfoTest, GetTID) {

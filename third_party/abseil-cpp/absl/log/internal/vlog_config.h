@@ -140,8 +140,8 @@ static_assert(std::is_trivially_destructible_v<VLogSite>,
 // 2. Allows direct PC-relative addressing instead of GOT indirection in PIC.
 template <char... Cs>
 struct ABSL_INTERNAL_VISIBILITY_HIDDEN VLogSiteHolder {
-  ABSL_LOG_INTERNAL_ALIGNED_1 static constexpr char kFile[sizeof...(Cs) + 1] =
-      {Cs..., '\0'};
+  ABSL_LOG_INTERNAL_ALIGNED_1 static constexpr char kFile[sizeof...(Cs) + 1] = {
+      Cs..., '\0'};
   ABSL_CONST_INIT static inline VLogSite site{kFile};
 };
 

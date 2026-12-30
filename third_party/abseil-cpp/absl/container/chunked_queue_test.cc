@@ -668,9 +668,7 @@ struct LimitedAllocator {
     return std::allocator<T>().allocate(n);
   }
 
-  void deallocate(T* p, size_t n) {
-    std::allocator<T>().deallocate(p, n);
-  }
+  void deallocate(T* p, size_t n) { std::allocator<T>().deallocate(p, n); }
 
   template <class U>
   bool operator==(const LimitedAllocator<U>& other) const {

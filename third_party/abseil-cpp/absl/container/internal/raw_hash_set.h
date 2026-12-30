@@ -511,10 +511,9 @@ constexpr size_t ReservedSizeToCapacity(size_t size) {
   // division while always satisfying `CapacityToGrowth(cap) >= size` with
   // ~3.5 percentage points of headroom below the 113/128 max load factor.
   const size_t target_size = size + 1;
-  return (std::min)(
-      MaxStorableCapacity<kSizeOfSizeT>(),
-      AlignCapacityUp(target_size + (target_size >> 3) + (target_size >> 4) -
-                      (target_size >> 7)));
+  return (std::min)(MaxStorableCapacity<kSizeOfSizeT>(),
+                    AlignCapacityUp(target_size + (target_size >> 3) +
+                                    (target_size >> 4) - (target_size >> 7)));
 }
 
 // Capacity below which tables double (`2x + 1`) on growth to avoid allocation
@@ -1528,9 +1527,7 @@ class CommonFields : public CommonFieldsGenerationInfo {
   void set_capacity(HashtableCapacity c) volatile {
     inline_data_.set_capacity(c);
   }
-  void set_capacity(size_t c) {
-    set_capacity(HashtableCapacity(c));
-  }
+  void set_capacity(size_t c) { set_capacity(HashtableCapacity(c)); }
   bool is_small() const { return inline_data_.is_small(); }
 
   // Returns the GrowthInfoLowerBound of the table.
@@ -1654,8 +1651,8 @@ class CommonFields : public CommonFieldsGenerationInfo {
   static constexpr size_t kGrowthLeftOverflowOffset =
       sizeof(uint32_t) + kSizeHiOffset;
   static constexpr size_t kGrowthLeftOverflowShift = 7;
-  static constexpr size_t kGrowthLeftOverflowUnit =
-      size_t{1} << kGrowthLeftOverflowShift;
+  static constexpr size_t kGrowthLeftOverflowUnit = size_t{1}
+                                                    << kGrowthLeftOverflowShift;
   static_assert(kGrowthLeftOverflowUnit * 2 - 1 ==
                 GrowthInfoLowerBound::kMaxGrowthLeftLowerBound);
   static_assert(((kMaxNumPositions - 1) >> HashtableInlineData::kSizeHiShift) <=
@@ -2120,8 +2117,7 @@ inline probe_seq<Group::kWidth> probe_from_offset(ProbeCapacity capacity,
                                                   size_t offset) {
   return probe_seq<Group::kWidth>(capacity, offset);
 }
-inline probe_seq<Group::kWidth> probe(ProbeCapacity capacity,
-                                      size_t hash) {
+inline probe_seq<Group::kWidth> probe(ProbeCapacity capacity, size_t hash) {
   return probe_from_offset(capacity, capacity.H1ToOffset(H1(hash)));
 }
 inline probe_seq<Group::kWidth> probe(const CommonFields& common, size_t hash) {
@@ -2250,8 +2246,8 @@ struct AllocPolicy::S {
       {
           {
               static_cast<uint32_t>(sizeof(typename SetType::slot_type)),
-              /*slot_align_mask=*/static_cast<uint16_t>(
-                  alignof(typename SetType::slot_type) - 1),
+              /*slot_align_mask=*/
+              static_cast<uint16_t>(alignof(typename SetType::slot_type) - 1),
               SetType::SooEnabled(),
               SetType::HashtablezForTableEnabled(),
               /*is_custom_alloc=*/true,
@@ -2260,9 +2256,9 @@ struct AllocPolicy::S {
           },
       },
       static_cast<uint32_t>(SetType::AllocOffset()),
-      &AllocateBackingArray<
-          BackingArrayAlignment(alignof(typename SetType::slot_type)),
-          typename SetType::CharAlloc>,
+      &AllocateBackingArray<BackingArrayAlignment(
+                                alignof(typename SetType::slot_type)),
+                            typename SetType::CharAlloc>,
       SetType::get_dealloc_backing_array_fn(),
   };
 };
@@ -3081,7 +3077,7 @@ class raw_hash_set : public raw_hash_set_base {
     using value_type = typename raw_hash_set::value_type;
     using reference =
         std::conditional_t<PolicyTraits::constant_iterators::value,
-                            const value_type&, value_type&>;
+                           const value_type&, value_type&>;
     using pointer = std::remove_reference_t<reference>*;
     using difference_type = typename raw_hash_set::difference_type;
 
@@ -3781,8 +3777,8 @@ class raw_hash_set : public raw_hash_set_base {
     for (auto it = src.begin(); !it.unchecked_is_end();) {
       auto next = std::next(it);
       if (insert_slot(it.slot()))
-        src.template erase_meta_only_large<sizeof(slot_type),
-                                           kIsDefaultAlloc>(it);
+        src.template erase_meta_only_large<sizeof(slot_type), kIsDefaultAlloc>(
+            it);
       it = next;
     }
   }
@@ -4050,10 +4046,9 @@ class raw_hash_set : public raw_hash_set_base {
   iterator find_large(absl::type_identity_t<K> key) {
     static_assert(std::is_same_v<K, FindLargeKey<K>>);
     return iterator(
-        raw_hash_set_base::find_large<K, sizeof(slot_type), kIsDefaultAlloc,
-                                      hasher, HasherOffset(), key_equal,
-                                      EqOffset(),
-                                      typename PolicyTraits::SlotEq>(key));
+        raw_hash_set_base::find_large<
+            K, sizeof(slot_type), kIsDefaultAlloc, hasher, HasherOffset(),
+            key_equal, EqOffset(), typename PolicyTraits::SlotEq>(key));
   }
 
   // Returns true if the table needs to be sampled. This keeps track of whether
@@ -4678,18 +4673,18 @@ struct HashtableFreeFunctionsAccess {
     [[maybe_unused]] const size_t original_size_for_assert = c->size();
     size_t num_deleted = 0;
     using SlotType = typename Set::slot_type;
-    IterateOverFullSlots(
-        c->common(), sizeof(SlotType),
-        [&](const ctrl_t* ctrl, void* slot_void) {
-          auto* slot = static_cast<SlotType*>(slot_void);
-          if (pred(Set::PolicyTraits::element(slot))) {
-            c->destroy(slot);
-            EraseMetaOnlyLarge(c->common(),
-                               static_cast<size_t>(ctrl - c->control()),
-                               sizeof(*slot));
-            ++num_deleted;
-          }
-        });
+    IterateOverFullSlots(c->common(), sizeof(SlotType),
+                         [&](const ctrl_t* ctrl, void* slot_void) {
+                           auto* slot = static_cast<SlotType*>(slot_void);
+                           if (pred(Set::PolicyTraits::element(slot))) {
+                             c->destroy(slot);
+                             EraseMetaOnlyLarge(
+                                 c->common(),
+                                 static_cast<size_t>(ctrl - c->control()),
+                                 sizeof(*slot));
+                             ++num_deleted;
+                           }
+                         });
     // NOTE: IterateOverFullSlots allow removal of the current element, so we
     // verify the size additionally here.
     ABSL_SWISSTABLE_ASSERT(original_size_for_assert - num_deleted ==
@@ -4803,10 +4798,12 @@ extern template void
 DeallocateBackingArray<kStandardBackingArrayAlignment, std::allocator<char>>(
     void* alloc, void* backing_array, size_t n);
 
-extern template void Clear</*kSooEnabled=*/true>(
-    CommonFields& c, const AllocPolicy& policy, DestroySlotFn destroy_slot);
-extern template void Clear</*kSooEnabled=*/false>(
-    CommonFields& c, const AllocPolicy& policy, DestroySlotFn destroy_slot);
+extern template void Clear</*kSooEnabled=*/true>(CommonFields& c,
+                                                 const AllocPolicy& policy,
+                                                 DestroySlotFn destroy_slot);
+extern template void Clear</*kSooEnabled=*/false>(CommonFields& c,
+                                                  const AllocPolicy& policy,
+                                                  DestroySlotFn destroy_slot);
 
 extern template void Destruct</*kSooEnabled=*/true>(
     CommonFields& c, const DtorPolicy& policy, DeallocBackingArrayFn dealloc,

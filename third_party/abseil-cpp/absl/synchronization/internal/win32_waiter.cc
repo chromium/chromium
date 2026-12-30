@@ -30,24 +30,24 @@ namespace synchronization_internal {
 
 class Win32Waiter::WinHelper {
  public:
-  static SRWLOCK *GetLock(Win32Waiter *w) {
-    return reinterpret_cast<SRWLOCK *>(&w->mu_storage_);
+  static SRWLOCK* GetLock(Win32Waiter* w) {
+    return reinterpret_cast<SRWLOCK*>(&w->mu_storage_);
   }
 
-  static CONDITION_VARIABLE *GetCond(Win32Waiter *w) {
-    return reinterpret_cast<CONDITION_VARIABLE *>(&w->cv_storage_);
+  static CONDITION_VARIABLE* GetCond(Win32Waiter* w) {
+    return reinterpret_cast<CONDITION_VARIABLE*>(&w->cv_storage_);
   }
 
-  static_assert(sizeof(SRWLOCK) == sizeof(void *),
+  static_assert(sizeof(SRWLOCK) == sizeof(void*),
                 "`mu_storage_` does not have the same size as SRWLOCK");
-  static_assert(alignof(SRWLOCK) == alignof(void *),
+  static_assert(alignof(SRWLOCK) == alignof(void*),
                 "`mu_storage_` does not have the same alignment as SRWLOCK");
 
-  static_assert(sizeof(CONDITION_VARIABLE) == sizeof(void *),
+  static_assert(sizeof(CONDITION_VARIABLE) == sizeof(void*),
                 "`ABSL_CONDITION_VARIABLE_STORAGE` does not have the same size "
                 "as `CONDITION_VARIABLE`");
   static_assert(
-      alignof(CONDITION_VARIABLE) == alignof(void *),
+      alignof(CONDITION_VARIABLE) == alignof(void*),
       "`cv_storage_` does not have the same alignment as `CONDITION_VARIABLE`");
 
   // The SRWLOCK and CONDITION_VARIABLE types must be trivially constructible
@@ -65,24 +65,20 @@ class Win32Waiter::WinHelper {
 
 class LockHolder {
  public:
-  explicit LockHolder(SRWLOCK* mu) : mu_(mu) {
-    AcquireSRWLockExclusive(mu_);
-  }
+  explicit LockHolder(SRWLOCK* mu) : mu_(mu) { AcquireSRWLockExclusive(mu_); }
 
   LockHolder(const LockHolder&) = delete;
   LockHolder& operator=(const LockHolder&) = delete;
 
-  ~LockHolder() {
-    ReleaseSRWLockExclusive(mu_);
-  }
+  ~LockHolder() { ReleaseSRWLockExclusive(mu_); }
 
  private:
   SRWLOCK* mu_;
 };
 
 Win32Waiter::Win32Waiter() {
-  auto *mu = ::new (static_cast<void *>(&mu_storage_)) SRWLOCK;
-  auto *cv = ::new (static_cast<void *>(&cv_storage_)) CONDITION_VARIABLE;
+  auto* mu = ::new (static_cast<void*>(&mu_storage_)) SRWLOCK;
+  auto* cv = ::new (static_cast<void*>(&cv_storage_)) CONDITION_VARIABLE;
   InitializeSRWLock(mu);
   InitializeConditionVariable(cv);
   waiter_count_ = 0;
@@ -90,8 +86,8 @@ Win32Waiter::Win32Waiter() {
 }
 
 bool Win32Waiter::Wait(KernelTimeout t) {
-  SRWLOCK *mu = WinHelper::GetLock(this);
-  CONDITION_VARIABLE *cv = WinHelper::GetCond(this);
+  SRWLOCK* mu = WinHelper::GetLock(this);
+  CONDITION_VARIABLE* cv = WinHelper::GetCond(this);
 
   LockHolder h(mu);
   ++waiter_count_;

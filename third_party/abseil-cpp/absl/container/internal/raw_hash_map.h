@@ -71,8 +71,8 @@ class raw_hash_map : public raw_hash_set<Policy, Params...> {
       typename KeyArgImpl::template Select<K, typename Policy::key_type>;
   template <class K>
   using const_key_arg =
-      typename KeyArgImpl::template SelectReadOnly<
-          K, typename Policy::key_type>;
+      typename KeyArgImpl::template SelectReadOnly<K,
+                                                   typename Policy::key_type>;
   template <class K>
   using KeyParam = typename raw_hash_map::raw_hash_set::template KeyParam<K>;
 

@@ -82,11 +82,11 @@ class DecodeRustPunycodeTest : public ::testing::Test {
   // expected plaintext output.
   auto PointsToTheNulAfter(const std::string& golden) {
     const size_t golden_size = golden.size();
-    return AllOf(
-        Pointee(Eq('\0')),
-        ResultOf("preceding string body",
-                 [golden_size](const char* p) { return p - golden_size; },
-                 StrEq(golden)));
+    return AllOf(Pointee(Eq('\0')),
+                 ResultOf(
+                     "preceding string body",
+                     [golden_size](const char* p) { return p - golden_size; },
+                     StrEq(golden)));
   }
 
   std::string punycode_;
@@ -526,12 +526,14 @@ TEST_F(DecodeRustPunycodeTest, RejectsOverlargeDeltas) {
 // The first three lines of the Old English epic _Beowulf_, mostly ASCII with a
 // few archaic two-byte letters interspersed.
 TEST_F(DecodeRustPunycodeTest, Beowulf) {
-  punycode_ = "hwt_we_gardena_in_geardagum_"
-              "eodcyninga_rym_gefrunon_"
-              "hu_a_elingas_ellen_fremedon_hxg9c70do9alau";
-  plaintext_ = "hwæt_we_gardena_in_geardagum_"
-               "þeodcyninga_þrym_gefrunon_"
-               "hu_ða_æþelingas_ellen_fremedon";
+  punycode_ =
+      "hwt_we_gardena_in_geardagum_"
+      "eodcyninga_rym_gefrunon_"
+      "hu_a_elingas_ellen_fremedon_hxg9c70do9alau";
+  plaintext_ =
+      "hwæt_we_gardena_in_geardagum_"
+      "þeodcyninga_þrym_gefrunon_"
+      "hu_ða_æþelingas_ellen_fremedon";
 
   ASSERT_THAT(DecodeRustPunycode(WithAmpleSpace()),
               PointsToTheNulAfter(plaintext_));
@@ -543,12 +545,18 @@ TEST_F(DecodeRustPunycodeTest, Beowulf) {
 // The whole of 過故人莊 by the 8th-century Chinese poet 孟浩然
 // (Meng Haoran), exercising three-byte-character processing.
 TEST_F(DecodeRustPunycodeTest, MengHaoran) {
-  punycode_ = "gmq4ss0cfvao1e2wg8mcw8b0wkl9a7tt90a8riuvbk7t8kbv9a66ogofvzlf6"
-              "3d01ybn1u28dyqi5q2cxyyxnk5d2gx1ks9ddvfm17bk6gbsd6wftrav60u4ta";
-  plaintext_ = "故人具雞黍" "邀我至田家"
-               "綠樹村邊合" "青山郭外斜"
-               "開軒面場圃" "把酒話桑麻"
-               "待到重陽日" "還來就菊花";
+  punycode_ =
+      "gmq4ss0cfvao1e2wg8mcw8b0wkl9a7tt90a8riuvbk7t8kbv9a66ogofvzlf6"
+      "3d01ybn1u28dyqi5q2cxyyxnk5d2gx1ks9ddvfm17bk6gbsd6wftrav60u4ta";
+  plaintext_ =
+      "故人具雞黍"
+      "邀我至田家"
+      "綠樹村邊合"
+      "青山郭外斜"
+      "開軒面場圃"
+      "把酒話桑麻"
+      "待到重陽日"
+      "還來就菊花";
 
   ASSERT_THAT(DecodeRustPunycode(WithAmpleSpace()),
               PointsToTheNulAfter(plaintext_));
@@ -560,17 +568,19 @@ TEST_F(DecodeRustPunycodeTest, MengHaoran) {
 // A poem of the 8th-century Japanese poet 山上憶良 (Yamanoue no Okura).
 // Japanese mixes two-byte and three-byte characters: a good workout for codecs.
 TEST_F(DecodeRustPunycodeTest, YamanoueNoOkura) {
-  punycode_ = "48jdaa3a6ccpepjrsmlb0q4bwcdtid8fg6c0cai9822utqeruk3om0u4f2wbp0"
-              "em23do0op23cc2ff70mb6tae8aq759gja";
-  plaintext_ = "瓜食めば"
-               "子ども思ほゆ"
-               "栗食めば"
-               "まして偲はゆ"
-               "何処より"
-               "来りしものそ"
-               "眼交に"
-               "もとな懸りて"
-               "安眠し寝さぬ";
+  punycode_ =
+      "48jdaa3a6ccpepjrsmlb0q4bwcdtid8fg6c0cai9822utqeruk3om0u4f2wbp0"
+      "em23do0op23cc2ff70mb6tae8aq759gja";
+  plaintext_ =
+      "瓜食めば"
+      "子ども思ほゆ"
+      "栗食めば"
+      "まして偲はゆ"
+      "何処より"
+      "来りしものそ"
+      "眼交に"
+      "もとな懸りて"
+      "安眠し寝さぬ";
 
   ASSERT_THAT(DecodeRustPunycode(WithAmpleSpace()),
               PointsToTheNulAfter(plaintext_));
@@ -584,14 +594,16 @@ TEST_F(DecodeRustPunycodeTest, YamanoueNoOkura) {
 // archaic scripts are allocated in the Supplemental Multilingual Plane (U+10000
 // through U+1FFFF) and thus exercise four-byte-character processing.
 TEST_F(DecodeRustPunycodeTest, EshmunazarSarcophagus) {
-  punycode_ = "wj9caaabaabbaaohcacxvhdc7bgxbccbdcjeacddcedcdlddbdbddcdbdcknfcee"
-              "ifel8del2a7inq9fhcpxikms7a4a9ac9ataaa0g";
-  plaintext_ = "𐤁𐤉𐤓𐤇𐤁𐤋𐤁𐤔𐤍𐤕𐤏𐤎𐤓"
-               "𐤅𐤀𐤓𐤁𐤏𐤗𐤖𐤖𐤖𐤖𐤋𐤌𐤋𐤊𐤉𐤌𐤋𐤊"
-               "𐤀𐤔𐤌𐤍𐤏𐤆𐤓𐤌𐤋𐤊𐤑𐤃𐤍𐤌"
-               "𐤁𐤍𐤌𐤋𐤊𐤕𐤁𐤍𐤕𐤌𐤋𐤊𐤑𐤃𐤍𐤌"
-               "𐤃𐤁𐤓𐤌𐤋𐤊𐤀𐤔𐤌𐤍𐤏𐤆𐤓𐤌𐤋𐤊"
-               "𐤑𐤃𐤍𐤌𐤋𐤀𐤌𐤓𐤍𐤂𐤆𐤋𐤕";
+  punycode_ =
+      "wj9caaabaabbaaohcacxvhdc7bgxbccbdcjeacddcedcdlddbdbddcdbdcknfcee"
+      "ifel8del2a7inq9fhcpxikms7a4a9ac9ataaa0g";
+  plaintext_ =
+      "𐤁𐤉𐤓𐤇𐤁𐤋𐤁𐤔𐤍𐤕𐤏𐤎𐤓"
+      "𐤅𐤀𐤓𐤁𐤏𐤗𐤖𐤖𐤖𐤖𐤋𐤌𐤋𐤊𐤉𐤌𐤋𐤊"
+      "𐤀𐤔𐤌𐤍𐤏𐤆𐤓𐤌𐤋𐤊𐤑𐤃𐤍𐤌"
+      "𐤁𐤍𐤌𐤋𐤊𐤕𐤁𐤍𐤕𐤌𐤋𐤊𐤑𐤃𐤍𐤌"
+      "𐤃𐤁𐤓𐤌𐤋𐤊𐤀𐤔𐤌𐤍𐤏𐤆𐤓𐤌𐤋𐤊"
+      "𐤑𐤃𐤍𐤌𐤋𐤀𐤌𐤓𐤍𐤂𐤆𐤋𐤕";
 
   ASSERT_THAT(DecodeRustPunycode(WithAmpleSpace()),
               PointsToTheNulAfter(plaintext_));

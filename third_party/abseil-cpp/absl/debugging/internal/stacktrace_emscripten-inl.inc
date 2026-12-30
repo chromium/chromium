@@ -32,7 +32,7 @@
 
 extern "C" {
 uintptr_t emscripten_stack_snapshot();
-uint32_t emscripten_stack_unwind_buffer(uintptr_t pc, void *buffer,
+uint32_t emscripten_stack_unwind_buffer(uintptr_t pc, void* buffer,
                                         uint32_t depth);
 }
 
@@ -57,9 +57,9 @@ static std::atomic<bool> disable_stacktraces(true);  // Disabled until healthy.
 }();
 
 template <bool IS_STACK_FRAMES, bool IS_WITH_CONTEXT>
-static int UnwindImpl(void **result, uintptr_t *frames, int *sizes,
-                      int max_depth, int skip_count, const void *ucp,
-                      int *min_dropped_frames) {
+static int UnwindImpl(void** result, uintptr_t* frames, int* sizes,
+                      int max_depth, int skip_count, const void* ucp,
+                      int* min_dropped_frames) {
   if (recursive || disable_stacktraces.load(std::memory_order_relaxed)) {
     return 0;
   }
@@ -67,7 +67,7 @@ static int UnwindImpl(void **result, uintptr_t *frames, int *sizes,
 
   static_cast<void>(ucp);  // Unused.
   constexpr int kStackLength = 64;
-  void *stack[kStackLength];
+  void* stack[kStackLength];
 
   int size;
   uintptr_t pc = emscripten_stack_snapshot();

@@ -27,7 +27,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <iterator>
-#include <thread>  // NOLINT(build/c++11)
+#include <thread>       // NOLINT(build/c++11)
 
 #include "absl/base/attributes.h"
 #include "absl/base/call_once.h"
@@ -1575,8 +1575,10 @@ void Mutex::AssertNotHeld() const {
 // may spin up to `iterations` times if the lock cannot be acquired immediately.
 // Noinline so ProbeMutexSpinLoop() times the same loop, and 64-byte aligned so
 // unrelated layout shifts don't skew loop timing.
-ABSL_ATTRIBUTE_FUNC_ALIGN(64) ABSL_ATTRIBUTE_NOINLINE static bool
-TryAcquireWithSpinning(std::atomic<intptr_t>* mu, int iterations) {
+ABSL_ATTRIBUTE_FUNC_ALIGN(64)
+ABSL_ATTRIBUTE_NOINLINE
+    static bool TryAcquireWithSpinning(std::atomic<intptr_t>* mu,
+                                       int iterations) {
   do {  // do/while somewhat faster on AMD
     absl::base_internal::SpinLoopPause();
     intptr_t v = mu->load(std::memory_order_relaxed);

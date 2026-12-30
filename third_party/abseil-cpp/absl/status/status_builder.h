@@ -945,9 +945,7 @@ inline std::optional<absl::Cord> StatusBuilder::GetPayload(
   return rep_ == nullptr ? std::nullopt : rep_->status.GetPayload(type_url);
 }
 
-inline bool StatusBuilder::ok() const {
-  return rep_ == nullptr;
-}
+inline bool StatusBuilder::ok() const { return rep_ == nullptr; }
 
 inline absl::StatusCode StatusBuilder::code() const {
   return rep_ == nullptr ? absl::StatusCode::kOk : rep_->status.code();

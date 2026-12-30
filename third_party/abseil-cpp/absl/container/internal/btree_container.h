@@ -75,25 +75,25 @@ class btree_container {
 
   // Constructors/assignments.
   btree_container() : tree_(key_compare(), allocator_type()) {}
-  explicit btree_container(const key_compare &comp,
-                           const allocator_type &alloc = allocator_type())
+  explicit btree_container(const key_compare& comp,
+                           const allocator_type& alloc = allocator_type())
       : tree_(comp, alloc) {}
-  explicit btree_container(const allocator_type &alloc)
+  explicit btree_container(const allocator_type& alloc)
       : tree_(key_compare(), alloc) {}
 
   btree_container(const btree_container& other)
       : btree_container(other, std::allocator_traits<allocator_type>::
                                    select_on_container_copy_construction(
                                        other.get_allocator())) {}
-  btree_container(const btree_container &other, const allocator_type &alloc)
+  btree_container(const btree_container& other, const allocator_type& alloc)
       : tree_(other.tree_, alloc) {}
 
   btree_container(btree_container&& other) noexcept(
       std::is_nothrow_move_constructible_v<Tree>) = default;
-  btree_container(btree_container &&other, const allocator_type &alloc)
+  btree_container(btree_container&& other, const allocator_type& alloc)
       : tree_(std::move(other.tree_), alloc) {}
 
-  btree_container &operator=(const btree_container &other) = default;
+  btree_container& operator=(const btree_container& other) = default;
   btree_container& operator=(btree_container&& other) noexcept(
       std::is_nothrow_move_assignable_v<Tree>) = default;
 
@@ -131,49 +131,49 @@ class btree_container {
 
   // Lookup routines.
   template <typename K = key_type>
-  size_type count(const key_arg<K> &key) const {
+  size_type count(const key_arg<K>& key) const {
     auto equal_range = this->equal_range(key);
     return static_cast<size_type>(equal_range.second - equal_range.first);
   }
   template <typename K = key_type>
-  iterator find(const key_arg<K> &key) ABSL_ATTRIBUTE_LIFETIME_BOUND {
+  iterator find(const key_arg<K>& key) ABSL_ATTRIBUTE_LIFETIME_BOUND {
     return tree_.find(key);
   }
   template <typename K = key_type>
-  const_iterator find(const key_arg<K> &key) const
+  const_iterator find(const key_arg<K>& key) const
       ABSL_ATTRIBUTE_LIFETIME_BOUND {
     return tree_.find(key);
   }
   template <typename K = key_type>
-  bool contains(const key_arg<K> &key) const {
+  bool contains(const key_arg<K>& key) const {
     return find(key) != end();
   }
   template <typename K = key_type>
-  iterator lower_bound(const key_arg<K> &key) ABSL_ATTRIBUTE_LIFETIME_BOUND {
+  iterator lower_bound(const key_arg<K>& key) ABSL_ATTRIBUTE_LIFETIME_BOUND {
     return tree_.lower_bound(key);
   }
   template <typename K = key_type>
-  const_iterator lower_bound(const key_arg<K> &key) const
+  const_iterator lower_bound(const key_arg<K>& key) const
       ABSL_ATTRIBUTE_LIFETIME_BOUND {
     return tree_.lower_bound(key);
   }
   template <typename K = key_type>
-  iterator upper_bound(const key_arg<K> &key) ABSL_ATTRIBUTE_LIFETIME_BOUND {
+  iterator upper_bound(const key_arg<K>& key) ABSL_ATTRIBUTE_LIFETIME_BOUND {
     return tree_.upper_bound(key);
   }
   template <typename K = key_type>
-  const_iterator upper_bound(const key_arg<K> &key) const
+  const_iterator upper_bound(const key_arg<K>& key) const
       ABSL_ATTRIBUTE_LIFETIME_BOUND {
     return tree_.upper_bound(key);
   }
   template <typename K = key_type>
-  std::pair<iterator, iterator> equal_range(const key_arg<K> &key)
+  std::pair<iterator, iterator> equal_range(const key_arg<K>& key)
       ABSL_ATTRIBUTE_LIFETIME_BOUND {
     return tree_.equal_range(key);
   }
   template <typename K = key_type>
   std::pair<const_iterator, const_iterator> equal_range(
-      const key_arg<K> &key) const ABSL_ATTRIBUTE_LIFETIME_BOUND {
+      const key_arg<K>& key) const ABSL_ATTRIBUTE_LIFETIME_BOUND {
     return tree_.equal_range(key);
   }
 
@@ -194,7 +194,7 @@ class btree_container {
     return tree_.erase_range(iterator(first), iterator(last)).second;
   }
   template <typename K = key_type>
-  size_type erase(const key_arg<K> &key) {
+  size_type erase(const key_arg<K>& key) {
     auto equal_range = this->equal_range(key);
     return tree_.erase_range(equal_range.first, equal_range.second).first;
   }
@@ -223,7 +223,7 @@ class btree_container {
 
   // Utility routines.
   ABSL_ATTRIBUTE_REINITIALIZES void clear() { tree_.clear(); }
-  void swap(btree_container &other) { tree_.swap(other.tree_); }
+  void swap(btree_container& other) { tree_.swap(other.tree_); }
   void verify() const { tree_.verify(); }
 
   // Size routines.
@@ -231,28 +231,28 @@ class btree_container {
   size_type max_size() const { return tree_.max_size(); }
   bool empty() const { return tree_.empty(); }
 
-  friend bool operator==(const btree_container &x, const btree_container &y) {
+  friend bool operator==(const btree_container& x, const btree_container& y) {
     if (x.size() != y.size()) return false;
     return std::equal(x.begin(), x.end(), y.begin());
   }
 
-  friend bool operator!=(const btree_container &x, const btree_container &y) {
+  friend bool operator!=(const btree_container& x, const btree_container& y) {
     return !(x == y);
   }
 
-  friend bool operator<(const btree_container &x, const btree_container &y) {
+  friend bool operator<(const btree_container& x, const btree_container& y) {
     return std::lexicographical_compare(x.begin(), x.end(), y.begin(), y.end());
   }
 
-  friend bool operator>(const btree_container &x, const btree_container &y) {
+  friend bool operator>(const btree_container& x, const btree_container& y) {
     return y < x;
   }
 
-  friend bool operator<=(const btree_container &x, const btree_container &y) {
+  friend bool operator<=(const btree_container& x, const btree_container& y) {
     return !(y < x);
   }
 
-  friend bool operator>=(const btree_container &x, const btree_container &y) {
+  friend bool operator>=(const btree_container& x, const btree_container& y) {
     return !(x < y);
   }
 
@@ -265,8 +265,8 @@ class btree_container {
 
   // Support absl::Hash.
   template <typename State>
-  friend State AbslHashValue(State h, const btree_container &b) {
-    for (const auto &v : b) {
+  friend State AbslHashValue(State h, const btree_container& b) {
+    for (const auto& v : b) {
       h = State::combine(std::move(h), v);
     }
     return State::combine(std::move(h),
@@ -309,62 +309,62 @@ class btree_set_container : public btree_container<Tree> {
   // Range constructors.
   template <class InputIterator>
   btree_set_container(InputIterator b, InputIterator e,
-                      const key_compare &comp = key_compare(),
-                      const allocator_type &alloc = allocator_type())
+                      const key_compare& comp = key_compare(),
+                      const allocator_type& alloc = allocator_type())
       : super_type(comp, alloc) {
     insert(b, e);
   }
   template <class InputIterator>
   btree_set_container(InputIterator b, InputIterator e,
-                      const allocator_type &alloc)
+                      const allocator_type& alloc)
       : btree_set_container(b, e, key_compare(), alloc) {}
 
   // Initializer list constructors.
   btree_set_container(std::initializer_list<init_type> init,
-                      const key_compare &comp = key_compare(),
-                      const allocator_type &alloc = allocator_type())
+                      const key_compare& comp = key_compare(),
+                      const allocator_type& alloc = allocator_type())
       : btree_set_container(init.begin(), init.end(), comp, alloc) {}
   btree_set_container(std::initializer_list<init_type> init,
-                      const allocator_type &alloc)
+                      const allocator_type& alloc)
       : btree_set_container(init.begin(), init.end(), alloc) {}
 
   // Insertion routines.
-  std::pair<iterator, bool> insert(const value_type &v)
+  std::pair<iterator, bool> insert(const value_type& v)
       ABSL_ATTRIBUTE_LIFETIME_BOUND {
     return this->tree_.insert_unique(params_type::key(v), v);
   }
-  std::pair<iterator, bool> insert(value_type &&v)
+  std::pair<iterator, bool> insert(value_type&& v)
       ABSL_ATTRIBUTE_LIFETIME_BOUND {
     return this->tree_.insert_unique(params_type::key(v), std::move(v));
   }
   template <typename... Args>
-  std::pair<iterator, bool> emplace(Args &&...args)
+  std::pair<iterator, bool> emplace(Args&&... args)
       ABSL_ATTRIBUTE_LIFETIME_BOUND {
     // Use a node handle to manage a temp slot.
     auto node = CommonAccess::Construct<node_type>(this->get_allocator(),
                                                    std::forward<Args>(args)...);
-    auto *slot = CommonAccess::GetSlot(node);
+    auto* slot = CommonAccess::GetSlot(node);
     return this->tree_.insert_unique(params_type::key(slot), slot);
   }
   iterator insert(const_iterator hint,
-                  const value_type &v) ABSL_ATTRIBUTE_LIFETIME_BOUND {
+                  const value_type& v) ABSL_ATTRIBUTE_LIFETIME_BOUND {
     return this->tree_
         .insert_hint_unique(iterator(hint), params_type::key(v), v)
         .first;
   }
   iterator insert(const_iterator hint,
-                  value_type &&v) ABSL_ATTRIBUTE_LIFETIME_BOUND {
+                  value_type&& v) ABSL_ATTRIBUTE_LIFETIME_BOUND {
     return this->tree_
         .insert_hint_unique(iterator(hint), params_type::key(v), std::move(v))
         .first;
   }
   template <typename... Args>
   iterator emplace_hint(const_iterator hint,
-                        Args &&...args) ABSL_ATTRIBUTE_LIFETIME_BOUND {
+                        Args&&... args) ABSL_ATTRIBUTE_LIFETIME_BOUND {
     // Use a node handle to manage a temp slot.
     auto node = CommonAccess::Construct<node_type>(this->get_allocator(),
                                                    std::forward<Args>(args)...);
-    auto *slot = CommonAccess::GetSlot(node);
+    auto* slot = CommonAccess::GetSlot(node);
     return this->tree_
         .insert_hint_unique(iterator(hint), params_type::key(slot), slot)
         .first;
@@ -376,7 +376,7 @@ class btree_set_container : public btree_container<Tree> {
   void insert(std::initializer_list<init_type> init) {
     this->tree_.insert_iterator_unique(init.begin(), init.end(), 0);
   }
-  insert_return_type insert(node_type &&node) ABSL_ATTRIBUTE_LIFETIME_BOUND {
+  insert_return_type insert(node_type&& node) ABSL_ATTRIBUTE_LIFETIME_BOUND {
     if (!node) return {this->end(), false, node_type()};
     std::pair<iterator, bool> res =
         this->tree_.insert_unique(params_type::key(CommonAccess::GetSlot(node)),
@@ -389,7 +389,7 @@ class btree_set_container : public btree_container<Tree> {
     }
   }
   iterator insert(const_iterator hint,
-                  node_type &&node) ABSL_ATTRIBUTE_LIFETIME_BOUND {
+                  node_type&& node) ABSL_ATTRIBUTE_LIFETIME_BOUND {
     if (!node) return this->end();
     std::pair<iterator, bool> res = this->tree_.insert_hint_unique(
         iterator(hint), params_type::key(CommonAccess::GetSlot(node)),
@@ -400,7 +400,7 @@ class btree_set_container : public btree_container<Tree> {
 
   // Node extraction routines.
   template <typename K = key_type>
-  node_type extract(const key_arg<K> &key) {
+  node_type extract(const key_arg<K>& key) {
     const std::pair<iterator, bool> lower_and_equal =
         this->tree_.lower_bound_equal(key);
     return lower_and_equal.second ? extract(lower_and_equal.first)
@@ -517,31 +517,31 @@ class btree_map_container : public btree_set_container<Tree> {
   // Insertion routines.
   // Note: the nullptr template arguments and extra `const M&` overloads allow
   // for supporting bitfield arguments.
-  ABSL_INTERNAL_X(insert_or_assign, insert_or_assign_impl, const &, const &,
+  ABSL_INTERNAL_X(insert_or_assign, insert_or_assign_impl, const&, const&,
                   false, false);
-  ABSL_INTERNAL_X(insert_or_assign, insert_or_assign_impl, const &, const &,
+  ABSL_INTERNAL_X(insert_or_assign, insert_or_assign_impl, const&, const&,
                   false, true);
-  ABSL_INTERNAL_X(insert_or_assign, insert_or_assign_impl, const &, const &,
-                  true, false);
-  ABSL_INTERNAL_X(insert_or_assign, insert_or_assign_impl, const &, const &,
-                  true, true);
-
-  ABSL_INTERNAL_X(insert_or_assign, insert_or_assign_impl, const &, &&, false,
+  ABSL_INTERNAL_X(insert_or_assign, insert_or_assign_impl, const&, const&, true,
                   false);
-  ABSL_INTERNAL_X(insert_or_assign, insert_or_assign_impl, const &, &&, false,
-                  true);
-  ABSL_INTERNAL_X(insert_or_assign, insert_or_assign_impl, const &, &&, true,
-                  false);
-  ABSL_INTERNAL_X(insert_or_assign, insert_or_assign_impl, const &, &&, true,
+  ABSL_INTERNAL_X(insert_or_assign, insert_or_assign_impl, const&, const&, true,
                   true);
 
-  ABSL_INTERNAL_X(insert_or_assign, insert_or_assign_impl, &&, const &, false,
+  ABSL_INTERNAL_X(insert_or_assign, insert_or_assign_impl, const&, &&, false,
                   false);
-  ABSL_INTERNAL_X(insert_or_assign, insert_or_assign_impl, &&, const &, false,
+  ABSL_INTERNAL_X(insert_or_assign, insert_or_assign_impl, const&, &&, false,
                   true);
-  ABSL_INTERNAL_X(insert_or_assign, insert_or_assign_impl, &&, const &, true,
+  ABSL_INTERNAL_X(insert_or_assign, insert_or_assign_impl, const&, &&, true,
                   false);
-  ABSL_INTERNAL_X(insert_or_assign, insert_or_assign_impl, &&, const &, true,
+  ABSL_INTERNAL_X(insert_or_assign, insert_or_assign_impl, const&, &&, true,
+                  true);
+
+  ABSL_INTERNAL_X(insert_or_assign, insert_or_assign_impl, &&, const&, false,
+                  false);
+  ABSL_INTERNAL_X(insert_or_assign, insert_or_assign_impl, &&, const&, false,
+                  true);
+  ABSL_INTERNAL_X(insert_or_assign, insert_or_assign_impl, &&, const&, true,
+                  false);
+  ABSL_INTERNAL_X(insert_or_assign, insert_or_assign_impl, &&, const&, true,
                   true);
 
   ABSL_INTERNAL_X(insert_or_assign, insert_or_assign_impl, &&, &&, false,
@@ -550,35 +550,31 @@ class btree_map_container : public btree_set_container<Tree> {
   ABSL_INTERNAL_X(insert_or_assign, insert_or_assign_impl, &&, &&, true, false);
   ABSL_INTERNAL_X(insert_or_assign, insert_or_assign_impl, &&, &&, true, true);
 
-  ABSL_INTERNAL_X(insert_or_assign, insert_or_assign_hint_impl, const &,
-                  const &, false, false,
-                  const_iterator(hint) ABSL_INTERNAL_COMMA);
-  ABSL_INTERNAL_X(insert_or_assign, insert_or_assign_hint_impl, const &,
-                  const &, false, true,
-                  const_iterator(hint) ABSL_INTERNAL_COMMA);
-  ABSL_INTERNAL_X(insert_or_assign, insert_or_assign_hint_impl, const &,
-                  const &, true, false,
-                  const_iterator(hint) ABSL_INTERNAL_COMMA);
-  ABSL_INTERNAL_X(insert_or_assign, insert_or_assign_hint_impl, const &,
-                  const &, true, true,
-                  const_iterator(hint) ABSL_INTERNAL_COMMA);
-
-  ABSL_INTERNAL_X(insert_or_assign, insert_or_assign_hint_impl, const &, &&,
+  ABSL_INTERNAL_X(insert_or_assign, insert_or_assign_hint_impl, const&, const&,
                   false, false, const_iterator(hint) ABSL_INTERNAL_COMMA);
-  ABSL_INTERNAL_X(insert_or_assign, insert_or_assign_hint_impl, const &, &&,
+  ABSL_INTERNAL_X(insert_or_assign, insert_or_assign_hint_impl, const&, const&,
                   false, true, const_iterator(hint) ABSL_INTERNAL_COMMA);
-  ABSL_INTERNAL_X(insert_or_assign, insert_or_assign_hint_impl, const &, &&,
+  ABSL_INTERNAL_X(insert_or_assign, insert_or_assign_hint_impl, const&, const&,
                   true, false, const_iterator(hint) ABSL_INTERNAL_COMMA);
-  ABSL_INTERNAL_X(insert_or_assign, insert_or_assign_hint_impl, const &, &&,
+  ABSL_INTERNAL_X(insert_or_assign, insert_or_assign_hint_impl, const&, const&,
                   true, true, const_iterator(hint) ABSL_INTERNAL_COMMA);
 
-  ABSL_INTERNAL_X(insert_or_assign, insert_or_assign_hint_impl, &&, const &,
+  ABSL_INTERNAL_X(insert_or_assign, insert_or_assign_hint_impl, const&, &&,
                   false, false, const_iterator(hint) ABSL_INTERNAL_COMMA);
-  ABSL_INTERNAL_X(insert_or_assign, insert_or_assign_hint_impl, &&, const &,
+  ABSL_INTERNAL_X(insert_or_assign, insert_or_assign_hint_impl, const&, &&,
                   false, true, const_iterator(hint) ABSL_INTERNAL_COMMA);
-  ABSL_INTERNAL_X(insert_or_assign, insert_or_assign_hint_impl, &&, const &,
+  ABSL_INTERNAL_X(insert_or_assign, insert_or_assign_hint_impl, const&, &&,
                   true, false, const_iterator(hint) ABSL_INTERNAL_COMMA);
-  ABSL_INTERNAL_X(insert_or_assign, insert_or_assign_hint_impl, &&, const &,
+  ABSL_INTERNAL_X(insert_or_assign, insert_or_assign_hint_impl, const&, &&,
+                  true, true, const_iterator(hint) ABSL_INTERNAL_COMMA);
+
+  ABSL_INTERNAL_X(insert_or_assign, insert_or_assign_hint_impl, &&, const&,
+                  false, false, const_iterator(hint) ABSL_INTERNAL_COMMA);
+  ABSL_INTERNAL_X(insert_or_assign, insert_or_assign_hint_impl, &&, const&,
+                  false, true, const_iterator(hint) ABSL_INTERNAL_COMMA);
+  ABSL_INTERNAL_X(insert_or_assign, insert_or_assign_hint_impl, &&, const&,
+                  true, false, const_iterator(hint) ABSL_INTERNAL_COMMA);
+  ABSL_INTERNAL_X(insert_or_assign, insert_or_assign_hint_impl, &&, const&,
                   true, true, const_iterator(hint) ABSL_INTERNAL_COMMA);
 
   ABSL_INTERNAL_X(insert_or_assign, insert_or_assign_hint_impl, &&, &&, false,
@@ -612,13 +608,13 @@ class btree_map_container : public btree_set_container<Tree> {
         std::forward<decltype(args)>(args)...);                                \
   }                                                                            \
   static_assert(true, "this assertion forces a semicolon")
-  ABSL_INTERNAL_X(try_emplace, try_emplace_impl, const &, false);
-  ABSL_INTERNAL_X(try_emplace, try_emplace_impl, const &, true);
+  ABSL_INTERNAL_X(try_emplace, try_emplace_impl, const&, false);
+  ABSL_INTERNAL_X(try_emplace, try_emplace_impl, const&, true);
   ABSL_INTERNAL_X(try_emplace, try_emplace_impl, &&, false);
   ABSL_INTERNAL_X(try_emplace, try_emplace_impl, &&, true);
-  ABSL_INTERNAL_X(try_emplace, try_emplace_hint_impl, const &, false,
+  ABSL_INTERNAL_X(try_emplace, try_emplace_hint_impl, const&, false,
                   const_iterator(hint) ABSL_INTERNAL_COMMA);
-  ABSL_INTERNAL_X(try_emplace, try_emplace_hint_impl, const &, true,
+  ABSL_INTERNAL_X(try_emplace, try_emplace_hint_impl, const&, true,
                   const_iterator(hint) ABSL_INTERNAL_COMMA);
   ABSL_INTERNAL_X(try_emplace, try_emplace_hint_impl, &&, false,
                   const_iterator(hint) ABSL_INTERNAL_COMMA);
@@ -627,34 +623,34 @@ class btree_map_container : public btree_set_container<Tree> {
 #undef ABSL_INTERNAL_X
 
   template <class K = key_type, int = EnableIf<LifetimeBoundK<K, false>>()>
-  mapped_type &operator[](const key_arg<K> &k) ABSL_ATTRIBUTE_LIFETIME_BOUND {
+  mapped_type& operator[](const key_arg<K>& k) ABSL_ATTRIBUTE_LIFETIME_BOUND {
     return try_emplace(k).first->second;
   }
-  template <class K = key_type, int &..., EnableIf<LifetimeBoundK<K, true>> = 0>
-  mapped_type &operator[](
-      const key_arg<K> &k ABSL_INTERNAL_ATTRIBUTE_CAPTURED_BY_THIS)
+  template <class K = key_type, int&..., EnableIf<LifetimeBoundK<K, true>> = 0>
+  mapped_type& operator[](
+      const key_arg<K>& k ABSL_INTERNAL_ATTRIBUTE_CAPTURED_BY_THIS)
       ABSL_ATTRIBUTE_LIFETIME_BOUND {
     return this->template operator[]<K, 0>(k);
   }
   template <class K = key_type, int = EnableIf<LifetimeBoundK<K, false>>()>
-  mapped_type &operator[](key_arg<K> &&k) ABSL_ATTRIBUTE_LIFETIME_BOUND {
+  mapped_type& operator[](key_arg<K>&& k) ABSL_ATTRIBUTE_LIFETIME_BOUND {
     return try_emplace(std::forward<key_arg<K>>(k)).first->second;
   }
-  template <class K = key_type, int &..., EnableIf<LifetimeBoundK<K, true>> = 0>
-  mapped_type &operator[](
-      key_arg<K> &&k ABSL_INTERNAL_ATTRIBUTE_CAPTURED_BY_THIS)
+  template <class K = key_type, int&..., EnableIf<LifetimeBoundK<K, true>> = 0>
+  mapped_type& operator[](
+      key_arg<K>&& k ABSL_INTERNAL_ATTRIBUTE_CAPTURED_BY_THIS)
       ABSL_ATTRIBUTE_LIFETIME_BOUND {
     return this->template operator[]<K, 0>(std::forward<key_arg<K>>(k));
   }
 
   template <typename K = key_type>
-  mapped_type &at(const key_arg<K> &key) ABSL_ATTRIBUTE_LIFETIME_BOUND {
+  mapped_type& at(const key_arg<K>& key) ABSL_ATTRIBUTE_LIFETIME_BOUND {
     auto it = this->find(key);
     if (it == this->end()) ThrowStdOutOfRange("absl::btree_map::at");
     return it->second;
   }
   template <typename K = key_type>
-  const mapped_type &at(const key_arg<K> &key) const
+  const mapped_type& at(const key_arg<K>& key) const
       ABSL_ATTRIBUTE_LIFETIME_BOUND {
     auto it = this->find(key);
     if (it == this->end()) ThrowStdOutOfRange("absl::btree_map::at");
@@ -666,7 +662,7 @@ class btree_map_container : public btree_set_container<Tree> {
   // insert_unique/insert_hint_unique are guaranteed to not consume `obj` when
   // `ret.second` is false.
   template <class K, class M>
-  std::pair<iterator, bool> insert_or_assign_impl(K &&k, M &&obj) {
+  std::pair<iterator, bool> insert_or_assign_impl(K&& k, M&& obj) {
     const std::pair<iterator, bool> ret =
         this->tree_.insert_unique(k, std::forward<K>(k), std::forward<M>(obj));
     if (!ret.second) {
@@ -676,7 +672,7 @@ class btree_map_container : public btree_set_container<Tree> {
     return ret;
   }
   template <class K, class M>
-  iterator insert_or_assign_hint_impl(const_iterator hint, K &&k, M &&obj) {
+  iterator insert_or_assign_hint_impl(const_iterator hint, K&& k, M&& obj) {
     const std::pair<iterator, bool> ret = this->tree_.insert_hint_unique(
         iterator(hint), k, std::forward<K>(k), std::forward<M>(obj));
     if (!ret.second) {
@@ -687,14 +683,14 @@ class btree_map_container : public btree_set_container<Tree> {
   }
 
   template <class K, class... Args>
-  std::pair<iterator, bool> try_emplace_impl(K &&k, Args &&... args) {
+  std::pair<iterator, bool> try_emplace_impl(K&& k, Args&&... args) {
     return this->tree_.insert_unique(
         // NOLINTNEXTLINE(bugprone-use-after-move)
         k, std::piecewise_construct, std::forward_as_tuple(std::forward<K>(k)),
         std::forward_as_tuple(std::forward<Args>(args)...));
   }
   template <class K, class... Args>
-  iterator try_emplace_hint_impl(const_iterator hint, K &&k, Args &&... args) {
+  iterator try_emplace_hint_impl(const_iterator hint, K&& k, Args&&... args) {
     return this->tree_
         .insert_hint_unique(iterator(hint),
                             // NOLINTNEXTLINE(bugprone-use-after-move)
@@ -734,38 +730,38 @@ class btree_multiset_container : public btree_container<Tree> {
   // Range constructors.
   template <class InputIterator>
   btree_multiset_container(InputIterator b, InputIterator e,
-                           const key_compare &comp = key_compare(),
-                           const allocator_type &alloc = allocator_type())
+                           const key_compare& comp = key_compare(),
+                           const allocator_type& alloc = allocator_type())
       : super_type(comp, alloc) {
     insert(b, e);
   }
   template <class InputIterator>
   btree_multiset_container(InputIterator b, InputIterator e,
-                           const allocator_type &alloc)
+                           const allocator_type& alloc)
       : btree_multiset_container(b, e, key_compare(), alloc) {}
 
   // Initializer list constructors.
   btree_multiset_container(std::initializer_list<init_type> init,
-                           const key_compare &comp = key_compare(),
-                           const allocator_type &alloc = allocator_type())
+                           const key_compare& comp = key_compare(),
+                           const allocator_type& alloc = allocator_type())
       : btree_multiset_container(init.begin(), init.end(), comp, alloc) {}
   btree_multiset_container(std::initializer_list<init_type> init,
-                           const allocator_type &alloc)
+                           const allocator_type& alloc)
       : btree_multiset_container(init.begin(), init.end(), alloc) {}
 
   // Insertion routines.
-  iterator insert(const value_type &v) ABSL_ATTRIBUTE_LIFETIME_BOUND {
+  iterator insert(const value_type& v) ABSL_ATTRIBUTE_LIFETIME_BOUND {
     return this->tree_.insert_multi(v);
   }
-  iterator insert(value_type &&v) ABSL_ATTRIBUTE_LIFETIME_BOUND {
+  iterator insert(value_type&& v) ABSL_ATTRIBUTE_LIFETIME_BOUND {
     return this->tree_.insert_multi(std::move(v));
   }
   iterator insert(const_iterator hint,
-                  const value_type &v) ABSL_ATTRIBUTE_LIFETIME_BOUND {
+                  const value_type& v) ABSL_ATTRIBUTE_LIFETIME_BOUND {
     return this->tree_.insert_hint_multi(iterator(hint), v);
   }
   iterator insert(const_iterator hint,
-                  value_type &&v) ABSL_ATTRIBUTE_LIFETIME_BOUND {
+                  value_type&& v) ABSL_ATTRIBUTE_LIFETIME_BOUND {
     return this->tree_.insert_hint_multi(iterator(hint), std::move(v));
   }
   template <typename InputIterator>
@@ -776,7 +772,7 @@ class btree_multiset_container : public btree_container<Tree> {
     this->tree_.insert_iterator_multi(init.begin(), init.end());
   }
   template <typename... Args>
-  iterator emplace(Args &&...args) ABSL_ATTRIBUTE_LIFETIME_BOUND {
+  iterator emplace(Args&&... args) ABSL_ATTRIBUTE_LIFETIME_BOUND {
     // Use a node handle to manage a temp slot.
     auto node = CommonAccess::Construct<node_type>(this->get_allocator(),
                                                    std::forward<Args>(args)...);
@@ -784,14 +780,14 @@ class btree_multiset_container : public btree_container<Tree> {
   }
   template <typename... Args>
   iterator emplace_hint(const_iterator hint,
-                        Args &&...args) ABSL_ATTRIBUTE_LIFETIME_BOUND {
+                        Args&&... args) ABSL_ATTRIBUTE_LIFETIME_BOUND {
     // Use a node handle to manage a temp slot.
     auto node = CommonAccess::Construct<node_type>(this->get_allocator(),
                                                    std::forward<Args>(args)...);
     return this->tree_.insert_hint_multi(iterator(hint),
                                          CommonAccess::GetSlot(node));
   }
-  iterator insert(node_type &&node) ABSL_ATTRIBUTE_LIFETIME_BOUND {
+  iterator insert(node_type&& node) ABSL_ATTRIBUTE_LIFETIME_BOUND {
     if (!node) return this->end();
     iterator res =
         this->tree_.insert_multi(params_type::key(CommonAccess::GetSlot(node)),
@@ -800,7 +796,7 @@ class btree_multiset_container : public btree_container<Tree> {
     return res;
   }
   iterator insert(const_iterator hint,
-                  node_type &&node) ABSL_ATTRIBUTE_LIFETIME_BOUND {
+                  node_type&& node) ABSL_ATTRIBUTE_LIFETIME_BOUND {
     if (!node) return this->end();
     iterator res = this->tree_.insert_hint_multi(
         iterator(hint),
@@ -811,7 +807,7 @@ class btree_multiset_container : public btree_container<Tree> {
 
   // Node extraction routines.
   template <typename K = key_type>
-  node_type extract(const key_arg<K> &key) {
+  node_type extract(const key_arg<K>& key) {
     const std::pair<iterator, bool> lower_and_equal =
         this->tree_.lower_bound_equal(key);
     return lower_and_equal.second ? extract(lower_and_equal.first)

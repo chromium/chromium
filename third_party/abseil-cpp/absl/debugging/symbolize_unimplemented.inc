@@ -24,17 +24,17 @@ namespace debugging_internal {
 SymbolDecorator::Factory* SetSymbolDecoratorFactory(SymbolDecorator::Factory*) {
   return nullptr;
 }
-bool RegisterFileMappingHint(const void *, const void *, uint64_t, const char *) {
+bool RegisterFileMappingHint(const void*, const void*, uint64_t, const char*) {
   return false;
 }
-bool GetFileMappingHint(const void **, const void **, uint64_t *, const char **) {
+bool GetFileMappingHint(const void**, const void**, uint64_t*, const char**) {
   return false;
 }
 
 }  // namespace debugging_internal
 
 void InitializeSymbolizer(const char*) {}
-bool Symbolize(const void *, char *, int) { return false; }
+bool Symbolize(const void*, char*, int) { return false; }
 
 ABSL_NAMESPACE_END
 }  // namespace absl

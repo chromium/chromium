@@ -301,7 +301,7 @@ struct ApplyWithoutDefaultSuffix<
     Template, TypeList<D, Ds...>, TypeList<T, Ts...>, TypeList<L...>,
     std::enable_if_t<!std::is_same_v<TypeList<D, Ds...>, TypeList<T, Ts...>>>>
     : ApplyWithoutDefaultSuffix<Template, TypeList<Ds...>, TypeList<Ts...>,
-                       TypeList<L..., T>> {};
+                                TypeList<L..., T>> {};
 
 }  // namespace container_internal
 ABSL_NAMESPACE_END

@@ -42,10 +42,10 @@ using ::testing::Ne;
 using ::testing::Not;
 
 using ::absl::cordrep_testing::CordRepBtreeFromFlats;
-using ::absl::cordrep_testing::MakeFlat;
 using ::absl::cordrep_testing::CordToString;
 using ::absl::cordrep_testing::CreateFlatsFromString;
 using ::absl::cordrep_testing::CreateRandomString;
+using ::absl::cordrep_testing::MakeFlat;
 
 using ReadResult = CordRepBtreeReader::ReadResult;
 

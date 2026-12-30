@@ -16,6 +16,7 @@
 
 #include <limits>
 #include <string>
+
 #include "gtest/gtest.h"
 #include "absl/base/config.h"
 #include "absl/strings/str_format.h"
@@ -29,7 +30,7 @@ class FormatArgImplTest : public ::testing::Test {
  public:
   enum Color { kRed, kGreen, kBlue };
 
-  static const char *hi() { return "hi"; }
+  static const char* hi() { return "hi"; }
 
   struct X {};
 
@@ -37,7 +38,7 @@ class FormatArgImplTest : public ::testing::Test {
 };
 
 inline FormatConvertResult<FormatConversionCharSet{}> AbslFormatConvert(
-    const FormatArgImplTest::X &, const FormatConversionSpec &, FormatSink *) {
+    const FormatArgImplTest::X&, const FormatConversionSpec&, FormatSink*) {
   return {false};
 }
 
@@ -72,7 +73,7 @@ TEST_F(FormatArgImplTest, ToInt) {
   EXPECT_FALSE(FormatArgImplFriend::ToInt(FormatArgImpl(2.2), &out));
   EXPECT_FALSE(FormatArgImplFriend::ToInt(FormatArgImpl(3.2f), &out));
   EXPECT_FALSE(FormatArgImplFriend::ToInt(
-      FormatArgImpl(static_cast<int *>(nullptr)), &out));
+      FormatArgImpl(static_cast<int*>(nullptr)), &out));
   EXPECT_FALSE(FormatArgImplFriend::ToInt(FormatArgImpl(hi()), &out));
   EXPECT_FALSE(FormatArgImplFriend::ToInt(FormatArgImpl("hi"), &out));
   EXPECT_FALSE(FormatArgImplFriend::ToInt(FormatArgImpl(x_), &out));
@@ -111,12 +112,12 @@ TEST_F(FormatArgImplTest, WCharTArraysDecayToWCharTPtr) {
 
 TEST_F(FormatArgImplTest, OtherPtrDecayToVoidPtr) {
   auto expected = FormatArgImplFriend::GetVTablePtrForTest(
-      FormatArgImpl(static_cast<void *>(nullptr)));
+      FormatArgImpl(static_cast<void*>(nullptr)));
   EXPECT_EQ(FormatArgImplFriend::GetVTablePtrForTest(
-                FormatArgImpl(static_cast<int *>(nullptr))),
+                FormatArgImpl(static_cast<int*>(nullptr))),
             expected);
   EXPECT_EQ(FormatArgImplFriend::GetVTablePtrForTest(
-                FormatArgImpl(static_cast<volatile int *>(nullptr))),
+                FormatArgImpl(static_cast<volatile int*>(nullptr))),
             expected);
 
   auto p = static_cast<void (*)()>([] {});

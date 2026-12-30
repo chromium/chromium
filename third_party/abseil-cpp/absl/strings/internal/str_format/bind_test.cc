@@ -32,7 +32,7 @@ namespace {
 
 class FormatBindTest : public ::testing::Test {
  public:
-  bool Extract(const char *s, UnboundConversion *props, int *next) const {
+  bool Extract(const char* s, UnboundConversion* props, int* next) const {
     return ConsumeUnboundConversion(s, s + strlen(s), props, next) ==
            s + strlen(s);
   }
@@ -41,51 +41,51 @@ class FormatBindTest : public ::testing::Test {
 TEST_F(FormatBindTest, BindSingle) {
   struct Expectation {
     int line;
-    const char *fmt;
+    const char* fmt;
     int ok_phases;
-    const FormatArgImpl *arg;
+    const FormatArgImpl* arg;
     int width;
     int precision;
     int next_arg;
   };
   const int no = -1;
-  const int ia[] = { 10, 20, 30, 40};
+  const int ia[] = {10, 20, 30, 40};
   const FormatArgImpl args[] = {FormatArgImpl(ia[0]), FormatArgImpl(ia[1]),
                                 FormatArgImpl(ia[2]), FormatArgImpl(ia[3])};
 #pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Wmissing-field-initializers"
   const Expectation kExpect[] = {
-    {__LINE__, "d",          2, &args[0], no, no, 2},
-    {__LINE__, "4d",         2, &args[0],  4, no, 2},
-    {__LINE__, ".5d",        2, &args[0], no,  5, 2},
-    {__LINE__, "4.5d",       2, &args[0],  4,  5, 2},
-    {__LINE__, "*d",         2, &args[1], 10, no, 3},
-    {__LINE__, ".*d",        2, &args[1], no, 10, 3},
-    {__LINE__, "*.*d",       2, &args[2], 10, 20, 4},
-    {__LINE__, "1$d",        2, &args[0], no, no, 0},
-    {__LINE__, "2$d",        2, &args[1], no, no, 0},
-    {__LINE__, "3$d",        2, &args[2], no, no, 0},
-    {__LINE__, "4$d",        2, &args[3], no, no, 0},
-    {__LINE__, "2$*1$d",     2, &args[1], 10, no, 0},
-    {__LINE__, "2$*2$d",     2, &args[1], 20, no, 0},
-    {__LINE__, "2$*3$d",     2, &args[1], 30, no, 0},
-    {__LINE__, "2$.*1$d",    2, &args[1], no, 10, 0},
-    {__LINE__, "2$.*2$d",    2, &args[1], no, 20, 0},
-    {__LINE__, "2$.*3$d",    2, &args[1], no, 30, 0},
-    {__LINE__, "2$*3$.*1$d", 2, &args[1], 30, 10, 0},
-    {__LINE__, "2$*2$.*2$d", 2, &args[1], 20, 20, 0},
-    {__LINE__, "2$*1$.*3$d", 2, &args[1], 10, 30, 0},
-    {__LINE__, "2$*3$.*1$d", 2, &args[1], 30, 10, 0},
-    {__LINE__, "1$*d",       0},  // indexed, then positional
-    {__LINE__, "*2$d",       0},  // positional, then indexed
-    {__LINE__, "6$d",        1},  // arg position out of bounds
-    {__LINE__, "1$6$d",      0},  // width position incorrectly specified
-    {__LINE__, "1$.6$d",     0},  // precision position incorrectly specified
-    {__LINE__, "1$*6$d",     1},  // width position out of bounds
-    {__LINE__, "1$.*6$d",    1},  // precision position out of bounds
+      {__LINE__, "d", 2, &args[0], no, no, 2},
+      {__LINE__, "4d", 2, &args[0], 4, no, 2},
+      {__LINE__, ".5d", 2, &args[0], no, 5, 2},
+      {__LINE__, "4.5d", 2, &args[0], 4, 5, 2},
+      {__LINE__, "*d", 2, &args[1], 10, no, 3},
+      {__LINE__, ".*d", 2, &args[1], no, 10, 3},
+      {__LINE__, "*.*d", 2, &args[2], 10, 20, 4},
+      {__LINE__, "1$d", 2, &args[0], no, no, 0},
+      {__LINE__, "2$d", 2, &args[1], no, no, 0},
+      {__LINE__, "3$d", 2, &args[2], no, no, 0},
+      {__LINE__, "4$d", 2, &args[3], no, no, 0},
+      {__LINE__, "2$*1$d", 2, &args[1], 10, no, 0},
+      {__LINE__, "2$*2$d", 2, &args[1], 20, no, 0},
+      {__LINE__, "2$*3$d", 2, &args[1], 30, no, 0},
+      {__LINE__, "2$.*1$d", 2, &args[1], no, 10, 0},
+      {__LINE__, "2$.*2$d", 2, &args[1], no, 20, 0},
+      {__LINE__, "2$.*3$d", 2, &args[1], no, 30, 0},
+      {__LINE__, "2$*3$.*1$d", 2, &args[1], 30, 10, 0},
+      {__LINE__, "2$*2$.*2$d", 2, &args[1], 20, 20, 0},
+      {__LINE__, "2$*1$.*3$d", 2, &args[1], 10, 30, 0},
+      {__LINE__, "2$*3$.*1$d", 2, &args[1], 30, 10, 0},
+      {__LINE__, "1$*d", 0},     // indexed, then positional
+      {__LINE__, "*2$d", 0},     // positional, then indexed
+      {__LINE__, "6$d", 1},      // arg position out of bounds
+      {__LINE__, "1$6$d", 0},    // width position incorrectly specified
+      {__LINE__, "1$.6$d", 0},   // precision position incorrectly specified
+      {__LINE__, "1$*6$d", 1},   // width position out of bounds
+      {__LINE__, "1$.*6$d", 1},  // precision position out of bounds
   };
 #pragma GCC diagnostic pop
-  for (const Expectation &e : kExpect) {
+  for (const Expectation& e : kExpect) {
     SCOPED_TRACE(e.line);
     SCOPED_TRACE(e.fmt);
     UnboundConversion props;
@@ -125,10 +125,10 @@ TEST_F(FormatBindTest, WidthUnderflowRegression) {
 TEST_F(FormatBindTest, FormatPack) {
   struct Expectation {
     int line;
-    const char *fmt;
-    const char *summary;
+    const char* fmt;
+    const char* summary;
   };
-  const int ia[] = { 10, 20, 30, 40, -10 };
+  const int ia[] = {10, 20, 30, 40, -10};
   const FormatArgImpl args[] = {FormatArgImpl(ia[0]), FormatArgImpl(ia[1]),
                                 FormatArgImpl(ia[2]), FormatArgImpl(ia[3]),
                                 FormatArgImpl(ia[4])};
@@ -146,7 +146,7 @@ TEST_F(FormatBindTest, FormatPack) {
       {__LINE__, "a%1$*5$db", "a{10:-10d}b"},
       {__LINE__, "a%1$.*5$db", "a{10:d}b"},
   };
-  for (const Expectation &e : kExpect) {
+  for (const Expectation& e : kExpect) {
     std::string_view fmt = e.fmt;
     SCOPED_TRACE(e.line);
     SCOPED_TRACE(e.fmt);

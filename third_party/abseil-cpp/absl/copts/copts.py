@@ -162,6 +162,7 @@ def GccStyleFilterAndCombine(default_flags, test_flags):
   remove = set(["-W" + f[5:] for f in test_flags if f[:5] == "-Wno-"])
   return [f for f in default_flags if f not in remove] + test_flags
 
+
 COPT_VARS = {
     "ABSL_GCC_FLAGS": ABSL_GCC_FLAGS,
     "ABSL_GCC_TEST_FLAGS": GccStyleFilterAndCombine(

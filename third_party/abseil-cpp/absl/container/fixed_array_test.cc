@@ -438,9 +438,9 @@ TEST(IteratorConstructorTest, FromCpp20ForwardIteratorRange) {
 }
 
 TEST(IteratorConstructorTest, RejectsInputIterators) {
-  EXPECT_FALSE((std::is_constructible_v<absl::FixedArray<int>,
-                                      std::istream_iterator<int>,
-                                      std::istream_iterator<int>>));
+  EXPECT_FALSE((
+      std::is_constructible_v<absl::FixedArray<int>, std::istream_iterator<int>,
+                              std::istream_iterator<int>>));
 }
 
 TEST(InitListConstructorTest, InitListConstruction) {

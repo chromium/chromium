@@ -457,10 +457,9 @@ TEST(StackTrace, SignalHandlerWithContext) {
   TriggerDirectSignal(getpid(), syscall(SYS_gettid));
 
   ASSERT_TRUE(g_direct_signal.handled);
-  EXPECT_THAT(
-      absl::MakeSpan(g_direct_signal.result,
-                     static_cast<size_t>(g_direct_signal.depth)),
-      Contains(g_direct_signal.expected_ra).Times(1));
+  EXPECT_THAT(absl::MakeSpan(g_direct_signal.result,
+                             static_cast<size_t>(g_direct_signal.depth)),
+              Contains(g_direct_signal.expected_ra).Times(1));
 }
 #endif
 
@@ -472,7 +471,6 @@ TEST(StackTrace, NoNullptrInPopulatedRange) {
     EXPECT_NE(results[i], nullptr) << "Unexpected nullptr found at index " << i;
   }
 }
-
 
 #if defined(__aarch64__) && defined(__linux__)
 static void CorruptedSigStackHandler(int, siginfo_t*, void*) {

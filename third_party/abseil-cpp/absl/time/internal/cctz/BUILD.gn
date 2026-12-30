@@ -73,6 +73,23 @@ absl_source_set("test_time_zone_names") {
   deps = [ "//third_party/abseil-cpp/absl/base:config" ]
 }
 
+absl_source_set("testdata_env") {
+  testonly = true
+  sources = [
+    "src/testdata_env.cc",
+    "src/time_zone_if.h",
+    "src/time_zone_impl.h",
+    "src/time_zone_info.h",
+    "src/tzfile.h",
+  ]
+  visibility = [ ":*" ]
+  deps = [
+    ":civil_time",
+    ":time_zone",
+    "//third_party/abseil-cpp/absl/base:config",
+  ]
+}
+
 absl_test("civil_time_test") {
   sources = [ "src/civil_time_test.cc" ]
   deps = [
@@ -85,6 +102,7 @@ absl_test("time_zone_format_test") {
   sources = [ "src/time_zone_format_test.cc" ]
   deps = [
     ":civil_time",
+    ":testdata_env",
     ":time_zone",
     "//third_party/abseil-cpp/absl/base:config",
   ]
@@ -98,6 +116,7 @@ absl_test("time_zone_lookup_test") {
   deps = [
     ":civil_time",
     ":test_time_zone_names",
+    ":testdata_env",
     ":time_zone",
     "//third_party/abseil-cpp/absl/base:config",
   ]

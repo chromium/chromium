@@ -17,7 +17,7 @@
 #ifdef ABSL_INTERNAL_HAVE_STDCPP_WAITER
 
 #include <condition_variable>  // NOLINT(build/c++11)
-#include <mutex>  // NOLINT(build/c++11)
+#include <mutex>               // NOLINT(build/c++11)
 
 #include "absl/base/config.h"
 #include "absl/synchronization/internal/kernel_timeout.h"

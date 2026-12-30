@@ -160,4 +160,3 @@ static void BM_LogEveryNOverhead(benchmark::State& state) {
 BENCHMARK(BM_LogEveryNOverhead)->ThreadRange(1, 64);
 
 }  // namespace
-

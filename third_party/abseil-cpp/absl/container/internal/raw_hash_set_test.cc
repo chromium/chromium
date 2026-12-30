@@ -1469,9 +1469,10 @@ struct StringTable
 
 template <typename T, bool kTransferable = false, bool kDestroyTrivial = false,
           class Alloc = std::allocator<T>>
-struct ValueTable : InstantiateRawHashSet<
-                        ValuePolicy<T, kTransferable, kDestroyTrivial>,
-                        hash_default_hash<T>, std::equal_to<T>, Alloc>::type {
+struct ValueTable
+    : InstantiateRawHashSet<ValuePolicy<T, kTransferable, kDestroyTrivial>,
+                            hash_default_hash<T>, std::equal_to<T>,
+                            Alloc>::type {
   using Base = typename ValueTable::raw_hash_set;
   using Base::Base;
 };
@@ -1842,6 +1843,77 @@ TEST(Table, LargeResizeWithClusteredCollisions) {
   verify_range(kNumKeys / 2, kNumKeys);
 }
 
+TEST(Table, LargeResizeWrappingFirstGroupFallbacks) {
+  // Spread keys across 64 evenly spaced hash buckets (top 6 bits) so that
+  // regardless of per-table seed, buckets land both at leading slots [0..3]
+  // and at wrapping offsets near capacity.
+  struct DenseClusterHash {
+    size_t operator()(int64_t k) const {
+      return static_cast<size_t>(k & 63) << (sizeof(size_t) * 8 - 6);
+    }
+  };
+  using DenseClusterTable =
+      raw_hash_set<IntPolicy, DenseClusterHash, std::equal_to<int64_t>,
+                   std::allocator<int>>;
+
+  DenseClusterTable t;
+  std::vector<int64_t> keys;
+  auto insert_bucket_keys = [&](int64_t bucket, int64_t start_idx,
+                                int64_t count) {
+    for (int64_t i = start_idx; i < start_idx + count; ++i) {
+      const int64_t key = (i << 6) | bucket;
+      ASSERT_TRUE(t.emplace(key).second) << key;
+      keys.push_back(key);
+    }
+  };
+  auto verify_all = [&]() {
+    ASSERT_EQ(t.size(), keys.size());
+    for (int64_t key : keys) {
+      auto it = t.find(key);
+      ASSERT_NE(it, t.end()) << key;
+      EXPECT_EQ(*it, key);
+    }
+  };
+
+  // Phase 1: 3 keys per bucket (192 keys) stay well below Group::kWidth per
+  // cluster, exercising wrapping first-group fallbacks before any cold probe
+  // mirrors the cloned tail.
+  for (int64_t bucket = 0; bucket < 64; ++bucket) {
+    insert_bucket_keys(bucket, /*start_idx=*/0, /*count=*/3);
+  }
+  ASSERT_GE(t.capacity(), sizeof(size_t) * 8);
+  for (int round = 0; round < 6; ++round) {
+    t.rehash(511);
+    verify_all();
+    t.rehash(0);
+    verify_all();
+  }
+
+  // Phase 2: Add 4 overflowing clusters spaced across the hash space so a cold
+  // probe mirrors the cloned tail early in the transfer, later elements fill
+  // leading slots without re-mirroring, and subsequent wrapping clusters must
+  // consult the live leading control bytes (both finding an empty slot before
+  // the wrap limit and overflowing to the cold path when full).
+  for (int64_t bucket : {0, 16, 32, 48}) {
+    insert_bucket_keys(bucket, /*start_idx=*/3,
+                       static_cast<int64_t>(Group::kWidth + 4));
+  }
+  for (int round = 0; round < 8; ++round) {
+    t.rehash(511);
+    verify_all();
+    t.rehash(0);
+    verify_all();
+  }
+
+  // Shrink down to a single-group table to also cover clamped tail mirroring.
+  while (keys.size() > 3) {
+    ASSERT_EQ(t.erase(keys.back()), 1u);
+    keys.pop_back();
+  }
+  t.rehash(0);
+  verify_all();
+}
+
 TEST(Table, ReservedTableWithTombstonesDestructWell) {
   constexpr int64_t kCoef = 17;
   for (size_t capacity = Group::kWidth * 2 - 1; capacity < 256;
@@ -2042,8 +2114,7 @@ TYPED_TEST_SUITE(ExtendedSooTest, ExtendedSooTableTypes);
 template <class TableType>
 class SooTest : public testing::Test {};
 
-using SooTableTypes =
-    ::testing::Types<SooIntTable, NonSooIntTable>;
+using SooTableTypes = ::testing::Types<SooIntTable, NonSooIntTable>;
 TYPED_TEST_SUITE(SooTest, SooTableTypes);
 
 TYPED_TEST(SooTest, Empty) {
@@ -2114,11 +2185,11 @@ TYPED_TEST(ExtendedSooTest, InsertWithinCapacity) {
     size_t cap = t.capacity();
     return cap;
   };
-  ReserveFn construct_inisitializer_list_with_reservation =
-      [](size_t size, TableType& t) {
-        t = TableType({}, size);
-        return t.capacity();
-      };
+  ReserveFn construct_inisitializer_list_with_reservation = [](size_t size,
+                                                               TableType& t) {
+    t = TableType({}, size);
+    return t.capacity();
+  };
   ReserveFn construct_range_iter_with_reservation = [](size_t size,
                                                        TableType& t) {
     std::vector<int> v;
@@ -2818,8 +2889,7 @@ void GenerateIrrelevantSeeds(int cnt) {
 template <class TableType>
 class IterationOrderTest : public testing::Test {};
 
-struct CustomHashIntTable
-    : raw_hash_set<IntPolicy, std::hash<int64_t>> {
+struct CustomHashIntTable : raw_hash_set<IntPolicy, std::hash<int64_t>> {
   using Base = typename CustomHashIntTable::raw_hash_set;
   using Base::Base;
 };
@@ -2987,7 +3057,6 @@ TYPED_TEST(SooTest, IteratorInvalidAssertsEqualityOperatorMovedFrom) {
 
   EXPECT_DEATH_IF_SUPPORTED(void(iter == t2.begin()), InvalidIteratorMatcher());
 }
-
 
 TYPED_TEST(SooTest, ReservedGrowthUpdatesWhenTableDoesntGrow) {
   TypeParam t;
@@ -5740,10 +5809,10 @@ TYPED_TEST(InstanceTrackerTest, EraseIfPartial) {
 }
 
 TYPED_TEST(InstanceTrackerTest, SelfMoveAssignAndSelfSwap) {
-  static_assert(sizeof(void*) < 8 ||
-                    FitsInSooSlot(sizeof(CopyableMovableInstance),
-                                  alignof(CopyableMovableInstance)),
-                "missing SOO coverage on 64-bit");
+  static_assert(
+      sizeof(void*) < 8 || FitsInSooSlot(sizeof(CopyableMovableInstance),
+                                         alignof(CopyableMovableInstance)),
+      "missing SOO coverage on 64-bit");
   if (!FitsInSooSlot(sizeof(CopyableMovableInstance),
                      alignof(CopyableMovableInstance))) {
     GTEST_SKIP() << "CopyableMovableInstance does not fit in SOO slot";
@@ -6892,10 +6961,9 @@ TEST(RawHashSamplerTest, SampledSooProxyStaysAtThreeForSmallSlots) {
 TEST(Util, NextGrowthCapacity) {
   // Below `kSmallTableDoubleThreshold`, tables double (`2 * cap + 1`), aligned
   // up.
-  for (size_t cap :
-       {size_t{1}, size_t{2}, size_t{3}, size_t{5}, size_t{7}, size_t{8},
-        size_t{15}, size_t{31}, size_t{127}, size_t{255},
-        kSmallTableDoubleThreshold - Group::kWidth}) {
+  for (size_t cap : {size_t{1}, size_t{2}, size_t{3}, size_t{5}, size_t{7},
+                     size_t{8}, size_t{15}, size_t{31}, size_t{127},
+                     size_t{255}, kSmallTableDoubleThreshold - Group::kWidth}) {
     if (!IsValidCapacity(cap)) continue;
     ASSERT_EQ(NextGrowthCapacity(cap), AlignCapacityUp(2 * cap + 1)) << cap;
   }

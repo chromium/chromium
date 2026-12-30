@@ -1484,18 +1484,18 @@ namespace {
 
 TEST_F(FlagTest, TestNumericVectorFlags) {
   EXPECT_EQ(absl::GetFlag(FLAGS_numeric_vec_empty), std::vector<int32_t>{});
-  EXPECT_EQ(absl::GetFlagReflectionHandle(FLAGS_numeric_vec_empty)
-                .DefaultValue(),
-            "");
+  EXPECT_EQ(
+      absl::GetFlagReflectionHandle(FLAGS_numeric_vec_empty).DefaultValue(),
+      "");
 
   EXPECT_EQ(absl::GetFlag(FLAGS_numeric_vec_int64),
             (std::vector<int64_t>{1, 2, 3}));
-  EXPECT_EQ(absl::GetFlagReflectionHandle(FLAGS_numeric_vec_int64)
-                .DefaultValue(),
-            "1,2,3");
-  EXPECT_EQ(absl::GetFlagReflectionHandle(FLAGS_numeric_vec_int64)
-                .CurrentValue(),
-            "1,2,3");
+  EXPECT_EQ(
+      absl::GetFlagReflectionHandle(FLAGS_numeric_vec_int64).DefaultValue(),
+      "1,2,3");
+  EXPECT_EQ(
+      absl::GetFlagReflectionHandle(FLAGS_numeric_vec_int64).CurrentValue(),
+      "1,2,3");
 
   EXPECT_EQ(absl::GetFlag(FLAGS_numeric_vec_size_t),
             (std::vector<size_t>{10, 20}));
@@ -1507,9 +1507,9 @@ TEST_F(FlagTest, TestNumericVectorFlags) {
   absl::SetFlag(&FLAGS_numeric_vec_int64, std::vector<int64_t>{4, 5});
   EXPECT_EQ(absl::GetFlag(FLAGS_numeric_vec_int64),
             (std::vector<int64_t>{4, 5}));
-  EXPECT_EQ(absl::GetFlagReflectionHandle(FLAGS_numeric_vec_int64)
-                .CurrentValue(),
-            "4,5");
+  EXPECT_EQ(
+      absl::GetFlagReflectionHandle(FLAGS_numeric_vec_int64).CurrentValue(),
+      "4,5");
   absl::SetFlag(&FLAGS_numeric_vec_int64, std::vector<int64_t>{1, 2, 3});
   EXPECT_EQ(absl::GetFlag(FLAGS_numeric_vec_int64),
             (std::vector<int64_t>{1, 2, 3}));

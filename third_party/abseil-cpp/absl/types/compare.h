@@ -417,20 +417,18 @@ constexpr absl::weak_ordering compare_result_as_ordering(
 
 template <
     typename Compare, typename K, typename LK,
-    std::enable_if_t<
-        !std::is_same_v<bool,
-                        std::invoke_result_t<Compare, const K&, const LK&>>,
-        int> = 0>
+    std::enable_if_t<!std::is_same_v<bool, std::invoke_result_t<
+                                               Compare, const K&, const LK&>>,
+                     int> = 0>
 constexpr absl::weak_ordering do_three_way_comparison(const Compare& compare,
                                                       const K& x, const LK& y) {
   return compare_result_as_ordering(compare(x, y));
 }
 template <
     typename Compare, typename K, typename LK,
-    std::enable_if_t<
-        std::is_same_v<bool,
-                       std::invoke_result_t<Compare, const K&, const LK&>>,
-        int> = 0>
+    std::enable_if_t<std::is_same_v<bool, std::invoke_result_t<
+                                              Compare, const K&, const LK&>>,
+                     int> = 0>
 constexpr absl::weak_ordering do_three_way_comparison(const Compare& compare,
                                                       const K& x, const LK& y) {
   return compare(x, y)   ? absl::weak_ordering::less

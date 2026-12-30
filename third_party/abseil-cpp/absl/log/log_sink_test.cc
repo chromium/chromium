@@ -137,8 +137,8 @@ TEST(LogSinkDeathTest, DeathInSend) {
   };
 
   FatalSendSink sink;
-  EXPECT_EXIT({ LOG(INFO).ToSinkAlso(&sink) << "hello world"; }, DiedOfFatal,
-              _);
+  EXPECT_EXIT(
+      { LOG(INFO).ToSinkAlso(&sink) << "hello world"; }, DiedOfFatal, _);
 }
 
 // Tests for explicit log sink redirection.

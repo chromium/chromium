@@ -251,19 +251,19 @@ std::string JoinAlgorithm(Iterator start, Iterator end, std::string_view sep,
           uint64_t{(std::numeric_limits<size_t>::max)()};
       ABSL_INTERNAL_CHECK(result_size <= kMaxSize, "size_t overflow");
 
-      StringResizeAndOverwrite(
-          result, static_cast<size_t>(result_size),
-          [&start, &end, &start_value, sep](char* result_buf,
-                                            size_t result_buf_size) {
-            // Joins strings
-            result_buf = absl::c_copy(start_value, result_buf);
-            for (Iterator it = start; ++it != end;) {
-              result_buf = absl::c_copy(sep, result_buf);
-              auto&& value = *it;
-              result_buf = absl::c_copy(value, result_buf);
-            }
-            return result_buf_size;
-          });
+      StringResizeAndOverwrite(result, static_cast<size_t>(result_size),
+                               [&start, &end, &start_value, sep](
+                                   char* result_buf, size_t result_buf_size) {
+                                 // Joins strings
+                                 result_buf =
+                                     absl::c_copy(start_value, result_buf);
+                                 for (Iterator it = start; ++it != end;) {
+                                   result_buf = absl::c_copy(sep, result_buf);
+                                   auto&& value = *it;
+                                   result_buf = absl::c_copy(value, result_buf);
+                                 }
+                                 return result_buf_size;
+                               });
     }
   }
   return result;

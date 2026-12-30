@@ -76,7 +76,7 @@ namespace container_internal {
 template <typename Key>
 struct set_slot_policy;
 
-template <typename Key, typename...Params>
+template <typename Key, typename... Params>
 struct set_params_impl;
 
 template <typename Key>
@@ -802,22 +802,22 @@ struct set_slot_policy {
   using value_type = Key;
   using mutable_value_type = Key;
 
-  static value_type &element(slot_type *slot) { return *slot; }
-  static const value_type &element(const slot_type *slot) { return *slot; }
+  static value_type& element(slot_type* slot) { return *slot; }
+  static const value_type& element(const slot_type* slot) { return *slot; }
 
   template <typename Alloc, class... Args>
-  static void construct(Alloc *alloc, slot_type *slot, Args &&...args) {
+  static void construct(Alloc* alloc, slot_type* slot, Args&&... args) {
     std::allocator_traits<Alloc>::construct(*alloc, slot,
                                             std::forward<Args>(args)...);
   }
 
   template <typename Alloc>
-  static void construct(Alloc *alloc, slot_type *slot, slot_type *other) {
+  static void construct(Alloc* alloc, slot_type* slot, slot_type* other) {
     std::allocator_traits<Alloc>::construct(*alloc, slot, std::move(*other));
   }
 
   template <typename Alloc>
-  static void construct(Alloc *alloc, slot_type *slot, const slot_type *other) {
+  static void construct(Alloc* alloc, slot_type* slot, const slot_type* other) {
     std::allocator_traits<Alloc>::construct(*alloc, slot, *other);
   }
 
@@ -861,11 +861,11 @@ struct set_params_impl
           set_params_impl>);
 
   template <typename V>
-  static const V &key(const V &value) {
+  static const V& key(const V& value) {
     return value;
   }
-  static const Key &key(const slot_type *slot) { return *slot; }
-  static const Key &key(slot_type *slot) { return *slot; }
+  static const Key& key(const slot_type* slot) { return *slot; }
+  static const Key& key(slot_type* slot) { return *slot; }
 };
 
 }  // namespace container_internal

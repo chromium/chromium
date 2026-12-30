@@ -169,8 +169,8 @@ void BM_RemoveSuffix(benchmark::State& state) {
   int suffix_len = state.range(1);
 
   std::string full_string = TestString(full_string_len);
-  std::string suffix = full_string.substr(
-    full_string_len - suffix_len, full_string_len);
+  std::string suffix =
+      full_string.substr(full_string_len - suffix_len, full_string_len);
 
   absl::crc32c_t full_string_crc = absl::ComputeCrc32c(full_string);
   absl::crc32c_t suffix_crc = absl::ComputeCrc32c(suffix);
@@ -179,8 +179,8 @@ void BM_RemoveSuffix(benchmark::State& state) {
     benchmark::DoNotOptimize(full_string_crc);
     benchmark::DoNotOptimize(suffix_crc);
     benchmark::DoNotOptimize(suffix_len);
-    absl::crc32c_t crc = absl::RemoveCrc32cSuffix(full_string_crc, suffix_crc,
-      suffix_len);
+    absl::crc32c_t crc =
+        absl::RemoveCrc32cSuffix(full_string_crc, suffix_crc, suffix_len);
     benchmark::DoNotOptimize(crc);
   }
 }

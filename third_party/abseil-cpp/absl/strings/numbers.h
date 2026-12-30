@@ -211,11 +211,10 @@ char* absl_nonnull FastIntToBuffer(uint128 i, char* absl_nonnull buffer)
 // match for the types above, use templates to call the appropriate one of the
 // four overloads above.
 template <typename int_type>
-char* absl_nonnull FastIntToBuffer(int_type i,
-                                          char* absl_nonnull buffer)
-    ABSL_INTERNAL_NEED_MIN_SIZE(
-        buffer, (sizeof(int_type) > 8 ? kFastToBuffer128Size
-                                      : kFastToBufferSize)) {
+char* absl_nonnull FastIntToBuffer(int_type i, char* absl_nonnull buffer)
+    ABSL_INTERNAL_NEED_MIN_SIZE(buffer,
+                                (sizeof(int_type) > 8 ? kFastToBuffer128Size
+                                                      : kFastToBufferSize)) {
   // These conditions are constexpr bools to suppress MSVC warning C4127.
   constexpr bool kIsSigned = is_signed<int_type>();
   constexpr bool kUse64Bit = sizeof(i) > 32 / 8;
@@ -306,10 +305,10 @@ inline size_t FastHexToBufferZeroPad16(uint64_t val, char* absl_nonnull out) {
   const auto kHexDigits = _mm_setr_epi8('0', '1', '2', '3', '4', '5', '6', '7',
                                         '8', '9', 'a', 'b', 'c', 'd', 'e', 'f');
   auto v = _mm_loadl_epi64(reinterpret_cast<__m128i*>(&be));  // load lo dword
-  auto v4 = _mm_srli_epi64(v, 4);                            // shift 4 right
-  auto il = _mm_unpacklo_epi8(v4, v);                        // interleave bytes
-  auto m = _mm_and_si128(il, kNibbleMask);                   // mask out nibbles
-  auto hexchars = _mm_shuffle_epi8(kHexDigits, m);           // hex chars
+  auto v4 = _mm_srli_epi64(v, 4);                             // shift 4 right
+  auto il = _mm_unpacklo_epi8(v4, v);               // interleave bytes
+  auto m = _mm_and_si128(il, kNibbleMask);          // mask out nibbles
+  auto hexchars = _mm_shuffle_epi8(kHexDigits, m);  // hex chars
   _mm_storeu_si128(reinterpret_cast<__m128i*>(out), hexchars);
 #else
   for (int i = 0; i < 8; ++i) {

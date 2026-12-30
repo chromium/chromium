@@ -104,10 +104,10 @@
 
 #endif  // ABSL_OPTION_INLINE_HW_ACCEL_STRATEGY != 0
 
-
 #if ABSL_OPTION_INLINE_HW_ACCEL_STRATEGY == 1
 #ifndef ABSL_HASH_INTERNAL_HAS_CRC32
-#error "Hardware acceleration is required by ABSL_OPTION_INLINE_HW_ACCEL_STRATEGY but not supported on this platform; see absl/base/options.h"
+#error \
+    "Hardware acceleration is required by ABSL_OPTION_INLINE_HW_ACCEL_STRATEGY but not supported on this platform; see absl/base/options.h"
 #endif
 #endif
 
@@ -477,7 +477,7 @@ H AbslHashValue(H hash_state, std::nullptr_t) {
 
 // AbslHashValue() for hashing pointers-to-member
 template <typename H, typename T, typename C>
-H AbslHashValue(H hash_state, T C::*ptr) {
+H AbslHashValue(H hash_state, T C::* ptr) {
   auto salient_size = [&]() -> size_t {
     constexpr size_t n = sizeof(ptr);
 #if defined(_MSC_VER)
@@ -615,9 +615,9 @@ H AbslHashValue(H hash_state, std::basic_string_view<Char> str) {
 
 // Support std::filesystem::path. The SFINAE is required because some string
 // types are implicitly convertible to std::filesystem::path.
-template <typename Path, typename H,
-          typename = std::enable_if_t<
-              std::is_same_v<Path, std::filesystem::path>>>
+template <
+    typename Path, typename H,
+    typename = std::enable_if_t<std::is_same_v<Path, std::filesystem::path>>>
 H AbslHashValue(H hash_state, const Path& path) {
   // Avoid deferring to std::filesystem::hash_value, as that makes it easy to
   // generate offline collisions, bypassing per-table and per-process hash
@@ -699,8 +699,7 @@ H hash_bits(H hash_state, const BitContainer& bits, Size size) {
     return H::combine(combiner.finalize(std::move(hash_state)),
                       WeaklyMixedInteger{size});
   } else {
-    return H::combine(combiner.finalize(std::move(hash_state)),
-                      size_t{size});
+    return H::combine(combiner.finalize(std::move(hash_state)), size_t{size});
   }
 }
 

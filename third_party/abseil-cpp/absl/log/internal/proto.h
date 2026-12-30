@@ -69,14 +69,14 @@ namespace log_internal {
 // Encodes the specified integer as a varint field and returns true if it fits.
 // Used for int32_t, int64_t, uint32_t, uint64_t, bool, and enum field types.
 // Consumes up to kMaxVarintSize * 2 bytes (20).
-bool EncodeVarint(uint64_t tag, uint64_t value, absl::Span<char> *buf);
-inline bool EncodeVarint(uint64_t tag, int64_t value, absl::Span<char> *buf) {
+bool EncodeVarint(uint64_t tag, uint64_t value, absl::Span<char>* buf);
+inline bool EncodeVarint(uint64_t tag, int64_t value, absl::Span<char>* buf) {
   return EncodeVarint(tag, static_cast<uint64_t>(value), buf);
 }
-inline bool EncodeVarint(uint64_t tag, uint32_t value, absl::Span<char> *buf) {
+inline bool EncodeVarint(uint64_t tag, uint32_t value, absl::Span<char>* buf) {
   return EncodeVarint(tag, static_cast<uint64_t>(value), buf);
 }
-inline bool EncodeVarint(uint64_t tag, int32_t value, absl::Span<char> *buf) {
+inline bool EncodeVarint(uint64_t tag, int32_t value, absl::Span<char>* buf) {
   return EncodeVarint(tag, static_cast<uint64_t>(value), buf);
 }
 inline bool EncodeVarint(uint64_t tag, bool value, absl::Span<char>* buf) {
@@ -88,7 +88,7 @@ inline bool EncodeVarint(uint64_t tag, bool value, absl::Span<char>* buf) {
 // Used for sint32 and sint64 field types.
 // Consumes up to kMaxVarintSize * 2 bytes (20).
 inline bool EncodeVarintZigZag(uint64_t tag, int64_t value,
-                               absl::Span<char> *buf) {
+                               absl::Span<char>* buf) {
   if (value < 0)
     return EncodeVarint(tag, 2 * static_cast<uint64_t>(-(value + 1)) + 1, buf);
   return EncodeVarint(tag, 2 * static_cast<uint64_t>(value), buf);
@@ -97,36 +97,36 @@ inline bool EncodeVarintZigZag(uint64_t tag, int64_t value,
 // Encodes the specified integer as a 64-bit field and returns true if it fits.
 // Used for fixed64 and sfixed64 field types.
 // Consumes up to kMaxVarintSize + 8 bytes (18).
-bool Encode64Bit(uint64_t tag, uint64_t value, absl::Span<char> *buf);
-inline bool Encode64Bit(uint64_t tag, int64_t value, absl::Span<char> *buf) {
+bool Encode64Bit(uint64_t tag, uint64_t value, absl::Span<char>* buf);
+inline bool Encode64Bit(uint64_t tag, int64_t value, absl::Span<char>* buf) {
   return Encode64Bit(tag, static_cast<uint64_t>(value), buf);
 }
-inline bool Encode64Bit(uint64_t tag, uint32_t value, absl::Span<char> *buf) {
+inline bool Encode64Bit(uint64_t tag, uint32_t value, absl::Span<char>* buf) {
   return Encode64Bit(tag, static_cast<uint64_t>(value), buf);
 }
-inline bool Encode64Bit(uint64_t tag, int32_t value, absl::Span<char> *buf) {
+inline bool Encode64Bit(uint64_t tag, int32_t value, absl::Span<char>* buf) {
   return Encode64Bit(tag, static_cast<uint64_t>(value), buf);
 }
 
 // Encodes the specified double as a 64-bit field and returns true if it fits.
 // Used for double field type.
 // Consumes up to kMaxVarintSize + 8 bytes (18).
-inline bool EncodeDouble(uint64_t tag, double value, absl::Span<char> *buf) {
+inline bool EncodeDouble(uint64_t tag, double value, absl::Span<char>* buf) {
   return Encode64Bit(tag, absl::bit_cast<uint64_t>(value), buf);
 }
 
 // Encodes the specified integer as a 32-bit field and returns true if it fits.
 // Used for fixed32 and sfixed32 field types.
 // Consumes up to kMaxVarintSize + 4 bytes (14).
-bool Encode32Bit(uint64_t tag, uint32_t value, absl::Span<char> *buf);
-inline bool Encode32Bit(uint64_t tag, int32_t value, absl::Span<char> *buf) {
+bool Encode32Bit(uint64_t tag, uint32_t value, absl::Span<char>* buf);
+inline bool Encode32Bit(uint64_t tag, int32_t value, absl::Span<char>* buf) {
   return Encode32Bit(tag, static_cast<uint32_t>(value), buf);
 }
 
 // Encodes the specified float as a 32-bit field and returns true if it fits.
 // Used for float field type.
 // Consumes up to kMaxVarintSize + 4 bytes (14).
-inline bool EncodeFloat(uint64_t tag, float value, absl::Span<char> *buf) {
+inline bool EncodeFloat(uint64_t tag, float value, absl::Span<char>* buf) {
   return Encode32Bit(tag, absl::bit_cast<uint32_t>(value), buf);
 }
 
@@ -135,7 +135,7 @@ inline bool EncodeFloat(uint64_t tag, float value, absl::Span<char> *buf) {
 // Used for string, bytes, message, and packed-repeated field type.
 // Consumes up to kMaxVarintSize * 2 + value.size() bytes (20 + value.size()).
 bool EncodeBytes(uint64_t tag, absl::Span<const char> value,
-                 absl::Span<char> *buf);
+                 absl::Span<char>* buf);
 
 // Encodes as many of the specified bytes as will fit as a length-delimited
 // field and returns true as long as the field header (`tag_type` and `length`)
@@ -143,7 +143,7 @@ bool EncodeBytes(uint64_t tag, absl::Span<const char> value,
 // Used for string, bytes, message, and packed-repeated field type.
 // Consumes up to kMaxVarintSize * 2 + value.size() bytes (20 + value.size()).
 bool EncodeBytesTruncate(uint64_t tag, absl::Span<const char> value,
-                         absl::Span<char> *buf);
+                         absl::Span<char>* buf);
 
 // Encodes the specified string as a length-delimited field and returns true if
 // it fits.
@@ -174,12 +174,12 @@ inline bool EncodeStringTruncate(uint64_t tag, std::string_view value,
 // Consumes up to kMaxVarintSize * 2 bytes (20).
 [[nodiscard]] absl::Span<char> EncodeMessageStart(uint64_t tag,
                                                   uint64_t max_size,
-                                                  absl::Span<char> *buf);
+                                                  absl::Span<char>* buf);
 
 // Finalizes the length field in `msg` so that it encompasses all data encoded
 // since the call to `EncodeMessageStart` which returned `msg`.  Does nothing if
 // `msg` is a `nullptr` `Span`.
-void EncodeMessageLength(absl::Span<char> msg, const absl::Span<char> *buf);
+void EncodeMessageLength(absl::Span<char> msg, const absl::Span<char>* buf);
 
 enum class WireType : uint64_t {
   kVarint = 0,
@@ -244,7 +244,7 @@ class ProtoField final {
  public:
   // Consumes bytes from `data` and returns true if there were any bytes to
   // decode.
-  bool DecodeFrom(absl::Span<const char> *data);
+  bool DecodeFrom(absl::Span<const char>* data);
   uint64_t tag() const { return tag_; }
   WireType type() const { return type_; }
 

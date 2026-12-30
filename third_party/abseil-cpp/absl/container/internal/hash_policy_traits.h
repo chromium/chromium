@@ -85,10 +85,9 @@ template <class Policy, class = void>
     template <class Eq, class SearchKey>
     bool operator()(const Eq& eq, const void* slot,
                     const SearchKey& key) const {
-      return Policy::apply(
-          EqualElement<SearchKey, Eq>{key, eq},
-          hash_policy_traits::element(
-              static_cast<slot_type*>(const_cast<void*>(slot))));
+      return Policy::apply(EqualElement<SearchKey, Eq>{key, eq},
+                           hash_policy_traits::element(static_cast<slot_type*>(
+                               const_cast<void*>(slot))));
     }
   };
 

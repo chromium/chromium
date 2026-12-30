@@ -21,11 +21,12 @@
 #define ABSL_DEBUGGING_INTERNAL_STACKTRACE_GENERIC_INL_H_
 
 #include <execinfo.h>
+
 #include <atomic>
 #include <cstring>
 
-#include "absl/debugging/stacktrace.h"
 #include "absl/base/attributes.h"
+#include "absl/debugging/stacktrace.h"
 
 // Sometimes, we can try to get a stack trace from within a stack
 // trace, because we don't block signals inside this code (which would be too
@@ -72,7 +73,7 @@ static int UnwindImpl(void** result, uintptr_t* frames, int* sizes,
 
   static_cast<void>(ucp);  // Unused.
   static const int kStackLength = 64;
-  void * stack[kStackLength];
+  void* stack[kStackLength];
   int size;
 
   size = backtrace(stack, kStackLength);
@@ -117,9 +118,7 @@ static int UnwindImpl(void** result, uintptr_t* frames, int* sizes,
 namespace absl {
 ABSL_NAMESPACE_BEGIN
 namespace debugging_internal {
-bool StackTraceWorksForTest() {
-  return true;
-}
+bool StackTraceWorksForTest() { return true; }
 }  // namespace debugging_internal
 ABSL_NAMESPACE_END
 }  // namespace absl
