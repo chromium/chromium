@@ -285,6 +285,44 @@ F(var1, var2);
         self.assertIs(shadow_leaf.template_vars, shadow_scope.template_vars)
         self.assertIsNot(shadow_scope.template_vars, root.template_vars)
 
+    def test_root_scope_local_convergence(self):
+        render_count = [0]
+
+        class CountingLiteral(object):
+            def __str__(self):
+                render_count[0] += 1
+                return "header"
+
+        scope = SymbolScopeNode()
+        scope.register_code_symbols(
+            [
+                SymbolNode("a", "int ${a} = ${b};"),
+                SymbolNode("b", "int ${b} = 1;"),
+            ]
+        )
+        scope.append(TextNode("(void)${a};"))
+
+        # A symbol registered only on a nested scope must still trigger the
+        # enclosing root scope to re-render.
+        inner = SymbolScopeNode()
+        inner.register_code_symbol(SymbolNode("c", "int ${c} = 2;"))
+        inner.append(TextNode("(void)${c};"))
+        outer = SymbolScopeNode([inner], tail="\n")
+
+        root = ListNode([LiteralNode(CountingLiteral()), scope, outer])
+        self.assertRenderResult(
+            root,
+            """\
+header
+int b = 1;
+int a = b;
+(void)a;
+int c = 2;
+(void)c;
+""",
+        )
+        self.assertEqual(render_count[0], 1)
+
     def test_template_error_handling(self):
         renderer = MakoRenderer()
         root = SymbolScopeNode()

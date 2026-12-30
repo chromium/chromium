@@ -33,10 +33,7 @@ def render_code_node(code_node):
         renderer.reset()
         code_node.render(renderer)
         accumulated_size = accumulator.total_size()
-        if (
-            renderer.is_rendering_complete()
-            and accumulated_size == prev_accumulated_size
-        ):
+        if accumulated_size == prev_accumulated_size:
             break
 
     return renderer.to_text()
@@ -734,8 +731,11 @@ class SymbolScopeNode(SequenceNode):
         # accumulated in order of first appearance (which determines
         # SymbolDefinitionNode insertion order).
         self._undefined_code_symbols = []
+        # Set on the root SymbolScopeNode when it or a nested scope sees an
+        # undefined symbol during the current render pass.
+        self._needs_rerender = False
 
-    def _render(self, renderer, last_symbol_to_scope_chains):
+    def _render_once(self, renderer, last_symbol_to_scope_chains):
         last_undefined = self._undefined_code_symbols
         self._defined_code_symbols = set()
         self._undefined_code_symbols = []
@@ -753,11 +753,30 @@ class SymbolScopeNode(SequenceNode):
             super(SymbolScopeNode, self)._render(
                 renderer, last_symbol_to_scope_chains
             )
+            if self._undefined_code_symbols:
+                # Notify the root scope, since symbols registered on a nested
+                # scope are not added to the root's |_undefined_code_symbols|.
+                renderer.scope_chain[0]._needs_rerender = True
         finally:
             renderer.pop_scope()
 
-        if self._undefined_code_symbols:
-            renderer.invalidate_rendering_result()
+    def _render(self, renderer, last_symbol_to_scope_chains):
+        if renderer.scope_chain:
+            self._render_once(renderer, last_symbol_to_scope_chains)
+            return
+
+        # Root SymbolScopeNode (e.g. a C++ function body) has no enclosing
+        # SymbolScopeNode, so its symbol resolution is self-contained. Converge
+        # it locally instead of re-rendering the entire file on every pass.
+        start_pos = renderer.buffer_pos()
+        while True:
+            self._needs_rerender = False
+            self._render_once(renderer, last_symbol_to_scope_chains)
+            if not self._needs_rerender:
+                break
+            renderer.truncate_buffer(start_pos)
+            last_symbol_to_scope_chains = self._symbol_to_scope_chains
+            self._symbol_to_scope_chains = None
 
     def _likeliness_at(self, symbol_node, symbol_to_scope_chains):
         # Returns the highest likeliness with which |symbol_node| was used

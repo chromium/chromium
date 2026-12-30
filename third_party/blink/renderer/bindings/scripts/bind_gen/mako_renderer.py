@@ -7,7 +7,6 @@ import sys
 
 import mako.runtime
 import mako.template
-import mako.util
 
 _MAKO_TEMPLATE_PASS_KEY = object()
 
@@ -122,12 +121,25 @@ class MakoTemplate(object):
         return self._template
 
 
+class _TextBuffer(object):
+    """Lightweight list-backed buffer compatible with Mako's Context."""
+
+    __slots__ = ("data", "write")
+
+    def __init__(self):
+        data = []
+        self.data = data
+        self.write = data.append
+
+    def getvalue(self):
+        return "".join(self.data)
+
+
 class MakoRenderer(object):
     """Represents a renderer object implemented with Mako templates."""
 
     def __init__(self):
         self._text_buffer = None
-        self._is_invalidated = False
         self._caller_stack_on_error = []
         # Public read-only attributes (mutate only via push_*/pop_* and
         # render()); exposed directly to avoid property overhead on hot paths.
@@ -141,19 +153,14 @@ class MakoRenderer(object):
         Resets the rendering states of this object.  Must be called before
         the first call to |render| or |render_text|.
         """
-        self._text_buffer = mako.util.FastEncodingBuffer()
-        self._is_invalidated = False
+        self._text_buffer = _TextBuffer()
 
-    def is_rendering_complete(self):
-        return not (
-            self._is_invalidated
-            or self._text_buffer is None
-            or self.caller_stack
-            or self.scope_chain
-        )
+    def buffer_pos(self):
+        return len(self._text_buffer.data)
 
-    def invalidate_rendering_result(self):
-        self._is_invalidated = True
+    def truncate_buffer(self, pos):
+        # Mutate in place so cached data.append bindings remain valid.
+        del self._text_buffer.data[pos:]
 
     def to_text(self):
         """Returns the rendering result."""
