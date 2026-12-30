@@ -93,7 +93,7 @@ SocketTransport::SocketTransport(FileDescriptor fd) : socket_(std::move(fd)) {
 }
 
 SocketTransport::~SocketTransport() {
-  absl::MutexLock lock(&io_thread_mutex_);
+  absl::MutexLock lock(io_thread_mutex_);
   ABSL_HARDENING_ASSERT(!io_thread_);
 }
 
@@ -104,7 +104,7 @@ void SocketTransport::Activate(MessageHandler message_handler,
   message_handler_ = std::move(message_handler);
   error_handler_ = std::move(error_handler);
 
-  absl::MutexLock lock(&io_thread_mutex_);
+  absl::MutexLock lock(io_thread_mutex_);
   ABSL_ASSERT(!io_thread_);
   io_thread_ = std::make_unique<std::thread>(&RunIOThreadForTransport,
                                              WrapRefCounted(this));
@@ -113,7 +113,7 @@ void SocketTransport::Activate(MessageHandler message_handler,
 void SocketTransport::Deactivate(std::function<void()> shutdown_callback) {
   {
     // Initiate asynchronous shutdown of the I/O thread.
-    absl::MutexLock lock(&notify_mutex_);
+    absl::MutexLock lock(notify_mutex_);
     if (!is_io_thread_done_) {
       ABSL_ASSERT(!shutdown_callback_);
       std::swap(shutdown_callback, shutdown_callback_);
@@ -123,7 +123,7 @@ void SocketTransport::Deactivate(std::function<void()> shutdown_callback) {
 
   std::unique_ptr<std::thread> io_thread;
   {
-    absl::MutexLock lock(&io_thread_mutex_);
+    absl::MutexLock lock(io_thread_mutex_);
     io_thread = std::move(io_thread_);
   }
 
@@ -156,7 +156,7 @@ bool SocketTransport::Send(Message message) {
       absl::MakeSpan(reinterpret_cast<uint8_t*>(&header), sizeof(header));
 
   {
-    absl::MutexLock lock(&queue_mutex_);
+    absl::MutexLock lock(queue_mutex_);
     if (!outgoing_queue_.empty()) {
       outgoing_queue_.emplace_back(header_bytes, message);
       return true;
@@ -196,7 +196,7 @@ bool SocketTransport::Send(Message message) {
   // Ensure the I/O loop is restarted at least once after the outgoing queue is
   // modified, since it only watches for non-blocking writability if the queue
   // is non-empty.
-  absl::MutexLock lock(&notify_mutex_);
+  absl::MutexLock lock(notify_mutex_);
   WakeIOThread();
   return true;
 }
@@ -264,7 +264,7 @@ void SocketTransport::RunIOThreadForTransport(Ref<SocketTransport> transport) {
 
   std::function<void()> shutdown_callback;
   {
-    absl::MutexLock lock(&transport->notify_mutex_);
+    absl::MutexLock lock(transport->notify_mutex_);
     shutdown_callback = std::move(transport->shutdown_callback_);
     transport->is_io_thread_done_ = true;
   }
@@ -303,7 +303,7 @@ void SocketTransport::RunIOThread() {
     }
 
     if (poll_fds[kNotifyFdIndex].revents & POLLIN) {
-      absl::MutexLock lock(&notify_mutex_);
+      absl::MutexLock lock(notify_mutex_);
       ClearIOThreadSignal();
       if (shutdown_callback_) {
         return;
@@ -367,7 +367,7 @@ void SocketTransport::RunIOThread() {
 }
 
 bool SocketTransport::IsOutgoingQueueEmpty() {
-  absl::MutexLock lock(&queue_mutex_);
+  absl::MutexLock lock(queue_mutex_);
   return outgoing_queue_.empty();
 }
 
@@ -442,7 +442,7 @@ void SocketTransport::TryFlushingOutgoingQueue() {
     for (;; ++i) {
       Message m;
       {
-        absl::MutexLock lock(&queue_mutex_);
+        absl::MutexLock lock(queue_mutex_);
         if (i >= outgoing_queue_.size()) {
           break;
         }
@@ -458,13 +458,13 @@ void SocketTransport::TryFlushingOutgoingQueue() {
 
       if (*bytes_sent < m.data.size()) {
         // Still at least partially blocked.
-        absl::MutexLock lock(&queue_mutex_);
+        absl::MutexLock lock(queue_mutex_);
         outgoing_queue_[i] = DeferredMessage({}, m);
         break;
       }
     }
 
-    absl::MutexLock lock(&queue_mutex_);
+    absl::MutexLock lock(queue_mutex_);
     if (i == outgoing_queue_.size()) {
       // Finished!
       outgoing_queue_.clear();

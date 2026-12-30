@@ -24,7 +24,7 @@ Fragment BufferPool::GetFragment(const FragmentDescriptor& descriptor) {
     return {};
   }
 
-  absl::MutexLock lock(&mutex_);
+  absl::MutexLock lock(mutex_);
   auto it = mappings_.find(descriptor.buffer_id());
   if (it == mappings_.end()) {
     return Fragment::PendingFromDescriptor(descriptor);
@@ -68,7 +68,7 @@ bool BufferPool::AddBlockBuffer(
 
   std::vector<WaitForBufferCallback> callbacks;
   {
-    absl::MutexLock lock(&mutex_);
+    absl::MutexLock lock(mutex_);
     auto [it, inserted] = mappings_.insert({id, std::move(mapping)});
     if (!inserted) {
       return false;
@@ -103,7 +103,7 @@ bool BufferPool::AddBlockBuffer(
 size_t BufferPool::GetTotalBlockCapacity(size_t block_size) {
   BlockAllocatorPool* pool;
   {
-    absl::MutexLock lock(&mutex_);
+    absl::MutexLock lock(mutex_);
     auto it = block_allocator_pools_.find(block_size);
     if (it == block_allocator_pools_.end()) {
       return 0;
@@ -120,7 +120,7 @@ Fragment BufferPool::AllocateBlock(size_t block_size) {
 
   BlockAllocatorPool* pool;
   {
-    absl::MutexLock lock(&mutex_);
+    absl::MutexLock lock(mutex_);
     auto it = block_allocator_pools_.lower_bound(block_size);
     if (it == block_allocator_pools_.end()) {
       metrics::RecordAllocateBlockResult(
@@ -154,7 +154,7 @@ Fragment BufferPool::AllocateBlockBestEffort(size_t preferred_block_size) {
   BlockAllocatorPoolMap::iterator pool_iter;
   BlockAllocatorPool* pool;
   {
-    absl::MutexLock lock(&mutex_);
+    absl::MutexLock lock(mutex_);
     if (block_allocator_pools_.empty()) {
       return {};
     }
@@ -173,7 +173,7 @@ Fragment BufferPool::AllocateBlockBestEffort(size_t preferred_block_size) {
       return fragment;
     }
 
-    absl::MutexLock lock(&mutex_);
+    absl::MutexLock lock(mutex_);
     if (pool_iter == block_allocator_pools_.begin()) {
       return {};
     }
@@ -188,7 +188,7 @@ Fragment BufferPool::AllocateBlockBestEffort(size_t preferred_block_size) {
 bool BufferPool::FreeBlock(const Fragment& fragment) {
   BlockAllocatorPool* pool;
   {
-    absl::MutexLock lock(&mutex_);
+    absl::MutexLock lock(mutex_);
     auto it = block_allocator_pools_.find(fragment.size());
     if (it == block_allocator_pools_.end()) {
       return false;
@@ -203,7 +203,7 @@ bool BufferPool::FreeBlock(const Fragment& fragment) {
 void BufferPool::WaitForBufferAsync(BufferId id,
                                     WaitForBufferCallback callback) {
   {
-    absl::MutexLock lock(&mutex_);
+    absl::MutexLock lock(mutex_);
     auto it = mappings_.find(id);
     if (it == mappings_.end()) {
       buffer_callbacks_[id].push_back(std::move(callback));
@@ -218,7 +218,7 @@ void BufferPool::DropPendingBufferCallbacks() {
   // Dropping callbacks may have side-effects, so do it outside of a lock.
   BufferCallbackMap buffer_callbacks;
   {
-    absl::MutexLock lock(&mutex_);
+    absl::MutexLock lock(mutex_);
     buffer_callbacks.swap(buffer_callbacks_);
   }
 }

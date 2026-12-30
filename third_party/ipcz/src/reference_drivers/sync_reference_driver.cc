@@ -64,7 +64,7 @@ class TransportWrapper : public RefCounted<TransportWrapper> {
                 absl::Span<const uint8_t> data = {},
                 absl::Span<const IpczDriverHandle> handles = {}) {
     {
-      absl::MutexLock lock(&mutex_);
+      absl::MutexLock lock(mutex_);
       if (in_notification_) {
         DeferredNotification notification = {.flags = flags};
         if (!data.empty()) {
@@ -89,7 +89,7 @@ class TransportWrapper : public RefCounted<TransportWrapper> {
     for (;;) {
       std::vector<DeferredNotification> notifications;
       {
-        absl::MutexLock lock(&mutex_);
+        absl::MutexLock lock(mutex_);
         if (deferred_notifications_.empty()) {
           in_notification_ = false;
           return;
@@ -163,7 +163,7 @@ class InProcessTransport
     Ref<InProcessTransport> peer;
     std::vector<SavedMessage> saved_messages;
     {
-      absl::MutexLock lock(&mutex_);
+      absl::MutexLock lock(mutex_);
       peer = std::move(peer_);
       saved_messages = std::move(saved_messages_);
     }
@@ -183,7 +183,7 @@ class InProcessTransport
   }
 
   void SetPeer(Ref<InProcessTransport> peer) {
-    absl::MutexLock lock(&mutex_);
+    absl::MutexLock lock(mutex_);
     ABSL_ASSERT(peer && !peer_);
     peer_ = std::move(peer);
   }
@@ -194,7 +194,7 @@ class InProcessTransport
         MakeRefCounted<TransportWrapper>(transport, activity_handler);
     Ref<InProcessTransport> peer;
     {
-      absl::MutexLock lock(&mutex_);
+      absl::MutexLock lock(mutex_);
       ABSL_ASSERT(!transport_);
       if (!peer_closed_) {
         transport_ = std::move(new_transport);
@@ -222,7 +222,7 @@ class InProcessTransport
   void Deactivate() {
     Ref<TransportWrapper> transport;
     {
-      absl::MutexLock lock(&mutex_);
+      absl::MutexLock lock(mutex_);
 
       // NOTE: Dropping this reference may in turn lead to ipcz dropping its own
       // last reference to `this`, so we must be careful not hold `mutex_` when
@@ -236,7 +236,7 @@ class InProcessTransport
     Ref<InProcessTransport> peer;
     Ref<TransportWrapper> peer_transport;
     {
-      absl::MutexLock lock(&mutex_);
+      absl::MutexLock lock(mutex_);
       if (!peer_active_) {
         SavedMessage message;
         message.data = std::vector<uint8_t>(data.begin(), data.end());
@@ -251,7 +251,7 @@ class InProcessTransport
     }
 
     {
-      absl::MutexLock lock(&peer->mutex_);
+      absl::MutexLock lock(peer->mutex_);
       peer_transport = peer->transport_;
     }
 
@@ -271,7 +271,7 @@ class InProcessTransport
       Ref<InProcessTransport> peer;
       std::vector<SavedMessage> saved_messages;
       {
-        absl::MutexLock lock(&mutex_);
+        absl::MutexLock lock(mutex_);
         ABSL_ASSERT(!peer_active_);
         if (saved_messages_.empty()) {
           peer_active_ = true;
@@ -286,7 +286,7 @@ class InProcessTransport
 
       Ref<TransportWrapper> peer_transport;
       {
-        absl::MutexLock lock(&peer->mutex_);
+        absl::MutexLock lock(peer->mutex_);
         peer_transport = peer->transport_;
       }
 
@@ -308,7 +308,7 @@ class InProcessTransport
   void OnPeerClosed() {
     Ref<TransportWrapper> transport;
     {
-      absl::MutexLock lock(&mutex_);
+      absl::MutexLock lock(mutex_);
       transport = std::move(transport_);
       peer_closed_ = true;
     }

@@ -28,12 +28,12 @@ class TrackedObjectSet {
   ~TrackedObjectSet() = default;
 
   void Add(APIObject* object) {
-    absl::MutexLock lock(&mutex_);
+    absl::MutexLock lock(mutex_);
     tracked_objects_.insert(reinterpret_cast<uintptr_t>(object));
   }
 
   void Remove(APIObject* object) {
-    absl::MutexLock lock(&mutex_);
+    absl::MutexLock lock(mutex_);
     tracked_objects_.erase(reinterpret_cast<uintptr_t>(object));
   }
 

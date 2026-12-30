@@ -96,7 +96,7 @@ NodeLink::NodeLink(Ref<Node> node,
 }
 
 NodeLink::~NodeLink() {
-  absl::MutexLock lock(&mutex_);
+  absl::MutexLock lock(mutex_);
   ABSL_HARDENING_ASSERT(activation_state_ != kActive);
 }
 
@@ -105,7 +105,7 @@ void NodeLink::Activate() {
   memory_->SetNodeLink(WrapRefCounted(this));
 
   {
-    absl::MutexLock lock(&mutex_);
+    absl::MutexLock lock(mutex_);
     ABSL_ASSERT(activation_state_ == kNeverActivated);
     activation_state_ = kActive;
   }
@@ -122,7 +122,7 @@ Ref<RemoteRouterLink> NodeLink::AddRemoteRouterLink(
   auto link = RemoteRouterLink::Create(WrapRefCounted(this), sublink,
                                        std::move(link_state), type, side);
 
-  absl::MutexLock lock(&mutex_);
+  absl::MutexLock lock(mutex_);
   if (activation_state_ == kDeactivated) {
     // We don't bind new RemoteRouterLinks once we've been deactivated, lest we
     // incur leaky NodeLink references.
@@ -141,14 +141,14 @@ Ref<RemoteRouterLink> NodeLink::AddRemoteRouterLink(
 }
 
 void NodeLink::RemoveRemoteRouterLink(SublinkId sublink) {
-  absl::MutexLock lock(&mutex_);
+  absl::MutexLock lock(mutex_);
   DVLOG(4) << "Removing RemoteRouterLink for sublink " << sublink;
   sublinks_.erase(sublink);
   deleted_sublinks_.Insert(sublink);
 }
 
 std::optional<NodeLink::Sublink> NodeLink::GetSublink(SublinkId sublink) {
-  absl::MutexLock lock(&mutex_);
+  absl::MutexLock lock(mutex_);
   auto it = sublinks_.find(sublink);
   if (it == sublinks_.end()) {
     return std::nullopt;
@@ -157,7 +157,7 @@ std::optional<NodeLink::Sublink> NodeLink::GetSublink(SublinkId sublink) {
 }
 
 Ref<Router> NodeLink::GetRouter(SublinkId sublink) {
-  absl::MutexLock lock(&mutex_);
+  absl::MutexLock lock(mutex_);
   auto it = sublinks_.find(sublink);
   if (it == sublinks_.end()) {
     return nullptr;
@@ -221,7 +221,7 @@ void NodeLink::ReferNonBroker(Ref<DriverTransport> transport,
 
   uint64_t referral_id;
   {
-    absl::MutexLock lock(&mutex_);
+    absl::MutexLock lock(mutex_);
     for (;;) {
       referral_id = next_referral_id_++;
       auto [it, inserted] =
@@ -259,7 +259,7 @@ void NodeLink::AcceptBypassLink(
 void NodeLink::RequestMemory(size_t size, RequestMemoryCallback callback) {
   const uint32_t size32 = base::checked_cast<uint32_t>(size);
   {
-    absl::MutexLock lock(&mutex_);
+    absl::MutexLock lock(mutex_);
     pending_memory_requests_[size32].push_back(std::move(callback));
   }
 
@@ -318,7 +318,7 @@ bool NodeLink::DispatchRelayedMessage(msg::AcceptRelayedMessage& accept) {
 
 void NodeLink::Deactivate() {
   {
-    absl::MutexLock lock(&mutex_);
+    absl::MutexLock lock(mutex_);
     if (activation_state_ != kActive) {
       return;
     }
@@ -349,19 +349,19 @@ void NodeLink::Transmit(Message& message) {
 }
 
 size_t NodeLink::DeletedSublinkCountForTesting() {
-  absl::MutexLock lock(&mutex_);
+  absl::MutexLock lock(mutex_);
   return deleted_sublinks_.Size();
 }
 
 size_t NodeLink::EarlyParcelCountForTesting() {
-  absl::MutexLock lock(&mutex_);
+  absl::MutexLock lock(mutex_);
   return early_parcels_for_sublink_.size();
 }
 
 void NodeLink::AcceptEarlyParcelsForSublink(SublinkId sublink_id) {
   std::vector<std::unique_ptr<Parcel>> early_parcels;
   {
-    absl::MutexLock lock(&mutex_);
+    absl::MutexLock lock(mutex_);
     auto it = early_parcels_for_sublink_.find(sublink_id);
     if (it != early_parcels_for_sublink_.end()) {
       early_parcels.swap(it->second);
@@ -418,7 +418,7 @@ bool NodeLink::OnNonBrokerReferralAccepted(
 
   ReferralCallback callback;
   {
-    absl::MutexLock lock(&mutex_);
+    absl::MutexLock lock(mutex_);
     auto it = pending_referrals_.find(accepted.v0()->referral_id);
     if (it == pending_referrals_.end()) {
       return false;
@@ -463,7 +463,7 @@ bool NodeLink::OnNonBrokerReferralRejected(
 
   ReferralCallback callback;
   {
-    absl::MutexLock lock(&mutex_);
+    absl::MutexLock lock(mutex_);
     auto it = pending_referrals_.find(rejected.v0()->referral_id);
     if (it == pending_referrals_.end()) {
       return false;
@@ -822,7 +822,7 @@ bool NodeLink::OnProvideMemory(msg::ProvideMemory& provide) {
   DriverMemory memory(provide.TakeDriverObject(provide.v0()->buffer));
   RequestMemoryCallback callback;
   {
-    absl::MutexLock lock(&mutex_);
+    absl::MutexLock lock(mutex_);
     auto it = pending_memory_requests_.find(provide.v0()->size);
     if (it == pending_memory_requests_.end()) {
       return false;
@@ -869,7 +869,7 @@ void NodeLink::HandleTransportError() {
   ReferralCallbackMap pending_referrals;
   SublinkEarlyParcelsMap early_parcels_for_sublink;
   {
-    absl::MutexLock lock(&mutex_);
+    absl::MutexLock lock(mutex_);
     sublinks.swap(sublinks_);
     deleted_sublinks_.Clear();
     early_parcels_for_sublink_.swap(early_parcels_for_sublink);
@@ -928,7 +928,7 @@ bool NodeLink::AcceptParcelWithoutDriverObjects(
   const auto key = std::make_tuple(for_sublink, parcel->sequence_number());
   std::unique_ptr<Parcel> parcel_with_driver_objects;
   {
-    absl::MutexLock lock(&mutex_);
+    absl::MutexLock lock(mutex_);
 
     // Note that `parcel` is not actually moved here unless try_emplace
     // succeeds.
@@ -950,7 +950,7 @@ bool NodeLink::AcceptParcelDriverObjects(SublinkId for_sublink,
   const auto key = std::make_tuple(for_sublink, parcel->sequence_number());
   std::unique_ptr<Parcel> parcel_without_driver_objects;
   {
-    absl::MutexLock lock(&mutex_);
+    absl::MutexLock lock(mutex_);
     auto [it, inserted] = partial_parcels_.try_emplace(key, std::move(parcel));
     if (inserted) {
       return true;
@@ -1005,7 +1005,7 @@ bool NodeLink::AcceptCompleteParcel(SublinkId for_sublink,
                                     std::unique_ptr<Parcel> parcel) {
   const std::optional<Sublink> sublink = GetSublink(for_sublink);
   if (!sublink) {
-    absl::MutexLock lock(&mutex_);
+    absl::MutexLock lock(mutex_);
     if (!deleted_sublinks_.Contains(for_sublink)) {
       DVLOG(4) << "Queuing " << parcel->Describe() << " at "
                << local_node_name_.ToString() << ", arriving from "
@@ -1022,7 +1022,7 @@ bool NodeLink::AcceptCompleteParcel(SublinkId for_sublink,
   const size_t num_subparcels = parcel->num_subparcels();
   if (num_subparcels > 1) {
     auto key = std::make_tuple(for_sublink, parcel->sequence_number());
-    absl::MutexLock lock(&mutex_);
+    absl::MutexLock lock(mutex_);
     auto [it, inserted] =
         subparcel_trackers_.try_emplace(key, SubparcelTracker{});
     SubparcelTracker& tracker = it->second;

@@ -43,7 +43,7 @@ class MultiprocessTransport
     ipcz_transport_ = transport;
     activity_handler_ = activity_handler;
 
-    absl::MutexLock lock(&transport_mutex_);
+    absl::MutexLock lock(transport_mutex_);
     transport_->Activate(
         [transport = WrapRefCounted(this)](SocketTransport::Message message) {
           return transport->OnMessage(message);
@@ -54,7 +54,7 @@ class MultiprocessTransport
   void Deactivate() {
     Ref<SocketTransport> transport;
     {
-      absl::MutexLock lock(&transport_mutex_);
+      absl::MutexLock lock(transport_mutex_);
       transport = std::move(transport_);
     }
 
@@ -78,7 +78,7 @@ class MultiprocessTransport
     }
 
     {
-      absl::MutexLock lock(&transport_mutex_);
+      absl::MutexLock lock(transport_mutex_);
       if (transport_) {
         transport_->Send({data, absl::MakeSpan(descriptors)});
         return IPCZ_RESULT_OK;
@@ -90,7 +90,7 @@ class MultiprocessTransport
 
   FileDescriptor TakeDescriptor() {
     ABSL_ASSERT(!was_activated_);
-    absl::MutexLock lock(&transport_mutex_);
+    absl::MutexLock lock(transport_mutex_);
     return transport_->TakeDescriptor();
   }
 

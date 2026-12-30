@@ -82,7 +82,7 @@ void RemoteRouterLink::SetLinkState(FragmentRef<RouterLinkState> state) {
 
   std::vector<std::function<void()>> callbacks;
   {
-    absl::MutexLock lock(&mutex_);
+    absl::MutexLock lock(mutex_);
     // This store-release is balanced by a load-acquire in GetLinkState().
     link_state_.store(link_state_fragment_.get(), std::memory_order_release);
     link_state_callbacks_.swap(callbacks);
@@ -112,7 +112,7 @@ RouterLinkState* RemoteRouterLink::GetLinkState() const {
 
 void RemoteRouterLink::WaitForLinkStateAsync(std::function<void()> callback) {
   {
-    absl::MutexLock lock(&mutex_);
+    absl::MutexLock lock(mutex_);
     if (!link_state_.load(std::memory_order_relaxed)) {
       link_state_callbacks_.push_back(std::move(callback));
       return;

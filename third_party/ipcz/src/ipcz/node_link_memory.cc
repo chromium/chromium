@@ -219,7 +219,7 @@ NodeLinkMemory::~NodeLinkMemory() = default;
 void NodeLinkMemory::SetNodeLink(Ref<NodeLink> link) {
   std::vector<size_t> block_sizes_needed;
   {
-    absl::MutexLock lock(&mutex_);
+    absl::MutexLock lock(mutex_);
     node_link_ = std::move(link);
     if (!node_link_ || capacity_callbacks_.empty()) {
       return;
@@ -492,7 +492,7 @@ void NodeLinkMemory::MaybeExpandParcelBlockCapacity(size_t block_size) {
 
   Ref<NodeLink> link;
   {
-    absl::MutexLock lock(&mutex_);
+    absl::MutexLock lock(mutex_);
     if (!CanExpandBlockCapacityLocked(block_size)) {
       return;
     }
@@ -538,7 +538,7 @@ void NodeLinkMemory::RequestBlockCapacity(
     RequestBlockCapacityCallback callback) {
   Ref<NodeLink> link;
   {
-    absl::MutexLock lock(&mutex_);
+    absl::MutexLock lock(mutex_);
     link = StartCapacityRequestLocked(block_size, std::move(callback));
   }
 
@@ -612,7 +612,7 @@ void NodeLinkMemory::OnCapacityRequestComplete(size_t block_size,
 
   CapacityCallbackList callbacks;
   {
-    absl::MutexLock lock(&mutex_);
+    absl::MutexLock lock(mutex_);
     auto it = capacity_callbacks_.find(block_size);
     if (it == capacity_callbacks_.end()) {
       return;

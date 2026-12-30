@@ -58,7 +58,7 @@ class AsyncTransport : public ObjectImpl<AsyncTransport, Object::kTransport> {
   }
 
   void Activate(IpczHandle transport, IpczTransportActivityHandler handler) {
-    absl::MutexLock lock(&mutex_);
+    absl::MutexLock lock(mutex_);
     transport_ = transport;
     handler_ = handler;
     active_ = true;
@@ -69,7 +69,7 @@ class AsyncTransport : public ObjectImpl<AsyncTransport, Object::kTransport> {
   void Deactivate() {
     std::unique_ptr<std::thread> task_thread_to_join;
     {
-      absl::MutexLock lock(&mutex_);
+      absl::MutexLock lock(mutex_);
       // Join the task thread if we're not on it; otherwise detach it.
       // Detachment is safe: the thread owns a ref to `this` as long as it's
       // running, and it will terminate very soon after deactivation.
@@ -128,7 +128,7 @@ class AsyncTransport : public ObjectImpl<AsyncTransport, Object::kTransport> {
   };
 
   void PostTask(Task task) {
-    absl::MutexLock lock(&mutex_);
+    absl::MutexLock lock(mutex_);
     tasks_.push_back(std::move(task));
     NotifyTaskThread();
   }
@@ -143,7 +143,7 @@ class AsyncTransport : public ObjectImpl<AsyncTransport, Object::kTransport> {
       std::vector<Task> tasks;
       absl::Notification* wait_for_task = nullptr;
       {
-        absl::MutexLock lock(&mutex_);
+        absl::MutexLock lock(mutex_);
         if (!active_) {
           return;
         }
@@ -155,7 +155,7 @@ class AsyncTransport : public ObjectImpl<AsyncTransport, Object::kTransport> {
 
       if (wait_for_task) {
         wait_for_task->WaitForNotification();
-        absl::MutexLock lock(&mutex_);
+        absl::MutexLock lock(mutex_);
         wait_for_task_ = std::make_unique<absl::Notification>();
         continue;
       }

@@ -15,14 +15,14 @@ BlockAllocatorPool::BlockAllocatorPool() = default;
 BlockAllocatorPool::~BlockAllocatorPool() = default;
 
 size_t BlockAllocatorPool::GetCapacity() {
-  absl::MutexLock lock(&mutex_);
+  absl::MutexLock lock(mutex_);
   return capacity_;
 }
 
 bool BlockAllocatorPool::Add(BufferId buffer_id,
                              absl::Span<uint8_t> buffer_memory,
                              const BlockAllocator& allocator) {
-  absl::MutexLock lock(&mutex_);
+  absl::MutexLock lock(mutex_);
   Entry* previous_tail = nullptr;
   Entry* new_entry;
   if (!entries_.empty()) {
@@ -108,7 +108,7 @@ Fragment BlockAllocatorPool::Allocate() {
 bool BlockAllocatorPool::Free(const Fragment& fragment) {
   Entry* entry;
   {
-    absl::MutexLock lock(&mutex_);
+    absl::MutexLock lock(mutex_);
     auto it = entry_map_.find(fragment.buffer_id());
     if (it == entry_map_.end()) {
       DLOG(ERROR) << "Invalid Free() call on BlockAllocatorPool";

@@ -150,12 +150,12 @@ IpczResult Node::ConnectNode(IpczDriverHandle driver_transport,
 }
 
 NodeName Node::GetAssignedName() {
-  absl::MutexLock lock(&mutex_);
+  absl::MutexLock lock(mutex_);
   return assigned_name_;
 }
 
 Ref<NodeLink> Node::GetBrokerLink() {
-  absl::MutexLock lock(&mutex_);
+  absl::MutexLock lock(mutex_);
   return broker_link_;
 }
 
@@ -163,7 +163,7 @@ bool Node::AddConnection(const NodeName& remote_node_name,
                          Connection connection) {
   std::vector<BrokerLinkCallback> callbacks;
   {
-    absl::MutexLock lock(&mutex_);
+    absl::MutexLock lock(mutex_);
     for (;;) {
       auto it = connections_.find(remote_node_name);
       if (it == connections_.end()) {
@@ -207,7 +207,7 @@ bool Node::AddConnection(const NodeName& remote_node_name,
 }
 
 std::optional<Node::Connection> Node::GetConnection(const NodeName& name) {
-  absl::MutexLock lock(&mutex_);
+  absl::MutexLock lock(mutex_);
   auto it = connections_.find(name);
   if (it == connections_.end()) {
     return std::nullopt;
@@ -216,7 +216,7 @@ std::optional<Node::Connection> Node::GetConnection(const NodeName& name) {
 }
 
 Ref<NodeLink> Node::GetLink(const NodeName& name) {
-  absl::MutexLock lock(&mutex_);
+  absl::MutexLock lock(mutex_);
   auto it = connections_.find(name);
   if (it == connections_.end()) {
     return nullptr;
@@ -233,7 +233,7 @@ NodeName Node::GenerateRandomName() const {
 }
 
 void Node::SetAllocationDelegate(Ref<NodeLink> link) {
-  absl::MutexLock lock(&mutex_);
+  absl::MutexLock lock(mutex_);
   allocation_delegate_link_ = std::move(link);
 }
 
@@ -241,7 +241,7 @@ void Node::AllocateSharedMemory(size_t size,
                                 AllocateSharedMemoryCallback callback) {
   Ref<NodeLink> delegate;
   {
-    absl::MutexLock lock(&mutex_);
+    absl::MutexLock lock(mutex_);
     delegate = allocation_delegate_link_;
   }
 
@@ -256,7 +256,7 @@ void Node::EstablishLink(const NodeName& name, EstablishLinkCallback callback) {
   Ref<NodeLink> existing_link;
   absl::InlinedVector<Ref<NodeLink>, 2> brokers_to_query;
   {
-    absl::MutexLock lock(&mutex_);
+    absl::MutexLock lock(mutex_);
     auto it = connections_.find(name);
     if (it != connections_.end()) {
       existing_link = it->second.link;
@@ -387,7 +387,7 @@ void Node::AcceptIntroduction(NodeLink& from_node_link,
 
   std::unique_ptr<PendingIntroduction> pending_introduction;
   {
-    absl::MutexLock lock(&mutex_);
+    absl::MutexLock lock(mutex_);
     if (type_ == Type::kNormal && !broker_link_) {
       // If we've lost our broker connection, we should ignore any further
       // introductions that arrive.
@@ -429,7 +429,7 @@ void Node::NotifyIntroductionFailed(NodeLink& from_broker,
                                     const NodeName& name) {
   std::unique_ptr<PendingIntroduction> failed_introduction;
   {
-    absl::MutexLock lock(&mutex_);
+    absl::MutexLock lock(mutex_);
     auto it = pending_introductions_.find(name);
     if (it == pending_introductions_.end()) {
       return;
@@ -479,7 +479,7 @@ void Node::DropConnection(const NodeLink& connection_link) {
   std::vector<NodeName> pending_introductions;
   bool lost_broker = false;
   {
-    absl::MutexLock lock(&mutex_);
+    absl::MutexLock lock(mutex_);
     auto it = connections_.find(connection_link.remote_node_name());
     if (it == connections_.end() || it->second.link != &connection_link) {
       return;
@@ -527,7 +527,7 @@ void Node::DropConnection(const NodeLink& connection_link) {
 void Node::WaitForBrokerLinkAsync(BrokerLinkCallback callback) {
   Ref<NodeLink> broker_link;
   {
-    absl::MutexLock lock(&mutex_);
+    absl::MutexLock lock(mutex_);
     if (!broker_link_) {
       broker_link_callbacks_.push_back(std::move(callback));
       return;
@@ -589,7 +589,7 @@ void Node::ShutDown() {
   ConnectionMap connections;
   std::vector<BrokerLinkCallback> broker_link_callbacks;
   {
-    absl::MutexLock lock(&mutex_);
+    absl::MutexLock lock(mutex_);
     connections_.swap(connections);
     broker_link_.reset();
     broker_link_callbacks.swap(broker_link_callbacks_);
@@ -608,7 +608,7 @@ void Node::ShutDown() {
 void Node::CancelAllIntroductions() {
   PendingIntroductionMap introductions;
   {
-    absl::MutexLock lock(&mutex_);
+    absl::MutexLock lock(mutex_);
     introductions.swap(pending_introductions_);
   }
   for (auto& [name, intro] : introductions) {
@@ -624,7 +624,7 @@ void Node::IntroduceRemoteNodes(NodeLink& first, NodeLink& second) {
                        ? IntroductionKey(first_name, second_name)
                        : IntroductionKey(second_name, first_name);
   {
-    absl::MutexLock lock(&mutex_);
+    absl::MutexLock lock(mutex_);
     auto [it, inserted] = in_progress_introductions_.insert(key);
     if (!inserted) {
       return;
@@ -632,7 +632,7 @@ void Node::IntroduceRemoteNodes(NodeLink& first, NodeLink& second) {
   }
 
   const absl::Cleanup remove_intro_key = [this, &key] {
-    absl::MutexLock lock(&mutex_);
+    absl::MutexLock lock(mutex_);
     in_progress_introductions_.erase(key);
   };
 

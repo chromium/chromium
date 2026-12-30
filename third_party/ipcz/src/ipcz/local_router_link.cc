@@ -42,7 +42,7 @@ class LocalRouterLink::SharedState
   // return null if the Router in question has been deactivated, for example due
   // to the application closing the Router's controlling portal.
   Ref<Router> GetRouter(LinkSide side) {
-    absl::MutexLock lock(&mutex_);
+    absl::MutexLock lock(mutex_);
     switch (side.value()) {
       case LinkSide::kA:
         return router_a_;
@@ -53,7 +53,7 @@ class LocalRouterLink::SharedState
   }
 
   void Deactivate(LinkSide side) {
-    absl::MutexLock lock(&mutex_);
+    absl::MutexLock lock(mutex_);
     switch (side.value()) {
       case LinkSide::kA:
         router_a_.reset();
