@@ -95,7 +95,7 @@ export {PdfViewerPrivateProxyImpl} from './pdf_viewer_private_proxy.js';
 export type {PdfViewerPrivateProxy} from './pdf_viewer_private_proxy.js';
 // </if>
 // <if expr="enable_pdf_ink2">
-export {convertRotatedCoordinates, pageToScreenCoordinates, screenToPageCoordinates} from './ink_annotation_utils.js';
+export {convertRotatedCoordinates, getClampedLocation, pageToScreenCoordinates, screenToPageCoordinates} from './ink_annotation_utils.js';
 export {colorsEqual, hexToColor} from './pdf_viewer_utils.js';
 // </if>
 export {shouldIgnoreKeyEvents} from './pdf_viewer_utils.js';

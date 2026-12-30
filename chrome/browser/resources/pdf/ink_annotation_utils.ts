@@ -4,8 +4,8 @@
 
 import {assertNotReached} from 'chrome://resources/js/assert.js';
 
-import type {AnnotationRect} from './constants.js';
-import type {Viewport} from './viewport.js';
+import type {AnnotationRect, Point} from './constants.js';
+import type {Viewport, ViewportRect} from './viewport.js';
 
 /**
  * Converts `rect` from `oldRotations` clockwise rotations to `newRotations`
@@ -138,5 +138,20 @@ export function screenToPageCoordinates(
     locationX: noRotation.locationX / zoom,
     locationY: noRotation.locationY / zoom,
     width: noRotation.width / zoom,
+  };
+}
+
+/**
+ * Clamps a top-left `location` so a box of size `width` x `height` stays
+ * within `pageDimensions`.
+ */
+export function getClampedLocation(
+    location: Point, width: number, height: number,
+    pageDimensions: ViewportRect): Point {
+  const maxX = pageDimensions.x + pageDimensions.width - width;
+  const maxY = pageDimensions.y + pageDimensions.height - height;
+  return {
+    x: Math.max(pageDimensions.x, Math.min(location.x, maxX)),
+    y: Math.max(pageDimensions.y, Math.min(location.y, maxY)),
   };
 }

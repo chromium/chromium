@@ -8,7 +8,7 @@ import {PromiseResolver} from 'chrome://resources/js/promise_resolver.js';
 import type {AnnotationBrush, AnnotationRect, Color, Point, TextAnnotation, TextAnnotationMessageData, TextAttributes, TextStyles} from './constants.js';
 import {AnnotationBrushType, TextAlignment, TextAnnotationSource, TextStyle, TextTypeface} from './constants.js';
 import {PluginController, PluginControllerEventType} from './controller.js';
-import {pageToScreenCoordinates, screenToPageCoordinates} from './ink_annotation_utils.js';
+import {getClampedLocation, pageToScreenCoordinates, screenToPageCoordinates} from './ink_annotation_utils.js';
 import {colorsEqual} from './pdf_viewer_utils.js';
 import {UndoRedoStack} from './undo_redo_stack.js';
 import type {Viewport, ViewportRect} from './viewport.js';
@@ -29,17 +29,6 @@ export function stylesEqual(style1: TextStyles, style2: TextStyles): boolean {
   return style1.bold === style2.bold && style1.italic === style2.italic &&
       style1.strikethrough === style2.strikethrough &&
       style1.underline === style2.underline;
-}
-
-function getClampedLocation(
-    location: Point, width: number, height: number,
-    pageDimensions: ViewportRect): Point {
-  const maxX = pageDimensions.x + pageDimensions.width - width;
-  const maxY = pageDimensions.y + pageDimensions.height - height;
-  return {
-    x: Math.max(pageDimensions.x, Math.min(location.x, maxX)),
-    y: Math.max(pageDimensions.y, Math.min(location.y, maxY)),
-  };
 }
 
 export class Ink2Manager extends EventTarget {

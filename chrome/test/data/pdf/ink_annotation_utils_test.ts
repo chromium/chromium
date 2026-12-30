@@ -3,7 +3,7 @@
 // found in the LICENSE file.
 
 import type {AnnotationRect, Viewport} from 'chrome-extension://mhjfbmdgcfjbbpaeojofohoefgiehjai/pdf_viewer_wrapper.js';
-import {convertRotatedCoordinates, pageToScreenCoordinates, screenToPageCoordinates} from 'chrome-extension://mhjfbmdgcfjbbpaeojofohoefgiehjai/pdf_viewer_wrapper.js';
+import {convertRotatedCoordinates, getClampedLocation, pageToScreenCoordinates, screenToPageCoordinates} from 'chrome-extension://mhjfbmdgcfjbbpaeojofohoefgiehjai/pdf_viewer_wrapper.js';
 
 import {assertDeepEquals, MockDocumentDimensions, setUpInkTestContext} from './test_util.js';
 
@@ -123,6 +123,17 @@ chrome.test.runTests([
         screenToPageCoordinates(0, screenRect3, viewport);
     assertDeepEquals(pageRect, calculatedPageRect3);
 
+    chrome.test.succeed();
+  },
+
+  function testGetClampedLocation() {
+    const page = {x: 10, y: 20, width: 200, height: 100};
+    assertDeepEquals(
+        {x: 10, y: 20}, getClampedLocation({x: -5, y: 5}, 40, 30, page));
+    assertDeepEquals(
+        {x: 170, y: 90}, getClampedLocation({x: 190, y: 115}, 40, 30, page));
+    assertDeepEquals(
+        {x: 50, y: 60}, getClampedLocation({x: 50, y: 60}, 40, 30, page));
     chrome.test.succeed();
   },
 ]);
