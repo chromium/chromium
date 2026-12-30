@@ -373,25 +373,28 @@ public class VoiceRecognitionIntentHandler {
                     }
 
                     boolean stopped =
-                            VoicePlateIntegration.getInstance().isVoiceSearchStopped(data);
+                            ignoreRecognizerConfidence
+                                    && VoicePlateIntegration.getInstance()
+                                            .isVoiceSearchStopped(data);
                     List<VoiceResult> results =
                             convertBundleToVoiceResults(
                                     data.getExtras(),
                                     ignoreRecognizerConfidence
                                             ? (stopped ? MIN_CONFIDENCE : MAX_CONFIDENCE)
                                             : null);
-                    if (results == null || results.isEmpty()) {
-                        recordVoiceSearchResult(/* result= */ false);
+                    if (results == null
+                            || results.isEmpty()
+                            || TextUtils.isEmpty(results.get(0).getMatch())) {
+                        if (stopped) {
+                            recordVoiceSearchDismissedEvent(source);
+                        } else {
+                            recordVoiceSearchResult(/* result= */ false);
+                        }
                         callback.onCanceled();
                         return;
                     }
 
                     VoiceResult topResult = results.get(0);
-                    if (TextUtils.isEmpty(topResult.getMatch())) {
-                        recordVoiceSearchResult(/* result= */ false);
-                        callback.onCanceled();
-                        return;
-                    }
 
                     recordVoiceSearchResult(/* result= */ true);
                     // Forced confidence is synthetic; only record what the recognizer reported.

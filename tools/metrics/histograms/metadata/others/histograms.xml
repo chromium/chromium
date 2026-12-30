@@ -6205,7 +6205,9 @@ regressions. -->
   <owner>chrome-language@google.com</owner>
   <summary>
     Android: The source of a dismissed voice search, such as omnibox or NTP.
-    This is recorded after the dismissed intent returns to Chrome.
+    This is recorded after the dismissed intent returns to Chrome. Starting in
+    M161, a Voice Plate session stopped with an empty transcript is also
+    recorded here instead of VoiceInteraction.VoiceSearchResult=false.
 
     Warning: this histogram was expired from 2026-06-08 to 2026-12-23; data may
     be missing.
@@ -6266,7 +6268,9 @@ regressions. -->
   <owner>chrome-language@google.com</owner>
   <summary>
     Android: Records whether the voice search produced results. This is recorded
-    when the voice intent returns successfully.
+    when the voice intent returns successfully. Starting in M161, a Voice Plate
+    session stopped with an empty transcript is recorded in
+    VoiceInteraction.DismissedEventSource instead of here as false.
   </summary>
 </histogram>
 

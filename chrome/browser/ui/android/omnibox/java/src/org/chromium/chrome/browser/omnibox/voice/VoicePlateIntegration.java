@@ -69,8 +69,10 @@ public class VoicePlateIntegration {
 
     /**
      * Returns whether the user manually stopped the Voice Plate session (tapping the Stop button),
-     * in which case the partial transcription should populate the focused Omnibox instead of
-     * navigating directly. Overridden by the downstream implementation in //clank.
+     * in which case a non-empty partial transcription should populate the focused Omnibox instead
+     * of navigating directly, and an empty or missing transcription is recorded as a dismissed
+     * session rather than a no-result completion. Overridden by the downstream implementation in
+     * //clank.
      *
      * @param data The result intent returned by the Voice Plate.
      */

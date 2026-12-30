@@ -529,7 +529,7 @@ public class VoiceRecognitionHandlerUnitTest {
     }
 
     @Test
-    public void testVoicePlate_stoppedWithEmptyTranscript_treatsAsCanceled() {
+    public void testVoicePlate_stoppedWithEmptyTranscript_recordsDismissed() {
         enableVoicePlate();
         setVoiceResult(
                 /* resultCode= */ Activity.RESULT_OK, /* text= */ "", /* confidence= */ 1.0f);
@@ -538,7 +538,66 @@ public class VoiceRecognitionHandlerUnitTest {
         mHandler.startVoiceRecognition(VoiceInteractionSource.OMNIBOX, mOnCanceled);
 
         verify(mOnCanceled).run();
+        verify(mIntentHandler).recordVoiceSearchDismissedEvent(eq(VoiceInteractionSource.OMNIBOX));
+        verify(mIntentHandler, never()).recordVoiceSearchResult(anyBoolean());
+        verify(mIntentHandler, never()).recordVoiceSearchFinishEvent(anyInt());
+        verifyNoInteractions(mOmniboxStub);
+    }
+
+    @Test
+    public void testVoicePlate_stoppedWithNoResults_recordsDismissed() {
+        enableVoicePlate();
+        setVoiceResult(
+                /* resultCode= */ Activity.RESULT_OK, /* text= */ null, /* confidence= */ 0.f);
+        doReturn(true).when(mVoicePlateIntegration).isVoiceSearchStopped(any());
+
+        mHandler.startVoiceRecognition(VoiceInteractionSource.OMNIBOX, mOnCanceled);
+
+        verify(mOnCanceled).run();
+        verify(mIntentHandler).recordVoiceSearchDismissedEvent(eq(VoiceInteractionSource.OMNIBOX));
+        verify(mIntentHandler, never()).recordVoiceSearchResult(anyBoolean());
+        verify(mIntentHandler, never()).recordVoiceSearchFinishEvent(anyInt());
+        verifyNoInteractions(mOmniboxStub);
+    }
+
+    @Test
+    public void testVoicePlate_stoppedWithEmptyResultsList_recordsDismissed() {
+        enableVoicePlate();
+        var bundle = new Bundle();
+        bundle.putStringArrayList(RecognizerIntent.EXTRA_RESULTS, new ArrayList<>());
+        var data = new Intent().putExtras(bundle);
+        doAnswer(
+                        inv -> {
+                            WindowAndroid.IntentCallback cb = inv.getArgument(1);
+                            cb.onIntentCompleted(Activity.RESULT_OK, data);
+                            return 0;
+                        })
+                .when(mWindowAndroid)
+                .showCancelableIntent(any(Intent.class), any(), any());
+        doReturn(true).when(mVoicePlateIntegration).isVoiceSearchStopped(data);
+
+        mHandler.startVoiceRecognition(VoiceInteractionSource.OMNIBOX, mOnCanceled);
+
+        verify(mOnCanceled).run();
+        verify(mIntentHandler).recordVoiceSearchDismissedEvent(eq(VoiceInteractionSource.OMNIBOX));
+        verify(mIntentHandler, never()).recordVoiceSearchResult(anyBoolean());
+        verify(mIntentHandler, never()).recordVoiceSearchFinishEvent(anyInt());
+        verifyNoInteractions(mOmniboxStub);
+    }
+
+    @Test
+    public void testVoicePlate_notStoppedWithEmptyTranscript_recordsNoResult() {
+        enableVoicePlate();
+        setVoiceResult(
+                /* resultCode= */ Activity.RESULT_OK, /* text= */ "", /* confidence= */ 1.0f);
+        doReturn(false).when(mVoicePlateIntegration).isVoiceSearchStopped(any());
+
+        mHandler.startVoiceRecognition(VoiceInteractionSource.OMNIBOX, mOnCanceled);
+
+        verify(mOnCanceled).run();
         verify(mIntentHandler).recordVoiceSearchResult(false);
+        verify(mIntentHandler, never()).recordVoiceSearchDismissedEvent(anyInt());
+        verify(mIntentHandler, never()).recordVoiceSearchFinishEvent(anyInt());
         verifyNoInteractions(mOmniboxStub);
     }
 
@@ -749,6 +808,8 @@ public class VoiceRecognitionHandlerUnitTest {
         mHandler.startVoiceRecognition(VoiceInteractionSource.OMNIBOX, () -> {});
         verify(mIntentHandler).recordVoiceSearchStartEvent(eq(VoiceInteractionSource.OMNIBOX));
         verify(mIntentHandler).recordVoiceSearchResult(eq(false));
+        verify(mIntentHandler, never()).recordVoiceSearchDismissedEvent(anyInt());
+        verify(mVoicePlateIntegration, never()).isVoiceSearchStopped(any());
     }
 
     @Test
