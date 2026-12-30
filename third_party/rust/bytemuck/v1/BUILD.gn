@@ -48,6 +48,7 @@ cargo_crate("lib") {
     "//third_party/rust/rustversion/v1:lib",
   ]
   features = [
+    "avx512_simd",
     "bytemuck_derive",
     "derive",
     "extern_crate_alloc",

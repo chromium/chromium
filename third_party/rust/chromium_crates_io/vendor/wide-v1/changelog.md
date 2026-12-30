@@ -1,5 +1,107 @@
 # `wide` Changelog
 
+## 1.8.0
+
+* [#374](https://github.com/Lokathor/wide/pull/374): Bump the
+  MSRV (Minimum Supported Rust Version) from `1.89` to `1.90`
+
+### Added
+
+* [#332](https://github.com/Lokathor/wide/pull/332): Add `replace_const` and
+  `extract_const` functions
+
+* [#331](https://github.com/Lokathor/wide/pull/331): Add float methods
+  `reduce_max`, `fast_reduce_max`, `reduce_min`, `fast_reduce_min`
+
+* [#328](https://github.com/Lokathor/wide/pull/328),
+  [#356](https://github.com/Lokathor/wide/pull/356): Add `shuffle_consts` for
+  `u32x4`, `u64x2`, `i32x4`, `i64x2`, `f32x4` and `f64x2`
+
+* [#329](https://github.com/Lokathor/wide/pull/329): Add `unpack_lo` and
+  `unpack_hi` for remaining types (these functions were renamed to
+  `interleave_low` and `interleave_high`)
+
+* [#374](https://github.com/Lokathor/wide/pull/374): Add signed integer
+  `add/sub_unsigned` and unsigned integer `add/sub_signed`, including saturating
+  and overflowing variants
+
+* [#374](https://github.com/Lokathor/wide/pull/374): Add appropriate saturating
+  and overflowing variants of integer `neg`, `abs` and shifts
+
+* [#392](https://github.com/Lokathor/wide/pull/392): Add `LANES` and `BITS`
+  constants for SIMD float types (previously they only existed for SIMD integer
+  types)
+
+### Fixed
+
+* [#354](https://github.com/Lokathor/wide/pull/354): Fix unsound usage of
+  `avx512bw` and `avx512dq` intrinsics when only `avx512f` is enabled
+
+### Changed
+
+* [#339](https://github.com/Lokathor/wide/pull/339),
+  [#411](https://github.com/Lokathor/wide/pull/411): Rename multiple functions
+  (for a precise list, see the first PR's description)
+
+* [#355](https://github.com/Lokathor/wide/pull/355): Remove the `safe_arch`
+  dependency
+
+* [#333](https://github.com/Lokathor/wide/pull/333): Switch to a custom
+  implementation of `serde::Deserialize`. This could slightly change the
+  function's behavior
+
+### Performance
+
+* [#358](https://github.com/Lokathor/wide/pull/358): Construct the
+  `f32x4::is_finite` exponent mask at compile time, avoiding a runtime
+  `memset_pattern16` call on aarch64
+
+* [#330](https://github.com/Lokathor/wide/pull/330): Add optimized `sse2` path
+  for `f32x4::floor` and `f32x4::ceil`
+
+* [#349](https://github.com/Lokathor/wide/pull/349): Add optimized `neon` path
+  for `f64x2::round`, `f64x2::round_ties_even` and `f64x2::trunc`
+
+* [#375](https://github.com/Lokathor/wide/pull/375): Add additional optimized
+  `x86` paths for signed integer `abs`
+
+* [#375](https://github.com/Lokathor/wide/pull/375): Add optimized `neon` path
+  for the integer unary `-` operator
+
+* [#375](https://github.com/Lokathor/wide/pull/375): Use `_mm*_srai_epi*` in
+  signed integer `is_negative` where appropriate, which could be faster than the
+  previous implementation
+
+* [#375](https://github.com/Lokathor/wide/pull/375): Add the same optimizations
+  as signed integer `is_negative` to float `is_sign_negative`
+
+### Documentation
+
+* [#340](https://github.com/Lokathor/wide/pull/340): Make documentation about
+  the precision and determinism of float functions less vague
+
+* [#336](https://github.com/Lokathor/wide/pull/336): Move functions shared
+  between unsigned and signed integers into their own `impl` block in
+  documentation
+
+* [#341](https://github.com/Lokathor/wide/pull/341),
+  [#364](https://github.com/Lokathor/wide/pull/364): Move `reduce_add`,
+  `reduce_mul`, `from_ne_bytes`, `to_ne_bytes` and `bitselect` from the `impl`
+  block of general-SIMD functionality to the separate `impl` blocks of floats
+  and integers, and improve the documentation of those functions and operators
+
+* [#365](https://github.com/Lokathor/wide/pull/365): Move the deprecated
+  `pow_{simd-ty}` functions from the `impl` block of SIMD-float functionality to
+  the `impl` block of inconsistent functionality and slightly change the
+  function's documentation
+
+* [#343](https://github.com/Lokathor/wide/pull/343): Remove type-specific
+  documentation extensions from functions available for categories of SIMD types
+
+* [#345](https://github.com/Lokathor/wide/pull/345): Fix cases where for the
+  same function, different types had different parameter names (for example,
+  `other` vs `rhs` in `min,max` functions)
+
 ## 1.7.1
 
 * [#327](https://github.com/Lokathor/wide/pull/327): Fixed `i/u32x4::to_bitmask`

@@ -14,41 +14,44 @@ cargo_crate("lib") {
   crate_type = "rlib"
   crate_root = "//third_party/rust/chromium_crates_io/vendor/wide-v1/src/lib.rs"
   sources = [
-    "//third_party/rust/chromium_crates_io/vendor/wide-v1/src/f32x16_.rs",
-    "//third_party/rust/chromium_crates_io/vendor/wide-v1/src/f32x4_.rs",
-    "//third_party/rust/chromium_crates_io/vendor/wide-v1/src/f32x8_.rs",
-    "//third_party/rust/chromium_crates_io/vendor/wide-v1/src/f64x2_.rs",
-    "//third_party/rust/chromium_crates_io/vendor/wide-v1/src/f64x4_.rs",
-    "//third_party/rust/chromium_crates_io/vendor/wide-v1/src/f64x8_.rs",
-    "//third_party/rust/chromium_crates_io/vendor/wide-v1/src/i16x16_.rs",
-    "//third_party/rust/chromium_crates_io/vendor/wide-v1/src/i16x32_.rs",
-    "//third_party/rust/chromium_crates_io/vendor/wide-v1/src/i16x8_.rs",
-    "//third_party/rust/chromium_crates_io/vendor/wide-v1/src/i32x16_.rs",
-    "//third_party/rust/chromium_crates_io/vendor/wide-v1/src/i32x4_.rs",
-    "//third_party/rust/chromium_crates_io/vendor/wide-v1/src/i32x8_.rs",
-    "//third_party/rust/chromium_crates_io/vendor/wide-v1/src/i64x2_.rs",
-    "//third_party/rust/chromium_crates_io/vendor/wide-v1/src/i64x4_.rs",
-    "//third_party/rust/chromium_crates_io/vendor/wide-v1/src/i64x8_.rs",
-    "//third_party/rust/chromium_crates_io/vendor/wide-v1/src/i8x16_.rs",
-    "//third_party/rust/chromium_crates_io/vendor/wide-v1/src/i8x32_.rs",
-    "//third_party/rust/chromium_crates_io/vendor/wide-v1/src/i8x64_.rs",
+    "//third_party/rust/chromium_crates_io/vendor/wide-v1/src/f32x16_backend.rs",
+    "//third_party/rust/chromium_crates_io/vendor/wide-v1/src/f32x4_backend.rs",
+    "//third_party/rust/chromium_crates_io/vendor/wide-v1/src/f32x8_backend.rs",
+    "//third_party/rust/chromium_crates_io/vendor/wide-v1/src/f64x2_backend.rs",
+    "//third_party/rust/chromium_crates_io/vendor/wide-v1/src/f64x4_backend.rs",
+    "//third_party/rust/chromium_crates_io/vendor/wide-v1/src/f64x8_backend.rs",
+    "//third_party/rust/chromium_crates_io/vendor/wide-v1/src/i16x16_backend.rs",
+    "//third_party/rust/chromium_crates_io/vendor/wide-v1/src/i16x32_backend.rs",
+    "//third_party/rust/chromium_crates_io/vendor/wide-v1/src/i16x8_backend.rs",
+    "//third_party/rust/chromium_crates_io/vendor/wide-v1/src/i32x16_backend.rs",
+    "//third_party/rust/chromium_crates_io/vendor/wide-v1/src/i32x4_backend.rs",
+    "//third_party/rust/chromium_crates_io/vendor/wide-v1/src/i32x8_backend.rs",
+    "//third_party/rust/chromium_crates_io/vendor/wide-v1/src/i64x2_backend.rs",
+    "//third_party/rust/chromium_crates_io/vendor/wide-v1/src/i64x4_backend.rs",
+    "//third_party/rust/chromium_crates_io/vendor/wide-v1/src/i64x8_backend.rs",
+    "//third_party/rust/chromium_crates_io/vendor/wide-v1/src/i8x16_backend.rs",
+    "//third_party/rust/chromium_crates_io/vendor/wide-v1/src/i8x32_backend.rs",
+    "//third_party/rust/chromium_crates_io/vendor/wide-v1/src/i8x64_backend.rs",
     "//third_party/rust/chromium_crates_io/vendor/wide-v1/src/lib.rs",
     "//third_party/rust/chromium_crates_io/vendor/wide-v1/src/simd.rs",
     "//third_party/rust/chromium_crates_io/vendor/wide-v1/src/simd_float.rs",
-    "//third_party/rust/chromium_crates_io/vendor/wide-v1/src/simd_int.rs",
-    "//third_party/rust/chromium_crates_io/vendor/wide-v1/src/simd_uint.rs",
-    "//third_party/rust/chromium_crates_io/vendor/wide-v1/src/u16x16_.rs",
-    "//third_party/rust/chromium_crates_io/vendor/wide-v1/src/u16x32_.rs",
-    "//third_party/rust/chromium_crates_io/vendor/wide-v1/src/u16x8_.rs",
-    "//third_party/rust/chromium_crates_io/vendor/wide-v1/src/u32x16_.rs",
-    "//third_party/rust/chromium_crates_io/vendor/wide-v1/src/u32x4_.rs",
-    "//third_party/rust/chromium_crates_io/vendor/wide-v1/src/u32x8_.rs",
-    "//third_party/rust/chromium_crates_io/vendor/wide-v1/src/u64x2_.rs",
-    "//third_party/rust/chromium_crates_io/vendor/wide-v1/src/u64x4_.rs",
-    "//third_party/rust/chromium_crates_io/vendor/wide-v1/src/u64x8_.rs",
-    "//third_party/rust/chromium_crates_io/vendor/wide-v1/src/u8x16_.rs",
-    "//third_party/rust/chromium_crates_io/vendor/wide-v1/src/u8x32_.rs",
-    "//third_party/rust/chromium_crates_io/vendor/wide-v1/src/u8x64_.rs",
+    "//third_party/rust/chromium_crates_io/vendor/wide-v1/src/simd_inconsistent.rs",
+    "//third_party/rust/chromium_crates_io/vendor/wide-v1/src/simd_integer.rs",
+    "//third_party/rust/chromium_crates_io/vendor/wide-v1/src/simd_signed.rs",
+    "//third_party/rust/chromium_crates_io/vendor/wide-v1/src/simd_unsigned.rs",
+    "//third_party/rust/chromium_crates_io/vendor/wide-v1/src/u16x16_backend.rs",
+    "//third_party/rust/chromium_crates_io/vendor/wide-v1/src/u16x32_backend.rs",
+    "//third_party/rust/chromium_crates_io/vendor/wide-v1/src/u16x8_backend.rs",
+    "//third_party/rust/chromium_crates_io/vendor/wide-v1/src/u32x16_backend.rs",
+    "//third_party/rust/chromium_crates_io/vendor/wide-v1/src/u32x4_backend.rs",
+    "//third_party/rust/chromium_crates_io/vendor/wide-v1/src/u32x8_backend.rs",
+    "//third_party/rust/chromium_crates_io/vendor/wide-v1/src/u64x2_backend.rs",
+    "//third_party/rust/chromium_crates_io/vendor/wide-v1/src/u64x4_backend.rs",
+    "//third_party/rust/chromium_crates_io/vendor/wide-v1/src/u64x8_backend.rs",
+    "//third_party/rust/chromium_crates_io/vendor/wide-v1/src/u8x16_backend.rs",
+    "//third_party/rust/chromium_crates_io/vendor/wide-v1/src/u8x32_backend.rs",
+    "//third_party/rust/chromium_crates_io/vendor/wide-v1/src/u8x64_backend.rs",
+    "//third_party/rust/chromium_crates_io/vendor/wide-v1/src/utils.rs",
   ]
   inputs = []
 
@@ -58,14 +61,11 @@ cargo_crate("lib") {
   cargo_pkg_name = "wide"
   cargo_pkg_description = "A crate to help you go wide."
   cargo_pkg_repository = "https://github.com/Lokathor/wide"
-  cargo_pkg_version = "1.7.1"
+  cargo_pkg_version = "1.8.0"
 
   allow_unsafe = true
 
   deps = [ "//third_party/rust/bytemuck/v1:lib" ]
-  if (current_cpu == "x64" || current_cpu == "x86") {
-    deps += [ "//third_party/rust/safe_arch/v1:lib" ]
-  }
   features = [
     "default",
     "std",

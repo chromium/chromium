@@ -11,9 +11,9 @@
 
 [package]
 edition = "2024"
-rust-version = "1.89"
+rust-version = "1.90"
 name = "wide"
-version = "1.7.1"
+version = "1.8.0"
 authors = ["Lokathor <zefria@gmail.com>"]
 build = false
 autolib = false
@@ -65,6 +65,7 @@ harness = false
 
 [dependencies.bytemuck]
 version = "1.24.0"
+features = ["avx512_simd"]
 
 [dependencies.serde_core]
 version = "1"
@@ -77,11 +78,3 @@ version = "1.3.3"
 [dev-dependencies.criterion]
 version = "0.7.0"
 default-features = false
-
-[target.'cfg(target_arch = "x86")'.dependencies.safe_arch]
-version = "1.2.0"
-features = ["bytemuck"]
-
-[target.'cfg(target_arch = "x86_64")'.dependencies.safe_arch]
-version = "1.2.0"
-features = ["bytemuck"]

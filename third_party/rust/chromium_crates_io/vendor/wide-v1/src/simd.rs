@@ -1,66 +1,385 @@
-/// Emits functionality shared by all SIMD types.
+//! Defines the library's types and APIs applicable to arbitrary SIMD vectors.
+
+use bytemuck::{Pod, Zeroable, cast, pod_align_to, pod_align_to_mut};
+#[cfg(feature = "serde")]
+use serde_core::{Deserialize, Serialize, ser::SerializeTuple};
+
+/// A trait for lanewise SIMD selection.
 ///
-/// Functions that need a separate implementation for each type (for
-/// performance) use `$fn_{name}:item` syntax, and functions that have one
-/// shared implementation are written out normally inside this macro.
+/// The method [`select`] is used to select lanes from two SIMD values based on
+/// the elements of a SIMD [mask].
 ///
-/// `impl_simd` is not invoked directly from each SIMD type module.
-/// Instead, type modules invoke the `simd_float`, `simd_int` and `simd_uint`
-/// macros, which invoke this macro. This allows avoiding boilerplate for
-/// functions that have one shared implementation for one numerical category
-/// (float, int, uint), but not one implementation for *all* SIMD types.
-macro_rules! impl_simd {
+/// The type of values to select from could be a SIMD vector (e.g.,
+/// [`f32x4`]), or it could be a composite type over SIMD vectors (e.g., a
+/// `Vec3<f32x4>` structure).
+///
+/// This trait is meant to be implemented for such downstream types. If you
+/// simply want to call [`select`], you do not need to import this trait as SIMD
+/// vectors have an inherent method for this.
+///
+/// # Example
+///
+/// ```
+/// # use wide::{u32x4, Select};
+/// #
+/// #[derive(Debug, PartialEq)]
+/// struct Point {
+///     x: u32x4,
+///     y: u32x4,
+/// }
+///
+/// impl Select<Point> for u32x4 {
+///     fn select(self, if_true: Point, if_false: Point) -> Point {
+///         Point {
+///             x: self.select(if_true.x, if_false.x),
+///             y: self.select(if_true.y, if_false.y),
+///         }
+///     }
+/// }
+///
+/// let mask = u32x4::from_array([0, !0, !0, 0]);
+/// let if_true = Point { x: u32x4::splat(2), y: u32x4::ZERO };
+/// let if_false = Point { x: u32x4::ZERO, y: u32x4::splat(5) };
+///
+/// assert_eq!(
+///     mask.select(if_true, if_false),
+///     Point {
+///         x: u32x4::from_array([0, 2, 2, 0]),
+///         y: u32x4::from_array([5, 0, 0, 5]),
+///     },
+/// );
+/// ```
+///
+/// [`select`]: crate::f32x4::select
+/// [`f32x4`]: crate::f32x4
+/// [mask]: crate#masks
+pub trait Select<T> {
+    /// Lanewise SIMD selection.
+    ///
+    /// If `self` is a SIMD vector, it is treated as a [mask], where
+    /// each lane is considered true if all bits are one, or false if all bits are
+    /// zero.
+    ///
+    /// For each lane:
+    ///
+    /// - If `self` is true, return the corresponding lane of `if_true`
+    /// - If `self` is false, return the corresponding lane of `if_false`
+    ///
+    /// [mask]: crate#masks
+    #[must_use]
+    fn select(self, if_true: T, if_false: T) -> T;
+}
+
+/// An extension trait implemented for arrays of SIMD vectors, which provides
+/// shuffling from multiple input vectors.
+///
+/// # Example
+///
+/// ```
+/// use wide::{f32x4, ShuffleExt, u32x4};
+///
+/// let simd_a = f32x4::from_array([0.0, 1.0, 2.0, 3.0]);
+/// let simd_b = f32x4::from_array([100.0, 101.0, 102.0, 103.0]);
+///
+/// // Here, indices `0..4` map to `simd_a`, and indices `4..8` map to `simd_b`
+/// let from_two_vectors = [simd_a, simd_b].shuffle(u32x4::from_array([2, 3, 4, 5]));
+///
+/// assert_eq!(from_two_vectors, f32x4::from_array([2.0, 3.0, 100.0, 101.0]));
+/// ```
+#[expect(private_bounds)]
+pub trait ShuffleExt: Sealed {
+    /// The type representing indices.
+    ///
+    /// This is always a SIMD vector of the unsigned integer with the same size as
+    /// `T` and the same number of elements.
+    type Indices;
+
+    /// The type returned by shuffle functions.
+    ///
+    /// This is always the type of SIMD vector contained in the array.
+    type Output;
+
+    /// Returns a SIMD vector whose elements are selected from multiple input
+    /// vectors using the corresponding runtime `indices`.
+    ///
+    /// If `N` is the number of elements in each vector, indices in the range
+    /// `0..N` select values from `self[0]`, indices in the range `N..N * 2`
+    /// select values from `self[1]`, etc.
+    ///
+    /// If an index is out of bounds (greater than or equal to `N * INPUTS`), the
+    /// corresponding result element is unspecified.
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// use wide::{f32x4, ShuffleExt, u32x4};
+    ///
+    /// let simd_a = f32x4::from_array([0.0, 1.0, 2.0, 3.0]);
+    /// let simd_b = f32x4::from_array([100.0, 101.0, 102.0, 103.0]);
+    ///
+    /// // Here, indices `0..4` map to `simd_a`, and indices `4..8` map to `simd_b`
+    /// let from_two_vectors = [simd_a, simd_b].shuffle(u32x4::from_array([2, 3, 4, 5]));
+    ///
+    /// assert_eq!(from_two_vectors, f32x4::from_array([2.0, 3.0, 100.0, 101.0]));
+    /// ```
+    ///
+    /// # Type-specific guarantees
+    ///
+    /// For all 8-bit types, it is guaranteed that for out of bounds indices,
+    /// either zero is returned or the index wraps around, non-deterministically
+    /// (unlike other types, which can return arbitrary values).
+    #[must_use]
+    fn shuffle(self, indices: Self::Indices) -> Self::Output;
+
+    /// Returns a SIMD vector whose elements are selected from multiple input
+    /// vectors using the corresponding runtime `indices`.
+    ///
+    /// If `N` is the number of elements in each vector, indices in the range
+    /// `0..N` select values from `self[0]`, indices in the range `N..N * 2`
+    /// select values from `self[1]`, etc.
+    ///
+    /// If an index is out of bounds (greater than or equal to `N * INPUTS`), the
+    /// corresponding result element is the number zero.
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// use wide::{f32x4, ShuffleExt, u32x4};
+    ///
+    /// let simd_a = f32x4::from_array([0.0, 1.0, 2.0, 3.0]);
+    /// let simd_b = f32x4::from_array([100.0, 101.0, 102.0, 103.0]);
+    ///
+    /// // Here, indices `0..4` map to `simd_a`, and indices `4..8` map to `simd_b`
+    /// let from_two_vectors = [simd_a, simd_b].shuffle_zeroing(u32x4::from_array([2, 3, 100, 5]));
+    ///
+    /// assert_eq!(from_two_vectors, f32x4::from_array([2.0, 3.0, 0.0, 101.0]));
+    /// ```
+    #[must_use]
+    fn shuffle_zeroing(self, indices: Self::Indices) -> Self::Output;
+
+    /// Returns a SIMD vector whose elements are selected from multiple input
+    /// vectors using the corresponding runtime `indices`.
+    ///
+    /// If `N` is the number of elements in each vector, indices in the range
+    /// `0..N` select values from `self[0]`, indices in the range `N..N * 2`
+    /// select values from `self[1]`, etc.
+    ///
+    /// Indices are wrapped by `N * INPUTS`.
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// use wide::{f32x4, ShuffleExt, u32x4};
+    ///
+    /// let simd_a = f32x4::from_array([0.0, 1.0, 2.0, 3.0]);
+    /// let simd_b = f32x4::from_array([100.0, 101.0, 102.0, 103.0]);
+    ///
+    /// // Here, indices `0..4` map to `simd_a`, and indices `4..8` map to `simd_b`
+    /// let from_two_vectors = [simd_a, simd_b].shuffle_wrapping(u32x4::from_array([2, 3, 9, 5]));
+    ///
+    /// assert_eq!(from_two_vectors, f32x4::from_array([2.0, 3.0, 1.0, 101.0]));
+    /// ```
+    #[must_use]
+    fn shuffle_wrapping(self, indices: Self::Indices) -> Self::Output;
+}
+
+/// A deprecated trait for the [`simd_eq`] function.
+///
+/// [`simd_eq`]: crate::f32x4::simd_eq
+#[deprecated(since = "1.5.0", note = "use the inherent function `simd_eq` instead")]
+pub trait CmpEq<Rhs = Self> {
+    /// The type returned by [`simd_eq`].
+    ///
+    /// [`simd_eq`]: Self::simd_eq
+    type Output;
+
+    /// Returns a [mask] that checks if each element of `self` is equal to the
+    /// corresponding element of `rhs`.
+    ///
+    /// This is a method of the deprecated [`CmpEq`] trait. Use the inherent
+    /// function instead.
+    ///
+    /// [mask]: crate#masks
+    fn simd_eq(self, rhs: Rhs) -> Self::Output;
+}
+
+/// A deprecated trait for the [`simd_gt`] function.
+///
+/// [`simd_gt`]: crate::f32x4::simd_gt
+#[deprecated(since = "1.5.0", note = "use the inherent function `simd_gt` instead")]
+pub trait CmpGt<Rhs = Self> {
+    /// The type returned by [`simd_gt`].
+    ///
+    /// [`simd_gt`]: Self::simd_gt
+    type Output;
+
+    /// Returns a [mask] that checks if each element of `self` is greater than the
+    /// corresponding element of `rhs`.
+    ///
+    /// This is a method of the deprecated [`CmpGt`] trait. Use the inherent
+    /// function instead.
+    ///
+    /// [mask]: crate#masks
+    fn simd_gt(self, rhs: Rhs) -> Self::Output;
+}
+
+/// A deprecated trait for the [`simd_ge`] function.
+///
+/// [`simd_ge`]: crate::f32x4::simd_ge
+#[deprecated(since = "1.5.0", note = "use the inherent function `simd_ge` instead")]
+pub trait CmpGe<Rhs = Self> {
+    /// The type returned by [`simd_ge`].
+    ///
+    /// [`simd_ge`]: Self::simd_ge
+    type Output;
+
+    /// Returns a [mask] that checks if each element of `self` is greater than or
+    /// equal to the corresponding element of `rhs`.
+    ///
+    /// This is a method of the deprecated [`CmpGe`] trait. Use the inherent
+    /// function instead.
+    ///
+    /// [mask]: crate#masks
+    fn simd_ge(self, rhs: Rhs) -> Self::Output;
+}
+
+/// A deprecated trait for the [`simd_ne`] function.
+///
+/// [`simd_ne`]: crate::f32x4::simd_ne
+#[deprecated(since = "1.5.0", note = "use the inherent function `simd_ne` instead")]
+pub trait CmpNe<Rhs = Self> {
+    /// The type returned by [`simd_ne`].
+    ///
+    /// [`simd_ne`]: Self::simd_ne
+    type Output;
+
+    /// Returns a [mask] that checks if each element of `self` is not equal to the
+    /// corresponding element of `rhs`.
+    ///
+    /// This is a method of the deprecated [`CmpNe`] trait. Use the inherent
+    /// function instead.
+    ///
+    /// [mask]: crate#masks
+    fn simd_ne(self, rhs: Rhs) -> Self::Output;
+}
+
+/// A deprecated trait for the [`simd_lt`] function.
+///
+/// [`simd_lt`]: crate::f32x4::simd_lt
+#[deprecated(since = "1.5.0", note = "use the inherent function `simd_lt` instead")]
+pub trait CmpLt<Rhs = Self> {
+    /// The type returned by [`simd_lt`].
+    ///
+    /// [`simd_lt`]: Self::simd_lt
+    type Output;
+
+    /// Returns a [mask] that checks if each element of `self` is less than the
+    /// corresponding element of `rhs`.
+    ///
+    /// This is a method of the deprecated [`CmpLt`] trait. Use the inherent
+    /// function instead.
+    ///
+    /// [mask]: crate#masks
+    fn simd_lt(self, rhs: Rhs) -> Self::Output;
+}
+
+/// A deprecated trait for the [`simd_le`] function.
+///
+/// [`simd_le`]: crate::f32x4::simd_le
+#[deprecated(since = "1.5.0", note = "use the inherent function `simd_le` instead")]
+pub trait CmpLe<Rhs = Self> {
+    /// The type returned by [`simd_le`].
+    ///
+    /// [`simd_le`]: Self::simd_le
+    type Output;
+
+    /// Returns a [mask] that checks if each element of `self` is less than or
+    /// equal to the corresponding element of `rhs`.
+    ///
+    /// This is a method of the deprecated [`CmpLe`] trait. Use the inherent
+    /// function instead.
+    ///
+    /// [mask]: crate#masks
+    fn simd_le(self, rhs: Rhs) -> Self::Output;
+}
+
+/// A trait for SIMD variants of [`align_to`] functions.
+///
+/// [`align_to`]: https://doc.rust-lang.org/std/primitive.slice.html#method.align_to
+pub trait AlignTo
+where
+    Self: Pod + Default + PartialEq + From<Self::Elem>,
+    Self::Elem: Pod + Default + PartialEq,
+{
+    /// The element type of this SIMD vector.
+    type Elem;
+
+    /// A SIMD variant of [`align_to`].
+    ///
+    /// [`align_to`]: https://doc.rust-lang.org/std/primitive.slice.html#method.align_to
+    #[inline]
+    fn simd_align_to(slice: &[Self::Elem]) -> (&[Self::Elem], &[Self], &[Self::Elem]) {
+        pod_align_to(slice)
+    }
+
+    /// A SIMD variant of [`align_to_mut`].
+    ///
+    /// [`align_to_mut`]: https://doc.rust-lang.org/std/primitive.slice.html#method.align_to_mut
+    #[inline]
+    fn simd_align_to_mut(
+        slice: &mut [Self::Elem],
+    ) -> (&mut [Self::Elem], &mut [Self], &mut [Self::Elem]) {
+        pod_align_to_mut(slice)
+    }
+}
+
+trait Sealed {}
+
+macro_rules! define_simd {
   (
-    // SAFETY: The contents of this macro assume that:
-    //
-    // - `T` implements `Pod`
-    // - `Pod` can be implemented for `Simd`
-    // - `size_of::<Simd>()` is `size_of::<T>() * N`
-    // - `align_of::<Simd>()` is `size_of::<Simd>()`
-    // - `Pod` can be implemented for the optional native SIMD types
-    unsafe {
       T = $T:ident,
       N = $N:literal,
+      N_STR = $N_STR:literal,
       Simd = $Simd:ident,
-      UintSimd = $UintSimd:ident,
+      backend_mod = $backend_mod:ident,
+      autofill = $autofill:ident,
+      UnsignedSimd = $UnsignedSimd:ident,
+      Bitmask = $Bitmask:ident,
       optional_type_x86_inner { $(X86Inner = $X86Inner:ident)? },
       optional_type_arm_inner { $(ArmInner = $ArmInner:ident)? },
       optional_type_wasm_inner { $(WasmInner = $WasmInner:ident)? },
+  ) => {
+    #[doc = concat!("A SIMD vector with ", $N_STR, " elements of type [`", stringify!($T), "`].")]
+    ///
+    /// See the [crate level documentation] for more information about SIMD
+    /// vectors.
+    ///
+    /// [crate level documentation]: crate
+    #[repr(transparent)]
+    #[derive(Clone, Copy)]
+    pub struct $Simd(pub(crate) crate::$backend_mod::Inner);
+
+    impl PartialEq for $Simd {
+      #[inline]
+      fn eq(&self, other: &Self) -> bool {
+        self.simd_eq(*other).all()
+      }
     }
 
-    $fn_simd_eq:item
-    $fn_simd_ne:item
-    $fn_simd_lt:item
-    $fn_simd_gt:item
-    $fn_simd_le:item
-    $fn_simd_ge:item
-    $fn_reduce_add:item
-    $fn_reduce_mul:item
-    $fn_bitselect:item
-    $fn_select:item
-    $fn_to_bitmask:item
-    $fn_any:item
-    $fn_all:item
-    $fn_shuffle:item
-    $fn_shuffle_zeroing:item
-    $fn_shuffle_wrapping:item
-    $fn_shuffle_2:item
-    $fn_shuffle_zeroing_2:item
-    $fn_shuffle_wrapping_2:item
-    $fn_shuffle_3:item
-    $fn_shuffle_zeroing_3:item
-    $fn_shuffle_wrapping_3:item
-    $fn_shuffle_4:item
-    $fn_shuffle_zeroing_4:item
-    $fn_shuffle_wrapping_4:item
-    $fn_transpose:item
-    optional_fn_deserialize { $($fn_deserialize:item)? }
-  ) => {
+    impl Default for $Simd {
+      #[inline]
+      fn default() -> Self {
+        // Currently, all supported `T` types have a default value where all
+        // bits equal zero.
+        Self::zeroed()
+      }
+    }
+
     impl From<[$T; $N]> for $Simd {
       /// Converts an array to a SIMD vector.
       #[inline]
       fn from(arr: [$T; $N]) -> Self {
-        Self::new(arr)
+        Self::from_array(arr)
       }
     }
 
@@ -233,47 +552,80 @@ macro_rules! impl_simd {
     impl_formatting_trait!(core::fmt::UpperExp);
 
     impl Select<$Simd> for $Simd {
-      $fn_select
+      #[inline]
+      fn select(self, if_true: Self, if_false: Self) -> Self {
+        self.select_backend(if_true, if_false)
+      }
     }
 
     impl ShuffleExt for [$Simd; 2] {
-      type Indices = $UintSimd;
+      type Indices = $UnsignedSimd;
       type Output = $Simd;
 
-      $fn_shuffle_2
+      #[inline]
+      fn shuffle(self, indices: Self::Indices) -> Self::Output {
+        $Simd::shuffle_2_backend(self, indices)
+      }
 
-      $fn_shuffle_zeroing_2
+      #[inline]
+      fn shuffle_zeroing(self, indices: Self::Indices) -> Self::Output {
+        $Simd::shuffle_zeroing_2_backend(self, indices)
+      }
 
-      $fn_shuffle_wrapping_2
+      #[inline]
+      fn shuffle_wrapping(self, indices: Self::Indices) -> Self::Output {
+        $Simd::shuffle_wrapping_2_backend(self, indices)
+      }
     }
 
     impl ShuffleExt for [$Simd; 3] {
-      type Indices = $UintSimd;
+      type Indices = $UnsignedSimd;
       type Output = $Simd;
 
-      $fn_shuffle_3
+      #[inline]
+      fn shuffle(self, indices: Self::Indices) -> Self::Output {
+        $Simd::shuffle_3_backend(self, indices)
+      }
 
-      $fn_shuffle_zeroing_3
+      #[inline]
+      fn shuffle_zeroing(self, indices: Self::Indices) -> Self::Output {
+        $Simd::shuffle_zeroing_3_backend(self, indices)
+      }
 
-      $fn_shuffle_wrapping_3
+      #[inline]
+      fn shuffle_wrapping(self, indices: Self::Indices) -> Self::Output {
+        $Simd::shuffle_wrapping_3_backend(self, indices)
+      }
     }
 
     impl ShuffleExt for [$Simd; 4] {
-      type Indices = $UintSimd;
+      type Indices = $UnsignedSimd;
       type Output = $Simd;
 
-      $fn_shuffle_4
+      #[inline]
+      fn shuffle(self, indices: Self::Indices) -> Self::Output {
+        $Simd::shuffle_4_backend(self, indices)
+      }
 
-      $fn_shuffle_zeroing_4
+      #[inline]
+      fn shuffle_zeroing(self, indices: Self::Indices) -> Self::Output {
+        $Simd::shuffle_zeroing_4_backend(self, indices)
+      }
 
-      $fn_shuffle_wrapping_4
+      #[inline]
+      fn shuffle_wrapping(self, indices: Self::Indices) -> Self::Output {
+        $Simd::shuffle_wrapping_4_backend(self, indices)
+      }
     }
 
     #[expect(deprecated)]
     impl CmpEq for $Simd {
       type Output = Self;
 
-      $fn_simd_eq
+      #[inline]
+      fn simd_eq(self, rhs: Self) -> Self {
+        self.simd_eq_backend(rhs)
+      }
     }
 
     #[expect(deprecated)]
@@ -290,7 +642,10 @@ macro_rules! impl_simd {
     impl CmpNe for $Simd {
       type Output = Self;
 
-      $fn_simd_ne
+      #[inline]
+      fn simd_ne(self, rhs: Self) -> Self {
+        self.simd_ne_backend(rhs)
+      }
     }
 
     #[expect(deprecated)]
@@ -307,7 +662,10 @@ macro_rules! impl_simd {
     impl CmpLt for $Simd {
       type Output = Self;
 
-      $fn_simd_lt
+      #[inline]
+      fn simd_lt(self, rhs: Self) -> Self {
+        self.simd_lt_backend(rhs)
+      }
     }
 
     #[expect(deprecated)]
@@ -324,7 +682,10 @@ macro_rules! impl_simd {
     impl CmpGt for $Simd {
       type Output = Self;
 
-      $fn_simd_gt
+      #[inline]
+      fn simd_gt(self, rhs: Self) -> Self {
+        self.simd_gt_backend(rhs)
+      }
     }
 
     #[expect(deprecated)]
@@ -341,7 +702,10 @@ macro_rules! impl_simd {
     impl CmpLe for $Simd {
       type Output = Self;
 
-      $fn_simd_le
+      #[inline]
+      fn simd_le(self, rhs: Self) -> Self {
+        self.simd_le_backend(rhs)
+      }
     }
 
     #[expect(deprecated)]
@@ -358,7 +722,10 @@ macro_rules! impl_simd {
     impl CmpGe for $Simd {
       type Output = Self;
 
-      $fn_simd_ge
+      #[inline]
+      fn simd_ge(self, rhs: Self) -> Self {
+        self.simd_ge_backend(rhs)
+      }
     }
 
     #[expect(deprecated)]
@@ -375,14 +742,15 @@ macro_rules! impl_simd {
       type Elem = $T;
     }
 
-    impl<const N: usize> Sealed for [$Simd; N] {}
-
     /// The following functionality exists for all SIMD vectors.
     impl $Simd {
+      /// The number of elements in this SIMD vector.
+      pub const LANES: u16 = $N;
+
       /// Converts an array to a SIMD vector.
       #[inline]
       #[must_use]
-      pub const fn new(array: [$T; $N]) -> Self {
+      pub const fn from_array(array: [$T; $N]) -> Self {
         unsafe { core::mem::transmute::<[$T; $N], $Simd>(array) }
       }
 
@@ -420,37 +788,6 @@ macro_rules! impl_simd {
         // and both pointed-at types have the same size, accept all bit-patterns
         // and only contain initialized memory.
         unsafe { core::mem::transmute::<&mut $Simd, &mut [$T; $N]>(self) }
-      }
-
-      /// Creates a SIMD vector from a native-endian byte array.
-      ///
-      /// The bytes are interpreted as the raw memory representation of the
-      /// vector. This is equivalent to the `from_ne_bytes` functions on the
-      /// primitive scalar types, but operates on the entire vector at once.
-      ///
-      /// This is the inverse of [`to_ne_bytes`].
-      ///
-      /// [`to_ne_bytes`]: Self::to_ne_bytes
-      #[inline]
-      #[must_use]
-      pub const fn from_ne_bytes(bytes: [u8; size_of::<$Simd>()]) -> Self {
-        // SAFETY: `$Simd` accepts all bit-patterns and only contains
-        // initialized memory, and the byte array has the same size.
-        unsafe { core::mem::transmute::<[u8; size_of::<$Simd>()], $Simd>(bytes) }
-      }
-
-      /// Returns the raw memory representation of `self` as a native-endian
-      /// byte array.
-      ///
-      /// This is the inverse of [`from_ne_bytes`].
-      ///
-      /// [`from_ne_bytes`]: Self::from_ne_bytes
-      #[inline]
-      #[must_use]
-      pub const fn to_ne_bytes(self) -> [u8; size_of::<$Simd>()] {
-        // SAFETY: `$Simd` accepts all bit-patterns and only contains
-        // initialized memory, and the byte array has the same size.
-        unsafe { core::mem::transmute::<$Simd, [u8; size_of::<$Simd>()]>(self) }
       }
 
       /// Returns a [mask] that checks if each element of `self` is equal to the
@@ -531,32 +868,34 @@ macro_rules! impl_simd {
         CmpGe::simd_ge(self, other)
       }
 
-      /// Reducing addition. Returns the sum of the vector's elements.
+      /// Returns `self` with the element at position `INDEX` replaced by
+      /// `value`.
       ///
-      /// Equivalent to `self[0] + self[1] + ...`.
+      /// If `INDEX` is out of bounds, compilation fails.
+      #[doc(alias = "set", alias = "with")]
+      #[inline]
       #[must_use]
-      $fn_reduce_add
+      pub fn replace_const<const INDEX: usize>(self, value: $T) -> Self {
+        const {
+          assert!(INDEX < $N, "attempt to call `Simd::replace_const` with an out of bounds index");
+        }
 
-      /// Reducing multiplication. Returns the product of the vector's elements.
-      ///
-      /// Equivalent to `self[0] * self[1] * ...`.
-      #[must_use]
-      $fn_reduce_mul
+        self.replace_const_backend::<INDEX>(value)
+      }
 
-      /// Bitwise selection.
+      /// Returns the element of `self` at position `INDEX`.
       ///
-      /// For each bit of `self`:
-      ///
-      /// - If the bit is one, return the corresponding bit of `if_one`
-      /// - If the bit is zero, return the corresponding bit of `if_zero`
-      ///
-      /// If you know `self` is a [mask], meaning each element is either all
-      /// zeros or all ones, consider using [`select`] which is faster.
-      ///
-      /// [mask]: crate#masks
-      /// [`select`]: Self::select
+      /// If `INDEX` is out of bounds, compilation fails.
+      #[doc(alias = "get")]
+      #[inline]
       #[must_use]
-      $fn_bitselect
+      pub fn extract_const<const INDEX: usize>(self) -> $T {
+        const {
+          assert!(INDEX < $N, "attempt to call `Simd::extract_const` with an out of bounds index");
+        }
+
+        self.extract_const_backend::<INDEX>()
+      }
 
       /// Lanewise SIMD selection.
       ///
@@ -575,7 +914,7 @@ macro_rules! impl_simd {
       /// if you implement `Select<Composite> for Simd`.
       ///
       /// [mask]: crate#masks
-      /// [`bitselect`]: Self::bitselect
+      /// [`bitselect`]: f32x4::bitselect
       #[inline]
       #[must_use]
       pub fn select<Output>(self, if_true: Output, if_false: Output) -> Output
@@ -597,9 +936,12 @@ macro_rules! impl_simd {
       /// is unspecified.
       ///
       /// [mask]: crate#masks
+      #[inline]
       #[must_use]
       #[doc(alias("movemask", "move_mask"))]
-      $fn_to_bitmask
+      pub fn to_bitmask(self) -> $Bitmask {
+        self.to_bitmask_backend()
+      }
 
       /// Returns `true` if any element of `self` is true.
       ///
@@ -608,8 +950,11 @@ macro_rules! impl_simd {
       /// is unspecified.
       ///
       /// [mask]: crate#masks
+      #[inline]
       #[must_use]
-      $fn_any
+      pub fn any(self) -> bool {
+        self.any_backend()
+      }
 
       /// Returns `true` if all elements of `self` are true.
       ///
@@ -618,8 +963,11 @@ macro_rules! impl_simd {
       /// is unspecified.
       ///
       /// [mask]: crate#masks
+      #[inline]
       #[must_use]
-      $fn_all
+      pub fn all(self) -> bool {
+        self.all_backend()
+      }
 
       /// Returns `true` if none of the elements of `self` are true.
       ///
@@ -632,6 +980,27 @@ macro_rules! impl_simd {
       #[must_use]
       pub fn none(self) -> bool {
         !self.any()
+      }
+
+      /// Interleaves the lower halfs of two SIMD vectors, discarding the higher
+      /// halfs.
+      ///
+      /// Equivalent to `[self[0], other[0], self[1], other[1], ...]`.
+      #[inline]
+      #[must_use]
+      pub fn interleave_low(self, other: Self) -> Self {
+        self.interleave_low_backend(other)
+      }
+
+      /// Interleaves the higher halfs of two SIMD vectors, discarding the lower
+      /// halfs.
+      ///
+      /// Equivalent to
+      /// `[self[N / 2], other[N / 2], self[N / 2 + 1], other[N / 2 + 1], ...]`.
+      #[inline]
+      #[must_use]
+      pub fn interleave_high(self, other: Self) -> Self {
+        self.interleave_high_backend(other)
       }
 
       /// Returns a SIMD vector whose elements are selected from `self` using
@@ -654,8 +1023,11 @@ macro_rules! impl_simd {
       /// indices, either zero is returned or the index wraps around,
       /// non-deterministically (unlike other types, which can return arbitrary
       /// values).
+      #[inline]
       #[must_use]
-      $fn_shuffle
+      pub fn shuffle(self, indices: $UnsignedSimd) -> Self {
+        self.shuffle_backend(indices)
+      }
 
       /// Returns a SIMD vector whose elements are selected from `self` using
       /// the corresponding runtime `indices`.
@@ -666,8 +1038,11 @@ macro_rules! impl_simd {
       /// Equivalent to
       /// `[self[indices[0]], self[indices[1]], ..., self[[indices[N - 1]]]]`
       /// with a zero fallback.
+      #[inline]
       #[must_use]
-      $fn_shuffle_zeroing
+      pub fn shuffle_zeroing(self, indices: $UnsignedSimd) -> Self {
+        self.shuffle_zeroing_backend(indices)
+      }
 
       /// Returns a SIMD vector whose elements are selected from `self` using
       /// the corresponding runtime `indices`.
@@ -676,12 +1051,30 @@ macro_rules! impl_simd {
       ///
       /// Equivalent to
       /// `[self[indices[0] % N], self[indices[1] % N], ..., self[[indices[N - 1] % N]]]`.
+      #[inline]
       #[must_use]
-      $fn_shuffle_wrapping
+      pub fn shuffle_wrapping(self, indices: $UnsignedSimd) -> Self {
+        self.shuffle_wrapping_backend(indices)
+      }
 
       /// Transposes an array of SIMD vectors interpreted as a square matrix.
+      #[inline]
       #[must_use]
-      $fn_transpose
+      pub fn transpose(data: [Self; $N]) -> [Self; $N] {
+        Self::transpose_backend(data)
+      }
+
+      /// Converts an array to a SIMD vector.
+      ///
+      /// This function has been deprecated and renamed to [`from_array`].
+      ///
+      /// [`from_array`]: Self::from_array
+      #[inline]
+      #[must_use]
+      #[deprecated(since = "1.8.0", note = "renamed to `from_array`")]
+      pub const fn new(array: [$T; $N]) -> Self {
+        Self::from_array(array)
+      }
 
       /// Elementwise selection.
       ///
@@ -699,7 +1092,7 @@ macro_rules! impl_simd {
       /// [mask]: crate#masks
       /// [`blend`]: Self::blend
       /// [`select`]: Self::select
-      /// [`bitselect`]: Self::bitselect
+      /// [`bitselect`]: f32x4::bitselect
       #[deprecated(
         since = "1.6.0",
         note = "split into `select` and `bitselect` functions"
@@ -709,599 +1102,764 @@ macro_rules! impl_simd {
       pub fn blend(self, if_true: Self, if_false: Self) -> Self {
         self.select(if_true, if_false)
       }
-    }
 
-    mod bytemuck {
-      use bytemuck::{Pod, Zeroable};
-
-      use crate::$Simd;
-
-      // SAFETY: All SIMD types in this library contain fully initialized memory
-      // and accept all bits patterns.
-      unsafe impl Zeroable for $Simd {}
-
-      // SAFETY: All SIMD types in this library contain fully initialized memory
-      // and accept all bits patterns.
-      unsafe impl Pod for $Simd {}
-    }
-
-    #[cfg(feature = "serde")]
-    mod serde {
-      use serde_core::{
-        Deserialize, Serialize,
-        ser::SerializeTuple,
-      };
-
-      use crate::$Simd;
-
-      impl Serialize for $Simd {
-        #[inline]
-        fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
-        where
-          S: serde_core::Serializer,
-        {
-          let array = self.as_array();
-          let mut seq = serializer.serialize_tuple($N)?;
-          for e in array {
-            seq.serialize_element(e)?;
-          }
-          seq.end()
-        }
+      /// Interleaves the lower halfs of two SIMD vectors, discarding the higher
+      /// halfs.
+      ///
+      /// Equivalent to `[self[0], other[0], self[1], other[1], ...]`.
+      ///
+      /// This function has been deprecated and renamed to [`interleave_low`].
+      ///
+      /// [`interleave_low`]: Self::interleave_low
+      #[inline]
+      #[must_use]
+      #[deprecated(since = "1.8.0", note = "renamed to `interleave_low`")]
+      pub fn unpack_lo(self, other: Self) -> Self {
+        self.interleave_low(other)
       }
 
-      impl_optional_deserialize!{
+      /// Interleaves the higher halfs of two SIMD vectors, discarding the lower
+      /// halfs.
+      ///
+      /// Equivalent to
+      /// `[self[N / 2], other[N / 2], self[N / 2 + 1], other[N / 2 + 1], ...]`.
+      ///
+      /// This function has been deprecated and renamed to [`interleave_high`].
+      ///
+      /// [`interleave_high`]: Self::interleave_high
+      #[inline]
+      #[must_use]
+      #[deprecated(since = "1.8.0", note = "renamed to `interleave_high`")]
+      pub fn unpack_hi(self, other: Self) -> Self {
+        self.interleave_high(other)
+      }
+
+      // Invoke a macro that automatically fills some of this API's backend
+      // functions. There is a separate macro for floats, signed integers and
+      // unsigned integers.
+      //
+      // This is used for functions that do not have the same implementation for
+      // all SIMD types, but do have the same implementation for all SIMD float
+      // types, or for all SIMD signed integer types, etc.
+      $autofill!(
         T = $T,
         N = $N,
         Simd = $Simd,
-        $($fn_deserialize)?
-      }
-    }
-  };
-}
-
-macro_rules! impl_unary_operator {
-  ($Simd:ident, $Op:ident, $op:ident, $impl:item $(, $(#[$doc:meta])*)?) => {
-    impl $Op for $Simd {
-      type Output = Self;
-
-      $($(#[$doc])*)?
-      $impl
+        UnsignedSimd = $UnsignedSimd,
+        Bitmask = $Bitmask,
+      );
     }
 
-    impl $Op for &$Simd {
-      type Output = $Simd;
+    // SAFETY: All SIMD types in this library contain fully initialized memory
+    // and accept all bits patterns.
+    unsafe impl Zeroable for $Simd {}
 
-      $($(#[$doc])*)?
+    // SAFETY: All SIMD types in this library contain fully initialized memory
+    // and accept all bits patterns.
+    unsafe impl Pod for $Simd {}
+
+    #[cfg(feature = "serde")]
+    impl Serialize for $Simd {
       #[inline]
-      fn $op(self) -> Self::Output {
-        (*self).$op()
-      }
-    }
-  }
-}
-
-macro_rules! impl_binary_operator {
-  (
-    $T:ident,
-    $Simd:ident,
-    $Op:ident,
-    $op:ident,
-    $OpAssign:ident,
-    $op_assign:ident,
-    $impl:item
-    $(,
-      $(#[$doc:meta])*,
-      $(#[$doc_scalar:meta])*,
-      $(#[$scalar_doc:meta])*
-    )?
-  ) => {
-    impl $Op for $Simd {
-      type Output = Self;
-
-      $($(#[$doc])*)?
-      $impl
-    }
-
-    impl $Op<$T> for $Simd {
-      type Output = Self;
-
-      $($(#[$doc_scalar])*)?
-      #[inline]
-      fn $op(self, rhs: $T) -> Self::Output {
-        self.$op(Self::splat(rhs))
-      }
-    }
-
-    impl $Op<$Simd> for $T {
-      type Output = $Simd;
-
-      $($(#[$scalar_doc])*)?
-      #[inline]
-      fn $op(self, rhs: $Simd) -> Self::Output {
-        $Simd::splat(self).$op(rhs)
-      }
-    }
-
-    impl $OpAssign for $Simd {
-      $($(#[$doc])*)?
-      #[inline]
-      fn $op_assign(&mut self, rhs: Self) {
-        *self = (*self).$op(rhs);
-      }
-    }
-
-    impl $OpAssign<$T> for $Simd {
-      $($(#[$doc_scalar])*)?
-      #[inline]
-      fn $op_assign(&mut self, rhs: $T) {
-        *self = (*self).$op(Self::splat(rhs));
-      }
-    }
-
-    impl $Op<&Self> for $Simd {
-      type Output = Self;
-
-      $($(#[$doc])*)?
-      #[inline]
-      fn $op(self, rhs: &Self) -> Self::Output {
-        self.$op(*rhs)
-      }
-    }
-
-    impl $Op<&$T> for $Simd {
-      type Output = Self;
-
-      $($(#[$doc_scalar])*)?
-      #[inline]
-      fn $op(self, rhs: &$T) -> Self::Output {
-        self.$op(Self::splat(*rhs))
-      }
-    }
-
-    impl $Op<&$Simd> for $T {
-      type Output = $Simd;
-
-      $($(#[$scalar_doc])*)?
-      #[inline]
-      fn $op(self, rhs: &$Simd) -> Self::Output {
-        $Simd::splat(self).$op(*rhs)
-      }
-    }
-
-    impl $OpAssign<&Self> for $Simd {
-      $($(#[$doc])*)?
-      #[inline]
-      fn $op_assign(&mut self, rhs: &Self) {
-        *self = (*self).$op(*rhs);
-      }
-    }
-
-    impl $OpAssign<&$T> for $Simd {
-      $($(#[$doc_scalar])*)?
-      #[inline]
-      fn $op_assign(&mut self, rhs: &$T) {
-        *self = (*self).$op(Self::splat(*rhs));
-      }
-    }
-
-    impl $Op<$Simd> for &$Simd {
-      type Output = $Simd;
-
-      $($(#[$doc])*)?
-      #[inline]
-      fn $op(self, rhs: $Simd) -> Self::Output {
-        (*self).$op(rhs)
-      }
-    }
-
-    impl $Op<$T> for &$Simd {
-      type Output = $Simd;
-
-      $($(#[$doc_scalar])*)?
-      #[inline]
-      fn $op(self, rhs: $T) -> Self::Output {
-        (*self).$op($Simd::splat(rhs))
-      }
-    }
-
-    impl $Op<$Simd> for &$T {
-      type Output = $Simd;
-
-      $($(#[$scalar_doc])*)?
-      #[inline]
-      fn $op(self, rhs: $Simd) -> Self::Output {
-        $Simd::splat(*self).$op(rhs)
-      }
-    }
-
-    impl $Op<&$Simd> for &$Simd {
-      type Output = $Simd;
-
-      $($(#[$doc])*)?
-      #[inline]
-      fn $op(self, rhs: &$Simd) -> Self::Output {
-        (*self).$op(*rhs)
-      }
-    }
-
-    impl $Op<&$T> for &$Simd {
-      type Output = $Simd;
-
-      $($(#[$doc_scalar])*)?
-      #[inline]
-      fn $op(self, rhs: &$T) -> Self::Output {
-        (*self).$op($Simd::splat(*rhs))
-      }
-    }
-
-    impl $Op<&$Simd> for &$T {
-      type Output = $Simd;
-
-      $($(#[$scalar_doc])*)?
-      #[inline]
-      fn $op(self, rhs: &$Simd) -> Self::Output {
-        $Simd::splat(*self).$op(*rhs)
-      }
-    }
-  }
-}
-
-macro_rules! impl_shift_operator {
-  (
-    $T:ident,
-    $Simd:ident,
-    $UintSimd:ident,
-    $IntSimd:ident,
-    $Op:ident,
-    $op:ident,
-    $OpAssign:ident,
-    $op_assign:ident,
-    $impl_unsigned_simd:item,
-    $impl_u32:item
-    $(,
-      $(#[$doc:meta])*,
-      $(#[$doc_scalar:meta])*,
-      $(#[$scalar_doc:meta])*
-    )?
-  ) => {
-    impl $Op<$UintSimd> for $Simd {
-      type Output = Self;
-
-      $($(#[$doc])*)?
-      $impl_unsigned_simd
-    }
-
-    impl $Op<$IntSimd> for $Simd {
-      type Output = Self;
-
-      $($(#[$doc])*)?
-      #[inline]
-      fn $op(self, rhs: $IntSimd) -> Self::Output {
-        self.$op(cast::<$IntSimd, $UintSimd>(rhs))
-      }
-    }
-
-    impl $Op<$UintSimd> for $T {
-      type Output = $Simd;
-
-      $($(#[$scalar_doc])*)?
-      #[inline]
-      fn $op(self, rhs: $UintSimd) -> Self::Output {
-        $Simd::splat(self).$op(rhs)
-      }
-    }
-
-    impl $Op<$IntSimd> for $T {
-      type Output = $Simd;
-
-      $($(#[$scalar_doc])*)?
-      #[inline]
-      fn $op(self, rhs: $IntSimd) -> Self::Output {
-        $Simd::splat(self).$op(rhs)
-      }
-    }
-
-    impl $OpAssign<$UintSimd> for $Simd {
-      $($(#[$doc])*)?
-      #[inline]
-      fn $op_assign(&mut self, rhs: $UintSimd) {
-        *self = (*self).$op(rhs);
-      }
-    }
-
-    impl $OpAssign<$IntSimd> for $Simd {
-      $($(#[$doc])*)?
-      #[inline]
-      fn $op_assign(&mut self, rhs: $IntSimd) {
-        *self = (*self).$op(rhs);
-      }
-    }
-
-    impl $Op<&$UintSimd> for $Simd {
-      type Output = Self;
-
-      $($(#[$doc])*)?
-      #[inline]
-      fn $op(self, rhs: &$UintSimd) -> Self::Output {
-        self.$op(*rhs)
-      }
-    }
-
-    impl $Op<&$IntSimd> for $Simd {
-      type Output = Self;
-
-      $($(#[$doc])*)?
-      #[inline]
-      fn $op(self, rhs: &$IntSimd) -> Self::Output {
-        self.$op(*rhs)
-      }
-    }
-
-    impl $Op<&$UintSimd> for $T {
-      type Output = $Simd;
-
-      $($(#[$scalar_doc])*)?
-      #[inline]
-      fn $op(self, rhs: &$UintSimd) -> Self::Output {
-        $Simd::splat(self).$op(*rhs)
-      }
-    }
-
-    impl $Op<&$IntSimd> for $T {
-      type Output = $Simd;
-
-      $($(#[$scalar_doc])*)?
-      #[inline]
-      fn $op(self, rhs: &$IntSimd) -> Self::Output {
-        $Simd::splat(self).$op(*rhs)
-      }
-    }
-
-    impl $OpAssign<&$UintSimd> for $Simd {
-      $($(#[$doc])*)?
-      #[inline]
-      fn $op_assign(&mut self, rhs: &$UintSimd) {
-        *self = (*self).$op(*rhs);
-      }
-    }
-
-    impl $OpAssign<&$IntSimd> for $Simd {
-      $($(#[$doc])*)?
-      #[inline]
-      fn $op_assign(&mut self, rhs: &$IntSimd) {
-        *self = (*self).$op(*rhs);
-      }
-    }
-
-    impl $Op<$UintSimd> for &$Simd {
-      type Output = $Simd;
-
-      $($(#[$doc])*)?
-      #[inline]
-      fn $op(self, rhs: $UintSimd) -> Self::Output {
-        (*self).$op(rhs)
-      }
-    }
-
-    impl $Op<$IntSimd> for &$Simd {
-      type Output = $Simd;
-
-      $($(#[$doc])*)?
-      #[inline]
-      fn $op(self, rhs: $IntSimd) -> Self::Output {
-        (*self).$op(rhs)
-      }
-    }
-
-    impl $Op<$UintSimd> for &$T {
-      type Output = $Simd;
-
-      $($(#[$scalar_doc])*)?
-      #[inline]
-      fn $op(self, rhs: $UintSimd) -> Self::Output {
-        $Simd::splat(*self).$op(rhs)
-      }
-    }
-
-    impl $Op<$IntSimd> for &$T {
-      type Output = $Simd;
-
-      $($(#[$scalar_doc])*)?
-      #[inline]
-      fn $op(self, rhs: $IntSimd) -> Self::Output {
-        $Simd::splat(*self).$op(rhs)
-      }
-    }
-
-    impl $Op<&$UintSimd> for &$Simd {
-      type Output = $Simd;
-
-      $($(#[$doc])*)?
-      #[inline]
-      fn $op(self, rhs: &$UintSimd) -> Self::Output {
-        (*self).$op(*rhs)
-      }
-    }
-
-    impl $Op<&$IntSimd> for &$Simd {
-      type Output = $Simd;
-
-      $($(#[$doc])*)?
-      #[inline]
-      fn $op(self, rhs: &$IntSimd) -> Self::Output {
-        (*self).$op(*rhs)
-      }
-    }
-
-    impl $Op<&$UintSimd> for &$T {
-      type Output = $Simd;
-
-      $($(#[$scalar_doc])*)?
-      #[inline]
-      fn $op(self, rhs: &$UintSimd) -> Self::Output {
-        $Simd::splat(*self).$op(*rhs)
-      }
-    }
-
-    impl $Op<&$IntSimd> for &$T {
-      type Output = $Simd;
-
-      $($(#[$scalar_doc])*)?
-      #[inline]
-      fn $op(self, rhs: &$IntSimd) -> Self::Output {
-        $Simd::splat(*self).$op(*rhs)
-      }
-    }
-
-    macro_rules! impl_scalar {
-      ($T2:ident, $impl:item) => {
-        impl $Op<$T2> for $Simd {
-          type Output = Self;
-
-          $($(#[$doc_scalar])*)?
-          $impl
+      fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+      where
+        S: serde_core::Serializer,
+      {
+        let array = self.as_array();
+        let mut seq = serializer.serialize_tuple($N)?;
+        for e in array {
+          seq.serialize_element(e)?;
         }
-
-        impl $OpAssign<$T2> for $Simd {
-          $($(#[$doc_scalar])*)?
-          #[inline]
-          fn $op_assign(&mut self, rhs: $T2) {
-            *self = (*self).$op(rhs);
-          }
-        }
-
-        impl $Op<&$T2> for $Simd {
-          type Output = Self;
-
-          $($(#[$doc_scalar])*)?
-          #[inline]
-          fn $op(self, rhs: &$T2) -> Self::Output {
-            self.$op(*rhs)
-          }
-        }
-
-        impl $OpAssign<&$T2> for $Simd {
-          $($(#[$doc_scalar])*)?
-          #[inline]
-          fn $op_assign(&mut self, rhs: &$T2) {
-            *self = (*self).$op(*rhs);
-          }
-        }
-
-        impl $Op<$T2> for &$Simd {
-          type Output = $Simd;
-
-          $($(#[$doc_scalar])*)?
-          #[inline]
-          fn $op(self, rhs: $T2) -> Self::Output {
-            (*self).$op(rhs)
-          }
-        }
-
-        impl $Op<&$T2> for &$Simd {
-          type Output = $Simd;
-
-          $($(#[$doc_scalar])*)?
-          #[inline]
-          fn $op(self, rhs: &$T2) -> Self::Output {
-            (*self).$op(*rhs)
-          }
-        }
+        seq.end()
       }
     }
-    impl_scalar!(u32, $impl_u32);
 
-    macro_rules! impl_scalar_with_cast {
-      ($T2:ident) => {
-        impl_scalar!(
-          $T2,
-          #[inline]
-          fn $op(self, rhs: $T2) -> Self::Output {
-            self.$op(rhs as u32)
-          }
-        );
-      }
-    }
-    impl_scalar_with_cast!(i8);
-    impl_scalar_with_cast!(i16);
-    impl_scalar_with_cast!(i32);
-    impl_scalar_with_cast!(i64);
-    impl_scalar_with_cast!(i128);
-    impl_scalar_with_cast!(isize);
-    impl_scalar_with_cast!(u8);
-    impl_scalar_with_cast!(u16);
-    impl_scalar_with_cast!(u64);
-    impl_scalar_with_cast!(u128);
-    impl_scalar_with_cast!(usize);
-  }
-}
-
-#[cfg(feature = "serde")]
-macro_rules! impl_optional_deserialize {
-  (T = $T:ident, N = $N:literal, Simd = $Simd:ty, $fn_deserialize:item) => {
-    impl<'de> Deserialize<'de> for $Simd {
-      $fn_deserialize
-    }
-  };
-  (T = $T:ident, N = $N:literal, Simd = $Simd:ty,) => {
+    #[cfg(feature = "serde")]
     impl<'de> Deserialize<'de> for $Simd {
       #[inline]
       fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
       where
         D: serde_core::Deserializer<'de>,
       {
-        Ok(<[$T; $N]>::deserialize(deserializer)?.into())
+        crate::simd::deserialize_impl(deserializer)
       }
     }
   };
 }
 
+/// Automatically fills SIMD backend functions that have the same implementation
+/// for all SIMD float types.
+macro_rules! simd_backend_float_autofill {
+    (
+        T = $T:ident,
+        N = $N:literal,
+        Simd = $Simd:ident,
+        UnsignedSimd = $UnsignedSimd:ident,
+        Bitmask = $Bitmask:ident,
+    ) => {
+        #[inline]
+        fn replace_const_backend<const INDEX: usize>(self, value: $T) -> Self {
+            Self::from_bits(self.to_bits().replace_const::<INDEX>(value.to_bits()))
+        }
+
+        #[inline]
+        fn extract_const_backend<const INDEX: usize>(self) -> $T {
+            $T::from_bits(self.to_bits().extract_const::<INDEX>())
+        }
+
+        #[inline]
+        fn shuffle_backend(self, indices: $UnsignedSimd) -> Self {
+            Self::from_bits(self.to_bits().shuffle(indices))
+        }
+
+        #[inline]
+        fn shuffle_zeroing_backend(self, indices: $UnsignedSimd) -> Self {
+            Self::from_bits(self.to_bits().shuffle_zeroing(indices))
+        }
+
+        #[inline]
+        fn shuffle_wrapping_backend(self, indices: $UnsignedSimd) -> Self {
+            Self::from_bits(self.to_bits().shuffle_wrapping(indices))
+        }
+
+        #[inline]
+        fn shuffle_2_backend(inputs: [$Simd; 2], indices: $UnsignedSimd) -> $Simd {
+            cast(cast::<[$Simd; 2], [$UnsignedSimd; 2]>(inputs).shuffle(indices))
+        }
+
+        #[inline]
+        fn shuffle_zeroing_2_backend(inputs: [$Simd; 2], indices: $UnsignedSimd) -> $Simd {
+            cast(cast::<[$Simd; 2], [$UnsignedSimd; 2]>(inputs).shuffle_zeroing(indices))
+        }
+
+        #[inline]
+        fn shuffle_wrapping_2_backend(inputs: [$Simd; 2], indices: $UnsignedSimd) -> $Simd {
+            cast(cast::<[$Simd; 2], [$UnsignedSimd; 2]>(inputs).shuffle_wrapping(indices))
+        }
+
+        #[inline]
+        fn shuffle_3_backend(inputs: [$Simd; 3], indices: $UnsignedSimd) -> $Simd {
+            cast(cast::<[$Simd; 3], [$UnsignedSimd; 3]>(inputs).shuffle(indices))
+        }
+
+        #[inline]
+        fn shuffle_zeroing_3_backend(inputs: [$Simd; 3], indices: $UnsignedSimd) -> $Simd {
+            cast(cast::<[$Simd; 3], [$UnsignedSimd; 3]>(inputs).shuffle_zeroing(indices))
+        }
+
+        #[inline]
+        fn shuffle_wrapping_3_backend(inputs: [$Simd; 3], indices: $UnsignedSimd) -> $Simd {
+            cast(cast::<[$Simd; 3], [$UnsignedSimd; 3]>(inputs).shuffle_wrapping(indices))
+        }
+
+        #[inline]
+        fn shuffle_4_backend(inputs: [$Simd; 4], indices: $UnsignedSimd) -> $Simd {
+            cast(cast::<[$Simd; 4], [$UnsignedSimd; 4]>(inputs).shuffle(indices))
+        }
+
+        #[inline]
+        fn shuffle_zeroing_4_backend(inputs: [$Simd; 4], indices: $UnsignedSimd) -> $Simd {
+            cast(cast::<[$Simd; 4], [$UnsignedSimd; 4]>(inputs).shuffle_zeroing(indices))
+        }
+
+        #[inline]
+        fn shuffle_wrapping_4_backend(inputs: [$Simd; 4], indices: $UnsignedSimd) -> $Simd {
+            cast(cast::<[$Simd; 4], [$UnsignedSimd; 4]>(inputs).shuffle_wrapping(indices))
+        }
+    };
+}
+
+/// Automatically fills SIMD backend functions that have the same implementation
+/// for all SIMD signed integer types.
+macro_rules! simd_backend_signed_autofill {
+    (
+        T = $T:ident,
+        N = $N:literal,
+        Simd = $Simd:ident,
+        UnsignedSimd = $UnsignedSimd:ident,
+        Bitmask = $Bitmask:ident,
+    ) => {
+        #[inline]
+        fn simd_eq_backend(self, other: Self) -> Self {
+            self.cast_unsigned()
+                .simd_eq(other.cast_unsigned())
+                .cast_signed()
+        }
+
+        #[inline]
+        fn simd_ne_backend(self, other: Self) -> Self {
+            self.cast_unsigned()
+                .simd_ne(other.cast_unsigned())
+                .cast_signed()
+        }
+
+        #[inline]
+        fn replace_const_backend<const INDEX: usize>(self, value: $T) -> Self {
+            self.cast_unsigned()
+                .replace_const::<INDEX>(value.cast_unsigned())
+                .cast_signed()
+        }
+
+        #[inline]
+        fn extract_const_backend<const INDEX: usize>(self) -> $T {
+            self.cast_unsigned().extract_const::<INDEX>().cast_signed()
+        }
+
+        #[inline]
+        fn select_backend(self, if_true: Self, if_false: Self) -> Self {
+            self.cast_unsigned()
+                .select(if_true.cast_unsigned(), if_false.cast_unsigned())
+                .cast_signed()
+        }
+
+        #[inline]
+        fn to_bitmask_backend(self) -> $Bitmask {
+            self.cast_unsigned().to_bitmask()
+        }
+
+        #[inline]
+        fn any_backend(self) -> bool {
+            self.cast_unsigned().any()
+        }
+
+        #[inline]
+        fn all_backend(self) -> bool {
+            self.cast_unsigned().all()
+        }
+
+        #[inline]
+        fn interleave_low_backend(self, other: Self) -> Self {
+            self.cast_unsigned()
+                .interleave_low(other.cast_unsigned())
+                .cast_signed()
+        }
+
+        #[inline]
+        fn interleave_high_backend(self, other: Self) -> Self {
+            self.cast_unsigned()
+                .interleave_high(other.cast_unsigned())
+                .cast_signed()
+        }
+
+        #[inline]
+        fn shuffle_backend(self, indices: $UnsignedSimd) -> Self {
+            self.cast_unsigned().shuffle(indices).cast_signed()
+        }
+
+        #[inline]
+        fn shuffle_zeroing_backend(self, indices: $UnsignedSimd) -> Self {
+            self.cast_unsigned().shuffle_zeroing(indices).cast_signed()
+        }
+
+        #[inline]
+        fn shuffle_wrapping_backend(self, indices: $UnsignedSimd) -> Self {
+            self.cast_unsigned().shuffle_wrapping(indices).cast_signed()
+        }
+
+        #[inline]
+        fn shuffle_2_backend(inputs: [$Simd; 2], indices: $UnsignedSimd) -> $Simd {
+            cast(cast::<[$Simd; 2], [$UnsignedSimd; 2]>(inputs).shuffle(indices))
+        }
+
+        #[inline]
+        fn shuffle_zeroing_2_backend(inputs: [$Simd; 2], indices: $UnsignedSimd) -> $Simd {
+            cast(cast::<[$Simd; 2], [$UnsignedSimd; 2]>(inputs).shuffle_zeroing(indices))
+        }
+
+        #[inline]
+        fn shuffle_wrapping_2_backend(inputs: [$Simd; 2], indices: $UnsignedSimd) -> $Simd {
+            cast(cast::<[$Simd; 2], [$UnsignedSimd; 2]>(inputs).shuffle_wrapping(indices))
+        }
+
+        #[inline]
+        fn shuffle_3_backend(inputs: [$Simd; 3], indices: $UnsignedSimd) -> $Simd {
+            cast(cast::<[$Simd; 3], [$UnsignedSimd; 3]>(inputs).shuffle(indices))
+        }
+
+        #[inline]
+        fn shuffle_zeroing_3_backend(inputs: [$Simd; 3], indices: $UnsignedSimd) -> $Simd {
+            cast(cast::<[$Simd; 3], [$UnsignedSimd; 3]>(inputs).shuffle_zeroing(indices))
+        }
+
+        #[inline]
+        fn shuffle_wrapping_3_backend(inputs: [$Simd; 3], indices: $UnsignedSimd) -> $Simd {
+            cast(cast::<[$Simd; 3], [$UnsignedSimd; 3]>(inputs).shuffle_wrapping(indices))
+        }
+
+        #[inline]
+        fn shuffle_4_backend(inputs: [$Simd; 4], indices: $UnsignedSimd) -> $Simd {
+            cast(cast::<[$Simd; 4], [$UnsignedSimd; 4]>(inputs).shuffle(indices))
+        }
+
+        #[inline]
+        fn shuffle_zeroing_4_backend(inputs: [$Simd; 4], indices: $UnsignedSimd) -> $Simd {
+            cast(cast::<[$Simd; 4], [$UnsignedSimd; 4]>(inputs).shuffle_zeroing(indices))
+        }
+
+        #[inline]
+        fn shuffle_wrapping_4_backend(inputs: [$Simd; 4], indices: $UnsignedSimd) -> $Simd {
+            cast(cast::<[$Simd; 4], [$UnsignedSimd; 4]>(inputs).shuffle_wrapping(indices))
+        }
+
+        #[inline]
+        fn transpose_backend(data: [Self; $N]) -> [Self; $N] {
+            cast($UnsignedSimd::transpose(cast::<
+                [$Simd; $N],
+                [$UnsignedSimd; $N],
+            >(data)))
+        }
+    };
+}
+
+/// Automatically fills SIMD backend functions that have the same implementation
+/// for all SIMD unsigned integer types.
+macro_rules! simd_backend_unsigned_autofill {
+    (
+        T = $T:ident,
+        N = $N:literal,
+        Simd = $Simd:ident,
+        UnsignedSimd = $UnsignedSimd:ident,
+        Bitmask = $Bitmask:ident,
+    ) => {
+        // There are currently no such functions.
+    };
+}
+
+impl<Simd, const N: usize> Sealed for [Simd; N] {}
+
+/// `serde` does not implement `Deserialize` for `[T; 64]`, so this manual
+/// implementation is used.
 #[cfg(feature = "serde")]
-pub(crate) fn deserialize_array<'de, Simd, T, const N: usize, D>(
-  deserializer: D,
+pub(crate) fn deserialize_impl<'de, Simd, T, const N: usize, D>(
+    deserializer: D,
 ) -> Result<Simd, D::Error>
 where
-  D: serde_core::Deserializer<'de>,
-  T: serde_core::Deserialize<'de> + Default + Copy,
-  Simd: From<[T; N]>,
-{
-  // Serde does not implement [T; 64]: Deserialize, so we do this manually.
-  struct ArrayVisitor<T, const N: usize>(core::marker::PhantomData<T>);
-
-  impl<'de, T, const N: usize> serde_core::de::Visitor<'de> for ArrayVisitor<T, N>
-  where
+    D: serde_core::Deserializer<'de>,
     T: serde_core::Deserialize<'de> + Default + Copy,
-  {
-    type Value = [T; N];
+    Simd: From<[T; N]>,
+{
+    struct ArrayVisitor<T, const N: usize>(core::marker::PhantomData<T>);
 
-    fn expecting(
-      &self,
-      formatter: &mut core::fmt::Formatter<'_>,
-    ) -> core::fmt::Result {
-      formatter.write_str("an array of size {N}")
-    }
-
-    fn visit_seq<A>(self, mut seq: A) -> Result<[T; N], A::Error>
+    impl<'de, T, const N: usize> serde_core::de::Visitor<'de> for ArrayVisitor<T, N>
     where
-      A: serde_core::de::SeqAccess<'de>,
+        T: serde_core::Deserialize<'de> + Default + Copy,
     {
-      use serde_core::de::Error;
-      let mut array = [T::default(); N];
-      for (index, element) in array.iter_mut().enumerate() {
-        *element = seq
-          .next_element()?
-          .ok_or_else(|| A::Error::invalid_length(index, &self))?;
-      }
-      if seq.next_element::<T>()?.is_some() {
-        return Err(A::Error::invalid_length(N + 1, &self));
-      }
-      Ok(array)
-    }
-  }
+        type Value = [T; N];
 
-  Ok(
-    deserializer
-      .deserialize_tuple(N, ArrayVisitor::<T, N>(core::marker::PhantomData))?
-      .into(),
-  )
+        fn expecting(&self, formatter: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+            formatter.write_str("an array of length {N}")
+        }
+
+        fn visit_seq<A>(self, mut seq: A) -> Result<[T; N], A::Error>
+        where
+            A: serde_core::de::SeqAccess<'de>,
+        {
+            use serde_core::de::Error;
+            let mut array = [T::default(); N];
+            for (index, element) in array.iter_mut().enumerate() {
+                *element = seq
+                    .next_element()?
+                    .ok_or_else(|| A::Error::invalid_length(index, &self))?;
+            }
+            if seq.next_element::<T>()?.is_some() {
+                return Err(A::Error::invalid_length(N + 1, &self));
+            }
+            Ok(array)
+        }
+    }
+
+    Ok(deserializer
+        .deserialize_tuple(N, ArrayVisitor::<T, N>(core::marker::PhantomData))?
+        .into())
 }
+
+define_simd!(
+    T = f32,
+    N = 4,
+    N_STR = "four",
+    Simd = f32x4,
+    backend_mod = f32x4_backend,
+    autofill = simd_backend_float_autofill,
+    UnsignedSimd = u32x4,
+    Bitmask = u32,
+    optional_type_x86_inner { X86Inner = __m128 },
+    optional_type_arm_inner { ArmInner = float32x4_t },
+    optional_type_wasm_inner { WasmInner = v128 },
+);
+define_simd!(
+    T = f32,
+    N = 8,
+    N_STR = "eight",
+    Simd = f32x8,
+    backend_mod = f32x8_backend,
+    autofill = simd_backend_float_autofill,
+    UnsignedSimd = u32x8,
+    Bitmask = u32,
+    optional_type_x86_inner { X86Inner = __m256 },
+    optional_type_arm_inner {},
+    optional_type_wasm_inner {},
+);
+define_simd!(
+    T = f32,
+    N = 16,
+    N_STR = "16",
+    Simd = f32x16,
+    backend_mod = f32x16_backend,
+    autofill = simd_backend_float_autofill,
+    UnsignedSimd = u32x16,
+    Bitmask = u32,
+    optional_type_x86_inner { X86Inner = __m512 },
+    optional_type_arm_inner {},
+    optional_type_wasm_inner {},
+);
+define_simd!(
+    T = f64,
+    N = 2,
+    N_STR = "two",
+    Simd = f64x2,
+    backend_mod = f64x2_backend,
+    autofill = simd_backend_float_autofill,
+    UnsignedSimd = u64x2,
+    Bitmask = u32,
+    optional_type_x86_inner { X86Inner = __m128d },
+    optional_type_arm_inner { ArmInner = float64x2_t },
+    optional_type_wasm_inner { WasmInner = v128 },
+);
+define_simd!(
+    T = f64,
+    N = 4,
+    N_STR = "four",
+    Simd = f64x4,
+    backend_mod = f64x4_backend,
+    autofill = simd_backend_float_autofill,
+    UnsignedSimd = u64x4,
+    Bitmask = u32,
+    optional_type_x86_inner { X86Inner = __m256d },
+    optional_type_arm_inner {},
+    optional_type_wasm_inner {},
+);
+define_simd!(
+    T = f64,
+    N = 8,
+    N_STR = "eight",
+    Simd = f64x8,
+    backend_mod = f64x8_backend,
+    autofill = simd_backend_float_autofill,
+    UnsignedSimd = u64x8,
+    Bitmask = u32,
+    optional_type_x86_inner { X86Inner = __m512d },
+    optional_type_arm_inner {},
+    optional_type_wasm_inner {},
+);
+define_simd!(
+    T = i8,
+    N = 16,
+    N_STR = "16",
+    Simd = i8x16,
+    backend_mod = i8x16_backend,
+    autofill = simd_backend_signed_autofill,
+    UnsignedSimd = u8x16,
+    Bitmask = u32,
+    optional_type_x86_inner { X86Inner = __m128i },
+    optional_type_arm_inner { ArmInner = int8x16_t },
+    optional_type_wasm_inner { WasmInner = v128 },
+);
+define_simd!(
+    T = i8,
+    N = 32,
+    N_STR = "32",
+    Simd = i8x32,
+    backend_mod = i8x32_backend,
+    autofill = simd_backend_signed_autofill,
+    UnsignedSimd = u8x32,
+    Bitmask = u32,
+    optional_type_x86_inner { X86Inner = __m256i },
+    optional_type_arm_inner {},
+    optional_type_wasm_inner {},
+);
+define_simd!(
+    T = i8,
+    N = 64,
+    N_STR = "64",
+    Simd = i8x64,
+    backend_mod = i8x64_backend,
+    autofill = simd_backend_signed_autofill,
+    UnsignedSimd = u8x64,
+    Bitmask = u64,
+    optional_type_x86_inner { X86Inner = __m512i },
+    optional_type_arm_inner {},
+    optional_type_wasm_inner {},
+);
+define_simd!(
+    T = i16,
+    N = 8,
+    N_STR = "eight",
+    Simd = i16x8,
+    backend_mod = i16x8_backend,
+    autofill = simd_backend_signed_autofill,
+    UnsignedSimd = u16x8,
+    Bitmask = u32,
+    optional_type_x86_inner { X86Inner = __m128i },
+    optional_type_arm_inner { ArmInner = int16x8_t },
+    optional_type_wasm_inner { WasmInner = v128 },
+);
+define_simd!(
+    T = i16,
+    N = 16,
+    N_STR = "16",
+    Simd = i16x16,
+    backend_mod = i16x16_backend,
+    autofill = simd_backend_signed_autofill,
+    UnsignedSimd = u16x16,
+    Bitmask = u32,
+    optional_type_x86_inner { X86Inner = __m256i },
+    optional_type_arm_inner {},
+    optional_type_wasm_inner {},
+);
+define_simd!(
+    T = i16,
+    N = 32,
+    N_STR = "32",
+    Simd = i16x32,
+    backend_mod = i16x32_backend,
+    autofill = simd_backend_signed_autofill,
+    UnsignedSimd = u16x32,
+    Bitmask = u32,
+    optional_type_x86_inner { X86Inner = __m512i },
+    optional_type_arm_inner {},
+    optional_type_wasm_inner {},
+);
+define_simd!(
+    T = i32,
+    N = 4,
+    N_STR = "four",
+    Simd = i32x4,
+    backend_mod = i32x4_backend,
+    autofill = simd_backend_signed_autofill,
+    UnsignedSimd = u32x4,
+    Bitmask = u32,
+    optional_type_x86_inner { X86Inner = __m128i },
+    optional_type_arm_inner { ArmInner = int32x4_t },
+    optional_type_wasm_inner { WasmInner = v128 },
+);
+define_simd!(
+    T = i32,
+    N = 8,
+    N_STR = "eight",
+    Simd = i32x8,
+    backend_mod = i32x8_backend,
+    autofill = simd_backend_signed_autofill,
+    UnsignedSimd = u32x8,
+    Bitmask = u32,
+    optional_type_x86_inner { X86Inner = __m256i },
+    optional_type_arm_inner {},
+    optional_type_wasm_inner {},
+);
+define_simd!(
+    T = i32,
+    N = 16,
+    N_STR = "16",
+    Simd = i32x16,
+    backend_mod = i32x16_backend,
+    autofill = simd_backend_signed_autofill,
+    UnsignedSimd = u32x16,
+    Bitmask = u32,
+    optional_type_x86_inner { X86Inner = __m512i },
+    optional_type_arm_inner {},
+    optional_type_wasm_inner {},
+);
+define_simd!(
+    T = i64,
+    N = 2,
+    N_STR = "two",
+    Simd = i64x2,
+    backend_mod = i64x2_backend,
+    autofill = simd_backend_signed_autofill,
+    UnsignedSimd = u64x2,
+    Bitmask = u32,
+    optional_type_x86_inner { X86Inner = __m128i },
+    optional_type_arm_inner { ArmInner = int64x2_t },
+    optional_type_wasm_inner { WasmInner = v128 },
+);
+define_simd!(
+    T = i64,
+    N = 4,
+    N_STR = "four",
+    Simd = i64x4,
+    backend_mod = i64x4_backend,
+    autofill = simd_backend_signed_autofill,
+    UnsignedSimd = u64x4,
+    Bitmask = u32,
+    optional_type_x86_inner { X86Inner = __m256i },
+    optional_type_arm_inner {},
+    optional_type_wasm_inner {},
+);
+define_simd!(
+    T = i64,
+    N = 8,
+    N_STR = "eight",
+    Simd = i64x8,
+    backend_mod = i64x8_backend,
+    autofill = simd_backend_signed_autofill,
+    UnsignedSimd = u64x8,
+    Bitmask = u32,
+    optional_type_x86_inner { X86Inner = __m512i },
+    optional_type_arm_inner {},
+    optional_type_wasm_inner {},
+);
+define_simd!(
+    T = u8,
+    N = 16,
+    N_STR = "16",
+    Simd = u8x16,
+    backend_mod = u8x16_backend,
+    autofill = simd_backend_unsigned_autofill,
+    UnsignedSimd = u8x16,
+    Bitmask = u32,
+    optional_type_x86_inner { X86Inner = __m128i },
+    optional_type_arm_inner { ArmInner = uint8x16_t },
+    optional_type_wasm_inner { WasmInner = v128 },
+);
+define_simd!(
+    T = u8,
+    N = 32,
+    N_STR = "32",
+    Simd = u8x32,
+    backend_mod = u8x32_backend,
+    autofill = simd_backend_unsigned_autofill,
+    UnsignedSimd = u8x32,
+    Bitmask = u32,
+    optional_type_x86_inner { X86Inner = __m256i },
+    optional_type_arm_inner {},
+    optional_type_wasm_inner {},
+);
+define_simd!(
+    T = u8,
+    N = 64,
+    N_STR = "64",
+    Simd = u8x64,
+    backend_mod = u8x64_backend,
+    autofill = simd_backend_unsigned_autofill,
+    UnsignedSimd = u8x64,
+    Bitmask = u64,
+    optional_type_x86_inner { X86Inner = __m512i },
+    optional_type_arm_inner {},
+    optional_type_wasm_inner {},
+);
+define_simd!(
+    T = u16,
+    N = 8,
+    N_STR = "eight",
+    Simd = u16x8,
+    backend_mod = u16x8_backend,
+    autofill = simd_backend_unsigned_autofill,
+    UnsignedSimd = u16x8,
+    Bitmask = u32,
+    optional_type_x86_inner { X86Inner = __m128i },
+    optional_type_arm_inner { ArmInner = uint16x8_t },
+    optional_type_wasm_inner { WasmInner = v128 },
+);
+define_simd!(
+    T = u16,
+    N = 16,
+    N_STR = "16",
+    Simd = u16x16,
+    backend_mod = u16x16_backend,
+    autofill = simd_backend_unsigned_autofill,
+    UnsignedSimd = u16x16,
+    Bitmask = u32,
+    optional_type_x86_inner { X86Inner = __m256i },
+    optional_type_arm_inner {},
+    optional_type_wasm_inner {},
+);
+define_simd!(
+    T = u16,
+    N = 32,
+    N_STR = "32",
+    Simd = u16x32,
+    backend_mod = u16x32_backend,
+    autofill = simd_backend_unsigned_autofill,
+    UnsignedSimd = u16x32,
+    Bitmask = u32,
+    optional_type_x86_inner { X86Inner = __m512i },
+    optional_type_arm_inner {},
+    optional_type_wasm_inner {},
+);
+define_simd!(
+    T = u32,
+    N = 4,
+    N_STR = "four",
+    Simd = u32x4,
+    backend_mod = u32x4_backend,
+    autofill = simd_backend_unsigned_autofill,
+    UnsignedSimd = u32x4,
+    Bitmask = u32,
+    optional_type_x86_inner { X86Inner = __m128i },
+    optional_type_arm_inner { ArmInner = uint32x4_t },
+    optional_type_wasm_inner { WasmInner = v128 },
+);
+define_simd!(
+    T = u32,
+    N = 8,
+    N_STR = "eight",
+    Simd = u32x8,
+    backend_mod = u32x8_backend,
+    autofill = simd_backend_unsigned_autofill,
+    UnsignedSimd = u32x8,
+    Bitmask = u32,
+    optional_type_x86_inner { X86Inner = __m256i },
+    optional_type_arm_inner {},
+    optional_type_wasm_inner {},
+);
+define_simd!(
+    T = u32,
+    N = 16,
+    N_STR = "16",
+    Simd = u32x16,
+    backend_mod = u32x16_backend,
+    autofill = simd_backend_unsigned_autofill,
+    UnsignedSimd = u32x16,
+    Bitmask = u32,
+    optional_type_x86_inner { X86Inner = __m512i },
+    optional_type_arm_inner {},
+    optional_type_wasm_inner {},
+);
+define_simd!(
+    T = u64,
+    N = 2,
+    N_STR = "two",
+    Simd = u64x2,
+    backend_mod = u64x2_backend,
+    autofill = simd_backend_unsigned_autofill,
+    UnsignedSimd = u64x2,
+    Bitmask = u32,
+    optional_type_x86_inner { X86Inner = __m128i },
+    optional_type_arm_inner { ArmInner = uint64x2_t },
+    optional_type_wasm_inner { WasmInner = v128 },
+);
+define_simd!(
+    T = u64,
+    N = 4,
+    N_STR = "four",
+    Simd = u64x4,
+    backend_mod = u64x4_backend,
+    autofill = simd_backend_unsigned_autofill,
+    UnsignedSimd = u64x4,
+    Bitmask = u32,
+    optional_type_x86_inner { X86Inner = __m256i },
+    optional_type_arm_inner {},
+    optional_type_wasm_inner {},
+);
+define_simd!(
+    T = u64,
+    N = 8,
+    N_STR = "eight",
+    Simd = u64x8,
+    backend_mod = u64x8_backend,
+    autofill = simd_backend_unsigned_autofill,
+    UnsignedSimd = u64x8,
+    Bitmask = u32,
+    optional_type_x86_inner { X86Inner = __m512i },
+    optional_type_arm_inner {},
+    optional_type_wasm_inner {},
+);
