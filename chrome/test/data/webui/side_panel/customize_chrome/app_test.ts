@@ -238,6 +238,20 @@ suite('AppTest', () => {
       return selectCollection(await openCategories(), label);
     }
 
+    // Makes every page taller than the app and returns the element that scrolls
+    // them.
+    function makePagesScrollable(): HTMLElement {
+      const container =
+          customizeChromeApp.shadowRoot.querySelector<HTMLElement>(
+              '#container');
+      assertTrue(!!container);
+      customizeChromeApp.style.height = '700px';
+      for (const page of container.children) {
+        (page as HTMLElement).style.minHeight = '1400px';
+      }
+      return container;
+    }
+
     test('header shows the side panel title', () => {
       assertEquals(loadTimeData.getString('title'), getHeaderTitle());
       assertFalse(!!getHeaderBackButton());
@@ -430,15 +444,7 @@ suite('AppTest', () => {
     });
 
     test('opening a subpage scrolls it to the top', async () => {
-      const container =
-          customizeChromeApp.shadowRoot.querySelector<HTMLElement>(
-              '#container');
-      assertTrue(!!container);
-      // Make every page taller than the app.
-      customizeChromeApp.style.height = '300px';
-      for (const page of container.children) {
-        (page as HTMLElement).style.minHeight = '600px';
-      }
+      const container = makePagesScrollable();
 
       container.scrollTop = container.scrollHeight;
       assertGT(container.scrollTop, 0);
@@ -454,6 +460,31 @@ suite('AppTest', () => {
       assertGT(container.scrollTop, 0);
       getHeaderBackButton()!.click();
       await microtasksFinished();
+      assertEquals(0, container.scrollTop);
+    });
+
+    test('returning to the overview scrolls it to the top', async () => {
+      const container = makePagesScrollable();
+      const overviewPage = customizeChromeApp.$.overviewPage;
+      // Returning focuses the edit theme button, which only scrolls if the
+      // button is out of view. This offset keeps it in view.
+      const offset = 50;
+
+      const categoriesPage = await openCategories();
+      container.scrollTop = offset;
+      assertGT(container.scrollTop, 0);
+      getHeaderBackButton()!.click();
+      await microtasksFinished();
+      assertTrue(overviewPage.classList.contains('selected'));
+      assertEquals(0, container.scrollTop);
+
+      // Uploading an image returns to the overview, too.
+      await openCategories();
+      container.scrollTop = offset;
+      assertGT(container.scrollTop, 0);
+      categoriesPage.dispatchEvent(new Event('local-image-upload'));
+      await microtasksFinished();
+      assertTrue(overviewPage.classList.contains('selected'));
       assertEquals(0, container.scrollTop);
     });
 

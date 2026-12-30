@@ -203,6 +203,21 @@ export class AppElement extends AppElementBase {
         ['#appearanceElement', '#editThemeButton']);
   }
 
+  override updated(changedProperties: PropertyValues<this>) {
+    super.updated(changedProperties);
+
+    const changedPrivateProperties =
+        changedProperties as Map<PropertyKey, unknown>;
+    if (this.sidePanelHeaderEnabled_ && changedPrivateProperties.has('page_')) {
+      // All pages share one scrolling container, and the header's back button
+      // works while a page is scrolled. Show the next page from its top.
+      const container =
+          this.shadowRoot.querySelector<HTMLElement>('#container');
+      assert(container);
+      container.scrollTop = 0;
+    }
+  }
+
   private onScrollToSection_(section: CustomizeChromeSection) {
     this.scrollRequestId_++;
     if (section === CustomizeChromeSection.kWallpaperSearch) {
@@ -324,12 +339,6 @@ export class AppElement extends AppElementBase {
           this.shadowRoot.querySelector<HTMLElement>('#backButton');
       assert(backButton);
       backButton.focus();
-      // Focusing the page's own back button would scroll the page to its top,
-      // but the header is outside the scrolling container.
-      const container =
-          this.shadowRoot.querySelector<HTMLElement>('#container');
-      assert(container);
-      container.scrollTop = 0;
       return;
     }
     const page = this.shadowRoot.querySelector<CategoriesElement|ThemesElement>(
