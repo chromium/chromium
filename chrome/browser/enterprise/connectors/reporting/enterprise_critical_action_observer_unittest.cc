@@ -49,7 +49,13 @@ using critical_actions::ActionType;
 using critical_actions::CriticalActionEntry;
 using critical_actions::CriticalActionFactory;
 using critical_actions::CriticalActionService;
+using FederatedLoginSource = EnterpriseCriticalActionFederatedLoginSource;
 using Outcome = EnterpriseCriticalActionReportingOutcome;
+
+// The prefix of the federated-login histograms that are recorded for each
+// source.
+constexpr char kFederatedLoginUrlResolutionHistogramPrefix[] =
+    "Enterprise.CriticalActionReporting.FederatedLogin.UrlResolution.";
 
 CriticalActionEntry CreateEntry(ActionType action_type,
                                 ActionSource action_source) {
@@ -248,6 +254,165 @@ TEST_F(EnterpriseCriticalActionObserverTest,
   histogram_tester_.ExpectUniqueSample(kCriticalActionUrlResolutionHistogram,
                                        CriticalActionUrlResolution::kResolved,
                                        1);
+}
+
+// A federated login is not reported, so its outcome stays "ignored action
+// type". It is measured instead: counted under its source, with the URL
+// resolution recorded in the histogram of that source only.
+TEST_F(EnterpriseCriticalActionObserverTest, MeasuresFederatedLoginFromActor) {
+  TestingProfile profile;
+  CriticalActionService* critical_action_service =
+      CriticalActionFactory::GetForProfile(&profile);
+  ASSERT_TRUE(critical_action_service);
+  EnterpriseCriticalActionObserver observer(&profile, critical_action_service);
+
+  observer.OnCriticalActionSubmitted(
+      CreateEntry(ActionType::kFederatedLogin, ActionSource::kActor),
+      /*navigation_id=*/std::nullopt);
+
+  histogram_tester_.ExpectUniqueSample(
+      kCriticalActionFederatedLoginSourceHistogram,
+      FederatedLoginSource::kActor, 1);
+  // The entry has no actor task ID.
+  histogram_tester_.ExpectUniqueSample(
+      kCriticalActionFederatedLoginUrlResolutionActorHistogram,
+      CriticalActionUrlResolution::kNoTaskId, 1);
+  EXPECT_EQ(1, histogram_tester_.GetTotalCountForPrefix(
+                   kFederatedLoginUrlResolutionHistogramPrefix));
+  histogram_tester_.ExpectUniqueSample(kCriticalActionReportingOutcomeHistogram,
+                                       Outcome::kIgnoredActionType, 1);
+  histogram_tester_.ExpectTotalCount(kCriticalActionUrlResolutionHistogram, 0);
+}
+
+// Unlike for a password manager action, the entry of the password manager is
+// not dropped: which source to report is what the measurement is for.
+TEST_F(EnterpriseCriticalActionObserverTest,
+       MeasuresFederatedLoginFromPasswordManager) {
+  TestingProfile profile;
+  CriticalActionService* critical_action_service =
+      CriticalActionFactory::GetForProfile(&profile);
+  ASSERT_TRUE(critical_action_service);
+  EnterpriseCriticalActionObserver observer(&profile, critical_action_service);
+
+  observer.OnCriticalActionSubmitted(
+      CreateEntry(ActionType::kFederatedLogin, ActionSource::kPasswordManager),
+      /*navigation_id=*/std::nullopt);
+
+  histogram_tester_.ExpectUniqueSample(
+      kCriticalActionFederatedLoginSourceHistogram,
+      FederatedLoginSource::kPasswordManager, 1);
+  // The entry has no actor task ID.
+  histogram_tester_.ExpectUniqueSample(
+      kCriticalActionFederatedLoginUrlResolutionPasswordManagerHistogram,
+      CriticalActionUrlResolution::kNoTaskId, 1);
+  EXPECT_EQ(1, histogram_tester_.GetTotalCountForPrefix(
+                   kFederatedLoginUrlResolutionHistogramPrefix));
+  histogram_tester_.ExpectUniqueSample(kCriticalActionReportingOutcomeHistogram,
+                                       Outcome::kIgnoredActionType, 1);
+  histogram_tester_.ExpectTotalCount(kCriticalActionUrlResolutionHistogram, 0);
+}
+
+// No other source logs federated logins today. If one does, its entries are
+// counted too.
+TEST_F(EnterpriseCriticalActionObserverTest,
+       MeasuresFederatedLoginFromOtherSources) {
+  TestingProfile profile;
+  CriticalActionService* critical_action_service =
+      CriticalActionFactory::GetForProfile(&profile);
+  ASSERT_TRUE(critical_action_service);
+  EnterpriseCriticalActionObserver observer(&profile, critical_action_service);
+
+  observer.OnCriticalActionSubmitted(
+      CreateEntry(ActionType::kFederatedLogin, ActionSource::kAutofill),
+      /*navigation_id=*/std::nullopt);
+  observer.OnCriticalActionSubmitted(
+      CreateEntry(ActionType::kFederatedLogin, ActionSource::kUnknown),
+      /*navigation_id=*/std::nullopt);
+
+  histogram_tester_.ExpectUniqueSample(
+      kCriticalActionFederatedLoginSourceHistogram,
+      FederatedLoginSource::kOther, 2);
+  // The entries have no actor task ID.
+  histogram_tester_.ExpectUniqueSample(
+      kCriticalActionFederatedLoginUrlResolutionOtherHistogram,
+      CriticalActionUrlResolution::kNoTaskId, 2);
+  EXPECT_EQ(2, histogram_tester_.GetTotalCountForPrefix(
+                   kFederatedLoginUrlResolutionHistogramPrefix));
+}
+
+// The URL of a federated login is resolved like the URL of a reported action:
+// with the actor service of the profile and the navigation ID of the entry.
+TEST_F(EnterpriseCriticalActionObserverTest,
+       ResolvesUrlOfFederatedLoginFromEachSource) {
+  content::RenderViewHostTestEnabler rvh_test_enabler;
+  TestingProfile profile;
+  actor::ActorKeyedServiceFactory::GetInstance()->SetTestingFactory(
+      &profile, base::BindRepeating([](content::BrowserContext* context)
+                                        -> std::unique_ptr<KeyedService> {
+        return std::make_unique<actor::ActorKeyedServiceFake>(
+            Profile::FromBrowserContext(context));
+      }));
+  auto* actor_service = static_cast<actor::ActorKeyedServiceFake*>(
+      actor::ActorKeyedService::Get(&profile));
+  const actor::TaskId task_id = actor_service->CreateTaskForTesting();
+
+  // Give the task a tab that shows a page.
+  content::WebContents::CreateParams params(&profile);
+  // A task keeps the `WebContents` of its surfaces awake. That must not take a
+  // real wake lock in a unit test.
+  params.enable_wake_locks = false;
+  std::unique_ptr<content::WebContents> web_contents = base::WrapUnique(
+      content::WebContentsTester::CreateTestWebContents(params));
+  content::WebContentsTester::For(web_contents.get())
+      ->NavigateAndCommit(GURL("https://example.com/login"));
+  actor::TestTabState tab_state(web_contents.get());
+  actor::AddTabToTask(tab_state.tab, *actor_service->GetTask(task_id));
+
+  CriticalActionService* critical_action_service =
+      CriticalActionFactory::GetForProfile(&profile);
+  ASSERT_TRUE(critical_action_service);
+  EnterpriseCriticalActionObserver observer(&profile, critical_action_service);
+  for (ActionSource action_source :
+       {ActionSource::kActor, ActionSource::kPasswordManager}) {
+    CriticalActionEntry entry =
+        CreateEntry(ActionType::kFederatedLogin, action_source);
+    entry.actor_task_id = base::NumberToString(task_id.value());
+    observer.OnCriticalActionSubmitted(
+        entry, web_contents->GetPrimaryMainFrame()->GetNavigationId());
+  }
+
+  histogram_tester_.ExpectUniqueSample(
+      kCriticalActionFederatedLoginUrlResolutionActorHistogram,
+      CriticalActionUrlResolution::kResolved, 1);
+  histogram_tester_.ExpectUniqueSample(
+      kCriticalActionFederatedLoginUrlResolutionPasswordManagerHistogram,
+      CriticalActionUrlResolution::kResolved, 1);
+}
+
+// Only federated logins are measured this way.
+TEST_F(EnterpriseCriticalActionObserverTest, MeasuresOnlyFederatedLogins) {
+  TestingProfile profile;
+  CriticalActionService* critical_action_service =
+      CriticalActionFactory::GetForProfile(&profile);
+  ASSERT_TRUE(critical_action_service);
+  EnterpriseCriticalActionObserver observer(&profile, critical_action_service);
+
+  observer.OnCriticalActionSubmitted(
+      CreateEntry(ActionType::kDownload, ActionSource::kActor),
+      /*navigation_id=*/std::nullopt);
+  observer.OnCriticalActionSubmitted(
+      CreateEntry(ActionType::kGooglePasswordManager, ActionSource::kActor),
+      /*navigation_id=*/std::nullopt);
+  observer.OnCriticalActionSubmitted(
+      CreateEntry(ActionType::kGooglePasswordManager,
+                  ActionSource::kPasswordManager),
+      /*navigation_id=*/std::nullopt);
+
+  // The prefix of all histograms that are recorded only for federated logins.
+  static constexpr char kFederatedLoginHistogramPrefix[] =
+      "Enterprise.CriticalActionReporting.FederatedLogin.";
+  EXPECT_EQ(0, histogram_tester_.GetTotalCountForPrefix(
+                   kFederatedLoginHistogramPrefix));
 }
 
 // The service is created with the profile and observes the profile's

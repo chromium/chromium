@@ -793,6 +793,16 @@ chromium-metrics-reviews@google.com.
   <int value="38" label="FAILURE_SOFTWARE_UPGRADED"/>
 </enum>
 
+<!-- LINT.IfChange(EnterpriseCriticalActionFederatedLoginSource) -->
+
+<enum name="EnterpriseCriticalActionFederatedLoginSource">
+  <int value="0" label="Other source"/>
+  <int value="1" label="Actor: login reported by the actor"/>
+  <int value="2" label="Password manager: FedCM or OAuth sign-in detected"/>
+</enum>
+
+<!-- LINT.ThenChange(//chrome/browser/enterprise/connectors/reporting/enterprise_critical_action_observer.h:EnterpriseCriticalActionFederatedLoginSource) -->
+
 <!-- LINT.IfChange(EnterpriseCriticalActionReportingOutcome) -->
 
 <enum name="EnterpriseCriticalActionReportingOutcome">

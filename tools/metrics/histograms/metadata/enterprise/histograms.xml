@@ -1611,6 +1611,46 @@ chromium-metrics-reviews@google.com.
   <token key="Comparison" variants="ContentAreaAccountComparison"/>
 </histogram>
 
+<histogram name="Enterprise.CriticalActionReporting.FederatedLogin.Source"
+    enum="EnterpriseCriticalActionFederatedLoginSource"
+    expires_after="2027-11-27">
+  <owner>vsvirski@google.com</owner>
+  <owner>cbe-cep-eng@google.com</owner>
+  <summary>
+    The source of a federated login (a sign-in through an identity provider)
+    submitted to Critical Action History, which logs sensitive actions of agent
+    tasks: the actor, which reports the login it performed, or the password
+    manager, which detects a FedCM or OAuth sign-in. Recorded once each time a
+    federated login is submitted, including actions that Critical Action History
+    later drops. The same sign-in can be submitted by both sources and is then
+    recorded once for each. Nothing is uploaded. Recorded in every regular
+    profile, managed or not, while the kEnterpriseCriticalActionReporting
+    feature is enabled.
+  </summary>
+</histogram>
+
+<histogram
+    name="Enterprise.CriticalActionReporting.FederatedLogin.UrlResolution.{Source}"
+    enum="EnterpriseCriticalActionUrlResolution" expires_after="2027-11-27">
+  <owner>vsvirski@google.com</owner>
+  <owner>cbe-cep-eng@google.com</owner>
+  <summary>
+    Whether the page URL of a federated login submitted to Critical Action
+    History by {Source} could be taken from the last actuated surface of the
+    action's agent task (a tab or a headless page), and if not, why. The URL
+    counts as resolved only if that surface still shows the document the action
+    was logged for. The URL itself is not recorded. Recorded once for each
+    federated login that is recorded with this source in
+    Enterprise.CriticalActionReporting.FederatedLogin.Source.
+  </summary>
+  <token key="Source">
+    <variant name="Actor" summary="the actor"/>
+    <variant name="Other"
+        summary="a source other than the actor and the password manager"/>
+    <variant name="PasswordManager" summary="the password manager"/>
+  </token>
+</histogram>
+
 <histogram name="Enterprise.CriticalActionReporting.Outcome"
     enum="EnterpriseCriticalActionReportingOutcome" expires_after="2027-11-27">
   <owner>vsvirski@google.com</owner>
