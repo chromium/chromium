@@ -552,6 +552,8 @@ size_t TemplateURLRef::EstimateMemoryUsage() const {
   res += base::trace_event::EstimateMemoryUsage(parsed_url_);
   res += base::trace_event::EstimateMemoryUsage(replacements_);
   res += base::trace_event::EstimateMemoryUsage(host_);
+  res +=
+      base::trace_event::EstimateMemoryUsage(overridden_google_base_url_host_);
   res += base::trace_event::EstimateMemoryUsage(port_);
   res += base::trace_event::EstimateMemoryUsage(path_prefix_);
   res += base::trace_event::EstimateMemoryUsage(path_suffix_);
@@ -708,6 +710,12 @@ const std::string& TemplateURLRef::GetHost(
   return host_;
 }
 
+const std::string& TemplateURLRef::GetOverriddenGoogleBaseURLHost(
+    const SearchTermsData& search_terms_data) const {
+  ParseIfNecessary(search_terms_data);
+  return overridden_google_base_url_host_;
+}
+
 std::string TemplateURLRef::GetPath(
     const SearchTermsData& search_terms_data) const {
   ParseIfNecessary(search_terms_data);
@@ -813,7 +821,7 @@ bool TemplateURLRef::ExtractSearchTermsFromURL(
   }
 
   // Host, port, and path must match.
-  if (url.host() != host_ || url.port() != port_ ||
+  if (!MatchesHost(url.host()) || url.port() != port_ ||
       (!PathIsEqual(url) && (search_term_key_location_ != url::Parsed::PATH))) {
     return false;
   }
@@ -890,6 +898,7 @@ bool TemplateURLRef::ExtractSearchTermsFromURL(
 void TemplateURLRef::InvalidateCachedValues() const {
   supports_replacements_ = valid_ = parsed_ = path_wildcard_present_ = false;
   host_.clear();
+  overridden_google_base_url_host_.clear();
   port_.clear();
   path_prefix_.clear();
   path_suffix_.clear();
@@ -1206,11 +1215,28 @@ std::string TemplateURLRef::GetGoogleBaseURLValue(
   return search_terms_data.GoogleBaseURLValue();
 }
 
+bool TemplateURLRef::MatchesHost(std::string_view host) const {
+  return host == host_ || (!overridden_google_base_url_host_.empty() &&
+                           host == overridden_google_base_url_host_);
+}
+
 void TemplateURLRef::ParseHostAndSearchTermKey(
     const SearchTermsData& search_terms_data) const {
   std::string url_string(GetURL());
-  base::ReplaceSubstringsAfterOffset(&url_string, 0, "{google:baseURL}",
-                                     GetGoogleBaseURLValue(search_terms_data));
+  std::string overridden_google_base_url;
+  if (url_string.contains("{google:baseURL}")) {
+    const std::string google_base_url =
+        GetGoogleBaseURLValue(search_terms_data);
+    if (url_string.starts_with("{google:baseURL}")) {
+      const std::string default_google_base_url =
+          search_terms_data.GoogleBaseURLValue();
+      if (google_base_url != default_google_base_url) {
+        overridden_google_base_url = default_google_base_url;
+      }
+    }
+    base::ReplaceSubstringsAfterOffset(&url_string, 0, "{google:baseURL}",
+                                       google_base_url);
+  }
   base::ReplaceSubstringsAfterOffset(
       &url_string, 0, "{google:baseSuggestURL}",
       search_terms_data.GoogleBaseSuggestURLValue());
@@ -1246,6 +1272,12 @@ void TemplateURLRef::ParseHostAndSearchTermKey(
   }
 
   host_ = url.GetHost();
+  if (!overridden_google_base_url.empty()) {
+    std::string base_host = GURL(overridden_google_base_url).GetHost();
+    if (!base_host.empty() && base_host != host_) {
+      overridden_google_base_url_host_ = std::move(base_host);
+    }
+  }
   port_ = url.GetPort();
   if (in_query) {
     search_term_key_location_ = url::Parsed::QUERY;

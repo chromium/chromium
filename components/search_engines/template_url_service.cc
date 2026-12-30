@@ -523,7 +523,12 @@ class TemplateURLService::PreLoadingProviders {
     return GetTemplateURLForSelector(base::BindRepeating(
         [](std::string_view host, const SearchTermsData* search_terms_data,
            const TemplateURL& turl) {
-          return turl.GenerateSearchURL(*search_terms_data).host() == host;
+          // Match SearchHostToURLsMap::Add(), which is used after loading.
+          const std::string& google_base_url_host =
+              turl.url_ref().GetOverriddenGoogleBaseURLHost(*search_terms_data);
+          return turl.GenerateSearchURL(*search_terms_data).host() == host ||
+                 (!google_base_url_host.empty() &&
+                  google_base_url_host == host);
         },
         host, &search_terms_data));
   }

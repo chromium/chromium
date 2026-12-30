@@ -37,7 +37,8 @@ class SearchHostToURLsMap {
   void Init(const TemplateURL::OwnedTemplateURLVector& template_urls,
             const SearchTermsData& search_terms_data);
 
-  // Adds a new TemplateURL to the map. Since |template_url| is owned
+  // Adds a new TemplateURL to the map, under its search URL host and its
+  // overridden Google base URL host, if any. Since |template_url| is owned
   // externally, Remove or RemoveAll should be called if it becomes invalid.
   void Add(TemplateURL* template_url,
            const SearchTermsData& search_terms_data);
@@ -62,7 +63,9 @@ class SearchHostToURLsMap {
   void Add(const TemplateURL::OwnedTemplateURLVector& template_urls,
            const SearchTermsData& search_terms_data);
 
-  // Maps from host to set of TemplateURLs whose search url host is host.
+  // Maps from host to set of TemplateURLs whose search url host is host, or
+  // whose overridden Google base URL host is host (see
+  // TemplateURLRef::GetOverriddenGoogleBaseURLHost()).
   HostToURLsMap host_to_urls_map_;
 
   // The security origin for the default search provider.

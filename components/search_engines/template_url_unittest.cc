@@ -249,6 +249,9 @@ TEST_F(TemplateURLTest, GoogleSearchHostOverride) {
     EXPECT_TRUE(base::StartsWith(turl.url_ref().ReplaceSearchTerms(
                                      search_terms_args, search_terms_data_),
                                  "http://www.google.com/search?q=foo"));
+    std::u16string search_terms;
+    EXPECT_FALSE(turl.ExtractSearchTermsFromURL(
+        GURL("file:///search?q=foo"), search_terms_data_, &search_terms));
   }
 
   base::test::ScopedFeatureList feature_list;
@@ -268,6 +271,17 @@ TEST_F(TemplateURLTest, GoogleSearchHostOverride) {
       GURL("https://alt.google.com/search?q=bar"), search_terms_data_,
       &search_terms));
   EXPECT_EQ(u"bar", search_terms);
+  // Existing search URLs on the Google base URL host are still recognized.
+  EXPECT_TRUE(turl.ExtractSearchTermsFromURL(
+      GURL("https://www.google.com/search?q=baz"), search_terms_data_,
+      &search_terms));
+  EXPECT_EQ(u"baz", search_terms);
+  // Unrelated hosts and hostless URLs are not recognized.
+  EXPECT_FALSE(turl.ExtractSearchTermsFromURL(
+      GURL("https://other.google.com/search?q=baz"), search_terms_data_,
+      &search_terms));
+  EXPECT_FALSE(turl.ExtractSearchTermsFromURL(
+      GURL("file:///search?q=baz"), search_terms_data_, &search_terms));
 
   // The engine is still recognized as Google.
   EXPECT_EQ(SEARCH_ENGINE_GOOGLE, turl.GetEngineType(search_terms_data_));
@@ -295,6 +309,27 @@ TEST_F(TemplateURLTest, GoogleSearchHostOverride) {
   EXPECT_EQ(u"google.com", turl.keyword());
   turl.ResetKeywordIfNecessary(search_terms_data_, /*force=*/true);
   EXPECT_EQ(u"google.com", turl.keyword());
+
+  // Updating the Google base URL refreshes the overridden base URL host after
+  // invalidating cached values.
+  search_terms_data_.set_google_base_url("https://www.google.co.uk/");
+  turl.InvalidateCachedValues();
+  EXPECT_EQ("www.google.co.uk",
+            turl.url_ref().GetOverriddenGoogleBaseURLHost(search_terms_data_));
+  EXPECT_TRUE(turl.ExtractSearchTermsFromURL(
+      GURL("https://www.google.co.uk/search?q=uk"), search_terms_data_,
+      &search_terms));
+  EXPECT_EQ(u"uk", search_terms);
+  EXPECT_FALSE(
+      turl.ExtractSearchTermsFromURL(GURL("https://www.google.com/search?q=us"),
+                                     search_terms_data_, &search_terms));
+
+  // If the Google base URL already has the same host as the override (even
+  // with a different scheme), no overridden base URL host is recorded.
+  search_terms_data_.set_google_base_url("http://alt.google.com/");
+  turl.InvalidateCachedValues();
+  EXPECT_EQ("",
+            turl.url_ref().GetOverriddenGoogleBaseURLHost(search_terms_data_));
 }
 
 TEST_F(TemplateURLTest, GoogleSearchHostOverrideOnlyAffectsBuiltInGoogle) {
@@ -314,6 +349,9 @@ TEST_F(TemplateURLTest, GoogleSearchHostOverrideOnlyAffectsBuiltInGoogle) {
                                                          search_terms_data_));
   EXPECT_EQ("alt.google.com",
             built_in_google.url_ref().GetHost(search_terms_data_));
+  EXPECT_EQ("www.google.com",
+            built_in_google.url_ref().GetOverriddenGoogleBaseURLHost(
+                search_terms_data_));
 
   // Engines set by any policy are not affected.
   for (PolicyOrigin policy_origin :
@@ -325,6 +363,8 @@ TEST_F(TemplateURLTest, GoogleSearchHostOverrideOnlyAffectsBuiltInGoogle) {
                                                          search_terms_data_));
     EXPECT_EQ("www.google.com",
               policy_engine.url_ref().GetHost(search_terms_data_));
+    EXPECT_EQ("", policy_engine.url_ref().GetOverriddenGoogleBaseURLHost(
+                      search_terms_data_));
   }
 
   // Engines other than the built-in Google engine are not affected, even if
@@ -338,7 +378,30 @@ TEST_F(TemplateURLTest, GoogleSearchHostOverrideOnlyAffectsBuiltInGoogle) {
                                                         search_terms_data_));
     EXPECT_EQ("www.google.com",
               other_engine.url_ref().GetHost(search_terms_data_));
+    EXPECT_EQ("", other_engine.url_ref().GetOverriddenGoogleBaseURLHost(
+                      search_terms_data_));
   }
+
+  // A built-in Google engine whose URL was edited to not use {google:baseURL}
+  // doesn't claim search URLs on the Google base URL host.
+  data.prepopulate_id = TemplateURLPrepopulateData::google.id;
+  data.SetURL("https://example.com/search?q={searchTerms}");
+  TemplateURL edited_google(data);
+  std::u16string search_terms;
+  EXPECT_FALSE(edited_google.ExtractSearchTermsFromURL(
+      GURL("https://www.google.com/search?q=foo"), search_terms_data_,
+      &search_terms));
+  EXPECT_EQ("", edited_google.url_ref().GetOverriddenGoogleBaseURLHost(
+                    search_terms_data_));
+
+  // Mutating a built-in Google engine's URL clears the cached overridden base
+  // URL host via InvalidateCachedValues().
+  built_in_google.SetURL("https://example.com/search?q={searchTerms}");
+  EXPECT_EQ("", built_in_google.url_ref().GetOverriddenGoogleBaseURLHost(
+                    search_terms_data_));
+  EXPECT_FALSE(built_in_google.ExtractSearchTermsFromURL(
+      GURL("https://www.google.com/search?q=foo"), search_terms_data_,
+      &search_terms));
 }
 
 TEST_F(TemplateURLTest, URLRefTestSearchTerms) {

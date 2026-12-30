@@ -6,6 +6,7 @@
 #define COMPONENTS_OMNIBOX_BROWSER_LOCAL_HISTORY_ZERO_SUGGEST_PROVIDER_H_
 
 #include <string>
+#include <vector>
 
 #include "base/gtest_prod_util.h"
 #include "base/memory/raw_ptr.h"
@@ -48,12 +49,12 @@ class LocalHistoryZeroSuggestProvider : public AutocompleteProvider {
   // recent search terms submitted to the default search provider.
   void QueryURLDatabase(const AutocompleteInput& input);
 
-  // Called when the query results from HistoryService::QueryHistory are ready.
-  // Deletes URLs in |results| that would generate |suggestion|. |query_time| is
-  // the time HistoryService was queried.
+  // Called when the query results from all HistoryService::QueryHistory calls
+  // are ready. Deletes URLs in `results_list` that would generate
+  // `suggestion`. `query_time` is the time HistoryService was queried.
   void OnHistoryQueryResults(const std::u16string& suggestion,
                              const base::TimeTicks& query_time,
-                             history::QueryResults results);
+                             std::vector<history::QueryResults> results_list);
 
   // The maximum number of matches to return.
   const size_t max_matches_;

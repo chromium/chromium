@@ -10,6 +10,7 @@
 #include <string>
 #include <vector>
 
+#include "base/barrier_callback.h"
 #include "base/check.h"
 #include "base/functional/bind.h"
 #include "base/i18n/case_conversion.h"
@@ -40,6 +41,8 @@
 #include "components/omnibox/browser/page_classification_functions.h"
 #include "components/omnibox/browser/suggestion_group_util.h"
 #include "components/search/search.h"
+#include "components/search_engines/search_terms_data.h"
+#include "components/search_engines/template_url.h"
 #include "components/search_engines/template_url_service.h"
 #include "third_party/metrics_proto/omnibox_focus_type.pb.h"
 #include "third_party/omnibox_proto/navigational_intent.pb.h"
@@ -123,8 +126,13 @@ void LocalHistoryZeroSuggestProvider::DeleteMatch(
     return;
 
   TemplateURLService* template_url_service = client_->GetTemplateURLService();
-  if (!template_url_service ||
-      !template_url_service->GetDefaultSearchProvider()) {
+  if (!template_url_service) {
+    return;
+  }
+
+  const TemplateURL* default_provider =
+      template_url_service->GetDefaultSearchProvider();
+  if (!default_provider) {
     return;
   }
 
@@ -140,17 +148,28 @@ void LocalHistoryZeroSuggestProvider::DeleteMatch(
   // TODO(crbug.com/421889863): Consider using
   // `DeleteMatchingURLsForKeywordFromHistory()` for deletion of term.
   // Deletes all the search terms matching the query suggestion.
-  url_db->DeleteKeywordSearchTermForNormalizedTerm(
-      template_url_service->GetDefaultSearchProvider()->id(), match_contents);
+  url_db->DeleteKeywordSearchTermForNormalizedTerm(default_provider->id(),
+                                                   match_contents);
 
-  // Generate a Google search URL. Note that the search URL returned by
-  // TemplateURL::GenerateSearchURL() cannot be used here as it contains
-  // Chrome specific query params and therefore only matches search queries
-  // issued from Chrome and not those from the Web.
-  GURL google_base_url(
-      template_url_service->search_terms_data().GoogleBaseURLValue());
-  std::string google_search_url =
-      google_util::GetGoogleSearchURL(google_base_url).spec();
+  // Generate Google search URLs. The search URL returned by
+  // TemplateURL::GenerateSearchURL() can't be the history query, as it
+  // contains Chrome specific query params and therefore only matches search
+  // queries issued from Chrome and not those from the Web.
+  const SearchTermsData& search_terms_data =
+      template_url_service->search_terms_data();
+  std::vector<GURL> search_base_urls = {
+      GURL(search_terms_data.GoogleBaseURLValue())};
+  // While the search host override moves the default search provider's
+  // results pages to another host, query both hosts: existing history and
+  // searches from the web still use the Google base URL host. Only the host of
+  // GenerateSearchURL() is used, so its query params don't matter.
+  if (!default_provider->url_ref()
+           .GetOverriddenGoogleBaseURLHost(search_terms_data)
+           .empty()) {
+    search_base_urls.push_back(
+        default_provider->GenerateSearchURL(search_terms_data)
+            .GetWithEmptyPath());
+  }
 
   // Query the HistoryService for fresh Google search URLs. Note that the
   // performance overhead of querying the HistoryService can be tolerated here
@@ -160,12 +179,18 @@ void LocalHistoryZeroSuggestProvider::DeleteMatch(
   opts.policy_for_404_visits = history::VisitQuery404sPolicy::kExclude404s;
   opts.duplicate_policy = history::QueryOptions::KEEP_ALL_DUPLICATES;
   opts.begin_time = base::Time::Now() - base::Days(90);  // Full history length.
-  history_service->QueryHistory(
-      base::ASCIIToUTF16(google_search_url), opts,
+  // Deletes the matching URLs once all the queries are done.
+  auto barrier_callback = base::BarrierCallback<history::QueryResults>(
+      search_base_urls.size(),
       base::BindOnce(&LocalHistoryZeroSuggestProvider::OnHistoryQueryResults,
                      weak_ptr_factory_.GetWeakPtr(), match_contents,
-                     base::TimeTicks::Now()),
-      &history_task_tracker_);
+                     base::TimeTicks::Now()));
+  for (const GURL& search_base_url : search_base_urls) {
+    history_service->QueryHistory(
+        base::ASCIIToUTF16(
+            google_util::GetGoogleSearchURL(search_base_url).spec()),
+        opts, barrier_callback, &history_task_tracker_);
+  }
 
   // Immediately update the list of matches to reflect the match was deleted.
   std::erase_if(matches_, [&](const auto& item) {
@@ -251,7 +276,7 @@ void LocalHistoryZeroSuggestProvider::QueryURLDatabase(
 void LocalHistoryZeroSuggestProvider::OnHistoryQueryResults(
     const std::u16string& suggestion,
     const base::TimeTicks& query_time,
-    history::QueryResults results) {
+    std::vector<history::QueryResults> results_list) {
   history::HistoryService* history_service = client_->GetHistoryService();
   if (!history_service)
     return;
@@ -264,11 +289,14 @@ void LocalHistoryZeroSuggestProvider::OnHistoryQueryResults(
 
   // Delete the matching URLs that would generate |suggestion|.
   std::vector<GURL> urls_to_delete;
-  for (const auto& result : results) {
-    std::u16string search_terms =
-        GetSearchTermsFromURL(result.url(), template_url_service);
-    if (search_terms == suggestion)
-      urls_to_delete.push_back(result.url());
+  for (const auto& results : results_list) {
+    for (const auto& result : results) {
+      std::u16string search_terms =
+          GetSearchTermsFromURL(result.url(), template_url_service);
+      if (search_terms == suggestion) {
+        urls_to_delete.push_back(result.url());
+      }
+    }
   }
   history_service->DeleteURLs(urls_to_delete);
 

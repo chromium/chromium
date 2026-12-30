@@ -394,6 +394,14 @@ class TemplateURLRef {
   const std::string& GetHost(const SearchTermsData& search_terms_data) const;
   std::string GetPath(const SearchTermsData& search_terms_data) const;
 
+  // If this TemplateURLRef is valid, contains one search term, and the search
+  // host override replaces {google:baseURL} in this ref with a different host,
+  // this returns the Google base URL host; otherwise this returns an empty
+  // string. Search URLs on this host, e.g. from history or from searches on the
+  // web, still belong to this ref.
+  const std::string& GetOverriddenGoogleBaseURLHost(
+      const SearchTermsData& search_terms_data) const;
+
   // If this TemplateURLRef is valid and contains one search term
   // in its query or ref, this returns the key of the search term,
   // otherwise this returns an empty string.
@@ -601,6 +609,10 @@ class TemplateURLRef {
   std::string GetGoogleBaseURLValue(
       const SearchTermsData& search_terms_data) const;
 
+  // Returns true if `host` is this ref's parsed host or its overridden Google
+  // base URL host.
+  bool MatchesHost(std::string_view host) const;
+
   // Encode post parameters in "multipart/form-data" format and store it
   // inside |post_content|. Returns false if errors are encountered during
   // encoding. This method is called each time ReplaceSearchTerms gets called.
@@ -665,6 +677,10 @@ class TemplateURLRef {
       url::Parsed::QUERY;
   mutable std::string search_term_value_prefix_;
   mutable std::string search_term_value_suffix_;
+
+  // The Google base URL host if the search host override replaces
+  // {google:baseURL} in this ref. Only set if `host_` is set.
+  mutable std::string overridden_google_base_url_host_;
 
   mutable PostParams post_params_;
 

@@ -47,6 +47,7 @@
 #include "components/search_engines/template_url_service_client.h"
 #include "components/search_engines/template_url_service_observer.h"
 #include "components/search_engines/template_url_service_test_util.h"
+#include "components/search_engines/template_url_starter_pack_data.h"
 #include "components/sync_preferences/testing_pref_service_syncable.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -1185,6 +1186,96 @@ TEST_F(TemplateURLServiceGoogleSearchHostOverrideTest,
           .host());
 }
 
+// Tests that while the override is active, search URLs on the Google base URL
+// host, e.g. from history or from searches on the web, still belong to the
+// Google engine.
+TEST_F(TemplateURLServiceGoogleSearchHostOverrideTest,
+       RecognizesGoogleBaseURLHost) {
+  auto remove_starter_pack_engines = [&]() {
+    // Starter pack engines (e.g. AI Mode on www.google.com) outrank the DSE in
+    // GetTemplateURLForHost(); remove them so www.google.com resolves to DSE.
+    for (TemplateURL* turl : template_url_service().GetTemplateURLs()) {
+      if (turl->starter_pack_id() !=
+          template_url_starter_pack_data::StarterPackId::kNone) {
+        template_url_service().Remove(turl);
+      }
+    }
+  };
+  remove_starter_pack_engines();
+
+  const GURL alt_search_url("https://alt.google.com/search?q=a");
+  const GURL www_search_url("https://www.google.com/search?q=a");
+  const TemplateURL* dse = template_url_service().GetDefaultSearchProvider();
+  ASSERT_TRUE(dse);
+  ASSERT_EQ(TemplateURLPrepopulateData::google.id, dse->prepopulate_id());
+  EXPECT_EQ(dse,
+            template_url_service().GetTemplateURLForHost("alt.google.com"));
+  EXPECT_EQ(dse,
+            template_url_service().GetTemplateURLForHost("www.google.com"));
+  EXPECT_TRUE(
+      template_url_service().IsSearchResultsPageFromDefaultSearchProvider(
+          alt_search_url));
+  EXPECT_TRUE(
+      template_url_service().IsSearchResultsPageFromDefaultSearchProvider(
+          www_search_url));
+
+  // With the override disabled, the override host doesn't map to it.
+  feature_list_.Reset();
+  ResetAndLoadTemplateURLService();
+  remove_starter_pack_engines();
+  dse = template_url_service().GetDefaultSearchProvider();
+  ASSERT_TRUE(dse);
+  ASSERT_EQ(TemplateURLPrepopulateData::google.id, dse->prepopulate_id());
+  EXPECT_EQ(nullptr,
+            template_url_service().GetTemplateURLForHost("alt.google.com"));
+  EXPECT_EQ(dse,
+            template_url_service().GetTemplateURLForHost("www.google.com"));
+  EXPECT_FALSE(
+      template_url_service().IsSearchResultsPageFromDefaultSearchProvider(
+          alt_search_url));
+  EXPECT_TRUE(
+      template_url_service().IsSearchResultsPageFromDefaultSearchProvider(
+          www_search_url));
+}
+
+// Tests that while the override is active, pre-load host lookups also recognize
+// the Google base URL host before the database finishes loading.
+TEST_F(TemplateURLServiceGoogleSearchHostOverrideTest,
+       RecognizesGoogleBaseURLHostBeforeLoad) {
+  template_url_service().Shutdown();
+  ResetTemplateURLService();
+  ASSERT_FALSE(template_url_service().loaded());
+
+  const TemplateURL* dse = template_url_service().GetDefaultSearchProvider();
+  ASSERT_TRUE(dse);
+  ASSERT_EQ(TemplateURLPrepopulateData::google.id, dse->prepopulate_id());
+  EXPECT_EQ(dse,
+            template_url_service().GetTemplateURLForHost("alt.google.com"));
+  EXPECT_EQ(dse,
+            template_url_service().GetTemplateURLForHost("www.google.com"));
+  EXPECT_EQ(nullptr, template_url_service().GetTemplateURLForHost(""));
+  EXPECT_EQ(nullptr,
+            template_url_service().GetTemplateURLForHost("other.google.com"));
+
+  // With the override disabled, pre-load lookups only match the Google base
+  // URL host.
+  feature_list_.Reset();
+  template_url_service().Shutdown();
+  ResetTemplateURLService();
+  ASSERT_FALSE(template_url_service().loaded());
+
+  dse = template_url_service().GetDefaultSearchProvider();
+  ASSERT_TRUE(dse);
+  ASSERT_EQ(TemplateURLPrepopulateData::google.id, dse->prepopulate_id());
+  EXPECT_EQ(nullptr,
+            template_url_service().GetTemplateURLForHost("alt.google.com"));
+  EXPECT_EQ(dse,
+            template_url_service().GetTemplateURLForHost("www.google.com"));
+  EXPECT_EQ(nullptr, template_url_service().GetTemplateURLForHost(""));
+  EXPECT_EQ(nullptr,
+            template_url_service().GetTemplateURLForHost("other.google.com"));
+}
+
 class SearchEngineSplitTemplateURLServiceTest
     : public LoadedTemplateURLServiceUnitTestBase {
  public:
@@ -1655,7 +1746,7 @@ class MockTemplateURLServiceClient : public TemplateURLServiceClient {
   void AddKeywordGeneratedVisit(const GURL& url) override {}
 };
 
-class TemplateURLServiceSkipVisitTimeTest
+class TemplateURLServiceWithMockClientTest
     : public TemplateURLServiceUnitTestBase {
  public:
   void SetUp() override {
@@ -1686,6 +1777,9 @@ class TemplateURLServiceSkipVisitTimeTest
  private:
   raw_ptr<MockTemplateURLServiceClient> client_ = nullptr;
 };
+
+using TemplateURLServiceSkipVisitTimeTest =
+    TemplateURLServiceWithMockClientTest;
 
 class TemplateURLServiceSkipVisitTimeParamTest
     : public TemplateURLServiceSkipVisitTimeTest,
@@ -1800,4 +1894,38 @@ TEST_F(TemplateURLServiceSkipVisitTimeTest,
 
   EXPECT_EQ(prepopulated->last_visited(), kOldTime);
   EXPECT_NE(custom->last_visited(), kOldTime);
+}
+
+namespace {
+
+// Runs with the search host override enabled.
+class TemplateURLServiceGoogleSearchHostOverrideVisitTest
+    : public TemplateURLServiceWithMockClientTest {
+ public:
+  TemplateURLServiceGoogleSearchHostOverrideVisitTest() {
+    feature_list_.InitAndEnableFeatureWithParameters(
+        google_util::kGoogleSearchHostOverride,
+        {{google_util::kGoogleSearchHostOverrideHostname.name,
+          "alt.google.com"}});
+  }
+
+ private:
+  base::test::ScopedFeatureList feature_list_;
+};
+
+}  // namespace
+
+// Tests that visits to search URLs on the Google base URL host still record
+// keyword search terms for the Google engine while the override is active.
+TEST_F(TemplateURLServiceGoogleSearchHostOverrideVisitTest,
+       RecordsSearchTermsForGoogleBaseURLHost) {
+  const TemplateURL* dse = template_url_service().GetDefaultSearchProvider();
+  ASSERT_TRUE(dse);
+  ASSERT_EQ(TemplateURLPrepopulateData::google.id, dse->prepopulate_id());
+
+  const GURL www_search_url("https://www.google.com/search?q=cats");
+  EXPECT_CALL(client(), SetKeywordSearchTermsForURL(www_search_url, dse->id(),
+                                                    std::u16string(u"cats")));
+  template_url_service().OnHistoryURLVisited(
+      {www_search_url, /*is_keyword_transition=*/false});
 }

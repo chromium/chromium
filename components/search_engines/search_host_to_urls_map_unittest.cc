@@ -8,10 +8,15 @@
 
 #include <memory>
 
+#include "base/test/scoped_feature_list.h"
+#include "components/google/core/common/search_host_override.h"
 #include "components/search_engines/search_terms_data.h"
 #include "components/search_engines/template_url.h"
+#include "components/search_engines/template_url_data.h"
+#include "components/search_engines/template_url_data_util.h"
 #include "components/search_engines/template_url_service.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/search_engines_data/resources/definitions/prepopulated_engines.h"
 
 typedef SearchHostToURLsMap::TemplateURLSet TemplateURLSet;
 
@@ -111,4 +116,67 @@ TEST_F(SearchHostToURLsMapTest, GetURLsForUnknownHost) {
   const SearchHostToURLsMap::TemplateURLSet* urls =
       provider_map_->GetURLsForHost("a" + host_);
   ASSERT_TRUE(urls == nullptr);
+}
+
+// Tests that while the search host override is active, the built-in Google
+// engine is mapped under both the override host and the Google base URL host,
+// and that Remove() unmaps both.
+TEST_F(SearchHostToURLsMapTest, GoogleSearchHostOverrideMapsBothHosts) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeatureWithParameters(
+      google_util::kGoogleSearchHostOverride,
+      {{google_util::kGoogleSearchHostOverrideHostname.name,
+        "alt.google.com"}});
+
+  std::unique_ptr<TemplateURLData> google_data =
+      TemplateURLDataFromPrepopulatedEngine(TemplateURLPrepopulateData::google);
+  TemplateURL google_turl(*google_data);
+  SearchTermsData search_terms_data;
+
+  provider_map_->Add(&google_turl, search_terms_data);
+  EXPECT_EQ(&google_turl,
+            provider_map_->GetTemplateURLForHost("alt.google.com"));
+  EXPECT_EQ(&google_turl,
+            provider_map_->GetTemplateURLForHost("www.google.com"));
+
+  // Add a co-mapped custom engine on www.google.com to verify Remove() only
+  // erases the removed TemplateURL from shared buckets and preserves unrelated
+  // host buckets.
+  TemplateURLData custom_google_data;
+  custom_google_data.SetURL("https://www.google.com/custom?q={searchTerms}");
+  TemplateURL custom_google_turl(custom_google_data);
+  provider_map_->Add(&custom_google_turl, search_terms_data);
+
+  provider_map_->Remove(&google_turl);
+  EXPECT_EQ(nullptr, provider_map_->GetTemplateURLForHost("alt.google.com"));
+  EXPECT_EQ(&custom_google_turl,
+            provider_map_->GetTemplateURLForHost("www.google.com"));
+  EXPECT_EQ(template_urls_[1].get(),
+            provider_map_->GetTemplateURLForHost(host_));
+
+  provider_map_->Remove(&custom_google_turl);
+  EXPECT_EQ(nullptr, provider_map_->GetTemplateURLForHost("www.google.com"));
+  EXPECT_EQ(template_urls_[1].get(),
+            provider_map_->GetTemplateURLForHost(host_));
+}
+
+// Tests that a Google engine created by policy, which keeps its search URL on
+// the Google base URL host, is mapped only under that host.
+TEST_F(SearchHostToURLsMapTest, GoogleSearchHostOverrideSkipsPolicyEngine) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeatureWithParameters(
+      google_util::kGoogleSearchHostOverride,
+      {{google_util::kGoogleSearchHostOverrideHostname.name,
+        "alt.google.com"}});
+
+  std::unique_ptr<TemplateURLData> google_data =
+      TemplateURLDataFromPrepopulatedEngine(TemplateURLPrepopulateData::google);
+  google_data->policy_origin =
+      TemplateURLData::PolicyOrigin::kDefaultSearchProvider;
+  TemplateURL policy_google_turl(*google_data);
+
+  provider_map_->Add(&policy_google_turl, SearchTermsData());
+  EXPECT_EQ(&policy_google_turl,
+            provider_map_->GetTemplateURLForHost("www.google.com"));
+  EXPECT_EQ(nullptr, provider_map_->GetTemplateURLForHost("alt.google.com"));
 }

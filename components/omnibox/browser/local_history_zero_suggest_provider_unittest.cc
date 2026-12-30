@@ -6,6 +6,7 @@
 
 #include <limits>
 #include <memory>
+#include <string>
 #include <vector>
 
 #include "base/i18n/case_conversion.h"
@@ -13,10 +14,14 @@
 #include "base/run_loop.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/utf_string_conversions.h"
+#include "base/task/cancelable_task_tracker.h"
 #include "base/test/metrics/histogram_tester.h"
+#include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
+#include "base/test/test_future.h"
 #include "base/time/time.h"
 #include "components/bookmarks/test/test_bookmark_client.h"
+#include "components/google/core/common/search_host_override.h"
 #include "components/history/core/browser/history_service.h"
 #include "components/history/core/browser/history_types.h"
 #include "components/history/core/browser/keyword_search_term.h"
@@ -34,6 +39,7 @@
 #include "components/signin/public/identity_manager/identity_test_environment.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/metrics_proto/omnibox_focus_type.pb.h"
+#include "url/gurl.h"
 
 using base::Time;
 using metrics::OmniboxEventProto;
@@ -580,4 +586,78 @@ TEST_F(LocalHistoryZeroSuggestProviderTest, DeletionWithNonNormalizedTerms) {
       history::SearchTermRankingPolicy::kFrecency, &visits);
   EXPECT_EQ(1U, visits.size());
   EXPECT_EQ(u"hello world", visits[0]->normalized_term);
+}
+
+namespace {
+
+// Runs with the search host override enabled, so that the default search
+// provider's results pages are on the override host.
+class LocalHistoryZeroSuggestProviderSearchHostOverrideTest
+    : public LocalHistoryZeroSuggestProviderTest {
+ public:
+  LocalHistoryZeroSuggestProviderSearchHostOverrideTest() {
+    feature_list_.InitAndEnableFeatureWithParameters(
+        google_util::kGoogleSearchHostOverride,
+        {{google_util::kGoogleSearchHostOverrideHostname.name,
+          "alt.google.com"}});
+  }
+
+ protected:
+  // Adds a typed visit to `url` with `search_terms` for the default search
+  // provider, `age_in_seconds` ago.
+  void AddSearchVisit(const GURL& url,
+                      const std::u16string& search_terms,
+                      int age_in_seconds) {
+    history::HistoryService* history_service = client_->GetHistoryService();
+    history_service->AddPageWithDetails(
+        url, /*title=*/u"", /*visit_count=*/1, /*typed_count=*/1,
+        Time::Now() - base::Seconds(age_in_seconds), /*hidden=*/false,
+        history::SOURCE_BROWSED);
+    history_service->SetKeywordSearchTermsForURL(
+        url, default_search_provider()->id(), search_terms);
+    history::BlockUntilHistoryProcessesPendingRequests(history_service);
+  }
+
+  bool IsInHistory(const GURL& url) {
+    base::test::TestFuture<history::QueryURLResult> future;
+    base::CancelableTaskTracker tracker;
+    client_->GetHistoryService()->QueryURL(url, future.GetCallback(), &tracker);
+    return future.Get().success;
+  }
+
+  base::test::ScopedFeatureList feature_list_;
+};
+
+}  // namespace
+
+// Tests that deleting a suggestion deletes its results pages on both the
+// Google base URL host and the search host override.
+TEST_F(LocalHistoryZeroSuggestProviderSearchHostOverrideTest, Deletion) {
+  const GURL www_url("https://www.google.com/search?q=hello+world");
+  const GURL override_url("https://alt.google.com/search?q=hello+world");
+  const GURL other_url("https://alt.google.com/search?q=not+to+be+deleted");
+  AddSearchVisit(www_url, u"hello world", /*age_in_seconds=*/1);
+  AddSearchVisit(override_url, u"hello world", /*age_in_seconds=*/2);
+  AddSearchVisit(other_url, u"not to be deleted", /*age_in_seconds=*/3);
+  ASSERT_TRUE(IsInHistory(www_url));
+  ASSERT_TRUE(IsInHistory(override_url));
+
+  StartProviderAndWaitUntilDone();
+  ExpectMatches(
+      {{"hello world", omnibox::kLocalHistoryZeroSuggestRelevance},
+       {"not to be deleted", omnibox::kLocalHistoryZeroSuggestRelevance - 1}});
+
+  base::HistogramTester histogram_tester;
+  provider_->DeleteMatch(provider_->matches()[0]);
+  history::BlockUntilHistoryProcessesPendingRequests(
+      client_->GetHistoryService());
+  // Both history queries are done, and their results are handled once.
+  histogram_tester.ExpectTotalCount(
+      "Omnibox.LocalHistoryZeroSuggest.AsyncDeleteTime", 1);
+
+  // The history backend runs tasks in order, so the deletion posted once the
+  // queries are done runs before the lookups below.
+  EXPECT_FALSE(IsInHistory(www_url));
+  EXPECT_FALSE(IsInHistory(override_url));
+  EXPECT_TRUE(IsInHistory(other_url));
 }
