@@ -7,6 +7,8 @@
 
 #include <map>
 #include <unordered_map>
+#include <utility>
+#include <vector>
 
 #include "mojo/public/cpp/bindings/map_traits.h"
 
@@ -49,14 +51,9 @@ struct MapTraits<std::map<K, V, Compare>> {
   static V& GetValue(Iterator& iterator) { return iterator->second; }
   static const V& GetValue(ConstIterator& iterator) { return iterator->second; }
 
-  static bool Insert(std::map<K, V, Compare>& input, const K& key, V&& value) {
-    input.insert(std::make_pair(key, std::forward<V>(value)));
-    return true;
-  }
-  static bool Insert(std::map<K, V, Compare>& input,
-                     const K& key,
-                     const V& value) {
-    input.insert(std::make_pair(key, value));
+  template <typename IK, typename IV>
+  static bool Insert(std::map<K, V, Compare>& input, IK&& key, IV&& value) {
+    input.try_emplace(std::forward<IK>(key), std::forward<IV>(value));
     return true;
   }
 
@@ -102,8 +99,7 @@ struct MapTraits<std::unordered_map<K, V>> {
 
   template <typename IK, typename IV>
   static bool Insert(std::unordered_map<K, V>& input, IK&& key, IV&& value) {
-    input.insert(
-        std::make_pair(std::forward<IK>(key), std::forward<IV>(value)));
+    input.try_emplace(std::forward<IK>(key), std::forward<IV>(value));
     return true;
   }
 

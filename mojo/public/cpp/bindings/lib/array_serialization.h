@@ -146,10 +146,18 @@ struct ArraySerializer<MojomType, MaybeConstUserType, UserTypeIterator> {
       } else {
         ArrayIterator<Traits, UserType> iterator(*output);
         for (size_t i = 0; i < input->size(); ++i) {
-          iterator.GetNext() = static_cast<DataElement>(input->at(i));
+          DeserializeElement(input, i, &iterator.GetNext(), message);
         }
       }
     }
+    return true;
+  }
+
+  static bool DeserializeElement(Data* input,
+                                 size_t index,
+                                 typename Traits::Element* output,
+                                 Message* message) {
+    *output = static_cast<DataElement>(input->at(index));
     return true;
   }
 };
@@ -195,11 +203,18 @@ struct ArraySerializer<MojomType, MaybeConstUserType, UserTypeIterator> {
     }
     ArrayIterator<Traits, UserType> iterator(*output);
     for (size_t i = 0; i < input->size(); ++i) {
-      if (!Deserialize<Element>(input->at(i), &iterator.GetNext())) {
+      if (!DeserializeElement(input, i, &iterator.GetNext(), message)) {
         return false;
       }
     }
     return true;
+  }
+
+  static bool DeserializeElement(Data* input,
+                                 size_t index,
+                                 typename Traits::Element* output,
+                                 Message* message) {
+    return Deserialize<Element>(input->at(index), output);
   }
 };
 
@@ -251,17 +266,26 @@ struct ArraySerializer<MojomType, MaybeConstUserType, UserTypeIterator> {
     }
     ArrayIterator<Traits, UserType> iterator(*output);
     for (size_t i = 0; i < input->size(); ++i) {
-      std::optional<int32_t> element = input->at(i).ToOptional();
-      if (element) {
-        typename Element::value_type deserialized;
-        if (!Deserialize<typename Element::value_type>(*element,
-                                                       &deserialized)) {
-          return false;
-        }
-        iterator.GetNext() = deserialized;
-      } else {
-        iterator.GetNext() = std::nullopt;
+      if (!DeserializeElement(input, i, &iterator.GetNext(), message)) {
+        return false;
       }
+    }
+    return true;
+  }
+
+  static bool DeserializeElement(Data* input,
+                                 size_t index,
+                                 typename Traits::Element* output,
+                                 Message* message) {
+    std::optional<int32_t> element = input->at(index).ToOptional();
+    if (element) {
+      typename Element::value_type deserialized;
+      if (!Deserialize<typename Element::value_type>(*element, &deserialized)) {
+        return false;
+      }
+      *output = deserialized;
+    } else {
+      *output = std::nullopt;
     }
     return true;
   }
@@ -303,9 +327,20 @@ struct ArraySerializer<MojomType, MaybeConstUserType, UserTypeIterator> {
       return false;
     }
     ArrayIterator<Traits, UserType> iterator(*output);
+    // std::vector<bool>::reference is a proxy temporary rather than bool&, so
+    // assign directly instead of passing &iterator.GetNext() to
+    // DeserializeElement.
     for (size_t i = 0; i < input->size(); ++i) {
       iterator.GetNext() = input->at(i);
     }
+    return true;
+  }
+
+  static bool DeserializeElement(Data* input,
+                                 size_t index,
+                                 typename Traits::Element* output,
+                                 Message* message) {
+    *output = input->at(index);
     return true;
   }
 };
@@ -364,10 +399,17 @@ struct ArraySerializer<MojomType, MaybeConstUserType, UserTypeIterator> {
     }
     ArrayIterator<Traits, UserType> iterator(*output);
     for (size_t i = 0; i < input->size(); ++i) {
-      bool result =
-          Deserialize<Element>(&input->at(i), &iterator.GetNext(), message);
-      DCHECK(result);
+      DeserializeElement(input, i, &iterator.GetNext(), message);
     }
+    return true;
+  }
+
+  static bool DeserializeElement(Data* input,
+                                 size_t index,
+                                 typename Traits::Element* output,
+                                 Message* message) {
+    bool result = Deserialize<Element>(&input->at(index), output, message);
+    DCHECK(result);
     return true;
   }
 };
@@ -415,13 +457,20 @@ struct ArraySerializer<MojomType, MaybeConstUserType, UserTypeIterator> {
     }
     ArrayIterator<Traits, UserType> iterator(*output);
     for (size_t i = 0; i < input->size(); ++i) {
-      // SAFETY: Validated by the message validator.
-      if (!Deserialize<Element>(UNSAFE_BUFFERS(input->at(i).Get()),
-                                &iterator.GetNext(), message)) {
+      if (!DeserializeElement(input, i, &iterator.GetNext(), message)) {
         return false;
       }
     }
     return true;
+  }
+
+  static bool DeserializeElement(Data* input,
+                                 size_t index,
+                                 typename Traits::Element* output,
+                                 Message* message) {
+    // SAFETY: Validated by the message validator.
+    return Deserialize<Element>(UNSAFE_BUFFERS(input->at(index).Get()), output,
+                                message);
   }
 
  private:
@@ -492,11 +541,18 @@ struct ArraySerializer<MojomType, MaybeConstUserType, UserTypeIterator> {
     }
     ArrayIterator<Traits, UserType> iterator(*output);
     for (size_t i = 0; i < input->size(); ++i) {
-      if (!Deserialize<Element>(&input->at(i), &iterator.GetNext(), message)) {
+      if (!DeserializeElement(input, i, &iterator.GetNext(), message)) {
         return false;
       }
     }
     return true;
+  }
+
+  static bool DeserializeElement(Data* input,
+                                 size_t index,
+                                 typename Traits::Element* output,
+                                 Message* message) {
+    return Deserialize<Element>(&input->at(index), output, message);
   }
 };
 

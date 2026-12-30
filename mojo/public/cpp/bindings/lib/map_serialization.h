@@ -5,14 +5,18 @@
 #ifndef MOJO_PUBLIC_CPP_BINDINGS_LIB_MAP_SERIALIZATION_H_
 #define MOJO_PUBLIC_CPP_BINDINGS_LIB_MAP_SERIALIZATION_H_
 
+#include <stddef.h>
+
 #include <type_traits>
+#include <utility>
 #include <vector>
 
+#include "base/check_op.h"
 #include "base/compiler_specific.h"
-#include "base/memory/raw_ptr_exclusion.h"
 #include "mojo/public/cpp/bindings/array_data_view.h"
 #include "mojo/public/cpp/bindings/lib/array_serialization.h"
 #include "mojo/public/cpp/bindings/lib/bindings_internal.h"
+#include "mojo/public/cpp/bindings/lib/default_construct_tag_internal.h"
 #include "mojo/public/cpp/bindings/lib/map_data_internal.h"
 #include "mojo/public/cpp/bindings/lib/serialization_forward.h"
 #include "mojo/public/cpp/bindings/map_data_view.h"
@@ -28,20 +32,15 @@ class MapReaderBase {
   using MaybeConstIterator =
       decltype(Traits::GetBegin(std::declval<MaybeConstUserType&>()));
 
-  explicit MapReaderBase(MaybeConstUserType& input)
-      : input_(input), iter_(Traits::GetBegin(input_)) {}
-  ~MapReaderBase() {}
+  MapReaderBase(MaybeConstUserType& input, size_t size)
+      : iter_(Traits::GetBegin(input)), size_(size) {}
+  ~MapReaderBase() = default;
 
-  size_t GetSize() const { return Traits::GetSize(input_); }
-
-  // Return null because key or value elements are not stored continuously in
-  // memory.
-  void* GetDataIfExists() { return nullptr; }
+  size_t GetSize() const { return size_; }
 
  protected:
-  // RAW_PTR_EXCLUSION: Binary size increase.
-  RAW_PTR_EXCLUSION MaybeConstUserType& input_;
   MaybeConstIterator iter_;
+  const size_t size_;
 };
 
 // Used as the UserTypeReader template parameter of ArraySerializer.
@@ -52,8 +51,8 @@ class MapKeyReader : public MapReaderBase<MaybeConstUserType> {
   using Traits = typename Base::Traits;
   using MaybeConstIterator = typename Base::MaybeConstIterator;
 
-  explicit MapKeyReader(MaybeConstUserType& input) : Base(input) {}
-  ~MapKeyReader() {}
+  MapKeyReader(MaybeConstUserType& input, size_t size) : Base(input, size) {}
+  ~MapKeyReader() = default;
 
   using GetNextResult =
       decltype(Traits::GetKey(std::declval<MaybeConstIterator&>()));
@@ -72,8 +71,8 @@ class MapValueReader : public MapReaderBase<MaybeConstUserType> {
   using Traits = typename Base::Traits;
   using MaybeConstIterator = typename Base::MaybeConstIterator;
 
-  explicit MapValueReader(MaybeConstUserType& input) : Base(input) {}
-  ~MapValueReader() {}
+  MapValueReader(MaybeConstUserType& input, size_t size) : Base(input, size) {}
+  ~MapValueReader() = default;
 
   using GetNextResult =
       decltype(Traits::GetValue(std::declval<MaybeConstIterator&>()));
@@ -115,7 +114,7 @@ struct Serializer<MapDataView<Key, Value>, MaybeConstUserType> {
       MessageFragment<typename MojomTypeTraits<ArrayDataView<Key>>::Data>
           keys_fragment(fragment, offsetof(Data, keys));
       keys_fragment.AllocateArrayData(size);
-      MapKeyReader<MaybeConstUserType> key_reader(input);
+      MapKeyReader<MaybeConstUserType> key_reader(input, size);
       KeyArraySerializer::SerializeElements(
           &key_reader, keys_fragment, validate_params->key_validate_params);
     }
@@ -123,7 +122,7 @@ struct Serializer<MapDataView<Key, Value>, MaybeConstUserType> {
       MessageFragment<typename MojomTypeTraits<ArrayDataView<Value>>::Data>
           values_fragment(fragment, offsetof(Data, values));
       values_fragment.AllocateArrayData(size);
-      MapValueReader<MaybeConstUserType> value_reader(input);
+      MapValueReader<MaybeConstUserType> value_reader(input, size);
       ValueArraySerializer::SerializeElements(
           &value_reader, values_fragment,
           validate_params->element_validate_params);
@@ -137,23 +136,24 @@ struct Serializer<MapDataView<Key, Value>, MaybeConstUserType> {
       return CallSetToNullIfExists<Traits>(output);
     }
 
-    std::vector<UserKey> keys;
-    std::vector<UserValue> values;
-
     // SAFETY: Validated by the message validator.
-    if (!KeyArraySerializer::DeserializeElements(
-            UNSAFE_BUFFERS(input->keys.Get()), &keys, message) ||
-        !ValueArraySerializer::DeserializeElements(
-            UNSAFE_BUFFERS(input->values.Get()), &values, message)) {
-      return false;
-    }
-
-    DCHECK_EQ(keys.size(), values.size());
-    size_t size = keys.size();
+    auto* keys_data = UNSAFE_BUFFERS(input->keys.Get());
+    // SAFETY: Validated by the message validator.
+    auto* values_data = UNSAFE_BUFFERS(input->values.Get());
+    const size_t size = keys_data->size();
+    DCHECK_EQ(size, values_data->size());
     Traits::SetToEmpty(output);
 
     for (size_t i = 0; i < size; ++i) {
-      if (!Traits::Insert(*output, std::move(keys[i]), std::move(values[i]))) {
+      UserKey key = DefaultConstructElement<UserKey>();
+      if (!KeyArraySerializer::DeserializeElement(keys_data, i, &key,
+                                                  message)) {
+        return false;
+      }
+      UserValue value = DefaultConstructElement<UserValue>();
+      if (!ValueArraySerializer::DeserializeElement(values_data, i, &value,
+                                                    message) ||
+          !Traits::Insert(*output, std::move(key), std::move(value))) {
         return false;
       }
     }

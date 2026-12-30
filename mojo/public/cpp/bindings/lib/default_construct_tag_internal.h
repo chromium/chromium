@@ -5,6 +5,8 @@
 #ifndef MOJO_PUBLIC_CPP_BINDINGS_LIB_DEFAULT_CONSTRUCT_TAG_INTERNAL_H_
 #define MOJO_PUBLIC_CPP_BINDINGS_LIB_DEFAULT_CONSTRUCT_TAG_INTERNAL_H_
 
+#include <type_traits>
+
 #include "mojo/public/cpp/bindings/default_construct_tag.h"
 
 namespace mojo::internal {
@@ -17,6 +19,15 @@ struct DefaultConstructTag {
     return mojo::DefaultConstruct::Tag();
   }
 };
+
+template <typename T>
+T DefaultConstructElement() {
+  if constexpr (std::is_constructible_v<T, ::mojo::DefaultConstruct::Tag>) {
+    return T(DefaultConstructTag());
+  } else {
+    return T();
+  }
+}
 
 }  // namespace mojo::internal
 

@@ -56,7 +56,7 @@ struct SendValidationSerializer<MapDataView<Key, Value>,
       MessageFragment<typename MojomTypeTraits<ArrayDataView<Key>>::Data>
           keys_fragment(fragment, offsetof(Data, keys));
       keys_fragment.AllocateArrayData(size);
-      MapKeyReader<MaybeConstUserType> key_reader(input);
+      MapKeyReader<MaybeConstUserType> key_reader(input, size);
       KeyArraySerializer::SerializeElements(
           &key_reader, keys_fragment, validate_params->key_validate_params);
     }
@@ -64,7 +64,7 @@ struct SendValidationSerializer<MapDataView<Key, Value>,
       MessageFragment<typename MojomTypeTraits<ArrayDataView<Value>>::Data>
           values_fragment(fragment, offsetof(Data, values));
       values_fragment.AllocateArrayData(size);
-      MapValueReader<MaybeConstUserType> value_reader(input);
+      MapValueReader<MaybeConstUserType> value_reader(input, size);
       ValueArraySerializer::SerializeElements(
           &value_reader, values_fragment,
           validate_params->element_validate_params);
