@@ -54,6 +54,12 @@
 #include "services/network/public/mojom/url_response_head.mojom.h"
 #include "third_party/omnibox_proto/aim_eligibility_client_request.pb.h"
 #include "third_party/omnibox_proto/aim_eligibility_response.pb.h"
+#include "third_party/omnibox_proto/input_type.pb.h"
+#include "third_party/omnibox_proto/input_type_config.pb.h"
+#include "third_party/omnibox_proto/input_type_rule.pb.h"
+#include "third_party/omnibox_proto/rule_set.pb.h"
+#include "third_party/omnibox_proto/searchbox_config.pb.h"
+#include "third_party/omnibox_proto/tool_config.pb.h"
 #include "third_party/omnibox_proto/tool_mode.pb.h"
 #include "url/gurl.h"
 #include "url/url_constants.h"
@@ -199,8 +205,8 @@ bool IsToolAllowed(const omnibox::SearchboxConfig& config,
 
 // Returns true if `tool_config` is disallowed in off-the-record profiles.
 // Expects `omnibox::FillMissingKeys()` to have already populated `tool_key`.
-// TODO(crbug.com/587400824): Replace hardcoded tool checks with a generic
-// server-driven off-the-record field on `ToolConfig`.
+// TODO(crbug.com/601569509): Read server-populated off-the-record fields
+// directly on `ToolConfig` once synced.
 bool IsToolConfigDisallowedOffTheRecord(
     const omnibox::ToolConfig& tool_config) {
   CHECK(tool_config.tool_key() != omnibox::kUnspecifiedToolKey ||
@@ -215,6 +221,21 @@ bool IsToolConfigDisallowedOffTheRecord(
     default:
       return false;
   }
+}
+
+// Returns true if `input_type` is disallowed in off-the-record profiles.
+// TODO(crbug.com/601569509): Replace with server-populated off-the-record
+// fields on `InputTypeConfig` once synced.
+bool IsInputTypeDisallowedOffTheRecord(omnibox::InputType input_type) {
+  return input_type == omnibox::InputType::INPUT_TYPE_DRIVE;
+}
+
+// Kept with an `InputTypeConfig` signature so `NormalizeResponseForProfile()`
+// stays unchanged once server-populated off-the-record fields are synced
+// (crbug.com/601569509).
+bool IsInputTypeConfigDisallowedOffTheRecord(
+    const omnibox::InputTypeConfig& input_type_config) {
+  return IsInputTypeDisallowedOffTheRecord(input_type_config.input_type());
 }
 
 // Determines whether the specified input type is permitted based on the
@@ -1151,11 +1172,31 @@ void AimEligibilityService::NormalizeResponseForProfile(
   if (!config) {
     return;
   }
-  // Deprecated `rule_set.allowed_tools` and `rule_set.tool_rules` have no
-  // production readers (consumers read `tool_configs` and
-  // `tool_config.rule()`), so only `tool_configs` needs filtering here.
+  // Callers enumerate available primitives from top-level `*_configs` and
+  // intersect nested rule allowlists (`allowed_input_types`,
+  // `allowed_tool_keys`, deprecated `allowed_tools`) against those lists, so
+  // stripping top-level `*_configs` keeps all consumers consistent.
+  // TODO(crbug.com/601569509): Also filter `model_configs` and read
+  // server-populated off-the-record fields directly on `ToolConfig`,
+  // `ModelConfig`, and `InputTypeConfig` once synced.
   google::protobuf::erase_if(*config->mutable_tool_configs(),
                              IsToolConfigDisallowedOffTheRecord);
+  google::protobuf::erase_if(*config->mutable_input_type_configs(),
+                             IsInputTypeConfigDisallowedOffTheRecord);
+  if (config->has_rule_set()) {
+    // Only `rule_set.input_type_rules` still has a production reader
+    // (`InputStateModel` reads `max_instance` for `max_inputs_by_type`);
+    // deprecated `allowed_input_types`, `allowed_tools`, and `tool_rules` have
+    // no production readers.
+    // TODO(crbug.com/601569509): Once off-the-record filtering reads fields on
+    // `InputTypeConfig`, collect disallowed `InputType`s from
+    // `input_type_configs` before erasing from `rule_set.input_type_rules`.
+    google::protobuf::erase_if(
+        *config->mutable_rule_set()->mutable_input_type_rules(),
+        [](const omnibox::InputTypeRule& rule) {
+          return IsInputTypeDisallowedOffTheRecord(rule.input_type());
+        });
+  }
   config->clear_personalized_hint_text();
   config->clear_account_check_token();
   config->clear_account_check_timestamp();

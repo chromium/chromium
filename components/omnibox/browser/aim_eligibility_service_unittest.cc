@@ -47,6 +47,14 @@
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/omnibox_proto/aim_eligibility_client_request.pb.h"
 #include "third_party/omnibox_proto/aim_eligibility_response.pb.h"
+#include "third_party/omnibox_proto/input_type.pb.h"
+#include "third_party/omnibox_proto/input_type_config.pb.h"
+#include "third_party/omnibox_proto/input_type_rule.pb.h"
+#include "third_party/omnibox_proto/model_config.pb.h"
+#include "third_party/omnibox_proto/model_mode.pb.h"
+#include "third_party/omnibox_proto/rule_set.pb.h"
+#include "third_party/omnibox_proto/searchbox_config.pb.h"
+#include "third_party/omnibox_proto/tool_config.pb.h"
 #include "third_party/omnibox_proto/tool_mode.pb.h"
 #include "url/gurl.h"
 
@@ -1809,6 +1817,22 @@ omnibox::AimEligibilityResponse BuildUnsanitizedOffTheRecordResponse() {
       omnibox::ToolMode::TOOL_MODE_AIM_GEN_PROMPT);
   config->add_tool_configs()->set_tool_key(
       omnibox::ToolMode::TOOL_MODE_GEMINI_PRO);
+  // Use deprecated `model` enum to verify `FillMissingKeys()` populates
+  // `model_key()`.
+  config->add_model_configs()->set_model(
+      omnibox::ModelMode::MODEL_MODE_GEMINI_REGULAR);
+  config->add_input_type_configs()->set_input_type(
+      omnibox::InputType::INPUT_TYPE_LENS_IMAGE);
+  config->add_input_type_configs()->set_input_type(
+      omnibox::InputType::INPUT_TYPE_BROWSER_TAB);
+  config->add_input_type_configs()->set_input_type(
+      omnibox::InputType::INPUT_TYPE_DRIVE);
+  auto* image_rule = config->mutable_rule_set()->add_input_type_rules();
+  image_rule->set_input_type(omnibox::InputType::INPUT_TYPE_LENS_IMAGE);
+  image_rule->set_max_instance(5);
+  auto* drive_rule = config->mutable_rule_set()->add_input_type_rules();
+  drive_rule->set_input_type(omnibox::InputType::INPUT_TYPE_DRIVE);
+  drive_rule->set_max_instance(3);
   return response;
 }
 
@@ -1825,6 +1849,22 @@ void ExpectSanitizedOffTheRecordState(const AimEligibilityService& service) {
   ASSERT_EQ(service.GetSearchboxConfig()->tool_configs_size(), 1);
   EXPECT_EQ(service.GetSearchboxConfig()->tool_configs(0).tool_key(),
             omnibox::ToolMode::TOOL_MODE_CANVAS);
+  ASSERT_EQ(service.GetSearchboxConfig()->model_configs_size(), 1);
+  EXPECT_EQ(service.GetSearchboxConfig()->model_configs(0).model_key(),
+            omnibox::ModelMode::MODEL_MODE_GEMINI_REGULAR);
+  EXPECT_THAT(service.GetAllowedInputs(),
+              testing::ElementsAre(omnibox::InputType::INPUT_TYPE_LENS_IMAGE,
+                                   omnibox::InputType::INPUT_TYPE_BROWSER_TAB));
+  ASSERT_EQ(service.GetSearchboxConfig()->input_type_configs_size(), 2);
+  EXPECT_EQ(service.GetSearchboxConfig()->input_type_configs(0).input_type(),
+            omnibox::InputType::INPUT_TYPE_LENS_IMAGE);
+  EXPECT_EQ(service.GetSearchboxConfig()->input_type_configs(1).input_type(),
+            omnibox::InputType::INPUT_TYPE_BROWSER_TAB);
+  ASSERT_EQ(service.GetSearchboxConfig()->rule_set().input_type_rules_size(),
+            1);
+  EXPECT_EQ(
+      service.GetSearchboxConfig()->rule_set().input_type_rules(0).input_type(),
+      omnibox::InputType::INPUT_TYPE_LENS_IMAGE);
 }
 
 }  // namespace
@@ -1873,6 +1913,20 @@ TEST_F(AimEligibilityServiceTest,
                 ->tool_configs(5)
                 .tool_key(),
             omnibox::ToolMode::TOOL_MODE_GEMINI_PRO);
+  ASSERT_EQ(
+      aim_eligibility_service_->GetSearchboxConfig()->model_configs_size(), 1);
+  EXPECT_EQ(aim_eligibility_service_->GetSearchboxConfig()
+                ->model_configs(0)
+                .model_key(),
+            omnibox::ModelMode::MODEL_MODE_GEMINI_REGULAR);
+  EXPECT_THAT(aim_eligibility_service_->GetAllowedInputs(),
+              testing::ElementsAre(omnibox::InputType::INPUT_TYPE_LENS_IMAGE,
+                                   omnibox::InputType::INPUT_TYPE_BROWSER_TAB,
+                                   omnibox::InputType::INPUT_TYPE_DRIVE));
+  EXPECT_EQ(aim_eligibility_service_->GetSearchboxConfig()
+                ->rule_set()
+                .input_type_rules_size(),
+            2);
 }
 
 TEST_F(AimEligibilityServiceTest,
@@ -1938,6 +1992,51 @@ TEST_F(AimEligibilityServiceTest, OffTheRecord_SanitizesDebugOverrideResponse) {
 }
 
 TEST_F(AimEligibilityServiceTest,
+       OffTheRecord_PreservesUnknownAndBoundaryKeys) {
+  aim_eligibility_service_.reset();
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures(
+      {omnibox::kAimEnabled, omnibox::kAimServerEligibilityEnabled,
+       omnibox::kAimEligibilityIsolateOffTheRecordPrefs},
+      {});
+
+  std::unique_ptr<PrefService> incognito_prefs =
+      CreateIncognitoPrefs(search_engines_test_environment_.pref_service());
+  MockAimEligibilityServiceForInterception otr_service(
+      *incognito_prefs, search_engines_test_environment_.template_url_service(),
+      test_url_loader_factory_.GetSafeWeakWrapper(),
+      OffTheRecordConfiguration());
+
+  constexpr omnibox::ToolKey kUnknownToolKey = 999;
+  constexpr omnibox::ModelKey kUnknownModelKey = 998;
+  omnibox::AimEligibilityResponse response;
+  response.set_is_eligible(true);
+  auto* config = response.mutable_searchbox_config();
+  config->add_tool_configs()->set_tool_key(
+      omnibox::ToolMode::TOOL_MODE_UNSPECIFIED);
+  config->add_tool_configs()->set_tool_key(kUnknownToolKey);
+  config->add_model_configs()->set_model_key(kUnknownModelKey);
+  config->add_input_type_configs()->set_input_type(
+      omnibox::InputType::INPUT_TYPE_UNSPECIFIED);
+  config->add_input_type_configs()->set_input_type(
+      omnibox::InputType::INPUT_TYPE_BROWSER_TAB);
+
+  otr_service.SetAimEligibilityResponse(response);
+  EXPECT_FALSE(otr_service.GetSearchboxConfig()->has_rule_set());
+  ASSERT_EQ(otr_service.GetSearchboxConfig()->tool_configs_size(), 2);
+  EXPECT_EQ(otr_service.GetSearchboxConfig()->tool_configs(0).tool_key(),
+            omnibox::ToolMode::TOOL_MODE_UNSPECIFIED);
+  EXPECT_EQ(otr_service.GetSearchboxConfig()->tool_configs(1).tool_key(),
+            kUnknownToolKey);
+  ASSERT_EQ(otr_service.GetSearchboxConfig()->model_configs_size(), 1);
+  EXPECT_EQ(otr_service.GetSearchboxConfig()->model_configs(0).model_key(),
+            kUnknownModelKey);
+  EXPECT_THAT(otr_service.GetAllowedInputs(),
+              testing::ElementsAre(omnibox::InputType::INPUT_TYPE_UNSPECIFIED,
+                                   omnibox::InputType::INPUT_TYPE_BROWSER_TAB));
+}
+
+TEST_F(AimEligibilityServiceTest,
        OffTheRecord_DoesNotRenotifyWhenOnlySanitizedFieldsChange) {
   aim_eligibility_service_.reset();
   base::test::ScopedFeatureList feature_list;
@@ -1966,6 +2065,14 @@ TEST_F(AimEligibilityServiceTest,
       omnibox::ToolMode::TOOL_MODE_CANVAS);
   config1->add_tool_configs()->set_tool_key(
       omnibox::ToolMode::TOOL_MODE_IMAGE_GEN);
+  config1->add_input_type_configs()->set_input_type(
+      omnibox::InputType::INPUT_TYPE_LENS_IMAGE);
+  config1->add_input_type_configs()->set_input_type(
+      omnibox::InputType::INPUT_TYPE_DRIVE);
+  config1->mutable_rule_set()->add_input_type_rules()->set_input_type(
+      omnibox::InputType::INPUT_TYPE_LENS_IMAGE);
+  config1->mutable_rule_set()->add_input_type_rules()->set_input_type(
+      omnibox::InputType::INPUT_TYPE_DRIVE);
 
   otr_service.SetAimEligibilityResponse(response1);
   EXPECT_EQ(notification_count, 1);
@@ -1974,7 +2081,7 @@ TEST_F(AimEligibilityServiceTest,
   otr_service.SetAimEligibilityResponse(response1);
   EXPECT_EQ(notification_count, 1);
 
-  // Refresh differing only in sanitized fields/tools does not re-notify.
+  // Refresh differing only in sanitized fields/configs does not re-notify.
   omnibox::AimEligibilityResponse response2;
   response2.set_is_eligible(true);
   response2.set_is_image_generation_eligible(false);
@@ -1986,6 +2093,10 @@ TEST_F(AimEligibilityServiceTest,
       omnibox::ToolMode::TOOL_MODE_CANVAS);
   config2->add_tool_configs()->set_tool_key(
       omnibox::ToolMode::TOOL_MODE_GEMINI_PRO);
+  config2->add_input_type_configs()->set_input_type(
+      omnibox::InputType::INPUT_TYPE_LENS_IMAGE);
+  config2->mutable_rule_set()->add_input_type_rules()->set_input_type(
+      omnibox::InputType::INPUT_TYPE_LENS_IMAGE);
   otr_service.SetAimEligibilityResponse(response2);
   EXPECT_EQ(notification_count, 1);
 

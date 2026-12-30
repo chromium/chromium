@@ -263,7 +263,7 @@ class AimEligibilityService
 
   // Returns the most recent eligibility response proto, normalized for this
   // profile (missing `*_key` fields filled, and off-the-record-disallowed
-  // tools and signed-in fields stripped).
+  // tools, input types, and signed-in fields stripped).
   virtual const omnibox::AimEligibilityResponse& GetMostRecentResponse() const;
 
   // Returns the source of the most recent eligibility response.
@@ -424,8 +424,9 @@ class AimEligibilityService
   bool SaveResponseToPrefs(const omnibox::AimEligibilityResponse& response);
 
   // Normalizes `response` for this profile's mode: fills missing tool/model
-  // keys and, for off-the-record profiles, strips tools and fields that are
-  // disallowed off the record so all consumers observe a profile-safe response.
+  // keys and, for off-the-record profiles, strips tools, input types, and
+  // signed-in fields that are disallowed off the record so all consumers
+  // observe a profile-safe response.
   void NormalizeResponseForProfile(
       omnibox::AimEligibilityResponse& response) const;
 

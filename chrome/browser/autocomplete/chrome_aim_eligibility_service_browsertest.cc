@@ -53,8 +53,12 @@
 #include "extensions/buildflags/buildflags.h"
 #include "net/base/mock_network_change_notifier.h"
 #include "services/network/public/cpp/url_loader_completion_status.h"
+#include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/omnibox_proto/aim_eligibility_response.pb.h"
+#include "third_party/omnibox_proto/input_type.pb.h"
+#include "third_party/omnibox_proto/input_type_config.pb.h"
+#include "third_party/omnibox_proto/searchbox_config.pb.h"
 
 #if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
 #include "extensions/common/extension_features.h"
@@ -1263,6 +1267,10 @@ class ChromeAimEligibilityServiceOffTheRecordIsolationBrowserTest
         omnibox::ToolMode::TOOL_MODE_AIM_GEN_PROMPT);
     config->add_tool_configs()->set_tool_key(
         omnibox::ToolMode::TOOL_MODE_GEMINI_PRO);
+    config->add_input_type_configs()->set_input_type(
+        omnibox::InputType::INPUT_TYPE_LENS_IMAGE);
+    config->add_input_type_configs()->set_input_type(
+        omnibox::InputType::INPUT_TYPE_DRIVE);
     return response;
   }
 
@@ -1301,6 +1309,12 @@ class ChromeAimEligibilityServiceOffTheRecordIsolationBrowserTest
     ASSERT_EQ(service.GetSearchboxConfig()->tool_configs_size(), 1);
     EXPECT_EQ(service.GetSearchboxConfig()->tool_configs(0).tool_key(),
               omnibox::ToolMode::TOOL_MODE_CANVAS);
+    ASSERT_EQ(service.GetSearchboxConfig()->input_type_configs_size(), 1);
+    EXPECT_EQ(service.GetSearchboxConfig()->input_type_configs(0).input_type(),
+              omnibox::InputType::INPUT_TYPE_LENS_IMAGE);
+    EXPECT_THAT(
+        service.GetAllowedInputs(),
+        testing::ElementsAre(omnibox::InputType::INPUT_TYPE_LENS_IMAGE));
   }
 
  private:
@@ -1345,15 +1359,19 @@ IN_PROC_BROWSER_TEST_F(
   const omnibox::AimEligibilityResponse response =
       BuildSanitizationTestResponse();
 
-  // Regular profile keeps all server fields and tools intact.
+  // Regular profile keeps all server fields and configs intact.
   auto* service = GetAimEligibilityService(GetProfile());
   ASSERT_TRUE(service);
   FetchEligibilityWithResponse(service, response);
   EXPECT_TRUE(service->GetMostRecentResponse().is_image_generation_eligible());
   EXPECT_EQ(service->GetSearchboxConfig()->personalized_hint_text(), "Hi Alex");
   EXPECT_EQ(service->GetSearchboxConfig()->tool_configs_size(), 4);
+  EXPECT_EQ(service->GetSearchboxConfig()->input_type_configs_size(), 2);
+  EXPECT_THAT(service->GetAllowedInputs(),
+              testing::ElementsAre(omnibox::InputType::INPUT_TYPE_LENS_IMAGE,
+                                   omnibox::InputType::INPUT_TYPE_DRIVE));
 
-  // Off-the-record profile strips disallowed tools and signed-in fields.
+  // Off-the-record profile strips disallowed configs and signed-in fields.
   Profile* otr_profile = GetProfile()->GetPrimaryOTRProfile(
       /*create_if_needed=*/true);
   auto* otr_service = GetAimEligibilityService(otr_profile);
