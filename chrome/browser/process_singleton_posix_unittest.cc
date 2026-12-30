@@ -28,6 +28,7 @@
 #include "base/location.h"
 #include "base/memory/raw_ptr.h"
 #include "base/posix/eintr_wrapper.h"
+#include "base/scoped_environment_variable_override.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/stringprintf.h"
 #include "base/synchronization/waitable_event.h"
@@ -527,6 +528,27 @@ TEST_F(ProcessSingletonPosixTest, IgnoreSocketSymlinkWithTooLongTarget) {
       "Chrome.ProcessSingleton.RemoteProcessInteractionResult",
       ProcessSingleton::ORPHANED_LOCK_FILE, 1u);
 }
+
+// base::GetTempDir() does not read $TMPDIR on macOS.
+#if !BUILDFLAG(IS_MAC)
+// Test that a $TMPDIR which is too long for a socket address does not prevent
+// the socket from being created, and that other processes can still find it.
+TEST_F(ProcessSingletonPosixTest, CreateWithTooLongTempDir) {
+  const base::FilePath long_temp_dir =
+      user_data_path_.Append(std::string(sizeof(sockaddr_un::sun_path), 'b'));
+  ASSERT_TRUE(base::CreateDirectory(long_temp_dir));
+  base::ScopedEnvironmentVariableOverride scoped_tmpdir("TMPDIR",
+                                                        long_temp_dir.value());
+
+  CreateProcessSingletonOnThread();
+  VerifyFiles();
+  // The directory which was too long is not left behind.
+  EXPECT_TRUE(base::IsDirectoryEmpty(long_temp_dir));
+
+  EXPECT_EQ(ProcessSingleton::PROCESS_NOTIFIED, NotifyOtherProcess(true));
+  CheckNotified();
+}
+#endif  // !BUILDFLAG(IS_MAC)
 
 TEST_F(ProcessSingletonPosixTest, IsChromeExecutablePath) {
   const base::FilePath chrome_path =

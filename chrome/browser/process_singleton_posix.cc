@@ -307,17 +307,6 @@ int SetupSocketOnly() {
   return sock;
 }
 
-// Set up a socket and sockaddr appropriate for messaging.
-void SetupSocket(const std::string& path,
-                 int* sock,
-                 SockaddrUn* addr,
-                 socklen_t* socklen) {
-  *sock = SetupSocketOnly();
-  if (!SetupSockAddr(path, addr, socklen)) {
-    LOG(FATAL) << "Socket path too long: " << path << ".";
-  }
-}
-
 // Read a symbolic link, return empty string if given path is not a symbol link.
 base::FilePath ReadLink(const base::FilePath& path) {
   base::FilePath target;
@@ -1143,20 +1132,36 @@ bool ProcessSingleton::Create() {
     return false;
   }
 
+  base::FilePath socket_target_path =
+      socket_dir_.GetPath().Append(chrome::kSingletonSocketFilename);
+  SockaddrUn addr;
+  socklen_t socklen;
+  if (!SetupSockAddr(socket_target_path.value(), &addr, &socklen)) {
+    // $TMPDIR may be too long for a socket address. Other processes find the
+    // socket through the symlink at `socket_path_`, so it can be in /tmp
+    // instead.
+    if (!socket_dir_.Delete() ||
+        !socket_dir_.CreateUniqueTempDirUnderPath(
+            base::FilePath("/tmp"),
+            base::FormatTemporaryFileName("", /*hidden=*/false).value())) {
+      LOG(ERROR) << "Socket path too long: " << socket_target_path.value()
+                 << ". Failed to create socket directory in /tmp.";
+      return false;
+    }
+    socket_target_path =
+        socket_dir_.GetPath().Append(chrome::kSingletonSocketFilename);
+    CHECK(SetupSockAddr(socket_target_path.value(), &addr, &socklen));
+  }
+
   // Check that the directory was created with the correct permissions.
   int dir_mode = 0;
   CHECK(base::GetPosixFilePermissions(socket_dir_.GetPath(), &dir_mode) &&
         dir_mode == base::FILE_PERMISSION_USER_MASK)
       << "Temp directory mode is not 700: " << std::oct << dir_mode;
 
-  // Try to create the socket before creating the symlink, as SetupSocket may
-  // fail on a CHECK if the |socket_target_path| is too long, and this avoids
-  // leaving a dangling symlink.
-  base::FilePath socket_target_path =
-      socket_dir_.GetPath().Append(chrome::kSingletonSocketFilename);
-  SockaddrUn addr;
-  socklen_t socklen;
-  SetupSocket(socket_target_path.value(), &sock_, &addr, &socklen);
+  // Create the socket before the symlink, as SetupSocketOnly() may fail on a
+  // CHECK, and this avoids leaving a dangling symlink.
+  sock_ = SetupSocketOnly();
 
   // Setup the socket symlink and the two cookies.
   base::FilePath cookie(GenerateCookie());
