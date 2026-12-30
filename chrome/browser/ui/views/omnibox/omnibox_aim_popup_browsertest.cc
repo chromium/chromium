@@ -1493,7 +1493,7 @@ IN_PROC_BROWSER_TEST_F(OmniboxAimPopupOnDemandCreationBrowserTest,
           ->config();
   config.mutable_rule_set();
   auto* tool_config = config.add_tool_configs();
-  tool_config->set_tool(omnibox::ToolMode::TOOL_MODE_DEEP_SEARCH);
+  tool_config->set_tool_key(omnibox::ToolMode::TOOL_MODE_DEEP_SEARCH);
   tool_config->mutable_rule()->set_allow_all_input_types(true);
 
   auto* aim_presenter = location_bar()->GetOmniboxPopupAimPresenter();

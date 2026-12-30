@@ -126,6 +126,7 @@ source_set("unit_tests") {
     "aim_tab_helper_unittest.mm",
     "ios_chrome_aim_eligibility_service_factory_unittest.mm",
     "ios_chrome_aim_eligibility_service_unittest.mm",
+    "mock_ios_chrome_aim_eligibility_service_unittest.mm",
   ]
   deps = [
     ":aim_availability",
@@ -170,6 +171,7 @@ source_set("unit_tests") {
     "//testing/gmock",
     "//testing/gtest",
     "//third_party/ocmock",
+    "//third_party/omnibox_proto",
     "//ui/base",
     "//ui/gfx",
     "//ui/gfx:test_support",

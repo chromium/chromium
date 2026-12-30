@@ -39,9 +39,13 @@ constexpr char kDefaultToolLabel[] = "Tool";
 // metadata for `tool`.
 void PopulateDefaultToolConfig(omnibox::ToolMode tool,
                                omnibox::ToolConfig* tool_config) {
+  // Populate `tool_key` (used by shared `AimEligibilityService` APIs).
+  // TODO(crbug.com/584321720): Remove deprecated `ToolConfig::set_tool()` once
+  // iOS composebox reads `tool_key` instead of `tool`.
+  tool_config->set_tool_key(tool);
   tool_config->set_tool(tool);
   omnibox::ToolRule* rule = tool_config->mutable_rule();
-  rule->set_tool(tool);
+  rule->set_tool_key(tool);
   rule->set_allow_all_models(true);
 
   switch (tool) {
@@ -159,7 +163,7 @@ void MockIOSChromeAimEligibilityService::SetToolEnabled(omnibox::ToolMode tool,
   google::protobuf::RepeatedPtrField<omnibox::ToolConfig>* tool_configs =
       config().mutable_tool_configs();
   for (auto it = tool_configs->begin(); it != tool_configs->end();) {
-    if (it->tool() == tool) {
+    if (it->tool_key() == tool) {
       it = tool_configs->erase(it);
     } else {
       ++it;

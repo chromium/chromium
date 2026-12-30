@@ -225,14 +225,14 @@ std::unique_ptr<KeyedService> BuildMockAimServiceEligibilityServiceInstance(
   tab_input_config->set_input_type(omnibox::InputType::INPUT_TYPE_BROWSER_TAB);
 
   auto* canvas_config = config->add_tool_configs();
-  canvas_config->set_tool(omnibox::ToolMode::TOOL_MODE_CANVAS);
+  canvas_config->set_tool_key(omnibox::ToolMode::TOOL_MODE_CANVAS);
   canvas_config->set_menu_label(std::string(kToolCanvas));
   auto* canvas_tool_rule = canvas_config->mutable_rule();
   canvas_tool_rule->set_allow_all_input_types(true);
   canvas_tool_rule->set_allow_all_models(true);
 
   auto* image_gen_config = config->add_tool_configs();
-  image_gen_config->set_tool(omnibox::ToolMode::TOOL_MODE_IMAGE_GEN);
+  image_gen_config->set_tool_key(omnibox::ToolMode::TOOL_MODE_IMAGE_GEN);
   image_gen_config->set_menu_label(std::string(kToolCreateImages));
   auto* image_gen_tool_rule = image_gen_config->mutable_rule();
   image_gen_tool_rule->add_allowed_input_types(
@@ -242,7 +242,7 @@ std::unique_ptr<KeyedService> BuildMockAimServiceEligibilityServiceInstance(
   image_gen_tool_rule->set_allow_all_models(true);
 
   auto* deep_search_config = config->add_tool_configs();
-  deep_search_config->set_tool(omnibox::ToolMode::TOOL_MODE_DEEP_SEARCH);
+  deep_search_config->set_tool_key(omnibox::ToolMode::TOOL_MODE_DEEP_SEARCH);
   deep_search_config->set_menu_label(std::string(kToolDeepSearch));
   auto* deep_search_tool_rule = deep_search_config->mutable_rule();
   deep_search_tool_rule->add_allowed_input_types(

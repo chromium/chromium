@@ -525,9 +525,9 @@ class ContextualSearchboxHandlerTest
           omnibox::InputType::INPUT_TYPE_BROWSER_TAB);
 
       auto* canvas_config = aim_service->config().add_tool_configs();
-      canvas_config->set_tool(omnibox::ToolMode::TOOL_MODE_CANVAS);
+      canvas_config->set_tool_key(omnibox::ToolMode::TOOL_MODE_CANVAS);
       auto* canvas_rule = canvas_config->mutable_rule();
-      canvas_rule->set_tool(omnibox::ToolMode::TOOL_MODE_CANVAS);
+      canvas_rule->set_tool_key(omnibox::ToolMode::TOOL_MODE_CANVAS);
       canvas_rule->add_allowed_input_types(
           omnibox::InputType::INPUT_TYPE_LENS_IMAGE);
     }

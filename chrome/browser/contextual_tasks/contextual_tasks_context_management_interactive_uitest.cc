@@ -588,14 +588,14 @@ IN_PROC_BROWSER_TEST_P(
             omnibox::InputType::INPUT_TYPE_LENS_IMAGE);
 
         auto* ds_tool = config->add_tool_configs();
-        ds_tool->set_tool(omnibox::ToolMode::TOOL_MODE_DEEP_SEARCH);
-        ds_tool->mutable_rule()->set_tool(
+        ds_tool->set_tool_key(omnibox::ToolMode::TOOL_MODE_DEEP_SEARCH);
+        ds_tool->mutable_rule()->set_tool_key(
             omnibox::ToolMode::TOOL_MODE_DEEP_SEARCH);
 
         auto* canvas_tool = config->add_tool_configs();
-        canvas_tool->set_tool(omnibox::ToolMode::TOOL_MODE_CANVAS);
+        canvas_tool->set_tool_key(omnibox::ToolMode::TOOL_MODE_CANVAS);
         auto* canvas_rule = canvas_tool->mutable_rule();
-        canvas_rule->set_tool(omnibox::ToolMode::TOOL_MODE_CANVAS);
+        canvas_rule->set_tool_key(omnibox::ToolMode::TOOL_MODE_CANVAS);
         canvas_rule->add_allowed_input_types(
             omnibox::InputType::INPUT_TYPE_LENS_IMAGE);
 

@@ -424,7 +424,7 @@ TEST_F(
   omnibox::SearchboxConfig valid_config;
   valid_config.mutable_rule_set();
   auto* tool = valid_config.add_tool_configs();
-  tool->set_tool(omnibox::TOOL_MODE_DEEP_SEARCH);
+  tool->set_tool_key(omnibox::TOOL_MODE_DEEP_SEARCH);
   // Set up MockAimEligibilityService to dynamically return `current_config`.
   const omnibox::SearchboxConfig* current_config = nullptr;
   AimEligibilityServiceFactory::GetInstance()->SetTestingFactory(
@@ -477,6 +477,8 @@ TEST_F(
   EXPECT_EQ(1, notify_count);
   ASSERT_TRUE(model_updated);
   EXPECT_TRUE(model_updated->has_valid_config());
+  EXPECT_THAT(model_updated->GetInputState().allowed_tools,
+              testing::ElementsAre(omnibox::TOOL_MODE_DEEP_SEARCH));
   // The existing instance is updated in-place without destroying weak pointers.
   EXPECT_TRUE(model_initial);
   EXPECT_EQ(model_initial.get(), model_updated.get());

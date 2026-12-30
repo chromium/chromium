@@ -157,8 +157,13 @@ class AutocompleteControllerAndroidTest
               omnibox::ModelMode::MODEL_MODE_GEMINI_REGULAR);
           service->config().add_model_configs()->set_model(
               omnibox::ModelMode::MODEL_MODE_GEMINI_PRO);
-          service->config().add_tool_configs()->set_tool(
+          // Populate `tool_key` for C++ consumers.
+          // TODO(crbug.com/584321720): Remove deprecated `set_tool()` once
+          // Android Java reads `getToolKey()` instead of `getToolValue()`.
+          auto* image_gen_config = service->config().add_tool_configs();
+          image_gen_config->set_tool_key(
               omnibox::ToolMode::TOOL_MODE_IMAGE_GEN);
+          image_gen_config->set_tool(omnibox::ToolMode::TOOL_MODE_IMAGE_GEN);
           return service;
         }));
 

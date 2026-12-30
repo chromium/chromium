@@ -128,7 +128,7 @@ class ContextualTasksPixelTestBase : public WebUIComposeBoxPixelTest {
           response->set_is_cobrowse_eligible(true);
           auto* config = response->mutable_searchbox_config();
           auto* tool_config = config->add_tool_configs();
-          tool_config->set_tool(omnibox::TOOL_MODE_DEEP_SEARCH);
+          tool_config->set_tool_key(omnibox::TOOL_MODE_DEEP_SEARCH);
           tool_config->mutable_rule()->set_allow_all_input_types(true);
 
           auto* input_config1 = config->add_input_type_configs();
