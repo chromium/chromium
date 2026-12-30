@@ -68,6 +68,7 @@ import org.chromium.chrome.test.util.browser.TabLoadObserver;
 import org.chromium.chrome.test.util.browser.TabTitleObserver;
 import org.chromium.chrome.test.util.browser.webapps.WebappTestPage;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController;
+import org.chromium.components.browser_ui.modaldialog.TabModalPresenter;
 import org.chromium.components.embedder_support.util.Origin;
 import org.chromium.components.webapps.AppBannerManager;
 import org.chromium.components.webapps.AppData;
@@ -81,6 +82,8 @@ import org.chromium.content_public.browser.test.util.TouchCommon;
 import org.chromium.content_public.common.ContentUrlConstants;
 import org.chromium.net.test.EmbeddedTestServer;
 import org.chromium.ui.base.DeviceFormFactor;
+import org.chromium.ui.modaldialog.ModalDialogManager;
+import org.chromium.ui.modaldialog.ModalDialogManager.ModalDialogType;
 import org.chromium.ui.modaldialog.ModalDialogProperties;
 import org.chromium.ui.modaldialog.ModalDialogProperties.ButtonType;
 import org.chromium.ui.modelutil.PropertyModel;
@@ -289,10 +292,22 @@ public class AppBannerManagerTest {
                                 mBottomSheetController.getSheetState(), Matchers.is(status)));
     }
 
-    private void waitUntilNoDialogsShowing(final Tab tab) throws Exception {
-        UiObject dialogUiObject =
-                mUiDevice.findObject(new UiSelector().text(EXPECTED_DIALOG_TITLE));
-        dialogUiObject.waitUntilGone(CriteriaHelper.DEFAULT_MAX_TIME_TO_POLL);
+    private void waitUntilNoDialogsShowing(ChromeActivity activity) {
+        mUiDevice
+                .findObject(new UiSelector().text(EXPECTED_DIALOG_TITLE))
+                .waitUntilGone(CriteriaHelper.DEFAULT_MAX_TIME_TO_POLL);
+        CriteriaHelper.pollUiThread(
+                () -> {
+                    ModalDialogManager manager = activity.getModalDialogManager();
+                    Criteria.checkThat(manager.getCurrentDialogForTest(), Matchers.nullValue());
+                    if (manager.getPresenterForTest(ModalDialogType.TAB)
+                            instanceof TabModalPresenter presenter) {
+                        View container = presenter.getDialogContainerForTest();
+                        Criteria.checkThat(
+                                container == null ? View.GONE : container.getVisibility(),
+                                Matchers.is(View.GONE));
+                    }
+                });
     }
 
     private void tapAndWaitForModalBanner(final Tab tab) throws Exception {
@@ -369,20 +384,20 @@ public class AppBannerManagerTest {
             waitUntilAppDetailsRetrieved(rule, 1);
         }
 
+        ChromeActivity activity = rule.getActivity();
         Tab tab = rule.getActivityTab();
         tapAndWaitForModalBanner(tab);
 
         // Explicitly dismiss the banner. We should be able to show the banner after dismissing.
-        clickButton(rule.getActivity(), ButtonType.NEGATIVE);
-        waitUntilNoDialogsShowing(tab);
-        tapAndWaitForModalBanner(tab);
+        for (int i = 0; i < 2; i++) {
+            clickButton(activity, ButtonType.NEGATIVE);
+            waitUntilNoDialogsShowing(activity);
+            waitForBannerManager(tab);
+            tapAndWaitForModalBanner(tab);
+        }
 
-        clickButton(rule.getActivity(), ButtonType.NEGATIVE);
-        waitUntilNoDialogsShowing(tab);
-        tapAndWaitForModalBanner(tab);
-
-        clickButton(rule.getActivity(), ButtonType.NEGATIVE);
-        waitUntilNoDialogsShowing(tab);
+        clickButton(activity, ButtonType.NEGATIVE);
+        waitUntilNoDialogsShowing(activity);
     }
 
     private void triggerBottomSheet(
@@ -738,7 +753,7 @@ public class AppBannerManagerTest {
 
         // Explicitly dismiss the banner before test completion.
         clickButton(mTabbedActivityTestRule.getActivity(), ButtonType.NEGATIVE);
-        waitUntilNoDialogsShowing(mTabbedActivityTestRule.getActivityTab());
+        waitUntilNoDialogsShowing(mTabbedActivityTestRule.getActivity());
 
         Assert.assertEquals(
                 0, RecordHistogram.getHistogramTotalCountForTesting(INSTALL_PATH_HISTOGRAM_NAME));
@@ -986,7 +1001,7 @@ public class AppBannerManagerTest {
 
         // Navigate and check that the dialog was dismissed.
         mTabbedActivityTestRule.loadUrl(ContentUrlConstants.ABOUT_BLANK_DISPLAY_URL);
-        waitUntilNoDialogsShowing(tab);
+        waitUntilNoDialogsShowing(mTabbedActivityTestRule.getActivity());
     }
 
     @Test
@@ -1112,7 +1127,7 @@ public class AppBannerManagerTest {
 
         // Ensure userChoice is resolved and dialog is gone.
         new TabTitleObserver(tab, "Got userChoice: dismissed").waitForTitleUpdate(3);
-        waitUntilNoDialogsShowing(tab);
+        waitUntilNoDialogsShowing(activity);
     }
 
     @Test
