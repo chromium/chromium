@@ -11,7 +11,11 @@
 #include "base/time/time.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/compositor/compositor.h"
+#include "ui/compositor/layer.h"
+#include "ui/compositor/layer_type.h"
 #include "ui/gfx/geometry/point.h"
+#include "ui/gfx/geometry/rect.h"
+#include "ui/gfx/geometry/rounded_corners_f.h"
 #include "ui/gfx/geometry/size.h"
 #include "ui/gfx/geometry/size_f.h"
 #include "ui/views/animation/ink_drop_ripple_observer.h"
@@ -286,6 +290,37 @@ TEST_F(SquareInkDropRippleCalculateTransformsTest, RippleIsPixelAligned) {
   }
 
   widget->CloseNow();
+}
+
+TEST(SquareInkDropRippleTest, NonSquareOddLargeSizeSolidColorCornerLayers) {
+  constexpr gfx::Size kLargeSize(25, 15);
+  constexpr gfx::Size kSmallSize(11, 9);
+  SquareInkDropRipple ripple(nullptr, kLargeSize, 4, kSmallSize, 2,
+                             gfx::Point(12, 7), SK_ColorBLACK, 0.175f);
+
+  const auto& children = ripple.GetRootLayer()->children();
+  ASSERT_EQ(static_cast<size_t>(PaintedShape::PAINTED_SHAPE_COUNT),
+            children.size());
+
+  for (size_t i = PaintedShape::TOP_LEFT_CIRCLE;
+       i <= PaintedShape::BOTTOM_LEFT_CIRCLE; ++i) {
+    SCOPED_TRACE(testing::Message() << "shape=" << i);
+    const ui::Layer* corner_layer = children[i];
+    EXPECT_EQ(ui::LAYER_SOLID_COLOR, corner_layer->type());
+    EXPECT_EQ(gfx::Rect(15, 15), corner_layer->bounds());
+    EXPECT_EQ(gfx::RoundedCornersF(7.5f), corner_layer->rounded_corner_radii());
+    EXPECT_TRUE(corner_layer->is_fast_rounded_corner());
+  }
+
+  for (size_t i :
+       {PaintedShape::HORIZONTAL_RECT, PaintedShape::VERTICAL_RECT}) {
+    SCOPED_TRACE(testing::Message() << "shape=" << i);
+    const ui::Layer* rect_layer = children[i];
+    EXPECT_EQ(ui::LAYER_SOLID_COLOR, rect_layer->type());
+    EXPECT_EQ(gfx::Rect(kLargeSize), rect_layer->bounds());
+    EXPECT_EQ(gfx::RoundedCornersF(), rect_layer->rounded_corner_radii());
+    EXPECT_FALSE(rect_layer->is_fast_rounded_corner());
+  }
 }
 
 }  // namespace views::test

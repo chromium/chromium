@@ -11,18 +11,19 @@
 #include "base/logging.h"
 #include "ui/compositor/compositor.h"
 #include "ui/compositor/layer_animation_sequence.h"
-#include "ui/compositor/layer_textured.h"
+#include "ui/compositor/layer_solid_color.h"
 #include "ui/compositor/scoped_layer_animation_settings.h"
 #include "ui/gfx/animation/animation.h"
 #include "ui/gfx/geometry/point3_f.h"
 #include "ui/gfx/geometry/point_conversions.h"
 #include "ui/gfx/geometry/point_f.h"
+#include "ui/gfx/geometry/rect_f.h"
+#include "ui/gfx/geometry/rounded_corners_f.h"
 #include "ui/gfx/geometry/transform_util.h"
 #include "ui/gfx/geometry/vector3d_f.h"
 #include "ui/views/animation/animation_builder.h"
 #include "ui/views/animation/animation_sequence_block.h"
 #include "ui/views/animation/ink_drop_host.h"
-#include "ui/views/animation/ink_drop_painted_layer_delegates.h"
 #include "ui/views/style/platform_style.h"
 #include "ui/views/view.h"
 
@@ -165,15 +166,12 @@ SquareInkDropRipple::SquareInkDropRipple(InkDropHost* ink_drop_host,
       small_size_(small_size),
       small_corner_radius_(small_corner_radius),
       center_point_(center_point),
-      circle_layer_delegate_(new CircleLayerDelegate(
-          color,
-          std::min(large_size_.width(), large_size_.height()) / 2)),
-      rect_layer_delegate_(
-          new RectangleLayerDelegate(color, gfx::SizeF(large_size_))) {
+      circle_layer_radius_(std::min(large_size_.width(), large_size_.height()) /
+                           2.f) {
   root_layer_.SetName("SquareInkDropRipple:ROOT_LAYER");
 
   for (size_t i = 0; i < PAINTED_SHAPE_COUNT; ++i) {
-    AddPaintLayer(static_cast<PaintedShape>(i));
+    AddPaintLayer(static_cast<PaintedShape>(i), color);
   }
 
   root_layer_.SetMasksToBounds(false);
@@ -463,9 +461,8 @@ void SquareInkDropRipple::CalculateRectTransforms(
   // Thus we use the CalculateCircleTransform() and CalculateRectTransform()
   // methods to calculate the complex Transforms.
 
-  const float circle_scale = std::max(
-      kMinimumCircleScale,
-      corner_radius / static_cast<float>(circle_layer_delegate_->radius()));
+  const float circle_scale =
+      std::max(kMinimumCircleScale, corner_radius / circle_layer_radius_);
 
   const float circle_target_x_offset = size.width() / 2.0f - corner_radius;
   const float circle_target_y_offset = size.height() / 2.0f - corner_radius;
@@ -479,18 +476,18 @@ void SquareInkDropRipple::CalculateRectTransforms(
   (*transforms_out)[BOTTOM_LEFT_CIRCLE] = CalculateCircleTransform(
       circle_scale, -circle_target_x_offset, circle_target_y_offset);
 
-  const float rect_delegate_width = rect_layer_delegate_->size().width();
-  const float rect_delegate_height = rect_layer_delegate_->size().height();
+  const float rect_width = static_cast<float>(large_size_.width());
+  const float rect_height = static_cast<float>(large_size_.height());
 
   (*transforms_out)[HORIZONTAL_RECT] = CalculateRectTransform(
-      std::max(kMinimumRectScale, size.width() / rect_delegate_width),
+      std::max(kMinimumRectScale, size.width() / rect_width),
       std::max(kMinimumRectScale,
-               (size.height() - 2.0f * corner_radius) / rect_delegate_height));
+               (size.height() - 2.0f * corner_radius) / rect_height));
 
   (*transforms_out)[VERTICAL_RECT] = CalculateRectTransform(
       std::max(kMinimumRectScale,
-               (size.width() - 2.0f * corner_radius) / rect_delegate_width),
-      std::max(kMinimumRectScale, size.height() / rect_delegate_height));
+               (size.width() - 2.0f * corner_radius) / rect_width),
+      std::max(kMinimumRectScale, size.height() / rect_height));
 }
 
 gfx::Transform SquareInkDropRipple::CalculateCircleTransform(
@@ -503,10 +500,8 @@ gfx::Transform SquareInkDropRipple::CalculateCircleTransform(
   // Move circle to target.
   transform.Translate(target_center_x, target_center_y);
   transform.Scale(scale, scale);
-  // Align center point of the painted circle.
-  const gfx::Vector2dF circle_center_offset =
-      circle_layer_delegate_->GetCenteringOffset();
-  transform.Translate(-circle_center_offset.x(), -circle_center_offset.y());
+  // Align center point of the circle layer.
+  transform.Translate(-circle_layer_radius_, -circle_layer_radius_);
   return transform;
 }
 
@@ -517,7 +512,7 @@ gfx::Transform SquareInkDropRipple::CalculateRectTransform(
   transform.Translate(center_point_.x(), center_point_.y());
   transform.Scale(x_scale, y_scale);
   const gfx::Vector2dF rect_center_offset =
-      rect_layer_delegate_->GetCenteringOffset();
+      gfx::RectF(gfx::SizeF(large_size_)).CenterPoint().OffsetFromOrigin();
   transform.Translate(-rect_center_offset.x(), -rect_center_offset.y());
   return transform;
 }
@@ -555,29 +550,32 @@ void SquareInkDropRipple::GetDeactivatedTargetTransforms(
   }
 }
 
-void SquareInkDropRipple::AddPaintLayer(PaintedShape painted_shape) {
-  ui::LayerDelegate* delegate = nullptr;
+void SquareInkDropRipple::AddPaintLayer(PaintedShape painted_shape,
+                                        SkColor color) {
+  auto layer = std::make_unique<ui::LayerSolidColor>();
+  root_layer_.Add(layer.get());
+
+  layer->SetColor(SkColor4f::FromColor(color));
   switch (painted_shape) {
     case TOP_LEFT_CIRCLE:
     case TOP_RIGHT_CIRCLE:
     case BOTTOM_RIGHT_CIRCLE:
-    case BOTTOM_LEFT_CIRCLE:
-      delegate = circle_layer_delegate_.get();
+    case BOTTOM_LEFT_CIRCLE: {
+      const int circle_diameter =
+          std::min(large_size_.width(), large_size_.height());
+      layer->SetBounds(gfx::Rect(circle_diameter, circle_diameter));
+      layer->SetRoundedCornerRadius(gfx::RoundedCornersF(circle_layer_radius_));
+      layer->SetIsFastRoundedCorner(true);
       break;
+    }
     case HORIZONTAL_RECT:
     case VERTICAL_RECT:
-      delegate = rect_layer_delegate_.get();
+      layer->SetBounds(gfx::Rect(large_size_));
       break;
     case PAINTED_SHAPE_COUNT:
       NOTREACHED() << "PAINTED_SHAPE_COUNT is not an actual shape type.";
   }
 
-  auto layer = std::make_unique<ui::LayerTextured>();
-  root_layer_.Add(layer.get());
-
-  layer->SetBounds(gfx::Rect(large_size_));
-  layer->SetFillsBoundsOpaquely(false);
-  layer->set_delegate(delegate);
   layer->SetVisible(true);
   layer->SetOpacity(1.0);
   layer->SetMasksToBounds(false);

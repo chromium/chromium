@@ -14,6 +14,7 @@
 #include "third_party/skia/include/core/SkColor.h"
 #include "ui/compositor/layer_animator.h"
 #include "ui/compositor/layer_not_drawn.h"
+#include "ui/compositor/layer_solid_color.h"
 #include "ui/gfx/animation/tween.h"
 #include "ui/gfx/geometry/point.h"
 #include "ui/gfx/geometry/size.h"
@@ -23,9 +24,7 @@
 #include "ui/views/views_export.h"
 
 namespace views {
-class CircleLayerDelegate;
 class InkDropHost;
-class RectangleLayerDelegate;
 
 namespace test {
 class SquareInkDropRippleTestApi;
@@ -141,7 +140,7 @@ class VIEWS_EXPORT SquareInkDropRipple : public InkDropRipple {
   void GetDeactivatedTargetTransforms(InkDropTransforms* transforms_out) const;
 
   // Adds and configures a new |painted_shape| layer to |painted_layers_|.
-  void AddPaintLayer(PaintedShape painted_shape);
+  void AddPaintLayer(PaintedShape painted_shape, SkColor color);
 
   // Called from LayerAnimator when a new LayerAnimationSequence is scheduled
   // which allows for assigning the observer to the sequence.
@@ -172,22 +171,20 @@ class VIEWS_EXPORT SquareInkDropRipple : public InkDropRipple {
   // The center point of the ripple, relative to the root layer's origin.
   gfx::Point center_point_;
 
-  // ui::LayerDelegate to paint circles for all the circle layers.
-  std::unique_ptr<CircleLayerDelegate> circle_layer_delegate_;
-
-  // ui::LayerDelegate to paint rectangles for all the rectangle layers.
-  std::unique_ptr<RectangleLayerDelegate> rect_layer_delegate_;
+  // Radius of the circular corner layers before scaling.
+  const float circle_layer_radius_;
 
   // The root layer that parents the animating layers. The root layer is used to
   // manipulate opacity and location, and its children are used to manipulate
-  // the different painted shapes that compose the ink drop.
+  // the different shapes that compose the ink drop.
   ui::LayerNotDrawn root_layer_;
 
   // Sequence scheduled callback subscription for the root layer.
   base::CallbackListSubscription root_callback_subscription_;
 
-  // ui::Layers for all of the painted shape layers that compose the ink drop.
-  std::array<std::unique_ptr<ui::Layer>, PAINTED_SHAPE_COUNT> painted_layers_;
+  // ui::LayerSolidColors for all of the shape layers that compose the ink drop.
+  std::array<std::unique_ptr<ui::LayerSolidColor>, PAINTED_SHAPE_COUNT>
+      painted_layers_;
 
   // Sequence scheduled callback subscriptions for the painted layers.
   std::array<base::CallbackListSubscription, PAINTED_SHAPE_COUNT>
