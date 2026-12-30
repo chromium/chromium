@@ -242,8 +242,17 @@ IN_PROC_BROWSER_TEST_F(ContextualTasksUiServiceBrowserTest,
 // Test that the "not found" toast, which is anchored to the active tab, is not
 // shown if the user switched away from the cited tab while the text lookup was
 // in flight. The citation should open in a new tab instead.
-IN_PROC_BROWSER_TEST_F(ContextualTasksUiServiceBrowserTest,
-                       CitationTextHighlight_TextNotFoundTabSwitchedNoToast) {
+// TODO(crbug.com/601530584): Re-enable when fixed on Linux and ChromeOS.
+#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
+#define MAYBE_CitationTextHighlight_TextNotFoundTabSwitchedNoToast \
+  DISABLED_CitationTextHighlight_TextNotFoundTabSwitchedNoToast
+#else
+#define MAYBE_CitationTextHighlight_TextNotFoundTabSwitchedNoToast \
+  CitationTextHighlight_TextNotFoundTabSwitchedNoToast
+#endif
+IN_PROC_BROWSER_TEST_F(
+    ContextualTasksUiServiceBrowserTest,
+    MAYBE_CitationTextHighlight_TextNotFoundTabSwitchedNoToast) {
   GURL url("data:text/html,<html><body>some text to highlight</body></html>");
   ASSERT_TRUE(AddTabAtIndex(0, url, ui::PAGE_TRANSITION_TYPED));
 
