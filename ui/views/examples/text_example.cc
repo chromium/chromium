@@ -23,9 +23,11 @@
 #include "ui/views/examples/example_combobox_model.h"
 #include "ui/views/examples/example_layout.h"
 #include "ui/views/layout/box_layout.h"
+#include "ui/views/layout/layout_provider.h"
 #include "ui/views/layout/table_layout.h"
 #include "ui/views/layout/table_layout_view.h"
 #include "ui/views/metadata/view_factory.h"
+#include "ui/views/style/typography.h"
 #include "ui/views/view.h"
 #include "ui/views/view_class_properties.h"
 
@@ -78,11 +80,6 @@ class TextExample::TextExampleView : public View {
     SchedulePaint();
   }
 
-  void SetElide(gfx::ElideBehavior elide) {
-    elide_ = elide;
-    SchedulePaint();
-  }
-
   int GetStyle() const { return font_list_.GetFontStyle(); }
   void SetStyle(int style) {
     base_font_ = base_font_.DeriveWithStyle(style);
@@ -109,9 +106,6 @@ class TextExample::TextExampleView : public View {
 
   // Text flags for passing to |DrawStringRect()|.
   int flags_ = 0;
-
-  // The eliding, fading, or truncating behavior.
-  gfx::ElideBehavior elide_ = gfx::NO_ELIDE;
 };
 
 BEGIN_METADATA(TextExample, TextExampleView)
@@ -147,6 +141,7 @@ void TextExample::CreateExampleView(View* container) {
       "Long",
       "Ampersands",
       "RTL Hebrew",
+      "Long word",
   });
   static constexpr auto kWeightLabels = std::to_array<const char* const>({
       "Thin",
@@ -167,35 +162,57 @@ void TextExample::CreateExampleView(View* container) {
     table.AddColumn(LayoutAlignment::kStretch, LayoutAlignment::kStretch, 0.1f,
                     TableLayout::ColumnSize::kUsePreferred, 0, 0);
   }
-  auto add_combobox_row = [this, &table](const std::u16string& name,
-                                         base::span<const char* const> items,
-                                         void (TextExample::*callback)(),
-                                         raw_ptr<Combobox>* address) {
-    table.AddChildren(
-        Builder<Label>().SetText(name),
-        Builder<Combobox>()
-            .CopyAddressTo(address)
-            .SetOwnedModel(std::make_unique<ExampleComboboxModel>(items))
-            .SetProperty(kTableColAndRowSpanKey, gfx::Size(kNumColumns - 1, 1))
-            .SetCallback(base::BindRepeating(callback, base::Unretained(this)))
-            .SetAccessibleName(name));
+  const int row_spacing = LayoutProvider::Get()->GetDistanceMetric(
+      DISTANCE_RELATED_CONTROL_VERTICAL);
+  // Adds a label and a combobox, with an optional hint below the combobox.
+  auto add_combobox_row = [this, &table, row_spacing](
+                              const std::u16string& name,
+                              base::span<const char* const> items,
+                              void (TextExample::*callback)(),
+                              raw_ptr<Combobox>* address,
+                              const std::u16string& hint = std::u16string()) {
+    table.AddRows(1, TableLayout::kFixedSize, 0)
+        .AddChildren(
+            Builder<Label>().SetText(name),
+            Builder<Combobox>()
+                .CopyAddressTo(address)
+                .SetOwnedModel(std::make_unique<ExampleComboboxModel>(items))
+                .SetProperty(kTableColAndRowSpanKey,
+                             gfx::Size(kNumColumns - 1, 1))
+                .SetCallback(
+                    base::BindRepeating(callback, base::Unretained(this)))
+                .SetAccessibleName(name));
+    if (!hint.empty()) {
+      table.AddRows(1, TableLayout::kFixedSize, 0)
+          .AddChildren(Builder<View>(),
+                       Builder<Label>()
+                           .SetText(hint)
+                           .SetTextStyle(style::STYLE_SECONDARY)
+                           .SetMultiLine(true)
+                           .SetHorizontalAlignment(gfx::ALIGN_LEFT)
+                           .SetProperty(kTableColAndRowSpanKey,
+                                        gfx::Size(kNumColumns - 1, 1)));
+    }
+    table.AddPaddingRow(TableLayout::kFixedSize, row_spacing);
   };
-  table.AddRows(6, TableLayout::kFixedSize, 0);
   add_combobox_row(u"H-Align", kHorizontalAligments,
                    &TextExample::AlignComboboxChanged, &h_align_cb_);
   add_combobox_row(u"Eliding", kElideBehaviors,
                    &TextExample::ElideComboboxChanged, &eliding_cb_);
   add_combobox_row(u"Prefix", kPrefixOptions,
-                   &TextExample::PrefixComboboxChanged, &prefix_cb_);
+                   &TextExample::PrefixComboboxChanged, &prefix_cb_,
+                   u"Shows or hides the \"&\" accelerator markers. Select the "
+                   u"\"Ampersands\" example text to see the effect.");
   add_combobox_row(u"Example Text", kTextExamples,
                    &TextExample::TextComboboxChanged, &text_cb_);
   add_combobox_row(u"Font Weight", kWeightLabels,
                    &TextExample::WeightComboboxChanged, &weight_cb_);
-  table.AddChildren(checkbox(u"Multiline", &multiline_checkbox_),
-                    checkbox(u"Character Break", &break_checkbox_),
-                    checkbox(u"Italic", &italic_checkbox_),
-                    checkbox(u"Underline", &underline_checkbox_),
-                    checkbox(u"Strike", &strike_checkbox_));
+  table.AddRows(1, TableLayout::kFixedSize, 0)
+      .AddChildren(checkbox(u"Multiline", &multiline_checkbox_),
+                   checkbox(u"Character Break", &break_checkbox_),
+                   checkbox(u"Italic", &italic_checkbox_),
+                   checkbox(u"Underline", &underline_checkbox_),
+                   checkbox(u"Strike", &strike_checkbox_));
 
   auto text_view = std::make_unique<TextExampleView>();
   text_view_ = text_view.get();
@@ -278,18 +295,21 @@ void TextExample::TextComboboxChanged() {
           u"\x5e9\x5dc\x5d5\x5dd \x5d4\x5e2\x5d5\x5dc\x5dd! "
           u"\x5e9\x5dc\x5d5\x5dd \x5d4\x5e2\x5d5\x5dc\x5dd!");
       break;
+    case 4:
+      text_view_->SetText(
+          u"a_very_long_word_without_any_spaces_that_does_not_fit_on_a_single_"
+          u"line_and_has_to_be_elided_or_broken_into_several_lines_with_"
+          u"character_break_if_it_fits_on_one_line_make_the_window_narrower");
+      break;
   }
 }
 
 void TextExample::ElideComboboxChanged() {
-  switch (eliding_cb_->GetSelectedIndex().value()) {
-    case 0:
-      text_view_->SetElide(gfx::ELIDE_TAIL);
-      break;
-    case 1:
-      text_view_->SetElide(gfx::NO_ELIDE);
-      break;
+  int flags = text_view_->GetFlags() & ~gfx::Canvas::NO_ELLIPSIS;
+  if (eliding_cb_->GetSelectedIndex() == 1u) {
+    flags |= gfx::Canvas::NO_ELLIPSIS;
   }
+  text_view_->SetFlags(flags);
 }
 
 void TextExample::PrefixComboboxChanged() {
@@ -321,6 +341,10 @@ void TextExample::WeightComboboxChanged() {
       gfx::Font::Weight::BLACK,
   });
   text_view_->SetWeight(kFontWeights[weight_cb_->GetSelectedIndex().value()]);
+}
+
+int TextExample::GetTextFlagsForTesting() const {
+  return text_view_->GetFlags();
 }
 
 }  // namespace views::examples

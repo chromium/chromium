@@ -27,6 +27,11 @@ class VIEWS_EXAMPLES_EXPORT TextExample : public ExampleBase {
   // ExampleBase:
   void CreateExampleView(View* container) override;
 
+  // Returns the `gfx::Canvas` flags that the text is drawn with.
+  int GetTextFlagsForTesting() const;
+  Combobox* eliding_cb_for_testing() { return eliding_cb_; }
+  Checkbox* multiline_checkbox_for_testing() { return multiline_checkbox_; }
+
  private:
   class TextExampleView;
 
