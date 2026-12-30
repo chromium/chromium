@@ -53,6 +53,8 @@ public class SmartSelectionProvider {
     private @Nullable WebContents mWebContents;
     private @Nullable WindowAndroid mWindowAndroid;
     private @Nullable ClassificationTask mClassificationTask;
+    // The task that timed out, until its result is delivered as a late result.
+    private @Nullable ClassificationTask mTimedOutTask;
     private @Nullable TextClassifier mTextClassifier;
 
     private final Handler mHandler;
@@ -65,7 +67,7 @@ public class SmartSelectionProvider {
             new Runnable() {
                 @Override
                 public void run() {
-                    stopWaitingForClassificationResult();
+                    stopWaitingForClassificationResult(/* timedOut= */ true);
                     mResultCallback.onClassified(new SelectionClient.Result());
                 }
             };
@@ -118,7 +120,7 @@ public class SmartSelectionProvider {
     }
 
     public void cancelAllRequests() {
-        stopWaitingForClassificationResult();
+        stopWaitingForClassificationResult(/* timedOut= */ false);
         mHandler.removeCallbacks(mClassificationTimeoutRunnable);
     }
 
@@ -130,9 +132,15 @@ public class SmartSelectionProvider {
     /**
      * Stop waiting for the classification task result. We cancel the task with
      * mayInterruptIfRunning=false to allow the background OS classification to complete and cache
-     * its result on the platform side, while we discard the result when it arrives.
+     * its result on the platform side.
+     *
+     * @param timedOut Whether the task is cancelled because it timed out. If true, the task is kept
+     *     in {@link #mTimedOutTask} and its result is delivered as a late result when it arrives.
+     *     If false, the result is discarded when it arrives, and so is the result of a task that
+     *     timed out earlier.
      */
-    private void stopWaitingForClassificationResult() {
+    private void stopWaitingForClassificationResult(boolean timedOut) {
+        mTimedOutTask = timedOut ? mClassificationTask : null;
         if (mClassificationTask != null) {
             mClassificationTask.cancel(/* mayInterruptIfRunning= */ false);
             mClassificationTask = null;
@@ -201,10 +209,11 @@ public class SmartSelectionProvider {
 
     private void sendSmartSelectionRequest(
             @RequestType int requestType, CharSequence text, int start, int end) {
+        // A new request supersedes the previous one even if no classifier is available.
+        cancelAllRequests();
+
         boolean skipTextClassification = shouldForwardTextSelectionToSystemUi();
         if (skipTextClassification && requestType == RequestType.CLASSIFY) {
-            stopWaitingForClassificationResult();
-            mHandler.removeCallbacks(mClassificationTimeoutRunnable);
             SelectionClient.Result result = new SelectionClient.Result();
             result.text = text.toString();
             result.start = start;
@@ -219,9 +228,6 @@ public class SmartSelectionProvider {
             return;
         }
         assumeNonNull(mWindowAndroid);
-
-        stopWaitingForClassificationResult();
-        mHandler.removeCallbacks(mClassificationTimeoutRunnable);
 
         // We checked mWindowAndroid.getContext().get() is not null in getTextClassifier(), so pass
         // the value directly here.
@@ -356,6 +362,8 @@ public class SmartSelectionProvider {
 
         @Override
         protected void onCancelled(SelectionClient.@Nullable Result result) {
+            if (mTimedOutTask != this) return;
+            mTimedOutTask = null;
             if (result != null) {
                 mResultCallback.onClassifiedLate(result);
             }

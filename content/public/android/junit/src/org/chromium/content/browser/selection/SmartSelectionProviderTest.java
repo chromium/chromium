@@ -13,6 +13,7 @@ import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -54,6 +55,8 @@ import org.chromium.content_public.common.ContentFeatures;
 import org.chromium.ui.base.WindowAndroid;
 
 import java.lang.ref.WeakReference;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.concurrent.TimeUnit;
 
 /** Unit tests for {@link SmartSelectionProvider}. */
@@ -154,15 +157,25 @@ public class SmartSelectionProviderTest {
         when(mTextClassifier.classifyText(any(), anyInt(), anyInt(), any()))
                 .thenAnswer(
                         invocation -> {
-                            // Simulate timeout firing while task is running.
-                            mProvider.cancelAllRequests();
+                            // The timeout (200ms) fires while the task is running.
+                            Shadows.shadowOf(Looper.getMainLooper())
+                                    .idleFor(250, TimeUnit.MILLISECONDS);
                             return new TextClassification.Builder().setText("classified").build();
                         });
 
+        // Run the task on this thread, so that the main looper can be advanced while it is
+        // running.
+        List<Runnable> tasks = new ArrayList<>();
+        mProvider.setExecutorForTesting(tasks::add);
+
         mProvider.sendClassifyRequest("test text", 0, 9);
 
-        // Run the background task. It will call cancelAllRequests inside.
-        RobolectricUtil.runOneBackgroundTask();
+        // Run the task. The timeout fires inside.
+        tasks.get(0).run();
+
+        // Verify onClassified was called with an empty result on timeout.
+        verify(mResultCallback).onClassified(mResultCaptor.capture());
+        assertNull(mResultCaptor.getValue().text);
 
         // Advance looper to trigger onCancelled.
         Shadows.shadowOf(Looper.getMainLooper()).idle();
@@ -175,9 +188,164 @@ public class SmartSelectionProviderTest {
         assertEquals("test text", lateResult.text);
         assertEquals("classified", lateResult.textClassification.getText());
 
-        // Verify onClassified (normal) was NOT called (because timeout was cancelled before it
-        // ran).
+        // Verify onClassified (normal) was NOT called again with the real result.
+        verify(mResultCallback).onClassified(any());
+    }
+
+    @Test
+    @EnableFeatures(ContentFeatureList.TEXT_CLASSIFIER_TIMEOUT)
+    public void testTimeoutEnabled_doesNotCallCallbackLateAfterCancelAllRequests()
+            throws Exception {
+        when(mTextClassifier.classifyText(any(), anyInt(), anyInt(), any()))
+                .thenAnswer(
+                        invocation -> {
+                            // The timeout (200ms) fires while the task is running, and then the
+                            // requests are cancelled.
+                            Shadows.shadowOf(Looper.getMainLooper())
+                                    .idleFor(250, TimeUnit.MILLISECONDS);
+                            mProvider.cancelAllRequests();
+                            return new TextClassification.Builder().setText("classified").build();
+                        });
+
+        List<Runnable> tasks = new ArrayList<>();
+        mProvider.setExecutorForTesting(tasks::add);
+
+        mProvider.sendClassifyRequest("test text", 0, 9);
+
+        tasks.get(0).run();
+        Shadows.shadowOf(Looper.getMainLooper()).idle();
+
+        // Verify the result of the timed-out request was discarded.
+        verify(mResultCallback, never()).onClassifiedLate(any());
+
+        // Verify onClassified was called with an empty result on timeout only.
+        verify(mResultCallback).onClassified(mResultCaptor.capture());
+        assertNull(mResultCaptor.getValue().text);
+    }
+
+    @Test
+    @EnableFeatures(ContentFeatureList.TEXT_CLASSIFIER_TIMEOUT)
+    public void testTimeoutEnabled_doesNotCallCallbackLateAfterNewRequest() throws Exception {
+        when(mTextClassifier.classifyText(any(), anyInt(), anyInt(), any()))
+                .thenAnswer(
+                        invocation -> {
+                            // The timeout (200ms) fires while the first task is running, and then
+                            // a new request arrives.
+                            CharSequence text = invocation.getArgument(0);
+                            if ("first text".contentEquals(text)) {
+                                Shadows.shadowOf(Looper.getMainLooper())
+                                        .idleFor(250, TimeUnit.MILLISECONDS);
+                                mProvider.sendClassifyRequest("second text", 0, 11);
+                            }
+                            return new TextClassification.Builder().setText("classified").build();
+                        });
+
+        List<Runnable> tasks = new ArrayList<>();
+        mProvider.setExecutorForTesting(tasks::add);
+
+        mProvider.sendClassifyRequest("first text", 0, 10);
+
+        tasks.get(0).run();
+        tasks.get(1).run();
+        Shadows.shadowOf(Looper.getMainLooper()).idle();
+
+        // Verify the result of the timed-out request was discarded.
+        verify(mResultCallback, never()).onClassifiedLate(any());
+
+        // Verify onClassified was called with an empty result on timeout, and then with the
+        // result of the second request.
+        verify(mResultCallback, times(2)).onClassified(mResultCaptor.capture());
+        assertNull(mResultCaptor.getAllValues().get(0).text);
+        assertEquals("second text", mResultCaptor.getAllValues().get(1).text);
+    }
+
+    @Test
+    @EnableFeatures(ContentFeatureList.TEXT_CLASSIFIER_TIMEOUT)
+    public void testTimeoutEnabled_doesNotCallCallbackLateAfterNewRequestWithNoOpClassifier()
+            throws Exception {
+        when(mTextClassifier.classifyText(any(), anyInt(), anyInt(), any()))
+                .thenAnswer(
+                        invocation -> {
+                            // The timeout (200ms) fires while the task is running, and then a new
+                            // request arrives after the classifier has been replaced by NO_OP.
+                            Shadows.shadowOf(Looper.getMainLooper())
+                                    .idleFor(250, TimeUnit.MILLISECONDS);
+                            mProvider.setTextClassifier(TextClassifier.NO_OP);
+                            mProvider.sendClassifyRequest("second text", 0, 11);
+                            return new TextClassification.Builder().setText("classified").build();
+                        });
+
+        List<Runnable> tasks = new ArrayList<>();
+        mProvider.setExecutorForTesting(tasks::add);
+
+        mProvider.sendClassifyRequest("first text", 0, 10);
+
+        tasks.get(0).run();
+        Shadows.shadowOf(Looper.getMainLooper()).idle();
+
+        // Verify the result of the timed-out request was discarded.
+        verify(mResultCallback, never()).onClassifiedLate(any());
+
+        // Verify onClassified was called with an empty result on timeout, and then with an empty
+        // result for the second request, which has no classifier.
+        verify(mResultCallback, times(2)).onClassified(mResultCaptor.capture());
+        assertNull(mResultCaptor.getAllValues().get(0).text);
+        assertNull(mResultCaptor.getAllValues().get(1).text);
+    }
+
+    @Test
+    @EnableFeatures(ContentFeatureList.TEXT_CLASSIFIER_TIMEOUT)
+    public void testCancelAllRequests_doesNotCallCallbackLate() throws Exception {
+        when(mTextClassifier.classifyText(any(), anyInt(), anyInt(), any()))
+                .thenAnswer(
+                        invocation -> {
+                            // The requests are cancelled while the task is running.
+                            mProvider.cancelAllRequests();
+                            return new TextClassification.Builder().setText("classified").build();
+                        });
+
+        List<Runnable> tasks = new ArrayList<>();
+        mProvider.setExecutorForTesting(tasks::add);
+
+        mProvider.sendClassifyRequest("test text", 0, 9);
+
+        tasks.get(0).run();
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(250, TimeUnit.MILLISECONDS);
+
+        // Verify the result of the cancelled request was discarded.
         verify(mResultCallback, never()).onClassified(any());
+        verify(mResultCallback, never()).onClassifiedLate(any());
+    }
+
+    @Test
+    @DisableFeatures(ContentFeatureList.TEXT_CLASSIFIER_TIMEOUT)
+    public void testNewRequest_doesNotCallCallbackLateForPreviousRequest() throws Exception {
+        when(mTextClassifier.classifyText(any(), anyInt(), anyInt(), any()))
+                .thenAnswer(
+                        invocation -> {
+                            // A new request arrives while the first task is running.
+                            CharSequence text = invocation.getArgument(0);
+                            if ("first text".contentEquals(text)) {
+                                mProvider.sendClassifyRequest("second text", 0, 11);
+                            }
+                            return new TextClassification.Builder().setText("classified").build();
+                        });
+
+        List<Runnable> tasks = new ArrayList<>();
+        mProvider.setExecutorForTesting(tasks::add);
+
+        mProvider.sendClassifyRequest("first text", 0, 10);
+
+        tasks.get(0).run();
+        tasks.get(1).run();
+        Shadows.shadowOf(Looper.getMainLooper()).idle();
+
+        // Verify the result of the first request was discarded.
+        verify(mResultCallback, never()).onClassifiedLate(any());
+
+        // Verify callback was called with the result of the second request only.
+        verify(mResultCallback).onClassified(mResultCaptor.capture());
+        assertEquals("second text", mResultCaptor.getValue().text);
     }
 
     @Test
