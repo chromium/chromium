@@ -4,6 +4,8 @@
 
 package org.chromium.chrome.browser.ui.signin;
 
+import static org.junit.Assert.assertThrows;
+
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
@@ -13,6 +15,7 @@ import org.chromium.chrome.browser.ui.signin.BottomSheetSigninAndHistorySyncConf
 import org.chromium.chrome.browser.ui.signin.account_picker.AccountPickerBottomSheetStrings;
 import org.chromium.chrome.browser.ui.signin.history_sync.HistorySyncConfig.OptInMode;
 import org.chromium.components.signin.test.util.TestAccounts;
+import org.chromium.google_apis.gaia.CoreAccountId;
 
 /** Unit tests for {@link BottomSheetSigninAndHistorySyncConfig}. */
 @RunWith(BaseRobolectricTestRunner.class)
@@ -36,16 +39,67 @@ public class BottomSheetSigninAndHistorySyncConfigTest {
                 .build();
     }
 
-    @Test(expected = AssertionError.class)
+    @Test
     public void testSeamlessSigninWithoutSnackbarEnabled_throwsAssertion() {
-        new BottomSheetSigninAndHistorySyncConfig.Builder(
-                        BOTTOM_SHEET_STRINGS,
-                        NoAccountSigninMode.BOTTOM_SHEET,
-                        WithAccountSigninMode.SEAMLESS_SIGNIN,
-                        OptInMode.OPTIONAL,
-                        HISTORY_SYNC_TITLE,
-                        HISTORY_SYNC_SUBTITLE)
-                .selectedCoreAccountId(TestAccounts.ACCOUNT1.getId())
-                .build();
+        BottomSheetSigninAndHistorySyncConfig.Builder builder =
+                createBuilder(WithAccountSigninMode.SEAMLESS_SIGNIN)
+                        .useSeamlessWithAccountSignin(TestAccounts.ACCOUNT1.getId())
+                        .shouldShowSigninSnackbar(false);
+        assertThrows(AssertionError.class, builder::build);
+    }
+
+    @Test
+    public void testSelectedCoreAccountIdWithSeamlessMode_throwsAssertion() {
+        CoreAccountId accountId = TestAccounts.ACCOUNT1.getId();
+        BottomSheetSigninAndHistorySyncConfig.Builder builder =
+                createBuilder(WithAccountSigninMode.SEAMLESS_SIGNIN);
+        assertThrows(AssertionError.class, () -> builder.selectedCoreAccountId(accountId));
+    }
+
+    @Test
+    public void testSelectedCoreAccountIdTwice_throwsAssertion() {
+        CoreAccountId accountId = TestAccounts.ACCOUNT1.getId();
+        BottomSheetSigninAndHistorySyncConfig.Builder builder =
+                createBuilder(WithAccountSigninMode.DEFAULT_ACCOUNT_BOTTOM_SHEET)
+                        .selectedCoreAccountId(accountId);
+        assertThrows(AssertionError.class, () -> builder.selectedCoreAccountId(accountId));
+    }
+
+    @Test
+    public void testUseSeamlessAfterSelectedCoreAccountId_throwsAssertion() {
+        CoreAccountId accountId = TestAccounts.ACCOUNT1.getId();
+        BottomSheetSigninAndHistorySyncConfig.Builder builder =
+                createBuilder(WithAccountSigninMode.DEFAULT_ACCOUNT_BOTTOM_SHEET)
+                        .selectedCoreAccountId(accountId);
+        assertThrows(AssertionError.class, () -> builder.useSeamlessWithAccountSignin(accountId));
+    }
+
+    @Test
+    public void testSelectedCoreAccountIdAfterUseSeamless_throwsAssertion() {
+        CoreAccountId accountId = TestAccounts.ACCOUNT1.getId();
+        BottomSheetSigninAndHistorySyncConfig.Builder builder =
+                createBuilder(WithAccountSigninMode.DEFAULT_ACCOUNT_BOTTOM_SHEET)
+                        .useSeamlessWithAccountSignin(accountId);
+        assertThrows(AssertionError.class, () -> builder.selectedCoreAccountId(accountId));
+    }
+
+    @Test
+    public void testUseSeamlessTwice_throwsAssertion() {
+        CoreAccountId accountId = TestAccounts.ACCOUNT1.getId();
+        BottomSheetSigninAndHistorySyncConfig.Builder builder =
+                createBuilder(WithAccountSigninMode.DEFAULT_ACCOUNT_BOTTOM_SHEET)
+                        .useSeamlessWithAccountSignin(accountId);
+        assertThrows(AssertionError.class, () -> builder.useSeamlessWithAccountSignin(accountId));
+    }
+
+    private static BottomSheetSigninAndHistorySyncConfig.Builder createBuilder(
+            @WithAccountSigninMode int withAccountSigninMode) {
+        return new BottomSheetSigninAndHistorySyncConfig.Builder(
+                BOTTOM_SHEET_STRINGS,
+                NoAccountSigninMode.BOTTOM_SHEET,
+                withAccountSigninMode,
+                OptInMode.OPTIONAL,
+                HISTORY_SYNC_TITLE,
+                HISTORY_SYNC_SUBTITLE);
     }
 }

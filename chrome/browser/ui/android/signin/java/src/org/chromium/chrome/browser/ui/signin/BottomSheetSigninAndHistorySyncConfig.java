@@ -113,6 +113,11 @@ public final class BottomSheetSigninAndHistorySyncConfig {
          *     #useSeamlessWithAccountSignin(CoreAccountId)} instead.
          */
         public Builder selectedCoreAccountId(CoreAccountId selectedCoreAccountId) {
+            assert mSelectedCoreAccountId == null
+                    : "selectedCoreAccountId cannot be set more than once or alongside"
+                            + " useSeamlessWithAccountSignin.";
+            assert mWithAccountSigninMode != WithAccountSigninMode.SEAMLESS_SIGNIN
+                    : "Use useSeamlessWithAccountSignin() for SEAMLESS_SIGNIN.";
             mSelectedCoreAccountId = selectedCoreAccountId;
             return this;
         }
@@ -127,6 +132,9 @@ public final class BottomSheetSigninAndHistorySyncConfig {
          * @param selectedCoreAccountId The exact account displayed in the entry point.
          */
         public Builder useSeamlessWithAccountSignin(CoreAccountId selectedCoreAccountId) {
+            assert mSelectedCoreAccountId == null
+                    : "selectedCoreAccountId cannot be set more than once or alongside"
+                            + " useSeamlessWithAccountSignin.";
             mSelectedCoreAccountId = selectedCoreAccountId;
             mWithAccountSigninMode = WithAccountSigninMode.SEAMLESS_SIGNIN;
             mShouldShowSigninSnackbar = true;

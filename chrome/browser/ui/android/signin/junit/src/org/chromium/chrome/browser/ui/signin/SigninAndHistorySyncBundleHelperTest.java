@@ -68,4 +68,29 @@ public class SigninAndHistorySyncBundleHelperTest {
 
         assertEquals(initialConfig, extractedConfig);
     }
+
+    @Test
+    public void testPutAndGetBottomSheetSigninAndHistorySyncConfig_seamlessSignin() {
+        final BottomSheetSigninAndHistorySyncConfig initialConfig =
+                new BottomSheetSigninAndHistorySyncConfig.Builder(
+                                new AccountPickerBottomSheetStrings.Builder("title")
+                                        .setSubtitleString("subtitle")
+                                        .setDismissButtonString("dismiss")
+                                        .build(),
+                                BottomSheetSigninAndHistorySyncConfig.NoAccountSigninMode
+                                        .BOTTOM_SHEET,
+                                BottomSheetSigninAndHistorySyncConfig.WithAccountSigninMode
+                                        .SEAMLESS_SIGNIN,
+                                HistorySyncConfig.OptInMode.REQUIRED,
+                                "history title",
+                                "history subtitle")
+                        .useSeamlessWithAccountSignin(new CoreAccountId(new GaiaId("gaia-id")))
+                        .build();
+
+        Bundle bundle = SigninAndHistorySyncBundleHelper.getBundle(initialConfig);
+        final BottomSheetSigninAndHistorySyncConfig extractedConfig =
+                SigninAndHistorySyncBundleHelper.getBottomSheetConfig(bundle);
+
+        assertEquals(initialConfig, extractedConfig);
+    }
 }

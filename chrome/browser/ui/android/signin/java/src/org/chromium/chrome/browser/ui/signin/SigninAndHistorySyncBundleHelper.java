@@ -8,6 +8,7 @@ import android.os.Bundle;
 
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
+import org.chromium.chrome.browser.ui.signin.BottomSheetSigninAndHistorySyncConfig.WithAccountSigninMode;
 import org.chromium.chrome.browser.ui.signin.account_picker.AccountPickerBottomSheetStrings;
 import org.chromium.google_apis.gaia.CoreAccountId;
 import org.chromium.google_apis.gaia.GaiaId;
@@ -135,6 +136,8 @@ public final class SigninAndHistorySyncBundleHelper {
     }
 
     public static BottomSheetSigninAndHistorySyncConfig getBottomSheetConfig(Bundle bundle) {
+        @WithAccountSigninMode
+        int withAccountSigninMode = bundle.getInt(BOTTOM_SHEET_WITH_ACCOUNT_SIGNIN_MODE, 0);
         BottomSheetSigninAndHistorySyncConfig.Builder builder =
                 new BottomSheetSigninAndHistorySyncConfig.Builder(
                         new AccountPickerBottomSheetStrings.Builder(
@@ -144,13 +147,18 @@ public final class SigninAndHistorySyncBundleHelper {
                                         bundle.getString(BOTTOM_SHEET_STRINGS_DISMISS_BUTTON))
                                 .build(),
                         bundle.getInt(BOTTOM_SHEET_NO_ACCOUNT_SIGNIN_MODE, 0),
-                        bundle.getInt(BOTTOM_SHEET_WITH_ACCOUNT_SIGNIN_MODE, 0),
+                        withAccountSigninMode,
                         bundle.getInt(HISTORY_OPT_IN_MODE, 0),
                         bundle.getString(HISTORY_SYNC_CONFIG_TITLE, ""),
                         bundle.getString(HISTORY_SYNC_CONFIG_SUBTITLE, ""));
         String selectedAccountId = bundle.getString(BOTTOM_SHEET_SELECTED_ACCOUNT_ID);
         if (selectedAccountId != null) {
-            builder.selectedCoreAccountId(new CoreAccountId(new GaiaId(selectedAccountId)));
+            CoreAccountId accountId = new CoreAccountId(new GaiaId(selectedAccountId));
+            if (withAccountSigninMode == WithAccountSigninMode.SEAMLESS_SIGNIN) {
+                builder.useSeamlessWithAccountSignin(accountId);
+            } else {
+                builder.selectedCoreAccountId(accountId);
+            }
         }
         builder.shouldShowSigninSnackbar(bundle.getBoolean(BOTTOM_SHEET_SHOW_SIGNIN_SNACKBAR));
         Integer surveyType = bundle.getInt(BOTTOM_SHEET_SURVEY_CONFIG, -1);
