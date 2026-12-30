@@ -427,18 +427,6 @@ if (!limit_android_deps) {
   }
 
   # This is generated, do not edit. Update BuildConfigGenerator.groovy instead.
-  android_aar_prebuilt(
-      "com_google_android_libraries_identity_googleid_googleid_java") {
-    aar_path = "cipd/libs/com_google_android_libraries_identity_googleid_googleid/googleid.aar"
-    info_path = "committed/libs/com_google_android_libraries_identity_googleid_googleid/com_google_android_libraries_identity_googleid_googleid.info"
-    enable_bytecode_checks = false
-    deps = [
-      "//third_party/android_deps:kotlin_stdlib_java",
-      "//third_party/androidx:androidx_credentials_credentials_java",
-    ]
-  }
-
-  # This is generated, do not edit. Update BuildConfigGenerator.groovy instead.
   if (!defined(material_design_target)) {
     android_aar_prebuilt("com_google_android_material_material_java") {
       aar_path = "cipd/libs/com_google_android_material_material/material.aar"
@@ -566,28 +554,6 @@ if (!limit_android_deps) {
     supports_android = true
     enable_bytecode_checks = false
     preferred_dep = true
-  }
-
-  # This is generated, do not edit. Update BuildConfigGenerator.groovy instead.
-  java_prebuilt("com_google_errorprone_error_prone_test_helpers_java") {
-    jar_path = "cipd/libs/com_google_errorprone_error_prone_test_helpers/error_prone_test_helpers.jar"
-    output_name = "com_google_errorprone_error_prone_test_helpers"
-    requires_robolectric = true
-    enable_bytecode_checks = false
-    testonly = true
-    deps = [
-      ":com_google_errorprone_error_prone_annotations_java",
-      ":com_google_errorprone_error_prone_check_api_java",
-      ":com_google_googlejavaformat_google_java_format_java",
-      ":com_google_jimfs_jimfs_java",
-      ":com_google_testing_compile_compile_testing_java",
-      ":com_google_truth_truth_java",
-      ":io_github_eisop_dataflow_errorprone_java",
-      ":org_jspecify_jspecify_java",
-      "//third_party/hamcrest:hamcrest_core_java",
-      "//third_party/hamcrest:hamcrest_library_java",
-      "//third_party/junit",
-    ]
   }
 
   # This is generated, do not edit. Update BuildConfigGenerator.groovy instead.
@@ -1186,42 +1152,6 @@ if (!limit_android_deps) {
   }
 
   # This is generated, do not edit. Update BuildConfigGenerator.groovy instead.
-  java_prebuilt("com_github_ben_manes_caffeine_caffeine_java") {
-    jar_path = "cipd/libs/com_github_ben_manes_caffeine_caffeine/caffeine.jar"
-    output_name = "com_github_ben_manes_caffeine_caffeine"
-    requires_robolectric = true
-    enable_bytecode_checks = false
-
-    # To remove visibility constraint, add this dependency to
-    # //third_party/android_deps/build.gradle.template
-    visibility = [
-      ":*",
-      "//third_party/androidx:*",
-    ]
-    testonly = true
-    deps = [
-      ":com_google_errorprone_error_prone_annotations_java",
-      ":org_jspecify_jspecify_java",
-    ]
-  }
-
-  # This is generated, do not edit. Update BuildConfigGenerator.groovy instead.
-  java_prebuilt("com_github_kevinstern_software_and_algorithms_java") {
-    jar_path = "cipd/libs/com_github_kevinstern_software_and_algorithms/software-and-algorithms.jar"
-    output_name = "com_github_kevinstern_software_and_algorithms"
-    requires_robolectric = true
-    enable_bytecode_checks = false
-
-    # To remove visibility constraint, add this dependency to
-    # //third_party/android_deps/build.gradle.template
-    visibility = [
-      ":*",
-      "//third_party/androidx:*",
-    ]
-    testonly = true
-  }
-
-  # This is generated, do not edit. Update BuildConfigGenerator.groovy instead.
   if (google_play_services_package == "//third_party/android_deps") {
     android_aar_prebuilt("google_android_datatransport_transport_api_java") {
       aar_path = "cipd/libs/com_google_android_datatransport_transport_api/transport-api.aar"
@@ -1394,6 +1324,25 @@ if (!limit_android_deps) {
   }
 
   # This is generated, do not edit. Update BuildConfigGenerator.groovy instead.
+  android_aar_prebuilt(
+      "com_google_android_libraries_identity_googleid_googleid_java") {
+    aar_path = "cipd/libs/com_google_android_libraries_identity_googleid_googleid/googleid.aar"
+    info_path = "committed/libs/com_google_android_libraries_identity_googleid_googleid/com_google_android_libraries_identity_googleid_googleid.info"
+    enable_bytecode_checks = false
+
+    # To remove visibility constraint, add this dependency to
+    # //third_party/android_deps/build.gradle.template
+    visibility = [
+      ":*",
+      "//third_party/androidx:*",
+    ]
+    deps = [
+      "//third_party/android_deps:kotlin_stdlib_java",
+      "//third_party/androidx:androidx_credentials_credentials_java",
+    ]
+  }
+
+  # This is generated, do not edit. Update BuildConfigGenerator.groovy instead.
   android_aar_prebuilt("com_google_android_play_core_common_java") {
     aar_path = "cipd/libs/com_google_android_play_core_common/core-common.aar"
     info_path = "committed/libs/com_google_android_play_core_common/com_google_android_play_core_common.info"
@@ -1405,23 +1354,6 @@ if (!limit_android_deps) {
       ":*",
       "//third_party/androidx:*",
     ]
-  }
-
-  # This is generated, do not edit. Update BuildConfigGenerator.groovy instead.
-  java_prebuilt("com_google_auto_auto_common_java") {
-    jar_path = "cipd/libs/com_google_auto_auto_common/auto-common.jar"
-    output_name = "com_google_auto_auto_common"
-    requires_robolectric = true
-    enable_bytecode_checks = false
-
-    # To remove visibility constraint, add this dependency to
-    # //third_party/android_deps/build.gradle.template
-    visibility = [
-      ":*",
-      "//third_party/androidx:*",
-    ]
-    testonly = true
-    deps = [ "//third_party/android_deps:guava_java" ]
   }
 
   # This is generated, do not edit. Update BuildConfigGenerator.groovy instead.
@@ -1439,33 +1371,6 @@ if (!limit_android_deps) {
       "//third_party/androidx:*",
     ]
     testonly = true
-  }
-
-  # This is generated, do not edit. Update BuildConfigGenerator.groovy instead.
-  java_prebuilt("com_google_errorprone_error_prone_check_api_java") {
-    jar_path = "cipd/libs/com_google_errorprone_error_prone_check_api/error_prone_check_api.jar"
-    output_name = "com_google_errorprone_error_prone_check_api"
-    requires_robolectric = true
-    enable_bytecode_checks = false
-
-    # To remove visibility constraint, add this dependency to
-    # //third_party/android_deps/build.gradle.template
-    visibility = [
-      ":*",
-      "//third_party/androidx:*",
-    ]
-    testonly = true
-    deps = [
-      ":com_github_ben_manes_caffeine_caffeine_java",
-      ":com_github_kevinstern_software_and_algorithms_java",
-      ":com_google_auto_value_auto_value_annotations_java",
-      ":com_google_errorprone_error_prone_annotations_java",
-      ":io_github_eisop_dataflow_errorprone_java",
-      ":io_github_java_diff_utils_java_diff_utils_java",
-      ":javax_inject_javax_inject_java",
-      ":org_jspecify_jspecify_java",
-      ":org_safere_safere_java",
-    ]
   }
 
   # This is generated, do not edit. Update BuildConfigGenerator.groovy instead.
@@ -1660,27 +1565,6 @@ if (!limit_android_deps) {
   }
 
   # This is generated, do not edit. Update BuildConfigGenerator.groovy instead.
-  java_prebuilt("com_google_googlejavaformat_google_java_format_java") {
-    jar_path = "cipd/libs/com_google_googlejavaformat_google_java_format/google-java-format.jar"
-    output_name = "com_google_googlejavaformat_google_java_format"
-    requires_robolectric = true
-    enable_bytecode_checks = false
-
-    # To remove visibility constraint, add this dependency to
-    # //third_party/android_deps/build.gradle.template
-    visibility = [
-      ":*",
-      "//third_party/androidx:*",
-    ]
-    testonly = true
-    deps = [
-      ":org_commonmark_commonmark_ext_gfm_tables_java",
-      ":org_commonmark_commonmark_java",
-      "//third_party/android_deps:guava_java",
-    ]
-  }
-
-  # This is generated, do not edit. Update BuildConfigGenerator.groovy instead.
   java_prebuilt("com_google_guava_failureaccess_java") {
     jar_path = "cipd/libs/com_google_guava_failureaccess/failureaccess.jar"
     output_name = "com_google_guava_failureaccess"
@@ -1689,23 +1573,6 @@ if (!limit_android_deps) {
 
     # Please depend on //third_party/android_deps:guava_java instead.
     visibility = [ "//third_party/android_deps:*" ]
-  }
-
-  # This is generated, do not edit. Update BuildConfigGenerator.groovy instead.
-  java_prebuilt("com_google_jimfs_jimfs_java") {
-    jar_path = "cipd/libs/com_google_jimfs_jimfs/jimfs.jar"
-    output_name = "com_google_jimfs_jimfs"
-    requires_robolectric = true
-    enable_bytecode_checks = false
-
-    # To remove visibility constraint, add this dependency to
-    # //third_party/android_deps/build.gradle.template
-    visibility = [
-      ":*",
-      "//third_party/androidx:*",
-    ]
-    testonly = true
-    deps = [ "//third_party/android_deps:guava_java" ]
   }
 
   # This is generated, do not edit. Update BuildConfigGenerator.groovy instead.
@@ -1728,30 +1595,6 @@ if (!limit_android_deps) {
         "//third_party/android_deps:kotlin_stdlib_java",
       ]
     }
-  }
-
-  # This is generated, do not edit. Update BuildConfigGenerator.groovy instead.
-  java_prebuilt("com_google_testing_compile_compile_testing_java") {
-    jar_path = "cipd/libs/com_google_testing_compile_compile_testing/compile-testing.jar"
-    output_name = "com_google_testing_compile_compile_testing"
-    requires_robolectric = true
-    enable_bytecode_checks = false
-
-    # To remove visibility constraint, add this dependency to
-    # //third_party/android_deps/build.gradle.template
-    visibility = [
-      ":*",
-      "//third_party/androidx:*",
-    ]
-    testonly = true
-    deps = [
-      ":com_google_auto_auto_common_java",
-      ":com_google_auto_value_auto_value_annotations_java",
-      ":com_google_truth_truth_java",
-      ":org_jspecify_jspecify_java",
-      "//third_party/android_deps:guava_java",
-      "//third_party/junit",
-    ]
   }
 
   # This is generated, do not edit. Update BuildConfigGenerator.groovy instead.
@@ -2096,39 +1939,6 @@ if (!limit_android_deps) {
   }
 
   # This is generated, do not edit. Update BuildConfigGenerator.groovy instead.
-  java_prebuilt("io_github_eisop_dataflow_errorprone_java") {
-    jar_path =
-        "cipd/libs/io_github_eisop_dataflow_errorprone/dataflow-errorprone.jar"
-    output_name = "io_github_eisop_dataflow_errorprone"
-    requires_robolectric = true
-    enable_bytecode_checks = false
-
-    # To remove visibility constraint, add this dependency to
-    # //third_party/android_deps/build.gradle.template
-    visibility = [
-      ":*",
-      "//third_party/androidx:*",
-    ]
-    testonly = true
-  }
-
-  # This is generated, do not edit. Update BuildConfigGenerator.groovy instead.
-  java_prebuilt("io_github_java_diff_utils_java_diff_utils_java") {
-    jar_path = "cipd/libs/io_github_java_diff_utils_java_diff_utils/java-diff-utils.jar"
-    output_name = "io_github_java_diff_utils_java_diff_utils"
-    requires_robolectric = true
-    enable_bytecode_checks = false
-
-    # To remove visibility constraint, add this dependency to
-    # //third_party/android_deps/build.gradle.template
-    visibility = [
-      ":*",
-      "//third_party/androidx:*",
-    ]
-    testonly = true
-  }
-
-  # This is generated, do not edit. Update BuildConfigGenerator.groovy instead.
   java_prebuilt("io_reactivex_rxjava2_rxjava_java") {
     jar_path = "cipd/libs/io_reactivex_rxjava2_rxjava/rxjava.jar"
     output_name = "io_reactivex_rxjava2_rxjava"
@@ -2175,39 +1985,6 @@ if (!limit_android_deps) {
       "//third_party/androidx:*",
     ]
     testonly = true
-  }
-
-  # This is generated, do not edit. Update BuildConfigGenerator.groovy instead.
-  java_prebuilt("org_commonmark_commonmark_java") {
-    jar_path = "cipd/libs/org_commonmark_commonmark/commonmark.jar"
-    output_name = "org_commonmark_commonmark"
-    requires_robolectric = true
-    enable_bytecode_checks = false
-
-    # To remove visibility constraint, add this dependency to
-    # //third_party/android_deps/build.gradle.template
-    visibility = [
-      ":*",
-      "//third_party/androidx:*",
-    ]
-    testonly = true
-  }
-
-  # This is generated, do not edit. Update BuildConfigGenerator.groovy instead.
-  java_prebuilt("org_commonmark_commonmark_ext_gfm_tables_java") {
-    jar_path = "cipd/libs/org_commonmark_commonmark_ext_gfm_tables/commonmark-ext-gfm-tables.jar"
-    output_name = "org_commonmark_commonmark_ext_gfm_tables"
-    requires_robolectric = true
-    enable_bytecode_checks = false
-
-    # To remove visibility constraint, add this dependency to
-    # //third_party/android_deps/build.gradle.template
-    visibility = [
-      ":*",
-      "//third_party/androidx:*",
-    ]
-    testonly = true
-    deps = [ ":org_commonmark_commonmark_java" ]
   }
 
   # This is generated, do not edit. Update BuildConfigGenerator.groovy instead.
@@ -2639,22 +2416,6 @@ if (!limit_android_deps) {
       ":org_ow2_asm_asm_java",
       ":org_robolectric_utils_java",
     ]
-  }
-
-  # This is generated, do not edit. Update BuildConfigGenerator.groovy instead.
-  java_prebuilt("org_safere_safere_java") {
-    jar_path = "cipd/libs/org_safere_safere/safere.jar"
-    output_name = "org_safere_safere"
-    requires_robolectric = true
-    enable_bytecode_checks = false
-
-    # To remove visibility constraint, add this dependency to
-    # //third_party/android_deps/build.gradle.template
-    visibility = [
-      ":*",
-      "//third_party/androidx:*",
-    ]
-    testonly = true
   }
 
   # This is generated, do not edit. Update BuildConfigGenerator.groovy instead.

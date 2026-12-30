@@ -412,7 +412,7 @@
     {
         "name": "credentials",
         "group": "androidx.credentials",
-        "version": "1.7.0-alpha03"
+        "version": "1.7.0-SNAPSHOT"
     },
     {
         "name": "credentials-play-services-auth",
@@ -692,7 +692,7 @@
     {
         "name": "lifecycle-common-java8",
         "group": "androidx.lifecycle",
-        "version": "2.12.0-rc01"
+        "version": "2.12.0-SNAPSHOT"
     },
     {
         "name": "lifecycle-common-jvm",
@@ -1365,16 +1365,6 @@
         "version": "1.6.0-alpha01"
     },
     {
-        "name": "caffeine",
-        "group": "com.github.ben-manes.caffeine",
-        "version": "3.3.1"
-    },
-    {
-        "name": "software-and-algorithms",
-        "group": "com.github.kevinstern",
-        "version": "1.0"
-    },
-    {
         "name": "accessibility-test-framework",
         "group": "com.google.android.apps.common.testing.accessibility.framework",
         "version": "4.0.0"
@@ -1512,7 +1502,7 @@
     {
         "name": "googleid",
         "group": "com.google.android.libraries.identity.googleid",
-        "version": "1.2.1"
+        "version": "1.2.0"
     },
     {
         "name": "material",
@@ -1555,32 +1545,12 @@
         "version": "1.11.1"
     },
     {
-        "name": "auto-common",
-        "group": "com.google.auto",
-        "version": "1.2.2"
-    },
-    {
         "name": "jsr305",
         "group": "com.google.code.findbugs",
         "version": "3.0.2"
     },
     {
-        "name": "error_prone_annotation",
-        "group": "com.google.errorprone",
-        "version": "2.54.0"
-    },
-    {
         "name": "error_prone_annotations",
-        "group": "com.google.errorprone",
-        "version": "2.54.0"
-    },
-    {
-        "name": "error_prone_check_api",
-        "group": "com.google.errorprone",
-        "version": "2.54.0"
-    },
-    {
-        "name": "error_prone_test_helpers",
         "group": "com.google.errorprone",
         "version": "2.54.0"
     },
@@ -1645,11 +1615,6 @@
         "version": "26.0.3"
     },
     {
-        "name": "google-java-format",
-        "group": "com.google.googlejavaformat",
-        "version": "2.0.0"
-    },
-    {
         "name": "failureaccess",
         "group": "com.google.guava",
         "version": "1.0.3"
@@ -1668,11 +1633,6 @@
         "name": "j2objc-annotations",
         "group": "com.google.j2objc",
         "version": "3.1"
-    },
-    {
-        "name": "jimfs",
-        "group": "com.google.jimfs",
-        "version": "1.3.2"
     },
     {
         "name": "common",
@@ -1698,11 +1658,6 @@
         "name": "protobuf-javalite",
         "group": "com.google.protobuf",
         "version": "5.38.0-RC1"
-    },
-    {
-        "name": "compile-testing",
-        "group": "com.google.testing.compile",
-        "version": "0.24.0"
     },
     {
         "name": "test-parameter-injector",
@@ -1860,16 +1815,6 @@
         "version": "2.1.1"
     },
     {
-        "name": "dataflow-errorprone",
-        "group": "io.github.eisop",
-        "version": "3.41.0-eisop1"
-    },
-    {
-        "name": "java-diff-utils",
-        "group": "io.github.java-diff-utils",
-        "version": "4.18"
-    },
-    {
         "name": "grpc-api",
         "group": "io.grpc",
         "version": "1.86.0"
@@ -1950,16 +1895,6 @@
         "version": "1.30.0"
     },
     {
-        "name": "commonmark",
-        "group": "org.commonmark",
-        "version": "0.29.0"
-    },
-    {
-        "name": "commonmark-ext-gfm-tables",
-        "group": "org.commonmark",
-        "version": "0.29.0"
-    },
-    {
         "name": "conscrypt-openjdk-uber",
         "group": "org.conscrypt",
         "version": "2.9.0"
@@ -1967,12 +1902,12 @@
     {
         "name": "hamcrest",
         "group": "org.hamcrest",
-        "version": "3.0"
+        "version": "2.2"
     },
     {
         "name": "hamcrest-core",
         "group": "org.hamcrest",
-        "version": "3.0"
+        "version": "2.2"
     },
     {
         "name": "hamcrest-integration",
@@ -1982,7 +1917,7 @@
     {
         "name": "hamcrest-library",
         "group": "org.hamcrest",
-        "version": "3.0"
+        "version": "2.2"
     },
     {
         "name": "kotlin-bom",
@@ -2213,11 +2148,6 @@
         "name": "utils-reflector",
         "group": "org.robolectric",
         "version": "4.19-beta-1"
-    },
-    {
-        "name": "safere",
-        "group": "org.safere",
-        "version": "1.1.0"
     },
     {
         "name": "snakeyaml",
