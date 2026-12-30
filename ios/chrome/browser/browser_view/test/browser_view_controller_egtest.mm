@@ -16,7 +16,7 @@
 #import "ios/chrome/browser/browser_view/test/browser_view_visibility_app_interface.h"
 #import "ios/chrome/browser/content_suggestions/public/content_suggestions_constants.h"
 #import "ios/chrome/browser/content_suggestions/test/new_tab_page_app_interface.h"
-#import "ios/chrome/browser/omnibox/public/omnibox_constants.h"
+#import "ios/chrome/browser/omnibox/eg_tests/omnibox_earl_grey.h"
 #import "ios/chrome/browser/settings/ui_bundled/password/password_settings_app_interface.h"
 #import "ios/chrome/browser/shared/model/prefs/pref_names.h"
 #import "ios/chrome/browser/shared/public/features/features.h"
@@ -30,6 +30,7 @@
 #import "ios/chrome/test/earl_grey/chrome_matchers.h"
 #import "ios/chrome/test/earl_grey/chrome_test_case.h"
 #import "ios/chrome/test/scoped_eg_synchronization_disabler.h"
+#import "ios/testing/earl_grey/app_launch_manager.h"
 #import "ios/testing/earl_grey/earl_grey_test.h"
 #import "net/test/embedded_test_server/embedded_test_server.h"
 #import "ui/base/l10n/l10n_util.h"
@@ -194,18 +195,7 @@ const char kSecondURLText[] = "You've arrived";
                   @"Browser visibility state is not accurate.");
 
   // Cancels omnibox and check visibility.
-  if ([ChromeEarlGrey isIPadIdiom]) {
-    // Defocus omnibox by tapping the typing shield.
-    [[EarlGrey selectElementWithMatcher:grey_accessibilityID(@"Typing Shield")]
-        performAction:grey_tap()];
-
-  } else {
-    id<GREYMatcher> cancel_button = grey_allOf(
-        grey_accessibilityID(kOmniboxCancelButtonAccessibilityIdentifier),
-        grey_sufficientlyVisible(), nil);
-    [[EarlGrey selectElementWithMatcher:cancel_button]
-        performAction:grey_tap()];
-  }
+  [OmniboxEarlGrey defocusOmnibox];
   GREYAssertEqual(BrowserViewVisibilityState::kVisible,
                   [BrowserViewVisibilityAppInterface currentState],
                   @"Browser visibility state is not accurate.");
@@ -256,6 +246,33 @@ const char kSecondURLText[] = "You've arrived";
   [ChromeEarlGrey sceneOpenURL:GURL("chromewidgetkit://search-widget/search")];
   [ChromeEarlGrey
       waitForSufficientlyVisibleElementWithMatcher:chrome_test_util::Omnibox()];
+}
+
+// Tests the direct Incognito-to-regular widget swap (without entering the Tab
+// Grid): opening the Search Widget URL after backgrounding an Incognito tab
+// switches visibly back to regular mode with the Omnibox focused.
+- (void)testOpenSearchWidgetFromBackgroundedIncognitoTab {
+  [ChromeEarlGrey openNewIncognitoTab];
+  [ChromeEarlGrey waitForSufficientlyVisibleElementWithMatcher:
+                      chrome_test_util::NTPIncognitoView()];
+  GREYAssertTrue([ChromeEarlGrey isIncognitoMode],
+                 @"Should be in incognito mode.");
+
+  GREYAssertTrue([[AppLaunchManager sharedManager] backgroundApplication],
+                 @"Failed to background application.");
+
+  [ChromeEarlGrey sceneOpenURL:GURL("chromewidgetkit://search-widget/search")];
+  [[[XCUIApplication alloc] init] activate];
+
+  [ChromeEarlGrey
+      waitForSufficientlyVisibleElementWithMatcher:chrome_test_util::Omnibox()];
+  GREYAssertFalse([ChromeEarlGrey isIncognitoMode],
+                  @"Should switch back to regular mode.");
+  [OmniboxEarlGrey defocusOmnibox];
+  [ChromeEarlGrey waitForSufficientlyVisibleElementWithMatcher:
+                      chrome_test_util::NTPCollectionView()];
+  [[EarlGrey selectElementWithMatcher:chrome_test_util::NTPIncognitoView()]
+      assertWithMatcher:grey_notVisible()];
 }
 
 // Test that code for opening URLs from Search widgets loads the NTP with the
