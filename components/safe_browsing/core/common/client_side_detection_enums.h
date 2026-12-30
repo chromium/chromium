@@ -92,6 +92,48 @@ enum class MultimodalScreenshotCaptureStatus {
 };
 // LINT.ThenChange(//tools/metrics/histograms/metadata/sb_client/enums.xml:SBClientPhishingMultimodalScreenshotCaptureStatus)
 
+// Tracks the outcome of the inner-text-only fallback `PageContextWrapper`
+// request on iOS when primary extraction fails with
+// `PageContextWrapperError::kScreenshotError` while multimodal screenshot
+// capture is enabled. These values are persisted to logs. Entries should not be
+// renumbered and numeric values should never be reused.
+// LINT.IfChange(IOSFallbackInnerTextCaptureStatus)
+enum class IOSFallbackInnerTextCaptureStatus {
+  kSuccess = 0,
+  // Also recorded when `PageContext` contains an empty `inner_text` string.
+  kInnerTextMissing = 1,
+  kInnerTextError = 2,
+  kForceDetachError = 3,
+  kTimeout = 4,
+  kPageNotExtractableError = 5,
+  kGenericError = 6,
+  kOtherError = 7,
+  kCancelled = 8,
+  kMaxValue = kCancelled,
+};
+// LINT.ThenChange(//tools/metrics/histograms/metadata/sb_client/enums.xml:SBClientPhishingIOSFallbackInnerTextCaptureStatus)
+
+// Tracks the outcome of the snapshot-only fallback `PageContextWrapper`
+// request on iOS when primary inner text extraction fails with
+// `PageContextWrapperError::kInnerTextError` while multimodal screenshot
+// capture is enabled. These values are persisted to logs. Entries should not be
+// renumbered and numeric values should never be reused.
+// LINT.IfChange(IOSFallbackScreenshotCaptureStatus)
+enum class IOSFallbackScreenshotCaptureStatus {
+  kSuccess = 0,
+  kSnapshotMissing = 1,
+  kBase64DecodeFailed = 2,
+  kScreenshotError = 3,
+  kForceDetachError = 4,
+  kTimeout = 5,
+  kPageNotExtractableError = 6,
+  kGenericError = 7,
+  kOtherError = 8,
+  kCancelled = 9,
+  kMaxValue = kCancelled,
+};
+// LINT.ThenChange(//tools/metrics/histograms/metadata/sb_client/enums.xml:SBClientPhishingIOSFallbackScreenshotCaptureStatus)
+
 }  // namespace safe_browsing
 
 #endif  // COMPONENTS_SAFE_BROWSING_CORE_COMMON_CLIENT_SIDE_DETECTION_ENUMS_H_

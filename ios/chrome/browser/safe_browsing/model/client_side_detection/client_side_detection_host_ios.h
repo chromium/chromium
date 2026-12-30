@@ -15,6 +15,7 @@
 #import "base/scoped_observation.h"
 #import "base/time/time.h"
 #import "base/timer/timer.h"
+#import "base/types/expected.h"
 #import "components/safe_browsing/core/browser/client_side_detection/client_side_detection_host_base.h"
 #import "components/safe_browsing/core/browser/db/database_manager.h"
 #import "components/safe_browsing/core/common/client_side_detection_enums.h"
@@ -58,6 +59,11 @@ class ClientSideDetectionHostIOS
       public SafeBrowsingQueryManager::Observer,
       public WebPerformanceMetricsTabHelper::Observer {
  public:
+  // Result of decoding a Base64 tab screenshot from `PageContextWrapper`, or
+  // the failure status explaining why no screenshot was obtained.
+  using DecodedScreenshotResult =
+      base::expected<std::string, MultimodalScreenshotCaptureStatus>;
+
   // Constructs a host instance managing client-side detection for `web_state`.
   // `service`, `cache_manager`, `pref_service`, `identity_manager`, and
   // `history_service` supply required service dependencies.
@@ -167,6 +173,13 @@ class ClientSideDetectionHostIOS
  private:
   friend class ClientSideDetectionHostIOSTest;
 
+  // Tracks which fallback `PageContextWrapper` request, if any, is in flight.
+  enum class InFlightFallbackType {
+    kNone,
+    kScreenshot,
+    kInnerText,
+  };
+
   // WebPerformanceMetricsTabHelper::Observer implementation:
   void OnFirstContentfulPaint(WebPerformanceMetricsTabHelper* tab_helper,
                               double first_contentful_paint) override;
@@ -241,14 +254,26 @@ class ClientSideDetectionHostIOS
                             const ClientPhishingRequest& verdict,
                             PhishingClassifier::Result result);
 
-  // Callback invoked when `PageContextWrapper` completes inner text (and
-  // optional tab screenshot) extraction.
-  void OnInnerTextExtracted(
+  // Callback invoked when `PageContextWrapper` completes inner text and/or
+  // tab screenshot extraction.
+  void OnPageContextExtracted(
       bool should_capture_screenshot,
       base::TimeTicks start_time,
       std::string inner_text,
-      std::optional<std::string> tab_screenshot,
-      std::optional<MultimodalScreenshotCaptureStatus> screenshot_status);
+      std::optional<DecodedScreenshotResult> screenshot_result);
+
+  // Starts a snapshot-only `PageContextWrapper` fallback request after primary
+  // inner text extraction failed with `kInnerTextError`.
+  void CaptureFallbackScreenshot(base::TimeTicks primary_start_time);
+
+  // Starts an inner-text-only `PageContextWrapper` fallback request after
+  // primary extraction failed with `kScreenshotError`.
+  void CaptureFallbackInnerText(base::TimeTicks primary_start_time);
+
+  // Records `kCancelled` in the active fallback histogram if a fallback
+  // `PageContextWrapper` request is currently in flight, and clears the
+  // in-flight fallback state.
+  void RecordFallbackCancelledIfInFlight();
 
   // Associated WebState.
   raw_ptr<web::WebState> web_state_ = nullptr;
@@ -261,6 +286,9 @@ class ClientSideDetectionHostIOS
 
   // In-flight callback for inner text extraction.
   HostInnerTextCallback pending_inner_text_callback_;
+
+  // Tracks which fallback `PageContextWrapper` request, if any, is in flight.
+  InFlightFallbackType in_flight_fallback_type_ = InFlightFallbackType::kNone;
 
   // Raw PNG bytes of the tab screenshot extracted alongside inner text for
   // multimodal intelligent scan, and the corresponding capture status.

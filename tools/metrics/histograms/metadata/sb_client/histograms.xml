@@ -1126,6 +1126,65 @@ useful for Chirp alerts (go/crca-alerts). -->
   <token key="RequestType" variants="ClientSideDetectionRequestType"/>
 </histogram>
 
+<histogram name="SBClientPhishing.iOS.FallbackInnerTextCaptureLatency"
+    units="ms" expires_after="2027-12-23">
+  <owner>skrakowi@chromium.org</owner>
+  <owner>chrome-counter-abuse-alerts@google.com</owner>
+  <summary>
+    Records the duration of the inner-text-only fallback PageContextWrapper
+    request on iOS when primary extraction fails with
+    PageContextWrapperError::kScreenshotError while multimodal screenshot
+    capture is enabled. Logged in
+    ClientSideDetectionHostIOS::CaptureFallbackInnerText when the fallback
+    request completes (whether it succeeds or fails, but not if cancelled before
+    completion).
+  </summary>
+</histogram>
+
+<histogram name="SBClientPhishing.iOS.FallbackInnerTextCaptureStatus"
+    enum="SBClientPhishingIOSFallbackInnerTextCaptureStatus"
+    expires_after="2027-12-23">
+  <owner>skrakowi@chromium.org</owner>
+  <owner>chrome-counter-abuse-alerts@google.com</owner>
+  <summary>
+    Records the outcome of the inner-text-only fallback PageContextWrapper
+    request on iOS triggered when primary extraction fails with
+    PageContextWrapperError::kScreenshotError while multimodal screenshot
+    capture is enabled. Logged once per triggered fallback request in
+    ClientSideDetectionHostIOS, either when the fallback completes or when it is
+    cancelled before completion.
+  </summary>
+</histogram>
+
+<histogram name="SBClientPhishing.iOS.FallbackScreenshotCaptureLatency"
+    units="ms" expires_after="2027-12-23">
+  <owner>skrakowi@chromium.org</owner>
+  <owner>chrome-counter-abuse-alerts@google.com</owner>
+  <summary>
+    Records the duration of the snapshot-only fallback PageContextWrapper
+    request on iOS when primary inner text extraction fails with
+    PageContextWrapperError::kInnerTextError while multimodal screenshot capture
+    is enabled. Logged in ClientSideDetectionHostIOS::CaptureFallbackScreenshot
+    when the fallback request completes (whether it succeeds or fails, but not
+    if cancelled before completion).
+  </summary>
+</histogram>
+
+<histogram name="SBClientPhishing.iOS.FallbackScreenshotCaptureStatus"
+    enum="SBClientPhishingIOSFallbackScreenshotCaptureStatus"
+    expires_after="2027-12-23">
+  <owner>skrakowi@chromium.org</owner>
+  <owner>chrome-counter-abuse-alerts@google.com</owner>
+  <summary>
+    Records the outcome of the snapshot-only fallback PageContextWrapper request
+    on iOS triggered when primary inner text extraction fails with
+    PageContextWrapperError::kInnerTextError while multimodal screenshot capture
+    is enabled. Logged once per triggered fallback request in
+    ClientSideDetectionHostIOS, either when the fallback completes or when it is
+    cancelled before completion.
+  </summary>
+</histogram>
+
 <histogram
     name="SBClientPhishing.iOS.PageContextCaptureLatency.{ScreenshotMode}"
     units="ms" expires_after="2027-05-05">
@@ -1135,15 +1194,17 @@ useful for Chirp alerts (go/crca-alerts). -->
     Records the end-to-end duration of ClientSideDetectionHostIOS::GetInnerText
     on iOS when extracting page context via PageContextWrapper for a Client Side
     Detection intelligent scan, {ScreenshotMode}. Logged in
-    ClientSideDetectionHostIOS::OnInnerTextExtracted whenever PageContextWrapper
+    ClientSideDetectionHostIOS::OnPageContextExtracted whenever extraction
     completes (including inner text extraction and, when enabled, viewport
-    snapshot capture and Base64 decoding).
+    snapshot capture, Base64 decoding, and any fallback retry on kInnerTextError
+    or kScreenshotError; extractions cancelled before completion are omitted).
   </summary>
   <token key="ScreenshotMode">
     <variant name="WithoutScreenshot"
         summary="without capturing a tab screenshot (inner text only)"/>
     <variant name="WithScreenshot"
-        summary="with tab screenshot capture enabled"/>
+        summary="with tab screenshot capture enabled (includes fallback retry
+                 duration when triggered, and omits cancelled fallbacks)"/>
   </token>
 </histogram>
 

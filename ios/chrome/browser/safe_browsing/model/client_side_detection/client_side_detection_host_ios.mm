@@ -14,6 +14,7 @@
 #import "base/functional/bind.h"
 #import "base/functional/callback_helpers.h"
 #import "base/metrics/histogram_functions.h"
+#import "base/notreached.h"
 #import "base/rand_util.h"
 #import "base/strings/strcat.h"
 #import "base/strings/utf_string_conversions.h"
@@ -79,6 +80,136 @@ bool ShouldSkipCSDAllowlist(ClientSideDetectionType request_type) {
          request_type == ClientSideDetectionType::USER_REPORT ||
          base::CommandLine::ForCurrentProcess()->HasSwitch(
              switches::kSkipCSDAllowlistOnPreclassification);
+}
+
+// Creates and configures a `PageContextWrapper` with `block_unsafe_pages`
+// disabled so Safe Browsing still extracts inner text and multimodal
+// screenshots on pages with bypassed SSL or Safe Browsing warnings.
+PageContextWrapper* CreateConfiguredPageContextWrapper(
+    web::WebState* web_state,
+    PageContextWrapperFactory& factory,
+    bool should_get_inner_text,
+    bool should_get_snapshot,
+    base::OnceCallback<void(PageContextWrapperCallbackResponse)> callback) {
+  CHECK(web_state);
+  PageContextWrapper* wrapper = factory.Create(
+      web_state,
+      PageContextWrapperConfigBuilder().SetBlockUnsafePages(false).Build(),
+      std::move(callback));
+  if (should_get_inner_text) {
+    [wrapper setShouldGetInnerText:YES];
+  }
+  if (should_get_snapshot) {
+    [wrapper setShouldGetSnapshot:YES];
+  }
+  return wrapper;
+}
+
+// Decodes the Base64 tab screenshot from `response` and returns the decoded
+// bytes on success or the corresponding `MultimodalScreenshotCaptureStatus` on
+// failure.
+ClientSideDetectionHostIOS::DecodedScreenshotResult ExtractTabScreenshot(
+    const PageContextWrapperCallbackResponse& response) {
+  if (!response.has_value() || !response.value()) {
+    return base::unexpected(
+        MultimodalScreenshotCaptureStatus::kPageContextFailed);
+  }
+  if (!response.value()->has_tab_screenshot()) {
+    return base::unexpected(
+        MultimodalScreenshotCaptureStatus::kSnapshotMissing);
+  }
+  std::string decoded_screenshot;
+  if (base::Base64Decode(response.value()->tab_screenshot(),
+                         &decoded_screenshot) &&
+      !decoded_screenshot.empty()) {
+    return decoded_screenshot;
+  }
+  return base::unexpected(
+      MultimodalScreenshotCaptureStatus::kBase64DecodeFailed);
+}
+
+// Maps the fallback `PageContextWrapper` outcome to
+// `IOSFallbackScreenshotCaptureStatus` for UMA logging.
+IOSFallbackScreenshotCaptureStatus ToFallbackScreenshotCaptureStatus(
+    const PageContextWrapperCallbackResponse& response,
+    const ClientSideDetectionHostIOS::DecodedScreenshotResult&
+        screenshot_result) {
+  if (screenshot_result.has_value()) {
+    return IOSFallbackScreenshotCaptureStatus::kSuccess;
+  }
+  if (response.has_value() && response.value()) {
+    switch (screenshot_result.error()) {
+      case MultimodalScreenshotCaptureStatus::kSnapshotMissing:
+        return IOSFallbackScreenshotCaptureStatus::kSnapshotMissing;
+      case MultimodalScreenshotCaptureStatus::kBase64DecodeFailed:
+        return IOSFallbackScreenshotCaptureStatus::kBase64DecodeFailed;
+      case MultimodalScreenshotCaptureStatus::kSuccess:
+      case MultimodalScreenshotCaptureStatus::kTabNotVisibleOrUrlChanged:
+      case MultimodalScreenshotCaptureStatus::kRenderWidgetHostViewUnavailable:
+      case MultimodalScreenshotCaptureStatus::kCopyFromSurfaceFailed:
+      case MultimodalScreenshotCaptureStatus::kEmptyBitmap:
+      case MultimodalScreenshotCaptureStatus::kEncodingFailed:
+      case MultimodalScreenshotCaptureStatus::kWebStateUnavailable:
+      case MultimodalScreenshotCaptureStatus::kPageContextFailed:
+      case MultimodalScreenshotCaptureStatus::kCopyFromSurfaceTimedOut:
+        return IOSFallbackScreenshotCaptureStatus::kOtherError;
+    }
+    NOTREACHED();
+  }
+  if (response.has_value()) {
+    return IOSFallbackScreenshotCaptureStatus::kOtherError;
+  }
+  switch (response.error()) {
+    case PageContextWrapperError::kScreenshotError:
+      return IOSFallbackScreenshotCaptureStatus::kScreenshotError;
+    case PageContextWrapperError::kForceDetachError:
+      return IOSFallbackScreenshotCaptureStatus::kForceDetachError;
+    case PageContextWrapperError::kTimeout:
+      return IOSFallbackScreenshotCaptureStatus::kTimeout;
+    case PageContextWrapperError::kPageNotExtractableError:
+      return IOSFallbackScreenshotCaptureStatus::kPageNotExtractableError;
+    case PageContextWrapperError::kGenericError:
+      return IOSFallbackScreenshotCaptureStatus::kGenericError;
+    case PageContextWrapperError::kPageUnsafeError:
+    case PageContextWrapperError::kAPCError:
+    case PageContextWrapperError::kPDFDataError:
+    case PageContextWrapperError::kInnerTextError:
+      return IOSFallbackScreenshotCaptureStatus::kOtherError;
+  }
+  NOTREACHED();
+}
+
+// Maps the fallback inner-text `PageContextWrapper` outcome to
+// `IOSFallbackInnerTextCaptureStatus` for UMA logging.
+IOSFallbackInnerTextCaptureStatus ToFallbackInnerTextCaptureStatus(
+    const PageContextWrapperCallbackResponse& response,
+    const std::string& inner_text) {
+  if (response.has_value() && response.value()) {
+    return (response.value()->has_inner_text() && !inner_text.empty())
+               ? IOSFallbackInnerTextCaptureStatus::kSuccess
+               : IOSFallbackInnerTextCaptureStatus::kInnerTextMissing;
+  }
+  if (response.has_value()) {
+    return IOSFallbackInnerTextCaptureStatus::kOtherError;
+  }
+  switch (response.error()) {
+    case PageContextWrapperError::kInnerTextError:
+      return IOSFallbackInnerTextCaptureStatus::kInnerTextError;
+    case PageContextWrapperError::kForceDetachError:
+      return IOSFallbackInnerTextCaptureStatus::kForceDetachError;
+    case PageContextWrapperError::kTimeout:
+      return IOSFallbackInnerTextCaptureStatus::kTimeout;
+    case PageContextWrapperError::kPageNotExtractableError:
+      return IOSFallbackInnerTextCaptureStatus::kPageNotExtractableError;
+    case PageContextWrapperError::kGenericError:
+      return IOSFallbackInnerTextCaptureStatus::kGenericError;
+    case PageContextWrapperError::kPageUnsafeError:
+    case PageContextWrapperError::kScreenshotError:
+    case PageContextWrapperError::kAPCError:
+    case PageContextWrapperError::kPDFDataError:
+      return IOSFallbackInnerTextCaptureStatus::kOtherError;
+  }
+  NOTREACHED();
 }
 
 }  // namespace
@@ -188,7 +319,9 @@ void ClientSideDetectionHostIOS::GetInnerText(HostInnerTextCallback callback,
   }
 
   if (pending_inner_text_callback_) {
+    RecordFallbackCancelledIfInFlight();
     inner_text_weak_factory_.InvalidateWeakPtrs();
+    page_context_wrapper_ = nil;
     std::move(pending_inner_text_callback_).Run("");
   }
   pending_inner_text_callback_ = std::move(callback);
@@ -203,52 +336,44 @@ void ClientSideDetectionHostIOS::GetInnerText(HostInnerTextCallback callback,
         if (!weak_host) {
           return;
         }
-        std::string inner_text;
-        std::optional<std::string> tab_screenshot;
-        std::optional<MultimodalScreenshotCaptureStatus> screenshot_status;
-        if (response.has_value() && response.value()) {
-          if (response.value()->has_inner_text()) {
-            inner_text = std::move(*response.value()->mutable_inner_text());
+        // `PageContextWrapper` drops both fields whenever either requested task
+        // fails, so retry once with the surviving single task when multimodal
+        // screenshot capture is enabled, leaving shared errors (e.g.,
+        // `kForceDetachError`, `kTimeout`) unchanged.
+        if (should_capture_screenshot && !response.has_value() &&
+            weak_host->web_state_) {
+          if (response.error() == PageContextWrapperError::kInnerTextError) {
+            weak_host->CaptureFallbackScreenshot(start_time);
+            return;
           }
-          if (should_capture_screenshot) {
-            if (!response.value()->has_tab_screenshot()) {
-              screenshot_status =
-                  MultimodalScreenshotCaptureStatus::kSnapshotMissing;
-            } else {
-              std::string decoded_screenshot;
-              if (base::Base64Decode(response.value()->tab_screenshot(),
-                                     &decoded_screenshot) &&
-                  !decoded_screenshot.empty()) {
-                tab_screenshot = std::move(decoded_screenshot);
-                screenshot_status = MultimodalScreenshotCaptureStatus::kSuccess;
-              } else {
-                screenshot_status =
-                    MultimodalScreenshotCaptureStatus::kBase64DecodeFailed;
-              }
-            }
+          if (response.error() == PageContextWrapperError::kScreenshotError) {
+            weak_host->CaptureFallbackInnerText(start_time);
+            return;
           }
-        } else if (should_capture_screenshot) {
-          screenshot_status =
-              MultimodalScreenshotCaptureStatus::kPageContextFailed;
         }
-        weak_host->OnInnerTextExtracted(
-            should_capture_screenshot, start_time, std::move(inner_text),
-            std::move(tab_screenshot), screenshot_status);
+        std::string inner_text;
+        if (response.has_value() && response.value() &&
+            response.value()->has_inner_text()) {
+          inner_text = std::move(*response.value()->mutable_inner_text());
+        }
+        std::optional<DecodedScreenshotResult> screenshot_result;
+        if (should_capture_screenshot) {
+          screenshot_result = ExtractTabScreenshot(response);
+        }
+        weak_host->OnPageContextExtracted(should_capture_screenshot, start_time,
+                                          std::move(inner_text),
+                                          std::move(screenshot_result));
       },
       inner_text_weak_factory_.GetWeakPtr(), should_capture_screenshot,
       start_time);
-  // Disable `block_unsafe_pages` so Safe Browsing still extracts inner text
-  // (and multimodal screenshots) on pages with bypassed SSL or Safe Browsing
-  // warnings, matching Desktop and Android.
-  page_context_wrapper_ = page_context_wrapper_factory_->Create(
-      web_state_,
-      PageContextWrapperConfigBuilder().SetBlockUnsafePages(false).Build(),
+  // Hold a local strong reference so synchronous early-failure callbacks that
+  // clear `page_context_wrapper_` cannot release `wrapper` mid-call.
+  PageContextWrapper* wrapper = CreateConfiguredPageContextWrapper(
+      web_state_, *page_context_wrapper_factory_,
+      /*should_get_inner_text=*/true, should_capture_screenshot,
       std::move(completion_callback));
-  [page_context_wrapper_ setShouldGetInnerText:YES];
-  if (should_capture_screenshot) {
-    [page_context_wrapper_ setShouldGetSnapshot:YES];
-  }
-  [page_context_wrapper_ populatePageContextFieldsAsync];
+  page_context_wrapper_ = wrapper;
+  [wrapper populatePageContextFieldsAsync];
 }
 
 std::string ClientSideDetectionHostIOS::GetPageTitle() const {
@@ -381,6 +506,7 @@ void ClientSideDetectionHostIOS::CancelPendingRequests() {
   is_preclassifying_ = false;
   set_is_classifying(false);
   set_is_csd_running(false);
+  RecordFallbackCancelledIfInFlight();
   inner_text_weak_factory_.InvalidateWeakPtrs();
   pending_inner_text_callback_.Reset();
   intelligent_scan_tab_screenshot_.reset();
@@ -1155,15 +1281,25 @@ ClientSideDetectionHostIOS::DetermineVisualFeaturesExtraction() {
   return can_extract_visual_features_result;
 }
 
-void ClientSideDetectionHostIOS::OnInnerTextExtracted(
+void ClientSideDetectionHostIOS::OnPageContextExtracted(
     bool should_capture_screenshot,
     base::TimeTicks start_time,
     std::string inner_text,
-    std::optional<std::string> tab_screenshot,
-    std::optional<MultimodalScreenshotCaptureStatus> screenshot_status) {
+    std::optional<DecodedScreenshotResult> screenshot_result) {
   page_context_wrapper_ = nil;
-  intelligent_scan_tab_screenshot_ = std::move(tab_screenshot);
-  intelligent_scan_screenshot_capture_status_ = screenshot_status;
+  if (screenshot_result.has_value()) {
+    if (screenshot_result->has_value()) {
+      intelligent_scan_tab_screenshot_ = std::move(**screenshot_result);
+      intelligent_scan_screenshot_capture_status_ =
+          MultimodalScreenshotCaptureStatus::kSuccess;
+    } else {
+      intelligent_scan_tab_screenshot_.reset();
+      intelligent_scan_screenshot_capture_status_ = screenshot_result->error();
+    }
+  } else {
+    intelligent_scan_tab_screenshot_.reset();
+    intelligent_scan_screenshot_capture_status_.reset();
+  }
 
   if (!pending_inner_text_callback_) {
     return;
@@ -1175,5 +1311,104 @@ void ClientSideDetectionHostIOS::OnInnerTextExtracted(
            should_capture_screenshot ? "WithScreenshot" : "WithoutScreenshot"}),
       tick_clock()->NowTicks() - start_time);
   std::move(pending_inner_text_callback_).Run(std::move(inner_text));
+}
+
+void ClientSideDetectionHostIOS::CaptureFallbackScreenshot(
+    base::TimeTicks primary_start_time) {
+  CHECK(web_state_);
+  in_flight_fallback_type_ = InFlightFallbackType::kScreenshot;
+  const base::TimeTicks fallback_start_time = tick_clock()->NowTicks();
+  auto fallback_callback = base::BindOnce(
+      [](base::WeakPtr<ClientSideDetectionHostIOS> weak_host,
+         base::TimeTicks primary_start_time,
+         base::TimeTicks fallback_start_time,
+         PageContextWrapperCallbackResponse response) {
+        if (!weak_host) {
+          return;
+        }
+        weak_host->in_flight_fallback_type_ = InFlightFallbackType::kNone;
+        DecodedScreenshotResult screenshot_result =
+            ExtractTabScreenshot(response);
+        base::UmaHistogramEnumeration(
+            "SBClientPhishing.iOS.FallbackScreenshotCaptureStatus",
+            ToFallbackScreenshotCaptureStatus(response, screenshot_result));
+        base::UmaHistogramTimes(
+            "SBClientPhishing.iOS.FallbackScreenshotCaptureLatency",
+            weak_host->tick_clock()->NowTicks() - fallback_start_time);
+        weak_host->OnPageContextExtracted(
+            /*should_capture_screenshot=*/true, primary_start_time,
+            /*inner_text=*/"", std::move(screenshot_result));
+      },
+      inner_text_weak_factory_.GetWeakPtr(), primary_start_time,
+      fallback_start_time);
+  // Hold a local strong reference so synchronous early-failure callbacks that
+  // clear `page_context_wrapper_` cannot release `wrapper` mid-call.
+  PageContextWrapper* wrapper = CreateConfiguredPageContextWrapper(
+      web_state_, *page_context_wrapper_factory_,
+      /*should_get_inner_text=*/false, /*should_get_snapshot=*/true,
+      std::move(fallback_callback));
+  page_context_wrapper_ = wrapper;
+  [wrapper populatePageContextFieldsAsync];
+}
+
+void ClientSideDetectionHostIOS::CaptureFallbackInnerText(
+    base::TimeTicks primary_start_time) {
+  CHECK(web_state_);
+  in_flight_fallback_type_ = InFlightFallbackType::kInnerText;
+  const base::TimeTicks fallback_start_time = tick_clock()->NowTicks();
+  auto fallback_callback = base::BindOnce(
+      [](base::WeakPtr<ClientSideDetectionHostIOS> weak_host,
+         base::TimeTicks primary_start_time,
+         base::TimeTicks fallback_start_time,
+         PageContextWrapperCallbackResponse response) {
+        if (!weak_host) {
+          return;
+        }
+        weak_host->in_flight_fallback_type_ = InFlightFallbackType::kNone;
+        std::string inner_text;
+        if (response.has_value() && response.value() &&
+            response.value()->has_inner_text()) {
+          inner_text = std::move(*response.value()->mutable_inner_text());
+        }
+        base::UmaHistogramEnumeration(
+            "SBClientPhishing.iOS.FallbackInnerTextCaptureStatus",
+            ToFallbackInnerTextCaptureStatus(response, inner_text));
+        base::UmaHistogramTimes(
+            "SBClientPhishing.iOS.FallbackInnerTextCaptureLatency",
+            weak_host->tick_clock()->NowTicks() - fallback_start_time);
+        weak_host->OnPageContextExtracted(
+            /*should_capture_screenshot=*/true, primary_start_time,
+            std::move(inner_text),
+            base::unexpected(
+                MultimodalScreenshotCaptureStatus::kPageContextFailed));
+      },
+      inner_text_weak_factory_.GetWeakPtr(), primary_start_time,
+      fallback_start_time);
+  // Hold a local strong reference so synchronous early-failure callbacks that
+  // clear `page_context_wrapper_` cannot release `wrapper` mid-call.
+  PageContextWrapper* wrapper = CreateConfiguredPageContextWrapper(
+      web_state_, *page_context_wrapper_factory_,
+      /*should_get_inner_text=*/true, /*should_get_snapshot=*/false,
+      std::move(fallback_callback));
+  page_context_wrapper_ = wrapper;
+  [wrapper populatePageContextFieldsAsync];
+}
+
+void ClientSideDetectionHostIOS::RecordFallbackCancelledIfInFlight() {
+  switch (in_flight_fallback_type_) {
+    case InFlightFallbackType::kNone:
+      return;
+    case InFlightFallbackType::kScreenshot:
+      base::UmaHistogramEnumeration(
+          "SBClientPhishing.iOS.FallbackScreenshotCaptureStatus",
+          IOSFallbackScreenshotCaptureStatus::kCancelled);
+      break;
+    case InFlightFallbackType::kInnerText:
+      base::UmaHistogramEnumeration(
+          "SBClientPhishing.iOS.FallbackInnerTextCaptureStatus",
+          IOSFallbackInnerTextCaptureStatus::kCancelled);
+      break;
+  }
+  in_flight_fallback_type_ = InFlightFallbackType::kNone;
 }
 }  // namespace safe_browsing

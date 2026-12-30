@@ -304,6 +304,14 @@ class ClientSideDetectionHostIOSTest : public PlatformTest {
     [wrapper completeWithPageContext:std::move(page_context)];
   }
 
+  void CompleteWithTabScreenshot(FakePageContextWrapper* wrapper,
+                                 const std::string& tab_screenshot) {
+    auto page_context =
+        std::make_unique<optimization_guide::proto::PageContext>();
+    page_context->set_tab_screenshot(tab_screenshot);
+    [wrapper completeWithPageContext:std::move(page_context)];
+  }
+
   std::unique_ptr<ClientSideDetectionHostIOS> CreateHost(
       safe_browsing::IntelligentScanDelegate* intelligent_scan_delegate =
           nullptr) {
@@ -4927,7 +4935,7 @@ TEST_F(ClientSideDetectionHostIOSTest,
       "SBClientPhishing.Multimodal.ScreenshotCaptureSize", 0);
 }
 
-// Tests that when `PageContextWrapper` fails with an error when
+// Tests that when `PageContextWrapper` fails with a non-retried error when
 // `kClientSideDetectionServerModelMultimodal` is enabled, `kPageContextFailed`
 // is recorded.
 TEST_F(ClientSideDetectionHostIOSTest,
@@ -4966,7 +4974,7 @@ TEST_F(ClientSideDetectionHostIOSTest,
   ASSERT_NE(fake_page_context_wrapper_factory_.last_wrapper(), nil);
   task_environment_.FastForwardBy(base::Milliseconds(80));
   [fake_page_context_wrapper_factory_.last_wrapper()
-      completeWithError:PageContextWrapperError::kScreenshotError];
+      completeWithError:PageContextWrapperError::kTimeout];
 
   EXPECT_FALSE(
       host->last_intelligent_scan_tab_screenshot_for_testing().has_value());
@@ -4980,6 +4988,772 @@ TEST_F(ClientSideDetectionHostIOSTest,
       base::Milliseconds(80), 1);
   histogram_tester_.ExpectTotalCount(
       "SBClientPhishing.iOS.PageContextCaptureLatency.WithoutScreenshot", 0);
+}
+
+// Tests that when primary `PageContextWrapper` extraction fails with
+// `kInnerTextError` while `kClientSideDetectionServerModelMultimodal` is
+// enabled, `ClientSideDetectionHostIOS` falls back to a snapshot-only
+// `PageContextWrapper` request, passes the screenshot to
+// `StartIntelligentScan`, and records fallback success/latency histograms.
+TEST_F(ClientSideDetectionHostIOSTest,
+       IntelligentScanInnerTextErrorFallsBackToSnapshotOnlyScreenshot) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeature(
+      safe_browsing::kClientSideDetectionServerModelMultimodal);
+  profile_->GetPrefs()->SetBoolean(prefs::kSafeBrowsingEnhanced, true);
+
+  MockIntelligentScanDelegate mock_delegate;
+  std::unique_ptr<ClientSideDetectionHostIOS> host = CreateHost(&mock_delegate);
+
+  EXPECT_CALL(mock_service_, ClassifyPhishingThroughThresholds(testing::_))
+      .WillOnce([](safe_browsing::ClientPhishingRequest* verdict) {
+        verdict->set_is_phishing(false);
+        verdict->set_client_side_detection_type(
+            safe_browsing::ClientSideDetectionType::FORCE_REQUEST);
+      });
+
+  EXPECT_CALL(mock_delegate, ShouldRequestIntelligentScan(testing::_))
+      .WillOnce(testing::Return(true));
+  EXPECT_CALL(mock_delegate, GetIntelligentScanModelType(true))
+      .WillOnce(testing::Return(
+          safe_browsing::IntelligentScanDelegate::ModelType::kServerSide));
+  EXPECT_CALL(mock_delegate, IsAtIntelligentScanQuota())
+      .WillOnce(testing::Return(false));
+  EXPECT_CALL(mock_delegate, StartIntelligentScan(testing::_, testing::_,
+                                                  testing::_, testing::_))
+      .WillOnce(
+          [](std::string rendered_texts, std::string url,
+             std::optional<std::string> tab_screenshot,
+             safe_browsing::IntelligentScanDelegate::IntelligentScanDoneCallback
+                 callback) {
+            EXPECT_TRUE(rendered_texts.empty());
+            EXPECT_EQ(url, GURL(kPhishingUrl).spec());
+            EXPECT_EQ(tab_screenshot, kTestScreenshotPngBytes);
+            std::move(callback).Run(
+                safe_browsing::IntelligentScanDelegate::IntelligentScanResult::
+                    Success("ExampleBrand", "ExampleIntent", 1000,
+                            safe_browsing::IntelligentScanDelegate::ModelType::
+                                kServerSide,
+                            0.9f));
+            return base::UnguessableToken::Create();
+          });
+  EXPECT_CALL(mock_service_, SendClientReportPhishingRequest(
+                                 testing::_, testing::_, testing::_))
+      .Times(1);
+
+  host->OnVisualClassificationDoneForTesting(GURL(kPhishingUrl), {0.1, 0.2});
+
+  FakePageContextWrapper* primary_wrapper =
+      fake_page_context_wrapper_factory_.last_wrapper();
+  ASSERT_NE(primary_wrapper, nil);
+  EXPECT_TRUE(primary_wrapper.populateCalled);
+  EXPECT_TRUE(primary_wrapper.shouldGetInnerText);
+  EXPECT_TRUE(primary_wrapper.shouldGetSnapshot);
+
+  task_environment_.FastForwardBy(base::Milliseconds(80));
+  [primary_wrapper completeWithError:PageContextWrapperError::kInnerTextError];
+
+  FakePageContextWrapper* fallback_wrapper =
+      fake_page_context_wrapper_factory_.last_wrapper();
+  ASSERT_NE(fallback_wrapper, nil);
+  ASSERT_NE(fallback_wrapper, primary_wrapper);
+  EXPECT_TRUE(fallback_wrapper.populateCalled);
+  EXPECT_FALSE(fallback_wrapper.shouldGetInnerText);
+  EXPECT_TRUE(fallback_wrapper.shouldGetSnapshot);
+  EXPECT_FALSE(fallback_wrapper.config.block_unsafe_pages());
+
+  task_environment_.FastForwardBy(base::Milliseconds(35));
+  CompleteWithTabScreenshot(fallback_wrapper,
+                            base::Base64Encode(kTestScreenshotPngBytes));
+
+  ASSERT_TRUE(
+      host->last_intelligent_scan_tab_screenshot_for_testing().has_value());
+  EXPECT_EQ(*host->last_intelligent_scan_tab_screenshot_for_testing(),
+            kTestScreenshotPngBytes);
+  histogram_tester_.ExpectUniqueSample(
+      "SBClientPhishing.Multimodal.ScreenshotCaptureStatus",
+      MultimodalScreenshotCaptureStatus::kSuccess, 1);
+  histogram_tester_.ExpectUniqueSample(
+      "SBClientPhishing.Multimodal.ScreenshotCaptureSize",
+      std::string(kTestScreenshotPngBytes).size(), 1);
+  histogram_tester_.ExpectUniqueTimeSample(
+      "SBClientPhishing.iOS.PageContextCaptureLatency.WithScreenshot",
+      base::Milliseconds(115), 1);
+  histogram_tester_.ExpectUniqueSample(
+      "SBClientPhishing.iOS.FallbackScreenshotCaptureStatus",
+      IOSFallbackScreenshotCaptureStatus::kSuccess, 1);
+  histogram_tester_.ExpectUniqueTimeSample(
+      "SBClientPhishing.iOS.FallbackScreenshotCaptureLatency",
+      base::Milliseconds(35), 1);
+}
+
+// Tests that when the snapshot-only fallback `PageContextWrapper` request
+// fails, both the overall `kPageContextFailed` status and the specific fallback
+// failure status and latency histograms are recorded.
+TEST_F(ClientSideDetectionHostIOSTest,
+       IntelligentScanInnerTextErrorFallbackFailureRecordsDetailedStatus) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeature(
+      safe_browsing::kClientSideDetectionServerModelMultimodal);
+  profile_->GetPrefs()->SetBoolean(prefs::kSafeBrowsingEnhanced, true);
+
+  MockIntelligentScanDelegate mock_delegate;
+  std::unique_ptr<ClientSideDetectionHostIOS> host = CreateHost(&mock_delegate);
+
+  EXPECT_CALL(mock_service_, ClassifyPhishingThroughThresholds(testing::_))
+      .WillOnce([](safe_browsing::ClientPhishingRequest* verdict) {
+        verdict->set_is_phishing(false);
+        verdict->set_client_side_detection_type(
+            safe_browsing::ClientSideDetectionType::FORCE_REQUEST);
+      });
+
+  EXPECT_CALL(mock_delegate, ShouldRequestIntelligentScan(testing::_))
+      .WillOnce(testing::Return(true));
+  EXPECT_CALL(mock_delegate, GetIntelligentScanModelType(true))
+      .WillOnce(testing::Return(
+          safe_browsing::IntelligentScanDelegate::ModelType::kServerSide));
+  EXPECT_CALL(mock_delegate, IsAtIntelligentScanQuota())
+      .WillOnce(testing::Return(false));
+  EXPECT_CALL(mock_delegate, StartIntelligentScan(testing::_, testing::_,
+                                                  testing::_, testing::_))
+      .Times(0);
+  EXPECT_CALL(mock_service_, SendClientReportPhishingRequest(
+                                 testing::_, testing::_, testing::_))
+      .Times(1);
+
+  host->OnVisualClassificationDoneForTesting(GURL(kPhishingUrl), {0.1, 0.2});
+
+  FakePageContextWrapper* primary_wrapper =
+      fake_page_context_wrapper_factory_.last_wrapper();
+  ASSERT_NE(primary_wrapper, nil);
+  task_environment_.FastForwardBy(base::Milliseconds(50));
+  [primary_wrapper completeWithError:PageContextWrapperError::kInnerTextError];
+
+  FakePageContextWrapper* fallback_wrapper =
+      fake_page_context_wrapper_factory_.last_wrapper();
+  ASSERT_NE(fallback_wrapper, nil);
+  ASSERT_NE(fallback_wrapper, primary_wrapper);
+
+  task_environment_.FastForwardBy(base::Milliseconds(25));
+  [fallback_wrapper
+      completeWithError:PageContextWrapperError::kScreenshotError];
+
+  EXPECT_FALSE(
+      host->last_intelligent_scan_tab_screenshot_for_testing().has_value());
+  histogram_tester_.ExpectUniqueSample(
+      "SBClientPhishing.Multimodal.ScreenshotCaptureStatus",
+      MultimodalScreenshotCaptureStatus::kPageContextFailed, 1);
+  histogram_tester_.ExpectTotalCount(
+      "SBClientPhishing.Multimodal.ScreenshotCaptureSize", 0);
+  histogram_tester_.ExpectUniqueTimeSample(
+      "SBClientPhishing.iOS.PageContextCaptureLatency.WithScreenshot",
+      base::Milliseconds(75), 1);
+  histogram_tester_.ExpectUniqueSample(
+      "SBClientPhishing.iOS.FallbackScreenshotCaptureStatus",
+      IOSFallbackScreenshotCaptureStatus::kScreenshotError, 1);
+  histogram_tester_.ExpectUniqueTimeSample(
+      "SBClientPhishing.iOS.FallbackScreenshotCaptureLatency",
+      base::Milliseconds(25), 1);
+}
+
+// Tests that `kInnerTextError` does not trigger a fallback screenshot request
+// when `kClientSideDetectionServerModelMultimodal` is disabled.
+TEST_F(ClientSideDetectionHostIOSTest,
+       IntelligentScanInnerTextErrorDoesNotRetryWhenMultimodalDisabled) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(
+      safe_browsing::kClientSideDetectionServerModelMultimodal);
+
+  std::unique_ptr<ClientSideDetectionHostIOS> host = CreateHost();
+
+  base::test::TestFuture<std::string> future;
+  host->GetInnerText(future.GetCallback(), InnerTextPurpose::kIntelligentScan);
+  FakePageContextWrapper* primary_wrapper =
+      fake_page_context_wrapper_factory_.last_wrapper();
+  ASSERT_NE(primary_wrapper, nil);
+  EXPECT_FALSE(primary_wrapper.shouldGetSnapshot);
+
+  [primary_wrapper completeWithError:PageContextWrapperError::kInnerTextError];
+  EXPECT_EQ(fake_page_context_wrapper_factory_.last_wrapper(), primary_wrapper);
+  EXPECT_EQ(future.Get(), "");
+  histogram_tester_.ExpectTotalCount(
+      "SBClientPhishing.iOS.FallbackScreenshotCaptureStatus", 0);
+  histogram_tester_.ExpectTotalCount(
+      "SBClientPhishing.iOS.FallbackScreenshotCaptureLatency", 0);
+  histogram_tester_.ExpectTotalCount(
+      "SBClientPhishing.iOS.FallbackInnerTextCaptureStatus", 0);
+  histogram_tester_.ExpectTotalCount(
+      "SBClientPhishing.iOS.FallbackInnerTextCaptureLatency", 0);
+}
+
+// Tests that shared/non-retried errors such as `kForceDetachError` do not
+// trigger either fallback request even when multimodal capture is enabled.
+TEST_F(ClientSideDetectionHostIOSTest,
+       IntelligentScanForceDetachErrorDoesNotTriggerFallback) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeature(
+      safe_browsing::kClientSideDetectionServerModelMultimodal);
+
+  std::unique_ptr<ClientSideDetectionHostIOS> host = CreateHost();
+
+  base::test::TestFuture<std::string> future;
+  host->GetInnerText(future.GetCallback(), InnerTextPurpose::kIntelligentScan);
+  FakePageContextWrapper* primary_wrapper =
+      fake_page_context_wrapper_factory_.last_wrapper();
+  ASSERT_NE(primary_wrapper, nil);
+  EXPECT_TRUE(primary_wrapper.shouldGetSnapshot);
+
+  [primary_wrapper
+      completeWithError:PageContextWrapperError::kForceDetachError];
+  EXPECT_EQ(fake_page_context_wrapper_factory_.last_wrapper(), primary_wrapper);
+  EXPECT_EQ(future.Get(), "");
+  EXPECT_EQ(intelligent_scan_screenshot_capture_status(host.get()),
+            MultimodalScreenshotCaptureStatus::kPageContextFailed);
+  histogram_tester_.ExpectTotalCount(
+      "SBClientPhishing.iOS.FallbackScreenshotCaptureStatus", 0);
+  histogram_tester_.ExpectTotalCount(
+      "SBClientPhishing.iOS.FallbackScreenshotCaptureLatency", 0);
+  histogram_tester_.ExpectTotalCount(
+      "SBClientPhishing.iOS.FallbackInnerTextCaptureStatus", 0);
+  histogram_tester_.ExpectTotalCount(
+      "SBClientPhishing.iOS.FallbackInnerTextCaptureLatency", 0);
+}
+
+// Tests that cancelling pending requests while the fallback screenshot request
+// is in flight records `kCancelled`, clears `page_context_wrapper_`, and
+// ignores any subsequent callback from the stale wrapper.
+TEST_F(ClientSideDetectionHostIOSTest,
+       CancelPendingRequestsDuringFallbackScreenshotRecordsCancelled) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeature(
+      safe_browsing::kClientSideDetectionServerModelMultimodal);
+
+  std::unique_ptr<ClientSideDetectionHostIOS> host = CreateHost();
+
+  base::test::TestFuture<std::string> future;
+  host->GetInnerText(future.GetCallback(), InnerTextPurpose::kIntelligentScan);
+  FakePageContextWrapper* primary_wrapper =
+      fake_page_context_wrapper_factory_.last_wrapper();
+  ASSERT_NE(primary_wrapper, nil);
+
+  [primary_wrapper completeWithError:PageContextWrapperError::kInnerTextError];
+  FakePageContextWrapper* fallback_wrapper =
+      fake_page_context_wrapper_factory_.last_wrapper();
+  ASSERT_NE(fallback_wrapper, nil);
+  ASSERT_NE(fallback_wrapper, primary_wrapper);
+
+  host->CancelPendingRequests();
+  EXPECT_EQ(page_context_wrapper(host.get()), nil);
+  EXPECT_FALSE(future.IsReady());
+
+  CompleteWithTabScreenshot(fallback_wrapper,
+                            base::Base64Encode(kTestScreenshotPngBytes));
+  EXPECT_FALSE(future.IsReady());
+  EXPECT_FALSE(intelligent_scan_tab_screenshot(host.get()).has_value());
+  EXPECT_FALSE(
+      intelligent_scan_screenshot_capture_status(host.get()).has_value());
+  histogram_tester_.ExpectUniqueSample(
+      "SBClientPhishing.iOS.FallbackScreenshotCaptureStatus",
+      IOSFallbackScreenshotCaptureStatus::kCancelled, 1);
+  histogram_tester_.ExpectTotalCount(
+      "SBClientPhishing.iOS.FallbackScreenshotCaptureLatency", 0);
+  histogram_tester_.ExpectTotalCount(
+      "SBClientPhishing.iOS.PageContextCaptureLatency.WithScreenshot", 0);
+}
+
+// Tests that starting a new `GetInnerText()` call while a fallback screenshot
+// request is in flight cancels the first request, records `kCancelled`, runs
+// the first callback with "", and proceeds with the second request.
+TEST_F(ClientSideDetectionHostIOSTest,
+       OverlappingGetInnerTextDuringFallbackScreenshotRecordsCancelled) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeature(
+      safe_browsing::kClientSideDetectionServerModelMultimodal);
+
+  std::unique_ptr<ClientSideDetectionHostIOS> host = CreateHost();
+
+  base::test::TestFuture<std::string> first_future;
+  host->GetInnerText(first_future.GetCallback(),
+                     InnerTextPurpose::kIntelligentScan);
+  FakePageContextWrapper* first_primary =
+      fake_page_context_wrapper_factory_.last_wrapper();
+  ASSERT_NE(first_primary, nil);
+
+  [first_primary completeWithError:PageContextWrapperError::kInnerTextError];
+  FakePageContextWrapper* first_fallback =
+      fake_page_context_wrapper_factory_.last_wrapper();
+  ASSERT_NE(first_fallback, nil);
+  ASSERT_NE(first_fallback, first_primary);
+
+  base::test::TestFuture<std::string> second_future;
+  host->GetInnerText(second_future.GetCallback(),
+                     InnerTextPurpose::kIntelligentScan);
+  EXPECT_EQ(first_future.Get(), "");
+  FakePageContextWrapper* second_primary =
+      fake_page_context_wrapper_factory_.last_wrapper();
+  ASSERT_NE(second_primary, nil);
+  ASSERT_NE(second_primary, first_fallback);
+
+  // Stale completion of the cancelled fallback wrapper is ignored.
+  CompleteWithTabScreenshot(first_fallback,
+                            base::Base64Encode(kTestScreenshotPngBytes));
+  EXPECT_FALSE(second_future.IsReady());
+  EXPECT_FALSE(intelligent_scan_tab_screenshot(host.get()).has_value());
+
+  histogram_tester_.ExpectUniqueSample(
+      "SBClientPhishing.iOS.FallbackScreenshotCaptureStatus",
+      IOSFallbackScreenshotCaptureStatus::kCancelled, 1);
+  histogram_tester_.ExpectTotalCount(
+      "SBClientPhishing.iOS.FallbackScreenshotCaptureLatency", 0);
+  histogram_tester_.ExpectTotalCount(
+      "SBClientPhishing.iOS.PageContextCaptureLatency.WithScreenshot", 0);
+
+  CompleteWithInnerTextAndTabScreenshot(
+      second_primary, kTestInnerText,
+      base::Base64Encode(kTestScreenshotPngBytes));
+  EXPECT_EQ(second_future.Get(), kTestInnerText);
+  EXPECT_EQ(intelligent_scan_tab_screenshot(host.get()),
+            kTestScreenshotPngBytes);
+  histogram_tester_.ExpectUniqueSample(
+      "SBClientPhishing.iOS.FallbackScreenshotCaptureStatus",
+      IOSFallbackScreenshotCaptureStatus::kCancelled, 1);
+  histogram_tester_.ExpectTotalCount(
+      "SBClientPhishing.iOS.PageContextCaptureLatency.WithScreenshot", 1);
+}
+
+// Tests that all remaining `ToFallbackScreenshotCaptureStatus` branches map
+// fallback `PageContextWrapper` outcomes to the expected enum buckets.
+TEST_F(ClientSideDetectionHostIOSTest,
+       FallbackScreenshotCaptureStatusMappingCoversAllBranches) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeature(
+      safe_browsing::kClientSideDetectionServerModelMultimodal);
+
+  std::unique_ptr<ClientSideDetectionHostIOS> host = CreateHost();
+
+  auto run_fallback_with_action =
+      [&](void (^complete_fallback)(FakePageContextWrapper*)) {
+        base::test::TestFuture<std::string> future;
+        host->GetInnerText(future.GetCallback(),
+                           InnerTextPurpose::kIntelligentScan);
+        FakePageContextWrapper* primary_wrapper =
+            fake_page_context_wrapper_factory_.last_wrapper();
+        ASSERT_NE(primary_wrapper, nil);
+        [primary_wrapper
+            completeWithError:PageContextWrapperError::kInnerTextError];
+        FakePageContextWrapper* fallback_wrapper =
+            fake_page_context_wrapper_factory_.last_wrapper();
+        ASSERT_NE(fallback_wrapper, nil);
+        ASSERT_NE(fallback_wrapper, primary_wrapper);
+        complete_fallback(fallback_wrapper);
+        EXPECT_EQ(future.Get(), "");
+      };
+
+  run_fallback_with_action(^(FakePageContextWrapper* fallback) {
+    [fallback completeWithEmptyPageContext];
+  });
+  run_fallback_with_action(^(FakePageContextWrapper* fallback) {
+    CompleteWithTabScreenshot(fallback, "not_valid_base64!");
+  });
+  run_fallback_with_action(^(FakePageContextWrapper* fallback) {
+    [fallback completeWithError:PageContextWrapperError::kForceDetachError];
+  });
+  run_fallback_with_action(^(FakePageContextWrapper* fallback) {
+    [fallback completeWithError:PageContextWrapperError::kTimeout];
+  });
+  run_fallback_with_action(^(FakePageContextWrapper* fallback) {
+    [fallback
+        completeWithError:PageContextWrapperError::kPageNotExtractableError];
+  });
+  run_fallback_with_action(^(FakePageContextWrapper* fallback) {
+    [fallback completeWithError:PageContextWrapperError::kGenericError];
+  });
+  run_fallback_with_action(^(FakePageContextWrapper* fallback) {
+    [fallback completeWithError:PageContextWrapperError::kPageUnsafeError];
+  });
+  run_fallback_with_action(^(FakePageContextWrapper* fallback) {
+    [fallback completeWithError:PageContextWrapperError::kAPCError];
+  });
+  run_fallback_with_action(^(FakePageContextWrapper* fallback) {
+    [fallback completeWithError:PageContextWrapperError::kPDFDataError];
+  });
+  run_fallback_with_action(^(FakePageContextWrapper* fallback) {
+    [fallback completeWithError:PageContextWrapperError::kInnerTextError];
+  });
+
+  EXPECT_THAT(
+      histogram_tester_.GetAllSamples(
+          "SBClientPhishing.iOS.FallbackScreenshotCaptureStatus"),
+      testing::UnorderedElementsAre(
+          base::Bucket(IOSFallbackScreenshotCaptureStatus::kSnapshotMissing, 1),
+          base::Bucket(IOSFallbackScreenshotCaptureStatus::kBase64DecodeFailed,
+                       1),
+          base::Bucket(IOSFallbackScreenshotCaptureStatus::kForceDetachError,
+                       1),
+          base::Bucket(IOSFallbackScreenshotCaptureStatus::kTimeout, 1),
+          base::Bucket(
+              IOSFallbackScreenshotCaptureStatus::kPageNotExtractableError, 1),
+          base::Bucket(IOSFallbackScreenshotCaptureStatus::kGenericError, 1),
+          base::Bucket(IOSFallbackScreenshotCaptureStatus::kOtherError, 4)));
+}
+
+// Tests that when primary `PageContextWrapper` extraction fails with
+// `kScreenshotError` while `kClientSideDetectionServerModelMultimodal` is
+// enabled, `ClientSideDetectionHostIOS` falls back to an inner-text-only
+// `PageContextWrapper` request, passes the inner text (without screenshot) to
+// `StartIntelligentScan`, and records fallback success/latency histograms.
+TEST_F(ClientSideDetectionHostIOSTest,
+       IntelligentScanScreenshotErrorFallsBackToInnerTextOnly) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeature(
+      safe_browsing::kClientSideDetectionServerModelMultimodal);
+  profile_->GetPrefs()->SetBoolean(prefs::kSafeBrowsingEnhanced, true);
+
+  MockIntelligentScanDelegate mock_delegate;
+  std::unique_ptr<ClientSideDetectionHostIOS> host = CreateHost(&mock_delegate);
+
+  EXPECT_CALL(mock_service_, ClassifyPhishingThroughThresholds(testing::_))
+      .WillOnce([](safe_browsing::ClientPhishingRequest* verdict) {
+        verdict->set_is_phishing(false);
+        verdict->set_client_side_detection_type(
+            safe_browsing::ClientSideDetectionType::FORCE_REQUEST);
+      });
+
+  EXPECT_CALL(mock_delegate, ShouldRequestIntelligentScan(testing::_))
+      .WillOnce(testing::Return(true));
+  EXPECT_CALL(mock_delegate, GetIntelligentScanModelType(true))
+      .WillOnce(testing::Return(
+          safe_browsing::IntelligentScanDelegate::ModelType::kServerSide));
+  EXPECT_CALL(mock_delegate, IsAtIntelligentScanQuota())
+      .WillOnce(testing::Return(false));
+  EXPECT_CALL(mock_delegate, StartIntelligentScan(testing::_, testing::_,
+                                                  testing::_, testing::_))
+      .WillOnce(
+          [](std::string rendered_texts, std::string url,
+             std::optional<std::string> tab_screenshot,
+             safe_browsing::IntelligentScanDelegate::IntelligentScanDoneCallback
+                 callback) {
+            EXPECT_EQ(rendered_texts, kTestInnerText);
+            EXPECT_EQ(url, GURL(kPhishingUrl).spec());
+            EXPECT_FALSE(tab_screenshot.has_value());
+            std::move(callback).Run(
+                safe_browsing::IntelligentScanDelegate::IntelligentScanResult::
+                    Success("ExampleBrand", "ExampleIntent", 1000,
+                            safe_browsing::IntelligentScanDelegate::ModelType::
+                                kServerSide,
+                            0.9f));
+            return base::UnguessableToken::Create();
+          });
+  EXPECT_CALL(mock_service_, SendClientReportPhishingRequest(
+                                 testing::_, testing::_, testing::_))
+      .Times(1);
+
+  host->OnVisualClassificationDoneForTesting(GURL(kPhishingUrl), {0.1, 0.2});
+
+  FakePageContextWrapper* primary_wrapper =
+      fake_page_context_wrapper_factory_.last_wrapper();
+  ASSERT_NE(primary_wrapper, nil);
+  EXPECT_TRUE(primary_wrapper.populateCalled);
+  EXPECT_TRUE(primary_wrapper.shouldGetInnerText);
+  EXPECT_TRUE(primary_wrapper.shouldGetSnapshot);
+
+  task_environment_.FastForwardBy(base::Milliseconds(80));
+  [primary_wrapper completeWithError:PageContextWrapperError::kScreenshotError];
+
+  FakePageContextWrapper* fallback_wrapper =
+      fake_page_context_wrapper_factory_.last_wrapper();
+  ASSERT_NE(fallback_wrapper, nil);
+  ASSERT_NE(fallback_wrapper, primary_wrapper);
+  EXPECT_TRUE(fallback_wrapper.populateCalled);
+  EXPECT_TRUE(fallback_wrapper.shouldGetInnerText);
+  EXPECT_FALSE(fallback_wrapper.shouldGetSnapshot);
+  EXPECT_FALSE(fallback_wrapper.config.block_unsafe_pages());
+
+  task_environment_.FastForwardBy(base::Milliseconds(35));
+  CompleteWithInnerText(fallback_wrapper, kTestInnerText);
+
+  EXPECT_FALSE(
+      host->last_intelligent_scan_tab_screenshot_for_testing().has_value());
+  histogram_tester_.ExpectUniqueSample(
+      "SBClientPhishing.Multimodal.ScreenshotCaptureStatus",
+      MultimodalScreenshotCaptureStatus::kPageContextFailed, 1);
+  histogram_tester_.ExpectTotalCount(
+      "SBClientPhishing.Multimodal.ScreenshotCaptureSize", 0);
+  histogram_tester_.ExpectUniqueTimeSample(
+      "SBClientPhishing.iOS.PageContextCaptureLatency.WithScreenshot",
+      base::Milliseconds(115), 1);
+  histogram_tester_.ExpectUniqueSample(
+      "SBClientPhishing.iOS.FallbackInnerTextCaptureStatus",
+      IOSFallbackInnerTextCaptureStatus::kSuccess, 1);
+  histogram_tester_.ExpectUniqueTimeSample(
+      "SBClientPhishing.iOS.FallbackInnerTextCaptureLatency",
+      base::Milliseconds(35), 1);
+}
+
+// Tests that when the inner-text-only fallback `PageContextWrapper` request
+// fails, both the overall `kPageContextFailed` status and the specific fallback
+// failure status and latency histograms are recorded.
+TEST_F(ClientSideDetectionHostIOSTest,
+       IntelligentScanScreenshotErrorFallbackFailureRecordsDetailedStatus) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeature(
+      safe_browsing::kClientSideDetectionServerModelMultimodal);
+  profile_->GetPrefs()->SetBoolean(prefs::kSafeBrowsingEnhanced, true);
+
+  MockIntelligentScanDelegate mock_delegate;
+  std::unique_ptr<ClientSideDetectionHostIOS> host = CreateHost(&mock_delegate);
+
+  EXPECT_CALL(mock_service_, ClassifyPhishingThroughThresholds(testing::_))
+      .WillOnce([](safe_browsing::ClientPhishingRequest* verdict) {
+        verdict->set_is_phishing(false);
+        verdict->set_client_side_detection_type(
+            safe_browsing::ClientSideDetectionType::FORCE_REQUEST);
+      });
+
+  EXPECT_CALL(mock_delegate, ShouldRequestIntelligentScan(testing::_))
+      .WillOnce(testing::Return(true));
+  EXPECT_CALL(mock_delegate, GetIntelligentScanModelType(true))
+      .WillOnce(testing::Return(
+          safe_browsing::IntelligentScanDelegate::ModelType::kServerSide));
+  EXPECT_CALL(mock_delegate, IsAtIntelligentScanQuota())
+      .WillOnce(testing::Return(false));
+  EXPECT_CALL(mock_delegate, StartIntelligentScan(testing::_, testing::_,
+                                                  testing::_, testing::_))
+      .Times(0);
+  EXPECT_CALL(mock_service_, SendClientReportPhishingRequest(
+                                 testing::_, testing::_, testing::_))
+      .Times(1);
+
+  host->OnVisualClassificationDoneForTesting(GURL(kPhishingUrl), {0.1, 0.2});
+
+  FakePageContextWrapper* primary_wrapper =
+      fake_page_context_wrapper_factory_.last_wrapper();
+  ASSERT_NE(primary_wrapper, nil);
+  task_environment_.FastForwardBy(base::Milliseconds(50));
+  [primary_wrapper completeWithError:PageContextWrapperError::kScreenshotError];
+
+  FakePageContextWrapper* fallback_wrapper =
+      fake_page_context_wrapper_factory_.last_wrapper();
+  ASSERT_NE(fallback_wrapper, nil);
+  ASSERT_NE(fallback_wrapper, primary_wrapper);
+
+  task_environment_.FastForwardBy(base::Milliseconds(25));
+  [fallback_wrapper completeWithError:PageContextWrapperError::kInnerTextError];
+
+  EXPECT_FALSE(
+      host->last_intelligent_scan_tab_screenshot_for_testing().has_value());
+  histogram_tester_.ExpectUniqueSample(
+      "SBClientPhishing.Multimodal.ScreenshotCaptureStatus",
+      MultimodalScreenshotCaptureStatus::kPageContextFailed, 1);
+  histogram_tester_.ExpectTotalCount(
+      "SBClientPhishing.Multimodal.ScreenshotCaptureSize", 0);
+  histogram_tester_.ExpectUniqueTimeSample(
+      "SBClientPhishing.iOS.PageContextCaptureLatency.WithScreenshot",
+      base::Milliseconds(75), 1);
+  histogram_tester_.ExpectUniqueSample(
+      "SBClientPhishing.iOS.FallbackInnerTextCaptureStatus",
+      IOSFallbackInnerTextCaptureStatus::kInnerTextError, 1);
+  histogram_tester_.ExpectUniqueTimeSample(
+      "SBClientPhishing.iOS.FallbackInnerTextCaptureLatency",
+      base::Milliseconds(25), 1);
+}
+
+// Tests that `kScreenshotError` does not trigger a fallback inner text request
+// when `kClientSideDetectionServerModelMultimodal` is disabled.
+TEST_F(ClientSideDetectionHostIOSTest,
+       IntelligentScanScreenshotErrorDoesNotRetryWhenMultimodalDisabled) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(
+      safe_browsing::kClientSideDetectionServerModelMultimodal);
+
+  std::unique_ptr<ClientSideDetectionHostIOS> host = CreateHost();
+
+  base::test::TestFuture<std::string> future;
+  host->GetInnerText(future.GetCallback(), InnerTextPurpose::kIntelligentScan);
+  FakePageContextWrapper* primary_wrapper =
+      fake_page_context_wrapper_factory_.last_wrapper();
+  ASSERT_NE(primary_wrapper, nil);
+  EXPECT_FALSE(primary_wrapper.shouldGetSnapshot);
+
+  [primary_wrapper completeWithError:PageContextWrapperError::kScreenshotError];
+  EXPECT_EQ(fake_page_context_wrapper_factory_.last_wrapper(), primary_wrapper);
+  EXPECT_EQ(future.Get(), "");
+  histogram_tester_.ExpectTotalCount(
+      "SBClientPhishing.iOS.FallbackInnerTextCaptureStatus", 0);
+  histogram_tester_.ExpectTotalCount(
+      "SBClientPhishing.iOS.FallbackInnerTextCaptureLatency", 0);
+}
+
+// Tests that cancelling pending requests while the fallback inner text request
+// is in flight records `kCancelled`, clears `page_context_wrapper_`, and
+// ignores any subsequent callback from the stale wrapper.
+TEST_F(ClientSideDetectionHostIOSTest,
+       CancelPendingRequestsDuringFallbackInnerTextRecordsCancelled) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeature(
+      safe_browsing::kClientSideDetectionServerModelMultimodal);
+
+  std::unique_ptr<ClientSideDetectionHostIOS> host = CreateHost();
+
+  base::test::TestFuture<std::string> future;
+  host->GetInnerText(future.GetCallback(), InnerTextPurpose::kIntelligentScan);
+  FakePageContextWrapper* primary_wrapper =
+      fake_page_context_wrapper_factory_.last_wrapper();
+  ASSERT_NE(primary_wrapper, nil);
+
+  [primary_wrapper completeWithError:PageContextWrapperError::kScreenshotError];
+  FakePageContextWrapper* fallback_wrapper =
+      fake_page_context_wrapper_factory_.last_wrapper();
+  ASSERT_NE(fallback_wrapper, nil);
+  ASSERT_NE(fallback_wrapper, primary_wrapper);
+
+  host->CancelPendingRequests();
+  EXPECT_EQ(page_context_wrapper(host.get()), nil);
+  EXPECT_FALSE(future.IsReady());
+
+  CompleteWithInnerText(fallback_wrapper, kTestInnerText);
+  EXPECT_FALSE(future.IsReady());
+  EXPECT_FALSE(intelligent_scan_tab_screenshot(host.get()).has_value());
+  EXPECT_FALSE(
+      intelligent_scan_screenshot_capture_status(host.get()).has_value());
+  histogram_tester_.ExpectUniqueSample(
+      "SBClientPhishing.iOS.FallbackInnerTextCaptureStatus",
+      IOSFallbackInnerTextCaptureStatus::kCancelled, 1);
+  histogram_tester_.ExpectTotalCount(
+      "SBClientPhishing.iOS.FallbackInnerTextCaptureLatency", 0);
+  histogram_tester_.ExpectTotalCount(
+      "SBClientPhishing.iOS.PageContextCaptureLatency.WithScreenshot", 0);
+}
+
+// Tests that starting a new `GetInnerText()` call while a fallback inner text
+// request is in flight cancels the first request, records `kCancelled`, runs
+// the first callback with "", and proceeds with the second request.
+TEST_F(ClientSideDetectionHostIOSTest,
+       OverlappingGetInnerTextDuringFallbackInnerTextRecordsCancelled) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeature(
+      safe_browsing::kClientSideDetectionServerModelMultimodal);
+
+  std::unique_ptr<ClientSideDetectionHostIOS> host = CreateHost();
+
+  base::test::TestFuture<std::string> first_future;
+  host->GetInnerText(first_future.GetCallback(),
+                     InnerTextPurpose::kIntelligentScan);
+  FakePageContextWrapper* first_primary =
+      fake_page_context_wrapper_factory_.last_wrapper();
+  ASSERT_NE(first_primary, nil);
+
+  [first_primary completeWithError:PageContextWrapperError::kScreenshotError];
+  FakePageContextWrapper* first_fallback =
+      fake_page_context_wrapper_factory_.last_wrapper();
+  ASSERT_NE(first_fallback, nil);
+  ASSERT_NE(first_fallback, first_primary);
+
+  base::test::TestFuture<std::string> second_future;
+  host->GetInnerText(second_future.GetCallback(),
+                     InnerTextPurpose::kIntelligentScan);
+  EXPECT_EQ(first_future.Get(), "");
+  FakePageContextWrapper* second_primary =
+      fake_page_context_wrapper_factory_.last_wrapper();
+  ASSERT_NE(second_primary, nil);
+  ASSERT_NE(second_primary, first_fallback);
+
+  CompleteWithInnerText(first_fallback, kTestInnerText);
+  EXPECT_FALSE(second_future.IsReady());
+  EXPECT_FALSE(intelligent_scan_tab_screenshot(host.get()).has_value());
+
+  histogram_tester_.ExpectUniqueSample(
+      "SBClientPhishing.iOS.FallbackInnerTextCaptureStatus",
+      IOSFallbackInnerTextCaptureStatus::kCancelled, 1);
+  histogram_tester_.ExpectTotalCount(
+      "SBClientPhishing.iOS.FallbackInnerTextCaptureLatency", 0);
+  histogram_tester_.ExpectTotalCount(
+      "SBClientPhishing.iOS.PageContextCaptureLatency.WithScreenshot", 0);
+
+  CompleteWithInnerTextAndTabScreenshot(
+      second_primary, kTestInnerText,
+      base::Base64Encode(kTestScreenshotPngBytes));
+  EXPECT_EQ(second_future.Get(), kTestInnerText);
+  EXPECT_EQ(intelligent_scan_tab_screenshot(host.get()),
+            kTestScreenshotPngBytes);
+  histogram_tester_.ExpectUniqueSample(
+      "SBClientPhishing.iOS.FallbackInnerTextCaptureStatus",
+      IOSFallbackInnerTextCaptureStatus::kCancelled, 1);
+  histogram_tester_.ExpectTotalCount(
+      "SBClientPhishing.iOS.PageContextCaptureLatency.WithScreenshot", 1);
+}
+
+// Tests that all remaining `ToFallbackInnerTextCaptureStatus` branches map
+// fallback `PageContextWrapper` outcomes to the expected enum buckets.
+TEST_F(ClientSideDetectionHostIOSTest,
+       FallbackInnerTextCaptureStatusMappingCoversAllBranches) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeature(
+      safe_browsing::kClientSideDetectionServerModelMultimodal);
+
+  std::unique_ptr<ClientSideDetectionHostIOS> host = CreateHost();
+
+  auto run_fallback_with_action =
+      [&](void (^complete_fallback)(FakePageContextWrapper*)) {
+        base::test::TestFuture<std::string> future;
+        host->GetInnerText(future.GetCallback(),
+                           InnerTextPurpose::kIntelligentScan);
+        FakePageContextWrapper* primary_wrapper =
+            fake_page_context_wrapper_factory_.last_wrapper();
+        ASSERT_NE(primary_wrapper, nil);
+        [primary_wrapper
+            completeWithError:PageContextWrapperError::kScreenshotError];
+        FakePageContextWrapper* fallback_wrapper =
+            fake_page_context_wrapper_factory_.last_wrapper();
+        ASSERT_NE(fallback_wrapper, nil);
+        ASSERT_NE(fallback_wrapper, primary_wrapper);
+        complete_fallback(fallback_wrapper);
+        EXPECT_EQ(future.Get(), "");
+      };
+
+  run_fallback_with_action(^(FakePageContextWrapper* fallback) {
+    [fallback completeWithEmptyPageContext];
+  });
+  run_fallback_with_action(^(FakePageContextWrapper* fallback) {
+    CompleteWithInnerText(fallback, "");
+  });
+  run_fallback_with_action(^(FakePageContextWrapper* fallback) {
+    [fallback completeWithError:PageContextWrapperError::kForceDetachError];
+  });
+  run_fallback_with_action(^(FakePageContextWrapper* fallback) {
+    [fallback completeWithError:PageContextWrapperError::kTimeout];
+  });
+  run_fallback_with_action(^(FakePageContextWrapper* fallback) {
+    [fallback
+        completeWithError:PageContextWrapperError::kPageNotExtractableError];
+  });
+  run_fallback_with_action(^(FakePageContextWrapper* fallback) {
+    [fallback completeWithError:PageContextWrapperError::kGenericError];
+  });
+  run_fallback_with_action(^(FakePageContextWrapper* fallback) {
+    [fallback completeWithError:PageContextWrapperError::kPageUnsafeError];
+  });
+  run_fallback_with_action(^(FakePageContextWrapper* fallback) {
+    [fallback completeWithError:PageContextWrapperError::kScreenshotError];
+  });
+  run_fallback_with_action(^(FakePageContextWrapper* fallback) {
+    [fallback completeWithError:PageContextWrapperError::kAPCError];
+  });
+  run_fallback_with_action(^(FakePageContextWrapper* fallback) {
+    [fallback completeWithError:PageContextWrapperError::kPDFDataError];
+  });
+
+  EXPECT_THAT(
+      histogram_tester_.GetAllSamples(
+          "SBClientPhishing.iOS.FallbackInnerTextCaptureStatus"),
+      testing::UnorderedElementsAre(
+          base::Bucket(IOSFallbackInnerTextCaptureStatus::kInnerTextMissing, 2),
+          base::Bucket(IOSFallbackInnerTextCaptureStatus::kForceDetachError, 1),
+          base::Bucket(IOSFallbackInnerTextCaptureStatus::kTimeout, 1),
+          base::Bucket(
+              IOSFallbackInnerTextCaptureStatus::kPageNotExtractableError, 1),
+          base::Bucket(IOSFallbackInnerTextCaptureStatus::kGenericError, 1),
+          base::Bucket(IOSFallbackInnerTextCaptureStatus::kOtherError, 4)));
 }
 
 // Tests that `CancelPendingRequests` clears any extracted tab screenshot.

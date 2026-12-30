@@ -504,6 +504,39 @@ chromium-metrics-reviews@google.com.
 
 <!-- LINT.ThenChange(//components/safe_browsing/core/common/client_side_detection_enums.h:ForceRequestPingOrder) -->
 
+<!-- LINT.IfChange(SBClientPhishingIOSFallbackInnerTextCaptureStatus) -->
+
+<enum name="SBClientPhishingIOSFallbackInnerTextCaptureStatus">
+  <int value="0" label="Success"/>
+  <int value="1" label="Inner text missing or empty"/>
+  <int value="2" label="Inner text error"/>
+  <int value="3" label="Force-detach error"/>
+  <int value="4" label="Timeout"/>
+  <int value="5" label="Page not extractable"/>
+  <int value="6" label="Generic error"/>
+  <int value="7" label="Other PageContext error"/>
+  <int value="8" label="Cancelled before completion"/>
+</enum>
+
+<!-- LINT.ThenChange(//components/safe_browsing/core/common/client_side_detection_enums.h:IOSFallbackInnerTextCaptureStatus) -->
+
+<!-- LINT.IfChange(SBClientPhishingIOSFallbackScreenshotCaptureStatus) -->
+
+<enum name="SBClientPhishingIOSFallbackScreenshotCaptureStatus">
+  <int value="0" label="Success"/>
+  <int value="1" label="Snapshot missing from PageContext"/>
+  <int value="2" label="Base64 decode failed"/>
+  <int value="3" label="Screenshot error"/>
+  <int value="4" label="Force-detach error"/>
+  <int value="5" label="Timeout"/>
+  <int value="6" label="Page not extractable"/>
+  <int value="7" label="Generic error"/>
+  <int value="8" label="Other PageContext error"/>
+  <int value="9" label="Cancelled before completion"/>
+</enum>
+
+<!-- LINT.ThenChange(//components/safe_browsing/core/common/client_side_detection_enums.h:IOSFallbackScreenshotCaptureStatus) -->
+
 <!-- LINT.IfChange(SBClientPhishingMultimodalScreenshotCaptureStatus) -->
 
 <enum name="SBClientPhishingMultimodalScreenshotCaptureStatus">
