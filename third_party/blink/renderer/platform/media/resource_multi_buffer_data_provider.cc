@@ -114,6 +114,51 @@ bool IsSameOriginOrHttpsUpgradeToFrame(const KURL& url,
       SecurityOrigin::Create(upgraded).get());
 }
 
+// These values are persisted to logs. Entries should not be renumbered and
+// numeric values should never be reused.
+// LINT.IfChange(MediaMultiBufferServiceWorkerResponseType)
+enum class MultiBufferServiceWorkerResponseType {
+  kNonOpaque = 0,
+  kOpaqueInitialDirect = 1,
+  kOpaqueInitialRedirected = 2,
+  kOpaqueInitialUnverified = 3,
+  kOpaqueFollowUp = 4,
+  kMaxValue = kOpaqueFollowUp,
+};
+// LINT.ThenChange(//tools/metrics/histograms/metadata/media/enums.xml:MediaMultiBufferServiceWorkerResponseType)
+
+bool FollowedHiddenServiceWorkerRedirect(
+    const WebURLResponse& response,
+    const ResourceMultiBufferDataProvider::RedirectState& redirect_state) {
+  return (response.WasFetchedViaServiceWorker() &&
+          response.ToResourceResponse().UrlListViaServiceWorker().size() > 1) ||
+         (redirect_state.had_service_worker_redirect &&
+          redirect_state.had_non_service_worker_redirect);
+}
+
+MultiBufferServiceWorkerResponseType ClassifyMultiBufferServiceWorkerResponse(
+    const WebURLResponse& response,
+    const ResourceMultiBufferDataProvider::RedirectState& redirect_state,
+    bool is_cors_cross_origin,
+    bool is_follow_up) {
+  if (!is_cors_cross_origin) {
+    return MultiBufferServiceWorkerResponseType::kNonOpaque;
+  }
+  if (is_follow_up) {
+    return MultiBufferServiceWorkerResponseType::kOpaqueFollowUp;
+  }
+  if (response.WasFetchedViaServiceWorker() &&
+      (!response.HasRangeRequested() ||
+       response.GetServiceWorkerResponseSource() ==
+           network::mojom::FetchResponseSource::kCacheStorage)) {
+    return MultiBufferServiceWorkerResponseType::kOpaqueInitialUnverified;
+  }
+  if (FollowedHiddenServiceWorkerRedirect(response, redirect_state)) {
+    return MultiBufferServiceWorkerResponseType::kOpaqueInitialRedirected;
+  }
+  return MultiBufferServiceWorkerResponseType::kOpaqueInitialDirect;
+}
+
 // An unmodified `fetch(event.request)` passthrough inside a service worker
 // preserves the privileged no-CORS `Range` header set by `Start()`, so
 // `response.HasRangeRequested()` is true and `GetServiceWorkerResponseSource()`
@@ -158,12 +203,7 @@ bool IsUnverifiedOpaqueServiceWorkerResponse(
     return base::FeatureList::IsEnabled(
         media::kDisallowMixedOpaqueMediaResponses);
   }
-  const bool followed_hidden_redirect =
-      (was_fetched_via_service_worker &&
-       response.ToResourceResponse().UrlListViaServiceWorker().size() > 1) ||
-      (redirect_state.had_service_worker_redirect &&
-       redirect_state.had_non_service_worker_redirect);
-  if (!followed_hidden_redirect) {
+  if (!FollowedHiddenServiceWorkerRedirect(response, redirect_state)) {
     return false;
   }
   return base::FeatureList::IsEnabled(
@@ -820,6 +860,18 @@ void ResourceMultiBufferDataProvider::DidReceiveResponse(
       FailForInvalidResponse(cross_origin_failure);
       return;  // "this" may be deleted now.
     }
+  }
+
+  if (has_service_worker_involvement) {
+    const bool is_follow_up_response =
+        byte_pos() > 0 || HasBufferedData() ||
+        old_url_data->data_origin().has_value() ||
+        destination_url_data->data_origin().has_value();
+    base::UmaHistogramEnumeration(
+        "Media.Network.MultiBufferServiceWorkerResponseType",
+        ClassifyMultiBufferServiceWorkerResponse(response, redirect_state_,
+                                                 is_cors_cross_origin,
+                                                 is_follow_up_response));
   }
 
   bytes_to_discard_ = bytes_to_discard;

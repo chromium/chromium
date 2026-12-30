@@ -7078,6 +7078,20 @@ chromium-metrics-reviews@google.com.
   </summary>
 </histogram>
 
+<histogram name="Media.Network.MultiBufferServiceWorkerResponseType"
+    enum="MediaMultiBufferServiceWorkerResponseType" expires_after="2027-06-30">
+  <owner>dalecurtis@chromium.org</owner>
+  <owner>media-dev-uma@chromium.org</owner>
+  <summary>
+    Classifies each accepted Service-Worker-involved response received by
+    ResourceMultiBufferDataProvider by opacity, verification/redirect status,
+    and whether it is an initial or follow-up range response. Recorded in
+    DidReceiveResponse() after response validation succeeds when the response or
+    a redirect hop involved a Service Worker, to measure real-world prevalence
+    of multi-range seeking and redirects on opaque Service Worker media loads.
+  </summary>
+</histogram>
+
 <histogram name="Media.Network.TotalBytesReceived.SRC" units="bytes"
     expires_after="2027-02-28">
   <owner>dalecurtis@chromium.org</owner>
