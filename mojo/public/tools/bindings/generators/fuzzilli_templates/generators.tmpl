@@ -177,12 +177,14 @@ private let {{generator_name}} = CodeGenerator(
 {%- endfor %}
 {%- if mojo_response_chains %}
 
-/// Awaits a call to `method` on `remote` and returns the remote at `path` in
-/// the reply. Replies may hold null structs, unset union fields and null
-/// remotes, so the call and the property retrievals use optional chaining: the
-/// rest of the chain gets `undefined` instead of throwing.
+/// Awaits a call to `method` on `remote`, and returns the remote at `path` in
+/// the reply, bound with the `bind` builtin. Replies may hold null structs,
+/// unset union fields and null remotes, so the call and the property
+/// retrievals use optional chaining: the rest of the chain gets `undefined`
+/// instead of throwing.
 private func awaitRemoteChain(
-    _ b: ProgramBuilder, _ method: String, on remote: Variable, at path: [String]
+    _ b: ProgramBuilder, _ method: String, on remote: Variable, at path: [String],
+    bind: String
 ) -> Variable {
     let signature = b.methodSignatures(of: method, on: remote)[0]
     let arguments = findOrGenerateMojoArguments(b, forSignature: signature)
@@ -192,7 +194,11 @@ private func awaitRemoteChain(
     for property in path {
         value = b.getProperty(property, of: value, isReceiverOptional: true)
     }
-    return value
+    let boundRemote = b.callFunction(b.createNamedVariable(forBuiltin: bind), withArgs: [value])
+    b.hide(value)
+
+    {#- TODO(crbug.com/595711120): Investigate the impact of returning null/undefined #}
+    return boundRemote
 }
 
 /// Calls `method` on `remote`, passing at `index` a receiver for a new remote
@@ -244,7 +250,9 @@ private let MojoReplyChain{{loop.index}}Generator = CodeGenerator(
     {%- endif %}
     {%- for step in chain %}
         {%- if step|is_reply_step %}
-    remote = awaitRemoteChain(b, "{{step.method.name}}", on: remote, at: ["{{step.path|join('", "')}}"])
+    remote = awaitRemoteChain(
+        b, "{{step.method.name}}", on: remote, at: ["{{step.path|join('", "')}}"],
+        bind: "{{step.bind_function}}")
         {%- else %}
     remote = passReceiver(
         b, "{{step.method.name}}", on: remote, at: {{step.param_index}},

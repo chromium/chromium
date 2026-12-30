@@ -2135,12 +2135,14 @@ private let MojoBindGoldenMixedAssociatedRemotePendingAssociatedRemoteGenerator 
     b.hide(pendingRemote)
 }
 
-/// Awaits a call to `method` on `remote` and returns the remote at `path` in
-/// the reply. Replies may hold null structs, unset union fields and null
-/// remotes, so the call and the property retrievals use optional chaining: the
-/// rest of the chain gets `undefined` instead of throwing.
+/// Awaits a call to `method` on `remote`, and returns the remote at `path` in
+/// the reply, bound with the `bind` builtin. Replies may hold null structs,
+/// unset union fields and null remotes, so the call and the property
+/// retrievals use optional chaining: the rest of the chain gets `undefined`
+/// instead of throwing.
 private func awaitRemoteChain(
-    _ b: ProgramBuilder, _ method: String, on remote: Variable, at path: [String]
+    _ b: ProgramBuilder, _ method: String, on remote: Variable, at path: [String],
+    bind: String
 ) -> Variable {
     let signature = b.methodSignatures(of: method, on: remote)[0]
     let arguments = findOrGenerateMojoArguments(b, forSignature: signature)
@@ -2150,7 +2152,9 @@ private func awaitRemoteChain(
     for property in path {
         value = b.getProperty(property, of: value, isReceiverOptional: true)
     }
-    return value
+    let boundRemote = b.callFunction(b.createNamedVariable(forBuiltin: bind), withArgs: [value])
+    b.hide(value)
+    return boundRemote
 }
 
 /// Calls `method` on `remote`, passing at `index` a receiver for a new remote
@@ -2199,7 +2203,9 @@ private let MojoReplyChain2Generator = CodeGenerator(
     remote = passReceiver(
         b, "passReceiver", on: remote, at: 0,
         constructor: "golden.ReceiverFromJsRemote", bind: "bindNewPipeAndPassReceiver")
-    remote = awaitRemoteChain(b, "returnRemote", on: remote, at: ["remote"])
+    remote = awaitRemoteChain(
+        b, "returnRemote", on: remote, at: ["remote"],
+        bind: "bindGoldenRemoteFromBrowserViaReceiverFromJsPendingRemote")
 }
 /// Chain3:
 ///   Primary.returnRemote().remote
@@ -2209,7 +2215,9 @@ private let MojoReplyChain3Generator = CodeGenerator(
 ) { b in
     var remote = b.callFunction(
         b.createNamedVariable(forBuiltin: "getOrCreatePrimaryRemote"), withArgs: [])
-    remote = awaitRemoteChain(b, "returnRemote", on: remote, at: ["remote"])
+    remote = awaitRemoteChain(
+        b, "returnRemote", on: remote, at: ["remote"],
+        bind: "bindGoldenRemoteFromBrowserPendingRemote")
     remote = passReceiver(
         b, "passReceiver", on: remote, at: 0,
         constructor: "golden.ReceiverFromJsViaRemoteFromBrowserRemote", bind: "bindNewPipeAndPassReceiver")
@@ -2222,8 +2230,12 @@ private let MojoReplyChain4Generator = CodeGenerator(
 ) { b in
     var remote = b.callFunction(
         b.createNamedVariable(forBuiltin: "getOrCreatePrimaryRemote"), withArgs: [])
-    remote = awaitRemoteChain(b, "returnRemote", on: remote, at: ["remote"])
-    remote = awaitRemoteChain(b, "returnRemote", on: remote, at: ["remote"])
+    remote = awaitRemoteChain(
+        b, "returnRemote", on: remote, at: ["remote"],
+        bind: "bindGoldenRemoteFromBrowserPendingRemote")
+    remote = awaitRemoteChain(
+        b, "returnRemote", on: remote, at: ["remote"],
+        bind: "bindGoldenRemoteFromBrowserViaRemoteFromBrowserPendingRemote")
 }
 /// Chain5:
 ///   Primary.returnMixed().remote
@@ -2232,7 +2244,9 @@ private let MojoReplyChain5Generator = CodeGenerator(
 ) { b in
     var remote = b.callFunction(
         b.createNamedVariable(forBuiltin: "getOrCreatePrimaryRemote"), withArgs: [])
-    remote = awaitRemoteChain(b, "returnMixed", on: remote, at: ["remote"])
+    remote = awaitRemoteChain(
+        b, "returnMixed", on: remote, at: ["remote"],
+        bind: "bindGoldenMixedRemotePendingRemote")
 }
 /// Chain6:
 ///   Primary.returnMixed().associatedRemote
@@ -2241,7 +2255,9 @@ private let MojoReplyChain6Generator = CodeGenerator(
 ) { b in
     var remote = b.callFunction(
         b.createNamedVariable(forBuiltin: "getOrCreatePrimaryRemote"), withArgs: [])
-    remote = awaitRemoteChain(b, "returnMixed", on: remote, at: ["associatedRemote"])
+    remote = awaitRemoteChain(
+        b, "returnMixed", on: remote, at: ["associatedRemote"],
+        bind: "bindGoldenMixedRemotePendingAssociatedRemote")
 }
 /// Chain7:
 ///   Primary.returnMixedAssociated().associatedRemote
@@ -2250,7 +2266,9 @@ private let MojoReplyChain7Generator = CodeGenerator(
 ) { b in
     var remote = b.callFunction(
         b.createNamedVariable(forBuiltin: "getOrCreatePrimaryRemote"), withArgs: [])
-    remote = awaitRemoteChain(b, "returnMixedAssociated", on: remote, at: ["associatedRemote"])
+    remote = awaitRemoteChain(
+        b, "returnMixedAssociated", on: remote, at: ["associatedRemote"],
+        bind: "bindGoldenMixedAssociatedRemotePendingAssociatedRemote")
 }
 /// Chain8:
 ///   Primary.passBothEnds(JsRemoteJsReceiver receiver)

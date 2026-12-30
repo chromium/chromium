@@ -190,6 +190,7 @@ class InterfaceUse:
 class ReplyStep:
   method: mojom.Method
   path: tuple[str, ...]
+  bind_function: str
 
 
 @dataclasses.dataclass(frozen=True)
@@ -335,8 +336,12 @@ class Generator(generator.Generator):
   def _FindChainSteps(self, interface):
     for method in interface.methods:
       for param in method.response_parameters or []:
-        for path, remote in self._FindReplyRemotes(param.kind, [param.name]):
-          yield ReplyStep(method, tuple(path)), remote
+        for path, kind in self._FindReplyRemotes(param.kind, [param.name]):
+          bind_function = self._FormatBindRemoteFunctionName(
+            kind.kind, associated=mojom.IsPendingAssociatedRemoteKind(kind)
+          )
+          step = ReplyStep(method, tuple(path), bind_function)
+          yield step, self._GetJsCalledInterface(kind.kind)
 
       for param_index, param in enumerate(method.parameters):
         if not self._IsAnyPendingReceiverKind(param.kind):
@@ -352,13 +357,13 @@ class Generator(generator.Generator):
         )
         yield ReceiverStep(method, param_index, remote, bind_function), remote
 
-  # Yields `(property path, interface)` for every remote reachable from `kind`.
+  # Yields `(property path, pending remote kind)` for every pending remote
+  # reachable from `kind`.
   def _FindReplyRemotes(self, kind, path, seen_types=set()):
     if self._IsIgnoredType(kind):
       return
     if self._IsAnyPendingRemoteKind(kind):
-      remote = self._GetJsCalledInterface(kind.kind)
-      yield path, remote
+      yield path, kind
     # TODO(crbug.com/479225937): Add support for arrays and maps of remotes
     if not (mojom.IsStructKind(kind) or mojom.IsUnionKind(kind)):
       return
