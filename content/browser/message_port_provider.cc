@@ -18,7 +18,6 @@
 #include "third_party/blink/public/common/messaging/string_message_codec.h"
 
 #if BUILDFLAG(IS_ANDROID)
-#include "base/android/jni_string.h"
 #include "content/browser/android/app_web_message_port.h"
 #include "content/public/browser/android/message_payload.h"
 #include "third_party/jni_zero/jni_zero.h"
@@ -63,14 +62,6 @@ void PostMessageToFrameInternal(
                         std::move(message));
 }
 
-#if BUILDFLAG(IS_ANDROID)
-std::u16string ToString16(JNIEnv* env, jni_zero::JavaRef<jstring> s) {
-  if (s.is_null())
-    return std::u16string();
-  return base::android::ConvertJavaStringToUTF16(env, s);
-}
-#endif
-
 }  // namespace
 
 // static
@@ -87,20 +78,18 @@ void MessagePortProvider::PostMessageToFrame(
 void MessagePortProvider::PostMessageToFrame(
     Page& page,
     JNIEnv* env,
-    jni_zero::JavaRef<jstring> source_origin,
-    jni_zero::JavaRef<jstring> target_origin,
+    const std::u16string& source_origin,
+    const std::u16string& target_origin,
     jni_zero::JavaRef<JMessagePayload> payload,
     jni_zero::JavaRef<JArray<JMessagePort>> ports) {
   std::optional<url::Origin> source;
-  std::u16string serialized_source = ToString16(env, source_origin);
-  if (!serialized_source.empty()) {
-    source = url::Origin::Create(GURL(serialized_source));
+  if (!source_origin.empty()) {
+    source = url::Origin::Create(GURL(source_origin));
   }
 
   std::optional<url::Origin> target;
-  std::u16string serialized_target = ToString16(env, target_origin);
-  if (!serialized_target.empty()) {
-    target = url::Origin::Create(GURL(serialized_target));
+  if (!target_origin.empty()) {
+    target = url::Origin::Create(GURL(target_origin));
   }
 
   PostMessageToFrameInternal(

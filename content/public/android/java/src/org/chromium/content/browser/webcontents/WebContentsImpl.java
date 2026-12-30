@@ -821,7 +821,8 @@ public class WebContentsImpl
     }
 
     @CalledByNative
-    private static void onEvaluateJavaScriptResult(String jsonResult, JavaScriptCallback callback) {
+    private static void onEvaluateJavaScriptResult(
+            @JniType("std::string") String jsonResult, JavaScriptCallback callback) {
         callback.handleJavaScriptResult(jsonResult);
     }
 
@@ -865,8 +866,8 @@ public class WebContentsImpl
 
     @CalledByNative
     private static void onSmartClipDataExtracted(
-            String text,
-            String html,
+            @JniType("std::u16string") String text,
+            @JniType("std::u16string") String html,
             int left,
             int top,
             int right,
@@ -1375,12 +1376,14 @@ public class WebContentsImpl
 
         void updateWebContentsVisibility(long nativeWebContentsAndroid, int visibility);
 
+        @JniType("std::u16string")
         String getTitle(long nativeWebContentsAndroid);
 
         GURL getVisibleURL(long nativeWebContentsAndroid);
 
         int getVirtualKeyboardMode(long nativeWebContentsAndroid);
 
+        @JniType("std::string")
         String getEncoding(long nativeWebContentsAndroid);
 
         void discard(
@@ -1404,7 +1407,7 @@ public class WebContentsImpl
 
         void pasteAsPlainText(long nativeWebContentsAndroid);
 
-        void replace(long nativeWebContentsAndroid, String word);
+        void replace(long nativeWebContentsAndroid, @JniType("std::u16string") String word);
 
         void selectAll(long nativeWebContentsAndroid);
 
@@ -1450,21 +1453,22 @@ public class WebContentsImpl
 
         void evaluateJavaScript(
                 long nativeWebContentsAndroid,
-                String script,
+                @JniType("std::u16string") String script,
                 @Nullable JavaScriptCallback callback);
 
         void evaluateJavaScriptForTests(
                 long nativeWebContentsAndroid,
-                String script,
+                @JniType("std::u16string") String script,
                 @Nullable JavaScriptCallback callback);
 
-        void addMessageToDevToolsConsole(long nativeWebContentsAndroid, int level, String message);
+        void addMessageToDevToolsConsole(
+                long nativeWebContentsAndroid, int level, @JniType("std::string") String message);
 
         void postMessageToMainFrame(
                 long nativeWebContentsAndroid,
                 MessagePayload payload,
-                @Nullable String sourceOrigin,
-                String targetOrigin,
+                @JniType("std::u16string") @Nullable String sourceOrigin,
+                @JniType("std::u16string") String targetOrigin,
                 MessagePort @Nullable [] ports);
 
         boolean hasAccessedInitialDocument(long nativeWebContentsAndroid);

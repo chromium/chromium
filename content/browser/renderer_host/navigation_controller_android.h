@@ -7,6 +7,9 @@
 
 #include <jni.h>
 
+#include <optional>
+#include <string>
+
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
 #include "content/common/content_export.h"
@@ -58,21 +61,21 @@ class CONTENT_EXPORT NavigationControllerAndroid {
   void GoToNavigationIndex(int32_t index);
   jni_zero::ScopedJavaLocalRef<JNavigationResult> LoadUrl(
       JNIEnv* env,
-      jni_zero::JavaRef<jstring> url,
+      const std::string& url,
       int32_t load_url_type,
       int32_t transition_type,
-      jni_zero::JavaRef<jstring> j_referrer_url,
+      std::optional<std::string> referrer_url,
       int32_t referrer_policy,
       int32_t ua_override_option,
-      jni_zero::JavaRef<jstring> extra_headers,
+      std::string&& extra_headers,
       jni_zero::JavaRef<JResourceRequestBody> j_post_data,
-      jni_zero::JavaRef<jstring> base_url_for_data_url,
-      jni_zero::JavaRef<jstring> virtual_url_for_special_cases,
-      jni_zero::JavaRef<jstring> data_url_as_string,
+      const std::string& base_url_for_data_url,
+      const std::string& virtual_url_for_special_cases,
+      std::optional<std::string> data_url_as_string,
       bool can_load_local_resources,
       bool is_renderer_initiated,
       bool should_replace_current_entry,
-      jni_zero::JavaRef<JOrigin> j_initiator_origin,
+      std::optional<url::Origin>&& initiator_origin,
       bool has_user_gesture,
       bool should_clear_history_list,
       jni_zero::JavaRef<JAdditionalNavigationParams>
@@ -81,7 +84,7 @@ class CONTENT_EXPORT NavigationControllerAndroid {
       int64_t navigation_ui_data_ptr,
       bool is_pdf,
       bool remove_extra_headers_on_cross_origin_redirect,
-      jni_zero::JavaRef<jstring> internal_scroll_to_text_fragment);
+      std::optional<std::string>&& internal_scroll_to_text_fragment);
   void ClearSslPreferences();
   bool GetUseDesktopUserAgent();
   void SetUseDesktopUserAgent(bool state,
@@ -103,14 +106,11 @@ class CONTENT_EXPORT NavigationControllerAndroid {
   bool CanViewSource();
   bool RemoveEntryAtIndex(int32_t index);
   void PruneForwardEntries();
-  jni_zero::ScopedJavaLocalRef<jstring> GetEntryExtraData(
-      JNIEnv* env,
-      int32_t index,
-      jni_zero::JavaRef<jstring> jkey);
-  void SetEntryExtraData(JNIEnv* env,
-                         int32_t index,
-                         jni_zero::JavaRef<jstring> jkey,
-                         jni_zero::JavaRef<jstring> jvalue);
+  std::optional<std::u16string> GetEntryExtraData(int32_t index,
+                                                  const std::string& key);
+  void SetEntryExtraData(int32_t index,
+                         std::string&& key,
+                         std::u16string&& value);
   void CopyStateFrom(int64_t source_navigation_controller_ptr,
                      bool needs_reload);
 

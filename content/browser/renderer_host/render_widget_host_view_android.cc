@@ -10,6 +10,7 @@
 #include <array>
 #include <limits>
 #include <optional>
+#include <string>
 #include <utility>
 
 #include "base/android/android_info.h"
@@ -1131,17 +1132,14 @@ void RenderWidgetHostViewAndroid::OnViewportInsetBottomChanged() {
 }
 
 void RenderWidgetHostViewAndroid::WriteContentBitmapToDiskAsync(
-    JNIEnv* env,
     int32_t width,
     int32_t height,
-    jni_zero::JavaRef<jstring> jpath,
-    jni_zero::JavaRef<JCallback<jstring>> jcallback) {
+    std::string&& path,
+    base::OnceCallback<void(std::string)>&& callback) {
   base::OnceCallback<void(const content::CopyFromSurfaceResult&)>
       result_callback = base::BindOnce(
           &RenderWidgetHostViewAndroid::OnFinishGetContentBitmap,
-          weak_ptr_factory_.GetWeakPtr(),
-          jni_zero::ScopedJavaGlobalRef<JCallback<jstring>>(env, jcallback),
-          base::android::ConvertJavaStringToUTF8(env, jpath));
+          weak_ptr_factory_.GetWeakPtr(), std::move(callback), std::move(path));
 
   CopyFromSurface(gfx::Rect(), gfx::Size(width, height), base::TimeDelta(),
                   std::move(result_callback));
@@ -2590,7 +2588,7 @@ void RenderWidgetHostViewAndroid::OnDidUpdateVisualPropertiesComplete(
 }
 
 void RenderWidgetHostViewAndroid::OnFinishGetContentBitmap(
-    jni_zero::JavaRef<JCallback<jstring>> callback,
+    base::OnceCallback<void(std::string)> callback,
     const std::string& path,
     const content::CopyFromSurfaceResult& result) {
   if (result.has_value()) {
@@ -2598,13 +2596,11 @@ void RenderWidgetHostViewAndroid::OnFinishGetContentBitmap(
         {base::MayBlock(), base::TaskShutdownBehavior::SKIP_ON_SHUTDOWN});
     task_runner->PostTaskAndReplyWithResult(
         FROM_HERE, base::BindOnce(&CompressAndSaveBitmap, path, result->bitmap),
-        base::BindOnce(
-            &base::android::RunStringCallbackAndroid,
-            jni_zero::ScopedJavaGlobalRef<JCallback<jstring>>(callback)));
+        std::move(callback));
     return;
   }
   // If readback failed, call empty callback
-  base::android::RunStringCallbackAndroid(callback, std::string());
+  std::move(callback).Run(std::string());
 }
 
 void RenderWidgetHostViewAndroid::ShowInternal() {

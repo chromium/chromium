@@ -8,6 +8,7 @@
 #include <jni.h>
 
 #include <memory>
+#include <string>
 
 #include "base/functional/callback.h"
 #include "base/memory/raw_ptr.h"
@@ -71,7 +72,7 @@ class CONTENT_EXPORT WebContentsAndroid {
       int32_t render_frame_id) const;
   jni_zero::ScopedJavaLocalRef<JArray<JRenderFrameHost>> GetAllRenderFrameHosts(
       JNIEnv* env) const;
-  jni_zero::ScopedJavaLocalRef<jstring> GetTitle(JNIEnv* env) const;
+  std::u16string GetTitle() const;
   jni_zero::ScopedJavaLocalRef<JGURL> GetVisibleURL(JNIEnv* env) const;
   int32_t GetVirtualKeyboardMode() const;
 
@@ -86,7 +87,7 @@ class CONTENT_EXPORT WebContentsAndroid {
   void Copy();
   void Paste();
   void PasteAsPlainText();
-  void Replace(JNIEnv* env, jni_zero::JavaRef<jstring> jstr);
+  void Replace(const std::u16string& word);
   void SelectAll();
   void CollapseSelection();
   int32_t GetBackgroundColor();
@@ -115,21 +116,19 @@ class CONTENT_EXPORT WebContentsAndroid {
                                         int32_t end_adjust,
                                         bool show_selection_menu);
   void EvaluateJavaScript(JNIEnv* env,
-                          jni_zero::JavaRef<jstring> script,
+                          const std::u16string& script,
                           jni_zero::JavaRef<JJavaScriptCallback> callback);
   void EvaluateJavaScriptForTests(
       JNIEnv* env,
-      jni_zero::JavaRef<jstring> script,
+      const std::u16string& script,
       jni_zero::JavaRef<JJavaScriptCallback> callback);
 
-  void AddMessageToDevToolsConsole(JNIEnv* env,
-                                   int32_t level,
-                                   jni_zero::JavaRef<jstring> message);
+  void AddMessageToDevToolsConsole(int32_t level, const std::string& message);
 
   void PostMessageToMainFrame(JNIEnv* env,
                               jni_zero::JavaRef<JMessagePayload> jmessage,
-                              jni_zero::JavaRef<jstring> jsource_origin,
-                              jni_zero::JavaRef<jstring> jtarget_origin,
+                              const std::u16string& source_origin,
+                              const std::u16string& target_origin,
                               jni_zero::JavaRef<JArray<JMessagePort>> jports);
 
   bool HasAccessedInitialDocument();
@@ -153,7 +152,7 @@ class CONTENT_EXPORT WebContentsAndroid {
       jni_zero::JavaRef<JViewStructureBuilder> view_structure_builder,
       base::OnceClosure&& callback);
 
-  jni_zero::ScopedJavaLocalRef<jstring> GetEncoding(JNIEnv* env) const;
+  std::string GetEncoding() const;
 
   void Discard(base::OnceClosure&& on_discarded);
 

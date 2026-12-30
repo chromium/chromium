@@ -11,6 +11,7 @@
 #include <deque>
 #include <memory>
 #include <optional>
+#include <string>
 
 #include "base/callback_list.h"
 #include "base/containers/flat_set.h"
@@ -479,11 +480,10 @@ class CONTENT_EXPORT RenderWidgetHostViewAndroid
   void OnViewportInsetBottomChanged();
 
   void WriteContentBitmapToDiskAsync(
-      JNIEnv* env,
       int32_t width,
       int32_t height,
-      jni_zero::JavaRef<jstring> jpath,
-      jni_zero::JavaRef<JCallback<jstring>> jcallback);
+      std::string&& path,
+      base::OnceCallback<void(std::string)>&& callback);
 
   // Notifies that the parent activity has moved into the foreground.
   void OnResume();
@@ -658,7 +658,7 @@ class CONTENT_EXPORT RenderWidgetHostViewAndroid
   void OnDidUpdateVisualPropertiesComplete(
       const cc::RenderFrameMetadata& metadata);
 
-  void OnFinishGetContentBitmap(jni_zero::JavaRef<JCallback<jstring>> callback,
+  void OnFinishGetContentBitmap(base::OnceCallback<void(std::string)> callback,
                                 const std::string& path,
                                 const content::CopyFromSurfaceResult& result);
 

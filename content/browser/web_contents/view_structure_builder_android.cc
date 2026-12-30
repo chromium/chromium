@@ -3,6 +3,11 @@
 // found in the LICENSE file.
 
 #include "content/browser/web_contents/view_structure_builder_android.h"
+
+#include "base/android/jni_string.h"
+#include "third_party/jni_zero/default_conversions.h"
+
+// Must come after headers that provide symbols used by @JniType.
 #include "content/public/android/content_jni_headers/ViewStructureBuilder_jni.h"
 
 namespace content {
@@ -11,7 +16,7 @@ void ViewStructureBuilder_populateViewStructureNode(
     JNIEnv* env,
     jni_zero::JavaRef<JViewStructureBuilder> obj,
     jni_zero::JavaRef<JViewStructure> node,
-    jni_zero::JavaRef<jstring> text,
+    const std::u16string& text,
     bool has_selection,
     JniIntWrapper sel_start,
     JniIntWrapper sel_end,
@@ -22,7 +27,7 @@ void ViewStructureBuilder_populateViewStructureNode(
     bool italic,
     bool underline,
     bool line_through,
-    jni_zero::JavaRef<jstring> class_name,
+    const std::string& class_name,
     JniIntWrapper child_count) {
   obj->populateViewStructureNode(
       env, node, text, has_selection, sel_start, sel_end, color, bgcolor, size,
@@ -57,8 +62,8 @@ void ViewStructureBuilder_setViewStructureNodeHtmlInfo(
     JNIEnv* env,
     jni_zero::JavaRef<JViewStructureBuilder> obj,
     jni_zero::JavaRef<JViewStructure> node,
-    jni_zero::JavaRef<jstring> html_tag,
-    jni_zero::JavaRef<jstring> css_display,
+    const std::string& html_tag,
+    const std::string& css_display,
     const std::vector<std::vector<std::u16string>>& html_attributes) {
   obj->setViewStructureNodeHtmlInfo(env, node, html_tag, css_display,
                                     html_attributes);
@@ -68,7 +73,7 @@ void ViewStructureBuilder_setViewStructureNodeHtmlMetadata(
     JNIEnv* env,
     jni_zero::JavaRef<JViewStructureBuilder> obj,
     jni_zero::JavaRef<JViewStructure> node,
-    jni_zero::JavaRef<JArray<jstring>> metadata_strings) {
+    const std::vector<std::string>& metadata_strings) {
   obj->setViewStructureNodeHtmlMetadata(env, node, metadata_strings);
 }
 

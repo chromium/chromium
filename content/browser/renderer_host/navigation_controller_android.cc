@@ -6,7 +6,9 @@
 
 #include <stdint.h>
 
+#include <optional>
 #include <string>
+#include <utility>
 
 #include "base/android/jni_string.h"
 #include "base/containers/flat_map.h"
@@ -30,6 +32,7 @@
 #include "content/public/common/resource_request_body_android.h"
 #include "content/public/common/url_constants.h"
 #include "net/base/data_url.h"
+#include "third_party/jni_zero/default_conversions.h"
 #include "third_party/jni_zero/jni_zero.h"
 #include "ui/gfx/android/java_bitmap.h"
 #include "url/android/gurl_android.h"
@@ -40,9 +43,6 @@
 #include "content/public/android/content_jni_headers/NavigationControllerImpl_jni.h"
 #include "content/public/android/content_jni_headers/NavigationResult_jni.h"
 
-using base::android::ConvertJavaStringToUTF16;
-using base::android::ConvertJavaStringToUTF8;
-using base::android::ConvertUTF16ToJavaString;
 using jni_zero::JavaRef;
 using jni_zero::ScopedJavaLocalRef;
 
@@ -59,14 +59,6 @@ JNI_NavigationControllerImpl_CreateJavaNavigationEntry(
   CHECK(entry, base::NotFatalUntil::M158);
 
   // Get the details of the current entry
-  ScopedJavaLocalRef<JGURL> j_url(
-      url::GURLAndroid::FromNativeGURL(env, entry->GetURL()));
-  ScopedJavaLocalRef<JGURL> j_virtual_url(
-      url::GURLAndroid::FromNativeGURL(env, entry->GetVirtualURL()));
-  ScopedJavaLocalRef<JGURL> j_original_url(
-      url::GURLAndroid::FromNativeGURL(env, entry->GetOriginalRequestURL()));
-  ScopedJavaLocalRef<jstring> j_title(
-      ConvertUTF16ToJavaString(env, entry->GetTitle()));
   ScopedJavaLocalRef<JBitmap> j_bitmap;
   const content::FaviconStatus& status = entry->GetFavicon();
   if (status.valid && status.image.ToSkBitmap()->computeByteSize() > 0) {
@@ -76,7 +68,8 @@ JNI_NavigationControllerImpl_CreateJavaNavigationEntry(
   int64_t j_timestamp = entry->GetTimestamp().InMillisecondsSinceUnixEpoch();
 
   return NavigationControllerImplJni::createNavigationEntry(
-      env, index, j_url, j_virtual_url, j_original_url, j_title, j_bitmap,
+      env, index, entry->GetURL(), entry->GetVirtualURL(),
+      entry->GetOriginalRequestURL(), entry->GetTitle(), j_bitmap,
       entry->GetTransitionType(), j_timestamp, entry->IsInitialEntry());
 }
 
@@ -205,21 +198,21 @@ void NavigationControllerAndroid::GoToNavigationIndex(int32_t index) {
 
 ScopedJavaLocalRef<JNavigationResult> NavigationControllerAndroid::LoadUrl(
     JNIEnv* env,
-    JavaRef<jstring> url,
+    const std::string& url,
     int32_t load_url_type,
     int32_t transition_type,
-    JavaRef<jstring> j_referrer_url,
+    std::optional<std::string> referrer_url,
     int32_t referrer_policy,
     int32_t ua_override_option,
-    JavaRef<jstring> extra_headers,
+    std::string&& extra_headers,
     JavaRef<JResourceRequestBody> j_post_data,
-    JavaRef<jstring> base_url_for_data_url,
-    JavaRef<jstring> virtual_url_for_special_cases,
-    JavaRef<jstring> data_url_as_string,
+    const std::string& base_url_for_data_url,
+    const std::string& virtual_url_for_special_cases,
+    std::optional<std::string> data_url_as_string,
     bool can_load_local_resources,
     bool is_renderer_initiated,
     bool should_replace_current_entry,
-    JavaRef<JOrigin> j_initiator_origin,
+    std::optional<url::Origin>&& initiator_origin,
     bool has_user_gesture,
     bool should_clear_history_list,
     JavaRef<JAdditionalNavigationParams> j_additional_navigation_params,
@@ -227,10 +220,8 @@ ScopedJavaLocalRef<JNavigationResult> NavigationControllerAndroid::LoadUrl(
     int64_t navigation_ui_data_ptr,
     bool is_pdf,
     bool remove_extra_headers_on_cross_origin_redirect,
-    JavaRef<jstring> internal_scroll_to_text_fragment) {
-  CHECK(url, base::NotFatalUntil::M158);
-  NavigationController::LoadURLParams params(
-      GURL(ConvertJavaStringToUTF8(env, url)));
+    std::optional<std::string>&& internal_scroll_to_text_fragment) {
+  NavigationController::LoadURLParams params{GURL(url)};
   // Wrap the raw pointer in case on an early return.
   std::unique_ptr<NavigationUIData> navigation_ui_data = base::WrapUnique(
       reinterpret_cast<NavigationUIData*>(navigation_ui_data_ptr));
@@ -261,26 +252,25 @@ ScopedJavaLocalRef<JNavigationResult> NavigationControllerAndroid::LoadUrl(
             env, j_additional_navigation_params);
   }
 
-  if (extra_headers)
-    params.extra_headers = ConvertJavaStringToUTF8(env, extra_headers);
+  params.extra_headers = std::move(extra_headers);
 
   params.post_data = ExtractResourceRequestBodyFromJavaObject(env, j_post_data);
 
-  if (base_url_for_data_url) {
-    params.base_url_for_data_url =
-        GURL(ConvertJavaStringToUTF8(env, base_url_for_data_url));
+  if (!base_url_for_data_url.empty()) {
+    params.base_url_for_data_url = GURL(base_url_for_data_url);
   }
 
-  if (virtual_url_for_special_cases) {
-    params.virtual_url_for_special_cases =
-        GURL(ConvertJavaStringToUTF8(env, virtual_url_for_special_cases));
+  if (!virtual_url_for_special_cases.empty()) {
+    params.virtual_url_for_special_cases = GURL(virtual_url_for_special_cases);
   }
 
+  // Distinguish null from "" so an explicit empty string still hits the
+  // data-scheme CHECK below.
   if (data_url_as_string) {
     // Treat |data_url_as_string| as if we were intending to put it into a GURL
     // field. Note that kMaxURLChars is only enforced when serializing URLs
     // for IPC.
-    GURL data_url = GURL(ConvertJavaStringToUTF8(env, data_url_as_string));
+    GURL data_url(*data_url_as_string);
     CHECK(data_url.SchemeIs(url::kDataScheme), base::NotFatalUntil::M158);
     CHECK(params.url.SchemeIs(url::kDataScheme), base::NotFatalUntil::M158);
 #if DCHECK_IS_ON()
@@ -296,15 +286,16 @@ ScopedJavaLocalRef<JNavigationResult> NavigationControllerAndroid::LoadUrl(
         base::MakeRefCounted<base::RefCountedString>(std::move(s));
   }
 
-  if (j_referrer_url) {
-    params.referrer =
-        Referrer(GURL(ConvertJavaStringToUTF8(env, j_referrer_url)),
-                 Referrer::ConvertToPolicy(referrer_policy));
+  // Distinguish null from "" so a missing referrer keeps kDefault policy
+  // (Java passes 0 / kAlways as a placeholder) while an empty-URL Referrer
+  // preserves its explicit policy.
+  if (referrer_url) {
+    params.referrer = Referrer(GURL(*referrer_url),
+                               Referrer::ConvertToPolicy(referrer_policy));
   }
 
-  if (j_initiator_origin) {
-    params.initiator_origin =
-        url::Origin::FromJavaObject(env, j_initiator_origin);
+  if (initiator_origin) {
+    params.initiator_origin = std::move(initiator_origin);
   } else if (params.is_renderer_initiated) {
     // All renderer-initiated navigations must have an initiator origin (see the
     // DCHECK in
@@ -321,10 +312,8 @@ ScopedJavaLocalRef<JNavigationResult> NavigationControllerAndroid::LoadUrl(
 
   params.navigation_ui_data = std::move(navigation_ui_data);
 
-  if (internal_scroll_to_text_fragment) {
-    params.internal_scroll_to_text_fragment =
-        ConvertJavaStringToUTF8(env, internal_scroll_to_text_fragment);
-  }
+  params.internal_scroll_to_text_fragment =
+      std::move(internal_scroll_to_text_fragment);
 
   base::expected<base::WeakPtr<NavigationHandle>, NavigationNotStartedReason>
       result = navigation_controller_->LoadURLWithParamsForResult(params);
@@ -518,33 +507,29 @@ void NavigationControllerAndroid::PruneForwardEntries() {
   return navigation_controller_->PruneForwardEntries();
 }
 
-ScopedJavaLocalRef<jstring> NavigationControllerAndroid::GetEntryExtraData(
-    JNIEnv* env,
+std::optional<std::u16string> NavigationControllerAndroid::GetEntryExtraData(
     int32_t index,
-    JavaRef<jstring> jkey) {
-  if (index < 0 || index >= navigation_controller_->GetEntryCount())
-    return ScopedJavaLocalRef<jstring>();
+    const std::string& key) {
+  if (index < 0 || index >= navigation_controller_->GetEntryCount()) {
+    return std::nullopt;
+  }
 
-  std::string key = base::android::ConvertJavaStringToUTF8(env, jkey);
   MapData* map_data =
       MapData::Get(navigation_controller_->GetEntryAtIndex(index));
   auto iter = map_data->map().find(key);
-  return ConvertUTF16ToJavaString(
-      env, iter == map_data->map().end() ? std::u16string() : iter->second);
+  return iter == map_data->map().end() ? std::u16string() : iter->second;
 }
 
-void NavigationControllerAndroid::SetEntryExtraData(JNIEnv* env,
-                                                    int32_t index,
-                                                    JavaRef<jstring> jkey,
-                                                    JavaRef<jstring> jvalue) {
-  if (index < 0 || index >= navigation_controller_->GetEntryCount())
+void NavigationControllerAndroid::SetEntryExtraData(int32_t index,
+                                                    std::string&& key,
+                                                    std::u16string&& value) {
+  if (index < 0 || index >= navigation_controller_->GetEntryCount()) {
     return;
+  }
 
-  std::string key = base::android::ConvertJavaStringToUTF8(env, jkey);
-  std::u16string value = base::android::ConvertJavaStringToUTF16(env, jvalue);
   MapData* map_data =
       MapData::Get(navigation_controller_->GetEntryAtIndex(index));
-  map_data->map()[key] = value;
+  map_data->map()[std::move(key)] = std::move(value);
 }
 
 void NavigationControllerAndroid::CopyStateFrom(

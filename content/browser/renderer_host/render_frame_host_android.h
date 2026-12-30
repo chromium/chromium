@@ -8,6 +8,7 @@
 #include <jni.h>
 
 #include <optional>
+#include <string>
 
 #include "base/functional/callback.h"
 #include "base/memory/raw_ptr.h"
@@ -17,6 +18,10 @@
 #include "third_party/jni_zero/jni_zero.h"
 
 class GURL;
+
+namespace url {
+class Origin;
+}
 
 namespace content {
 
@@ -67,8 +72,7 @@ class RenderFrameHostAndroid : public base::SupportsUserData::Data {
 
   bool IsRenderFrameLive() const;
 
-  void GetInterfaceToRendererFrame(JNIEnv* env,
-                                   jni_zero::JavaRef<jstring> interface_name,
+  void GetInterfaceToRendererFrame(const std::string& interface_name,
                                    int64_t message_pipe_handle) const;
 
   void TerminateRendererDueToBadMessage(int32_t reason) const;
@@ -76,31 +80,28 @@ class RenderFrameHostAndroid : public base::SupportsUserData::Data {
   bool IsProcessBlocked() const;
 
   void PerformGetAssertionWebAuthSecurityChecks(
-      JNIEnv* env,
-      jni_zero::JavaRef<jstring>,
-      jni_zero::JavaRef<JOrigin>,
+      const std::string& relying_party_id,
+      const url::Origin& effective_origin,
       bool is_payment_credential_get_assertion,
-      jni_zero::JavaRef<JOrigin> remote_desktop_client_override_origin,
-      jni_zero::JavaRef<jstring> app_id,
+      std::optional<url::Origin> remote_desktop_client_override_origin,
+      std::optional<std::string> app_id,
       jni_zero::JavaRef<
           JCallback<JRenderFrameHost_WebAuthSecurityChecksResults>> callback)
       const;
 
   void PerformMakeCredentialWebAuthSecurityChecks(
-      JNIEnv* env,
-      jni_zero::JavaRef<jstring>,
-      jni_zero::JavaRef<JOrigin>,
+      const std::string& relying_party_id,
+      const url::Origin& effective_origin,
       bool is_payment_credential_creation,
-      jni_zero::JavaRef<JOrigin> remote_desktop_client_override_origin,
-      jni_zero::JavaRef<jstring> app_id,
+      std::optional<url::Origin> remote_desktop_client_override_origin,
+      std::optional<std::string> app_id,
       jni_zero::JavaRef<
           JCallback<JRenderFrameHost_WebAuthSecurityChecksResults>> callback)
       const;
 
   void PerformReportWebAuthSecurityChecks(
-      JNIEnv* env,
-      jni_zero::JavaRef<jstring>,
-      jni_zero::JavaRef<JOrigin>,
+      const std::string& relying_party_id,
+      const url::Origin& effective_origin,
       jni_zero::JavaRef<
           JCallback<JRenderFrameHost_WebAuthSecurityChecksResults>> callback)
       const;
@@ -111,7 +112,7 @@ class RenderFrameHostAndroid : public base::SupportsUserData::Data {
 
   void ExecuteJavaScriptInIsolatedWorld(
       JNIEnv* env,
-      jni_zero::JavaRef<jstring> jstring,
+      const std::u16string& script,
       int32_t jworldId,
       jni_zero::JavaRef<JJavaScriptCallback> jcallback);
 

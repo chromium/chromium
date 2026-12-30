@@ -8,6 +8,7 @@ import androidx.annotation.VisibleForTesting;
 
 import org.jni_zero.CalledByNative;
 import org.jni_zero.JNINamespace;
+import org.jni_zero.JniType;
 import org.jni_zero.NativeMethods;
 
 import org.chromium.base.Callback;
@@ -146,8 +147,8 @@ public class RenderWidgetHostViewImpl implements RenderWidgetHostView {
                 long nativeRenderWidgetHostViewAndroid,
                 int width,
                 int height,
-                String path,
-                Callback<String> callback);
+                @JniType("std::string") String path,
+                @JniType("base::OnceCallback<void(std::string)>") Callback<String> callback);
 
         void onResume(long nativeRenderWidgetHostViewAndroid);
 

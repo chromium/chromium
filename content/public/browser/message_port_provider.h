@@ -54,8 +54,8 @@ class CONTENT_EXPORT MessagePortProvider {
   // `org.chromium.content_public.browser.WebContents.postMessageToMainFrame`).
   static void PostMessageToFrame(Page& page,
                                  JNIEnv* env,
-                                 jni_zero::JavaRef<jstring> source_origin,
-                                 jni_zero::JavaRef<jstring> target_origin,
+                                 const std::u16string& source_origin,
+                                 const std::u16string& target_origin,
                                  jni_zero::JavaRef<JMessagePayload> payload,
                                  jni_zero::JavaRef<JArray<JMessagePort>> ports);
 #endif  // BUILDFLAG(IS_ANDROID)

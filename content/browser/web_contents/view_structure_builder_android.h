@@ -8,8 +8,6 @@
 #include <string>
 #include <vector>
 
-#include "base/android/jni_array.h"
-#include "base/android/jni_string.h"
 #include "content/public/android/content_jni_headers/ViewStructureBuilder_shared_jni.h"
 #include "third_party/jni_zero/jni_zero.h"
 
@@ -19,7 +17,7 @@ void ViewStructureBuilder_populateViewStructureNode(
     JNIEnv* env,
     jni_zero::JavaRef<JViewStructureBuilder> obj,
     jni_zero::JavaRef<JViewStructure> node,
-    jni_zero::JavaRef<jstring> text,
+    const std::u16string& text,
     bool has_selection,
     JniIntWrapper sel_start,
     JniIntWrapper sel_end,
@@ -30,7 +28,7 @@ void ViewStructureBuilder_populateViewStructureNode(
     bool italic,
     bool underline,
     bool line_through,
-    jni_zero::JavaRef<jstring> class_name,
+    const std::string& class_name,
     JniIntWrapper child_count);
 
 void ViewStructureBuilder_setViewStructureNodeBounds(
@@ -55,15 +53,15 @@ void ViewStructureBuilder_setViewStructureNodeHtmlInfo(
     JNIEnv* env,
     jni_zero::JavaRef<JViewStructureBuilder> obj,
     jni_zero::JavaRef<JViewStructure> node,
-    jni_zero::JavaRef<jstring> html_tag,
-    jni_zero::JavaRef<jstring> css_display,
+    const std::string& html_tag,
+    const std::string& css_display,
     const std::vector<std::vector<std::u16string>>& html_attributes);
 
 void ViewStructureBuilder_setViewStructureNodeHtmlMetadata(
     JNIEnv* env,
     jni_zero::JavaRef<JViewStructureBuilder> obj,
     jni_zero::JavaRef<JViewStructure> node,
-    jni_zero::JavaRef<JArray<jstring>> metadata_strings);
+    const std::vector<std::string>& metadata_strings);
 
 void ViewStructureBuilder_commitViewStructureNode(
     JNIEnv* env,

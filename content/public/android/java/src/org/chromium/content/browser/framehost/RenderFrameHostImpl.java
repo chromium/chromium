@@ -253,7 +253,8 @@ public class RenderFrameHostImpl implements RenderFrameHost {
     }
 
     @CalledByNative
-    private static void onEvaluateJavaScriptResult(String jsonResult, JavaScriptCallback callback) {
+    private static void onEvaluateJavaScriptResult(
+            @JniType("std::string") String jsonResult, JavaScriptCallback callback) {
         callback.handleJavaScriptResult(jsonResult);
     }
 
@@ -385,7 +386,9 @@ public class RenderFrameHostImpl implements RenderFrameHost {
         boolean isRenderFrameLive(long nativeRenderFrameHostAndroid);
 
         void getInterfaceToRendererFrame(
-                long nativeRenderFrameHostAndroid, String interfacename, long messagePipeRawHandle);
+                long nativeRenderFrameHostAndroid,
+                @JniType("std::string") String interfacename,
+                long messagePipeRawHandle);
 
         void terminateRendererDueToBadMessage(long nativeRenderFrameHostAndroid, int reason);
 
@@ -393,26 +396,28 @@ public class RenderFrameHostImpl implements RenderFrameHost {
 
         void performGetAssertionWebAuthSecurityChecks(
                 long nativeRenderFrameHostAndroid,
-                String relyingPartyId,
-                Origin effectiveOrigin,
+                @JniType("std::string") String relyingPartyId,
+                @JniType("url::Origin") Origin effectiveOrigin,
                 boolean isPaymentCredentialGetAssertion,
-                @Nullable Origin remoteDesktopClientOverrideOrigin,
-                @Nullable String appId,
+                @JniType("std::optional<url::Origin>")
+                        @Nullable Origin remoteDesktopClientOverrideOrigin,
+                @JniType("std::optional<std::string>") @Nullable String appId,
                 Callback<RenderFrameHost.WebAuthSecurityChecksResults> callback);
 
         void performMakeCredentialWebAuthSecurityChecks(
                 long nativeRenderFrameHostAndroid,
-                String relyingPartyId,
-                Origin effectiveOrigin,
+                @JniType("std::string") String relyingPartyId,
+                @JniType("url::Origin") Origin effectiveOrigin,
                 boolean isPaymentCredentialCreation,
-                @Nullable Origin remoteDesktopClientOverrideOrigin,
-                @Nullable String appId,
+                @JniType("std::optional<url::Origin>")
+                        @Nullable Origin remoteDesktopClientOverrideOrigin,
+                @JniType("std::optional<std::string>") @Nullable String appId,
                 Callback<RenderFrameHost.WebAuthSecurityChecksResults> callback);
 
         void performReportWebAuthSecurityChecks(
                 long nativeRenderFrameHostAndroid,
-                String relyingPartyId,
-                Origin effectiveOrigin,
+                @JniType("std::string") String relyingPartyId,
+                @JniType("url::Origin") Origin effectiveOrigin,
                 Callback<RenderFrameHost.WebAuthSecurityChecksResults> callback);
 
         int getLifecycleState(long nativeRenderFrameHostAndroid);
@@ -423,7 +428,7 @@ public class RenderFrameHostImpl implements RenderFrameHost {
 
         void executeJavaScriptInIsolatedWorld(
                 long nativeRenderFrameHostAndroid,
-                String stript,
+                @JniType("std::u16string") String stript,
                 int isolatedWorldId,
                 @Nullable JavaScriptCallback callback);
 

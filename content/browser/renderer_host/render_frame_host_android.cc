@@ -6,6 +6,8 @@
 
 #include <jni.h>
 
+#include <optional>
+#include <string>
 #include <utility>
 
 #include "base/android/callback_android.h"
@@ -29,15 +31,13 @@
 #include "services/service_manager/public/cpp/interface_provider.h"
 #include "third_party/blink/public/mojom/frame/user_activation_notification_type.mojom.h"
 #include "third_party/blink/public/mojom/webauthn/authenticator.mojom.h"
+#include "third_party/jni_zero/default_conversions.h"
 #include "url/android/gurl_android.h"
 #include "url/origin.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "content/public/android/content_jni_headers/RenderFrameHostImpl_jni.h"
 
-using base::android::ConvertJavaStringToUTF16;
-using base::android::ConvertJavaStringToUTF8;
-using base::android::ConvertUTF8ToJavaString;
 using jni_zero::AttachCurrentThread;
 using jni_zero::JavaRef;
 using jni_zero::ScopedJavaLocalRef;
@@ -51,8 +51,7 @@ void JavaScriptResultCallback(
     base::Value result) {
   JNIEnv* env = AttachCurrentThread();
   std::string json = base::WriteJson(result).value_or("");
-  ScopedJavaLocalRef<jstring> j_json = ConvertUTF8ToJavaString(env, json);
-  RenderFrameHostImplJni::onEvaluateJavaScriptResult(env, j_json, callback);
+  RenderFrameHostImplJni::onEvaluateJavaScriptResult(env, json, callback);
 }
 
 using JResultsCallback =
@@ -207,16 +206,14 @@ bool RenderFrameHostAndroid::IsRenderFrameLive() const {
 }
 
 void RenderFrameHostAndroid::GetInterfaceToRendererFrame(
-    JNIEnv* env,
-    JavaRef<jstring> interface_name,
+    const std::string& interface_name,
     int64_t message_pipe_raw_handle) const {
   // TODO(https://crbug.com/526542746): CHECK-exclusion: Convert to CHECK once
   // we are sure this isn't hit.
   DCHECK(render_frame_host_->IsRenderFrameLive());
   render_frame_host_->GetRemoteInterfaces()->GetInterfaceByName(
-      ConvertJavaStringToUTF8(env, interface_name),
-      mojo::ScopedMessagePipeHandle(
-          mojo::MessagePipeHandle(message_pipe_raw_handle)));
+      interface_name, mojo::ScopedMessagePipeHandle(
+                          mojo::MessagePipeHandle(message_pipe_raw_handle)));
 }
 
 void RenderFrameHostAndroid::TerminateRendererDueToBadMessage(
@@ -231,66 +228,40 @@ bool RenderFrameHostAndroid::IsProcessBlocked() const {
 }
 
 void RenderFrameHostAndroid::PerformGetAssertionWebAuthSecurityChecks(
-    JNIEnv* env,
-    JavaRef<jstring> relying_party_id,
-    JavaRef<JOrigin> effective_origin,
+    const std::string& relying_party_id,
+    const url::Origin& effective_origin,
     bool is_payment_credential_get_assertion,
-    JavaRef<JOrigin> remote_desktop_client_override_origin,
-    JavaRef<jstring> app_id,
+    std::optional<url::Origin> remote_desktop_client_override_origin,
+    std::optional<std::string> app_id,
     JavaRef<JCallback<JRenderFrameHost_WebAuthSecurityChecksResults>> callback)
     const {
-  url::Origin origin = url::Origin::FromJavaObject(env, effective_origin);
-  std::optional<url::Origin> remote_desktop_client_override_origin_optional;
-  if (!remote_desktop_client_override_origin.is_null()) {
-    remote_desktop_client_override_origin_optional =
-        url::Origin::FromJavaObject(env, remote_desktop_client_override_origin);
-  }
-  std::optional<std::string> app_id_optional;
-  if (!app_id.is_null()) {
-    app_id_optional = ConvertJavaStringToUTF8(env, app_id);
-  }
   render_frame_host_->PerformGetAssertionWebAuthSecurityChecks(
-      ConvertJavaStringToUTF8(env, relying_party_id), origin,
-      is_payment_credential_get_assertion,
-      remote_desktop_client_override_origin_optional, app_id_optional,
+      relying_party_id, effective_origin, is_payment_credential_get_assertion,
+      remote_desktop_client_override_origin, app_id,
       WrapWebAuthSecurityChecksCallback(callback));
 }
 
 void RenderFrameHostAndroid::PerformMakeCredentialWebAuthSecurityChecks(
-    JNIEnv* env,
-    JavaRef<jstring> relying_party_id,
-    JavaRef<JOrigin> effective_origin,
+    const std::string& relying_party_id,
+    const url::Origin& effective_origin,
     bool is_payment_credential_creation,
-    JavaRef<JOrigin> remote_desktop_client_override_origin,
-    JavaRef<jstring> app_id,
+    std::optional<url::Origin> remote_desktop_client_override_origin,
+    std::optional<std::string> app_id,
     JavaRef<JCallback<JRenderFrameHost_WebAuthSecurityChecksResults>> callback)
     const {
-  url::Origin origin = url::Origin::FromJavaObject(env, effective_origin);
-  std::optional<url::Origin> remote_desktop_client_override_origin_optional;
-  if (!remote_desktop_client_override_origin.is_null()) {
-    remote_desktop_client_override_origin_optional =
-        url::Origin::FromJavaObject(env, remote_desktop_client_override_origin);
-  }
-  std::optional<std::string> app_id_optional;
-  if (!app_id.is_null()) {
-    app_id_optional = ConvertJavaStringToUTF8(env, app_id);
-  }
   render_frame_host_->PerformMakeCredentialWebAuthSecurityChecks(
-      ConvertJavaStringToUTF8(env, relying_party_id), origin,
-      is_payment_credential_creation,
-      remote_desktop_client_override_origin_optional, app_id_optional,
+      relying_party_id, effective_origin, is_payment_credential_creation,
+      remote_desktop_client_override_origin, app_id,
       WrapWebAuthSecurityChecksCallback(callback));
 }
 
 void RenderFrameHostAndroid::PerformReportWebAuthSecurityChecks(
-    JNIEnv* env,
-    JavaRef<jstring> relying_party_id,
-    JavaRef<JOrigin> effective_origin,
+    const std::string& relying_party_id,
+    const url::Origin& effective_origin,
     JavaRef<JCallback<JRenderFrameHost_WebAuthSecurityChecksResults>> callback)
     const {
-  url::Origin origin = url::Origin::FromJavaObject(env, effective_origin);
   render_frame_host_->PerformReportWebAuthSecurityChecks(
-      ConvertJavaStringToUTF8(env, relying_party_id), origin,
+      relying_party_id, effective_origin,
       WrapWebAuthSecurityChecksCallback(callback));
 }
 
@@ -300,12 +271,12 @@ int32_t RenderFrameHostAndroid::GetLifecycleState() const {
 
 void RenderFrameHostAndroid::ExecuteJavaScriptInIsolatedWorld(
     JNIEnv* env,
-    JavaRef<jstring> jscript,
+    const std::u16string& script,
     int32_t jworldId,
     JavaRef<JJavaScriptCallback> jcallback) {
   if (!jcallback) {
     render_frame_host()->ExecuteJavaScriptInIsolatedWorld(
-        ConvertJavaStringToUTF16(env, jscript), base::DoNothing(), jworldId);
+        script, base::DoNothing(), jworldId);
     return;
   }
   // Secure the Java callback in a scoped object and give ownership of it to
@@ -314,8 +285,8 @@ void RenderFrameHostAndroid::ExecuteJavaScriptInIsolatedWorld(
   java_callback.Reset(env, jcallback);
 
   render_frame_host()->ExecuteJavaScriptInIsolatedWorld(
-      ConvertJavaStringToUTF16(env, jscript),
-      base::BindOnce(&JavaScriptResultCallback, java_callback), jworldId);
+      script, base::BindOnce(&JavaScriptResultCallback, java_callback),
+      jworldId);
 }
 
 void RenderFrameHostAndroid::InsertVisualStateCallback(

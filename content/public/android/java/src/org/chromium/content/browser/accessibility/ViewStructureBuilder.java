@@ -42,7 +42,7 @@ public class ViewStructureBuilder {
     @CalledByNative
     private void populateViewStructureNode(
             ViewStructure node,
-            String text,
+            @JniType("std::u16string") String text,
             boolean hasSelection,
             int selStart,
             int selEnd,
@@ -53,7 +53,7 @@ public class ViewStructureBuilder {
             boolean italic,
             boolean underline,
             boolean lineThrough,
-            String className,
+            @JniType("std::string") String className,
             int childCount) {
         node.setClassName(className);
         node.setChildCount(childCount);
@@ -121,8 +121,8 @@ public class ViewStructureBuilder {
     @CalledByNative
     protected void setViewStructureNodeHtmlInfo(
             ViewStructure node,
-            String htmlTag,
-            String cssDisplay,
+            @JniType("std::string") String htmlTag,
+            @JniType("std::string") String cssDisplay,
             @JniType("std::vector<std::vector<std::u16string>>") String[][] htmlAttributes) {
         ViewStructure.HtmlInfo.Builder htmlBuilder = node.newHtmlInfoBuilder(htmlTag);
         if (htmlBuilder != null) {
@@ -135,7 +135,8 @@ public class ViewStructureBuilder {
     }
 
     @CalledByNative
-    protected void setViewStructureNodeHtmlMetadata(ViewStructure node, String[] metadataStrings) {
+    protected void setViewStructureNodeHtmlMetadata(
+            ViewStructure node, @JniType("std::vector<std::string>") String[] metadataStrings) {
         Bundle extras = node.getExtras();
         extras.putStringArrayList(
                 "metadata", new ArrayList<String>(Arrays.asList(metadataStrings)));

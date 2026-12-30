@@ -11,6 +11,7 @@ import androidx.annotation.VisibleForTesting;
 
 import org.jni_zero.CalledByNative;
 import org.jni_zero.JNINamespace;
+import org.jni_zero.JniType;
 import org.jni_zero.NativeMethods;
 
 import org.chromium.base.metrics.RecordHistogram;
@@ -400,10 +401,10 @@ public class NavigationControllerImpl implements NavigationController {
     @CalledByNative
     private static NavigationEntry createNavigationEntry(
             int index,
-            GURL url,
-            GURL virtualUrl,
-            GURL originalUrl,
-            String title,
+            @JniType("GURL") GURL url,
+            @JniType("GURL") GURL virtualUrl,
+            @JniType("GURL") GURL originalUrl,
+            @JniType("std::u16string") String title,
             Bitmap favicon,
             int transition,
             long timestamp,
@@ -455,21 +456,21 @@ public class NavigationControllerImpl implements NavigationController {
 
         NavigationResult loadUrl(
                 long nativeNavigationControllerAndroid,
-                String url,
+                @JniType("std::string") String url,
                 int loadUrlType,
                 int transitionType,
-                @Nullable String referrerUrl,
+                @JniType("std::optional<std::string>") @Nullable String referrerUrl,
                 int referrerPolicy,
                 int uaOverrideOption,
-                @Nullable String extraHeaders,
+                @JniType("std::string") @Nullable String extraHeaders,
                 @Nullable ResourceRequestBody postData,
-                @Nullable String baseUrlForDataUrl,
-                @Nullable String virtualUrlForSpecialCases,
-                @Nullable String dataUrlAsString,
+                @JniType("std::string") @Nullable String baseUrlForDataUrl,
+                @JniType("std::string") @Nullable String virtualUrlForSpecialCases,
+                @JniType("std::optional<std::string>") @Nullable String dataUrlAsString,
                 boolean canLoadLocalResources,
                 boolean isRendererInitiated,
                 boolean shouldReplaceCurrentEntry,
-                @Nullable Origin initiatorOrigin,
+                @JniType("std::optional<url::Origin>") @Nullable Origin initiatorOrigin,
                 boolean hasUserGesture,
                 boolean shouldClearHistoryList,
                 @Nullable AdditionalNavigationParams additionalNavigationParams,
@@ -477,7 +478,8 @@ public class NavigationControllerImpl implements NavigationController {
                 long navigationUIDataPtr,
                 boolean isPdf,
                 boolean removeExtraHeadersOnCrossOriginRedirect,
-                @Nullable String internalScrollToTextFragment);
+                @JniType("std::optional<std::string>")
+                        @Nullable String internalScrollToTextFragment);
 
         void clearHistory(long nativeNavigationControllerAndroid);
 
@@ -513,10 +515,17 @@ public class NavigationControllerImpl implements NavigationController {
 
         void pruneForwardEntries(long nativeNavigationControllerAndroid);
 
-        String getEntryExtraData(long nativeNavigationControllerAndroid, int index, String key);
+        @JniType("std::optional<std::u16string>")
+        @Nullable String getEntryExtraData(
+                long nativeNavigationControllerAndroid,
+                int index,
+                @JniType("std::string") String key);
 
         void setEntryExtraData(
-                long nativeNavigationControllerAndroid, int index, String key, String value);
+                long nativeNavigationControllerAndroid,
+                int index,
+                @JniType("std::string") String key,
+                @JniType("std::u16string") String value);
 
         void copyStateFrom(
                 long nativeNavigationControllerAndroid,

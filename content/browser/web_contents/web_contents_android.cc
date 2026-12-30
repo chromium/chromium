@@ -11,7 +11,6 @@
 #include <vector>
 
 #include "base/android/callback_android.h"
-#include "base/android/jni_array.h"
 #include "base/android/jni_string.h"
 #include "base/check.h"
 #include "base/functional/bind.h"
@@ -58,12 +57,6 @@
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "content/public/android/content_jni_headers/WebContentsImpl_jni.h"
 
-using base::android::ConvertJavaStringToUTF16;
-using base::android::ConvertJavaStringToUTF8;
-using base::android::ConvertUTF16ToJavaString;
-using base::android::ConvertUTF8ToJavaString;
-using base::android::ToJavaArrayOfStrings;
-using base::android::ToJavaIntArray;
 using jni_zero::AttachCurrentThread;
 using jni_zero::JavaRef;
 using jni_zero::ScopedJavaGlobalRef;
@@ -78,8 +71,7 @@ void JavaScriptResultCallback(
     base::Value result) {
   JNIEnv* env = AttachCurrentThread();
   std::string json = base::WriteJson(result).value_or("");
-  ScopedJavaLocalRef<jstring> j_json = ConvertUTF8ToJavaString(env, json);
-  WebContentsImplJni::onEvaluateJavaScriptResult(env, j_json, callback);
+  WebContentsImplJni::onEvaluateJavaScriptResult(env, json, callback);
 }
 
 void SmartClipCallback(
@@ -88,11 +80,9 @@ void SmartClipCallback(
     const std::u16string& html,
     const gfx::Rect& clip_rect) {
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jstring> j_text = ConvertUTF16ToJavaString(env, text);
-  ScopedJavaLocalRef<jstring> j_html = ConvertUTF16ToJavaString(env, html);
-  WebContentsImplJni::onSmartClipDataExtracted(
-      env, j_text, j_html, clip_rect.x(), clip_rect.y(), clip_rect.right(),
-      clip_rect.bottom(), callback);
+  WebContentsImplJni::onSmartClipDataExtracted(env, text, html, clip_rect.x(),
+                                               clip_rect.y(), clip_rect.right(),
+                                               clip_rect.bottom(), callback);
 }
 
 void CreateJavaAXSnapshot(
@@ -102,23 +92,16 @@ void CreateJavaAXSnapshot(
     JavaRef<JViewStructure> j_view_structure_node,
     JavaRef<JViewStructureBuilder> j_view_structure_builder,
     bool is_root) {
-  ScopedJavaLocalRef<jstring> j_text =
-      ConvertUTF16ToJavaString(env, node->text);
-
-  // The (fake) Android java class name.
-  ScopedJavaLocalRef<jstring> j_class =
-      ConvertUTF8ToJavaString(env, node->class_name);
-
   bool has_selection = node->selection.has_value();
   int sel_start = has_selection ? node->selection->start() : 0;
   int sel_end = has_selection ? node->selection->end() : 0;
   int child_count = static_cast<int>(node->children_indices.size());
 
   ViewStructureBuilder_populateViewStructureNode(
-      env, j_view_structure_builder, j_view_structure_node, j_text,
+      env, j_view_structure_builder, j_view_structure_node, node->text,
       has_selection, sel_start, sel_end, node->color, node->bgcolor,
       node->text_size, node->bold, node->italic, node->underline,
-      node->line_through, j_class, child_count);
+      node->line_through, node->class_name, child_count);
 
   // Bounding box.
   ViewStructureBuilder_setViewStructureNodeBounds(
@@ -130,18 +113,14 @@ void CreateJavaAXSnapshot(
       node->page_absolute_rect.width(), node->page_absolute_rect.height());
 
   // HTML/CSS attributes.
-  ScopedJavaLocalRef<jstring> j_html_tag =
-      ConvertUTF8ToJavaString(env, node->html_tag);
-  ScopedJavaLocalRef<jstring> j_css_display =
-      ConvertUTF8ToJavaString(env, node->css_display);
   std::vector<std::vector<std::u16string>> html_attrs;
   for (const auto& attr : node->html_attributes) {
     html_attrs.push_back(
         {base::UTF8ToUTF16(attr.first), base::UTF8ToUTF16(attr.second)});
   }
   ViewStructureBuilder_setViewStructureNodeHtmlInfo(
-      env, j_view_structure_builder, j_view_structure_node, j_html_tag,
-      j_css_display, html_attrs);
+      env, j_view_structure_builder, j_view_structure_node, node->html_tag,
+      node->css_display, html_attrs);
 
   for (int child_index = 0; child_index < child_count; child_index++) {
     int child_id = node->children_indices[child_index];
@@ -168,10 +147,8 @@ void AddTreeLevelDataToViewStructure(
     return;
   }
 
-  ScopedJavaLocalRef<JArray<jstring>> j_metadata_strings =
-      ToJavaArrayOfStrings(env, *metadata_strings);
   ViewStructureBuilder_setViewStructureNodeHtmlMetadata(
-      env, view_structure_builder, view_structure_root, j_metadata_strings);
+      env, view_structure_builder, view_structure_root, *metadata_strings);
 }
 
 }  // namespace
@@ -350,9 +327,8 @@ WebContentsAndroid::GetAllRenderFrameHosts(JNIEnv* env) const {
   return jframes;
 }
 
-ScopedJavaLocalRef<jstring> WebContentsAndroid::GetTitle(JNIEnv* env) const {
-  return base::android::ConvertUTF16ToJavaString(env,
-                                                 web_contents_->GetTitle());
+std::u16string WebContentsAndroid::GetTitle() const {
+  return web_contents_->GetTitle();
 }
 
 ScopedJavaLocalRef<JGURL> WebContentsAndroid::GetVisibleURL(JNIEnv* env) const {
@@ -401,8 +377,8 @@ void WebContentsAndroid::PasteAsPlainText() {
   web_contents_->PasteAndMatchStyle();
 }
 
-void WebContentsAndroid::Replace(JNIEnv* env, JavaRef<jstring> jstr) {
-  web_contents_->Replace(base::android::ConvertJavaStringToUTF16(env, jstr));
+void WebContentsAndroid::Replace(const std::u16string& word) {
+  web_contents_->Replace(word);
 }
 
 void WebContentsAndroid::SelectAll() {
@@ -552,7 +528,7 @@ bool WebContentsAndroid::InitializeRenderFrameForJavaScript() {
 
 void WebContentsAndroid::EvaluateJavaScript(
     JNIEnv* env,
-    JavaRef<jstring> script,
+    const std::u16string& script,
     JavaRef<JJavaScriptCallback> callback) {
   RenderViewHost* rvh = web_contents_->GetRenderViewHost();
   CHECK(rvh, base::NotFatalUntil::M158);
@@ -563,7 +539,7 @@ void WebContentsAndroid::EvaluateJavaScript(
   if (!callback) {
     // No callback requested.
     web_contents_->GetPrimaryMainFrame()->ExecuteJavaScript(
-        ConvertJavaStringToUTF16(env, script), base::NullCallback());
+        script, base::NullCallback());
     return;
   }
 
@@ -573,13 +549,12 @@ void WebContentsAndroid::EvaluateJavaScript(
   j_callback.Reset(env, callback);
 
   web_contents_->GetPrimaryMainFrame()->ExecuteJavaScript(
-      ConvertJavaStringToUTF16(env, script),
-      base::BindOnce(&JavaScriptResultCallback, j_callback));
+      script, base::BindOnce(&JavaScriptResultCallback, j_callback));
 }
 
 void WebContentsAndroid::EvaluateJavaScriptForTests(
     JNIEnv* env,
-    JavaRef<jstring> script,
+    const std::u16string& script,
     JavaRef<JJavaScriptCallback> callback) {
   RenderViewHost* rvh = web_contents_->GetRenderViewHost();
   CHECK(rvh, base::NotFatalUntil::M158);
@@ -590,8 +565,7 @@ void WebContentsAndroid::EvaluateJavaScriptForTests(
   if (!callback) {
     // No callback requested.
     web_contents_->GetPrimaryMainFrame()->ExecuteJavaScriptForTests(
-        ConvertJavaStringToUTF16(env, script), base::NullCallback(),
-        ISOLATED_WORLD_ID_GLOBAL);
+        script, base::NullCallback(), ISOLATED_WORLD_ID_GLOBAL);
     return;
   }
 
@@ -601,31 +575,29 @@ void WebContentsAndroid::EvaluateJavaScriptForTests(
   j_callback.Reset(env, callback);
 
   web_contents_->GetPrimaryMainFrame()->ExecuteJavaScriptForTests(
-      ConvertJavaStringToUTF16(env, script),
-      base::BindOnce(&JavaScriptResultCallback, j_callback),
+      script, base::BindOnce(&JavaScriptResultCallback, j_callback),
       ISOLATED_WORLD_ID_GLOBAL);
 }
 
-void WebContentsAndroid::AddMessageToDevToolsConsole(JNIEnv* env,
-                                                     int32_t level,
-                                                     JavaRef<jstring> message) {
+void WebContentsAndroid::AddMessageToDevToolsConsole(
+    int32_t level,
+    const std::string& message) {
   CHECK_GE(level, 0, base::NotFatalUntil::M158);
   CHECK_LE(level, static_cast<int>(blink::mojom::ConsoleMessageLevel::kError),
            base::NotFatalUntil::M158);
 
   web_contents_->GetPrimaryMainFrame()->AddMessageToConsole(
-      static_cast<blink::mojom::ConsoleMessageLevel>(level),
-      ConvertJavaStringToUTF8(env, message));
+      static_cast<blink::mojom::ConsoleMessageLevel>(level), message);
 }
 
 void WebContentsAndroid::PostMessageToMainFrame(
     JNIEnv* env,
     JavaRef<JMessagePayload> jmessage,
-    JavaRef<jstring> jsource_origin,
-    JavaRef<jstring> jtarget_origin,
+    const std::u16string& source_origin,
+    const std::u16string& target_origin,
     JavaRef<JArray<JMessagePort>> jports) {
   content::MessagePortProvider::PostMessageToFrame(
-      web_contents_->GetPrimaryPage(), env, jsource_origin, jtarget_origin,
+      web_contents_->GetPrimaryPage(), env, source_origin, target_origin,
       jmessage, jports);
 }
 
@@ -711,9 +683,8 @@ void WebContentsAndroid::RequestAccessibilitySnapshot(
           WebContents::AXTreeSnapshotPolicy::kAll);
 }
 
-ScopedJavaLocalRef<jstring> WebContentsAndroid::GetEncoding(JNIEnv* env) const {
-  return base::android::ConvertUTF8ToJavaString(env,
-                                                web_contents_->GetEncoding());
+std::string WebContentsAndroid::GetEncoding() const {
+  return web_contents_->GetEncoding();
 }
 
 void WebContentsAndroid::Discard(base::OnceClosure&& on_discarded) {
