@@ -108,7 +108,7 @@ TEST_P(VideoConferenceTrayPixelTest, BasicPixelTest) {
   PressAndReleaseKey(ui::VKEY_RETURN);
 
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
-      "video_conference_tray_audio_focused_and_toggled", /*revision_number=*/0,
+      "video_conference_tray_audio_focused_and_toggled", /*revision_number=*/1,
       video_conference_tray()));
 
   // Un-toggle the audio icon, then focus the video icon.
@@ -179,7 +179,7 @@ TEST_P(VideoConferenceTrayPixelTest, VideoConferenceTrayIconStates) {
       camera_icon));
 
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
-      "video_conference_tray_audio_icon_muted", /*revision_number=*/0,
+      "video_conference_tray_audio_icon_muted", /*revision_number=*/1,
       audio_icon));
 
   // Toggle again to unmute.

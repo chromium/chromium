@@ -11,6 +11,7 @@
 #include "ui/compositor/layer_animator.h"
 #include "ui/compositor/test/layer_animator_test_controller.h"
 #include "ui/gfx/geometry/point_conversions.h"
+#include "ui/gfx/geometry/point_f.h"
 #include "ui/views/animation/ink_drop_ripple.h"
 
 namespace views::test {
@@ -28,8 +29,8 @@ gfx::Point3F FloodFillInkDropRippleTestApi::MapPoint(
 }
 
 gfx::Point FloodFillInkDropRippleTestApi::GetDrawnCenterPoint() const {
-  return ToRoundedPoint(PointAtOffsetFromOrigin(
-      ink_drop_ripple()->circle_layer_delegate_.GetCenteringOffset()));
+  return ToRoundedPoint(gfx::PointF(ink_drop_ripple()->circle_layer_radius_,
+                                    ink_drop_ripple()->circle_layer_radius_));
 }
 
 float FloodFillInkDropRippleTestApi::MaxDistanceToCorners(
@@ -37,8 +38,8 @@ float FloodFillInkDropRippleTestApi::MaxDistanceToCorners(
   return ink_drop_ripple()->MaxDistanceToCorners(point);
 }
 
-gfx::Transform FloodFillInkDropRippleTestApi::GetPaintedLayerTransform() const {
-  return ink_drop_ripple()->painted_layer_.transform();
+gfx::Transform FloodFillInkDropRippleTestApi::GetCircleLayerTransform() const {
+  return ink_drop_ripple()->circle_layer_.transform();
 }
 
 float FloodFillInkDropRippleTestApi::GetCurrentOpacity() const {
@@ -50,7 +51,7 @@ FloodFillInkDropRippleTestApi::GetLayerAnimators() {
   std::vector<ui::LayerAnimator*> animators =
       InkDropRippleTestApi::GetLayerAnimators();
   animators.push_back(ink_drop_ripple()->GetRootLayer()->GetAnimator());
-  animators.push_back(ink_drop_ripple()->painted_layer_.GetAnimator());
+  animators.push_back(ink_drop_ripple()->circle_layer_.GetAnimator());
   return animators;
 }
 

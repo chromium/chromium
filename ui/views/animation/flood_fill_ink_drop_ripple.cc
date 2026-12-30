@@ -16,14 +16,14 @@
 #include "ui/compositor/scoped_layer_animation_settings.h"
 #include "ui/gfx/animation/animation.h"
 #include "ui/gfx/geometry/point_conversions.h"
-#include "ui/gfx/geometry/vector2d_f.h"
+#include "ui/gfx/geometry/rounded_corners_f.h"
 #include "ui/views/animation/animation_builder.h"
 #include "ui/views/animation/ink_drop_util.h"
 #include "ui/views/style/platform_style.h"
 
 namespace {
 
-// The minimum radius to use when scaling the painted layers. Smaller values
+// The minimum radius to use when scaling the circle layer. Smaller values
 // were causing visual anomalies.
 constexpr float kMinRadius = 1.f;
 
@@ -54,10 +54,9 @@ FloodFillInkDropRipple::FloodFillInkDropRipple(InkDropHost* ink_drop_host,
       visible_opacity_(visible_opacity),
       use_hide_transform_duration_for_hide_fade_out_(false),
       duration_factor_(1.f),
-      circle_layer_delegate_(color,
-                             CalculateCircleLayerRadius(
-                                 CalculateClipBounds(host_size, clip_insets))) {
-  gfx::Rect clip_bounds = CalculateClipBounds(host_size, clip_insets);
+      circle_layer_radius_(CalculateCircleLayerRadius(
+          CalculateClipBounds(host_size, clip_insets))) {
+  const gfx::Rect clip_bounds = CalculateClipBounds(host_size, clip_insets);
   root_layer_.SetName("FloodFillInkDropRipple:ROOT_LAYER");
   root_layer_.SetMasksToBounds(true);
   root_layer_.SetBounds(clip_bounds);
@@ -67,23 +66,21 @@ FloodFillInkDropRipple::FloodFillInkDropRipple(InkDropHost* ink_drop_host,
               &FloodFillInkDropRipple::OnLayerAnimationSequenceScheduled,
               base::Unretained(this)));
 
-  const int painted_size_length =
+  const int circle_layer_size =
       std::max(clip_bounds.width(), clip_bounds.height());
-
-  painted_layer_.SetBounds(gfx::Rect(painted_size_length, painted_size_length));
-  painted_layer_.SetFillsBoundsOpaquely(false);
-  painted_layer_.set_delegate(&circle_layer_delegate_);
-  painted_layer_.SetVisible(true);
-  painted_layer_.SetOpacity(1.0);
-  painted_layer_.SetMasksToBounds(false);
-  painted_layer_.SetName("FloodFillInkDropRipple:PAINTED_LAYER");
-  painted_layer_callback_subscription_ =
-      painted_layer_.GetAnimator()->AddSequenceScheduledCallback(
+  circle_layer_.SetName("FloodFillInkDropRipple:CIRCLE_LAYER");
+  circle_layer_.SetBounds(gfx::Rect(circle_layer_size, circle_layer_size));
+  circle_layer_.SetColor(SkColor4f::FromColor(color));
+  circle_layer_.SetRoundedCornerRadius(
+      gfx::RoundedCornersF(circle_layer_radius_));
+  circle_layer_.SetIsFastRoundedCorner(true);
+  circle_layer_callback_subscription_ =
+      circle_layer_.GetAnimator()->AddSequenceScheduledCallback(
           base::BindRepeating(
               &FloodFillInkDropRipple::OnLayerAnimationSequenceScheduled,
               base::Unretained(this)));
 
-  root_layer_.Add(&painted_layer_);
+  root_layer_.Add(&circle_layer_);
 
   SetStateToHidden();
 }
@@ -126,7 +123,7 @@ void FloodFillInkDropRipple::AnimateStateChange(
             .SetOpacity(&root_layer_, kHiddenOpacity, gfx::Tween::EASE_IN_OUT)
             .At(base::TimeDelta())
             .SetDuration(GetAnimationDuration(HIDDEN_TRANSFORM))
-            .SetTransform(&painted_layer_, CalculateTransform(kMinRadius),
+            .SetTransform(&circle_layer_, CalculateTransform(kMinRadius),
                           gfx::Tween::EASE_IN_OUT);
       }
       break;
@@ -144,7 +141,7 @@ void FloodFillInkDropRipple::AnimateStateChange(
           .SetOpacity(&root_layer_, visible_opacity_, gfx::Tween::EASE_IN)
           .At(base::TimeDelta())
           .SetDuration(GetAnimationDuration(ACTION_PENDING_TRANSFORM))
-          .SetTransform(&painted_layer_, GetMaxSizeTargetTransform(),
+          .SetTransform(&circle_layer_, GetMaxSizeTargetTransform(),
                         gfx::Tween::FAST_OUT_SLOW_IN);
       break;
     }
@@ -177,7 +174,7 @@ void FloodFillInkDropRipple::AnimateStateChange(
           .Once()
           .SetDuration(GetAnimationDuration(ALTERNATE_ACTION_PENDING))
           .SetOpacity(&root_layer_, visible_opacity_, gfx::Tween::EASE_IN)
-          .SetTransform(&painted_layer_, GetMaxSizeTargetTransform(),
+          .SetTransform(&circle_layer_, GetMaxSizeTargetTransform(),
                         gfx::Tween::EASE_IN_OUT);
       break;
     }
@@ -204,7 +201,7 @@ void FloodFillInkDropRipple::AnimateStateChange(
             .SetOpacity(&root_layer_, visible_opacity_, gfx::Tween::EASE_IN)
             .At(base::TimeDelta())
             .SetDuration(GetAnimationDuration(ACTIVATED_TRANSFORM))
-            .SetTransform(&painted_layer_, GetMaxSizeTargetTransform(),
+            .SetTransform(&circle_layer_, GetMaxSizeTargetTransform(),
                           gfx::Tween::EASE_IN_OUT);
       }
       break;
@@ -222,18 +219,18 @@ void FloodFillInkDropRipple::AnimateStateChange(
 void FloodFillInkDropRipple::SetStateToActivated() {
   root_layer_.SetVisible(true);
   SetOpacity(visible_opacity_);
-  painted_layer_.SetTransform(GetMaxSizeTargetTransform());
+  circle_layer_.SetTransform(GetMaxSizeTargetTransform());
 }
 
 void FloodFillInkDropRipple::SetStateToHidden() {
-  painted_layer_.SetTransform(CalculateTransform(kMinRadius));
+  circle_layer_.SetTransform(CalculateTransform(kMinRadius));
   root_layer_.SetOpacity(kHiddenOpacity);
   root_layer_.SetVisible(false);
 }
 
 void FloodFillInkDropRipple::AbortAllAnimations() {
   root_layer_.GetAnimator()->AbortAllAnimations();
-  painted_layer_.GetAnimator()->AbortAllAnimations();
+  circle_layer_.GetAnimator()->AbortAllAnimations();
 }
 
 void FloodFillInkDropRipple::SetOpacity(float opacity) {
@@ -242,20 +239,17 @@ void FloodFillInkDropRipple::SetOpacity(float opacity) {
 
 gfx::Transform FloodFillInkDropRipple::CalculateTransform(
     float target_radius) const {
-  const float target_scale = target_radius / circle_layer_delegate_.radius();
+  const float target_scale = target_radius / circle_layer_radius_;
 
   gfx::Transform transform = gfx::Transform();
   transform.Translate(center_point_.x() - root_layer_.bounds().x(),
                       center_point_.y() - root_layer_.bounds().y());
   transform.Scale(target_scale, target_scale);
-
-  const gfx::Vector2dF drawn_center_offset =
-      circle_layer_delegate_.GetCenteringOffset();
-  transform.Translate(-drawn_center_offset.x(), -drawn_center_offset.y());
+  transform.Translate(-circle_layer_radius_, -circle_layer_radius_);
 
   // Add subpixel correction to the transform.
   transform.PostConcat(GetTransformSubpixelCorrection(
-      transform, painted_layer_.device_scale_factor()));
+      transform, circle_layer_.device_scale_factor()));
 
   return transform;
 }

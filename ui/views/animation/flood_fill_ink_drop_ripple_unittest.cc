@@ -89,8 +89,7 @@ TEST(FloodFillInkDropRippleTest, ActivatedFinalState) {
   ripple.AnimateToState(InkDropState::ACTIVATED);
   test_api.CompleteAnimations();
   const float activated_opacity = test_api.GetCurrentOpacity();
-  const gfx::Transform activated_transform =
-      test_api.GetPaintedLayerTransform();
+  const gfx::Transform activated_transform = test_api.GetCircleLayerTransform();
 
   // Reset state.
   ripple.AnimateToState(InkDropState::HIDDEN);
@@ -102,7 +101,7 @@ TEST(FloodFillInkDropRippleTest, ActivatedFinalState) {
   test_api.CompleteAnimations();
   const float pending_activated_opacity = test_api.GetCurrentOpacity();
   const gfx::Transform pending_activated_transform =
-      test_api.GetPaintedLayerTransform();
+      test_api.GetCircleLayerTransform();
 
   // Compare opacity and transform values.
   EXPECT_NEAR(activated_opacity, pending_activated_opacity, kAbsError);

@@ -10,19 +10,17 @@
 #include "third_party/skia/include/core/SkColor.h"
 #include "ui/compositor/layer_animator.h"
 #include "ui/compositor/layer_not_drawn.h"
-#include "ui/compositor/layer_textured.h"
+#include "ui/compositor/layer_solid_color.h"
 #include "ui/gfx/animation/tween.h"
 #include "ui/gfx/geometry/insets.h"
 #include "ui/gfx/geometry/point.h"
 #include "ui/gfx/geometry/size.h"
 #include "ui/gfx/geometry/transform.h"
-#include "ui/views/animation/ink_drop_painted_layer_delegates.h"
 #include "ui/views/animation/ink_drop_ripple.h"
 #include "ui/views/animation/ink_drop_state.h"
 #include "ui/views/views_export.h"
 
 namespace views {
-class CircleLayerDelegate;
 class InkDropHost;
 
 namespace test {
@@ -148,7 +146,7 @@ class VIEWS_EXPORT FloodFillInkDropRipple : public InkDropRipple {
   // animation.
   void SetOpacity(float opacity);
 
-  // Returns the Transform to be applied to the |painted_layer_| for the given
+  // Returns the Transform to be applied to the |circle_layer_| for the given
   // |target_radius|.
   gfx::Transform CalculateTransform(float target_radius) const;
 
@@ -190,15 +188,15 @@ class VIEWS_EXPORT FloodFillInkDropRipple : public InkDropRipple {
   // Sequence scheduled callback subscription for the root layer.
   base::CallbackListSubscription root_callback_subscription_;
 
-  // ui::LayerDelegate to paint the |painted_layer_|.
-  CircleLayerDelegate circle_layer_delegate_;
+  // Radius of the circular |circle_layer_| before scaling.
+  const float circle_layer_radius_;
 
-  // Child ui::Layer of |root_layer_|. Used to  manipulate the different size
+  // Child ui::Layer of |root_layer_|. Used to manipulate the different size
   // and shape of the ink drop.
-  ui::LayerTextured painted_layer_;
+  ui::LayerSolidColor circle_layer_;
 
-  // Sequence scheduled callback subscriptions for the painted layer.
-  base::CallbackListSubscription painted_layer_callback_subscription_;
+  // Sequence scheduled callback subscription for the circle layer.
+  base::CallbackListSubscription circle_layer_callback_subscription_;
 
   // The current ink drop state.
   InkDropState ink_drop_state_ = InkDropState::HIDDEN;
