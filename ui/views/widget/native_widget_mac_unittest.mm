@@ -87,7 +87,7 @@
 
 namespace {
 // "{}" in base64encode, to create some dummy restoration data.
-const std::string kDummyWindowRestorationData = "e30=";
+constexpr char kDummyWindowRestorationData[] = "e30=";
 
 class WidgetModalVisibilityObserver : public views::WidgetObserver {
  public:
