@@ -15,7 +15,6 @@ tools:
   - replace_file_content
   - view_file
   - list_dir
-  - code_search
   - grep_search
   - find_by_name
   - read_url_content

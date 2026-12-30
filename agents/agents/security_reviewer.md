@@ -13,7 +13,6 @@ tools:
   - manage_task
   - view_file
   - list_dir
-  - code_search
   - grep_search
   - find_by_name
   - read_url_content
