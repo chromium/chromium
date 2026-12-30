@@ -6,17 +6,19 @@ import '/strings.m.js';
 import '//resources/cr_elements/cr_button/cr_button.js';
 import '//resources/cr_elements/cr_icon_button/cr_icon_button.js';
 import '//resources/cr_elements/icons.html.js';
+import './prompt_card.js';
 
-import {assertNotReachedCase} from '//resources/js/assert.js';
+import {assert, assertNotReachedCase} from '//resources/js/assert.js';
 import {loadTimeData} from '//resources/js/load_time_data.js';
 import {CrLitElement} from '//resources/lit/v3_0/lit.rollup.js';
-import type {Task, TaskListClientCallbackRouter} from '/actor_task/shared/actor_task.mojom-webui.js';
+import type {Task, TaskListClientCallbackRouter, UserRequest, UserResponse} from '/actor_task/shared/actor_task.mojom-webui.js';
 import {browserProxyFactory as taskListBrowserProxyFactory, Lifecycle} from '/actor_task/shared/actor_task.mojom-webui.js';
 
 import type {PageCallbackRouter} from './actor_task_side_panel.mojom-webui.js';
 import {browserProxyFactory as sidePanelBrowserProxyFactory} from './actor_task_side_panel.mojom-webui.js';
 import {getCss} from './app.css.js';
 import {getHtml} from './app.html.js';
+import {isSupportedPromptRequest} from './prompt_card.js';
 
 function isTerminalLifecycle(lifecycle: Lifecycle): boolean {
   switch (lifecycle) {
@@ -52,15 +54,18 @@ export class ActorTaskAppElement extends CrLitElement {
     return {
       currentTask_: {type: Object},
       hasSnapshot_: {type: Boolean},
+      promptRequest_: {type: Object},
     };
   }
 
   protected accessor currentTask_: Task|null = null;
   protected accessor hasSnapshot_: boolean = false;
+  protected accessor promptRequest_: UserRequest|null = null;
 
   // Tasks ordered most recently started first, matching `onTasksSnapshot`.
   private tasks_: Task[] = [];
   private selectedTaskId_: number|null = null;
+  private submittedRequestIds_: Set<number> = new Set();
 
   private sidePanelRouter_: PageCallbackRouter|null = null;
   private sidePanelListenerIds_: number[] = [];
@@ -126,20 +131,39 @@ export class ActorTaskAppElement extends CrLitElement {
   }
 
   private updateCurrentTask_() {
+    let nextTask: Task|null = null;
     if (this.selectedTaskId_ !== null) {
-      const selected = this.tasks_.find(t => t.id === this.selectedTaskId_);
-      if (selected) {
-        this.currentTask_ = selected;
-        return;
+      nextTask = this.tasks_.find(t => t.id === this.selectedTaskId_) ?? null;
+    }
+    if (!nextTask) {
+      // Fallback when no selection has arrived yet or the selected task was
+      // removed on the task-list pipe before the updated selection arrived on
+      // the side-panel pipe: prefer needs-user, then non-terminal, then newest.
+      nextTask =
+          this.tasks_.find(t => t.lifecycle === Lifecycle.kNeedsUser) ??
+          this.tasks_.find(t => !isTerminalLifecycle(t.lifecycle)) ??
+          this.tasks_[0] ?? null;
+    }
+    this.currentTask_ = nextTask;
+    this.promptRequest_ = isSupportedPromptRequest(nextTask?.userRequest) ?
+        nextTask.userRequest :
+        null;
+
+    // Prune answered IDs that are no longer active on any task so the set
+    // stays bounded while preserving disabled state across card unmounts.
+    if (this.submittedRequestIds_.size > 0) {
+      const activeIds = new Set<number>();
+      for (const task of this.tasks_) {
+        if (task.userRequest && task.userRequest.id !== 0) {
+          activeIds.add(task.userRequest.id);
+        }
+      }
+      for (const id of this.submittedRequestIds_) {
+        if (!activeIds.has(id)) {
+          this.submittedRequestIds_.delete(id);
+        }
       }
     }
-    // Fallback when no selection has arrived yet or the selected task was
-    // removed on the task-list pipe before the updated selection arrived on
-    // the side-panel pipe: prefer needs-user, then non-terminal, then newest.
-    this.currentTask_ =
-        this.tasks_.find(t => t.lifecycle === Lifecycle.kNeedsUser) ??
-        this.tasks_.find(t => !isTerminalLifecycle(t.lifecycle)) ??
-        this.tasks_[0] ?? null;
   }
 
   protected getStatusText_(): string {
@@ -176,8 +200,25 @@ export class ActorTaskAppElement extends CrLitElement {
          controls.stop));
   }
 
+  protected isPromptSubmitted_(): boolean {
+    return this.promptRequest_ !== null &&
+        this.submittedRequestIds_.has(this.promptRequest_.id);
+  }
+
   protected isRunning_(): boolean {
     return this.currentTask_?.lifecycle === Lifecycle.kRunning;
+  }
+
+  protected onAnswerRequest_(e: CustomEvent<UserResponse>) {
+    assert(this.currentTask_);
+    if (this.currentTask_.userRequest?.id !== e.detail.requestId ||
+        this.submittedRequestIds_.has(e.detail.requestId)) {
+      return;
+    }
+    this.submittedRequestIds_.add(e.detail.requestId);
+    this.requestUpdate();
+    taskListBrowserProxyFactory.getInstance().handler.answerUserRequest(
+        this.currentTask_.id, e.detail);
   }
 
   protected onCloseClick_() {

@@ -26,6 +26,12 @@ export function getHtml(this: ActorTaskAppElement) {
     ${this.currentTask_ ? html`
       <p id="status" role="status">${this.getStatusText_()}</p>
     ` : ''}
+    ${this.promptRequest_ ? html`
+      <actor-task-prompt-card .request="${this.promptRequest_}"
+          ?disabled="${this.isPromptSubmitted_()}"
+          @answer-request="${this.onAnswerRequest_}">
+      </actor-task-prompt-card>
+    ` : ''}
     ${!this.currentTask_ && this.hasSnapshot_ ? html`
       <p id="emptyState">$i18n{emptyState}</p>
     ` : ''}
