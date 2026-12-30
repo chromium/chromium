@@ -4,6 +4,8 @@
 
 #include "ios/chrome/browser/history/model/history_utils.h"
 
+#include "components/history/core/browser/history_types.h"
+#include "components/query_parser/query_parser.h"
 #include "components/web_distiller/core/url_constants.h"
 #include "ios/chrome/browser/shared/model/url/chrome_url_constants.h"
 #include "ios/components/webui/web_ui_url_constants.h"
@@ -36,6 +38,19 @@ bool CanAddURLToHistory(const GURL& url) {
   }
 
   return true;
+}
+
+history::QueryOptions CreateBrowsingHistoryQueryOptions(
+    bool remove_all_duplicates) {
+  history::QueryOptions options;
+  options.policy_for_404_visits = history::VisitQuery404sPolicy::kExclude404s;
+  options.duplicate_policy =
+      remove_all_duplicates ? history::QueryOptions::REMOVE_ALL_DUPLICATES
+                            : history::QueryOptions::REMOVE_DUPLICATES_PER_DAY;
+  options.include_actor_visits = true;
+  options.matching_algorithm =
+      query_parser::MatchingAlgorithm::ALWAYS_PREFIX_SEARCH;
+  return options;
 }
 
 }  // namespace ios

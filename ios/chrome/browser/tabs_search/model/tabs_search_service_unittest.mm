@@ -10,6 +10,10 @@
 #import "base/i18n/case_conversion.h"
 #import "base/memory/raw_ptr.h"
 #import "base/strings/utf_string_conversions.h"
+#import "base/test/test_future.h"
+#import "base/time/time.h"
+#import "components/history/core/browser/history_service.h"
+#import "components/history/core/browser/history_types.h"
 #import "components/sessions/core/tab_restore_service_impl.h"
 #import "components/sync/test/test_sync_service.h"
 #import "ios/chrome/browser/history/model/history_service_factory.h"
@@ -564,4 +568,34 @@ TEST_F(TabsSearchServiceTest, RecentlyClosedMatchTitleAllClosed) {
       }));
 
   ASSERT_TRUE(results_received);
+}
+
+// Tests that `SearchHistory` includes both user and actor visits.
+TEST_F(TabsSearchServiceTest, SearchHistoryIncludesActorVisits) {
+  // Sign out so `WebHistoryService::IsEnabled()` is false and
+  // `BrowsingHistoryService` queries the local `HistoryService` directly.
+  static_cast<syncer::TestSyncService*>(
+      SyncServiceFactory::GetForProfile(profile_.get()))
+      ->SetSignedOut();
+
+  history::HistoryService* history_service =
+      ios::HistoryServiceFactory::GetForProfile(profile_.get());
+  ASSERT_TRUE(history_service);
+
+  const base::Time now = base::Time::Now();
+  history_service->AddPage(GURL("https://www.example.com/user"), now,
+                           history::SOURCE_BROWSED);
+  history_service->AddPage(GURL("https://www.example.com/actor"), now,
+                           history::SOURCE_ACTOR);
+  history_service->AddPage(GURL("https://www.other.com/"), now,
+                           history::SOURCE_BROWSED);
+
+  base::test::TestFuture<size_t> all_matching_future;
+  search_service()->SearchHistory(u"example",
+                                  all_matching_future.GetCallback());
+  EXPECT_EQ(2u, all_matching_future.Get());
+
+  base::test::TestFuture<size_t> actor_only_future;
+  search_service()->SearchHistory(u"actor", actor_only_future.GetCallback());
+  EXPECT_EQ(1u, actor_only_future.Get());
 }

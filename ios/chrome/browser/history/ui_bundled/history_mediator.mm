@@ -16,8 +16,8 @@
 #import "components/prefs/ios/pref_observer_bridge.h"
 #import "components/prefs/pref_change_registrar.h"
 #import "components/prefs/pref_service.h"
-#import "components/query_parser/query_parser.h"
 #import "ios/chrome/browser/favicon/model/favicon_loader.h"
+#import "ios/chrome/browser/history/model/history_utils.h"
 #import "ios/chrome/browser/history/ui_bundled/history_consumer.h"
 #import "ios/chrome/browser/net/model/crurl.h"
 #import "ios/chrome/browser/shared/model/pasteboard/pasteboard_service.h"
@@ -112,15 +112,9 @@ constexpr int kMaxFetchCount = 100;
   BOOL fetchAllHistory = !searchText || [searchText isEqualToString:@""];
   std::u16string queryString =
       fetchAllHistory ? std::u16string() : base::SysNSStringToUTF16(searchText);
-  history::QueryOptions options;
-  options.policy_for_404_visits = history::VisitQuery404sPolicy::kExclude404s;
-  options.duplicate_policy =
-      fetchAllHistory ? history::QueryOptions::REMOVE_DUPLICATES_PER_DAY
-                      : history::QueryOptions::REMOVE_ALL_DUPLICATES;
+  history::QueryOptions options = ios::CreateBrowsingHistoryQueryOptions(
+      /*remove_all_duplicates=*/!fetchAllHistory);
   options.max_count = kMaxFetchCount;
-  options.include_actor_visits = true;
-  options.matching_algorithm =
-      query_parser::MatchingAlgorithm::ALWAYS_PREFIX_SEARCH;
   _browsingHistoryService->QueryHistory(queryString, options);
 }
 

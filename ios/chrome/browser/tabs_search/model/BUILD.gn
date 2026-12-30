@@ -53,6 +53,9 @@ source_set("unit_tests") {
   deps = [
     ":model",
     ":model_factory",
+    "//base",
+    "//base/test:test_support",
+    "//components/history/core/browser",
     "//components/sessions",
     "//components/sync:test_support",
     "//ios/chrome/browser/history/model",

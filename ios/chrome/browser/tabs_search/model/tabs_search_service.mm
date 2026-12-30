@@ -192,11 +192,8 @@ void TabsSearchService::SearchHistory(
   ongoing_history_search_term_ = term;
   history_search_callback_ = std::move(completion);
 
-  history::QueryOptions options;
-  options.policy_for_404_visits = history::VisitQuery404sPolicy::kExclude404s;
-  options.duplicate_policy = history::QueryOptions::REMOVE_ALL_DUPLICATES;
-  options.matching_algorithm =
-      query_parser::MatchingAlgorithm::ALWAYS_PREFIX_SEARCH;
+  history::QueryOptions options =
+      ios::CreateBrowsingHistoryQueryOptions(/*remove_all_duplicates=*/true);
   browsing_history_service_->QueryHistory(term, options);
 }
 

@@ -57,6 +57,8 @@ source_set("utils") {
     "history_utils.h",
   ]
   deps = [
+    "//components/history/core/browser",
+    "//components/query_parser",
     "//components/web_distiller/core",
     "//ios/chrome/browser/shared/model/url:constants",
     "//ios/components/webui:url_constants",
