@@ -683,6 +683,13 @@ chromium-metrics-reviews@google.com.
   <variant name="Unknown" summary="Unknown"/>
 </variants>
 
+<variants name="PageContentMediatorStageName">
+  <variant name="PageCategoryClassifier"
+      summary="page category classification"/>
+  <variant name="PageContentExtraction" summary="page content extraction"/>
+  <variant name="PageEmbeddings" summary="page passage embeddings"/>
+</variants>
+
 <!-- LINT.IfChange(PageEmbeddingsPriority) -->
 
 <variants name="PageEmbeddingsPriority">
@@ -3084,6 +3091,41 @@ chromium-metrics-reviews@google.com.
     Records the trigger source for page content extraction. Recorded once per
     extraction attempt.
   </summary>
+</histogram>
+
+<histogram name="OptimizationGuide.PageContentMediator.{StageName}.Latency"
+    units="ms" expires_after="2027-04-01">
+  <owner>wittman@chromium.org</owner>
+  <owner>chrome-intelligence-core@google.com</owner>
+  <summary>
+    Records the end-to-end execution latency of the {StageName} stage when it
+    completes successfully for a valid logical page.
+  </summary>
+  <token key="StageName" variants="PageContentMediatorStageName"/>
+</histogram>
+
+<histogram name="OptimizationGuide.PageContentMediator.{StageName}.Status"
+    enum="PageContentMediatorStageExecutionStatus" expires_after="2027-04-01">
+  <owner>wittman@chromium.org</owner>
+  <owner>chrome-intelligence-core@google.com</owner>
+  <summary>
+    Records the terminal execution status of the {StageName} stage each time a
+    tracked stage execution finishes or is destroyed.
+  </summary>
+  <token key="StageName" variants="PageContentMediatorStageName"/>
+</histogram>
+
+<histogram
+    name="OptimizationGuide.PageContentMediator.{StageName}.TotalLatency"
+    units="ms" expires_after="2027-04-01">
+  <owner>wittman@chromium.org</owner>
+  <owner>chrome-intelligence-core@google.com</owner>
+  <summary>
+    Records the cumulative latency from the start of the processing pipeline to
+    the completion of the {StageName} stage when it completes successfully for a
+    valid logical page.
+  </summary>
+  <token key="StageName" variants="PageContentMediatorStageName"/>
 </histogram>
 
 <histogram

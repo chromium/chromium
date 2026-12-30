@@ -2222,7 +2222,7 @@ base::CallbackListSubscription RegisterCacheCheckOnInvalidation(
     PageContentExtractionService& service,
     content::WebContents& web_contents,
     std::optional<bool>& out_has_cache) {
-  return handle.RegisterWillInvalidateCallback(base::BindOnce(
+  return handle.RegisterInvalidatedCallback(base::BindOnce(
       [](PageContentExtractionService* service, content::WebContents* contents,
          std::optional<bool>* out_has_cache) {
         *out_has_cache = service
@@ -2328,7 +2328,7 @@ TEST_P(
           .GetWeakPtr();
   ASSERT_TRUE(outgoing_handle);
   base::CallbackListSubscription outgoing_sub =
-      outgoing_handle->RegisterWillInvalidateCallback(base::BindOnce(
+      outgoing_handle->RegisterInvalidatedCallback(base::BindOnce(
           [](bool* flag) { *flag = true; }, &outgoing_invalidated));
 
   PrimaryPageChangedHandleObserver post_observer(

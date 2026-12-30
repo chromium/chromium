@@ -1116,6 +1116,18 @@ chromium-metrics-reviews@google.com.
 
 <!-- LINT.ThenChange(//components/page_content_annotations/content/annotate_page_content_request_metrics.h:ExtractionRequestType) -->
 
+<!-- LINT.IfChange(PageContentMediatorStageExecutionStatus) -->
+
+<enum name="PageContentMediatorStageExecutionStatus">
+  <int value="0" label="Succeeded"/>
+  <int value="1" label="PageNavigatedOrClosed"/>
+  <int value="2" label="Skipped"/>
+  <int value="3" label="Failed"/>
+  <int value="4" label="Cancelled"/>
+</enum>
+
+<!-- LINT.ThenChange(//components/page_content_annotations/content/scoped_stage_execution_tracker.h:PageContentMediatorStageExecutionStatus) -->
+
 </enums>
 
 </histogram-configuration>

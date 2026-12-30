@@ -178,8 +178,7 @@ class PageEmbeddingsService : public KeyedService,
   LogicalPageEmbeddings& InsertLogicalPageEmbeddings(
       LogicalPageHandle& logical_page,
       StateT initial_state);
-  void OnLogicalPageWillInvalidate(
-      base::WeakPtr<LogicalPageHandle> logical_page);
+  void OnLogicalPageInvalidated(const content::Page& page);
   void UpdatePageContentExtractionRegistration();
   void UpdateUsageMode();
 
@@ -233,7 +232,7 @@ class PageEmbeddingsService : public KeyedService,
   // Active embeddings state keyed by page. Every entry owns an invalidation
   // subscription on its `LogicalPageHandle` that erases the entry before the
   // `content::Page` is destroyed, keeping the `raw_ref` key valid.
-  // `std::less<>` enables transparent lookup by `content::Page&`.
+  // `std::less<>` enables transparent lookup by `const content::Page&`.
   std::map<raw_ref<content::Page>, LogicalPageEmbeddings, std::less<>>
       page_embeddings_;
 

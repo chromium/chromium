@@ -25,7 +25,7 @@ namespace {
 class LogicalPageHandleTest : public content::RenderViewHostTestHarness {};
 
 TEST_F(LogicalPageHandleTest,
-       RegisterWillInvalidateCallbackNotifiesBeforeWeakPtrReset) {
+       RegisterInvalidatedCallbackNotifiesAfterWeakPtrReset) {
   content::NavigationSimulator::NavigateAndCommitFromBrowser(
       web_contents(), GURL("https://example.com/a"));
   content::Page& page = web_contents()->GetPrimaryPage();
@@ -35,31 +35,28 @@ TEST_F(LogicalPageHandleTest,
   ASSERT_TRUE(logical_page);
   EXPECT_EQ(&page, &logical_page->page());
 
-  base::test::TestFuture<void> invalidating_future;
+  base::test::TestFuture<void> invalidated_future;
   base::CallbackListSubscription sub =
-      logical_page->RegisterWillInvalidateCallback(
+      logical_page->RegisterInvalidatedCallback(
           base::BindOnce(
-              [](base::WeakPtr<LogicalPageHandle> handle_ref,
-                 content::Page* expected_page) {
-                ASSERT_TRUE(handle_ref);
-                EXPECT_EQ(expected_page, &handle_ref->page());
+              [](base::WeakPtr<LogicalPageHandle> handle_ref) {
+                EXPECT_FALSE(handle_ref);
               },
-              logical_page, &page)
-              .Then(invalidating_future.GetCallback()));
+              logical_page)
+              .Then(invalidated_future.GetCallback()));
 
   base::test::TestFuture<void> cancelled_future;
   std::optional<base::CallbackListSubscription> cancelled_sub =
-      logical_page->RegisterWillInvalidateCallback(
-          cancelled_future.GetCallback());
+      logical_page->RegisterInvalidatedCallback(cancelled_future.GetCallback());
   cancelled_sub.reset();
 
   PageContext::ClearLogicalPageHandleForTesting(page);
-  EXPECT_TRUE(invalidating_future.IsReady());
+  EXPECT_TRUE(invalidated_future.IsReady());
   EXPECT_FALSE(logical_page);
   EXPECT_FALSE(cancelled_future.IsReady());
 }
 
-TEST_F(LogicalPageHandleTest, DeleteContentsNotifiesBeforeWeakPtrReset) {
+TEST_F(LogicalPageHandleTest, DeleteContentsNotifiesAfterWeakPtrReset) {
   content::NavigationSimulator::NavigateAndCommitFromBrowser(
       web_contents(), GURL("https://example.com/a"));
   content::Page& page = web_contents()->GetPrimaryPage();
@@ -68,20 +65,18 @@ TEST_F(LogicalPageHandleTest, DeleteContentsNotifiesBeforeWeakPtrReset) {
       PageContext::GetOrCreateLogicalPageHandle(page).GetWeakPtr();
   ASSERT_TRUE(logical_page);
 
-  base::test::TestFuture<void> invalidating_future;
+  base::test::TestFuture<void> invalidated_future;
   base::CallbackListSubscription sub =
-      logical_page->RegisterWillInvalidateCallback(
+      logical_page->RegisterInvalidatedCallback(
           base::BindOnce(
-              [](base::WeakPtr<LogicalPageHandle> handle_ref,
-                 content::Page* expected_page) {
-                ASSERT_TRUE(handle_ref);
-                EXPECT_EQ(expected_page, &handle_ref->page());
+              [](base::WeakPtr<LogicalPageHandle> handle_ref) {
+                EXPECT_FALSE(handle_ref);
               },
-              logical_page, &page)
-              .Then(invalidating_future.GetCallback()));
+              logical_page)
+              .Then(invalidated_future.GetCallback()));
 
   DeleteContents();
-  EXPECT_TRUE(invalidating_future.IsReady());
+  EXPECT_TRUE(invalidated_future.IsReady());
   EXPECT_FALSE(logical_page);
 }
 
@@ -96,7 +91,7 @@ TEST_F(LogicalPageHandleTest,
 
   base::test::TestFuture<void> first_future;
   std::optional<base::CallbackListSubscription> first_sub;
-  first_sub = logical_page.RegisterWillInvalidateCallback(
+  first_sub = logical_page.RegisterInvalidatedCallback(
       base::BindOnce(
           [](std::optional<base::CallbackListSubscription>* sub) {
             sub->reset();
@@ -106,7 +101,7 @@ TEST_F(LogicalPageHandleTest,
 
   base::test::TestFuture<void> second_future;
   base::CallbackListSubscription second_sub =
-      logical_page.RegisterWillInvalidateCallback(second_future.GetCallback());
+      logical_page.RegisterInvalidatedCallback(second_future.GetCallback());
 
   PageContext::ClearLogicalPageHandleForTesting(page);
   EXPECT_TRUE(first_future.IsReady());

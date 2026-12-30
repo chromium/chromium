@@ -30,9 +30,9 @@ class PageContext;
 // re-extractions on the same navigation entry (such as on-hide or on-demand
 // refreshes) reuse the existing `LogicalPageHandle`.
 //
-// A `LogicalPageHandle` is invalidated (destroying the handle, running
-// callbacks registered via `RegisterWillInvalidateCallback()`, and resetting
-// all `base::WeakPtr<LogicalPageHandle>`s) when:
+// A `LogicalPageHandle` is invalidated (resetting all
+// `base::WeakPtr<LogicalPageHandle>`s, then running callbacks registered via
+// `RegisterInvalidatedCallback()` while `page()` remains alive) when:
 //   - A committed cross-document navigation replaces the primary
 //     `content::Page` (including when the outgoing `content::Page` survives in
 //     BFCache or in `LifecycleState::kPendingDeletion` during unload; a later
@@ -60,20 +60,25 @@ class LogicalPageHandle {
 
   content::Page& page() { return *page_; }
 
-  base::WeakPtr<LogicalPageHandle> GetWeakPtr() {
-    return weak_ptr_factory_.GetWeakPtr();
-  }
+  base::WeakPtr<LogicalPageHandle> GetWeakPtr();
 
-  // Registers `callback` to be invoked synchronously when this handle is about
-  // to be invalidated (at which point `page().IsPrimary()` may already be
-  // false). All `base::WeakPtr<LogicalPageHandle>`s to this handle remain valid
-  // while `callback` runs and are invalidated immediately afterward.
-  base::CallbackListSubscription RegisterWillInvalidateCallback(
+  // Registers `callback` to be invoked synchronously when this handle is
+  // invalidated (at which point `page().IsPrimary()` may already be false,
+  // while `page()` remains alive until the destructor returns). All
+  // `base::WeakPtr<LogicalPageHandle>`s to this handle are invalidated before
+  // `callback` runs. Must not be called after invalidation has begun.
+  //
+  // Prefer `GetWeakPtr()` over this method for stateless async stages: checking
+  // `if (!logical_page)` in the completion callback is sufficient when the
+  // stage has no per-page cache, deferred observer, or cancellable job handle
+  // to tear down synchronously.
+  base::CallbackListSubscription RegisterInvalidatedCallback(
       base::OnceClosure callback);
 
  private:
   const raw_ref<content::Page> page_;
-  base::OnceClosureList will_invalidate_callbacks_;
+  bool is_invalidated_ = false;
+  base::OnceClosureList invalidated_callbacks_;
   base::WeakPtrFactory<LogicalPageHandle> weak_ptr_factory_{this};
 };
 

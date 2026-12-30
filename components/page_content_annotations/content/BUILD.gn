@@ -19,6 +19,8 @@ source_set("producer") {
     "logical_page_handle.cc",
     "logical_page_handle.h",
     "producer.h",
+    "scoped_stage_execution_tracker.cc",
+    "scoped_stage_execution_tracker.h",
   ]
   public_deps = [ "//base" ]
   deps = [ "//content/public/browser" ]
@@ -164,6 +166,7 @@ source_set("producer_unit_tests") {
     "logical_page_handle_unittest.cc",
     "page_context_unittest.cc",
     "producer_unittest.cc",
+    "scoped_stage_execution_tracker_unittest.cc",
   ]
   deps = [
     ":page_context",

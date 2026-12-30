@@ -6,7 +6,9 @@
 
 #include <utility>
 
+#include "base/check.h"
 #include "base/functional/callback.h"
+#include "base/memory/weak_ptr.h"
 #include "content/public/browser/page.h"
 
 namespace page_content_annotations {
@@ -16,12 +18,20 @@ LogicalPageHandle::LogicalPageHandle(base::PassKey<PageContext>,
     : page_(page) {}
 
 LogicalPageHandle::~LogicalPageHandle() {
-  will_invalidate_callbacks_.Notify();
+  is_invalidated_ = true;
+  weak_ptr_factory_.InvalidateWeakPtrs();
+  invalidated_callbacks_.Notify();
 }
 
-base::CallbackListSubscription
-LogicalPageHandle::RegisterWillInvalidateCallback(base::OnceClosure callback) {
-  return will_invalidate_callbacks_.Add(std::move(callback));
+base::WeakPtr<LogicalPageHandle> LogicalPageHandle::GetWeakPtr() {
+  CHECK(!is_invalidated_);
+  return weak_ptr_factory_.GetWeakPtr();
+}
+
+base::CallbackListSubscription LogicalPageHandle::RegisterInvalidatedCallback(
+    base::OnceClosure callback) {
+  CHECK(!is_invalidated_);
+  return invalidated_callbacks_.Add(std::move(callback));
 }
 
 }  // namespace page_content_annotations

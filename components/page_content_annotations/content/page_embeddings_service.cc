@@ -5,6 +5,7 @@
 #include "components/page_content_annotations/content/page_embeddings_service.h"
 
 #include <algorithm>
+#include <functional>
 #include <memory>
 #include <numeric>
 #include <optional>
@@ -141,15 +142,15 @@ struct PageEmbeddingsService::LogicalPageEmbeddings {
 
   LogicalPageEmbeddings(
       base::WeakPtr<LogicalPageHandle> logical_page,
-      base::CallbackListSubscription will_invalidate_subscription,
+      base::CallbackListSubscription invalidation_subscription,
       EmbeddingsState embeddings_state)
       : logical_page(std::move(logical_page)),
-        will_invalidate_subscription(std::move(will_invalidate_subscription)),
+        invalidation_subscription(std::move(invalidation_subscription)),
         embeddings_state(std::move(embeddings_state)) {}
   ~LogicalPageEmbeddings() = default;
 
   base::WeakPtr<LogicalPageHandle> logical_page;
-  base::CallbackListSubscription will_invalidate_subscription;
+  base::CallbackListSubscription invalidation_subscription;
   EmbeddingsState embeddings_state;
 };
 
@@ -281,11 +282,15 @@ PageEmbeddingsService::InsertLogicalPageEmbeddings(
     LogicalPageHandle& logical_page,
     StateT initial_state) {
   base::WeakPtr<LogicalPageHandle> logical_page_ptr = logical_page.GetWeakPtr();
+  // `base::Unretained(this)` and `std::cref(logical_page.page())` are safe: the
+  // subscription is owned by the `page_embeddings_` entry (so destroying `this`
+  // or erasing the entry cancels the callback), and `~LogicalPageHandle()` runs
+  // while `content::Page` is still alive.
   auto [it, inserted] = page_embeddings_.try_emplace(
       raw_ref(logical_page.page()), logical_page_ptr,
-      logical_page.RegisterWillInvalidateCallback(
-          base::BindOnce(&PageEmbeddingsService::OnLogicalPageWillInvalidate,
-                         weak_ptr_factory_.GetWeakPtr(), logical_page_ptr)),
+      logical_page.RegisterInvalidatedCallback(base::BindOnce(
+          &PageEmbeddingsService::OnLogicalPageInvalidated,
+          base::Unretained(this), std::cref(logical_page.page()))),
       std::move(initial_state));
   CHECK(inserted);
   return it->second;
@@ -390,12 +395,11 @@ void PageEmbeddingsService::OnPageContentDelivered(
   }
 }
 
-void PageEmbeddingsService::OnLogicalPageWillInvalidate(
-    base::WeakPtr<LogicalPageHandle> logical_page) {
-  CHECK(logical_page);
-  auto loc = page_embeddings_.find(logical_page->page());
+void PageEmbeddingsService::OnLogicalPageInvalidated(
+    const content::Page& page) {
+  auto loc = page_embeddings_.find(page);
   CHECK(loc != page_embeddings_.end());
-  CHECK_EQ(loc->second.logical_page.get(), logical_page.get());
+  CHECK(!loc->second.logical_page);
   page_embeddings_.erase(loc);
 }
 
