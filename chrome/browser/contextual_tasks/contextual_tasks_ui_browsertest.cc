@@ -139,6 +139,9 @@
 #if BUILDFLAG(IS_WIN)
 #include "ui/base/ui_base_features.h"
 #endif
+#if BUILDFLAG(IS_OZONE)
+#include "ui/ozone/public/ozone_platform.h"
+#endif
 #endif
 
 namespace {
@@ -2158,6 +2161,17 @@ class ContextualTasksScrimOcclusionBrowserTest : public InProcessBrowserTest {
 
 IN_PROC_BROWSER_TEST_F(ContextualTasksScrimOcclusionBrowserTest,
                        GhostLoaderScrimDoesNotOccludeContentWebView) {
+#if BUILDFLAG(IS_OZONE)
+  // The Wayland compositor (Mutter on CI) stops sending frame callbacks to a
+  // window covered by windows from parallel `browser_tests` workers, and later
+  // suspends it, so the browser window stops presenting frames. This test
+  // waits on presentation-driven `DidFirstVisuallyNonEmptyPaint()` signals,
+  // which then never arrive.
+  if (ui::OzonePlatform::RunningOnWaylandForTest()) {
+    GTEST_SKIP() << "Wayland withholds frames for windows covered by parallel "
+                    "tests.";
+  }
+#endif
   net::EmbeddedTestServer https_server(net::EmbeddedTestServer::TYPE_HTTPS);
   net::EmbeddedTestServer::ServerCertificateConfig cert_config;
   cert_config.dns_names = {"www.google.com"};

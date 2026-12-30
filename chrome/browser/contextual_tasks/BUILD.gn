@@ -845,6 +845,10 @@ if (!is_android) {
       ]
     }
 
+    if (use_ozone) {
+      deps += [ "//ui/ozone" ]
+    }
+
     if (enable_pdf) {
       deps += [ "//chrome/browser/pdf:pdf_extension_test_base" ]
     }
