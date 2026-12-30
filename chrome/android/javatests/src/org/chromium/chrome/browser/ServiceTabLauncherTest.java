@@ -247,9 +247,8 @@ public final class ServiceTabLauncherTest {
                                 Pair.create("Set-Cookie", "lax_cookie=1; SameSite=Lax; Path=/")));
         String targetUrl = sWebServer.setResponse("/target.html", PAGE_BODY, null);
 
-        // Plant the cookies with a browser-initiated launch.
-        ChromeTabbedActivity activity = launchTabAndWaitForActivity(setCookiesUrl, null, false);
-        waitForTabLoaded(activity, setCookiesUrl);
+        // Plant the cookies by loading the cookie-setting page in a regular tab.
+        mActivityTestRule.startOnWebPage(setCookiesUrl);
 
         // Register WebappDataStorage for the target URL and mark it recently used.
         registerWebappWithScope("test_webapp_id", sWebServer.getBaseUrl());
@@ -331,8 +330,7 @@ public final class ServiceTabLauncherTest {
         String initialUrl = sWebServer.setResponse("/initial.html", PAGE_BODY, null);
         String targetUrl = sWebServer.setResponse("/non-primary-otr.html", PAGE_BODY, null);
 
-        ChromeTabbedActivity activity = launchTabAndWaitForActivity(initialUrl, null, false);
-        waitForTabLoaded(activity, initialUrl);
+        ChromeTabbedActivity activity = mActivityTestRule.startOnWebPage(initialUrl).getActivity();
 
         Origin initiatorOrigin = Origin.create(new GURL(INITIATOR_URL));
         ThreadUtils.runOnUiThreadBlocking(
@@ -404,8 +402,7 @@ public final class ServiceTabLauncherTest {
         // page from an additional TestWebServer instance so an unused regular-profile preconnect
         // socket cannot block single-threaded WebServer.ServerThread while the isolated Incognito
         // socket pool connects.
-        ChromeTabbedActivity activity = launchTabAndWaitForActivity(setCookiesUrl, null, false);
-        waitForTabLoaded(activity, setCookiesUrl);
+        mActivityTestRule.startOnWebPage(setCookiesUrl);
 
         try (TestWebServer targetServer = TestWebServer.startAdditional()) {
             String targetUrl = targetServer.setResponse("/incognito-target.html", PAGE_BODY, null);
