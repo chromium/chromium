@@ -16,6 +16,9 @@
 #include <vector>
 
 #include "base/format_macros.h"
+#include "base/i18n/language_tag.h"
+#include "base/i18n/rtl.h"
+#include "base/i18n/test/scoped_icu_locale.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/stringprintf.h"
@@ -44,11 +47,14 @@
 #include "components/search_engines/template_url_data.h"
 #include "components/search_engines/template_url_service.h"
 #include "components/search_engines/template_url_starter_pack_data.h"
+#include "components/strings/grit/components_strings.h"
 #include "components/sync_preferences/testing_pref_service_syncable.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/metrics_proto/omnibox_event.pb.h"
 #include "third_party/metrics_proto/omnibox_focus_type.pb.h"
+#include "ui/base/resource/mock_resource_bundle_delegate.h"
+#include "ui/base/resource/resource_bundle.h"
 #include "url/gurl.h"
 
 namespace {
@@ -263,6 +269,43 @@ class FeaturedSearchProviderTest : public testing::Test {
 
     client_->GetTemplateURLService()->Add(
         std::make_unique<TemplateURL>(template_url_data));
+  }
+
+  // Populates starter pack, enterprise, and agent engines for description
+  // classification tests. Call before swapping ResourceBundle so starter pack
+  // names and keywords come from the real locale pack.
+  void PopulateDescriptionTestEngines() {
+    TemplateURLService* turl_service = client_->GetTemplateURLService();
+    turl_service->Load();
+    AddStarterPackEntriesToTemplateUrlService();
+    AddFeaturedEnterpriseSearchEngine(
+        u"@corp", "https://corp.example.com/?q={searchTerms}",
+        TemplateURLData::PolicyOrigin::kSiteSearch);
+    static_cast<FakeAutocompleteProviderClient*>(client_.get())
+        ->set_enabled_agent_extensions({"ext_t"});
+    RegisterAgentTURL(turl_service, "ext_t", "Agent", "t");
+  }
+
+  // Starts the provider on "@" with `ask_format` and `search_format` overriding
+  // the localized instant-keyword description templates.
+  void StartWithKeywordFormats(std::u16string_view ask_format,
+                               std::u16string_view search_format) {
+    testing::NiceMock<ui::MockResourceBundleDelegate> delegate;
+    ON_CALL(delegate, GetLocalizedString(IDS_OMNIBOX_INSTANT_KEYWORD_ASK_TEXT,
+                                         testing::_))
+        .WillByDefault([&](int, std::u16string* value) {
+          *value = ask_format;
+          return true;
+        });
+    ON_CALL(delegate, GetLocalizedString(
+                          IDS_OMNIBOX_INSTANT_KEYWORD_SEARCH_TEXT, testing::_))
+        .WillByDefault([&](int, std::u16string* value) {
+          *value = search_format;
+          return true;
+        });
+    ui::ResourceBundle mock_bundle(&delegate);
+    ui::ResourceBundle::SharedInstanceSwapperForTesting swapper(&mock_bundle);
+    provider_->Start(MakeTypedInput(u"@"), false);
   }
 
   base::test::TaskEnvironment task_environment_;
@@ -1770,3 +1813,126 @@ TEST_F(FeaturedSearchProviderTest, FeaturedAgentSearch_ControllerOrdering) {
   }
 }
 #endif  // !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
+
+TEST_F(FeaturedSearchProviderTest, DescriptionClass_Ltr) {
+  base::test::ScopedFeatureList features;
+  features.InitWithFeatures(
+      {omnibox::kStarterPackExpansion, omnibox::kFeaturedAgentExtensionSearch},
+      {});
+  PopulateDescriptionTestEngines();
+
+  // Default LTR format places `$1` at offset 0.
+  provider_->Start(MakeTypedInput(u"@"), false);
+  static constexpr struct {
+    std::u16string_view keyword;
+    std::u16string_view expected_description;
+  } kCases[] = {
+      {u"@t", u"@t - Ask Agent"},
+      {u"@corp", u"@corp - Ask @corp Name"},
+      {kGeminiKeyword, u"@gemini - Ask Gemini"},
+      {kBookmarksKeyword, u"@bookmarks - Search Bookmarks"},
+      {kTabsKeyword, u"@tabs - Search tabs"},
+  };
+  for (const auto& test_case : kCases) {
+    SCOPED_TRACE(base::UTF16ToUTF8(test_case.keyword));
+    const AutocompleteMatch* match =
+        FindMatchByFill(provider_->matches(), test_case.keyword);
+    ASSERT_NE(match, nullptr);
+    AutocompleteMatch::ValidateClassifications(
+        match->description, match->description_class, "FeaturedSearch");
+    EXPECT_EQ(match->description, test_case.expected_description);
+    EXPECT_EQ(match->description_class,
+              (ACMatchClassifications{
+                  {0, ACMatchClassification::NONE},
+                  {test_case.keyword.size(), ACMatchClassification::DIM}}));
+  }
+}
+
+TEST_F(FeaturedSearchProviderTest, DescriptionClass_Rtl) {
+  base::test::ScopedFeatureList features;
+  features.InitWithFeatures(
+      {omnibox::kStarterPackExpansion, omnibox::kFeaturedAgentExtensionSearch},
+      {});
+  PopulateDescriptionTestEngines();
+
+  // Leading bidi marks and strong RTL text, matching Arabic translations.
+  base::i18n::ScopedDefaultIcuLocale rtl_locale(
+      base::i18n::GetKnownLanguageTag("ar"));
+  StartWithKeywordFormats(
+      /*ask_format=*/u"\u202b$1 - \u0633\u0624\u0627\u0644 $2",
+      /*search_format=*/u"\u200f\u202b\u200e$1: \u0628\u062d\u062b \"$2\"");
+
+  static constexpr struct {
+    std::u16string_view keyword;
+    bool sanitized;
+  } kCases[] = {
+      {u"@t", true},           {u"@corp", true},
+      {kGeminiKeyword, false}, {kBookmarksKeyword, false},
+      {kTabsKeyword, false},
+  };
+  for (const auto& test_case : kCases) {
+    SCOPED_TRACE(base::UTF16ToUTF8(test_case.keyword));
+    std::u16string expected_keyword(test_case.keyword);
+    if (test_case.sanitized) {
+      base::i18n::SanitizeUserSuppliedString(&expected_keyword);
+    }
+    const AutocompleteMatch* match =
+        FindMatchByFill(provider_->matches(), test_case.keyword);
+    ASSERT_NE(match, nullptr);
+    AutocompleteMatch::ValidateClassifications(
+        match->description, match->description_class, "FeaturedSearch");
+    const size_t offset = match->description.find(expected_keyword);
+    ASSERT_NE(offset, std::u16string::npos);
+    EXPECT_GT(offset, 0u);  // Leading bidi marks shift `$1` off 0.
+    EXPECT_EQ(match->description_class,
+              (ACMatchClassifications{{0, ACMatchClassification::DIM},
+                                      {offset, ACMatchClassification::NONE},
+                                      {offset + expected_keyword.size(),
+                                       ACMatchClassification::DIM}}));
+  }
+}
+
+TEST_F(FeaturedSearchProviderTest, DescriptionClass_ReorderedPlaceholders) {
+  base::test::ScopedFeatureList features;
+  features.InitWithFeatures(
+      {omnibox::kStarterPackExpansion, omnibox::kFeaturedAgentExtensionSearch},
+      {});
+  PopulateDescriptionTestEngines();
+
+  // Reordered placeholders with `$1` at the end omit a trailing DIM entry.
+  StartWithKeywordFormats(/*ask_format=*/u"Ask $2 - $1",
+                          /*search_format=*/u"Search $2 - $1");
+  const AutocompleteMatch* agent_match =
+      FindMatchByFill(provider_->matches(), u"@t");
+  ASSERT_NE(agent_match, nullptr);
+  AutocompleteMatch::ValidateClassifications(agent_match->description,
+                                             agent_match->description_class,
+                                             "FeaturedSearch");
+  EXPECT_EQ(agent_match->description, u"Ask Agent - @t");
+  EXPECT_EQ(agent_match->description_class,
+            (ACMatchClassifications{{0, ACMatchClassification::DIM},
+                                    {12, ACMatchClassification::NONE}}));
+}
+
+TEST_F(FeaturedSearchProviderTest,
+       DescriptionClass_UnexpectedPlaceholderCount) {
+  base::test::ScopedFeatureList features;
+  features.InitWithFeatures(
+      {omnibox::kStarterPackExpansion, omnibox::kFeaturedAgentExtensionSearch},
+      {});
+  PopulateDescriptionTestEngines();
+
+  // A repeated `$1` still satisfies FormatString()'s presence DCHECKs while
+  // yielding three offsets, triggering the all-DIM fallback.
+  StartWithKeywordFormats(/*ask_format=*/u"$1 $1 - $2",
+                          /*search_format=*/u"$1 - Search $2");
+  const AutocompleteMatch* agent_match =
+      FindMatchByFill(provider_->matches(), u"@t");
+  ASSERT_NE(agent_match, nullptr);
+  AutocompleteMatch::ValidateClassifications(agent_match->description,
+                                             agent_match->description_class,
+                                             "FeaturedSearch");
+  EXPECT_EQ(agent_match->description, u"@t @t - Agent");
+  EXPECT_EQ(agent_match->description_class,
+            (ACMatchClassifications{{0, ACMatchClassification::DIM}}));
+}

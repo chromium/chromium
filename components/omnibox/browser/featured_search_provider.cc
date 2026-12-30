@@ -114,23 +114,51 @@ int StarterPackRelevance(
   return 0;
 }
 
-// Returns description for starter pack suggestions.
-std::u16string StarterPackDescription(const AutocompleteInput& input,
-                                      const TemplateURL& template_url) {
+// Formats `match.description` from `message_id` (`$1` = `keyword`,
+// `$2` = `short_name`) and classifies it using the substituted `$1` offset so
+// leading bidi marks (e.g., in RTL locales) or reordered placeholders keep
+// `keyword` undimmed and the surrounding text dimmed.
+void SetKeywordDescription(int message_id,
+                           const std::u16string& keyword,
+                           const std::u16string& short_name,
+                           AutocompleteMatch& match) {
+  std::vector<size_t> offsets;
+  match.description =
+      l10n_util::GetStringFUTF16(message_id, keyword, short_name, &offsets);
+  TermMatches keyword_matches;
+  // Skip empty keywords because a zero-length TermMatch makes
+  // ClassifyTermMatches() emit duplicate or out-of-bounds offsets (failing
+  // ValidateClassifications()). Require two offsets because
+  // l10n_util::FormatString() only DCHECKs placeholder presence and allows
+  // duplicates: a missing placeholder yields fewer offsets (which can leave
+  // `offsets` empty or put `$2` at `offsets[0]`), and an extra placeholder
+  // yields more. Fall back to dimming the full description instead of indexing
+  // out of bounds or misclassifying a span.
+  if (!keyword.empty() && offsets.size() == 2u) {
+    keyword_matches.emplace_back(0, offsets[0], keyword.size());
+  }
+  match.description_class = ClassifyTermMatches(
+      keyword_matches, match.description.size(), ACMatchClassification::NONE,
+      ACMatchClassification::DIM);
+}
+
+// Sets description and classification for starter pack suggestions.
+void SetStarterPackDescription(const TemplateURL& template_url,
+                               AutocompleteMatch& match) {
   if (template_url.is_ask_type()) {
-    return l10n_util::GetStringFUTF16(IDS_OMNIBOX_INSTANT_KEYWORD_ASK_TEXT,
-                                      template_url.keyword(),
-                                      template_url.short_name());
+    SetKeywordDescription(IDS_OMNIBOX_INSTANT_KEYWORD_ASK_TEXT,
+                          template_url.keyword(), template_url.short_name(),
+                          match);
   } else if (template_url.short_name() == u"Tabs") {
     // Very special request from UX to sentence-case "Tabs" -> "tabs" only in
     // this context. It needs to stay capitalized elsewhere since it's treated
     // like a proper engine name.
-    return l10n_util::GetStringFUTF16(IDS_OMNIBOX_INSTANT_KEYWORD_SEARCH_TEXT,
-                                      template_url.keyword(), u"tabs");
+    SetKeywordDescription(IDS_OMNIBOX_INSTANT_KEYWORD_SEARCH_TEXT,
+                          template_url.keyword(), u"tabs", match);
   } else {
-    return l10n_util::GetStringFUTF16(IDS_OMNIBOX_INSTANT_KEYWORD_SEARCH_TEXT,
-                                      template_url.keyword(),
-                                      template_url.short_name());
+    SetKeywordDescription(IDS_OMNIBOX_INSTANT_KEYWORD_SEARCH_TEXT,
+                          template_url.keyword(), template_url.short_name(),
+                          match);
   }
 }
 
@@ -473,10 +501,7 @@ void FeaturedSearchProvider::AddStarterPackMatch(
   }
   match.destination_url = GURL(destination_url);
   match.transition = ui::PAGE_TRANSITION_GENERATED;
-  match.description = StarterPackDescription(input, template_url);
-  match.description_class = {
-      {0, ACMatchClassification::NONE},
-      {template_url.keyword().size(), ACMatchClassification::DIM}};
+  SetStarterPackDescription(template_url, match);
   match.contents.clear();
   match.contents_class = {};
   match.allowed_to_be_default_match = false;
@@ -543,12 +568,9 @@ void FeaturedSearchProvider::AddFeaturedKeywordMatch(
   match.transition = ui::PAGE_TRANSITION_GENERATED;
   std::u16string sanitized_display_keyword = template_url.keyword();
   base::i18n::SanitizeUserSuppliedString(&sanitized_display_keyword);
-  match.description = l10n_util::GetStringFUTF16(
-      IDS_OMNIBOX_INSTANT_KEYWORD_ASK_TEXT, sanitized_display_keyword,
-      template_url.short_name());
-  match.description_class = {
-      {0, ACMatchClassification::NONE},
-      {sanitized_display_keyword.size(), ACMatchClassification::DIM}};
+  SetKeywordDescription(IDS_OMNIBOX_INSTANT_KEYWORD_ASK_TEXT,
+                        sanitized_display_keyword, template_url.short_name(),
+                        match);
   match.contents.clear();
   match.contents_class = {};
   match.allowed_to_be_default_match = false;
