@@ -8,6 +8,7 @@
 #include <map>
 #include <memory>
 #include <optional>
+#include <string_view>
 #include <variant>
 
 #include "base/base64.h"
@@ -69,6 +70,7 @@
 #include "components/contextual_tasks/public/contextual_tasks_service.h"
 #include "components/contextual_tasks/public/features.h"
 #include "components/contextual_tasks/public/mock_contextual_tasks_service.h"
+#include "components/google/core/common/google_util.h"
 #include "components/keyed_service/content/browser_context_dependency_manager.h"
 #include "components/lens/lens_overlay_dismissal_source.h"
 #include "components/lens/lens_overlay_invocation_source.h"
@@ -5281,6 +5283,12 @@ IN_PROC_BROWSER_TEST_F(ContextualTasksExtensionHandlerBrowserTest,
 
 namespace {
 
+// Returns true for the Google search hosts that the side panel can load.
+bool IsGoogleSearchHost(std::string_view host) {
+  return host == "www.google.com" ||
+         google_util::MatchesGoogleSearchHostOverride(host);
+}
+
 void InstallMockUiService(content::BrowserContext* context) {
   ContextualTasksUiServiceFactory::GetInstance()->SetTestingFactory(
       context, base::BindRepeating([](content::BrowserContext* context)
@@ -5295,14 +5303,14 @@ void InstallMockUiService(content::BrowserContext* context) {
                 /*cookie_synchronizer=*/nullptr);
         MockContextualTasksUiService* raw_mock = mock.get();
         ON_CALL(*mock, IsAiUrl(_)).WillByDefault([](const GURL& url) {
-          return url.GetHost() == "www.google.com" &&
+          return IsGoogleSearchHost(url.GetHost()) &&
                  url.GetPath() == "/search" &&
                  url.GetQuery().find("udm=50") != std::string::npos;
         });
         ON_CALL(*mock, IsSearchResultsUrl(_))
             .WillByDefault([](const GURL& url) {
               return url.is_valid() && url.SchemeIsHTTPOrHTTPS() &&
-                     url.GetHost() == "www.google.com" &&
+                     IsGoogleSearchHost(url.GetHost()) &&
                      url.GetPath() == "/search";
             });
         ON_CALL(*mock, OnTaskChanged(_, _, _, _))
@@ -5321,7 +5329,7 @@ std::unique_ptr<content::URLLoaderInterceptor> CreateGooglePageInterceptor() {
   return std::make_unique<content::URLLoaderInterceptor>(base::BindRepeating(
       [](content::URLLoaderInterceptor::RequestParams* params) {
         const GURL& url = params->url_request.url;
-        if (url.GetHost() != "www.google.com" &&
+        if (!IsGoogleSearchHost(url.GetHost()) &&
             url.GetHost() != "example.com") {
           return false;
         }

@@ -9,6 +9,7 @@
 #include "base/strings/string_util.h"
 #include "base/test/run_until.h"
 #include "chrome/browser/profiles/profile.h"
+#include "chrome/browser/search_engines/template_url_service_factory.h"
 #include "chrome/browser/themes/theme_service.h"
 #include "chrome/browser/themes/theme_service_factory.h"
 #include "chrome/browser/ui/browser_element_identifiers.h"
@@ -24,6 +25,7 @@
 #include "chrome/common/url_constants.h"
 #include "chrome/test/base/ui_test_utils.h"
 #include "components/prefs/pref_service.h"
+#include "components/search_engines/template_url_service.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/common/content_features.h"
 #include "content/public/test/browser_test_utils.h"
@@ -176,9 +178,13 @@ void WebUIHomeControlTestBase::ExpectNavigatedTo(const GURL& expected) {
 
 void WebUIHomeControlTestBase::ExpectSearchedFor(const std::string& query) {
   content::WebContents* active_contents = active_web_contents();
+  const std::string search_host =
+      TemplateURLServiceFactory::GetForProfile(browser()->GetProfile())
+          ->GetDefaultSearchProviderOrigin()
+          .host();
   EXPECT_TRUE(base::test::RunUntil([&]() {
     const GURL& url = active_contents->GetLastCommittedURL();
-    return url.SchemeIs(url::kHttpsScheme) && url.host() == "www.google.com" &&
+    return url.SchemeIs(url::kHttpsScheme) && url.host() == search_host &&
            url.path() == "/search";
   }));
 

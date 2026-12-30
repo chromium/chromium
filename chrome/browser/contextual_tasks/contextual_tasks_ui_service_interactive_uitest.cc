@@ -1055,7 +1055,7 @@ IN_PROC_BROWSER_TEST_F(DisabledContextualTasksUiServiceInteractiveUiTest,
 
   GURL url = tab_list->GetActiveTab()->GetContents()->GetLastCommittedURL();
   EXPECT_EQ("https", url.scheme());
-  EXPECT_EQ("www.google.com", url.host());
+  EXPECT_EQ(GURL(GetContextualTasksAiPageUrl()).host(), url.host());
   EXPECT_EQ("/search", url.path());
   std::string value;
   EXPECT_TRUE(net::GetValueForKeyInQuery(url, "param1", &value));

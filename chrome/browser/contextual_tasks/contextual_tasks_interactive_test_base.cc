@@ -32,10 +32,12 @@
 #include "chrome/test/base/search_test_utils.h"
 #include "components/contextual_tasks/public/features.h"
 #include "components/contextual_tasks/public/host_override.h"
+#include "components/google/core/common/google_util.h"
 #include "components/lens/lens_features.h"
 #include "components/lens/lens_overlay_permission_utils.h"
 #include "components/omnibox/browser/mock_aim_eligibility_service.h"
 #include "components/prefs/pref_service.h"
+#include "components/search_engines/template_url_service.h"
 #include "components/signin/public/identity_manager/identity_test_utils.h"
 #include "media/base/media_switches.h"
 #include "net/base/url_util.h"
@@ -45,6 +47,11 @@
 #include "third_party/lens_server_proto/lens_overlay_server.pb.h"
 
 namespace contextual_tasks {
+
+bool IsMockAimPageHost(std::string_view host) {
+  return host == kMockAimPageHost ||
+         google_util::MatchesGoogleSearchHostOverride(host);
+}
 
 SkColor TestTabContextualizationController::screenshot_color_ = SK_ColorRED;
 
@@ -270,13 +277,13 @@ void ContextualTasksInteractiveTestBase::SetUpOnMainThread() {
       base::BindLambdaForTesting(
           [&](content::URLLoaderInterceptor::RequestParams* params) {
             const GURL& url = params->url_request.url;
-            if (url.host() == kMockAimPageHost) {
+            if (IsMockAimPageHost(url.host())) {
               last_auth_header_ =
                   params->url_request.headers
                       .GetHeader(net::HttpRequestHeaders::kAuthorization)
                       .value_or("");
             }
-            if (url.host() == kMockAimPageHost &&
+            if (IsMockAimPageHost(url.host()) &&
                 (url.path() == "/complete/s" ||
                  url.path() == "/complete/search")) {
               std::string q_param;
@@ -298,7 +305,7 @@ void ContextualTasksInteractiveTestBase::SetUpOnMainThread() {
                   "<html><body>Title 1</body></html>", params->client.get());
               return true;
             }
-            if (url.host() == kMockAimPageHost) {
+            if (IsMockAimPageHost(url.host())) {
               content::URLLoaderInterceptor::WriteResponse(
                   kMockAimPagePath, params->client.get());
               return true;
@@ -381,6 +388,7 @@ ContextualTasksInteractiveTestBase::BuildMockAimServiceInstance(
               return false;
             }
             return url.host().find(kMockAimPageHost) != std::string::npos ||
+                   google_util::MatchesGoogleSearchHostOverride(url.host()) ||
                    url.host().find("g.ai") != std::string::npos;
           });
 
@@ -389,6 +397,7 @@ ContextualTasksInteractiveTestBase::BuildMockAimServiceInstance(
           [](const GURL& url,
              std::optional<contextual_tasks::HostOverride> host_override) {
             return url.host().find(kMockAimPageHost) != std::string::npos ||
+                   google_util::MatchesGoogleSearchHostOverride(url.host()) ||
                    url.host().find("g.ai") != std::string::npos;
           });
 
@@ -428,6 +437,12 @@ ContextualTasksInteractiveTestBase::GetTestContextualTasksUiService(
   auto* service =
       ContextualTasksUiServiceFactory::GetForBrowserContext(profile);
   return static_cast<TestContextualTasksUiService*>(service);
+}
+
+std::string ContextualTasksInteractiveTestBase::GetDefaultSearchHost() const {
+  return TemplateURLServiceFactory::GetForProfile(browser()->GetProfile())
+      ->GetDefaultSearchProviderOrigin()
+      .host();
 }
 
 }  // namespace contextual_tasks

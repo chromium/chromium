@@ -11,7 +11,10 @@ const succeed = chrome.test.succeed;
 
 const SEARCH_WORDS = 'search words';
 
-chrome.test.runTests([
+// Host of the default search engine's results page, set by the C++ test.
+let searchHost;
+
+const tests = [
 
   // Error if search string is empty.
   function QueryEmpty() {
@@ -126,7 +129,12 @@ chrome.test.runTests([
           });
     });
   },
-]);
+];
+
+chrome.test.getConfig((config) => {
+  searchHost = config.customArg;
+  chrome.test.runTests(tests);
+});
 
 function waitForTab(tabIdExpected, expectedHostname) {
   return new Promise((resolve) => {
@@ -180,9 +188,9 @@ function createNewTab() {
 }
 
 function waitForNavigationToGoogle(tabId) {
-  return waitForTab(tabId, 'www.google.com');
+  return waitForTab(tabId, searchHost);
 }
 
 function waitForGoogleInAnyTab() {
-  return waitForTab(-1, 'www.google.com');
+  return waitForTab(-1, searchHost);
 }

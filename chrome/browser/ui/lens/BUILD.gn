@@ -397,6 +397,7 @@ if (!is_android) {
       "//components/contextual_tasks/public:feature_list",
       "//components/contextual_tasks/public:test_support",
       "//components/feature_engagement/public",
+      "//components/google/core/common",
       "//components/lens:enterprise_policy",
       "//components/lens:features",
       "//components/lens/proto/server:proto",

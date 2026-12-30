@@ -35,6 +35,10 @@ inline constexpr char kMockAimPagePath[] =
     "chrome/test/data/mock_aim_page.html";
 inline constexpr char kMockAimPageHost[] = "www.google.com";
 
+// Returns true if `host` is `kMockAimPageHost` or the Google search host
+// override, which search results pages use while the override is enabled.
+bool IsMockAimPageHost(std::string_view host);
+
 // Test TabContextualizationController providing deterministic screenshot
 // bitmaps.
 class TestTabContextualizationController
@@ -145,6 +149,9 @@ class ContextualTasksInteractiveTestBase
                ? identity_test_env_adaptor_->identity_test_env()
                : nullptr;
   }
+
+  // Returns the host of the default search engine's results page.
+  std::string GetDefaultSearchHost() const;
 
   const std::string& last_auth_header() const { return last_auth_header_; }
   void ClearLastAuthHeader() { last_auth_header_.clear(); }

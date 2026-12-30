@@ -4,9 +4,11 @@
 
 #include "chrome/browser/extensions/extension_apitest.h"
 #include "chrome/browser/profiles/profile.h"
+#include "chrome/browser/search_engines/template_url_service_factory.h"
 #include "chrome/common/chrome_features.h"
-#include "content/public/common/content_features.h"
+#include "components/search_engines/template_url_service.h"
 #include "content/public/browser/web_contents.h"
+#include "content/public/common/content_features.h"
 #include "content/public/test/browser_test.h"
 #include "extensions/buildflags/buildflags.h"
 #include "extensions/test/result_catcher.h"
@@ -17,7 +19,16 @@ namespace extensions {
 
 namespace {
 
-using SearchApiTest = ExtensionApiTest;
+class SearchApiTest : public ExtensionApiTest {
+ public:
+  void SetUpOnMainThread() override {
+    ExtensionApiTest::SetUpOnMainThread();
+    // The extensions expect results on the default search engine's host.
+    SetCustomArg(TemplateURLServiceFactory::GetForProfile(profile())
+                     ->GetDefaultSearchProviderOrigin()
+                     .host());
+  }
+};
 
 // Test various scenarios, such as the use of input different parameters.
 IN_PROC_BROWSER_TEST_F(SearchApiTest, Normal) {

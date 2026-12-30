@@ -119,7 +119,7 @@ void ContextualTasksContextManagementInteractiveTestBase::SetUpOnMainThread() {
                   response_data, params->client.get());
               return true;
             }
-            if (url.host() == "www.google.com" ||
+            if (IsMockAimPageHost(url.host()) ||
                 (url.host() == "127.0.0.1" && url.path() == "/search")) {
               content::URLLoaderInterceptor::WriteResponse(
                   "chrome/test/data/mock_aim_page.html", params->client.get());

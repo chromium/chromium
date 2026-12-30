@@ -403,12 +403,13 @@ IN_PROC_BROWSER_TEST_P(
       WaitForFileUploadsComplete(kNtpTab, 2), VerifyUnderlinedTabs({0, 1}),
       SubmitRealboxComposeboxQuery(kNtpTab, "Compare tabs from NTP"),
 
-      // The tab navigates directly to the AIM host (`www.google.com`). For
-      // signed-in profiles, once the AIM page updates the URL with a thread ID
-      // (`mtid`), `ContextualTasksTabNavigationObserver` adopts the submitted
-      // session and keeps both attached tabs underlined until the user
-      // navigates away. For signed-out profiles, leaving the NTP clears the
-      // underlines immediately.
+      // The tab navigates directly to the AIM page, which is built from the
+      // default search engine's URL. For signed-in profiles, once the AIM
+      // page updates the URL with a thread ID (`mtid`),
+      // `ContextualTasksTabNavigationObserver` adopts the submitted session
+      // and keeps both attached tabs underlined until the user navigates
+      // away. For signed-out profiles, leaving the NTP clears the underlines
+      // immediately.
       WaitForWebContentsNavigation(kNtpTab),
       CheckElement(
           kNtpTab,
@@ -418,7 +419,7 @@ IN_PROC_BROWSER_TEST_P(
                 ->GetLastCommittedURL()
                 .host();
           },
-          std::string(kMockAimPageHost)),
+          GetDefaultSearchHost()),
       GetUserVariation() == UserVariation::kSignedIn
           ? Steps(ExecuteJs(kNtpTab, R"(() => {
                     const url = new URL(location.href);

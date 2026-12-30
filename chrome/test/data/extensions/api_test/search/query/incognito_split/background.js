@@ -37,14 +37,17 @@ const testHelper = (tabs, queryInfo) => {
   // The browser test should have spun up an incognito browser, which
   // should be active.
   assertTrue(tab.incognito);
-  addTabListener(tab.id);
-  chrome.search.query(queryInfo, () => {
-    assertNoLastError();
-    chrome.tabs.query({windowId: tab.windowId}, (tabs) => {});
+  // The C++ test passes the default search engine's host.
+  chrome.test.getConfig((config) => {
+    addTabListener(tab.id, config.customArg);
+    chrome.search.query(queryInfo, () => {
+      assertNoLastError();
+      chrome.tabs.query({windowId: tab.windowId}, (tabs) => {});
+    });
   });
 };
 
-const addTabListener = (tabIdExpected) => {
+const addTabListener = (tabIdExpected, expectedHostname) => {
   chrome.tabs.onUpdated.addListener(function listener(tabId, changeInfo, tab) {
     if (tabId !== tabIdExpected || changeInfo.status !== 'complete') {
       return;  // Not our tab.
@@ -52,10 +55,9 @@ const addTabListener = (tabIdExpected) => {
     // Note: make sure to stop listening to future events, so that this
     // doesn't affect future tests.
     chrome.tabs.onUpdated.removeListener(listener);
-    // The tab finished loading. It should be on google (the default
-    // search engine).
+    // The tab finished loading. It should be on the default search engine.
     const hostname = new URL(tab.url).hostname;
-    assertEq('www.google.com', hostname);
+    assertEq(expectedHostname, hostname);
     succeed();
   });
 };

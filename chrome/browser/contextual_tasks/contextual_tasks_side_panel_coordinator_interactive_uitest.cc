@@ -14,6 +14,7 @@
 #include "base/memory/raw_ref.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/memory/weak_ptr.h"
+#include "base/strings/strcat.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/metrics/user_action_tester.h"
 #include "base/test/run_until.h"
@@ -92,6 +93,7 @@
 #include "components/contextual_tasks/public/contextual_tasks_service.h"
 #include "components/contextual_tasks/public/features.h"
 #include "components/contextual_tasks/public/prefs.h"
+#include "components/google/core/common/google_util.h"
 #include "components/omnibox/browser/mock_aim_eligibility_service.h"
 #include "components/omnibox/common/omnibox_features.h"
 #include "components/page_info/core/page_info_action.h"
@@ -262,6 +264,16 @@ class CloseTabOnFocusChange : public views::FocusChangeListener {
   bool closed_tab_ = false;
 };
 
+// Returns the Site Settings page for the Google search origin, which the side
+// panel loads search pages from.
+GURL GetGoogleSearchSiteDetailsUrl() {
+  return GURL(
+      base::StrCat({"chrome://settings/content/siteDetails?site=https%3A%2F%2F",
+                    google_util::ApplyGoogleSearchHostOverride(
+                        GURL("https://www.google.com"))
+                        .host()}));
+}
+
 }  // namespace
 
 class ContextualTasksSidePanelCoordinatorInteractiveUiTest
@@ -360,7 +372,7 @@ class ContextualTasksSidePanelCoordinatorInteractiveUiTest
               const GURL& url = params->url_request.url;
               LOG(INFO) << "URLLoaderInterceptor intercepted URL: "
                         << url.spec();
-              if (url.host() == "www.google.com" ||
+              if (IsMockAimPageHost(url.host()) ||
                   url.host() == "support.google.com" ||
                   url.host() == "www.g.ai" || url.host() == "g.ai") {
                 content::URLLoaderInterceptor::WriteResponse(
@@ -1020,8 +1032,7 @@ IN_PROC_BROWSER_TEST_F(
                 ->GetActiveWebContents()
                 ->GetVisibleURL();
           },
-          GURL("chrome://settings/content/"
-               "siteDetails?site=https%3A%2F%2Fwww.google.com")));
+          GetGoogleSearchSiteDetailsUrl()));
   histogram_tester.ExpectBucketCount("WebsiteSettings.Action.ContextualTasks",
                                      page_info::PAGE_INFO_OPENED, 1);
   histogram_tester.ExpectTotalCount("WebsiteSettings.Action.Default", 0);
@@ -1209,8 +1220,7 @@ IN_PROC_BROWSER_TEST_F(
                 ->GetActiveWebContents()
                 ->GetVisibleURL();
           },
-          GURL("chrome://settings/content/"
-               "siteDetails?site=https%3A%2F%2Fwww.google.com")));
+          GetGoogleSearchSiteDetailsUrl()));
   histogram_tester.ExpectBucketCount("WebsiteSettings.Action.ContextualTasks",
                                      page_info::PAGE_INFO_OPENED, 1);
   histogram_tester.ExpectTotalCount("WebsiteSettings.Action.Default", 0);

@@ -68,6 +68,7 @@
 #include "components/contextual_tasks/public/features.h"
 #include "components/contextual_tasks/public/host_override.h"
 #include "components/contextual_tasks/public/mock_contextual_tasks_service.h"
+#include "components/google/core/common/google_util.h"
 #include "components/keyed_service/content/browser_context_dependency_manager.h"
 #include "components/lens/lens_features.h"
 #include "components/lens/lens_overlay_dismissal_source.h"
@@ -2278,12 +2279,14 @@ class LensSearchControllerRearchitectureZeroStateUploadTest
     ON_CALL(*aim_service, IsAimUrl(testing::_, testing::_))
         .WillByDefault([](const GURL& url,
                           std::optional<contextual_tasks::HostOverride>) {
-          return url.host() == "www.google.com" || url.host() == "google.com";
+          return url.host() == "www.google.com" || url.host() == "google.com" ||
+                 google_util::MatchesGoogleSearchHostOverride(url.host());
         });
     ON_CALL(*aim_service, IsAimHost(testing::_, testing::_))
         .WillByDefault([](const GURL& url,
                           std::optional<contextual_tasks::HostOverride>) {
-          return url.host() == "www.google.com" || url.host() == "google.com";
+          return url.host() == "www.google.com" || url.host() == "google.com" ||
+                 google_util::MatchesGoogleSearchHostOverride(url.host());
         });
     browser()->GetProfile()->GetPrefs()->SetBoolean(
         lens::prefs::kLensSharingPageScreenshotEnabled, true);

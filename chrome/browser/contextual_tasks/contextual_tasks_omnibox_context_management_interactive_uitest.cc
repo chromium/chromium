@@ -646,7 +646,8 @@ IN_PROC_BROWSER_TEST_F(
 
       // Submit the query. Because the active tab (Tab 0) is not in context,
       // `ContextualSearchboxHandler::OpenUrl` navigates Tab 0 directly to the
-      // AIM page. Once the AIM page sets its thread ID (`mtid`),
+      // AIM page, which is built from the default search engine's URL. Once
+      // the AIM page sets its thread ID (`mtid`),
       // `ContextualTasksTabNavigationObserver` adopts the submitted session and
       // keeps Tab 1 underlined until Tab 0 navigates away.
       SubmitAimComposeboxQuery("Summarize background tab"),
@@ -659,7 +660,7 @@ IN_PROC_BROWSER_TEST_F(
                 ->GetLastCommittedURL()
                 .host();
           },
-          std::string(kMockAimPageHost)),
+          GetDefaultSearchHost()),
       ExecuteJs(kPrimaryTab, R"(() => {
         const url = new URL(location.href);
         url.searchParams.set('mtid', 'test_thread_id');

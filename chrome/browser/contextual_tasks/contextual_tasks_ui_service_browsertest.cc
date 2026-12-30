@@ -56,6 +56,7 @@
 #include "components/contextual_tasks/public/contextual_tasks_service.h"
 #include "components/contextual_tasks/public/features.h"
 #include "components/contextual_tasks/public/host_override.h"
+#include "components/google/core/common/google_util.h"
 #include "components/keyed_service/content/browser_context_dependency_manager.h"
 #include "components/keyed_service/core/keyed_service.h"
 #include "components/omnibox/browser/mock_aim_eligibility_service.h"
@@ -1051,10 +1052,12 @@ IN_PROC_BROWSER_TEST_F(
   content::WebContents* panel_contents = controller->GetActiveWebContents();
   ASSERT_TRUE(panel_contents);
 
-  GURL url(
-      "https://www.google.com/search?q=aim_test&gsc=2&hl=en&biw=400"
-      "&bih=600&cs=" +
-      GetExpectedCs());
+  // Use the host that the side panel loads Google search pages from, so the
+  // URL needs no rewrite.
+  GURL url = google_util::ApplyGoogleSearchHostOverride(
+      GURL("https://www.google.com/search?q=aim_test&gsc=2&hl=en&biw=400"
+           "&bih=600&cs=" +
+           GetExpectedCs()));
   content::OpenURLParams params =
       content::OpenURLParams::CreateBrowserInitiated(
           url, ui::mojom::WindowOpenDisposition::kCurrentTab,

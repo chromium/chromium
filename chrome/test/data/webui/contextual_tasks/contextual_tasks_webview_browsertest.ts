@@ -396,11 +396,19 @@ suite('ContextualTasksWebviewTest PermissionRequest', () => {
   }
 
   test('geolocation allowed for exact google base origin', async () => {
-    const threadFrame = await createThreadFrame();
-    const result = dispatchPermissionRequest(
-        threadFrame, 'geolocation', 'https://www.google.com/search?q=test');
-    assertTrue(result.allowed);
-    assertFalse(result.denied);
+    // Pin the origin so the test doesn't depend on the Google search host
+    // override.
+    const originalGoogleBaseOrigin = loadTimeData.getString('googleBaseOrigin');
+    loadTimeData.overrideValues({googleBaseOrigin: 'https://www.google.com'});
+    try {
+      const threadFrame = await createThreadFrame();
+      const result = dispatchPermissionRequest(
+          threadFrame, 'geolocation', 'https://www.google.com/search?q=test');
+      assertTrue(result.allowed);
+      assertFalse(result.denied);
+    } finally {
+      loadTimeData.overrideValues({googleBaseOrigin: originalGoogleBaseOrigin});
+    }
   });
 
   test('geolocation denied for non-matching origins and urls', async () => {

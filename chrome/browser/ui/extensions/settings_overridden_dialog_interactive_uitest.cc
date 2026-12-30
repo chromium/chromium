@@ -35,6 +35,7 @@
 #include "chrome/test/base/search_test_utils.h"
 #include "chrome/test/base/ui_test_utils.h"
 #include "chrome/test/interaction/interactive_browser_test.h"
+#include "components/google/core/common/google_util.h"
 #include "components/image_fetcher/core/image_fetcher.h"
 #include "components/image_fetcher/core/image_fetcher_service.h"
 #include "components/image_fetcher/core/image_fetcher_types.h"
@@ -255,17 +256,21 @@ class SettingsOverriddenDialogInteractiveUiTest
   }
 
   // Some Google search URL parameters are dynamic. Therefore, for testing
-  // purpose, the host will be used for validation.
+  // purpose, the host will be used for validation. Google search results use
+  // the Google search host override while it is enabled.
   auto CheckWebContentsNavigateToGoogle() {
     return CheckResult(
         [this]() {
-          return browser()
-              ->GetTabStripModel()
-              ->GetActiveWebContents()
-              ->GetLastCommittedURL()
-              .host();
+          return std::string(browser()
+                                 ->GetTabStripModel()
+                                 ->GetActiveWebContents()
+                                 ->GetLastCommittedURL()
+                                 .host());
         },
-        "www.google.com", "Wait for navigation to Google");
+        std::string(google_util::ApplyGoogleSearchHostOverride(
+                        GURL("https://www.google.com"))
+                        .host()),
+        "Wait for navigation to Google");
   }
 
   auto CheckFocused(ui::ElementIdentifier id, bool is_focused) {

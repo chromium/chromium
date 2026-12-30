@@ -55,6 +55,7 @@
 #include "chrome/browser/glic/public/glic_enabling.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/profiles/profile_avatar_icon_util.h"
+#include "chrome/browser/search_engines/template_url_service_factory.h"
 #include "chrome/browser/themes/theme_service.h"
 #include "chrome/browser/themes/theme_service_factory.h"
 #include "chrome/browser/translate/chrome_translate_client.h"
@@ -147,6 +148,7 @@
 #include "components/policy/core/common/policy_types.h"
 #include "components/policy/policy_constants.h"
 #include "components/prefs/pref_service.h"
+#include "components/search_engines/template_url_service.h"
 #include "components/signin/public/base/signin_switches.h"
 #include "components/strings/grit/components_strings.h"
 #include "components/subscription_eligibility/subscription_eligibility_prefs.h"
@@ -4601,10 +4603,14 @@ class WebUIToolbarDropBrowserTest : public WebUIToolbarWebViewBrowserTest {
   // `query`.
   void ExpectSearchedFor(const std::string& query) {
     content::WebContents* active_contents = active_web_contents();
+    const std::string search_host =
+        TemplateURLServiceFactory::GetForProfile(browser()->GetProfile())
+            ->GetDefaultSearchProviderOrigin()
+            .host();
     EXPECT_TRUE(base::test::RunUntil([&]() {
       const GURL& url = active_contents->GetLastCommittedURL();
-      return url.SchemeIs(url::kHttpsScheme) &&
-             url.host() == "www.google.com" && url.path() == "/search";
+      return url.SchemeIs(url::kHttpsScheme) && url.host() == search_host &&
+             url.path() == "/search";
     }));
 
     // Search terms are substituted into the query component, where
