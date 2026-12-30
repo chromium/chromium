@@ -7,6 +7,7 @@
 #include "base/check_op.h"
 #include "third_party/blink/renderer/core/layout/gap/cross_gap.h"
 #include "third_party/blink/renderer/core/layout/gap/main_gap.h"
+#include "third_party/blink/renderer/platform/wtf/text/string_builder.h"
 
 namespace blink {
 
@@ -107,19 +108,27 @@ void GapSegmentStateAggregator::UpdateCellEndLinesFor(
 String GapSegmentState::ToString() const {
   if (status_ == kNone) {
     return "NONE";
-  } else {
-    if (HasGapStatus(kEmptyBefore)) {
-      return "EMPTY_BEFORE ";
-    }
-    if (HasGapStatus(kEmptyAfter)) {
-      return "EMPTY_AFTER ";
-    }
-    if (HasGapStatus(kBlocked)) {
-      return "BLOCKED ";
-    }
   }
 
-  return "UNKNOWN";
+  StringBuilder builder;
+  auto append_flag = [&builder](StringView name) {
+    if (!builder.empty()) {
+      builder.Append(" | ");
+    }
+    builder.Append(name);
+  };
+
+  if (HasGapStatus(kEmptyBefore)) {
+    append_flag("EMPTY_BEFORE");
+  }
+  if (HasGapStatus(kEmptyAfter)) {
+    append_flag("EMPTY_AFTER");
+  }
+  if (HasGapStatus(kBlocked)) {
+    append_flag("BLOCKED");
+  }
+
+  return builder.empty() ? "UNKNOWN" : builder.ReleaseString();
 }
 
 template void GapSegmentStateAggregator::FinalizeGapSegmentStateRangesFor<
