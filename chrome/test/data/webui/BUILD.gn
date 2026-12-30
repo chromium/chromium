@@ -713,6 +713,7 @@ webui_ts_library("build_ts") {
   tsconfig_base = "tsconfig_base.json"
   in_files = [
     "chai_assert.ts",
+    "dom_assert.ts",
     "fake_chrome_event.ts",
     "fake_media_query_list.ts",
     "keyboard_mock_interactions.ts",
