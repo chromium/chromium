@@ -15,8 +15,13 @@ import static org.chromium.chrome.browser.multiwindow.MultiWindowTestHelper.wait
 import android.app.Activity;
 import android.app.Instrumentation;
 import android.app.Instrumentation.ActivityMonitor;
+import android.content.Context;
+import android.content.ContextWrapper;
 import android.content.Intent;
 import android.content.IntentFilter;
+import android.content.pm.ActivityInfo;
+import android.content.pm.PackageManager;
+import android.content.pm.ResolveInfo;
 import android.os.Build;
 import android.text.TextUtils;
 import android.view.View;
@@ -34,6 +39,7 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.mockito.Mock;
 
+import org.chromium.base.ContextUtils;
 import org.chromium.base.RequiredCallback;
 import org.chromium.base.ThreadUtils;
 import org.chromium.base.supplier.ObservableSuppliers;
@@ -51,6 +57,7 @@ import org.chromium.base.test.util.Feature;
 import org.chromium.base.test.util.Features.DisableFeatures;
 import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.base.test.util.MaxAndroidSdkLevel;
+import org.chromium.base.test.util.PackageManagerWrapper;
 import org.chromium.base.test.util.Restriction;
 import org.chromium.base.test.util.UserActionTester;
 import org.chromium.chrome.R;
@@ -81,7 +88,6 @@ import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
 import org.chromium.chrome.test.transit.ChromeTriggers;
 import org.chromium.chrome.test.transit.page.FindToolbarFacility;
 import org.chromium.chrome.test.transit.page.WebPageStation;
-import org.chromium.chrome.test.util.ChromeTabUtils;
 import org.chromium.chrome.test.util.FullscreenTestUtils;
 import org.chromium.components.external_intents.ExternalNavigationHandler;
 import org.chromium.content_public.browser.NavigationHandle;
@@ -93,8 +99,10 @@ import org.chromium.ui.base.PageTransition;
 import org.chromium.ui.base.ViewUtils;
 import org.chromium.url.GURL;
 
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -138,7 +146,12 @@ public class ContextualSearchManagerTest extends ContextualSearchInstrumentation
     public void tearDown() throws Exception {
         super.tearDown();
         if (mActionTester != null) mActionTester.tearDown();
-        mPanel.setEdgeToEdgeControllerSupplierForTesting(ObservableSuppliers.alwaysNull());
+        if (mPanel != null) {
+            ThreadUtils.runOnUiThreadBlocking(
+                    () ->
+                            mPanel.setEdgeToEdgeControllerSupplierForTesting(
+                                    ObservableSuppliers.alwaysNull()));
+        }
     }
 
     // ============================================================================================
@@ -695,36 +708,115 @@ public class ContextualSearchManagerTest extends ContextualSearchInstrumentation
     @Test
     @SmallTest
     @Feature({"ContextualSearch"})
-    // TODO(donnd): reenable - recent fixes as of 3/31/2023
-    @DisabledTest(message = "crbug.com/40687948")
-    // Previously disabled: https://crbug.com/40719243
+    // Previously disabled: https://crbug.com/40719243, https://crbug.com/40687948
     public void testQuickActionUrl() throws Exception {
         final String testUrl = mTestServer.getURL("/chrome/test/data/android/google.html");
+        final Context contextToRestore = ContextUtils.getApplicationContext();
+        ContextUtils.initApplicationContextForTests(
+                createContextWithoutDefaultBrowser(contextToRestore));
 
-        // Simulate a resolving search to show the Bar, then set the quick action data.
-        simulateResolveSearch("search");
-        ThreadUtils.runOnUiThreadBlocking(
-                () ->
+        try {
+            // Simulate a resolving search to show the Bar, then set the quick action data.
+            simulateResolveSearch("search");
+            ThreadUtils.runOnUiThreadBlocking(
+                    () -> {
                         mPanel.onSearchTermResolved(
                                 "search",
                                 null,
                                 testUrl,
                                 QuickActionCategory.WEBSITE,
                                 CardTag.CT_URL,
-                                /* relatedSearchesInBar= */ null));
+                                /* relatedSearchesInBar= */ null);
+                        Assert.assertTrue(
+                                mPanel.getSearchBarControl()
+                                        .getQuickActionControl()
+                                        .hasQuickAction());
+                    });
 
-        mActivityTestRule.getActivity().onUserInteraction();
-        // Expand the bar which should trigger the quick action.
-        expandPanel();
+            mActivityTestRule.getActivity().onUserInteraction();
+            // Tap the peeking bar directly to trigger the quick action without expanding the panel.
+            ThreadUtils.runOnUiThreadBlocking(
+                    () -> {
+                        float tapX = mPanel.getOffsetX() + mPanel.getWidth() / 2f;
+                        float tapY = mPanel.getOffsetY() + mPanel.getBarContainerHeight() / 2f;
+                        mPanel.handleBarClick(tapX, tapY);
+                    });
 
-        // Wait for that URL to be loaded.
-        CriteriaHelper.pollUiThread(
-                () -> {
-                    Criteria.checkThat(
-                            ChromeTabUtils.getUrlStringOnUiThread(
-                                    mActivityTestRule.getActivity().getActivityTab()),
-                            Matchers.is(testUrl));
-                });
+            // Wait for that URL to finish loading so navigation state cannot leak into
+            // subsequent batched tests.
+            CriteriaHelper.pollUiThread(
+                    () -> {
+                        Tab tab = mActivityTestRule.getActivityTab();
+                        Criteria.checkThat(tab, Matchers.notNullValue());
+                        Criteria.checkThat(tab.getUrl().getSpec(), Matchers.is(testUrl));
+                        Criteria.checkThat(tab.isLoading(), Matchers.is(false));
+                    });
+        } finally {
+            ContextUtils.initApplicationContextForTests(contextToRestore);
+        }
+    }
+
+    /**
+     * Wraps {@code baseContext} so {@code http}/{@code https} {@link Intent#ACTION_VIEW} queries
+     * resolve with no default browser selected, exercising {@link
+     * ContextualSearchQuickActionControl}'s in-Chrome tab navigation path deterministically
+     * regardless of installed browsers or API 30+ package visibility filtering.
+     */
+    private static Context createContextWithoutDefaultBrowser(Context baseContext) {
+        return new ContextWrapper(baseContext) {
+            private PackageManager mPackageManager;
+
+            @Override
+            public PackageManager getPackageManager() {
+                if (mPackageManager == null) {
+                    mPackageManager =
+                            new PackageManagerWrapper(super.getPackageManager()) {
+                                @Override
+                                public ResolveInfo resolveActivity(Intent intent, int flags) {
+                                    if (isHttpViewIntent(intent)) {
+                                        return null;
+                                    }
+                                    return super.resolveActivity(intent, flags);
+                                }
+
+                                @Override
+                                public List<ResolveInfo> queryIntentActivities(
+                                        Intent intent, int flags) {
+                                    if (isHttpViewIntent(intent)) {
+                                        List<ResolveInfo> results =
+                                                super.queryIntentActivities(intent, flags);
+                                        for (ResolveInfo info : results) {
+                                            if (info.activityInfo != null
+                                                    && info.activityInfo.exported) {
+                                                return results;
+                                            }
+                                        }
+                                        ActivityInfo activityInfo = new ActivityInfo();
+                                        activityInfo.packageName = baseContext.getPackageName();
+                                        activityInfo.name =
+                                                ContextualSearchManagerTest.class.getName();
+                                        activityInfo.exported = true;
+                                        activityInfo.applicationInfo =
+                                                baseContext.getApplicationInfo();
+                                        ResolveInfo resolveInfo = new ResolveInfo();
+                                        resolveInfo.activityInfo = activityInfo;
+                                        return Collections.singletonList(resolveInfo);
+                                    }
+                                    return super.queryIntentActivities(intent, flags);
+                                }
+                            };
+                }
+                return mPackageManager;
+            }
+        };
+    }
+
+    private static boolean isHttpViewIntent(Intent intent) {
+        if (intent == null || !Intent.ACTION_VIEW.equals(intent.getAction())) {
+            return false;
+        }
+        String scheme = intent.getScheme();
+        return "http".equals(scheme) || "https".equals(scheme);
     }
 
     private void runDictionaryCardTest(@CardTag int cardTag) throws Exception {
