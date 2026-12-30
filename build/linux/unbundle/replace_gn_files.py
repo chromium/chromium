@@ -15,29 +15,6 @@ import sys
 
 
 REPLACEMENTS = {
-    # Use system libabsl_2xxx. These 20 shims MUST be used together.
-    'absl_algorithm': 'third_party/abseil-cpp/absl/algorithm/BUILD.gn',
-    'absl_base': 'third_party/abseil-cpp/absl/base/BUILD.gn',
-    'absl_cleanup': 'third_party/abseil-cpp/absl/cleanup/BUILD.gn',
-    'absl_container': 'third_party/abseil-cpp/absl/container/BUILD.gn',
-    'absl_crc': 'third_party/abseil-cpp/absl/crc/BUILD.gn',
-    'absl_debugging': 'third_party/abseil-cpp/absl/debugging/BUILD.gn',
-    'absl_flags': 'third_party/abseil-cpp/absl/flags/BUILD.gn',
-    'absl_functional': 'third_party/abseil-cpp/absl/functional/BUILD.gn',
-    'absl_hash': 'third_party/abseil-cpp/absl/hash/BUILD.gn',
-    'absl_log': 'third_party/abseil-cpp/absl/log/BUILD.gn',
-    'absl_log_internal': 'third_party/abseil-cpp/absl/log/internal/BUILD.gn',
-    'absl_memory': 'third_party/abseil-cpp/absl/memory/BUILD.gn',
-    'absl_meta': 'third_party/abseil-cpp/absl/meta/BUILD.gn',
-    'absl_numeric': 'third_party/abseil-cpp/absl/numeric/BUILD.gn',
-    'absl_random': 'third_party/abseil-cpp/absl/random/BUILD.gn',
-    'absl_status': 'third_party/abseil-cpp/absl/status/BUILD.gn',
-    'absl_strings': 'third_party/abseil-cpp/absl/strings/BUILD.gn',
-    'absl_synchronization': 'third_party/abseil-cpp/absl/synchronization/BUILD.gn',
-    'absl_time': 'third_party/abseil-cpp/absl/time/BUILD.gn',
-    'absl_types': 'third_party/abseil-cpp/absl/types/BUILD.gn',
-    'absl_utility': 'third_party/abseil-cpp/absl/utility/BUILD.gn',
-    #
     'brotli': 'third_party/brotli/BUILD.gn',
     'crc32c': 'third_party/crc32c/BUILD.gn',
     'dav1d': 'third_party/dav1d/BUILD.gn',
