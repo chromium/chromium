@@ -183,19 +183,96 @@ describe('ScriptProcessor', () => {
     }
   });
 
-  it('ignores goog:useSandboxWorld in unrestricted sessions', async () => {
-    isEnabledStub.returns(false);
+  it('requires write access in restricted sessions when userActivation is true', async () => {
+    isEnabledStub.returns(true);
+    hasWriteAccessStub.returns(false);
+
+    try {
+      await scriptProcessor.evaluate({
+        expression: '1 + 1',
+        target: {context: CONTEXT_ID, sandbox: SANDBOX_NAME},
+        awaitPromise: false,
+        userActivation: true,
+        'goog:useSandboxWorld': true,
+      });
+      assert.fail('Expected UnsupportedOperationException');
+    } catch (error) {
+      assert.instanceOf(error, UnsupportedOperationException);
+      assert.strictEqual(
+        (error as Error).message,
+        `Command 'script.evaluate' with 'userActivation': true requires write access for browsing context '${CONTEXT_ID}'.`,
+      );
+    }
+
+    try {
+      await scriptProcessor.callFunction({
+        functionDeclaration: '() => 1 + 1',
+        target: {context: CONTEXT_ID, sandbox: SANDBOX_NAME},
+        awaitPromise: false,
+        userActivation: true,
+        'goog:useSandboxWorld': true,
+      });
+      assert.fail('Expected UnsupportedOperationException');
+    } catch (error) {
+      assert.instanceOf(error, UnsupportedOperationException);
+      assert.strictEqual(
+        (error as Error).message,
+        `Command 'script.callFunction' with 'userActivation': true requires write access for browsing context '${CONTEXT_ID}'.`,
+      );
+    }
 
     await scriptProcessor.evaluate({
       expression: '1 + 1',
       target: {context: CONTEXT_ID, sandbox: SANDBOX_NAME},
       awaitPromise: false,
+      userActivation: false,
+      'goog:useSandboxWorld': true,
+    });
+    sinon.assert.calledOnceWithExactly(
+      getOrCreateUserSandbox,
+      SANDBOX_NAME,
+      true,
+    );
+
+    hasWriteAccessStub.returns(true);
+    await scriptProcessor.evaluate({
+      expression: '1 + 1',
+      target: {context: CONTEXT_ID, sandbox: SANDBOX_NAME},
+      awaitPromise: false,
+      userActivation: true,
       'goog:useSandboxWorld': true,
     });
     await scriptProcessor.callFunction({
       functionDeclaration: '() => 1 + 1',
       target: {context: CONTEXT_ID, sandbox: SANDBOX_NAME},
       awaitPromise: false,
+      userActivation: true,
+      'goog:useSandboxWorld': true,
+    });
+    assert.strictEqual(getOrCreateUserSandbox.callCount, 3);
+    sinon.assert.alwaysCalledWithExactly(
+      getOrCreateUserSandbox,
+      SANDBOX_NAME,
+      true,
+    );
+  });
+
+  it('ignores goog:useSandboxWorld and allows userActivation in unrestricted sessions', async () => {
+    isEnabledStub.returns(false);
+    hasWriteAccessStub.returns(false);
+
+    await scriptProcessor.evaluate({
+      expression: '1 + 1',
+      target: {context: CONTEXT_ID, sandbox: SANDBOX_NAME},
+      awaitPromise: false,
+      userActivation: true,
+      'goog:useSandboxWorld': true,
+    });
+    await scriptProcessor.callFunction({
+      functionDeclaration: '() => 1 + 1',
+      target: {context: CONTEXT_ID, sandbox: SANDBOX_NAME},
+      awaitPromise: false,
+      userActivation: true,
       'goog:useSandboxWorld': true,
     });
 

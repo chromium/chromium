@@ -472,7 +472,46 @@ async def test_acl_script_sandbox_world_read_only(websocket, context_id, method)
             },
         }
     )
+    # With `goog:useSandboxWorld: True` and `userActivation: True`, write access
+    # is still required.
+    user_activation_command = {
+        **command,
+        "params": {**command["params"], "userActivation": True},
+    }
+    with pytest.raises(Exception) as exception_info:
+        await execute_command(websocket, user_activation_command)
+    assert exception_info.value.args[0] == {
+        "error": "unsupported operation",
+        "message": f"Command '{method}' with 'userActivation': true requires write access for browsing context '{context_id}'.",
+    }
+
     result = await execute_command(websocket, command)
+    assert result == AnyExtending(
+        {
+            "type": "success",
+            "result": {
+                "type": "array",
+                "value": [
+                    {"type": "string", "value": "undefined"},
+                    {"type": "string", "value": "function"},
+                ],
+            },
+        }
+    )
+
+    # Granting write access allows `userActivation: True` with
+    # `goog:useSandboxWorld: True`.
+    await request_access(
+        websocket,
+        [
+            {
+                "commands": ["browsingContext.navigate"],
+                "events": [],
+                "context": context_id,
+            }
+        ],
+    )
+    result = await execute_command(websocket, user_activation_command)
     assert result == AnyExtending(
         {
             "type": "success",

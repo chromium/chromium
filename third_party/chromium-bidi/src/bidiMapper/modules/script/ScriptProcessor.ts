@@ -161,7 +161,7 @@ export class ScriptProcessor {
   ): Promise<Script.EvaluateResult> {
     const realm = await this.#getRealm(
       params.target,
-      this.#getUseSandboxWorld('script.callFunction', params),
+      this.#checkAccessAndGetUseSandboxWorld('script.callFunction', params),
     );
     return await realm.callFunction(
       params.functionDeclaration,
@@ -179,7 +179,7 @@ export class ScriptProcessor {
   ): Promise<Script.EvaluateResult> {
     const realm = await this.#getRealm(
       params.target,
-      this.#getUseSandboxWorld('script.evaluate', params),
+      this.#checkAccessAndGetUseSandboxWorld('script.evaluate', params),
     );
     return await realm.evaluate(
       params.expression,
@@ -213,38 +213,45 @@ export class ScriptProcessor {
     return {realms};
   }
 
-  #getUseSandboxWorld(
+  #checkAccessAndGetUseSandboxWorld(
     command: 'script.callFunction' | 'script.evaluate',
     params: {
       target: Script.Target;
       'goog:useSandboxWorld'?: boolean;
+      userActivation?: boolean;
     },
   ): boolean {
     if (!this.#aclManager.isEnabled()) {
       return false;
     }
     // Validated and typed by the `goog:` parameters schema.
-    if (params['goog:useSandboxWorld'] === true) {
-      if (
-        !('context' in params.target) ||
-        typeof params.target.sandbox !== 'string' ||
-        params.target.sandbox === ''
-      ) {
-        throw new InvalidArgumentException(
-          "Parameter 'goog:useSandboxWorld' requires a non-empty 'sandbox' in target.",
-        );
-      }
-      return true;
-    }
+    const useSandboxWorld = params['goog:useSandboxWorld'] === true;
+    const requiresWriteAccess =
+      !useSandboxWorld || params.userActivation === true;
     if (
+      requiresWriteAccess &&
       'context' in params.target &&
       !this.#aclManager.hasWriteAccess(params.target.context)
     ) {
+      const reason =
+        params.userActivation === true
+          ? "with 'userActivation': true"
+          : "without 'goog:useSandboxWorld': true";
       throw new UnsupportedOperationException(
-        `Command '${command}' without 'goog:useSandboxWorld': true requires write access for browsing context '${params.target.context}'.`,
+        `Command '${command}' ${reason} requires write access for browsing context '${params.target.context}'.`,
       );
     }
-    return false;
+    if (
+      useSandboxWorld &&
+      (!('context' in params.target) ||
+        typeof params.target.sandbox !== 'string' ||
+        params.target.sandbox === '')
+    ) {
+      throw new InvalidArgumentException(
+        "Parameter 'goog:useSandboxWorld' requires a non-empty 'sandbox' in target.",
+      );
+    }
+    return useSandboxWorld;
   }
 
   async #getRealm(

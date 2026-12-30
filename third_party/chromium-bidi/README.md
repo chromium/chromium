@@ -225,8 +225,8 @@ proposal
   (`Page.createIsolatedWorld` with `sandboxWorld: true`) instead of a regular
   isolated world.
 - In restricted sessions, `script.evaluate` and `script.callFunction` require
-  `read` access when `goog:useSandboxWorld` is `true`, and `write` access
-  otherwise.
+  `read` access when `goog:useSandboxWorld` is `true` and `userActivation` is
+  not `true`, and `write` access otherwise.
 - In unrestricted sessions, valid `goog:useSandboxWorld` values are ignored.
 
 ### Field `goog:channel`
