@@ -8,9 +8,6 @@ import android.app.Activity;
 
 import androidx.annotation.VisibleForTesting;
 
-import org.jni_zero.CalledByNative;
-import org.jni_zero.JniType;
-
 import org.chromium.base.Callback;
 import org.chromium.base.ThreadUtils;
 import org.chromium.build.annotations.NullMarked;
@@ -54,12 +51,11 @@ public final class EnterpriseProxySigninBridge {
      *     add-account flow.
      * @param callback Invoked once with the sign-in flow outcome.
      */
-    @CalledByNative
     @VisibleForTesting
     static void startSigninFlow(
             @Nullable Tab tab,
-            @Nullable @JniType("std::optional<CoreAccountId>") CoreAccountId selectedAccountId,
-            @JniType("base::OnceCallback<void(bool)>&&") Callback<Boolean> callback) {
+            @Nullable CoreAccountId selectedAccountId,
+            Callback<Boolean> callback) {
         ThreadUtils.assertOnUiThread();
         if (!startSigninFlowInternal(tab, selectedAccountId, callback)) {
             callback.onResult(false);
@@ -129,12 +125,9 @@ public final class EnterpriseProxySigninBridge {
      * Invokes {@code callback} with {@code false} on early exits (null, non-interactable, or
      * off-the-record tab; null {@link WindowAndroid}; or missing {@link Activity}).
      */
-    @CalledByNative
     @VisibleForTesting
     static void startUpdateCredentialsFlow(
-            @Nullable Tab tab,
-            @JniType("CoreAccountId") CoreAccountId accountId,
-            @JniType("base::OnceCallback<void(bool)>&&") Callback<Boolean> callback) {
+            @Nullable Tab tab, CoreAccountId accountId, Callback<Boolean> callback) {
         ThreadUtils.assertOnUiThread();
         if (!startUpdateCredentialsFlowInternal(tab, accountId, callback)) {
             callback.onResult(false);

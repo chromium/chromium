@@ -7,10 +7,10 @@
 
 #include <memory>
 
-#include "base/functional/callback_forward.h"
 #include "components/enterprise/net/content/enterprise_proxy_tab_helper.h"
 #include "google_apis/gaia/core_account_id.h"
 
+class GURL;
 class Profile;
 
 namespace content {
@@ -34,28 +34,18 @@ class EnterpriseProxyTabHelperDelegate
     // yet supported.
     static std::unique_ptr<PlatformDelegate> Create();
 
-    // Starts the sign-in flow when no primary account is signed in and invokes
-    // `callback` once with the outcome (`true` on completion, `false` on early
-    // exit, dismissal, or if the flow cannot be launched).
+    // Starts the sign-in flow when no primary account is signed in, redirecting
+    // to `destination_url` upon completion.
     virtual void StartSignInFlow(Profile* profile,
                                  content::WebContents* web_contents,
-                                 base::OnceCallback<void(bool)> callback) = 0;
+                                 const GURL& destination_url) = 0;
 
-    // Starts the credential update (re-authentication) flow for `account_id`
-    // and invokes `callback` once with the outcome (`true` on completion,
-    // `false` on early exit, cancellation, or if the flow cannot be launched).
+    // Starts the credential update (re-authentication) flow for `account_id`,
+    // redirecting to `destination_url` upon completion.
     virtual void StartReauthFlow(Profile* profile,
                                  content::WebContents* web_contents,
-                                 const CoreAccountId& account_id,
-                                 base::OnceCallback<void(bool)> callback) = 0;
-
-    // Returns whether `EnterpriseProxyTabHelperDelegate` should wait for the
-    // flow completion callback before reloading once a valid primary account
-    // refresh token is observed. Defaults to `false` for sign-in (so sign-in
-    // recovers as soon as the token is ready) and `true` for re-auth (so an
-    // intermediate token update does not reload before the re-auth flow
-    // finishes or if the user cancels).
-    virtual bool ShouldWaitForFlowCompletion(bool is_reauth) const;
+                                 const GURL& destination_url,
+                                 const CoreAccountId& account_id) = 0;
   };
 
   EnterpriseProxyTabHelperDelegate();
@@ -71,12 +61,7 @@ class EnterpriseProxyTabHelperDelegate
   void SignIn(content::WebContents* web_contents) override;
 
  private:
-  class PendingAuthReloadObserver;
-
-  void ClearPendingReload();
-
   std::unique_ptr<PlatformDelegate> platform_delegate_;
-  std::unique_ptr<PendingAuthReloadObserver> pending_reload_;
 };
 
 }  // namespace enterprise_net

@@ -913,8 +913,9 @@ IN_PROC_BROWSER_TEST_F(EnterpriseProxyErrorBrowserTest,
 // Verifies end-to-end `#primary-button` recovery when both Gaia (`kGaiaHost`)
 // and IdP (`kIdpHost`) match the 407 proxy routing rules: clicking Continue
 // invokes `EnterpriseProxyTabHelperDelegate::SignIn` -> OS
-// `AccountManagerFacade.updateCredentials`, restores valid native refresh
-// tokens, and reloads `destination_url` without requiring a `kGaiaHost` tunnel.
+// `AccountManagerFacade.updateCredentials`, restores valid tokens, completes
+// `/ListAccounts` through the authenticated proxy, and redirects the tab to
+// `destination_url`.
 // TODO(crbug.com/532559920): Enable on Desktop once
 // `EnterpriseProxyTabHelperDelegate` implements Desktop re-auth and web
 // sign-in/token flows bypass proxy authentication loops.
@@ -977,8 +978,6 @@ IN_PROC_BROWSER_TEST_F(
   // resetting proxy stats and triggering re-authentication.
   WaitForDynamicRoutesReady();
 
-  // Force Gaia cookies stale and verify recovery succeeds once native refresh
-  // tokens are restored without requiring a `kGaiaHost` tunnel.
   signin::CancelAllOngoingGaiaCookieOperations(GetIdentityManager());
   signin::SetFreshnessOfAccountsInGaiaCookie(GetIdentityManager(),
                                              /*accounts_are_fresh=*/false);
@@ -994,6 +993,8 @@ IN_PROC_BROWSER_TEST_F(
   EXPECT_EQ(1u, GetUpdateCredentialsCount());
   EXPECT_TRUE(was_proxy_accessed());
   EXPECT_TRUE(was_auth_header_received());
+  EXPECT_THAT(default_proxy_server().tunneled_targets(),
+              testing::Contains(testing::HasSubstr(kGaiaHost)));
   EXPECT_THAT(default_proxy_server().tunneled_targets(),
               testing::Contains(testing::HasSubstr(kDestinationHost)));
   EXPECT_EQ(1u, origin_request_count());
