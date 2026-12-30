@@ -59,18 +59,9 @@ bool IsUrlInScope(const GURL& url,
 
 // static
 bool WebappsUtils::IsWebApkInstalled(const GURL& url) {
-  JNIEnv* env = jni_zero::AttachCurrentThread();
-  jni_zero::ScopedJavaLocalRef<jstring> java_url =
-      base::android::ConvertUTF8ToJavaString(env, url.spec());
-  jni_zero::ScopedJavaLocalRef<jstring> java_webapk_package_name =
-      WebappsUtilsJni::queryFirstWebApkPackage(env, java_url);
-
-  std::string webapk_package_name;
-  if (java_webapk_package_name.obj()) {
-    webapk_package_name =
-        base::android::ConvertJavaStringToUTF8(env, java_webapk_package_name);
-  }
-  return !webapk_package_name.empty();
+  return !WebappsUtilsJni::queryFirstWebApkPackage(
+              jni_zero::AttachCurrentThread(), url.spec())
+              .empty();
 }
 
 // static

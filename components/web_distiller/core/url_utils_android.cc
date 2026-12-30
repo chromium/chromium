@@ -4,19 +4,18 @@
 
 #include "components/web_distiller/core/url_utils.h"
 
+#include <optional>
 #include <string>
 
 #include "base/android/jni_string.h"
 #include "components/web_distiller/core/url_constants.h"
 #include "net/base/url_util.h"
+#include "third_party/jni_zero/default_conversions.h"
 #include "url/android/gurl_android.h"
 #include "url/gurl.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "components/web_distiller/core/android/jni_headers/WebDistillerUrlUtils_jni.h"
-
-using jni_zero::JavaRef;
-using jni_zero::ScopedJavaLocalRef;
 
 namespace web_distiller {
 
@@ -24,57 +23,40 @@ namespace url_utils {
 
 namespace android {
 
-static ScopedJavaLocalRef<jstring>
-JNI_WebDistillerUrlUtils_GetDistillerViewUrlFromUrl(JNIEnv* env,
-                                                    JavaRef<jstring> j_scheme,
-                                                    JavaRef<jstring> j_url,
-                                                    JavaRef<jstring> j_title) {
-  GURL url(base::android::ConvertJavaStringToUTF8(env, j_url));
+static std::optional<std::string>
+JNI_WebDistillerUrlUtils_GetDistillerViewUrlFromUrl(const std::string& scheme,
+                                                    const std::string& url_str,
+                                                    const std::string& title) {
+  GURL url(url_str);
   if (!url.is_valid()) {
-    return ScopedJavaLocalRef<jstring>();
+    return std::nullopt;
   }
-  std::string scheme(base::android::ConvertJavaStringToUTF8(env, j_scheme));
-  std::string title(base::android::ConvertJavaStringToUTF8(env, j_title));
   GURL view_url =
       web_distiller::url_utils::GetDistillerViewUrlFromUrl(scheme, url, title);
   if (!view_url.is_valid()) {
-    return ScopedJavaLocalRef<jstring>();
+    return std::nullopt;
   }
-  return base::android::ConvertUTF8ToJavaString(env, view_url.spec());
+  return view_url.spec();
 }
 
-static ScopedJavaLocalRef<JGURL>
-JNI_WebDistillerUrlUtils_GetOriginalUrlFromDistillerUrl(
-    JNIEnv* env,
-    JavaRef<jstring> j_url) {
-  GURL url(base::android::ConvertJavaStringToUTF8(env, j_url));
+static GURL JNI_WebDistillerUrlUtils_GetOriginalUrlFromDistillerUrl(
+    const std::string& viewer_url) {
+  GURL url(viewer_url);
   if (!url.is_valid()) {
-    return url::GURLAndroid::EmptyGURL(env);
+    return GURL();
   }
 
-  GURL original_url =
-      web_distiller::url_utils::GetOriginalUrlFromDistillerUrl(url);
-  if (!original_url.is_valid()) {
-    return url::GURLAndroid::EmptyGURL(env);
-  }
-
-  return url::GURLAndroid::FromNativeGURL(env, original_url);
+  return web_distiller::url_utils::GetOriginalUrlFromDistillerUrl(url);
 }
 
-static bool JNI_WebDistillerUrlUtils_IsDistilledPage(JNIEnv* env,
-                                                     JavaRef<jstring> j_url) {
-  GURL url(base::android::ConvertJavaStringToUTF8(env, j_url));
-  return web_distiller::url_utils::IsDistilledPage(url);
+static bool JNI_WebDistillerUrlUtils_IsDistilledPage(const std::string& url) {
+  return web_distiller::url_utils::IsDistilledPage(GURL(url));
 }
 
-static ScopedJavaLocalRef<jstring> JNI_WebDistillerUrlUtils_GetValueForKeyInUrl(
-    JNIEnv* env,
-    JavaRef<jstring> j_url,
-    JavaRef<jstring> j_key) {
-  GURL url(base::android::ConvertJavaStringToUTF8(env, j_url));
-  std::string key = base::android::ConvertJavaStringToUTF8(env, j_key);
-  return base::android::ConvertUTF8ToJavaString(
-      env, web_distiller::url_utils::GetValueForKeyInUrl(url, key));
+static std::string JNI_WebDistillerUrlUtils_GetValueForKeyInUrl(
+    const std::string& url,
+    const std::string& key) {
+  return web_distiller::url_utils::GetValueForKeyInUrl(GURL(url), key);
 }
 
 }  // namespace android

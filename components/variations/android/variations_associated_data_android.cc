@@ -14,37 +14,22 @@
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "components/variations/android/variations_data_jni/VariationsAssociatedData_jni.h"
 
-using base::android::ConvertJavaStringToUTF8;
-using base::android::ConvertUTF8ToJavaString;
-using jni_zero::JavaRef;
-using jni_zero::ScopedJavaLocalRef;
-
 namespace variations {
 namespace android {
 
-static ScopedJavaLocalRef<jstring>
-JNI_VariationsAssociatedData_GetVariationParamValue(
-    JNIEnv* env,
-    JavaRef<jstring> jtrial_name,
-    JavaRef<jstring> jparam_name) {
-  std::string trial_name(ConvertJavaStringToUTF8(env, jtrial_name));
-  std::string param_name(ConvertJavaStringToUTF8(env, jparam_name));
-  std::string param_value =
-      base::GetFieldTrialParamValue(trial_name, param_name);
-  return ConvertUTF8ToJavaString(env, param_value);
+static std::string JNI_VariationsAssociatedData_GetVariationParamValue(
+    const std::string& trial_name,
+    const std::string& param_name) {
+  return base::GetFieldTrialParamValue(trial_name, param_name);
 }
 
-static ScopedJavaLocalRef<jstring>
-JNI_VariationsAssociatedData_GetFeedbackVariations(JNIEnv* env) {
-  const std::string values =
-      VariationsIdsProvider::GetInstance()->GetVariationsString();
-  return ConvertUTF8ToJavaString(env, values);
+static std::string JNI_VariationsAssociatedData_GetFeedbackVariations() {
+  return VariationsIdsProvider::GetInstance()->GetVariationsString();
 }
 
-static ScopedJavaLocalRef<jstring>
-JNI_VariationsAssociatedData_GetVariationsState(JNIEnv* env) {
+static std::string JNI_VariationsAssociatedData_GetVariationsState() {
   if (!base::FeatureList::IsEnabled(variations::kFeedbackIncludeVariations)) {
-    return nullptr;
+    return std::string();
   }
   std::vector<uint8_t> ciphertext;
   const auto status =
@@ -53,17 +38,13 @@ JNI_VariationsAssociatedData_GetVariationsState(JNIEnv* env) {
   base::UmaHistogramEnumeration("Variations.VariationsStateEncryptionStatus",
                                 status);
   if (status != variations::VariationsStateEncryptionStatus::kSuccess) {
-    return nullptr;
+    return std::string();
   }
-  std::string value = base::Base64Encode(ciphertext);
-  return ConvertUTF8ToJavaString(env, value);
+  return base::Base64Encode(ciphertext);
 }
 
-static ScopedJavaLocalRef<jstring>
-JNI_VariationsAssociatedData_GetGoogleAppVariations(JNIEnv* env) {
-  const std::string values =
-      VariationsIdsProvider::GetInstance()->GetGoogleAppVariationsString();
-  return ConvertUTF8ToJavaString(env, values);
+static std::string JNI_VariationsAssociatedData_GetGoogleAppVariations() {
+  return VariationsIdsProvider::GetInstance()->GetGoogleAppVariationsString();
 }
 
 }  // namespace android

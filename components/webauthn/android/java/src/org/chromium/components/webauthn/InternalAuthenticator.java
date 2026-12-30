@@ -206,7 +206,7 @@ public class InternalAuthenticator {
      */
     @CalledByNative
     public void getMatchingCredentialIds(
-            String relyingPartyId,
+            @JniType("std::string_view") String relyingPartyId,
             @JniType("base::span<const std::vector<uint8_t>>") byte[][] credentialIds,
             boolean requireThirdPartyPayment) {
         mAuthenticator.getMatchingCredentialIds(

@@ -139,15 +139,12 @@ void AddToHomescreenMediator::SetWebAppInfo(const std::u16string& user_title,
                                             const GURL& url,
                                             AppType app_type) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  ScopedJavaLocalRef<jstring> j_user_title =
-      base::android::ConvertUTF16ToJavaString(env, user_title);
   // Trim down the app URL to the origin. Elide cryptographic schemes so HTTP
   // is still shown.
-  ScopedJavaLocalRef<jstring> j_url = base::android::ConvertUTF16ToJavaString(
-      env, url_formatter::FormatUrlForSecurityDisplay(
-               url, url_formatter::SchemeDisplay::OMIT_CRYPTOGRAPHIC));
+  std::u16string formatted_url = url_formatter::FormatUrlForSecurityDisplay(
+      url, url_formatter::SchemeDisplay::OMIT_CRYPTOGRAPHIC);
 
-  java_ref_->setWebAppInfo(env, j_user_title, j_url,
+  java_ref_->setWebAppInfo(env, user_title, formatted_url,
                            static_cast<int>(app_type));
 }
 

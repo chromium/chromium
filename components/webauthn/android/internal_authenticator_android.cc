@@ -8,6 +8,7 @@
 
 #include <cstdint>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -25,7 +26,6 @@
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "components/webauthn/android/jni_headers/InternalAuthenticator_jni.h"
 
-using base::android::ConvertUTF8ToJavaString;
 using jni_zero::AttachCurrentThread;
 using jni_zero::JavaRef;
 
@@ -133,9 +133,8 @@ void InternalAuthenticatorAndroid::GetMatchingCredentialIds(
   DCHECK(!obj.is_null());
 
   get_matching_credential_ids_callback_ = std::move(callback);
-  obj->getMatchingCredentialIds(
-      env, ConvertUTF8ToJavaString(env, relying_party_id), credential_ids,
-      require_third_party_payment_bit);
+  obj->getMatchingCredentialIds(env, relying_party_id, credential_ids,
+                                require_third_party_payment_bit);
 }
 
 void InternalAuthenticatorAndroid::Cancel() {

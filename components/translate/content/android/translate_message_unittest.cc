@@ -7,10 +7,11 @@
 #include <stdint.h>
 
 #include <algorithm>
+#include <string>
 #include <string_view>
+#include <vector>
 
 #include "base/android/jni_array.h"
-#include "base/android/jni_string.h"
 #include "base/i18n/language_tag.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/test/metrics/histogram_tester.h"
@@ -45,9 +46,11 @@ namespace {
 
 using ::testing::_;
 using ::testing::DoAll;
+using ::testing::IsEmpty;
 using ::testing::Mock;
 using testing::MockTranslateClient;
 using testing::MockTranslateRanker;
+using ::testing::Not;
 using ::testing::Return;
 using ::testing::Test;
 using ::testing::Truly;
@@ -73,20 +76,20 @@ class TestBridge : public TranslateMessage::Bridge {
   MOCK_METHOD(void,
               ShowMessage,
               (JNIEnv*,
-               jni_zero::ScopedJavaLocalRef<jstring>,
-               jni_zero::ScopedJavaLocalRef<jstring>,
-               jni_zero::ScopedJavaLocalRef<jstring>,
+               const std::u16string&,
+               const std::u16string&,
+               const std::u16string&,
                bool),
               (override));
 
   MOCK_METHOD(jni_zero::ScopedJavaLocalRef<JArray<JTranslateMessage_MenuItem>>,
               ConstructMenuItemArray,
               (JNIEnv*,
-               jni_zero::ScopedJavaLocalRef<JArray<jstring>>,
-               jni_zero::ScopedJavaLocalRef<JArray<jstring>>,
-               jni_zero::ScopedJavaLocalRef<JArray<bool>>,
-               jni_zero::ScopedJavaLocalRef<JArray<int32_t>>,
-               std::vector<base::i18n::LanguageTag>),
+               const std::vector<std::u16string>&,
+               const std::vector<std::u16string>&,
+               const std::vector<bool>&,
+               const std::vector<int32_t>&,
+               const std::vector<base::i18n::LanguageTag>&),
               (override));
 
   MOCK_METHOD(void, ClearNativePointer, (JNIEnv*), (override));
@@ -121,27 +124,6 @@ class TestTranslateDriver : public testing::MockTranslateDriver {
 
 TestTranslateDriver::~TestTranslateDriver() = default;
 
-class JavaStringMatcher {
- public:
-  JavaStringMatcher(JNIEnv* env, std::u16string expected)
-      : env_(env), expected_(std::move(expected)) {}
-
-  bool operator()(jni_zero::JavaRef<jstring> actual) const {
-    return base::android::ConvertJavaStringToUTF16(env_, actual) == expected_;
-  }
-
- private:
-  raw_ptr<JNIEnv> env_;
-  std::u16string expected_;
-};
-
-bool IsJavaStringNonNull(jni_zero::JavaRef<jstring> java_string) {
-  return static_cast<bool>(java_string);
-}
-bool IsJavaStringNull(jni_zero::JavaRef<jstring> java_string) {
-  return !java_string;
-}
-
 jni_zero::ScopedJavaLocalRef<JArray<JTranslateMessage_MenuItem>>
 CreateTestJobjectArray(JNIEnv* env) {
   std::string test_strings[] = {"test", "opaque", "jobjectArray"};
@@ -174,12 +156,11 @@ class TranslateMessageTest : public ::testing::Test {
   void ShowBeforeTranslationMessage(JNIEnv* env,
                                     const std::string& source_language_code,
                                     const std::string& target_language_code) {
-    EXPECT_CALL(*bridge_,
-                ShowMessage(env,
-                            /*title=*/Truly(IsJavaStringNonNull),
-                            /*description=*/Truly(IsJavaStringNonNull),
-                            /*primary_button_text=*/Truly(IsJavaStringNonNull),
-                            /*has_overflow_menu=*/true));
+    EXPECT_CALL(*bridge_, ShowMessage(env,
+                                      /*title=*/Not(IsEmpty()),
+                                      /*description=*/Not(IsEmpty()),
+                                      /*primary_button_text=*/Not(IsEmpty()),
+                                      /*has_overflow_menu=*/true));
 
     translate_message_->ShowTranslateStep(TRANSLATE_STEP_BEFORE_TRANSLATE,
                                           source_language_code,
@@ -189,12 +170,11 @@ class TranslateMessageTest : public ::testing::Test {
   void ExpectTranslationInProgress(JNIEnv* env,
                                    const std::string& source_language_code,
                                    const std::string& target_language_code) {
-    EXPECT_CALL(*bridge_,
-                ShowMessage(env,
-                            /*title=*/Truly(IsJavaStringNonNull),
-                            /*description=*/Truly(IsJavaStringNonNull),
-                            /*primary_button_text=*/Truly(IsJavaStringNull),
-                            /*has_overflow_menu=*/true));
+    EXPECT_CALL(*bridge_, ShowMessage(env,
+                                      /*title=*/Not(IsEmpty()),
+                                      /*description=*/Not(IsEmpty()),
+                                      /*primary_button_text=*/IsEmpty(),
+                                      /*has_overflow_menu=*/true));
 
     EXPECT_CALL(
         *client_,
@@ -212,12 +192,11 @@ class TranslateMessageTest : public ::testing::Test {
   void FinishTranslation(JNIEnv* env,
                          const std::string& source_language_code,
                          const std::string& target_language_code) {
-    EXPECT_CALL(*bridge_,
-                ShowMessage(env,
-                            /*title=*/Truly(IsJavaStringNonNull),
-                            /*description=*/Truly(IsJavaStringNonNull),
-                            /*primary_button_text=*/Truly(IsJavaStringNonNull),
-                            /*has_overflow_menu=*/true));
+    EXPECT_CALL(*bridge_, ShowMessage(env,
+                                      /*title=*/Not(IsEmpty()),
+                                      /*description=*/Not(IsEmpty()),
+                                      /*primary_button_text=*/Not(IsEmpty()),
+                                      /*has_overflow_menu=*/true));
 
     EXPECT_CALL(
         *client_,
@@ -240,12 +219,11 @@ class TranslateMessageTest : public ::testing::Test {
                                 const std::string& target_language_code) {
     EXPECT_CALL(driver_, RevertTranslation(_));
 
-    EXPECT_CALL(*bridge_,
-                ShowMessage(env,
-                            /*title=*/Truly(IsJavaStringNonNull),
-                            /*description=*/Truly(IsJavaStringNonNull),
-                            /*primary_button_text=*/Truly(IsJavaStringNonNull),
-                            /*has_overflow_menu=*/true));
+    EXPECT_CALL(*bridge_, ShowMessage(env,
+                                      /*title=*/Not(IsEmpty()),
+                                      /*description=*/Not(IsEmpty()),
+                                      /*primary_button_text=*/Not(IsEmpty()),
+                                      /*has_overflow_menu=*/true));
   }
 
   void TranslateThenRevertThenDismiss(JNIEnv* env,
@@ -287,24 +265,17 @@ class TranslateMessageTest : public ::testing::Test {
             /*titles=*/_,
             /*subtitles=*/_,
             /*has_checkmarks=*/
-            Truly([env,
-                   expected_items](jni_zero::JavaRef<JArray<bool>> actual) {
-              jni_zero::JArrayViewCritical<bool> actual_view =
-                  actual.CreateViewCritical(env);
-              return std::ranges::equal(expected_items, actual_view,
+            Truly([expected_items](const std::vector<bool>& actual) {
+              return std::ranges::equal(expected_items, actual,
                                         std::equal_to<>(),
                                         &SecondaryMenuItem::has_checkmark);
             }),
             /*overflow_menu_item_ids=*/
-            Truly([env,
-                   expected_items](jni_zero::JavaRef<JArray<int32_t>> actual) {
-              std::vector<int> actual_vector;
-              base::android::JavaIntArrayToIntVector(env, actual,
-                                                     &actual_vector);
-              return std::ranges::equal(expected_items, actual_vector,
+            Truly([expected_items](const std::vector<int32_t>& actual) {
+              return std::ranges::equal(expected_items, actual,
                                         std::equal_to<>(),
                                         [](const SecondaryMenuItem& item) {
-                                          return static_cast<int>(item.id);
+                                          return static_cast<int32_t>(item.id);
                                         });
             }),
             /*language_tags=*/
@@ -439,12 +410,11 @@ TEST_F(TranslateMessageTest, ShowErrorBeforeTranslation) {
                             env, _, _, kDefaultDismissalDurationSeconds))
       .WillOnce(Return(true));
   EXPECT_CALL(*bridge_, ShowTranslateError(env, _));
-  EXPECT_CALL(*bridge_,
-              ShowMessage(env,
-                          /*title=*/Truly(IsJavaStringNonNull),
-                          /*description=*/Truly(IsJavaStringNonNull),
-                          /*primary_button_text=*/Truly(IsJavaStringNonNull),
-                          /*has_overflow_menu=*/true));
+  EXPECT_CALL(*bridge_, ShowMessage(env,
+                                    /*title=*/Not(IsEmpty()),
+                                    /*description=*/Not(IsEmpty()),
+                                    /*primary_button_text=*/Not(IsEmpty()),
+                                    /*has_overflow_menu=*/true));
 
   translate_message_->ShowTranslateStep(TRANSLATE_STEP_TRANSLATE_ERROR, "fr",
                                         "en");
@@ -461,12 +431,11 @@ TEST_F(TranslateMessageTest, ShowErrorAfterTranslation) {
                             env, _, _, kDefaultDismissalDurationSeconds))
       .WillOnce(Return(true));
   EXPECT_CALL(*bridge_, ShowTranslateError(env, _));
-  EXPECT_CALL(*bridge_,
-              ShowMessage(env,
-                          /*title=*/Truly(IsJavaStringNonNull),
-                          /*description=*/Truly(IsJavaStringNonNull),
-                          /*primary_button_text=*/Truly(IsJavaStringNonNull),
-                          /*has_overflow_menu=*/true));
+  EXPECT_CALL(*bridge_, ShowMessage(env,
+                                    /*title=*/Not(IsEmpty()),
+                                    /*description=*/Not(IsEmpty()),
+                                    /*primary_button_text=*/Not(IsEmpty()),
+                                    /*has_overflow_menu=*/true));
 
   translate_message_->ShowTranslateStep(TRANSLATE_STEP_TRANSLATE_ERROR, "fr",
                                         "en");
@@ -565,8 +534,7 @@ TEST_F(TranslateMessageTest, OverflowMenuToggleAlwaysTranslateLanguage) {
         env,
         static_cast<int>(TranslateMessage::OverflowMenuItemId::
                              kToggleAlwaysTranslateLanguage),
-        base::android::ConvertUTF8ToJavaString(env, kInvalidLanguageTagString),
-        static_cast<bool>(false)));
+        std::string(kInvalidLanguageTagString), static_cast<bool>(false)));
     histogram_tester.ExpectUniqueSample(
         kInfobarEventHistogram, InfobarEvent::INFOBAR_ALWAYS_TRANSLATE, 1);
   }
@@ -602,8 +570,7 @@ TEST_F(TranslateMessageTest, OverflowMenuToggleAlwaysTranslateLanguage) {
         env,
         static_cast<int>(TranslateMessage::OverflowMenuItemId::
                              kToggleAlwaysTranslateLanguage),
-        base::android::ConvertUTF8ToJavaString(env, kInvalidLanguageTagString),
-        static_cast<bool>(true)));
+        std::string(kInvalidLanguageTagString), static_cast<bool>(true)));
     histogram_tester.ExpectUniqueSample(
         kInfobarEventHistogram, InfobarEvent::INFOBAR_ALWAYS_TRANSLATE_UNDO, 1);
   }
@@ -653,8 +620,7 @@ TEST_F(TranslateMessageTest, OverflowMenuToggleNeverTranslateLanguage) {
         env,
         static_cast<int>(TranslateMessage::OverflowMenuItemId::
                              kToggleNeverTranslateLanguage),
-        base::android::ConvertUTF8ToJavaString(env, kInvalidLanguageTagString),
-        static_cast<bool>(false)));
+        std::string(kInvalidLanguageTagString), static_cast<bool>(false)));
     histogram_tester.ExpectUniqueSample(
         kInfobarEventHistogram, InfobarEvent::INFOBAR_NEVER_TRANSLATE, 1);
   }
@@ -687,8 +653,7 @@ TEST_F(TranslateMessageTest, OverflowMenuToggleNeverTranslateLanguage) {
         env,
         static_cast<int>(TranslateMessage::OverflowMenuItemId::
                              kToggleNeverTranslateLanguage),
-        base::android::ConvertUTF8ToJavaString(env, kInvalidLanguageTagString),
-        static_cast<bool>(true)));
+        std::string(kInvalidLanguageTagString), static_cast<bool>(true)));
     histogram_tester.ExpectUniqueSample(
         kInfobarEventHistogram, InfobarEvent::INFOBAR_NEVER_TRANSLATE_UNDO, 1);
   }
@@ -738,8 +703,7 @@ TEST_F(TranslateMessageTest, OverflowMenuToggleNeverTranslateSite) {
         env,
         static_cast<int>(
             TranslateMessage::OverflowMenuItemId::kToggleNeverTranslateSite),
-        base::android::ConvertUTF8ToJavaString(env, kInvalidLanguageTagString),
-        static_cast<bool>(false)));
+        std::string(kInvalidLanguageTagString), static_cast<bool>(false)));
     histogram_tester.ExpectUniqueSample(
         kInfobarEventHistogram, InfobarEvent::INFOBAR_NEVER_TRANSLATE_SITE, 1);
   }
@@ -773,8 +737,7 @@ TEST_F(TranslateMessageTest, OverflowMenuToggleNeverTranslateSite) {
         env,
         static_cast<int>(
             TranslateMessage::OverflowMenuItemId::kToggleNeverTranslateSite),
-        base::android::ConvertUTF8ToJavaString(env, kInvalidLanguageTagString),
-        static_cast<bool>(true)));
+        std::string(kInvalidLanguageTagString), static_cast<bool>(true)));
     histogram_tester.ExpectUniqueSample(
         kInfobarEventHistogram, InfobarEvent::INFOBAR_NEVER_TRANSLATE_SITE_UNDO,
         1);
@@ -845,8 +808,7 @@ TEST_F(TranslateMessageTest, OverflowMenuChangeSourceLanguage) {
         env,
         static_cast<int>(
             TranslateMessage::OverflowMenuItemId::kChangeSourceLanguage),
-        base::android::ConvertUTF8ToJavaString(env, kInvalidLanguageTagString),
-        static_cast<bool>(false)));
+        std::string(kInvalidLanguageTagString), static_cast<bool>(false)));
     histogram_tester.ExpectUniqueSample(kInfobarEventHistogram,
                                         InfobarEvent::INFOBAR_PAGE_NOT_IN, 1);
   }
@@ -857,8 +819,7 @@ TEST_F(TranslateMessageTest, OverflowMenuChangeSourceLanguage) {
       env,
       static_cast<int>(
           TranslateMessage::OverflowMenuItemId::kChangeSourceLanguage),
-      base::android::ConvertUTF8ToJavaString(env, "de"),
-      static_cast<bool>(false)));
+      "de", static_cast<bool>(false)));
 
   FinishTranslation(env, "de", "en");
 }
@@ -932,8 +893,7 @@ TEST_F(TranslateMessageTest,
       env,
       static_cast<int>(
           TranslateMessage::OverflowMenuItemId::kChangeTargetLanguage),
-      base::android::ConvertUTF8ToJavaString(env, kInvalidLanguageTagString),
-      static_cast<bool>(false)));
+      std::string(kInvalidLanguageTagString), static_cast<bool>(false)));
 
   // Clicking a language should kick off a translation.
   ExpectTranslationInProgress(env, "fr", "de");
@@ -941,8 +901,7 @@ TEST_F(TranslateMessageTest,
       env,
       static_cast<int>(
           TranslateMessage::OverflowMenuItemId::kChangeTargetLanguage),
-      base::android::ConvertUTF8ToJavaString(env, "de"),
-      static_cast<bool>(false)));
+      "de", static_cast<bool>(false)));
 
   FinishTranslation(env, "fr", "de");
 }
@@ -1238,12 +1197,11 @@ TEST_F(TranslateMessageTest, TranslationNotIgnoredBecauseErrorOccurred) {
                             env, _, _, kDefaultDismissalDurationSeconds))
       .WillOnce(Return(true));
   EXPECT_CALL(*bridge_, ShowTranslateError(env, _));
-  EXPECT_CALL(*bridge_,
-              ShowMessage(env,
-                          /*title=*/Truly(IsJavaStringNonNull),
-                          /*description=*/Truly(IsJavaStringNonNull),
-                          /*primary_button_text=*/Truly(IsJavaStringNonNull),
-                          /*has_overflow_menu=*/true));
+  EXPECT_CALL(*bridge_, ShowMessage(env,
+                                    /*title=*/Not(IsEmpty()),
+                                    /*description=*/Not(IsEmpty()),
+                                    /*primary_button_text=*/Not(IsEmpty()),
+                                    /*has_overflow_menu=*/true));
 
   translate_message_->ShowTranslateStep(TRANSLATE_STEP_TRANSLATE_ERROR, "fr",
                                         "en");
@@ -1338,12 +1296,11 @@ TEST_F(TranslateMessageTest, TranslationNotDeniedBecauseErrorOccurred) {
                             env, _, _, kDefaultDismissalDurationSeconds))
       .WillOnce(Return(true));
   EXPECT_CALL(*bridge_, ShowTranslateError(env, _));
-  EXPECT_CALL(*bridge_,
-              ShowMessage(env,
-                          /*title=*/Truly(IsJavaStringNonNull),
-                          /*description=*/Truly(IsJavaStringNonNull),
-                          /*primary_button_text=*/Truly(IsJavaStringNonNull),
-                          /*has_overflow_menu=*/true));
+  EXPECT_CALL(*bridge_, ShowMessage(env,
+                                    /*title=*/Not(IsEmpty()),
+                                    /*description=*/Not(IsEmpty()),
+                                    /*primary_button_text=*/Not(IsEmpty()),
+                                    /*has_overflow_menu=*/true));
 
   translate_message_->ShowTranslateStep(TRANSLATE_STEP_TRANSLATE_ERROR, "fr",
                                         "en");
@@ -1619,12 +1576,11 @@ TEST_F(TranslateMessageTest, AutoNeverTranslate) {
 
     // Dismissing the message should cause the auto-never-translate confirmation
     // message to be shown.
-    EXPECT_CALL(*bridge_,
-                ShowMessage(env,
-                            /*title=*/Truly(IsJavaStringNonNull),
-                            /*description=*/Truly(IsJavaStringNull),
-                            /*primary_button_text=*/Truly(IsJavaStringNonNull),
-                            /*has_overflow_menu=*/false));
+    EXPECT_CALL(*bridge_, ShowMessage(env,
+                                      /*title=*/Not(IsEmpty()),
+                                      /*description=*/IsEmpty(),
+                                      /*primary_button_text=*/Not(IsEmpty()),
+                                      /*has_overflow_menu=*/false));
     translate_message_->HandleDismiss(
         env, static_cast<int32_t>(messages::DismissReason::GESTURE));
 

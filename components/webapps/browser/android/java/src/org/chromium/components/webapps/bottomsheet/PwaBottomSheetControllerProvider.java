@@ -9,6 +9,7 @@ import static org.chromium.build.NullUtil.assumeNonNull;
 import android.graphics.Bitmap;
 
 import org.jni_zero.CalledByNative;
+import org.jni_zero.JniType;
 import org.jni_zero.JniUniquePtr;
 
 import org.chromium.base.UnownedUserDataKey;
@@ -77,12 +78,12 @@ public class PwaBottomSheetControllerProvider {
     static void showPwaBottomSheetInstaller(
             JniUniquePtr<PwaBottomSheetController.NativePwaBottomSheetController>
                     nativePwaBottomSheetController,
-            WebContents webContents,
+            @JniType("content::WebContents*") WebContents webContents,
             Bitmap icon,
             boolean isAdaptiveIcon,
-            String title,
-            String origin,
-            String description) {
+            @JniType("std::u16string") String title,
+            @JniType("std::u16string") String origin,
+            @JniType("std::u16string") String description) {
         PwaBottomSheetController controller = fromWebContents(webContents);
         if (controller == null) {
             nativePwaBottomSheetController.destroy();

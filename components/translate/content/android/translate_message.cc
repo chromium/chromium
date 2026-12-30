@@ -9,14 +9,13 @@
 
 #include <algorithm>
 #include <optional>
+#include <string>
 #include <string_view>
 #include <type_traits>
 #include <utility>
 #include <vector>
 
-#include "base/android/jni_array.h"
 #include "base/android/jni_string.h"
-#include "base/containers/heap_array.h"
 #include "base/debug/dump_without_crashing.h"
 #include "base/i18n/language_tag.h"
 #include "base/i18n/tag_converters.h"
@@ -92,26 +91,25 @@ class BridgeImpl : public TranslateMessage::Bridge {
   }
 
   void ShowMessage(JNIEnv* env,
-                   jni_zero::ScopedJavaLocalRef<jstring> title,
-                   jni_zero::ScopedJavaLocalRef<jstring> description,
-                   jni_zero::ScopedJavaLocalRef<jstring> primary_button_text,
+                   const std::u16string& title,
+                   const std::u16string& description,
+                   const std::u16string& primary_button_text,
                    bool has_overflow_menu) override {
     java_translate_message_->showMessage(
-        env, std::move(title), std::move(description),
-        std::move(primary_button_text), has_overflow_menu);
+        env, title, description, primary_button_text, has_overflow_menu);
   }
 
   jni_zero::ScopedJavaLocalRef<JArray<JTranslateMessage_MenuItem>>
   ConstructMenuItemArray(
       JNIEnv* env,
-      jni_zero::ScopedJavaLocalRef<JArray<jstring>> titles,
-      jni_zero::ScopedJavaLocalRef<JArray<jstring>> subtitles,
-      jni_zero::ScopedJavaLocalRef<JArray<bool>> has_checkmarks,
-      jni_zero::ScopedJavaLocalRef<JArray<int32_t>> overflow_menu_item_ids,
-      std::vector<base::i18n::LanguageTag> language_tags) override {
+      const std::vector<std::u16string>& titles,
+      const std::vector<std::u16string>& subtitles,
+      const std::vector<bool>& has_checkmarks,
+      const std::vector<int32_t>& overflow_menu_item_ids,
+      const std::vector<base::i18n::LanguageTag>& language_tags) override {
     return TranslateMessageJni::constructMenuItemArray(
-        env, std::move(titles), std::move(subtitles), std::move(has_checkmarks),
-        std::move(overflow_menu_item_ids), std::move(language_tags));
+        env, titles, subtitles, has_checkmarks, overflow_menu_item_ids,
+        language_tags);
   }
 
   void ClearNativePointer(JNIEnv* env) override {
@@ -136,14 +134,12 @@ BridgeImpl::~BridgeImpl() {
   }
 }
 
-jni_zero::ScopedJavaLocalRef<jstring> GetDefaultMessageDescription(
-    JNIEnv* env,
+std::u16string GetDefaultMessageDescription(
     const std::u16string& source_language_display_name,
     const std::u16string& target_language_display_name) {
-  return base::android::ConvertUTF16ToJavaString(
-      env, l10n_util::GetStringFUTF16(IDS_TRANSLATE_MESSAGE_DESCRIPTION,
-                                      source_language_display_name,
-                                      target_language_display_name));
+  return l10n_util::GetStringFUTF16(IDS_TRANSLATE_MESSAGE_DESCRIPTION,
+                                    source_language_display_name,
+                                    target_language_display_name);
 }
 
 }  // namespace
@@ -240,19 +236,17 @@ void TranslateMessage::ShowTranslateStep(TranslateStep step,
       ui_languages_manager_->GetLanguageNameAt(
           ui_languages_manager_->GetTargetLanguageIndex());
 
-  jni_zero::ScopedJavaLocalRef<jstring> title;
-  jni_zero::ScopedJavaLocalRef<jstring> description;
-  jni_zero::ScopedJavaLocalRef<jstring> primary_button_text;
+  std::u16string title;
+  std::u16string description;
+  std::u16string primary_button_text;
 
   switch (step) {
     case TRANSLATE_STEP_BEFORE_TRANSLATE:
-      title = base::android::ConvertUTF16ToJavaString(
-          env, l10n_util::GetStringUTF16(
-                   IDS_TRANSLATE_MESSAGE_BEFORE_TRANSLATE_TITLE));
-      description = GetDefaultMessageDescription(
-          env, source_language_display_name, target_language_display_name);
-      primary_button_text = base::android::ConvertUTF16ToJavaString(
-          env, l10n_util::GetStringUTF16(IDS_TRANSLATE_BUTTON));
+      title = l10n_util::GetStringUTF16(
+          IDS_TRANSLATE_MESSAGE_BEFORE_TRANSLATE_TITLE);
+      description = GetDefaultMessageDescription(source_language_display_name,
+                                                 target_language_display_name);
+      primary_button_text = l10n_util::GetStringUTF16(IDS_TRANSLATE_BUTTON);
 
       state_ = State::kBeforeTranslate;
       is_translation_eligible_for_auto_always_translate_ = false;
@@ -267,27 +261,24 @@ void TranslateMessage::ShowTranslateStep(TranslateStep step,
         // separate title string indicating that the translation is in progress
         // instead of the default "Translate page?" title used in the
         // before-translate state.
-        title = base::android::ConvertUTF16ToJavaString(
-            env, l10n_util::GetStringUTF16(
-                     IDS_TRANSLATE_MESSAGE_TRANSLATING_COLD_OPEN_TITLE));
+        title = l10n_util::GetStringUTF16(
+            IDS_TRANSLATE_MESSAGE_TRANSLATING_COLD_OPEN_TITLE);
       } else {
-        title = base::android::ConvertUTF16ToJavaString(
-            env, l10n_util::GetStringUTF16(
-                     IDS_TRANSLATE_MESSAGE_BEFORE_TRANSLATE_TITLE));
+        title = l10n_util::GetStringUTF16(
+            IDS_TRANSLATE_MESSAGE_BEFORE_TRANSLATE_TITLE);
       }
-      description = GetDefaultMessageDescription(
-          env, source_language_display_name, target_language_display_name);
-      primary_button_text = nullptr;
+      description = GetDefaultMessageDescription(source_language_display_name,
+                                                 target_language_display_name);
+      // Leave `primary_button_text` empty to show the progress spinner.
 
       state_ = State::kTranslating;
       break;
 
     case TRANSLATE_STEP_AFTER_TRANSLATE:
-      title = base::android::ConvertUTF16ToJavaString(
-          env, l10n_util::GetStringUTF16(
-                   IDS_TRANSLATE_MESSAGE_AFTER_TRANSLATE_TITLE));
-      primary_button_text = base::android::ConvertUTF16ToJavaString(
-          env, l10n_util::GetStringUTF16(IDS_TRANSLATE_MESSAGE_UNDO_BUTTON));
+      title = l10n_util::GetStringUTF16(
+          IDS_TRANSLATE_MESSAGE_AFTER_TRANSLATE_TITLE);
+      primary_button_text =
+          l10n_util::GetStringUTF16(IDS_TRANSLATE_MESSAGE_UNDO_BUTTON);
 
       if (is_translation_eligible_for_auto_always_translate_ &&
           ui_delegate_->ShouldAutoAlwaysTranslate()) {
@@ -295,16 +286,14 @@ void TranslateMessage::ShowTranslateStep(TranslateStep step,
             InfobarEvent::INFOBAR_SNACKBAR_AUTO_ALWAYS_IMPRESSION);
         ui_delegate_->SetAlwaysTranslate(true);
 
-        description = base::android::ConvertUTF16ToJavaString(
-            env,
-            l10n_util::GetStringFUTF16(
-                IDS_TRANSLATE_MESSAGE_AUTO_ALWAYS_TRANSLATE_LANGUAGE_DESCRIPTION,
-                source_language_display_name, target_language_display_name));
+        description = l10n_util::GetStringFUTF16(
+            IDS_TRANSLATE_MESSAGE_AUTO_ALWAYS_TRANSLATE_LANGUAGE_DESCRIPTION,
+            source_language_display_name, target_language_display_name);
 
         state_ = State::kAfterTranslateWithAutoAlwaysConfirmation;
       } else {
         description = GetDefaultMessageDescription(
-            env, source_language_display_name, target_language_display_name);
+            source_language_display_name, target_language_display_name);
         state_ = State::kAfterTranslate;
       }
 
@@ -315,8 +304,7 @@ void TranslateMessage::ShowTranslateStep(TranslateStep step,
       NOTREACHED();
   }
 
-  bridge_->ShowMessage(env, std::move(title), std::move(description),
-                       std::move(primary_button_text),
+  bridge_->ShowMessage(env, title, description, primary_button_text,
                        /*has_overflow_menu=*/true);
 }
 
@@ -423,16 +411,13 @@ void TranslateMessage::HandleDismiss(JNIEnv* env, int32_t dismiss_reason) {
 
       bridge_->ShowMessage(
           env, /*title=*/
-          base::android::ConvertUTF16ToJavaString(
-              env,
-              l10n_util::GetStringFUTF16(
-                  IDS_TRANSLATE_MESSAGE_AUTO_NEVER_TRANSLATE_LANGUAGE_TITLE,
-                  ui_languages_manager_->GetLanguageNameAt(
-                      ui_languages_manager_->GetSourceLanguageIndex()))),
-          /*description=*/nullptr,
+          l10n_util::GetStringFUTF16(
+              IDS_TRANSLATE_MESSAGE_AUTO_NEVER_TRANSLATE_LANGUAGE_TITLE,
+              ui_languages_manager_->GetLanguageNameAt(
+                  ui_languages_manager_->GetSourceLanguageIndex())),
+          /*description=*/std::u16string(),
           /*primary_button_text=*/
-          base::android::ConvertUTF16ToJavaString(
-              env, l10n_util::GetStringUTF16(IDS_TRANSLATE_NOTIFICATION_UNDO)),
+          l10n_util::GetStringUTF16(IDS_TRANSLATE_NOTIFICATION_UNDO),
           /*has_overflow_menu=*/false);
 
       // Return early here without calling the dismiss callback, since the
@@ -469,7 +454,7 @@ TranslateMessage::BuildOverflowMenu(JNIEnv* env) {
 
   std::vector<std::u16string> titles;
   std::vector<bool> has_checkmarks;
-  std::vector<int> overflow_menu_item_ids;
+  std::vector<int32_t> overflow_menu_item_ids;
 
   const std::u16string& source_language_display_name =
       ui_languages_manager_->GetLanguageNameAt(
@@ -531,10 +516,7 @@ TranslateMessage::BuildOverflowMenu(JNIEnv* env) {
   std::vector<std::u16string> subtitles(titles.size());
 
   return bridge_->ConstructMenuItemArray(
-      env, base::android::ToJavaArrayOfStrings(env, titles),
-      base::android::ToJavaArrayOfStrings(env, subtitles),
-      base::android::ToJavaBooleanArray(env, has_checkmarks),
-      base::android::ToJavaIntArray(env, overflow_menu_item_ids),
+      env, titles, subtitles, has_checkmarks, overflow_menu_item_ids,
       std::vector<base::i18n::LanguageTag>(titles.size(),
                                            InvalidLanguageTag()));
 }
@@ -543,7 +525,7 @@ jni_zero::ScopedJavaLocalRef<JArray<JTranslateMessage_MenuItem>>
 TranslateMessage::HandleSecondaryMenuItemClicked(
     JNIEnv* env,
     int32_t overflow_menu_item_id,
-    jni_zero::JavaRef<jstring> language_code,
+    const std::string& language_code,
     bool had_checkmark) {
   has_been_interacted_with_ = true;
 
@@ -552,14 +534,11 @@ TranslateMessage::HandleSecondaryMenuItemClicked(
   // try to turn on auto-always-translate.
   is_translation_eligible_for_auto_always_translate_ = false;
 
-  std::string language_code_utf8 =
-      base::android::ConvertJavaStringToUTF8(env, language_code);
-  if (!language_code_utf8.empty() &&
-      language_code_utf8 != kInvalidLanguageTagString) {
+  if (!language_code.empty() && language_code != kInvalidLanguageTagString) {
     switch (static_cast<OverflowMenuItemId>(overflow_menu_item_id)) {
       case OverflowMenuItemId::kChangeSourceLanguage:
         ui_delegate_->ReportUIInteraction(UIInteraction::kChangeSourceLanguage);
-        ui_delegate_->UpdateAndRecordSourceLanguage(language_code_utf8);
+        ui_delegate_->UpdateAndRecordSourceLanguage(language_code);
         ui_delegate_->Translate();
         break;
 
@@ -567,7 +546,7 @@ TranslateMessage::HandleSecondaryMenuItemClicked(
         ReportCompactInfobarEvent(
             InfobarEvent::INFOBAR_MORE_LANGUAGES_TRANSLATE);
         ui_delegate_->ReportUIInteraction(UIInteraction::kChangeTargetLanguage);
-        ui_delegate_->UpdateAndRecordTargetLanguage(language_code_utf8);
+        ui_delegate_->UpdateAndRecordTargetLanguage(language_code);
         ui_delegate_->Translate();
         break;
 
@@ -671,7 +650,7 @@ TranslateMessage::ConstructLanguagePickerMenu(
     base::span<const base::i18n::LanguageTag> skip_language_tags) const {
   std::vector<std::u16string> titles;
   std::vector<std::u16string> subtitles;
-  std::vector<int> overflow_menu_item_ids;
+  std::vector<int32_t> overflow_menu_item_ids;
   std::vector<base::i18n::LanguageTag> language_tags;
 
   const std::optional<base::i18n::LanguageTag>& app_locale_tag =
@@ -722,13 +701,9 @@ TranslateMessage::ConstructLanguagePickerMenu(
   }
 
   return bridge_->ConstructMenuItemArray(
-      env, base::android::ToJavaArrayOfStrings(env, titles),
-      base::android::ToJavaArrayOfStrings(env, subtitles),
-      /*has_checkmarks=*/
-      base::android::ToJavaBooleanArray(
-          env, base::HeapArray<bool>::WithSize(titles.size())),
-      base::android::ToJavaIntArray(env, overflow_menu_item_ids),
-      std::move(language_tags));
+      env, titles, subtitles,
+      /*has_checkmarks=*/std::vector<bool>(titles.size()),
+      overflow_menu_item_ids, language_tags);
 }
 
 }  // namespace translate

@@ -75,7 +75,7 @@ class TranslateMessage {
   jni_zero::ScopedJavaLocalRef<JArray<JTranslateMessage_MenuItem>>
   HandleSecondaryMenuItemClicked(JNIEnv* env,
                                  int32_t overflow_menu_item_id,
-                                 jni_zero::JavaRef<jstring> language_code,
+                                 const std::string& language_code,
                                  bool had_checkmark);
 
   // Passes on JNI calls to the stored Java TranslateMessage object, if
@@ -97,21 +97,20 @@ class TranslateMessage {
     virtual void ShowTranslateError(JNIEnv* env,
                                     content::WebContents* web_contents) = 0;
 
-    virtual void ShowMessage(
-        JNIEnv* env,
-        jni_zero::ScopedJavaLocalRef<jstring> title,
-        jni_zero::ScopedJavaLocalRef<jstring> description,
-        jni_zero::ScopedJavaLocalRef<jstring> primary_button_text,
-        bool has_overflow_menu) = 0;
+    virtual void ShowMessage(JNIEnv* env,
+                             const std::u16string& title,
+                             const std::u16string& description,
+                             const std::u16string& primary_button_text,
+                             bool has_overflow_menu) = 0;
 
     virtual jni_zero::ScopedJavaLocalRef<JArray<JTranslateMessage_MenuItem>>
     ConstructMenuItemArray(
         JNIEnv* env,
-        jni_zero::ScopedJavaLocalRef<JArray<jstring>> titles,
-        jni_zero::ScopedJavaLocalRef<JArray<jstring>> subtitles,
-        jni_zero::ScopedJavaLocalRef<JArray<bool>> has_checkmarks,
-        jni_zero::ScopedJavaLocalRef<JArray<int32_t>> overflow_menu_item_ids,
-        std::vector<base::i18n::LanguageTag> language_tags) = 0;
+        const std::vector<std::u16string>& titles,
+        const std::vector<std::u16string>& subtitles,
+        const std::vector<bool>& has_checkmarks,
+        const std::vector<int32_t>& overflow_menu_item_ids,
+        const std::vector<base::i18n::LanguageTag>& language_tags) = 0;
 
     virtual void ClearNativePointer(JNIEnv* env) = 0;
     virtual void Dismiss(JNIEnv* env) = 0;

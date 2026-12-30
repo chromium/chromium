@@ -6,7 +6,6 @@
 
 #include <jni.h>
 
-#include "base/android/jni_string.h"
 #include "components/web_distiller/core/distilled_page_prefs.h"
 #include "components/web_distiller/core/distilled_page_prefs_android.h"
 #include "components/web_distiller/core/web_distiller_service.h"
@@ -15,7 +14,6 @@
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "components/web_distiller/core/android/jni_headers/WebDistillerService_jni.h"
 
-using base::android::ConvertUTF8ToJavaString;
 using jni_zero::ScopedJavaLocalRef;
 
 namespace web_distiller {

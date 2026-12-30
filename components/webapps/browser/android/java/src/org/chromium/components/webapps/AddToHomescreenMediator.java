@@ -67,7 +67,10 @@ class AddToHomescreenMediator implements AddToHomescreenViewDelegate {
     }
 
     @CalledByNative
-    void setWebAppInfo(String title, String url, @AppType int appType) {
+    void setWebAppInfo(
+            @JniType("std::u16string") String title,
+            @JniType("std::u16string") String url,
+            @AppType int appType) {
         mModel.set(AddToHomescreenProperties.TITLE, title);
         mModel.set(AddToHomescreenProperties.URL, url);
         mModel.set(AddToHomescreenProperties.TYPE, appType);

@@ -27,8 +27,7 @@ MetricFromJava ConvertJavaMetric(
     JNIEnv* env,
     jni_zero::JavaRef<JUkmRecorder_Metric> j_metric) {
   MetricFromJava metric;
-  metric.name = base::android::ConvertJavaStringToUTF8(
-      env, UkmRecorderJni::getNameFromMetric(env, j_metric));
+  metric.name = UkmRecorderJni::getNameFromMetric(env, j_metric);
   metric.value = UkmRecorderJni::getValueFromMetric(env, j_metric);
   return metric;
 }
@@ -53,13 +52,9 @@ void ConvertJavaMetricsArrayToVector(
 // Called by Java org.chromium.chrome.browser.metrics.UkmRecorder.
 static void JNI_UkmRecorder_RecordEventWithMultipleMetrics(
     JNIEnv* env,
-    jni_zero::JavaRef<JWebContents> j_web_contents,
-    jni_zero::JavaRef<jstring> j_event_name,
+    content::WebContents* web_contents,
+    const std::string& event_name,
     jni_zero::JavaRef<JArray<JUkmRecorder_Metric>> j_metrics) {
-  content::WebContents* web_contents =
-      content::WebContents::FromJavaWebContents(j_web_contents);
-  const std::string event_name(
-      base::android::ConvertJavaStringToUTF8(env, j_event_name));
   const ukm::SourceId source_id =
       web_contents->GetPrimaryMainFrame()->GetPageUkmSourceId();
 

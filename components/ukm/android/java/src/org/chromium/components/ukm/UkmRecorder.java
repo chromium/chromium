@@ -10,6 +10,7 @@ import androidx.annotation.VisibleForTesting;
 
 import org.jni_zero.CalledByNative;
 import org.jni_zero.JNINamespace;
+import org.jni_zero.JniType;
 import org.jni_zero.NativeMethods;
 
 import org.chromium.base.JavaExceptionReporter;
@@ -92,7 +93,7 @@ public class UkmRecorder {
     }
 
     @CalledByNative
-    private static String getNameFromMetric(Metric metric) {
+    private static @JniType("std::string") String getNameFromMetric(Metric metric) {
         return metric.mName;
     }
 
@@ -105,6 +106,8 @@ public class UkmRecorder {
     @VisibleForTesting(otherwise = VisibleForTesting.PACKAGE_PRIVATE)
     public interface Natives {
         void recordEventWithMultipleMetrics(
-                WebContents webContents, String eventName, Metric[] metrics);
+                @JniType("content::WebContents*") WebContents webContents,
+                @JniType("std::string") String eventName,
+                Metric[] metrics);
     }
 }

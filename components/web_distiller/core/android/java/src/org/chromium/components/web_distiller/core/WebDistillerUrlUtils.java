@@ -9,6 +9,7 @@ import android.text.TextUtils;
 import androidx.annotation.VisibleForTesting;
 
 import org.jni_zero.JNINamespace;
+import org.jni_zero.JniType;
 import org.jni_zero.NativeMethods;
 
 import org.chromium.build.annotations.NullMarked;
@@ -28,10 +29,11 @@ public final class WebDistillerUrlUtils {
      * @param scheme The scheme for the Web Distiller source.
      * @param url The URL to distill.
      * @param title The title of the page being distilled.
-     * @return the URL to load to get the distilled version of a page.
+     * @return the URL to load to get the distilled version of a page, or null if invalid.
      */
     @VisibleForTesting
-    public static String getDistillerViewUrlFromUrl(String scheme, String url, String title) {
+    public static @Nullable String getDistillerViewUrlFromUrl(
+            String scheme, String url, String title) {
         assert scheme != null;
         if (TextUtils.isEmpty(url)) return url;
         return WebDistillerUrlUtilsJni.get().getDistillerViewUrlFromUrl(scheme, url, title);
@@ -87,12 +89,19 @@ public final class WebDistillerUrlUtils {
     @NativeMethods
     @VisibleForTesting(otherwise = VisibleForTesting.PACKAGE_PRIVATE)
     public interface Natives {
-        String getDistillerViewUrlFromUrl(String scheme, String url, String title);
+        @JniType("std::optional<std::string>")
+        @Nullable String getDistillerViewUrlFromUrl(
+                @JniType("std::string") String scheme,
+                @JniType("std::string") String url,
+                @JniType("std::string") String title);
 
-        GURL getOriginalUrlFromDistillerUrl(String viewerUrl);
+        @JniType("GURL")
+        GURL getOriginalUrlFromDistillerUrl(@JniType("std::string") String viewerUrl);
 
-        boolean isDistilledPage(String url);
+        boolean isDistilledPage(@JniType("std::string") String url);
 
-        String getValueForKeyInUrl(String url, String key);
+        @JniType("std::string")
+        String getValueForKeyInUrl(
+                @JniType("std::string") String url, @JniType("std::string") String key);
     }
 }

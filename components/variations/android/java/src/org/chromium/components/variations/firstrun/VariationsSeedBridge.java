@@ -10,6 +10,7 @@ import android.util.Base64;
 import androidx.annotation.VisibleForTesting;
 
 import org.jni_zero.CalledByNative;
+import org.jni_zero.JniType;
 
 import org.chromium.base.ContextUtils;
 import org.chromium.base.Log;
@@ -50,10 +51,10 @@ public class VariationsSeedBridge {
      */
     @CalledByNative
     public static void setVariationsFirstRunSeed(
-            byte @Nullable [] rawSeed,
-            @Nullable String signature,
-            @Nullable String country,
-            @Nullable String geoLevel1,
+            @JniType("std::string") byte @Nullable [] rawSeed,
+            @JniType("std::string") @Nullable String signature,
+            @JniType("std::string") @Nullable String country,
+            @JniType("std::string") @Nullable String geoLevel1,
             long date,
             boolean isGzipCompressed) {
         ContextUtils.getAppSharedPreferences()
@@ -107,7 +108,7 @@ public class VariationsSeedBridge {
 
     @CalledByNative
     @VisibleForTesting
-    static byte @Nullable [] getVariationsFirstRunSeedData() {
+    static @JniType("std::vector<uint8_t>") byte @Nullable [] getVariationsFirstRunSeedData() {
         String base64Seed = getVariationsFirstRunSeedPref(VARIATIONS_FIRST_RUN_SEED_BASE64);
         // Guard against null (Base64.decode() throws NullPointerException)
         // and skip decoding when the preference is empty.
@@ -123,17 +124,17 @@ public class VariationsSeedBridge {
     }
 
     @CalledByNative
-    private static @Nullable String getVariationsFirstRunSeedSignature() {
+    private static @JniType("std::string") @Nullable String getVariationsFirstRunSeedSignature() {
         return getVariationsFirstRunSeedPref(VARIATIONS_FIRST_RUN_SEED_SIGNATURE);
     }
 
     @CalledByNative
-    private static @Nullable String getVariationsFirstRunSeedCountry() {
+    private static @JniType("std::string") @Nullable String getVariationsFirstRunSeedCountry() {
         return getVariationsFirstRunSeedPref(VARIATIONS_FIRST_RUN_SEED_COUNTRY);
     }
 
     @CalledByNative
-    private static @Nullable String getVariationsFirstRunSeedGeoLevel1() {
+    private static @JniType("std::string") @Nullable String getVariationsFirstRunSeedGeoLevel1() {
         return getVariationsFirstRunSeedPref(VARIATIONS_FIRST_RUN_SEED_GEO_LEVEL1);
     }
 

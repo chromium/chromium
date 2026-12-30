@@ -30,7 +30,6 @@
 #include "components/webapps/browser/android/webapps_jni_headers/PwaBottomSheetController_jni.h"
 
 using base::ASCIIToUTF16;
-using base::android::ConvertUTF16ToJavaString;
 using jni_zero::JavaRef;
 using jni_zero::ScopedJavaLocalRef;
 
@@ -155,20 +154,18 @@ void PwaBottomSheetController::ShowBottomSheetInstaller(
     content::WebContents* web_contents,
     bool expand_sheet) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  ScopedJavaLocalRef<jstring> j_user_title = ConvertUTF16ToJavaString(
-      env, controller->web_app_banner_data_.GetAppName());
+  // Copy fields before moving `controller` into the JNI call below. Argument
+  // evaluation order is unspecified, and the call may destroy `controller`.
+  std::u16string user_title = controller->web_app_banner_data_.GetAppName();
   // Trim down the app URL to the origin. Elide cryptographic schemes so HTTP
   // is still shown.
-  ScopedJavaLocalRef<jstring> j_url = ConvertUTF16ToJavaString(
-      env, url_formatter::FormatUrlForSecurityDisplay(
-               controller->web_app_banner_data_.manifest().start_url(),
-               url_formatter::SchemeDisplay::OMIT_CRYPTOGRAPHIC));
+  std::u16string formatted_url = url_formatter::FormatUrlForSecurityDisplay(
+      controller->web_app_banner_data_.manifest().start_url(),
+      url_formatter::SchemeDisplay::OMIT_CRYPTOGRAPHIC);
 
   std::u16string elided_description = gfx::TruncateString(
       controller->web_app_banner_data_.manifest().description().value_or(u""),
       webapps::kMaximumDescriptionLength, gfx::CHARACTER_BREAK);
-  ScopedJavaLocalRef<jstring> j_description =
-      ConvertUTF16ToJavaString(env, elided_description);
 
   ScopedJavaLocalRef<JBitmap> j_bitmap =
       gfx::ConvertToJavaBitmap(controller->web_app_banner_data_.primary_icon);
@@ -179,9 +176,8 @@ void PwaBottomSheetController::ShowBottomSheetInstaller(
       controller->web_app_banner_data_.has_maskable_primary_icon;
 
   PwaBottomSheetControllerProviderJni::showPwaBottomSheetInstaller(
-      env, jni_zero::MakeUnique(std::move(controller)),
-      web_contents->GetJavaWebContents(), j_bitmap, has_maskable_primary_icon,
-      j_user_title, j_url, j_description);
+      env, jni_zero::MakeUnique(std::move(controller)), web_contents, j_bitmap,
+      has_maskable_primary_icon, user_title, formatted_url, elided_description);
 
   for (const auto& screenshot : screenshots) {
     if (!screenshot.image.isNull()) {

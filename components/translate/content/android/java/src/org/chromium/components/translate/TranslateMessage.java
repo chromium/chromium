@@ -149,7 +149,10 @@ class TranslateMessage implements TranslateMessageSecondaryMenu.Handler {
 
     @CalledByNative
     public void showMessage(
-            String title, String description, String primaryButtonText, boolean hasOverflowMenu) {
+            @JniType("std::u16string") String title,
+            @JniType("std::u16string") String description,
+            @JniType("std::u16string") String primaryButtonText,
+            boolean hasOverflowMenu) {
         boolean needsDispatch = mMessageProperties == null;
         if (needsDispatch) {
             mMessageProperties =
@@ -237,10 +240,10 @@ class TranslateMessage implements TranslateMessageSecondaryMenu.Handler {
 
     @CalledByNative
     public static MenuItem[] constructMenuItemArray(
-            String[] titles,
-            String[] subtitles,
-            boolean[] hasCheckmarks,
-            int[] overflowMenuItemIds,
+            @JniType("std::vector<std::u16string>") String[] titles,
+            @JniType("std::vector<std::u16string>") String[] subtitles,
+            @JniType("std::vector<bool>") boolean[] hasCheckmarks,
+            @JniType("std::vector<int32_t>") int[] overflowMenuItemIds,
             @JniType("std::vector<base::i18n::LanguageTag>") String[] languageCodes) {
         assert titles.length == subtitles.length
                 && titles.length == hasCheckmarks.length
@@ -324,7 +327,7 @@ class TranslateMessage implements TranslateMessageSecondaryMenu.Handler {
         MenuItem[] handleSecondaryMenuItemClicked(
                 JniPtr<NativeTranslateMessage> self,
                 int overflowMenuItemId,
-                String languageCode,
+                @JniType("std::string") String languageCode,
                 boolean hadCheckmark);
     }
 }

@@ -9,7 +9,6 @@
 #include <string>
 #include <vector>
 
-#include "base/android/jni_array.h"
 #include "base/android/jni_bytebuffer.h"
 #include "base/android/jni_string.h"
 #include "base/check.h"
@@ -30,79 +29,69 @@
 namespace webauthn {
 namespace {
 
-// MojoClassToJSON takes a serialized Mojo object and returns a Java String
-// containing its JSON representation.
+// MojoClassToJSON takes a serialized Mojo object and returns its JSON
+// representation.
 template <typename MojoClass>
-static jni_zero::ScopedJavaLocalRef<jstring> MojoClassToJSON(
-    JNIEnv* env,
-    jni_zero::JavaRef<JByteBuffer> byte_buffer) {
+static std::string MojoClassToJSON(JNIEnv* env,
+                                   jni_zero::JavaRef<JByteBuffer> byte_buffer) {
   auto span = base::android::JavaByteBufferToSpan(env, byte_buffer);
   auto options = MojoClass::New();
   CHECK(MojoClass::Deserialize(span.data(), span.size(), &options));
   base::Value value = webauthn::ToValue(options);
-  std::string json = base::WriteJson(value).value_or("");
-  return base::android::ConvertUTF8ToJavaString(env, json);
+  return base::WriteJson(value).value_or("");
 }
 
-// MojoClassFromJSON takes a Java String, parses it as JSON, and then parses
-// that with `parse_func` to produce a Mojo object whose serialisation is
-// returned as a Java byte[].
+// MojoClassFromJSON parses `json` and converts it with `parse_func` into a
+// serialized Mojo object, or returns `std::nullopt` on failure.
 template <typename MojoClass, typename ParseFuncType>
-static jni_zero::ScopedJavaLocalRef<JArray<int8_t>> MojoClassFromJSON(
-    JNIEnv* env,
+static std::optional<std::vector<uint8_t>> MojoClassFromJSON(
     ParseFuncType parse_func,
-    jni_zero::JavaRef<jstring> jjson) {
-  const std::string json = base::android::ConvertJavaStringToUTF8(env, jjson);
+    const std::string& json) {
   const std::optional<base::Value> parsed =
       base::JSONReader::Read(json, base::JSON_PARSE_RFC);
   if (!parsed) {
     LOG(ERROR) << __func__ << " failed to parse JSON";
-    return nullptr;
+    return std::nullopt;
   }
   const auto pair = parse_func(*parsed);
   if (!pair.first) {
     LOG(ERROR) << __func__ << " failed to convert JSON: " << pair.second;
-    return nullptr;
+    return std::nullopt;
   }
-  return base::android::ToJavaByteArray(env, MojoClass::Serialize(&pair.first));
+  return MojoClass::Serialize(&pair.first);
 }
 
 }  // namespace
 
-static jni_zero::ScopedJavaLocalRef<jstring>
-JNI_Fido2CredentialRequest_CreateOptionsToJson(
+static std::string JNI_Fido2CredentialRequest_CreateOptionsToJson(
     JNIEnv* env,
     jni_zero::JavaRef<JByteBuffer> byte_buffer) {
   return MojoClassToJSON<blink::mojom::PublicKeyCredentialCreationOptions>(
       env, byte_buffer);
 }
 
-static jni_zero::ScopedJavaLocalRef<JArray<int8_t>>
+static std::optional<std::vector<uint8_t>>
 JNI_Fido2CredentialRequest_MakeCredentialResponseFromJson(
-    JNIEnv* env,
-    jni_zero::JavaRef<jstring> jjson) {
+    const std::string& json) {
   return MojoClassFromJSON<blink::mojom::MakeCredentialAuthenticatorResponse>(
-      env, webauthn::MakeCredentialResponseFromValue, jjson);
+      webauthn::MakeCredentialResponseFromValue, json);
 }
 
-static jni_zero::ScopedJavaLocalRef<jstring>
-JNI_Fido2CredentialRequest_GetOptionsToJson(
+static std::string JNI_Fido2CredentialRequest_GetOptionsToJson(
     JNIEnv* env,
     jni_zero::JavaRef<JByteBuffer> byte_buffer) {
   return MojoClassToJSON<blink::mojom::PublicKeyCredentialRequestOptions>(
       env, byte_buffer);
 }
 
-static jni_zero::ScopedJavaLocalRef<JArray<int8_t>>
+static std::optional<std::vector<uint8_t>>
 JNI_Fido2CredentialRequest_GetCredentialResponseFromJson(
-    JNIEnv* env,
-    jni_zero::JavaRef<jstring> jjson) {
+    const std::string& json) {
   return MojoClassFromJSON<blink::mojom::GetAssertionAuthenticatorResponse>(
-      env, webauthn::GetAssertionResponseFromValue, jjson);
+      webauthn::GetAssertionResponseFromValue, json);
 }
 
-static jni_zero::ScopedJavaLocalRef<jstring>
-JNI_Fido2CredentialRequest_ReportOptionsToJson(
+static std::string JNI_Fido2CredentialRequest_ReportOptionsToJson(
     JNIEnv* env,
     jni_zero::JavaRef<JByteBuffer> byte_buffer) {
   return MojoClassToJSON<blink::mojom::PublicKeyCredentialReportOptions>(

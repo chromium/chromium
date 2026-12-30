@@ -2134,14 +2134,19 @@ public class Fido2CredentialRequest implements WebauthnBrowserBridge.Provider {
     @VisibleForTesting(otherwise = VisibleForTesting.PACKAGE_PRIVATE)
     @NativeMethods
     public interface Natives {
+        @JniType("std::string")
         String createOptionsToJson(ByteBuffer serializedOptions);
 
-        byte @Nullable [] makeCredentialResponseFromJson(String json);
+        @JniType("std::optional<std::vector<uint8_t>>")
+        byte @Nullable [] makeCredentialResponseFromJson(@JniType("std::string") String json);
 
+        @JniType("std::string")
         String getOptionsToJson(ByteBuffer serializedOptions);
 
-        byte @Nullable [] getCredentialResponseFromJson(String json);
+        @JniType("std::optional<std::vector<uint8_t>>")
+        byte @Nullable [] getCredentialResponseFromJson(@JniType("std::string") String json);
 
+        @JniType("std::string")
         String reportOptionsToJson(ByteBuffer serializedOptions);
 
         int inferCoseAlgorithmFromSignature(@JniType("std::vector<uint8_t>") byte[] signature);

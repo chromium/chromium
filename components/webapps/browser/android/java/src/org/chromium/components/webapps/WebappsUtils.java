@@ -258,7 +258,8 @@ public class WebappsUtils {
      * there are no matches.
      */
     @CalledByNative
-    private static @Nullable String queryFirstWebApkPackage(String url) {
+    private static @JniType("std::string") @Nullable String queryFirstWebApkPackage(
+            @JniType("std::string") String url) {
         return WebApkValidator.queryFirstWebApkPackage(ContextUtils.getApplicationContext(), url);
     }
 

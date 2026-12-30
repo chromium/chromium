@@ -7,6 +7,7 @@ package org.chromium.components.variations;
 import androidx.annotation.VisibleForTesting;
 
 import org.jni_zero.JNINamespace;
+import org.jni_zero.JniType;
 import org.jni_zero.NativeMethods;
 
 import org.chromium.build.annotations.NullMarked;
@@ -49,11 +50,15 @@ public final class VariationsAssociatedData {
      * person can pass in to Chrome, which specifies Chrome features' on or off states. See more at
      * `VariationsCommandLine::EncryptToString()`
      *
-     * @return A HashMap with value containing the encrypted variations state.
+     * @return A HashMap containing the encrypted variations state, or an empty map if unavailable.
      */
     public static HashMap<String, String> getVariationsStateFeedbackMap() {
         HashMap<String, String> map = new HashMap<String, String>();
-        map.put("Chrome Variations State", VariationsAssociatedDataJni.get().getVariationsState());
+        String state = VariationsAssociatedDataJni.get().getVariationsState();
+        // Empty indicates the state is disabled or encryption failed.
+        if (!state.isEmpty()) {
+            map.put("Chrome Variations State", state);
+        }
         return map;
     }
 
@@ -72,12 +77,17 @@ public final class VariationsAssociatedData {
     @NativeMethods
     @VisibleForTesting(otherwise = VisibleForTesting.PACKAGE_PRIVATE)
     public interface Natives {
-        String getVariationParamValue(String trialName, String paramName);
+        @JniType("std::string")
+        String getVariationParamValue(
+                @JniType("std::string") String trialName, @JniType("std::string") String paramName);
 
+        @JniType("std::string")
         String getFeedbackVariations();
 
+        @JniType("std::string")
         String getVariationsState();
 
+        @JniType("std::string")
         String getGoogleAppVariations();
     }
 }
