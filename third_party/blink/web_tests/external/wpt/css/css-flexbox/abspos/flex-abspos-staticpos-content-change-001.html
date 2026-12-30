@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html class="reftest-wait">
+<meta name="assert" content="An absolutely positioned child of a flex container with justify-content: center gets the same size and position when its content gets wider as when it has the wider content from the start">
+<link rel="help" href="https://drafts.csswg.org/css-flexbox-1/#abspos-items">
+<link rel="match" href="flex-abspos-staticpos-content-change-001-ref.html">
+<style>
+.container { display: flex; justify-content: center; align-items: start; width: 200px; height: 50px; margin-bottom: 10px; }
+.positioned { position: relative; }
+.abspos { position: absolute; font-size: 0; }
+.item { display: inline-block; width: 20px; height: 50px; background: green; }
+.item.wide { width: 60px; }
+</style>
+<!-- With three 60px items the child is 180px wide, and centered 10px from the start edge. -->
+<!-- The flex container is the containing block. -->
+<div class="container positioned"><div class="abspos"><div class="item"></div> <div class="item"></div> <div class="item"></div></div></div>
+<!-- The containing block is the parent of the flex container. -->
+<div class="positioned"><div class="container"><div class="abspos"><div class="item"></div> <div class="item"></div> <div class="item"></div></div></div></div>
+<script src="/common/reftest-wait.js"></script>
+<script>
+requestAnimationFrame(() => requestAnimationFrame(() => {
+    for (const element of document.querySelectorAll(".item"))
+        element.classList.add("wide");
+    takeScreenshot();
+}));
+</script>
+</html>

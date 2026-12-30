@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<title>CSS Position: a percentage-height replaced element in an absolutely positioned box that doesn't stretch between its insets behaves as auto</title>
+<link rel="help" href="https://drafts.csswg.org/css-position-3/#abspos-auto-size">
+<link rel="help" href="https://drafts.csswg.org/css-sizing-3/#definite">
+<link rel="match" href="abspos-align-self-start-percentage-height-replaced-ref.html">
+<meta name="assert" content="
+    An absolutely positioned box with both insets set and align-self: start takes its fit-content height, which depends
+    on its content, so the percentage height of a replaced element in it behaves as auto.">
+
+<style>
+.containing-block {
+  position: relative;
+  height: 400px;
+}
+.abspos {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  align-self: start;
+}
+canvas {
+  display: block;
+  height: 50%;
+  background: green;
+}
+</style>
+<p>Test passes if there is a filled green square that is 100px wide and 100px tall.</p>
+<div class="containing-block">
+  <div class="abspos">
+    <canvas width="100" height="100"></canvas>
+  </div>
+</div>

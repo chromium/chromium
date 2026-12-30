@@ -1,0 +1,24 @@
+<!doctype html>
+<html class="test-wait">
+<meta charset="utf-8">
+<title>CSS Content Visibility: changing a descendant of a popover shown inside a content-visibility: hidden subtree does not crash</title>
+<link rel="help" href="https://drafts.csswg.org/css-contain-2/#content-visibility">
+<style>
+  .hidden { content-visibility: hidden; }
+  [popover] { display: block; position: static; }
+  ::backdrop { display: none; }
+  #child { width: 10px; height: 10px; }
+</style>
+<div class="hidden">
+  <div id="popover" popover="manual"><div id="child"></div></div>
+</div>
+<script>
+requestAnimationFrame(() => requestAnimationFrame(() => {
+  popover.showPopover();
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    child.style.width = "20px";
+    document.body.offsetTop;
+    document.documentElement.classList.remove("test-wait");
+  }));
+}));
+</script>

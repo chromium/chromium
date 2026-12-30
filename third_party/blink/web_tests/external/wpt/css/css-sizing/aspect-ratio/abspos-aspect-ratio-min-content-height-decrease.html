@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<title>CSS aspect-ratio: the width of an absolutely positioned box with min-height: min-content follows its height when the height decreases</title>
+<link rel="help" href="https://drafts.csswg.org/css-sizing-4/#aspect-ratio">
+<link rel="help" href="https://drafts.csswg.org/css-sizing-3/#valdef-width-min-content">
+<link rel="help" href="https://drafts.csswg.org/css-position-3/#abspos-auto-size">
+<link rel="match" href="abspos-aspect-ratio-min-content-height-decrease-ref.html">
+<meta name="assert" content="
+    An absolutely positioned box with an auto width, a fixed height, min-height: min-content and an aspect ratio gets
+    its width from its current height after its height decreases, not from the height it had in the previous layout.">
+
+<style>
+.containing-block {
+  position: relative;
+  height: 100px;
+}
+#abspos {
+  position: absolute;
+  height: 200px;
+  min-height: min-content;
+  aspect-ratio: 1 / 1;
+  background: green;
+}
+</style>
+<p>Test passes if there is a filled green square that is 100px wide and 100px tall.</p>
+<div class="containing-block">
+  <div id="abspos"></div>
+</div>
+<script>
+document.body.offsetHeight;
+document.getElementById("abspos").style.height = "100px";
+</script>

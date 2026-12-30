@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<title>CSS Position: a percentage-height box with aspect-ratio in an absolutely positioned box with height: stretch and min-height: min-content sizes the box after its content gets shorter</title>
+<link rel="help" href="https://drafts.csswg.org/css-position-3/#abspos-auto-size">
+<link rel="help" href="https://drafts.csswg.org/css-sizing-3/#valdef-width-min-content">
+<link rel="help" href="https://drafts.csswg.org/css-sizing-4/#aspect-ratio">
+<link rel="match" href="abspos-stretch-min-content-min-height-percentage-aspect-ratio-content-decrease-ref.html">
+<meta name="assert" content="
+    The percentage height of a box with aspect-ratio in an absolutely positioned box with height: stretch resolves
+    against the stretched height, not against the height the box had in the previous layout, so the shrink-to-fit width
+    of the box is the width of the box with aspect-ratio once the rest of the content gets shorter.">
+
+<style>
+.containing-block {
+  position: relative;
+  height: 100px;
+}
+.abspos {
+  position: absolute;
+  height: stretch;
+  min-height: min-content;
+  background: red;
+}
+#aspect-ratio {
+  height: 100%;
+  aspect-ratio: 1 / 1;
+  background: green;
+}
+#spacer {
+  height: 200px;
+}
+</style>
+<p>Test passes if there is a filled green square that is 100px wide and 100px tall and no red.</p>
+<div class="containing-block">
+  <div class="abspos">
+    <div id="aspect-ratio"></div>
+    <div id="spacer"></div>
+  </div>
+</div>
+<script>
+document.body.offsetHeight;
+document.getElementById("spacer").style.height = "0";
+</script>

@@ -1,0 +1,18 @@
+<!doctype html>
+<html class="test-wait">
+<title>Changing the color scheme after an iframe whose content was just measured becomes display:none doesn't crash</title>
+<link rel="help" href="https://html.spec.whatwg.org/multipage/rendering.html#replaced-elements">
+<iframe id="frame" srcdoc="<div id=target style='width: 100px; height: 100px'></div>"></iframe>
+<script>
+frame.onload = () => {
+  const target = frame.contentDocument.getElementById("target");
+  target.style.width = "50px";
+  target.getBoundingClientRect();
+  frame.style.display = "none";
+  document.body.offsetTop;
+  document.documentElement.style.colorScheme = "dark";
+  document.body.offsetTop;
+  document.documentElement.classList.remove("test-wait");
+};
+</script>
+</html>

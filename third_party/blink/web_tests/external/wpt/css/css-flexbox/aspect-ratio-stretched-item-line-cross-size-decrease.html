@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<title>CSS Flexbox: a stretched flex item with aspect-ratio gets its height from its aspect ratio again after its flex line gets shorter</title>
+<link rel="help" href="https://drafts.csswg.org/css-flexbox-1/#algo-cross-item">
+<link rel="help" href="https://drafts.csswg.org/css-sizing-4/#aspect-ratio">
+<link rel="match" href="aspect-ratio-stretched-item-line-cross-size-decrease-ref.html">
+<meta name="assert" content="
+    The hypothetical cross size of a stretched flex item with aspect-ratio is the height its aspect ratio gives it at its
+    used main size, not the cross size it was stretched to in the previous layout, so the item and its flex line get
+    shorter again once the other item gets shorter.">
+
+<style>
+.flex {
+  display: flex;
+  width: 100px;
+  background: red;
+}
+.item {
+  width: 100px;
+  aspect-ratio: 1 / 1;
+  background: green;
+}
+#spacer {
+  width: 0;
+  height: 200px;
+}
+</style>
+<p>Test passes if there is a filled green square that is 100px wide and 100px tall and no red.</p>
+<div class="flex">
+  <div class="item"></div>
+  <div id="spacer"></div>
+</div>
+<script>
+document.body.offsetHeight;
+document.getElementById("spacer").style.height = "0";
+</script>

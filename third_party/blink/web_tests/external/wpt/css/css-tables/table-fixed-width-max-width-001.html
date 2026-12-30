@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<title>A table with a fixed width is clamped by max-width, but not below its min-content width</title>
+<link rel="help" href="https://drafts.csswg.org/css-tables-3/#computing-the-table-width">
+<link rel="help" href="https://drafts.csswg.org/css-tables-3/#used-min-width-of-table">
+<link rel="match" href="table-fixed-width-max-width-001-ref.html">
+<style>
+.container {
+  width: 100px;
+}
+table {
+  width: 300px;
+  border-spacing: 0;
+  background: green;
+  margin-bottom: 10px;
+}
+td {
+  padding: 0;
+  height: 20px;
+}
+</style>
+
+<div class="container">
+  <table style="max-width: 100%"><tr><td></td></tr></table>
+  <table style="max-width: 100%; table-layout: fixed"><tr><td></td></tr></table>
+  <table style="max-width: 50px; table-layout: fixed"><tr><td></td></tr></table>
+  <!-- The min-content width of the columns wins over max-width. -->
+  <table style="max-width: 100%"><tr><td><div style="width: 150px"></div></td></tr></table>
+</div>

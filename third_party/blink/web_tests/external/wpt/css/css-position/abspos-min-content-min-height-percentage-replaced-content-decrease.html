@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<title>CSS Position: a percentage-height replaced element in an absolutely positioned box with min-height: min-content sizes the box after its content gets shorter</title>
+<link rel="help" href="https://drafts.csswg.org/css-position-3/#abspos-auto-size">
+<link rel="help" href="https://drafts.csswg.org/css-sizing-3/#valdef-width-min-content">
+<link rel="match" href="abspos-min-content-min-height-percentage-replaced-content-decrease-ref.html">
+<meta name="assert" content="
+    The percentage height of a replaced element in an absolutely positioned box whose height comes from its insets
+    resolves against that height, not against the height the box had in the previous layout, so the shrink-to-fit width
+    of the box is the width of the replaced element once the rest of the content gets shorter.">
+
+<style>
+.containing-block {
+  position: relative;
+  height: 100px;
+}
+.abspos {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  min-height: min-content;
+  background: red;
+}
+canvas {
+  display: block;
+  height: 100%;
+  background: green;
+}
+#spacer {
+  height: 200px;
+}
+</style>
+<p>Test passes if there is a filled green square that is 100px wide and 100px tall and no red.</p>
+<div class="containing-block">
+  <div class="abspos">
+    <canvas width="1" height="1"></canvas>
+    <div id="spacer"></div>
+  </div>
+</div>
+<script>
+document.body.offsetHeight;
+document.getElementById("spacer").style.height = "0";
+</script>
