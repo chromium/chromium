@@ -11,6 +11,7 @@ This routing policy applies to:
 * **Picture-in-Picture:**
   [/chrome/browser/picture_in_picture/](/chrome/browser/picture_in_picture/),
   [/chrome/browser/ui/views/overlay/](/chrome/browser/ui/views/overlay/),
+  [/chrome/browser/ui/views/picture_in_picture/](/chrome/browser/ui/views/picture_in_picture/),
   [/content/browser/picture_in_picture/](/content/browser/picture_in_picture/),
   [/third_party/blink/renderer/modules/picture_in_picture/](/third_party/blink/renderer/modules/picture_in_picture/), and
   [/third_party/blink/renderer/modules/document_picture_in_picture/](/third_party/blink/renderer/modules/document_picture_in_picture/)
