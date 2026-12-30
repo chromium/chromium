@@ -10,10 +10,10 @@ private let mojoObjectGroups: [ObjectGroup] = [
            use.js_passes_pending_associated_remote %}
     .{{name}}RemoteWrapper,
     {%- endif %}
-    {%- if use.js_passes_pending_remote %}
+    {%- if use.has_pending_remote %}
     .{{name}}PendingRemote,
     {%- endif %}
-    {%- if use.js_passes_pending_associated_remote %}
+    {%- if use.has_pending_associated_remote %}
     .{{name}}PendingAssociatedRemote,
     {%- endif %}
     {%- if use.has_pending_receiver %}

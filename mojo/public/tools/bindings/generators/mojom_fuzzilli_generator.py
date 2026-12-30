@@ -107,9 +107,7 @@ class InterfaceUse:
   js_sent_endpoints: set[PendingEndpoint] = dataclasses.field(
     default_factory=set
   )
-  # Pending endpoints of the interface that the browser passes to JS. JS uses
-  # the pending remotes among them directly as `Remote`s, so the profile does
-  # not need their pending types.
+  # Pending endpoints of the interface that the browser passes to JS.
   browser_sent_endpoints: set[PendingEndpoint] = dataclasses.field(
     default_factory=set
   )
@@ -140,6 +138,22 @@ class InterfaceUse:
   @property
   def js_passes_pending_associated_receiver(self):
     return PendingEndpoint.ASSOCIATED_RECEIVER in self.js_sent_endpoints
+
+  # Whether either side passes a `pending_remote` of the interface.
+  @property
+  def has_pending_remote(self):
+    return (
+      PendingEndpoint.REMOTE
+      in self.js_sent_endpoints | self.browser_sent_endpoints
+    )
+
+  # Whether either side passes a `pending_associated_remote` of the interface.
+  @property
+  def has_pending_associated_remote(self):
+    return (
+      PendingEndpoint.ASSOCIATED_REMOTE
+      in self.js_sent_endpoints | self.browser_sent_endpoints
+    )
 
   # Whether JS passes a `pending_remote` of the interface.
   @property

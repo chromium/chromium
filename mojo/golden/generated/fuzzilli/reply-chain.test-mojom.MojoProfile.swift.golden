@@ -31,6 +31,9 @@ extension ILType {
           "isBound",
           "bindNewPipeAndPassReceiver",
         ])
+    fileprivate static let jsGoldenPrimaryPendingRemote: ILType = .object(
+        ofGroup: "golden.PrimaryPendingRemote",
+        withProperties: ["$"])
     fileprivate static let jsGoldenPrimaryPendingReceiver: ILType = .object(
         ofGroup: "golden.PrimaryPendingReceiver")
 
@@ -51,6 +54,9 @@ extension ILType {
           "isBound",
           "associateAndPassReceiver",
         ])
+    fileprivate static let jsGoldenMiddlePendingRemote: ILType = .object(
+        ofGroup: "golden.MiddlePendingRemote",
+        withProperties: ["$"])
     fileprivate static let jsGoldenMiddlePendingAssociatedReceiver: ILType = .object(
         ofGroup: "golden.MiddlePendingAssociatedReceiver")
 
@@ -67,6 +73,9 @@ extension ILType {
           "isBound",
           "bindNewPipeAndPassReceiver",
         ])
+    fileprivate static let jsGoldenLeafPendingRemote: ILType = .object(
+        ofGroup: "golden.LeafPendingRemote",
+        withProperties: ["$"])
     fileprivate static let jsGoldenLeafPendingReceiver: ILType = .object(
         ofGroup: "golden.LeafPendingReceiver")
 
@@ -109,6 +118,9 @@ extension ILType {
           "close",
           "isBound",
         ])
+    fileprivate static let jsGoldenNonPrimaryRootPendingRemote: ILType = .object(
+        ofGroup: "golden.NonPrimaryRootPendingRemote",
+        withProperties: ["$"])
 }
 
 extension ObjectGroup {
@@ -141,6 +153,12 @@ extension ObjectGroup {
             "isBound": [] => .boolean,
             "bindNewPipeAndPassReceiver": [] => .jsGoldenPrimaryPendingReceiver,
         ])
+    fileprivate static let goldenPrimaryPendingRemote = ObjectGroup(
+        name: "golden.PrimaryPendingRemote",
+        instanceType: .jsGoldenPrimaryPendingRemote,
+        properties: ["$": .jsGoldenPrimaryRemoteWrapper],
+        methods: [:]
+    )
     fileprivate static let goldenPrimaryPendingReceiver = ObjectGroup(
         name: "golden.PrimaryPendingReceiver",
         instanceType: .jsGoldenPrimaryPendingReceiver,
@@ -176,6 +194,12 @@ extension ObjectGroup {
             "isBound": [] => .boolean,
             "associateAndPassReceiver": [] => .jsGoldenMiddlePendingAssociatedReceiver,
         ])
+    fileprivate static let goldenMiddlePendingRemote = ObjectGroup(
+        name: "golden.MiddlePendingRemote",
+        instanceType: .jsGoldenMiddlePendingRemote,
+        properties: ["$": .jsGoldenMiddleRemoteWrapper],
+        methods: [:]
+    )
     fileprivate static let goldenMiddlePendingAssociatedReceiver = ObjectGroup(
         name: "golden.MiddlePendingAssociatedReceiver",
         instanceType: .jsGoldenMiddlePendingAssociatedReceiver,
@@ -200,6 +224,12 @@ extension ObjectGroup {
             "isBound": [] => .boolean,
             "bindNewPipeAndPassReceiver": [] => .jsGoldenLeafPendingReceiver,
         ])
+    fileprivate static let goldenLeafPendingRemote = ObjectGroup(
+        name: "golden.LeafPendingRemote",
+        instanceType: .jsGoldenLeafPendingRemote,
+        properties: ["$": .jsGoldenLeafRemoteWrapper],
+        methods: [:]
+    )
     fileprivate static let goldenLeafPendingReceiver = ObjectGroup(
         name: "golden.LeafPendingReceiver",
         instanceType: .jsGoldenLeafPendingReceiver,
@@ -274,6 +304,12 @@ extension ObjectGroup {
             "close": [] => .undefined,
             "isBound": [] => .boolean,
         ])
+    fileprivate static let goldenNonPrimaryRootPendingRemote = ObjectGroup(
+        name: "golden.NonPrimaryRootPendingRemote",
+        instanceType: .jsGoldenNonPrimaryRootPendingRemote,
+        properties: ["$": .jsGoldenNonPrimaryRootRemoteWrapper],
+        methods: [:]
+    )
 }
 
 ///
@@ -619,12 +655,15 @@ private let MojoReplyChain6Generator = CodeGenerator(
 private let mojoObjectGroups: [ObjectGroup] = [
     .goldenPrimaryRemote,
     .goldenPrimaryRemoteWrapper,
+    .goldenPrimaryPendingRemote,
     .goldenPrimaryPendingReceiver,
     .goldenMiddleRemote,
     .goldenMiddleRemoteWrapper,
+    .goldenMiddlePendingRemote,
     .goldenMiddlePendingAssociatedReceiver,
     .goldenLeafRemote,
     .goldenLeafRemoteWrapper,
+    .goldenLeafPendingRemote,
     .goldenLeafPendingReceiver,
     .goldenObserverRemoteWrapper,
     .goldenObserverPendingRemote,
@@ -633,6 +672,7 @@ private let mojoObjectGroups: [ObjectGroup] = [
     .goldenObserverPassNonPrimaryRootCallbackReceiver,
     .goldenNonPrimaryRootRemote,
     .goldenNonPrimaryRootRemoteWrapper,
+    .goldenNonPrimaryRootPendingRemote,
     .goldenReplyStruct,
     .goldenPrimaryGetMiddleResponseParams,
     .goldenMiddleGetLeafResponseParams,

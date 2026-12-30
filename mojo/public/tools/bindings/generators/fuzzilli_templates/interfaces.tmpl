@@ -31,12 +31,12 @@ extension ILType {
           {%- endif %}
         ])
     {%- endif %}
-    {%- if use.js_passes_pending_remote %}
+    {%- if use.has_pending_remote %}
     fileprivate static let js{{unique_name}}PendingRemote: ILType = .object(
         ofGroup: "{{qualified_name}}PendingRemote",
         withProperties: ["$"])
     {%- endif %}
-    {%- if use.js_passes_pending_associated_remote %}
+    {%- if use.has_pending_associated_remote %}
     fileprivate static let js{{unique_name}}PendingAssociatedRemote: ILType = .object(
         ofGroup: "{{qualified_name}}PendingAssociatedRemote",
         withProperties: ["$"])
@@ -145,7 +145,7 @@ extension ObjectGroup {
             {%- endif %}
         ])
     {%- endif %}
-    {%- if use.js_passes_pending_remote %}
+    {%- if use.has_pending_remote %}
     fileprivate static let {{name}}PendingRemote = ObjectGroup(
         name: "{{qualified_name}}PendingRemote",
         instanceType: .js{{unique_name}}PendingRemote,
@@ -153,7 +153,7 @@ extension ObjectGroup {
         methods: [:]
     )
     {%- endif %}
-    {%- if use.js_passes_pending_associated_remote %}
+    {%- if use.has_pending_associated_remote %}
     fileprivate static let {{name}}PendingAssociatedRemote = ObjectGroup(
         name: "{{qualified_name}}PendingAssociatedRemote",
         instanceType: .js{{unique_name}}PendingAssociatedRemote,

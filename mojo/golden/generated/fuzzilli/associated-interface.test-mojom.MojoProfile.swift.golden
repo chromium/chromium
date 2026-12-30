@@ -83,6 +83,9 @@ extension ILType {
           "close",
           "isBound",
         ])
+    fileprivate static let jsGoldenRemoteFromBrowserPendingAssociatedRemote: ILType = .object(
+        ofGroup: "golden.RemoteFromBrowserPendingAssociatedRemote",
+        withProperties: ["$"])
 
     // ReceiverFromBrowser
     fileprivate static let jsGoldenReceiverFromBrowserPendingAssociatedReceiver: ILType = .object(
@@ -208,6 +211,12 @@ extension ObjectGroup {
             "close": [] => .undefined,
             "isBound": [] => .boolean,
         ])
+    fileprivate static let goldenRemoteFromBrowserPendingAssociatedRemote = ObjectGroup(
+        name: "golden.RemoteFromBrowserPendingAssociatedRemote",
+        instanceType: .jsGoldenRemoteFromBrowserPendingAssociatedRemote,
+        properties: ["$": .jsGoldenRemoteFromBrowserRemoteWrapper],
+        methods: [:]
+    )
 
     // ReceiverFromBrowser
     fileprivate static let goldenReceiverFromBrowserPendingAssociatedReceiver = ObjectGroup(
@@ -481,6 +490,7 @@ private let mojoObjectGroups: [ObjectGroup] = [
     .goldenReceiverFromJsPendingAssociatedReceiver,
     .goldenRemoteFromBrowserRemote,
     .goldenRemoteFromBrowserRemoteWrapper,
+    .goldenRemoteFromBrowserPendingAssociatedRemote,
     .goldenReceiverFromBrowserPendingAssociatedReceiver,
     .goldenReceiverFromBrowserCallbackRouter,
     .goldenReceiverFromBrowserCallbackRouterReceiverHelper,
