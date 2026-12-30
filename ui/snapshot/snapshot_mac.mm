@@ -5,16 +5,19 @@
 #include "ui/snapshot/snapshot.h"
 
 #import <Cocoa/Cocoa.h>
+#import <CoreGraphics/CoreGraphics.h>
 #import <ScreenCaptureKit/ScreenCaptureKit.h>
+#include <dispatch/dispatch.h>
 
 #include <utility>
 
 #include "base/apple/scoped_cftyperef.h"
+#include "base/check.h"
 #include "base/check_op.h"
-#include "base/feature_list.h"
 #include "base/functional/callback.h"
 #include "base/logging.h"
 #include "base/mac/mac_util.h"
+#include "base/notreached.h"
 #include "base/strings/sys_string_conversions.h"
 #include "ui/gfx/geometry/rect.h"
 #include "ui/gfx/image/image.h"
@@ -28,8 +31,10 @@ SnapshotAPI g_snapshot_api = SnapshotAPI::kUnspecified;
 
 void GrabViewSnapshotScreenCaptureKitImpl(gfx::NativeView native_view,
                                           const gfx::Rect& source_rect,
+                                          SnapshotAPI api,
                                           GrabSnapshotImageCallback callback)
     API_AVAILABLE(macos(14.4)) {
+  CHECK(api == SnapshotAPI::kNewAPI || api == SnapshotAPI::kNewNewAPI);
   NSView* view = native_view.GetNativeNSView();
   NSInteger window_number = view.window.windowNumber;
   __block GrabSnapshotImageCallback local_callback = std::move(callback);
@@ -80,11 +85,64 @@ void GrabViewSnapshotScreenCaptureKitImpl(gfx::NativeView native_view,
       }
       SCWindow* sc_window = sc_windows[sc_window_index];
 
-      // Build the filter and config for the capture.
+      // Build the filter and completion handler for the capture.
       SCContentFilter* filter =
           [[SCContentFilter alloc] initWithDesktopIndependentWindow:sc_window];
-      SCStreamConfiguration* config = [[SCStreamConfiguration alloc] init];
       NSSize image_size = clip_rect.size;
+
+      void (^handle_capture)(CGImageRef, NSError*) = ^(
+          CGImageRef captured_image, NSError* capture_error) {
+        // The block below will retain an Objective-C object but not a CF
+        // type, so convert the CGImage to an NSImage before enqueuing the
+        // block.
+        NSImage* image;
+        if (captured_image) {
+          // Do not correctly size here. Downstream callers are assuming
+          // that the image returned is scaled by the device pixel ratio.
+          image = [[NSImage alloc] initWithCGImage:captured_image
+                                              size:NSZeroSize];
+        }
+        dispatch_async(dispatch_get_main_queue(), ^{
+          if (capture_error) {
+            DLOG(ERROR) << base::SysNSStringToUTF8(capture_error.description);
+            std::move(local_callback).Run(gfx::Image());
+            return;
+          }
+          std::move(local_callback).Run(gfx::Image(image));
+        });
+      };
+
+      if (api == SnapshotAPI::kNewNewAPI) {
+        if (@available(macOS 26.0, *)) {
+          // On macOS 26+, prefer `captureScreenshotWithFilter:`, which talks
+          // directly to replayd without constructing an internal SCStream.
+          // Constructing an SCStream initializes ReplayKit's shared
+          // RPScreenRecorder, which leaks `NSApp.windows.firstObject` and
+          // mutates its `styleMask` (https://crbug.com/335449467, FB14000126).
+          SCScreenshotConfiguration* config =
+              [[SCScreenshotConfiguration alloc] init];
+          config.width = image_size.width * filter.pointPixelScale;
+          config.height = image_size.height * filter.pointPixelScale;
+          config.sourceRect = clip_rect;  // In DIPs.
+          config.showsCursor = NO;
+          config.ignoreShadows = YES;
+          config.ignoreClipping = YES;
+          config.includeChildWindows = NO;
+          config.dynamicRange = SCScreenshotDynamicRangeSDR;
+
+          [SCScreenshotManager
+              captureScreenshotWithFilter:filter
+                            configuration:config
+                        completionHandler:^(SCScreenshotOutput* output,
+                                            NSError* error2) {
+                          handle_capture(output.sdrImage, error2);
+                        }];
+          return;
+        }
+        NOTREACHED();
+      }
+
+      SCStreamConfiguration* config = [[SCStreamConfiguration alloc] init];
       config.width = image_size.width * filter.pointPixelScale;
       config.height = image_size.height * filter.pointPixelScale;
       config.sourceRect = clip_rect;  // In DIPs.
@@ -94,30 +152,9 @@ void GrabViewSnapshotScreenCaptureKitImpl(gfx::NativeView native_view,
       config.ignoreGlobalClipSingleWindow = YES;
       config.includeChildWindows = NO;
 
-      [SCScreenshotManager
-          captureImageWithFilter:filter
-                   configuration:config
-               completionHandler:^(CGImageRef sample_buffer, NSError* error2) {
-                 // The block below will retain an Objective-C object but not a
-                 // CF type, so convert the CGImage to an NSImage before
-                 // enqueuing the block.
-                 NSImage* image;
-                 if (sample_buffer) {
-                   // Do not correctly size here. Downstream callers are
-                   // assuming that the image returned is scaled by the device
-                   // pixel ratio.
-                   image = [[NSImage alloc] initWithCGImage:sample_buffer
-                                                       size:NSZeroSize];
-                 }
-                 dispatch_async(dispatch_get_main_queue(), ^{
-                   if (error2) {
-                     DLOG(ERROR) << base::SysNSStringToUTF8(error2.description);
-                     std::move(local_callback).Run(gfx::Image());
-                     return;
-                   }
-                   std::move(local_callback).Run(gfx::Image(image));
-                 });
-               }];
+      [SCScreenshotManager captureImageWithFilter:filter
+                                    configuration:config
+                                completionHandler:handle_capture];
     });
   }];
 }
@@ -183,7 +220,10 @@ bool ShouldForceOldAPIUse() {
 }  // namespace
 
 void ForceAPIUsageForTesting(SnapshotAPI api) {
+  CHECK(base::mac::MacOSVersion() < 26'00'00 || api != SnapshotAPI::kOldAPI);
   CHECK(base::mac::MacOSVersion() >= 14'04'00 || api != SnapshotAPI::kNewAPI);
+  CHECK(base::mac::MacOSVersion() >= 26'00'00 ||
+        api != SnapshotAPI::kNewNewAPI);
   g_snapshot_api = api;
 }
 
@@ -202,22 +242,21 @@ void GrabViewSnapshot(gfx::NativeView view,
                       GrabSnapshotImageCallback callback) {
   SnapshotAPI api = g_snapshot_api;
   if (api == SnapshotAPI::kUnspecified) {
-    if (base::mac::MacOSVersion() >= 14'04'00 && !ShouldForceOldAPIUse()) {
+    if (base::mac::MacOSVersion() >= 26'00'00) {
+      // On macOS 26+, the CGWindowList API is not supported for snapshots, and
+      // `kNewNewAPI` avoids the ReplayKit window-leak bug in `kNewAPI`.
+      api = SnapshotAPI::kNewNewAPI;
+    } else if (base::mac::MacOSVersion() >= 14'04'00 &&
+               !ShouldForceOldAPIUse()) {
       api = SnapshotAPI::kNewAPI;
     } else {
       api = SnapshotAPI::kOldAPI;
     }
   }
 
-  // On macOS 26, the CGWindowList API is not supported for snapshots - in
-  // existing tests, no screenshot is returned when using the CGWindowList API.
-  if (base::mac::MacOSVersion() >= 26'00'00) {
-    api = SnapshotAPI::kNewAPI;
-  }
-
   if (@available(macOS 14.4, *)) {
-    if (api == SnapshotAPI::kNewAPI) {
-      GrabViewSnapshotScreenCaptureKitImpl(view, source_rect,
+    if (api == SnapshotAPI::kNewAPI || api == SnapshotAPI::kNewNewAPI) {
+      GrabViewSnapshotScreenCaptureKitImpl(view, source_rect, api,
                                            std::move(callback));
       return;
     }

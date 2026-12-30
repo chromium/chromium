@@ -96,6 +96,11 @@ test("snapshot_unittests") {
 
   if (is_mac) {
     sources += [ "snapshot_mac_unittest.mm" ]
+    frameworks = [
+      "AppKit.framework",
+      "Foundation.framework",
+      "ReplayKit.framework",
+    ]
   }
 
   deps = [

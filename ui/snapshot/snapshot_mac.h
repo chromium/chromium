@@ -11,12 +11,14 @@ namespace ui {
 
 enum class SnapshotAPI {
   kUnspecified,
-  kOldAPI,  // CGWindowListCreateImage()
-  kNewAPI   // ScreenCaptureKit (requires macOS 14.4 or later)
+  kOldAPI,     // CGWindowListCreateImage()
+  kNewAPI,     // ScreenCaptureKit captureImageWithFilter: (macOS 14.4+)
+  kNewNewAPI,  // ScreenCaptureKit captureScreenshotWithFilter: (macOS 26.0+)
 };
 
 // Forces the usage of a specific snapshotting API for testing purposes. Do not
-// force `kNewAPI` on a macOS release before 14.4. Use `kUnspecified` to reset a
+// force `kOldAPI` on macOS 26.0+, `kNewAPI` on a macOS release before 14.4, or
+// `kNewNewAPI` on a macOS release before 26.0. Use `kUnspecified` to reset a
 // forced value.
 SNAPSHOT_EXPORT void ForceAPIUsageForTesting(SnapshotAPI api);
 
