@@ -13,7 +13,6 @@
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
-#include "base/functional/function_ref.h"
 #include "base/immediate_crash.h"
 #include "base/logging.h"
 #include "base/memory/ref_counted.h"
@@ -25,6 +24,7 @@
 #include "base/task/thread_pool.h"
 #include "base/thread_annotations.h"
 #include "base/threading/thread_restrictions.h"
+#include "base/time/time.h"
 #include "base/timer/elapsed_timer.h"
 #include "base/trace_event/memory_dump_manager.h"
 #include "base/trace_event/memory_dump_request_args.h"
@@ -150,20 +150,6 @@ NOINLINE NOOPT void HandlePersistentCacheError(
     default:
       break;
   }
-}
-
-bool TimedWait(base::ConditionVariable& cond_var,
-               base::TimeDelta timeout,
-               base::FunctionRef<bool()> wait_condition) {
-  base::TimeTicks deadline = base::TimeTicks::Now() + timeout;
-  while (wait_condition()) {
-    base::TimeDelta remaining = deadline - base::TimeTicks::Now();
-    if (!remaining.is_positive()) {
-      return false;  // Timeout
-    }
-    cond_var.TimedWait(remaining);
-  }
-  return true;
 }
 
 #if BUILDFLAG(USE_DAWN) || BUILDFLAG(SKIA_USE_DAWN)
@@ -294,10 +280,14 @@ GpuPersistentCache::CacheLoadResult GpuPersistentCache::DiskCache::Load(
   {
     base::ScopedAllowBaseSyncPrimitives allow_base_sync_primitives;
     base::AutoLock lock(cache_in_use_mutex_);
-    if (!TimedWait(cache_in_use_cond_var_, kDiskOpWaitTimeoutMs,
-                   [this]() { return cache_in_use_; })) {
-      // Treat as cache miss
-      return CacheLoadResult::kMissTimeout;
+    base::TimeTicks deadline = base::TimeTicks::Now() + kDiskOpWaitTimeoutMs;
+    while (cache_in_use_) {
+      base::TimeDelta remaining = deadline - base::TimeTicks::Now();
+      if (!remaining.is_positive()) {
+        // Treat as cache miss
+        return CacheLoadResult::kMissTimeout;
+      }
+      cache_in_use_cond_var_.TimedWait(remaining);
     }
 
     cache_in_use_ = true;

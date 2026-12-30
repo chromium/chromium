@@ -11,6 +11,7 @@
 #include "base/containers/span.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/scoped_refptr.h"
+#include "base/thread_annotations.h"
 #include "gpu/command_buffer/common/mailbox.h"
 #include "gpu/command_buffer/common/shared_image_info.h"
 #include "gpu/command_buffer/common/shared_image_usage.h"
@@ -317,11 +318,12 @@ class GPU_GLES2_EXPORT CompoundImageBacking
     ElementHolder& operator=(ElementHolder&& other);
     ~ElementHolder();
 
-    // Will invoke `create_callback` to create backing if
-    // required.
+    // Will invoke `create_callback` to create backing if required. Callers must
+    // hold `CompoundImageBacking::lock_`.
     void CreateBackingIfNecessary();
 
-    // Returns the backing. Will call `CreateBackingIfNecessary()`.
+    // Returns the backing. Will call `CreateBackingIfNecessary()`. Callers must
+    // hold `CompoundImageBacking::lock_`.
     SharedImageBacking* GetBacking();
 
     AccessStreamSet access_streams;
@@ -427,7 +429,8 @@ class GPU_GLES2_EXPORT CompoundImageBacking
       ExtraArgs&&... extra_args);
 
   // Gets the element corresponding to the backing.
-  ElementHolder* GetElement(const SharedImageBacking* backing);
+  ElementHolder* GetElement(const SharedImageBacking* backing)
+      EXCLUSIVE_LOCKS_REQUIRED(lock_);
 
   struct CopyToGmbPlan;
 
@@ -471,11 +474,12 @@ class GPU_GLES2_EXPORT CompoundImageBacking
       SharedImageUsageSet usage,
       viz::SharedImageFormat backing_format,
       bool is_thread_safe,
-      std::unique_ptr<SharedImageBacking>& backing);
+      std::unique_ptr<SharedImageBacking>& backing)
+      EXCLUSIVE_LOCKS_REQUIRED(lock_);
 
   // Method used for lazy backing creation. It will use
   // `shared_image_factory_` to safely find the correct factory and create
-  // the backing while holding the factory lock.
+  // the backing while holding the factory lock. Callers must hold `lock_`.
   void LazyCreateBacking(SharedImageBackingType factory_type,
                          base::WeakPtr<SharedImageBackingFactory> test_factory,
                          SharedImageUsageSet usage,

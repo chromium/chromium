@@ -114,7 +114,12 @@
 #include "ui/gl/scoped_make_current.h"
 
 // Note: this undefs far and near so include this after other Windows headers.
+// TODO(crbug.com/430317494): Remove once ANGLE annotates MutexOnStd in
+// SimpleMutex.h (used when !ANGLE_USE_FUTEX) or loadimage.h stops including it.
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wthread-safety-analysis"
 #include "third_party/angle/src/image_util/loadimage.h"
+#pragma clang diagnostic pop
 
 namespace gpu {
 namespace gles2 {

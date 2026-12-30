@@ -2023,6 +2023,8 @@ SharedImageBacking* CompoundImageBacking::GetOrAllocateBacking(
     SharedImageUsageSet usage = GetUsageFromAccessStream(stream, params);
     std::unique_ptr<SharedImageBacking> new_backing;
     shared_image_factory_->Execute([&](SharedImageFactory* factory) {
+      // Execute() runs synchronously while `auto_lock` is held.
+      AssertLockAcquired();
       SharedImageBackingFactory* gpu_backing_factory =
           factory->GetFactoryByUsage(usage, backing_format, size(),
                                      /*pixel_data=*/{}, gfx::EMPTY_BUFFER,
@@ -2147,8 +2149,13 @@ void CompoundImageBacking::LazyCreateBacking(
   // This method provides a thread-safe way to lazily create a backing.
   // It uses the factory type to re-identify the correct factory under a lock,
   // avoiding the use of thread-affine WeakPtrs in production.
+  // Only invoked via ElementHolder::CreateBackingIfNecessary() while `lock_` is
+  // held.
+  AssertLockAcquired();
   if (shared_image_factory_) {
     shared_image_factory_->Execute([&](SharedImageFactory* factory) {
+      // Execute() runs synchronously while `lock_` is held.
+      AssertLockAcquired();
       // Find the factory by type while holding the lock to ensure its lifetime.
       auto* bf = factory->GetFactoryByType(factory_type);
       if (bf) {

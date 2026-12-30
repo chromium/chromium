@@ -14,6 +14,7 @@
 #include "base/memory/scoped_refptr.h"
 #include "base/memory/stack_allocated.h"
 #include "base/synchronization/lock.h"
+#include "base/thread_annotations.h"
 #include "base/threading/thread_checker.h"
 #include "base/trace_event/memory_allocator_dump.h"
 #include "base/trace_event/memory_allocator_dump_guid.h"
@@ -372,7 +373,7 @@ class GPU_GLES2_EXPORT SharedImageBacking {
   // Used by subclasses during destruction.
   bool have_context() const EXCLUSIVE_LOCKS_REQUIRED(lock_);
 
-  void AssertLockAcquired() const {
+  void AssertLockAcquired() const ASSERT_EXCLUSIVE_LOCK(lock_) {
     if (lock_) {
       lock_->AssertAcquired();
     }

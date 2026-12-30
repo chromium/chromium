@@ -369,10 +369,6 @@ target(link_target_type, "gles2_sources") {
     "//gpu:gl_headers",
   ]
 
-  # This target pulls in angle headers that can't be built with this
-  # warning active: crbug.com/430317494
-  cflags_cc = [ "-Wno-thread-safety" ]
-
   public_deps = [
     "//base",
     "//cc/paint",
