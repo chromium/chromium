@@ -844,12 +844,6 @@ void WaylandInputMethodContext::OnPreeditString(
     composition_text.ime_text_spans.emplace_back(style->type, *start_offset,
                                                  *end_offset, style->thickness);
   }
-  if (!composition_text.text.empty() && !has_composition_style) {
-    // If no explicit composition style is specified, add default composition
-    // style to the composition text.
-    composition_text.ime_text_spans.emplace_back(
-        ImeTextSpan::Type::kComposition, 0, composition_text.text.length());
-  }
   if (!preedit_cursor.IsValid()) {
     // This is the case if a preceding preedit_cursor event in text-input-v1 was
     // not received or an explicit negative value was requested to hide the
@@ -894,6 +888,27 @@ void WaylandInputMethodContext::OnPreeditString(
       return;
     }
     composition_text.selection = gfx::Range(offsets[0], offsets[1]);
+  }
+
+  if (!composition_text.text.empty() && !has_composition_style) {
+    // If no explicit composition style is specified, add default composition
+    // style to the composition text. text-input-v3 has no styling, but its
+    // cursor range marks the text to highlight, e.g. the segment being
+    // converted by a Japanese IME, so emphasize that part.
+    const size_t length = composition_text.text.length();
+    const gfx::Range& selection = composition_text.selection;
+    const size_t active_start = selection.is_empty() ? 0 : selection.GetMin();
+    const size_t active_end = selection.is_empty() ? 0 : selection.GetMax();
+    auto add_span = [&](size_t start, size_t end,
+                        ImeTextSpan::Thickness thickness) {
+      if (start < end) {
+        composition_text.ime_text_spans.emplace_back(
+            ImeTextSpan::Type::kComposition, start, end, thickness);
+      }
+    };
+    add_span(0, active_start, ImeTextSpan::Thickness::kThin);
+    add_span(active_start, active_end, ImeTextSpan::Thickness::kThick);
+    add_span(active_end, length, ImeTextSpan::Thickness::kThin);
   }
 
   surrounding_text_tracker_.OnSetCompositionText(composition_text);

@@ -1643,10 +1643,12 @@ TEST_P(WaylandInputMethodContextTest, OnPreeditChangedDefaultCompositionStyle) {
   EXPECT_EQ(input_method_context_delegate_->last_preedit()->ime_text_spans,
             (ImeTextSpans{ImeTextSpan(ImeTextSpan::Type::kMisspellingSuggestion,
                                       1, 4, ImeTextSpan::Thickness::kNone),
-                          // Default composition should be applied.
-                          ImeTextSpan(ImeTextSpan::Type::kComposition, 0,
-                                      kPreeditString.size(),
-                                      ImeTextSpan::Thickness::kThin)}));
+                          // Default composition should be applied, with the
+                          // selected part emphasized.
+                          ImeTextSpan(ImeTextSpan::Type::kComposition, 0, 7,
+                                      ImeTextSpan::Thickness::kThin),
+                          ImeTextSpan(ImeTextSpan::Type::kComposition, 7, 13,
+                                      ImeTextSpan::Thickness::kThick)}));
   EXPECT_EQ(
       input_method_context_->predicted_state_for_testing().surrounding_text,
       u"PreeditString");
@@ -1654,6 +1656,26 @@ TEST_P(WaylandInputMethodContextTest, OnPreeditChangedDefaultCompositionStyle) {
             gfx::Range(0, kPreeditString.size()));
   EXPECT_EQ(input_method_context_->predicted_state_for_testing().selection,
             kSelection);
+}
+
+// Regression test for crbug.com/601353836
+TEST_P(WaylandInputMethodContextTest, OnPreeditChangedActiveSegment) {
+  // Each character is 3 bytes long in UTF-8. The second segment is active.
+  constexpr std::string_view kPreeditString("今日は東京です");
+  input_method_context_->OnPreeditString(kPreeditString, {}, gfx::Range(9, 15));
+  EXPECT_EQ(input_method_context_delegate_->last_preedit()->ime_text_spans,
+            (ImeTextSpans{ImeTextSpan(ImeTextSpan::Type::kComposition, 0, 3,
+                                      ImeTextSpan::Thickness::kThin),
+                          ImeTextSpan(ImeTextSpan::Type::kComposition, 3, 5,
+                                      ImeTextSpan::Thickness::kThick),
+                          ImeTextSpan(ImeTextSpan::Type::kComposition, 5, 7,
+                                      ImeTextSpan::Thickness::kThin)}));
+
+  // A cursor without a range marks no segment.
+  input_method_context_->OnPreeditString(kPreeditString, {}, gfx::Range(9));
+  EXPECT_EQ(input_method_context_delegate_->last_preedit()->ime_text_spans,
+            (ImeTextSpans{ImeTextSpan(ImeTextSpan::Type::kComposition, 0, 7,
+                                      ImeTextSpan::Thickness::kThin)}));
 }
 
 TEST_P(WaylandInputMethodContextTest, OnPreeditChanged) {
