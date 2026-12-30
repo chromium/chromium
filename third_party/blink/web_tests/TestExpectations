@@ -2040,6 +2040,8 @@ crbug.com/526066305 [ Linux ] external/wpt/webdriver/tests/classic/element_click
 crbug.com/568343392 [ Linux ] external/wpt/webdriver/tests/classic/element_click/scroll_into_view.py [ Failure Pass ]
 crbug.com/550849875 [ Debug Linux ] external/wpt/webdriver/tests/classic/element_click/user_prompts.py [ Failure Pass ]
 crbug.com/550820096 [ Debug Linux ] external/wpt/webdriver/tests/classic/element_send_keys/user_prompts.py [ Failure Pass ]
+crbug.com/601798515 [ Linux Release ] external/wpt/webdriver/tests/classic/element_send_keys/user_prompts.py [ Failure Pass ]
+crbug.com/601798515 [ Android ] external/wpt/webdriver/tests/classic/element_send_keys/user_prompts.py [ Failure Pass ]
 crbug.com/568343392 [ Linux ] external/wpt/webdriver/tests/classic/execute_script/collections.py [ Failure Pass ]
 crbug.com/550704512 [ Debug Linux ] external/wpt/webdriver/tests/classic/execute_script/user_prompts.py [ Failure Pass ]
 crbug.com/550826031 [ Debug Linux ] external/wpt/webdriver/tests/classic/find_element/user_prompts.py [ Failure Pass ]
