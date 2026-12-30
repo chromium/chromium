@@ -835,7 +835,7 @@ Called by update_extension_histograms.py.-->
   <int value="590" label="AGENT_PROVIDER_ON_SEND_MESSAGE"/>
   <int value="591" label="ACCESSIBILITY_PRIVATE_ON_HOVER_TEXT_POINT_UPDATED"/>
   <int value="592" label="ACCESSIBILITY_PRIVATE_ON_HOVER_TEXT_KEY_EVENT"/>
-  <int value="593" label="AGENT_ON_PANE_PRESENTATION_CHANGED"/>
+  <int value="593" label="DELETED_AGENT_ON_PANE_PRESENTATION_CHANGED"/>
   <int value="594" label="AGENT_ON_NAVIGATION_REVIEW_REQUESTED"/>
   <int value="595" label="AGENT_PANES_ON_PANE_PRESENTATION_CHANGED"/>
   <int value="596" label="AGENT_ACTION_ON_ENTRY_POINT_ACTION"/>
@@ -2998,16 +2998,16 @@ Called by update_extension_histograms.py.-->
   <int value="2022" label="AGENT_SETTABSTATES"/>
   <int value="2023" label="AGENTPROVIDER_UPDATETASK"/>
   <int value="2024" label="ACCESSIBILITY_PRIVATE_UPDATEHOVERTEXTBUBBLE"/>
-  <int value="2025" label="AGENT_CREATEPANE"/>
-  <int value="2026" label="AGENT_CREATEPANEFROMTAB"/>
-  <int value="2027" label="AGENT_BINDTOTABS"/>
-  <int value="2028" label="AGENT_SHOWASTAB"/>
-  <int value="2029" label="AGENT_SETPANECONVERSATION"/>
-  <int value="2030" label="AGENT_GETPANES"/>
-  <int value="2031" label="AGENT_GETCURRENTPANE"/>
-  <int value="2032" label="AGENT_CLOSEPANE"/>
+  <int value="2025" label="DELETED_AGENT_CREATEPANE"/>
+  <int value="2026" label="DELETED_AGENT_CREATEPANEFROMTAB"/>
+  <int value="2027" label="DELETED_AGENT_BINDTOTABS"/>
+  <int value="2028" label="DELETED_AGENT_SHOWASTAB"/>
+  <int value="2029" label="DELETED_AGENT_SETPANECONVERSATION"/>
+  <int value="2030" label="DELETED_AGENT_GETPANES"/>
+  <int value="2031" label="DELETED_AGENT_GETCURRENTPANE"/>
+  <int value="2032" label="DELETED_AGENT_CLOSEPANE"/>
   <int value="2033" label="APCPRIVATE_GETAPCSNAPSHOT"/>
-  <int value="2034" label="AGENT_SHOWASPIP"/>
+  <int value="2034" label="DELETED_AGENT_SHOWASPIP"/>
   <int value="2035" label="AGENT_GETTASKALLOWEDORIGINS"/>
   <int value="2036" label="AGENT_RESPONDTONAVIGATIONREVIEW"/>
   <int value="2037" label="AGENT_QUERYTASKPERMISSIONS"/>

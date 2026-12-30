@@ -49,7 +49,7 @@ browser-defined DOM element ID:
 
 1. **Chrome** requests focus for the panel's `WebView` (and therefore its
    `WebContents`) via `views::FocusManager`. For `cobrowse` panes,
-   `chrome.agent.createPane()`, `createPaneFromTab()`, and `bindToTabs()`
+   `chrome.agent.panes.createPane()`, `createPaneFromTab()`, and `bindToTabs()`
    check the target window's active tab after any source-tab detach: if that tab
    is among the targets, Chrome requests pane focus or, when the target window
    is inactive, stores focus on the panel's `WebView` without activating the

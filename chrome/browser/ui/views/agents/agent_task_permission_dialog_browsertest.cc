@@ -1634,7 +1634,7 @@ IN_PROC_BROWSER_TEST_F(AgentSidePanelPermissionBrowserTest,
   const base::Value programmatic_pane_val = ExecuteScriptInBackgroundPage(
       agent->id(),
       base::StringPrintf(
-          "chrome.agent.createPane({url: 'panel.html', mode: 'cobrowse', "
+          "chrome.agent.panes.createPane({url: 'panel.html', mode: 'cobrowse', "
           "targetTabs: [%d]}).then(p => "
           "chrome.test.sendScriptResult(p.paneId));",
           TabId(tab1)));
@@ -1646,7 +1646,7 @@ IN_PROC_BROWSER_TEST_F(AgentSidePanelPermissionBrowserTest,
       StartTask(agent->id(),
                 base::StringPrintf("{allowedWriteTabs: [%d]}", TabId(tab1))));
   EXPECT_EQ(1, prompts);
-  EXPECT_EQ("ok", CallAgentFunction(agent->id(), "closePane",
+  EXPECT_EQ("ok", CallAgentFunction(agent->id(), "panes.closePane",
                                     "'" + programmatic_pane_id + "'"));
 
   // 2) After `chat_about_tab` on tab1, creating a co-browse pane on tab1
@@ -1659,7 +1659,7 @@ IN_PROC_BROWSER_TEST_F(AgentSidePanelPermissionBrowserTest,
   const base::Value authorized_pane_val = ExecuteScriptInBackgroundPage(
       agent->id(),
       base::StringPrintf(
-          "chrome.agent.createPane({url: 'panel.html', mode: 'cobrowse', "
+          "chrome.agent.panes.createPane({url: 'panel.html', mode: 'cobrowse', "
           "targetTabs: [%d]}).then(p => "
           "chrome.test.sendScriptResult(p.paneId));",
           TabId(tab1)));
@@ -1679,7 +1679,7 @@ IN_PROC_BROWSER_TEST_F(AgentSidePanelPermissionBrowserTest,
   // tab2 is active and showing the co-browse pane.
   EXPECT_EQ("ok",
             CallAgentFunction(
-                agent->id(), "bindToTabs",
+                agent->id(), "panes.bindToTabs",
                 base::StringPrintf("'%s', [%d, %d]", authorized_pane_id.c_str(),
                                    TabId(tab1), TabId(tab2))));
   ActivateTab(tab2);
@@ -1709,7 +1709,7 @@ IN_PROC_BROWSER_TEST_F(AgentSidePanelPermissionBrowserTest,
 
   // 5) Closing the pane revokes implicit authorization even back on url_a.
   ASSERT_TRUE(content::NavigateToURL(tab1->GetContents(), url_a));
-  EXPECT_EQ("ok", CallAgentFunction(agent->id(), "closePane",
+  EXPECT_EQ("ok", CallAgentFunction(agent->id(), "panes.closePane",
                                     "'" + authorized_pane_id + "'"));
   EXPECT_EQ(
       "Permission denied.",
