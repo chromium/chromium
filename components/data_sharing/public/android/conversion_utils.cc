@@ -4,12 +4,12 @@
 
 #include "components/data_sharing/public/android/conversion_utils.h"
 
-#include "base/android/jni_array.h"
 #include "base/android/jni_string.h"
 #include "components/data_sharing/public/features.h"
 #include "components/data_sharing/public/group_data.h"
 #include "components/signin/public/identity_manager/account_info.h"
 #include "google_apis/gaia/gaia_id.h"
+#include "third_party/jni_zero/default_conversions.h"
 #include "third_party/jni_zero/jni_zero.h"
 #include "url/android/gurl_android.h"
 
@@ -22,8 +22,6 @@
 #include "components/data_sharing/public/jni_headers/SharedTabGroupPreview_jni.h"
 #include "components/data_sharing/public/jni_headers/TabPreview_jni.h"
 
-using base::android::ConvertUTF8ToJavaString;
-using base::android::ToJavaByteArray;
 using jni_zero::ScopedJavaLocalRef;
 
 namespace data_sharing::conversion {
@@ -32,17 +30,14 @@ ScopedJavaLocalRef<JGroupMember> CreateJavaGroupMember(
     JNIEnv* env,
     const GroupMember& member) {
   return GroupMemberJni::createGroupMember(
-      env, member.gaia_id, ConvertUTF8ToJavaString(env, member.display_name),
-      ConvertUTF8ToJavaString(env, member.email), static_cast<int>(member.role),
-      url::GURLAndroid::FromNativeGURL(env, member.avatar_url),
-      ConvertUTF8ToJavaString(env, member.given_name));
+      env, member.gaia_id, member.display_name, member.email,
+      static_cast<int>(member.role), member.avatar_url, member.given_name);
 }
 
 ScopedJavaLocalRef<JGroupToken> CreateJavaGroupToken(JNIEnv* env,
                                                      const GroupToken& token) {
-  return GroupTokenJni::createGroupToken(
-      env, ConvertUTF8ToJavaString(env, token.group_id.value()),
-      ConvertUTF8ToJavaString(env, token.access_token));
+  return GroupTokenJni::createGroupToken(env, token.group_id.value(),
+                                         token.access_token);
 }
 
 ScopedJavaLocalRef<JGroupData> CreateJavaGroupData(
@@ -54,13 +49,8 @@ ScopedJavaLocalRef<JGroupData> CreateJavaGroupData(
     j_members.push_back(CreateJavaGroupMember(env, member));
   }
   return GroupDataJni::createGroupData(
-      env,
-      ConvertUTF8ToJavaString(env, group_data.group_token.group_id.value()),
-      ConvertUTF8ToJavaString(env, group_data.display_name),
-      jni_zero::NewArray(
-          env, j_members,
-          org_chromium_components_data_1sharing_GroupMember_clazz(env)),
-      ConvertUTF8ToJavaString(env, group_data.group_token.access_token));
+      env, group_data.group_token.group_id.value(), group_data.display_name,
+      j_members, group_data.group_token.access_token);
 }
 
 ScopedJavaLocalRef<JSharedTabGroupPreview> CreateJavaSharedTabGroupPreview(
@@ -68,19 +58,12 @@ ScopedJavaLocalRef<JSharedTabGroupPreview> CreateJavaSharedTabGroupPreview(
     const SharedTabGroupPreview& preview) {
   std::vector<ScopedJavaLocalRef<JTabPreview>> j_tabs;
   for (const auto& tab : preview.tabs) {
-    j_tabs.push_back(TabPreviewJni::createTabPreview(
-        env, url::GURLAndroid::FromNativeGURL(env, tab.url),
-        ConvertUTF8ToJavaString(env, tab.GetDisplayUrl())));
+    j_tabs.push_back(
+        TabPreviewJni::createTabPreview(env, tab.url, tab.GetDisplayUrl()));
   }
 
-  ScopedJavaLocalRef<JArray<JTabPreview>> j_tabs_array;
-  if (!j_tabs.empty()) {
-    j_tabs_array = jni_zero::NewArray(
-        env, j_tabs,
-        org_chromium_components_data_1sharing_TabPreview_clazz(env));
-  }
   return SharedTabGroupPreviewJni::createSharedTabGroupPreview(
-      env, ConvertUTF8ToJavaString(env, preview.title), j_tabs_array);
+      env, preview.title, j_tabs);
 }
 
 ScopedJavaLocalRef<JDataSharingNetworkResult> CreateDataSharingNetworkResult(
@@ -91,10 +74,8 @@ ScopedJavaLocalRef<JDataSharingNetworkResult> CreateDataSharingNetworkResult(
   }
 
   return DataSharingNetworkResultJni::createDataSharingNetworkResult(
-      env,
-      ToJavaByteArray(env, std::vector<uint8_t>(response->result_bytes.begin(),
-                                                response->result_bytes.end())),
-      static_cast<int>(response->status), response->network_error_code);
+      env, response->result_bytes, static_cast<int>(response->status),
+      response->network_error_code);
 }
 
 }  // namespace data_sharing::conversion

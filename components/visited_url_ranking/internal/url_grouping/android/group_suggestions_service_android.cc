@@ -10,12 +10,12 @@
 #include <memory>
 
 #include "base/android/callback_android.h"
-#include "base/android/jni_array.h"
 #include "base/android/jni_string.h"
 #include "components/visited_url_ranking/public/url_grouping/group_suggestions.h"
 #include "components/visited_url_ranking/public/url_grouping/group_suggestions_delegate.h"
 #include "components/visited_url_ranking/public/url_grouping/group_suggestions_service.h"
 #include "components/visited_url_ranking/public/url_grouping/tab_event_tracker.h"
+#include "third_party/jni_zero/default_conversions.h"
 #include "third_party/jni_zero/jni_zero.h"
 #include "url/android/gurl_android.h"
 
@@ -81,21 +81,12 @@ UserResponse ConvertIntToUserResponse(int user_response) {
 ScopedJavaLocalRef<JGroupSuggestion> GetJavaSuggestionFrom(
     JNIEnv* env,
     const GroupSuggestion& group_suggestion) {
-  ScopedJavaLocalRef<JArray<int32_t>> tab_ids =
-      base::android::ToJavaIntArray(env, group_suggestion.tab_ids);
-  ScopedJavaLocalRef<jstring> suggested_name =
-      base::android::ConvertUTF16ToJavaString(env,
-                                              group_suggestion.suggested_name);
-  ScopedJavaLocalRef<jstring> promo_header =
-      base::android::ConvertUTF8ToJavaString(env,
-                                             group_suggestion.promo_header);
-  ScopedJavaLocalRef<jstring> promo_contents =
-      base::android::ConvertUTF8ToJavaString(env,
-                                             group_suggestion.promo_contents);
   return GroupSuggestionJni::createGroupSuggestion(
-      env, tab_ids, group_suggestion.suggestion_id.GetUnsafeValue(),
-      static_cast<int>(group_suggestion.suggestion_reason), suggested_name,
-      promo_header, promo_contents);
+      env, group_suggestion.tab_ids,
+      group_suggestion.suggestion_id.GetUnsafeValue(),
+      static_cast<int>(group_suggestion.suggestion_reason),
+      group_suggestion.suggested_name, group_suggestion.promo_header,
+      group_suggestion.promo_contents);
 }
 
 ScopedJavaLocalRef<JGroupSuggestions> GetJavaSuggestionsFrom(
@@ -187,8 +178,7 @@ void GroupSuggestionsServiceAndroid::SuggestionDelegateBridge::ShowSuggestion(
 void GroupSuggestionsServiceAndroid::SuggestionDelegateBridge::
     OnDumpStateForFeedback(const std::string& dump_state) {
   JNIEnv* env = AttachCurrentThread();
-  java_obj_->onDumpStateForFeedback(
-      env, base::android::ConvertUTF8ToJavaString(env, dump_state));
+  java_obj_->onDumpStateForFeedback(env, dump_state);
 }
 
 // This function is declared in group_suggestions_service.h and

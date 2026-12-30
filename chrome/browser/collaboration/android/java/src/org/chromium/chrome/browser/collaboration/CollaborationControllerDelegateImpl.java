@@ -543,7 +543,7 @@ public class CollaborationControllerDelegateImpl implements CollaborationControl
      */
     @CalledByNative
     void showShareDialog(
-            @Nullable String syncId,
+            @JniType("std::optional<std::string_view>") @Nullable String syncId,
             @Nullable LocalTabGroupId localId,
             long resultWithGroupTokenCallback) {
         mThreadChecker.assertOnValidThread();
@@ -649,7 +649,9 @@ public class CollaborationControllerDelegateImpl implements CollaborationControl
      */
     @CalledByNative
     void showManageDialog(
-            @Nullable String syncId, @Nullable LocalTabGroupId localId, long resultCallback) {
+            @JniType("std::optional<std::string_view>") @Nullable String syncId,
+            @Nullable LocalTabGroupId localId,
+            long resultCallback) {
         mThreadChecker.assertOnValidThread();
         SavedTabGroup existingGroup =
                 mDataSharingTabManager.getSavedTabGroupForEitherId(syncId, localId);
@@ -790,7 +792,9 @@ public class CollaborationControllerDelegateImpl implements CollaborationControl
      */
     @CalledByNative
     void showLeaveDialog(
-            @Nullable String syncId, @Nullable LocalTabGroupId localId, long resultCallback) {
+            @JniType("std::optional<std::string_view>") @Nullable String syncId,
+            @Nullable LocalTabGroupId localId,
+            long resultCallback) {
         mThreadChecker.assertOnValidThread();
         SavedTabGroup existingGroup =
                 mDataSharingTabManager.getSavedTabGroupForEitherId(syncId, localId);
@@ -810,7 +814,9 @@ public class CollaborationControllerDelegateImpl implements CollaborationControl
      */
     @CalledByNative
     void showDeleteDialog(
-            @Nullable String syncId, @Nullable LocalTabGroupId localId, long resultCallback) {
+            @JniType("std::optional<std::string_view>") @Nullable String syncId,
+            @Nullable LocalTabGroupId localId,
+            long resultCallback) {
         mThreadChecker.assertOnValidThread();
         SavedTabGroup existingGroup =
                 mDataSharingTabManager.getSavedTabGroupForEitherId(syncId, localId);

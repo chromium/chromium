@@ -5,41 +5,37 @@
 #include "components/collaboration/internal/android/messaging/conversion_utils.h"
 
 #include <optional>
+#include <string_view>
+#include <type_traits>
 
 #include "base/android/jni_string.h"
+#include "base/compiler_specific.h"
 #include "base/uuid.h"
 #include "components/collaboration/public/messaging/activity_log.h"
 #include "components/collaboration/public/messaging/message.h"
 #include "components/data_sharing/public/android/conversion_utils.h"
 #include "components/saved_tab_groups/public/android/tab_group_sync_conversions_bridge.h"
 #include "components/saved_tab_groups/public/android/tab_group_sync_conversions_utils.h"
+#include "third_party/jni_zero/default_conversions.h"
 #include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "components/collaboration/internal/messaging_jni_headers/ConversionUtils_jni.h"
 
-using base::android::ConvertUTF16ToJavaString;
-using base::android::ConvertUTF8ToJavaString;
 using jni_zero::ScopedJavaLocalRef;
 
 namespace collaboration::messaging::android {
 namespace {
-ScopedJavaLocalRef<jstring> JavaStringOrNullFromOptionalString(
-    JNIEnv* env,
-    std::optional<std::string> str) {
-  if (!str.has_value()) {
-    return ScopedJavaLocalRef<jstring>();
-  }
-  return ConvertUTF8ToJavaString(env, (*str));
-}
-
-ScopedJavaLocalRef<jstring> OptionalUuidToLowercaseJavaString(
-    JNIEnv* env,
-    std::optional<base::Uuid> uuid) {
+std::optional<std::string_view> OptionalUuidToLowercaseString(
+    const std::optional<base::Uuid>& uuid LIFETIME_BOUND) {
   if (!uuid.has_value()) {
-    return ScopedJavaLocalRef<jstring>();
+    return std::nullopt;
   }
-  return ConvertUTF8ToJavaString(env, (*uuid).AsLowercaseString());
+  // Guard against a dangling view if `AsLowercaseString()` ever returns by
+  // value (see `base/uuid.h`).
+  static_assert(
+      std::is_lvalue_reference_v<decltype(uuid->AsLowercaseString())>);
+  return uuid->AsLowercaseString();
 }
 
 // Helper method to provide a consistent way to create a MessageAttribution
@@ -47,24 +43,19 @@ ScopedJavaLocalRef<jstring> OptionalUuidToLowercaseJavaString(
 ScopedJavaLocalRef<JMessageAttribution> MessageAttributionToJava(
     JNIEnv* env,
     const MessageAttribution& attribution) {
-  ScopedJavaLocalRef<jstring> j_collaboration_id =
-      ConvertUTF8ToJavaString(env, attribution.collaboration_id.value());
   ScopedJavaLocalRef<JLocalTabGroupId> j_local_tab_group_id = nullptr;
-  ScopedJavaLocalRef<jstring> j_sync_tab_group_id = nullptr;
-  ScopedJavaLocalRef<jstring> j_last_known_tab_group_title = nullptr;
-
-  ScopedJavaLocalRef<jstring> j_id =
-      OptionalUuidToLowercaseJavaString(env, attribution.id);
+  std::optional<std::string_view> sync_tab_group_id;
+  std::optional<std::string_view> last_known_tab_group_title;
 
   int32_t j_last_known_tab_group_color = -1;
   if (attribution.tab_group_metadata.has_value()) {
     j_local_tab_group_id =
         tab_groups::TabGroupSyncConversionsBridge::ToJavaTabGroupId(
             env, attribution.tab_group_metadata->local_tab_group_id);
-    j_sync_tab_group_id = OptionalUuidToLowercaseJavaString(
-        env, attribution.tab_group_metadata->sync_tab_group_id);
-    j_last_known_tab_group_title = JavaStringOrNullFromOptionalString(
-        env, attribution.tab_group_metadata->last_known_title);
+    sync_tab_group_id = OptionalUuidToLowercaseString(
+        attribution.tab_group_metadata->sync_tab_group_id);
+    last_known_tab_group_title =
+        attribution.tab_group_metadata->last_known_title;
     if (attribution.tab_group_metadata->last_known_color.has_value()) {
       j_last_known_tab_group_color = static_cast<int32_t>(
           *attribution.tab_group_metadata->last_known_color);
@@ -72,23 +63,20 @@ ScopedJavaLocalRef<JMessageAttribution> MessageAttributionToJava(
   }
 
   int32_t j_local_tab_id = -1;
-  ScopedJavaLocalRef<jstring> j_sync_tab_id = nullptr;
-  ScopedJavaLocalRef<jstring> j_last_known_tab_url = nullptr;
-  ScopedJavaLocalRef<jstring> j_last_known_tab_title = nullptr;
-  ScopedJavaLocalRef<jstring> j_previous_tab_url = nullptr;
+  std::optional<std::string_view> sync_tab_id;
+  std::optional<std::string_view> last_known_tab_url;
+  std::optional<std::string_view> last_known_tab_title;
+  std::optional<std::string_view> previous_tab_url;
   if (attribution.tab_metadata.has_value()) {
     j_local_tab_id =
         tab_groups::ToJavaTabId((*attribution.tab_metadata).local_tab_id);
-    j_sync_tab_id = OptionalUuidToLowercaseJavaString(
-        env, attribution.tab_metadata->sync_tab_id);
+    sync_tab_id =
+        OptionalUuidToLowercaseString(attribution.tab_metadata->sync_tab_id);
 
-    j_last_known_tab_url = JavaStringOrNullFromOptionalString(
-        env, attribution.tab_metadata->last_known_url);
-    j_last_known_tab_title = JavaStringOrNullFromOptionalString(
-        env, attribution.tab_metadata->last_known_title);
+    last_known_tab_url = attribution.tab_metadata->last_known_url;
+    last_known_tab_title = attribution.tab_metadata->last_known_title;
 
-    j_previous_tab_url = JavaStringOrNullFromOptionalString(
-        env, attribution.tab_metadata->previous_url);
+    previous_tab_url = attribution.tab_metadata->previous_url;
   }
 
   ScopedJavaLocalRef<JGroupMember> j_affected_user = nullptr;
@@ -104,11 +92,12 @@ ScopedJavaLocalRef<JMessageAttribution> MessageAttributionToJava(
   }
 
   return ConversionUtilsJni::createAttributionFrom(
-      env, j_id, j_collaboration_id, j_local_tab_group_id, j_sync_tab_group_id,
-      j_last_known_tab_group_title, j_last_known_tab_group_color,
-      j_local_tab_id, j_sync_tab_id, j_last_known_tab_title,
-      j_last_known_tab_url, j_previous_tab_url, j_affected_user,
-      attribution.affected_user_is_self, j_triggering_user,
+      env, OptionalUuidToLowercaseString(attribution.id),
+      attribution.collaboration_id.value(), j_local_tab_group_id,
+      sync_tab_group_id, last_known_tab_group_title,
+      j_last_known_tab_group_color, j_local_tab_id, sync_tab_id,
+      last_known_tab_title, last_known_tab_url, previous_tab_url,
+      j_affected_user, attribution.affected_user_is_self, j_triggering_user,
       attribution.triggering_user_is_self);
 }
 
@@ -171,22 +160,7 @@ ScopedJavaLocalRef<JInstantMessage> InstantMessageToJava(
   return ConversionUtilsJni::createInstantMessage(
       env, static_cast<int>(message.collaboration_event),
       static_cast<int>(message.level), static_cast<int>(message.type),
-      ConvertUTF16ToJavaString(env, message.localized_message),
-      j_attribution_list);
-}
-
-ScopedJavaLocalRef<JSet<jstring>> UuidSetToJavaStringSet(
-    JNIEnv* env,
-    const std::set<base::Uuid>& uuids) {
-  ScopedJavaLocalRef<JSet<jstring>> j_string_set =
-      ConversionUtilsJni::createStringSet(env);
-
-  for (const auto& uuid : uuids) {
-    ConversionUtilsJni::addStringToStringSet(
-        env, j_string_set,
-        ConvertUTF8ToJavaString(env, uuid.AsLowercaseString()));
-  }
-  return j_string_set;
+      message.localized_message, j_attribution_list);
 }
 
 ScopedJavaLocalRef<JList<JActivityLogItem>> ActivityLogItemsToJava(
@@ -198,10 +172,8 @@ ScopedJavaLocalRef<JList<JActivityLogItem>> ActivityLogItemsToJava(
   for (const auto& activity_log_item : activity_log_items) {
     ConversionUtilsJni::createActivityLogItemAndMaybeAddToList(
         env, jlist, static_cast<int>(activity_log_item.collaboration_event),
-        ConvertUTF16ToJavaString(env, activity_log_item.title_text),
-        ConvertUTF16ToJavaString(env, activity_log_item.description_text),
-        ConvertUTF16ToJavaString(env, activity_log_item.time_delta_text),
-        activity_log_item.show_favicon,
+        activity_log_item.title_text, activity_log_item.description_text,
+        activity_log_item.time_delta_text, activity_log_item.show_favicon,
         static_cast<int>(activity_log_item.action),
         MessageAttributionToJava(env, activity_log_item.activity_metadata));
   }

@@ -7,8 +7,11 @@
 #include <stdint.h>
 
 #include <memory>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <vector>
 
-#include "base/android/jni_array.h"
 #include "base/android/jni_string.h"
 #include "base/memory/raw_ptr.h"
 #include "base/test/task_environment.h"
@@ -26,6 +29,7 @@
 #include "google_apis/gaia/gaia_id.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/jni_zero/default_conversions.h"
 #include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
@@ -56,15 +60,13 @@ std::vector<PersistentMessage> GetDefaultPersistentMessages() {
   return messages;
 }
 
-jni_zero::ScopedJavaLocalRef<JArray<int32_t>>
-PersistentMessagesToCollaborationEventArray(
-    JNIEnv* env,
-    std::vector<collaboration::messaging::PersistentMessage> messages) {
+std::vector<int32_t> PersistentMessagesToCollaborationEventArray(
+    const std::vector<collaboration::messaging::PersistentMessage>& messages) {
   std::vector<int32_t> ints;
   for (const auto& message : messages) {
     ints.push_back(static_cast<int32_t>(message.collaboration_event));
   }
-  return base::android::ToJavaIntArray(env, ints);
+  return ints;
 }
 
 }  // namespace
@@ -330,12 +332,11 @@ TEST_F(MessagingBackendServiceBridgeTest, TestHideInstantMessage) {
   std::vector<std::string> expected_ids_str_vector;
   expected_ids_str_vector.push_back(uuid1.AsLowercaseString());
   expected_ids_str_vector.push_back(uuid2.AsLowercaseString());
-  jni_zero::ScopedJavaLocalRef<JArray<jstring>> j_expected_ids =
-      base::android::ToJavaArrayOfStrings(env, expected_ids_str_vector);
 
   // Verify on the Java side that hideInstantaneousMessage was called with the
   // correct set of IDs.
-  j_companion()->verifyHideInstantMessageCalledWithIds(env, j_expected_ids);
+  j_companion()->verifyHideInstantMessageCalledWithIds(env,
+                                                       expected_ids_str_vector);
 }
 
 TEST_F(MessagingBackendServiceBridgeTest, TestGetMessages) {
@@ -350,7 +351,7 @@ TEST_F(MessagingBackendServiceBridgeTest, TestGetMessages) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
   j_companion()->invokeGetMessagesAndVerify(
       env, PersistentNotificationType::UNDEFINED,
-      PersistentMessagesToCollaborationEventArray(env, messages));
+      PersistentMessagesToCollaborationEventArray(messages));
 
   // Next up -- Specific type.
   // The call should arrive to the service with the correct type.
@@ -360,7 +361,7 @@ TEST_F(MessagingBackendServiceBridgeTest, TestGetMessages) {
   // Verify that the order of messages stays the same.
   j_companion()->invokeGetMessagesAndVerify(
       env, PersistentNotificationType::CHIP,
-      PersistentMessagesToCollaborationEventArray(env, messages));
+      PersistentMessagesToCollaborationEventArray(messages));
 }
 
 TEST_F(MessagingBackendServiceBridgeTest, TestGetMessagesForGroup_LocalID) {
@@ -382,8 +383,9 @@ TEST_F(MessagingBackendServiceBridgeTest, TestGetMessagesForGroup_LocalID) {
 
   // Verify that the order of messages stays the same.
   j_companion()->invokeGetMessagesForGroupAndVerify(
-      env, j_local_tab_group_id, nullptr, PersistentNotificationType::UNDEFINED,
-      PersistentMessagesToCollaborationEventArray(env, messages));
+      env, j_local_tab_group_id, /*syncId=*/std::nullopt,
+      PersistentNotificationType::UNDEFINED,
+      PersistentMessagesToCollaborationEventArray(messages));
 
   // Next up -- Specific type.
   // The call should arrive to the service with the correct type.
@@ -394,8 +396,8 @@ TEST_F(MessagingBackendServiceBridgeTest, TestGetMessagesForGroup_LocalID) {
 
   // Verify that the order of messages stays the same.
   j_companion()->invokeGetMessagesForGroupAndVerify(
-      env, j_local_tab_group_id, nullptr, notification_type,
-      PersistentMessagesToCollaborationEventArray(env, messages));
+      env, j_local_tab_group_id, /*syncId=*/std::nullopt, notification_type,
+      PersistentMessagesToCollaborationEventArray(messages));
 }
 
 TEST_F(MessagingBackendServiceBridgeTest, TestGetMessagesForGroup_SyncId) {
@@ -405,9 +407,6 @@ TEST_F(MessagingBackendServiceBridgeTest, TestGetMessagesForGroup_SyncId) {
   // First -- All types
   // Create a random sync tab group ID for this query.
   base::Uuid sync_tab_group_id = base::Uuid::GenerateRandomV4();
-  jni_zero::ScopedJavaLocalRef<jstring> j_sync_tab_group_id =
-      base::android::ConvertUTF8ToJavaString(
-          env, sync_tab_group_id.AsLowercaseString());
 
   // The call should arrive to the service with no type.
   PersistentNotificationType all_types = PersistentNotificationType::UNDEFINED;
@@ -417,8 +416,9 @@ TEST_F(MessagingBackendServiceBridgeTest, TestGetMessagesForGroup_SyncId) {
 
   // Verify that the order of messages stays the same.
   j_companion()->invokeGetMessagesForGroupAndVerify(
-      env, nullptr, j_sync_tab_group_id, PersistentNotificationType::UNDEFINED,
-      PersistentMessagesToCollaborationEventArray(env, messages));
+      env, /*localGroupId=*/nullptr, sync_tab_group_id.AsLowercaseString(),
+      PersistentNotificationType::UNDEFINED,
+      PersistentMessagesToCollaborationEventArray(messages));
 
   // Next up -- Specific type.
   // The call should arrive to the service with the correct type.
@@ -429,22 +429,20 @@ TEST_F(MessagingBackendServiceBridgeTest, TestGetMessagesForGroup_SyncId) {
 
   // Verify that the order of messages stays the same.
   j_companion()->invokeGetMessagesForGroupAndVerify(
-      env, nullptr, j_sync_tab_group_id, notification_type,
-      PersistentMessagesToCollaborationEventArray(env, messages));
+      env, /*localGroupId=*/nullptr, sync_tab_group_id.AsLowercaseString(),
+      notification_type, PersistentMessagesToCollaborationEventArray(messages));
 }
 
 TEST_F(MessagingBackendServiceBridgeTest, TestClearDirtyTabMessagesForGroup) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
   auto collaboration_id = data_sharing::GroupId("collaboration1");
-  jni_zero::ScopedJavaLocalRef<jstring> j_collaboration_id =
-      base::android::ConvertUTF8ToJavaString(env, collaboration_id.value());
 
   // Invoke the method from Java. The call should arrive to the service.
   EXPECT_CALL(service(), ClearDirtyTabMessagesForGroup(collaboration_id))
       .Times(1);
 
   j_companion()->invokeClearDirtyTabMessagesForGroupAndVerify(
-      env, /*localGroupId=*/nullptr, j_collaboration_id);
+      env, /*localGroupId=*/nullptr, collaboration_id.value());
 }
 
 TEST_F(MessagingBackendServiceBridgeTest, TestGetMessagesForTab_LocalID) {
@@ -463,8 +461,9 @@ TEST_F(MessagingBackendServiceBridgeTest, TestGetMessagesForTab_LocalID) {
 
   // Verify that the order of messages stays the same.
   j_companion()->invokeGetMessagesForTabAndVerify(
-      env, j_local_tab_id, nullptr, PersistentNotificationType::UNDEFINED,
-      PersistentMessagesToCollaborationEventArray(env, messages));
+      env, j_local_tab_id, /*syncId=*/std::nullopt,
+      PersistentNotificationType::UNDEFINED,
+      PersistentMessagesToCollaborationEventArray(messages));
 
   // Next up -- Specific type.
   // The call should arrive to the service with the correct type.
@@ -475,8 +474,8 @@ TEST_F(MessagingBackendServiceBridgeTest, TestGetMessagesForTab_LocalID) {
 
   // Verify that the order of messages stays the same.
   j_companion()->invokeGetMessagesForTabAndVerify(
-      env, j_local_tab_id, nullptr, notification_type,
-      PersistentMessagesToCollaborationEventArray(env, messages));
+      env, j_local_tab_id, /*syncId=*/std::nullopt, notification_type,
+      PersistentMessagesToCollaborationEventArray(messages));
 }
 
 TEST_F(MessagingBackendServiceBridgeTest, TestGetMessagesForTab_SyncID) {
@@ -486,9 +485,6 @@ TEST_F(MessagingBackendServiceBridgeTest, TestGetMessagesForTab_SyncID) {
   // First -- All types
   // Create a random sync tab ID for this query.
   base::Uuid sync_tab_id = base::Uuid::GenerateRandomV4();
-  jni_zero::ScopedJavaLocalRef<jstring> j_sync_tab_id =
-      base::android::ConvertUTF8ToJavaString(env,
-                                             sync_tab_id.AsLowercaseString());
 
   // The call should arrive to the service with no type.
   PersistentNotificationType all_types = PersistentNotificationType::UNDEFINED;
@@ -498,8 +494,9 @@ TEST_F(MessagingBackendServiceBridgeTest, TestGetMessagesForTab_SyncID) {
 
   // Verify that the order of messages stays the same.
   j_companion()->invokeGetMessagesForTabAndVerify(
-      env, -1, j_sync_tab_id, PersistentNotificationType::UNDEFINED,
-      PersistentMessagesToCollaborationEventArray(env, messages));
+      env, /*localTabId=*/-1, sync_tab_id.AsLowercaseString(),
+      PersistentNotificationType::UNDEFINED,
+      PersistentMessagesToCollaborationEventArray(messages));
 
   // Next up -- Specific type.
   // The call should arrive to the service with the correct type.
@@ -510,8 +507,8 @@ TEST_F(MessagingBackendServiceBridgeTest, TestGetMessagesForTab_SyncID) {
 
   // Verify that the order of messages stays the same.
   j_companion()->invokeGetMessagesForTabAndVerify(
-      env, -1, j_sync_tab_id, notification_type,
-      PersistentMessagesToCollaborationEventArray(env, messages));
+      env, /*localTabId=*/-1, sync_tab_id.AsLowercaseString(),
+      notification_type, PersistentMessagesToCollaborationEventArray(messages));
 }
 
 TEST_F(MessagingBackendServiceBridgeTest, TestGetActivityLog) {

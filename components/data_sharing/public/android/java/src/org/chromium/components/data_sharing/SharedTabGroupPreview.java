@@ -8,10 +8,12 @@ import androidx.annotation.VisibleForTesting;
 
 import org.jni_zero.CalledByNative;
 import org.jni_zero.JNINamespace;
+import org.jni_zero.JniType;
 
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 
+import java.util.Collections;
 import java.util.List;
 
 /** Preview about a shared tab group. */
@@ -31,7 +33,9 @@ public class SharedTabGroupPreview {
 
     @CalledByNative
     private static SharedTabGroupPreview createSharedTabGroupPreview(
-            String title, TabPreview @Nullable [] tabs) {
-        return new SharedTabGroupPreview(title, tabs == null ? null : List.of(tabs));
+            @JniType("std::string") String title, @JniType("std::vector") List<TabPreview> tabs) {
+        // Preserve null for empty previews since @JniType("std::vector") never passes null.
+        return new SharedTabGroupPreview(
+                title, tabs.isEmpty() ? null : Collections.unmodifiableList(tabs));
     }
 }

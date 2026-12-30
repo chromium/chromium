@@ -5,6 +5,7 @@
 #include "components/saved_tab_groups/internal/android/tab_group_sync_service_android.h"
 
 #include <memory>
+#include <string_view>
 
 #include "base/android/jni_string.h"
 #include "base/memory/raw_ptr.h"
@@ -91,14 +92,6 @@ class TabGroupSyncServiceAndroidTest : public testing::Test {
 TEST_F(TabGroupSyncServiceAndroidTest, OnInitialized) {
   bridge_->OnInitialized();
   j_test_->testOnInitialized(AttachCurrentThread());
-}
-
-TEST_F(TabGroupSyncServiceAndroidTest, UuidConversion) {
-  auto* env = AttachCurrentThread();
-  base::Uuid uuid = base::Uuid::ParseCaseInsensitive(kTestUuid);
-  auto j_uuid = UuidToJavaString(env, uuid);
-  auto uuid2 = JavaStringToUuid(env, j_uuid);
-  EXPECT_EQ(uuid, uuid2);
 }
 
 TEST_F(TabGroupSyncServiceAndroidTest, TabGroupIdConversion) {
@@ -199,10 +192,9 @@ TEST_F(TabGroupSyncServiceAndroidTest, RemoveGroupBySyncId) {
   auto* env = AttachCurrentThread();
 
   base::Uuid uuid = base::Uuid::ParseCaseInsensitive(kTestUuid);
-  auto j_uuid = UuidToJavaString(env, uuid);
 
   EXPECT_CALL(tab_group_sync_service_, RemoveGroup(uuid)).Times(1);
-  j_test_->testRemoveGroupBySyncId(env, j_uuid);
+  j_test_->testRemoveGroupBySyncId(env, uuid.AsLowercaseString());
 }
 
 TEST_F(TabGroupSyncServiceAndroidTest, UpdateVisualData) {
@@ -232,9 +224,7 @@ TEST_F(TabGroupSyncServiceAndroidTest, MakeTabGroupShared) {
             captured_callback = std::move(cb);
           }));
 
-  ScopedJavaLocalRef<jstring> j_collaboration_id =
-      base::android::ConvertUTF8ToJavaString(env, collaboration_id.value());
-  j_test_->testMakeTabGroupShared(env, j_collaboration_id);
+  j_test_->testMakeTabGroupShared(env, collaboration_id.value());
 }
 
 TEST_F(TabGroupSyncServiceAndroidTest, AboutToUnShareTabGroup) {
@@ -342,7 +332,6 @@ TEST_F(TabGroupSyncServiceAndroidTest, GetDeletedGroupIds) {
 TEST_F(TabGroupSyncServiceAndroidTest, UpdateLocalTabGroupMapping) {
   auto* env = AttachCurrentThread();
   base::Uuid group_id = base::Uuid::GenerateRandomV4();
-  auto j_group_id = UuidToJavaString(env, group_id);
 
   auto j_tab_group_id =
       TabGroupSyncConversionsBridge::ToJavaTabGroupId(env, test_tab_group_id_);
@@ -352,8 +341,8 @@ TEST_F(TabGroupSyncServiceAndroidTest, UpdateLocalTabGroupMapping) {
       tab_group_sync_service_,
       UpdateLocalTabGroupMapping(Eq(group_id), Eq(test_tab_group_id_),
                                  Eq(OpeningSource::kAutoOpenedFromSync)));
-  j_test_->testUpdateLocalTabGroupMapping(AttachCurrentThread(), j_group_id,
-                                          j_tab_group_id);
+  j_test_->testUpdateLocalTabGroupMapping(
+      AttachCurrentThread(), group_id.AsLowercaseString(), j_tab_group_id);
 
   // Remove the mapping.
   EXPECT_CALL(tab_group_sync_service_,
@@ -366,23 +355,20 @@ TEST_F(TabGroupSyncServiceAndroidTest, UpdateLocalTabGroupMapping) {
 TEST_F(TabGroupSyncServiceAndroidTest, UpdateLocalTabId) {
   auto* env = AttachCurrentThread();
   base::Uuid tab_id = base::Uuid::GenerateRandomV4();
-  auto j_tab_id = UuidToJavaString(env, tab_id);
 
   auto j_tab_group_id =
       TabGroupSyncConversionsBridge::ToJavaTabGroupId(env, test_tab_group_id_);
 
   EXPECT_CALL(tab_group_sync_service_,
               UpdateLocalTabId(Eq(test_tab_group_id_), Eq(tab_id), Eq(4)));
-  j_test_->testUpdateLocalTabId(AttachCurrentThread(), j_tab_group_id, j_tab_id,
-                                4);
+  j_test_->testUpdateLocalTabId(AttachCurrentThread(), j_tab_group_id,
+                                tab_id.AsLowercaseString(), /*localTabId=*/4);
 }
 
 TEST_F(TabGroupSyncServiceAndroidTest, OnTabSelected) {
   auto* env = AttachCurrentThread();
   // Select a tab that is part of a group.
   LocalTabID tab_id = 5;
-  ScopedJavaLocalRef<jstring> j_tab_title =
-      base::android::ConvertUTF16ToJavaString(env, kTestTabTitle);
 
   auto j_tab_group_id =
       TabGroupSyncConversionsBridge::ToJavaTabGroupId(env, test_tab_group_id_);
@@ -390,7 +376,7 @@ TEST_F(TabGroupSyncServiceAndroidTest, OnTabSelected) {
       tab_group_sync_service_,
       OnTabSelected(Eq(test_tab_group_id_), Eq(tab_id), Eq(kTestTabTitle)));
   j_test_->testOnTabSelected(AttachCurrentThread(), j_tab_group_id, tab_id,
-                             j_tab_title);
+                             kTestTabTitle);
 
   // Select a tab that isn't part of a group.
   LocalTabID non_grouped_tab_id = 6;
@@ -399,18 +385,18 @@ TEST_F(TabGroupSyncServiceAndroidTest, OnTabSelected) {
                             Eq(kTestTabTitle)));
   j_test_->testOnTabSelected(AttachCurrentThread(),
                              ScopedJavaLocalRef<JLocalTabGroupId>(),
-                             non_grouped_tab_id, j_tab_title);
+                             non_grouped_tab_id, kTestTabTitle);
 }
 
 TEST_F(TabGroupSyncServiceAndroidTest, UpdateArchivalStatus) {
   auto* env = AttachCurrentThread();
 
   base::Uuid uuid = base::Uuid::ParseCaseInsensitive(kTestUuid);
-  auto j_uuid = UuidToJavaString(env, uuid);
 
   EXPECT_CALL(tab_group_sync_service_, UpdateArchivalStatus(uuid, true))
       .Times(1);
-  j_test_->testUpdateArchivalStatus(env, j_uuid, true);
+  j_test_->testUpdateArchivalStatus(env, uuid.AsLowercaseString(),
+                                    /*archivalStatus=*/true);
 }
 
 TEST_F(TabGroupSyncServiceAndroidTest, IsInitialized) {

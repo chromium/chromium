@@ -4,12 +4,15 @@
 
 #include "chrome/browser/collaboration/android/collaboration_controller_delegate_android.h"
 
+#include <optional>
+#include <string_view>
+
 #include "base/android/jni_string.h"
 #include "base/debug/dump_without_crashing.h"
+#include "base/uuid.h"
 #include "components/collaboration/public/android/conversion_utils.h"
 #include "components/data_sharing/public/android/conversion_utils.h"
 #include "components/saved_tab_groups/public/android/tab_group_sync_conversions_bridge.h"
-#include "components/saved_tab_groups/public/android/tab_group_sync_conversions_utils.h"
 #include "components/tab_groups/tab_group_id.h"
 #include "third_party/jni_zero/default_conversions.h"
 #include "url/android/gurl_android.h"
@@ -157,14 +160,14 @@ void CollaborationControllerDelegateAndroid::ShowShareDialog(
 
   if (std::holds_alternative<base::Uuid>(either_id)) {
     java_obj_->showShareDialog(
-        env, tab_groups::UuidToJavaString(env, std::get<base::Uuid>(either_id)),
+        env, std::get<base::Uuid>(either_id).AsLowercaseString(),
         /*localId=*/nullptr,
         conversion::GetJavaResultWithGroupTokenCallbackPtr(std::move(result)));
     return;
   }
 
   java_obj_->showShareDialog(
-      env, /*syncId=*/nullptr,
+      env, /*syncId=*/std::nullopt,
       tab_groups::TabGroupSyncConversionsBridge::ToJavaTabGroupId(
           env, std::get<tab_groups::LocalTabGroupID>(either_id)),
       conversion::GetJavaResultWithGroupTokenCallbackPtr(std::move(result)));
@@ -187,13 +190,13 @@ void CollaborationControllerDelegateAndroid::ShowManageDialog(
 
   if (std::holds_alternative<base::Uuid>(either_id)) {
     java_obj_->showManageDialog(
-        env, tab_groups::UuidToJavaString(env, std::get<base::Uuid>(either_id)),
+        env, std::get<base::Uuid>(either_id).AsLowercaseString(),
         /*localId=*/nullptr,
         conversion::GetJavaResultCallbackPtr(std::move(result)));
     return;
   }
   java_obj_->showManageDialog(
-      env, /*syncId=*/nullptr,
+      env, /*syncId=*/std::nullopt,
       tab_groups::TabGroupSyncConversionsBridge::ToJavaTabGroupId(
           env, std::get<tab_groups::LocalTabGroupID>(either_id)),
       conversion::GetJavaResultCallbackPtr(std::move(result)));
@@ -206,13 +209,13 @@ void CollaborationControllerDelegateAndroid::ShowLeaveDialog(
 
   if (std::holds_alternative<base::Uuid>(either_id)) {
     java_obj_->showLeaveDialog(
-        env, tab_groups::UuidToJavaString(env, std::get<base::Uuid>(either_id)),
+        env, std::get<base::Uuid>(either_id).AsLowercaseString(),
         /*localId=*/nullptr,
         conversion::GetJavaResultCallbackPtr(std::move(result)));
     return;
   }
   java_obj_->showLeaveDialog(
-      env, /*syncId=*/nullptr,
+      env, /*syncId=*/std::nullopt,
       tab_groups::TabGroupSyncConversionsBridge::ToJavaTabGroupId(
           env, std::get<tab_groups::LocalTabGroupID>(either_id)),
       conversion::GetJavaResultCallbackPtr(std::move(result)));
@@ -225,13 +228,13 @@ void CollaborationControllerDelegateAndroid::ShowDeleteDialog(
 
   if (std::holds_alternative<base::Uuid>(either_id)) {
     java_obj_->showDeleteDialog(
-        env, tab_groups::UuidToJavaString(env, std::get<base::Uuid>(either_id)),
+        env, std::get<base::Uuid>(either_id).AsLowercaseString(),
         /*localId=*/nullptr,
         conversion::GetJavaResultCallbackPtr(std::move(result)));
     return;
   }
   java_obj_->showDeleteDialog(
-      env, /*syncId=*/nullptr,
+      env, /*syncId=*/std::nullopt,
       tab_groups::TabGroupSyncConversionsBridge::ToJavaTabGroupId(
           env, std::get<tab_groups::LocalTabGroupID>(either_id)),
       conversion::GetJavaResultCallbackPtr(std::move(result)));

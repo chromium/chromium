@@ -5,6 +5,7 @@
 package org.chromium.components.visited_url_ranking.url_grouping;
 
 import org.jni_zero.CalledByNative;
+import org.jni_zero.JniType;
 
 import org.chromium.base.JniOnceCallback;
 import org.chromium.base.ObserverList;
@@ -59,7 +60,7 @@ public class DelegateBridge {
     }
 
     @CalledByNative
-    public void onDumpStateForFeedback(String dumpState) {
+    public void onDumpStateForFeedback(@JniType("std::string") String dumpState) {
         for (GroupSuggestionsService.Delegate javaDelegate : mJavaDelegates) {
             javaDelegate.onDumpStateForFeedback(dumpState);
         }

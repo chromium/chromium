@@ -6,16 +6,12 @@
 
 #include <optional>
 
-#include "base/android/jni_string.h"
 #include "base/uuid.h"
 #include "components/saved_tab_groups/public/android/tab_group_sync_conversions_bridge.h"
 #include "components/saved_tab_groups/public/types.h"
 #include "third_party/jni_zero/jni_zero.h"
 
-using base::android::ConvertJavaStringToUTF8;
-using base::android::ConvertUTF8ToJavaString;
 using jni_zero::JavaRef;
-using jni_zero::ScopedJavaLocalRef;
 
 namespace tab_groups {
 namespace {
@@ -31,15 +27,6 @@ LocalTabID FromJavaTabId(int tab_id) {
 
 int32_t ToJavaTabId(const std::optional<LocalTabID>& tab_id) {
   return tab_id.value_or(kInvalidTabId);
-}
-
-ScopedJavaLocalRef<jstring> UuidToJavaString(JNIEnv* env,
-                                             const base::Uuid& uuid) {
-  return ConvertUTF8ToJavaString(env, uuid.AsLowercaseString());
-}
-
-base::Uuid JavaStringToUuid(JNIEnv* env, JavaRef<jstring> j_uuid) {
-  return base::Uuid::ParseLowercase(ConvertJavaStringToUTF8(env, j_uuid));
 }
 
 EitherGroupID JavaSyncOrLocalGroupIdToEitherGroupId(

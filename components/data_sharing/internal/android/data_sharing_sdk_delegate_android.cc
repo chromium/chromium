@@ -6,11 +6,11 @@
 
 #include <stdint.h>
 
+#include <string>
 #include <vector>
 
 #include "base/android/callback_android.h"
 #include "base/android/jni_array.h"
-#include "base/android/jni_string.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
 #include "base/task/bind_post_task.h"
@@ -21,7 +21,6 @@
 #include "third_party/jni_zero/jni_zero.h"
 #include "url/android/gurl_android.h"
 
-using base::android::ConvertUTF8ToJavaString;
 using base::android::ToJavaByteArray;
 using jni_zero::AttachCurrentThread;
 

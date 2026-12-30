@@ -9,6 +9,7 @@
 #include <set>
 
 #include "base/android/jni_string.h"
+#include "base/containers/to_vector.h"
 #include "base/functional/callback.h"
 #include "base/memory/ptr_util.h"
 #include "base/notreached.h"
@@ -236,8 +237,8 @@ void MessagingBackendServiceBridge::HideInstantaneousMessage(
   }
 
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  java_ref_->hideInstantaneousMessage(env,
-                                      UuidSetToJavaStringSet(env, message_ids));
+  java_ref_->hideInstantaneousMessage(
+      env, base::ToVector(message_ids, &base::Uuid::AsLowercaseString));
 }
 
 }  // namespace collaboration::messaging::android

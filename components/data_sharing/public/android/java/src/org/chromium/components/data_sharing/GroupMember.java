@@ -47,11 +47,11 @@ public class GroupMember {
     @CalledByNative
     private static GroupMember createGroupMember(
             @JniType("GaiaId") GaiaId gaiaId,
-            String displayName,
-            String email,
+            @JniType("std::string") String displayName,
+            @JniType("std::string") String email,
             @MemberRole int role,
-            GURL avatarUrl,
-            String givenName) {
+            @JniType("GURL") GURL avatarUrl,
+            @JniType("std::string") String givenName) {
         return new GroupMember(gaiaId, displayName, email, role, avatarUrl, givenName);
     }
 

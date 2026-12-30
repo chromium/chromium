@@ -6,6 +6,7 @@ package org.chromium.components.data_sharing;
 
 import org.jni_zero.CalledByNative;
 import org.jni_zero.JNINamespace;
+import org.jni_zero.JniType;
 
 import org.chromium.build.annotations.NullMarked;
 
@@ -27,7 +28,9 @@ public class DataSharingNetworkResult {
 
     @CalledByNative
     private static DataSharingNetworkResult createDataSharingNetworkResult(
-            byte[] resultBytes, @NetworkLoaderStatus int status, int networkErrorCode) {
+            @JniType("std::string") byte[] resultBytes,
+            @NetworkLoaderStatus int status,
+            int networkErrorCode) {
         return new DataSharingNetworkResult(resultBytes, status, networkErrorCode);
     }
 }

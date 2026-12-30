@@ -5,8 +5,6 @@
 #ifndef COMPONENTS_COLLABORATION_INTERNAL_ANDROID_MESSAGING_CONVERSION_UTILS_H_
 #define COMPONENTS_COLLABORATION_INTERNAL_ANDROID_MESSAGING_CONVERSION_UTILS_H_
 
-#include <set>
-
 #include "components/collaboration/internal/messaging_jni_headers/ConversionUtils_shared_jni.h"
 #include "components/collaboration/public/messaging/activity_log.h"
 #include "components/collaboration/public/messaging/message.h"
@@ -31,10 +29,6 @@ PersistentMessagesToJava(JNIEnv* env,
 jni_zero::ScopedJavaLocalRef<JInstantMessage> InstantMessageToJava(
     JNIEnv* env,
     const InstantMessage& message);
-
-jni_zero::ScopedJavaLocalRef<JSet<jstring>> UuidSetToJavaStringSet(
-    JNIEnv* env,
-    const std::set<base::Uuid>& uuids);
 
 // Helper method to convert a ActivityLogItem C++ list to a
 // List<ActivityLogItem> Java object.

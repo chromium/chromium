@@ -8,6 +8,7 @@ import android.text.TextUtils;
 
 import org.jni_zero.CalledByNative;
 import org.jni_zero.JNINamespace;
+import org.jni_zero.JniType;
 
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
@@ -28,8 +29,6 @@ import org.chromium.components.tab_groups.TabGroupColorId;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Set;
-import java.util.TreeSet;
 
 /**
  * Helper class meant to be called by native. Used to create Java objects from C++ objects. Do not
@@ -40,17 +39,17 @@ import java.util.TreeSet;
 class ConversionUtils {
     @CalledByNative
     private static MessageAttribution createAttributionFrom(
-            String id,
-            String collaborationId,
+            @JniType("std::optional<std::string_view>") @Nullable String id,
+            @JniType("std::string") String collaborationId,
             @Nullable LocalTabGroupId localTabGroupId,
-            @Nullable String syncTabGroupId,
-            @Nullable String lastKnownTabGroupTitle,
+            @JniType("std::optional<std::string_view>") @Nullable String syncTabGroupId,
+            @JniType("std::optional<std::string_view>") @Nullable String lastKnownTabGroupTitle,
             @TabGroupColorId int lastKnownTabGroupColor,
             int localTabId,
-            @Nullable String syncTabId,
-            @Nullable String lastKnownTabTitle,
-            @Nullable String lastKnownTabUrl,
-            @Nullable String previousTabUrl,
+            @JniType("std::optional<std::string_view>") @Nullable String syncTabId,
+            @JniType("std::optional<std::string_view>") @Nullable String lastKnownTabTitle,
+            @JniType("std::optional<std::string_view>") @Nullable String lastKnownTabUrl,
+            @JniType("std::optional<std::string_view>") @Nullable String previousTabUrl,
             @Nullable GroupMember affectedUser,
             boolean affectedUserIsSelf,
             GroupMember triggeringUser,
@@ -115,7 +114,7 @@ class ConversionUtils {
             @CollaborationEvent int collaborationEvent,
             @InstantNotificationLevel int level,
             @InstantNotificationType int type,
-            String localizedMessage,
+            @JniType("std::u16string") String localizedMessage,
             List<MessageAttribution> attributions) {
         InstantMessage message = new InstantMessage();
         message.collaborationEvent = collaborationEvent;
@@ -125,16 +124,6 @@ class ConversionUtils {
         message.attributions = attributions;
 
         return message;
-    }
-
-    @CalledByNative
-    private static Set<String> createStringSet() {
-        return new TreeSet<>();
-    }
-
-    @CalledByNative
-    private static void addStringToStringSet(Set<String> set, String string) {
-        set.add(string);
     }
 
     @CalledByNative
@@ -156,9 +145,9 @@ class ConversionUtils {
     private static ActivityLogItem createActivityLogItemAndMaybeAddToList(
             @Nullable List<ActivityLogItem> list,
             @CollaborationEvent int collaborationEvent,
-            String titleText,
-            String descriptionText,
-            String timeDeltaText,
+            @JniType("std::u16string") String titleText,
+            @JniType("std::u16string") String descriptionText,
+            @JniType("std::u16string") String timeDeltaText,
             boolean showFavicon,
             @RecentActivityAction int action,
             MessageAttribution activityMetadata) {

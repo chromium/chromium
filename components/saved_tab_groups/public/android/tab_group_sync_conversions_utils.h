@@ -6,8 +6,8 @@
 #define COMPONENTS_SAVED_TAB_GROUPS_PUBLIC_ANDROID_TAB_GROUP_SYNC_CONVERSIONS_UTILS_H_
 
 #include <optional>
+#include <string>
 
-#include "base/uuid.h"
 #include "components/saved_tab_groups/public/conversion_utils_jni_headers/TabGroupSyncConversionsBridge_shared_jni.h"
 #include "components/saved_tab_groups/public/types.h"
 #include "third_party/jni_zero/jni_zero.h"
@@ -20,13 +20,6 @@ LocalTabID FromJavaTabId(int tab_id);
 // Converts a local tab ID in native to its Java counterpart. If tab ID isn't
 // present, -1 will be returned.
 int32_t ToJavaTabId(const std::optional<LocalTabID>& tab_id);
-
-// Converts a base::Uuid to a Java string.
-jni_zero::ScopedJavaLocalRef<jstring> UuidToJavaString(JNIEnv* env,
-                                                       const base::Uuid& uuid);
-
-// Converts a Java string to base::Uuid.
-base::Uuid JavaStringToUuid(JNIEnv* env, jni_zero::JavaRef<jstring> j_uuid);
 
 // Converts a Java sync or local group ID to EitherGroupID.
 EitherGroupID JavaSyncOrLocalGroupIdToEitherGroupId(

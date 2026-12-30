@@ -8,6 +8,7 @@ import androidx.annotation.VisibleForTesting;
 
 import org.jni_zero.CalledByNative;
 import org.jni_zero.JNINamespace;
+import org.jni_zero.JniType;
 
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.url.GURL;
@@ -26,7 +27,8 @@ public class TabPreview {
     }
 
     @CalledByNative
-    private static TabPreview createTabPreview(GURL gurl, String displayUrl) {
+    private static TabPreview createTabPreview(
+            @JniType("GURL") GURL gurl, @JniType("std::string") String displayUrl) {
         return new TabPreview(gurl, displayUrl);
     }
 }

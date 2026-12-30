@@ -6,6 +6,7 @@ package org.chromium.components.visited_url_ranking.url_grouping;
 
 import org.jni_zero.CalledByNative;
 import org.jni_zero.JNINamespace;
+import org.jni_zero.JniType;
 
 import org.chromium.build.annotations.NullMarked;
 
@@ -37,12 +38,12 @@ public class GroupSuggestion {
 
     @CalledByNative
     private static GroupSuggestion createGroupSuggestion(
-            int[] tabIds,
+            @JniType("std::vector<int32_t>") int[] tabIds,
             int suggestionId,
             int suggestionReason,
-            String suggestedName,
-            String promoHeader,
-            String promoContents) {
+            @JniType("std::u16string") String suggestedName,
+            @JniType("std::string") String promoHeader,
+            @JniType("std::string") String promoContents) {
         return new GroupSuggestion(
                 tabIds, suggestionId, suggestionReason, suggestedName, promoHeader, promoContents);
     }

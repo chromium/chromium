@@ -309,14 +309,16 @@ public class TabGroupSyncServiceImpl implements TabGroupSyncService {
     }
 
     @CalledByNative
-    private void onTabGroupRemovedWithSyncId(String syncId, @TriggerSource int triggerSource) {
+    private void onTabGroupRemovedWithSyncId(
+            @JniType("std::string") String syncId, @TriggerSource int triggerSource) {
         for (Observer observer : mObservers) {
             observer.onTabGroupRemoved(syncId, triggerSource);
         }
     }
 
     @CalledByNative
-    private void onTabGroupLocalIdChanged(String syncId, @Nullable LocalTabGroupId localId) {
+    private void onTabGroupLocalIdChanged(
+            @JniType("std::string") String syncId, @Nullable LocalTabGroupId localId) {
         for (Observer observer : mObservers) {
             observer.onTabGroupLocalIdChanged(syncId, localId);
         }
@@ -329,18 +331,20 @@ public class TabGroupSyncServiceImpl implements TabGroupSyncService {
         void removeGroupByLocalId(
                 long nativeTabGroupSyncServiceAndroid, LocalTabGroupId localTabGroupId);
 
-        void removeGroupBySyncId(long nativeTabGroupSyncServiceAndroid, String syncTabGroupId);
+        void removeGroupBySyncId(
+                long nativeTabGroupSyncServiceAndroid,
+                @JniType("std::string") String syncTabGroupId);
 
         void updateVisualData(
                 long nativeTabGroupSyncServiceAndroid,
                 LocalTabGroupId tabGroupId,
-                String title,
+                @JniType("std::u16string") String title,
                 int color);
 
         void makeTabGroupShared(
                 long nativeTabGroupSyncServiceAndroid,
                 LocalTabGroupId tabGroupId,
-                String collaborationId,
+                @JniType("std::string") String collaborationId,
                 @Nullable Callback<Boolean> tabGroupSharingCallback);
 
         void aboutToUnShareTabGroup(
@@ -355,16 +359,16 @@ public class TabGroupSyncServiceImpl implements TabGroupSyncService {
                 long nativeTabGroupSyncServiceAndroid,
                 LocalTabGroupId groupId,
                 int tabId,
-                String title,
-                GURL url,
+                @JniType("std::u16string") String title,
+                @JniType("GURL") GURL url,
                 int position);
 
         void updateTab(
                 long nativeTabGroupSyncServiceAndroid,
                 LocalTabGroupId groupId,
                 int tabId,
-                String title,
-                GURL url);
+                @JniType("std::u16string") String title,
+                @JniType("GURL") GURL url);
 
         void removeTab(long nativeTabGroupSyncServiceAndroid, LocalTabGroupId groupId, int tabId);
 
@@ -378,12 +382,13 @@ public class TabGroupSyncServiceImpl implements TabGroupSyncService {
                 long nativeTabGroupSyncServiceAndroid,
                 @Nullable LocalTabGroupId groupId,
                 int tabId,
-                String tabTitle);
+                @JniType("std::u16string") String tabTitle);
 
+        @JniType("std::vector<std::string>")
         String[] getAllGroupIds(long nativeTabGroupSyncServiceAndroid);
 
         SavedTabGroup getGroupBySyncGroupId(
-                long nativeTabGroupSyncServiceAndroid, String syncGroupId);
+                long nativeTabGroupSyncServiceAndroid, @JniType("std::string") String syncGroupId);
 
         SavedTabGroup getGroupByLocalGroupId(
                 long nativeTabGroupSyncServiceAndroid, LocalTabGroupId localGroupId);
@@ -395,7 +400,7 @@ public class TabGroupSyncServiceImpl implements TabGroupSyncService {
 
         void updateLocalTabGroupMapping(
                 long nativeTabGroupSyncServiceAndroid,
-                String syncId,
+                @JniType("std::string") String syncId,
                 LocalTabGroupId localId,
                 int openingSource);
 
@@ -405,15 +410,18 @@ public class TabGroupSyncServiceImpl implements TabGroupSyncService {
         void updateLocalTabId(
                 long nativeTabGroupSyncServiceAndroid,
                 LocalTabGroupId localGroupId,
-                String syncTabId,
+                @JniType("std::string") String syncTabId,
                 int localTabId);
 
-        boolean isRemoteDevice(long nativeTabGroupSyncServiceAndroid, String syncCacheGuid);
+        boolean isRemoteDevice(
+                long nativeTabGroupSyncServiceAndroid,
+                @JniType("std::string") String syncCacheGuid);
 
         boolean isSavedBridgeSyncing(long nativeTabGroupSyncServiceAndroid);
 
         boolean wasTabGroupClosedLocally(
-                long nativeTabGroupSyncServiceAndroid, String syncTabGroupId);
+                long nativeTabGroupSyncServiceAndroid,
+                @JniType("std::string") String syncTabGroupId);
 
         void recordTabGroupEvent(
                 long nativeTabGroupSyncServiceAndroid,
@@ -425,13 +433,14 @@ public class TabGroupSyncServiceImpl implements TabGroupSyncService {
 
         void updateArchivalStatus(
                 long nativeTabGroupSyncServiceAndroid,
-                String syncTabGroupId,
+                @JniType("std::string") String syncTabGroupId,
                 boolean archivalStatus);
 
         VersioningMessageController getVersioningMessageController(
                 long nativeTabGroupSyncServiceAndroid);
 
         void setCollaborationAvailableInFinderForTesting(
-                long nativeTabGroupSyncServiceAndroid, String collaborationId);
+                long nativeTabGroupSyncServiceAndroid,
+                @JniType("std::string") String collaborationId);
     }
 }

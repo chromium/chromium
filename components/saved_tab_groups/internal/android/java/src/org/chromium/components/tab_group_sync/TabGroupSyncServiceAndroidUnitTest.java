@@ -13,6 +13,7 @@ import android.os.Looper;
 
 import org.jni_zero.CalledByNative;
 import org.jni_zero.JNINamespace;
+import org.jni_zero.JniType;
 import org.junit.Assert;
 import org.mockito.ArgumentCaptor;
 
@@ -147,7 +148,7 @@ public class TabGroupSyncServiceAndroidUnitTest {
     }
 
     @CalledByNative
-    public void testRemoveGroupBySyncId(String uuid) {
+    public void testRemoveGroupBySyncId(@JniType("std::string") String uuid) {
         mService.removeGroup(uuid);
     }
 
@@ -157,7 +158,7 @@ public class TabGroupSyncServiceAndroidUnitTest {
     }
 
     @CalledByNative
-    public void testMakeTabGroupShared(String collaborationId) {
+    public void testMakeTabGroupShared(@JniType("std::string") String collaborationId) {
         mService.makeTabGroupShared(
                 LOCAL_TAB_GROUP_ID_1, collaborationId, /* tabGroupSharingCallback= */ null);
     }
@@ -242,7 +243,8 @@ public class TabGroupSyncServiceAndroidUnitTest {
     }
 
     @CalledByNative
-    public void testUpdateLocalTabGroupMapping(String syncId, LocalTabGroupId localId) {
+    public void testUpdateLocalTabGroupMapping(
+            @JniType("std::string") String syncId, LocalTabGroupId localId) {
         mService.updateLocalTabGroupMapping(syncId, localId, OpeningSource.AUTO_OPENED_FROM_SYNC);
     }
 
@@ -253,18 +255,23 @@ public class TabGroupSyncServiceAndroidUnitTest {
 
     @CalledByNative
     public void testUpdateLocalTabId(
-            LocalTabGroupId localTabGroupId, String syncTabId, int localTabId) {
+            LocalTabGroupId localTabGroupId,
+            @JniType("std::string") String syncTabId,
+            int localTabId) {
         mService.updateLocalTabId(localTabGroupId, syncTabId, localTabId);
     }
 
     @CalledByNative
     public void testOnTabSelected(
-            LocalTabGroupId localTabGroupId, int localTabId, String tabTitle) {
+            LocalTabGroupId localTabGroupId,
+            int localTabId,
+            @JniType("std::u16string_view") String tabTitle) {
         mService.onTabSelected(localTabGroupId, localTabId, tabTitle);
     }
 
     @CalledByNative
-    public void testUpdateArchivalStatus(String uuid, boolean archivalStatus) {
+    public void testUpdateArchivalStatus(
+            @JniType("std::string") String uuid, boolean archivalStatus) {
         mService.updateArchivalStatus(uuid, archivalStatus);
     }
 

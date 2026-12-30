@@ -27,7 +27,6 @@ import org.chromium.components.tab_groups.TabGroupColorId;
 import org.chromium.components.tab_groups.TabGroupId;
 import org.chromium.google_apis.gaia.GaiaId;
 
-import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -90,7 +89,7 @@ public class MessagingBackendServiceBridgeUnitTestCompanion {
             @JniType("collaboration::messaging::PersistentNotificationType")
                     @PersistentNotificationType
                     int type,
-            int[] expectedCollaborationEvents) {
+            @JniType("std::vector<int32_t>") int[] expectedCollaborationEvents) {
         List<PersistentMessage> messages = mService.getMessages(type);
         Assert.assertEquals(expectedCollaborationEvents.length, messages.size());
         for (int i = 0; i < expectedCollaborationEvents.length; ++i) {
@@ -101,11 +100,11 @@ public class MessagingBackendServiceBridgeUnitTestCompanion {
     @CalledByNative
     private void invokeGetMessagesForGroupAndVerify(
             LocalTabGroupId localGroupId,
-            @Nullable String syncId,
+            @JniType("std::optional<std::string_view>") @Nullable String syncId,
             @JniType("collaboration::messaging::PersistentNotificationType")
                     @PersistentNotificationType
                     int type,
-            int[] expectedCollaborationEvents) {
+            @JniType("std::vector<int32_t>") int[] expectedCollaborationEvents) {
         EitherId.EitherGroupId groupId;
         if (syncId == null) {
             groupId = EitherId.EitherGroupId.createLocalId(localGroupId);
@@ -121,18 +120,18 @@ public class MessagingBackendServiceBridgeUnitTestCompanion {
 
     @CalledByNative
     private void invokeClearDirtyTabMessagesForGroupAndVerify(
-            LocalTabGroupId localGroupId, @Nullable String collaborationId) {
+            LocalTabGroupId localGroupId, @JniType("std::string") String collaborationId) {
         mService.clearDirtyTabMessagesForGroup(collaborationId);
     }
 
     @CalledByNative
     private void invokeGetMessagesForTabAndVerify(
             int localTabId,
-            @Nullable String syncId,
+            @JniType("std::optional<std::string_view>") @Nullable String syncId,
             @JniType("collaboration::messaging::PersistentNotificationType")
                     @PersistentNotificationType
                     int type,
-            int[] expectedCollaborationEvents) {
+            @JniType("std::vector<int32_t>") int[] expectedCollaborationEvents) {
         EitherId.EitherTabId tabId;
         if (syncId == null) {
             tabId = EitherId.EitherTabId.createLocalId(localTabId);
@@ -239,14 +238,16 @@ public class MessagingBackendServiceBridgeUnitTestCompanion {
     }
 
     @CalledByNative
-    private void verifyHideInstantMessageCalledWithIds(String[] expectedIdsArray) {
+    private void verifyHideInstantMessageCalledWithIds(
+            @JniType("std::vector<std::string>") List<String> expectedIds) {
         verify(mInstantMessageDelegate)
                 .hideInstantaneousMessage(mHideInstantMessageIdsCaptor.capture());
         Set<String> actualIds = mHideInstantMessageIdsCaptor.getValue();
         Assert.assertEquals(
-                "Number of hidden IDs does not match", expectedIdsArray.length, actualIds.size());
-        // Convert String[] to Set<String> for proper comparison, as order doesn't matter in Set.
-        Set<String> expectedIdsSet = new HashSet<>(Arrays.asList(expectedIdsArray));
+                "Number of hidden IDs does not match", expectedIds.size(), actualIds.size());
+        // Convert List<String> to Set<String> for proper comparison, as order doesn't matter in
+        // Set.
+        Set<String> expectedIdsSet = new HashSet<>(expectedIds);
         Assert.assertEquals("Hidden message IDs do not match", expectedIdsSet, actualIds);
     }
 

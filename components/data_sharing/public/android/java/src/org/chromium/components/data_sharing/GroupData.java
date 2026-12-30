@@ -6,6 +6,7 @@ package org.chromium.components.data_sharing;
 
 import org.jni_zero.CalledByNative;
 import org.jni_zero.JNINamespace;
+import org.jni_zero.JniType;
 
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
@@ -32,10 +33,10 @@ public class GroupData {
 
     @CalledByNative
     private static GroupData createGroupData(
-            String groupId,
-            String displayName,
-            GroupMember @Nullable [] members,
-            String accessToken) {
+            @JniType("std::string") String groupId,
+            @JniType("std::string") String displayName,
+            @JniType("std::vector") GroupMember[] members,
+            @JniType("std::string") String accessToken) {
         return new GroupData(groupId, displayName, members, accessToken);
     }
 }

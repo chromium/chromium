@@ -6,6 +6,7 @@ package org.chromium.components.data_sharing;
 
 import org.jni_zero.CalledByNative;
 import org.jni_zero.JNINamespace;
+import org.jni_zero.JniType;
 
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
@@ -33,7 +34,9 @@ public class GroupToken {
     }
 
     @CalledByNative
-    private static GroupToken createGroupToken(String collaborationId, String accessToken) {
+    private static GroupToken createGroupToken(
+            @JniType("std::string") String collaborationId,
+            @JniType("std::string") String accessToken) {
         return new GroupToken(collaborationId, accessToken);
     }
 }

@@ -4,7 +4,6 @@
 
 #include "components/data_sharing/internal/android/data_sharing_conversion_bridge.h"
 
-#include "base/android/jni_string.h"
 #include "components/data_sharing/public/android/conversion_utils.h"
 #include "components/data_sharing/public/group_data.h"
 #include "third_party/jni_zero/jni_zero.h"
@@ -13,7 +12,6 @@
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "components/data_sharing/internal/jni_headers/DataSharingConversionBridge_jni.h"
 
-using base::android::ConvertUTF8ToJavaString;
 using jni_zero::ScopedJavaLocalRef;
 
 namespace data_sharing {

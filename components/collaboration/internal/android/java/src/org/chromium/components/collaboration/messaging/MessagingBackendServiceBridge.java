@@ -20,7 +20,7 @@ import org.chromium.components.tab_group_sync.LocalTabGroupId;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
-import java.util.Set;
+import java.util.TreeSet;
 
 /** Implementation of {@link MessagingBackendService} that connects to the native counterpart. */
 @JNINamespace("collaboration::messaging::android")
@@ -193,11 +193,13 @@ import java.util.Set;
     }
 
     @CalledByNative
-    private void hideInstantaneousMessage(Set<String> messageIds) {
+    private void hideInstantaneousMessage(
+            @JniType("std::vector<std::string>") List<String> messageIds) {
         if (mInstantMessageDelegate == null) {
             return;
         }
-        mInstantMessageDelegate.hideInstantaneousMessage(messageIds);
+        // Use TreeSet to preserve sorted-set semantics; jni_zero only converts to List/Collection.
+        mInstantMessageDelegate.hideInstantaneousMessage(new TreeSet<>(messageIds));
     }
 
     @NativeMethods

@@ -44,15 +44,15 @@ public class TabGroupSyncConversionsBridge {
 
     @CalledByNative
     private static SavedTabGroup createGroup(
-            String syncId,
+            @JniType("std::string") String syncId,
             LocalTabGroupId localId,
-            String title,
+            @JniType("std::u16string") String title,
             int color,
             long creationTimeMs,
             long updateTimeMs,
-            String creatorCacheGuid,
-            String lastUpdaterCacheGuid,
-            String collaborationId,
+            @JniType("std::string") String creatorCacheGuid,
+            @JniType("std::string") String lastUpdaterCacheGuid,
+            @JniType("std::optional<std::string_view>") @Nullable String collaborationId,
             long archivalTimeMs) {
         SavedTabGroup group = new SavedTabGroup();
         group.syncId = syncId;
@@ -71,16 +71,16 @@ public class TabGroupSyncConversionsBridge {
 
     @CalledByNative
     private static SavedTabGroupTab createTabAndMaybeAddToGroup(
-            String syncId,
+            @JniType("std::string") String syncId,
             int localId,
-            String syncGroupId,
+            @JniType("std::string") String syncGroupId,
             int position,
-            GURL url,
-            String title,
+            @JniType("GURL") GURL url,
+            @JniType("std::u16string") String title,
             long creationTimeMs,
             long updateTimeMs,
-            String creatorCacheGuid,
-            String lastUpdaterCacheGuid,
+            @JniType("std::string") String creatorCacheGuid,
+            @JniType("std::string") String lastUpdaterCacheGuid,
             SavedTabGroup group) {
         SavedTabGroupTab tab = new SavedTabGroupTab();
         tab.syncId = syncId;
@@ -118,9 +118,13 @@ public class TabGroupSyncConversionsBridge {
         void updateVisualData(
                 long groupPtr,
                 @Nullable LocalTabGroupId localId,
-                @Nullable String title,
+                @JniType("std::optional<std::u16string>") @Nullable String title,
                 int color);
 
-        void addTab(long groupPtr, int tabId, @Nullable String title, @Nullable GURL url);
+        void addTab(
+                long groupPtr,
+                int tabId,
+                @JniType("std::u16string") @Nullable String title,
+                @JniType("GURL") @Nullable GURL url);
     }
 }
