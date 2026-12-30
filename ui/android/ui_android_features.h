@@ -94,6 +94,11 @@ UI_ANDROID_EXPORT BASE_DECLARE_FEATURE(kDragDropRequiresUriPermissions);
 // current app's UID before calling it and validates returned URIs.
 UI_ANDROID_EXPORT BASE_DECLARE_FEATURE(kDropDataProviderOwnershipCheck);
 
+// Kill switch that draws EdgeToEdgeBaseLayout inset regions into separate
+// RenderNodes on hardware-accelerated canvases so Android HWUI can preserve
+// transparent region hints for the layout's interior.
+UI_ANDROID_EXPORT BASE_DECLARE_FEATURE(kEdgeToEdgeUseRenderNode);
+
 // Whether to read ClipDescription.hasContentUri().
 UI_ANDROID_EXPORT BASE_DECLARE_FEATURE(kHasContentUri);
 

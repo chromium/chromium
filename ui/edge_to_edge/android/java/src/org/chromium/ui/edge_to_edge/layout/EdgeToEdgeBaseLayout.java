@@ -11,6 +11,7 @@ import android.graphics.Paint;
 import android.graphics.PorterDuff.Mode;
 import android.graphics.PorterDuffXfermode;
 import android.graphics.Rect;
+import android.graphics.RenderNode;
 import android.util.AttributeSet;
 import android.widget.FrameLayout;
 
@@ -22,6 +23,8 @@ import org.chromium.base.Log;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.ui.UiSwitches;
+import org.chromium.ui.base.UiAndroidFeatureMap;
+import org.chromium.ui.base.UiAndroidFeatures;
 import org.chromium.ui.insets.WindowInsetsUtils;
 
 /**
@@ -31,6 +34,12 @@ import org.chromium.ui.insets.WindowInsetsUtils;
  * <p>The layout paints the status / navigation bar color according to settings; the layout paints
  * the display cutout black. When display cutout overlaps with the status bar, the display cutout
  * paint will be ignored.
+ *
+ * <p>When {@code EdgeToEdgeUseRenderNode} is enabled on a hardware-accelerated canvas, each inset
+ * region is drawn into its own {@link RenderNode} sized to that rect, keeping direct draw commands
+ * out of this layout's display list. Android HWUI treats any view with direct draw commands as
+ * potentially covering its entire bounds, which would prevent SurfaceFlinger from receiving a
+ * transparent region hint for the interior of this full-window layout (e.g. over a SurfaceView).
  *
  * <p>This layout is meant to be used when the activity is drawing under the system insets.
  */
@@ -59,6 +68,16 @@ public class EdgeToEdgeBaseLayout extends FrameLayout {
     private final Paint mNavBarDividerPaint = new Paint();
     private final Paint mDisplayCutoutPaint = new Paint();
 
+    private final RenderNode mStatusBarNode = new RenderNode("StatusBar");
+    private final RenderNode mCaptionBarNode = new RenderNode("CaptionBar");
+    private final RenderNode mNavBarNode = new RenderNode("NavBar");
+    private final RenderNode mNavBarDividerNode = new RenderNode("NavBarDivider");
+    private final RenderNode mCutoutTopNode = new RenderNode("CutoutTop");
+    private final RenderNode mCutoutLeftNode = new RenderNode("CutoutLeft");
+    private final RenderNode mCutoutRightNode = new RenderNode("CutoutRight");
+    private final RenderNode mStatusBarDebugNode = new RenderNode("StatusBarDebug");
+    private final RenderNode mNavBarDebugNode = new RenderNode("NavBarDebug");
+
     private boolean mEnableExtraEdgeToEdgeLogging;
 
     private Insets mStatusBarInsets = Insets.NONE;
@@ -84,21 +103,36 @@ public class EdgeToEdgeBaseLayout extends FrameLayout {
 
     @Override
     public void onDraw(Canvas canvas) {
+        // Read once per draw so that all rects in a frame use the same path. If the FeatureList is
+        // not initialized yet (e.g. early in the first run), this returns the native default value.
+        boolean useRenderNodes =
+                canvas.isHardwareAccelerated()
+                        && UiAndroidFeatureMap.isEnabled(
+                                UiAndroidFeatures.EDGE_TO_EDGE_USE_RENDER_NODE);
+
         // Draw colors over its padding.
-        colorRectOnDraw(canvas, mStatusBarRect, mStatusBarPaint);
+        colorRectOnDraw(canvas, mStatusBarRect, mStatusBarPaint, mStatusBarNode, useRenderNodes);
         // Reuse the status bar color for the caption bar color.
-        colorRectOnDraw(canvas, mCaptionBarRect, mStatusBarPaint);
-        colorRectOnDraw(canvas, mNavBarRect, mNavBarPaint);
-        colorRectOnDraw(canvas, mCutoutRectTop, mDisplayCutoutPaint);
-        colorRectOnDraw(canvas, mCutoutRectLeft, mDisplayCutoutPaint);
-        colorRectOnDraw(canvas, mCutoutRectRight, mDisplayCutoutPaint);
-        if (!mNavBarDividerRect.isEmpty() && mNavBarDividerPaint.getAlpha() > 0) {
-            colorRectOnDraw(canvas, mNavBarDividerRect, mNavBarDividerPaint);
-        }
+        colorRectOnDraw(canvas, mCaptionBarRect, mStatusBarPaint, mCaptionBarNode, useRenderNodes);
+        colorRectOnDraw(canvas, mNavBarRect, mNavBarPaint, mNavBarNode, useRenderNodes);
+        colorRectOnDraw(
+                canvas, mCutoutRectTop, mDisplayCutoutPaint, mCutoutTopNode, useRenderNodes);
+        colorRectOnDraw(
+                canvas, mCutoutRectLeft, mDisplayCutoutPaint, mCutoutLeftNode, useRenderNodes);
+        colorRectOnDraw(
+                canvas, mCutoutRectRight, mDisplayCutoutPaint, mCutoutRightNode, useRenderNodes);
+        colorRectOnDraw(
+                canvas,
+                mNavBarDividerRect,
+                mNavBarDividerPaint,
+                mNavBarDividerNode,
+                useRenderNodes);
 
         if (isDebugging()) {
-            colorRectOnDraw(canvas, mStatusBarRectDebug, mDebugPaint);
-            colorRectOnDraw(canvas, mNavBarRectDebug, mDebugPaint);
+            colorRectOnDraw(
+                    canvas, mStatusBarRectDebug, mDebugPaint, mStatusBarDebugNode, useRenderNodes);
+            colorRectOnDraw(
+                    canvas, mNavBarRectDebug, mDebugPaint, mNavBarDebugNode, useRenderNodes);
         }
 
         if (mEnableExtraEdgeToEdgeLogging) emitExtraEdgeToEdgeLogs();
@@ -224,8 +258,20 @@ public class EdgeToEdgeBaseLayout extends FrameLayout {
         invalidate();
     }
 
-    private static void colorRectOnDraw(Canvas canvas, Rect rect, Paint paint) {
-        if (rect.isEmpty()) return;
+    private static void colorRectOnDraw(
+            Canvas canvas, Rect rect, Paint paint, RenderNode node, boolean useRenderNodes) {
+        // All paints use SRC_OVER blending, so a fully transparent fill is a no-op.
+        if (rect.isEmpty() || paint.getAlpha() == 0) return;
+
+        if (useRenderNodes) {
+            node.setPosition(rect);
+            node.beginRecording().drawPaint(paint);
+            node.endRecording();
+            canvas.drawRenderNode(node);
+            return;
+        }
+
+        // Fallback path for software canvases (e.g. bitmap draws) or when the feature is disabled.
         canvas.save();
         canvas.clipRect(rect);
         canvas.drawPaint(paint);

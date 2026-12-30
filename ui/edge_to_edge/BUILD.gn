@@ -28,6 +28,7 @@ android_library("java") {
     "//build/android:build_java",
     "//third_party/androidx:androidx_annotation_annotation_java",
     "//third_party/androidx:androidx_core_core_java",
+    "//ui/android:ui_android_features_java",
     "//ui/android:ui_no_recycler_view_java",
     "//ui/android:ui_utils_java",
   ]

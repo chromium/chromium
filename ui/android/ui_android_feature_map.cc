@@ -38,6 +38,7 @@ const base::Feature* const kFeaturesExposedToJava[] = {
     &ui::kDisablePhotoPickerForVideoCapture,
     &ui::kDragDropRequiresUriPermissions,
     &ui::kDropDataProviderOwnershipCheck,
+    &ui::kEdgeToEdgeUseRenderNode,
     &ui::kHasContentUri,
     &ui::kMaximumWindowForGestureNavDetection,
     &ui::kPointerLockMouseDensityCompensation,
