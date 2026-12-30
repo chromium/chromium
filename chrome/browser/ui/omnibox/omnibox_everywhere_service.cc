@@ -10,6 +10,7 @@
 
 #include "base/feature_list.h"
 #include "base/files/file_path.h"
+#include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
 #include "build/build_config.h"
 #include "chrome/browser/browser_process.h"
@@ -476,14 +477,32 @@ void OmniboxEverywhereService::OpenQueryUrl(
     ui::PageTransition transition,
     const std::string& extra_headers,
     base::OnceCallback<void(content::NavigationHandle&)>
-        navigation_handle_callback) {
-  if (ShouldOpenQueryInNewWindow(disposition)) {
+        navigation_handle_callback,
+    bool force_new_window) {
+  // The navigation handle callback only runs once the navigation has started,
+  // which is what counts as a completed query.
+  auto on_navigation_started = base::BindOnce(
+      &OmniboxEverywhereService::OnQueryNavigationStarted,
+      weak_factory_.GetWeakPtr(), std::move(navigation_handle_callback));
+  if (force_new_window || ShouldOpenQueryInNewWindow(disposition)) {
     OpenUrlInNewWindow(url, transition, extra_headers,
-                       std::move(navigation_handle_callback));
+                       std::move(on_navigation_started));
     return;
   }
   OpenUrl(url, disposition, transition, extra_headers,
-          std::move(navigation_handle_callback));
+          std::move(on_navigation_started));
+}
+
+void OmniboxEverywhereService::OnQueryNavigationStarted(
+    base::OnceCallback<void(content::NavigationHandle&)>
+        navigation_handle_callback,
+    content::NavigationHandle& handle) {
+  if (navigation_handle_callback) {
+    std::move(navigation_handle_callback).Run(handle);
+  }
+  if (controller()) {
+    controller()->OnQueryCompleted();
+  }
 }
 
 // static

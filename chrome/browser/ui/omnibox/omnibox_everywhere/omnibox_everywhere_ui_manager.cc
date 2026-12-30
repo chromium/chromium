@@ -11,6 +11,7 @@
 
 #include "base/auto_reset.h"
 #include "base/check.h"
+#include "base/containers/enum_set.h"
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
@@ -37,6 +38,7 @@
 #include "chrome/browser/ui/omnibox/omnibox_everywhere/omnibox_everywhere_icon.h"
 #include "chrome/browser/ui/omnibox/omnibox_everywhere/omnibox_everywhere_prefs.h"
 #include "chrome/browser/ui/omnibox/omnibox_everywhere/omnibox_everywhere_region_select_overlay.h"
+#include "chrome/browser/ui/omnibox/omnibox_everywhere/omnibox_everywhere_taskbar_pin_controller.h"
 #include "chrome/browser/ui/omnibox/omnibox_everywhere/omnibox_everywhere_widget_delegate.h"
 #include "chrome/browser/ui/omnibox/omnibox_everywhere_service.h"
 #include "chrome/browser/ui/omnibox/omnibox_everywhere_service_factory.h"
@@ -474,10 +476,15 @@ void OmniboxEverywhereUIManager::OnStartMenuShortcutChecked(
   // AUMID, so it stays pinnable; only later widgets are covered.
   if (!shortcut_exists) {
     DisableTaskbarPinning();
+    start_menu_shortcut_ready_ = false;
     // Reset so that transient failures can be retried on the next widget.
     start_menu_shortcut_requested_ = false;
   } else {
     taskbar_pinning_disabled_ = false;
+    start_menu_shortcut_ready_ = true;
+    if (!is_closing_ && IsVisible() && !is_demoted_) {
+      MaybeCheckTaskbarPinEligibility();
+    }
   }
 }
 #endif  // BUILDFLAG(IS_WIN)
@@ -496,7 +503,8 @@ void OmniboxEverywhereUIManager::ShowForProfile(Profile* profile,
   // (starting a new FRE session) at the same position, which opens it on the
   // current desktop. Leave it alone while a dialog is open, since recreating it
   // would dismiss the dialog.
-  if (widget_ && profile_ == profile && !HasOpenModalDialog() &&
+  if (widget_ && profile_ == profile &&
+      !HasOpenModalDialog({Modal::kTaskbarPin}) &&
       !is_on_current_virtual_desktop_.Run(
           views::HWNDForWidget(widget_.get()))) {
     widget_bounds = widget_->GetRestoredBounds();
@@ -797,7 +805,9 @@ void OmniboxEverywhereUIManager::ActivateAndFocus() {
     return;
   }
 
-  is_demoted_ = false;
+  if (std::exchange(is_demoted_, false) || !widget_->IsVisible()) {
+    MaybeCheckTaskbarPinEligibility();
+  }
   // `FocusInput()` sends an async Mojo IPC to switch the WebUI out of the
   // collapsed state (`isActive_` / `isExpanded_`). Dispatch it before
   // `Restore()` and `Show()` so the renderer isn't racing Windows painting the
@@ -900,7 +910,7 @@ void OmniboxEverywhereUIManager::CancelOpenModalDialogs() {
   if (OmniboxEverywhereUI* ui = GetOmniboxEverywhereUI()) {
     ui->CancelTransientUi();
   }
-  hotkey_dropdown_deactivation_task_.Cancel();
+  modal_closed_deactivation_task_.Cancel();
   open_modals_.Clear();
   UpdateModalInteractionState();
 }
@@ -924,6 +934,23 @@ void OmniboxEverywhereUIManager::EndFreSession() {
     if (service->fre_controller()) {
       service->fre_controller()->EndSession();
     }
+  }
+}
+
+void OmniboxEverywhereUIManager::EndTaskbarPinSession() {
+  if (taskbar_pin_controller_) {
+    taskbar_pin_controller_->EndSession();
+  }
+}
+
+void OmniboxEverywhereUIManager::MaybeCheckTaskbarPinEligibility() {
+#if BUILDFLAG(IS_WIN)
+  if (!start_menu_shortcut_ready_ || taskbar_pinning_disabled_) {
+    return;
+  }
+#endif
+  if (taskbar_pin_controller_) {
+    taskbar_pin_controller_->MaybeCheckEligibility();
   }
 }
 
@@ -970,6 +997,7 @@ void OmniboxEverywhereUIManager::Close() {
     ApplyPendingAutoResize();
   }
   EndFreSession();
+  EndTaskbarPinSession();
   ReleaseKeepAlives();
 }
 
@@ -977,13 +1005,14 @@ void OmniboxEverywhereUIManager::Demote() {
   window_drag_controller_.Reset();
   CancelTransientUiState();
   if (!widget_ || !widget_->IsVisible() || is_demoted_ ||
-      HasOpenModalDialog()) {
+      HasOpenModalDialog({Modal::kTaskbarPin})) {
     return;
   }
   is_demoted_ = true;
   if (auto* ui = GetOmniboxEverywhereUI()) {
     ui->OnDemoted();
   }
+  EndTaskbarPinSession();
   EndLensPromo();
   widget_->SetZOrderLevel(ui::ZOrderLevel::kNormal);
   // Deactivate only if the widget is currently active to avoid deactivating
@@ -1016,6 +1045,7 @@ void OmniboxEverywhereUIManager::Minimize() {
     if (auto* ui = GetOmniboxEverywhereUI()) {
       ui->OnDemoted();
     }
+    EndTaskbarPinSession();
     EndLensPromo();
   }
   widget_->Minimize();
@@ -1067,12 +1097,13 @@ void OmniboxEverywhereUIManager::DestroyWidgetAndWebContents() {
   draggable_region_.reset();
   browser_collection_observation_.Reset();
   EndFreSession();
+  EndTaskbarPinSession();
   ReleaseKeepAlives();
 }
 
 void OmniboxEverywhereUIManager::CancelPendingDeactivation() {
   deactivation_task_.Cancel();
-  hotkey_dropdown_deactivation_task_.Cancel();
+  modal_closed_deactivation_task_.Cancel();
   pending_dismissal_timer_.Stop();
   is_drag_over_web_contents_ = false;
 }
@@ -1102,8 +1133,9 @@ bool OmniboxEverywhereUIManager::IsActive() const {
          !is_demoted_;
 }
 
-bool OmniboxEverywhereUIManager::HasOpenModalDialog() const {
-  return !open_modals_.empty() || region_select_overlay_ != nullptr;
+bool OmniboxEverywhereUIManager::HasOpenModalDialog(ModalSet excluded) const {
+  return !base::Difference(open_modals_, excluded).empty() ||
+         region_select_overlay_ != nullptr;
 }
 
 bool OmniboxEverywhereUIManager::IsScreenshareCaptureInProgress() const {
@@ -1128,8 +1160,8 @@ void OmniboxEverywhereUIManager::OnWidgetActivationChanged(
   if (active) {
     CancelPendingDeactivation();
     const bool was_demoted = std::exchange(is_demoted_, false);
-    if (!HasOpenModalDialog() && !context_menu_controller_->IsOpen() &&
-        web_contents()) {
+    if (!HasOpenModalDialog({Modal::kTaskbarPin}) &&
+        !context_menu_controller_->IsOpen() && web_contents()) {
       web_contents()->Focus();
 #if BUILDFLAG(IS_WIN)
       // Taskbar and Alt+Tab activation should focus the input like an
@@ -1146,6 +1178,7 @@ void OmniboxEverywhereUIManager::OnWidgetActivationChanged(
     }
     if (was_demoted) {
       MaybeShowLensPromo();
+      MaybeCheckTaskbarPinEligibility();
     }
     return;
   }
@@ -1173,6 +1206,7 @@ void OmniboxEverywhereUIManager::OnWidgetShowStateChanged(
     ApplyPendingAutoResize();
     if (std::exchange(is_demoted_, false)) {
       MaybeShowLensPromo();
+      MaybeCheckTaskbarPinEligibility();
     }
     return;
   }
@@ -1181,6 +1215,7 @@ void OmniboxEverywhereUIManager::OnWidgetShowStateChanged(
     if (auto* ui = GetOmniboxEverywhereUI()) {
       ui->OnDemoted();
     }
+    EndTaskbarPinSession();
     EndLensPromo();
   }
   if (prefs::IsEphemeralModelEnabled() && !HasOpenModalDialog()) {
@@ -1411,7 +1446,7 @@ void OmniboxEverywhereUIManager::OnDrivePickerClosed() {
 }
 
 void OmniboxEverywhereUIManager::OnHotkeyDropdownOpened() {
-  hotkey_dropdown_deactivation_task_.Cancel();
+  modal_closed_deactivation_task_.Cancel();
   SetModalOpen(Modal::kHotkeyDropdown, true);
 }
 
@@ -1419,14 +1454,43 @@ void OmniboxEverywhereUIManager::OnHotkeyDropdownClosed() {
   SetModalOpen(Modal::kHotkeyDropdown, false);
   // Delay check by a tick to allow native window activation to settle if widget
   // was reactivated.
-  hotkey_dropdown_deactivation_task_.Reset(base::BindOnce(
-      &OmniboxEverywhereUIManager::CheckDeactivationAfterHotkeyDropdownClosed,
+  modal_closed_deactivation_task_.Reset(base::BindOnce(
+      &OmniboxEverywhereUIManager::CheckDeactivationAfterModalClosed,
       weak_factory_.GetWeakPtr()));
   base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
-      FROM_HERE, hotkey_dropdown_deactivation_task_.callback());
+      FROM_HERE, modal_closed_deactivation_task_.callback());
 }
 
-void OmniboxEverywhereUIManager::CheckDeactivationAfterHotkeyDropdownClosed() {
+void OmniboxEverywhereUIManager::SetTaskbarPinModalOpen(bool open) {
+  if (open) {
+    CancelPendingDeactivation();
+    SetModalOpen(Modal::kTaskbarPin, true);
+    return;
+  }
+  // Close and teardown clear `open_modals_` before ending the pin session; skip
+  // scheduling a redundant deactivation check when the modal is already gone.
+  if (!open_modals_.Has(Modal::kTaskbarPin)) {
+    return;
+  }
+  SetModalOpen(Modal::kTaskbarPin, false);
+  // Delay check by a tick to allow native window activation to settle.
+  modal_closed_deactivation_task_.Reset(base::BindOnce(
+      &OmniboxEverywhereUIManager::CheckDeactivationAfterModalClosed,
+      weak_factory_.GetWeakPtr()));
+  base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
+      FROM_HERE, modal_closed_deactivation_task_.callback());
+}
+
+void OmniboxEverywhereUIManager::OnTaskbarPinSucceeded() {
+  modal_closed_deactivation_task_.Cancel();
+  SetModalOpen(Modal::kTaskbarPin, false);
+  if (!is_closing_ && IsVisible() && !HasOpenModalDialog() &&
+      !context_menu_controller_->IsOpen()) {
+    ActivateAndFocus();
+  }
+}
+
+void OmniboxEverywhereUIManager::CheckDeactivationAfterModalClosed() {
   if (widget_ && !widget_->IsActive() && !HasOpenModalDialog() &&
       !context_menu_controller_->IsOpen()) {
     HandleWidgetDeactivated();
@@ -1679,11 +1743,9 @@ void OmniboxEverywhereUIManager::SetModalOpen(Modal modal, bool open) {
 }
 
 void OmniboxEverywhereUIManager::UpdateModalInteractionState() {
-  // Unlike external modal dialogs, the hotkey dropdown is rendered inside the
-  // WebUI and requires input events to remain enabled.
-  ModalSet input_blocking_modals = open_modals_;
-  input_blocking_modals.Remove(Modal::kHotkeyDropdown);
-  if (!input_blocking_modals.empty() || region_select_overlay_ != nullptr) {
+  // Unlike external modal dialogs, the hotkey dropdown and taskbar pin nudge
+  // remain interactive inside the WebUI while their external UI is open.
+  if (HasOpenModalDialog({Modal::kHotkeyDropdown, Modal::kTaskbarPin})) {
     if (!scoped_ignore_input_events_ && web_contents()) {
       scoped_ignore_input_events_ =
           web_contents()->IgnoreInputEvents(std::nullopt);
@@ -1770,7 +1832,8 @@ views::Widget* OmniboxEverywhereUIManager::GetWindowDragWidget() {
 }
 
 bool OmniboxEverywhereUIManager::CanStartWindowDrag() const {
-  return !HasOpenModalDialog() && !context_menu_controller_->IsOpen();
+  return !HasOpenModalDialog({Modal::kTaskbarPin}) &&
+         !context_menu_controller_->IsOpen();
 }
 
 bool OmniboxEverywhereUIManager::IsWindowDragging() const {

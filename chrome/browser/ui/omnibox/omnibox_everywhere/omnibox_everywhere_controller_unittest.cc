@@ -9,6 +9,8 @@
 #include "base/command_line.h"
 #include "base/files/file_util.h"
 #include "base/files/scoped_temp_dir.h"
+#include "base/functional/bind.h"
+#include "base/functional/callback.h"
 #include "base/functional/callback_helpers.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/run_until.h"
@@ -51,9 +53,13 @@
 #include "components/search_engines/template_url.h"
 #include "components/search_engines/template_url_data.h"
 #include "components/search_engines/template_url_service.h"
+#include "content/public/test/mock_navigation_handle.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/skia/include/core/SkBitmap.h"
+#include "ui/base/mojom/window_open_disposition.mojom-shared.h"
+#include "ui/base/page_transition_types.h"
 #include "ui/views/test/widget_activation_waiter.h"
+#include "url/gurl.h"
 
 #if BUILDFLAG(IS_WIN)
 #include "base/base_paths_win.h"
@@ -141,6 +147,45 @@ class FakeProfileManagerWithSearchUtil : public FakeProfileManager {
   }
 };
 #endif
+
+class FakeQueryService : public OmniboxEverywhereService {
+ public:
+  using OmniboxEverywhereService::OmniboxEverywhereService;
+
+  // OmniboxEverywhereService:
+  void OpenUrl(const GURL& url,
+               ui::mojom::WindowOpenDisposition disposition,
+               ui::PageTransition transition,
+               const std::string& extra_headers,
+               base::OnceCallback<void(content::NavigationHandle&)>
+                   navigation_handle_callback) override {
+    opened_in_new_window_ = false;
+    captured_callback_ = std::move(navigation_handle_callback);
+  }
+
+  void OpenUrlInNewWindow(const GURL& url,
+                          ui::PageTransition transition,
+                          const std::string& extra_headers,
+                          base::OnceCallback<void(content::NavigationHandle&)>
+                              navigation_handle_callback) override {
+    opened_in_new_window_ = true;
+    captured_callback_ = std::move(navigation_handle_callback);
+  }
+
+  bool opened_in_new_window() const { return opened_in_new_window_; }
+
+  void ResetNavigationCallback() { captured_callback_.Reset(); }
+
+  void StartNavigation() {
+    ASSERT_TRUE(captured_callback_);
+    content::MockNavigationHandle handle;
+    std::move(captured_callback_).Run(handle);
+  }
+
+ private:
+  bool opened_in_new_window_ = false;
+  base::OnceCallback<void(content::NavigationHandle&)> captured_callback_;
+};
 
 }  // namespace
 
@@ -1884,4 +1929,67 @@ TEST_F(OmniboxEverywhereControllerTest, SearchEngineIconFollowsTargetProfile) {
             BUILDFLAG(GOOGLE_CHROME_BRANDING)
                 ? omnibox_everywhere::SearchEngineIcon::kGoogle
                 : omnibox_everywhere::SearchEngineIcon::kGeneric);
+}
+
+TEST_F(OmniboxEverywhereControllerTest, TaskbarPinControllerWiring) {
+  TestingPrefServiceSimple* local_state =
+      TestingBrowserProcess::GetGlobal()->GetTestingLocalState();
+  local_state->SetBoolean(
+      omnibox_everywhere::prefs::kOmniboxEverywhereEphemeralModel, false);
+
+  omnibox_everywhere::OmniboxEverywhereController controller;
+  EXPECT_EQ(BUILDFLAG(IS_WIN), controller.taskbar_pin_controller() != nullptr);
+  controller.OnQueryCompleted();
+  EXPECT_EQ(BUILDFLAG(IS_WIN) ? 1 : 0,
+            local_state->GetInteger(
+                omnibox_everywhere::prefs::kTaskbarPinNudgeQueryCount));
+}
+
+TEST_F(OmniboxEverywhereGlobalFeaturesTest,
+       OpenQueryUrlCountsQueryOnlyWhenNavigationStarts) {
+  base::test::ScopedFeatureList feature_list{omnibox::kOmniboxEverywhere};
+  TestingProfileManager* profile_manager =
+      TestingBrowserProcess::GetGlobal()->SetUpGlobalFeaturesForTesting(
+          /*profile_manager=*/true);
+  ASSERT_TRUE(profile_manager);
+  TestingPrefServiceSimple* local_state =
+      TestingBrowserProcess::GetGlobal()->GetTestingLocalState();
+  local_state->SetBoolean(omnibox_everywhere::prefs::kOmniboxEverywhereEnabled,
+                          true);
+  local_state->SetBoolean(
+      omnibox_everywhere::prefs::kOmniboxEverywhereEphemeralModel, false);
+
+  TestingProfile* profile = profile_manager->CreateTestingProfile("query");
+  {
+    FakeQueryService service(profile);
+    const GURL query_url("https://www.google.com/search?q=test");
+
+    // Dropped navigation callbacks must not count.
+    service.OpenQueryUrl(query_url,
+                         ui::mojom::WindowOpenDisposition::kCurrentTab,
+                         ui::PAGE_TRANSITION_GENERATED, /*extra_headers=*/"");
+    EXPECT_FALSE(service.opened_in_new_window());
+    service.ResetNavigationCallback();
+    EXPECT_EQ(0, local_state->GetInteger(
+                     omnibox_everywhere::prefs::kTaskbarPinNudgeQueryCount));
+
+    // Started navigations notify both the caller and the controller.
+    bool caller_notified = false;
+    service.OpenQueryUrl(
+        query_url, ui::mojom::WindowOpenDisposition::kCurrentTab,
+        ui::PAGE_TRANSITION_GENERATED, /*extra_headers=*/"",
+        base::BindOnce([](bool* notified,
+                          content::NavigationHandle&) { *notified = true; },
+                       &caller_notified),
+        /*force_new_window=*/true);
+    EXPECT_TRUE(service.opened_in_new_window());
+    service.StartNavigation();
+    EXPECT_TRUE(caller_notified);
+    EXPECT_EQ(BUILDFLAG(IS_WIN) ? 1 : 0,
+              local_state->GetInteger(
+                  omnibox_everywhere::prefs::kTaskbarPinNudgeQueryCount));
+
+    service.Shutdown();
+  }
+  TestingBrowserProcess::GetGlobal()->TearDownGlobalFeaturesForTesting();
 }

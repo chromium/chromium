@@ -25,6 +25,7 @@
 #include "chrome/browser/ui/browser_window/public/profile_browser_collection.h"
 #include "chrome/browser/ui/omnibox/omnibox_everywhere/omnibox_everywhere_context_menu_controller.h"
 #include "chrome/browser/ui/omnibox/omnibox_everywhere/omnibox_everywhere_icon.h"
+#include "chrome/browser/ui/omnibox/omnibox_everywhere/omnibox_everywhere_taskbar_pin_controller.h"
 #include "chrome/browser/ui/omnibox/omnibox_everywhere/omnibox_everywhere_window_drag_controller.h"
 #include "chrome/browser/ui/omnibox/omnibox_everywhere_service.h"
 #include "chrome/browser/ui/webui/top_chrome/webui_contents_wrapper.h"
@@ -72,6 +73,7 @@ class OmniboxEverywhereUIManager
       public WebUIContentsWrapper::Host,
       public BrowserCollectionObserver,
       public OmniboxEverywhereContextMenuController::Delegate,
+      public OmniboxEverywhereTaskbarPinController::Delegate,
       public OmniboxEverywhereWindowDragController::Delegate,
       public permissions::PermissionPromptObserver::Observer {
  public:
@@ -84,9 +86,11 @@ class OmniboxEverywhereUIManager
     kScreensharePicker,
     kScreenshareDisclosure,
     kPermissionPrompt,
+    kTaskbarPin,
     kMinValue = kFileChooser,
-    kMaxValue = kPermissionPrompt,
+    kMaxValue = kTaskbarPin,
   };
+  using ModalSet = base::EnumSet<Modal, Modal::kMinValue, Modal::kMaxValue>;
 
   DECLARE_CLASS_ELEMENT_IDENTIFIER_VALUE(kOmniboxEverywhereElementId);
 
@@ -157,8 +161,9 @@ class OmniboxEverywhereUIManager
 
   // Returns true if any modal dialog or modal overlay owned by the launcher is
   // open (e.g. file chooser, drive picker, permission prompt, screenshare
-  // picker/disclosure, region select overlay, or hotkey dropdown).
-  bool HasOpenModalDialog() const;
+  // picker/disclosure, region select overlay, or hotkey dropdown), ignoring any
+  // modals in `excluded`.
+  bool HasOpenModalDialog(ModalSet excluded = {}) const;
 
   // Returns true while a screenshot capture flow owns the screen: the native
   // OS screen picker, Chrome's default desktop media picker, the region
@@ -228,6 +233,16 @@ class OmniboxEverywhereUIManager
 
   void OnHotkeyDropdownOpened();
   void OnHotkeyDropdownClosed();
+
+  // `controller` may be null, and otherwise must be cleared before it is
+  // destroyed.
+  void set_taskbar_pin_controller(
+      OmniboxEverywhereTaskbarPinController* controller) {
+    taskbar_pin_controller_ = controller;
+  }
+  // OmniboxEverywhereTaskbarPinController::Delegate:
+  void SetTaskbarPinModalOpen(bool open) override;
+  void OnTaskbarPinSucceeded() override;
 
   void OnDragEntered();
   void OnDragExited();
@@ -332,11 +347,11 @@ class OmniboxEverywhereUIManager
   views::Widget* disclosure_dialog_widget_for_testing() {
     return disclosure_dialog_widget_.get();
   }
-  bool is_hotkey_dropdown_deactivation_task_pending_for_testing() const {
-    return !hotkey_dropdown_deactivation_task_.IsCancelled();
+  bool is_modal_closed_deactivation_task_pending_for_testing() const {
+    return !modal_closed_deactivation_task_.IsCancelled();
   }
   void CheckDeactivationAfterHotkeyDropdownClosedForTesting() {
-    CheckDeactivationAfterHotkeyDropdownClosed();
+    CheckDeactivationAfterModalClosed();
   }
   OmniboxEverywhereRegionSelectOverlay* region_select_overlay_for_testing() {
     return region_select_overlay_.get();
@@ -353,8 +368,6 @@ class OmniboxEverywhereUIManager
   }
 
  private:
-  using ModalSet = base::EnumSet<Modal, Modal::kMinValue, Modal::kMaxValue>;
-
   void EnsureContentsWrapperInitialized(Profile* profile);
   // Creates the widget. If `bounds` is not set, uses the default position.
   void CreateAndInitWidget(gfx::NativeWindow context,
@@ -378,6 +391,8 @@ class OmniboxEverywhereUIManager
   // that `Demote()` (persistent mode deactivation) and window minimization
   // intentionally preserve the active FRE session across reactivations.
   void EndFreSession();
+  void EndTaskbarPinSession();
+  void MaybeCheckTaskbarPinEligibility();
   void MaybeShowLensPromo();
   void EndLensPromo();
   static gfx::Rect CalculateWidgetBounds(int height);
@@ -428,7 +443,7 @@ class OmniboxEverywhereUIManager
   // then either re-focuses the widget (if a drag entered the WebContents and
   // was dropped onto it) or performs the deferred dismissal.
   void OnPendingDismissalPoll();
-  void CheckDeactivationAfterHotkeyDropdownClosed();
+  void CheckDeactivationAfterModalClosed();
   void OnScreenshotDisclosureClosed(base::OnceClosure on_accepted,
                                     base::OnceClosure on_cancelled,
                                     views::Widget::ClosedReason reason);
@@ -491,8 +506,10 @@ class OmniboxEverywhereUIManager
   // Task posted when the widget is deactivated, used to either dismiss or
   // reactivate the widget after the grace period.
   base::CancelableOnceClosure deactivation_task_;
-  base::CancelableOnceClosure hotkey_dropdown_deactivation_task_;
+  base::CancelableOnceClosure modal_closed_deactivation_task_;
   base::CancelableOnceClosure ephemeral_model_rebuild_task_;
+  raw_ptr<OmniboxEverywhereTaskbarPinController> taskbar_pin_controller_ =
+      nullptr;
   // Running while a deactivation-triggered dismissal is deferred because a
   // mouse button was held at deactivation time (potential drag onto the
   // widget). See `HandleWidgetDeactivated()`.
@@ -518,6 +535,7 @@ class OmniboxEverywhereUIManager
   // Tracks whether shortcut creation has succeeded or is in flight.
   // Reset on failure so subsequent persistent widgets can retry.
   bool start_menu_shortcut_requested_ = false;
+  bool start_menu_shortcut_ready_ = false;
 
   // See DisableTaskbarPinning().
   bool taskbar_pinning_disabled_ = false;

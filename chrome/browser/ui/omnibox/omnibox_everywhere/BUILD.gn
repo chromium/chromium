@@ -251,6 +251,7 @@ if (is_mac || is_win) {
       "//ui/views",
       "//ui/views:test_support",
       "//ui/views/controls/webview",
+      "//url",
     ]
     if (is_mac) {
       deps += [ "//ui/base:test_support" ]

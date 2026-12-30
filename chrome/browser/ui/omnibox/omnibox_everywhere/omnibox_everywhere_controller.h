@@ -32,6 +32,7 @@ namespace omnibox_everywhere {
 
 class DesktopWindowService;
 class OmniboxEverywhereBackgroundModeManager;
+class OmniboxEverywhereTaskbarPinController;
 
 // The source of the Omnibox Everywhere invocation.
 // These values are persisted to logs. Entries should not be renumbered and
@@ -98,6 +99,18 @@ class OmniboxEverywhereController
     return desktop_window_service_.get();
   }
 
+  // Non-null on Windows when local state is available; manages the taskbar
+  // pinning nudge state machine.
+  OmniboxEverywhereTaskbarPinController* taskbar_pin_controller() {
+    return taskbar_pin_controller_.get();
+  }
+  const OmniboxEverywhereTaskbarPinController* taskbar_pin_controller() const {
+    return taskbar_pin_controller_.get();
+  }
+
+  // Records a successful query completion from Omnibox Everywhere.
+  void OnQueryCompleted();
+
   // Dismisses the Omnibox Everywhere widget according to the active persistence
   // model:
   // - In ephemeral mode: Closes and hides the widget synchronously.
@@ -147,6 +160,11 @@ class OmniboxEverywhereController
   // pinned, and always receives false on other platforms.
   void OfferPinToTaskbar(
       base::OnceCallback<void(bool)> callback = base::DoNothing());
+
+  // Checks asynchronously whether Omnibox Everywhere can be offered for Windows
+  // taskbar pinning (Start Menu shortcut exists, pinning is allowed, and the
+  // app is not already pinned). Always receives false on other platforms.
+  void CheckShouldOfferPinToTaskbar(base::OnceCallback<void(bool)> callback);
 
   // Returns the current target profile.
   Profile* target_profile() const { return target_profile_; }
@@ -226,6 +244,8 @@ class OmniboxEverywhereController
   // which keeps a reference to it.
   std::unique_ptr<DesktopWindowService> desktop_window_service_;
   std::unique_ptr<OmniboxEverywhereUIManager> ui_manager_;
+  std::unique_ptr<OmniboxEverywhereTaskbarPinController>
+      taskbar_pin_controller_;
   std::unique_ptr<OmniboxEverywhereBackgroundModeManager>
       background_mode_manager_;
   raw_ptr<Profile> target_profile_ = nullptr;

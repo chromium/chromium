@@ -11,8 +11,12 @@
 
 #include "base/base_paths.h"
 #include "base/files/scoped_temp_dir.h"
+#include "base/functional/bind.h"
+#include "base/functional/callback.h"
 #include "base/functional/callback_helpers.h"
 #include "base/location.h"
+#include "base/memory/raw_ptr.h"
+#include "base/memory/raw_ref.h"
 #include "base/memory/weak_ptr.h"
 #include "base/process/kill.h"
 #include "base/run_loop.h"
@@ -36,6 +40,7 @@
 #include "chrome/browser/ui/omnibox/omnibox_everywhere/omnibox_everywhere_fre_controller.h"
 #include "chrome/browser/ui/omnibox/omnibox_everywhere/omnibox_everywhere_prefs.h"
 #include "chrome/browser/ui/omnibox/omnibox_everywhere/omnibox_everywhere_region_select_overlay.h"
+#include "chrome/browser/ui/omnibox/omnibox_everywhere/omnibox_everywhere_taskbar_pin_controller.h"
 #include "chrome/browser/ui/omnibox/omnibox_everywhere/omnibox_everywhere_widget_delegate.h"
 #include "chrome/browser/ui/omnibox/omnibox_everywhere_service.h"
 #include "chrome/browser/ui/omnibox/omnibox_everywhere_service_factory.h"
@@ -3731,6 +3736,177 @@ TEST_F(OmniboxEverywhereUIManagerTest, HotkeyDropdownStateTracking) {
   EXPECT_FALSE(ui_manager->HasOpenModalDialog());
 }
 
+TEST_F(OmniboxEverywhereUIManagerTest, TaskbarPinModalStateTracking) {
+  auto ui_manager = CreateUIManager();
+  ui_manager->ShowForProfile(&profile_, GetContext());
+  ASSERT_TRUE(ui_manager->web_contents());
+
+  EXPECT_FALSE(ui_manager->IsModalOpenForTesting(Modal::kTaskbarPin));
+  EXPECT_FALSE(ui_manager->HasOpenModalDialog());
+  EXPECT_FALSE(ui_manager->web_contents()->ShouldIgnoreInputEventsForTesting());
+
+  // Releasing the modal when it is not open does not post a deactivation check.
+  ui_manager->SetTaskbarPinModalOpen(false);
+  EXPECT_FALSE(
+      ui_manager->is_modal_closed_deactivation_task_pending_for_testing());
+
+  // Opening the taskbar pin modal prevents deactivation dismissal while
+  // keeping WebUI input enabled (e.g. so the user can click "X").
+  ui_manager->SetTaskbarPinModalOpen(true);
+  EXPECT_TRUE(ui_manager->IsModalOpenForTesting(Modal::kTaskbarPin));
+  EXPECT_TRUE(ui_manager->HasOpenModalDialog());
+  EXPECT_FALSE(ui_manager->HasOpenModalDialog({Modal::kTaskbarPin}));
+  EXPECT_FALSE(ui_manager->web_contents()->ShouldIgnoreInputEventsForTesting());
+
+  // Excluding only the taskbar pin modal still reports other open modals.
+  ui_manager->OnHotkeyDropdownOpened();
+  EXPECT_TRUE(ui_manager->HasOpenModalDialog({Modal::kTaskbarPin}));
+  EXPECT_FALSE(ui_manager->HasOpenModalDialog(
+      {Modal::kHotkeyDropdown, Modal::kTaskbarPin}));
+  ui_manager->OnHotkeyDropdownClosed();
+
+  // Releasing the modal posts a deactivation check.
+  ui_manager->SetTaskbarPinModalOpen(false);
+  EXPECT_FALSE(ui_manager->IsModalOpenForTesting(Modal::kTaskbarPin));
+  EXPECT_FALSE(ui_manager->HasOpenModalDialog());
+  EXPECT_TRUE(
+      ui_manager->is_modal_closed_deactivation_task_pending_for_testing());
+
+  // Re-opening cancels the pending check, and OnTaskbarPinSucceeded clears
+  // the modal without scheduling a deactivation check.
+  ui_manager->SetTaskbarPinModalOpen(true);
+  EXPECT_FALSE(
+      ui_manager->is_modal_closed_deactivation_task_pending_for_testing());
+  ui_manager->OnTaskbarPinSucceeded();
+  EXPECT_FALSE(ui_manager->IsModalOpenForTesting(Modal::kTaskbarPin));
+  EXPECT_FALSE(
+      ui_manager->is_modal_closed_deactivation_task_pending_for_testing());
+  EXPECT_TRUE(ui_manager->IsVisible());
+}
+
+namespace {
+
+// Drives `pin_controller` into an in-flight pin request attached to
+// `ui_manager`, leaving the OS callback pending. Both pointers must be non-null
+// and outlive this struct.
+struct PendingTaskbarPin {
+  PendingTaskbarPin(OmniboxEverywhereUIManager* ui_manager,
+                    PrefService* local_state)
+      : ui_manager(raw_ref<OmniboxEverywhereUIManager>::from_ptr(ui_manager)),
+        local_state(raw_ref<PrefService>::from_ptr(local_state)),
+        controller(
+            *local_state,
+            base::BindRepeating([](base::OnceCallback<void(bool)> callback) {
+              std::move(callback).Run(true);
+            }),
+            base::BindRepeating(
+                [](base::OnceCallback<void(bool)>* out,
+                   base::OnceCallback<void(bool)> callback) {
+                  *out = std::move(callback);
+                },
+                &pending_os_callback),
+            ui_manager) {
+    local_state->SetBoolean(
+        omnibox_everywhere::prefs::kOmniboxEverywhereEphemeralModel, false);
+    ui_manager->set_taskbar_pin_controller(&controller);
+  }
+
+  ~PendingTaskbarPin() {
+    ui_manager->set_taskbar_pin_controller(nullptr);
+    omnibox_everywhere::prefs::ResetLocalStatePrefs(&local_state.get());
+  }
+
+  void Start() {
+    for (int i = 0;
+         i < OmniboxEverywhereTaskbarPinController::kInitialQueryThreshold;
+         ++i) {
+      controller.OnQueryCompleted();
+    }
+    controller.MaybeCheckEligibility();
+    ASSERT_EQ(TaskbarPinNudgeState::kOffer, controller.state());
+    controller.OnPinClicked(pin_result.GetCallback());
+    ASSERT_TRUE(ui_manager->IsModalOpenForTesting(
+        OmniboxEverywhereUIManager::Modal::kTaskbarPin));
+    ASSERT_TRUE(pending_os_callback);
+  }
+
+  const raw_ref<OmniboxEverywhereUIManager> ui_manager;
+  const raw_ref<PrefService> local_state;
+  base::OnceCallback<void(bool)> pending_os_callback;
+  base::test::TestFuture<bool> pin_result;
+  OmniboxEverywhereTaskbarPinController controller;
+};
+
+}  // namespace
+
+TEST_F(OmniboxEverywhereUIManagerTest,
+       ClosingWhileTaskbarPinPendingDoesNotScheduleDeactivationCheck) {
+  auto ui_manager = CreateUIManager();
+  PendingTaskbarPin pin(ui_manager.get(), g_browser_process->local_state());
+  ui_manager->ShowForProfile(&profile_, GetContext());
+  pin.Start();
+
+  ui_manager->Close();
+  EXPECT_FALSE(ui_manager->IsModalOpenForTesting(Modal::kTaskbarPin));
+  EXPECT_FALSE(
+      ui_manager->is_modal_closed_deactivation_task_pending_for_testing());
+  EXPECT_TRUE(pin.pin_result.IsReady());
+  EXPECT_FALSE(pin.pin_result.Get());
+}
+
+TEST_F(OmniboxEverywhereUIManagerTest, DemoteAllowedWhileTaskbarPinPending) {
+  auto ui_manager = CreateUIManager();
+  PendingTaskbarPin pin(ui_manager.get(), g_browser_process->local_state());
+  ui_manager->ShowForProfile(&profile_, GetContext());
+  pin.Start();
+
+  EXPECT_TRUE(static_cast<OmniboxEverywhereWindowDragController::Delegate*>(
+                  ui_manager.get())
+                  ->CanStartWindowDrag());
+  ui_manager->Demote();
+  EXPECT_TRUE(ui_manager->is_demoted());
+  EXPECT_FALSE(ui_manager->IsModalOpenForTesting(Modal::kTaskbarPin));
+  EXPECT_TRUE(pin.pin_result.IsReady());
+  EXPECT_FALSE(pin.pin_result.Get());
+
+  // Pin success must not steal focus while another modal is open.
+  ui_manager->OnFileChooserOpened();
+  ui_manager->OnTaskbarPinSucceeded();
+  EXPECT_TRUE(ui_manager->is_demoted());
+}
+
+TEST_F(OmniboxEverywhereUIManagerTest, ClosingEndsTaskbarPinSession) {
+  PrefService* local_state = g_browser_process->local_state();
+  local_state->SetBoolean(
+      omnibox_everywhere::prefs::kOmniboxEverywhereEphemeralModel, false);
+  base::ScopedClosureRunner reset_prefs(base::BindOnce(
+      &omnibox_everywhere::prefs::ResetLocalStatePrefs, local_state));
+
+  // Declared before `ui_manager` so that it outlives it.
+  OmniboxEverywhereTaskbarPinController pin_controller(
+      *local_state,
+      base::BindRepeating([](base::OnceCallback<void(bool)> callback) {
+        std::move(callback).Run(true);
+      }),
+      base::DoNothing(), /*delegate=*/nullptr);
+  auto ui_manager = CreateUIManager();
+  ui_manager->set_taskbar_pin_controller(&pin_controller);
+  ui_manager->ShowForProfile(&profile_, GetContext());
+
+  for (int i = 0;
+       i < OmniboxEverywhereTaskbarPinController::kInitialQueryThreshold; ++i) {
+    pin_controller.OnQueryCompleted();
+  }
+  pin_controller.MaybeCheckEligibility();
+  ASSERT_EQ(TaskbarPinNudgeState::kOffer, pin_controller.state());
+  ASSERT_TRUE(pin_controller.RecordImpression());
+
+  ui_manager->Close();
+  EXPECT_EQ(TaskbarPinNudgeState::kHidden, pin_controller.state());
+  EXPECT_EQ(1, local_state->GetInteger(
+                   omnibox_everywhere::prefs::kTaskbarPinNudgeIgnoreCount));
+}
+
 TEST_F(OmniboxEverywhereUIManagerTest, DismissBypassedDuringHotkeyDropdown) {
   if (g_browser_process && g_browser_process->local_state()) {
     g_browser_process->local_state()->SetBoolean(
@@ -3759,21 +3935,21 @@ TEST_F(OmniboxEverywhereUIManagerTest, DismissBypassedDuringHotkeyDropdown) {
   EXPECT_FALSE(ui_manager->IsModalOpenForTesting(Modal::kHotkeyDropdown));
   EXPECT_FALSE(ui_manager->HasOpenModalDialog());
   EXPECT_TRUE(
-      ui_manager->is_hotkey_dropdown_deactivation_task_pending_for_testing());
+      ui_manager->is_modal_closed_deactivation_task_pending_for_testing());
 
   // Reopening the hotkey dropdown should cancel the pending deactivation task.
   ui_manager->OnHotkeyDropdownOpened();
   EXPECT_FALSE(
-      ui_manager->is_hotkey_dropdown_deactivation_task_pending_for_testing());
+      ui_manager->is_modal_closed_deactivation_task_pending_for_testing());
   EXPECT_TRUE(ui_manager->IsModalOpenForTesting(Modal::kHotkeyDropdown));
 
   // Close it again, verify the pending task is scheduled, and run it.
   ui_manager->OnHotkeyDropdownClosed();
   EXPECT_TRUE(
-      ui_manager->is_hotkey_dropdown_deactivation_task_pending_for_testing());
+      ui_manager->is_modal_closed_deactivation_task_pending_for_testing());
   task_environment()->FastForwardBy(base::Milliseconds(1));
   EXPECT_FALSE(
-      ui_manager->is_hotkey_dropdown_deactivation_task_pending_for_testing());
+      ui_manager->is_modal_closed_deactivation_task_pending_for_testing());
 
   // Advance time past the grace period and simulate deactivation.
   task_environment()->FastForwardBy(

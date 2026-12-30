@@ -160,15 +160,16 @@ class OmniboxEverywhereService : public KeyedService {
       base::OnceCallback<void(content::NavigationHandle&)>
           navigation_handle_callback);
   // Opens the result of a submitted query, in a new window if
-  // `ShouldOpenQueryInNewWindow()` is true. `extra_headers` uses
-  // `NavigateParams::extra_headers` format and is stripped on cross-origin
-  // redirects.
+  // `force_new_window` or `ShouldOpenQueryInNewWindow()` is true.
+  // `extra_headers` uses `NavigateParams::extra_headers` format and is stripped
+  // on cross-origin redirects.
   void OpenQueryUrl(const GURL& url,
                     ui::mojom::WindowOpenDisposition disposition,
                     ui::PageTransition transition,
                     const std::string& extra_headers,
                     base::OnceCallback<void(content::NavigationHandle&)>
-                        navigation_handle_callback = {});
+                        navigation_handle_callback = {},
+                    bool force_new_window = false);
 
   // Returns false if `disposition` explicitly asks for a tab (e.g. Ctrl+Enter),
   // which always wins over opening a new window.
@@ -208,6 +209,10 @@ class OmniboxEverywhereService : public KeyedService {
       const std::string& extra_headers,
       base::OnceCallback<void(content::NavigationHandle&)>
           navigation_handle_callback);
+  void OnQueryNavigationStarted(
+      base::OnceCallback<void(content::NavigationHandle&)>
+          navigation_handle_callback,
+      content::NavigationHandle& handle);
   void OnScreenshotDisclosureAccepted(base::OnceClosure on_accepted);
 
   omnibox_everywhere::OmniboxEverywhereController* controller() const;

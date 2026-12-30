@@ -4,6 +4,7 @@
 
 #include "chrome/browser/ui/omnibox/omnibox_everywhere/omnibox_everywhere_controller.h"
 
+#include <memory>
 #include <utility>
 
 #include "base/check.h"
@@ -25,6 +26,7 @@
 #include "chrome/browser/ui/browser_window/public/global_browser_collection.h"
 #include "chrome/browser/ui/omnibox/omnibox_everywhere/desktop_windows/desktop_window_service.h"
 #include "chrome/browser/ui/omnibox/omnibox_everywhere/omnibox_everywhere_prefs.h"
+#include "chrome/browser/ui/omnibox/omnibox_everywhere/omnibox_everywhere_taskbar_pin_controller.h"
 #include "chrome/browser/ui/omnibox/omnibox_everywhere/omnibox_everywhere_ui_manager.h"
 #include "chrome/browser/ui/omnibox/omnibox_everywhere_service_factory.h"
 #include "chrome/browser/ui/omnibox/omnibox_next_features.h"
@@ -59,6 +61,9 @@ void MarkNtpPromoCompleted(Profile* profile) {
 #if BUILDFLAG(IS_WIN)
 void PinToTaskbarIfShortcutExists(base::OnceCallback<void(bool)> callback,
                                   bool shortcut_exists) {
+  if (callback.IsCancelled()) {
+    return;
+  }
   // The shell only allows pinning an AUMI that has a Start Menu shortcut.
   if (!shortcut_exists) {
     std::move(callback).Run(false);
@@ -119,6 +124,18 @@ OmniboxEverywhereController::OmniboxEverywhereController(
   }
 
 #if BUILDFLAG(IS_WIN)
+  if (g_browser_process && g_browser_process->local_state()) {
+    taskbar_pin_controller_ =
+        std::make_unique<OmniboxEverywhereTaskbarPinController>(
+            *g_browser_process->local_state(),
+            base::BindRepeating(
+                &OmniboxEverywhereController::CheckShouldOfferPinToTaskbar,
+                base::Unretained(this)),
+            base::BindRepeating(&OmniboxEverywhereController::OfferPinToTaskbar,
+                                base::Unretained(this)),
+            ui_manager_.get());
+    ui_manager_->set_taskbar_pin_controller(taskbar_pin_controller_.get());
+  }
   if (base::CommandLine::ForCurrentProcess()->HasSwitch(
           switches::kNoStartupWindow)) {
     MaybeLoadPersistedTargetProfile();
@@ -132,6 +149,8 @@ OmniboxEverywhereController::OmniboxEverywhereController(
 }
 
 OmniboxEverywhereController::~OmniboxEverywhereController() {
+  // `taskbar_pin_controller_` is destroyed before `ui_manager_`.
+  ui_manager_->set_taskbar_pin_controller(nullptr);
   browser_collection_observation_.Reset();
   if (listener_) {
     listener_->UnregisterAccelerators(this);
@@ -654,6 +673,24 @@ void OmniboxEverywhereController::OnKeyPressed(
 void OmniboxEverywhereController::ExecuteCommand(
     const std::string& accelerator_group_id,
     const std::string& command_id) {}
+
+void OmniboxEverywhereController::OnQueryCompleted() {
+  if (taskbar_pin_controller_) {
+    taskbar_pin_controller_->OnQueryCompleted();
+  }
+}
+
+void OmniboxEverywhereController::CheckShouldOfferPinToTaskbar(
+    base::OnceCallback<void(bool)> callback) {
+#if BUILDFLAG(IS_WIN)
+  browser_util::ShouldOfferToPin(
+      GetAppUserModelId(),
+      browser_util::PinAppToTaskbarChannel::kOmniboxEverywhere,
+      /*check_if_profiles_pinned=*/false, std::move(callback));
+#else
+  std::move(callback).Run(false);
+#endif
+}
 
 void OmniboxEverywhereController::OfferPinToTaskbar(
     base::OnceCallback<void(bool)> callback) {
