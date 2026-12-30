@@ -47,9 +47,8 @@ void RunVirtualCardEnrollmentFieldsLoadedCallback(
     JavaRef<JCallback<JVirtualCardEnrollmentFields>> j_callback,
     VirtualCardEnrollmentFields* virtual_card_enrollment_fields) {
   base::android::RunObjectCallbackAndroid(
-      j_callback, jni_zero::ScopedJavaLocalRef<JVirtualCardEnrollmentFields>(
-                      CreateVirtualCardEnrollmentFieldsJavaObject(
-                          virtual_card_enrollment_fields)));
+      j_callback, CreateVirtualCardEnrollmentFieldsJavaObject(
+                      virtual_card_enrollment_fields));
 }
 }  // namespace
 

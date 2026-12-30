@@ -1507,16 +1507,6 @@ ScopedJavaLocalRef<JBookmarkItem> BookmarkBridge::CreateJavaBookmark(
       IsAccountBookmarkImpl(node));
 }
 
-void BookmarkBridge::ExtractBookmarkNodeInformation(
-    const BookmarkNode* node,
-    JavaRef<JList<JBookmarkItem>> j_result_obj) {
-  CHECK_CURRENTLY_ON(BrowserThread::UI, base::NotFatalUntil::M161);
-  JNIEnv* env = AttachCurrentThread();
-  if (!IsReachable(node))
-    return;
-  BookmarkBridgeJni::addToList(env, j_result_obj, CreateJavaBookmark(node));
-}
-
 const BookmarkNode* BookmarkBridge::GetNodeByID(int64_t node_id, int type) {
   const BookmarkNode* node = nullptr;
   // TODO(crbug.com/587340790): CHECK-exclusion: Convert to a CHECK once we are

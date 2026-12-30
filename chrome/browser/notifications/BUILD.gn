@@ -223,7 +223,6 @@ source_set("impl") {
       "notification_platform_bridge_android.h",
       "notification_suspender_android.cc",
       "notification_trigger_scheduler_android.cc",
-      "notification_trigger_scheduler_android.h",
       "scheduler/display_agent_android.cc",
       "scheduler/finds_agent_android.cc",
       "scheduler/notification_background_task_scheduler_android.cc",

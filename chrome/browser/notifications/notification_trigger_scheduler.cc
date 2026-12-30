@@ -7,7 +7,6 @@
 #include <memory>
 
 #include "base/memory/ptr_util.h"
-#include "build/build_config.h"
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/notifications/platform_notification_service_factory.h"
 #include "chrome/browser/notifications/platform_notification_service_impl.h"
@@ -18,21 +17,13 @@
 #include "content/public/browser/platform_notification_context.h"
 #include "content/public/browser/storage_partition.h"
 
-#if BUILDFLAG(IS_ANDROID)
-#include "chrome/browser/notifications/notification_trigger_scheduler_android.h"
-#endif
-
 using content::BrowserContext;
 using content::BrowserThread;
 
 // static
 std::unique_ptr<NotificationTriggerScheduler>
 NotificationTriggerScheduler::Create() {
-#if BUILDFLAG(IS_ANDROID)
-  return base::WrapUnique(new NotificationTriggerSchedulerAndroid());
-#else
   return base::WrapUnique(new NotificationTriggerScheduler());
-#endif
 }
 
 // static

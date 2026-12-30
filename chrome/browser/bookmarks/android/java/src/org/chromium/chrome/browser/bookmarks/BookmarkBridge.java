@@ -1022,11 +1022,6 @@ class BookmarkBridge {
     }
 
     @CalledByNative
-    private static void addToList(List<BookmarkItem> bookmarksList, BookmarkItem bookmark) {
-        bookmarksList.add(bookmark);
-    }
-
-    @CalledByNative
     private static void addToBookmarkIdList(
             List<BookmarkId> bookmarkIdList, long id, @BookmarkType int type) {
         bookmarkIdList.add(new BookmarkId(id, type));

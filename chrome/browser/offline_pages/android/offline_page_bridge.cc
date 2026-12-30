@@ -781,13 +781,6 @@ void OfflinePageBridge::NotifyIfDoneLoading() const {
   java_ref_->offlinePageModelLoaded(env);
 }
 
-ScopedJavaLocalRef<JClientId> OfflinePageBridge::CreateClientId(
-    JNIEnv* env,
-    const ClientId& client_id) const {
-  return OfflinePageBridgeJni::createClientId(env, client_id.name_space,
-                                              client_id.id);
-}
-
 }  // namespace android
 }  // namespace offline_pages
 

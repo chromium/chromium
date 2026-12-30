@@ -6,7 +6,6 @@ package org.chromium.chrome.browser.notifications;
 
 import androidx.annotation.VisibleForTesting;
 
-import org.jni_zero.CalledByNative;
 import org.jni_zero.NativeMethods;
 
 import org.chromium.base.ResettersForTesting;
@@ -31,7 +30,6 @@ public class NotificationTriggerScheduler {
         ResettersForTesting.register(() -> sInstanceForTests = null);
     }
 
-    @CalledByNative
     public static NotificationTriggerScheduler getInstance() {
         return sInstanceForTests == null ? INSTANCE : sInstanceForTests;
     }

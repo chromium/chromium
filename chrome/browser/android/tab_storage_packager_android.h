@@ -52,8 +52,6 @@ class TabStoragePackagerAndroid : public TabStoragePackager {
   std::string GetWindowTag(const TabCollection* collection) const override;
   std::unique_ptr<StoragePackage> Package(const TabInterface* tab) override;
 
-  jni_zero::ScopedJavaLocalRef<JTabStoragePackager> GetJavaObject();
-
   std::unique_ptr<Payload> PackageTabStripCollectionData(
       const TabStripCollection* collection,
       StorageIdMapping& mapping) override;

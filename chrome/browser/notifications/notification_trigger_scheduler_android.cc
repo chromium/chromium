@@ -2,9 +2,8 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "chrome/browser/notifications/notification_trigger_scheduler_android.h"
+#include "chrome/browser/notifications/notification_trigger_scheduler.h"
 
-#include "chrome/browser/notifications/platform_notification_service_impl.h"
 #include "content/public/browser/browser_thread.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
@@ -17,16 +16,5 @@ static void JNI_NotificationTriggerScheduler_TriggerNotifications() {
   CHECK_CURRENTLY_ON(BrowserThread::UI, base::NotFatalUntil::M161);
   NotificationTriggerScheduler::TriggerNotifications();
 }
-
-NotificationTriggerSchedulerAndroid::NotificationTriggerSchedulerAndroid() {
-  CHECK_CURRENTLY_ON(BrowserThread::UI, base::NotFatalUntil::M161);
-  JNIEnv* env = jni_zero::AttachCurrentThread();
-
-  java_notification_trigger_scheduler_.Reset(
-      NotificationTriggerSchedulerJni::getInstance(env));
-}
-
-NotificationTriggerSchedulerAndroid::~NotificationTriggerSchedulerAndroid() =
-    default;
 
 DEFINE_JNI(NotificationTriggerScheduler)

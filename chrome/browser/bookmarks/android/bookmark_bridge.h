@@ -321,9 +321,6 @@ class BookmarkBridge : public ProfileObserver,
  private:
   jni_zero::ScopedJavaLocalRef<JBookmarkItem> CreateJavaBookmark(
       const bookmarks::BookmarkNode* node);
-  void ExtractBookmarkNodeInformation(
-      const bookmarks::BookmarkNode* node,
-      jni_zero::JavaRef<JList<JBookmarkItem>> j_result_obj);
   const bookmarks::BookmarkNode* GetNodeByID(int64_t node_id, int type);
   const bookmarks::BookmarkNode* GetFolderWithFallback(int64_t folder_id,
                                                        int type);

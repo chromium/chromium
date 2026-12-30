@@ -188,10 +188,6 @@ class OfflinePageBridge : public OfflinePageModel::Observer,
 
   void NotifyIfDoneLoading() const;
 
-  jni_zero::ScopedJavaLocalRef<JClientId> CreateClientId(
-      JNIEnv* env,
-      const ClientId& clientId) const;
-
   void PublishInternalArchive(
       const jni_zero::ScopedJavaGlobalRef<JCallback<jstring>>& j_callback_obj,
       const OfflinePageItem* offline_pages);

@@ -684,12 +684,6 @@ public class OfflinePageBridge {
     }
 
     @CalledByNative
-    private static ClientId createClientId(
-            @JniType("std::string") String clientNamespace, @JniType("std::string") String id) {
-        return new ClientId(clientNamespace, id);
-    }
-
-    @CalledByNative
     private static DeletedPageInfo createDeletedPageInfo(
             long offlineId,
             @JniType("std::string") String clientNamespace,

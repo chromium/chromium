@@ -144,12 +144,6 @@ class DownloadManagerService
   download::DownloadItem* GetDownload(const std::string& download_guid,
                                       ProfileKey* profile_key);
 
-  // Helper method to record the interrupt reason UMA for the first background
-  // download.
-  void RecordFirstBackgroundInterruptReason(JNIEnv* env,
-                                            const std::string& download_guid,
-                                            bool download_started);
-
   // Open the download page the given profile, and the source of the opening
   // action is |download_open_source|.
   void OpenDownloadsPage(Profile* profile,
