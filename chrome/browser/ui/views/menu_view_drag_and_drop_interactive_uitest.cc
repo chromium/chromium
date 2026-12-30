@@ -12,10 +12,14 @@
 #include "ui/base/dragdrop/drag_drop_types.h"
 #include "ui/base/dragdrop/mojom/drag_drop_types.mojom.h"
 #include "ui/base/dragdrop/os_exchange_data.h"
+#include "ui/base/dragdrop/os_exchange_data_provider.h"
 #include "ui/base/metadata/metadata_header_macros.h"
 #include "ui/base/metadata/metadata_impl_macros.h"
 #include "ui/base/ozone_buildflags.h"
 #include "ui/compositor/layer_tree_owner.h"
+#include "ui/gfx/geometry/vector2d.h"
+#include "ui/gfx/image/image_skia.h"
+#include "ui/gfx/image/image_unittest_util.h"
 #include "ui/gfx/native_ui_types.h"
 #include "ui/views/controls/menu/menu_controller.h"
 #include "ui/views/controls/menu/menu_item_view.h"
@@ -65,6 +69,9 @@ int TestDragView::GetDragOperations(const gfx::Point& point) {
 void TestDragView::WriteDragData(const gfx::Point& point,
                                  ui::OSExchangeData* data) {
   data->SetString(kTestNestedDragData);
+  // macOS requires a non-empty drag image.
+  data->provider().SetDragImage(gfx::test::CreateImageSkia(10, 10),
+                                gfx::Vector2d());
 }
 
 BEGIN_METADATA(TestDragView)
@@ -423,14 +430,7 @@ void MenuViewDragAndDropTestTestInMenuDrag::StartDrag() {
 }
 
 // Test that an in-menu drag asks the delegate to stay open.
-// TODO(pkasting): https://crbug.com/41445629 Fails on Mac.
-// TODO(crbug.com/40911016): Re-enable this test for linux.
-#if BUILDFLAG(IS_MAC)
-#define MAYBE_TestInMenuDrag DISABLED_TestInMenuDrag
-#else
-#define MAYBE_TestInMenuDrag TestInMenuDrag
-#endif
-VIEW_TEST(MenuViewDragAndDropTestTestInMenuDrag, MAYBE_TestInMenuDrag)
+VIEW_TEST(MenuViewDragAndDropTestTestInMenuDrag, TestInMenuDrag)
 
 class MenuViewDragAndDropTestTestInMenuDragNoDrop
     : public MenuViewDragAndDropTest {
@@ -624,16 +624,10 @@ void MenuViewDragAndDropTestNestedDrag::StartDrag() {
 // Test that a nested drag (i.e. one via a child view, and not entirely
 // implemented in menu code) will consult the delegate before closing the view
 // after the drag.
-// TODO(pkasting): https://crbug.com/41445629 Fails on Mac.
-// TODO(crbug.com/41496561): Test is failing under ChromeRefresh2023 on wayland.
-#if BUILDFLAG(IS_MAC)
-#define MAYBE_MenuViewDragAndDropNestedDrag \
-  DISABLED_MenuViewDragAndDropNestedDrag
-#else
-#define MAYBE_MenuViewDragAndDropNestedDrag MenuViewDragAndDropNestedDrag
-#endif
-TEST_F(MenuViewDragAndDropTestNestedDrag, MAYBE_MenuViewDragAndDropNestedDrag) {
+TEST_F(MenuViewDragAndDropTestNestedDrag, MenuViewDragAndDropNestedDrag) {
 #if BUILDFLAG(IS_OZONE)
+  // TODO(crbug.com/41496561): Test is failing under ChromeRefresh2023 on
+  // wayland.
   if (::ui::OzonePlatform::RunningOnWaylandForTest()) {
     GTEST_SKIP() << "Skipping for Wayland";
   }
