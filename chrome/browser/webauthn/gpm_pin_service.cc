@@ -13,11 +13,11 @@
 #include "base/functional/callback.h"
 #include "base/location.h"
 #include "base/task/sequenced_task_runner.h"
+#include "base/types/expected.h"
 #include "components/device_event_log/device_event_log.h"
 #include "components/signin/public/base/consent_level.h"
 #include "components/signin/public/identity_manager/account_info.h"
 #include "components/signin/public/identity_manager/identity_manager.h"
-#include "components/trusted_vault/trusted_vault_gpm_pin_client.h"
 
 namespace webauthn {
 
@@ -31,8 +31,9 @@ GpmPinService::GpmPinService(
 GpmPinService::~GpmPinService() = default;
 
 void GpmPinService::Shutdown() {
-  identity_manager_ = nullptr;
+  weak_ptr_factory_.InvalidateWeakPtrs();
   trusted_vault_gpm_pin_client_.reset();
+  identity_manager_ = nullptr;
 }
 
 void GpmPinService::FetchPinState(const CoreAccountInfo& account,
@@ -76,20 +77,25 @@ void GpmPinService::HasCachedPin(const CoreAccountInfo& account,
     return;
   }
   trusted_vault_gpm_pin_client_->GetCachedPinState(
-      account,
-      base::BindOnce(
-          [](trusted_vault::TrustedVaultGpmPinClient::GetCachedPinStateResult
-                 result) -> std::optional<bool> {
-            // Failed to read cached PIN state (e.g. account mismatch or
-            // storage unavailable); propagate unknown state to callers.
-            if (!result.has_value()) {
-              return std::nullopt;
-            }
-            // True if a cached PIN is present, false if storage confirmed no
-            // PIN is cached.
-            return result->has_value();
-          })
-          .Then(std::move(callback)));
+      account, base::BindOnce(&GpmPinService::OnGetCachedPinState,
+                              weak_ptr_factory_.GetWeakPtr(), account,
+                              std::move(callback)));
+}
+
+void GpmPinService::OnGetCachedPinState(
+    const CoreAccountInfo& account,
+    HasCachedPinCallback callback,
+    trusted_vault::TrustedVaultGpmPinClient::GetCachedPinStateResult result) {
+  // Failed to read cached PIN state (e.g. account mismatch or storage
+  // unavailable), or primary account changed while the read was in flight;
+  // propagate unknown state to callers.
+  if (!IsCurrentPrimaryAccount(account) || !result.has_value()) {
+    std::move(callback).Run(std::nullopt);
+    return;
+  }
+  // True if a cached PIN is present, false if storage confirmed no PIN is
+  // cached.
+  std::move(callback).Run(result->has_value());
 }
 
 bool GpmPinService::IsCurrentPrimaryAccount(

@@ -12,9 +12,13 @@
 #include <vector>
 
 #include "base/functional/bind.h"
+#include "base/location.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/memory/weak_ptr.h"
+#include "base/run_loop.h"
+#include "base/task/sequenced_task_runner.h"
 #include "base/task/thread_pool/thread_pool_instance.h"
+#include "base/test/bind.h"
 #include "base/test/gtest_util.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
@@ -357,6 +361,55 @@ TEST_F(GpmPinServiceTest, HasCachedPinChecksNonNullCallback) {
       service.HasCachedPin(account, GpmPinService::HasCachedPinCallback()));
 
   service.Shutdown();
+}
+
+#if !BUILDFLAG(IS_CHROMEOS)
+TEST_F(GpmPinServiceTest,
+       HasCachedPinReturnsNulloptIfPrimaryAccountClearedWhileInFlight) {
+  signin::IdentityTestEnvironment identity_env;
+  identity_env.MakePrimaryAccountAvailable("user@example.com",
+                                           signin::ConsentLevel::kSignin);
+  CoreAccountInfo account =
+      identity_env.identity_manager()->GetPrimaryAccountInfo(
+          signin::ConsentLevel::kSignin);
+  auto client = std::make_unique<trusted_vault::FakeTrustedVaultGpmPinClient>();
+  client->SetCachedPinState(account.gaia, MakePinState());
+  GpmPinService service(identity_env.identity_manager(), std::move(client));
+
+  base::test::TestFuture<std::optional<bool>> future;
+  service.HasCachedPin(account, future.GetCallback());
+  ASSERT_FALSE(future.IsReady());
+
+  identity_env.ClearPrimaryAccount();
+
+  EXPECT_EQ(future.Take(), std::nullopt);
+  service.Shutdown();
+}
+#endif  // !BUILDFLAG(IS_CHROMEOS)
+
+TEST_F(GpmPinServiceTest, HasCachedPinDropsInFlightCallbackOnShutdown) {
+  signin::IdentityTestEnvironment identity_env;
+  identity_env.MakePrimaryAccountAvailable("user@example.com",
+                                           signin::ConsentLevel::kSignin);
+  CoreAccountInfo account =
+      identity_env.identity_manager()->GetPrimaryAccountInfo(
+          signin::ConsentLevel::kSignin);
+  auto client = std::make_unique<trusted_vault::FakeTrustedVaultGpmPinClient>();
+  client->SetCachedPinState(account.gaia, MakePinState());
+  GpmPinService service(identity_env.identity_manager(), std::move(client));
+
+  bool callback_invoked = false;
+  service.HasCachedPin(
+      account, base::BindLambdaForTesting(
+                   [&](std::optional<bool>) { callback_invoked = true; }));
+
+  service.Shutdown();
+  base::RunLoop run_loop;
+  base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+      FROM_HERE, run_loop.QuitClosure());
+  run_loop.Run();
+
+  EXPECT_FALSE(callback_invoked);
 }
 
 TEST_F(GpmPinServiceTest,

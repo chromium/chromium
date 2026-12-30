@@ -10,19 +10,17 @@
 
 #include "base/functional/callback_forward.h"
 #include "base/memory/raw_ptr.h"
+#include "base/memory/weak_ptr.h"
 #include "chrome/browser/webauthn/gpm/gpm_pin.h"
 #include "chrome/browser/webauthn/gpm_pin_availability.h"
 #include "components/keyed_service/core/keyed_service.h"
+#include "components/trusted_vault/trusted_vault_gpm_pin_client.h"
 
 struct CoreAccountInfo;
 
 namespace signin {
 class IdentityManager;
 }  // namespace signin
-
-namespace trusted_vault {
-class TrustedVaultGpmPinClient;
-}  // namespace trusted_vault
 
 namespace webauthn {
 
@@ -90,17 +88,23 @@ class GpmPinService : public KeyedService {
                       SetPinCallback callback);
 
   // Checks whether a GPM PIN is cached locally for `account`. Reports
-  // `std::nullopt` if `account` is not the current primary account or the
-  // cache is unavailable.
+  // `std::nullopt` if `account` is not (or is no longer) the current primary
+  // account or the cache is unavailable. In-flight callbacks are dropped if
+  // `Shutdown()` or destruction occurs before the read completes.
   virtual void HasCachedPin(const CoreAccountInfo& account,
                             HasCachedPinCallback callback);
 
  private:
+  void OnGetCachedPinState(
+      const CoreAccountInfo& account,
+      HasCachedPinCallback callback,
+      trusted_vault::TrustedVaultGpmPinClient::GetCachedPinStateResult result);
   bool IsCurrentPrimaryAccount(const CoreAccountInfo& account) const;
 
   raw_ptr<signin::IdentityManager> identity_manager_ = nullptr;
   std::unique_ptr<trusted_vault::TrustedVaultGpmPinClient>
       trusted_vault_gpm_pin_client_;
+  base::WeakPtrFactory<GpmPinService> weak_ptr_factory_{this};
 };
 
 }  // namespace webauthn
