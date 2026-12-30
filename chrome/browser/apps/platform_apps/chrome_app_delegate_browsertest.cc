@@ -35,6 +35,20 @@
 #include "url/gurl.h"
 #include "url/origin.h"
 
+#if BUILDFLAG(IS_CHROMEOS)
+#include "base/location.h"
+#include "chrome/browser/browser_process.h"
+#include "chrome/browser/lifetime/application_lifetime_desktop.h"
+#include "chrome/browser/lifetime/browser_shutdown.h"
+#include "chrome/browser/profiles/keep_alive/profile_keep_alive_types.h"
+#include "chrome/browser/profiles/profile_manager.h"
+#include "components/keep_alive_registry/keep_alive_registry.h"
+#include "components/keep_alive_registry/keep_alive_types.h"
+#include "content/public/browser/browser_task_traits.h"
+#include "content/public/browser/browser_thread.h"
+#include "extensions/browser/app_window/app_delegate.h"
+#endif  // BUILDFLAG(IS_CHROMEOS)
+
 namespace {
 
 using ::testing::ElementsAre;
@@ -275,5 +289,143 @@ IN_PROC_BROWSER_TEST_F(ChromeAppDelegateBrowserTest,
   EXPECT_THAT(external_urls, IsEmpty());
   EXPECT_EQ(initial_tab_count + 1, browser()->GetTabStripModel()->count());
 }
+
+#if BUILDFLAG(IS_CHROMEOS)
+void FlushUIThread() {
+  base::RunLoop run_loop;
+  content::GetUIThreadTaskRunner({})->PostTask(FROM_HERE,
+                                               run_loop.QuitClosure());
+  run_loop.Run();
+}
+
+// Verifies that ChromeOS releases both browser and profile keep-alive handles
+// on `OnClosingAllBrowsers(true)` and refuses to re-acquire them on `OnShow()`.
+IN_PROC_BROWSER_TEST_F(ChromeAppDelegateBrowserTest,
+                       ClosingAllBrowsersReleasesKeepAliveAndBlocksOnShow) {
+  auto* registry = KeepAliveRegistry::GetInstance();
+  auto* profile_manager = g_browser_process->profile_manager();
+  Profile* profile = browser()->GetProfile();
+  ASSERT_FALSE(
+      registry->IsOriginRegistered(KeepAliveOrigin::CHROME_APP_DELEGATE));
+  ASSERT_FALSE(profile_manager->HasKeepAliveForTesting(
+      profile, ProfileKeepAliveOrigin::kAppWindow));
+
+  ChromeAppDelegate delegate(profile, /*keep_alive=*/true);
+  EXPECT_TRUE(
+      registry->IsOriginRegistered(KeepAliveOrigin::CHROME_APP_DELEGATE));
+  EXPECT_TRUE(profile_manager->HasKeepAliveForTesting(
+      profile, ProfileKeepAliveOrigin::kAppWindow));
+
+  base::ScopedClosureRunner reset_closing(
+      base::BindOnce(&chrome::OnClosingAllBrowsers, false));
+  chrome::OnClosingAllBrowsers(true);
+  // Process keep-alive clears synchronously; `ScopedProfileKeepAlive` removes
+  // its profile hold asynchronously via a posted UI task.
+  EXPECT_FALSE(
+      registry->IsOriginRegistered(KeepAliveOrigin::CHROME_APP_DELEGATE));
+  FlushUIThread();
+  EXPECT_FALSE(profile_manager->HasKeepAliveForTesting(
+      profile, ProfileKeepAliveOrigin::kAppWindow));
+
+  static_cast<extensions::AppDelegate&>(delegate).OnShow();
+  EXPECT_FALSE(
+      registry->IsOriginRegistered(KeepAliveOrigin::CHROME_APP_DELEGATE));
+  EXPECT_FALSE(profile_manager->HasKeepAliveForTesting(
+      profile, ProfileKeepAliveOrigin::kAppWindow));
+}
+
+// Verifies that delegates constructed or shown after shutdown starts never
+// acquire a `CHROME_APP_DELEGATE` keep-alive.
+IN_PROC_BROWSER_TEST_F(ChromeAppDelegateBrowserTest,
+                       ShutdownGuardBlocksKeepAliveOnConstructAndShow) {
+  auto* registry = KeepAliveRegistry::GetInstance();
+  ASSERT_FALSE(
+      registry->IsOriginRegistered(KeepAliveOrigin::CHROME_APP_DELEGATE));
+
+  const auto shutdown = browser_shutdown::SetShutdownTypeForTesting(
+      browser_shutdown::ShutdownType::kBrowserExit);
+  ChromeAppDelegate delegate(browser()->GetProfile(), /*keep_alive=*/true);
+  EXPECT_FALSE(
+      registry->IsOriginRegistered(KeepAliveOrigin::CHROME_APP_DELEGATE));
+
+  static_cast<extensions::AppDelegate&>(delegate).OnShow();
+  EXPECT_FALSE(
+      registry->IsOriginRegistered(KeepAliveOrigin::CHROME_APP_DELEGATE));
+}
+
+// Verifies that `OnAppTerminating()` releases both keep-alive handles and
+// blocks subsequent `OnShow()` calls even when no terminating callback is set
+// or the callback does not synchronously destroy the delegate.
+IN_PROC_BROWSER_TEST_F(ChromeAppDelegateBrowserTest,
+                       AppTerminatingReleasesKeepAliveWithoutDeletion) {
+  auto* registry = KeepAliveRegistry::GetInstance();
+  auto* profile_manager = g_browser_process->profile_manager();
+  Profile* profile = browser()->GetProfile();
+  ASSERT_FALSE(
+      registry->IsOriginRegistered(KeepAliveOrigin::CHROME_APP_DELEGATE));
+
+  // Case 1: no terminating callback (e.g. `AppViewGuest`).
+  {
+    ChromeAppDelegate delegate(profile, /*keep_alive=*/true);
+    EXPECT_TRUE(
+        registry->IsOriginRegistered(KeepAliveOrigin::CHROME_APP_DELEGATE));
+
+    delegate.OnAppTerminatingForTesting();
+    // Flush the UI task posted by `OnAppTerminating()` to release the handles.
+    FlushUIThread();
+    EXPECT_FALSE(
+        registry->IsOriginRegistered(KeepAliveOrigin::CHROME_APP_DELEGATE));
+    EXPECT_FALSE(profile_manager->HasKeepAliveForTesting(
+        profile, ProfileKeepAliveOrigin::kAppWindow));
+
+    static_cast<extensions::AppDelegate&>(delegate).OnShow();
+    EXPECT_FALSE(
+        registry->IsOriginRegistered(KeepAliveOrigin::CHROME_APP_DELEGATE));
+  }
+
+  // Case 2: terminating callback runs asynchronously and the delegate survives
+  // `Run()` (e.g. `AppWindow` posting `NativeWidgetAura::CloseNow()`).
+  {
+    ChromeAppDelegate delegate(profile, /*keep_alive=*/true);
+    EXPECT_TRUE(
+        registry->IsOriginRegistered(KeepAliveOrigin::CHROME_APP_DELEGATE));
+    bool callback_ran = false;
+    static_cast<extensions::AppDelegate&>(delegate).SetTerminatingCallback(
+        base::BindOnce([](bool* ran) { *ran = true; }, &callback_ran));
+
+    delegate.OnAppTerminatingForTesting();
+    EXPECT_TRUE(callback_ran);
+    FlushUIThread();
+    EXPECT_FALSE(
+        registry->IsOriginRegistered(KeepAliveOrigin::CHROME_APP_DELEGATE));
+    EXPECT_FALSE(profile_manager->HasKeepAliveForTesting(
+        profile, ProfileKeepAliveOrigin::kAppWindow));
+  }
+}
+
+// Verifies that `OnAppTerminating()` does not dereference `this` after a
+// terminating callback synchronously destroys the delegate.
+IN_PROC_BROWSER_TEST_F(ChromeAppDelegateBrowserTest,
+                       AppTerminatingHandlesSynchronousDeletion) {
+  auto* registry = KeepAliveRegistry::GetInstance();
+  ASSERT_FALSE(
+      registry->IsOriginRegistered(KeepAliveOrigin::CHROME_APP_DELEGATE));
+
+  auto self_deleting = std::make_unique<ChromeAppDelegate>(
+      browser()->GetProfile(), /*keep_alive=*/true);
+  EXPECT_TRUE(
+      registry->IsOriginRegistered(KeepAliveOrigin::CHROME_APP_DELEGATE));
+
+  ChromeAppDelegate* raw_delegate = self_deleting.get();
+  static_cast<extensions::AppDelegate*>(raw_delegate)
+      ->SetTerminatingCallback(base::BindOnce(
+          [](std::unique_ptr<ChromeAppDelegate>* owner) { owner->reset(); },
+          &self_deleting));
+  raw_delegate->OnAppTerminatingForTesting();
+  EXPECT_EQ(self_deleting, nullptr);
+  EXPECT_FALSE(
+      registry->IsOriginRegistered(KeepAliveOrigin::CHROME_APP_DELEGATE));
+}
+#endif  // BUILDFLAG(IS_CHROMEOS)
 
 }  // namespace

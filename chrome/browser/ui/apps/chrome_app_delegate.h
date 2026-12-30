@@ -56,6 +56,11 @@ class ChromeAppDelegate : public extensions::AppDelegate {
       shell_integration::DefaultWebClientState state,
       base::OnceCallback<void(const GURL&)> open_external_callback);
 
+  // Invokes `OnAppTerminating()` directly so tests can verify termination
+  // handling without broadcasting `NotifyAppTerminating()` to the whole browser
+  // process.
+  void OnAppTerminatingForTesting();
+
  private:
   static void RelinquishKeepAliveAfterTimeout(
       const base::WeakPtr<ChromeAppDelegate>& chrome_app_delegate);
@@ -103,7 +108,24 @@ class ChromeAppDelegate : public extensions::AppDelegate {
       content::WebContents* web_contents) override;
   void ExitPictureInPicture() override;
 
+  // Acquires browser and profile keep-alive handles when allowed by
+  // `ShouldAcquireKeepAlive()`.
+  void AcquireKeepAlive();
+
+  // Releases both keep-alive handles safely via stack locals to avoid nested
+  // double-reset if `~ScopedKeepAlive()` destroys `this`.
+  void RelinquishKeepAlive();
+
+  // Returns true if this delegate is allowed to acquire keep-alive handles
+  // (false on ChromeOS once shutdown or session termination starts).
+  bool ShouldAcquireKeepAlive() const;
+
   void OnAppTerminating();
+#if BUILDFLAG(IS_CHROMEOS)
+  // Updates `closing_all_browsers_` and releases keep-alive handles when
+  // ChromeOS begins closing all browsers.
+  void OnClosingAllBrowsers(bool closing);
+#endif  // BUILDFLAG(IS_CHROMEOS)
 
   bool has_been_shown_;
   bool is_hidden_;
@@ -116,6 +138,11 @@ class ChromeAppDelegate : public extensions::AppDelegate {
 #endif
   base::OnceClosure terminating_callback_;
   base::CallbackListSubscription subscription_;
+#if BUILDFLAG(IS_CHROMEOS)
+  bool closing_all_browsers_ = false;
+  bool app_terminating_ = false;
+  base::CallbackListSubscription closing_all_browsers_subscription_;
+#endif  // BUILDFLAG(IS_CHROMEOS)
   base::WeakPtrFactory<ChromeAppDelegate> weak_factory_{this};
 };
 

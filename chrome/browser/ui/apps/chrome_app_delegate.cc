@@ -12,6 +12,7 @@
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
 #include "base/functional/callback_helpers.h"
+#include "base/location.h"
 #include "base/strings/escape.h"
 #include "build/build_config.h"
 #include "chrome/browser/app_mode/app_mode_utils.h"
@@ -52,8 +53,14 @@
 #include "url/gurl.h"
 
 #if BUILDFLAG(IS_CHROMEOS)
+#include "base/feature_list.h"
 #include "chrome/browser/ash/policy/dlp/dlp_content_tab_helper.h"
-#endif
+#include "chrome/browser/lifetime/application_lifetime_desktop.h"
+#include "chrome/browser/lifetime/browser_shutdown.h"
+#include "chromeos/ash/components/login/session/session_termination_manager.h"
+#include "components/keep_alive_registry/keep_alive_registry.h"
+#include "content/public/browser/browser_main_runner.h"
+#endif  // BUILDFLAG(IS_CHROMEOS)
 
 #if BUILDFLAG(ENABLE_PRINTING)
 #include "chrome/browser/printing/printing_init.h"
@@ -63,6 +70,13 @@ namespace {
 
 // Time to wait for an app window to show before allowing Chrome to quit.
 constexpr int kAppWindowFirstShowTimeoutSeconds = 10;
+
+#if BUILDFLAG(IS_CHROMEOS)
+// Kill switch for releasing `ChromeAppDelegate` keep-alive handles when
+// ChromeOS begins closing browsers or terminating the session.
+BASE_FEATURE(kReleaseChromeAppDelegateKeepAliveOnShutdown,
+             base::FEATURE_ENABLED_BY_DEFAULT);
+#endif  // BUILDFLAG(IS_CHROMEOS)
 
 bool disable_external_open_for_testing_ = false;
 
@@ -159,14 +173,8 @@ void OpenURLAfterCheckIsDefaultBrowser(
 // static
 void ChromeAppDelegate::RelinquishKeepAliveAfterTimeout(
     const base::WeakPtr<ChromeAppDelegate>& chrome_app_delegate) {
-  // Resetting the ScopedKeepAlive may cause nested destruction of the
-  // ChromeAppDelegate which also resets the ScopedKeepAlive. To avoid this,
-  // move the ScopedKeepAlive out to here and let it fall out of scope.
   if (chrome_app_delegate.get() && chrome_app_delegate->is_hidden_) {
-    std::unique_ptr<ScopedKeepAlive> keep_alive =
-        std::move(chrome_app_delegate->keep_alive_);
-    std::unique_ptr<ScopedProfileKeepAlive> profile_keep_alive =
-        std::move(chrome_app_delegate->profile_keep_alive_);
+    chrome_app_delegate->RelinquishKeepAlive();
   }
 }
 
@@ -240,15 +248,18 @@ ChromeAppDelegate::ChromeAppDelegate(Profile* profile, bool keep_alive)
       profile_(profile),
       new_window_contents_delegate_(new NewWindowContentsDelegate()) {
   if (keep_alive) {
-    keep_alive_ = std::make_unique<ScopedKeepAlive>(
-        KeepAliveOrigin::CHROME_APP_DELEGATE, KeepAliveRestartOption::DISABLED);
-    if (!profile_->IsOffTheRecord()) {
-      profile_keep_alive_ = std::make_unique<ScopedProfileKeepAlive>(
-          profile_, ProfileKeepAliveOrigin::kAppWindow);
-    }
+    AcquireKeepAlive();
   }
   subscription_ = browser_shutdown::AddAppTerminatingCallback(base::BindOnce(
       &ChromeAppDelegate::OnAppTerminating, base::Unretained(this)));
+#if BUILDFLAG(IS_CHROMEOS)
+  if (base::FeatureList::IsEnabled(
+          kReleaseChromeAppDelegateKeepAliveOnShutdown)) {
+    closing_all_browsers_subscription_ =
+        chrome::AddClosingAllBrowsersCallback(base::BindRepeating(
+            &ChromeAppDelegate::OnClosingAllBrowsers, base::Unretained(this)));
+  }
+#endif  // BUILDFLAG(IS_CHROMEOS)
 }
 
 ChromeAppDelegate::~ChromeAppDelegate() {
@@ -270,6 +281,10 @@ void ChromeAppDelegate::OpenURLAfterCheckIsDefaultBrowserForTesting(
   OpenURLAfterCheckIsDefaultBrowser(
       std::move(source), params, base::NullCallback(),
       base::IgnoreArgs<Profile*>(std::move(open_external_callback)), state);
+}
+
+void ChromeAppDelegate::OnAppTerminatingForTesting() {
+  OnAppTerminating();
 }
 
 void ChromeAppDelegate::InitWebContents(content::WebContents* web_contents) {
@@ -417,8 +432,7 @@ void ChromeAppDelegate::SetTerminatingCallback(base::OnceClosure callback) {
 void ChromeAppDelegate::OnHide() {
   is_hidden_ = true;
   if (has_been_shown_) {
-    profile_keep_alive_.reset();
-    keep_alive_.reset();
+    RelinquishKeepAlive();
     return;
   }
 
@@ -434,12 +448,7 @@ void ChromeAppDelegate::OnHide() {
 void ChromeAppDelegate::OnShow() {
   has_been_shown_ = true;
   is_hidden_ = false;
-  keep_alive_ = std::make_unique<ScopedKeepAlive>(
-      KeepAliveOrigin::CHROME_APP_DELEGATE, KeepAliveRestartOption::DISABLED);
-  if (!profile_->IsOffTheRecord()) {
-    profile_keep_alive_ = std::make_unique<ScopedProfileKeepAlive>(
-        profile_, ProfileKeepAliveOrigin::kAppWindow);
-  }
+  AcquireKeepAlive();
 }
 
 content::PictureInPictureResult ChromeAppDelegate::EnterPictureInPicture(
@@ -452,8 +461,90 @@ void ChromeAppDelegate::ExitPictureInPicture() {
   PictureInPictureWindowManager::GetInstance()->ExitPictureInPicture();
 }
 
+void ChromeAppDelegate::AcquireKeepAlive() {
+  if (!ShouldAcquireKeepAlive()) {
+    return;
+  }
+  if (!keep_alive_) {
+    keep_alive_ = std::make_unique<ScopedKeepAlive>(
+        KeepAliveOrigin::CHROME_APP_DELEGATE, KeepAliveRestartOption::DISABLED);
+  }
+  if (!profile_->IsOffTheRecord() && !profile_keep_alive_) {
+    profile_keep_alive_ = ScopedProfileKeepAlive::TryAcquire(
+        profile_, ProfileKeepAliveOrigin::kAppWindow);
+  }
+}
+
+void ChromeAppDelegate::RelinquishKeepAlive() {
+  // Resetting `ScopedKeepAlive` may cause nested destruction of
+  // `ChromeAppDelegate`, which also resets `keep_alive_`. Move both handles to
+  // stack locals so members are cleared before destruction, releasing
+  // `profile_keep_alive` before `keep_alive`.
+  std::unique_ptr<ScopedKeepAlive> keep_alive = std::move(keep_alive_);
+  std::unique_ptr<ScopedProfileKeepAlive> profile_keep_alive =
+      std::move(profile_keep_alive_);
+}
+
+bool ChromeAppDelegate::ShouldAcquireKeepAlive() const {
+#if BUILDFLAG(IS_CHROMEOS)
+  if (!base::FeatureList::IsEnabled(
+          kReleaseChromeAppDelegateKeepAliveOnShutdown)) {
+    return true;
+  }
+  // ChromeOS enforces a 3 s SIGTERM timeout; stop acquiring keep-alive handles
+  // once browser closure or session termination begins.
+  if (closing_all_browsers_ || app_terminating_ ||
+      browser_shutdown::HasShutdownStarted() ||
+      browser_shutdown::IsTryingToQuit() ||
+      KeepAliveRegistry::GetInstance()->IsShuttingDown() ||
+      ash::SessionTerminationManager::IsSendingStopRequestToSessionManager()) {
+    return false;
+  }
+  const auto* termination_manager = ash::SessionTerminationManager::Get();
+  if (termination_manager && (termination_manager->IsAppTerminating() ||
+                              termination_manager->IsSessionStopping())) {
+    return false;
+  }
+#endif  // BUILDFLAG(IS_CHROMEOS)
+  return true;
+}
+
 void ChromeAppDelegate::OnAppTerminating() {
+#if BUILDFLAG(IS_CHROMEOS)
+  const bool release_on_shutdown = base::FeatureList::IsEnabled(
+      kReleaseChromeAppDelegateKeepAliveOnShutdown);
+  if (release_on_shutdown) {
+    app_terminating_ = true;
+  }
+  base::WeakPtr<ChromeAppDelegate> weak_this = weak_factory_.GetWeakPtr();
+#endif  // BUILDFLAG(IS_CHROMEOS)
   if (!terminating_callback_.is_null()) {
     std::move(terminating_callback_).Run();
   }
+#if BUILDFLAG(IS_CHROMEOS)
+  if (release_on_shutdown && weak_this) {
+    if (content::BrowserThread::IsThreadInitialized(
+            content::BrowserThread::UI) &&
+        !content::BrowserMainRunner::ExitedMainMessageLoop()) {
+      // Defer releasing keep-alive handles to a UI task while the main loop is
+      // active so callers like `InProcessBrowserTest::QuitBrowsers()` invoking
+      // `NotifyAppTerminating()` outside a run loop cannot hit
+      // `BrowserProcessImpl::Unpin()`'s active-loop check.
+      content::GetUIThreadTaskRunner({})->PostTask(
+          FROM_HERE,
+          base::BindOnce(&ChromeAppDelegate::RelinquishKeepAlive, weak_this));
+    } else {
+      weak_this->RelinquishKeepAlive();
+    }
+  }
+#endif  // BUILDFLAG(IS_CHROMEOS)
 }
+
+#if BUILDFLAG(IS_CHROMEOS)
+void ChromeAppDelegate::OnClosingAllBrowsers(bool closing) {
+  closing_all_browsers_ = closing;
+  if (closing) {
+    RelinquishKeepAlive();
+  }
+}
+#endif  // BUILDFLAG(IS_CHROMEOS)
