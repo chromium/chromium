@@ -747,6 +747,16 @@ export const ComposeboxEmbedderMixin =
               this.input = this.lastQueriedInput;
             }
           }
+          if (changedPrivateProperties.has('showDropdown') &&
+              !this.showDropdown && this.selectedMatchIndex >= 0 &&
+              (this.selectedMatchIndex !== 0 ||
+               !this.selectedMatch?.allowedToBeDefaultMatch)) {
+            if (this.result?.matches[0]?.allowedToBeDefaultMatch) {
+              this.selectFirstMatch();
+            } else {
+              this.getDropdownElement().unselect();
+            }
+          }
           if (changedPrivateProperties.has('smartComposeInlineHint')) {
             if (this.smartComposeAnnounceTimeout_ !== null) {
               clearTimeout(this.smartComposeAnnounceTimeout_);
@@ -1336,7 +1346,7 @@ export const ComposeboxEmbedderMixin =
         }
 
         protected handlePageNavigation_(e: KeyboardEvent) {
-          if (!this.hasMatches() || !this.dropdownNeeded ||
+          if (this.shouldHideDropdown() || !this.hasMatches() ||
               hasKeyModifiers(e)) {
             return;
           }
@@ -3479,11 +3489,10 @@ export const ComposeboxEmbedderMixin =
         }
 
         computeShowDropdown() {
-          // TODO(crbug.com/568429302): Avoid querying autocomplete when
-          // multiple files are attached or Smart Tab Sharing is active, rather
-          // than querying autocomplete and hiding the dropdown.
           // Don't show dropdown if there's multiple files or Smart Tab Sharing
           // is active (since relevant tabs will be attached on submit).
+          // Autocomplete is still queried when typing so the verbatim match is
+          // populated for submission.
           if (this.hasMultipleFiles()) {
             return false;
           }

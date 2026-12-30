@@ -3462,6 +3462,17 @@ suite('ComposeboxMixinTest', () => {
         assertEquals(
             element.inputModel.canSubmit(), element.computeSubmitEnabled());
 
+        // When Smart Tab Sharing is active with no attached context,
+        // hasMultipleFiles is true even though hasFiles is false.
+        element.smartTabSharingActive = true;
+        assertFalse(element.hasFiles());
+        assertTrue(element.hasMultipleFiles());
+        assertEquals(
+            element.inputModel.hasMultipleFiles(), element.hasMultipleFiles());
+        assertEquals(
+            element.inputModel.canSubmit(), element.computeSubmitEnabled());
+        element.smartTabSharingActive = false;
+
         const tabFile = ComposeboxFile.createFromTab(
             'tab-uuid', 10, 'Tab Title', 'https://example.com/tab');
         const imgFile = ComposeboxFile.createFromFile(

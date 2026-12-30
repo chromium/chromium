@@ -315,6 +315,15 @@ export class ComposeboxInputModel {
     return this.attachedContext.size > 0;
   }
 
+  /**
+   * Returns whether multiple files or tabs are, or will be, attached to the
+   * query.
+   *
+   * Smart Tab Sharing treats multiple relevant tabs as being implicitly
+   * attached because relevant tabs across the window are resolved and
+   * attached upon query submission. As a result, this may return true even
+   * when `hasFiles()` (`attachedContext.size > 0`) is false before submission.
+   */
   hasMultipleFiles(): boolean {
     return this.attachedContext.size > 1 || this.smartTabSharingActive;
   }

@@ -19,7 +19,7 @@ import {assertDeepEquals, assertEquals, assertFalse, assertTrue} from 'chrome://
 import {createAutocompleteResult, createSearchMatch, createSuggestTemplateInfo} from 'chrome://webui-test/cr_components/searchbox/searchbox_test_utils.js';
 import {fakeMetricsPrivate} from 'chrome://webui-test/metrics_test_support.js';
 import type {TestMock} from 'chrome://webui-test/test_mock.js';
-import {$$, eventToPromise, microtasksFinished} from 'chrome://webui-test/test_util.js';
+import {$$, eventToPromise, isVisible, microtasksFinished} from 'chrome://webui-test/test_util.js';
 
 import {assertStyle, installMock, MockInputState, setSelectionOffset, simulateUserTextInput} from './composebox_test_utils.js';
 import type {TestComposeboxMixinElement} from './test_composebox_mixin.js';
@@ -239,7 +239,9 @@ suite('ComposeboxAutocomplete', () => {
                 queryId: element.activeQueryId,
                 matches,
               }));
+          await searchboxCallbackRouterRemote.$.flushForTesting();
           await microtasksFinished();
+          assertTrue(!!element.result);
           assertTrue(composeboxDropdown.hidden);
 
           // Toggling Smart Tab Sharing off restores the dropdown.
@@ -247,10 +249,15 @@ suite('ComposeboxAutocomplete', () => {
           await microtasksFinished();
           assertFalse(composeboxDropdown.hidden);
 
-          // Toggling it back on hides the dropdown again.
+          // Selecting a zero-state match and toggling Smart Tab Sharing back on
+          // hides the dropdown and unselects the hidden match.
+          element.getDropdownElement().selectNext();
+          await microtasksFinished();
+          assertEquals(0, element.selectedMatchIndex);
           element.smartTabSharingActive = true;
           await microtasksFinished();
           assertTrue(composeboxDropdown.hidden);
+          assertEquals(-1, element.selectedMatchIndex);
         });
 
     test(
@@ -266,10 +273,15 @@ suite('ComposeboxAutocomplete', () => {
           await microtasksFinished();
           assertTrue(element.smartTabSharingActive);
 
+          searchboxHandler.resetResolver('queryAutocomplete');
           setInputValue(element.getInputElement().inputElement, 'Test');
           element.getInputElement().inputElement.dispatchEvent(
               new Event('input'));
           await microtasksFinished();
+          assertEquals(1, searchboxHandler.getCallCount('queryAutocomplete'));
+          const [queryId, , queriedInput] =
+              searchboxHandler.getArgs('queryAutocomplete')[0];
+          assertEquals('Test', queriedInput);
 
           const composeboxDropdown = element.$.matches;
           const matches = [
@@ -282,16 +294,87 @@ suite('ComposeboxAutocomplete', () => {
           ];
           searchboxCallbackRouterRemote.autocompleteResultChanged(
               createAutocompleteResult({
-                queryId: element.activeQueryId,
+                queryId,
                 matches,
                 input: 'Test',
               }));
+          await searchboxCallbackRouterRemote.$.flushForTesting();
           await microtasksFinished();
+          assertTrue(!!element.result);
           assertTrue(composeboxDropdown.hidden);
+          assertEquals(0, element.selectedMatchIndex);
 
           element.smartTabSharingActive = false;
           await microtasksFinished();
           assertFalse(composeboxDropdown.hidden);
+
+          // Selecting a non-default typed suggestion and toggling Smart Tab
+          // Sharing back on hides the dropdown and reverts selection back to
+          // the default verbatim match and input back to the queried text.
+          element.getDropdownElement().selectNext();
+          await microtasksFinished();
+          assertEquals(1, element.selectedMatchIndex);
+          assertEquals('hello world 2', element.input);
+
+          element.smartTabSharingActive = true;
+          await microtasksFinished();
+          assertTrue(composeboxDropdown.hidden);
+          assertEquals(0, element.selectedMatchIndex);
+          assertEquals('Test', element.input);
+        });
+
+    test(
+        'hiding dropdown resets non-zero match allowed to be default',
+        async () => {
+          loadTimeData.overrideValues({
+            composeboxShowZps: true,
+            composeboxShowTypedSuggest: true,
+          });
+          element = createTestElement();
+          await microtasksFinished();
+
+          searchboxHandler.resetResolver('queryAutocomplete');
+          setInputValue(element.getInputElement().inputElement, 'Test');
+          element.getInputElement().inputElement.dispatchEvent(
+              new Event('input'));
+          await microtasksFinished();
+          const [queryId] = searchboxHandler.getArgs('queryAutocomplete')[0];
+
+          const composeboxDropdown = element.$.matches;
+          const matches = [
+            createSearchMatch({
+              fillIntoEdit: 'Test',
+              allowedToBeDefaultMatch: true,
+            }),
+            createSearchMatch({
+              fillIntoEdit: 'Test prefix suggestion',
+              allowedToBeDefaultMatch: true,
+            }),
+          ];
+          searchboxCallbackRouterRemote.autocompleteResultChanged(
+              createAutocompleteResult({
+                queryId,
+                matches,
+                input: 'Test',
+              }));
+          await searchboxCallbackRouterRemote.$.flushForTesting();
+          await microtasksFinished();
+          assertTrue(isVisible(composeboxDropdown));
+          assertEquals(0, element.selectedMatchIndex);
+
+          // Highlight the non-zero match whose allowedToBeDefaultMatch is true.
+          element.getDropdownElement().selectNext();
+          await microtasksFinished();
+          assertEquals(1, element.selectedMatchIndex);
+          assertEquals('Test prefix suggestion', element.input);
+
+          // Hiding the dropdown resets selection back to index 0 and restores
+          // the queried input rather than keeping index 1 selected.
+          element.smartTabSharingActive = true;
+          await microtasksFinished();
+          assertFalse(isVisible(composeboxDropdown));
+          assertEquals(0, element.selectedMatchIndex);
+          assertEquals('Test', element.input);
         });
 
     test(
@@ -1162,6 +1245,7 @@ suite('ComposeboxAutocomplete', () => {
         });
 
     test('selects first or last match with PageUp and PageDown', async () => {
+      loadTimeData.overrideValues({composeboxShowZps: true});
       element = createTestElement();
       await microtasksFinished();
 
@@ -1175,6 +1259,7 @@ suite('ComposeboxAutocomplete', () => {
       ];
       element.result = {input: 'test', matches} as AutocompleteResult;
       await microtasksFinished();
+      assertTrue(element.showDropdown);
 
       input.dispatchEvent(new KeyboardEvent(
           'keydown', {key: 'PageDown', bubbles: true, composed: true}));
@@ -1195,6 +1280,92 @@ suite('ComposeboxAutocomplete', () => {
       await microtasksFinished();
       assertEquals(0, matchesElement.selectedMatchIndex);
     });
+
+    test(
+        'PageDown and PageUp are ignored when dropdown is not showing',
+        async () => {
+          loadTimeData.overrideValues({composeboxShowZps: true});
+          element = createTestElement();
+          await microtasksFinished();
+
+          const input = element.getInputElement().inputElement;
+          const matchesElement = element.getDropdownElement();
+
+          const matches = [
+            createAutocompleteMatch({fillIntoEdit: 'test1'}),
+            createAutocompleteMatch({fillIntoEdit: 'test2'}),
+          ];
+          element.result = {input: 'test', matches} as AutocompleteResult;
+          await microtasksFinished();
+
+          element.showDropdown = false;
+          await microtasksFinished();
+
+          input.dispatchEvent(new KeyboardEvent(
+              'keydown', {key: 'PageDown', bubbles: true, composed: true}));
+          await microtasksFinished();
+          assertEquals(-1, matchesElement.selectedMatchIndex);
+
+          input.dispatchEvent(new KeyboardEvent(
+              'keydown', {key: 'PageUp', bubbles: true, composed: true}));
+          await microtasksFinished();
+          assertEquals(-1, matchesElement.selectedMatchIndex);
+
+          input.dispatchEvent(new KeyboardEvent(
+              'keydown', {key: 'ArrowDown', bubbles: true, composed: true}));
+          await microtasksFinished();
+          assertEquals(-1, matchesElement.selectedMatchIndex);
+        });
+
+    test(
+        'PageDown and PageUp are ignored from non-input controls when ' +
+            'dropdown is hidden',
+        async () => {
+          loadTimeData.overrideValues({composeboxShowZps: true});
+          element = createTestElement();
+          await microtasksFinished();
+
+          const matchesElement = element.getDropdownElement();
+          const submitElement = element.$.submit;
+
+          const matches = [
+            createAutocompleteMatch({fillIntoEdit: 'test1'}),
+            createAutocompleteMatch({fillIntoEdit: 'test2'}),
+          ];
+          element.result = {input: 'test', matches} as AutocompleteResult;
+          await microtasksFinished();
+
+          element.showDropdown = false;
+          await microtasksFinished();
+          assertFalse(isVisible(matchesElement));
+
+          element.setActiveElement(submitElement);
+          assertEquals(submitElement, element.getActiveElement());
+
+          const pageDownEvent = new KeyboardEvent('keydown', {
+            key: 'PageDown',
+            bubbles: true,
+            cancelable: true,
+            composed: true,
+          });
+          submitElement.dispatchEvent(pageDownEvent);
+          await microtasksFinished();
+          assertFalse(pageDownEvent.defaultPrevented);
+          assertEquals(-1, matchesElement.selectedMatchIndex);
+          assertEquals(-1, element.selectedMatchIndex);
+
+          const pageUpEvent = new KeyboardEvent('keydown', {
+            key: 'PageUp',
+            bubbles: true,
+            cancelable: true,
+            composed: true,
+          });
+          submitElement.dispatchEvent(pageUpEvent);
+          await microtasksFinished();
+          assertFalse(pageUpEvent.defaultPrevented);
+          assertEquals(-1, matchesElement.selectedMatchIndex);
+          assertEquals(-1, element.selectedMatchIndex);
+        });
 
     test(
         'PageDown and PageUp are ignored when no matches are available',
