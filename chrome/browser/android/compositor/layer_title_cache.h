@@ -5,8 +5,6 @@
 #ifndef CHROME_BROWSER_ANDROID_COMPOSITOR_LAYER_TITLE_CACHE_H_
 #define CHROME_BROWSER_ANDROID_COMPOSITOR_LAYER_TITLE_CACHE_H_
 
-#include <jni.h>
-
 #include <optional>
 
 #include "base/containers/id_map.h"
@@ -38,9 +36,7 @@ class LayerTitleCache {
   static LayerTitleCache* FromJavaObject(
       jni_zero::JavaRef<JLayerTitleCache> jobj);
 
-  LayerTitleCache(JNIEnv* env,
-                  jni_zero::JavaRef<JLayerTitleCache> obj,
-                  int32_t fade_width,
+  LayerTitleCache(int32_t fade_width,
                   int32_t icon_start_padding,
                   int32_t icon_end_padding,
                   int32_t spinner_resource_id,
@@ -94,8 +90,7 @@ class LayerTitleCache {
   // Returns the layer that represents the title of group of group_id.
   // Returns NULL if no layer can be found.
   DecorationIconTitle* GetGroupTitleLayer(
-      const tab_groups::TabGroupId& group_id,
-      bool incognito);
+      const tab_groups::TabGroupId& group_id);
 
  private:
   const int kEmptyWidth = 0;
@@ -106,7 +101,6 @@ class LayerTitleCache {
                      tab_groups::TabGroupIdHash>
       group_layer_cache_;
 
-  jni_zero::ScopedJavaGlobalWeakRef<JLayerTitleCache> weak_java_title_cache_;
   int fade_width_;
   int icon_start_padding_;
   int icon_end_padding_;

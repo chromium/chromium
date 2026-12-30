@@ -528,7 +528,6 @@ final class TestTabStripSceneLayerJni implements TabStripSceneLayer.Natives {
     @Override
     public void putGroupIndicatorLayer(
             JniPtr<NativeTabStripSceneLayer> self,
-            boolean incognito,
             boolean foreground,
             boolean collapsed,
             boolean showBubble,

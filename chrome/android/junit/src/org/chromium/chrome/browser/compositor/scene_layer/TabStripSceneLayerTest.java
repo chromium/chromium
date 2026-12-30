@@ -9,6 +9,7 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.Mockito.spy;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import static org.chromium.chrome.browser.tasks.tab_management.TabUiThemeUtil.FOLIO_FOOT_LENGTH_DP;
@@ -229,6 +230,7 @@ public class TabStripSceneLayerTest {
         when(mStripLayoutHelperManager.getRightFadeOpacity()).thenReturn(0.6f);
         when(mStripLayoutHelperManager.getRightFadeGradientWidth()).thenReturn(25.f);
         when(mStripLayoutHelperManager.getRightFadeOpaqueWidth()).thenReturn(8.f);
+        when(mStripGroupTitle.isIncognito()).thenReturn(true);
 
         mTabStripSceneLayer.pushAndUpdateStrip(
                 mStripLayoutHelperManager,
@@ -236,7 +238,7 @@ public class TabStripSceneLayerTest {
                 mLayerTitleCache,
                 mResourceManager,
                 mStripLayoutTabs,
-                new StripLayoutGroupTitle[0],
+                mStripGroupTitles,
                 1.f,
                 Color.YELLOW,
                 0.3f,
@@ -248,6 +250,8 @@ public class TabStripSceneLayerTest {
         assertTrue(beginArgs.visible);
         assertEquals(mResourceManager, beginArgs.resourceManager);
         assertEquals(mLayerTitleCache, beginArgs.layerTitleCache);
+        verify(mLayerTitleCache).ensureGroupTitleBuilt(TAB_GROUP_ID, /* incognito= */ true);
+        verify(mLayerTitleCache).ensureTitleBuilt(mStripLayoutTab.getTabId());
 
         ButtonArgs modelSelectorArgs = assertSingle(mTestJni.modelSelectorButtonArgs);
         assertEquals(mModelSelectorButton.getResourceId(), modelSelectorArgs.resourceId);

@@ -1085,7 +1085,6 @@ void TabStripSceneLayer::PutStripTabLayer(
 }
 
 void TabStripSceneLayer::PutGroupIndicatorLayer(
-    bool incognito,
     bool foreground,
     bool collapsed,
     bool show_bubble,
@@ -1132,10 +1131,10 @@ void TabStripSceneLayer::PutGroupIndicatorLayer(
   }
 
   layer->SetProperties(group_id, tint, reorder_background_tint, bubble_tint,
-                       incognito, foreground, collapsed, show_bubble, x, y,
-                       width, height, title_start_padding, title_end_padding,
-                       corner_radius, bottom_indicator_width,
-                       bottom_indicator_height, bubble_padding, bubble_size,
+                       foreground, collapsed, show_bubble, x, y, width, height,
+                       title_start_padding, title_end_padding, corner_radius,
+                       bottom_indicator_width, bottom_indicator_height,
+                       bubble_padding, bubble_size,
                        tab_strip_layer_->bounds().height(), is_keyboard_focused,
                        keyboard_focus_ring_drawable, keyboard_focus_ring_offset,
                        keyboard_focus_ring_width);

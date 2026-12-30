@@ -42,7 +42,6 @@ class GroupIndicatorLayer : public Layer {
                      int tint,
                      int reorder_background_tint,
                      int bubble_tint,
-                     bool incognito,
                      bool foreground,
                      bool collapsed,
                      bool show_bubble,

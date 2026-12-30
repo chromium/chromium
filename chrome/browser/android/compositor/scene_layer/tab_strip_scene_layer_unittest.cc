@@ -228,9 +228,8 @@ TEST_F(TabStripSceneLayerTest, UnshownTabAndGroupResourcesSkippedSafely) {
   constexpr int kTabId = 42;
   const tab_groups::TabGroupId kGroupId = tab_groups::TabGroupId::GenerateNew();
 
-  JNIEnv* env = jni_zero::AttachCurrentThread();
   layer_title_cache_ = std::make_unique<LayerTitleCache>(
-      env, /*obj=*/nullptr, /*fade_width=*/10,
+      /*fade_width=*/10,
       /*icon_start_padding=*/2, /*icon_end_padding=*/2,
       /*spinner_resource_id=*/0, /*spinner_incognito_resource_id=*/0,
       /*bubble_inner_dimension=*/6, /*bubble_outer_dimension=*/10,
@@ -281,7 +280,7 @@ TEST_F(TabStripSceneLayerTest, UnshownTabAndGroupResourcesSkippedSafely) {
         SK_ColorTRANSPARENT, SK_ColorTRANSPARENT,
         /*underline_width_threshold=*/0);
     scene_layer_->PutGroupIndicatorLayer(
-        /*incognito=*/false, /*foreground=*/false, /*collapsed=*/false,
+        /*foreground=*/false, /*collapsed=*/false,
         /*show_bubble=*/false, kGroupId, SK_ColorBLUE, SK_ColorGRAY,
         SK_ColorRED, /*x=*/130.0f, /*y=*/4.0f, /*width=*/100.0f,
         /*height=*/32.0f, /*title_start_padding=*/8.0f,

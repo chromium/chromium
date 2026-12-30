@@ -320,7 +320,7 @@ TabContentManager::TabContentManager(JNIEnv* env,
                        static_cast<size_t>(compression_queue_max_size),
                        static_cast<size_t>(write_queue_max_size),
                        save_jpeg_thumbnails),
-      weak_java_tab_content_manager_(env, obj) {
+      java_tab_content_manager_(env, obj) {
   thumbnail_cache_.AddThumbnailCacheObserver(this);
 }
 
@@ -344,7 +344,7 @@ scoped_refptr<cc::slim::Layer> TabContentManager::GetLiveLayer(int tab_id) {
 TabAndroid* TabContentManager::GetTab(int tab_id) {
   CHECK_NE(tab_id, TabAndroid::kInvalidTabId);
   JNIEnv* env = AttachCurrentThread();
-  return weak_java_tab_content_manager_.get(env)->getTabById(env, tab_id);
+  return java_tab_content_manager_->getTabById(env, tab_id);
 }
 
 ThumbnailLayer* TabContentManager::GetStaticLayer(int tab_id) {
@@ -582,8 +582,7 @@ void TabContentManager::OnThumbnailAddedToCache(int tab_id) {
 
 void TabContentManager::OnFinishedThumbnailRead(int tab_id) {
   JNIEnv* env = AttachCurrentThread();
-  weak_java_tab_content_manager_.get(env)->notifyListenersOfThumbnailChange(
-      env, tab_id);
+  java_tab_content_manager_->notifyListenersOfThumbnailChange(env, tab_id);
 }
 
 void TabContentManager::OnTabReadback(int tab_id,

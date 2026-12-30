@@ -83,7 +83,7 @@ public class LayerTitleCacheUnitTest {
         mNativePtr = JniUniquePtr.createForTesting(1L);
         LayerTitleCacheJni.setInstanceForTesting(mLayerTitleCacheJni);
         when(mLayerTitleCacheJni.init(
-                        any(), anyInt(), anyInt(), anyInt(), anyInt(), anyInt(), anyInt(), anyInt(),
+                        anyInt(), anyInt(), anyInt(), anyInt(), anyInt(), anyInt(), anyInt(),
                         anyInt(), anyInt(), anyInt(), any()))
                 .thenReturn(mNativePtr);
 
@@ -317,5 +317,79 @@ public class LayerTitleCacheUnitTest {
         // Null history result must not invoke updateIcon().
         callbackCaptor.getValue().onFaviconAvailable(null, newUrl);
         verify(mLayerTitleCacheJni, never()).updateIcon(any(), anyInt(), anyInt());
+    }
+
+    @Test
+    public void testEnsureTitleBuilt_BuildsOnlyWhenUncached() {
+        mLayerTitleCache.ensureTitleBuilt(Tab.INVALID_TAB_ID);
+        verify(mTabModelSelector, never()).getTabById(anyInt());
+
+        setUpTab();
+        Bitmap liveFavicon = Bitmap.createBitmap(16, 16, Bitmap.Config.ARGB_8888);
+        when(mTabFavicon.getFavicon(/* allowFallback= */ false)).thenReturn(liveFavicon);
+        when(mTabModelSelector.getTabById(TAB_ID)).thenReturn(mTab);
+
+        mLayerTitleCache.ensureTitleBuilt(TAB_ID);
+        mLayerTitleCache.ensureTitleBuilt(TAB_ID);
+        verify(mTabModelSelector, times(1)).getTabById(TAB_ID);
+        verify(mLayerTitleCacheJni, times(1))
+                .updateLayer(
+                        eq(mNativePtr),
+                        eq(TAB_ID),
+                        anyInt(),
+                        anyInt(),
+                        eq(false),
+                        eq(false),
+                        eq(false));
+
+        mLayerTitleCache.removeTabTitle(TAB_ID);
+        mLayerTitleCache.ensureTitleBuilt(TAB_ID);
+        verify(mTabModelSelector, times(2)).getTabById(TAB_ID);
+        // Initial build, removal (ID_NULL), and rebuild.
+        verify(mLayerTitleCacheJni, times(3))
+                .updateLayer(
+                        eq(mNativePtr),
+                        eq(TAB_ID),
+                        anyInt(),
+                        anyInt(),
+                        eq(false),
+                        eq(false),
+                        eq(false));
+    }
+
+    @Test
+    public void testEnsureGroupTitleBuilt_BuildsOnlyWhenUncached() {
+        TabGroupId tabGroupId = TabGroupId.generateNew();
+        when(mTabModelSelector.getModel(/* incognito= */ true)).thenReturn(mIncognitoModel);
+        when(mIncognitoModel.containsTabGroup(tabGroupId)).thenReturn(true);
+        when(mIncognitoModel.getTabGroupTitle(tabGroupId)).thenReturn("Group");
+        when(mIncognitoModel.getTabGroupColor(tabGroupId)).thenReturn(TabGroupColorId.GREY);
+
+        mLayerTitleCache.ensureGroupTitleBuilt(tabGroupId, /* incognito= */ true);
+        mLayerTitleCache.ensureGroupTitleBuilt(tabGroupId, /* incognito= */ true);
+        verify(mIncognitoModel, times(1)).getTabGroupTitle(tabGroupId);
+        verify(mLayerTitleCacheJni, times(1))
+                .updateGroupLayer(
+                        eq(mNativePtr),
+                        eq(tabGroupId),
+                        anyInt(),
+                        anyInt(),
+                        anyInt(),
+                        eq(true),
+                        eq(false));
+
+        mLayerTitleCache.removeGroupTitle(tabGroupId);
+        mLayerTitleCache.ensureGroupTitleBuilt(tabGroupId, /* incognito= */ true);
+        verify(mIncognitoModel, times(2)).getTabGroupTitle(tabGroupId);
+        // Initial build and rebuild; removeGroupTitle() passes isIncognito = false.
+        verify(mLayerTitleCacheJni, times(2))
+                .updateGroupLayer(
+                        eq(mNativePtr),
+                        eq(tabGroupId),
+                        anyInt(),
+                        anyInt(),
+                        anyInt(),
+                        eq(true),
+                        eq(false));
     }
 }

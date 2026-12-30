@@ -257,8 +257,7 @@ class TabStripSceneLayer : public SceneLayer {
                         int32_t underline_end_color,
                         int32_t underline_width_threshold);
 
-  void PutGroupIndicatorLayer(bool incognito,
-                              bool foreground,
+  void PutGroupIndicatorLayer(bool foreground,
                               bool collapsed,
                               bool show_bubble,
                               const tab_groups::TabGroupId& group_id,

@@ -37,9 +37,7 @@ LayerTitleCache* LayerTitleCache::FromJavaObject(
   return jobj->getNativePtr(jni_zero::AttachCurrentThread());
 }
 
-LayerTitleCache::LayerTitleCache(JNIEnv* env,
-                                 JavaRef<JLayerTitleCache> obj,
-                                 int32_t fade_width,
+LayerTitleCache::LayerTitleCache(int32_t fade_width,
                                  int32_t icon_start_padding,
                                  int32_t icon_end_padding,
                                  int32_t spinner_resource_id,
@@ -50,8 +48,7 @@ LayerTitleCache::LayerTitleCache(JNIEnv* env,
                                  int32_t bubble_inner_tint,
                                  int32_t bubble_outer_tint,
                                  ui::ResourceManager* resource_manager)
-    : weak_java_title_cache_(env, obj),
-      fade_width_(fade_width),
+    : fade_width_(fade_width),
       icon_start_padding_(icon_start_padding),
       icon_end_padding_(icon_end_padding),
       spinner_resource_id_(spinner_resource_id),
@@ -145,28 +142,12 @@ void LayerTitleCache::UpdateTabBubble(int32_t tab_id, bool show_bubble) {
 }
 
 DecorationTabTitle* LayerTitleCache::GetTitleLayer(int tab_id) {
-  if (!layer_cache_.Lookup(tab_id)) {
-    JNIEnv* env = jni_zero::AttachCurrentThread();
-    weak_java_title_cache_.get(env)->buildUpdatedTitle(env, tab_id);
-  }
-
   return layer_cache_.Lookup(tab_id);
 }
 
 DecorationIconTitle* LayerTitleCache::GetGroupTitleLayer(
-    const tab_groups::TabGroupId& group_id,
-    bool incognito) {
+    const tab_groups::TabGroupId& group_id) {
   auto it = group_layer_cache_.find(group_id);
-  if (it != group_layer_cache_.end()) {
-    return it->second.get();
-  }
-
-  JNIEnv* env = jni_zero::AttachCurrentThread();
-  weak_java_title_cache_.get(env)->buildUpdatedGroupTitle(env, group_id,
-                                                          incognito);
-
-  // Retry the find.
-  it = group_layer_cache_.find(group_id);
   return it == group_layer_cache_.end() ? nullptr : it->second.get();
 }
 
@@ -177,8 +158,6 @@ LayerTitleCache::~LayerTitleCache() = default;
 // ----------------------------------------------------------------------------
 
 static jni_zero::JniUniquePtr<LayerTitleCache> JNI_LayerTitleCache_Init(
-    JNIEnv* env,
-    JavaRef<JLayerTitleCache> obj,
     int32_t fade_width,
     int32_t icon_start_padding,
     int32_t icon_end_padding,
@@ -191,10 +170,10 @@ static jni_zero::JniUniquePtr<LayerTitleCache> JNI_LayerTitleCache_Init(
     int32_t bubble_outer_tint,
     ui::ResourceManager* resource_manager) {
   return jni_zero::MakeUnique<LayerTitleCache>(
-      env, obj, fade_width, icon_start_padding, icon_end_padding,
-      spinner_resource_id, spinner_incognito_resource_id,
-      bubble_inner_dimension, bubble_outer_dimension, bubble_offset,
-      bubble_inner_tint, bubble_outer_tint, resource_manager);
+      fade_width, icon_start_padding, icon_end_padding, spinner_resource_id,
+      spinner_incognito_resource_id, bubble_inner_dimension,
+      bubble_outer_dimension, bubble_offset, bubble_inner_tint,
+      bubble_outer_tint, resource_manager);
 }
 
 }  // namespace android

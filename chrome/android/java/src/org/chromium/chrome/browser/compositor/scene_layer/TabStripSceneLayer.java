@@ -222,7 +222,15 @@ public class TabStripSceneLayer extends SceneOverlayLayer {
                     leftPaddingPx,
                     rightPaddingPx,
                     topPaddingPx);
+            // Populate missing title layers in Java before pushing so native LayerTitleCache does
+            // not need to retain a Java reference for cache-miss callbacks.
+            for (StripLayoutGroupTitle gt : stripLayoutGroupTitlesToRender) {
+                layerTitleCache.ensureGroupTitleBuilt(gt.getTabGroupId(), gt.isIncognito());
+            }
             pushGroupIndicators(stripLayoutGroupTitlesToRender);
+            for (StripLayoutTab st : stripLayoutTabsToRender) {
+                layerTitleCache.ensureTitleBuilt(st.getTabId());
+            }
             pushStripTabs(layoutHelper, stripLayoutTabsToRender);
             pushLinkDropIndicator(layoutHelper);
         }
@@ -588,7 +596,6 @@ public class TabStripSceneLayer extends SceneOverlayLayer {
             TabStripSceneLayerJni.get()
                     .putGroupIndicatorLayer(
                             mNativePtr,
-                            gt.isIncognito(),
                             gt.isForegrounded(),
                             gt.isCollapsed(),
                             gt.getNotificationBubbleShown(),
@@ -872,7 +879,6 @@ public class TabStripSceneLayer extends SceneOverlayLayer {
 
         void putGroupIndicatorLayer(
                 JniPtr<NativeTabStripSceneLayer> self,
-                boolean incognito,
                 boolean foreground,
                 boolean collapsed,
                 boolean showBubble,

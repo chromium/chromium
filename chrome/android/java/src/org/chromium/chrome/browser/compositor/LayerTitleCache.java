@@ -134,7 +134,6 @@ public class LayerTitleCache {
         mNativeLayerTitleCache =
                 LayerTitleCacheJni.get()
                         .init(
-                                this,
                                 fadeWidthPx,
                                 faviconStartPaddingPx,
                                 faviconEndPaddingPx,
@@ -165,8 +164,15 @@ public class LayerTitleCache {
         return mNativeLayerTitleCache;
     }
 
-    @CalledByNative
-    private void buildUpdatedTitle(int tabId) {
+    /**
+     * Builds and uploads the title layer for {@code tabId} if it is not already cached. Must be
+     * called before pushing strip layers that reference {@code tabId}.
+     */
+    public void ensureTitleBuilt(int tabId) {
+        assert mNativeLayerTitleCache != null;
+        // mTabTitles mirrors native layer_cache_ while native is alive: every put/remove calls
+        // updateLayer() with positive generated view IDs or Resources.ID_NULL.
+        if (tabId == Tab.INVALID_TAB_ID || mTabTitles.get(tabId) != null) return;
         if (mTabModelSelector == null) return;
 
         Tab tab = mTabModelSelector.getTabById(tabId);
@@ -313,9 +319,15 @@ public class LayerTitleCache {
         return isDefaultFavicon;
     }
 
-    @CalledByNative
-    private void buildUpdatedGroupTitle(
-            @JniType("tab_groups::TabGroupId") TabGroupId groupId, boolean incognito) {
+    /**
+     * Builds and uploads the title layer for {@code groupId} if it is not already cached. Must be
+     * called before pushing strip layers that reference {@code groupId}.
+     */
+    public void ensureGroupTitleBuilt(TabGroupId groupId, boolean incognito) {
+        assert mNativeLayerTitleCache != null;
+        // mGroupTitles mirrors native group_layer_cache_ while native is alive: every put/remove
+        // calls updateGroupLayer() with a positive generated view ID or Resources.ID_NULL.
+        if (mGroupTitles.containsKey(groupId)) return;
         TabModel tabModel = mTabModelSelector.getModel(incognito);
         if (!tabModel.containsTabGroup(groupId)) return;
 
@@ -653,7 +665,6 @@ public class LayerTitleCache {
     @NativeMethods
     interface Natives {
         JniUniquePtr<NativeLayerTitleCache> init(
-                LayerTitleCache self,
                 int fadeWidth,
                 int faviconStartPadding,
                 int faviconEndPadding,
