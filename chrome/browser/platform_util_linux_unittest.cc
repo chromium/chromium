@@ -4,6 +4,8 @@
 
 #include "chrome/browser/platform_util.h"
 
+#include <sys/stat.h>
+
 #include <string>
 #include <string_view>
 #include <utility>
@@ -18,6 +20,7 @@
 #include "base/memory/scoped_refptr.h"
 #include "base/nix/xdg_util.h"
 #include "base/scoped_environment_variable_override.h"
+#include "base/strings/strcat.h"
 #include "base/test/bind.h"
 #include "base/test/run_until.h"
 #include "base/test/test_future.h"
@@ -32,6 +35,7 @@
 #include "net/base/filename_util.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/abseil-cpp/absl/cleanup/cleanup.h"
 #include "url/gurl.h"
 
 namespace platform_util {
@@ -310,15 +314,15 @@ TEST_F(PlatformUtilLinuxTest, HostUsesXdgOpenWithoutPortal) {
 
   EXPECT_EQ(dbus_check_calls_, 0);
   EXPECT_THAT(portal_calls_, IsEmpty());
-  EXPECT_THAT(
-      launched_commands_,
-      ElementsAre(
-          LaunchedCommand{"xdg-open", base::FilePath(),
-                          "custom-app://item/42?mode=test"},
-          LaunchedCommand{"xdg-open", base::FilePath(), "https://example.com/"},
-          LaunchedCommand{"xdg-email", base::FilePath(),
-                          "mailto:dev@example.com"},
-          LaunchedCommand{"xdg-open", base::FilePath(), file_url.spec()}));
+  EXPECT_THAT(launched_commands_,
+              ElementsAre(LaunchedCommand{"xdg-open", base::FilePath("/"),
+                                          "custom-app://item/42?mode=test"},
+                          LaunchedCommand{"xdg-open", base::FilePath("/"),
+                                          "https://example.com/"},
+                          LaunchedCommand{"xdg-email", base::FilePath("/"),
+                                          "mailto:dev@example.com"},
+                          LaunchedCommand{"xdg-open", base::FilePath("/"),
+                                          file_url.spec()}));
 }
 
 // Inside Flatpak and Snap sandboxes, OpenExternal() uses the OpenURI portal.
@@ -356,7 +360,7 @@ TEST_F(PlatformUtilLinuxTest, SandboxedUsesOpenUriPortal) {
              launched_commands_.size() == 1u;
     }));
     EXPECT_THAT(launched_commands_,
-                ElementsAre(LaunchedCommand{"xdg-open", base::FilePath(),
+                ElementsAre(LaunchedCommand{"xdg-open", base::FilePath("/"),
                                             "custom-app://item/99"}));
   }
 }
@@ -412,12 +416,15 @@ TEST_F(PlatformUtilLinuxTest, ShowItemInFolderChecksOpenUriVersion) {
 }
 
 // OpenItem() uses OpenURI.OpenFile for files and folders when sandboxed, and
-// xdg-open directly on unsandboxed host installs.
+// xdg-open directly on unsandboxed host installs. xdg-open always runs in a
+// fixed directory rather than the one that contains the item.
 TEST_F(PlatformUtilLinuxTest, OpenItemUsesOpenFilePortalWhenSandboxed) {
   base::ScopedTempDir temp_dir;
   ASSERT_TRUE(temp_dir.CreateUniqueTempDir());
   base::FilePath temp_file = temp_dir.GetPath().AppendASCII("sample.txt");
   ASSERT_TRUE(base::WriteFile(temp_file, "hello"));
+  const std::string folder_arg =
+      temp_dir.GetPath().AsEndingWithSeparator().value();
 
   {
     base::nix::ScopedAppSandboxOverrideForTesting sandbox(
@@ -430,8 +437,8 @@ TEST_F(PlatformUtilLinuxTest, OpenItemUsesOpenFilePortalWhenSandboxed) {
     EXPECT_THAT(
         launched_commands_,
         UnorderedElementsAre(
-            LaunchedCommand{"xdg-open", temp_dir.GetPath(), temp_file.value()},
-            LaunchedCommand{"xdg-open", temp_dir.GetPath(), "."}));
+            LaunchedCommand{"xdg-open", base::FilePath("/"), temp_file.value()},
+            LaunchedCommand{"xdg-open", base::FilePath("/"), folder_arg}));
   }
 
   launched_commands_.clear();
@@ -453,8 +460,58 @@ TEST_F(PlatformUtilLinuxTest, OpenItemUsesOpenFilePortalWhenSandboxed) {
   ASSERT_TRUE(base::test::RunUntil([&] {
     return removed_request_proxies_ == 2 && launched_commands_.size() == 1u;
   }));
-  EXPECT_THAT(launched_commands_, ElementsAre(LaunchedCommand{
-                                      "xdg-open", temp_dir.GetPath(), "."}));
+  EXPECT_THAT(launched_commands_,
+              ElementsAre(LaunchedCommand{"xdg-open", base::FilePath("/"),
+                                          folder_arg}));
+}
+
+// xdg-open doesn't run if a folder is replaced by a file after OpenItem()
+// verified it.
+TEST_F(PlatformUtilLinuxTest, OpenFolderReplacedByFileIsNotLaunched) {
+  base::nix::ScopedAppSandboxOverrideForTesting sandbox(
+      base::nix::AppSandbox::kNone);
+  base::ScopedTempDir temp_dir;
+  ASSERT_TRUE(temp_dir.CreateUniqueTempDir());
+  const base::FilePath fifo = temp_dir.GetPath().AppendASCII("fifo");
+  const base::FilePath replaced = temp_dir.GetPath().AppendASCII("replaced");
+  const base::FilePath folder = temp_dir.GetPath().AppendASCII("folder");
+  ASSERT_TRUE(base::CreateDirectory(replaced));
+  ASSERT_TRUE(base::CreateDirectory(folder));
+  ASSERT_EQ(mkfifo(fifo.value().c_str(), 0600), 0);
+
+  // Run a stub xdg-open that writes its argument to the FIFO.
+  const base::FilePath xdg_open = temp_dir.GetPath().AppendASCII("xdg-open");
+  ASSERT_TRUE(base::WriteFile(
+      xdg_open,
+      base::StrCat({"#!/bin/sh\necho \"$1\" >> '", fifo.value(), "'\n"})));
+  ASSERT_TRUE(base::SetPosixFilePermissions(xdg_open, 0755));
+  base::ScopedEnvironmentVariableOverride path("PATH",
+                                               temp_dir.GetPath().value());
+  SetPortalHooksForTesting(nullptr, {});
+
+  // The activation token is requested between the verification and the launch.
+  int launches = 0;
+  base::nix::SetXdgActivationTokenCreator(base::BindLambdaForTesting(
+      [&](base::nix::XdgActivationTokenCallback callback) {
+        if (++launches == 1) {
+          EXPECT_TRUE(base::DeleteFile(replaced));
+          EXPECT_TRUE(base::WriteFile(replaced, "file"));
+        }
+        std::move(callback).Run(std::string());
+      }));
+  absl::Cleanup reset_token_creator = [] {
+    base::nix::SetXdgActivationTokenCreator({});
+  };
+
+  OpenItem(nullptr, replaced, OPEN_FOLDER, OpenOperationCallback());
+  ASSERT_TRUE(base::test::RunUntil([&] { return launches == 1; }));
+
+  // A folder that is still there opens, and is the only one that does.
+  OpenItem(nullptr, folder, OPEN_FOLDER, OpenOperationCallback());
+  ASSERT_TRUE(base::test::RunUntil([&] { return launches == 2; }));
+  std::string contents;
+  ASSERT_TRUE(base::ReadFileToString(fifo, &contents));
+  EXPECT_EQ(contents, folder.AsEndingWithSeparator().value() + "\n");
 }
 
 // Inside a sandbox, DefaultSchemeClientWorker queries OpenURI.SchemeSupported

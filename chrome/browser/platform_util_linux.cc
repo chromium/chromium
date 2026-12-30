@@ -4,7 +4,10 @@
 
 #include "chrome/browser/platform_util.h"
 
+#include <errno.h>
 #include <fcntl.h>
+#include <sys/stat.h>
+#include <unistd.h>
 
 #include <cstdint>
 #include <memory>
@@ -69,9 +72,27 @@ constexpr uint32_t kOpenFileMinVersion = 2;
 constexpr uint32_t kOpenDirectoryMinVersion = 3;
 constexpr uint32_t kSchemeSupportedMinVersion = 5;
 
+// Aborts the launch in the child process if `path` is not a directory.
+class VerifyDirectoryDelegate : public base::LaunchOptions::PreExecDelegate {
+ public:
+  explicit VerifyDirectoryDelegate(const std::string& path) : path_(path) {}
+
+  // base::LaunchOptions::PreExecDelegate:
+  void RunAsyncSafe() override {
+    struct stat info;
+    if (stat(path_.c_str(), &info) != 0 || !S_ISDIR(info.st_mode)) {
+      _exit(127);
+    }
+  }
+
+ private:
+  const std::string path_;
+};
+
 void OnLaunchOptionsCreated(const std::string& command,
                             const base::FilePath& working_directory,
                             const std::string& arg,
+                            bool arg_is_directory,
                             base::LaunchOptions options) {
   std::vector<std::string> argv;
   argv.push_back(command);
@@ -93,6 +114,11 @@ void OnLaunchOptionsCreated(const std::string& command,
     options.environment["GNOME_DISABLE_CRASH_DIALOG"] = std::string();
   }
 
+  VerifyDirectoryDelegate verify_directory(arg);
+  if (arg_is_directory) {
+    options.pre_exec_delegate = &verify_directory;
+  }
+
   base::Process process = base::LaunchProcess(argv, options);
   if (process.IsValid()) {
     base::EnsureProcessGetsReaped(std::move(process));
@@ -104,24 +130,44 @@ RunCommandCallbackForTesting& GetRunCommandCallback() {
   return *callback;
 }
 
+// If `arg_is_directory`, `command` only runs if `arg` is still a directory.
 void RunCommand(const std::string& command,
-                const base::FilePath& working_directory,
-                const std::string& arg) {
+                const std::string& arg,
+                bool arg_is_directory = false) {
   CHECK_CURRENTLY_ON(BrowserThread::UI, base::NotFatalUntil::M163);
+  // External applications inherit this working directory. Use a fixed one so
+  // that they never run in the directory of the item being opened or in the
+  // browser's own working directory.
+  const base::FilePath working_directory("/");
   if (auto& callback = GetRunCommandCallback()) {
     callback.Run(command, working_directory, arg);
     return;
   }
   base::nix::CreateLaunchOptionsWithXdgActivation(
-      base::BindOnce(&OnLaunchOptionsCreated, command, working_directory, arg));
+      base::BindOnce(&OnLaunchOptionsCreated, command, working_directory, arg,
+                     arg_is_directory));
 }
 
-void XDGOpen(const base::FilePath& working_directory, const std::string& path) {
-  RunCommand("xdg-open", working_directory, path);
+void XDGOpen(const std::string& arg) {
+  RunCommand("xdg-open", arg);
+}
+
+void XDGOpenItem(const base::FilePath& path, OpenItemType type) {
+  switch (type) {
+    case OPEN_FILE:
+      XDGOpen(path.value());
+      break;
+    case OPEN_FOLDER:
+      // The path is checked again right before xdg-open runs. The trailing
+      // separator guards against later changes, but some openers strip it.
+      RunCommand("xdg-open", path.AsEndingWithSeparator().value(),
+                 /*arg_is_directory=*/true);
+      break;
+  }
 }
 
 void XDGEmail(const std::string& email) {
-  RunCommand("xdg-email", base::FilePath(), email);
+  RunCommand("xdg-email", email);
 }
 
 class PortalHelper {
@@ -182,7 +228,7 @@ class PortalHelper {
       return;
     }
     if (!fd.is_valid() || !EnsureBus()) {
-      OpenItemFallback(path, type);
+      XDGOpenItem(path, type);
       return;
     }
 
@@ -304,7 +350,7 @@ class PortalHelper {
                                uint32_t version) {
     CHECK_CURRENTLY_ON(content::BrowserThread::UI, base::NotFatalUntil::M163);
     if (version < kOpenFileMinVersion || !bus_) {
-      OpenItemFallback(path, type);
+      XDGOpenItem(path, type);
       return;
     }
     base::nix::CreateXdgActivationToken(base::BindOnce(
@@ -515,7 +561,7 @@ class PortalHelper {
 
     if (!results.has_value() &&
         results.error() != dbus_xdg::ResponseError::kRequestCancelledByUser) {
-      OpenItemFallback(path, type);
+      XDGOpenItem(path, type);
     }
     CHECK_EQ(requests_.erase(request), 1u);
   }
@@ -562,18 +608,7 @@ class PortalHelper {
     if (url.SchemeIs("mailto")) {
       XDGEmail(url.spec());
     } else {
-      XDGOpen(base::FilePath(), url.spec());
-    }
-  }
-
-  void OpenItemFallback(const base::FilePath& path, OpenItemType type) {
-    switch (type) {
-      case OPEN_FILE:
-        XDGOpen(path.DirName(), path.value());
-        break;
-      case OPEN_FOLDER:
-        XDGOpen(path, ".");
-        break;
+      XDGOpen(url.spec());
     }
   }
 
@@ -620,6 +655,10 @@ void PlatformOpenVerifiedItem(const base::FilePath& path, OpenItemType type) {
       flags |= O_DIRECTORY;
     }
     base::ScopedFD fd(HANDLE_EINTR(open(path.value().c_str(), flags)));
+    if (!fd.is_valid() && (errno == ENOENT || errno == ENOTDIR)) {
+      // The item was removed or replaced after it was verified.
+      return;
+    }
     content::GetUIThreadTaskRunner()->PostTask(
         FROM_HERE, base::BindOnce(
                        [](const base::FilePath& path, OpenItemType type,
@@ -631,27 +670,10 @@ void PlatformOpenVerifiedItem(const base::FilePath& path, OpenItemType type) {
     return;
   }
 
-  switch (type) {
-    case OPEN_FILE:
-      // Launch options with xdg activation token can only be obtained on the UI
-      // thread.
-      content::GetUIThreadTaskRunner()->PostTask(
-          FROM_HERE, base::BindOnce(&XDGOpen, path.DirName(), path.value()));
-      break;
-    case OPEN_FOLDER:
-      // The utility process checks the working directory prior to the
-      // invocation of xdg-open by changing the current directory into it. This
-      // operation only succeeds if |path| is a directory. Opening "." from
-      // there ensures that the target of the operation is a directory.  Note
-      // that there remains a TOCTOU race where the directory could be unlinked
-      // between the time the utility process changes into the directory and the
-      // time the application invoked by xdg-open inspects the path by name.
-      // Launch options with xdg activation token can only be obtained on the UI
-      // thread.
-      content::GetUIThreadTaskRunner()->PostTask(
-          FROM_HERE, base::BindOnce(&XDGOpen, path, "."));
-      break;
-  }
+  // Launch options with xdg activation token can only be obtained on the UI
+  // thread.
+  content::GetUIThreadTaskRunner()->PostTask(
+      FROM_HERE, base::BindOnce(&XDGOpenItem, path, type));
 }
 
 }  // namespace internal
