@@ -5940,6 +5940,15 @@
     "expiry_milestone": 165
   },
   {
+    "name": "google-search-host-override",
+    "owners": [
+      "mahmadi@chromium.org",
+      "kiehl@google.com",
+      "chrome-desktop-search@google.com"
+    ],
+    "expiry_milestone": 170
+  },
+  {
     "name": "grey-image-cifilter",
     "owners": [
       "junov@chromium.org",

@@ -1333,6 +1333,7 @@ source_set("core") {
     "//components/facilitated_payments/core/mojom:facilitated_payments_agent_mojom",
     "//components/feature_engagement/public:feature_constants",
     "//components/feed:feature_list",
+    "//components/google/core/common:search_host_override",
     "//components/guest_view/browser",
     "//components/headless/select_file_dialog",
     "//components/heap_profiling/in_process",

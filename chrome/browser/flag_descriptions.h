@@ -6893,6 +6893,13 @@ inline constexpr char kForceDriveDisclaimerAcceptedDescription[] =
     "Whether to force the Google Drive disclaimer to be accepted. This flag is "
     "only used for testing purposes.";
 
+inline constexpr char kGoogleSearchHostOverrideName[] =
+    "Google search host override";
+inline constexpr char kGoogleSearchHostOverrideDescription[] =
+    "Serves search result pages of the built-in Google search engine from "
+    "another google.com host, for testing. Pick a host; Enabled without a "
+    "host does nothing.";
+
 inline constexpr char kHeadlessCaptionEarlyStartName[] =
     "Headless Caption Early Start";
 inline constexpr char kHeadlessCaptionEarlyStartDescription[] =

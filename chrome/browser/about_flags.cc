@@ -118,6 +118,7 @@
 #include "components/feature_engagement/public/feature_constants.h"
 #include "components/feature_engagement/public/feature_list.h"
 #include "components/feed/feed_feature_list.h"
+#include "components/google/core/common/search_host_override.h"
 #include "components/heavy_ad_intervention/heavy_ad_features.h"
 #include "components/history/core/browser/features.h"
 #include "components/history_clusters/core/config.h"
@@ -5115,6 +5116,11 @@ const FeatureEntry::FeatureVariation
     kRejectNonLeafEcdsaP256ForKnownRootsVariations[] = {
         {"immediately", kRejectNonLeafEcdsaP256ForKnownRootsImmediate,
          nullptr}};
+
+constexpr FeatureEntry::FeatureParam kGoogleSearchHostOverrideIpv4[] = {
+    {"GoogleSearchHostOverrideHostname", "ipv4.google.com"}};
+constexpr FeatureEntry::FeatureVariation kGoogleSearchHostOverrideVariations[] =
+    {{"ipv4.google.com", kGoogleSearchHostOverrideIpv4, nullptr}};
 
 // RECORDING USER METRICS FOR FLAGS:
 // -----------------------------------------------------------------------------
@@ -13873,6 +13879,13 @@ const FeatureEntry kFeatureEntries[] = {
      FEATURE_VALUE_TYPE(
          supervised_user::kSupervisedUserVerificationPageOnAndroid)},
 #endif  // BUILDFLAG(IS_ANDROID)
+
+    {"google-search-host-override",
+     flag_descriptions::kGoogleSearchHostOverrideName,
+     flag_descriptions::kGoogleSearchHostOverrideDescription, kOsDesktop,
+     FEATURE_WITH_PARAMS_VALUE_TYPE(google_util::kGoogleSearchHostOverride,
+                                    kGoogleSearchHostOverrideVariations,
+                                    "GoogleSearchHostOverride")},
 
     // Add new entries above this line.
     // NOTE: Adding a new flag requires adding a corresponding entry to enum
