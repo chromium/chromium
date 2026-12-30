@@ -56,6 +56,7 @@
 #include "content/public/test/scoped_accessibility_mode_override.h"
 #include "content/public/test/test_navigation_observer.h"
 #include "media/base/media_switches.h"
+#include "ui/accessibility/ax_enums.mojom.h"
 #include "ui/accessibility/ax_mode.h"
 #include "ui/base/accelerators/accelerator.h"
 #include "ui/base/buildflags.h"
@@ -1406,8 +1407,13 @@ IN_PROC_BROWSER_TEST_P(CaptionBubbleControllerViewsTest, AccessibleTextSetUp) {
   EXPECT_EQ(ax::mojom::Role::kDocument, node_data.role);
   EXPECT_EQ(GetLabel()->GetViewAccessibility().GetCachedRole(),
             ax::mojom::Role::kDocument);
-  EXPECT_EQ(GetLabel()->GetViewAccessibility().GetCachedName(),
-            u"Capybaras are the world's largest rodents.");
+  EXPECT_TRUE(GetLabel()->GetViewAccessibility().GetCachedName().empty());
+  EXPECT_EQ(ax::mojom::NameFrom::kAttributeExplicitlyEmpty,
+            node_data.GetNameFrom());
+  EXPECT_TRUE(
+      GetLabel()->GetViewAccessibility().GetCachedDescription().empty());
+  EXPECT_EQ(ax::mojom::DescriptionFrom::kAttributeExplicitlyEmpty,
+            node_data.GetDescriptionFrom());
   EXPECT_EQ(ax::mojom::Restriction::kReadOnly, node_data.GetRestriction());
 
   // There is 1 staticText node in the label.

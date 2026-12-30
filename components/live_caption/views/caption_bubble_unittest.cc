@@ -39,6 +39,7 @@
 #include "ui/accessibility/ax_action_data.h"
 #include "ui/accessibility/ax_enums.mojom.h"
 #include "ui/accessibility/ax_mode.h"
+#include "ui/accessibility/ax_node_data.h"
 #include "ui/base/buildflags.h"
 #include "ui/base/hit_test.h"
 #include "ui/compositor/canvas_painter.h"
@@ -54,6 +55,8 @@
 #include "ui/gfx/geometry/rect.h"
 #include "ui/gfx/geometry/rounded_corners_f.h"
 #include "ui/native_theme/caption_style.h"
+#include "ui/views/accessibility/accessibility_paint_checks.h"
+#include "ui/views/accessibility/ax_update_notifier.h"
 #include "ui/views/accessibility/ax_virtual_view.h"
 #include "ui/views/accessibility/view_accessibility.h"
 #include "ui/views/bubble/bubble_border.h"
@@ -66,6 +69,7 @@
 #include "ui/views/controls/scrollbar/scroll_bar.h"
 #include "ui/views/focus/focus_manager.h"
 #include "ui/views/paint_info.h"
+#include "ui/views/test/ax_event_counter.h"
 #include "ui/views/test/button_test_api.h"
 #include "ui/views/test/mock_activation_controller.h"
 #include "ui/views/test/test_views_delegate.h"
@@ -1594,6 +1598,82 @@ TEST_F(CaptionBubbleTest, LabelFocusBehaviorAtConstruction) {
                   : views::View::FocusBehavior::NEVER,
               new_label_focus_behavior());
   }
+}
+
+// CaptionBubbleLabel exposes caption text line-by-line via child AXVirtualView
+// staticText nodes, so the kDocument label itself must keep an explicitly empty
+// accessible name and description across updates and not emit kTextChanged.
+// Regression test for crbug.com/598669978.
+TEST_F(CaptionBubbleTest, AccessibleNameAndDescriptionStayExplicitlyEmpty) {
+  views::Label* label = bubble_->GetLabelForTesting();
+  ASSERT_TRUE(label);
+  ASSERT_TRUE(label->GetViewAccessibility().IsReadyToNotifyEvents());
+
+  views::test::AXEventCounter counter(views::AXUpdateNotifier::Get());
+  auto expect_empty_name_and_description = [&](const char* phase) {
+    SCOPED_TRACE(phase);
+    EXPECT_TRUE(label->GetViewAccessibility().GetCachedName().empty());
+    EXPECT_TRUE(label->GetViewAccessibility().GetCachedDescription().empty());
+    ui::AXNodeData node_data;
+    label->GetViewAccessibility().GetAccessibleNodeData(&node_data);
+    EXPECT_EQ(ax::mojom::Role::kDocument, node_data.role);
+    EXPECT_EQ(ax::mojom::NameFrom::kAttributeExplicitlyEmpty,
+              node_data.GetNameFrom());
+    EXPECT_EQ(ax::mojom::DescriptionFrom::kAttributeExplicitlyEmpty,
+              node_data.GetDescriptionFrom());
+    EXPECT_EQ(0, counter.GetCount(ax::mojom::Event::kTextChanged, label));
+  };
+
+  expect_empty_name_and_description("initial");
+
+  const auto& ax_lines = label->GetViewAccessibility().virtual_children();
+  model_->SetPartialText("Hello world");
+  expect_empty_name_and_description("partial");
+  ASSERT_EQ(1u, ax_lines.size());
+  EXPECT_EQ(ax::mojom::Role::kStaticText, ax_lines[0]->GetData().role);
+  EXPECT_EQ(u"Hello world", ax_lines[0]->GetCachedName());
+
+  model_->SetPartialText("Hello world again");
+  expect_empty_name_and_description("updated partial");
+  ASSERT_EQ(1u, ax_lines.size());
+  EXPECT_EQ(ax::mojom::Role::kStaticText, ax_lines[0]->GetData().role);
+  EXPECT_EQ(u"Hello world again", ax_lines[0]->GetCachedName());
+
+  model_->CommitPartialText();
+  expect_empty_name_and_description("committed");
+  ASSERT_EQ(1u, ax_lines.size());
+  EXPECT_EQ(u"Hello world again", ax_lines[0]->GetCachedName());
+
+  AddOverflowingLines("Overflow line");
+  expect_empty_name_and_description("overflowing");
+  EXPECT_GT(ax_lines.size(), 1u);
+  std::u16string concatenated_lines;
+  for (const auto& ax_line : ax_lines) {
+    EXPECT_EQ(ax::mojom::Role::kStaticText, ax_line->GetData().role);
+    concatenated_lines += ax_line->GetCachedName();
+  }
+  EXPECT_EQ(label->GetText(), concatenated_lines);
+
+  label->SetCustomTooltipText(u"Overflow tooltip");
+  EXPECT_EQ(u"Overflow tooltip", label->GetTooltipText());
+  expect_empty_name_and_description("explicit tooltip");
+  label->SetCustomTooltipText(std::u16string());
+  expect_empty_name_and_description("cleared tooltip");
+
+  label->GetViewAccessibility().SetName(u"Override",
+                                        ax::mojom::NameFrom::kAttribute);
+  expect_empty_name_and_description("direct SetName");
+
+  {
+    content::ScopedAccessibilityModeOverride screen_reader(
+        ui::kAXModeComplete | ui::AXMode::kScreenReader);
+    views::RunAccessibilityPaintChecks(label);
+    expect_empty_name_and_description("screen reader paint checks");
+  }
+
+  model_->ClearText();
+  expect_empty_name_and_description("cleared");
+  EXPECT_TRUE(ax_lines.empty());
 }
 
 }  // namespace

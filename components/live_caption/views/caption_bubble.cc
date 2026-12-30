@@ -315,8 +315,13 @@ class CaptionBubbleLabel : public views::Label {
  public:
   CaptionBubbleLabel() {
     GetViewAccessibility().SetRole(ax::mojom::Role::kDocument);
+    // Keep the name and description empty (suppressing the default tooltip
+    // fallback), since caption text is exposed via child virtual views.
     GetViewAccessibility().SetName(
         std::u16string(), ax::mojom::NameFrom::kAttributeExplicitlyEmpty);
+    GetViewAccessibility().SetDescription(
+        std::u16string(),
+        ax::mojom::DescriptionFrom::kAttributeExplicitlyEmpty);
     GetViewAccessibility().SetReadOnly(true);
 #if defined(NEED_FOCUS_FOR_ACCESSIBILITY)
     ax_mode_observer_ =
@@ -375,6 +380,13 @@ class CaptionBubbleLabel : public views::Label {
 #endif
 
   // views::Label:
+  void AdjustAccessibleName(std::u16string& new_name,
+                            ax::mojom::NameFrom& name_from) override {
+    // Keep the name empty so `Label` text updates don't emit `kTextChanged`.
+    new_name.clear();
+    name_from = ax::mojom::NameFrom::kAttributeExplicitlyEmpty;
+  }
+
   // When accessibility is enabled (`NEED_FOCUS_FOR_ACCESSIBILITY`), focusing
   // the `Role::kDocument` label triggers `View::ScrollViewToVisible()` (because
   // `CaptionBubbleLabel` is wrapped in a container inside `ScrollView`), which
