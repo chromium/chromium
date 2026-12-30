@@ -71,8 +71,12 @@ class ExtensionOmniboxEventRouter {
                              const std::string& input,
                              int suggest_id);
 
-  // The user has accepted the omnibox input.
-  static void OnInputEntered(content::WebContents* web_contents,
+  // The user has accepted the omnibox input. `web_contents` may be null (or a
+  // non-tab WebContents without an ActiveTabPermissionGranter) for standalone
+  // omnibox surfaces; in that case no activeTab permission is granted and
+  // dispositions other than `kNewBackgroundTab` map to `newForegroundTab`.
+  static void OnInputEntered(Profile* profile,
+                             content::WebContents* web_contents,
                              const ExtensionId& extension_id,
                              const std::string& input,
                              ui::mojom::WindowOpenDisposition disposition);

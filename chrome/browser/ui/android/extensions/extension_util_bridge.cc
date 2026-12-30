@@ -97,6 +97,7 @@ void JNI_ExtensionUtilBridge_OnOmniboxExtensionInputEntered(
   }
 
   extensions::ExtensionOmniboxEventRouter::OnInputEntered(
+      Profile::FromBrowserContext(web_contents->GetBrowserContext()),
       web_contents, std::string(url.host()), input_text, disposition);
 }
 

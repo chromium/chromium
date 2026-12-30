@@ -13,6 +13,8 @@
 #include <utility>
 #include <vector>
 
+#include "base/check.h"
+#include "base/check_op.h"
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/lazy_instance.h"
@@ -193,12 +195,16 @@ bool ExtensionOmniboxEventRouter::OnInputChanged(
 
 // static
 void ExtensionOmniboxEventRouter::OnInputEntered(
+    Profile* profile,
     content::WebContents* web_contents,
     const ExtensionId& extension_id,
     const std::string& input,
     ui::mojom::WindowOpenDisposition disposition) {
-  Profile* profile =
-      Profile::FromBrowserContext(web_contents->GetBrowserContext());
+  CHECK(profile);
+  if (web_contents) {
+    CHECK_EQ(Profile::FromBrowserContext(web_contents->GetBrowserContext()),
+             profile);
+  }
 
   const Extension* extension =
       ExtensionRegistry::Get(profile)->enabled_extensions().GetByID(
@@ -211,13 +217,21 @@ void ExtensionOmniboxEventRouter::OnInputEntered(
     return;
   }
 
+  ActiveTabPermissionGranter* granter =
+      web_contents ? ActiveTabPermissionGranter::FromWebContents(web_contents)
+                   : nullptr;
+
   auto args = base::MakeRefCounted<EventArgs>();
   args->data.Append(input);
-  if (disposition == ui::mojom::WindowOpenDisposition::kNewForegroundTab) {
-    args->data.Append(kForegroundTabDisposition);
-  } else if (disposition ==
-             ui::mojom::WindowOpenDisposition::kNewBackgroundTab) {
+  if (disposition == ui::mojom::WindowOpenDisposition::kNewBackgroundTab) {
     args->data.Append(kBackgroundTabDisposition);
+  } else if (disposition ==
+                 ui::mojom::WindowOpenDisposition::kNewForegroundTab ||
+             !granter) {
+    // Without an associated tab, there is no current tab (and onInputEntered
+    // has no "newWindow" disposition), so map other dispositions to
+    // "newForegroundTab".
+    args->data.Append(kForegroundTabDisposition);
   } else {
     args->data.Append(kCurrentTabDisposition);
   }
@@ -227,22 +241,28 @@ void ExtensionOmniboxEventRouter::OnInputEntered(
                                        std::move(args), profile);
   event->user_gesture = EventRouter::UserGestureState::kEnabled;
 
-  // Dispatch the event only after the activeTab grant takes effect, so that the
-  // extension can use the grant right away.
-  extensions::ActiveTabPermissionGranter::FromWebContents(web_contents)
-      ->GrantIfRequested(
-          extension,
-          base::BindOnce(
-              [](base::WeakPtr<content::WebContents> web_contents,
-                 const ExtensionId& extension_id,
-                 std::unique_ptr<Event> event) {
-                if (!web_contents) {
-                  return;
-                }
-                EventRouter::Get(web_contents->GetBrowserContext())
-                    ->DispatchEventToExtension(extension_id, std::move(event));
-              },
-              web_contents->GetWeakPtr(), extension_id, std::move(event)));
+  if (granter) {
+    // Dispatch the event only after the activeTab grant takes effect, so that
+    // the extension can use the grant right away.
+    granter->GrantIfRequested(
+        extension,
+        base::BindOnce(
+            [](base::WeakPtr<content::WebContents> web_contents,
+               const ExtensionId& extension_id, std::unique_ptr<Event> event) {
+              if (!web_contents) {
+                return;
+              }
+              EventRouter::Get(web_contents->GetBrowserContext())
+                  ->DispatchEventToExtension(extension_id, std::move(event));
+            },
+            web_contents->GetWeakPtr(), extension_id, std::move(event)));
+  } else {
+    // Without an associated tab (e.g., a standalone omnibox surface or a
+    // non-tab WebContents), there is no tab to grant activeTab on, so dispatch
+    // directly (matching global extension commands).
+    EventRouter::Get(profile)->DispatchEventToExtension(extension_id,
+                                                        std::move(event));
+  }
 
   OmniboxInputWatcherFactory::GetForBrowserContext(profile)
       ->NotifyInputEntered();

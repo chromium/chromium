@@ -4,6 +4,7 @@
 
 #include "chrome/browser/extensions/api/omnibox/omnibox_api.h"
 
+#include <memory>
 #include <string>
 
 #include "base/format_macros.h"
@@ -50,6 +51,9 @@
 #if BUILDFLAG(IS_ANDROID)
 #include "chrome/browser/android/omnibox/autocomplete_controller_android.h"
 #else
+#include "base/scoped_observation.h"
+#include "chrome/browser/extensions/extension_tab_util.h"
+#include "chrome/browser/omnibox/omnibox_input_watcher_factory.h"
 #include "chrome/browser/ui/browser_commands.h"
 #include "chrome/browser/ui/browser_window.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
@@ -58,9 +62,12 @@
 #include "chrome/common/chrome_features.h"
 #include "chrome/test/base/interactive_test_utils.h"
 #include "chrome/test/base/ui_test_utils.h"
+#include "components/omnibox/browser/omnibox_input_watcher.h"
 #include "components/tabs/public/tab_interface.h"
 #include "extensions/browser/event_router.h"
 #include "extensions/browser/test_event_router_observer.h"
+#include "extensions/common/mojom/api_permission_id.mojom.h"
+#include "extensions/common/permissions/permissions_data.h"
 #endif
 
 namespace extensions {
@@ -83,6 +90,23 @@ void InputKeys(BrowserWindowInterface* browser,
 LocationBar* GetLocationBar(BrowserWindowInterface* browser) {
   return BrowserWindow::FromBrowser(browser)->GetLocationBar();
 }
+
+class TestOmniboxInputWatcherObserver : public OmniboxInputWatcher::Observer {
+ public:
+  explicit TestOmniboxInputWatcherObserver(OmniboxInputWatcher* watcher) {
+    observation_.Observe(watcher);
+  }
+  ~TestOmniboxInputWatcherObserver() override = default;
+
+  void OnOmniboxInputEntered() override { ++input_entered_count_; }
+
+  int input_entered_count() const { return input_entered_count_; }
+
+ private:
+  int input_entered_count_ = 0;
+  base::ScopedObservation<OmniboxInputWatcher, OmniboxInputWatcher::Observer>
+      observation_{this};
+};
 #endif  // !BUILDFLAG(IS_ANDROID)
 
 std::u16string AutocompleteResultAsString(const AutocompleteResult& result) {
@@ -372,7 +396,7 @@ IN_PROC_BROWSER_TEST_F(OmniboxApiTest, OnInputEntered) {
       remaining_input = input_string.substr(kPrefix.length());
     }
     ExtensionOmniboxEventRouter::OnInputEntered(
-        GetActiveWebContents(), extension->id(),
+        profile(), GetActiveWebContents(), extension->id(),
         base::UTF16ToUTF8(remaining_input), disposition);
 #else   // BUILDFLAG(IS_ANDROID)
     GetLocationBar(browser())
@@ -398,6 +422,92 @@ IN_PROC_BROWSER_TEST_F(OmniboxApiTest, OnInputEntered) {
   EXPECT_EQ(kExpectedResult, listener.message());
   EXPECT_TRUE(listener.had_user_gesture());
 }
+
+#if !BUILDFLAG(IS_ANDROID)
+// Tests dispatching OnInputEntered without an associated tab (null or non-tab
+// WebContents, e.g., from a standalone omnibox surface): the event fires with a
+// user gesture, remaps dispositions other than kNewBackgroundTab to
+// newForegroundTab, and notifies OmniboxInputWatcher, without granting
+// activeTab to the existing active tab.
+IN_PROC_BROWSER_TEST_F(OmniboxApiTest, OnInputEnteredWithoutWebContents) {
+  static constexpr char kManifest[] =
+      R"({
+           "name": "Tabless Omnibox",
+           "manifest_version": 3,
+           "version": "0.1",
+           "permissions": ["activeTab"],
+           "omnibox": { "keyword": "alpha" },
+           "background": { "service_worker": "background.js" }
+         })";
+  static constexpr char kBackground[] =
+      R"(chrome.omnibox.onInputEntered.addListener((text, disposition) => {
+           chrome.test.sendMessage(JSON.stringify({text, disposition}));
+         });)";
+
+  TestExtensionDir test_dir;
+  test_dir.WriteManifest(kManifest);
+  test_dir.WriteFile(FILE_PATH_LITERAL("background.js"), kBackground);
+  const Extension* extension = LoadExtension(test_dir.UnpackedPath());
+  ASSERT_TRUE(extension);
+
+  ASSERT_TRUE(StartEmbeddedTestServer());
+  content::WebContents* active_contents = GetActiveWebContents();
+  ASSERT_TRUE(active_contents);
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(
+      browser(), embedded_test_server()->GetURL("/simple.html")));
+  const int tab_id = ExtensionTabUtil::GetTabId(active_contents);
+
+  TestOmniboxInputWatcherObserver watcher_observer(
+      OmniboxInputWatcherFactory::GetForBrowserContext(profile()));
+  auto dispatch_and_expect =
+      [&](content::WebContents* web_contents, const std::string& input,
+          ui::mojom::WindowOpenDisposition disposition, const char* expected) {
+        ExtensionTestMessageListener listener;
+        ExtensionOmniboxEventRouter::OnInputEntered(
+            profile(), web_contents, extension->id(), input, disposition);
+        ASSERT_TRUE(listener.WaitUntilSatisfied());
+        EXPECT_EQ(expected, listener.message());
+        EXPECT_TRUE(listener.had_user_gesture());
+      };
+
+  using ui::mojom::WindowOpenDisposition;
+  dispatch_and_expect(
+      /*web_contents=*/nullptr, "hello world",
+      WindowOpenDisposition::kNewForegroundTab,
+      R"({"text":"hello world","disposition":"newForegroundTab"})");
+  dispatch_and_expect(/*web_contents=*/nullptr, "current",
+                      WindowOpenDisposition::kCurrentTab,
+                      R"({"text":"current","disposition":"newForegroundTab"})");
+  dispatch_and_expect(
+      /*web_contents=*/nullptr, "new window", WindowOpenDisposition::kNewWindow,
+      R"({"text":"new window","disposition":"newForegroundTab"})");
+  dispatch_and_expect(
+      /*web_contents=*/nullptr, "background",
+      WindowOpenDisposition::kNewBackgroundTab,
+      R"({"text":"background","disposition":"newBackgroundTab"})");
+
+  // A non-tab WebContents has no ActiveTabPermissionGranter, so it is handled
+  // the same as a null WebContents.
+  std::unique_ptr<content::WebContents> non_tab_contents =
+      content::WebContents::Create(
+          content::WebContents::CreateParams(profile()));
+  dispatch_and_expect(non_tab_contents.get(), "non-tab",
+                      WindowOpenDisposition::kCurrentTab,
+                      R"({"text":"non-tab","disposition":"newForegroundTab"})");
+
+  EXPECT_EQ(5, watcher_observer.input_entered_count());
+  EXPECT_FALSE(extension->permissions_data()->HasAPIPermissionForTab(
+      tab_id, mojom::APIPermissionID::kTab));
+
+  // Passing a tab still preserves currentTab and grants activeTab on that tab.
+  dispatch_and_expect(active_contents, "with tab",
+                      WindowOpenDisposition::kCurrentTab,
+                      R"({"text":"with tab","disposition":"currentTab"})");
+  EXPECT_EQ(6, watcher_observer.input_entered_count());
+  EXPECT_TRUE(extension->permissions_data()->HasAPIPermissionForTab(
+      tab_id, mojom::APIPermissionID::kTab));
+}
+#endif  // !BUILDFLAG(IS_ANDROID)
 
 #if BUILDFLAG(ENABLE_EXTENSIONS)
 
@@ -1290,7 +1400,7 @@ IN_PROC_BROWSER_TEST_F(UnscopedOmniboxApiTest, OnInputEntered) {
 
 #if BUILDFLAG(IS_ANDROID)
   ExtensionOmniboxEventRouter::OnInputEntered(
-      GetActiveWebContents(), extension->id(), "sending input",
+      profile(), GetActiveWebContents(), extension->id(), "sending input",
       ui::mojom::WindowOpenDisposition::kCurrentTab);
 #else   // BUILDFLAG(IS_ANDROID)
   chrome::FocusLocationBar(browser());
@@ -1885,14 +1995,21 @@ void ExpectOnInputEnteredBlockedInIncognito(
   content::WebContents* incognito_contents =
       incognito_browser->GetActiveTabInterface()->GetContents();
   ASSERT_TRUE(incognito_contents);
+  Profile* incognito_profile = incognito_browser->GetProfile();
+  TestOmniboxInputWatcherObserver incognito_watcher(
+      OmniboxInputWatcherFactory::GetForBrowserContext(incognito_profile));
   ExtensionOmniboxEventRouter::OnInputEntered(
-      incognito_contents, extension_id, "secret",
+      incognito_profile, incognito_contents, extension_id, "secret",
       ui::mojom::WindowOpenDisposition::kCurrentTab);
+  ExtensionOmniboxEventRouter::OnInputEntered(
+      incognito_profile, /*web_contents=*/nullptr, extension_id,
+      "secret-tabless", ui::mojom::WindowOpenDisposition::kNewForegroundTab);
+  EXPECT_EQ(0, incognito_watcher.input_entered_count());
   // Without activeTab or host permissions, ActiveTabPermissionGranter posts
   // dispatch to the current sequence in FIFO order, so the regular-profile
   // call runs after any Incognito dispatch would have.
   ExtensionOmniboxEventRouter::OnInputEntered(
-      regular_contents, extension_id, "regular",
+      regular_profile, regular_contents, extension_id, "regular",
       ui::mojom::WindowOpenDisposition::kCurrentTab);
   event_observer.WaitForEventWithName(api::omnibox::OnInputEntered::kEventName);
   int entered_count = 0;

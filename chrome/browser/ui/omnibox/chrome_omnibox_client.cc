@@ -522,8 +522,8 @@ void ChromeOmniboxClient::ProcessExtensionMatch(
           ? base::UTF16ToUTF8(match.fill_into_edit)
           : base::UTF16ToUTF8(remaining_input);
   extensions::ExtensionOmniboxEventRouter::OnInputEntered(
-      location_bar_->GetWebContents(), template_url->GetExtensionId(), input,
-      disposition);
+      profile_, location_bar_->GetWebContents(), template_url->GetExtensionId(),
+      input, disposition);
 }
 
 void ChromeOmniboxClient::OnInputStateChanged() {
