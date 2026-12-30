@@ -2015,7 +2015,7 @@ deps = {
       'packages': [
           {
                'package': 'chromium/third_party/android_build_tools/error_prone',
-               'version': '2_60U-ZTb6VWsV_XalkQrrTyymWl2-49LFBuNFq4I1IC',
+               'version': 'qy4arGRHk3gb5FRnmEzJgvDj1TqY3rEWDeesOAVONyAC',
           },
       ],
       'condition': 'checkout_android and non_git_source',
