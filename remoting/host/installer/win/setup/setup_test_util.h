@@ -11,11 +11,12 @@ class FilePath;
 
 namespace remoting::installer {
 
-// Creates an empty host configuration file at `config_path` (and its parent
-// directory if needed) with an admin-only protected DACL (`SYSTEM` +
-// `Administrators`) so it survives `SecureConfigDirWorkItem`'s untrusted-entry
-// purge during install pipeline tests. Callers should wrap calls in
-// `ASSERT_NO_FATAL_FAILURE(...)`.
+// Creates an empty host configuration file at `config_path` (creating and
+// hardening its parent directory with `kHostConfigDirSddl` so the directory
+// itself passes `SecureConfigDirectory()`'s owner and DACL checks) with an
+// admin-only protected DACL (`SYSTEM` + `Administrators`) so it survives
+// `SecureConfigDirWorkItem`'s untrusted-entry purge during install pipeline
+// tests. Callers should wrap calls in `ASSERT_NO_FATAL_FAILURE(...)`.
 void CreateTrustedHostConfigFile(const base::FilePath& config_path);
 
 }  // namespace remoting::installer

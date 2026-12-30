@@ -34,6 +34,29 @@ void SetConfigDirMoveFileExCallbackForTesting(
 void SetConfigDirAfterCreateDirectoryCallbackForTesting(
     ConfigDirAfterCreateDirectoryCallback callback);
 
+// Policy for handling pre-existing files inside a `config_dir` that is not
+// recorded in `HKLM\SOFTWARE\<kChromotingRegistryKeyPath>`.
+enum class UnrecordedConfigDirPolicy {
+  // Discard every pre-existing entry regardless of file owner or DACL. Used for
+  // fresh installs and provisioning flows that overwrite the configuration.
+  kDiscardEntries,
+  // Retain verified admin/system-owned files (moving them into the freshly
+  // created directory) only when the pre-existing directory itself already has
+  // a trusted owner (`SY`/`BA`) and a DACL granting non-admins at most
+  // read/execute access. Directories with an untrusted owner or permissive DACL
+  // (including legacy installs whose config directory still inherits permissive
+  // `%ProgramData%` write ACEs) have all entries discarded. Used for upgrades
+  // from legacy installs that predate `SecuredConfigDirId`.
+  //
+  // Rollout prerequisite: legacy MSI installations must first receive the MSI
+  // 5.0 `PermissionEx` ACL fix (https://crrev.com/c/9038898) before upgrading
+  // to the native installer; otherwise permissive `%ProgramData%` inheritance
+  // causes valid `host.json` files to be discarded. Note also that a safe
+  // directory ACL only prevents new tampering after hardening and does not
+  // prove the provenance of files that already existed before the MSI reset it.
+  kRetainVerifiedIfSafe,
+};
+
 // Creates and hardens the host configuration directory `config_dir`, which
 // must be below `%ProgramData%` (`DIR_COMMON_APP_DATA`); any other path fails.
 //
@@ -77,13 +100,16 @@ void SetConfigDirAfterCreateDirectoryCallbackForTesting(
 // neither blocked by share-mode checks nor revoked by DACL rewrites) refer to
 // the deleted directory: its security descriptor is replaced without
 // propagating ACEs to children, child entries are remediated via
-// `PurgeAndHardenConfigDirEntries()`, and then either the empty directory is
-// deleted and recreated directly, or retained trusted files are moved into a
-// freshly created sibling staging directory (`<name>.new.<token>`), re-verified
-// via `PurgeAndHardenConfigDirEntries()`, swapped into place via rename-aside
-// (`<name>` -> `<name>.old.<token>`, `<name>.new.<token>` -> `<name>`), and
-// the old directory is removed. Verified admin-owned leftover staging
-// directories from an interrupted prior run are recovered/cleaned up on entry.
+// `PurgeAndHardenConfigDirEntries()` (discarding all entries whenever the
+// directory had an untrusted owner or permissive DACL, or is unrecorded under
+// `UnrecordedConfigDirPolicy::kDiscardEntries`), and then either the empty
+// directory is deleted and recreated directly, or retained trusted files are
+// moved into a freshly created sibling staging directory
+// (`<name>.new.<token>`), re-verified via `PurgeAndHardenConfigDirEntries()`,
+// swapped into place via rename-aside (`<name>` -> `<name>.old.<token>`,
+// `<name>.new.<token>` -> `<name>`), and the old directory is removed. Verified
+// admin-owned leftover staging directories from an interrupted prior run are
+// recovered/cleaned up on entry.
 //
 // Fails closed (returns false) if an untrusted entry or pre-existing directory
 // cannot be safely replaced, if a retained file is held open without
@@ -95,9 +121,13 @@ void SetConfigDirAfterCreateDirectoryCallbackForTesting(
 // If `out_created_dirs` is non-null, populates it in creation order with the
 // directories that did not exist before a successful call. Pre-existing or
 // recovered directories that were replaced are not included.
+// TODO(crbug.com/599882892): Flip the default `unrecorded_policy` to
+// `kDiscardEntries` once callers pass prior-install provenance explicitly.
 bool SecureConfigDirectory(
     const base::FilePath& config_dir,
-    std::vector<base::FilePath>* out_created_dirs = nullptr);
+    std::vector<base::FilePath>* out_created_dirs = nullptr,
+    UnrecordedConfigDirPolicy unrecorded_policy =
+        UnrecordedConfigDirPolicy::kRetainVerifiedIfSafe);
 
 }  // namespace remoting
 

@@ -385,11 +385,53 @@ TEST_F(ConfigDirSecurityTest, ResetsPreCreatedAclAndPurgesAdminUserOwnedFiles) {
     ASSERT_NO_FATAL_FAILURE(SetOwner(admin_user_owned_file, current_user_sid));
   }
 
-  // A `BA`-owned file whose unprotected (`!SE_DACL_PROTECTED`) DACL only
-  // grants `SY`/`BA` access must be left untouched: applying the directory's
-  // security descriptor must not propagate ACEs onto it, and it must not be
-  // rewritten with the default `host_unprivileged.json` DACL.
-  base::FilePath trusted_file = config_dir.Append(L"host_unprivileged.json");
+  // Even a `BA`-owned file is discarded when the enclosing directory had a
+  // permissive DACL (`Everyone:GA`), because NTFS owner/DACL on a child file
+  // does not prove provenance.
+  base::FilePath permissive_admin_file =
+      config_dir.Append(L"host_unprivileged.json");
+  ASSERT_NO_FATAL_FAILURE(CreateFileWithSddl(
+      permissive_admin_file, "O:BAG:BAD:(A;;GA;;;BA)(A;;GA;;;SY)"));
+
+  std::vector<base::FilePath> created_dirs;
+  ASSERT_TRUE(
+      SecureConfigDirectory(config_dir, &created_dirs,
+                            UnrecordedConfigDirPolicy::kRetainVerifiedIfSafe));
+  EXPECT_TRUE(created_dirs.empty());
+
+  // The permissive ACE on the directory is gone, and all entries were purged.
+  ASSERT_NO_FATAL_FAILURE(ExpectAdminOwnedAndProtectedDacl(config_dir));
+  std::optional<ACCESS_MASK> dir_everyone_mask =
+      GetDirectAllowMaskForWellKnownSid(config_dir, WinWorldSid);
+  ASSERT_TRUE(dir_everyone_mask.has_value());
+  EXPECT_EQ(*dir_everyone_mask, ACCESS_MASK{0});
+  EXPECT_FALSE(base::PathExists(admin_user_owned_file));
+  EXPECT_FALSE(base::PathExists(permissive_admin_file));
+}
+
+TEST_F(ConfigDirSecurityTest, RetainsVerifiedFilesInUnrecordedSafeConfigDir) {
+  if (!base::IsCurrentProcessElevated()) {
+    GTEST_SKIP() << "Requires an elevated token to set BA owner.";
+  }
+
+  std::vector<uint8_t> token_user_buf;
+  PSID current_user_sid = GetCurrentProcessUserSid(&token_user_buf);
+  ASSERT_NE(current_user_sid, nullptr);
+
+  // Inside an admin-owned directory with a safe DACL (under
+  // `kRetainVerifiedIfSafe`), an individual-user-owned file is purged while a
+  // `BA`-owned file whose unprotected (`!SE_DACL_PROTECTED`) DACL only grants
+  // `SY`/`BA` access is preserved untouched.
+  base::FilePath safe_dir = temp_dir_.GetPath().Append(L"safe_precreated");
+  ASSERT_NO_FATAL_FAILURE(
+      CreateDirectoryWithSddl(safe_dir, kAdminOwnedDirSddl));
+  base::FilePath user_owned_in_safe = safe_dir.Append(L"host.json");
+  ASSERT_NO_FATAL_FAILURE(
+      CreateFileWithSddl(user_owned_in_safe, "D:P(A;;GA;;;BA)(A;;GA;;;SY)"));
+  if (!IsTrustedPrincipal(current_user_sid)) {
+    ASSERT_NO_FATAL_FAILURE(SetOwner(user_owned_in_safe, current_user_sid));
+  }
+  base::FilePath trusted_file = safe_dir.Append(L"host_unprivileged.json");
   ASSERT_NO_FATAL_FAILURE(
       CreateFileWithSddl(trusted_file, "O:BAG:BAD:(A;;GA;;;BA)(A;;GA;;;SY)"));
   std::optional<std::wstring> trusted_sddl_before =
@@ -397,18 +439,12 @@ TEST_F(ConfigDirSecurityTest, ResetsPreCreatedAclAndPurgesAdminUserOwnedFiles) {
   ASSERT_TRUE(trusted_sddl_before.has_value());
 
   std::vector<base::FilePath> created_dirs;
-  ASSERT_TRUE(SecureConfigDirectory(config_dir, &created_dirs));
+  ASSERT_TRUE(
+      SecureConfigDirectory(safe_dir, &created_dirs,
+                            UnrecordedConfigDirPolicy::kRetainVerifiedIfSafe));
   EXPECT_TRUE(created_dirs.empty());
-
-  // The permissive ACE on the directory is gone.
-  ASSERT_NO_FATAL_FAILURE(ExpectAdminOwnedAndProtectedDacl(config_dir));
-  std::optional<ACCESS_MASK> dir_everyone_mask =
-      GetDirectAllowMaskForWellKnownSid(config_dir, WinWorldSid);
-  ASSERT_TRUE(dir_everyone_mask.has_value());
-  EXPECT_EQ(*dir_everyone_mask, ACCESS_MASK{0});
-
   if (!IsTrustedPrincipal(current_user_sid)) {
-    EXPECT_FALSE(base::PathExists(admin_user_owned_file));
+    EXPECT_FALSE(base::PathExists(user_owned_in_safe));
   }
   EXPECT_TRUE(base::PathExists(trusted_file));
   EXPECT_EQ(GetOwnerAndDaclSddl(trusted_file), trusted_sddl_before);
@@ -680,17 +716,15 @@ TEST_F(ConfigDirSecurityTest, ReplacesRecordedConfigDirIfDaclWasWeakened) {
   std::optional<uint64_t> id_before = GetFileId(stale_write_dac.Get());
   ASSERT_TRUE(id_before.has_value());
 
-  // Because the DACL was weakened, setup must replace `config_dir` even though
-  // its file ID matched the previous HKLM record, and update the record to the
-  // new directory object.
+  // Because the DACL was weakened, setup must discard its contents (owner/DACL
+  // on a child file cannot prove provenance once the directory was writable by
+  // non-admins), replace `config_dir` even though its file ID matched the
+  // previous HKLM record, and update the record to the new directory object.
   ASSERT_TRUE(SecureConfigDirectory(config_dir));
   std::optional<uint64_t> id_after_replace = GetDirectoryFileId(config_dir);
   ASSERT_TRUE(id_after_replace.has_value());
   EXPECT_NE(*id_after_replace, *id_before);
-
-  std::string contents;
-  ASSERT_TRUE(base::ReadFileToString(host_json, &contents));
-  EXPECT_EQ(contents, "host-secret");
+  EXPECT_FALSE(base::PathExists(host_json));
 
   // A subsequent run recognizes the newly recorded directory ID and keeps it in
   // place.
@@ -883,33 +917,24 @@ TEST_F(ConfigDirSecurityTest,
             0u);
 }
 
-TEST_F(ConfigDirSecurityTest,
-       LeavesStagingIntactOnRollbackWhenTargetHadPermissiveDacl) {
+TEST_F(ConfigDirSecurityTest, RollsBackAndPreservesConfigWhenRenameAsideFails) {
   if (!base::IsCurrentProcessElevated()) {
     GTEST_SKIP() << "Requires an elevated token to set BA owner.";
   }
 
   base::FilePath config_dir =
-      temp_dir_.GetPath().Append(L"permissive_rollback");
+      temp_dir_.GetPath().Append(L"safe_rename_aside_rollback");
   ASSERT_NO_FATAL_FAILURE(
-      CreateDirectoryWithSddl(config_dir, kAdminOwnedPermissiveDirSddl));
+      CreateDirectoryWithSddl(config_dir, kAdminOwnedDirSddl));
 
   base::FilePath host_json = config_dir.Append(L"host.json");
   ASSERT_NO_FATAL_FAILURE(
       CreateFileWithSddl(host_json, "O:BAG:BAD:P(A;;GA;;;SY)(A;;GA;;;BA)"));
   ASSERT_TRUE(base::WriteFile(host_json, "host-secret"));
 
-  base::win::ScopedHandle stale_write_dac =
-      OpenDirectoryWithWriteDacAccess(config_dir);
-  ASSERT_TRUE(stale_write_dac.is_valid());
-  std::optional<uint64_t> old_file_id = GetFileId(stale_write_dac.Get());
-  ASSERT_TRUE(old_file_id.has_value());
+  std::optional<uint64_t> original_file_id = GetDirectoryFileId(config_dir);
+  ASSERT_TRUE(original_file_id.has_value());
 
-  // Fail the rename-aside of `config_dir` after `host.json` has been moved to
-  // the setup-owned `.new.<token>` staging directory. Because `config_dir` had
-  // a permissive DACL before hardening (so a stale `FILE_WRITE_ATTRIBUTES` or
-  // `WRITE_DAC` handle could exist), rollback must leave `.new.<token>` intact
-  // rather than moving `host.json` back into `config_dir`.
   bool failed_rename_aside = false;
   base::ScopedClosureRunner reset_move_cb(base::BindLambdaForTesting(
       [] { SetConfigDirMoveFileExCallbackForTesting({}); }));
@@ -928,30 +953,19 @@ TEST_F(ConfigDirSecurityTest,
         return ::MoveFileExW(existing, new_name, flags);
       }));
 
-  EXPECT_FALSE(SecureConfigDirectory(config_dir));
+  EXPECT_FALSE(
+      SecureConfigDirectory(config_dir, /*out_created_dirs=*/nullptr,
+                            UnrecordedConfigDirPolicy::kRetainVerifiedIfSafe));
   EXPECT_TRUE(failed_rename_aside);
-  EXPECT_FALSE(base::PathExists(host_json));
-  EXPECT_EQ(CountSiblingDirsWithSuffix(temp_dir_.GetPath(),
-                                       L"permissive_rollback", L".new."),
-            1u);
-  EXPECT_EQ(CountSiblingDirsWithSuffix(temp_dir_.GetPath(),
-                                       L"permissive_rollback", L".old."),
-            0u);
-
-  // On the next setup run, the empty pre-existing `config_dir` is replaced with
-  // a fresh directory object and `host.json` is salvaged from `.new.<token>`.
-  reset_move_cb.RunAndReset();
-  ASSERT_TRUE(SecureConfigDirectory(config_dir));
-  std::optional<uint64_t> new_file_id = GetDirectoryFileId(config_dir);
-  ASSERT_TRUE(new_file_id.has_value());
-  EXPECT_NE(*new_file_id, *old_file_id);
-  ASSERT_NO_FATAL_FAILURE(ExpectAdminOwnedAndProtectedDacl(config_dir));
-
+  EXPECT_EQ(GetDirectoryFileId(config_dir), original_file_id);
   std::string contents;
   ASSERT_TRUE(base::ReadFileToString(host_json, &contents));
   EXPECT_EQ(contents, "host-secret");
   EXPECT_EQ(CountSiblingDirsWithSuffix(temp_dir_.GetPath(),
-                                       L"permissive_rollback", L".new."),
+                                       L"safe_rename_aside_rollback", L".new."),
+            0u);
+  EXPECT_EQ(CountSiblingDirsWithSuffix(temp_dir_.GetPath(),
+                                       L"safe_rename_aside_rollback", L".old."),
             0u);
 }
 
@@ -1075,7 +1089,8 @@ TEST_F(ConfigDirSecurityTest, RecoversAndCleansUpLeftoverStagingDirectories) {
   }
 }
 
-TEST_F(ConfigDirSecurityTest, KeepsTrustedFilesInConfigDirWithUntrustedOwner) {
+TEST_F(ConfigDirSecurityTest,
+       DiscardsTrustedFilesInConfigDirWithUntrustedOwner) {
   if (!base::IsCurrentProcessElevated()) {
     GTEST_SKIP() << "Requires an elevated token to set BA owner.";
   }
@@ -1087,22 +1102,20 @@ TEST_F(ConfigDirSecurityTest, KeepsTrustedFilesInConfigDirWithUntrustedOwner) {
     GTEST_SKIP() << "Requires non-BA/SY TokenUser to simulate untrusted owner.";
   }
 
-  // A configuration directory owned by an untrusted user that holds a
-  // `BA`-owned config file. The directory is replaced with a fresh object (so
-  // stale handles opened by the untrusted creator are invalidated) while the
-  // trusted file is preserved.
+  // A configuration directory owned by an untrusted user with an otherwise safe
+  // SY/BA-only DACL, holding a planted `BA`-owned config file (e.g. a renamed
+  // donor file whose DACL was stripped via `WRITE_DAC`). Even under
+  // `kRetainVerifiedIfSafe`, the planted file must be discarded and the
+  // directory replaced with a fresh object.
   base::FilePath config_dir =
       temp_dir_.GetPath().Append(L"untrusted_owner_config");
   ASSERT_NO_FATAL_FAILURE(
-      CreateDirectoryWithSddl(config_dir, kAdminOwnedPermissiveDirSddl));
+      CreateDirectoryWithSddl(config_dir, kAdminOwnedDirSddl));
   base::FilePath admin_owned_file = config_dir.Append(L"host.json");
   ASSERT_NO_FATAL_FAILURE(CreateFileWithSddl(
       admin_owned_file, "O:BAG:BAD:P(A;;GA;;;BA)(A;;GA;;;SY)"));
-  ASSERT_TRUE(base::WriteFile(admin_owned_file, "trusted-data"));
+  ASSERT_TRUE(base::WriteFile(admin_owned_file, "planted-data"));
   ASSERT_NO_FATAL_FAILURE(SetOwner(config_dir, current_user_sid));
-  std::optional<std::wstring> file_sddl_before =
-      GetOwnerAndDaclSddl(admin_owned_file);
-  ASSERT_TRUE(file_sddl_before.has_value());
 
   base::win::ScopedHandle stale_write_dac =
       OpenDirectoryWithWriteDacAccess(config_dir);
@@ -1111,22 +1124,59 @@ TEST_F(ConfigDirSecurityTest, KeepsTrustedFilesInConfigDirWithUntrustedOwner) {
   ASSERT_TRUE(old_file_id.has_value());
 
   std::vector<base::FilePath> created_dirs;
-  ASSERT_TRUE(SecureConfigDirectory(config_dir, &created_dirs));
+  ASSERT_TRUE(
+      SecureConfigDirectory(config_dir, &created_dirs,
+                            UnrecordedConfigDirPolicy::kRetainVerifiedIfSafe));
 
   EXPECT_TRUE(created_dirs.empty());
   ASSERT_NO_FATAL_FAILURE(ExpectAdminOwnedAndProtectedDacl(config_dir));
-  std::optional<ACCESS_MASK> dir_everyone_mask =
-      GetDirectAllowMaskForWellKnownSid(config_dir, WinWorldSid);
-  ASSERT_TRUE(dir_everyone_mask.has_value());
-  EXPECT_EQ(*dir_everyone_mask, ACCESS_MASK{0});
   std::optional<uint64_t> new_file_id = GetDirectoryFileId(config_dir);
   ASSERT_TRUE(new_file_id.has_value());
   EXPECT_NE(*new_file_id, *old_file_id);
+  EXPECT_FALSE(base::PathExists(admin_owned_file));
+}
 
+TEST_F(ConfigDirSecurityTest,
+       DiscardsTrustedFilesInUnrecordedSafeConfigDirWhenPolicyDiscards) {
+  if (!base::IsCurrentProcessElevated()) {
+    GTEST_SKIP() << "Requires an elevated token to set BA owner.";
+  }
+
+  base::FilePath config_dir =
+      temp_dir_.GetPath().Append(L"unrecorded_safe_discard");
+  ASSERT_NO_FATAL_FAILURE(
+      CreateDirectoryWithSddl(config_dir, kAdminOwnedDirSddl));
+  base::FilePath host_json = config_dir.Append(L"host.json");
+  ASSERT_NO_FATAL_FAILURE(
+      CreateFileWithSddl(host_json, "O:BAG:BAD:P(A;;GA;;;SY)(A;;GA;;;BA)"));
+  ASSERT_TRUE(base::WriteFile(host_json, "donor-data"));
+
+  base::win::ScopedHandle stale_handle =
+      OpenDirectoryWithAttributeAccess(config_dir);
+  ASSERT_TRUE(stale_handle.is_valid());
+  std::optional<uint64_t> old_file_id = GetFileId(stale_handle.Get());
+  ASSERT_TRUE(old_file_id.has_value());
+
+  ASSERT_TRUE(
+      SecureConfigDirectory(config_dir, /*out_created_dirs=*/nullptr,
+                            UnrecordedConfigDirPolicy::kDiscardEntries));
+  std::optional<uint64_t> new_file_id = GetDirectoryFileId(config_dir);
+  ASSERT_TRUE(new_file_id.has_value());
+  EXPECT_NE(*new_file_id, *old_file_id);
+  EXPECT_FALSE(base::PathExists(host_json));
+
+  // Once recorded in HKLM, a subsequent call with `kDiscardEntries` retains
+  // verified files in the recorded directory.
+  ASSERT_NO_FATAL_FAILURE(
+      CreateFileWithSddl(host_json, "O:BAG:BAD:P(A;;GA;;;SY)(A;;GA;;;BA)"));
+  ASSERT_TRUE(base::WriteFile(host_json, "real-data"));
+  ASSERT_TRUE(
+      SecureConfigDirectory(config_dir, /*out_created_dirs=*/nullptr,
+                            UnrecordedConfigDirPolicy::kDiscardEntries));
+  EXPECT_EQ(GetDirectoryFileId(config_dir), new_file_id);
   std::string contents;
-  ASSERT_TRUE(base::ReadFileToString(admin_owned_file, &contents));
-  EXPECT_EQ(contents, "trusted-data");
-  EXPECT_EQ(GetOwnerAndDaclSddl(admin_owned_file), file_sddl_before);
+  ASSERT_TRUE(base::ReadFileToString(host_json, &contents));
+  EXPECT_EQ(contents, "real-data");
 }
 
 TEST_F(ConfigDirSecurityTest, ReplacesConfigDirAfterPurgeFailedOnLockedFile) {

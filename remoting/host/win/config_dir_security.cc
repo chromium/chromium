@@ -16,6 +16,7 @@
 #include <vector>
 
 #include "base/base_paths_win.h"
+#include "base/check.h"
 #include "base/check_is_test.h"
 #include "base/files/file.h"
 #include "base/files/file_enumerator.h"
@@ -463,7 +464,8 @@ RecoverLeftoverStagingDirIfTargetMissing(
       continue;
     }
     const std::optional<size_t> retained = PurgeAndHardenConfigDirEntries(
-        canonical_candidate, canonical_candidate);
+        canonical_candidate, canonical_candidate,
+        ConfigDirEntryRetention::kRetainVerified);
     if (!retained.has_value() || *retained == 0) {
       continue;
     }
@@ -530,8 +532,9 @@ bool CleanupAndSalvageLeftoverDirs(
       continue;
     }
     const std::optional<size_t> candidate_retained =
-        PurgeAndHardenConfigDirEntries(canonical_candidate,
-                                       canonical_candidate);
+        PurgeAndHardenConfigDirEntries(
+            canonical_candidate, canonical_candidate,
+            ConfigDirEntryRetention::kRetainVerified);
     if (!candidate_retained.has_value()) {
       LOG(ERROR) << "Failed to verify leftover staging directory: "
                  << canonical_candidate.value();
@@ -744,12 +747,12 @@ base::win::ScopedHandle TryReplaceEmptyIntermediateDirectory(
 // `config_dir_sa`, moves the retained files into it, re-verifies them via
 // `PurgeAndHardenConfigDirEntries()` inside the handle-free staging directory,
 // renames the old `target_dir` aside (`<name>.old.<token>`), renames the
-// staging directory into place, and deletes the old directory. If a step fails
-// after files have been moved to staging and `target_had_safe_owner_and_dacl`
-// is true, rolls the files back into the verified `target_dir`; if `target_dir`
-// had an untrusted owner or permissive DACL before hardening (so an attacker
-// could hold a stale metadata handle), leaves the setup-owned staging directory
-// intact for recovery on the next run instead of moving files back through it.
+// staging directory into place, and deletes the old directory. Callers must
+// pass `retained_entries > 0` only when `target_dir` already had a trusted
+// owner and safe DACL before hardening. If a step fails after files have been
+// moved to staging, verifies `target_dir` is still the original non-reparse
+// directory before rolling the files back; otherwise leaves the setup-owned
+// staging directory intact for recovery on the next run.
 //
 // `out_expected_info` is always reset on entry. When replacement succeeds on
 // the staged-replacement path (`retained_entries > 0`), it is populated with
@@ -760,7 +763,6 @@ bool ReplacePreExistingConfigDirectory(
     const base::FilePath& canonical_parent,
     const base::FilePath& canonical_config_dir,
     const BY_HANDLE_FILE_INFORMATION& original_target_info,
-    bool target_had_safe_owner_and_dacl,
     size_t retained_entries,
     SECURITY_ATTRIBUTES* config_dir_sa,
     const base::win::SecurityDescriptor& admin_only_sd,
@@ -865,22 +867,6 @@ bool ReplacePreExistingConfigDirectory(
       return;
     }
 
-    // If `target_dir` had an untrusted owner or permissive DACL before
-    // hardening, an unprivileged caller could still hold a stale
-    // `FILE_WRITE_ATTRIBUTES` or `WRITE_DAC` handle and turn the now-empty
-    // `target_dir` into a junction right before a path-based move. Leave the
-    // handle-free, setup-owned `staging_dir` intact for recovery on the next
-    // run rather than moving verified files back into `target_dir`.
-    if (!target_had_safe_owner_and_dacl) {
-      LOG(ERROR) << "Refusing to restore staged configuration files into "
-                 << "previously untrusted or permissive directory "
-                 << target_dir.value()
-                 << "; leaving staging directory intact for recovery: "
-                 << staging_dir.value();
-      staging_handle.Close();
-      return;
-    }
-
     // Defense in depth: verify `target_dir` is still the original non-reparse
     // directory before restoring files. If verification fails, leave
     // `staging_dir` intact for recovery rather than moving config files through
@@ -961,7 +947,9 @@ bool ReplacePreExistingConfigDirectory(
   // unprivileged process can hold a stale `WRITE_DAC` handle to), closing any
   // TOCTOU window where a stale handle on old `target_dir` planted an untrusted
   // file or hard link between the initial purge and the move loop.
-  if (!PurgeAndHardenConfigDirEntries(staging_dir, staging_dir).has_value()) {
+  if (!PurgeAndHardenConfigDirEntries(staging_dir, staging_dir,
+                                      ConfigDirEntryRetention::kRetainVerified)
+           .has_value()) {
     rollback_staging();
     return false;
   }
@@ -1057,7 +1045,8 @@ void SetConfigDirAfterCreateDirectoryCallbackForTesting(
 }
 
 bool SecureConfigDirectory(const base::FilePath& config_dir,
-                           std::vector<base::FilePath>* out_created_dirs) {
+                           std::vector<base::FilePath>* out_created_dirs,
+                           UnrecordedConfigDirPolicy unrecorded_policy) {
   base::ScopedBlockingCall scoped_blocking_call(FROM_HERE,
                                                 base::BlockingType::MAY_BLOCK);
 
@@ -1284,9 +1273,14 @@ bool SecureConfigDirectory(const base::FilePath& config_dir,
           InspectFileSecurityDescriptor(
               dir_handle.Get(),
               {.allowed_non_admin_mask = kReadOnlyNonAdminMask});
-      target_had_safe_owner_and_dacl = inspection.has_value() &&
-                                       inspection->trusted_owner &&
-                                       inspection->safe_dacl;
+      if (!inspection.has_value()) {
+        LOG(ERROR) << "Failed to inspect security descriptor on "
+                   << target_dir.value();
+        cleanup_on_failure();
+        return false;
+      }
+      target_had_safe_owner_and_dacl =
+          inspection->trusted_owner && inspection->safe_dacl;
       is_recorded_trusted_dir = target_had_safe_owner_and_dacl &&
                                 MatchesRecordedConfigDirId(target_info);
     }
@@ -1310,10 +1304,24 @@ bool SecureConfigDirectory(const base::FilePath& config_dir,
   // purge untrusted or reparse entries and tighten read-permissive DACLs on
   // existing admin/system entries (already done when `target_dir` was just
   // recovered from a verified setup-owned staging directory).
+  // Owner and DACL on a child file do not prove provenance on NTFS (a standard
+  // user with `WRITE_DAC` on a `BA`/`SY`-owned file can rename it in and strip
+  // their own ACE). Only retain verified entries when `target_dir` itself was
+  // freshly created, is already recorded in HKLM with a safe owner/DACL, or is
+  // an unrecorded directory with a safe owner/DACL under
+  // `UnrecordedConfigDirPolicy::kRetainVerifiedIfSafe`. Any directory with an
+  // untrusted owner or weakened/permissive DACL discards all entries.
   size_t retained_entries = 0;
   if (!is_recovered_trusted_dir) {
-    std::optional<size_t> purged_retained =
-        PurgeAndHardenConfigDirEntries(target_dir, canonical_config_dir);
+    const bool retain_entries =
+        created_target_dir || is_recorded_trusted_dir ||
+        (target_had_safe_owner_and_dacl &&
+         unrecorded_policy == UnrecordedConfigDirPolicy::kRetainVerifiedIfSafe);
+    const ConfigDirEntryRetention entry_retention =
+        retain_entries ? ConfigDirEntryRetention::kRetainVerified
+                       : ConfigDirEntryRetention::kDiscardAll;
+    std::optional<size_t> purged_retained = PurgeAndHardenConfigDirEntries(
+        target_dir, canonical_config_dir, entry_retention);
     if (!purged_retained.has_value()) {
       cleanup_on_failure();
       return false;
@@ -1325,11 +1333,12 @@ bool SecureConfigDirectory(const base::FilePath& config_dir,
   bool should_record_id = created_target_dir || is_recovered_trusted_dir;
   if (!created_target_dir && !is_recovered_trusted_dir &&
       !is_recorded_trusted_dir) {
+    CHECK(retained_entries == 0 || target_had_safe_owner_and_dacl);
     std::optional<BY_HANDLE_FILE_INFORMATION> expected_replaced_info;
     if (!ReplacePreExistingConfigDirectory(
             target_dir, canonical_cur, canonical_config_dir, target_info,
-            target_had_safe_owner_and_dacl, retained_entries, &config_dir_sa,
-            *admin_only_sd, &dir_handle, expected_replaced_info)) {
+            retained_entries, &config_dir_sa, *admin_only_sd, &dir_handle,
+            expected_replaced_info)) {
       cleanup_on_failure();
       return false;
     }

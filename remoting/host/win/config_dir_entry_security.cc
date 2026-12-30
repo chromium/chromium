@@ -90,7 +90,8 @@ bool TightenVerifiedFileDacl(const base::FilePath& path,
 
 std::optional<size_t> PurgeAndHardenConfigDirEntries(
     const base::FilePath& config_dir,
-    const base::FilePath& canonical_config_dir) {
+    const base::FilePath& canonical_config_dir,
+    ConfigDirEntryRetention retention) {
   base::ScopedBlockingCall scoped_blocking_call(FROM_HERE,
                                                 base::BlockingType::MAY_BLOCK);
 
@@ -207,6 +208,17 @@ std::optional<size_t> PurgeAndHardenConfigDirEntries(
       entry_handle.Close();
       LOG(WARNING) << "Removing multiply-linked entry in configuration "
                    << "directory: " << entry.value();
+      if (!DeleteUntrustedEntrySafely(entry, expected_canonical,
+                                      *admin_only_sd)) {
+        return std::nullopt;
+      }
+      continue;
+    }
+
+    if (retention == ConfigDirEntryRetention::kDiscardAll) {
+      entry_handle.Close();
+      LOG(WARNING) << "Removing entry in unverified configuration directory: "
+                   << entry.value();
       if (!DeleteUntrustedEntrySafely(entry, expected_canonical,
                                       *admin_only_sd)) {
         return std::nullopt;

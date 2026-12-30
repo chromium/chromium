@@ -170,19 +170,24 @@ TEST_F(ConfigDirEntrySecurityTest, FailsOnRelativeMissingOrNonDirectoryPath) {
   // Relative path fails `ToExtendedLengthPath()`.
   EXPECT_FALSE(
       PurgeAndHardenConfigDirEntries(base::FilePath(L"relative_config"),
-                                     temp_dir_.GetPath().Append(L"relative"))
+                                     temp_dir_.GetPath().Append(L"relative"),
+                                     ConfigDirEntryRetention::kRetainVerified)
           .has_value());
 
   // Missing directory fails `base::FileEnumerator`.
   base::FilePath missing_dir = temp_dir_.GetPath().Append(L"missing_config");
   EXPECT_FALSE(
-      PurgeAndHardenConfigDirEntries(missing_dir, missing_dir).has_value());
+      PurgeAndHardenConfigDirEntries(missing_dir, missing_dir,
+                                     ConfigDirEntryRetention::kRetainVerified)
+          .has_value());
 
   // Regular file (not a directory) fails `base::FileEnumerator`.
   base::FilePath regular_file = temp_dir_.GetPath().Append(L"not_a_dir.txt");
   ASSERT_TRUE(base::WriteFile(regular_file, "data"));
   EXPECT_FALSE(
-      PurgeAndHardenConfigDirEntries(regular_file, regular_file).has_value());
+      PurgeAndHardenConfigDirEntries(regular_file, regular_file,
+                                     ConfigDirEntryRetention::kRetainVerified)
+          .has_value());
 }
 
 // Note: Windows CQ bots (`win-rel`) execute Swarming tasks with UAC disabled
@@ -202,7 +207,8 @@ TEST_F(ConfigDirEntrySecurityTest, EmptyDirectoryReturnsZeroRetained) {
       PinAndResolveConfigDir(config_dir, &pin_handle, &canonical_config_dir));
 
   std::optional<size_t> retained =
-      PurgeAndHardenConfigDirEntries(config_dir, canonical_config_dir);
+      PurgeAndHardenConfigDirEntries(config_dir, canonical_config_dir,
+                                     ConfigDirEntryRetention::kRetainVerified);
   ASSERT_TRUE(retained.has_value());
   EXPECT_EQ(*retained, 0u);
 }
@@ -254,7 +260,8 @@ TEST_F(ConfigDirEntrySecurityTest,
   ASSERT_TRUE(exclusive_host_reader.is_valid());
 
   std::optional<size_t> retained =
-      PurgeAndHardenConfigDirEntries(config_dir, canonical_config_dir);
+      PurgeAndHardenConfigDirEntries(config_dir, canonical_config_dir,
+                                     ConfigDirEntryRetention::kRetainVerified);
   ASSERT_TRUE(retained.has_value());
   EXPECT_EQ(*retained, 2u);
 
@@ -309,7 +316,8 @@ TEST_F(ConfigDirEntrySecurityTest,
       PinAndResolveConfigDir(config_dir, &pin_handle, &canonical_config_dir));
 
   std::optional<size_t> retained =
-      PurgeAndHardenConfigDirEntries(config_dir, canonical_config_dir);
+      PurgeAndHardenConfigDirEntries(config_dir, canonical_config_dir,
+                                     ConfigDirEntryRetention::kRetainVerified);
   ASSERT_TRUE(retained.has_value());
   EXPECT_EQ(*retained, 0u);
 
@@ -364,7 +372,8 @@ TEST_F(ConfigDirEntrySecurityTest,
       backup_retry_file, L"O:BAG:BAD:P(A;;GR;;;BA)(A;;GA;;;SY)(A;;GR;;;BU)"));
 
   std::optional<size_t> retained =
-      PurgeAndHardenConfigDirEntries(config_dir, canonical_config_dir);
+      PurgeAndHardenConfigDirEntries(config_dir, canonical_config_dir,
+                                     ConfigDirEntryRetention::kRetainVerified);
   ASSERT_TRUE(retained.has_value());
   EXPECT_EQ(*retained, 3u);
 
@@ -442,7 +451,8 @@ TEST_F(ConfigDirEntrySecurityTest,
       missing_admin_read, L"O:BAG:BAD:P(A;;RC;;;BA)(A;;GA;;;SY)"));
 
   std::optional<size_t> retained =
-      PurgeAndHardenConfigDirEntries(config_dir, canonical_config_dir);
+      PurgeAndHardenConfigDirEntries(config_dir, canonical_config_dir,
+                                     ConfigDirEntryRetention::kRetainVerified);
   ASSERT_TRUE(retained.has_value());
   EXPECT_EQ(*retained, 0u);
 
@@ -481,7 +491,8 @@ TEST_F(ConfigDirEntrySecurityTest,
                       nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr));
     ASSERT_TRUE(write_handle.is_valid());
     EXPECT_FALSE(
-        PurgeAndHardenConfigDirEntries(config_dir, canonical_config_dir)
+        PurgeAndHardenConfigDirEntries(config_dir, canonical_config_dir,
+                                       ConfigDirEntryRetention::kRetainVerified)
             .has_value());
     EXPECT_EQ(GetOwnerAndDaclSddl(host_json), permissive_sddl);
   }
@@ -493,7 +504,8 @@ TEST_F(ConfigDirEntrySecurityTest,
                       OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr));
     ASSERT_TRUE(delete_handle.is_valid());
     EXPECT_FALSE(
-        PurgeAndHardenConfigDirEntries(config_dir, canonical_config_dir)
+        PurgeAndHardenConfigDirEntries(config_dir, canonical_config_dir,
+                                       ConfigDirEntryRetention::kRetainVerified)
             .has_value());
     EXPECT_EQ(GetOwnerAndDaclSddl(host_json), permissive_sddl);
   }
@@ -505,8 +517,9 @@ TEST_F(ConfigDirEntrySecurityTest,
         ::CreateFileW(host_json.value().c_str(), GENERIC_READ, FILE_SHARE_READ,
                       nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr));
     ASSERT_TRUE(read_handle.is_valid());
-    std::optional<size_t> retained =
-        PurgeAndHardenConfigDirEntries(config_dir, canonical_config_dir);
+    std::optional<size_t> retained = PurgeAndHardenConfigDirEntries(
+        config_dir, canonical_config_dir,
+        ConfigDirEntryRetention::kRetainVerified);
     ASSERT_TRUE(retained.has_value());
     EXPECT_EQ(*retained, 1u);
     ASSERT_NO_FATAL_FAILURE(ExpectAdminOwnedAndProtectedDacl(host_json));
@@ -553,7 +566,8 @@ TEST_F(ConfigDirEntrySecurityTest, RemovesMultiplyLinkedFilesUnconditionally) {
       PinAndResolveConfigDir(config_dir, &pin_handle, &canonical_config_dir));
 
   std::optional<size_t> retained =
-      PurgeAndHardenConfigDirEntries(config_dir, canonical_config_dir);
+      PurgeAndHardenConfigDirEntries(config_dir, canonical_config_dir,
+                                     ConfigDirEntryRetention::kRetainVerified);
   ASSERT_TRUE(retained.has_value());
   EXPECT_EQ(*retained, 0u);
 
@@ -620,7 +634,8 @@ TEST_F(ConfigDirEntrySecurityTest,
   ASSERT_NO_FATAL_FAILURE(ApplyDenyAdminSd(denied_subdir, *untrusted_owner));
 
   std::optional<size_t> retained =
-      PurgeAndHardenConfigDirEntries(config_dir, canonical_config_dir);
+      PurgeAndHardenConfigDirEntries(config_dir, canonical_config_dir,
+                                     ConfigDirEntryRetention::kRetainVerified);
   ASSERT_TRUE(retained.has_value());
   EXPECT_EQ(*retained, 0u);
 
@@ -672,14 +687,16 @@ TEST_F(ConfigDirEntrySecurityTest,
                              base::File::FLAG_OPEN | base::File::FLAG_READ);
     ASSERT_TRUE(locked_handle.IsValid());
     EXPECT_FALSE(
-        PurgeAndHardenConfigDirEntries(config_dir, canonical_config_dir)
+        PurgeAndHardenConfigDirEntries(config_dir, canonical_config_dir,
+                                       ConfigDirEntryRetention::kRetainVerified)
             .has_value());
   }
   ASSERT_NO_FATAL_FAILURE(ExpectAdminOwnedAndProtectedDacl(untrusted_subdir));
   EXPECT_TRUE(base::PathExists(locked_child));
 
   std::optional<size_t> retained =
-      PurgeAndHardenConfigDirEntries(config_dir, canonical_config_dir);
+      PurgeAndHardenConfigDirEntries(config_dir, canonical_config_dir,
+                                     ConfigDirEntryRetention::kRetainVerified);
   ASSERT_TRUE(retained.has_value());
   EXPECT_EQ(*retained, 0u);
   EXPECT_FALSE(base::PathExists(admin_subdir));
@@ -726,7 +743,8 @@ TEST_F(ConfigDirEntrySecurityTest,
       PinAndResolveConfigDir(config_dir, &pin_handle, &canonical_config_dir));
 
   std::optional<size_t> retained =
-      PurgeAndHardenConfigDirEntries(config_dir, canonical_config_dir);
+      PurgeAndHardenConfigDirEntries(config_dir, canonical_config_dir,
+                                     ConfigDirEntryRetention::kRetainVerified);
   ASSERT_TRUE(retained.has_value());
   EXPECT_EQ(*retained, 0u);
 
@@ -760,8 +778,14 @@ TEST_F(ConfigDirEntrySecurityTest,
   // fail closed without deleting `host_json`.
   base::FilePath mismatched_canonical =
       canonical_config_dir.DirName().Append(L"other_config");
-  EXPECT_FALSE(PurgeAndHardenConfigDirEntries(config_dir, mismatched_canonical)
-                   .has_value());
+  EXPECT_FALSE(
+      PurgeAndHardenConfigDirEntries(config_dir, mismatched_canonical,
+                                     ConfigDirEntryRetention::kRetainVerified)
+          .has_value());
+  EXPECT_FALSE(
+      PurgeAndHardenConfigDirEntries(config_dir, mismatched_canonical,
+                                     ConfigDirEntryRetention::kDiscardAll)
+          .has_value());
   EXPECT_TRUE(base::PathExists(host_json));
 }
 
@@ -789,10 +813,53 @@ TEST_F(ConfigDirEntrySecurityTest,
                            base::File::FLAG_OPEN | base::File::FLAG_READ);
   ASSERT_TRUE(locked_handle.IsValid());
 
-  EXPECT_FALSE(PurgeAndHardenConfigDirEntries(config_dir, canonical_config_dir)
-                   .has_value());
+  EXPECT_FALSE(
+      PurgeAndHardenConfigDirEntries(config_dir, canonical_config_dir,
+                                     ConfigDirEntryRetention::kRetainVerified)
+          .has_value());
 
   locked_handle.Close();
+}
+
+TEST_F(ConfigDirEntrySecurityTest,
+       DiscardAllRemovesAdminOwnedSafeFilesAndFailsWhenLocked) {
+  if (!base::IsCurrentProcessElevated()) {
+    GTEST_SKIP() << "Requires an elevated token to set BA owner.";
+  }
+
+  base::FilePath config_dir = temp_dir_.GetPath().Append(L"discard_all_config");
+  ASSERT_NO_FATAL_FAILURE(
+      CreateDirectoryWithSddl(config_dir, kAdminOwnedDirSddl));
+
+  base::FilePath host_json = config_dir.Append(kHostConfigFileName);
+  ASSERT_NO_FATAL_FAILURE(
+      CreateFileWithSddl(host_json, kAdminOnlyProtectedSddl));
+  base::FilePath unpriv_json =
+      config_dir.Append(kUnprivilegedHostConfigFileName);
+  ASSERT_NO_FATAL_FAILURE(
+      CreateFileWithSddl(unpriv_json, kUnprivilegedHostConfigFileSddl));
+
+  base::win::ScopedHandle pin_handle;
+  base::FilePath canonical_config_dir;
+  ASSERT_NO_FATAL_FAILURE(
+      PinAndResolveConfigDir(config_dir, &pin_handle, &canonical_config_dir));
+
+  {
+    base::File locked_handle(host_json,
+                             base::File::FLAG_OPEN | base::File::FLAG_READ);
+    ASSERT_TRUE(locked_handle.IsValid());
+    EXPECT_FALSE(
+        PurgeAndHardenConfigDirEntries(config_dir, canonical_config_dir,
+                                       ConfigDirEntryRetention::kDiscardAll)
+            .has_value());
+  }
+
+  std::optional<size_t> retained = PurgeAndHardenConfigDirEntries(
+      config_dir, canonical_config_dir, ConfigDirEntryRetention::kDiscardAll);
+  ASSERT_TRUE(retained.has_value());
+  EXPECT_EQ(*retained, 0u);
+  EXPECT_FALSE(base::PathExists(host_json));
+  EXPECT_FALSE(base::PathExists(unpriv_json));
 }
 
 }  // namespace remoting

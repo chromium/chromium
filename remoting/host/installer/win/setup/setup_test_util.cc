@@ -18,14 +18,22 @@
 namespace remoting::installer {
 
 void CreateTrustedHostConfigFile(const base::FilePath& config_path) {
-  ASSERT_TRUE(base::CreateDirectory(config_path.DirName()));
-  std::optional<base::win::SecurityDescriptor> sd =
+  const base::FilePath config_dir = config_path.DirName();
+  ASSERT_TRUE(base::CreateDirectory(config_dir));
+  std::optional<base::win::SecurityDescriptor> dir_sd =
+      base::win::SecurityDescriptor::FromSddl(kHostConfigDirSddl);
+  ASSERT_TRUE(dir_sd.has_value());
+  ASSERT_TRUE(dir_sd->WriteToFile(config_dir, OWNER_SECURITY_INFORMATION |
+                                                  GROUP_SECURITY_INFORMATION |
+                                                  DACL_SECURITY_INFORMATION));
+
+  std::optional<base::win::SecurityDescriptor> file_sd =
       base::win::SecurityDescriptor::FromSddl(kAdminOnlyProtectedSddl);
-  ASSERT_TRUE(sd.has_value());
-  std::optional<base::win::SecurityDescriptor::SelfRelative> relative_sd =
-      sd->ToSelfRelative();
-  ASSERT_TRUE(relative_sd.has_value());
-  SECURITY_ATTRIBUTES sa = {sizeof(sa), relative_sd->get(), FALSE};
+  ASSERT_TRUE(file_sd.has_value());
+  std::optional<base::win::SecurityDescriptor::SelfRelative> relative_file_sd =
+      file_sd->ToSelfRelative();
+  ASSERT_TRUE(relative_file_sd.has_value());
+  SECURITY_ATTRIBUTES sa = {sizeof(sa), relative_file_sd->get(), FALSE};
   base::win::ScopedHandle file(
       ::CreateFileW(config_path.value().c_str(), GENERIC_WRITE, 0, &sa,
                     CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr));
