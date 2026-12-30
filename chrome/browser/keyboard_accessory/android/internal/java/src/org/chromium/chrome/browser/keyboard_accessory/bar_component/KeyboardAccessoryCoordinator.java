@@ -558,7 +558,7 @@ public class KeyboardAccessoryCoordinator implements KeyboardAccessoryVisualStat
     }
 
     /**
-     * Navigates to the next or previous suggestion in the accessory bar.
+     * Navigates to the first, next or previous suggestion in the accessory bar.
      *
      * <p>This is a relative, stateful navigation method used for keyboard-driven navigation (e.g.
      * arrow keys). Because external callers (such as the C++ controller) do not know which
@@ -568,7 +568,7 @@ public class KeyboardAccessoryCoordinator implements KeyboardAccessoryVisualStat
      * is updated.
      *
      * @param action The {@link NavigationAction} to perform.
-     * @return True if a suggestion was selected; false otherwise.
+     * @return Whether the action was handled, i.e. whether the key event should be consumed.
      */
     public boolean navigate(@NavigationAction int action) {
         return mMediator.navigate(action);

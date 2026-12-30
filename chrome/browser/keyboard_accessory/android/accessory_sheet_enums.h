@@ -113,13 +113,12 @@ enum class AccessoryToggleType {
 // Keyboard navigation action in the keyboard accessory bar.
 // GENERATED_JAVA_ENUM_PACKAGE: org.chromium.chrome.browser.keyboard_accessory
 enum class NavigationAction {
-  // Moves the selection to the next item.
+  // Moves the selection to the next item, if one is selected.
   kForward = 0,
-  // Moves the selection to the previous item.
+  // Moves the selection to the previous item, if one is selected.
   kBackward = 1,
-  // Enters the navigation mode by selecting the first item, or exits it if it
-  // is active.
-  kToggle = 2,
+  // Selects the first item, if none is selected.
+  kStart = 2,
 };
 
 }  // namespace autofill

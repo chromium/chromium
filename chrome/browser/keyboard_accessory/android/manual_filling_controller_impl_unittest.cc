@@ -526,9 +526,9 @@ TEST_F(ManualFillingControllerTest, Navigate) {
       .WillOnce(testing::Return(false));
   EXPECT_FALSE(controller()->Navigate(NavigationAction::kBackward));
 
-  EXPECT_CALL(*view(), Navigate(NavigationAction::kToggle))
+  EXPECT_CALL(*view(), Navigate(NavigationAction::kStart))
       .WillOnce(testing::Return(true));
-  EXPECT_TRUE(controller()->Navigate(NavigationAction::kToggle));
+  EXPECT_TRUE(controller()->Navigate(NavigationAction::kStart));
 }
 
 TEST_F(ManualFillingControllerTest, AcceptFallbackForwardsToView) {

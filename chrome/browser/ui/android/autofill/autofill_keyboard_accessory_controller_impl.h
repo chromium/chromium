@@ -157,9 +157,9 @@ class AutofillKeyboardAccessoryControllerImpl
 
   // Asks the keyboard accessory bar to perform the navigation `action`, e.g.
   // to move the selection one suggestion forward, cycling at the ends of the
-  // list. Returns whether the action was handled. This is false if the bar
-  // cannot navigate at all, i.e. if the accessory UI is unavailable or if the
-  // bar currently shows no enabled Autofill suggestions. Callers use this to
+  // list. Returns whether the action was handled. This is false if the
+  // accessory UI is unavailable or hidden, if the bar shows no enabled Autofill
+  // suggestions, or if there is no selection to move. Callers use this to
   // decide whether to consume the key event or let it fall through to the
   // renderer.
   bool TryNavigate(NavigationAction action);
@@ -178,14 +178,6 @@ class AutofillKeyboardAccessoryControllerImpl
   // deduplicate redundant or stale select/unselect events from the Java
   // bridge and mirror the selection state to the `ManualFillingController.
   std::optional<int> selected_suggestion_index_;
-
-  // Whether the user is in the "suggestion navigation mode", i.e. whether
-  // arrow Left/Right keys move the selection between the keyboard accessory
-  // suggestions instead of moving the text caret inside the focused field.
-  // The mode is entered by pressing arrow Up/Down or by selecting a
-  // suggestion (e.g. by hovering it with the mouse) and reset whenever the
-  // selection is cleared or the shown suggestions change.
-  bool is_suggestion_navigation_active_ = false;
 
   // Uniquely identifies the UI the controller is showing.
   UiSessionId ui_session_id_;

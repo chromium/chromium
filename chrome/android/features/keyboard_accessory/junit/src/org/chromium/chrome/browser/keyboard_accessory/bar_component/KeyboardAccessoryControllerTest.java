@@ -1390,6 +1390,7 @@ public class KeyboardAccessoryControllerTest {
 
         // Navigation returns false when there are no suggestions.
         mCoordinator.setSuggestions(List.of(), mMockAutofillDelegate);
+        assertFalse(mCoordinator.navigate(NavigationAction.START));
         assertFalse(mCoordinator.navigate(NavigationAction.FORWARD));
         assertFalse(mCoordinator.navigate(NavigationAction.BACKWARD));
 
@@ -1411,9 +1412,15 @@ public class KeyboardAccessoryControllerTest {
         mCoordinator.setSuggestions(List.of(suggestion1, suggestion2), mMockAutofillDelegate);
         assertThat(mCoordinator.getSelectedSuggestionForTesting(), nullValue());
 
-        // Navigate forward (Right arrow): notifies delegate for suggestion 1 (index 0).
+        // Left/Right arrow does nothing until a suggestion is selected.
+        assertFalse(mCoordinator.navigate(NavigationAction.FORWARD));
+        assertFalse(mCoordinator.navigate(NavigationAction.BACKWARD));
+        verify(mMockAutofillDelegate, never())
+                .suggestionSelectionStateChanged(anyInt(), anyBoolean());
+
+        // Start navigating (Up/Down arrow): notifies delegate for suggestion 1 (index 0).
         // Navigation does not update visual selection directly.
-        assertTrue(mCoordinator.navigate(NavigationAction.FORWARD));
+        assertTrue(mCoordinator.navigate(NavigationAction.START));
         verify(mMockAutofillDelegate).suggestionSelectionStateChanged(0, true);
         assertThat(mCoordinator.getSelectedSuggestionForTesting(), nullValue());
 
@@ -1421,7 +1428,7 @@ public class KeyboardAccessoryControllerTest {
         mCoordinator.setSelectedSuggestion(0);
         assertThat(mCoordinator.getSelectedSuggestionForTesting(), is(0));
 
-        // Navigate forward again: notifies delegate for suggestion 2 (index 1).
+        // Navigate forward (Right arrow): notifies delegate for suggestion 2 (index 1).
         assertTrue(mCoordinator.navigate(NavigationAction.FORWARD));
         verify(mMockAutofillDelegate).suggestionSelectionStateChanged(1, true);
         assertThat(mCoordinator.getSelectedSuggestionForTesting(), is(0));
@@ -1444,15 +1451,23 @@ public class KeyboardAccessoryControllerTest {
         verify(mMockAutofillDelegate, times(2)).suggestionSelectionStateChanged(1, true);
         assertThat(mCoordinator.getSelectedSuggestionForTesting(), is(0));
 
-        // Reset selection and navigate backward: selects first suggestion (suggestion 1, index 0).
+        // Reset selection: Left/Right arrow does nothing again.
         mCoordinator.setSelectedSuggestion(null);
-        assertTrue(mCoordinator.navigate(NavigationAction.BACKWARD));
-        verify(mMockAutofillDelegate, times(3)).suggestionSelectionStateChanged(0, true);
-        assertThat(mCoordinator.getSelectedSuggestionForTesting(), nullValue());
+        assertFalse(mCoordinator.navigate(NavigationAction.BACKWARD));
+        verify(mMockAutofillDelegate, times(2)).suggestionSelectionStateChanged(0, true);
+    }
 
-        // Simulate backend instructing the UI to update the selected suggestion.
-        mCoordinator.setSelectedSuggestion(0);
-        assertThat(mCoordinator.getSelectedSuggestionForTesting(), is(0));
+    @Test
+    public void testNavigateStartHasNoEffectWhileNavigating() {
+        mCoordinator.setSuggestions(createSuggestions(2), mMockAutofillDelegate);
+        mCoordinator.show();
+        mCoordinator.setSelectedSuggestion(1);
+
+        // The action is handled, but the selection doesn't change.
+        assertTrue(mCoordinator.navigate(NavigationAction.START));
+        verify(mMockAutofillDelegate, never())
+                .suggestionSelectionStateChanged(anyInt(), anyBoolean());
+        assertThat(mCoordinator.getSelectedSuggestionForTesting(), is(1));
     }
 
     @Test
@@ -1527,9 +1542,9 @@ public class KeyboardAccessoryControllerTest {
                 List.of(addressSuggestion1, addressSuggestion2), mMockAutofillDelegate);
         assertThat(mCoordinator.getSelectedSuggestionForTesting(), nullValue());
 
-        // Navigate forward: should notify Address1 (original index 1) without updating visual
+        // Start navigating: should notify Address1 (original index 1) without updating visual
         // selection.
-        assertTrue(mCoordinator.navigate(NavigationAction.FORWARD));
+        assertTrue(mCoordinator.navigate(NavigationAction.START));
         verify(mMockAutofillDelegate).suggestionSelectionStateChanged(1, true);
         assertThat(mCoordinator.getSelectedSuggestionForTesting(), nullValue());
 
@@ -1537,7 +1552,7 @@ public class KeyboardAccessoryControllerTest {
         mCoordinator.setSelectedSuggestion(1);
         assertThat(mCoordinator.getSelectedSuggestionForTesting(), is(1));
 
-        // Navigate forward again: should notify Address2 (original index 2).
+        // Navigate forward: should notify Address2 (original index 2).
         assertTrue(mCoordinator.navigate(NavigationAction.FORWARD));
         verify(mMockAutofillDelegate).suggestionSelectionStateChanged(2, true);
         assertThat(mCoordinator.getSelectedSuggestionForTesting(), is(1));
@@ -1588,8 +1603,8 @@ public class KeyboardAccessoryControllerTest {
                 List.of(suggestion1, unselectableSuggestion, suggestion3), mMockAutofillDelegate);
         assertThat(mCoordinator.getSelectedSuggestionForTesting(), nullValue());
 
-        // Navigate forward: should notify Suggestion 1 (index 0) without updating visual selection.
-        assertTrue(mCoordinator.navigate(NavigationAction.FORWARD));
+        // Start navigating: should notify Suggestion 1 (index 0) without updating visual selection.
+        assertTrue(mCoordinator.navigate(NavigationAction.START));
         verify(mMockAutofillDelegate).suggestionSelectionStateChanged(0, true);
         assertThat(mCoordinator.getSelectedSuggestionForTesting(), nullValue());
 
@@ -1597,8 +1612,7 @@ public class KeyboardAccessoryControllerTest {
         mCoordinator.setSelectedSuggestion(0);
         assertThat(mCoordinator.getSelectedSuggestionForTesting(), is(0));
 
-        // Navigate forward again: skips unselectable suggestion and notifies Suggestion 3 (index
-        // 2).
+        // Navigate forward: skips unselectable suggestion and notifies Suggestion 3 (index 2).
         assertTrue(mCoordinator.navigate(NavigationAction.FORWARD));
         verify(mMockAutofillDelegate).suggestionSelectionStateChanged(2, true);
         assertThat(mCoordinator.getSelectedSuggestionForTesting(), is(0));
@@ -1613,7 +1627,7 @@ public class KeyboardAccessoryControllerTest {
         mCoordinator.show();
         mCoordinator.dismiss();
 
-        assertFalse(mCoordinator.navigate(NavigationAction.FORWARD));
+        assertFalse(mCoordinator.navigate(NavigationAction.START));
         verify(mMockAutofillDelegate, never())
                 .suggestionSelectionStateChanged(anyInt(), anyBoolean());
     }

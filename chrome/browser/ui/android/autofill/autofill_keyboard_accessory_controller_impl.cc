@@ -1145,7 +1145,6 @@ void AutofillKeyboardAccessoryControllerImpl::UnselectSuggestionIfSelected(
 
 void AutofillKeyboardAccessoryControllerImpl::SetSelectedSuggestionIndex(
     std::optional<int> index) {
-  is_suggestion_navigation_active_ = index.has_value();
   if (selected_suggestion_index_ == index) {
     return;
   }
@@ -1201,38 +1200,23 @@ bool AutofillKeyboardAccessoryControllerImpl::HandleKeyPressEvent(
   switch (event.windows_key_code) {
     case ui::VKEY_UP:
     case ui::VKEY_DOWN: {
-      // Arrow Up/Down enters the suggestion navigation mode. This way arrow
+      // Arrow Up/Down starts navigating the suggestions. This way arrow
       // Left/Right keep their default behavior (moving the text caret between
       // the characters of the typed text) until the user explicitly asks to
       // navigate the suggestions.
       if (event.GetModifiers() & blink::WebInputEvent::kKeyModifiers) {
         return false;
       }
-      if (suggestions_.empty()) {
-        return false;
-      }
-      if (is_suggestion_navigation_active_) {
-        // Up/Down has no further effect while navigating the suggestions.
-        return true;
-      }
-      // Enter the navigation mode and select the first suggestion. If the
-      // accessory bar has nothing to navigate, the mode is not entered and the
-      // event is propagated so that it keeps its default behavior.
-      is_suggestion_navigation_active_ =
-          TryNavigate(NavigationAction::kForward);
-      return is_suggestion_navigation_active_;
+      // If the accessory bar has nothing to navigate, the event is propagated
+      // so that it keeps its default behavior.
+      return TryNavigate(NavigationAction::kStart);
     }
     case ui::VKEY_LEFT:
-    case ui::VKEY_RIGHT: {
-      // Outside of the navigation mode, arrow Left/Right must move the text
-      // caret instead of the suggestion selection.
-      if (!is_suggestion_navigation_active_) {
-        return false;
-      }
-      return TryNavigate(event.windows_key_code == ui::VKEY_RIGHT
-                             ? NavigationAction::kForward
-                             : NavigationAction::kBackward);
-    }
+      // While nothing is selected, the accessory bar does not handle arrow
+      // Left/Right, so that they move the text caret.
+      return TryNavigate(NavigationAction::kBackward);
+    case ui::VKEY_RIGHT:
+      return TryNavigate(NavigationAction::kForward);
     case ui::VKEY_TAB: {
       // We want TAB or Shift+TAB press to cause the selected suggestion to be
       // accepted, but still return false so the tab key press propagates and

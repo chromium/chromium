@@ -229,7 +229,7 @@ class KeyboardAccessoryMediator
     }
 
     /**
-     * Navigates cyclically to the next or previous item in the accessory bar.
+     * Navigates to the first item in the accessory bar, or cyclically to the next or previous one.
      *
      * <p>Unlike {@link #setSelectedSuggestion}, which performs absolute visual selection for a
      * known backend index, this method handles relative keyboard navigation (e.g. Arrow Left /
@@ -239,20 +239,29 @@ class KeyboardAccessoryMediator
      * AutofillDelegate#suggestionSelectionStateChanged} so that the Autofill backend updates the
      * preview on the web page.
      *
-     * @param action The navigation action (FORWARD, BACKWARD or TOGGLE).
-     * @return Whether an item was selected; false if the bar is hidden, there are no items to
-     *     navigate, no delegate is attached, or the action is not supported yet (TOGGLE is a stub
-     *     in this CL).
+     * @param action The navigation action (START, FORWARD or BACKWARD).
+     * @return Whether the action was handled; false if the bar is hidden, there are no items to
+     *     navigate, no delegate is attached, or no item is selected yet and the action isn't START.
      */
     boolean navigate(@NavigationAction int action) {
-        // Stub until the navigation toggle is implemented.
-        if (action == NavigationAction.TOGGLE) {
-            return false;
-        }
-
         // Autofill keeps handling keys while the bar is hidden, see dismiss().
         if (!isShown()) {
             return false;
+        }
+
+        // The user navigates the bar for as long as a suggestion is selected.
+        boolean isNavigating = mModel.get(SELECTED_SUGGESTION_INDEX) != null;
+        switch (action) {
+            case NavigationAction.START:
+                if (isNavigating) return true; // Up/Down has no further effect.
+                break;
+            case NavigationAction.FORWARD:
+            case NavigationAction.BACKWARD:
+                if (!isNavigating) return false; // Left/Right moves the text caret instead.
+                break;
+            default:
+                assert false : "Unhandled navigation action: " + action;
+                return false;
         }
 
         AutofillDelegate delegate = mAutofillDelegate != null ? mAutofillDelegate.get() : null;

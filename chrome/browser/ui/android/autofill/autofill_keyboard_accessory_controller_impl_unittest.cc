@@ -4,6 +4,7 @@
 
 #include "chrome/browser/ui/android/autofill/autofill_keyboard_accessory_controller_impl.h"
 
+#include <optional>
 #include <string>
 
 #include "base/i18n/rtl.h"
@@ -38,6 +39,7 @@
 #include "third_party/blink/public/common/input/web_input_event.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/base/pointer/pointer_device.h"
+#include "ui/events/keycodes/keyboard_codes.h"
 #include "url/gurl.h"
 
 namespace autofill {
@@ -1594,69 +1596,27 @@ TEST_F(AutofillKeyboardAccessoryControllerImplTest,
       "Autofill.KeyboardAccessoryInteraction.WithMouse.Address", 0);
 }
 
-// Tests that arrow Left/Right do not navigate suggestions before the user
-// has entered the suggestion navigation mode with arrow Up/Down. Instead, the
-// events are propagated so that they move the text caret.
+// Tests that arrow keys are propagated if the keyboard accessory does not
+// handle them, e.g. so that arrow Left/Right move the text caret while no
+// suggestion is selected.
 TEST_F(AutofillKeyboardAccessoryControllerImplTest,
-       ArrowKeysDoNotNavigateSuggestionsBeforeArrowUpOrDown) {
-  ShowSuggestions(manager(),
-                  {
-                      test::CreateAutofillSuggestion(
-                          SuggestionType::kAddressEntry, u"Address 1"),
-                      test::CreateAutofillSuggestion(
-                          SuggestionType::kAddressEntry, u"Address 2"),
-                  });
+       ArrowKeysPropagateIfAccessoryDoesNotNavigate) {
+  ShowSuggestions(manager(), {test::CreateAutofillSuggestion(
+                                 SuggestionType::kAddressEntry, u"Address")});
 
   auto& controller = client().suggestion_controller(manager());
 
-  EXPECT_CALL(*manual_filling_view(), Navigate).Times(0);
-  EXPECT_FALSE(test_api(controller)
-                   .HandleKeyPressEvent(CreateKeyPressEvent(ui::VKEY_RIGHT)));
-  EXPECT_FALSE(test_api(controller)
-                   .HandleKeyPressEvent(CreateKeyPressEvent(ui::VKEY_LEFT)));
+  EXPECT_CALL(*manual_filling_view(), Navigate)
+      .Times(4)
+      .WillRepeatedly(testing::Return(false));
+  for (ui::KeyboardCode key :
+       {ui::VKEY_UP, ui::VKEY_DOWN, ui::VKEY_LEFT, ui::VKEY_RIGHT}) {
+    EXPECT_FALSE(
+        test_api(controller).HandleKeyPressEvent(CreateKeyPressEvent(key)));
+  }
 }
 
-// Tests that arrow Up/Down enters the suggestion navigation mode, and that
-// pressing it again has no effect: the suggestion stays selected and arrow
-// Left/Right still navigates.
-TEST_F(AutofillKeyboardAccessoryControllerImplTest,
-       ArrowUpDownHasNoEffectDuringSuggestionNavigation) {
-  ShowSuggestions(manager(),
-                  {
-                      test::CreateAutofillSuggestion(
-                          SuggestionType::kAddressEntry, u"Address 1"),
-                      test::CreateAutofillSuggestion(
-                          SuggestionType::kAddressEntry, u"Address 2"),
-                  });
-
-  auto& controller = client().suggestion_controller(manager());
-
-  // Arrow Down enters the navigation mode and selects the first suggestion.
-  EXPECT_CALL(*manual_filling_view(), Navigate(NavigationAction::kForward))
-      .WillOnce([&] {
-        controller.SelectSuggestion(0);
-        return true;
-      });
-  EXPECT_TRUE(test_api(controller)
-                  .HandleKeyPressEvent(CreateKeyPressEvent(ui::VKEY_DOWN)));
-  EXPECT_EQ(test_api(controller).selected_suggestion_index(), 0);
-
-  // Further presses are consumed, but do not change the selection.
-  EXPECT_TRUE(test_api(controller)
-                  .HandleKeyPressEvent(CreateKeyPressEvent(ui::VKEY_UP)));
-  EXPECT_EQ(test_api(controller).selected_suggestion_index(), 0);
-  EXPECT_TRUE(test_api(controller)
-                  .HandleKeyPressEvent(CreateKeyPressEvent(ui::VKEY_DOWN)));
-  EXPECT_EQ(test_api(controller).selected_suggestion_index(), 0);
-
-  EXPECT_CALL(*manual_filling_view(), Navigate(NavigationAction::kForward))
-      .WillOnce(testing::Return(true));
-  EXPECT_TRUE(test_api(controller)
-                  .HandleKeyPressEvent(CreateKeyPressEvent(ui::VKEY_RIGHT)));
-}
-
-// Tests that keyboard navigation forwards events to ManualFillingController
-// once the suggestion navigation mode is active.
+// Tests that keyboard navigation forwards events to ManualFillingController.
 TEST_F(AutofillKeyboardAccessoryControllerImplTest,
        KeyboardNavigationDelegatesToManualFillingController) {
   ShowSuggestions(manager(),
@@ -1669,11 +1629,13 @@ TEST_F(AutofillKeyboardAccessoryControllerImplTest,
 
   auto& controller = client().suggestion_controller(manager());
 
-  // Enter the suggestion navigation mode.
-  EXPECT_CALL(*manual_filling_view(), Navigate(NavigationAction::kForward))
-      .WillOnce(testing::Return(true));
+  EXPECT_CALL(*manual_filling_view(), Navigate(NavigationAction::kStart))
+      .Times(2)
+      .WillRepeatedly(testing::Return(true));
   EXPECT_TRUE(test_api(controller)
                   .HandleKeyPressEvent(CreateKeyPressEvent(ui::VKEY_DOWN)));
+  EXPECT_TRUE(test_api(controller)
+                  .HandleKeyPressEvent(CreateKeyPressEvent(ui::VKEY_UP)));
 
   EXPECT_CALL(*manual_filling_view(), Navigate(NavigationAction::kForward))
       .WillOnce(testing::Return(true));
@@ -1684,31 +1646,6 @@ TEST_F(AutofillKeyboardAccessoryControllerImplTest,
       .WillOnce(testing::Return(true));
   EXPECT_TRUE(test_api(controller)
                   .HandleKeyPressEvent(CreateKeyPressEvent(ui::VKEY_LEFT)));
-}
-
-// Tests that arrow Down neither enters the suggestion navigation mode nor
-// consumes the event if the accessory bar has no suggestion to navigate to.
-// Otherwise the key press would be swallowed without any visible effect.
-TEST_F(AutofillKeyboardAccessoryControllerImplTest,
-       ArrowDownDoesNotEnterSuggestionNavigationModeIfNavigationFails) {
-  ShowSuggestions(manager(),
-                  {
-                      test::CreateAutofillSuggestion(
-                          SuggestionType::kAddressEntry, u"Address 1"),
-                  });
-
-  auto& controller = client().suggestion_controller(manager());
-
-  EXPECT_CALL(*manual_filling_view(), Navigate(NavigationAction::kForward))
-      .WillOnce(testing::Return(false));
-  EXPECT_FALSE(test_api(controller)
-                   .HandleKeyPressEvent(CreateKeyPressEvent(ui::VKEY_DOWN)));
-
-  // Since the navigation mode was not entered, arrow Left/Right still move the
-  // text caret.
-  EXPECT_CALL(*manual_filling_view(), Navigate).Times(0);
-  EXPECT_FALSE(test_api(controller)
-                   .HandleKeyPressEvent(CreateKeyPressEvent(ui::VKEY_RIGHT)));
 }
 
 // Tests that pressing Tab accepts the selected suggestion without consuming the
@@ -1879,11 +1816,11 @@ TEST_F(AutofillKeyboardAccessoryControllerImplTest,
                    .HandleKeyPressEvent(CreateKeyPressEvent(ui::VKEY_RETURN)));
 }
 
-// Tests that selecting a suggestion by hovering it with the mouse enters the
-// navigation mode, so that arrow Left/Right immediately continue navigating
-// from the hovered suggestion.
+// Tests that the keyboard accessory is told which suggestion is selected. It
+// relies on that for keyboard navigation, e.g. so that arrow Left/Right
+// continue from a suggestion that the user hovers with the mouse.
 TEST_F(AutofillKeyboardAccessoryControllerImplTest,
-       HoveringSuggestionEntersSuggestionNavigationMode) {
+       SelectionIsForwardedToManualFillingController) {
   ShowSuggestions(manager(),
                   {
                       test::CreateAutofillSuggestion(
@@ -1894,20 +1831,13 @@ TEST_F(AutofillKeyboardAccessoryControllerImplTest,
 
   auto& controller = client().suggestion_controller(manager());
 
+  EXPECT_CALL(*manual_filling_view(),
+              SetSelectedSuggestion(testing::Optional(1)));
   controller.SelectSuggestion(1);
 
-  EXPECT_CALL(*manual_filling_view(), Navigate(NavigationAction::kForward))
-      .WillOnce(testing::Return(true));
-  EXPECT_TRUE(test_api(controller)
-                  .HandleKeyPressEvent(CreateKeyPressEvent(ui::VKEY_RIGHT)));
-
-  // Once the mouse stops hovering the suggestion, arrow Left/Right move the
-  // text caret again.
+  EXPECT_CALL(*manual_filling_view(),
+              SetSelectedSuggestion(testing::Eq(std::nullopt)));
   controller.UnselectSuggestion();
-
-  EXPECT_CALL(*manual_filling_view(), Navigate).Times(0);
-  EXPECT_FALSE(test_api(controller)
-                   .HandleKeyPressEvent(CreateKeyPressEvent(ui::VKEY_RIGHT)));
 }
 
 // TODO(crbug.com/542535472): Add renderer test for preview on Android.
