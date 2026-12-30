@@ -4,6 +4,9 @@
 
 #include "chrome/browser/ui/views/page_info/page_info_bubble_view.h"
 
+#include <optional>
+
+#include "base/run_loop.h"
 #include "build/build_config.h"
 #include "chrome/browser/content_settings/host_content_settings_map_factory.h"
 #include "chrome/browser/permissions/system/system_permission_settings.h"
@@ -46,6 +49,8 @@
 #include "ui/views/controls/webview/webview.h"
 #include "ui/views/interaction/interaction_test_util_views.h"
 #include "ui/views/test/widget_activation_waiter.h"
+#include "ui/views/test/widget_test.h"
+#include "ui/views/widget/widget.h"
 #include "url/origin.h"
 
 #if BUILDFLAG(ENABLE_SMART_CARD)
@@ -74,16 +79,6 @@ const char kFirstPermissionRow[] = "FirstPermissionRow";
 const char kSecondPermissionRow[] = "SecondPermissionRow";
 #endif
 
-// Clicks the location icon to open the page info bubble.
-void OpenPageInfoBubble(BrowserWindowInterface* browser) {
-  LocationIconTestAccessor(browser).ShowBubble();
-  views::BubbleDialogDelegateView* page_info =
-      PageInfoBubbleView::GetPageInfoBubbleForTesting(
-          browser->GetTabStripModel()->GetActiveWebContents());
-  EXPECT_NE(nullptr, page_info);
-  page_info->set_close_on_deactivate(false);
-}
-
 // Tracks focus of an arbitrary UI element.
 class FocusTracker {
  public:
@@ -100,7 +95,9 @@ class FocusTracker {
       return;
     }
     target_state_is_focused_ = target_state_is_focused;
-    run_loop_.Run();
+    run_loop_.emplace();
+    run_loop_->Run();
+    run_loop_.reset();
   }
 
  protected:
@@ -109,15 +106,15 @@ class FocusTracker {
 
   void OnFocused() {
     focused_ = true;
-    if (run_loop_.running() && target_state_is_focused_ == focused_) {
-      run_loop_.Quit();
+    if (run_loop_ && target_state_is_focused_ == focused_) {
+      run_loop_->Quit();
     }
   }
 
   void OnBlurred() {
     focused_ = false;
-    if (run_loop_.running() && target_state_is_focused_ == focused_) {
-      run_loop_.Quit();
+    if (run_loop_ && target_state_is_focused_ == focused_) {
+      run_loop_->Quit();
     }
   }
 
@@ -126,9 +123,9 @@ class FocusTracker {
   bool focused_ = false;
 
   // Desired state when waiting for focus to change.
-  bool target_state_is_focused_;
+  bool target_state_is_focused_ = false;
 
-  base::RunLoop run_loop_;
+  std::optional<base::RunLoop> run_loop_;
 };
 
 // Watches a WebContents for focus changes.
@@ -222,65 +219,63 @@ class PageInfoBubbleViewFocusInteractiveUiTest : public InProcessBrowserTest {
   }
 };
 
-#if BUILDFLAG(IS_MAC)
-// https://crbug.com/40661590
-#define MAYBE_FocusReturnsToContentOnClose DISABLED_FocusReturnsToContentOnClose
-#else
-#define MAYBE_FocusReturnsToContentOnClose FocusReturnsToContentOnClose
-#endif
-
 // Test that when the PageInfo bubble is closed, focus is returned to the web
 // contents pane.
 IN_PROC_BROWSER_TEST_F(PageInfoBubbleViewFocusInteractiveUiTest,
-                       MAYBE_FocusReturnsToContentOnClose) {
+                       FocusReturnsToContentOnClose) {
+  ASSERT_TRUE(ui_test_utils::BringBrowserWindowToFront(browser()));
   WebContentsFocusTracker web_contents_focus_tracker(web_contents());
   web_contents()->Focus();
   web_contents_focus_tracker.WaitForFocus(true);
 
-  OpenPageInfoBubble(browser());
-  base::RunLoop().RunUntilIdle();
-
+  LocationIconTestAccessor(browser()).ShowBubble();
   auto* page_info_bubble_view =
       PageInfoBubbleView::GetPageInfoBubbleForTesting(web_contents());
+  ASSERT_NE(nullptr, page_info_bubble_view);
+  views::test::WaitForWidgetActive(page_info_bubble_view->GetWidget(), true);
+  web_contents_focus_tracker.WaitForFocus(false);
   EXPECT_FALSE(web_contents_focus_tracker.focused());
 
+  views::test::WidgetDestroyedWaiter destroyed_waiter(
+      page_info_bubble_view->GetWidget());
   page_info_bubble_view->GetWidget()->CloseWithReason(
       views::Widget::ClosedReason::kEscKeyPressed);
+  destroyed_waiter.Wait();
+  views::test::WaitForWidgetActive(
+      BrowserView::GetBrowserViewForBrowser(browser())->GetWidget(), true);
   web_contents_focus_tracker.WaitForFocus(true);
   EXPECT_TRUE(web_contents_focus_tracker.focused());
 }
-
-#if BUILDFLAG(IS_MAC)
-// https://crbug.com/40661590
-#define MAYBE_FocusDoesNotReturnToContentsOnReloadPrompt \
-  DISABLED_FocusDoesNotReturnToContentsOnReloadPrompt
-#else
-#define MAYBE_FocusDoesNotReturnToContentsOnReloadPrompt \
-  FocusDoesNotReturnToContentsOnReloadPrompt
-#endif
 
 // Test that when the PageInfo bubble is closed and a reload prompt is
 // displayed, focus is NOT returned to the web contents pane, but rather returns
 // to the location bar so accessibility users must tab through the reload prompt
 // before getting back to web contents (see https://crbug.com/41428907).
 IN_PROC_BROWSER_TEST_F(PageInfoBubbleViewFocusInteractiveUiTest,
-                       MAYBE_FocusDoesNotReturnToContentsOnReloadPrompt) {
+                       FocusDoesNotReturnToContentsOnReloadPrompt) {
+  ASSERT_TRUE(ui_test_utils::BringBrowserWindowToFront(browser()));
   WebContentsFocusTracker web_contents_focus_tracker(web_contents());
+  BrowserView* browser_view = BrowserView::GetBrowserViewForBrowser(browser());
   LocationBarFocusTracker location_bar_focus_tracker(
-      BrowserView::GetBrowserViewForBrowser(browser())->GetLocationBar());
+      browser_view->GetLocationBar());
   web_contents()->Focus();
   web_contents_focus_tracker.WaitForFocus(true);
 
-  OpenPageInfoBubble(browser());
-  base::RunLoop().RunUntilIdle();
-
+  LocationIconTestAccessor(browser()).ShowBubble();
   auto* page_info_bubble_view =
       PageInfoBubbleView::GetPageInfoBubbleForTesting(web_contents());
+  ASSERT_NE(nullptr, page_info_bubble_view);
+  views::test::WaitForWidgetActive(page_info_bubble_view->GetWidget(), true);
+  web_contents_focus_tracker.WaitForFocus(false);
   EXPECT_FALSE(web_contents_focus_tracker.focused());
 
   TriggerReloadPromptOnClose();
+  views::test::WidgetDestroyedWaiter destroyed_waiter(
+      page_info_bubble_view->GetWidget());
   page_info_bubble_view->GetWidget()->CloseWithReason(
       views::Widget::ClosedReason::kEscKeyPressed);
+  destroyed_waiter.Wait();
+  views::test::WaitForWidgetActive(browser_view->GetWidget(), true);
   location_bar_focus_tracker.WaitForFocus(true);
   web_contents_focus_tracker.WaitForFocus(false);
   EXPECT_TRUE(location_bar_focus_tracker.focused());
