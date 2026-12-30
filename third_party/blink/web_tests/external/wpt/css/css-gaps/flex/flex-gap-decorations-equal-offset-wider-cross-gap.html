@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<title>CSS Gap Decorations: Flex main-gap intersection uses the wider cross gap when adjacent lines share a cross-gap center offset</title>
+<link rel="author" title="Javier Contreras" href="mailto:javiercon@microsoft.com">
+<link rel="help" href="https://drafts.csswg.org/css-gaps-1/#inset">
+<link rel="help" href="https://drafts.csswg.org/css-gaps-1/#break">
+<link rel="match" href="flex-gap-decorations-equal-offset-wider-cross-gap-ref.html">
+<style>
+  body {
+    margin: 0;
+  }
+  .flex {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 20px;
+    width: 220px;
+    column-rule: 6px solid blue;
+    row-rule: 6px solid orange;
+    row-rule-break: intersection;
+    row-rule-inset-junction: -25%;
+  }
+  .item {
+    flex: none;
+    height: 40px;
+    background: lightgray;
+  }
+  .w40 { width: 40px; }
+  .w80 { width: 80px; }
+</style>
+<div class="flex">
+  <div class="item w40"></div>
+  <div class="item w40"></div>
+  <div class="item w40"></div>
+  <div class="item w40"></div>
+  <div class="item w80"></div>
+  <div class="item w80"></div>
+</div>

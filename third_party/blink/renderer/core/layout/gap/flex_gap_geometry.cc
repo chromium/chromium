@@ -231,18 +231,25 @@ void FlexGapGeometry::GenerateMainIntersectionList(
     // the "before" list can occur after one from the "after" list along
     // the main axis, which is why we compare offsets to merge them in a sorted
     // manner.
-    if (cross_gap_before_offset <= cross_gap_after_offset) {
-      ProcessCrossGapIntersection(cross_gap_before_offset,
-                                  /*is_above_main_gap=*/true);
-      ++cross_gaps_before_current_idx;
+    const LayoutUnit offset =
+        std::min(cross_gap_before_offset, cross_gap_after_offset);
+    const bool has_before = cross_gap_before_offset == offset;
+    const bool has_after = cross_gap_after_offset == offset;
 
-      // If both lists have the same offset, advance both pointers.
-      if (cross_gap_before_offset == cross_gap_after_offset) {
-        ++cross_gaps_after_current_idx;
-      }
-    } else {
-      ProcessCrossGapIntersection(cross_gap_after_offset,
-                                  /*is_above_main_gap=*/false);
+    // When cross gaps on both sides share an offset, pick the wider one so
+    // overlap detection and junction inset resolution use the full union
+    // width of the coincident cross gaps.
+    const bool is_above_main_gap =
+        has_before && (!has_after || cross_gap_size_above.value() >=
+                                         cross_gap_size_below.value());
+    ProcessCrossGapIntersection(offset, is_above_main_gap);
+
+    while (cross_gaps_before_current_idx < before_offsets.size() &&
+           before_offsets[cross_gaps_before_current_idx] == offset) {
+      ++cross_gaps_before_current_idx;
+    }
+    while (cross_gaps_after_current_idx < after_offsets.size() &&
+           after_offsets[cross_gaps_after_current_idx] == offset) {
       ++cross_gaps_after_current_idx;
     }
   }

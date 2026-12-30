@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<link rel="author" title="Javier Contreras" href="mailto:javiercon@microsoft.com">
+<style>
+  body {
+    margin: 0;
+  }
+  .flex {
+    position: relative;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 20px;
+    width: 220px;
+  }
+  .item {
+    flex: none;
+    height: 40px;
+    background: lightgray;
+  }
+  .w40 { width: 40px; }
+  .w80 { width: 80px; }
+  .col-rule {
+    position: absolute;
+    width: 6px;
+    height: 40px;
+    background: blue;
+  }
+  .row-rule {
+    position: absolute;
+    top: 47px;
+    height: 6px;
+    background: orange;
+  }
+</style>
+<div class="flex">
+  <div class="item w40"></div>
+  <div class="item w40"></div>
+  <div class="item w40"></div>
+  <div class="item w40"></div>
+  <div class="item w80"></div>
+  <div class="item w80"></div>
+  <div class="col-rule" style="left: 47px; top: 0;"></div>
+  <div class="col-rule" style="left: 107px; top: 0;"></div>
+  <div class="col-rule" style="left: 167px; top: 0;"></div>
+  <div class="col-rule" style="left: 107px; top: 60px;"></div>
+  <div class="row-rule" style="left: 0; width: 45px;"></div>
+  <div class="row-rule" style="left: 55px; width: 40px;"></div>
+  <div class="row-rule" style="left: 125px; width: 40px;"></div>
+  <div class="row-rule" style="left: 175px; width: 45px;"></div>
+</div>
