@@ -39,6 +39,11 @@ export function getHtml(this: AgentsElement) {
       </cr-radio-button>
       <cr-radio-button name="tab-strip" label="$i18n{agentsPositionTabStrip}">
       </cr-radio-button>
+      ${this.agentFollowGlicSupported_ ? html`
+        <cr-radio-button name="follow-glic"
+            label="$i18n{agentsPositionFollowGlic}">
+        </cr-radio-button>
+      ` : ''}
     </cr-radio-group>
   </div>
   <hr class="sp-hr">

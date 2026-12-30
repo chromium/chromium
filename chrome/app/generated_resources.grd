@@ -8019,6 +8019,9 @@ Keep your key file in a safe place. You will need it to create new versions of y
       <message name="IDS_NTP_CUSTOMIZE_AGENTS_POSITION_TAB_STRIP" desc="Radio option to place agent buttons in the tab strip." translateable="false">
         Tab strip
       </message>
+      <message name="IDS_NTP_CUSTOMIZE_AGENTS_POSITION_FOLLOW_GLIC" desc="Radio option to place agent buttons next to wherever the Gemini button is configured to appear." translateable="false">
+        Follow Gemini button
+      </message>
       <message name="IDS_NTP_CUSTOMIZE_AGENTS_LEFT_CLICK_LABEL" desc="Label for choosing what left-clicking an agent button does." translateable="false">
         Left-click action
       </message>

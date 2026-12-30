@@ -75,6 +75,7 @@ enum AgentEntryPointPosition {
   kLeftOfOmnibox,
   kRightOfOmnibox,
   kTabStrip,
+  kFollowGlic,
 };
 
 // Action taken when left-clicking an agent entry-point button.
@@ -116,6 +117,9 @@ enum AgentFlyoutContent {
 // Current agent entry-point customization settings for the profile.
 struct AgentSettings {
   AgentEntryPointPosition entry_point_position;
+  // Whether the "Follow Gemini button" entry-point position is supported for
+  // the profile (i.e. Glic is eligible).
+  bool follow_glic_position_supported;
   AgentLeftClickAction left_click_action;
   AgentSidePanelPosition side_panel_position;
   AgentHoverBehavior hover_behavior;

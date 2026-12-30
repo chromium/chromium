@@ -32,6 +32,7 @@ function installToolbarHandlerMock() {
       'listCategories', Promise.resolve({categories: []}));
   const agentSettings: AgentSettings = {
     entryPointPosition: AgentEntryPointPosition.kRightOfOmnibox,
+    followGlicPositionSupported: false,
     leftClickAction: AgentLeftClickAction.kOpenFlyout,
     sidePanelPosition: AgentSidePanelPosition.kRight,
     hoverBehavior: AgentHoverBehavior.kOff,

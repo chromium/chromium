@@ -6,7 +6,10 @@
 
 #include <algorithm>
 #include <array>
+#include <cstddef>
+#include <optional>
 #include <tuple>
+#include <utility>
 #include <vector>
 
 #include "base/i18n/base_i18n_switches.h"
@@ -20,6 +23,7 @@
 #include "chrome/browser/agents/agent_service.h"
 #include "chrome/browser/agents/agent_service_factory.h"
 #include "chrome/browser/glic/public/features.h"
+#include "chrome/browser/glic/public/glic_enabling.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/actions/chrome_action_id.h"
 #include "chrome/browser/ui/browser_command_controller.h"
@@ -73,6 +77,7 @@
 #include "ui/base/unowned_user_data/scoped_unowned_user_data.h"
 #include "ui/gfx/image/image_unittest_util.h"
 #include "ui/views/accessibility/view_accessibility.h"
+#include "ui/views/bubble/bubble_border.h"
 #include "ui/views/controls/button/label_button.h"
 #include "ui/views/controls/separator.h"
 #include "ui/views/layout/flex_layout.h"
@@ -1320,10 +1325,15 @@ class ToolbarViewAgentsGlicLocationTest
         {chromeos::features::kFeatureManagementGlic, {}},
 #endif
     };
+    // Disable `kInitialWebUI` so intervening toolbar controls remain native
+    // Views children rather than moving into `WebUIToolbarWebView` under
+    // fieldtrial_testing_config.json, preserving the child-index distinction
+    // between right-of-omnibox and left-of-profile-chip.
     feature_list_.InitWithFeaturesAndParameters(
         enabled_features,
         {features::kGlicCountryFiltering, features::kGlicLocaleFiltering,
-         features::kWebUIGlicButton, features::kWebUIToolbar});
+         features::kInitialWebUI, features::kWebUIGlicButton,
+         features::kWebUIToolbar});
   }
 
   bool IsLeftOfProfile() const { return GetParam(); }
@@ -1404,9 +1414,134 @@ IN_PROC_BROWSER_TEST_P(ToolbarViewAgentsGlicLocationTest,
   expect_immediately_left_of_glic();
 }
 
+IN_PROC_BROWSER_TEST_P(ToolbarViewAgentsGlicLocationTest,
+                       FollowGlicPositionsLeftOfGlicAndSurvivesSplitToggle) {
+  agents::AgentService* service =
+      agents::AgentServiceFactory::GetForProfile(browser()->GetProfile());
+  ASSERT_TRUE(service);
+  agents::Agent a(kAgentIdA);
+  a.title = u"Agent A";
+  a.icon = agents::Agent::GetPlaceholderIcon();
+  service->SetAgentsForTesting({std::move(a)});
+
+  BrowserView* browser_view = BrowserView::GetBrowserViewForBrowser(browser());
+  ToolbarView* toolbar = GetToolbar(browser());
+  toolbar->SetGlicShowState(true);
+  browser()->GetProfile()->GetPrefs()->SetInteger(
+      agents::prefs::kAgentsEntryPointPosition,
+      static_cast<int>(agents::prefs::EntryPointPosition::kFollowGlic));
+  views::test::RunScheduledLayout(browser_view);
+
+  agents::AgentToolbarButtonsContainer* container = GetAgentButtons(browser());
+  agents::AgentToolbarButtonsContainer* tabstrip_container =
+      browser_view->GetTabStripAgentToolbarButtonsContainer();
+  views::LabelButton* glic_button = toolbar->GetGlicButton();
+  ASSERT_TRUE(container);
+  ASSERT_TRUE(tabstrip_container);
+  ASSERT_TRUE(glic_button);
+  EXPECT_TRUE(container->GetVisible());
+  EXPECT_FALSE(tabstrip_container->GetVisible());
+  EXPECT_TRUE(glic_button->GetVisible());
+  EXPECT_EQ(views::BubbleBorder::TOP_RIGHT,
+            container->flyout_for_testing().arrow());
+
+  auto expect_immediately_left_of_glic = [&]() {
+    const std::optional<size_t> location_index =
+        toolbar->GetIndexOf(toolbar->location_bar_view());
+    const std::optional<size_t> agent_index = toolbar->GetIndexOf(container);
+    const views::View* glic_slot =
+        glic_button->parent() == toolbar ? glic_button : glic_button->parent();
+    const std::optional<size_t> glic_slot_index =
+        toolbar->GetIndexOf(glic_slot);
+    ASSERT_TRUE(location_index.has_value());
+    ASSERT_TRUE(agent_index.has_value());
+    ASSERT_TRUE(glic_slot_index.has_value());
+    EXPECT_LT(*agent_index, *glic_slot_index);
+    for (size_t i = *agent_index + 1; i < *glic_slot_index; ++i) {
+      EXPECT_FALSE(toolbar->children()[i]->GetVisible());
+    }
+    EXPECT_LE(container->bounds().right(), glic_slot->x());
+    if (IsLeftOfProfile()) {
+      EXPECT_GT(*agent_index, *location_index + 1);
+      if (toolbar->avatar_toolbar_button()) {
+        EXPECT_LT(*glic_slot_index,
+                  *toolbar->GetIndexOf(toolbar->avatar_toolbar_button()));
+      }
+    } else {
+      EXPECT_EQ(*location_index + 1, *agent_index);
+    }
+  };
+  expect_immediately_left_of_glic();
+
+  // Showing and hiding the Glic secondary button reparents `glic_button`; the
+  // agent buttons must remain immediately left of Glic throughout.
+  toolbar->ShowGlicSecondaryButton();
+  views::test::RunScheduledLayout(browser_view);
+  expect_immediately_left_of_glic();
+
+  // Toggling away and back to FollowGlic while split-button is active still
+  // anchors immediately left of the split container.
+  PrefService* prefs = browser()->GetProfile()->GetPrefs();
+  prefs->SetInteger(
+      agents::prefs::kAgentsEntryPointPosition,
+      static_cast<int>(agents::prefs::EntryPointPosition::kLeftOfOmnibox));
+  views::test::RunScheduledLayout(browser_view);
+  EXPECT_LT(*toolbar->GetIndexOf(container),
+            *toolbar->GetIndexOf(toolbar->location_bar_view()));
+  prefs->SetInteger(
+      agents::prefs::kAgentsEntryPointPosition,
+      static_cast<int>(agents::prefs::EntryPointPosition::kFollowGlic));
+  views::test::RunScheduledLayout(browser_view);
+  expect_immediately_left_of_glic();
+
+  toolbar->HideGlicSecondaryButton();
+  views::test::RunScheduledLayout(browser_view);
+  expect_immediately_left_of_glic();
+}
+
 INSTANTIATE_TEST_SUITE_P(All,
                          ToolbarViewAgentsGlicLocationTest,
                          testing::Bool());
+
+class ToolbarViewAgentsGlicIneligibleTest : public InProcessBrowserTest {
+ public:
+  ToolbarViewAgentsGlicIneligibleTest() {
+    feature_list_.InitWithFeatures(
+        {features::kAgents},
+        {features::kGlic, features::kGlicHorizontalTabToolbarButton,
+         features::kGlicHorizontalTabToolbarButtonWhitespace});
+  }
+
+ private:
+  base::test::ScopedFeatureList feature_list_;
+};
+
+IN_PROC_BROWSER_TEST_F(ToolbarViewAgentsGlicIneligibleTest,
+                       FollowGlicFallsBackToToolbarWhenGlicIneligible) {
+  ASSERT_FALSE(glic::GlicEnabling::IsProfileEligible(browser()->GetProfile()));
+  agents::AgentService* service =
+      agents::AgentServiceFactory::GetForProfile(browser()->GetProfile());
+  ASSERT_TRUE(service);
+  agents::Agent a(kAgentIdA);
+  a.title = u"Agent A";
+  a.icon = agents::Agent::GetPlaceholderIcon();
+  service->SetAgentsForTesting({std::move(a)});
+
+  BrowserView* browser_view = BrowserView::GetBrowserViewForBrowser(browser());
+  browser()->GetProfile()->GetPrefs()->SetInteger(
+      agents::prefs::kAgentsEntryPointPosition,
+      static_cast<int>(agents::prefs::EntryPointPosition::kFollowGlic));
+  views::test::RunScheduledLayout(browser_view);
+
+  agents::AgentToolbarButtonsContainer* toolbar_container =
+      GetAgentButtons(browser());
+  agents::AgentToolbarButtonsContainer* tabstrip_container =
+      browser_view->GetTabStripAgentToolbarButtonsContainer();
+  ASSERT_TRUE(toolbar_container);
+  ASSERT_TRUE(tabstrip_container);
+  EXPECT_TRUE(toolbar_container->GetVisible());
+  EXPECT_FALSE(tabstrip_container->GetVisible());
+}
 
 class ToolbarViewWebUIToolbarGuardsTest : public InProcessBrowserTest {
  public:

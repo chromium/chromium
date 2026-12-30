@@ -25,7 +25,8 @@ enum class EntryPointPosition {
   kLeftOfOmnibox = 0,
   kRightOfOmnibox = 1,
   kTabStrip = 2,
-  kMaxValue = kTabStrip,
+  kFollowGlic = 3,
+  kMaxValue = kFollowGlic,
 };
 
 // Persisted as an integer in `kAgentsLeftClickAction`. Do not renumber.

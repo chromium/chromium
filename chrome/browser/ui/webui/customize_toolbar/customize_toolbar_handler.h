@@ -80,6 +80,7 @@ class CustomizeToolbarHandler
   void OnAgentSettingsChanged();
 
   bool IsAgentsEnabled() const;
+  bool IsFollowGlicPositionSupported() const;
   bool IsAroundTabIndicatorSupported() const;
   bool IsAgentsCustomized() const;
   side_panel::customize_chrome::mojom::AgentSettingsPtr BuildAgentSettings()

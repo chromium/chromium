@@ -2,7 +2,10 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include <cstddef>
 #include <optional>
+#include <string>
+#include <utility>
 #include <vector>
 
 #include "base/callback_list.h"
@@ -60,8 +63,10 @@
 #include "components/keyed_service/content/browser_context_dependency_manager.h"
 #include "components/prefs/pref_service.h"
 #include "components/vector_icons/vector_icons.h"
+#include "content/public/common/content_features.h"
 #include "content/public/test/browser_test.h"
 #include "testing/gmock/include/gmock/gmock.h"
+#include "testing/gtest/include/gtest/gtest.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/base/models/image_model.h"
 #include "ui/base/mojom/menu_source_type.mojom-shared.h"
@@ -771,6 +776,10 @@ class TabStripGlicButtonAgentsTest : public InProcessBrowserTest {
     std::vector<base::test::FeatureRef> disabled =
         GetDefaultDisabledGlicTestFeatures();
     disabled.push_back(features::kGlicHorizontalTabToolbarButton);
+    // Disable `kInitialWebUI` so intervening toolbar controls remain native
+    // Views children rather than moving into `WebUIToolbarWebView` under
+    // fieldtrial_testing_config.json when checking left-of-profile ordering.
+    disabled.push_back(features::kInitialWebUI);
     return disabled;
   }
 
@@ -990,6 +999,108 @@ IN_PROC_BROWSER_TEST_F(TabStripGlicButtonAgentsTest,
             toolbar_container);
   EXPECT_FALSE(tabstrip_agent_a->is_side_panel_active());
   EXPECT_TRUE(toolbar_agent_a->is_side_panel_active());
+}
+
+IN_PROC_BROWSER_TEST_F(
+    TabStripGlicButtonAgentsTest,
+    FollowGlicTracksHorizontalTabStripAndVerticalTabsToolbar) {
+  BrowserView* browser_view = BrowserView::GetBrowserViewForBrowser(browser());
+  ToolbarView* toolbar = browser_view->toolbar();
+
+  agents::AgentService* service =
+      agents::AgentServiceFactory::GetForProfile(browser()->GetProfile());
+  ASSERT_TRUE(service);
+  constexpr char kAgentIdA[] = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+  agents::Agent a(kAgentIdA);
+  a.title = u"Agent A";
+  a.icon = agents::Agent::GetPlaceholderIcon();
+  service->SetAgentsForTesting({std::move(a)});
+
+  PrefService* prefs = browser()->GetProfile()->GetPrefs();
+  prefs->SetInteger(
+      agents::prefs::kAgentsEntryPointPosition,
+      static_cast<int>(agents::prefs::EntryPointPosition::kFollowGlic));
+  views::test::RunScheduledLayout(browser_view);
+
+  ToolbarButtonProvider* button_provider =
+      ToolbarButtonProvider::From(browser());
+  ASSERT_TRUE(button_provider);
+  TabStripGlicButton* tabstrip_glic = glic_button();
+  agents::AgentToolbarButtonsContainer* tabstrip_container =
+      browser_view->GetTabStripAgentToolbarButtonsContainer();
+  agents::AgentToolbarButtonsContainer* toolbar_container =
+      toolbar->agent_buttons_container_for_testing();
+  ASSERT_TRUE(tabstrip_glic);
+  ASSERT_TRUE(tabstrip_container);
+  ASSERT_TRUE(toolbar_container);
+
+  // Horizontal tabs with Glic in the tab strip: agents follow to the tab strip
+  // immediately left of Glic.
+  EXPECT_TRUE(tabstrip_glic->GetVisible());
+  EXPECT_TRUE(tabstrip_container->GetVisible());
+  EXPECT_FALSE(toolbar_container->GetVisible());
+  EXPECT_EQ(button_provider->GetAgentToolbarButtonsContainer(),
+            tabstrip_container);
+  EXPECT_LE(tabstrip_container->bounds().right(), tabstrip_glic->x());
+
+  button_provider->GetAgentToolbarButtonsContainer()
+      ->SetActiveSidePanelExtensionId(kAgentIdA);
+  auto* tabstrip_agent_a =
+      GetAgentButtons<agents::AgentTabStripButton>(tabstrip_container)[0];
+  auto* toolbar_agent_a =
+      GetAgentButtons<agents::AgentToolbarButton>(toolbar_container)[0];
+  ASSERT_TRUE(tabstrip_agent_a);
+  ASSERT_TRUE(toolbar_agent_a);
+  EXPECT_TRUE(tabstrip_agent_a->is_side_panel_active());
+
+  // Unpinning Gemini still keeps agents in Gemini's configured tab-strip slot.
+  prefs->SetBoolean(glic::prefs::kGlicPinnedToTabstrip, false);
+  views::test::RunScheduledLayout(browser_view);
+  EXPECT_FALSE(tabstrip_glic->GetVisible());
+  EXPECT_TRUE(tabstrip_container->GetVisible());
+  EXPECT_FALSE(toolbar_container->can_show());
+
+  // Re-pin Gemini and switch to vertical tabs: Gemini moves to the toolbar
+  // (left of profile chip by default), and agents follow right beside it.
+  prefs->SetBoolean(glic::prefs::kGlicPinnedToTabstrip, true);
+  auto* vertical_tabs_controller =
+      tabs::VerticalTabStripStateController::From(browser());
+  ASSERT_TRUE(vertical_tabs_controller);
+  vertical_tabs_controller->SetVerticalTabsEnabled(true);
+  views::test::RunScheduledLayout(browser_view);
+  EnsureToolbarFitsPreferredWidth(toolbar);
+
+  views::LabelButton* toolbar_glic = toolbar->GetGlicButton();
+  ASSERT_TRUE(toolbar_glic);
+  EXPECT_TRUE(toolbar_glic->GetVisible());
+  EXPECT_TRUE(toolbar_container->GetVisible());
+  EXPECT_FALSE(tabstrip_container->GetVisible());
+  EXPECT_EQ(button_provider->GetAgentToolbarButtonsContainer(),
+            toolbar_container);
+  EXPECT_TRUE(toolbar_agent_a->is_side_panel_active());
+  EXPECT_FALSE(tabstrip_agent_a->is_side_panel_active());
+
+  const std::optional<size_t> location_index =
+      toolbar->GetIndexOf(toolbar->location_bar_view());
+  const std::optional<size_t> agent_index =
+      toolbar->GetIndexOf(toolbar_container);
+  const std::optional<size_t> glic_index = toolbar->GetIndexOf(toolbar_glic);
+  ASSERT_TRUE(location_index.has_value());
+  ASSERT_TRUE(agent_index.has_value());
+  ASSERT_TRUE(glic_index.has_value());
+  EXPECT_GT(*agent_index, *location_index + 1);
+  EXPECT_LT(*agent_index, *glic_index);
+  EXPECT_LE(toolbar_container->bounds().right(), toolbar_glic->x());
+
+  // Returning to horizontal tabs moves agents back to the tab strip.
+  vertical_tabs_controller->SetVerticalTabsEnabled(false);
+  views::test::RunScheduledLayout(browser_view);
+  EXPECT_TRUE(tabstrip_container->GetVisible());
+  EXPECT_FALSE(toolbar_container->can_show());
+  EXPECT_EQ(button_provider->GetAgentToolbarButtonsContainer(),
+            tabstrip_container);
+  EXPECT_TRUE(tabstrip_agent_a->is_side_panel_active());
+  EXPECT_FALSE(toolbar_agent_a->is_side_panel_active());
 }
 
 class ToolbarGlicButtonAgentsTest : public InProcessBrowserTest {

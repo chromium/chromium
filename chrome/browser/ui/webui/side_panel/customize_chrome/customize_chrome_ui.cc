@@ -302,6 +302,8 @@ CustomizeChromeUI::CustomizeChromeUI(content::WebUI* web_ui)
       {"agentsPositionRightOfOmnibox",
        IDS_NTP_CUSTOMIZE_AGENTS_POSITION_RIGHT_OF_OMNIBOX},
       {"agentsPositionTabStrip", IDS_NTP_CUSTOMIZE_AGENTS_POSITION_TAB_STRIP},
+      {"agentsPositionFollowGlic",
+       IDS_NTP_CUSTOMIZE_AGENTS_POSITION_FOLLOW_GLIC},
       {"agentsLeftClickLabel", IDS_NTP_CUSTOMIZE_AGENTS_LEFT_CLICK_LABEL},
       {"agentsLeftClickOpenFlyout",
        IDS_NTP_CUSTOMIZE_AGENTS_LEFT_CLICK_OPEN_FLYOUT},

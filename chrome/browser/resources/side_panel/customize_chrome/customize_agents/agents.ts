@@ -36,12 +36,14 @@ const POSITION_NAME_TO_ENUM: Record<string, AgentEntryPointPosition> = {
   'left-of-omnibox': AgentEntryPointPosition.kLeftOfOmnibox,
   'right-of-omnibox': AgentEntryPointPosition.kRightOfOmnibox,
   'tab-strip': AgentEntryPointPosition.kTabStrip,
+  'follow-glic': AgentEntryPointPosition.kFollowGlic,
 };
 
 const POSITION_ENUM_TO_NAME: Record<AgentEntryPointPosition, string> = {
   [AgentEntryPointPosition.kLeftOfOmnibox]: 'left-of-omnibox',
   [AgentEntryPointPosition.kRightOfOmnibox]: 'right-of-omnibox',
   [AgentEntryPointPosition.kTabStrip]: 'tab-strip',
+  [AgentEntryPointPosition.kFollowGlic]: 'follow-glic',
 };
 
 const LEFT_CLICK_NAME_TO_ENUM: Record<string, AgentLeftClickAction> = {
@@ -128,6 +130,7 @@ export class AgentsElement extends AgentsElementBase {
     return {
       resetToDefaultDisabled_: {type: Boolean},
       agentEntryPointPosition_: {type: Number},
+      agentFollowGlicSupported_: {type: Boolean},
       agentLeftClickAction_: {type: Number},
       agentSidePanelPosition_: {type: Number},
       agentHoverBehavior_: {type: Number},
@@ -149,6 +152,7 @@ export class AgentsElement extends AgentsElementBase {
   protected accessor resetToDefaultDisabled_: boolean = true;
   private accessor agentEntryPointPosition_: AgentEntryPointPosition =
       AgentEntryPointPosition.kRightOfOmnibox;
+  protected accessor agentFollowGlicSupported_: boolean = false;
   private accessor agentLeftClickAction_: AgentLeftClickAction =
       AgentLeftClickAction.kOpenFlyout;
   private accessor agentSidePanelPosition_: AgentSidePanelPosition =
@@ -369,6 +373,7 @@ export class AgentsElement extends AgentsElementBase {
 
   private applyAgentSettings_(settings: AgentSettings) {
     this.agentEntryPointPosition_ = settings.entryPointPosition;
+    this.agentFollowGlicSupported_ = settings.followGlicPositionSupported;
     this.agentLeftClickAction_ = settings.leftClickAction;
     this.agentSidePanelPosition_ = settings.sidePanelPosition;
     this.agentHoverBehavior_ = settings.hoverBehavior;

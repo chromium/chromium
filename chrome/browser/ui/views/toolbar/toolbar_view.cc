@@ -18,6 +18,7 @@
 #include "base/metrics/user_metrics.h"
 #include "base/metrics/user_metrics_action.h"
 #include "base/notimplemented.h"
+#include "base/notreached.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/trace_event/trace_event.h"
 #include "build/build_config.h"
@@ -221,6 +222,13 @@ constexpr int kBrowserAppMenuRefreshCollapsedMargin = 2;
 constexpr int kInsideBorderAroundGlicButtons = 2;
 constexpr int kGlicButtonMargin = 5;
 
+bool IsGlicHorizontalTabToolbarEnabled() {
+  return base::FeatureList::IsEnabled(
+             features::kGlicHorizontalTabToolbarButton) ||
+         base::FeatureList::IsEnabled(
+             features::kGlicHorizontalTabToolbarButtonWhitespace);
+}
+
 // Returns whether `point` should be treated as part of the caption area in
 // `view`. Recursively traverses into icon containers to correctly handle
 // padding between buttons.
@@ -288,6 +296,7 @@ GetNotificationCenterButtonEdge(agents::prefs::EntryPointPosition position) {
           NotificationCenterButtonEdge::kTrailing;
     case agents::prefs::EntryPointPosition::kRightOfOmnibox:
     case agents::prefs::EntryPointPosition::kTabStrip:
+    case agents::prefs::EntryPointPosition::kFollowGlic:
       return agents::AgentToolbarButtonsContainer::
           NotificationCenterButtonEdge::kLeading;
   }
@@ -1222,11 +1231,7 @@ void ToolbarView::UpdateGlicSecondaryButtonVisibility() {
 
   bool is_glic_secondary_visible =
       should_show_glic_secondary_button_ &&
-      (should_display_vertical_tabs_ ||
-       base::FeatureList::IsEnabled(
-           features::kGlicHorizontalTabToolbarButton) ||
-       base::FeatureList::IsEnabled(
-           features::kGlicHorizontalTabToolbarButtonWhitespace));
+      (should_display_vertical_tabs_ || IsGlicHorizontalTabToolbarEnabled());
 
   glic_secondary_button_->SetVisible(is_glic_secondary_visible);
   if (glic_button_) {
@@ -1246,11 +1251,7 @@ void ToolbarView::UpdateGlicButtonVisibility() {
 
   bool is_glic_visible =
       should_show_glic_button_ &&
-      (should_display_vertical_tabs_ ||
-       base::FeatureList::IsEnabled(
-           features::kGlicHorizontalTabToolbarButton) ||
-       base::FeatureList::IsEnabled(
-           features::kGlicHorizontalTabToolbarButtonWhitespace));
+      (should_display_vertical_tabs_ || IsGlicHorizontalTabToolbarEnabled());
 
   glic_button_->SetVisible(is_glic_visible);
   if (glic_button_divider_) {
@@ -1355,13 +1356,22 @@ void ToolbarView::UpdateAgentButtonsVisibility() {
 }
 
 bool ToolbarView::ShouldShowAgentsInTabStrip() const {
-  if (should_display_vertical_tabs_) {
+  if (should_display_vertical_tabs_ ||
+      !browser_view_->GetTabStripAgentToolbarButtonsContainer()) {
     return false;
   }
-  return browser_view_->GetTabStripAgentToolbarButtonsContainer() != nullptr &&
-         agents::prefs::GetEntryPointPosition(
-             browser_->GetProfile()->GetPrefs()) ==
-             agents::prefs::EntryPointPosition::kTabStrip;
+  switch (agents::prefs::GetEntryPointPosition(
+      browser_->GetProfile()->GetPrefs())) {
+    case agents::prefs::EntryPointPosition::kTabStrip:
+      return true;
+    case agents::prefs::EntryPointPosition::kFollowGlic:
+      return glic::GlicEnabling::IsProfileEligible(browser_->GetProfile()) &&
+             !IsGlicHorizontalTabToolbarEnabled();
+    case agents::prefs::EntryPointPosition::kLeftOfOmnibox:
+    case agents::prefs::EntryPointPosition::kRightOfOmnibox:
+      return false;
+  }
+  NOTREACHED();
 }
 
 void ToolbarView::SetGlicSecondaryButtonShowState(bool show) {

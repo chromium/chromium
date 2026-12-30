@@ -4,6 +4,8 @@
 
 #include "chrome/browser/ui/webui/customize_toolbar/customize_toolbar_handler.h"
 
+#include <vector>
+
 #include "base/memory/raw_ptr.h"
 #include "base/test/bind.h"
 #include "base/test/gmock_move_support.h"
@@ -11,6 +13,8 @@
 #include "base/test/scoped_feature_list.h"
 #include "base/time/time.h"
 #include "chrome/browser/agents/agent_prefs.h"
+#include "chrome/browser/glic/public/features.h"
+#include "chrome/browser/glic/public/glic_enabling.h"
 #include "chrome/browser/search_engines/template_url_service_factory.h"
 #include "chrome/browser/ui/actions/chrome_action_id.h"
 #include "chrome/browser/ui/actions/chrome_actions.h"
@@ -23,6 +27,7 @@
 #include "chrome/common/pref_names.h"
 #include "chrome/test/base/chrome_render_view_host_test_harness.h"
 #include "chrome/test/base/search_test_utils.h"
+#include "chrome/test/base/testing_profile.h"
 #include "components/keyed_service/core/keyed_service.h"
 #include "content/public/browser/web_contents.h"
 #include "mojo/public/cpp/bindings/pending_receiver.h"
@@ -414,7 +419,7 @@ TEST_F(CustomizeToolbarHandlerTest, ChangeBrowserWhileOpen) {
 class CustomizeToolbarHandlerAgentsTest : public CustomizeToolbarHandlerTest {
  public:
   CustomizeToolbarHandlerAgentsTest() {
-    feature_list_.InitAndEnableFeature(features::kAgents);
+    feature_list_.InitWithFeatures({features::kAgents}, {features::kGlic});
   }
 
  private:
@@ -483,6 +488,50 @@ TEST_F(CustomizeToolbarHandlerAgentsTest,
             last_notified = std::move(s);
             ++notification_count;
           });
+
+  // When the profile is not Glic-eligible, kFollowGlic is unsupported: writes
+  // are ignored and a stored kFollowGlic pref falls back to the default.
+  {
+    ASSERT_FALSE(glic::GlicEnabling::IsProfileEligible(profile()));
+    handler().SetAgentEntryPointPosition(MojoPosition::kFollowGlic);
+    expect_agents_customized(false);
+    EXPECT_EQ(agents::prefs::kDefaultEntryPointPosition,
+              agents::prefs::GetEntryPointPosition(profile()->GetPrefs()));
+
+    // A pre-existing stored kFollowGlic pref also falls back to default and
+    // reports follow_glic_position_supported = false.
+    profile()->GetPrefs()->SetInteger(
+        agents::prefs::kAgentsEntryPointPosition,
+        static_cast<int>(agents::prefs::EntryPointPosition::kFollowGlic));
+    expect_agents_customized(false);
+    side_panel::customize_chrome::mojom::AgentSettingsPtr settings;
+    base::MockCallback<CustomizeToolbarHandler::GetAgentSettingsCallback> cb;
+    EXPECT_CALL(cb, Run(_)).WillOnce(MoveArg(&settings));
+    handler().GetAgentSettings(cb.Get());
+    ASSERT_TRUE(settings);
+    EXPECT_FALSE(settings->follow_glic_position_supported);
+    EXPECT_EQ(MojoPosition::kRightOfOmnibox, settings->entry_point_position);
+    profile()->GetPrefs()->ClearPref(agents::prefs::kAgentsEntryPointPosition);
+  }
+
+  // When the profile is Glic-eligible, kFollowGlic is supported and persists.
+  {
+    glic::GlicEnabling::ScopedBypassEnablementChecksForTesting bypass_glic;
+    ASSERT_TRUE(glic::GlicEnabling::IsProfileEligible(profile()));
+    handler().SetAgentEntryPointPosition(MojoPosition::kFollowGlic);
+    expect_agents_customized(true);
+    EXPECT_EQ(agents::prefs::EntryPointPosition::kFollowGlic,
+              agents::prefs::GetEntryPointPosition(profile()->GetPrefs()));
+    side_panel::customize_chrome::mojom::AgentSettingsPtr settings;
+    base::MockCallback<CustomizeToolbarHandler::GetAgentSettingsCallback> cb;
+    EXPECT_CALL(cb, Run(_)).WillOnce(MoveArg(&settings));
+    handler().GetAgentSettings(cb.Get());
+    ASSERT_TRUE(settings);
+    EXPECT_TRUE(settings->follow_glic_position_supported);
+    EXPECT_EQ(MojoPosition::kFollowGlic, settings->entry_point_position);
+    handler().ResetAgentSettingsToDefault();
+    expect_agents_customized(false);
+  }
 
   handler().SetAgentEntryPointPosition(MojoPosition::kTabStrip);
   expect_agents_customized(true);

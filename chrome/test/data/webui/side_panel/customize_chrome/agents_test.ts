@@ -26,6 +26,7 @@ suite('CustomizeAgentsTest', () => {
       AgentSettings {
     return {
       entryPointPosition: AgentEntryPointPosition.kRightOfOmnibox,
+      followGlicPositionSupported: false,
       leftClickAction: AgentLeftClickAction.kOpenFlyout,
       sidePanelPosition: AgentSidePanelPosition.kLeft,
       hoverBehavior: AgentHoverBehavior.kOff,
@@ -50,8 +51,10 @@ suite('CustomizeAgentsTest', () => {
   }
 
   function createAgentsElement(
-      agentSettings: AgentSettings =
-          createAgentSettings({aroundTabIndicatorSupported: true}),
+      agentSettings: AgentSettings = createAgentSettings({
+        followGlicPositionSupported: true,
+        aroundTabIndicatorSupported: true,
+      }),
       isCustomized: boolean = false) {
     handler.setResultFor(
         'getAgentSettings', Promise.resolve({settings: agentSettings}));
@@ -92,6 +95,7 @@ suite('CustomizeAgentsTest', () => {
     createAgentsElement(
         {
           entryPointPosition: AgentEntryPointPosition.kLeftOfOmnibox,
+          followGlicPositionSupported: true,
           leftClickAction: AgentLeftClickAction.kNewFullScreenChat,
           sidePanelPosition: AgentSidePanelPosition.kRight,
           hoverBehavior: AgentHoverBehavior.kOpenFlyoutNotPersistent,
@@ -155,6 +159,7 @@ suite('CustomizeAgentsTest', () => {
 
     customizeToolbarCallbackRouterRemote.setAgentSettings({
       entryPointPosition: AgentEntryPointPosition.kTabStrip,
+      followGlicPositionSupported: true,
       leftClickAction: AgentLeftClickAction.kNewFullScreenChat,
       sidePanelPosition: AgentSidePanelPosition.kRight,
       hoverBehavior: AgentHoverBehavior.kOpenFlyoutNotPersistent,
@@ -169,6 +174,16 @@ suite('CustomizeAgentsTest', () => {
     await microtasksFinished();
     assertEquals(2, handler.getCallCount('getIsAgentsCustomized'));
     assertFalse(resetButton.disabled);
+
+    // Select Follow Gemini button position.
+    positionGroup
+        .querySelector<CrRadioButtonElement>(
+            'cr-radio-button[name="follow-glic"]')!.click();
+    await microtasksFinished();
+    assertEquals(2, handler.getCallCount('setAgentEntryPointPosition'));
+    assertEquals(
+        AgentEntryPointPosition.kFollowGlic,
+        handler.getArgs('setAgentEntryPointPosition')[1]);
 
     // Select Chat about current tab left-click action.
     leftClickGroup
@@ -240,6 +255,7 @@ suite('CustomizeAgentsTest', () => {
         'getIsAgentsCustomized', Promise.resolve({customized: false}));
     customizeToolbarCallbackRouterRemote.setAgentSettings({
       entryPointPosition: AgentEntryPointPosition.kRightOfOmnibox,
+      followGlicPositionSupported: false,
       leftClickAction: AgentLeftClickAction.kOpenFlyout,
       sidePanelPosition: AgentSidePanelPosition.kLeft,
       hoverBehavior: AgentHoverBehavior.kOpenFlyoutPermanent,
@@ -254,6 +270,8 @@ suite('CustomizeAgentsTest', () => {
     await microtasksFinished();
 
     assertEquals('right-of-omnibox', positionGroup.selected);
+    assertFalse(
+        !!positionGroup.querySelector('cr-radio-button[name="follow-glic"]'));
     assertEquals('open-flyout', leftClickGroup.selected);
     assertEquals('left', sidePanelPositionGroup.selected);
     assertEquals('open-flyout-permanent', hoverGroup.selected);
@@ -362,6 +380,7 @@ suite('CustomizeAgentsTest', () => {
     // Newer push arrives before the initial getAgentSettings() resolves.
     customizeToolbarCallbackRouterRemote.setAgentSettings({
       entryPointPosition: AgentEntryPointPosition.kTabStrip,
+      followGlicPositionSupported: false,
       leftClickAction: AgentLeftClickAction.kChatAboutCurrentTab,
       sidePanelPosition: AgentSidePanelPosition.kRight,
       hoverBehavior: AgentHoverBehavior.kOpenFlyoutPermanent,
@@ -379,6 +398,7 @@ suite('CustomizeAgentsTest', () => {
     initialResolver.resolve({
       settings: {
         entryPointPosition: AgentEntryPointPosition.kLeftOfOmnibox,
+        followGlicPositionSupported: false,
         leftClickAction: AgentLeftClickAction.kOpenFlyout,
         sidePanelPosition: AgentSidePanelPosition.kLeft,
         hoverBehavior: AgentHoverBehavior.kOff,
@@ -419,6 +439,7 @@ suite('CustomizeAgentsTest', () => {
   test('applies deferred hoverDelay once slider interaction ends', async () => {
     createAgentsElement({
       entryPointPosition: AgentEntryPointPosition.kRightOfOmnibox,
+      followGlicPositionSupported: false,
       leftClickAction: AgentLeftClickAction.kOpenFlyout,
       sidePanelPosition: AgentSidePanelPosition.kLeft,
       hoverBehavior: AgentHoverBehavior.kOpenFlyoutNotPersistent,
@@ -443,6 +464,7 @@ suite('CustomizeAgentsTest', () => {
     await microtasksFinished();
     customizeToolbarCallbackRouterRemote.setAgentSettings({
       entryPointPosition: AgentEntryPointPosition.kRightOfOmnibox,
+      followGlicPositionSupported: false,
       leftClickAction: AgentLeftClickAction.kOpenFlyout,
       sidePanelPosition: AgentSidePanelPosition.kLeft,
       hoverBehavior: AgentHoverBehavior.kOpenFlyoutNotPersistent,
@@ -469,6 +491,7 @@ suite('CustomizeAgentsTest', () => {
     await microtasksFinished();
     customizeToolbarCallbackRouterRemote.setAgentSettings({
       entryPointPosition: AgentEntryPointPosition.kRightOfOmnibox,
+      followGlicPositionSupported: false,
       leftClickAction: AgentLeftClickAction.kOpenFlyout,
       sidePanelPosition: AgentSidePanelPosition.kLeft,
       hoverBehavior: AgentHoverBehavior.kOpenFlyoutNotPersistent,
@@ -494,6 +517,7 @@ suite('CustomizeAgentsTest', () => {
     await microtasksFinished();
     customizeToolbarCallbackRouterRemote.setAgentSettings({
       entryPointPosition: AgentEntryPointPosition.kRightOfOmnibox,
+      followGlicPositionSupported: false,
       leftClickAction: AgentLeftClickAction.kOpenFlyout,
       sidePanelPosition: AgentSidePanelPosition.kLeft,
       hoverBehavior: AgentHoverBehavior.kOff,
@@ -513,6 +537,7 @@ suite('CustomizeAgentsTest', () => {
   test('hydrates flyout content from initial settings', async () => {
     createAgentsElement({
       entryPointPosition: AgentEntryPointPosition.kRightOfOmnibox,
+      followGlicPositionSupported: false,
       leftClickAction: AgentLeftClickAction.kOpenFlyout,
       sidePanelPosition: AgentSidePanelPosition.kLeft,
       hoverBehavior: AgentHoverBehavior.kOff,
@@ -551,6 +576,7 @@ suite('CustomizeAgentsTest', () => {
 
     customizeToolbarCallbackRouterRemote.setAgentSettings({
       entryPointPosition: AgentEntryPointPosition.kRightOfOmnibox,
+      followGlicPositionSupported: false,
       leftClickAction: AgentLeftClickAction.kOpenFlyout,
       sidePanelPosition: AgentSidePanelPosition.kLeft,
       hoverBehavior: AgentHoverBehavior.kOff,

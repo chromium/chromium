@@ -9,11 +9,13 @@
 #include "base/auto_reset.h"
 #include "base/check_op.h"
 #include "base/feature_list.h"
+#include "base/memory/raw_ptr.h"
 #include "base/metrics/user_metrics.h"
 #include "base/strings/strcat.h"
 #include "chrome/app/vector_icons/vector_icons.h"
 #include "chrome/browser/agents/agent_prefs.h"
 #include "chrome/browser/agents/agent_service_factory.h"
+#include "chrome/browser/glic/public/glic_enabling.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/actions/chrome_action_id.h"
 #include "chrome/browser/ui/actions/chrome_action_properties.h"
@@ -226,6 +228,8 @@ ToMojoEntryPointPosition(agents::prefs::EntryPointPosition position) {
       return MojoPosition::kRightOfOmnibox;
     case agents::prefs::EntryPointPosition::kTabStrip:
       return MojoPosition::kTabStrip;
+    case agents::prefs::EntryPointPosition::kFollowGlic:
+      return MojoPosition::kFollowGlic;
   }
   NOTREACHED();
 }
@@ -241,6 +245,8 @@ agents::prefs::EntryPointPosition FromMojoEntryPointPosition(
       return agents::prefs::EntryPointPosition::kRightOfOmnibox;
     case MojoPosition::kTabStrip:
       return agents::prefs::EntryPointPosition::kTabStrip;
+    case MojoPosition::kFollowGlic:
+      return agents::prefs::EntryPointPosition::kFollowGlic;
   }
   NOTREACHED();
 }
@@ -731,8 +737,14 @@ void CustomizeToolbarHandler::SetAgentEntryPointPosition(
     receiver_.ReportBadMessage("Agents are not enabled for this profile.");
     return;
   }
+  const agents::prefs::EntryPointPosition pref_position =
+      FromMojoEntryPointPosition(position);
+  if (pref_position == agents::prefs::EntryPointPosition::kFollowGlic &&
+      !IsFollowGlicPositionSupported()) {
+    return;
+  }
   prefs()->SetInteger(agents::prefs::kAgentsEntryPointPosition,
-                      static_cast<int>(FromMojoEntryPointPosition(position)));
+                      static_cast<int>(pref_position));
   customize_chrome::NotifyCustomizationApplied(web_contents_);
 }
 
@@ -861,6 +873,11 @@ bool CustomizeToolbarHandler::IsAgentsEnabled() const {
              web_contents_->GetBrowserContext())) != nullptr;
 }
 
+bool CustomizeToolbarHandler::IsFollowGlicPositionSupported() const {
+  return glic::GlicEnabling::IsProfileEligible(
+      Profile::FromBrowserContext(web_contents_->GetBrowserContext()));
+}
+
 bool CustomizeToolbarHandler::IsAroundTabIndicatorSupported() const {
   return base::FeatureList::IsEnabled(tabs::kTabStripUnification) ||
          prefs()->GetBoolean(prefs::kVerticalTabsEnabled);
@@ -871,14 +888,19 @@ bool CustomizeToolbarHandler::IsAgentsCustomized() const {
     return false;
   }
   const PrefService* pref_service = prefs();
+  agents::prefs::EntryPointPosition entry_point_position =
+      agents::prefs::GetEntryPointPosition(pref_service);
+  if (entry_point_position == agents::prefs::EntryPointPosition::kFollowGlic &&
+      !IsFollowGlicPositionSupported()) {
+    entry_point_position = agents::prefs::kDefaultEntryPointPosition;
+  }
   agents::prefs::TabIndicatorStyle indicator_style =
       agents::prefs::GetTabIndicatorStyle(pref_service);
   if (indicator_style == agents::prefs::TabIndicatorStyle::kAroundTab &&
       !IsAroundTabIndicatorSupported()) {
     indicator_style = agents::prefs::kDefaultTabIndicatorStyle;
   }
-  return agents::prefs::GetEntryPointPosition(pref_service) !=
-             agents::prefs::kDefaultEntryPointPosition ||
+  return entry_point_position != agents::prefs::kDefaultEntryPointPosition ||
          agents::prefs::GetLeftClickAction(pref_service) !=
              agents::prefs::kDefaultLeftClickAction ||
          agents::prefs::IsSidePanelRightAligned(pref_service) !=
@@ -899,6 +921,13 @@ bool CustomizeToolbarHandler::IsAgentsCustomized() const {
 side_panel::customize_chrome::mojom::AgentSettingsPtr
 CustomizeToolbarHandler::BuildAgentSettings() const {
   const PrefService* pref_service = prefs();
+  const bool follow_glic_supported = IsFollowGlicPositionSupported();
+  agents::prefs::EntryPointPosition entry_point_position =
+      agents::prefs::GetEntryPointPosition(pref_service);
+  if (entry_point_position == agents::prefs::EntryPointPosition::kFollowGlic &&
+      !follow_glic_supported) {
+    entry_point_position = agents::prefs::kDefaultEntryPointPosition;
+  }
   const bool around_tab_supported = IsAroundTabIndicatorSupported();
   agents::prefs::TabIndicatorStyle indicator_style =
       agents::prefs::GetTabIndicatorStyle(pref_service);
@@ -907,8 +936,7 @@ CustomizeToolbarHandler::BuildAgentSettings() const {
     indicator_style = agents::prefs::kDefaultTabIndicatorStyle;
   }
   return side_panel::customize_chrome::mojom::AgentSettings::New(
-      ToMojoEntryPointPosition(
-          agents::prefs::GetEntryPointPosition(pref_service)),
+      ToMojoEntryPointPosition(entry_point_position), follow_glic_supported,
       ToMojoLeftClickAction(agents::prefs::GetLeftClickAction(pref_service)),
       ToMojoSidePanelPosition(
           agents::prefs::IsSidePanelRightAligned(pref_service)),

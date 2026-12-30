@@ -72,6 +72,9 @@ TEST_F(AgentPrefsTest, EnumGettersValidateRangeAndFallbackToDefaults) {
   prefs_.SetInteger(kAgentsEntryPointPosition,
                     static_cast<int>(EntryPointPosition::kLeftOfOmnibox));
   EXPECT_EQ(EntryPointPosition::kLeftOfOmnibox, GetEntryPointPosition(&prefs_));
+  prefs_.SetInteger(kAgentsEntryPointPosition,
+                    static_cast<int>(EntryPointPosition::kFollowGlic));
+  EXPECT_EQ(EntryPointPosition::kFollowGlic, GetEntryPointPosition(&prefs_));
   prefs_.SetInteger(kAgentsEntryPointPosition, -1);
   EXPECT_EQ(kDefaultEntryPointPosition, GetEntryPointPosition(&prefs_));
   prefs_.SetInteger(kAgentsEntryPointPosition,
