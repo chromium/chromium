@@ -45,8 +45,6 @@
 #include "components/payments/content/android/jni_headers/PaymentAppServiceBridge_jni.h"
 
 namespace {
-using ::base::android::ConvertJavaStringToUTF8;
-using ::base::android::ConvertUTF8ToJavaString;
 using ::jni_zero::AttachCurrentThread;
 using ::jni_zero::JavaRef;
 using ::jni_zero::ScopedJavaGlobalRef;
@@ -72,9 +70,8 @@ void OnPaymentAppCreationError(
     const std::string& error_message,
     payments::AppCreationFailureReason error_reason) {
   JNIEnv* env = AttachCurrentThread();
-  jcallback->onPaymentAppCreationError(
-      env, ConvertUTF8ToJavaString(env, error_message),
-      static_cast<int32_t>(error_reason));
+  jcallback->onPaymentAppCreationError(env, error_message,
+                                       static_cast<int32_t>(error_reason));
 }
 
 void OnDoneCreatingPaymentApps(
@@ -104,10 +101,10 @@ void SetOptOutOffered(
 /* static */
 static void JNI_PaymentAppServiceBridge_Create(
     JNIEnv* env,
-    JavaRef<JRenderFrameHost> jrender_frame_host,
-    JavaRef<jstring> jtop_origin,
+    content::RenderFrameHost* render_frame_host,
+    const std::string& top_origin,
     JavaRef<JPaymentRequestSpec> jpayment_request_spec,
-    JavaRef<jstring> jtwa_package_name,
+    const std::string& twa_package_name,
     // TODO(crbug.com/40182225): Remove jmay_crawl_for_installable_payment_apps,
     // as it is no longer used.
     bool jmay_crawl_for_installable_payment_apps,
@@ -116,12 +113,8 @@ static void JNI_PaymentAppServiceBridge_Create(
     JavaRef<JPaymentAppServiceBridge_PaymentAppServiceCallback> jcallback) {
   DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
 
-  auto* render_frame_host =
-      content::RenderFrameHost::FromJavaRenderFrameHost(jrender_frame_host);
   if (!render_frame_host)  // The frame is being unloaded.
     return;
-
-  std::string top_origin = ConvertJavaStringToUTF8(jtop_origin);
 
   scoped_refptr<payments::WebPaymentsWebDataService> web_data_service =
       webdata_services::WebDataServiceWrapperFactory::
@@ -135,8 +128,7 @@ static void JNI_PaymentAppServiceBridge_Create(
       render_frame_host, GURL(top_origin),
       payments::android::PaymentRequestSpec::FromJavaPaymentRequestSpec(
           env, jpayment_request_spec),
-      jtwa_package_name ? ConvertJavaStringToUTF8(env, jtwa_package_name) : "",
-      web_data_service, jis_off_the_record,
+      twa_package_name, web_data_service, jis_off_the_record,
       payments::CSPCheckerAndroid::GetWeakPtr(native_csp_checker_android),
       base::BindOnce(&OnCanMakePaymentCalculated,
                      ScopedJavaGlobalRef<

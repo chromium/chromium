@@ -5,8 +5,6 @@
 #ifndef COMPONENTS_PAYMENTS_CONTENT_ANDROID_PAYMENT_MANIFEST_DOWNLOADER_ANDROID_H_
 #define COMPONENTS_PAYMENTS_CONTENT_ANDROID_PAYMENT_MANIFEST_DOWNLOADER_ANDROID_H_
 
-#include <jni.h>
-
 #include <memory>
 
 #include "base/memory/scoped_refptr.h"
@@ -15,6 +13,8 @@
 #include "components/payments/content/payment_manifest_downloader.h"
 #include "third_party/jni_zero/jni_zero.h"
 
+class GURL;
+
 namespace content {
 class WeakDocumentPtr;
 }  // namespace content
@@ -22,6 +22,10 @@ class WeakDocumentPtr;
 namespace network {
 class SharedURLLoaderFactory;
 }
+
+namespace url {
+class Origin;
+}  // namespace url
 
 namespace payments {
 
@@ -45,16 +49,14 @@ class PaymentManifestDownloaderAndroid {
   ~PaymentManifestDownloaderAndroid();
 
   void DownloadPaymentMethodManifest(
-      JNIEnv* env,
-      jni_zero::JavaRef<JOrigin> jmerchant_origin,
-      jni_zero::JavaRef<JGURL> jurl,
+      const url::Origin& merchant_origin,
+      const GURL& url,
       jni_zero::JavaRef<JPaymentManifestDownloader_ManifestDownloadCallback>
           jcallback);
 
   void DownloadWebAppManifest(
-      JNIEnv* env,
-      jni_zero::JavaRef<JOrigin> jpayment_method_manifest_origin,
-      jni_zero::JavaRef<JGURL> jurl,
+      const url::Origin& payment_method_manifest_origin,
+      const GURL& url,
       jni_zero::JavaRef<JPaymentManifestDownloader_ManifestDownloadCallback>
           jcallback);
 

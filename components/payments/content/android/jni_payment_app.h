@@ -9,6 +9,9 @@
 #include <stdint.h>
 
 #include <memory>
+#include <set>
+#include <string>
+#include <vector>
 
 #include "components/payments/content/android/jni_headers/JniPaymentApp_shared_jni.h"
 #include "components/payments/content/payment_app.h"
@@ -27,12 +30,11 @@ class JniPaymentApp : public PaymentApp::Delegate {
   JniPaymentApp(const JniPaymentApp& other) = delete;
   JniPaymentApp& operator=(const JniPaymentApp& other) = delete;
 
-  jni_zero::ScopedJavaLocalRef<JArray<jstring>> GetInstrumentMethodNames(
-      JNIEnv* env);
+  std::set<std::string> GetInstrumentMethodNames();
 
   bool IsValidForPaymentMethodData(
       JNIEnv* env,
-      jni_zero::JavaRef<jstring> jmethod,
+      const std::string& method,
       jni_zero::JavaRef<JByteBuffer> jdata_byte_buffer);
 
   bool HandlesShippingAddress();
@@ -47,7 +49,7 @@ class JniPaymentApp : public PaymentApp::Delegate {
 
   bool CanPreselect();
 
-  jni_zero::ScopedJavaLocalRef<JArray<int8_t>> GetTotalForSpc(JNIEnv* env);
+  std::vector<uint8_t> GetTotalForSpc();
 
   void InvokePaymentApp(jni_zero::JavaRef<JJniPaymentApp> jcallback);
 
@@ -60,11 +62,9 @@ class JniPaymentApp : public PaymentApp::Delegate {
 
   void AbortPaymentApp(jni_zero::JavaRef<JJniPaymentApp> jcallback);
 
-  jni_zero::ScopedJavaLocalRef<jstring> GetApplicationIdentifierToHide(
-      JNIEnv* env);
+  std::string GetApplicationIdentifierToHide();
 
-  jni_zero::ScopedJavaLocalRef<JArray<jstring>>
-  GetApplicationIdentifiersThatHideThisApp(JNIEnv* env);
+  std::set<std::string> GetApplicationIdentifiersThatHideThisApp();
 
   int64_t GetUkmSourceId();
 
@@ -72,7 +72,7 @@ class JniPaymentApp : public PaymentApp::Delegate {
       JNIEnv* env,
       jni_zero::JavaRef<JPaymentHandlerHost> jpayment_handler_host);
 
-  jni_zero::ScopedJavaLocalRef<JArray<int8_t>> SetAppSpecificResponseFields(
+  std::vector<uint8_t> SetAppSpecificResponseFields(
       JNIEnv* env,
       jni_zero::JavaRef<JByteBuffer> jpayment_response);
 

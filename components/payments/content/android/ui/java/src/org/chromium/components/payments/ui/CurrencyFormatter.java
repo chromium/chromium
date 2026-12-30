@@ -7,6 +7,7 @@ package org.chromium.components.payments.ui;
 import androidx.annotation.VisibleForTesting;
 
 import org.jni_zero.JNINamespace;
+import org.jni_zero.JniType;
 import org.jni_zero.NativeMethods;
 
 import org.chromium.build.annotations.NullMarked;
@@ -85,14 +86,19 @@ public class CurrencyFormatter {
     @NativeMethods
     @VisibleForTesting(otherwise = VisibleForTesting.PACKAGE_PRIVATE)
     public interface Natives {
-        long initCurrencyFormatterAndroid(String currencyCode, String localeName);
+        long initCurrencyFormatterAndroid(
+                @JniType("std::string") String currencyCode,
+                @JniType("std::string") String localeName);
 
         void destroy(long nativeCurrencyFormatterAndroid);
 
-        String format(long nativeCurrencyFormatterAndroid, String amountValue);
+        @JniType("std::u16string")
+        String format(
+                long nativeCurrencyFormatterAndroid, @JniType("std::string") String amountValue);
 
         void setMaxFractionalDigits(long nativeCurrencyFormatterAndroid, int maxFractionalDigits);
 
+        @JniType("std::string")
         String getFormattedCurrencyCode(long nativeCurrencyFormatterAndroid);
     }
 }

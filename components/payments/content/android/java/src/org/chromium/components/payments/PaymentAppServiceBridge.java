@@ -5,6 +5,7 @@
 package org.chromium.components.payments;
 
 import org.jni_zero.CalledByNative;
+import org.jni_zero.JniType;
 import org.jni_zero.NativeMethods;
 
 import org.chromium.base.ResettersForTesting;
@@ -92,12 +93,14 @@ public class PaymentAppServiceBridge implements PaymentAppFactoryInterface {
 
         /**
          * Called when an error has occurred.
+         *
          * @param errorMessage Developer facing error message.
          * @param errorReason Internal reason for the error.
          */
         @CalledByNative
         private void onPaymentAppCreationError(
-                String errorMessage, @AppCreationFailureReason int errorReason) {
+                @JniType("std::string") String errorMessage,
+                @AppCreationFailureReason int errorReason) {
             ThreadUtils.assertOnUiThread();
             mDelegate.onPaymentAppCreationError(errorMessage, errorReason);
         }
@@ -138,25 +141,26 @@ public class PaymentAppServiceBridge implements PaymentAppFactoryInterface {
     /* package */ interface Natives {
         /**
          * Creates a native payment app service.
+         *
          * @param initiatorRenderFrameHost The host of the render frame where PaymentRequest API was
-         * invoked.
-         * @param topOrigin The (scheme, host, port) tuple of top level context where
-         * PaymentRequest API was invoked.
+         *     invoked.
+         * @param topOrigin The (scheme, host, port) tuple of top level context where PaymentRequest
+         *     API was invoked.
          * @param spec The parameters passed into the PaymentRequest API.
          * @param twaPackageName The Android package name of the Trusted Web Activity that invoked
-         * Chrome. If not running in TWA mode, then this string is null or empty.
+         *     Chrome. If not running in TWA mode, then this string is null or empty.
          * @param mayCrawlForInstallablePaymentApps Whether crawling for just-in-time installable
-         * payment apps is allowed.
+         *     payment apps is allowed.
          * @param isOffTheRecord Whether the merchant WebContent's profile is in off-the-record
-         * mode.
+         *     mode.
          * @param nativeCSPCheckerAndroid A C++ native CSPCheckerAndroid* pointer.
          * @param callback The callback that receives the discovered payment apps.
          */
         void create(
-                RenderFrameHost initiatorRenderFrameHost,
-                String topOrigin,
+                @JniType("content::RenderFrameHost*") RenderFrameHost initiatorRenderFrameHost,
+                @JniType("std::string") String topOrigin,
                 PaymentRequestSpec spec,
-                @Nullable String twaPackageName,
+                @JniType("std::string") @Nullable String twaPackageName,
                 boolean mayCrawlForInstallablePaymentApps,
                 boolean isOffTheRecord,
                 long nativeCSPCheckerAndroid,

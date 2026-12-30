@@ -7,6 +7,7 @@ package org.chromium.components.payments;
 import androidx.annotation.VisibleForTesting;
 
 import org.jni_zero.JNINamespace;
+import org.jni_zero.JniType;
 import org.jni_zero.NativeMethods;
 
 import org.chromium.build.annotations.NullMarked;
@@ -34,6 +35,7 @@ public class ErrorMessageUtil {
     @NativeMethods
     @VisibleForTesting(otherwise = VisibleForTesting.PACKAGE_PRIVATE)
     public interface Natives {
-        String getNotSupportedErrorMessage(String[] methods);
+        @JniType("std::string")
+        String getNotSupportedErrorMessage(@JniType("std::set<std::string>") String[] methods);
     }
 }

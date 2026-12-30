@@ -5,6 +5,7 @@
 package org.chromium.components.payments;
 
 import org.jni_zero.JNINamespace;
+import org.jni_zero.JniType;
 import org.jni_zero.NativeMethods;
 
 import org.chromium.build.annotations.NullMarked;
@@ -39,8 +40,8 @@ public class OriginSecurityChecker {
 
     @NativeMethods
     interface Natives {
-        boolean isOriginSecure(GURL url);
+        boolean isOriginSecure(@JniType("GURL") GURL url);
 
-        boolean isSchemeCryptographic(GURL url);
+        boolean isSchemeCryptographic(@JniType("GURL") GURL url);
     }
 }

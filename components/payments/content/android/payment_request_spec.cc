@@ -4,15 +4,16 @@
 
 #include "components/payments/content/android/payment_request_spec.h"
 
+#include <string>
 #include <utility>
 
-#include "base/android/jni_array.h"
 #include "base/android/jni_string.h"
 #include "base/containers/to_vector.h"
 #include "base/i18n/language_tag.h"
 #include "base/i18n/tag_converters.h"
 #include "components/payments/content/android/byte_buffer_helper.h"
 #include "third_party/blink/public/mojom/payments/payment_request.mojom.h"
+#include "third_party/jni_zero/default_conversions.h"
 #include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
@@ -27,7 +28,7 @@ static jni_zero::JniUniquePtr<PaymentRequestSpec> JNI_PaymentRequestSpec_Create(
     jni_zero::JavaRef<JByteBuffer> joptions_byte_buffer,
     jni_zero::JavaRef<JByteBuffer> jdetails_byte_buffer,
     jni_zero::JavaRef<JArray<JByteBuffer>> jmethod_data_byte_buffers,
-    jni_zero::JavaRef<jstring> japp_locale) {
+    const std::string& app_locale) {
   mojom::PaymentOptionsPtr options;
   bool success =
       DeserializeFromJavaByteBuffer(env, joptions_byte_buffer, &options);
@@ -46,8 +47,7 @@ static jni_zero::JniUniquePtr<PaymentRequestSpec> JNI_PaymentRequestSpec_Create(
       std::make_unique<payments::PaymentRequestSpec>(
           std::move(options), std::move(details), std::move(method_data),
           /*delegate=*/nullptr,
-          base::i18n::GetLanguageTagFromString(
-              base::android::ConvertJavaStringToUTF8(env, japp_locale))
+          base::i18n::GetLanguageTagFromString(app_locale)
               .value_or(base::i18n::GetKnownLanguageTag("und"))));
 }
 
@@ -93,22 +93,16 @@ bool PaymentRequestSpec::IsSecurePaymentConfirmationRequested() {
   return spec_->IsSecurePaymentConfirmationRequested();
 }
 
-jni_zero::ScopedJavaLocalRef<jstring>
-PaymentRequestSpec::SelectedShippingOptionError(JNIEnv* env) {
-  return base::android::ConvertUTF16ToJavaString(
-      env, spec_->selected_shipping_option_error());
+std::u16string PaymentRequestSpec::SelectedShippingOptionError() {
+  return spec_->selected_shipping_option_error();
 }
 
-jni_zero::ScopedJavaLocalRef<JArray<int8_t>>
-PaymentRequestSpec::GetPaymentDetails(JNIEnv* env) {
-  return base::android::ToJavaByteArray(
-      env, mojom::PaymentDetails::Serialize(&spec_->details_ptr()));
+std::vector<uint8_t> PaymentRequestSpec::GetPaymentDetails() {
+  return mojom::PaymentDetails::Serialize(&spec_->details_ptr());
 }
 
-jni_zero::ScopedJavaLocalRef<JArray<int8_t>>
-PaymentRequestSpec::GetPaymentOptions(JNIEnv* env) {
-  return base::android::ToJavaByteArray(
-      env, mojom::PaymentOptions::Serialize(&spec_->payment_options()));
+std::vector<uint8_t> PaymentRequestSpec::GetPaymentOptions() {
+  return mojom::PaymentOptions::Serialize(&spec_->payment_options());
 }
 
 std::vector<std::vector<uint8_t>> PaymentRequestSpec::GetMethodData() {

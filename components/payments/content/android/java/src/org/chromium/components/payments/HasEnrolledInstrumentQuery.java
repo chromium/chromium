@@ -52,7 +52,7 @@ public class HasEnrolledInstrumentQuery {
 
     @CalledByNative
     private static @JniType("std::string") String getStringifiedMethodData(
-            Map<String, PaymentMethodData> query, String methodIdentifier) {
+            Map<String, PaymentMethodData> query, @JniType("std::string") String methodIdentifier) {
         assert query.containsKey(methodIdentifier);
         return query.get(methodIdentifier).stringifiedData;
     }
@@ -62,9 +62,9 @@ public class HasEnrolledInstrumentQuery {
     @NativeMethods
     interface Natives {
         boolean canQuery(
-                WebContents webContents,
-                String topLevelOrigin,
-                String frameOrigin,
+                @JniType("content::WebContents*") WebContents webContents,
+                @JniType("std::string") String topLevelOrigin,
+                @JniType("std::string") String frameOrigin,
                 Map<String, PaymentMethodData> query);
     }
 }

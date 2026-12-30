@@ -4,6 +4,8 @@
 
 #include "components/payments/content/ssl_validity_checker.h"
 
+#include <string>
+
 #include "base/android/jni_string.h"
 #include "content/public/browser/web_contents.h"
 #include "third_party/jni_zero/jni_zero.h"
@@ -14,24 +16,17 @@
 namespace payments {
 
 // static
-static jni_zero::ScopedJavaLocalRef<jstring>
-JNI_SslValidityChecker_GetInvalidSslCertificateErrorMessage(
-    JNIEnv* env,
-    jni_zero::JavaRef<JWebContents> jweb_contents) {
-  content::WebContents* web_contents =
-      content::WebContents::FromJavaWebContents(jweb_contents);
+static std::string JNI_SslValidityChecker_GetInvalidSslCertificateErrorMessage(
+    content::WebContents* web_contents) {
   // SslValidityChecker checks for null `web_contents` parameter.
-  return base::android::ConvertUTF8ToJavaString(
-      env,
-      SslValidityChecker::GetInvalidSslCertificateErrorMessage(web_contents));
+  return SslValidityChecker::GetInvalidSslCertificateErrorMessage(web_contents);
 }
 
 // static
 static bool JNI_SslValidityChecker_IsValidPageInPaymentHandlerWindow(
-    jni_zero::JavaRef<JWebContents> jweb_contents) {
+    content::WebContents* web_contents) {
   // SslValidityChecker checks for null `web_contents` parameter.
-  return SslValidityChecker::IsValidPageInPaymentHandlerWindow(
-      content::WebContents::FromJavaWebContents(jweb_contents));
+  return SslValidityChecker::IsValidPageInPaymentHandlerWindow(web_contents);
 }
 
 }  // namespace payments

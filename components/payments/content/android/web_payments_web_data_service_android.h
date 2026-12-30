@@ -7,6 +7,8 @@
 
 #include <map>
 #include <memory>
+#include <string>
+#include <vector>
 
 #include "base/memory/scoped_refptr.h"
 #include "base/memory/weak_ptr.h"
@@ -42,35 +44,32 @@ class WebPaymentsWebDataServiceAndroid {
   // Destroys this object.
   void Destroy();
 
-  // Adds the supported |japp_package_names| of the |jmethod_name| to the
-  // cache.
-  void AddPaymentMethodManifest(
-      JNIEnv* env,
-      jni_zero::JavaRef<jstring> jmethod_name,
-      jni_zero::JavaRef<JArray<jstring>> japp_package_names);
+  // Adds the supported |app_package_names| of the |method_name| to the cache.
+  void AddPaymentMethodManifest(const std::string& method_name,
+                                std::vector<std::string>&& app_package_names);
 
-  // Adds the web app |jmanifest_sections| for |jmethod_name|.
+  // Adds the web app |jmanifest_sections| for |method_name|.
   void AddPaymentWebAppManifest(
       JNIEnv* env,
-      jni_zero::JavaRef<jstring> jmethod_name,
+      const std::string& method_name,
       jni_zero::JavaRef<JArray<JWebAppManifestSection>> jmanifest_sections);
 
-  // Gets the payment |jmethod_name|'s manifest asynchronously from the web data
+  // Gets the payment |method_name|'s manifest asynchronously from the web data
   // service. Return true if the result will be returned through |jcallback|.
   bool GetPaymentMethodManifest(
       JNIEnv* env,
-      jni_zero::JavaRef<jstring> jmethod_name,
+      const std::string& method_name,
       jni_zero::JavaRef<
           JWebPaymentsWebDataService_WebPaymentsWebDataServiceCallback>
           jcallback);
 
-  // Gets the payment |japp_package_name|'s manifest for |jmethod_name|
+  // Gets the payment |app_package_name|'s manifest for |method_name|
   // asynchronously from the web data service. Return true if the result will be
   // returned through |jcallback|.
   bool GetPaymentWebAppManifest(
       JNIEnv* env,
-      jni_zero::JavaRef<jstring> jmethod_name,
-      jni_zero::JavaRef<jstring> japp_package_name,
+      const std::string& method_name,
+      const std::string& app_package_name,
       jni_zero::JavaRef<
           JWebPaymentsWebDataService_WebPaymentsWebDataServiceCallback>
           jcallback);

@@ -9,7 +9,6 @@
 #include <string>
 #include <vector>
 
-#include "base/android/jni_array.h"
 #include "base/android/jni_string.h"
 #include "components/payments/content/has_enrolled_instrument_query_factory.h"
 #include "content/public/browser/web_contents.h"
@@ -24,11 +23,10 @@ namespace payments {
 // static
 static bool JNI_HasEnrolledInstrumentQuery_CanQuery(
     JNIEnv* env,
-    jni_zero::JavaRef<JWebContents> jweb_contents,
-    jni_zero::JavaRef<jstring> jtop_level_origin,
-    jni_zero::JavaRef<jstring> jframe_origin,
+    content::WebContents* web_contents,
+    const std::string& top_level_origin,
+    const std::string& frame_origin,
     jni_zero::JavaRef<JMap<jstring, JPaymentMethodData>> jquery_map) {
-  auto* web_contents = content::WebContents::FromJavaWebContents(jweb_contents);
   if (!web_contents)
     return false;
 
@@ -39,17 +37,13 @@ static bool JNI_HasEnrolledInstrumentQuery_CanQuery(
   for (const auto& method_identifier : method_identifiers) {
     std::set<std::string> method_specific_parameters = {
         HasEnrolledInstrumentQueryJni::getStringifiedMethodData(
-            env, jquery_map,
-            base::android::ConvertUTF8ToJavaString(env, method_identifier))};
+            env, jquery_map, method_identifier)};
     query.insert(std::make_pair(method_identifier, method_specific_parameters));
   }
 
   return HasEnrolledInstrumentQueryFactory::GetInstance()
       ->GetForContext(web_contents->GetBrowserContext())
-      ->CanQuery(
-          GURL(base::android::ConvertJavaStringToUTF8(env, jtop_level_origin)),
-          GURL(base::android::ConvertJavaStringToUTF8(env, jframe_origin)),
-          query);
+      ->CanQuery(GURL(top_level_origin), GURL(frame_origin), query);
 }
 
 }  // namespace payments

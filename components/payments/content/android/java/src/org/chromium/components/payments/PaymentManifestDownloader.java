@@ -33,16 +33,18 @@ public class PaymentManifestDownloader {
          * Called on successful download of a payment method manifest.
          *
          * @param paymentMethodManifestUrl The URL of the payment method manifest after all
-         * redirects and the optional HTTP Link rel=payment-method-manifest header have been
-         * followed.
+         *     redirects and the optional HTTP Link rel=payment-method-manifest header have been
+         *     followed.
          * @param paymentMethodManifestOrigin The origin of the payment method manifest after all
-         * redirects and the optional HTTP Link rel=payment-method-manifest header have been
-         * followed.
+         *     redirects and the optional HTTP Link rel=payment-method-manifest header have been
+         *     followed.
          * @param content The successfully downloaded payment method manifest.
          */
         @CalledByNative
         void onPaymentMethodManifestDownloadSuccess(
-                GURL paymentMethodManifestUrl, Origin paymentMethodManifestOrigin, String content);
+                @JniType("GURL") GURL paymentMethodManifestUrl,
+                @JniType("url::Origin") Origin paymentMethodManifestOrigin,
+                @JniType("std::string") String content);
 
         /**
          * Called on successful download of a web app manifest.
@@ -50,7 +52,7 @@ public class PaymentManifestDownloader {
          * @param content The successfully downloaded web app manifest.
          */
         @CalledByNative
-        void onWebAppManifestDownloadSuccess(String content);
+        void onWebAppManifestDownloadSuccess(@JniType("std::string") String content);
 
         /**
          * Called on failed download.
@@ -58,7 +60,7 @@ public class PaymentManifestDownloader {
          * @param errorMessage The error message, which could be empty or null.
          */
         @CalledByNative
-        void onManifestDownloadFailure(String errorMessage);
+        void onManifestDownloadFailure(@JniType("std::string") String errorMessage);
     }
 
     private @Nullable JniUniquePtr<NativePaymentManifestDownloaderAndroid> mNativeObject;
@@ -146,22 +148,23 @@ public class PaymentManifestDownloader {
     @NativeMethods
     interface Natives {
         @Nullable JniUniquePtr<NativePaymentManifestDownloaderAndroid> init(
-                WebContents webContents,
-                RenderFrameHost renderFrameHost,
+                @JniType("content::WebContents*") WebContents webContents,
+                @JniType("content::RenderFrameHost*") RenderFrameHost renderFrameHost,
                 long nativeCSPCheckerAndroid);
 
         void downloadPaymentMethodManifest(
                 JniPtr<NativePaymentManifestDownloaderAndroid> self,
-                Origin merchantOrigin,
-                GURL methodName,
+                @JniType("url::Origin") Origin merchantOrigin,
+                @JniType("GURL") GURL methodName,
                 ManifestDownloadCallback callback);
 
         void downloadWebAppManifest(
                 JniPtr<NativePaymentManifestDownloaderAndroid> self,
-                Origin paymentMethodManifestOrigin,
-                GURL webAppManifestUri,
+                @JniType("url::Origin") Origin paymentMethodManifestOrigin,
+                @JniType("GURL") GURL webAppManifestUri,
                 ManifestDownloadCallback callback);
 
+        @JniType("url::Origin")
         Origin createOpaqueOriginForTest();
     }
 }

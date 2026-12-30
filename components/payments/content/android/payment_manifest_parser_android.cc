@@ -5,17 +5,19 @@
 #include "components/payments/content/android/payment_manifest_parser_android.h"
 
 #include <stddef.h>
+#include <stdint.h>
 
+#include <string>
 #include <utility>
 #include <vector>
 
-#include "base/android/jni_array.h"
 #include "base/android/jni_string.h"
 #include "base/check_op.h"
 #include "base/numerics/safe_conversions.h"
 #include "components/payments/content/developer_console_logger.h"
 #include "components/payments/core/error_logger.h"
 #include "content/public/browser/web_contents.h"
+#include "third_party/jni_zero/default_conversions.h"
 #include "third_party/jni_zero/jni_zero.h"
 #include "url/android/gurl_android.h"
 #include "url/gurl.h"
@@ -34,11 +36,8 @@ PaymentManifestParserAndroid::~PaymentManifestParserAndroid() = default;
 jni_zero::ScopedJavaLocalRef<JPaymentManifestParser_PaymentMethodManifest>
 PaymentManifestParserAndroid::ParsePaymentMethodManifest(
     JNIEnv* env,
-    jni_zero::JavaRef<JGURL> jmanifest_url,
-    jni_zero::JavaRef<jstring> jcontent) {
-  GURL manifest_url = url::GURLAndroid::ToNativeGURL(env, jmanifest_url);
-  std::string content = base::android::ConvertJavaStringToUTF8(env, jcontent);
-
+    const GURL& manifest_url,
+    const std::string& content) {
   std::vector<GURL> web_app_manifest_urls;
   std::vector<url::Origin> supported_origins;
 
@@ -58,10 +57,9 @@ PaymentManifestParserAndroid::ParsePaymentMethodManifest(
                                                web_app_manifest_urls.size());
 
   for (size_t i = 0; i < web_app_manifest_urls.size(); ++i) {
-    bool is_valid_uri = PaymentManifestParserJni::addUrl(
-        env, jurls, base::checked_cast<int>(i),
-        base::android::ConvertUTF8ToJavaString(
-            env, web_app_manifest_urls[i].spec()));
+    bool is_valid_uri =
+        PaymentManifestParserJni::addUrl(env, jurls, base::checked_cast<int>(i),
+                                         web_app_manifest_urls[i].spec());
     DCHECK(is_valid_uri);
   }
 
@@ -71,8 +69,7 @@ PaymentManifestParserAndroid::ParsePaymentMethodManifest(
   for (size_t i = 0; i < supported_origins.size(); ++i) {
     bool is_valid_uri = PaymentManifestParserJni::addUrl(
         env, jorigins, base::checked_cast<int>(i),
-        base::android::ConvertUTF8ToJavaString(
-            env, supported_origins[i].Serialize()));
+        supported_origins[i].Serialize());
     DCHECK(is_valid_uri);
   }
 
@@ -81,11 +78,8 @@ PaymentManifestParserAndroid::ParsePaymentMethodManifest(
 }
 
 jni_zero::ScopedJavaLocalRef<JArray<JWebAppManifestSection>>
-PaymentManifestParserAndroid::ParseWebAppManifest(
-    JNIEnv* env,
-    jni_zero::JavaRef<jstring> jcontent) {
-  std::string content = base::android::ConvertJavaStringToUTF8(env, jcontent);
-
+PaymentManifestParserAndroid::ParseWebAppManifest(JNIEnv* env,
+                                                  const std::string& content) {
   std::vector<WebAppManifestSection> manifest =
       parser_.ParseWebAppManifest(content);
 
@@ -103,18 +97,8 @@ PaymentManifestParserAndroid::ParseWebAppManifest(
     DCHECK_GE(100U, section.fingerprints.size());
 
     PaymentManifestParserJni::addSectionToManifest(
-        env, jmanifest, base::checked_cast<int>(i),
-        base::android::ConvertUTF8ToJavaString(env, section.id),
-        section.min_version,
-        base::checked_cast<int>(section.fingerprints.size()));
-
-    for (size_t j = 0; j < section.fingerprints.size(); ++j) {
-      const std::vector<uint8_t>& fingerprint = section.fingerprints[j];
-      PaymentManifestParserJni::addFingerprintToSection(
-          env, jmanifest, base::checked_cast<int>(i),
-          base::checked_cast<int>(j),
-          base::android::ToJavaByteArray(env, fingerprint));
-    }
+        env, jmanifest, base::checked_cast<int>(i), section.id,
+        section.min_version, section.fingerprints);
   }
 
   return jmanifest;
@@ -122,9 +106,7 @@ PaymentManifestParserAndroid::ParseWebAppManifest(
 
 static jni_zero::JniUniquePtr<PaymentManifestParserAndroid>
 JNI_PaymentManifestParser_CreatePaymentManifestParserAndroid(
-    jni_zero::JavaRef<JWebContents> jweb_contents) {
-  content::WebContents* web_contents =
-      content::WebContents::FromJavaWebContents(jweb_contents);
+    content::WebContents* web_contents) {
   auto log = web_contents
                  ? std::make_unique<DeveloperConsoleLogger>(web_contents)
                  : std::make_unique<ErrorLogger>();

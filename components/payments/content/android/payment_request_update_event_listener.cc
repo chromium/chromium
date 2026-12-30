@@ -6,6 +6,8 @@
 
 #include <jni.h>
 
+#include <string>
+
 #include "base/android/jni_string.h"
 #include "third_party/jni_zero/jni_zero.h"
 
@@ -31,16 +33,14 @@ bool PaymentRequestUpdateEventListener::ChangePaymentMethod(
     const std::string& method_name,
     const std::string& stringified_data) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  return listener_->changePaymentMethodFromInvokedApp(
-      env, base::android::ConvertUTF8ToJavaString(env, method_name),
-      base::android::ConvertUTF8ToJavaString(env, stringified_data));
+  return listener_->changePaymentMethodFromInvokedApp(env, method_name,
+                                                      stringified_data);
 }
 
 bool PaymentRequestUpdateEventListener::ChangeShippingOption(
     const std::string& shipping_option_id) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  return listener_->changeShippingOptionFromInvokedApp(
-      env, base::android::ConvertUTF8ToJavaString(env, shipping_option_id));
+  return listener_->changeShippingOptionFromInvokedApp(env, shipping_option_id);
 }
 
 bool PaymentRequestUpdateEventListener::ChangeShippingAddress(

@@ -236,7 +236,7 @@ public class PaymentRequestSpec {
                 ByteBuffer optionsByteBuffer,
                 ByteBuffer detailsByteBuffer,
                 ByteBuffer[] methodDataByteBuffers,
-                String appLocale);
+                @JniType("std::string") String appLocale);
 
         void updateWith(JniPtr<NativePaymentRequestSpec> self, ByteBuffer detailsByteBuffer);
 
@@ -244,13 +244,16 @@ public class PaymentRequestSpec {
 
         void recomputeSpecForDetails(JniPtr<NativePaymentRequestSpec> self);
 
+        @JniType("std::u16string")
         String selectedShippingOptionError(JniPtr<NativePaymentRequestSpec> self);
 
+        @JniType("std::vector<uint8_t>")
         byte[] getPaymentDetails(JniPtr<NativePaymentRequestSpec> self);
 
         @JniType("std::vector<std::vector<uint8_t>>")
         byte[][] getMethodData(JniPtr<NativePaymentRequestSpec> self);
 
+        @JniType("std::vector<uint8_t>")
         byte[] getPaymentOptions(JniPtr<NativePaymentRequestSpec> self);
 
         boolean isSecurePaymentConfirmationRequested(JniPtr<NativePaymentRequestSpec> self);

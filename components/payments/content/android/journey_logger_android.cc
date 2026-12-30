@@ -4,20 +4,17 @@
 
 #include "components/payments/content/android/journey_logger_android.h"
 
-#include "base/android/jni_array.h"
-#include "base/android/jni_string.h"
+#include <vector>
+
+#include "base/check_op.h"
 #include "content/public/browser/web_contents.h"
+#include "third_party/jni_zero/default_conversions.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "components/payments/content/android/jni_headers/JourneyLogger_jni.h"
 
 namespace payments {
-namespace {
-
-using ::base::android::ConvertJavaStringToUTF8;
-using ::jni_zero::JavaRef;
-
-}  // namespace
 
 JourneyLoggerAndroid::JourneyLoggerAndroid(ukm::SourceId source_id)
     : journey_logger_(source_id) {}
@@ -90,16 +87,8 @@ void JourneyLoggerAndroid::SetRequestedInformation(bool requested_shipping,
 }
 
 void JourneyLoggerAndroid::SetRequestedPaymentMethods(
-    JNIEnv* env,
-    JavaRef<JArray<int32_t>> jmethods) {
-  std::vector<int> int_methods;
-  base::android::JavaIntArrayToIntVector(env, jmethods, &int_methods);
-  std::vector<JourneyLogger::PaymentMethodCategory> method_categories;
-  for (auto& int_method : int_methods) {
-    method_categories.push_back(
-        static_cast<JourneyLogger::PaymentMethodCategory>(int_method));
-  }
-  journey_logger_.SetRequestedPaymentMethods(method_categories);
+    const std::vector<JourneyLogger::PaymentMethodCategory>& methods) {
+  journey_logger_.SetRequestedPaymentMethods(methods);
 }
 
 void JourneyLoggerAndroid::SetCompleted() {
@@ -129,9 +118,7 @@ void JourneyLoggerAndroid::SetPaymentAppUkmSourceId(ukm::SourceId source_id) {
 }
 
 static int64_t JNI_JourneyLogger_InitJourneyLoggerAndroid(
-    JavaRef<JWebContents> jweb_contents) {
-  content::WebContents* web_contents =
-      content::WebContents::FromJavaWebContents(jweb_contents);
+    content::WebContents* web_contents) {
   DCHECK(web_contents);  // Verified in Java before invoking this function.
   return reinterpret_cast<int64_t>(new JourneyLoggerAndroid(
       web_contents->GetPrimaryMainFrame()->GetPageUkmSourceId()));

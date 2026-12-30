@@ -5,6 +5,7 @@
 package org.chromium.components.payments;
 
 import org.jni_zero.JNINamespace;
+import org.jni_zero.JniType;
 import org.jni_zero.NativeMethods;
 
 import org.chromium.build.annotations.NullMarked;
@@ -44,8 +45,11 @@ public class SslValidityChecker {
 
     @NativeMethods
     interface Natives {
-        String getInvalidSslCertificateErrorMessage(WebContents webContents);
+        @JniType("std::string")
+        String getInvalidSslCertificateErrorMessage(
+                @JniType("content::WebContents*") WebContents webContents);
 
-        boolean isValidPageInPaymentHandlerWindow(WebContents webContents);
+        boolean isValidPageInPaymentHandlerWindow(
+                @JniType("content::WebContents*") WebContents webContents);
     }
 }

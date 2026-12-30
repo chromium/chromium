@@ -27,7 +27,6 @@ import org.chromium.payments.mojom.PaymentResponse;
 import org.chromium.payments.mojom.PaymentShippingOption;
 
 import java.nio.ByteBuffer;
-import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -50,9 +49,9 @@ public class JniPaymentApp extends PaymentApp {
 
     @CalledByNative
     private JniPaymentApp(
-            String id,
-            String label,
-            String sublabel,
+            @JniType("std::string") String id,
+            @JniType("std::u16string") String label,
+            @JniType("std::u16string") String sublabel,
             @JniType("const SkBitmap*") @Nullable final Bitmap icon,
             @PaymentAppType int paymentAppType,
             long nativeObject,
@@ -97,7 +96,10 @@ public class JniPaymentApp extends PaymentApp {
     }
 
     @CalledByNative
-    public void onInvokeResult(String methodName, String stringifiedDetails, PayerData payerData) {
+    public void onInvokeResult(
+            @JniType("std::string") String methodName,
+            @JniType("std::string") String stringifiedDetails,
+            PayerData payerData) {
         mHandler.post(
                 () -> {
                     if (mInvokeCallback == null) return;
@@ -108,7 +110,9 @@ public class JniPaymentApp extends PaymentApp {
     }
 
     @CalledByNative
-    public void onInvokeError(@PaymentEventResponseType.EnumType int error, String errorMessage) {
+    public void onInvokeError(
+            @PaymentEventResponseType.EnumType int error,
+            @JniType("std::string") String errorMessage) {
         mHandler.post(
                 () -> {
                     if (mInvokeCallback == null) return;
@@ -119,27 +123,27 @@ public class JniPaymentApp extends PaymentApp {
 
     @CalledByNative
     private static PayerData createPayerData(
-            String payerName,
-            String payerPhone,
-            String payerEmail,
+            @JniType("std::string") String payerName,
+            @JniType("std::string") String payerPhone,
+            @JniType("std::string") String payerEmail,
             Address shippingAddress,
-            String selectedShippingOptionId) {
+            @JniType("std::string") String selectedShippingOptionId) {
         return new PayerData(
                 payerName, payerPhone, payerEmail, shippingAddress, selectedShippingOptionId);
     }
 
     @CalledByNative
     private static Address createShippingAddress(
-            String country,
-            String[] addressLine,
-            String region,
-            String city,
-            String dependentLocality,
-            String postalCode,
-            String sortingCode,
-            String organization,
-            String recipient,
-            String phone) {
+            @JniType("std::string") String country,
+            @JniType("std::vector<std::string>") String[] addressLine,
+            @JniType("std::string") String region,
+            @JniType("std::string") String city,
+            @JniType("std::string") String dependentLocality,
+            @JniType("std::string") String postalCode,
+            @JniType("std::string") String sortingCode,
+            @JniType("std::string") String organization,
+            @JniType("std::string") String recipient,
+            @JniType("std::string") String phone) {
         return new Address(
                 country,
                 addressLine,
@@ -155,8 +159,7 @@ public class JniPaymentApp extends PaymentApp {
 
     @Override
     public Set<String> getInstrumentMethodNames() {
-        return new HashSet<>(
-                Arrays.asList(JniPaymentAppJni.get().getInstrumentMethodNames(mNativeObject)));
+        return new HashSet<>(JniPaymentAppJni.get().getInstrumentMethodNames(mNativeObject));
     }
 
     @Override
@@ -250,9 +253,7 @@ public class JniPaymentApp extends PaymentApp {
     @Override
     public @Nullable Set<String> getApplicationIdentifiersThatHideThisApp() {
         return new HashSet<>(
-                Arrays.asList(
-                        JniPaymentAppJni.get()
-                                .getApplicationIdentifiersThatHideThisApp(mNativeObject)));
+                JniPaymentAppJni.get().getApplicationIdentifiersThatHideThisApp(mNativeObject));
     }
 
     @Override
@@ -300,10 +301,13 @@ public class JniPaymentApp extends PaymentApp {
 
     @NativeMethods
     interface Natives {
-        String[] getInstrumentMethodNames(long nativeJniPaymentApp);
+        @JniType("std::set<std::string>")
+        List<String> getInstrumentMethodNames(long nativeJniPaymentApp);
 
         boolean isValidForPaymentMethodData(
-                long nativeJniPaymentApp, String method, @Nullable ByteBuffer dataByteBuffer);
+                long nativeJniPaymentApp,
+                @JniType("std::string") String method,
+                @Nullable ByteBuffer dataByteBuffer);
 
         boolean handlesShippingAddress(long nativeJniPaymentApp);
 
@@ -317,6 +321,7 @@ public class JniPaymentApp extends PaymentApp {
 
         boolean canPreselect(long nativeJniPaymentApp);
 
+        @JniType("std::vector<uint8_t>")
         byte[] getTotalForSpc(long nativeJniPaymentApp);
 
         void invokePaymentApp(long nativeJniPaymentApp, JniPaymentApp callback);
@@ -329,9 +334,11 @@ public class JniPaymentApp extends PaymentApp {
 
         void abortPaymentApp(long nativeJniPaymentApp, JniPaymentApp callback);
 
+        @JniType("std::string")
         String getApplicationIdentifierToHide(long nativeJniPaymentApp);
 
-        String[] getApplicationIdentifiersThatHideThisApp(long nativeJniPaymentApp);
+        @JniType("std::set<std::string>")
+        List<String> getApplicationIdentifiersThatHideThisApp(long nativeJniPaymentApp);
 
         long getUkmSourceId(long nativeJniPaymentApp);
 
@@ -339,6 +346,7 @@ public class JniPaymentApp extends PaymentApp {
 
         void freeNativeObjectSoon(long nativeJniPaymentApp);
 
+        @JniType("std::vector<uint8_t>")
         byte[] setAppSpecificResponseFields(long nativeJniPaymentApp, ByteBuffer paymentResponse);
     }
 }

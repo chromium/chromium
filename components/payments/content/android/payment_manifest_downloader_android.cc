@@ -4,7 +4,10 @@
 
 #include "components/payments/content/android/payment_manifest_downloader_android.h"
 
+#include <jni.h>
+
 #include <memory>
+#include <string>
 #include <utility>
 
 #include "base/android/jni_string.h"
@@ -46,13 +49,11 @@ class DownloadCallback {
     JNIEnv* env = jni_zero::AttachCurrentThread();
 
     if (content.empty()) {
-      jcallback_->onManifestDownloadFailure(
-          env, base::android::ConvertUTF8ToJavaString(env, error_message));
+      jcallback_->onManifestDownloadFailure(env, error_message);
     } else {
       jcallback_->onPaymentMethodManifestDownloadSuccess(
-          env, url::GURLAndroid::FromNativeGURL(env, url_after_redirects),
-          url::Origin::Create(url_after_redirects).ToJavaObject(env),
-          base::android::ConvertUTF8ToJavaString(env, content));
+          env, url_after_redirects, url::Origin::Create(url_after_redirects),
+          content);
     }
   }
 
@@ -62,11 +63,9 @@ class DownloadCallback {
     JNIEnv* env = jni_zero::AttachCurrentThread();
 
     if (content.empty()) {
-      jcallback_->onManifestDownloadFailure(
-          env, base::android::ConvertUTF8ToJavaString(env, error_message));
+      jcallback_->onManifestDownloadFailure(env, error_message);
     } else {
-      jcallback_->onWebAppManifestDownloadSuccess(
-          env, base::android::ConvertUTF8ToJavaString(env, content));
+      jcallback_->onWebAppManifestDownloadSuccess(env, content);
     }
   }
 
@@ -91,27 +90,23 @@ PaymentManifestDownloaderAndroid::PaymentManifestDownloaderAndroid(
 PaymentManifestDownloaderAndroid::~PaymentManifestDownloaderAndroid() = default;
 
 void PaymentManifestDownloaderAndroid::DownloadPaymentMethodManifest(
-    JNIEnv* env,
-    jni_zero::JavaRef<JOrigin> jmerchant_origin,
-    jni_zero::JavaRef<JGURL> jurl,
+    const url::Origin& merchant_origin,
+    const GURL& url,
     jni_zero::JavaRef<JPaymentManifestDownloader_ManifestDownloadCallback>
         jcallback) {
   downloader_.DownloadPaymentMethodManifest(
-      url::Origin::FromJavaObject(env, jmerchant_origin),
-      url::GURLAndroid::ToNativeGURL(env, jurl),
+      merchant_origin, url,
       base::BindOnce(&DownloadCallback::OnPaymentMethodManifestDownload,
                      std::make_unique<DownloadCallback>(jcallback)));
 }
 
 void PaymentManifestDownloaderAndroid::DownloadWebAppManifest(
-    JNIEnv* env,
-    jni_zero::JavaRef<JOrigin> jpayment_method_manifest_origin,
-    jni_zero::JavaRef<JGURL> jurl,
+    const url::Origin& payment_method_manifest_origin,
+    const GURL& url,
     jni_zero::JavaRef<JPaymentManifestDownloader_ManifestDownloadCallback>
         jcallback) {
   downloader_.DownloadWebAppManifest(
-      url::Origin::FromJavaObject(env, jpayment_method_manifest_origin),
-      url::GURLAndroid::ToNativeGURL(env, jurl),
+      payment_method_manifest_origin, url,
       base::BindOnce(&DownloadCallback::OnWebAppManifestDownload,
                      std::make_unique<DownloadCallback>(jcallback)));
 }
@@ -119,23 +114,10 @@ void PaymentManifestDownloaderAndroid::DownloadWebAppManifest(
 // Static free function declared and called directly from java.
 // Caller owns the result. Returns nullptr on error.
 static jni_zero::JniUniquePtr<PaymentManifestDownloaderAndroid>
-JNI_PaymentManifestDownloader_Init(
-    jni_zero::JavaRef<JWebContents> jweb_contents,
-    jni_zero::JavaRef<JRenderFrameHost> jrender_frame_host,
-    int64_t native_csp_checker_android) {
-  if (!jweb_contents || !jrender_frame_host || !native_csp_checker_android) {
-    return nullptr;
-  }
-
-  content::WebContents* web_contents =
-      content::WebContents::FromJavaWebContents(jweb_contents);
-  if (!web_contents) {
-    return nullptr;
-  }
-
-  content::RenderFrameHost* render_frame_host =
-      content::RenderFrameHost::FromJavaRenderFrameHost(jrender_frame_host);
-  if (!render_frame_host) {
+JNI_PaymentManifestDownloader_Init(content::WebContents* web_contents,
+                                   content::RenderFrameHost* render_frame_host,
+                                   int64_t native_csp_checker_android) {
+  if (!web_contents || !render_frame_host || !native_csp_checker_android) {
     return nullptr;
   }
 
@@ -149,9 +131,8 @@ JNI_PaymentManifestDownloader_Init(
 }
 
 // Static free function declared and called directly from java.
-static jni_zero::ScopedJavaLocalRef<JOrigin>
-JNI_PaymentManifestDownloader_CreateOpaqueOriginForTest(JNIEnv* env) {
-  return url::Origin().ToJavaObject(env);
+static url::Origin JNI_PaymentManifestDownloader_CreateOpaqueOriginForTest() {
+  return url::Origin();
 }
 
 }  // namespace payments

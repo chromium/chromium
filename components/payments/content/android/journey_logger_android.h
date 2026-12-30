@@ -7,9 +7,10 @@
 
 #include <stdint.h>
 
+#include <vector>
+
 #include "components/payments/core/journey_logger.h"
 #include "services/metrics/public/cpp/ukm_source_id.h"
-#include "third_party/jni_zero/jni_zero.h"
 
 namespace payments {
 
@@ -42,8 +43,8 @@ class JourneyLoggerAndroid {
                                bool requested_email,
                                bool requested_phone,
                                bool requested_name);
-  void SetRequestedPaymentMethods(JNIEnv* env,
-                                  jni_zero::JavaRef<JArray<int32_t>> jmethods);
+  void SetRequestedPaymentMethods(
+      const std::vector<JourneyLogger::PaymentMethodCategory>& methods);
   void SetCompleted();
   void SetAborted(int32_t jreason);
   void SetNotShown(int32_t jreason);

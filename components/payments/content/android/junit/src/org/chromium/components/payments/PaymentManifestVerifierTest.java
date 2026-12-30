@@ -120,7 +120,7 @@ public class PaymentManifestVerifierTest {
                             new WebAppManifestSection(
                                     APP_PACKAGE_NAME,
                                     /* minVersion= */ 1,
-                                    /* numberOfFingerprints= */ 0)
+                                    /* fingerprints= */ new byte[0][])
                         });
 
         // Start verification, simulating a cache miss for the payment method manifest.

@@ -6,6 +6,7 @@ package org.chromium.components.payments;
 
 import org.jni_zero.CalledByNative;
 import org.jni_zero.JNINamespace;
+import org.jni_zero.JniType;
 import org.jni_zero.NativeMethods;
 
 import org.chromium.build.annotations.NullMarked;
@@ -25,7 +26,8 @@ public class WebPaymentsWebDataService {
          *     supported.
          */
         @CalledByNative
-        void onPaymentMethodManifestFetched(String[] appIdentifiers);
+        void onPaymentMethodManifestFetched(
+                @JniType("std::vector<std::string>") String[] appIdentifiers);
 
         /**
          * Called when getPaymentWebAppManifest success.
@@ -129,23 +131,15 @@ public class WebPaymentsWebDataService {
     private static void addSectionToManifest(
             WebAppManifestSection[] manifest,
             int sectionIndex,
-            String id,
+            @JniType("std::string") String id,
             long minVersion,
-            int numberOfFingerprints) {
-        manifest[sectionIndex] = new WebAppManifestSection(id, minVersion, numberOfFingerprints);
+            @JniType("std::vector<std::vector<uint8_t>>") byte[][] fingerprints) {
+        manifest[sectionIndex] = new WebAppManifestSection(id, minVersion, fingerprints);
     }
 
     @CalledByNative
-    private static void addFingerprintToSection(
-            WebAppManifestSection[] manifest,
-            int sectionIndex,
-            int fingerprintIndex,
-            byte[] fingerprint) {
-        manifest[sectionIndex].fingerprints[fingerprintIndex] = fingerprint;
-    }
-
-    @CalledByNative
-    private static String getIdFromSection(WebAppManifestSection manifestSection) {
+    private static @JniType("std::string") String getIdFromSection(
+            WebAppManifestSection manifestSection) {
         return manifestSection.id;
     }
 
@@ -155,35 +149,38 @@ public class WebPaymentsWebDataService {
     }
 
     @CalledByNative
-    private static byte[][] getFingerprintsFromSection(WebAppManifestSection manifestSection) {
+    private static @JniType("std::vector<std::vector<uint8_t>>") byte[][]
+            getFingerprintsFromSection(WebAppManifestSection manifestSection) {
         return manifestSection.fingerprints;
     }
 
     @NativeMethods
     interface Natives {
-        long init(WebPaymentsWebDataService caller, WebContents webContents);
+        long init(
+                WebPaymentsWebDataService caller,
+                @JniType("content::WebContents*") WebContents webContents);
 
         void destroy(long nativeWebPaymentsWebDataServiceAndroid);
 
         boolean getPaymentMethodManifest(
                 long nativeWebPaymentsWebDataServiceAndroid,
-                String methodName,
+                @JniType("std::string") String methodName,
                 WebPaymentsWebDataServiceCallback callback);
 
         boolean getPaymentWebAppManifest(
                 long nativeWebPaymentsWebDataServiceAndroid,
-                String methodName,
-                String appPackageName,
+                @JniType("std::string") String methodName,
+                @JniType("std::string") String appPackageName,
                 WebPaymentsWebDataServiceCallback callback);
 
         void addPaymentMethodManifest(
                 long nativeWebPaymentsWebDataServiceAndroid,
-                String methodName,
-                String[] appPackageNames);
+                @JniType("std::string") String methodName,
+                @JniType("std::vector<std::string>") String[] appPackageNames);
 
         void addPaymentWebAppManifest(
                 long nativeWebPaymentsWebDataServiceAndroid,
-                String methodName,
+                @JniType("std::string") String methodName,
                 WebAppManifestSection[] manifest);
     }
 }

@@ -112,7 +112,8 @@ public class PaymentManifestParser {
     }
 
     @CalledByNative
-    private static boolean addUrl(GURL[] uris, int uriIndex, String uriToAdd) {
+    private static boolean addUrl(
+            GURL[] uris, int uriIndex, @JniType("std::string") String uriToAdd) {
         GURL url = new GURL(uriToAdd);
         if (!url.isValid()) return false;
 
@@ -129,30 +130,24 @@ public class PaymentManifestParser {
     private static void addSectionToManifest(
             WebAppManifestSection[] manifest,
             int sectionIndex,
-            String id,
+            @JniType("std::string") String id,
             long minVersion,
-            int numberOfFingerprints) {
-        manifest[sectionIndex] = new WebAppManifestSection(id, minVersion, numberOfFingerprints);
-    }
-
-    @CalledByNative
-    private static void addFingerprintToSection(
-            WebAppManifestSection[] manifest,
-            int sectionIndex,
-            int fingerprintIndex,
-            byte[] fingerprint) {
-        manifest[sectionIndex].fingerprints[fingerprintIndex] = fingerprint;
+            @JniType("std::vector<std::vector<uint8_t>>") byte[][] fingerprints) {
+        manifest[sectionIndex] = new WebAppManifestSection(id, minVersion, fingerprints);
     }
 
     @NativeMethods
     interface Natives {
         JniUniquePtr<NativePaymentManifestParserAndroid> createPaymentManifestParserAndroid(
-                WebContents webContents);
+                @JniType("content::WebContents*") WebContents webContents);
 
         @Nullable PaymentMethodManifest parsePaymentMethodManifest(
-                JniPtr<NativePaymentManifestParserAndroid> self, GURL manifestUrl, String content);
+                JniPtr<NativePaymentManifestParserAndroid> self,
+                @JniType("GURL") GURL manifestUrl,
+                @JniType("std::string") String content);
 
         WebAppManifestSection @Nullable [] parseWebAppManifest(
-                JniPtr<NativePaymentManifestParserAndroid> self, String content);
+                JniPtr<NativePaymentManifestParserAndroid> self,
+                @JniType("std::string") String content);
     }
 }

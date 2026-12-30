@@ -5,6 +5,7 @@
 package org.chromium.components.payments;
 
 import org.jni_zero.JNINamespace;
+import org.jni_zero.JniType;
 import org.jni_zero.NativeMethods;
 
 import org.chromium.build.annotations.NullMarked;
@@ -209,7 +210,7 @@ public class JourneyLogger {
 
     @NativeMethods
     interface Natives {
-        long initJourneyLoggerAndroid(WebContents webContents);
+        long initJourneyLoggerAndroid(@JniType("content::WebContents*") WebContents webContents);
 
         void destroy(long nativeJourneyLoggerAndroid);
 
@@ -244,7 +245,10 @@ public class JourneyLogger {
                 boolean requestPhone,
                 boolean requestName);
 
-        void setRequestedPaymentMethods(long nativeJourneyLoggerAndroid, int[] methodTypes);
+        void setRequestedPaymentMethods(
+                long nativeJourneyLoggerAndroid,
+                @JniType("std::vector<payments::JourneyLogger::PaymentMethodCategory>")
+                        int[] methodTypes);
 
         void setCompleted(long nativeJourneyLoggerAndroid);
 

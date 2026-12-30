@@ -9,6 +9,7 @@
 
 #include <cstdint>
 #include <memory>
+#include <string>
 #include <vector>
 
 #include "components/payments/content/android/minimal_jni/PaymentRequestSpec_shared_jni.h"
@@ -60,14 +61,13 @@ class PaymentRequestSpec {
   bool IsSecurePaymentConfirmationRequested();
 
   // Returns the selected shipping option error.
-  jni_zero::ScopedJavaLocalRef<jstring> SelectedShippingOptionError(
-      JNIEnv* env);
+  std::u16string SelectedShippingOptionError();
 
   // Returns the payment details.
-  jni_zero::ScopedJavaLocalRef<JArray<int8_t>> GetPaymentDetails(JNIEnv* env);
+  std::vector<uint8_t> GetPaymentDetails();
 
   // Returns the payment options.
-  jni_zero::ScopedJavaLocalRef<JArray<int8_t>> GetPaymentOptions(JNIEnv* env);
+  std::vector<uint8_t> GetPaymentOptions();
 
   // Returns the method data.
   std::vector<std::vector<uint8_t>> GetMethodData();

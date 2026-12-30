@@ -6,6 +6,7 @@ package org.chromium.components.payments;
 
 import org.jni_zero.CalledByNative;
 import org.jni_zero.JNINamespace;
+import org.jni_zero.JniType;
 
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.payments.mojom.PaymentAddress;
@@ -25,26 +26,27 @@ public interface PaymentRequestUpdateEventListener {
      * interaction until updateWith() or onPaymentDetailsNotUpdated().
      * https://w3c.github.io/payment-request/#paymentmethodchangeevent-interface
      *
-     * @param methodName         Method name. For example, "https://google.com/pay". Should not
-     *                           be null or empty.
-     * @param stringifiedDetails JSON-serialized object. For example, {"type": "debit"}. Should
-     *                           not be null.
+     * @param methodName Method name. For example, "https://google.com/pay". Should not be null or
+     *     empty.
+     * @param stringifiedDetails JSON-serialized object. For example, {"type": "debit"}. Should not
+     *     be null.
      * @return Whether the payment state was valid.
      */
     @CalledByNative
-    boolean changePaymentMethodFromInvokedApp(String methodName, String stringifiedDetails);
+    boolean changePaymentMethodFromInvokedApp(
+            @JniType("std::string") String methodName,
+            @JniType("std::string") String stringifiedDetails);
 
     /**
      * Called to notify merchant of shipping option change. The payment app should block user
      * interaction until updateWith() or onPaymentDetailsNotUpdated().
      * https://w3c.github.io/payment-request/#dom-paymentrequestupdateevent
      *
-     * @param shippingOptionId Selected shipping option Identifier, Should not be null or
-     *                         empty.
+     * @param shippingOptionId Selected shipping option Identifier, Should not be null or empty.
      * @return Whether the payment state was valid.
      */
     @CalledByNative
-    boolean changeShippingOptionFromInvokedApp(String shippingOptionId);
+    boolean changeShippingOptionFromInvokedApp(@JniType("std::string") String shippingOptionId);
 
     /**
      * Called to notify merchant of shipping address change. The payment app should block user
