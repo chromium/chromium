@@ -492,8 +492,11 @@ void H264RateController::EstimateInterFrameQP(size_t temporal_id,
     // base layer QP + kMaxDeltaQP and kMaxQPLowestValue. Average the delta QP
     // relative to that range, scaled to kMaxDeltaQP.
     const int base_layer_qp = static_cast<int>(base_layer.curr_frame_qp());
-    const int max_delta_qp = std::max(
-        kMaxDeltaQP, static_cast<int>(kMaxQPLowestValue) - base_layer_qp);
+    const int capped_max_qp =
+        std::min(static_cast<int>(curr_layer.max_qp()),
+                 std::max(base_layer_qp + kMaxDeltaQP,
+                          static_cast<int>(kMaxQPLowestValue)));
+    const int max_delta_qp = std::max(capped_max_qp - base_layer_qp, 1);
     const int delta_qp =
         std::clamp(static_cast<int>(curr_layer.curr_frame_qp()) - base_layer_qp,
                    0, max_delta_qp);

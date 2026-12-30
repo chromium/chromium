@@ -385,12 +385,14 @@ bool D3D12VideoEncodeH265Delegate::UpdateRateControl(
     const VideoBitrateAllocation& bitrate_allocation,
     uint32_t framerate) {
   if (software_rate_controller_) {
-    if (!software_rate_controller_->UpdateRateControl(bitrate_allocation,
-                                                      framerate)) {
+    const auto effective_allocation =
+        software_rate_controller_->UpdateRateControl(bitrate_allocation,
+                                                     framerate);
+    if (!effective_allocation) {
       return false;
     }
     framerate_ = framerate;
-    bitrate_allocation_ = bitrate_allocation;
+    bitrate_allocation_ = *effective_allocation;
     return true;
   }
 

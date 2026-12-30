@@ -224,13 +224,14 @@ D3D12SoftwareRateController::D3D12SoftwareRateController(
 
 D3D12SoftwareRateController::~D3D12SoftwareRateController() = default;
 
-bool D3D12SoftwareRateController::UpdateRateControl(
+std::optional<VideoBitrateAllocation>
+D3D12SoftwareRateController::UpdateRateControl(
     const VideoBitrateAllocation& bitrate_allocation,
     uint32_t framerate) {
   const size_t num_temporal_layers = settings_.layer_settings.size();
   if (!IsSupported(bitrate_allocation.GetMode(), num_temporal_layers) ||
       bitrate_allocation.GetSumBps() == 0 || framerate == 0) {
-    return false;
+    return std::nullopt;
   }
   VideoBitrateAllocation allocation = bitrate_allocation;
   if (!settings_.fixed_delta_qp &&
@@ -239,7 +240,7 @@ bool D3D12SoftwareRateController::UpdateRateControl(
     // initialization rather than drop the update. Any other allocation that
     // lacks a layer bitrate is rejected, and the previous rate stays.
     if (!IsScalarDefaultShape(bitrate_allocation, num_temporal_layers)) {
-      return false;
+      return std::nullopt;
     }
     const bool is_vbr = allocation.GetMode() == Bitrate::Mode::kVariable;
     allocation = AllocateBitrateForDefaultEncodingWithBitrates(
@@ -250,7 +251,7 @@ bool D3D12SoftwareRateController::UpdateRateControl(
     // A total of a few bps still leaves a layer without bitrate, so the split
     // cannot satisfy the per layer mode; the caller keeps the previous rate.
     if (!HasBitrateForEveryLayer(allocation, num_temporal_layers)) {
-      return false;
+      return std::nullopt;
     }
   }
 
@@ -262,7 +263,7 @@ bool D3D12SoftwareRateController::UpdateRateControl(
         layer.hrd_buffer_size, layer.avg_bitrate, layer.peak_bitrate,
         settings_.ease_hrd_reduction);
   }
-  return true;
+  return allocation;
 }
 
 uint32_t D3D12SoftwareRateController::ComputeQp(base::TimeDelta frame_timestamp,

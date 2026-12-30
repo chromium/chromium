@@ -457,8 +457,11 @@ TEST(D3D12SoftwareRateControllerTest,
       *rate_controller_or_error.value();
   // A total of a few bps cannot give every layer a bitrate.
   EXPECT_FALSE(rate_controller.UpdateRateControl(GetAllocation(4u), 30));
-  EXPECT_TRUE(
-      rate_controller.UpdateRateControl(GetL1T3Allocation(kBitrate), 30));
+  const auto effective_allocation =
+      rate_controller.UpdateRateControl(GetL1T3Allocation(kBitrate), 30);
+  ASSERT_TRUE(effective_allocation.has_value());
+  // A complete allocation is applied as is.
+  EXPECT_EQ(*effective_allocation, GetL1T3Allocation(kBitrate));
 }
 
 TEST(D3D12SoftwareRateControllerTest,
@@ -520,8 +523,12 @@ TEST(D3D12SoftwareRateControllerTest,
   VideoBitrateAllocation allocation = GetL1T3Allocation(kBitrate);
   allocation.SetBitrate(0, 1, 0u);
   EXPECT_FALSE(rate_controller.UpdateRateControl(allocation, 30));
-  // A scalar-default allocation is still split.
-  EXPECT_TRUE(rate_controller.UpdateRateControl(GetAllocation(kBitrate), 30));
+  // A scalar-default allocation is still split, and the effective allocation
+  // is returned so callers can cache what was actually applied.
+  const auto effective_allocation =
+      rate_controller.UpdateRateControl(GetAllocation(kBitrate), 30);
+  ASSERT_TRUE(effective_allocation.has_value());
+  EXPECT_EQ(*effective_allocation, GetL1T3Allocation(kBitrate));
 }
 
 TEST(D3D12SoftwareRateControllerTest, TwoTemporalLayersUseBaseLayerQp) {

@@ -1073,6 +1073,54 @@ TEST_F(H264RateControllerTest,
 }
 
 TEST_F(H264RateControllerTest,
+       RunH264RateController3TemporalLayersCappedMaxQpTest) {
+  SetUpThreeTemporalLayers();
+  for (H264RateControllerLayerSettings& layer :
+       rate_controller_settings_.layer_settings) {
+    layer.max_qp = 35;
+  }
+  rate_controller_ =
+      std::make_unique<H264RateController>(rate_controller_settings_);
+
+  constexpr auto kFrameSizesAtQP26 =
+      std::to_array<double>({16666.0, 9428.0, 8500.0});
+  auto frame_size = [&](size_t layer, uint32_t qp) {
+    return static_cast<size_t>(kFrameSizesAtQP26[layer] *
+                               std::pow(2.0, (26.0 - qp) / 6.0));
+  };
+  constexpr int kFrameCount = 300;
+  constexpr int kWarmUpFrameCount = 30;
+  int max_top_layer_buffer_fullness = 0;
+  for (int i = 0; i < kFrameCount; ++i) {
+    const base::TimeDelta timestamp = base::Seconds(i) / kCommonFps;
+    const size_t layer = kL1T3LayerPattern[i % kL1T3LayerPattern.size()];
+    rate_controller_->temporal_layers(layer).ShrinkHRDBuffer(timestamp);
+    if (i == 0) {
+      rate_controller_->EstimateIntraFrameQP(timestamp);
+      rate_controller_->FinishIntraFrame(
+          frame_size(
+              kLayer0Index,
+              rate_controller_->temporal_layers(kLayer0Index).curr_frame_qp()),
+          timestamp);
+      continue;
+    }
+    rate_controller_->EstimateInterFrameQP(layer, timestamp);
+    rate_controller_->FinishInterFrame(
+        layer,
+        frame_size(layer,
+                   rate_controller_->temporal_layers(layer).curr_frame_qp()),
+        timestamp);
+    if (i >= kWarmUpFrameCount) {
+      std::array<int, kL1T3NumTemporalLayers> buffer_fullness_array = {};
+      rate_controller_->GetHRDBufferFullness(buffer_fullness_array, timestamp);
+      max_top_layer_buffer_fullness = std::max(
+          max_top_layer_buffer_fullness, buffer_fullness_array[kLayer2Index]);
+    }
+  }
+  EXPECT_LT(max_top_layer_buffer_fullness, 100);
+}
+
+TEST_F(H264RateControllerTest,
        RunH264RateController3TemporalLayersSteadyBitrateTest) {
   SetUpThreeTemporalLayers();
   rate_controller_ =

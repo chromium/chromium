@@ -75,11 +75,11 @@ class MEDIA_GPU_EXPORT D3D12SoftwareRateController {
       delete;
   ~D3D12SoftwareRateController();
 
-  // Applies a new bitrate and frame rate. Returns false if they cannot be
-  // used. With three temporal layers, an allocation with the whole bitrate on
-  // the base layer is split like the default allocation.
-  bool UpdateRateControl(const VideoBitrateAllocation& bitrate_allocation,
-                         uint32_t framerate);
+  // Applies a new bitrate and frame rate. Returns the effective allocation on
+  // success, or std::nullopt if the update cannot be applied.
+  std::optional<VideoBitrateAllocation> UpdateRateControl(
+      const VideoBitrateAllocation& bitrate_allocation,
+      uint32_t framerate);
 
   // Returns the QP for the next frame. `frame_timestamp` is the timestamp of
   // the input frame.
