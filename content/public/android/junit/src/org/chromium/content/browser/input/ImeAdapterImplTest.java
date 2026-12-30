@@ -744,6 +744,16 @@ public class ImeAdapterImplTest {
         verify(mImeAdapterImplJni).requestTextInputStateUpdate(anyLong());
     }
 
+    @Test
+    @EnableFeatures(ContentFeatureList.ANDROID_FORCE_TEXT_INPUT_STATE_UPDATE_UPON_FOCUS)
+    public void testRequestTextInputStateUpdate_NullInputConnectionReturnsFalse() {
+        ImeAdapterImpl adapter = new ImeAdapterImpl(mWebContentsImpl);
+        adapter.onConnectedToRenderProcess();
+
+        Assert.assertFalse(adapter.requestTextInputStateUpdate());
+        verify(mImeAdapterImplJni, never()).requestTextInputStateUpdate(anyLong());
+    }
+
     private void updateTextInputState(
             ImeAdapterImpl adapter, @TextInputType int textInputType, int nodeId) {
         adapter.updateState(

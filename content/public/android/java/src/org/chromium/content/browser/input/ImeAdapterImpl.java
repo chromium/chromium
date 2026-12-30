@@ -1166,7 +1166,7 @@ public class ImeAdapterImpl
                 && isValid()
                 && ContentFeatureMap.isEnabled(
                         ContentFeatureList.ANDROID_FORCE_TEXT_INPUT_STATE_UPDATE_UPON_FOCUS)) {
-            requestTextInputStateUpdate();
+            ImeAdapterImplJni.get().requestTextInputStateUpdate(mNativeImeAdapterAndroid);
         }
         if (mInputConnectionFactory != null) {
             mInputConnectionFactory.onViewFocusChanged(gainFocus);
@@ -1780,12 +1780,7 @@ public class ImeAdapterImpl
 
     /** Send a request to the native counterpart to give the latest text input state update. */
     boolean requestTextInputStateUpdate() {
-        if (!isValid()) return false;
-        if (mInputConnection == null
-                && !ContentFeatureMap.isEnabled(
-                        ContentFeatureList.ANDROID_FORCE_TEXT_INPUT_STATE_UPDATE_UPON_FOCUS)) {
-            return false;
-        }
+        if (!isValid() || mInputConnection == null) return false;
         return ImeAdapterImplJni.get().requestTextInputStateUpdate(mNativeImeAdapterAndroid);
     }
 
