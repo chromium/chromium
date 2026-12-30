@@ -43,9 +43,6 @@ gpu::SharedImageManager* TestOutputSurfaceProvider::GetSharedImageManager() {
   return nullptr;
 }
 
-gpu::SyncPointManager* TestOutputSurfaceProvider::GetSyncPointManager() {
-  return nullptr;
-}
 gpu::Scheduler* TestOutputSurfaceProvider::GetGpuScheduler() {
   return nullptr;
 }

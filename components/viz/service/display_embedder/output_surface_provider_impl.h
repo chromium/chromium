@@ -57,7 +57,6 @@ class VIZ_SERVICE_EXPORT OutputSurfaceProviderImpl
       const DebugRendererSettings* debug_settings) override;
 
   gpu::SharedImageManager* GetSharedImageManager() override;
-  gpu::SyncPointManager* GetSyncPointManager() override;
   gpu::Scheduler* GetGpuScheduler() override;
 
  private:

@@ -176,10 +176,6 @@ gpu::SharedImageManager* OutputSurfaceProviderImpl::GetSharedImageManager() {
   return gpu_service_impl_->shared_image_manager();
 }
 
-gpu::SyncPointManager* OutputSurfaceProviderImpl::GetSyncPointManager() {
-  return gpu_service_impl_->sync_point_manager();
-}
-
 gpu::Scheduler* OutputSurfaceProviderImpl::GetGpuScheduler() {
   return gpu_service_impl_->gpu_scheduler();
 }

@@ -13,7 +13,6 @@
 #include "build/build_config.h"
 #include "components/viz/service/gl/gpu_service_impl.h"
 #include "gpu/command_buffer/service/command_buffer_task_executor.h"
-#include "gpu/command_buffer/service/dawn_context_provider.h"
 #include "gpu/command_buffer/service/gpu_task_scheduler_helper.h"
 #include "gpu/command_buffer/service/scheduler.h"
 #include "gpu/command_buffer/service/scheduler_sequence.h"
@@ -74,11 +73,6 @@ SkiaOutputSurfaceDependencyImpl::GetVulkanContextProvider() {
         ->vulkan_context_provider();
   }
   return gpu_service_impl_->vulkan_context_provider();
-}
-
-gpu::DawnContextProvider*
-SkiaOutputSurfaceDependencyImpl::GetDawnContextProvider() {
-  return gpu_service_impl_->dawn_context_provider();
 }
 
 const gpu::GpuPreferences& SkiaOutputSurfaceDependencyImpl::GetGpuPreferences()
