@@ -19,6 +19,10 @@
 #include "base/test/task_environment.h"
 #include "build/build_config.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "ui/base/cursor/cursor.h"
+#include "ui/base/dragdrop/drag_drop_types.h"
+#include "ui/base/dragdrop/mojom/drag_drop_types.mojom.h"
+#include "ui/base/dragdrop/os_exchange_data.h"
 #include "ui/base/hit_test.h"
 #include "ui/base/x/x11_pointer_grab.h"
 #include "ui/base/x/x11_util.h"
@@ -31,12 +35,14 @@
 #include "ui/gfx/x/connection.h"
 #include "ui/gfx/x/event.h"
 #include "ui/gfx/x/event_observer.h"
+#include "ui/ozone/platform/x11/os_exchange_data_provider_x11.h"
 #include "ui/ozone/platform/x11/x11_window.h"
 #include "ui/ozone/platform/x11/x11_window_manager.h"
 #include "ui/ozone/test/mock_platform_window_delegate.h"
 #include "ui/platform_window/extensions/x11_extension_delegate.h"
 #include "ui/platform_window/platform_window_delegate.h"
 #include "ui/platform_window/platform_window_init_properties.h"
+#include "ui/platform_window/wm/wm_drag_handler.h"
 #include "ui/platform_window/wm/wm_move_loop_handler.h"
 #include "ui/platform_window/wm/wm_move_resize_handler.h"
 
@@ -739,15 +745,36 @@ struct ReceivedTouch {
 };
 
 // Dispatches an XI2 touch event of `evtype` for `tracking_id`, reported
-// relative to `event_window`.
-void DispatchTouch(int evtype, int tracking_id, x11::Window event_window) {
+// relative to `event_window` at `location`.
+void DispatchTouch(int evtype,
+                   int tracking_id,
+                   x11::Window event_window,
+                   const gfx::Point& location = gfx::Point(100, 100)) {
   ScopedXI2Event xi_event;
-  xi_event.InitTouchEvent(kTouchDeviceId, evtype, tracking_id,
-                          gfx::Point(100, 100), {});
+  xi_event.InitTouchEvent(kTouchDeviceId, evtype, tracking_id, location, {});
   x11::Event* event = xi_event;
-  event->As<x11::Input::DeviceEvent>()->event = event_window;
+  auto* device_event = event->As<x11::Input::DeviceEvent>();
+  device_event->event = event_window;
+  device_event->root_x = static_cast<x11::Input::Fp1616>(location.x() << 16);
+  device_event->root_y = static_cast<x11::Input::Fp1616>(location.y() << 16);
   x11::Connection::Get()->DispatchEvent(*event);
 }
+
+class RecordingDragLocationDelegate : public WmDragHandler::LocationDelegate {
+ public:
+  void OnDragLocationChanged(const gfx::Point& screen_point_px) override {
+    locations_.push_back(screen_point_px);
+  }
+  void OnDragOperationChanged(mojom::DragOperation operation) override {}
+  std::optional<gfx::AcceleratedWidget> GetDragWidget() override {
+    return std::nullopt;
+  }
+
+  const std::vector<gfx::Point>& locations() const { return locations_; }
+
+ private:
+  std::vector<gfx::Point> locations_;
+};
 
 // Stores the button of a _NET_WM_MOVERESIZE message for `window`.
 class MoveResizeObserver : public x11::EventObserver {
@@ -1024,6 +1051,71 @@ TEST_F(X11WindowOzoneTest, CloseWithCaptureReleasesPointerGrab) {
   ASSERT_TRUE(base::test::RunUntil([&]() { return is_viewable(widget_2); }));
   EXPECT_TRUE(capture_with_grab(*window_2, widget_2));
   window_2->ReleaseCapture();
+}
+
+TEST_F(X11WindowOzoneTouchTest, TouchDragIgnoresOtherTouches) {
+  window_->SetCapture();
+  DispatchTouch(x11::Input::DeviceEvent::TouchBegin, 10, xwindow(),
+                gfx::Point(100, 100));
+  DispatchTouch(x11::Input::DeviceEvent::TouchBegin, 11, xwindow(),
+                gfx::Point(200, 200));
+  ASSERT_EQ((std::vector<ReceivedTouch>{{EventType::kTouchPressed, 0},
+                                        {EventType::kTouchPressed, 1}}),
+            received_touches_);
+  received_touches_.clear();
+
+  OSExchangeData data(std::make_unique<OSExchangeDataProviderX11>());
+  RecordingDragLocationDelegate location_delegate;
+  bool drag_started = false;
+  bool drag_finished = false;
+
+  // A touch drag without a touch id is rejected without starting.
+  EXPECT_FALSE(GetWmDragHandler(*window_)->StartDrag(
+      data, DragDropTypes::DRAG_COPY, mojom::DragEventSource::kTouch,
+      /*touch_id=*/std::nullopt, {},
+      /*can_grab_pointer=*/false,
+      base::BindLambdaForTesting([&]() { drag_started = true; }),
+      base::BindLambdaForTesting(
+          [&](mojom::DragOperation) { drag_finished = true; }),
+      &location_delegate));
+  EXPECT_FALSE(drag_started);
+  EXPECT_FALSE(drag_finished);
+
+  base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
+      FROM_HERE, base::BindLambdaForTesting([&]() {
+        // Movement and release of touch 1 must not steer or end a drag started
+        // for touch 0.
+        DispatchTouch(x11::Input::DeviceEvent::TouchUpdate, 11, xwindow(),
+                      gfx::Point(250, 250));
+        DispatchTouch(x11::Input::DeviceEvent::TouchEnd, 11, xwindow(),
+                      gfx::Point(250, 250));
+        EXPECT_FALSE(drag_finished);
+        EXPECT_TRUE(location_delegate.locations().empty());
+
+        // Movement and release of touch 0 drive and finish the drag.
+        DispatchTouch(x11::Input::DeviceEvent::TouchUpdate, 10, xwindow(),
+                      gfx::Point(140, 150));
+        DispatchTouch(x11::Input::DeviceEvent::TouchEnd, 10, xwindow(),
+                      gfx::Point(140, 150));
+      }));
+
+  GetWmDragHandler(*window_)->StartDrag(
+      data, DragDropTypes::DRAG_COPY, mojom::DragEventSource::kTouch,
+      /*touch_id=*/0, {},
+      /*can_grab_pointer=*/false,
+      base::BindLambdaForTesting([&]() { drag_started = true; }),
+      base::BindLambdaForTesting(
+          [&](mojom::DragOperation) { drag_finished = true; }),
+      &location_delegate);
+
+  EXPECT_TRUE(drag_started);
+  EXPECT_TRUE(drag_finished);
+  EXPECT_EQ((std::vector<gfx::Point>{gfx::Point(140, 150)}),
+            location_delegate.locations());
+  EXPECT_EQ((std::vector<ReceivedTouch>{{EventType::kTouchCancelled, 1},
+                                        {EventType::kTouchCancelled, 0}}),
+            received_touches_);
+  window_->ReleaseCapture();
 }
 
 }  // namespace ui

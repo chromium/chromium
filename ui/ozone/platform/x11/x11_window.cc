@@ -1943,6 +1943,10 @@ bool X11Window::StartDrag(
   CHECK(drag_drop_client_, base::NotFatalUntil::M163);
   CHECK(!drag_location_delegate_, base::NotFatalUntil::M163);
 
+  if (source == mojom::DragEventSource::kTouch && !touch_id) {
+    return false;
+  }
+
   drag_finished_callback_ = std::move(drag_finished_callback);
   drag_location_delegate_ = location_delegate;
   drag_drop_client_->InitDrag(operations, &data);
@@ -1950,6 +1954,14 @@ bool X11Window::StartDrag(
   notified_enter_ = false;
 
   auto drag_loop = std::make_unique<X11WholeScreenMoveLoop>(this);
+  switch (source) {
+    case mojom::DragEventSource::kMouse:
+      drag_loop->RestrictToMouse();
+      break;
+    case mojom::DragEventSource::kTouch:
+      drag_loop->RestrictToTouch(*touch_id);
+      break;
+  }
   X11WholeScreenMoveLoop* const whole_screen_drag_loop = drag_loop.get();
   drag_loop_ = std::move(drag_loop);
 

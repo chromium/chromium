@@ -8,6 +8,7 @@
 #include <stdint.h>
 
 #include <memory>
+#include <optional>
 #include <vector>
 
 #include "base/component_export.h"
@@ -55,6 +56,15 @@ class COMPONENT_EXPORT(UI_BASE_X) X11WholeScreenMoveLoop
                    base::OnceClosure started_callback) override;
   void UpdateCursor(scoped_refptr<ui::X11Cursor> cursor) override;
   void EndMoveLoop() override;
+
+  // Restricts this loop to mouse drag input. Touch events are ignored, though
+  // ended touch sequences are still recorded in `consumed_touches_`.
+  void RestrictToMouse();
+
+  // Restricts this loop to touch input from `touch_id`. Mouse events and other
+  // touch sequences are ignored, though ended touch sequences are still
+  // recorded in `consumed_touches_`.
+  void RestrictToTouch(PointerId touch_id);
 
   // Returns and clears the ids of the touch sequences whose release or cancel
   // was consumed by the last loop, so it never reached the window the touch
@@ -112,6 +122,18 @@ class COMPONENT_EXPORT(UI_BASE_X) X11WholeScreenMoveLoop
   // Ids of the touch sequences whose release or cancel was consumed by the
   // loop.
   std::vector<PointerId> consumed_touches_;
+
+  enum class InputMode {
+    kAny,
+    kMouse,
+    kTouch,
+  };
+  InputMode input_mode_ = InputMode::kAny;
+  // Configured bound touch id when `input_mode_` is kTouch.
+  std::optional<PointerId> bound_touch_id_;
+  // Active bound touch id for the current RunMoveLoop(); cleared once that
+  // touch ends so a later touch reusing the same slot cannot drive the drag.
+  std::optional<PointerId> active_touch_id_;
 
   base::WeakPtrFactory<X11WholeScreenMoveLoop> weak_factory_{this};
 };

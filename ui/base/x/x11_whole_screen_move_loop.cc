@@ -92,8 +92,16 @@ uint32_t X11WholeScreenMoveLoop::DispatchEvent(const ui::PlatformEvent& event) {
   }
 
   switch (event->type()) {
+    case ui::EventType::kMousePressed:
+      if (input_mode_ == InputMode::kTouch) {
+        return ui::POST_DISPATCH_NONE;
+      }
+      break;
     case ui::EventType::kMouseMoved:
     case ui::EventType::kMouseDragged: {
+      if (input_mode_ == InputMode::kTouch) {
+        return ui::POST_DISPATCH_NONE;
+      }
       auto& current_xevent = *x11::Connection::Get()->dispatching_event();
       x11::Event last_xevent;
       std::unique_ptr<ui::Event> last_motion;
@@ -110,6 +118,9 @@ uint32_t X11WholeScreenMoveLoop::DispatchEvent(const ui::PlatformEvent& event) {
       return ui::POST_DISPATCH_NONE;
     }
     case ui::EventType::kMouseReleased: {
+      if (input_mode_ == InputMode::kTouch) {
+        return ui::POST_DISPATCH_NONE;
+      }
       if (event->AsMouseEvent()->IsLeftMouseButton()) {
         // Assume that drags are being done with the left mouse button. Only
         // break the drag if the left mouse button was released.
@@ -124,10 +135,23 @@ uint32_t X11WholeScreenMoveLoop::DispatchEvent(const ui::PlatformEvent& event) {
       }
       return ui::POST_DISPATCH_NONE;
     }
+    case ui::EventType::kTouchPressed:
+      if (input_mode_ != InputMode::kAny) {
+        return ui::POST_DISPATCH_NONE;
+      }
+      break;
     case ui::EventType::kTouchMoved: {
+      if (input_mode_ == InputMode::kMouse) {
+        return ui::POST_DISPATCH_NONE;
+      }
+      const auto* touch_event = event->AsTouchEvent();
+      if (input_mode_ == InputMode::kTouch &&
+          (!active_touch_id_ ||
+           touch_event->pointer_details().id != *active_touch_id_)) {
+        return ui::POST_DISPATCH_NONE;
+      }
       // XDND is pointer-based; synthesize pointer motion from the active touch
       // point so touch drags continue to send XdndPosition updates.
-      const auto* touch_event = event->AsTouchEvent();
       delegate_->OnMouseMovement(touch_event->root_location(),
                                  touch_event->flags(),
                                  touch_event->time_stamp());
@@ -137,7 +161,22 @@ uint32_t X11WholeScreenMoveLoop::DispatchEvent(const ui::PlatformEvent& event) {
     case ui::EventType::kTouchCancelled: {
       // The touch sequence ends here without reaching its window. Remember it
       // so the owner can end it once the loop returns.
-      consumed_touches_.push_back(event->AsTouchEvent()->pointer_details().id);
+      const PointerId id = event->AsTouchEvent()->pointer_details().id;
+      consumed_touches_.push_back(id);
+      if (input_mode_ == InputMode::kMouse) {
+        return ui::POST_DISPATCH_NONE;
+      }
+      if (input_mode_ == InputMode::kTouch) {
+        if (!active_touch_id_ || id != *active_touch_id_) {
+          return ui::POST_DISPATCH_NONE;
+        }
+        active_touch_id_.reset();
+        if (event->type() == ui::EventType::kTouchCancelled) {
+          canceled_ = true;
+          EndMoveLoop();
+          return ui::POST_DISPATCH_NONE;
+        }
+      }
       delegate_->OnMouseReleased();
       return ui::POST_DISPATCH_NONE;
     }
@@ -201,6 +240,7 @@ bool X11WholeScreenMoveLoop::RunMoveLoop(
   in_move_loop_ = true;
   canceled_ = false;
   consumed_touches_.clear();
+  active_touch_id_ = bound_touch_id_;
   base::RunLoop run_loop(base::RunLoop::Type::kNestableTasksAllowed);
   quit_closure_ = run_loop.QuitClosure();
   run_loop.Run();
@@ -217,6 +257,18 @@ void X11WholeScreenMoveLoop::UpdateCursor(scoped_refptr<ui::X11Cursor> cursor) {
   if (in_move_loop_) {
     ui::ChangeActivePointerGrabCursor(cursor);
   }
+}
+
+void X11WholeScreenMoveLoop::RestrictToMouse() {
+  CHECK(!in_move_loop_);
+  input_mode_ = InputMode::kMouse;
+  bound_touch_id_.reset();
+}
+
+void X11WholeScreenMoveLoop::RestrictToTouch(PointerId touch_id) {
+  CHECK(!in_move_loop_);
+  input_mode_ = InputMode::kTouch;
+  bound_touch_id_ = touch_id;
 }
 
 std::vector<PointerId> X11WholeScreenMoveLoop::TakeConsumedTouches() {

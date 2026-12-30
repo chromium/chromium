@@ -140,4 +140,140 @@ TEST(X11WholeScreenMoveLoopTest, ReportsConsumedTouchRelease) {
   EXPECT_FALSE(move_loop.grabbed_pointer());
 }
 
+namespace {
+
+class RecordingMoveLoopDelegate : public X11MoveLoopDelegate {
+ public:
+  void OnMouseMovement(const gfx::Point& screen_point,
+                       int flags,
+                       base::TimeTicks event_time) override {
+    movements_.push_back(screen_point);
+  }
+  void OnMouseReleased() override { ++release_count_; }
+  void OnMoveLoopEnded() override {}
+
+  const std::vector<gfx::Point>& movements() const { return movements_; }
+  int release_count() const { return release_count_; }
+
+ private:
+  std::vector<gfx::Point> movements_;
+  int release_count_ = 0;
+};
+
+}  // namespace
+
+// Other touch sequences are covered end to end by
+// X11WindowOzoneTouchTest.TouchDragIgnoresOtherTouches.
+TEST(X11WholeScreenMoveLoopTest,
+     TouchDragDisarmsAfterReleaseAndCancelsOnTouchCancelled) {
+  base::test::SingleThreadTaskEnvironment task_environment(
+      base::test::SingleThreadTaskEnvironment::MainThreadType::UI);
+  TestPlatformEventSource event_source;
+
+  // Mouse input is ignored, and after the bound touch is released a new
+  // sequence reusing its id is ignored too.
+  {
+    RecordingMoveLoopDelegate delegate;
+    X11WholeScreenMoveLoop move_loop(&delegate);
+    move_loop.RestrictToTouch(/*touch_id=*/2);
+
+    base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
+        FROM_HERE, base::BindLambdaForTesting([&]() {
+          const base::TimeTicks now = base::TimeTicks::Now();
+          MouseEvent mouse_release(EventType::kMouseReleased, gfx::Point(8, 8),
+                                   gfx::Point(8, 8), now, EF_LEFT_MOUSE_BUTTON,
+                                   EF_LEFT_MOUSE_BUTTON);
+          EXPECT_EQ(static_cast<uint32_t>(POST_DISPATCH_NONE),
+                    move_loop.DispatchEvent(&mouse_release));
+          EXPECT_EQ(0, delegate.release_count());
+          TouchEvent bound_release(EventType::kTouchReleased,
+                                   gfx::PointF(12, 34), gfx::PointF(12, 34),
+                                   now,
+                                   PointerDetails(EventPointerType::kTouch, 2));
+          TouchEvent reused_move(EventType::kTouchMoved, gfx::PointF(99, 99),
+                                 gfx::PointF(99, 99), now,
+                                 PointerDetails(EventPointerType::kTouch, 2));
+          TouchEvent reused_release(
+              EventType::kTouchReleased, gfx::PointF(99, 99),
+              gfx::PointF(99, 99), now,
+              PointerDetails(EventPointerType::kTouch, 2));
+          move_loop.DispatchEvent(&bound_release);
+          move_loop.DispatchEvent(&reused_move);
+          move_loop.DispatchEvent(&reused_release);
+          move_loop.EndMoveLoop();
+        }));
+
+    EXPECT_TRUE(move_loop.RunMoveLoop(/*can_grab_pointer=*/false, nullptr,
+                                      nullptr, base::DoNothing()));
+    EXPECT_TRUE(delegate.movements().empty());
+    EXPECT_EQ(1, delegate.release_count());
+    EXPECT_EQ((std::vector<PointerId>{2, 2}), move_loop.TakeConsumedTouches());
+  }
+
+  // Cancelling the bound touch cancels the move loop rather than dropping.
+  {
+    RecordingMoveLoopDelegate delegate;
+    X11WholeScreenMoveLoop move_loop(&delegate);
+    move_loop.RestrictToTouch(/*touch_id=*/3);
+
+    base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
+        FROM_HERE, base::BindLambdaForTesting([&]() {
+          TouchEvent cancel(EventType::kTouchCancelled, gfx::PointF(10, 20),
+                            gfx::PointF(10, 20), base::TimeTicks::Now(),
+                            PointerDetails(EventPointerType::kTouch, 3));
+          EXPECT_EQ(static_cast<uint32_t>(POST_DISPATCH_NONE),
+                    move_loop.DispatchEvent(&cancel));
+        }));
+
+    EXPECT_FALSE(move_loop.RunMoveLoop(/*can_grab_pointer=*/false, nullptr,
+                                       nullptr, base::DoNothing()));
+    EXPECT_EQ(0, delegate.release_count());
+    EXPECT_EQ((std::vector<PointerId>{3}), move_loop.TakeConsumedTouches());
+  }
+}
+
+TEST(X11WholeScreenMoveLoopTest, MouseDragIgnoresTouchEvents) {
+  base::test::SingleThreadTaskEnvironment task_environment(
+      base::test::SingleThreadTaskEnvironment::MainThreadType::UI);
+  TestPlatformEventSource event_source;
+
+  RecordingMoveLoopDelegate delegate;
+  X11WholeScreenMoveLoop move_loop(&delegate);
+  move_loop.RestrictToMouse();
+
+  base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
+      FROM_HERE, base::BindLambdaForTesting([&]() {
+        const base::TimeTicks now = base::TimeTicks::Now();
+        TouchEvent press(EventType::kTouchPressed, gfx::PointF(5, 5),
+                         gfx::PointF(5, 5), now,
+                         PointerDetails(EventPointerType::kTouch, 1));
+        TouchEvent move(EventType::kTouchMoved, gfx::PointF(6, 6),
+                        gfx::PointF(6, 6), now,
+                        PointerDetails(EventPointerType::kTouch, 1));
+        TouchEvent release(EventType::kTouchReleased, gfx::PointF(6, 6),
+                           gfx::PointF(6, 6), now,
+                           PointerDetails(EventPointerType::kTouch, 1));
+        EXPECT_EQ(static_cast<uint32_t>(POST_DISPATCH_NONE),
+                  move_loop.DispatchEvent(&press));
+        EXPECT_EQ(static_cast<uint32_t>(POST_DISPATCH_NONE),
+                  move_loop.DispatchEvent(&move));
+        EXPECT_EQ(static_cast<uint32_t>(POST_DISPATCH_NONE),
+                  move_loop.DispatchEvent(&release));
+        EXPECT_TRUE(delegate.movements().empty());
+        EXPECT_EQ(0, delegate.release_count());
+
+        MouseEvent mouse_release(EventType::kMouseReleased, gfx::Point(15, 25),
+                                 gfx::Point(15, 25), now, EF_LEFT_MOUSE_BUTTON,
+                                 EF_LEFT_MOUSE_BUTTON);
+        EXPECT_EQ(static_cast<uint32_t>(POST_DISPATCH_PERFORM_DEFAULT),
+                  move_loop.DispatchEvent(&mouse_release));
+        move_loop.EndMoveLoop();
+      }));
+
+  EXPECT_TRUE(move_loop.RunMoveLoop(/*can_grab_pointer=*/false, nullptr,
+                                    nullptr, base::DoNothing()));
+  EXPECT_EQ(1, delegate.release_count());
+  EXPECT_EQ((std::vector<PointerId>{1}), move_loop.TakeConsumedTouches());
+}
+
 }  // namespace ui
