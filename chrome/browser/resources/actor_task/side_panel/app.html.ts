@@ -28,7 +28,9 @@ export function getHtml(this: ActorTaskAppElement) {
     ` : ''}
     ${this.promptRequest_ ? html`
       <actor-task-prompt-card .request="${this.promptRequest_}"
+          .replyDraft="${this.getReplyDraft_()}"
           ?disabled="${this.isPromptSubmitted_()}"
+          @reply-draft-changed="${this.onReplyDraftChanged_}"
           @answer-request="${this.onAnswerRequest_}">
       </actor-task-prompt-card>
     ` : ''}

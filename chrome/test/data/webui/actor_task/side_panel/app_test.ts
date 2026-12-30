@@ -628,30 +628,178 @@ suite('ActorTaskSidePanelAppTest', () => {
         assertEquals(1, taskListHandler.getCallCount('answerUserRequest'));
       });
 
-  test(
-      'hides confirmation card for passive, multi-option, or non-confirmation',
-      async () => {
-        const hiddenCases: UserRequest[] = [
-          createUserRequest({id: 0}),
-          createUserRequest({id: 1, options: ['Option A']}),
-          createUserRequest({id: 2, kind: UserRequestKind.kSignIn}),
-          createUserRequest({id: 3, kind: UserRequestKind.kReply}),
-          createUserRequest({id: 4, kind: UserRequestKind.kActOnPage}),
-          createUserRequest({id: 5, kind: UserRequestKind.kOther}),
-        ];
+  test('renders sign-in option card and forwards selection', async () => {
+    taskListRemote.onTasksSnapshot([createTask({
+      id: 8,
+      lifecycle: Lifecycle.kNeedsUser,
+      userRequest: createUserRequest({
+        id: 21,
+        kind: UserRequestKind.kSignIn,
+        title: 'Sign in',
+        options: ['alex@example.com', 'alex.work@example.com'],
+      }),
+    })]);
+    await taskListRemote.$.flushForTesting();
+    await microtasksFinished();
 
-        for (const userRequest of hiddenCases) {
-          taskListRemote.onTasksSnapshot([createTask({
-            id: 1,
+    const card = app.shadowRoot.querySelector<ActorTaskPromptCardElement>(
+        'actor-task-prompt-card');
+    assertTrue(!!card);
+
+    const optionButtons = Array.from(
+        card.shadowRoot.querySelectorAll<HTMLButtonElement>('.option-button'));
+    assertEquals(2, optionButtons.length);
+    optionButtons[1]!.click();
+
+    const [taskId, response] =
+        await taskListHandler.whenCalled('answerUserRequest');
+    assertEquals(8, taskId);
+    assertDeepEquals(
+        {
+          requestId: 21,
+          data: {signIn: {approval: {selectedOptionIndex: 1}}},
+        },
+        response);
+  });
+
+  test('renders reply prompt card and forwards free-text answer', async () => {
+    taskListRemote.onTasksSnapshot([createTask({
+      id: 8,
+      lifecycle: Lifecycle.kNeedsUser,
+      userRequest: createUserRequest({
+        id: 22,
+        kind: UserRequestKind.kReply,
+        title: 'Address',
+        options: ['Home'],
+        allowsFreeText: true,
+      }),
+    })]);
+    await taskListRemote.$.flushForTesting();
+    await microtasksFinished();
+
+    const card = app.shadowRoot.querySelector<ActorTaskPromptCardElement>(
+        'actor-task-prompt-card');
+    assertTrue(!!card);
+    const input =
+        card.shadowRoot.querySelector<HTMLInputElement>('#replyInput');
+    assertTrue(!!input);
+    input.value = 'Side gate';
+    input.dispatchEvent(new Event('input'));
+    await microtasksFinished();
+    card.shadowRoot.querySelector<HTMLButtonElement>(
+                       '#sendReplyButton')!.click();
+
+    const [taskId, response] =
+        await taskListHandler.whenCalled('answerUserRequest');
+    assertEquals(8, taskId);
+    assertDeepEquals(
+        {
+          requestId: 22,
+          data: {reply: {payload: {replyText: 'Side gate'}}},
+        },
+        response);
+  });
+
+  test(
+      'preserves reply draft across task switch unmount and remount',
+      async () => {
+        taskListRemote.onTasksSnapshot([
+          createTask({
+            id: 8,
             lifecycle: Lifecycle.kNeedsUser,
-            userRequest,
-          })]);
-          await taskListRemote.$.flushForTesting();
-          await microtasksFinished();
-          assertEquals(
-              null, app.shadowRoot.querySelector('actor-task-prompt-card'));
-        }
+            userRequest: createUserRequest({
+              id: 23,
+              kind: UserRequestKind.kReply,
+              allowsFreeText: true,
+            }),
+          }),
+          createTask({id: 9, lifecycle: Lifecycle.kRunning}),
+        ]);
+        sidePanelRemote.onSelectedTaskChanged(8);
+        await taskListRemote.$.flushForTesting();
+        await sidePanelRemote.$.flushForTesting();
+        await microtasksFinished();
+
+        let card = app.shadowRoot.querySelector<ActorTaskPromptCardElement>(
+            'actor-task-prompt-card');
+        assertTrue(!!card);
+        let input =
+            card.shadowRoot.querySelector<HTMLInputElement>('#replyInput');
+        assertTrue(!!input);
+        input.value = 'Draft reply';
+        input.dispatchEvent(new Event('input'));
+        await microtasksFinished();
+
+        // Switch away to a running task (unmounts the prompt card) and back.
+        sidePanelRemote.onSelectedTaskChanged(9);
+        await sidePanelRemote.$.flushForTesting();
+        await microtasksFinished();
+        assertEquals(
+            null, app.shadowRoot.querySelector('actor-task-prompt-card'));
+
+        sidePanelRemote.onSelectedTaskChanged(8);
+        await sidePanelRemote.$.flushForTesting();
+        await microtasksFinished();
+        card = app.shadowRoot.querySelector<ActorTaskPromptCardElement>(
+            'actor-task-prompt-card');
+        assertTrue(!!card);
+        input = card.shadowRoot.querySelector<HTMLInputElement>('#replyInput');
+        assertTrue(!!input);
+        assertEquals('Draft reply', input.value);
+
+        // Once the prompt clears, a future task reuse starts with an empty
+        // draft.
+        taskListRemote.onTaskUpdated(createTask({
+          id: 8,
+          lifecycle: Lifecycle.kRunning,
+          userRequest: null,
+        }));
+        await taskListRemote.$.flushForTesting();
+        await microtasksFinished();
+        taskListRemote.onTaskUpdated(createTask({
+          id: 8,
+          lifecycle: Lifecycle.kNeedsUser,
+          userRequest: createUserRequest({
+            id: 23,
+            kind: UserRequestKind.kReply,
+            allowsFreeText: true,
+          }),
+        }));
+        await taskListRemote.$.flushForTesting();
+        await microtasksFinished();
+        card = app.shadowRoot.querySelector<ActorTaskPromptCardElement>(
+            'actor-task-prompt-card');
+        assertTrue(!!card);
+        input = card.shadowRoot.querySelector<HTMLInputElement>('#replyInput');
+        assertTrue(!!input);
+        assertEquals('', input.value);
       });
+
+  test('hides prompt card for passive or non-answerable requests', async () => {
+    const hiddenCases: UserRequest[] = [
+      createUserRequest({id: 0}),
+      createUserRequest({
+        id: 1,
+        kind: UserRequestKind.kReply,
+        options: [],
+        allowsFreeText: false,
+      }),
+      createUserRequest({id: 2, kind: UserRequestKind.kActOnPage}),
+      createUserRequest({id: 3, kind: UserRequestKind.kOther}),
+    ];
+
+    for (const userRequest of hiddenCases) {
+      taskListRemote.onTasksSnapshot([createTask({
+        id: 1,
+        lifecycle: Lifecycle.kNeedsUser,
+        userRequest,
+      })]);
+      await taskListRemote.$.flushForTesting();
+      await microtasksFinished();
+      assertEquals(
+          null, app.shadowRoot.querySelector('actor-task-prompt-card'));
+    }
+  });
 
   test('unregisters listeners on disconnect', async () => {
     taskListRemote.onTasksSnapshot([

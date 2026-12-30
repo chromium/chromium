@@ -50,10 +50,76 @@
   margin-top: 16px;
 }
 
+#options {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
 #actions cr-button {
   height: auto;
   min-height: 36px;
   overflow-wrap: anywhere;
   text-align: center;
   width: 100%;
+}
+
+#replyForm {
+  align-items: center;
+  background: var(--color-sys-surface);
+  border: 1px solid var(--color-sys-tonal-outline);
+  border-radius: 22px;
+  box-sizing: border-box;
+  display: flex;
+  gap: 4px;
+  height: 44px;
+  padding-block: 0;
+  padding-inline: 16px 4px;
+}
+
+#replyForm:focus-within {
+  border-color: var(--color-sys-primary);
+}
+
+#replyForm[data-invalid] {
+  border-color: var(--color-sys-error);
+}
+
+#replyInput:disabled {
+  opacity: var(--cr-disabled-opacity);
+}
+
+@media (forced-colors: active) {
+  #replyForm:focus-within {
+    outline: var(--cr-focus-outline-hcm);
+    outline-offset: 2px;
+  }
+}
+
+#sendReplyButton {
+  --cr-icon-button-fill-color: var(--color-sys-on-surface);
+  margin: 0;
+}
+
+#replyInput {
+  background: transparent;
+  border: none;
+  color: var(--color-sys-on-surface);
+  flex: 1;
+  font-family: inherit;
+  font-size: 13px;
+  line-height: 20px;
+  min-width: 0;
+  outline: none;
+}
+
+#replyInput::placeholder {
+  color: var(--color-sys-on-surface-subtle);
+}
+
+#replyError {
+  color: var(--color-sys-error);
+  font-size: 12px;
+  line-height: 16px;
+  margin: 0;
 }

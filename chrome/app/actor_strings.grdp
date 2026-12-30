@@ -296,4 +296,25 @@
   <message name="IDS_SIDE_PANEL_ACTOR_TASK_PROMPT_CONFIRM_DECLINE" desc="Placeholder label for the decline button on a confirmation prompt card in the actor task side panel." translateable="false">
     Decline
   </message>
+  <message name="IDS_SIDE_PANEL_ACTOR_TASK_PROMPT_SIGN_IN_TITLE" desc="Placeholder default heading on a sign-in prompt card in the actor task side panel when the task does not provide a title." translateable="false">
+    Sign in required
+  </message>
+  <message name="IDS_SIDE_PANEL_ACTOR_TASK_PROMPT_SIGN_IN_APPROVE" desc="Placeholder label for the approve button on a sign-in prompt card without discrete account choices in the actor task side panel." translateable="false">
+    Continue
+  </message>
+  <message name="IDS_SIDE_PANEL_ACTOR_TASK_PROMPT_REPLY_TITLE" desc="Placeholder default heading on a reply prompt card in the actor task side panel when the task does not provide a title." translateable="false">
+    Reply needed
+  </message>
+  <message name="IDS_SIDE_PANEL_ACTOR_TASK_PROMPT_REPLY_PLACEHOLDER" desc="Placeholder text inside the free-text reply input on a reply prompt card in the actor task side panel." translateable="false">
+    Type a reply
+  </message>
+  <message name="IDS_SIDE_PANEL_ACTOR_TASK_PROMPT_REPLY_SEND" desc="Placeholder tooltip and accessible label for the send button on the free-text reply input in the actor task side panel." translateable="false">
+    Send reply
+  </message>
+  <message name="IDS_SIDE_PANEL_ACTOR_TASK_PROMPT_REPLY_DISMISS" desc="Placeholder label for the dismiss button on a reply prompt card in the actor task side panel." translateable="false">
+    Dismiss
+  </message>
+  <message name="IDS_SIDE_PANEL_ACTOR_TASK_PROMPT_REPLY_TOO_LONG" desc="Placeholder validation message shown when the user's free-text reply exceeds the maximum allowed UTF-8 byte length." translateable="false">
+    Reply is too long
+  </message>
 </grit-part>

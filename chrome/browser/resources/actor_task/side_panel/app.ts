@@ -66,6 +66,7 @@ export class ActorTaskAppElement extends CrLitElement {
   private tasks_: Task[] = [];
   private selectedTaskId_: number|null = null;
   private submittedRequestIds_: Set<number> = new Set();
+  private replyDrafts_: Map<number, string> = new Map();
 
   private sidePanelRouter_: PageCallbackRouter|null = null;
   private sidePanelListenerIds_: number[] = [];
@@ -149,9 +150,9 @@ export class ActorTaskAppElement extends CrLitElement {
         nextTask.userRequest :
         null;
 
-    // Prune answered IDs that are no longer active on any task so the set
-    // stays bounded while preserving disabled state across card unmounts.
-    if (this.submittedRequestIds_.size > 0) {
+    // Prune answered IDs and reply drafts that are no longer active on any
+    // task so state stays bounded while surviving card unmounts.
+    if (this.submittedRequestIds_.size > 0 || this.replyDrafts_.size > 0) {
       const activeIds = new Set<number>();
       for (const task of this.tasks_) {
         if (task.userRequest && task.userRequest.id !== 0) {
@@ -161,6 +162,11 @@ export class ActorTaskAppElement extends CrLitElement {
       for (const id of this.submittedRequestIds_) {
         if (!activeIds.has(id)) {
           this.submittedRequestIds_.delete(id);
+        }
+      }
+      for (const id of this.replyDrafts_.keys()) {
+        if (!activeIds.has(id)) {
+          this.replyDrafts_.delete(id);
         }
       }
     }
@@ -200,6 +206,12 @@ export class ActorTaskAppElement extends CrLitElement {
          controls.stop));
   }
 
+  protected getReplyDraft_(): string {
+    return this.promptRequest_ ?
+        (this.replyDrafts_.get(this.promptRequest_.id) ?? '') :
+        '';
+  }
+
   protected isPromptSubmitted_(): boolean {
     return this.promptRequest_ !== null &&
         this.submittedRequestIds_.has(this.promptRequest_.id);
@@ -207,6 +219,20 @@ export class ActorTaskAppElement extends CrLitElement {
 
   protected isRunning_(): boolean {
     return this.currentTask_?.lifecycle === Lifecycle.kRunning;
+  }
+
+  protected onReplyDraftChanged_(
+      e: CustomEvent<{requestId: number, value: string}>) {
+    assert(this.currentTask_);
+    if (this.currentTask_.userRequest?.id !== e.detail.requestId) {
+      return;
+    }
+    if (e.detail.value.length > 0) {
+      this.replyDrafts_.set(e.detail.requestId, e.detail.value);
+    } else {
+      this.replyDrafts_.delete(e.detail.requestId);
+    }
+    this.requestUpdate();
   }
 
   protected onAnswerRequest_(e: CustomEvent<UserResponse>) {
