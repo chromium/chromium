@@ -61,8 +61,10 @@ class VIEWS_EXPORT SubmenuView : public View,
 
   ~SubmenuView() override;
 
-  // Returns the children which are menu items.
-  std::vector<MenuItemView*> GetMenuItems();
+  // Returns the children which are menu items, excluding EmptyMenuMenuItem
+  // unless `include_empty` is true.
+  std::vector<MenuItemView*> GetMenuItems(bool include_empty = false);
+  // Returns the children which are menu items, excluding EmptyMenuMenuItem.
   std::vector<const MenuItemView*> GetMenuItems() const;
 
   // Returns the MenuItemView at the specified index.
