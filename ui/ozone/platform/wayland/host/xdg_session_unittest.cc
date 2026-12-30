@@ -7,9 +7,12 @@
 #include <xdg-session-management-v1-server-protocol.h>
 
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
+#include "base/run_loop.h"
+#include "base/test/bind.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/ozone/platform/wayland/host/wayland_connection.h"
@@ -221,6 +224,54 @@ TEST_F(XdgSessionTest, RestoresFromOldSessionAddsToFreshSession) {
                     "old-session: remove_toplevel 1",
                     "test-session: add_toplevel 2", "old-session: remove"));
   });
+}
+
+// Tests that waiting for the compositor to create a session doesn't dispatch
+// unrelated events, e.g. a close request for another window, re-entrantly.
+TEST_F(XdgSessionTest, DoesNotDispatchOtherEventsWhileWaitingForSession) {
+  const uint32_t surface_id = window_->root_surface()->get_surface_id();
+  PostToServerAndWait([surface_id](wl::TestWaylandServerThread* server) {
+    server->xdg_session_manager()->set_on_get_session(
+        base::BindLambdaForTesting([server, surface_id]() {
+          auto* toplevel = server->GetObject<wl::MockSurface>(surface_id)
+                               ->xdg_surface()
+                               ->xdg_toplevel();
+          xdg_toplevel_send_close(toplevel->resource());
+        }));
+  });
+
+  EXPECT_CALL(delegate_, OnCloseRequest()).Times(0);
+  auto session_id = connection_->session_manager()->CreateSession();
+  ASSERT_TRUE(session_id.has_value());
+  EXPECT_EQ(session_id.value(), wl::TestXdgSessionManager::kTestSessionId);
+  ::testing::Mock::VerifyAndClearExpectations(&delegate_);
+
+  // The close request is dispatched later from the event loop.
+  base::RunLoop run_loop;
+  EXPECT_CALL(delegate_, OnCloseRequest()).WillOnce([&run_loop]() {
+    run_loop.Quit();
+  });
+  run_loop.Run();
+  ::testing::Mock::VerifyAndClearExpectations(&delegate_);
+
+  PostToServerAndWait([](wl::TestWaylandServerThread* server) {
+    server->xdg_session_manager()->set_on_get_session({});
+  });
+}
+
+// Tests that a display error while waiting for a session ends the wait.
+TEST_F(XdgSessionTest, CreateSessionFailsOnDisplayError) {
+  // The connection can't be synced after the error.
+  DisableSyncOnTearDown();
+
+  PostToServerAndWait([](wl::TestWaylandServerThread* server) {
+    server->xdg_session_manager()->set_on_get_session(
+        base::BindLambdaForTesting([server]() {
+          wl_client_post_implementation_error(server->client(), "stub error");
+        }));
+  });
+
+  EXPECT_EQ(connection_->session_manager()->CreateSession(), std::nullopt);
 }
 
 }  // namespace ui

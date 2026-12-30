@@ -6,8 +6,10 @@
 #define UI_OZONE_PLATFORM_WAYLAND_TEST_TEST_XDG_SESSION_MANAGER_H_
 
 #include <string>
+#include <utility>
 #include <vector>
 
+#include "base/functional/callback.h"
 #include "base/memory/raw_ptr.h"
 #include "ui/ozone/platform/wayland/test/global_object.h"
 
@@ -32,7 +34,19 @@ class TestXdgSessionManager : public GlobalObject {
     last_created_session_ = resource;
   }
 
+  // Runs `callback` on the server thread when a session is requested, before
+  // the session's `created` or `restored` event is sent.
+  void set_on_get_session(base::RepeatingClosure callback) {
+    on_get_session_ = std::move(callback);
+  }
+  void RunOnGetSession() {
+    if (on_get_session_) {
+      on_get_session_.Run();
+    }
+  }
+
  private:
+  base::RepeatingClosure on_get_session_;
   std::vector<std::string> requests_;
   std::vector<std::string> session_requests_;
   raw_ptr<wl_resource> last_created_session_ = nullptr;

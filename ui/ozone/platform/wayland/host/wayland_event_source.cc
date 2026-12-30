@@ -526,8 +526,8 @@ void WaylandEventSource::OnPointerAxisEvent(
   pointer_scroll_data_->is_high_resolution = is_high_resolution;
 }
 
-void WaylandEventSource::RoundTripQueue() {
-  event_watcher_->RoundTripQueue();
+bool WaylandEventSource::RoundTripQueue(wl_event_queue* queue) {
+  return event_watcher_->RoundTripQueue(queue);
 }
 
 void WaylandEventSource::DumpState(std::ostream& out) const {

@@ -88,7 +88,11 @@ class WaylandConnection {
 
   // Calls wl_display_roundtrip_queue. Might be required during initialization
   // of some objects that should block until they are initialized.
-  void RoundTripQueue();
+  //
+  // Only events on `queue`, or on the main queue if null, are dispatched
+  // synchronously; other events are dispatched later from the event loop.
+  // Returns false on a display error.
+  bool RoundTripQueue(wl_event_queue* queue = nullptr);
 
   // Sets a callback that that shutdowns the browser in case of unrecoverable
   // error. Called by WaylandEventWatcher.

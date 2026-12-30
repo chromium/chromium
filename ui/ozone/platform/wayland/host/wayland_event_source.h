@@ -33,6 +33,7 @@
 #include "ui/ozone/platform/wayland/host/wayland_zwp_relative_pointer_manager.h"
 
 struct wl_display;
+struct wl_event_queue;
 
 namespace ui {
 
@@ -86,7 +87,7 @@ class WaylandEventSource : public PlatformEventSource,
 
   // Forwards the call to WaylandEventWatcher, which calls
   // wl_display_roundtrip_queue.
-  void RoundTripQueue();
+  bool RoundTripQueue(wl_event_queue* queue = nullptr);
 
   void DumpState(std::ostream& out) const;
 

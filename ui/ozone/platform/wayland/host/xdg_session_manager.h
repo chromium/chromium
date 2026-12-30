@@ -53,14 +53,12 @@ class XdgSessionManager : public wl::GlobalObjectRegistrar<XdgSessionManager>,
   friend class XdgSession;
   void DestroySession(XdgSession* session);
 
-  // Requests a session object with `session_id`, or a new one if empty.
+  // Requests a session object with `session_id`, or a new one if empty, and
+  // waits for either `created` or `restored` from the server to make sure it
+  // can proceed with further add or restore toplevel operations. Only events of
+  // the new session are dispatched while waiting.
   std::unique_ptr<XdgSession> GetSessionObject(const std::string& session_id,
                                                bool recover);
-
-  // If needed, waits for either `created` or `recovered` from the server
-  // to make sure it can proceed with further add or recover toplevel
-  // operations.
-  void EnsureReady(const XdgSession& session);
 
   const raw_ptr<WaylandConnection> connection_;
 

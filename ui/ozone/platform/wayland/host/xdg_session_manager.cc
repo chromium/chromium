@@ -83,7 +83,6 @@ XdgSessionManager::~XdgSessionManager() = default;
 
 std::optional<std::string> XdgSessionManager::CreateSession() {
   auto session = GetSessionObject({}, /*recover=*/false);
-  EnsureReady(*session);
   if (session->state() != XdgSession::State::kCreated) {
     return std::nullopt;
   }
@@ -102,7 +101,6 @@ std::optional<std::string> XdgSessionManager::RestoreSession(
 
   auto session = GetSessionObject(
       session_id, reason == PlatformSessionManager::RestoreReason::kPostCrash);
-  EnsureReady(*session);
 
   // If the compositor did not have `session_id`, it created a fresh empty
   // session instead; use it directly.
@@ -120,13 +118,10 @@ std::optional<std::string> XdgSessionManager::RestoreSession(
   // avoids name_in_use protocol errors if Local State rolled back and
   // SessionIdGenerator reuses a window ID already persisted in the old session.
   auto fresh_session = GetSessionObject({}, /*recover=*/false);
-  EnsureReady(*fresh_session);
   if (fresh_session->state() != XdgSession::State::kCreated) {
     return std::nullopt;
   }
-  if (session->state() == XdgSession::State::kRestored) {
-    fresh_session->SetRestoreSession(std::move(session));
-  }
+  fresh_session->SetRestoreSession(std::move(session));
   auto id = fresh_session->id();
   sessions_.push_back(std::move(fresh_session));
   return id;
@@ -166,31 +161,52 @@ void XdgSessionManager::DestroySession(XdgSession* session) {
 std::unique_ptr<XdgSession> XdgSessionManager::GetSessionObject(
     const std::string& session_id,
     bool recover) {
-  const char* id = session_id.empty() ? nullptr : session_id.c_str();
-  if (manager_) {
-    return std::make_unique<XdgSession>(
-        xdg_session_manager_v1_get_session(
-            manager_.get(),
-            recover ? XDG_SESSION_MANAGER_V1_REASON_RECOVER
-                    : XDG_SESSION_MANAGER_V1_REASON_LAUNCH,
-            id),
-        this, session_id);
-  }
-  return std::make_unique<XdgSession>(
-      xx_session_manager_v1_get_session(
-          xx_manager_.get(),
+  // Wait for the session on a private queue, so that events of unrelated
+  // objects are left for the event loop to dispatch.
+  wl_proxy* manager = manager_ ? reinterpret_cast<wl_proxy*>(manager_.get())
+                               : reinterpret_cast<wl_proxy*>(xx_manager_.get());
+  wl_event_queue* main_queue = wl_proxy_get_queue(manager);
+  wl::Object<wl_event_queue> queue(
+      wl_display_create_queue(connection_->display()));
+  std::unique_ptr<XdgSession> session;
+  wl_proxy* session_proxy = nullptr;
+  {
+    // The new session object inherits the queue of the wrapper.
+    wl::Object<wl_proxy> wrapper(
+        static_cast<wl_proxy*>(wl_proxy_create_wrapper(manager)));
+    wl_proxy_set_queue(wrapper.get(), queue.get());
+    const char* id = session_id.empty() ? nullptr : session_id.c_str();
+    if (manager_) {
+      auto* session_object = xdg_session_manager_v1_get_session(
+          reinterpret_cast<xdg_session_manager_v1*>(wrapper.get()),
+          recover ? XDG_SESSION_MANAGER_V1_REASON_RECOVER
+                  : XDG_SESSION_MANAGER_V1_REASON_LAUNCH,
+          id);
+      session_proxy = reinterpret_cast<wl_proxy*>(session_object);
+      session = std::make_unique<XdgSession>(session_object, this, session_id);
+    } else {
+      auto* session_object = xx_session_manager_v1_get_session(
+          reinterpret_cast<xx_session_manager_v1*>(wrapper.get()),
           recover ? XX_SESSION_MANAGER_V1_REASON_RECOVER
                   : XX_SESSION_MANAGER_V1_REASON_LAUNCH,
-          id),
-      this, session_id);
-}
-
-void XdgSessionManager::EnsureReady(const XdgSession& session) {
-  CHECK_NE(session.state(), XdgSession::State::kInert);
-  // TODO(crbug.com/352081012): Consider implementing a timeout mechanism.
-  while (session.state() == XdgSession::State::kPending) {
-    connection_->RoundTripQueue();
+          id);
+      session_proxy = reinterpret_cast<wl_proxy*>(session_object);
+      session = std::make_unique<XdgSession>(session_object, this, session_id);
+    }
   }
+
+  // TODO(crbug.com/352081012): Consider implementing a timeout mechanism.
+  while (session->state() == XdgSession::State::kPending) {
+    if (!connection_->RoundTripQueue(queue.get())) {
+      break;
+    }
+  }
+
+  // Move the session back to the main queue for later events, and dispatch
+  // any of its events that were queued on the private queue in the meantime.
+  wl_proxy_set_queue(session_proxy, main_queue);
+  wl_display_dispatch_queue_pending(connection_->display(), queue.get());
+  return session;
 }
 
 }  // namespace ui

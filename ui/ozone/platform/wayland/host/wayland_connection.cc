@@ -302,10 +302,10 @@ bool WaylandConnection::Initialize(bool use_threaded_polling) {
   return true;
 }
 
-void WaylandConnection::RoundTripQueue() {
+bool WaylandConnection::RoundTripQueue(wl_event_queue* queue) {
   CHECK(event_source_, base::NotFatalUntil::M163);
   CHECK(event_queue_.get(), base::NotFatalUntil::M163);
-  event_source_->RoundTripQueue();
+  return event_source_->RoundTripQueue(queue);
 }
 
 void WaylandConnection::SetShutdownCb(base::OnceCallback<void()> shutdown_cb) {

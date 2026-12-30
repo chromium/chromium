@@ -118,6 +118,7 @@ void GetSession(wl_client* client,
   auto* data = new SessionData{manager, actual_id};
   wl_resource_set_implementation(session, &kSessionImpl, data,
                                  DestroySessionData);
+  manager->RunOnGetSession();
   if (session_id) {
     xdg_session_v1_send_restored(session);
   } else {

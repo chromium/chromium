@@ -183,7 +183,7 @@ void WaylandEventWatcher::StartProcessingEventsThread() {
   WaylandEventWatcher::StartProcessingEventsInternal();
 }
 
-void WaylandEventWatcher::RoundTripQueue() {
+bool WaylandEventWatcher::RoundTripQueue(wl_event_queue* queue) {
   // NOTE: When we are using dedicated polling thread, RoundTripQueue
   // expected to be called by different thread from dedicated polling
   // thread so here we can call wl_display_roundtrip_queue directly
@@ -199,7 +199,20 @@ void WaylandEventWatcher::RoundTripQueue() {
     // details.
     WlDisplayCancelRead();
   }
-  wl_display_roundtrip_queue(display_, event_queue_);
+  if (!queue || queue == event_queue_.get()) {
+    return wl_display_roundtrip_queue(display_, event_queue_) >= 0;
+  }
+
+  const bool success = wl_display_roundtrip_queue(display_, queue) >= 0;
+  // Events for `event_queue_` may have been read from the socket and queued
+  // without being dispatched. Dispatch them asynchronously, in case no more
+  // data arrives on the socket to wake up the watcher.
+  base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
+      FROM_HERE,
+      base::BindOnce(
+          &WaylandEventWatcher::WlDisplayDispatchPendingQueueInternal,
+          weak_factory_.GetWeakPtr(), nullptr));
+  return success;
 }
 
 void WaylandEventWatcher::StopProcessingEvents() {
