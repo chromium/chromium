@@ -11,9 +11,8 @@
 #include "base/check.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/scoped_refptr.h"
+#include "base/memory/weak_ptr.h"
 #include "chrome/browser/webauthn/authenticator_request_dialog_model.h"
-#include "content/public/browser/visibility.h"
-#include "content/public/browser/web_contents_observer.h"
 #include "ui/base/metadata/metadata_header_macros.h"
 #include "ui/base/mojom/dialog_button.mojom.h"
 #include "ui/views/controls/menu/menu_runner.h"
@@ -42,9 +41,7 @@ class AuthenticatorRequestSheetView;
 //
 // Note that as a DialogDelegateView, AuthenticatorRequestDialogView is
 // eventually deleted when DeleteDelegate() is called.
-class AuthenticatorRequestDialogView
-    : public views::DialogDelegateView,
-      public content::WebContentsObserver {
+class AuthenticatorRequestDialogView : public views::DialogDelegateView {
   METADATA_HEADER(AuthenticatorRequestDialogView, views::DialogDelegateView)
 
  public:
@@ -56,9 +53,6 @@ class AuthenticatorRequestDialogView
   AuthenticatorRequestDialogView& operator=(
       const AuthenticatorRequestDialogView&) = delete;
   ~AuthenticatorRequestDialogView() override;
-
-  // Shows the dialog after creation or after being hidden.
-  void Show();
 
   // Replaces the |sheet_| currently being shown in the dialog with |new_sheet|,
   // destroying the old sheet.
@@ -86,9 +80,6 @@ class AuthenticatorRequestDialogView
   std::u16string GetWindowTitle() const override;
   bool ShouldAllowKeyEventsDuringInputProtection() const override;
 
-  // content::WebContentsObserver:
-  void OnVisibilityChanged(content::Visibility visibility) override;
-
  private:
   friend class test::AuthenticatorRequestDialogViewTestApi;
 
@@ -101,10 +92,7 @@ class AuthenticatorRequestDialogView
 
   raw_ptr<AuthenticatorRequestSheetView> sheet_ = nullptr;
 
-  // web_contents_hidden_ is true if the |WebContents| that this dialog should
-  // attach to is currently hidden. In this case, the dialog won't be shown
-  // when requested, but will wait until the WebContents is visible again.
-  bool web_contents_hidden_;
+  const base::WeakPtr<content::WebContents> web_contents_;
 };
 
 #endif  // CHROME_BROWSER_UI_VIEWS_WEBAUTHN_AUTHENTICATOR_REQUEST_DIALOG_VIEW_H_

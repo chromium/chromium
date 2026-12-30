@@ -19,12 +19,12 @@
 #include "chrome/browser/webauthn/authenticator_request_dialog_model.h"
 #include "chrome/grit/generated_resources.h"
 #include "components/constrained_window/constrained_window_views.h"
+#include "components/web_modal/web_contents_modal_dialog_host.h"
 #include "components/web_modal/web_contents_modal_dialog_manager.h"
 #include "components/web_modal/web_contents_modal_dialog_manager_delegate.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/visibility.h"
 #include "content/public/browser/web_contents.h"
-#include "content/public/browser/web_contents_observer.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/base/metadata/metadata_impl_macros.h"
 #include "ui/base/models/image_model.h"
@@ -39,6 +39,7 @@
 #include "ui/views/controls/image_view.h"
 #include "ui/views/controls/label.h"
 #include "ui/views/controls/throbber.h"
+#include "ui/views/focus/focus_manager.h"
 #include "ui/views/layout/box_layout.h"
 #include "ui/views/layout/box_layout_view.h"
 #include "ui/views/layout/fill_layout.h"
@@ -46,6 +47,7 @@
 #include "ui/views/layout/layout_provider.h"
 #include "ui/views/style/typography.h"
 #include "ui/views/view.h"
+#include "ui/views/widget/widget.h"
 #include "ui/views/window/dialog_client_view.h"
 #include "ui/views/window/dialog_delegate.h"
 
@@ -101,10 +103,7 @@ using Step = AuthenticatorRequestDialogModel::Step;
 AuthenticatorRequestDialogView::AuthenticatorRequestDialogView(
     content::WebContents* web_contents,
     AuthenticatorRequestDialogModel* model)
-    : content::WebContentsObserver(web_contents),
-      model_(model),
-      web_contents_hidden_(web_contents->GetVisibility() ==
-                           content::Visibility::HIDDEN) {
+    : model_(model), web_contents_(web_contents->GetWeakPtr()) {
   // TODO(crbug.com/338254375): Remove the following line once this is the
   // default state for widgets.
   SetOwnershipOfNewWidget(views::Widget::InitParams::CLIENT_OWNS_WIDGET);
@@ -122,18 +121,6 @@ AuthenticatorRequestDialogView::AuthenticatorRequestDialogView(
 }
 
 AuthenticatorRequestDialogView::~AuthenticatorRequestDialogView() = default;
-
-void AuthenticatorRequestDialogView::Show() {
-  if (web_contents_hidden_) {
-    // Calling Widget::Show() while the tab is not in foreground shows the
-    // dialog on the foreground tab (https://crbug.com/40630135). Instead, wait
-    // for OnVisibilityChanged() to signal the tab going into foreground again,
-    // and then show the widget.
-    return;
-  }
-
-  GetWidget()->Show();
-}
 
 void AuthenticatorRequestDialogView::ReplaceCurrentSheetWith(
     std::unique_ptr<AuthenticatorRequestSheetView> new_sheet) {
@@ -314,29 +301,40 @@ void AuthenticatorRequestDialogView::UpdateUIForCurrentSheet() {
   // TODO(crbug.com/41392632): Investigate how a web-modal dialog's
   // lifetime compares to that of the parent WebContents. Take a conservative
   // approach for now.
-  if (!web_contents()) {
+  if (!web_contents_) {
     return;
   }
 
-  // The |dialog_manager| might temporarily be unavailable while the tab is
-  // being dragged from one browser window to the other.
+  // The dialog manager or host might temporarily be unavailable while the tab
+  // is being dragged from one browser window to the other.
+  content::WebContents* top_level =
+      constrained_window::GetTopLevelWebContents(web_contents_.get());
   auto* dialog_manager =
-      web_modal::WebContentsModalDialogManager::FromWebContents(
-          constrained_window::GetTopLevelWebContents(web_contents()));
-  if (!dialog_manager) {
+      web_modal::WebContentsModalDialogManager::FromWebContents(top_level);
+  if (!dialog_manager || !dialog_manager->delegate()) {
+    return;
+  }
+  web_modal::WebContentsModalDialogHost* host =
+      dialog_manager->delegate()->GetWebContentsModalDialogHost(top_level);
+  if (!host) {
     return;
   }
 
   // Update the dialog size and position, as the preferred size of the sheet
   // might have changed.
-  constrained_window::UpdateWebContentsModalDialogPosition(
-      GetWidget(),
-      dialog_manager->delegate()->GetWebContentsModalDialogHost(
-          constrained_window::GetTopLevelWebContents(web_contents())));
+  constrained_window::UpdateWebContentsModalDialogPosition(GetWidget(), host);
 
-  // Reset focus to the highest priority control on the new/updated sheet.
-  if (GetInitiallyFocusedView()) {
-    GetInitiallyFocusedView()->RequestFocus();
+  // Reset focus to the highest priority control on the new/updated sheet. If
+  // the host window is inactive, store the view instead of calling
+  // RequestFocus() so the window is not activated.
+  if (views::View* initially_focused = GetInitiallyFocusedView();
+      initially_focused && GetWidget()->IsVisible() &&
+      web_contents_->GetVisibility() != content::Visibility::HIDDEN) {
+    if (host->ShouldActivateDialog()) {
+      initially_focused->RequestFocus();
+    } else if (views::FocusManager* focus_manager = GetFocusManager()) {
+      focus_manager->SetStoredFocusView(initially_focused);
+    }
   }
   if (model_->ui_disabled_ && sheet_->model()->IsActivityIndicatorVisible()) {
     // Announce the loading state after request focus; otherwise the view that
@@ -419,19 +417,6 @@ std::u16string AuthenticatorRequestDialogView::GetWindowTitle() const {
 bool AuthenticatorRequestDialogView::
     ShouldAllowKeyEventsDuringInputProtection() const {
   return false;
-}
-
-void AuthenticatorRequestDialogView::OnVisibilityChanged(
-    content::Visibility visibility) {
-  const bool web_contents_was_hidden = web_contents_hidden_;
-  web_contents_hidden_ = visibility == content::Visibility::HIDDEN;
-
-  // Show() does not actually show the dialog while the parent WebContents are
-  // hidden. Instead, show it when the WebContents become visible again.
-  if (web_contents_was_hidden && !web_contents_hidden_ &&
-      !GetWidget()->IsVisible()) {
-    GetWidget()->Show();
-  }
 }
 
 void AuthenticatorRequestDialogView::OtherMechanismsButtonPressed() {

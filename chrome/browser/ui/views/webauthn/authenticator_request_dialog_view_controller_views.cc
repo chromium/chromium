@@ -65,7 +65,6 @@ AuthenticatorRequestDialogViewControllerViews::
 void AuthenticatorRequestDialogViewControllerViews::OnStepTransition() {
   CHECK(!model_->should_dialog_be_closed(), base::NotFatalUntil::M162);
   view_->ReplaceCurrentSheetWith(CreateSheetViewForCurrentStepOf(model_));
-  view_->Show();
 }
 
 void AuthenticatorRequestDialogViewControllerViews::OnSheetModelChanged() {

@@ -19,7 +19,6 @@ void AuthenticatorRequestDialogViewTestApi::SetSheetTo(
     std::unique_ptr<AuthenticatorRequestSheetView> new_sheet) {
   AuthenticatorRequestDialogView* view = GetView(controller);
   view->ReplaceCurrentSheetWith(std::move(new_sheet));
-  view->Show();
 }
 
 // static
