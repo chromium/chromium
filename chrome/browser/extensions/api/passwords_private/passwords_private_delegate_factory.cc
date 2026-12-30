@@ -112,9 +112,11 @@ PasswordsPrivateDelegateProxy::GetOrCreateDelegate() {
           TrustSafetySentimentServiceFactory::GetForProfile(profile),
       .affiliation_service = AffiliationServiceFactory::GetForProfile(profile),
       .profile_password_store = ProfilePasswordStoreFactory::GetForProfile(
-          profile, ServiceAccessType::EXPLICIT_ACCESS),
+                                    profile, ServiceAccessType::EXPLICIT_ACCESS)
+                                    .get(),
       .account_password_store = AccountPasswordStoreFactory::GetForProfile(
-          profile, ServiceAccessType::EXPLICIT_ACCESS),
+                                    profile, ServiceAccessType::EXPLICIT_ACCESS)
+                                    .get(),
       .passkey_model =
           PasskeyModelFactory::GetInstance()->GetForProfile(profile),
       .bulk_leak_check_service =

@@ -232,8 +232,8 @@ class PasswordsPrivateDelegateImplTest : public testing::Test {
             .sync_service = &sync_service_,
             .trust_safety_sentiment_service = nullptr,
             .affiliation_service = &mock_affiliation_service_,
-            .profile_password_store = profile_store_,
-            .account_password_store = account_store_,
+            .profile_password_store = profile_store_.get(),
+            .account_password_store = account_store_.get(),
             .passkey_model = &passkey_model_,
             .bulk_leak_check_service = &mock_bulk_leak_check_service_,
             .event_router = nullptr,
@@ -1994,6 +1994,24 @@ TEST_F(PasswordsPrivateDelegateImplTest, GetSavedPasswordsListMapsApcField) {
       GetCredentials(*delegate);
   ASSERT_EQ(credentials.size(), 1u);
   EXPECT_FALSE(credentials.at(0).is_automatic_password_change_supported);
+}
+
+TEST_F(PasswordsPrivateDelegateImplTest,
+       GetActionableErrorReturnsNoErrorAfterStoreShutdown) {
+  scoped_refptr<PasswordsPrivateDelegateImpl> delegate = CreateDelegate();
+  profile_store()->SetError(password_manager::ActionableError::kKeychainError);
+  account_store()->SetError(
+      password_manager::ActionableError::kTrustedVaultKeyNeeded);
+  ASSERT_EQ(password_manager::ActionableError::kTrustedVaultKeyNeeded,
+            delegate->GetActionableError());
+
+  account_store()->ShutdownOnUIThread();
+  EXPECT_EQ(password_manager::ActionableError::kKeychainError,
+            delegate->GetActionableError());
+
+  profile_store()->ShutdownOnUIThread();
+  EXPECT_EQ(password_manager::ActionableError::kNoError,
+            delegate->GetActionableError());
 }
 
 }  // namespace

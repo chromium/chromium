@@ -113,10 +113,8 @@ class PasswordsPrivateDelegateImpl
     raw_ptr<syncer::SyncService> sync_service;
     raw_ptr<TrustSafetySentimentService> trust_safety_sentiment_service;
     raw_ptr<affiliations::AffiliationService> affiliation_service;
-    scoped_refptr<password_manager::PasswordStoreInterface>
-        profile_password_store;
-    scoped_refptr<password_manager::PasswordStoreInterface>
-        account_password_store;
+    raw_ptr<password_manager::PasswordStoreInterface> profile_password_store;
+    raw_ptr<password_manager::PasswordStoreInterface> account_password_store;
     raw_ptr<webauthn::PasskeyModel> passkey_model;
     raw_ptr<password_manager::BulkLeakCheckServiceInterface>
         bulk_leak_check_service;
@@ -264,6 +262,8 @@ class PasswordsPrivateDelegateImpl
                             retained_passwords) override;
   void OnErrorStateChanged(password_manager::PasswordStoreInterface* store,
                            password_manager::ActionableError error) override;
+  void OnPasswordStoreShutdown(
+      password_manager::PasswordStoreInterface* store) override;
 
   // web_app::WebAppInstallManagerObserver implementation.
   void OnWebAppInstalledWithOsHooks(const webapps::AppId& app_id) override;
@@ -354,10 +354,6 @@ class PasswordsPrivateDelegateImpl
       password_sender_service_;
   const raw_ptr<syncer::SyncService> sync_service_;
   const raw_ptr<TrustSafetySentimentService> trust_safety_sentiment_service_;
-  const scoped_refptr<password_manager::PasswordStoreInterface>
-      profile_password_store_;
-  const scoped_refptr<password_manager::PasswordStoreInterface>
-      account_password_store_;
   const raw_ptr<PasswordsPrivateEventRouter> event_router_;
   const raw_ptr<EnclaveManagerInterface> enclave_manager_;
   const DeviceAuthenticatorFactory device_authenticator_factory_;

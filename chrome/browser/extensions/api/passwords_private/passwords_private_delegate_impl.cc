@@ -17,6 +17,7 @@
 #include "base/functional/callback_helpers.h"
 #include "base/i18n/icubridge/date_time_formatter.h"
 #include "base/i18n/icubridge/icu_bridge.h"
+#include "base/memory/scoped_refptr.h"
 #include "base/metrics/histogram_macros.h"
 #include "base/metrics/user_metrics.h"
 #include "base/metrics/user_metrics_action.h"
@@ -292,18 +293,19 @@ PasswordsPrivateDelegateImpl::PasswordsPrivateDelegateImpl(Dependencies deps)
       password_sender_service_(deps.password_sender_service),
       sync_service_(deps.sync_service),
       trust_safety_sentiment_service_(deps.trust_safety_sentiment_service),
-      profile_password_store_(deps.profile_password_store),
-      account_password_store_(deps.account_password_store),
       event_router_(deps.event_router),
       enclave_manager_(deps.enclave_manager),
       device_authenticator_factory_(
           std::move(deps.device_authenticator_factory)),
       maybe_show_profile_switch_iph_cb_(
           std::move(deps.maybe_show_profile_switch_iph_cb)),
-      saved_passwords_presenter_(&CHECK_DEREF(deps.affiliation_service),
-                                 std::move(deps.profile_password_store),
-                                 std::move(deps.account_password_store),
-                                 deps.passkey_model),
+      // TODO(crbug.com/595110688): Pass raw pointers directly once
+      // SavedPasswordsPresenter accepts raw pointers.
+      saved_passwords_presenter_(
+          &CHECK_DEREF(deps.affiliation_service),
+          base::WrapRefCounted(deps.profile_password_store.get()),
+          base::WrapRefCounted(deps.account_password_store.get()),
+          deps.passkey_model),
       password_import_controller_(std::make_unique<PasswordImportController>(
           saved_passwords_presenter_)),
       password_export_controller_(std::make_unique<PasswordExportController>(
@@ -327,11 +329,13 @@ PasswordsPrivateDelegateImpl::PasswordsPrivateDelegateImpl(Dependencies deps)
   saved_passwords_presenter_.AddObserver(this);
   saved_passwords_presenter_.Init();
 
-  if (profile_password_store_) {
-    profile_password_store_observation_.Observe(profile_password_store_.get());
+  if (deps.profile_password_store) {
+    profile_password_store_observation_.Observe(
+        deps.profile_password_store.get());
   }
-  if (account_password_store_) {
-    account_password_store_observation_.Observe(account_password_store_.get());
+  if (deps.account_password_store) {
+    account_password_store_observation_.Observe(
+        deps.account_password_store.get());
   }
 
   if (sync_service_) {
@@ -936,7 +940,8 @@ void PasswordsPrivateDelegateImpl::IsConnectedToCloudAuthenticator(
 password_manager::ActionableError
 PasswordsPrivateDelegateImpl::GetActionableError() {
   return password_manager::GetActionableErrorFromPasswordStores(
-      account_password_store_.get(), profile_password_store_.get());
+      account_password_store_observation_.GetSource(),
+      profile_password_store_observation_.GetSource());
 }
 
 void PasswordsPrivateDelegateImpl::DeleteAllPasswordManagerData(
@@ -1223,6 +1228,15 @@ void PasswordsPrivateDelegateImpl::OnErrorStateChanged(
   if (event_router_) {
     event_router_->OnPasswordManagerActionableErrorChanged(
         ToActionableApiError(GetActionableError()));
+  }
+}
+
+void PasswordsPrivateDelegateImpl::OnPasswordStoreShutdown(
+    password_manager::PasswordStoreInterface* store) {
+  if (profile_password_store_observation_.IsObservingSource(store)) {
+    profile_password_store_observation_.Reset();
+  } else if (account_password_store_observation_.IsObservingSource(store)) {
+    account_password_store_observation_.Reset();
   }
 }
 
