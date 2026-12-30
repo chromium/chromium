@@ -12913,12 +12913,6 @@ const FeatureEntry kFeatureEntries[] = {
      kOsMac | kOsWin | kOsLinux | kOsAndroid,
      FEATURE_VALUE_TYPE(switches::kEnableAccountPreviewData)},
 
-    {"enable-account-preview-entity-previews",
-     flag_descriptions::kEnableAccountPreviewEntityPreviewsName,
-     flag_descriptions::kEnableAccountPreviewEntityPreviewsDescription,
-     kOsMac | kOsWin | kOsLinux | kOsAndroid,
-     FEATURE_VALUE_TYPE(switches::kEnableAccountPreviewEntityPreviews)},
-
     {"enable-account-preview-preferred-account",
      flag_descriptions::kEnableAccountPreviewPreferredAccountName,
      flag_descriptions::kEnableAccountPreviewPreferredAccountDescription,

@@ -138,7 +138,6 @@ class AccountPreviewDataServiceTest : public testing::Test {
     std::vector<base::test::FeatureRef> enabled_features = {
         switches::kEnableAccountPreviewData,
         switches::kEnableAccountPreviewDataFetchOptimizations,
-        switches::kEnableAccountPreviewEntityPreviews,
         switches::kEnableAccountPreviewPreferredAccount,
         switches::kEnableAccountPreviewSwitchingAccount};
     std::vector<base::test::FeatureRef> disabled_features;

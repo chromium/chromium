@@ -2207,11 +2207,6 @@ inline constexpr char kEnableAccountPreviewDataName[] =
 inline constexpr char kEnableAccountPreviewDataDescription[] =
     "Enables fetching and storing account preview data for signed-in accounts.";
 
-inline constexpr char kEnableAccountPreviewEntityPreviewsName[] =
-    "Enable Account Preview Entity Previews";
-inline constexpr char kEnableAccountPreviewEntityPreviewsDescription[] =
-    "Enables fetching and storing entity preview data for signed-in accounts.";
-
 inline constexpr char kEnableAccountPreviewPreferredAccountName[] =
     "Enable Account Preview Preferred Account";
 inline constexpr char kEnableAccountPreviewPreferredAccountDescription[] =

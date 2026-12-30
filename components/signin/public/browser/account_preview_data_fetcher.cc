@@ -376,13 +376,9 @@ void AccountPreviewDataFetcher::SetOnFetchCompletedForTesting(
 void AccountPreviewDataFetcher::StartNetworkRequests(
     const std::string& access_token) {
   network_fetch_timer_ = base::ElapsedTimer();
-  const bool fetch_previews = base::FeatureList::IsEnabled(
-      switches::kEnableAccountPreviewEntityPreviews);
-
   barrier_callback_ = base::BarrierCallback<bool>(
-      fetch_previews ? 2 : 1,
-      base::BindOnce(&AccountPreviewDataFetcher::OnFetchCompleted,
-                     weak_ptr_factory_.GetWeakPtr()));
+      2, base::BindOnce(&AccountPreviewDataFetcher::OnFetchCompleted,
+                        weak_ptr_factory_.GetWeakPtr()));
 
   const net::NetworkTrafficAnnotationTag traffic_annotation =
       GetTrafficAnnotation();
@@ -420,27 +416,24 @@ void AccountPreviewDataFetcher::StartNetworkRequests(
       base::BindOnce(&AccountPreviewDataFetcher::OnStatsFetchCompleted,
                      weak_ptr_factory_.GetWeakPtr()));
 
-  if (fetch_previews) {
-    // 2. Previews Request
-    auto previews_request = std::make_unique<network::ResourceRequest>();
-    previews_request->url = GetPreviewsUrlForChannel(channel_);
-    previews_request->method = "GET";
-    previews_request->credentials_mode = kCredentialsMode;
-    if (use_medium_priority) {
-      previews_request->priority = net::MEDIUM;
-    }
-    previews_request->headers.SetHeader(
-        net::HttpRequestHeaders::kAuthorization,
-        base::StrCat({"Bearer ", access_token}));
-
-    previews_url_loader_ = network::SimpleURLLoader::Create(
-        std::move(previews_request), traffic_annotation);
-
-    previews_url_loader_->DownloadToStringOfUnboundedSizeUntilCrashAndDie(
-        url_loader_factory_.get(),
-        base::BindOnce(&AccountPreviewDataFetcher::OnPreviewsFetchCompleted,
-                       weak_ptr_factory_.GetWeakPtr()));
+  // 2. Previews Request
+  auto previews_request = std::make_unique<network::ResourceRequest>();
+  previews_request->url = GetPreviewsUrlForChannel(channel_);
+  previews_request->method = "GET";
+  previews_request->credentials_mode = kCredentialsMode;
+  if (use_medium_priority) {
+    previews_request->priority = net::MEDIUM;
   }
+  previews_request->headers.SetHeader(net::HttpRequestHeaders::kAuthorization,
+                                      base::StrCat({"Bearer ", access_token}));
+
+  previews_url_loader_ = network::SimpleURLLoader::Create(
+      std::move(previews_request), traffic_annotation);
+
+  previews_url_loader_->DownloadToStringOfUnboundedSizeUntilCrashAndDie(
+      url_loader_factory_.get(),
+      base::BindOnce(&AccountPreviewDataFetcher::OnPreviewsFetchCompleted,
+                     weak_ptr_factory_.GetWeakPtr()));
 
   base::UmaHistogramEnumeration(kFetchStateHistogram, FetchState::kRequested);
 }

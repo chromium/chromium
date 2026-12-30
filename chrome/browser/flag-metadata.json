@@ -3461,11 +3461,6 @@
     "expiry_milestone": 170
   },
   {
-    "name": "enable-account-preview-entity-previews",
-    "owners": [ "rsult@google.com", "chrome-signin-team@google.com" ],
-    "expiry_milestone": 170
-  },
-  {
     "name": "enable-account-preview-preferred-account",
     "owners": [ "rsult@google.com", "chrome-signin-team@google.com" ],
     "expiry_milestone": 170

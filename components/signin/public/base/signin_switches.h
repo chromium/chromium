@@ -349,9 +349,6 @@ BASE_DECLARE_FEATURE_PARAM(bool, kAccountPreviewDataPreconnect);
 COMPONENT_EXPORT(SIGNIN_SWITCHES)
 BASE_DECLARE_FEATURE_PARAM(bool, kAccountPreviewDataMediumPriority);
 
-COMPONENT_EXPORT(SIGNIN_SWITCHES)
-BASE_DECLARE_FEATURE(kEnableAccountPreviewEntityPreviews);
-
 // Controls whether storing and exposing the preferred account when offering
 // signed-out users to sign in is enabled. This flag has no effect if
 // `kEnableAccountPreviewData` is not enabled.

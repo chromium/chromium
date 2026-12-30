@@ -315,12 +315,6 @@ BASE_FEATURE_PARAM(bool,
                    &kEnableAccountPreviewDataFetchOptimizations,
                    true);
 
-// Controls whether fetching entity preview data is enabled (via a specific api
-// method). This flag has no effect if `kEnableAccountPreviewData` is not
-// enabled.
-BASE_FEATURE(kEnableAccountPreviewEntityPreviews,
-             base::FEATURE_ENABLED_BY_DEFAULT);
-
 // Controls whether storing and exposing the preferred account when offering
 // signed-out users to sign in is enabled. This flag has no effect if
 // `kEnableAccountPreviewData` is not enabled.
