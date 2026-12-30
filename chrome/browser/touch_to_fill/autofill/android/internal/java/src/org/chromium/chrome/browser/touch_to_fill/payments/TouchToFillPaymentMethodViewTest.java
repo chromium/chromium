@@ -10,6 +10,7 @@ import static androidx.test.espresso.matcher.ViewMatchers.assertThat;
 import static androidx.test.espresso.matcher.ViewMatchers.withId;
 import static androidx.test.espresso.matcher.ViewMatchers.withText;
 
+import static org.hamcrest.Matchers.greaterThan;
 import static org.hamcrest.Matchers.is;
 import static org.hamcrest.Matchers.lessThan;
 import static org.junit.Assert.assertEquals;
@@ -1484,7 +1485,6 @@ public class TouchToFillPaymentMethodViewTest {
      */
     @Test
     @MediumTest
-    @DisabledTest(message = "crbug.com/523228313")
     public void testAllLoyaltyCardsScreenWithManyLoyaltyCards() {
         final int loyaltyCardNumber = 25;
         Runnable actionCallback = mock(Runnable.class);
@@ -1511,10 +1511,20 @@ public class TouchToFillPaymentMethodViewTest {
 
         RecyclerView allLoyaltyCardsContainer =
                 allLoyaltyCardsScreen.findViewById(R.id.touch_to_fill_all_loyalty_cards_list);
-        // Verify that 25 loyalty card are added to the list.
-        assertThat(allLoyaltyCardsContainer.getAdapter().getItemCount(), is(loyaltyCardNumber));
-        // Verify that less than 25 loyalty cards are displayed.
-        assertThat(allLoyaltyCardsContainer.getChildCount(), lessThan(loyaltyCardNumber));
+        runOnUiThreadBlocking(
+                () -> {
+                    RecyclerView.Adapter<?> adapter = allLoyaltyCardsContainer.getAdapter();
+                    assertNotNull(adapter);
+                    assertThat(adapter.getItemCount(), is(loyaltyCardNumber));
+                });
+        // Verify that fewer than 25 loyalty cards are displayed once the bounded RecyclerView
+        // layout settles.
+        pollUiThread(
+                () -> {
+                    int childCount = allLoyaltyCardsContainer.getChildCount();
+                    Criteria.checkThat(childCount, greaterThan(0));
+                    Criteria.checkThat(childCount, lessThan(loyaltyCardNumber));
+                });
     }
 
     @Test
