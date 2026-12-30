@@ -81,16 +81,22 @@ source_set("unit_tests") {
   sources = [
     "cast_cert_validator_unittest.cc",
     "cast_crl_unittest.cc",
+    "net_trust_store_unittest.cc",
   ]
   deps = [
     ":certificate",
     ":certificate_reader",
+    ":openscreen_certificate_verifier",
     ":test_support",
     "//base",
     "//base/test:test_support",
     "//net",
+    "//net:test_support",
     "//testing/gtest",
+    "//third_party/boringssl",
+    "//third_party/openscreen/src/cast/common:public",
     "//third_party/openscreen/src/cast/common/certificate/proto:certificate_unittest_proto",
+    "//third_party/openscreen/src/platform:base",
   ]
 
   # TODO(crbug.com/40031409): Fix code that adds exit-time destructors and

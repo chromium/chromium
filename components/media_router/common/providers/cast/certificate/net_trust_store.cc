@@ -20,6 +20,7 @@
 #include "third_party/boringssl/src/pki/path_builder.h"
 #include "third_party/boringssl/src/pki/pem.h"
 #include "third_party/boringssl/src/pki/simple_path_builder_delegate.h"
+#include "third_party/boringssl/src/pki/verify_certificate_chain.h"
 #include "third_party/openscreen/src/cast/common/public/trust_store.h"
 #include "third_party/openscreen/src/platform/base/span.h"
 
@@ -144,25 +145,16 @@ openscreen::Error::Code MapToCastError(
   return openscreen::Error::Code::kErrCertsVerifyGeneric;
 }
 
-}  // namespace
+openscreen::ErrorOr<NetTrustStore::CertificatePathResult> FindPath(
+    bssl::TrustStore* store,
+    const std::vector<std::string>& der_certs,
+    const openscreen::cast::DateTime& time,
+    bssl::KeyPurpose required_eku,
+    bool require_device_key_usage) {
+  if (der_certs.empty()) {
+    return openscreen::Error::Code::kErrCertsMissing;
+  }
 
-NetTrustStore::NetTrustStore() = default;
-
-NetTrustStore::~NetTrustStore() = default;
-
-void NetTrustStore::AddAnchor(base::span<const uint8_t> data) {
-  bssl::CertErrors errors;
-  std::shared_ptr<const bssl::ParsedCertificate> cert =
-      bssl::ParsedCertificate::Create(net::x509_util::CreateCryptoBuffer(data),
-                                      {}, &errors);
-  CHECK(cert) << errors.ToDebugString();
-  // Enforce pathlen constraints and policies defined on the root certificate.
-  store_.AddTrustAnchorWithConstraints(std::move(cert));
-}
-
-openscreen::ErrorOr<NetTrustStore::CertificatePathResult>
-NetTrustStore::FindCertificatePath(const std::vector<std::string>& der_certs,
-                                   const openscreen::cast::DateTime& time) {
   std::shared_ptr<const bssl::ParsedCertificate> leaf_cert;
   bssl::CertIssuerSourceStatic intermediate_cert_issuer_source;
   for (const std::string& der_cert : der_certs) {
@@ -189,14 +181,14 @@ NetTrustStore::FindCertificatePath(const std::vector<std::string>& der_certs,
   verification_time.seconds = time.second;
 
   // Do path building and RFC 5280 compatible certificate verification using the
-  // two Cast trust anchors and Cast signature policy.
+  // configured trust anchors and Cast signature policy.
   CastPathBuilderDelegate path_builder_delegate;
-  bssl::CertPathBuilder path_builder(
-      leaf_cert, &store_, &path_builder_delegate, verification_time,
-      bssl::KeyPurpose::CLIENT_AUTH, bssl::InitialExplicitPolicy::kFalse,
-      {bssl::der::Input(bssl::kAnyPolicyOid)},
-      bssl::InitialPolicyMappingInhibit::kFalse,
-      bssl::InitialAnyPolicyInhibit::kFalse);
+  bssl::CertPathBuilder path_builder(leaf_cert, store, &path_builder_delegate,
+                                     verification_time, required_eku,
+                                     bssl::InitialExplicitPolicy::kFalse,
+                                     {bssl::der::Input(bssl::kAnyPolicyOid)},
+                                     bssl::InitialPolicyMappingInhibit::kFalse,
+                                     bssl::InitialAnyPolicyInhibit::kFalse);
   path_builder.AddCertIssuerSource(&intermediate_cert_issuer_source);
   bssl::CertPathBuilder::Result result = path_builder.Run();
   if (!result.HasValidPath()) {
@@ -204,21 +196,60 @@ NetTrustStore::FindCertificatePath(const std::vector<std::string>& der_certs,
   }
   const bssl::CertPathBuilderResultPath* path = result.GetBestValidPath();
 
-  // Check that the leaf is valid as a _device_ certificate, which is not
-  // checked by path building.
-  if (!leaf_cert->has_key_usage() ||
-      !leaf_cert->key_usage().AssertsBit(
-          bssl::KEY_USAGE_BIT_DIGITAL_SIGNATURE)) {
+  // Device leaves must be allowed to sign challenges; CRL signers do not need
+  // this key usage check.
+  if (require_device_key_usage &&
+      (!leaf_cert->has_key_usage() ||
+       !leaf_cert->key_usage().AssertsBit(
+           bssl::KEY_USAGE_BIT_DIGITAL_SIGNATURE))) {
     return openscreen::Error::Code::kErrCertsRestrictions;
   }
 
-  CertificatePathResult out_path;
+  NetTrustStore::CertificatePathResult out_path;
   out_path.reserve(path->certs.size());
   for (const auto& cert : path->certs) {
     out_path.push_back(std::make_unique<NetParsedCertificate>(cert));
   }
 
   return out_path;
+}
+
+}  // namespace
+
+NetTrustStore::NetTrustStore()
+    : owned_store_(std::make_unique<bssl::TrustStoreInMemory>()),
+      store_(owned_store_.get()) {}
+
+NetTrustStore::NetTrustStore(bssl::TrustStore* borrowed_store)
+    : store_(borrowed_store) {
+  CHECK(store_);
+}
+
+NetTrustStore::~NetTrustStore() = default;
+
+void NetTrustStore::AddAnchor(base::span<const uint8_t> data) {
+  CHECK(owned_store_);
+  bssl::CertErrors errors;
+  std::shared_ptr<const bssl::ParsedCertificate> cert =
+      bssl::ParsedCertificate::Create(net::x509_util::CreateCryptoBuffer(data),
+                                      {}, &errors);
+  CHECK(cert) << errors.ToDebugString();
+  // Enforce pathlen constraints and policies defined on the root certificate.
+  owned_store_->AddTrustAnchorWithConstraints(std::move(cert));
+}
+
+openscreen::ErrorOr<NetTrustStore::CertificatePathResult>
+NetTrustStore::FindCertificatePath(const std::vector<std::string>& der_certs,
+                                   const openscreen::cast::DateTime& time) {
+  return FindPath(store_.get(), der_certs, time, bssl::KeyPurpose::CLIENT_AUTH,
+                  /*require_device_key_usage=*/true);
+}
+
+openscreen::ErrorOr<NetTrustStore::CertificatePathResult>
+NetTrustStore::FindCrlSignerPath(const std::vector<std::string>& der_certs,
+                                 const openscreen::cast::DateTime& time) {
+  return FindPath(store_.get(), der_certs, time, bssl::KeyPurpose::ANY_EKU,
+                  /*require_device_key_usage=*/false);
 }
 
 }  // namespace cast_certificate
