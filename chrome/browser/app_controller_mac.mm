@@ -4,15 +4,12 @@
 
 #import "chrome/browser/app_controller_mac.h"
 
-#import <AppKit/AppKit.h>
-#include <CoreServices/CoreServices.h>
-#import <Foundation/Foundation.h>
+#include <AppKit/AppKit.h>
 #include <dispatch/dispatch.h>
 #include <stddef.h>
 
 #include <algorithm>
 #include <memory>
-#include <utility>
 #include <vector>
 
 #include "base/apple/bridging.h"
@@ -538,8 +535,6 @@ Profile* GetLastProfileMac() {
 - (void)initMenuState;
 - (void)updateConfirmToQuitPrefMenuItem:(NSMenuItem*)item;
 - (void)cancelConfirmQuitPanel;
-- (void)abortSuspendedQuitEvents;
-- (void)replyToSuspendedQuitEventsWithError:(OSErr)error;
 - (void)registerServicesMenuTypesTo:(NSApplication*)app;
 - (void)checkForAnyKeyWindows;
 - (BOOL)userWillWaitForInProgressDownloads:(int)downloadCount;
@@ -737,30 +732,11 @@ class AppControllerProfileObserver : public ProfileAttributesStorage::Observer,
   // Observes changes to the active web contents.
   std::unique_ptr<HandoffObserver> _handoffObserver;
 
-  // This will be true after receiving an NSWorkspaceWillPowerOffNotification.
+  // This will be true after receiving a NSWorkspaceWillPowerOffNotification.
   BOOL _isPoweringOff;
 
-  // This will be true after receiving an -applicationWillTerminate: event.
+  // This will be true after receiving a |-applicationWillTerminate:| event.
   BOOL _isShuttingDown;
-
-  // This will be true while the modal in-progress downloads prompt is open in
-  // -tryToTerminateApplication.
-  BOOL _isShowingDownloadsAlert;
-
-  // Suspended kAEQuitApplication Apple Events (each NSValue wraps an
-  // NSAppleEventManagerSuspensionID) whose replies are deferred until Chrome
-  // either aborts termination (userCanceledErr) or reaches
-  // -applicationWillTerminate: (noErr).
-  NSMutableArray<NSValue*>* __strong _suspendedQuitEvents;
-
-  // Number of -terminate: callbacks queued by AppKit's -_handleAEQuit that
-  // have not yet reached -tryToTerminateApplication.
-  NSUInteger _pendingAppleEventTerminations;
-
-  // Number of queued -_handleAEQuit -terminate: callbacks whose
-  // corresponding quit attempt has already been aborted and should be skipped
-  // when they drain from the main run loop.
-  NSUInteger _staleAppleEventTerminationsToSkip;
 
   // Request to keep the browser alive during that object's lifetime. Every
   // Browser instance holds a ScopedKeepAlive as well to make sure the browser
@@ -945,141 +921,26 @@ class AppControllerProfileObserver : public ProfileAttributesStorage::Observer,
   [NSWorkspace.sharedWorkspace.notificationCenter removeObserver:self];
 }
 
-// This is the Apple-approved place to override the default handlers.
+// (NSApplicationDelegate protocol) This is the Apple-approved place to override
+// the default handlers.
 - (void)applicationWillFinishLaunching:(NSNotification*)notification {
   [self initShareMenu];
 }
 
-// AppKit invokes this from -[NSApplication _handleAEQuit] when a
-// kAEQuitApplication Apple Event arrives (from loginwindow during
-// logout/restart/shutdown, Dock Quit, Activity Monitor, or AppleScript quit).
-// Because BrowserCrApplication overrides -terminate: to run Chrome's shutdown
-// sequence asynchronously on the normal main run loop rather than inside
-// AppKit's NSTerminateLater nested event loop, returning NSTerminateNow
-// immediately would cause AppKit to reply noErr to the sender before Chrome
-// checks in-progress downloads or beforeunload handlers. Instead, suspend the
-// Apple Event so AppKit still schedules -terminate: on the main run loop
-// without replying yet, and reply with userCanceledErr if termination is
-// aborted or noErr once -applicationWillTerminate: is reached.
-- (NSApplicationTerminateReply)applicationShouldTerminate:
-    (NSApplication*)sender {
-  if (!base::FeatureList::IsEnabled(
-          app_controller_mac::kDeferQuitAppleEventReplies)) {
-    return NSTerminateNow;
-  }
-
-  if (_isShuttingDown || browser_shutdown::HasShutdownStarted() ||
-      (g_browser_process && g_browser_process->IsShuttingDown())) {
-    return NSTerminateNow;
-  }
-
-  NSAppleEventManager* appleEventManager =
-      NSAppleEventManager.sharedAppleEventManager;
-  NSAppleEventDescriptor* currentEvent = appleEventManager.currentAppleEvent;
-  if (currentEvent.eventClass == kCoreEventClass &&
-      currentEvent.eventID == kAEQuitApplication) {
-    // Cap queued/suspended quit Apple Events so repeated events while waiting
-    // on a user prompt cannot retain Mach reply ports without bound.
-    constexpr NSUInteger kMaxSuspendedQuitEvents = 64;
-    if (_suspendedQuitEvents.count >= kMaxSuspendedQuitEvents ||
-        _pendingAppleEventTerminations >= kMaxSuspendedQuitEvents) {
-      return NSTerminateCancel;
-    }
-
-    NSAppleEventDescriptor* replyEvent =
-        appleEventManager.currentReplyAppleEvent;
-    if (replyEvent && replyEvent.descriptorType != typeNull) {
-      if (NSAppleEventManagerSuspensionID suspensionID =
-              [appleEventManager suspendCurrentAppleEvent]) {
-        if (!_suspendedQuitEvents) {
-          _suspendedQuitEvents = [[NSMutableArray alloc] init];
-        }
-        NSValue* wrappedID = [NSValue valueWithPointer:suspensionID];
-        if (![_suspendedQuitEvents containsObject:wrappedID]) {
-          [_suspendedQuitEvents addObject:wrappedID];
-        }
-      }
-    }
-    ++_pendingAppleEventTerminations;
-  }
-
-  return NSTerminateNow;
-}
-
-- (void)abortSuspendedQuitEvents {
-  // Clear _isPoweringOff so an aborted power-off Apple Event whose queued
-  // -terminate:nil callback is skipped below cannot leave OS shutdown state
-  // sticky for a later manual quit.
-  _isPoweringOff = NO;
-  if (_pendingAppleEventTerminations > 0) {
-    _staleAppleEventTerminationsToSkip += _pendingAppleEventTerminations;
-    _pendingAppleEventTerminations = 0;
-  }
-  [self replyToSuspendedQuitEventsWithError:userCanceledErr];
-}
-
-- (void)replyToSuspendedQuitEventsWithError:(OSErr)error {
-  if (!_suspendedQuitEvents.count) {
-    return;
-  }
-
-  // Take ownership and clear before resuming so a reentrant call cannot resume
-  // the same suspension ID twice.
-  NSArray<NSValue*>* suspendedEvents = _suspendedQuitEvents;
-  _suspendedQuitEvents = nil;
-
-  NSAppleEventManager* appleEventManager =
-      NSAppleEventManager.sharedAppleEventManager;
-  for (NSValue* value in suspendedEvents) {
-    NSAppleEventManagerSuspensionID suspensionID =
-        static_cast<NSAppleEventManagerSuspensionID>(value.pointerValue);
-    NSAppleEventDescriptor* replyEvent =
-        [appleEventManager replyAppleEventForSuspensionID:suspensionID];
-    if (replyEvent && replyEvent.descriptorType != typeNull) {
-      [replyEvent
-          setParamDescriptor:[NSAppleEventDescriptor descriptorWithInt32:error]
-                  forKeyword:keyErrorNumber];
-    }
-    [appleEventManager resumeWithSuspensionID:suspensionID];
-  }
-}
-
 - (void)tryToTerminateApplication {
-  [self tryToTerminateApplicationFromAppleEvent:NO];
-}
-
-- (void)tryToTerminateApplicationFromAppleEvent:(BOOL)fromAppleEvent {
-  if (fromAppleEvent) {
-    // Prefer consuming _pendingAppleEventTerminations over skipping stale
-    // callbacks so fresh quit Apple Events always proceed even if stale
-    // callbacks were coalesced or skipped by AppKit.
-    if (_pendingAppleEventTerminations > 0) {
-      --_pendingAppleEventTerminations;
-    } else if (_staleAppleEventTerminationsToSkip > 0) {
-      --_staleAppleEventTerminationsToSkip;
-      return;
-    }
-  }
-
-  if (_isShowingDownloadsAlert) {
-    // A previous termination attempt is already waiting on the modal downloads
-    // alert; leave _isPoweringOff intact for the outer call to consume when
-    // the alert finishes.
-    return;
-  }
-
   // Consume `_isPoweringOff` up front so an aborted or redundant termination
   // attempt never leaves it sticky for a later manual quit.
   BOOL isPoweringOff = _isPoweringOff;
   _isPoweringOff = NO;
 
-  // Apple Event and OS power-off quits do not originate from a keyboard ⌘Q
-  // event, so never run -confirmQuitIfNeeded (whose [NSApp currentEvent]
-  // check could otherwise see a stale ⌘Q key-down). Conversely, aborting a
-  // manual ⌘Q tap here must not cancel an unrelated queued quit Apple Event.
-  if (!fromAppleEvent && !isPoweringOff &&
-      [self confirmQuitIfNeeded] == ConfirmQuitResultAborted) {
-    if (!browser_shutdown::IsTryingToQuit()) {
+  if ([self confirmQuitIfNeeded] == ConfirmQuitResultAborted) {
+    if (browser_shutdown::IsTryingToQuit()) {
+      // Preserve macOS power-off intent if OS shutdown interrupted an in-flight
+      // quit or restart.
+      if (isPoweringOff) {
+        browser_shutdown::SetIsOsShutdown(true);
+      }
+    } else {
       // Clear any pending restart state if a relaunch was aborted at the
       // confirm-quit panel, without disrupting an already-in-flight quit.
       browser_shutdown::SetTryingToQuit(false);
@@ -1108,20 +969,9 @@ class AppControllerProfileObserver : public ProfileAttributesStorage::Observer,
 
   // Check for in-process downloads, and prompt the user if they really want
   // to quit (and thus cancel downloads).
-  BOOL shouldQuit = NO;
-  {
-    base::AutoReset<BOOL> showingAlert(&_isShowingDownloadsAlert, YES);
-    shouldQuit = [self shouldQuitWithInProgressDownloads];
-  }
-  // Consume any OS power-off intent that arrived while the downloads alert was
-  // open so it is neither lost nor left sticky if the user aborts.
-  isPoweringOff = isPoweringOff || _isPoweringOff;
-  _isPoweringOff = NO;
-
-  if (!shouldQuit) {
+  if (![self shouldQuitWithInProgressDownloads]) {
     // Clear restart state if a relaunch was aborted at the downloads prompt.
     browser_shutdown::SetTryingToQuit(false);
-    [self abortSuspendedQuitEvents];
     return;
   }
 
@@ -1146,7 +996,6 @@ class AppControllerProfileObserver : public ProfileAttributesStorage::Observer,
     // will no longer lead to termination.
     browser_shutdown::SetTryingToQuit(false);
     [self cancelConfirmQuitPanel];
-    [self abortSuspendedQuitEvents];
   }
 }
 
@@ -1221,9 +1070,6 @@ class AppControllerProfileObserver : public ProfileAttributesStorage::Observer,
   _localPrefRegistrar.RemoveAll();
 
   _isShuttingDown = true;
-  _pendingAppleEventTerminations = 0;
-  _staleAppleEventTerminationsToSkip = 0;
-  [self replyToSuspendedQuitEventsWithError:noErr];
 
   // `_historyMenuBridge` has a dependency on `_lastProfile`, so that's why it's
   // deleted first.
@@ -2930,8 +2776,6 @@ void OnProfileLoaded(base::OnceCallback<void(Profile*)> callback,
 }  // namespace
 
 namespace app_controller_mac {
-
-BASE_FEATURE(kDeferQuitAppleEventReplies, base::FEATURE_ENABLED_BY_DEFAULT);
 
 bool IsOpeningNewWindow() {
   return g_is_opening_new_window;

@@ -5,7 +5,6 @@
 #ifndef CHROME_BROWSER_APP_CONTROLLER_MAC_H_
 #define CHROME_BROWSER_APP_CONTROLLER_MAC_H_
 
-#include "base/feature_list.h"
 #include "base/memory/raw_ptr.h"
 #include "base/scoped_observation.h"
 #include "chrome/browser/profiles/profile.h"
@@ -75,12 +74,6 @@ class ColorProvider;
 
 // Try to close all browser windows, and if that succeeds then quit.
 - (void)tryToTerminateApplication;
-
-// Same as -tryToTerminateApplication, indicating whether the call came from
-// AppKit's scheduled kAEQuitApplication handler (-[NSApplication
-// terminate:nil]) so queued Apple Event callbacks can be tracked independently
-// of manual or programmatic quit attempts.
-- (void)tryToTerminateApplicationFromAppleEvent:(BOOL)fromAppleEvent;
 
 // Stop trying to terminate the application. That is, prevent the final browser
 // window closure from causing the application to quit.
@@ -192,10 +185,6 @@ typedef NS_ENUM(NSInteger, ConfirmQuitResult) {
 // Functions that may be accessed from non-Objective-C C/C++ code.
 
 namespace app_controller_mac {
-
-// Kill switch for deferring replies to kAEQuitApplication Apple Events until
-// Chrome aborts termination or reaches -applicationWillTerminate:.
-BASE_DECLARE_FEATURE(kDeferQuitAppleEventReplies);
 
 // True if we are currently handling an IDC_NEW_{TAB,WINDOW} command. Used in
 // SessionService::Observe() to get around windows/linux and mac having
