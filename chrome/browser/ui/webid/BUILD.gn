@@ -12,6 +12,12 @@ source_set("webid") {
     "actor_ui_blocker.h",
     "chrome_dialog_controller.cc",
     "chrome_dialog_controller.h",
+    "dialog_state.cc",
+    "dialog_state.h",
+    "dialog_surface.cc",
+    "dialog_surface.h",
+    "dialog_transition.cc",
+    "dialog_transition.h",
     "identity_ui_utils.cc",
     "identity_ui_utils.h",
     "ui_feedback_tracker.cc",
@@ -27,6 +33,7 @@ source_set("webid") {
     "//content/public/browser",
     "//ui/base/unowned_user_data",
     "//ui/gfx",
+    "//url",
   ]
 
   deps = [
@@ -46,6 +53,7 @@ source_set("webid") {
     "//components/favicon/content",
     "//components/favicon/core",
     "//components/permissions",
+    "//content/public/common",
     "//net",
     "//skia",
     "//ui/base",
@@ -78,6 +86,9 @@ if (!is_android) {
     sources = [
       "actor_ui_blocker_unittest.cc",
       "chrome_dialog_controller_unittest.cc",
+      "dialog_state_unittest.cc",
+      "dialog_surface_unittest.cc",
+      "dialog_transition_unittest.cc",
       "identity_ui_utils_unittest.cc",
       "ui_feedback_tracker_unittest.cc",
     ]
@@ -105,6 +116,7 @@ if (!is_android) {
       "//components/segmentation_platform/public:test_support",
       "//components/tabs:public",
       "//content/public/browser",
+      "//content/public/common",
       "//content/test:test_support",
       "//testing/gmock",
       "//testing/gtest",

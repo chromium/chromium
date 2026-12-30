@@ -50,6 +50,9 @@ struct CONTENT_EXPORT ClientMetadata {
 // provider when the user attempts to login via the FedCM API and an error
 // occurs.
 struct CONTENT_EXPORT IdentityCredentialTokenError {
+  friend bool operator==(const IdentityCredentialTokenError&,
+                         const IdentityCredentialTokenError&) = default;
+
   std::string code;
   GURL url;
 };
