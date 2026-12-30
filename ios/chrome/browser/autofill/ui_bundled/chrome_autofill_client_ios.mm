@@ -12,15 +12,19 @@
 #import "base/check.h"
 #import "base/check_deref.h"
 #import "base/containers/to_vector.h"
+#import "base/feature_list.h"
 #import "base/functional/bind.h"
 #import "base/functional/callback.h"
+#import "base/functional/callback_helpers.h"
 #import "base/i18n/language_tag.h"
+#import "base/location.h"
 #import "base/memory/ptr_util.h"
 #import "base/not_fatal_until.h"
 #import "base/notreached.h"
 #import "base/strings/string_util.h"
 #import "base/strings/sys_string_conversions.h"
 #import "base/strings/utf_string_conversions.h"
+#import "base/task/sequenced_task_runner.h"
 #import "components/account_settings/account_setting_service.h"
 #import "components/application_locale_storage/application_locale_storage.h"
 #import "components/autofill/core/browser/autofill_server_prediction.h"
@@ -67,6 +71,7 @@
 #import "components/translate/core/browser/translate_manager.h"
 #import "components/ukm/ios/ukm_url_recorder.h"
 #import "ios/chrome/browser/affiliations/model/ios_chrome_affiliation_service_factory.h"
+#import "ios/chrome/browser/autofill/ambient_autofill/public/ambient_autofill_verification_params.h"
 #import "ios/chrome/browser/autofill/autofill_ai/error_dialog/model/autofill_ai_error_dialog_context.h"
 #import "ios/chrome/browser/autofill/autofill_ai/public/save_entity_params.h"
 #import "ios/chrome/browser/autofill/model/address_normalizer_factory.h"
@@ -119,8 +124,11 @@
 #import "ios/chrome/browser/translate/model/chrome_ios_translate_client.h"
 #import "ios/chrome/browser/webdata_services/model/web_data_service_factory.h"
 #import "ios/chrome/common/channel_info.h"
+#import "ios/web/public/navigation/navigation_context.h"
 #import "ios/web/public/web_state.h"
 #import "services/network/public/cpp/shared_url_loader_factory.h"
+#import "url/gurl.h"
+#import "url/url_constants.h"
 
 using personal_context::PersonalContextEligibilityService;
 using personal_context::PersonalContextEligibilityState;
@@ -137,6 +145,15 @@ bool IsInActorMode(actor::ActorControlState control_state) {
     case actor::ActorControlState::kActorControlled:
     case actor::ActorControlState::kUserControlled:
       return true;
+  }
+}
+
+// Resolves `decision_cb` with `kDismiss` if non-null.
+void DismissAttributionVerificationCallback(
+    AutofillClient::AutofillAiVerificationDecisionCallback decision_cb) {
+  if (decision_cb) {
+    std::move(decision_cb)
+        .Run(AutofillClient::AutofillAiVerificationDecision::kDismiss);
   }
 }
 
@@ -222,6 +239,7 @@ ChromeAutofillClientIOS::ChromeAutofillClientIOS(
   }
 
   if (web_state) {
+    web_state_observation_.Observe(web_state);
     if (ActorTabHelper* actor_tab_helper =
             ActorTabHelper::FromWebState(web_state)) {
       actor_control_state_subscription_ =
@@ -233,6 +251,12 @@ ChromeAutofillClientIOS::ChromeAutofillClientIOS(
 }
 
 ChromeAutofillClientIOS::~ChromeAutofillClientIOS() {
+  // Invalidate weak pointers before invoking external callbacks during
+  // teardown so re-entrant callbacks cannot observe a partially destroyed
+  // client.
+  attribution_verification_weak_factory_.InvalidateWeakPtrs();
+  weak_ptr_factory_.InvalidateWeakPtrs();
+  DismissAttributionVerification();
   HideSuggestions(SuggestionHidingReason::kTabGone, /*product=*/std::nullopt);
 }
 
@@ -246,6 +270,19 @@ void ChromeAutofillClientIOS::OnManagerWillBeDestroyed(
 void ChromeAutofillClientIOS::SetBaseViewController(
     UIViewController* base_view_controller) {
   base_view_controller_ = base_view_controller;
+}
+
+void ChromeAutofillClientIOS::set_commands_handler(
+    id<AutofillCommands> commands_handler) {
+  if (commands_handler_ == commands_handler) {
+    return;
+  }
+  id<AutofillCommands> previous_handler = commands_handler_;
+  // Assign before dismissing so a synchronous callback that destroys `this` or
+  // re-entrantly installs another handler cannot write to freed memory or be
+  // overwritten by the stale `commands_handler` argument.
+  commands_handler_ = commands_handler;
+  DismissAttributionVerificationOnHandler(previous_handler);
 }
 
 base::WeakPtr<AutofillClient> ChromeAutofillClientIOS::GetWeakPtr() {
@@ -1031,6 +1068,93 @@ void ChromeAutofillClientIOS::ShowAutofillAiPrivateInferenceNotice() {
   [commands_handler_ showAutofillAIPrivateInferenceNotice];
 }
 
+void ChromeAutofillClientIOS::ShowAutofillAiAttributionVerification(
+    const EntityInstance& entity,
+    const GURL& source_url,
+    const gfx::RectF& field_bounds,
+    AutofillAiVerificationDecisionCallback decision_cb) {
+  // Dismiss any prior pending or active verification session for this tab so
+  // at most one session exists per tab. Guard with a WeakPtr in case the
+  // prior session's decision callback destroys this client re-entrantly.
+  base::WeakPtr<ChromeAutofillClientIOS> weak_this =
+      weak_ptr_factory_.GetWeakPtr();
+  DismissAttributionVerification();
+  if (!weak_this) {
+    DismissAttributionVerificationCallback(std::move(decision_cb));
+    return;
+  }
+
+  if (IsOffTheRecord() || !CanPresentAttributionVerification() ||
+      !source_url.is_valid() || !source_url.SchemeIs(url::kHttpsScheme)) {
+    DismissAttributionVerificationCallback(std::move(decision_cb));
+    return;
+  }
+  CHECK(base::FeatureList::IsEnabled(features::kAutofillAiSpiiVerification),
+        base::NotFatalUntil::M166);
+  if (!base::FeatureList::IsEnabled(features::kAutofillAiSpiiVerification)) {
+    DismissAttributionVerificationCallback(std::move(decision_cb));
+    return;
+  }
+
+  // If the prior callback re-entrantly queued another verification request,
+  // cancel it before replacing `pending_attribution_verification_params_`.
+  if (pending_attribution_verification_params_) {
+    CancelPendingAttributionVerification();
+    if (!weak_this) {
+      DismissAttributionVerificationCallback(std::move(decision_cb));
+      return;
+    }
+  }
+
+  base::WeakPtr<ChromeAutofillClientIOS> verification_weak_this =
+      attribution_verification_weak_factory_.GetWeakPtr();
+  // Reset `attribution_verification_active_` whether `tracked_callback` is
+  // invoked or dropped without running, as permitted by `AutofillClient`.
+  base::ScopedClosureRunner reset_active(base::BindOnce(
+      &ChromeAutofillClientIOS::ResetAttributionVerificationActive,
+      verification_weak_this));
+  auto tracked_callback = base::BindOnce(
+      [](base::ScopedClosureRunner reset_active,
+         AutofillAiVerificationDecisionCallback callback,
+         AutofillAiVerificationDecision decision) {
+        // Clear active state before invoking `callback` so re-entrant
+        // requests or navigations do not trigger a spurious dismissal.
+        reset_active.RunAndReset();
+        if (callback) {
+          std::move(callback).Run(decision);
+        }
+      },
+      std::move(reset_active), std::move(decision_cb));
+
+  pending_attribution_verification_params_ =
+      std::make_unique<AmbientAutofillVerificationParams>(
+          entity, source_url, std::move(tracked_callback));
+
+  // Post to the next task on the UI sequence to unwind the synchronous
+  // autofill suggestion-acceptance and fill call stack before dispatching a
+  // modal presentation command to `BrowserModalHost`.
+  base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+      FROM_HERE,
+      base::BindOnce(
+          &ChromeAutofillClientIOS::PresentPendingAttributionVerification,
+          verification_weak_this));
+}
+
+void ChromeAutofillClientIOS::DidFinishNavigation(
+    web::WebState* web_state,
+    web::NavigationContext* navigation_context) {
+  if (!navigation_context->HasCommitted() ||
+      navigation_context->IsSameDocument()) {
+    return;
+  }
+  DismissAttributionVerification();
+}
+
+void ChromeAutofillClientIOS::WebStateDestroyed(web::WebState* web_state) {
+  web_state_observation_.Reset();
+  DismissAttributionVerification();
+}
+
 AutofillAiSaveEntityInfoBarDelegateIOS*
 ChromeAutofillClientIOS::GetAutofillAiSaveEntityInfoBarDelegateIOS() {
   if (!infobar_manager_) {
@@ -1069,6 +1193,62 @@ void ChromeAutofillClientIOS::ShowAutofillAiSaveUpdateUI() {
   } else {
     [commands_handler_ showSaveEntityDialog:std::move(params)];
   }
+}
+
+bool ChromeAutofillClientIOS::CanPresentAttributionVerification() const {
+  return web_state()->IsVisible() && commands_handler_;
+}
+
+void ChromeAutofillClientIOS::PresentPendingAttributionVerification() {
+  if (!pending_attribution_verification_params_) {
+    return;
+  }
+
+  std::unique_ptr<AmbientAutofillVerificationParams> params =
+      std::move(pending_attribution_verification_params_);
+  if (!CanPresentAttributionVerification()) {
+    DismissAttributionVerificationCallback(
+        std::move(params->decision_callback));
+    return;
+  }
+
+  // Set active before dispatching so a synchronous callback run or drop can
+  // reset it back to false.
+  attribution_verification_active_ = true;
+  [commands_handler_ showAmbientAutofillVerification:std::move(*params)];
+}
+
+void ChromeAutofillClientIOS::CancelPendingAttributionVerification() {
+  // Invalidate weak pointers and take ownership of params before running the
+  // callback so re-entrant calls cannot be cancelled or see stale state.
+  attribution_verification_weak_factory_.InvalidateWeakPtrs();
+  if (!pending_attribution_verification_params_) {
+    return;
+  }
+  std::unique_ptr<AmbientAutofillVerificationParams> params =
+      std::move(pending_attribution_verification_params_);
+  DismissAttributionVerificationCallback(std::move(params->decision_callback));
+}
+
+void ChromeAutofillClientIOS::DismissAttributionVerification() {
+  id<AutofillCommands> handler = commands_handler_;
+  DismissAttributionVerificationOnHandler(handler);
+}
+
+void ChromeAutofillClientIOS::DismissAttributionVerificationOnHandler(
+    id<AutofillCommands> handler) {
+  // Snapshot and reset active state before cancelling pending callbacks so
+  // re-entrant teardown or handler updates do not access freed or stale state.
+  const bool was_active =
+      std::exchange(attribution_verification_active_, false);
+  CancelPendingAttributionVerification();
+  if (was_active) {
+    [handler dismissAmbientAutofillVerification];
+  }
+}
+
+void ChromeAutofillClientIOS::ResetAttributionVerificationActive() {
+  attribution_verification_active_ = false;
 }
 
 void ChromeAutofillClientIOS::OnActorTaskStateChange(

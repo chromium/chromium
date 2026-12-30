@@ -1,0 +1,14 @@
+# Copyright 2026 The Chromium Authors
+# Use of this source code is governed by a BSD-style license that can be
+# found in the LICENSE file.
+
+source_set("public") {
+  sources = [
+    "ambient_autofill_verification_params.h",
+    "ambient_autofill_verification_params.mm",
+  ]
+  public_deps = [
+    "//components/autofill/core/browser",
+    "//url",
+  ]
+}

@@ -44,6 +44,7 @@ source_set("coordinator") {
     "//components/variations/service",
     "//google_apis",
     "//ios/chrome/browser/affiliations/model",
+    "//ios/chrome/browser/autofill/ambient_autofill/public",
     "//ios/chrome/browser/autofill/autofill_ai/error_dialog/coordinator",
     "//ios/chrome/browser/autofill/autofill_ai/error_dialog/model",
     "//ios/chrome/browser/autofill/bnpl/ui",
@@ -93,6 +94,7 @@ source_set("coordinator") {
     "//ios/web/public",
     "//ios/web/public/js_messaging",
     "//ui/base",
+    "//url",
   ]
   frameworks = [ "UIKit.framework" ]
 }
@@ -224,6 +226,7 @@ source_set("unit_tests") {
     "//components/strings:components_strings_grit",
     "//ios/chrome/app/strings:ios_strings_grit",
     "//ios/chrome/browser/affiliations/model",
+    "//ios/chrome/browser/autofill/ambient_autofill/public",
     "//ios/chrome/browser/autofill/autofill_ai/coordinator:unit_tests",
     "//ios/chrome/browser/autofill/autofill_ai/error_dialog/coordinator",
     "//ios/chrome/browser/autofill/autofill_ai/error_dialog/model",
@@ -270,6 +273,7 @@ source_set("unit_tests") {
     "//testing/gmock",
     "//testing/gtest",
     "//third_party/ocmock",
+    "//ui/gfx/geometry",
     "//url",
   ]
 }

@@ -23,6 +23,7 @@
 #import "components/autofill/ios/browser/autofill_agent.h"
 #import "components/autofill/ios/browser/test_autofill_client_ios.h"
 #import "components/strings/grit/components_strings.h"
+#import "ios/chrome/browser/autofill/ambient_autofill/public/ambient_autofill_verification_params.h"
 #import "ios/chrome/browser/autofill/autofill_ai/error_dialog/model/autofill_ai_error_dialog_context.h"
 #import "ios/chrome/browser/autofill/autofill_ai/public/save_entity_params.h"
 #import "ios/chrome/browser/autofill/model/bottom_sheet/autofill_bottom_sheet_tab_helper.h"
@@ -194,6 +195,15 @@
 
 - (void)dismissAmbientAutofillNotice {
   // TODO(crbug.com/533502803): Implement dismissal of the ambient notice sheet.
+}
+
+- (void)showAmbientAutofillVerification:
+    (AmbientAutofillVerificationParams)params {
+  // No-op.
+}
+
+- (void)dismissAmbientAutofillVerification {
+  // No-op.
 }
 
 - (void)showAutofillAIPrivateInferenceNotice {

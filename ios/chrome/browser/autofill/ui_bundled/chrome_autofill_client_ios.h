@@ -41,13 +41,14 @@
 #import "ios/chrome/browser/autofill/ui_bundled/ios_chrome_payments_autofill_client.h"
 #import "ios/chrome/browser/intelligence/proto_wrappers/page_context_wrapper.h"
 #import "ios/chrome/browser/shared/model/profile/profile_ios.h"
+#import "ios/web/public/web_state_observer.h"
 
+struct AmbientAutofillVerificationParams;
 @protocol AutofillCommands;
 @protocol FormInputAccessoryCommands;
-@class UIViewController;
-
 class IOSDeviceAuthAvailabilityChecker;
 class IOSDeviceAuthenticator;
+@class UIViewController;
 
 namespace actor {
 enum class ActorControlState;
@@ -56,6 +57,10 @@ enum class ActorControlState;
 namespace affiliations {
 class AffiliationService;
 }
+
+namespace gfx {
+class RectF;
+}  // namespace gfx
 
 namespace personal_context {
 enum class PersonalContextEligibilityState;
@@ -68,8 +73,9 @@ class SubscriptionEligibilityService;
 }  // namespace subscription_eligibility
 
 namespace web {
+class NavigationContext;
 class WebState;
-}
+}  // namespace web
 
 namespace autofill {
 
@@ -90,7 +96,8 @@ enum class SuggestionType;
 // - then ~SupportsUserData() destroys WebStateUserData and thus
 //   ChromeAutofillClientIOS.
 class ChromeAutofillClientIOS : public AutofillClientIOS,
-                                public infobars::InfoBarManager::Observer {
+                                public infobars::InfoBarManager::Observer,
+                                public web::WebStateObserver {
  public:
   ChromeAutofillClientIOS(
       ProfileIOS* profile,
@@ -107,9 +114,9 @@ class ChromeAutofillClientIOS : public AutofillClientIOS,
   void SetBaseViewController(UIViewController* base_view_controller);
   UIViewController* base_view_controller() { return base_view_controller_; }
 
-  void set_commands_handler(id<AutofillCommands> commands_handler) {
-    commands_handler_ = commands_handler;
-  }
+  // Sets the Autofill commands handler, dismissing any pending or active
+  // attribution verification session on the previous handler.
+  void set_commands_handler(id<AutofillCommands> commands_handler);
   id<AutofillCommands> commands_handler() const { return commands_handler_; }
 
   void set_form_input_accessory_commands_handler(
@@ -247,6 +254,16 @@ class ChromeAutofillClientIOS : public AutofillClientIOS,
   void ShowAutofillAiFetchEntityFailureNotification() override;
   void ShowAutofillAiPreFetchFailureNotification() override;
   void ShowAutofillAiPrivateInferenceNotice() override;
+  void ShowAutofillAiAttributionVerification(
+      const EntityInstance& entity,
+      const GURL& source_url,
+      const gfx::RectF& field_bounds,
+      AutofillAiVerificationDecisionCallback decision_cb) override;
+
+  // web::WebStateObserver:
+  void DidFinishNavigation(web::WebState* web_state,
+                           web::NavigationContext* navigation_context) override;
+  void WebStateDestroyed(web::WebState* web_state) override;
 
   // Searches infobars managed by the infobar_manager_ for infobar of the type
   // AutofillSaveCardInfoBarDelegateIOS and returns it if found else returns a
@@ -281,6 +298,31 @@ class ChromeAutofillClientIOS : public AutofillClientIOS,
 
   // Shows the detailed save/update UI for Autofill AI entities.
   void ShowAutofillAiSaveUpdateUI();
+
+  // Presents the pending Ambient Autofill verification request if preconditions
+  // still hold; otherwise resolves its callback as dismissed. No-op when no
+  // request is pending.
+  void PresentPendingAttributionVerification();
+
+  // Cancels any posted-but-not-yet-presented verification request, resolving
+  // its callback as dismissed.
+  void CancelPendingAttributionVerification();
+
+  // Returns true when the WebState is visible and a commands handler is
+  // attached.
+  bool CanPresentAttributionVerification() const;
+
+  // Cancels any pending verification request and dismisses any active
+  // verification UI initiated by this client.
+  void DismissAttributionVerification();
+
+  // Cancels any pending verification request and dismisses any active
+  // verification UI on `handler`.
+  void DismissAttributionVerificationOnHandler(id<AutofillCommands> handler);
+
+  // Clears `attribution_verification_active_` when the active verification
+  // callback is invoked or dropped.
+  void ResetAttributionVerificationActive();
 
   // Invoked when the actor control state for the associated WebState changes.
   void OnActorTaskStateChange(actor::ActorControlState previous_state,
@@ -361,6 +403,28 @@ class ChromeAutofillClientIOS : public AutofillClientIOS,
 
   // Subscription that tracks changes in the tab's actor control state.
   base::CallbackListSubscription actor_control_state_subscription_;
+
+  // Observation of the associated `web::WebState` used to dismiss Ambient
+  // Autofill verification UI on committed cross-document navigations or tab
+  // destruction.
+  base::ScopedObservation<web::WebState, web::WebStateObserver>
+      web_state_observation_{this};
+
+  // Pending Ambient Autofill verification params deferred to the next task on
+  // the UI sequence to unwind the synchronous autofill suggestion-acceptance
+  // call stack before dispatching a modal presentation command.
+  std::unique_ptr<AmbientAutofillVerificationParams>
+      pending_attribution_verification_params_;
+
+  // Whether an Ambient Autofill verification UI initiated by this client is
+  // currently active.
+  bool attribution_verification_active_ = false;
+
+  // Weak pointer factory invalidated whenever an Ambient Autofill verification
+  // session is cancelled, dismissed, or replaced, turning stale deferred
+  // presentation tasks and stale cleanup callbacks into no-ops.
+  base::WeakPtrFactory<ChromeAutofillClientIOS>
+      attribution_verification_weak_factory_{this};
 
   base::WeakPtrFactory<ChromeAutofillClientIOS> weak_ptr_factory_{this};
 };

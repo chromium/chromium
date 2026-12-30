@@ -7,6 +7,7 @@
 
 #include "components/autofill/core/browser/payments/legal_message_line.h"
 
+struct AmbientAutofillVerificationParams;
 @class FormSuggestion;
 
 namespace autofill {
@@ -101,6 +102,11 @@ class WebState;
 // Commands to manage the Autofill notice bottom sheet.
 - (void)showAmbientAutofillNotice:(const autofill::FormActivityParams&)params;
 - (void)dismissAmbientAutofillNotice;
+
+// Commands to manage the Ambient Autofill post-fill verification bottom sheet.
+- (void)showAmbientAutofillVerification:
+    (AmbientAutofillVerificationParams)params;
+- (void)dismissAmbientAutofillVerification;
 
 // Commands to manage the Autofill AI Private Inference notice bottom sheet.
 - (void)showAutofillAIPrivateInferenceNotice;

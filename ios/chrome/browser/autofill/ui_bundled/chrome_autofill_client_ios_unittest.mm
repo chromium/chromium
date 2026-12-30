@@ -5,13 +5,19 @@
 #import "ios/chrome/browser/autofill/ui_bundled/chrome_autofill_client_ios.h"
 
 #import <memory>
+#import <optional>
 #import <utility>
 
 #import "base/check_deref.h"
+#import "base/functional/bind.h"
 #import "base/functional/callback.h"
 #import "base/functional/callback_helpers.h"
+#import "base/location.h"
 #import "base/memory/raw_ptr.h"
+#import "base/not_fatal_until.h"
+#import "base/run_loop.h"
 #import "base/strings/utf_string_conversions.h"
+#import "base/task/sequenced_task_runner.h"
 #import "base/test/gtest_util.h"
 #import "base/test/ios/wait_util.h"
 #import "base/test/mock_callback.h"
@@ -21,6 +27,8 @@
 #import "base/time/time.h"
 #import "base/values.h"
 #import "components/affiliations/core/browser/fake_affiliation_service.h"
+#import "components/autofill/core/browser/data_model/autofill_ai/entity_instance.h"
+#import "components/autofill/core/browser/foundations/autofill_client.h"
 #import "components/autofill/core/browser/foundations/autofill_manager_test_api.h"
 #import "components/autofill/core/browser/foundations/browser_autofill_manager.h"
 #import "components/autofill/core/browser/foundations/test_autofill_manager_waiter.h"
@@ -53,6 +61,7 @@
 #import "components/signin/public/identity_manager/identity_manager.h"
 #import "components/signin/public/identity_manager/identity_test_utils.h"
 #import "ios/chrome/browser/affiliations/model/ios_chrome_affiliation_service_factory.h"
+#import "ios/chrome/browser/autofill/ambient_autofill/public/ambient_autofill_verification_params.h"
 #import "ios/chrome/browser/autofill/autofill_ai/public/save_entity_params.h"
 #import "ios/chrome/browser/autofill/model/autofill_agent_delegate.h"
 #import "ios/chrome/browser/autofill/model/autofill_ai_save_entity_infobar_delegate_ios.h"
@@ -86,6 +95,7 @@
 #import "ios/web/public/navigation/navigation_item.h"
 #import "ios/web/public/security/security_style.h"
 #import "ios/web/public/security/ssl_status.h"
+#import "ios/web/public/test/fakes/fake_navigation_context.h"
 #import "ios/web/public/test/fakes/fake_navigation_manager.h"
 #import "ios/web/public/test/fakes/fake_web_frame.h"
 #import "ios/web/public/test/fakes/fake_web_frames_manager.h"
@@ -103,6 +113,7 @@
 #import "testing/platform_test.h"
 #import "third_party/ocmock/OCMock/OCMock.h"
 #import "third_party/ocmock/gtest_support.h"
+#import "ui/gfx/geometry/rect_f.h"
 #import "url/gurl.h"
 #import "url/origin.h"
 
@@ -1466,6 +1477,561 @@ TEST_P(ChromeAutofillClientIOSOriginTest,
   } else {
     EXPECT_EQ(origin, url::Origin::Create(sandboxed_url));
   }
+}
+
+}  // namespace autofill
+
+// Minimal fake capturing only Ambient Autofill verification commands from
+// `AutofillCommands`. Intentionally does not conform to `AutofillCommands` to
+// avoid stubbing unrelated required protocol methods; pass via an
+// `id<AutofillCommands>` cast.
+@interface FakeVerificationAutofillCommands : NSObject
+
+// Number of times `-showAmbientAutofillVerification:` was invoked.
+@property(nonatomic, readonly) NSUInteger showCount;
+
+// Number of times `-dismissAmbientAutofillVerification` was invoked.
+@property(nonatomic, readonly) NSUInteger dismissCount;
+
+// Registers an optional callback invoked once synchronously when
+// `-dismissAmbientAutofillVerification` runs.
+- (void)setOnDismiss:(base::OnceClosure)onDismiss;
+
+// Returns and takes ownership of the most recently received verification
+// params.
+- (std::optional<AmbientAutofillVerificationParams>)takeLastParams;
+
+- (void)showAmbientAutofillVerification:
+    (AmbientAutofillVerificationParams)params;
+- (void)dismissAmbientAutofillVerification;
+
+@end
+
+@interface FakeVerificationAutofillCommands ()
+@property(nonatomic, readwrite) NSUInteger showCount;
+@property(nonatomic, readwrite) NSUInteger dismissCount;
+@end
+
+@implementation FakeVerificationAutofillCommands {
+  std::optional<AmbientAutofillVerificationParams> _lastParams;
+  base::OnceClosure _onDismiss;
+}
+
+- (void)setOnDismiss:(base::OnceClosure)onDismiss {
+  _onDismiss = std::move(onDismiss);
+}
+
+- (std::optional<AmbientAutofillVerificationParams>)takeLastParams {
+  std::optional<AmbientAutofillVerificationParams> params =
+      std::move(_lastParams);
+  _lastParams.reset();
+  return params;
+}
+
+- (void)showAmbientAutofillVerification:
+    (AmbientAutofillVerificationParams)params {
+  ++self.showCount;
+  _lastParams = std::move(params);
+}
+
+- (void)dismissAmbientAutofillVerification {
+  ++self.dismissCount;
+  base::OnceClosure callback = std::move(_onDismiss);
+  if (callback) {
+    std::move(callback).Run();
+  }
+}
+
+@end
+
+namespace autofill {
+
+namespace {
+
+using VerificationDecision = AutofillClient::AutofillAiVerificationDecision;
+
+constexpr char kVerificationSourceUrl[] = "https://photos.google.com/photo/abc";
+
+// Flushes tasks already posted to the current sequence.
+void FlushCurrentSequence() {
+  base::RunLoop run_loop;
+  base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+      FROM_HERE, run_loop.QuitClosure());
+  run_loop.Run();
+}
+
+// Holds `ScopedFeatureList` so it is initialized before and destroyed after
+// `ChromeAutofillClientIOSTest`'s `web::WebTaskEnvironment`.
+struct ScopedVerificationFeatureList {
+  explicit ScopedVerificationFeatureList(bool enabled) {
+    if (enabled) {
+      feature_list.InitAndEnableFeature(features::kAutofillAiSpiiVerification);
+    } else {
+      feature_list.InitAndDisableFeature(features::kAutofillAiSpiiVerification);
+    }
+  }
+  base::test::ScopedFeatureList feature_list;
+};
+
+}  // namespace
+
+// Fixture for `ChromeAutofillClientIOS::ShowAutofillAiAttributionVerification`
+// with the feature enabled by default, a visible tab, and a fake commands
+// handler installed.
+class ChromeAutofillClientIOSAttributionVerificationTest
+    : private ScopedVerificationFeatureList,
+      public ChromeAutofillClientIOSTest {
+ public:
+  explicit ChromeAutofillClientIOSAttributionVerificationTest(
+      bool feature_enabled = true)
+      : ScopedVerificationFeatureList(feature_enabled) {}
+
+  void SetUp() override {
+    ChromeAutofillClientIOSTest::SetUp();
+    web_state()->WasShown();
+    autofill_handler_ = MakeHandler();
+    SetHandler(client(), autofill_handler_);
+  }
+
+ protected:
+  // Owns an isolated `WebState`, `AutofillAgent`, `ChromeAutofillClientIOS`,
+  // and fake handler.
+  struct LocalClient {
+    // Ordered so reverse destruction releases `autofill_handler` first, then
+    // destroys `web_state` before `client` (as required by
+    // `AutofillDriverIOSFactory`), keeping `agent` alive until after both.
+    AutofillAgent* agent = nil;
+    std::unique_ptr<ChromeAutofillClientIOS> client;
+    std::unique_ptr<web::WebState> web_state;
+    FakeVerificationAutofillCommands* autofill_handler = nil;
+  };
+
+  FakeVerificationAutofillCommands* autofill_handler() {
+    return autofill_handler_;
+  }
+
+  static FakeVerificationAutofillCommands* MakeHandler() {
+    return [[FakeVerificationAutofillCommands alloc] init];
+  }
+
+  static void SetHandler(ChromeAutofillClientIOS& target_client,
+                         FakeVerificationAutofillCommands* target_handler) {
+    target_client.set_commands_handler((id<AutofillCommands>)target_handler);
+  }
+
+  // Creates an isolated shown `WebState`, `AutofillAgent`,
+  // `ChromeAutofillClientIOS`, and installed fake handler for `target_profile`.
+  LocalClient CreateLocalClient(ProfileIOS* target_profile) {
+    LocalClient local;
+    web::WebState::CreateParams params(target_profile);
+    local.web_state = web::WebState::Create(params);
+    local.web_state->WasShown();
+    InfoBarManagerImpl::CreateForWebState(local.web_state.get());
+    local.agent =
+        [[AutofillAgent alloc] initWithPrefService:target_profile->GetPrefs()
+                                          webState:local.web_state.get()];
+    local.client = std::make_unique<ChromeAutofillClientIOS>(
+        target_profile, local.web_state.get(),
+        InfoBarManagerImpl::FromWebState(local.web_state.get()), local.agent);
+    local.autofill_handler = MakeHandler();
+    SetHandler(*local.client, local.autofill_handler);
+    return local;
+  }
+
+  static void ShowVerification(
+      ChromeAutofillClientIOS& target_client,
+      AutofillClient::AutofillAiVerificationDecisionCallback decision_cb =
+          base::DoNothing(),
+      const GURL& source_url = GURL(kVerificationSourceUrl),
+      const EntityInstance& entity = test::GetPassportEntityInstance()) {
+    target_client.ShowAutofillAiAttributionVerification(
+        entity, source_url, gfx::RectF(), std::move(decision_cb));
+  }
+
+  static void ShowAndFlush(
+      ChromeAutofillClientIOS& target_client,
+      AutofillClient::AutofillAiVerificationDecisionCallback decision_cb =
+          base::DoNothing()) {
+    ShowVerification(target_client, std::move(decision_cb));
+    FlushCurrentSequence();
+  }
+
+  static void ExpectImmediateDismiss(
+      ChromeAutofillClientIOS& target_client,
+      const GURL& source_url = GURL(kVerificationSourceUrl)) {
+    base::test::TestFuture<VerificationDecision> future;
+    ShowVerification(target_client, future.GetCallback(), source_url);
+    ASSERT_TRUE(future.IsReady());
+    EXPECT_EQ(future.Get(), VerificationDecision::kDismiss);
+  }
+
+  // Destroys `local`'s `web_state` then `client` to simulate re-entrant
+  // teardown from a verification decision callback.
+  static void DestroyLocalClient(LocalClient* local,
+                                 bool* cancelled,
+                                 VerificationDecision decision) {
+    if (cancelled) {
+      *cancelled = (decision == VerificationDecision::kDismiss);
+    }
+    local->web_state.reset();
+    local->client.reset();
+  }
+
+  // Installs `replacement` on `target_client` from a decision callback.
+  static void ReplaceHandler(ChromeAutofillClientIOS* target_client,
+                             FakeVerificationAutofillCommands* replacement,
+                             VerificationDecision) {
+    SetHandler(*target_client, replacement);
+  }
+
+ private:
+  FakeVerificationAutofillCommands* autofill_handler_ = nil;
+};
+
+// Variant with `kAutofillAiSpiiVerification` disabled before
+// `WebTaskEnvironment` starts.
+class ChromeAutofillClientIOSAttributionVerificationDisabledTest
+    : public ChromeAutofillClientIOSAttributionVerificationTest {
+ protected:
+  ChromeAutofillClientIOSAttributionVerificationDisabledTest()
+      : ChromeAutofillClientIOSAttributionVerificationTest(
+            /*feature_enabled=*/false) {}
+};
+
+// Tests that `ShowAutofillAiAttributionVerification()` defers presentation and
+// forwards `entity`, `source_url`, and `decision_callback` once flushed.
+TEST_F(ChromeAutofillClientIOSAttributionVerificationTest,
+       DispatchesCommandWhenEnabled) {
+  const GURL source_url(kVerificationSourceUrl);
+  const EntityInstance entity = test::GetPassportEntityInstance();
+  base::test::TestFuture<VerificationDecision> decision_future;
+
+  ShowVerification(client(), decision_future.GetCallback(), source_url, entity);
+  EXPECT_EQ(autofill_handler().showCount, 0u);
+
+  FlushCurrentSequence();
+  EXPECT_EQ(autofill_handler().showCount, 1u);
+  EXPECT_EQ(autofill_handler().dismissCount, 0u);
+  EXPECT_FALSE(decision_future.IsReady());
+
+  std::optional<AmbientAutofillVerificationParams> params =
+      [autofill_handler() takeLastParams];
+  ASSERT_TRUE(params.has_value());
+  EXPECT_EQ(params->entity.guid(), entity.guid());
+  EXPECT_EQ(params->source_url, source_url);
+  ASSERT_TRUE(params->decision_callback);
+
+  std::move(params->decision_callback).Run(VerificationDecision::kConfirm);
+  EXPECT_EQ(decision_future.Get(), VerificationDecision::kConfirm);
+}
+
+// Tests that `ShowAutofillAiAttributionVerification()` trips the feature flag
+// `CHECK` (and resolves with `kDismiss` without presenting UI until fatal) when
+// the feature flag is disabled.
+TEST_F(ChromeAutofillClientIOSAttributionVerificationDisabledTest,
+       DismissesWhenFeatureDisabled) {
+  EXPECT_CHECK_DEATH(ShowVerification(client()), base::NotFatalUntil::M166,
+                     UNTIL_THEN({
+                       ExpectImmediateDismiss(client());
+                       FlushCurrentSequence();
+                       EXPECT_EQ(autofill_handler().showCount, 0u);
+                     }));
+}
+
+// Tests that invalid preconditions (hidden tab, invalid/non-HTTPS URL, nil
+// handler, and off-the-record profile) immediately resolve with `kDismiss`
+// without presenting UI.
+TEST_F(ChromeAutofillClientIOSAttributionVerificationTest,
+       RejectsInvalidPreconditions) {
+  web_state()->WasHidden();
+  ExpectImmediateDismiss(client());
+  web_state()->WasShown();
+
+  for (const char* url :
+       {"", "http://photos.google.com/photo/abc", "javascript:alert(1)"}) {
+    ExpectImmediateDismiss(client(), GURL(url));
+  }
+
+  SetHandler(client(), nil);
+  ExpectImmediateDismiss(client());
+  SetHandler(client(), autofill_handler());
+
+  LocalClient otr = CreateLocalClient(profile()->GetOffTheRecordProfile());
+  ExpectImmediateDismiss(*otr.client);
+
+  FlushCurrentSequence();
+  EXPECT_EQ(autofill_handler().showCount, 0u);
+  EXPECT_EQ(otr.autofill_handler.showCount, 0u);
+}
+
+// Tests that hiding the tab before presentation cancels presentation and
+// resolves the callback with `kDismiss`.
+TEST_F(ChromeAutofillClientIOSAttributionVerificationTest,
+       DismissesWhenTabHiddenBeforePresentation) {
+  base::test::TestFuture<VerificationDecision> future;
+  ShowVerification(client(), future.GetCallback());
+  web_state()->WasHidden();
+
+  FlushCurrentSequence();
+  EXPECT_EQ(autofill_handler().showCount, 0u);
+  ASSERT_TRUE(future.IsReady());
+  EXPECT_EQ(future.Get(), VerificationDecision::kDismiss);
+}
+
+// Tests that a new verification request supersedes a pending request and
+// dismisses an active session before presenting the replacement.
+TEST_F(ChromeAutofillClientIOSAttributionVerificationTest,
+       SecondRequestReplacesFirst) {
+  const GURL second_url("https://photos.google.com/photo/2");
+  base::test::TestFuture<VerificationDecision> first_future;
+  ShowVerification(client(), first_future.GetCallback(),
+                   GURL("https://photos.google.com/photo/1"));
+  ShowVerification(client(), base::DoNothing(), second_url);
+
+  ASSERT_TRUE(first_future.IsReady());
+  EXPECT_EQ(first_future.Get(), VerificationDecision::kDismiss);
+
+  FlushCurrentSequence();
+  EXPECT_EQ(autofill_handler().showCount, 1u);
+  EXPECT_EQ(autofill_handler().dismissCount, 0u);
+  std::optional<AmbientAutofillVerificationParams> second_params =
+      [autofill_handler() takeLastParams];
+  ASSERT_TRUE(second_params.has_value());
+  EXPECT_EQ(second_params->source_url, second_url);
+
+  base::test::TestFuture<VerificationDecision> third_future;
+  ShowVerification(client(), third_future.GetCallback(),
+                   GURL("https://photos.google.com/photo/3"));
+  EXPECT_EQ(autofill_handler().dismissCount, 1u);
+
+  FlushCurrentSequence();
+  EXPECT_EQ(autofill_handler().showCount, 2u);
+  std::optional<AmbientAutofillVerificationParams> third_params =
+      [autofill_handler() takeLastParams];
+  ASSERT_TRUE(third_params.has_value());
+  std::move(third_params->decision_callback)
+      .Run(VerificationDecision::kDismiss);
+  EXPECT_EQ(third_future.Get(), VerificationDecision::kDismiss);
+}
+
+// Tests that committed navigations dismiss an active session once and do not
+// dismiss again after a session has already been resolved.
+TEST_F(ChromeAutofillClientIOSAttributionVerificationTest,
+       CommittedNavigationDismissesOnlyActiveSession) {
+  ShowAndFlush(client());
+  ASSERT_EQ(autofill_handler().showCount, 1u);
+  EXPECT_EQ(autofill_handler().dismissCount, 0u);
+
+  web::test::LoadHtml(@"<html><body>Navigated</body></html>", web_state());
+  EXPECT_EQ(autofill_handler().dismissCount, 1u);
+
+  web::test::LoadHtml(@"<html><body>Second</body></html>", web_state());
+  EXPECT_EQ(autofill_handler().dismissCount, 1u);
+
+  base::test::TestFuture<VerificationDecision> resolved_future;
+  ShowAndFlush(client(), resolved_future.GetCallback());
+  ASSERT_EQ(autofill_handler().showCount, 2u);
+  std::optional<AmbientAutofillVerificationParams> params =
+      [autofill_handler() takeLastParams];
+  ASSERT_TRUE(params.has_value());
+  std::move(params->decision_callback).Run(VerificationDecision::kConfirm);
+  EXPECT_EQ(resolved_future.Get(), VerificationDecision::kConfirm);
+
+  web::test::LoadHtml(@"<html><body>AfterResolve</body></html>", web_state());
+  EXPECT_EQ(autofill_handler().dismissCount, 1u);
+}
+
+// Tests that uncommitted and same-document navigations do not dismiss an
+// active verification session.
+TEST_F(ChromeAutofillClientIOSAttributionVerificationTest,
+       SameDocumentAndUncommittedNavigationsDoNotDismiss) {
+  ShowAndFlush(client());
+  ASSERT_EQ(autofill_handler().showCount, 1u);
+
+  web::WebStateObserver* observer = &client();
+  web::FakeNavigationContext uncommitted_context;
+  uncommitted_context.SetHasCommitted(false);
+  uncommitted_context.SetIsSameDocument(false);
+  observer->DidFinishNavigation(web_state(), &uncommitted_context);
+  EXPECT_EQ(autofill_handler().dismissCount, 0u);
+
+  web::FakeNavigationContext same_document_context;
+  same_document_context.SetHasCommitted(true);
+  same_document_context.SetIsSameDocument(true);
+  observer->DidFinishNavigation(web_state(), &same_document_context);
+  EXPECT_EQ(autofill_handler().dismissCount, 0u);
+}
+
+// Tests that clearing the handler cancels a pending request and swapping the
+// handler while active dismisses the session on the previous handler.
+TEST_F(ChromeAutofillClientIOSAttributionVerificationTest,
+       DetachingOrSwappingCommandsHandlerDismisses) {
+  base::test::TestFuture<VerificationDecision> pending_future;
+  ShowVerification(client(), pending_future.GetCallback());
+  SetHandler(client(), nil);
+  ASSERT_TRUE(pending_future.IsReady());
+  EXPECT_EQ(pending_future.Get(), VerificationDecision::kDismiss);
+  FlushCurrentSequence();
+  EXPECT_EQ(autofill_handler().showCount, 0u);
+
+  SetHandler(client(), autofill_handler());
+  ShowAndFlush(client());
+  ASSERT_EQ(autofill_handler().showCount, 1u);
+  EXPECT_EQ(autofill_handler().dismissCount, 0u);
+
+  FakeVerificationAutofillCommands* second_handler = MakeHandler();
+  SetHandler(client(), second_handler);
+  EXPECT_EQ(autofill_handler().dismissCount, 1u);
+  EXPECT_EQ(second_handler.dismissCount, 0u);
+}
+
+// Tests that destroying the client re-entrantly inside a pending decision
+// callback or synchronous dismissal handler does not access freed state.
+TEST_F(ChromeAutofillClientIOSAttributionVerificationTest,
+       ReentrantDestructionDuringDismiss) {
+  // Pending request dismissed by a second request.
+  {
+    LocalClient local = CreateLocalClient(profile());
+    bool first_cancelled = false;
+    ShowVerification(*local.client, base::BindOnce(&DestroyLocalClient, &local,
+                                                   &first_cancelled));
+
+    base::test::TestFuture<VerificationDecision> second_future;
+    ShowVerification(*local.client, second_future.GetCallback());
+
+    EXPECT_TRUE(first_cancelled);
+    EXPECT_EQ(local.client, nullptr);
+    ASSERT_TRUE(second_future.IsReady());
+    EXPECT_EQ(second_future.Get(), VerificationDecision::kDismiss);
+    FlushCurrentSequence();
+    EXPECT_EQ(local.autofill_handler.showCount, 0u);
+    EXPECT_EQ(local.autofill_handler.dismissCount, 0u);
+  }
+
+  // Pending callback during `set_commands_handler()`.
+  {
+    LocalClient local = CreateLocalClient(profile());
+    FakeVerificationAutofillCommands* second_handler = MakeHandler();
+    ShowVerification(*local.client,
+                     base::BindOnce(&DestroyLocalClient, &local, nullptr));
+
+    SetHandler(*local.client, second_handler);
+    EXPECT_EQ(local.client, nullptr);
+    EXPECT_EQ(local.autofill_handler.dismissCount, 0u);
+    EXPECT_EQ(second_handler.dismissCount, 0u);
+  }
+
+  // Active dismissal during `set_commands_handler()`.
+  {
+    LocalClient local = CreateLocalClient(profile());
+    FakeVerificationAutofillCommands* second_handler = MakeHandler();
+    ShowAndFlush(*local.client);
+    ASSERT_EQ(local.autofill_handler.showCount, 1u);
+
+    [local.autofill_handler
+        setOnDismiss:base::BindOnce(&DestroyLocalClient, &local, nullptr,
+                                    VerificationDecision::kDismiss)];
+
+    SetHandler(*local.client, second_handler);
+    EXPECT_EQ(local.client, nullptr);
+    EXPECT_EQ(local.autofill_handler.dismissCount, 1u);
+    EXPECT_EQ(second_handler.dismissCount, 0u);
+  }
+}
+
+// Tests that a re-entrant `set_commands_handler()` call triggered while
+// dismissing a pending or active session is not overwritten by the outer call.
+TEST_F(ChromeAutofillClientIOSAttributionVerificationTest,
+       ReentrantSetCommandsHandlerPreserved) {
+  FakeVerificationAutofillCommands* second_handler = MakeHandler();
+  FakeVerificationAutofillCommands* third_handler = MakeHandler();
+
+  ShowVerification(client(),
+                   base::BindOnce(&ReplaceHandler, &client(), third_handler));
+  SetHandler(client(), second_handler);
+  EXPECT_EQ(client().commands_handler(), (id<AutofillCommands>)third_handler);
+  EXPECT_EQ(autofill_handler().dismissCount, 0u);
+  EXPECT_EQ(second_handler.dismissCount, 0u);
+  EXPECT_EQ(third_handler.dismissCount, 0u);
+
+  SetHandler(client(), autofill_handler());
+  ShowAndFlush(client());
+  ASSERT_EQ(autofill_handler().showCount, 1u);
+
+  [autofill_handler()
+      setOnDismiss:base::BindOnce(&ReplaceHandler, &client(), third_handler,
+                                  VerificationDecision::kDismiss)];
+  SetHandler(client(), second_handler);
+  EXPECT_EQ(client().commands_handler(), (id<AutofillCommands>)third_handler);
+  EXPECT_EQ(autofill_handler().dismissCount, 1u);
+  EXPECT_EQ(second_handler.dismissCount, 0u);
+  EXPECT_EQ(third_handler.dismissCount, 0u);
+}
+
+// Tests that navigation does not dismiss after the active callback is dropped,
+// while dropping a superseded callback still allows navigation to dismiss a
+// newer session.
+TEST_F(ChromeAutofillClientIOSAttributionVerificationTest,
+       NavigationDoesNotDismissAfterCallbackDropped) {
+  base::test::TestFuture<VerificationDecision> first_future;
+  ShowAndFlush(client(), first_future.GetCallback());
+  ASSERT_EQ(autofill_handler().showCount, 1u);
+  std::optional<AmbientAutofillVerificationParams> first_params =
+      [autofill_handler() takeLastParams];
+  ASSERT_TRUE(first_params.has_value());
+  first_params.reset();
+  EXPECT_FALSE(first_future.IsReady());
+
+  web::test::LoadHtml(@"<html><body>Navigated</body></html>", web_state());
+  EXPECT_EQ(autofill_handler().dismissCount, 0u);
+
+  base::test::TestFuture<VerificationDecision> second_future;
+  ShowAndFlush(client(), second_future.GetCallback());
+  ASSERT_EQ(autofill_handler().showCount, 2u);
+  std::optional<AmbientAutofillVerificationParams> second_params =
+      [autofill_handler() takeLastParams];
+  ASSERT_TRUE(second_params.has_value());
+
+  ShowVerification(client());
+  EXPECT_EQ(autofill_handler().dismissCount, 1u);
+  FlushCurrentSequence();
+  ASSERT_EQ(autofill_handler().showCount, 3u);
+
+  second_params.reset();
+  EXPECT_FALSE(second_future.IsReady());
+
+  web::test::LoadHtml(@"<html><body>AfterThird</body></html>", web_state());
+  EXPECT_EQ(autofill_handler().dismissCount, 2u);
+}
+
+// Tests that `WebStateDestroyed` cancels a pending request and dismisses an
+// active session once without double-dismissing when the client is destroyed.
+TEST_F(ChromeAutofillClientIOSAttributionVerificationTest,
+       WebStateDestroyedCancelsAndDismisses) {
+  {
+    LocalClient local = CreateLocalClient(profile());
+    base::test::TestFuture<VerificationDecision> pending_future;
+    ShowVerification(*local.client, pending_future.GetCallback());
+
+    local.web_state.reset();
+    ASSERT_TRUE(pending_future.IsReady());
+    EXPECT_EQ(pending_future.Get(), VerificationDecision::kDismiss);
+    FlushCurrentSequence();
+    EXPECT_EQ(local.autofill_handler.showCount, 0u);
+    EXPECT_EQ(local.autofill_handler.dismissCount, 0u);
+  }
+
+  FakeVerificationAutofillCommands* active_handler = nil;
+  {
+    LocalClient local = CreateLocalClient(profile());
+    active_handler = local.autofill_handler;
+    ShowAndFlush(*local.client);
+    ASSERT_EQ(active_handler.showCount, 1u);
+
+    local.web_state.reset();
+    EXPECT_EQ(active_handler.dismissCount, 1u);
+  }
+  EXPECT_EQ(active_handler.dismissCount, 1u);
 }
 
 }  // namespace autofill

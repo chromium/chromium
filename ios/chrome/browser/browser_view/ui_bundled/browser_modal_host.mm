@@ -32,6 +32,7 @@
 #import "ios/chrome/browser/authentication/trusted_vault_reauthentication/coordinator/trusted_vault_reauthentication_coordinator_delegate.h"
 #import "ios/chrome/browser/authentication/ui_bundled/enterprise/enterprise_prompt/enterprise_prompt_coordinator.h"
 #import "ios/chrome/browser/authentication/ui_bundled/signin/signin_constants.h"
+#import "ios/chrome/browser/autofill/ambient_autofill/public/ambient_autofill_verification_params.h"
 #import "ios/chrome/browser/autofill/authentication/coordinator/card_unmask_authentication_coordinator.h"
 #import "ios/chrome/browser/autofill/autofill_ai/coordinator/ambient_autofill_notice_coordinator.h"
 #import "ios/chrome/browser/autofill/autofill_ai/coordinator/autofill_ai_private_inference_notice_coordinator.h"
@@ -1260,6 +1261,22 @@ const char kOpenDownloadsPerProfileTypeHistogram[] =
 - (void)dismissAmbientAutofillNotice {
   [_ambientAutofillNoticeCoordinator stop];
   _ambientAutofillNoticeCoordinator = nil;
+}
+
+- (void)showAmbientAutofillVerification:
+    (AmbientAutofillVerificationParams)params {
+  // TODO(crbug.com/578938577): Present `AmbientAutofillVerificationCoordinator`
+  // once the verification coordinator lands in the follow-up CL.
+  if (params.decision_callback) {
+    std::move(params.decision_callback)
+        .Run(
+            autofill::AutofillClient::AutofillAiVerificationDecision::kDismiss);
+  }
+}
+
+- (void)dismissAmbientAutofillVerification {
+  // TODO(crbug.com/578938577): Stop `AmbientAutofillVerificationCoordinator`
+  // once the verification coordinator lands in the follow-up CL.
 }
 
 - (void)showAutofillAIPrivateInferenceNotice {
