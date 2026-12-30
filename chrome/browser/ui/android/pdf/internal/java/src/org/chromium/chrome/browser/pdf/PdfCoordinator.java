@@ -3514,6 +3514,16 @@ public class PdfCoordinator
                 .format(new Date(timestamp));
     }
 
+    private String formatFastWebView(int linearizationStatus) {
+        return switch (linearizationStatus) {
+            case PdfDocument.LINEARIZATION_STATUS_LINEARIZED ->
+                    mActivity.getString(R.string.pdf_properties_fast_web_view_yes);
+            case PdfDocument.LINEARIZATION_STATUS_NOT_LINEARIZED ->
+                    mActivity.getString(R.string.pdf_properties_fast_web_view_no);
+            default -> mActivity.getString(R.string.pdf_properties_value_unknown);
+        };
+    }
+
     @Override
     public void showDocumentProperties() {
         if (mChromePdfViewerFragment == null) return;
@@ -3565,17 +3575,22 @@ public class PdfCoordinator
         String modified = formatTimestamp(fileProps.mLastModified);
 
         int pageCount = 0;
-        if (mChromePdfViewerFragment != null
-                && mChromePdfViewerFragment.mPdfView != null
-                && mChromePdfViewerFragment.mPdfView.getPdfDocument() != null) {
+        int linearizationStatus = PdfDocument.LINEARIZATION_STATUS_UNKNOWN;
+        PdfDocument pdfDocument =
+                mChromePdfViewerFragment.mPdfView != null
+                        ? mChromePdfViewerFragment.mPdfView.getPdfDocument()
+                        : null;
+        if (pdfDocument != null) {
             try {
-                pageCount = mChromePdfViewerFragment.mPdfView.getPdfDocument().getPageCount();
-            } catch (PdfDocument.DocumentClosedException e) {
-                Log.w(TAG, "Failed to get page count for properties dialog", e);
+                pageCount = pdfDocument.getPageCount();
+                linearizationStatus = pdfDocument.getLinearizationStatus();
+            } catch (PdfDocument.DocumentClosedException | UnsupportedOperationException e) {
+                Log.w(TAG, "Failed to read PDF document properties", e);
             }
         }
         String pageCountStr = String.valueOf(pageCount);
         String pageSizeStr = formatPageSize(pageInfo);
+        String fastWebViewStr = formatFastWebView(linearizationStatus);
 
         View dialogView =
                 LayoutInflater.from(mActivity).inflate(R.layout.pdf_properties_dialog, null);
@@ -3586,6 +3601,7 @@ public class PdfCoordinator
         ((TextView) dialogView.findViewById(R.id.modified_value)).setText(modified);
         ((TextView) dialogView.findViewById(R.id.page_count_value)).setText(pageCountStr);
         ((TextView) dialogView.findViewById(R.id.page_size_value)).setText(pageSizeStr);
+        ((TextView) dialogView.findViewById(R.id.fast_web_view_value)).setText(fastWebViewStr);
 
         if (mActivity instanceof ModalDialogManagerHolder holder) {
             ModalDialogManager modalDialogManager = holder.getModalDialogManager();

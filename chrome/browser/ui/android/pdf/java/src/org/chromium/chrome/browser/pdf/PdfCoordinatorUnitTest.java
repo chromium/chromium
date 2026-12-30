@@ -142,6 +142,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.IntSupplier;
 
 @RunWith(BaseRobolectricTestRunner.class)
 @DisableFeatures(ChromeFeatureList.PDF_REUSE_FRAGMENT)
@@ -1346,9 +1347,23 @@ public class PdfCoordinatorUnitTest {
         assertEquals(6.0f * 5.0f, mPdfView.getMaxZoom(), 0.001f);
     }
 
-    @SuppressWarnings("unchecked")
     private void setupMockPdfDocumentForPageInfo(
             ShadowPdfView shadowPdfView, int height, int width) {
+        setupMockPdfDocumentForPageInfo(
+                shadowPdfView, height, width, PdfDocument.LINEARIZATION_STATUS_LINEARIZED);
+    }
+
+    private void setupMockPdfDocumentForPageInfo(
+            ShadowPdfView shadowPdfView, int height, int width, int linearizationStatus) {
+        setupMockPdfDocumentForPageInfo(shadowPdfView, height, width, () -> linearizationStatus);
+    }
+
+    @SuppressWarnings("unchecked")
+    private void setupMockPdfDocumentForPageInfo(
+            ShadowPdfView shadowPdfView,
+            int height,
+            int width,
+            IntSupplier linearizationStatusSupplier) {
         PdfDocument mockPdfDocument =
                 (PdfDocument)
                         Proxy.newProxyInstance(
@@ -1372,6 +1387,9 @@ public class PdfCoordinatorUnitTest {
                                     }
                                     if (method.getName().equals("getPageCount")) {
                                         return 5;
+                                    }
+                                    if (method.getName().equals("getLinearizationStatus")) {
+                                        return linearizationStatusSupplier.getAsInt();
                                     }
                                     Class<?> returnType = method.getReturnType();
                                     if (returnType.equals(Void.TYPE)) return null;
@@ -4962,16 +4980,19 @@ public class PdfCoordinatorUnitTest {
         TextView fileSizeValue = latestDialog.findViewById(R.id.file_size_value);
         TextView pageCountValue = latestDialog.findViewById(R.id.page_count_value);
         TextView pageSizeValue = latestDialog.findViewById(R.id.page_size_value);
+        TextView fastWebViewValue = latestDialog.findViewById(R.id.fast_web_view_value);
 
         assertNotNull(fileNameValue);
         assertNotNull(fileSizeValue);
         assertNotNull(pageCountValue);
         assertNotNull(pageSizeValue);
+        assertNotNull(fastWebViewValue);
 
         assertEquals(tempFile.getName(), fileNameValue.getText().toString());
         assertEquals("5", pageCountValue.getText().toString());
         assertEquals("16 B", fileSizeValue.getText().toString());
         assertEquals("2.78 × 5.56 in (71 × 141 mm)", pageSizeValue.getText().toString());
+        assertEquals("Yes", fastWebViewValue.getText().toString());
 
         mPdfCoordinator.destroy();
         assertFalse("Dialog should be dismissed on destroy", latestDialog.isShowing());
@@ -4980,7 +5001,6 @@ public class PdfCoordinatorUnitTest {
     @Test
     @EnableFeatures(ChromeFeatureList.INLINE_PDF_V2)
     @Config(shadows = {ShadowPdfView.class})
-    @SuppressWarnings("unchecked")
     public void testShowDocumentProperties_ModalDialog() throws Exception {
         try (var controller = Robolectric.buildActivity(TestModalDialogActivity.class)) {
             TestModalDialogActivity customActivity = controller.get();
@@ -5011,35 +5031,7 @@ public class PdfCoordinatorUnitTest {
             ViewGroup contentView = customActivity.findViewById(android.R.id.content);
             contentView.addView(pdfCoordinator.getView());
             ShadowPdfView shadowPdfView = Shadow.extract(pdfView);
-            PdfDocument mockPdfDocument =
-                    (PdfDocument)
-                            Proxy.newProxyInstance(
-                                    PdfDocument.class.getClassLoader(),
-                                    new Class[] {PdfDocument.class},
-                                    (proxy, method, args) -> {
-                                        if (method.getName().equals("getPageInfo")
-                                                && args != null
-                                                && args.length == 2) {
-                                            Continuation<PageInfo> continuation =
-                                                    (Continuation<PageInfo>) args[1];
-                                            PageInfo realPageInfo =
-                                                    new PageInfo(
-                                                            0, 400, 200, Collections.emptyList());
-                                            continuation.resumeWith(realPageInfo);
-                                            return null;
-                                        }
-                                        if (method.getName().equals("getPageCount")) {
-                                            return 5;
-                                        }
-                                        Class<?> returnType = method.getReturnType();
-                                        if (returnType.equals(Void.TYPE)) return null;
-                                        if (returnType.equals(Boolean.TYPE)) return false;
-                                        if (returnType.equals(Integer.TYPE)) return 0;
-                                        if (returnType.equals(Long.TYPE)) return 0L;
-                                        if (returnType.equals(Float.TYPE)) return 0f;
-                                        return null;
-                                    });
-            shadowPdfView.mPdfDocument = mockPdfDocument;
+            setupMockPdfDocumentForPageInfo(shadowPdfView, 400, 200);
 
             // Run posted tasks (loadPdfFile) before showing properties
             ShadowLooper.idleMainLooper();
@@ -5063,17 +5055,119 @@ public class PdfCoordinatorUnitTest {
             TextView fileSizeValue = dialogCustomView.findViewById(R.id.file_size_value);
             TextView pageCountValue = dialogCustomView.findViewById(R.id.page_count_value);
             TextView pageSizeValue = dialogCustomView.findViewById(R.id.page_size_value);
+            TextView fastWebViewValue = dialogCustomView.findViewById(R.id.fast_web_view_value);
 
             assertNotNull(fileNameValue);
             assertNotNull(fileSizeValue);
             assertNotNull(pageCountValue);
             assertNotNull(pageSizeValue);
+            assertNotNull(fastWebViewValue);
 
             assertEquals(tempFile.getName(), fileNameValue.getText().toString());
             assertEquals("5", pageCountValue.getText().toString());
             assertEquals("16 B", fileSizeValue.getText().toString());
             assertEquals("2.78 × 5.56 in (71 × 141 mm)", pageSizeValue.getText().toString());
+            assertEquals("Yes", fastWebViewValue.getText().toString());
         }
+    }
+
+    private AlertDialog showDocumentPropertiesWithLinearizationStatus(
+            IntSupplier linearizationStatusSupplier) throws Exception {
+        File tempFile = File.createTempFile("test_pdf", ".pdf");
+        tempFile.deleteOnExit();
+        try (FileWriter writer = new FileWriter(tempFile)) {
+            writer.write("test pdf content");
+        }
+
+        mPdfCoordinator =
+                new PdfCoordinator(
+                        mNativePageHost,
+                        mProfile,
+                        mActivity,
+                        tempFile.getAbsolutePath(),
+                        PDF_TITLE,
+                        mTab,
+                        PDF_URL,
+                        mPdfFragmentViewTracker);
+        mPdfView = new PdfView(mActivity);
+        mPdfCoordinator.mChromePdfViewerFragment.setPdfViewForTesting(mPdfView);
+        ViewGroup contentView = mActivity.findViewById(android.R.id.content);
+        contentView.addView(mPdfCoordinator.getView());
+        ShadowPdfView shadowPdfView = Shadow.extract(mPdfView);
+        setupMockPdfDocumentForPageInfo(shadowPdfView, 400, 200, linearizationStatusSupplier);
+
+        ShadowLooper.idleMainLooper();
+        mPdfCoordinator.showDocumentProperties();
+        ShadowLooper.runUiThreadTasksIncludingDelayedTasks();
+        ShadowLooper.idleMainLooper();
+
+        AlertDialog latestDialog = (AlertDialog) ShadowDialog.getLatestDialog();
+        assertNotNull("Dialog should be shown", latestDialog);
+        assertTrue("Dialog should be showing", latestDialog.isShowing());
+        return latestDialog;
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.INLINE_PDF_V2)
+    @Config(shadows = {ShadowPdfView.class})
+    public void testShowDocumentProperties_FastWebViewNotLinearized() throws Exception {
+        AlertDialog dialog =
+                showDocumentPropertiesWithLinearizationStatus(
+                        () -> PdfDocument.LINEARIZATION_STATUS_NOT_LINEARIZED);
+        TextView fastWebViewValue = dialog.findViewById(R.id.fast_web_view_value);
+        assertNotNull(fastWebViewValue);
+        assertEquals("No", fastWebViewValue.getText().toString());
+        mPdfCoordinator.destroy();
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.INLINE_PDF_V2)
+    @Config(shadows = {ShadowPdfView.class})
+    public void testShowDocumentProperties_FastWebViewUnknown() throws Exception {
+        AlertDialog dialog =
+                showDocumentPropertiesWithLinearizationStatus(
+                        () -> PdfDocument.LINEARIZATION_STATUS_UNKNOWN);
+        TextView fastWebViewValue = dialog.findViewById(R.id.fast_web_view_value);
+        assertNotNull(fastWebViewValue);
+        assertEquals("Unknown", fastWebViewValue.getText().toString());
+        mPdfCoordinator.destroy();
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.INLINE_PDF_V2)
+    @Config(shadows = {ShadowPdfView.class})
+    public void testShowDocumentProperties_FastWebViewUnsupportedOperationException()
+            throws Exception {
+        AlertDialog dialog =
+                showDocumentPropertiesWithLinearizationStatus(
+                        () -> {
+                            throw new UnsupportedOperationException("Unsupported");
+                        });
+        TextView pageCountValue = dialog.findViewById(R.id.page_count_value);
+        TextView fastWebViewValue = dialog.findViewById(R.id.fast_web_view_value);
+        assertNotNull(pageCountValue);
+        assertNotNull(fastWebViewValue);
+        assertEquals("5", pageCountValue.getText().toString());
+        assertEquals("Unknown", fastWebViewValue.getText().toString());
+        mPdfCoordinator.destroy();
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.INLINE_PDF_V2)
+    @Config(shadows = {ShadowPdfView.class})
+    public void testShowDocumentProperties_FastWebViewDocumentClosedException() throws Exception {
+        AlertDialog dialog =
+                showDocumentPropertiesWithLinearizationStatus(
+                        () -> {
+                            throw new PdfDocument.DocumentClosedException();
+                        });
+        TextView pageCountValue = dialog.findViewById(R.id.page_count_value);
+        TextView fastWebViewValue = dialog.findViewById(R.id.fast_web_view_value);
+        assertNotNull(pageCountValue);
+        assertNotNull(fastWebViewValue);
+        assertEquals("5", pageCountValue.getText().toString());
+        assertEquals("Unknown", fastWebViewValue.getText().toString());
+        mPdfCoordinator.destroy();
     }
 
     @Test

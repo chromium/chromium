@@ -11,24 +11,25 @@ found in the LICENSE file.
     android:layout_height="wrap_content"
     android:columnCount="2"
     android:paddingVertical="24dp"
-    android:paddingStart="48dp"
-    android:paddingEnd="48dp">
+    android:paddingStart="24dp"
+    android:paddingEnd="24dp">
 
     <!-- File Name -->
     <TextView
         android:id="@+id/file_name_label"
-        android:layout_width="0dp"
+        android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_columnWeight="1"
         android:layout_gravity="fill_horizontal"
+        android:layout_marginEnd="24dp"
         android:layout_marginBottom="16dp"
+        android:maxWidth="140dp"
         android:text="@string/pdf_properties_file_name"
         android:textAppearance="@style/TextAppearance.TextSmall.Secondary" />
     <TextView
         android:id="@+id/file_name_value"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
-        android:layout_columnWeight="4"
+        android:layout_columnWeight="1"
         android:layout_gravity="fill_horizontal"
         android:layout_marginBottom="16dp"
         android:textAppearance="@style/TextAppearance.TextMedium.Primary" />
@@ -36,18 +37,19 @@ found in the LICENSE file.
     <!-- File Size -->
     <TextView
         android:id="@+id/file_size_label"
-        android:layout_width="0dp"
+        android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_columnWeight="1"
         android:layout_gravity="fill_horizontal"
+        android:layout_marginEnd="24dp"
         android:layout_marginBottom="16dp"
+        android:maxWidth="140dp"
         android:text="@string/pdf_properties_file_size"
         android:textAppearance="@style/TextAppearance.TextSmall.Secondary" />
     <TextView
         android:id="@+id/file_size_value"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
-        android:layout_columnWeight="4"
+        android:layout_columnWeight="1"
         android:layout_gravity="fill_horizontal"
         android:layout_marginBottom="16dp"
         android:textAppearance="@style/TextAppearance.TextMedium.Primary" />
@@ -55,18 +57,19 @@ found in the LICENSE file.
     <!-- Created -->
     <TextView
         android:id="@+id/created_label"
-        android:layout_width="0dp"
+        android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_columnWeight="1"
         android:layout_gravity="fill_horizontal"
+        android:layout_marginEnd="24dp"
         android:layout_marginBottom="16dp"
+        android:maxWidth="140dp"
         android:text="@string/pdf_properties_created"
         android:textAppearance="@style/TextAppearance.TextSmall.Secondary" />
     <TextView
         android:id="@+id/created_value"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
-        android:layout_columnWeight="4"
+        android:layout_columnWeight="1"
         android:layout_gravity="fill_horizontal"
         android:layout_marginBottom="16dp"
         android:textAppearance="@style/TextAppearance.TextMedium.Primary" />
@@ -74,18 +77,19 @@ found in the LICENSE file.
     <!-- Modified -->
     <TextView
         android:id="@+id/modified_label"
-        android:layout_width="0dp"
+        android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_columnWeight="1"
         android:layout_gravity="fill_horizontal"
+        android:layout_marginEnd="24dp"
         android:layout_marginBottom="16dp"
+        android:maxWidth="140dp"
         android:text="@string/pdf_properties_modified"
         android:textAppearance="@style/TextAppearance.TextSmall.Secondary" />
     <TextView
         android:id="@+id/modified_value"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
-        android:layout_columnWeight="4"
+        android:layout_columnWeight="1"
         android:layout_gravity="fill_horizontal"
         android:layout_marginBottom="16dp"
         android:textAppearance="@style/TextAppearance.TextMedium.Primary" />
@@ -93,18 +97,19 @@ found in the LICENSE file.
     <!-- Page Count -->
     <TextView
         android:id="@+id/page_count_label"
-        android:layout_width="0dp"
+        android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_columnWeight="1"
         android:layout_gravity="fill_horizontal"
+        android:layout_marginEnd="24dp"
         android:layout_marginBottom="16dp"
+        android:maxWidth="140dp"
         android:text="@string/pdf_properties_page_count"
         android:textAppearance="@style/TextAppearance.TextSmall.Secondary" />
     <TextView
         android:id="@+id/page_count_value"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
-        android:layout_columnWeight="4"
+        android:layout_columnWeight="1"
         android:layout_gravity="fill_horizontal"
         android:layout_marginBottom="16dp"
         android:textAppearance="@style/TextAppearance.TextMedium.Primary" />
@@ -112,17 +117,38 @@ found in the LICENSE file.
     <!-- Page Size -->
     <TextView
         android:id="@+id/page_size_label"
-        android:layout_width="0dp"
+        android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_columnWeight="1"
         android:layout_gravity="fill_horizontal"
+        android:layout_marginEnd="24dp"
+        android:layout_marginBottom="16dp"
+        android:maxWidth="140dp"
         android:text="@string/pdf_properties_page_size"
         android:textAppearance="@style/TextAppearance.TextSmall.Secondary" />
     <TextView
         android:id="@+id/page_size_value"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
-        android:layout_columnWeight="4"
+        android:layout_columnWeight="1"
+        android:layout_gravity="fill_horizontal"
+        android:layout_marginBottom="16dp"
+        android:textAppearance="@style/TextAppearance.TextMedium.Primary" />
+
+    <!-- Fast Web View -->
+    <TextView
+        android:id="@+id/fast_web_view_label"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="fill_horizontal"
+        android:layout_marginEnd="24dp"
+        android:maxWidth="140dp"
+        android:text="@string/pdf_properties_fast_web_view"
+        android:textAppearance="@style/TextAppearance.TextSmall.Secondary" />
+    <TextView
+        android:id="@+id/fast_web_view_value"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_columnWeight="1"
         android:layout_gravity="fill_horizontal"
         android:textAppearance="@style/TextAppearance.TextMedium.Primary" />
 

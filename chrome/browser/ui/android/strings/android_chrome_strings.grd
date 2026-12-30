@@ -5288,6 +5288,15 @@ To change this setting, <ph name="BEGIN_LINK">BEGIN_LINK</ph>delete the Chrome d
       <message name="IDS_PDF_PROPERTIES_PAGE_SIZE" desc="Label for page size in PDF document properties">
         Page size
       </message>
+      <message name="IDS_PDF_PROPERTIES_FAST_WEB_VIEW" desc="Label for fast web view (linearization) in PDF document properties">
+        Fast web view
+      </message>
+      <message name="IDS_PDF_PROPERTIES_FAST_WEB_VIEW_YES" desc="Value indicating the PDF is optimized for fast web view">
+        Yes
+      </message>
+      <message name="IDS_PDF_PROPERTIES_FAST_WEB_VIEW_NO" desc="Value indicating the PDF is not optimized for fast web view">
+        No
+      </message>
       <message name="IDS_PDF_PROPERTIES_VALUE_UNKNOWN" desc="Value used when a PDF property is unknown">
         Unknown
       </message>
