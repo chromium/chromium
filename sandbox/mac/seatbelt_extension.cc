@@ -4,7 +4,10 @@
 
 #include "sandbox/mac/seatbelt_extension.h"
 
+#include <stdlib.h>
+
 #include <ostream>
+#include <string>
 
 #include "base/check.h"
 #include "base/memory/ptr_util.h"
@@ -34,9 +37,10 @@ SeatbeltExtension::~SeatbeltExtension() {
 std::unique_ptr<SeatbeltExtensionToken> SeatbeltExtension::Issue(
     SeatbeltExtension::Type type,
     const std::string& resource) {
-  char* token = IssueToken(type, resource);
-  if (!token)
+  std::string token = IssueToken(type, resource);
+  if (token.empty()) {
     return nullptr;
+  }
   return base::WrapUnique(new SeatbeltExtensionToken(token));
 }
 
@@ -77,18 +81,29 @@ SeatbeltExtension::SeatbeltExtension(const std::string& token)
 // resource), which is then SHA1 hashed with a salt only known to the kernel.
 // In this way, the kernel does not track issued tokens, it merely validates
 // them on consumption.
-char* SeatbeltExtension::IssueToken(SeatbeltExtension::Type type,
-                                    const std::string& resource) {
+std::string SeatbeltExtension::IssueToken(SeatbeltExtension::Type type,
+                                          const std::string& resource) {
+  const char* extension_class = nullptr;
   switch (type) {
     case FILE_READ:
-      return sandbox_extension_issue_file(APP_SANDBOX_READ, resource.c_str(),
-                                          0);
+      extension_class = APP_SANDBOX_READ;
+      break;
     case FILE_READ_WRITE:
-      return sandbox_extension_issue_file(APP_SANDBOX_READ_WRITE,
-                                          resource.c_str(), 0);
+      extension_class = APP_SANDBOX_READ_WRITE;
+      break;
     default:
       NOTREACHED();
   }
+
+  char* raw_token =
+      sandbox_extension_issue_file(extension_class, resource.c_str(), 0);
+  if (!raw_token) {
+    return std::string();
+  }
+
+  std::string token(raw_token);
+  free(raw_token);
+  return token;
 }
 
 }  // namespace sandbox

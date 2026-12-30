@@ -75,8 +75,9 @@ class SEATBELT_EXPORT SeatbeltExtension {
  private:
   explicit SeatbeltExtension(const std::string& token);
 
-  // Creates the token for the sandbox extension type and resource.
-  static char* IssueToken(Type type, const std::string& resource);
+  // Creates the token for the sandbox extension type and resource, or returns
+  // an empty string on failure.
+  static std::string IssueToken(Type type, const std::string& resource);
 
   // The extension token, empty if the extension has been consumed permanetly
   // or revoked.
