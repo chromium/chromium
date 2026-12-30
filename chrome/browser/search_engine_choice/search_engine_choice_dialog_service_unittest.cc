@@ -560,7 +560,7 @@ TEST_F(SearchEngineChoiceDialogServiceTest,
 #endif  // !BUILDFLAG(CHROME_FOR_TESTING)
 
 TEST_F(SearchEngineChoiceDialogServiceTest,
-       GetChoiceDataFromProfilePropagatesCurrentDefault) {
+       GetChoiceDataPropagatesCurrentDefault) {
   base::HistogramTester histogram_tester;
   TemplateURLService* source_template_url_service =
       TemplateURLServiceFactory::GetForProfile(profile());
@@ -578,7 +578,8 @@ TEST_F(SearchEngineChoiceDialogServiceTest,
   const std::string underlying_default_url = underlying_default->url();
 
   std::optional<search_engines::ChoiceData> choice_data =
-      SearchEngineChoiceDialogService::GetChoiceDataFromProfile(*profile());
+      SearchEngineChoiceDialogService::GetChoiceData(
+          *profile()->GetPrefs(), *source_template_url_service);
   ASSERT_TRUE(choice_data.has_value());
   EXPECT_EQ(choice_data->default_search_engine.url(), underlying_default_url);
   EXPECT_TRUE(choice_data->completion_records.empty());
@@ -590,8 +591,7 @@ TEST_F(SearchEngineChoiceDialogServiceTest,
       1);
 }
 
-TEST_F(SearchEngineChoiceDialogServiceTest,
-       GetChoiceDataFromProfileIncludesMetadata) {
+TEST_F(SearchEngineChoiceDialogServiceTest, GetChoiceDataIncludesMetadata) {
   base::HistogramTester histogram_tester;
   TemplateURLService* template_url_service =
       TemplateURLServiceFactory::GetForProfile(profile());
@@ -614,7 +614,8 @@ TEST_F(SearchEngineChoiceDialogServiceTest,
       .SetMetadata(original_metadata);
 
   std::optional<search_engines::ChoiceData> choice_data =
-      SearchEngineChoiceDialogService::GetChoiceDataFromProfile(*profile());
+      SearchEngineChoiceDialogService::GetChoiceData(*profile()->GetPrefs(),
+                                                     *template_url_service);
   ASSERT_TRUE(choice_data.has_value());
   EXPECT_EQ(choice_data->default_search_engine.url(),
             underlying_default->url());
@@ -724,7 +725,7 @@ TEST_F(SearchEngineChoiceDialogServiceTest,
 }
 
 TEST_F(SearchEngineChoiceDialogServiceTest,
-       GetChoiceDataFromProfileIgnoresExtensionProvidedDefault) {
+       GetChoiceDataIgnoresExtensionProvidedDefault) {
   base::HistogramTester histogram_tester;
   TemplateURLService* source_template_url_service =
       TemplateURLServiceFactory::GetForProfile(profile());
@@ -746,7 +747,8 @@ TEST_F(SearchEngineChoiceDialogServiceTest,
   // The choice data captured for propagation to a new profile should be absent
   // for extensions under the new logic.
   std::optional<search_engines::ChoiceData> choice_data =
-      SearchEngineChoiceDialogService::GetChoiceDataFromProfile(*profile());
+      SearchEngineChoiceDialogService::GetChoiceData(
+          *profile()->GetPrefs(), *source_template_url_service);
   EXPECT_EQ(choice_data, std::nullopt);
 
   histogram_tester.ExpectUniqueSample(
@@ -779,7 +781,7 @@ TEST_F(SearchEngineChoiceDialogServiceTest,
 }
 
 TEST_F(SearchEngineChoiceDialogServiceTest,
-       GetChoiceDataFromProfileSkipsIfNoUnderlyingDefault) {
+       GetChoiceDataSkipsIfNoUnderlyingDefault) {
   base::HistogramTester histogram_tester;
   TemplateURLService* source_template_url_service =
       TemplateURLServiceFactory::GetForProfile(profile());
@@ -789,7 +791,8 @@ TEST_F(SearchEngineChoiceDialogServiceTest,
   // When no user choice is made, a fresh profile uses the fallback search
   // engine, which skips under the new FROM_FALLBACK policy.
   std::optional<search_engines::ChoiceData> choice_data =
-      SearchEngineChoiceDialogService::GetChoiceDataFromProfile(*profile());
+      SearchEngineChoiceDialogService::GetChoiceData(
+          *profile()->GetPrefs(), *source_template_url_service);
   EXPECT_EQ(choice_data, std::nullopt);
 
   histogram_tester.ExpectUniqueSample(
@@ -800,7 +803,7 @@ TEST_F(SearchEngineChoiceDialogServiceTest,
 }
 
 TEST_F(SearchEngineChoiceDialogServiceTest,
-       GetChoiceDataFromProfileSkipsIfManagedByPolicy) {
+       GetChoiceDataSkipsIfManagedByPolicy) {
   base::HistogramTester histogram_tester;
   TemplateURLService* source_template_url_service =
       TemplateURLServiceFactory::GetForProfile(profile());
@@ -818,7 +821,8 @@ TEST_F(SearchEngineChoiceDialogServiceTest,
   ASSERT_TRUE(source_template_url_service->is_default_search_managed());
 
   std::optional<search_engines::ChoiceData> choice_data =
-      SearchEngineChoiceDialogService::GetChoiceDataFromProfile(*profile());
+      SearchEngineChoiceDialogService::GetChoiceData(
+          *profile()->GetPrefs(), *source_template_url_service);
   EXPECT_EQ(choice_data, std::nullopt);
 
   histogram_tester.ExpectUniqueSample(

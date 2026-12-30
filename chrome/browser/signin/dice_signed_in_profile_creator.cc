@@ -7,6 +7,9 @@
 #include <string>
 
 #include "base/check.h"
+#include "base/check_deref.h"
+#include "base/check_op.h"
+#include "base/files/file_path.h"
 #include "base/functional/callback_helpers.h"
 #include "base/location.h"
 #include "base/memory/ptr_util.h"
@@ -15,6 +18,7 @@
 #include "base/task/single_thread_task_runner.h"
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/profiles/delete_profile_helper.h"
+#include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/profiles/profile_attributes_storage.h"
 #include "chrome/browser/profiles/profile_avatar_icon_util.h"
 #include "chrome/browser/profiles/profile_manager.h"
@@ -95,7 +99,9 @@ TokensLoadedCallbackRunner::TokensLoadedCallbackRunner(
 }
 
 DiceSignedInProfileCreator::DiceSignedInProfileCreator(
-    Profile* source_profile,
+    signin::IdentityManager* source_identity_manager,
+    PrefService* source_prefs,
+    const TemplateURLService* source_template_url_service,
     const CoreAccountId& initiator_account_id,
     std::vector<CoreAccountId> secondary_account_ids,
     const std::u16string& local_profile_name,
@@ -103,14 +109,23 @@ DiceSignedInProfileCreator::DiceSignedInProfileCreator(
     base::OnceCallback<void(Profile*)> callback,
     signin_metrics::AccessPoint access_point,
     ChromeSigninUserChoice chrome_signin_user_choice)
-    : source_profile_(source_profile->GetWeakPtr()),
+    : source_identity_manager_(source_identity_manager),
       initiator_account_id_(initiator_account_id),
       secondary_account_ids_(std::move(secondary_account_ids)),
       is_new_profile_(true),
       access_point_(access_point),
       chrome_signin_user_choice_(chrome_signin_user_choice),
+      // Capture choice data upfront so `source_prefs` and
+      // `source_template_url_service` do not need to be retained across async
+      // profile creation (`TemplateURLService` shuts down before
+      // `IdentityManager`).
+      search_engine_choice_data_(SearchEngineChoiceDialogService::GetChoiceData(
+          CHECK_DEREF(source_prefs),
+          CHECK_DEREF(source_template_url_service))),
       callback_(std::move(callback)) {
+  CHECK(source_identity_manager_);
   CHECK(!initiator_account_id_.empty());
+  source_identity_manager_observation_.Observe(source_identity_manager_);
   ProfileAttributesStorage& storage =
       g_browser_process->profile_manager()->GetProfileAttributesStorage();
   if (!icon_index.has_value()) {
@@ -127,18 +142,20 @@ DiceSignedInProfileCreator::DiceSignedInProfileCreator(
 }
 
 DiceSignedInProfileCreator::DiceSignedInProfileCreator(
-    Profile* source_profile,
+    signin::IdentityManager* source_identity_manager,
     const CoreAccountId& initiator_account_id,
     std::vector<CoreAccountId> secondary_account_ids,
     const base::FilePath& target_profile_path,
     base::OnceCallback<void(Profile*)> callback,
     signin_metrics::AccessPoint access_point)
-    : source_profile_(source_profile->GetWeakPtr()),
+    : source_identity_manager_(source_identity_manager),
       initiator_account_id_(initiator_account_id),
       secondary_account_ids_(std::move(secondary_account_ids)),
       access_point_(access_point),
       callback_(std::move(callback)) {
+  CHECK(source_identity_manager_);
   CHECK(!initiator_account_id_.empty());
+  source_identity_manager_observation_.Observe(source_identity_manager_);
   // Make sure the callback is not called synchronously.
   base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
       FROM_HERE,
@@ -151,6 +168,13 @@ DiceSignedInProfileCreator::DiceSignedInProfileCreator(
 }
 
 DiceSignedInProfileCreator::~DiceSignedInProfileCreator() = default;
+
+void DiceSignedInProfileCreator::OnIdentityManagerShutdown(
+    signin::IdentityManager* identity_manager) {
+  CHECK_EQ(identity_manager, source_identity_manager_);
+  source_identity_manager_observation_.Reset();
+  source_identity_manager_ = nullptr;
+}
 
 void DiceSignedInProfileCreator::OnNewProfileInitialized(Profile* new_profile) {
   if (!new_profile) {
@@ -177,20 +201,18 @@ void DiceSignedInProfileCreator::LoadNewProfileTokens(Profile* new_profile) {
 void DiceSignedInProfileCreator::OnNewProfileTokensLoaded(
     Profile* new_profile) {
   tokens_loaded_callback_runner_.reset();
-  if (!new_profile || !source_profile_) {
+  if (!new_profile || !source_identity_manager_) {
     if (callback_) {
       std::move(callback_).Run(nullptr);
     }
     return;
   }
 
-  signin::IdentityManager* source_identity_manager =
-      IdentityManagerFactory::GetForProfile(source_profile_.get());
   // The initiator account may have been removed from the source profile while
   // the target profile and its tokens were loading asynchronously. Abort and
   // delete the target profile if it was newly created, or release its
   // initial browser-window keep-alive if an existing profile was loaded.
-  if (!source_identity_manager->HasAccountWithRefreshToken(
+  if (!source_identity_manager_->HasAccountWithRefreshToken(
           initiator_account_id_)) {
     if (is_new_profile_) {
       g_browser_process->profile_manager()
@@ -212,7 +234,7 @@ void DiceSignedInProfileCreator::OnNewProfileTokensLoaded(
 
   auto* new_profile_identity_manager =
       IdentityManagerFactory::GetForProfile(new_profile);
-  auto* accounts_mutator = source_identity_manager->GetAccountsMutator();
+  auto* accounts_mutator = source_identity_manager_->GetAccountsMutator();
   auto* new_profile_accounts_mutator =
       new_profile_identity_manager->GetAccountsMutator();
 
@@ -220,7 +242,7 @@ void DiceSignedInProfileCreator::OnNewProfileTokensLoaded(
                                 initiator_account_id_);
 
   for (const auto& id : secondary_account_ids_) {
-    if (source_identity_manager->HasAccountWithRefreshToken(id)) {
+    if (source_identity_manager_->HasAccountWithRefreshToken(id)) {
       accounts_mutator->MoveAccount(new_profile_accounts_mutator, id);
     }
   }
@@ -248,8 +270,7 @@ void DiceSignedInProfileCreator::OnNewProfileTokensLoaded(
     // The new profile inherits the default search provider and search engine
     // choice metadata from the source profile.
     SearchEngineChoiceDialogService::UpdateProfileFromChoiceData(
-        *new_profile, SearchEngineChoiceDialogService::GetChoiceDataFromProfile(
-                          *source_profile_));
+        *new_profile, search_engine_choice_data_);
   }
 
   if (callback_) {

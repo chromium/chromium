@@ -48,6 +48,7 @@
 #include "chrome/browser/profiles/profile_manager.h"
 #include "chrome/browser/profiles/profile_metrics.h"
 #include "chrome/browser/profiles/profiles_state.h"
+#include "chrome/browser/search_engines/template_url_service_factory.h"
 #include "chrome/browser/signin/account_preview_data_service_factory.h"
 #include "chrome/browser/signin/chrome_signin_pref_names.h"
 #include "chrome/browser/signin/dice_intercepted_session_startup_helper.h"
@@ -1926,8 +1927,10 @@ void DiceWebSigninInterceptor::ProceedWithProfileCreation(
   // Unretained is fine because the profile creator is owned by this.
   state_->dice_signed_in_profile_creator_ =
       std::make_unique<DiceSignedInProfileCreator>(
-          profile_, state_->account_id_, state_->secondary_accounts_,
-          profile_name, profiles::GetPlaceholderAvatarIndex(),
+          identity_manager_, profile_->GetPrefs(),
+          TemplateURLServiceFactory::GetForProfile(profile_),
+          state_->account_id_, state_->secondary_accounts_, profile_name,
+          profiles::GetPlaceholderAvatarIndex(),
           base::BindOnce(&DiceWebSigninInterceptor::OnNewSignedInProfileCreated,
                          base::Unretained(this), profile_color),
           signin_metrics::AccessPoint::kSigninInterceptFirstRunExperience,
@@ -1940,7 +1943,7 @@ void DiceWebSigninInterceptor::ProceedWithProfileSwitch(
   // Unretained is fine because the profile creator is owned by this.
   state_->dice_signed_in_profile_creator_ =
       std::make_unique<DiceSignedInProfileCreator>(
-          profile_, state_->account_id_, state_->secondary_accounts_,
+          identity_manager_, state_->account_id_, state_->secondary_accounts_,
           profile_path,
           base::BindOnce(&DiceWebSigninInterceptor::OnNewSignedInProfileCreated,
                          base::Unretained(this), std::nullopt),

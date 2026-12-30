@@ -292,13 +292,10 @@ void SearchEngineChoiceDialogService::SetDialogDisabledForTests(
 
 // static
 std::optional<search_engines::ChoiceData>
-SearchEngineChoiceDialogService::GetChoiceDataFromProfile(Profile& profile) {
-  PrefService* pref_service = profile.GetPrefs();
-  TemplateURLService* template_url_service =
-      TemplateURLServiceFactory::GetForProfile(&profile);
-  CHECK(template_url_service);
-
-  switch (template_url_service->default_search_provider_source()) {
+SearchEngineChoiceDialogService::GetChoiceData(
+    PrefService& pref_service,
+    const TemplateURLService& template_url_service) {
+  switch (template_url_service.default_search_provider_source()) {
     case DefaultSearchManager::FROM_FALLBACK:
       base::UmaHistogramEnumeration(
           "Search.ChoiceDebug.PropagatedDataOutcome",
@@ -322,9 +319,9 @@ SearchEngineChoiceDialogService::GetChoiceDataFromProfile(Profile& profile) {
       break;  // Current default eligible for propagation.
   }
 
-  CHECK(template_url_service->GetDefaultSearchProvider());
+  CHECK(template_url_service.GetDefaultSearchProvider());
   const TemplateURLData& default_search_engine =
-      template_url_service->GetDefaultSearchProvider()->data();
+      template_url_service.GetDefaultSearchProvider()->data();
 
   base::UmaHistogramEnumeration(
       "Search.ChoiceDebug.PropagatedDataOutcome",
@@ -332,7 +329,7 @@ SearchEngineChoiceDialogService::GetChoiceDataFromProfile(Profile& profile) {
 
   return search_engines::ChoiceData{
       .completion_records =
-          search_engines::ChoiceCompletionMetadataStore(*pref_service)
+          search_engines::ChoiceCompletionMetadataStore(pref_service)
               .GetAllMetadata()
               .value_or(search_engines::ChoiceCompletionMetadataSet{}),
       .default_search_engine = default_search_engine};

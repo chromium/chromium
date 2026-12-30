@@ -122,6 +122,14 @@ class DiceSignedInProfileCreatorTest : public testing::Test,
   // Source profile (the one which we are extracting credentials from).
   Profile* profile() { return profile_.get(); }
 
+  signin::IdentityManager* identity_manager() {
+    return IdentityManagerFactory::GetForProfile(profile());
+  }
+
+  TemplateURLService* template_url_service() {
+    return TemplateURLServiceFactory::GetForProfile(profile());
+  }
+
   // Profile created by the DiceSignedInProfileCreator.
   Profile* signed_in_profile() { return signed_in_profile_; }
 
@@ -135,13 +143,17 @@ class DiceSignedInProfileCreatorTest : public testing::Test,
     profile_added_closure_ = std::move(closure);
   }
 
-  void DeleteProfiles() {
+  void DeleteSourceProfile() {
     identity_test_env_profile_adaptor_.reset();
 
     // Delete the profile first to make sure all observers to the profile
     // manager are cleared to avoid heap-use-after-free when the observer try to
     // stop observing the manager.
     profile_.reset();
+  }
+
+  void DeleteProfiles() {
+    DeleteSourceProfile();
     if (profile_manager_) {
       profile_manager()->RemoveObserver(this);
       TestingBrowserProcess::GetGlobal()->SetProfileManager(nullptr);
@@ -186,7 +198,8 @@ TEST_F(DiceSignedInProfileCreatorTest, CreateWithTokensLoaded) {
   base::RunLoop loop;
   std::unique_ptr<DiceSignedInProfileCreator> creator =
       std::make_unique<DiceSignedInProfileCreator>(
-          profile(), account_info.GetAccountId(), std::vector<CoreAccountId>{},
+          identity_manager(), profile()->GetPrefs(), template_url_service(),
+          account_info.GetAccountId(), std::vector<CoreAccountId>{},
           kProfileTestName, kTestIcon,
           base::BindOnce(&DiceSignedInProfileCreatorTest::OnProfileCreated,
                          base::Unretained(this), loop.QuitClosure()),
@@ -229,7 +242,8 @@ TEST_F(DiceSignedInProfileCreatorTest, CreateWithCustomAccessPoint) {
   base::RunLoop loop;
   std::unique_ptr<DiceSignedInProfileCreator> creator =
       std::make_unique<DiceSignedInProfileCreator>(
-          profile(), account_info.GetAccountId(), std::vector<CoreAccountId>{},
+          identity_manager(), profile()->GetPrefs(), template_url_service(),
+          account_info.GetAccountId(), std::vector<CoreAccountId>{},
           kProfileTestName, profiles::GetModernAvatarIconStartIndex(),
           base::BindOnce(&DiceSignedInProfileCreatorTest::OnProfileCreated,
                          base::Unretained(this), loop.QuitClosure()),
@@ -252,7 +266,8 @@ TEST_F(DiceSignedInProfileCreatorTest, CreateWithTokensNotLoaded) {
   set_profile_added_closure(profile_added_loop.QuitClosure());
   std::unique_ptr<DiceSignedInProfileCreator> creator =
       std::make_unique<DiceSignedInProfileCreator>(
-          profile(), account_info.GetAccountId(), std::vector<CoreAccountId>{},
+          identity_manager(), profile()->GetPrefs(), template_url_service(),
+          account_info.GetAccountId(), std::vector<CoreAccountId>{},
           std::u16string(), std::nullopt,
           base::BindOnce(&DiceSignedInProfileCreatorTest::OnProfileCreated,
                          base::Unretained(this), creator_loop.QuitClosure()),
@@ -289,7 +304,8 @@ TEST_F(DiceSignedInProfileCreatorTest, DeleteWhileCreating) {
       identity_test_env()->MakeAccountAvailable("bob@example.com");
   std::unique_ptr<DiceSignedInProfileCreator> creator =
       std::make_unique<DiceSignedInProfileCreator>(
-          profile(), account_info.GetAccountId(), std::vector<CoreAccountId>{},
+          identity_manager(), profile()->GetPrefs(), template_url_service(),
+          account_info.GetAccountId(), std::vector<CoreAccountId>{},
           std::u16string(), std::nullopt,
           base::BindOnce(&DiceSignedInProfileCreatorTest::OnProfileCreated,
                          base::Unretained(this), base::OnceClosure()),
@@ -310,7 +326,8 @@ TEST_F(DiceSignedInProfileCreatorTest, DeleteProfile) {
   set_profile_added_closure(profile_added_loop.QuitClosure());
   std::unique_ptr<DiceSignedInProfileCreator> creator =
       std::make_unique<DiceSignedInProfileCreator>(
-          profile(), account_info.GetAccountId(), std::vector<CoreAccountId>{},
+          identity_manager(), profile()->GetPrefs(), template_url_service(),
+          account_info.GetAccountId(), std::vector<CoreAccountId>{},
           std::u16string(), std::nullopt,
           base::BindOnce(&DiceSignedInProfileCreatorTest::OnProfileCreated,
                          base::Unretained(this), creator_loop.QuitClosure()),
@@ -330,6 +347,50 @@ TEST_F(DiceSignedInProfileCreatorTest, DeleteProfile) {
   // The callback is called with nullptr profile.
   EXPECT_TRUE(creator_callback_called());
   EXPECT_FALSE(signed_in_profile());
+}
+
+// Deleting only the source profile while waiting for the new profile's tokens
+// shuts down the source IdentityManager and resolves the callback with nullptr
+// once the new profile's tokens finish loading.
+TEST_F(DiceSignedInProfileCreatorTest,
+       DeleteSourceProfileWhileWaitingForTokens) {
+  AccountInfo account_info =
+      identity_test_env()->MakeAccountAvailable("bob@example.com");
+  profile_manager()->set_tokens_loaded_at_creation(false);
+
+  base::RunLoop creator_loop;
+  base::RunLoop profile_added_loop;
+  set_profile_added_closure(profile_added_loop.QuitClosure());
+  std::unique_ptr<DiceSignedInProfileCreator> creator =
+      std::make_unique<DiceSignedInProfileCreator>(
+          identity_manager(), profile()->GetPrefs(), template_url_service(),
+          account_info.GetAccountId(), std::vector<CoreAccountId>{},
+          std::u16string(), std::nullopt,
+          base::BindOnce(&DiceSignedInProfileCreatorTest::OnProfileCreated,
+                         base::Unretained(this), creator_loop.QuitClosure()),
+          signin_metrics::AccessPoint::kSigninInterceptFirstRunExperience);
+  profile_added_loop.Run();
+
+  ASSERT_TRUE(added_profile());
+  EXPECT_NE(profile(), added_profile());
+  EXPECT_FALSE(creator_callback_called());
+
+  DeleteSourceProfile();
+  EXPECT_FALSE(creator_callback_called());
+
+  {
+    IdentityTestEnvironmentProfileAdaptor adaptor(added_profile());
+    adaptor.identity_test_env()->ReloadAccountsFromDisk();
+  }
+  creator_loop.Run();
+
+  EXPECT_TRUE(creator_callback_called());
+  EXPECT_FALSE(signed_in_profile());
+  signin::IdentityManager* new_identity_manager =
+      IdentityManagerFactory::GetForProfile(added_profile());
+  EXPECT_TRUE(new_identity_manager->GetAccountsWithRefreshTokens().empty());
+  EXPECT_FALSE(
+      new_identity_manager->HasPrimaryAccount(signin::ConsentLevel::kSignin));
 }
 
 TEST_F(DiceSignedInProfileCreatorTest, CreateWithMultipleTokensLoaded) {
@@ -352,8 +413,9 @@ TEST_F(DiceSignedInProfileCreatorTest, CreateWithMultipleTokensLoaded) {
   base::RunLoop loop;
   std::unique_ptr<DiceSignedInProfileCreator> creator =
       std::make_unique<DiceSignedInProfileCreator>(
-          profile(), initiator_info.GetAccountId(), secondary_ids,
-          kProfileTestName, kTestIcon,
+          identity_manager(), profile()->GetPrefs(), template_url_service(),
+          initiator_info.GetAccountId(), secondary_ids, kProfileTestName,
+          kTestIcon,
           base::BindOnce(&DiceSignedInProfileCreatorTest::OnProfileCreated,
                          base::Unretained(this), loop.QuitClosure()),
           signin_metrics::AccessPoint::kSigninInterceptFirstRunExperience);
@@ -421,8 +483,9 @@ TEST_F(DiceSignedInProfileCreatorTest, CreateWithMissingTokens) {
   base::RunLoop loop;
   std::unique_ptr<DiceSignedInProfileCreator> creator =
       std::make_unique<DiceSignedInProfileCreator>(
-          profile(), initiator_info.GetAccountId(), secondary_ids,
-          kProfileTestName, kTestIcon,
+          identity_manager(), profile()->GetPrefs(), template_url_service(),
+          initiator_info.GetAccountId(), secondary_ids, kProfileTestName,
+          kTestIcon,
           base::BindOnce(&DiceSignedInProfileCreatorTest::OnProfileCreated,
                          base::Unretained(this), loop.QuitClosure()),
           signin_metrics::AccessPoint::kSigninInterceptFirstRunExperience);
@@ -465,7 +528,8 @@ TEST_F(DiceSignedInProfileCreatorTest, CreateWithInitiatorTokenRemoved) {
   set_profile_added_closure(profile_added_loop.QuitClosure());
   std::unique_ptr<DiceSignedInProfileCreator> creator =
       std::make_unique<DiceSignedInProfileCreator>(
-          profile(), initiator_info.GetAccountId(),
+          identity_manager(), profile()->GetPrefs(), template_url_service(),
+          initiator_info.GetAccountId(),
           std::vector<CoreAccountId>{secondary_info.GetAccountId()},
           std::u16string(), std::nullopt,
           base::BindOnce(&DiceSignedInProfileCreatorTest::OnProfileCreated,
@@ -531,7 +595,7 @@ TEST_F(DiceSignedInProfileCreatorTest,
   set_profile_added_closure(profile_added_loop.QuitClosure());
   std::unique_ptr<DiceSignedInProfileCreator> creator =
       std::make_unique<DiceSignedInProfileCreator>(
-          profile(), initiator_info.GetAccountId(),
+          identity_manager(), initiator_info.GetAccountId(),
           std::vector<CoreAccountId>{secondary_info.GetAccountId()},
           existing_profile_path,
           base::BindOnce(&DiceSignedInProfileCreatorTest::OnProfileCreated,
@@ -593,7 +657,8 @@ TEST_F(DiceSignedInProfileCreatorTest, CreatePropagatesSearchEngineChoiceData) {
   base::RunLoop loop;
   std::unique_ptr<DiceSignedInProfileCreator> creator =
       std::make_unique<DiceSignedInProfileCreator>(
-          profile(), account_info.GetAccountId(), std::vector<CoreAccountId>{},
+          identity_manager(), profile()->GetPrefs(), template_url_service(),
+          account_info.GetAccountId(), std::vector<CoreAccountId>{},
           kProfileTestName, /*icon_index=*/std::nullopt,
           base::BindOnce(&DiceSignedInProfileCreatorTest::OnProfileCreated,
                          base::Unretained(this), loop.QuitClosure()),
@@ -651,8 +716,8 @@ TEST_F(DiceSignedInProfileCreatorTest,
   base::RunLoop loop;
   std::unique_ptr<DiceSignedInProfileCreator> creator =
       std::make_unique<DiceSignedInProfileCreator>(
-          profile(), account_info.GetAccountId(), std::vector<CoreAccountId>{},
-          existing_profile_path,
+          identity_manager(), account_info.GetAccountId(),
+          std::vector<CoreAccountId>{}, existing_profile_path,
           base::BindOnce(&DiceSignedInProfileCreatorTest::OnProfileCreated,
                          base::Unretained(this), loop.QuitClosure()),
           signin_metrics::AccessPoint::kSigninInterceptFirstRunExperience);
@@ -681,7 +746,8 @@ TEST_F(DiceSignedInProfileCreatorTest,
   base::RunLoop loop;
   std::unique_ptr<DiceSignedInProfileCreator> creator =
       std::make_unique<DiceSignedInProfileCreator>(
-          profile(), account_info.GetAccountId(), std::vector<CoreAccountId>{},
+          identity_manager(), profile()->GetPrefs(), template_url_service(),
+          account_info.GetAccountId(), std::vector<CoreAccountId>{},
           kProfileTestName, profiles::GetPlaceholderAvatarIndex(),
           base::BindOnce(&DiceSignedInProfileCreatorTest::OnProfileCreated,
                          base::Unretained(this), loop.QuitClosure()),
@@ -704,7 +770,8 @@ TEST_F(DiceSignedInProfileCreatorTest,
   base::RunLoop loop;
   std::unique_ptr<DiceSignedInProfileCreator> creator =
       std::make_unique<DiceSignedInProfileCreator>(
-          profile(), account_info.GetAccountId(), std::vector<CoreAccountId>{},
+          identity_manager(), profile()->GetPrefs(), template_url_service(),
+          account_info.GetAccountId(), std::vector<CoreAccountId>{},
           kProfileTestName, profiles::GetPlaceholderAvatarIndex(),
           base::BindOnce(&DiceSignedInProfileCreatorTest::OnProfileCreated,
                          base::Unretained(this), loop.QuitClosure()),

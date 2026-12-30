@@ -31,6 +31,7 @@
 #include "chrome/browser/profiles/profile_metrics.h"
 #include "chrome/browser/profiles/profile_observer.h"
 #include "chrome/browser/profiles/profiles_state.h"
+#include "chrome/browser/search_engines/template_url_service_factory.h"
 #include "chrome/browser/signin/chrome_signin_client_factory.h"
 #include "chrome/browser/signin/dice_intercepted_session_startup_helper.h"
 #include "chrome/browser/signin/dice_signed_in_profile_creator.h"
@@ -138,8 +139,11 @@ class AccountSwitchingProfileCreationFlow : public ProfileObserver,
     // `DiceSignedInProfileCreator` once available so `target_account_id_`
     // remains signed in on the web in `source_profile`.
     profile_creator_ = std::make_unique<DiceSignedInProfileCreator>(
-        source_profile, target_account_id_, std::vector<CoreAccountId>{},
-        profile_name, profiles::GetPlaceholderAvatarIndex(),
+        IdentityManagerFactory::GetForProfile(source_profile),
+        source_profile->GetPrefs(),
+        TemplateURLServiceFactory::GetForProfile(source_profile),
+        target_account_id_, std::vector<CoreAccountId>{}, profile_name,
+        profiles::GetPlaceholderAvatarIndex(),
         base::BindOnce(
             &AccountSwitchingProfileCreationFlow::OnNewSignedInProfileCreated,
             weak_ptr_factory_.GetWeakPtr()),

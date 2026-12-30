@@ -15,6 +15,7 @@
 #include "chrome/browser/profiles/profile_attributes_storage.h"
 #include "chrome/browser/profiles/profile_manager.h"
 #include "chrome/browser/profiles/profiles_state.h"
+#include "chrome/browser/search_engines/template_url_service_factory.h"
 #include "chrome/browser/signin/dice_intercepted_session_startup_helper.h"
 #include "chrome/browser/signin/dice_signed_in_profile_creator.h"
 #include "chrome/browser/signin/identity_manager_factory.h"
@@ -327,7 +328,7 @@ void ManagedProfileCreationController::MoveAccountIntoNewProfile() {
   CHECK(!profile_creator_);
   if (managed_profile_already_exists) {
     profile_creator_ = std::make_unique<DiceSignedInProfileCreator>(
-        source_profile_, account_info_.GetAccountId(),
+        GetIdentityManager(), account_info_.GetAccountId(),
         std::vector<CoreAccountId>{}, switch_to_entry->GetPath(),
         base::BindOnce(
             &ManagedProfileCreationController::OnNewSignedInProfileCreated,
@@ -340,8 +341,9 @@ void ManagedProfileCreationController::MoveAccountIntoNewProfile() {
   std::u16string profile_name =
       profiles::GetDefaultNameForNewSignedInProfile(account_info_);
   profile_creator_ = std::make_unique<DiceSignedInProfileCreator>(
-      source_profile_, account_info_.GetAccountId(),
-      std::vector<CoreAccountId>{}, profile_name,
+      GetIdentityManager(), source_profile_->GetPrefs(),
+      TemplateURLServiceFactory::GetForProfile(source_profile_),
+      account_info_.GetAccountId(), std::vector<CoreAccountId>{}, profile_name,
       profiles::GetPlaceholderAvatarIndex(),
       base::BindOnce(
           &ManagedProfileCreationController::OnNewSignedInProfileCreated,

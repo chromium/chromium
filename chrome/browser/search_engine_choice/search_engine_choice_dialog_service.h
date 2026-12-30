@@ -23,6 +23,7 @@
 #include "components/search_engines/template_url_data.h"
 
 class BrowserWindowInterface;
+class PrefService;
 class TemplateURLService;
 
 namespace regional_capabilities {
@@ -161,13 +162,15 @@ class SearchEngineChoiceDialogService : public KeyedService {
   };
   // LINT.ThenChange(/tools/metrics/histograms/metadata/search/enums.xml:CurrentDefaultPropagationOutcome)
 
-  // Returns a copy of the `ChoiceData` specific to `profile`, or `std::nullopt`
-  // if there is no default search engine to propagate. This function ignores
-  // any extension-provided default search engine to capture the underlying user
-  // choice (or system default), and skips propagation entirely if the default
-  // search is managed by an enterprise policy.
-  static std::optional<search_engines::ChoiceData> GetChoiceDataFromProfile(
-      Profile& profile);
+  // Returns a copy of the `ChoiceData` from `pref_service` and
+  // `template_url_service`, or `std::nullopt` if there is no default search
+  // engine to propagate. This function ignores any extension-provided default
+  // search engine to capture the underlying user choice (or system default),
+  // and skips propagation entirely if the default search is managed by an
+  // enterprise policy.
+  static std::optional<search_engines::ChoiceData> GetChoiceData(
+      PrefService& pref_service,
+      const TemplateURLService& template_url_service);
 
   // Updates `profile` with the values from `choice_data`.
   static void UpdateProfileFromChoiceData(
