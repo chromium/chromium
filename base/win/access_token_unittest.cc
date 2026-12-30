@@ -20,8 +20,18 @@
 #include "base/win/scoped_handle.h"
 #include "base/win/security_util.h"
 #include "base/win/win_util.h"
-#include "base/win/windows_version.h"
 #include "testing/gtest/include/gtest/gtest.h"
+
+extern "C" NTSTATUS WINAPI
+NtCreateLowBoxToken(OUT PHANDLE token,
+                    IN HANDLE original_handle,
+                    IN ACCESS_MASK access,
+                    IN PVOID object_attribute,
+                    IN PSID appcontainer_sid,
+                    IN DWORD capability_count,
+                    IN PSID_AND_ATTRIBUTES capabilities,
+                    IN DWORD handle_count,
+                    IN PHANDLE handles);
 
 namespace base::win {
 
@@ -310,22 +320,7 @@ void CheckAccessTokenPrivilege(LPCWSTR name, DWORD attributes, bool enabled) {
   EXPECT_EQ(enabled, priv.IsEnabled());
 }
 
-typedef NTSTATUS(WINAPI* NtCreateLowBoxToken)(OUT PHANDLE token,
-                                              IN HANDLE original_handle,
-                                              IN ACCESS_MASK access,
-                                              IN PVOID object_attribute,
-                                              IN PSID appcontainer_sid,
-                                              IN DWORD capabilityCount,
-                                              IN PSID_AND_ATTRIBUTES
-                                                  capabilities,
-                                              IN DWORD handle_count,
-                                              IN PHANDLE handles);
-
 void CompareAppContainer(const Sid& package_sid, const std::vector<Sid>& caps) {
-  static NtCreateLowBoxToken pNtCreateLowBoxToken =
-      reinterpret_cast<NtCreateLowBoxToken>(::GetProcAddress(
-          ::GetModuleHandle(L"ntdll.dll"), "NtCreateLowBoxToken"));
-  ASSERT_TRUE(pNtCreateLowBoxToken);
   ATL::CTokenGroups capabilities;
   for (const Sid& cap : caps) {
     capabilities.Add(ATL::CSid(static_cast<SID*>(cap.GetPSID())),
@@ -337,7 +332,7 @@ void CompareAppContainer(const Sid& package_sid, const std::vector<Sid>& caps) {
   PTOKEN_GROUPS cap_groups =
       const_cast<PTOKEN_GROUPS>(capabilities.GetPTOKEN_GROUPS());
   HANDLE tmp_token;
-  NTSTATUS status = pNtCreateLowBoxToken(
+  NTSTATUS status = ::NtCreateLowBoxToken(
       &tmp_token, process_token.GetHandle(), TOKEN_ALL_ACCESS, nullptr,
       package_sid.GetPSID(), cap_count,
       cap_count > 0 ? cap_groups->Groups : nullptr, 0, nullptr);

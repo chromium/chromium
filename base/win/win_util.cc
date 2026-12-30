@@ -459,14 +459,8 @@ bool SetProcessPowerThrottlingState(HANDLE process,
 bool& IsDeviceFormConvertible() {
   static bool is_convertible = [] {
     DWORD deviceForm = DEVICEFAMILYDEVICEFORM_UNKNOWN;
-    using lpfnRtlGetDeviceFamilyInfo =
-        VOID(WINAPI*)(ULONGLONG*, DWORD*, DWORD*);
-    static const lpfnRtlGetDeviceFamilyInfo get_device_family_info_fn =
-        reinterpret_cast<lpfnRtlGetDeviceFamilyInfo>(::GetProcAddress(
-            ::GetModuleHandle(L"ntdll.dll"), "RtlGetDeviceFamilyInfoEnum"));
-    PCHECK(get_device_family_info_fn);
-    get_device_family_info_fn(/*pullUAPInfo=*/nullptr,
-                              /*pulDeviceFamily=*/nullptr, &deviceForm);
+    ::RtlGetDeviceFamilyInfoEnum(/*pullUAPInfo=*/nullptr,
+                                 /*pulDeviceFamily=*/nullptr, &deviceForm);
 
     // Is not reliable for all devices. Surface Book 3 for instance has Chassis
     // Type 9 (Laptop) and DeviceForm 0 (Unknown).
