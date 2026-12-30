@@ -8,6 +8,9 @@
 namespace glic {
 
 inline constexpr int kDefaultSplitButtonRoundedCornerRadius = 10;
+// Unpainted trailing padding separating the Glic button from the secondary
+// split button.
+inline constexpr int kSpaceBetweenButtons = 2;
 
 }  // namespace glic
 

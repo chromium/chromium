@@ -11,6 +11,7 @@
 #include "chrome/browser/ui/layout_constants.h"
 #include "chrome/browser/ui/views/glic/glic_button.h"
 #include "chrome/browser/ui/views/toolbar/toolbar_button.h"
+#include "chrome/browser/ui/views/toolbar/toolbar_glic_constants.h"
 #include "ui/base/metadata/metadata_impl_macros.h"
 #include "ui/color/color_id.h"
 #include "ui/gfx/geometry/insets.h"
@@ -18,7 +19,6 @@
 #include "ui/views/view_class_properties.h"
 
 namespace {
-constexpr int kSpaceBetweenButtons = 2;
 constexpr int kLabelToolbarButtonRightMargin = 6;
 constexpr int kIconToolbarButtonLeftMargin = 3;
 }  // namespace

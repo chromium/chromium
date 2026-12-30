@@ -71,6 +71,7 @@
 #include "chrome/browser/ui/views/profiles/profile_menu_coordinator.h"
 #include "chrome/browser/ui/views/toolbar/app_menu_control.h"
 #include "chrome/browser/ui/views/toolbar/avatar_toolbar_button_interface.h"
+#include "chrome/browser/ui/views/toolbar/toolbar_glic_constants.h"
 #include "chrome/browser/ui/views/toolbar/webui_home_control.h"
 #include "chrome/browser/ui/views/toolbar/webui_overflow_button.h"
 #include "chrome/browser/ui/views/toolbar/webui_performance_intervention_control.h"
@@ -2406,12 +2407,15 @@ gfx::Size WebUIToolbarWebView::ComputeLayout(
   }
   width += avatar_extra_width;
   if (features::IsWebUIGlicButtonEnabled() && glic_control_.IsVisible()) {
-    // The split Glic half is at least as wide as Views' collapsed GlicButton,
-    // including its 2px unpainted kSpaceBetweenButtons padding
-    // (toolbar_glic_button.cc), and the actor task icon follows it with no gap.
-    // Kept in sync with glic_button.css.
+    // The split Glic half is at least as wide as Views' collapsed GlicButton
+    // (kCollapsedWidth = 41px, clamped to at least button_size + 2px of
+    // unpainted kSpaceBetweenButtons padding in
+    // ToolbarGlicButton::CalculatePreferredSize()), and the actor task icon
+    // follows it with no gap. Kept in sync with glic_button.css.
     if (glic_control_.GetIsSplit()) {
-      width += glic::kCollapsedWidth - (button_size + gap);
+      const int split_glic_width = std::max(
+          glic::kCollapsedWidth, button_size + glic::kSpaceBetweenButtons);
+      width += split_glic_width - (button_size + gap);
     }
     // The actor task icon is never narrower than the button height plus the
     // nudge label margin, matching ToolbarGlicActorTaskIcon::GetMinimumSize().

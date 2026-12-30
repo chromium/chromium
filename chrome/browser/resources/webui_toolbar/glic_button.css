@@ -17,10 +17,21 @@
 
 #button {
   --toolbar-chip-bg-color: var(--color-toolbar-glic-button-background-default);
+  --toolbar-chip-fg-color: var(--color-label-foreground);
   /* Matches kToolbarGlicIconSize in toolbar_glic_button.h. */
   --toolbar-chip-icon-size: 16px;
-  --toolbar-chip-padding-start: 8px;
-  --toolbar-chip-padding-end: 5px;
+  /* Matches ToolbarButton's TOOLBAR_BUTTON insets plus
+   * kIconToolbarButtonLeftMargin (3px) and kLabelToolbarButtonRightMargin (6px)
+   * in toolbar_glic_button.cc, and SetLabelSideSpacing(highlight_radius / 2)
+   * (toolbar_button.cc), where highlight_radius is kToolbarButtonHeight / 2 in
+   * toolbar_glic_button.cc. */
+  --toolbar-chip-label-side-spacing: 0px;
+  --toolbar-chip-padding-start:
+      calc(var(--toolbar-button-padding-start, 7px) + 3px);
+  --toolbar-chip-padding-end:
+      calc(var(--toolbar-button-padding-end, 7px) + 6px);
+  --toolbar-chip-icon-label-gap:
+      round(down, var(--toolbar-button-height, 34px) / 4, 1px);
   --toolbar-chip-font-family: var(--toolbar-button-font-family);
   --toolbar-chip-font-size: var(--toolbar-button-font-size);
   --toolbar-chip-font-weight: var(--toolbar-button-font-weight);
@@ -45,10 +56,12 @@
  * kSpaceBetweenButtons internal padding
  * (ToolbarGlicButton::SetSplitButtonCornerStyling()). Without a label it
  * matches Views' collapsed GlicButton: kCollapsedWidth (41px, glic_button.h)
- * including that padding. The actor task icon starts right after it, so the
- * negative margin cancels the toolbar gap. */
+ * clamped to at least kToolbarButtonHeight + kSpaceBetweenButtons (50px in
+ * touch mode, toolbar_glic_button.cc), including that padding. The actor task
+ * icon starts right after it, so the negative margin cancels the toolbar gap.
+ */
 #button[flat-edge='end'] {
-  --toolbar-chip-min-width: 39px;
+  --toolbar-chip-min-width: max(39px, var(--toolbar-button-height, 34px));
   --toolbar-chip-trailing-margin: 2px;
   margin-inline-end: calc(-1 * var(--toolbar-icon-default-margin));
 }
@@ -66,13 +79,18 @@
 #text {
   display: inline-block;
   line-height: var(--toolbar-button-line-height);
-  margin-inline-start: 5px;
   max-width: max-content;
   overflow-x: clip;
   overflow-y: visible;
   text-box: trim-both cap alphabetic;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* Native ToolbarGlicButton disables its label while the browser window is
+ * inactive on Mac (where toolbar-app sets controls-appear-inactive). */
+:host-context(toolbar-app[controls-appear-inactive]) #text {
+  color: var(--color-label-foreground-disabled);
 }
 
 :host([collapsed]) #text {

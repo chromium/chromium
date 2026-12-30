@@ -1632,6 +1632,7 @@ suite('ToolbarAppTest', () => {
     state.glicButtonState.shouldShow = true;
     state.glicButtonState.isSplit = true;
     state.glicButtonState.isCollapsed = true;
+    state.glicButtonState.nudgeLabel = 'Summarize';
     state.glicActorTaskIconState.shouldShow = true;
     state.glicActorTaskIconState.nudgeLabel = 'Needs review';
     state.locationBarState.selectedKeyword = {
@@ -1677,6 +1678,7 @@ suite('ToolbarAppTest', () => {
     const labels = [
       root.querySelector('avatar-button')!.$.text,
       root.querySelector('app-menu-button')!.shadowRoot.querySelector('#text')!,
+      root.querySelector('glic-button')!.shadowRoot.querySelector('#text')!,
       root.querySelector('glic-actor-task-icon')!.shadowRoot.querySelector(
           '#text')!,
       locationBar.querySelector('selected-keyword')!.shadowRoot.querySelector(

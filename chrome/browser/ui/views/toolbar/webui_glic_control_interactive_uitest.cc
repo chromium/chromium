@@ -42,6 +42,7 @@
 #include "chrome/browser/ui/views/toolbar/test_support/glic_button_test_accessor.h"
 #include "chrome/browser/ui/views/toolbar/toolbar_glic_button.h"
 #include "chrome/browser/ui/views/toolbar/toolbar_glic_button_interface.h"
+#include "chrome/browser/ui/views/toolbar/toolbar_glic_constants.h"
 #include "chrome/browser/ui/views/toolbar/toolbar_view.h"
 #include "chrome/browser/ui/views/toolbar/webui_glic_actor_task_icon_control.h"
 #include "chrome/browser/ui/views/toolbar/webui_test_utils.h"
@@ -58,6 +59,7 @@
 #include "content/public/test/scoped_page_focus_override.h"
 #include "ui/base/interaction/element_tracker.h"
 #include "ui/base/l10n/l10n_util.h"
+#include "ui/base/pointer/touch_ui_controller.h"
 #include "ui/views/controls/menu/menu_controller.h"
 #include "ui/views/mouse_watcher.h"
 
@@ -420,6 +422,41 @@ IN_PROC_BROWSER_TEST_F(WebUIGlicControlInteractiveTest,
       ->SetVerticalTabsEnabled(true);
   EXPECT_FALSE(actor_control->IsVisible());
   EXPECT_FALSE(ActorIconState().should_show);
+}
+
+IN_PROC_BROWSER_TEST_F(WebUIGlicControlInteractiveTest,
+                       TouchModeSplitButtonPreferredSize) {
+  ui::TouchUiController::TouchUiScoperForTesting touch_ui(true);
+  ToolbarView* toolbar = GetToolbarView();
+  ASSERT_TRUE(ShowGlicButton());
+  WebUIToolbarWebView* webui_toolbar = GetWebUIToolbar();
+  ASSERT_TRUE(webui_toolbar);
+
+  const int button_size =
+      GetLayoutConstant(LayoutConstant::kToolbarButtonHeight);
+  ASSERT_GT(button_size, glic::kCollapsedWidth);
+  // In touch mode, the collapsed split Glic half expands to button_size +
+  // kSpaceBetweenButtons (matching
+  // ToolbarGlicButton::CalculatePreferredSize()), replacing its original slot
+  // while the actor task icon adds one slot plus kActorNudgeLabelMargin.
+  const int expected_split_delta =
+      button_size + glic::kSpaceBetweenButtons + glic::kActorNudgeLabelMargin;
+  const int base_preferred_width =
+      webui_toolbar->CalculatePreferredSize({}).width();
+  const int base_minimum_width = webui_toolbar->GetMinimumSize().width();
+
+  toolbar->ShowGlicSecondaryButton();
+  EXPECT_TRUE(GlicState().is_split);
+  EXPECT_EQ(base_preferred_width + expected_split_delta,
+            webui_toolbar->CalculatePreferredSize({}).width());
+  EXPECT_EQ(base_minimum_width + expected_split_delta,
+            webui_toolbar->GetMinimumSize().width());
+
+  toolbar->HideGlicSecondaryButton();
+  EXPECT_FALSE(GlicState().is_split);
+  EXPECT_EQ(base_preferred_width,
+            webui_toolbar->CalculatePreferredSize({}).width());
+  EXPECT_EQ(base_minimum_width, webui_toolbar->GetMinimumSize().width());
 }
 
 IN_PROC_BROWSER_TEST_F(WebUIGlicControlInteractiveTest,

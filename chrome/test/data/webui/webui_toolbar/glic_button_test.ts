@@ -289,6 +289,41 @@ suite('GlicButtonTest', function() {
     assertEquals('19px', computedStyle.lineHeight);
   });
 
+  test('LayoutInsetsAndTouchSplitMinWidthMatchViews', async function() {
+    const chip = element.$.button;
+    element.label = 'Ask Gemini';
+    element.style.setProperty('--toolbar-button-height', '34px');
+    element.style.setProperty('--toolbar-button-padding-start', '7px');
+    element.style.setProperty('--toolbar-button-padding-end', '7px');
+    await element.updateComplete;
+    await chip.updateComplete;
+    await microtasksFinished();
+
+    let innerStyle = window.getComputedStyle(chip.$.button);
+    assertEquals('10px', innerStyle.paddingInlineStart);
+    assertEquals('13px', innerStyle.paddingInlineEnd);
+    assertEquals('8px', innerStyle.columnGap);
+
+    // Touch mode increases TOOLBAR_BUTTON insets to 12px and height to 48px.
+    element.style.setProperty('--toolbar-button-height', '48px');
+    element.style.setProperty('--toolbar-button-padding-start', '12px');
+    element.style.setProperty('--toolbar-button-padding-end', '12px');
+    innerStyle = window.getComputedStyle(chip.$.button);
+    assertEquals('15px', innerStyle.paddingInlineStart);
+    assertEquals('18px', innerStyle.paddingInlineEnd);
+    assertEquals('12px', innerStyle.columnGap);
+
+    // Collapsed split mode clamps min-width to at least button height (48px)
+    // in touch mode, plus 2px of unpainted trailing margin.
+    element.state = {...element.state, isSplit: true, isCollapsed: true};
+    await element.updateComplete;
+    await chip.updateComplete;
+    await microtasksFinished();
+
+    assertEquals('48px', window.getComputedStyle(chip.$.button).minWidth);
+    assertEquals('2px', window.getComputedStyle(chip).paddingInlineEnd);
+  });
+
   test('HelpBubbleIntegration', async function() {
     const chip = element.$.button;
     assertEquals('Open Gemini', chip.tooltip);
@@ -674,6 +709,7 @@ suite('GlicButtonTest', function() {
     const toolbarColor = 'rgb(4, 5, 6)';
     const fallbackBgColor = 'rgb(7, 8, 9)';
     const fallbackFgColor = 'rgb(10, 11, 12)';
+    const labelFgColor = 'rgb(13, 14, 15)';
     element.style.setProperty(
         '--color-toolbar-glic-button-background-default', glicBgColor);
     element.style.setProperty('--color-toolbar', toolbarColor);
@@ -681,13 +717,14 @@ suite('GlicButtonTest', function() {
         '--color-avatar-button-highlight-default', fallbackBgColor);
     element.style.setProperty(
         '--color-avatar-button-highlight-default-foreground', fallbackFgColor);
+    element.style.setProperty('--color-label-foreground', labelFgColor);
 
     const chip = element.$.button;
     const chipVar = (name: string) =>
         getComputedStyle(chip).getPropertyValue(name).trim();
     assertFalse(chip.hasAttribute('custom-theme-fallback'));
     assertEquals(glicBgColor, chipVar('--toolbar-chip-bg-color'));
-    assertEquals('', chipVar('--toolbar-chip-fg-color'));
+    assertEquals(labelFgColor, chipVar('--toolbar-chip-fg-color'));
 
     element.state = {...element.state, useCustomThemeFallback: true};
     await element.updateComplete;
@@ -708,7 +745,7 @@ suite('GlicButtonTest', function() {
     assertFalse(chip.hasAttribute('custom-theme-fallback'));
     assertTrue(chip.hasAttribute('match-toolbar-style'));
     assertEquals(toolbarColor, chipVar('--toolbar-chip-bg-color'));
-    assertEquals('', chipVar('--toolbar-chip-fg-color'));
+    assertEquals(labelFgColor, chipVar('--toolbar-chip-fg-color'));
   });
 
   test('CollapsedSplitFlattensEdgeAndHidesDefaultLabel', async function() {
