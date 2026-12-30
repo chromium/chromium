@@ -1734,6 +1734,41 @@ class XDesktop(Desktop):
     self.randr_add_sizes = True
     return True
 
+  def _add_xauth_cookie(self, display):
+    """Generates an X11 cookie for |display| and verifies xauth stored it."""
+    cookie = secrets.token_hex(16)
+    # Run "xauth" with |child_env| so that it modifies the same XAUTHORITY
+    # file which will be used for the X session. Pass the cookie via stdin
+    # rather than argv, because command-line arguments are readable by other
+    # local users via /proc/<pid>/cmdline.
+    subprocess.run(
+      ["xauth", "source", "-"],
+      input="add :%d . %s\n" % (display, cookie),
+      env=self.child_env,
+      text=True,
+      check=True,
+    )
+
+    # xauth ignores write/rename errors and unwritable files in
+    # auth_finalize() and still exits 0. Verify that the fresh cookie was
+    # persisted before launching the X server; otherwise Xorg/Xvfb started
+    # with an empty or missing -auth file allows all local users.
+    list_output = subprocess.check_output(
+      ["xauth", "-n", "list", ":%d" % display],
+      env=self.child_env,
+      text=True,
+      errors="replace",
+    )
+    for line in list_output.splitlines():
+      parts = line.split()
+      if (
+        len(parts) >= 3
+        and parts[-2] == "MIT-MAGIC-COOKIE-1"
+        and parts[-1].lower() == cookie
+      ):
+        return
+    raise Exception("xauth did not store cookie for display :%d" % display)
+
   def _launch_server(self, extra_x_args):
     x_auth_file = os.path.expanduser("~/.Xauthority")
     self.child_env["XAUTHORITY"] = x_auth_file
@@ -1757,18 +1792,7 @@ class XDesktop(Desktop):
       display = self.get_unused_display_number(next_display)
       next_display = display + 1
 
-      # Run "xauth" with |child_env| so that it modifies the same XAUTHORITY
-      # file which will be used for the X session. Pass the cookie via stdin
-      # rather than argv, because command-line arguments are readable by other
-      # local users via /proc/<pid>/cmdline.
-      exit_code = subprocess.run(
-        ["xauth", "source", "-"],
-        input="add :%d . %s\n" % (display, secrets.token_hex(16)),
-        env=self.child_env,
-        text=True,
-      ).returncode
-      if exit_code != 0:
-        raise Exception("xauth failed with code %d" % exit_code)
+      self._add_xauth_cookie(display)
 
       if self.use_xvfb:
         started = self._launch_xvfb(display, x_auth_file, server_args)
