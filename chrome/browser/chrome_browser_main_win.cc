@@ -38,7 +38,6 @@
 #include "base/notreached.h"
 #include "base/path_service.h"
 #include "base/process/process_handle.h"
-#include "base/scoped_native_library.h"
 #include "base/strings/cstring_view.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/string_util.h"
@@ -145,10 +144,6 @@
 namespace {
 
 constexpr base::TimeDelta kCacheBiometricsAvailabilityDelay = base::Seconds(30);
-
-typedef HRESULT (STDAPICALLTYPE* RegisterApplicationRestartProc)(
-    const wchar_t* command_line,
-    DWORD flags);
 
 void InitializeWindowProcExceptions() {
   base::win::WinProcExceptionFilter exception_filter =
@@ -869,20 +864,11 @@ void ChromeBrowserMainPartsWin::PostBrowserStart() {
 // static
 void ChromeBrowserMainPartsWin::RegisterApplicationRestart(
     const base::CommandLine& parsed_command_line) {
-  base::ScopedNativeLibrary library(base::FilePath(L"kernel32.dll"));
-  // Get the function pointer for RegisterApplicationRestart.
-  RegisterApplicationRestartProc register_application_restart =
-      reinterpret_cast<RegisterApplicationRestartProc>(
-          library.GetFunctionPointer("RegisterApplicationRestart"));
-  if (!register_application_restart) {
-    LOG(WARNING) << "Cannot find RegisterApplicationRestart in kernel32.dll";
-    return;
-  }
   // Restart Chrome if the computer is restarted as the result of an update.
   // This could be extended to handle crashes, hangs, and patches.
   const auto command_line_string =
       GetRestartCommandLine(parsed_command_line).GetCommandLineString();
-  HRESULT hr = register_application_restart(
+  HRESULT hr = ::RegisterApplicationRestart(
       command_line_string.c_str(),
       RESTART_NO_CRASH | RESTART_NO_HANG | RESTART_NO_PATCH);
   if (FAILED(hr)) {

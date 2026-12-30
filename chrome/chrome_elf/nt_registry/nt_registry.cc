@@ -60,16 +60,9 @@ bool IsThisProcSystem() {
 bool IsThisProcWow64() {
   // Using BOOL type for compat with IsWow64Process() system API.
   BOOL is_wow64 = FALSE;
-
-  // API might not exist, so dynamic lookup.
-  using IsWow64ProcessFunction = decltype(&IsWow64Process);
-  IsWow64ProcessFunction is_wow64_process =
-      reinterpret_cast<IsWow64ProcessFunction>(::GetProcAddress(
-          ::GetModuleHandle(L"kernel32.dll"), "IsWow64Process"));
-  if (!is_wow64_process)
+  if (!::IsWow64Process(::GetCurrentProcess(), &is_wow64)) {
     return false;
-  if (!is_wow64_process(::GetCurrentProcess(), &is_wow64))
-    return false;
+  }
   return !!is_wow64;
 }
 
