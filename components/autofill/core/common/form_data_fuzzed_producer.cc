@@ -10,6 +10,7 @@
 #include <bitset>
 #include <string>
 
+#include "base/containers/span.h"
 #include "build/build_config.h"
 #include "components/autofill/core/common/form_field_data.h"
 #include "components/autofill/core/common/signatures.h"
@@ -27,11 +28,10 @@ std::u16string ConsumeU16String(FuzzedDataProvider& provider) {
   // |FuzzedDataProvider| takes special steps to pick the length of the string
   // to support evolution of the fuzzed input. Let's follow whatever it does.
   const std::string s8 = provider.ConsumeRandomLengthString();
-  return std::u16string(
-      // TODO(crbug.com/428945428): Fix unsafe uses of std::string::data().
-      UNSAFE_TODO(
-          reinterpret_cast<const std::u16string::value_type*>(s8.data())),
-      s8.size() / 2);
+  std::u16string s16(s8.size() / sizeof(char16_t), u'\0');
+  auto s16_bytes = base::as_writable_byte_span(s16);
+  s16_bytes.copy_from(base::as_byte_span(s8).first(s16_bytes.size()));
+  return s16;
 }
 
 // A wrapper to ConsumeEnum<FormControlType> because FormControlType has gaps
