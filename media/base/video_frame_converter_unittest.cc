@@ -249,26 +249,34 @@ void FillVisibleSamplesWithPattern(VideoFrame& frame) {
 }
 
 // Build the MSB-aligned input independently of libyuv's packing functions.
-void PackPlanar10BitFrame(const VideoFrame& planar, VideoFrame& biplanar) {
+// When `shift_planar_in_place` is true, `planar` is also shifted to
+// MSB-aligned 16-bit samples in place.
+void PackPlanar10BitFrame(VideoFrame& planar,
+                          VideoFrame& biplanar,
+                          bool shift_planar_in_place = false) {
   for (size_t plane = 0; plane < 3; ++plane) {
     for (int y = 0; y < planar.GetVisibleRows(plane); ++y) {
       for (int x = 0; x < planar.GetVisibleColumns(plane); ++x) {
+        const uint16_t shifted = ReadVisibleSample(planar, plane, x, y) << 6;
+        if (shift_planar_in_place) {
+          WriteVisibleSample(planar, plane, x, y, shifted);
+        }
         WriteVisibleSample(biplanar, plane == 0 ? 0 : 1,
-                           plane == 0 ? x : x * 2 + plane - 1, y,
-                           ReadVisibleSample(planar, plane, x, y) << 6);
+                           plane == 0 ? x : x * 2 + plane - 1, y, shifted);
       }
     }
   }
 }
 
 void ExpectBiplanarSamplesMatch(const VideoFrame& planar,
-                                const VideoFrame& biplanar) {
+                                const VideoFrame& biplanar,
+                                bool planar_is_msb_aligned = false) {
   ASSERT_EQ(planar.visible_rect().size(), biplanar.visible_rect().size());
   for (size_t plane = 0; plane < 3; ++plane) {
     for (int y = 0; y < planar.GetVisibleRows(plane); ++y) {
       for (int x = 0; x < planar.GetVisibleColumns(plane); ++x) {
         uint16_t expected = ReadVisibleSample(planar, plane, x, y);
-        if (BitDepth(biplanar.format()) == 10) {
+        if (BitDepth(biplanar.format()) == 10 && !planar_is_msb_aligned) {
           // Expand all 8 bits to 10 bits, including the two replicated bits.
           expected = BitDepth(planar.format()) == 8 ? (expected * 257) & 0xffc0
                                                     : expected << 6;
@@ -574,7 +582,10 @@ TEST(VideoFrameConverterDirectTest, Px10ScalingPreservesTenBitSamples) {
     ASSERT_TRUE(planar);
     ASSERT_TRUE(source);
     FillVisibleSamplesWithPattern(*planar);
-    PackPlanar10BitFrame(*planar, *source);
+    // Temporarily store MSB-aligned 16-bit values in `planar` (and thus
+    // `reference`) since libyuv::P010Scale/P210Scale/P410Scale scale 16-bit
+    // samples directly.
+    PackPlanar10BitFrame(*planar, *source, /*shift_planar_in_place=*/true);
     for (const auto& size : {gfx::Size(23, 19), gfx::Size(126, 130)}) {
       SCOPED_TRACE(testing::Message()
                    << format.biplanar << ", " << size.ToString());
@@ -604,7 +615,8 @@ TEST(VideoFrameConverterDirectTest, Px10ScalingPreservesTenBitSamples) {
       }
       VideoFrameConverter converter;
       ASSERT_TRUE(converter.ConvertAndScale(*source, *dest).is_ok());
-      ExpectBiplanarSamplesMatch(*reference, *dest);
+      ExpectBiplanarSamplesMatch(*reference, *dest,
+                                 /*planar_is_msb_aligned=*/true);
       // libyuv has workspace, but the converter no longer needs scratch frames.
       EXPECT_EQ(converter.get_pool_size_for_testing(), 0u);
     }
