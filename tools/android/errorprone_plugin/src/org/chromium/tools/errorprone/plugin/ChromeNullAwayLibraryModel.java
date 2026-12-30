@@ -73,8 +73,7 @@ public class ChromeNullAwayLibraryModel implements LibraryModels {
                 methodRef("android.content.ContentProvider", "getContext()"),
                 // While findViewById() can return null, call sites are generally pretty confident
                 // that they don't since we use generated constants that map to XML layouts.
-                methodRef("androidx.appcompat.app.AppCompatDelegate", "findViewById(int)"),
-                methodRef("androidx.appcompat.app.AppCompatDialog", "findViewById(int)"),
+                methodRef("androidx.appcompat.app.AppCompatDelegate", "<T>findViewById(int)"),
                 methodRef("androidx.preference.PreferenceViewHolder", "findViewById(int)"),
                 // For correct inputs, findPreference() basically always returns non-null.
                 methodRef(
