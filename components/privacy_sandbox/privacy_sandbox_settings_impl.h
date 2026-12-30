@@ -35,10 +35,6 @@ class PrivacySandboxSettingsImpl : public PrivacySandboxSettings {
   // KeyedService:
   void Shutdown() override;
 
-  // PrivacySandboxSettings:
-  bool IsEventReportingDestinationAttested(
-      const url::Origin& destination_origin) const override;
-
  private:
   raw_ptr<HostContentSettingsMap> host_content_settings_map_;
   scoped_refptr<content_settings::CookieSettings> cookie_settings_;

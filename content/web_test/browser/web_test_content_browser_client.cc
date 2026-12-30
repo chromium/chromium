@@ -800,12 +800,6 @@ std::string WebTestContentBrowserClient::GetAcceptLangs(
   return GetShellLanguage();
 }
 
-bool WebTestContentBrowserClient::IsPrivacySandboxReportingDestinationAttested(
-    BrowserContext* browser_context,
-    const url::Origin& destination_origin) {
-  return true;
-}
-
 void WebTestContentBrowserClient::GetHyphenationDictionary(
     base::OnceCallback<void(const base::FilePath&)> callback) {
   // Use the dictionaries in the runtime deps instead of the repository. The

@@ -1111,13 +1111,6 @@ class CONTENT_EXPORT ContentBrowserClient {
       const std::vector<GlobalRenderFrameHostId>& render_frames,
       const blink::StorageKey& storage_key);
 
-  // Returns whether |destination_origin| can receive beacons sent through
-  // window.fence.reportEvent() or automatic beacons. The reporting destination
-  // is required to be attested for Protected Audience.
-  virtual bool IsPrivacySandboxReportingDestinationAttested(
-      content::BrowserContext* browser_context,
-      const url::Origin& destination_origin);
-
   // Returns whether cookies should be allowed for requests to `url`, fetched
   // from contexts whose storage is keyed on `storage_key`.
   // The `web_contents` parameter should be `nullptr` for requests coming from

@@ -30,11 +30,4 @@ bool ContentBrowserTestTpcBlockingBrowserClient::
   return impl_.ShouldBtmDeleteInteractionRecords(remove_mask);
 }
 
-bool ContentBrowserTestTpcBlockingBrowserClient::
-    IsPrivacySandboxReportingDestinationAttested(
-        BrowserContext* browser_context,
-        const url::Origin& destination_origin) {
-  return true;
-}
-
 }  // namespace content

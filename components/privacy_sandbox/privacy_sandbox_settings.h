@@ -8,10 +8,6 @@
 #include "base/time/time.h"
 #include "components/keyed_service/core/keyed_service.h"
 
-namespace url {
-class Origin;
-}
-
 namespace privacy_sandbox {
 
 // The possible operations performable by parties related to the Interest
@@ -25,23 +21,8 @@ enum class InterestGroupApiOperation {
   kRead
 };
 
-// A service which acts as a intermediary between Privacy Sandbox APIs and
-// the preferences and content settings which define when they are allowed
-// to be accessed. Privacy Sandbox APIs, regardless of where they live
-// (renderer, browser, network etc), must consult this service to determine
-// when they are allowed to run. While a basic on/off control is provided by
-// this service, embedders are expected to achieve fine-grained control
-// though the underlying preferences and content settings separately.
-class PrivacySandboxSettings : public KeyedService {
- public:
-  // Determine whether |destination_origin| is allowed to receive events
-  // (reportEvent(), automatic beacons) reported by Protected Audience. This
-  // does not check if the API itself is allowed by the calling context, since
-  // the corresponding registerAdBeacon caller site was also checked for
-  // attestation.
-  virtual bool IsEventReportingDestinationAttested(
-      const url::Origin& destination_origin) const = 0;
-};
+// TODO(b/494263379): Remove this class.
+class PrivacySandboxSettings : public KeyedService {};
 
 }  // namespace privacy_sandbox
 

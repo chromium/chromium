@@ -671,12 +671,6 @@ bool ContentBrowserClient::AllowWorkerWriteToClipboard(
   return false;
 }
 
-bool ContentBrowserClient::IsPrivacySandboxReportingDestinationAttested(
-    content::BrowserContext* browser_context,
-    const url::Origin& destination_origin) {
-  return false;
-}
-
 bool ContentBrowserClient::IsFullCookieAccessAllowed(
     content::BrowserContext* browser_context,
     content::WebContents* web_contents,

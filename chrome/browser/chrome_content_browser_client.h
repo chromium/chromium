@@ -446,9 +446,6 @@ class ChromeContentBrowserClient : public content::ContentBrowserClient {
       const url::Origin& origin,
       content::BrowserContext* browser_context) override;
 
-  bool IsPrivacySandboxReportingDestinationAttested(
-      content::BrowserContext* browser_context,
-      const url::Origin& destination_origin) override;
   bool IsFullCookieAccessAllowed(
       content::BrowserContext* browser_context,
       content::WebContents* web_contents,

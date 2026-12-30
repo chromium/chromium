@@ -16,10 +16,6 @@ namespace blink {
 class StorageKey;
 }
 
-namespace url {
-class Origin;
-}
-
 namespace content {
 class BrowserContext;
 class WebContents;
@@ -40,10 +36,6 @@ class ContentBrowserTestTpcBlockingBrowserClient
                                             WebContents* web_contents) override;
 
   bool ShouldBtmDeleteInteractionRecords(uint64_t remove_mask) override;
-
-  bool IsPrivacySandboxReportingDestinationAttested(
-      BrowserContext* browser_context,
-      const url::Origin& destination_origin) override;
 
   TpcBlockingBrowserClient& impl() { return impl_; }
 

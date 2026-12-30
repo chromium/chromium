@@ -17,10 +17,6 @@ class MockPrivacySandboxSettings
   ~MockPrivacySandboxSettings() override;
 
   // PrivacySandboxSettings:
-  MOCK_METHOD(bool,
-              IsEventReportingDestinationAttested,
-              (const url::Origin&),
-              (override, const));
 };
 
 }  // namespace privacy_sandbox_test_util

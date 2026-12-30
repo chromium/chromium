@@ -56,9 +56,4 @@ void PrivacySandboxSettingsImpl::Shutdown() {
   pref_service_ = nullptr;
 }
 
-bool PrivacySandboxSettingsImpl::IsEventReportingDestinationAttested(
-    const url::Origin& destination_origin) const {
-  return false;
-}
-
 }  // namespace privacy_sandbox
