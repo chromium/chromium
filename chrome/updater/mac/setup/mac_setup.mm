@@ -2,19 +2,21 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#import <ServiceManagement/ServiceManagement.h>
+#import <CoreServices/CoreServices.h>
+#import <Foundation/Foundation.h>
 #include <stdio.h>
 #include <sys/stat.h>
 #include <unistd.h>
 
 #include <optional>
-#include <utility>
+#include <string>
 
 #include "base/apple/bundle_locations.h"
 #include "base/apple/foundation_util.h"
-#include "base/at_exit.h"
+#include "base/apple/scoped_cftyperef.h"
 #include "base/command_line.h"
 #include "base/debug/dump_without_crashing.h"
+#include "base/files/file.h"
 #include "base/files/file_path.h"
 #include "base/files/file_util.h"
 #include "base/files/scoped_temp_dir.h"
@@ -22,32 +24,22 @@
 #include "base/functional/callback.h"
 #include "base/logging.h"
 #include "base/mac/mac_util.h"
-#include "base/path_service.h"
 #include "base/process/launch.h"
-#include "base/process/process.h"
 #include "base/strings/strcat.h"
 #include "base/strings/string_util.h"
-#include "base/strings/sys_string_conversions.h"
 #include "base/task/task_traits.h"
 #include "base/task/thread_pool.h"
-#include "base/task/thread_pool/thread_pool_instance.h"
-#include "base/threading/platform_thread.h"
 #include "base/threading/scoped_blocking_call.h"
-#include "base/time/time.h"
 #include "chrome/updater/constants.h"
-#include "chrome/updater/crash_client.h"
-#include "chrome/updater/crash_reporter.h"
 #include "chrome/updater/mac/setup/keystone.h"
 #include "chrome/updater/mac/setup/wake_task.h"
 #include "chrome/updater/posix/setup.h"
-#include "chrome/updater/setup.h"
 #include "chrome/updater/updater_branding.h"
 #include "chrome/updater/updater_scope.h"
 #include "chrome/updater/updater_version.h"
-#import "chrome/updater/util/mac_util.h"
+#include "chrome/updater/util/mac_util.h"
 #include "chrome/updater/util/posix_util.h"
 #include "chrome/updater/util/util.h"
-#include "components/crash/core/common/crash_key.h"
 
 namespace updater {
 namespace {

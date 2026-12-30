@@ -8,7 +8,9 @@
 
 #include <algorithm>
 #include <functional>
+#include <memory>
 #include <optional>
+#include <string>
 #include <vector>
 
 #include "base/check.h"
@@ -22,20 +24,19 @@
 #include "build/build_config.h"
 #include "chrome/updater/branded_constants.h"
 #include "chrome/updater/tag.h"
-#include "chrome/updater/updater_branding.h"
 #include "chrome/updater/updater_scope.h"
 #include "chrome/updater/usage_stats_permissions.h"
 #include "chrome/updater/util/util.h"
 #include "third_party/crashpad/crashpad/client/crash_report_database.h"
-#include "third_party/crashpad/crashpad/client/crashpad_client.h"
-#include "third_party/crashpad/crashpad/client/prune_crash_reports.h"
 #include "third_party/crashpad/crashpad/client/settings.h"
 #include "third_party/crashpad/crashpad/client/simulate_crash.h"
+#include "third_party/crashpad/crashpad/util/misc/uuid.h"
 
 #if BUILDFLAG(IS_WIN)
 #include <windows.h>
 
 #include "base/win/wrapped_window_proc.h"
+#include "third_party/crashpad/crashpad/client/crashpad_client.h"
 
 namespace {
 
@@ -58,13 +59,12 @@ CrashClient* CrashClient::GetInstance() {
   return crash_client.get();
 }
 
-bool CrashClient::SetUploadsEnabled(bool enabled) {
-  return database_ ? database_->GetSettings()->SetUploadsEnabled(enabled)
-                   : false;
-}
-
-bool CrashClient::InitializeDatabaseOnly(UpdaterScope updater_scope) {
+bool CrashClient::InitializeCrashReporting(UpdaterScope updater_scope) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+
+  static bool initialized = false;
+  CHECK(!initialized);
+  initialized = true;
 
   const std::optional<base::FilePath> database_path =
       EnsureCrashDatabasePath(updater_scope);
@@ -73,23 +73,10 @@ bool CrashClient::InitializeDatabaseOnly(UpdaterScope updater_scope) {
     return false;
   }
 
-  database_ = crashpad::CrashReportDatabase::Initialize(*database_path);
-  if (!database_) {
+  std::unique_ptr<crashpad::CrashReportDatabase> database =
+      crashpad::CrashReportDatabase::Initialize(*database_path);
+  if (!database) {
     LOG(ERROR) << "Failed to initialize Crashpad database.";
-    return false;
-  }
-
-  return true;
-}
-
-bool CrashClient::InitializeCrashReporting(UpdaterScope updater_scope) {
-  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-
-  static bool initialized = false;
-  CHECK(!initialized);
-  initialized = true;
-
-  if (!InitializeDatabaseOnly(updater_scope)) {
     return false;
   }
 
@@ -105,7 +92,7 @@ bool CrashClient::InitializeCrashReporting(UpdaterScope updater_scope) {
 
   std::vector<crashpad::CrashReportDatabase::Report> reports_completed;
   const crashpad::CrashReportDatabase::OperationStatus status_completed =
-      database_->GetCompletedReports(&reports_completed);
+      database->GetCompletedReports(&reports_completed);
   if (status_completed == crashpad::CrashReportDatabase::kNoError) {
     VLOG(1) << "Found " << reports_completed.size()
             << " completed crash reports";
@@ -129,7 +116,7 @@ bool CrashClient::InitializeCrashReporting(UpdaterScope updater_scope) {
 
   std::vector<crashpad::CrashReportDatabase::Report> reports_pending;
   const crashpad::CrashReportDatabase::OperationStatus status_pending =
-      database_->GetPendingReports(&reports_pending);
+      database->GetPendingReports(&reports_pending);
   if (status_pending == crashpad::CrashReportDatabase::kNoError) {
     VLOG(1) << "Found " << reports_pending.size() << " pending crash reports";
     for (const auto& report : reports_pending) {
@@ -152,7 +139,7 @@ bool CrashClient::InitializeCrashReporting(UpdaterScope updater_scope) {
       AnyAppEnablesUsageStats(updater_scope);
 
   if (usage_stats_enabled) {
-    crashpad::Settings* crashpad_settings = database_->GetSettings();
+    crashpad::Settings* crashpad_settings = database->GetSettings();
     CHECK(crashpad_settings);
     crashpad_settings->SetUploadsEnabled(true);
   }

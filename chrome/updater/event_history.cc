@@ -611,9 +611,6 @@ std::optional<base::DictValue> UpdateStartEvent::BuildInternal(
   if (app_id_) {
     event.Set("appId", *app_id_);
   }
-  if (connection_metered_) {
-    event.Set("connectionMetered", *connection_metered_);
-  }
   if (priority_) {
     event.Set("priority", PriorityToString(*priority_));
   }

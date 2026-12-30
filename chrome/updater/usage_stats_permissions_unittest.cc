@@ -4,40 +4,37 @@
 
 #include "chrome/updater/usage_stats_permissions.h"
 
-#include <memory>
 #include <optional>
 #include <string>
 #include <vector>
 
-#include "base/files/file_path.h"
-#include "base/files/file_util.h"
-#include "base/functional/callback_helpers.h"
-#include "base/strings/strcat.h"
-#include "base/strings/utf_string_conversions.h"
-#include "base/test/bind.h"
 #include "build/build_config.h"
 #include "build/buildflag.h"
-#include "chrome/enterprise_companion/global_constants.h"
-#include "chrome/updater/branded_constants.h"
-#include "chrome/updater/constants.h"
-#include "chrome/updater/crash_client.h"
 #include "chrome/updater/external_constants.h"
 #include "chrome/updater/test/test_scope.h"
-#include "chrome/updater/updater_branding.h"
-#include "chrome/updater/util/util.h"
-#include "components/update_client/update_client.h"
+#include "chrome/updater/updater_scope.h"
 #include "testing/gtest/include/gtest/gtest.h"
-#include "third_party/crashpad/crashpad/client/crash_report_database.h"
-#include "third_party/crashpad/crashpad/client/settings.h"
+
+#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN)
+#include "chrome/enterprise_companion/global_constants.h"
+#include "chrome/updater/branded_constants.h"
+#endif
 
 #if BUILDFLAG(IS_MAC)
+#include <memory>
+
+#include "base/files/file_path.h"
+#include "base/files/file_util.h"
 #include "base/files/scoped_temp_dir.h"
-#include "chrome/updater/util/mac_util.h"
+#include "chrome/updater/updater_branding.h"
+#include "third_party/crashpad/crashpad/client/crash_report_database.h"
+#include "third_party/crashpad/crashpad/client/settings.h"
 #elif BUILDFLAG(IS_WIN)
+#include <windows.h>
+
+#include "base/strings/strcat.h"
 #include "base/strings/sys_string_conversions.h"
-#include "base/test/test_reg_util_win.h"
 #include "base/win/registry.h"
-#include "base/win/windows_types.h"
 #include "chrome/updater/util/win_util.h"
 #include "chrome/updater/win/win_constants.h"
 #endif

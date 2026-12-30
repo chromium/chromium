@@ -99,14 +99,6 @@ inline constexpr COLORREF kButtonFgDisabledDark = RGB(0x80, 0x86, 0x8B);
 // `kSecondaryButtonFgDark` (0x8AB4F8).
 inline constexpr COLORREF kDialogButtonTextDark = RGB(0xA8, 0xC7, 0xFA);
 
-// Time-related constants for defining durations.
-inline constexpr int kMsPerSec = 1000;
-inline constexpr int kSecPerMin = 60;
-inline constexpr int kSecondsPerHour = 60 * 60;
-
-inline constexpr wchar_t kLegacyUiDisplayedEventEnvironmentVariableName[] =
-    L"GOOGLE_UPDATE_UI_DISPLAYED_EVENT_NAME";
-
 inline constexpr wchar_t kDialogFont[] = L"Segoe UI";
 
 }  // namespace updater::ui

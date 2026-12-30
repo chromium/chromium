@@ -495,7 +495,6 @@ class UpdateStartEvent : public HistoryEventBuilder<UpdateStartEvent> {
   ~UpdateStartEvent() override;
 
   UpdateStartEvent& SetAppId(const std::string& app_id);
-  UpdateStartEvent& SetConnectionMetered(bool connection_metered);
   UpdateStartEvent& SetPriority(UpdateService::Priority priority);
 
  private:
@@ -503,9 +502,7 @@ class UpdateStartEvent : public HistoryEventBuilder<UpdateStartEvent> {
       base::DictValue event) const override;
 
   std::optional<std::string> app_id_;
-  std::optional<bool> connection_metered_;
   std::optional<UpdateService::Priority> priority_;
-  std::optional<std::string> install_source_;
 };
 
 class UpdaterProcessEndEvent

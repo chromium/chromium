@@ -5,15 +5,8 @@
 #ifndef CHROME_UPDATER_CRASH_CLIENT_H_
 #define CHROME_UPDATER_CRASH_CLIENT_H_
 
-#include <memory>
-#include <string>
-
 #include "base/no_destructor.h"
 #include "base/sequence_checker.h"
-
-namespace crashpad {
-class CrashReportDatabase;
-}  // namespace crashpad
 
 namespace updater {
 
@@ -27,19 +20,8 @@ class CrashClient {
 
   static CrashClient* GetInstance();
 
-  // Retrieves the current guid associated with crashes. The value may be empty
-  // if no guid is associated.
-  static std::string GetClientId();
-
   // Initializes collection and upload of crash reports.
   [[nodiscard]] bool InitializeCrashReporting(UpdaterScope updater_scope);
-
-  // Initializes the crash database only. Used in the crash reporter, which
-  // cannot connect to itself to upload its own crashes.
-  [[nodiscard]] bool InitializeDatabaseOnly(UpdaterScope updater_scope);
-
-  // Enables uploading of crashes if `enabled` is true.
-  bool SetUploadsEnabled(bool enabled);
 
  private:
   friend class base::NoDestructor<CrashClient>;
@@ -48,7 +30,6 @@ class CrashClient {
   ~CrashClient();
 
   SEQUENCE_CHECKER(sequence_checker_);
-  std::unique_ptr<crashpad::CrashReportDatabase> database_;
 };
 
 }  // namespace updater

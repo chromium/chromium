@@ -90,7 +90,6 @@ class ProtocolParserXML final {
   bool ParseActions(IXMLDOMNode* node, Results* results);
   bool ParseApp(IXMLDOMNode* node, Results* results);
   bool ParseData(IXMLDOMNode* node, Results* results);
-  bool ParseEvent(IXMLDOMNode* node, Results* results);
   bool ParseManifest(IXMLDOMNode* node, Results* results);
   bool ParseResponse(IXMLDOMNode* node, Results* results);
   bool ParseSystemRequirements(IXMLDOMNode* node, Results* results);

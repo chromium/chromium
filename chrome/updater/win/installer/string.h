@@ -2,7 +2,6 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-
 #ifndef CHROME_UPDATER_WIN_INSTALLER_STRING_H_
 #define CHROME_UPDATER_WIN_INSTALLER_STRING_H_
 
@@ -67,28 +66,6 @@ class StackString {
   void clear() { buffer_[0] = L'\0'; }
 
   size_t length() const { return SafeStrLen(buffer_, kCapacity); }
-
-  // Does a case insensitive search for a substring.
-  const wchar_t* findi(const wchar_t* find) const {
-    return SearchStringI(buffer_, find);
-  }
-
-  // Case insensitive string compare.
-  int comparei(const wchar_t* str) const { return lstrcmpiW(buffer_, str); }
-
-  // Case sensitive string compare.
-  int compare(const wchar_t* str) const { return lstrcmpW(buffer_, str); }
-
-  // Terminates the string at the specified location.
-  // Note: this method has no effect if this object's length is less than
-  // |location|.
-  bool truncate_at(size_t location) {
-    if (location >= kCapacity) {
-      return false;
-    }
-    buffer_[location] = L'\0';
-    return true;
-  }
 
  protected:
   // We reserve 1 more than what is asked for as a safeguard against
