@@ -15,13 +15,20 @@
 // indirectly via //base.
 #undef LogSeverity
 
+#include <stddef.h>
+#include <stdint.h>
+
+#include <algorithm>
 #include <memory>
+#include <string>
 
 #include "base/containers/heap_array.h"
+#include "base/containers/span.h"
 #include "base/logging.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/string_util.h"
+#include "base/strings/string_view_util.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/win/scoped_handle.h"
 
@@ -29,11 +36,44 @@ namespace extensions {
 
 namespace {
 
+// Size of the buffer handed to IOCTL_STORAGE_QUERY_PROPERTY. The descriptor's
+// fixed header is followed by driver-supplied strings, so the buffer must be
+// larger than the struct itself.
+constexpr DWORD kDescriptorBufferSize = 1024;
+
+// Minimum valid offset for the trailing string data of a
+// STORAGE_DEVICE_DESCRIPTOR. Using the offset of `RawDeviceProperties` rather
+// than `sizeof` avoids rejecting drivers that place strings inside the tail
+// padding, while still rejecting 0 (the documented "not available" value) and
+// every fixed header field.
+constexpr DWORD kMinDescriptorStringOffset =
+    offsetof(STORAGE_DEVICE_DESCRIPTOR, RawDeviceProperties);
+
+// Returns the null-terminated string a STORAGE_DEVICE_DESCRIPTOR stores at
+// `offset`, or an empty string if `offset` or the string itself does not lie
+// entirely within `descriptor_bytes`. The device supplies both the offsets and
+// the bytes they point at, so neither can be assumed to be in range or
+// terminated.
+std::string ParseDescriptorString(base::span<const uint8_t> descriptor_bytes,
+                                  DWORD offset) {
+  if (offset < kMinDescriptorStringOffset ||
+      offset >= descriptor_bytes.size()) {
+    return std::string();
+  }
+  const base::span<const uint8_t> tail = descriptor_bytes.subspan(offset);
+  const auto null_location = std::ranges::find(tail, uint8_t{0});
+  if (null_location == tail.end()) {
+    return std::string();
+  }
+  const size_t length = static_cast<size_t>(null_location - tail.begin());
+  return std::string(base::as_string_view(tail.first(length)));
+}
+
 bool AddDeviceInfo(HANDLE interface_enumerator,
                    SP_DEVICE_INTERFACE_DATA* interface_data,
                    scoped_refptr<StorageDeviceList> device_list) {
   // Get the required buffer size by calling with a null output buffer.
-  DWORD interface_detail_data_size;
+  DWORD interface_detail_data_size = 0;
   BOOL status = SetupDiGetDeviceInterfaceDetail(
       interface_enumerator,
       interface_data,
@@ -86,8 +126,8 @@ bool AddDeviceInfo(HANDLE interface_enumerator,
     return false;
   }
 
-  DISK_GEOMETRY geometry;
-  DWORD bytes_returned;
+  DISK_GEOMETRY geometry = {};
+  DWORD bytes_returned = 0;
   status = DeviceIoControl(
       device_handle.get(),           // Device handle.
       IOCTL_DISK_GET_DRIVE_GEOMETRY, // Flag to request disk size.
@@ -104,6 +144,14 @@ bool AddDeviceInfo(HANDLE interface_enumerator,
     return false;
   }
 
+  // A driver that answers with fewer bytes than requested would leave part of
+  // `geometry` unwritten, so require the whole structure.
+  if (bytes_returned < sizeof(geometry)) {
+    LOG(ERROR) << "Drive geometry query returned " << bytes_returned
+               << " bytes, need " << sizeof(geometry);
+    return false;
+  }
+
   ULONGLONG disk_capacity = geometry.Cylinders.QuadPart *
     geometry.TracksPerCylinder *
     geometry.SectorsPerTrack *
@@ -113,14 +161,15 @@ bool AddDeviceInfo(HANDLE interface_enumerator,
   query.PropertyId = StorageDeviceProperty;
   query.QueryType = PropertyStandardQuery;
 
-  auto output_buf = base::HeapArray<char>::Uninit(1024);
+  auto output_buf = base::HeapArray<uint8_t>::WithSize(kDescriptorBufferSize);
+  bytes_returned = 0;
   status = DeviceIoControl(
       device_handle.get(),             // Device handle.
       IOCTL_STORAGE_QUERY_PROPERTY,    // Flag to request device properties.
       &query,                          // Query parameters.
       sizeof(STORAGE_PROPERTY_QUERY),  // query parameters size.
       output_buf.data(),               // output buffer.
-      1024,                            // Size of buffer.
+      kDescriptorBufferSize,           // Size of buffer.
       &bytes_returned,                 // Number of bytes returned.
                                        // Must not be null.
       NULL);                           // Optional unused overlapped perameter.
@@ -130,11 +179,29 @@ bool AddDeviceInfo(HANDLE interface_enumerator,
     return false;
   }
 
-  STORAGE_DEVICE_DESCRIPTOR* device_descriptor =
-      reinterpret_cast<STORAGE_DEVICE_DESCRIPTOR*>(output_buf.data());
+  // Some drivers and virtual disks answer with fewer bytes than the fixed
+  // descriptor header. Reading the header out of a short response would read
+  // bytes the driver never wrote, so require a complete header and ignore any
+  // claim to have written more than the buffer holds.
+  if (bytes_returned < sizeof(STORAGE_DEVICE_DESCRIPTOR) ||
+      bytes_returned > output_buf.size()) {
+    LOG(ERROR) << "Storage property query returned " << bytes_returned
+               << " bytes, need " << sizeof(STORAGE_DEVICE_DESCRIPTOR) << " to "
+               << output_buf.size();
+    return false;
+  }
 
-  if (!device_descriptor->RemovableMedia &&
-      !(device_descriptor->BusType == BusTypeUsb)) {
+  const base::span<const uint8_t> descriptor_bytes =
+      base::span(output_buf).first(bytes_returned);
+
+  // Copy the header out rather than casting over the buffer, so that the
+  // fields below are read from bytes the driver actually returned.
+  STORAGE_DEVICE_DESCRIPTOR device_descriptor;
+  base::byte_span_from_ref(base::allow_nonunique_obj, device_descriptor)
+      .copy_from(descriptor_bytes.first<sizeof(device_descriptor)>());
+
+  if (!device_descriptor.RemovableMedia &&
+      !(device_descriptor.BusType == BusTypeUsb)) {
     // Reject non-removable and non-USB devices.
     // Return true to indicate success but not add anything to the device list.
     return true;
@@ -163,17 +230,11 @@ bool AddDeviceInfo(HANDLE interface_enumerator,
   api::image_writer_private::RemovableStorageDevice device;
   device.capacity = disk_capacity;
   device.storage_unit_id = drive_id;
-  device.removable = device_descriptor->RemovableMedia == TRUE;
-
-  if (device_descriptor->VendorIdOffset &&
-      output_buf[device_descriptor->VendorIdOffset]) {
-    device.vendor.assign(&output_buf[device_descriptor->VendorIdOffset]);
-  }
-
-  if (device_descriptor->ProductIdOffset &&
-      output_buf[device_descriptor->ProductIdOffset]) {
-    device.model.assign(&output_buf[device_descriptor->ProductIdOffset]);
-  }
+  device.removable = device_descriptor.RemovableMedia == TRUE;
+  device.vendor =
+      ParseDescriptorString(descriptor_bytes, device_descriptor.VendorIdOffset);
+  device.model = ParseDescriptorString(descriptor_bytes,
+                                       device_descriptor.ProductIdOffset);
 
   device_list->data.push_back(std::move(device));
 
@@ -181,6 +242,13 @@ bool AddDeviceInfo(HANDLE interface_enumerator,
 }
 
 }  // namespace
+
+// static
+std::string RemovableStorageProvider::ParseDescriptorStringForTesting(
+    base::span<const uint8_t> descriptor_bytes,
+    uint32_t offset) {
+  return ParseDescriptorString(descriptor_bytes, offset);
+}
 
 // static
 scoped_refptr<StorageDeviceList>

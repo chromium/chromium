@@ -230,6 +230,10 @@ source_set("unit_tests") {
     ]
     deps += [ "//services/device/public/mojom" ]
   }
+
+  if (is_win) {
+    sources += [ "removable_storage_provider_win_unittest.cc" ]
+  }
 }
 
 source_set("browser_tests") {
