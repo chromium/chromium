@@ -9,10 +9,10 @@
 #include <vector>
 
 #include "base/check_op.h"
+#include "base/containers/span.h"
 #include "base/functional/bind.h"
 #include "base/numerics/safe_conversions.h"
 #include "extensions/renderer/script_context.h"
-#include "gin/array_buffer.h"
 #include "gin/converter.h"
 #include "pdf/mojom/pdf.mojom.h"
 #include "third_party/blink/public/platform/web_string.h"
@@ -55,8 +55,8 @@ v8::Local<v8::ArrayBuffer> GetSerializedFont(v8::Isolate* isolate,
       gfx::SkDataToSpan(serialized_font);
   v8::Local<v8::ArrayBuffer> buffer =
       v8::ArrayBuffer::New(isolate, serialized_font_data.size());
-  gin::ArrayBuffer gin_buffer(buffer);
-  gin_buffer.span().copy_from_nonoverlapping(serialized_font_data);
+  base::span(buffer->MutableByteSpan().value())
+      .copy_from_nonoverlapping(serialized_font_data);
   return buffer;
 }
 
@@ -217,8 +217,8 @@ void PdfViewerPrivateCustomBindings::GetTextInfo(
       pdf::mojom::InkTextInfo::Serialize(&text_info_mojo);
   v8::Local<v8::ArrayBuffer> text_info_result =
       v8::ArrayBuffer::New(isolate, serialized_text_info.size());
-  gin::ArrayBuffer gin_buffer(text_info_result);
-  gin_buffer.span().copy_from_nonoverlapping(serialized_text_info);
+  base::span(text_info_result->MutableByteSpan().value())
+      .copy_from_nonoverlapping(serialized_text_info);
 
   args.GetReturnValue().Set(
       CreateResult(isolate, typefaces_result, text_info_result));
