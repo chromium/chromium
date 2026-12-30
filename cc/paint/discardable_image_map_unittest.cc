@@ -14,7 +14,6 @@
 #include "base/check.h"
 #include "base/memory/ref_counted.h"
 #include "base/test/gtest_util.h"
-#include "base/test/scoped_feature_list.h"
 #include "base/values.h"
 #include "cc/base/region.h"
 #include "cc/paint/paint_flags.h"
@@ -1333,10 +1332,6 @@ TEST_F(DiscardableImageMapTest,
 }
 
 TEST_F(DiscardableImageMapTest, PreserveImageQuality) {
-  base::test::ScopedFeatureList scoped_feature_list;
-  scoped_feature_list.InitAndEnableFeature(
-      features::kPreserveDiscardableImageMapQuality);
-
   scoped_refptr<DisplayItemList> display_list = new DisplayItemList;
   PaintFlags paint;
   gfx::Rect visible_rect(200, 200);

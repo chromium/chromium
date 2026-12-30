@@ -1059,7 +1059,6 @@ public final class ProductionSupportedFlagList {
         Flag.baseFeature(
                 AwFeatures.PRERENDER2_WARM_UP_COMPOSITOR_FOR_WEBVIEW,
                 "Requests the compositor warm-up for the WebView prerender triggers."),
-        Flag.baseFeature(CcFeatures.PRESERVE_DISCARDABLE_IMAGE_MAP_QUALITY),
         Flag.baseFeature(
                 CcFeatures.PREVENT_DUPLICATE_IMAGE_DECODES,
                 "De-duplicate and share image decode requests between raster tasks "
