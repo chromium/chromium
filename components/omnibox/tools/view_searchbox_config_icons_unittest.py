@@ -8,8 +8,13 @@ import contextlib
 import io
 import json
 import os
+import pathlib
+import re
 import tempfile
 import unittest
+import unittest.mock
+import urllib.parse
+import urllib.request
 
 import view_searchbox_config_icons as viewer
 
@@ -121,6 +126,12 @@ def _write_temp_file(directory, filename, content):
     with open(path, 'w', encoding='utf-8', newline='') as f:
         f.write(content)
     return path
+
+
+def _extract_html_payload(html_out):
+    match = re.search(r'const data = (\[.*?\]);', html_out, re.DOTALL)
+    assert match is not None
+    return json.loads(match.group(1))
 
 
 class ViewSearchboxConfigIconsTest(unittest.TestCase):
@@ -365,6 +376,198 @@ if (document.documentElement.hasAttribute('rounded-icons')) {
                 '//resources/cr_components/searchbox/icons/ptm_tool_light.svg',
                 parsed['icons'][2]['variants']['rounded']['svg'],
             )
+
+    def test_generate_html(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            iconset_path = _write_temp_file(
+                temp_dir, 'icons.html.ts', SAMPLE_ICONSET
+            )
+            name, icons = viewer.parse_iconset_file(iconset_path)
+            proto_map = {
+                13: {'name': 'SEARCH', 'comment': 'Search icon'},
+                100: {'name': 'BANANA', 'comment': 'Banana emoji icon'},
+                109: {'name': 'PTM_TOOL', 'comment': 'PTM tool icon'},
+            }
+            html_out = viewer.generate_html(name, icons, proto_map)
+
+            self.assertIn('searchbox_config Icons Viewer', html_out)
+            self.assertIn('id="icons-grid"', html_out)
+            self.assertIn("id='variant-select'", html_out)
+            self.assertIn("let currentVariant = 'rounded';", html_out)
+            self.assertIn('--cr-composebox-ptm-tool-light-display', html_out)
+            self.assertIn('--cr-composebox-ptm-tool-dark-display', html_out)
+
+            payload = _extract_html_payload(html_out)
+            self.assertEqual([d['id'] for d in payload], ['13', '100', '109'])
+            self.assertEqual(
+                [d['name'] for d in payload], ['SEARCH', 'BANANA', 'PTM_TOOL']
+            )
+            # Proto comments take precedence over HTML comments.
+            self.assertEqual(payload[2]['comment'], 'PTM tool icon')
+
+    def test_single_variant_and_disjoint_variants_html(self):
+        single_icons = {
+            '1': {
+                'id': '1',
+                'int_id': 1,
+                'comment': '',
+                'variants': {'default': {'viewBox': '0 0 24 24', 'svg': ''}},
+            }
+        }
+        single_html = viewer.generate_html('my_icons', single_icons, {})
+        self.assertNotIn("<select id='variant-select'", single_html)
+        self.assertIn("let currentVariant = 'default';", single_html)
+
+        disjoint_icons = {
+            '1': {
+                'id': '1',
+                'int_id': 1,
+                'comment': '',
+                'variants': {'rounded': {'viewBox': '0 0 24 24', 'svg': ''}},
+            },
+            '2': {
+                'id': '2',
+                'int_id': 2,
+                'comment': '',
+                'variants': {'default': {'viewBox': '0 0 24 24', 'svg': ''}},
+            },
+        }
+        disjoint_html = viewer.generate_html('disjoint', disjoint_icons, {})
+        self.assertIn("id='variant-select'", disjoint_html)
+        self.assertIn("let currentVariant = 'rounded';", disjoint_html)
+
+    def test_generate_html_escapes_iconset_name_and_payload_for_js(self):
+        tricky_name = 'a&b\'c"d`e\\${x}{{JSON_PAYLOAD}}<!--</script>'
+        icons = {
+            '1': {
+                'id': '1',
+                'int_id': 1,
+                'comment': 'comment with </script> and <!--',
+                'variants': {
+                    'default': {
+                        'viewBox': '0 0 24 24',
+                        'svg': '<path d="M0 0"/><!--</script>-->',
+                    }
+                },
+            }
+        }
+        html_out = viewer.generate_html(tricky_name, icons, {})
+
+        self.assertIn(
+            '<title>a&amp;b&#x27;c&quot;d`e\\${x}{{JSON_PAYLOAD}}'
+            '&lt;!--&lt;/script&gt; Icons Viewer</title>',
+            html_out,
+        )
+        self.assertIn('in iconset "${iconsetName}"', html_out)
+        self.assertNotIn('{{ICONSET_NAME}}', html_out)
+        self.assertNotIn('{{ICONSET_NAME_JSON}}', html_out)
+
+        js_match = re.search(r'const iconsetName = (".*?");', html_out)
+        self.assertIsNotNone(js_match)
+        self.assertNotIn('</script>', js_match.group(1))
+        self.assertNotIn('<!--', js_match.group(1))
+        self.assertEqual(json.loads(js_match.group(1)), tricky_name)
+
+        data_match = re.search(r'const data = (\[.*?\]);', html_out, re.DOTALL)
+        self.assertIsNotNone(data_match)
+        self.assertNotIn('</script>', data_match.group(1))
+        self.assertNotIn('<!--', data_match.group(1))
+        payload = json.loads(data_match.group(1))
+        self.assertEqual(payload[0]['comment'], icons['1']['comment'])
+
+    def test_main_generates_encoded_file_uri(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            iconset_path = _write_temp_file(
+                temp_dir, 'icons.html.ts', SAMPLE_ICONSET
+            )
+            output_path = os.path.join(temp_dir, 'my icons #1 %20.html')
+            stdout = io.StringIO()
+            with contextlib.redirect_stdout(stdout):
+                rc = viewer.main(
+                    [
+                        '--file',
+                        iconset_path,
+                        '--proto',
+                        '',
+                        '--output',
+                        output_path,
+                    ]
+                )
+
+            self.assertEqual(rc, 0)
+            self.assertTrue(os.path.isfile(output_path))
+            with open(output_path, encoding='utf-8') as f:
+                self.assertIn('searchbox_config Icons Viewer', f.read())
+            expected_uri = pathlib.Path(os.path.abspath(output_path)).as_uri()
+            self.assertIn(expected_uri, stdout.getvalue())
+            self.assertIn('my%20icons%20%231%20%2520.html', stdout.getvalue())
+
+    def test_main_sanitizes_temp_filename_prefix(self):
+        self.assertEqual(viewer._sanitize_temp_prefix('///'), 'iconset')
+        iconset_html = (
+            '<cr-iconset name="../evil/set"><svg><defs>'
+            '<g id="1"><path d="M0 0"/></g></defs></svg></cr-iconset>'
+        )
+        with tempfile.TemporaryDirectory() as temp_dir:
+            iconset_path = _write_temp_file(
+                temp_dir, 'custom.html', iconset_html
+            )
+            stdout = io.StringIO()
+            with contextlib.redirect_stdout(stdout):
+                rc = viewer.main(['--file', iconset_path, '--proto', ''])
+
+            self.assertEqual(rc, 0)
+            match = re.search(r'file://\S+', stdout.getvalue())
+            self.assertIsNotNone(match)
+            created_path = urllib.request.url2pathname(
+                urllib.parse.urlparse(match.group(0)).path
+            )
+            try:
+                self.assertTrue(os.path.isfile(created_path))
+                self.assertTrue(
+                    os.path.basename(created_path).startswith('evil_set_icons_')
+                )
+                self.assertEqual(
+                    os.path.realpath(os.path.dirname(created_path)),
+                    os.path.realpath(tempfile.gettempdir()),
+                )
+            finally:
+                if os.path.exists(created_path):
+                    os.remove(created_path)
+
+    def test_html_error_paths_and_open_flag(self):
+        with self.assertRaises(FileNotFoundError):
+            viewer.generate_html(
+                'set', {}, template_path='/nonexistent/template.html'
+            )
+
+        with tempfile.TemporaryDirectory() as temp_dir:
+            iconset_path = _write_temp_file(
+                temp_dir,
+                'icons.html',
+                '<svg><g id="1"><path d="M0 0"/></g></svg>',
+            )
+            output_path = os.path.join(temp_dir, 'out.html')
+            stdout = io.StringIO()
+            with (
+                unittest.mock.patch('webbrowser.open') as open_mock,
+                contextlib.redirect_stdout(stdout),
+            ):
+                rc = viewer.main(
+                    [
+                        '--file',
+                        iconset_path,
+                        '--proto',
+                        '',
+                        '--output',
+                        output_path,
+                        '--open',
+                    ]
+                )
+
+            self.assertEqual(rc, 0)
+            expected_uri = pathlib.Path(os.path.abspath(output_path)).as_uri()
+            open_mock.assert_called_once_with(expected_uri)
 
 
 if __name__ == '__main__':

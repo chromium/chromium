@@ -2,19 +2,24 @@
 # Copyright 2026 The Chromium Authors
 # Use of this source code is governed by a BSD-style license that can be
 # found in the LICENSE file.
-"""Extracts icons from SearchboxConfig iconset and correlates proto IDs.
+"""Extracts icons from SearchboxConfig iconset and generates an HTML viewer.
 
 This tool extracts SVG icon definitions from searchbox_config_icons.html.ts
 and correlates them with protobuf enum IDs and names from
-icon_resource_ids.proto.
+icon_resource_ids.proto, producing a standalone, interactive HTML page to
+inspect and verify icons.
 """
 
 import argparse
+import html
 import html.parser
 import json
 import os
+import pathlib
 import re
 import sys
+import tempfile
+import webbrowser
 
 DEFAULT_ICONSET_PATH = (
     'ui/webui/resources/cr_components/composebox/searchbox_config_icons.html.ts'
@@ -402,6 +407,67 @@ def _build_icons_data(icons, proto_map, camel_case=False):
     return icons_data
 
 
+def generate_html(iconset_name, icons, proto_map=None, template_path=None):
+    """Generates a self-contained, interactive HTML icon viewer.
+
+    Args:
+      iconset_name: Name of the iconset.
+      icons: Dictionary of extracted icon data.
+      proto_map: Optional dictionary mapping integer IDs to proto enum names.
+      template_path: Optional path to an HTML template file. Defaults to
+        view_searchbox_config_icons_template.html in the same directory.
+
+    Returns:
+      HTML string for the viewer page.
+    """
+    if proto_map is None:
+        proto_map = {}
+
+    if template_path is None:
+        template_path = os.path.join(
+            os.path.dirname(os.path.abspath(__file__)),
+            'view_searchbox_config_icons_template.html',
+        )
+
+    if not os.path.isfile(template_path):
+        raise FileNotFoundError(f'Template file not found: {template_path}')
+
+    with open(template_path, 'r', encoding='utf-8') as f:
+        template = f.read()
+
+    icons_data = _build_icons_data(icons, proto_map, camel_case=True)
+    all_variants = {v for d in icons_data for v in d['variants']}
+    has_variants = len(all_variants) > 1
+
+    initial_variant = 'rounded' if 'rounded' in all_variants else 'default'
+    variant_select_html = (
+        "<select id='variant-select' title='Variant' aria-label='Variant'>"
+        "<option value='default'>Default Variant</option>"
+        "<option value='rounded' selected>Rounded Variant</option>"
+        '</select>'
+        if has_variants
+        else ''
+    )
+
+    iconset_name_json = json.dumps(iconset_name).replace('<', '\\u003c')
+    json_payload = json.dumps(icons_data).replace('<', '\\u003c')
+
+    replacements = {
+        '{{ICONSET_NAME}}': html.escape(iconset_name),
+        '{{ICONSET_NAME_JSON}}': iconset_name_json,
+        '{{JSON_PAYLOAD}}': json_payload,
+        '{{INITIAL_VARIANT}}': initial_variant,
+        '{{VARIANT_SELECT_HTML}}': variant_select_html,
+    }
+    placeholder_re = re.compile('|'.join(re.escape(k) for k in replacements))
+    return placeholder_re.sub(lambda m: replacements[m.group(0)], template)
+
+
+def _sanitize_temp_prefix(name):
+    """Returns a filesystem-safe filename prefix derived from name."""
+    return re.sub(r'[^A-Za-z0-9_-]+', '_', name).strip('_') or 'iconset'
+
+
 def main(argv=None):
     src_root = _DEFAULT_SRC_ROOT
 
@@ -409,7 +475,7 @@ def main(argv=None):
     default_proto = os.path.join(src_root, DEFAULT_PROTO_PATH)
 
     parser = argparse.ArgumentParser(
-        description='Inspect SearchboxConfig WebUI icons.'
+        description='Inspect and render SearchboxConfig WebUI icons.'
     )
     parser.add_argument(
         '--file',
@@ -428,10 +494,21 @@ def main(argv=None):
         ),
     )
     parser.add_argument(
+        '--output',
+        default=None,
+        help='Output HTML file path (default: creates a temporary HTML file)',
+    )
+    parser.add_argument(
         '--json',
         action='store_true',
-        default=True,
-        help='Output icon data as JSON to stdout',
+        default=False,
+        help='Output icon data as JSON to stdout instead of generating HTML',
+    )
+    parser.add_argument(
+        '--open',
+        action='store_true',
+        default=False,
+        help='Automatically open the generated viewer in the default browser',
     )
 
     args = parser.parse_args(argv)
@@ -439,11 +516,39 @@ def main(argv=None):
     proto_map = parse_proto_enums(args.proto)
     iconset_name, icons = parse_iconset_file(args.file)
 
-    output_dict = {
-        'iconset': iconset_name,
-        'icons': _build_icons_data(icons, proto_map, camel_case=False),
-    }
-    print(json.dumps(output_dict, indent=2))
+    if args.json:
+        output_dict = {
+            'iconset': iconset_name,
+            'icons': _build_icons_data(icons, proto_map, camel_case=False),
+        }
+        print(json.dumps(output_dict, indent=2))
+        return 0
+
+    html_content = generate_html(iconset_name, icons, proto_map)
+
+    output_path = args.output
+    if not output_path:
+        safe_prefix = _sanitize_temp_prefix(iconset_name)
+        with tempfile.NamedTemporaryFile(
+            'w',
+            encoding='utf-8',
+            newline='',
+            delete=False,
+            suffix='.html',
+            prefix=f'{safe_prefix}_icons_',
+        ) as tf:
+            tf.write(html_content)
+            output_path = tf.name
+    else:
+        with open(output_path, 'w', encoding='utf-8', newline='') as f:
+            f.write(html_content)
+
+    file_url = pathlib.Path(os.path.abspath(output_path)).as_uri()
+    print(f'Generated icon viewer ({len(icons)} icons): {file_url}')
+
+    if args.open:
+        webbrowser.open(file_url)
+
     return 0
 
 

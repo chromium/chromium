@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<!--
+Copyright 2026 The Chromium Authors
+Use of this source code is governed by a BSD-style license that can be
+found in the LICENSE file.
+-->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>{{ICONSET_NAME}} Icons Viewer</title>
+  <style>
+    :root {
+      --bg: #1f1f1f;
+      --card-bg: #2b2b2b;
+      --card-border: #3c4043;
+      --text: #e8eaed;
+      --text-muted: #9aa0a6;
+      --accent: #8ab4f8;
+      --badge-bg: #3c4043;
+      --badge-text: #8ab4f8;
+      --icon-color: #e8eaed;
+      --icon-size: 48px;
+      /* Override PTM_TOOL's embedded @media (prefers-color-scheme) rules so
+         the viewer's theme selector controls light/dark images. */
+      --cr-composebox-ptm-tool-light-display: none;
+      --cr-composebox-ptm-tool-dark-display: inline;
+    }
+    [data-theme="light"] {
+      --bg: #f8f9fa;
+      --card-bg: #ffffff;
+      --card-border: #dadce0;
+      --text: #202124;
+      --text-muted: #5f6368;
+      --accent: #1a73e8;
+      --badge-bg: #e8f0fe;
+      --badge-text: #1a73e8;
+      --icon-color: #3c4043;
+      --cr-composebox-ptm-tool-light-display: inline;
+      --cr-composebox-ptm-tool-dark-display: none;
+    }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+        Helvetica, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      margin: 0;
+      padding: 24px;
+      box-sizing: border-box;
+    }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding-bottom: 20px;
+      border-bottom: 1px solid var(--card-border);
+      margin-bottom: 24px;
+    }
+    h1 {
+      font-size: 24px;
+      margin: 0;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .subtitle {
+      color: var(--text-muted);
+      font-size: 14px;
+      margin-top: 4px;
+    }
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 12px;
+    }
+    input[type="text"], select {
+      background: var(--card-bg);
+      color: var(--text);
+      border: 1px solid var(--card-border);
+      border-radius: 8px;
+      padding: 8px 14px;
+      font-size: 14px;
+    }
+    input[type="text"]:focus-visible, select:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+      border-color: var(--accent);
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+      gap: 16px;
+    }
+    .card {
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      border-radius: 12px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      cursor: pointer;
+      transition: transform 0.15s ease, border-color 0.15s ease,
+        box-shadow 0.15s ease;
+      position: relative;
+      font: inherit;
+      color: inherit;
+      text-align: center;
+      appearance: none;
+      width: 100%;
+    }
+    .card:hover {
+      transform: translateY(-2px);
+      border-color: var(--accent);
+      box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+    }
+    .card:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+      border-color: var(--accent);
+    }
+    .icon-box {
+      width: 80px;
+      height: 80px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 8px;
+      background: rgba(128, 128, 128, 0.08);
+      margin-bottom: 12px;
+    }
+    .icon-box svg {
+      fill: var(--icon-color);
+      color: var(--icon-color);
+      width: var(--icon-size, 48px);
+      height: var(--icon-size, 48px);
+      transition: width 0.15s, height 0.15s;
+    }
+    .badge-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      max-width: 100%;
+    }
+    .id-badge {
+      background: var(--badge-bg);
+      color: var(--badge-text);
+      font-size: 11px;
+      font-family: monospace;
+      font-weight: bold;
+      padding: 2px 6px;
+      border-radius: 4px;
+      flex-shrink: 0;
+    }
+    .name-badge {
+      font-size: 12px;
+      font-weight: 500;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 120px;
+    }
+    .comment-text {
+      display: block;
+      font-size: 11px;
+      color: var(--text-muted);
+      margin-top: 4px;
+      text-align: center;
+      word-break: break-all;
+    }
+    #toast {
+      position: fixed;
+      bottom: 24px;
+      right: 24px;
+      background: var(--accent);
+      color: #000;
+      font-weight: bold;
+      padding: 12px 20px;
+      border-radius: 8px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+      display: none;
+      z-index: 1000;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>{{ICONSET_NAME}} Icons Viewer</h1>
+      <div class="subtitle" id="stats-label" aria-live="polite">
+        Loading icons...
+      </div>
+    </div>
+    <div class="controls">
+      <input type="text" id="search-input"
+          placeholder="Search by name or ID..."
+          aria-label="Search icons by name or ID" autofocus>
+      <select id="size-select" title="Icon Size" aria-label="Icon size">
+        <option value="20">20px</option>
+        <option value="24">24px</option>
+        <option value="32">32px</option>
+        <option value="48" selected>48px</option>
+        <option value="64">64px</option>
+      </select>
+      <select id="theme-select" title="Theme" aria-label="Theme">
+        <option value="dark">Dark Theme</option>
+        <option value="light">Light Theme</option>
+      </select>
+      {{VARIANT_SELECT_HTML}}
+    </div>
+  </header>
+
+  <main class="grid" id="icons-grid"></main>
+  <div id="toast" role="status" aria-live="polite" aria-atomic="true"></div>
+
+  <script>
+    const iconsetName = {{ICONSET_NAME_JSON}};
+    const data = {{JSON_PAYLOAD}};
+    let currentVariant = '{{INITIAL_VARIANT}}';
+    let toastTimeout = null;
+
+    function buildSvgElement(variant) {
+      const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      svg.setAttribute('viewBox', variant.viewBox);
+      svg.innerHTML = variant.svg;
+      svg.querySelectorAll('script, foreignObject').forEach(el => el.remove());
+      svg.querySelectorAll('*').forEach(el => {
+        for (const attr of Array.from(el.attributes)) {
+          const name = attr.name.toLowerCase();
+          const val = attr.value.trim().toLowerCase();
+          if (name.startsWith('on') ||
+              ((name === 'href' || name === 'xlink:href') &&
+               val.startsWith('javascript:'))) {
+            el.removeAttribute(attr.name);
+          }
+        }
+      });
+      return svg;
+    }
+
+    function render(list) {
+      const grid = document.getElementById('icons-grid');
+      const stats = document.getElementById('stats-label');
+      const suffix = list.length === 1 ? '' : 's';
+      stats.textContent =
+          `Showing ${list.length} icon${suffix} in iconset "${iconsetName}"`;
+
+      const fragment = document.createDocumentFragment();
+      list.forEach(item => {
+        const card = document.createElement('button');
+        card.type = 'button';
+        card.className = 'card';
+        const copyLabel =
+            item.intId !== null ? `ID (#${item.id})` : item.name;
+        card.title = `Click to copy ${copyLabel}`;
+
+        const variant = item.variants[currentVariant] ||
+            item.variants['default'] || Object.values(item.variants)[0];
+        const box = document.createElement('span');
+        box.className = 'icon-box';
+        box.setAttribute('aria-hidden', 'true');
+
+        if (variant) {
+          box.appendChild(buildSvgElement(variant));
+        }
+
+        const badgeRow = document.createElement('span');
+        badgeRow.className = 'badge-row';
+
+        const idBadge = document.createElement('span');
+        idBadge.className = 'id-badge';
+        idBadge.textContent = `#${item.id}`;
+
+        const nameBadge = document.createElement('span');
+        nameBadge.className = 'name-badge';
+        nameBadge.textContent = item.name;
+
+        badgeRow.appendChild(idBadge);
+        badgeRow.appendChild(nameBadge);
+
+        card.appendChild(box);
+        card.appendChild(badgeRow);
+
+        if (item.comment) {
+          const comment = document.createElement('span');
+          comment.className = 'comment-text';
+          comment.textContent = item.comment;
+          card.appendChild(comment);
+        }
+
+        card.addEventListener('click', () => {
+          const textToCopy =
+              item.intId !== null ? String(item.intId) : item.name;
+          if (!navigator.clipboard) {
+            showToast('Clipboard API unavailable');
+            return;
+          }
+          navigator.clipboard.writeText(textToCopy)
+              .then(() => {
+                showToast(`Copied ${textToCopy} (${item.name}) to clipboard!`);
+              })
+              .catch(() => {
+                showToast(`Failed to copy ${textToCopy} to clipboard`);
+              });
+        });
+
+        fragment.appendChild(card);
+      });
+      grid.replaceChildren(fragment);
+    }
+
+    function showToast(msg) {
+      const toast = document.getElementById('toast');
+      toast.textContent = msg;
+      toast.style.display = 'block';
+      clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(() => {
+        toast.style.display = 'none';
+      }, 2000);
+    }
+
+    function filter() {
+      const q = document.getElementById('search-input').value.trim()
+          .toLowerCase();
+      const filtered = data.filter(d => {
+        return String(d.id).toLowerCase().includes(q) ||
+            d.name.toLowerCase().includes(q) ||
+            (d.comment && d.comment.toLowerCase().includes(q));
+      });
+      render(filtered);
+    }
+
+    document.getElementById('search-input').addEventListener('input', filter);
+
+    document.getElementById('size-select').addEventListener('change', e => {
+      const size = parseInt(e.target.value, 10);
+      document.documentElement.style.setProperty('--icon-size', `${size}px`);
+    });
+
+    document.getElementById('theme-select').addEventListener('change', e => {
+      document.documentElement.setAttribute('data-theme', e.target.value);
+    });
+
+    const variantSelect = document.getElementById('variant-select');
+    if (variantSelect) {
+      variantSelect.addEventListener('change', e => {
+        currentVariant = e.target.value;
+        filter();
+      });
+    }
+
+    render(data);
+  </script>
+</body>
+</html>
