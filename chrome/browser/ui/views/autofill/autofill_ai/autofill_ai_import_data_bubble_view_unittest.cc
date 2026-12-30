@@ -10,6 +10,7 @@
 #include "base/memory/raw_ptr.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
+#include "build/branding_buildflags.h"
 #include "chrome/browser/ui/autofill/autofill_ai/mock_autofill_ai_import_data_controller.h"
 #include "chrome/browser/ui/views/autofill/payments/dialog_view_ids.h"
 #include "chrome/grit/browser_resources.h"
@@ -19,6 +20,7 @@
 #include "components/autofill/core/browser/payments/test_legal_message_line.h"
 #include "components/autofill/core/browser/test_utils/entity_data_test_util.h"
 #include "components/autofill/core/common/autofill_features.h"
+#include "components/autofill/core/common/autofill_payments_features.h"
 #include "components/strings/grit/components_strings.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/test/test_renderer_host.h"
@@ -291,8 +293,52 @@ TEST_F(AutofillAiImportDataBubbleViewTest,
 TEST_F(AutofillAiImportDataBubbleViewTest,
        WalletIconShownWhenBrandingEnabledForUpdatePrompt) {
   base::test::ScopedFeatureList scoped_feature_list;
-  scoped_feature_list.InitAndEnableFeature(
-      features::kAutofillAiWalletPassBranding2026);
+  scoped_feature_list.InitWithFeatures(
+      /*enabled_features=*/{features::kAutofillAiWalletPassBranding2026,
+                            features::kAutofillEnableGradientGoogleLogos},
+      /*disabled_features=*/{});
+  EXPECT_CALL(mock_controller(), IsWalletableEntity())
+      .WillRepeatedly(Return(true));
+  EXPECT_CALL(mock_controller(), IsSavePrompt()).WillRepeatedly(Return(false));
+  EXPECT_CALL(mock_controller(), IsBranding2026FeatureEnabled())
+      .WillRepeatedly(Return(true));
+  EXPECT_CALL(mock_controller(), GetNoticeStringId())
+      .WillRepeatedly(
+          Return(IDS_AUTOFILL_AI_UPDATE_ENTITY_TO_WALLET_DIALOG_SUBTITLE));
+  CreateViewAndShow();
+
+  ASSERT_NE(view()->GetBubbleFrameView()->title(), nullptr);
+  views::BoxLayoutView* title_view = views::AsViewClass<views::BoxLayoutView>(
+      view()->GetBubbleFrameView()->title());
+  ASSERT_NE(title_view, nullptr);
+  EXPECT_EQ(title_view->children().size(), 2u);
+  EXPECT_EQ(title_view->GetCrossAxisAlignment(),
+            views::BoxLayout::CrossAxisAlignment::kStart);
+
+  gfx::Insets* margins =
+      title_view->children()[1]->GetProperty(views::kMarginsKey);
+#if BUILDFLAG(GOOGLE_CHROME_BRANDING)
+  // The gradient Wallet icon is 24x24, matching the title label's line height,
+  // so no top margin is added to vertically center it.
+  EXPECT_EQ(margins, nullptr);
+#else
+  // Non-branded builds use a 20x20 placeholder vector icon, so a top margin is
+  // added to vertically center it against the first line of the title label.
+  ASSERT_NE(margins, nullptr);
+  EXPECT_GT(margins->top(), 0);
+  EXPECT_EQ(margins->left(), 0);
+  EXPECT_EQ(margins->bottom(), 0);
+  EXPECT_EQ(margins->right(), 0);
+#endif
+}
+
+TEST_F(
+    AutofillAiImportDataBubbleViewTest,
+    WalletIconShownWhenBrandingEnabledForUpdatePrompt_GradientGoogleLogosDisabled) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitWithFeatures(
+      /*enabled_features=*/{features::kAutofillAiWalletPassBranding2026},
+      /*disabled_features=*/{features::kAutofillEnableGradientGoogleLogos});
   EXPECT_CALL(mock_controller(), IsWalletableEntity())
       .WillRepeatedly(Return(true));
   EXPECT_CALL(mock_controller(), IsSavePrompt()).WillRepeatedly(Return(false));

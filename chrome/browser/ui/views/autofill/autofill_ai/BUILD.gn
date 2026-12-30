@@ -85,11 +85,13 @@ source_set("unit_tests") {
 
   deps = [
     ":autofill_ai",
+    "//build:branding_buildflags",
     "//chrome/browser/ui/autofill:test_support",
     "//chrome/browser/ui/views/autofill/payments:dialog_view_ids",
     "//chrome/test/base:testing_profile",
     "//chrome/test/views",
     "//components/autofill/core/browser:test_support",
+    "//components/autofill/core/common",
     "//content/test:test_support",
   ]
 }
