@@ -36,8 +36,6 @@ import org.chromium.chrome.browser.layouts.LayoutTestUtils;
 import org.chromium.chrome.browser.layouts.LayoutType;
 import org.chromium.chrome.browser.layouts.animation.CompositorAnimationHandler;
 import org.chromium.chrome.browser.tab.Tab;
-import org.chromium.chrome.browser.tab.TabLaunchType;
-import org.chromium.chrome.browser.tabmodel.TabCreator;
 import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
 import org.chromium.chrome.test.transit.ChromeTransitTestRules;
 import org.chromium.chrome.test.transit.FreshCtaTransitTestRule;
@@ -48,12 +46,10 @@ import org.chromium.chrome.test.transit.page.RecentTabsPageStation;
 import org.chromium.chrome.test.transit.page.WebPageStation;
 import org.chromium.chrome.test.util.ChromeTabUtils;
 import org.chromium.components.embedder_support.util.UrlConstants;
-import org.chromium.content_public.browser.LoadUrlParams;
 import org.chromium.content_public.common.ContentUrlConstants;
 import org.chromium.net.test.EmbeddedTestServer;
 import org.chromium.ui.base.BackGestureEventSwipeEdge;
 import org.chromium.ui.base.DeviceFormFactor;
-import org.chromium.ui.base.PageTransition;
 
 import java.util.concurrent.TimeoutException;
 
@@ -284,32 +280,32 @@ public class NavigationHandlerTest {
 
     @Test
     @SmallTest
-    @DisableIf.Build(
-            sdk_is_greater_than = Build.VERSION_CODES.Q,
-            message = "crbug.com/40808869 crbug.com/40899221")
-    @DisabledTest(message = "crbug.com/40899221")
+    @Restriction(DeviceFormFactor.PHONE_OR_TABLET)
     public void testLeftEdgeSwipeClosesTabLaunchedFromLink() {
-        Tab oldTab = currentTab();
-        TabCreator tabCreator =
-                ThreadUtils.runOnUiThreadBlocking(
-                        () -> mActivityTestRule.getActivity().getTabCreator(false));
-        Tab newTab =
-                ThreadUtils.runOnUiThreadBlocking(
-                        () -> {
-                            return tabCreator.createNewTab(
-                                    new LoadUrlParams(
-                                            UrlConstants.RECENT_TABS_URL, PageTransition.LINK),
-                                    TabLaunchType.FROM_LINK,
-                                    oldTab);
-                        });
-        Assert.assertEquals(newTab, currentTab());
-        mNavUtils.swipeFromLeftEdge();
+        Tab oldTab = mPage.getTab();
+        mPage =
+                mPage.openFakeLink(
+                        UrlConstants.RECENT_TABS_URL, RecentTabsPageStation.newBuilder());
+        mPage =
+                mPage.runTo(
+                                () -> {
+                                    mNavUtils.swipeFromEdgeAndHold(LEFT_EDGE);
+                                    ThreadUtils.runOnUiThreadBlocking(
+                                            () -> {
+                                                Assert.assertNull(
+                                                        "Not supposed to trigger an animation when"
+                                                                + " closing tab",
+                                                        mNavigationHandler
+                                                                .getTabOnBackGestureHandlerForTesting());
+                                                mNavigationHandler.release(true);
+                                            });
+                                })
+                        .reach(
+                                mPage.nextTabSelected(
+                                        WebPageStation.newBuilder()
+                                                .withExpectedUrlSubstring(TEST_PAGE)));
 
-        // Assert that the new tab was closed and the old tab is the current tab again.
-        CriteriaHelper.pollUiThread(() -> (oldTab == currentTab()));
-        Assert.assertNull(
-                "Not supposed to trigger an animation when closing tab",
-                mNavigationHandler.getTabOnBackGestureHandlerForTesting());
+        Assert.assertEquals(oldTab, mPage.getTab());
         Assert.assertEquals(
                 "Chrome should remain in foreground",
                 ActivityState.RESUMED,
