@@ -1,18 +1,23 @@
 Name: Mold Linker
 Short Name: mold
 Version: N/A
-Revision: 93fe89610c72952d0d10298a588e42a44e25bd5f
-Update Mechanism: Manual
+Revision: DEPS
+Update Mechanism: Autoroll
 License: MIT
 License File: LICENSE
 Security Critical: No
 Shipped: no
-URL: https://github.com/agrieve/mold
+URL: https://github.com/rui314/mold
 
 Description:
 A Linux linker optimized for speed.
 
-Forked from the upstream repo in order to support PROVIDE_HIDDEN().
+What version is this:
+  * Run `cipd/mold --version` to find out the version.
+  * New instances are uploaded by the packager bot (runs every 6 hours):
+    https://ci.chromium.org/p/chromium/builders/ci/3pp-linux-amd64-packager
+  * New versions are rolled automatically by:
+    https://autoroll.skia.org/r/mold-chromium
 
 Local Modifications:
 None

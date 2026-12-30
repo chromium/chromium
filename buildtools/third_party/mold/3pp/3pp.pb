@@ -5,12 +5,11 @@
 create {
   source {
     git {
-      # TODO(agrieve): Move back to rui314 if PRs are accepted:
-      #    https://github.com/rui314/mold/pull/1590
-      #    https://github.com/rui314/mold/pull/1790
-      #    https://github.com/rui314/mold/pull/1794
-      repo: "https://github.com/agrieve/mold.git"
-      fixed_commit: "93fe89610c72952d0d10298a588e42a44e25bd5f"
+      repo: "https://github.com/rui314/mold.git"
+      tag_pattern: "v%s"
+      # Exclude pre-release tags (e.g. -rc, -pre), which otherwise sort above
+      # the latest stable release.
+      tag_filter_re: "^v[0-9]+\\.[0-9]+\\.[0-9]+$"
     }
   }
 
