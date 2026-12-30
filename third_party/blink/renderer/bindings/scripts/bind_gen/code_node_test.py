@@ -5,6 +5,7 @@
 import unittest
 
 from .code_node import CompositeNode
+from .code_node import DeferredLiteralNode
 from .code_node import ListNode
 from .code_node import LiteralNode
 from .code_node import SymbolNode
@@ -322,6 +323,39 @@ int c = 2;
 """,
         )
         self.assertEqual(render_count[0], 1)
+
+    def test_deferred_literal_node_and_rollback(self):
+        acc = CodeGenAccumulator()
+
+        class AccReader(object):
+            def __str__(self):
+                return ",".join(sorted(acc.class_decls))
+
+        body = TextNode("body();")
+        body.accumulate(lambda a: a.add_class_decls(["Foo"]))
+        root = ListNode([DeferredLiteralNode(AccReader()), body])
+        root.set_accumulator(acc)
+        self.assertRenderResult(root, "Foo\nbody();")
+        # Re-rendering after reset() stays clean.
+        acc.add_class_decls(["Bar"])
+        self.assertRenderResult(root, "Bar,Foo\nbody();")
+
+        # Deferred literal inside a retrying root scope must be rolled back on
+        # truncate_buffer() while preserving an outer deferred literal.
+        inner_calls = [0]
+
+        class InnerDeferred(object):
+            def __str__(self):
+                inner_calls[0] += 1
+                return "inner"
+
+        scope = SymbolScopeNode()
+        scope.register_code_symbols([SymbolNode("x", "int ${x} = 1;")])
+        scope.extend([DeferredLiteralNode(InnerDeferred()), TextNode("${x};")])
+        outer = ListNode([DeferredLiteralNode(AccReader()), scope])
+        outer.set_accumulator(acc)
+        self.assertRenderResult(outer, "Bar,Foo\ninner\nint x = 1;\nx;")
+        self.assertEqual(inner_calls[0], 1)
 
     def test_template_error_handling(self):
         renderer = MakoRenderer()

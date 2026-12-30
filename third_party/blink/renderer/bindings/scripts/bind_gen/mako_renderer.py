@@ -141,6 +141,10 @@ class MakoRenderer(object):
     def __init__(self):
         self._text_buffer = None
         self._caller_stack_on_error = []
+        # List of (buffer_index, obj) pairs in strictly ascending index order
+        # (so truncate_buffer() can pop from the end); |obj| is converted with
+        # str() into |_text_buffer.data[buffer_index]| in to_text().
+        self._deferred_literals = []
         # Public read-only attributes (mutate only via push_*/pop_* and
         # render()); exposed directly to avoid property overhead on hot paths.
         # |scope_chain| is an immutable tuple (outermost to innermost) so
@@ -154,6 +158,7 @@ class MakoRenderer(object):
         the first call to |render| or |render_text|.
         """
         self._text_buffer = _TextBuffer()
+        self._deferred_literals.clear()
 
     def buffer_pos(self):
         return len(self._text_buffer.data)
@@ -161,10 +166,17 @@ class MakoRenderer(object):
     def truncate_buffer(self, pos):
         # Mutate in place so cached data.append bindings remain valid.
         del self._text_buffer.data[pos:]
+        while self._deferred_literals and self._deferred_literals[-1][0] >= pos:
+            self._deferred_literals.pop()
 
     def to_text(self):
         """Returns the rendering result."""
         assert self._text_buffer is not None
+        if self._deferred_literals:
+            data = self._text_buffer.data
+            for index, obj in self._deferred_literals:
+                data[index] = str(obj)
+            self._deferred_literals.clear()
         return self._text_buffer.getvalue()
 
     def render(self, caller, template, template_vars):
@@ -243,6 +255,11 @@ class MakoRenderer(object):
         """Renders a plain text as is."""
         assert isinstance(text, str)
         self._text_buffer.write(text)
+
+    def render_deferred(self, obj):
+        """Reserves a buffer slot to stringify |obj| in to_text()."""
+        self._deferred_literals.append((len(self._text_buffer.data), obj))
+        self._text_buffer.write("")
 
     def push_caller(self, caller):
         self.caller_stack.append(caller)

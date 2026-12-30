@@ -25,17 +25,8 @@ def render_code_node(code_node):
     assert code_node.outer is None
 
     renderer = code_node.renderer
-    accumulator = code_node.accumulator
-
-    accumulated_size = accumulator.total_size()
-    while True:
-        prev_accumulated_size = accumulated_size
-        renderer.reset()
-        code_node.render(renderer)
-        accumulated_size = accumulator.total_size()
-        if accumulated_size == prev_accumulated_size:
-            break
-
+    renderer.reset()
+    code_node.render(renderer)
     return renderer.to_text()
 
 
@@ -406,6 +397,23 @@ class LiteralNode(CodeNode):
             renderer.render_text(str(self._literal_text))
         finally:
             renderer.pop_caller()
+
+
+class DeferredLiteralNode(CodeNode):
+    """
+    Represents a literal text whose stringification is deferred until
+    MakoRenderer.to_text(), after all rendering passes and accumulate requests
+    have completed.  Callers must ensure str(literal_text) does not mutate
+    renderer state or depend on the render call stack.
+    """
+
+    def __init__(self, literal_text):
+        CodeNode.__init__(self)
+
+        self._literal_text = literal_text
+
+    def _render(self, renderer, last_symbol_to_scope_chains):
+        renderer.render_deferred(self._literal_text)
 
 
 def TextNode(template_text):

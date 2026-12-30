@@ -9,6 +9,7 @@ from . import style_format
 from .blink_v8_bridge import blink_class_name
 from .blink_v8_bridge import blink_type_info
 from .code_node import CodeNode
+from .code_node import DeferredLiteralNode
 from .code_node import EmptyNode
 from .code_node import LiteralNode
 from .code_node import SequenceNode
@@ -51,7 +52,7 @@ def make_forward_declarations(accumulator):
                 ]
             )
 
-    return LiteralNode(ForwardDeclarations(accumulator))
+    return DeferredLiteralNode(ForwardDeclarations(accumulator))
 
 
 def make_header_include_directives(accumulator):
@@ -89,7 +90,7 @@ def make_header_include_directives(accumulator):
 
             return "\n".join(lines)
 
-    return LiteralNode(HeaderIncludeDirectives(accumulator))
+    return DeferredLiteralNode(HeaderIncludeDirectives(accumulator))
 
 
 def collect_forward_decls_and_include_headers(idl_types):

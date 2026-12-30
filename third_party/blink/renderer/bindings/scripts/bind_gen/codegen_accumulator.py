@@ -17,7 +17,9 @@ class IncludeDefinition:
 class CodeGenAccumulator(object):
     """
     Accumulates a variety of information and helps generate code based on the
-    information.
+    information.  CodeNodes that read accumulated data before body nodes run
+    must use DeferredLiteralNode so stringification happens after all
+    accumulate requests have flushed.
     """
 
     def __init__(self):
@@ -29,14 +31,6 @@ class CodeGenAccumulator(object):
         self._class_decls = set()
         # Forward declarations of C++ struct
         self._struct_decls = set()
-
-    def total_size(self):
-        return (
-            len(self.include_headers)
-            + len(self.class_decls)
-            + len(self.struct_decls)
-            + len(self.stdcpp_include_headers)
-        )
 
     @property
     def include_headers(self) -> Set[IncludeDefinition]:
