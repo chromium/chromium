@@ -81,9 +81,10 @@ cr-checkbox {
 }
 
 <if expr="is_android">
-/* Clank list item: toggle title and option labels use Clank's TextLarge
- * (option descriptions use TextMedium), options align with the card padding,
- * and the trailing control is vertically centered. */
+/* Rows sit inside one surface-container-low card (see app.css), with the toggle
+ * row's padding from toggle_container_shared.css, the divider below it when
+ * expanded, and the trailing control vertically centered. The toggle title and
+ * option labels use Clank's TextLarge (option descriptions use TextMedium). */
 :host-context([customize-chrome-refresh]) {
   /* Long or scaled titles wrap inside the row, 16px away from the toggle. */
   #showToggleContainer {
@@ -104,16 +105,14 @@ cr-checkbox {
 
   .option {
     align-items: center;
-    padding-block: 12px;
+    padding-block: var(--customize-chrome-list-item-multi-line-padding-block);
     padding-inline: var(--sp-card-inline-padding);
   }
 
-  /* Options nested under the personal shortcuts checkbox keep one level of
-   * indent.
-   * TODO(b/584847717): Confirm with UX; the enterprise mixed state has no
-   * mock. */
+  /* Options nested under the personal shortcuts checkbox are indented further
+   * (40px at 412dp wide panel, matching the enterprise shortcuts mock). */
   .sub-options .option {
-    padding-inline-start: calc(2 * var(--sp-card-inline-padding));
+    padding-inline-start: calc(2.5 * var(--sp-card-inline-padding));
   }
 
   /* min-width and overflow-wrap keep long words or scaled text from pushing

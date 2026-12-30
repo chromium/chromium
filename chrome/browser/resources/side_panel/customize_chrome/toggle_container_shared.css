@@ -31,3 +31,21 @@
   font-size: inherit;
   line-height: inherit;
 }
+
+<if expr="is_android">
+/* Clank list row padding (see app.css). Footer also includes this file, though
+ * it does not show on Android today. */
+:host-context([customize-chrome-refresh]) {
+  #showToggleContainer {
+    padding-block: var(--customize-chrome-list-item-padding-block);
+  }
+}
+
+/* Forced colors strip background colors, so draw .sp-hr with a border. */
+@media (forced-colors: active) {
+  :host-context([customize-chrome-refresh]) .sp-hr {
+    border-block-start: var(--customize-chrome-list-item-border);
+    height: 0;
+  }
+}
+</if>

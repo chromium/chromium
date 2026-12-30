@@ -974,6 +974,79 @@ base::Value DescribeRows(content::WebContents* contents,
                                    QueryJs(reference), ")"}));
 }
 
+// Returns how the card around the list `host`, an element in the app's shadow
+// root, is laid out: its style, whether it lines up with the controls above it,
+// the height of its divider, whether the section title, the divider and the
+// content of the shown rows line up inside it, inset by its margin, and the
+// block padding of those rows.
+base::Value DescribeListCard(content::WebContents* contents,
+                             std::string_view host) {
+  static constexpr char kDescribeListCardJs[] = R"(
+      (card, controls) => {
+        const near = (a, b) => Math.abs(a - b) < 1;
+        const style = getComputedStyle(card);
+        const rect = card.getBoundingClientRect();
+        const controlsRect = controls.getBoundingClientRect();
+        const divider = card.shadowRoot.querySelector('.sp-hr');
+        const rows = [...card.shadowRoot.querySelectorAll(
+            '#showToggleContainer, .option')].filter((row) => !row.hidden);
+        return {
+          background: style.backgroundColor,
+          corners: style.borderRadius,
+          overflow: style.overflow,
+          linedUp: near(rect.left, controlsRect.left) &&
+              near(rect.right, controlsRect.right),
+          dividerHeight: Math.round(divider.getBoundingClientRect().height),
+          contentInset: [
+            card.previousElementSibling.querySelector('[slot=heading]'),
+            divider,
+            ...rows.map((row) => row.firstElementChild),
+          ].every((element) => near(
+              element.getBoundingClientRect().left - rect.left,
+              parseFloat(style.marginLeft))),
+          rowPaddings:
+              rows.map((row) => getComputedStyle(row).paddingBlock).join(),
+        };
+      })";
+  return EvalJsValue(
+      contents,
+      base::StrCat({"(", kDescribeListCardJs, ")(", QueryJs({host}), ", ",
+                    QueryJs({"customize-chrome-appearance",
+                             "customize-color-scheme-mode"}),
+                    ")"}));
+}
+
+// Waits until the list `host`, an element in the app's shadow root, has
+// expanded and shows `count` items.
+void WaitForShownListItems(content::WebContents* contents,
+                           std::string_view host,
+                           int count) {
+  static constexpr char kWaitForShownListItemsJs[] = R"(
+      async (list, count, timeoutMs) => {
+        const root = list.shadowRoot;
+        const deadline = performance.now() + timeoutMs;
+        while (true) {
+          // cr-collapse animates its height until it adds this class.
+          const expanded = !!root.querySelector('.collapse-opened');
+          const shownItems =
+              root.querySelectorAll('.option:not([hidden])').length;
+          if ((expanded && shownItems === count) ||
+              performance.now() >= deadline) {
+            return {expanded, shownItems};
+          }
+          await new Promise((resolve) => setTimeout(resolve, 50));
+        }
+      })";
+  const double timeout_ms = TestTimeouts::action_timeout().InMillisecondsF();
+  ASSERT_THAT(
+      EvalJsValue(contents, base::StrCat({"(", kWaitForShownListItemsJs, ")(",
+                                          QueryJs({host}), ", ",
+                                          content::JsReplace("$1, $2)", count,
+                                                             timeout_ms)})),
+      base::test::DictionaryHasValues(
+          base::DictValue().Set("expanded", true).Set("shownItems", count)));
+}
+
 }  // namespace
 
 // Parameterized on whether the refresh is enabled.
@@ -1031,8 +1104,9 @@ IN_PROC_BROWSER_TEST_P(CustomizeChromeRefreshAndroidBrowserTest,
     {
       // With the refresh, the page has the background of the AL spec, and its
       // sections sit directly on it instead of in cards, on the overview page
-      // and on subpages alike.
+      // and on subpages alike. Only the Shortcuts list sits in a card.
       SCOPED_TRACE("surfaces");
+      ASSERT_NO_FATAL_FAILURE(AssertShowsNewTabPageSections(contents));
       const std::string page =
           refresh_enabled()
               ? ToCssColor(colors.GetColor(ui::kColorSysSurfaceContainerLowest))
@@ -1041,6 +1115,10 @@ IN_PROC_BROWSER_TEST_P(CustomizeChromeRefreshAndroidBrowserTest,
           refresh_enabled()
               ? "rgba(0, 0, 0, 0)"
               : ToCssColor(colors.GetColor(kColorSidePanelCardBackground));
+      const std::string shortcuts_list =
+          refresh_enabled()
+              ? ToCssColor(colors.GetColor(ui::kColorSysSurfaceContainerLow))
+              : "rgba(0, 0, 0, 0)";
       EXPECT_THAT(
           EvalJsValue(contents, R"(
                   (async () => {
@@ -1062,6 +1140,11 @@ IN_PROC_BROWSER_TEST_P(CustomizeChromeRefreshAndroidBrowserTest,
                           background(root.querySelector('#appearance')),
                       categoriesCard,
                       themesCard,
+                      shortcutsList: background(
+                          root.querySelector('customize-chrome-shortcuts')),
+                      shortcutsListCorners: getComputedStyle(
+                          root.querySelector('customize-chrome-shortcuts'))
+                              .borderRadius,
                       separator: getComputedStyle(
                           root.querySelector('.sp-cards-separator')).display,
                       prefersDark:
@@ -1074,6 +1157,9 @@ IN_PROC_BROWSER_TEST_P(CustomizeChromeRefreshAndroidBrowserTest,
                   .Set("appearanceCard", card)
                   .Set("categoriesCard", card)
                   .Set("themesCard", card)
+                  .Set("shortcutsList", shortcuts_list)
+                  .Set("shortcutsListCorners",
+                       refresh_enabled() ? "12px" : "0px")
                   .Set("separator", refresh_enabled() ? "none" : "block")
                   .Set("prefersDark", dark_mode)));
     }
@@ -1083,7 +1169,6 @@ IN_PROC_BROWSER_TEST_P(CustomizeChromeRefreshAndroidBrowserTest,
       // header without the "Appearance" heading, and the other section
       // headings use the text color of native Android section headers.
       SCOPED_TRACE("section_headings");
-      ASSERT_NO_FATAL_FAILURE(AssertShowsNewTabPageSections(contents));
       // With the refresh, like preference_category_text_color_contained.
       const SkColor heading_color =
           refresh_enabled()
@@ -1318,9 +1403,8 @@ IN_PROC_BROWSER_TEST_F(CustomizeChromeRefreshFontScaleAndroidBrowserTest,
           }))";
 
   {
-    // Section headings are separated from the list below them, their titles
-    // line up with the list's text, and long titles wrap instead of being cut
-    // off.
+    // Section headings are separated from the list below them, and long titles
+    // wrap instead of being cut off.
     SCOPED_TRACE("section_headings_1x");
     const base::Value headings = EvalJsValue(contents, kGetSectionHeadingsJs);
     ASSERT_TRUE(headings.is_list() && !headings.GetList().empty()) << headings;
@@ -1331,17 +1415,6 @@ IN_PROC_BROWSER_TEST_F(CustomizeChromeRefreshFontScaleAndroidBrowserTest,
                         .Set("spaceBelow", 8)
                         .Set("height", 36)
                         .Set("titleFits", true))));
-    EXPECT_EQ(true, content::EvalJs(contents, R"(
-        (() => {
-          const root =
-              document.querySelector('customize-chrome-app').shadowRoot;
-          const left = (element) =>
-              Math.round(element.getBoundingClientRect().left);
-          return left(root.querySelector('#shortcuts > sp-heading > h2')) ===
-              left(root.querySelector('customize-chrome-shortcuts')
-                       .shadowRoot.querySelector('#showTitle'));
-        })())"))
-        << "The Shortcuts title does not line up with the list's text.";
     EXPECT_THAT(GetLongTitleLayout(contents, {"#shortcuts > sp-heading > h2"},
                                    "sp-heading"),
                 base::test::DictionaryHasValues(wraps.Clone()));
@@ -1404,6 +1477,25 @@ IN_PROC_BROWSER_TEST_F(CustomizeChromeRefreshFontScaleAndroidBrowserTest,
                                    {"customize-chrome-shortcuts", "#showTitle"},
                                    "#showToggleContainer"),
                 base::test::DictionaryHasValues(wraps_next_to_toggle.Clone()));
+  }
+
+  {
+    SCOPED_TRACE("shortcuts_list");
+    // The list sits in one card that lines up with the controls above it, with
+    // an inset divider below its toggle row.
+    const base::DictValue list_card = base::DictValue()
+                                          .Set("background", container)
+                                          .Set("corners", "12px")
+                                          .Set("overflow", "clip")
+                                          .Set("linedUp", true)
+                                          .Set("dividerHeight", 1)
+                                          .Set("contentInset", true);
+    // The options show once the page has the settings from the browser.
+    ASSERT_NO_FATAL_FAILURE(
+        WaitForShownListItems(contents, "customize-chrome-shortcuts", 2));
+    EXPECT_THAT(DescribeListCard(contents, "customize-chrome-shortcuts"),
+                base::test::DictionaryHasValues(
+                    list_card.Clone().Set("rowPaddings", "16px,12px,12px")));
   }
 
   {

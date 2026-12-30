@@ -197,13 +197,15 @@ customize-chrome-appearance {
 <if expr="is_android">
 :host-context([customize-chrome-refresh]) {
   /* Clank's contained list items (ContainmentItemController): the container
-   * color, the vertical padding of a standalone item, and the corner radius
-   * where items stand alone or end a group
-   * (settings_item_rounded_corner_radius_default). The border only shows in
-   * forced colors. */
+   * color, the vertical padding of a single-line item
+   * (settings_item_default_padding) and of an item with a description
+   * (settings_item_vertical_padding_multi_line), and the corner radius of
+   * standalone toggle rows (settings_item_rounded_corner_radius_default). The
+   * border only shows in forced colors. */
   --customize-chrome-list-item-background:
       var(--color-sys-surface-container-low);
   --customize-chrome-list-item-border: none;
+  --customize-chrome-list-item-multi-line-padding-block: 12px;
   --customize-chrome-list-item-padding-block: 16px;
   --customize-chrome-list-item-radius: 16px;
 
@@ -237,6 +239,12 @@ customize-chrome-appearance {
     min-height: 36px;
   }
 
+  /* Like the AL spec, the section title lines up with the text inside the
+   * card. */
+  #shortcuts > sp-heading {
+    padding-inline: calc(2 * var(--sp-card-inline-padding));
+  }
+
   /* Section headings use the text color of native Android section headers
    * above contained lists (preference_category_text_color_contained). Their
    * size and weight already match TextAppearance.TextMediumThick. Long or
@@ -246,6 +254,18 @@ customize-chrome-appearance {
     min-width: 0;
     overflow-wrap: break-word;
     white-space: normal;
+  }
+
+  /* The list sits in one surface-container-low card (matching the AL spec),
+   * lined up with the controls above, with its rows clipped to the 12px card
+   * corners. */
+  customize-chrome-shortcuts {
+    background-color: var(--customize-chrome-list-item-background);
+    border: var(--customize-chrome-list-item-border);
+    border-radius: 12px;
+    margin-inline: var(--sp-card-inline-padding);
+    overflow: clip;
+    width: auto;
   }
 }
 
