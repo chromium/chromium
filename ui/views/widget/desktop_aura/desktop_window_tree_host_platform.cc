@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <memory>
+#include <optional>
 #include <string>
 #include <utility>
 
@@ -34,7 +35,11 @@
 #include "ui/display/screen.h"
 #include "ui/display/types/display_constants.h"
 #include "ui/gfx/geometry/dip_util.h"
+#include "ui/gfx/geometry/rect_conversions.h"
+#include "ui/gfx/geometry/rect_f.h"
 #include "ui/gfx/geometry/size_f.h"
+#include "ui/gfx/geometry/transform.h"
+#include "ui/gfx/geometry/vector2d_f.h"
 #include "ui/ozone/public/ozone_platform.h"
 #include "ui/platform_window/extensions/begin_frame_source_extension.h"
 #include "ui/platform_window/extensions/workspace_extension.h"
@@ -1228,6 +1233,21 @@ gfx::Rect DesktopWindowTreeHostPlatform::ConvertRectToPixels(
 gfx::Rect DesktopWindowTreeHostPlatform::ConvertRectToDIP(
     const gfx::Rect& rect_in_pixels) const {
   return ToDIPRect(rect_in_pixels);
+}
+
+gfx::Rect DesktopWindowTreeHostPlatform::ConvertRectToEnclosedDIP(
+    const gfx::Rect& rect_in_pixels) const {
+  const gfx::Transform transform = GetRootTransform();
+  const std::optional<gfx::RectF> rect_in_dip =
+      transform.InverseMapRect(gfx::RectF(rect_in_pixels));
+  if (!rect_in_dip) {
+    return rect_in_pixels;
+  }
+  // ToPixelRect() ignores errors of up to 0.001 pixels. Tolerate the same
+  // distance here, in DIPs.
+  const gfx::Vector2dF scale = transform.To2dScale();
+  return gfx::ToEnclosedRectIgnoringError(
+      *rect_in_dip, 0.001f / std::max(scale.x(), scale.y()));
 }
 
 gfx::Point DesktopWindowTreeHostPlatform::ConvertPointToPixels(

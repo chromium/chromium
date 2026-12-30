@@ -1111,8 +1111,12 @@ void X11Window::SetRestoredBoundsInDIP(const gfx::Rect& bounds) {
 }
 
 gfx::Rect X11Window::GetRestoredBoundsInDIP() const {
-  return platform_window_delegate_->ConvertRectToDIP(
-      restored_bounds_in_pixels_);
+  // These bounds are saved and passed back when the window is next created.
+  // Round them inwards, since converting them to pixels rounds outwards:
+  // otherwise the window grows each time (https://crbug.com/40239442).
+  return platform_window_delegate_->ConvertRectToEnclosedDIP(
+      restored_bounds_in_pixels_.IsEmpty() ? GetBoundsInPixels()
+                                           : restored_bounds_in_pixels_);
 }
 
 bool X11Window::ShouldWindowContentsBeTransparent() const {

@@ -134,6 +134,11 @@ gfx::Rect PlatformWindowDelegate::ConvertRectToDIP(
   return rect_in_pixels;
 }
 
+gfx::Rect PlatformWindowDelegate::ConvertRectToEnclosedDIP(
+    const gfx::Rect& rect_in_pixels) const {
+  return ConvertRectToDIP(rect_in_pixels);
+}
+
 gfx::Point PlatformWindowDelegate::ConvertPointToPixels(
     const gfx::Point& point_in_dip) const {
   return point_in_dip;

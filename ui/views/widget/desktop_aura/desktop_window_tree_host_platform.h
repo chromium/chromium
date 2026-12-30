@@ -184,6 +184,8 @@ class VIEWS_EXPORT DesktopWindowTreeHostPlatform
       override;
   gfx::Rect ConvertRectToPixels(const gfx::Rect& rect_in_dip) const override;
   gfx::Rect ConvertRectToDIP(const gfx::Rect& rect_in_pixels) const override;
+  gfx::Rect ConvertRectToEnclosedDIP(
+      const gfx::Rect& rect_in_pixels) const override;
   gfx::Point ConvertPointToPixels(
       const gfx::Point& point_in_dip) const override;
   gfx::PointF ConvertScreenPointToLocalDIP(

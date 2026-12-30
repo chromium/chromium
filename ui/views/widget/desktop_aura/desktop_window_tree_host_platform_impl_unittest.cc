@@ -336,6 +336,54 @@ TEST_F(DesktopWindowTreeHostPlatformImplHighDPITest, MouseNCEvents) {
   widget->GetNativeWindow()->RemovePreTargetHandler(&recorder);
 }
 
+class DesktopWindowTreeHostPlatformImplFractionalScaleTest
+    : public DesktopWindowTreeHostPlatformImplTest,
+      public testing::WithParamInterface<const char*> {
+ private:
+  void SetUp() override {
+    base::CommandLine::ForCurrentProcess()->AppendSwitchASCII(
+        switches::kForceDeviceScaleFactor, GetParam());
+    DesktopWindowTreeHostPlatformImplTest::SetUp();
+  }
+};
+
+INSTANTIATE_TEST_SUITE_P(All,
+                         DesktopWindowTreeHostPlatformImplFractionalScaleTest,
+                         testing::Values("1.296875", "2.333"));
+
+// Creating a window with the restored bounds of a previous one must not make it
+// grow (https://crbug.com/40239442).
+TEST_P(DesktopWindowTreeHostPlatformImplFractionalScaleTest,
+       RestoredBoundsRoundTrip) {
+  constexpr gfx::Rect kBounds(51, 49, 201, 151);
+  Widget widget;
+  Widget::InitParams params = CreateParams(
+      Widget::InitParams::CLIENT_OWNS_WIDGET, Widget::InitParams::TYPE_WINDOW);
+  params.bounds = kBounds;
+  widget.Init(std::move(params));
+  EXPECT_EQ(kBounds, widget.GetRestoredBounds());
+
+  widget.Maximize();
+  EXPECT_EQ(kBounds, widget.GetRestoredBounds());
+}
+
+// Bounds set by the window manager may not convert to DIPs exactly.
+TEST_P(DesktopWindowTreeHostPlatformImplFractionalScaleTest,
+       EnclosedDIPDoesNotExceedPixels) {
+  std::unique_ptr<Widget> widget = CreateWidget(new ShapedWidgetDelegate());
+  const auto* host = DesktopWindowTreeHostPlatform::GetHostForWidget(
+      widget->GetNativeWindow()->GetHost()->GetAcceleratedWidget());
+  ASSERT_TRUE(host);
+  for (int i = 0; i < 1000; ++i) {
+    const gfx::Rect pixels(-i, i, 1000 + 2 * i, 700);
+    const gfx::Rect dip = host->ConvertRectToEnclosedDIP(pixels);
+    const gfx::Rect round_trip = host->ConvertRectToPixels(dip);
+    EXPECT_TRUE(pixels.Contains(round_trip))
+        << pixels.ToString() << " became " << round_trip.ToString();
+    EXPECT_EQ(dip, host->ConvertRectToEnclosedDIP(round_trip));
+  }
+}
+
 #if BUILDFLAG(IS_LINUX)
 // Verifies that disabling event listening (e.g. for a modal dialog) cancels
 // active touches and clears held mouse button and drag-press state even if no
