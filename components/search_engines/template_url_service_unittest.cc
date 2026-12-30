@@ -12,8 +12,10 @@
 
 #include "base/callback_list.h"
 #include "base/command_line.h"
+#include "base/feature_list.h"
 #include "base/functional/callback.h"
 #include "base/memory/raw_ptr.h"
+#include "base/metrics/field_trial.h"
 #include "base/run_loop.h"
 #include "base/scoped_observation.h"
 #include "base/strings/stringprintf.h"
@@ -25,6 +27,7 @@
 #include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
 #include "base/time/time.h"
+#include "base/values.h"
 #include "components/google/core/common/search_host_override.h"
 #include "components/regional_capabilities/regional_capabilities_switches.h"
 #include "components/search_engines/choice_made_location.h"
@@ -1184,6 +1187,108 @@ TEST_F(TemplateURLServiceGoogleSearchHostOverrideTest,
       "www.google.com",
       google->GenerateSearchURL(template_url_service().search_terms_data())
           .host());
+}
+
+namespace {
+
+// Makes a user-added engine the default search provider.
+void SetCustomDefaultSearchProvider(TemplateURLService& template_url_service) {
+  TemplateURLData data;
+  data.SetShortName(u"custom");
+  data.SetKeyword(u"custom");
+  data.SetURL("https://custom.com/search?q={searchTerms}");
+  TemplateURL* custom =
+      template_url_service.Add(std::make_unique<TemplateURL>(data));
+  ASSERT_TRUE(custom);
+  template_url_service.SetUserSelectedDefaultSearchProvider(custom);
+}
+
+// Sets Google as the default search provider by policy, the way
+// DefaultSearchPolicyHandler does: without a prepopulate ID.
+void SetPolicyGoogleDefaultSearchProvider(
+    sync_preferences::TestingPrefServiceSyncable& prefs) {
+  std::unique_ptr<TemplateURLData> google_data =
+      TemplateURLDataFromPrepopulatedEngine(TemplateURLPrepopulateData::google);
+  google_data->prepopulate_id = 0;
+  google_data->policy_origin =
+      TemplateURLData::PolicyOrigin::kDefaultSearchProvider;
+  base::DictValue google = TemplateURLDataToDictionary(*google_data);
+  google.Set(DefaultSearchManager::kDisabledByPolicy, false);
+  prefs.SetManagedPref(DefaultSearchManager::kDefaultSearchProviderDataPrefName,
+                       std::move(google));
+}
+
+}  // namespace
+
+// Checks that only the built-in Google engine, when not set by policy, uses the
+// override, and only while it's enabled.
+TEST_F(TemplateURLServiceGoogleSearchHostOverrideTest,
+       DefaultSearchProviderUsesGoogleSearchHostOverride) {
+  auto& prefs = static_cast<sync_preferences::TestingPrefServiceSyncable&>(
+      pref_service());
+  ASSERT_EQ(
+      TemplateURLPrepopulateData::google.id,
+      template_url_service().GetDefaultSearchProvider()->prepopulate_id());
+  EXPECT_TRUE(template_url_service()
+                  .DefaultSearchProviderUsesGoogleSearchHostOverride());
+
+  SetCustomDefaultSearchProvider(template_url_service());
+  EXPECT_FALSE(template_url_service()
+                   .DefaultSearchProviderUsesGoogleSearchHostOverride());
+
+  SetPolicyGoogleDefaultSearchProvider(prefs);
+  ASSERT_TRUE(
+      template_url_service().GetDefaultSearchProvider()->CreatedByPolicy());
+  EXPECT_FALSE(template_url_service()
+                   .DefaultSearchProviderUsesGoogleSearchHostOverride());
+
+  // Policy disables search, so there's no default search provider.
+  prefs.SetManagedPref(
+      DefaultSearchManager::kDefaultSearchProviderDataPrefName,
+      base::DictValue().Set(DefaultSearchManager::kDisabledByPolicy, true));
+  ASSERT_FALSE(template_url_service().GetDefaultSearchProvider());
+  EXPECT_FALSE(template_url_service()
+                   .DefaultSearchProviderUsesGoogleSearchHostOverride());
+
+  // Back to the built-in Google engine, then with the override disabled.
+  prefs.RemoveManagedPref(
+      DefaultSearchManager::kDefaultSearchProviderDataPrefName);
+  template_url_service().SetUserSelectedDefaultSearchProvider(
+      template_url_service().GetTemplateURLForKeyword(u"google.com"));
+  ASSERT_EQ(
+      TemplateURLPrepopulateData::google.id,
+      template_url_service().GetDefaultSearchProvider()->prepopulate_id());
+  EXPECT_TRUE(template_url_service()
+                  .DefaultSearchProviderUsesGoogleSearchHostOverride());
+  base::test::ScopedFeatureList disabled_feature_list;
+  disabled_feature_list.InitAndDisableFeature(
+      google_util::kGoogleSearchHostOverride);
+  EXPECT_FALSE(template_url_service()
+                   .DefaultSearchProviderUsesGoogleSearchHostOverride());
+}
+
+// Checks that the check doesn't activate the trial for other engines.
+TEST_F(LoadedTemplateURLServiceUnitTestBase,
+       DefaultSearchProviderUsesGoogleSearchHostOverrideKeepsTrialInactive) {
+  SetCustomDefaultSearchProvider(template_url_service());
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeatureWithParameters(
+      google_util::kGoogleSearchHostOverride,
+      {{google_util::kGoogleSearchHostOverrideHostname.name,
+        "alt.google.com"}});
+  EXPECT_FALSE(template_url_service()
+                   .DefaultSearchProviderUsesGoogleSearchHostOverride());
+
+  SetPolicyGoogleDefaultSearchProvider(
+      static_cast<sync_preferences::TestingPrefServiceSyncable&>(
+          pref_service()));
+  EXPECT_FALSE(template_url_service()
+                   .DefaultSearchProviderUsesGoogleSearchHostOverride());
+
+  base::FieldTrial* trial =
+      base::FeatureList::GetFieldTrial(google_util::kGoogleSearchHostOverride);
+  ASSERT_TRUE(trial);
+  EXPECT_FALSE(base::FieldTrialList::IsTrialActive(trial->trial_name()));
 }
 
 // Tests that while the override is active, search URLs on the Google base URL

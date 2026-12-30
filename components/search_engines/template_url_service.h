@@ -472,6 +472,13 @@ class TemplateURLService final : public WebDataServiceConsumer,
   // provider.
   bool IsSearchResultsPageFromDefaultSearchProvider(const GURL& url) const;
 
+  // Returns true if the default search provider's search URL uses the Google
+  // search host override, like TemplateURLRef::GetGoogleBaseURLValue(): it's
+  // the built-in Google engine, not set by policy, and the override is active.
+  // Checks the provider before querying the feature state, so that users of
+  // other engines don't activate the trial.
+  bool DefaultSearchProviderUsesGoogleSearchHostOverride() const;
+
   // Generates a search results page URL for the default search provider with
   // the given search terms. Returns an empty GURL if the default search
   // provider is not available.

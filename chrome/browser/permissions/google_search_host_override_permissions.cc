@@ -6,9 +6,6 @@
 
 #include <string>
 
-#include "base/check_is_test.h"
-#include "base/feature_list.h"
-#include "base/strings/strcat.h"
 #include "base/time/time.h"
 #include "base/values.h"
 #include "build/build_config.h"
@@ -16,7 +13,7 @@
 #include "chrome/browser/media/webrtc/media_stream_device_permissions.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/profiles/profiles_state.h"
-#include "chrome/browser/search_engines/template_url_service_factory.h"
+#include "chrome/browser/search_engines/google_search_host_override.h"
 #include "chrome/browser/ui/safety_hub/disruptive_notification_permissions_manager.h"
 #include "chrome/browser/ui/safety_hub/safety_hub_util.h"
 #include "components/content_settings/core/browser/content_settings_utils.h"
@@ -29,38 +26,13 @@
 #include "components/content_settings/core/common/content_settings_utils.h"
 #include "components/content_settings/core/common/pref_names.h"
 #include "components/google/core/common/google_util.h"
-#include "components/google/core/common/search_host_override.h"
 #include "components/pref_registry/pref_registry_syncable.h"
 #include "components/prefs/pref_service.h"
-#include "components/search_engines/template_url.h"
-#include "components/search_engines/template_url_service.h"
-#include "third_party/search_engines_data/resources/definitions/prepopulated_engines.h"
 #include "url/gurl.h"
 
 namespace permissions {
 
 namespace {
-
-// Returns whether the default search engine is the built-in Google engine,
-// the only engine that the Google search host override applies to. Matches the
-// check in TemplateURLRef::GetGoogleBaseURLValue(), which applies the override.
-bool IsDefaultSearchEngineBuiltInGoogle(Profile& profile) {
-  // TemplateURLServiceFactory::ServiceIsNULLWhileTesting() returns true.
-  const TemplateURLService* template_url_service =
-      TemplateURLServiceFactory::GetForProfile(&profile);
-  if (!template_url_service) {
-    CHECK_IS_TEST();
-    return false;
-  }
-  // Before TemplateURLService loads, this is the initial default search engine.
-  const TemplateURL* default_search_engine =
-      template_url_service->GetDefaultSearchProvider();
-  // The default search engine is null when policy disables search.
-  return default_search_engine &&
-         default_search_engine->prepopulate_id() ==
-             TemplateURLPrepopulateData::google.id &&
-         !default_search_engine->CreatedByPolicy();
-}
 
 // Returns whether the AudioCaptureAllowed* or VideoCaptureAllowed* policies
 // decide `type` for `url`. These apply outside HostContentSettingsMap, so a
@@ -160,22 +132,16 @@ void CopyGoogleSearchPermissionsToOverrideHost(Profile& profile) {
   if (!profiles::IsRegularUserProfile(&profile)) {
     return;
   }
-  // Clients outside the study skip creating TemplateURLService below. Unlike
-  // checking whether the feature is enabled, this doesn't activate the trial.
-  if (!base::FeatureList::GetInstance()->IsFeatureOverridden(
-          google_util::kGoogleSearchHostOverride.name)) {
+  // GetGoogleSearchHostOverride() is empty when --google-base-url is set, so
+  // www.google.com is the Google base URL whenever the override applies.
+  const GURL google_url(google_util::kGoogleHomepageURL);
+  // Copy only when Google Search pages load on the override host.
+  const GURL override_url =
+      ApplyGoogleSearchHostOverrideForProfile(profile, google_url);
+  if (override_url == google_url) {
     return;
   }
-  // Check the default search engine before the feature so that users of other
-  // engines, which the override doesn't affect, don't activate the trial.
-  if (!IsDefaultSearchEngineBuiltInGoogle(profile)) {
-    return;
-  }
-  const std::string search_host_override =
-      google_util::GetGoogleSearchHostOverride();
-  if (search_host_override.empty()) {
-    return;
-  }
+  const std::string search_host_override(override_url.host());
   PrefService& prefs = *profile.GetPrefs();
   // Copy only once, so that later changes on either host aren't undone.
   if (prefs.GetString(kGoogleSearchHostOverridePermissionsCopiedHost) ==
@@ -187,11 +153,6 @@ void CopyGoogleSearchPermissionsToOverrideHost(Profile& profile) {
 
   HostContentSettingsMap& settings_map =
       *HostContentSettingsMapFactory::GetForProfile(&profile);
-  // GetGoogleSearchHostOverride() is empty when --google-base-url is set, so
-  // www.google.com is the Google base URL here.
-  const GURL google_url(google_util::kGoogleHomepageURL);
-  const GURL override_url(
-      base::StrCat({"https://", search_host_override, "/"}));
   // The permissions that Google Search pages request.
   const ContentSettingsType types[] = {
       content_settings::GeolocationContentSettingsType(),

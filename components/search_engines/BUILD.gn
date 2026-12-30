@@ -96,6 +96,7 @@ static_library("search_engines") {
     "//components/country_codes",
     "//components/crash/core/common:crash_key",
     "//components/database_utils",
+    "//components/google/core/common:search_host_override",
     "//components/infobars/core",
     "//components/lens:features",
     "//components/lens:lens_url_utils",

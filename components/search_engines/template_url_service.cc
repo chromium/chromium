@@ -39,6 +39,7 @@
 #include "build/build_config.h"
 #include "components/country_codes/country_codes.h"
 #include "components/google/core/common/google_util.h"
+#include "components/google/core/common/search_host_override.h"
 #include "components/metrics/profile_metrics_service.h"
 #include "components/omnibox/common/omnibox_feature_configs.h"
 #include "components/omnibox/common/omnibox_features.h"
@@ -75,6 +76,7 @@
 #include "components/sync/protocol/search_engine_specifics.pb.h"
 #include "components/url_formatter/url_fixer.h"
 #include "net/base/registry_controlled_domains/registry_controlled_domain.h"
+#include "third_party/search_engines_data/resources/definitions/prepopulated_engines.h"
 #include "url/gurl.h"
 #include "url/origin.h"
 #include "url/third_party/mozilla/url_parse.h"
@@ -1511,6 +1513,22 @@ bool TemplateURLService::IsSearchResultsPageFromDefaultSearchProvider(
   const TemplateURL* default_provider = GetDefaultSearchProvider();
   return default_provider &&
          default_provider->IsSearchURL(url, search_terms_data());
+}
+
+bool TemplateURLService::DefaultSearchProviderUsesGoogleSearchHostOverride()
+    const {
+  // Only study clients override the default-disabled feature. Unlike checking
+  // whether it's enabled, this doesn't activate the trial.
+  if (!base::FeatureList::GetInstance()->IsFeatureOverridden(
+          google_util::kGoogleSearchHostOverride.name)) {
+    return false;
+  }
+  const TemplateURL* default_provider = GetDefaultSearchProvider();
+  return default_provider &&
+         default_provider->prepopulate_id() ==
+             TemplateURLPrepopulateData::google.id &&
+         !default_provider->CreatedByPolicy() &&
+         !google_util::GetGoogleSearchHostOverride().empty();
 }
 
 GURL TemplateURLService::GenerateSearchURLForDefaultSearchProvider(
