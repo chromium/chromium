@@ -22,7 +22,13 @@
 #include <propsys.h>
 #include <wrl/client.h>
 
+#include <iterator>
+#include <optional>
+#include <string>
+#include <string_view>
+
 #include "base/logging.h"
+#include "base/strings/string_split.h"
 #include "base/strings/string_util.h"
 #include "base/strings/sys_string_conversions.h"
 #include "base/strings/utf_string_conversions.h"
@@ -122,20 +128,37 @@ SettingValue GetOSFirewall() {
 
 std::optional<std::string> GetWindowsUserDomain() {
   WCHAR username[CREDUI_MAX_USERNAME_LENGTH + 1] = {};
-  DWORD username_length = sizeof(username);
+  DWORD username_length = std::size(username);
   if (!::GetUserNameExW(::NameSamCompatible, username, &username_length) ||
       username_length <= 0) {
     return std::nullopt;
   }
-  // The string corresponds to DOMAIN\USERNAME. If there isn't a domain, the
-  // domain name is replaced by the name of the machine, so the function
-  // returns nothing in that case.
-  std::string username_str = base::WideToUTF8(username);
-  std::string domain = username_str.substr(0, username_str.find("\\"));
 
-  return domain == base::ToUpperASCII(GetHostName())
-             ? std::nullopt
-             : std::make_optional(domain);
+  // GetMachineName() returns the NetBIOS name, which is also what `username`
+  // has for local accounts. GetHostName() returns the DNS name, which can have
+  // a suffix and more than 15 characters.
+  return GetDomainFromSamCompatibleName(base::WideToUTF8(username),
+                                        policy::GetMachineName());
+}
+
+std::optional<std::string> GetDomainFromSamCompatibleName(
+    std::string_view sam_compatible_name,
+    std::string_view machine_netbios_name) {
+  const auto domain_and_username =
+      base::SplitStringOnce(sam_compatible_name, '\\');
+  if (!domain_and_username) {
+    return std::nullopt;
+  }
+
+  // If there isn't a domain, the domain name is replaced by the name of the
+  // machine.
+  const std::string_view domain = domain_and_username->first;
+  if (domain.empty() ||
+      base::EqualsCaseInsensitiveASCII(domain, machine_netbios_name)) {
+    return std::nullopt;
+  }
+
+  return std::string(domain);
 }
 
 std::optional<std::string> GetMachineGuid() {

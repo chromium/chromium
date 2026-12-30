@@ -27,6 +27,7 @@ static_library("win") {
 source_set("unit_tests") {
   testonly = true
   sources = [
+    "browser_utils_win_unittest.cc",
     "registry_settings_client_unittest.cc",
     "win_signals_collector_unittest.cc",
   ]
@@ -37,6 +38,7 @@ source_set("unit_tests") {
     "//components/device_signals/core/browser:test_support",
     "//components/device_signals/core/common",
     "//components/device_signals/core/common:features",
+    "//components/policy/core/common",
     "//testing/gmock",
     "//testing/gtest",
   ]

@@ -6,6 +6,8 @@
 #define COMPONENTS_DEVICE_SIGNALS_CORE_BROWSER_BROWSER_UTILS_H_
 
 #include <optional>
+#include <string>
+#include <string_view>
 
 #include "build/build_config.h"
 #include "components/device_signals/core/common/common_types.h"
@@ -54,8 +56,17 @@ const char** GetUfwConfigPath();
 #endif  // BUILDFLAG(IS_LINUX)
 
 #if BUILDFLAG(IS_WIN)
-// Returns the domain of the current Windows user.
+// Returns the domain of the current Windows user, or nullopt if the user has a
+// local account.
 std::optional<std::string> GetWindowsUserDomain();
+
+// Returns the domain in `sam_compatible_name`, which has the form
+// DOMAIN\USERNAME. Returns nullopt if it doesn't have one, or if it has
+// `machine_netbios_name` instead because the account is local. Exposed for
+// testing.
+std::optional<std::string> GetDomainFromSamCompatibleName(
+    std::string_view sam_compatible_name,
+    std::string_view machine_netbios_name);
 
 // Returns the machine GUID of the current Windows machine.
 std::optional<std::string> GetMachineGuid();
