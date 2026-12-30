@@ -4,6 +4,7 @@
 
 #include "third_party/blink/renderer/modules/ai/language_model.h"
 
+#include <algorithm>
 #include <optional>
 
 #include "base/check.h"
@@ -28,9 +29,12 @@
 #include "third_party/blink/renderer/bindings/core/v8/script_value.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_throw_dom_exception.h"
 #include "third_party/blink/renderer/bindings/modules/v8/v8_language_model_create_options.h"
+#include "third_party/blink/renderer/bindings/modules/v8/v8_language_model_expected.h"
 #include "third_party/blink/renderer/bindings/modules/v8/v8_language_model_message.h"
 #include "third_party/blink/renderer/bindings/modules/v8/v8_language_model_message_content.h"
+#include "third_party/blink/renderer/bindings/modules/v8/v8_language_model_message_type.h"
 #include "third_party/blink/renderer/bindings/modules/v8/v8_language_model_sampling_mode.h"
+#include "third_party/blink/renderer/bindings/modules/v8/v8_language_model_thinking_effort.h"
 #include "third_party/blink/renderer/bindings/modules/v8/v8_language_model_tool_call.h"
 #include "third_party/blink/renderer/bindings/modules/v8/v8_union_language_model_message_value.h"
 #include "third_party/blink/renderer/bindings/modules/v8/v8_union_language_model_prompt.h"
@@ -74,6 +78,43 @@ namespace {
 
 using AILanguageModelPromptContentOrError =
     std::variant<mojom::blink::AILanguageModelPromptContentPtr, DOMException*>;
+
+// Thoughts are only valid as an output of a session with thinking enabled.
+// Throws a TypeError and returns false otherwise.
+bool ValidateExpectedThoughts(const ExecutionContext* execution_context,
+                              const LanguageModelCreateCoreOptions* options,
+                              ExceptionState& exception_state) {
+  auto has_thought = [](const auto& expected_list) {
+    return std::ranges::any_of(expected_list, [](const auto& expected) {
+      return expected->type() == V8LanguageModelMessageType::Enum::kThought;
+    });
+  };
+  if (options->hasExpectedInputs() && has_thought(options->expectedInputs())) {
+    exception_state.ThrowTypeError(
+        "\"thought\" is not a valid expectedInputs type.");
+    return false;
+  }
+  if (!options->hasExpectedOutputs() ||
+      !has_thought(options->expectedOutputs())) {
+    return true;
+  }
+  // The bindings ignore `thinkingEffort` if the feature is off, so don't
+  // mention it in the error.
+  if (!RuntimeEnabledFeatures::AIPromptAPIThinkingModeEnabled(
+          execution_context)) {
+    exception_state.ThrowTypeError(
+        "\"thought\" is not a valid expectedOutputs type.");
+    return false;
+  }
+  if (!options->hasThinkingEffort() ||
+      options->thinkingEffort() == V8LanguageModelThinkingEffort::Enum::kNone) {
+    exception_state.ThrowTypeError(
+        "\"thought\" in expectedOutputs requires a thinkingEffort other than "
+        "\"none\".");
+    return false;
+  }
+  return true;
+}
 
 bool ValidateAndCanonicalizeExpectedInputLanguages(
     v8::Isolate* isolate,
@@ -586,7 +627,9 @@ ScriptPromise<LanguageModel> LanguageModel::create(
     return EmptyPromise();
   }
 
-  if (!ValidateAndCanonicalizeExpectedInputLanguages(script_state->GetIsolate(),
+  ExecutionContext* execution_context = ExecutionContext::From(script_state);
+  if (!ValidateExpectedThoughts(execution_context, options, exception_state) ||
+      !ValidateAndCanonicalizeExpectedInputLanguages(script_state->GetIsolate(),
                                                      options)) {
     AISessionCreateRecorder::RecordImmediateFailure(
         AIMetrics::AISessionType::kLanguageModel,
@@ -599,7 +642,6 @@ ScriptPromise<LanguageModel> LanguageModel::create(
   auto promise = resolver->Promise();
 
   // Block access if the Permission Policy is not enabled.
-  ExecutionContext* execution_context = ExecutionContext::From(script_state);
   if (!execution_context->IsFeatureEnabled(
           network::mojom::PermissionsPolicyFeature::kLanguageModel)) {
     AISessionCreateRecorder::RecordImmediateFailure(
@@ -698,7 +740,8 @@ ScriptPromise<V8Availability> LanguageModel::availability(
   }
 
   ExecutionContext* execution_context = ExecutionContext::From(script_state);
-  if (!ValidateAndCanonicalizeExpectedInputLanguages(script_state->GetIsolate(),
+  if (!ValidateExpectedThoughts(execution_context, options, exception_state) ||
+      !ValidateAndCanonicalizeExpectedInputLanguages(script_state->GetIsolate(),
                                                      options)) {
     return EmptyPromise();
   }

@@ -187,6 +187,8 @@ AIMetrics::LanguageModelInputType AIMetrics::ToLanguageModelInputType(
       return MetricsEnum::kToolCall;
     case V8Enum::kToolResponse:
       return MetricsEnum::kToolResponse;
+    case V8Enum::kThought:
+      return MetricsEnum::kThought;
   }
   NOTREACHED();
 }

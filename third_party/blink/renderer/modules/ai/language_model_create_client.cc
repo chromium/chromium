@@ -404,7 +404,8 @@ void LanguageModelCreateClient::Create(
       // Reject other non-text output types (currently unsupported).
       if (expected->type != mojom::blink::AILanguageModelPromptType::kText &&
           expected->type !=
-              mojom::blink::AILanguageModelPromptType::kToolCall) {
+              mojom::blink::AILanguageModelPromptType::kToolCall &&
+          expected->type != mojom::blink::AILanguageModelPromptType::kThought) {
         GetResolver()->Reject(DOMException::Create(
             kExceptionMessageUnableToCreateSession,
             DOMException::GetErrorName(DOMExceptionCode::kNotSupportedError)));

@@ -1942,6 +1942,9 @@ TEST_F(LanguageModelTest, CreateAvailabilityAndClonePreserveThinkingEffort) {
   auto* create_options = LanguageModelCreateOptions::Create();
   create_options->setThinkingEffort(V8LanguageModelThinkingEffort(
       V8LanguageModelThinkingEffort::Enum::kHigh));
+  auto* expected_output = LanguageModelExpected::Create();
+  expected_output->setType(V8LanguageModelMessageType::Enum::kThought);
+  create_options->setExpectedOutputs({expected_output});
   ScriptPromiseTester create_tester(
       script_state,
       LanguageModel::create(script_state, create_options, exception_state));
@@ -1950,6 +1953,10 @@ TEST_F(LanguageModelTest, CreateAvailabilityAndClonePreserveThinkingEffort) {
   ASSERT_TRUE(mock_ai_manager.last_create_options_);
   EXPECT_EQ(mock_ai_manager.last_create_options_->thinking_effort,
             mojom::blink::AILanguageModelThinkingEffort::kHigh);
+  ASSERT_TRUE(mock_ai_manager.last_create_options_->expected_outputs);
+  ASSERT_EQ(mock_ai_manager.last_create_options_->expected_outputs->size(), 1u);
+  EXPECT_EQ(mock_ai_manager.last_create_options_->expected_outputs->at(0)->type,
+            mojom::blink::AILanguageModelPromptType::kThought);
   LanguageModel* session = V8LanguageModel::ToWrappable(
       scope.GetIsolate(), create_tester.Value().V8Value());
   ASSERT_TRUE(session);
@@ -1978,6 +1985,26 @@ TEST_F(LanguageModelTest, CreateAvailabilityAndClonePreserveThinkingEffort) {
 
   scope.GetExecutionContext()->GetBrowserInterfaceBroker().SetBinderForTesting(
       mojom::blink::AIManager::Name_, {});
+}
+
+TEST_F(LanguageModelTest, RejectsExpectedThoughtsWhenThinkingModeDisabled) {
+  ScopedAIPromptAPIForTest scoped_prompt_api(true);
+  ScopedAIPromptAPIThinkingModeForTest scoped_thinking(false);
+  V8TestingScope scope;
+  auto* expected_output = LanguageModelExpected::Create();
+  expected_output->setType(V8LanguageModelMessageType::Enum::kThought);
+  auto* options = LanguageModelCreateOptions::Create();
+  options->setThinkingEffort(V8LanguageModelThinkingEffort::Enum::kLow);
+  options->setExpectedOutputs({expected_output});
+
+  DummyExceptionStateForTesting create_exception;
+  LanguageModel::create(scope.GetScriptState(), options, create_exception);
+  EXPECT_EQ(create_exception.CodeAs<ESErrorType>(), ESErrorType::kTypeError);
+  DummyExceptionStateForTesting availability_exception;
+  LanguageModel::availability(scope.GetScriptState(), options,
+                              availability_exception);
+  EXPECT_EQ(availability_exception.CodeAs<ESErrorType>(),
+            ESErrorType::kTypeError);
 }
 
 TEST_F(LanguageModelTest, WarnsOnceWhenThinkingUsesNonBalancedSampling) {

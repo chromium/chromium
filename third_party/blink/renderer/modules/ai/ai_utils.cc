@@ -229,6 +229,8 @@ mojom::blink::AILanguageModelPromptType ToMojoInputType(
       return mojom::blink::AILanguageModelPromptType::kToolCall;
     case V8LanguageModelMessageType::Enum::kToolResponse:
       return mojom::blink::AILanguageModelPromptType::kToolResponse;
+    case V8LanguageModelMessageType::Enum::kThought:
+      return mojom::blink::AILanguageModelPromptType::kThought;
   }
 }
 

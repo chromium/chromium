@@ -34,7 +34,7 @@ enum LanguageModelMessageRole { "system", "user", "assistant" };
 // LINT.ThenChange(//third_party/blink/renderer/modules/ai/ai_metrics.h:LanguageModelInputRole)
 
 // LINT.IfChange
-enum LanguageModelMessageType { "text", "image", "audio", "tool-call", "tool-response" };
+enum LanguageModelMessageType { "text", "image", "audio", "tool-call", "tool-response", "thought" };
 // LINT.ThenChange(//third_party/blink/renderer/modules/ai/ai_metrics.h:LanguageModelInputType)
 
 enum LanguageModelSamplingMode { "most-predictable", "predictable", "slightly-predictable", "balanced", "slightly-creative", "creative", "most-creative" };

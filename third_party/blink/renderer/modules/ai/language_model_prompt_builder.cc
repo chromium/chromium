@@ -7,6 +7,7 @@
 #include <variant>
 
 #include "base/feature_list.h"
+#include "base/notreached.h"
 #include "base/values.h"
 #include "media/base/audio_bus.h"
 #include "third_party/abseil-cpp/absl/functional/overload.h"
@@ -45,6 +46,7 @@
 #include "third_party/blink/renderer/modules/canvas/imagebitmap/image_bitmap_source_util.h"
 #include "third_party/blink/renderer/modules/webaudio/audio_buffer.h"
 #include "third_party/blink/renderer/platform/audio/audio_bus.h"
+#include "third_party/blink/renderer/platform/bindings/script_state.h"
 #include "third_party/blink/renderer/platform/bindings/script_wrappable.h"
 #include "third_party/blink/renderer/platform/heap/self_keep_alive.h"
 #include "third_party/blink/renderer/platform/mojo/heap_mojo_remote.h"
@@ -420,6 +422,12 @@ void LanguageModelPromptBuilder::OnPromptContentProcessed(
 
 void LanguageModelPromptBuilder::Build(const V8LanguageModelPrompt* input) {
   CHECK_EQ(processed_remaining_, 0);  // Prevent parallel Build() calls.
+  if (!script_state_->ContextIsValid()) {
+    Cleanup();
+    return;
+  }
+  // create() gets here from a Mojo callback, without a scope to make errors in.
+  ScriptState::Scope scope(script_state_);
   HeapVector<Member<LanguageModelMessage>> messages = NormalizePrompt(input);
   // NormalizePrompt ensures that the messages list is never empty.
   CHECK(!messages.empty());
@@ -462,6 +470,13 @@ void LanguageModelPromptBuilder::Build(const V8LanguageModelPrompt* input) {
         Reject(ScriptValue(
             isolate, V8ThrowException::CreateTypeError(
                          isolate, "Tool responses must use the user role.")));
+        return;
+      }
+      if (content_type == V8LanguageModelMessageType::Enum::kThought) {
+        v8::Isolate* isolate = script_state_->GetIsolate();
+        Reject(ScriptValue(isolate,
+                           V8ThrowException::CreateTypeError(
+                               isolate, "Thoughts cannot be used as input.")));
         return;
       }
       if (content_type == V8LanguageModelMessageType::Enum::kImage ||
@@ -652,6 +667,8 @@ void LanguageModelPromptBuilder::ProcessEntry(PendingEntry* pending_entry) {
       ProcessToolResponse(content_value, pending_entry);
       return;
     }
+    case V8LanguageModelMessageType::Enum::kThought:
+      NOTREACHED() << "Build() rejects thoughts.";
   }
 }
 
