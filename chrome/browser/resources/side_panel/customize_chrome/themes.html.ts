@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import {html} from '//resources/lit/v3_0/lit.rollup.js';
+import {html, nothing} from '//resources/lit/v3_0/lit.rollup.js';
 
 import type {ThemesElement} from './themes.js';
 
@@ -11,12 +11,17 @@ export function getHtml(this: ThemesElement) {
 <div class="sp-card">
   <sp-heading id="heading" @back-button-click="${this.onBackButtonClick_}"
       back-button-aria-label="$i18n{backButton}"
-      back-button-title="$i18n{backButton}"
-      ?hidden="${this.hideHeading}">
+      back-button-title="$i18n{backButton}" ?hidden="${this.hideHeading}">
     <h2 slot="heading">${this.header_}</h2>
   </sp-heading>
-  <div id="refreshDailyToggleContainer">
-    <div id="refreshDailyToggleTitle">$i18n{refreshDaily}</div>
+  <div id="refreshDailyToggleContainer"
+      @click="${this.refreshDailyRowClickable_ ?
+          this.onRefreshDailyToggleContainerClick_ :
+          nothing}">
+    <div id="refreshDailyToggleTitle"
+        aria-hidden="${this.refreshDailyRowClickable_ ? 'true' : nothing}">
+      $i18n{refreshDaily}
+    </div>
     <cr-toggle id="refreshDailyToggle" title="$i18n{refreshDaily}"
         ?checked="${this.isRefreshToggleChecked_}"
         @change="${this.onRefreshDailyToggleChange_}">

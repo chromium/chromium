@@ -201,10 +201,13 @@ customize-chrome-appearance {
    * (settings_item_default_padding) and of an item with a description
    * (settings_item_vertical_padding_multi_line), and the corner radius of
    * standalone toggle rows (settings_item_rounded_corner_radius_default). The
-   * border only shows in forced colors. */
+   * border only shows in forced colors. The hover tint is the same as on the
+   * rows of the Shortcuts and Cards lists. */
   --customize-chrome-list-item-background:
       var(--color-sys-surface-container-low);
   --customize-chrome-list-item-border: none;
+  --customize-chrome-list-item-hover-image: linear-gradient(
+      var(--cr-hover-background-color), var(--cr-hover-background-color));
   --customize-chrome-list-item-multi-line-padding-block: 12px;
   --customize-chrome-list-item-padding-block: 16px;
   --customize-chrome-list-item-radius: 16px;

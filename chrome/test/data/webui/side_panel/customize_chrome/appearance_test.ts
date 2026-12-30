@@ -12,13 +12,13 @@ import type {HoverButtonElement} from 'chrome://customize-chrome-side-panel.top-
 import type {ManagedDialogElement} from 'chrome://resources/cr_components/managed_dialog/managed_dialog.js';
 import type {CrA11yAnnouncerMessagesSentEvent} from 'chrome://resources/cr_elements/cr_a11y_announcer/cr_a11y_announcer.js';
 import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
-import {assertEquals, assertFalse, assertNotEquals, assertTrue} from 'chrome://webui-test/chai_assert.js';
+import {assertDeepEquals, assertEquals, assertFalse, assertNotEquals, assertTrue} from 'chrome://webui-test/chai_assert.js';
 import type {MetricsTracker} from 'chrome://webui-test/metrics_test_support.js';
 import {fakeMetricsPrivate} from 'chrome://webui-test/metrics_test_support.js';
 import type {TestMock} from 'chrome://webui-test/test_mock.js';
 import {eventToPromise, microtasksFinished} from 'chrome://webui-test/test_util.js';
 
-import {$$, assertNotStyle, assertStyle, createBackgroundImage, createTheme, createThirdPartyThemeInfo, installMock} from './test_support.js';
+import {$$, assertNotStyle, assertStyle, createBackgroundImage, createTheme, createThirdPartyThemeInfo, dragToggle, installMock} from './test_support.js';
 
 const newTabPageTypes = [
   NewTabPageType.kFirstPartyWebUI,
@@ -470,6 +470,42 @@ suite('AppearanceTest', () => {
       await callbackRouterRemote.$.flushForTesting();
 
       assertTrue(appearanceElement.$.followThemeToggle.hidden);
+    });
+  });
+
+  test('clicking follow theme title does not toggle by default', async () => {
+    const title =
+        $$<HTMLElement>(appearanceElement, '#followThemeToggleTitle')!;
+    assertFalse(title.hasAttribute('aria-hidden'));
+
+    title.click();
+    await microtasksFinished();
+    assertEquals(0, handler.getCallCount('setFollowDeviceTheme'));
+  });
+
+  suite('ThemeToggleRowsClickable', () => {
+    suiteSetup(() => {
+      loadTimeData.overrideValues({themeToggleRowsClickable: true});
+    });
+
+    suiteTeardown(() => {
+      loadTimeData.overrideValues({themeToggleRowsClickable: false});
+    });
+
+    test('clicking anywhere in follow theme row toggles it', async () => {
+      const title =
+          $$<HTMLElement>(appearanceElement, '#followThemeToggleTitle')!;
+      assertEquals('true', title.getAttribute('aria-hidden'));
+
+      title.click();
+      // cr-toggle ignores click() after a drag, so the row must not rely on it.
+      await dragToggle(appearanceElement.$.followThemeToggleControl);
+      title.click();
+      appearanceElement.$.followThemeToggle.click();
+      await microtasksFinished();
+      assertDeepEquals(
+          [true, false, true, false], handler.getArgs('setFollowDeviceTheme'));
+      assertFalse(appearanceElement.$.followThemeToggleControl.checked);
     });
   });
 

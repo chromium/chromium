@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import {html} from '//resources/lit/v3_0/lit.rollup.js';
+import {html, nothing} from '//resources/lit/v3_0/lit.rollup.js';
 
 import type {AppearanceElement} from './appearance.js';
 
@@ -62,8 +62,14 @@ ${this.showManagedButton_ ? html`
 </cr-theme-color-picker>
 <hr class="sp-hr" ?hidden="${!this.showBottomDivider_}">
 <div id="followThemeToggle" class="sp-card-content"
+    @click="${this.followThemeRowClickable_ ?
+        this.onFollowThemeToggleClick_ :
+        nothing}"
     ?hidden="${!this.showDeviceThemeToggle_}">
-  <div id="followThemeToggleTitle">$i18n{followThemeToggle}</div>
+  <div id="followThemeToggleTitle"
+      aria-hidden="${this.followThemeRowClickable_ ? 'true' : nothing}">
+    $i18n{followThemeToggle}
+  </div>
   <cr-toggle id="followThemeToggleControl" title="$i18n{followThemeToggle}"
       ?checked="${!!this.theme_ && this.theme_.followDeviceTheme}"
       @change="${this.onFollowThemeToggleChange_}">

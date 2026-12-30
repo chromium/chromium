@@ -101,13 +101,22 @@ customize-chrome-check-mark-wrapper[checked] .image-container {
  * corners are 12px in the AL spec, like those of the tiles. */
 :host-context([customize-chrome-refresh]) {
   #refreshDailyToggleContainer {
+    -webkit-tap-highlight-color: transparent;
     align-items: center;
     background-color: var(--customize-chrome-list-item-background);
     border: var(--customize-chrome-list-item-border);
     border-radius: 12px;
+    cursor: pointer;
     gap: 16px;
     margin-inline: var(--sp-card-inline-padding);
     padding-block: var(--customize-chrome-list-item-padding-block);
+  }
+
+  /* Tints the container instead of replacing its color. Forced colors strip the
+   * tint, so a thicker border shows the hover there (see app.css). */
+  #refreshDailyToggleContainer:hover {
+    background-image: var(--customize-chrome-list-item-hover-image);
+    outline: var(--customize-chrome-list-item-border);
   }
 
   /* Clank's TextLarge; single-line row height is 56dp with 16px padding. */

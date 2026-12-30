@@ -110,6 +110,10 @@ export class AppearanceElement extends AppearanceElementBase {
       loadTimeData.getBoolean('footerEnabled');
   protected readonly customizeChromeRefreshEnabled_: boolean =
       loadTimeData.getString('customizeChromeRefresh') !== '';
+  // Whether clicking anywhere in the "Follow device colors" row toggles it.
+  // Screen readers then skip its title, which is also the name of the toggle.
+  protected readonly followThemeRowClickable_: boolean =
+      loadTimeData.getBoolean('themeToggleRowsClickable');
   private accessor newTabPageType_: NewTabPageType =
       NewTabPageType.kFirstPartyWebUI;
   protected accessor showEditTheme_: boolean = true;
@@ -331,6 +335,13 @@ export class AppearanceElement extends AppearanceElementBase {
 
   protected onFollowThemeToggleChange_(e: CustomEvent<boolean>) {
     this.apiProxy_.handler.setFollowDeviceTheme(e.detail);
+  }
+
+  // Does not call click() on the toggle, which ignores it after a drag.
+  protected onFollowThemeToggleClick_() {
+    const toggle = this.$.followThemeToggleControl;
+    toggle.checked = !toggle.checked;
+    this.apiProxy_.handler.setFollowDeviceTheme(toggle.checked);
   }
 
   protected onManagedDialogClose_() {

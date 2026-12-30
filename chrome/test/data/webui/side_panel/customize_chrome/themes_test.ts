@@ -18,7 +18,7 @@ import {fakeMetricsPrivate} from 'chrome://webui-test/metrics_test_support.js';
 import type {TestMock} from 'chrome://webui-test/test_mock.js';
 import {eventToPromise, isVisible, microtasksFinished} from 'chrome://webui-test/test_util.js';
 
-import {$$, assertStyle, createBackgroundImage, createTheme, installMock} from './test_support.js';
+import {$$, assertStyle, createBackgroundImage, createTheme, dragToggle, installMock} from './test_support.js';
 
 function createTestCollection(name: string): BackgroundCollection {
   const testCollection: BackgroundCollection = {
@@ -478,6 +478,43 @@ suite('ThemesTest', () => {
           0,
           metrics.count(
               'NewTabPage.BackgroundService.Images.Headers.ErrorDetected'));
+    });
+  });
+
+  test('clicking refresh daily title does not toggle by default', async () => {
+    await setCollection('test_collection', 2);
+    const title = $$<HTMLElement>(themesElement, '#refreshDailyToggleTitle')!;
+    assertFalse(title.hasAttribute('aria-hidden'));
+
+    title.click();
+    await microtasksFinished();
+    assertEquals(0, handler.getCallCount('setDailyRefreshCollectionId'));
+  });
+
+  suite('ThemeToggleRowsClickable', () => {
+    suiteSetup(() => {
+      loadTimeData.overrideValues({themeToggleRowsClickable: true});
+    });
+
+    suiteTeardown(() => {
+      loadTimeData.overrideValues({themeToggleRowsClickable: false});
+    });
+
+    test('clicking anywhere in refresh daily row toggles it', async () => {
+      await setCollection('test_collection', 2);
+      const id = themesElement.selectedCollection!.id;
+      const title = $$<HTMLElement>(themesElement, '#refreshDailyToggleTitle')!;
+      assertEquals('true', title.getAttribute('aria-hidden'));
+
+      title.click();
+      // cr-toggle ignores click() after a drag, so the row must not rely on it.
+      await dragToggle(themesElement.$.refreshDailyToggle);
+      title.click();
+      $$<HTMLElement>(themesElement, '#refreshDailyToggleContainer')!.click();
+      await microtasksFinished();
+      assertDeepEquals(
+          [id, '', id, ''], handler.getArgs('setDailyRefreshCollectionId'));
+      assertFalse(themesElement.$.refreshDailyToggle.checked);
     });
   });
 });

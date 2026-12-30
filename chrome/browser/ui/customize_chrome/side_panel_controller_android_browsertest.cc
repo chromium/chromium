@@ -1266,6 +1266,9 @@ IN_PROC_BROWSER_TEST_P(CustomizeChromeRefreshAndroidBrowserTest,
       // With the refresh, toggle row titles use Clank's TextLarge and the
       // Cards row's description uses TextMedium; without it, they keep default
       // styles. cards_test.ts covers the Cards item labels on desktop.
+      // "Follow device colors" is also clickable as a whole only with the
+      // refresh, which hides its title from screen readers. appearance_test.ts
+      // covers the clicks.
       SCOPED_TRACE("toggle_rows");
       const std::string title =
           refresh_enabled() ? "16px 400 24px" : "12px 500 16px";
@@ -1286,10 +1289,13 @@ IN_PROC_BROWSER_TEST_P(CustomizeChromeRefreshAndroidBrowserTest,
                 const cardsLabel =
                     cards.shadowRoot.querySelector('#showToggleTitle');
                 await cardsLabel.updateComplete;
+                const followThemeTitle =
+                    root.querySelector('customize-chrome-appearance')
+                        .shadowRoot.querySelector('#followThemeToggleTitle');
                 return {
-                  appearance: font(
-                      root.querySelector('customize-chrome-appearance')
-                          .shadowRoot.querySelector('#followThemeToggleTitle')),
+                  appearance: font(followThemeTitle),
+                  followThemeRowClickable:
+                      followThemeTitle.ariaHidden === 'true',
                   shortcuts: font(
                       root.querySelector('customize-chrome-shortcuts')
                           .shadowRoot.querySelector('#showTitle')),
@@ -1304,6 +1310,7 @@ IN_PROC_BROWSER_TEST_P(CustomizeChromeRefreshAndroidBrowserTest,
                   base::test::DictionaryHasValues(
                       base::DictValue()
                           .Set("appearance", title)
+                          .Set("followThemeRowClickable", refresh_enabled())
                           .Set("shortcuts", title)
                           .Set("cardsTitle", title)
                           .Set("cardsDescription", cards_description)

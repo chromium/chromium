@@ -75,6 +75,10 @@ export class ThemesElement extends ThemesElementBase {
   protected accessor header_: string = '';
   private readonly imageErrorDetectionEnabled_: boolean =
       loadTimeData.getBoolean('imageErrorDetectionEnabled');
+  // Whether clicking anywhere in the "Refresh daily" row toggles it. Screen
+  // readers then skip its title, which is also the name of the toggle.
+  protected readonly refreshDailyRowClickable_: boolean =
+      loadTimeData.getBoolean('themeToggleRowsClickable');
   protected accessor isRefreshToggleChecked_: boolean = false;
   private accessor theme_: Theme|undefined;
   protected accessor themes_: CollectionImage[] = [];
@@ -225,9 +229,20 @@ export class ThemesElement extends ThemesElementBase {
         this.selectedCollection.id === this.theme_.backgroundImage.collectionId;
   }
 
-  protected onRefreshDailyToggleChange_(e: CustomEvent<boolean>) {
+  private setRefreshDaily_(enabled: boolean) {
     this.apiProxy_.handler.setDailyRefreshCollectionId(
-        e.detail ? this.selectedCollection!.id : '');
+        enabled ? this.selectedCollection!.id : '');
+  }
+
+  protected onRefreshDailyToggleChange_(e: CustomEvent<boolean>) {
+    this.setRefreshDaily_(e.detail);
+  }
+
+  // Does not call click() on the toggle, which ignores it after a drag.
+  protected onRefreshDailyToggleContainerClick_() {
+    const toggle = this.$.refreshDailyToggle;
+    toggle.checked = !toggle.checked;
+    this.setRefreshDaily_(toggle.checked);
   }
 
   protected isThemeSelected_(url: string): boolean {

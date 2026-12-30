@@ -381,6 +381,12 @@ CustomizeChromeUI::CustomizeChromeUI(content::WebUI* web_ui)
   source->AddBoolean("wallpaperSearchEnabled", wallpaper_search_enabled);
   source->AddBoolean("toolbarCustomizationEnabled", !BUILDFLAG(IS_ANDROID));
   source->AddBoolean("sidePanelHeaderEnabled", IsSidePanelHeaderEnabled());
+  // Whether clicking anywhere in the "Follow device colors" and "Refresh daily"
+  // rows toggles them, as in Clank's lists.
+  source->AddBoolean(
+      "themeToggleRowsClickable",
+      base::FeatureList::IsEnabled(ntp_features::kCustomizeChromeRefresh) &&
+          BUILDFLAG(IS_ANDROID));
   // Chrome Web Store themes are extension themes, which aren't supported on
   // Android.
   source->AddBoolean("chromeWebStoreThemesEnabled", !BUILDFLAG(IS_ANDROID));

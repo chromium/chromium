@@ -3,8 +3,10 @@
 // found in the LICENSE file.
 
 import type {BackgroundImage, Theme, ThirdPartyThemeInfo} from 'chrome://customize-chrome-side-panel.top-chrome/customize_chrome.mojom-webui.js';
+import type {CrToggleElement} from 'chrome://resources/cr_elements/cr_toggle/cr_toggle.js';
 import {assertEquals, assertNotEquals} from 'chrome://webui-test/chai_assert.js';
 import {TestMock} from 'chrome://webui-test/test_mock.js';
+import {microtasksFinished} from 'chrome://webui-test/test_util.js';
 
 type Constructor<T> = new (...args: any[]) => T;
 type Installer<T> = (instance: T) => void;
@@ -74,4 +76,18 @@ export function capture(
   const capture = {received: false};
   target.addEventListener(event, () => capture.received = true);
   return capture;
+}
+
+/**
+ * Drags |toggle| to its other state with the mouse, which also clicks it at the
+ * end.
+ */
+export async function dragToggle(toggle: CrToggleElement) {
+  const clientX = toggle.checked ? -10 : 10;
+  toggle.dispatchEvent(new PointerEvent('pointerdown', {pointerId: 1}));
+  toggle.dispatchEvent(
+      new PointerEvent('pointermove', {pointerId: 1, clientX}));
+  toggle.dispatchEvent(new PointerEvent('pointerup', {pointerId: 1, clientX}));
+  toggle.click();
+  await microtasksFinished();
 }
