@@ -8668,10 +8668,10 @@ Keep your key file in a safe place. You will need it to create new versions of y
         See more tabs
       </message>
       <message name="IDS_NTP_MODULES_TAB_RESUMPTION_ZERO_STATE_TITLE" desc="Primary text shown in the zero state of the tab resumption module on the New Tab Page when there are no recent tabs to display.">
-        No recent tabs yet
+        No tabs from your other devices
       </message>
       <message name="IDS_NTP_MODULES_TAB_RESUMPTION_ZERO_STATE_TEXT" desc="Secondary text shown in the zero state of the tab resumption module on the New Tab Page when there are no recent tabs to display.">
-        Tabs you recently visited across your devices show up here
+        Tabs you open on your phone or another computer show up here.
       </message>
       <message name="IDS_NTP_MODULES_TAB_RESUMPTION_SEE_ALL_TABS" desc="Text of the footer link in the tab resumption widget on the New Tab Page that opens the list of tabs from other devices.">
         See all tabs

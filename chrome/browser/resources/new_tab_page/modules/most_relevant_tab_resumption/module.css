@@ -469,34 +469,55 @@ cr-icon-button {
   border-radius: var(--ntp-module-item-border-radius, 16px);
   box-sizing: border-box;
   display: flex;
-  flex: none;
-  gap: 10px;
-  height: 60px;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 4px;
+  justify-content: center;
+  min-height: 0;
   overflow: hidden;
-  padding: 12px;
+  padding: 24px;
+  text-align: center;
+  width: 100%;
+}
+
+#zeroStateIconContainer {
+  align-items: center;
+  display: flex;
+  flex-shrink: 0;
+  height: 56px;
+  justify-content: center;
+  margin-block-end: 12px;
+  position: relative;
+  width: 56px;
+}
+
+#zeroStateIconBackground {
+  color: var(--color-new-tab-page-module-background);
+  height: 100%;
+  position: absolute;
   width: 100%;
 }
 
 #zeroStateIcon {
-  --iron-icon-height: 20px;
-  --iron-icon-width: 20px;
   color: var(--color-new-tab-page-secondary-foreground);
+  height: 16px;
+  width: 16px;
 }
 
-#zeroState .url-visit-title {
-  font-size: 13px;
+#zeroStateHeading {
+  color: var(--color-new-tab-page-primary-foreground);
+  font-size: 16px;
   font-weight: 500;
-  line-height: 20px;
+  line-height: 24px;
+  margin: 0;
 }
 
-#zeroState .url-visit-description {
+#zeroStateDescription {
   color: var(--color-new-tab-page-secondary-foreground);
-  display: block;
-  font-size: 11px;
-  line-height: 16px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 18px;
+  margin: 0;
 }
 
 :host([widget-platform-enabled]) #seeMoreButtonContainer {
@@ -538,7 +559,14 @@ cr-icon-button {
 }
 
 @media (forced-colors: active) {
-  :host([widget-platform-enabled]) #zeroState,
+  :host([widget-platform-enabled]) #zeroState {
+    border: var(--cr-border-hcm);
+  }
+
+  #zeroStateIconBackground {
+    display: none;
+  }
+
   :host([widget-platform-enabled]) .hero-visit,
   :host([widget-platform-enabled]) .widget-row {
     outline: var(--cr-border-hcm);

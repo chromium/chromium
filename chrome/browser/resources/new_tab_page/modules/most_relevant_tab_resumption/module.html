@@ -22,18 +22,17 @@ import {nothing} from 'chrome://resources/lit/v3_0/lit.rollup.js';
     ` : html`${this.widgetPlatformEnabled_ ? html`
       ${this.urlVisits.length === 0 ? html`
         <div id="zeroState">
-          <div class="hero-icon-container">
-            <cr-icon id="zeroStateIcon" icon="cr:history" aria-hidden="true">
+          <div id="zeroStateIconContainer" aria-hidden="true">
+            <cr-icon id="zeroStateIconBackground" icon="modules:cookie">
             </cr-icon>
+            <cr-icon id="zeroStateIcon" icon="cr:devices"></cr-icon>
           </div>
-          <div class="hero-info">
-            <div class="url-visit-title">
-              ${this.i18n('modulesTabResumptionZeroStateTitle')}
-            </div>
-            <div class="url-visit-description">
-              ${this.i18n('modulesTabResumptionZeroStateText')}
-            </div>
-          </div>
+          <p id="zeroStateHeading">
+            ${this.i18n('modulesTabResumptionZeroStateTitle')}
+          </p>
+          <p id="zeroStateDescription">
+            ${this.i18n('modulesTabResumptionZeroStateText')}
+          </p>
         </div>
       ` : html`
         <a id="heroVisit" class="url-visit hero-visit"

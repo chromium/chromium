@@ -7,7 +7,7 @@ import {mostRelevantTabResumptionDescriptor, MostRelevantTabResumptionProxyImpl}
 import type {URLVisit} from 'chrome://new-tab-page/new_tab_page.js';
 import {$$, DecorationType, FormFactor, ScoredURLUserAction, TabResumptionPageHandlerRemote as PageHandlerRemote, VisitSource} from 'chrome://new-tab-page/new_tab_page.js';
 import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
-import {assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
+import {assertEquals, assertFalse, assertNear, assertTrue} from 'chrome://webui-test/chai_assert.js';
 import type {MetricsTracker} from 'chrome://webui-test/metrics_test_support.js';
 import {fakeMetricsPrivate} from 'chrome://webui-test/metrics_test_support.js';
 import type {TestMock} from 'chrome://webui-test/test_mock.js';
@@ -270,9 +270,9 @@ suite('NewTabPageModulesMostRelevantTabResumptionModuleTest', () => {
       loadTimeData.overrideValues({
         isSignedIn: true,
         widgetPlatformEnabled: true,
-        modulesTabResumptionZeroStateTitle: 'No recent tabs yet',
+        modulesTabResumptionZeroStateTitle: 'No tabs from your other devices',
         modulesTabResumptionZeroStateText:
-            'Tabs you recently visited across your devices show up here',
+            'Tabs you open on your phone or another computer show up here.',
         modulesTabResumptionSeeAllTabs: 'See all tabs',
         modulesTabResumptionEarlierToday: 'Earlier today',
         modulesTabResumptionWidgetMoreCount: '$1 more',
@@ -300,21 +300,73 @@ suite('NewTabPageModulesMostRelevantTabResumptionModuleTest', () => {
     });
 
     test('Renders zero state when there are no visits', async () => {
-      const moduleElement = await initializeModule([]);
-
+      const container = document.createElement('div');
+      container.style.height = '328px';
+      container.style.width = '280px';
+      document.body.append(container);
+      handler.setPromiseResolveFor('getURLVisits', {urlVisits: []});
+      const moduleElement =
+          await mostRelevantTabResumptionDescriptor.initialize(0) as
+          MostRelevantTabResumptionModuleElement;
       assertTrue(!!moduleElement);
-      const zeroState = $$(moduleElement, '#zeroState');
-      assertTrue(!!zeroState);
-      assertEquals(
-          'No recent tabs yet',
-          zeroState.querySelector('.url-visit-title')!.textContent.trim());
-      assertEquals(
-          'Tabs you recently visited across your devices show up here',
-          zeroState.querySelector(
-                       '.url-visit-description')!.textContent.trim());
+      container.append(moduleElement);
+      await microtasksFinished();
+
       assertEquals(
           0, moduleElement.shadowRoot.querySelectorAll('a.url-visit').length);
       assertEquals(0, handler.getCallCount('recordAction'));
+
+      const urlVisitsList = $$<HTMLElement>(moduleElement, '#urlVisitsList');
+      assertTrue(!!urlVisitsList);
+
+      const zeroState = $$<HTMLElement>(moduleElement, '#zeroState');
+      assertTrue(!!zeroState);
+
+      const iconContainer =
+          zeroState.querySelector<HTMLElement>('#zeroStateIconContainer');
+      assertTrue(!!iconContainer);
+      assertEquals('true', iconContainer.getAttribute('aria-hidden'));
+
+      const iconBackground =
+          iconContainer.querySelector('#zeroStateIconBackground');
+      assertTrue(!!iconBackground);
+      assertEquals('modules:cookie', iconBackground.getAttribute('icon'));
+
+      const icon = iconContainer.querySelector('#zeroStateIcon');
+      assertTrue(!!icon);
+      assertEquals('cr:devices', icon.getAttribute('icon'));
+
+      const heading = zeroState.querySelector<HTMLElement>('#zeroStateHeading');
+      assertTrue(!!heading);
+      assertEquals(
+          'No tabs from your other devices', heading.textContent.trim());
+
+      const description =
+          zeroState.querySelector<HTMLElement>('#zeroStateDescription');
+      assertTrue(!!description);
+      assertEquals(
+          'Tabs you open on your phone or another computer show up here.',
+          description.textContent.trim());
+      assertEquals('normal', getComputedStyle(description).whiteSpace);
+
+      const urlVisitsListRect = urlVisitsList.getBoundingClientRect();
+      const zeroStateRect = zeroState.getBoundingClientRect();
+      const iconRect = iconContainer.getBoundingClientRect();
+      const descriptionRect = description.getBoundingClientRect();
+      assertNear(urlVisitsListRect.height, zeroStateRect.height, 1);
+      assertNear(
+          (zeroStateRect.left + zeroStateRect.right) / 2,
+          (iconRect.left + iconRect.right) / 2, 1);
+      assertNear(
+          (zeroStateRect.top + zeroStateRect.bottom) / 2,
+          (iconRect.top + descriptionRect.bottom) / 2, 1);
+
+      const seeMoreContainer =
+          $$<HTMLElement>(moduleElement, '#seeMoreButtonContainer');
+      assertTrue(!!seeMoreContainer);
+      const seeMoreRect = seeMoreContainer.getBoundingClientRect();
+      assertNear(
+          moduleElement.getBoundingClientRect().bottom, seeMoreRect.bottom, 1);
     });
 
     test('Dismissing the last visit shows zero state', async () => {
