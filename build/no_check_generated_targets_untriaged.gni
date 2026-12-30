@@ -384,6 +384,7 @@ no_check_generated_targets_untriaged = [
   "//media/capture:capture_unittests__library__jni_registration_source_set",
   "//media/cast:cast_unittests__library__jni_registration_source_set",
   "//media/cdm:aes_decryptor_fuzztests__library__jni_registration_source_set",
+  "//media/filters:frame_processor_ops_fuzztests__library__jni_registration_source_set",
   "//media/formats:ac3_util_fuzzer__library__jni_registration_source_set",
   "//media/gpu/test:video_decode_accelerator_perf_tests__library__jni_registration_source_set",
   "//media/gpu/test:video_decode_accelerator_tests__library__jni_registration_source_set",
