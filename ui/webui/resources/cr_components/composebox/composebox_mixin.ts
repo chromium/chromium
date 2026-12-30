@@ -385,6 +385,12 @@ export const ComposeboxEmbedderMixin =
         private readonly pendingDelayedTabRequests_: Set<object> = new Set();
         private smartComposeAnnounceTimeout_: number|null = null;
         private pendingAimEntryFocus_: boolean = false;
+        // Holds the `ComposeboxState` created by `handleFuseboxAction()` when
+        // dynamic AIM fulfillment is enabled, until `updated()` consumes it.
+        // Matching by reference lets `applyState_()` preserve the active model
+        // and AI Mode instead of resetting `kUnspecified` to SRP
+        // (`will_fulfill_in_aim = false`).
+        private preserveModelForState_: ComposeboxState|null = null;
         // Incremented on `onInputStateChanged` pushes and disconnect so late
         // `getInputState()` pulls cannot overwrite newer state or cross
         // reconnect boundaries.
@@ -506,6 +512,7 @@ export const ComposeboxEmbedderMixin =
           this.connectionGeneration_++;
           this.inputStateVersion_++;
           this.lastAppliedInputStatePullId_ = 0;
+          this.preserveModelForState_ = null;
           this.getSearchboxHandler().notifySessionAbandoned();
 
           for (const id of this.searchboxListenerIds) {
@@ -731,8 +738,13 @@ export const ComposeboxEmbedderMixin =
               }, 1000);
             }
           }
-          if (changedPrivateProperties.has('state') && this.state) {
-            this.updateState(this.state);
+          if (changedPrivateProperties.has('state')) {
+            const preserveModel =
+                !!this.state && this.state === this.preserveModelForState_;
+            this.preserveModelForState_ = null;
+            if (this.state) {
+              this.applyState_(this.state, preserveModel);
+            }
           }
           if (this.pendingAimEntryFocus_ &&
               changedProperties.get('willFulfillInAim') === false &&
@@ -1816,6 +1828,8 @@ export const ComposeboxEmbedderMixin =
             smartTabSharingActive: false,
             // </if>
           };
+          this.preserveModelForState_ =
+              this.dynamicAimFulfillmentEnabled ? fuseboxActionState : null;
           this.state = fuseboxActionState;
 
           if (action?.preselectedInputSource) {
@@ -1865,6 +1879,11 @@ export const ComposeboxEmbedderMixin =
         }
 
         async updateState(state: Partial<ComposeboxState>) {
+          await this.applyState_(state, /*preserveModel=*/ false);
+        }
+
+        private async applyState_(
+            state: Partial<ComposeboxState>, preserveModel: boolean) {
           if (!this.inputState) {
             // Block submission across the `getInputState()` await when the
             // state carries delayed tabs; their own guards start only below.
@@ -1883,7 +1902,7 @@ export const ComposeboxEmbedderMixin =
               const pullId = ++this.nextInputStatePullId_;
               const inputStateResponse =
                   await this.getSearchboxHandler().getInputState();
-              // Check if disconnected or a newer updateState is running and we
+              // Check if disconnected or a newer applyState_ is running and we
               // can quit.
               if (!this.isConnected ||
                   connectionGeneration !== this.connectionGeneration_ ||
@@ -1955,7 +1974,7 @@ export const ComposeboxEmbedderMixin =
 
           if (model === ModelMode.kUnspecified && state.enterAimMode) {
             this.enterAimMode_();
-          } else {
+          } else if (model !== ModelMode.kUnspecified || !preserveModel) {
             if (model === ModelMode.kUnspecified) {
               model = this.getDefaultModel_();
             }
@@ -2781,6 +2800,7 @@ export const ComposeboxEmbedderMixin =
          */
         resetSession() {
           this.pendingAimEntryFocus_ = false;
+          this.preserveModelForState_ = null;
           // <if expr="not is_android">
           const wasSubmitting = this.submitting;
           // </if>

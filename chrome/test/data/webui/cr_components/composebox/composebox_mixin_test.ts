@@ -1010,6 +1010,177 @@ suite('ComposeboxMixinTest', () => {
     }
   });
 
+  test(
+      'kPaste suggestion skips setActiveModelMode when no model is ' +
+          'preselected under dynamic AIM fulfillment',
+      async () => {
+        element.suggestionFuseboxActionsEnabled = true;
+        element.dynamicAimFulfillmentEnabled = true;
+        element.onInputStateChanged(new MockInputState({
+          allowedModels: [ModelMode.kGeminiRegular, ModelMode.kGeminiPro],
+          activeModel: ModelMode.kGeminiPro,
+          willFulfillInAim: true,
+        }));
+        await element.updateComplete;
+        searchboxHandler.resetResolver('setActiveModelMode');
+
+        await showFuseboxMatches(
+            createFuseboxActionRequest({
+              queryActionOverride: QueryActionOverride.kPaste,
+              preselectedModel: ModelMode.kUnspecified,
+            }).fuseboxAction,
+            '', 'canned aim prompt');
+        const matches =
+            element.getDropdownElement().shadowRoot.querySelectorAll(
+                'cr-composebox-match');
+        matches[1]!.click();
+        await microtasksFinished();
+        await element.updateComplete;
+
+        assertEquals('canned aim prompt', element.input);
+        assertEquals(0, searchboxHandler.getCallCount('setActiveModelMode'));
+      });
+
+  test(
+      'kHint suggestion skips setActiveModelMode when no model is ' +
+          'preselected under dynamic AIM fulfillment',
+      async () => {
+        element.suggestionFuseboxActionsEnabled = true;
+        element.dynamicAimFulfillmentEnabled = true;
+        element.onInputStateChanged(new MockInputState({
+          allowedModels: [],
+          activeModel: ModelMode.kUnspecified,
+          willFulfillInAim: true,
+        }));
+        await element.updateComplete;
+        searchboxHandler.resetResolver('setActiveModelMode');
+
+        await showFuseboxMatches(
+            createFuseboxActionRequest({
+              queryActionOverride: QueryActionOverride.kHint,
+              preselectedModel: ModelMode.kUnspecified,
+            }).fuseboxAction,
+            '', 'hint prompt');
+        element.getDropdownElement().selectIndex(1);
+        await microtasksFinished();
+        element.getInputElement().dispatchEvent(new KeyboardEvent('keydown', {
+          key: 'Enter',
+          bubbles: true,
+          composed: true,
+        }));
+        await microtasksFinished();
+        await element.updateComplete;
+
+        assertEquals(0, searchboxHandler.getCallCount('setActiveModelMode'));
+      });
+
+  test(
+      'suggestion fusebox action applies explicit preselectedModel under ' +
+          'dynamic AIM fulfillment',
+      async () => {
+        element.suggestionFuseboxActionsEnabled = true;
+        element.dynamicAimFulfillmentEnabled = true;
+        element.onInputStateChanged(new MockInputState({
+          allowedModels: [ModelMode.kGeminiRegular, ModelMode.kGeminiPro],
+          activeModel: ModelMode.kGeminiRegular,
+          willFulfillInAim: true,
+        }));
+        await element.updateComplete;
+        searchboxHandler.resetResolver('setActiveModelMode');
+
+        await showFuseboxMatches(
+            createFuseboxActionRequest({
+              queryActionOverride: QueryActionOverride.kPaste,
+              preselectedModel: ModelMode.kGeminiPro,
+            }).fuseboxAction,
+            '', 'pro prompt');
+        const matches =
+            element.getDropdownElement().shadowRoot.querySelectorAll(
+                'cr-composebox-match');
+        matches[1]!.click();
+        await microtasksFinished();
+        await element.updateComplete;
+
+        assertEquals(1, searchboxHandler.getCallCount('setActiveModelMode'));
+        assertEquals(
+            ModelMode.kGeminiPro,
+            searchboxHandler.getArgs('setActiveModelMode')[0][0]);
+      });
+
+  test(
+      'suggestion fusebox action keeps default-model behavior when dynamic ' +
+          'AIM fulfillment is disabled',
+      async () => {
+        element.suggestionFuseboxActionsEnabled = true;
+        element.dynamicAimFulfillmentEnabled = false;
+        element.onInputStateChanged(new MockInputState({
+          allowedModels: [ModelMode.kGeminiRegular, ModelMode.kGeminiPro],
+          activeModel: ModelMode.kGeminiPro,
+          willFulfillInAim: true,
+        }));
+        await element.updateComplete;
+        searchboxHandler.resetResolver('setActiveModelMode');
+
+        await showFuseboxMatches(
+            createFuseboxActionRequest({
+              queryActionOverride: QueryActionOverride.kPaste,
+              preselectedModel: ModelMode.kUnspecified,
+            }).fuseboxAction,
+            '', 'non dynamic prompt');
+        const matches =
+            element.getDropdownElement().shadowRoot.querySelectorAll(
+                'cr-composebox-match');
+        matches[1]!.click();
+        await microtasksFinished();
+        await element.updateComplete;
+
+        assertEquals('non dynamic prompt', element.input);
+        assertEquals(1, searchboxHandler.getCallCount('setActiveModelMode'));
+        assertEquals(
+            ModelMode.kGeminiRegular,
+            searchboxHandler.getArgs('setActiveModelMode')[0][0]);
+      });
+
+  test(
+      'overwriting or clearing state before update does not preserve model ' +
+          'from handleFuseboxAction',
+      async () => {
+        element.dynamicAimFulfillmentEnabled = true;
+        element.onInputStateChanged(new MockInputState({
+          allowedModels: [ModelMode.kGeminiRegular, ModelMode.kGeminiPro],
+          activeModel: ModelMode.kGeminiPro,
+          willFulfillInAim: true,
+        }));
+        await element.updateComplete;
+        searchboxHandler.resetResolver('setActiveModelMode');
+
+        void element.handleFuseboxAction(createFuseboxActionRequest({
+          queryActionOverride: QueryActionOverride.kPaste,
+          preselectedModel: ModelMode.kUnspecified,
+        }));
+        element.state = null;
+        await element.updateComplete;
+        assertEquals(0, searchboxHandler.getCallCount('setActiveModelMode'));
+
+        // A subsequent external state assignment still resets the model.
+        element.state = {
+          text: '',
+          files: [],
+          mode: ToolMode.kUnspecified,
+          model: ModelMode.kUnspecified,
+          // <if expr="not is_android">
+          smartTabSharingActive: false,
+          // </if>
+        };
+        await microtasksFinished();
+        await element.updateComplete;
+
+        assertEquals(1, searchboxHandler.getCallCount('setActiveModelMode'));
+        assertEquals(
+            ModelMode.kUnspecified,
+            searchboxHandler.getArgs('setActiveModelMode')[0][0]);
+      });
+
   test('kHint matches keep the typed input with zero suggest', async () => {
     element.showZps = true;
     const typedInput = 'typed input';
