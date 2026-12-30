@@ -195,17 +195,28 @@ public class StartupLoadingMetricsTest {
         int coldStartFirstCommit4Samples =
                 RecordHistogram.getHistogramTotalCountForTesting(
                         FIRST_COMMIT_COLD_HISTOGRAM3 + histogramSuffix);
-        Assert.assertTrue(coldStartFirstCommit4Samples < 2);
-
         int coldStartFirstContentfulPaintSamples =
                 RecordHistogram.getHistogramTotalCountForTesting(
                         FIRST_CONTENTFUL_PAINT_HISTOGRAM3 + histogramSuffix);
-        Assert.assertTrue(coldStartFirstContentfulPaintSamples < 2);
-
         int timeToStartupFcpOrPaintPreviewSamples =
                 RecordHistogram.getHistogramTotalCountForTesting(
                         TIME_TO_STARTUP_FCP_OR_PAINT_PREVIEW_HISTOGRAM);
-        Assert.assertTrue(timeToStartupFcpOrPaintPreviewSamples < 2);
+
+        if (expectedCount > 0) {
+            Assert.assertEquals(expectedCount, coldStartFirstCommit4Samples);
+            // StartupMetricsTracker.recordFcpMetrics() only emits the .Tabbed suffix.
+            Assert.assertEquals(
+                    histogramSuffix.equals(TABBED_SUFFIX) ? expectedCount : 0,
+                    coldStartFirstContentfulPaintSamples);
+            Assert.assertEquals(expectedCount, timeToStartupFcpOrPaintPreviewSamples);
+        } else {
+            // Custom Tabs currently leave StartupMetricsTracker.mHistogramSuffix at its default
+            // ActivityType.TABBED value, so preserve the pre-existing < 2 bound for 0-expected
+            // callers.
+            Assert.assertTrue(coldStartFirstCommit4Samples < 2);
+            Assert.assertTrue(coldStartFirstContentfulPaintSamples < 2);
+            Assert.assertTrue(timeToStartupFcpOrPaintPreviewSamples < 2);
+        }
 
         if (histogramSuffix.equals(TABBED_SUFFIX)) {
             // These tests only exercise the cases when the first visible content is calculated as
@@ -312,7 +323,6 @@ public class StartupLoadingMetricsTest {
      */
     @Test
     @LargeTest
-    @DisabledTest(message = "Flaky. See crbug.com/380204044")
     public void testStartWithURLRecorded() throws Exception {
         runAndWaitForPageLoadMetricsRecorded(
                 () -> mTabbedActivityTestRule.startOnUrl(getTestPage()));
@@ -348,7 +358,6 @@ public class StartupLoadingMetricsTest {
      */
     @Test
     @LargeTest
-    @DisabledTest(message = "Flaky. See crbug.com/380204044")
     public void testFromExternalAppRecorded() throws Exception {
         String url = getTestPage();
         runAndWaitForPageLoadMetricsRecorded(
