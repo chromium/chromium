@@ -173,11 +173,11 @@ class SearchboxHandler : public searchbox::mojom::PageHandler,
 
   // Builds an `InputKeywordModel` from `keyword` and `template_url` (when
   // present) so every browser path populates keyword presentation fields
-  // (`display_text`, `icon_path`, `placeholder`) identically. When `client` is
-  // non-null and `template_url` is a featured agent extension, `icon_path` is
-  // populated with a PNG data URL of its extension icon; otherwise, because
-  // this method is static, keyword icons always use
-  // `VectorIconToResourceName()` and bypass subclass overrides of
+  // (`display_text`, `icon_path`, `placeholder`) identically. Populates
+  // `icon_path` with a PNG data URL when `template_url` is a featured agent
+  // extension (with a non-null `client`) or the @gemini starter pack and the
+  // icon is available; otherwise, because this method is static, keyword icons
+  // always use `VectorIconToResourceName()` and bypass subclass overrides of
   // `AutocompleteIconToResourceName()`.
   static searchbox::mojom::InputKeywordModelPtr CreateInputKeywordModel(
       searchbox::mojom::KeywordType type,

@@ -346,6 +346,30 @@ std::string GetExtensionIconDataUrl(const OmniboxClient* client,
                                : std::string();
 }
 
+// Returns a cached PNG data URL for the colored @gemini starter pack icon, or
+// an empty GURL when unavailable (for example, on unbranded builds, Android,
+// or when the gating features are disabled).
+const GURL& GetGeminiStarterPackIconDataUrl() {
+  gfx::Image gemini_icon = OmniboxEditModel::GetGeminiStarterPackIcon();
+  if (gemini_icon.IsEmpty()) {
+    return GURL::EmptyGURL();
+  }
+  static const base::NoDestructor<GURL> kGeminiIconDataUrl([&]() {
+    // Downscale once from the 128x128 resource to 40x40 (2x for 20px WebUI
+    // icons) to avoid serializing a ~10 KB data URL over Mojo on every update.
+    constexpr int kWebUiGeminiIconSizePx = 40;
+    const SkBitmap resized = skia::ImageOperations::Resize(
+        gemini_icon.AsBitmap(), skia::ImageOperations::RESIZE_BEST,
+        kWebUiGeminiIconSizePx, kWebUiGeminiIconSizePx);
+    scoped_refptr<base::RefCountedMemory> png_bytes =
+        gfx::Image::CreateFrom1xBitmap(resized).As1xPNGBytes();
+    return png_bytes && png_bytes->size() > 0
+               ? GURL(webui::GetPngDataUrl(*png_bytes))
+               : GURL();
+  }());
+  return *kGeminiIconDataUrl;
+}
+
 }  // namespace
 
 // static
@@ -906,6 +930,9 @@ SearchboxHandler::CreateInputKeywordModel(searchbox::mojom::KeywordType type,
         template_url->is_agent_extension() &&
         base::FeatureList::IsEnabled(omnibox::kFeaturedAgentExtensionSearch)) {
       icon_path = GetExtensionIconDataUrl(client, template_url);
+    } else if (template_url->starter_pack_id() ==
+               template_url_starter_pack_data::StarterPackId::kGemini) {
+      icon_path = GetGeminiStarterPackIconDataUrl().spec();
     }
     if (icon_path.empty()) {
       const gfx::VectorIcon& keyword_icon =
@@ -1163,25 +1190,9 @@ SearchboxHandler::CreateAutocompleteMatch(
              associated_keyword_turl &&
              associated_keyword_turl->starter_pack_id() ==
                  template_url_starter_pack_data::StarterPackId::kGemini) {
-    gfx::Image gemini_icon = OmniboxEditModel::GetGeminiStarterPackIcon();
-    if (!gemini_icon.IsEmpty()) {
-      static const base::NoDestructor<GURL> kGeminiIconDataUrl([&]() {
-        // Downscale once from the 128x128 resource to 40x40 (2x for 20px
-        // WebUI icons) to avoid serializing a ~10 KB data URL over Mojo on
-        // every result update.
-        constexpr int kWebUiGeminiIconSizePx = 40;
-        const SkBitmap resized = skia::ImageOperations::Resize(
-            gemini_icon.AsBitmap(), skia::ImageOperations::RESIZE_BEST,
-            kWebUiGeminiIconSizePx, kWebUiGeminiIconSizePx);
-        scoped_refptr<base::RefCountedMemory> png_bytes =
-            gfx::Image::CreateFrom1xBitmap(resized).As1xPNGBytes();
-        return png_bytes && png_bytes->size() > 0
-                   ? GURL(webui::GetPngDataUrl(*png_bytes))
-                   : GURL();
-      }());
-      if (!kGeminiIconDataUrl->is_empty()) {
-        mojom_match->icon_url = *kGeminiIconDataUrl;
-      }
+    const GURL& gemini_icon_url = GetGeminiStarterPackIconDataUrl();
+    if (!gemini_icon_url.is_empty()) {
+      mojom_match->icon_url = gemini_icon_url;
     }
   } else if (AutocompleteMatch::IsFeaturedEnterpriseSearchType(match.type) &&
              keyword_turl) {

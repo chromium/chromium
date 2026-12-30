@@ -12,6 +12,7 @@
 #include <utility>
 #include <vector>
 
+#include "base/base64.h"
 #include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/scoped_refptr.h"
@@ -107,6 +108,7 @@
 #include "third_party/omnibox_proto/suggest_template_info.pb.h"
 #include "third_party/omnibox_proto/tool_config.pb.h"
 #include "third_party/omnibox_proto/tool_mode.pb.h"
+#include "third_party/skia/include/core/SkBitmap.h"
 #include "third_party/skia/include/core/SkColor.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/base/mojom/window_open_disposition.mojom-shared.h"
@@ -114,6 +116,7 @@
 #include "ui/base/ui_base_features.h"
 #include "ui/base/unowned_user_data/unowned_user_data_host.h"
 #include "ui/base/webui/web_ui_util.h"
+#include "ui/gfx/codec/png_codec.h"
 #include "ui/gfx/image/image.h"
 #include "ui/gfx/image/image_unittest_util.h"
 #include "ui/webui/resources/cr_components/composebox/composebox.mojom.h"
@@ -755,6 +758,10 @@ TEST_F(SearchboxHandlerTest,
 }
 
 TEST_F(SearchboxHandlerTest, CreateInputKeywordModelWithCustomIcon) {
+  base::test::ScopedFeatureList disabled_features;
+  disabled_features.InitWithFeatures(
+      {}, {features::kAgents, omnibox::kFeaturedAgentExtensionSearch});
+
   TemplateURLData data;
   data.SetShortName(u"Gemini");
   data.SetKeyword(u"@gemini");
@@ -877,6 +884,90 @@ TEST_F(SearchboxHandlerTest, CreateInputKeywordModelWithAgentExtensionIcon) {
       &client);
   ASSERT_TRUE(model);
   EXPECT_EQ(model->icon_path, "");
+}
+
+TEST_F(SearchboxHandlerTest, CreateInputKeywordModelWithGeminiStarterPackIcon) {
+  TemplateURLData gemini_data;
+  gemini_data.SetShortName(u"Gemini");
+  gemini_data.SetKeyword(u"@gemini");
+  gemini_data.SetURL("https://gemini.google.com/prompt?q={searchTerms}");
+  gemini_data.starter_pack_id =
+      static_cast<int>(template_url_starter_pack_data::StarterPackId::kGemini);
+  TemplateURL gemini_turl(gemini_data);
+
+  TemplateURLData bookmarks_data;
+  bookmarks_data.SetShortName(u"Bookmarks");
+  bookmarks_data.SetKeyword(u"@bookmarks");
+  bookmarks_data.SetURL("chrome://bookmarks/?q={searchTerms}");
+  bookmarks_data.starter_pack_id = static_cast<int>(
+      template_url_starter_pack_data::StarterPackId::kBookmarks);
+  TemplateURL bookmarks_turl(bookmarks_data);
+
+  const std::string expected_spark_icon =
+      features::IsWebUIRoundedIconsEnabled()
+          ? "//resources/cr_components/searchbox/icons/spark.svg"
+          : "//resources/cr_components/searchbox/icons/spark_old.svg";
+
+  {
+    base::test::ScopedFeatureList both_enabled;
+    both_enabled.InitWithFeatures(
+        {features::kAgents, omnibox::kFeaturedAgentExtensionSearch}, {});
+    auto model = SearchboxHandler::CreateInputKeywordModel(
+        searchbox::mojom::KeywordType::kInKeyword, u"@gemini", &gemini_turl,
+        /*client=*/nullptr);
+    ASSERT_TRUE(model);
+#if BUILDFLAG(GOOGLE_CHROME_BRANDING) && !BUILDFLAG(IS_ANDROID)
+    constexpr std::string_view kPngDataUrlPrefix = "data:image/png;base64,";
+    ASSERT_TRUE(model->icon_path.starts_with(kPngDataUrlPrefix));
+    std::optional<std::vector<uint8_t>> png_bytes = base::Base64Decode(
+        std::string_view(model->icon_path).substr(kPngDataUrlPrefix.size()));
+    ASSERT_TRUE(png_bytes.has_value());
+    SkBitmap decoded = gfx::PNGCodec::Decode(*png_bytes);
+    ASSERT_FALSE(decoded.isNull());
+    EXPECT_EQ(decoded.width(), 40);
+    EXPECT_EQ(decoded.height(), 40);
+
+    auto repeated_model = SearchboxHandler::CreateInputKeywordModel(
+        searchbox::mojom::KeywordType::kInKeyword, u"@gemini", &gemini_turl,
+        /*client=*/nullptr);
+    ASSERT_TRUE(repeated_model);
+    EXPECT_EQ(repeated_model->icon_path, model->icon_path);
+#else
+    EXPECT_EQ(model->icon_path, expected_spark_icon);
+#endif
+
+    // Other starter packs keep their vector icon.
+    auto bookmarks_model = SearchboxHandler::CreateInputKeywordModel(
+        searchbox::mojom::KeywordType::kInKeyword, u"@bookmarks",
+        &bookmarks_turl, /*client=*/nullptr);
+    ASSERT_TRUE(bookmarks_model);
+    EXPECT_FALSE(bookmarks_model->icon_path.empty());
+    EXPECT_FALSE(bookmarks_model->icon_path.starts_with("data:"));
+  }
+
+  // Toggling either flag off after enabling must still fall back to the vector
+  // icon despite the cached data URL.
+  {
+    base::test::ScopedFeatureList omnibox_flag_disabled;
+    omnibox_flag_disabled.InitWithFeatures(
+        {features::kAgents}, {omnibox::kFeaturedAgentExtensionSearch});
+    auto model = SearchboxHandler::CreateInputKeywordModel(
+        searchbox::mojom::KeywordType::kInKeyword, u"@gemini", &gemini_turl,
+        /*client=*/nullptr);
+    ASSERT_TRUE(model);
+    EXPECT_EQ(model->icon_path, expected_spark_icon);
+  }
+
+  {
+    base::test::ScopedFeatureList agents_flag_disabled;
+    agents_flag_disabled.InitWithFeatures(
+        {omnibox::kFeaturedAgentExtensionSearch}, {features::kAgents});
+    auto model = SearchboxHandler::CreateInputKeywordModel(
+        searchbox::mojom::KeywordType::kInKeyword, u"@gemini", &gemini_turl,
+        /*client=*/nullptr);
+    ASSERT_TRUE(model);
+    EXPECT_EQ(model->icon_path, expected_spark_icon);
+  }
 }
 
 TEST_F(SearchboxHandlerTest, GetWebUIDataSourceDictLensSearchHint) {
