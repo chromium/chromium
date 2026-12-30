@@ -330,14 +330,13 @@ export class ComposeboxVoiceSearchElement extends
   protected accessor detailsUrl_: string =
       `https://support.google.com/chrome/?p=ui_voice_search&hl=${
           window.navigator.language}`;
-  private accessor error_: VoiceSearchError|null = null;
   protected accessor errorMessage_: string = '';
-  private accessor finalResult_: string = '';
-  private accessor interimResult_: string = '';
   protected accessor listeningPlaceholder_: string =
       loadTimeData.getString('voiceListening');
   protected accessor transcript_: string = '';
-
+  private accessor error_: VoiceSearchError|null = null;
+  private accessor finalResult_: string = '';
+  private accessor interimResult_: string = '';
   private accessor state_: State = State.UNINITIALIZED;
 
   // True when `webkitSpeechRecognition` is backed by Android's
@@ -360,6 +359,55 @@ export class ComposeboxVoiceSearchElement extends
       ComposeboxProxyImpl.getInstance().searchboxHandler;
   private timerId_: number|null = null;
   private readonly voiceRecognition_: SpeechRecognition;
+  private readonly onOutsideInteraction_ = (e: Event) => {
+    if (e.type === 'pointerdown') {
+      const host = this.getRootNode() instanceof ShadowRoot ?
+          (this.getRootNode() as ShadowRoot).host :
+          null;
+      if (e.composedPath().includes(this) ||
+          (host && e.composedPath().includes(host))) {
+        return;
+      }
+      this.onStopClick_();
+      return;
+    }
+
+    if (e.type === 'blur') {
+      // Ignore blur when a permission prompt is open (focus moved to the
+      // prompt) or when an error is already displayed (`State.ERROR_RECEIVED`,
+      // so losing focus does not call `onStopClick_()` / record
+      // `STOP_BUTTON_CLICKED`).
+      if (this.isPermissionPromptOpen || this.state_ === State.ERROR_RECEIVED) {
+        return;
+      }
+
+      // Add a timeout before calling `stop()`. This gives a small delay for
+      // `onVoicePermissionPromptChanged_` to run after any setup lag
+      // (~15ms). This way, it is certain that this blur event is not due to
+      // a permission prompt popping up.
+      this.blurTimeoutId_ = WindowProxy.getInstance().setTimeout(() => {
+        if (!this.isPermissionPromptOpen &&
+            this.state_ !== State.ERROR_RECEIVED) {
+          this.onStopClick_();
+        }
+        this.blurTimeoutId_ = null;
+      }, 100);
+    }
+  };
+  private readonly onKeyDown_ = (e: KeyboardEvent) => {
+    if (e.key === 'Escape') {
+      if (this.isPermissionPromptOpen) {
+        return;
+      }
+      e.preventDefault();
+      e.stopPropagation();
+      if (this.isInError_()) {
+        this.onCloseClick_();
+      } else {
+        this.onStopClick_();
+      }
+    }
+  };
 
   constructor() {
     super();
@@ -487,57 +535,6 @@ export class ComposeboxVoiceSearchElement extends
         VoiceSearchAction.MAX_VALUE + 1);
     this.addOutsideListeners_();
   }
-
-  private readonly onOutsideInteraction_ = (e: Event) => {
-    if (e.type === 'pointerdown') {
-      const host = this.getRootNode() instanceof ShadowRoot ?
-          (this.getRootNode() as ShadowRoot).host :
-          null;
-      if (e.composedPath().includes(this) ||
-          (host && e.composedPath().includes(host))) {
-        return;
-      }
-      this.onStopClick_();
-      return;
-    }
-
-    if (e.type === 'blur') {
-      // Ignore blur when a permission prompt is open (focus moved to the
-      // prompt) or when an error is already displayed (`State.ERROR_RECEIVED`,
-      // so losing focus does not call `onStopClick_()` / record
-      // `STOP_BUTTON_CLICKED`).
-      if (this.isPermissionPromptOpen || this.state_ === State.ERROR_RECEIVED) {
-        return;
-      }
-
-      // Add a timeout before calling `stop()`. This gives a small delay for
-      // `onVoicePermissionPromptChanged_` to run after any setup lag
-      // (~15ms). This way, it is certain that this blur event is not due to
-      // a permission prompt popping up.
-      this.blurTimeoutId_ = WindowProxy.getInstance().setTimeout(() => {
-        if (!this.isPermissionPromptOpen &&
-            this.state_ !== State.ERROR_RECEIVED) {
-          this.onStopClick_();
-        }
-        this.blurTimeoutId_ = null;
-      }, 100);
-    }
-  };
-
-  private readonly onKeyDown_ = (e: KeyboardEvent) => {
-    if (e.key === 'Escape') {
-      if (this.isPermissionPromptOpen) {
-        return;
-      }
-      e.preventDefault();
-      e.stopPropagation();
-      if (this.isInError_()) {
-        this.onCloseClick_();
-      } else {
-        this.onStopClick_();
-      }
-    }
-  };
 
   /**
    * Adds global listeners to close voice search on outside interactions.

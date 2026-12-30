@@ -259,10 +259,6 @@ export class ComposeboxInputModel {
   readonly hasResult: boolean;
   readonly activeTool?: number;
 
-  get files(): Map<UnguessableToken, ComposeboxFile> {
-    return this.attachedContext;
-  }
-
   constructor(params?: ComposeboxInputModelParams) {
     this.attachedContext =
         params?.attachedContext ?? params?.files ?? new Map();
@@ -273,6 +269,10 @@ export class ComposeboxInputModel {
     this.selectedMatchIndex = params?.selectedMatchIndex ?? -1;
     this.hasResult = params?.hasResult ?? false;
     this.activeTool = params?.activeTool;
+  }
+
+  get files(): Map<UnguessableToken, ComposeboxFile> {
+    return this.attachedContext;
   }
 
   hasTabs(): boolean {

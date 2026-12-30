@@ -74,6 +74,28 @@ export class ComposeboxDropdownElement extends CrLitElement {
     };
   }
 
+  accessor result: AutocompleteResult|null = null;
+  accessor selectedMatchIndex: number = -1;
+  accessor lastQueriedInput: string = '';
+  // Limits the number of suggestions shown in the dropdown. This allows
+  // the embedder to limit the number of suggestions based on available
+  // height. A value of 0 indicates that no suggestions should be shown.
+  // A value of null or -1 indicates that all suggestions should be shown.
+  accessor maxSuggestions: number|null = null;
+  accessor toolMode: number = ToolMode.kUnspecified;
+  accessor overrideClampLineNum: number = -1;
+  accessor richImageSuggestionsEnabled: boolean = false;
+  private accessor isImageBatchLoading_: boolean = false;
+
+  private readonly composeboxSource_: string =
+      loadTimeData.getString('composeboxSource');
+  private imagePreloadGeneration_: number = 0;
+  private imagePreloadTimeoutId_: number|undefined;
+  // Retains HTMLImageElement instances so Blink's MemoryCache holds a strong
+  // reference to the decoded ImageResource across tool-mode toggles.
+  private readonly loadedImages_: Map<string, HTMLImageElement> = new Map();
+  private readonly preloadingImages_: Set<HTMLImageElement> = new Set();
+
   override disconnectedCallback() {
     super.disconnectedCallback();
     this.cancelImagePreload_();
@@ -101,27 +123,6 @@ export class ComposeboxDropdownElement extends CrLitElement {
       selectedMatch?.scrollIntoView({block: 'nearest', inline: 'nearest'});
     }
   }
-
-  accessor result: AutocompleteResult|null = null;
-  accessor selectedMatchIndex: number = -1;
-  accessor lastQueriedInput: string = '';
-  // Limits the number of suggestions shown in the dropdown. This allows
-  // the embedder to limit the number of suggestions based on available
-  // height. A value of 0 indicates that no suggestions should be shown.
-  // A value of null or -1 indicates that all suggestions should be shown.
-  accessor maxSuggestions: number|null = null;
-  accessor toolMode: number = ToolMode.kUnspecified;
-  accessor overrideClampLineNum: number = -1;
-  accessor richImageSuggestionsEnabled: boolean = false;
-  private accessor isImageBatchLoading_: boolean = false;
-  private readonly composeboxSource_: string =
-      loadTimeData.getString('composeboxSource');
-  private imagePreloadGeneration_: number = 0;
-  private imagePreloadTimeoutId_: number|undefined;
-  // Retains HTMLImageElement instances so Blink's MemoryCache holds a strong
-  // reference to the decoded ImageResource across tool-mode toggles.
-  private readonly loadedImages_: Map<string, HTMLImageElement> = new Map();
-  private readonly preloadingImages_: Set<HTMLImageElement> = new Set();
 
   //============================================================================
   // Public methods

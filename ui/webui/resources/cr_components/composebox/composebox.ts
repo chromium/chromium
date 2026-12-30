@@ -125,6 +125,48 @@ export class ComposeboxElement extends ComposeboxEmbedderMixin
   private readonly pageHandler_: PageHandlerRemote;
   private readonly searchboxHandler_: SearchboxPageHandlerRemote;
 
+  constructor() {
+    super();
+    this.pageHandler_ = ComposeboxProxyImpl.getInstance().handler;
+    this.searchboxCallbackRouter_ =
+        ComposeboxProxyImpl.getInstance().searchboxCallbackRouter;
+    this.searchboxHandler_ = ComposeboxProxyImpl.getInstance().searchboxHandler;
+  }
+
+  override connectedCallback() {
+    super.connectedCallback();
+
+    // Set the initial expanded state based on the inputted property.
+    this.expanding_ = !this.isCollapsible;
+    this.animationState = this.isCollapsible ? GlowAnimationState.NONE :
+                                               GlowAnimationState.EXPANDING;
+
+    this.focusInput();
+  }
+
+  override willUpdate(changedProperties: PropertyValues<this>) {
+    super.willUpdate(changedProperties);
+    if (changedProperties.has('entrypointName') ||
+        changedProperties.has('searchboxLayoutMode')) {
+      this.isOmniboxInCompactMode_ = this.entrypointName === 'Omnibox' &&
+          this.searchboxLayoutMode === 'Compact';
+    }
+
+    if (changedProperties.has('inputState') ||
+        changedProperties.has('entrypointName')) {
+      const inToolMode = this.inputState?.activeTool !== ToolMode.kUnspecified;
+      const hasBackground = this.entrypointName === 'Omnibox';
+      this.applyContextButtonBackground = hasBackground && !inToolMode;
+    }
+
+    // If it is the first render, or 'entrypointName' has changed from its
+    // default.
+    if (!this.hasUpdated || changedProperties.has('entrypointName')) {
+      this.voiceSearchCoherenceEnabled =
+          this.computeVoiceSearchCoherenceEnabled();
+    }
+  }
+
   override shouldShowDivider(): boolean {
     // TODO(crbug.com/476175193): Remove `entrypointName` condition.
     if (this.entrypointName === 'Omnibox' &&
@@ -175,50 +217,8 @@ export class ComposeboxElement extends ComposeboxEmbedderMixin
     return this.shadowRoot?.querySelector('#lensIcon') || null;
   }
 
-  constructor() {
-    super();
-    this.pageHandler_ = ComposeboxProxyImpl.getInstance().handler;
-    this.searchboxCallbackRouter_ =
-        ComposeboxProxyImpl.getInstance().searchboxCallbackRouter;
-    this.searchboxHandler_ = ComposeboxProxyImpl.getInstance().searchboxHandler;
-  }
-
   override getInputElement(): ComposeboxInputElement {
     return this.$.composeboxInput;
-  }
-
-  override connectedCallback() {
-    super.connectedCallback();
-
-    // Set the initial expanded state based on the inputted property.
-    this.expanding_ = !this.isCollapsible;
-    this.animationState = this.isCollapsible ? GlowAnimationState.NONE :
-                                               GlowAnimationState.EXPANDING;
-
-    this.focusInput();
-  }
-
-  override willUpdate(changedProperties: PropertyValues<this>) {
-    super.willUpdate(changedProperties);
-    if (changedProperties.has('entrypointName') ||
-        changedProperties.has('searchboxLayoutMode')) {
-      this.isOmniboxInCompactMode_ = this.entrypointName === 'Omnibox' &&
-          this.searchboxLayoutMode === 'Compact';
-    }
-
-    if (changedProperties.has('inputState') ||
-        changedProperties.has('entrypointName')) {
-      const inToolMode = this.inputState?.activeTool !== ToolMode.kUnspecified;
-      const hasBackground = this.entrypointName === 'Omnibox';
-      this.applyContextButtonBackground = hasBackground && !inToolMode;
-    }
-
-    // If it is the first render, or 'entrypointName' has changed from its
-    // default.
-    if (!this.hasUpdated || changedProperties.has('entrypointName')) {
-      this.voiceSearchCoherenceEnabled =
-          this.computeVoiceSearchCoherenceEnabled();
-    }
   }
 
   playGlowAnimation() {

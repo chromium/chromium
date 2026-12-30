@@ -68,20 +68,40 @@ export class ComposeboxFileThumbnailElement extends CrLitElement {
     supportsUnimodal: true,
   };
 
-  getIsUploadingForTesting(): boolean {
-    return this.isUploading_;
-  }
-
-  private readonly lensSendRawFileMediaTypesEnabled_: boolean =
-      loadTimeData.getBoolean('lensSendRawFileMediaTypesEnabled');
+  protected accessor isAndroid_: boolean =
+      getLoadTimeBoolean('isAndroid', false);
+  protected accessor isUploading_: boolean = false;
 
   protected readonly tabFaviconChipsToCoinsEnabled_: boolean =
       loadTimeData.getBoolean('tabFaviconChipsToCoinsEnabled');
+  private readonly lensSendRawFileMediaTypesEnabled_: boolean =
+      loadTimeData.getBoolean('lensSendRawFileMediaTypesEnabled');
 
-  protected accessor isAndroid_: boolean =
-      getLoadTimeBoolean('isAndroid', false);
+  override willUpdate(changedProperties: PropertyValues<this>) {
+    super.willUpdate(changedProperties);
+    if (changedProperties.has('file')) {
+      this.isUploading_ =
+          this.file.status === ContextUploadStatus.kProcessing ||
+          this.file.status ===
+              ContextUploadStatus.kProcessingSuggestSignalsReady ||
+          this.file.status === ContextUploadStatus.kUploadStarted;
+    }
+  }
 
-  protected accessor isUploading_: boolean = false;
+  override firstUpdated(changedProperties: PropertyValues<this>) {
+    super.firstUpdated(changedProperties);
+    requestAnimationFrame(() => {
+      this.classList.add('entering');
+      const animations = this.getAnimations();
+      if (animations.length > 0) {
+        Promise.allSettled(animations.map(a => a.finished)).then(() => {
+          this.classList.remove('entering');
+        });
+      } else {
+        this.classList.remove('entering');
+      }
+    });
+  }
 
   protected shouldUsePdfIcon_(): boolean {
     return !this.lensSendRawFileMediaTypesEnabled_ ||
@@ -123,32 +143,6 @@ export class ComposeboxFileThumbnailElement extends CrLitElement {
     return Boolean(this.isImage_() && this.file?.objectUrl) ||
         Boolean(this.file?.dataUrl) ||
         Boolean(this.isSupportedVideo_() && this.file?.objectUrl);
-  }
-
-  override willUpdate(changedProperties: PropertyValues<this>) {
-    super.willUpdate(changedProperties);
-    if (changedProperties.has('file')) {
-      this.isUploading_ =
-          this.file.status === ContextUploadStatus.kProcessing ||
-          this.file.status ===
-              ContextUploadStatus.kProcessingSuggestSignalsReady ||
-          this.file.status === ContextUploadStatus.kUploadStarted;
-    }
-  }
-
-  override firstUpdated(changedProperties: PropertyValues<this>) {
-    super.firstUpdated(changedProperties);
-    requestAnimationFrame(() => {
-      this.classList.add('entering');
-      const animations = this.getAnimations();
-      if (animations.length > 0) {
-        Promise.allSettled(animations.map(a => a.finished)).then(() => {
-          this.classList.remove('entering');
-        });
-      } else {
-        this.classList.remove('entering');
-      }
-    });
   }
 
   protected onRemoveButtonClick_() {
@@ -214,6 +208,10 @@ export class ComposeboxFileThumbnailElement extends CrLitElement {
     const endChars = Math.floor(availableCharsForBase / 2);
     return `${baseName.slice(0, startChars)}${ELLIPSIS}${
         baseName.slice(-endChars)}${extension}`;
+  }
+
+  getIsUploadingForTesting(): boolean {
+    return this.isUploading_;
   }
 }
 

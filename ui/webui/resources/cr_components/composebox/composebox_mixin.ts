@@ -248,10 +248,8 @@ export const ComposeboxEmbedderMixin =
             'composeboxContextMenuEnableTabDeselection', false);
         accessor tabStateUnificationEnabled: boolean =
             getLoadTimeBoolean('composeboxTabStateUnificationEnabled', true);
-        contextMenuDescriptionEnabled: boolean =
-            getLoadTimeBoolean('composeboxShowContextMenuDescription', false);
         accessor showContextMenuDescription: boolean =
-            this.contextMenuDescriptionEnabled;
+            getLoadTimeBoolean('composeboxShowContextMenuDescription', false);
         accessor showMenuOnClick: boolean = true;
         accessor unboundedMenuEnabled: boolean = false;
         accessor recentTabId: number|null = null;
@@ -262,40 +260,12 @@ export const ComposeboxEmbedderMixin =
         // is showing, and voice search overlay is open (and active).
         accessor isListening: boolean = false;
         accessor voiceSearchCoherenceEnabled: boolean = false;
-
         accessor tabFaviconChipsToCoinsEnabled: boolean =
             loadTimeData.getBoolean('tabFaviconChipsToCoinsEnabled');
         accessor energyEffectEnabled: boolean = false;
         accessor energyEffectAnimationEnabled: boolean = false;
-        dynamicAimFulfillmentEnabled: boolean =
-            getLoadTimeBoolean('dynamicAimFulfillmentEnabled', false);
-        accessor willFulfillInAim: boolean = !this.dynamicAimFulfillmentEnabled;
-
-        browserTabContextAdded: boolean = false;
-        earlyTerminalUploads: Map<UnguessableToken, ContextUploadStatus> =
-            new Map();
-        dragAndDropEnabled: boolean =
-            loadTimeData.getBoolean('composeboxContextDragAndDropEnabled');
-        composeboxSource: string = loadTimeData.getString('composeboxSource');
-        maxFileCount: number =
-            loadTimeData.getInteger('composeboxFileMaxCount');
-        maxFileSize: number = loadTimeData.getInteger('composeboxFileMaxSize');
-        maxImageFileSize: number =
-            getLoadTimeInteger('composeboxImageMaxSize', 20 * 1024 * 1024);
-        limitAllImages: boolean =
-            getLoadTimeBoolean('composeboxLimitAllImages', true);
-        attachmentFileTypes: string[] =
-            loadTimeData.getString('composeboxAttachmentFileTypes').split(',');
-        imageFileTypes: string[] =
-            loadTimeData.getString('composeboxImageFileTypes').split(',');
-        contextMenuOpened: boolean = false;
-        hasCachedSubmittedTabsThisTurn: boolean = false;
-        eventTracker: EventTracker = new EventTracker();
-
-        get keepMenuOpenOnTabSelect(): boolean {
-          return false;
-        }
-
+        accessor willFulfillInAim: boolean =
+            !getLoadTimeBoolean('dynamicAimFulfillmentEnabled', false);
         accessor canSubmitFilesAndInput: boolean = true;
         /**
          * When true (e.g. in Omnibox Everywhere / Loomnibox), each submission
@@ -315,31 +285,6 @@ export const ComposeboxEmbedderMixin =
         // Context (files/tabs) added by the user for the current turn (query).
         accessor attachedContext: Map<UnguessableToken, ComposeboxFile> =
             new Map();
-
-        get files(): Map<UnguessableToken, ComposeboxFile> {
-          return this.attachedContext;
-        }
-
-        set files(value: Map<UnguessableToken, ComposeboxFile>) {
-          this.attachedContext = value;
-        }
-
-        /**
-         * The attached context whose uploads have not finished yet. This is a
-         * read-only view over `attachedContext` rather than a set that upload
-         * callbacks add to and remove from, so it cannot hold tokens for files
-         * that are gone or already done.
-         */
-        get pendingUploads(): Set<UnguessableToken> {
-          const pending = new Set<UnguessableToken>();
-          for (const [uuid, file] of this.attachedContext) {
-            if (!isContextUploadStatusTerminal(file.status)) {
-              pending.add(uuid);
-            }
-          }
-          return pending;
-        }
-
         accessor fileUploadsComplete: boolean = true;
         accessor hasAllowedInputs: boolean = false;
         accessor input: string = '';
@@ -365,15 +310,12 @@ export const ComposeboxEmbedderMixin =
         accessor searchboxLayoutMode: string = '';
         accessor searchboxNextEnabled: boolean = false;
         accessor queryZpsOnLoad: boolean = true;
-        selectedMatch: AutocompleteMatch|null = null;
         accessor selectedMatchIndex: number = -1;
         accessor showDropdown: boolean =
             loadTimeData.getBoolean('composeboxShowZps');
         accessor dropdownNeeded: boolean = true;
         accessor showFileCarousel: boolean = false;
         accessor isOblongShape: boolean = false;
-        searchboxListenerIds: number[] = [];
-        showZps: boolean = loadTimeData.getBoolean('composeboxShowZps');
         // Attribute that can be set by parent to enable/disable voice search
         // overlay. `inVoiceSearchMode` indicates if voice search overlay is (at
         // least) open.
@@ -387,27 +329,55 @@ export const ComposeboxEmbedderMixin =
           shownLength: 0,
         };
         accessor state: ComposeboxState|null = null;
-        suggestInventory: SuggestInventory|null = null;
         accessor submitEnabled: boolean = false;
         accessor tabSuggestions: TabInfo[] = [];
         accessor tabSuggestionsState: TabSuggestionsState =
             TabSuggestionsState.NOT_STARTED;
-        private pendingTabSuggestionNeedsRefresh_: boolean = false;
         accessor transcript: string = '';
-        private fuseboxChipHint_: string|null = null;
+
+        contextMenuDescriptionEnabled: boolean =
+            getLoadTimeBoolean('composeboxShowContextMenuDescription', false);
+        dynamicAimFulfillmentEnabled: boolean =
+            getLoadTimeBoolean('dynamicAimFulfillmentEnabled', false);
+        browserTabContextAdded: boolean = false;
+        earlyTerminalUploads: Map<UnguessableToken, ContextUploadStatus> =
+            new Map();
+        dragAndDropEnabled: boolean =
+            loadTimeData.getBoolean('composeboxContextDragAndDropEnabled');
+        composeboxSource: string = loadTimeData.getString('composeboxSource');
+        maxFileCount: number =
+            loadTimeData.getInteger('composeboxFileMaxCount');
+        maxFileSize: number = loadTimeData.getInteger('composeboxFileMaxSize');
+        maxImageFileSize: number =
+            getLoadTimeInteger('composeboxImageMaxSize', 20 * 1024 * 1024);
+        limitAllImages: boolean =
+            getLoadTimeBoolean('composeboxLimitAllImages', true);
+        attachmentFileTypes: string[] =
+            loadTimeData.getString('composeboxAttachmentFileTypes').split(',');
+        imageFileTypes: string[] =
+            loadTimeData.getString('composeboxImageFileTypes').split(',');
+        contextMenuOpened: boolean = false;
+        hasCachedSubmittedTabsThisTurn: boolean = false;
+        eventTracker: EventTracker = new EventTracker();
+        selectedMatch: AutocompleteMatch|null = null;
+        searchboxListenerIds: number[] = [];
+        showZps: boolean = loadTimeData.getBoolean('composeboxShowZps');
+        suggestInventory: SuggestInventory|null = null;
         showTypedSuggest: boolean =
             loadTimeData.getBoolean('composeboxShowTypedSuggest');
         // Tracks the latest query sent for autocompletion. Used to filter out
         // stale results. `activeQueryId` is reset to -1 when the last query
-        // needs to be abandoned. `nextQueryId_` is monotonically increasing to
-        // avoid reusing IDs.
+        // needs to be abandoned.
         activeQueryId: number = -1;
-        private nextQueryId_: number = 0;
         lastQueriedInput: string = '';
         haveReceivedSynchronousAutocompleteResponse: boolean = false;
         lensSendRawFileMediaTypesEnabled: boolean =
             loadTimeData.getBoolean('lensSendRawFileMediaTypesEnabled');
-
+        dragAndDropHandler: DragAndDropHandler;
+        private pendingTabSuggestionNeedsRefresh_: boolean = false;
+        private fuseboxChipHint_: string|null = null;
+        // Monotonically increasing to avoid reusing IDs for `activeQueryId`.
+        private nextQueryId_: number = 0;
         // One sentinel per in-flight request that may attach a delayed tab:
         // an `addTabContext()` call, or `updateState()` awaiting
         // `getInputState()`. Cleared wholesale by
@@ -431,23 +401,9 @@ export const ComposeboxEmbedderMixin =
         private smartTabSharingUpdateGeneration_: number = 0;
         // </if>
 
-        get inputModel(): ComposeboxInputModel {
-          return new ComposeboxInputModel({
-            attachedContext: this.attachedContext,
-            smartTabSharingActive: this.smartTabSharingActive,
-            tabFaviconChipsToCoinsEnabled: this.tabFaviconChipsToCoinsEnabled,
-            input: this.input,
-            selectedMatchIndex: this.selectedMatchIndex,
-            hasResult: !!this.result,
-            activeTool: this.inputState?.activeTool,
-          });
-        }
-
         // =====================================================================
         // Lifecycle Hooks
         // =====================================================================
-
-        dragAndDropHandler: DragAndDropHandler;
 
         constructor(...args: any[]) {
           super(...args);
@@ -784,6 +740,46 @@ export const ComposeboxEmbedderMixin =
             this.pendingAimEntryFocus_ = false;
             void this.focusInputAfterRender_();
           }
+        }
+
+        get keepMenuOpenOnTabSelect(): boolean {
+          return false;
+        }
+
+        get files(): Map<UnguessableToken, ComposeboxFile> {
+          return this.attachedContext;
+        }
+
+        set files(value: Map<UnguessableToken, ComposeboxFile>) {
+          this.attachedContext = value;
+        }
+
+        /**
+         * The attached context whose uploads have not finished yet. This is a
+         * read-only view over `attachedContext` rather than a set that upload
+         * callbacks add to and remove from, so it cannot hold tokens for files
+         * that are gone or already done.
+         */
+        get pendingUploads(): Set<UnguessableToken> {
+          const pending = new Set<UnguessableToken>();
+          for (const [uuid, file] of this.attachedContext) {
+            if (!isContextUploadStatusTerminal(file.status)) {
+              pending.add(uuid);
+            }
+          }
+          return pending;
+        }
+
+        get inputModel(): ComposeboxInputModel {
+          return new ComposeboxInputModel({
+            attachedContext: this.attachedContext,
+            smartTabSharingActive: this.smartTabSharingActive,
+            tabFaviconChipsToCoinsEnabled: this.tabFaviconChipsToCoinsEnabled,
+            input: this.input,
+            selectedMatchIndex: this.selectedMatchIndex,
+            hasResult: !!this.result,
+            activeTool: this.inputState?.activeTool,
+          });
         }
 
         // =====================================================================

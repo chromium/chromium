@@ -181,6 +181,7 @@ export class ThreadsRailElement extends ThreadsRailElementBase {
 
   accessor hideLogo: boolean = false;
   accessor isDark: boolean = false;
+
   private readonly config_: LhsRailConfig =
       loadTimeData.getValue('lhsRailConfig');
 

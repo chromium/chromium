@@ -85,11 +85,12 @@ export class ContextualEntrypointButtonElement extends
   accessor energyEffectAnimationEnabled: boolean = false;
   accessor disableFallbackGlifAnimation: boolean = false;
   accessor smartTabSharingActive: boolean = false;
-  private accessor entrypointAriaLabel_: string = '';
   protected accessor windowWidthBelowThreshold_: boolean = false;
   protected accessor isLensSearchbox_: boolean =
       loadTimeData.valueExists('isLensSearchbox') &&
       loadTimeData.getBoolean('isLensSearchbox');
+  private accessor entrypointAriaLabel_: string = '';
+
   protected readonly tabFaviconChipsToCoinsEnabled_: boolean =
       loadTimeData.getBoolean('tabFaviconChipsToCoinsEnabled');
   private readonly showContextMenuDescriptionEnabled_: boolean =
@@ -99,21 +100,6 @@ export class ContextualEntrypointButtonElement extends
   private readonly eventTracker_: EventTracker = new EventTracker();
   // The Smart Tab Sharing icon last reported to the host.
   private smartTabSharingIcon_: HTMLElement|null = null;
-
-  // Return reversed lists of restored (historical) and
-  // shared tabs (selected tabs).
-  protected getTabs_(): TabInfo[] {
-    if (this.smartTabSharingActive) {
-      return [];
-    }
-    const reversedShared = [...this.sharedTabs].reverse();
-    const reversedRestored = [...(this.restoredTabs || [])].reverse();
-    return reversedShared.concat(reversedRestored);
-  }
-
-  protected getSubmittedTabIds_(): Set<number> {
-    return new Set((this.restoredTabs || []).map(t => t.tabId));
-  }
 
   override connectedCallback() {
     // CrLitElement renders for the first time inside super.connectedCallback(),
@@ -175,6 +161,21 @@ export class ContextualEntrypointButtonElement extends
       this.smartTabSharingIcon_ = icon;
       this.fire('smart-tab-sharing-icon-changed', icon);
     }
+  }
+
+  // Return reversed lists of restored (historical) and
+  // shared tabs (selected tabs).
+  protected getTabs_(): TabInfo[] {
+    if (this.smartTabSharingActive) {
+      return [];
+    }
+    const reversedShared = [...this.sharedTabs].reverse();
+    const reversedRestored = [...(this.restoredTabs || [])].reverse();
+    return reversedShared.concat(reversedRestored);
+  }
+
+  protected getSubmittedTabIds_(): Set<number> {
+    return new Set((this.restoredTabs || []).map(t => t.tabId));
   }
 
   private async updateAriaLabel_() {

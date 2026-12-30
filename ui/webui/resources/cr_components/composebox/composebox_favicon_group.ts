@@ -43,6 +43,7 @@ export class ComposeboxFaviconGroupElement extends CrLitElement {
   accessor submittedTabIds: Set<number> = new Set();
   protected accessor visibleTabs_: TabInfo[] = [];
   protected accessor remainingCount_: number = 0;
+
   private loadedFavicons_: Map<number, {url: string, cssUrl: string}> =
       new Map();
 

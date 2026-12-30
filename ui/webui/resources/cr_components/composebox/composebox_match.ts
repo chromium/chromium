@@ -117,9 +117,6 @@ export class ComposeboxMatchElement extends CrLitElement {
   accessor suggestStyle: string = 'default';
   accessor baseLayout: BaseLayout = BaseLayout.TEXT;
   accessor secondaryTextPlacement: string = '';
-  private readonly searchboxHandler_: SearchboxPageHandlerRemote;
-  private readonly isTopChromeSearchbox_: boolean =
-      loadTimeData.getBoolean('isTopChromeSearchbox');
   protected accessor removeButtonTitle_: string =
       loadTimeData.getString('removeSuggestion');
   protected accessor primaryTextHtml_: TrustedHTML =
@@ -128,9 +125,9 @@ export class ComposeboxMatchElement extends CrLitElement {
       window.trustedTypes!.emptyHTML;
   protected accessor separatorText_: string = '';
 
-  get isRichImage(): boolean {
-    return this.suggestStyle === 'rich-image';
-  }
+  private readonly searchboxHandler_: SearchboxPageHandlerRemote;
+  private readonly isTopChromeSearchbox_: boolean =
+      loadTimeData.getBoolean('isTopChromeSearchbox');
 
   constructor() {
     super();
@@ -146,6 +143,40 @@ export class ComposeboxMatchElement extends CrLitElement {
   override connectedCallback() {
     super.connectedCallback();
     this.style.setProperty('--clamp-line-num', `${this.overrideClampLineNum}`);
+  }
+
+  override willUpdate(changedProperties: PropertyValues<this>) {
+    super.willUpdate(changedProperties);
+    if (changedProperties.has('match') ||
+        changedProperties.has('richImageSuggestionsEnabled')) {
+      this.suggestStyle = this.computeSuggestStyle_();
+      this.baseLayout = this.computeBaseLayout_();
+    }
+    if (changedProperties.has('match')) {
+      this.primaryTextHtml_ =
+          formattedStringToHtml(this.match.suggestTemplate.primaryText);
+      // Secondary text without a placement (e.g. "Google Search") stays hidden.
+      this.secondaryTextPlacement =
+          this.match.suggestTemplate.secondaryTextPlacement ===
+              SecondaryTextPlacement.kUnspecified ?
+          '' :
+          computeSecondaryTextPlacement(this.match, this.isTopChromeSearchbox_);
+      const secondaryText = this.secondaryTextPlacement &&
+              this.match.suggestTemplate.secondaryText?.text ?
+          this.match.suggestTemplate.secondaryText :
+          null;
+      this.secondaryTextHtml_ = secondaryText ?
+          formattedStringToHtml(secondaryText) :
+          window.trustedTypes!.emptyHTML;
+      this.separatorText_ = secondaryText &&
+              this.secondaryTextPlacement === 'in-front-of-primary-text' ?
+          loadTimeData.getString('searchboxSeparator') :
+          '';
+    }
+  }
+
+  get isRichImage(): boolean {
+    return this.suggestStyle === 'rich-image';
   }
 
   // Maps the backend SuggestStyle to a WebUI suggest-style string attribute.
@@ -180,36 +211,6 @@ export class ComposeboxMatchElement extends CrLitElement {
       case 'default':
       default:
         return BaseLayout.TEXT;
-    }
-  }
-
-  override willUpdate(changedProperties: PropertyValues<this>) {
-    super.willUpdate(changedProperties);
-    if (changedProperties.has('match') ||
-        changedProperties.has('richImageSuggestionsEnabled')) {
-      this.suggestStyle = this.computeSuggestStyle_();
-      this.baseLayout = this.computeBaseLayout_();
-    }
-    if (changedProperties.has('match')) {
-      this.primaryTextHtml_ =
-          formattedStringToHtml(this.match.suggestTemplate.primaryText);
-      // Secondary text without a placement (e.g. "Google Search") stays hidden.
-      this.secondaryTextPlacement =
-          this.match.suggestTemplate.secondaryTextPlacement ===
-              SecondaryTextPlacement.kUnspecified ?
-          '' :
-          computeSecondaryTextPlacement(this.match, this.isTopChromeSearchbox_);
-      const secondaryText = this.secondaryTextPlacement &&
-              this.match.suggestTemplate.secondaryText?.text ?
-          this.match.suggestTemplate.secondaryText :
-          null;
-      this.secondaryTextHtml_ = secondaryText ?
-          formattedStringToHtml(secondaryText) :
-          window.trustedTypes!.emptyHTML;
-      this.separatorText_ = secondaryText &&
-              this.secondaryTextPlacement === 'in-front-of-primary-text' ?
-          loadTimeData.getString('searchboxSeparator') :
-          '';
     }
   }
 

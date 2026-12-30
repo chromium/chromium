@@ -56,18 +56,6 @@ export class ComposeboxFileCarouselElement extends CrLitElement {
   private readonly onContainerScroll_:
       () => void = this.toggleGradient_.bind(this);
 
-  getThumbnailElementByUuid(uuid: UnguessableToken):
-      ComposeboxFileThumbnailElement|null {
-    const thumbnails =
-        this.shadowRoot.querySelectorAll('cr-composebox-file-thumbnail');
-    for (const thumbnail of thumbnails) {
-      if (thumbnail.file.uuid === uuid) {
-        return thumbnail;
-      }
-    }
-    return null;
-  }
-
   override disconnectedCallback() {
     super.disconnectedCallback();
     if (this.mutationObserver_) {
@@ -97,6 +85,18 @@ export class ComposeboxFileCarouselElement extends CrLitElement {
         this.scrollToBottom_();
       }
     }
+  }
+
+  getThumbnailElementByUuid(uuid: UnguessableToken):
+      ComposeboxFileThumbnailElement|null {
+    const thumbnails =
+        this.shadowRoot.querySelectorAll('cr-composebox-file-thumbnail');
+    for (const thumbnail of thumbnails) {
+      if (thumbnail.file.uuid === uuid) {
+        return thumbnail;
+      }
+    }
+    return null;
   }
 
   private async initializeOrUpdateObservers_() {

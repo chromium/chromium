@@ -174,50 +174,35 @@ export class ContextualActionMenuElement extends
   accessor isSidePanel: boolean = false;
   accessor shareTabsFlyoutOpen: boolean = false;
   accessor unboundedMenuEnabled: boolean = false;
-
   // The document's origin in screen coordinates, for hosts that embed the
   // page in a larger window, e.g. a view inside the browser window. Null
   // means the document fills its window, so the menu uses `window.screenX`
   // and `window.screenY`, which are the top-level window's origin. Not
   // reactive because it is only read when positioning the menu or flyout.
   screenOrigin: {x: number, y: number}|null = null;
-
-  private setShareTabsFlyoutOpen_(open: boolean) {
-    if (this.shareTabsFlyoutOpen === open) {
-      return;
-    }
-    this.shareTabsFlyoutOpen = open;
-    this.fire('share-tabs-flyout-open-changed', {open});
-  }
-
   protected accessor tabPreviewUrl_: string = '';
-  private readonly tabPreviewsEnabled_: boolean =
-      loadTimeData.getBoolean('composeboxShowContextMenuTabPreviews');
-  private readonly maxFileCount_: number =
-      loadTimeData.getInteger('composeboxFileMaxCount');
-  private metricsSource_: string = loadTimeData.getString('composeboxSource');
-  protected readonly showContextMenuHeaders_: boolean =
-      loadTimeData.getBoolean('ShowContextMenuHeaders');
-  protected readonly tabsHeaderEnabled_: boolean =
-      loadTimeData.getBoolean('composeboxTabsHeaderEnabled');
-  private readonly enableTabDeselection_: boolean =
-      getLoadTimeBoolean('composeboxContextMenuEnableTabDeselection', false);
-  // Whether the "single tab" arm of context management is enabled.
-  private readonly singleTabMenuItemEnabled_: boolean =
-      getLoadTimeBoolean('composeboxSingleTabMenuItemEnabled', false);
   // Index in `tabSuggestions` of the tab backing the single tab menu item
   // (-1 if none), and the tab itself.
   protected accessor singleTabIndex_: number = -1;
   protected accessor singleTab_: TabInfo|null = null;
   protected accessor shareTabsFlyoutPosition_: string = 'right';
   protected accessor sharingTabsText_: string = '';
-  // Only close menu if the context management flag and the
-  // `keepMenuOpenOnTabSelectForRealbox` param are enabled.
-  private get closeMenuOnSelect_(): boolean {
-    return this.contextManagementInComposeboxEnabled &&
-        !getLoadTimeBoolean('keepMenuOpenOnTabSelectForRealbox', false);
-  }
+  private accessor isOpen_: boolean = false;
 
+  protected readonly showContextMenuHeaders_: boolean =
+      loadTimeData.getBoolean('ShowContextMenuHeaders');
+  protected readonly tabsHeaderEnabled_: boolean =
+      loadTimeData.getBoolean('composeboxTabsHeaderEnabled');
+  private readonly tabPreviewsEnabled_: boolean =
+      loadTimeData.getBoolean('composeboxShowContextMenuTabPreviews');
+  private readonly maxFileCount_: number =
+      loadTimeData.getInteger('composeboxFileMaxCount');
+  private metricsSource_: string = loadTimeData.getString('composeboxSource');
+  private readonly enableTabDeselection_: boolean =
+      getLoadTimeBoolean('composeboxContextMenuEnableTabDeselection', false);
+  // Whether the "single tab" arm of context management is enabled.
+  private readonly singleTabMenuItemEnabled_: boolean =
+      getLoadTimeBoolean('composeboxSingleTabMenuItemEnabled', false);
   private closeTimer_: number|null = null;
   private pointerOverTrigger_: boolean = false;
   private pointerOverFlyout_: boolean = false;
@@ -228,32 +213,11 @@ export class ContextualActionMenuElement extends
   private wasShareTabsTriggerShown_: boolean = false;
   private wasShareTabsFlyoutOpen_: boolean = false;
   private wasSmartTabSharingOptionShown_: boolean = false;
-  private accessor isOpen_: boolean = false;
-
-  private get supportedTools_(): Map<number, {
-    icon: string,
-  }> {
-    return new Map([
-      [
-        ToolMode.kImageGen,
-        {
-          icon: 'composebox:nanoBanana-custom',
-        },
-      ],
-      [
-        ToolMode.kDeepSearch,
-        {
-          icon: 'composebox:travel-explore',
-        },
-      ],
-      [
-        ToolMode.kCanvas,
-        {
-          icon: 'composebox:draft-spark',
-        },
-      ],
-    ]);
-  }
+  private onWindowBlur_ = this.close.bind(this);
+  private layoutResizeObserver_?: ResizeObserver|null = null;
+  private lastConfig_?: Parameters<CrActionMenuElement['showAt']>[1];
+  private unboundedOpenRequestId_: number = 0;
+  private repositionFocusRafId_: number|null = null;
 
   override connectedCallback() {
     super.connectedCallback();
@@ -395,11 +359,45 @@ export class ContextualActionMenuElement extends
     this.$.menu.close(!this.isConnected);
   }
 
-  private onWindowBlur_ = this.close.bind(this);
-  private layoutResizeObserver_?: ResizeObserver|null = null;
-  private lastConfig_?: Parameters<CrActionMenuElement['showAt']>[1];
-  private unboundedOpenRequestId_: number = 0;
-  private repositionFocusRafId_: number|null = null;
+  private setShareTabsFlyoutOpen_(open: boolean) {
+    if (this.shareTabsFlyoutOpen === open) {
+      return;
+    }
+    this.shareTabsFlyoutOpen = open;
+    this.fire('share-tabs-flyout-open-changed', {open});
+  }
+
+  // Only close menu if the context management flag and the
+  // `keepMenuOpenOnTabSelectForRealbox` param are enabled.
+  private get closeMenuOnSelect_(): boolean {
+    return this.contextManagementInComposeboxEnabled &&
+        !getLoadTimeBoolean('keepMenuOpenOnTabSelectForRealbox', false);
+  }
+
+  private get supportedTools_(): Map<number, {
+    icon: string,
+  }> {
+    return new Map([
+      [
+        ToolMode.kImageGen,
+        {
+          icon: 'composebox:nanoBanana-custom',
+        },
+      ],
+      [
+        ToolMode.kDeepSearch,
+        {
+          icon: 'composebox:travel-explore',
+        },
+      ],
+      [
+        ToolMode.kCanvas,
+        {
+          icon: 'composebox:draft-spark',
+        },
+      ],
+    ]);
+  }
 
   /**
    * Re-pins the open dialog to the anchor's current rect using `lastConfig_`

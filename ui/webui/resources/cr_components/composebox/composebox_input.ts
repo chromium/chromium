@@ -146,12 +146,6 @@ export class ComposeboxInputElement extends I18nMixinLit
   private heightLockGeneration_: number = 0;
   private isRtl_: boolean = false;
 
-  get inputElement(): HTMLElement {
-    const input = this.shadowRoot.querySelector<HTMLElement>('#input');
-    assert(input);
-    return input;
-  }
-
   override connectedCallback() {
     super.connectedCallback();
     this.setupDirObserver_();
@@ -244,6 +238,12 @@ export class ComposeboxInputElement extends I18nMixinLit
         }
       }
     }
+  }
+
+  get inputElement(): HTMLElement {
+    const input = this.shadowRoot.querySelector<HTMLElement>('#input');
+    assert(input);
+    return input;
   }
 
   private scheduleSmartComposeHeightUpdate_() {

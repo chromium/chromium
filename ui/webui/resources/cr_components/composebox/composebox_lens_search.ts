@@ -45,6 +45,7 @@ export class ComposeboxLensSearchElement extends I18nMixinLit
 
   accessor isIcon: boolean = false;
   accessor hasVirtualFocus: boolean = false;
+
   // Whether gaining virtual focus announces the hint. Hosts that narrate
   // virtual focus themselves set this to false, so the two don't compete.
   announcesVirtualFocus: boolean = true;

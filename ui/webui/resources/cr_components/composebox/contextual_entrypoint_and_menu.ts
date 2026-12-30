@@ -129,52 +129,20 @@ export class ContextualEntrypointAndMenuElement extends
   accessor nonModal: boolean = false;
   accessor useScreenBounds: boolean = false;
   accessor screenOrigin: {x: number, y: number}|null = null;
-  protected accessor menuOpen_: boolean = false;
   accessor tabSuggestionsState: TabSuggestionsState =
       TabSuggestionsState.NOT_STARTED;
-  menuOpenDelayMs: number = 200;
-
-  private openTimeoutId_: number|null = null;
-
   accessor hasImageFiles: boolean = false;
   accessor searchboxLayoutMode: string = '';
   accessor disableAutoReposition: boolean = false;
   accessor energyEffectAnimationEnabled: boolean = false;
   accessor isSidePanel: boolean = false;
   accessor disableFallbackGlifAnimation: boolean = false;
+  protected accessor menuOpen_: boolean = false;
 
+  menuOpenDelayMs: number = 200;
+  private openTimeoutId_: number|null = null;
   // TODO(crbug.com/499310611): Explore avoiding/removing this local property.
   private shouldOpenMenuForMultiSelection_: boolean = false;
-
-  openMenuForMultiSelection() {
-    this.shouldOpenMenuForMultiSelection_ = true;
-    this.requestUpdate();
-  }
-
-  /**
-   * Resolves to the `#entrypoint` button once this element and its button child
-   * have finished rendering, or null if no entrypoint is rendered. Use
-   * `getMenuAnchor()` when the caller only needs the already-rendered anchor
-   * synchronously.
-   */
-  async getEntrypoint(): Promise<HTMLElement|null> {
-    await this.updateComplete;
-    const {entrypointButton} = this.getEntrypointElements_();
-    if (!entrypointButton) {
-      return null;
-    }
-    await entrypointButton.updateComplete;
-    return this.getMenuAnchor();
-  }
-
-  private getEntrypointElements_(): EntrypointElements {
-    const entrypointButton =
-        this.shadowRoot?.querySelector<ContextualEntrypointButtonElement>(
-            '#entrypointButton');
-    const entrypoint =
-        entrypointButton?.shadowRoot?.querySelector<HTMLElement>('#entrypoint');
-    return {entrypointButton, entrypoint};
-  }
 
   override disconnectedCallback() {
     super.disconnectedCallback();
@@ -218,6 +186,27 @@ export class ContextualEntrypointAndMenuElement extends
         });
       }
     }
+  }
+
+  openMenuForMultiSelection() {
+    this.shouldOpenMenuForMultiSelection_ = true;
+    this.requestUpdate();
+  }
+
+  /**
+   * Resolves to the `#entrypoint` button once this element and its button child
+   * have finished rendering, or null if no entrypoint is rendered. Use
+   * `getMenuAnchor()` when the caller only needs the already-rendered anchor
+   * synchronously.
+   */
+  async getEntrypoint(): Promise<HTMLElement|null> {
+    await this.updateComplete;
+    const {entrypointButton} = this.getEntrypointElements_();
+    if (!entrypointButton) {
+      return null;
+    }
+    await entrypointButton.updateComplete;
+    return this.getMenuAnchor();
   }
 
   closeMenu() {
@@ -307,6 +296,15 @@ export class ContextualEntrypointAndMenuElement extends
     if (!e.composedPath().includes(this)) {
       this.fire('smart-tab-sharing-icon-changed', e.detail);
     }
+  }
+
+  private getEntrypointElements_(): EntrypointElements {
+    const entrypointButton =
+        this.shadowRoot?.querySelector<ContextualEntrypointButtonElement>(
+            '#entrypointButton');
+    const entrypoint =
+        entrypointButton?.shadowRoot?.querySelector<HTMLElement>('#entrypoint');
+    return {entrypointButton, entrypoint};
   }
 
   private async showMenuAtEntrypoint_() {
