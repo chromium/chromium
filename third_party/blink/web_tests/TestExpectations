@@ -5862,7 +5862,6 @@ crbug.com/1283865 external/wpt/webmessaging/without-ports/020.html [ Failure Pas
 crbug.com/535451658 http/tests/devtools/console/shadow-element.js [ Failure Pass ]
 
 # Temporarily disabled to land https://crrev.com/c/8460005
-crbug.com/545412300 http/tests/devtools/a11y-axe-core/sources/scope-pane-a11y-test.js [ Failure Pass ]
 crbug.com/545412300 http/tests/devtools/sources/debugger/debugger-scope-resolve-this.js [ Failure Pass ]
 
 # These tests expose issues with host defined options. The way in which they expose those issues is changing
@@ -8472,7 +8471,6 @@ crbug.com/450592015 [ Win11-arm64 ] external/wpt/webxr/idlharness.https.window.h
 crbug.com/594445612 [ Android ] external/wpt/webxr/idlharness.https.window.html [ Failure Pass ]
 
 # Gardener 2025-10-17
-crbug.com/301364727 http/tests/devtools/a11y-axe-core/elements/main-tool-test.js [ Failure Pass ]
 crbug.com/301364727 http/tests/devtools/a11y-axe-core/sources/watch-expression-a11y-test.js [ Failure Pass ]
 crbug.com/301364727 http/tests/devtools/sources/debugger-ui/error-in-watch-expressions.js [ Failure Pass ]
 
