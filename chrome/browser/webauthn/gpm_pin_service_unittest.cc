@@ -4,32 +4,89 @@
 
 #include "chrome/browser/webauthn/gpm_pin_service.h"
 
+#include <cstdint>
 #include <memory>
 #include <optional>
+#include <string>
+#include <utility>
+#include <vector>
 
+#include "base/functional/bind.h"
+#include "base/memory/scoped_refptr.h"
+#include "base/memory/weak_ptr.h"
+#include "base/task/thread_pool/thread_pool_instance.h"
 #include "base/test/gtest_util.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
 #include "build/build_config.h"
+#include "chrome/browser/profiles/profile.h"
+#include "chrome/browser/signin/chrome_signin_client_factory.h"
+#include "chrome/browser/signin/identity_manager_factory.h"
+#include "chrome/browser/signin/identity_test_environment_profile_adaptor.h"
+#include "chrome/browser/signin/test_signin_client_builder.h"
+#include "chrome/browser/trusted_vault/trusted_vault_service_factory.h"
 #include "chrome/browser/webauthn/gpm/gpm_pin.h"
 #include "chrome/browser/webauthn/gpm_pin_service_factory.h"
 #include "chrome/test/base/testing_profile.h"
+#include "components/keyed_service/core/keyed_service.h"
 #include "components/signin/public/base/consent_level.h"
 #include "components/signin/public/identity_manager/account_info.h"
 #include "components/signin/public/identity_manager/identity_manager.h"
 #include "components/signin/public/identity_manager/identity_test_environment.h"
 #include "components/trusted_vault/features.h"
+#include "components/trusted_vault/gpm_pin_state.h"
+#include "components/trusted_vault/local_domains_storage.h"
+#include "components/trusted_vault/proto/local_domains_data.pb.h"
+#include "components/trusted_vault/standalone_trusted_vault_frontend.h"
+#include "components/trusted_vault/test/fake_local_domains_storage_file_access.h"
+#include "components/trusted_vault/test/fake_trusted_vault_gpm_pin_client.h"
+#include "components/trusted_vault/trusted_vault_client.h"
+#include "components/trusted_vault/trusted_vault_gpm_pin_client.h"
+#include "components/trusted_vault/trusted_vault_key_and_version.h"
+#include "components/trusted_vault/trusted_vault_server_constants.h"
+#include "components/trusted_vault/trusted_vault_service.h"
+#include "content/public/browser/browser_context.h"
+#include "content/public/browser/storage_partition.h"
 #include "content/public/test/browser_task_environment.h"
 #include "crypto/process_bound_string.h"
 #include "device/fido/public/features.h"
 #include "google_apis/gaia/gaia_id.h"
+#include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+
+#if BUILDFLAG(IS_MAC)
+#include "crypto/apple/scoped_fake_keychain_v2.h"
+#endif
 
 namespace webauthn {
 namespace {
 
+using testing::ElementsAre;
+
+#if BUILDFLAG(IS_MAC)
+constexpr char kKeychainAccessGroupPrefix[] = "test-access-group-prefix";
+constexpr char kKeychainAccessGroup[] =
+    "test-access-group-prefix.com.google.common.folsom";
+#endif
+
+trusted_vault::GpmPinState MakePinState() {
+  return trusted_vault::GpmPinState(trusted_vault::HashedGpmPin(
+      crypto::ProcessBoundString(
+          std::string(trusted_vault::HashedGpmPin::kScryptHashSize, 's')),
+      /*hash_salt=*/{1, 2, 3, 4},
+      /*hash_difficulty=*/16384, trusted_vault::GpmPinForm::kSixDigits));
+}
+
 class GpmPinServiceTest : public testing::Test {
  protected:
+#if BUILDFLAG(IS_MAC)
+  // Needed on macOS by
+  // `FactorySharesFrontendWithTrustedVaultServiceAndWiresGpmPinClient`, which
+  // constructs a real `StandaloneTrustedVaultFrontend` whose backend uses
+  // `ICloudKeychainRecoveryFactor`. Declared before `task_environment_` so it
+  // outlives background backend teardown.
+  crypto::apple::ScopedFakeKeychainV2 fake_keychain_{kKeychainAccessGroup};
+#endif
   base::test::ScopedFeatureList feature_list_{
       {device::kWebAuthnLocalGpmPasskeys,
        trusted_vault::kTrustedVaultSharedRecoveryFactorsAndEncryption}};
@@ -39,51 +96,82 @@ class GpmPinServiceTest : public testing::Test {
 TEST_F(GpmPinServiceTest, NullWhenLocalGpmPasskeysDisabled) {
   base::test::ScopedFeatureList disabled;
   disabled.InitAndDisableFeature(device::kWebAuthnLocalGpmPasskeys);
-  TestingProfile profile;
-  EXPECT_FALSE(GpmPinServiceFactory::GetForProfile(&profile));
+  TestingProfile::Builder builder;
+  builder.AddTestingFactory(TrustedVaultServiceFactory::GetInstance(),
+                            TrustedVaultServiceFactory::GetDefaultFactory());
+  std::unique_ptr<TestingProfile> profile = builder.Build();
+  EXPECT_FALSE(GpmPinServiceFactory::GetForProfile(profile.get()));
 }
 
 TEST_F(GpmPinServiceTest, NullWhenSharedStorageDisabled) {
   base::test::ScopedFeatureList disabled;
   disabled.InitAndDisableFeature(
       trusted_vault::kTrustedVaultSharedRecoveryFactorsAndEncryption);
+  TestingProfile::Builder builder;
+  builder.AddTestingFactory(TrustedVaultServiceFactory::GetInstance(),
+                            TrustedVaultServiceFactory::GetDefaultFactory());
+  std::unique_ptr<TestingProfile> profile = builder.Build();
+  EXPECT_FALSE(GpmPinServiceFactory::GetForProfile(profile.get()));
+}
+
+TEST_F(GpmPinServiceTest, NullWhenFrontendUnavailable) {
   TestingProfile profile;
   EXPECT_FALSE(GpmPinServiceFactory::GetForProfile(&profile));
 }
 
 TEST_F(GpmPinServiceTest, NullForOffTheRecordProfile) {
-  TestingProfile profile;
-  ASSERT_TRUE(GpmPinServiceFactory::GetForProfile(&profile));
+  TestingProfile::Builder builder;
+  builder.AddTestingFactory(TrustedVaultServiceFactory::GetInstance(),
+                            TrustedVaultServiceFactory::GetDefaultFactory());
+  std::unique_ptr<TestingProfile> profile = builder.Build();
+  ASSERT_TRUE(GpmPinServiceFactory::GetForProfile(profile.get()));
   EXPECT_FALSE(GpmPinServiceFactory::GetForProfile(
-      profile.GetPrimaryOTRProfile(/*create_if_needed=*/true)));
+      profile->GetPrimaryOTRProfile(/*create_if_needed=*/true)));
+  profile.reset();
+  base::ThreadPoolInstance::Get()->FlushForTesting();
 }
 
 TEST_F(GpmPinServiceTest, NullForGuestProfile) {
   TestingProfile::Builder builder;
   builder.SetGuestSession();
+  builder.AddTestingFactory(TrustedVaultServiceFactory::GetInstance(),
+                            TrustedVaultServiceFactory::GetDefaultFactory());
   std::unique_ptr<TestingProfile> guest = builder.Build();
   EXPECT_FALSE(GpmPinServiceFactory::GetForProfile(guest.get()));
 }
 
-TEST_F(GpmPinServiceTest, HasCachedPinReturnsNulloptAsPlaceholder) {
+TEST_F(GpmPinServiceTest, HasCachedPinReflectsCachedState) {
   signin::IdentityTestEnvironment identity_env;
   identity_env.MakePrimaryAccountAvailable("user@example.com",
                                            signin::ConsentLevel::kSignin);
   CoreAccountInfo account =
       identity_env.identity_manager()->GetPrimaryAccountInfo(
           signin::ConsentLevel::kSignin);
-  GpmPinService service(identity_env.identity_manager());
+  auto client = std::make_unique<trusted_vault::FakeTrustedVaultGpmPinClient>();
+  auto* raw_client = client.get();
+  GpmPinService service(identity_env.identity_manager(), std::move(client));
 
-  base::test::TestFuture<std::optional<bool>> future;
-  service.HasCachedPin(account, future.GetCallback());
-  EXPECT_FALSE(future.IsReady());
-  EXPECT_EQ(future.Take(), std::nullopt);
+  {
+    base::test::TestFuture<std::optional<bool>> future;
+    service.HasCachedPin(account, future.GetCallback());
+    EXPECT_FALSE(future.IsReady());
+    EXPECT_EQ(future.Take(), false);
+    EXPECT_EQ(raw_client->get_cached_pin_state_call_count(), 1);
+  }
+
+  raw_client->SetCachedPinState(account.gaia, MakePinState());
+  {
+    base::test::TestFuture<std::optional<bool>> future;
+    service.HasCachedPin(account, future.GetCallback());
+    EXPECT_FALSE(future.IsReady());
+    EXPECT_EQ(future.Take(), true);
+    EXPECT_EQ(raw_client->get_cached_pin_state_call_count(), 2);
+  }
 
   service.Shutdown();
 }
 
-TEST_F(GpmPinServiceTest,
-       HasCachedPinReturnsNulloptForInvalidNonPrimarySignedOutAndShutdown) {
+TEST_F(GpmPinServiceTest, HasCachedPinReturnsNulloptWithoutQueryingClient) {
   signin::IdentityTestEnvironment identity_env;
   identity_env.MakePrimaryAccountAvailable("user@example.com",
                                            signin::ConsentLevel::kSignin);
@@ -93,53 +181,83 @@ TEST_F(GpmPinServiceTest,
   CoreAccountInfo other = primary;
   other.gaia = GaiaId("other-gaia");
 
-  GpmPinService service(identity_env.identity_manager());
+  auto client = std::make_unique<trusted_vault::FakeTrustedVaultGpmPinClient>();
+  auto* raw_client = client.get();
+  raw_client->SetCachedPinState(primary.gaia, MakePinState());
+  raw_client->SetCachedPinState(other.gaia, MakePinState());
+  GpmPinService service(identity_env.identity_manager(), std::move(client));
 
-  // Empty account asynchronously reports std::nullopt.
+  // Empty account.
   {
     base::test::TestFuture<std::optional<bool>> future;
     service.HasCachedPin(CoreAccountInfo(), future.GetCallback());
     EXPECT_FALSE(future.IsReady());
     EXPECT_EQ(future.Take(), std::nullopt);
+    EXPECT_EQ(raw_client->get_cached_pin_state_call_count(), 0);
   }
 
-  // Non-primary account asynchronously reports std::nullopt.
+  // Non-primary account.
   {
     base::test::TestFuture<std::optional<bool>> future;
     service.HasCachedPin(other, future.GetCallback());
     EXPECT_FALSE(future.IsReady());
     EXPECT_EQ(future.Take(), std::nullopt);
+    EXPECT_EQ(raw_client->get_cached_pin_state_call_count(), 0);
   }
 
-  // Null IdentityManager asynchronously reports std::nullopt.
+  // Null IdentityManager.
   {
-    GpmPinService null_identity_service(/*identity_manager=*/nullptr);
+    auto null_id_client =
+        std::make_unique<trusted_vault::FakeTrustedVaultGpmPinClient>();
+    auto* raw_null_id_client = null_id_client.get();
+    raw_null_id_client->SetCachedPinState(primary.gaia, MakePinState());
+    GpmPinService null_identity_service(/*identity_manager=*/nullptr,
+                                        std::move(null_id_client));
     base::test::TestFuture<std::optional<bool>> future;
     null_identity_service.HasCachedPin(primary, future.GetCallback());
     EXPECT_FALSE(future.IsReady());
     EXPECT_EQ(future.Take(), std::nullopt);
+    EXPECT_EQ(raw_null_id_client->get_cached_pin_state_call_count(), 0);
+    null_identity_service.Shutdown();
   }
 
-  // Signed-out IdentityManager (no primary account) asynchronously reports
-  // std::nullopt.
+  // No primary account.
   {
     signin::IdentityTestEnvironment signed_out_env;
-    GpmPinService signed_out_service(signed_out_env.identity_manager());
+    auto signed_out_client =
+        std::make_unique<trusted_vault::FakeTrustedVaultGpmPinClient>();
+    auto* raw_signed_out_client = signed_out_client.get();
+    raw_signed_out_client->SetCachedPinState(primary.gaia, MakePinState());
+    GpmPinService signed_out_service(signed_out_env.identity_manager(),
+                                     std::move(signed_out_client));
     base::test::TestFuture<std::optional<bool>> future;
     signed_out_service.HasCachedPin(primary, future.GetCallback());
     EXPECT_FALSE(future.IsReady());
     EXPECT_EQ(future.Take(), std::nullopt);
+    EXPECT_EQ(raw_signed_out_client->get_cached_pin_state_call_count(), 0);
     signed_out_service.Shutdown();
   }
 
+  // Null TrustedVaultGpmPinClient.
+  {
+    GpmPinService null_client_service(identity_env.identity_manager(),
+                                      /*trusted_vault_gpm_pin_client=*/nullptr);
+    base::test::TestFuture<std::optional<bool>> future;
+    null_client_service.HasCachedPin(primary, future.GetCallback());
+    EXPECT_FALSE(future.IsReady());
+    EXPECT_EQ(future.Take(), std::nullopt);
+    null_client_service.Shutdown();
+  }
+
 #if !BUILDFLAG(IS_CHROMEOS)
-  // Clearing the primary account asynchronously reports std::nullopt.
+  // Cleared primary account.
   identity_env.ClearPrimaryAccount();
   {
     base::test::TestFuture<std::optional<bool>> future;
     service.HasCachedPin(primary, future.GetCallback());
     EXPECT_FALSE(future.IsReady());
     EXPECT_EQ(future.Take(), std::nullopt);
+    EXPECT_EQ(raw_client->get_cached_pin_state_call_count(), 0);
   }
 
   identity_env.MakePrimaryAccountAvailable("user@example.com",
@@ -148,7 +266,7 @@ TEST_F(GpmPinServiceTest,
       signin::ConsentLevel::kSignin);
 #endif  // !BUILDFLAG(IS_CHROMEOS)
 
-  // Calling Shutdown() asynchronously reports std::nullopt.
+  // After shutdown.
   service.Shutdown();
   {
     base::test::TestFuture<std::optional<bool>> future;
@@ -156,6 +274,29 @@ TEST_F(GpmPinServiceTest,
     EXPECT_FALSE(future.IsReady());
     EXPECT_EQ(future.Take(), std::nullopt);
   }
+}
+
+TEST_F(GpmPinServiceTest, HasCachedPinReturnsNulloptWhenClientReturnsError) {
+  signin::IdentityTestEnvironment identity_env;
+  identity_env.MakePrimaryAccountAvailable("user@example.com",
+                                           signin::ConsentLevel::kSignin);
+  CoreAccountInfo account =
+      identity_env.identity_manager()->GetPrimaryAccountInfo(
+          signin::ConsentLevel::kSignin);
+  auto client = std::make_unique<trusted_vault::FakeTrustedVaultGpmPinClient>();
+  auto* raw_client = client.get();
+  GpmPinService service(identity_env.identity_manager(), std::move(client));
+
+  using enum trusted_vault::TrustedVaultGpmPinClient::CachedPinStateError;
+  for (auto error : {kNotPrimaryAccount, kStorageUnavailable}) {
+    raw_client->SetCachedPinStateError(account.gaia, error);
+    base::test::TestFuture<std::optional<bool>> future;
+    service.HasCachedPin(account, future.GetCallback());
+    EXPECT_FALSE(future.IsReady());
+    EXPECT_EQ(future.Take(), std::nullopt);
+  }
+
+  service.Shutdown();
 }
 
 TEST_F(GpmPinServiceTest, HasCachedPinChecksNonNullCallback) {
@@ -165,12 +306,123 @@ TEST_F(GpmPinServiceTest, HasCachedPinChecksNonNullCallback) {
   CoreAccountInfo account =
       identity_env.identity_manager()->GetPrimaryAccountInfo(
           signin::ConsentLevel::kSignin);
-  GpmPinService service(identity_env.identity_manager());
+  GpmPinService service(
+      identity_env.identity_manager(),
+      std::make_unique<trusted_vault::FakeTrustedVaultGpmPinClient>());
 
   EXPECT_CHECK_DEATH(
       service.HasCachedPin(account, GpmPinService::HasCachedPinCallback()));
 
   service.Shutdown();
+}
+
+TEST_F(GpmPinServiceTest,
+       FactorySharesFrontendWithTrustedVaultServiceAndWiresGpmPinClient) {
+  int factory_calls = 0;
+  base::WeakPtr<trusted_vault::StandaloneTrustedVaultFrontend> shared_frontend;
+  auto file_access =
+      std::make_unique<trusted_vault::FakeLocalDomainsStorageFileAccess>();
+
+  {
+    std::unique_ptr<TestingProfile> profile =
+        IdentityTestEnvironmentProfileAdaptor::
+            CreateProfileForIdentityTestEnvironment(
+                {TestingProfile::TestingFactory{
+                    ChromeSigninClientFactory::GetInstance(),
+                    base::BindRepeating(&signin::BuildTestSigninClient)}});
+    IdentityTestEnvironmentProfileAdaptor identity_adaptor(profile.get());
+    CoreAccountInfo account =
+        identity_adaptor.identity_test_env()
+            ->MakePrimaryAccountAvailable("user@example.com",
+                                          signin::ConsentLevel::kSignin)
+            .GetCoreAccountInfo();
+
+    trusted_vault_pb::LocalDomainsData data;
+    auto* user = data.add_user();
+    user->set_gaia_id(account.gaia.ToString());
+    auto* pin = user->mutable_gpm_pin_data();
+    pin->set_scrypt_hash(
+        std::string(trusted_vault::HashedGpmPin::kScryptHashSize, 'f'));
+    pin->set_hash_salt("salt");
+    pin->set_hash_difficulty(16384);
+    pin->set_pin_form(trusted_vault_pb::GpmPinData::SIX_DIGITS);
+    pin->set_failed_attempts(0);
+    file_access->SetStoredLocalDomainsData(data);
+
+    TrustedVaultServiceFactory::GetInstance()->SetTestingFactory(
+        profile.get(),
+        base::BindRepeating(
+            [](int* out_calls,
+               base::WeakPtr<trusted_vault::StandaloneTrustedVaultFrontend>*
+                   out_frontend,
+               std::unique_ptr<
+                   trusted_vault::FakeLocalDomainsStorageFileAccess>*
+                   in_file_access,
+               content::BrowserContext* context)
+                -> std::unique_ptr<KeyedService> {
+              ++(*out_calls);
+              Profile* prof = Profile::FromBrowserContext(context);
+              auto frontend = trusted_vault::StandaloneTrustedVaultFrontend::
+                  CreateForTesting(
+#if BUILDFLAG(IS_MAC)
+                      kKeychainAccessGroupPrefix,
+#endif
+                      IdentityManagerFactory::GetForProfile(prof),
+                      prof->GetDefaultStoragePartition()
+                          ->GetURLLoaderFactoryForBrowserProcess());
+              frontend->InitializeBackendForTesting(
+                  trusted_vault::LocalDomainsStorage::CreateForTesting(
+                      std::move(*in_file_access)));
+              *out_frontend = frontend->GetWeakPtr();
+              return TrustedVaultServiceFactory::
+                  BuildServiceWithFrontendForTesting(prof, std::move(frontend));
+            },
+            base::Unretained(&factory_calls),
+            base::Unretained(&shared_frontend),
+            base::Unretained(&file_access)));
+
+    trusted_vault::TrustedVaultService* trusted_vault_service =
+        TrustedVaultServiceFactory::GetForProfile(profile.get());
+    ASSERT_TRUE(trusted_vault_service);
+    trusted_vault::TrustedVaultClient* passkeys_client =
+        trusted_vault_service->GetTrustedVaultClient(
+            trusted_vault::SecurityDomainId::kPasskeys);
+    ASSERT_TRUE(passkeys_client);
+
+    GpmPinService* service = GpmPinServiceFactory::GetForProfile(profile.get());
+    ASSERT_TRUE(service);
+    ASSERT_TRUE(shared_frontend);
+    EXPECT_EQ(factory_calls, 1);
+    EXPECT_EQ(
+        TrustedVaultServiceFactory::GetFrontendForProfile(profile.get()).get(),
+        shared_frontend.get());
+
+    // `GpmPinService` reads the cached PIN state from the shared frontend.
+    {
+      base::test::TestFuture<std::optional<bool>> future;
+      service->HasCachedPin(account, future.GetCallback());
+      EXPECT_FALSE(future.IsReady());
+      EXPECT_EQ(future.Take(), true);
+    }
+
+    // `TrustedVaultService` writes keys into the same shared frontend/storage.
+    const std::vector<uint8_t> kPasskeyDomainKey = {1, 2, 3, 4};
+    passkeys_client->StoreKeys(account.gaia, {kPasskeyDomainKey},
+                               /*last_key_version=*/1,
+                               /*trigger=*/std::nullopt);
+    {
+      base::test::TestFuture<
+          const std::vector<trusted_vault::TrustedVaultKeyAndVersion>&>
+          keys_future;
+      passkeys_client->FetchKeys(account, keys_future.GetCallback());
+      EXPECT_THAT(keys_future.Get(),
+                  ElementsAre(trusted_vault::TrustedVaultKeyAndVersion(
+                      kPasskeyDomainKey, 1)));
+    }
+  }
+
+  EXPECT_FALSE(shared_frontend);
+  base::ThreadPoolInstance::Get()->FlushForTesting();
 }
 
 TEST_F(GpmPinServiceTest, SetPinResolvesTrueForPrimaryAccount) {
@@ -180,7 +432,8 @@ TEST_F(GpmPinServiceTest, SetPinResolvesTrueForPrimaryAccount) {
   CoreAccountInfo account =
       identity_env.identity_manager()->GetPrimaryAccountInfo(
           signin::ConsentLevel::kSignin);
-  GpmPinService service(identity_env.identity_manager());
+  GpmPinService service(identity_env.identity_manager(),
+                        /*trusted_vault_gpm_pin_client=*/nullptr);
 
   base::test::TestFuture<bool> future;
   service.SetPin(account, GpmPin(crypto::ProcessBoundString("123456")),
@@ -202,7 +455,8 @@ TEST_F(GpmPinServiceTest,
   CoreAccountInfo other = primary;
   other.gaia = GaiaId("other-gaia");
 
-  GpmPinService service(identity_env.identity_manager());
+  GpmPinService service(identity_env.identity_manager(),
+                        /*trusted_vault_gpm_pin_client=*/nullptr);
 
   // Empty PIN asynchronously reports false.
   {
@@ -234,20 +488,24 @@ TEST_F(GpmPinServiceTest,
 
   // Null IdentityManager asynchronously reports false.
   {
-    GpmPinService null_identity_service(/*identity_manager=*/nullptr);
+    GpmPinService null_identity_service(
+        /*identity_manager=*/nullptr,
+        /*trusted_vault_gpm_pin_client=*/nullptr);
     base::test::TestFuture<bool> future;
     null_identity_service.SetPin(primary,
                                  GpmPin(crypto::ProcessBoundString("123456")),
                                  future.GetCallback());
     EXPECT_FALSE(future.IsReady());
     EXPECT_FALSE(future.Take());
+    null_identity_service.Shutdown();
   }
 
   // Signed-out IdentityManager (no primary account) asynchronously reports
   // false.
   {
     signin::IdentityTestEnvironment signed_out_env;
-    GpmPinService signed_out_service(signed_out_env.identity_manager());
+    GpmPinService signed_out_service(signed_out_env.identity_manager(),
+                                     /*trusted_vault_gpm_pin_client=*/nullptr);
     base::test::TestFuture<bool> future;
     signed_out_service.SetPin(primary,
                               GpmPin(crypto::ProcessBoundString("123456")),
@@ -292,7 +550,8 @@ TEST_F(GpmPinServiceTest, SetPinChecksNonNullCallback) {
   CoreAccountInfo account =
       identity_env.identity_manager()->GetPrimaryAccountInfo(
           signin::ConsentLevel::kSignin);
-  GpmPinService service(identity_env.identity_manager());
+  GpmPinService service(identity_env.identity_manager(),
+                        /*trusted_vault_gpm_pin_client=*/nullptr);
 
   EXPECT_CHECK_DEATH(
       service.SetPin(account, GpmPin(crypto::ProcessBoundString("123456")),

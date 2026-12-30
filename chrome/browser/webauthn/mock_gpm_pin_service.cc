@@ -4,10 +4,13 @@
 
 #include "chrome/browser/webauthn/mock_gpm_pin_service.h"
 
+#include "components/trusted_vault/trusted_vault_gpm_pin_client.h"
+
 namespace webauthn {
 
 MockGpmPinService::MockGpmPinService()
-    : GpmPinService(/*identity_manager=*/nullptr) {}
+    : GpmPinService(/*identity_manager=*/nullptr,
+                    /*trusted_vault_gpm_pin_client=*/nullptr) {}
 
 MockGpmPinService::~MockGpmPinService() = default;
 

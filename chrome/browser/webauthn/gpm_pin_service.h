@@ -5,6 +5,7 @@
 #ifndef CHROME_BROWSER_WEBAUTHN_GPM_PIN_SERVICE_H_
 #define CHROME_BROWSER_WEBAUTHN_GPM_PIN_SERVICE_H_
 
+#include <memory>
 #include <optional>
 
 #include "base/functional/callback_forward.h"
@@ -19,6 +20,10 @@ namespace signin {
 class IdentityManager;
 }  // namespace signin
 
+namespace trusted_vault {
+class TrustedVaultGpmPinClient;
+}  // namespace trusted_vault
+
 namespace webauthn {
 
 // Verifies and sets the Google Password Manager (GPM) PIN for the in-browser
@@ -26,8 +31,8 @@ namespace webauthn {
 //
 // Callbacks are never run synchronously.
 //
-// TODO(crbug.com/570170982): Back this with Trusted Vault. Until then every
-// operation fails.
+// TODO(crbug.com/570170982): Back `FetchPinState()`, `VerifyPin()`, and
+// `SetPin()` with Trusted Vault. Until then those operations remain stubbed.
 class GpmPinService : public KeyedService {
  public:
   // TODO(crbug.com/570170982): Replace or align with GPM PIN metadata in
@@ -54,11 +59,13 @@ class GpmPinService : public KeyedService {
   using HasCachedPinCallback =
       base::OnceCallback<void(std::optional<bool> has_pin)>;
 
-  // `identity_manager` may be null; every operation then asynchronously
-  // reports failure or an unknown state. When non-null, `identity_manager`
-  // must outlive `GpmPinService` (or remain valid until `Shutdown()` is
-  // called).
-  explicit GpmPinService(signin::IdentityManager* identity_manager);
+  // `identity_manager` and `trusted_vault_gpm_pin_client` may be null;
+  // operations that require them then report failure or an unknown state.
+  // When non-null, `identity_manager` must outlive `GpmPinService` (or remain
+  // valid until `Shutdown()` is called).
+  GpmPinService(signin::IdentityManager* identity_manager,
+                std::unique_ptr<trusted_vault::TrustedVaultGpmPinClient>
+                    trusted_vault_gpm_pin_client);
   GpmPinService(const GpmPinService&) = delete;
   GpmPinService& operator=(const GpmPinService&) = delete;
   ~GpmPinService() override;
@@ -92,6 +99,8 @@ class GpmPinService : public KeyedService {
   bool IsCurrentPrimaryAccount(const CoreAccountInfo& account) const;
 
   raw_ptr<signin::IdentityManager> identity_manager_ = nullptr;
+  std::unique_ptr<trusted_vault::TrustedVaultGpmPinClient>
+      trusted_vault_gpm_pin_client_;
 };
 
 }  // namespace webauthn

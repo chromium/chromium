@@ -16,8 +16,8 @@ class GpmPinService;
 
 class GpmPinServiceFactory : public ProfileKeyedServiceFactory {
  public:
-  // Returns null if `IsLocalGpmPasskeysEnabled()` is false or `profile` is
-  // not a regular profile.
+  // Returns null if `IsLocalGpmPasskeysEnabled()` is false, `profile` is not a
+  // regular profile, or the Trusted Vault frontend is unavailable.
   static GpmPinService* GetForProfile(Profile* profile);
   static GpmPinServiceFactory* GetInstance();
 
