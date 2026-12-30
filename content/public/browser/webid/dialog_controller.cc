@@ -79,6 +79,10 @@ NativeAppRequestOptions::~NativeAppRequestOptions() = default;
 
 namespace webid {
 
+void DialogController::SetDelegate(Delegate* delegate) {
+  delegate_ = delegate;
+}
+
 int DialogController::GetBrandIconIdealSize(blink::mojom::RpMode rp_mode) {
   return 0;
 }
@@ -102,13 +106,11 @@ bool DialogController::ShowAccountsDialog(
     const std::vector<scoped_refptr<content::IdentityRequestAccount>>& accounts,
     const std::vector<scoped_refptr<content::IdentityRequestAccount>>&
         filtered_accounts,
-    blink::mojom::RpMode rp_mode,
-    AccountSelectionCallback on_selected,
-    LoginToIdPCallback on_add_account,
-    DismissCallback dismiss_callback,
-    AccountsDisplayedCallback accounts_displayed_callback) {
+    blink::mojom::RpMode rp_mode) {
   if (!is_interception_enabled_) {
-    std::move(dismiss_callback).Run(DismissReason::kOther);
+    if (delegate_) {
+      delegate_->OnDismissed(DismissReason::kOther);
+    }
     return false;
   }
   return true;
@@ -120,11 +122,12 @@ bool DialogController::ShowFailureDialog(
     blink::mojom::RpContext rp_context,
     blink::mojom::RpMode rp_mode,
     const IdentityProviderMetadata& idp_metadata,
-    const std::vector<scoped_refptr<IdentityRequestAccount>>& filtered_accounts,
-    DismissCallback dismiss_callback,
-    LoginToIdPCallback login_callback) {
+    const std::vector<scoped_refptr<IdentityRequestAccount>>&
+        filtered_accounts) {
   if (!is_interception_enabled_) {
-    std::move(dismiss_callback).Run(DismissReason::kOther);
+    if (delegate_) {
+      delegate_->OnDismissed(DismissReason::kOther);
+    }
     return false;
   }
   return true;
@@ -136,11 +139,11 @@ bool DialogController::ShowErrorDialog(
     blink::mojom::RpContext rp_context,
     blink::mojom::RpMode rp_mode,
     const IdentityProviderMetadata& idp_metadata,
-    const std::optional<IdentityCredentialTokenError>& error,
-    DismissCallback dismiss_callback,
-    MoreDetailsCallback more_details_callback) {
+    const std::optional<IdentityCredentialTokenError>& error) {
   if (!is_interception_enabled_) {
-    std::move(dismiss_callback).Run(DismissReason::kOther);
+    if (delegate_) {
+      delegate_->OnDismissed(DismissReason::kOther);
+    }
     return false;
   }
   return true;
@@ -149,10 +152,11 @@ bool DialogController::ShowErrorDialog(
 bool DialogController::ShowLoadingDialog(const RelyingPartyData& rp_data,
                                          const std::string& idp_for_display,
                                          blink::mojom::RpContext rp_context,
-                                         blink::mojom::RpMode rp_mode,
-                                         DismissCallback dismiss_callback) {
+                                         blink::mojom::RpMode rp_mode) {
   if (!is_interception_enabled_) {
-    std::move(dismiss_callback).Run(DismissReason::kOther);
+    if (delegate_) {
+      delegate_->OnDismissed(DismissReason::kOther);
+    }
     return false;
   }
   return true;
@@ -163,8 +167,7 @@ bool DialogController::ShowVerifyingDialog(
     const scoped_refptr<IdentityProviderData>& idp_data,
     const scoped_refptr<content::IdentityRequestAccount>& account,
     content::IdentityRequestAccount::SignInMode sign_in_mode,
-    blink::mojom::RpMode rp_mode,
-    AccountsDisplayedCallback accounts_displayed_callback) {
+    blink::mojom::RpMode rp_mode) {
   if (!is_interception_enabled_) {
     return false;
   }
@@ -172,9 +175,7 @@ bool DialogController::ShowVerifyingDialog(
 }
 
 bool DialogController::ShowNativeAppUi(
-    const NativeAppRequestOptions& request_options,
-    DismissCallback dismiss_callback,
-    NativeAppResultCallback native_result_callback) {
+    const NativeAppRequestOptions& request_options) {
   return false;
 }
 
@@ -192,14 +193,10 @@ bool DialogController::IsAmbientBubbleUsed() const {
 
 void DialogController::ShowUrl(LinkType type, const GURL& url) {}
 
-WebContents* DialogController::ShowModalDialog(
-    const GURL& url,
-    blink::mojom::RpMode rp_mode,
-    DismissCallback dismiss_callback,
-    ShownModalAsyncCallback on_shown_async,
-    NativeAppResultCallback native_result_callback) {
-  if (!is_interception_enabled_) {
-    std::move(dismiss_callback).Run(DismissReason::kOther);
+WebContents* DialogController::ShowModalDialog(const GURL& url,
+                                               blink::mojom::RpMode rp_mode) {
+  if (!is_interception_enabled_ && delegate_) {
+    delegate_->OnDismissed(DismissReason::kOther);
   }
   return nullptr;
 }

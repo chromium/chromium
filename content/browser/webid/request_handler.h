@@ -60,7 +60,8 @@ class CONTENT_EXPORT RequestHandler
       public FederatedIdentityPermissionContextDelegate::
           IdpSigninStatusObserver,
       public IdentityRegistryDelegate,
-      public AutofillSource {
+      public AutofillSource,
+      public DialogController::Delegate {
  public:
   using RequestTokenCallback =
       base::OnceCallback<void(blink::mojom::RequestTokenStatus,
@@ -105,6 +106,19 @@ class CONTENT_EXPORT RequestHandler
                                  bool idp_signin_status) override;
 
   base::WeakPtr<RequestHandler> GetWeakPtr();
+
+  // DialogController::Delegate:
+  void OnAccountsDisplayed() override;
+  void OnAccountSelected(const GURL& idp_config_url,
+                         const std::string& account_id,
+                         bool is_sign_in) override;
+  void OnLoginToIdP(const GURL& idp_config_url,
+                    const GURL& login_url,
+                    bool can_append_hints) override;
+  void OnErrorAcknowledged(bool more_details) override;
+  void OnDismissed(DialogController::DismissReason dismiss_reason) override;
+  void OnPopupOpened(WebContents* popup) override;
+  void OnNativeAppResult(DialogController::NativeAppResult result) override;
 
   // FederatedIdentityModalDialogViewDelegate:
   void OnClose() override;
@@ -169,9 +183,6 @@ class CONTENT_EXPORT RequestHandler
 
   // LINT.ThenChange(//tools/metrics/histograms/metadata/blink/enums.xml:FedCmDialogType)
 
-  void OnNativeAppResult(DialogType dialog_type,
-                         const GURL& idp_config_url,
-                         DialogController::NativeAppResult result);
   void OnNativeAppLoginFinished(const GURL& idp_config_url);
 
   DialogType GetDialogType() const { return dialog_type_; }
@@ -232,8 +243,6 @@ class CONTENT_EXPORT RequestHandler
   void MaybeShowActiveModeModalDialog(const GURL& idp_config_url,
                                       const GURL& idp_login_url);
   void MaybeShowNativeAppUi(std::unique_ptr<IdentityProviderInfo> idp_info);
-  void OnNativeAppUiResult(const GURL& idp_config_url,
-                           DialogController::NativeAppResult result);
 
   void SetAccountsFetchedTime(base::TimeTicks time) {
     accounts_fetched_time_ = time;
@@ -272,7 +281,7 @@ class CONTENT_EXPORT RequestHandler
 
  private:
   friend class RequestHandlerTest;
-  friend class IdentityCredentialSourceImpl;  // for OnAccountSelected
+  friend class IdentityCredentialSourceImpl;  // for idp_infos_
   friend class TestIdentityCredentialSourceImpl;
   friend class RequestService;
 
@@ -331,16 +340,16 @@ class CONTENT_EXPORT RequestHandler
   // Called when we should show a failure dialog in the case where a single IDP
   // account fetch resulted in a mismatch with its login status.
   void ShowSingleIdpFailureDialog();
-  void OnAccountsDisplayed();
-
-  void OnAccountSelected(const GURL& idp_config_url,
-                         const std::string& account_id,
-                         bool is_sign_in);
   void OnDismissFailureDialog(DialogController::DismissReason dismiss_reason);
   void OnDismissErrorDialog(const GURL& idp_config_url,
                             FetchStatus status,
                             DialogController::DismissReason dismiss_reason);
   void OnDialogDismissed(DialogController::DismissReason dismiss_reason);
+  void HandleNativeAppUiResult(const GURL& idp_config_url,
+                               DialogController::NativeAppResult result);
+  void HandleModalNativeAppResult(DialogType dialog_type,
+                                  const GURL& idp_config_url,
+                                  DialogController::NativeAppResult result);
   void CompleteTokenRequest(
       const GURL& idp_config_url,
       FetchStatus status,
@@ -448,6 +457,8 @@ class CONTENT_EXPORT RequestHandler
   bool IsUsingAmbient() const;
 
   blink::mojom::RpMode GetRpMode() const { return req_->rp_mode(); }
+
+  void DetachDialogControllerDelegate();
 
   // Runs `callback`, a call to the dialog controller. Returns true
   // if it returned true, the `RequestHandler` was not destroyed, and its
@@ -590,6 +601,20 @@ class CONTENT_EXPORT RequestHandler
   // Whether we are currently in the `RedirectTo` flow. This is used to ignore
   // dismissals triggered by tab closure on Android during the navigation.
   bool in_redirect_to_{false};
+
+  // Set while the native app UI flow is active so `OnNativeAppResult()` knows
+  // which IdP it belongs to (distinguished from modal popup native results).
+  std::optional<GURL> native_app_ui_idp_config_url_;
+
+  // Metadata for the most recently opened modal popup so asynchronous
+  // `OnPopupOpened()` and `OnNativeAppResult()` callbacks bind to the popup's
+  // own dialog type and IdP even if another dialog updates `dialog_type_` or
+  // `config_url_` in the meantime.
+  struct ActiveModalPopup {
+    DialogType dialog_type = DialogType::kNone;
+    GURL idp_config_url;
+  };
+  std::optional<ActiveModalPopup> active_modal_popup_;
 
   bool did_show_ui_{false};
 

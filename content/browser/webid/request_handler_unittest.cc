@@ -670,7 +670,6 @@ class TestDialogController : public NiceMock<MockDialogController> {
     std::optional<SkColor> brand_text_color;
     // State related to ShowFailureDialog().
     size_t num_show_idp_signin_status_mismatch_dialog_requests{0u};
-    DialogController::DismissCallback mismatch_dismiss_callback;
     // State related to ShowErrorDialog().
     bool did_show_error_dialog{false};
     std::optional<TokenError> token_error;
@@ -721,6 +720,13 @@ class TestDialogController : public NiceMock<MockDialogController> {
   TestDialogController(TestDialogController&) = delete;
   TestDialogController& operator=(TestDialogController&) = delete;
 
+  void SetDelegate(Delegate* delegate) override {
+    if (delegate != this->delegate()) {
+      delegate_weak_ptr_factory_.InvalidateWeakPtrs();
+    }
+    MockDialogController::SetDelegate(delegate);
+  }
+
   void SetState(State* state) { state_ = state; }
 
   void SetIdpSigninStatusMismatchDialogAction(
@@ -743,12 +749,7 @@ class TestDialogController : public NiceMock<MockDialogController> {
       const std::vector<IdentityProviderDataPtr>& idp_list,
       const std::vector<IdentityRequestAccountPtr>& accounts,
       const std::vector<IdentityRequestAccountPtr>& filtered_accounts,
-      blink::mojom::RpMode rp_mode,
-      DialogController::AccountSelectionCallback on_selected,
-      DialogController::LoginToIdPCallback on_add_account,
-      DialogController::DismissCallback dismiss_callback,
-      DialogController::AccountsDisplayedCallback accounts_displayed_callback)
-      override {
+      blink::mojom::RpMode rp_mode) override {
     if (!state_) {
       return false;
     }
@@ -786,7 +787,8 @@ class TestDialogController : public NiceMock<MockDialogController> {
         base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
             FROM_HERE,
             base::BindOnce(
-                std::move(on_selected),
+                &TestDialogController::NotifyAccountSelected,
+                delegate_weak_ptr_factory_.GetWeakPtr(),
                 accounts[0]->identity_provider->idp_metadata.config_url,
                 accounts[0]->id,
                 accounts[0]->idp_claimed_login_state.value_or(
@@ -796,19 +798,23 @@ class TestDialogController : public NiceMock<MockDialogController> {
       }
       case AccountsDialogAction::kClose:
         base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
-            FROM_HERE, base::BindOnce(std::move(dismiss_callback),
+            FROM_HERE, base::BindOnce(&TestDialogController::NotifyDismissed,
+                                      delegate_weak_ptr_factory_.GetWeakPtr(),
                                       DismissReason::kCloseButton));
         break;
       case AccountsDialogAction::kTapScrim:
         base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
-            FROM_HERE, base::BindOnce(std::move(dismiss_callback),
+            FROM_HERE, base::BindOnce(&TestDialogController::NotifyDismissed,
+                                      delegate_weak_ptr_factory_.GetWeakPtr(),
                                       DismissReason::kTapScrim));
         break;
       case AccountsDialogAction::kAddAccount:
         base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
-            FROM_HERE, base::BindOnce(std::move(on_add_account),
+            FROM_HERE, base::BindOnce(&TestDialogController::NotifyLoginToIdP,
+                                      delegate_weak_ptr_factory_.GetWeakPtr(),
                                       idp_list[0]->idp_metadata.config_url,
-                                      idp_list[0]->idp_metadata.idp_login_url));
+                                      idp_list[0]->idp_metadata.idp_login_url,
+                                      /*can_append_hints=*/false));
         // Set `accounts_dialog_action_` such that subsequent calls will select
         // the first account.
         accounts_dialog_action_ = AccountsDialogAction::kSelectFirstAccount;
@@ -816,7 +822,9 @@ class TestDialogController : public NiceMock<MockDialogController> {
       case AccountsDialogAction::kNone:
         break;
     }
-    std::move(accounts_displayed_callback).Run();
+    if (delegate()) {
+      delegate()->OnAccountsDisplayed();
+    }
     return true;
   }
 
@@ -827,10 +835,7 @@ class TestDialogController : public NiceMock<MockDialogController> {
       blink::mojom::RpMode rp_mode,
       const IdentityProviderMetadata& idp_metadata,
       const std::vector<scoped_refptr<IdentityRequestAccount>>&
-          filtered_accounts,
-      DialogController::DismissCallback dismiss_callback,
-      DialogController::LoginToIdPCallback identity_registry_callback)
-      override {
+          filtered_accounts) override {
     if (!state_) {
       return false;
     }
@@ -840,30 +845,28 @@ class TestDialogController : public NiceMock<MockDialogController> {
     switch (idp_signin_status_mismatch_dialog_action_) {
       case IdpSigninStatusMismatchDialogAction::kClose:
         base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
-            FROM_HERE, base::BindOnce(std::move(dismiss_callback),
+            FROM_HERE, base::BindOnce(&TestDialogController::NotifyDismissed,
+                                      delegate_weak_ptr_factory_.GetWeakPtr(),
                                       DismissReason::kCloseButton));
         break;
       case IdpSigninStatusMismatchDialogAction::kClosePopup:
         base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
-            FROM_HERE,
-            base::BindOnce(std::move(dismiss_callback), DismissReason::kOther));
+            FROM_HERE, base::BindOnce(&TestDialogController::NotifyDismissed,
+                                      delegate_weak_ptr_factory_.GetWeakPtr(),
+                                      DismissReason::kOther));
         break;
       case IdpSigninStatusMismatchDialogAction::kNone:
-        state_->mismatch_dismiss_callback = std::move(dismiss_callback);
         break;
     }
     return true;
   }
 
-  bool ShowErrorDialog(
-      const RelyingPartyData& rp_data,
-      const std::string& idp_for_display,
-      blink::mojom::RpContext rp_context,
-      blink::mojom::RpMode rp_mode,
-      const IdentityProviderMetadata& idp_metadata,
-      const std::optional<TokenError>& error,
-      DialogController::DismissCallback dismiss_callback,
-      DialogController::MoreDetailsCallback more_details_callback) override {
+  bool ShowErrorDialog(const RelyingPartyData& rp_data,
+                       const std::string& idp_for_display,
+                       blink::mojom::RpContext rp_context,
+                       blink::mojom::RpMode rp_mode,
+                       const IdentityProviderMetadata& idp_metadata,
+                       const std::optional<TokenError>& error) override {
     if (!state_) {
       return false;
     }
@@ -873,22 +876,29 @@ class TestDialogController : public NiceMock<MockDialogController> {
     switch (error_dialog_action_) {
       case ErrorDialogAction::kClose:
         base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
-            FROM_HERE, base::BindOnce(std::move(dismiss_callback),
+            FROM_HERE, base::BindOnce(&TestDialogController::NotifyDismissed,
+                                      delegate_weak_ptr_factory_.GetWeakPtr(),
                                       DismissReason::kCloseButton));
         break;
       case ErrorDialogAction::kSwipe:
         base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
-            FROM_HERE,
-            base::BindOnce(std::move(dismiss_callback), DismissReason::kSwipe));
+            FROM_HERE, base::BindOnce(&TestDialogController::NotifyDismissed,
+                                      delegate_weak_ptr_factory_.GetWeakPtr(),
+                                      DismissReason::kSwipe));
         break;
       case ErrorDialogAction::kGotIt:
         base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
-            FROM_HERE, base::BindOnce(std::move(dismiss_callback),
-                                      DismissReason::kGotItButton));
+            FROM_HERE,
+            base::BindOnce(&TestDialogController::NotifyErrorAcknowledged,
+                           delegate_weak_ptr_factory_.GetWeakPtr(),
+                           /*more_details=*/false));
         break;
       case ErrorDialogAction::kMoreDetails:
         base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
-            FROM_HERE, base::BindOnce(std::move(more_details_callback)));
+            FROM_HERE,
+            base::BindOnce(&TestDialogController::NotifyErrorAcknowledged,
+                           delegate_weak_ptr_factory_.GetWeakPtr(),
+                           /*more_details=*/true));
         break;
       case ErrorDialogAction::kNone:
         break;
@@ -896,12 +906,10 @@ class TestDialogController : public NiceMock<MockDialogController> {
     return true;
   }
 
-  bool ShowLoadingDialog(
-      const RelyingPartyData& rp_data,
-      const std::string& idp_for_display,
-      blink::mojom::RpContext rp_context,
-      blink::mojom::RpMode rp_mode,
-      DialogController::DismissCallback dismiss_callback) override {
+  bool ShowLoadingDialog(const RelyingPartyData& rp_data,
+                         const std::string& idp_for_display,
+                         blink::mojom::RpContext rp_context,
+                         blink::mojom::RpMode rp_mode) override {
     if (!state_) {
       return false;
     }
@@ -910,7 +918,8 @@ class TestDialogController : public NiceMock<MockDialogController> {
     switch (loading_dialog_action_) {
       case LoadingDialogAction::kClose:
         base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
-            FROM_HERE, base::BindOnce(std::move(dismiss_callback),
+            FROM_HERE, base::BindOnce(&TestDialogController::NotifyDismissed,
+                                      delegate_weak_ptr_factory_.GetWeakPtr(),
                                       DismissReason::kCloseButton));
         break;
       case LoadingDialogAction::kNone:
@@ -923,23 +932,21 @@ class TestDialogController : public NiceMock<MockDialogController> {
                            const scoped_refptr<IdentityProviderData>& idp_data,
                            const scoped_refptr<IdentityRequestAccount>& account,
                            IdentityRequestAccount::SignInMode sign_in_mode,
-                           blink::mojom::RpMode rp_mode,
-                           DialogController::AccountsDisplayedCallback
-                               accounts_displayed_callback) override {
+                           blink::mojom::RpMode rp_mode) override {
     if (!state_) {
       return false;
     }
 
     state_->sign_in_mode = sign_in_mode;
     state_->all_accounts_for_display = {account};
-    std::move(accounts_displayed_callback).Run();
+    if (delegate()) {
+      delegate()->OnAccountsDisplayed();
+    }
     return true;
   }
 
   bool ShowNativeAppUi(
-      const NativeAppRequestOptions& request_options,
-      DismissCallback dismiss_callback,
-      NativeAppResultCallback native_result_callback) override {
+      const NativeAppRequestOptions& request_options) override {
     if (!state_) {
       return false;
     }
@@ -952,8 +959,10 @@ class TestDialogController : public NiceMock<MockDialogController> {
         result.type = DialogController::NativeAppResult::Type::kToken;
         result.token = token_;
         base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
-            FROM_HERE, base::BindOnce(std::move(native_result_callback),
-                                      std::move(result)));
+            FROM_HERE,
+            base::BindOnce(&TestDialogController::NotifyNativeAppResult,
+                           delegate_weak_ptr_factory_.GetWeakPtr(),
+                           std::move(result)));
         return true;
       }
       case NativeAppUiAction::kError: {
@@ -961,8 +970,10 @@ class TestDialogController : public NiceMock<MockDialogController> {
         result.type = DialogController::NativeAppResult::Type::kError;
         result.error = IdentityCredentialTokenError{"access_denied", GURL()};
         base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
-            FROM_HERE, base::BindOnce(std::move(native_result_callback),
-                                      std::move(result)));
+            FROM_HERE,
+            base::BindOnce(&TestDialogController::NotifyNativeAppResult,
+                           delegate_weak_ptr_factory_.GetWeakPtr(),
+                           std::move(result)));
         return true;
       }
       case NativeAppUiAction::kErrorWithCrossSiteUrl: {
@@ -971,8 +982,10 @@ class TestDialogController : public NiceMock<MockDialogController> {
         result.error = IdentityCredentialTokenError{
             "access_denied", GURL("https://cross-site.example/error")};
         base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
-            FROM_HERE, base::BindOnce(std::move(native_result_callback),
-                                      std::move(result)));
+            FROM_HERE,
+            base::BindOnce(&TestDialogController::NotifyNativeAppResult,
+                           delegate_weak_ptr_factory_.GetWeakPtr(),
+                           std::move(result)));
         return true;
       }
       case NativeAppUiAction::kErrorWithNonHttpUrl: {
@@ -982,21 +995,69 @@ class TestDialogController : public NiceMock<MockDialogController> {
             "access_denied",
             GURL("filesystem:https://idp.example/temporary/details.html")};
         base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
-            FROM_HERE, base::BindOnce(std::move(native_result_callback),
-                                      std::move(result)));
+            FROM_HERE,
+            base::BindOnce(&TestDialogController::NotifyNativeAppResult,
+                           delegate_weak_ptr_factory_.GetWeakPtr(),
+                           std::move(result)));
         return true;
       }
       case NativeAppUiAction::kLoginFinished: {
         DialogController::NativeAppResult result;
         result.type = DialogController::NativeAppResult::Type::kLoginFinished;
         base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
-            FROM_HERE, base::BindOnce(std::move(native_result_callback),
-                                      std::move(result)));
+            FROM_HERE,
+            base::BindOnce(&TestDialogController::NotifyNativeAppResult,
+                           delegate_weak_ptr_factory_.GetWeakPtr(),
+                           std::move(result)));
         return true;
       }
       case NativeAppUiAction::kNone:
         return false;
     }
+  }
+
+  void NotifyAccountSelected(const GURL& idp_config_url,
+                             const std::string& account_id,
+                             bool is_sign_in) {
+    if (delegate()) {
+      delegate()->OnAccountSelected(idp_config_url, account_id, is_sign_in);
+    }
+  }
+
+  void NotifyLoginToIdP(const GURL& idp_config_url,
+                        const GURL& login_url,
+                        bool can_append_hints) {
+    if (delegate()) {
+      delegate()->OnLoginToIdP(idp_config_url, login_url, can_append_hints);
+    }
+  }
+
+  void NotifyDismissed(DismissReason dismiss_reason) {
+    if (delegate()) {
+      delegate()->OnDismissed(dismiss_reason);
+    }
+  }
+
+  void NotifyErrorAcknowledged(bool more_details) {
+    if (delegate()) {
+      delegate()->OnErrorAcknowledged(more_details);
+    }
+  }
+
+  void NotifyNativeAppResult(DialogController::NativeAppResult result) {
+    if (delegate()) {
+      delegate()->OnNativeAppResult(std::move(result));
+    }
+  }
+
+  void NotifyPopupOpened(WebContents* popup) {
+    if (delegate()) {
+      delegate()->OnPopupOpened(popup);
+    }
+  }
+
+  base::WeakPtr<TestDialogController> GetDelegateWeakPtr() {
+    return delegate_weak_ptr_factory_.GetWeakPtr();
   }
 
   base::WeakPtr<TestDialogController> AsWeakPtr() {
@@ -1018,6 +1079,7 @@ class TestDialogController : public NiceMock<MockDialogController> {
   // Pointer so that the state can be queried after RequestHandler
   // destroys TestDialogController.
   raw_ptr<State> state_;
+  base::WeakPtrFactory<TestDialogController> delegate_weak_ptr_factory_{this};
   base::WeakPtrFactory<TestDialogController> weak_ptr_factory_{this};
 };
 
@@ -4299,21 +4361,13 @@ class DisableApiWhenDialogShownDialogController : public TestDialogController {
       const std::vector<IdentityProviderDataPtr>& idp_list,
       const std::vector<IdentityRequestAccountPtr>& accounts,
       const std::vector<IdentityRequestAccountPtr>& filtered_accounts,
-      blink::mojom::RpMode rp_mode,
-      DialogController::AccountSelectionCallback on_selected,
-      DialogController::LoginToIdPCallback on_add_account,
-      DialogController::DismissCallback dismiss_callback,
-      DialogController::AccountsDisplayedCallback accounts_displayed_callback)
-      override {
+      blink::mojom::RpMode rp_mode) override {
     // Disable FedCM API
     api_permission_delegate_->permission_override_ = std::make_pair(
         rp_origin_to_disable_, ApiPermissionStatus::BLOCKED_SETTINGS);
 
-    // Call parent class method in order to store callback parameters.
     return TestDialogController::ShowAccountsDialog(
-        std::move(rp_data), idp_list, accounts, filtered_accounts, rp_mode,
-        std::move(on_selected), std::move(on_add_account),
-        std::move(dismiss_callback), std::move(accounts_displayed_callback));
+        std::move(rp_data), idp_list, accounts, filtered_accounts, rp_mode);
   }
 
  private:
@@ -4964,9 +5018,10 @@ TEST_F(RequestHandlerTest, FailureUiSigninFromDifferentIdp) {
   ASSERT_TRUE(request_handler_);
 
   // Now, explicitly close the dialog to finish the test and record metrics.
-  ASSERT_TRUE(dialog_controller_state_.mismatch_dismiss_callback);
-  std::move(dialog_controller_state_.mismatch_dismiss_callback)
-      .Run(DismissReason::kCloseButton);
+  ASSERT_TRUE(active_mock_dialog_controller_);
+  ASSERT_TRUE(active_mock_dialog_controller_->delegate());
+  active_mock_dialog_controller_->delegate()->OnDismissed(
+      DismissReason::kCloseButton);
 
   // Wait until the request completes (invalidating its weak pointers).
   // TODO(crbug.com/514241802): Actually assert that the RequestHandler object
@@ -6969,12 +7024,7 @@ class FrameDetachWhenShowAccountsDialogController
       const std::vector<IdentityProviderDataPtr>& idp_list,
       const std::vector<IdentityRequestAccountPtr>& accounts,
       const std::vector<IdentityRequestAccountPtr>& filtered_accounts,
-      blink::mojom::RpMode rp_mode,
-      DialogController::AccountSelectionCallback on_selected,
-      DialogController::LoginToIdPCallback on_add_account,
-      DialogController::DismissCallback dismiss_callback,
-      DialogController::AccountsDisplayedCallback accounts_displayed_callback)
-      override {
+      blink::mojom::RpMode rp_mode) override {
     if (on_show_accounts_dialog_) {
       std::move(on_show_accounts_dialog_).Run();
     }
@@ -7074,23 +7124,18 @@ TEST_F(RequestHandlerDestroyedDuringCloseModalDialogTest,
   base::WeakPtr<TestDialogController> dialog_controller =
       SetDialogControllerThatDestroysHandler(config);
   std::unique_ptr<WebContents> modal(CreateTestWebContents());
-  DialogController::NativeAppResultCallback native_result_callback;
   EXPECT_CALL(*dialog_controller, ShowModalDialog)
-      .WillOnce(::testing::WithArg<4>(
-          [&native_result_callback,
-           &modal](DialogController::NativeAppResultCallback callback) {
-            native_result_callback = std::move(callback);
-            return modal.get();
-          }));
+      .WillOnce(Return(modal.get()));
 
   RunDontWaitForCallback(kDefaultRequestParameters, config);
   ASSERT_TRUE(request_handler_);
-  ASSERT_TRUE(native_result_callback);
+  ASSERT_TRUE(dialog_controller);
+  ASSERT_TRUE(dialog_controller->delegate());
   // `OnNativeAppLoginFinished()` should return early, before setting the IdP
   // sign-in status.
   EXPECT_CALL(*test_permission_delegate_, SetIdpSigninStatus).Times(0);
-  std::move(native_result_callback)
-      .Run(DialogController::NativeAppResult{
+  dialog_controller->delegate()->OnNativeAppResult(
+      DialogController::NativeAppResult{
           DialogController::NativeAppResult::Type::kLoginFinished, ""});
   EXPECT_FALSE(request_handler_);
 }
@@ -7177,15 +7222,13 @@ TEST_F(RequestHandlerTest, ContinuationPopupNativeAppToken) {
   // invoking the token_callback with our token.
   std::unique_ptr<WebContents> modal(CreateTestWebContents());
   EXPECT_CALL(*weak_dialog_controller, ShowModalDialog)
-      .WillOnce(::testing::WithArg<4>(
-          [&modal](DialogController::NativeAppResultCallback
-                       native_result_callback) {
-            std::move(native_result_callback)
-                .Run(DialogController::NativeAppResult{
-                    DialogController::NativeAppResult::Type::kToken,
-                    "a-native-token"});
-            return modal.get();
-          }));
+      .WillOnce([&modal, weak_dialog_controller]() {
+        weak_dialog_controller->delegate()->OnNativeAppResult(
+            DialogController::NativeAppResult{
+                DialogController::NativeAppResult::Type::kToken,
+                "a-native-token"});
+        return modal.get();
+      });
 
   RequestExpectations expectations = {
       RequestTokenStatus::kSuccess, FederatedRequestResult::kSuccess,
@@ -7210,15 +7253,12 @@ TEST_F(RequestHandlerTest, LoginPopupNativeAppLoginFinished) {
 
   std::unique_ptr<WebContents> modal(CreateTestWebContents());
   EXPECT_CALL(*weak_dialog_controller, ShowModalDialog)
-      .WillOnce(::testing::WithArg<4>(
-          [&modal](DialogController::NativeAppResultCallback
-                       native_result_callback) {
-            std::move(native_result_callback)
-                .Run(DialogController::NativeAppResult{
-                    DialogController::NativeAppResult::Type::kLoginFinished,
-                    ""});
-            return modal.get();
-          }));
+      .WillOnce([&modal, weak_dialog_controller]() {
+        weak_dialog_controller->delegate()->OnNativeAppResult(
+            DialogController::NativeAppResult{
+                DialogController::NativeAppResult::Type::kLoginFinished, ""});
+        return modal.get();
+      });
 
   RequestExpectations expectations = {
       RequestTokenStatus::kSuccess, FederatedRequestResult::kSuccess,
@@ -7243,15 +7283,13 @@ TEST_F(RequestHandlerTest, LoginPopupNativeAppToken) {
 
   std::unique_ptr<WebContents> modal(CreateTestWebContents());
   EXPECT_CALL(*weak_dialog_controller, ShowModalDialog)
-      .WillOnce(::testing::WithArg<4>(
-          [&modal](DialogController::NativeAppResultCallback
-                       native_result_callback) {
-            std::move(native_result_callback)
-                .Run(DialogController::NativeAppResult{
-                    DialogController::NativeAppResult::Type::kToken,
-                    "unexpected-token"});
-            return modal.get();
-          }));
+      .WillOnce([&modal, weak_dialog_controller]() {
+        weak_dialog_controller->delegate()->OnNativeAppResult(
+            DialogController::NativeAppResult{
+                DialogController::NativeAppResult::Type::kToken,
+                "unexpected-token"});
+        return modal.get();
+      });
 
   RequestExpectations expectations = {
       RequestTokenStatus::kError, FederatedRequestResult::kError,
@@ -7280,15 +7318,12 @@ TEST_F(RequestHandlerTest, ContinuationPopupNativeAppLoginFinished) {
 
   std::unique_ptr<WebContents> modal(CreateTestWebContents());
   EXPECT_CALL(*weak_dialog_controller, ShowModalDialog)
-      .WillOnce(::testing::WithArg<4>(
-          [&modal](DialogController::NativeAppResultCallback
-                       native_result_callback) {
-            std::move(native_result_callback)
-                .Run(DialogController::NativeAppResult{
-                    DialogController::NativeAppResult::Type::kLoginFinished,
-                    ""});
-            return modal.get();
-          }));
+      .WillOnce([&modal, weak_dialog_controller]() {
+        weak_dialog_controller->delegate()->OnNativeAppResult(
+            DialogController::NativeAppResult{
+                DialogController::NativeAppResult::Type::kLoginFinished, ""});
+        return modal.get();
+      });
 
   RequestExpectations expectations = {
       RequestTokenStatus::kError, FederatedRequestResult::kError,
@@ -9691,13 +9726,10 @@ class TestDialogControllerWithImmediateDismiss : public TestDialogController {
       const std::vector<IdentityProviderDataPtr>& idp_list,
       const std::vector<IdentityRequestAccountPtr>& accounts,
       const std::vector<IdentityRequestAccountPtr>& filtered_accounts,
-      blink::mojom::RpMode rp_mode,
-      DialogController::AccountSelectionCallback on_selected,
-      DialogController::LoginToIdPCallback on_add_account,
-      DialogController::DismissCallback dismiss_callback,
-      DialogController::AccountsDisplayedCallback accounts_displayed_callback)
-      override {
-    std::move(dismiss_callback).Run(DismissReason::kOther);
+      blink::mojom::RpMode rp_mode) override {
+    if (delegate()) {
+      delegate()->OnDismissed(DismissReason::kOther);
+    }
     return false;
   }
 
@@ -9708,11 +9740,10 @@ class TestDialogControllerWithImmediateDismiss : public TestDialogController {
       blink::mojom::RpMode rp_mode,
       const IdentityProviderMetadata& idp_metadata,
       const std::vector<scoped_refptr<IdentityRequestAccount>>&
-          filtered_accounts,
-      DialogController::DismissCallback dismiss_callback,
-      DialogController::LoginToIdPCallback identity_registry_callback)
-      override {
-    std::move(dismiss_callback).Run(DismissReason::kOther);
+          filtered_accounts) override {
+    if (delegate()) {
+      delegate()->OnDismissed(DismissReason::kOther);
+    }
     return false;
   }
 };
@@ -10507,12 +10538,7 @@ class TestDialogControllerWithIdentityCredentialSource
       const std::vector<IdentityProviderDataPtr>& idp_list,
       const std::vector<IdentityRequestAccountPtr>& accounts,
       const std::vector<IdentityRequestAccountPtr>& filtered_accounts,
-      blink::mojom::RpMode rp_mode,
-      DialogController::AccountSelectionCallback on_selected,
-      DialogController::LoginToIdPCallback on_add_account,
-      DialogController::DismissCallback dismiss_callback,
-      DialogController::AccountsDisplayedCallback accounts_displayed_callback)
-      override {
+      blink::mojom::RpMode rp_mode) override {
     state_->all_accounts_for_display = accounts;
     IdentityCredentialSource* source =
         IdentityCredentialSource::FromPage(web_contents_->GetPrimaryPage());
@@ -10572,7 +10598,9 @@ class TestDialogControllerWithIdentityCredentialSource
       return false;
     }
     // Something went wrong, dismiss dialog.
-    std::move(dismiss_callback).Run(DismissReason::kOther);
+    if (delegate()) {
+      delegate()->OnDismissed(DismissReason::kOther);
+    }
     return false;
   }
 
@@ -11282,6 +11310,95 @@ TEST_F(RequestHandlerTest, ActiveRequestReplacesPassiveRequestNoRace) {
   }
 }
 
+TEST_F(RequestHandlerTest,
+       DetachesDialogControllerDelegateOnCleanUpAndDestruction) {
+  MockConfiguration config = kConfigurationValid;
+  config.accounts_dialog_action = AccountsDialogAction::kNone;
+
+  auto dialog_controller = std::make_unique<TestDialogController>(config);
+  base::WeakPtr<TestDialogController> weak_dialog_controller =
+      dialog_controller->AsWeakPtr();
+  SetDialogController(std::move(dialog_controller));
+
+  RunDontWaitForCallback(kDefaultRequestParameters, config);
+  ASSERT_TRUE(request_handler_);
+  ASSERT_TRUE(weak_dialog_controller);
+  RequestHandler* raw_handler = request_handler_.get();
+  EXPECT_EQ(weak_dialog_controller->delegate(), raw_handler);
+
+  // Completing without a delay runs CleanUp() synchronously while the handler
+  // is still alive in completed_request_handlers_ (pending async deletion), so
+  // it must detach itself before destruction.
+  raw_handler->CompleteRequestWithError(
+      blink::mojom::FederatedRequestResult::kError,
+      /*token_status=*/std::nullopt,
+      /*should_delay_callback=*/false);
+  EXPECT_FALSE(request_handler_);
+  EXPECT_EQ(weak_dialog_controller->delegate(), nullptr);
+
+  // Re-attaching the completed handler and letting it be destroyed verifies
+  // that ~RequestHandler() also detaches itself when CleanUp() has already run.
+  raw_handler->GetDialogController();
+  EXPECT_EQ(weak_dialog_controller->delegate(), raw_handler);
+
+  WaitForCurrentRequest();
+  EXPECT_EQ(weak_dialog_controller->delegate(), nullptr);
+}
+
+TEST_F(RequestHandlerTest, ReplacingHandlerDoesNotClearNewerHandlerDelegate) {
+  MockConfiguration passive_config = kConfigurationValid;
+  passive_config.accounts_dialog_action = AccountsDialogAction::kNone;
+
+  auto dialog_controller =
+      std::make_unique<TestDialogController>(passive_config);
+  base::WeakPtr<TestDialogController> weak_dialog_controller =
+      dialog_controller->AsWeakPtr();
+  SetDialogController(std::move(dialog_controller));
+
+  RequestParameters passive_parameters = kDefaultRequestParameters;
+  passive_parameters.rp_mode = blink::mojom::RpMode::kPassive;
+  auto passive_request_helper = std::make_unique<RequestCallbackHelper>();
+  mojo::Remote<FederatedRequest> passive_request_remote;
+  RunDontWaitForCallback(passive_parameters, passive_config,
+                         passive_request_helper.get(), &passive_request_remote);
+
+  RequestPageData* page_data = GetPageData(main_test_rfh()->GetPage());
+  RequestHandler* passive_handler = page_data->PendingRequestHandler();
+  ASSERT_TRUE(passive_handler);
+  EXPECT_EQ(weak_dialog_controller->delegate(), passive_handler);
+
+  RequestParameters active_parameters = kDefaultRequestParameters;
+  active_parameters.rp_mode = blink::mojom::RpMode::kActive;
+  auto active_request_helper = std::make_unique<RequestCallbackHelper>();
+  mojo::Remote<FederatedRequest> active_request_remote;
+  static_cast<TestRenderFrameHost*>(web_contents()->GetPrimaryMainFrame())
+      ->SimulateUserActivation();
+
+  RequestService::GetOrCreateForCurrentDocument(main_test_rfh())
+      ->SetNetworkManagerForTests(
+          std::make_unique<DelegatedIdpNetworkRequestManager>(
+              test_network_request_manager_.get()));
+
+  MockConfiguration active_config = kConfigurationValid;
+  active_config.accounts_dialog_action = AccountsDialogAction::kNone;
+  RunDontWaitForCallback(active_parameters, active_config,
+                         active_request_helper.get(), &active_request_remote);
+
+  RequestHandler* active_handler = page_data->PendingRequestHandler();
+  ASSERT_TRUE(active_handler);
+  EXPECT_NE(active_handler, passive_handler);
+  // Cleaning up / destroying the replaced passive handler must not clear the
+  // newer active handler's delegate on the shared DialogController.
+  EXPECT_EQ(weak_dialog_controller->delegate(), active_handler);
+
+  active_handler->CompleteRequestWithError(
+      blink::mojom::FederatedRequestResult::kError,
+      /*token_status=*/std::nullopt,
+      /*should_delay_callback=*/false);
+  active_request_helper->WaitForCallback();
+  EXPECT_EQ(weak_dialog_controller->delegate(), nullptr);
+}
+
 // Verifies that calling LoginToIdP when the login popup is already open
 // refocuses the popup without re-registering the IdpSigninStatus observer or
 // resetting state, and that query parameters are preserved.
@@ -11301,8 +11418,7 @@ TEST_F(RequestHandlerTest, LoginToIdPRefocusesWhenPopupAlreadyOpen) {
   std::string expected_url =
       std::string(kIdpLoginUrl) + "?domain_hint=domain%40corp.com";
   std::unique_ptr<WebContents> modal(CreateTestWebContents());
-  EXPECT_CALL(*weak_dialog_controller,
-              ShowModalDialog(GURL(expected_url), _, _, _, _))
+  EXPECT_CALL(*weak_dialog_controller, ShowModalDialog(GURL(expected_url), _))
       .Times(2)
       .WillRepeatedly(::testing::Return(modal.get()));
 
@@ -11533,17 +11649,15 @@ class ContinuationPopupNativeAppErrorTest : public RequestHandlerTest {
 
     std::unique_ptr<WebContents> modal(CreateTestWebContents());
     EXPECT_CALL(*weak_dialog_controller, ShowModalDialog)
-        .WillOnce(::testing::WithArg<4>(
-            [&modal, &raw_error_url](DialogController::NativeAppResultCallback
-                                         native_result_callback) {
-              std::move(native_result_callback)
-                  .Run(DialogController::NativeAppResult{
-                      DialogController::NativeAppResult::Type::kError,
-                      /*token=*/"",
-                      IdentityCredentialTokenError{"invalid_request",
-                                                   raw_error_url}});
-              return modal.get();
-            }));
+        .WillOnce([&modal, &raw_error_url, weak_dialog_controller]() {
+          weak_dialog_controller->delegate()->OnNativeAppResult(
+              DialogController::NativeAppResult{
+                  DialogController::NativeAppResult::Type::kError,
+                  /*token=*/"",
+                  IdentityCredentialTokenError{"invalid_request",
+                                               raw_error_url}});
+          return modal.get();
+        });
 
     RequestExpectations expectations = {
         RequestTokenStatus::kError, expected_result,
@@ -11607,12 +11721,41 @@ TEST_F(RequestHandlerTest, ShowModalDialogRejectsNonHttpOrHttpsUrl) {
   EXPECT_TRUE(dialog_controller_state_.did_show_error_dialog);
 }
 
+TEST_F(RequestHandlerTest, ErrorDialogMoreDetailsOpensPopupAndRecordsResult) {
+  const GURL error_url("https://idp.example/error_details.html");
+  MockConfiguration configuration = kConfigurationValid;
+  configuration.token_error = TokenError(/*code=*/"invalid_request", error_url);
+  configuration.error_dialog_action = ErrorDialogAction::kMoreDetails;
+
+  auto dialog_controller =
+      std::make_unique<TestDialogController>(configuration);
+  base::WeakPtr<TestDialogController> weak_dialog_controller =
+      dialog_controller->AsWeakPtr();
+  SetDialogController(std::move(dialog_controller));
+
+  std::unique_ptr<WebContents> modal(CreateTestWebContents());
+  EXPECT_CALL(*weak_dialog_controller, ShowModalDialog(error_url, _))
+      .WillOnce(Return(modal.get()));
+
+  RequestExpectations expectations = {
+      RequestTokenStatus::kError,
+      FederatedRequestResult::kIdTokenIdpErrorResponse,
+      /*standalone_console_message=*/std::nullopt,
+      /*selected_idp_config_url=*/std::nullopt};
+  RunTest(kDefaultRequestParameters, expectations, configuration);
+  EXPECT_TRUE(dialog_controller_state_.did_show_error_dialog);
+  histogram_tester_.ExpectUniqueSample("Blink.FedCm.Error.ErrorDialogResult",
+                                       ErrorDialogResult::kMoreDetails, 1);
+  histogram_tester_.ExpectTotalCount("Blink.FedCm.CancelReason", 0);
+}
+
 #if BUILDFLAG(IS_ANDROID)
 // On Android, the continuation pop-up is a Custom Tab, so `ShowModalDialog()`
 // can't return its WebContents. The first time the pop-up calls into FedCM,
-// `GetRpWebContents()` associates it with its opener, which runs the
-// `on_shown_async` callback of the request that opened it. These tests do that
-// in the pop-up's mock `GetRpWebContents()`.
+// `GetRpWebContents()` associates it with its opener, which notifies the
+// opener's `DialogController::Delegate::OnPopupOpened()` unless the request
+// that opened it has already ended (detaching the delegate). These tests
+// simulate that in the pop-up's mock `GetRpWebContents()`.
 class RequestHandlerAndroidPopupTest : public RequestHandlerTest {
  protected:
   void StartContinuationPopup() {
@@ -11625,16 +11768,16 @@ class RequestHandlerAndroidPopupTest : public RequestHandlerTest {
         dialog_controller->AsWeakPtr();
     SetDialogController(std::move(dialog_controller));
     EXPECT_CALL(*weak_dialog_controller, ShowModalDialog)
-        .WillOnce(::testing::WithArg<3>(
-            [this](DialogController::ShownModalAsyncCallback callback)
-                -> WebContents* {
-              on_shown_async_ = std::move(callback);
-              return nullptr;
-            }));
+        .WillOnce([this, weak_dialog_controller]() -> WebContents* {
+          on_popup_opened_ =
+              base::BindOnce(&TestDialogController::NotifyPopupOpened,
+                             weak_dialog_controller->GetDelegateWeakPtr());
+          return nullptr;
+        });
 
     RunDontWaitForCallback(kDefaultRequestParameters, config);
     ASSERT_FALSE(request_helper_->was_callback_called());
-    ASSERT_TRUE(on_shown_async_);
+    ASSERT_TRUE(on_popup_opened_);
   }
 
   RequestService* SetUpPopupService(
@@ -11649,7 +11792,7 @@ class RequestHandlerAndroidPopupTest : public RequestHandlerTest {
         std::make_unique<NiceMock<MockDialogController>>();
     EXPECT_CALL(*popup_dialog_controller, GetRpWebContents())
         .WillOnce([this, popup]() {
-          std::move(on_shown_async_).Run(popup);
+          std::move(on_popup_opened_).Run(popup);
           return web_contents();
         })
         .WillRepeatedly(Return(web_contents()));
@@ -11660,9 +11803,9 @@ class RequestHandlerAndroidPopupTest : public RequestHandlerTest {
     return popup_service;
   }
 
-  // The `on_shown_async` callback that the request passed to
-  // `ShowModalDialog()` when it opened the pop-up.
-  DialogController::ShownModalAsyncCallback on_shown_async_;
+  // Pending popup-opened notification tied to the delegate that called
+  // `ShowModalDialog()`.
+  base::OnceCallback<void(WebContents*)> on_popup_opened_;
 };
 
 TEST_F(RequestHandlerAndroidPopupTest,

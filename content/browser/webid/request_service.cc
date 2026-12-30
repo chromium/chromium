@@ -73,8 +73,11 @@ RequestService::RequestService(RenderFrameHost* rfh)
 RequestService::~RequestService() {
   // Destroy the active request first, while weak pointers are still valid,
   // so that its destructor can successfully run the pending token request
-  // callback via OnTokenRequestComplete.
+  // callback via OnTokenRequestComplete. Also clear completed handlers before
+  // `dialog_controller_` / `mock_dialog_controller_` are torn down, since
+  // `~RequestHandler()` detaches itself via `GetDialogController()`.
   SetActiveRequestHandlerAndResetController(nullptr);
+  completed_request_handlers_.clear();
 
   // Invalidate weak pointers before clearing `user_info_requests_` to prevent
   // the destroying UserInfoRequests from calling back re-entrantly into
@@ -554,10 +557,10 @@ bool RequestService::SetupIdentityRegistryFromPopup() {
   // `ShowModalDialog()` doesn't return the pop-up's WebContents on Android, so
   // the `IdentityRegistry` is set up now instead. The first
   // `GetRpWebContents()` call associates this pop-up with its opener, which
-  // runs the `on_shown_async` callback of the request that opened it. That
-  // callback creates the `IdentityRegistry` unless the request has ended or
-  // the pop-up is in another `BrowserContext`. It isn't run if this page isn't
-  // a pop-up opened by `ShowModalDialog()`.
+  // notifies `DialogController::Delegate::OnPopupOpened()` on the request that
+  // opened it. That handler creates the `IdentityRegistry` unless the request
+  // has ended or the pop-up is in another `BrowserContext`. It isn't run if
+  // this page isn't a pop-up opened by `ShowModalDialog()`.
   controller->GetRpWebContents();
   return GetIdentityRegistry() != nullptr;
 #else

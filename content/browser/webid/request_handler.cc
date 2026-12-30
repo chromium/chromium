@@ -280,6 +280,7 @@ RequestHandler::~RequestHandler() {
                              TokenStatus::kUnhandledRequest,
                              /*should_delay_callback=*/false);
   }
+  DetachDialogControllerDelegate();
 }
 
 void RequestHandler::BindReceiver(
@@ -536,9 +537,7 @@ bool RequestHandler::RequestToken(scoped_refptr<Request> req,
     if (!RunDialogCallAndCheckAlive([&]() {
           return GetDialogController()->ShowLoadingDialog(
               CreateRpData(/*client_metadata_received=*/false), idp_for_display,
-              rp_context, req_->rp_mode(),
-              base::BindOnce(&RequestHandler::OnDialogDismissed,
-                             weak_ptr_factory_.GetWeakPtr()));
+              rp_context, req_->rp_mode());
         })) {
       return false;
     }
@@ -1109,24 +1108,14 @@ void RequestHandler::MaybeShowAccountsDialog() {
     shown = RunDialogCallAndCheckAlive([&]() {
       return GetDialogController()->ShowVerifyingDialog(
           CreateRpData(/*client_metadata_received=*/true), auto_reauthn.idp,
-          accounts_[0], SignInMode::kAuto, req_->rp_mode(),
-          base::BindOnce(&RequestHandler::OnAccountsDisplayed,
-                         weak_ptr_factory_.GetWeakPtr()));
+          accounts_[0], SignInMode::kAuto, req_->rp_mode());
     });
   } else {
     shown = RunDialogCallAndCheckAlive([&]() {
       return GetDialogController()->ShowAccountsDialog(
           CreateRpData(/*client_metadata_received=*/true),
-          idp_data_for_display_, accounts_, filtered_accounts_, req_->rp_mode(),
-          base::BindOnce(&RequestHandler::OnAccountSelected,
-                         weak_ptr_factory_.GetWeakPtr()),
-          base::BindRepeating(&RequestHandler::LoginToIdP,
-                              weak_ptr_factory_.GetWeakPtr(),
-                              /*can_append_hints=*/false),
-          base::BindOnce(&RequestHandler::OnDialogDismissed,
-                         weak_ptr_factory_.GetWeakPtr()),
-          base::BindOnce(&RequestHandler::OnAccountsDisplayed,
-                         weak_ptr_factory_.GetWeakPtr()));
+          idp_data_for_display_, accounts_, filtered_accounts_,
+          req_->rp_mode());
     });
   }
   if (!shown) {
@@ -1213,9 +1202,7 @@ void RequestHandler::NotifyAutofillSuggestionAccepted(
         return GetDialogController()->ShowLoadingDialog(
             CreateRpData(/*client_metadata_received=*/true),
             FormatOriginForDisplay(url::Origin::Create(idp)),
-            get_info_it->second.rp_context, blink::mojom::RpMode::kActive,
-            base::BindOnce(&RequestHandler::OnDialogDismissed,
-                           weak_ptr_factory_.GetWeakPtr()));
+            get_info_it->second.rp_context, blink::mojom::RpMode::kActive);
       })) {
     return;
   }
@@ -1240,16 +1227,7 @@ void RequestHandler::NotifyAutofillSuggestionAccepted(
         return GetDialogController()->ShowAccountsDialog(
             CreateRpData(/*client_metadata_received=*/true),
             idp_data_for_display_, selected, filtered_accounts_,
-            blink::mojom::RpMode::kActive,
-            base::BindOnce(&RequestHandler::OnAccountSelected,
-                           weak_ptr_factory_.GetWeakPtr()),
-            base::BindRepeating(&RequestHandler::LoginToIdP,
-                                weak_ptr_factory_.GetWeakPtr(),
-                                /*can_append_hints=*/false),
-            base::BindOnce(&RequestHandler::OnDialogDismissed,
-                           weak_ptr_factory_.GetWeakPtr()),
-            base::BindOnce(&RequestHandler::OnAccountsDisplayed,
-                           weak_ptr_factory_.GetWeakPtr()));
+            blink::mojom::RpMode::kActive);
       })) {
     return;
   }
@@ -1351,12 +1329,7 @@ void RequestHandler::ShowSingleIdpFailureDialog() {
         return GetDialogController()->ShowFailureDialog(
             CreateRpData(/*client_metadata_received=*/true),
             FormatOriginForDisplay(idp_origin), idp_info->rp_context,
-            req_->rp_mode(), idp_info->metadata, filtered_accounts_,
-            base::BindOnce(&RequestHandler::OnDismissFailureDialog,
-                           weak_ptr_factory_.GetWeakPtr()),
-            base::BindRepeating(&RequestHandler::LoginToIdP,
-                                weak_ptr_factory_.GetWeakPtr(),
-                                /*can_append_hints=*/true));
+            req_->rp_mode(), idp_info->metadata, filtered_accounts_);
       })) {
     return;
   }
@@ -1495,6 +1468,87 @@ void RequestHandler::OnAccountSelected(const GURL& idp_config_url,
       base::BindOnce(&RequestHandler::RecordErrorMetrics,
                      weak_ptr_factory_.GetWeakPtr(),
                      idp_info.provider->Clone()));
+}
+
+void RequestHandler::OnLoginToIdP(const GURL& idp_config_url,
+                                  const GURL& login_url,
+                                  bool can_append_hints) {
+  if (!request_token_callback_) {
+    return;
+  }
+  LoginToIdP(can_append_hints, idp_config_url, login_url);
+}
+
+void RequestHandler::OnErrorAcknowledged(bool more_details) {
+  if (!request_token_callback_ || dialog_type_ != DialogType::kError) {
+    return;
+  }
+  if (!more_details) {
+    OnDismissErrorDialog(config_url_, token_request_status_,
+                         DialogController::DismissReason::kGotItButton);
+    return;
+  }
+  if (!token_error_ || token_error_->url.is_empty()) {
+    return;
+  }
+  if (!RunDialogCallAndCheckAlive([&]() {
+        ShowModalDialog(DialogType::kErrorUrlPopup, config_url_,
+                        token_error_->url);
+        return true;
+      })) {
+    return;
+  }
+  OnDismissErrorDialog(config_url_, token_request_status_,
+                       DialogController::DismissReason::kMoreDetailsButton);
+}
+
+void RequestHandler::OnDismissed(
+    DialogController::DismissReason dismiss_reason) {
+  if (!request_token_callback_) {
+    return;
+  }
+  if (dialog_type_ == DialogType::kConfirmIdpLogin) {
+    OnDismissFailureDialog(dismiss_reason);
+    return;
+  }
+  if (dialog_type_ == DialogType::kError) {
+    OnDismissErrorDialog(config_url_, token_request_status_, dismiss_reason);
+    return;
+  }
+  if (dialog_type_ == DialogType::kErrorUrlPopup) {
+    OnDismissErrorDialog(config_url_, token_request_status_,
+                         DialogController::DismissReason::kMoreDetailsButton);
+    return;
+  }
+  OnDialogDismissed(dismiss_reason);
+}
+
+void RequestHandler::OnPopupOpened(WebContents* popup) {
+  // Don't tie a pop-up in another `BrowserContext` to this request.
+  if (popup && request_token_callback_ && active_modal_popup_ &&
+      popup->GetBrowserContext() == render_frame_host().GetBrowserContext()) {
+    IdentityRegistry::CreateForWebContents(popup,
+                                           weak_ptr_factory_.GetWeakPtr(),
+                                           active_modal_popup_->idp_config_url);
+  }
+}
+
+void RequestHandler::OnNativeAppResult(
+    DialogController::NativeAppResult result) {
+  if (!request_token_callback_) {
+    return;
+  }
+  if (native_app_ui_idp_config_url_) {
+    GURL idp_config_url =
+        *std::exchange(native_app_ui_idp_config_url_, std::nullopt);
+    HandleNativeAppUiResult(idp_config_url, std::move(result));
+    return;
+  }
+  if (active_modal_popup_) {
+    ActiveModalPopup modal = *std::exchange(active_modal_popup_, std::nullopt);
+    HandleModalNativeAppResult(modal.dialog_type, modal.idp_config_url,
+                               std::move(result));
+  }
 }
 
 void RequestHandler::OnDismissFailureDialog(
@@ -1664,30 +1718,12 @@ void RequestHandler::ShowModalDialog(DialogType dialog_type,
   }
   dialog_type_ = dialog_type;
   config_url_ = idp_config_url;
-
-  auto create_registry_async = [](base::WeakPtr<RequestHandler> weak_this,
-                                  const GURL& idp_config_url,
-                                  WebContents* web_contents) {
-    // Don't tie a pop-up in another `BrowserContext` to this request.
-    if (web_contents && weak_this &&
-        web_contents->GetBrowserContext() ==
-            weak_this->render_frame_host().GetBrowserContext()) {
-      IdentityRegistry::CreateForWebContents(web_contents, weak_this,
-                                             idp_config_url);
-    }
-  };
+  active_modal_popup_ = ActiveModalPopup{dialog_type, idp_config_url};
 
   WebContents* web_contents = nullptr;
   if (!RunDialogCallAndCheckAlive([&]() {
-        web_contents = GetDialogController()->ShowModalDialog(
-            url_to_show, req_->rp_mode(),
-            base::BindOnce(&RequestHandler::OnDialogDismissed,
-                           weak_ptr_factory_.GetWeakPtr()),
-            base::BindOnce(create_registry_async,
-                           weak_ptr_factory_.GetWeakPtr(), idp_config_url),
-            base::BindOnce(&RequestHandler::OnNativeAppResult,
-                           weak_ptr_factory_.GetWeakPtr(), dialog_type,
-                           idp_config_url));
+        web_contents = GetDialogController()->ShowModalDialog(url_to_show,
+                                                              req_->rp_mode());
         return true;
       })) {
     return;
@@ -1695,8 +1731,8 @@ void RequestHandler::ShowModalDialog(DialogType dialog_type,
   did_show_ui_ = true;
   // This may be null on Android, as the method cannot return the WebContents of
   // the CCT that will be created.
-  // If the showing of the model dialog was deferred, this will be null, and
-  // we'll get the future WebContents via `create_registry_async`.
+  // If the showing of the modal dialog was deferred, this will be null, and
+  // we'll get the future WebContents via `OnPopupOpened()`.
   if (web_contents) {
     IdentityRegistry::CreateForWebContents(
         web_contents, weak_ptr_factory_.GetWeakPtr(), idp_config_url);
@@ -1879,16 +1915,7 @@ void RequestHandler::ShowErrorDialog(const GURL& idp_config_url,
             CreateRpData(/*client_metadata_received=*/true),
             FormatOriginForDisplay(url::Origin::Create(idp_config_url)),
             idp_info.rp_context, req_->rp_mode(), idp_info.metadata,
-            token_error,
-            base::BindOnce(&RequestHandler::OnDismissErrorDialog,
-                           weak_ptr_factory_.GetWeakPtr(), idp_config_url,
-                           status),
-            token_error && !token_error->url.is_empty()
-                ? base::BindOnce(&RequestHandler::ShowModalDialog,
-                                 weak_ptr_factory_.GetWeakPtr(),
-                                 DialogType::kErrorUrlPopup, config_url_,
-                                 token_error->url)
-                : base::NullCallback());
+            token_error);
       })) {
     return;
   }
@@ -2230,6 +2257,10 @@ void RequestHandler::CleanUp() {
   // waiting for RequestHandler destruction, which might be delayed.
   weak_ptr_factory_.InvalidateWeakPtrs();
 
+  DetachDialogControllerDelegate();
+  native_app_ui_idp_config_url_.reset();
+  active_modal_popup_.reset();
+
   permission_delegate()->RemoveIdpSigninStatusObserver(this);
 
   fedcm_accounts_fetcher_.reset();
@@ -2268,7 +2299,18 @@ url::Origin RequestHandler::GetEmbeddingOrigin() const {
 }
 
 DialogController* RequestHandler::GetDialogController() {
-  return request_service_->GetOrCreateDialogController();
+  DialogController* controller =
+      request_service_->GetOrCreateDialogController();
+  CHECK(controller);
+  controller->SetDelegate(this);
+  return controller;
+}
+
+void RequestHandler::DetachDialogControllerDelegate() {
+  if (DialogController* controller = request_service_->GetDialogController();
+      controller && controller->delegate() == this) {
+    controller->SetDelegate(nullptr);
+  }
 }
 
 bool RequestHandler::RunDialogCallAndCheckAlive(
@@ -2289,6 +2331,7 @@ base::WeakPtr<RequestHandler> RequestHandler::GetWeakPtr() {
 
 void RequestHandler::OnClose() {
   CHECK(request_service_->GetDialogController());
+  active_modal_popup_.reset();
   if (!RunDialogCallAndCheckAlive([&]() {
         request_service_->GetDialogController()->CloseModalDialog();
         return true;
@@ -2337,6 +2380,7 @@ bool RequestHandler::OnResolve(GURL idp_config_url,
     return false;
   }
 
+  active_modal_popup_.reset();
   if (!RunDialogCallAndCheckAlive([&]() {
         controller->CloseModalDialog();
         return true;
@@ -2429,12 +2473,9 @@ void RequestHandler::CompleteRequestWithNativeAppError(
                            /*should_delay_callback=*/false);
 }
 
-void RequestHandler::OnNativeAppUiResult(
+void RequestHandler::HandleNativeAppUiResult(
     const GURL& idp_config_url,
     DialogController::NativeAppResult result) {
-  if (!request_token_callback_) {
-    return;
-  }
   if (result.type == DialogController::NativeAppResult::Type::kToken) {
     // TODO(crbug.com/549228397): Add a dedicated TokenStatus type for
     // native app UI success (e.g. kSuccessUsingNativeAppToken) instead of
@@ -2458,13 +2499,10 @@ void RequestHandler::OnNativeAppUiResult(
                            /*should_delay_callback=*/false);
 }
 
-void RequestHandler::OnNativeAppResult(
+void RequestHandler::HandleModalNativeAppResult(
     DialogType dialog_type,
     const GURL& idp_config_url,
     DialogController::NativeAppResult result) {
-  if (!request_token_callback_) {
-    return;
-  }
   if (result.type == DialogController::NativeAppResult::Type::kToken) {
     if (dialog_type != DialogType::kContinueOnPopup) {
       CompleteRequestWithError(FederatedRequestResult::kError,
@@ -2565,15 +2603,7 @@ void RequestHandler::ClickErrorDialogGotItForDevtools() {
 void RequestHandler::ClickErrorDialogMoreDetailsForDevtools() {
   CHECK(token_error_ && token_error_->url.is_valid(),
         base::NotFatalUntil::M163);
-  if (!RunDialogCallAndCheckAlive([&]() {
-        ShowModalDialog(DialogType::kErrorUrlPopup, config_url_,
-                        token_error_->url);
-        return true;
-      })) {
-    return;
-  }
-  OnDismissErrorDialog(config_url_, token_request_status_,
-                       DialogController::DismissReason::kMoreDetailsButton);
+  OnErrorAcknowledged(/*more_details=*/true);
 }
 
 void RequestHandler::DismissErrorDialogForDevtools() {
@@ -2808,15 +2838,14 @@ void RequestHandler::MaybeShowNativeAppUi(
       idp_config_url, GetEmbeddingOrigin(), assertion_params,
       info->provider->login_hint, info->provider->domain_hint);
 
-  auto dismiss_callback = base::BindOnce(&RequestHandler::OnDialogDismissed,
-                                         weak_ptr_factory_.GetWeakPtr());
-  auto result_callback =
-      base::BindOnce(&RequestHandler::OnNativeAppUiResult,
-                     weak_ptr_factory_.GetWeakPtr(), idp_config_url);
-
-  if (!GetDialogController()->ShowNativeAppUi(request_options,
-                                              std::move(dismiss_callback),
-                                              std::move(result_callback))) {
+  native_app_ui_idp_config_url_ = idp_config_url;
+  base::WeakPtr<RequestHandler> weak_this = weak_ptr_factory_.GetWeakPtr();
+  const bool shown = GetDialogController()->ShowNativeAppUi(request_options);
+  if (!weak_this) {
+    return;
+  }
+  if (!shown) {
+    native_app_ui_idp_config_url_.reset();
     CompleteRequestWithError(FederatedRequestResult::kError,
                              TokenStatus::kUnhandledRequest,
                              /*should_delay_callback=*/false);

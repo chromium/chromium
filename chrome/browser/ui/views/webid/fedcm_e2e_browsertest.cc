@@ -119,7 +119,7 @@ constexpr int kRequestIdTokenNotSelectAccount = 5;
 constexpr int kRequestIdTokenSuccessResolve = 46;
 constexpr int kCancelReasonOther = 0;
 constexpr int kCancelReasonCloseButton = 1;
-constexpr int kCancelReasonMoreDetailsButton = 5;
+constexpr int kErrorDialogResultMoreDetails = 0;
 constexpr int kErrorDialogResultGotItWithMoreDetails = 2;
 constexpr int kAmbientImpressionSignInChip = 0;
 constexpr int kAmbientImpressionSignUpChip = 1;
@@ -1125,12 +1125,8 @@ IN_PROC_BROWSER_TEST_F(FedCmE2EBrowserTest,
   EXPECT_EQ(result.FindStr("error"), "invalid_request");
   EXPECT_EQ(result.FindStr("url"), error_url.spec());
 
-  // Note: On Desktop, clicking "More details" invokes `ShowModalDialog` for
-  // `kErrorUrlPopup` before `OnDismiss(kMoreDetailsButton)`, which routes the
-  // dismissal through `OnDialogDismissed` (`Blink.FedCm.CancelReason`) rather
-  // than `OnDismissErrorDialog` (`Blink.FedCm.Error.ErrorDialogResult`).
-  histograms.ExpectUniqueSample("Blink.FedCm.CancelReason",
-                                kCancelReasonMoreDetailsButton, 1);
+  histograms.ExpectUniqueSample("Blink.FedCm.Error.ErrorDialogResult",
+                                kErrorDialogResultMoreDetails, 1);
 }
 
 IN_PROC_BROWSER_TEST_F(FedCmE2EBrowserTest, ErrorDialogGotItRejectsWithError) {

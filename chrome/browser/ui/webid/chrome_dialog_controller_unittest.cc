@@ -15,6 +15,7 @@
 #include "base/run_loop.h"
 #include "base/strings/strcat.h"
 #include "base/strings/string_number_conversions.h"
+#include "base/test/gmock_move_support.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/mock_callback.h"
 #include "base/test/scoped_feature_list.h"
@@ -50,9 +51,6 @@
 
 namespace webid {
 
-using AccountSelectionCallback =
-    content::webid::DialogController::AccountSelectionCallback;
-using DismissCallback = content::webid::DialogController::DismissCallback;
 using testing::_;
 using testing::An;
 using testing::DoAll;
@@ -64,6 +62,34 @@ using testing::SaveArg;
 using testing::UnorderedElementsAreArray;
 
 namespace {
+
+class MockDialogControllerDelegate
+    : public content::webid::DialogController::Delegate {
+ public:
+  MOCK_METHOD(void, OnAccountsDisplayed, (), (override));
+  MOCK_METHOD(void,
+              OnAccountSelected,
+              (const GURL& idp_config_url,
+               const std::string& account_id,
+               bool is_sign_in),
+              (override));
+  MOCK_METHOD(void,
+              OnLoginToIdP,
+              (const GURL& idp_config_url,
+               const GURL& login_url,
+               bool can_append_hints),
+              (override));
+  MOCK_METHOD(void, OnErrorAcknowledged, (bool more_details), (override));
+  MOCK_METHOD(void,
+              OnDismissed,
+              (content::webid::DialogController::DismissReason dismiss_reason),
+              (override));
+  MOCK_METHOD(void, OnPopupOpened, (content::WebContents * popup), (override));
+  MOCK_METHOD(void,
+              OnNativeAppResult,
+              (content::webid::DialogController::NativeAppResult result),
+              (override));
+};
 
 const std::vector<content::IdentityRequestDialogDisclosureField>
     kDefaultPermissions = {
@@ -246,28 +272,20 @@ class ChromeDialogControllerTest : public ChromeRenderViewHostTestHarness {
     return idp_data;
   }
 
-  void ShowAccountsDialog(
-      ChromeDialogController* controller,
-      blink::mojom::RpMode rp_mode,
-      std::vector<IdentityRequestAccountPtr> accounts,
-      DismissCallback dismiss_callback = base::DoNothing()) {
+  void ShowAccountsDialog(ChromeDialogController* controller,
+                          blink::mojom::RpMode rp_mode,
+                          std::vector<IdentityRequestAccountPtr> accounts) {
     accounts_ = std::move(accounts);
     IdentityProviderDataPtr idp_data = CreateIdentityProviderData(accounts_);
     controller->ShowAccountsDialog(
         content::RelyingPartyData(kTopFrameEtldPlusOne,
                                   /*iframe_for_display=*/u""),
-        {idp_data}, accounts_, /*filtered_accounts=*/{}, rp_mode,
-        /*on_selected=*/base::DoNothing(),
-        /*on_add_account=*/base::DoNothing(), std::move(dismiss_callback),
-        /*accounts_displayed_callback=*/base::DoNothing());
+        {idp_data}, accounts_, /*filtered_accounts=*/{}, rp_mode);
   }
 
-  void ShowAccountsDialog(
-      ChromeDialogController* controller,
-      blink::mojom::RpMode rp_mode,
-      DismissCallback dismiss_callback = base::DoNothing()) {
-    ShowAccountsDialog(controller, rp_mode, CreateAccount(),
-                       std::move(dismiss_callback));
+  void ShowAccountsDialog(ChromeDialogController* controller,
+                          blink::mojom::RpMode rp_mode) {
+    ShowAccountsDialog(controller, rp_mode, CreateAccount());
   }
 
   segmentation_platform::MockSegmentationPlatformService*
@@ -421,8 +439,7 @@ TEST_F(ChromeDialogControllerTest, ActorTaskSuppressesUi) {
 
   EXPECT_TRUE(controller->ShowLoadingDialog(
       content::RelyingPartyData(kTopFrameEtldPlusOne, u""), kIdpEtldPlusOne,
-      blink::mojom::RpContext::kSignIn, blink::mojom::RpMode::kActive,
-      base::DoNothing()));
+      blink::mojom::RpContext::kSignIn, blink::mojom::RpMode::kActive));
 }
 
 TEST_F(ChromeDialogControllerTest, IsAmbientBubbleUsedForwardsToView) {
@@ -485,50 +502,50 @@ TEST_F(ChromeDialogControllerTest, Dismiss) {
 }
 
 // Test that selecting an account in button mode, and then dismissing it should
-// run the dismiss callback.
+// notify the delegate of dismissal.
 TEST_F(ChromeDialogControllerTest, OnAccountSelectedButtonCallsDismiss) {
+  NiceMock<MockDialogControllerDelegate> delegate;
   std::unique_ptr<ChromeDialogController> controller =
       std::make_unique<ChromeDialogController>(web_contents());
+  controller->SetDelegate(&delegate);
   controller->SetAccountSelectionViewForTesting(
       std::make_unique<MockAccountSelectionView>());
 
   std::vector<IdentityRequestAccountPtr> accounts = CreateAccount();
   IdentityProviderDataPtr idp_data = CreateIdentityProviderData(accounts);
 
-  // Dismiss callback should run once.
-  base::MockCallback<DismissCallback> dismiss_callback;
-  EXPECT_CALL(dismiss_callback, Run).WillOnce(Return());
+  // Delegate should be notified of dismissal once.
+  EXPECT_CALL(delegate, OnDismissed).Times(1);
 
-  ShowAccountsDialog(controller.get(), blink::mojom::RpMode::kActive,
-                     dismiss_callback.Get());
+  ShowAccountsDialog(controller.get(), blink::mojom::RpMode::kActive);
 
   // User selects an account, and then dismisses it. The expectation set for
-  // dismiss callback should pass.
+  // OnDismissed should pass.
   controller->OnAccountSelected(GURL(kIdpEtldPlusOne), accounts[0]->id,
                                 *accounts[0]->idp_claimed_login_state);
   controller->OnDismiss(ChromeDialogController::DismissReason::kOther);
 }
 
 // Test that selecting an account in widget, and then dismissing it should not
-// run the dismiss callback.
+// notify the delegate of dismissal.
 TEST_F(ChromeDialogControllerTest, OnAccountSelectedWidgetResetsDismiss) {
+  NiceMock<MockDialogControllerDelegate> delegate;
   std::unique_ptr<ChromeDialogController> controller =
       std::make_unique<ChromeDialogController>(web_contents());
+  controller->SetDelegate(&delegate);
   controller->SetAccountSelectionViewForTesting(
       std::make_unique<MockAccountSelectionView>());
 
   std::vector<IdentityRequestAccountPtr> accounts = CreateAccount();
   IdentityProviderDataPtr idp_data = CreateIdentityProviderData(accounts);
 
-  // Dismiss callback should not be run.
-  base::MockCallback<DismissCallback> dismiss_callback;
-  EXPECT_CALL(dismiss_callback, Run).Times(0);
+  // Delegate should not be notified of dismissal.
+  EXPECT_CALL(delegate, OnDismissed).Times(0);
 
-  ShowAccountsDialog(controller.get(), blink::mojom::RpMode::kPassive,
-                     dismiss_callback.Get());
+  ShowAccountsDialog(controller.get(), blink::mojom::RpMode::kPassive);
 
   // User selects an account, and then dismisses it. The expectation set for
-  // dismiss callback should pass.
+  // OnDismissed should pass.
   controller->OnAccountSelected(GURL(kIdpEtldPlusOne), accounts[0]->id,
                                 *accounts[0]->idp_claimed_login_state);
   controller->OnDismiss(ChromeDialogController::DismissReason::kOther);
@@ -567,11 +584,7 @@ TEST_F(ChromeDialogControllerTest,
       content::RelyingPartyData(kTopFrameEtldPlusOne,
                                 /*iframe_for_display=*/u""),
       {idp_data}, accounts_, /*filtered_accounts=*/{},
-      blink::mojom::RpMode::kPassive,
-      /*on_selected=*/base::DoNothing(),
-      /*on_add_account=*/base::DoNothing(),
-      /*dismiss_callback=*/base::DoNothing(),
-      /*accounts_displayed_callback=*/base::DoNothing()));
+      blink::mojom::RpMode::kPassive));
   EXPECT_FALSE(controller);
 }
 
@@ -855,6 +868,7 @@ TEST_F(ChromeDialogControllerTest,
 
 TEST_F(ChromeDialogControllerTest,
        AccountSelectionInvokedWhenShouldShowFedCmUiIsFalse) {
+  NiceMock<MockDialogControllerDelegate> delegate;
   std::unique_ptr<ChromeDialogController> controller =
       std::make_unique<ChromeDialogController>(web_contents());
   controller->SetAccountSelectionViewForTesting(
@@ -872,19 +886,16 @@ TEST_F(ChromeDialogControllerTest,
   IdentityProviderDataPtr idp_data = CreateIdentityProviderData(accounts);
   idp_data->idp_metadata.config_url = idp_url;
 
-  base::MockCallback<AccountSelectionCallback> on_selected;
-  EXPECT_CALL(on_selected, Run(idp_url, kAccountId, true)).Times(1);
+  controller->SetDelegate(&delegate);
+  EXPECT_CALL(delegate, OnAccountSelected(idp_url, kAccountId, true)).Times(1);
 
-  // ShowAccountsDialog should return true and trigger the callback immediately
+  // ShowAccountsDialog should return true and notify the delegate immediately
   // without showing UI.
   EXPECT_TRUE(controller->ShowAccountsDialog(
       content::RelyingPartyData(kTopFrameEtldPlusOne,
                                 /*iframe_for_display=*/u""),
       {idp_data}, accounts, /*filtered_accounts=*/{},
-      blink::mojom::RpMode::kActive, on_selected.Get(),
-      /*on_add_account=*/base::DoNothing(),
-      /*dismiss_callback=*/base::DoNothing(),
-      /*accounts_displayed_callback=*/base::DoNothing()));
+      blink::mojom::RpMode::kActive));
 }
 
 TEST_F(ChromeDialogControllerTest,
@@ -920,11 +931,7 @@ TEST_F(ChromeDialogControllerTest,
         content::RelyingPartyData(kTopFrameEtldPlusOne,
                                   /*iframe_for_display=*/u""),
         {idp_data}, accounts, /*filtered_accounts=*/{},
-        blink::mojom::RpMode::kActive,
-        /*on_selected=*/base::DoNothing(),
-        /*on_add_account=*/base::DoNothing(),
-        /*dismiss_callback=*/base::DoNothing(),
-        /*accounts_displayed_callback=*/base::DoNothing()));
+        blink::mojom::RpMode::kActive));
   }
 
   // Case 2: Account exists but is not signed in.
@@ -955,11 +962,7 @@ TEST_F(ChromeDialogControllerTest,
         content::RelyingPartyData(kTopFrameEtldPlusOne,
                                   /*iframe_for_display=*/u""),
         {idp_data}, accounts, /*filtered_accounts=*/{},
-        blink::mojom::RpMode::kActive,
-        /*on_selected=*/base::DoNothing(),
-        /*on_add_account=*/base::DoNothing(),
-        /*dismiss_callback=*/base::DoNothing(),
-        /*accounts_displayed_callback=*/base::DoNothing()));
+        blink::mojom::RpMode::kActive));
   }
 
   // Case 3: Account is filtered out.
@@ -990,11 +993,7 @@ TEST_F(ChromeDialogControllerTest,
         content::RelyingPartyData(kTopFrameEtldPlusOne,
                                   /*iframe_for_display=*/u""),
         {idp_data}, /*accounts=*/{}, filtered_accounts,
-        blink::mojom::RpMode::kActive,
-        /*on_selected=*/base::DoNothing(),
-        /*on_add_account=*/base::DoNothing(),
-        /*dismiss_callback=*/base::DoNothing(),
-        /*accounts_displayed_callback=*/base::DoNothing()));
+        blink::mojom::RpMode::kActive));
   }
 
   // Case 4: ShowFailureDialog with filtered_accounts.
@@ -1026,9 +1025,7 @@ TEST_F(ChromeDialogControllerTest,
                                   /*iframe_for_display=*/u""),
         kIdpEtldPlusOne, blink::mojom::RpContext::kSignIn,
         blink::mojom::RpMode::kActive, idp_data->idp_metadata,
-        filtered_accounts,
-        /*dismiss_callback=*/base::DoNothing(),
-        /*login_callback=*/base::DoNothing()));
+        filtered_accounts));
   }
 }
 
@@ -1065,9 +1062,7 @@ TEST_F(ChromeDialogControllerTest, ControllerDestroyedDuringShowFailureDialog) {
                                 /*iframe_for_display=*/u""),
       kIdpEtldPlusOne, blink::mojom::RpContext::kSignIn,
       blink::mojom::RpMode::kPassive, content::IdentityProviderMetadata(),
-      /*filtered_accounts=*/{},
-      /*dismiss_callback=*/base::DoNothing(),
-      /*login_callback=*/base::DoNothing()));
+      /*filtered_accounts=*/{}));
   EXPECT_FALSE(controller);
 }
 
@@ -1104,8 +1099,7 @@ TEST_F(ChromeDialogControllerTest, EmbedderNotifiedOfContinuation) {
     controller->ShowFailureDialog(
         content::RelyingPartyData(kTopFrameEtldPlusOne, u""), kIdpEtldPlusOne,
         blink::mojom::RpContext::kSignIn, blink::mojom::RpMode::kActive,
-        content::IdentityProviderMetadata(), {}, base::DoNothing(),
-        base::DoNothing());
+        content::IdentityProviderMetadata(), {});
   }
 
   // 3. ShowErrorDialog notifies kIdpReturnedError.
@@ -1125,8 +1119,7 @@ TEST_F(ChromeDialogControllerTest, EmbedderNotifiedOfContinuation) {
     controller->ShowErrorDialog(
         content::RelyingPartyData(kTopFrameEtldPlusOne, u""), kIdpEtldPlusOne,
         blink::mojom::RpContext::kSignIn, blink::mojom::RpMode::kActive,
-        content::IdentityProviderMetadata(), std::nullopt, base::DoNothing(),
-        base::DoNothing());
+        content::IdentityProviderMetadata(), std::nullopt);
   }
 
   // 4. ShowLoadingDialog does NOT notify on success.
@@ -1143,8 +1136,7 @@ TEST_F(ChromeDialogControllerTest, EmbedderNotifiedOfContinuation) {
     EXPECT_CALL(*mock_view_ptr, ShowLoadingDialog).Times(0);
     controller->ShowLoadingDialog(
         content::RelyingPartyData(kTopFrameEtldPlusOne, u""), kIdpEtldPlusOne,
-        blink::mojom::RpContext::kSignIn, blink::mojom::RpMode::kActive,
-        base::DoNothing());
+        blink::mojom::RpContext::kSignIn, blink::mojom::RpMode::kActive);
   }
 
   // 5. ShowVerifyingDialog does NOT notify on success.
@@ -1162,7 +1154,7 @@ TEST_F(ChromeDialogControllerTest, EmbedderNotifiedOfContinuation) {
     controller->ShowVerifyingDialog(
         content::RelyingPartyData(kTopFrameEtldPlusOne, u""), idp_data,
         accounts_[0], content::IdentityRequestAccount::SignInMode::kExplicit,
-        blink::mojom::RpMode::kActive, base::DoNothing());
+        blink::mojom::RpMode::kActive);
   }
 }
 
@@ -1188,8 +1180,7 @@ TEST_F(ChromeDialogControllerTest, ActorLoginContinuation) {
       web_contents(), idp_origin, account_id, result_callback.Get());
 
   controller->ShowModalDialog(GURL("https://idp.example/login"),
-                              blink::mojom::RpMode::kActive, base::DoNothing(),
-                              base::DoNothing(), base::DoNothing());
+                              blink::mojom::RpMode::kActive);
 }
 
 class ChromeDialogControllerTestWithOptimizationDisabled
@@ -1235,6 +1226,7 @@ TEST_F(ChromeDialogControllerTestWithOptimizationDisabled, NoCrash) {
 
 TEST_F(ChromeDialogControllerTest,
        PassiveAccountSelectionWithEmbedderLoginRequest) {
+  NiceMock<MockDialogControllerDelegate> delegate;
   std::unique_ptr<ChromeDialogController> controller =
       std::make_unique<ChromeDialogController>(web_contents());
   auto mock_view = std::make_unique<MockAccountSelectionView>();
@@ -1253,20 +1245,18 @@ TEST_F(ChromeDialogControllerTest,
   // Should auto select and not show UI.
   EXPECT_CALL(*mock_view_ptr, Show).Times(0);
 
-  base::MockCallback<AccountSelectionCallback> on_selected;
-  EXPECT_CALL(on_selected, Run(idp_url, kAccountId, true)).Times(1);
+  controller->SetDelegate(&delegate);
+  EXPECT_CALL(delegate, OnAccountSelected(idp_url, kAccountId, true)).Times(1);
 
   EXPECT_TRUE(controller->ShowAccountsDialog(
       content::RelyingPartyData(kTopFrameEtldPlusOne,
                                 /*iframe_for_display=*/u""),
       {idp_data}, accounts_, /*filtered_accounts=*/{},
-      blink::mojom::RpMode::kPassive, on_selected.Get(),
-      /*on_add_account=*/base::DoNothing(),
-      /*dismiss_callback=*/base::DoNothing(),
-      /*accounts_displayed_callback=*/base::DoNothing()));
+      blink::mojom::RpMode::kPassive));
 }
 
 TEST_F(ChromeDialogControllerTest, ActiveModeGuardedByActorTask) {
+  NiceMock<MockDialogControllerDelegate> delegate;
   std::unique_ptr<ChromeDialogController> controller =
       std::make_unique<ChromeDialogController>(web_contents());
   auto mock_view = std::make_unique<MockAccountSelectionView>();
@@ -1281,21 +1271,20 @@ TEST_F(ChromeDialogControllerTest, ActiveModeGuardedByActorTask) {
   IdentityProviderDataPtr idp_data = CreateIdentityProviderData(accounts_);
 
   // 2. ShowAccountsDialog should NOT show UI and return false in active mode.
+  controller->SetDelegate(&delegate);
   EXPECT_CALL(*mock_view_ptr, Show).Times(0);
-  base::MockCallback<AccountSelectionCallback> on_selected;
-  EXPECT_CALL(on_selected, Run).Times(0);
+  EXPECT_CALL(delegate, OnAccountSelected).Times(0);
 
   EXPECT_FALSE(controller->ShowAccountsDialog(
       content::RelyingPartyData(kTopFrameEtldPlusOne, u""), {idp_data},
-      accounts_, {}, blink::mojom::RpMode::kActive, on_selected.Get(),
-      base::DoNothing(), base::DoNothing(), base::DoNothing()));
+      accounts_, {}, blink::mojom::RpMode::kActive));
 
   // 3. ShowVerifyingDialog should NOT show UI and return true in active mode.
   EXPECT_CALL(*mock_view_ptr, ShowVerifyingDialog).Times(0);
   EXPECT_TRUE(controller->ShowVerifyingDialog(
       content::RelyingPartyData(kTopFrameEtldPlusOne, u""), idp_data,
       accounts_[0], content::IdentityRequestAccount::SignInMode::kExplicit,
-      blink::mojom::RpMode::kActive, base::DoNothing()));
+      blink::mojom::RpMode::kActive));
 }
 
 TEST_F(ChromeDialogControllerTest, ShowModalDialogNotGuardedByActorTask) {
@@ -1313,11 +1302,11 @@ TEST_F(ChromeDialogControllerTest, ShowModalDialogNotGuardedByActorTask) {
   EXPECT_CALL(*mock_view_ptr, ShowModalDialog).WillOnce(Return(nullptr));
 
   controller->ShowModalDialog(GURL("https://idp.example/login"),
-                              blink::mojom::RpMode::kActive, base::DoNothing(),
-                              base::DoNothing(), base::DoNothing());
+                              blink::mojom::RpMode::kActive);
 }
 
 TEST_F(ChromeDialogControllerTest, PassiveModeNotGuardedByActorTask) {
+  NiceMock<MockDialogControllerDelegate> delegate;
   std::unique_ptr<ChromeDialogController> controller =
       std::make_unique<ChromeDialogController>(web_contents());
   auto mock_view = std::make_unique<MockAccountSelectionView>();
@@ -1332,24 +1321,24 @@ TEST_F(ChromeDialogControllerTest, PassiveModeNotGuardedByActorTask) {
   IdentityProviderDataPtr idp_data = CreateIdentityProviderData(accounts_);
 
   // 2. ShowAccountsDialog should STILL show UI in passive mode.
+  controller->SetDelegate(&delegate);
   EXPECT_CALL(*mock_view_ptr, Show).WillOnce(Return(true));
-  base::MockCallback<AccountSelectionCallback> on_selected;
-  EXPECT_CALL(on_selected, Run).Times(0);
+  EXPECT_CALL(delegate, OnAccountSelected).Times(0);
 
   EXPECT_TRUE(controller->ShowAccountsDialog(
       content::RelyingPartyData(kTopFrameEtldPlusOne, u""), {idp_data},
-      accounts_, {}, blink::mojom::RpMode::kPassive, on_selected.Get(),
-      base::DoNothing(), base::DoNothing(), base::DoNothing()));
+      accounts_, {}, blink::mojom::RpMode::kPassive));
 
   // 3. ShowVerifyingDialog should STILL show UI in passive mode.
   EXPECT_CALL(*mock_view_ptr, ShowVerifyingDialog).WillOnce(Return(true));
   EXPECT_TRUE(controller->ShowVerifyingDialog(
       content::RelyingPartyData(kTopFrameEtldPlusOne, u""), idp_data,
       accounts_[0], content::IdentityRequestAccount::SignInMode::kExplicit,
-      blink::mojom::RpMode::kPassive, base::DoNothing()));
+      blink::mojom::RpMode::kPassive));
 }
 
 TEST_F(ChromeDialogControllerTest, ActiveModeDismissedWhenActorStopsActing) {
+  NiceMock<MockDialogControllerDelegate> delegate;
   std::unique_ptr<ChromeDialogController> controller =
       std::make_unique<ChromeDialogController>(web_contents());
   auto mock_view = std::make_unique<MockAccountSelectionView>();
@@ -1363,21 +1352,20 @@ TEST_F(ChromeDialogControllerTest, ActiveModeDismissedWhenActorStopsActing) {
   accounts_ = CreateAccount();
   IdentityProviderDataPtr idp_data = CreateIdentityProviderData(accounts_);
 
-  base::MockCallback<DismissCallback> dismiss_callback;
+  controller->SetDelegate(&delegate);
   // 2. Call ShowAccountsDialog in active mode while task is active.
   // It should return false and not show any UI.
   EXPECT_CALL(*mock_view_ptr, Show).Times(0);
   EXPECT_FALSE(controller->ShowAccountsDialog(
       content::RelyingPartyData(kTopFrameEtldPlusOne, u""), {idp_data},
-      accounts_, {}, blink::mojom::RpMode::kActive, base::DoNothing(),
-      base::DoNothing(), dismiss_callback.Get(), base::DoNothing()));
+      accounts_, {}, blink::mojom::RpMode::kActive));
 
   // 3. Simulate the actor task finishing.
-  // This should trigger the dismiss callback because we are in active mode
+  // This should notify the delegate of dismissal because we are in active mode
   // and we previously suppressed the UI.
   EXPECT_CALL(*mock_view_ptr, SetCanShowUi(true));
-  EXPECT_CALL(dismiss_callback,
-              Run(ChromeDialogController::DismissReason::kOther))
+  EXPECT_CALL(delegate,
+              OnDismissed(ChromeDialogController::DismissReason::kOther))
       .Times(1);
   controller->SetActingTaskIdForTesting(actor::TaskId());
 }
@@ -1401,34 +1389,29 @@ TEST_F(ChromeDialogControllerTest, ControllerDestroyedDuringShowLoadingDialog) {
       content::RelyingPartyData(kTopFrameEtldPlusOne,
                                 /*iframe_for_display=*/u""),
       kIdpEtldPlusOne, blink::mojom::RpContext::kSignIn,
-      blink::mojom::RpMode::kActive,
-      /*dismiss_callback=*/base::DoNothing()));
+      blink::mojom::RpMode::kActive));
   EXPECT_FALSE(controller);
 }
 
 TEST_F(ChromeDialogControllerTest, ShowNativeAppUiSuccess) {
+  NiceMock<MockDialogControllerDelegate> delegate;
   std::unique_ptr<ChromeDialogController> controller =
       std::make_unique<ChromeDialogController>(web_contents());
+  controller->SetDelegate(&delegate);
   auto mock_view = std::make_unique<MockAccountSelectionView>();
   MockAccountSelectionView* mock_view_ptr = mock_view.get();
   controller->SetAccountSelectionViewForTesting(std::move(mock_view));
 
-  base::MockCallback<ChromeDialogController::DismissCallback> dismiss_callback;
-  base::MockCallback<ChromeDialogController::NativeAppResultCallback>
-      native_result_callback;
-
   EXPECT_CALL(*mock_view_ptr, ShowNativeAppUi).WillOnce(Return(true));
-  EXPECT_TRUE(controller->ShowNativeAppUi(content::NativeAppRequestOptions(),
-                                          dismiss_callback.Get(),
-                                          native_result_callback.Get()));
+  EXPECT_TRUE(controller->ShowNativeAppUi(content::NativeAppRequestOptions()));
 
   EXPECT_CALL(
-      native_result_callback,
-      Run(Field(
+      delegate,
+      OnNativeAppResult(Field(
           &content::webid::DialogController::NativeAppResult::type,
           content::webid::DialogController::NativeAppResult::Type::kToken)))
       .Times(1);
-  EXPECT_CALL(dismiss_callback, Run).Times(0);
+  EXPECT_CALL(delegate, OnDismissed).Times(0);
   controller->OnNativeAppResult("token123");
 
   controller->OnDismiss(ChromeDialogController::DismissReason::kOther);
@@ -1445,63 +1428,49 @@ TEST_F(ChromeDialogControllerTest, ShowNativeAppUiGuardedByActorTask) {
   controller->SetAccountSelectionViewForTesting(std::move(mock_view));
   controller->SetActingTaskIdForTesting(actor::TaskId::FromUnsafeValue(1));
 
-  base::MockCallback<ChromeDialogController::DismissCallback> dismiss_callback;
-  base::MockCallback<ChromeDialogController::NativeAppResultCallback>
-      native_result_callback;
-
   EXPECT_CALL(*mock_view_ptr, ShowNativeAppUi).Times(0);
-  EXPECT_FALSE(controller->ShowNativeAppUi(content::NativeAppRequestOptions(),
-                                           dismiss_callback.Get(),
-                                           native_result_callback.Get()));
+  EXPECT_FALSE(controller->ShowNativeAppUi(content::NativeAppRequestOptions()));
 }
 
 TEST_F(ChromeDialogControllerTest, ShowNativeAppUiErrorResult) {
+  NiceMock<MockDialogControllerDelegate> delegate;
   std::unique_ptr<ChromeDialogController> controller =
       std::make_unique<ChromeDialogController>(web_contents());
+  controller->SetDelegate(&delegate);
   auto mock_view = std::make_unique<MockAccountSelectionView>();
   MockAccountSelectionView* mock_view_ptr = mock_view.get();
   controller->SetAccountSelectionViewForTesting(std::move(mock_view));
 
-  base::MockCallback<ChromeDialogController::DismissCallback> dismiss_callback;
-  base::MockCallback<ChromeDialogController::NativeAppResultCallback>
-      native_result_callback;
-
   EXPECT_CALL(*mock_view_ptr, ShowNativeAppUi).WillOnce(Return(true));
-  EXPECT_TRUE(controller->ShowNativeAppUi(content::NativeAppRequestOptions(),
-                                          dismiss_callback.Get(),
-                                          native_result_callback.Get()));
+  EXPECT_TRUE(controller->ShowNativeAppUi(content::NativeAppRequestOptions()));
 
   EXPECT_CALL(
-      native_result_callback,
-      Run(Field(
+      delegate,
+      OnNativeAppResult(Field(
           &content::webid::DialogController::NativeAppResult::type,
           content::webid::DialogController::NativeAppResult::Type::kError)))
       .Times(1);
-  EXPECT_CALL(dismiss_callback, Run).Times(0);
+  EXPECT_CALL(delegate, OnDismissed).Times(0);
   controller->OnNativeAppError(content::IdentityCredentialTokenError{
       "error_code", GURL("https://idp.example/error")});
 }
 
 TEST_F(ChromeDialogControllerTest, ShowNativeAppUiDismissed) {
+  NiceMock<MockDialogControllerDelegate> delegate;
   std::unique_ptr<ChromeDialogController> controller =
       std::make_unique<ChromeDialogController>(web_contents());
+  controller->SetDelegate(&delegate);
   auto mock_view = std::make_unique<MockAccountSelectionView>();
   MockAccountSelectionView* mock_view_ptr = mock_view.get();
   controller->SetAccountSelectionViewForTesting(std::move(mock_view));
 
-  base::MockCallback<ChromeDialogController::DismissCallback> dismiss_callback;
-  base::MockCallback<ChromeDialogController::NativeAppResultCallback>
-      native_result_callback;
-
   EXPECT_CALL(*mock_view_ptr, ShowNativeAppUi).WillOnce(Return(true));
-  EXPECT_TRUE(controller->ShowNativeAppUi(content::NativeAppRequestOptions(),
-                                          dismiss_callback.Get(),
-                                          native_result_callback.Get()));
+  EXPECT_TRUE(controller->ShowNativeAppUi(content::NativeAppRequestOptions()));
 
-  EXPECT_CALL(dismiss_callback,
-              Run(ChromeDialogController::DismissReason::kOther))
+  EXPECT_CALL(delegate,
+              OnDismissed(ChromeDialogController::DismissReason::kOther))
       .Times(1);
-  EXPECT_CALL(native_result_callback, Run).Times(0);
+  EXPECT_CALL(delegate, OnNativeAppResult).Times(0);
   controller->OnDismiss(ChromeDialogController::DismissReason::kOther);
 }
 
@@ -1521,10 +1490,8 @@ TEST_F(ChromeDialogControllerTest, ControllerDestroyedDuringShowNativeAppUi) {
     controller.reset();
     return true;
   });
-  EXPECT_FALSE(controller_ptr->ShowNativeAppUi(
-      content::NativeAppRequestOptions(),
-      /*dismiss_callback=*/base::DoNothing(),
-      /*native_result_callback=*/base::DoNothing()));
+  EXPECT_FALSE(
+      controller_ptr->ShowNativeAppUi(content::NativeAppRequestOptions()));
   EXPECT_FALSE(controller);
 }
 
@@ -1630,7 +1597,7 @@ TEST_F(ChromeDialogControllerTest, PersonalizationAndTrustSurvey_AutoReauthn) {
       content::RelyingPartyData(kTopFrameEtldPlusOne,
                                 /*iframe_for_display=*/u""),
       idp_data, accounts[0], content::IdentityRequestAccount::SignInMode::kAuto,
-      blink::mojom::RpMode::kPassive, base::DoNothing());
+      blink::mojom::RpMode::kPassive);
 
   EXPECT_CALL(
       *mock_hats_service,
@@ -1666,8 +1633,7 @@ TEST_F(ChromeDialogControllerTest,
 
   EXPECT_TRUE(controller->ShowLoadingDialog(
       content::RelyingPartyData(kTopFrameEtldPlusOne, u""), kIdpEtldPlusOne,
-      blink::mojom::RpContext::kSignIn, blink::mojom::RpMode::kActive,
-      base::DoNothing()));
+      blink::mojom::RpContext::kSignIn, blink::mojom::RpMode::kActive));
 
   std::vector<IdentityRequestAccountPtr> accounts = CreateAccount();
   IdentityProviderDataPtr idp_data = CreateIdentityProviderData(accounts);
@@ -1675,7 +1641,7 @@ TEST_F(ChromeDialogControllerTest,
       content::RelyingPartyData(kTopFrameEtldPlusOne,
                                 /*iframe_for_display=*/u""),
       idp_data, accounts[0], content::IdentityRequestAccount::SignInMode::kAuto,
-      blink::mojom::RpMode::kActive, base::DoNothing()));
+      blink::mojom::RpMode::kActive));
 
   EXPECT_CALL(
       *mock_hats_service,
@@ -1964,9 +1930,7 @@ TEST_F(ChromeDialogControllerTest,
                                 /*iframe_for_display=*/u""),
       kIdpEtldPlusOne, blink::mojom::RpContext::kSignIn,
       blink::mojom::RpMode::kPassive, content::IdentityProviderMetadata(),
-      /*error=*/std::nullopt,
-      /*dismiss_callback=*/base::DoNothing(),
-      /*more_details_callback=*/base::DoNothing());
+      /*error=*/std::nullopt);
 
   EXPECT_CALL(*mock_hats_service, LaunchDelayedSurveyForWebContents).Times(0);
   controller->OnDismiss(ChromeDialogController::DismissReason::kCloseButton);
@@ -1990,7 +1954,7 @@ TEST_F(ChromeDialogControllerTest,
       content::RelyingPartyData(kTopFrameEtldPlusOne,
                                 /*iframe_for_display=*/u""),
       idp_data, accounts[0], content::IdentityRequestAccount::SignInMode::kAuto,
-      blink::mojom::RpMode::kPassive, base::DoNothing());
+      blink::mojom::RpMode::kPassive);
 
   EXPECT_CALL(*mock_hats_service, LaunchDelayedSurveyForWebContents).Times(0);
   controller->OnFedCmFederatedLoginForTesting(/*success=*/false);
@@ -2016,7 +1980,7 @@ TEST_F(ChromeDialogControllerTest,
       content::RelyingPartyData(kTopFrameEtldPlusOne,
                                 /*iframe_for_display=*/u""),
       idp_data, accounts[0], content::IdentityRequestAccount::SignInMode::kAuto,
-      blink::mojom::RpMode::kPassive, base::DoNothing());
+      blink::mojom::RpMode::kPassive);
 
   EXPECT_CALL(*mock_hats_service, LaunchDelayedSurveyForWebContents).Times(0);
   controller->OnFedCmFederatedLoginForTesting(/*success=*/true);
@@ -2097,13 +2061,14 @@ TEST_F(ChromeDialogControllerTest,
                                 /*iframe_for_display=*/u""),
       idp_data, accounts_[0],
       content::IdentityRequestAccount::SignInMode::kAuto,
-      blink::mojom::RpMode::kPassive, base::DoNothing()));
+      blink::mojom::RpMode::kPassive));
   EXPECT_FALSE(controller);
 }
 
 // Tests that the controller does not access its members when it gets destroyed
 // while letting the view show UI again after an actor task stops acting.
 TEST_F(ChromeDialogControllerTest, ControllerDestroyedDuringSetCanShowUi) {
+  NiceMock<MockDialogControllerDelegate> delegate;
   auto controller = std::make_unique<ChromeDialogController>(web_contents());
   ChromeDialogController* controller_ptr = controller.get();
   auto mock_view = std::make_unique<MockAccountSelectionView>();
@@ -2117,21 +2082,19 @@ TEST_F(ChromeDialogControllerTest, ControllerDestroyedDuringSetCanShowUi) {
   accounts_ = CreateAccount();
   IdentityProviderDataPtr idp_data = CreateIdentityProviderData(accounts_);
 
-  // Store a dismiss callback for an active mode request while the UI is
-  // suppressed.
-  base::MockCallback<DismissCallback> dismiss_callback;
+  // Trigger an active mode request while the UI is suppressed.
+  controller->SetDelegate(&delegate);
   EXPECT_CALL(*mock_view_ptr, Show).Times(0);
   EXPECT_FALSE(controller->ShowAccountsDialog(
       content::RelyingPartyData(kTopFrameEtldPlusOne, u""), {idp_data},
-      accounts_, {}, blink::mojom::RpMode::kActive, base::DoNothing(),
-      base::DoNothing(), dismiss_callback.Get(), base::DoNothing()));
+      accounts_, {}, blink::mojom::RpMode::kActive));
 
   // The actor task stops acting. Letting the view show UI again destroys the
-  // controller, so the controller must not run the dismiss callback afterwards.
+  // controller, so the controller must not notify the delegate afterwards.
   EXPECT_CALL(*mock_view_ptr, SetCanShowUi(true)).WillOnce([&controller]() {
     controller.reset();
   });
-  EXPECT_CALL(dismiss_callback, Run).Times(0);
+  EXPECT_CALL(delegate, OnDismissed).Times(0);
   controller_ptr->SetActingTaskIdForTesting(actor::TaskId());
   EXPECT_FALSE(controller);
 }
@@ -2169,10 +2132,227 @@ TEST_F(ChromeDialogControllerTest, ControllerDestroyedDuringShowErrorDialog) {
                                 /*iframe_for_display=*/u""),
       kIdpEtldPlusOne, blink::mojom::RpContext::kSignIn,
       blink::mojom::RpMode::kActive, content::IdentityProviderMetadata(),
-      /*error=*/std::nullopt,
-      /*dismiss_callback=*/base::DoNothing(),
-      /*more_details_callback=*/base::NullCallback()));
+      /*error=*/std::nullopt));
   EXPECT_FALSE(controller);
+}
+
+TEST_F(ChromeDialogControllerTest,
+       ErrorDialogGotItRoutesToOnErrorAcknowledged) {
+  NiceMock<MockDialogControllerDelegate> delegate;
+  auto controller = std::make_unique<ChromeDialogController>(web_contents());
+  controller->SetDelegate(&delegate);
+  auto mock_view = std::make_unique<NiceMock<MockAccountSelectionView>>();
+  ON_CALL(*mock_view, ShowErrorDialog).WillByDefault(Return(true));
+  controller->SetAccountSelectionViewForTesting(std::move(mock_view));
+
+  controller->ShowErrorDialog(
+      content::RelyingPartyData(kTopFrameEtldPlusOne, u""), kIdpEtldPlusOne,
+      blink::mojom::RpContext::kSignIn, blink::mojom::RpMode::kPassive,
+      content::IdentityProviderMetadata(), /*error=*/std::nullopt);
+  EXPECT_CALL(delegate, OnErrorAcknowledged(/*more_details=*/false)).Times(1);
+  EXPECT_CALL(delegate, OnDismissed).Times(0);
+  controller->OnDismiss(ChromeDialogController::DismissReason::kGotItButton);
+}
+
+TEST_F(ChromeDialogControllerTest,
+       ErrorDialogMoreDetailsRoutesToOnErrorAcknowledgedAndSuppressesDismiss) {
+  NiceMock<MockDialogControllerDelegate> delegate;
+  auto controller = std::make_unique<ChromeDialogController>(web_contents());
+  controller->SetDelegate(&delegate);
+  auto mock_view = std::make_unique<NiceMock<MockAccountSelectionView>>();
+  ON_CALL(*mock_view, ShowErrorDialog).WillByDefault(Return(true));
+  controller->SetAccountSelectionViewForTesting(std::move(mock_view));
+
+  controller->ShowErrorDialog(
+      content::RelyingPartyData(kTopFrameEtldPlusOne, u""), kIdpEtldPlusOne,
+      blink::mojom::RpContext::kSignIn, blink::mojom::RpMode::kPassive,
+      content::IdentityProviderMetadata(), /*error=*/std::nullopt);
+  EXPECT_CALL(delegate, OnErrorAcknowledged(/*more_details=*/true)).Times(1);
+  EXPECT_CALL(delegate, OnDismissed).Times(0);
+  controller->OnMoreDetails();
+  controller->OnDismiss(
+      ChromeDialogController::DismissReason::kMoreDetailsButton);
+}
+
+TEST_F(ChromeDialogControllerTest, ErrorDialogCloseButtonRoutesToOnDismissed) {
+  NiceMock<MockDialogControllerDelegate> delegate;
+  auto controller = std::make_unique<ChromeDialogController>(web_contents());
+  controller->SetDelegate(&delegate);
+  auto mock_view = std::make_unique<NiceMock<MockAccountSelectionView>>();
+  ON_CALL(*mock_view, ShowErrorDialog).WillByDefault(Return(true));
+  controller->SetAccountSelectionViewForTesting(std::move(mock_view));
+
+  controller->ShowErrorDialog(
+      content::RelyingPartyData(kTopFrameEtldPlusOne, u""), kIdpEtldPlusOne,
+      blink::mojom::RpContext::kSignIn, blink::mojom::RpMode::kPassive,
+      content::IdentityProviderMetadata(), /*error=*/std::nullopt);
+  EXPECT_CALL(delegate, OnErrorAcknowledged).Times(0);
+  EXPECT_CALL(delegate,
+              OnDismissed(ChromeDialogController::DismissReason::kCloseButton))
+      .Times(1);
+  controller->OnDismiss(ChromeDialogController::DismissReason::kCloseButton);
+}
+
+TEST_F(ChromeDialogControllerTest, OnLoginToIdPFromFailureDialogEnablesHints) {
+  NiceMock<MockDialogControllerDelegate> delegate;
+  auto controller = std::make_unique<ChromeDialogController>(web_contents());
+  controller->SetDelegate(&delegate);
+  auto mock_view = std::make_unique<NiceMock<MockAccountSelectionView>>();
+  ON_CALL(*mock_view, ShowFailureDialog).WillByDefault(Return(true));
+  controller->SetAccountSelectionViewForTesting(std::move(mock_view));
+
+  const GURL idp_config_url("https://idp.example/fedcm.json");
+  const GURL login_url("https://idp.example/login");
+  controller->ShowFailureDialog(
+      content::RelyingPartyData(kTopFrameEtldPlusOne, u""), kIdpEtldPlusOne,
+      blink::mojom::RpContext::kSignIn, blink::mojom::RpMode::kPassive,
+      content::IdentityProviderMetadata(), /*filtered_accounts=*/{});
+  EXPECT_CALL(delegate, OnLoginToIdP(idp_config_url, login_url,
+                                     /*can_append_hints=*/true))
+      .Times(1);
+  controller->OnLoginToIdP(idp_config_url, login_url);
+}
+
+TEST_F(ChromeDialogControllerTest,
+       OnLoginToIdPFromAccountsDialogAfterFailureDialogDisablesHints) {
+  NiceMock<MockDialogControllerDelegate> delegate;
+  auto controller = std::make_unique<ChromeDialogController>(web_contents());
+  controller->SetDelegate(&delegate);
+  auto mock_view = std::make_unique<NiceMock<MockAccountSelectionView>>();
+  ON_CALL(*mock_view, ShowFailureDialog).WillByDefault(Return(true));
+  ON_CALL(*mock_view, Show).WillByDefault(Return(true));
+  controller->SetAccountSelectionViewForTesting(std::move(mock_view));
+
+  const GURL idp_config_url("https://idp.example/fedcm.json");
+  const GURL login_url("https://idp.example/login");
+  controller->ShowFailureDialog(
+      content::RelyingPartyData(kTopFrameEtldPlusOne, u""), kIdpEtldPlusOne,
+      blink::mojom::RpContext::kSignIn, blink::mojom::RpMode::kPassive,
+      content::IdentityProviderMetadata(), /*filtered_accounts=*/{});
+  ShowAccountsDialog(controller.get(), blink::mojom::RpMode::kPassive);
+  EXPECT_CALL(delegate, OnLoginToIdP(idp_config_url, login_url,
+                                     /*can_append_hints=*/false))
+      .Times(1);
+  controller->OnLoginToIdP(idp_config_url, login_url);
+}
+
+TEST_F(ChromeDialogControllerTest, ShowModalDialogAsyncPopupNotifiesDelegate) {
+  NiceMock<MockDialogControllerDelegate> delegate;
+  auto controller = std::make_unique<ChromeDialogController>(web_contents());
+  controller->SetDelegate(&delegate);
+
+  auto mock_view = std::make_unique<NiceMock<MockAccountSelectionView>>();
+  MockAccountSelectionView* mock_view_ptr = mock_view.get();
+  controller->SetAccountSelectionViewForTesting(std::move(mock_view));
+
+  content::webid::DialogController::ShownModalAsyncCallback on_shown_cb;
+  EXPECT_CALL(*mock_view_ptr, ShowModalDialog)
+      .WillOnce(MoveArgAndReturn<2>(&on_shown_cb, nullptr));
+
+  controller->ShowModalDialog(GURL("https://idp.example/login"),
+                              blink::mojom::RpMode::kActive);
+  // Re-setting the same delegate preserves the pending popup callback.
+  controller->SetDelegate(&delegate);
+  std::unique_ptr<content::WebContents> popup(CreateTestWebContents());
+  EXPECT_CALL(delegate, OnPopupOpened(popup.get())).Times(1);
+  std::move(on_shown_cb).Run(popup.get());
+}
+
+TEST_F(ChromeDialogControllerTest,
+       ShowModalDialogAsyncPopupInvalidatedOnReopen) {
+  NiceMock<MockDialogControllerDelegate> delegate;
+  auto controller = std::make_unique<ChromeDialogController>(web_contents());
+  controller->SetDelegate(&delegate);
+
+  auto mock_view = std::make_unique<NiceMock<MockAccountSelectionView>>();
+  MockAccountSelectionView* mock_view_ptr = mock_view.get();
+  controller->SetAccountSelectionViewForTesting(std::move(mock_view));
+
+  content::webid::DialogController::ShownModalAsyncCallback first_cb;
+  content::webid::DialogController::ShownModalAsyncCallback second_cb;
+  EXPECT_CALL(*mock_view_ptr, ShowModalDialog)
+      .WillOnce(MoveArgAndReturn<2>(&first_cb, nullptr))
+      .WillOnce(MoveArgAndReturn<2>(&second_cb, nullptr));
+
+  controller->ShowModalDialog(GURL("https://idp.example/login1"),
+                              blink::mojom::RpMode::kActive);
+  controller->ShowModalDialog(GURL("https://idp.example/login2"),
+                              blink::mojom::RpMode::kActive);
+  std::unique_ptr<content::WebContents> popup(CreateTestWebContents());
+  EXPECT_CALL(delegate, OnPopupOpened).Times(0);
+  std::move(first_cb).Run(popup.get());
+}
+
+TEST_F(ChromeDialogControllerTest,
+       ShowModalDialogAsyncPopupInvalidatedOnDelegateChange) {
+  NiceMock<MockDialogControllerDelegate> delegate1;
+  NiceMock<MockDialogControllerDelegate> delegate2;
+  auto controller = std::make_unique<ChromeDialogController>(web_contents());
+  controller->SetDelegate(&delegate1);
+
+  auto mock_view = std::make_unique<NiceMock<MockAccountSelectionView>>();
+  MockAccountSelectionView* mock_view_ptr = mock_view.get();
+  controller->SetAccountSelectionViewForTesting(std::move(mock_view));
+
+  content::webid::DialogController::ShownModalAsyncCallback on_shown_cb;
+  EXPECT_CALL(*mock_view_ptr, ShowModalDialog)
+      .WillOnce(MoveArgAndReturn<2>(&on_shown_cb, nullptr));
+
+  controller->ShowModalDialog(GURL("https://idp.example/login"),
+                              blink::mojom::RpMode::kActive);
+  controller->SetDelegate(&delegate2);
+  std::unique_ptr<content::WebContents> popup(CreateTestWebContents());
+  EXPECT_CALL(delegate1, OnPopupOpened).Times(0);
+  EXPECT_CALL(delegate2, OnPopupOpened).Times(0);
+  std::move(on_shown_cb).Run(popup.get());
+}
+
+TEST_F(ChromeDialogControllerTest,
+       SetDelegateChangeSuppressesStaleDismissAndNativeResult) {
+  NiceMock<MockDialogControllerDelegate> delegate1;
+  NiceMock<MockDialogControllerDelegate> delegate2;
+  auto controller = std::make_unique<ChromeDialogController>(web_contents());
+  controller->SetDelegate(&delegate1);
+
+  auto mock_view = std::make_unique<NiceMock<MockAccountSelectionView>>();
+  ON_CALL(*mock_view, ShowNativeAppUi).WillByDefault(Return(true));
+  controller->SetAccountSelectionViewForTesting(std::move(mock_view));
+
+  EXPECT_TRUE(controller->ShowNativeAppUi(content::NativeAppRequestOptions()));
+  controller->SetDelegate(&delegate2);
+
+  EXPECT_CALL(delegate1, OnDismissed).Times(0);
+  EXPECT_CALL(delegate2, OnDismissed).Times(0);
+  EXPECT_CALL(delegate1, OnNativeAppResult).Times(0);
+  EXPECT_CALL(delegate2, OnNativeAppResult).Times(0);
+  controller->OnDismiss(ChromeDialogController::DismissReason::kOther);
+  controller->OnNativeAppResult("stale-token");
+}
+
+TEST_F(ChromeDialogControllerTest,
+       ShowModalDialogPreservesAwaitingAccountSelection) {
+  NiceMock<MockDialogControllerDelegate> delegate;
+  auto controller = std::make_unique<ChromeDialogController>(web_contents());
+  controller->SetDelegate(&delegate);
+
+  auto mock_view = std::make_unique<NiceMock<MockAccountSelectionView>>();
+  ON_CALL(*mock_view, Show).WillByDefault(Return(true));
+  ON_CALL(*mock_view, ShowModalDialog).WillByDefault(Return(nullptr));
+  controller->SetAccountSelectionViewForTesting(std::move(mock_view));
+
+  ShowAccountsDialog(controller.get(), blink::mojom::RpMode::kActive);
+  controller->ShowModalDialog(GURL("https://idp.example/login"),
+                              blink::mojom::RpMode::kActive);
+
+  // Closing the login popup returns to the chooser without another
+  // ShowAccountsDialog() call, so selecting an account must still succeed.
+  const GURL idp_config_url("https://idp.example/fedcm.json");
+  EXPECT_CALL(delegate,
+              OnAccountSelected(idp_config_url, accounts_[0]->id, true))
+      .Times(1);
+  controller->OnAccountSelected(
+      idp_config_url, accounts_[0]->id,
+      content::IdentityRequestAccount::LoginState::kSignIn);
 }
 
 }  // namespace webid

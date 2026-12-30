@@ -98,7 +98,6 @@ using ::testing::Eq;
 using ::testing::NiceMock;
 using ::testing::Return;
 using ::testing::WithArg;
-using ::testing::WithArgs;
 using DigitalCredential = DigitalIdentityProvider::DigitalCredential;
 using net::EmbeddedTestServer;
 using net::HttpStatusCode;
@@ -1672,13 +1671,12 @@ IN_PROC_BROWSER_TEST_F(WebIdAuthzBrowserTest, Authz_openPopUpWindow) {
 
   // Expects the account chooser to be opened. Selects the first account.
   EXPECT_CALL(*controller, ShowAccountsDialog)
-      .WillOnce(::testing::WithArg<5>([&config_url](auto on_selected) {
-        std::move(on_selected)
-            .Run(config_url,
-                 /* account_id=*/"not_real_account",
-                 /* is_sign_in= */ true);
+      .WillOnce([controller, &config_url]() {
+        controller->delegate()->OnAccountSelected(
+            config_url, /*account_id=*/"not_real_account",
+            /*is_sign_in=*/true);
         return true;
-      }));
+      });
 
   base::RunLoop run_loop;
   EXPECT_CALL(*controller, ShowModalDialog)
@@ -1760,12 +1758,10 @@ IN_PROC_BROWSER_TEST_F(WebIdAuthzBrowserTest, IdpLoginCallsResolve) {
 
   base::RunLoop modal_dialog_loop;
   EXPECT_CALL(*controller, ShowModalDialog)
-      .WillOnce(WithArgs<0, 2>(
-          [&modal, &modal_dialog_loop](
-              const GURL& url, webid::DialogController::DismissCallback cb) {
-            modal_dialog_loop.Quit();
-            return modal->web_contents();
-          }));
+      .WillOnce([&modal, &modal_dialog_loop]() {
+        modal_dialog_loop.Quit();
+        return modal->web_contents();
+      });
   EXPECT_CALL(*controller, ShowLoadingDialog).WillOnce(Return(true));
 
   // Now run the actual test.
@@ -1833,8 +1829,9 @@ IN_PROC_BROWSER_TEST_F(WebIdBrowserTest, IdentityCredentialError) {
 
 // Verify that non-HTTP(S) error URLs (such as `filesystem:` and `blob:` URLs
 // wrapping the IdP origin or a same-site sibling origin) are dropped from both
-// the error dialog callback and `IdentityCredentialError.url`, while valid
-// HTTP(S) same-site error URLs are preserved.
+// the `TokenError` passed to `ShowErrorDialog()` and
+// `IdentityCredentialError.url`, while valid HTTP(S) same-site error URLs are
+// preserved.
 IN_PROC_BROWSER_TEST_F(WebIdBrowserTest,
                        IdentityCredentialErrorRejectsNonHttpOrHttpsUrl) {
   std::string error_url_to_serve;
@@ -1873,21 +1870,15 @@ IN_PROC_BROWSER_TEST_F(WebIdBrowserTest,
     test_browser_client_->SetIdentityRequestDialogController(std::move(mock));
 
     EXPECT_CALL(*controller, ShowAccountsDialog)
-        .WillOnce(WithArg<5>(
-            [&config_url](
-                webid::DialogController::AccountSelectionCallback on_selected) {
-              std::move(on_selected)
-                  .Run(GURL(config_url), "not_real_account",
-                       /*is_sign_in=*/true);
-              return true;
-            }));
+        .WillOnce([controller, &config_url]() {
+          controller->delegate()->OnAccountSelected(
+              GURL(config_url), "not_real_account", /*is_sign_in=*/true);
+          return true;
+        });
     EXPECT_CALL(*controller, ShowErrorDialog)
-        .WillOnce(WithArgs<5, 6, 7>(
-            [&error_url, expect_url_preserved](
-                const std::optional<IdentityCredentialTokenError>& error,
-                webid::DialogController::DismissCallback dismiss_callback,
-                webid::DialogController::MoreDetailsCallback
-                    more_details_callback) {
+        .WillOnce(WithArg<5>(
+            [controller, &error_url, expect_url_preserved](
+                const std::optional<IdentityCredentialTokenError>& error) {
               EXPECT_TRUE(error.has_value());
               if (error.has_value()) {
                 if (expect_url_preserved) {
@@ -1896,9 +1887,8 @@ IN_PROC_BROWSER_TEST_F(WebIdBrowserTest,
                   EXPECT_TRUE(error->url.is_empty());
                 }
               }
-              EXPECT_EQ(!expect_url_preserved, more_details_callback.is_null());
-              std::move(dismiss_callback)
-                  .Run(webid::DialogController::DismissReason::kOther);
+              controller->delegate()->OnDismissed(
+                  webid::DialogController::DismissReason::kOther);
               return true;
             }));
 
@@ -2404,17 +2394,15 @@ IN_PROC_BROWSER_TEST_F(WebIdDelegationBrowserTest, ConditionalMediation) {
   base::RunLoop modal_loop;
   auto configURL = BaseIdpUrl();
   EXPECT_CALL(*controller, ShowAccountsDialog)
-      .WillOnce(
-          ::testing::WithArg<5>([&modal_loop, &configURL](auto on_selected) {
-            std::move(on_selected)
-                .Run(GURL(configURL),
-                     /*account_id=*/"not_real_account",
-                     /*is_sign_in=*/true);
+      .WillOnce([controller, &modal_loop, &configURL]() {
+        controller->delegate()->OnAccountSelected(
+            GURL(configURL), /*account_id=*/"not_real_account",
+            /*is_sign_in=*/true);
 
-            modal_loop.Quit();
+        modal_loop.Quit();
 
-            return true;
-          }));
+        return true;
+      });
 
   EXPECT_CALL(*controller, ShowLoadingDialog).WillOnce(Return(true));
 
@@ -2664,16 +2652,12 @@ IN_PROC_BROWSER_TEST_F(WebIdMetricsBrowserTest, IdpLoginClosed) {
   webid::MockDialogController* controller = mock.get();
   test_browser_client_->SetIdentityRequestDialogController(std::move(mock));
   base::RunLoop modal_dialog_loop;
-  webid::DialogController::DismissCallback saved_cb;
   EXPECT_CALL(*controller, ShowModalDialog)
-      .WillOnce(WithArgs<0, 2>(
-          [&modal, &modal_dialog_loop, &saved_cb](
-              const GURL& url, webid::DialogController::DismissCallback cb) {
-            modal->LoadURL(url);
-            saved_cb = std::move(cb);
-            modal_dialog_loop.Quit();
-            return modal->web_contents();
-          }));
+      .WillOnce(WithArg<0>([&modal, &modal_dialog_loop](const GURL& url) {
+        modal->LoadURL(url);
+        modal_dialog_loop.Quit();
+        return modal->web_contents();
+      }));
   EXPECT_CALL(*controller, ShowLoadingDialog).WillOnce(Return(true));
 
   // Now run the actual test.
@@ -2699,9 +2683,10 @@ IN_PROC_BROWSER_TEST_F(WebIdMetricsBrowserTest, IdpLoginClosed) {
 
   // Wait for the popup window to open.
   modal_dialog_loop.Run();
-  // Close the dialog and notify the callback.
+  // Close the dialog and notify the delegate.
   modal->Close();
-  std::move(saved_cb).Run(webid::DialogController::DismissReason::kOther);
+  controller->delegate()->OnDismissed(
+      webid::DialogController::DismissReason::kOther);
 
   std::string expected_error = "NetworkError: Error retrieving a token.";
   EXPECT_EQ(expected_error,
@@ -2973,13 +2958,12 @@ IN_PROC_BROWSER_TEST_F(WebIdNavigationInterceptionTest, resolveWithRedirect) {
 
   // Expects the account chooser to be opened. Selects the first account.
   EXPECT_CALL(*controller, ShowAccountsDialog)
-      .WillOnce(::testing::WithArg<5>([&config_url](auto on_selected) {
-        std::move(on_selected)
-            .Run(config_url,
-                 /* account_id=*/"not_real_account",
-                 /* is_sign_in= */ true);
+      .WillOnce([controller, &config_url]() {
+        controller->delegate()->OnAccountSelected(
+            config_url, /*account_id=*/"not_real_account",
+            /*is_sign_in=*/true);
         return true;
-      }));
+      });
 
   base::RunLoop run_loop;
   EXPECT_CALL(*controller, ShowModalDialog)
@@ -3104,13 +3088,12 @@ IN_PROC_BROWSER_TEST_F(WebIdNavigationInterceptionTest, redirectPOST) {
 
   // Expects the account chooser to be opened. Selects the first account.
   EXPECT_CALL(*controller, ShowAccountsDialog)
-      .WillOnce(::testing::WithArg<5>([&config_url](auto on_selected) {
-        std::move(on_selected)
-            .Run(config_url,
-                 /* account_id=*/"not_real_account",
-                 /* is_sign_in= */ true);
+      .WillOnce([controller, &config_url]() {
+        controller->delegate()->OnAccountSelected(
+            config_url, /*account_id=*/"not_real_account",
+            /*is_sign_in=*/true);
         return true;
-      }));
+      });
 
   std::string script = R"(
           var result = navigator.credentials.get({
@@ -3285,16 +3268,15 @@ IN_PROC_BROWSER_TEST_F(WebIdEmbedderInitiatedLoginTest,
 
   // Expects the account chooser to be opened. Selects the first account.
   EXPECT_CALL(*controller, ShowAccountsDialog)
-      .WillOnce(WithArg<5>([&config_url](auto on_selected) {
+      .WillOnce([controller, &config_url]() {
         // In the production code, the account autoselection is done in the
         // ShowAccountsDialog implementation. Because we can't use that here,
         // we still need to explicitly select the account.
-        std::move(on_selected)
-            .Run(config_url,
-                 /* account_id=*/"not_real_account",
-                 /* is_sign_in= */ true);
+        controller->delegate()->OnAccountSelected(
+            config_url, /*account_id=*/"not_real_account",
+            /*is_sign_in=*/true);
         return true;
-      }));
+      });
 
   webid::FederatedEmbedderLoginRequest::Set(
       shell()->web_contents(), url::Origin::Create(config_url),

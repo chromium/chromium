@@ -47,6 +47,23 @@ ChromeDialogController::ChromeDialogController(
 
 ChromeDialogController::~ChromeDialogController() = default;
 
+void ChromeDialogController::SetDelegate(
+    content::webid::DialogController::Delegate* delegate) {
+  if (delegate != this->delegate()) {
+    popup_weak_ptr_factory_.InvalidateWeakPtrs();
+    ResetDialogState();
+  }
+  content::webid::DialogController::SetDelegate(delegate);
+}
+
+void ChromeDialogController::ResetDialogState() {
+  accepts_dismiss_ = false;
+  awaiting_account_selection_ = false;
+  can_append_hints_for_login_ = false;
+  is_error_dialog_ = false;
+  accepts_native_result_ = false;
+}
+
 void ChromeDialogController::OnCanShowUiChanged(bool can_show_ui) {
   if (account_view_) {
     // Showing the UI again may dismiss it synchronously, which may destroy
@@ -63,8 +80,12 @@ void ChromeDialogController::OnCanShowUiChanged(bool can_show_ui) {
   }
   // If there is no longer an active task (e.g. user takes over the task) and we
   // previously invoked active mode UI, dismiss the current API call.
-  if (can_show_ui && rp_mode_ == blink::mojom::RpMode::kActive && on_dismiss_) {
-    std::move(on_dismiss_).Run(DismissReason::kOther);
+  if (can_show_ui && rp_mode_ == blink::mojom::RpMode::kActive &&
+      accepts_dismiss_) {
+    ResetDialogState();
+    if (delegate()) {
+      delegate()->OnDismissed(DismissReason::kOther);
+    }
   }
 }
 
@@ -93,15 +114,10 @@ bool ChromeDialogController::ShowAccountsDialog(
     const std::vector<IdentityProviderDataPtr>& identity_provider_data,
     const std::vector<IdentityRequestAccountPtr>& accounts,
     const std::vector<IdentityRequestAccountPtr>& filtered_accounts,
-    blink::mojom::RpMode rp_mode,
-    AccountSelectionCallback on_selected,
-    LoginToIdPCallback on_add_account,
-    DismissCallback dismiss_callback,
-    AccountsDisplayedCallback accounts_displayed_callback) {
-  on_account_selection_ = std::move(on_selected);
-  on_login_ = std::move(on_add_account);
-  on_dismiss_ = std::move(dismiss_callback);
-  on_accounts_displayed_ = std::move(accounts_displayed_callback);
+    blink::mojom::RpMode rp_mode) {
+  ResetDialogState();
+  awaiting_account_selection_ = true;
+  accepts_dismiss_ = true;
   rp_mode_ = rp_mode;
   feedback_tracker_.SetRpMode(rp_mode);
 
@@ -124,9 +140,12 @@ bool ChromeDialogController::ShowAccountsDialog(
                             account->browser_trusted_login_state) ==
                         content::IdentityRequestAccount::LoginState::kSignIn;
       if (is_sign_in) {
-        std::move(on_account_selection_)
-            .Run(account->identity_provider->idp_metadata.config_url,
-                 account_id, /*is_sign_in=*/true);
+        awaiting_account_selection_ = false;
+        if (delegate()) {
+          delegate()->OnAccountSelected(
+              account->identity_provider->idp_metadata.config_url, account_id,
+              /*is_sign_in=*/true);
+        }
         return true;
       } else {
         // It is possible that the account is a sign up even though the actor
@@ -197,7 +216,7 @@ bool ChromeDialogController::ShowAccountsDialog(
                           new_accounts) &&
       weak_this) {
     feedback_tracker_.OnAccountsShown(
-        accounts, /*account_already_selected=*/!on_account_selection_,
+        accounts, /*account_already_selected=*/!awaiting_account_selection_,
         ShouldShowFedCmUi());
     return true;
   }
@@ -210,12 +229,10 @@ bool ChromeDialogController::ShowFailureDialog(
     blink::mojom::RpContext rp_context,
     blink::mojom::RpMode rp_mode,
     const content::IdentityProviderMetadata& idp_metadata,
-    const std::vector<IdentityRequestAccountPtr>& filtered_accounts,
-    DismissCallback dismiss_callback,
-    LoginToIdPCallback login_callback) {
-  const GURL rp_url = rp_web_contents_->GetLastCommittedURL();
-  on_dismiss_ = std::move(dismiss_callback);
-  on_login_ = std::move(login_callback);
+    const std::vector<IdentityRequestAccountPtr>& filtered_accounts) {
+  ResetDialogState();
+  accepts_dismiss_ = true;
+  can_append_hints_for_login_ = true;
   rp_mode_ = rp_mode;
   feedback_tracker_.SetRpMode(rp_mode);
 
@@ -269,11 +286,10 @@ bool ChromeDialogController::ShowErrorDialog(
     blink::mojom::RpContext rp_context,
     blink::mojom::RpMode rp_mode,
     const content::IdentityProviderMetadata& idp_metadata,
-    const std::optional<TokenError>& error,
-    DismissCallback dismiss_callback,
-    MoreDetailsCallback more_details_callback) {
-  on_dismiss_ = std::move(dismiss_callback);
-  on_more_details_ = std::move(more_details_callback);
+    const std::optional<TokenError>& error) {
+  ResetDialogState();
+  accepts_dismiss_ = true;
+  is_error_dialog_ = true;
   rp_mode_ = rp_mode;
   feedback_tracker_.SetRpMode(rp_mode);
 
@@ -306,9 +322,9 @@ bool ChromeDialogController::ShowLoadingDialog(
     const content::RelyingPartyData& rp_data,
     const std::string& idp_for_display,
     blink::mojom::RpContext rp_context,
-    blink::mojom::RpMode rp_mode,
-    DismissCallback dismiss_callback) {
-  on_dismiss_ = std::move(dismiss_callback);
+    blink::mojom::RpMode rp_mode) {
+  ResetDialogState();
+  accepts_dismiss_ = true;
   rp_mode_ = rp_mode;
   feedback_tracker_.SetRpMode(rp_mode);
 
@@ -343,9 +359,13 @@ bool ChromeDialogController::ShowVerifyingDialog(
     const IdentityProviderDataPtr& idp_data,
     const IdentityRequestAccountPtr& account,
     Account::SignInMode sign_in_mode,
-    blink::mojom::RpMode rp_mode,
-    AccountsDisplayedCallback accounts_displayed_callback) {
-  on_accounts_displayed_ = std::move(accounts_displayed_callback);
+    blink::mojom::RpMode rp_mode) {
+  // Preserve `accepts_dismiss_` because active-mode verification can still be
+  // cancelled by the user or when an actor task finishes.
+  awaiting_account_selection_ = false;
+  can_append_hints_for_login_ = false;
+  is_error_dialog_ = false;
+  accepts_native_result_ = false;
   rp_mode_ = rp_mode;
   feedback_tracker_.SetRpMode(rp_mode);
   feedback_tracker_.OnVerifyingDialogStarted(
@@ -376,9 +396,7 @@ bool ChromeDialogController::ShowVerifyingDialog(
 }
 
 bool ChromeDialogController::ShowNativeAppUi(
-    const content::NativeAppRequestOptions& request_options,
-    DismissCallback dismiss_callback,
-    NativeAppResultCallback native_result_callback) {
+    const content::NativeAppRequestOptions& request_options) {
   // The native app UI is an active mode surface, so it is subject to the same
   // restriction as ShowAccountsDialog(): when an actor is driving the tab we
   // must not hand control to a third party application on the user's behalf.
@@ -386,8 +404,9 @@ bool ChromeDialogController::ShowNativeAppUi(
     return false;
   }
 
-  on_dismiss_ = std::move(dismiss_callback);
-  on_native_result_ = std::move(native_result_callback);
+  ResetDialogState();
+  accepts_dismiss_ = true;
+  accepts_native_result_ = true;
 
   if (!TrySetAccountView()) {
     NotifyEmbedderOfResult(FederatedLoginResult::kFrameNotActive);
@@ -407,62 +426,73 @@ bool ChromeDialogController::ShowNativeAppUi(
 
 void ChromeDialogController::OnLoginToIdP(const GURL& idp_config_url,
                                           const GURL& idp_login_url) {
-  CHECK(on_login_);
-  on_login_.Run(idp_config_url, idp_login_url);
+  if (delegate()) {
+    delegate()->OnLoginToIdP(idp_config_url, idp_login_url,
+                             can_append_hints_for_login_);
+  }
 }
 
 void ChromeDialogController::OnMoreDetails() {
-  CHECK(on_more_details_);
-  std::move(on_more_details_).Run();
+  if (!accepts_dismiss_) {
+    return;
+  }
+  ResetDialogState();
+  feedback_tracker_.OnDismissed(DismissReason::kMoreDetailsButton,
+                                /*is_account_selection=*/false);
+  if (delegate()) {
+    delegate()->OnErrorAcknowledged(/*more_details=*/true);
+  }
 }
 
 void ChromeDialogController::OnAccountsDisplayed() {
-  CHECK(on_accounts_displayed_);
-  std::move(on_accounts_displayed_).Run();
+  if (delegate()) {
+    delegate()->OnAccountsDisplayed();
+  }
+}
+
+void ChromeDialogController::OnPopupOpened(content::WebContents* popup) {
+  if (delegate()) {
+    delegate()->OnPopupOpened(popup);
+  }
+}
+
+void ChromeDialogController::NotifyNativeAppResult(NativeAppResult result) {
+  accepts_dismiss_ = false;
+  if (!accepts_native_result_) {
+    return;
+  }
+  accepts_native_result_ = false;
+  if (delegate()) {
+    delegate()->OnNativeAppResult(std::move(result));
+  }
 }
 
 void ChromeDialogController::OnNativeAppResult(const std::string& token) {
-  on_dismiss_.Reset();
-  if (on_native_result_) {
-    std::move(on_native_result_)
-        .Run(content::webid::DialogController::NativeAppResult{
-            content::webid::DialogController::NativeAppResult::Type::kToken,
-            token});
-  }
+  NotifyNativeAppResult(NativeAppResult{NativeAppResult::Type::kToken, token});
 }
 
 void ChromeDialogController::OnNativeAppError(
     const content::IdentityCredentialTokenError& error) {
-  on_dismiss_.Reset();
-  if (on_native_result_) {
-    std::move(on_native_result_)
-        .Run(content::webid::DialogController::NativeAppResult{
-            content::webid::DialogController::NativeAppResult::Type::kError, "",
-            error});
-  }
+  NotifyNativeAppResult(
+      NativeAppResult{NativeAppResult::Type::kError, "", error});
 }
 
 void ChromeDialogController::OnNativeAppLoginFinished() {
-  on_dismiss_.Reset();
-  if (on_native_result_) {
-    std::move(on_native_result_)
-        .Run(content::webid::DialogController::NativeAppResult{
-            content::webid::DialogController::NativeAppResult::Type::
-                kLoginFinished,
-            ""});
-  }
+  NotifyNativeAppResult(
+      NativeAppResult{NativeAppResult::Type::kLoginFinished, ""});
 }
 
 void ChromeDialogController::OnAccountSelected(
     const GURL& idp_config_url,
     const std::string& account_id,
     const content::IdentityRequestAccount::LoginState& login_state) {
-  // Do nothing if |OnAccountSelected| is called after |OnDismiss|, which sets
-  // the callback to null.
-  if (!on_dismiss_) {
+  // Do nothing if `OnAccountSelected` is called after `OnDismiss`, which clears
+  // `accepts_dismiss_`.
+  if (!accepts_dismiss_) {
     return;
   }
-  CHECK(on_account_selection_);
+  CHECK(awaiting_account_selection_);
+  awaiting_account_selection_ = false;
 
   feedback_tracker_.OnAccountSelected(login_state);
 
@@ -471,31 +501,40 @@ void ChromeDialogController::OnAccountSelected(
   // TODO(crbug.com/335886093): Figure out whether users can cancel after
   // selecting an account on active mode modal.
   if (rp_mode_ == blink::mojom::RpMode::kPassive) {
-    on_dismiss_.Reset();
+    accepts_dismiss_ = false;
   }
 
-  std::move(on_account_selection_)
-      .Run(idp_config_url, account_id,
-           login_state == content::IdentityRequestAccount::LoginState::kSignIn);
+  if (delegate()) {
+    delegate()->OnAccountSelected(
+        idp_config_url, account_id,
+        login_state == content::IdentityRequestAccount::LoginState::kSignIn);
+  }
 }
 
 void ChromeDialogController::OnDismiss(DismissReason dismiss_reason) {
-  on_native_result_.Reset();
-  // |OnDismiss| can be called after |OnAccountSelected| which sets the callback
-  // to null.
-  if (!on_dismiss_) {
+  accepts_native_result_ = false;
+  // `OnDismiss` can be called after `OnAccountSelected`, which clears
+  // `accepts_dismiss_` in passive mode.
+  if (!accepts_dismiss_) {
     return;
   }
 
-  feedback_tracker_.OnDismissed(
-      dismiss_reason,
-      /*is_account_selection=*/!on_account_selection_.is_null());
+  const bool is_account_selection = awaiting_account_selection_;
+  const bool is_error_dialog = is_error_dialog_;
+  feedback_tracker_.OnDismissed(dismiss_reason, is_account_selection);
 
-  on_account_selection_.Reset();
-  std::move(on_dismiss_).Run(dismiss_reason);
+  ResetDialogState();
+  if (!delegate()) {
+    return;
+  }
+  if (is_error_dialog && dismiss_reason == DismissReason::kGotItButton) {
+    delegate()->OnErrorAcknowledged(/*more_details=*/false);
+    return;
+  }
+  delegate()->OnDismissed(dismiss_reason);
 
-  // Do not access member variables from this point onwards because
-  // |on_dismiss_| may have destroyed this object.
+  // Do not access member variables from this point onwards because the
+  // delegate call may have destroyed this object.
 }
 
 std::string ChromeDialogController::GetTitle() const {
@@ -529,12 +568,13 @@ void ChromeDialogController::ShowUrl(LinkType type, const GURL& url) {
 
 content::WebContents* ChromeDialogController::ShowModalDialog(
     const GURL& url,
-    blink::mojom::RpMode rp_mode,
-    DismissCallback dismiss_callback,
-    content::webid::DialogController::ShownModalAsyncCallback on_shown_async,
-    NativeAppResultCallback native_result_callback) {
-  on_dismiss_ = std::move(dismiss_callback);
-  on_native_result_ = std::move(native_result_callback);
+    blink::mojom::RpMode rp_mode) {
+  // Preserve `awaiting_account_selection_` and `can_append_hints_for_login_`:
+  // closing a login popup returns to the underlying chooser or failure dialog
+  // without calling `ShowAccountsDialog()` or `ShowFailureDialog()` again.
+  accepts_dismiss_ = true;
+  accepts_native_result_ = true;
+  is_error_dialog_ = false;
   rp_mode_ = rp_mode;
   feedback_tracker_.SetRpMode(rp_mode);
   if (!TrySetAccountView()) {
@@ -542,14 +582,19 @@ content::WebContents* ChromeDialogController::ShowModalDialog(
     return nullptr;
   }
 
+  popup_weak_ptr_factory_.InvalidateWeakPtrs();
   feedback_tracker_.OnModalDialogShown();
   NotifyEmbedderOfResult(FederatedLoginResult::kContinuation);
   // Show the modal dialog even if FedCM UI is not being shown.
-  return account_view_->ShowModalDialog(url, rp_mode,
-                                        std::move(on_shown_async));
+  return account_view_->ShowModalDialog(
+      url, rp_mode,
+      base::BindOnce(&ChromeDialogController::OnPopupOpened,
+                     popup_weak_ptr_factory_.GetWeakPtr()));
 }
 
 void ChromeDialogController::CloseModalDialog() {
+  accepts_native_result_ = false;
+  popup_weak_ptr_factory_.InvalidateWeakPtrs();
 #if BUILDFLAG(IS_ANDROID)
   // On Android, this method is invoked on the modal dialog controller,
   // which means we may need to initialize the |account_view|.

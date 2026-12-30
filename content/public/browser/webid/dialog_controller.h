@@ -11,6 +11,7 @@
 
 #include "base/functional/callback.h"
 #include "base/functional/callback_forward.h"
+#include "base/memory/raw_ptr.h"
 #include "base/memory/ref_counted.h"
 #include "content/common/content_export.h"
 #include "content/public/browser/webid/identity_request_account.h"
@@ -250,28 +251,57 @@ class CONTENT_EXPORT DialogController {
 
   using GetPassiveDialogVolumeCallback =
       base::OnceCallback<void(PassiveDialogVolume)>;
-  using AccountSelectionCallback =
-      base::OnceCallback<void(const GURL& idp_config_url,
-                              const std::string& /*account_id*/,
-                              bool /*is_sign_in*/)>;
   struct CONTENT_EXPORT NativeAppResult {
     enum class Type { kToken, kError, kLoginFinished };
     Type type = Type::kError;
     std::string token;
     std::optional<IdentityCredentialTokenError> error;
   };
-
-  using NativeAppResultCallback = base::OnceCallback<void(NativeAppResult)>;
-
-  using DismissCallback =
-      base::OnceCallback<void(DismissReason dismiss_reason)>;
-  using LoginToIdPCallback =
-      base::RepeatingCallback<void(const GURL& /*idp_config_url*/,
-                                   GURL /*idp_login_url*/)>;
-  using MoreDetailsCallback = base::OnceCallback<void()>;
-  using AccountsDisplayedCallback = base::OnceCallback<void()>;
   using ShownModalAsyncCallback =
       base::OnceCallback<void(content::WebContents*)>;
+
+  // Receives protocol-level user outcomes from the embedder. Implemented by
+  // `content::webid::RequestHandler`.
+  //
+  // Any of these calls may complete the request and destroy the dialog
+  // controller synchronously, so dialog controllers must not access their
+  // members after making one.
+  class CONTENT_EXPORT Delegate {
+   public:
+    // The accounts (or verifying dialog) became visible to the user.
+    virtual void OnAccountsDisplayed() = 0;
+
+    // The user (or embedder) selected an account from the current offer.
+    // `is_sign_in` is true for a returning sign-in account and false for a
+    // sign-up account (for which disclosure text was shown).
+    virtual void OnAccountSelected(const GURL& idp_config_url,
+                                   const std::string& account_id,
+                                   bool is_sign_in) = 0;
+
+    // The user asked to log in to an IdP. `can_append_hints` is true when
+    // request login/domain hints may be appended (e.g. from the failure
+    // dialog), and false when the user explicitly asked for another account.
+    virtual void OnLoginToIdP(const GURL& idp_config_url,
+                              const GURL& login_url,
+                              bool can_append_hints) = 0;
+
+    // The user acknowledged the error UI, asking for more details if
+    // `more_details` is true.
+    virtual void OnErrorAcknowledged(bool more_details) = 0;
+
+    // The user dismissed the UI, or closed a popup that ends the request.
+    virtual void OnDismissed(DismissReason dismiss_reason) = 0;
+
+    // The popup that `ShowModalDialog()` could not return synchronously was
+    // opened.
+    virtual void OnPopupOpened(WebContents* popup) = 0;
+
+    // A native application of the IdP finished.
+    virtual void OnNativeAppResult(NativeAppResult result) = 0;
+
+   protected:
+    virtual ~Delegate() = default;
+  };
 
   DialogController() = default;
 
@@ -279,6 +309,11 @@ class CONTENT_EXPORT DialogController {
   DialogController& operator=(const DialogController&) = delete;
 
   virtual ~DialogController() = default;
+
+  // Sets the delegate that receives protocol outcomes. Must outlive the
+  // dialog controller, or be reset with nullptr.
+  virtual void SetDelegate(Delegate* delegate);
+  Delegate* delegate() { return delegate_; }
 
   // Returns the ideal size for the identity provider brand icon. The brand icon
   // is displayed in the accounts dialog.
@@ -295,28 +330,22 @@ class CONTENT_EXPORT DialogController {
   // ShowAccountsDialog, but only in passive mode.
   virtual void GetPassiveDialogVolume(GetPassiveDialogVolumeCallback cb);
 
-  // Shows and accounts selections for the given IDP. The `on_selected` callback
-  // is called with the selected account id or empty string otherwise. Accounts
-  // with `DisplayPriority::kNew` should be prioritized in the UI. The
-  // `accounts_display_callback` is called when the dialog is successfully shown
-  // so that the backend can record the time of display for metrics purposes.
-  // Returns true if the method successfully showed UI. When false, the caller
-  // should assume that the API invocation was terminated and the cleanup
-  // methods invoked. `rp_data` may be modified by this method, such as by
-  // setting the RP icon. `accounts` are the accounts which are displayed, while
-  // `filtered_accounts` are the accounts that are not available for selection
-  // due to filters such as login hint.
+  // Shows an accounts selection dialog for the given IDPs. Accounts with
+  // `DisplayPriority::kNew` should be prioritized in the UI. User outcomes
+  // (selection, add-account login, dismissal, display) are reported through
+  // `delegate()`. Returns true if the method successfully showed UI. When
+  // false, the caller should assume that the API invocation was terminated and
+  // the cleanup methods invoked. `rp_data` may be modified by this method, such
+  // as by setting the RP icon. `accounts` are the accounts which are displayed,
+  // while `filtered_accounts` are the accounts that are not available for
+  // selection due to filters such as login hint.
   virtual bool ShowAccountsDialog(
       RelyingPartyData rp_data,
       const std::vector<scoped_refptr<IdentityProviderData>>& idp_list,
       const std::vector<scoped_refptr<IdentityRequestAccount>>& accounts,
       const std::vector<scoped_refptr<IdentityRequestAccount>>&
           filtered_accounts,
-      blink::mojom::RpMode rp_mode,
-      AccountSelectionCallback on_selected,
-      LoginToIdPCallback on_add_account,
-      DismissCallback dismiss_callback,
-      AccountsDisplayedCallback accounts_displayed_callback);
+      blink::mojom::RpMode rp_mode);
 
   // Shows a failure UI when the accounts fetch is failed such that it is
   // observable by users. This could happen when an IDP claims that the user is
@@ -333,9 +362,7 @@ class CONTENT_EXPORT DialogController {
       blink::mojom::RpMode rp_mode,
       const IdentityProviderMetadata& idp_metadata,
       const std::vector<scoped_refptr<IdentityRequestAccount>>&
-          filtered_accounts,
-      DismissCallback dismiss_callback,
-      LoginToIdPCallback login_callback);
+          filtered_accounts);
 
   // Shows an error UI when the user's sign-in attempt failed. Returns true if
   // the method successfully showed UI. When false, the caller should assume
@@ -346,9 +373,7 @@ class CONTENT_EXPORT DialogController {
       blink::mojom::RpContext rp_context,
       blink::mojom::RpMode rp_mode,
       const IdentityProviderMetadata& idp_metadata,
-      const std::optional<IdentityCredentialTokenError>& error,
-      DismissCallback dismiss_callback,
-      MoreDetailsCallback more_details_callback);
+      const std::optional<IdentityCredentialTokenError>& error);
 
   // Shows a loading UI when the user triggers a button flow and while waiting
   // for their accounts to be fetched. Returns true if the method successfully
@@ -357,12 +382,11 @@ class CONTENT_EXPORT DialogController {
   virtual bool ShowLoadingDialog(const RelyingPartyData& rp_data,
                                  const std::string& idp_for_display,
                                  blink::mojom::RpContext rp_context,
-                                 blink::mojom::RpMode rp_mode,
-                                 DismissCallback dismiss_callback);
+                                 blink::mojom::RpMode rp_mode);
 
   // Shows a verifying dialog to the user. This is called after an account is
   // selected, either by the user in the explicit authentication flow or by the
-  // browser in the auto re-authentication flow. The `accounts_display_callback`
+  // browser in the auto re-authentication flow. `Delegate::OnAccountsDisplayed`
   // is called when the dialog is successfully shown so that the backend can
   // record the time of display for metrics purposes. Returns true if it was
   // possible to show UI.
@@ -371,14 +395,12 @@ class CONTENT_EXPORT DialogController {
       const scoped_refptr<IdentityProviderData>& idp_data,
       const scoped_refptr<IdentityRequestAccount>& account,
       IdentityRequestAccount::SignInMode sign_in_mode,
-      blink::mojom::RpMode rp_mode,
-      AccountsDisplayedCallback accounts_displayed_callback);
+      blink::mojom::RpMode rp_mode);
 
-  // Shows the native app UI flow. Returns true if the native app UI was
+  // Shows the native app UI flow. Outcomes (dismissal or native app result) are
+  // reported through `delegate()`. Returns true if the native app UI was
   // initiated. When false, the caller should assume the flow cannot be shown.
-  virtual bool ShowNativeAppUi(const NativeAppRequestOptions& request_options,
-                               DismissCallback dismiss_callback,
-                               NativeAppResultCallback native_result_callback);
+  virtual bool ShowNativeAppUi(const NativeAppRequestOptions& request_options);
 
   // Only to be called after a dialog is shown.
   virtual std::string GetTitle() const;
@@ -397,18 +419,15 @@ class CONTENT_EXPORT DialogController {
   virtual void ShowUrl(LinkType type, const GURL& url);
 
   // Show a modal dialog that loads content from the IdP.
-  // `dismiss_callback` is called when the dialog is dismissed or closed without
-  // completing. `on_shown_async` is called when the modal WebContents surface
-  // is created asynchronously, or on Android, once the modal dialog is
-  // associated with the request that opened it (see `GetRpWebContents()`).
-  // `native_result_callback` is called when a native application completes a
-  // continuation flow (with a token) or a login flow.
-  virtual WebContents* ShowModalDialog(
-      const GURL& url,
-      blink::mojom::RpMode rp_mode,
-      DismissCallback dismiss_callback,
-      ShownModalAsyncCallback on_shown_async,
-      NativeAppResultCallback native_result_callback);
+  // `Delegate::OnDismissed` is called when the dialog is dismissed or closed
+  // without completing. `Delegate::OnPopupOpened` is called when the modal
+  // WebContents surface is created asynchronously, or on Android, once the
+  // modal dialog is associated with the request that opened it (see
+  // `GetRpWebContents()`). `Delegate::OnNativeAppResult` is called when a
+  // native application completes a continuation flow (with a token) or a login
+  // flow.
+  virtual WebContents* ShowModalDialog(const GURL& url,
+                                       blink::mojom::RpMode rp_mode);
 
   // Closes the modal dialog.
   virtual void CloseModalDialog();
@@ -416,8 +435,8 @@ class CONTENT_EXPORT DialogController {
   // When called on an object corresponding to the popup opened by
   // `ShowModalDialog()`, returns the web contents for the original RP page. On
   // Android, the first such call also associates the popup with the request
-  // that opened it, which runs that request's `on_shown_async` callback with
-  // the popup's WebContents.
+  // that opened it, which calls `Delegate::OnPopupOpened()` on that request's
+  // delegate with the popup's WebContents.
   virtual WebContents* GetRpWebContents();
 
   // Request the user's permission to register an origin as an identity
@@ -432,6 +451,9 @@ class CONTENT_EXPORT DialogController {
 
  protected:
   bool is_interception_enabled_{false};
+  // Non-owning pointer to the active request delegate; cleared via
+  // `SetDelegate(nullptr)` when the delegate tears down.
+  raw_ptr<Delegate> delegate_ = nullptr;
 };
 
 }  // namespace webid

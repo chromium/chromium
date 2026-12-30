@@ -9,6 +9,7 @@
 #include <string>
 
 #include "base/functional/callback_forward.h"
+#include "base/memory/weak_ptr.h"
 #include "content/public/browser/web_contents_observer.h"
 #include "content/public/browser/webid/dialog_controller.h"
 
@@ -35,16 +36,14 @@ class CONTENT_EXPORT FakeDialogController : public DialogController,
                        WebContents* web_contents);
   ~FakeDialogController() override;
 
+  void SetDelegate(Delegate* delegate) override;
+
   bool ShowAccountsDialog(
       RelyingPartyData rp_data,
       const std::vector<IdentityProviderDataPtr>& idp_list,
       const std::vector<IdentityRequestAccountPtr>& accounts,
       const std::vector<IdentityRequestAccountPtr>& filtered_accounts,
-      blink::mojom::RpMode rp_mode,
-      AccountSelectionCallback on_selected,
-      LoginToIdPCallback on_add_account,
-      DismissCallback dismmiss_callback,
-      AccountsDisplayedCallback accounts_displayed_callback) override;
+      blink::mojom::RpMode rp_mode) override;
 
   bool ShowFailureDialog(
       const RelyingPartyData& rp_data,
@@ -53,44 +52,33 @@ class CONTENT_EXPORT FakeDialogController : public DialogController,
       blink::mojom::RpMode rp_mode,
       const IdentityProviderMetadata& idp_metadata,
       const std::vector<scoped_refptr<IdentityRequestAccount>>&
-          filtered_accounts,
-      DismissCallback dismiss_callback,
-      LoginToIdPCallback login_callback) override;
+          filtered_accounts) override;
 
   bool ShowErrorDialog(const RelyingPartyData& rp_data,
                        const std::string& idp_for_display,
                        blink::mojom::RpContext rp_context,
                        blink::mojom::RpMode rp_mode,
                        const IdentityProviderMetadata& idp_metadata,
-                       const std::optional<TokenError>& error,
-                       DismissCallback dismiss_callback,
-                       MoreDetailsCallback more_details_callback) override;
+                       const std::optional<TokenError>& error) override;
 
   bool ShowLoadingDialog(const RelyingPartyData& rp_data,
                          const std::string& idp_for_display,
                          blink::mojom::RpContext rp_context,
-                         blink::mojom::RpMode rp_mode,
-                         DismissCallback dismiss_callback) override;
+                         blink::mojom::RpMode rp_mode) override;
 
-  bool ShowVerifyingDialog(
-      const RelyingPartyData& rp_data,
-      const IdentityProviderDataPtr& idp_data,
-      const IdentityRequestAccountPtr& account,
-      IdentityRequestAccount::SignInMode sign_in_mode,
-      blink::mojom::RpMode rp_mode,
-      AccountsDisplayedCallback accounts_displayed_callback) override;
+  bool ShowVerifyingDialog(const RelyingPartyData& rp_data,
+                           const IdentityProviderDataPtr& idp_data,
+                           const IdentityRequestAccountPtr& account,
+                           IdentityRequestAccount::SignInMode sign_in_mode,
+                           blink::mojom::RpMode rp_mode) override;
 
   std::string GetTitle() const override;
   std::optional<std::string> GetSubtitle() const override;
 
   void ShowUrl(LinkType link_type, const GURL& url) override;
 
-  WebContents* ShowModalDialog(
-      const GURL& url,
-      blink::mojom::RpMode rp_mode,
-      DismissCallback dismiss_callback,
-      ShownModalAsyncCallback on_shown_async,
-      NativeAppResultCallback native_result_callback) override;
+  WebContents* ShowModalDialog(const GURL& url,
+                               blink::mojom::RpMode rp_mode) override;
 
   void CloseModalDialog() override;
 
@@ -102,6 +90,8 @@ class CONTENT_EXPORT FakeDialogController : public DialogController,
 
  private:
   void PostTask(const base::Location& from_here, base::OnceClosure task);
+  void NotifyAccountSelected(const GURL& idp_config_url);
+  void NotifyPopupDismissed();
 
   std::optional<std::string> selected_account_;
   std::string title_;
@@ -109,8 +99,10 @@ class CONTENT_EXPORT FakeDialogController : public DialogController,
   // The caller ensures that this object does not outlive the web_contents_.
   raw_ptr<WebContents> web_contents_;
   // We observe WebContentsDestroyed to ensure that this pointer is valid.
+  // Cleared in `CloseModalDialog()` so programmatic close does not report
+  // dismissal in `WebContentsDestroyed()`.
   raw_ptr<WebContents> popup_window_{nullptr};
-  DismissCallback popup_dismiss_callback_;
+  base::WeakPtrFactory<FakeDialogController> weak_ptr_factory_{this};
 };
 
 }  // namespace webid

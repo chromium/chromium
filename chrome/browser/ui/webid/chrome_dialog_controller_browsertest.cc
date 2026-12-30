@@ -7,7 +7,6 @@
 #include <memory>
 #include <utility>
 
-#include "base/functional/callback_helpers.h"
 #include "base/test/bind.h"
 #include "base/test/scoped_feature_list.h"
 #include "build/build_config.h"
@@ -269,11 +268,7 @@ IN_PROC_BROWSER_TEST_F(ChromeDialogControllerBrowserTest,
       content::RelyingPartyData(kTopFrameEtldPlusOne,
                                 /*iframe_for_display=*/u""),
       {idp_data}, accounts, /*filtered_accounts=*/{},
-      blink::mojom::RpMode::kPassive,
-      /*on_selected=*/base::DoNothing(),
-      /*on_add_account=*/base::DoNothing(),
-      /*dismiss_callback=*/base::DoNothing(),
-      /*accounts_displayed_callback=*/base::DoNothing()));
+      blink::mojom::RpMode::kPassive));
 }
 
 }  // namespace webid

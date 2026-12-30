@@ -28,11 +28,7 @@ class MockDialogController : public DialogController {
                const std::vector<scoped_refptr<IdentityProviderData>>&,
                const std::vector<scoped_refptr<IdentityRequestAccount>>&,
                const std::vector<scoped_refptr<IdentityRequestAccount>>&,
-               blink::mojom::RpMode,
-               AccountSelectionCallback,
-               LoginToIdPCallback,
-               DismissCallback,
-               AccountsDisplayedCallback),
+               blink::mojom::RpMode),
               (override));
   MOCK_METHOD(void, DestructorCalled, ());
   MOCK_METHOD(bool,
@@ -42,9 +38,7 @@ class MockDialogController : public DialogController {
                blink::mojom::RpContext rp_context,
                blink::mojom::RpMode rp_mode,
                const IdentityProviderMetadata&,
-               const std::vector<scoped_refptr<IdentityRequestAccount>>&,
-               DismissCallback,
-               LoginToIdPCallback),
+               const std::vector<scoped_refptr<IdentityRequestAccount>>&),
               (override));
   MOCK_METHOD(bool,
               ShowErrorDialog,
@@ -53,17 +47,14 @@ class MockDialogController : public DialogController {
                blink::mojom::RpContext rp_context,
                blink::mojom::RpMode rp_mode,
                const IdentityProviderMetadata&,
-               const std::optional<IdentityCredentialTokenError>&,
-               DismissCallback,
-               MoreDetailsCallback),
+               const std::optional<IdentityCredentialTokenError>&),
               (override));
   MOCK_METHOD(bool,
               ShowLoadingDialog,
               (const RelyingPartyData&,
                const std::string&,
                blink::mojom::RpContext rp_context,
-               blink::mojom::RpMode rp_mode,
-               DismissCallback),
+               blink::mojom::RpMode rp_mode),
               (override));
   MOCK_METHOD(bool,
               ShowVerifyingDialog,
@@ -71,22 +62,15 @@ class MockDialogController : public DialogController {
                const scoped_refptr<IdentityProviderData>&,
                const scoped_refptr<IdentityRequestAccount>&,
                IdentityRequestAccount::SignInMode,
-               blink::mojom::RpMode,
-               AccountsDisplayedCallback),
+               blink::mojom::RpMode),
               (override));
   MOCK_METHOD(bool,
               ShowNativeAppUi,
-              (const NativeAppRequestOptions&,
-               DismissCallback,
-               NativeAppResultCallback),
+              (const NativeAppRequestOptions&),
               (override));
   MOCK_METHOD(WebContents*,
               ShowModalDialog,
-              (const GURL&,
-               blink::mojom::RpMode rp_mode,
-               DismissCallback,
-               ShownModalAsyncCallback,
-               NativeAppResultCallback),
+              (const GURL&, blink::mojom::RpMode rp_mode),
               (override));
   MOCK_METHOD(void, CloseModalDialog, (), (override));
   MOCK_METHOD(WebContents*, GetRpWebContents, (), (override));

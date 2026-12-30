@@ -201,19 +201,14 @@ class TestDialogController : public NiceMock<MockDialogController> {
       const std::vector<scoped_refptr<IdentityRequestAccount>>& accounts,
       const std::vector<scoped_refptr<IdentityRequestAccount>>&
           filtered_accounts,
-      blink::mojom::RpMode rp_mode,
-      DialogController::AccountSelectionCallback on_selected,
-      DialogController::LoginToIdPCallback on_add_account,
-      DialogController::DismissCallback dismiss_callback,
-      DialogController::AccountsDisplayedCallback accounts_displayed_callback)
-      override {
-    std::move(accounts_displayed_callback).Run();
+      blink::mojom::RpMode rp_mode) override {
+    delegate()->OnAccountsDisplayed();
     state_->did_show_accounts_dialog = true;
     state_->rp_for_display = base::UTF16ToUTF8(rp_data.rp_for_display);
     state_->iframe_for_display = base::UTF16ToUTF8(rp_data.iframe_for_display);
     if (accounts_dialog_action_ == AccountsDialogAction::kSelectAccount) {
-      std::move(on_selected)
-          .Run(GURL(kProviderUrlFull), kAccountId, /*is_sign_in=*/true);
+      delegate()->OnAccountSelected(GURL(kProviderUrlFull), kAccountId,
+                                    /*is_sign_in=*/true);
     }
     return true;
   }

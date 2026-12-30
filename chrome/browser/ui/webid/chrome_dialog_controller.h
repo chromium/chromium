@@ -59,6 +59,8 @@ class ChromeDialogController : public content::webid::DialogController,
   ~ChromeDialogController() override;
 
   // content::webid::DialogController:
+  void SetDelegate(
+      content::webid::DialogController::Delegate* delegate) override;
   int GetBrandIconMinimumSize(blink::mojom::RpMode rp_mode) override;
   int GetBrandIconIdealSize(blink::mojom::RpMode rp_mode) override;
   void GetPassiveDialogVolume(GetPassiveDialogVolumeCallback cb) override;
@@ -67,43 +69,31 @@ class ChromeDialogController : public content::webid::DialogController,
       const std::vector<IdentityProviderDataPtr>& identity_provider_data,
       const std::vector<IdentityRequestAccountPtr>& accounts,
       const std::vector<IdentityRequestAccountPtr>& filtered_accounts,
-      blink::mojom::RpMode rp_mode,
-      AccountSelectionCallback on_selected,
-      LoginToIdPCallback on_add_account,
-      DismissCallback dismiss_callback,
-      AccountsDisplayedCallback accounts_displayed_callback) override;
+      blink::mojom::RpMode rp_mode) override;
   bool ShowFailureDialog(
       const content::RelyingPartyData& rp_data,
       const std::string& idp_for_display,
       blink::mojom::RpContext rp_context,
       blink::mojom::RpMode rp_mode,
       const content::IdentityProviderMetadata& idp_metadata,
-      const std::vector<IdentityRequestAccountPtr>& filtered_accounts,
-      DismissCallback dismiss_callback,
-      LoginToIdPCallback login_callback) override;
+      const std::vector<IdentityRequestAccountPtr>& filtered_accounts) override;
   bool ShowErrorDialog(const content::RelyingPartyData& rp_data,
                        const std::string& idp_for_display,
                        blink::mojom::RpContext rp_context,
                        blink::mojom::RpMode rp_mode,
                        const content::IdentityProviderMetadata& idp_metadata,
-                       const std::optional<TokenError>& error,
-                       DismissCallback dismiss_callback,
-                       MoreDetailsCallback more_details_callback) override;
+                       const std::optional<TokenError>& error) override;
   bool ShowLoadingDialog(const content::RelyingPartyData& rp_data,
                          const std::string& idp_for_display,
                          blink::mojom::RpContext rp_context,
-                         blink::mojom::RpMode rp_mode,
-                         DismissCallback dismiss_callback) override;
-  bool ShowVerifyingDialog(
-      const content::RelyingPartyData& rp_data,
-      const IdentityProviderDataPtr& idp_data,
-      const IdentityRequestAccountPtr& account,
-      Account::SignInMode sign_in_mode,
-      blink::mojom::RpMode rp_mode,
-      AccountsDisplayedCallback accounts_displayed_callback) override;
-  bool ShowNativeAppUi(const content::NativeAppRequestOptions& request_options,
-                       DismissCallback dismiss_callback,
-                       NativeAppResultCallback native_result_callback) override;
+                         blink::mojom::RpMode rp_mode) override;
+  bool ShowVerifyingDialog(const content::RelyingPartyData& rp_data,
+                           const IdentityProviderDataPtr& idp_data,
+                           const IdentityRequestAccountPtr& account,
+                           Account::SignInMode sign_in_mode,
+                           blink::mojom::RpMode rp_mode) override;
+  bool ShowNativeAppUi(
+      const content::NativeAppRequestOptions& request_options) override;
 
   std::string GetTitle() const override;
   std::optional<std::string> GetSubtitle() const override;
@@ -111,12 +101,8 @@ class ChromeDialogController : public content::webid::DialogController,
 
   void ShowUrl(LinkType type, const GURL& url) override;
   // Show a modal dialog that loads content from the IdP in a WebView.
-  content::WebContents* ShowModalDialog(
-      const GURL& url,
-      blink::mojom::RpMode rp_mode,
-      DismissCallback dismiss_callback,
-      ShownModalAsyncCallback on_shown_async,
-      NativeAppResultCallback native_result_callback) override;
+  content::WebContents* ShowModalDialog(const GURL& url,
+                                        blink::mojom::RpMode rp_mode) override;
   void CloseModalDialog() override;
   content::WebContents* GetRpWebContents() override;
   void RequestIdPRegistrationPermision(
@@ -164,15 +150,25 @@ class ChromeDialogController : public content::webid::DialogController,
   bool ShouldShowFedCmUi() const;
 
   void OnCanShowUiChanged(bool can_show_ui);
+  void OnPopupOpened(content::WebContents* popup);
+  void NotifyNativeAppResult(NativeAppResult result);
+  void ResetDialogState();
 
   void NotifyEmbedderOfResult(content::webid::FederatedLoginResult result);
 
-  AccountSelectionCallback on_account_selection_;
-  DismissCallback on_dismiss_;
-  NativeAppResultCallback on_native_result_;
-  LoginToIdPCallback on_login_;
-  MoreDetailsCallback on_more_details_;
-  AccountsDisplayedCallback on_accounts_displayed_;
+  // Whether the active dialog accepts a dismissal (false once dismissed, after
+  // passive-mode account selection, or after a native app result).
+  bool accepts_dismiss_ = false;
+  // Whether an accounts dialog is currently awaiting account selection.
+  bool awaiting_account_selection_ = false;
+  // Whether `OnLoginToIdP()` should forward `can_append_hints = true` (true
+  // for failure dialogs, false for accounts dialogs).
+  bool can_append_hints_for_login_ = false;
+  // Whether the current dialog is an error dialog (so `kGotItButton` routes to
+  // `Delegate::OnErrorAcknowledged(false)`).
+  bool is_error_dialog_ = false;
+  // Whether a native app UI or modal popup is awaiting a native app result.
+  bool accepts_native_result_ = false;
   raw_ptr<content::WebContents> rp_web_contents_{nullptr};
   blink::mojom::RpMode rp_mode_ = blink::mojom::RpMode::kPassive;
 
@@ -187,6 +183,10 @@ class ChromeDialogController : public content::webid::DialogController,
   // accesses both, so it must unsubscribe before either is torn down.
   ActorUiBlocker actor_ui_blocker_;
 
+  // Invalidated whenever the delegate changes or a new modal dialog is shown so
+  // an async popup association from an earlier request or popup cannot notify a
+  // newer delegate.
+  base::WeakPtrFactory<ChromeDialogController> popup_weak_ptr_factory_{this};
   base::WeakPtrFactory<ChromeDialogController> weak_ptr_factory_{this};
 };
 

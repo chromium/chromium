@@ -23,16 +23,21 @@ FakeDialogController::FakeDialogController(
 
 FakeDialogController::~FakeDialogController() = default;
 
+void FakeDialogController::SetDelegate(Delegate* delegate) {
+  if (delegate != this->delegate()) {
+    weak_ptr_factory_.InvalidateWeakPtrs();
+    Observe(nullptr);
+    popup_window_ = nullptr;
+  }
+  DialogController::SetDelegate(delegate);
+}
+
 bool FakeDialogController::ShowAccountsDialog(
     RelyingPartyData rp_data,
     const std::vector<IdentityProviderDataPtr>& idp_list,
     const std::vector<IdentityRequestAccountPtr>& accounts,
     const std::vector<IdentityRequestAccountPtr>& filtered_accounts,
-    blink::mojom::RpMode rp_mode,
-    AccountSelectionCallback on_selected,
-    LoginToIdPCallback on_add_account,
-    DismissCallback dismiss_callback,
-    AccountsDisplayedCallback accounts_displayed_callback) {
+    blink::mojom::RpMode rp_mode) {
   CHECK_GT(accounts.size(), 0ul);
   CHECK_GT(idp_list.size(), 0ul);
 
@@ -64,12 +69,14 @@ bool FakeDialogController::ShowAccountsDialog(
   if (selected_account_ && !is_interception_enabled_) {
     // TODO(crbug.com/364578201): This needs to be augmented to provide the
     // selected IDP. For now use the first one.
-    PostTask(FROM_HERE, base::BindOnce(std::move(on_selected),
-                                       idp_list[0]->idp_metadata.config_url,
-                                       *selected_account_,
-                                       /* is_sign_in= */ true));
+    PostTask(FROM_HERE,
+             base::BindOnce(&FakeDialogController::NotifyAccountSelected,
+                            weak_ptr_factory_.GetWeakPtr(),
+                            idp_list[0]->idp_metadata.config_url));
   }
-  std::move(accounts_displayed_callback).Run();
+  if (delegate_) {
+    delegate_->OnAccountsDisplayed();
+  }
   return true;
 }
 
@@ -79,9 +86,8 @@ bool FakeDialogController::ShowFailureDialog(
     blink::mojom::RpContext rp_context,
     blink::mojom::RpMode rp_mode,
     const IdentityProviderMetadata& idp_metadata,
-    const std::vector<scoped_refptr<IdentityRequestAccount>>& filtered_accounts,
-    DismissCallback dismiss_callback,
-    LoginToIdPCallback login_callback) {
+    const std::vector<scoped_refptr<IdentityRequestAccount>>&
+        filtered_accounts) {
   title_ = "Confirm IDP Login";
   subtitle_ = "";
   return true;
@@ -93,13 +99,11 @@ bool FakeDialogController::ShowErrorDialog(
     blink::mojom::RpContext rp_context,
     blink::mojom::RpMode rp_mode,
     const IdentityProviderMetadata& idp_metadata,
-    const std::optional<TokenError>& error,
-    DismissCallback dismiss_callback,
-    MoreDetailsCallback more_details_callback) {
+    const std::optional<TokenError>& error) {
   if (!is_interception_enabled_) {
-    CHECK(dismiss_callback, base::NotFatalUntil::M158);
+    CHECK(delegate_);
     // We don't need to call PostTask here because we're returning false.
-    std::move(dismiss_callback).Run(DismissReason::kOther);
+    delegate_->OnDismissed(DismissReason::kOther);
     return false;
   }
   return true;
@@ -108,8 +112,7 @@ bool FakeDialogController::ShowErrorDialog(
 bool FakeDialogController::ShowLoadingDialog(const RelyingPartyData& rp_data,
                                              const std::string& idp_for_display,
                                              blink::mojom::RpContext rp_context,
-                                             blink::mojom::RpMode rp_mode,
-                                             DismissCallback dismiss_callback) {
+                                             blink::mojom::RpMode rp_mode) {
   title_ = "Loading";
   subtitle_ = "";
   return true;
@@ -120,13 +123,14 @@ bool FakeDialogController::ShowVerifyingDialog(
     const IdentityProviderDataPtr& idp_data,
     const IdentityRequestAccountPtr& account,
     IdentityRequestAccount::SignInMode sign_in_mode,
-    blink::mojom::RpMode rp_mode,
-    AccountsDisplayedCallback accounts_displayed_callback) {
+    blink::mojom::RpMode rp_mode) {
   title_ = sign_in_mode == IdentityRequestAccount::SignInMode::kAuto
                ? "Signing you in"
                : "Verifying";
   subtitle_ = "";
-  std::move(accounts_displayed_callback).Run();
+  if (delegate_) {
+    delegate_->OnAccountsDisplayed();
+  }
   return true;
 }
 
@@ -155,15 +159,11 @@ void FakeDialogController::ShowUrl(LinkType link_type, const GURL& url) {
 
 WebContents* FakeDialogController::ShowModalDialog(
     const GURL& url,
-    blink::mojom::RpMode rp_mode,
-    DismissCallback dismiss_callback,
-    ShownModalAsyncCallback on_shown_async,
-    NativeAppResultCallback native_result_callback) {
+    blink::mojom::RpMode rp_mode) {
   if (!web_contents_) {
     return nullptr;
   }
 
-  popup_dismiss_callback_ = std::move(dismiss_callback);
   // This follows the code in FedCmModalDialogView::ShowPopupWindow.
   OpenURLParams params = OpenURLParams::CreateBrowserInitiated(
       url, ui::mojom::WindowOpenDisposition::kNewPopup,
@@ -175,9 +175,8 @@ WebContents* FakeDialogController::ShowModalDialog(
 }
 
 void FakeDialogController::CloseModalDialog() {
-  // We do not want to trigger the dismiss callback when we close the popup
-  // here, because that would abort the signin flow.
-  popup_dismiss_callback_.Reset();
+  // We do not want to notify dismissal when we close the popup here, because
+  // that would abort the signin flow.
   if (popup_window_) {
     // Store this in a local variable to avoid triggering the dangling pointer
     // detector.
@@ -188,13 +187,14 @@ void FakeDialogController::CloseModalDialog() {
 }
 
 void FakeDialogController::WebContentsDestroyed() {
-  popup_window_ = nullptr;
-  if (popup_dismiss_callback_) {
-    // Running `popup_dismiss_callback_` can trigger FedCM cleanup and delete
-    // `this`. Run it asynchronously to avoid destroying `this` while still
-    // handling the WebContentsDestroyed observer notification.
-    PostTask(FROM_HERE, base::BindOnce(std::move(popup_dismiss_callback_),
-                                       DismissReason::kOther));
+  if (popup_window_) {
+    popup_window_ = nullptr;
+    // Notifying dismissal can trigger FedCM cleanup and delete `this`. Run it
+    // asynchronously to avoid destroying `this` while still handling the
+    // WebContentsDestroyed observer notification.
+    PostTask(FROM_HERE,
+             base::BindOnce(&FakeDialogController::NotifyPopupDismissed,
+                            weak_ptr_factory_.GetWeakPtr()));
   }
 }
 
@@ -210,6 +210,19 @@ void FakeDialogController::PostTask(const base::Location& from_here,
                                     base::OnceClosure task) {
   base::SequencedTaskRunner::GetCurrentDefault()->PostTask(from_here,
                                                            std::move(task));
+}
+
+void FakeDialogController::NotifyAccountSelected(const GURL& idp_config_url) {
+  if (delegate_) {
+    delegate_->OnAccountSelected(idp_config_url, *selected_account_,
+                                 /*is_sign_in=*/true);
+  }
+}
+
+void FakeDialogController::NotifyPopupDismissed() {
+  if (delegate_) {
+    delegate_->OnDismissed(DismissReason::kOther);
+  }
 }
 
 }  // namespace content::webid
