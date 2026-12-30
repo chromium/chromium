@@ -29,12 +29,15 @@ using Controls = ActorTaskUiModel::Controls;
 // conservatively to Stop-only controls so version-skewed or Stop-only clients
 // never expose unsupported Pause/TakeOver/Resume controls while still letting
 // every UI surface render and stop the task without null-handling logic.
+// `uses_chrome_user_request_ui` is intentionally true here as an interim
+// default while non-Gemini clients resolve to this fallback config.
 constexpr ActorTaskClientUiConfig kDefaultClientUiConfig = {
     .id = "",
     .display_name_id = IDS_SHORT_PRODUCT_NAME,
     .icon = ActorTaskClientUiConfig::Icon::kChrome,
     .brand_theme = ActorTaskClientUiConfig::BrandTheme::kNeutral,
     .allowed_controls = {Control::kStop},
+    .uses_chrome_user_request_ui = true,
     .metric_id = ActorTaskClientUiConfig::MetricId::kUnknown,
 };
 
@@ -53,6 +56,7 @@ constexpr auto kClientUiConfigs =
             .parent_task_link_tooltip_id =
                 IDS_ACTOR_TASK_CLIENT_GEMINI_OPEN_PARENT_TOOLTIP,
             .allowed_controls = Controls::All(),
+            .uses_chrome_user_request_ui = false,
             .metric_id = ActorTaskClientUiConfig::MetricId::kGemini,
         }),
         MakeEntry({

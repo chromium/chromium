@@ -1525,5 +1525,322 @@ TEST_F(ActorTaskUiModelImplTest, AnswerUserRequestIgnoresPassivePrompt) {
   EXPECT_EQ(model().GetTask(id)->lifecycle, Lifecycle::kNeedsUser);
 }
 
+TEST_F(ActorTaskUiModelImplTest,
+       ProjectsPendingUserRequestAndDeliversAnswerForChromeUiClient) {
+  base::HistogramTester histograms;
+  ActorTask& task = CreateTask(TaskSourceInfo::Client::kBrowserActuator,
+                               /*options=*/std::nullopt,
+                               /*conversation=*/std::nullopt);
+  task.SetState(State::kReflecting);
+  AddTab(task);
+  const TaskUiId ui_id = TaskViewOf(task.id()).id;
+
+  UserRequest prompt;
+  prompt.kind = UserRequest::Kind::kConfirmation;
+  prompt.title = "Confirm purchase";
+  prompt.message = "Buy groceries for $42?";
+  prompt.options = {"Standard shipping", "Express shipping"};
+
+  base::test::TestFuture<std::optional<UserResponse>> response_future;
+  std::optional<UserRequestId> request_id = task.InterruptWithUserRequest(
+      ActorTask::InterruptReason::kWaitingUserConfirmation, prompt,
+      response_future.GetCallback());
+  ASSERT_TRUE(request_id.has_value());
+
+  const TaskView view = *model().GetTask(ui_id);
+  EXPECT_EQ(view.lifecycle, Lifecycle::kNeedsUser);
+  EXPECT_EQ(view.allowed_controls, Controls({Control::kStop}));
+  ASSERT_TRUE(view.user_request.has_value());
+  EXPECT_EQ(view.user_request->id, *request_id);
+  EXPECT_EQ(view.user_request->title, "Confirm purchase");
+  EXPECT_EQ(view.user_request->message, "Buy groceries for $42?");
+  EXPECT_THAT(view.user_request->options,
+              ElementsAre("Standard shipping", "Express shipping"));
+  histograms.ExpectUniqueSample("Actor.TaskUi.UserRequest.Shown",
+                                ActorTaskUiUserRequestKind::kConfirmation, 1);
+
+  model().AnswerUserRequest(
+      ui_id, UserResponse{.request_id = *request_id,
+                          .action = UserResponse::Action::kConfirm,
+                          .selected_option_index = 0});
+  // Posted asynchronously so observers cannot re-enter.
+  EXPECT_FALSE(response_future.IsReady());
+  RunPostedTasks();
+
+  ASSERT_TRUE(response_future.IsReady());
+  const std::optional<UserResponse> received = response_future.Take();
+  ASSERT_TRUE(received.has_value());
+  EXPECT_EQ(received->request_id, *request_id);
+  EXPECT_EQ(received->action, UserResponse::Action::kConfirm);
+  EXPECT_EQ(received->selected_option_index, 0u);
+
+  // While still in `kWaitingOnUser` awaiting `Uninterrupt()`, the resolved
+  // prompt stays cleared rather than flashing a passive fallback prompt.
+  EXPECT_EQ(model().GetTask(ui_id)->lifecycle, Lifecycle::kNeedsUser);
+  EXPECT_FALSE(model().GetTask(ui_id)->user_request.has_value());
+  histograms.ExpectUniqueSample("Actor.TaskUi.UserRequest.Answered",
+                                ActorTaskUiUserRequestKind::kConfirmation, 1);
+
+  // Leaving `kWaitingOnUser` afterwards does not double-count `Answered`.
+  task.Uninterrupt(State::kReflecting);
+  EXPECT_EQ(model().GetTask(ui_id)->lifecycle, Lifecycle::kRunning);
+  histograms.ExpectUniqueSample("Actor.TaskUi.UserRequest.Answered",
+                                ActorTaskUiUserRequestKind::kConfirmation, 1);
+}
+
+TEST_F(ActorTaskUiModelImplTest,
+       GeminiClientKeepsPassivePromptEvenWithPendingUserRequest) {
+  ActorTask& task = CreateRunningTask();
+  const TaskUiId ui_id = TaskViewOf(task.id()).id;
+  ASSERT_EQ(model().GetTask(ui_id)->caller_id, kGeminiClientId);
+
+  UserRequest prompt;
+  prompt.kind = UserRequest::Kind::kConfirmation;
+  prompt.message = "Confirm in Chrome?";
+  base::test::TestFuture<std::optional<UserResponse>> response_future;
+  std::optional<UserRequestId> request_id = task.InterruptWithUserRequest(
+      ActorTask::InterruptReason::kWaitingUserConfirmation, prompt,
+      response_future.GetCallback());
+  ASSERT_TRUE(request_id.has_value());
+
+  const TaskView view = *model().GetTask(ui_id);
+  ASSERT_TRUE(view.user_request.has_value());
+  EXPECT_TRUE(view.user_request->id.is_null());
+  EXPECT_TRUE(view.user_request->message.empty());
+  EXPECT_EQ(view.user_request->kind, UserRequest::Kind::kConfirmation);
+
+  // Answers targeted at `request_id` are rejected because Chrome's surface
+  // only presents a passive prompt for Gemini tasks.
+  model().AnswerUserRequest(
+      ui_id, UserResponse{.request_id = *request_id,
+                          .action = UserResponse::Action::kConfirm});
+  RunPostedTasks();
+  EXPECT_FALSE(response_future.IsReady());
+}
+
+TEST_F(ActorTaskUiModelImplTest,
+       SupersedingInlinePromptCancelsStaleQueuedAnswerAndRecordsShown) {
+  base::HistogramTester histograms;
+  ActorTask& task = CreateTask(TaskSourceInfo::Client::kBrowserActuator,
+                               /*options=*/std::nullopt,
+                               /*conversation=*/std::nullopt);
+  task.SetState(State::kReflecting);
+  const TaskUiId ui_id = TaskViewOf(task.id()).id;
+
+  base::test::TestFuture<std::optional<UserResponse>> first_future;
+  std::optional<UserRequestId> first_id = task.InterruptWithUserRequest(
+      ActorTask::InterruptReason::kWaitingUserConfirmation,
+      UserRequest{.kind = UserRequest::Kind::kConfirmation,
+                  .message = "First confirmation"},
+      first_future.GetCallback());
+  ASSERT_TRUE(first_id.has_value());
+  histograms.ExpectUniqueSample("Actor.TaskUi.UserRequest.Shown",
+                                ActorTaskUiUserRequestKind::kConfirmation, 1);
+
+  // Queue an answer for `first_id`, then supersede with another same-kind
+  // prompt before the posted task runs.
+  model().AnswerUserRequest(
+      ui_id, UserResponse{.request_id = *first_id,
+                          .action = UserResponse::Action::kConfirm});
+
+  base::test::TestFuture<std::optional<UserResponse>> second_future;
+  std::optional<UserRequestId> second_id = task.InterruptWithUserRequest(
+      ActorTask::InterruptReason::kWaitingUserConfirmation,
+      UserRequest{.kind = UserRequest::Kind::kConfirmation,
+                  .message = "Second confirmation"},
+      second_future.GetCallback());
+  ASSERT_TRUE(second_id.has_value());
+  EXPECT_NE(*second_id, *first_id);
+  // Same-kind supersede records `Shown` again for the new request ID.
+  histograms.ExpectUniqueSample("Actor.TaskUi.UserRequest.Shown",
+                                ActorTaskUiUserRequestKind::kConfirmation, 2);
+
+  RunPostedTasks();
+  // First prompt was cancelled asynchronously; queued stale answer was ignored.
+  ASSERT_TRUE(first_future.IsReady());
+  EXPECT_FALSE(first_future.Take().has_value());
+  EXPECT_FALSE(second_future.IsReady());
+  histograms.ExpectTotalCount("Actor.TaskUi.UserRequest.Answered", 0);
+}
+
+TEST_F(ActorTaskUiModelImplTest,
+       UpgradingPassiveInterruptToSameKindInlinePromptDoesNotDoubleCountShown) {
+  base::HistogramTester histograms;
+  ActorTask& task = CreateTask(TaskSourceInfo::Client::kBrowserActuator,
+                               /*options=*/std::nullopt,
+                               /*conversation=*/std::nullopt);
+  task.SetState(State::kReflecting);
+
+  task.Interrupt(/*retain_user_control=*/false,
+                 ActorTask::InterruptReason::kWaitingUserConfirmation);
+  histograms.ExpectUniqueSample("Actor.TaskUi.UserRequest.Shown",
+                                ActorTaskUiUserRequestKind::kConfirmation, 1);
+
+  base::test::TestFuture<std::optional<UserResponse>> response_future;
+  ASSERT_TRUE(task.InterruptWithUserRequest(
+                      ActorTask::InterruptReason::kWaitingUserConfirmation,
+                      UserRequest{.kind = UserRequest::Kind::kConfirmation,
+                                  .message = "Confirm inline"},
+                      response_future.GetCallback())
+                  .has_value());
+  histograms.ExpectUniqueSample("Actor.TaskUi.UserRequest.Shown",
+                                ActorTaskUiUserRequestKind::kConfirmation, 1);
+}
+
+TEST_F(ActorTaskUiModelImplTest, DismissingInlinePromptDoesNotRecordAnswered) {
+  base::HistogramTester histograms;
+  ActorTask& task = CreateTask(TaskSourceInfo::Client::kBrowserActuator,
+                               /*options=*/std::nullopt,
+                               /*conversation=*/std::nullopt);
+  task.SetState(State::kReflecting);
+  const TaskUiId ui_id = TaskViewOf(task.id()).id;
+
+  base::test::TestFuture<std::optional<UserResponse>> response_future;
+  const std::optional<UserRequestId> request_id = task.InterruptWithUserRequest(
+      ActorTask::InterruptReason::kWaitingUserConfirmation,
+      UserRequest{.kind = UserRequest::Kind::kConfirmation,
+                  .message = "Confirm action"},
+      response_future.GetCallback());
+  ASSERT_TRUE(request_id.has_value());
+
+  model().AnswerUserRequest(
+      ui_id, UserResponse{.request_id = *request_id,
+                          .action = UserResponse::Action::kDismiss});
+  RunPostedTasks();
+
+  ASSERT_TRUE(response_future.IsReady());
+  const std::optional<UserResponse> dismissed = response_future.Take();
+  ASSERT_TRUE(dismissed.has_value());
+  EXPECT_EQ(dismissed->action, UserResponse::Action::kDismiss);
+  task.Uninterrupt(State::kReflecting);
+  histograms.ExpectTotalCount("Actor.TaskUi.UserRequest.Answered", 0);
+}
+
+TEST_F(ActorTaskUiModelImplTest,
+       ClearingInlinePromptSuppressesPassiveFallbackUntilLeavingWaitingOnUser) {
+  base::HistogramTester histograms;
+  ActorTask& task = CreateTask(TaskSourceInfo::Client::kBrowserActuator,
+                               /*options=*/std::nullopt,
+                               /*conversation=*/std::nullopt);
+  task.SetState(State::kReflecting);
+  const TaskUiId ui_id = TaskViewOf(task.id()).id;
+
+  base::test::TestFuture<std::optional<UserResponse>> response_future;
+  const std::optional<UserRequestId> request_id = task.InterruptWithUserRequest(
+      ActorTask::InterruptReason::kWaitingUserConfirmation,
+      UserRequest{.kind = UserRequest::Kind::kConfirmation,
+                  .message = "Confirm action"},
+      response_future.GetCallback());
+  ASSERT_TRUE(request_id.has_value());
+
+  task.ClearPendingUserRequest(*request_id);
+  EXPECT_FALSE(model().GetTask(ui_id)->user_request.has_value());
+  EXPECT_FALSE(response_future.IsReady());
+
+  task.Pause(/*from_actor=*/true);
+  ASSERT_TRUE(model().GetTask(ui_id)->user_request.has_value());
+  EXPECT_TRUE(model().GetTask(ui_id)->user_request->id.is_null());
+  EXPECT_EQ(model().GetTask(ui_id)->user_request->kind,
+            UserRequest::Kind::kActOnPage);
+  histograms.ExpectTotalCount("Actor.TaskUi.UserRequest.Answered", 0);
+}
+
+TEST_F(ActorTaskUiModelImplTest,
+       DuplicateQueuedAnswersInvokeCallbackAndRecordAnsweredOnce) {
+  base::HistogramTester histograms;
+  ActorTask& task = CreateTask(TaskSourceInfo::Client::kBrowserActuator,
+                               /*options=*/std::nullopt,
+                               /*conversation=*/std::nullopt);
+  task.SetState(State::kReflecting);
+  const TaskUiId ui_id = TaskViewOf(task.id()).id;
+
+  int response_count = 0;
+  const std::optional<UserRequestId> request_id = task.InterruptWithUserRequest(
+      ActorTask::InterruptReason::kWaitingUserConfirmation,
+      UserRequest{.kind = UserRequest::Kind::kConfirmation,
+                  .message = "Confirm action"},
+      base::BindLambdaForTesting([&](std::optional<UserResponse> response) {
+        ASSERT_TRUE(response.has_value());
+        ++response_count;
+      }));
+  ASSERT_TRUE(request_id.has_value());
+
+  // Queue two answers before running posted tasks (e.g. a double-click).
+  model().AnswerUserRequest(
+      ui_id, UserResponse{.request_id = *request_id,
+                          .action = UserResponse::Action::kConfirm});
+  model().AnswerUserRequest(
+      ui_id, UserResponse{.request_id = *request_id,
+                          .action = UserResponse::Action::kConfirm});
+  RunPostedTasks();
+
+  EXPECT_EQ(response_count, 1);
+  histograms.ExpectUniqueSample("Actor.TaskUi.UserRequest.Answered",
+                                ActorTaskUiUserRequestKind::kConfirmation, 1);
+}
+
+TEST_F(ActorTaskUiModelImplTest,
+       AnswerUserRequestWithSyncUninterruptEmitsSingleRunningTransition) {
+  base::HistogramTester histograms;
+  ActorTask& task = CreateTask(TaskSourceInfo::Client::kBrowserActuator,
+                               /*options=*/std::nullopt,
+                               /*conversation=*/std::nullopt);
+  task.SetState(State::kReflecting);
+  const TaskUiId ui_id = TaskViewOf(task.id()).id;
+
+  const std::optional<UserRequestId> request_id = task.InterruptWithUserRequest(
+      ActorTask::InterruptReason::kWaitingUserConfirmation,
+      UserRequest{.kind = UserRequest::Kind::kConfirmation, .title = "Confirm"},
+      base::BindLambdaForTesting([&](std::optional<UserResponse> response) {
+        ASSERT_TRUE(response.has_value());
+        task.Uninterrupt(State::kReflecting);
+      }));
+  ASSERT_TRUE(request_id.has_value());
+
+  RecordingObserver observer;
+  base::ScopedObservation<ActorTaskUiModel, ActorTaskUiModel::Observer> obs(
+      &observer);
+  obs.Observe(&model());
+
+  model().AnswerUserRequest(
+      ui_id, UserResponse{.request_id = *request_id,
+                          .action = UserResponse::Action::kConfirm});
+  RunPostedTasks();
+
+  ASSERT_EQ(observer.updated.size(), 1u);
+  EXPECT_EQ(observer.updated[0].lifecycle, Lifecycle::kRunning);
+  EXPECT_FALSE(observer.updated[0].user_request.has_value());
+  histograms.ExpectUniqueSample("Actor.TaskUi.UserRequest.Answered",
+                                ActorTaskUiUserRequestKind::kConfirmation, 1);
+}
+
+TEST_F(ActorTaskUiModelImplTest,
+       AnswerUserRequestIgnoredWhenTaskStopsBeforePostedRun) {
+  base::HistogramTester histograms;
+  ActorTask& task = CreateTask(TaskSourceInfo::Client::kBrowserActuator,
+                               /*options=*/std::nullopt,
+                               /*conversation=*/std::nullopt);
+  task.SetState(State::kReflecting);
+  const TaskId actor_task_id = task.id();
+  const TaskUiId ui_id = TaskViewOf(actor_task_id).id;
+
+  base::test::TestFuture<std::optional<UserResponse>> response_future;
+  const std::optional<UserRequestId> request_id = task.InterruptWithUserRequest(
+      ActorTask::InterruptReason::kWaitingUserConfirmation,
+      UserRequest{.kind = UserRequest::Kind::kConfirmation, .title = "Confirm"},
+      response_future.GetCallback());
+  ASSERT_TRUE(request_id.has_value());
+
+  model().AnswerUserRequest(
+      ui_id, UserResponse{.request_id = *request_id,
+                          .action = UserResponse::Action::kConfirm});
+  service().StopTask(actor_task_id, ActorTask::StoppedReason::kStoppedByUser);
+  RunPostedTasks();
+
+  ASSERT_TRUE(response_future.IsReady());
+  EXPECT_FALSE(response_future.Take().has_value());
+  histograms.ExpectTotalCount("Actor.TaskUi.UserRequest.Answered", 0);
+}
+
 }  // namespace
 }  // namespace actor

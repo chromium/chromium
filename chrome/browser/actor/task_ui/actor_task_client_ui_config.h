@@ -79,6 +79,10 @@ struct ActorTaskClientUiConfig {
   // `TaskView::allowed_controls` directly without re-filtering.
   ActorTaskUiModel::Controls allowed_controls = {
       ActorTaskUiModel::Control::kStop};
+  // Whether Chrome's actor task UI surfaces render and answer structured
+  // inline `UserRequest` prompts for this client. False when the client's own
+  // surface collects user answers (for example, Gemini).
+  bool uses_chrome_user_request_ui = true;
   // Stable UMA enum bucket for this client (`kUnknown` for the neutral
   // default entry).
   MetricId metric_id = MetricId::kUnknown;

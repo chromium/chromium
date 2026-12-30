@@ -34,8 +34,10 @@ class ActorTask;
 // from the service's task callbacks:
 // - A task is listed the first time the service reports its state, which is
 //   when creating the task reports `kCreated`.
-// - `ActorTask::State` maps to `Lifecycle`, and the interrupt reason maps to
-//   `UserRequest::Kind`.
+// - `ActorTask::State` maps to `Lifecycle`. For Chrome-UI clients
+//   (`uses_chrome_user_request_ui`), a task's pending `UserRequest` is
+//   projected directly when present; otherwise the interrupt reason maps to a
+//   passive `UserRequest::Kind`.
 // - Each new step progress text becomes a worklog entry. The model keeps the
 //   whole worklog; surfaces decide how many entries to show.
 // - The actor surface the task last acted in is kept after the task ends.

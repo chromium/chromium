@@ -117,7 +117,10 @@ class ActorTaskUiModel {
     // A caller-defined step, for example "filling in the form", that a
     // surface maps to its own copy. Unset when the caller defines no steps.
     std::optional<std::string> phase;
-    // Set only while `lifecycle` is `Lifecycle::kNeedsUser`.
+    // Set only while `lifecycle` is `Lifecycle::kNeedsUser`. May be
+    // `std::nullopt` while `lifecycle` is still `Lifecycle::kNeedsUser` after
+    // an inline prompt has been answered or cleared and the task is waiting to
+    // uninterrupt; surfaces should hide prompt cards in that gap.
     std::optional<UserRequest> user_request;
     // A caller-defined outcome code, set once the task ends, for surfaces
     // that show more than success or failure.

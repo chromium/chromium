@@ -29,6 +29,7 @@ TEST(ActorTaskClientUiConfigTest, UnknownAndEmptyClientsReturnNeutralDefault) {
             ActorTaskClientUiConfig::BrandTheme::kNeutral);
   EXPECT_FALSE(default_config.parent_task_link_tooltip_id.has_value());
   EXPECT_EQ(default_config.allowed_controls, Controls({Control::kStop}));
+  EXPECT_TRUE(default_config.uses_chrome_user_request_ui);
   EXPECT_EQ(default_config.metric_id,
             ActorTaskClientUiConfig::MetricId::kUnknown);
   EXPECT_FALSE(
@@ -56,6 +57,7 @@ TEST(ActorTaskClientUiConfigTest, GeminiClientConfigAndParentLink) {
   EXPECT_FALSE(
       l10n_util::GetStringUTF16(*gemini.parent_task_link_tooltip_id).empty());
   EXPECT_EQ(gemini.allowed_controls, Controls::All());
+  EXPECT_FALSE(gemini.uses_chrome_user_request_ui);
   EXPECT_EQ(gemini.metric_id, ActorTaskClientUiConfig::MetricId::kGemini);
 }
 
@@ -68,6 +70,7 @@ TEST(ActorTaskClientUiConfigTest, PasswordChangeClientRestrictsControls) {
   EXPECT_EQ(pwd.brand_theme, ActorTaskClientUiConfig::BrandTheme::kNeutral);
   EXPECT_FALSE(pwd.parent_task_link_tooltip_id.has_value());
   EXPECT_EQ(pwd.allowed_controls, Controls({Control::kStop}));
+  EXPECT_TRUE(pwd.uses_chrome_user_request_ui);
   EXPECT_EQ(pwd.metric_id, ActorTaskClientUiConfig::MetricId::kPasswordChange);
   EXPECT_FALSE(l10n_util::GetStringUTF16(pwd.display_name_id).empty());
 }

@@ -457,18 +457,28 @@ ActorTaskUiModelImpl::CreateOrUpdateTaskView(const ActorTask& task) {
       (!is_new_task && task_view->user_request)
           ? std::make_optional(task_view->user_request->kind)
           : std::nullopt;
+  const UserRequestId previous_request_id =
+      (!is_new_task && task_view->user_request) ? task_view->user_request->id
+                                                : UserRequestId();
+  const ActorTaskClientUiConfig& client_config =
+      ActorTaskClientUiConfig::ForClient(task_view->caller_id);
   const Lifecycle lifecycle = GetLifecycle(task);
   std::optional<UserRequest> user_request;
   if (lifecycle == Lifecycle::kNeedsUser) {
-    user_request = UserRequest{.kind = GetUserRequestKind(task)};
+    if (!client_config.uses_chrome_user_request_ui) {
+      user_request = UserRequest{.kind = GetUserRequestKind(task)};
+    } else if (const UserRequest* pending = task.GetPendingUserRequest()) {
+      user_request = *pending;
+    } else if (!task.IsUserRequestResolved()) {
+      user_request = UserRequest{.kind = GetUserRequestKind(task)};
+    }
   }
   const ActorSurfaceHandle actor_surface_handle =
       task.GetLastActuatedActorSurface();
   // Offer only the controls that both the task's state and its client allow.
   const Controls allowed_controls = base::Intersection(
       GetAllowedControls(*service_, lifecycle, task, actor_surface_handle),
-      ActorTaskClientUiConfig::ForClient(task_view->caller_id)
-          .allowed_controls);
+      client_config.allowed_controls);
   const bool changed =
       is_new_task ||
       std::tie(task_view->lifecycle, task_view->user_request,
@@ -480,7 +490,13 @@ ActorTaskUiModelImpl::CreateOrUpdateTaskView(const ActorTask& task) {
   task_view->actor_surface_handle = actor_surface_handle;
   task_view->allowed_controls = allowed_controls;
 
-  if (previous_request_kind && !task_view->user_request &&
+  // Passive prompts (null `UserRequestId`) are answered externally and counted
+  // when leaving `kNeedsUser` for an active/completed state. Inline prompts
+  // (non-null `UserRequestId`) are counted directly in `RunAnswerUserRequest()`
+  // so dismissals and programmatic clears are excluded and answers are not
+  // double-counted when `Uninterrupt()` follows.
+  if (previous_request_kind && previous_request_id.is_null() &&
+      !task_view->user_request &&
       (lifecycle == Lifecycle::kRunning ||
        lifecycle == Lifecycle::kUserInControl ||
        lifecycle == Lifecycle::kSucceeded)) {
@@ -488,7 +504,9 @@ ActorTaskUiModelImpl::CreateOrUpdateTaskView(const ActorTask& task) {
   }
   if (task_view->user_request &&
       (!previous_request_kind ||
-       task_view->user_request->kind != *previous_request_kind)) {
+       task_view->user_request->kind != *previous_request_kind ||
+       (!previous_request_id.is_null() &&
+        task_view->user_request->id != previous_request_id))) {
     RecordActorTaskUiUserRequestShown(task_view->user_request->kind);
   }
   TaskMetricsState& metrics_state = task_metrics_state_.at(task_view->id);
@@ -679,13 +697,37 @@ void ActorTaskUiModelImpl::RunAnswerUserRequest(TaskUiId id,
                                                 UserResponse response) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   auto it = tasks_.find(id);
-  if (it == tasks_.end() || it->second.lifecycle != Lifecycle::kNeedsUser ||
-      !it->second.user_request.has_value() ||
-      !IsValidUserResponse(*it->second.user_request, response)) {
+  if (it == tasks_.end()) {
     return;
   }
-  // TODO(crbug.com/600112279): Forward the validated response to the active
-  // local dialog / yield resolver once the dialog bridge lands.
+  const TaskId actor_task_id = it->second.actor_task_id.value();
+  ActorTask* task = service_->GetTask(actor_task_id);
+  if (!task) {
+    return;
+  }
+  // Refresh the view before forwarding in case the task changed since
+  // `AnswerUserRequest()` was posted. Check only whether this surface exposes
+  // an inline prompt (which enforces `uses_chrome_user_request_ui`) and let
+  // `ActorTask::AnswerUserRequest()` remain the single validation authority.
+  auto [task_view, changed] = CreateOrUpdateTaskView(*task);
+  if (!task_view->user_request.has_value() ||
+      task_view->user_request->id.is_null()) {
+    if (changed) {
+      NotifyTaskUpdated(*task_view);
+    }
+    return;
+  }
+  const UserRequest::Kind request_kind = task_view->user_request->kind;
+  const bool is_dismiss = response.action == UserResponse::Action::kDismiss;
+  if (!task->AnswerUserRequest(std::move(response))) {
+    if (changed) {
+      NotifyTaskUpdated(*task_view);
+    }
+    return;
+  }
+  if (!is_dismiss) {
+    RecordActorTaskUiUserRequestAnswered(request_kind);
+  }
 }
 
 }  // namespace actor

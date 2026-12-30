@@ -60,8 +60,10 @@ void RecordActorTaskUiTimeToFirstStatus(base::TimeDelta duration);
 // Records that a user request of `kind` was surfaced by `ActorTaskUiModel`.
 void RecordActorTaskUiUserRequestShown(UserRequest::Kind kind);
 
-// Records that a pending user request of `kind` was answered and the task left
-// `kNeedsUser` without failing, pausing, or being cancelled.
+// Records that a user request of `kind` was answered: for inline prompts, on a
+// non-dismissal `AnswerUserRequest()` delivery; for passive prompts answered in
+// another surface, when the task leaves `kNeedsUser` without failing, pausing,
+// or being cancelled.
 void RecordActorTaskUiUserRequestAnswered(UserRequest::Kind kind);
 
 // Records that `control` was executed by `ActorTaskUiModel`.

@@ -1631,10 +1631,14 @@ chromium-metrics-reviews@google.com.
   <owner>lyungwen@google.com</owner>
   <owner>romanarora@chromium.org</owner>
   <summary>
-    Recorded when a task in ActorTaskUiModelImpl leaves the kNeedsUser lifecycle
-    state for kRunning, kUserInControl, or kSucceeded (excluding kPaused,
-    kFailed, and kCancelled), bucketed by the kind of user request that was
-    pending.
+    Recorded when a user request in ActorTaskUiModelImpl is answered, bucketed
+    by the kind of user request: for inline prompts, when a non-kDismiss
+    response is delivered through AnswerUserRequest() (excluding explicit
+    declines/dismissals and programmatic clears); for passive prompts answered
+    in another surface, when the task leaves kNeedsUser for kRunning,
+    kUserInControl, or kSucceeded (excluding kPaused, kFailed, and kCancelled —
+    note that passive confirmations or sign-ins that decline and resume running
+    are included).
   </summary>
 </histogram>
 
@@ -1644,8 +1648,10 @@ chromium-metrics-reviews@google.com.
   <owner>romanarora@chromium.org</owner>
   <summary>
     Recorded when a task in ActorTaskUiModelImpl enters the kNeedsUser lifecycle
-    state or transitions to a different user request kind, bucketed by the kind
-    of user request shown.
+    state, transitions to a different user request kind, or supersedes an
+    existing inline user request with a new UserRequestId (upgrading a passive
+    prompt to the same kind does not double-count), bucketed by the kind of user
+    request shown.
   </summary>
 </histogram>
 
