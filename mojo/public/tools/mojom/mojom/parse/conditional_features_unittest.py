@@ -353,7 +353,7 @@ class ConditionalFeaturesTest(unittest.TestCase):
       ENABLED_FEATURES,
     )
 
-  def testMultipleEnableIfs(self):  # noqa: F811
+  def testEnableIfWithEnableIfNot(self):
     source = """
       enum Foo {
         [EnableIf=red,EnableIfNot=yellow]
@@ -368,7 +368,7 @@ class ConditionalFeaturesTest(unittest.TestCase):
       ENABLED_FEATURES,
     )
 
-  def testMultipleEnableIfs(self):  # noqa: F811
+  def testMultipleEnableIfNots(self):
     source = """
       enum Foo {
         [EnableIfNot=red,EnableIfNot=yellow]

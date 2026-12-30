@@ -186,7 +186,7 @@ class MojoBindingsCheckTest(MojomParserTestCase):
       'b.mojom', contents, 'RequireContext not allowed on method'
     )
 
-  def testWrongMethodRequireContext(self):  # noqa: F811
+  def testWrongCaseSyncAttribute(self):
     # crbug.com/1230122
     contents = """
       module a;
