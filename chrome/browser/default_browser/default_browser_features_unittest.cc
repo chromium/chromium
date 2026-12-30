@@ -144,6 +144,23 @@ TEST(DefaultBrowserFeaturesTest, IsDefaultBrowserModalSticky) {
     EXPECT_FALSE(IsDefaultBrowserModalSticky());
   }
   {
+    // The annotated setter runs the shell integration flow unchanged, so the
+    // modal stays sticky with it.
+    base::test::ScopedFeatureList feature_list;
+    feature_list.InitWithFeaturesAndParameters(
+        {{kDefaultBrowserStickyModal, {{"IsSticky", "true"}}},
+         {kDefaultBrowserSetterSelection,
+          {{"setter_option", "annotated_shell_integration"}}}},
+        {});
+#if BUILDFLAG(IS_WIN)
+    EXPECT_EQ(GetDefaultBrowserSetterType(),
+              DefaultBrowserSetterType::kAnnotatedShellIntegration);
+    EXPECT_TRUE(IsDefaultBrowserModalSticky());
+#else
+    EXPECT_FALSE(IsDefaultBrowserModalSticky());
+#endif
+  }
+  {
     base::test::ScopedFeatureList feature_list;
     feature_list.InitWithFeaturesAndParameters(
         {{kDefaultBrowserStickyModal, {{"IsSticky", "false"}}}}, {});
