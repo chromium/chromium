@@ -1,0 +1,99 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Live computed styles follow slot assignment under display: none</title>
+<link rel="help" href="https://drafts.csswg.org/cssom/#dom-window-getcomputedstyle">
+<link rel="help" href="https://drafts.csswg.org/css-scoping/#flat-tree">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<div id="container" style="display: none"></div>
+<script>
+const red = "rgb(255, 0, 0)";
+const green = "rgb(0, 128, 0)";
+
+function createHost(t, parent = document.getElementById("container")) {
+  const host = document.createElement("div");
+  parent.append(host);
+  t.add_cleanup(() => host.remove());
+  return host;
+}
+
+for (const mode of ["slot attribute", "manual assignment", "slot rename", "slot insertion"]) {
+  test(t => {
+    const host = createHost(t);
+    const manual = mode === "manual assignment";
+    const root = host.attachShadow({mode: "open", slotAssignment: manual ? "manual" : "named"});
+    root.innerHTML = '<slot name="a" style="color: red"></slot><slot name="b" style="color: green"></slot>';
+    const [a, b] = root.children;
+    const child = host.appendChild(document.createElement("div"));
+    const descendant = child.appendChild(document.createElement("span"));
+    if (manual) {
+      a.assign(child);
+    } else {
+      child.slot = "a";
+    }
+    if (mode === "slot rename") {
+      b.name = "a";
+    } else if (mode === "slot insertion") {
+      b.remove();
+      b.name = "a";
+    }
+
+    const style = getComputedStyle(child);
+    const before = getComputedStyle(child, "::before");
+    const inherited = getComputedStyle(descendant);
+    assert_equals(child.assignedSlot, a);
+    assert_equals(style.color, red);
+    assert_equals(before.color, red);
+    assert_equals(inherited.color, red);
+
+    switch (mode) {
+      case "slot attribute": child.slot = "b"; break;
+      case "manual assignment": b.assign(child); break;
+      case "slot rename": a.name = "other"; break;
+      case "slot insertion": a.before(b); break;
+    }
+    assert_equals(child.assignedSlot, b);
+    assert_equals(getComputedStyle(child).color, green, "fresh style");
+    assert_equals(style.color, green, "live style");
+    assert_equals(before.color, green, "live pseudo-element style");
+    assert_equals(inherited.color, green, "live descendant style");
+  }, `Inheritance updates after changing the assigned slot via ${mode}`);
+}
+
+test(t => {
+  const host = createHost(t);
+  host.style.color = "red";
+  const child = host.appendChild(document.createElement("div"));
+  const style = getComputedStyle(child);
+  assert_equals(style.color, red);
+  const root = host.attachShadow({mode: "open"});
+  assert_equals(style.color, "", "attaching a shadow root removes the child from the flat tree");
+  root.innerHTML = '<slot style="color: green"></slot>';
+  assert_equals(style.color, green, "the default slot includes the child again");
+  child.slot = "missing";
+  assert_equals(style.color, "", "unassigned child");
+}, "Live style follows a child leaving and re-entering the flat tree");
+
+test(t => {
+  const host = createHost(t, document.body);
+  const root = host.attachShadow({mode: "open"});
+  root.innerHTML = '<slot style="color: red"></slot>';
+  const child = host.appendChild(document.createElement("span"));
+  const before = getComputedStyle(child, "::before");
+  assert_equals(before.color, red);
+  child.slot = "missing";
+  assert_equals(before.color, "");
+}, "A live pseudo-element style is cleared when a visible element becomes unassigned");
+
+test(t => {
+  const host = createHost(t);
+  const root = host.attachShadow({mode: "open"});
+  root.innerHTML = '<slot style="color: red"><span></span></slot>';
+  const fallback = getComputedStyle(root.querySelector("span"));
+  assert_equals(fallback.color, red);
+  host.append("text");
+  assert_equals(fallback.color, "", "assigned text hides the fallback");
+  host.firstChild.remove();
+  assert_equals(fallback.color, red, "the fallback is shown again");
+}, "Live style follows slot fallback content leaving and re-entering the flat tree");
+</script>

@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>pagereveal event target is the window</title>
+<link rel="help" href="https://html.spec.whatwg.org/multipage/browsing-the-web.html#reveal">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<body>
+<script>
+promise_test(async t => {
+  const frame = document.createElement("iframe");
+  t.add_cleanup(() => frame.remove());
+  const revealed = new Promise(resolve => window.onRevealed = resolve);
+  frame.srcdoc = `<script>
+    addEventListener("pagereveal", event => {
+      parent.onRevealed([event.target === window, event.currentTarget === window]);
+    });
+  <\/script>`;
+  document.body.appendChild(frame);
+
+  const [targetIsWindow, currentTargetIsWindow] = await revealed;
+  assert_true(targetIsWindow, "target is the window");
+  assert_true(currentTargetIsWindow, "currentTarget is the window");
+});
+</script>

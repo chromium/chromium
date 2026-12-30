@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>pageswap event target is the window</title>
+<link rel="help" href="https://html.spec.whatwg.org/multipage/browsing-the-web.html#fire-the-pageswap-event">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<body>
+<script>
+promise_test(async t => {
+  const frame = document.createElement("iframe");
+  t.add_cleanup(() => frame.remove());
+  await new Promise(resolve => {
+    frame.onload = resolve;
+    frame.src = "/resources/blank.html";
+    document.body.appendChild(frame);
+  });
+
+  // pageswap only fires for a document that has been revealed.
+  const frameWindow = frame.contentWindow;
+  await new Promise(resolve => frameWindow.requestAnimationFrame(resolve));
+
+  let target, currentTarget;
+  frameWindow.addEventListener("pageswap", event => {
+    target = event.target;
+    currentTarget = event.currentTarget;
+  });
+
+  await new Promise(resolve => {
+    frame.onload = resolve;
+    frame.src = "/resources/blank.html?new";
+  });
+  assert_equals(target, frameWindow, "target");
+  assert_equals(currentTarget, frameWindow, "currentTarget");
+});
+</script>
