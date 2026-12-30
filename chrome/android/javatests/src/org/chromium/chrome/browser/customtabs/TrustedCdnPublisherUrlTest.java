@@ -13,8 +13,6 @@ import static org.mockito.Mockito.doReturn;
 
 import static org.chromium.base.test.transit.ViewFinder.waitForView;
 
-import android.app.Activity;
-import android.app.Instrumentation;
 import android.content.Context;
 import android.content.ContextWrapper;
 import android.content.Intent;
@@ -34,6 +32,7 @@ import androidx.core.widget.ImageViewCompat;
 import androidx.test.core.app.ApplicationProvider;
 import androidx.test.filters.SmallTest;
 import androidx.test.platform.app.InstrumentationRegistry;
+import androidx.test.runner.lifecycle.Stage;
 
 import org.hamcrest.Matchers;
 import org.junit.After;
@@ -55,6 +54,7 @@ import org.chromium.base.task.PostTask;
 import org.chromium.base.task.TaskTraits;
 import org.chromium.base.test.transit.ViewElement;
 import org.chromium.base.test.util.AnnotationRule;
+import org.chromium.base.test.util.ApplicationTestUtils;
 import org.chromium.base.test.util.CallbackHelper;
 import org.chromium.base.test.util.CommandLineFlags;
 import org.chromium.base.test.util.Criteria;
@@ -63,7 +63,6 @@ import org.chromium.base.test.util.DisabledTest;
 import org.chromium.base.test.util.Feature;
 import org.chromium.chrome.R;
 import org.chromium.chrome.browser.ChromeTabbedActivity;
-import org.chromium.chrome.browser.app.ChromeActivity;
 import org.chromium.chrome.browser.browserservices.intents.SessionHolder;
 import org.chromium.chrome.browser.customtabs.features.toolbar.CustomTabToolbar;
 import org.chromium.chrome.browser.customtabs.features.toolbar.CustomTabToolbar.CustomTabLocationBar;
@@ -314,7 +313,6 @@ public class TrustedCdnPublisherUrlTest {
     @SmallTest
     @Feature({"UiCatalogue"})
     @OverrideTrustedCdn
-    @DisabledTest(message = "crbug.com/394357237")
     public void testReparent() throws Exception {
         GURL publisherUrl = new GURL("https://example.com/test");
         runTrustedCdnPublisherUrlTest(
@@ -323,44 +321,47 @@ public class TrustedCdnPublisherUrlTest {
                 "example.com",
                 R.drawable.omnibox_https_valid_page_info);
 
-        final Instrumentation.ActivityMonitor monitor =
-                InstrumentationRegistry.getInstrumentation()
-                        .addMonitor(
-                                ChromeTabbedActivity.class.getName(), /* result= */ null, false);
         CustomTabActivity customTabActivity = mCustomTabActivityTestRule.getActivity();
-        final Tab tab = customTabActivity.getActivityTab();
-        PostTask.postTask(
-                TaskTraits.UI_DEFAULT,
+        Tab tab =
+                ThreadUtils.runOnUiThreadBlocking(
+                        () -> {
+                            Tab currentTab = customTabActivity.getActivityTab();
+                            Assert.assertEquals(
+                                    publisherUrl, TrustedCdn.getPublisherUrl(currentTab));
+                            return currentTab;
+                        });
+
+        ChromeTabbedActivity newActivity =
+                ApplicationTestUtils.waitForActivityWithClass(
+                        ChromeTabbedActivity.class,
+                        Stage.RESUMED,
+                        () -> {
+                            customTabActivity
+                                    .getCustomTabActivityNavigationController()
+                                    .openCurrentUrlInBrowser();
+                            Assert.assertNull(customTabActivity.getActivityTab());
+                        });
+        try {
+            CriteriaHelper.pollUiThreadLongTimeout(
+                    "Wait for reparented tab in ChromeTabbedActivity",
+                    () -> Criteria.checkThat(newActivity.getActivityTab(), Matchers.is(tab)));
+
+            ThreadUtils.runOnUiThreadBlocking(
+                    () -> Assert.assertNull(TrustedCdn.getPublisherUrl(tab)));
+
+            String testUrl = mWebServer.getResponseUrl("/test.html");
+            pollUrlBarText(newActivity, UrlFormatter.formatUrlForDisplayOmitScheme(testUrl));
+        } finally {
+            ApplicationTestUtils.finishActivity(newActivity);
+        }
+    }
+
+    private void pollUrlBarText(ChromeTabbedActivity activity, String expectedUrl) {
+        CriteriaHelper.pollUiThreadLongTimeout(
+                "Wait for reparented URL bar text",
                 () -> {
-                    Assert.assertEquals(publisherUrl, TrustedCdn.getPublisherUrl(tab));
-                    customTabActivity
-                            .getCustomTabActivityNavigationController()
-                            .openCurrentUrlInBrowser();
-                    Assert.assertNull(customTabActivity.getActivityTab());
-                });
-
-        // Use the extended CriteriaHelper timeout to make sure we get an activity
-        final Activity activity =
-                monitor.waitForActivityWithTimeout(CriteriaHelper.DEFAULT_MAX_TIME_TO_POLL);
-        Assert.assertNotNull(
-                "Monitor did not get an activity before hitting the timeout", activity);
-        Assert.assertTrue(
-                "Expected activity to be a ChromeActivity, was " + activity.getClass().getName(),
-                activity instanceof ChromeActivity);
-        final ChromeActivity newActivity = (ChromeActivity) activity;
-        CriteriaHelper.pollUiThread(() -> newActivity.getActivityTab() == tab, "Tab did not load");
-
-        ThreadUtils.runOnUiThreadBlocking(
-                () -> {
-                    Assert.assertNull(TrustedCdn.getPublisherUrl(tab));
-                });
-
-        String testUrl = mWebServer.getResponseUrl("/test.html");
-        String expectedUrl = UrlFormatter.formatUrlForDisplayOmitScheme(testUrl);
-
-        CriteriaHelper.pollUiThread(
-                () -> {
-                    UrlBar urlBar = newActivity.findViewById(R.id.url_bar);
+                    UrlBar urlBar = activity.findViewById(R.id.url_bar);
+                    Criteria.checkThat(urlBar, Matchers.notNullValue());
                     Criteria.checkThat(urlBar.getText().toString(), Matchers.is(expectedUrl));
                 });
     }
