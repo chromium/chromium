@@ -61,7 +61,9 @@ source_set("eg2_tests") {
   deps = [
     "//components/feature_engagement/public",
     "//components/omnibox/browser:pref_names",
+    "//ios/chrome/browser/fullscreen/public:metrics",
     "//ios/chrome/browser/intelligence/features",
+    "//ios/chrome/browser/metrics/model:eg_test_support+eg2",
     "//ios/chrome/browser/shared/model/prefs:pref_names",
     "//ios/chrome/browser/shared/public/features",
     "//ios/chrome/test/earl_grey:eg_test_support+eg2",

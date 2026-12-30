@@ -5,7 +5,9 @@
 #import "base/strings/stringprintf.h"
 #import "components/feature_engagement/public/feature_constants.h"
 #import "components/omnibox/browser/omnibox_pref_names.h"
+#import "ios/chrome/browser/fullscreen/public/fullscreen_metrics.h"
 #import "ios/chrome/browser/intelligence/features/features.h"
+#import "ios/chrome/browser/metrics/model/metrics_app_interface.h"
 #import "ios/chrome/browser/shared/model/prefs/pref_names.h"
 #import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/chrome/test/earl_grey/chrome_actions.h"
@@ -94,7 +96,6 @@ id<GREYMatcher> ContextualPanelEntrypointImageViewMatcher() {
 // Tests that the contextual panel opens when tapping its entrypoint and can
 // then be closed.
 - (void)testOpenContextualPanel {
-
   [ChromeEarlGrey loadURL:self.testServer->GetURL("/defaultresponse")];
 
   [ChromeEarlGrey waitForUIElementToAppearWithMatcher:
@@ -298,10 +299,26 @@ id<GREYMatcher> ContextualPanelEntrypointImageViewMatcher() {
       performAction:grey_swipeFastInDirection(kGREYDirectionUp)];
   [ChromeEarlGreyUI waitForToolbarVisible:NO];
 
+  GREYAssertNil([MetricsAppInterface setupHistogramTester],
+                @"Failed to set up histogram tester.");
+  [self addTeardownBlock:^{
+    GREYAssertNil([MetricsAppInterface releaseHistogramTester],
+                  @"Failed to release histogram tester.");
+  }];
+
   // Enable bottom omnibox.
   [ChromeEarlGrey setBoolValue:YES
              forLocalStatePref:omnibox::kIsOmniboxInBottomPosition];
   [ChromeEarlGreyUI waitForToolbarVisible:YES];
+
+  NSError* exitError = [MetricsAppInterface
+      expectUniqueSampleWithCount:1
+                        forBucket:static_cast<int>(
+                                      FullscreenModeTransitionTrigger::
+                                          kDisabledByContextualPanel)
+                     forHistogram:
+                         @(kExitFullscreenModeTransitionTriggerHistogram)];
+  GREYAssertNil(exitError, @"Histogram error: %@", exitError);
 
   // Make sure that panel can still be closed.
   [[EarlGrey

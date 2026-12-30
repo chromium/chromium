@@ -9,6 +9,7 @@
 #import "ios/chrome/browser/contextual_panel/coordinator/panel_content_coordinator.h"
 #import "ios/chrome/browser/contextual_panel/ui/contextual_sheet_view_controller.h"
 #import "ios/chrome/browser/contextual_panel/ui/trait_collection_change_delegate.h"
+#import "ios/chrome/browser/fullscreen/public/fullscreen_metrics.h"
 #import "ios/chrome/browser/fullscreen/ui_bundled/scoped_fullscreen_disabler.h"
 #import "ios/chrome/browser/shared/coordinator/scene/state/browser_layout_state.h"
 #import "ios/chrome/browser/shared/model/browser/browser.h"
@@ -149,7 +150,8 @@
 - (void)disableFullscreen {
   id<FullscreenCommands> handler = HandlerForProtocol(
       self.browser->GetCommandDispatcher(), FullscreenCommands);
-  _fullscreenDisabler = std::make_unique<ScopedFullscreenDisabler>(handler);
+  _fullscreenDisabler = std::make_unique<ScopedFullscreenDisabler>(
+      handler, FullscreenModeTransitionTrigger::kDisabledByContextualPanel);
 }
 
 - (void)enableFullscreen {
