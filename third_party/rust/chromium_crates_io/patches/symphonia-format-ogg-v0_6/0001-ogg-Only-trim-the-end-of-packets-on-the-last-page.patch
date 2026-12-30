@@ -1,0 +1,48 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Jordan Bayles <jophba@chromium.org>
+Date: Tue, 8 Dec 2026 00:45:00 +0000
+Subject: [PATCH] ogg: Only trim the end of packets on the last page
+
+`LogicalStream::read_page` set `trim_end` on any page whose packets
+ran past the page's granule position. Per the Vorbis I and Opus (RFC
+7845) Ogg mappings, only the last page of a logical stream may end
+before its last packet does, to mark end padding. On any other page,
+an overrun means the granule position is wrong, and trimming drops
+valid audio from the middle of the stream.
+
+Some old muxers, such as the 2009-era FFmpeg (Lavc52.32.0) that wrote
+Chromium's bear.ogv test file, set each page's granule position to the
+start time of its last Vorbis packet instead of the end time. Every
+short/long block transition then makes a page look too short, and
+about 8% of bear.ogv's audio was trimmed from the middle of the
+stream.
+
+Only apply `trim_end` when the page is marked as the last page.
+
+Upstream issue/PR: https://github.com/pdeljanov/Symphonia/pull/653
+Chromium bug: https://issues.chromium.org/issues/583935295
+---
+ .../vendor/symphonia-format-ogg-v0_6/src/logical.rs       | 8 ++++++--
+ 1 file changed, 6 insertions(+), 2 deletions(-)
+
+diff --git a/third_party/rust/chromium_crates_io/vendor/symphonia-format-ogg-v0_6/src/logical.rs b/third_party/rust/chromium_crates_io/vendor/symphonia-format-ogg-v0_6/src/logical.rs
+index c115e0c220097..d08e2b07c824a 100644
+--- a/third_party/rust/chromium_crates_io/vendor/symphonia-format-ogg-v0_6/src/logical.rs
++++ b/third_party/rust/chromium_crates_io/vendor/symphonia-format-ogg-v0_6/src/logical.rs
+@@ -292,8 +292,12 @@ impl LogicalStream {
+                 packet.dur = packet.dur.saturating_sub(packet.trim_start);
+ 
+                 // If the end of the current packet exceeds the page end, trim the end. Don't trim
+-                // more frames than available.
+-                if next_pkt_pts > page_end_ts {
++                // more frames than available. Only the last page of a logical stream may have a
++                // granule position that ends before its last packet does. On any other page, an
++                // overrun means the granule position is wrong (some old muxers wrote each
++                // packet's start time instead of its end time), and trimming would drop valid
++                // audio from the middle of the stream.
++                if page.header.is_last_page && next_pkt_pts > page_end_ts {
+                     packet.trim_end = page_end_ts.abs_delta(next_pkt_pts).min(packet.dur);
+                 }
+ 
+-- 
+2.51.0

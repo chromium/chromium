@@ -292,8 +292,12 @@ impl LogicalStream {
                 packet.dur = packet.dur.saturating_sub(packet.trim_start);
 
                 // If the end of the current packet exceeds the page end, trim the end. Don't trim
-                // more frames than available.
-                if next_pkt_pts > page_end_ts {
+                // more frames than available. Only the last page of a logical stream may have a
+                // granule position that ends before its last packet does. On any other page, an
+                // overrun means the granule position is wrong (some old muxers wrote each
+                // packet's start time instead of its end time), and trimming would drop valid
+                // audio from the middle of the stream.
+                if page.header.is_last_page && next_pkt_pts > page_end_ts {
                     packet.trim_end = page_end_ts.abs_delta(next_pkt_pts).min(packet.dur);
                 }
 

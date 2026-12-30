@@ -7,10 +7,11 @@ chromium::import! {
 }
 
 use rust_gtest_interop::prelude::*;
+use symphonia::core::checksum::Crc32;
 use symphonia::core::codecs::{audio, video, CodecParameters};
 use symphonia::core::formats::probe::Hint;
 use symphonia::core::formats::{FormatOptions, SeekMode, SeekTo, Track};
-use symphonia::core::io::{MediaSourceStream, MediaSourceStreamOptions};
+use symphonia::core::io::{MediaSourceStream, MediaSourceStreamOptions, Monitor};
 use symphonia::core::meta::MetadataOptions;
 use symphonia::core::units::{Duration, Time, TimeBase};
 use symphonia_demuxer_bridge::{
@@ -602,4 +603,79 @@ fn test_chained_reset_drains_metadata_and_shifts_spliced_timestamps() {
     expect_eq!(pkt4.status, ffi::SymphoniaReadPacketStatus::Ok);
     expect_eq!(pkt4.packet.pts_us, 390_000);
     expect_eq!(pkt4.packet.dts_us, 390_000);
+}
+
+// Returns an Ogg page holding `packets`, each shorter than 255 bytes.
+fn create_ogg_page(flags: u8, granule: i64, sequence: u32, packets: &[&[u8]]) -> Vec<u8> {
+    let mut page = Vec::new();
+    page.extend_from_slice(b"OggS");
+    page.push(0); // Version.
+    page.push(flags);
+    page.extend_from_slice(&granule.to_le_bytes());
+    page.extend_from_slice(&1u32.to_le_bytes()); // Serial.
+    page.extend_from_slice(&sequence.to_le_bytes());
+    page.extend_from_slice(&[0; 4]); // CRC, filled in below.
+    page.push(packets.len() as u8);
+    page.extend(packets.iter().map(|packet| packet.len() as u8));
+    for packet in packets {
+        page.extend_from_slice(packet);
+    }
+
+    let mut crc = Crc32::new(0);
+    crc.process_buf_bytes(&page);
+    page[22..26].copy_from_slice(&crc.crc().to_le_bytes());
+    page
+}
+
+// Verify that the Ogg demuxer only trims the end of packets on the last page.
+// Some old muxers wrote granule positions that lag one packet behind, so a
+// packet can run past the granule position of a page in the middle of the
+// stream. Trimming there would drop valid audio.
+#[gtest(SymphoniaDemuxerBridgeTest, OggTrimsEndOnlyOnLastPage)]
+fn test_ogg_trims_end_only_on_last_page() {
+    // Stereo, 48 kHz, 256-sample short blocks.
+    let ident =
+        [b"\x01vorbis" as &[u8], &[0, 0, 0, 0, 2, 0x80, 0xBB, 0, 0], &[0; 12], &[0xB8, 1]].concat();
+    let comment = [b"\x03vorbis" as &[u8], &[0, 0, 0, 0, 0, 0, 0, 0, 1]].concat();
+    // A minimal setup header with a single short-block mode.
+    let setup =
+        [b"\x05vorbis" as &[u8], &[0, 0x42, 0x43, 0x56, 1, 0, 1, 0, 0], &[0; 41], &[0x04]].concat();
+    // Every audio packet is a short block. The first packet decodes 128
+    // samples that are discarded, and each later packet decodes 128 samples.
+    let audio: &[u8] = &[0];
+
+    let ogg_data = [
+        create_ogg_page(0x02, 0, 0, &[&ident]),
+        create_ogg_page(0, 0, 1, &[&comment, &setup]),
+        create_ogg_page(0, 128, 2, &[audio, audio]),
+        // The third packet ends at 256, past this page's granule position.
+        create_ogg_page(0, 200, 3, &[audio]),
+        // The last packet ends at 328, so the last 28 samples are padding.
+        create_ogg_page(0x04, 300, 4, &[audio]),
+    ]
+    .concat();
+
+    let mss = MediaSourceStream::new(
+        Box::new(std::io::Cursor::new(ogg_data)),
+        MediaSourceStreamOptions::default(),
+    );
+    let mut hint = Hint::new();
+    hint.with_extension("ogg");
+    let probed = symphonia::default::get_probe().probe(
+        &hint,
+        mss,
+        FormatOptions::default(),
+        MetadataOptions::default(),
+    );
+    expect_true!(probed.is_ok());
+    let mut reader = probed.unwrap();
+
+    let mut durations = Vec::new();
+    let mut end_trims = Vec::new();
+    while let Ok(Some(packet)) = reader.next_packet() {
+        durations.push(packet.dur.get());
+        end_trims.push(packet.trim_end.get());
+    }
+    expect_eq!(durations, vec![0, 128, 128, 100]);
+    expect_eq!(end_trims, vec![0, 0, 0, 28]);
 }
