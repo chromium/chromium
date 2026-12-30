@@ -18,6 +18,7 @@
 #include "base/strings/string_util.h"
 #include "base/strings/stringprintf.h"
 #include "base/task/sequenced_task_runner.h"
+#include "base/task/thread_pool.h"
 #include "base/time/time.h"
 #include "components/dbus/thread_linux/dbus_thread_linux.h"
 #include "components/dbus/xdg/portal.h"
@@ -87,6 +88,12 @@ std::vector<base::FilePath> ConvertUrisToPaths(
     paths.emplace_back(url::DecodeUrlEscapeSequences(
         encoded_path, url::DecodeUrlMode::kUtf8OrIsomorphic));
   }
+  return paths;
+}
+
+std::vector<base::FilePath> RemoveDirectories(
+    std::vector<base::FilePath> paths) {
+  std::erase_if(paths, &base::DirectoryExists);
   return paths;
 }
 
@@ -524,11 +531,6 @@ void SelectFileDialogLinuxPortal::OnFileChooserResponse(
   }
 
   std::vector<base::FilePath> paths = ConvertUrisToPaths(uris);
-  if (paths.empty()) {
-    CancelOpen();
-    return;
-  }
-
   std::string current_filter_name;
   if (auto it = results->find("current_filter"); it != results->end()) {
     if (auto current_filter = std::move(it->second).Take<DbusFilter>()) {
@@ -536,13 +538,31 @@ void SelectFileDialogLinuxPortal::OnFileChooserResponse(
     }
   }
 
-  CompleteOpen(std::move(paths), std::move(current_filter_name));
+  if (type() == SELECT_FOLDER || type() == SELECT_UPLOAD_FOLDER ||
+      type() == SELECT_EXISTING_FOLDER) {
+    CompleteOpen(std::move(current_filter_name), std::move(paths));
+    return;
+  }
+
+  // Portal backends may return directories even if the `directory` option was
+  // not set, so drop them. There may be many paths, so check them off the UI
+  // thread.
+  base::ThreadPool::PostTaskAndReplyWithResult(
+      FROM_HERE, {base::MayBlock(), base::TaskPriority::USER_BLOCKING},
+      base::BindOnce(&RemoveDirectories, std::move(paths)),
+      base::BindOnce(&SelectFileDialogLinuxPortal::CompleteOpen,
+                     weak_factory_.GetWeakPtr(),
+                     std::move(current_filter_name)));
 }
 
 void SelectFileDialogLinuxPortal::CompleteOpen(
-    std::vector<base::FilePath> paths,
-    std::string current_filter) {
+    std::string current_filter,
+    std::vector<base::FilePath> paths) {
   CHECK(invoker_task_runner_->RunsTasksInCurrentSequence());
+  if (paths.empty()) {
+    CancelOpen();
+    return;
+  }
   invoker_task_runner_->PostTask(
       FROM_HERE,
       base::BindOnce(&SelectFileDialogLinuxPortal::CompleteOpenOnInvoker,

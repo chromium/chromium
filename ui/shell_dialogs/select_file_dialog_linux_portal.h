@@ -155,8 +155,9 @@ class SHELL_DIALOGS_EXPORT SelectFileDialogLinuxPortal
   void OnFileChooserResponse(
       base::expected<dbus_xdg::Dictionary, dbus_xdg::ResponseError> results);
 
-  void CompleteOpen(std::vector<base::FilePath> paths,
-                    std::string current_filter);
+  // Passes `paths` to the listener, or cancels if there are none.
+  void CompleteOpen(std::string current_filter,
+                    std::vector<base::FilePath> paths);
 
   void CancelOpen();
 

@@ -5,9 +5,13 @@
 #include "ui/shell_dialogs/select_file_dialog_linux_portal.h"
 
 #include <optional>
+#include <string>
 #include <vector>
 
 #include "base/command_line.h"
+#include "base/files/file_path.h"
+#include "base/files/file_util.h"
+#include "base/files/scoped_temp_dir.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
 #include "base/functional/callback_helpers.h"
@@ -28,6 +32,7 @@
 #include "ui/ozone/public/ozone_switches.h"
 #include "ui/shell_dialogs/activation_key_tracker_linux.h"
 #include "ui/shell_dialogs/select_file_policy.h"
+#include "ui/shell_dialogs/selected_file_info.h"
 
 namespace ui {
 
@@ -40,25 +45,39 @@ class MockSelectFileDialogListener : public SelectFileDialog::Listener {
   ~MockSelectFileDialogListener() override = default;
 
   // SelectFileDialog::Listener:
-  void FileSelected(const ui::SelectedFileInfo& file, int index) override {}
+  void FileSelected(const ui::SelectedFileInfo& file, int index) override {
+    MultiFilesSelected({file});
+  }
   void MultiFilesSelected(
-      const std::vector<ui::SelectedFileInfo>& files) override {}
+      const std::vector<ui::SelectedFileInfo>& files) override {
+    selected_files_ = files;
+    OnClosed();
+  }
   void FileSelectionCanceled() override {
     cancellations_++;
-    if (on_canceled_) {
-      std::move(on_canceled_).Run();
-    }
+    OnClosed();
   }
 
-  void SetOnCanceledCallback(base::OnceClosure callback) {
-    on_canceled_ = std::move(callback);
+  // Sets a callback to run on the next selection or cancellation.
+  void SetOnClosedCallback(base::OnceClosure callback) {
+    on_closed_ = std::move(callback);
   }
 
   int cancellations() const { return cancellations_; }
+  const std::vector<ui::SelectedFileInfo>& selected_files() const {
+    return selected_files_;
+  }
 
  private:
+  void OnClosed() {
+    if (on_closed_) {
+      std::move(on_closed_).Run();
+    }
+  }
+
   int cancellations_ = 0;
-  base::OnceClosure on_canceled_;
+  base::OnceClosure on_closed_;
+  std::vector<ui::SelectedFileInfo> selected_files_;
 };
 
 // A dialog that records the type of the SelectFile() calls it gets.
@@ -517,7 +536,7 @@ TEST_F(SelectFileDialogLinuxPortalTest, NoFallbackDialogOnUserCancellation) {
                      gfx::NativeWindow());
 
   base::RunLoop run_loop;
-  listener_->SetOnCanceledCallback(run_loop.QuitClosure());
+  listener_->SetOnClosedCallback(run_loop.QuitClosure());
   dialog->OnFileChooserResponse(
       base::unexpected(dbus_xdg::ResponseError::kRequestCancelledByUser));
   run_loop.Run();
@@ -527,6 +546,49 @@ TEST_F(SelectFileDialogLinuxPortalTest, NoFallbackDialogOnUserCancellation) {
 
   dialog->ListenerDestroyed();
   LinuxUi::SetInstance(old_linux_ui);
+}
+
+// Tests that directories in the portal's response are only passed on to the
+// listener by folder dialogs.
+TEST_F(SelectFileDialogLinuxPortalTest, DirectoriesOnlySelectedInFolderDialog) {
+  base::ScopedTempDir temp_dir;
+  ASSERT_TRUE(temp_dir.CreateUniqueTempDir());
+  const base::FilePath dir = temp_dir.GetPath();
+  const base::FilePath file = dir.AppendASCII("file.txt");
+  ASSERT_TRUE(base::WriteFile(file, "data"));
+
+  auto dialog = base::MakeRefCounted<TestableSelectFileDialogLinuxPortal>(
+      listener_.get());
+  auto respond = [&](SelectFileDialog::Type type,
+                     const std::vector<base::FilePath>& paths) {
+    dialog->SelectFile(type, std::u16string(), base::FilePath(), nullptr, 0,
+                       base::FilePath::StringType(), gfx::NativeWindow());
+    std::vector<std::string> uris;
+    for (const base::FilePath& path : paths) {
+      uris.push_back("file://" + path.value());
+    }
+    dbus_xdg::Dictionary results;
+    results["uris"] = dbus_utils::Variant::Wrap<"as">(std::move(uris));
+    base::RunLoop run_loop;
+    listener_->SetOnClosedCallback(run_loop.QuitClosure());
+    dialog->OnFileChooserResponse(std::move(results));
+    run_loop.Run();
+  };
+
+  respond(SelectFileDialog::SELECT_OPEN_FILE, {dir});
+  EXPECT_TRUE(listener_->selected_files().empty());
+  EXPECT_EQ(1, listener_->cancellations());
+
+  respond(SelectFileDialog::SELECT_OPEN_MULTI_FILE, {dir, file});
+  EXPECT_EQ(FilePathListToSelectedFileInfoList({file}),
+            listener_->selected_files());
+
+  respond(SelectFileDialog::SELECT_UPLOAD_FOLDER, {dir});
+  EXPECT_EQ(FilePathListToSelectedFileInfoList({dir}),
+            listener_->selected_files());
+  EXPECT_EQ(1, listener_->cancellations());
+
+  dialog->ListenerDestroyed();
 }
 
 // Tests that NO_CHROME_XDG_PORTAL_FILE_DIALOG skips the portal and shows the
