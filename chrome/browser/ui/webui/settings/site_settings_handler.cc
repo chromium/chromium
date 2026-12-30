@@ -47,7 +47,6 @@
 #include "chrome/browser/hid/hid_chooser_context.h"
 #include "chrome/browser/hid/hid_chooser_context_factory.h"
 #include "chrome/browser/infobars/browser_infobar_manager.h"
-#include "chrome/browser/infobars/infobar_features.h"
 #include "chrome/browser/media/unified_autoplay_config.h"
 #include "chrome/browser/permissions/permission_actions_history_factory.h"
 #include "chrome/browser/permissions/permission_decision_auto_blocker_factory.h"
@@ -55,7 +54,6 @@
 #include "chrome/browser/serial/serial_chooser_context.h"
 #include "chrome/browser/serial/serial_chooser_context_factory.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
-#include "chrome/browser/ui/page_info/page_info_infobar_delegate.h"
 #include "chrome/browser/ui/tab_contents/tab_contents_iterator.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/url_identity.h"
@@ -85,7 +83,7 @@
 #include "components/content_settings/core/common/content_settings_utils.h"
 #include "components/content_settings/core/common/pref_names.h"
 #include "components/crx_file/id_util.h"
-#include "components/infobars/content/content_infobar_manager.h"
+#include "components/infobars/core/infobar_delegate.h"
 #include "components/permissions/contexts/bluetooth_chooser_context.h"
 #include "components/permissions/features.h"
 #include "components/permissions/object_permission_context_base.h"
@@ -1747,18 +1745,10 @@ void SiteSettingsHandler::HandleSetOriginPermissions(
     if ((tab_is_same_origin || tab_might_embed_origin) &&
         tab->GetBrowserWindowInterface()->GetProfile()->GetOriginalProfile() ==
             profile_->GetOriginalProfile()) {
-      if (infobars::IsInfoBarMigrated(
-              infobars::InfoBarDelegate::PAGE_INFO_INFOBAR_DELEGATE)) {
-        auto* browser_infobar_manager =
-            infobars::BrowserInfoBarManager::From(g_browser_process);
-        if (browser_infobar_manager) {
-          browser_infobar_manager->Show(
-              tab, infobars::InfoBarDelegate::PAGE_INFO_INFOBAR_DELEGATE);
-        }
-      } else {
-        infobars::ContentInfoBarManager* const infobar_manager =
-            infobars::ContentInfoBarManager::FromWebContents(web_contents);
-        PageInfoInfoBarDelegate::Create(infobar_manager);
+      if (auto* browser_infobar_manager =
+              infobars::BrowserInfoBarManager::From(g_browser_process)) {
+        browser_infobar_manager->Show(
+            tab, infobars::InfoBarDelegate::PAGE_INFO_INFOBAR_DELEGATE);
       }
     }
     return true;

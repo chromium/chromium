@@ -37,7 +37,6 @@
 #include "chrome/browser/ui/browser_window/public/browser_window_interface_iterator.h"
 #include "chrome/browser/ui/browser_window/public/global_browser_collection.h"
 #include "chrome/browser/ui/omnibox/chrome_omnibox_navigation_observer.h"
-#include "chrome/browser/ui/page_info/page_info_infobar_delegate.h"
 #include "chrome/browser/ui/select_file_policy/chrome_select_file_policy.h"
 #include "chrome/browser/ui/startup/automation_infobar_delegate.h"
 #include "chrome/browser/ui/startup/bad_flags_prompt.h"
@@ -925,21 +924,11 @@ bool InfoBarInternalsHandler::PerformInfoBarActionInternal(
       return true;
     }
     case InfoBarType::kPageInfo: {
-      if (infobars::IsInfoBarMigrated(
-              infobars::InfoBarDelegate::PAGE_INFO_INFOBAR_DELEGATE)) {
-        if (!browser_infobar_manager) {
-          return false;
-        }
-        browser_infobar_manager->Show(
-            active_tab, infobars::InfoBarDelegate::PAGE_INFO_INFOBAR_DELEGATE);
-      } else {
-        infobars::ContentInfoBarManager* infobar_manager =
-            infobars::ContentInfoBarManager::FromWebContents(web_contents);
-        if (!infobar_manager) {
-          return false;
-        }
-        PageInfoInfoBarDelegate::Create(infobar_manager);
+      if (!browser_infobar_manager) {
+        return false;
       }
+      browser_infobar_manager->Show(
+          active_tab, infobars::InfoBarDelegate::PAGE_INFO_INFOBAR_DELEGATE);
       return true;
     }
 #if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC)

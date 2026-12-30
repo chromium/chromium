@@ -35,7 +35,6 @@
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/extensions/installation_error_infobar_delegate.h"
 #include "chrome/browser/ui/omnibox/chrome_omnibox_navigation_observer.h"
-#include "chrome/browser/ui/page_info/page_info_infobar_delegate.h"
 #include "chrome/browser/ui/select_file_policy/chrome_select_file_policy.h"
 #include "chrome/browser/ui/startup/automation_infobar_delegate.h"
 #include "chrome/browser/ui/startup/bad_flags_prompt.h"
@@ -178,7 +177,6 @@ class InfoBarUiTest : public TestInfoBar,
           infobars::kCentralizedInfoBarFramework,
           {{"MigratedAlternateNav", "true"},
            {"MigratedFileAccessDisabled", "true"},
-           {"MigratedPageInfo", "true"},
            {"MigratedKeystonePromotion", "true"},
            {"MigratedThemeInstalled", "true"},
            {"MigratedExtensionDevTools", "true"},
@@ -435,16 +433,10 @@ void InfoBarUiTest::ShowUi(const std::string& name) {
       break;
 
     case IBD::PAGE_INFO_INFOBAR_DELEGATE:
-      if (infobars::IsInfoBarMigrated(
-              infobars::InfoBarDelegate::PAGE_INFO_INFOBAR_DELEGATE)) {
-        auto* browser_infobar_manager =
-            infobars::BrowserInfoBarManager::From(g_browser_process);
-        if (browser_infobar_manager) {
-          browser_infobar_manager->Show(
-              GetTab(), infobars::InfoBarDelegate::PAGE_INFO_INFOBAR_DELEGATE);
-        }
-      } else {
-        PageInfoInfoBarDelegate::Create(GetInfoBarManager());
+      if (auto* browser_infobar_manager =
+              infobars::BrowserInfoBarManager::From(g_browser_process)) {
+        browser_infobar_manager->Show(
+            GetTab(), infobars::InfoBarDelegate::PAGE_INFO_INFOBAR_DELEGATE);
       }
       break;
 

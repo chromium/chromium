@@ -170,9 +170,7 @@ void RegisterInfoBars() {
     browser_infobar_manager->Register(std::move(spec));
   }
 
-  if (IsInfoBarMigrated(InfoBarDelegate::PAGE_INFO_INFOBAR_DELEGATE)) {
-      ChromePageInfoDelegate::RegisterPageInfoInfoBar(browser_infobar_manager);
-  }
+  ChromePageInfoDelegate::RegisterPageInfoInfoBar(browser_infobar_manager);
 
   if (IsInfoBarMigrated(
           InfoBarDelegate::KNOWN_INTERCEPTION_DISCLOSURE_INFOBAR_DELEGATE)) {

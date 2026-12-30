@@ -33,6 +33,7 @@
 #include "base/test/gmock_callback_support.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/metrics/user_action_tester.h"
+#include "base/test/scoped_feature_list.h"
 #include "base/test/simple_test_clock.h"
 #include "base/test/task_environment.h"
 #include "base/test/test_future.h"
@@ -54,7 +55,6 @@
 #include "chrome/browser/hid/hid_chooser_context_factory.h"
 #include "chrome/browser/history/history_service_factory.h"
 #include "chrome/browser/infobars/browser_infobar_manager.h"
-#include "chrome/browser/infobars/infobar_features.h"
 #include "chrome/browser/infobars/infobar_spec.h"
 #include "chrome/browser/permissions/permission_actions_history_factory.h"
 #include "chrome/browser/permissions/permission_decision_auto_blocker_factory.h"
@@ -3336,9 +3336,7 @@ class FakeBrowserWindow {
 
 }  // namespace
 
-class SiteSettingsHandlerInfobarTest
-    : public SiteSettingsHandlerBaseTest,
-      public testing::WithParamInterface<bool> {
+class SiteSettingsHandlerInfobarTest : public SiteSettingsHandlerBaseTest {
  public:
   SiteSettingsHandlerInfobarTest() = default;
   SiteSettingsHandlerInfobarTest(const SiteSettingsHandlerInfobarTest&) =
@@ -3348,31 +3346,19 @@ class SiteSettingsHandlerInfobarTest
   void SetUp() override {
     layout_provider_ = ChromeLayoutProvider::CreateLayoutProvider();
 
-    if (GetParam()) {
-      feature_list_.InitAndEnableFeatureWithParameters(
-          infobars::kCentralizedInfoBarFramework,
-          {{infobars::kMigratedPageInfo.name, "true"}});
-    } else {
-      feature_list_.InitAndDisableFeature(
-          infobars::kCentralizedInfoBarFramework);
-    }
-
     SiteSettingsHandlerBaseTest::SetUp();
 
-    if (infobars::IsInfoBarMigrated(
-            infobars::InfoBarDelegate::PAGE_INFO_INFOBAR_DELEGATE)) {
-      auto* browser_infobar_manager =
-          infobars::BrowserInfoBarManager::From(g_browser_process);
-      if (browser_infobar_manager) {
-        auto spec = infobars::InfoBarSpec::Builder(
-                        infobars::InfoBarDelegate::PAGE_INFO_INFOBAR_DELEGATE)
-                        .SetMessageText(u"Test")
-                        .SetIcon(vector_icons::kSettingsIcon)
-                        .SetScope(infobars::InfoBarScope::kTab)
-                        .Build();
-        browser_infobar_manager->Register(std::move(spec));
-      }
-    }
+    auto* browser_infobar_manager =
+        infobars::BrowserInfoBarManager::From(g_browser_process);
+    ASSERT_NE(browser_infobar_manager, nullptr);
+
+    auto spec = infobars::InfoBarSpec::Builder(
+                    infobars::InfoBarDelegate::PAGE_INFO_INFOBAR_DELEGATE)
+                    .SetMessageText(u"Test")
+                    .SetIcon(vector_icons::kSettingsIcon)
+                    .SetScope(infobars::InfoBarScope::kTab)
+                    .Build();
+    browser_infobar_manager->Register(std::move(spec));
 
     browser1_ = std::make_unique<FakeBrowserWindow>(profile());
     browser2_ = std::make_unique<FakeBrowserWindow>(profile());
@@ -3424,14 +3410,13 @@ class SiteSettingsHandlerInfobarTest
  private:
   std::unique_ptr<views::LayoutProvider> layout_provider_;
   content::RenderViewHostTestEnabler rvh_test_enabler_;
-  base::test::ScopedFeatureList feature_list_;
   std::unique_ptr<FakeBrowserWindow> browser1_;
   std::unique_ptr<FakeBrowserWindow> browser2_;
   raw_ptr<TestingProfile> profile2_ = nullptr;
   std::unique_ptr<FakeBrowserWindow> browser3_;
 };
 
-TEST_P(SiteSettingsHandlerInfobarTest, SettingPermissionsTriggersInfobar) {
+TEST_F(SiteSettingsHandlerInfobarTest, SettingPermissionsTriggersInfobar) {
   // Note all GURLs starting with 'origin' below belong to the same origin.
   //               _____  _______________  ________  ________  ___________
   //   Window 1:  / foo \' origin_anchor \' chrome \' origin \' extension \
@@ -3579,7 +3564,7 @@ TEST_P(SiteSettingsHandlerInfobarTest, SettingPermissionsTriggersInfobar) {
   EXPECT_TRUE(url::IsSameOriginWith(origin, tab_url));
 }
 
-TEST_P(SiteSettingsHandlerInfobarTest,
+TEST_F(SiteSettingsHandlerInfobarTest,
        SettingPermissionsDoesNotTriggerInfobarOnDifferentProfile) {
   // Note all GURLs starting with 'origin' below belong to the same origin.
   //               _______________
@@ -3626,13 +3611,6 @@ TEST_P(SiteSettingsHandlerInfobarTest,
       0u, GetInfoBarManagerForTab(browser3(), 0, &tab_url)->infobars().size());
   EXPECT_TRUE(url::IsSameOriginWith(origin, tab_url));
 }
-
-INSTANTIATE_TEST_SUITE_P(All,
-                         SiteSettingsHandlerInfobarTest,
-                         testing::Bool(),
-                         [](const testing::TestParamInfo<bool>& info) {
-                           return info.param ? "Migrated" : "Legacy";
-                         });
 
 TEST_F(SiteSettingsHandlerTest, BlockAutoplay_SendOnRequest) {
   base::ListValue args;

@@ -87,11 +87,6 @@ BASE_FEATURE_PARAM(bool,
                    &kCentralizedInfoBarFramework,
                    true);
 
-BASE_FEATURE_PARAM(bool,
-                   kMigratedPageInfo,
-                   &kCentralizedInfoBarFramework,
-                   true);
-
 BASE_FEATURE_PARAM(bool, kMigratedPdf, &kCentralizedInfoBarFramework, true);
 
 BASE_FEATURE_PARAM(bool,
@@ -185,8 +180,6 @@ const base::FeatureParam<bool>* GetInfoBarMigrationParam(
       return &kMigratedKnownInterceptionDisclosure;
     case InfoBarDelegate::ENABLE_LINK_CAPTURING_INFOBAR_DELEGATE:
       return &kMigratedLinkCapturing;
-    case InfoBarDelegate::PAGE_INFO_INFOBAR_DELEGATE:
-      return &kMigratedPageInfo;
     case InfoBarDelegate::PDF_INFOBAR_DELEGATE:
       return &kMigratedPdf;
     case InfoBarDelegate::CHROME_FOR_TESTING_INFOBAR_DELEGATE:

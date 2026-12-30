@@ -26,7 +26,6 @@
 #include "chrome/browser/hid/hid_chooser_context.h"
 #include "chrome/browser/hid/hid_chooser_context_factory.h"
 #include "chrome/browser/infobars/browser_infobar_manager.h"
-#include "chrome/browser/infobars/infobar_features.h"
 #include "chrome/browser/media/webrtc/media_stream_device_permissions.h"
 #include "chrome/browser/metrics/ukm_background_recorder_service.h"
 #include "chrome/browser/permissions/origin_keyed_permission_action_service_factory.h"
@@ -49,7 +48,6 @@
 #include "chrome/browser/ui/hats/hats_service.h"
 #include "chrome/browser/ui/hats/hats_service_factory.h"
 #include "chrome/browser/ui/hats/survey_config.h"
-#include "chrome/browser/ui/page_info/page_info_infobar_delegate.h"
 #include "chrome/browser/usb/usb_chooser_context.h"
 #include "chrome/browser/usb/usb_chooser_context_factory.h"
 #include "chrome/common/channel_info.h"
@@ -64,9 +62,7 @@
 #include "components/content_settings/core/common/content_settings.h"
 #include "components/content_settings/core/common/pref_names.h"
 #include "components/google/core/common/google_util.h"
-#include "components/infobars/content/content_infobar_manager.h"
 #include "components/infobars/core/infobar_delegate.h"
-#include "components/infobars/core/infobar_manager.h"
 #include "components/permissions/constants.h"
 #include "components/permissions/contexts/bluetooth_chooser_context.h"
 #include "components/permissions/features.h"
@@ -252,30 +248,16 @@ bool ShowInfobar(content::WebContents* web_contents) {
   if (!web_contents) {
     return false;
   }
-  if (infobars::IsInfoBarMigrated(
-          infobars::InfoBarDelegate::PAGE_INFO_INFOBAR_DELEGATE)) {
-    auto* browser_infobar_manager =
-        infobars::BrowserInfoBarManager::From(g_browser_process);
-    if (!browser_infobar_manager) {
-      return false;
-    }
-    return browser_infobar_manager->Show(
-               web_contents,
-               infobars::InfoBarDelegate::PAGE_INFO_INFOBAR_DELEGATE) !=
-           nullptr;
-  }
 
-  infobars::ContentInfoBarManager* infobar_manager =
-      infobars::ContentInfoBarManager::FromWebContents(web_contents);
-  if (!infobar_manager) {
+  auto* browser_infobar_manager =
+      infobars::BrowserInfoBarManager::From(g_browser_process);
+  if (!browser_infobar_manager) {
     return false;
   }
-  // `PageInfoInfoBarDelegate::Create()` returns void, so compare the infobar
-  // count before and after to detect whether a new infobar was actually added
-  // (e.g., duplicate grants are ignored if one is already showing).
-  const size_t previous_infobar_count = infobar_manager->infobars().size();
-  PageInfoInfoBarDelegate::Create(infobar_manager);
-  return infobar_manager->infobars().size() > previous_infobar_count;
+
+  return browser_infobar_manager->Show(
+             web_contents,
+             infobars::InfoBarDelegate::PAGE_INFO_INFOBAR_DELEGATE) != nullptr;
 }
 #endif
 }  // namespace

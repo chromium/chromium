@@ -34,7 +34,6 @@ TEST_F(InfoBarFeaturesDefaultsTest, FrameworkEnabledByDefault) {
 TEST_F(InfoBarFeaturesDefaultsTest, LaunchedInfoBarsAreMigratedByDefault) {
   constexpr InfoBarDelegate::InfoBarIdentifier kLaunched[] = {
       InfoBarDelegate::INSTALLER_DOWNLOADER_INFOBAR_DELEGATE,
-      InfoBarDelegate::PAGE_INFO_INFOBAR_DELEGATE,
       InfoBarDelegate::PDF_INFOBAR_DELEGATE,
       InfoBarDelegate::CHROME_FOR_TESTING_INFOBAR_DELEGATE,
       InfoBarDelegate::KNOWN_INTERCEPTION_DISCLOSURE_INFOBAR_DELEGATE,

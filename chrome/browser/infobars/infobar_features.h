@@ -33,7 +33,6 @@ BASE_DECLARE_FEATURE_PARAM(bool, kMigratedJsOptimizations);
 BASE_DECLARE_FEATURE_PARAM(bool, kMigratedKeystonePromotion);
 BASE_DECLARE_FEATURE_PARAM(bool, kMigratedKnownInterceptionDisclosure);
 BASE_DECLARE_FEATURE_PARAM(bool, kMigratedLinkCapturing);
-BASE_DECLARE_FEATURE_PARAM(bool, kMigratedPageInfo);
 BASE_DECLARE_FEATURE_PARAM(bool, kMigratedPdf);
 BASE_DECLARE_FEATURE_PARAM(bool, kMigratedChromeForTesting);
 BASE_DECLARE_FEATURE_PARAM(bool, kMigratedOSCryptAsyncAvailability);

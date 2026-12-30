@@ -15,7 +15,6 @@
 #include "chrome/browser/hid/hid_chooser_context.h"
 #include "chrome/browser/hid/hid_chooser_context_factory.h"
 #include "chrome/browser/infobars/browser_infobar_manager.h"
-#include "chrome/browser/infobars/infobar_features.h"
 #include "chrome/browser/page_info/page_info_features.h"
 #include "chrome/browser/permissions/permission_actions_history_factory.h"
 #include "chrome/browser/permissions/permission_decision_auto_blocker_factory.h"
@@ -40,7 +39,7 @@
 #include "chrome/common/url_constants.h"
 #include "components/content_settings/browser/page_specific_content_settings.h"
 #include "components/content_settings/core/common/pref_names.h"
-#include "components/infobars/content/content_infobar_manager.h"
+#include "components/infobars/core/infobar_delegate.h"
 #include "components/permissions/contexts/bluetooth_chooser_context.h"
 #include "components/permissions/object_permission_context_base.h"
 #include "components/permissions/permission_manager.h"
@@ -91,7 +90,6 @@
 #include "chrome/browser/ui/chrome_pages.h"
 #include "chrome/browser/ui/hats/trust_safety_sentiment_service.h"
 #include "chrome/browser/ui/hats/trust_safety_sentiment_service_factory.h"
-#include "chrome/browser/ui/page_info/page_info_infobar_delegate.h"
 #include "chrome/browser/ui/views/site_data/page_specific_site_data_dialog_controller.h"
 #include "chrome/browser/ui/web_applications/app_browser_controller.h"
 #include "chrome/browser/ui/web_applications/web_app_ui_utils.h"
@@ -285,26 +283,15 @@ void ChromePageInfoDelegate::RegisterPageInfoInfoBar(
 }
 
 bool ChromePageInfoDelegate::CreateInfoBarDelegate() {
-  if (infobars::IsInfoBarMigrated(
-          infobars::InfoBarDelegate::PAGE_INFO_INFOBAR_DELEGATE)) {
-    auto* browser_infobar_manager =
-        infobars::BrowserInfoBarManager::From(g_browser_process);
-    if (!browser_infobar_manager) {
-      return false;
-    }
-    return browser_infobar_manager->Show(
-               web_contents_,
-               infobars::InfoBarDelegate::PAGE_INFO_INFOBAR_DELEGATE) !=
-           nullptr;
+  auto* browser_infobar_manager =
+      infobars::BrowserInfoBarManager::From(g_browser_process);
+  if (!browser_infobar_manager) {
+    return false;
   }
 
-  infobars::ContentInfoBarManager* infobar_manager =
-      infobars::ContentInfoBarManager::FromWebContents(web_contents_);
-  if (infobar_manager) {
-    PageInfoInfoBarDelegate::Create(infobar_manager);
-    return true;
-  }
-  return false;
+  return browser_infobar_manager->Show(
+             web_contents_,
+             infobars::InfoBarDelegate::PAGE_INFO_INFOBAR_DELEGATE) != nullptr;
 }
 
 std::unique_ptr<content_settings::CookieControlsController>

@@ -24,7 +24,6 @@
 #include "base/test/scoped_feature_list.h"
 #include "base/time/time.h"
 #include "chrome/browser/infobars/browser_infobar_manager.h"  // nogncheck
-#include "chrome/browser/infobars/infobar_features.h"         // nogncheck
 #include "chrome/browser/search_engines/template_url_service_factory.h"
 #include "chrome/browser/ui/hats/hats_service_factory.h"            // nogncheck
 #include "chrome/browser/ui/hats/mock_hats_service.h"               // nogncheck
@@ -555,27 +554,18 @@ TEST_F(ChromePermissionsClientTest,
 #endif  // BUILDFLAG(ENABLE_EXTENSIONS)
 
 class ChromePermissionsClientReloadInfoBarTest
-    : public ChromePermissionsClientTest,
-      public testing::WithParamInterface<bool> {
+    : public ChromePermissionsClientTest {
  public:
-  ChromePermissionsClientReloadInfoBarTest() {
-    feature_list_.InitAndEnableFeatureWithParameters(
-        infobars::kCentralizedInfoBarFramework,
-        {{infobars::kMigratedPageInfo.name, GetParam() ? "true" : "false"}});
-  }
-
   void SetUp() override {
     ChromePermissionsClientTest::SetUp();
-    if (infobars::IsInfoBarMigrated(
+
+    auto* browser_infobar_manager = infobars::BrowserInfoBarManager::From(
+        TestingBrowserProcess::GetGlobal());
+    ASSERT_NE(browser_infobar_manager, nullptr);
+
+    if (!browser_infobar_manager->IsRegistered(
             infobars::InfoBarDelegate::PAGE_INFO_INFOBAR_DELEGATE)) {
-      auto* browser_infobar_manager = infobars::BrowserInfoBarManager::From(
-          TestingBrowserProcess::GetGlobal());
-      ASSERT_NE(browser_infobar_manager, nullptr);
-      if (!browser_infobar_manager->IsRegistered(
-              infobars::InfoBarDelegate::PAGE_INFO_INFOBAR_DELEGATE)) {
-        ChromePageInfoDelegate::RegisterPageInfoInfoBar(
-            browser_infobar_manager);
-      }
+      ChromePageInfoDelegate::RegisterPageInfoInfoBar(browser_infobar_manager);
     }
   }
 
@@ -597,11 +587,10 @@ class ChromePermissionsClientReloadInfoBarTest
   }
 
  private:
-  base::test::ScopedFeatureList feature_list_;
   ChromeLayoutProvider layout_provider_;
 };
 
-TEST_P(ChromePermissionsClientReloadInfoBarTest,
+TEST_F(ChromePermissionsClientReloadInfoBarTest,
        NonTabWebContentsWithInfoBarManagerShowsReloadInfoBar) {
   NavigateAndCommit(GURL("https://example.com"));
   ASSERT_EQ(tabs::TabInterface::MaybeGetFromContents(web_contents()), nullptr);
@@ -628,7 +617,7 @@ TEST_P(ChromePermissionsClientReloadInfoBarTest,
   histogram_tester.ExpectBucketCount(kPageReloadInfoBarHistogram, false, 1);
 }
 
-TEST_P(ChromePermissionsClientReloadInfoBarTest,
+TEST_F(ChromePermissionsClientReloadInfoBarTest,
        NonTabWebContentsWithoutInfoBarManagerRecordsNotShown) {
   NavigateAndCommit(GURL("https://example.com"));
   ASSERT_EQ(tabs::TabInterface::MaybeGetFromContents(web_contents()), nullptr);
@@ -644,11 +633,4 @@ TEST_P(ChromePermissionsClientReloadInfoBarTest,
   histogram_tester.ExpectUniqueSample(kPageReloadInfoBarHistogram, false, 1);
 }
 
-INSTANTIATE_TEST_SUITE_P(All,
-                         ChromePermissionsClientReloadInfoBarTest,
-                         testing::Bool(),
-                         [](const testing::TestParamInfo<bool>& info) {
-                           return info.param ? "CentralizedInfoBar"
-                                             : "LegacyInfoBar";
-                         });
 #endif  // !BUILDFLAG(IS_ANDROID)

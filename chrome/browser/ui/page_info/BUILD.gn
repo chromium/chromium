@@ -22,7 +22,6 @@ source_set("page_info") {
       "about_this_site_side_panel.h",
       "merchant_trust_side_panel.h",
       "page_info_dialog.h",
-      "page_info_infobar_delegate.h",
     ]
     public_deps += [ "//ui/views" ]
   }
@@ -65,10 +64,7 @@ source_set("impl") {
     deps += [ "//chrome/browser/android:resource_mapper" ]
     sources += [ "chrome_page_info_client.cc" ]
   } else {
-    sources += [
-      "page_info_dialog.cc",
-      "page_info_infobar_delegate.cc",
-    ]
+    sources += [ "page_info_dialog.cc" ]
     deps += [
       "//chrome/browser:certificate_viewer",
       "//chrome/browser/extensions",
@@ -134,7 +130,7 @@ source_set("impl") {
     "//components/content_settings/browser",
     "//components/content_settings/core/common",
     "//components/content_settings/core/common:features",
-    "//components/infobars/content",
+    "//components/infobars/core",
     "//components/page_info/core",
     "//components/permissions",
     "//components/prefs",
@@ -175,6 +171,7 @@ source_set("unit_tests") {
     "//chrome/test/base:testing_browser_process",
     "//components/content_settings/core/browser",
     "//components/infobars/content",
+    "//components/infobars/core",
     "//components/page_info/core",
     "//components/permissions",
     "//components/permissions:permissions_common",

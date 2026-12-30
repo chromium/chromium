@@ -81,7 +81,6 @@ class ConfirmInfoBarCreationAllowlist {
   friend void MaybeShowKnownInterceptionDisclosureDialog(content::WebContents*,
                                                          net::CertStatus);
   friend class OSCryptAsyncAvailabilityInfoBarDelegate;
-  friend class PageInfoInfoBarDelegate;
   friend class StartupLaunchInfoBarManagerImpl;
   friend class ThemeInstalledInfoBarDelegate;
   friend class default_browser::PinInfoBarDelegate;
