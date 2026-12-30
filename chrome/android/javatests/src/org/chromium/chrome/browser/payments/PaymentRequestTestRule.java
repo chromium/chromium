@@ -414,16 +414,22 @@ import java.util.function.Supplier;
         DOMUtils.clickNode(mWebContentsRef.get(), nodeId);
     }
 
-    /** Clicks on an element in the payments UI. */
-    /* package */ void clickAndWait(int resourceId, CallbackHelper helper) throws TimeoutException {
+    private void clickWhenAcceptingInputAndWait(Runnable clickAction, CallbackHelper helper)
+            throws TimeoutException {
         int callCount = helper.getCallCount();
         CriteriaHelper.pollUiThread(
                 () -> {
                     boolean canClick = mUi.isAcceptingUserInput();
-                    if (canClick) mUi.getDialogForTest().findViewById(resourceId).performClick();
+                    if (canClick) clickAction.run();
                     Criteria.checkThat(canClick, Matchers.is(true));
                 });
         helper.waitForCallback(callCount);
+    }
+
+    /** Clicks on an element in the payments UI. */
+    /* package */ void clickAndWait(int resourceId, CallbackHelper helper) throws TimeoutException {
+        clickWhenAcceptingInputAndWait(
+                () -> mUi.getDialogForTest().findViewById(resourceId).performClick(), helper);
     }
 
     /** Clicks on an element in the "Order summary" section of the payments UI. */
@@ -463,12 +469,9 @@ import java.util.function.Supplier;
     /** Clicks on an element in the "Contact Info" section of the payments UI. */
     /* package */ void clickInContactInfoAndWait(final int resourceId, CallbackHelper helper)
             throws TimeoutException {
-        int callCount = helper.getCallCount();
-        ThreadUtils.runOnUiThreadBlocking(
-                () -> {
-                    mUi.getContactDetailsSectionForTest().findViewById(resourceId).performClick();
-                });
-        helper.waitForCallback(callCount);
+        clickWhenAcceptingInputAndWait(
+                () -> mUi.getContactDetailsSectionForTest().findViewById(resourceId).performClick(),
+                helper);
     }
 
     /** Clicks on an element in the editor UI. */

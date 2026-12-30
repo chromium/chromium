@@ -15,6 +15,7 @@ import org.junit.runner.RunWith;
 
 import org.chromium.base.ThreadUtils;
 import org.chromium.base.test.util.Batch;
+import org.chromium.base.test.util.CriteriaHelper;
 import org.chromium.base.test.util.DisableIf;
 import org.chromium.base.test.util.DisabledTest;
 import org.chromium.base.test.util.Feature;
@@ -331,12 +332,15 @@ public class PaymentRequestContactDetailsTest {
     /** Quickly pressing on "cancel" and then "add contact info" should not crash. */
     @Test
     @MediumTest
-    @DisabledTest(message = "crbug.com/40170709")
     @Feature({"Payments"})
     public void testQuickCancelAndAddContactShouldNotCrash() throws TimeoutException {
         mPaymentRequestTestRule.triggerUiAndWait("buy", mPaymentRequestTestRule.getReadyToPay());
         mPaymentRequestTestRule.clickInContactInfoAndWait(
                 R.id.payments_section, mPaymentRequestTestRule.getReadyForInput());
+
+        // Wait for the expand animation to finish, or the cancel click is ignored.
+        CriteriaHelper.pollUiThread(
+                () -> mPaymentRequestTestRule.getPaymentRequestUi().isAcceptingUserInput());
 
         // Quickly press on "cancel" and then "add contact info."
         int callCount = mPaymentRequestTestRule.getDismissed().getCallCount();
