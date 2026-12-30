@@ -4,6 +4,7 @@
 
 package org.chromium.chrome.browser.content_extraction;
 
+import org.jni_zero.JniType;
 import org.jni_zero.NativeMethods;
 
 import org.chromium.base.Callback;
@@ -21,6 +22,8 @@ public class InnerTextBridge {
     @NativeMethods
     public interface Natives {
         void getInnerText(
-                RenderFrameHost webContents, Callback<@Nullable String> innerTextCallback);
+                @JniType("content::RenderFrameHost*") RenderFrameHost webContents,
+                @JniType("base::OnceCallback<void(std::optional<std::string_view>)>")
+                        Callback<@Nullable String> innerTextCallback);
     }
 }

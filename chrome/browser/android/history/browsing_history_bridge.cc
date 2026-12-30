@@ -391,12 +391,8 @@ JNI_BrowsingHistoryBridge_Init(JavaRef<JBrowsingHistoryBridge> obj,
 static void JNI_BrowsingHistoryBridge_GetPageTitleForUrl(
     Profile* profile,
     const GURL& url,
-    JavaRef<JCallback<jstring>> j_callback) {
-  BrowsingHistoryBridge::GetPageTitleForUrl(
-      profile, url,
-      base::BindOnce(
-          &base::android::RunStringCallbackAndroid,
-          jni_zero::ScopedJavaGlobalRef<JCallback<jstring>>(j_callback)));
+    base::OnceCallback<void(const std::string&)> callback) {
+  BrowsingHistoryBridge::GetPageTitleForUrl(profile, url, std::move(callback));
 }
 
 static bool JNI_BrowsingHistoryBridge_IsBrowsingHistoryFilterByDeviceEnabled() {

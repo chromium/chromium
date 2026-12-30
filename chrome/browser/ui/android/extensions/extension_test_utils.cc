@@ -3,11 +3,14 @@
 // found in the LICENSE file.
 
 #include <string>
+#include <utility>
 
 #include "base/android/callback_android.h"
 #include "base/android/jni_string.h"
 #include "base/check.h"
 #include "base/files/file_path.h"
+#include "base/functional/bind.h"
+#include "base/functional/callback.h"
 #include "base/functional/callback_helpers.h"
 #include "chrome/browser/extensions/chrome_test_extension_loader.h"
 #include "chrome/browser/extensions/extension_management.h"
@@ -41,17 +44,17 @@ namespace extensions {
 static void JNI_ExtensionTestUtils_LoadUnpackedExtensionAsync(
     Profile* profile,
     const std::string& root_dir,
-    jni_zero::JavaRef<JCallback<jstring>> callback) {
+    base::OnceCallback<void(const std::string&)> callback) {
   ExtensionManagement::SetAllowUnpackedWithoutDeveloperModeForTesting(true);
   ChromeTestExtensionLoader loader(profile);
   loader.LoadUnpackedExtensionAsync(
       FilePath::FromUTF8Unsafe(root_dir),
       base::BindOnce(
-          [](jni_zero::JavaRef<JCallback<jstring>> callback,
+          [](base::OnceCallback<void(const std::string&)> callback,
              const Extension* extension) {
-            base::android::RunStringCallbackAndroid(callback, extension->id());
+            std::move(callback).Run(extension->id());
           },
-          jni_zero::ScopedJavaGlobalRef<JCallback<jstring>>(callback)));
+          std::move(callback)));
 }
 
 static void

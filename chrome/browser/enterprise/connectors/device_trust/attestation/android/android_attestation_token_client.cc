@@ -18,6 +18,7 @@
 #include "base/threading/scoped_blocking_call.h"
 #include "components/policy/core/common/policy_logger.h"
 #include "crypto/hash.h"
+#include "third_party/jni_zero/default_conversions.h"
 #include "third_party/jni_zero/jni_zero.h"
 
 // Note: The generated JNI headers are from the `attestation/android` target.

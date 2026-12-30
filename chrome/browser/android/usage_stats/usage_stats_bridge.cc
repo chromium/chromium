@@ -4,11 +4,13 @@
 
 #include "chrome/browser/android/usage_stats/usage_stats_bridge.h"
 
+#include <map>
 #include <utility>
 
 #include "base/android/callback_android.h"
-#include "base/android/jni_array.h"
 #include "base/android/jni_string.h"
+#include "base/functional/bind.h"
+#include "base/functional/callback.h"
 #include "base/time/time.h"
 #include "chrome/browser/android/usage_stats/usage_stats_database.h"
 #include "chrome/browser/android/usage_stats/website_event.pb.h"
@@ -17,15 +19,13 @@
 #include "chrome/common/pref_names.h"
 #include "components/history/core/browser/history_service.h"
 #include "components/pref_registry/pref_registry_syncable.h"
+#include "third_party/jni_zero/default_conversions.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "chrome/android/chrome_jni_headers/UsageStatsBridge_jni.h"
 
-using base::android::AppendJavaStringArrayToStringVector;
-using base::android::ToJavaArrayOfStrings;
 using jni_zero::AttachCurrentThread;
 using jni_zero::JavaRef;
-using jni_zero::ScopedJavaLocalRef;
 
 namespace usage_stats {
 
@@ -94,7 +94,7 @@ void UsageStatsBridge::QueryEventsInRange(
 
 void UsageStatsBridge::AddEvents(
     const std::vector<std::string>& serialized_events,
-    JavaRef<JCallback<JBoolean>> j_callback) {
+    base::OnceCallback<void(bool)> callback) {
   // Deserialize events from byte arrays to proto messages.
   std::vector<WebsiteEvent> events;
   events.reserve(serialized_events.size());
@@ -105,103 +105,68 @@ void UsageStatsBridge::AddEvents(
     events.emplace_back(event);
   }
 
-  ScopedJavaGlobalRef<JCallback<JBoolean>> callback(j_callback);
-
   usage_stats_database_->AddEvents(
-      events, base::BindOnce(&UsageStatsBridge::OnUpdateDone,
-                             weak_ptr_factory_.GetWeakPtr(), callback));
+      events,
+      base::BindOnce(&UsageStatsBridge::OnUpdateDone,
+                     weak_ptr_factory_.GetWeakPtr(), std::move(callback)));
 }
 
 void UsageStatsBridge::DeleteAllEvents(
-    JavaRef<JCallback<JBoolean>> j_callback) {
-  ScopedJavaGlobalRef<JCallback<JBoolean>> callback(j_callback);
-
+    base::OnceCallback<void(bool)> callback) {
   usage_stats_database_->DeleteAllEvents(
       base::BindOnce(&UsageStatsBridge::OnUpdateDone,
-                     weak_ptr_factory_.GetWeakPtr(), callback));
+                     weak_ptr_factory_.GetWeakPtr(), std::move(callback)));
 }
 
 void UsageStatsBridge::DeleteEventsInRange(
     const int64_t j_start,
     const int64_t j_end,
-    JavaRef<JCallback<JBoolean>> j_callback) {
-  ScopedJavaGlobalRef<JCallback<JBoolean>> callback(j_callback);
-
+    base::OnceCallback<void(bool)> callback) {
   usage_stats_database_->DeleteEventsInRange(
       base::Time::FromMillisecondsSinceUnixEpoch(j_start),
       base::Time::FromMillisecondsSinceUnixEpoch(j_end),
       base::BindOnce(&UsageStatsBridge::OnUpdateDone,
-                     weak_ptr_factory_.GetWeakPtr(), callback));
+                     weak_ptr_factory_.GetWeakPtr(), std::move(callback)));
 }
 
 void UsageStatsBridge::DeleteEventsWithMatchingDomains(
-    JNIEnv* j_env,
-    JavaRef<JArray<jstring>> j_domains,
-    JavaRef<JCallback<JBoolean>> j_callback) {
-  std::vector<std::string> domains;
-  AppendJavaStringArrayToStringVector(j_env, j_domains, &domains);
-
-  ScopedJavaGlobalRef<JCallback<JBoolean>> callback(j_callback);
-
+    std::vector<std::string>&& domains,
+    base::OnceCallback<void(bool)> callback) {
   usage_stats_database_->DeleteEventsWithMatchingDomains(
-      base::flat_set<std::string>(domains),
+      base::flat_set<std::string>(std::move(domains)),
       base::BindOnce(&UsageStatsBridge::OnUpdateDone,
-                     weak_ptr_factory_.GetWeakPtr(), callback));
+                     weak_ptr_factory_.GetWeakPtr(), std::move(callback)));
 }
 
 void UsageStatsBridge::GetAllSuspensions(
-    JavaRef<JCallback<JArray<jstring>>> j_callback) {
-  ScopedJavaGlobalRef<JCallback<JArray<jstring>>> callback(j_callback);
-
+    base::OnceCallback<void(const std::vector<std::string>&)> callback) {
   usage_stats_database_->GetAllSuspensions(
       base::BindOnce(&UsageStatsBridge::OnGetAllSuspensionsDone,
-                     weak_ptr_factory_.GetWeakPtr(), callback));
+                     weak_ptr_factory_.GetWeakPtr(), std::move(callback)));
 }
 
-void UsageStatsBridge::SetSuspensions(JNIEnv* j_env,
-                                      JavaRef<JArray<jstring>> j_domains,
-                                      JavaRef<JCallback<JBoolean>> j_callback) {
-  std::vector<std::string> domains;
-  AppendJavaStringArrayToStringVector(j_env, j_domains, &domains);
-
-  ScopedJavaGlobalRef<JCallback<JBoolean>> callback(j_callback);
-
+void UsageStatsBridge::SetSuspensions(std::vector<std::string>&& domains,
+                                      base::OnceCallback<void(bool)> callback) {
   usage_stats_database_->SetSuspensions(
-      domains, base::BindOnce(&UsageStatsBridge::OnUpdateDone,
-                              weak_ptr_factory_.GetWeakPtr(), callback));
+      base::flat_set<std::string>(std::move(domains)),
+      base::BindOnce(&UsageStatsBridge::OnUpdateDone,
+                     weak_ptr_factory_.GetWeakPtr(), std::move(callback)));
 }
 
 void UsageStatsBridge::GetAllTokenMappings(
-    JavaRef<JCallback<JMap<jstring, jstring>>> j_callback) {
-  ScopedJavaGlobalRef<JCallback<JMap<jstring, jstring>>> callback(j_callback);
-
+    base::OnceCallback<void(const UsageStatsDatabase::TokenMap&)> callback) {
   usage_stats_database_->GetAllTokenMappings(
       base::BindOnce(&UsageStatsBridge::OnGetAllTokenMappingsDone,
-                     weak_ptr_factory_.GetWeakPtr(), callback));
+                     weak_ptr_factory_.GetWeakPtr(), std::move(callback)));
 }
 
 void UsageStatsBridge::SetTokenMappings(
-    JNIEnv* j_env,
-    JavaRef<JArray<jstring>> j_tokens,
-    JavaRef<JArray<jstring>> j_fqdns,
-    JavaRef<JCallback<JBoolean>> j_callback) {
-  ScopedJavaGlobalRef<JCallback<JBoolean>> callback(j_callback);
-
-  std::vector<std::string> tokens, fqdns;
-  AppendJavaStringArrayToStringVector(j_env, j_tokens, &tokens);
-  AppendJavaStringArrayToStringVector(j_env, j_fqdns, &fqdns);
-
-  CHECK(tokens.size() == fqdns.size(), base::NotFatalUntil::M161);
-
-  // Zip tokens (keys) and FQDNs (values) into a map.
-  UsageStatsDatabase::TokenMap mappings;
-  for (size_t i = 0; i < tokens.size(); i++) {
-    mappings.emplace(tokens[i], fqdns[i]);
-  }
-
+    UsageStatsDatabase::TokenMap&& mappings,
+    base::OnceCallback<void(bool)> callback) {
   usage_stats_database_->SetTokenMappings(
-      mappings, base::BindOnce(&UsageStatsBridge::OnUpdateDone,
-                               weak_ptr_factory_.GetWeakPtr(), callback));
+      std::move(mappings),
+      base::BindOnce(&UsageStatsBridge::OnUpdateDone,
+                     weak_ptr_factory_.GetWeakPtr(), std::move(callback)));
 }
 
 void UsageStatsBridge::OnGetEventsDone(
@@ -235,54 +200,28 @@ void UsageStatsBridge::OnGetEventsDone(
 }
 
 void UsageStatsBridge::OnGetAllSuspensionsDone(
-    ScopedJavaGlobalRef<JCallback<JArray<jstring>>> callback,
+    base::OnceCallback<void(const std::vector<std::string>&)> callback,
     UsageStatsDatabase::Error error,
     std::vector<std::string> suspensions) {
-  JNIEnv* env = AttachCurrentThread();
-
-  ScopedJavaLocalRef<JArray<jstring>> j_suspensions =
-      isSuccess(error) ? ToJavaArrayOfStrings(env, suspensions)
-                       : ToJavaArrayOfStrings(env, std::vector<std::string>());
-
-  base::android::RunObjectCallbackAndroid(callback, j_suspensions);
+  if (!isSuccess(error)) {
+    suspensions.clear();
+  }
+  std::move(callback).Run(suspensions);
 }
 
 void UsageStatsBridge::OnGetAllTokenMappingsDone(
-    ScopedJavaGlobalRef<JCallback<JMap<jstring, jstring>>> callback,
+    base::OnceCallback<void(const UsageStatsDatabase::TokenMap&)> callback,
     UsageStatsDatabase::Error error,
     UsageStatsDatabase::TokenMap mappings) {
-  JNIEnv* env = AttachCurrentThread();
-
   if (!isSuccess(error)) {
-    UsageStatsBridgeJni::createMapAndRunCallback(
-        env, ToJavaArrayOfStrings(env, std::vector<std::string>()),
-        ToJavaArrayOfStrings(env, std::vector<std::string>()), callback);
-    return;
+    mappings.clear();
   }
-
-  // Create separate vectors of keys and values from map for passing over
-  // JNI bridge as String arrays.
-  std::vector<std::string> keys, values;
-  keys.reserve(mappings.size());
-  values.reserve(mappings.size());
-
-  for (auto mapping : mappings) {
-    keys.emplace_back(std::move(mapping.first));
-    values.emplace_back(std::move(mapping.second));
-  }
-
-  ScopedJavaLocalRef<JArray<jstring>> j_keys = ToJavaArrayOfStrings(env, keys);
-  ScopedJavaLocalRef<JArray<jstring>> j_values =
-      ToJavaArrayOfStrings(env, values);
-
-  // Over JNI, reconstruct map from keys and values, and run on given callback.
-  UsageStatsBridgeJni::createMapAndRunCallback(env, j_keys, j_values, callback);
+  std::move(callback).Run(mappings);
 }
 
-void UsageStatsBridge::OnUpdateDone(
-    ScopedJavaGlobalRef<JCallback<JBoolean>> callback,
-    UsageStatsDatabase::Error error) {
-  base::android::RunBooleanCallbackAndroid(callback, isSuccess(error));
+void UsageStatsBridge::OnUpdateDone(base::OnceCallback<void(bool)> callback,
+                                    UsageStatsDatabase::Error error) {
+  std::move(callback).Run(isSuccess(error));
 }
 
 // static
@@ -315,8 +254,7 @@ void UsageStatsBridge::OnHistoryDeletions(
       for (const auto& gurl : urls.value()) {
         domains.push_back(gurl.GetHost());
       }
-      j_this_->onHistoryDeletedForDomains(env,
-                                          ToJavaArrayOfStrings(env, domains));
+      j_this_->onHistoryDeletedForDomains(env, domains);
     } else {
       int64_t startTimeMs = time_range.begin().InMillisecondsSinceUnixEpoch();
       int64_t endTimeMs = time_range.end().InMillisecondsSinceUnixEpoch();

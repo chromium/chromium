@@ -9,8 +9,8 @@
 #include <limits>
 #include <string>
 #include <utility>
+#include <vector>
 
-#include "base/android/jni_array.h"
 #include "base/android/jni_string.h"
 #include "base/functional/bind.h"
 #include "base/uuid.h"
@@ -19,6 +19,7 @@
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/web_contents.h"
 #include "services/metrics/public/cpp/ukm_builders.h"
+#include "third_party/jni_zero/default_conversions.h"
 #include "third_party/jni_zero/jni_zero.h"
 #include "ui/android/color_utils_android.h"
 #include "ui/gfx/android/java_bitmap.h"
@@ -154,15 +155,10 @@ std::set<GURL> ShortcutHelper::GetOriginsWithInstalledWebApksOrTwas() {
   std::set<GURL> installed_origins;
   JNIEnv* env = jni_zero::AttachCurrentThread();
 
-  ScopedJavaLocalRef<JArray<jstring>> j_installed_origins =
+  std::vector<std::string> installed_origins_list =
       ShortcutHelperJni::getOriginsWithInstalledWebApksOrTwas(env);
-
-  if (j_installed_origins) {
-    std::vector<std::string> installed_origins_list;
-    base::android::AppendJavaStringArrayToStringVector(env, j_installed_origins,
-                                                       &installed_origins_list);
-    for (auto& origin : installed_origins_list)
-      installed_origins.emplace(GURL(origin));
+  for (const auto& origin : installed_origins_list) {
+    installed_origins.emplace(GURL(origin));
   }
   return installed_origins;
 }

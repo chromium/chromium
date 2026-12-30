@@ -333,7 +333,7 @@ public class ShortcutHelper {
     }
 
     @CalledByNative
-    static String[] getOriginsWithInstalledWebApksOrTwas() {
+    static @JniType("std::vector<std::string>") String[] getOriginsWithInstalledWebApksOrTwas() {
         Set<String> originSet = WebappRegistry.getInstance().getOriginsWithInstalledApp();
         String[] output = new String[originSet.size()];
         return originSet.toArray(output);

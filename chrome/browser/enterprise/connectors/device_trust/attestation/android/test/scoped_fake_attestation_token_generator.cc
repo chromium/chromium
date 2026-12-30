@@ -9,8 +9,8 @@
 #include <string>
 #include <vector>
 
-#include "base/android/jni_array.h"
 #include "base/android/jni_string.h"
+#include "third_party/jni_zero/default_conversions.h"
 #include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
@@ -25,18 +25,9 @@ ScopedFakeAttestationTokenGenerator::ScopedFakeAttestationTokenGenerator(
     std::optional<std::string> error_message,
     bool return_null_result) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  ScopedJavaLocalRef<JArray<int8_t>> j_token;
-  if (token) {
-    j_token = base::android::ToJavaByteArray(env, *token);
-  }
-  ScopedJavaLocalRef<jstring> j_error_message;
-  if (error_message) {
-    j_error_message =
-        base::android::ConvertUTF8ToJavaString(env, *error_message);
-  }
   ScopedJavaLocalRef<JAttestationTokenGeneratorDelegate> fake_delegate =
       AttestationTokenGeneratorJni::createFakeDelegateForTesting(
-          env, j_token, j_error_message, return_null_result);
+          env, token, error_message, return_null_result);
   previous_delegate_.Reset(
       AttestationTokenGeneratorJni::swapDelegateForTesting(env, fake_delegate));
 }

@@ -52,9 +52,9 @@ class PermissionUpdateRequester implements PermissionCallback {
     @CalledByNative
     static PermissionUpdateRequester create(
             JniRawPtr<NativePermissionUpdateRequester> nativePtr,
-            WebContents webContents,
-            String[] requiredPermissions,
-            String[] optionalPermissions) {
+            @JniType("content::WebContents*") WebContents webContents,
+            @JniType("std::vector<std::string>") String[] requiredPermissions,
+            @JniType("std::vector<std::string>") String[] optionalPermissions) {
         return new PermissionUpdateRequester(
                 nativePtr, webContents, requiredPermissions, optionalPermissions);
     }

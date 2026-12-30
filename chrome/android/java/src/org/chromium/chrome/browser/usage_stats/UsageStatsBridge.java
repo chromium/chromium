@@ -125,38 +125,17 @@ public class UsageStatsBridge {
 
     public void getAllTokenMappings(Callback<Map<String, String>> callback) {
         if (failIfDestroyed(callback, HashMap::new)) return;
-        UsageStatsBridgeJni.get().getAllTokenMappings(mNativeUsageStatsBridge, callback);
+        // Copy into a HashMap because JNI returns an unmodifiable map when empty, and callers
+        // (such as TokenTracker) mutate the returned map.
+        UsageStatsBridgeJni.get()
+                .getAllTokenMappings(
+                        mNativeUsageStatsBridge, map -> callback.onResult(new HashMap<>(map)));
     }
 
     public void setTokenMappings(Map<String, String> mappings, Callback<Boolean> callback) {
         if (failIfDestroyed(callback, () -> false)) return;
 
-        // Split map into separate String arrays of tokens (keys) and FQDNs (values) for passing
-        // over JNI bridge.
-        String[] tokens = new String[mappings.size()];
-        String[] fqdns = new String[mappings.size()];
-
-        int i = 0;
-        for (Map.Entry<String, String> entry : mappings.entrySet()) {
-            tokens[i] = entry.getKey();
-            fqdns[i] = entry.getValue();
-            i++;
-        }
-
-        UsageStatsBridgeJni.get()
-                .setTokenMappings(mNativeUsageStatsBridge, tokens, fqdns, callback);
-    }
-
-    @CalledByNative
-    private static void createMapAndRunCallback(
-            String[] keys, String[] values, Callback<Map<String, String>> callback) {
-        assert keys.length == values.length;
-        Map<String, String> map = new HashMap<>(keys.length);
-        for (int i = 0; i < keys.length; i++) {
-            map.put(keys[i], values[i]);
-        }
-
-        callback.onResult(map);
+        UsageStatsBridgeJni.get().setTokenMappings(mNativeUsageStatsBridge, mappings, callback);
     }
 
     @CalledByNative
@@ -188,8 +167,9 @@ public class UsageStatsBridge {
     }
 
     @CalledByNative
-    private void onHistoryDeletedForDomains(String[] fqdns) {
-        mUsageStatsService.onHistoryDeletedForDomains(new ArrayList<>(Arrays.asList(fqdns)));
+    private void onHistoryDeletedForDomains(
+            @JniType("std::vector<std::string>") List<String> fqdns) {
+        mUsageStatsService.onHistoryDeletedForDomains(fqdns);
     }
 
     @NativeMethods
@@ -209,28 +189,41 @@ public class UsageStatsBridge {
         void addEvents(
                 long nativeUsageStatsBridge,
                 @JniType("std::vector<std::string>") byte[][] events,
-                Callback<Boolean> callback);
+                @JniType("base::OnceCallback<void(bool)>") Callback<Boolean> callback);
 
-        void deleteAllEvents(long nativeUsageStatsBridge, Callback<Boolean> callback);
+        void deleteAllEvents(
+                long nativeUsageStatsBridge,
+                @JniType("base::OnceCallback<void(bool)>") Callback<Boolean> callback);
 
         void deleteEventsInRange(
-                long nativeUsageStatsBridge, long start, long end, Callback<Boolean> callback);
+                long nativeUsageStatsBridge,
+                long start,
+                long end,
+                @JniType("base::OnceCallback<void(bool)>") Callback<Boolean> callback);
 
         void deleteEventsWithMatchingDomains(
-                long nativeUsageStatsBridge, String[] domains, Callback<Boolean> callback);
+                long nativeUsageStatsBridge,
+                @JniType("std::vector<std::string>") String[] domains,
+                @JniType("base::OnceCallback<void(bool)>") Callback<Boolean> callback);
 
-        void getAllSuspensions(long nativeUsageStatsBridge, Callback<String[]> callback);
+        void getAllSuspensions(
+                long nativeUsageStatsBridge,
+                @JniType("base::OnceCallback<void(const std::vector<std::string>&)>")
+                        Callback<String[]> callback);
 
         void setSuspensions(
-                long nativeUsageStatsBridge, String[] domains, Callback<Boolean> callback);
+                long nativeUsageStatsBridge,
+                @JniType("std::vector<std::string>") String[] domains,
+                @JniType("base::OnceCallback<void(bool)>") Callback<Boolean> callback);
 
         void getAllTokenMappings(
-                long nativeUsageStatsBridge, Callback<Map<String, String>> callback);
+                long nativeUsageStatsBridge,
+                @JniType("base::OnceCallback<void(const std::map<std::string, std::string>&)>")
+                        Callback<Map<String, String>> callback);
 
         void setTokenMappings(
                 long nativeUsageStatsBridge,
-                String[] tokens,
-                String[] fqdns,
-                Callback<Boolean> callback);
+                @JniType("std::map<std::string, std::string>") Map<String, String> mappings,
+                @JniType("base::OnceCallback<void(bool)>") Callback<Boolean> callback);
     }
 }

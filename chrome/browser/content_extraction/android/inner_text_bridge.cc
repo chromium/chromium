@@ -2,19 +2,25 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include <memory>
+#include <optional>
+#include <string_view>
+#include <utility>
+
 #include "base/android/callback_android.h"
-#include "base/types/optional_ref.h"
+#include "base/android/jni_string.h"
+#include "base/functional/bind.h"
+#include "base/functional/callback.h"
 #include "components/content_extraction/content/browser/inner_text.h"
 #include "content/public/browser/render_frame_host.h"
+#include "third_party/jni_zero/default_conversions.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "chrome/browser/content_extraction/android/jni_headers/InnerTextBridge_jni.h"
 
-using ::jni_zero::JavaRef;
-
 namespace {
 void OnGotInnerText(
-    base::OnceCallback<void(const base::optional_ref<const std::string>)>
+    base::OnceCallback<void(std::optional<std::string_view>)>
         optional_string_callback,
     std::unique_ptr<content_extraction::InnerTextResult> inner_text) {
   if (!optional_string_callback) {
@@ -22,7 +28,7 @@ void OnGotInnerText(
   }
 
   if (!inner_text) {
-    std::move(optional_string_callback).Run(base::optional_ref<std::string>());
+    std::move(optional_string_callback).Run(std::nullopt);
   } else {
     std::move(optional_string_callback).Run(inner_text->inner_text);
   }
@@ -30,20 +36,12 @@ void OnGotInnerText(
 }  // namespace
 
 static void JNI_InnerTextBridge_GetInnerText(
-    JavaRef<JRenderFrameHost> jrender_frame_host,
-    JavaRef<JCallback<jstring>> jcallback) {
-  CHECK(jcallback);
-  auto* render_frame_host =
-      content::RenderFrameHost::FromJavaRenderFrameHost(jrender_frame_host);
+    content::RenderFrameHost* render_frame_host,
+    base::OnceCallback<void(std::optional<std::string_view>)> callback) {
   if (!render_frame_host) {
-    base::android::RunOptionalStringCallbackAndroid(
-        jcallback, base::optional_ref<std::string>());
+    std::move(callback).Run(std::nullopt);
     return;
   }
-
-  auto callback = base::BindOnce(
-      &base::android::RunOptionalStringCallbackAndroid,
-      jni_zero::ScopedJavaGlobalRef<JCallback<jstring>>(jcallback));
 
   content_extraction::GetInnerText(
       *render_frame_host, std::nullopt,

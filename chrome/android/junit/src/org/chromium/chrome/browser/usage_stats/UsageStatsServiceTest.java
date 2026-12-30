@@ -329,7 +329,7 @@ public class UsageStatsServiceTest {
                 mService.setWebsitesSuspendedAsync(Collections.singletonList("b.com"), true)
                         .isRejected());
         verify(mBridgeNatives, times(1)).deleteAllEvents(eq(1L), any());
-        verify(mBridgeNatives, never()).setTokenMappings(anyLong(), any(), any(), any());
+        verify(mBridgeNatives, never()).setTokenMappings(anyLong(), any(), any());
         verify(mBridgeNatives, never()).setSuspensions(anyLong(), any(), any());
     }
 
@@ -352,7 +352,7 @@ public class UsageStatsServiceTest {
         assertTrue(tokenWrite.isRejected());
         assertTrue(firstSuspend.isRejected());
         assertTrue(secondSuspend.isRejected());
-        verify(mBridgeNatives, times(1)).setTokenMappings(eq(1L), any(), any(), any());
+        verify(mBridgeNatives, times(1)).setTokenMappings(eq(1L), any(), any());
         verify(mBridgeNatives, times(1)).setSuspensions(eq(1L), any(), any());
     }
 }

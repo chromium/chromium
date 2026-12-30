@@ -43,8 +43,8 @@ public class FeedSurfaceScopeDependencyProviderImpl
         public NetworkResponse(
                 boolean success,
                 int statusCode,
-                String[] headerNameAndValues,
-                byte @Nullable [] rawData) {
+                @JniType("std::vector<std::string>") String[] headerNameAndValues,
+                @JniType("std::string") byte[] rawData) {
             this.success = success;
             this.statusCode = statusCode;
             this.headerNameAndValues = headerNameAndValues;

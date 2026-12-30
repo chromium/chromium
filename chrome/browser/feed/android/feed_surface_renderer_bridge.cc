@@ -103,15 +103,12 @@ void FeedSurfaceRendererBridge::StreamUpdate(
 void FeedSurfaceRendererBridge::ReplaceDataStoreEntry(std::string_view key,
                                                       std::string_view data) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  java_ref_->replaceDataStoreEntry(
-      env, base::android::ConvertUTF8ToJavaString(env, key),
-      base::android::ToJavaByteArray(env, base::as_byte_span(data)));
+  java_ref_->replaceDataStoreEntry(env, key, data);
 }
 
 void FeedSurfaceRendererBridge::RemoveDataStoreEntry(std::string_view key) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  java_ref_->removeDataStoreEntry(
-      env, base::android::ConvertUTF8ToJavaString(env, key));
+  java_ref_->removeDataStoreEntry(env, key);
 }
 
 void FeedSurfaceRendererBridge::LoadMore(

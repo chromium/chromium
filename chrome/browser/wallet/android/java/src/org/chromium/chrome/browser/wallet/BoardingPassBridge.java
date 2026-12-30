@@ -14,7 +14,6 @@ import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.content_public.browser.WebContents;
 
-import java.util.Arrays;
 import java.util.List;
 
 /** Provides native methods for java code to call. */
@@ -47,7 +46,7 @@ public class BoardingPassBridge {
                         webContents,
                         boardingPasses -> {
                             if (!promise.isRejected()) {
-                                promise.fulfill(Arrays.asList(boardingPasses));
+                                promise.fulfill(boardingPasses);
                             }
                         });
         return promise;
@@ -59,6 +58,7 @@ public class BoardingPassBridge {
 
         void detectBoardingPass(
                 @JniType("content::WebContents*") @Nullable WebContents webContents,
-                Callback<String[]> callback);
+                @JniType("base::OnceCallback<void(const std::vector<std::string>&)>")
+                        Callback<List<String>> callback);
     }
 }

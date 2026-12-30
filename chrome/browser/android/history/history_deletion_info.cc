@@ -7,8 +7,9 @@
 #include <string>
 #include <vector>
 
-#include "base/android/jni_array.h"
+#include "base/android/jni_string.h"
 #include "components/history/core/browser/history_types.h"
+#include "third_party/jni_zero/default_conversions.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "chrome/browser/history/jni_headers/HistoryDeletionInfo_jni.h"
@@ -24,8 +25,7 @@ ScopedJavaLocalRef<JHistoryDeletionInfo> CreateHistoryDeletionInfo(
   }
 
   return HistoryDeletionInfoJni::create(
-      env, base::android::ToJavaArrayOfStrings(env, deleted_urls),
-      deletion_info->time_range().IsValid(),
+      env, deleted_urls, deletion_info->time_range().IsValid(),
       deletion_info->time_range().IsAllTime());
 }
 

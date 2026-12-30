@@ -244,8 +244,8 @@ public class NotificationSuspender {
         // instead. |origins| must be the same size as |notificationIds|.
         void storeNotificationResources(
                 @JniType("Profile*") @Nullable Profile profile,
-                String[] notificationIds,
-                @Nullable String[] origins,
+                @JniType("std::vector<std::string>") String[] notificationIds,
+                @JniType("std::vector<std::string>") @Nullable String[] origins,
                 @Nullable Bitmap[] resources);
 
         // Displays all suspended notifications for the given |origins|.

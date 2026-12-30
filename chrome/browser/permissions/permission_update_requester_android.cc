@@ -4,9 +4,10 @@
 
 #include "chrome/browser/permissions/permission_update_requester_android.h"
 
-#include "base/android/jni_array.h"
+#include "base/android/jni_string.h"
 #include "components/permissions/android/android_permission_util.h"
 #include "content/public/browser/web_contents.h"
+#include "third_party/jni_zero/default_conversions.h"
 #include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
@@ -20,9 +21,8 @@ PermissionUpdateRequester::PermissionUpdateRequester(
   callback_ = std::move(callback);
   JNIEnv* env = jni_zero::AttachCurrentThread();
   java_object_.Reset(PermissionUpdateRequesterJni::create(
-      env, jni_zero::MakeRaw(this), web_contents->GetJavaWebContents(),
-      base::android::ToJavaArrayOfStrings(env, required_android_permissions),
-      base::android::ToJavaArrayOfStrings(env, optional_android_permissions)));
+      env, jni_zero::MakeRaw(this), web_contents, required_android_permissions,
+      optional_android_permissions));
 }
 
 void PermissionUpdateRequester::RequestPermissions() {

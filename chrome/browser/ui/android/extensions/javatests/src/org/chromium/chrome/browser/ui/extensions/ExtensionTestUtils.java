@@ -435,7 +435,7 @@ public class ExtensionTestUtils {
         void loadUnpackedExtensionAsync(
                 @JniType("Profile*") Profile profile,
                 @JniType("std::string") String rootDir,
-                Callback<String> callback);
+                @JniType("base::OnceCallback<void(const std::string&)>") Callback<String> callback);
 
         void setAllowUnpackedWithoutDeveloperModeForTesting(boolean allow);
 

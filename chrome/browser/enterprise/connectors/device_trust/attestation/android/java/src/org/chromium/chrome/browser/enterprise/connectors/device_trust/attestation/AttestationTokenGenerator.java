@@ -6,6 +6,7 @@ package org.chromium.chrome.browser.enterprise.connectors.device_trust.attestati
 
 import org.jni_zero.CalledByNative;
 import org.jni_zero.CalledByNativeForTesting;
+import org.jni_zero.JniType;
 
 import org.chromium.base.Log;
 import org.chromium.base.ResettersForTesting;
@@ -89,7 +90,9 @@ public class AttestationTokenGenerator {
      */
     @CalledByNativeForTesting
     static AttestationTokenGeneratorDelegate createFakeDelegateForTesting(
-            byte @Nullable [] token, @Nullable String errorMessage, boolean returnNullResult) {
+            @JniType("std::optional<std::vector<uint8_t>>") byte @Nullable [] token,
+            @JniType("std::optional<std::string>") @Nullable String errorMessage,
+            boolean returnNullResult) {
         return new AttestationTokenGeneratorDelegate() {
             // Returning null intentionally violates the @NullMarked contract.
             @SuppressWarnings("NullAway")

@@ -5,6 +5,7 @@
 package org.chromium.chrome.browser.history;
 
 import org.jni_zero.CalledByNative;
+import org.jni_zero.JniType;
 
 import org.chromium.build.annotations.NullMarked;
 
@@ -21,7 +22,9 @@ public class HistoryDeletionInfo {
 
     @CalledByNative
     private static HistoryDeletionInfo create(
-            String[] deletedURLs, boolean isTimeRangeValid, boolean isTimeRangeForAllTime) {
+            @JniType("std::vector<std::string>") String[] deletedURLs,
+            boolean isTimeRangeValid,
+            boolean isTimeRangeForAllTime) {
         return new HistoryDeletionInfo(deletedURLs, isTimeRangeValid, isTimeRangeForAllTime);
     }
 

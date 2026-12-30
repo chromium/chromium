@@ -2,9 +2,10 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include <string>
+#include <utility>
 #include <vector>
 
-#include "base/android/jni_array.h"
 #include "base/android/jni_string.h"
 #include "base/check_op.h"
 #include "base/functional/callback_helpers.h"
@@ -12,6 +13,7 @@
 #include "content/public/browser/browser_thread.h"
 #include "content/public/browser/platform_notification_context.h"
 #include "content/public/browser/storage_partition.h"
+#include "third_party/jni_zero/default_conversions.h"
 #include "third_party/skia/include/core/SkBitmap.h"
 #include "ui/gfx/android/java_bitmap.h"
 #include "ui/gfx/image/image.h"
@@ -19,7 +21,6 @@
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "chrome/android/chrome_jni_headers/NotificationSuspender_jni.h"
 
-using base::android::AppendJavaStringArrayToStringVector;
 using content::BrowserContext;
 using content::NotificationResourceData;
 using content::PlatformNotificationContext;
@@ -67,22 +68,18 @@ PlatformNotificationContext* GetContext(Profile* profile, const GURL& origin) {
 
 // Stores the given |j_resources| to be displayed later again. Note that
 // |j_resources| is expected to have 3 entries (icon, badge, image in that
-// order) for each notification id in |j_notification_ids|. If a notification
-// does not have a particular resource, pass null instead. |j_origins| must be
-// the same size as |j_notification_ids|.
+// order) for each notification id in |id_strings|. If a notification does not
+// have a particular resource, pass null instead. |origin_strings| must be the
+// same size as |id_strings|.
 static void JNI_NotificationSuspender_StoreNotificationResources(
     JNIEnv* env,
     Profile* profile,
-    JavaRef<JArray<jstring>> j_notification_ids,
-    JavaRef<JArray<jstring>> j_origins,
+    std::vector<std::string>&& id_strings,
+    const std::vector<std::string>& origin_strings,
     JavaRef<JArray<JBitmap>> j_resources) {
   CHECK_CURRENTLY_ON(content::BrowserThread::UI, base::NotFatalUntil::M161);
   CHECK(profile, base::NotFatalUntil::M161);
 
-  std::vector<std::string> id_strings;
-  AppendJavaStringArrayToStringVector(env, j_notification_ids, &id_strings);
-  std::vector<std::string> origin_strings;
-  AppendJavaStringArrayToStringVector(env, j_origins, &origin_strings);
   std::vector<blink::NotificationResources> resources =
       ParseResources(env, j_resources);
 
@@ -93,7 +90,7 @@ static void JNI_NotificationSuspender_StoreNotificationResources(
   std::map<PlatformNotificationContext*, std::vector<NotificationResourceData>>
       resources_by_context;
   for (size_t i = 0; i < id_strings.size(); ++i) {
-    GURL origin(std::move(origin_strings[i]));
+    GURL origin(origin_strings[i]);
     if (id_strings[i].empty() || !origin.is_valid() ||
         !origin.SchemeIsHTTPOrHTTPS()) {
       continue;

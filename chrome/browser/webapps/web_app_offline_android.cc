@@ -4,10 +4,10 @@
 
 #include "chrome/browser/webapps/web_app_offline.h"
 
+#include <cstdint>
 #include <string>
 #include <vector>
 
-#include "base/android/jni_array.h"
 #include "base/android/jni_string.h"
 #include "components/grit/components_resources.h"
 #include "components/strings/grit/components_strings.h"
@@ -15,6 +15,7 @@
 #include "components/webapps/browser/web_app_error_page_constants.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/web_contents.h"
+#include "third_party/jni_zero/default_conversions.h"
 #include "third_party/jni_zero/jni_zero.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "url/gurl.h"
@@ -22,24 +23,15 @@
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "chrome/android/chrome_jni_headers/WebApkDataProvider_jni.h"
 
-using jni_zero::ScopedJavaLocalRef;
-
 namespace {
 
 std::vector<std::string> GetOfflinePageInfoJava(
-    const std::vector<int> requested_fields,
+    const std::vector<int32_t>& requested_fields,
     const std::string& url,
     content::BrowserContext* browser_context,
     content::WebContents* web_contents) {
-  JNIEnv* env = jni_zero::AttachCurrentThread();
-  ScopedJavaLocalRef<JArray<jstring>> java_result =
-      WebApkDataProviderJni::getOfflinePageInfo(
-          env, base::android::ToJavaIntArray(env, requested_fields), url,
-          web_contents->GetJavaWebContents());
-  std::vector<std::string> resource_strings;
-  base::android::AppendJavaStringArrayToStringVector(env, java_result,
-                                                     &resource_strings);
-  return resource_strings;
+  return WebApkDataProviderJni::getOfflinePageInfo(
+      jni_zero::AttachCurrentThread(), requested_fields, url, web_contents);
 }
 
 }  // namespace
@@ -51,7 +43,7 @@ content::mojom::AlternativeErrorPageOverrideInfoPtr GetOfflinePageInfo(
     content::RenderFrameHost* render_frame_host,
     content::BrowserContext* browser_context) {
   using webapps::WebApkDetailsForDefaultOfflinePage;
-  const std::vector<int> fields = {
+  const std::vector<int32_t> fields = {
       (int)WebApkDetailsForDefaultOfflinePage::SHORT_NAME,
       (int)WebApkDetailsForDefaultOfflinePage::ICON};
   const std::vector<std::string> resource_strings = GetOfflinePageInfoJava(

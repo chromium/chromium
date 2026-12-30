@@ -11,7 +11,6 @@ import org.chromium.base.Callback;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.chrome.browser.profiles.Profile;
 
-import java.util.Arrays;
 import java.util.List;
 
 /** This class is a shim that wraps the JNI interface to the C++-side ShareHistory object. */
@@ -26,17 +25,7 @@ public class ShareRankingBridge {
             boolean persist,
             Callback<List<String>> onDone) {
         assert profile != null;
-        ShareRankingBridgeJni.get()
-                .rank(
-                        profile,
-                        type,
-                        available,
-                        fold,
-                        length,
-                        persist,
-                        result -> {
-                            onDone.onResult(Arrays.asList(result));
-                        });
+        ShareRankingBridgeJni.get().rank(profile, type, available, fold, length, persist, onDone);
     }
 
     @NativeMethods
@@ -48,6 +37,7 @@ public class ShareRankingBridge {
                 int fold,
                 int length,
                 boolean persist,
-                Callback<String[]> onDone);
+                @JniType("base::OnceCallback<void(const std::vector<std::string>&)>")
+                        Callback<List<String>> onDone);
     }
 }

@@ -88,7 +88,8 @@ public class FeedSurfaceRendererBridge {
     }
 
     @CalledByNative
-    private void replaceDataStoreEntry(String key, byte[] data) {
+    private void replaceDataStoreEntry(
+            @JniType("std::string_view") String key, @JniType("std::string_view") byte[] data) {
         if (mRenderer == null) {
             return;
         }
@@ -96,7 +97,7 @@ public class FeedSurfaceRendererBridge {
     }
 
     @CalledByNative
-    private void removeDataStoreEntry(String key) {
+    private void removeDataStoreEntry(@JniType("std::string_view") String key) {
         if (mRenderer == null) {
             return;
         }

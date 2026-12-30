@@ -15,6 +15,7 @@ import android.util.Pair;
 import androidx.annotation.VisibleForTesting;
 
 import org.jni_zero.CalledByNative;
+import org.jni_zero.JniType;
 
 import org.chromium.base.Callback;
 import org.chromium.base.ContextUtils;
@@ -460,7 +461,7 @@ public class WebappRegistry {
 
     /** Returns an array of all origins that have an installed WebAPK. */
     @CalledByNative
-    private static String[] getOriginsWithWebApkAsArray() {
+    private static @JniType("std::vector<std::string>") String[] getOriginsWithWebApkAsArray() {
         Set<String> origins = WebappRegistry.getInstance().getOriginsWithWebApk();
         String[] originsArray = new String[origins.size()];
         return origins.toArray(originsArray);
@@ -617,7 +618,8 @@ public class WebappRegistry {
 
     /** Returns an array of all origins that have a WebAPK or TWA installed. */
     @CalledByNative
-    public static String[] getOriginsWithInstalledAppAsArray() {
+    public static @JniType("std::vector<std::string>") String[]
+            getOriginsWithInstalledAppAsArray() {
         Set<String> origins = WebappRegistry.getInstance().getOriginsWithInstalledApp();
         String[] originsArray = new String[origins.size()];
         return origins.toArray(originsArray);

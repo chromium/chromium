@@ -4,15 +4,14 @@
 
 #include "chrome/browser/android/webapps/webapp_registry.h"
 
-#include "base/android/jni_array.h"
+#include "base/android/jni_string.h"
 #include "base/logging.h"
 #include "chrome/browser/android/browsing_data/url_filter_bridge.h"
+#include "third_party/jni_zero/default_conversions.h"
 #include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "chrome/android/chrome_jni_headers/WebappRegistry_jni.h"
-
-using jni_zero::ScopedJavaLocalRef;
 
 void WebappRegistry::UnregisterWebappsForUrls(
     const base::RepeatingCallback<bool(const GURL&)>& url_filter) {
@@ -33,27 +32,13 @@ void WebappRegistry::ClearWebappHistoryForUrls(
 }
 
 std::vector<std::string> WebappRegistry::GetOriginsWithWebApk() {
-  JNIEnv* env = jni_zero::AttachCurrentThread();
-
-  ScopedJavaLocalRef<JArray<jstring>> java_result =
-      WebappRegistryJni::getOriginsWithWebApkAsArray(env);
-
-  std::vector<std::string> origins;
-  base::android::AppendJavaStringArrayToStringVector(env, java_result,
-                                                     &origins);
-  return origins;
+  return WebappRegistryJni::getOriginsWithWebApkAsArray(
+      jni_zero::AttachCurrentThread());
 }
 
 std::vector<std::string> WebappRegistry::GetOriginsWithInstalledApp() {
-  JNIEnv* env = jni_zero::AttachCurrentThread();
-
-  ScopedJavaLocalRef<JArray<jstring>> java_result =
-      WebappRegistryJni::getOriginsWithInstalledAppAsArray(env);
-
-  std::vector<std::string> origins;
-  base::android::AppendJavaStringArrayToStringVector(env, java_result,
-                                                     &origins);
-  return origins;
+  return WebappRegistryJni::getOriginsWithInstalledAppAsArray(
+      jni_zero::AttachCurrentThread());
 }
 
 DEFINE_JNI(WebappRegistry)

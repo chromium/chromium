@@ -9,6 +9,7 @@
 
 #include "base/containers/span.h"
 #include "base/containers/to_vector.h"
+#include "base/functional/callback.h"
 #include "base/functional/callback_helpers.h"
 #include "base/i18n/language_tag.h"
 #include "base/numerics/safe_conversions.h"
@@ -26,15 +27,13 @@
 
 #if BUILDFLAG(IS_ANDROID)
 #include "base/android/callback_android.h"
-#include "base/android/jni_array.h"
 #include "base/android/jni_string.h"
 #include "base/i18n/android_locale.h"
+#include "third_party/jni_zero/default_conversions.h"
 #include "third_party/jni_zero/jni_zero.h"
 
 // Must come after other includes, because FromJniType() uses Profile.
 #include "chrome/browser/share/jni_headers/ShareRankingBridge_jni.h"
-
-using jni_zero::JavaRef;
 #else
 #include "base/i18n/tag_converters.h"
 #endif
@@ -223,11 +222,9 @@ std::vector<std::string> MaybeUpdateRankingFromHistory(
 
 #if BUILDFLAG(IS_ANDROID)
 void RunJniRankCallback(
-    jni_zero::ScopedJavaGlobalRef<JCallback<JArray<jstring>>> callback,
+    base::OnceCallback<void(const std::vector<std::string>&)> callback,
     std::optional<ShareRanking::Ranking> ranking) {
-  auto result = base::android::ToJavaArrayOfStrings(
-      jni_zero::AttachCurrentThread(), ranking.value());
-  base::android::RunObjectCallbackAndroid(callback, result);
+  std::move(callback).Run(ranking.value());
 }
 #endif
 
@@ -568,9 +565,7 @@ static void JNI_ShareRankingBridge_Rank(
     int32_t jfold,
     int32_t jlength,
     bool jpersist,
-    JavaRef<JCallback<JArray<jstring>>> jcallback) {
-  jni_zero::ScopedJavaGlobalRef<JCallback<JArray<jstring>>> callback(jcallback);
-
+    base::OnceCallback<void(const std::vector<std::string>&)> callback) {
   if (profile->IsOffTheRecord()) {
     // For incognito/guest profiles, we use the source ranking from the parent
     // normal profile but never write anything back to that profile, meaning the

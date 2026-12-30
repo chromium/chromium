@@ -134,8 +134,10 @@ public class WebApkDataProvider {
     }
 
     @CalledByNative
-    public static String @Nullable [] getOfflinePageInfo(
-            int[] fields, @JniType("std::string") String url, WebContents webContents) {
+    public static @JniType("std::vector<std::string>") String @Nullable [] getOfflinePageInfo(
+            @JniType("std::vector<int32_t>") int[] fields,
+            @JniType("std::string") String url,
+            @JniType("content::WebContents*") WebContents webContents) {
         OfflineData offlineData = null;
         TwaOfflineDataProvider twaProvider =
                 TwaOfflineDataProvider.from(TabUtils.fromWebContents(webContents));

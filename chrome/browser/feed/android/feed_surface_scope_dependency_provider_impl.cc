@@ -43,9 +43,7 @@ jni_zero::ScopedJavaLocalRef<
 ToJava(JNIEnv* env, const NetworkResponse& response) {
   return FeedSurfaceScopeDependencyProviderImpl_NetworkResponseJni::New(
       env, response.status_code == 200, response.status_code,
-      base::android::ToJavaArrayOfStrings(
-          env, response.response_header_names_and_values),
-      base::android::ToJavaByteArray(env, response.response_bytes));
+      response.response_header_names_and_values, response.response_bytes);
 }
 
 void OnFetchResourceFinished(

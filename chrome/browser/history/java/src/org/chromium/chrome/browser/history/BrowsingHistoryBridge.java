@@ -351,7 +351,7 @@ public class BrowsingHistoryBridge implements HistoryProvider {
         void getPageTitleForUrl(
                 @JniType("Profile*") Profile profile,
                 @JniType("GURL") GURL url,
-                Callback<String> callback);
+                @JniType("base::OnceCallback<void(const std::string&)>") Callback<String> callback);
 
         void addPageToHistoryForTesting( // IN-TEST
                 @JniType("Profile*") Profile profile,
