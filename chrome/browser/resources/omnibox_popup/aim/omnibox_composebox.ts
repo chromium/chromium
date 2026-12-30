@@ -157,16 +157,11 @@ export class OmniboxComposeboxElement extends ComposeboxEmbedderMixin
   // Voice search animation is disabled outside of voice coherence.
   override accessor disableVoiceSearchAnimation: boolean =
       !loadTimeData.getBoolean('voiceSearchCoherenceComposeboxesEnabled');
+  // When true, this element paints the popup's background, rounded corners and
+  // drop shadow instead of the Views frame.
+  accessor webuiShadowEnabled: boolean = false;
   protected accessor expanding_: boolean = true;
-  private accessor askGComposeboxLensChipEnabled_: boolean =
-      getLoadTimeBoolean('askGComposeboxLensChipEnabled', false);
   protected accessor isLensSearchChipShown_: boolean = false;
-  private accessor isContentSharingEnabled_: boolean = false;
-  private accessor isLensSearchEligible_: boolean = false;
-  private accessor askGComposeboxPlaceholderEnabled_: boolean =
-      getLoadTimeBoolean('askGComposeboxPlaceholderEnabled', false);
-  private accessor baseSearchboxLayoutMode_: string =
-      loadTimeData.getString('searchboxLayoutMode');
   protected accessor isAimButtonShown_: boolean = false;
   protected accessor showAimButtonExitIcon_: boolean =
       getLoadTimeBoolean('composeboxPersistentAimButtonWithX', false);
@@ -177,21 +172,21 @@ export class OmniboxComposeboxElement extends ComposeboxEmbedderMixin
       loadTimeData.getBoolean('energyEffectEnabled');
   // Set while the voice search permission prompt is showing.
   protected accessor hasPermissionPrompt_: boolean = false;
-  // When true, this element paints the popup's background, rounded corners and
-  // drop shadow instead of the Views frame.
-  accessor webuiShadowEnabled: boolean = false;
   protected accessor isGoogleChromeBranded_: boolean =
       loadTimeData.getBoolean('isGoogleChromeBranded');
+  private accessor askGComposeboxLensChipEnabled_: boolean =
+      getLoadTimeBoolean('askGComposeboxLensChipEnabled', false);
+  private accessor isContentSharingEnabled_: boolean = false;
+  private accessor isLensSearchEligible_: boolean = false;
+  private accessor askGComposeboxPlaceholderEnabled_: boolean =
+      getLoadTimeBoolean('askGComposeboxPlaceholderEnabled', false);
+  private accessor baseSearchboxLayoutMode_: string =
+      loadTimeData.getString('searchboxLayoutMode');
   private accessor webuiContextMenuEnabled_: boolean =
       getLoadTimeBoolean('webuiContextMenuEnabled', false);
+
   private readonly menuExpander_: ContextMenuExpander =
       new ContextMenuExpander();
-
-  protected onLensSearchClick_(e: Event) {
-    e.stopPropagation();
-    this.getSearchboxHandler().openLensSearch();
-  }
-
   // Reset Lens search eligibility when the popup is hidden. This prevents the
   // cached WebUI from briefly flashing the Lens chip from a previous eligible
   // page when the popup is reopened on an ineligible page (e.g. NTP).
@@ -359,6 +354,11 @@ export class OmniboxComposeboxElement extends ComposeboxEmbedderMixin
       this.shouldAnimateContextualSuggestions_ = false;
       this.animateContextualSuggestions_();
     }
+  }
+
+  protected onLensSearchClick_(e: Event) {
+    e.stopPropagation();
+    this.getSearchboxHandler().openLensSearch();
   }
 
   /**

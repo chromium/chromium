@@ -98,12 +98,6 @@ export class NtpComposeboxElement extends ComposeboxEmbedderMixin
   accessor glifAnimationState: GlifAnimationState =
       GlifAnimationState.INELIGIBLE;
   accessor focused: boolean = true;
-  private readonly searchboxCallbackRouter_: SearchboxPageCallbackRouter;
-  private readonly pageHandler_: PageHandlerRemote;
-  private readonly searchboxHandler_: SearchboxPageHandlerRemote;
-  private readonly eventTracker_: EventTracker = new EventTracker();
-  private readonly outsideClickEnabled_: boolean =
-      getLoadTimeBoolean('composeboxRealboxOutsideClick', false);
   protected accessor expanding_: boolean = true;
   protected accessor shouldRemainFolded_: boolean = true;
   protected accessor hasContextRow_: boolean = false;
@@ -112,44 +106,12 @@ export class NtpComposeboxElement extends ComposeboxEmbedderMixin
   protected accessor showAimButtonExitIcon_: boolean =
       getLoadTimeBoolean('composeboxPersistentAimButtonWithX', false);
 
-  override get keepMenuOpenOnTabSelect(): boolean {
-    return getLoadTimeBoolean('keepMenuOpenOnTabSelectForRealbox', false);
-  }
-
-  override getPageHandler(): PageHandlerRemote {
-    return this.pageHandler_;
-  }
-
-  override getSearchboxHandler(): SearchboxPageHandlerRemote {
-    return this.searchboxHandler_;
-  }
-
-  override getSearchboxCallbackRouter(): SearchboxPageCallbackRouter {
-    return this.searchboxCallbackRouter_;
-  }
-
-  override getActiveElement(): Element|null {
-    return this.shadowRoot?.activeElement || null;
-  }
-
-  override getInputElement(): ComposeboxInputElement {
-    return this.$.composeboxInput;
-  }
-
-  override getDropdownElement(): ComposeboxDropdownElement {
-    return this.$.matches;
-  }
-
-  override getContextEntrypointElement(): ContextualEntrypointAndMenuElement|
-      null {
-    return this.shadowRoot?.querySelector<ContextualEntrypointAndMenuElement>(
-               '#contextEntrypoint') ||
-        null;
-  }
-
-  override getFileInputsElement(): ComposeboxFileInputsElement|null {
-    return this.shouldDisableFileInputs() ? null : this.$.fileInputs;
-  }
+  private readonly searchboxCallbackRouter_: SearchboxPageCallbackRouter;
+  private readonly pageHandler_: PageHandlerRemote;
+  private readonly searchboxHandler_: SearchboxPageHandlerRemote;
+  private readonly eventTracker_: EventTracker = new EventTracker();
+  private readonly outsideClickEnabled_: boolean =
+      getLoadTimeBoolean('composeboxRealboxOutsideClick', false);
 
   constructor() {
     super();
@@ -192,6 +154,45 @@ export class NtpComposeboxElement extends ComposeboxEmbedderMixin
         !this.submitting && (this.showZps || this.input)) {
       this.queryAutocomplete(/* clearMatches= */ false);
     }
+  }
+
+  override get keepMenuOpenOnTabSelect(): boolean {
+    return getLoadTimeBoolean('keepMenuOpenOnTabSelectForRealbox', false);
+  }
+
+  override getPageHandler(): PageHandlerRemote {
+    return this.pageHandler_;
+  }
+
+  override getSearchboxHandler(): SearchboxPageHandlerRemote {
+    return this.searchboxHandler_;
+  }
+
+  override getSearchboxCallbackRouter(): SearchboxPageCallbackRouter {
+    return this.searchboxCallbackRouter_;
+  }
+
+  override getActiveElement(): Element|null {
+    return this.shadowRoot?.activeElement || null;
+  }
+
+  override getInputElement(): ComposeboxInputElement {
+    return this.$.composeboxInput;
+  }
+
+  override getDropdownElement(): ComposeboxDropdownElement {
+    return this.$.matches;
+  }
+
+  override getContextEntrypointElement(): ContextualEntrypointAndMenuElement|
+      null {
+    return this.shadowRoot?.querySelector<ContextualEntrypointAndMenuElement>(
+               '#contextEntrypoint') ||
+        null;
+  }
+
+  override getFileInputsElement(): ComposeboxFileInputsElement|null {
+    return this.shouldDisableFileInputs() ? null : this.$.fileInputs;
   }
 
   private computeShouldRemainFolded_(): boolean {

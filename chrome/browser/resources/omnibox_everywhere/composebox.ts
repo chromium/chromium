@@ -122,6 +122,127 @@ export class OmniboxEverywhereComposeboxElement extends
   // submission so subsequent invocations start fresh.
   override accessor clearAllInputsWhenSubmittingQuery: boolean = true;
 
+  private wasScreenshotMenuOpenOnPointerDown_: boolean = false;
+  private screenshotPointerupAbortController_: AbortController|null = null;
+  private screenshotPointerupTimeoutId_: number|null = null;
+  private readonly pageHandler_: PageHandlerRemote;
+  private readonly searchboxCallbackRouter_: SearchboxPageCallbackRouter;
+  private readonly searchboxHandler_: SearchboxPageHandlerRemote;
+  private glowAnimationRafId_: number|null = null;
+  private glowAnimationTimeoutId_: number|null = null;
+  private readonly onVisibilityChange_ = () => {
+    if (document.hidden && this.omniboxEverywhereUnboundedEnabled) {
+      this.closeContextMenu_();
+      this.closeScreenshotMenu_();
+      this.showDropdown = this.computeShowDropdown();
+    }
+  };
+  private readonly hoverSuppressor_ = new PostMenuHoverSuppressor(this);
+
+  constructor() {
+    super();
+    this.pageHandler_ = ComposeboxProxyImpl.getInstance().handler;
+    this.searchboxCallbackRouter_ =
+        ComposeboxProxyImpl.getInstance().searchboxCallbackRouter;
+    this.searchboxHandler_ = ComposeboxProxyImpl.getInstance().searchboxHandler;
+  }
+
+  override connectedCallback() {
+    super.connectedCallback();
+    document.addEventListener('visibilitychange', this.onVisibilityChange_);
+    if (!this.isPendingContextUpload) {
+      this.playGlowAnimation();
+      this.refreshTabSuggestions(/*forceRefresh=*/ true);
+      // Because Omnibox Everywhere sets `searchbox-next-enabled`, the mixin's
+      // default `queryZpsOnLoad` in connectedCallback is bypassed. Explicitly
+      // query autocomplete here to populate zero-prefix suggestions when
+      // opening or re-opening Composebox with an empty query.
+      this.queryAutocomplete(/* clearMatches= */ true);
+    }
+    this.searchboxListenerIds.push(
+        this.getSearchboxCallbackRouter().onScreenshotMenuClosed.addListener(
+            () => {
+              this.isScreenshotMenuOpen = false;
+            }));
+  }
+
+  override disconnectedCallback() {
+    super.disconnectedCallback();
+    this.clearScreenshotPointerupListener_();
+    document.removeEventListener('visibilitychange', this.onVisibilityChange_);
+    if (this.omniboxEverywhereUnboundedEnabled) {
+      this.closeContextMenu_();
+      this.closeScreenshotMenu_();
+    } else {
+      this.isContextMenuOpen = false;
+      this.isScreenshotMenuOpen = false;
+    }
+    this.hoverSuppressor_.clear();
+    this.cancelGlowAnimation_();
+  }
+
+  override willUpdate(changedProperties: PropertyValues<this>) {
+    super.willUpdate(changedProperties);
+
+    if (changedProperties.has('omniboxEverywhereUnboundedEnabled')) {
+      this.unboundedMenuEnabled = this.omniboxEverywhereUnboundedEnabled;
+      this.showMenuOnClick = this.omniboxEverywhereUnboundedEnabled;
+    }
+
+    // `playGlowAnimation()` flushes its own state transitions synchronously
+    // before scheduling `glowAnimationRafId_` / `glowAnimationTimeoutId_`, so
+    // any `animationState` change observed here (including a synchronous
+    // same-turn toggle back to the prior state) is an external transition.
+    if (this.hasUpdated && changedProperties.has('animationState')) {
+      this.cancelGlowAnimation_();
+    }
+
+    if (changedProperties.has('inputState')) {
+      const inToolMode = this.inputState?.activeTool !== ToolMode.kUnspecified;
+      this.applyContextButtonBackground = !inToolMode;
+    }
+    if (this.omniboxEverywhereUnboundedEnabled &&
+        ((changedProperties.get('isContextMenuOpen') &&
+          !this.isContextMenuOpen) ||
+         (changedProperties.get('isScreenshotMenuOpen') &&
+          !this.isScreenshotMenuOpen))) {
+      this.hoverSuppressor_.activate();
+    }
+
+    if (changedProperties.has('isPendingContextUpload')) {
+      if (this.isPendingContextUpload) {
+        this.showDropdown = false;
+        this.result = null;
+      } else {
+        this.showDropdown = this.computeShowDropdown();
+      }
+    }
+  }
+
+  override firstUpdated(changedProperties: PropertyValues<this>) {
+    super.firstUpdated(changedProperties);
+    this.focusInput();
+    const lensButton =
+        this.shadowRoot?.querySelector<HTMLElement>('#lensSearchButton');
+    if (lensButton) {
+      this.registerHelpBubble(
+          'kOmniboxEverywhereLensButtonElementId', lensButton, {
+            onHelpBubbleShown: () => {
+              this.isLensHelpBubbleShowing = true;
+            },
+            onHelpBubbleHidden: () => {
+              this.isLensHelpBubbleShowing = false;
+            },
+          });
+    }
+    installContextMenuToggleCloseListeners(
+        this.shadowRoot, () => this.omniboxEverywhereUnboundedEnabled, () => {
+          return this.getContextEntrypointElement() as
+              ContextualEntrypointAndMenuElement |
+              null;
+        }, () => this.isContextMenuOpen, () => this.closeContextMenu_());
+  }
+
   override onVoiceSearchButtonClick() {
     this.dispatchEvent(
         new Event('open-voice-search', {bubbles: true, composed: true}));
@@ -133,10 +254,6 @@ export class OmniboxEverywhereComposeboxElement extends
     super.onInputFocusin();
     this.fire('text-input-focused');
   }
-
-  private wasScreenshotMenuOpenOnPointerDown_: boolean = false;
-  private screenshotPointerupAbortController_: AbortController|null = null;
-  private screenshotPointerupTimeoutId_: number|null = null;
 
   private clearScreenshotPointerupListener_() {
     this.screenshotPointerupAbortController_?.abort();
@@ -304,11 +421,7 @@ export class OmniboxEverywhereComposeboxElement extends
                '#screenshotMenu') ||
         null;
   }
-  private readonly pageHandler_: PageHandlerRemote;
-  private readonly searchboxCallbackRouter_: SearchboxPageCallbackRouter;
-  private readonly searchboxHandler_: SearchboxPageHandlerRemote;
-  private glowAnimationRafId_: number|null = null;
-  private glowAnimationTimeoutId_: number|null = null;
+
   private closeContextMenu_() {
     (this.getContextEntrypointElement() as ContextualEntrypointAndMenuElement |
      null)
@@ -350,119 +463,6 @@ export class OmniboxEverywhereComposeboxElement extends
       this.closeContextMenu_();
     }
     await super.onOpenDriveUpload();
-  }
-
-  private readonly onVisibilityChange_ = () => {
-    if (document.hidden && this.omniboxEverywhereUnboundedEnabled) {
-      this.closeContextMenu_();
-      this.closeScreenshotMenu_();
-      this.showDropdown = this.computeShowDropdown();
-    }
-  };
-  private readonly hoverSuppressor_ = new PostMenuHoverSuppressor(this);
-
-  constructor() {
-    super();
-    this.pageHandler_ = ComposeboxProxyImpl.getInstance().handler;
-    this.searchboxCallbackRouter_ =
-        ComposeboxProxyImpl.getInstance().searchboxCallbackRouter;
-    this.searchboxHandler_ = ComposeboxProxyImpl.getInstance().searchboxHandler;
-  }
-
-  override connectedCallback() {
-    super.connectedCallback();
-    document.addEventListener('visibilitychange', this.onVisibilityChange_);
-    if (!this.isPendingContextUpload) {
-      this.playGlowAnimation();
-      this.refreshTabSuggestions(/*forceRefresh=*/ true);
-      // Because Omnibox Everywhere sets `searchbox-next-enabled`, the mixin's
-      // default `queryZpsOnLoad` in connectedCallback is bypassed. Explicitly
-      // query autocomplete here to populate zero-prefix suggestions when
-      // opening or re-opening Composebox with an empty query.
-      this.queryAutocomplete(/* clearMatches= */ true);
-    }
-    this.searchboxListenerIds.push(
-        this.getSearchboxCallbackRouter().onScreenshotMenuClosed.addListener(
-            () => {
-              this.isScreenshotMenuOpen = false;
-            }));
-  }
-
-  override disconnectedCallback() {
-    super.disconnectedCallback();
-    this.clearScreenshotPointerupListener_();
-    document.removeEventListener('visibilitychange', this.onVisibilityChange_);
-    if (this.omniboxEverywhereUnboundedEnabled) {
-      this.closeContextMenu_();
-      this.closeScreenshotMenu_();
-    } else {
-      this.isContextMenuOpen = false;
-      this.isScreenshotMenuOpen = false;
-    }
-    this.hoverSuppressor_.clear();
-    this.cancelGlowAnimation_();
-  }
-
-  override willUpdate(changedProperties: PropertyValues<this>) {
-    super.willUpdate(changedProperties);
-
-    if (changedProperties.has('omniboxEverywhereUnboundedEnabled')) {
-      this.unboundedMenuEnabled = this.omniboxEverywhereUnboundedEnabled;
-      this.showMenuOnClick = this.omniboxEverywhereUnboundedEnabled;
-    }
-
-    // `playGlowAnimation()` flushes its own state transitions synchronously
-    // before scheduling `glowAnimationRafId_` / `glowAnimationTimeoutId_`, so
-    // any `animationState` change observed here (including a synchronous
-    // same-turn toggle back to the prior state) is an external transition.
-    if (this.hasUpdated && changedProperties.has('animationState')) {
-      this.cancelGlowAnimation_();
-    }
-
-    if (changedProperties.has('inputState')) {
-      const inToolMode = this.inputState?.activeTool !== ToolMode.kUnspecified;
-      this.applyContextButtonBackground = !inToolMode;
-    }
-    if (this.omniboxEverywhereUnboundedEnabled &&
-        ((changedProperties.get('isContextMenuOpen') &&
-          !this.isContextMenuOpen) ||
-         (changedProperties.get('isScreenshotMenuOpen') &&
-          !this.isScreenshotMenuOpen))) {
-      this.hoverSuppressor_.activate();
-    }
-
-    if (changedProperties.has('isPendingContextUpload')) {
-      if (this.isPendingContextUpload) {
-        this.showDropdown = false;
-        this.result = null;
-      } else {
-        this.showDropdown = this.computeShowDropdown();
-      }
-    }
-  }
-
-  override firstUpdated(changedProperties: PropertyValues<this>) {
-    super.firstUpdated(changedProperties);
-    this.focusInput();
-    const lensButton =
-        this.shadowRoot?.querySelector<HTMLElement>('#lensSearchButton');
-    if (lensButton) {
-      this.registerHelpBubble(
-          'kOmniboxEverywhereLensButtonElementId', lensButton, {
-            onHelpBubbleShown: () => {
-              this.isLensHelpBubbleShowing = true;
-            },
-            onHelpBubbleHidden: () => {
-              this.isLensHelpBubbleShowing = false;
-            },
-          });
-    }
-    installContextMenuToggleCloseListeners(
-        this.shadowRoot, () => this.omniboxEverywhereUnboundedEnabled, () => {
-          return this.getContextEntrypointElement() as
-              ContextualEntrypointAndMenuElement |
-              null;
-        }, () => this.isContextMenuOpen, () => this.closeContextMenu_());
   }
 
   override getActiveElement(): Element|null {

@@ -157,9 +157,6 @@ export class ContextualTasksComposeboxElement extends I18nMixinLit
   accessor isLensOverlayShowing: boolean = false;
   accessor isOverlayOpenForAimVisualSearch: boolean = false;
   accessor inputEnabled: boolean = true;
-  private focusRetryCount_ = 0;
-  private focusAnimationFrameId_: number|null = null;
-
   protected accessor zeroStateSuggestions_: AutocompleteResult = {
     queryId: -1,
     input: '',
@@ -180,14 +177,34 @@ export class ContextualTasksComposeboxElement extends I18nMixinLit
   protected accessor showSuggestionsActivityLink_: boolean = false;
   protected accessor inVoiceSearchMode_: boolean = false;
   protected accessor selectedMatchIndex_: number = -1;
-  protected readonly enableFileHint_: boolean =
-      loadTimeData.getBoolean('enableFileHint');
   protected accessor lensButtonDisabled_: boolean = false;
+  protected accessor energyEffectEnabled_: boolean =
+      loadTimeData.getBoolean('energyEffectEnabled');
+  // The use of energyEffectEnabled to set energyEffectAnimationEnabled_ is
+  // intentional. This is to align the gating properties for energy effects
+  // across all surfaces (= Nextbox, Omnibox, and Realbox).
+  protected accessor energyEffectAnimationEnabled_: boolean =
+      loadTimeData.getBoolean('energyEffectEnabled');
+  protected accessor glifAnimationState_: GlifAnimationState =
+      GlifAnimationState.INELIGIBLE;
   private accessor inToolMode_: boolean = false;
   /* If suggestions are loading. Set this any time that should hide suggestions
    * while load next set of suggestions (after attaching image, etc.)
    */
   private accessor isLoading_: boolean = true;
+
+  protected readonly enableFileHint_: boolean =
+      loadTimeData.getBoolean('enableFileHint');
+  protected readonly caretAnimationsEnabled_: boolean =
+      loadTimeData.getBoolean('caretAnimationEnabled');
+  protected readonly smartTabSharingVisible_: boolean =
+      loadTimeData.getBoolean('composeboxSmartTabSharingVisible');
+  protected readonly contextManagementInComposeboxEnabled_: boolean =
+      loadTimeData.getBoolean('contextManagementInComposeboxEnabled');
+  protected readonly clearAllInputsWhenSubmittingQuery_: boolean =
+      loadTimeData.getBoolean('clearAllInputsWhenSubmittingQuery');
+  private focusRetryCount_ = 0;
+  private focusAnimationFrameId_: number|null = null;
   private readonly searchboxHandler_: SearchboxPageHandlerRemote;
   private readonly eventTracker_: EventTracker = new EventTracker();
   private readonly pageHandler_: PageHandlerRemote;
@@ -205,23 +222,6 @@ export class ContextualTasksComposeboxElement extends I18nMixinLit
   //   non-zero state
   // - User clicks on a suggestion
   private forceSkipSubmitGlifAnimation_: boolean = false;
-  protected readonly caretAnimationsEnabled_: boolean =
-      loadTimeData.getBoolean('caretAnimationEnabled');
-  protected readonly smartTabSharingVisible_: boolean =
-      loadTimeData.getBoolean('composeboxSmartTabSharingVisible');
-  protected readonly contextManagementInComposeboxEnabled_: boolean =
-      loadTimeData.getBoolean('contextManagementInComposeboxEnabled');
-  protected readonly clearAllInputsWhenSubmittingQuery_: boolean =
-      loadTimeData.getBoolean('clearAllInputsWhenSubmittingQuery');
-  protected accessor energyEffectEnabled_: boolean =
-      loadTimeData.getBoolean('energyEffectEnabled');
-  // The use of energyEffectEnabled to set energyEffectAnimationEnabled_ is
-  // intentional. This is to align the gating properties for energy effects
-  // across all surfaces (= Nextbox, Omnibox, and Realbox).
-  protected accessor energyEffectAnimationEnabled_: boolean =
-      loadTimeData.getBoolean('energyEffectEnabled');
-  protected accessor glifAnimationState_: GlifAnimationState =
-      GlifAnimationState.INELIGIBLE;
 
   constructor() {
     super();
@@ -682,34 +682,6 @@ export class ContextualTasksComposeboxElement extends I18nMixinLit
     return this.$.composebox;
   }
 
-  get isComposeboxFocusedForTesting() {
-    return this.isComposeboxFocused_;
-  }
-
-  get composeboxHeightForTesting() {
-    return this.composeboxHeight_;
-  }
-
-  get selectedMatchIndexForTesting() {
-    return this.selectedMatchIndex_;
-  }
-
-  set zeroStateSuggestionsForTesting(val: AutocompleteResult) {
-    this.zeroStateSuggestions_ = val;
-  }
-
-  get resizeObserverForTesting() {
-    return this.resizeObserver_;
-  }
-
-  get inToolModeForTesting() {
-    return this.inToolMode_;
-  }
-
-  get isLoadingForTesting(): boolean {
-    return this.isLoading_;
-  }
-
   tryFocus() {
     if (this.focusAnimationFrameId_ !== null) {
       cancelAnimationFrame(this.focusAnimationFrameId_);
@@ -738,6 +710,34 @@ export class ContextualTasksComposeboxElement extends I18nMixinLit
     return inputEl ?
         (inputEl.getRootNode() as ShadowRoot).activeElement === inputEl :
         false;
+  }
+
+  get isComposeboxFocusedForTesting() {
+    return this.isComposeboxFocused_;
+  }
+
+  get composeboxHeightForTesting() {
+    return this.composeboxHeight_;
+  }
+
+  get selectedMatchIndexForTesting() {
+    return this.selectedMatchIndex_;
+  }
+
+  set zeroStateSuggestionsForTesting(val: AutocompleteResult) {
+    this.zeroStateSuggestions_ = val;
+  }
+
+  get resizeObserverForTesting() {
+    return this.resizeObserver_;
+  }
+
+  get inToolModeForTesting() {
+    return this.inToolMode_;
+  }
+
+  get isLoadingForTesting(): boolean {
+    return this.isLoading_;
   }
 }
 

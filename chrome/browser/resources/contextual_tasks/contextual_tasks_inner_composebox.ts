@@ -172,52 +172,6 @@ export class
   private pendingAutomaticActiveTabUrl_: string = '';
   private pendingAutomaticActiveTabTitle_: string = '';
 
-  private get webuiOmniboxAskGAboutThisPageEnabled_(): boolean {
-    return loadTimeData.valueExists('webUIOmniboxAskGAboutThisPageEnabled') &&
-        loadTimeData.getBoolean('webUIOmniboxAskGAboutThisPageEnabled');
-  }
-
-  private get contextualTasksUpdatedEntryPointsEnabled_(): boolean {
-    return loadTimeData.valueExists(
-               'contextualTasksUpdatedEntryPointsEnabled') &&
-        loadTimeData.getBoolean('contextualTasksUpdatedEntryPointsEnabled');
-  }
-
-  override getPageHandler(): PageHandlerRemote {
-    return this.pageHandler_;
-  }
-
-  override getSearchboxHandler(): SearchboxPageHandlerRemote {
-    return this.searchboxHandler_;
-  }
-
-  override getSearchboxCallbackRouter(): SearchboxPageCallbackRouter {
-    return this.searchboxCallbackRouter_;
-  }
-
-  override getActiveElement(): Element|null {
-    return this.shadowRoot?.activeElement || null;
-  }
-
-  override getInputElement(): ComposeboxInputElement {
-    return this.$.composeboxInput;
-  }
-
-  override getDropdownElement(): ComposeboxDropdownElement {
-    return this.$.matches;
-  }
-
-  override getContextEntrypointElement(): ContextualEntrypointAndMenuElement|
-      null {
-    return this.shadowRoot?.querySelector<ContextualEntrypointAndMenuElement>(
-               '#contextEntrypoint') ||
-        null;
-  }
-
-  override getLensButtonElement(): HTMLElement|null {
-    return this.shadowRoot?.querySelector('#lensIcon') || null;
-  }
-
   constructor() {
     super();
     this.pageHandler_ = ComposeboxProxyImpl.getInstance().handler;
@@ -288,6 +242,41 @@ export class
     if (changedProperties.has('showFileCarousel')) {
       this.syncCarouselResizeObserver_();
     }
+  }
+
+  override getPageHandler(): PageHandlerRemote {
+    return this.pageHandler_;
+  }
+
+  override getSearchboxHandler(): SearchboxPageHandlerRemote {
+    return this.searchboxHandler_;
+  }
+
+  override getSearchboxCallbackRouter(): SearchboxPageCallbackRouter {
+    return this.searchboxCallbackRouter_;
+  }
+
+  override getActiveElement(): Element|null {
+    return this.shadowRoot?.activeElement || null;
+  }
+
+  override getInputElement(): ComposeboxInputElement {
+    return this.$.composeboxInput;
+  }
+
+  override getDropdownElement(): ComposeboxDropdownElement {
+    return this.$.matches;
+  }
+
+  override getContextEntrypointElement(): ContextualEntrypointAndMenuElement|
+      null {
+    return this.shadowRoot?.querySelector<ContextualEntrypointAndMenuElement>(
+               '#contextEntrypoint') ||
+        null;
+  }
+
+  override getLensButtonElement(): HTMLElement|null {
+    return this.shadowRoot?.querySelector('#lensIcon') || null;
   }
 
   override computeVoiceSearchCoherenceEnabled(): boolean {
@@ -809,6 +798,17 @@ export class
     // earlier queries are rejected by the query-ID guard in
     // `onAutocompleteResultChanged`.
     this.clearAutocompleteMatches();
+  }
+
+  private get webuiOmniboxAskGAboutThisPageEnabled_(): boolean {
+    return loadTimeData.valueExists('webUIOmniboxAskGAboutThisPageEnabled') &&
+        loadTimeData.getBoolean('webUIOmniboxAskGAboutThisPageEnabled');
+  }
+
+  private get contextualTasksUpdatedEntryPointsEnabled_(): boolean {
+    return loadTimeData.valueExists(
+               'contextualTasksUpdatedEntryPointsEnabled') &&
+        loadTimeData.getBoolean('contextualTasksUpdatedEntryPointsEnabled');
   }
 }
 
