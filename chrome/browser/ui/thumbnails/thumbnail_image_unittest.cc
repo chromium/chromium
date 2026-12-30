@@ -11,6 +11,7 @@
 #include "base/functional/callback_helpers.h"
 #include "base/memory/weak_ptr.h"
 #include "base/run_loop.h"
+#include "base/test/bind.h"
 #include "base/test/task_environment.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/skia/include/core/SkBitmap.h"
@@ -243,6 +244,99 @@ TEST_F(ThumbnailImageTest, AssignSkBitmap_NotifiesCompressedObserversAgain) {
   waiter2.Wait();
   EXPECT_TRUE(waiter1.called());
   EXPECT_TRUE(waiter2.called());
+}
+
+TEST_F(ThumbnailImageTest, CompressedOnlySubscriberSkipsDecode) {
+  auto image = base::MakeRefCounted<ThumbnailImage>(this);
+  auto subscription = image->Subscribe();
+  CallbackWaiter compressed;
+  subscription->SetCompressedImageCallback(
+      base::IgnoreArgs<ThumbnailImage::CompressedThumbnailData>(
+          compressed.callback()));
+  CallbackWaiter finished;
+  image->set_async_operation_finished_callback_for_testing(finished.callback());
+
+  image->AssignSkBitmap(
+      gfx::test::CreateBitmap(kTestBitmapWidth, kTestBitmapHeight));
+  compressed.Wait();
+
+  // A decode would complete in a later task, after this run loop quits.
+  EXPECT_TRUE(finished.called());
+
+  // An explicit request also skips decoding without a pixel consumer.
+  ASSERT_TRUE(image->has_data());
+  finished.Reset();
+  image->RequestThumbnailImage();
+  EXPECT_TRUE(finished.called());
+}
+
+TEST_F(ThumbnailImageTest, RequestAfterAssignmentWithoutSubscribers) {
+  auto image = base::MakeRefCounted<ThumbnailImage>(this);
+  CallbackWaiter finished;
+  image->set_async_operation_finished_callback_for_testing(finished.callback());
+  image->AssignSkBitmap(
+      gfx::test::CreateBitmap(kTestBitmapWidth, kTestBitmapHeight));
+  finished.Wait();
+  ASSERT_TRUE(image->has_data());
+
+  auto subscription = image->Subscribe();
+  gfx::ImageSkia preview;
+  subscription->SetUncompressedImageCallback(base::BindLambdaForTesting(
+      [&](gfx::ImageSkia decoded) { preview = decoded; }));
+  finished.Reset();
+  image->RequestThumbnailImage();
+  finished.Wait();
+  ASSERT_FALSE(preview.isNull());
+  EXPECT_EQ(gfx::Size(kTestBitmapWidth, kTestBitmapHeight), preview.size());
+}
+
+TEST_F(ThumbnailImageTest, CompressedCallbackAddsUncompressedCallback) {
+  auto image = base::MakeRefCounted<ThumbnailImage>(this);
+  auto subscription = image->Subscribe();
+  gfx::ImageSkia preview;
+  subscription->SetCompressedImageCallback(
+      base::BindLambdaForTesting([&](ThumbnailImage::CompressedThumbnailData) {
+        subscription->SetUncompressedImageCallback(base::BindLambdaForTesting(
+            [&](gfx::ImageSkia decoded) { preview = decoded; }));
+      }));
+  CallbackWaiter finished;
+  image->set_async_operation_finished_callback_for_testing(finished.callback());
+
+  image->AssignSkBitmap(
+      gfx::test::CreateBitmap(kTestBitmapWidth, kTestBitmapHeight));
+  finished.Wait();
+  ASSERT_FALSE(preview.isNull());
+  EXPECT_EQ(gfx::Size(kTestBitmapWidth, kTestBitmapHeight), preview.size());
+}
+
+TEST_F(ThumbnailImageTest, CompressedCallbackReplacesThumbnail) {
+  auto image = base::MakeRefCounted<ThumbnailImage>(this);
+  auto subscription = image->Subscribe();
+  CallbackWaiter replaced;
+  subscription->SetCompressedImageCallback(
+      base::BindLambdaForTesting([&](ThumbnailImage::CompressedThumbnailData) {
+        if (!replaced.called()) {
+          image->AssignSkBitmap(
+              gfx::test::CreateBitmap(kTestBitmapHeight, kTestBitmapWidth));
+          replaced.callback().Run();
+        }
+      }));
+  CallbackWaiter finished;
+  image->set_async_operation_finished_callback_for_testing(finished.callback());
+  CallbackWaiter received;
+  subscription->SetUncompressedImageCallback(
+      base::BindLambdaForTesting([&](gfx::ImageSkia decoded) {
+        EXPECT_EQ(gfx::Size(kTestBitmapHeight, kTestBitmapWidth),
+                  decoded.size());
+        received.callback().Run();
+      }));
+
+  image->AssignSkBitmap(
+      gfx::test::CreateBitmap(kTestBitmapWidth, kTestBitmapHeight));
+  replaced.Wait();
+  // The first assignment must finish without decoding under the new ID.
+  EXPECT_TRUE(finished.called());
+  received.Wait();
 }
 
 TEST_F(ThumbnailImageTest, RequestThumbnailImage) {

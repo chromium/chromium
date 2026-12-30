@@ -182,7 +182,7 @@ class ThumbnailImage : public base::RefCountedThreadSafe<ThumbnailImage> {
                       base::TimeTicks assign_sk_bitmap_time,
                       std::optional<uint64_t> frame_id_for_trace,
                       std::vector<uint8_t> data);
-  bool ConvertJPEGDataToImageSkiaAndNotifyObservers();
+  bool ConvertJPEGDataToImageSkiaAndNotifyObservers(base::Token thumbnail_id);
   void NotifyUncompressedDataObservers(base::Token thumbnail_id,
                                        gfx::ImageSkia image);
   void NotifyCompressedDataObservers(CompressedThumbnailData data);

@@ -110,7 +110,7 @@ void ThumbnailImage::ClearData() {
 
 void ThumbnailImage::RequestThumbnailImage() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  ConvertJPEGDataToImageSkiaAndNotifyObservers();
+  ConvertJPEGDataToImageSkiaAndNotifyObservers(thumbnail_id_);
 }
 
 void ThumbnailImage::RequestCompressedThumbnailData() {
@@ -148,7 +148,7 @@ void ThumbnailImage::AssignJPEGData(base::Token thumbnail_id,
   // function.
   auto notify = [&]() {
     NotifyCompressedDataObservers(data_);
-    ConvertJPEGDataToImageSkiaAndNotifyObservers();
+    ConvertJPEGDataToImageSkiaAndNotifyObservers(thumbnail_id);
   };
 
   if (frame_id_for_trace) {
@@ -161,10 +161,17 @@ void ThumbnailImage::AssignJPEGData(base::Token thumbnail_id,
   }
 }
 
-bool ThumbnailImage::ConvertJPEGDataToImageSkiaAndNotifyObservers() {
+bool ThumbnailImage::ConvertJPEGDataToImageSkiaAndNotifyObservers(
+    base::Token thumbnail_id) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
 
-  if (!data_) {
+  // Compressed observers can replace the thumbnail or change callbacks.
+  // Keep the JPEG for later requests, but only decode a current image
+  // if a subscriber needs pixels now.
+  if (!data_ || thumbnail_id != thumbnail_id_ ||
+      std::ranges::none_of(subscribers_, [](const Subscription* subscription) {
+        return !subscription->uncompressed_image_callback_.is_null();
+      })) {
     if (async_operation_finished_callback_) {
       async_operation_finished_callback_.Run();
     }
@@ -176,7 +183,7 @@ bool ThumbnailImage::ConvertJPEGDataToImageSkiaAndNotifyObservers() {
        base::TaskShutdownBehavior::CONTINUE_ON_SHUTDOWN},
       base::BindOnce(&ThumbnailImage::UncompressImage, data_),
       base::BindOnce(&ThumbnailImage::NotifyUncompressedDataObservers,
-                     weak_ptr_factory_.GetWeakPtr(), thumbnail_id_));
+                     weak_ptr_factory_.GetWeakPtr(), thumbnail_id));
 }
 
 void ThumbnailImage::NotifyUncompressedDataObservers(base::Token thumbnail_id,
