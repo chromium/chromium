@@ -181,8 +181,8 @@ export class NtpComposeboxElement extends ComposeboxEmbedderMixin
         this.showDropdown = this.computeShowDropdown();
       }
     }
-    this.shouldRemainFolded_ = this.computeShouldRemainFolded();
-    this.hasContextRow_ = this.computeHasContextRow();
+    this.shouldRemainFolded_ = this.computeShouldRemainFolded_();
+    this.hasContextRow_ = this.computeHasContextRow_();
   }
 
   override updated(changedProperties: PropertyValues<this>) {
@@ -194,7 +194,7 @@ export class NtpComposeboxElement extends ComposeboxEmbedderMixin
     }
   }
 
-  private computeShouldRemainFolded(): boolean {
+  private computeShouldRemainFolded_(): boolean {
     if (this.errorMessage) {
       return false;
     }
@@ -220,7 +220,7 @@ export class NtpComposeboxElement extends ComposeboxEmbedderMixin
     return true;
   }
 
-  private computeHasContextRow(): boolean {
+  private computeHasContextRow_(): boolean {
     return this.showFileCarousel || this.inToolMode || this.hasTabs();
   }
 

@@ -213,7 +213,7 @@ export class ContextualActionMenuElement extends
   protected accessor sharingTabsText_: string = '';
   // Only close menu if the context management flag and the
   // `keepMenuOpenOnTabSelectForRealbox` param are enabled.
-  private get closeMenuOnSelect(): boolean {
+  private get closeMenuOnSelect_(): boolean {
     return this.contextManagementInComposeboxEnabled &&
         !getLoadTimeBoolean('keepMenuOpenOnTabSelectForRealbox', false);
   }
@@ -286,7 +286,7 @@ export class ContextualActionMenuElement extends
           this.tabSuggestions[this.singleTabIndex_]!;
     }
 
-    if (!this.closeMenuOnSelect && changedProperties.has('selectedTabIds') &&
+    if (!this.closeMenuOnSelect_ && changedProperties.has('selectedTabIds') &&
         this.pendingTabAddId_ !== null) {
       if (this.selectedTabIds.has(this.pendingTabAddId_)) {
         // Tab was added. Start the timer now to ignore pointerleave.
@@ -1104,7 +1104,7 @@ export class ContextualActionMenuElement extends
 
     assert(tabInfo);
 
-    if (!this.closeMenuOnSelect) {
+    if (!this.closeMenuOnSelect_) {
       // First tab takes ~1000ms to be added. During this time, ignore
       // `pointerLeave` events caused by adding the first tab.
       this.pendingTabAddId_ = tabInfo.tabId;
@@ -1170,7 +1170,7 @@ export class ContextualActionMenuElement extends
   }
 
   private maybeCloseMenuBasedOnEntrypoint_() {
-    if ((this.closeMenuOnSelect && this.metricsSource_ === 'NewTabPage') ||
+    if ((this.closeMenuOnSelect_ && this.metricsSource_ === 'NewTabPage') ||
         this.metricsSource_ === 'Omnibox' || this.unboundedMenuEnabled ||
         this.metricsSource_ === 'OmniboxEverywhere') {
       this.$.menu.close();

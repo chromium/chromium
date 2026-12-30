@@ -63,7 +63,6 @@ interface InternalContextualActionMenu {
   metricsSource_: string;
   addTabContext_: (tabInfo: TabInfo) => void;
   deleteTabContext_: (uuid: string) => void;
-  readonly closeMenuOnSelect: boolean;
   reapplyPosition_: () => void;
   finalizeMenuOpen_: () => void;
   maybeCloseMenuBasedOnEntrypoint_: () => void;

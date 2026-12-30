@@ -324,7 +324,7 @@ export class ContextualTasksComposeboxElement extends I18nMixinLit
       this.eventTracker_.add(
           composebox, 'composebox-voice-search-start', () => {
             this.cancelPendingSubmit_();
-            this.startVoiceSearch();
+            this.startVoiceSearch_();
             recordVoiceSearchAction(
                 VoiceSearchState.VOICE_SEARCH_BUTTON_CLICKED);
           });
@@ -336,7 +336,7 @@ export class ContextualTasksComposeboxElement extends I18nMixinLit
 
       this.eventTracker_.add(
           composebox, 'composebox-voice-search-transcription-success', () => {
-            this.endVoiceSearch();
+            this.endVoiceSearch_();
             recordVoiceSearchAction(VoiceSearchState.SUCCESSFUL_TRANSCRIPT);
           });
 
@@ -346,13 +346,13 @@ export class ContextualTasksComposeboxElement extends I18nMixinLit
           });
       this.eventTracker_.add(
           composebox, 'composebox-voice-search-error-and-canceled', () => {
-            this.endVoiceSearch();
+            this.endVoiceSearch_();
             recordVoiceSearchAction(
                 VoiceSearchState.VOICE_SEARCH_ERROR_AND_CANCELED);
           });
       this.eventTracker_.add(
           composebox, 'composebox-voice-search-user-canceled', () => {
-            this.endVoiceSearch();
+            this.endVoiceSearch_();
             recordVoiceSearchAction(VoiceSearchState.VOICE_SEARCH_CANCELED);
           });
 
@@ -411,11 +411,11 @@ export class ContextualTasksComposeboxElement extends I18nMixinLit
     }
   }
 
-  private startVoiceSearch() {
+  private startVoiceSearch_() {
     this.inVoiceSearchMode_ = true;
   }
 
-  private endVoiceSearch() {
+  private endVoiceSearch_() {
     this.inVoiceSearchMode_ = false;
   }
 

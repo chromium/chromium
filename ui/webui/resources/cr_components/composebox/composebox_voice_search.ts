@@ -511,7 +511,7 @@ export class ComposeboxVoiceSearchElement extends
       }
 
       // Add a timeout before calling `stop()`. This gives a small delay for
-      // `onVoicePermissionPromptChanged` to run after any setup lag
+      // `onVoicePermissionPromptChanged_` to run after any setup lag
       // (~15ms). This way, it is certain that this blur event is not due to
       // a permission prompt popping up.
       this.blurTimeoutId_ = WindowProxy.getInstance().setTimeout(() => {
@@ -575,7 +575,7 @@ export class ComposeboxVoiceSearchElement extends
     this.voiceModeEndCleanup_();
   }
 
-  private onVoicePermissionPromptChanged(isOpened: boolean, promptSize: Size) {
+  private onVoicePermissionPromptChanged_(isOpened: boolean, promptSize: Size) {
     // Track the state for the blur event handler to ignore if
     // permission prompt open.
     this.isPermissionPromptOpen = isOpened;
@@ -621,7 +621,7 @@ export class ComposeboxVoiceSearchElement extends
         this.listenerIds_.length === 0) {
       this.listenerIds_.push(
           this.pageCallbackRouter.onPermissionPromptChanged.addListener(
-              this.onVoicePermissionPromptChanged.bind(this)),
+              this.onVoicePermissionPromptChanged_.bind(this)),
           this.pageCallbackRouter.onSpeechAudioLevelChanged.addListener(
               this.onSpeechAudioLevelChanged_.bind(this)),
       );

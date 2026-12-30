@@ -1457,7 +1457,7 @@ suite('ComposeboxVoiceSearch', () => {
         standaloneVoiceSearch as unknown as MockComposeboxVoiceSearch;
 
     assertThrows(() => {
-      mockVoiceSearch.onVoicePermissionPromptChanged(
+      mockVoiceSearch.onVoicePermissionPromptChanged_(
           true, {width: 100, height: 200});
     }, 'Host surface must handle voice-permission-changed to resize for PEPC');
     standaloneVoiceSearch.remove();

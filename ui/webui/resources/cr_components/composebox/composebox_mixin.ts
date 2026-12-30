@@ -1821,7 +1821,7 @@ export const ComposeboxEmbedderMixin =
                 this.getFileInputsElement()?.openFilePicker();
                 break;
               case InputSource.kInputSourceTabPicker:
-                await this.openTabPicker();
+                await this.openTabPicker_();
                 break;
               case InputSource.kInputSourceVoice:
                 this.onVoiceSearchButtonClick();
@@ -1832,7 +1832,7 @@ export const ComposeboxEmbedderMixin =
           }
         }
 
-        private async openTabPicker() {
+        private async openTabPicker_() {
           const contextEntrypoint = this.getContextEntrypointElement();
           if (!(contextEntrypoint instanceof
                 ContextualEntrypointAndMenuElement)) {

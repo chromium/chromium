@@ -54,7 +54,7 @@ export class ComposeboxFileCarouselElement extends CrLitElement {
   private mutationObserver_: MutationObserver|null = null;
   private fileCarouselContainer_: HTMLElement|null = null;
   private readonly onContainerScroll_:
-      () => void = this.toggleGradient.bind(this);
+      () => void = this.toggleGradient_.bind(this);
 
   getThumbnailElementByUuid(uuid: UnguessableToken):
       ComposeboxFileThumbnailElement|null {
@@ -94,7 +94,7 @@ export class ComposeboxFileCarouselElement extends CrLitElement {
       // `oldFiles` is undefined on the component's first render. We only want
       // to scroll when files are added after the component has been rendered.
       if (oldFiles && this.files.length > oldFiles.length) {
-        this.scrollToBottom();
+        this.scrollToBottom_();
       }
     }
   }
@@ -121,15 +121,15 @@ export class ComposeboxFileCarouselElement extends CrLitElement {
       this.fileCarouselContainer_.addEventListener(
           'scroll', this.onContainerScroll_);
       this.mutationObserver_ = new MutationObserver(() => {
-        this.toggleGradient();
+        this.toggleGradient_();
       });
       this.mutationObserver_.observe(
           this.fileCarouselContainer_, {childList: true});
-      this.toggleGradient();
+      this.toggleGradient_();
     }
   }
 
-  private toggleGradient() {
+  private toggleGradient_() {
     if (!this.fileCarouselContainer_) {
       return;
     }
@@ -151,7 +151,7 @@ export class ComposeboxFileCarouselElement extends CrLitElement {
     this.gradientBottomHidden_ = isScrolledToBottom;
   }
 
-  private scrollToBottom() {
+  private scrollToBottom_() {
     if (this.fileCarouselContainer_) {
       this.fileCarouselContainer_.scrollTo({
         top: this.fileCarouselContainer_.scrollHeight,
