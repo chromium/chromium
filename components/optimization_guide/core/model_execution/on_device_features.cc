@@ -9,6 +9,7 @@
 
 namespace optimization_guide {
 
+// LINT.IfChange(OnDeviceFeature)
 std::string_view GetVariantName(mojom::OnDeviceFeature feature) {
   switch (feature) {
     case mojom::OnDeviceFeature::kCompose:
@@ -37,6 +38,7 @@ std::string_view GetVariantName(mojom::OnDeviceFeature feature) {
       return "SpeechRecognitionSmallExpertModel";
   }
 }
+// LINT.ThenChange(//tools/metrics/histograms/metadata/optimization/histograms.xml:OnDeviceFeature)
 
 proto::ModelExecutionFeature ToModelExecutionFeatureProto(
     mojom::OnDeviceFeature feature) {

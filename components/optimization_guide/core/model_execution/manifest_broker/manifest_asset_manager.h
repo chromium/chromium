@@ -44,6 +44,7 @@
 #include "components/optimization_guide/core/model_execution/usage_tracker.h"
 #include "components/optimization_guide/core/optimization_guide_features.h"
 #include "components/optimization_guide/proto/manifest.pb.h"
+#include "components/optimization_guide/public/mojom/model_broker.mojom-shared.h"
 #include "components/prefs/pref_change_registrar.h"
 #include "components/update_client/update_client_errors.h"
 
@@ -194,6 +195,12 @@ class ManifestAssetManager : public UsageTracker::Observer,
   // settled (`is_registering()`).
   bool HasPendingCapabilityRegistrations() const;
 
+  // Resolves `use_case_name` to its `OnDeviceFeature` via canonical naming or
+  // the current manifest's loaded solution config. Returns `std::nullopt` if
+  // the use case is not canonical and its solution config is not ready (not yet
+  // loaded or failed to load).
+  std::optional<mojom::OnDeviceFeature> ResolveFeatureForUseCase(
+      const std::string& use_case_name) const;
   // ManifestAssetManagerDelegate::AssetManager:
   void OnAssetReady(const std::string& public_key,
                     const base::Version& version,

@@ -43,11 +43,14 @@
 #include "components/optimization_guide/core/model_execution/manifest_broker/manifest.h"
 #include "components/optimization_guide/core/model_execution/manifest_broker/manifest_asset_manager_delegate.h"
 #include "components/optimization_guide/core/model_execution/manifest_broker/manifest_solution_factory.h"
+#include "components/optimization_guide/core/model_execution/manifest_broker/solution_states.h"
 #include "components/optimization_guide/core/model_execution/on_device_capability.h"
+#include "components/optimization_guide/core/model_execution/on_device_features.h"
 #include "components/optimization_guide/core/model_execution/on_device_model_download_progress_manager.h"
 #include "components/optimization_guide/core/model_execution/on_device_model_names.h"
 #include "components/optimization_guide/core/model_execution/on_device_prefs.h"
 #include "components/optimization_guide/proto/manifest.pb.h"
+#include "components/optimization_guide/proto/on_device_model_execution_config.pb.h"
 #include "components/optimization_guide/public/mojom/model_broker_debug.mojom.h"
 #include "components/prefs/pref_service.h"
 #include "components/update_client/crx_update_item.h"
@@ -1448,4 +1451,25 @@ bool ManifestAssetManager::HasPendingCapabilityRegistrations() const {
   return false;
 }
 
+std::optional<mojom::OnDeviceFeature>
+ManifestAssetManager::ResolveFeatureForUseCase(
+    const std::string& use_case_name) const {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  if (std::optional<mojom::OnDeviceFeature> feature =
+          GetFeatureForUseCase(use_case_name)) {
+    return feature;
+  }
+  const auto& use_cases = manifest().GetDeviceCategoryConfig().use_cases();
+  auto use_case_it = use_cases.find(use_case_name);
+  if (use_case_it == use_cases.end()) {
+    return std::nullopt;
+  }
+  const auto& states = manifest_state_->solution_states().states;
+  auto solution_it = states.find(use_case_it->second.solution_recipe_id());
+  if (solution_it == states.end() ||
+      solution_it->second.status != SolutionState::kReady) {
+    return std::nullopt;
+  }
+  return ToOnDeviceFeature(solution_it->second.config.feature().feature());
+}
 }  // namespace optimization_guide

@@ -382,6 +382,20 @@ chromium-metrics-reviews@google.com.
 
 <!-- LINT.ThenChange(//components/optimization_guide/core/hints/hints_fetcher.h:HintsFetcherRequestStatus) -->
 
+<!-- LINT.IfChange(OptimizationGuideModelBrokerGetConfigResult) -->
+
+<enum name="OptimizationGuideModelBrokerGetConfigResult">
+  <int value="0" label="Available"/>
+  <int value="1" label="Missing in manifest"/>
+  <int value="2" label="Manifest unavailable (missing or load failed)"/>
+  <int value="3" label="Device not capable"/>
+  <int value="4" label="Insufficient disk"/>
+  <int value="5" label="Disallowed by policy"/>
+  <int value="6" label="Disallowed by user"/>
+</enum>
+
+<!-- LINT.ThenChange(//components/optimization_guide/core/model_execution/model_broker_impl.h:ModelBrokerGetConfigResult) -->
+
 <enum name="OptimizationGuideModelDeliveryEvent">
   <int value="0" label="Unknown"/>
   <int value="1" label="ModelDeliveredAtRegistration">

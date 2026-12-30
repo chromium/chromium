@@ -27,7 +27,9 @@
 #include "components/optimization_guide/core/model_execution/manifest_broker/manifest_asset_manager.h"
 #include "components/optimization_guide/core/model_execution/manifest_broker/manifest_monitor.h"
 #include "components/optimization_guide/core/model_execution/manifest_broker/manifest_validation.h"
+#include "components/optimization_guide/core/model_execution/model_broker_impl.h"
 #include "components/optimization_guide/core/model_execution/on_device_capability.h"
+#include "components/optimization_guide/core/model_execution/on_device_features.h"
 #include "components/optimization_guide/core/model_execution/on_device_model_access_controller.h"
 #include "components/optimization_guide/core/model_execution/on_device_model_download_progress_manager.h"
 #include "components/optimization_guide/core/model_execution/performance_class.h"
@@ -143,6 +145,13 @@ class ManifestBrokerState final : public OnDeviceCapability,
           void(optimization_guide::OnDeviceModelEligibilityReason)> callback,
       const on_device_model::Capabilities& possible_capabilities);
 
+  // Records the first post-init eligibility reason per request type and feature
+  // for this broker lifetime, skipping transient replacement manifest reloads.
+  void RecordPostInitEligibility(
+      const std::string& use_case,
+      ModelBrokerImpl::EligibilityRequestType request_type,
+      OnDeviceModelEligibilityReason reason);
+
   // Handle unexpected service disconnects.
   void OnServiceDisconnected(on_device_model::ServiceDisconnectReason reason);
 
@@ -215,6 +224,8 @@ class ManifestBrokerState final : public OnDeviceCapability,
   PerformanceClassifier performance_classifier_;
   // Unlike `broker_init_`, this resets for each replacement manifest.
   bool manifest_initialization_complete_ = false;
+  OnDeviceFeatureSet recorded_availability_eligibility_features_;
+  OnDeviceFeatureSet recorded_asset_request_eligibility_features_;
   ManifestMonitor manifest_monitor_;
   ManifestValidator manifest_validator_;
   base::ObserverList<OnDeviceModelControl::Observer> model_observers_;

@@ -20,6 +20,7 @@
 #include "components/optimization_guide/core/model_execution/broker_init.h"
 #include "components/optimization_guide/core/model_execution/model_broker_client.h"
 #include "components/optimization_guide/core/model_execution/on_device_capability.h"
+#include "components/optimization_guide/core/model_execution/on_device_features.h"
 #include "components/optimization_guide/public/mojom/model_broker.mojom.h"
 #include "components/optimization_guide/public/mojom/model_broker_debug.mojom-forward.h"
 #include "mojo/public/cpp/bindings/pending_receiver.h"
@@ -45,6 +46,48 @@ class ModelBrokerImpl final : public mojom::ModelBroker {
   // A function that refreshes cached availability state (e.g. disk space) if
   // stale and runs the closure once updated.
   using RefreshCallback = base::RepeatingCallback<void(base::OnceClosure)>;
+
+  // Outcome of a post-init `ModelBroker::GetConfig()` lookup.
+  // These values are persisted to logs. Entries should not be renumbered and
+  // numeric values should never be reused.
+  // LINT.IfChange(ModelBrokerGetConfigResult)
+  enum class GetConfigResult {
+    kAvailable = 0,
+    kMissingInManifest = 1,
+    kManifestUnavailable = 2,
+    kDeviceNotCapable = 3,
+    kInsufficientDisk = 4,
+    kDisallowedByPolicy = 5,
+    kDisallowedByUser = 6,
+    kMaxValue = kDisallowedByUser,
+  };
+  // LINT.ThenChange(//tools/metrics/histograms/metadata/optimization/enums.xml:OptimizationGuideModelBrokerGetConfigResult)
+
+  // Broker-wide reason why no feature configs are available for the current
+  // manifest.
+  enum class ConfigUnavailableReason {
+    kManifestUnavailable,
+    kDeviceNotCapable,
+    kInsufficientDisk,
+    kDisallowedByPolicy,
+    kDisallowedByUser,
+  };
+
+  using FeatureConfigMap = base::flat_map<mojom::OnDeviceFeature, proto::Any>;
+  using FeatureConfigs =
+      base::expected<FeatureConfigMap, ConfigUnavailableReason>;
+
+  enum class EligibilityRequestType {
+    kCheckAvailability,
+    kRequestAssets,
+  };
+
+  // Notifies the broker owner of the post-init eligibility reason evaluated
+  // for a `CheckAvailability()` or `RequestAssetsFor()` request.
+  using EligibilityCallback =
+      base::RepeatingCallback<void(const std::string& use_case,
+                                   EligibilityRequestType request_type,
+                                   OnDeviceModelEligibilityReason reason)>;
 
   // A set of (references to) compatible, versioned dependencies that implement
   // an OnDeviceFeature.
@@ -132,11 +175,13 @@ class ModelBrokerImpl final : public mojom::ModelBroker {
     base::WeakPtrFactory<SolutionProvider> weak_ptr_factory_{this};
   };
 
-  ModelBrokerImpl(UsageTracker& usage_tracker,
-                  EnsureInitCallback ensure_init_callback,
-                  AddDownloadProgressObserverCallback
-                      add_download_progress_observer_callback,
-                  RefreshCallback refresh_callback = RefreshCallback());
+  ModelBrokerImpl(
+      UsageTracker& usage_tracker,
+      EnsureInitCallback ensure_init_callback,
+      AddDownloadProgressObserverCallback
+          add_download_progress_observer_callback,
+      RefreshCallback refresh_callback = RefreshCallback(),
+      EligibilityCallback eligibility_callback = EligibilityCallback());
   ~ModelBrokerImpl() override;
 
   void BindBroker(mojo::PendingReceiver<mojom::ModelBroker> receiver);
@@ -148,9 +193,9 @@ class ModelBrokerImpl final : public mojom::ModelBroker {
   // Generates a unique solution ID for this broker.
   Solution::Id GenerateSolutionId();
 
-  // Set the feature configs for the current manifest.
-  void SetFeatureConfigs(
-      base::flat_map<mojom::OnDeviceFeature, proto::Any> feature_configs);
+  // Sets the feature configs for the current manifest, or the broker-wide
+  // reason why configs are unavailable.
+  void SetFeatureConfigs(FeatureConfigs feature_configs);
 
   std::vector<mojom::BrokerUseCaseInfoPtr> GetBrokerUseCaseInfo() const;
 
@@ -193,6 +238,12 @@ class ModelBrokerImpl final : public mojom::ModelBroker {
       mojom::AssetRequestPriority priority,
       mojo::ReportBadMessageCallback bad_message_callback,
       const on_device_model::Capabilities& capabilities);
+  // Evaluates post-init eligibility for `RequestAssetsFor()` after raising
+  // priority (and completing any stale refresh) and notifies
+  // `eligibility_callback_`.
+  void FinishRequestAssetsForEligibility(
+      const std::string& use_case,
+      const on_device_model::Capabilities& capabilities);
 
   // Finishes `GetConfig` after initialization is finished.
   void GetConfigInternal(mojom::OnDeviceFeature feature,
@@ -224,7 +275,9 @@ class ModelBrokerImpl final : public mojom::ModelBroker {
   EnsureInitCallback ensure_init_callback_;
   AddDownloadProgressObserverCallback add_download_progress_observer_callback_;
   RefreshCallback refresh_callback_;
-  base::flat_map<mojom::OnDeviceFeature, proto::Any> feature_configs_;
+  EligibilityCallback eligibility_callback_;
+  FeatureConfigs feature_configs_;
+  OnDeviceFeatureSet recorded_get_config_features_;
   std::map<std::string, SolutionProvider> solution_providers_;
   Solution::Id::Generator solution_id_generator_;
   uint64_t next_availability_request_id_ = 0;

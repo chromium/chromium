@@ -5,20 +5,34 @@
 #include "components/optimization_guide/core/model_execution/model_broker_impl.h"
 
 #include <memory>
+#include <optional>
+#include <string>
 #include <utility>
+#include <vector>
 
+#include "base/functional/bind.h"
+#include "base/functional/callback.h"
+#include "base/functional/callback_helpers.h"
 #include "base/memory/weak_ptr.h"
+#include "base/test/metrics/histogram_tester.h"
 #include "base/test/task_environment.h"
+#include "base/test/test_future.h"
 #include "base/types/expected.h"
+#include "components/optimization_guide/core/model_execution/broker_init.h"
 #include "components/optimization_guide/core/model_execution/model_broker_client.h"
 #include "components/optimization_guide/core/model_execution/on_device_capability.h"
+#include "components/optimization_guide/core/model_execution/on_device_prefs.h"
 #include "components/optimization_guide/core/model_execution/test/feature_config_builder.h"
+#include "components/optimization_guide/core/model_execution/usage_tracker.h"
 #include "components/optimization_guide/core/optimization_guide_logger.h"
+#include "components/optimization_guide/proto/common_types.pb.h"
 #include "components/optimization_guide/proto/model_quality_metadata.pb.h"
 #include "components/optimization_guide/public/mojom/model_broker.mojom.h"
+#include "components/prefs/testing_pref_service.h"
 #include "mojo/public/cpp/base/proto_wrapper.h"
 #include "mojo/public/cpp/bindings/pending_receiver.h"
 #include "mojo/public/cpp/bindings/pending_remote.h"
+#include "mojo/public/cpp/bindings/remote.h"
 #include "services/on_device_model/public/cpp/capabilities.h"
 #include "services/on_device_model/public/mojom/on_device_model.mojom.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -192,6 +206,178 @@ TEST_F(ModelBrokerImplTest, UnavailableErrorDestroysCurrentAndDraining) {
       OnDeviceModelEligibilityReason::kFeatureExecutionNotEnabled));
   EXPECT_FALSE(v1);
   EXPECT_FALSE(v2);
+}
+
+struct RecordedEligibility {
+  std::string use_case;
+  ModelBrokerImpl::EligibilityRequestType request_type;
+  OnDeviceModelEligibilityReason reason;
+
+  bool operator==(const RecordedEligibility&) const = default;
+};
+
+class ModelBrokerImplTelemetryTest : public testing::Test {
+ protected:
+  ModelBrokerImplTelemetryTest() {
+    model_execution::prefs::RegisterLocalStatePrefs(local_state_.registry());
+    usage_tracker_ = std::make_unique<UsageTracker>(&local_state_);
+  }
+
+  void InitBroker(ModelBrokerImpl::RefreshCallback refresh_callback =
+                      ModelBrokerImpl::RefreshCallback()) {
+    broker_ = std::make_unique<ModelBrokerImpl>(
+        *usage_tracker_,
+        base::BindRepeating([](BrokerInit::TaskCallback callback) {
+          std::move(callback).Run(on_device_model::Capabilities());
+        }),
+        base::DoNothing(), std::move(refresh_callback),
+        base::BindRepeating(
+            [](std::vector<RecordedEligibility>* recorded,
+               const std::string& use_case,
+               ModelBrokerImpl::EligibilityRequestType request_type,
+               OnDeviceModelEligibilityReason reason) {
+              recorded->push_back({use_case, request_type, reason});
+            },
+            &recorded_eligibility_));
+    broker_->BindBroker(remote_.BindNewPipeAndPassReceiver());
+  }
+
+  base::test::TaskEnvironment task_environment_;
+  TestingPrefServiceSimple local_state_;
+  std::unique_ptr<UsageTracker> usage_tracker_;
+  std::vector<RecordedEligibility> recorded_eligibility_;
+  std::unique_ptr<ModelBrokerImpl> broker_;
+  mojo::Remote<mojom::ModelBroker> remote_;
+};
+
+TEST_F(ModelBrokerImplTelemetryTest,
+       LogsGetConfigUnavailableReasonOncePerFeature) {
+  InitBroker();
+  broker_->SetFeatureConfigs(base::unexpected(
+      ModelBrokerImpl::ConfigUnavailableReason::kManifestUnavailable));
+
+  base::HistogramTester histogram_tester;
+  for (int i = 0; i < 2; ++i) {
+    base::test::TestFuture<std::optional<mojo_base::ProtoWrapper>> future;
+    remote_->GetConfig(mojom::OnDeviceFeature::kPromptApi,
+                       future.GetCallback());
+    EXPECT_FALSE(future.Get().has_value());
+  }
+
+  histogram_tester.ExpectUniqueSample(
+      "OptimizationGuide.ModelExecution.ModelBrokerGetConfigResult.PromptApi",
+      ModelBrokerImpl::GetConfigResult::kManifestUnavailable, 1);
+}
+
+TEST_F(ModelBrokerImplTelemetryTest,
+       LogsGetConfigAvailableAndMissingOncePerFeature) {
+  InitBroker();
+  broker_->SetFeatureConfigs(ModelBrokerImpl::FeatureConfigMap{
+      {mojom::OnDeviceFeature::kPromptApi, proto::Any()}});
+
+  base::HistogramTester histogram_tester;
+  for (int i = 0; i < 2; ++i) {
+    base::test::TestFuture<std::optional<mojo_base::ProtoWrapper>> avail_future;
+    remote_->GetConfig(mojom::OnDeviceFeature::kPromptApi,
+                       avail_future.GetCallback());
+    EXPECT_TRUE(avail_future.Get().has_value());
+
+    base::test::TestFuture<std::optional<mojo_base::ProtoWrapper>>
+        missing_future;
+    remote_->GetConfig(mojom::OnDeviceFeature::kSummarize,
+                       missing_future.GetCallback());
+    EXPECT_FALSE(missing_future.Get().has_value());
+  }
+
+  histogram_tester.ExpectUniqueSample(
+      "OptimizationGuide.ModelExecution.ModelBrokerGetConfigResult.PromptApi",
+      ModelBrokerImpl::GetConfigResult::kAvailable, 1);
+  histogram_tester.ExpectUniqueSample(
+      "OptimizationGuide.ModelExecution.ModelBrokerGetConfigResult.Summarize",
+      ModelBrokerImpl::GetConfigResult::kMissingInManifest, 1);
+}
+
+TEST_F(ModelBrokerImplTelemetryTest,
+       CheckAvailabilityForwardsNoOnDeviceFeatureUsed) {
+  InitBroker();
+  broker_->GetSolutionProvider(mojom::OnDeviceFeature::kTest)
+      .Update(base::unexpected(
+          OnDeviceModelEligibilityReason::kNoOnDeviceFeatureUsed));
+
+  base::test::TestFuture<mojom::ModelUnavailableInfoPtr> future;
+  remote_->CheckAvailability("test", on_device_model::Capabilities(),
+                             future.GetCallback());
+  ASSERT_TRUE(future.Wait());
+
+  EXPECT_EQ(
+      recorded_eligibility_,
+      (std::vector<RecordedEligibility>{
+          {"test", ModelBrokerImpl::EligibilityRequestType::kCheckAvailability,
+           OnDeviceModelEligibilityReason::kNoOnDeviceFeatureUsed}}));
+}
+
+TEST_F(ModelBrokerImplTelemetryTest,
+       RequestAssetsForRemapsNoOnDeviceFeatureUsedToModelToBeInstalled) {
+  InitBroker();
+  broker_->GetSolutionProvider(mojom::OnDeviceFeature::kTest)
+      .Update(base::unexpected(
+          OnDeviceModelEligibilityReason::kNoOnDeviceFeatureUsed));
+
+  remote_->RequestAssetsFor("test", mojom::AssetRequestPriority::kUserBlocking);
+  remote_.FlushForTesting();
+
+  EXPECT_EQ(
+      recorded_eligibility_,
+      (std::vector<RecordedEligibility>{
+          {"test", ModelBrokerImpl::EligibilityRequestType::kRequestAssets,
+           OnDeviceModelEligibilityReason::kModelToBeInstalled}}));
+}
+
+TEST_F(ModelBrokerImplTelemetryTest,
+       RequestAssetsForPreservesOtherEligibilityReasons) {
+  InitBroker();
+  broker_->GetSolutionProvider(mojom::OnDeviceFeature::kTest)
+      .Update(base::unexpected(
+          OnDeviceModelEligibilityReason::kInsufficientDiskSpace));
+
+  remote_->RequestAssetsFor("test", mojom::AssetRequestPriority::kUserBlocking);
+  remote_.FlushForTesting();
+
+  EXPECT_EQ(
+      recorded_eligibility_,
+      (std::vector<RecordedEligibility>{
+          {"test", ModelBrokerImpl::EligibilityRequestType::kRequestAssets,
+           OnDeviceModelEligibilityReason::kInsufficientDiskSpace}}));
+}
+
+TEST_F(ModelBrokerImplTelemetryTest,
+       RequestAssetsForWaitsForRefreshEvenWithValidSolution) {
+  base::OnceClosure pending_refresh;
+  InitBroker(base::BindRepeating(
+      [](base::OnceClosure* slot, base::OnceClosure done) {
+        *slot = std::move(done);
+      },
+      &pending_refresh));
+  broker_->GetSolutionProvider(mojom::OnDeviceFeature::kTest)
+      .Update(std::make_unique<FakeBrokerSolution>());
+
+  remote_->RequestAssetsFor("test", mojom::AssetRequestPriority::kUserBlocking);
+  remote_.FlushForTesting();
+  ASSERT_TRUE(pending_refresh);
+  EXPECT_TRUE(recorded_eligibility_.empty());
+
+  // Simulate refresh invalidating the solution (e.g. disk space dropped below
+  // cache build threshold) before completing.
+  broker_->GetSolutionProvider(mojom::OnDeviceFeature::kTest)
+      .Update(base::unexpected(
+          OnDeviceModelEligibilityReason::kInsufficientDiskSpaceForCaches));
+  std::move(pending_refresh).Run();
+
+  EXPECT_EQ(
+      recorded_eligibility_,
+      (std::vector<RecordedEligibility>{
+          {"test", ModelBrokerImpl::EligibilityRequestType::kRequestAssets,
+           OnDeviceModelEligibilityReason::kInsufficientDiskSpaceForCaches}}));
 }
 
 }  // namespace optimization_guide

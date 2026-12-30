@@ -11,6 +11,8 @@
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
 #include "base/functional/callback_helpers.h"
+#include "base/metrics/histogram_functions.h"
+#include "base/strings/strcat.h"
 #include "base/trace_event/trace_event.h"
 #include "components/optimization_guide/core/model_execution/on_device_capability.h"
 #include "components/optimization_guide/core/model_execution/on_device_features.h"
@@ -33,18 +35,36 @@ UsageTracker::Priority ToUsagePriority(mojom::AssetRequestPriority priority) {
   }
 }
 
+ModelBrokerImpl::GetConfigResult ToGetConfigResult(
+    ModelBrokerImpl::ConfigUnavailableReason reason) {
+  switch (reason) {
+    case ModelBrokerImpl::ConfigUnavailableReason::kManifestUnavailable:
+      return ModelBrokerImpl::GetConfigResult::kManifestUnavailable;
+    case ModelBrokerImpl::ConfigUnavailableReason::kDeviceNotCapable:
+      return ModelBrokerImpl::GetConfigResult::kDeviceNotCapable;
+    case ModelBrokerImpl::ConfigUnavailableReason::kInsufficientDisk:
+      return ModelBrokerImpl::GetConfigResult::kInsufficientDisk;
+    case ModelBrokerImpl::ConfigUnavailableReason::kDisallowedByPolicy:
+      return ModelBrokerImpl::GetConfigResult::kDisallowedByPolicy;
+    case ModelBrokerImpl::ConfigUnavailableReason::kDisallowedByUser:
+      return ModelBrokerImpl::GetConfigResult::kDisallowedByUser;
+  }
+}
+
 }  // namespace
 
 ModelBrokerImpl::ModelBrokerImpl(
     UsageTracker& usage_tracker,
     EnsureInitCallback ensure_init_callback,
     AddDownloadProgressObserverCallback add_download_progress_observer_callback,
-    RefreshCallback refresh_callback)
+    RefreshCallback refresh_callback,
+    EligibilityCallback eligibility_callback)
     : usage_tracker_(usage_tracker),
       ensure_init_callback_(std::move(ensure_init_callback)),
       add_download_progress_observer_callback_(
           std::move(add_download_progress_observer_callback)),
-      refresh_callback_(std::move(refresh_callback)) {}
+      refresh_callback_(std::move(refresh_callback)),
+      eligibility_callback_(std::move(eligibility_callback)) {}
 
 ModelBrokerImpl::~ModelBrokerImpl() {
   TRACE_EVENT("optimization_guide", "ModelBrokerImpl::BindBroker",
@@ -113,12 +133,26 @@ void ModelBrokerImpl::GetConfigInternal(
     GetConfigCallback callback,
     const on_device_model::Capabilities& capabilities) {
   TRACE_EVENT("optimization_guide", "ModelBrokerImpl::GetConfigInternal");
-  auto it = feature_configs_.find(feature);
-  if (it == feature_configs_.end()) {
-    std::move(callback).Run(std::nullopt);
-    return;
+  std::optional<mojo_base::ProtoWrapper> wrapper;
+  GetConfigResult result;
+  if (!feature_configs_.has_value()) {
+    result = ToGetConfigResult(feature_configs_.error());
+  } else if (auto it = feature_configs_->find(feature);
+             it != feature_configs_->end()) {
+    result = GetConfigResult::kAvailable;
+    wrapper.emplace(it->second);
+  } else {
+    result = GetConfigResult::kMissingInManifest;
   }
-  std::move(callback).Run(mojo_base::ProtoWrapper(it->second));
+  if (!recorded_get_config_features_.Has(feature)) {
+    recorded_get_config_features_.Put(feature);
+    base::UmaHistogramEnumeration(
+        base::StrCat({"OptimizationGuide.ModelExecution."
+                      "ModelBrokerGetConfigResult.",
+                      GetVariantName(feature)}),
+        result);
+  }
+  std::move(callback).Run(std::move(wrapper));
 }
 
 void ModelBrokerImpl::CheckAvailability(
@@ -183,6 +217,10 @@ void ModelBrokerImpl::FinishCheckAvailability(
     const on_device_model::Capabilities& possible_capabilities) {
   OnDeviceModelEligibilityReason reason = EvaluateAvailability(
       use_case, required_capabilities, possible_capabilities);
+  if (eligibility_callback_) {
+    eligibility_callback_.Run(
+        use_case, EligibilityRequestType::kCheckAvailability, reason);
+  }
   std::optional<mojom::ModelUnavailableReason> unavailable_reason =
       AvailabilityFromEligibilityReason(reason);
   if (!unavailable_reason.has_value()) {
@@ -237,9 +275,31 @@ void ModelBrokerImpl::RequestAssetsForInternal(
     return;
   }
   usage_tracker_->RaisePriority(use_case, ToUsagePriority(priority));
-  if (refresh_callback_) {
-    refresh_callback_.Run(base::DoNothing());
+  if (!eligibility_callback_) {
+    if (refresh_callback_) {
+      refresh_callback_.Run(base::DoNothing());
+    }
+    return;
   }
+  if (!refresh_callback_) {
+    FinishRequestAssetsForEligibility(use_case, capabilities);
+    return;
+  }
+  refresh_callback_.Run(
+      base::BindOnce(&ModelBrokerImpl::FinishRequestAssetsForEligibility,
+                     weak_ptr_factory_.GetWeakPtr(), use_case, capabilities));
+}
+
+void ModelBrokerImpl::FinishRequestAssetsForEligibility(
+    const std::string& use_case,
+    const on_device_model::Capabilities& capabilities) {
+  OnDeviceModelEligibilityReason reason = EvaluateAvailability(
+      use_case, on_device_model::Capabilities(), capabilities);
+  if (reason == OnDeviceModelEligibilityReason::kNoOnDeviceFeatureUsed) {
+    reason = OnDeviceModelEligibilityReason::kModelToBeInstalled;
+  }
+  eligibility_callback_.Run(use_case, EligibilityRequestType::kRequestAssets,
+                            reason);
 }
 
 ModelBrokerImpl::SolutionProvider& ModelBrokerImpl::GetSolutionProvider(
@@ -262,8 +322,7 @@ ModelBrokerImpl::Solution::Id ModelBrokerImpl::GenerateSolutionId() {
   return solution_id_generator_.GenerateNextId();
 }
 
-void ModelBrokerImpl::SetFeatureConfigs(
-    base::flat_map<mojom::OnDeviceFeature, proto::Any> feature_configs) {
+void ModelBrokerImpl::SetFeatureConfigs(FeatureConfigs feature_configs) {
   feature_configs_ = std::move(feature_configs);
 }
 

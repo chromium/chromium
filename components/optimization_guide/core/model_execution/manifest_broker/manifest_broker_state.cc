@@ -7,6 +7,7 @@
 #include <cstddef>
 #include <memory>
 #include <optional>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -19,6 +20,7 @@
 #include "base/location.h"
 #include "base/logging.h"
 #include "base/metrics/histogram_functions.h"
+#include "base/notreached.h"
 #include "base/strings/strcat.h"
 #include "base/strings/to_string.h"
 #include "base/task/sequenced_task_runner.h"
@@ -48,9 +50,50 @@ void LogEligibilityReason(mojom::OnDeviceFeature feature,
       reason);
 }
 
-base::flat_map<mojom::OnDeviceFeature, proto::Any> GetFeatureConfigs(
-    const Manifest& manifest) {
-  base::flat_map<mojom::OnDeviceFeature, proto::Any> feature_configs;
+void LogPostInitEligibilityReason(
+    ModelBrokerImpl::EligibilityRequestType request_type,
+    mojom::OnDeviceFeature feature,
+    OnDeviceModelEligibilityReason reason) {
+  std::string_view metric_name;
+  switch (request_type) {
+    case ModelBrokerImpl::EligibilityRequestType::kCheckAvailability:
+      metric_name = "ModelBrokerAvailabilityEligibilityReason.";
+      break;
+    case ModelBrokerImpl::EligibilityRequestType::kRequestAssets:
+      metric_name = "ModelBrokerAssetRequestEligibilityReason.";
+      break;
+  }
+  base::UmaHistogramEnumeration(
+      base::StrCat({"OptimizationGuide.ModelExecution.", metric_name,
+                    GetVariantName(feature)}),
+      reason);
+}
+
+ModelBrokerImpl::FeatureConfigs GetFeatureConfigs(const Manifest& manifest) {
+  switch (manifest.uninstall_reason()) {
+    case Manifest::UninstallReason::kInsufficientDisk:
+      return base::unexpected(
+          ModelBrokerImpl::ConfigUnavailableReason::kInsufficientDisk);
+    case Manifest::UninstallReason::kDisallowedByPolicy:
+      return base::unexpected(
+          ModelBrokerImpl::ConfigUnavailableReason::kDisallowedByPolicy);
+    case Manifest::UninstallReason::kDeviceNotCapable:
+      return base::unexpected(
+          ModelBrokerImpl::ConfigUnavailableReason::kDeviceNotCapable);
+    case Manifest::UninstallReason::kDisallowedByUser:
+      return base::unexpected(
+          ModelBrokerImpl::ConfigUnavailableReason::kDisallowedByUser);
+    case Manifest::UninstallReason::kObsolete:
+      break;
+    case Manifest::UninstallReason::kUnknown:
+    case Manifest::UninstallReason::kEvicted:
+    case Manifest::UninstallReason::kUserRequested:
+    case Manifest::UninstallReason::kInterruptedUninstallOrInvalidDir:
+    case Manifest::UninstallReason::kTargetVersionChanged:
+    case Manifest::UninstallReason::kIncompleteDownload:
+      NOTREACHED();
+  }
+  ModelBrokerImpl::FeatureConfigMap feature_configs;
   for (const auto& [name, config] :
        manifest.GetDeviceCategoryConfig().feature_configs()) {
     if (auto feature = GetFeatureForUseCase(name)) {
@@ -82,7 +125,9 @@ ManifestBrokerState::ManifestBrokerState(
           base::BindRepeating(&ManifestBrokerState::AddDownloadProgressObserver,
                               base::Unretained(this)),
           base::BindRepeating(&DiskSpaceStatus::EnsureEvaluated,
-                              base::Unretained(&disk_space_status_))),
+                              base::Unretained(&disk_space_status_)),
+          base::BindRepeating(&ManifestBrokerState::RecordPostInitEligibility,
+                              base::Unretained(this))),
       performance_classifier_(&local_state, service_client_.GetSafeRef()),
       manifest_monitor_(
           local_state,
@@ -260,7 +305,8 @@ void ManifestBrokerState::OnManifestUpdated(std::optional<Manifest> manifest) {
     // manifest is installed or loading fails), so finish init with features
     // unavailable and leave installed models alone.
     CHECK(!asset_manager_);
-    model_broker_impl_.SetFeatureConfigs({});
+    model_broker_impl_.SetFeatureConfigs(base::unexpected(
+        ModelBrokerImpl::ConfigUnavailableReason::kManifestUnavailable));
     for (mojom::OnDeviceFeature feature : OnDeviceFeatureSet::All()) {
       model_broker_impl_.GetSolutionProvider(feature).Update(base::unexpected(
           OnDeviceModelEligibilityReason::kFeatureExecutionNotEnabled));
@@ -348,12 +394,41 @@ void ManifestBrokerState::FinishGetOnDeviceModelEligibility(
     const on_device_model::Capabilities& possible_capabilities) {
   // If this device will never support the requested capabilities, return not
   // available.
-  if (!possible_capabilities.HasAll(capabilities)) {
-    std::move(callback).Run(optimization_guide::OnDeviceModelEligibilityReason::
-                                kModelAdaptationNotAvailable);
+  OnDeviceModelEligibilityReason reason =
+      !possible_capabilities.HasAll(capabilities)
+          ? OnDeviceModelEligibilityReason::kModelAdaptationNotAvailable
+          : GetOnDeviceModelEligibility(feature);
+  RecordPostInitEligibility(
+      ToUseCaseName(feature),
+      ModelBrokerImpl::EligibilityRequestType::kCheckAvailability, reason);
+  std::move(callback).Run(reason);
+}
+
+void ManifestBrokerState::RecordPostInitEligibility(
+    const std::string& use_case,
+    ModelBrokerImpl::EligibilityRequestType request_type,
+    OnDeviceModelEligibilityReason reason) {
+  // Skip recording while a replacement manifest reload is in flight so
+  // transient reload states never consume a feature's one-shot slot.
+  if (!manifest_initialization_complete_) {
     return;
   }
-  std::move(callback).Run(GetOnDeviceModelEligibility(feature));
+  std::optional<mojom::OnDeviceFeature> feature =
+      asset_manager_ ? asset_manager_->ResolveFeatureForUseCase(use_case)
+                     : GetFeatureForUseCase(use_case);
+  if (!feature.has_value()) {
+    return;
+  }
+  OnDeviceFeatureSet& recorded_features =
+      request_type ==
+              ModelBrokerImpl::EligibilityRequestType::kCheckAvailability
+          ? recorded_availability_eligibility_features_
+          : recorded_asset_request_eligibility_features_;
+  if (recorded_features.Has(*feature)) {
+    return;
+  }
+  recorded_features.Put(*feature);
+  LogPostInitEligibilityReason(request_type, *feature, reason);
 }
 
 void ManifestBrokerState::OnServiceDisconnected(

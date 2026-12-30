@@ -162,6 +162,27 @@ chromium-metrics-reviews@google.com.
 
 <!-- LINT.ThenChange(//components/optimization_guide/core/optimization_guide_util.cc:ModelExecutionFeature) -->
 
+<!-- LINT.IfChange(OnDeviceFeature) -->
+
+<variants name="OnDeviceFeature">
+  <variant name="Compose" summary="Compose"/>
+  <variant name="HistoryQueryIntent" summary="History Query Intent"/>
+  <variant name="HistorySearch" summary="History Search"/>
+  <variant name="OnDeviceSpeechRecognition"
+      summary="On-device Speech Recognition"/>
+  <variant name="PermissionsAi" summary="Permissions AI"/>
+  <variant name="PromptApi" summary="Prompt API"/>
+  <variant name="ProofreaderApi" summary="Proofreader API"/>
+  <variant name="ScamDetection" summary="Scam Detection"/>
+  <variant name="SpeechRecognitionSmallExpertModel"
+      summary="Speech Recognition Small Expert Model (TinyGemma)"/>
+  <variant name="Summarize" summary="Summarize"/>
+  <variant name="Test" summary="Test"/>
+  <variant name="WritingAssistanceApi" summary="Writing Assistance APIs"/>
+</variants>
+
+<!-- LINT.ThenChange(//components/optimization_guide/core/model_execution/on_device_features.cc:OnDeviceFeature) -->
+
 <variants name="OptimizationTarget">
   <variant name="AutofillFieldTypeClassification"
       summary="Classifies autofill field types"/>
@@ -1337,6 +1358,58 @@ chromium-metrics-reviews@google.com.
     OptimizationGuide.ModelExecutionFetcher.FetchLatency.{ModelExecutionFeature}.
   </summary>
   <token key="ModelExecutionFeature" variants="ModelExecutionFeature"/>
+</histogram>
+
+<histogram
+    name="OptimizationGuide.ModelExecution.ModelBrokerAssetRequestEligibilityReason.{OnDeviceFeature}"
+    enum="OptimizationGuideOnDeviceModelEligibilityReason"
+    expires_after="2027-04-14">
+  <owner>holte@chromium.org</owner>
+  <owner>wittman@chromium.org</owner>
+  <summary>
+    Records the on-device model eligibility reason evaluated for
+    {OnDeviceFeature} after an active asset request
+    (`ModelBroker::RequestAssetsFor()`) raises usage priority and completes any
+    stale disk-space refresh. Recorded at most once per feature per desktop
+    browser session after initial broker initialization completes, skipping
+    requests arriving while a replacement manifest is loading.
+  </summary>
+  <token key="OnDeviceFeature" variants="OnDeviceFeature"/>
+</histogram>
+
+<histogram
+    name="OptimizationGuide.ModelExecution.ModelBrokerAvailabilityEligibilityReason.{OnDeviceFeature}"
+    enum="OptimizationGuideOnDeviceModelEligibilityReason"
+    expires_after="2027-04-14">
+  <owner>holte@chromium.org</owner>
+  <owner>wittman@chromium.org</owner>
+  <summary>
+    Records the on-device model eligibility reason evaluated for
+    {OnDeviceFeature} on a post-init availability check
+    (`ModelBroker::CheckAvailability()` or
+    `GetOnDeviceModelEligibilityAsync()`). Recorded at most once per feature per
+    desktop browser session after initial broker initialization completes,
+    skipping checks arriving while a replacement manifest is loading.
+  </summary>
+  <token key="OnDeviceFeature" variants="OnDeviceFeature"/>
+</histogram>
+
+<histogram
+    name="OptimizationGuide.ModelExecution.ModelBrokerGetConfigResult.{OnDeviceFeature}"
+    enum="OptimizationGuideModelBrokerGetConfigResult"
+    expires_after="2027-04-14">
+  <owner>holte@chromium.org</owner>
+  <owner>wittman@chromium.org</owner>
+  <summary>
+    Records whether `ModelBroker::GetConfig()` found a feature config for
+    {OnDeviceFeature}, or why configs were unavailable (missing in a valid
+    manifest, unavailable manifest when missing or failing to load, incapable
+    device, critically low disk space preventing manifest loading, or
+    policy/user opt-out). Recorded at most once per feature per browser session
+    across `ManifestBrokerState` and `ModelBrokerAndroid` after initial broker
+    initialization completes.
+  </summary>
+  <token key="OnDeviceFeature" variants="OnDeviceFeature"/>
 </histogram>
 
 <histogram

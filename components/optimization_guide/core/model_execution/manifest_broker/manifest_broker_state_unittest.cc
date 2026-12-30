@@ -8,13 +8,17 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
+#include <utility>
 #include <vector>
 
 #include "base/byte_size.h"
 #include "base/callback_list.h"
 #include "base/files/file_path.h"
 #include "base/files/file_util.h"
+#include "base/functional/callback_helpers.h"
 #include "base/run_loop.h"
+#include "base/strings/strcat.h"
 #include "base/task/execution_fence.h"
 #include "base/test/bind.h"
 #include "base/test/metrics/histogram_tester.h"
@@ -25,11 +29,14 @@
 #include "base/trace_event/trace_event.h"
 #include "base/version.h"
 #include "components/optimization_guide/core/model_execution/configs/manifest_builder.h"
+#include "components/optimization_guide/core/model_execution/manifest_broker/manifest.h"
 #include "components/optimization_guide/core/model_execution/manifest_broker/test/fake_manifest_broker.h"
 #include "components/optimization_guide/core/model_execution/manifest_broker/test/manifest_component_directory.h"
 #include "components/optimization_guide/core/model_execution/manifest_broker/test/scenario_builder.h"
 #include "components/optimization_guide/core/model_execution/manifest_broker/test/test_manifest_asset_manager_component_state.h"
 #include "components/optimization_guide/core/model_execution/model_broker_client.h"
+#include "components/optimization_guide/core/model_execution/model_broker_impl.h"
+#include "components/optimization_guide/core/model_execution/on_device_features.h"
 #include "components/optimization_guide/core/model_execution/on_device_model_feature_adapter.h"
 #include "components/optimization_guide/core/model_execution/on_device_model_names.h"
 #include "components/optimization_guide/core/model_execution/on_device_prefs.h"
@@ -39,11 +46,16 @@
 #include "components/optimization_guide/core/model_execution/test/request_builder.h"
 #include "components/optimization_guide/core/model_execution/test/response_holder.h"
 #include "components/optimization_guide/core/optimization_guide_features.h"
+#include "components/optimization_guide/core/optimization_guide_proto_util.h"
+#include "components/optimization_guide/proto/feature_configs.pb.h"
 #include "components/optimization_guide/proto/features/example_for_testing.pb.h"
 #include "components/optimization_guide/proto/manifest.pb.h"
+#include "components/optimization_guide/proto/model_execution.pb.h"
 #include "components/optimization_guide/public/mojom/model_broker.mojom.h"
 #include "mojo/public/cpp/base/proto_wrapper.h"
 #include "mojo/public/cpp/bindings/receiver.h"
+#include "mojo/public/cpp/bindings/remote.h"
+#include "mojo/public/cpp/test_support/test_utils.h"
 #include "services/on_device_model/public/cpp/features.h"
 #include "services/on_device_model/public/cpp/test_support/fake_service.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -1465,6 +1477,629 @@ TEST_F(ManifestBrokerStateTest,
       model_execution::prefs::localstate::kOnDeviceAiUserSettingsEnabled,
       false);
   EXPECT_TRUE(fake_.component_state().WaitForUninstall("model_A_key"));
+}
+
+namespace {
+
+constexpr char kAvailabilityEligibilityPrefix[] =
+    "OptimizationGuide.ModelExecution."
+    "ModelBrokerAvailabilityEligibilityReason.";
+constexpr char kAssetRequestEligibilityPrefix[] =
+    "OptimizationGuide.ModelExecution."
+    "ModelBrokerAssetRequestEligibilityReason.";
+constexpr char kGetConfigResultPrefix[] =
+    "OptimizationGuide.ModelExecution.ModelBrokerGetConfigResult.";
+
+std::string AvailabilityEligibilityHistogram(std::string_view feature) {
+  return base::StrCat({kAvailabilityEligibilityPrefix, feature});
+}
+
+std::string AssetRequestEligibilityHistogram(std::string_view feature) {
+  return base::StrCat({kAssetRequestEligibilityPrefix, feature});
+}
+
+std::string GetConfigResultHistogram(std::string_view feature) {
+  return base::StrCat({kGetConfigResultPrefix, feature});
+}
+
+void WaitForBrokerInit(FakeManifestBroker& fake) {
+  base::test::TestFuture<std::vector<OnDeviceModelControl::ModelInfo>> future;
+  fake.state().GetModelControl()->GetModels(
+      OnDeviceModelControl::ModelSet::kInstalledOrInProgress,
+      future.GetCallback());
+  ASSERT_TRUE(future.Wait());
+}
+
+}  // namespace
+
+TEST_F(ManifestBrokerStateTest,
+       PostInitEligibilityExcludesLegacySynchronousCalls) {
+  ScenarioBuilder::MinimalTestScenario(fake_.component_state());
+  ASSERT_TRUE(fake_.WarmupPrefsAndAssets());
+  fake_.SimulateShutdown();
+  fake_.component_state().SetDeferRegistrationCallbacks(true);
+  base::HistogramTester histogram_tester;
+  fake_.Startup();
+  ASSERT_TRUE(fake_.component_state().WaitForRegistration(
+      {"model_A_key", base::Version("1.0.0.0")}));
+
+  // Pre-init legacy synchronous calls must not record post-init telemetry.
+  EXPECT_EQ(
+      fake_.state().GetOnDeviceModelEligibility(mojom::OnDeviceFeature::kTest),
+      OnDeviceModelEligibilityReason::kModelToBeInstalled);
+  EXPECT_FALSE(fake_.state().StartSession(mojom::OnDeviceFeature::kTest,
+                                          SessionConfigParams{}, nullptr));
+
+  // Complete initialization and verify post-init synchronous calls are also
+  // excluded.
+  fake_.component_state().RunPendingRegistrations();
+  WaitForBrokerInit(fake_);
+  EXPECT_EQ(
+      fake_.state().GetOnDeviceModelEligibility(mojom::OnDeviceFeature::kTest),
+      OnDeviceModelEligibilityReason::kSuccess);
+  EXPECT_TRUE(fake_.state().StartSession(mojom::OnDeviceFeature::kTest,
+                                         SessionConfigParams{}, nullptr));
+  EXPECT_TRUE(
+      histogram_tester.GetTotalCountsForPrefix(kAvailabilityEligibilityPrefix)
+          .empty());
+  EXPECT_TRUE(
+      histogram_tester.GetTotalCountsForPrefix(kAssetRequestEligibilityPrefix)
+          .empty());
+  EXPECT_TRUE(
+      histogram_tester.GetTotalCountsForPrefix(kGetConfigResultPrefix).empty());
+}
+
+TEST_F(ManifestBrokerStateTest,
+       PostInitEligibilityDefersPreInitRequestsUntilBrokerInitCompletes) {
+  ScenarioBuilder(fake_.component_state())
+      .AddBaseModel("model_A")
+      .AddUnsafeSolution(ToUseCaseName(mojom::OnDeviceFeature::kTest),
+                         "model_A")
+      .AddUnsafeSolution(ToUseCaseName(mojom::OnDeviceFeature::kCompose),
+                         "model_A")
+      .SetFeatureConfig(DeviceCategory::kGpuHighTier,
+                        ToUseCaseName(mojom::OnDeviceFeature::kPromptApi),
+                        AnyWrapProto(proto::PromptApiFeatureConfig()))
+      .Finish();
+  ASSERT_TRUE(fake_.WarmupPrefsAndAssets());
+  fake_.SimulateShutdown();
+  fake_.component_state().SetDeferRegistrationCallbacks(true);
+  base::HistogramTester histogram_tester;
+  fake_.Startup();
+  ASSERT_TRUE(fake_.component_state().WaitForRegistration(
+      {"model_A_key", base::Version("1.0.0.0")}));
+
+  base::test::TestFuture<mojom::ModelUnavailableInfoPtr> test_avail_future;
+  fake_.client().CheckAvailability(mojom::OnDeviceFeature::kTest, {},
+                                   test_avail_future.GetCallback());
+  base::test::TestFuture<OnDeviceModelEligibilityReason> compose_async_future;
+  fake_.state().GetOnDeviceModelEligibilityAsync(
+      mojom::OnDeviceFeature::kCompose, {}, compose_async_future.GetCallback());
+  fake_.client().RequestAssetsFor(mojom::OnDeviceFeature::kTest);
+  base::test::TestFuture<std::optional<mojo_base::ProtoWrapper>> config_future;
+  fake_.client().GetConfig(mojom::OnDeviceFeature::kPromptApi,
+                           config_future.GetCallback());
+
+  // No samples should be emitted before `BrokerInit` completes.
+  EXPECT_TRUE(
+      histogram_tester.GetTotalCountsForPrefix(kAvailabilityEligibilityPrefix)
+          .empty());
+  EXPECT_TRUE(
+      histogram_tester.GetTotalCountsForPrefix(kAssetRequestEligibilityPrefix)
+          .empty());
+  EXPECT_TRUE(
+      histogram_tester.GetTotalCountsForPrefix(kGetConfigResultPrefix).empty());
+
+  fake_.component_state().RunPendingRegistrations();
+  EXPECT_FALSE(test_avail_future.Get());
+  EXPECT_EQ(compose_async_future.Get(),
+            OnDeviceModelEligibilityReason::kSuccess);
+  EXPECT_TRUE(config_future.Get().has_value());
+
+  histogram_tester.ExpectUniqueSample(AvailabilityEligibilityHistogram("Test"),
+                                      OnDeviceModelEligibilityReason::kSuccess,
+                                      1);
+  histogram_tester.ExpectUniqueSample(
+      AvailabilityEligibilityHistogram("Compose"),
+      OnDeviceModelEligibilityReason::kSuccess, 1);
+  histogram_tester.ExpectUniqueSample(AssetRequestEligibilityHistogram("Test"),
+                                      OnDeviceModelEligibilityReason::kSuccess,
+                                      1);
+  histogram_tester.ExpectUniqueSample(
+      GetConfigResultHistogram("PromptApi"),
+      ModelBrokerImpl::GetConfigResult::kAvailable, 1);
+}
+
+TEST_F(ManifestBrokerStateTest,
+       PostInitEligibilityMapsUnrequestedAssetRequestToModelToBeInstalled) {
+  ScenarioBuilder::MinimalTestScenario(fake_.component_state());
+  base::HistogramTester histogram_tester;
+  fake_.Startup();
+
+  base::test::TestFuture<mojom::ModelUnavailableInfoPtr> avail_future;
+  fake_.client().CheckAvailability(mojom::OnDeviceFeature::kTest, {},
+                                   avail_future.GetCallback());
+  EXPECT_EQ(avail_future.Get(),
+            mojom::ModelUnavailableInfo::New(
+                mojom::ModelUnavailableReason::kPendingUsage, std::nullopt));
+  histogram_tester.ExpectUniqueSample(
+      AvailabilityEligibilityHistogram("Test"),
+      OnDeviceModelEligibilityReason::kNoOnDeviceFeatureUsed, 1);
+
+  fake_.client().RequestAssetsFor(mojom::OnDeviceFeature::kTest);
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return !histogram_tester
+                .GetAllSamples(AssetRequestEligibilityHistogram("Test"))
+                .empty();
+  }));
+  histogram_tester.ExpectUniqueSample(
+      AssetRequestEligibilityHistogram("Test"),
+      OnDeviceModelEligibilityReason::kModelToBeInstalled, 1);
+}
+
+TEST_F(ManifestBrokerStateTest,
+       PostInitEligibilityResolvesNonCanonicalRoutedUseCase) {
+  proto::PromptApiFeatureConfig prompt_config;
+  prompt_config.set_default_use_case("prompt_api_routed");
+  proto::SolutionConfig prompt_solution_config;
+  *prompt_solution_config.mutable_feature() = SimpleTestFeatureConfig();
+  prompt_solution_config.mutable_feature()->set_feature(
+      proto::MODEL_EXECUTION_FEATURE_PROMPT_API);
+
+  ScenarioBuilder(fake_.component_state())
+      .AddBaseModel("model_A")
+      .AddUnsafeSolution("prompt_api_routed", "model_A",
+                         std::move(prompt_solution_config))
+      .SetFeatureConfig(DeviceCategory::kGpuHighTier, "prompt_api",
+                        AnyWrapProto(prompt_config))
+      .Finish();
+  base::HistogramTester histogram_tester;
+  fake_.Startup();
+
+  base::test::TestFuture<std::optional<mojo_base::ProtoWrapper>> config_future;
+  fake_.client().GetConfig(mojom::OnDeviceFeature::kPromptApi,
+                           config_future.GetCallback());
+  ASSERT_TRUE(config_future.Get().has_value());
+  histogram_tester.ExpectUniqueSample(
+      GetConfigResultHistogram("PromptApi"),
+      ModelBrokerImpl::GetConfigResult::kAvailable, 1);
+
+  base::test::TestFuture<mojom::ModelUnavailableInfoPtr> avail_future;
+  fake_.client().CheckAvailability("prompt_api_routed", {},
+                                   avail_future.GetCallback());
+  EXPECT_EQ(avail_future.Get(),
+            mojom::ModelUnavailableInfo::New(
+                mojom::ModelUnavailableReason::kPendingUsage, std::nullopt));
+  histogram_tester.ExpectUniqueSample(
+      AvailabilityEligibilityHistogram("PromptApi"),
+      OnDeviceModelEligibilityReason::kNoOnDeviceFeatureUsed, 1);
+
+  fake_.client().RequestAssetsFor("prompt_api_routed");
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return !histogram_tester
+                .GetAllSamples(AssetRequestEligibilityHistogram("PromptApi"))
+                .empty();
+  }));
+  histogram_tester.ExpectUniqueSample(
+      AssetRequestEligibilityHistogram("PromptApi"),
+      OnDeviceModelEligibilityReason::kModelToBeInstalled, 1);
+}
+
+TEST_F(ManifestBrokerStateTest,
+       PostInitEligibilityRecordsDeviceCapabilityIneligibility) {
+  ScenarioBuilder::MinimalTestScenario(fake_.component_state());
+  ASSERT_TRUE(fake_.WarmupPrefsAndAssets());
+  fake_.SimulateShutdown();
+  // Set VRAM below the audio-input threshold (6144 MiB) while keeping GPU high
+  // tier capable so `{kAudioInput}` triggers device-capability ineligibility.
+  UpdateVramPref(&fake_.local_state(), 5000);
+  base::HistogramTester histogram_tester;
+  fake_.Startup();
+
+  base::test::TestFuture<OnDeviceModelEligibilityReason> future;
+  fake_.state().GetOnDeviceModelEligibilityAsync(
+      mojom::OnDeviceFeature::kHistorySearch,
+      {on_device_model::CapabilityFlags::kAudioInput}, future.GetCallback());
+  EXPECT_EQ(future.Get(),
+            OnDeviceModelEligibilityReason::kModelAdaptationNotAvailable);
+  histogram_tester.ExpectUniqueSample(
+      AvailabilityEligibilityHistogram("HistorySearch"),
+      OnDeviceModelEligibilityReason::kModelAdaptationNotAvailable, 1);
+}
+
+TEST_F(ManifestBrokerStateTest,
+       PostInitEligibilityRecordsModelCapabilityMismatchSeparatelyFromAssets) {
+  ScenarioBuilder::MinimalTestScenario(fake_.component_state());
+  ASSERT_TRUE(fake_.WarmupPrefsAndAssets());
+  fake_.SimulateShutdown();
+  base::HistogramTester histogram_tester;
+  fake_.Startup();
+
+  base::test::TestFuture<mojom::ModelUnavailableInfoPtr> avail_future;
+  fake_.client().CheckAvailability(
+      mojom::OnDeviceFeature::kTest,
+      {on_device_model::CapabilityFlags::kImageInput},
+      avail_future.GetCallback());
+  EXPECT_EQ(avail_future.Get(),
+            mojom::ModelUnavailableInfo::New(
+                mojom::ModelUnavailableReason::kNotSupported,
+                mojom::ModelNotSupportedDetailedReason::
+                    kModelAdaptationNotAvailable));
+  histogram_tester.ExpectUniqueSample(
+      AvailabilityEligibilityHistogram("Test"),
+      OnDeviceModelEligibilityReason::kModelAdaptationNotAvailable, 1);
+
+  base::test::TestFuture<ModelBrokerClient::CreateSessionResult> session_future;
+  fake_.client().CreateSession(mojom::OnDeviceFeature::kTest,
+                               SessionConfigParams{},
+                               session_future.GetCallback());
+  ASSERT_TRUE(session_future.Take());
+  histogram_tester.ExpectUniqueSample(AssetRequestEligibilityHistogram("Test"),
+                                      OnDeviceModelEligibilityReason::kSuccess,
+                                      1);
+}
+
+TEST_F(ManifestBrokerStateTest,
+       PostInitEligibilityRecordsAtMostOncePerMetricAndFeature) {
+  ScenarioBuilder::MinimalTestScenario(fake_.component_state());
+  ASSERT_TRUE(fake_.WarmupPrefsAndAssets());
+  fake_.SimulateShutdown();
+  base::HistogramTester histogram_tester;
+  fake_.Startup();
+
+  mojo::Remote<mojom::ModelBroker> raw_remote(
+      fake_.state().BindAndPassRemoteBroker());
+  for (int i = 0; i < 2; ++i) {
+    base::test::TestFuture<OnDeviceModelEligibilityReason> avail_future;
+    fake_.state().GetOnDeviceModelEligibilityAsync(
+        mojom::OnDeviceFeature::kTest, {}, avail_future.GetCallback());
+    EXPECT_EQ(avail_future.Get(), OnDeviceModelEligibilityReason::kSuccess);
+
+    raw_remote->RequestAssetsFor(ToUseCaseName(mojom::OnDeviceFeature::kTest),
+                                 mojom::AssetRequestPriority::kUserBlocking);
+    raw_remote.FlushForTesting();
+
+    base::test::TestFuture<std::optional<mojo_base::ProtoWrapper>>
+        config_future;
+    fake_.client().GetConfig(mojom::OnDeviceFeature::kTest,
+                             config_future.GetCallback());
+    EXPECT_FALSE(config_future.Get().has_value());
+  }
+
+  histogram_tester.ExpectUniqueSample(AvailabilityEligibilityHistogram("Test"),
+                                      OnDeviceModelEligibilityReason::kSuccess,
+                                      1);
+  histogram_tester.ExpectUniqueSample(AssetRequestEligibilityHistogram("Test"),
+                                      OnDeviceModelEligibilityReason::kSuccess,
+                                      1);
+  histogram_tester.ExpectUniqueSample(
+      GetConfigResultHistogram("Test"),
+      ModelBrokerImpl::GetConfigResult::kMissingInManifest, 1);
+}
+
+TEST_F(ManifestBrokerStateTest, GetConfigResultRecordsMissingInValidManifest) {
+  ScenarioBuilder(fake_.component_state())
+      .AddBaseModel("model_A")
+      .AddUnsafeSolution(ToUseCaseName(mojom::OnDeviceFeature::kTest),
+                         "model_A")
+      .SetFeatureConfig(DeviceCategory::kGpuHighTier,
+                        ToUseCaseName(mojom::OnDeviceFeature::kPromptApi),
+                        AnyWrapProto(proto::PromptApiFeatureConfig()))
+      .Finish();
+  base::HistogramTester histogram_tester;
+  fake_.Startup();
+
+  base::test::TestFuture<std::optional<mojo_base::ProtoWrapper>> prompt_future;
+  fake_.client().GetConfig(mojom::OnDeviceFeature::kPromptApi,
+                           prompt_future.GetCallback());
+  EXPECT_TRUE(prompt_future.Get().has_value());
+
+  base::test::TestFuture<std::optional<mojo_base::ProtoWrapper>> test_future;
+  fake_.client().GetConfig(mojom::OnDeviceFeature::kTest,
+                           test_future.GetCallback());
+  EXPECT_FALSE(test_future.Get().has_value());
+
+  histogram_tester.ExpectUniqueSample(
+      GetConfigResultHistogram("PromptApi"),
+      ModelBrokerImpl::GetConfigResult::kAvailable, 1);
+  histogram_tester.ExpectUniqueSample(
+      GetConfigResultHistogram("Test"),
+      ModelBrokerImpl::GetConfigResult::kMissingInManifest, 1);
+}
+
+TEST_F(ManifestBrokerStateTest,
+       GetConfigResultRecordsMissingInEmptyValidManifest) {
+  // A valid manifest with no assets for the device category keeps
+  // `uninstall_reason() == kObsolete` and must report `kMissingInManifest`.
+  ScenarioBuilder(fake_.component_state()).Finish();
+  base::HistogramTester histogram_tester;
+  fake_.Startup();
+
+  base::test::TestFuture<std::optional<mojo_base::ProtoWrapper>> config_future;
+  fake_.client().GetConfig(mojom::OnDeviceFeature::kPromptApi,
+                           config_future.GetCallback());
+  EXPECT_FALSE(config_future.Get().has_value());
+
+  histogram_tester.ExpectUniqueSample(
+      GetConfigResultHistogram("PromptApi"),
+      ModelBrokerImpl::GetConfigResult::kMissingInManifest, 1);
+}
+
+TEST_F(ManifestBrokerStateTest,
+       GetConfigResultRecordsManifestUnavailableOnLoadFailure) {
+  auto manifest_dir =
+      std::make_unique<ManifestComponentDirectory>(proto::Manifest());
+  ASSERT_TRUE(base::WriteFile(manifest_dir->path().Append(kManifestFileName),
+                              "corrupt"));
+  fake_.component_state().UpdateManifest(std::move(manifest_dir));
+  base::HistogramTester histogram_tester;
+  fake_.Startup();
+
+  base::test::TestFuture<std::optional<mojo_base::ProtoWrapper>> config_future;
+  fake_.client().GetConfig(mojom::OnDeviceFeature::kPromptApi,
+                           config_future.GetCallback());
+  EXPECT_FALSE(config_future.Get().has_value());
+
+  histogram_tester.ExpectUniqueSample(
+      GetConfigResultHistogram("PromptApi"),
+      ModelBrokerImpl::GetConfigResult::kManifestUnavailable, 1);
+}
+
+TEST_F(ManifestBrokerStateTest,
+       GetConfigResultRecordsManifestUnavailableWhenMissing) {
+  fake_.component_state().UpdateManifest(nullptr);
+  base::HistogramTester histogram_tester;
+  fake_.Startup();
+
+  base::test::TestFuture<std::optional<mojo_base::ProtoWrapper>> config_future;
+  fake_.client().GetConfig(mojom::OnDeviceFeature::kPromptApi,
+                           config_future.GetCallback());
+  EXPECT_FALSE(config_future.Get().has_value());
+
+  histogram_tester.ExpectUniqueSample(
+      GetConfigResultHistogram("PromptApi"),
+      ModelBrokerImpl::GetConfigResult::kManifestUnavailable, 1);
+}
+
+TEST_F(ManifestBrokerStateTest, GetConfigResultRecordsDeviceNotCapable) {
+  ScenarioBuilder::MinimalTestScenario(fake_.component_state());
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(
+      on_device_model::features::kOnDeviceModelCpuBackend);
+  fake_.settings().performance_class =
+      on_device_model::mojom::PerformanceClass::kVeryLow;
+  base::HistogramTester histogram_tester;
+  fake_.Startup();
+
+  base::test::TestFuture<std::optional<mojo_base::ProtoWrapper>> config_future;
+  fake_.client().GetConfig(mojom::OnDeviceFeature::kPromptApi,
+                           config_future.GetCallback());
+  EXPECT_FALSE(config_future.Get().has_value());
+
+  histogram_tester.ExpectUniqueSample(
+      GetConfigResultHistogram("PromptApi"),
+      ModelBrokerImpl::GetConfigResult::kDeviceNotCapable, 1);
+}
+
+TEST_F(ManifestBrokerStateTest, GetConfigResultRecordsInsufficientDisk) {
+  ScenarioBuilder::MinimalTestScenario(fake_.component_state());
+  fake_.component_state().SetFreeDiskSpace(base::ByteSize(1));
+  base::HistogramTester histogram_tester;
+  fake_.Startup();
+
+  base::test::TestFuture<std::optional<mojo_base::ProtoWrapper>> config_future;
+  fake_.client().GetConfig(mojom::OnDeviceFeature::kPromptApi,
+                           config_future.GetCallback());
+  EXPECT_FALSE(config_future.Get().has_value());
+
+  histogram_tester.ExpectUniqueSample(
+      GetConfigResultHistogram("PromptApi"),
+      ModelBrokerImpl::GetConfigResult::kInsufficientDisk, 1);
+}
+
+TEST_F(ManifestBrokerStateTest, GetConfigResultRecordsDisallowedByPolicy) {
+  ScenarioBuilder::MinimalTestScenario(fake_.component_state());
+  fake_.local_state().SetInteger(
+      model_execution::prefs::localstate::
+          kGenAILocalFoundationalModelEnterprisePolicySettings,
+      std::to_underlying(
+          model_execution::prefs::
+              GenAILocalFoundationalModelEnterprisePolicySettings::
+                  kDisallowed));
+  base::HistogramTester histogram_tester;
+  fake_.Startup();
+
+  base::test::TestFuture<std::optional<mojo_base::ProtoWrapper>> config_future;
+  fake_.client().GetConfig(mojom::OnDeviceFeature::kPromptApi,
+                           config_future.GetCallback());
+  EXPECT_FALSE(config_future.Get().has_value());
+
+  histogram_tester.ExpectUniqueSample(
+      GetConfigResultHistogram("PromptApi"),
+      ModelBrokerImpl::GetConfigResult::kDisallowedByPolicy, 1);
+}
+
+TEST_F(ManifestBrokerStateTest, GetConfigResultRecordsDisallowedByUser) {
+  ScenarioBuilder::MinimalTestScenario(fake_.component_state());
+  fake_.local_state().SetBoolean(
+      model_execution::prefs::localstate::kOnDeviceAiUserSettingsEnabled,
+      false);
+  base::HistogramTester histogram_tester;
+  fake_.Startup();
+
+  base::test::TestFuture<std::optional<mojo_base::ProtoWrapper>> config_future;
+  fake_.client().GetConfig(mojom::OnDeviceFeature::kPromptApi,
+                           config_future.GetCallback());
+  EXPECT_FALSE(config_future.Get().has_value());
+
+  histogram_tester.ExpectUniqueSample(
+      GetConfigResultHistogram("PromptApi"),
+      ModelBrokerImpl::GetConfigResult::kDisallowedByUser, 1);
+}
+
+TEST_F(ManifestBrokerStateTest,
+       PostInitEligibilitySkipsTransientReplacementManifestReload) {
+  ScenarioBuilder::MinimalTestScenario(fake_.component_state());
+  ASSERT_TRUE(fake_.WarmupPrefsAndAssets());
+  fake_.Startup();
+  WaitForBrokerInit(fake_);
+
+  // Replace the manifest with a new base model while deferring registration
+  // callbacks so disk-space evaluation completes while
+  // `manifest_initialization_complete_` remains false during registration.
+  base::HistogramTester histogram_tester;
+  fake_.component_state().SetDeferRegistrationCallbacks(true);
+  ScenarioBuilder(fake_.component_state())
+      .AddBaseModel("model_B")
+      .AddUnsafeSolution("test", "model_B")
+      .Finish();
+  ASSERT_TRUE(fake_.component_state().WaitForRegistration(
+      {"model_B_key", base::Version("1.0.0.0")}));
+
+  // Requests arriving mid-reload must not burn the one-shot slot with
+  // transient reload states.
+  base::test::TestFuture<mojom::ModelUnavailableInfoPtr>
+      mid_reload_avail_future;
+  fake_.client().CheckAvailability(mojom::OnDeviceFeature::kTest, {},
+                                   mid_reload_avail_future.GetCallback());
+  ASSERT_TRUE(mid_reload_avail_future.Wait());
+  base::test::TestFuture<OnDeviceModelEligibilityReason>
+      mid_reload_async_future;
+  fake_.state().GetOnDeviceModelEligibilityAsync(
+      mojom::OnDeviceFeature::kTest, {}, mid_reload_async_future.GetCallback());
+  ASSERT_TRUE(mid_reload_async_future.Wait());
+  histogram_tester.ExpectTotalCount(AvailabilityEligibilityHistogram("Test"),
+                                    0);
+
+  // Finish the replacement reload and wait for the new version to become ready.
+  fake_.component_state().RunPendingRegistrations();
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return fake_.state().GetOnDeviceModelEligibility(
+               mojom::OnDeviceFeature::kTest) ==
+           OnDeviceModelEligibilityReason::kSuccess;
+  }));
+
+  // Once the reload completes, the next request records `kSuccess`.
+  base::test::TestFuture<mojom::ModelUnavailableInfoPtr>
+      post_reload_avail_future;
+  fake_.client().CheckAvailability(mojom::OnDeviceFeature::kTest, {},
+                                   post_reload_avail_future.GetCallback());
+  EXPECT_FALSE(post_reload_avail_future.Get());
+  histogram_tester.ExpectUniqueSample(AvailabilityEligibilityHistogram("Test"),
+                                      OnDeviceModelEligibilityReason::kSuccess,
+                                      1);
+}
+
+TEST_F(ManifestBrokerStateTest,
+       PostInitEligibilityNoSampleWhenShutdownBeforeInit) {
+  ScenarioBuilder::MinimalTestScenario(fake_.component_state());
+  ASSERT_TRUE(fake_.WarmupPrefsAndAssets());
+  fake_.SimulateShutdown();
+  fake_.component_state().SetDeferRegistrationCallbacks(true);
+  base::HistogramTester histogram_tester;
+  fake_.Startup();
+  ASSERT_TRUE(fake_.component_state().WaitForRegistration(
+      {"model_A_key", base::Version("1.0.0.0")}));
+
+  mojo::Remote<mojom::ModelBroker> raw_remote(
+      fake_.state().BindAndPassRemoteBroker());
+  raw_remote->GetConfig(mojom::OnDeviceFeature::kTest, base::DoNothing());
+  raw_remote->CheckAvailability("test", on_device_model::Capabilities(),
+                                base::DoNothing());
+  raw_remote->RequestAssetsFor("test",
+                               mojom::AssetRequestPriority::kUserBlocking);
+  raw_remote.FlushForTesting();
+  fake_.state().GetOnDeviceModelEligibilityAsync(mojom::OnDeviceFeature::kTest,
+                                                 {}, base::DoNothing());
+
+  fake_.SimulateShutdown();
+  EXPECT_TRUE(
+      histogram_tester.GetTotalCountsForPrefix(kAvailabilityEligibilityPrefix)
+          .empty());
+  EXPECT_TRUE(
+      histogram_tester.GetTotalCountsForPrefix(kAssetRequestEligibilityPrefix)
+          .empty());
+  EXPECT_TRUE(
+      histogram_tester.GetTotalCountsForPrefix(kGetConfigResultPrefix).empty());
+}
+
+TEST_F(ManifestBrokerStateTest,
+       PostInitEligibilityRejectsInvalidUseCaseWithoutEmitting) {
+  ScenarioBuilder::MinimalTestScenario(fake_.component_state());
+  base::HistogramTester histogram_tester;
+  fake_.Startup();
+
+  {
+    mojo::Remote<mojom::ModelBroker> raw_remote(
+        fake_.state().BindAndPassRemoteBroker());
+    mojo::test::BadMessageObserver bad_message_observer;
+    raw_remote->CheckAvailability(
+        "unknown_use_case", on_device_model::Capabilities(), base::DoNothing());
+    EXPECT_EQ(bad_message_observer.WaitForBadMessage(), "Unsupported use case");
+  }
+  {
+    mojo::Remote<mojom::ModelBroker> raw_remote(
+        fake_.state().BindAndPassRemoteBroker());
+    mojo::test::BadMessageObserver bad_message_observer;
+    raw_remote->RequestAssetsFor("unknown_use_case",
+                                 mojom::AssetRequestPriority::kUserBlocking);
+    EXPECT_EQ(bad_message_observer.WaitForBadMessage(), "Unsupported use case");
+  }
+
+  EXPECT_TRUE(
+      histogram_tester.GetTotalCountsForPrefix(kAvailabilityEligibilityPrefix)
+          .empty());
+  EXPECT_TRUE(
+      histogram_tester.GetTotalCountsForPrefix(kAssetRequestEligibilityPrefix)
+          .empty());
+}
+
+TEST_F(ManifestBrokerStateTest,
+       PostInitEligibilityRequestAssetsForRefreshesStaleDiskSpaceOnRecovery) {
+  ScenarioBuilder::MinimalTestScenario(fake_.component_state());
+  fake_.component_state().SetFreeDiskSpace(base::GiB(15));
+  base::HistogramTester histogram_tester;
+  fake_.Startup();
+  WaitForBrokerInit(fake_);
+
+  // Free disk space above the 20 GiB install threshold after the freshness TTL
+  // expires; `RequestAssetsFor()` must record the refreshed
+  // `kModelToBeInstalled` state rather than stale `kInsufficientDiskSpace`.
+  fake_.component_state().SetFreeDiskSpace(base::GiB(25));
+  task_environment_.FastForwardBy(base::Seconds(11));
+  fake_.client().RequestAssetsFor(mojom::OnDeviceFeature::kTest);
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return !histogram_tester
+                .GetAllSamples(AssetRequestEligibilityHistogram("Test"))
+                .empty();
+  }));
+  histogram_tester.ExpectUniqueSample(
+      AssetRequestEligibilityHistogram("Test"),
+      OnDeviceModelEligibilityReason::kModelToBeInstalled, 1);
+}
+
+TEST_F(ManifestBrokerStateTest,
+       PostInitEligibilityRequestAssetsForRefreshesStaleDiskSpaceOnDrop) {
+  ScenarioBuilder::MinimalTestScenario(fake_.component_state());
+  fake_.component_state().SetFreeDiskSpace(base::GiB(25));
+  base::HistogramTester histogram_tester;
+  fake_.Startup();
+  WaitForBrokerInit(fake_);
+
+  // Drop free disk space below the install threshold after the freshness TTL
+  // expires; `RequestAssetsFor()` must record the refreshed
+  // `kInsufficientDiskSpace` rather than stale `kModelToBeInstalled`.
+  fake_.component_state().SetFreeDiskSpace(base::GiB(15));
+  task_environment_.FastForwardBy(base::Seconds(11));
+  fake_.client().RequestAssetsFor(mojom::OnDeviceFeature::kTest);
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return !histogram_tester
+                .GetAllSamples(AssetRequestEligibilityHistogram("Test"))
+                .empty();
+  }));
+  histogram_tester.ExpectUniqueSample(
+      AssetRequestEligibilityHistogram("Test"),
+      OnDeviceModelEligibilityReason::kInsufficientDiskSpace, 1);
 }
 
 }  // namespace optimization_guide
