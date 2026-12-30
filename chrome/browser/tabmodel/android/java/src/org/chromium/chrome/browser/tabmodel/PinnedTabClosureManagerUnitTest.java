@@ -9,6 +9,7 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.eq;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.verify;
@@ -25,6 +26,7 @@ import org.mockito.Mock;
 import org.mockito.Spy;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 import org.robolectric.RuntimeEnvironment;
 import org.robolectric.shadows.ShadowLooper;
 
@@ -38,7 +40,7 @@ import java.util.concurrent.TimeUnit;
 /** Unit tests for {@link PinnedTabClosureManager}. */
 @RunWith(BaseRobolectricTestRunner.class)
 public class PinnedTabClosureManagerUnitTest {
-    @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
+    @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
 
     @Mock private TabModelSelector mSelector;
     @Mock private Tab mTab;
@@ -49,9 +51,9 @@ public class PinnedTabClosureManagerUnitTest {
     public void setUp() {
         mContext = RuntimeEnvironment.getApplication();
         mPinnedTabClosureManager = spy(PinnedTabClosureManagerFactory.getInstance());
-        when(mTab.getId()).thenReturn(1);
+        lenient().when(mTab.getId()).thenReturn(1);
         when(mTab.getIsPinned()).thenReturn(true);
-        when(mTab.getContext()).thenReturn(mContext);
+        lenient().when(mTab.getContext()).thenReturn(mContext);
     }
 
     @After
@@ -96,7 +98,6 @@ public class PinnedTabClosureManagerUnitTest {
     @Test
     public void testClosePinnedTabByKeyboardShortcut_multipleTabs_showPluralToast() {
         Tab tab2 = mock(Tab.class);
-        when(tab2.getId()).thenReturn(2);
         when(tab2.getIsPinned()).thenReturn(true);
 
         assertFalse(mPinnedTabClosureManager.shouldCloseTab(mSelector, mTab, List.of(mTab, tab2)));
@@ -146,7 +147,6 @@ public class PinnedTabClosureManagerUnitTest {
     @Test
     public void testClosePinnedTabByKeyboardShortcut_multiselect_tabShouldClose() {
         Tab tab2 = mock(Tab.class);
-        when(tab2.getId()).thenReturn(2);
         when(tab2.getIsPinned()).thenReturn(false);
 
         // Verify first close attempt should close bulk tabs.

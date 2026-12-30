@@ -19,6 +19,7 @@ import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 
 import org.chromium.base.supplier.ObservableSuppliers;
 import org.chromium.base.supplier.SettableMonotonicObservableSupplier;
@@ -29,7 +30,7 @@ import org.chromium.chrome.test.util.browser.tabmodel.MockTabModel;
 /** Unit tests for {@link IncognitoStateProvider}. */
 @RunWith(BaseRobolectricTestRunner.class)
 public class IncognitoStateProviderUnitTest {
-    @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
+    @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
 
     @Mock private IncognitoStateProvider.IncognitoStateObserver mObserver1;
     @Mock private IncognitoStateProvider.IncognitoStateObserver mObserver2;
@@ -44,13 +45,10 @@ public class IncognitoStateProviderUnitTest {
 
     @Before
     public void setUp() {
-        when(mStandardProfile.isOffTheRecord()).thenReturn(false);
-        when(mIncognitoProfile.isOffTheRecord()).thenReturn(true);
         mStandardTabModel = new MockTabModel(mStandardProfile, null);
         mIncognitoTabModel = new MockTabModel(mIncognitoProfile, null);
 
         mTabModelSupplier = ObservableSuppliers.createMonotonic();
-        when(mTabModelSelector.getCurrentTabModelSupplier()).thenReturn(mTabModelSupplier);
         mProvider = new IncognitoStateProvider();
     }
 
@@ -91,6 +89,8 @@ public class IncognitoStateProviderUnitTest {
     @Test
     public void testSetTabModelSelector_observesCurrentTabModelAndEmits() {
         InOrder inOrder = inOrder(mObserver1);
+        when(mStandardProfile.isOffTheRecord()).thenReturn(false);
+        when(mTabModelSelector.getCurrentTabModelSupplier()).thenReturn(mTabModelSupplier);
         when(mTabModelSelector.isIncognitoSelected()).thenReturn(true);
         mProvider.addIncognitoStateObserverAndTrigger(mObserver1);
         inOrder.verify(mObserver1).onIncognitoStateChanged(false);
@@ -104,6 +104,7 @@ public class IncognitoStateProviderUnitTest {
 
     @Test
     public void testDestroy_unregistersObserverAndClearsList() {
+        when(mTabModelSelector.getCurrentTabModelSupplier()).thenReturn(mTabModelSupplier);
         mProvider.setTabModelSelector(mTabModelSelector);
         mProvider.addIncognitoStateObserverAndTrigger(mObserver1);
         assertEquals(1, mProvider.getObserverCountForTesting());
@@ -149,6 +150,9 @@ public class IncognitoStateProviderUnitTest {
 
     @Test
     public void testShortCircuitWithTabModelSelector() {
+        when(mStandardProfile.isOffTheRecord()).thenReturn(false);
+        when(mIncognitoProfile.isOffTheRecord()).thenReturn(true);
+        when(mTabModelSelector.getCurrentTabModelSupplier()).thenReturn(mTabModelSupplier);
         mProvider.setTabModelSelector(mTabModelSelector);
         mProvider.addIncognitoStateObserverAndTrigger(mObserver1);
         verify(mObserver1).onIncognitoStateChanged(false);

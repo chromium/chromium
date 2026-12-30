@@ -8,11 +8,8 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.when;
 
-import org.jni_zero.JniUniquePtr;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Rule;
@@ -21,6 +18,7 @@ import org.junit.runner.RunWith;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 import org.robolectric.shadows.ShadowLooper;
 
 import org.chromium.base.Callback;
@@ -43,31 +41,18 @@ import java.util.Set;
 /** Tests for the TabModelSelectorTabObserver. */
 @RunWith(BaseRobolectricTestRunner.class)
 public class TabModelSelectorTabObserverUnitTest {
-    private static final long FAKE_NATIVE_ADDRESS = 123L;
+    @Rule
+    public final MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
 
-    @Rule public final MockitoRule mMockitoRule = MockitoJUnit.rule();
-
-    @Mock private TabModelJniBridge.Natives mTabModelJniBridge;
     @Mock private TabCreatorManager mTabCreatorManager;
     @Mock private Profile mProfile;
     @Mock private Profile mIncognitoProfile;
 
     private TabModelSelector mTabModelSelector;
-    private long mNextNativePtr = FAKE_NATIVE_ADDRESS;
 
     @Before
     public void setUp() {
-        TabModelJniBridgeJni.setInstanceForTesting(mTabModelJniBridge);
-        when(mTabModelJniBridge.init(
-                        any(TabModelJniBridge.class),
-                        any(Profile.class),
-                        anyInt(),
-                        any(),
-                        anyInt()))
-                .thenAnswer(inv -> JniUniquePtr.createForTesting(mNextNativePtr++));
-
         when(mProfile.isOffTheRecord()).thenReturn(false);
-        when(mIncognitoProfile.isOffTheRecord()).thenReturn(true);
         PriceTrackingFeatures.setPriceAnnotationsEnabledForTesting(false);
 
         TestTabModelSelector selector = new TestTabModelSelector(mTabCreatorManager);
