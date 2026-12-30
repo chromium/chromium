@@ -23,6 +23,7 @@
 #include "components/page_content_annotations/content/logical_page_handle.h"
 #include "components/page_content_annotations/content/page_content_extraction_service.h"
 #include "components/page_content_annotations/content/page_context.h"
+#include "components/page_content_annotations/content/scoped_stage_execution_tracker.h"
 #include "components/page_content_annotations/core/page_content_annotations_features.h"
 #include "components/passage_embeddings/core/passage_embeddings_test_util.h"
 #include "components/passage_embeddings/core/passage_embeddings_types.h"
@@ -198,8 +199,13 @@ class PageEmbeddingsServiceTest : public content::RenderViewHostTestHarness {
 
   void OnPageContentExtracted(content::Page& page,
                               const PageContent& page_content) {
+    LogicalPageHandle& logical_page =
+        PageContext::GetOrCreateLogicalPageHandle(page);
+    ScopedStageExecutionTracker tracker =
+        ScopedStageExecutionTracker::CreateForRootStage("PageEmbeddings",
+                                                        logical_page);
     page_embeddings_service().OnPageContentDelivered(
-        PageContext::GetOrCreateLogicalPageHandle(page), page_content);
+        logical_page, std::move(tracker), page_content);
   }
 
   void SimulateOnRestoredPageContentFetched(
@@ -1512,15 +1518,20 @@ TEST_F(PageEmbeddingsServiceTest,
   content::Page* notified_page = nullptr;
   std::vector<PassageEmbedding> notified_embeddings;
   base::CallbackListSubscription subscription =
-      page_embeddings_service().Subscribe(base::BindRepeating(
-          [](content::Page** out_page,
-             std::vector<PassageEmbedding>* out_embeddings,
-             LogicalPageHandle& logical_page,
-             const std::vector<PassageEmbedding>& embeddings) {
-            *out_page = &logical_page.page();
-            *out_embeddings = embeddings;
-          },
-          &notified_page, &notified_embeddings));
+      page_embeddings_service().Subscribe(
+          "PageCategoryClassifier",
+          base::BindRepeating(
+              [](content::Page** out_page,
+                 std::vector<PassageEmbedding>* out_embeddings,
+                 LogicalPageHandle& logical_page,
+                 ScopedStageExecutionTracker tracker,
+                 const std::vector<PassageEmbedding>& embeddings) {
+                tracker.SetExecutionStatus(
+                    ScopedStageExecutionTracker::Status::kSucceeded);
+                *out_page = &logical_page.page();
+                *out_embeddings = embeddings;
+              },
+              &notified_page, &notified_embeddings));
 
   // Because a subscriber is active, visible tabs compute eagerly (kContinuous).
   OnPageContentExtracted(
@@ -1568,8 +1579,11 @@ TEST_F(
   // computation for the Pending visible tab.
   EXPECT_CALL(embedder_mock(), ComputePassagesEmbeddings).Times(1);
   std::optional<base::CallbackListSubscription> subscription =
-      page_embeddings_service().Subscribe(base::BindRepeating(
-          [](LogicalPageHandle&, const std::vector<PassageEmbedding>&) {}));
+      page_embeddings_service().Subscribe(
+          "PageCategoryClassifier",
+          base::BindRepeating([](LogicalPageHandle&,
+                                 ScopedStageExecutionTracker,
+                                 const std::vector<PassageEmbedding>&) {}));
   EXPECT_TRUE(
       page_content_extraction_service().ShouldEnablePageContentExtraction(
           false));
@@ -1621,10 +1635,13 @@ TEST_F(PageEmbeddingsServiceTest,
 
   bool subscriber_notified = false;
   base::CallbackListSubscription subscription =
-      page_embeddings_service().Subscribe(base::BindRepeating(
-          [](bool* notified, LogicalPageHandle&,
-             const std::vector<PassageEmbedding>&) { *notified = true; },
-          &subscriber_notified));
+      page_embeddings_service().Subscribe(
+          "PageCategoryClassifier",
+          base::BindRepeating(
+              [](bool* notified, LogicalPageHandle&,
+                 ScopedStageExecutionTracker,
+                 const std::vector<PassageEmbedding>&) { *notified = true; },
+              &subscriber_notified));
 
   OnPageContentExtracted(
       web_contents->GetPrimaryPage(),
@@ -1644,6 +1661,7 @@ TEST_F(PageEmbeddingsServiceTest,
   EXPECT_TRUE(page_embeddings_service()
                   .GetEmbeddings(web_contents->GetPrimaryPage())
                   .empty());
+
   page_embeddings_service().RemoveObserver(&legacy_observer);
 }
 
@@ -1687,10 +1705,13 @@ TEST_F(PageEmbeddingsServiceTest,
 
   bool subscriber_notified = false;
   base::CallbackListSubscription subscription =
-      page_embeddings_service().Subscribe(base::BindRepeating(
-          [](bool* notified, LogicalPageHandle&,
-             const std::vector<PassageEmbedding>&) { *notified = true; },
-          &subscriber_notified));
+      page_embeddings_service().Subscribe(
+          "PageCategoryClassifier",
+          base::BindRepeating(
+              [](bool* notified, LogicalPageHandle&,
+                 ScopedStageExecutionTracker,
+                 const std::vector<PassageEmbedding>&) { *notified = true; },
+              &subscriber_notified));
 
   OnPageContentExtracted(
       web_contents->GetPrimaryPage(),
@@ -1754,13 +1775,17 @@ TEST_F(PageEmbeddingsServiceTest,
 
   std::vector<std::vector<PassageEmbedding>> notifications;
   base::CallbackListSubscription subscription =
-      page_embeddings_service().Subscribe(base::BindRepeating(
-          [](std::vector<std::vector<PassageEmbedding>>* out,
-             LogicalPageHandle&,
-             const std::vector<PassageEmbedding>& embeddings) {
-            out->push_back(embeddings);
-          },
-          &notifications));
+      page_embeddings_service().Subscribe(
+          "PageCategoryClassifier",
+          base::BindRepeating(
+              [](std::vector<std::vector<PassageEmbedding>>* out,
+                 LogicalPageHandle&, ScopedStageExecutionTracker tracker,
+                 const std::vector<PassageEmbedding>& embeddings) {
+                tracker.SetExecutionStatus(
+                    ScopedStageExecutionTracker::Status::kSucceeded);
+                out->push_back(embeddings);
+              },
+              &notifications));
 
   OnPageContentExtracted(
       web_contents->GetPrimaryPage(),
@@ -1966,8 +1991,11 @@ TEST_F(PageEmbeddingsServiceTest,
 
     void OnVisibilityChanged(content::Visibility visibility) override {
       if (visibility == content::Visibility::HIDDEN && !subscription_) {
-        subscription_ = service_->Subscribe(base::BindRepeating(
-            [](LogicalPageHandle&, const std::vector<PassageEmbedding>&) {}));
+        subscription_ = service_->Subscribe(
+            "PageCategoryClassifier",
+            base::BindRepeating([](LogicalPageHandle&,
+                                   ScopedStageExecutionTracker,
+                                   const std::vector<PassageEmbedding>&) {}));
       }
     }
 
@@ -1994,6 +2022,434 @@ TEST_F(PageEmbeddingsServiceTest,
   web_contents->UpdateWebContentsVisibility(content::Visibility::HIDDEN);
 
   page_embeddings_service().RemoveObserver(&observer);
+}
+
+TEST_F(PageEmbeddingsServiceTest, EmbedderFailureRecordsFailedStageStatus) {
+  base::HistogramTester histogram_tester;
+  std::unique_ptr<content::WebContents> web_contents =
+      CreateTestWebContentsWithVisibility(content::Visibility::VISIBLE);
+
+  passage_embeddings::Embedder::ComputePassagesEmbeddingsCallback
+      compute_passages_embeddings_callback;
+  ON_CALL(embedder_mock(), ComputePassagesEmbeddings)
+      .WillByDefault(
+          [&](passage_embeddings::PassagePriority priority,
+              std::vector<std::string> passages,
+              passage_embeddings::Embedder::ComputePassagesEmbeddingsCallback
+                  callback) {
+            compute_passages_embeddings_callback = std::move(callback);
+            return passage_embeddings::Embedder::Job(
+                embedder_mock_.GetWeakPtr(), 1);
+          });
+  EXPECT_CALL(embedder_mock(), ComputePassagesEmbeddings).Times(1);
+
+  base::CallbackListSubscription subscription =
+      page_embeddings_service().Subscribe(
+          "PageCategoryClassifier",
+          base::BindRepeating([](LogicalPageHandle&,
+                                 ScopedStageExecutionTracker,
+                                 const std::vector<PassageEmbedding>&) {}));
+
+  OnPageContentExtracted(
+      web_contents->GetPrimaryPage(),
+      base::MakeRefCounted<RefCountedAnnotatedPageContent>());
+  ASSERT_FALSE(compute_passages_embeddings_callback.is_null());
+
+  std::move(compute_passages_embeddings_callback)
+      .Run({}, {}, 1,
+           passage_embeddings::ComputeEmbeddingsStatus::kExecutionFailure);
+
+  histogram_tester.ExpectUniqueSample(
+      "OptimizationGuide.PageContentMediator.PageEmbeddings.Status",
+      ScopedStageExecutionTracker::Status::kFailed, 1);
+  histogram_tester.ExpectTotalCount(
+      "OptimizationGuide.PageContentMediator.PageEmbeddings.Latency", 0);
+}
+
+TEST_F(PageEmbeddingsServiceTest, EmptyPassagesRecordsSkippedStageStatus) {
+  base::HistogramTester histogram_tester;
+  std::unique_ptr<content::WebContents> web_contents =
+      CreateTestWebContentsWithVisibility(content::Visibility::VISIBLE);
+
+  EXPECT_CALL(embedder_mock(), ComputePassagesEmbeddings).Times(0);
+
+  base::CallbackListSubscription subscription =
+      page_embeddings_service().Subscribe(
+          "PageCategoryClassifier",
+          base::BindRepeating([](LogicalPageHandle&,
+                                 ScopedStageExecutionTracker,
+                                 const std::vector<PassageEmbedding>&) {}));
+
+  auto empty_content = base::MakeRefCounted<RefCountedAnnotatedPageContent>();
+  empty_content->data.mutable_main_frame_data()->set_title("EMPTY");
+  OnPageContentExtracted(web_contents->GetPrimaryPage(), empty_content);
+
+  histogram_tester.ExpectUniqueSample(
+      "OptimizationGuide.PageContentMediator.PageEmbeddings.Status",
+      ScopedStageExecutionTracker::Status::kSkipped, 1);
+  histogram_tester.ExpectTotalCount(
+      "OptimizationGuide.PageContentMediator.PageEmbeddings.Latency", 0);
+}
+
+TEST_F(PageEmbeddingsServiceTest,
+       SupersedingExtractionCancelsComputingStageTelemetry) {
+  base::HistogramTester histogram_tester;
+  std::unique_ptr<content::WebContents> web_contents =
+      CreateTestWebContentsWithVisibility(content::Visibility::VISIBLE);
+
+  passage_embeddings::Embedder::ComputePassagesEmbeddingsCallback
+      compute_passages_embeddings_callback;
+  uint64_t next_job_id = 1;
+  ON_CALL(embedder_mock(), ComputePassagesEmbeddings)
+      .WillByDefault(
+          [&](passage_embeddings::PassagePriority priority,
+              std::vector<std::string> passages,
+              passage_embeddings::Embedder::ComputePassagesEmbeddingsCallback
+                  callback) {
+            compute_passages_embeddings_callback = std::move(callback);
+            return passage_embeddings::Embedder::Job(
+                embedder_mock_.GetWeakPtr(), next_job_id++);
+          });
+  EXPECT_CALL(embedder_mock(), ComputePassagesEmbeddings).Times(2);
+  EXPECT_CALL(embedder_mock(), TryCancel(1)).Times(1);
+
+  base::CallbackListSubscription subscription =
+      page_embeddings_service().Subscribe(
+          "PageCategoryClassifier",
+          base::BindRepeating([](LogicalPageHandle&,
+                                 ScopedStageExecutionTracker,
+                                 const std::vector<PassageEmbedding>&) {}));
+
+  OnPageContentExtracted(
+      web_contents->GetPrimaryPage(),
+      base::MakeRefCounted<RefCountedAnnotatedPageContent>());
+  // Re-extraction on the same LogicalPageHandle cancels the in-flight job and
+  // starts a replacement job.
+  OnPageContentExtracted(
+      web_contents->GetPrimaryPage(),
+      base::MakeRefCounted<RefCountedAnnotatedPageContent>());
+
+  histogram_tester.ExpectUniqueSample(
+      "OptimizationGuide.PageContentMediator.PageEmbeddings.Status",
+      ScopedStageExecutionTracker::Status::kCancelled, 1);
+
+  std::move(compute_passages_embeddings_callback)
+      .Run({"passage text"}, {passage_embeddings::Embedding({1.0f})}, 2,
+           passage_embeddings::ComputeEmbeddingsStatus::kSuccess);
+
+  histogram_tester.ExpectBucketCount(
+      "OptimizationGuide.PageContentMediator.PageEmbeddings.Status",
+      ScopedStageExecutionTracker::Status::kSucceeded, 1);
+  histogram_tester.ExpectTotalCount(
+      "OptimizationGuide.PageContentMediator.PageEmbeddings.Latency", 1);
+}
+
+TEST_F(PageEmbeddingsServiceTest,
+       CanceledEmbedderStatusRecordsCancelledStageTelemetry) {
+  base::HistogramTester histogram_tester;
+  std::unique_ptr<content::WebContents> web_contents =
+      CreateTestWebContentsWithVisibility(content::Visibility::VISIBLE);
+
+  passage_embeddings::Embedder::ComputePassagesEmbeddingsCallback
+      compute_passages_embeddings_callback;
+  ON_CALL(embedder_mock(), ComputePassagesEmbeddings)
+      .WillByDefault(
+          [&](passage_embeddings::PassagePriority priority,
+              std::vector<std::string> passages,
+              passage_embeddings::Embedder::ComputePassagesEmbeddingsCallback
+                  callback) {
+            compute_passages_embeddings_callback = std::move(callback);
+            return passage_embeddings::Embedder::Job(
+                embedder_mock_.GetWeakPtr(), 1);
+          });
+  EXPECT_CALL(embedder_mock(), ComputePassagesEmbeddings).Times(1);
+
+  base::CallbackListSubscription subscription =
+      page_embeddings_service().Subscribe(
+          "PageCategoryClassifier",
+          base::BindRepeating([](LogicalPageHandle&,
+                                 ScopedStageExecutionTracker,
+                                 const std::vector<PassageEmbedding>&) {}));
+
+  OnPageContentExtracted(
+      web_contents->GetPrimaryPage(),
+      base::MakeRefCounted<RefCountedAnnotatedPageContent>());
+  ASSERT_FALSE(compute_passages_embeddings_callback.is_null());
+
+  std::move(compute_passages_embeddings_callback)
+      .Run({}, {}, 1, passage_embeddings::ComputeEmbeddingsStatus::kCanceled);
+
+  histogram_tester.ExpectUniqueSample(
+      "OptimizationGuide.PageContentMediator.PageEmbeddings.Status",
+      ScopedStageExecutionTracker::Status::kCancelled, 1);
+  histogram_tester.ExpectTotalCount(
+      "OptimizationGuide.PageContentMediator.PageEmbeddings.Latency", 0);
+}
+
+TEST_F(PageEmbeddingsServiceTest,
+       ModelUnavailableEmbedderStatusRecordsSkippedStageTelemetry) {
+  base::HistogramTester histogram_tester;
+  std::unique_ptr<content::WebContents> web_contents =
+      CreateTestWebContentsWithVisibility(content::Visibility::VISIBLE);
+
+  passage_embeddings::Embedder::ComputePassagesEmbeddingsCallback
+      compute_passages_embeddings_callback;
+  ON_CALL(embedder_mock(), ComputePassagesEmbeddings)
+      .WillByDefault(
+          [&](passage_embeddings::PassagePriority priority,
+              std::vector<std::string> passages,
+              passage_embeddings::Embedder::ComputePassagesEmbeddingsCallback
+                  callback) {
+            compute_passages_embeddings_callback = std::move(callback);
+            return passage_embeddings::Embedder::Job(
+                embedder_mock_.GetWeakPtr(), 1);
+          });
+  EXPECT_CALL(embedder_mock(), ComputePassagesEmbeddings).Times(1);
+
+  base::CallbackListSubscription subscription =
+      page_embeddings_service().Subscribe(
+          "PageCategoryClassifier",
+          base::BindRepeating([](LogicalPageHandle&,
+                                 ScopedStageExecutionTracker,
+                                 const std::vector<PassageEmbedding>&) {}));
+
+  OnPageContentExtracted(
+      web_contents->GetPrimaryPage(),
+      base::MakeRefCounted<RefCountedAnnotatedPageContent>());
+  ASSERT_FALSE(compute_passages_embeddings_callback.is_null());
+
+  std::move(compute_passages_embeddings_callback)
+      .Run({}, {}, 1,
+           passage_embeddings::ComputeEmbeddingsStatus::kModelUnavailable);
+
+  histogram_tester.ExpectUniqueSample(
+      "OptimizationGuide.PageContentMediator.PageEmbeddings.Status",
+      ScopedStageExecutionTracker::Status::kSkipped, 1);
+  histogram_tester.ExpectTotalCount(
+      "OptimizationGuide.PageContentMediator.PageEmbeddings.Latency", 0);
+}
+
+TEST_F(PageEmbeddingsServiceTest,
+       OnDemandVisibleDefermentRecordsSkippedUntilComputed) {
+  base::HistogramTester histogram_tester;
+  std::unique_ptr<content::WebContents> web_contents =
+      CreateTestWebContentsWithVisibility(content::Visibility::VISIBLE);
+
+  passage_embeddings::Embedder::ComputePassagesEmbeddingsCallback
+      compute_passages_embeddings_callback;
+  ON_CALL(embedder_mock(), ComputePassagesEmbeddings)
+      .WillByDefault(
+          [&](passage_embeddings::PassagePriority priority,
+              std::vector<std::string> passages,
+              passage_embeddings::Embedder::ComputePassagesEmbeddingsCallback
+                  callback) {
+            compute_passages_embeddings_callback = std::move(callback);
+            return passage_embeddings::Embedder::Job(
+                embedder_mock_.GetWeakPtr(), 1);
+          });
+
+  ObserverMock observer;
+  EXPECT_CALL(observer, GetDefaultPriority)
+      .WillRepeatedly(Return(PageEmbeddingsService::kDefault));
+  EXPECT_CALL(observer, GetUsageMode)
+      .WillRepeatedly(Return(PageEmbeddingsService::kOnDemand));
+  page_embeddings_service().AddObserver(&observer);
+
+  // Deferring while visible records kSkipped immediately instead of holding an
+  // active tracker across visible-tab dwell time.
+  EXPECT_CALL(embedder_mock(), ComputePassagesEmbeddings).Times(0);
+  OnPageContentExtracted(
+      web_contents->GetPrimaryPage(),
+      base::MakeRefCounted<RefCountedAnnotatedPageContent>());
+  histogram_tester.ExpectUniqueSample(
+      "OptimizationGuide.PageContentMediator.PageEmbeddings.Status",
+      ScopedStageExecutionTracker::Status::kSkipped, 1);
+
+  // Hiding starts a fresh root stage execution whose completion records
+  // kSucceeded and latency.
+  EXPECT_CALL(embedder_mock(), ComputePassagesEmbeddings).Times(1);
+  web_contents->UpdateWebContentsVisibility(content::Visibility::HIDDEN);
+  ASSERT_FALSE(compute_passages_embeddings_callback.is_null());
+
+  std::move(compute_passages_embeddings_callback)
+      .Run({"passage text"}, {passage_embeddings::Embedding({1.0f})}, 1,
+           passage_embeddings::ComputeEmbeddingsStatus::kSuccess);
+
+  histogram_tester.ExpectBucketCount(
+      "OptimizationGuide.PageContentMediator.PageEmbeddings.Status",
+      ScopedStageExecutionTracker::Status::kSucceeded, 1);
+  histogram_tester.ExpectTotalCount(
+      "OptimizationGuide.PageContentMediator.PageEmbeddings.Latency", 1);
+  histogram_tester.ExpectTotalCount(
+      "OptimizationGuide.PageContentMediator.PageEmbeddings.TotalLatency", 1);
+
+  page_embeddings_service().RemoveObserver(&observer);
+}
+
+TEST_F(PageEmbeddingsServiceTest,
+       OnDemandVisibleInvalidationDoesNotRecordPageNavigatedOrClosed) {
+  base::HistogramTester histogram_tester;
+  std::unique_ptr<content::WebContents> web_contents =
+      CreateTestWebContentsWithVisibility(content::Visibility::VISIBLE);
+
+  ObserverMock observer;
+  EXPECT_CALL(observer, GetDefaultPriority)
+      .WillRepeatedly(Return(PageEmbeddingsService::kDefault));
+  EXPECT_CALL(observer, GetUsageMode)
+      .WillRepeatedly(Return(PageEmbeddingsService::kOnDemand));
+  page_embeddings_service().AddObserver(&observer);
+
+  OnPageContentExtracted(
+      web_contents->GetPrimaryPage(),
+      base::MakeRefCounted<RefCountedAnnotatedPageContent>());
+  PageContext::ClearLogicalPageHandleForTesting(web_contents->GetPrimaryPage());
+
+  histogram_tester.ExpectUniqueSample(
+      "OptimizationGuide.PageContentMediator.PageEmbeddings.Status",
+      ScopedStageExecutionTracker::Status::kSkipped, 1);
+  page_embeddings_service().RemoveObserver(&observer);
+}
+
+TEST_F(PageEmbeddingsServiceTest,
+       WarmupEmbeddingsForRestoredTabRecordsStageTelemetry) {
+  base::HistogramTester histogram_tester;
+  std::unique_ptr<content::WebContents> web_contents =
+      CreateTestWebContentsWithVisibility(content::Visibility::HIDDEN);
+
+  optimization_guide::proto::PageContext context;
+  context.set_title("restored tab title");
+  context.set_url("https://restored-example.com/");
+  context.mutable_annotated_page_content()
+      ->mutable_main_frame_data()
+      ->set_title("restored tab title");
+
+  passage_embeddings::Embedder::ComputePassagesEmbeddingsCallback
+      compute_passages_embeddings_callback;
+  ON_CALL(embedder_mock(), ComputePassagesEmbeddings)
+      .WillByDefault(
+          [&](passage_embeddings::PassagePriority priority,
+              std::vector<std::string> passages,
+              passage_embeddings::Embedder::ComputePassagesEmbeddingsCallback
+                  callback) {
+            compute_passages_embeddings_callback = std::move(callback);
+            return passage_embeddings::Embedder::Job(
+                embedder_mock_.GetWeakPtr(), 1);
+          });
+  EXPECT_CALL(embedder_mock(), ComputePassagesEmbeddings).Times(1);
+
+  page_embeddings_service().WarmupEmbeddingsForRestoredTab(web_contents.get(),
+                                                           /*tab_id=*/789);
+  SimulateOnRestoredPageContentFetched(web_contents->GetWeakPtr(), context);
+  ASSERT_FALSE(compute_passages_embeddings_callback.is_null());
+
+  std::move(compute_passages_embeddings_callback)
+      .Run({"restored tab title"}, {passage_embeddings::Embedding({1.0f})}, 1,
+           passage_embeddings::ComputeEmbeddingsStatus::kSuccess);
+
+  histogram_tester.ExpectUniqueSample(
+      "OptimizationGuide.PageContentMediator.PageEmbeddings.Status",
+      ScopedStageExecutionTracker::Status::kSucceeded, 1);
+  histogram_tester.ExpectTotalCount(
+      "OptimizationGuide.PageContentMediator.PageEmbeddings.Latency", 1);
+  histogram_tester.ExpectTotalCount(
+      "OptimizationGuide.PageContentMediator.PageEmbeddings.TotalLatency", 1);
+}
+
+TEST_F(PageEmbeddingsServiceTest,
+       SuccessfulComputationRecordsStageAndDownstreamTelemetry) {
+  base::HistogramTester histogram_tester;
+  std::unique_ptr<content::WebContents> web_contents =
+      CreateTestWebContentsWithVisibility(content::Visibility::VISIBLE);
+
+  passage_embeddings::Embedder::ComputePassagesEmbeddingsCallback
+      compute_passages_embeddings_callback;
+  ON_CALL(embedder_mock(), ComputePassagesEmbeddings)
+      .WillByDefault(
+          [&](passage_embeddings::PassagePriority priority,
+              std::vector<std::string> passages,
+              passage_embeddings::Embedder::ComputePassagesEmbeddingsCallback
+                  callback) {
+            compute_passages_embeddings_callback = std::move(callback);
+            return passage_embeddings::Embedder::Job(
+                embedder_mock_.GetWeakPtr(), 1);
+          });
+  EXPECT_CALL(embedder_mock(), ComputePassagesEmbeddings).Times(1);
+
+  base::CallbackListSubscription subscription =
+      page_embeddings_service().Subscribe(
+          "PageCategoryClassifier",
+          base::BindRepeating([](LogicalPageHandle&,
+                                 ScopedStageExecutionTracker tracker,
+                                 const std::vector<PassageEmbedding>&) {
+            tracker.SetExecutionStatus(
+                ScopedStageExecutionTracker::Status::kSucceeded);
+          }));
+
+  OnPageContentExtracted(
+      web_contents->GetPrimaryPage(),
+      base::MakeRefCounted<RefCountedAnnotatedPageContent>());
+  ASSERT_FALSE(compute_passages_embeddings_callback.is_null());
+
+  std::move(compute_passages_embeddings_callback)
+      .Run({"passage text"}, {passage_embeddings::Embedding({1.0f})}, 1,
+           passage_embeddings::ComputeEmbeddingsStatus::kSuccess);
+
+  histogram_tester.ExpectUniqueSample(
+      "OptimizationGuide.PageContentMediator.PageEmbeddings.Status",
+      ScopedStageExecutionTracker::Status::kSucceeded, 1);
+  histogram_tester.ExpectTotalCount(
+      "OptimizationGuide.PageContentMediator.PageEmbeddings.Latency", 1);
+  histogram_tester.ExpectTotalCount(
+      "OptimizationGuide.PageContentMediator.PageEmbeddings.TotalLatency", 1);
+  histogram_tester.ExpectTotalCount(
+      "OptimizationGuide.PageContentMediator.PageCategoryClassifier."
+      "TotalLatency",
+      1);
+}
+
+TEST_F(PageEmbeddingsServiceTest,
+       LogicalPageInvalidationWhileComputingRecordsPageNavigatedOrClosed) {
+  base::HistogramTester histogram_tester;
+  std::unique_ptr<content::WebContents> web_contents =
+      CreateTestWebContentsWithVisibility(content::Visibility::VISIBLE);
+
+  passage_embeddings::Embedder::ComputePassagesEmbeddingsCallback
+      compute_passages_embeddings_callback;
+  ON_CALL(embedder_mock(), ComputePassagesEmbeddings)
+      .WillByDefault(
+          [&](passage_embeddings::PassagePriority priority,
+              std::vector<std::string> passages,
+              passage_embeddings::Embedder::ComputePassagesEmbeddingsCallback
+                  callback) {
+            compute_passages_embeddings_callback = std::move(callback);
+            return passage_embeddings::Embedder::Job(
+                embedder_mock_.GetWeakPtr(), 1);
+          });
+  EXPECT_CALL(embedder_mock(), ComputePassagesEmbeddings).Times(1);
+  EXPECT_CALL(embedder_mock(), TryCancel(1)).Times(1);
+
+  base::CallbackListSubscription subscription =
+      page_embeddings_service().Subscribe(
+          "PageCategoryClassifier",
+          base::BindRepeating([](LogicalPageHandle&,
+                                 ScopedStageExecutionTracker,
+                                 const std::vector<PassageEmbedding>&) {}));
+
+  OnPageContentExtracted(
+      web_contents->GetPrimaryPage(),
+      base::MakeRefCounted<RefCountedAnnotatedPageContent>());
+  ASSERT_FALSE(compute_passages_embeddings_callback.is_null());
+
+  PageContext::ClearLogicalPageHandleForTesting(web_contents->GetPrimaryPage());
+  std::move(compute_passages_embeddings_callback)
+      .Run({"passage text"}, {passage_embeddings::Embedding({1.0f})}, 1,
+           passage_embeddings::ComputeEmbeddingsStatus::kSuccess);
+
+  histogram_tester.ExpectUniqueSample(
+      "OptimizationGuide.PageContentMediator.PageEmbeddings.Status",
+      ScopedStageExecutionTracker::Status::kPageNavigatedOrClosed, 1);
+  histogram_tester.ExpectTotalCount(
+      "OptimizationGuide.PageContentMediator.PageEmbeddings.Latency", 0);
 }
 
 }  // namespace page_content_annotations

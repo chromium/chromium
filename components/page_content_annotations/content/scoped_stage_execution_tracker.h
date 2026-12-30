@@ -99,6 +99,10 @@ class ScopedStageExecutionTracker {
   // not pass `Status::kPageNavigatedOrClosed` (which is tracked automatically).
   void SetExecutionStatus(Status status);
 
+  // Returns true if this tracker is active (not moved-from) and has recorded
+  // `Status::kSucceeded` for `logical_page`.
+  bool HasSucceededFor(const LogicalPageHandle& logical_page) const;
+
  private:
   class State;
 

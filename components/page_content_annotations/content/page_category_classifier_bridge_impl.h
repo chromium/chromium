@@ -11,7 +11,9 @@
 #include "base/callback_list.h"
 #include "base/memory/raw_ref.h"
 #include "base/memory/weak_ptr.h"
+#include "base/types/expected.h"
 #include "components/page_content_annotations/content/producer.h"
+#include "components/page_content_annotations/core/on_device_category_classifier.h"
 #include "components/page_content_annotations/core/page_category_classifier_bridge.h"
 #include "components/page_content_annotations/core/page_embeddings_common.h"
 #include "services/metrics/public/cpp/ukm_source_id.h"
@@ -20,7 +22,7 @@
 namespace page_content_annotations {
 
 class LogicalPageHandle;
-class OnDeviceCategoryClassifier;
+class ScopedStageExecutionTracker;
 
 // A bridge that subscribes to a passage-embeddings producer, classifies
 // available embeddings via `OnDeviceCategoryClassifier`, and delivers the
@@ -44,11 +46,15 @@ class PageCategoryClassifierBridgeImpl : public PageCategoryClassifierBridge {
   void UpdateDemand();
   void OnPageEmbeddingsAvailable(
       LogicalPageHandle& logical_page,
+      ScopedStageExecutionTracker tracker,
       const std::vector<PassageEmbedding>& embeddings);
-  void OnCategoriesClassified(base::WeakPtr<LogicalPageHandle> logical_page,
-                              const GURL& url,
-                              ukm::SourceId source_id,
-                              std::vector<Category> categories);
+  void OnCategoriesClassified(
+      base::WeakPtr<LogicalPageHandle> logical_page,
+      ScopedStageExecutionTracker tracker,
+      const GURL& url,
+      ukm::SourceId source_id,
+      base::expected<std::vector<Category>,
+                     OnDeviceCategoryClassifier::ClassificationError> result);
 
   const raw_ref<Producer<std::vector<PassageEmbedding>>>
       page_embeddings_producer_;

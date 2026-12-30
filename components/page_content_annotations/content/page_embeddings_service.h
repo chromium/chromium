@@ -9,6 +9,7 @@
 #include <functional>
 #include <map>
 #include <optional>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -33,6 +34,7 @@ namespace page_content_annotations {
 
 class LogicalPageHandle;
 class PageContentExtractionService;
+class ScopedStageExecutionTracker;
 
 class PageEmbeddingsService : public KeyedService,
                               public Producer<std::vector<PassageEmbedding>> {
@@ -126,6 +128,7 @@ class PageEmbeddingsService : public KeyedService,
   // Note: Active subscribers currently always use `kContinuous` mode (until
   // `UsageMode` propagation is added in https://crbug.com/568785146).
   base::CallbackListSubscription Subscribe(
+      std::string_view stage_name,
       ConsumerCallback<std::vector<PassageEmbedding>> callback) override;
 
   ScopedPriority RaisePriority(Observer* observer, Priority priority);
@@ -170,6 +173,7 @@ class PageEmbeddingsService : public KeyedService,
   void OnSubscribersChanged() override;
 
   void OnPageContentDelivered(LogicalPageHandle& logical_page,
+                              ScopedStageExecutionTracker tracker,
                               const PageContent& page_content);
   // Inserts a new `LogicalPageEmbeddings` entry for `logical_page` and
   // registers its invalidation callback. Expects that `logical_page.page()` is
@@ -185,7 +189,8 @@ class PageEmbeddingsService : public KeyedService,
   // Computes embeddings for `page_embeddings`. Expects that
   // `page_embeddings.logical_page` is valid and
   // `page_embeddings.embeddings_state` is `Pending`.
-  void ComputeEmbeddings(LogicalPageEmbeddings& page_embeddings);
+  void ComputeEmbeddings(LogicalPageEmbeddings& page_embeddings,
+                         ScopedStageExecutionTracker tracker);
   void ComputeEmbeddingsOnHide(base::WeakPtr<LogicalPageHandle> logical_page);
 
   void OnEmbeddingsComputed(
@@ -229,10 +234,16 @@ class PageEmbeddingsService : public KeyedService,
 
   UsageMode current_usage_mode_ = kOnDemand;
 
-  // Active embeddings state keyed by page. Every entry owns an invalidation
-  // subscription on its `LogicalPageHandle` that erases the entry before the
-  // `content::Page` is destroyed, keeping the `raw_ref` key valid.
-  // `std::less<>` enables transparent lookup by `const content::Page&`.
+  // Active embeddings state keyed by page. This map is needed here because
+  // `PageEmbeddingsService` caches results for `GetEmbeddings()`, tracks
+  // deferred `kOnDemand` visibility observers, and owns cancellable
+  // `Embedder::Job` handles; stateless `Producer` stages should use
+  // pass-through callbacks instead (see
+  // `components/page_content_annotations/content/producer_guide.md`). Every
+  // entry owns an invalidation subscription on its `LogicalPageHandle` that
+  // erases the entry before the `content::Page` is destroyed, keeping the
+  // `raw_ref` key valid. `std::less<>` enables transparent lookup by
+  // `const content::Page&`.
   std::map<raw_ref<content::Page>, LogicalPageEmbeddings, std::less<>>
       page_embeddings_;
 

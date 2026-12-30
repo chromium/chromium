@@ -10,6 +10,7 @@
 #include <memory>
 #include <optional>
 #include <set>
+#include <string_view>
 #include <variant>
 #include <vector>
 
@@ -92,6 +93,7 @@ class AnnotatedPageContentRequest;
 struct ExtractedPageContentResult;
 class LogicalPageHandle;
 class PageContentCacheHandler;
+class ScopedStageExecutionTracker;
 
 // A Profile-keyed service that manages the extraction, caching, and retrieval
 // of page content (specifically `AnnotatedPageContent` for HTML pages and plain
@@ -174,6 +176,7 @@ class PageContentExtractionService : public KeyedService,
 
   // Producer<PageContent>:
   base::CallbackListSubscription Subscribe(
+      std::string_view stage_name,
       ConsumerCallback<PageContent> callback) override;
 
   // Returns the reason why page content extraction is enabled. If
@@ -304,6 +307,7 @@ class PageContentExtractionService : public KeyedService,
   // and `extraction_time`.
   virtual void OnPageContentExtracted(
       content::Page& page,
+      const ScopedStageExecutionTracker& completed_stage_tracker,
       PageContent page_content,
       const std::vector<uint8_t>& screenshot_data,
       std::optional<int64_t> tab_id,

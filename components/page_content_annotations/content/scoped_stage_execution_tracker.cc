@@ -91,6 +91,12 @@ class ScopedStageExecutionTracker::State
     RecordMetrics(stage_name_, stage_timer_, pipeline_timer_, new_status);
   }
 
+  bool HasSucceededFor(const LogicalPageHandle& logical_page) const {
+    DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+    return status_ == Status::kSucceeded &&
+           logical_page_.get() == &logical_page;
+  }
+
  private:
   friend class base::RefCountedDeleteOnSequence<State>;
   friend class base::DeleteHelper<State>;
@@ -167,6 +173,11 @@ ScopedStageExecutionTracker::~ScopedStageExecutionTracker() = default;
 void ScopedStageExecutionTracker::SetExecutionStatus(Status status) {
   CHECK(state_);
   state_->SetExecutionStatus(status);
+}
+
+bool ScopedStageExecutionTracker::HasSucceededFor(
+    const LogicalPageHandle& logical_page) const {
+  return state_ && state_->HasSucceededFor(logical_page);
 }
 
 }  // namespace page_content_annotations

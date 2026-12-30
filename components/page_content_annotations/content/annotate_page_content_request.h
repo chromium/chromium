@@ -55,6 +55,8 @@ class AnnotatedPageContent;
 
 namespace page_content_annotations {
 
+class ScopedStageExecutionTracker;
+
 using GetExtractedPageContentAndEligibilityCallback =
     PageContentExtractionService::GetExtractedPageContentAndEligibilityCallback;
 using GetServerUploadEligibilityCallback =
@@ -232,6 +234,7 @@ class AnnotatedPageContentRequest : public content::WebContentsObserver {
   void RequestAnnotatedPageContentSync(TriggerSource trigger_source);
 
   void OnPageContextFetched(TriggerSource trigger_source,
+                            ScopedStageExecutionTracker tracker,
                             FetchPageContextResultCallbackArg result);
 
   // Stores `compressed` (the serialized and compressed `page_content`) in the
@@ -270,6 +273,7 @@ class AnnotatedPageContentRequest : public content::WebContentsObserver {
 
   void RequestPdfPageCount(base::ScopedClosureRunner metrics_recorder);
   void RequestPdfText(TriggerSource trigger_source,
+                      ScopedStageExecutionTracker tracker,
                       base::ScopedClosureRunner metrics_recorder);
 #endif  // BUILDFLAG(ENABLE_PDF)
 

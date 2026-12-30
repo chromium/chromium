@@ -16,6 +16,7 @@
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
 #include "base/scoped_observation.h"
+#include "base/types/expected.h"
 #include "components/page_content_annotations/core/page_content_annotation_type.h"
 #include "components/passage_embeddings/core/passage_embeddings_types.h"
 
@@ -33,6 +34,15 @@ class CategoryClassifierModelHandler;
 class OnDeviceCategoryClassifier
     : public passage_embeddings::EmbedderMetadataObserver {
  public:
+  enum class ClassificationError {
+    // Classification was skipped because preconditions were not met (e.g.,
+    // missing title/URL embedding, unknown embedder version, or no compatible
+    // classifier model loaded).
+    kSkipped,
+    // At least one compatible classifier model ran, but none produced a score.
+    kFailed,
+  };
+
   OnDeviceCategoryClassifier(
       optimization_guide::OptimizationGuideModelProvider*
           optimization_guide_model_provider,
@@ -43,15 +53,17 @@ class OnDeviceCategoryClassifier
       delete;
 
   // Classifies the categories represented by `title_url_embedding` and
-  // `passage_embeddings`, invoking `callback` with the resulting category
-  // scores. If `title_url_embedding` is null, `callback` is invoked
-  // synchronously with an empty vector. All elements of `passage_embeddings`
-  // must be non-null. Input embeddings are only read synchronously before this
-  // method returns.
+  // `passage_embeddings`, invoking `callback` with the non-empty resulting
+  // category scores or a `ClassificationError`. If `title_url_embedding` is
+  // null or no compatible classifier model is ready, `callback` is invoked
+  // synchronously with `ClassificationError::kSkipped`. All elements of
+  // `passage_embeddings` must be non-null. Input embeddings are only read
+  // synchronously before this method returns.
   void ClassifyTextEmbeddings(
       const passage_embeddings::Embedding* title_url_embedding,
       base::span<const passage_embeddings::Embedding* const> passage_embeddings,
-      base::OnceCallback<void(std::vector<Category>)> callback);
+      base::OnceCallback<void(base::expected<std::vector<Category>,
+                                             ClassificationError>)> callback);
 
   // passage_embeddings::EmbedderMetadataObserver:
   void EmbedderMetadataUpdated(
@@ -59,7 +71,8 @@ class OnDeviceCategoryClassifier
 
  private:
   void OnCategoryClassifiersCompleted(
-      base::OnceCallback<void(std::vector<Category>)> callback,
+      base::OnceCallback<void(
+          base::expected<std::vector<Category>, ClassificationError>)> callback,
       const std::vector<std::pair<CategoryType, std::optional<float>>>&
           classifier_outputs);
 

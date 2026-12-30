@@ -9,6 +9,7 @@
 
 #include "base/functional/bind.h"
 #include "components/page_content_annotations/content/logical_page_handle.h"
+#include "components/page_content_annotations/content/scoped_stage_execution_tracker.h"
 #include "components/page_content_annotations/core/on_device_category_classifier.h"
 #include "components/page_content_annotations/core/page_embeddings_common.h"
 #include "components/passage_embeddings/core/passage_embeddings_types.h"
@@ -18,6 +19,14 @@
 #include "url/gurl.h"
 
 namespace page_content_annotations {
+
+namespace {
+
+// Must match a `PageContentMediatorStageName` variant in
+// tools/metrics/histograms/metadata/optimization/histograms.xml.
+constexpr char kStageName[] = "PageCategoryClassifier";
+
+}  // namespace
 
 PageCategoryClassifierBridgeImpl::PageCategoryClassifierBridgeImpl(
     Producer<std::vector<PassageEmbedding>>& page_embeddings_producer,
@@ -41,19 +50,20 @@ base::CallbackListSubscription PageCategoryClassifierBridgeImpl::Subscribe(
 void PageCategoryClassifierBridgeImpl::UpdateDemand() {
   if (!callbacks_.empty()) {
     if (!embeddings_subscription_) {
-      embeddings_subscription_ =
-          page_embeddings_producer_->Subscribe(base::BindRepeating(
+      embeddings_subscription_ = page_embeddings_producer_->Subscribe(
+          kStageName,
+          base::BindRepeating(
               &PageCategoryClassifierBridgeImpl::OnPageEmbeddingsAvailable,
               base::Unretained(this)));
     }
   } else {
     embeddings_subscription_.reset();
-    weak_ptr_factory_.InvalidateWeakPtrs();
   }
 }
 
 void PageCategoryClassifierBridgeImpl::OnPageEmbeddingsAvailable(
     LogicalPageHandle& logical_page,
+    ScopedStageExecutionTracker tracker,
     const std::vector<PassageEmbedding>& embeddings) {
   const passage_embeddings::Embedding* title_url_embedding = nullptr;
   std::vector<const passage_embeddings::Embedding*> passage_embeddings;
@@ -72,19 +82,34 @@ void PageCategoryClassifierBridgeImpl::OnPageEmbeddingsAvailable(
       title_url_embedding, passage_embeddings,
       base::BindOnce(&PageCategoryClassifierBridgeImpl::OnCategoriesClassified,
                      weak_ptr_factory_.GetWeakPtr(), logical_page.GetWeakPtr(),
-                     main_document.GetLastCommittedURL(),
+                     std::move(tracker), main_document.GetLastCommittedURL(),
                      main_document.GetPageUkmSourceId()));
 }
 
 void PageCategoryClassifierBridgeImpl::OnCategoriesClassified(
     base::WeakPtr<LogicalPageHandle> logical_page,
+    ScopedStageExecutionTracker tracker,
     const GURL& url,
     ukm::SourceId source_id,
-    std::vector<Category> categories) {
-  if (!logical_page) {
+    base::expected<std::vector<Category>,
+                   OnDeviceCategoryClassifier::ClassificationError> result) {
+  if (!logical_page || callbacks_.empty()) {
     return;
   }
-  callbacks_.Notify(url, source_id, categories);
+  if (result.has_value()) {
+    tracker.SetExecutionStatus(ScopedStageExecutionTracker::Status::kSucceeded);
+    callbacks_.Notify(url, source_id, *result);
+    return;
+  }
+  switch (result.error()) {
+    case OnDeviceCategoryClassifier::ClassificationError::kSkipped:
+      tracker.SetExecutionStatus(ScopedStageExecutionTracker::Status::kSkipped);
+      break;
+    case OnDeviceCategoryClassifier::ClassificationError::kFailed:
+      tracker.SetExecutionStatus(ScopedStageExecutionTracker::Status::kFailed);
+      break;
+  }
+  callbacks_.Notify(url, source_id, std::vector<Category>{});
 }
 
 }  // namespace page_content_annotations

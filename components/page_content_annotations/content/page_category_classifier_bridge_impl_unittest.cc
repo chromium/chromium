@@ -4,8 +4,11 @@
 
 #include "components/page_content_annotations/content/page_category_classifier_bridge_impl.h"
 
+#include <cstdint>
 #include <memory>
 #include <optional>
+#include <string>
+#include <string_view>
 #include <tuple>
 #include <utility>
 #include <vector>
@@ -14,7 +17,9 @@
 #include "base/files/file_path.h"
 #include "base/functional/bind.h"
 #include "base/path_service.h"
+#include "base/test/metrics/histogram_tester.h"
 #include "base/test/test_future.h"
+#include "base/types/expected.h"
 #include "components/optimization_guide/core/delivery/model_info.h"
 #include "components/optimization_guide/core/delivery/model_provider_registry.h"
 #include "components/optimization_guide/core/optimization_guide_logger.h"
@@ -24,6 +29,7 @@
 #include "components/page_content_annotations/content/logical_page_handle.h"
 #include "components/page_content_annotations/content/page_context.h"
 #include "components/page_content_annotations/content/producer.h"
+#include "components/page_content_annotations/content/scoped_stage_execution_tracker.h"
 #include "components/page_content_annotations/core/on_device_category_classifier.h"
 #include "components/page_content_annotations/core/page_content_annotation_type.h"
 #include "components/page_content_annotations/core/page_embeddings_common.h"
@@ -51,8 +57,17 @@ template <typename T>
 class FakeProducer : public Producer<T> {
  public:
   base::CallbackListSubscription Subscribe(
+      std::string_view stage_name,
       ConsumerCallback<T> callback) override {
-    return callbacks_.Add(std::move(callback));
+    return callbacks_.Add(base::BindRepeating(
+        [](std::string stage, ConsumerCallback<T> cb,
+           LogicalPageHandle& logical_page, const T& payload) {
+          ScopedStageExecutionTracker tracker =
+              ScopedStageExecutionTracker::CreateForRootStage(stage,
+                                                              logical_page);
+          cb.Run(logical_page, std::move(tracker), payload);
+        },
+        std::string(stage_name), std::move(callback)));
   }
 
   bool HasSubscribers() const { return !callbacks_.empty(); }
@@ -122,6 +137,18 @@ class PageCategoryClassifierBridgeImplTest
                     .AppendASCII(
                         "components/test/data/page_content_annotations")
                     .AppendASCII("edu_classifier.tflite"),
+            .model_metadata = optimization_guide::AnyWrapProto(metadata),
+        });
+  }
+
+  void PushEduModelWithFileAndVersion(const base::FilePath& model_file_path,
+                                      int64_t required_embedder_version) {
+    optimization_guide::proto::CategoryClassifierMetadata metadata;
+    metadata.set_required_embedder_version(required_embedder_version);
+    model_provider_.UpdateModelImmediatelyForTesting(
+        optimization_guide::proto::OPTIMIZATION_TARGET_EDU_CLASSIFIER,
+        optimization_guide::ModelInfo{
+            .model_file_path = model_file_path,
             .model_metadata = optimization_guide::AnyWrapProto(metadata),
         });
   }
@@ -224,6 +251,128 @@ TEST_F(PageCategoryClassifierBridgeImplTest,
   EXPECT_NE(title_only_categories[0].score, full_categories[0].score);
 }
 
+TEST_F(PageCategoryClassifierBridgeImplTest,
+       NoClassifierModelAvailableRecordsSkipped) {
+  base::HistogramTester histogram_tester;
+
+  base::test::TestFuture<const GURL&, ukm::SourceId,
+                         const std::vector<Category>&>
+      future;
+  base::CallbackListSubscription subscription =
+      bridge_->Subscribe(future.GetRepeatingCallback());
+
+  const GURL kUrl("https://example.com/nomodel");
+  content::NavigationSimulator::NavigateAndCommitFromBrowser(web_contents(),
+                                                             kUrl);
+
+  embeddings_producer_.Notify(PageContext::GetOrCreateLogicalPageHandle(
+                                  web_contents()->GetPrimaryPage()),
+                              CreateTestEmbeddings());
+
+  EXPECT_TRUE(future.Get<2>().empty());
+
+  histogram_tester.ExpectUniqueSample(
+      "OptimizationGuide.PageContentMediator.PageCategoryClassifier.Status",
+      ScopedStageExecutionTracker::Status::kSkipped, 1);
+  histogram_tester.ExpectTotalCount(
+      "OptimizationGuide.PageContentMediator.PageCategoryClassifier.Latency",
+      0);
+}
+
+TEST_F(PageCategoryClassifierBridgeImplTest,
+       IncompatibleModelVersionRecordsSkipped) {
+  base::HistogramTester histogram_tester;
+  PushEduModelWithFileAndVersion(
+      base::FilePath(FILE_PATH_LITERAL("model.tflite")),
+      passage_embeddings::kEmbeddingsModelVersion + 1);
+
+  base::test::TestFuture<const GURL&, ukm::SourceId,
+                         const std::vector<Category>&>
+      future;
+  base::CallbackListSubscription subscription =
+      bridge_->Subscribe(future.GetRepeatingCallback());
+
+  const GURL kUrl("https://example.com/mismatch");
+  content::NavigationSimulator::NavigateAndCommitFromBrowser(web_contents(),
+                                                             kUrl);
+
+  embeddings_producer_.Notify(PageContext::GetOrCreateLogicalPageHandle(
+                                  web_contents()->GetPrimaryPage()),
+                              CreateTestEmbeddings());
+
+  EXPECT_TRUE(future.Get<2>().empty());
+
+  histogram_tester.ExpectUniqueSample(
+      "OptimizationGuide.PageContentMediator.PageCategoryClassifier.Status",
+      ScopedStageExecutionTracker::Status::kSkipped, 1);
+  histogram_tester.ExpectTotalCount(
+      "OptimizationGuide.PageContentMediator.PageCategoryClassifier.Latency",
+      0);
+}
+
+TEST_F(PageCategoryClassifierBridgeImplTest,
+       ClassifierExecutionFailureRecordsFailed) {
+  base::HistogramTester histogram_tester;
+  PushEduModelWithFileAndVersion(
+      base::FilePath(FILE_PATH_LITERAL("nonexistent_model.tflite")),
+      passage_embeddings::kEmbeddingsModelVersion);
+
+  base::test::TestFuture<const GURL&, ukm::SourceId,
+                         const std::vector<Category>&>
+      future;
+  base::CallbackListSubscription subscription =
+      bridge_->Subscribe(future.GetRepeatingCallback());
+
+  const GURL kUrl("https://example.com/exec-failure");
+  content::NavigationSimulator::NavigateAndCommitFromBrowser(web_contents(),
+                                                             kUrl);
+
+  embeddings_producer_.Notify(PageContext::GetOrCreateLogicalPageHandle(
+                                  web_contents()->GetPrimaryPage()),
+                              CreateTestEmbeddings());
+
+  EXPECT_TRUE(future.Get<2>().empty());
+
+  histogram_tester.ExpectUniqueSample(
+      "OptimizationGuide.PageContentMediator.PageCategoryClassifier.Status",
+      ScopedStageExecutionTracker::Status::kFailed, 1);
+  histogram_tester.ExpectTotalCount(
+      "OptimizationGuide.PageContentMediator.PageCategoryClassifier.Latency",
+      0);
+}
+
+TEST_F(PageCategoryClassifierBridgeImplTest,
+       MissingTitleUrlEmbeddingRecordsSkipped) {
+  base::HistogramTester histogram_tester;
+  PushEduModelWithConcatenation();
+
+  base::test::TestFuture<const GURL&, ukm::SourceId,
+                         const std::vector<Category>&>
+      future;
+  base::CallbackListSubscription subscription =
+      bridge_->Subscribe(future.GetRepeatingCallback());
+
+  const GURL kUrl("https://example.com/notitle");
+  content::NavigationSimulator::NavigateAndCommitFromBrowser(web_contents(),
+                                                             kUrl);
+
+  std::vector<PassageEmbedding> embeddings_without_title_url = {
+      {{"passage 1", EmbeddingPassageType::kPageContent}, MakeUnitEmbedding(1)},
+  };
+  embeddings_producer_.Notify(PageContext::GetOrCreateLogicalPageHandle(
+                                  web_contents()->GetPrimaryPage()),
+                              embeddings_without_title_url);
+
+  EXPECT_THAT(future.Get<2>(), IsEmpty());
+
+  histogram_tester.ExpectUniqueSample(
+      "OptimizationGuide.PageContentMediator.PageCategoryClassifier.Status",
+      ScopedStageExecutionTracker::Status::kSkipped, 1);
+  histogram_tester.ExpectTotalCount(
+      "OptimizationGuide.PageContentMediator.PageCategoryClassifier.Latency",
+      0);
+}
+
 TEST_F(PageCategoryClassifierBridgeImplTest, SubscriptionTogglesPipeline) {
   int notification_count = 0;
   auto make_callback = [&notification_count]() {
@@ -263,7 +412,7 @@ TEST_F(PageCategoryClassifierBridgeImplTest, SubscriptionTogglesPipeline) {
 }
 
 TEST_F(PageCategoryClassifierBridgeImplTest,
-       UnsubscribeCancelsInFlightClassificationForNewSubscriber) {
+       ResubscribeOnSamePageReceivesInFlightClassification) {
   PushEduModelWithConcatenation();
 
   base::test::TestFuture<const GURL&, ukm::SourceId,
@@ -272,15 +421,16 @@ TEST_F(PageCategoryClassifierBridgeImplTest,
   std::optional<base::CallbackListSubscription> first_sub =
       bridge_->Subscribe(first_future.GetRepeatingCallback());
 
-  const GURL kFirstUrl("https://example.com/first");
+  const GURL kUrl("https://example.com/same-page");
   content::NavigationSimulator::NavigateAndCommitFromBrowser(web_contents(),
-                                                             kFirstUrl);
+                                                             kUrl);
   embeddings_producer_.Notify(PageContext::GetOrCreateLogicalPageHandle(
                                   web_contents()->GetPrimaryPage()),
                               CreateTestEmbeddings());
 
-  // Dropping the last subscriber while inference is in flight invalidates
-  // pending weak pointers so a new subscriber does not receive stale results.
+  // Dropping the last subscriber and re-subscribing on the same valid page
+  // delivers the freshly completed classification to the active subscriber
+  // without notifying the detached one.
   first_sub.reset();
 
   base::test::TestFuture<const GURL&, ukm::SourceId,
@@ -289,15 +439,10 @@ TEST_F(PageCategoryClassifierBridgeImplTest,
   base::CallbackListSubscription second_sub =
       bridge_->Subscribe(second_future.GetRepeatingCallback());
 
-  const GURL kSecondUrl("https://example.com/second");
-  content::NavigationSimulator::NavigateAndCommitFromBrowser(web_contents(),
-                                                             kSecondUrl);
-  embeddings_producer_.Notify(PageContext::GetOrCreateLogicalPageHandle(
-                                  web_contents()->GetPrimaryPage()),
-                              CreateTestEmbeddings());
-
   auto [url, source_id, categories] = second_future.Take();
-  EXPECT_EQ(kSecondUrl, url);
+  EXPECT_EQ(kUrl, url);
+  ASSERT_EQ(1u, categories.size());
+  EXPECT_EQ(CategoryType::kEducation, categories[0].category_type);
   EXPECT_FALSE(first_future.IsReady());
 }
 
@@ -371,6 +516,100 @@ TEST_F(PageCategoryClassifierBridgeImplTest,
                               CreateTestEmbeddings());
 
   EXPECT_EQ(kFreshUrl, classified_future.Get<0>());
+}
+
+TEST_F(PageCategoryClassifierBridgeImplTest,
+       SuccessfulClassificationRecordsSucceededAndLatency) {
+  base::HistogramTester histogram_tester;
+  PushEduModelWithConcatenation();
+
+  base::test::TestFuture<const GURL&, ukm::SourceId,
+                         const std::vector<Category>&>
+      future;
+  base::CallbackListSubscription subscription =
+      bridge_->Subscribe(future.GetRepeatingCallback());
+
+  content::NavigationSimulator::NavigateAndCommitFromBrowser(
+      web_contents(), GURL("https://example.com/classified"));
+  embeddings_producer_.Notify(PageContext::GetOrCreateLogicalPageHandle(
+                                  web_contents()->GetPrimaryPage()),
+                              CreateTestEmbeddings());
+  ASSERT_TRUE(future.Wait());
+
+  histogram_tester.ExpectUniqueSample(
+      "OptimizationGuide.PageContentMediator.PageCategoryClassifier.Status",
+      ScopedStageExecutionTracker::Status::kSucceeded, 1);
+  histogram_tester.ExpectTotalCount(
+      "OptimizationGuide.PageContentMediator.PageCategoryClassifier.Latency",
+      1);
+  histogram_tester.ExpectTotalCount(
+      "OptimizationGuide.PageContentMediator.PageCategoryClassifier."
+      "TotalLatency",
+      1);
+}
+
+TEST_F(PageCategoryClassifierBridgeImplTest,
+       UnsubscribeWhileInFlightRecordsCancelled) {
+  base::HistogramTester histogram_tester;
+  PushEduModelWithConcatenation();
+
+  base::test::TestFuture<const GURL&, ukm::SourceId,
+                         const std::vector<Category>&>
+      first_future;
+  std::optional<base::CallbackListSubscription> first_sub =
+      bridge_->Subscribe(first_future.GetRepeatingCallback());
+
+  content::NavigationSimulator::NavigateAndCommitFromBrowser(
+      web_contents(), GURL("https://example.com/first"));
+  embeddings_producer_.Notify(PageContext::GetOrCreateLogicalPageHandle(
+                                  web_contents()->GetPrimaryPage()),
+                              CreateTestEmbeddings());
+  first_sub.reset();
+
+  // Flush the FIFO classifier sequence directly via `classifier_` so `bridge_`
+  // remains unsubscribed and `web_contents()`'s handle remains valid when the
+  // in-flight classification reply runs.
+  base::test::TestFuture<base::expected<
+      std::vector<Category>, OnDeviceCategoryClassifier::ClassificationError>>
+      flush_future;
+  const passage_embeddings::Embedding flush_title_url = MakeUnitEmbedding(0);
+  classifier_->ClassifyTextEmbeddings(&flush_title_url, {},
+                                      flush_future.GetCallback());
+  ASSERT_TRUE(flush_future.Wait());
+
+  histogram_tester.ExpectUniqueSample(
+      "OptimizationGuide.PageContentMediator.PageCategoryClassifier.Status",
+      ScopedStageExecutionTracker::Status::kCancelled, 1);
+  histogram_tester.ExpectTotalCount(
+      "OptimizationGuide.PageContentMediator.PageCategoryClassifier.Latency",
+      0);
+}
+
+TEST_F(PageCategoryClassifierBridgeImplTest,
+       LogicalPageInvalidationWhileInFlightRecordsPageNavigatedOrClosed) {
+  base::HistogramTester histogram_tester;
+  PushEduModelWithConcatenation();
+
+  base::test::TestFuture<const GURL&, ukm::SourceId,
+                         const std::vector<Category>&>
+      future;
+  base::CallbackListSubscription subscription =
+      bridge_->Subscribe(future.GetRepeatingCallback());
+
+  content::NavigationSimulator::NavigateAndCommitFromBrowser(
+      web_contents(), GURL("https://example.com/in-flight"));
+  embeddings_producer_.Notify(PageContext::GetOrCreateLogicalPageHandle(
+                                  web_contents()->GetPrimaryPage()),
+                              CreateTestEmbeddings());
+  PageContext::ClearLogicalPageHandleForTesting(
+      web_contents()->GetPrimaryPage());
+
+  histogram_tester.ExpectUniqueSample(
+      "OptimizationGuide.PageContentMediator.PageCategoryClassifier.Status",
+      ScopedStageExecutionTracker::Status::kPageNavigatedOrClosed, 1);
+  histogram_tester.ExpectTotalCount(
+      "OptimizationGuide.PageContentMediator.PageCategoryClassifier.Latency",
+      0);
 }
 
 }  // namespace

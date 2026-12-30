@@ -44,9 +44,11 @@
 #include "components/optimization_guide/proto/features/common_quality_data.pb.h"
 #include "components/page_content_annotations/content/annotate_page_content_request_metrics.h"
 #include "components/page_content_annotations/content/browser/page_settled_monitor.h"
+#include "components/page_content_annotations/content/logical_page_handle.h"
 #include "components/page_content_annotations/content/page_content_extraction_service.h"
 #include "components/page_content_annotations/content/page_context.h"
 #include "components/page_content_annotations/content/page_context_fetcher.h"
+#include "components/page_content_annotations/content/scoped_stage_execution_tracker.h"
 #include "components/page_content_annotations/core/page_content_annotations_features.h"
 #include "components/page_content_annotations/core/page_content_annotations_switches.h"
 #include "components/page_content_annotations/core/page_content_extraction_types.h"
@@ -71,6 +73,10 @@
 namespace page_content_annotations {
 
 namespace {
+
+// Must match a `PageContentMediatorStageName` variant in
+// tools/metrics/histograms/metadata/optimization/histograms.xml.
+constexpr char kStageName[] = "PageContentExtraction";
 
 // Serializes and gzip-compresses `page_content`, for keeping it in the
 // `AnnotatedPageContentRequest`'s cache. Runs on the thread pool. Returns
@@ -641,10 +647,14 @@ void AnnotatedPageContentRequest::RequestAnnotatedPageContentSync(
   }
   base::WeakPtr<AnnotatedPageContentRequest> weak_this =
       weak_factory_.GetWeakPtr();
+  LogicalPageHandle& logical_page = PageContext::GetOrCreateLogicalPageHandle(
+      web_contents()->GetPrimaryPage());
   fetch_page_context_callback_.Run(
       *web_contents(), options, /*progress_listener=*/nullptr,
       base::BindOnce(&AnnotatedPageContentRequest::OnPageContextFetched,
-                     weak_this, trigger_source));
+                     weak_this, trigger_source,
+                     ScopedStageExecutionTracker::CreateForRootStage(
+                         kStageName, logical_page)));
   if (!weak_this) {
     return;
   }
@@ -730,6 +740,7 @@ AnnotatedPageContentRequest::ShouldScheduleExtraction(bool on_hide) const {
 
 void AnnotatedPageContentRequest::OnPageContextFetched(
     TriggerSource trigger_source,
+    ScopedStageExecutionTracker tracker,
     FetchPageContextResultCallbackArg result) {
   lifecycle_ = Lifecycle::kExtracted;
 
@@ -761,6 +772,7 @@ void AnnotatedPageContentRequest::OnPageContextFetched(
 
   // The page context result is null.
   if (!result.has_value() || !result.value()) {
+    tracker.SetExecutionStatus(ScopedStageExecutionTracker::Status::kFailed);
     ResolveAllCallbacksWith(std::nullopt);
     return;
   }
@@ -797,10 +809,12 @@ void AnnotatedPageContentRequest::OnPageContextFetched(
 
   // Cannot find APC or PDF text in page context result.
   if (!page_content) {
+    tracker.SetExecutionStatus(ScopedStageExecutionTracker::Status::kFailed);
     ResolveAllCallbacksWith(/*result=*/std::nullopt);
     return;
   }
 
+  tracker.SetExecutionStatus(ScopedStageExecutionTracker::Status::kSucceeded);
   if (IsPDFTextPtr(page_content.value())) {
     // Note: Unlike APC result, PDF text result is not stored to the
     // `cached_content_` below, which is used for supporting on-demand APC
@@ -808,8 +822,9 @@ void AnnotatedPageContentRequest::OnPageContextFetched(
     // TODO(b/487632737): Investigate the support for on-demand PDF text
     // extraction, which may require storing the result to `cached_content_`.
     page_content_extraction_service_->OnPageContentExtracted(
-        web_contents()->GetPrimaryPage(), page_content.value(), screenshot_data,
-        get_tab_id_callback_.Run(web_contents()), extraction_time);
+        web_contents()->GetPrimaryPage(), tracker, page_content.value(),
+        screenshot_data, get_tab_id_callback_.Run(web_contents()),
+        extraction_time);
     ResolveAllCallbacksWith(/*result=*/std::nullopt);
     return;
   }
@@ -830,7 +845,7 @@ void AnnotatedPageContentRequest::OnPageContextFetched(
       weak_factory_.GetWeakPtr();
 
   page_content_extraction_service_->OnPageContentExtracted(
-      web_contents()->GetPrimaryPage(), annotated_page_content,
+      web_contents()->GetPrimaryPage(), tracker, annotated_page_content,
       cached_content_->result.screenshot_data,
       get_tab_id_callback_.Run(web_contents()), extraction_time);
 
@@ -1017,9 +1032,14 @@ void AnnotatedPageContentRequest::RequestPdf(TriggerSource trigger_source) {
     // still required as `PageSettledMonitor` notifies page settled when it
     // times out. In this case, the PDF document may not complete loading.
     if (is_pdf_text_extraction_enabled_) {
+      LogicalPageHandle& logical_page =
+          PageContext::GetOrCreateLogicalPageHandle(
+              web_contents()->GetPrimaryPage());
       pdf_helper->RegisterForDocumentLoadComplete(
           base::BindOnce(&AnnotatedPageContentRequest::RequestPdfText,
                          weak_factory_.GetWeakPtr(), trigger_source,
+                         ScopedStageExecutionTracker::CreateForRootStage(
+                             kStageName, logical_page),
                          std::move(metrics_recorder)));
     } else {
       pdf_helper->RegisterForDocumentLoadComplete(base::BindOnce(
@@ -1061,6 +1081,7 @@ void AnnotatedPageContentRequest::RequestPdfPageCount(
 
 void AnnotatedPageContentRequest::RequestPdfText(
     TriggerSource trigger_source,
+    ScopedStageExecutionTracker tracker,
     base::ScopedClosureRunner metrics_recorder) {
   TRACE_EVENT0("browser", "AnnotatedPageContentRequest::RequestPdfText");
   CHECK(IsPdf());
@@ -1079,7 +1100,8 @@ void AnnotatedPageContentRequest::RequestPdfText(
   fetch_page_context_callback_.Run(
       *web_contents(), options, /*progress_listener=*/nullptr,
       base::BindOnce(&AnnotatedPageContentRequest::OnPageContextFetched,
-                     weak_factory_.GetWeakPtr(), trigger_source));
+                     weak_factory_.GetWeakPtr(), trigger_source,
+                     std::move(tracker)));
 }
 #endif  // BUILDFLAG(ENABLE_PDF)
 

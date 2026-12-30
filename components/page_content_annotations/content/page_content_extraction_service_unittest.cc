@@ -35,6 +35,7 @@
 #include "components/page_content_annotations/content/logical_page_handle.h"
 #include "components/page_content_annotations/content/page_context.h"
 #include "components/page_content_annotations/content/page_context_fetcher.h"
+#include "components/page_content_annotations/content/scoped_stage_execution_tracker.h"
 #include "components/page_content_annotations/core/page_content_annotations_features.h"
 #include "components/page_content_annotations/core/page_content_annotations_switches.h"
 #include "components/tabs/public/mock_tab_interface.h"
@@ -56,6 +57,16 @@ namespace {
 
 using testing::_;
 using testing::Return;
+
+ScopedStageExecutionTracker CreateCompletedExtractionTracker(
+    content::Page& page) {
+  ScopedStageExecutionTracker tracker =
+      ScopedStageExecutionTracker::CreateForRootStage(
+          "PageContentExtraction",
+          PageContext::GetOrCreateLogicalPageHandle(page));
+  tracker.SetExecutionStatus(ScopedStageExecutionTracker::Status::kSucceeded);
+  return tracker;
+}
 
 class PageContentExtractionServiceTest
     : public content::RenderViewHostTestHarness {
@@ -293,9 +304,13 @@ TEST_F(PageContentExtractionServiceTest, OnNewNavigation_Metrics) {
     TestObserver observer;
     service.AddObserver(&observer);
     std::optional<base::CallbackListSubscription> sub1 = service.Subscribe(
-        base::BindRepeating([](LogicalPageHandle&, const PageContent&) {}));
+        "TestStage1",
+        base::BindRepeating([](LogicalPageHandle&, ScopedStageExecutionTracker,
+                               const PageContent&) {}));
     std::optional<base::CallbackListSubscription> sub2 = service.Subscribe(
-        base::BindRepeating([](LogicalPageHandle&, const PageContent&) {}));
+        "TestStage2",
+        base::BindRepeating([](LogicalPageHandle&, ScopedStageExecutionTracker,
+                               const PageContent&) {}));
 
     EXPECT_TRUE(service.ShouldEnablePageContentExtraction(false));
 
@@ -330,14 +345,18 @@ TEST_F(PageContentExtractionServiceTest,
   PageContent notified_content;
   int notification_count = 0;
 
-  std::optional<base::CallbackListSubscription> sub =
-      service.Subscribe(base::BindLambdaForTesting(
-          [&](LogicalPageHandle& logical_page, const PageContent& content) {
-            notified_handle = &logical_page;
-            notified_page = &logical_page.page();
-            notified_content = content;
-            ++notification_count;
-          }));
+  std::optional<base::CallbackListSubscription> sub = service.Subscribe(
+      "TestStage",
+      base::BindLambdaForTesting([&](LogicalPageHandle& logical_page,
+                                     ScopedStageExecutionTracker tracker,
+                                     const PageContent& content) {
+        tracker.SetExecutionStatus(
+            ScopedStageExecutionTracker::Status::kSucceeded);
+        notified_handle = &logical_page;
+        notified_page = &logical_page.page();
+        notified_content = content;
+        ++notification_count;
+      }));
 
   EXPECT_TRUE(service.ShouldEnablePageContentExtraction(false));
 
@@ -353,7 +372,10 @@ TEST_F(PageContentExtractionServiceTest,
 
   auto apc = base::MakeRefCounted<RefCountedAnnotatedPageContent>();
   apc->data.mutable_main_frame_data()->set_title("Extracted title");
-  service.OnPageContentExtracted(web_contents()->GetPrimaryPage(), apc,
+  ScopedStageExecutionTracker completed_stage_tracker =
+      CreateCompletedExtractionTracker(web_contents()->GetPrimaryPage());
+  service.OnPageContentExtracted(web_contents()->GetPrimaryPage(),
+                                 completed_stage_tracker, apc,
                                  /*screenshot_data=*/{},
                                  /*tab_id=*/std::nullopt, base::Time::Now());
 
@@ -370,7 +392,8 @@ TEST_F(PageContentExtractionServiceTest,
   sub.reset();
   EXPECT_FALSE(service.ShouldEnablePageContentExtraction(false));
 
-  service.OnPageContentExtracted(web_contents()->GetPrimaryPage(), apc,
+  service.OnPageContentExtracted(web_contents()->GetPrimaryPage(),
+                                 completed_stage_tracker, apc,
                                  /*screenshot_data=*/{},
                                  /*tab_id=*/std::nullopt, base::Time::Now());
   EXPECT_EQ(1, notification_count);
@@ -406,12 +429,17 @@ TEST_F(PageContentExtractionServiceTest,
 
   bool subscriber_notified = false;
   base::CallbackListSubscription sub = service.Subscribe(
-      base::BindRepeating([](bool* notified, LogicalPageHandle&,
-                             const PageContent&) { *notified = true; },
-                          &subscriber_notified));
+      "PageEmbeddings",
+      base::BindRepeating(
+          [](bool* notified, LogicalPageHandle&, ScopedStageExecutionTracker,
+             const PageContent&) { *notified = true; },
+          &subscriber_notified));
 
   auto apc = base::MakeRefCounted<RefCountedAnnotatedPageContent>();
-  service.OnPageContentExtracted(web_contents()->GetPrimaryPage(), apc,
+  ScopedStageExecutionTracker completed_stage_tracker =
+      CreateCompletedExtractionTracker(web_contents()->GetPrimaryPage());
+  service.OnPageContentExtracted(web_contents()->GetPrimaryPage(),
+                                 completed_stage_tracker, apc,
                                  /*screenshot_data=*/{},
                                  /*tab_id=*/std::nullopt, base::Time::Now());
   EXPECT_FALSE(trailing_observer.notified);
@@ -434,14 +462,19 @@ TEST_F(PageContentExtractionServiceTest,
                                            temp_dir_.GetPath(), &mock_tracker_);
   ASSERT_TRUE(service.IsOnDiskCacheEnabled());
 
-  base::CallbackListSubscription sub = service.Subscribe(base::BindRepeating(
-      [](LogicalPageHandle& logical_page, const PageContent&) {
+  base::CallbackListSubscription sub = service.Subscribe(
+      "PageEmbeddings",
+      base::BindRepeating([](LogicalPageHandle& logical_page,
+                             ScopedStageExecutionTracker, const PageContent&) {
         PageContext::ClearLogicalPageHandleForTesting(logical_page.page());
       }));
 
   base::HistogramTester histogram_tester;
   auto apc = base::MakeRefCounted<RefCountedAnnotatedPageContent>();
-  service.OnPageContentExtracted(web_contents()->GetPrimaryPage(), apc,
+  ScopedStageExecutionTracker completed_stage_tracker =
+      CreateCompletedExtractionTracker(web_contents()->GetPrimaryPage());
+  service.OnPageContentExtracted(web_contents()->GetPrimaryPage(),
+                                 completed_stage_tracker, apc,
                                  /*screenshot_data=*/{},
                                  /*tab_id=*/1, base::Time::Now());
   histogram_tester.ExpectTotalCount(
@@ -615,7 +648,12 @@ TEST_F(PageContentExtractionServiceCacheTest,
   // `OnPageContentExtracted` to verify we match the cached timestamp rather
   // than calling `base::Time::Now()`.
   base::CallbackListSubscription sub = service_->Subscribe(
-      base::BindLambdaForTesting([&](LogicalPageHandle&, const PageContent&) {
+      "TestStage",
+      base::BindLambdaForTesting([&](LogicalPageHandle&,
+                                     ScopedStageExecutionTracker tracker,
+                                     const PageContent&) {
+        tracker.SetExecutionStatus(
+            ScopedStageExecutionTracker::Status::kSucceeded);
         task_environment()->AdvanceClock(base::Seconds(1));
       }));
   next_title_ = "bg title";

@@ -44,6 +44,7 @@
 #include "components/page_content_annotations/content/page_content_extraction_service.h"
 #include "components/page_content_annotations/content/page_context.h"
 #include "components/page_content_annotations/content/page_context_fetcher_metrics.h"
+#include "components/page_content_annotations/content/scoped_stage_execution_tracker.h"
 #include "components/page_content_annotations/core/page_content_annotations_features.h"
 #include "components/page_content_annotations/core/page_content_extraction_types.h"
 #include "components/tabs/public/mock_tab_interface.h"
@@ -86,16 +87,19 @@ class TestPageContentExtractionService : public PageContentExtractionService {
                                      &mock_tracker_) {}
   ~TestPageContentExtractionService() override = default;
 
-  void OnPageContentExtracted(content::Page& page,
-                              PageContent page_content,
-                              const std::vector<uint8_t>& screenshot_data,
-                              std::optional<int64_t> tab_id,
-                              base::Time extraction_time) override {
+  void OnPageContentExtracted(
+      content::Page& page,
+      const ScopedStageExecutionTracker& completed_stage_tracker,
+      PageContent page_content,
+      const std::vector<uint8_t>& screenshot_data,
+      std::optional<int64_t> tab_id,
+      base::Time extraction_time) override {
     // Copy before notifying observers, which may destroy `request_` (and thus
     // the `cached_content_` backing `screenshot_data`).
     std::vector<uint8_t> screenshot_copy = screenshot_data;
     PageContentExtractionService::OnPageContentExtracted(
-        page, page_content, screenshot_copy, tab_id, extraction_time);
+        page, completed_stage_tracker, page_content, screenshot_copy, tab_id,
+        extraction_time);
     extraction_count_++;
     if (RefCountedPDFTextPtr pdf_text_ptr =
             GetPDFTextPtrFromPageContent(page_content)) {
@@ -307,56 +311,61 @@ class AnnotatePageContentRequestTest
         {{"triggering_mode", mode}, {"capture_delay", capture_delay}});
   }
 
-  void RecreateRequest() {
+  void RecreateRequestWithFetchCallback(
+      FetchPageContextCallback fetch_callback) {
     request_.reset();
     request_ = std::make_unique<AnnotatedPageContentRequest>(
         tab_, web_contents(), extraction_service_.value(),
-        base::BindRepeating(
-            [](AnnotatePageContentRequestTest* test, content::WebContents&,
-               const FetchPageContextOptions& options,
-               std::unique_ptr<FetchPageProgressListener>,
-               FetchPageContextResultCallback callback) {
-              test->previous_options_ =
-                  options.annotated_page_content_options
-                      ? options.annotated_page_content_options->Clone()
-                      : nullptr;
-
-              auto result = std::make_unique<FetchPageContextResult>();
-              if (options.annotated_page_content_options) {
-                auto page_content =
-                    std::make_unique<optimization_guide::AIPageContentResult>();
-                if (test->page_title_.has_value()) {
-                  page_content->proto.mutable_main_frame_data()->set_title(
-                      *test->page_title_);
-                }
-                if (test->customize_page_content_) {
-                  test->customize_page_content_.Run(page_content->proto);
-                }
-                if (!test->screenshot_data_.empty()) {
-                  ScreenshotResult screenshot(gfx::Size(1, 1));
-                  screenshot.screenshot_data = test->screenshot_data_;
-                  result->screenshot_result = std::move(screenshot);
-                }
-                result->annotated_page_content_result =
-                    PageContentResultWithEndTime(std::move(*page_content));
-                std::move(callback).Run(std::move(result));
-              } else {
-                CHECK(options.pdf_options)
-                    << "Either `annotated_page_content_options` or "
-                       "`pdf_options` should be non-null.";
-                CHECK_GT(options.pdf_options->size_limit(), 0u)
-                    << "`pdf_options` does not allow `size_limit` being 0.";
-                PdfResult pdf_result{
-                    url::Origin::Create(GURL("https://example.com")),
-                    "Sample PDF text"};
-                result->pdf_result = std::move(pdf_result);
-                std::move(callback).Run(std::move(result));
-              }
-            },
-            base::Unretained(this)),
+        std::move(fetch_callback),
         base::BindRepeating([](content::WebContents* web_contents) {
           return std::make_optional(reinterpret_cast<int64_t>(web_contents));
         }));
+  }
+
+  void RecreateRequest() {
+    RecreateRequestWithFetchCallback(base::BindRepeating(
+        [](AnnotatePageContentRequestTest* test, content::WebContents&,
+           const FetchPageContextOptions& options,
+           std::unique_ptr<FetchPageProgressListener>,
+           FetchPageContextResultCallback callback) {
+          test->previous_options_ =
+              options.annotated_page_content_options
+                  ? options.annotated_page_content_options->Clone()
+                  : nullptr;
+
+          auto result = std::make_unique<FetchPageContextResult>();
+          if (options.annotated_page_content_options) {
+            auto page_content =
+                std::make_unique<optimization_guide::AIPageContentResult>();
+            if (test->page_title_.has_value()) {
+              page_content->proto.mutable_main_frame_data()->set_title(
+                  *test->page_title_);
+            }
+            if (test->customize_page_content_) {
+              test->customize_page_content_.Run(page_content->proto);
+            }
+            if (!test->screenshot_data_.empty()) {
+              ScreenshotResult screenshot(gfx::Size(1, 1));
+              screenshot.screenshot_data = test->screenshot_data_;
+              result->screenshot_result = std::move(screenshot);
+            }
+            result->annotated_page_content_result =
+                PageContentResultWithEndTime(std::move(*page_content));
+            std::move(callback).Run(std::move(result));
+          } else {
+            CHECK(options.pdf_options)
+                << "Either `annotated_page_content_options` or "
+                   "`pdf_options` should be non-null.";
+            CHECK_GT(options.pdf_options->size_limit(), 0u)
+                << "`pdf_options` does not allow `size_limit` being 0.";
+            PdfResult pdf_result{
+                url::Origin::Create(GURL("https://example.com")),
+                "Sample PDF text"};
+            result->pdf_result = std::move(pdf_result);
+            std::move(callback).Run(std::move(result));
+          }
+        },
+        base::Unretained(this)));
   }
 
   std::unique_ptr<content::MockNavigationHandle> CreateHandle(
@@ -2975,6 +2984,122 @@ TEST_P(AnnotatePageContentRequestTest,
       0);
   histogram_tester.ExpectUniqueSample(
       "OptimizationGuide.PageContentExtraction.IsCacheHit", true, 1);
+}
+
+TEST_P(AnnotatePageContentRequestTest,
+       StageExecutionTelemetryRecordsSucceededAndLatency) {
+  SetTriggeringMode("on_load");
+  base::HistogramTester histogram_tester;
+
+  SimulatePageLoad();
+  WaitForExtraction();
+  EXPECT_EQ(extraction_service().extraction_count(), 1);
+
+  histogram_tester.ExpectUniqueSample(
+      "OptimizationGuide.PageContentMediator.PageContentExtraction.Status",
+      ScopedStageExecutionTracker::Status::kSucceeded, 1);
+  histogram_tester.ExpectTotalCount(
+      "OptimizationGuide.PageContentMediator.PageContentExtraction.Latency", 1);
+  histogram_tester.ExpectTotalCount(
+      "OptimizationGuide.PageContentMediator.PageContentExtraction."
+      "TotalLatency",
+      1);
+}
+
+TEST_P(AnnotatePageContentRequestTest,
+       StageExecutionTelemetryRecordsPageNavigatedOrClosedOnNavigation) {
+  SetTriggeringMode("on_load");
+  base::HistogramTester histogram_tester;
+  base::test::TestFuture<FetchPageContextResultCallback> callback_future;
+  RecreateRequestWithFetchCallback(base::BindRepeating(
+      [](base::test::TestFuture<FetchPageContextResultCallback>* out_future,
+         content::WebContents&, const FetchPageContextOptions&,
+         std::unique_ptr<FetchPageProgressListener>,
+         FetchPageContextResultCallback callback) {
+        out_future->SetValue(std::move(callback));
+      },
+      &callback_future));
+
+  SimulatePageLoad();
+  FetchPageContextResultCallback held_callback = callback_future.Take();
+  ASSERT_FALSE(held_callback.is_null());
+
+  content::NavigationSimulator::NavigateAndCommitFromBrowser(
+      web_contents(), GURL("https://example.com/aborted"));
+
+  histogram_tester.ExpectUniqueSample(
+      "OptimizationGuide.PageContentMediator.PageContentExtraction.Status",
+      ScopedStageExecutionTracker::Status::kPageNavigatedOrClosed, 1);
+  histogram_tester.ExpectTotalCount(
+      "OptimizationGuide.PageContentMediator.PageContentExtraction.Latency", 0);
+
+  // Releasing the cancelled callback afterwards must not double-record.
+  held_callback.Reset();
+  histogram_tester.ExpectUniqueSample(
+      "OptimizationGuide.PageContentMediator.PageContentExtraction.Status",
+      ScopedStageExecutionTracker::Status::kPageNavigatedOrClosed, 1);
+}
+
+TEST_P(
+    AnnotatePageContentRequestTest,
+    StageExecutionTelemetryRecordsPageNavigatedOrClosedOnRequestDestruction) {
+  SetTriggeringMode("on_load");
+  base::HistogramTester histogram_tester;
+  base::test::TestFuture<FetchPageContextResultCallback> callback_future;
+  RecreateRequestWithFetchCallback(base::BindRepeating(
+      [](base::test::TestFuture<FetchPageContextResultCallback>* out_future,
+         content::WebContents&, const FetchPageContextOptions&,
+         std::unique_ptr<FetchPageProgressListener>,
+         FetchPageContextResultCallback callback) {
+        out_future->SetValue(std::move(callback));
+      },
+      &callback_future));
+
+  SimulatePageLoad();
+  FetchPageContextResultCallback held_callback = callback_future.Take();
+  ASSERT_FALSE(held_callback.is_null());
+
+  // Destroy `request_` while `web_contents()` and its primary `Page` remain
+  // alive.
+  request_.reset();
+
+  histogram_tester.ExpectUniqueSample(
+      "OptimizationGuide.PageContentMediator.PageContentExtraction.Status",
+      ScopedStageExecutionTracker::Status::kPageNavigatedOrClosed, 1);
+  histogram_tester.ExpectTotalCount(
+      "OptimizationGuide.PageContentMediator.PageContentExtraction.Latency", 0);
+
+  // Releasing the cancelled callback afterwards must not double-record.
+  held_callback.Reset();
+  histogram_tester.ExpectUniqueSample(
+      "OptimizationGuide.PageContentMediator.PageContentExtraction.Status",
+      ScopedStageExecutionTracker::Status::kPageNavigatedOrClosed, 1);
+}
+
+TEST_P(AnnotatePageContentRequestTest,
+       StageExecutionTelemetryRecordsFailedWithoutLatency) {
+  SetTriggeringMode("on_load");
+  base::HistogramTester histogram_tester;
+  base::test::TestFuture<void> fetch_future;
+  RecreateRequestWithFetchCallback(base::BindRepeating(
+      [](base::test::TestFuture<void>* out_future, content::WebContents&,
+         const FetchPageContextOptions&,
+         std::unique_ptr<FetchPageProgressListener>,
+         FetchPageContextResultCallback callback) {
+        std::move(callback).Run(base::unexpected(FetchPageContextErrorDetails{
+            FetchPageContextError::kUnknown, "extraction failed"}));
+        out_future->SetValue();
+      },
+      &fetch_future));
+
+  SimulatePageLoad();
+  ASSERT_TRUE(fetch_future.Wait());
+
+  histogram_tester.ExpectUniqueSample(
+      "OptimizationGuide.PageContentMediator.PageContentExtraction.Status",
+      ScopedStageExecutionTracker::Status::kFailed, 1);
+  histogram_tester.ExpectTotalCount(
+      "OptimizationGuide.PageContentMediator.PageContentExtraction.Latency", 0);
 }
 
 INSTANTIATE_TEST_SUITE_P(All,

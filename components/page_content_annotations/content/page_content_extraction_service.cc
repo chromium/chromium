@@ -8,6 +8,7 @@
 
 #include <memory>
 #include <optional>
+#include <string_view>
 #include <utility>
 #include <variant>
 #include <vector>
@@ -25,6 +26,7 @@
 #include "components/page_content_annotations/content/annotate_page_content_request.h"
 #include "components/page_content_annotations/content/logical_page_handle.h"
 #include "components/page_content_annotations/content/page_context.h"
+#include "components/page_content_annotations/content/scoped_stage_execution_tracker.h"
 #include "components/page_content_annotations/core/page_content_annotations_features.h"
 #include "components/page_content_annotations/core/page_content_cache.h"
 #include "components/page_content_annotations/core/page_content_cache_handler.h"
@@ -184,8 +186,9 @@ void PageContentExtractionService::RemoveObserver(Observer* observer) {
 }
 
 base::CallbackListSubscription PageContentExtractionService::Subscribe(
+    std::string_view stage_name,
     ConsumerCallback<PageContent> callback) {
-  return subscriber_registry_.Subscribe(std::move(callback));
+  return subscriber_registry_.Subscribe(stage_name, std::move(callback));
 }
 
 void PageContentExtractionService::OnSubscribersChanged() {
@@ -220,6 +223,7 @@ bool PageContentExtractionService::ShouldEnablePageContentExtraction(
 
 void PageContentExtractionService::OnPageContentExtracted(
     content::Page& page,
+    const ScopedStageExecutionTracker& completed_stage_tracker,
     PageContent page_content,
     const std::vector<uint8_t>& screenshot_data,
     std::optional<int64_t> tab_id,
@@ -232,7 +236,8 @@ void PageContentExtractionService::OnPageContentExtracted(
       return;
     }
   }
-  subscriber_registry_.Notify(*logical_page, page_content);
+  subscriber_registry_.Notify(*logical_page, completed_stage_tracker,
+                              page_content);
   if (!logical_page) {
     return;
   }

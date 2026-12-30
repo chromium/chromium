@@ -16,6 +16,7 @@
 #import "base/memory/weak_ptr.h"
 #import "base/observer_list.h"
 #import "base/task/updateable_sequenced_task_runner.h"
+#import "base/types/expected.h"
 #import "components/keyed_service/core/keyed_service.h"
 #import "components/optimization_guide/core/delivery/optimization_guide_model_provider.h"
 #import "components/page_content_annotations/core/on_device_category_classifier.h"
@@ -118,7 +119,9 @@ class InProcessCategoryClassificationService
  private:
   void OnCategoriesClassified(
       const GURL& url,
-      std::vector<page_content_annotations::Category> categories);
+      base::expected<std::vector<page_content_annotations::Category>,
+                     page_content_annotations::OnDeviceCategoryClassifier::
+                         ClassificationError> result);
 
   void OnModelFilesOpened(base::File embeddings_file,
                           base::File sp_file,

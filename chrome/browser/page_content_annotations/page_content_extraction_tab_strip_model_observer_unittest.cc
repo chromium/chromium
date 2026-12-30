@@ -45,6 +45,7 @@
 #include "components/os_crypt/async/browser/os_crypt_async.h"
 #include "components/os_crypt/async/browser/test_utils.h"
 #include "components/page_content_annotations/content/page_content_extraction_service.h"
+#include "components/page_content_annotations/content/scoped_stage_execution_tracker.h"
 #include "components/page_content_annotations/core/page_content_annotations_features.h"
 #include "components/sessions/content/session_tab_helper.h"
 #include "components/sessions/core/session_id.h"
@@ -85,7 +86,14 @@ class TestPageContentExtractionService : public PageContentExtractionService {
     apc.mutable_main_frame_data()->set_title(title);
     auto apc_ptr =
         base::MakeRefCounted<RefCountedAnnotatedPageContent>(std::move(apc));
-    OnPageContentExtracted(contents->GetPrimaryPage(), std::move(apc_ptr),
+    ScopedStageExecutionTracker completed_stage_tracker =
+        ScopedStageExecutionTracker::CreateForRootStage(
+            "PageContentExtraction",
+            GetOrCreateLogicalPageHandle(contents->GetPrimaryPage()));
+    completed_stage_tracker.SetExecutionStatus(
+        ScopedStageExecutionTracker::Status::kSucceeded);
+    OnPageContentExtracted(contents->GetPrimaryPage(), completed_stage_tracker,
+                           std::move(apc_ptr),
                            /*screenshot_data=*/{}, tab_id, base::Time::Now());
     return tab_id;
   }

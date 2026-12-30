@@ -4,6 +4,7 @@
 
 #include "components/page_content_annotations/content/scoped_stage_execution_tracker.h"
 
+#include <memory>
 #include <optional>
 #include <utility>
 
@@ -349,6 +350,95 @@ TEST_F(ScopedStageExecutionTrackerTest,
   histogram_tester.ExpectUniqueTimeSample(
       "OptimizationGuide.PageContentMediator.TestStage2.TotalLatency",
       base::Milliseconds(300), 1);
+}
+
+TEST_F(ScopedStageExecutionTrackerTest,
+       HasSucceededForReturnsFalseBeforeStatusSet) {
+  LogicalPageHandle& handle = logical_page();
+  ScopedStageExecutionTracker tracker =
+      ScopedStageExecutionTracker::CreateForRootStage("TestStage", handle);
+  EXPECT_FALSE(tracker.HasSucceededFor(handle));
+}
+
+TEST_F(ScopedStageExecutionTrackerTest,
+       HasSucceededForReturnsTrueAfterSucceeded) {
+  LogicalPageHandle& handle = logical_page();
+  ScopedStageExecutionTracker tracker =
+      ScopedStageExecutionTracker::CreateForRootStage("TestStage", handle);
+  tracker.SetExecutionStatus(ScopedStageExecutionTracker::Status::kSucceeded);
+  EXPECT_TRUE(tracker.HasSucceededFor(handle));
+}
+
+TEST_F(ScopedStageExecutionTrackerTest, HasSucceededForTransfersOnMove) {
+  LogicalPageHandle& handle = logical_page();
+  ScopedStageExecutionTracker tracker =
+      ScopedStageExecutionTracker::CreateForRootStage("TestStage", handle);
+  tracker.SetExecutionStatus(ScopedStageExecutionTracker::Status::kSucceeded);
+
+  ScopedStageExecutionTracker moved(std::move(tracker));
+  // NOLINTNEXTLINE(bugprone-use-after-move)
+  EXPECT_FALSE(tracker.HasSucceededFor(handle));
+  EXPECT_TRUE(moved.HasSucceededFor(handle));
+}
+
+TEST_F(ScopedStageExecutionTrackerTest,
+       HasSucceededForReturnsFalseAfterHandleInvalidation) {
+  LogicalPageHandle& handle = logical_page();
+  ScopedStageExecutionTracker tracker =
+      ScopedStageExecutionTracker::CreateForRootStage("TestStage", handle);
+  tracker.SetExecutionStatus(ScopedStageExecutionTracker::Status::kSucceeded);
+
+  PageContext::ClearLogicalPageHandleForTesting(
+      web_contents()->GetPrimaryPage());
+  EXPECT_FALSE(tracker.HasSucceededFor(logical_page()));
+}
+
+TEST_F(ScopedStageExecutionTrackerTest,
+       HasSucceededForReturnsFalseForNonSucceededStatuses) {
+  LogicalPageHandle& handle = logical_page();
+  for (ScopedStageExecutionTracker::Status status :
+       {ScopedStageExecutionTracker::Status::kSkipped,
+        ScopedStageExecutionTracker::Status::kFailed,
+        ScopedStageExecutionTracker::Status::kCancelled}) {
+    ScopedStageExecutionTracker tracker =
+        ScopedStageExecutionTracker::CreateForRootStage("TestStage", handle);
+    tracker.SetExecutionStatus(status);
+    EXPECT_FALSE(tracker.HasSucceededFor(handle));
+  }
+}
+
+TEST_F(ScopedStageExecutionTrackerTest,
+       HasSucceededForReturnsFalseForDifferentLogicalPage) {
+  std::unique_ptr<content::WebContents> other_contents =
+      CreateTestWebContents();
+  LogicalPageHandle& handle = logical_page();
+  LogicalPageHandle& other_handle = PageContext::GetOrCreateLogicalPageHandle(
+      other_contents->GetPrimaryPage());
+
+  ScopedStageExecutionTracker tracker =
+      ScopedStageExecutionTracker::CreateForRootStage("TestStage", handle);
+  tracker.SetExecutionStatus(ScopedStageExecutionTracker::Status::kSucceeded);
+
+  EXPECT_TRUE(tracker.HasSucceededFor(handle));
+  EXPECT_FALSE(tracker.HasSucceededFor(other_handle));
+}
+
+TEST_F(ScopedStageExecutionTrackerTest,
+       HasSucceededForReturnsFalseDuringInvalidationCallback) {
+  LogicalPageHandle& handle = logical_page();
+  ScopedStageExecutionTracker tracker =
+      ScopedStageExecutionTracker::CreateForRootStage("TestStage", handle);
+  tracker.SetExecutionStatus(ScopedStageExecutionTracker::Status::kSucceeded);
+
+  bool has_succeeded_during_invalidation = true;
+  base::CallbackListSubscription sub =
+      handle.RegisterInvalidatedCallback(base::BindLambdaForTesting([&]() {
+        has_succeeded_during_invalidation = tracker.HasSucceededFor(handle);
+      }));
+
+  PageContext::ClearLogicalPageHandleForTesting(
+      web_contents()->GetPrimaryPage());
+  EXPECT_FALSE(has_succeeded_during_invalidation);
 }
 
 }  // namespace

@@ -254,8 +254,10 @@ void InProcessCategoryClassificationService::OnGotEmbeddings(
 
 void InProcessCategoryClassificationService::OnCategoriesClassified(
     const GURL& url,
-    std::vector<page_content_annotations::Category> categories) {
-  request_tracker_.CompleteUrl(url, categories);
+    base::expected<std::vector<page_content_annotations::Category>,
+                   page_content_annotations::OnDeviceCategoryClassifier::
+                       ClassificationError> result) {
+  request_tracker_.CompleteUrl(url, std::move(result).value_or({}));
 }
 
 void InProcessCategoryClassificationService::OnModelFilesOpened(

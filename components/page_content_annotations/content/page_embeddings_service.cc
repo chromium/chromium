@@ -22,12 +22,14 @@
 #include "base/memory/raw_ref.h"
 #include "base/memory/weak_ptr.h"
 #include "base/metrics/histogram_functions.h"
+#include "base/notreached.h"
 #include "base/strings/strcat.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/time/time.h"
 #include "components/page_content_annotations/content/embeddings_candidate_generator.h"
 #include "components/page_content_annotations/content/logical_page_handle.h"
 #include "components/page_content_annotations/content/page_content_extraction_service.h"
+#include "components/page_content_annotations/content/scoped_stage_execution_tracker.h"
 #include "components/passage_embeddings/core/passage_embeddings_features.h"
 #include "content/public/browser/page.h"
 #include "content/public/browser/visibility.h"
@@ -38,6 +40,11 @@
 namespace page_content_annotations {
 
 namespace {
+
+// Must match a `PageContentMediatorStageName` variant in
+// tools/metrics/histograms/metadata/optimization/histograms.xml.
+constexpr char kStageName[] = "PageEmbeddings";
+
 passage_embeddings::PassagePriority ConvertToPassagePriority(
     PageEmbeddingsService::Priority priority) {
   switch (priority) {
@@ -124,6 +131,7 @@ struct PageEmbeddingsService::Computing {
   passage_embeddings::Embedder::Job job;
   base::TimeTicks queue_time;
   Priority priority;
+  ScopedStageExecutionTracker tracker;
 };
 
 // Embeddings have been successfully computed for the page and are available.
@@ -250,8 +258,9 @@ void PageEmbeddingsService::RemoveObserver(Observer* observer) {
 }
 
 base::CallbackListSubscription PageEmbeddingsService::Subscribe(
+    std::string_view stage_name,
     ConsumerCallback<std::vector<PassageEmbedding>> callback) {
-  return subscriber_registry_.Subscribe(std::move(callback));
+  return subscriber_registry_.Subscribe(stage_name, std::move(callback));
 }
 
 PageEmbeddingsService::ScopedPriority PageEmbeddingsService::RaisePriority(
@@ -271,7 +280,10 @@ void PageEmbeddingsService::ProcessEmbeddingsOnDemand() {
   // (which are deferred while visible in kOnDemand mode).
   for (auto& [page, page_embeddings] : page_embeddings_) {
     if (std::holds_alternative<Pending>(page_embeddings.embeddings_state)) {
-      ComputeEmbeddings(page_embeddings);
+      CHECK(page_embeddings.logical_page);
+      ComputeEmbeddings(page_embeddings,
+                        ScopedStageExecutionTracker::CreateForRootStage(
+                            kStageName, *page_embeddings.logical_page));
     }
   }
 }
@@ -344,8 +356,10 @@ void PageEmbeddingsService::OnSubscribersChanged() {
 
 void PageEmbeddingsService::OnPageContentDelivered(
     LogicalPageHandle& logical_page,
+    ScopedStageExecutionTracker tracker,
     const PageContent& page_content) {
   if (!IsPageContentValid(page_content)) {
+    tracker.SetExecutionStatus(ScopedStageExecutionTracker::Status::kSkipped);
     return;
   }
 
@@ -374,6 +388,7 @@ void PageEmbeddingsService::OnPageContentDelivered(
           web_contents->GetLastCommittedURL().spec());
 
   if (pending_passages.empty()) {
+    tracker.SetExecutionStatus(ScopedStageExecutionTracker::Status::kSkipped);
     return;
   }
 
@@ -384,8 +399,12 @@ void PageEmbeddingsService::OnPageContentDelivered(
       web_contents->GetVisibility() == content::Visibility::HIDDEN) {
     // The WebContents may have transitioned from visible to hidden by the
     // time we received the passages, so compute embeddings.
-    ComputeEmbeddings(page_embeddings);
+    ComputeEmbeddings(page_embeddings, std::move(tracker));
   } else {
+    // Defer embedding computation while visible in kOnDemand mode; mark the
+    // immediate extraction-triggered execution skipped so visible-tab dwell
+    // time is excluded from stage latency telemetry.
+    tracker.SetExecutionStatus(ScopedStageExecutionTracker::Status::kSkipped);
     std::get<Pending>(page_embeddings.embeddings_state).visibility_observer =
         std::make_unique<WebContentsVisibilityObserver>(
             web_contents,
@@ -410,9 +429,10 @@ void PageEmbeddingsService::UpdatePageContentExtractionRegistration() {
   if (!observers_.empty() || subscriber_registry_.HasSubscribers()) {
     if (!page_content_extraction_subscription_) {
       page_content_extraction_subscription_ =
-          page_content_extraction_service_->Subscribe(base::BindRepeating(
-              &PageEmbeddingsService::OnPageContentDelivered,
-              base::Unretained(this)));
+          page_content_extraction_service_->Subscribe(
+              kStageName, base::BindRepeating(
+                              &PageEmbeddingsService::OnPageContentDelivered,
+                              base::Unretained(this)));
     }
   } else {
     page_content_extraction_subscription_.reset();
@@ -427,7 +447,10 @@ void PageEmbeddingsService::UpdateUsageMode() {
     // that they are available.
     for (auto& [page, page_embeddings] : page_embeddings_) {
       if (std::holds_alternative<Pending>(page_embeddings.embeddings_state)) {
-        ComputeEmbeddings(page_embeddings);
+        CHECK(page_embeddings.logical_page);
+        ComputeEmbeddings(page_embeddings,
+                          ScopedStageExecutionTracker::CreateForRootStage(
+                              kStageName, *page_embeddings.logical_page));
       }
     }
   }
@@ -435,14 +458,14 @@ void PageEmbeddingsService::UpdateUsageMode() {
 }
 
 void PageEmbeddingsService::ComputeEmbeddings(
-    LogicalPageEmbeddings& page_embeddings) {
+    LogicalPageEmbeddings& page_embeddings,
+    ScopedStageExecutionTracker tracker) {
   CHECK(page_embeddings.logical_page);
   auto* pending = std::get_if<Pending>(&page_embeddings.embeddings_state);
   CHECK(pending);
 
   std::vector<std::pair<std::string, EmbeddingPassageType>> passages =
       std::move(pending->passages);
-  base::TimeTicks queue_time = pending->queue_time;
 
   std::vector<EmbeddingPassageType> passage_types;
   passage_types.reserve(passages.size());
@@ -453,16 +476,19 @@ void PageEmbeddingsService::ComputeEmbeddings(
     passage_types.push_back(passage.second);
   }
 
-  page_embeddings.embeddings_state =
-      Computing{.job = embedder_->ComputePassagesEmbeddings(
-                    ConvertToPassagePriority(current_priority_),
-                    std::move(string_passages),
-                    base::BindOnce(&PageEmbeddingsService::OnEmbeddingsComputed,
-                                   weak_ptr_factory_.GetWeakPtr(),
-                                   std::move(passage_types),
-                                   page_embeddings.logical_page)),
-                .queue_time = queue_time,
-                .priority = current_priority_};
+  base::TimeTicks queue_time = pending->queue_time;
+  page_embeddings.embeddings_state.emplace<Computing>(Computing{
+      .job = embedder_->ComputePassagesEmbeddings(
+          ConvertToPassagePriority(current_priority_),
+          std::move(string_passages),
+          base::BindOnce(&PageEmbeddingsService::OnEmbeddingsComputed,
+                         weak_ptr_factory_.GetWeakPtr(),
+                         std::move(passage_types),
+                         page_embeddings.logical_page)),
+      .queue_time = queue_time,
+      .priority = current_priority_,
+      .tracker = std::move(tracker),
+  });
 }
 
 void PageEmbeddingsService::ComputeEmbeddingsOnHide(
@@ -472,7 +498,9 @@ void PageEmbeddingsService::ComputeEmbeddingsOnHide(
   auto loc = page_embeddings_.find(logical_page->page());
   CHECK(loc != page_embeddings_.end());
   CHECK_EQ(loc->second.logical_page.get(), logical_page.get());
-  ComputeEmbeddings(loc->second);
+  ComputeEmbeddings(loc->second,
+                    ScopedStageExecutionTracker::CreateForRootStage(
+                        kStageName, *logical_page));
 }
 
 void PageEmbeddingsService::OnEmbeddingsComputed(
@@ -502,9 +530,28 @@ void PageEmbeddingsService::OnEmbeddingsComputed(
   }
 
   if (status != passage_embeddings::ComputeEmbeddingsStatus::kSuccess) {
+    switch (status) {
+      case passage_embeddings::ComputeEmbeddingsStatus::kModelUnavailable:
+        computing->tracker.SetExecutionStatus(
+            ScopedStageExecutionTracker::Status::kSkipped);
+        break;
+      case passage_embeddings::ComputeEmbeddingsStatus::kCanceled:
+        computing->tracker.SetExecutionStatus(
+            ScopedStageExecutionTracker::Status::kCancelled);
+        break;
+      case passage_embeddings::ComputeEmbeddingsStatus::kExecutionFailure:
+        computing->tracker.SetExecutionStatus(
+            ScopedStageExecutionTracker::Status::kFailed);
+        break;
+      case passage_embeddings::ComputeEmbeddingsStatus::kSuccess:
+        NOTREACHED();
+    }
     page_embeddings_.erase(loc);
     return;
   }
+
+  ScopedStageExecutionTracker tracker = std::move(computing->tracker);
+  tracker.SetExecutionStatus(ScopedStageExecutionTracker::Status::kSucceeded);
 
   base::UmaHistogramLongTimes(
       base::StrCat({"OptimizationGuide.PageEmbeddings.Job.TotalDuration.",
@@ -544,7 +591,7 @@ void PageEmbeddingsService::OnEmbeddingsComputed(
 
   if (subscriber_registry_.HasSubscribers()) {
     const std::vector<PassageEmbedding> embeddings_copy = available->embeddings;
-    subscriber_registry_.Notify(*logical_page, embeddings_copy);
+    subscriber_registry_.Notify(*logical_page, tracker, embeddings_copy);
   }
 }
 
@@ -578,10 +625,14 @@ void PageEmbeddingsService::OnRestoredPageContentFetched(
                                 page_context->title(), page_context->url());
 
   if (!pending_passages.empty()) {
-    page_embeddings.embeddings_state = Pending{
-        .passages = std::move(pending_passages),
-    };
-    ComputeEmbeddings(page_embeddings);
+    // Restored tab warmup loads previously persisted page content from the
+    // on-disk cache rather than running live PageContentExtraction, so
+    // PageEmbeddings starts a new root stage execution here.
+    page_embeddings.embeddings_state.emplace<Pending>(
+        Pending{.passages = std::move(pending_passages)});
+    ComputeEmbeddings(page_embeddings,
+                      ScopedStageExecutionTracker::CreateForRootStage(
+                          kStageName, *logical_page));
   } else {
     page_embeddings_.erase(loc);
   }

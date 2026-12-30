@@ -7,6 +7,8 @@
 
 #include <stddef.h>
 
+#include <string>
+#include <string_view>
 #include <utility>
 
 #include "base/callback_list.h"
@@ -18,63 +20,13 @@
 #include "base/memory/raw_ref.h"
 #include "base/memory/weak_ptr.h"
 #include "components/page_content_annotations/content/logical_page_handle.h"
+#include "components/page_content_annotations/content/scoped_stage_execution_tracker.h"
 
-// OVERVIEW:
-//
-// Demand-driven subscription primitives for stages in the page content
+// Demand-driven push subscription primitives for stages in the page content
 // pipeline. A `Producer<T>` asynchronously computes per-page artifacts of type
-// `T` and composes a `SubscriberRegistry<T>` to manage active subscriptions,
-// broadcast newly produced artifacts, and react when downstream demand starts
-// or stops.
-//
-// TYPICAL USAGE:
-//
-// class MyStageService : public Producer<MyArtifact> {
-//  public:
-//   explicit MyStageService(Producer<UpstreamArtifact>& upstream)
-//       : upstream_(upstream) {}
-//
-//   base::CallbackListSubscription Subscribe(
-//       ConsumerCallback<MyArtifact> callback) override {
-//     return subscriber_registry_.Subscribe(std::move(callback));
-//   }
-//
-//  private:
-//   void OnSubscribersChanged() override {
-//     if (!subscriber_registry_.HasSubscribers()) {
-//       upstream_subscription_.reset();
-//       return;
-//     }
-//
-//     if (!upstream_subscription_) {
-//       upstream_subscription_ = upstream_->Subscribe(base::BindRepeating(
-//           &MyStageService::OnUpstreamArtifact, base::Unretained(this)));
-//     }
-//   }
-//
-//   void OnUpstreamArtifact(LogicalPageHandle& logical_page,
-//                           const UpstreamArtifact& upstream_artifact) {
-//     ComputeArtifactAsync(
-//         upstream_artifact,
-//         base::BindOnce(&MyStageService::OnArtifactComputed,
-//                        weak_ptr_factory_.GetWeakPtr(),
-//                        logical_page.GetWeakPtr()));
-//   }
-//
-//   void OnArtifactComputed(
-//       base::WeakPtr<LogicalPageHandle> logical_page,
-//       MyArtifact artifact) {
-//     if (!logical_page) {
-//       return;
-//     }
-//     subscriber_registry_.Notify(*logical_page, artifact);
-//   }
-//
-//   const raw_ref<Producer<UpstreamArtifact>> upstream_;
-//   std::optional<base::CallbackListSubscription> upstream_subscription_;
-//   SubscriberRegistry<MyArtifact> subscriber_registry_{*this};
-//   base::WeakPtrFactory<MyStageService> weak_ptr_factory_{this};
-// };
+// `T` and composes a `SubscriberRegistry<T>` to track downstream demand,
+// broadcast produced artifacts, and wire `ScopedStageExecutionTracker` across
+// stages. See `producer_guide.md` for stage patterns and a complete example.
 
 namespace page_content_annotations {
 
@@ -82,12 +34,13 @@ template <typename T>
 class SubscriberRegistry;
 
 // Callback invoked by `SubscriberRegistry<T>::Notify()` when a `Producer<T>`
-// produces a per-page artifact of type `T` for `logical_page`. Callers may
-// rely on this being a `base::RepeatingCallback` and use standard callback
-// utilities.
+// produces a per-page artifact of type `T` for `logical_page`, passing
+// `tracker` to record telemetry for the subscriber's stage. Callers may rely on
+// this being a `base::RepeatingCallback` and use standard callback utilities.
 template <typename T>
 using ConsumerCallback =
     base::RepeatingCallback<void(LogicalPageHandle& logical_page,
+                                 ScopedStageExecutionTracker tracker,
                                  const T& payload)>;
 
 // Interface for a pipeline stage or service that asynchronously produces
@@ -103,10 +56,14 @@ class Producer {
   Producer& operator=(const Producer&) = delete;
   virtual ~Producer() = default;
 
-  // Registers `callback` to receive artifacts produced while the returned
-  // subscription remains alive. Only delivers artifacts produced after
-  // subscribing; artifacts produced prior to subscribing are not replayed.
+  // Registers `callback` to receive artifacts produced for the downstream
+  // pipeline stage named `stage_name` while the returned subscription remains
+  // alive. Only delivers artifacts produced after subscribing; artifacts
+  // produced prior to subscribing are not replayed. `stage_name` must match a
+  // `PageContentMediatorStageName` variant in
+  // tools/metrics/histograms/metadata/optimization/histograms.xml.
   virtual base::CallbackListSubscription Subscribe(
+      std::string_view stage_name,
       ConsumerCallback<T> callback) = 0;
 
  protected:
@@ -128,7 +85,15 @@ class SubscriberRegistry {
   SubscriberRegistry& operator=(const SubscriberRegistry&) = delete;
   ~SubscriberRegistry() = default;
 
-  base::CallbackListSubscription Subscribe(ConsumerCallback<T> callback) {
+  // Registers a non-null `callback` for the downstream stage named `stage_name`
+  // (non-empty and matching a `PageContentMediatorStageName` variant in
+  // tools/metrics/histograms/metadata/optimization/histograms.xml) and invokes
+  // the owning `Producer`'s `OnSubscribersChanged()` synchronously on
+  // registration and when the returned subscription is destroyed (unless this
+  // registry has already been destroyed).
+  base::CallbackListSubscription Subscribe(std::string_view stage_name,
+                                           ConsumerCallback<T> callback) {
+    CHECK(!stage_name.empty());
     CHECK(callback);
     ++subscriber_count_;
     // Run `OnSubscriptionRemoved()` when the subscription is destroyed.
@@ -137,15 +102,22 @@ class SubscriberRegistry {
                        weak_ptr_factory_.GetWeakPtr()));
     base::CallbackListSubscription subscription =
         callback_list_.Add(base::BindRepeating(
-            [](const ConsumerCallback<T>& consumer_callback,
+            [](const std::string& stage,
+               const ConsumerCallback<T>& consumer_callback,
                const base::ScopedClosureRunner&,
                base::WeakPtr<LogicalPageHandle> logical_page,
+               const ScopedStageExecutionTracker& completed_stage_tracker,
                const T& payload) {
               if (logical_page) {
-                consumer_callback.Run(*logical_page, payload);
+                consumer_callback.Run(
+                    *logical_page,
+                    ScopedStageExecutionTracker::CreateForDownstreamStage(
+                        stage, completed_stage_tracker),
+                    payload);
               }
             },
-            std::move(callback), base::OwnedRef(std::move(on_removed_runner))));
+            std::string(stage_name), std::move(callback),
+            base::OwnedRef(std::move(on_removed_runner))));
     producer_->OnSubscribersChanged();
     return subscription;
   }
@@ -153,8 +125,18 @@ class SubscriberRegistry {
   bool HasSubscribers() const { return subscriber_count_ > 0; }
   size_t GetSubscriberCount() const { return subscriber_count_; }
 
-  void Notify(LogicalPageHandle& logical_page, const T& payload) {
-    callback_list_.Notify(logical_page.GetWeakPtr(), payload);
+  // Broadcasts `payload` for `logical_page` to active subscribers, passing each
+  // a downstream `ScopedStageExecutionTracker` bound to its registered
+  // `stage_name` and inheriting cumulative pipeline timing from
+  // `completed_stage_tracker` (which must already have recorded
+  // `Status::kSucceeded` for `logical_page`). Stops notifying remaining
+  // subscribers if an earlier callback invalidates `logical_page`.
+  void Notify(LogicalPageHandle& logical_page,
+              const ScopedStageExecutionTracker& completed_stage_tracker,
+              const T& payload) {
+    CHECK(completed_stage_tracker.HasSucceededFor(logical_page));
+    callback_list_.Notify(logical_page.GetWeakPtr(), completed_stage_tracker,
+                          payload);
   }
 
  private:
@@ -165,7 +147,9 @@ class SubscriberRegistry {
   }
 
   size_t subscriber_count_ = 0;
-  base::RepeatingCallbackList<void(base::WeakPtr<LogicalPageHandle>, const T&)>
+  base::RepeatingCallbackList<void(base::WeakPtr<LogicalPageHandle>,
+                                   const ScopedStageExecutionTracker&,
+                                   const T&)>
       callback_list_;
   const raw_ref<Producer<T>> producer_;
   base::WeakPtrFactory<SubscriberRegistry<T>> weak_ptr_factory_{this};

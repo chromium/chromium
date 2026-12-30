@@ -18,6 +18,7 @@
 #include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
 #include "base/test/test_future.h"
+#include "base/types/expected.h"
 #include "components/optimization_guide/core/delivery/model_info.h"
 #include "components/optimization_guide/core/delivery/test_optimization_guide_model_provider.h"
 #include "components/optimization_guide/core/optimization_guide_proto_util.h"
@@ -126,11 +127,15 @@ TEST_F(OnDeviceCategoryClassifierTest, SkipsIfEmbedderVersionMissing) {
   data[0] = 1.0f;
   passage_embeddings::Embedding embedding(std::move(data));
 
-  base::test::TestFuture<std::vector<Category>> future;
+  base::test::TestFuture<base::expected<
+      std::vector<Category>, OnDeviceCategoryClassifier::ClassificationError>>
+      future;
   classifier_->ClassifyTextEmbeddings(&embedding, {}, future.GetCallback());
 
   ASSERT_TRUE(future.Wait());
-  EXPECT_TRUE(future.Get().empty());
+  EXPECT_EQ(future.Get(),
+            base::unexpected(
+                OnDeviceCategoryClassifier::ClassificationError::kSkipped));
 }
 
 TEST_F(OnDeviceCategoryClassifierTest, ExecutesIfVersionsMatch) {
@@ -170,10 +175,15 @@ TEST_F(OnDeviceCategoryClassifierTest, ExecutesIfVersionsMatch) {
   data[0] = 1.0f;
   passage_embeddings::Embedding embedding(std::move(data));
 
-  base::test::TestFuture<std::vector<Category>> future;
+  base::test::TestFuture<base::expected<
+      std::vector<Category>, OnDeviceCategoryClassifier::ClassificationError>>
+      future;
   classifier_->ClassifyTextEmbeddings(&embedding, {}, future.GetCallback());
 
   ASSERT_TRUE(future.Wait());
+  EXPECT_EQ(future.Get(),
+            base::unexpected(
+                OnDeviceCategoryClassifier::ClassificationError::kFailed));
 
   histogram_tester.ExpectTotalCount(
       "OptimizationGuide.ModelExecutor.TaskExecutionLatency.EduClassifier", 1);
@@ -224,12 +234,15 @@ TEST_F(OnDeviceCategoryClassifierTravelEnabledTest,
   data[0] = 1.0f;
   passage_embeddings::Embedding embedding(std::move(data));
 
-  base::test::TestFuture<std::vector<Category>> future;
+  base::test::TestFuture<base::expected<
+      std::vector<Category>, OnDeviceCategoryClassifier::ClassificationError>>
+      future;
   classifier_->ClassifyTextEmbeddings(&embedding, {}, future.GetCallback());
 
   ASSERT_TRUE(future.Wait());
+  ASSERT_TRUE(future.Get().has_value());
   EXPECT_THAT(
-      future.Get(),
+      *future.Get(),
       testing::UnorderedElementsAre(
           testing::Field(&Category::category_type, CategoryType::kEducation),
           testing::Field(&Category::category_type, CategoryType::kShopping),
@@ -272,11 +285,15 @@ TEST_F(OnDeviceCategoryClassifierTest, NoTitleUrlEmbedding) {
       optimization_guide::proto::OPTIMIZATION_TARGET_SHOPPING_CLASSIFIER,
       model_info);
 
-  base::test::TestFuture<std::vector<Category>> future;
+  base::test::TestFuture<base::expected<
+      std::vector<Category>, OnDeviceCategoryClassifier::ClassificationError>>
+      future;
   classifier_->ClassifyTextEmbeddings(nullptr, {}, future.GetCallback());
 
   ASSERT_TRUE(future.Wait());
-  EXPECT_TRUE(future.Get().empty());
+  EXPECT_EQ(future.Get(),
+            base::unexpected(
+                OnDeviceCategoryClassifier::ClassificationError::kSkipped));
 
   histogram_tester.ExpectTotalCount(
       "OptimizationGuide.ModelExecutor.TaskExecutionLatency.EduClassifier", 0);
@@ -311,11 +328,15 @@ TEST_F(OnDeviceCategoryClassifierTest, SkipsIfVersionsMismatch) {
   data[0] = 1.0f;
   passage_embeddings::Embedding embedding(std::move(data));
 
-  base::test::TestFuture<std::vector<Category>> future;
+  base::test::TestFuture<base::expected<
+      std::vector<Category>, OnDeviceCategoryClassifier::ClassificationError>>
+      future;
   classifier_->ClassifyTextEmbeddings(&embedding, {}, future.GetCallback());
 
   ASSERT_TRUE(future.Wait());
-  EXPECT_TRUE(future.Get().empty());
+  EXPECT_EQ(future.Get(),
+            base::unexpected(
+                OnDeviceCategoryClassifier::ClassificationError::kSkipped));
 }
 
 TEST_F(OnDeviceCategoryClassifierTest, SkipsIfModelMetadataMissing) {
@@ -335,11 +356,15 @@ TEST_F(OnDeviceCategoryClassifierTest, SkipsIfModelMetadataMissing) {
   data[0] = 1.0f;
   passage_embeddings::Embedding embedding(std::move(data));
 
-  base::test::TestFuture<std::vector<Category>> future;
+  base::test::TestFuture<base::expected<
+      std::vector<Category>, OnDeviceCategoryClassifier::ClassificationError>>
+      future;
   classifier_->ClassifyTextEmbeddings(&embedding, {}, future.GetCallback());
 
   ASSERT_TRUE(future.Wait());
-  EXPECT_TRUE(future.Get().empty());
+  EXPECT_EQ(future.Get(),
+            base::unexpected(
+                OnDeviceCategoryClassifier::ClassificationError::kSkipped));
 }
 
 TEST_F(OnDeviceCategoryClassifierTest,
@@ -393,10 +418,13 @@ TEST_F(OnDeviceCategoryClassifierTest,
   // XNNPACK's one-time global initialization finishes on a single thread;
   // concurrent first-time xnn_initialize() calls trigger a known TSan data race
   // on `init_allocator` in third_party/xnnpack.
-  base::test::TestFuture<std::vector<Category>> baseline_future;
+  base::test::TestFuture<base::expected<
+      std::vector<Category>, OnDeviceCategoryClassifier::ClassificationError>>
+      baseline_future;
   classifier_->ClassifyTextEmbeddings(&title_url_embedding, {},
                                       baseline_future.GetCallback());
-  const std::vector<Category>& baseline_categories = baseline_future.Get();
+  ASSERT_TRUE(baseline_future.Get().has_value());
+  const std::vector<Category>& baseline_categories = *baseline_future.Get();
   ASSERT_THAT(baseline_categories,
               testing::ElementsAre(testing::Field(&Category::category_type,
                                                   CategoryType::kEducation)));
@@ -408,7 +436,9 @@ TEST_F(OnDeviceCategoryClassifierTest,
               CategoryClassifierPassageEmbeddingConcatenationStrategy::
                   POOLING_STRATEGY_MEAN));
 
-  base::test::TestFuture<std::vector<Category>> with_passages_future;
+  base::test::TestFuture<base::expected<
+      std::vector<Category>, OnDeviceCategoryClassifier::ClassificationError>>
+      with_passages_future;
   {
     const passage_embeddings::Embedding scoped_title_url =
         make_unit_embedding(0);
@@ -423,7 +453,8 @@ TEST_F(OnDeviceCategoryClassifierTest,
     classifier_->ClassifyTextEmbeddings(&scoped_title_url, passage_embeddings,
                                         with_passages_future.GetCallback());
   }
-  const std::vector<Category>& categories = with_passages_future.Get();
+  ASSERT_TRUE(with_passages_future.Get().has_value());
+  const std::vector<Category>& categories = *with_passages_future.Get();
   ASSERT_THAT(
       categories,
       testing::UnorderedElementsAre(
