@@ -5,6 +5,7 @@
 #ifndef CHROME_BROWSER_AGENTS_AGENT_NAVIGATION_REVIEW_H_
 #define CHROME_BROWSER_AGENTS_AGENT_NAVIGATION_REVIEW_H_
 
+#include <optional>
 #include <string>
 
 #include "base/functional/callback.h"
@@ -48,8 +49,10 @@ struct NavigationReviewRequest {
   extensions::ExtensionId extension_id;
   // Conversation ID of the active task.
   std::string conversation_id;
-  // Writeable tab attempting the navigation.
+  // Writeable tab attempting the navigation (null for headless tabs).
   tabs::TabHandle tab;
+  // Headless tab ID when the navigating tab is a background headless tab.
+  std::optional<int> headless_tab_id;
   // Last committed non-opaque URL of `tab` before this navigation, if any.
   GURL source_url;
   // Destination URL of the navigation or redirect.

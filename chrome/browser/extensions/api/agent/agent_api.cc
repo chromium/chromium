@@ -804,7 +804,9 @@ AgentAPI::DispatchNavigationReviewRequest(
           api::agent::OnNavigationReviewRequested::kEventName)) {
     return agents::NavigationReviewDispatchResult::kNoListener;
   }
-  std::optional<int> tab_id = ToExtensionTabId(request.tab);
+  std::optional<int> tab_id = request.headless_tab_id
+                                  ? request.headless_tab_id
+                                  : ToExtensionTabId(request.tab);
   if (!tab_id) {
     return agents::NavigationReviewDispatchResult::kFailed;
   }

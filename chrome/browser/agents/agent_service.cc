@@ -254,6 +254,17 @@ bool IsOriginAlwaysDisallowedForAgent(
       origin);
 }
 
+bool HasTrustedTaskOriginAllow(
+    const Agent::Conversation::Permissions& permissions,
+    const url::Origin& dest_origin) {
+  if (!permissions.allowed_origins.contains(dest_origin)) {
+    return false;
+  }
+  const OriginPermissionSource* tracked =
+      base::FindOrNull(permissions.allowed_origin_sources, dest_origin);
+  return !tracked || *tracked != OriginPermissionSource::kAgent;
+}
+
 // Posts a navigation review decision asynchronously on the current sequence so
 // callers (e.g. `AgentNavigationThrottle`) never re-enter navigation or
 // `AgentService` state machines synchronously.
@@ -631,6 +642,33 @@ struct AgentService::PendingNavigationReview {
   base::OnceClosure cancel_banner;
 };
 
+#if !BUILDFLAG(IS_ANDROID)
+class AgentService::HeadlessTabObserver
+    : public AgentHeadlessTabManager::Observer {
+ public:
+  HeadlessTabObserver(AgentService* service, AgentHeadlessTabManager* manager)
+      : service_(service) {
+    observation_.Observe(manager);
+  }
+  HeadlessTabObserver(const HeadlessTabObserver&) = delete;
+  HeadlessTabObserver& operator=(const HeadlessTabObserver&) = delete;
+  ~HeadlessTabObserver() override = default;
+
+  // AgentHeadlessTabManager::Observer:
+  void OnHeadlessTabRemoved(const extensions::ExtensionId& agent_id,
+                            int headless_tab_id,
+                            AgentHeadlessTabRemoveReason reason) override {
+    service_->CancelPendingNavigationReviewsForHeadlessTab(headless_tab_id);
+  }
+
+ private:
+  const raw_ptr<AgentService> service_;
+  base::ScopedObservation<AgentHeadlessTabManager,
+                          AgentHeadlessTabManager::Observer>
+      observation_{this};
+};
+#endif  // !BUILDFLAG(IS_ANDROID)
+
 class AgentService::AgentCreatedTabObserver
     : public content::WebContentsObserver {
  public:
@@ -734,6 +772,8 @@ AgentService::AgentService(content::BrowserContext* context)
                           base::Unretained(this)),
       base::BindRepeating(&AgentService::OnHeadlessTabPromotedToTab,
                           base::Unretained(this)));
+  headless_tab_observer_ =
+      std::make_unique<HeadlessTabObserver>(this, headless_tab_manager_.get());
 #endif  // !BUILDFLAG(IS_ANDROID)
   registry_observation_.Observe(registry);
   for (const scoped_refptr<const extensions::Extension>& extension :
@@ -2311,12 +2351,8 @@ std::string AgentService::ReviewWriteableTabNavigation(
         if (IsOriginDisallowedForAgent(agent.extension_id, dest_origin)) {
           has_agent_disallow = true;
         }
-        if (permissions.allowed_origins.contains(dest_origin)) {
-          const OriginPermissionSource* tracked =
-              base::FindOrNull(permissions.allowed_origin_sources, dest_origin);
-          if (!tracked || *tracked != OriginPermissionSource::kAgent) {
-            has_trusted_task_allow = true;
-          }
+        if (HasTrustedTaskOriginAllow(permissions, dest_origin)) {
+          has_trusted_task_allow = true;
         }
       }
     }
@@ -2334,9 +2370,111 @@ std::string AgentService::ReviewWriteableTabNavigation(
     return {};
   }
 
-  // Scheme checks for unpaused write tabs: allow `about:blank` and block
-  // non-HTTP(S) schemes (including `file:`, `chrome:`, `data:`, `blob:`, and
-  // external protocols; users can pause actuation to browse those freely).
+  NavigationReviewRequest request;
+  request.extension_id = std::move(*primary_extension_id);
+  request.conversation_id = std::move(*primary_conversation_id);
+  request.tab = tab;
+  request.source_url = source;
+  request.destination_url = destination;
+  request.is_redirect = is_redirect;
+  request.is_api_initiated = is_api_initiated;
+  return ReviewResolvedTaskNavigation(std::move(request), has_agent_disallow,
+                                      has_trusted_task_allow,
+                                      std::move(callback));
+}
+
+#if !BUILDFLAG(IS_ANDROID)
+std::string AgentService::ReviewHeadlessTabNavigation(
+    int headless_tab_id,
+    const GURL& source,
+    const GURL& destination,
+    bool is_redirect,
+    bool is_api_initiated,
+    base::OnceCallback<void(bool)> callback) {
+  if (!base::FeatureList::IsEnabled(features::kAgentsOriginGating) ||
+      !headless_tab_manager_) {
+    PostNavigationReviewDecision(std::move(callback), false);
+    return {};
+  }
+  content::WebContents* contents =
+      headless_tab_manager_->GetWebContents(headless_tab_id);
+  std::optional<AgentHeadlessTabInfo> htab =
+      contents ? headless_tab_manager_->GetByWebContents(contents)
+               : std::nullopt;
+  if (!htab) {
+    PostNavigationReviewDecision(std::move(callback), false);
+    return {};
+  }
+  const Agent::Conversation* conversation =
+      GetConversation(htab->agent_id, htab->task_id);
+  if (!conversation || !conversation->active_task) {
+    PostNavigationReviewDecision(std::move(callback), false);
+    return {};
+  }
+
+  const bool is_valid_http_dest = destination.SchemeIsHTTPOrHTTPS() &&
+                                  !url::Origin::Create(destination).opaque();
+  const url::Origin dest_origin =
+      is_valid_http_dest ? url::Origin::Create(destination) : url::Origin();
+  const bool has_agent_disallow =
+      is_valid_http_dest &&
+      IsOriginDisallowedForAgent(htab->agent_id, dest_origin);
+  const bool has_trusted_task_allow =
+      is_valid_http_dest &&
+      HasTrustedTaskOriginAllow(conversation->active_task->permissions,
+                                dest_origin);
+
+  NavigationReviewRequest request;
+  request.extension_id = htab->agent_id;
+  request.conversation_id = htab->task_id;
+  request.headless_tab_id = headless_tab_id;
+  request.source_url = source;
+  request.destination_url = destination;
+  request.is_redirect = is_redirect;
+  request.is_api_initiated = is_api_initiated;
+  return ReviewResolvedTaskNavigation(std::move(request), has_agent_disallow,
+                                      has_trusted_task_allow,
+                                      std::move(callback));
+}
+
+void AgentService::CancelPendingNavigationReviewsForHeadlessTab(
+    int headless_tab_id) {
+  std::vector<std::unique_ptr<PendingNavigationReview>> to_cancel;
+  for (auto it = pending_navigation_reviews_.begin();
+       it != pending_navigation_reviews_.end();) {
+    if (it->second->request.headless_tab_id == headless_tab_id) {
+      to_cancel.push_back(std::move(it->second));
+      it = pending_navigation_reviews_.erase(it);
+    } else {
+      ++it;
+    }
+  }
+  for (auto& entry : to_cancel) {
+    entry->timeout_timer.Stop();
+    if (entry->cancel_banner) {
+      std::move(entry->cancel_banner).Run();
+    }
+    PostNavigationReviewDecision(std::move(entry->callback), false);
+  }
+}
+#endif  // !BUILDFLAG(IS_ANDROID)
+
+std::string AgentService::ReviewResolvedTaskNavigation(
+    NavigationReviewRequest request,
+    bool has_agent_disallow,
+    bool has_trusted_task_allow,
+    base::OnceCallback<void(bool)> callback) {
+  const GURL& source = request.source_url;
+  const GURL& destination = request.destination_url;
+  const bool is_valid_http_dest = destination.SchemeIsHTTPOrHTTPS() &&
+                                  !url::Origin::Create(destination).opaque();
+  const url::Origin dest_origin =
+      is_valid_http_dest ? url::Origin::Create(destination) : url::Origin();
+
+  // Scheme checks for unpaused write tabs and headless tabs: allow
+  // `about:blank` and block non-HTTP(S) schemes (including `file:`, `chrome:`,
+  // `data:`, `blob:`, and external protocols; users can pause actuation to
+  // browse those freely in normal tabs).
   if (destination.IsAboutBlank()) {
     PostNavigationReviewDecision(std::move(callback), true);
     return {};
@@ -2349,7 +2487,7 @@ std::string AgentService::ReviewWriteableTabNavigation(
   // Enterprise-policy, profile-wide user, and per-agent always-disallowed
   // origins block immediately (unless overridden by auto-approve / YOLO mode).
   // `has_agent_disallow` was evaluated via `IsOriginDisallowedForAgent()` for
-  // at least `primary_extension_id`, so it already covers policy and user
+  // at least `request.extension_id`, so it already covers policy and user
   // disallow checks.
   if (has_agent_disallow) {
     PostNavigationReviewDecision(std::move(callback), false);
@@ -2384,15 +2522,9 @@ std::string AgentService::ReviewWriteableTabNavigation(
 
   const std::string request_id =
       base::NumberToString(++next_navigation_review_id_);
+  request.request_id = request_id;
   auto pending = std::make_unique<PendingNavigationReview>();
-  pending->request.request_id = request_id;
-  pending->request.extension_id = *primary_extension_id;
-  pending->request.conversation_id = *primary_conversation_id;
-  pending->request.tab = tab;
-  pending->request.source_url = source;
-  pending->request.destination_url = destination;
-  pending->request.is_redirect = is_redirect;
-  pending->request.is_api_initiated = is_api_initiated;
+  pending->request = std::move(request);
   pending->callback = std::move(callback);
   pending->stage = PendingNavigationReview::Stage::kChromePolicy;
 
@@ -2412,6 +2544,26 @@ std::string AgentService::ReviewWriteableTabNavigation(
 
   return pending_navigation_reviews_.contains(request_id) ? request_id
                                                           : std::string();
+}
+
+bool AgentService::HasActiveReviewTarget(
+    const NavigationReviewRequest& request) const {
+  if (request.headless_tab_id.has_value()) {
+#if !BUILDFLAG(IS_ANDROID)
+    if (!headless_tab_manager_) {
+      return false;
+    }
+    std::optional<AgentHeadlessTabInfo> htab = headless_tab_manager_->Get(
+        request.extension_id, *request.headless_tab_id);
+    return htab && htab->task_id == request.conversation_id &&
+           HasActiveTask(request.extension_id, request.conversation_id);
+#else
+    return false;
+#endif  // !BUILDFLAG(IS_ANDROID)
+  }
+  return HasActiveTaskWriteAccess(request.extension_id, request.conversation_id,
+                                  request.tab) &&
+         !IsTabActuationPaused(request.tab);
 }
 
 std::optional<AgentOriginSettings> AgentService::GetAgentOriginSettings(
@@ -2452,9 +2604,7 @@ bool AgentService::RespondToNavigationReview(
 
   it->second->timeout_timer.Stop();
   const NavigationReviewRequest request = it->second->request;
-  if (!HasActiveTaskWriteAccess(request.extension_id, request.conversation_id,
-                                request.tab) ||
-      IsTabActuationPaused(request.tab)) {
+  if (!HasActiveReviewTarget(request)) {
     CompleteNavigationReview(request.request_id, false);
     return true;
   }
@@ -2519,9 +2669,7 @@ void AgentService::OnChromeNavigationPolicyDecision(
   }
 
   const NavigationReviewRequest request = it->second->request;
-  if (!HasActiveTaskWriteAccess(request.extension_id, request.conversation_id,
-                                request.tab) ||
-      IsTabActuationPaused(request.tab)) {
+  if (!HasActiveReviewTarget(request)) {
     CompleteNavigationReview(request_id, false);
     return;
   }
@@ -2564,6 +2712,12 @@ void AgentService::RequestNavigationPermissionBanner(
     const std::string& request_id) {
   auto it = pending_navigation_reviews_.find(request_id);
   if (it == pending_navigation_reviews_.end()) {
+    return;
+  }
+  if (it->second->request.headless_tab_id.has_value()) {
+    // Background headless tabs have no host tab or window, so fail closed
+    // rather than showing a modal banner on an unrelated active browser window.
+    CompleteNavigationReview(request_id, false);
     return;
   }
   if (navigation_permission_banner_callback_) {
@@ -2693,9 +2847,7 @@ void AgentService::OnNavigationPermissionBannerDecision(
   }
   it->second->cancel_banner.Reset();
   const NavigationReviewRequest request = it->second->request;
-  if (!HasActiveTaskWriteAccess(request.extension_id, request.conversation_id,
-                                request.tab) ||
-      IsTabActuationPaused(request.tab)) {
+  if (!HasActiveReviewTarget(request)) {
     CompleteNavigationReview(request_id, false);
     return;
   }
@@ -2728,6 +2880,12 @@ void AgentService::DispatchNavigationReviewToAgent(
       CompleteNavigationReview(request_id, false);
       return;
     case NavigationReviewDispatchResult::kNoListener: {
+      // Background headless tabs have no co-browse UI and always fail closed
+      // when no self-critic listener is registered for an unlisted origin.
+      if (request.headless_tab_id.has_value()) {
+        CompleteNavigationReview(request_id, false);
+        return;
+      }
       // PROTOTYPE ONLY -- SECURITY REVIEW REQUIRED BEFORE ANY FEATURE FLAG
       // FLIP:
       // TODO(crbug.com/593046030): No self-critic listener is registered on the
@@ -2785,6 +2943,9 @@ void AgentService::CompleteNavigationReview(std::string_view request_id,
 
 void AgentService::ReconcilePendingNavigationReviewsForTab(
     tabs::TabHandle tab) {
+  if (tab == tabs::TabHandle::Null()) {
+    return;
+  }
   std::vector<std::unique_ptr<PendingNavigationReview>> to_resolve;
   for (auto it = pending_navigation_reviews_.begin();
        it != pending_navigation_reviews_.end();) {
@@ -2815,8 +2976,7 @@ void AgentService::ReconcilePendingNavigationReviewsForTask(
        it != pending_navigation_reviews_.end();) {
     if (it->second->request.extension_id == extension_id &&
         it->second->request.conversation_id == conversation_id &&
-        !HasActiveTaskWriteAccess(extension_id, conversation_id,
-                                  it->second->request.tab)) {
+        !HasActiveReviewTarget(it->second->request)) {
       to_resolve.push_back(std::move(it->second));
       it = pending_navigation_reviews_.erase(it);
     } else {
@@ -3527,6 +3687,7 @@ void AgentService::Shutdown() {
         views::Widget::ClosedReason::kUnspecified);
     active_permission_banner_widget_.reset();
   }
+  headless_tab_observer_.reset();
   headless_tab_manager_.reset();
   pane_manager_.reset();
 #endif  // !BUILDFLAG(IS_ANDROID)

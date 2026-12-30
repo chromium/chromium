@@ -8,7 +8,6 @@
 #include <string>
 
 #include "base/memory/weak_ptr.h"
-#include "components/tabs/public/tab_interface.h"
 #include "content/public/browser/navigation_throttle.h"
 
 namespace content {
@@ -22,7 +21,9 @@ class AgentService;
 // Intercepts primary-main-frame API and renderer-initiated navigations in tabs
 // belonging to an active agent task's `allowed_write_tabs`, blocking API
 // navigations while actuation is paused by the user and running unpaused
-// navigations through `AgentService::ReviewWriteableTabNavigation()` (profile
+// navigations through `AgentService::ReviewWriteableTabNavigation()`. Also
+// intercepts all primary-main-frame navigations in background headless tabs and
+// routes them through `AgentService::ReviewHeadlessTabNavigation()` (profile
 // origin settings -> Chrome policy stub -> agent self-critic).
 class AgentNavigationThrottle : public content::NavigationThrottle {
  public:
@@ -30,7 +31,6 @@ class AgentNavigationThrottle : public content::NavigationThrottle {
 
   AgentNavigationThrottle(content::NavigationThrottleRegistry& registry,
                           base::WeakPtr<AgentService> service,
-                          tabs::TabHandle tab_handle,
                           bool is_api_initiated);
   AgentNavigationThrottle(const AgentNavigationThrottle&) = delete;
   AgentNavigationThrottle& operator=(const AgentNavigationThrottle&) = delete;
@@ -44,11 +44,11 @@ class AgentNavigationThrottle : public content::NavigationThrottle {
   const char* GetNameForLogging() override;
 
  private:
+  ThrottleCheckResult CancelIfPausedApiNavigation();
   ThrottleCheckResult WillStartOrRedirectRequest(bool is_redirect);
   void OnReviewDecision(bool is_allowed);
 
   base::WeakPtr<AgentService> service_;
-  const tabs::TabHandle tab_handle_;
   const bool is_api_initiated_;
   std::string pending_review_id_;
   base::WeakPtrFactory<AgentNavigationThrottle> weak_ptr_factory_{this};

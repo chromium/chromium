@@ -715,6 +715,21 @@ class AgentService : public KeyedService,
       bool is_api_initiated,
       base::OnceCallback<void(bool)> callback);
 
+#if !BUILDFLAG(IS_ANDROID)
+  // Reviews a primary-main-frame navigation in a background headless tab
+  // identified by `headless_tab_id` against its owning task's origin-gating
+  // layers (enterprise policy, user settings, Chrome policy, and agent
+  // self-critic). Fails closed if the headless tab or its owning task is gone,
+  // or if no self-critic listener is registered for an unlisted origin.
+  std::string ReviewHeadlessTabNavigation(
+      int headless_tab_id,
+      const GURL& source,
+      const GURL& destination,
+      bool is_redirect,
+      bool is_api_initiated,
+      base::OnceCallback<void(bool)> callback);
+#endif  // !BUILDFLAG(IS_ANDROID)
+
   // Returns the per-agent origin settings stored for `extension_id`, or
   // `std::nullopt` if `extension_id` is not a loaded agent. Scoped strictly to
   // `extension_id` (does not return global user settings).
@@ -939,6 +954,20 @@ class AgentService : public KeyedService,
                                  tabs::TabInterface* tab_ptr,
                                  tabs::TabInterface::DetachReason reason);
 
+#if !BUILDFLAG(IS_ANDROID)
+  class HeadlessTabObserver;
+  void CancelPendingNavigationReviewsForHeadlessTab(int headless_tab_id);
+#endif  // !BUILDFLAG(IS_ANDROID)
+  // Shared origin-policy evaluation pipeline used by
+  // `ReviewWriteableTabNavigation()` and `ReviewHeadlessTabNavigation()` after
+  // each resolves its owning task(s), `has_agent_disallow`, and
+  // `has_trusted_task_allow`.
+  std::string ReviewResolvedTaskNavigation(
+      NavigationReviewRequest request,
+      bool has_agent_disallow,
+      bool has_trusted_task_allow,
+      base::OnceCallback<void(bool)> callback);
+  bool HasActiveReviewTarget(const NavigationReviewRequest& request) const;
   class AgentCreatedTabObserver;
   struct PendingNavigationReview;
 
@@ -1082,6 +1111,7 @@ class AgentService : public KeyedService,
   std::unique_ptr<AgentPaneManager> pane_manager_;
   // Manages task-scoped, always-muted background headless tabs.
   std::unique_ptr<AgentHeadlessTabManager> headless_tab_manager_;
+  std::unique_ptr<HeadlessTabObserver> headless_tab_observer_;
 #endif  // !BUILDFLAG(IS_ANDROID)
   base::ObserverList<Observer> observers_;
   // Agents that set their conversations at least once since they were added.

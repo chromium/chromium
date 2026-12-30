@@ -11,11 +11,15 @@
 #include <vector>
 
 #include "base/functional/callback.h"
+#include "base/memory/raw_ptr.h"
 #include "base/memory/scoped_refptr.h"
+#include "base/scoped_observation.h"
 #include "base/strings/stringprintf.h"
 #include "base/test/bind.h"
+#include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
 #include "chrome/browser/agents/agent.h"
+#include "chrome/browser/agents/agent_headless_tab_manager.h"
 #include "chrome/browser/agents/agent_navigation_review.h"
 #include "chrome/browser/agents/agent_pane_host.h"
 #include "chrome/browser/agents/agent_pane_manager.h"
@@ -36,8 +40,10 @@
 #include "chrome/test/base/ui_test_utils.h"
 #include "components/tabs/public/tab_interface.h"
 #include "content/public/browser/navigation_controller.h"
+#include "content/public/browser/navigation_handle.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/web_contents.h"
+#include "content/public/browser/web_contents_observer.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
 #include "content/public/test/test_navigation_observer.h"
@@ -49,6 +55,7 @@
 #include "extensions/test/test_extension_dir.h"
 #include "net/base/net_errors.h"
 #include "net/dns/mock_host_resolver.h"
+#include "net/test/embedded_test_server/controllable_http_response.h"
 #include "net/test/embedded_test_server/embedded_test_server.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/base/mojom/window_open_disposition.mojom.h"
@@ -114,7 +121,7 @@ class AgentNavigationThrottleBrowserTest
         name.c_str()));
     dir->WriteFile(FILE_PATH_LITERAL("panel.html"), "<!doctype html>panel");
     const extensions::Extension* ext = LoadExtension(dir->UnpackedPath());
-    extension_dirs_.push_back(std::move(dir));
+    KeepExtensionDir(std::move(dir));
     return ext;
   }
 
@@ -224,6 +231,10 @@ class AgentNavigationThrottleBrowserTest
     }
     observer.Wait();
     return observer.last_net_error_code();
+  }
+
+  void KeepExtensionDir(std::unique_ptr<extensions::TestExtensionDir> dir) {
+    extension_dirs_.push_back(std::move(dir));
   }
 
  private:
@@ -1185,6 +1196,408 @@ IN_PROC_BROWSER_TEST_F(AgentNavigationThrottleBrowserTest,
       web_contents(), script_deny_url));
   EXPECT_TRUE(seen_listener.WaitUntilSatisfied());
   EXPECT_EQ(allow_url, web_contents()->GetLastCommittedURL());
+}
+
+IN_PROC_BROWSER_TEST_F(AgentNavigationThrottleBrowserTest,
+                       HeadlessTabNavigationsAreGatedByOriginAndSelfCritic) {
+  const GURL allowed_url =
+      embedded_test_server()->GetURL("headless-allowed.example", "/empty.html");
+  const GURL critic_allow_url = embedded_test_server()->GetURL(
+      "headless-critic-ok.example", "/empty.html");
+  const GURL critic_deny_url = embedded_test_server()->GetURL(
+      "headless-critic-deny.example", "/empty.html");
+
+  // 1) Without a self-critic listener, unlisted origins fail closed even on
+  // renderer navigations, while task-allowed origins succeed.
+  const extensions::Extension* no_listener_ext =
+      LoadAgentExtension("Headless No Listener");
+  ASSERT_TRUE(no_listener_ext);
+  {
+    Agent::Conversation::Permissions permissions;
+    permissions.allowed_origins.insert(url::Origin::Create(allowed_url));
+    ASSERT_NO_FATAL_FAILURE(
+        StartTaskForExtension(no_listener_ext->id(), std::move(permissions)));
+  }
+  AgentHeadlessTabManager* manager = service()->GetHeadlessTabManager();
+  ASSERT_NE(nullptr, manager);
+  auto htab = manager->Create(no_listener_ext->id(), "conv-1");
+  ASSERT_TRUE(htab.has_value()) << htab.error();
+  content::WebContents* hwc = manager->GetWebContents(htab->id);
+  ASSERT_NE(nullptr, hwc);
+  ASSERT_TRUE(content::WaitForLoadStop(hwc));
+
+  EXPECT_EQ(net::OK, NavigateFromApi(hwc, allowed_url));
+  EXPECT_EQ(allowed_url, hwc->GetLastCommittedURL());
+  EXPECT_EQ(net::ERR_ABORTED, NavigateFromApi(hwc, critic_deny_url));
+  EXPECT_EQ(allowed_url, hwc->GetLastCommittedURL());
+  // Renderer-initiated navigations (including server redirects to unlisted
+  // origins) must also fail closed without a self-critic listener.
+  EXPECT_FALSE(content::NavigateToURLFromRenderer(hwc, critic_deny_url));
+  EXPECT_EQ(allowed_url, hwc->GetLastCommittedURL());
+  const GURL redirect_to_deny = embedded_test_server()->GetURL(
+      "headless-allowed.example", "/server-redirect?" + critic_deny_url.spec());
+  EXPECT_FALSE(content::NavigateToURLFromRenderer(hwc, redirect_to_deny));
+  EXPECT_EQ(allowed_url, hwc->GetLastCommittedURL());
+  ASSERT_TRUE(service()->StopTask(no_listener_ext->id(), "conv-1"));
+
+  // 2) With a self-critic listener, unlisted origins dispatch with the
+  // headless tab ID and allow/deny according to the agent's decision.
+  ExtensionTestMessageListener ready_listener("headless-critic-ready");
+  auto dir = std::make_unique<extensions::TestExtensionDir>();
+  dir->WriteManifest(R"({
+    "name": "Headless Critic Agent",
+    "version": "1.0",
+    "manifest_version": 3,
+    "background": {"service_worker": "background.js"},
+    "agent": {}
+  })");
+  dir->WriteFile(FILE_PATH_LITERAL("background.js"), R"(
+    const seen = [];
+    chrome.agent.tasks.onNavigationReviewRequested.addListener((request) => {
+      const host = new URL(request.url).hostname;
+      seen.push(`${request.taskId}:${request.tabId}:${request.initiator}:${host}`);
+      const allow =
+          request.taskId === 'conv-1' &&
+          request.initiator === 'agent' &&
+          host === 'headless-critic-ok.example';
+      chrome.agent.tasks.respondToNavigationReview(
+          request.requestId, allow ? 'allow' : 'deny');
+      if (seen.length === 3) {
+        chrome.test.sendMessage(`headless-seen:${seen.join(',')}`);
+      }
+    });
+    chrome.test.sendMessage('headless-critic-ready');
+  )");
+  const extensions::Extension* critic_ext = LoadExtension(dir->UnpackedPath());
+  KeepExtensionDir(std::move(dir));
+  ASSERT_TRUE(critic_ext);
+  ASSERT_TRUE(ready_listener.WaitUntilSatisfied());
+
+  ASSERT_NO_FATAL_FAILURE(StartTaskForExtension(critic_ext->id(), {}));
+  auto htab2 = manager->Create(critic_ext->id(), "conv-1");
+  ASSERT_TRUE(htab2.has_value()) << htab2.error();
+  content::WebContents* hwc2 = manager->GetWebContents(htab2->id);
+  ASSERT_NE(nullptr, hwc2);
+  ASSERT_TRUE(content::WaitForLoadStop(hwc2));
+
+  ExtensionTestMessageListener seen_listener(base::StringPrintf(
+      "headless-seen:conv-1:%d:agent:headless-critic-ok.example,"
+      "conv-1:%d:page:headless-critic-deny.example,"
+      "conv-1:%d:agent:headless-critic-deny.example",
+      htab2->id, htab2->id, htab2->id));
+  EXPECT_EQ(net::OK, NavigateFromApi(hwc2, critic_allow_url));
+  EXPECT_EQ(critic_allow_url, hwc2->GetLastCommittedURL());
+  EXPECT_FALSE(content::NavigateToURLFromRenderer(hwc2, critic_deny_url));
+  EXPECT_EQ(net::ERR_ABORTED, NavigateFromApi(hwc2, critic_deny_url));
+  EXPECT_TRUE(seen_listener.WaitUntilSatisfied());
+  EXPECT_EQ(critic_allow_url, hwc2->GetLastCommittedURL());
+}
+
+IN_PROC_BROWSER_TEST_F(AgentNavigationThrottleBrowserTest,
+                       MidNavigationAdoptAndPromoteReResolveThrottleTarget) {
+  net::EmbeddedTestServer redirect_server;
+  net::test_server::ControllableHttpResponse adopt_redirect(&redirect_server,
+                                                            "/adopt");
+  net::test_server::ControllableHttpResponse promote_redirect(&redirect_server,
+                                                              "/promote");
+  ASSERT_TRUE(redirect_server.Start());
+
+  const GURL start_url =
+      embedded_test_server()->GetURL("start.example", "/empty.html");
+  const GURL allowed_url =
+      embedded_test_server()->GetURL("allowed.example", "/empty.html");
+  const GURL unlisted_url =
+      embedded_test_server()->GetURL("unlisted.example", "/empty.html");
+  const GURL adopt_url = redirect_server.GetURL("allowed.example", "/adopt");
+  const GURL promote_url =
+      redirect_server.GetURL("allowed.example", "/promote");
+
+  // Keep a second tab open so `AdoptFromTab()` does not reject the sole tab.
+  ASSERT_TRUE(content::NavigateToURL(web_contents(), start_url));
+  ui_test_utils::NavigateToURLWithDisposition(
+      browser(), start_url, ui::mojom::WindowOpenDisposition::kNewBackgroundTab,
+      ui_test_utils::BROWSER_TEST_WAIT_FOR_LOAD_STOP);
+  content::WebContents* tab_wc = web_contents();
+  const tabs::TabHandle tab_handle = active_tab_handle();
+
+  const extensions::Extension* ext = LoadAgentExtension("Adopt Redirect Agent");
+  ASSERT_TRUE(ext);
+  {
+    Agent::Conversation::Permissions permissions;
+    permissions.allowed_write_tabs = {tab_handle};
+    permissions.allowed_origins = {url::Origin::Create(adopt_url),
+                                   url::Origin::Create(allowed_url)};
+    ASSERT_NO_FATAL_FAILURE(
+        StartTaskForExtension(ext->id(), std::move(permissions)));
+  }
+  AgentHeadlessTabManager* manager = service()->GetHeadlessTabManager();
+  ASSERT_NE(nullptr, manager);
+
+  // 1) Start an API navigation to an allowed origin on the normal writeable
+  // tab, wait until WillStartRequest() has completed and the request hits the
+  // server, then adopt the tab before the 302 redirect to an unlisted origin.
+  // The throttle must re-resolve to the headless tab and fail closed.
+  content::TestNavigationObserver adopt_obs(
+      tab_wc, content::MessageLoopRunner::QuitMode::IMMEDIATE,
+      /*ignore_uncommitted_navigations=*/false);
+  StartNavigationFromApi(adopt_url);
+  adopt_redirect.WaitForRequest();
+
+  auto adopted = manager->AdoptFromTab(ext->id(), "conv-1", tab_handle);
+  ASSERT_TRUE(adopted.has_value()) << adopted.error();
+  EXPECT_FALSE(service()->IsTabInAnyActiveTaskWriteSet(tab_handle));
+
+  adopt_redirect.Send(
+      base::StringPrintf("HTTP/1.1 302 Found\r\nLocation: %s\r\n\r\n",
+                         unlisted_url.spec().c_str()));
+  adopt_redirect.Done();
+  adopt_obs.Wait();
+  EXPECT_FALSE(adopt_obs.last_navigation_succeeded());
+  EXPECT_EQ(start_url, tab_wc->GetLastCommittedURL());
+
+  // 2) Start an API navigation to an allowed origin on the headless tab, wait
+  // for the request, then promote it back to a normal tab before the 302
+  // redirect to an allowed origin. The throttle must re-resolve to the new
+  // TabHandle and allow the redirect instead of failing closed on a stale ID.
+  content::TestNavigationObserver promote_obs(
+      tab_wc, content::MessageLoopRunner::QuitMode::IMMEDIATE,
+      /*ignore_uncommitted_navigations=*/false);
+  content::NavigationController::LoadURLParams params(promote_url);
+  params.transition_type = ui::PageTransitionFromInt(
+      ui::PAGE_TRANSITION_TYPED | ui::PAGE_TRANSITION_FROM_API);
+  tab_wc->GetController().LoadURLWithParams(params);
+  promote_redirect.WaitForRequest();
+
+  PromoteHeadlessTabOptions promote_options;
+  promote_options.window = browser();
+  auto promoted =
+      manager->ToTab(ext->id(), adopted->id, std::move(promote_options));
+  ASSERT_TRUE(promoted.has_value()) << promoted.error();
+  EXPECT_TRUE(service()->IsTabInAnyActiveTaskWriteSet(promoted->tab));
+
+  promote_redirect.Send(
+      base::StringPrintf("HTTP/1.1 302 Found\r\nLocation: %s\r\n\r\n",
+                         allowed_url.spec().c_str()));
+  promote_redirect.Done();
+  promote_obs.Wait();
+  EXPECT_TRUE(promote_obs.last_navigation_succeeded());
+  EXPECT_EQ(allowed_url, tab_wc->GetLastCommittedURL());
+}
+
+IN_PROC_BROWSER_TEST_F(AgentNavigationThrottleBrowserTest,
+                       HeadlessTabFailClosedOnDisallowPromptCloseAndPromote) {
+  const GURL allowed_url =
+      embedded_test_server()->GetURL("headless-ok.example", "/empty.html");
+  const GURL policy_disallowed_url = embedded_test_server()->GetURL(
+      "headless-policy-block.example", "/empty.html");
+  const GURL user_disallowed_url = embedded_test_server()->GetURL(
+      "headless-user-block.example", "/empty.html");
+  const GURL prompt_url =
+      embedded_test_server()->GetURL("headless-prompt.example", "/empty.html");
+  const GURL pending_close_url = embedded_test_server()->GetURL(
+      "headless-pending-close.example", "/empty.html");
+  const GURL pending_promote_url = embedded_test_server()->GetURL(
+      "headless-pending-promote.example", "/empty.html");
+
+  const extensions::Extension* ext = LoadAgentExtension("Headless Fail Closed");
+  ASSERT_TRUE(ext);
+  // Include disallowed origins in the task allowlist to confirm disallow lists
+  // hard-fail before task allowlists or Chrome policy.
+  {
+    Agent::Conversation::Permissions permissions;
+    permissions.allowed_origins = {
+        url::Origin::Create(allowed_url),
+        url::Origin::Create(policy_disallowed_url),
+        url::Origin::Create(user_disallowed_url),
+    };
+    ASSERT_NO_FATAL_FAILURE(
+        StartTaskForExtension(ext->id(), std::move(permissions)));
+  }
+  service()->SetEnterprisePolicyDisallowedOriginsForTesting(
+      {url::Origin::Create(policy_disallowed_url)});
+  ASSERT_TRUE(prefs::AddAlwaysDisallowedOrigin(
+      profile()->GetPrefs(), url::Origin::Create(user_disallowed_url)));
+
+  int policy_calls = 0;
+  int banner_calls = 0;
+  base::OnceCallback<void(NavigationReviewDecision)> pending_close_cb;
+  base::OnceCallback<void(NavigationReviewDecision)> pending_promote_cb;
+  service()->SetChromeNavigationPolicyCallbackForTesting(
+      base::BindLambdaForTesting(
+          [&](const NavigationReviewRequest& request,
+              base::OnceCallback<void(NavigationReviewDecision)> callback) {
+            ++policy_calls;
+            const std::string_view host = request.destination_url.host();
+            if (host == "headless-prompt.example") {
+              std::move(callback).Run(NavigationReviewDecision::kPrompt);
+            } else if (host == "headless-pending-close.example") {
+              pending_close_cb = std::move(callback);
+            } else if (host == "headless-pending-promote.example") {
+              pending_promote_cb = std::move(callback);
+            } else {
+              std::move(callback).Run(NavigationReviewDecision::kAllow);
+            }
+          }));
+  service()->SetNavigationPermissionBannerCallback(
+      base::BindLambdaForTesting([&](const NavigationReviewRequest&,
+                                     base::OnceCallback<void(bool)> callback) {
+        ++banner_calls;
+        std::move(callback).Run(true);
+        return base::OnceClosure();
+      }));
+
+  AgentHeadlessTabManager* manager = service()->GetHeadlessTabManager();
+  ASSERT_NE(nullptr, manager);
+
+  auto htab = manager->Create(ext->id(), "conv-1");
+  ASSERT_TRUE(htab.has_value()) << htab.error();
+  content::WebContents* hwc = manager->GetWebContents(htab->id);
+  ASSERT_NE(nullptr, hwc);
+  ASSERT_TRUE(content::WaitForLoadStop(hwc));
+  ASSERT_EQ(net::OK, NavigateFromApi(hwc, allowed_url));
+
+  // Enterprise and user disallowed origins hard-fail before Chrome policy.
+  EXPECT_EQ(net::ERR_ABORTED, NavigateFromApi(hwc, policy_disallowed_url));
+  EXPECT_EQ(net::ERR_ABORTED, NavigateFromApi(hwc, user_disallowed_url));
+  EXPECT_EQ(0, policy_calls);
+  EXPECT_EQ(allowed_url, hwc->GetLastCommittedURL());
+
+  // Chrome policy `kPrompt` fails closed without invoking the banner callback.
+  EXPECT_EQ(net::ERR_ABORTED, NavigateFromApi(hwc, prompt_url));
+  EXPECT_EQ(1, policy_calls);
+  EXPECT_EQ(0, banner_calls);
+  EXPECT_EQ(allowed_url, hwc->GetLastCommittedURL());
+
+  // Closing a headless tab while a review is pending cancels cleanly and a late
+  // policy reply is ignored.
+  {
+    content::NavigationController::LoadURLParams params(pending_close_url);
+    params.transition_type = ui::PageTransitionFromInt(
+        ui::PAGE_TRANSITION_TYPED | ui::PAGE_TRANSITION_FROM_API);
+    hwc->GetController().LoadURLWithParams(params);
+    ASSERT_TRUE(
+        base::test::RunUntil([&] { return !pending_close_cb.is_null(); }));
+    ASSERT_TRUE(manager->Close(ext->id(), htab->id).has_value());
+    EXPECT_FALSE(manager->Get(ext->id(), htab->id).has_value());
+    std::move(pending_close_cb).Run(NavigationReviewDecision::kAllow);
+  }
+
+  // Promoting a headless tab while a review is pending cancels the deferred
+  // navigation without invoking the banner, and a late policy reply is ignored.
+  {
+    auto htab_promote = manager->Create(ext->id(), "conv-1");
+    ASSERT_TRUE(htab_promote.has_value()) << htab_promote.error();
+    content::WebContents* promote_wc =
+        manager->GetWebContents(htab_promote->id);
+    ASSERT_NE(nullptr, promote_wc);
+    ASSERT_TRUE(content::WaitForLoadStop(promote_wc));
+    ASSERT_EQ(net::OK, NavigateFromApi(promote_wc, allowed_url));
+
+    content::TestNavigationObserver promote_obs(
+        promote_wc, content::MessageLoopRunner::QuitMode::IMMEDIATE,
+        /*ignore_uncommitted_navigations=*/false);
+    content::NavigationController::LoadURLParams params(pending_promote_url);
+    params.transition_type = ui::PageTransitionFromInt(
+        ui::PAGE_TRANSITION_TYPED | ui::PAGE_TRANSITION_FROM_API);
+    promote_wc->GetController().LoadURLWithParams(params);
+    ASSERT_TRUE(
+        base::test::RunUntil([&] { return !pending_promote_cb.is_null(); }));
+
+    PromoteHeadlessTabOptions opts;
+    opts.window = browser();
+    ASSERT_TRUE(manager->ToTab(ext->id(), htab_promote->id, std::move(opts))
+                    .has_value());
+    promote_obs.Wait();
+    EXPECT_FALSE(promote_obs.last_navigation_succeeded());
+    EXPECT_EQ(net::ERR_ABORTED, promote_obs.last_net_error_code());
+    EXPECT_EQ(allowed_url, promote_wc->GetLastCommittedURL());
+    std::move(pending_promote_cb).Run(NavigationReviewDecision::kAllow);
+    EXPECT_EQ(0, banner_calls);
+    EXPECT_EQ(allowed_url, promote_wc->GetLastCommittedURL());
+  }
+
+  service()->SetChromeNavigationPolicyCallbackForTesting({});
+  service()->SetNavigationPermissionBannerCallback({});
+}
+
+IN_PROC_BROWSER_TEST_F(AgentNavigationThrottleBrowserTest,
+                       HeadlessTabWindowOpenToUnlistedOriginFailsClosed) {
+  const GURL allowed_url =
+      embedded_test_server()->GetURL("headless-opener.example", "/title1.html");
+  const GURL unlisted_url = embedded_test_server()->GetURL(
+      "headless-unlisted.example", "/title2.html");
+
+  const extensions::Extension* ext =
+      LoadAgentExtension("Headless WindowOpen Agent");
+  ASSERT_TRUE(ext);
+  {
+    Agent::Conversation::Permissions permissions;
+    permissions.allowed_origins = {url::Origin::Create(allowed_url)};
+    ASSERT_NO_FATAL_FAILURE(
+        StartTaskForExtension(ext->id(), std::move(permissions)));
+  }
+
+  AgentHeadlessTabManager* manager = service()->GetHeadlessTabManager();
+  ASSERT_NE(nullptr, manager);
+  auto parent = manager->Create(ext->id(), "conv-1");
+  ASSERT_TRUE(parent.has_value()) << parent.error();
+  content::WebContents* parent_wc = manager->GetWebContents(parent->id);
+  ASSERT_NE(nullptr, parent_wc);
+  ASSERT_TRUE(content::WaitForLoadStop(parent_wc));
+  ASSERT_EQ(net::OK, NavigateFromApi(parent_wc, allowed_url));
+
+  class SiblingNavigationObserver : public AgentHeadlessTabManager::Observer,
+                                    public content::WebContentsObserver {
+   public:
+    SiblingNavigationObserver(AgentHeadlessTabManager* manager,
+                              int parent_id,
+                              GURL target_url)
+        : manager_(manager),
+          parent_id_(parent_id),
+          target_url_(std::move(target_url)) {
+      observation_.Observe(manager);
+    }
+
+    void OnHeadlessTabCreated(const AgentHeadlessTabInfo& tab) override {
+      if (tab.id != parent_id_ && !child_wc) {
+        child_wc = manager_->GetWebContents(tab.id);
+        Observe(child_wc);
+      }
+    }
+
+    void DidFinishNavigation(content::NavigationHandle* handle) override {
+      if (handle->IsInPrimaryMainFrame() && handle->GetURL() == target_url_) {
+        finished = true;
+        committed = handle->HasCommitted();
+        net_error = handle->GetNetErrorCode();
+      }
+    }
+
+    void WebContentsDestroyed() override { child_wc = nullptr; }
+
+    raw_ptr<content::WebContents> child_wc = nullptr;
+    bool finished = false;
+    bool committed = true;
+    net::Error net_error = net::OK;
+
+   private:
+    raw_ptr<AgentHeadlessTabManager> manager_;
+    const int parent_id_;
+    const GURL target_url_;
+    base::ScopedObservation<AgentHeadlessTabManager,
+                            AgentHeadlessTabManager::Observer>
+        observation_{this};
+  };
+
+  SiblingNavigationObserver observer(manager, parent->id, unlisted_url);
+  ASSERT_TRUE(content::ExecJs(
+      parent_wc,
+      content::JsReplace("window.open($1, '_blank');", unlisted_url.spec())));
+  ASSERT_TRUE(base::test::RunUntil([&] { return observer.finished; }));
+  EXPECT_FALSE(observer.committed);
+  EXPECT_EQ(net::ERR_ABORTED, observer.net_error);
+  ASSERT_NE(nullptr, observer.child_wc);
+  EXPECT_NE(unlisted_url, observer.child_wc->GetLastCommittedURL());
 }
 
 class AgentNavigationThrottleDisabledBrowserTest
