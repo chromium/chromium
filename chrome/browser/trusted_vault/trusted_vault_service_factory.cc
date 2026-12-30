@@ -6,6 +6,7 @@
 
 #include <memory>
 
+#include "base/check.h"
 #include "base/feature_list.h"
 #include "base/functional/callback.h"
 #include "build/build_config.h"
@@ -22,7 +23,6 @@
 #else
 #include <utility>
 
-#include "base/check.h"
 #include "base/check_is_test.h"
 #include "base/files/file_path.h"
 #include "base/memory/scoped_refptr.h"
