@@ -524,6 +524,41 @@ TEST_F(PrivacyOverlayWinTest,
   }
 }
 
+TEST_F(PrivacyOverlayWinTest, DisconnectsWhenButtonCaptureExclusionFails) {
+  // Only the button's exclusion fails, so the backdrop check cannot hide a
+  // missing button check. "#32770" is the system window class for dialogs.
+  base::AutoReset<std::optional<DWORD>> affinity_mismatch =
+      ScopedSimulateCaptureExclusionAffinityReadbackForTesting(WDA_NONE);
+  base::AutoReset<std::wstring_view> dialogs_only =
+      ScopedLimitSimulatedAffinityToWindowClassForTesting(L"#32770");
+  EXPECT_CALL(client_session_control_,
+              DisconnectSession(ErrorCode::HOST_CONFIGURATION_ERROR, _, _))
+      .Times(1);
+  overlay_->Start(client_session_control_.GetWeakPtr());
+  testing::Mock::VerifyAndClearExpectations(&client_session_control_);
+
+  OverlayThreadWindows windows = FindOverlayThreadWindows();
+  EXPECT_EQ(windows.button_hwnd, nullptr);
+  EXPECT_TRUE(windows.backdrop_hwnds.empty());
+}
+
+TEST_F(PrivacyOverlayWinTest, DisconnectsWhenBackdropCaptureExclusionFails) {
+  base::AutoReset<std::optional<DWORD>> affinity_mismatch =
+      ScopedSimulateCaptureExclusionAffinityReadbackForTesting(WDA_NONE);
+  base::AutoReset<std::wstring_view> backdrops_only =
+      ScopedLimitSimulatedAffinityToWindowClassForTesting(
+          kPrivacyOverlayClassName);
+  EXPECT_CALL(client_session_control_,
+              DisconnectSession(ErrorCode::HOST_CONFIGURATION_ERROR, _, _))
+      .Times(1);
+  overlay_->Start(client_session_control_.GetWeakPtr());
+  testing::Mock::VerifyAndClearExpectations(&client_session_control_);
+
+  OverlayThreadWindows windows = FindOverlayThreadWindows();
+  EXPECT_EQ(windows.button_hwnd, nullptr);
+  EXPECT_TRUE(windows.backdrop_hwnds.empty());
+}
+
 TEST_F(PrivacyOverlayWinTest,
        ActivatesButtonOnLocalMouseMoveAndAutoHidesAfterTimeout) {
   StartOverlay();

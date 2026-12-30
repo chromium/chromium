@@ -12,13 +12,16 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
+#include <iterator>
 #include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
 #include <vector>
 
+#include "base/auto_reset.h"
 #include "base/check.h"
+#include "base/check_is_test.h"
 #include "base/containers/span.h"
 #include "base/logging.h"
 #include "base/numerics/safe_conversions.h"
@@ -45,6 +48,7 @@ constexpr wchar_t kPreferredUILanguagesValueName[] = L"PreferredUILanguages";
 bool g_allow_capture_exclusion_failure_for_testing = false;
 bool g_force_layered_capture_exclusion_retry_for_testing = false;
 std::optional<DWORD> g_simulated_affinity_readback_for_testing;
+std::wstring_view g_simulated_affinity_window_class_for_testing;
 std::optional<bool> g_hotkey_registration_override_for_testing;
 int* g_hotkey_unregister_count_for_testing = nullptr;
 std::optional<double> g_text_scale_override_for_testing;
@@ -232,10 +236,32 @@ BOOL CALLBACK EnumMonitorsCallback(HMONITOR monitor,
   return TRUE;
 }
 
+// Returns the simulated display affinity for `hwnd`, or `std::nullopt` if tests
+// do not simulate one for it.
+std::optional<DWORD> GetSimulatedAffinity(HWND hwnd) {
+  if (!hwnd || !g_simulated_affinity_readback_for_testing.has_value()) {
+    return std::nullopt;
+  }
+  CHECK_IS_TEST();
+  if (!g_simulated_affinity_window_class_for_testing.empty()) {
+    wchar_t class_name[256] = {};
+    if (!GetClassNameW(hwnd, class_name, std::size(class_name)) ||
+        g_simulated_affinity_window_class_for_testing != class_name) {
+      return std::nullopt;
+    }
+  }
+  return g_simulated_affinity_readback_for_testing;
+}
+
+// Calls `SetWindowDisplayAffinity(WDA_EXCLUDEFROMCAPTURE)`. If it returns
+// false, `GetLastError()` is the error from that call.
 bool CallSetWindowDisplayAffinity(HWND hwnd) {
-  if (hwnd && g_simulated_affinity_readback_for_testing.has_value()) {
+  if (GetSimulatedAffinity(hwnd).has_value()) {
     return true;
   }
+  // Clear the thread's last-error code first because Windows APIs are not
+  // guaranteed to set it on certain internal failure paths.
+  SetLastError(ERROR_SUCCESS);
   return SetWindowDisplayAffinity(hwnd, WDA_EXCLUDEFROMCAPTURE) != FALSE;
 }
 
@@ -243,8 +269,8 @@ bool CallSetWindowDisplayAffinity(HWND hwnd) {
 // display affinity, logging the observed affinity otherwise.
 bool IsExcludedFromCapture(HWND hwnd) {
   DWORD affinity = WDA_NONE;
-  if (hwnd && g_simulated_affinity_readback_for_testing.has_value()) {
-    affinity = *g_simulated_affinity_readback_for_testing;
+  if (std::optional<DWORD> simulated = GetSimulatedAffinity(hwnd)) {
+    affinity = *simulated;
   } else if (!GetWindowDisplayAffinity(hwnd, &affinity)) {
     PLOG(ERROR) << "GetWindowDisplayAffinity failed";
     return false;
@@ -292,10 +318,6 @@ LayeredRetryResult RetryCaptureExclusionWithoutLayeredStyle(HWND hwnd,
   }
 
   SetWindowLongPtr(hwnd, GWL_EXSTYLE, ex_style & ~WS_EX_LAYERED);
-  // Clear the thread's last-error code before calling the Win32 API because
-  // Windows APIs are not guaranteed to reset `GetLastError()` on success or on
-  // certain internal failure paths.
-  SetLastError(ERROR_SUCCESS);
   bool succeeded = CallSetWindowDisplayAffinity(hwnd);
   *out_error = GetLastError();
 
@@ -520,11 +542,6 @@ bool ApplyCaptureExclusion(HWND hwnd) {
 
   DWORD error = ERROR_NOT_ENOUGH_MEMORY;
   if (!force_retry) {
-    // Clear the thread's last-error code before calling
-    // `SetWindowDisplayAffinity` because Win32 APIs do not always clear
-    // `GetLastError()` on success, and we inspect `GetLastError()` below to
-    // distinguish benign headless-bot errors from real display driver failures.
-    SetLastError(ERROR_SUCCESS);
     if (CallSetWindowDisplayAffinity(hwnd)) {
       // Confirm the affinity on the window in its current (possibly layered)
       // state. A mismatch is never masked by the testing override.
@@ -552,6 +569,7 @@ bool ApplyCaptureExclusion(HWND hwnd) {
   if (g_allow_capture_exclusion_failure_for_testing &&
       (error == ERROR_INVALID_PARAMETER || error == ERROR_NOT_SUPPORTED ||
        error == ERROR_ACCESS_DENIED)) {
+    CHECK_IS_TEST();
     return true;
   }
   return false;
@@ -571,6 +589,14 @@ base::AutoReset<std::optional<DWORD>>
 ScopedSimulateCaptureExclusionAffinityReadbackForTesting(DWORD affinity) {
   return base::AutoReset<std::optional<DWORD>>(
       &g_simulated_affinity_readback_for_testing, affinity);
+}
+
+base::AutoReset<std::wstring_view>
+ScopedLimitSimulatedAffinityToWindowClassForTesting(
+    std::wstring_view window_class) {
+  CHECK(!window_class.empty());
+  return base::AutoReset<std::wstring_view>(
+      &g_simulated_affinity_window_class_for_testing, window_class);
 }
 
 bool RegisterDisconnectHotKey(HWND hwnd) {

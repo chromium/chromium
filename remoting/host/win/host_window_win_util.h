@@ -223,6 +223,13 @@ base::AutoReset<bool> ScopedForceLayeredCaptureExclusionRetryForTesting();
 base::AutoReset<std::optional<DWORD>>
 ScopedSimulateCaptureExclusionAffinityReadbackForTesting(DWORD affinity);
 
+// Limits `ScopedSimulateCaptureExclusionAffinityReadbackForTesting()` to
+// windows whose class is `window_class`, so a test can fail capture exclusion
+// for one kind of window. `window_class` must outlive the returned `AutoReset`.
+base::AutoReset<std::wstring_view>
+ScopedLimitSimulatedAffinityToWindowClassForTesting(
+    std::wstring_view window_class);
+
 // Registers the Ctrl+Alt+Esc disconnect shortcut (`kDisconnectHotkeyId`) for
 // `hwnd`. Returns false if `hwnd` is null or `RegisterHotKey()` fails.
 bool RegisterDisconnectHotKey(HWND hwnd);
