@@ -32,6 +32,7 @@
 #import "ios/chrome/browser/intelligence/page_classification/page_classification_service.h"
 #import "ios/web/public/web_state_observer.h"
 #import "ios/web/public/web_state_user_data.h"
+#import "services/metrics/public/cpp/ukm_source_id.h"
 #import "url/gurl.h"
 
 class ProfileIOS;
@@ -282,12 +283,14 @@ class ContextualCueingTabHelper
   // execution.
   void OnHistoryQueryComplete(
       const GURL& expected_url,
+      ukm::SourceId request_source_id,
       optimization_guide::proto::ContextualCueingRequest request,
       history::QueryResults results);
 
   // Callback invoked when the Model Execution Service returns a response.
   void OnModelExecutionResponseReceived(
       const GURL& expected_url,
+      ukm::SourceId request_source_id,
       optimization_guide::OptimizationGuideModelExecutionResult result,
       std::unique_ptr<optimization_guide::ModelQualityLogEntry> log_entry);
 
@@ -304,10 +307,10 @@ class ContextualCueingTabHelper
   void InvalidateCue();
 
   // Checks if history sync is enabled.
-  bool IsHistorySyncEnabled(ProfileIOS* profile);
+  bool IsHistorySyncEnabled(ProfileIOS* profile) const;
 
   // Checks if `profile` has a signed-in primary account.
-  bool IsUserSignedIn(ProfileIOS* profile);
+  bool IsUserSignedIn(ProfileIOS* profile) const;
 
   // Checks if the user is eligible for Gemini.
   bool IsUserEligibleForGemini(ProfileIOS* profile);
@@ -343,13 +346,39 @@ class ContextualCueingTabHelper
   void DismissFeatureEngagementPromo();
 
   // Metadata captured when `BeginCuePresentation()` succeeds so terminal
-  // interaction metrics carry the exact form factor and category of the shown
-  // cue even if `InvalidateCue()` clears `cue_ui_type_` or
-  // `active_category_type_` first.
+  // interaction metrics carry the exact form factor, category, UKM source ID,
+  // and presentation timestamp of the shown cue even if `InvalidateCue()`
+  // clears `cue_ui_type_` or `active_category_type_` first.
   struct ShownCueMetricsState {
     CueFormFactor form_factor;
     std::optional<page_content_annotations::CategoryType> category;
+    ukm::SourceId source_id = ukm::kInvalidSourceId;
+    base::TimeTicks shown_time;
   };
+
+  // Returns true if UKM may be recorded for `source_id` (valid source ID,
+  // non-OTR profile, signed-in user with History Sync enabled).
+  bool CanRecordUkm(ukm::SourceId source_id) const;
+
+  // Updates `ukm_success_source_id_` and records `ContextualCueing.CueShown`
+  // UKM with `kSuccess`, hashed `suggested_cuj` (falling back to `"Glic"`), and
+  // commit-to-shown latency (from `GetLastCommittedItem()->GetTimestamp()`,
+  // matching desktop) when eligible and `source_id` has not already recorded
+  // `kSuccess`.
+  void OnCueShownForUkm(ukm::SourceId source_id);
+
+  // Records a non-`kSuccess` decision to UMA and, when eligible and `source_id`
+  // has not already recorded `kSuccess`, to `ContextualCueing.CueShown` UKM.
+  void RecordDecision(ContextualCueingDecision decision,
+                      ukm::SourceId source_id);
+
+  // Convenience overload using `web_state_`'s current document UKM source ID.
+  void RecordDecision(ContextualCueingDecision decision);
+
+  // Records UMA and UKM `ContextualCueing.CueInteraction` metrics for
+  // `interaction` using the captured presentation `state`.
+  void RecordCueInteractionMetrics(ContextualCueingInteraction interaction,
+                                   const ShownCueMetricsState& state);
 
   // Snapshots `cue_` into `shown_cue_snapshot_` and logs it to Private Insights
   // as SHOWN. No-op without a cue.
@@ -379,7 +408,7 @@ class ContextualCueingTabHelper
   void EndCuePresentation();
 
   // Consumes `settings_sheet_metrics_state_` and `settings_sheet_snapshot_`
-  // and records `interaction` (UMA and Private Insights) for the cue
+  // and records `interaction` (UMA, UKM, and Private Insights) for the cue
   // presentation the settings sheet was opened from.
   void RecordSettingsSheetInteraction(ContextualCueingInteraction interaction);
 
@@ -446,9 +475,19 @@ class ContextualCueingTabHelper
   // Timestamp when page classification started on a visible tab, used to
   // compute end-to-end latency to `BeginCuePresentation()`.
   base::TimeTicks classification_start_time_;
+  // Last UKM source ID for which `ContextualCueing.CueShown` recorded
+  // `kSuccess`. Prevents subsequent decisions on the same document (e.g. after
+  // same-document navigations) from overwriting `kSuccess` on the singular UKM
+  // event.
+  ukm::SourceId ukm_success_source_id_ = ukm::kInvalidSourceId;
+  // Document UKM source ID of the currently in-flight model execution request
+  // (engaged whenever a request is in flight, even if the source ID is
+  // `ukm::kInvalidSourceId`), used both to guard against duplicate requests and
+  // to attribute `kNoLongerActiveTabAfterModelExecution` to the originating
+  // document if navigation or tab hiding cancels the request.
+  std::optional<ukm::SourceId> in_flight_model_execution_source_id_;
   // Whether `cue_` has already been presented on a UI surface.
   bool has_presented_cue_ = false;
-  bool is_model_execution_in_flight_ = false;
   // Whether Gemini (Helios) is invoked in the hosting window, as last reported
   // by `ContextualCueingBrowserAgent` through `SetGeminiInvoked()`.
   bool is_gemini_invoked_ = false;

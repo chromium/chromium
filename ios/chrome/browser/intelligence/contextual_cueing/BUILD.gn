@@ -71,6 +71,7 @@ source_set("contextual_cueing") {
     "//components/optimization_guide/core:features",
     "//components/pref_registry",
     "//components/prefs",
+    "//components/ukm/ios:ukm_url_recorder",
     "//ios/chrome/browser/feature_engagement/model",
     "//ios/chrome/browser/history/model",
     "//ios/chrome/browser/infobars/model",
@@ -85,6 +86,7 @@ source_set("contextual_cueing") {
     "//ios/chrome/browser/shared/public/commands",
     "//ios/chrome/browser/shared/ui:buildflags",
     "//ios/chrome/browser/shared/ui/symbols",
+    "//services/metrics/public/cpp:ukm_builders",
     "//ui/base",
     "//ui/gfx",
   ]
@@ -115,6 +117,7 @@ source_set("contextual_cueing") {
     "//ios/chrome/browser/signin/model",
     "//ios/chrome/browser/sync/model",
     "//ios/web/public",
+    "//services/metrics/public/cpp:metrics_cpp",
     "//url",
   ]
 }
@@ -154,6 +157,8 @@ source_set("unit_tests") {
     "//components/private_insights/events:contextual_cue_log_event_proto",
     "//components/signin/public/identity_manager:test_support",
     "//components/sync:test_support",
+    "//components/ukm:test_support",
+    "//components/ukm/ios:ukm_url_recorder",
     "//components/version_info",
     "//ios/chrome/browser/feature_engagement/model",
     "//ios/chrome/browser/history/model",
@@ -184,6 +189,8 @@ source_set("unit_tests") {
     "//ios/chrome/test:test_support",
     "//ios/web/public/test",
     "//ios/web/public/test/fakes",
+    "//services/metrics/public/cpp:metrics_cpp",
+    "//services/metrics/public/cpp:ukm_builders",
     "//services/network/public/cpp",
     "//testing/gmock",
     "//testing/gtest",

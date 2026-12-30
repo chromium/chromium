@@ -4,6 +4,7 @@
 
 #import "ios/chrome/browser/intelligence/contextual_cueing/contextual_cueing_tab_helper.h"
 
+#import <array>
 #import <memory>
 #import <string>
 #import <string_view>
@@ -14,6 +15,9 @@
 #import "base/functional/bind.h"
 #import "base/memory/scoped_refptr.h"
 #import "base/metrics/field_trial_params.h"
+#import "base/metrics/metrics_hashes.h"
+#import "base/run_loop.h"
+#import "base/scoped_observation.h"
 #import "base/strings/stringprintf.h"
 #import "base/strings/utf_string_conversions.h"
 #import "base/task/cancelable_task_tracker.h"
@@ -54,6 +58,8 @@
 #import "components/sync/service/sync_service.h"
 #import "components/sync/service/sync_user_settings.h"
 #import "components/sync/test/test_sync_service.h"
+#import "components/ukm/ios/ukm_url_recorder.h"
+#import "components/ukm/test_ukm_recorder.h"
 #import "ios/chrome/browser/feature_engagement/model/tracker_factory.h"
 #import "ios/chrome/browser/history/model/history_service_factory.h"
 #import "ios/chrome/browser/infobars/model/infobar_manager_impl.h"
@@ -93,6 +99,9 @@
 #import "ios/web/public/test/fakes/fake_web_state.h"
 #import "ios/web/public/test/web_task_environment.h"
 #import "ios/web/public/web_state_id.h"
+#import "services/metrics/public/cpp/metrics_utils.h"
+#import "services/metrics/public/cpp/ukm_builders.h"
+#import "services/metrics/public/cpp/ukm_source_id.h"
 #import "services/network/public/cpp/shared_url_loader_factory.h"
 #import "testing/gmock/include/gmock/gmock.h"
 #import "testing/gtest/include/gtest/gtest.h"
@@ -495,7 +504,7 @@ class ContextualCueingTabHelperTest : public PlatformTest {
       const GURL& url,
       const optimization_guide::proto::ContextualCueingResponse& response) {
     tab_helper->OnModelExecutionResponseReceived(
-        url,
+        url, ukm::GetSourceIdForWebStateDocument(web_state_.get()),
         optimization_guide::OptimizationGuideModelExecutionResult(
             optimization_guide::AnyWrapProto(response),
             /*execution_info=*/nullptr),
@@ -4361,6 +4370,678 @@ TEST_F(ContextualCueingTabHelperTest,
   EXPECT_EQ(cap_service->GetCueUiTypeForCategory(
                 page_content_annotations::CategoryType::kShopping),
             ContextualCueUiType::kMessage);
+}
+
+class ContextualCueingTabHelperUkmTest : public ContextualCueingTabHelperTest {
+ protected:
+  ContextualCueingTabHelperUkmTest()
+      : ContextualCueingTabHelperTest(
+            base::test::TaskEnvironment::TimeSource::MOCK_TIME) {}
+
+  void SetUp() override {
+    ContextualCueingTabHelperTest::SetUp();
+    ukm::InitializeSourceUrlRecorderForWebState(web_state_.get());
+  }
+
+  // Commits a navigation on `web_state` so `ukm_url_recorder` mints (for
+  // cross-document navigations) and returns the document UKM `SourceId`.
+  ukm::SourceId CommitUkmNavigation(web::FakeWebState* web_state,
+                                    const GURL& url,
+                                    bool is_same_document = false) {
+    web_state->SetCurrentURL(url);
+    web::FakeNavigationContext nav_context;
+    nav_context.SetUrl(url);
+    nav_context.SetHasCommitted(true);
+    nav_context.SetIsSameDocument(is_same_document);
+    web_state->OnNavigationStarted(&nav_context);
+    web_state->OnNavigationFinished(&nav_context);
+    return ukm::GetSourceIdForWebStateDocument(web_state);
+  }
+
+  ukm::SourceId CommitUkmNavigation(const GURL& url,
+                                    bool is_same_document = false) {
+    return CommitUkmNavigation(web_state_.get(), url, is_same_document);
+  }
+
+  // Feeds an eligible shopping classification to `tab_helper` and waits until
+  // model execution delivers a cue notification (using `ScopedObservation`).
+  bool ClassifyAndWaitForCueResponse(ContextualCueingTabHelper* tab_helper,
+                                     const GURL& url) {
+    TestCueingObserver observer;
+    base::ScopedObservation<ContextualCueingTabHelper,
+                            ContextualCueingTabHelper::Observer>
+        observation(&observer);
+    observation.Observe(tab_helper);
+    OnPageClassified(
+        tab_helper, url,
+        {{page_content_annotations::CategoryType::kShopping, 0.9f}});
+    return base::test::RunUntil(
+        [&]() { return observer.cue_call_count_ == 1; });
+  }
+
+  // Populates `tab_helper` with `cue` and begins presentation on a message UI.
+  bool BeginTestCuePresentation(ContextualCueingTabHelper* tab_helper,
+                                optimization_guide::proto::ContextualCue cue) {
+    tab_helper->SetContextualCueForTesting(std::move(cue));
+    SetCueState(tab_helper, ContextualCueUiType::kMessage,
+                page_content_annotations::CategoryType::kShopping);
+    return tab_helper->BeginCuePresentation();
+  }
+
+  bool BeginTestCuePresentation(ContextualCueingTabHelper* tab_helper) {
+    return BeginTestCuePresentation(tab_helper, CreatePresentableCue());
+  }
+
+  // Drains already-posted tasks on the current sequence so cancelled callbacks
+  // have a chance to run before assertions execute.
+  void FlushCurrentSequence() {
+    base::RunLoop run_loop;
+    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+        FROM_HERE, run_loop.QuitClosure());
+    run_loop.Run();
+  }
+
+  ukm::TestAutoSetUkmRecorder ukm_recorder_;
+};
+
+// Tests that a model punt (`contextual_cues_size() == 0`) records `kNoCues` to
+// both UMA and `ContextualCueing.CueShown` UKM.
+TEST_F(ContextualCueingTabHelperUkmTest, ModelPuntLogsNoCuesToUmaAndUkm) {
+  base::HistogramTester histogram_tester;
+  const GURL url("https://example.com/product/punt");
+  ContextualCueingTabHelper::CreateForWebState(web_state_.get());
+  auto* tab_helper = ContextualCueingTabHelper::FromWebState(web_state_.get());
+  const ukm::SourceId source_id = CommitUkmNavigation(url);
+  ASSERT_NE(source_id, ukm::kInvalidSourceId);
+
+  optimization_guide::proto::ContextualCueingResponse empty_response;
+  fake_opt_guide_service_->SetResponse(
+      optimization_guide::ModelBasedCapabilityKey::kContextualCueing,
+      empty_response, "optimization_guide.proto.ContextualCueingResponse");
+  ASSERT_TRUE(ClassifyAndWaitForCueResponse(tab_helper, url));
+
+  histogram_tester.ExpectUniqueSample(kContextualCueingDecisionHistogram,
+                                      ContextualCueingDecision::kNoCues, 1);
+
+  using UkmEntry = ukm::builders::ContextualCueing_CueShown;
+  auto entries = ukm_recorder_.GetEntriesByName(UkmEntry::kEntryName);
+  ASSERT_EQ(entries.size(), 1u);
+  EXPECT_EQ(entries[0]->source_id, source_id);
+  ukm_recorder_.ExpectEntryMetric(
+      entries[0], UkmEntry::kProactiveCueDecisionName,
+      static_cast<int64_t>(ContextualCueingDecision::kNoCues));
+  EXPECT_FALSE(ukm_recorder_.EntryHasMetric(
+      entries[0], UkmEntry::kSuggestedCujCategoryName));
+  EXPECT_FALSE(ukm_recorder_.EntryHasMetric(
+      entries[0], UkmEntry::kProactiveCueLatencyAfterPageLoadName));
+}
+
+// Tests that a model execution failure logs `kModelExecutionFailed` to both UMA
+// and UKM.
+TEST_F(ContextualCueingTabHelperUkmTest, ModelFailureLogsToUmaAndUkm) {
+  base::HistogramTester histogram_tester;
+  const GURL url("https://example.com/product/error");
+  ContextualCueingTabHelper::CreateForWebState(web_state_.get());
+  auto* tab_helper = ContextualCueingTabHelper::FromWebState(web_state_.get());
+  const ukm::SourceId source_id = CommitUkmNavigation(url);
+
+  fake_opt_guide_service_->SetError(
+      optimization_guide::ModelBasedCapabilityKey::kContextualCueing, 1);
+  ASSERT_TRUE(ClassifyAndWaitForCueResponse(tab_helper, url));
+
+  histogram_tester.ExpectUniqueSample(
+      kContextualCueingDecisionHistogram,
+      ContextualCueingDecision::kModelExecutionFailed, 1);
+  using UkmEntry = ukm::builders::ContextualCueing_CueShown;
+  auto entries = ukm_recorder_.GetEntriesByName(UkmEntry::kEntryName);
+  ASSERT_EQ(entries.size(), 1u);
+  EXPECT_EQ(entries[0]->source_id, source_id);
+  ukm_recorder_.ExpectEntryMetric(
+      entries[0], UkmEntry::kProactiveCueDecisionName,
+      static_cast<int64_t>(ContextualCueingDecision::kModelExecutionFailed));
+}
+
+// Tests that a model response proto parse failure logs
+// `kModelExecutionResponseFailedToParse` to both UMA and UKM.
+TEST_F(ContextualCueingTabHelperUkmTest, ModelParseFailureLogsToUmaAndUkm) {
+  base::HistogramTester histogram_tester;
+  const GURL url("https://example.com/product/parse-error");
+  ContextualCueingTabHelper::CreateForWebState(web_state_.get());
+  auto* tab_helper = ContextualCueingTabHelper::FromWebState(web_state_.get());
+  const ukm::SourceId source_id = CommitUkmNavigation(url);
+
+  optimization_guide::proto::ContextualCueingResponse response =
+      CreateTestCueResponse("Compare prices", "Compare");
+  fake_opt_guide_service_->SetResponse(
+      optimization_guide::ModelBasedCapabilityKey::kContextualCueing, response,
+      "optimization_guide.proto.UnexpectedType");
+  ASSERT_TRUE(ClassifyAndWaitForCueResponse(tab_helper, url));
+
+  histogram_tester.ExpectUniqueSample(
+      kContextualCueingDecisionHistogram,
+      ContextualCueingDecision::kModelExecutionResponseFailedToParse, 1);
+  using UkmEntry = ukm::builders::ContextualCueing_CueShown;
+  auto entries = ukm_recorder_.GetEntriesByName(UkmEntry::kEntryName);
+  ASSERT_EQ(entries.size(), 1u);
+  EXPECT_EQ(entries[0]->source_id, source_id);
+  ukm_recorder_.ExpectEntryMetric(
+      entries[0], UkmEntry::kProactiveCueDecisionName,
+      static_cast<int64_t>(
+          ContextualCueingDecision::kModelExecutionResponseFailedToParse));
+}
+
+class ContextualCueingTabHelperUkmWithoutOptGuideTest
+    : public ContextualCueingTabHelperUkmTest {
+ protected:
+  void AddTestingFactories(TestProfileIOS::Builder& builder) override {
+    builder.AddTestingFactory(
+        OptimizationGuideServiceFactory::GetInstance(),
+        OptimizationGuideServiceFactory::TestingFactory());
+  }
+};
+
+// Tests that when `OptimizationGuideService` is unavailable, initial and
+// subsequent page loads both log `kModelExecutionUnavailable` to UMA and UKM.
+TEST_F(ContextualCueingTabHelperUkmWithoutOptGuideTest,
+       ModelExecutionUnavailableLogsToUmaAndUkmOnSubsequentPageLoads) {
+  base::HistogramTester histogram_tester;
+  ASSERT_EQ(OptimizationGuideServiceFactory::GetForProfile(profile_.get()),
+            nullptr);
+
+  fake_page_classification_service_->SetCannedCategories(
+      std::vector<page_content_annotations::Category>{
+          {page_content_annotations::CategoryType::kShopping, 0.9f}});
+
+  ContextualCueingTabHelper::CreateForWebState(web_state_.get());
+  auto* tab_helper = ContextualCueingTabHelper::FromWebState(web_state_.get());
+
+  const GURL url("https://example.com/product/unavailable");
+  const ukm::SourceId source_id = CommitUkmNavigation(url);
+  tab_helper->PageLoaded(web_state_.get(),
+                         web::PageLoadCompletionStatus::SUCCESS);
+
+  // A subsequent page load without navigating or cancelling in between should
+  // still attempt execution and log `kModelExecutionUnavailable`.
+  tab_helper->PageLoaded(web_state_.get(),
+                         web::PageLoadCompletionStatus::SUCCESS);
+
+  histogram_tester.ExpectUniqueSample(
+      kContextualCueingDecisionHistogram,
+      ContextualCueingDecision::kModelExecutionUnavailable, 2);
+
+  using UkmEntry = ukm::builders::ContextualCueing_CueShown;
+  auto entries = ukm_recorder_.GetEntriesByName(UkmEntry::kEntryName);
+  ASSERT_EQ(entries.size(), 2u);
+  EXPECT_EQ(entries[0]->source_id, source_id);
+  EXPECT_EQ(entries[1]->source_id, source_id);
+  ukm_recorder_.ExpectEntryMetric(
+      entries[0], UkmEntry::kProactiveCueDecisionName,
+      static_cast<int64_t>(
+          ContextualCueingDecision::kModelExecutionUnavailable));
+  ukm_recorder_.ExpectEntryMetric(
+      entries[1], UkmEntry::kProactiveCueDecisionName,
+      static_cast<int64_t>(
+          ContextualCueingDecision::kModelExecutionUnavailable));
+}
+
+// Tests that unsupported fulfillment surface and empty prompt responses record
+// `kUnknownFulfillmentSurface` and `kMissingAnchoredMessageText` to UMA and
+// UKM.
+TEST_F(ContextualCueingTabHelperUkmTest,
+       UnsupportedSurfaceAndEmptyPromptLogToUmaAndUkm) {
+  ContextualCueingTabHelper::CreateForWebState(web_state_.get());
+  auto* tab_helper = ContextualCueingTabHelper::FromWebState(web_state_.get());
+  using UkmEntry = ukm::builders::ContextualCueing_CueShown;
+
+  // Missing fulfillment surface.
+  {
+    base::HistogramTester histogram_tester;
+    const GURL url("https://example.com/product/unknown-surface");
+    const ukm::SourceId source_id = CommitUkmNavigation(url);
+    optimization_guide::proto::ContextualCueingResponse response;
+    auto* cue = response.add_contextual_cues();
+    cue->mutable_anchored_message_cue()->set_anchored_message_text("Compare");
+    cue->mutable_anchored_message_cue()->set_action_text("Compare");
+    fake_opt_guide_service_->SetResponse(
+        optimization_guide::ModelBasedCapabilityKey::kContextualCueing,
+        response, "optimization_guide.proto.ContextualCueingResponse");
+    ASSERT_TRUE(ClassifyAndWaitForCueResponse(tab_helper, url));
+
+    histogram_tester.ExpectUniqueSample(
+        kContextualCueingDecisionHistogram,
+        ContextualCueingDecision::kUnknownFulfillmentSurface, 1);
+    auto entries = ukm_recorder_.GetEntriesByName(UkmEntry::kEntryName);
+    ASSERT_EQ(entries.size(), 1u);
+    EXPECT_EQ(entries[0]->source_id, source_id);
+    ukm_recorder_.ExpectEntryMetric(
+        entries[0], UkmEntry::kProactiveCueDecisionName,
+        static_cast<int64_t>(
+            ContextualCueingDecision::kUnknownFulfillmentSurface));
+  }
+
+  // Empty prompt on Gemini in Chrome surface.
+  {
+    base::HistogramTester histogram_tester;
+    const GURL url("https://example.com/product/empty-prompt");
+    const ukm::SourceId source_id = CommitUkmNavigation(url);
+    optimization_guide::proto::ContextualCueingResponse response =
+        CreateTestCueResponse("Compare prices", "Compare", /*prompt=*/"");
+    fake_opt_guide_service_->SetResponse(
+        optimization_guide::ModelBasedCapabilityKey::kContextualCueing,
+        response, "optimization_guide.proto.ContextualCueingResponse");
+    ASSERT_TRUE(ClassifyAndWaitForCueResponse(tab_helper, url));
+
+    histogram_tester.ExpectUniqueSample(
+        kContextualCueingDecisionHistogram,
+        ContextualCueingDecision::kMissingAnchoredMessageText, 1);
+    auto entries = ukm_recorder_.GetEntriesByName(UkmEntry::kEntryName);
+    ASSERT_EQ(entries.size(), 2u);
+    EXPECT_EQ(entries[1]->source_id, source_id);
+    ukm_recorder_.ExpectEntryMetric(
+        entries[1], UkmEntry::kProactiveCueDecisionName,
+        static_cast<int64_t>(
+            ContextualCueingDecision::kMissingAnchoredMessageText));
+  }
+}
+
+// Tests that navigating to another document or hiding the tab mid-model-
+// execution logs `kNoLongerActiveTabAfterModelExecution` attributed to the
+// originating page's UKM source ID (not the new page's source ID).
+TEST_F(ContextualCueingTabHelperUkmTest,
+       NavigationAndTabHideMidModelExecutionLogToRequestSourceId) {
+  base::HistogramTester histogram_tester;
+  ContextualCueingTabHelper::CreateForWebState(web_state_.get());
+  auto* tab_helper = ContextualCueingTabHelper::FromWebState(web_state_.get());
+
+  auto response = CreateTestCueResponse("Compare prices", "Compare");
+  fake_opt_guide_service_->SetResponse(
+      optimization_guide::ModelBasedCapabilityKey::kContextualCueing, response,
+      "optimization_guide.proto.ContextualCueingResponse");
+
+  // Cross-document navigation while model execution is in flight.
+  const GURL origin_url("https://example.com/product/origin");
+  const ukm::SourceId origin_source_id = CommitUkmNavigation(origin_url);
+  OnPageClassified(tab_helper, origin_url,
+                   {{page_content_annotations::CategoryType::kShopping, 0.9f}});
+
+  const GURL next_url("https://example.com/product/destination");
+  const ukm::SourceId next_source_id = CommitUkmNavigation(next_url);
+  ASSERT_NE(next_source_id, origin_source_id);
+  FlushCurrentSequence();
+
+  // Tab hidden while model execution is in flight on `next_url`.
+  OnPageClassified(tab_helper, next_url,
+                   {{page_content_annotations::CategoryType::kShopping, 0.9f}});
+  web_state_->WasHidden();
+  FlushCurrentSequence();
+
+  histogram_tester.ExpectUniqueSample(
+      kContextualCueingDecisionHistogram,
+      ContextualCueingDecision::kNoLongerActiveTabAfterModelExecution, 2);
+
+  using UkmEntry = ukm::builders::ContextualCueing_CueShown;
+  auto entries = ukm_recorder_.GetEntriesByName(UkmEntry::kEntryName);
+  ASSERT_EQ(entries.size(), 2u);
+  EXPECT_EQ(entries[0]->source_id, origin_source_id);
+  EXPECT_EQ(entries[1]->source_id, next_source_id);
+  ukm_recorder_.ExpectEntryMetric(
+      entries[0], UkmEntry::kProactiveCueDecisionName,
+      static_cast<int64_t>(
+          ContextualCueingDecision::kNoLongerActiveTabAfterModelExecution));
+  ukm_recorder_.ExpectEntryMetric(
+      entries[1], UkmEntry::kProactiveCueDecisionName,
+      static_cast<int64_t>(
+          ContextualCueingDecision::kNoLongerActiveTabAfterModelExecution));
+}
+
+// Tests that `BeginCuePresentation()` emits `ContextualCueing.CueShown` UKM
+// with `kSuccess`, hashed `suggested_cuj`, and latency (without desktop
+// multi-tab count fields), and that later decisions on the same document
+// `source_id` (both non-`kSuccess` and a second `kSuccess`) do not overwrite
+// the singular UKM entry.
+TEST_F(ContextualCueingTabHelperUkmTest,
+       CueShownRecordsSuccessCujHashAndLatencyAndPreservesSingularInvariant) {
+  const GURL url("https://example.com/product/headphones");
+  auto navigation_manager = std::make_unique<web::FakeNavigationManager>();
+  web::FakeNavigationManager* navigation_manager_ptr = navigation_manager.get();
+  web_state_->SetNavigationManager(std::move(navigation_manager));
+  InfoBarManagerImpl::CreateForWebState(web_state_.get());
+  ContextualCueingTabHelper::CreateForWebState(web_state_.get());
+  auto* tab_helper = ContextualCueingTabHelper::FromWebState(web_state_.get());
+  const ukm::SourceId source_id = CommitUkmNavigation(url);
+  navigation_manager_ptr->AddItem(url, ui::PAGE_TRANSITION_LINK);
+  web::NavigationItem* committed_item =
+      navigation_manager_ptr->GetItemAtIndex(0);
+  committed_item->SetTimestamp(base::Time::Now());
+  navigation_manager_ptr->SetLastCommittedItem(committed_item);
+
+  fake_page_classification_service_->set_auto_respond(false);
+  auto response = CreateTestCueResponse("Compare prices", "Compare");
+  response.mutable_contextual_cues(0)->set_suggested_cuj("SHOPPING_COMPARE");
+  fake_opt_guide_service_->SetResponse(
+      optimization_guide::ModelBasedCapabilityKey::kContextualCueing, response,
+      "optimization_guide.proto.ContextualCueingResponse");
+
+  // Advance 500ms between navigation commit and PageLoaded, then 350ms during
+  // classification, to verify UKM measures commit-to-shown latency (850ms).
+  task_environment_.FastForwardBy(base::Milliseconds(500));
+  tab_helper->PageLoaded(web_state_.get(),
+                         web::PageLoadCompletionStatus::SUCCESS);
+  task_environment_.FastForwardBy(base::Milliseconds(350));
+  fake_page_classification_service_->RespondWithCategories(
+      std::vector<page_content_annotations::Category>{
+          {page_content_annotations::CategoryType::kShopping, 0.9f}});
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return tab_helper->HasActiveCuePresentationForTesting(); }));
+
+  using UkmEntry = ukm::builders::ContextualCueing_CueShown;
+  auto entries = ukm_recorder_.GetEntriesByName(UkmEntry::kEntryName);
+  ASSERT_EQ(entries.size(), 1u);
+  EXPECT_EQ(entries[0]->source_id, source_id);
+  ukm_recorder_.ExpectEntryMetric(
+      entries[0], UkmEntry::kProactiveCueDecisionName,
+      static_cast<int64_t>(ContextualCueingDecision::kSuccess));
+  ukm_recorder_.ExpectEntryMetric(entries[0],
+                                  UkmEntry::kSuggestedCujCategoryName,
+                                  base::HashMetricName("SHOPPING_COMPARE"));
+  ukm_recorder_.ExpectEntryMetric(
+      entries[0], UkmEntry::kProactiveCueLatencyAfterPageLoadName, 850);
+  EXPECT_FALSE(
+      ukm_recorder_.EntryHasMetric(entries[0], UkmEntry::kMatchedTabCountName));
+  EXPECT_FALSE(
+      ukm_recorder_.EntryHasMetric(entries[0], UkmEntry::kMissingTabCountName));
+  EXPECT_FALSE(ukm_recorder_.EntryHasMetric(
+      entries[0], UkmEntry::kNavigatedAwayTabCountName));
+
+  // A subsequent same-document navigation keeps the same UKM document
+  // `source_id`. Even when it records a non-`kSuccess` decision to UMA
+  // (`kNotEnoughPageLoadsSinceLastCue`), it must not emit a second
+  // `ContextualCueing.CueShown` entry overwriting `kSuccess`.
+  base::HistogramTester same_doc_histograms;
+  const ukm::SourceId same_doc_source_id =
+      CommitUkmNavigation(GURL("https://example.com/product/headphones-v2"),
+                          /*is_same_document=*/true);
+  ASSERT_EQ(same_doc_source_id, source_id);
+
+  same_doc_histograms.ExpectUniqueSample(
+      kContextualCueingDecisionHistogram,
+      ContextualCueingDecision::kNotEnoughPageLoadsSinceLastCue, 1);
+  EXPECT_EQ(ukm_recorder_.GetEntriesByName(UkmEntry::kEntryName).size(), 1u);
+
+  // A second `kSuccess` presentation on the same document `source_id` must
+  // also not emit a duplicate singular `ContextualCueing.CueShown` entry.
+  ASSERT_TRUE(BeginTestCuePresentation(tab_helper));
+  EXPECT_EQ(ukm_recorder_.GetEntriesByName(UkmEntry::kEntryName).size(), 1u);
+}
+
+// Tests that when a cue is shown on a document, a same-document navigation
+// starts a new in-flight model execution request on the same UKM `source_id`,
+// and a cross-document navigation cancels that request, the singular
+// `ContextualCueing.CueShown` entry keeps `kSuccess` instead of being
+// overwritten by `kNoLongerActiveTabAfterModelExecution`.
+TEST_F(ContextualCueingTabHelperUkmTest,
+       SameDocumentInFlightThenCrossDocumentNavPreservesSuccess) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  InitFeatureListWithExtraParams(
+      scoped_feature_list,
+      {{kGeminiContextualSuggestionsCuesIgnoreThresholdsParam, "true"}});
+
+  base::HistogramTester histogram_tester;
+  ContextualCueingTabHelper::CreateForWebState(web_state_.get());
+  auto* tab_helper = ContextualCueingTabHelper::FromWebState(web_state_.get());
+
+  const ukm::SourceId origin_source_id =
+      CommitUkmNavigation(GURL("https://example.com/product/origin"));
+  ASSERT_TRUE(BeginTestCuePresentation(tab_helper));
+
+  auto response = CreateTestCueResponse("Compare prices", "Compare");
+  fake_opt_guide_service_->SetResponse(
+      optimization_guide::ModelBasedCapabilityKey::kContextualCueing, response,
+      "optimization_guide.proto.ContextualCueingResponse");
+  fake_page_classification_service_->SetCannedCategories(
+      std::vector<page_content_annotations::Category>{
+          {page_content_annotations::CategoryType::kShopping, 0.9f}});
+
+  const ukm::SourceId same_doc_source_id =
+      CommitUkmNavigation(GURL("https://example.com/product/origin-step2"),
+                          /*is_same_document=*/true);
+  ASSERT_EQ(same_doc_source_id, origin_source_id);
+
+  const ukm::SourceId next_source_id =
+      CommitUkmNavigation(GURL("https://example.com/product/destination"));
+  ASSERT_NE(next_source_id, origin_source_id);
+  FlushCurrentSequence();
+
+  histogram_tester.ExpectBucketCount(kContextualCueingDecisionHistogram,
+                                     ContextualCueingDecision::kSuccess, 1);
+  histogram_tester.ExpectBucketCount(
+      kContextualCueingDecisionHistogram,
+      ContextualCueingDecision::kNoLongerActiveTabAfterModelExecution, 1);
+
+  using UkmEntry = ukm::builders::ContextualCueing_CueShown;
+  auto entries = ukm_recorder_.GetEntriesByName(UkmEntry::kEntryName);
+  ASSERT_EQ(entries.size(), 1u);
+  EXPECT_EQ(entries[0]->source_id, origin_source_id);
+  ukm_recorder_.ExpectEntryMetric(
+      entries[0], UkmEntry::kProactiveCueDecisionName,
+      static_cast<int64_t>(ContextualCueingDecision::kSuccess));
+}
+
+// Tests that `ContextualCueing.CueShown` hashes `"Glic"` as
+// `SuggestedCujCategory` when the server cue omits `suggested_cuj`.
+TEST_F(ContextualCueingTabHelperUkmTest,
+       CueShownFallsBackToDefaultGlicCujHash) {
+  const GURL url("https://example.com/product/default-cuj");
+  ContextualCueingTabHelper::CreateForWebState(web_state_.get());
+  auto* tab_helper = ContextualCueingTabHelper::FromWebState(web_state_.get());
+  const ukm::SourceId source_id = CommitUkmNavigation(url);
+
+  optimization_guide::proto::ContextualCue cue = CreatePresentableCue();
+  ASSERT_TRUE(cue.suggested_cuj().empty());
+  ASSERT_TRUE(BeginTestCuePresentation(tab_helper, std::move(cue)));
+
+  using UkmEntry = ukm::builders::ContextualCueing_CueShown;
+  auto entries = ukm_recorder_.GetEntriesByName(UkmEntry::kEntryName);
+  ASSERT_EQ(entries.size(), 1u);
+  EXPECT_EQ(entries[0]->source_id, source_id);
+  ukm_recorder_.ExpectEntryMetric(entries[0],
+                                  UkmEntry::kSuggestedCujCategoryName,
+                                  base::HashMetricName("Glic"));
+  EXPECT_FALSE(ukm_recorder_.EntryHasMetric(
+      entries[0], UkmEntry::kProactiveCueLatencyAfterPageLoadName));
+}
+
+// Tests that a cap-tracker rejection arriving after model execution records
+// `kNotEnoughPageLoadsSinceLastCue` to both UMA and UKM.
+TEST_F(ContextualCueingTabHelperUkmTest,
+       CapRejectionAfterModelExecutionLogsDecisionToUmaAndUkm) {
+  base::HistogramTester histogram_tester;
+  const GURL url("https://example.com/product/capped");
+  ContextualCueingTabHelper::CreateForWebState(web_state_.get());
+  auto* tab_helper = ContextualCueingTabHelper::FromWebState(web_state_.get());
+  const ukm::SourceId source_id = CommitUkmNavigation(url);
+
+  auto response = CreateTestCueResponse("Compare prices", "Compare");
+  fake_opt_guide_service_->SetResponse(
+      optimization_guide::ModelBasedCapabilityKey::kContextualCueing, response,
+      "optimization_guide.proto.ContextualCueingResponse");
+
+  TestCueingObserver observer;
+  base::ScopedObservation<ContextualCueingTabHelper,
+                          ContextualCueingTabHelper::Observer>
+      observation(&observer);
+  observation.Observe(tab_helper);
+
+  // Trigger model execution while still eligible, then record a cue shown in
+  // another tab before the response returns so the post-model-execution cap
+  // check rejects with `kNotEnoughPageLoadsSinceLastCue`.
+  OnPageClassified(tab_helper, url,
+                   {{page_content_annotations::CategoryType::kShopping, 0.9f}});
+  ContextualCueingCapTrackerService* cap_service =
+      ContextualCueingCapTrackerServiceFactory::GetForProfile(profile_.get());
+  cap_service->RecordCueShown(
+      GURL("https://other.com/page"),
+      page_content_annotations::CategoryType::kShopping);
+  ASSERT_TRUE(
+      base::test::RunUntil([&]() { return observer.cue_call_count_ == 1; }));
+
+  histogram_tester.ExpectUniqueSample(
+      kContextualCueingDecisionHistogram,
+      ContextualCueingDecision::kNotEnoughPageLoadsSinceLastCue, 1);
+
+  using UkmEntry = ukm::builders::ContextualCueing_CueShown;
+  auto entries = ukm_recorder_.GetEntriesByName(UkmEntry::kEntryName);
+  ASSERT_EQ(entries.size(), 1u);
+  EXPECT_EQ(entries[0]->source_id, source_id);
+  ukm_recorder_.ExpectEntryMetric(
+      entries[0], UkmEntry::kProactiveCueDecisionName,
+      static_cast<int64_t>(
+          ContextualCueingDecision::kNotEnoughPageLoadsSinceLastCue));
+}
+
+// Tests that explicit user interactions (click, direct dismiss, edit prompt,
+// settings, and settings-sheet dismiss) emit `ContextualCueing.CueInteraction`
+// with the expected enum value and exponentially bucketed
+// `ProactiveCueShownDurationMs`, while passive timeout (`RecordCueTimedOut()`)
+// emits nothing.
+TEST_F(ContextualCueingTabHelperUkmTest,
+       CueInteractionsRecordToUkmAndTimeoutDoesNot) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  InitFeatureListWithExtraParams(
+      scoped_feature_list,
+      {{kGeminiContextualSuggestionsCuesIgnoreThresholdsParam, "true"}});
+
+  const GURL url("https://example.com/product/interactions");
+  ContextualCueingTabHelper::CreateForWebState(web_state_.get());
+  auto* tab_helper = ContextualCueingTabHelper::FromWebState(web_state_.get());
+  const ukm::SourceId source_id = CommitUkmNavigation(url);
+
+  using InteractionEntry = ukm::builders::ContextualCueing_CueInteraction;
+
+  // Click after 1234ms.
+  ASSERT_TRUE(BeginTestCuePresentation(tab_helper));
+  task_environment_.FastForwardBy(base::Milliseconds(1234));
+  tab_helper->RecordCueClicked();
+
+  // Explicit dismiss after 2500ms.
+  ASSERT_TRUE(BeginTestCuePresentation(tab_helper));
+  task_environment_.FastForwardBy(base::Milliseconds(2500));
+  tab_helper->RecordCueDismissed();
+
+  // Edit prompt via settings sheet after 3700ms.
+  ASSERT_TRUE(BeginTestCuePresentation(tab_helper));
+  tab_helper->RecordCueSettingsSheetOpened();
+  task_environment_.FastForwardBy(base::Milliseconds(3700));
+  tab_helper->RecordCueEditPrompt();
+
+  // Manage suggestions via settings sheet after 4100ms.
+  ASSERT_TRUE(BeginTestCuePresentation(tab_helper));
+  tab_helper->RecordCueSettingsSheetOpened();
+  task_environment_.FastForwardBy(base::Milliseconds(4100));
+  tab_helper->RecordCueSuggestionsSettings();
+
+  // Dismiss via settings sheet after 4600ms.
+  ASSERT_TRUE(BeginTestCuePresentation(tab_helper));
+  tab_helper->RecordCueSettingsSheetOpened();
+  task_environment_.FastForwardBy(base::Milliseconds(4600));
+  tab_helper->RecordCueSettingsSheetDismissed();
+
+  // Passive timeout must not emit `ContextualCueing.CueInteraction`.
+  ASSERT_TRUE(BeginTestCuePresentation(tab_helper));
+  task_environment_.FastForwardBy(base::Milliseconds(5000));
+  tab_helper->RecordCueTimedOut();
+
+  auto entries = ukm_recorder_.GetEntriesByName(InteractionEntry::kEntryName);
+  ASSERT_EQ(entries.size(), 5u);
+
+  const std::array<std::pair<ContextualCueingInteraction, int64_t>, 5>
+      expected = {{
+          {ContextualCueingInteraction::kCueClicked, 1234},
+          {ContextualCueingInteraction::kCueDismissed, 2500},
+          {ContextualCueingInteraction::kCueEditPrompt, 3700},
+          {ContextualCueingInteraction::kCueSuggestionsSettings, 4100},
+          {ContextualCueingInteraction::kCueDismissed, 4600},
+      }};
+  for (size_t i = 0; i < expected.size(); ++i) {
+    EXPECT_EQ(entries[i]->source_id, source_id);
+    ukm_recorder_.ExpectEntryMetric(
+        entries[i], InteractionEntry::kProactiveCueInteractionName,
+        static_cast<int64_t>(expected[i].first));
+    ukm_recorder_.ExpectEntryMetric(
+        entries[i], InteractionEntry::kProactiveCueShownDurationMsName,
+        ukm::GetExponentialBucketMinForUserTiming(expected[i].second));
+  }
+}
+
+// Tests that no UKM events are emitted when History Sync is off, the user is
+// signed out, or the profile is off-the-record, while UMA still records the
+// underlying decisions.
+TEST_F(ContextualCueingTabHelperUkmTest,
+       NoUkmRecordedWhenHistorySyncOffSignedOutOrOtr) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  InitFeatureListWithExtraParams(
+      scoped_feature_list,
+      {{kGeminiContextualSuggestionsCuesIgnoreThresholdsParam, "true"},
+       {kShowCuesToAllUsers.name, "true"}});
+
+  base::HistogramTester histogram_tester;
+  ContextualCueingTabHelper::CreateForWebState(web_state_.get());
+  auto* tab_helper = ContextualCueingTabHelper::FromWebState(web_state_.get());
+
+  // Signed in, but History Sync disabled.
+  auto* sync_service = static_cast<syncer::TestSyncService*>(
+      SyncServiceFactory::GetForProfile(profile_.get()));
+  sync_service->GetUserSettings()->SetSelectedTypes(
+      /*sync_everything=*/false, syncer::UserSelectableTypeSet());
+
+  CommitUkmNavigation(GURL("https://example.com/product/no-history-sync"));
+  ASSERT_TRUE(BeginTestCuePresentation(tab_helper));
+  task_environment_.FastForwardBy(base::Seconds(1));
+  tab_helper->RecordCueClicked();
+  histogram_tester.ExpectBucketCount(kContextualCueingDecisionHistogram,
+                                     ContextualCueingDecision::kSuccess, 1);
+
+  // Signed out (all-users tier).
+  sync_service->GetUserSettings()->SetSelectedTypes(
+      /*sync_everything=*/true, syncer::UserSelectableTypeSet::All());
+  signin::ClearPrimaryAccount(
+      IdentityManagerFactory::GetForProfile(profile_.get()));
+
+  const GURL url2("https://example.com/product/signed-out");
+  CommitUkmNavigation(url2);
+  optimization_guide::proto::ContextualCueingResponse empty_response;
+  fake_opt_guide_service_->SetResponse(
+      optimization_guide::ModelBasedCapabilityKey::kContextualCueing,
+      empty_response, "optimization_guide.proto.ContextualCueingResponse");
+  ASSERT_TRUE(ClassifyAndWaitForCueResponse(tab_helper, url2));
+  histogram_tester.ExpectBucketCount(kContextualCueingDecisionHistogram,
+                                     ContextualCueingDecision::kNoCues, 1);
+
+  // Off-the-record profile.
+  ProfileIOS* otr_profile = profile_->GetOffTheRecordProfile();
+  ASSERT_TRUE(otr_profile);
+  web::FakeWebState otr_web_state;
+  otr_web_state.SetBrowserState(otr_profile);
+  ukm::InitializeSourceUrlRecorderForWebState(&otr_web_state);
+  ContextualCueingTabHelper::CreateForWebState(&otr_web_state);
+  auto* otr_tab_helper =
+      ContextualCueingTabHelper::FromWebState(&otr_web_state);
+  CommitUkmNavigation(&otr_web_state, GURL("https://example.com/product/otr"));
+  ASSERT_TRUE(BeginTestCuePresentation(otr_tab_helper));
+  task_environment_.FastForwardBy(base::Seconds(1));
+  otr_tab_helper->RecordCueClicked();
+  histogram_tester.ExpectBucketCount(kContextualCueingDecisionHistogram,
+                                     ContextualCueingDecision::kSuccess, 2);
+
+  EXPECT_TRUE(ukm_recorder_
+                  .GetEntriesByName(
+                      ukm::builders::ContextualCueing_CueShown::kEntryName)
+                  .empty());
+  EXPECT_TRUE(
+      ukm_recorder_
+          .GetEntriesByName(
+              ukm::builders::ContextualCueing_CueInteraction::kEntryName)
+          .empty());
 }
 
 }  // namespace contextual_cueing
