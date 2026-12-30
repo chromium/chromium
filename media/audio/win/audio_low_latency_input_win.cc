@@ -72,8 +72,6 @@ using Error = AudioInputStream::AudioInputCallback::Error;
 
 namespace {
 
-constexpr uint32_t KSAUDIO_SPEAKER_UNSUPPORTED = 0;
-
 // Max allowed absolute difference between a QPC-based timestamp and a default
 // base::TimeTicks::Now() timestamp before switching to fake audio timestamps.
 constexpr base::TimeDelta kMaxAbsTimeDiffBeforeSwithingToFakeTimestamps =
@@ -132,25 +130,6 @@ bool IsSupportedFormatForConversion(WAVEFORMATEXTENSIBLE* format_ex) {
   }
 
   return true;
-}
-
-// Converts ChannelLayout to Microsoft's channel configuration but only discrete
-// and up to stereo is supported currently. All other multi-channel layouts
-// return KSAUDIO_SPEAKER_UNSUPPORTED.
-ChannelConfig ChannelLayoutToChannelConfig(ChannelLayout layout) {
-  switch (layout) {
-    case CHANNEL_LAYOUT_DISCRETE:
-      return KSAUDIO_SPEAKER_DIRECTOUT;
-    case CHANNEL_LAYOUT_MONO:
-      return KSAUDIO_SPEAKER_MONO;
-    case CHANNEL_LAYOUT_STEREO:
-      return KSAUDIO_SPEAKER_STEREO;
-    default:
-      LOG(WARNING) << "Unsupported channel layout: " << layout;
-      // KSAUDIO_SPEAKER_UNSUPPORTED equals 0 and corresponds to "no specific
-      // channel order".
-      return KSAUDIO_SPEAKER_UNSUPPORTED;
-  }
 }
 
 // Copies `dwChannelMask` and `wValidBitsPerSample` from `source` into `dest`
@@ -856,7 +835,8 @@ bool WASAPIAudioInputStream::UpdateFormats(
   format->cbSize = sizeof(WAVEFORMATEXTENSIBLE) - sizeof(WAVEFORMATEX);
   input_format_.Samples.wValidBitsPerSample = format->wBitsPerSample;
   input_format_.dwChannelMask =
-      ChannelLayoutToChannelConfig(params_.channel_layout());
+      CoreAudioUtil::ChannelLayoutToChannelConfig(params_.channel_layout())
+          .value_or(KSAUDIO_SPEAKER_DIRECTOUT);
   SendLogMessage(
       base::StrCat({__func__, " => (audio engine format=[",
                     CoreAudioUtil::WaveFormatToString(&input_format_), "])"}));

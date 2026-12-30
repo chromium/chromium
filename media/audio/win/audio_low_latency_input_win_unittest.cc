@@ -59,6 +59,7 @@
 #include "media/audio/win/test_support/wasapi_test_error_code.h"
 #include "media/base/audio_bus.h"
 #include "media/base/audio_sample_types.h"
+#include "media/base/channel_layout.h"
 #include "media/base/channel_mixer.h"
 #include "media/base/limits.h"
 #include "media/base/media_switches.h"
@@ -1660,36 +1661,56 @@ TEST_F(WinAudioInputTest, EndpointLoopbackKillswitchUsesIsFormatSupported) {
 
 // Verifies regular microphone capture (`eCapture`) does not use the endpoint
 // loopback mix-format path: it still evaluates `IsFormatSupported()` and opens
-// in the requested stereo format instead of adopting an 8-channel mix format.
+// in the requested mono, stereo, or discrete format with the matching channel
+// mask instead of adopting an 8-channel mix format.
 TEST_F(WinAudioInputTest, RegularCaptureUsesRequestedFormatWhenSupported) {
-  base::HistogramTester histogram_tester;
+  struct Case {
+    const char* name;
+    ChannelLayoutConfig layout;
+    DWORD expected_channel_mask;
+  };
+  const Case cases[] = {
+      {"mono", ChannelLayoutConfig::Mono(), KSAUDIO_SPEAKER_MONO},
+      {"stereo", ChannelLayoutConfig::Stereo(), KSAUDIO_SPEAKER_STEREO},
+      {"discrete_2ch", ChannelLayoutConfig(CHANNEL_LAYOUT_DISCRETE, 2),
+       KSAUDIO_SPEAKER_DIRECTOUT},
+  };
 
-  // Give the fake device an 8-channel mix format while `IsFormatSupported()`
-  // accepts stereo. If regular capture wrongly took the loopback mix-format
-  // path, it would open in 8 channels and create an `AudioConverter`.
-  auto fake_device = MakeLoopbackDevice(
-      MakeExtensibleFormat(/*channels=*/8, kSampleRate48kHz,
-                           KSAUDIO_SPEAKER_7POINT1_SURROUND),
-      /*frame_bytes=*/{}, /*is_format_supported_result=*/S_OK);
+  for (const Case& test_case : cases) {
+    SCOPED_TRACE(test_case.name);
+    base::HistogramTester histogram_tester;
 
-  // Open a non-loopback (`kDefaultDeviceId`) stereo capture stream and confirm
-  // it opens directly without conversion (`OPEN_RESULT_OK`).
-  ScopedAudioInputStream stream(CreateFakeEndpointStream(
-      *audio_manager_, fake_device, ChannelLayoutConfig::Stereo(),
-      kSampleRate48kHz, AudioDeviceDescription::kDefaultDeviceId));
+    // Give the fake device an 8-channel mix format while `IsFormatSupported()`
+    // accepts the requested format. If regular capture wrongly took the
+    // loopback mix-format path, it would open in 8 channels and create an
+    // `AudioConverter`.
+    auto fake_device = MakeLoopbackDevice(
+        MakeExtensibleFormat(/*channels=*/8, kSampleRate48kHz,
+                             KSAUDIO_SPEAKER_7POINT1_SURROUND),
+        /*frame_bytes=*/{}, /*is_format_supported_result=*/S_OK);
 
-  ASSERT_EQ(stream->Open(), AudioInputStream::OpenOutcome::kSuccess);
-  ExpectLoopbackOpenUma(histogram_tester,
-                        WASAPIAudioInputStream::OPEN_RESULT_OK);
+    // Open a non-loopback (`kDefaultDeviceId`) capture stream and confirm it
+    // opens directly without conversion (`OPEN_RESULT_OK`).
+    ScopedAudioInputStream stream(CreateFakeEndpointStream(
+        *audio_manager_, fake_device, test_case.layout, kSampleRate48kHz,
+        AudioDeviceDescription::kDefaultDeviceId));
 
-  // Regular capture activates only one `IAudioClient` (no loopback render
-  // helper), initialized in the requested stereo format without `LOOPBACK`.
-  ASSERT_EQ(fake_device->activated_clients().size(), 1u);
-  const auto& client = fake_device->activated_clients()[0];
-  ASSERT_TRUE(client->initialized_format());
-  EXPECT_EQ(client->initialized_format()->Format.nChannels, 2);
-  EXPECT_FALSE(client->initialized_flags() & AUDCLNT_STREAMFLAGS_LOOPBACK);
-  stream.Close();
+    ASSERT_EQ(stream->Open(), AudioInputStream::OpenOutcome::kSuccess);
+    ExpectLoopbackOpenUma(histogram_tester,
+                          WASAPIAudioInputStream::OPEN_RESULT_OK);
+
+    // Regular capture activates only one `IAudioClient` (no loopback render
+    // helper), initialized in the requested format without `LOOPBACK`.
+    ASSERT_EQ(fake_device->activated_clients().size(), 1u);
+    const auto& client = fake_device->activated_clients()[0];
+    ASSERT_TRUE(client->initialized_format());
+    EXPECT_EQ(client->initialized_format()->Format.nChannels,
+              static_cast<WORD>(test_case.layout.channels()));
+    EXPECT_EQ(client->initialized_format()->dwChannelMask,
+              test_case.expected_channel_mask);
+    EXPECT_FALSE(client->initialized_flags() & AUDCLNT_STREAMFLAGS_LOOPBACK);
+    stream.Close();
+  }
 }
 
 class WinAudioProcessLoopbackTest
