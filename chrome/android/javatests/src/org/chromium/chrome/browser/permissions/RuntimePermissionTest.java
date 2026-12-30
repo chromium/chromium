@@ -530,7 +530,6 @@ public class RuntimePermissionTest {
     @Test
     @MediumTest
     @Feature({"RuntimePermissions", "MediaPermissions"})
-    @DisabledTest(message = "crbug.com/325085976")
     public void testRuntimeMediaPromptHistogramSystemDeny() throws Exception {
         String[] requestablePermission = new String[] {Manifest.permission.CAMERA};
         mTestAndroidPermissionDelegate =
